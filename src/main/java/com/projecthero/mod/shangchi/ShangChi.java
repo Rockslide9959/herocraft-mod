@@ -34,8 +34,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class ShangChi {
 	public static final String KEY = "shang_chi";
-	/** The rings' ember orange. */
-	public static final int EMBER = 0xFF8A2A;
 
 	private static final ResourceLocation HEALTH_ID = PowerToggles.id("shang_chi_health"), ARMOUR_ID = PowerToggles.id("shang_chi_armour"),
 			TOUGHNESS_ID = PowerToggles.id("shang_chi_toughness"), SPEED_ID = PowerToggles.id("shang_chi_speed");
@@ -167,13 +165,37 @@ public final class ShangChi {
 		return ShangTable.EMPTY_ARMS + (1f - ShangTable.EMPTY_ARMS) * onArms / 10f;
 	}
 
+	/** The flash where his rings strike something, in his colour, for everyone near. */
+	public static void flash(ServerPlayer p, Vec3 at, float power) {
+		flash(p, RingColour.of(p), at, power);
+	}
+
+	/** The same for anyone's rings ({@code who} tells who is near enough to see it). */
+	public static void flash(net.minecraft.world.entity.Entity who, int colour, Vec3 at, float power) {
+		var msg = new com.projecthero.mod.shangchi.network.ShangFlashPayload(colour, (float) at.x, (float) at.y, (float) at.z, power);
+		java.util.Set<ServerPlayer> to = new java.util.HashSet<>(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(who));
+		if (who instanceof ServerPlayer self) {
+			to.add(self);
+		}
+		for (ServerPlayer o : to) {
+			if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(o, com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE)) {
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(o, msg);
+			}
+		}
+	}
+
 	/** One of his blows or rings lands ({@code amount} before the style). */
 	public static boolean hit(ServerPlayer p, LivingEntity e, float amount) {
 		if (e == null || !HeroTargets.canHarm(p, e)) {
 			return false;
 		}
 		float dmg = wind(p) ? amount : amount * ShangTable.FIST_DAMAGE;
-		return AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), Math.min(60f, dmg));
+		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), Math.min(60f, dmg))) {
+			return false;
+		}
+		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.6, 0), to = p.getEyePosition().subtract(mid);
+		flash(p, mid.add(to.lengthSqr() < 1.0e-4 ? Vec3.ZERO : to.normalize().scale(e.getBbWidth() * 0.45)), Math.min(1.2f, 0.15f + dmg / 40f));
+		return true;
 	}
 
 	// ---------------------------------------------------------------- the power
@@ -185,6 +207,7 @@ public final class ShangChi {
 		}
 		HeroTiers.claimPrimary(p, KEY);
 		ShangState s = new ShangState();
+		s.ringColour = RingColour.of(p);
 		s.hasPower = true;
 		p.setAttached(ShangAttachments.STATE, s);
 		Rings.reset(p);
@@ -202,7 +225,9 @@ public final class ShangChi {
 
 	public static void revoke(ServerPlayer p) {
 		clearTransient(p);
-		p.setAttached(ShangAttachments.STATE, new ShangState());
+		ShangState none = new ShangState();
+		none.ringColour = RingColour.of(p);
+		p.setAttached(ShangAttachments.STATE, none);
 		reconcile(p);
 		forget(p.getUUID());
 	}

@@ -28,6 +28,8 @@ public final class ShangState {
 	public long stepsUntil;
 	/** The last time he fought (his stance stays up a while after). */
 	public long foughtAt;
+	/** The one colour of his rings (0xRRGGBB, {@code RingColour}); kept when the power is lost. */
+	public int ringColour = com.projecthero.mod.shangchi.RingColour.ORANGE;
 	/** Move id -> game time it is ready again. */
 	public Map<String, Long> readyAt = new HashMap<>();
 
@@ -47,6 +49,7 @@ public final class ShangState {
 		t.putLong("counter_until", counterUntil);
 		t.putLong("steps_until", stepsUntil);
 		t.putLong("fought_at", foughtAt);
+		t.putInt("ring_colour", ringColour);
 		CompoundTag cds = new CompoundTag();
 		readyAt.forEach(cds::putLong);
 		t.put("ready_at", cds);
@@ -65,6 +68,9 @@ public final class ShangState {
 		s.counterUntil = t.getLong("counter_until");
 		s.stepsUntil = t.getLong("steps_until");
 		s.foughtAt = t.getLong("fought_at");
+		if (t.contains("ring_colour")) {
+			s.ringColour = t.getInt("ring_colour") & 0xFFFFFF;
+		}
 		CompoundTag cds = t.getCompound("ready_at");
 		for (String k : cds.getAllKeys()) {
 			s.readyAt.put(k, cds.getLong(k));

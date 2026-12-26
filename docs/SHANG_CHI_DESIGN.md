@@ -27,6 +27,9 @@ they make. The server only says what a ring is doing and since when; every clien
 | `shangchi/item/TenRingsItem` | Right-click = the power |
 | `client/shangchi/RingFlight`, `RingShapes` | Where each ring is this frame: the flight, the overshoot, the place in a shape |
 | `client/shangchi/RingMesh`, `RingTexture` | The ring model; its own mipmaps, or the engraving glitters from afar |
+| `shangchi/RingColour`, `client/shangchi/RingInk` | His ring colour (N), saved in `ShangState`; `RingInk` turns it into light |
+| `client/shangchi/RingFire` | The energy: molten strands or lightning, the ball, hits, the light on the ground |
+| `client/shangchi/RingColourScreen` | The N menu |
 | `client/shangchi/RingWorld` | Draws the rings that are out, their trails, the palm's shock |
 | `client/shangchi/DragonBody`, `DragonMesh` | The Great Protector: its line, and its body |
 | `client/shangchi/ShangClips`, `ShangPose` | The kung fu: key poses for hands and feet, straight limbs pointed there |
@@ -49,6 +52,7 @@ they make. The server only says what a ring is doing and since when; every clien
 | Shift+X | Ring Steps, flying kick at the end | 24, 3 s |
 | C / Shift+C | Counter / Ring Shield | 26 / 70% less from the front |
 | V / hold V | Switch style / Ring Wheel | |
+| N | Ring colour | 12 colours, three bars, a hex box |
 
 A press made up to 7 ticks early in the combo is kept, so tapping fast gives all four hits. `ShangMoves.push` *replaces* the blow's own
 knockback; otherwise the first two hits throw the target out of reach of the rest.
@@ -56,6 +60,19 @@ knockback; otherwise the first two hits throw the target out of reach of the res
 Styles: Iron Fist +15% damage. Wind +25% speed, shorter gaps in the combo, the dash back sooner.
 
 Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulled, caged or thrown (`ShangChi.canHold`).
+
+## One colour (user, 2026-12-26)
+
+"change the colour of your rings in an N menu", "they stay the colour you choose and the colours just glow when they are active".
+Everything about the rings asks `RingInk.of(player)` for its colour; nothing may have one of its own (textures are white or grey and
+tinted). The engraving always shows the colour (`ring_ink`), and active only adds light on top (`ring_glow`, `ring_points`).
+
+- **Warm** colours (red to yellow) burn: uneven molten strands, embers, flames; brighter means more golden, then white.
+- **Cool** colours and white crackle: branching lightning, arcs over the ground where they hit. `RingInk.cool` decides.
+- Look after the film's last fight (the user's video; reference only, never in the repo): strands through a chain of rings, soft smears
+  behind fast ones, bright points along the rim, the rings circling a growing ball of energy for the Dragon Palm.
+- The server only sends *where* something is hit (`ShangFlashPayload`); the flash is drawn by each client.
+- The temple master's rings are blue, like Wenwu's.
 
 ## Traps
 

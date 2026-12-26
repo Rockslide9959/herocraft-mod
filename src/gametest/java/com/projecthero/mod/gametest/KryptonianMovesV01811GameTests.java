@@ -245,6 +245,7 @@ public class KryptonianMovesV01811GameTests implements FabricGameTest {
 			helper.assertTrue(Kryptonian.state(p).scoop.ids().contains(golem.getId()), "every client knows");
 			helper.assertTrue(golem.getHealth() == before, "no damage on the way");
 			helper.assertTrue(helper.getLevel().noBlockCollision(golem, golem.getBoundingBox().deflate(1.0e-3)), "never inside a block");
+			p.setOnGround(false); // a real client reports the hop at the end; a mock player stays put and would count as landed again
 		});
 		helper.runAfterDelay(30, () -> {
 			float lost = before - golem.getHealth();
