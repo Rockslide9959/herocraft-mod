@@ -105,18 +105,23 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 				boolean right = a == 0;
 				pose.pushPose();
 				RingLayer.limb(pose, right ? getParentModel().rightArm : getParentModel().leftArm, right ? JointedLimbs.RIGHT_ARM : JointedLimbs.LEFT_ARM);
-				for (int k = 0; k < RingsState.PER_ARM; k++) {
-					int i = right ? k : k + RingsState.PER_ARM;
-					if (!MasterCourt.onArm(m, i)) {
+				if (RingLayer.inWorld) {
+					MasterCourt.arm(m, right, pose.last().pose(), RingLayer.camera);
+				}
+				boolean any = false;
+				for (int i = 0; i < RingsState.COUNT; i++) {
+					int k = i % RingsState.PER_ARM;
+					if (!MasterCourt.onArm(m, i, right)) {
 						continue;
 					}
+					any = true;
 					float size = (2.62f + 0.055f * k) / 16f, landed = (float) MasterCourt.landed(m, i);
 					pose.pushPose();
-					pose.translate((right ? -1 : 1) / 16f, RingFlight.SLOT[k] / 16f, 0);
+					pose.translate((right ? -1 : 1) / 16f, MasterCourt.down(m, i) / 16f, 0);
 					RingMesh.draw(pose.last(), buffers, light, ink(), size, size, 0.30f / 16f, 0.41f / 16f, 1, Math.max(0.3f, 1 - landed / 20f), i, (float) now, 0, false);
 					pose.popPose();
 				}
-				RingLayer.arcs(pose, buffers, ink(), right, false, m.mode() == TempleMaster.FIGHTING && MasterCourt.onArm(m, right ? 0 : 9) ? 0.8f : 0, (float) now);
+				RingLayer.arcs(pose, buffers, ink(), right, false, m.mode() == TempleMaster.FIGHTING && any ? 0.8f : 0, (float) now);
 				pose.popPose();
 			}
 		}

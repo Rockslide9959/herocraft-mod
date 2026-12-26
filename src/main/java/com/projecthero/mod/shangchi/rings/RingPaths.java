@@ -30,13 +30,87 @@ public final class RingPaths {
 		return p.getEyePosition().add(0, -0.45, 0).add(look.scale(0.7)).add(side(look).scale(right ? 0.32 : -0.32));
 	}
 
+	/** Its place among {@code n} fanned out behind his shoulders, from one side over his head to the other. {@code yaw}: the way he faces. */
+	public static Vec3 fan(Vec3 feet, float yaw, int idx, int n, double age) {
+		double a = Math.toRadians(-105 + 210 * (idx + 0.5) / Math.max(1, n));
+		Vec3 f = Vec3.directionFromRotation(0, yaw), s = side(f);
+		double bob = Math.sin(age * 0.16 + idx * 1.7) * 0.05;
+		return feet.add(s.scale(Math.sin(a) * 1.45)).add(0, 1.35 + Math.cos(a) * 1.05 + bob, 0).add(f.scale(-0.3));
+	}
+
+	/** One of the six sentries on its way round him. */
+	public static Vec3 sentry(Vec3 feet, int idx, int n, double age) {
+		double a = Math.PI * 2 * idx / Math.max(1, n) + age * 0.05;
+		return feet.add(Math.cos(a) * 1.5, 1.75 + Math.sin(age * 0.11 + idx * 2.1) * 0.18, Math.sin(a) * 1.5);
+	}
+
+	/** The user's rule: no ring is ever wider than one block, outer edge to outer edge, in any move or on the way between two. */
+	public static final float WIDEST = 1f;
+
+	/** A ring's radius (to the inside of its hole) kept within {@link #WIDEST}. Everything that draws one of his rings goes through this. */
+	public static float fit(float r) {
+		return Math.min(r, 0.43f);
+	}
+
+	/** How wide a ring of that radius is, outer edge to outer edge. */
+	public static float width(float r) {
+		return 2 * (r + 1.14f * thick(r));
+	}
+
+	/** How thick its band is. */
+	public static float thick(float r) {
+		return Math.min(0.075f, r * 0.13f);
+	}
+
+	/** The storm of whips: how far round he has turned (degrees) {@code age} ticks into it. */
+	public static double spun(double age) {
+		return age * 32;
+	}
+
 	/** The ground ahead: the way he faces, level. */
 	public static Vec3 flat(Player p) {
 		return Vec3.directionFromRotation(0f, p.getYRot());
 	}
 
-	/** How long a ring takes to fly home from {@code dist} blocks away. */
-	public static int homeTicks(double dist) {
-		return Mth.clamp((int) Math.round(8 + dist * 0.5), 9, 24);
+	/** A ring on its way home: its top speed in blocks a tick (40 blocks a second), and how much faster it gets each tick. */
+	public static final double FAST = 2.0, FASTER = 0.13;
+
+	/**
+	 * How fast a ring on its way home goes {@code dt} ticks later: it gathers speed, and slows down for the hand. {@code left}: blocks still to
+	 * go; {@code away}: how fast he moves off from it; {@code age}: ticks since it set out (if he keeps outrunning it, it gets faster).
+	 */
+	public static double speed(double v, double left, double away, double age, double dt) {
+		double most = FAST + Math.max(0, age - 70) * 0.04 + Math.max(0, away);
+		return Math.min(Math.min(most, v + FASTER * dt), 0.42 + left * 0.26 + Math.max(0, away));
+	}
+
+	/** The length of the way from {@code a} round these corners to {@code b}. */
+	public static double length(Vec3 a, java.util.List<Vec3> way, Vec3 b) {
+		double l = 0;
+		for (Vec3 c : way) {
+			l += a.distanceTo(c);
+			a = c;
+		}
+		return l + a.distanceTo(b);
+	}
+
+	/** The point {@code s} blocks along it, and in {@code leg[0]} which leg that is (0 = to the first corner). */
+	public static Vec3 along(Vec3 a, java.util.List<Vec3> way, Vec3 b, double s, int[] leg) {
+		for (int i = 0; i <= way.size(); i++) {
+			Vec3 to = i < way.size() ? way.get(i) : b;
+			double d = a.distanceTo(to);
+			if (s <= d || i == way.size()) {
+				leg[0] = i;
+				return d < 1.0e-6 ? to : a.lerp(to, Mth.clamp(s / d, 0, 1));
+			}
+			s -= d;
+			a = to;
+		}
+		return b;
+	}
+
+	/** Where the rings come home to, near enough: his chest. */
+	public static Vec3 chest(net.minecraft.world.entity.Entity p) {
+		return p.position().add(0, p.getBbHeight() * 0.6, 0);
 	}
 }

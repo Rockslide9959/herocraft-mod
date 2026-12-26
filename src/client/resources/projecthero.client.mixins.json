@@ -452,6 +452,7 @@
 		"ShangStageViewMixin",
 		"ShangFirstPersonMixin",
 		"ShangFpArmPoseMixin",
+		"ShangFetchMixin",
 		"ShangMoveMixin",
 		"ExcaliburItemRenderMixin",
 		"ArthurComboAttackMixin",

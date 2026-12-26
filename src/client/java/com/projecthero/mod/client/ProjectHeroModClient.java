@@ -1078,6 +1078,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				|| com.projecthero.mod.client.ghostrider.GhostRiderClient.ownsH(p)
 				|| com.projecthero.mod.client.cyborg.CyborgClient.ownsH(p)
 				|| com.projecthero.mod.client.arthur.ArthurClient.ownsH(p) // v0.18.5
+				|| com.projecthero.mod.client.shangchi.ShangWheelClient.ownsH(p) // v0.18.11: the Ten Rings
 				|| com.projecthero.mod.client.luffy.LuffyClient.ownsH(p) // v0.18.7
 				|| com.projecthero.mod.client.asta.AstaClient.ownsH(p) // v0.18.7
 				|| com.projecthero.mod.client.saiyan.SaiyanClient.ownsH(p)
@@ -1241,6 +1242,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.arthur.ArthurClient.ownsH(client.player)) {
 				// v0.18.5: H as Arthur Pendragon -- into the form / out of it (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.arthur.ArthurClient.pressH();
+			} else if (client.player != null && com.projecthero.mod.client.shangchi.ShangWheelClient.ownsH(client.player)) {
+				// v0.18.11 (user): H as Shang-Chi -- the Ten Rings on / off, Shift + hold: into a heap where he looks (Shift+H tapped still
+				// opens the power wheel).
+				com.projecthero.mod.client.shangchi.ShangWheelClient.pressH();
 			} else if (client.player != null && com.projecthero.mod.client.luffy.LuffyClient.ownsH(client.player)) {
 				// v0.18.7: H as Luffy -- tap: the next Gear, hold: the Gear wheel, Shift: back to Base (in Base, the power wheel).
 				com.projecthero.mod.client.luffy.LuffyClient.pressH();

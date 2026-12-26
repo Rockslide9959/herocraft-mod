@@ -9,6 +9,7 @@ import com.projecthero.mod.shangchi.ShangTable;
 import com.projecthero.mod.shangchi.rings.EnergyRing;
 import com.projecthero.mod.shangchi.rings.RingPaths;
 import com.projecthero.mod.shangchi.rings.RingShape;
+import com.projecthero.mod.shangchi.rings.RingWay;
 import com.projecthero.mod.shangchi.rings.RingsState;
 import com.projecthero.mod.shangchi.temple.MasterArena;
 import com.projecthero.mod.shangchi.temple.TempleMaster;
@@ -28,8 +29,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Shang-Chi: what the Temple Master does with his ten rings and with his court ({@link TempleMaster}), drawn in the world: every ring
- * that is not on his arm flies after the place it should be in, so it always gets there by flying. No metal ring of his is wider than
- * {@link EnergyRing#METAL}: the wheels, what carries the earth and the storm are small rings racing round a {@link RingBand}.
+ * that is not on his arm flies after the place it should be in, so it always gets there by flying. It leaves an arm over the hand, and comes home
+ * the same way ({@link RingHome}): round the blocks, over the finger tips and down the forearm. No metal ring of his is wider than a block
+ * ({@link RingPaths#fit}): the wheels, what carries the earth and the storm are small rings racing round a {@link RingBand}.
  */
 final class MasterCourt {
 	private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -44,6 +46,19 @@ final class MasterCourt {
 		final double[] left = new double[RingsState.COUNT];
 		double last = -1;
 		int bolts;
+		/** Which arm it is on (or goes to), how many pixels down it, and how fast it slides off. */
+		final boolean[] right = new boolean[RingsState.COUNT];
+		final float[] y = new float[RingsState.COUNT], off = new float[RingsState.COUNT];
+		final boolean[] seated = new boolean[RingsState.COUNT];
+		/** On its way to an arm, and how it is turned there. */
+		final RingHome[] home = new RingHome[RingsState.COUNT];
+		final RingShapes.Place[] free = new RingShapes.Place[RingsState.COUNT];
+		/** How fast it flew last (blocks a tick). */
+		final Vec3[] speed = new Vec3[RingsState.COUNT];
+		/** Both arms as they were drawn last. */
+		final org.joml.Matrix4f[] arms = { new org.joml.Matrix4f(), new org.joml.Matrix4f() };
+		final Vec3[] cam = { Vec3.ZERO, Vec3.ZERO };
+		final double[] armAt = { -100, -100 };
 	}
 
 	/** Where a ring should be now; {@code hard}: exactly there, not on its way. */
@@ -51,6 +66,9 @@ final class MasterCourt {
 		Vec3 at, axis = UP;
 		float r = 0.2f;
 		boolean arm, hard;
+		/** For an arm: which one, and how many pixels down it. */
+		boolean right;
+		float y;
 		/** Racing in an energy ring: its middle, axis and radius (to get into it from afar). */
 		Vec3 round, about;
 		double wide;
@@ -58,7 +76,7 @@ final class MasterCourt {
 		void to(Vec3 p, Vec3 ax, double size) {
 			at = p;
 			axis = ax.lengthSqr() < 1.0e-6 ? UP : ax.normalize();
-			r = (float) Math.min(EnergyRing.METAL, size);
+			r = RingPaths.fit((float) size);
 			arm = false;
 			hard = false;
 			round = null;
@@ -97,9 +115,80 @@ final class MasterCourt {
 		return (Rings) m.rings;
 	}
 
-	/** Is ring {@code i} on his arm ({@link TempleMasterRenderer})? */
-	static boolean onArm(TempleMaster m, int i) {
-		return m.ringed() && rings(m).arm[i];
+	/** Is ring {@code i} on that arm of his ({@link TempleMasterRenderer})? */
+	static boolean onArm(TempleMaster m, int i, boolean right) {
+		return m.ringed() && rings(m).arm[i] && rings(m).right[i] == right;
+	}
+
+	/** How many model pixels down it. */
+	static float down(TempleMaster m, int i) {
+		return rings(m).y[i];
+	}
+
+	/** His arm as it is drawn now. */
+	static void arm(TempleMaster m, boolean right, org.joml.Matrix4f pose, Vec3 camera) {
+		Rings k = rings(m);
+		int a = right ? 0 : 1;
+		k.arms[a].set(pose);
+		k.cam[a] = camera;
+		k.armAt[a] = ShangClock.now();
+	}
+
+	/** A point in the middle of his arm, {@code y} model pixels down it, in the world. */
+	private static Vec3 along(TempleMaster m, boolean right, float y, float partial) {
+		Rings k = rings(m);
+		int a = right ? 0 : 1;
+		if (ShangClock.now() - k.armAt[a] > 2) { // (out of the picture)
+			return hand(m, right, partial).add(Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial)).scale((y - 10) / 16));
+		}
+		Vector3f v = k.arms[a].transformPosition(new Vector3f((right ? -1 : 1) / 16f, y / 16f, 0));
+		return k.cam[a].add(v.x, v.y, v.z);
+	}
+
+	private static RingHome.Arm homeArm(TempleMaster m, boolean right, float partial) {
+		Vec3 gate = along(m, right, RingFlight.OFF_HAND, partial), axis = gate.subtract(along(m, right, 6, partial)).normalize(), feet = m.getPosition(partial),
+				side = RingPaths.side(Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial)));
+		return new RingHome.Arm() {
+			@Override
+			public Vec3 gate() {
+				return gate;
+			}
+
+			@Override
+			public Vec3 axis() {
+				return axis;
+			}
+
+			@Override
+			public Vec3 feet() {
+				return feet;
+			}
+
+			@Override
+			public double height() {
+				return m.getBbHeight();
+			}
+
+			@Override
+			public Vec3 side() {
+				return side;
+			}
+
+			@Override
+			public boolean right() {
+				return right;
+			}
+
+			@Override
+			public float size() {
+				return 0.2f;
+			}
+		};
+	}
+
+	/** The Dragon Palm: all ten go onto his right arm, and stay there for the blow. */
+	private static boolean palm(TempleMaster m) {
+		return m.anim() == ShangAnim.PALM_HOLD || m.anim() == ShangAnim.PALM && age(m) < 12;
 	}
 
 	static double landed(TempleMaster m, int i) {
@@ -223,11 +312,17 @@ final class MasterCourt {
 				return;
 			}
 		}
-		if (m.anim() == ShangAnim.PALM_HOLD) { // round the ball
+		if (palm(m)) {
+			o.to(hand(m, true, partial), UP, 0.16);
+			o.arm = o.right = true;
+			o.y = 10.1f - 1.56f * (i % RingsState.PER_ARM) - (right ? 0 : 0.78f);
+			return;
+		}
+		if (m.anim() == ShangAnim.BALL_HOLD) { // round the ball
 			Vec3 c = ballAt(m, partial);
-			double a = i * 2.399 + (i % 2 == 0 ? 1 : -1) * now * 0.42, r = m.isNoGravity() ? 1.15 : 0.7;
+			double a = i * 2.399 + (i % 2 == 0 ? 1 : -1) * now * 0.42, r = 1.15;
 			Vec3 axis = new Vec3(Math.sin(i * 2.1), 0.75, Math.cos(i * 1.7)).normalize(), x = RingPaths.side(axis), y = x.cross(axis);
-			o.to(c.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)), y.scale(Math.cos(a)).subtract(x.scale(Math.sin(a))), m.isNoGravity() ? 0.3 : 0.2);
+			o.to(c.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)), y.scale(Math.cos(a)).subtract(x.scale(Math.sin(a))), 0.3);
 			return;
 		}
 		if (m.phase() == 3 && i >= 6) { // two in each wheel
@@ -290,6 +385,8 @@ final class MasterCourt {
 		}
 		o.to(hand(m, right, partial), UP, 0.16);
 		o.arm = true;
+		o.right = right;
+		o.y = RingFlight.SLOT[i % RingsState.PER_ARM];
 	}
 
 	private static final double PILLAR_RING = 2.5;
@@ -328,22 +425,66 @@ final class MasterCourt {
 				BlockPos b = m.pedestal();
 				k.at[i] = m.since(now) < 40 && !b.equals(BlockPos.ZERO) ? Vec3.atBottomCenterOf(b).add(0, 1.3 + 0.1 * i, 0) : o.at;
 				k.axis[i] = UP;
+				k.speed[i] = Vec3.ZERO;
 				k.r[i] = 0.17f;
 				k.left[i] = clock + i * 1.6;
 				k.trail[i] = new Vec3[TRAIL];
 			}
-			if (k.arm[i] && o.arm) {
-				k.at[i] = o.at;
+			if (k.arm[i] && o.arm && k.right[i] == o.right) { // it slides down to its place and sits
+				k.off[i] = 0;
+				k.y[i] += (o.y - k.y[i]) * (float) (1 - Math.exp(-dt * 0.62));
+				k.at[i] = along(m, o.right, k.y[i], partial);
+				if (!k.seated[i] && Math.abs(k.y[i] - o.y) < 0.35f) {
+					k.seated[i] = true;
+					k.left[i] = clock;
+					RingSparks.clink(k.at[i], UP, false, ink());
+				}
 				continue;
 			}
-			if (k.arm[i]) {
+			if (k.arm[i]) { // up the forearm and off over the hand
+				k.off[i] += (float) dt * 1.9f;
+				k.y[i] += k.off[i] * (float) dt;
+				k.at[i] = along(m, k.right[i], Math.min(k.y[i], RingFlight.OFF_HAND), partial);
+				if (k.y[i] < RingFlight.OFF_HAND) {
+					continue;
+				}
 				k.arm[i] = false;
+				k.axis[i] = k.at[i].subtract(along(m, k.right[i], 6, partial)).normalize();
+				k.speed[i] = k.axis[i].scale(0.7);
+				k.r[i] = 0.2f;
+				k.off[i] = 0;
 				java.util.Arrays.fill(k.trail[i], null);
 				k.left[i] = clock - 100;
 			}
 			if (clock < k.left[i]) {
 				continue;
 			}
+			if (o.arm) {
+				RingHome.Arm arm = homeArm(m, o.right, partial);
+				if (k.home[i] == null || k.right[i] != o.right) {
+					java.util.List<Vec3> way = RingWay.find(m.level(), m, k.at[i], arm.gate().add(arm.axis()), 500);
+					k.home[i] = new RingHome(m.level(), m, k.at[i], k.speed[i], way == null ? java.util.List.of() : way);
+					k.right[i] = o.right;
+					k.free[i] = new RingShapes.Place();
+				}
+				boolean on = k.home[i].step(clock, arm, k.free[i]);
+				k.at[i] = k.free[i].pos;
+				k.axis[i] = arm.axis();
+				k.r[i] = (float) Mth.lerp(1 - Math.exp(-dt * 0.4), k.r[i], k.free[i].r);
+				if (on) {
+					k.arm[i] = true;
+					k.y[i] = RingFlight.OFF_HAND;
+					k.seated[i] = false;
+					k.home[i] = null;
+					k.free[i] = null;
+				} else if (beat != was) {
+					System.arraycopy(k.trail[i], 0, k.trail[i], 1, TRAIL - 1);
+					k.trail[i][0] = k.at[i];
+				}
+				continue;
+			}
+			k.home[i] = null;
+			k.free[i] = null;
 			if (o.round != null) {
 				Vec3 in = o.join(k.at[i]);
 				if (k.at[i].distanceTo(in) > 0.7) { // on its way there
@@ -360,14 +501,13 @@ final class MasterCourt {
 			if (!o.hard && far > 4) {
 				to = to.add(0, 0.12 * dt, 0); // a little over the heads
 			}
+			if (dt > 0.01) {
+				Vec3 v = to.subtract(k.at[i]).scale(1 / dt);
+				k.speed[i] = v.lengthSqr() > 4 ? v.normalize().scale(2) : v;
+			}
 			k.at[i] = to;
 			k.axis[i] = k.axis[i].lerp(o.axis.dot(k.axis[i]) < 0 ? o.axis.scale(-1) : o.axis, Math.min(1, f * 1.4)).normalize();
 			k.r[i] = (float) Mth.lerp(Math.min(1, f * 1.2), k.r[i], o.r);
-			if (o.arm && k.at[i].distanceTo(o.at) < 0.3) {
-				k.arm[i] = true;
-				k.left[i] = clock;
-				RingSparks.clink(k.at[i], UP, false, ink());
-			}
 			if (beat != was) {
 				System.arraycopy(k.trail[i], 0, k.trail[i], 1, TRAIL - 1);
 				k.trail[i][0] = racing ? null : k.at[i]; // (their trail is the band)
@@ -380,6 +520,9 @@ final class MasterCourt {
 		float r = k.r[i], heat = ShangClock.now() < k.left[i] ? 0.25f : 1, time = (float) ShangClock.now();
 		RingShapes.Place p = new RingShapes.Place();
 		p.at(at, k.axis[i], r).spin(time * 0.16 + i);
+		if (k.free[i] != null) {
+			p.rot.set(k.free[i].rot);
+		}
 		pose.pushPose();
 		pose.translate(at.x - g.eye().x, at.y - g.eye().y, at.z - g.eye().z);
 		pose.mulPose(p.rot);
@@ -735,12 +878,18 @@ final class MasterCourt {
 	}
 
 	private static void ball(TempleMaster m, double now, RingFire.Brush g, float partial) {
-		if (m.anim() == ShangAnim.PALM_HOLD) {
-			double a = age(m);
-			boolean big = m.isNoGravity();
-			float k = (float) Mth.clamp(a / (big ? TempleMaster.AIMED - TempleMaster.UP : 22), 0, 1);
+		if (palm(m)) { // the fist burns with all ten behind it
+			float k = m.anim() == ShangAnim.PALM ? (float) Mth.clamp(1 - (age(m) - 4) / 6, 0, 1) : (float) Mth.clamp((age(m) - 8) / 12, 0, 1);
+			if (k > 0) {
+				Vec3 c = along(m, true, 11.5f, partial);
+				RingFire.ball(g, ink(), c, 0.08f + 0.2f * k, k, 41);
+				RingFire.pool(g, ink(), c, 1 + k, 0.7f * k);
+			}
+		}
+		if (m.anim() == ShangAnim.BALL_HOLD) {
+			float k = (float) Mth.clamp(age(m) / (TempleMaster.AIMED - TempleMaster.UP), 0, 1);
 			Vec3 c = ballAt(m, partial);
-			RingFire.ball(g, ink(), c, big ? 0.2f + 0.65f * k : 0.12f + 0.2f * k, k, 41);
+			RingFire.ball(g, ink(), c, 0.2f + 0.65f * k, k, 41);
 			RingFire.pool(g, ink(), c, 1 + 2 * k, 0.4f + 0.6f * k);
 		}
 		CompoundTag d = m.court().getCompound("Dragon");

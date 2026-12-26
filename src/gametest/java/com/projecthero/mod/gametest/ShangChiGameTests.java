@@ -310,6 +310,131 @@ public class ShangChiGameTests implements FabricGameTest {
 		}));
 	}
 
+	/** With the rings: tapped, with Shift, held, and both, every key does its own thing, and it is still ten rings. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1200)
+	public void everyRingKeyTappedAndHeld(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		Zombie z = zombie(helper, 4.5, 6.0);
+		AbilitySlot[] keys = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_4, AbilitySlot.SLOT_6 };
+		int n = 0;
+		for (AbilitySlot k : keys) {
+			for (int how = 0; how < 4; how++) {
+				String id = ShangAbilityManager.idsOf(k, true)[how];
+				if (id.isEmpty() || id.equals(ShangAbilityManager.DRAGON)) {
+					continue;
+				}
+				boolean shift = how % 2 == 1, hold = how > 1;
+				long t = 4 + 44L * n++;
+				helper.runAfterDelay(t, () -> {
+					ShangChi.clearTransient(p);
+					ShangChi.clearCooldowns(p);
+					Vec3 at = helper.absoluteVec(new Vec3(4.5, 2, 3.0)), zat = helper.absoluteVec(new Vec3(4.5, 2, 6.0));
+					p.moveTo(at.x, at.y, at.z, 0, 0);
+					z.moveTo(zat.x, zat.y, zat.z);
+					z.setHealth(140);
+					p.setOnGround(true);
+					p.setShiftKeyDown(shift);
+					ShangAbilityManager.handle(p, k, true);
+				});
+				helper.runAfterDelay(t + 2, () -> {
+					if (!hold) {
+						ShangAbilityManager.handle(p, k, false);
+						p.setShiftKeyDown(false);
+						helper.assertTrue(ShangChi.state(p).anim != com.projecthero.mod.shangchi.ShangAnim.NONE, id + " does something");
+					}
+				});
+				helper.runAfterDelay(t + 14, () -> {
+					ten(helper, p, "during " + id);
+					if (hold) {
+						helper.assertTrue(ShangChi.state(p).anim != com.projecthero.mod.shangchi.ShangAnim.NONE || ShangChi.charging(p), id + " held does something");
+						helper.assertTrue(Rings.onArms(p) < 10, id + " uses the rings");
+						ShangAbilityManager.handle(p, k, false);
+						p.setShiftKeyDown(false);
+					}
+				});
+			}
+		}
+		helper.runAfterDelay(8 + 44L * n, () -> done(helper, p));
+	}
+
+	/** The user's rule: whatever a move asks for, no ring is wider than one block. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void noRingIsEverWiderThanABlock(GameTestHelper helper) {
+		for (float r = 0; r < 6; r += 0.01f) {
+			float w = com.projecthero.mod.shangchi.rings.RingPaths.width(com.projecthero.mod.shangchi.rings.RingPaths.fit(r));
+			helper.assertTrue(w <= com.projecthero.mod.shangchi.rings.RingPaths.WIDEST, "asked for " + r + ": " + w + " wide");
+		}
+		helper.succeed();
+	}
+
+	/** H: off his arms and his own hands again; on: all ten back. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theRingsComeOffAndOn(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		helper.assertTrue(ShangChi.toggle(p) && !ShangChi.ringed(p) && ShangChi.hasRings(p), "off, but still his");
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(Rings.onArms(p) == 0, "none on his arms: " + Rings.onArms(p));
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
+			helper.assertTrue(ShangChi.state(p).anim == com.projecthero.mod.shangchi.ShangAnim.CRESCENT, "his own kick, not the rings' throw");
+			helper.assertTrue(ShangChi.toggle(p) && ShangChi.ringed(p), "on again");
+			helper.succeedWhen(() -> {
+				helper.assertTrue(Rings.onArms(p) == 10, "all ten home: " + Rings.onArms(p));
+				ShangChi.revoke(p);
+				p.discard();
+			});
+		});
+	}
+
+	/** The heap is kept in the save, is seen by everyone, and he calls it back from where it lies. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theHeapStaysWhereItFell(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		p.setYRot(0);
+		p.setXRot(40);
+		helper.assertTrue(ShangChi.drop(p) && !ShangChi.ringed(p), "dropped");
+		var s = com.projecthero.mod.shangchi.data.ShangState.fromTag(ShangChi.state(p).toTag());
+		helper.assertTrue(!s.on && s.pileIn.equals(helper.getLevel().dimension().location().toString()), "saved: " + s.pileIn);
+		helper.assertTrue(com.projecthero.mod.shangchi.rings.RingHeaps.in(helper.getLevel()).stream().anyMatch(h -> h.owner().equals(p.getUUID())), "in the world for everyone");
+		helper.runAfterDelay(30, () -> {
+			ShangChi.clearTransient(p); // death
+			helper.assertTrue(Rings.onArms(p) == 0 && !ShangChi.state(p).pileIn.isEmpty(), "it lies there through his death");
+			helper.assertTrue(ShangChi.toggle(p), "called");
+			helper.assertTrue(com.projecthero.mod.shangchi.rings.RingHeaps.in(helper.getLevel()).stream().noneMatch(h -> h.owner().equals(p.getUUID())), "no heap left");
+			helper.succeedWhen(() -> {
+				helper.assertTrue(Rings.onArms(p) == 10, "all ten home: " + Rings.onArms(p));
+				ShangChi.revoke(p);
+				p.discard();
+			});
+		});
+	}
+
+	/** Right-click: one ring brings the stack and what lies beside it, but nothing kept for somebody else. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void aRingFetchesWhatLiesThere(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		Vec3 at = helper.absoluteVec(new Vec3(4.5, 2.1, 6.5));
+		var items = new net.minecraft.world.item.Item[] { net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.BREAD, net.minecraft.world.item.Items.EMERALD };
+		for (int k = 0; k < 3; k++) {
+			var e = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), at.x + k * 0.3, at.y, at.z, new ItemStack(items[k], 3), 0, 0, 0);
+			if (k == 2) {
+				e.setTarget(java.util.UUID.randomUUID());
+			}
+			helper.getLevel().addFreshEntity(e);
+		}
+		helper.runAfterDelay(5, () -> {
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at);
+			helper.assertTrue(com.projecthero.mod.shangchi.ShangMoves.fetch(p), "a ring goes for them");
+			helper.succeedWhen(() -> {
+				helper.assertTrue(p.getInventory().countItem(items[0]) == 3 && p.getInventory().countItem(items[1]) == 3, "both are his");
+				helper.assertTrue(p.getInventory().countItem(items[2]) == 0, "not somebody else's");
+				helper.assertTrue(Rings.onArms(p) == 10, "and the ring is home");
+				ShangChi.revoke(p);
+				p.discard();
+			});
+		});
+	}
+
 	private void cutShort(GameTestHelper helper, String how, Consumer<ServerPlayer> cut) {
 		ServerPlayer p = shang(helper);
 		RingConstructs.pick(p, RingConstructs.PLATFORM);

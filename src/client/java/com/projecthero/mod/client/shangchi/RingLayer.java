@@ -93,10 +93,10 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 	/** The rings of one arm that are on it (or sliding along it), in the arm's own space. */
 	static void onArm(PoseStack pose, MultiBufferSource buffers, int light, RingFlight.Track t, boolean right, boolean slim, boolean far) {
 		float time = (float) ShangClock.now();
-		for (int k = 0; k < RingsState.PER_ARM; k++) {
-			int i = right ? k : k + RingsState.PER_ARM;
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			int k = i % RingsState.PER_ARM;
 			RingFlight.View v = t.views[i];
-			if (!v.onArm) {
+			if (!v.onArm || v.right != right) { // (the Dragon Palm has all ten on one arm)
 				continue;
 			}
 			// each a touch bigger than the last towards the elbow; past the hand they round out
@@ -104,6 +104,7 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 			float rx = (size - (slim ? 0.5f : 0)) * v.grow, rz = size * v.grow, round = Math.max(rx, rz);
 			rx = Mth.lerp(open, rx, round);
 			rz = Mth.lerp(open, rz, round);
+			RingWorld.widest = Math.max(RingWorld.widest, 2 * (Math.max(rx, rz) + 0.35f) / 16f);
 			pose.pushPose();
 			pose.translate((right ? -1 : 1) * (slim ? 0.5f : 1f) / 16f, v.y / 16f, 0);
 			if (v.tilt != 0) {
@@ -115,9 +116,8 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 		}
 		if (!far) {
 			float hot = 0;
-			for (int k = 0; k < RingsState.PER_ARM; k++) {
-				RingFlight.View v = t.views[right ? k : k + RingsState.PER_ARM];
-				hot = Math.max(hot, v.onArm ? v.heat : 0);
+			for (RingFlight.View v : t.views) {
+				hot = Math.max(hot, v.onArm && v.right == right ? v.heat : 0);
 			}
 			arcs(pose, buffers, t.ink, right, slim, (hot - 0.45f) / 0.55f, time);
 		}

@@ -184,16 +184,47 @@ final class ShangClips {
 				e(28).r(-1.2f, 4, -7.6f).l(1.2f, 4, -7.6f).feet(), e(34).feet()));
 		CLIPS.put(ShangAnim.LAND, List.of(e(0).r(-6, 5, -3).l(6, 5, -3).feet(), e(3).r(-6.4f, 8.6f, -4).l(6.4f, 8.6f, -4).turn(0, 18, 0).hip(0, 4.6f, 0).rf(-3, 24, 1).lf(3, 24, -2).feet(),
 				e(10).feet()));
+		// ---- the kit's second round
+		CLIPS.put(ShangAnim.RING_KICK, List.of(f(0).feet(), f(3).r(-2, 4, -6).l(4, 5, -5).turn(52, 10, 0).hip(0, 3, 0.4f).spin(35).rf(-2.6f, 24, 4).lf(1, 24, -1.5f).feet(),
+				f(5.4f).r(-4, 5, -4).l(4, 4, -4).turn(10, 12, 0).hip(0, 1.2f, 0).spin(210).rf(-3, 15, -4).lf(0.8f, 24, 0).feet(),
+				f(8).r(-6, 5, 3).l(5.6f, 4, -2.6f).turn(-26, -26, -8).hip(0.4f, 0.2f, 1).spin(360).rf(-0.8f, 8.6f, -11.8f).lf(1.2f, 24, 1.6f).feet(),
+				f(11).r(-6, 5, 2.4f).l(5.6f, 4, -2.6f).turn(-24, -24, -7).hip(0.4f, 0.3f, 1).spin(360).rf(-0.6f, 9.2f, -11.4f).lf(1.2f, 24, 1.6f).feet(),
+				f(14.5f).hip(0, 2, 0).spin(360).rf(-2.6f, 21, -4).lf(1.6f, 24, 1).feet(), f(18).spin(360).feet()));
+		CLIPS.put(ShangAnim.SLAM, List.of(f(0), f(3.6f).r(-4.6f, -5.4f, -3).l(2.6f, 3, -6).turn(26, -12, 0).hip(0, 0.4f, 0.6f).rf(-3, 24, 3).lf(3, 24, -3).feet(),
+				f(7).r(-0.6f, 13.4f, -7.6f).l(6, 8, 3).turn(-14, 44, 0).hip(0, 6.4f, -1).rf(-3.6f, 24, 6.6f).lf(3, 24, -5).feet(),
+				f(11).r(-0.6f, 13.2f, -7.6f).l(6, 8, 2.6f).turn(-14, 42, 0).hip(0, 6.4f, -1).rf(-3.6f, 24, 6.6f).lf(3, 24, -5).feet(), f(18)));
+		CLIPS.put(ShangAnim.BURST, List.of(f(0).r(-0.8f, 3.2f, -10.4f).l(0.8f, 3.2f, -10.4f).turn(0, 8, 0).hip(0, 2, -1), f(3).r(-9.6f, 2.4f, -5).l(9.6f, 2.4f, -5).turn(0, -8, 0).hip(0, 1.8f, 0.8f),
+				f(9).r(-9, 3, -5).l(9, 3, -5).turn(0, -6, 0).hip(0, 1.8f, 0.6f), f(14)));
+		CLIPS.put(ShangAnim.LAUNCH, List.of(e(0).r(-4.6f, 5, -5).l(4.6f, 5, -5).turn(0, 16, 0).hip(0, 4.4f, 0).feet(), e(1.8f).r(-5, 13, -2.6f).l(5, 13, -2.6f).turn(0, 24, 0).hip(0, 4.6f, 0).feet(),
+				e(4.6f).r(-5.6f, 11.6f, 4).l(5.6f, 11.6f, 4).turn(0, 24, 0).hip(0, 0, 0.6f).rf(-2, 20.6f, 6.6f).lf(2, 22, 3).feet(),
+				e(11).r(-6.4f, 9.6f, 3).l(6.4f, 9.6f, 3).turn(0, 20, 0).rf(-2, 21, 5).lf(2, 19.6f, -1).feet(), e(16).r(-6, 8, -2).l(6, 8, -2).feet()));
+		CLIPS.put(ShangAnim.HAMMER, List.of(f(0), f(8).r(-2.2f, -6.6f, 1.6f).l(2.2f, -6.6f, 1.6f).turn(0, -14, 0).hip(0, 0.4f, 0.8f).rf(-3.4f, 24, 3).lf(3, 24, -3).feet(),
+				f(11).r(-2.2f, -6.8f, 2).l(2.2f, -6.8f, 2).turn(0, -16, 0).hip(0, 0.4f, 1).rf(-3.4f, 24, 3).lf(3, 24, -3).feet(),
+				f(16).r(-1.5f, 8.4f, -10).l(1.5f, 8.4f, -10).turn(0, 34, 0).hip(0, 4.6f, -1.6f).rf(-4, 24, 6).lf(3.4f, 24, -6).feet(),
+				f(21).r(-1.5f, 8, -10).l(1.5f, 8, -10).turn(0, 31, 0).hip(0, 4.4f, -1.4f).rf(-4, 24, 6).lf(3.4f, 24, -6).feet(), f(28)));
+		CLIPS.put(ShangAnim.RINGS_OFF, List.of(e(0), e(4).r(-3.6f, 6, -9.4f).l(3.6f, 6, -9.4f).turn(0, 3, 0), e(9).r(-5, 6.4f, -8.6f).l(5, 6.4f, -8.6f), e(18).r(-5.4f, 7, -8).l(5.4f, 7, -8), e(26)));
+		CLIPS.put(ShangAnim.RINGS_ON, List.of(e(0), e(5).r(-5.4f, 7, -8).l(5.4f, 7, -8), e(12).r(-3.6f, 4.8f, -9.8f).l(3.6f, 4.8f, -9.8f).turn(0, -3, 0), e(28).r(-3.4f, 4.6f, -10).l(3.4f, 4.6f, -10), e(34)));
+		CLIPS.put(ShangAnim.FETCH, List.of(e(0), e(2.6f).r(-1.4f, 2.8f, -11).l(6, 10, 0).turn(-18, 2, 0), e(6).r(-1.6f, 3, -10.6f).l(6, 10, 0).turn(-15, 2, 0), e(9.4f).r(-3.4f, 4.4f, -7.6f).turn(6, 0, 0), e(14)));
+		CLIPS.put(ShangAnim.PUSH, List.of(f(0), f(3).r(-4, 5.4f, -1.6f).l(4, 5.4f, -1.6f).turn(0, 2, 0).hip(0, 3.6f, 2).rf(-3.6f, 24, 4.4f).lf(3, 24, -3).feet(),
+				f(5).r(-2, 3.2f, -11.4f).l(2, 3.2f, -11.4f).turn(0, 14, 0).hip(0, 2.4f, -3).rf(-3.4f, 24, 7).lf(2.8f, 24, -6.6f).feet(),
+				f(10).r(-2.2f, 3.2f, -10.8f).l(2.2f, 3.2f, -10.8f).turn(0, 12, 0).hip(0, 2.4f, -2.8f).rf(-3.4f, 24, 7).lf(2.8f, 24, -6.6f).feet(), f(16)));
 	}
 
 	/** The pose of clip {@code anim} at {@code t} ticks into {@code out}; false when there is none. {@code time} runs on for the held ones. */
 	static boolean sample(int anim, float t, double time, boolean wind, float[] out) {
 		switch (anim) {
 			case ShangAnim.PALM_HOLD -> {
-				float in = Mth.clamp(t / 5, 0, 1), a = (float) time * 0.13f;
-				Key k = f(0).r(-3 + 1.4f * Mth.cos(a), 8.2f + 1.2f * Mth.sin(a), -4.6f).l(1 - 1.4f * Mth.cos(a), 5.2f - 1.2f * Mth.sin(a), -6.4f).turn(14 + 4 * Mth.sin(a), 8, 0)
-						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet();
+				// the right arm out, the rings run on to it from the left; then the left hand holds it steady while it shakes with their strength
+				float in = Mth.clamp(t / 5, 0, 1), give = Mth.clamp((t - 7) / 5, 0, 1), a = 0.18f * give * Mth.sin((float) time * 2.3f);
+				Key k = f(0).r(-3.2f, 4.8f + a, -9.6f).l(Mth.lerp(give, 2.4f, 1.2f), Mth.lerp(give, 4.6f, 7.4f) + a, Mth.lerp(give, -9.6f, -6.8f)).turn(18 * in + 10 * give, 6, 0)
+						.hip(0, 4.2f * in, 0.8f).rf(-4.8f, 24, 3).lf(4.4f, 24, -2.4f).feet();
 				copy(k.v, out);
+				return true;
+			}
+			case ShangAnim.BALL_HOLD -> {
+				float in = Mth.clamp(t / 5, 0, 1), a = (float) time * 0.13f;
+				copy(f(0).r(-3 + 1.4f * Mth.cos(a), 8.2f + 1.2f * Mth.sin(a), -4.6f).l(1 - 1.4f * Mth.cos(a), 5.2f - 1.2f * Mth.sin(a), -6.4f).turn(14 + 4 * Mth.sin(a), 8, 0)
+						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet().v, out);
 				return true;
 			}
 			case ShangAnim.FLURRY -> { // three ticks a blow, right, left, right
@@ -203,6 +234,28 @@ final class ShangClips {
 				float high = Mth.sin(t * 0.9f);
 				copy(f(0).r(-3.4f + 3 * out1, 5.6f - (3 + high) * out1, -3.4f - 7.8f * out1).l(3.4f - 3 * out2, 5.6f - (3 - high) * out2, -3.4f - 7.8f * out2).turn(-26 * s, 9, 0)
 						.hip(0, 2.4f, -1.6f).rf(-3.4f, 24, 5.4f).lf(2.8f, 24, -5.4f).v, out);
+				return true;
+			}
+			case ShangAnim.SPIN -> { // round and round, a whip in each hand
+				float a = Mth.sin((float) time * 0.4f);
+				copy(e(0).r(-10.6f, 3.4f + a, -1).l(10.6f, 3.4f - a, -1).turn(0, 5, 0).hip(0, 2.4f, 0).rf(-3, 24, 1.6f).lf(3, 24, -1.6f).spin((float) com.projecthero.mod.shangchi.rings.RingPaths.spun(t)).feet().v, out);
+				return true;
+			}
+			case ShangAnim.VOLLEY -> { // arms wide while they fan out, then hand after hand sends one off
+				float open = Mth.clamp(t / 6, 0, 1), go = Mth.clamp((t - 10) / 3, 0, 1), a = t * Mth.PI / 3f, s = Mth.cos(a), r = go * Math.max(0, s), l = go * Math.max(0, -s);
+				copy(f(0).r(Mth.lerp(r, -7.6f, -1.6f), Mth.lerp(r, 3.2f, 2.6f), Mth.lerp(r, -6.8f, -11)).l(Mth.lerp(l, 7.6f, 1.6f), Mth.lerp(l, 3.2f, 2.6f), Mth.lerp(l, -6.8f, -11))
+						.turn(-16 * s * go, 2, 0).hip(0, 1.8f * open, 0).rf(-3.4f, 24, 4.4f).lf(3, 24, -4).v, out);
+				return true;
+			}
+			case ShangAnim.BEAMS -> {
+				float in = Mth.clamp(t / 6, 0, 1), a = t > 8 ? 0.16f * Mth.sin((float) time * 2.7f) : 0;
+				copy(f(0).r(Mth.lerp(in, -5, -2.6f), 3.2f + a, Mth.lerp(in, -4, -10.8f)).l(Mth.lerp(in, 5, 2.6f), 3.2f - a, Mth.lerp(in, -4, -10.8f)).turn(0, 11, 0).hip(0, 3 * in, -1.4f * in)
+						.rf(-3.6f, 24, 6).lf(3, 24, -5.6f).v, out);
+				return true;
+			}
+			case ShangAnim.DRILL -> { // flat out behind it
+				float a = 0.3f * Mth.sin((float) time * 0.9f);
+				copy(e(0).r(-2.2f, 2.4f + a, -10.8f).l(2.2f, 2.4f - a, -10.8f).turn(0, 58, 0).hip(0, 0, 2).rf(-1.8f, 17.6f, 9.4f + a).lf(1.8f, 18.4f, 9 - a).feet().v, out);
 				return true;
 			}
 			case ShangAnim.GUARD -> {

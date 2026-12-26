@@ -38,7 +38,8 @@ public final class ShangPose {
 		double start, blendFrom = -100, lastTime = -100;
 		final float[] pose = new float[ShangClips.SIZE], was = new float[ShangClips.SIZE];
 		float weight, legs, arms;
-		boolean ready;
+		boolean ready, /** which hand strikes when he just hits (left-click) in the stance */ left;
+		float hit;
 	}
 
 	private static final Map<UUID, Body> BODIES = new HashMap<>();
@@ -67,6 +68,32 @@ public final class ShangPose {
 	static boolean clip(Player p) {
 		return clipAge(p) >= 0;
 	}
+
+	/** The clip that plays, or 0. */
+	static int playing(Player p) {
+		return clip(p) ? ShangChi.peek(p).anim : ShangAnim.NONE;
+	}
+
+	/** How far his own first-person arms are up while he holds something, 0..1. */
+	static float armed(Player p) {
+		Body b = BODIES.get(p.getUUID());
+		return b == null ? 0 : b.arms;
+	}
+
+	/** Two seconds after his last move he is at ease again. The rings coming and going, and a fetch, aren't fighting. */
+	private static boolean stance(Player p, ShangState s, long game) {
+		if (s == null || ShangAnim.calm(s.anim)) {
+			return false;
+		}
+		long last = s.foughtAt;
+		if (s.anim != ShangAnim.NONE && ShangAnim.length(s.anim) < 1000) {
+			last = Math.max(last, s.animAt + ShangAnim.length(s.anim));
+		}
+		return game - last < STANCE && !p.isSleeping() && !p.isPassenger() && !p.isFallFlying() && !p.isVisuallySwimming();
+	}
+
+	/** Ticks he stays ready after his last move. */
+	static final int STANCE = 40;
 
 	static boolean guarding(Player p) {
 		ShangState s = ShangChi.peek(p);
@@ -102,15 +129,18 @@ public final class ShangPose {
 		float t = clipAge(p);
 		boolean clip = t >= 0, shaped = rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null || rings.shape(RingShape.STILTS) != null
 				|| rings.shape(RingShape.PLATFORM) != null || rings.shape(RingShape.GAUNTLETS) != null;
-		boolean stance = s != null && game - s.foughtAt < 100 && !p.isSleeping() && !p.isPassenger() && !p.isFallFlying() && !p.isVisuallySwimming();
-		boolean on = clip || shaped || stance;
-		b.weight = approach(b.weight, on ? 1 : 0, dt * (clip ? 0.6f : 0.16f));
-		b.arms = approach(b.arms, clip || shaped || p.getMainHandItem().isEmpty() ? 1 : 0, dt * 0.3f);
+		boolean stance = stance(p, s, game), bare = p.getMainHandItem().isEmpty();
+		boolean calm = !stance && !shaped && ShangAnim.calm(b.anim), ebbing = calm && t > ShangAnim.length(b.anim) - 7;
+		boolean on = clip && !ebbing || shaped || stance;
+		b.weight = approach(b.weight, on ? 1 : 0, dt * (clip && on ? 0.6f : on ? 0.16f : 0.09f));
+		b.arms = approach(b.arms, clip || shaped || bare ? 1 : 0, dt * 0.3f);
 		float[] o = b.pose;
-		boolean wind = ShangChi.wind(p);
-		if (!clip || !ShangClips.sample(b.anim, t, now, wind, o)) {
-			ShangClips.idle(wind, now, o);
+		if (!clip && calm && b.ready) {
+			// straight back to normal: no stance on the way
+		} else if (!clip || !ShangClips.sample(b.anim, t, now, false, o)) {
+			ShangClips.idle(false, now, o);
 			o[ShangClips.SPIN] = 0;
+			jab(p, b, o, bare);
 			if (rings.shape(RingShape.PLATFORM) != null) { // standing on the rings, one hand behind his back
 				float sway = Mth.sin((float) now * 0.09f);
 				set(o, ShangClips.RH, -1.6f, 3.6f + sway * 0.3f, -7);
@@ -144,6 +174,24 @@ public final class ShangPose {
 		}
 		b.ready = true;
 		return o;
+	}
+
+	/** A plain hit with the bare hand while he stands ready: left, right, left. */
+	private static void jab(Player p, Body b, float[] o, boolean bare) {
+		float hit = p.getAttackAnim(net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
+		if (hit > 0 && (b.hit <= 0 || hit < b.hit - 0.3f)) {
+			b.left = !b.left;
+		}
+		b.hit = hit;
+		if (hit <= 0 || !bare) {
+			return;
+		}
+		float k = Mth.sin(Mth.sqrt(hit) * Mth.PI);
+		int at = b.left ? ShangClips.LH : ShangClips.RH;
+		o[at] = Mth.lerp(k, o[at], b.left ? 0.4f : -0.4f);
+		o[at + 1] = Mth.lerp(k, o[at + 1], 2.6f);
+		o[at + 2] = Mth.lerp(k, o[at + 2], -11.2f);
+		o[ShangClips.YAW] = Mth.lerp(k, o[ShangClips.YAW], b.left ? 40 : -34);
 	}
 
 	private static float approach(float v, float to, float step) {
@@ -189,6 +237,7 @@ public final class ShangPose {
 		}
 		float w = b.weight;
 		if (w <= 0.001f) {
+			catching(p, m);
 			return;
 		}
 		TOUCHED.add(m);
@@ -224,6 +273,20 @@ public final class ShangPose {
 		}
 		boolean ground = swing == null && !(clipAge(p) >= 0 && (b.anim == ShangAnim.STEPS || b.anim == ShangAnim.DASH));
 		put(m, h, w, legs, still, w * b.arms, root, mid, p.isCrouching() ? -2 : 0, swing != null ? 0.35f : 1, ground);
+		if (swing == null && !clip(p)) {
+			catching(p, m);
+		}
+	}
+
+	/** His rings come home: that arm goes out to where he looks, straight, and they come over the hand and down it. */
+	private static void catching(Player p, HumanoidModel<?> m) {
+		for (int a = 0; a < 2; a++) {
+			float k = RingFlight.reach(p, a == 0);
+			if (k > 0.001f) {
+				float up = Mth.clamp(m.head.xRot, -0.9f, 0.6f) - 1.45f, out = m.head.yRot * 0.8f + (a == 0 ? 0.13f : -0.13f);
+				blend(a == 0 ? m.rightArm : m.leftArm, new Quaternionf().rotationZYX(0, out, up), k);
+			}
+		}
 	}
 
 	/**

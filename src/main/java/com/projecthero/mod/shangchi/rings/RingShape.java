@@ -23,6 +23,15 @@ public record RingShape(int kind, long at, long until, Vec3 a, Vec3 b, int ent, 
 	/** Rings that hang in the world ({@link Ring#PLACED}); the shape only says so. */
 	public static final int BRIDGE = 14, LADDER = 15, LAUNCHER = 16;
 
+	/** Constructs of the second round: the spinning cone he flies behind, the barrel, the disc swung overhead, the six that shoot, the whirl. */
+	public static final int DRILL = 17, CANNON = 18, HAMMER = 19, SENTRIES = 20, STORM = 21;
+	/** Moves: fanned out round him, a beam round each forearm, all on his leg, a whip in each hand, five lodged in a creature. */
+	public static final int FAN = 22, BEAMS = 23, LEG = 24, SPIN = 25, LODGE = 26;
+
+	public RingShape val(float v) {
+		return new RingShape(kind, at, until, a, b, ent, v, n);
+	}
+
 	public RingShape at(Vec3 na, Vec3 nb) {
 		return new RingShape(kind, at, until, na, nb, ent, val, n);
 	}
@@ -31,9 +40,9 @@ public record RingShape(int kind, long at, long until, Vec3 a, Vec3 b, int ent, 
 		return kind == SWING || kind == PULL || kind == REEL;
 	}
 
-	/** The ones picked on the Ring Wheel that last (V puts them away). */
+	/** The ones V makes (V again ends them). */
 	public static boolean construct(int kind) {
-		return kind >= STILTS && kind != DRAGON;
+		return kind >= STILTS && kind != DRAGON && kind <= STORM;
 	}
 
 	void write(RegistryFriendlyByteBuf buf) {

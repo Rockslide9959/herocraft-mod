@@ -41,7 +41,7 @@ public final class ShangMoveClient {
 		RingShape sh = null;
 		if (ShangChi.hasPower(p) && !p.isPassenger() && !p.isFallFlying() && !p.getAbilities().flying && !p.isSleeping()) {
 			RingsState s = Rings.peek(p);
-			for (int k : new int[] { RingShape.SWING, RingShape.PULL, RingShape.STILTS, RingShape.PLATFORM, RingShape.GIANT }) {
+			for (int k : new int[] { RingShape.SWING, RingShape.PULL, RingShape.DRILL, RingShape.STILTS, RingShape.PLATFORM, RingShape.GIANT }) {
 				if (s.shape(k) != null && (k != RingShape.GIANT || rides(p, s.shape(k)))) {
 					kind = k;
 					sh = s.shape(k);
@@ -71,6 +71,7 @@ public final class ShangMoveClient {
 		return switch (kind) {
 			case RingShape.SWING -> swing(p, sh, input);
 			case RingShape.PULL -> pull(p, sh);
+			case RingShape.DRILL -> drill(p);
 			case RingShape.STILTS -> stilts(p, input);
 			case RingShape.PLATFORM -> platform(p, input);
 			case RingShape.GIANT -> wheel(p, sh);
@@ -97,6 +98,46 @@ public final class ShangMoveClient {
 			p.setDeltaMovement(v.x * 0.45 + f.x * 0.16, up > 0 ? rise(up) : Mth.clamp(v.y * 0.4 + 0.42, 0.2, 0.85), v.z * 0.45 + f.z * 0.16);
 			vault = up > 0 ? 34 : 0;
 			over = f;
+		}
+	}
+
+	/** Behind the drill, where he looks. */
+	private static boolean drill(LocalPlayer p) {
+		if (ropeTicks++ < 4) {
+			return false; // it is still forming
+		}
+		Vec3 look = p.getLookAngle();
+		go(p, p.getDeltaMovement().lerp(look.scale(ShangTable.DRILL_SPEED), 0.3));
+		return true;
+	}
+
+	// ---------------------------------------------------------------- right-click: what a ring would fetch
+
+	private static net.minecraft.world.entity.item.ItemEntity fetch;
+	private static long fetchAt = -100, sent = -100;
+
+	/** What lies under his crosshair to be fetched, looked for a few times a second; null = nothing. */
+	static net.minecraft.world.entity.item.ItemEntity fetchable() {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		if (p == null || mc.screen != null || !ShangWheelClient.ownsKeys(p) || !ShangChi.ringed(p) || com.projecthero.mod.hero.PowerSuppression.isSuppressed(p)) {
+			fetch = null;
+			return null;
+		}
+		long now = p.level().getGameTime();
+		if (now - fetchAt > 3 || now < fetchAt) {
+			fetchAt = now;
+			fetch = com.projecthero.mod.shangchi.ShangMoves.fetchable(p);
+		}
+		return fetch != null && fetch.isAlive() ? fetch : null;
+	}
+
+	/** Right-click did nothing else ({@code ShangFetchMixin}). */
+	public static void rightClick() {
+		LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+		if (p != null && fetchable() != null && Math.abs(p.level().getGameTime() - sent) > 9) {
+			sent = p.level().getGameTime();
+			net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.shangchi.network.ShangActionPayload(com.projecthero.mod.shangchi.network.ShangActionPayload.FETCH));
 		}
 	}
 

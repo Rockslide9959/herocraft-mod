@@ -298,7 +298,7 @@ final class Stage {
 		RingInk k = ink;
 		push(at);
 		pose.mulPose(RingMesh.along(axis.lengthSqr() < 1.0e-8 ? new Vec3(0, 1, 0) : axis).rotateY((float) spin));
-		float q = (float) Math.min(EnergyRing.METAL, r);
+		float q = com.projecthero.mod.shangchi.rings.RingPaths.fit((float) r);
 		RingMesh.draw(pose.last(), buffers, lit(at), k, q, q, Math.min(0.08f, q * 0.13f), Math.min(0.12f, 0.04f + q * 0.05f), 0, (float) heat, seed, (float) ShangClock.now(), 0,
 				at.distanceToSqr(eye) > 28 * 28);
 		pose.popPose();

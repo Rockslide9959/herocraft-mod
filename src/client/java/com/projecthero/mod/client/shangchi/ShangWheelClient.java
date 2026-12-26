@@ -29,6 +29,40 @@ public final class ShangWheelClient {
 		return st == null || st.activePower.isEmpty();
 	}
 
+	/** Shift + H: for how long it has been down (0 = it isn't, or it is done). */
+	private static int heap;
+
+	/** H is his while the Ten Rings are his. */
+	public static boolean ownsH(LocalPlayer p) {
+		return ownsKeys(p) && ShangChi.hasRings(p) && !ShangChi.peek(p).sealed && !com.projecthero.mod.hero.PowerSuppression.isSuppressed(p);
+	}
+
+	/** H: the rings on or off. With Shift: held, they go into a heap where he looks; tapped, it is the power selector as for everybody. */
+	public static void pressH() {
+		if (Screen.hasShiftDown()) {
+			heap = 1;
+		} else {
+			ClientPlayNetworking.send(new ShangActionPayload(ShangActionPayload.TOGGLE));
+		}
+	}
+
+	private static void tickHeap(Minecraft mc) {
+		if (heap == 0) {
+			return;
+		}
+		if (mc.screen != null || mc.player == null || !ownsH(mc.player)) {
+			heap = 0;
+		} else if (!ModKeyBindings.POWER_SELECT.isDown()) {
+			heap = 0;
+			com.projecthero.mod.client.ProjectHeroModClient.openPowerWheel(mc);
+		} else if (++heap > 7) {
+			heap = 0;
+			if (ShangChi.ringed(mc.player)) {
+				ClientPlayNetworking.send(new ShangActionPayload(ShangActionPayload.DROP));
+			}
+		}
+	}
+
 	public static boolean swallowV() {
 		return awaitRelease;
 	}
@@ -38,6 +72,7 @@ public final class ShangWheelClient {
 	}
 
 	public static void tickWheelHold(Minecraft mc) {
+		tickHeap(mc);
 		boolean down = ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_5.ordinal()].isDown();
 		if (awaitRelease && !down && mc.screen == null) {
 			awaitRelease = false;
