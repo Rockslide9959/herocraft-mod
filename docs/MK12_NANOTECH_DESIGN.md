@@ -6,7 +6,7 @@ to take the Mark 12 off and put it back on.
 
 **What it folds into:** a chest unit. Slim, dark navy, eight-sided, four claws, a small red reactor light and a red light bar under it, 3.7 x 5.2
 model pixels and about 1 pixel thick, on the breastbone exactly where the suit's own reactor is. Everything can grow out from that one point.
-The glow is the Mark 12's own red, not the films' blue. Everything hot (line tips, growing edges, seams) has a soft red halo in the game too (`NanoPainter.halos`).
+The glow is the Mark 12's own red, not the films' blue. Everything hot (line tips, growing edges, seams) has a soft red halo in the game too (`NanoMesh.halos`).
 
 ## Suit-up (4.06 s from the tap to the eyes)
 
@@ -47,14 +47,30 @@ Server, `ironman/nano/`:
 Client, `client/ironman/nano/`:
 
 * `NanoUndersuit`: the undersuit's pieces as outlines on the body's faces, and their timing. One file for the game and the preview (`scratchpad/v01811/mk12_nanotech/`), only the package line differs: change both.
-* `NanoSkinMixin` and `NanoView.skin`: the game draws the wearer's own body as ever, so its light, hit flash and shadow are vanilla's. Its skin is a copy with holes where the nanotech covers it, because the undersuit is tighter than the body. (Drawing the skin ourselves gave the grey smudge on the face.) The hook sits in `LivingEntityRenderer.getRenderType`: with the user's modpack one at the return of `PlayerRenderer.getTextureLocation` was never reached.
+* `NanoSkinMixin` and `NanoBody.skin`: the game draws the wearer's own body as ever, so its light, hit flash and shadow are vanilla's. Its skin is a copy with holes where the nanotech covers it, because the undersuit is tighter than the body; only repainted when the holes change. (Drawing the skin ourselves gave the grey smudge on the face.) The hook sits in `LivingEntityRenderer.getRenderType`: with the user's modpack one at the return of `PlayerRenderer.getTextureLocation` was never reached.
 * `NanoRig`: the movement as data and maths, from the preview. `FRAME_LINES` (the skeleton as text), `CELLS` (6528 scales; one shortest-path
   run from the lines gives each its place, parent and time), `PLATES` (148 rectangles of the suit's texels). Built once, off the render thread.
-* `NanoPainter`: draws a frame on the player's own model parts, so it follows every pose. White texture, the colours in the vertices. Faces turned away are skipped; past 24 blocks scales are twice as big.
+* `NanoPainter`: works a moment out as pieces on the player's model parts, so they follow every pose. It runs on its own thread
+  ("Project Hero nanotech", gone 10 s after the last clip). Faces turned away or walled in are left out, still plates and mesh are merged; past 24 blocks scales are twice as big.
+* `NanoMesh`: a finished moment. The render thread only puts it in place. `NanoEye`: the part poses and the camera it was worked out for.
+* `NanoBody`: what is kept per player while a clip runs: up to 60 moments a second for the world, 30 for the HUD figure, and two small pictures. If a moment
+  is late, the one before it stays up. If it cannot be drawn at all, the suit goes on without the show. Let go when the clip ends, on log-out and on a resource reload.
 * `NanoView`: the render layer, the pose, the view from inside (your own body with both hands raised, then the helmet closing over the
   screen), the unit. The worn armour's own model is hidden until 5.0 s and then takes over.
 * `NanoSounds`: the preview's sound timetable, played from the clip's clock.
 
+### Why it closed the game, and what it costs now (2026-12-26)
+
+The Iron Man HUD's small player drew the whole nanotech into the HUD's own buffer, up to 8 MB of it. When Windows had no memory left, that buffer could not grow.
+The `OutOfMemoryError` was lost, and the next thing the HUD drew used the dead buffer: "Buffer has been freed". So:
+
+* Every small figure in the HUD and the suit menus is drawn by `gui/HudDoll`, into buffers of its own. If it can't be drawn, only the figure is gone, for 10 s. New small figures go through it too.
+* Nothing of the clip is worked out on the render thread, and nothing twice.
+
+`scratchpad/v01811/mk12_nanotech/perf/run.sh` measures it in the finished jar with the modpack's mods (`perf`), refuses the HUD memory on purpose (`refuse`, `refuseall`: the old
+build closes with the user's crash report, this one plays on), and cuts clips short in every way (`bugs`). It can't be a gametest: those have no screen. `perf/compare` puts old and new pictures side by side.
+
+@@TABLE@@
 The offline preview (`scratchpad/v01811/mk12_nanotech/`) still works for trying out changes to the movement.
 
 ## Rules in game
