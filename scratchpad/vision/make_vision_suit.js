@@ -78,24 +78,18 @@ const glow = new Img(64, 64);
 each(40, 8, 8, 8, (x, y) => { if (s.key(x, y) === 'ffd702') glow.set(x, y, [255, 236, 120]); }); // the stone, on the hat layer
 each(8, 8, 8, 8, (x, y) => { if (s.key(x, y) === 'eeac00') glow.set(x, y, s.get(x, y)); }); // the eyes
 
-// ---- our own cape: broad pleats, a stepped green border with a gold line, green lining; and the collar's cloth
+// ---- our own cape and collar, yellow all over (user, 2026-12-26): the skin's golds in soft pleats, the lining a shade darker
 const lerp = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
-const DEEP = [0x8f, 0x70, 0x12], LIGHT = [0xee, 0xc6, 0x2c], LEAF = [0x12, 0x5a, 0x14], LEAF2 = [0x1c, 0x86, 0x1a], TRIM = [0xff, 0xdc, 0x58];
+const DEEP = [0xca, 0xac, 0x0e], LIGHT = [0xf4, 0xd4, 0x2e], LINING = [0xb2, 0x98, 0x0c], LINING2 = [0xd8, 0xb8, 0x10];
 const cloth = new Img(64, 48);
 each(0, 0, 64, 48, (x, y) => {
-  const lx = x % 32, edge = Math.min(lx, 31 - lx), pleat = 0.5 + 0.5 * Math.cos(lx * Math.PI * 2 / 6.2);
-  const hem = 47 - y - ((edge >> 2) % 2); // the border steps up and down along the hem
-  let c;
-  if (x >= 32) c = lerp(LEAF, LEAF2, 0.25 + 0.45 * pleat);
-  else if (edge < 2 || hem < 4) c = lerp(LEAF, LEAF2, 0.5 + 0.3 * pleat);
-  else if (edge === 2 || hem === 4) c = TRIM;
-  else c = lerp(DEEP, LIGHT, 0.2 + 0.45 * pleat + 0.25 * y / 47 + (y < 2 ? -0.2 : 0));
-  cloth.set(x, y, c);
+  const lx = x % 32, pleat = 0.5 + 0.5 * Math.cos(lx * Math.PI * 2 / 6.2);
+  cloth.set(x, y, x >= 32 ? lerp(LINING, LINING2, 0.2 + 0.6 * pleat) : lerp(DEEP, LIGHT, 0.15 + 0.6 * pleat + 0.25 * y / 47));
 });
 const collar = new Img(64, 32);
 each(0, 0, 64, 32, (x, y) => {
   const rib = 0.5 + 0.5 * Math.cos(x * Math.PI * 2 / 8), out = y < 12, inn = y < 24;
-  collar.set(x, y, out ? (y === 1 ? lerp(LEAF, LEAF2, 0.6) : lerp(DEEP, LIGHT, 0.75 - y * 0.03 + 0.2 * rib)) : inn ? lerp(LEAF, LEAF2, 0.2 + 0.4 * rib) : y < 28 ? TRIM : lerp(DEEP, LIGHT, 0.45));
+  collar.set(x, y, out ? lerp(DEEP, LIGHT, 0.75 - y * 0.03 + 0.2 * rib) : inn ? lerp(LINING, LINING2, 0.3 + 0.6 * rib) : y < 28 ? LIGHT : lerp(DEEP, LIGHT, 0.5));
 });
 s.save('suit_slim.png'); wide.save('suit.png'); glow.save('suit_glow.png'); glow.save('suit_glow_slim.png'); cloth.save('cape.png'); collar.save('collar.png');
 

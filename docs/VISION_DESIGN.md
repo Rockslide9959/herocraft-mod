@@ -17,7 +17,8 @@ Drawn from the MCU (Avengers: Age of Ultron, Captain America: Civil War, Avenger
     each cape gold on the head, arms and shoulders became the green of the same step, the back was painted in from the front's bands,
     the backs of the legs mirror their fronts. The script fails if a cape texel or a hole is left.
   - `suit_glow*.png`: the Mind Stone on the brow and the eyes.
-  - `cape.png` and `collar.png`: our own design. Gold pleats, a stepped green border with a gold line, green lining.
+  - `cape.png` and `collar.png`: our own design. Yellow all over in the skin's golds (the user's call), soft
+    pleats, the lining a shade darker.
 - `VisionCapeLayer`: the cape on the shared cloth (`CapeFabrics.VISION`).
 - `VisionCollarLayer`: the standing collar. Its inside stays outside the circle the head's corners sweep; it turns 0.25x with the head
   and tips back when he looks up. The hologram sinks it with the cape.
