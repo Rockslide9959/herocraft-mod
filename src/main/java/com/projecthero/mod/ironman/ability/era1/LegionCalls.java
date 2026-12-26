@@ -149,7 +149,7 @@ public final class LegionCalls {
 		return 0;
 	}
 
-	private static void ticket(ServerLevel level, BlockPos pos) {
+	public static void ticket(ServerLevel level, BlockPos pos) {
 		ChunkPos cp = new ChunkPos(pos);
 		level.getChunkSource().addRegionTicket(MicroRepeaterCall.SENTRY_TICKET, cp, 2, cp);
 	}
@@ -192,32 +192,39 @@ public final class LegionCalls {
 
 	/** The four pieces off the rack and into the air, in one tick: never both, never neither. */
 	private static boolean liftOff(ServerPlayer p, ServerLevel level, Call c) {
-		if (!(level.getBlockEntity(c.pos()) instanceof IronManSuitPlatformBlockEntity be) || be.locked() || be.intaking() || !be.isFull()
-				|| !c.suitId().equals(be.storedSuitId()) || be.owner().isPresent() && !be.owner().get().equals(p.getUUID())) {
+		IronManSentryEntity s = offRack(p, level, c.pos(), c.suitId(), EraThree.callCost(Math.sqrt(c.pos().distSqr(p.blockPosition()))));
+		if (s == null) {
 			return false;
 		}
-		Vec3 at = Vec3.atBottomCenterOf(c.pos().above());
+		s.setCommand(c.order());
+		s.joinSquad();
+		return true;
+	}
+
+	/** {@code suitId} whole off {@code p}'s platform at {@code pos} (its land is there and ticking), {@code cost} of its charge spent. Null = it stays on it. */
+	public static IronManSentryEntity offRack(ServerPlayer p, ServerLevel level, BlockPos pos, String suitId, float cost) {
+		if (!(level.getBlockEntity(pos) instanceof IronManSuitPlatformBlockEntity be) || be.locked() || be.intaking() || !be.isFull()
+				|| !suitId.equals(be.storedSuitId()) || be.owner().isPresent() && !be.owner().get().equals(p.getUUID())) {
+			return null;
+		}
+		Vec3 at = Vec3.atBottomCenterOf(pos.above());
 		if (!IronManSentryEntity.roomAt(level, at)) {
-			return false;
+			return null;
 		}
-		float cap = IronManEnergy.capacity(c.suitId()), energy = be.suitEnergy(), integrity = be.suitIntegrity();
-		float cost = cap * EraThree.callCost(at.distanceTo(p.position()));
-		if (energy < cost) {
-			return false;
+		float energy = be.suitEnergy(), integrity = be.suitIntegrity(), spent = IronManEnergy.capacity(suitId) * cost;
+		if (energy < spent || integrity <= 0f) {
+			return null;
 		}
 		if (be.owner().isEmpty()) {
 			be.bindTo(p.getUUID());
 		}
 		List<ItemStack> pieces = new ArrayList<>();
 		for (ArmorItem.Type type : TYPES) {
-			ItemStack st = be.takePieceStack(c.suitId(), type);
-			IronManPlatformReturn.tagHome(st, level, c.pos());
+			ItemStack st = be.takePieceStack(suitId, type);
+			IronManPlatformReturn.tagHome(st, level, pos);
 			pieces.add(st);
 		}
-		IronManSentryEntity s = IronManSentryEntity.offPlatform(level, p, c.suitId(), pieces, at, energy - cost, integrity, c.pos());
-		s.setCommand(c.order());
-		s.joinSquad();
-		return true;
+		return IronManSentryEntity.offPlatform(level, p, suitId, pieces, at, energy - spent, integrity, pos);
 	}
 
 	// ------------------------------------------------------------------ the HUD

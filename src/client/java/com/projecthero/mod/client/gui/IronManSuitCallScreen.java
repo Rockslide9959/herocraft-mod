@@ -44,7 +44,7 @@ import net.minecraft.Util;
  * {@link IronManUiLayout} (gametested to fit 320 x 240).
  */
 public final class IronManSuitCallScreen extends Screen {
-	private record Card(String suitId, int source, float energyFrac, float integrityFrac, int distance, boolean available) {
+	private record Card(String suitId, int source, float energyFrac, float integrityFrac, int distance, boolean available, int cost, String from, int way) {
 	}
 
 	private final List<IronManSuitListPayload.Option> options;
@@ -79,20 +79,24 @@ public final class IronManSuitCallScreen extends Screen {
 			if (!repeatersOn() && o.source() == IronManSuitListPayload.SOURCE_SENTRY) { // v0.18.11 Era III: the hold-C list
 				callable = o.energyFrac() < 0f || o.integrityFrac() > 0f && o.energyFrac() >= com.projecthero.mod.ironman.suit.EraThree.callCost(o.distance());
 			}
-			cards.add(new Card(o.suitId(), o.source(), o.energyFrac(), o.integrityFrac(), o.distance(), callable));
+			if (o.source() == IronManSuitListPayload.SOURCE_ABROAD) { // v0.18.11 (user): through dimensions
+				callable = o.energyFrac() < 0f || o.integrityFrac() > 0f && Math.round(o.energyFrac() * 100f) >= o.cost();
+			}
+			cards.add(new Card(o.suitId(), o.source(), o.energyFrac(), o.integrityFrac(), o.distance(), callable, o.cost(), o.from(), o.way()));
 			listed.add(o.suitId());
 		}
 		// built suits the server could not reach: shown, greyed, unpickable -- v0.17.7 (user): not in the Micro-Repeaters picker, which
 		// lists only what can be called
 		TonyStarkState state = state();
-		boolean eraThreeList = !repeatersOn() && options.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_SENTRY); // v0.18.11: the hold-C list
+		boolean eraThreeList = !repeatersOn() && options.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_SENTRY
+				|| o.source() == IronManSuitListPayload.SOURCE_ABROAD); // v0.18.11: the hold-C list
 		if (state != null && !repeatersOn() && !eraThreeList) {
 			for (String id : state.builtSuits) {
 				IronManSuit suit = IronManSuits.byId(id);
 				if (suit == null || listed.contains(id)) {
 					continue;
 				}
-				cards.add(new Card(id, -1, storedEnergy(state, id), storedIntegrity(state, id), 0, false));
+				cards.add(new Card(id, -1, storedEnergy(state, id), storedIntegrity(state, id), 0, false, 0, "", 0));
 			}
 		}
 		cards.sort((a, b) -> {
@@ -227,12 +231,18 @@ public final class IronManSuitCallScreen extends Screen {
 		renderCompare(g);
 		// v0.15.1: with platform suits locked for want of the Stark Glasses, the hint line says so instead
 		boolean locked = anyLockedPlatformCard();
-		String hint = IronManGui.fit(font, Component.translatable(sentryHint() ? "screen.projecthero.suit_call.hint_sentry" // v0.18.11
+		Card over = hovered >= 0 && hovered < cards.size() ? cards.get(hovered) : null;
+		String hint = over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD // v0.18.11 (user): what it takes, before the click
+				? IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.abroad_way_" + over.way,
+						com.projecthero.mod.server.ServerRulesText.dim(net.minecraft.resources.ResourceLocation.parse(over.from)), over.cost).getString(), width - 12)
+				: IronManGui.fit(font, Component.translatable(sentryHint() ? "screen.projecthero.suit_call.hint_sentry" // v0.18.11
 				: !locked ? "screen.projecthero.suit_call.hint"
 				: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only_hint" // v0.17.7
 				: "screen.projecthero.suit_call.hint"), width - 12); // v0.15.7: no gear -- no nagging
+		int half = this.font.width(hint) / 2 + 4; // v0.18.11: readable over the hearts behind it
+		g.fill(width / 2 - half, height - 37, width / 2 + half, height - 25, 0xC0101418);
 		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && repeatersOn() && !sentryHint()
-				? IronManGui.GOLD : IronManGui.TEXT_MUTED);
+				|| over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD ? IronManGui.GOLD : IronManGui.TEXT_MUTED);
 	}
 
 	/** v0.18.11: what the clicks do on the card under the mouse; over none, on the list as a whole. */
@@ -403,7 +413,7 @@ public final class IronManSuitCallScreen extends Screen {
 		// absorb-share row for reactor-less suits is gone with the absorb share)
 		if (suit != null) {
 			// v0.17.7 (user): a Micro-Repeaters card shows what the trip costs (orange) beside the charge it comes out of
-			String cost = repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
+			String cost = c.source == IronManSuitListPayload.SOURCE_ABROAD ? "-" + c.cost + "%" : repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
 					? "-" + Math.round(repeaterCost(c.suitId, c.distance) * 100f) + "%"
 					: !repeatersOn() && c.source == IronManSuitListPayload.SOURCE_SENTRY && c.energyFrac >= 0f // v0.18.11 Era III
 							? "-" + Math.round(com.projecthero.mod.ironman.suit.EraThree.callCost(c.distance) * 100f) + "%" : null;
@@ -423,7 +433,7 @@ public final class IronManSuitCallScreen extends Screen {
 				: !c.available && repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
 						? Component.translatable("screen.projecthero.suit_call.repeater_low_power",
 								Math.round(repeaterCost(c.suitId, c.distance) * 100f)).getString()
-				: c.available
+				: c.available || c.source == IronManSuitListPayload.SOURCE_ABROAD
 				? Component.translatable(IronManUiLayout.locationKey(c.source), c.distance).getString()
 				: c.source == IronManSuitListPayload.SOURCE_PLATFORM // v0.15.1: reachable, but no glasses
 						? Component.translatable(repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only" // v0.17.7
@@ -431,7 +441,7 @@ public final class IronManSuitCallScreen extends Screen {
 						: Component.translatable("screen.projecthero.suit_call.unreachable").getString();
 		int whereCol = !c.available ? IronManGui.TEXT_MUTED
 				: c.source == IronManSuitListPayload.SOURCE_INVENTORY ? IronManGui.GREEN
-				: c.source == IronManSuitListPayload.SOURCE_SEND_BACK || c.source == IronManSuitListPayload.SOURCE_SENTRY ? IronManGui.GOLD
+				: c.source == IronManSuitListPayload.SOURCE_SEND_BACK || c.source == IronManSuitListPayload.SOURCE_SENTRY || c.source == IronManSuitListPayload.SOURCE_ABROAD ? IronManGui.GOLD
 				: IronManGui.CYAN;
 		g.fill(ix, y + 61, ix + 3, y + 64, whereCol);
 		g.drawString(font, IronManGui.fit(font, where, iw - 6), ix + 6, y + 59, whereCol, false);
