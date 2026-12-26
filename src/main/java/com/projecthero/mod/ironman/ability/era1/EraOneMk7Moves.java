@@ -220,8 +220,6 @@ public final class EraOneMk7Moves {
 	public static final int OVERLOAD_HOLD_TICKS = 20;
 	public static final int OVERLOAD_COOLDOWN_TICKS = 20 * 20;
 	public static final float OVERLOAD_ENERGY = 75f;
-	/** Unsuited, C / Sneak+C reach your own Centurion sentry this far away. */
-	public static final double SENTRY_KEY_RANGE = 64.0;
 	/** v0.17.7 Mk VII round (user): Shift + C held this long steps out into Sentry Mode (the Mk V / Mk VI picker's hold). */
 	public static final int SENTRY_HOLD_TICKS = EraOneMk5Cloak.PICK_HOLD_TICKS;
 	/**
@@ -1185,39 +1183,6 @@ public final class EraOneMk7Moves {
 		boolean out = before && !wearing(p);
 		shiftCKey(p, false);
 		return out;
-	}
-
-	/**
-	 * H with no suit on and one of your Mk VI-IX sentries within {@link #SENTRY_KEY_RANGE}: the nearest comes back ({@link #recall}).
-	 * False with no such sentry. (v0.18.11, user: its mode is changed with Sneak + right-click on it, no key does that any more.)
-	 */
-	public static boolean unsuitedC(ServerPlayer p) {
-		IronManSentryEntity sentry = nearestSentry(p);
-		return sentry != null && recall(p, sentry);
-	}
-
-	/** Close enough, {@code sentry} opens and you walk in; further away it comes to you in Follow. */
-	public static boolean recall(ServerPlayer p, IronManSentryEntity sentry) {
-		if (!sentry.recall(p)) {
-			sentry.setMode(IronManSentryEntity.FOLLOW);
-			say(p, "sentry_coming");
-		}
-		return true;
-	}
-
-	/** The owner's nearest Silver Centurion sentry within {@link #SENTRY_KEY_RANGE}, or null. */
-	public static IronManSentryEntity nearestSentry(ServerPlayer p) {
-		IronManSentryEntity best = null;
-		double bestSq = SENTRY_KEY_RANGE * SENTRY_KEY_RANGE;
-		for (IronManSentryEntity e : p.level().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(SENTRY_KEY_RANGE),
-				e -> e.modeSentry() && e.isOwner(p) && !e.isRemoved())) {
-			double d = e.distanceToSqr(p);
-			if (d < bestSq) {
-				bestSq = d;
-				best = e;
-			}
-		}
-		return best;
 	}
 
 	// ================================================================== tick

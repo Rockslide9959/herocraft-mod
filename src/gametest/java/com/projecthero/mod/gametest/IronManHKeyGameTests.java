@@ -226,7 +226,7 @@ public class IronManHKeyGameTests implements FabricGameTest {
 			h.assertTrue(IronManSuitCall.hOptions(p).size() == 2, "both listed");
 			tapH(p, false);
 			h.assertFalse(old.calledIn(), "the Mk XI stays");
-			h.assertTrue(last.stepKind() != 0 || last.isOpen() || IronManArmor.wearingAnyIronMan(p) || last.mode() == IronManSentryEntity.FOLLOW,
+			h.assertTrue(last.calledIn(),
 					"the Mk VII answers");
 			old.discard();
 			last.discard();

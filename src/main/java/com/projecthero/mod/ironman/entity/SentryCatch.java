@@ -87,6 +87,12 @@ public final class SentryCatch {
 				&& !p.hasEffect(MobEffects.LEVITATION) && fallSpeed(p) <= -FALL_SPEED && p.fallDistance >= FALL_BLOCKS;
 	}
 
+	/** Dropping, however far so far: nothing but the ground will stop them. */
+	static boolean dropping(ServerPlayer p) {
+		return !p.onGround() && !p.isInWater() && !p.isInLava() && !p.isPassenger() && !p.isFallFlying() && !p.getAbilities().flying
+				&& !p.onClimbable() && fallSpeed(p) <= -FALL_SPEED;
+	}
+
 	/** Ticks until {@code p} reaches the ground, water or the void, falling on as they are; {@code limit} if it is longer. */
 	public static int ticksToGround(ServerPlayer p, int limit) {
 		ServerLevel level = p.serverLevel();
