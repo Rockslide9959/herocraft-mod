@@ -52,7 +52,7 @@ final class FlightPlanner {
 	}
 
 	private record Job(Kind kind, CompletableFuture<PathSearch.Result> result, WorldSnapshot snap, PathSearch.Request rq, int stage, long at,
-			int epoch, int crumb, int cut, boolean toPlayer, int round) {
+			int epoch, int crumb, int cut, boolean toPlayer, int round, boolean near) {
 	}
 
 	/** A snapshot being gathered, a few chunks a tick. */
@@ -72,6 +72,8 @@ final class FlightPlanner {
 		/** Land it would like as well, but doesn't wait for. */
 		LongArrayList ahead = new LongArrayList();
 		boolean toPlayer;
+		/** A quick look from in front of a shut door ({@link #nearLook}). */
+		boolean near;
 	}
 
 	/** Chunks copied a tick at most, and for how long at most (one always). */
@@ -147,6 +149,186 @@ final class FlightPlanner {
 	/** Under a roof the parts only set off along an unfinished way that ends this much nearer. */
 	private static final double GAIN = 24;
 	private static final int DEEPER = 40, DEEP_NODES = 6_000_000;
+
+	// ------------------------------------------------------------------ from one moving door to the next
+
+	/** So long after the last shut door they are still taken to be on a way with more of those. */
+	private static final int BETWEEN = 300, STRAGGLE = 2400;
+	/** Without a change to the blocks round them they look again this often, in front of a shut door. */
+	private static final int NEAR_REST = 20;
+	private long doorsAt = Long.MIN_VALUE / 2, movedAt, sideAt, softAt;
+	/** The place the last quick look was asked from while the way ended at a shut door, and how far along the foremost part is. */
+	private Vec3 askedTail;
+	private int leading;
+	private final DoorWatch watch = new DoorWatch();
+	private boolean opened;
+
+	/** Shut in between two things that open and shut again (never under a roof over the whole world: that has a way of its own). */
+	private boolean between(long now) {
+		return !roof && now - doorsAt < BETWEEN;
+	}
+
+	/** Some of them may still be waiting behind a door the others came through. */
+	private boolean pastDoors(long now) {
+		return !roof && now - doorsAt < STRAGGLE;
+	}
+
+	/**
+	 * In front of a shut door: is there a way on now, as far as the next one? Only the land close by, as it is this very moment, and always
+	 * towards the player themself.
+	 */
+	private void nearLook(long now, Vec3 me) {
+		opened = false;
+		Gather g = gather(Kind.LEG, 0, now, me, route.size() - 1, NEAR_REST);
+		g.until = now; // (what isn't loaded isn't waited for)
+		g.toPlayer = true;
+		g.near = true;
+	}
+
+	/** Its answer. Up to the next shut door if this one is open, else on waiting. */
+	private void nearLeg(Job j, PathSearch.Result r, long now, Vec3 me) {
+		boolean ends = goal == Goal.JOINED && shut && route.waiting;
+		switch (r.status()) {
+			case TARGET -> {
+				append(j.snap, r.path(), r.path().length);
+				finish(route, j.crumb);
+				doorsAt = between(now) ? now : doorsAt;
+				return;
+			}
+			case SKY -> { // out in the open: from here it is the usual way
+				append(j.snap, r.path(), r.path().length);
+				fruitless = 0;
+				suitShut = false;
+				tailSky = true;
+				doorsAt = Long.MIN_VALUE / 2;
+				return;
+			}
+			default -> {
+			}
+		}
+		boolean sealed = r.status() == PathSearch.Status.SEALED;
+		if (!sealed && !between(now)) {
+			return; // (it goes on somewhere: nothing to wait for here)
+		}
+		long[] p = r.path();
+		if (p.length > 4 && toTarget(j, p[0]) - toTarget(j, p[p.length - 1]) >= 1) {
+			// a little back from the next shut door, so that nothing shuts on them
+			append(j.snap, p, sealed && p.length > 8 ? p.length - 2 : p.length);
+			doorsAt = movedAt = now;
+			suitShut = false;
+			fruitless = 1;
+			opened = true;
+			return;
+		}
+		if (sealed && smash && !j.snap.dig && now - softAt > 100) {
+			softAt = now;
+			Gather g = gather(Kind.LEG, 0, now, me, route.size() - 1, 20, true); // shut in by something soft?
+			g.until = now;
+			g.toPlayer = true;
+			g.near = true;
+			return;
+		}
+		if (sealed) {
+			doorsAt = now;
+			if (!ends) {
+				homeToo = j.rq.homeReached || route.tail().distanceTo(start) < 2;
+				suitShut = true;
+				fruitless = Math.max(1, fruitless);
+			}
+		}
+		if (watch.on(route.tail())) {
+			retryAt = now + NEAR_REST;
+		} else {
+			watch.start(route.tail(), j.snap, cells(j.snap, route.tail()));
+			watch.changed(level);
+			retryAt = now + 1; // (something may have moved since that copy was taken: once more, then only when something does)
+		}
+	}
+
+	/** No way on from the end of the way that is known of: from now on the blocks there are watched. */
+	private void deadEnd(Job j, long now) {
+		if (!between(now)) {
+			movedAt = now;
+		}
+		doorsAt = now;
+		if (!watch.on(route.tail())) {
+			watch.start(route.tail(), j.snap, cells(j.snap, route.tail()));
+			watch.changed(level);
+		}
+	}
+
+	/** The blocks round the closed place they wait in: any change to one of them may be the door. */
+	private final class DoorWatch {
+		private static final int CELLS = 4000, MOST = 4000;
+		private Vec3 from;
+		private final it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<net.minecraft.world.level.block.state.BlockState> seen =
+				new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<>();
+		private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+
+		boolean on(Vec3 tail) {
+			return from != null && from.distanceToSqr(tail) < 0.01;
+		}
+
+		void start(Vec3 tail, WorldSnapshot s, long[] cells) {
+			from = tail;
+			seen.clear();
+			var been = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+			LongArrayList todo = new LongArrayList();
+			for (long c : cells) {
+				been.add(c);
+				todo.add(c);
+			}
+			for (int i = 0; i < todo.size() && i < CELLS && seen.size() < MOST; i++) {
+				long c = todo.getLong(i);
+				if ((info(s, c) & FlightGrid.PLAIN) == 0) {
+					seen.put(c, null);
+				}
+				for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+					long n = FlightGrid.pack(FlightGrid.x(c) + d.getStepX(), FlightGrid.y(c) + d.getStepY(), FlightGrid.z(c) + d.getStepZ());
+					int k = FlightGrid.kind(info(s, n));
+					if (k == FlightGrid.SOLID || k == FlightGrid.OPEN && !linked(s, c, n)) {
+						seen.put(n, null);
+					} else if (k == FlightGrid.OPEN && been.add(n)) {
+						todo.add(n);
+					}
+				}
+			}
+		}
+
+		/** Has any of them changed since the last time? What lies round it is watched from now on too. */
+		boolean changed(ServerLevel level) {
+			LongArrayList news = null;
+			for (var e : seen.long2ObjectEntrySet()) {
+				long c = e.getLongKey();
+				at.set(FlightGrid.x(c), FlightGrid.y(c), FlightGrid.z(c));
+				if (!air.loaded(at.getX(), at.getZ())) {
+					continue;
+				}
+				var now = level.getBlockState(at);
+				if (e.getValue() != now) {
+					if (e.getValue() != null && e.getValue().getCollisionShape(level, at) != now.getCollisionShape(level, at)) { // (not for water or growing grass)
+						news = news == null ? new LongArrayList() : news;
+						news.add(c);
+					}
+					e.setValue(now);
+				}
+			}
+			if (news == null) {
+				return false;
+			}
+			for (int i = 0; i < news.size(); i++) {
+				long c = news.getLong(i);
+				copies.drop(FlightGrid.x(c) >> 4, FlightGrid.z(c) >> 4);
+				soft.drop(FlightGrid.x(c) >> 4, FlightGrid.z(c) >> 4);
+				for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+					if (seen.size() < MOST * 2) {
+						seen.putIfAbsent(FlightGrid.pack(FlightGrid.x(c) + d.getStepX(), FlightGrid.y(c) + d.getStepY(), FlightGrid.z(c) + d.getStepZ()), null);
+					}
+				}
+			}
+			return true;
+		}
+	}
 
 	// counters for the trials
 	int searches, replans;
@@ -260,6 +442,18 @@ final class FlightPlanner {
 		if (was != epoch) {
 			lead = Math.min(lead, route.size() - 1);
 		}
+		leading = lead;
+		if (between(now) && !route.complete && !tailSky) {
+			if (watch.on(route.tail())) {
+				opened |= watch.changed(level);
+			}
+			boolean out = gather != null || job != null, near = gather != null && gather.near || job != null && job.near;
+			// a door moved: that comes before any longer look (unless those doors have led nowhere for a good while)
+			if (opened && (!out || !near && now - movedAt < 3 * REST_LEG)) {
+				job = null;
+				nearLook(now, me);
+			}
+		}
 		if (gather != null) {
 			gatherSome(now, me);
 		} else if (job != null) {
@@ -295,6 +489,17 @@ final class FlightPlanner {
 	}
 
 	private void decide(long now, Vec3 me, int lead, Vec3 front) {
+		if (between(now) && !route.complete && !tailSky) {
+			if (now - sideAt < REST_LEG) {
+				nearLook(now, me);
+				return;
+			}
+			sideAt = now; // now and then the long looks all the same: another way may have opened, or one from the player's side
+		} else if (!roof && goal == Goal.JOINED && shut && route.waiting && route.tail() != askedTail && !air.underSky(route.tail())) {
+			askedTail = route.tail(); // the way ends at something shut: are they shut in there as well?
+			nearLook(now, me);
+			return;
+		}
 		switch (goal) {
 			case NONE -> {
 				meanwhile = false;
@@ -310,7 +515,7 @@ final class FlightPlanner {
 					goalAt = now; // (asked once per stretch)
 					gather(Kind.GOAL, 0, now, me, sureCut(lead), 60);
 				} else if (!tailSky) {
-					gather(Kind.LEG, 0, now, me, route.size() - 1, fruitless > 0 && !roof ? 5 : 100);
+					gather(Kind.LEG, 0, now, me, route.size() - 1, fruitless > 0 && !roof ? 5 : 100).toPlayer = between(now);
 				}
 			}
 			case OPEN -> gather(Kind.LEG, 0, now, me, route.size() - 1, 200).toPlayer = true;
@@ -571,7 +776,7 @@ final class FlightPlanner {
 		pocket &= g.kind == Kind.LEG;
 		PathSearch.Request rq = new PathSearch.Request();
 		Vec3 t = route.at(Math.min(g.cut, route.size() - 1));
-		rq.sky = 0f;
+		rq.sky = g.near && goal == Goal.JOINED ? -1f : 0f; // (once at the last door, not out and round again)
 		rq.wanted = new java.util.HashSet<>();
 		rq.keep = g.kind != Kind.BREACH && g.kind != Kind.DIG;
 		rq.from = g.from;
@@ -587,7 +792,7 @@ final class FlightPlanner {
 			rq.home = home.length > 0 ? home[0] : 0L;
 			Vec3 to = g.toPlayer ? me : goalPts.get(0);
 			target(rq, g.snap, to);
-			if (!roof && (shut || goal == Goal.SHUT && !meanwhile || fruitless <= PATIENCE)) {
+			if (!roof && (g.near || shut || goal == Goal.SHUT && !meanwhile || fruitless <= PATIENCE)) {
 				rq.been = been();
 			}
 			if (roof && lost >= 0) {
@@ -611,7 +816,7 @@ final class FlightPlanner {
 		rq.cruiseY = Mth.floor(Math.max(t.y, me.y));
 		if (rq.starts.length == 0) {
 			if (g.kind == Kind.LEG) {
-				retryAt = now + 20;
+				retryAt = now + (g.near ? 4 : 20);
 				copies.clear();
 				soft.clear();
 				if (pocket) {
@@ -628,7 +833,7 @@ final class FlightPlanner {
 			Long2IntOpenHashMap copy = new Long2IntOpenHashMap(tried);
 			rq.tried = c -> copy.get(c) * 40.0;
 		}
-		job = new Job(g.kind, SearchPool.submit(g.snap, rq), g.snap, rq, g.stage, now, epoch, crumbs.size() - 1, g.cut, g.toPlayer, g.round);
+		job = new Job(g.kind, SearchPool.submit(g.snap, rq), g.snap, rq, g.stage, now, epoch, crumbs.size() - 1, g.cut, g.toPlayer, g.round, g.near);
 	}
 
 	/**
@@ -693,7 +898,11 @@ final class FlightPlanner {
 
 	private void handle(Job j, PathSearch.Result r, long now, Vec3 me, int lead) {
 		if (j.kind == Kind.LEG) {
-			leg(j, r, now);
+			if (j.near) {
+				nearLeg(j, r, now, me);
+			} else {
+				leg(j, r, now);
+			}
 			return;
 		}
 		if (j.cut < route.size() && j.cut < lead) {
@@ -701,7 +910,7 @@ final class FlightPlanner {
 			if (r.status() == PathSearch.Status.TARGET) {
 				return; // (and it leads just there: ask again from further on)
 			}
-			j = new Job(j.kind, j.result, j.snap, j.rq, j.stage, j.at, j.epoch, j.crumb, sureCut(lead), j.toPlayer, j.round);
+			j = new Job(j.kind, j.result, j.snap, j.rq, j.stage, j.at, j.epoch, j.crumb, sureCut(lead), j.toPlayer, j.round, j.near);
 		}
 		if (j.kind == Kind.BREACH) {
 			breach(j, r, now, me);
@@ -959,6 +1168,10 @@ final class FlightPlanner {
 					}
 				}
 				if (!roof && j.stage == 0) {
+					long[] p = r.path();
+					if (toTarget(j, p[0]) - toTarget(j, p[p.length - 1]) < 1) {
+						deadEnd(j, now); // a shut door, with the way they came open behind them? If it opens during the long look, that comes first
+					}
 					gather(Kind.LEG, 1, now, Vec3.ZERO, route.size() - 1, 100, j.snap.dig).toPlayer = j.toPlayer;
 					return;
 				}
@@ -993,6 +1206,10 @@ final class FlightPlanner {
 					tried.addTo(FlightGrid.pack(FlightGrid.x(p[i]) >> 3, FlightGrid.y(p[i]) >> 3, FlightGrid.z(p[i]) >> 3), 1);
 				}
 				fruitless = n < 8 ? fruitless + 1 : 0;
+				if (!roof && fruitless > 0) {
+					sideAt = now;
+					deadEnd(j, now);
+				}
 				wideLegAt = now;
 				retryAt = now + (fruitless > 2 ? 40 : 0);
 				if (goal == Goal.OPEN && !roof) {
@@ -1025,6 +1242,13 @@ final class FlightPlanner {
 				}
 				copies.clear();
 				soft.clear();
+				if (!roof && !neverGotOut()) {
+					if (!between(now)) {
+						movedAt = sideAt = now;
+					}
+					doorsAt = softAt = now;
+					opened = true;
+				}
 				retryAt = now + (fruitless > 0 ? 10 : 40);
 				if (goal == Goal.OPEN) {
 					goal = Goal.NONE;
@@ -1217,6 +1441,28 @@ final class FlightPlanner {
 
 	/** The way is blocked after point {@code k} of the route (somebody built there, a door was shut): look again from there. */
 	void blocked(int k) {
+		long now = level.getGameTime();
+		if (pastDoors(now)) {
+			if (k < leading) {
+				return; // a door has shut between them: the ones ahead go on, the others come when it opens again
+			}
+			job = null;
+			gather = null;
+			boolean ends = goal == Goal.JOINED && shut && route.waiting;
+			route = route.cut(k);
+			route.waiting = ends;
+			tailSky = air.underSky(route.tail());
+			if (goal == Goal.JOINED && !ends) {
+				goal = Goal.NONE;
+			}
+			copies.clear();
+			soft.clear();
+			later = null;
+			doorsAt = now;
+			opened = true;
+			replans++;
+			return;
+		}
 		copies.clear();
 		soft.clear();
 		job = null;
@@ -1237,8 +1483,6 @@ final class FlightPlanner {
 	 * up to there stays, for the parts that come after it round the bends.
 	 */
 	void inSight(Vec3 from, int aim) {
-		job = null;
-		gather = null;
 		FlightRoute n = new FlightRoute();
 		for (int k = Math.min(aim, route.size() - 1); k >= Math.max(0, aim - 12); k--) {
 			if (air.sweep(route.at(k), from)) {
@@ -1246,6 +1490,21 @@ final class FlightPlanner {
 				break;
 			}
 		}
+		if (n.size() == 0 && pastDoors(level.getGameTime())) { // the ones a door has kept back need the way up to here
+			for (int k = route.size() - 1, tested = 0; k >= 0 && tested < 40 && n.size() == 0; k--) {
+				if (route.at(k).distanceToSqr(from) < 16 * 16) {
+					tested++;
+					if (air.sweep(route.at(k), from)) {
+						n = route.cut(k);
+					}
+				}
+			}
+			if (n.size() == 0) {
+				return; // (this one sees the player and flies straight there anyway)
+			}
+		}
+		job = null;
+		gather = null;
 		n.add(from, 0);
 		finish(n, crumbs.size() - 1);
 	}

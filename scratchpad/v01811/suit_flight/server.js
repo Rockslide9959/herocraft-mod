@@ -64,7 +64,7 @@ public abstract class SuitFlightTrialsMixin {
 	console.log('installed');
 }
 if (cmd === 'capture') {
-	const q = `Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'ironman-suit-flight-2aa2e1' -and $_.CommandLine -match 'gametest' -and $_.CommandLine -match 'devlaunchinjector' } | Select-Object -First 1 ProcessId, CommandLine | ConvertTo-Json`;
+	const q = `Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match '${path.basename(process.cwd())}' -and $_.CommandLine -match 'gametest' -and $_.CommandLine -match 'devlaunchinjector' } | Select-Object -First 1 ProcessId, CommandLine | ConvertTo-Json`;
 	const o = cp.execFileSync('powershell', ['-NoProfile', '-Command', q]).toString().trim();
 	if (!o) { console.log('none'); process.exit(2); }
 	fs.mkdirSync('build/sf', { recursive: true }); fs.writeFileSync('build/sf/cmd.json', o); console.log(o.slice(0, 1500));
