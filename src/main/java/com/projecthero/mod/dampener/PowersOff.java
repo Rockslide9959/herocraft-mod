@@ -150,6 +150,9 @@ public final class PowersOff {
 		}
 	}
 
+	/** Ticks the suppression is renewed for, every tick. */
+	private static final int HOLD = 5;
+
 	private static void enter(ServerPlayer p) {
 		Held held = new Held(p);
 		HELD.put(p.getUUID(), held);
@@ -159,7 +162,7 @@ public final class PowersOff {
 			com.projecthero.mod.antman.AntMan.setSize(p, com.projecthero.mod.antman.data.AntManState.SIZE_NORMAL);
 		}
 		DampenedTech.ground(p);
-		PowerSuppression.suppress(p, 5);
+		PowerSuppression.suppress(p, HOLD);
 		// the hidden effects a power keeps on its player
 		for (MobEffectInstance e : new ArrayList<>(p.getActiveEffects())) {
 			if (e.getEffect().value().isBeneficial() && !e.isVisible() && !DampenedTech.suited(p)) {
@@ -177,6 +180,9 @@ public final class PowersOff {
 
 	private static void leave(ServerPlayer p, Held held) {
 		HELD.remove(p.getUUID());
+		if (PowerSuppression.remaining(p) <= HOLD) { // ours, not an Eraser's stare
+			PowerSuppression.release(p);
+		}
 		mute(p, false);
 		if (!p.isAlive()) {
 			return;
@@ -197,7 +203,7 @@ public final class PowersOff {
 
 	/** Every tick with the powers off. */
 	private static void hold(ServerPlayer p) {
-		PowerSuppression.suppress(p, 5);
+		PowerSuppression.suppress(p, HOLD);
 		TrialsGuard.smallAgain(p);
 		if (p.tickCount % 20 == 0) {
 			mute(p, true); // an attribute that only just came into use

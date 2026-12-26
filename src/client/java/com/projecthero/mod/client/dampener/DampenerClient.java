@@ -39,6 +39,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11: what a client shows of dampeners and cuffs: the sign on the HUD, the shimmer at a field's edge, the hum, the lead, the struggle. */
@@ -69,11 +70,22 @@ public final class DampenerClient {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ClientFields::clear));
 	}
 
+	private static int lastOff = -100;
+
+	/** Dampened or cuffed now or a moment ago: no "Erased" banner flashes up while the server's word is on its way. */
+	public static boolean offJustNow(Player p) {
+		return PowersOff.off(p) || p.tickCount >= lastOff && p.tickCount - lastOff < 20;
+	}
+
 	private static void tick(Minecraft mc) {
 		LocalPlayer p = mc.player;
 		if (p == null || mc.level == null) {
 			hum = null;
+			lastOff = -100;
 			return;
+		}
+		if (PowersOff.off(p)) {
+			lastOff = p.tickCount;
 		}
 		if (Cuffs.worn(p) != null && mc.screen == null) {
 			boolean tapped = false;

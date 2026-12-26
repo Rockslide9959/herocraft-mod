@@ -458,6 +458,7 @@ public class PowerDampenerGameTests implements FabricGameTest {
 			helper.assertTrue(PowersOff.dampened(p), "the other one still reaches here");
 			small.flip(false);
 		});
+		helper.runAfterDelay(10, () -> helper.assertFalse(PowerSuppression.isSuppressed(p), "the powers are back at once, nothing lingers"));
 		helper.runAfterDelay(12, () -> {
 			helper.assertFalse(PowersOff.off(p), "both off");
 			leave(helper, p);
