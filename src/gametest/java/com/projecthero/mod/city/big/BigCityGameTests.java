@@ -184,6 +184,54 @@ public class BigCityGameTests implements FabricGameTest {
 		helper.fail("no scarecrow at a chunk's edge in this City: pick another seed");
 	}
 
+	/** The user: "Leave my digging open". A lawn dug up by hand stays dug up; a blast in it, or a wall broken by hand, is damage. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void bigCityLeavesHandDugLawnsOpen(GameTestHelper helper) {
+		net.minecraft.server.level.ServerLevel level = helper.getLevel();
+		CityPlan p = plan(5, 600);
+		Lot park = p.lots().stream().filter(l -> l.type().equals("park_sports") || l.type().equals("park_gardens") || l.type().equals("park_pond")).findFirst().orElseThrow();
+		net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(p.cx + park.u() + park.w() / 2 >> 4, p.cz + park.v() + 8 >> 4);
+		BigCityPlacer.chunk(level, p, at);
+		BigCityLayout layout = new BigCityLayout(p);
+		net.minecraft.world.level.levelgen.structure.BoundingBox box = new net.minecraft.world.level.levelgen.structure.BoundingBox(at.getMinBlockX(), level.getMinBuildHeight(),
+				at.getMinBlockZ(), at.getMaxBlockX(), level.getMaxBuildHeight() - 1, at.getMaxBlockZ());
+		java.util.List<net.minecraft.core.BlockPos> lawn = new ArrayList<>();
+		java.util.List<net.minecraft.core.BlockPos> built = new ArrayList<>();
+		layout.forEach(level, box, (pos, state, kind) -> {
+			boolean inPark = p.lotAt(pos.getX() - p.cx, pos.getZ() - p.cz) == park;
+			if (inPark && state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && layout.at(level, pos.above()) == null && level.getBlockState(pos).is(state.getBlock())) {
+				lawn.add(pos);
+			} else if (kind == com.projecthero.mod.city.CityLayout.Kind.BUILDING && pos.getY() > layout.streetLevel(pos.getX(), pos.getZ()) && level.getBlockState(pos).is(state.getBlock())) {
+				built.add(pos);
+			}
+		});
+		helper.assertTrue(lawn.size() > 1 && !built.isEmpty(), "a lawn (" + lawn.size() + ") and something built (" + built.size() + ") in this chunk");
+		com.projecthero.mod.city.CityArea city = com.projecthero.mod.city.CityLocator.register(level,
+				java.util.List.of(new BigCityPiece(p, at)), layout);
+		try {
+			com.projecthero.mod.city.CitySavedData data = com.projecthero.mod.city.CitySavedData.get(level);
+			net.minecraft.core.BlockPos pit = lawn.get(0);
+			net.minecraft.core.BlockPos blast = lawn.get(lawn.size() - 1);
+			com.projecthero.mod.city.CityDamageTracker.playerDigging(true);
+			for (int k = 0; k < 4; k++) {
+				level.setBlockAndUpdate(pit.below(k), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			}
+			level.setBlockAndUpdate(built.get(0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			com.projecthero.mod.city.CityDamageTracker.playerDigging(false);
+			level.setBlockAndUpdate(blast, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			com.projecthero.mod.city.CityDamageTracker.flush(level);
+			com.projecthero.mod.city.CityDamageTracker.sweepChunk(level, city, at, data, level.getGameTime());
+			for (int k = 0; k < 4; k++) {
+				helper.assertTrue(!data.isQueued(city.id(), pit.below(k)), "the pit in the lawn stays open, " + k + " down");
+			}
+			helper.assertTrue(data.isQueued(city.id(), blast), "a blast in the lawn is repaired");
+			helper.assertTrue(data.isQueued(city.id(), built.get(0)), "what was built is repaired, however it was broken");
+		} finally {
+			com.projecthero.mod.city.CityLocator.unregister(level, city);
+		}
+		helper.succeed();
+	}
+
 	private static boolean pumpkinAtEdge(ChunkCanvas c) {
 		for (int i = 0; i < c.cells.length; i++) {
 			int x = i & 15;

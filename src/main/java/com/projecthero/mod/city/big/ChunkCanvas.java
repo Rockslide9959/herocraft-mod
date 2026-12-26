@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -140,6 +141,8 @@ public final class ChunkCanvas {
 				for (int y = lo; y <= hi; y++) {
 					BlockState s = m.at(x, y, z, l.facing());
 					if (s != null) {
+						// lawns and beds are ground, not building: whoever digs there by hand keeps the pit
+						pen = y <= 0 && (s.is(BlockTags.DIRT) || s.is(BlockTags.SAND)) ? GROUND : BUILDING;
 						set(u, l.level() + y, v, s);
 						CompoundTag t = m.dataAt(x, y, z);
 						if (t != null) {
@@ -149,6 +152,7 @@ public final class ChunkCanvas {
 				}
 			}
 		}
+		pen = BUILDING;
 		int people = m.spots(Model.Mark.VILLAGER).size();
 		int quota = people == 0 ? 0 : Math.min(people, plan.villagers(lotIndex));
 		int k = 0;

@@ -10,7 +10,7 @@ node scratchpad/low_graphics_options.js $R/seed/options.txt
 grep -q "^soundCategory_master:0.05" $R/seed/options.txt || { echo "volume not set, not starting"; exit 5; }
 free=$(powershell -NoProfile -c "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)" | tr -d '\r'); echo "free $free GB"
 [ "$free" -ge 8 ] || exit 4
-JAVA_TOOL_OPTIONS="-Dprojecthero.bigcity=${BIG:-true}" ./gradlew -I scratchpad/v01811_laser_pack.gradle realGame --console=plain > "$log" 2>&1; echo "exit $?"
+JAVA_TOOL_OPTIONS="-Dprojecthero.bigcity=${BIG:-true} ${CORES:+-XX:ActiveProcessorCount=$CORES}" ./gradlew --priority ${PRIO:-low} -I scratchpad/v01811_laser_pack.gradle realGame --console=plain > "$log" 2>&1; echo "exit $?"
 mkdir -p run/bigcity_pack; cp -r $R/run/bigcity_out/* run/bigcity_pack/ 2>/dev/null
 grep -E "HARNESS|PACK|error:|BUILD|What went wrong|Mixin apply|InvalidInjection" "$log" | cut -c1-240 | tail -70
 rm -rf $R/run/saves

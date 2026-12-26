@@ -710,35 +710,50 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
+	/** Just after arriving (new land comes in, the first 15 seconds) and again a minute later, when it has settled. */
 	private static void measure(String name, Vec3 a, Vec3 b) {
+		step(1, () -> go(a, b));
+		look(name + " JUST ARRIVED", 300);
 		until(40, 1500, () -> go(a, b), BigCityHarness::drawn);
-		step(1200, () -> { // the new land around is finished and the villagers are at their day
+		step(1200, () -> {
 		});
+		look(name + " settled", 200);
+	}
+
+	private static void look(String name, int ticks) {
+		int[] sum = new int[2];
+		long[] from = new long[2];
 		step(1, () -> {
-			SAMPLES.clear();
+			synchronized (SAMPLES) {
+				SAMPLES.clear();
+			}
 			sampling = true;
+			from[0] = System.nanoTime();
+			from[1] = Minecraft.getInstance().getSingleplayerServer().getTickCount();
 			Thread t = new Thread(BigCityHarness::sample, "bigcity-sampler");
 			t.setDaemon(true);
 			t.start();
 		});
-		int[] sum = new int[2];
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < ticks / 20; i++) {
 			step(20, () -> {
 				sum[0] += Minecraft.getInstance().getFps();
 				sum[1]++;
 			});
 		}
-		step(1, () -> server(p -> {
+		step(5, () -> server(p -> {
 			sampling = false;
+			double s = (System.nanoTime() - from[0]) / 1e9;
 			int v = 0, all = 0;
 			for (Entity e : p.serverLevel().getAllEntities()) {
 				all++;
 				v += e.getType() == EntityType.VILLAGER ? 1 : 0;
 			}
-			log("perf " + name + ": fps " + sum[0] / Math.max(1, sum[1]) + ", server tick ms " + p.server.getAverageTickTimeNanos() / 1e6 + " (slowest twentieth " + java.util.Arrays.stream(p.server.getTickTimesNanos()).sorted().skip(95).findFirst().orElse(0) / 1e6 + "), villagers " + v + ", entities " + all);
+			log("perf " + name + ": fps " + sum[0] / Math.max(1, sum[1]) + ", server tick ms " + p.server.getAverageTickTimeNanos() / 1e6 + " (slowest twentieth "
+					+ java.util.Arrays.stream(p.server.getTickTimesNanos()).sorted().skip(95).findFirst().orElse(0) / 1e6 + "), ticks a second "
+					+ Math.round((p.server.getTickCount() - from[1]) / s * 10) / 10.0 + ", villagers " + v + ", entities " + all);
 			synchronized (SAMPLES) {
 				int n = SAMPLES.getOrDefault("all", 1);
-				SAMPLES.entrySet().stream().filter(e -> e.getValue() * 50 >= n).sorted((a1, b1) -> b1.getValue() - a1.getValue()).limit(70)
+				SAMPLES.entrySet().stream().filter(e -> e.getValue() * 50 >= n).sorted((a1, b1) -> b1.getValue() - a1.getValue()).limit(90)
 						.forEach(e -> log("   " + e.getValue() * 100 / n + "% " + e.getKey()));
 			}
 		}));
