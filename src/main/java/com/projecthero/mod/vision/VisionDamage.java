@@ -53,6 +53,18 @@ public final class VisionDamage {
 		if (!lethalAdmin && source.getEntity() instanceof ServerPlayer attacker && attacker != entity && Vision.intangible(attacker)) {
 			return false;
 		}
+		if (!lethalAdmin) {
+			if (VisionVeil.veiled(entity) || source.is(DamageTypes.IN_WALL) && VisionEntomb.entombed(entity)) {
+				return false;
+			}
+			// a controlled creature never harms the one who controls it, his squad or their pets
+			java.util.UUID master = VisionMind.controller(source.getEntity());
+			if (master != null && entity.level().getPlayerByUUID(master) instanceof ServerPlayer owner
+					&& (entity == owner || com.projecthero.mod.squad.Squads.areAllies(owner, entity)
+							|| com.projecthero.mod.combat.HeroTargets.isFriendlyPet(owner, entity))) {
+				return false;
+			}
+		}
 		if (!(entity instanceof ServerPlayer victim) || !Vision.hasPower(victim)) {
 			return true;
 		}
@@ -66,6 +78,10 @@ public final class VisionDamage {
 			return false;
 		}
 		if (Vision.phased(victim)) {
+			if (Vision.intangible(victim) && source.getDirectEntity() instanceof LivingEntity by && by == source.getEntity()
+					&& com.projecthero.mod.combat.HeroTargets.canHarm(victim, by) && !VisionMind.isBoss(by)) {
+				VisionMoves.stun(by, VisionConfig.PHASE_STUN_TICKS); // his body passes through theirs
+			}
 			return false;
 		}
 		if (victim.invulnerableTime > 10) {

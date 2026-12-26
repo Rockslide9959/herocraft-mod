@@ -57,14 +57,23 @@ public final class Vision {
 	/** The Mind Stone's gold-yellow (the beams, the HUD meter). */
 	public static final int GOLD = 0xFFD23C;
 	public static final int GOLD_DARK = 0xC89A1E;
-	/** The suit's maroon and green (sparks, dust). */
-	public static final int MAROON = 0x8A3A47;
-	public static final int GREEN = 0x4F8A72;
+	/** The skin's red and green (sparks, dust). */
+	public static final int MAROON = 0xB0060C;
+	public static final int GREEN = 0x20CD01;
 
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_TICK = new ConcurrentHashMap<>();
 
 	private Vision() {
+	}
+
+	/** v0.18.11: particles on him for everyone but himself: up against his own eyes they covered the view. */
+	static void toOthers(ServerPlayer player, net.minecraft.core.particles.ParticleOptions what, Vec3 at, int count, double wide, double tall) {
+		for (ServerPlayer o : player.serverLevel().players()) {
+			if (o != player) {
+				player.serverLevel().sendParticles(o, what, false, at.x, at.y, at.z, count, wide, tall, wide, 0.0);
+			}
+		}
 	}
 
 	public static void clearSessionState() {
@@ -391,6 +400,9 @@ public final class Vision {
 
 	public static void onPlayerJoin(ServerPlayer player) {
 		if (hasPower(player)) {
+			// v0.18.11: saves from the old key layout carry cooldowns of moves that are gone
+			state(player).abilityReadyAt.keySet().removeAll(java.util.List.of("mind_pulse", "grip"));
+			state(player).marks.clear();
 			clearTransient(player);
 		}
 	}
@@ -410,7 +422,7 @@ public final class Vision {
 
 	// ---------------------------------------------------------------- the toggles
 
-	/** V: the hologram of his own skin goes up / comes down (the shimmer runs on every client from {@code holoChangeAt}). */
+	/** H: the hologram of his own skin goes up / comes down (the shimmer runs on every client from {@code holoChangeAt}). */
 	public static boolean toggleHologram(ServerPlayer player) {
 		VisionState s = state(player);
 		if (!s.hasPower) {
@@ -488,6 +500,9 @@ public final class Vision {
 		VisionState n = state(player).copy();
 		n.density = on;
 		save(player, n);
+		if (on) {
+			VisionMoves.anim(player, VisionState.ANIM_DIAMOND);
+		}
 		reconcile(player);
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();
@@ -614,7 +629,7 @@ public final class Vision {
 			} else if (player.tickCount % 3 == 0) {
 				ServerLevel level = (ServerLevel) player.level();
 				Vec3 c = player.position().add(0, 1.0, 0);
-				level.sendParticles(dust(GOLD, 0.7f), c.x, c.y, c.z, 2, 0.3, 0.7, 0.3, 0.0);
+				toOthers(player, dust(GOLD, 0.7f), c, 2, 0.3, 0.7);
 			}
 		}
 		s = state(player);
