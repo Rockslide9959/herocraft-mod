@@ -43,6 +43,7 @@ public abstract class ShangStageCameraMixin {
 
 	@Inject(method = "setup", at = @At("TAIL"))
 	private void projecthero$stage(BlockGetter level, Entity entity, boolean isDetached, boolean reverse, float partialTick, CallbackInfo ci) {
+		MasterStage.frame(partialTick);
 		MasterStage.View v = MasterStage.view();
 		if (v == null) {
 			return;

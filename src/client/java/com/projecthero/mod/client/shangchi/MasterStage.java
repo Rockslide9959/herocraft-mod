@@ -97,10 +97,23 @@ public final class MasterStage {
 	static void clear() {
 		if (scene != null) {
 			scene.end();
+			PieceMesh.forget();
 		}
 		scene = null;
 		info = null;
 		asked = false;
+	}
+
+	/** A figure is being drawn: it holds nothing in its hands. */
+	public static boolean acting() {
+		return rig != null;
+	}
+
+	/** The camera, the figures and the screen of one picture are all of the same moment. */
+	public static void frame(float partial) {
+		if (scene != null) {
+			ShangClock.frame(partial);
+		}
 	}
 
 	public static boolean active() {
@@ -120,7 +133,8 @@ public final class MasterStage {
 			return;
 		}
 		Stage.Cast cast = cast();
-		if (waited < 40 && scene.waits(cast, time())) {
+		// the camera may start far from the player: the screen stays black until the land there has been built
+		if (waited < 12 && time() < 0.15 && !mc.levelRenderer.hasRenderedAllSections() || waited < 40 && scene.waits(cast, time())) {
 			waited++;
 			began++;
 		}

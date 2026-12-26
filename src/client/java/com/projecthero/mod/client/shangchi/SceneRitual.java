@@ -26,6 +26,8 @@ import net.minecraft.world.phys.Vec3;
 final class SceneRitual implements MasterScene {
 	private static final double SLAM = 1.75, UP = 4.3, HUGE = 10.2, DOWN = 12.7, CUT = 14.3, LIFT = 15.3, SKY = 19.7, END = 24.5;
 	/** From the clearing's floor to the sky arena's; and how far they are up when the picture changes to there. */
+	/** Every piece is up: from here the real ones are there too. */
+	private static final double SETTLED = 23.1;
 	private static final double HIGH = MasterArena.SKY - MasterArena.GROUND, SEEN = 66;
 	private static final Mime READY = Mime.REST.twist(.3).bend(.1).ra(.3, -.25, .8).la(-.35, .05, 1).rl(.4, -1, -.45).ll(-.3, -1, .5), WIDE = Mime.REST.rl(.55, -1, 0).ll(-.55, -1, 0),
 			BOW = Mime.REST.rl(.35, -1, -.95).ll(-.35, -1, .95);
@@ -77,7 +79,7 @@ final class SceneRitual implements MasterScene {
 
 	/** How high piece {@code i} is. */
 	private static double rise(int i, double t) {
-		double u = seg(t, LIFT + .12 * ((i * 5) % 7), 22.3), to = SEEN + MasterArena.piece(Vec3.ZERO, i).y;
+		double from = LIFT + .12 * ((i * 5) % 7), u = Mth.clamp((t - from) / (22.3 - from), 0, 1.12), to = SEEN + MasterArena.piece(Vec3.ZERO, i).y;
 		return to * (.03 * smooth(0, .12, u) + .97 * Math.pow(smooth(.04, 1.12, u), 1.25)) + (t >= SKY ? HIGH - SEEN : 0);
 	}
 
@@ -314,8 +316,8 @@ final class SceneRitual implements MasterScene {
 			}
 			hidden++;
 		}
-		if (t > SKY + .2) {
-			sky.restore(120); // behind the drawn ones
+		if (t > SETTLED) {
+			sky.restore(400); // behind the drawn ones
 		}
 		if (t >= CUT && !cut) {
 			cut = true;

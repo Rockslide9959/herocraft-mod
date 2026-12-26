@@ -114,7 +114,7 @@ final class RingWorld {
 			shock(g, p, t, partial);
 		}
 		RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
-		g = MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
+		g = MasterStage.active() ? g : MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
 		RingFire.flashes(g);
 		RingSparks.render(g);
 	}

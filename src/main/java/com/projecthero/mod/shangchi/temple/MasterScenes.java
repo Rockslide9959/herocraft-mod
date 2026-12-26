@@ -28,7 +28,9 @@ public final class MasterScenes {
 	public static final double PLATFORM = 13.4;
 	/** The others, in ticks; and when the third is only sky, so that they can change worlds. */
 	private static final int[] TICKS = { 0, 208, 252, 348, 490, 268, 410 };
-	static final int SKY = 178;
+	static final int SKY = 184;
+	/** A client may need so long before it can show the first picture. */
+	private static final int SLACK = 10;
 	/** For the tests: who gets them without a client of their own. */
 	public static UUID always;
 
@@ -81,7 +83,7 @@ public final class MasterScenes {
 		}
 		Vec3 mid = m.middle(), d = m.pedestal().equals(net.minecraft.core.BlockPos.ZERO) ? new Vec3(0, 0, 1) : Vec3.atBottomCenterOf(m.pedestal()).subtract(mid);
 		float turn = Math.abs(d.x) > Math.abs(d.z) ? d.x > 0 ? Mth.HALF_PI : -Mth.HALF_PI : d.z >= 0 ? 0 : Mth.PI;
-		int alive = m.alive(), ticks = TICKS[to];
+		int alive = m.alive(), ticks = TICKS[to] + SLACK;
 		if (to == 5) {
 			double[] c = cut(Integer.bitCount(alive & ~1));
 			ticks -= (int) Math.round((c[1] - c[0]) * 20);

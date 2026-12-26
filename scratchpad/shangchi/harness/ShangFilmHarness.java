@@ -510,6 +510,15 @@ public final class ShangFilmHarness implements ClientModInitializer {
 				clip("master_" + ph + (fp ? "_fp" : ""), len, () -> { mc.options.renderDistance().set(ph0(phase)); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); if (fp) { eyes(); } else { fixed(-10, 8, 36, 0, 0.4, 47.5); } }, l.toArray(new Object[0][]));
 			}
 		}
+		final int[] lens = { 0, 208, 252, 348, 490, 268, 410 };
+		for (int k = 1; k <= 6; k++) { // the cutscenes, and the first moments after them
+			final int sc = k, from = k == 6 ? 70 : 2;
+			clip("scene_" + k, lens[k] + from + 60, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); eyes(); },
+					srv(2, p -> { MASTER[0].enter(p); if (sc > 1) { MASTER[0].skipTo(Math.min(5, sc)); } }),
+					srv(12, p -> { if (sc == 6) { ShangChi.sawScene(p, 5); com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].fighting().getId())); } }),
+					srv(64, p -> { if (sc == 6) { var f = MASTER[0].fighting(); f.setHealth(1); f.invulnerableTime = 0; System.out.println("[HARNESS] last " + f.hurt(p.damageSources().playerAttack(p), 20) + " mode " + f.mode()); } }),
+					srv(lens[k] + from + 40, p -> System.out.println("[HARNESS] after scene " + sc + ": " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " rings " + ShangChi.hasRings(p) + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())));
+		}
 		clip("arena_mountain", 100, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(3); }), when(3, () -> every = () -> look(-19, 15, 19, 0, 6, -20)));
 		clip("arena_sky", 200, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(4); }), when(3, () -> every = () -> { look(-34, 15, 34, 0, -4, 0); if (ticks % 4 == 0) { server(p -> { var f = MASTER[0].fighting(); System.out.println("[HARNESS] me " + p.position() + " " + p.level().dimension().location().getPath() + " he " + f.position() + " mode " + f.mode() + " phase " + f.phase() + " mid " + f.middle() + " in " + f.inCourt(p.position()) + " hp " + p.getHealth()); }); } }));
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
