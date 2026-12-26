@@ -254,9 +254,11 @@ public final class VpMoves {
 			dmg = Math.min(dmg, e.getMaxHealth() * VpTable.BOSS_CAP);
 		}
 		ViltrumitePower.fought(p);
+		Vec3 moving = e.getDeltaMovement();
 		if (!HeroTargets.canHarm(p, e) || !AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), dmg)) {
 			return false;
 		}
+		e.setDeltaMovement(moving); // the move itself says where a blow sends it, not the ordinary knockback
 		Vec3 m = middle(e);
 		p.serverLevel().sendParticles(ParticleTypes.CRIT, m.x, m.y, m.z, 8, 0.3, 0.3, 0.3, 0.3);
 		return true;
@@ -648,6 +650,18 @@ public final class VpMoves {
 	}
 
 	private static void end(ServerPlayer p, Run r, Vec3 after) {
+		if (r.flight != null) { // the flying pose goes with the flight; a blow gets a moment to follow through
+			int clip = switch (r.flight.kind) {
+				case RUSH -> VpAnim.RUSH;
+				case GRAB -> VpAnim.GRAB;
+				case DRAG -> VpAnim.DRAG;
+				case DASH -> VpAnim.DASH;
+				case FLYBY -> VpAnim.FLYBY;
+				case RISE -> VpAnim.RISE;
+				case SLAM, DIVE -> VpAnim.DIVE;
+			};
+			later(p, 3, () -> ViltrumitePower.stopAnim(p, clip));
+		}
 		r.flight = null;
 		AbilityHelpers.launchSelf(p, after);
 	}
@@ -695,9 +709,11 @@ public final class VpMoves {
 						return;
 					}
 					f.dir = to.normalize();
-					AbilityHelpers.launchSelf(p, f.dir.scale(Math.min(VpTable.DASH_SPEED, Math.max(0.5, to.length() * 0.5))));
+					AbilityHelpers.launchSelf(p, f.dir.scale(Math.min(VpTable.DASH_SPEED, Math.max(0.3, (to.length() - 1.4) * 0.45))));
 				} else if (f.kind == Kind.RUSH) {
-					AbilityHelpers.launchSelf(p, Vec3.ZERO);
+					Vec3 flat = new Vec3(to.x, 0, to.z); // stays at arm's length
+					double off = flat.length() - 1.3 - t.getBbWidth() * 0.5;
+					AbilityHelpers.launchSelf(p, flat.lengthSqr() < 1.0e-3 ? p.getLookAngle().scale(-0.3) : flat.normalize().scale(Math.max(-0.4, Math.min(0.4, off * 0.4))));
 					if (now >= f.next) {
 						f.next = now + 3;
 						boolean last = f.count++ >= VpTable.RUSH_HITS;

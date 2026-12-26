@@ -49,6 +49,13 @@ public class ViltrumitePowerGameTests implements FabricGameTest {
 		p.moveTo(at.x, at.y, at.z, 0, 0);
 		p.setOnGround(true);
 		p.getAbilities().invulnerable = false;
+		try { // a fresh mock player is spawn-protected
+			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			f.setAccessible(true);
+			f.setInt(p, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 		return p;
 	}
 
@@ -165,6 +172,20 @@ public class ViltrumitePowerGameTests implements FabricGameTest {
 		ViltrumitePower.tick(p);
 		helper.assertTrue(ViltrumitePower.lastStand(p), "the Last Stand starts by itself");
 		helper.assertTrue(ViltrumitePower.cooldown(p, VpKeys.LAST_STAND) > VpTable.LAST_STAND, "once, then a long wait");
+		done(helper, p);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void clashAnswersAnEarlyHit(GameTestHelper helper) {
+		ServerPlayer p = mock(helper);
+		ViltrumitePower.grant(p);
+		p.setHealth(p.getMaxHealth());
+		Zombie z = zombie(helper, p, 1.5);
+		z.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(10);
+		VpKeys.handle(p, AbilitySlot.SLOT_6, true);
+		z.doHurtTarget(p);
+		helper.assertTrue(p.getHealth() == p.getMaxHealth(), "an early hit does nothing, not " + (p.getMaxHealth() - p.getHealth()));
+		helper.assertTrue(z.getHealth() < 140, "and is answered");
 		done(helper, p);
 	}
 

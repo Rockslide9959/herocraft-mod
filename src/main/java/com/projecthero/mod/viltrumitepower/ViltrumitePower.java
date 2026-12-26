@@ -329,11 +329,11 @@ public final class ViltrumitePower {
 		} else if (t == CATCH) {
 			sound(p, SoundEvents.WARDEN_HEARTBEAT, 2f, 0.5f);
 			com.projecthero.mod.hero.power.AbilityHelpers.launchSelf(p, Vec3.ZERO);
+		} else if (t >= AWAKE) { // the words come once he sees through his own eyes again
 			p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
 					Component.translatable("message.projecthero.viltrumite.title").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)));
 			p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
 					Component.translatable("message.projecthero.viltrumite.subtitle").withStyle(ChatFormatting.WHITE)));
-		} else if (t >= AWAKE) {
 			edit(p, s -> {
 				s.awakenAt = 0L;
 				s.anim = VpAnim.NONE;

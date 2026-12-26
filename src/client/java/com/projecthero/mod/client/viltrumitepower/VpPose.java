@@ -139,6 +139,9 @@ public final class VpPose {
 			if (s != null && s.hasPower && s.heldId >= 0 && level.getEntity(s.heldId) instanceof LivingEntity e && e != Minecraft.getInstance().player
 					&& e.distanceTo(p) < 64) {
 				Vec3 at = VpMoves.holdSpot(p, e);
+				if (p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+					at = at.add(Vec3.directionFromRotation(0, p.getYRot()).scale(0.7)).add(0, -0.35, 0); // his own view stays open
+				}
 				Vec3 before = at.subtract(p.position()).add(p.xo, p.yo, p.zo);
 				e.setPos(at);
 				e.xo = e.xOld = before.x;
