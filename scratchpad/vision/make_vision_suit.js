@@ -1,206 +1,128 @@
-// v0.17.3 Vision: builds the suit layer and the cape from the user's chosen skin
-// (docs/reference/vision/vision_doctor_aurus.png, "Vision" by Doctor_Aurus on PlanetMinecraft, wide/Steve model; no licence stated,
-// check with the author before a public release, see docs/reference/vision/SOURCE.txt). The source file is never modified.
-// Run from the repo root:   node scratchpad/vision/make_vision_suit.js [-v]
+// v0.18.11 Vision: builds the suit layer from the skin the user supplied (docs/reference/vision/vision_classic_user.png, slim arms;
+// source in SOURCE.txt; the file itself is never modified), and the cape and collar cloth, which are our own design.
+// Run from the repo root:   node scratchpad/vision/make_vision_suit.js
 //
-// Writes into src/main/resources/assets/projecthero/textures/entity/vision/:
-//   suit.png       the suit, wide 4-px arms (head included: Vision's face is part of the synthezoid)
-//   suit_slim.png  the same with slim 3-px arms
-//   suit_glow.png / suit_glow_slim.png  the Mind Stone and the eyes, drawn full bright
-//   cape.png       the cape model's cloth (64x48, FlowingCapeLayer layout: outside on the left half, lining on the right)
-// and an x8 preview sheet into scratchpad/vision/preview_suit_x8.png.
-//
-// What it does to the skin:
-//  1. The painted cape goes. It is only on the OUTER layer: the jacket's back (gold with a darker fold down the middle), the back
-//     edges of both jacket sides, the jacket's top (over the shoulders) and bottom faces, and on both trouser legs their backs, the
-//     back edges of their outer sides and their tops (the cape reached the ankles). Those texels are cleared, so the suit's own
-//     green-and-maroon back on the base layer shows (the base layer has no cape painted on it; checked below).
-//     The gold on the jacket's FRONT (the clasps at the shoulders, the chest line) is kept.
-//  2. Slim arms: each 4-wide face (front, back, top, bottom) drops one middle column, the one most like its neighbour (the Shazam
-//     suit's method), so the bands and seams still line up; the 4-deep sides are kept whole.
-//  3. The cape: the painted cape's mustard gold, darker at the shoulders and lighter toward the hem, its darker fold down the
-//     middle, a deeper gold edge; the lining a shade darker.
+//  1. The painted cape goes from BOTH layers. Its golds run parallel to the suit's greens (dark to light), so on the head, arms and
+//     shoulders each cape gold becomes the green of the same step and the shading stays. The back is painted in from the front.
+//  2. The painted collar goes from the hat layer; the face, eyes and brow stone on it stay.
+//  3. Wide arms: each 3-wide arm face gets its middle column twice.
 'use strict';
-const fs = require('fs');
-const path = require('path');
-const PNG = require('../pnglib.js');
-
+const fs = require('fs'), path = require('path'), PNG = require('../pnglib.js');
 const ROOT = path.join(__dirname, '..', '..');
-const SRC = path.join(ROOT, 'docs', 'reference', 'vision', 'vision_doctor_aurus.png');
-const OUT = path.join(ROOT, 'src', 'main', 'resources', 'assets', 'projecthero', 'textures', 'entity', 'vision');
-const VERBOSE = process.argv.includes('-v');
-
+const OUT = path.join(ROOT, 'src/main/resources/assets/projecthero/textures/entity/vision');
+const src = PNG.read(path.join(ROOT, 'docs/reference/vision/vision_classic_user.png'));
+const hx = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(255);
 class Img {
-	constructor(w, h, px) { this.w = w; this.h = h; this.d = px ? Buffer.from(px) : Buffer.alloc(w * h * 4); }
-	get(x, y) { const i = (y * this.w + x) * 4; return [this.d[i], this.d[i + 1], this.d[i + 2], this.d[i + 3]]; }
-	set(x, y, c) { const i = (y * this.w + x) * 4; this.d[i] = c[0]; this.d[i + 1] = c[1]; this.d[i + 2] = c[2]; this.d[i + 3] = c[3] === undefined ? 255 : c[3]; }
-	clear(x, y) { this.set(x, y, [0, 0, 0, 0]); }
-	clearRect(x0, y0, w, h) { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) this.clear(x, y); }
-	copy() { return new Img(this.w, this.h, this.d); }
-	save(name) { PNG.write(path.join(OUT, name), this.w, this.h, this.d); }
+  constructor(w, h, d) { this.w = w; this.h = h; this.d = d ? Buffer.from(d) : Buffer.alloc(w * h * 4); }
+  get(x, y) { const i = (y * this.w + x) * 4; return [...this.d.subarray(i, i + 4)]; }
+  set(x, y, c) { const i = (y * this.w + x) * 4; for (let k = 0; k < 4; k++) this.d[i + k] = c[k] === undefined ? 255 : c[k]; }
+  key(x, y) { const c = this.get(x, y); return c[3] ? c.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('') : ''; }
+  save(n) { PNG.write(path.join(OUT, n), this.w, this.h, this.d); }
 }
+const GREEN = { A: '106801', B: '148201', C: '189b01', G: '1cb401', I: '20cd01', K: '24e601' };
+const GOLD = { Y: 'b48e01', Z: 'cda201', a: 'e6b601', l: 'ffca02', b: 'b48201', c: 'cd9301', i: '9b8301', j: 'b49801' };
+const P = { ...GREEN, ...GOLD };
+/** Cape gold -> the green of the same step. */
+const STEP = { '9a840a': 'A', 'b2980c': 'B', 'b2980b': 'B', 'caac0e': 'C', 'caac0c': 'C', 'cbac0c': 'C', 'e2c010': 'G', 'e2c00d': 'G', 'e3c00d': 'G', 'e4c10d': 'G',
+  'f0cd1c': 'I', 'f3cf16': 'I', 'f3cf17': 'I', 'f4d42e': 'I', 'f4d42f': 'I', '826f08': 'A' };
+const s = new Img(64, 64, src.px);
+const cape = (x, y) => STEP[s.key(x, y)] !== undefined;
+const each = (x0, y0, w, h, f) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) f(x, y, x - x0, y - y0); };
+const clearCape = (...r) => each(...r, (x, y) => { if (cape(x, y)) s.set(x, y, [0, 0, 0, 0]); });
+const step = (...r) => each(...r, (x, y) => { if (cape(x, y)) s.set(x, y, hx(P[STEP[s.key(x, y)]])); });
+const paint = (x0, y0, rows) => rows.forEach((r, y) => [...r].forEach((c, x) => s.set(x0 + x, y0 + y, hx(P[c]))));
 
-const src = PNG.read(SRC);
-if (src.W !== 64 || src.H !== 64) throw new Error('expected a 64x64 skin');
-const base = new Img(64, 64, src.px);
-const hex = (c) => c[3] ? c.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('') : 'clear';
-
-/** The cape's mustard gold (7c6a20 .. c2a948): red over green over blue, little blue. The suit is green and maroon. */
-function isCapeGold(c) {
-	if (!c[3]) return false;
-	const [r, g, b] = c;
-	return r >= 0x70 && r > g && g > b && b < r * 0.6 && r - b > 0x30;
-}
-
-// ------------------------------------------------------------------ 1. the painted cape
-const suit = base.copy();
-const counts = { gold: 0, all: 0 };
-function clearIf(x0, y0, w, h, why, all) {
-	for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-		const c = suit.get(x, y);
-		if (!c[3]) continue;
-		if (all || isCapeGold(c)) {
-			if (VERBOSE) console.log(`  ${why}: (${x},${y}) ${hex(c)} -> clear`);
-			suit.clear(x, y);
-			counts[all ? 'all' : 'gold']++;
-		}
-	}
-}
-// jacket (u16 v32, 8x12x4): top 20..27, bottom 28..35 (rows 32..35); right side 16..19, front 20..27, left side 28..31, back 32..39
-clearIf(20, 32, 8, 4, 'jacket top (the cape over the shoulders)', false);
-clearIf(28, 32, 8, 4, 'jacket bottom (the cape seen from below)', true);
-clearIf(16, 36, 4, 12, 'jacket right side', false);
-clearIf(28, 36, 4, 12, 'jacket left side', false);
-clearIf(32, 36, 8, 12, 'jacket back (the cape)', true);
-// trousers: right (u0 v32), left (u0 v48), 4x12x4: top 4..7, sides 0..3 / 8..11, front 4..7, back 12..15
-clearIf(4, 32, 4, 4, 'right trousers top', false);
-clearIf(0, 36, 4, 12, 'right trousers outer side', false);
-clearIf(12, 36, 4, 12, 'right trousers back (the cape)', true);
-clearIf(4, 48, 4, 4, 'left trousers top', false);
-clearIf(8, 52, 4, 12, 'left trousers outer side', false);
-clearIf(12, 52, 4, 12, 'left trousers back (the cape)', true);
-
-// check: no cape gold left on any back face, base or outer, and the base back is solid (nothing see-through where the cape was)
-const leftovers = [];
-const check = (x0, y0, w, h, name, solid) => {
-	for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-		const c = suit.get(x, y);
-		if (isCapeGold(c)) leftovers.push(`${name} (${x},${y}) ${hex(c)}`);
-		if (solid && c[3] !== 255) leftovers.push(`${name} (${x},${y}) not solid`);
-	}
+// outer layer: nothing of the cape stays (hat, jacket, both trousers); the sleeves' shoulder caps become green
+clearCape(32, 0, 32, 16); clearCape(16, 32, 24, 16); clearCape(0, 32, 16, 16); clearCape(0, 48, 16, 16);
+step(40, 32, 16, 16); step(48, 48, 16, 16);
+// base head and arms
+step(0, 0, 32, 16); step(40, 16, 16, 16); step(32, 48, 16, 16);
+// base body: the suit's own small collar at the front of the shoulders, green behind it; the belt underneath; the back
+paint(20, 16, ['BCGIIGCB', 'BCGIIGCB', 'bcGIIGcb', 'bcGIIGcb']);
+paint(28, 16, ['YZaaaaZY', 'YZaaaaZY']);
+paint(32, 20, ['BCGIIGCB', 'BGIIIIGB', 'BGIIIIGB', 'BGIIIIGB', 'BCGIIGCB', 'ABBCCBBA', 'BCGGGGCB', 'CGIKKIGC', 'BCGGGGCB', 'jGIKKIGj', 'ijllllji', 'YZZaaZZY']);
+/** The nearest texel of the face that isn't cape: along the row, else the closest row. */
+const nearest = (x0, y0, w, h) => {
+  const was = new Img(64, 64, s.d), isCape = (x, y) => STEP[was.key(x, y)] !== undefined;
+  each(x0, y0, w, h, (x, y) => {
+    if (!isCape(x, y)) return;
+    let best = null, bd = 1e9;
+    each(x0, y0, w, h, (u, v) => { const d = Math.abs(u - x) + Math.abs(v - y) * 10; if (!isCape(u, v) && was.key(u, v) && d < bd) { bd = d; best = was.get(u, v); } });
+    s.set(x, y, best);
+  });
 };
-check(32, 20, 8, 12, 'body back', true); check(12, 20, 4, 12, 'right leg back', true); check(28, 52, 4, 12, 'left leg back', true);
-check(32, 36, 8, 12, 'jacket back', false); check(12, 36, 4, 12, 'right trousers back', false); check(12, 52, 4, 12, 'left trousers back', false);
-if (leftovers.length) throw new Error('cape left on a back face:\n' + leftovers.join('\n'));
-
-// ------------------------------------------------------------------ 2. slim arms
-function rgbDiff(a, b) { if (!a[3] && !b[3]) return 0; if (!a[3] || !b[3]) return 400; return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
-function dropColumn(img, fx, fy, fh) {
-	let best = 1, bestCost = Infinity;
-	for (const c of [1, 2]) {
-		let cost = 0;
-		for (let y = fy; y < fy + fh; y++) cost += Math.min(rgbDiff(img.get(fx + c, y), img.get(fx + c - 1, y)), rgbDiff(img.get(fx + c, y), img.get(fx + c + 1, y)));
-		if (cost < bestCost) { best = c; bestCost = cost; }
-	}
-	return best;
+nearest(16, 20, 4, 12); nearest(28, 20, 4, 12);
+for (const [u, v] of [[0, 16], [16, 48]]) {
+  each(u + 12, v + 4, 4, 12, (x, y, i) => { if (cape(x, y)) s.set(x, y, s.get(u + 4 + 3 - i, y)); }); // the back of the leg: its front, mirrored
+  nearest(u, v + 4, 4, 12); nearest(u + 8, v + 4, 4, 12); nearest(u + 4, v, 4, 4);
 }
-function slimArm(from, to, u, v) {
-	const d = 4, h = 12;
-	const W = { top: [u + d, v, 4, d], bottom: [u + d + 4, v, 4, d], right: [u, v + d, d, h], front: [u + d, v + d, 4, h], left: [u + d + 4, v + d, d, h], back: [u + d + 4 + d, v + d, 4, h] };
-	const S = { top: [u + d, v], bottom: [u + d + 3, v], right: [u, v + d], front: [u + d, v + d], left: [u + d + 3, v + d], back: [u + d + 3 + d, v + d] };
-	const faces = {};
-	for (const f of Object.keys(W)) {
-		const [fx, fy, fw, fh] = W[f];
-		const cols = [];
-		for (let x = 0; x < fw; x++) { const col = []; for (let y = 0; y < fh; y++) col.push(from.get(fx + x, fy + y)); cols.push(col); }
-		faces[f] = (f === 'right' || f === 'left') ? { cols, drop: -1 } : { cols, drop: dropColumn(from, fx, fy, fh) };
-	}
-	faces.top.drop = faces.front.drop;
-	faces.bottom.drop = faces.front.drop;
-	to.clearRect(u, v, 16, 16);
-	for (const f of Object.keys(S)) {
-		const [sx, sy] = S[f];
-		faces[f].cols.filter((_, i) => i !== faces[f].drop).forEach((col, x) => col.forEach((c, y) => to.set(sx + x, sy + y, c)));
-	}
-	return faces.front.drop;
-}
-const slim = suit.copy();
-const drops = {};
-for (const [u, v, n] of [[40, 16, 'right arm'], [40, 32, 'right sleeve'], [32, 48, 'left arm'], [48, 48, 'left sleeve']]) drops[n] = slimArm(suit, slim, u, v);
-// the skin has a few stray texels in the unused corner right of the right arm (56..63, 16..31): not part of any cube, cleared
-suit.clearRect(56, 16, 8, 16);
-slim.clearRect(56, 16, 8, 16);
-
-// ------------------------------------------------------------------ 3. the cape (64x48)
-function cape() {
-	const img = new Img(64, 48);
-	// the painted cape's own golds, dark to light (7c6a20 .. c2a948)
-	const RAMP = [[0x6a, 0x58, 0x1a], [0x7c, 0x6a, 0x20], [0x8a, 0x77, 0x2c], [0x93, 0x7f, 0x2f], [0xa9, 0x94, 0x3b], [0xb4, 0x9c, 0x3e],
-		[0xbc, 0xa1, 0x38], [0xc1, 0xa8, 0x44], [0xcc, 0xb3, 0x52]];
-	const FOLD = [0x5c, 0x48, 0x1a]; // the painted cape's middle fold (a deep brown-gold where the skin had its dark seam)
-	const EDGE = [0x7a, 0x62, 0x18], HEM = [0x6a, 0x52, 0x14];
-	const mix = (a, b, t) => [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * t));
-	const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return ((h ^ (h >>> 16)) & 0xffff) / 0xffff; };
-	for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) {
-		const lining = x >= 32;
-		const lx = lining ? x - 32 : x;
-		const fromMid = Math.abs(lx - 15.5) / 15.5; // 0 at the fold, 1 at the edges
-		// soft vertical folds: the painted cape alternated light and mid gold every couple of texels
-		const ripple = Math.sin(lx * 1.3) * 0.5 + Math.sin(lx * 0.45 + 1.0) * 0.35;
-		let lvl = 2.6 + (y / 47) * 4.2 + ripple + (hash(x, y) - 0.5) * 0.7 - (1 - fromMid) * 0.6;
-		if (y <= 1) lvl -= 1.4; // the collar's shadow
-		let c = RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.round(lvl)))];
-		if (fromMid < 0.07) c = mix(c, FOLD, 0.75); // the dark fold down the middle
-		else if (fromMid < 0.14) c = mix(c, FOLD, 0.3);
-		if (lx === 0 || lx === 31) c = EDGE; // a deeper gold edge down each side
-		if (y >= 46) c = y === 47 ? HEM : EDGE; // and along the hem
-		if (lining) c = c.map((v) => Math.round(v * 0.82));
-		img.set(x, y, c);
-	}
-	return img;
+const left = [];
+each(0, 0, 64, 64, (x, y) => { if (cape(x, y)) left.push(x + ',' + y); });
+if (left.length) throw new Error('cape left at ' + left.join(' '));
+for (const [u, v, w, h, d] of [[0, 0, 8, 8, 8], [16, 16, 8, 12, 4], [40, 16, 3, 12, 4], [32, 48, 3, 12, 4], [0, 16, 4, 12, 4], [16, 48, 4, 12, 4]]) {
+  const solid = (x, y) => { if (s.get(x, y)[3] !== 255) throw new Error('hole at ' + x + ',' + y); };
+  each(u + d, v, 2 * w, d, solid); each(u, v + d, 2 * (w + d), h, solid);
 }
 
-// ------------------------------------------------------------------ 4. the glow: the Mind Stone on the brow (bright yellow, base and
-// hat layer) and the white eyes (the face's row 12), drawn full bright over the suit
-function glow(img) {
-	const out = new Img(64, 64);
-	for (let y = 0; y < 16; y++) for (let x = 0; x < 64; x++) {
-		const c = img.get(x, y);
-		if (!c[3]) continue;
-		const yellow = c[0] > 0xE0 && c[1] > 0xD0 && c[2] < 0x90;
-		const white = c[0] > 0xE8 && c[1] > 0xE8 && c[2] > 0xE8 && y === 12;
-		if (yellow || white) out.set(x, y, c);
-	}
-	return out;
+const wide = new Img(64, 64, s.d);
+for (const [u, v] of [[40, 16], [40, 32], [32, 48], [48, 48]]) {
+  each(u, v, 16, 16, (x, y) => wide.set(x, y, [0, 0, 0, 0]));
+  const M = [0, 1, 1, 2];
+  each(0, 0, 4, 4, (x, y) => { wide.set(u + 4 + x, v + y, s.get(u + 4 + M[x], v + y)); wide.set(u + 8 + x, v + y, s.get(u + 7 + M[x], v + y)); });
+  each(0, 4, 4, 12, (x, y) => {
+    wide.set(u + x, v + y, s.get(u + x, v + y)); wide.set(u + 4 + x, v + y, s.get(u + 4 + M[x], v + y));
+    wide.set(u + 8 + x, v + y, s.get(u + 7 + x, v + y)); wide.set(u + 12 + x, v + y, s.get(u + 11 + M[x], v + y));
+  });
 }
+const glow = new Img(64, 64);
+each(40, 8, 8, 8, (x, y) => { if (s.key(x, y) === 'ffd702') glow.set(x, y, [255, 236, 120]); }); // the stone, on the hat layer
+each(8, 8, 8, 8, (x, y) => { if (s.key(x, y) === 'eeac00') glow.set(x, y, s.get(x, y)); }); // the eyes
 
-fs.mkdirSync(OUT, { recursive: true });
-suit.save('suit.png');
-slim.save('suit_slim.png');
-glow(suit).save('suit_glow.png');
-glow(slim).save('suit_glow_slim.png');
-const capeImg = cape();
-capeImg.save('cape.png');
-
-// preview: source | wide | slim, x8 on a checkerboard; the cape below
-const imgs = [base, suit, slim];
-const SC = 8, GAP = 8;
-const PW = imgs.length * (64 * SC + GAP), PH = 64 * SC + GAP + 48 * SC;
-const prev = Buffer.alloc(PW * PH * 4);
-const put = (X, Y, rgba) => { const i = (Y * PW + X) * 4; prev[i] = rgba[0]; prev[i + 1] = rgba[1]; prev[i + 2] = rgba[2]; prev[i + 3] = 255; };
-for (let Y = 0; Y < PH; Y++) for (let X = 0; X < PW; X++) put(X, Y, [40, 40, 40]);
-imgs.forEach((im, k) => {
-	const ox = k * (64 * SC + GAP);
-	for (let Y = 0; Y < 64 * SC; Y++) for (let X = 0; X < 64 * SC; X++) {
-		const p = im.get(Math.floor(X / SC), Math.floor(Y / SC));
-		const chk = ((Math.floor(X / SC) + Math.floor(Y / SC)) & 1) ? 120 : 90;
-		const a = p[3] / 255;
-		let col = [0, 1, 2].map((i) => Math.round(p[i] * a + chk * (1 - a)));
-		if (X % (SC * 8) === 0 || Y % (SC * 8) === 0) col = [20, 20, 20];
-		put(ox + X, Y, col);
-	}
+// ---- our own cape: broad pleats, a stepped green border with a gold line, green lining; and the collar's cloth
+const lerp = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+const DEEP = [0x8f, 0x70, 0x12], LIGHT = [0xee, 0xc6, 0x2c], LEAF = [0x12, 0x5a, 0x14], LEAF2 = [0x1c, 0x86, 0x1a], TRIM = [0xff, 0xdc, 0x58];
+const cloth = new Img(64, 48);
+each(0, 0, 64, 48, (x, y) => {
+  const lx = x % 32, edge = Math.min(lx, 31 - lx), pleat = 0.5 + 0.5 * Math.cos(lx * Math.PI * 2 / 6.2);
+  const hem = 47 - y - ((edge >> 2) % 2); // the border steps up and down along the hem
+  let c;
+  if (x >= 32) c = lerp(LEAF, LEAF2, 0.25 + 0.45 * pleat);
+  else if (edge < 2 || hem < 4) c = lerp(LEAF, LEAF2, 0.5 + 0.3 * pleat);
+  else if (edge === 2 || hem === 4) c = TRIM;
+  else c = lerp(DEEP, LIGHT, 0.2 + 0.45 * pleat + 0.25 * y / 47 + (y < 2 ? -0.2 : 0));
+  cloth.set(x, y, c);
 });
-for (let Y = 0; Y < 48 * SC; Y++) for (let X = 0; X < 64 * SC; X++) put(X, 64 * SC + GAP + Y, capeImg.get(Math.floor(X / SC), Math.floor(Y / SC)));
-PNG.write(path.join(__dirname, 'preview_suit_x8.png'), PW, PH, prev);
+const collar = new Img(64, 32);
+each(0, 0, 64, 32, (x, y) => {
+  const rib = 0.5 + 0.5 * Math.cos(x * Math.PI * 2 / 8), out = y < 12, inn = y < 24;
+  collar.set(x, y, out ? (y === 1 ? lerp(LEAF, LEAF2, 0.6) : lerp(DEEP, LIGHT, 0.75 - y * 0.03 + 0.2 * rib)) : inn ? lerp(LEAF, LEAF2, 0.2 + 0.4 * rib) : y < 28 ? TRIM : lerp(DEEP, LIGHT, 0.45));
+});
+s.save('suit_slim.png'); wide.save('suit.png'); glow.save('suit_glow.png'); glow.save('suit_glow_slim.png'); cloth.save('cape.png'); collar.save('collar.png');
 
-console.log('cape texels cleared:', counts, '| slim dropped front columns (0-3):', JSON.stringify(drops));
+// ---- preview: both suits seen flat from the front, right, back and left, outer layer over base
+const SC = 10, W = 8 * 24, H = 40, prev = Buffer.alloc(W * SC * H * SC * 4, 90);
+const put = (X, Y, c) => { if (!c[3]) return; for (let b = 0; b < SC; b++) for (let a = 0; a < SC; a++) { const i = ((Y * SC + b) * W * SC + X * SC + a) * 4; prev[i] = c[0]; prev[i + 1] = c[1]; prev[i + 2] = c[2]; prev[i + 3] = 255; } };
+const face = (im, u, v, w, h, X, Y) => each(0, 0, w, h, (x, y) => put(X + x, Y + y, im.get(u + x, v + y)));
+[wide, s].forEach((im, k) => {
+  const aw = k ? 3 : 4;
+  for (let f = 0; f < 4; f++) {
+    const X = k * 96 + f * 24 + 4, back = f === 2;
+    for (const o of [0, 1]) {
+      const hu = o ? 32 : 0, jv = o ? 32 : 16, lv = o ? 32 : 16, ll = o ? [0, 48] : [16, 48], la = o ? [48, 48] : [32, 48];
+      if (f % 2 === 0) {
+        face(im, hu + (back ? 24 : 8), 8, 8, 8, X + 4, 4); face(im, back ? 32 : 20, jv + 4, 8, 12, X + 4, 12);
+        const legs = [[0, lv], ll], arms = [[40, jv], la]; if (back) { legs.reverse(); arms.reverse(); }
+        legs.forEach(([u, v], i) => face(im, u + (back ? 12 : 4), v + 4, 4, 12, X + 4 + i * 4, 24));
+        arms.forEach(([u, v], i) => face(im, u + (back ? 8 + aw : 4), v + 4, aw, 12, i ? X + 12 : X + 4 - aw, 12));
+      } else {
+        const L = f === 3;
+        face(im, hu + (L ? 16 : 0), 8, 8, 8, X + 4, 4);
+        const [au, av] = L ? la : [40, jv], [gu, gv] = L ? ll : [0, lv];
+        face(im, au + (L ? 4 + aw : 0), av + 4, 4, 12, X + 6, 12); face(im, gu + (L ? 8 : 0), gv + 4, 4, 12, X + 6, 24);
+        face(im, L ? 28 : 16, jv + 4, 4, 12, X + 12, 12);
+      }
+    }
+  }
+});
+PNG.write(path.join(__dirname, 'preview_suit_x8.png'), W * SC, H * SC, prev);
+console.log('ok');

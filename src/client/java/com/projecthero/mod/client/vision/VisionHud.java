@@ -146,6 +146,9 @@ public final class VisionHud {
 		if (Vision.intangible(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.vision.intangible").getString(), PHASE_TEXT));
 		}
+		if (com.projecthero.mod.vision.VisionVeil.veiled(p)) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.vision.veiled").getString(), PHASE_TEXT));
+		}
 		if (Vision.dense(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.vision.dense").getString(), DENSE_TEXT));
 		}
@@ -188,6 +191,7 @@ public final class VisionHud {
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.vision.ability." + ids[0]),
 						ids.length > 1 ? Component.translatable("projecthero.vision.ability." + ids[1]) : null));
 			}
+			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), Component.translatable("projecthero.vision.ability." + VisionAbilityManager.HOLOGRAM), null));
 			MoveListOverlay.draw(g, x0 + WIDTH, top - 4, rows);
 		}
 	}
@@ -211,7 +215,8 @@ public final class VisionHud {
 					&& (p.getAbilities().instabuild || s.energy + 1.0e-3f >= VisionAbilityManager.cost(shown));
 			boolean active = (VisionAbilityManager.BEAM.equals(shown) && Vision.beaming(p))
 					|| (VisionAbilityManager.UNLEASH.equals(shown) && Vision.unleashing(p))
-					|| (VisionAbilityManager.HOLOGRAM.equals(shown) && Vision.hologram(p))
+					|| (VisionAbilityManager.VEIL.equals(shown) && com.projecthero.mod.vision.VisionVeil.veiled(p))
+					|| (VisionAbilityManager.LANCE.equals(shown) && Vision.chargingLance(p))
 					|| (VisionAbilityManager.PHASE.equals(shown) && Vision.intangible(p))
 					|| (VisionAbilityManager.DENSITY.equals(shown) && Vision.dense(p));
 			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable || active, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);

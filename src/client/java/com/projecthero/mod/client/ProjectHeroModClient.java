@@ -1056,6 +1056,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				|| com.projecthero.mod.moonknight.MoonKnight.hasPower(p)
 				|| com.projecthero.mod.client.nova.NovaClient.ownsH(p)
 				|| com.projecthero.mod.client.sentry.SentryClient.ownsH(p)
+				|| com.projecthero.mod.client.vision.VisionClient.ownsH(p) // v0.18.11
 				|| com.projecthero.mod.client.doctorfate.DoctorFateClient.ownsH(p)
 				|| com.projecthero.mod.client.miraculous.MiraculousClient.ownsH(p)
 				|| com.projecthero.mod.client.stand.StandClient.ownsH(p)
@@ -1204,6 +1205,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				// v0.18.11: H as the Sentry -- tap: the suit of light, hold a second: Let It Out, or back to the Sentry when merged
 				// (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.sentry.SentryClient.pressH();
+			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.vision.VisionClient.ownsH(client.player)) {
+				// v0.18.11: H as Vision -- the Human Hologram on / off (Shift+H still opens the power wheel).
+				com.projecthero.mod.client.vision.VisionClient.pressH();
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.doctorfate.DoctorFateClient.ownsH(client.player)) {
 				// v0.17.3 (user: "like the Nova ability"): H as Doctor Fate -- the Helmet of Fate on / off (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.doctorfate.DoctorFateClient.pressH();
@@ -1291,6 +1295,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 							|| com.projecthero.mod.dinocharge.Rangers.hasPower(client.player)
 							|| com.projecthero.mod.cyborg.Cyborg.hasPower(client.player)
 							|| com.projecthero.mod.bluebeetle.BlueBeetle.hasPower(client.player)
+							|| com.projecthero.mod.vision.Vision.hasPower(client.player)
 							|| com.projecthero.mod.sentry.Sentry.hasPower(client.player))) {
 				// v0.12.32: H as a Thor bound to Mjolnir -- lightning strikes down and Thor's Armour forms (H again
 				// dismisses it). Shift+H still opens the power wheel, unless another power already owns plain H,

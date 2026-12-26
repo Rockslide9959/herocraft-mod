@@ -27,13 +27,13 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.17.3 Vision's look on every player with the power (the state is synced, so every viewer sees it): the user's chosen skin
- * ("Vision" by Doctor_Aurus, PlanetMinecraft -- see docs/reference/vision/SOURCE.txt; licence to check before a public release) drawn
+ * (source: docs/reference/vision/SOURCE.txt) drawn
  * as a second skin a hair over the wearer's, wide or slim to match their model, head and all (Vision's face is the synthezoid's).
- * {@code scratchpad/vision/make_vision_suit.js} took the painted cape off it; the cloth cape is {@link VisionCapeLayer}. The wearer's
+ * {@code scratchpad/vision/make_vision_suit.js} took the painted cape and collar off it; the models are {@link VisionCapeLayer} and {@link VisionCollarLayer}. The wearer's
  * outer layer is hidden while it shows ({@link #hidesSkinOverlay}). The Mind Stone and the eyes glow ({@code suit_glow.png}).
  *
  * <ul>
- *   <li><b>Human Hologram</b> (V): the wearer's own skin, base and overlay, built over the suit a texel at a time from the top of the
+ *   <li><b>Human Hologram</b> (H): the wearer's own skin, base and overlay, built over the suit a texel at a time from the top of the
  *   head down with a gold scan line (Cyborg's hologram: {@link CyborgRender#holoOrder}); once it's whole nothing of Vision is drawn
  *   and the player simply looks like themselves. Dropping it drains it away feet-first.</li>
  *   <li><b>Intangible</b> (Shift+V, a Phase Dash): a flickering gold-white ghost shell just outside the suit.</li>

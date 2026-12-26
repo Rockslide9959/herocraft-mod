@@ -1,5 +1,6 @@
 package com.projecthero.mod.gametest;
 
+import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.HeroTiers;
 import com.projecthero.mod.hero.PowerGrants;
 import com.projecthero.mod.ultron.item.UltronItems;
@@ -8,8 +9,11 @@ import com.projecthero.mod.vision.VisionAbilityManager;
 import com.projecthero.mod.vision.VisionConfig;
 import com.projecthero.mod.vision.VisionCradle;
 import com.projecthero.mod.vision.VisionDamage;
+import com.projecthero.mod.vision.VisionEntomb;
 import com.projecthero.mod.vision.VisionFlight;
+import com.projecthero.mod.vision.VisionMind;
 import com.projecthero.mod.vision.VisionMoves;
+import com.projecthero.mod.vision.VisionVeil;
 import com.projecthero.mod.vision.data.VisionAttachments;
 import com.projecthero.mod.vision.data.VisionState;
 
@@ -162,14 +166,14 @@ public class VisionGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	// ---------------------------------------------------------------- V: the hologram
+	// ---------------------------------------------------------------- H: the hologram
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hologramTogglesAndPowersStillWork(GameTestHelper helper) {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
 		Zombie zb = zombie(helper, 3.5, 1.5, 100);
 		long now = helper.getLevel().getGameTime();
-		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.HOLOGRAM), "V projects the hologram");
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.HOLOGRAM), "H projects the hologram");
 		helper.assertTrue(Vision.hologram(p) && Vision.state(p).holoChangeAt == now, "the hologram is up, its shimmer starts now");
 		helper.assertTrue(Vision.cooldownRemaining(p, VisionAbilityManager.HOLOGRAM) == VisionConfig.HOLOGRAM_TOGGLE_COOLDOWN, "a short cooldown");
 		helper.assertTrue(close(Vision.energy(p), VisionConfig.ENERGY_MAX), "it's free");
@@ -178,7 +182,7 @@ public class VisionGameTests implements FabricGameTest {
 		helper.assertTrue(near(ratio(before, zb, VisionConfig.PUNCH_DAMAGE)), "powers still work under the hologram");
 		helper.assertTrue(Vision.hologram(p), "a move doesn't drop it (unlike Cyborg's)");
 		Vision.clearCooldowns(p);
-		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.HOLOGRAM) && !Vision.hologram(p), "V again drops it");
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.HOLOGRAM) && !Vision.hologram(p), "H again drops it");
 		zb.discard();
 		p.discard();
 		helper.succeed();
@@ -270,8 +274,12 @@ public class VisionGameTests implements FabricGameTest {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
 		Zombie zb = zombie(helper, 4.5, 1.5, 100);
 		look(p, zb);
-		helper.assertTrue(VisionMoves.startHold(p, VisionAbilityManager.BEAM) && Vision.beaming(p), "R held: the beam burns");
-		helper.assertTrue(close(Vision.energy(p), VisionConfig.ENERGY_MAX - VisionConfig.BEAM_START_COST), "6 to start");
+		float shot = zb.getHealth();
+		helper.assertTrue(VisionMoves.startHold(p, VisionAbilityManager.BEAM) && !Vision.beaming(p), "R down: not a beam yet");
+		VisionMoves.release(p, VisionAbilityManager.BEAM);
+		helper.assertTrue(near(ratio(shot, zb, VisionConfig.SHOT_DAMAGE)) && close(Vision.energy(p), VisionConfig.ENERGY_MAX - VisionConfig.SHOT_COST), "let go at once: the quick shot, 9 for 4 energy");
+		zb.invulnerableTime = 0;
+		edit(p, s -> s.beam = true);
 		float before = zb.getHealth();
 		helper.assertTrue(VisionMoves.beamHit(p, zb), "a beam hit lands");
 		helper.assertTrue(near(ratio(before, zb, VisionConfig.BEAM_DAMAGE)), "7 a hit");
@@ -327,14 +335,9 @@ public class VisionGameTests implements FabricGameTest {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
 		Zombie a = zombie(helper, 3.5, 1.5, 100);
 		Zombie b = zombie(helper, 5.5, 1.5, 100);
-		// Z: Mind Stone Pulse
-		float ba = a.getHealth();
-		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PULSE), "Z: the pulse");
-		helper.assertTrue(close(Vision.energy(p), VisionConfig.ENERGY_MAX - VisionConfig.PULSE_COST), "25 energy");
-		helper.assertTrue(near(ratio(ba, a, VisionConfig.PULSE_DAMAGE)) && a.hasEffect(MobEffects.GLOWING), "12 and Glowing");
 		// Shift+R: Solar Lance pays up front and charges
 		Vision.setEnergy(p, VisionConfig.ENERGY_MAX);
-		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.LANCE) && Vision.chargingLance(p), "Shift+R charges the lance");
+		helper.assertTrue(VisionMoves.startHold(p, VisionAbilityManager.LANCE) && Vision.chargingLance(p), "Shift+R charges the lance");
 		helper.assertTrue(close(Vision.energy(p), VisionConfig.ENERGY_MAX - VisionConfig.LANCE_COST), "30 energy");
 		// the lance and Unleashed pierce a line
 		a.setHealth(100f);
@@ -352,7 +355,7 @@ public class VisionGameTests implements FabricGameTest {
 		Vision.setEnergy(p, VisionConfig.ENERGY_MAX);
 		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.UNLEASH) && Vision.unleashing(p), "Shift+Z: Unleashed");
 		helper.assertTrue(close(Vision.energy(p), VisionConfig.ENERGY_MAX - VisionConfig.UNLEASH_COST), "80 energy");
-		helper.assertTrue(!VisionMoves.use(p, VisionAbilityManager.PULSE), "nothing else while it channels");
+		helper.assertTrue(!VisionMoves.use(p, VisionAbilityManager.VEIL), "nothing else while it channels");
 		Vision.clearTransient(p);
 		helper.assertTrue(!Vision.unleashing(p), "it ends with the transient state");
 		a.discard();
@@ -362,21 +365,139 @@ public class VisionGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void gripHoldsAndThrows(GameTestHelper helper) {
+	public void phaseStrikeLiftsThenThrowsOrBlasts(GameTestHelper helper) {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
-		Zombie zb = zombie(helper, 3.5, 1.5, 40);
+		Zombie zb = zombie(helper, 3.5, 1.5, 100);
 		look(p, zb);
-		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.GRIP) && VisionMoves.gripped(p) == zb, "C grabs it");
-		helper.assertTrue(close(Vision.energy(p), VisionConfig.ENERGY_MAX - VisionConfig.GRIP_COST), "12 energy");
-		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.GRIP) && VisionMoves.gripped(p) == null, "C again throws it");
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.STRIKE) && VisionMoves.gripped(p) == zb, "Shift+G lifts it");
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PUNCH) && VisionMoves.gripped(p) == null, "G throws it");
 		helper.assertTrue(zb.getDeltaMovement().length() > 1.5, "hurled");
-		helper.assertTrue(Vision.cooldownRemaining(p, VisionAbilityManager.GRIP) == VisionConfig.GRIP_COOLDOWN, "3 s cooldown after the throw");
-		Zombie big = zombie(helper, 3.5, 3.5, 300);
-		look(p, big);
 		Vision.clearCooldowns(p);
-		helper.assertTrue(!VisionMoves.grippable(p, big), "too big to grab (over 120 health)");
+		zb.setHealth(100f);
+		zb.invulnerableTime = 0;
+		look(p, zb);
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.STRIKE) && VisionMoves.gripped(p) == zb, "lifted again");
+		float before = zb.getHealth();
+		VisionMoves.startHold(p, VisionAbilityManager.BEAM);
+		helper.assertTrue(VisionMoves.gripped(p) == null && near(ratio(before, zb, VisionConfig.HOLD_BLAST_DAMAGE)), "R: 22 point-blank");
+		Zombie big = zombie(helper, 3.5, 3.5, 300);
+		helper.assertTrue(!VisionMoves.grippable(p, big), "a boss-sized creature is never lifted");
 		zb.discard();
 		big.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void comboRunsLightPhasedSlam(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		Zombie zb = zombie(helper, 3.5, 1.5, 140);
+		float[] want = { VisionConfig.COMBO_LIGHT_DAMAGE, VisionConfig.COMBO_PHASED_DAMAGE, VisionConfig.PUNCH_DAMAGE };
+		for (int i = 0; i < 3; i++) {
+			look(p, zb);
+			helper.assertTrue(VisionMoves.comboStep(p) == i, "hit " + (i + 1) + " is next");
+			float before = zb.getHealth();
+			helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PUNCH) && near(ratio(before, zb, want[i])), "hit " + (i + 1) + ": " + (before - zb.getHealth()));
+			helper.assertTrue(Vision.cooldownRemaining(p, VisionAbilityManager.PUNCH) == (i == 2 ? VisionConfig.PUNCH_COOLDOWN : VisionConfig.COMBO_GAP), "its cooldown");
+			Vision.clearCooldowns(p);
+		}
+		helper.assertTrue(VisionMoves.comboStep(p) == 0, "then it starts over");
+		zb.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void mindControlTurnsAMobAndLetsItGo(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		Zombie zb = zombie(helper, 3.5, 1.5, 40);
+		Zombie boss = zombie(helper, 5.5, 5.5, 300);
+		ServerPlayer other = mock(helper, 5.5, 1.5);
+		helper.assertTrue(!VisionMind.controllable(p, boss) && !VisionMind.controllable(p, other), "never a boss or a player");
+		look(p, zb);
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.MIND) && VisionMoves.controlled(p) == zb, "Z controls it");
+		helper.assertTrue(p.getUUID().equals(VisionMind.controller(zb)) && !HeroTargets.canHarm(p, zb), "his own attacks leave it alone");
+		helper.assertTrue(!VisionDamage.allowDamage(p, p.damageSources().mobAttack(zb), 6f), "it can't hurt him");
+		net.minecraft.nbt.CompoundTag saved = zb.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+		helper.assertTrue(!saved.toString().contains("vision_controller"), "never saved: a restart frees it");
+		Vision.clearTransient(p); // death, log-out, another world
+		helper.assertTrue(VisionMind.controller(zb) == null && zb.getTarget() == null && HeroTargets.canHarm(p, zb), "its own mind again");
+		zb.discard();
+		boss.discard();
+		other.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void entombSinksAndGivesBack(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		Zombie zb = zombie(helper, 4.5, 1.5, 100);
+		zb.setOnGround(true);
+		double y = zb.getY();
+		BlockPos under = zb.getOnPos();
+		var block = helper.getLevel().getBlockState(under);
+		look(p, zb);
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.ENTOMB) && VisionEntomb.entombed(zb), "C entombs it");
+		helper.assertTrue(!zb.hurt(zb.damageSources().inWall(), 5f), "the ground never suffocates it");
+		helper.assertTrue(zb.saveWithoutId(new net.minecraft.nbt.CompoundTag()).toString().contains("vision_entombed_y"), "its height is saved");
+		zb.setPos(zb.getX(), y - 1.0, zb.getZ());
+		Vision.clearTransient(p);
+		helper.assertTrue(!VisionEntomb.entombed(zb) && close(zb.getY(), y), "back on top when he lets go");
+		helper.assertTrue(helper.getLevel().getBlockState(under) == block, "no block changed");
+		helper.assertTrue(VisionConfig.ENTOMB_PLAYER_TICKS <= 40, "a player is held only for a moment");
+		zb.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void phaseVeilProtectsHimAndHisPets(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		var wolf = helper.spawnWithNoFreeWill(EntityType.WOLF, new Vec3(3.5, 2.0, 1.5));
+		wolf.tame(p);
+		Zombie zb = zombie(helper, 5.5, 1.5, 100);
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.VEIL), "V: the veil");
+		helper.assertTrue(VisionVeil.veiled(p) && VisionVeil.veiled(wolf) && !VisionVeil.veiled(zb), "him and his wolf, not the zombie");
+		helper.assertTrue(!wolf.hurt(wolf.damageSources().mobAttack(zb), 4f), "the wolf can't be hurt");
+		float before = zb.getHealth();
+		VisionMoves.punchHit(p, zb);
+		helper.assertTrue(zb.getHealth() < before, "he can still attack");
+		wolf.discard();
+		zb.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void lanceQuakeAndPhaseStun(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		Zombie zb = zombie(helper, 3.5, 1.5, 100);
+		helper.assertTrue(close(VisionMoves.lanceDamage(0), 20) && close(VisionMoves.lanceDamage(VisionConfig.LANCE_FULL_TICKS), 40)
+				&& VisionMoves.lanceDamage(26) > 20 && VisionMoves.lanceDamage(26) < 40, "20 to 40 with the charge");
+		helper.assertTrue(close(VisionMoves.quakeDamage(4), 8) && close(VisionMoves.quakeDamage(500), VisionConfig.QUAKE_MAX_DAMAGE), "6 + 0.5 a block, up to 16");
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PHASE), "intangible");
+		helper.assertTrue(!VisionDamage.allowDamage(p, p.damageSources().mobAttack(zb), 6f) && zb.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "whoever strikes him is dazed");
+		zb.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	/** A save from before v0.18.11 (no marks, cooldowns of moves that are gone) loads and is cleaned on joining. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void oldSavesLoad(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		try {
+			var tag = net.minecraft.nbt.TagParser.parseTag("{has_power:1b,energy:55f,hologram:1b,ability_ready_at:{mind_pulse:999999L,grip:999999L,phase_dash:5L}}");
+			p.setAttached(VisionAttachments.STATE, VisionState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow());
+		} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+			throw new IllegalStateException(e);
+		}
+		Vision.onPlayerJoin(p);
+		VisionState s = Vision.state(p);
+		helper.assertTrue(s.hasPower && close(s.energy, 55) && s.hologram, "power, energy and hologram kept");
+		helper.assertTrue(!s.abilityReadyAt.containsKey("mind_pulse") && !s.abilityReadyAt.containsKey("grip") && s.abilityReadyAt.containsKey("phase_dash"),
+				"only the gone moves' cooldowns are dropped");
 		p.discard();
 		helper.succeed();
 	}
@@ -387,10 +508,18 @@ public class VisionGameTests implements FabricGameTest {
 		helper.assertTrue(VisionAbilityManager.DASH.equals(VisionAbilityManager.moveFor(com.projecthero.mod.hero.AbilitySlot.SLOT_3, false))
 				&& VisionAbilityManager.DIVE.equals(VisionAbilityManager.moveFor(com.projecthero.mod.hero.AbilitySlot.SLOT_3, true)),
 				"X = Phase Dash, Shift+X = Density Dive");
-		helper.assertTrue(VisionAbilityManager.HOLOGRAM.equals(VisionAbilityManager.moveFor(com.projecthero.mod.hero.AbilitySlot.SLOT_5, false)),
-				"V = the hologram");
+		helper.assertTrue(VisionAbilityManager.VEIL.equals(VisionAbilityManager.moveFor(com.projecthero.mod.hero.AbilitySlot.SLOT_5, false)), "V = Phase Veil");
+		VisionAbilityManager.pressHologram(p);
+		helper.assertTrue(Vision.hologram(p), "H = the hologram when Vision has the keys");
+		Vision.clearCooldowns(p);
+		var exp = p.getAttachedOrCreate(com.projecthero.mod.attachment.ModAttachments.EXPERIMENTAL_STATE);
+		String was = exp.activePower;
+		exp.activePower = "power_02_laser_vision";
+		VisionAbilityManager.pressHologram(p);
+		helper.assertTrue(Vision.hologram(p), "with another power selected H is not his");
+		exp.activePower = was;
 		helper.assertTrue(VisionAbilityManager.idsOf(com.projecthero.mod.hero.AbilitySlot.SLOT_7).length == 0
-				&& VisionAbilityManager.idsOf(com.projecthero.mod.hero.AbilitySlot.SLOT_8).length == 0, "H and N do nothing");
+				&& VisionAbilityManager.idsOf(com.projecthero.mod.hero.AbilitySlot.SLOT_8).length == 0, "H and N are not ability slots of his");
 		p.hurt(p.damageSources().source(DamageTypes.FALL), 10f);
 		helper.assertTrue(p.getHealth() == p.getMaxHealth(), "no fall damage");
 		p.discard();

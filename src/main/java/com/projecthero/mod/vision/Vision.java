@@ -391,6 +391,9 @@ public final class Vision {
 
 	public static void onPlayerJoin(ServerPlayer player) {
 		if (hasPower(player)) {
+			// v0.18.11: saves from the old key layout carry cooldowns of moves that are gone
+			state(player).abilityReadyAt.keySet().removeAll(java.util.List.of("mind_pulse", "grip"));
+			state(player).marks.clear();
 			clearTransient(player);
 		}
 	}
@@ -410,7 +413,7 @@ public final class Vision {
 
 	// ---------------------------------------------------------------- the toggles
 
-	/** V: the hologram of his own skin goes up / comes down (the shimmer runs on every client from {@code holoChangeAt}). */
+	/** H: the hologram of his own skin goes up / comes down (the shimmer runs on every client from {@code holoChangeAt}). */
 	public static boolean toggleHologram(ServerPlayer player) {
 		VisionState s = state(player);
 		if (!s.hasPower) {
@@ -488,6 +491,9 @@ public final class Vision {
 		VisionState n = state(player).copy();
 		n.density = on;
 		save(player, n);
+		if (on) {
+			VisionMoves.anim(player, VisionState.ANIM_DIAMOND);
+		}
 		reconcile(player);
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();

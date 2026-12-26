@@ -63,24 +63,30 @@ are draining it. Flight is free (it is his own density control, not the stone).
 20 blocks/s cruising, 36 sprinting, Kryptonian handling (shared directional flight). The cape streams out behind him. Diamond
 Density is too heavy to fly: turning it on drops him out of the sky, and flight won't start while it's on.
 
-## Keys
+## Keys (v0.18.11 layout)
 
-| Key | Move | Cost | Cooldown | What it does |
+| Key | Move | Energy | Cooldown | What it does |
 |---|---|---|---|---|
-| R (hold) | **Mind Stone Beam** | 12/s (6 to start) | 1.5 s after | A golden-yellow beam from the stone on his brow, 32 blocks: 7 damage every 5 ticks (28/s) and a small push; up to 8 s. BeamClash-aware. |
-| Shift+R | **Solar Lance** | 30 | 6 s | 0.6 s charge (gold gathers on the brow), then a piercing bolt down his look: 20 damage to every creature on a 48-block line. |
-| G | **Density Punch** | 10 | 1.5 s | Max-density fist, 5 blocks: 18 damage and a launch; a creature hurled into a wall takes 6 more. |
-| Shift+G | **Phase Strike** | 15 | 4 s | Phases his hand into the target (5 blocks) and re-solidifies: 14 damage that ignores armour, and a 2 s stun (Slowness VII, Weakness). |
-| Z | **Mind Stone Pulse** | 25 | 8 s | A golden burst round him, 7 blocks: 12 damage, a hard shove outward and Glowing for 5 s. |
-| Shift+Z | **Mind Stone Unleashed** | 80 | 2 min | The ultimate: he hovers and channels the stone for 3 s -- a wide golden beam (48 blocks) that hits everything along it for 7 every 4 ticks (up to 105); sweep it with your look. BeamClash-aware. |
-| X | **Phase Dash** | 8 | 1 s | 10 blocks along the look in a quarter second, intangible the whole way: through creatures, nothing hurts him. |
-| Shift+X | **Density Dive** | 25 | 5 s | With a creature under the crosshair (24 blocks): he phases straight through it and re-solidifies inside -- 22 damage, a launch along his path, a 1 s stun -- and ends 2.5 blocks behind it, facing it. With no target and 4+ blocks of air below: a max-density meteor drop straight down, 14 damage + 0.6 per block fallen (up to +16) in 4.5 blocks, knocking everything up. With neither: a short forward density rush that hits the first creature for 22. |
-| C | **Synthezoid Grip** | 12 | 3 s after the throw | Grabs a creature (6 blocks, up to 120 health, no bosses) and holds it out in front for up to 4 s; C again hurls it along his look. It takes 10 when it hits a wall, the ground or another creature. |
-| Shift+C | **Diamond Density** (toggle) | 3/s | 1 s | Max density: another 50% off every hit (65% with the passive), knockback immunity, +6 melee, 35% slower, no flight. |
-| V | **Human Hologram** (toggle) | free | 1.5 s | Projects a hologram of your own skin over him from the Mind Stone, built top-down a texel at a time with a gold scan line (Cyborg's hologram); off, it drains away feet-first. While it's up the suit and the cape aren't drawn: you look like yourself. Every power still works and nothing turns it off but V. |
-| Shift+V | **Intangibility** (toggle) | 8/s (10 to start) | 1 s | Attacks, arrows and other projectiles pass through him and no hit lands; he can't attack (melee or moves; Phase Dash and the toggles still work). v0.18.11: he flies any way he likes through solid blocks, exactly as Ghostfreak (Space up, Shift down; `docs/PHASE_FLIGHT_REFERENCE.md`). Switched off or out of energy inside a block, he is pushed out to the nearest open space. |
+| R tap | **Quick shot** | 4 | 0.4 s | 9 damage, 32 blocks. R becomes the beam after 5 ticks held. |
+| R hold | **Mind Stone Beam** | 6 + 12/s | 1.5 s | 7 every 5 ticks (28/s), 32 blocks, up to 8 s. BeamClash-aware. |
+| Shift+R hold | **Solar Lance** | 30 | 6 s | Piercing 48-block line: 20 after 0.6 s, evenly up to 40 after 2 s (fires by itself then). |
+| G | **Density Combo** | 4 / 6 / 10 | 0.4 s, 1.5 s after the slam | Light 10; phased 11, ignores armour; slam 18 + 8 in 3 blocks + launch, 6 more into a wall. 1.5 s to throw the next hit. |
+| Shift+G | **Phase Strike** | 15 | 4 s | 14 that ignores armour, 2 s stun. Up to 120 health (no boss, no player) it is lifted for 3 s: G throws (10 on impact), R blasts (22, 10 energy). |
+| Z | **Mind Control** | 35 | 45 s | 24 blocks, one mob for 20 s. No bosses (150+ health or tagged), players or pets. |
+| Shift+Z | **Mind Stone Unleashed** | 80 | 2 min | 3 s, 7 every 4 ticks; ends in a blast where it points: 30 falling to 15 at the edge of 5 blocks, no block damage. |
+| X | **Phase Dash** | 8 | 1 s | 10 blocks in 5 ticks, intangible. |
+| Shift+X | **Density Dive** | 25 | 5 s | Through a target 22; meteor 14 + 0.6 a block (up to +16); or a short rush 22. |
+| C | **Entomb** | 20 | 10 s | 16 blocks: 10 damage, halfway into the ground for 5 s. A player is only rooted, 1.5 s. No bosses. |
+| Shift+C | **Diamond Density** | 3/s | 1 s | 50% more off (90% in all), +6 melee, 35% slower, no flight. Landing from 2.5+ blocks: 6 + 0.5 a block (up to 16) in 4.5 blocks. |
+| V | **Phase Veil** | 40 | 60 s | He, squad mates and their pets within 8 blocks can't be hurt for 3 s and can attack. |
+| Shift+V | **Intangibility** | 8/s (10 to start) | 1 s | As before, flying freely through blocks (`flight.PhaseFlight`); whoever strikes him by hand is dazed 1 s (not bosses). |
+| H | **Human Hologram** | free | 1.5 s | As before, on H (the user assigned it). Shift+H is the power selector; with a mutation selected H belongs to that. No HUD box; it is in the move list. |
 
-Hold Left-Alt for the move list (the shared overlay).
+### How the new ones stay safe
+- **Mind Control** (`VisionMind`): an attachment on the mob that is never saved, so unloading or a restart frees it; time, death, log-out and a world change free it through `VisionMoves.endAll` / `tickMind`. `HeroTargets.ownerOf` names him as its owner meanwhile (squad rules), it only hunts what `HeroTargets.isHostile` allows, and `VisionDamage` drops any hit of it on him, his squad or their pets.
+- **Entomb** (`VisionEntomb`): only the creature moves. Its standing height is a saved attachment; on load it is put back on top. In-wall damage is cancelled meanwhile.
+- **Phase Veil** (`VisionVeil`): an end time on each covered creature, synced, never saved.
+- The clips are `VisionPose` (body and first-person hand), played from the synced `VisionState.marks`.
 
 ## Decided details
 
