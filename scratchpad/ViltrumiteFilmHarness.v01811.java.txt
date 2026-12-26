@@ -326,6 +326,7 @@ public final class ViltrumiteFilmHarness implements ClientModInitializer {
 	private static void plan(Minecraft mc) {
 		CameraType fp = CameraType.FIRST_PERSON, tp = CameraType.THIRD_PERSON_BACK;
 		at(0, srv(p -> System.out.println("[HARNESS] grant=" + ViltrumitePower.grant(p))));
+		at(0, srv(p -> p.serverLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DO_IMMEDIATE_RESPAWN).set(true, p.server)));
 		cursor = 100;
 		Vec3 side = new Vec3(5.2, 1.9, -2.6), at = new Vec3(0, 1.3, -1.4), far = new Vec3(13, 4, -6), farAt = new Vec3(0, 2, -7);
 		// the Blood itself: held in the hand, then the awakening, seen the way a player sees it and from the side
