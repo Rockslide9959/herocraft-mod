@@ -81,7 +81,7 @@ public final class AntManMod {
 				}
 			}
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(AntManMod::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(AntManMod::allowDamage);
 		ServerPlayerEvents.JOIN.register(AntMan::onPlayerJoin);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> AntMan.onPlayerJoin(newPlayer));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

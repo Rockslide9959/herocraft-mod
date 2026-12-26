@@ -29,9 +29,9 @@ public final class SaiyanDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SaiyanDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register(SaiyanDamage::afterDamage);
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SaiyanDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register(SaiyanDamage::afterDamage);
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (world.isClientSide() || !(player instanceof ServerPlayer sp) || !Saiyan.hasPower(sp)) {
 				return InteractionResult.PASS;
 			}
@@ -92,6 +92,9 @@ public final class SaiyanDamage {
 
 	/** What a landed hit is worth to a Saiyan in their form. From {@code Player.actuallyHurt}, which each hit reaches exactly once. */
 	public static float toughen(Player victim, DamageSource source, float amount) {
+		if (com.projecthero.mod.dampener.PowersOff.off(victim)) { // v0.18.11: powers off
+			return amount;
+		}
 		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !Saiyan.hasPower(victim)) {
 			return amount;
 		}

@@ -172,7 +172,7 @@ public final class ModNetworking {
 			com.projecthero.mod.targetdummy.TargetDummyLabels.notePress(context.player(), payload.slot(), payload.pressed(),
 					payload.shift() || context.player().isShiftKeyDown());
 			try {
-				AbilityRouter.handleInput(context.player(), payload.slot(), payload.pressed());
+				com.projecthero.mod.dampener.PowersOff.act(context.player(), () -> AbilityRouter.handleInput(context.player(), payload.slot(), payload.pressed()));
 			} finally {
 				com.projecthero.mod.hero.PressInput.move = 0;
 			}

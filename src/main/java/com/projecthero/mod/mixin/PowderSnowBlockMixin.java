@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.PowderSnowBlock;
 public abstract class PowderSnowBlockMixin {
 	@Inject(method = "canEntityWalkOnPowderSnow", at = @At("HEAD"), cancellable = true)
 	private static void projecthero$cryoWalk(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-		if (entity instanceof Player player && CryokinesisHandlers.active(player)) {
+		if (entity instanceof Player player && CryokinesisHandlers.active(player) && !com.projecthero.mod.dampener.PowersOff.off(player)) {
 			cir.setReturnValue(true);
 			return;
 		}

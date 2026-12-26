@@ -139,7 +139,7 @@ public final class OmnitrixMod {
 		});
 
 		// the vanilla attack / use keys, for a transformed wearer
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (player instanceof ServerPlayer p && !level.isClientSide()) {
 				AlienKit kit = kitOf(p);
 				if (kit != null && kit.onAttack(p, entity)) {
@@ -148,7 +148,7 @@ public final class OmnitrixMod {
 			}
 			return InteractionResult.PASS;
 		});
-		UseItemCallback.EVENT.register((player, level, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> {
 			ItemStack stack = player.getItemInHand(hand);
 			if (player instanceof ServerPlayer p && !level.isClientSide()) {
 				AlienKit kit = kitOf(p);
@@ -166,7 +166,7 @@ public final class OmnitrixMod {
 			}
 			return InteractionResultHolder.pass(stack);
 		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (player instanceof ServerPlayer p && !level.isClientSide()) {
 				AlienKit kit = kitOf(p);
 				if (kit != null) {
@@ -187,7 +187,7 @@ public final class OmnitrixMod {
 			}
 			return InteractionResult.PASS;
 		});
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
 			if (player instanceof ServerPlayer p && !level.isClientSide()) {
 				// v0.17.2: climbing onto Wildmutt's back (anyone) / Grey Matter's shoulder ride -- before the clicker's own kit
 				InteractionResult ride = OmnitrixRiding.onUse(p, hand, entity, hit);

@@ -43,7 +43,7 @@ public final class SentryReform {
 
 	static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(PHASE, (entity, source, amount) -> !(entity instanceof ServerPlayer p) || !averted(p, source));
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(PHASE, (entity, source, amount) -> !(entity instanceof ServerPlayer p) || !averted(p, source));
 	}
 
 	/** Whether nothing of his may stop this one. */

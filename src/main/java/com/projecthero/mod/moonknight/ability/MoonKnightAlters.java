@@ -578,6 +578,9 @@ public final class MoonKnightAlters implements MoonKnightMove {
 	 * mixin). 1 for anyone else.
 	 */
 	public static double detectionFactor(Player player) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return 1.0;
+		}
 		if (!MoonKnight.isTransformed(player) || MoonKnight.alter(player) != MoonKnightAlter.JAKE) {
 			return 1.0;
 		}
@@ -627,6 +630,9 @@ public final class MoonKnightAlters implements MoonKnightMove {
 	 * Vanilla resets the special prices when the trade screen closes, so it never sticks.
 	 */
 	public static void applyTradeDiscount(Villager villager, Player player) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return;
+		}
 		if (!MoonKnight.isTransformed(player) || MoonKnight.alter(player) != MoonKnightAlter.STEVEN) {
 			return;
 		}
@@ -651,6 +657,9 @@ public final class MoonKnightAlters implements MoonKnightMove {
 	 * at all was already decided from the real tool). Anyone else's tool comes back untouched.
 	 */
 	public static ItemStack fortuneTool(Entity miner, ItemStack tool, ServerLevel level) {
+		if (com.projecthero.mod.dampener.PowersOff.off(miner)) { // v0.18.11: powers off
+			return tool;
+		}
 		int fortune = stevenFortuneLevel(miner);
 		if (fortune <= 0 || level == null) {
 			return tool;

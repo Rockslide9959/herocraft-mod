@@ -2941,6 +2941,11 @@ public class IronManSentryEntity extends Entity {
 		return phase == PHASE_LEND && lendStage != LEND_BACK && lendStage != LEND_PARTS_BACK;
 	}
 
+	/** The pet it is all on right now, or null. */
+	LivingEntity wornPet() {
+		return pet == null || isRemoved() || phase != PHASE_LEND || lendStage != LEND_WORN ? null : pet.wearer();
+	}
+
 	/** Off to {@code friend} ({@link SentryLend#use} did the checks). */
 	void lendTo(ServerPlayer friend) {
 		lentFlight = new LentFlight(this);
@@ -3040,11 +3045,9 @@ public class IronManSentryEntity extends Entity {
 		if (!parts.tick()) {
 			getEntityData().set(WAITING, parts.stuck());
 			if (parts.shutIn() && phaseTicks > SentryLend.REACH_TICKS) {
-				ServerPlayer owner = owner((ServerLevel) level());
-				if (owner != null && ((ServerLevel) level()).getEntity(lentTo) instanceof LivingEntity who) {
-					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", who.getDisplayName());
-				}
+				LivingEntity who = ((ServerLevel) level()).getEntity(lentTo) instanceof LivingEntity e ? e : null;
 				lendDone();
+				SentrySend.cantGo(this, who);
 			}
 			return false;
 		}
@@ -3154,7 +3157,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		boolean whole = parts == null || parts.tick();
 		getEntityData().set(WAITING, !whole && parts.stuck());
-		if (whole || phaseTicks > 1200 || parts.stuck() && phaseTicks > SentryLend.REACH_TICKS) {
+		if (whole || parts.stuck() && phaseTicks > SentryLend.REACH_TICKS) {
 			if (!whole) { // no way home: it pulls itself together where its parts are
 				Vec3 at = parts.where().subtract(0, 1, 0);
 				if (level.noCollision(this, getDimensions(getPose()).makeBoundingBox(at).deflate(0.01))) {
@@ -3290,7 +3293,7 @@ public class IronManSentryEntity extends Entity {
 			Vec3 at = parts.where().subtract(0, 1, 0);
 			parts.end(false);
 			parts = null;
-			if (at.distanceTo(position()) < SentryLend.HOP && level().noCollision(getDimensions(getPose()).makeBoundingBox(at).deflate(0.01))) {
+			if (level().isLoaded(BlockPos.containing(at)) && level().noCollision(getDimensions(getPose()).makeBoundingBox(at).deflate(0.01))) {
 				moveTo(at.x, at.y, at.z, getYRot(), 0f);
 			}
 			flying = true;
@@ -3302,6 +3305,9 @@ public class IronManSentryEntity extends Entity {
 				LentFlight.release(level().getServer().getPlayerList().getPlayer(lentTo));
 			}
 			lentTo = null;
+		}
+		if (pet != null && integrity <= 0f) {
+			PetGuard.release(pet.wearer());
 		}
 		boolean onDog = pet != null && (stepKind() == STEP_PET || stepKind() == STEP_NONE) && lendStage == LEND_WORN;
 		pet = null;
@@ -3429,18 +3435,20 @@ public class IronManSentryEntity extends Entity {
 	/**
 	 * A hit on the squad mate it was sent to: how much of it still lands on them. Closing and opening nothing does; worn, it comes
 	 * off this suit's own integrity (with the usual half second between hits), and a hit that breaks it lets the rest through. What no
-	 * armour helps against is theirs.
+	 * armour helps against is theirs. A pet is never hurt at all: every kind of hit is the suit's ({@link PetGuard}).
 	 */
 	public float takeFor(LivingEntity friend, DamageSource source, float amount) {
-		if (source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
-				|| source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD) || lendStage == LEND_FLY || lendStage == LEND_PARTS) {
+		boolean onPet = pet != null;
+		if (PetGuard.absolute(source) || lendStage == LEND_FLY || lendStage == LEND_PARTS) {
 			return amount;
 		}
-		if (lendStage != LEND_WORN || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
+		if (lendStage != LEND_WORN || !onPet && source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
 			friend.resetFallDistance();
 			return 0f;
 		}
-		if (!com.projecthero.mod.ironman.IronManDamage.absorbable(source)) {
+		if (onPet) {
+			PetGuard.remember(this, friend, source);
+		} else if (!com.projecthero.mod.ironman.IronManDamage.absorbable(source)) {
 			return amount;
 		}
 		long now = level().getGameTime();
@@ -3455,7 +3463,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		lastTakenAmount = amount;
 		if (integrity <= 0f) {
-			return fresh; // broken already, only setting them down
+			return onPet ? 0f : fresh; // broken already, only setting them down
 		}
 		float left = integrity - fresh;
 		setIntegrity(Math.max(0f, left));
@@ -3471,7 +3479,7 @@ public class IronManSentryEntity extends Entity {
 		} else if (owner((ServerLevel) level()) != null) {
 			SentryLend.say(owner((ServerLevel) level()), ChatFormatting.RED, "pet_worn_out", friend.getDisplayName());
 		}
-		return -left;
+		return onPet ? 0f : -left;
 	}
 
 	private void tickLend(ServerLevel level, ServerPlayer owner) {
@@ -3510,7 +3518,12 @@ public class IronManSentryEntity extends Entity {
 		}
 		switch (lendStage) {
 			case LEND_FLY -> {
-				if (!SentryLend.fits(friend) || tripShutIn()) {
+				if (tripShutIn()) {
+					lendDone();
+					SentrySend.cantGo(this, friend); // v0.18.11: the next closest one instead
+					return;
+				}
+				if (!SentryLend.fits(friend)) {
 					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
 					lendDone();
 					return;
@@ -3757,8 +3770,10 @@ public class IronManSentryEntity extends Entity {
 		}
 		boolean high = Math.abs(owner.getY() - getY()) > 3.5;
 		boolean far = flat.length() > FLY_RANGE;
-		if (!flying && (far || high || stuckTicks > STUCK_TICKS
-				|| (walking && flat.length() > FOLLOW_STOP + 0.5 && gapAhead(level, flat)))) {
+		// v0.18.11: near a Power Dampener it keeps its feet on the ground, unless it is stuck there
+		boolean dampened = com.projecthero.mod.dampener.DampenerFields.covers(this);
+		if (!flying && (stuckTicks > STUCK_TICKS || !dampened && (far || high
+				|| (walking && flat.length() > FOLLOW_STOP + 0.5 && gapAhead(level, flat))))) {
 			flying = true;
 			stuckTicks = 0;
 			IronManSounds.play(this, IronManSounds.THRUSTER, 0.8f, 1.1f);

@@ -425,6 +425,9 @@ public final class Stands {
 	 * ({@code StandMiningMixin}). Client-safe (both sides work the break speed out).
 	 */
 	public static boolean standMines(Player player) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return false;
+		}
 		StandState s = peek(player);
 		return s != null && s.isUser() && s.summoned && !s.chasing() && player.getMainHandItem().isEmpty() && !player.isSpectator()
 				&& StandType.byId(s.standId) != null && StandType.byId(s.standId).humanoid(); // v0.18.2: only the punching Stands mine

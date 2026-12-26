@@ -215,6 +215,7 @@
 		"CreeperWrapMixin",
 		"CitySinglePoolElementAccessor",
 		"CityStructureTemplateAccessor",
+		"CityHandDigMixin",
 		"CityLevelChunkMixin",
 		"CityBlockDropMixin",
 		"CityBlockItemMixin",
@@ -246,7 +247,10 @@
 		"TrialsSetBlockMixin",
 		"TrialsChunkSaveMixin",
 		"TrialsPlayerMixin",
-		"TitanBodyBoxMixin"
+		"TitanBodyBoxMixin",
+		"DampenedAttributeMixin",
+		"DampenedHitMixin",
+		"DampenedLivingMixin"
 	],
 	"client": [],
 	"server": [],

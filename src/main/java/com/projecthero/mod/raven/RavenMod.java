@@ -61,7 +61,7 @@ public final class RavenMod {
 			});
 		});
 		// meditating: no attacking; a swing ends Shadow Veil
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (Raven.meditating(player) && !player.isSpectator()) {
 				return InteractionResult.FAIL;
 			}
@@ -70,7 +70,7 @@ public final class RavenMod {
 			}
 			return InteractionResult.PASS;
 		});
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) ->
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, dir) ->
 				Raven.meditating(player) && !player.isSpectator() ? InteractionResult.FAIL : InteractionResult.PASS);
 		ServerTickEvents.END_SERVER_TICK.register(RavenRestore::tick);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> RavenRestore.restoreAll()); // torn-up blocks go home first

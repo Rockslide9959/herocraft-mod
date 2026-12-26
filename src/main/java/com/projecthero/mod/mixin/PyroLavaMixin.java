@@ -29,7 +29,7 @@ public abstract class PyroLavaMixin {
 	@Inject(method = "canStandOnFluid", at = @At("HEAD"), cancellable = true)
 	private void projecthero$pyroLavaWalk(FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
 		if ((Object) this instanceof Player p && fluid.is(FluidTags.LAVA) && !p.isShiftKeyDown()
-				&& PyrokinesisHandlers.flameBodyActive(p)) {
+				&& PyrokinesisHandlers.flameBodyActive(p) && !com.projecthero.mod.dampener.PowersOff.off(p)) {
 			cir.setReturnValue(true);
 		}
 	}
@@ -38,7 +38,7 @@ public abstract class PyroLavaMixin {
 			target = "Lnet/minecraft/world/entity/LivingEntity;canStandOnFluid(Lnet/minecraft/world/level/material/FluidState;)Z",
 			ordinal = 1))
 	private boolean projecthero$pyroLavaNoSlow(LivingEntity self, FluidState fluid, Vec3 travel) {
-		if (self instanceof Player p && fluid.is(FluidTags.LAVA) && PyrokinesisHandlers.owns(p) && p.onGround()) {
+		if (self instanceof Player p && fluid.is(FluidTags.LAVA) && PyrokinesisHandlers.owns(p) && !com.projecthero.mod.dampener.PowersOff.off(p) && p.onGround()) {
 			return true;
 		}
 		return self.canStandOnFluid(fluid);
@@ -51,7 +51,7 @@ public abstract class PyroLavaMixin {
 	@Inject(method = "travel", at = @At("TAIL"))
 	private void projecthero$pyroLavaSwim(Vec3 travel, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
 		LivingEntity self = (LivingEntity) (Object) this;
-		if (!(self instanceof Player p) || !p.isInLava() || p.getAbilities().flying || !PyrokinesisHandlers.owns(p)) {
+		if (!(self instanceof Player p) || !p.isInLava() || p.getAbilities().flying || !PyrokinesisHandlers.owns(p) || com.projecthero.mod.dampener.PowersOff.off(p)) {
 			return;
 		}
 		if (p.onGround()) {

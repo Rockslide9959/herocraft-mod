@@ -26,7 +26,7 @@ public abstract class SuperSpeedEatMixin {
 
 	@Inject(method = "updateUsingItem", at = @At("TAIL"))
 	private void projecthero$speedEat(ItemStack stack, CallbackInfo ci) {
-		if (!((Object) this instanceof Player player) || this.useItemRemaining <= 1 || !player.isUsingItem()) {
+		if (!((Object) this instanceof Player player) || this.useItemRemaining <= 1 || !player.isUsingItem() || com.projecthero.mod.dampener.PowersOff.off(player)) {
 			return;
 		}
 		// v0.17.1 (user): the Speed Force Speedster in Speed Mode eats and drinks THREE times as fast -- two extra steps a

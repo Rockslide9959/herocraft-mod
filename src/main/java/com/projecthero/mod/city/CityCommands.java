@@ -1,7 +1,5 @@
 package com.projecthero.mod.city;
 
-import java.util.List;
-
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -12,7 +10,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.ChunkPos;
 
 /**
@@ -52,11 +49,15 @@ public final class CityCommands {
 		}
 		ServerLevel level = c.getSource().getLevel();
 		CitySavedData.CityRecord rec = CitySavedData.get(level).city(city.id());
-		int workers = CityRepair.workers(level, city).size();
-		CityRepair.Job job = CityRepair.job(level, city.id());
+		CityRepair.Stats s = CityRepair.stats(level, city);
 		c.getSource().sendSuccess(() -> Component.literal("City " + city.id() + " " + city.bounds() + ": " + city.pieces().size() + " pieces, "
-				+ rec.pendingBlocks() + " damaged blocks in " + rec.areas.size() + " areas, " + rec.optOut.size() + " renovated cells, "
-				+ workers + " Repair Worker(s)" + (job == null ? "" : ", a trip running (" + job.placed() + "/" + job.size() + ")")), false);
+				+ s.blocksLeft() + " damaged blocks (" + s.groundLeft() + " ground, " + s.roadLeft() + " road, " + s.buildingLeft() + " building) in "
+				+ s.areasLeft() + " areas, " + rec.optOut.size() + " renovated cells, builders " + s.buildersAlive() + "/" + s.buildersWanted() + " with "
+				+ s.atWork().size() + " at work, " + s.repairsFinished() + " repairs finished, " + s.blocksRebuilt() + " blocks rebuilt"), false);
+		for (CityRepair.AtWork w : s.atWork()) {
+			c.getSource().sendSuccess(() -> Component.literal("  builder at " + (w.pos() == null ? "?" : w.pos().toShortString()) + ": "
+					+ (w.kind() == null ? "walking" : w.kind().name().toLowerCase(java.util.Locale.ROOT)) + ", " + w.placed() + " placed"), false);
+		}
 		return 1;
 	}
 
@@ -66,19 +67,15 @@ public final class CityCommands {
 			return 0;
 		}
 		ServerLevel level = c.getSource().getLevel();
-		if (CityRepair.job(level, city.id()) != null) {
-			c.getSource().sendFailure(Component.literal("A repair trip is already running."));
-			return 0;
-		}
-		List<Villager> workers = CityRepair.workers(level, city);
-		Villager worker = workers.isEmpty() ? null : workers.get(0);
-		CityRepair.Job job = CityRepair.startTripNow(level, city, worker);
-		if (job == null) {
+		CityDamageTracker.flush(level);
+		int started = CityRepair.startNow(level, city);
+		CityRepair.Stats s = CityRepair.stats(level, city);
+		if (s.blocksLeft() == 0) {
 			c.getSource().sendFailure(Component.literal("Nothing to repair."));
 			return 0;
 		}
-		c.getSource().sendSuccess(() -> Component.literal("Repair trip started: " + job.size() + " block(s)"
-				+ (worker == null ? " (no Repair Worker: filling in on its own)." : ".")), true);
+		c.getSource().sendSuccess(() -> Component.literal(s.blocksLeft() + " block(s) to repair: " + started + " more sent out, " + s.atWork().size()
+				+ " builder(s) at work."), true);
 		return 1;
 	}
 
@@ -110,7 +107,7 @@ public final class CityCommands {
 			if (optOut) {
 				data.optOut(city.id(), p);
 			} else {
-				data.city(city.id()).optOut.remove(CitySavedData.cellOf(p));
+				data.resetCell(city.id(), p);
 			}
 			n++;
 		}

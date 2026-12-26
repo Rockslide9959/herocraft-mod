@@ -40,8 +40,8 @@ public final class SuperSoldierDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SuperSoldierDamage::onAllowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseAmount, dealtAmount, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SuperSoldierDamage::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseAmount, dealtAmount, blocked) -> {
 			if (entity instanceof ServerPlayer victim && SuperSoldier.hasPower(victim)) {
 				SuperSoldier.markCombat(victim);
 			}

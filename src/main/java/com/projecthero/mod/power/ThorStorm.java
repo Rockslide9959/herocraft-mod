@@ -85,7 +85,7 @@ public final class ThorStorm {
 		Entity attacker = source.getEntity();
 		float mult = 1.0f;
 		if (amount > 0.0f && !SUPPRESS.get() && !frames.contains(victim)) {
-			if (attacker instanceof ServerPlayer thor && attacker != victim && isCharged(thor)) {
+			if (attacker instanceof ServerPlayer thor && attacker != victim && isCharged(thor) && !com.projecthero.mod.dampener.PowersOff.off(thor)) {
 				mult *= multiplier(thor);
 			}
 			mult *= ThorSunder.multiplier(victim); // v0.17.7: Storm Hurl's Sunder (+20% from everything)

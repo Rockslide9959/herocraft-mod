@@ -32,16 +32,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11: Shift + hold H, or sneak + right-click a squad mate or your own tamed wolf with an empty hand, and the suit you wear, or else
  * your closest one in Sentry Mode, goes to them ({@link SentrySend}). A squad mate is in it until it is called back, broken, or they step out; they can fly it at its cruise
- * speed ({@link LentFlight}) and nothing else. On a dog ({@link SentryPet}) it becomes its armour, and shoots. The four stacks never leave
+ * speed ({@link LentFlight}) and fire its Repulsor Blast ({@link LentRepulsor}), nothing else. On a dog ({@link SentryPet}) it becomes its armour, and shoots. The four stacks never leave
  * the sentry entity ({@link IronManSentryEntity#PHASE_LEND}), whatever happens to anybody; what the wearer has on stays on underneath.
  */
 public final class SentryLend {
 	/** The friend holds sneak this long, on the ground, to be let out. */
 	public static final int LEAVE_TICKS = 20;
-	/** It gives up on somebody it cannot get to (flying, falling, walled in) after this long. */
+	/** Shut in where it stands, in parts, it gives up after this long. (No limit on how far it flies.) */
 	public static final int REACH_TICKS = 300;
-	/** Farther from home than this it doesn't fly back bit by bit. */
-	static final double HOP = 96.0;
 	/** A wearer farther from the suit than this has teleported. */
 	private static final double PARTED = 8.0;
 
@@ -67,6 +65,8 @@ public final class SentryLend {
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			LentParts.tickAll();
+			PetBoost.tick();
+			PetGuard.tick(server.overworld().getGameTime());
 			SentrySend.tick(server);
 			for (IronManSentryEntity s : LENT.values()) {
 				keepUp(s);
@@ -92,6 +92,9 @@ public final class SentryLend {
 		DRIFTING.clear();
 		LentParts.clearSessionState();
 		SentrySend.clearSessionState();
+		PetBoost.clearSessionState();
+		PetGuard.clearSessionState();
+		LentRepulsor.clearSessionState();
 	}
 
 	/** Its wearer teleported: the suit goes after them, and its chunk stays loaded until it can. */

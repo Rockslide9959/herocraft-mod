@@ -107,7 +107,7 @@ public final class SymbioteAgentVenomAbilities {
 
 	/** Life steal on Unleashed punches. Registered once from {@link SymbioteVitalsManager#initialize}. */
 	public static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0.0f && source.getDirectEntity() instanceof ServerPlayer sp && source.getEntity() == sp
 					&& entity != sp && unleashed(sp) && !com.projecthero.mod.squad.Squads.sparesFromHarm(sp, entity)) {
 				sp.heal(taken * LIFE_STEAL);

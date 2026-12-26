@@ -144,7 +144,7 @@ public final class CityCops {
 	}
 
 	private static boolean stillValid(Villager cop, LivingEntity t, CityConfig.Cops cfg) {
-		if (!t.isAlive() || t.level() != cop.level() || t.distanceToSqr(cop) > 32.0 * 32.0) {
+		if (!t.isAlive() || com.projecthero.mod.dampener.Arrests.arrested(t) || t.level() != cop.level() || t.distanceToSqr(cop) > 32.0 * 32.0) {
 			return false;
 		}
 		if (t instanceof Player p) {
@@ -172,7 +172,8 @@ public final class CityCops {
 			return p;
 		}
 		double range = Math.max(cfg.monsterRange, 16);
-		List<Mob> mobs = level.getEntitiesOfClass(Mob.class, cop.getBoundingBox().inflate(range), m -> m.isAlive() && m instanceof Enemy);
+		List<Mob> mobs = level.getEntitiesOfClass(Mob.class, cop.getBoundingBox().inflate(range), m -> m.isAlive() && m instanceof Enemy
+				&& !com.projecthero.mod.dampener.Arrests.arrested(m)); // v0.18.11: not one already in cuffs
 		Mob best = null;
 		double bestD = Double.MAX_VALUE;
 		for (Mob m : mobs) {

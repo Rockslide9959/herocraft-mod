@@ -137,9 +137,9 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 				tickRun(r);
 			}
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Player p) || !growing(p)
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> !(entity instanceof Player p) || !growing(p)
 				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer p && INSTANCE.isApe(p) && !blocked && dealt > 0f) {
 				hurtAsApe(p, source, base);
 			}
@@ -152,9 +152,9 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, from, to) -> INSTANCE.exit(player, true));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> INSTANCE.exit(handler.getPlayer(), true));
 		// those hands don't hold food or work doors
-		UseItemCallback.EVENT.register((player, level, hand) -> INSTANCE.isApe(player) && !player.isSpectator()
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> INSTANCE.isApe(player) && !player.isSpectator()
 				? InteractionResultHolder.fail(player.getItemInHand(hand)) : InteractionResultHolder.pass(ItemStack.EMPTY));
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> INSTANCE.isApe(player) && !player.isSpectator()
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> INSTANCE.isApe(player) && !player.isSpectator()
 				? InteractionResult.FAIL : InteractionResult.PASS);
 	}
 

@@ -27,7 +27,7 @@ public final class ShangMod {
 		com.projecthero.mod.shangchi.temple.RingTempleWorldgen.initialize();
 		com.projecthero.mod.shangchi.dojo.Dojo.initialize();
 		HeroToughness.registerTier("shang_chi", ShangChi::damageTaken);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ShangMoves::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ShangMoves::allowDamage);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE, com.projecthero.mod.shangchi.network.ShangFlashPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ShangActionPayload.TYPE, (payload, context) -> context.server().execute(() -> {
