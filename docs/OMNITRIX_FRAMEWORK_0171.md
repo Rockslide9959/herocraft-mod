@@ -271,9 +271,9 @@ Bosses: every "is it a boss" check is `QuirkThreat.add(e, p, x) || maxHealth >= 
 
 ### Framework extensions (backwards-compatible; every default is "off")
 
-* `AlienKit.phasing(Player)` -- horizontal movement ignores blocks (`mixin/OmnitrixAlienCollideMixin`, both sides) and the client
-  no longer shoves the player out of walls (`client/mixin/OmnitrixAlienPhaseClientMixin`). The Silver Surfer's Molecular Phase
-  approach. End it with `SuperSpeedHandlers.settleOutsideBlocks`.
+* `AlienKit.phasing(Player)` -- v0.18.11: movement through blocks by the shared `flight/PhaseFlight` (`mixin/PhaseFlightCollideMixin`, both sides) and the client
+  no longer shoves the player out of walls (`client/mixin/PhaseFlightShoveMixin`). The Silver Surfer's Molecular Phase
+  approach was the first version. End it with `PhaseFlight.settle`.
 * `AlienKit.standsOnFluid(Player, FluidState)` -- water (or any fluid) holds the wearer up (`mixin/OmnitrixAlienLivingMixin`,
   `canStandOnFluid`); `AlienKit.climbs(Player)` -- reported as on a ladder (`onClimbable`).
 * `AlienKit.activeKit(Player)` -- the kit of the alien a player is right now, client-safe (mixins read synced state only).

@@ -182,17 +182,17 @@ public abstract class AlienKit {
 
 	// ---------------------------------------------------------------- movement hooks (v0.17.1 wave A: XLR8, Ghostfreak)
 	// All default off. They are asked on BOTH sides (the owner's client simulates its own movement), so answer from synced
-	// state only ({@link #flag} / {@link #timer}). Mixins: OmnitrixAlienCollideMixin, OmnitrixAlienLivingMixin (main),
-	// OmnitrixAlienPhaseClientMixin (client).
+	// state only ({@link #flag} / {@link #timer}). Mixins: PhaseFlightCollideMixin, OmnitrixAlienLivingMixin (main),
+	// PhaseFlightShoveMixin (client).
 
-	/** Horizontal movement ignores blocks (vertical collision kept: through walls, never through floors). */
+	/** Intangible: he moves through blocks by the shared rule, Ghostfreak's ({@code flight.PhaseFlight}): any way he likes, down while sneaking. */
 	public boolean phasing(Player p) {
 		return false;
 	}
 
 	/**
-	 * v0.17.2 (Ghostfreak): while {@link #phasing}, this vertical move of {@code dy} ignores blocks too (up through a ceiling,
-	 * down through a floor). Default never: phasing is through walls only.
+	 * v0.17.2 (Ghostfreak only): while {@link #phasing}, this vertical move of {@code dy} ignores blocks too (up through a ceiling,
+	 * down through a floor). v0.18.11: every other alien's answer comes from {@code flight.PhaseFlight}.
 	 */
 	public boolean phasesVertically(Player p, double dy) {
 		return false;

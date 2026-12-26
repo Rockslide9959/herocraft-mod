@@ -272,14 +272,15 @@ public final class EraThreeCall {
 		for (IronManSentryEntity s : loaded) {
 			out.add(new Parked(s, s.getUUID(), s.suitId(), s.blockPosition(), s.position().distanceTo(p.position())));
 		}
-		List<UUID> order = new ArrayList<>();
+		Map<UUID, Long> since = new HashMap<>();
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
-			order.add(e.sentry());
+			since.put(e.sentry(), e.since());
 			if (comes(p, e.suitId()) && e.dimension() == p.level().dimension() && p.serverLevel().getEntity(e.sentry()) == null) {
 				out.add(new Parked(null, e.sentry(), e.suitId(), e.pos(), Math.sqrt(e.pos().distSqr(p.blockPosition()))));
 			}
 		}
-		out.sort(Comparator.comparingInt(s -> order.indexOf(s.id()))); // (-1, not on record yet: only just parked)
+		// (not on record yet: only just parked; two of the same tick stay as sorted above, the one that has stood longer last)
+		out.sort(Comparator.comparingLong((Parked s) -> since.getOrDefault(s.id(), Long.MAX_VALUE)).reversed());
 		return out;
 	}
 

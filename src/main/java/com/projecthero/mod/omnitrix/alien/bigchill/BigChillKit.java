@@ -70,7 +70,7 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+G    Shatter          every frozen-solid creature within 8 he can see bursts out of its ice: 16, flying ice 5 to
  *                               anything within 2 of it (refused, free, if nothing is frozen)
  *   X          Moth Flight      take off / land; he flies where he looks (DirectionalFlight, 16 b/s, 30 sprinting)
- *   Shift+X    Phase            intangible 5 s: through walls, no physical harm; PHANTOM CHILL: passing through a creature
+ *   Shift+X    Phase            intangible 5 s: flies through blocks like Ghostfreak (v0.18.11), no physical harm; PHANTOM CHILL: passing through a creature
  *                               freezes it from the inside (8, frozen solid 2 s, once each per phase). Not while burning
  *   Z          Ice Dive         climb, then plunge: r 4, 17 + chilled, a frost crater
  *   Shift+Z    Absolute Zero    ULTIMATE: 1 s drawing the cold in (rooted), then r 8: 55 centre / 40 edge, frozen solid 4 s,
@@ -304,7 +304,7 @@ public final class BigChillKit extends AlienKit {
 		Omnitrix.save(p, n);
 		RecalKitMath.groundWings(p);
 		if (wasPhased) {
-			GhostfreakKit.settleOutsideBlocks(p);
+			com.projecthero.mod.flight.PhaseFlight.settle(p);
 		}
 	}
 
@@ -819,7 +819,7 @@ public final class BigChillKit extends AlienKit {
 		setTimer(p, "phase_end", 0);
 		PHASED_THROUGH.remove(p.getUUID());
 		cooldown(p, PHASE_MOVE, PHASE_COOLDOWN);
-		GhostfreakKit.settleOutsideBlocks(p);
+		com.projecthero.mod.flight.PhaseFlight.settle(p);
 		OmnitrixSfx.playOn(p, PHASE, 0.7f, 0.7f, SoundSource.PLAYERS);
 	}
 

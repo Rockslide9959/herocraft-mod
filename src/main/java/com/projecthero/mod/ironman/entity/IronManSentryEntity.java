@@ -177,14 +177,14 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_PARTS_BACK = 15;
 	/** v0.18.11: building an arm off the dog and pulling itself up on it ({@link PetClimb}); quick when its owner wants it on. */
 	public static final int STEP_PET_RISE = 16, STEP_PET_RISE_QUICK = 17;
-	/** v0.18.11: coming down on a pet from above ({@link PetAbove}), and called back half way: the same backwards (its own stepper once the pet is gone). */
-	public static final int STEP_PET_ABOVE = 18, STEP_PET_ABOVE_OFF = 19;
 	/** v0.18.11 ({@link SentryFlyOn}): flying level with somebody who goes on as they were, opening, and on to them... */
 	public static final int STEP_FLY_ON = 20;
 	/** ...closing round them as they move... */
 	public static final int STEP_ROUND = 21;
 	/** ...or opening and slipping off an owner who sends it to somebody. None of the three holds, turns or slows anybody. */
 	public static final int STEP_SLIP_OFF = 22;
+	/** v0.18.11: coming down on a pet from above ({@link PetAbove}), and called back half way: the same backwards (its own stepper once the pet is gone). */
+	public static final int STEP_PET_ABOVE = 18, STEP_PET_ABOVE_OFF = 19;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
