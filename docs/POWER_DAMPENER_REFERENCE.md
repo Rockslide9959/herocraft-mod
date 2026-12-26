@@ -102,6 +102,7 @@ running field) the clock stands still and breaking out takes five times as long.
 | Shazam | back to the child | combat passives |
 | Vision, Adam Warlock | keep their look | phasing |
 | Rogue, Gambit | | Gambit's team-ups |
+| Viltrumite | flight, whoever is being carried is let go | the Blood can't be drunk inside |
 | Shang-Chi, Arthur, Luffy, Asta | rings, stance, gears, black form | |
 | Sentry and the Void | the Void, its takeover | |
 | Silver Surfer | off the board | |

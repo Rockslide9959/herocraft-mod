@@ -43,8 +43,8 @@ import net.minecraft.world.level.material.MapColor;
  * <li><b>Crafted:</b> Viltrumite Battle Armour (four pieces, {@link ViltrumiteSet}), the War Blade, the Gauntlet and the Spear.</li>
  * <li><b>Won:</b> Thula's Braid Blade, Conquest's Gauntlet, the Regent's Cuirass (Thragg), and a trophy bust of every named one.</li>
  * </ul>
- * Everything is repaired with Viltrumite Plating. Anyone can use it, power or not; a transformation still takes armour off
- * ({@code TransformArmourLock}).
+ * Everything is repaired with Viltrumite Plating. The weapons and trophies are for everyone; the armour, the Regent's Cuirass included, is for
+ * players without powers ({@code PowerlessArmour}, the same rule as the other craftable sets).
  */
 public final class ViltrumGear {
 	/** Better than netherite (3/8/6/3, toughness 3, 0.1), a step under Celestial (toughness 4, x45). */

@@ -167,6 +167,10 @@ public final class DirectionalFlight {
 		if (Kryptonian.isFlying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.KRYPTONIAN.bps(sprint, boost));
 		}
+		if (com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(player)) { // v0.18.11: faster with Momentum
+			double k = sprint ? 1 + (com.projecthero.mod.viltrumitepower.VpTable.MOMENTUM_SPEED - 1) * com.projecthero.mod.viltrumitepower.ViltrumitePower.momentum(player) / 100 : 1;
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.VILTRUMITE.bps(sprint, boost) * k);
+		}
 		if (com.projecthero.mod.doomarmour.DoomArmour.flying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.DOOM_ARMOUR.bps(sprint, boost)); // v0.18.11
 		}

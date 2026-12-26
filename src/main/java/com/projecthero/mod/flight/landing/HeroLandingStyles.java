@@ -39,6 +39,7 @@ final class HeroLandingStyles {
 	static void registerAll() {
 		HeroLanding.register(HeroLandingStyle.GREEN_LANTERN, GreenLanternFlight::isFlying);
 		HeroLanding.register(HeroLandingStyle.KRYPTONIAN, Kryptonian::isFlying);
+		HeroLanding.register(HeroLandingStyle.KRYPTONIAN, com.projecthero.mod.viltrumitepower.ViltrumitePower::isFlying); // v0.18.11: the Viltrumite power lands as hard
 		HeroLanding.register(HeroLandingStyle.THOR, ThorPowers::isFlying);
 		HeroLanding.register(HeroLandingStyle.NOVA, Nova::isFlying);
 		HeroLanding.register(HeroLandingStyle.SILVER_SURFER, SilverSurfer::surfing);
@@ -69,6 +70,7 @@ final class HeroLandingStyles {
 
 		// fall-immune heroes who also land like this off a long drop, flying or not
 		HeroLanding.registerDrop(HeroLandingStyle.KRYPTONIAN, Kryptonian::empowered);
+		HeroLanding.registerDrop(HeroLandingStyle.KRYPTONIAN, com.projecthero.mod.viltrumitepower.ViltrumitePower::hasPower); // v0.18.11
 		HeroLanding.registerDrop(HeroLandingStyle.THOR, com.projecthero.mod.power.ThorPassives::hasPowerOfThor);
 	}
 }

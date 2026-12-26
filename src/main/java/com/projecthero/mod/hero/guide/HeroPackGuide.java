@@ -910,6 +910,15 @@ public final class HeroPackGuide {
 		return doomArmourChapterIndex() + 1;
 	}
 
+	/** v0.18.11 the Viltrumite power: right after the Power Dampener, last so no index moves. */
+	public static int viltrumiteChapterIndex() {
+		return dampenerChapterIndex() + 1;
+	}
+
+	public static Chapter viltrumiteChapter() {
+		return chapters().get(viltrumiteChapterIndex());
+	}
+
 	public static Chapter shangChiChapter() {
 		return chapters().get(shangChiChapterIndex());
 	}
@@ -3477,6 +3486,8 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.dampener." + section + ".body");
 			}
 		}));
+		// v0.18.11: the Viltrumite power (viltrumiteChapterIndex), after the Power Dampener so no index moves; filed under Marvel
+		out.add(ViltrumiteGuide.chapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3622,6 +3633,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == viltrumiteChapterIndex()) {
+			return "projecthero:viltrumite_blood"; // v0.18.11
 		}
 		if (chapterIndex == dampenerChapterIndex()) {
 			return "projecthero:power_dampener"; // v0.18.11
@@ -3819,6 +3833,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
 		link(marvel, "projecthero.guide.doom_armour", doomArmourChapterIndex()); // v0.18.11
 		link(marvel, "projecthero.guide.shang_chi", shangChiChapterIndex()); // v0.18.11
+		link(marvel, "projecthero.guide.viltrumite", viltrumiteChapterIndex()); // v0.18.11
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5
 		link(marvel, "projecthero.guide.adam_warlock", adamWarlockChapterIndex()); // v0.18.2
