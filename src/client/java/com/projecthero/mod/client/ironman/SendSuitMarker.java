@@ -47,10 +47,11 @@ public final class SendSuitMarker {
 		Entity e = to == null ? null : mc.level.getEntity(to.id());
 		float partial = delta.getGameTimeDeltaPartialTick(false);
 		float done = IronManHClient.sendProgress(partial);
-		if (e == null || done * IronManHKey.SEND_TICKS < 3f) {
+		if (to == null || done * IronManHKey.SEND_TICKS < 3f) {
 			return;
 		}
-		Vec3 at = e.getPosition(partial).add(0, e.getBbHeight() * 0.5, 0).subtract(camera);
+		Vec3 mid = e == null ? new Vec3(to.x(), to.y(), to.z()) : e.getPosition(partial).add(0, e.getBbHeight() * 0.5, 0);
+		Vec3 at = mid.subtract(camera);
 		Vector4f v = new Vector4f((float) at.x, (float) at.y, (float) at.z, 1f).mul(VIEW).mul(PROJECTION);
 		float w = Math.max(1e-3f, Math.abs(v.w));
 		float nx = v.x / w, ny = v.y / w;
@@ -69,7 +70,7 @@ public final class SendSuitMarker {
 			g.fill(px - 1, py - 1, px + 1, py + 1, (i + 1f) / DOTS <= done ? accent : 0x80101820);
 		}
 		IronManGui.brackets(g, x - 9, y - 9, 18, 18, 5, accent);
-		Component line = Component.literal(mc.font.plainSubstrByWidth(to.name(), 120) + "  " + Math.round(e.distanceTo(mc.player)) + " m");
+		Component line = Component.literal(mc.font.plainSubstrByWidth(to.name(), 120) + "  " + Math.round(mid.distanceTo(mc.player.position())) + " m");
 		int half = mc.font.width(line) / 2;
 		int tx = Mth.clamp(x, half + 6, Math.max(half + 6, g.guiWidth() - half - 6));
 		g.fill(tx - half - 3, y + r + 4, tx + half + 3, y + r + 16, 0x90050B12);
