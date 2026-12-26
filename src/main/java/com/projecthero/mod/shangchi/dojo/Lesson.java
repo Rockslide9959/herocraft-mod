@@ -97,12 +97,12 @@ public abstract class Lesson implements Trial {
 	}
 
 	@Override
-	public Level level() {
+	public Level trialLevel() {
 		return teacher.level();
 	}
 
 	@Override
-	public Vec3 position() {
+	public Vec3 trialPosition() {
 		return teacher.position();
 	}
 

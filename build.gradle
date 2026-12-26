@@ -183,6 +183,31 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
 }
 
+// v0.18.11: an interface method of ours that only a Minecraft class implements works in dev and crashes in the shipped jar (names are remapped
+// there), and no gametest can see it. Every jar and every CI build is checked: see gradle/InterfaceCheck.java.
+def checkInterfaces = tasks.register('checkInterfaces', Exec) {
+	group = 'verification'
+	description = 'Fails when one of our interface methods is left to a Minecraft class.'
+	def own = files(sourceSets.main.output.classesDirs, sourceSets.client.output.classesDirs)
+	def libs = files(sourceSets.main.compileClasspath, sourceSets.client.compileClasspath)
+	def tool = file('gradle/InterfaceCheck.java')
+	def list = layout.buildDirectory.file('tmp/checkInterfaces/classpath.txt').get().asFile
+	def done = layout.buildDirectory.file('tmp/checkInterfaces/ok.txt').get().asFile
+	inputs.files(own, libs, tool)
+	outputs.file(done)
+	doFirst {
+		list.parentFile.mkdirs()
+		list.setText(libs.files.collect { it.absolutePath }.join(File.pathSeparator), 'UTF-8')
+		executable = new File(System.getProperty('java.home'), 'bin/java').absolutePath
+		args = ['--add-exports', 'java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED', tool.absolutePath, own.files.join(File.pathSeparator), list.absolutePath]
+	}
+	doLast {
+		done.text = 'fine'
+	}
+}
+tasks.named('remapJar') { dependsOn checkInterfaces }
+tasks.named('check') { dependsOn checkInterfaces }
+
 // The built mod jar is named "<archivesName>-<version>.jar". The mod id stays "projecthero"
 // (fabric.mod.json), but the distributed file is "projecthero-<version>.jar".
 base {

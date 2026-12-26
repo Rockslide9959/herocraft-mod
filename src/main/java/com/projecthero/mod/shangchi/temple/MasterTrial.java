@@ -113,7 +113,7 @@ public final class MasterTrial {
 			for (var e : java.util.List.copyOf(IN.entrySet())) {
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 				Trial m = e.getValue();
-				if (p == null || m.over() || p.level() != m.level() || p.distanceToSqr(m.position()) > 64 * 64) {
+				if (p == null || m.over() || p.level() != m.trialLevel() || p.distanceToSqr(m.trialPosition()) > 64 * 64) {
 					m.leave(e.getKey(), p, null);
 					remove(e.getKey(), p);
 				}
