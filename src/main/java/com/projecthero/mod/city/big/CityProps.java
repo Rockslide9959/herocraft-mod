@@ -70,7 +70,10 @@ final class CityProps {
 								int v = r.alongX() ? r.c() + h : a;
 								byte s = p.surfaceAt(u, v);
 								if ((s == CityPlan.WALK || s == CityPlan.COUNTRY) && p.wildness(u, v) < 0.1) {
-									post(c, u, top(p, u, v) + 1, v);
+									int y = drawnTop(c, u, v);
+									if (y != Integer.MIN_VALUE) {
+										post(c, u, y + 1, v);
+									}
 								}
 							}
 						}
@@ -78,6 +81,18 @@ final class CityProps {
 				}
 			}
 		}
+	}
+
+	/** The road's surface as it was drawn in this chunk (out in the country it follows the land); MIN_VALUE if there is none. */
+	private static int drawnTop(ChunkCanvas c, int u, int v) {
+		int a = u - c.u0;
+		int b = v - c.v0;
+		if ((a & -16) != 0 || (b & -16) != 0) {
+			return Integer.MIN_VALUE;
+		}
+		int y = c.clearAbove[b << 4 | a];
+		BlockState s = y == Integer.MAX_VALUE ? null : c.get(u, y, v);
+		return s == null || s.isAir() || !s.getFluidState().isEmpty() ? Integer.MIN_VALUE : y;
 	}
 
 	private static int top(CityPlan p, int u, int v) {
@@ -132,7 +147,7 @@ final class CityProps {
 
 	/** A round tree in its square of earth. */
 	static void tree(CityPlan p, ChunkCanvas c, int u, int v, Rng rng) {
-		int y = top(p, u, v) + 1;
+		int y = greenTop(p, u, v) + 1;
 		int kind = rng.below(5);
 		Block log = kind == 0 ? Blocks.CHERRY_LOG : kind == 1 ? Blocks.BIRCH_LOG : Blocks.OAK_LOG;
 		BlockState leaf = Kit.leaves(kind == 0 ? Blocks.CHERRY_LEAVES : kind == 1 ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES);
@@ -212,6 +227,10 @@ final class CityProps {
 		return (s == CityPlan.GREEN || s == CityPlan.BANDS || s == CityPlan.FIELD && p.wildness(u, v) == 0) && p.lotAt(u, v) == null && !p.water(u, v);
 	}
 
+	private static int greenTop(CityPlan p, int u, int v) {
+		return p.surfaceAt(u, v) == CityPlan.FIELD ? CityPainter.fieldTop(p, u, v) : top(p, u, v);
+	}
+
 	/** Trees, bushes, flowers and lamps on the grass that belongs to nobody. */
 	private static void green(CityPlan p, ChunkCanvas c) {
 		for (int gv = Math.floorDiv(c.v0 - 4, 7); gv <= Math.floorDiv(c.v0 + 20, 7); gv++) {
@@ -223,7 +242,7 @@ final class CityProps {
 					continue;
 				}
 				boolean room = open(p, u - 2, v) && open(p, u + 2, v) && open(p, u, v - 2) && open(p, u, v + 2);
-				int y = (int) Math.floor(p.groundAt(u, v) + 0.26) + 1;
+				int y = greenTop(p, u, v) + 1;
 				if (Math.floorMod(gu + gv, 2) == 0) {
 					post(c, u, y, v);
 				} else if (room && rng.chance(0.8)) {
@@ -240,7 +259,7 @@ final class CityProps {
 				if (!open(p, u, v)) {
 					continue;
 				}
-				int y = (int) Math.floor(p.groundAt(u, v) + 0.26) + 1;
+				int y = greenTop(p, u, v) + 1;
 				long h = Rng.mix(u * 341873128712L ^ v * 132897987541L ^ p.seed) >>> 1;
 				BlockState ground = c.get(u, y - 1, v);
 				if (h % 100 < 18 && c.get(u, y, v) == null && ground != null && ground.is(Blocks.GRASS_BLOCK)) {

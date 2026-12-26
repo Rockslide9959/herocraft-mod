@@ -230,6 +230,15 @@ public final class CityPainter {
 		}
 	}
 
+	private static double bank(double ground, double est) {
+		return Math.max(Terrain.SEA, Math.min(ground, Terrain.SEA + (est - (Terrain.SEA - 1)) * 1.6));
+	}
+
+	/** The top block of a dry field column where the land hasn't begun to take over yet. */
+	static int fieldTop(CityPlan plan, int u, int v) {
+		return (int) Math.floor(bank(plan.groundAt(u, v), plan.terrain.at(u, v)) + 0.5);
+	}
+
 	/** Fields and country roads: level near the City, then running out into the land as it was. */
 	private static void outskirts(CityPlan plan, ChunkCanvas c, int u, int v, int col, int natural, byte s, double ground, double wild, boolean wet) {
 		double est = plan.terrain.at(u, v);
@@ -238,7 +247,7 @@ public final class CityPainter {
 			own = bed(plan, u, v);
 		} else if (s != CityPlan.COUNTRY) {
 			// banks slope down to the water instead of dropping off
-			own = Math.max(Terrain.SEA, Math.min(ground, Terrain.SEA + (est - (Terrain.SEA - 1)) * 1.6));
+			own = bank(ground, est);
 		}
 		int top = (int) Math.floor(own * (1 - wild) + natural * wild + 0.5);
 		if (wild >= 0.999) {
