@@ -42,7 +42,7 @@ public abstract class LivingEntityEffectMixin {
 		if (!((Object) this instanceof ServerPlayer player)) {
 			return instance;
 		}
-		boolean wolverine = com.projecthero.mod.wolverine.Wolverine.hasPower(player);
+		boolean wolverine = com.projecthero.mod.wolverine.Wolverine.hasPower(player) && !com.projecthero.mod.dampener.PowersOff.off(player);
 		if (!PROJECTHERO$HALVED.contains(instance.getEffect())
 				|| !wolverine) { // v0.14.5: plain Super Regeneration cleanses debuffs after 2 s instead
 			return instance;

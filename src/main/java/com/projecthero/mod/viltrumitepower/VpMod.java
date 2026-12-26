@@ -24,7 +24,7 @@ public final class VpMod {
 		VpAttachments.initialize();
 		HeroToughness.registerTier(ViltrumitePower.KEY, ViltrumitePower::takenFactor);
 		HeroNaturalArmour.register(ViltrumitePower.KEY, ViltrumitePower::hasPower);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(VpMoves::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(VpMoves::allowDamage);
 		PayloadTypeRegistry.playC2S().register(VpFlightPayload.TYPE, VpFlightPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(VpFlightPayload.TYPE, (payload, context) -> context.server().execute(() -> {
 			ServerPlayer p = context.player();

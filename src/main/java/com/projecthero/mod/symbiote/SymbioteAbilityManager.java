@@ -2088,7 +2088,7 @@ public final class SymbioteAbilityManager {
 	}
 
 	public static void registerEvents() {
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, world, hand, entity, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((p, world, hand, entity, hitResult) -> {
 			// v0.17.5 moveset v3: holding a grab, a left click is the crush -- never a punch on the held target or anyone else
 			// (the client normally sends the crush itself and swallows the click; this is the backstop)
 			if (p != null && Symbiote.hasSymbiote(p) && p.getAttachedOrCreate(ModAttachments.SYMBIOTE_STATE).tendrilGrabHeld
@@ -2104,7 +2104,7 @@ public final class SymbioteAbilityManager {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		// v0.17.5 moveset v3: a target the grab let go of (set down, a released player) takes no fall damage from it
-		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (source.is(net.minecraft.tags.DamageTypeTags.IS_FALL) && !SAFE_LANDING.isEmpty() && safeLanding(entity)) {
 				entity.resetFallDistance();
 				SAFE_LANDING.remove(entity.getId());

@@ -35,7 +35,7 @@ public final class LaserCooking {
 			return;
 		}
 		registered = true;
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> {
 			if (depth > 0) {
 				cook(entity);
 			}

@@ -31,7 +31,7 @@ public final class HeroDamageRules {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(HeroDamageRules::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(HeroDamageRules::onAllowDamage);
 	}
 
 	private static boolean onAllowDamage(LivingEntity entity, DamageSource source, float amount) {

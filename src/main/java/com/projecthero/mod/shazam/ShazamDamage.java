@@ -42,7 +42,7 @@ public final class ShazamDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ShazamDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ShazamDamage::allowDamage);
 		// the Wizard remembers who killed villagers and iron golems
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (source.getEntity() instanceof ServerPlayer killer

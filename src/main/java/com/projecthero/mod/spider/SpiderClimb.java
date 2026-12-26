@@ -409,6 +409,9 @@ public final class SpiderClimb {
 
 	/** True when stuck to a vertical surface specifically (never a ceiling). */
 	public static boolean attachedToWall(Player player) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return false;
+		}
 		SpiderClimbLocal local = player.getAttachedOrElse(ModAttachments.SPIDER_CLIMB_LOCAL, null);
 		if (local != null && local.face() != null) {
 			return local.face() != Direction.UP;

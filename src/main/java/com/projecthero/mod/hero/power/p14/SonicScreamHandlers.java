@@ -430,7 +430,7 @@ public final class SonicScreamHandlers {
 		}));
 
 		// Shift + right-click a block: a single sonar ping (free, 4 s cooldown) -- the old passive, kept.
-		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hitResult) -> {
 			if (level.isClientSide || !(player instanceof ServerPlayer sp) || !sp.isShiftKeyDown()) {
 				return net.minecraft.world.InteractionResult.PASS;
 			}

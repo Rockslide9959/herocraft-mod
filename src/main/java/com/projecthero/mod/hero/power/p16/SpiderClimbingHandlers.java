@@ -214,7 +214,7 @@ public final class SpiderClimbingHandlers {
 		}));
 
 		// Spider-Sense: an attack that lands inside the window is dodged with a sidestep instead.
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpiderClimbingHandlers::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpiderClimbingHandlers::allowDamage);
 	}
 
 	/** Venom Bite's payload, public for the gametests. */

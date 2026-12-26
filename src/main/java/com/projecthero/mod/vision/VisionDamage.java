@@ -25,7 +25,7 @@ public final class VisionDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(VisionDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(VisionDamage::allowDamage);
 	}
 
 	/** Damage that never touches him. Public for the tests. */

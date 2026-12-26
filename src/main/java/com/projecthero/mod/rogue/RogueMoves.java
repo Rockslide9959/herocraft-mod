@@ -988,6 +988,9 @@ public final class RogueMoves {
 			if (!friend(p, e) || e.getHealth() - RogueConfig.TOUCH_FRIEND < RogueConfig.TOUCH_FRIEND_FLOOR) {
 				continue;
 			}
+			if (com.projecthero.mod.ironman.entity.PetGuard.inSuit(e)) {
+				continue; // v0.18.11: no skin to touch
+			}
 			e.setHealth(e.getHealth() - RogueConfig.TOUCH_FRIEND);
 			e.animateHurt(0f);
 			e.level().broadcastDamageEvent(e, e.damageSources().magic());

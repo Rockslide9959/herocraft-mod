@@ -910,9 +910,9 @@ public final class HeroPackGuide {
 		return doomArmourChapterIndex() + 1;
 	}
 
-	/** v0.18.11 the Viltrumite power: right after Shang-Chi, last so no index moves. */
+	/** v0.18.11 the Viltrumite power: right after the Power Dampener, last so no index moves. */
 	public static int viltrumiteChapterIndex() {
-		return shangChiChapterIndex() + 1;
+		return dampenerChapterIndex() + 1;
 	}
 
 	public static Chapter viltrumiteChapter() {
@@ -921,6 +921,11 @@ public final class HeroPackGuide {
 
 	public static Chapter shangChiChapter() {
 		return chapters().get(shangChiChapterIndex());
+	}
+
+	/** v0.18.11 Power Dampeners and Power Cuffs: right after Shang-Chi, last so no index moves. */
+	public static int dampenerChapterIndex() {
+		return shangChiChapterIndex() + 1;
 	}
 
 	public static Chapter antManChapter() {
@@ -2590,7 +2595,7 @@ public final class HeroPackGuide {
 		// v0.16.2 City part B: the City's services (CH_CITY_SERVICES)
 		out.add(chapter("projecthero.guide.city_services", lines -> {
 			para(lines, "projecthero.guide.city_services.body");
-			for (String section : new String[]{"repair", "repair_rules", "food_bank", "cops", "doctor", "firefighter", "bank", "bulletin", "commands"}) {
+			for (String section : new String[]{"repair", "repair_rules", "builders", "food_bank", "cops", "doctor", "firefighter", "bank", "bulletin", "commands"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.city_services." + section);
 				para(lines, "projecthero.guide.city_services." + section + ".body");
@@ -3470,7 +3475,16 @@ public final class HeroPackGuide {
 		out.add(DoomArmourGuide.chapter());
 		// v0.18.11: Shang-Chi (shangChiChapterIndex), after Doom's Armour so no index moves; filed under Marvel
 		out.add(ShangChiGuide.chapter());
-		// v0.18.11: the Viltrumite power (viltrumiteChapterIndex), after Shang-Chi so no index moves; filed under Marvel
+		// v0.18.11: Power Dampeners and Power Cuffs (dampenerChapterIndex), after Shang-Chi so no index moves; filed under Gear
+		out.add(chapter("projecthero.guide.dampener", lines -> {
+			para(lines, "projecthero.guide.dampener.body");
+			for (String section : new String[] { "machine", "fuel", "inside", "suits", "villains", "breaking", "cuffs", "cuffed", "off", "criminals", "cells", "settings" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.dampener." + section);
+				para(lines, "projecthero.guide.dampener." + section + ".body");
+			}
+		}));
+		// v0.18.11: the Viltrumite power (viltrumiteChapterIndex), after the Power Dampener so no index moves; filed under Marvel
 		out.add(ViltrumiteGuide.chapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
@@ -3620,6 +3634,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == viltrumiteChapterIndex()) {
 			return "projecthero:viltrumite_blood"; // v0.18.11
+		}
+		if (chapterIndex == dampenerChapterIndex()) {
+			return "projecthero:power_dampener"; // v0.18.11
 		}
 		if (chapterIndex == shangChiChapterIndex()) {
 			return "projecthero:ten_rings"; // v0.18.11
@@ -3914,6 +3931,7 @@ public final class HeroPackGuide {
 		List<IndexEntry> gear = map.get(Category.GEAR);
 		link(gear, "projecthero.guide.devices", CH_DEVICES);
 		link(gear, "projecthero.guide.stark_sorter", CH_STARK_SORTER);
+		link(gear, "projecthero.guide.dampener", dampenerChapterIndex()); // v0.18.11
 
 		List<IndexEntry> world = map.get(Category.WORLD);
 		link(world, "projecthero.guide.structures", CH_STRUCTURES);

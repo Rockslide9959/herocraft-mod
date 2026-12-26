@@ -52,7 +52,7 @@ public final class GhostRiderFear {
 
 	public static void initialize() {
 		// villagers and traders won't deal with a demon: a head shake instead of the trade screen
-		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, world, hand, entity, hit) -> {
 			if (!(entity instanceof AbstractVillager villager) || !GhostRider.transformed(player) || player.isSpectator()) {
 				return InteractionResult.PASS;
 			}

@@ -33,10 +33,10 @@ public final class AstaDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(AstaDamage::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(AstaDamage::onAllowDamage);
 		// v0.18.8 (user): per form -- Base 30% less, Black 45%, evolved 55%, Devil Union 60% -- on the shared tier cut
 		HeroToughness.registerTier("asta", p -> Asta.hasPower(p) ? tierFactor(Asta.form(p)) : 1.0);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0f && source.getEntity() instanceof ServerPlayer p && source.getDirectEntity() == p && Asta.hasPower(p)
 					&& AstaItems.isSword(p.getMainHandItem()) && !AntiMagic.striking()) {
 				if (Asta.isBoss(entity)) {
@@ -56,7 +56,7 @@ public final class AstaDamage {
 			}
 		});
 		// v0.18.8: a killing blow in a boss fight with the awakening due becomes the awakening
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && Asta.hasPower(p) && !AstaHeart.inSession(p) && AstaUnlocks.awakeningDue(p)) {
 				p.setHealth(1f);
 				return !AstaScenes.awaken(p);

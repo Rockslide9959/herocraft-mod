@@ -101,7 +101,7 @@ public final class MoonKnightKhonshu implements MoonKnightMove {
 	/** Registration (from {@code ProjectHeroMod}): the FX payload, the post-resurrection shield, disconnect cleanup. */
 	public static void initialize() {
 		PayloadTypeRegistry.playS2C().register(MoonKnightKhonshuFxPayload.TYPE, MoonKnightKhonshuFxPayload.CODEC);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !shielded(entity, source));
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> !shielded(entity, source));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUUID()));
 	}
 

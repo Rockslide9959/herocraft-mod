@@ -365,7 +365,7 @@ public final class SpiderWebs {
 	 * this (not being stuck by the cobweb blocks themselves) lives in {@code EntityWebMixin}.
 	 */
 	public static boolean movesFreelyThroughWebbing(Entity entity) {
-		return (entity instanceof Player player && SpiderMan.hasPower(player)) || ignoresWebs(entity);
+		return (entity instanceof Player player && SpiderMan.hasPower(player) && !com.projecthero.mod.dampener.PowersOff.off(player)) || ignoresWebs(entity);
 	}
 
 	/**

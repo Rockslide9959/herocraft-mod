@@ -829,7 +829,11 @@ public final class VpMoves {
 			}
 		}
 		Vec3 to = middle(t).subtract(p.position().add(0, 0.9, 0));
-		// through it and some way on, then round again
+		Vec3 side = new Vec3(-f.dir.z, 0, f.dir.x); // past its shoulder, never through its head
+		if (!f.hit.contains(t.getId()) && side.lengthSqr() > 0.01 && to.length() > 2) {
+			to = to.add(side.normalize().scale(0.7 + t.getBbWidth() * 0.5));
+		}
+		// past it and some way on, then round again
 		if (f.hit.contains(t.getId()) && (to.length() > 6 || p.horizontalCollision)) {
 			f.hit.clear();
 			f.count++;
@@ -845,6 +849,9 @@ public final class VpMoves {
 		boolean sky = f.kind == Kind.DIVE;
 		LivingEntity held = letGo(p, r);
 		LivingEntity e = held != null ? held : t;
+		if (held != null) { // on the ground in front of him, not in his face
+			held.move(net.minecraft.world.entity.MoverType.SELF, Vec3.directionFromRotation(0, p.getYRot()).scale(1.4));
+		}
 		Set<Integer> not = new HashSet<>();
 		if (e != null && e.isAlive() && e.distanceTo(p) < 6 + e.getBbWidth()) {
 			strike(p, e, sky ? VpTable.SKYFALL : VpTable.SLAM, f.power);

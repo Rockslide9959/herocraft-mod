@@ -29,7 +29,7 @@ public final class ErasureExposed {
 
 	/** Erased right now (server: anyone; client: the local player). */
 	public static boolean exposed(Entity e) {
-		return e instanceof LivingEntity && PowerSuppression.isSuppressed(e);
+		return e instanceof LivingEntity && PowerSuppression.isSuppressed(e) && !com.projecthero.mod.dampener.PowersOff.heldOff(e); // v0.18.11: dampened or cuffed isn't stared at
 	}
 
 	/** {@code LivingEntity#hurt} HEAD: the raised damage an exposed creature takes. */

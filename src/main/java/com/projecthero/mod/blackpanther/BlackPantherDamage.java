@@ -47,7 +47,7 @@ public final class BlackPantherDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(BlackPantherDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(BlackPantherDamage::allowDamage);
 	}
 
 	static void clearSessionState() {

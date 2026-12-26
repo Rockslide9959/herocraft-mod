@@ -436,7 +436,7 @@ public final class InvisibilityLightHandlers {
 			}
 		});
 
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp) {
 				var power = power();
 				if (power != null && ExperimentalPowers.owns(sp, power)

@@ -82,7 +82,7 @@ public final class PlusUltra {
 	}
 
 	static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> onDamage(entity, source, taken));
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> onDamage(entity, source, taken));
 	}
 
 	static void clearSessionState() {

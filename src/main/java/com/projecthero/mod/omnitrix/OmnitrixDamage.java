@@ -46,9 +46,9 @@ public final class OmnitrixDamage {
 	}
 
 	static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(OmnitrixDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(OmnitrixDamage::allowDamage);
 		// v0.17.2: the failsafe runs when he is about to die (after armour), not on the raw hit (Omnitrix#failsafe)
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !Omnitrix.failsafe(p, source));
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !Omnitrix.failsafe(p, source));
 	}
 
 	public static DamageSource extraction(Level level) {

@@ -28,13 +28,13 @@ public final class HellflameMod {
 		HellflameSounds.initialize();
 		QuirkKits.register(Quirk.HELLFLAME, new HellflameKit());
 		HellflameMeter.register(); // v0.17.1: Body Heat bands, the Overheat push, pacing, the combo route
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (!level.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity le && Hellflame.is(sp)) {
 				HellflameMoves.hotHands(sp, le);
 			}
 			return InteractionResult.PASS;
 		});
-		UseItemCallback.EVENT.register((player, level, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> {
 			if (!HellflameMoves.forgeWants(player, hand)) {
 				return InteractionResultHolder.pass(player.getItemInHand(hand));
 			}
@@ -43,7 +43,7 @@ public final class HellflameMod {
 			}
 			return InteractionResultHolder.success(player.getItemInHand(hand));
 		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (!HellflameMoves.forgeWants(player, hand)) {
 				return InteractionResult.PASS;
 			}

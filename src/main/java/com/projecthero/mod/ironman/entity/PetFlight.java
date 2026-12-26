@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11 (user: "Yes, let it fly", to "Should a horse wearing the armour be able to fly while you ride it?"): a saddled mount in a suit
  * ({@link SentryPet}) flies under the suit's owner. Double-tap jump takes off, W goes where they look, jump climbs, double-tap again or the
- * ground lands. A cruise and no more: faster than any gallop, slower than a suit's own fast flight. The rider's client moves it, as it does
+ * ground lands. The sprint key makes it faster still; a hill in the way it goes over by itself ({@link #mind}). The rider's client moves it, as it does
  * any ridden horse ({@link #ridden}); the server decides whether it flies ({@link #toggle}, {@link #tick}). Whatever ends it in the air (no
  * power, called back, broken, the rider gone, Shift), the mount sinks to the ground by itself and nobody is hurt.
  */
@@ -31,9 +31,14 @@ public final class PetFlight {
 	public static final int NONE = 0;
 	public static final int FLYING = 1;
 	public static final int SINKING = 2;
-	/** Blocks a tick: 22 a second (the fastest horse there is gallops 14, a suit sprint-flies 35 and up). */
-	public static final double CRUISE = 1.1;
-	private static final double CLIMB = 0.5;
+	/** Blocks a tick (user: "their flight should also be faster"): 38 a second, and 50 with the sprint key held. */
+	public static final double CRUISE = 1.9, SPRINT = 2.5;
+	private static final double CLIMB = 0.7;
+	/** Over a hill it goes up this fast at most, looks this many ticks ahead for one, and never goes slower for it than this. */
+	private static final double OVER = 1.2, CREEP = 0.3;
+	private static final int AHEAD = 18;
+	/** Looking down by more than this they mean to go down there: slower, but not over it. */
+	private static final float DIVING = 30f;
 	private static final double SINK = 0.32;
 	/** The last few blocks. */
 	private static final double SETTLE = 0.13;
@@ -46,6 +51,8 @@ public final class PetFlight {
 
 	/** Client hook: is the local rider holding jump? */
 	public static BooleanSupplier climb = () -> false;
+	/** Client hook: ... and sprint? */
+	public static BooleanSupplier sprint = () -> false;
 
 	private PetFlight() {
 	}
@@ -156,7 +163,7 @@ public final class PetFlight {
 		IronManSentryEntity s = worn(h);
 		ServerPlayer rider = h.getControllingPassenger() instanceof ServerPlayer p ? p : null;
 		if (state(h) == FLYING) {
-			if (s == null || rider == null || !s.isOwner(rider)) {
+			if (s == null || rider == null || !s.isOwner(rider) || com.projecthero.mod.dampener.DampenerFields.covers(h)) { // v0.18.11: no jets near a Power Dampener
 				sink(h);
 			} else if (age(h) > TAKE_OFF && h.onGround()) {
 				touchdown(h);
@@ -188,9 +195,9 @@ public final class PetFlight {
 		IronManSounds.play(h, IronManSounds.POD_LAND, 0.5f, 1.2f);
 	}
 
-	/** Nothing a suit's wearer rides comes down hard: in the air by its power, or simply wearing it. */
-	public static boolean softLanding(AbstractHorse h) {
-		return airborne(h) || SentryLend.onPet(h) != null;
+	/** Nothing a suit's wearer rides comes down hard: in the air by its power it lands softly, and any other fall is the suit's to take. */
+	public static boolean softLanding(AbstractHorse h, float distance, float multiplier, net.minecraft.world.damagesource.DamageSource source) {
+		return airborne(h) || !h.level().isClientSide() && PetGuard.fall(h, distance, multiplier, source);
 	}
 
 	// ------------------------------------------------------------------ Shift
@@ -225,7 +232,12 @@ public final class PetFlight {
 			return;
 		}
 		h.setIsJumping(false);
-		Vec3 v = steer(h.getDeltaMovement(), p.getYRot(), p.getXRot(), p.zza, p.xxa, climb.getAsBoolean(), state(h) == SINKING ? fall(h) : 0.0, age(h));
+		// (vanilla takes 2% off a client's entity every tick, and a held key counts 0.98: neither is meant to slow this down)
+		Vec3 v = steer(h.getDeltaMovement().scale(1 / 0.98), p.getYRot(), p.getXRot(), p.zza / 0.98f, p.xxa, climb.getAsBoolean(), state(h) == SINKING ? fall(h) : 0.0, age(h),
+				sprint.getAsBoolean() ? SPRINT : CRUISE);
+		if (state(h) == FLYING) {
+			v = mind(h, v, p.getXRot());
+		}
 		h.setDeltaMovement(v);
 		h.move(MoverType.SELF, v);
 		h.calculateEntityAnimation(false);
@@ -234,17 +246,22 @@ public final class PetFlight {
 
 	/** This tick's movement; {@code fall} above 0: it is being set down that fast, and can only drift. Public for the gametests. */
 	public static Vec3 steer(Vec3 v, float yaw, float pitch, float forward, float side, boolean climb, double fall, long age) {
+		return steer(v, yaw, pitch, forward, side, climb, fall, age, CRUISE);
+	}
+
+	/** {@code top}: blocks a tick, all out. */
+	public static Vec3 steer(Vec3 v, float yaw, float pitch, float forward, float side, boolean climb, double fall, long age, double top) {
 		Vec3 ahead = Vec3.directionFromRotation(0f, yaw), left = new Vec3(ahead.z, 0, -ahead.x);
 		boolean down = fall > 0.0;
 		double tilt = down ? 0.0 : Math.signum(pitch) * Math.max(0f, Math.abs(pitch) - LEVEL) * Mth.DEG_TO_RAD;
-		double go = Mth.clamp(forward, -0.3f, 1f) * CRUISE * (down ? 0.35 : 1.0);
-		Vec3 want = ahead.scale(go * Math.cos(tilt)).add(left.scale(Mth.clamp(side, -1f, 1f) * CRUISE * (down ? 0.15 : 0.3)));
+		double go = Mth.clamp(forward, -0.3f, 1f) * top * (down ? 0.35 : 1.0);
+		Vec3 want = ahead.scale(go * Math.cos(tilt)).add(left.scale(Mth.clamp(side, -1f, 1f) * top * (down ? 0.15 : 0.3)));
 		double up = down ? -fall : -Math.sin(tilt) * go;
 		if (climb && !down) {
 			up = Math.max(up, 0.0) + CLIMB;
 		}
-		if (want.lengthSqr() + up * up > CRUISE * CRUISE) { // never faster, whichever way
-			double k = CRUISE / Math.sqrt(want.lengthSqr() + up * up);
+		if (want.lengthSqr() + up * up > top * top) { // never faster, whichever way
+			double k = top / Math.sqrt(want.lengthSqr() + up * up);
 			want = want.scale(k);
 			up *= k;
 		}
@@ -252,6 +269,50 @@ public final class PetFlight {
 			up = Math.max(up, 0.36);
 		}
 		return new Vec3(v.x + (want.x - v.x) * 0.11, v.y + (up - v.y) * 0.2, v.z + (want.z - v.z) * 0.11);
+	}
+
+	/**
+	 * At this speed a hill is there before anybody can pull up: a slope or wall ahead, under the open sky, and it rises in time and slows down
+	 * as much as that takes; indoors it only slows down. Land the client hasn't got yet it doesn't fly into. Public for the gametests.
+	 */
+	public static Vec3 mind(AbstractHorse h, Vec3 v, float pitch) {
+		double fast = v.horizontalDistance();
+		if (fast < 0.5) {
+			return v;
+		}
+		net.minecraft.world.level.Level level = h.level();
+		Vec3 way = new Vec3(v.x / fast, 0, v.z / fast), at = h.position();
+		double reach = fast * AHEAD + 3, slow = fast, up = v.y;
+		for (double d = 0; d <= reach + 8; d += 8) {
+			Vec3 there = at.add(way.scale(d));
+			if (level.getChunkSource().getChunkNow(Mth.floor(there.x) >> 4, Mth.floor(there.z) >> 4) == null) {
+				slow = Math.min(slow, Math.max(0.0, d - 8) / AHEAD);
+				break;
+			}
+		}
+		double hit = reach;
+		for (double y : new double[] { 0.3, h.getBbHeight() * 0.6, h.getBbHeight() + 0.8 }) {
+			Vec3 from = at.add(0, y, 0);
+			HitResult r = level.clip(new ClipContext(from, from.add(way.scale(reach)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, h));
+			if (r.getType() != HitResult.Type.MISS) {
+				hit = Math.min(hit, r.getLocation().subtract(from).horizontalDistance());
+			}
+		}
+		if (hit < reach) {
+			double room = Math.max(0.0, hit - 1.5), rise = 0.0;
+			boolean open = level.getHeight(Heightmap.Types.MOTION_BLOCKING, h.getBlockX(), h.getBlockZ()) <= at.y + 1.0;
+			for (double d = hit; open && d <= hit + 6; d += 1.5) {
+				Vec3 there = at.add(way.scale(d));
+				rise = Math.max(rise, level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(there.x), Mth.floor(there.z)) + 1.5 - at.y);
+			}
+			if (rise > 0.0 && pitch < DIVING) {
+				up = Math.max(up, v.y + (Math.min(OVER, rise / Math.max(1.0, room / fast)) - v.y) * 0.4);
+				slow = Math.min(slow, Math.max(CREEP, room / (rise / OVER + 3.0)));
+			} else {
+				slow = Math.min(slow, Math.max(CREEP, room / 9.0));
+			}
+		}
+		return slow >= fast && up == v.y ? v : new Vec3(way.x * slow, up, way.z * slow);
 	}
 
 	/** How fast it is let down here: slower once the ground is near. */

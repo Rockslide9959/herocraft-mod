@@ -38,7 +38,7 @@ public final class TitansTogether {
 	}
 
 	public static boolean active(Player p) {
-		return p != null && p.getAttachedOrElse(ACTIVE, false);
+		return p != null && !com.projecthero.mod.dampener.PowersOff.off(p) && p.getAttachedOrElse(ACTIVE, false);
 	}
 
 	/** Bar refill multiplier for {@code p} (1.2 while Titans Together is on). */

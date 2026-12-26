@@ -122,7 +122,9 @@ with its helmet back) or any other armour, is stashed whole with its integrity a
 comes off, by any route: Sentry Mode, orbit, wreck, a platform, a hand, a revoke (then into the pack). Death drops it or keeps it with
 keepInventory; it is saved with the player. Defense never rescues somebody who has a suit on. Never one Hulkbuster inside the other.
 The stash is synced, so the suit-up and suit-down show the pilot in what they wear (`HulkbusterBuildRenderer.innerSuit`).
-Gametests: `IronManHulkbusterV2InnerSuitGameTests`.
+The slots are sent only after the build has started (`stashUnseen`), or the wearer shows bare for a moment. An open helmet is shut on the way in,
+also when the pieces are swapped by hand (`IronManHandEquip`): the open flag used to carry over and hide the V2 helmet.
+Gametests: `IronManHulkbusterV2InnerSuitGameTests`. Films: `docs/screenshots/v0.18.11/hulkbuster_v2/over_*`.
 
 ## Its Uplink (user, 2026-12-25: "the hulkbuster 2 doesnt get a uplink button")
 

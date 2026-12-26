@@ -64,6 +64,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
+		// v0.18.11: Power Dampeners and Power Cuffs
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.dampener.Dampeners.SMALL_ITEM, com.projecthero.mod.dampener.Dampeners.LARGE_ITEM }) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable("projecthero.jei.power_dampener"));
+		}
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.dampener.Dampeners.CUFFS, com.projecthero.mod.dampener.Dampeners.KEY }) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable("projecthero.jei.power_cuffs"));
+		}
 		// v0.18.7: the Sonar Compass -- Commander Varga's drop in the Sunken Submarine Pen
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.subpen.SubPenMod.SONAR_COMPASS),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.sonar_compass"));
