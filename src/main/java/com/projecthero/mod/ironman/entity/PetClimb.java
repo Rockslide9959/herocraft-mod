@@ -8,6 +8,11 @@ package com.projecthero.mod.ironman.entity;
 public final class PetClimb {
 	/** How far beside the dog's middle it gets up. */
 	public static final float BESIDE = 0.85f;
+	/** The same, off any body. */
+	static double beside(PetBody b) {
+		return b == PetBody.WOLF ? BESIDE : b.side() + (b.onBack() ? 0.65 : 0.5);
+	}
+
 	/** The full show, and the quick one. */
 	public static final int TICKS = 47, QUICK_TICKS = 24;
 	/** Moments in it: the hand hits the ground, the helmet is shut, the last plate is home, the eyes light. */

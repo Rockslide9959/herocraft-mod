@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: looks, trip, ride. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -82,7 +82,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(PetArmourFilm::tick);
 		Thread dog = new Thread(() -> {
 			try {
-				Thread.sleep(300_000L);
+				Thread.sleep(plan.equals("suits") ? 560_000L : 300_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -152,6 +152,11 @@ public final class PetArmourFilm implements ClientModInitializer {
 			l.add(net.minecraft.nbt.NbtUtils.createUUID(p.getUUID()));
 			tag.put("Trusted", l);
 			fox.readAdditionalSaveData(tag);
+		}
+		if (e instanceof net.minecraft.world.entity.animal.Ocelot o) {
+			net.minecraft.nbt.CompoundTag tag = o.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+			tag.putBoolean("Trusting", true);
+			o.readAdditionalSaveData(tag);
 		}
 		if (e instanceof net.minecraft.world.entity.animal.axolotl.Axolotl || e instanceof net.minecraft.world.entity.animal.Ocelot) {
 			e.setAttached(com.projecthero.mod.attachment.ModAttachments.PET_KEEPER, p.getUUID());
@@ -225,7 +230,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 						at(t, () -> server(p -> pose(PETS.get(k + "_" + s))));
 						t += 24;
 					}
-					boolean up = j > 3 && (k.equals("parrot") || k.equals("allay"));
+					boolean up = j > 3 && !plan.equals("cases") && (k.equals("parrot") || k.equals("allay"));
 					at(t, () -> {
 						Vec3 mid = b(x, v[1] + (up ? 1.0 : 0), z);
 						camPos = mid.add(from[jj].scale(v[0]));
@@ -237,6 +242,60 @@ public final class PetArmourFilm implements ClientModInitializer {
 			}
 		}
 		at(t + 5, () -> done());
+	}
+
+	/** The player in a suit beside the pets wearing the same one: a row from the front, then each from the side. */
+	private static void compare() {
+		double[] xs = { 2.1, 3.7, 5.1, 7.0 };
+		int t = 2;
+		for (String s : suits) {
+			at(t, () -> server(p -> {
+				PETS.values().forEach(Entity::discard);
+				PETS.clear();
+				p.serverLevel().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(Entity::discard);
+				for (int i = 0; i < kinds.length; i++) {
+					LivingEntity e = pet(p, kinds[i], xs[i], -10, false);
+					PETS.put(kinds[i], e);
+					lend(suit(p, s, xs[i], -13), e);
+				}
+				for (int i = 0; i < 4; i++) {
+					p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(s, TYPES[i])));
+				}
+				IronManEnergy.setIntegrity(p, s, IronManEnergy.maxIntegrity(s));
+			}));
+			for (int view = 0; view < 2; view++) {
+				float turn = view == 0 ? 0f : 90f;
+				int v = view, when = t + 190 + view * 40;
+				at(when, () -> {
+					server(p -> {
+						for (int i = 0; i < kinds.length; i++) {
+							LivingEntity e = PETS.get(kinds[i]);
+							Vec3 at = v == 0 ? b(xs[i], 0, -10) : b(xs[i] + (i == 3 ? 1.1 : i * 0.25), 0, -10);
+							e.moveTo(at.x, at.y, at.z, turn, 0f);
+							e.setYBodyRot(turn);
+							e.setYHeadRot(turn);
+						}
+						Vec3 at = b(0.3, 0, -10);
+						p.getAbilities().flying = false;
+						p.onUpdateAbilities();
+						p.connection.teleport(at.x, at.y, at.z, turn, 0f);
+					});
+					Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					camPos = b(v == 0 ? 3.7 : 4.0, 1.5, -2.6);
+					camLook = b(v == 0 ? 3.7 : 4.0, 0.95, -10);
+				});
+				at(when + 5, () -> {
+					var p = Minecraft.getInstance().player;
+					p.setYRot(turn);
+					p.setYBodyRot(turn);
+					p.setYHeadRot(turn);
+					p.yBodyRotO = p.yHeadRotO = turn;
+				});
+				at(when + 30, () -> shot("compare_" + s + "_" + v));
+			}
+			t += 290;
+		}
+		at(t, PetArmourFilm::done);
 	}
 
 	private static void callBack(IronManSentryEntity s) {
@@ -255,6 +314,103 @@ public final class PetArmourFilm implements ClientModInitializer {
 		if (rec != null) {
 			rec.mkdirs();
 		}
+	}
+
+	private static void jump(int t) { // a real double tap
+		for (int i = 0; i < 2; i++) {
+			at(t + i * 4, () -> Minecraft.getInstance().options.keyJump.setDown(true));
+			at(t + i * 4 + 2, () -> Minecraft.getInstance().options.keyJump.setDown(false));
+		}
+	}
+
+	private static float yaw, pitch, yawTo, pitchTo;
+	private static boolean steering;
+
+	/** The same flight three times: from the side, from behind, through the rider's eyes; the last time the suit is called back in the air. */
+	private static void fly() {
+		String k = kinds[0];
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.renderDistance().set(8);
+		IronManSentryEntity[] suit = { null };
+		at(2, () -> server(p -> {
+			for (int i = 0; i < 26; i++) { // something to fly past
+				for (int side = -1; side <= 1; side += 2) {
+					int x = side * (9 + i * 7 % 5), z = 6 + i * 9, h = 3 + i * 5 % 7;
+					for (int y = 0; y < h; y++) {
+						p.serverLevel().setBlockAndUpdate(base.offset(x, y, z), (y % 3 == 2 ? net.minecraft.world.level.block.Blocks.HAY_BLOCK : net.minecraft.world.level.block.Blocks.OAK_LOG).defaultBlockState());
+					}
+				}
+			}
+			LivingEntity e = pet(p, k, 0, -6, true);
+			PETS.put(k, e);
+			suit[0] = suit(p, suits[0], 3, -7);
+			lend(suit[0], e);
+			p.setInvulnerable(true);
+		}));
+		at(4, () -> {
+			camPos = b(-4, 2, -1);
+			camLook = b(0, 1, -6);
+		});
+		String[] view = { "side", "behind", "eyes" };
+		boolean only = plan.equals("eyes"); // straight after the suit is on: a mount brought from out of sight and ridden at once stands still for its client
+		for (int n = only ? 2 : 0; n < (only ? 3 : 2); n++) {
+			int i = n, t = 190 + n % 2 * 350;
+			at(t, () -> server(p -> {
+				Vec3 at = b(0, 0, -6);
+				p.stopRiding();
+				p.connection.teleport(at.x, at.y, at.z, 0f, 0f); // a real one, as /tp: the horse leaves the client's sight and comes back
+				PETS.get(k).teleportTo(at.x, at.y, at.z);
+				PETS.get(k).setYRot(0f);
+			}));
+			at(t + 14, () -> server(p -> {
+				System.out.println("[PETFILM] mounts " + p.startRiding(PETS.get(k), true) + " suit " + suit[0].stepKind() + " health " + PETS.get(k).getHealth());
+			}));
+			at(t + 20, () -> {
+				yaw = yawTo = 0f;
+				pitch = pitchTo = 4f;
+				steering = true;
+				mc.options.setCameraType(i == 2 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				camPos = camLook = null;
+				follow = i == 2 ? null : () -> {
+					Vec3 at = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+					Vec3 fwd = Vec3.directionFromRotation(0f, i == 0 ? 0f : yaw), right = new Vec3(-fwd.z, 0, fwd.x);
+					return i == 0 ? new Vec3[] { at.add(-5.6, 0.6, 1.4), at.add(0, -0.3, 0.3) } : new Vec3[] { at.add(fwd.scale(-6.2)).add(right.scale(0.9)).add(0, 1.9, 0), at.add(fwd.scale(3)) };
+				};
+			});
+			at(t + 24, () -> rec(k + "_fly_" + view[i]));
+			jump(t + 34);
+			at(t + 50, () -> mc.options.keyUp.setDown(true));
+			at(t + 95, () -> pitchTo = -28f);
+			at(t + 120, () -> pitchTo = 0f);
+			at(t + 130, () -> yawTo = i == 0 ? 40f : 75f);
+			at(t + 165, () -> yawTo = i == 0 ? 0f : 10f);
+			if (i < 2) {
+				at(t + 205, () -> pitchTo = 32f);
+				at(t + 262, () -> mc.options.keyUp.setDown(false));
+			} else {
+				at(t + 200, () -> { // out of its eyes, to see the suit come off
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					follow = () -> {
+						Vec3 at = PETS.isEmpty() ? mc.player.position() : mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+						return new Vec3[] { at.add(-5.2, 1.0, 3.6), at.add(0, -0.3, 0) };
+					};
+				});
+				at(t + 210, () -> server(p -> callBack(suit[0])));
+				at(t + 215, () -> mc.options.keyUp.setDown(false));
+			}
+			at(t + (i < 2 ? 312 : 470), () -> rec(null));
+			for (int j = 40; j < 470; j += 30) {
+				if (i < 2 && j > 310) {
+					break;
+				}
+				at(t + j, () -> server(p -> {
+					LivingEntity e = PETS.get(k);
+					System.out.println(String.format("[PETFILM] %s flight %d at %.1f %.1f %.1f health %.0f suit %s charge %.0f rider %s", view[i], com.projecthero.mod.ironman.entity.PetFlight.state(e),
+							e.getX() - base.getX(), e.getY() - base.getY(), e.getZ() - base.getZ(), e.getHealth(), suit[0].stepKind(), suit[0].reactorCharge(), p.getVehicle() == e));
+				}));
+			}
+		}
+		at(190 + (only ? 480 : 680), PetArmourFilm::done);
 	}
 
 	private static Entity foe(ServerPlayer p, double x, double z) {
@@ -309,6 +465,162 @@ public final class PetArmourFilm implements ClientModInitializer {
 		at(n * 560 + 10, PetArmourFilm::done);
 	}
 
+	// ---- "suits": per animal, the suit flies in, goes on, is worn, comes off and stands. Three frames a tick, one folder a stage; suits_film.js cuts it.
+	private static int job = -1, since, stage;
+	private static volatile IronManSentryEntity filmed;
+	private static volatile LivingEntity animal;
+	private static double last;
+	private static final double[] CAM = new double[3], WANT = new double[3]; // how far off, how high it looks, how far to the suit's side
+
+	private static void suitsInit() {
+		follow = PetArmourFilm::camera;
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.LAST.register(ctx -> suitsFrame(Minecraft.getInstance()));
+	}
+
+	private static double now(Minecraft mc) {
+		return mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
+	}
+
+	private static double camNow;
+
+	private static Vec3[] camera() {
+		double n = now(Minecraft.getInstance()), k = 1 - Math.pow(0.9, Math.max(0, Math.min(5, n - camNow)));
+		camNow = n;
+		for (int i = 0; i < 3; i++) {
+			CAM[i] += (WANT[i] - CAM[i]) * k;
+		}
+		Vec3 look = b(-CAM[2], CAM[1], -12);
+		return new Vec3[] { look.add(new Vec3(0.42, 0.24, 0.87).scale(CAM[0])), look };
+	}
+
+	private static void suitsFrame(Minecraft mc) {
+		File r = rec;
+		if (r == null || mc.level == null) {
+			return;
+		}
+		double n = now(mc);
+		if (n < last + 1.0 / 3.0 - 1.0e-3) {
+			return;
+		}
+		if (n - last > 0.7) {
+			System.out.println("[PETFILM] late by " + (n - last) + " " + r.getName() + " " + frame);
+		}
+		last = Math.max(last + 1.0 / 3.0, n - 0.33);
+		Screenshot.grab(r, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void rate(float r) {
+		server(p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	private static void want(double far, double high, double side) {
+		WANT[0] = far;
+		WANT[1] = high;
+		WANT[2] = side;
+	}
+
+	private static void stage(int s, String k, String suit) {
+		stage = s;
+		since = 0;
+		rec(String.format("%02d_%s_%s_%d", job, k, suit, s));
+		System.out.println("[PETFILM] " + k + " stage " + s);
+	}
+
+	private static void suitsTick(Minecraft mc) {
+		since++;
+		if (job < 0) {
+			job = 0;
+			since = 0;
+			stage = 0;
+		}
+		if (job >= kinds.length) {
+			if (since == 20) {
+				done();
+			}
+			return;
+		}
+		String k = kinds[job], s = suits[job % suits.length].replace("+mr", "");
+		boolean parts = suits[job % suits.length].endsWith("+mr");
+		boolean mount = k.contains("horse") || k.contains("llama") || k.equals("camel") || k.equals("donkey") || k.equals("mule"), tiny = k.equals("parrot") || k.equals("allay");
+		boolean tall = k.equals("camel");
+		IronManSentryEntity e = filmed;
+		switch (stage) {
+			case 0 -> {
+				if (since == 1) {
+					rate(20f);
+					filmed = null;
+					want(mount ? 7.2 : 5.0, 1.0, 0.6);
+					System.arraycopy(WANT, 0, CAM, 0, 3);
+					server(p -> {
+						for (Entity o : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+							if (!(o instanceof ServerPlayer)) {
+								o.discard();
+							}
+						}
+						p.setInvulnerable(true);
+						p.moveTo(b(0, 0, 6).x, base.getY(), b(0, 0, 6).z, 180f, 0f);
+						LivingEntity a = pet(p, k, 0, -12, false);
+						if (k.equals("allay")) {
+							a.setPos(a.getX(), a.getY() + 0.35, a.getZ());
+						}
+						animal = a;
+						IronManSentryEntity n = suit(p, s, -7, -17);
+						com.projecthero.mod.ironman.gear.StarkGear.setGear(p, parts ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
+						filmed = n;
+					});
+				}
+				if (since == 40) {
+					rate(8f);
+				}
+				if (since == 46) {
+					stage(1, k, s);
+				}
+			}
+			case 1 -> {
+				if (since == 4) {
+					server(p -> lend(filmed, animal));
+				}
+				if (since > 4 && parts && e.partsForTests() > 0 || e.stepKind() == IronManSentryEntity.STEP_PET_ON || e.stepKind() == IronManSentryEntity.STEP_PET || since > 260) {
+					want(mount ? tall ? 6.4 : 5.4 : tiny ? 2.6 : 3.1, mount ? tall ? 1.3 : 1.05 : tiny ? 0.55 : 0.6, mount ? 0.5 : 0.35);
+					stage(2, k, s);
+				}
+			}
+			case 2 -> {
+				if (e.stepKind() == IronManSentryEntity.STEP_PET || since > 200) {
+					want(mount ? tall ? 5.6 : 4.4 : tiny ? 1.7 : 2.2, mount ? tall ? 1.3 : 1.05 : tiny ? 0.4 : 0.45, 0);
+					stage(3, k, s);
+				}
+			}
+			case 3 -> {
+				if (since == 40) {
+					want(mount ? tall ? 6.8 : 5.8 : 4.0, 0.95, mount ? 0.8 : 0.5);
+				}
+				if (since == 55) {
+					server(p -> callBack(filmed));
+				}
+				if (since > 55 && e.stepKind() != IronManSentryEntity.STEP_PET || since > 200) {
+					System.out.println("[PETFILM] " + k + " off with step " + e.stepKind());
+					stage(4, k, s);
+				}
+			}
+			case 4 -> {
+				if (e.stepKind() == IronManSentryEntity.STEP_NONE || since > 200) {
+					want(7.0, 1.1, 0.8);
+					stage(5, k, s);
+				}
+			}
+			default -> {
+				if (since == 45) {
+					rec(null);
+					job++;
+					stage = 0;
+					since = 0;
+				}
+			}
+		}
+	}
+
 	/** The player rides an armoured mount past two husks. */
 	private static void ride() {
 		String k = kinds[0];
@@ -349,8 +661,104 @@ public final class PetArmourFilm implements ClientModInitializer {
 		at(475, PetArmourFilm::done);
 	}
 
+	/** Somebody else flies a mount; the player here only watches: what a second player sees. Their own client would move it, so here the server does. */
+	private static void watch() {
+		String k = kinds[0];
+		ServerPlayer[] pilot = { null };
+		IronManSentryEntity[] suit = { null };
+		at(2, () -> server(p -> {
+			var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Pilot"), false);
+			ServerPlayer o = new ServerPlayer(p.getServer(), p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+			var line = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+			new io.netty.channel.embedded.EmbeddedChannel(line);
+			p.getServer().getPlayerList().placeNewPlayer(line, o, cookie);
+			o.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			o.setInvulnerable(true);
+			o.moveTo(b(2, 0, -4).x, base.getY(), b(2, 0, -4).z, 0f, 0f);
+			pilot[0] = o;
+			LivingEntity e = pet(o, k, 0, -6, true);
+			PETS.put(k, e);
+			suit[0] = suit(o, suits[0], 3, -7);
+			for (int i = 0; i < 4; i++) {
+				o.setItemSlot(SLOTS[i], ItemStack.EMPTY);
+			}
+			lend(suit[0], e);
+			p.setInvulnerable(true);
+		}));
+		at(4, () -> {
+			camPos = b(-9, 2.5, 4);
+			camLook = b(0, 1.5, -5);
+		});
+		at(200, () -> server(p -> {
+			PETS.get(k).setYRot(0f);
+			System.out.println("[PETFILM] pilot mounts " + pilot[0].startRiding(PETS.get(k), true) + " suit " + suit[0].stepKind());
+		}));
+		at(214, () -> {
+			camPos = camLook = null;
+			follow = () -> {
+				Entity e = Minecraft.getInstance().level.getEntity(PETS.get(k).getId());
+				if (e == null) { // out of sight of the watcher
+					return new Vec3[] { b(-9, 2.5, 4), b(0, 1.5, -5) };
+				}
+				Vec3 look = e.getPosition(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)).add(0, 1.2, 0), eye = b(-9, 2.5, 4);
+				Vec3 d = look.subtract(eye);
+				return new Vec3[] { d.length() > 11 ? look.subtract(d.normalize().scale(11)) : eye, look };
+			};
+			rec(k + "_watch");
+		});
+		at(230, () -> server(p -> System.out.println("[PETFILM] pilot takes off " + com.projecthero.mod.ironman.entity.PetFlight.toggle(pilot[0]))));
+		for (int i = 0; i < 170; i++) { // up, round in a wide turn, down again
+			int n = i;
+			at(231 + i, () -> server(p -> {
+				LivingEntity e = PETS.get(k);
+				if (com.projecthero.mod.ironman.entity.PetFlight.state(e) != 1) {
+					return;
+				}
+				float turn = Math.max(0, n - 15) * 4.5f;
+				double speed = Math.min(1.0, Math.max(0, n - 10) / 25.0), up = n < 25 ? 0.22 : n > 130 ? -0.25 : 0;
+				Vec3 fwd = Vec3.directionFromRotation(0f, turn).scale(speed);
+				pilot[0].setYRot(turn);
+				pilot[0].setYHeadRot(turn);
+				double y = Math.max(base.getY(), e.getY() + up);
+				e.absMoveTo(e.getX() + fwd.x, y, e.getZ() + fwd.z, turn, 0f);
+				e.setOnGround(y <= base.getY() + 0.01);
+			}));
+		}
+		for (int i = 240; i < 440; i += 20) {
+			at(i, () -> {
+				Entity e = Minecraft.getInstance().level.getEntity(PETS.get(k).getId());
+				if (e == null) {
+					System.out.println("[PETFILM] watcher lost it");
+					return;
+				}
+				System.out.println("[PETFILM] watcher sees flight " + com.projecthero.mod.ironman.entity.PetFlight.state(e) + " at " + e.position().subtract(b(0, 0, 0)) + " rider " + (e.getFirstPassenger() != null));
+			});
+		}
+		at(430, () -> rec(null));
+		at(435, PetArmourFilm::done);
+	}
+
 	/** What its kind does: sits, flies, rears, kneels. */
 	private static void pose(LivingEntity e) {
+		if (plan.equals("cases")) { // what each may be doing or wearing besides
+			if (e instanceof net.minecraft.world.entity.animal.Cat c) {
+				c.setLying(true);
+			} else if (e instanceof net.minecraft.world.entity.animal.Parrot) {
+				net.minecraft.core.BlockPos box = e.blockPosition().offset(1, 0, 1);
+				e.level().setBlockAndUpdate(box, net.minecraft.world.level.block.Blocks.JUKEBOX.defaultBlockState());
+				int id = e.getId();
+				Minecraft.getInstance().execute(() -> ((LivingEntity) Minecraft.getInstance().level.getEntity(id)).setRecordPlayingNearby(box, true));
+			} else if (e instanceof net.minecraft.world.entity.animal.camel.Camel c) {
+				c.sitDown();
+			} else if (e instanceof net.minecraft.world.entity.animal.horse.Horse h) {
+				h.setBodyArmorItem(new ItemStack(Items.DIAMOND_HORSE_ARMOR));
+			} else if (e instanceof net.minecraft.world.entity.animal.Fox f) {
+				net.minecraft.nbt.CompoundTag tag = f.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+				tag.putBoolean("Sleeping", true);
+				f.readAdditionalSaveData(tag);
+			}
+			return;
+		}
 		if (e instanceof net.minecraft.world.entity.animal.Parrot || e instanceof net.minecraft.world.entity.animal.allay.Allay) {
 			e.setNoGravity(true);
 			e.setPos(e.getX(), e.getY() + 1.0, e.getZ());
@@ -397,6 +805,9 @@ public final class PetArmourFilm implements ClientModInitializer {
 				p.getInventory().clearContent();
 				TonyStark.grant(p);
 				p.getInventory().clearContent();
+				var st = TonyStark.state(p).copy();
+				st.mobHighlightOn = false; // no outlines round the pets
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, st);
 				base = p.blockPosition();
 			});
 		}
@@ -406,9 +817,17 @@ public final class PetArmourFilm implements ClientModInitializer {
 		if (t == 60) {
 			switch (plan) {
 				case "trip" -> trip();
+				case "suits" -> suitsInit();
 				case "ride" -> ride();
+				case "watch" -> watch();
+				case "cases" -> looks();
+				case "fly", "eyes" -> fly();
+				case "compare" -> compare();
 				default -> looks();
 			}
+		}
+		if (plan.equals("suits")) {
+			suitsTick(mc);
 		}
 		List<Runnable> now = AT.remove(t - 60);
 		if (now != null) {
@@ -430,7 +849,23 @@ public final class PetArmourFilm implements ClientModInitializer {
 				}
 			});
 		}
-		File r = rec;
+		if (plan.equals("fly") && t % 20 == 0) { // what the client itself sees
+			Entity v = mc.player.getVehicle();
+			StringBuilder s = new StringBuilder("[PETFILM] client ").append(t).append(" rides ").append(v == null ? "nothing" : v.getId() + (v.isRemoved() ? " REMOVED " + v.getRemovalReason() : "") + (mc.level.getEntity(v.getId()) == v ? "" : " NOT THE LEVEL'S") + " at " + v.position()).append(", me at ").append(mc.player.position());
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (e instanceof LivingEntity l && com.projecthero.mod.ironman.entity.PetBody.of(l) != null || e instanceof IronManSentryEntity) {
+					s.append(" | ").append(e.getId()).append(' ').append(e.getType().toShortString()).append(" at ").append(e.position()).append(e.isInvisible() ? " invisible" : "").append(" ticks ").append(e.tickCount);
+				}
+			}
+			System.out.println(s);
+		}
+		if (steering && mc.player != null) {
+			yaw = net.minecraft.util.Mth.approach(yaw, yawTo, 4f);
+			pitch = net.minecraft.util.Mth.approach(pitch, pitchTo, 3f);
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
+		}
+		File r = plan.equals("suits") ? null : rec;
 		if (r != null) {
 			Screenshot.grab(r, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
 			});
