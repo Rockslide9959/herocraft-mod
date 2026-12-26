@@ -70,6 +70,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(ShangFilmHarness::tick);
+		if (Boolean.getBoolean("shfilm.shipped")) { // beside the shipped jar: no camera mixin, his own eyes only (prod.sh)
+			net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.START.register(c -> frame(c.tickCounter().getGameTimeDeltaPartialTick(true)));
+		}
 		Thread wd = new Thread(() -> {
 			try {
 				Thread.sleep(540_000L);

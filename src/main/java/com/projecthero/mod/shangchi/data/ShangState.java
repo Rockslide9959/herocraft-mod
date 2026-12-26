@@ -14,8 +14,6 @@ public final class ShangState {
 	public boolean rings;
 	/** The rings hold still: he is in the temple master's court. */
 	public boolean sealed;
-	/** Which cutscenes of the Temple Master's fight they have seen (a bit each): those can be skipped. */
-	public int scenes;
 	/** H: the rings are on (else they are away, and he fights with his hands). */
 	public boolean on = true;
 	/** The heap his rings lie in ("" = nowhere): the dimension, and the spot. */
@@ -23,6 +21,8 @@ public final class ShangState {
 	public double pileX, pileY, pileZ;
 	/** What V makes (chosen on the Ring Wheel). */
 	public String chosen = "stilts";
+	/** Which cutscenes of the Temple Master's fight they have seen (a bit each): those can be skipped. */
+	public int scenes;
 	/** The body clip playing ({@code ShangAnim}) and since when. */
 	public int anim;
 	public long animAt;
@@ -51,7 +51,6 @@ public final class ShangState {
 		t.putBoolean("has_power", hasPower);
 		t.putBoolean("rings", rings);
 		t.putBoolean("sealed", sealed);
-		t.putInt("scenes", scenes);
 		t.putBoolean("on", on);
 		if (!pileIn.isEmpty()) {
 			t.putString("pile_in", pileIn);
@@ -60,6 +59,7 @@ public final class ShangState {
 			t.putDouble("pile_z", pileZ);
 		}
 		t.putString("chosen", chosen);
+		t.putInt("scenes", scenes);
 		t.putInt("anim", anim);
 		t.putLong("anim_at", animAt);
 		t.putInt("combo_step", comboStep);
@@ -80,7 +80,6 @@ public final class ShangState {
 		s.hasPower = t.getBoolean("has_power");
 		s.rings = t.contains("rings") ? t.getBoolean("rings") : s.hasPower; // (from before the rings had to be won: he keeps them)
 		s.sealed = t.getBoolean("sealed");
-		s.scenes = t.getInt("scenes");
 		s.on = !t.contains("on") || t.getBoolean("on");
 		s.pileIn = t.getString("pile_in");
 		s.pileX = t.getDouble("pile_x");
@@ -89,6 +88,7 @@ public final class ShangState {
 		if (t.contains("chosen")) {
 			s.chosen = t.getString("chosen");
 		}
+		s.scenes = t.getInt("scenes");
 		s.anim = t.getInt("anim");
 		s.animAt = t.getLong("anim_at");
 		s.comboStep = t.getInt("combo_step");
