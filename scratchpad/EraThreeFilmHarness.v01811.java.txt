@@ -2567,7 +2567,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					}));
 				}
 				Vec3[] was = { null };
-				for (int k = 0; k < 900; k++) {
+				int len = farAway() > 500 ? 1700 : 900;
+				for (int k = 0; k < len; k++) {
 					int n = k;
 					at(r + 41 + k, () -> server(mc, p -> {
 						IronManSentryEntity x = trip(p);
@@ -2610,8 +2611,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						}
 					}));
 				}
-				cut(mc, r + 945, "far_" + kind + "_" + a);
-				t = r + 960;
+				cut(mc, r + 45 + len, "far_" + kind + "_" + a);
+				t = r + 60 + len;
 			}
 		}
 		return t;

@@ -70,6 +70,12 @@ public class IronManPetAboveGameTests implements FabricGameTest {
 			h.assertTrue(SentryLend.useOnPet(owner, pet) && SentryLend.onPet(pet) == suit, "on its way");
 		}
 
+		/** For a failure's message: how far it got. */
+		String state() {
+			return "ticks " + h.getTick() + ", steps above " + steps[ABOVE] + " off " + steps[OFF] + " beside " + steps[BESIDE] + " on " + steps[ON] + ", phase " + suit.phase() + " stage " + suit.lendStage() + ", suit "
+					+ suit.position().subtract(home) + " from home, pet " + pet.position().subtract(home) + (pet.isRemoved() ? " gone" : "") + ", " + suit.tripForTests();
+		}
+
 		void end() {
 			suit.discard();
 			pet.discard();
@@ -145,7 +151,7 @@ public class IronManPetAboveGameTests implements FabricGameTest {
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(called[0] && t.steps[OFF] > 5 && t.steps[ON] == 0, "it never got on");
+			h.assertTrue(called[0] && t.steps[OFF] > 5 && t.steps[ON] == 0, "it never got on: " + t.state());
 			t.home(t.pet);
 			t.end();
 		});
@@ -161,7 +167,7 @@ public class IronManPetAboveGameTests implements FabricGameTest {
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(t.pet.isRemoved() && t.steps[OFF] > 5 && t.steps[ON] == 0, "it opened again by itself");
+			h.assertTrue(t.pet.isRemoved() && t.steps[OFF] > 5 && t.steps[ON] == 0, "it opened again by itself: " + t.state());
 			t.home(t.pet);
 			t.end();
 		});
