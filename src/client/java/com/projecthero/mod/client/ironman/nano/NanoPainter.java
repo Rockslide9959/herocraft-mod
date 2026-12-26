@@ -53,9 +53,9 @@ final class NanoPainter implements NanoUndersuit.Sink {
 	private final Vector3f v = new Vector3f(), sun = new Vector3f(), fill = new Vector3f(), back = new Vector3f();
 	private final float[] X = new float[24], Y = new float[24], Z = new float[24];
 	private float metal, shine;
-	/** The soft red light round everything hot: one sprite each (x, y, z, how strong), collected by {@link #draw}, drawn by {@link #halos}. */
-	private static final int HALOS = 1600;
-	private static final float HALO = 1.4f / 16f;
+	/** The soft red light round everything hot: one round light each (x, y, z, how strong), collected by {@link #draw}, drawn by {@link #halos}. */
+	private static final int HALOS = 1200;
+	private static final float HALO = 2.5f / 16f;
 	private final float[] halo = new float[HALOS * 4];
 	private int hots;
 	private float haloGain;
@@ -161,7 +161,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		}
 		float hot = Math.min(1f, Math.max(er, Math.max(eg, eb)) * 1.6f), keep = 1f - hot;
 		if (haloGain > 0f && world && !far && er > .04f && hots < HALOS) {
-			float a1 = Math.min(.5f, er * l * 128f * 1.7f * haloGain); // its light times its size in skin pixels
+			float a1 = Math.min(.17f, er * l * 128f * 1.0f * haloGain); // its light times its size in skin pixels
 			if (a1 > .008f) {
 				int o = hots++ * 4;
 				halo[o] = (X[a] + X[c]) / 2 + ex * .075f;
@@ -302,16 +302,31 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		return hots > 0;
 	}
 
-	/** The glow of the last {@link #draw}, facing the camera: a round soft light in front of each hot piece. */
-	void halos(VertexConsumer soft) {
+	/** The glow of the last {@link #draw}, facing the camera: a round light added in front of each hot piece, fading out to nothing. */
+	void halos(VertexConsumer add) {
 		for (int n = 0; n < hots; n++) {
-			float x = halo[n * 4], y = halo[n * 4 + 1], z = halo[n * 4 + 2], flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
+			float x = halo[n * 4], y = halo[n * 4 + 1], z = halo[n * 4 + 2], a = halo[n * 4 + 3];
+			float flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
 			float rx = -z * flat * HALO, rz = x * flat * HALO; // to the side
 			float ux = -x * y * flat * len * HALO, uy = len / flat * HALO, uz = -z * y * flat * len * HALO; // up the screen
-			int argb = (int) (halo[n * 4 + 3] * 255f) << 24 | 0xFF3024;
-			for (int i = 0; i < 4; i++) {
-				int sx = i == 1 || i == 2 ? 1 : -1, sy = i > 1 ? 1 : -1;
-				soft.addVertex(x + rx * sx + ux * sy, y + uy * sy, z + rz * sx + uz * sy, argb, (sx + 1) / 2f, (sy + 1) / 2f, OverlayTexture.NO_OVERLAY, 0xF000F0, 0f, 1f, 0f);
+			for (int i = 0; i < 9; i++) {
+				float c = Mth.cos(i * Mth.PI / 4), d = Mth.sin(i * Mth.PI / 4);
+				X[i] = rx * c + ux * d;
+				Y[i] = uy * d;
+				Z[i] = rz * c + uz * d;
+			}
+			int mid = (int) (a * 255f) << 24 | 0xFF2A20, half = (int) (a * 0.36f * 255f) << 24 | 0xFF2A20, none = 0xFF2A20;
+			for (int i = 0; i < 8; i += 2) {
+				add.addVertex(x, y, z).setColor(mid);
+				for (int k = i; k < i + 3; k++) {
+					add.addVertex(x + X[k] * .42f, y + Y[k] * .42f, z + Z[k] * .42f).setColor(half);
+				}
+			}
+			for (int i = 0; i < 8; i++) {
+				add.addVertex(x + X[i] * .42f, y + Y[i] * .42f, z + Z[i] * .42f).setColor(half);
+				add.addVertex(x + X[i], y + Y[i], z + Z[i]).setColor(none);
+				add.addVertex(x + X[i + 1], y + Y[i + 1], z + Z[i + 1]).setColor(none);
+				add.addVertex(x + X[i + 1] * .42f, y + Y[i + 1] * .42f, z + Z[i + 1] * .42f).setColor(half);
 			}
 		}
 	}

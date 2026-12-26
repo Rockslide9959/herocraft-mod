@@ -210,7 +210,7 @@ public final class NanoView {
 				painter.shown = shown(p);
 				painter.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)));
 				if (painter.hot()) {
-					painter.halos(buffers.getBuffer(RenderType.entityTranslucentEmissive(SOFT)));
+					painter.halos(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.ADD));
 				}
 			}
 			painter.unit(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), clear, !clip);
