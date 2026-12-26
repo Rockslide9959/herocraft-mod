@@ -196,9 +196,9 @@ public final class ShangChi {
 		return HeroTargets.canHarm(p, e) && !isBoss(e) && AbilityHelpers.isValidGrabTarget(e, p);
 	}
 
-	/** The share of a hit he takes: the Super Soldier's, and a little less in his whole outfit. The rings change nothing here. */
+	/** The share of a hit he takes: the Super Soldier's. The rings and his outfits change nothing here. */
 	public static float damageTaken(Player p) {
-		return !hasPower(p) ? 1f : ShangTable.DAMAGE_TAKEN * (com.projecthero.mod.shangchi.item.ShangOutfitItem.fullSet(p) ? 1f - ShangTable.OUTFIT_CUT : 1f);
+		return hasPower(p) ? ShangTable.DAMAGE_TAKEN : 1f;
 	}
 
 	/** A punch's share: all ten rings on his arms hit in full, bare arms {@link ShangTable#EMPTY_ARMS}. Public for the tests. */
@@ -230,8 +230,8 @@ public final class ShangChi {
 		if (e == null || !HeroTargets.canHarm(p, e)) {
 			return false;
 		}
-		float dmg = amount;
-		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), Math.min(60f, dmg))) {
+		float dmg = Math.min(60f, amount) * (ringed(p) ? com.projecthero.mod.shangchi.item.ShangOutfitItem.ringDamage(p) : 1f); // (his four-piece set)
+		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), dmg)) {
 			return false;
 		}
 		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.6, 0), to = p.getEyePosition().subtract(mid);

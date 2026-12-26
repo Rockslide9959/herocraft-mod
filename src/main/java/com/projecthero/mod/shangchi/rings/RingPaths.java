@@ -77,11 +77,12 @@ public final class RingPaths {
 
 	/**
 	 * How fast a ring on its way home goes {@code dt} ticks later: it gathers speed, and slows down for the hand. {@code left}: blocks still to
-	 * go; {@code away}: how fast he moves off from it; {@code age}: ticks since it set out (if he keeps outrunning it, it gets faster).
+	 * go; {@code away}: how fast he moves off from it; {@code age}: ticks since it set out (if he keeps outrunning it, it gets faster);
+	 * {@code pace}: times all of that (his four-piece set).
 	 */
-	public static double speed(double v, double left, double away, double age, double dt) {
-		double most = FAST + Math.max(0, age - 70) * 0.04 + Math.max(0, away);
-		return Math.min(Math.min(most, v + FASTER * dt), 0.42 + left * 0.26 + Math.max(0, away));
+	public static double speed(double v, double left, double away, double age, double dt, double pace) {
+		double most = (FAST + Math.max(0, age - 70) * 0.04) * pace + Math.max(0, away);
+		return Math.min(Math.min(most, v + FASTER * pace * dt), (0.42 + left * 0.26) * pace + Math.max(0, away));
 	}
 
 	/** The length of the way from {@code a} round these corners to {@code b}. */
