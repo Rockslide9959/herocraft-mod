@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -22,6 +23,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
+import software.bernie.geckolib.util.RenderUtil;
 
 /**
  * v0.17.7 space phase 3: the Ares Colossus through GeckoLib ({@code geo/ares_colossus.geo.json}, built at
@@ -80,25 +82,38 @@ public class AresColossusRenderer extends GeoEntityRenderer<AresColossusEntity> 
 	@Override
 	public void render(AresColossusEntity e, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
 		Vec3 end = e.beamEnd();
-		var head = end == null ? null : getGeoModel().getBakedModel(getGeoModel().getModelResource(e, this)).getBone("head").orElse(null);
-		if (head != null) {
-			head.setTrackingMatrices(true); // noted while he is drawn, right below
-		}
+		toEntity = end == null ? null : new Matrix4f(pose.last().pose()).invert();
+		eye = null;
 		super.render(e, yaw, partialTick, pose, buffers, light);
 		if (end != null && !BeamClashClient.hides(e)) {
-			beam(e, head, end, partialTick);
+			beam(e, eye, end, partialTick);
 		}
 	}
 
-	/** The eye slit's middle, from the head bone's pivot (its matrix sits there; blocks, before the scale to his 9-block height). */
-	private static final Vector3f EYE = new Vector3f(0f, 5f / 16f, -7.4f / 16f);
+	/** While he fires: notes where his eye slit is drawn (GeckoLib 4.9.2's own tracked bone matrices are only right at the bone's pivot). */
+	@Override
+	public void renderRecursively(PoseStack pose, AresColossusEntity e, GeoBone bone, RenderType type, MultiBufferSource buffers, VertexConsumer buffer,
+			boolean isReRender, float partialTick, int light, int overlay, int colour) {
+		if (toEntity != null && !isReRender && bone.getName().equals("head")) {
+			pose.pushPose();
+			RenderUtil.prepMatrixForBone(pose, bone);
+			eye = toEntity.transformPosition(pose.last().pose().transformPosition(EYE, new Vector3f()));
+			pose.popPose();
+		}
+		super.renderRecursively(pose, e, bone, type, buffers, buffer, isReRender, partialTick, light, overlay, colour);
+	}
+
+	/** The eye slit's middle in the model (blocks, before the scale to his 9-block height). */
+	private static final Vector3f EYE = new Vector3f(0f, 61f / 16f, -7.4f / 16f);
+	/** This draw only: the pose at his feet undone, and the eye slit from his feet. */
+	private Matrix4f toEntity;
+	private Vector3f eye;
 
 	/** v0.18.11: the shared eye-beam look, one beam from the crystal in his head as it is posed now (he crouches into the shot). */
-	private static void beam(AresColossusEntity e, GeoBone head, Vec3 end, float partialTick) {
+	private static void beam(AresColossusEntity e, Vector3f drawn, Vec3 end, float partialTick) {
 		Vec3 at = e.getPosition(partialTick), eye;
-		if (head != null) {
-			Vector3f v = head.getLocalSpaceMatrix().transformPosition(EYE, new Vector3f());
-			eye = at.add(v.x(), v.y(), v.z());
+		if (drawn != null) {
+			eye = at.add(drawn.x(), drawn.y(), drawn.z());
 		} else {
 			float bodyYaw = Mth.lerp(partialTick, e.yBodyRotO, e.yBodyRot) * Mth.DEG_TO_RAD;
 			eye = at.add(-Mth.sin(bodyYaw) * 1.1, AresColossusEntity.HEIGHT * 0.86, Mth.cos(bodyYaw) * 1.1);

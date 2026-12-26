@@ -29,7 +29,7 @@ async function row(n) {
 	for (const i of p) for (const d of dirs) {
 		const file = path.join(shots(path.join(d, n)), 'f' + String(i).padStart(4, '0') + '.png');
 		if (fs.existsSync(file)) args.push('-i', file); else args.push('-f', 'lavfi', '-i', 'color=black:s=854x480:d=0.1');
-		f.push(`[${k}]scale=400:224:force_original_aspect_ratio=increase,crop=400:224,${text(d === before ? 'before' : 'after', 6, 200, 13)}[v${k}]`);
+		f.push(`[${k}]scale=400:224:force_original_aspect_ratio=increase,crop=400:224,${text(d === before ? (fs.existsSync(file) ? 'before' : 'before - not filmed') : 'after', 6, 200, 13)}[v${k}]`);
 		k++;
 	}
 	for (; k < 6; k++) { args.push('-f', 'lavfi', '-i', 'color=0x202020:s=400x224:d=0.1'); f.push(`[${k}]null[v${k}]`); }
@@ -41,7 +41,7 @@ async function clip(n) {
 	const scale = 'scale=640:360:force_original_aspect_ratio=increase,crop=640:360';
 	const args = has ? ['-framerate', '20', '-i', seq(before)] : ['-f', 'lavfi', '-i', `color=black:s=640x360:r=20:d=${len / 20}`];
 	await run(FF, ['-y', '-v', 'error', ...args, '-framerate', '20', '-i', seq(after), '-filter_complex',
-		`[0]${scale},${text('before', 8, 330, 16)}[a];[1]${scale},${text('after', 8, 330, 16)}[b];[a][b]hstack=2:shortest=1,${text(NAMES[n], 8, 8, 22)}[o]`,
+		`[0]${scale},${text(has ? 'before' : 'before - not filmed', 8, 330, 16)}[a];[1]${scale},${text('after', 8, 330, 16)}[b];[a][b]hstack=2:shortest=1,${text(NAMES[n], 8, 8, 22)}[o]`,
 		'-map', '[o]', '-c:v', 'h264_mf', '-b:v', '6M', '-pix_fmt', 'yuv420p', '-r', '20', path.join(tmp, n + '.mp4')]);
 }
 (async () => {
