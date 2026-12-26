@@ -117,6 +117,7 @@ public class CityV0162GameTests implements FabricGameTest {
 		cfg.repair.workHoursOnly = false;
 		cfg.repair.ticksPerBlock = 2;
 		cfg.repair.reachTimeoutTicks = 160;
+		cfg.repair.reliefBuilders = false;
 		return cfg;
 	}
 
@@ -126,8 +127,10 @@ public class CityV0162GameTests implements FabricGameTest {
 	public void cityConfigDefaults(GameTestHelper helper) {
 		CityConfig c = CityConfig.fresh();
 		helper.assertTrue(c.configVersion != null && c.configVersion == CityConfig.SPEC.currentVersion(), "fresh config is stamped");
-		helper.assertTrue(c.repair.repairDelayTicks == 12000, "10 in-game minutes before a repair");
-		helper.assertTrue(c.repair.blocksPerTrip == 512 && c.repair.ticksPerBlock == 10, "512 blocks a trip, one per 10 ticks");
+		helper.assertTrue(c.repair.repairDelayTicks == 600, "builders come 30 seconds after the last damage");
+		CityConfig old = CityConfig.SPEC.fromJson("{\"configVersion\": 1, \"repair\": {\"repairDelayTicks\": 12000, \"workersPerCity\": 5, \"noDropTicks\": 7}}");
+		helper.assertTrue(old.repair.repairDelayTicks == 600 && old.repair.builders == 5 && old.repair.noDropTicks == 7,
+				"an old file gets the new wait and keeps the numbers its server set");
 		helper.assertTrue(c.bank.interestPercentPerDay == 1.0 && c.bank.interestCapEmeralds == 64, "1%/day, capped at +64");
 		helper.assertTrue(c.cops.crimeEngageDelaySeconds == 20 && c.cops.crookDamageMultiplier < 1f, "cops leave crimes to players first");
 		CityConfig edited = CityConfig.SPEC.fromJson("{\"repair\": {\"enabled\": false}}");

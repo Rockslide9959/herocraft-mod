@@ -74,6 +74,7 @@
       "com.projecthero.mod.gametest.WatchPostGameTests",
       "com.projecthero.mod.gametest.GeokinesisHoldGameTests",
       "com.projecthero.mod.gametest.CityV0162GameTests",
+      "com.projecthero.mod.gametest.CityRepairV01811GameTests",
       "com.projecthero.mod.gametest.CityWorldgenV0162GameTests",
       "com.projecthero.mod.gametest.RepulsorTrialV0159GameTests",
       "com.projecthero.mod.gametest.V01422GameTests",
