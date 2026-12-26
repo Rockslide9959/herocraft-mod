@@ -82,12 +82,12 @@ public final class FocusLesson extends Lesson {
 		show(post, true);
 		BlockPos b = teacher.post(post);
 		note(SoundEvents.NOTE_BLOCK_XYLOPHONE.value(), b, 1.2f, (float) Math.pow(2, (new int[] { -5, -3, 0, 2, 4 }[post]) / 12.0));
-		((ServerLevel) level()).sendParticles(p, ParticleTypes.WAX_ON, true, b.getX() + 0.5, b.getY() + 0.6, b.getZ() + 0.5, 5, 0.3, 0.3, 0.3, 0.3);
+		((ServerLevel) trialLevel()).sendParticles(p, ParticleTypes.WAX_ON, true, b.getX() + 0.5, b.getY() + 0.6, b.getZ() + 0.5, 5, 0.3, 0.3, 0.3, 0.3);
 	}
 
 	private void show(int post, boolean on) {
 		BlockPos b = teacher.post(post);
-		BlockState s = level().getBlockState(b);
+		BlockState s = trialLevel().getBlockState(b);
 		p.connection.send(new ClientboundBlockUpdatePacket(b, on && s.is(TrainingPostBlock.BLOCK) ? s.setValue(TrainingPostBlock.LIT, true) : s));
 	}
 
