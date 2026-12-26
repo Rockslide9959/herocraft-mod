@@ -50,6 +50,8 @@ public class BigCityGameTests implements FabricGameTest {
 		for (int i = 0; i < a.lots().size(); i++) {
 			people += a.villagers(i);
 			Lot l = a.lots().get(i);
+			int crew = CityPlan.benches(l);
+			helper.assertTrue(crew == 0 || a.villagers(i) == crew && Models.of(l).spots(Model.Mark.VILLAGER).size() >= crew, "a builder for every bench in " + l.type());
 			for (int v = l.v(); v <= l.maxV(); v += 3) { // no two buildings on the same ground, none in the street
 				for (int u = l.u(); u <= l.maxU(); u += 3) {
 					helper.assertTrue(a.lotIndexAt(u, v) == i, l.type() + " overlaps another lot");

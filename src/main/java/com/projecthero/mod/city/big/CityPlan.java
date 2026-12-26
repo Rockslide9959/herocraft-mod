@@ -261,20 +261,35 @@ public final class CityPlan {
 		if (quota == null) {
 			double[] share = new double[lots.size()];
 			double all = 0;
-			for (int i = 0; i < share.length; i++) {
-				share[i] = share(lots.get(i));
-				all += share[i];
-			}
+			int crew = 0;
 			double target = people * (size / 600.0) * (size / 600.0);
+			for (int i = 0; i < share.length; i++) {
+				share[i] = benches(lots.get(i)) > 0 ? 0 : share(lots.get(i));
+				all += share[i];
+				crew += benches(lots.get(i));
+			}
+			boolean crewed = target >= crew * 2; // every Repair Bench has its builder, the others are shared out over the City
+			if (crewed) {
+				target -= crew;
+			}
 			quota = new int[share.length];
 			double run = 0;
 			for (int i = 0; i < share.length; i++) { // running total, so that rounding never loses anyone
 				int before = (int) Math.floor(run + 0.5);
 				run += share[i] / Math.max(1, all) * target;
-				quota[i] = (int) Math.floor(run + 0.5) - before;
+				quota[i] = (int) Math.floor(run + 0.5) - before + (crewed ? benches(lots.get(i)) : 0);
 			}
 		}
 		return lot < 0 || lot >= quota.length ? 0 : quota[lot];
+	}
+
+	/** How many Repair Benches a building has: its people start out as Repair Workers. */
+	static int benches(Lot l) {
+		return switch (l.type()) {
+			case "depot_west", "depot_east" -> 5;
+			case "old/maintenance_depot" -> 2;
+			default -> 0;
+		};
 	}
 
 	private static double share(Lot l) {
@@ -284,9 +299,9 @@ public final class CityPlan {
 		}
 		return switch (t) {
 			case "plaza", "playground", "garden", "yard", "crops", "orchard", "pasture", "container_yard", "gas_station", "metro_station" -> 0;
-			case "midrise", "skyscraper", "depot_west", "depot_east" -> 5;
+			case "midrise", "skyscraper" -> 5;
 			case "city_hall", "grand_hotel" -> 3;
-			case "old/maintenance_depot", "house", "farmhouse", "villa", "university", "police_hq", "lab_tower" -> 2;
+			case "house", "farmhouse", "villa", "university", "police_hq", "lab_tower" -> 2;
 			case "shop" -> 1.5;
 			default -> 1;
 		};
