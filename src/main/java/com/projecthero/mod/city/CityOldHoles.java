@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -101,9 +102,16 @@ final class CityOldHoles {
 		return null;
 	}
 
-	/** The top solid block of a column (what one stands on). */
+	/** The top solid block of a column (what one stands on), trees not counted. */
 	private static int floor(ServerLevel level, int x, int z) {
-		return level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1;
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1, z);
+		if (level.getBlockState(p).is(BlockTags.LEAVES)) {
+			BlockState s = level.getBlockState(p);
+			while (p.getY() > level.getMinBuildHeight() && (s.is(BlockTags.LEAVES) || CityDamageTracker.airish(s) || s.canBeReplaced())) {
+				s = level.getBlockState(p.move(0, -1, 0));
+			}
+		}
+		return p.getY();
 	}
 
 	/** Where the street's surface is in this column, or MIN_VALUE if it is gone. Lamps stand on it, so it looks a bit down. */

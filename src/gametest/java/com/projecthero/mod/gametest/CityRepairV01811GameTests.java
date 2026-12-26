@@ -149,11 +149,13 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 
 		int maxRoad;
 		int maxHouse;
+		/** Any earth or stone will do under the surface (lava and water make stone, and stone that is buried stays). */
+		boolean anyEarth;
 
 		void assertWhole() {
 			for (Map.Entry<BlockPos, BlockState> e : whole.entrySet()) {
 				BlockState now = helper.getBlockState(e.getKey());
-				helper.assertTrue(now.is(e.getValue().getBlock()), e.getKey() + " should be " + e.getValue() + " again but is " + now + " ("
+				helper.assertTrue(now.is(e.getValue().getBlock()) || anyEarth && CityDamageTracker.isGround(e.getValue()) && CityDamageTracker.isGround(now), e.getKey() + " should be " + e.getValue() + " again but is " + now + " ("
 						+ rec().pendingBlocks() + " queued, " + CityRepair.jobs(level, city.id()).size() + " at work)");
 			}
 			helper.assertTrue(CityRepair.jobs(level, city.id()).isEmpty(), "the builders are done");
@@ -174,7 +176,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_crater", timeoutTicks = 2400)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_crater", timeoutTicks = 2400)
 	public void craterUnderARoadIsFilledFromTheBottom(GameTestHelper helper) {
 		ground(helper, Blocks.GRAY_CONCRETE);
 		Site site = new Site(helper, street(helper));
@@ -191,7 +193,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_house", timeoutTicks = 3000)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_house", timeoutTicks = 3000)
 	public void holeUnderAHouseIsFilledBeforeTheHouse(GameTestHelper helper) {
 		ground(helper, Blocks.GRASS_BLOCK);
 		for (int y = TOP + 1; y <= TOP + 4; y++) {
@@ -212,10 +214,11 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_liquid", timeoutTicks = 3000)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_liquid", timeoutTicks = 3000)
 	public void holeFullOfWaterAndLavaIsFilled(GameTestHelper helper) {
 		ground(helper, Blocks.GRAY_CONCRETE);
 		Site site = new Site(helper, street(helper));
+		site.anyEarth = true;
 		hole(helper, 2, 2, 2, 5, TOP, 5, Blocks.AIR);
 		hole(helper, 2, 2, 2, 5, 3, 3, Blocks.WATER);
 		hole(helper, 5, 5, 5, 5, 5, 5, Blocks.LAVA);
@@ -228,7 +231,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_hill", timeoutTicks = 2400)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_hill", timeoutTicks = 2400)
 	public void hillsideComesBackAsAHillside(GameTestHelper helper) {
 		for (int x = 0; x < 8; x++) {
 			for (int z = 0; z < 8; z++) {
@@ -249,7 +252,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_killed", timeoutTicks = 3000)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_killed", timeoutTicks = 3000)
 	public void aKilledBuilderIsReplaced(GameTestHelper helper) {
 		ground(helper, Blocks.GRAY_CONCRETE);
 		Site site = new Site(helper, street(helper));
@@ -268,7 +271,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		untilWhole(site, s -> helper.assertTrue(killed[0], "the first builder died halfway"));
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_reload", timeoutTicks = 3000)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_reload", timeoutTicks = 3000)
 	public void aRepairGoesOnAfterARestart(GameTestHelper helper) {
 		ground(helper, Blocks.GRAY_CONCRETE);
 		Site site = new Site(helper, street(helper));
@@ -291,7 +294,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		untilWhole(site, s -> helper.assertTrue(reloaded[0], "the restart came halfway"));
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_players", timeoutTicks = 2400)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_players", timeoutTicks = 2400)
 	public void whatAPlayerDugOrBuiltIsLeftAlone(GameTestHelper helper) {
 		ground(helper, Blocks.GRASS_BLOCK);
 		for (int x = 0; x < 4; x++) {
@@ -333,7 +336,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		}));
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "city_v2_old_hole", timeoutTicks = 2400)
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_old_hole", timeoutTicks = 2400)
 	public void aHoleFromBeforeIsFoundInABentStreet(GameTestHelper helper) {
 		ground(helper, Blocks.GRAY_CONCRETE);
 		Site site = new Site(helper, piece(helper, "street/lane", new BlockPos(0, TOP, 0), new Vec3i(8, 1, 8), StructureTemplatePool.Projection.TERRAIN_MATCHING));

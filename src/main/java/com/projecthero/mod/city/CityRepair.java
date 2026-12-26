@@ -436,12 +436,13 @@ public final class CityRepair {
 				area.later.put(p.asLong(), level.getGameTime() + 100); // another builder's scaffold: it comes down soon
 				return null;
 			}
-			boolean loose = CityDamageTracker.isGround(current) || current.getBlock() instanceof FallingBlock;
+			// (cobblestone and obsidian: lava and water met in the hole; a player's own block is known by now)
+			boolean loose = CityDamageTracker.isGround(current) || current.getBlock() instanceof FallingBlock || current.is(Blocks.COBBLESTONE) || current.is(Blocks.OBSIDIAN);
 			if (!loose) {
 				data.optOut(city.id(), p); // someone else's block is there now: never overwrite it
 				return null;
 			}
-			if (kind == CityLayout.Kind.GROUND && level.getBlockState(p.above()).isCollisionShapeFullBlock(level, p.above())) {
+			if (kind == CityLayout.Kind.GROUND && CityDamageTracker.isGround(current) && level.getBlockState(p.above()).isCollisionShapeFullBlock(level, p.above())) {
 				data.removeDamage(city.id(), p); // earth slid in and it is buried: as good as filled
 				return null;
 			}
@@ -785,7 +786,7 @@ public final class CityRepair {
 	}
 
 	private static boolean clearAbove(ServerLevel level, BlockPos from, int to, CitySavedData.CityRecord rec) {
-		for (int y = from.getY() + 2; y <= to + 2; y++) {
+		for (int y = from.getY() + 2; y <= to + 1; y++) { // his head, when his feet are at the top
 			if (rec.isPending(from.getX(), y, from.getZ()) || !level.getBlockState(new BlockPos(from.getX(), y, from.getZ())).isAir()) {
 				return false;
 			}
