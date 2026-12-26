@@ -2478,7 +2478,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						mock = mockPlayer(p.server, level);
 						squadUp(p, mock);
 					}
-					Vec3 to = dry(level, 95, -90), from = dry(level, farAway(), 60);
+					Vec3 to = dry(level, 80, -90), from = dry(level, farAway(), 60);
 					farSent = farOn = -1;
 					eased = null;
 					partsAt = null;
@@ -2539,7 +2539,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					double low = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, net.minecraft.util.Mth.floor(eye.x), net.minecraft.util.Mth.floor(eye.z)) + 1.4;
 					return new Vec3[] { new Vec3(eye.x, Math.max(eye.y, low), eye.z), farTo.add(0, pet ? 0.8 : 1.0, 0) };
 				});
-				String line = who + ": 95 blocks from you\nYour suit: " + (int) farAway() + " blocks from you\n" + (gear ? "With" : "Without") + " Micro-Repeaters";
+				String line = who + ": " + "80 blocks from you\nYour suit: " + (int) farAway() + " blocks from you\n" + (gear ? "With" : "Without") + " Micro-Repeaters";
 				at(r + 2, () -> label = line);
 				if (eyes) {
 					at(r + 40, () -> label = "Hold Shift + H");
@@ -2552,12 +2552,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						Vec3 was = p.position();
 						if (pet) { // (its land may have gone and come back meanwhile: another entity)
 							for (var e : p.serverLevel().getAllEntities()) {
-								if (e instanceof net.minecraft.world.entity.animal.Wolf w && w.isAlive()) {
+								if (e instanceof net.minecraft.world.entity.animal.Wolf w && w.isAlive() && w.isOwnedBy(p)) {
 									hound = w;
 								}
 							}
 						}
 						p.setPos(b(0, 0, 0));
+						System.out.println("[HARNESS] far target " + (pet ? hound : mock) + " at " + (pet ? hound : mock).distanceTo(p));
 						System.out.println("[HARNESS] far sent " + com.projecthero.mod.ironman.entity.SentrySend.send(p, pet ? hound : mock));
 						p.setPos(was);
 					}));
