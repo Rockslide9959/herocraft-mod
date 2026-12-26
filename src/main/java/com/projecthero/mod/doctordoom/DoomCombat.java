@@ -2,9 +2,12 @@ package com.projecthero.mod.doctordoom;
 
 import java.util.List;
 
+import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.event.boss.BossTargets;
+import com.projecthero.mod.hero.power.AbilityHelpers;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,10 +29,21 @@ public final class DoomCombat {
 
 	public static boolean isDoomSide(Entity e) {
 		return e != null && (e.getTags().contains(DOOM_SIDE) || e instanceof com.projecthero.mod.doctordoom.entity.DoctorDoomEntity
-				|| e instanceof com.projecthero.mod.doctordoom.entity.DoombotEntity || e instanceof com.projecthero.mod.doctordoom.entity.DoomCoreEntity);
+				|| e instanceof com.projecthero.mod.doctordoom.entity.DoombotEntity && !(e instanceof DoomAlly) || e instanceof com.projecthero.mod.doctordoom.entity.DoomCoreEntity);
+	}
+
+	/** v0.18.11: a player wearing Doom's armour, or something he called up ({@link DoomAlly}): those hit by the players' rules. */
+	public static boolean playerSide(Entity attacker) {
+		return attacker instanceof Player || attacker instanceof DoomAlly;
 	}
 
 	public static boolean mayHit(Entity attacker, Entity victim) {
+		if (attacker instanceof Player) {
+			return HeroTargets.canHarm(attacker, victim); // v0.18.11: aimed by a player
+		}
+		if (attacker instanceof DoomAlly ally) {
+			return ally.wielder() != null && HeroTargets.isHostile(ally.wielder(), victim); // v0.18.11: picks its own targets
+		}
 		return !isDoomSide(victim) && BossTargets.isVictim(attacker, victim);
 	}
 
@@ -83,8 +97,24 @@ public final class DoomCombat {
 		if (!(victim.level() instanceof ServerLevel level) || !mayHit(attacker, victim)) {
 			return false;
 		}
+		if (playerSide(attacker)) {
+			return playerHit(attacker, victim, amount, rapid);
+		}
 		DamageSource src = attacker == null ? level.damageSources().magic() : level.damageSources().mobAttack(attacker);
 		return hit(victim, src, amount, rapid, big);
+	}
+
+	/** v0.18.11: a hit for the player's side, dealt as the player's own (his kill, his squad's rules), whoever threw it. */
+	private static boolean playerHit(LivingEntity attacker, LivingEntity victim, float amount, boolean rapid) {
+		ServerPlayer owner = attacker instanceof ServerPlayer p ? p : ((DoomAlly) attacker).wielder();
+		if (owner == null) {
+			return false;
+		}
+		DamageSource src = victim.level().damageSources().playerAttack(owner);
+		if (attacker != owner) {
+			src = new DamageSource(src.typeHolder(), attacker, owner);
+		}
+		return rapid ? AbilityHelpers.hurtBurst(owner, victim, src, amount) : AbilityHelpers.hurt(owner, victim, src, amount);
 	}
 
 	public static boolean hit(LivingEntity victim, DamageSource src, float amount, boolean rapid) {

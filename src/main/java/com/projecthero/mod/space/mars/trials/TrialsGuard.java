@@ -202,6 +202,7 @@ public final class TrialsGuard {
 					com.projecthero.mod.moonknight.MoonKnightTransform.suitDown(p, false);
 				}
 			}),
+			step("Doom's Armour", com.projecthero.mod.doomarmour.DoomArmour::suitDown), // v0.18.11
 			step("Black Panther", p -> {
 				if (com.projecthero.mod.blackpanther.BlackPanther.suited(p)) {
 					com.projecthero.mod.blackpanther.BlackPanther.suitDown(p);

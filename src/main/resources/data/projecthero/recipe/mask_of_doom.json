@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "HNH",
+    "ESE",
+    "HTH"
+  ],
+  "key": {
+    "H": {
+      "item": "projecthero:hero_alloy_ingot"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "E": {
+      "item": "minecraft:emerald_block"
+    },
+    "S": {
+      "item": "projecthero:shard_of_dooms_mask"
+    },
+    "T": {
+      "item": "minecraft:nether_star"
+    }
+  },
+  "result": {
+    "id": "projecthero:mask_of_doom",
+    "count": 1
+  }
+}

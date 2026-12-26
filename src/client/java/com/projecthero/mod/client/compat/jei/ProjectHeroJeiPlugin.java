@@ -250,6 +250,11 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.blackpanther.item.BlackPantherItems.NECKLACE),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.black_panther_necklace"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.black_panther_necklace2"));
+		// v0.18.11: Doom's Armour -- the shard forges the mask, lava heats it, putting it on is the power; spare shards are ranks
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.doomarmour.item.DoomArmourItems.MASK),
+				new ItemStack(com.projecthero.mod.doomarmour.item.DoomArmourItems.MASK_BURNING), new ItemStack(com.projecthero.mod.doctordoom.DoomItems.SHARD)),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.doom_armour.origin.body"),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.doom_armour.ranks.body"));
 		// v0.17.7: the soup -> Bast's Blessing -> sleep -> the Ancestral Plane's test
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.blackpanther.item.BlackPantherItems.SOUP),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup"),

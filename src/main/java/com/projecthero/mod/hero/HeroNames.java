@@ -203,6 +203,7 @@ public final class HeroNames {
 				: com.projecthero.mod.moonknight.MoonKnight.alter(p) == com.projecthero.mod.moonknight.MoonKnightAlter.STEVEN
 						? "projecthero.hero_name.mr_knight" : "projecthero.hero_name.moon_knight");
 		suit("black_panther", HeroNames::pantherSuit);
+		suit("doctor_doom", p -> com.projecthero.mod.doomarmour.DoomArmour.worn(p) || com.projecthero.mod.doomarmour.DoomArmour.progress(p, 0f) > 0f); // v0.18.11
 		suit("blue_beetle", HeroNames::beetleSuit);
 		suit("nova", HeroNames::novaSuit);
 		suit("thor", com.projecthero.mod.thorarmor.ThorArmor::fullSetWorn);

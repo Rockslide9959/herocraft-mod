@@ -177,6 +177,7 @@ public final class FlightPoseHelper {
 				|| com.projecthero.mod.shazam.Shazam.isFlying(player)
 				// v0.17.3: Doctor Fate's hover flight
 				|| com.projecthero.mod.doctorfate.DoctorFate.isFlying(player)
+				|| com.projecthero.mod.doomarmour.DoomArmour.flying(player) // v0.18.11
 				// v0.17.3: Vision's double-tap-Space flight
 				|| com.projecthero.mod.vision.Vision.isFlying(player)
 				// v0.18.2: Adam Warlock's double-tap-Space flight
