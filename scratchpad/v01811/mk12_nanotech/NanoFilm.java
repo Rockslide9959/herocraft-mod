@@ -114,7 +114,7 @@ public final class NanoFilm {
 	void skinLayer() {
 		metal = 0; shine = 8;
 		for (NanoRig.Cell c : NanoRig.CELLS) {
-			if (plateTop(c) >= 0) continue; double un = under(c); if (un > .72) continue; NanoRig.Part p = NanoRig.PARTS[c.part]; double q = .5 / NanoRig.SUB, u = c.u, v = c.v;
+			if (plateTop(c) >= 0) continue; double un = under(c); if (un > .72 && !NanoUndersuit.open(c)) continue; NanoRig.Part p = NanoRig.PARTS[c.part]; double q = .5 / NanoRig.SUB, u = c.u, v = c.v;
 			int b = px(skin, p.texU(c.f, false) + (int) u, p.texV(c.f, false) + (int) v), o = px(skin, p.texU(c.f, true) + (int) u, p.texV(c.f, true) + (int) v);
 			// the lines light the cloth beside them
 			double s = NanoRig.S_MAX, li = down ? (c.s < NanoRig.lineReach(t) ? 1 : 0) : NanoRig.sm((t - NanoRig.lineTime(c.s)) / .15); float gl = 0;
@@ -131,10 +131,10 @@ public final class NanoFilm {
 			if (down) { if (b.s >= reach) continue; age = (reach - a.s) / 9; part = NanoRig.cl((reach - b.s) / Math.max(1e-6, a.s - b.s)); if (t < NanoRig.breakTime(c)) continue; }
 			else { double ta = NanoRig.lineTime(a.s), tb = NanoRig.lineTime(b.s); if (t < tb) continue; age = t - ta; part = NanoRig.cl((t - tb) / Math.max(1e-6, ta - tb)); }
 			double hot = down ? Math.exp(-Math.max(0, reach - a.s) * .9) * (t > NanoRig.D_LINES ? 1 : 0) : Math.exp(-Math.max(0, age) * 13);
-			boolean cloth = (px(skin, p.texU(a.f, true) + (int) Math.min(a.u, p.fw(a.f) - .01), p.texV(a.f, true) + (int) Math.min(a.v, p.fh(a.f) - .01)) >>> 24) > 128; double stand = cloth ? p.outer() : p.outer() * NanoRig.sm(un * 1.2), hi = stand + LINE_TOP + .10 * hot, lo = cloth ? p.outer() + .012 : 0; if (top >= 0) { hi = Math.min(hi, top - .30); lo = Math.min(lo, hi - .1); if (hi < .03) continue; }
+			boolean cloth = (px(skin, p.texU(a.f, true) + (int) Math.min(a.u, p.fw(a.f) - .01), p.texV(a.f, true) + (int) Math.min(a.v, p.fh(a.f) - .01)) >>> 24) > 128; double stand = cloth ? p.outer() : p.outer() * NanoRig.sm(un * 1.2), hi = NanoUndersuit.strand(c, t, down, stand + LINE_TOP) + .10 * hot, lo = un > .9 ? -.4 : cloth ? p.outer() + .012 : 0; if (top >= 0) { hi = Math.min(hi, top - .30); lo = Math.min(lo, hi - .1); if (hi < .03) continue; }
 			// a wave of light runs out along the finished frame, then the lines calm down as the scales take over
 			double wave = down ? .55 * Math.pow(.5 + .5 * Math.sin((a.s * .8 + t * 26)), 6) : Math.exp(-Math.pow((a.s - (t - NanoRig.FRAME_END + .12) * 110) / 4, 2)) * .9, calm = down ? 1 : 1 - .45 * NanoRig.sm((t - 1.75) / .6);
-			double ww = strandWidth(a.w) * .5 * (down ? 1 : .5 + .5 * NanoRig.sm(age / .10)), e = .16 * hot;
+			double thin = NanoUndersuit.slim(c, t, down), ww = strandWidth(a.w) * .5 * thin * (down ? 1 : .5 + .5 * NanoRig.sm(age / .10)), e = .16 * hot;
 			float er = (float) (1.0 * e), eg = (float) (.20 * e), eb = (float) (.16 * e); float sg = (float) (GREY0 + (GREY1 - GREY0) * NanoRig.hash((int) Math.floor(a.s / .5), a.path, 3, 1)); metal = .16f; shine = 16;
 			if (strut) { // the neck: a thin strut from the collar to the chin (and to the nape), the head stands further out than the chest
 				double[] P0 = wp(NanoRig.PARTS[b.part], b.f, b.u, b.v, hi), P1 = wp(p, a.f, a.u, a.v, stand + LINE_TOP), Q0 = { P0[0], P0[1] + .26, P0[2] }, Q1 = new double[] { P1[0], P1[1] + .26, P1[2] }; for (int i = 0; i < 3; i++) { P1[i] = P0[i] + (P1[i] - P0[i]) * part; Q1[i] = Q0[i] + (Q1[i] - Q0[i]) * part; }
@@ -146,7 +146,7 @@ public final class NanoFilm {
 			double ph = .5, len = a.s - b.s;
 			for (int side = -1; side <= 1; side += 2) {
 				double off = side > 0 ? ph / 2 : 0, m = (b.s + off) / ph, k0 = m - Math.floor(m + 1e-6), k1 = k0 + len * part / ph; int id = (int) Math.floor(m + 1e-6);
-				float n = (float) NanoRig.hash(id, a.path, side + 2, 5), sc = (GREY0 + (GREY1 - GREY0) * n) * (float) (1 + .6 * hot); double r0 = .10 * Math.max(0, k0), r1 = .10 * Math.min(1, k1), ox = -dv * ww * side, oy = du * ww * side, h = Math.max(lo + .02, hi - .10);
+				float n = (float) NanoRig.hash(id, a.path, side + 2, 5), sc = (GREY0 + (GREY1 - GREY0) * n) * (float) ((1 + .6 * hot) * (thin * 1.25 - .25)); double r0 = .10 * Math.max(0, k0), r1 = .10 * Math.min(1, k1), ox = -dv * ww * side, oy = du * ww * side, h = Math.max(lo + .02, hi - .10);
 				double[] A = wp(p, f, bu, bv, h + r0), B = wp(p, f, au, av, h + r1), C = wp(p, f, au + ox * .78, av + oy * .78, h - .09 + r1), D = wp(p, f, bu + ox * .78, bv + oy * .78, h - .09 + r0), E = wp(p, f, au + ox, av + oy, lo), G = wp(p, f, bu + ox, bv + oy, lo);
 				float cr = sc * .95f, cb = sc * 1.12f; quad(A, B, C, D, cr, sc, cb, er, eg, eb); quad(D, C, E, G, cr * .55f, sc * .55f, cb * .55f, er * .3f, eg * .3f, eb * .3f);
 				if (k1 > .98 || part < 1 || hot > .05) { double[] B0 = wp(p, f, au, av, lo); quad(B, C, E, B0, cr * .45f, sc * .45f, cb * .45f, er, eg, eb); } // the lip over the next scale
@@ -251,7 +251,7 @@ public final class NanoFilm {
 	byte[] render(double time, boolean dn, double[] cam) {
 		t = time; down = dn; Arrays.fill(z, 0); Arrays.fill(col, 0); Arrays.fill(emi, 0); pose(); camera(new double[] { cam[0], cam[1], cam[2] }, cam[3], cam[4], cam[5], cam[6]); shadows();
 		boolean clean = down && t >= NanoRig.D_LINES + NanoRig.D_LINES_LEN;
-		skinLayer(); if (!clean) lines(); scales(); if (down) breaking(); else plates(); unit();
+		skinLayer(); if (!clean) lines(); if (Boolean.getBoolean("old")) scales(); else NanoUndersuit.draw(t, down, false, -1, new NanoUndersuit.Sink() { public boolean away(int p, int f) { return false; } public void quad(int p, int f, double u0, double v0, double h0, double u1, double v1, double h1, double u2, double v2, double h2, double u3, double v3, double h3, float r, float g, float b, float er, float me) { metal = me; shine = 18; NanoRig.Part q = NanoRig.PARTS[p]; NanoFilm.this.quad(wp(q, f, u0, v0, h0), wp(q, f, u1, v1, h1), wp(q, f, u2, v2, h2), wp(q, f, u3, v3, h3), r, g, b, er, er * .06f, er * .04f); } }); if (down) breaking(); else plates(); unit();
 		return finish();
 	}
 	byte[] finish() {
@@ -281,6 +281,11 @@ public final class NanoFilm {
 		case "front" -> new double[] { 0, 16.3, 0, (30 - k * 1.6) * d, 9 * d, 74, 30 * d };
 		case "left" -> new double[] { 0, 16.3, 0, (-34 + k * 1.6) * d, 9 * d, 74, 30 * d };
 		case "back" -> new double[] { 0, 16.3, 0, (180 + 34 - k * 1.6) * d, 12 * d, 74, 30 * d };
+		case "side" -> new double[] { 0, 16.3, 0, 92 * d, 9 * d, 74, 30 * d };
+		case "chest" -> new double[] { 0, 19.5, -2, 18 * d, 6 * d, 32, 26 * d };
+		case "arm" -> new double[] { 6, 16.5, 0, 62 * d, 6 * d, 40, 24 * d };
+		case "head" -> new double[] { 0, 27.5, 0, 32 * d, 4 * d, 34, 24 * d };
+		case "far" -> new double[] { 0, 16.3, 0, 28 * d, 14 * d, 74, 70 * d };
 		case "close" -> new double[] { .3, 23.2, 0, (24 - k * 1.8) * d, 4 * d, 47, 26 * d };
 		case "unit" -> new double[] { 0, 20.4, -2, 26 * d, 6 * d, 26, 24 * d };
 		default -> throw new IllegalArgumentException(n); }; }

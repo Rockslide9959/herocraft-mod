@@ -120,7 +120,7 @@ public final class EraOneMk5Cloak {
 	}
 
 	/** The Mk XII's Full Cloak takes over: this one ends without a word. */
-	static void end(ServerPlayer p) {
+	public static void end(ServerPlayer p) {
 		if (cloaked(p)) {
 			setCloaked(p, false);
 		}

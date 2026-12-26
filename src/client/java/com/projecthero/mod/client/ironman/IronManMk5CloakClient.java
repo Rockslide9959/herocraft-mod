@@ -112,6 +112,11 @@ public final class IronManMk5CloakClient {
 		pose.popPose();
 	}
 
+	/** v0.18.11: one run of the band down a suit that is not cloaking (the Mk XII trying its cloak as it comes online). */
+	public static void ripple(Player p) {
+		SWEEPS.put(p.getId(), new long[] { p.level().getGameTime(), 0 }); // upwards
+	}
+
 	private static void ring(VertexConsumer vc, PoseStack.Pose pose, Vec3 c, float r, int colour, float alpha, Vec3 cam, float width, float now) {
 		if (alpha <= 0.01f) {
 			return;

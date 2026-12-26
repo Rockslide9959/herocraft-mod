@@ -178,7 +178,7 @@ final class NanoRig {
 		for (int i = 0; i < STEPS.size(); i++) { Step s = STEPS.get(i); int[][] g = AT[s.part][s.f]; int a = Math.min(g.length - 1, Math.max(0, (int) (s.u * SUB))), b = Math.min(g[0].length - 1, Math.max(0, (int) (s.v * SUB))); s.cell = g[a][b]; Cell c = CELLS.get(s.cell); if (c.d > 0 || STEPS.get(c.step).s > s.s) { c.d = 0; c.step = i; c.s = s.s; q.add(new double[] { 0, c.id }); } }
 		while (!q.isEmpty()) { double[] e = q.poll(); Cell c = CELLS.get((int) e[1]); if (e[0] > c.d + 1e-9) continue; for (int k : near.get(c.id)) { Cell o = CELLS.get(k); double nd = c.d + dist(at(c), at(o)) * (.62 + .76 * o.n); if (nd < o.d - 1e-9) { o.d = nd; o.parent = c.id; o.step = c.step; o.s = c.s; q.add(new double[] { nd, k }); } } }
 		for (Cell c : CELLS) if (c.d < 1e8) D_MAX = Math.max(D_MAX, c.d);
-		for (Cell c : CELLS) { if (c.d > 1e8) { c.d = D_MAX; c.step = 0; } c.tUnder = UNDER0 + .34 * c.s / S_MAX + FILL * Math.pow(c.d / D_MAX, .9) * .62; }
+		for (Cell c : CELLS) { if (c.d > 1e8) { c.d = D_MAX; c.step = 0; } c.tUnder = UNDER0 + .26 * c.s / S_MAX + FILL * Math.pow(c.d / D_MAX, .9) * .40; }
 	}
 	static double[] at(Cell c) { return pos(PARTS[c.part], c.f, c.u, c.v, 0); }
 

@@ -307,7 +307,7 @@ public final class EraThreeCall {
 	}
 
 	/** Is a suit already on its way to them, or going on? */
-	static boolean coming(ServerPlayer p) {
+	public static boolean coming(ServerPlayer p) {
 		return onItsWay(p) || arriving(p) || MicroRepeaterCall.active(p) || MicroRepeaterCall.locating(p) || IronManSuitUpManager.inTransition(p);
 	}
 
