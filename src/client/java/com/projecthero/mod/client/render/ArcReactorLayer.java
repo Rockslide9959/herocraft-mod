@@ -40,7 +40,7 @@ public class ArcReactorLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int packedLight, AbstractClientPlayer player,
 			float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (!EraOneMk5Cloak.ownReactorShows(player)) {
+		if (!EraOneMk5Cloak.ownReactorShows(player) || com.projecthero.mod.client.ironman.nano.NanoView.unitShows(player)) { // v0.18.11: the nanotech unit sits over it
 			return;
 		}
 		if (com.projecthero.mod.client.ironman.IronManSentryClient.chestShut(player, partialTick)) {

@@ -41,11 +41,12 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Mk VII-IX, Era III, Hulkbuster V2</td><td>helmet open / closed</td><td>0.5 s: step out, Sentry Mode</td><td>(sending, below)</td></tr>
  *   <tr><td>Hulkbuster I</td><td>helmet</td><td>0.9 s: climb out</td><td>(it can't be sent)</td></tr>
  *   <tr><td>Mk VI</td><td>helmet</td><td>0.5 s: Suitcase / Sentry Mode choice</td><td>(sending, below)</td></tr>
- *   <tr><td>Mk XII</td><td>helmet</td><td>0.5 s: Sentry Mode / Cloak choice</td><td>(sending, below)</td></tr>
+ *   <tr><td>Mk XII</td><td>helmet</td><td>0.5 s: Sentry Mode / Cloak / Nanotech choice</td><td>(sending, below)</td></tr>
  *   <tr><td>Mk V</td><td>helmet</td><td>0.5 s: Suitcase / Cloak choice</td><td>the same</td></tr>
  *   <tr><td>Mk III</td><td>helmet</td><td>1.5 s: folds into its case</td><td>the same</td></tr>
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>Mk IV (sealed helmet)</td><td>power selector</td><td>3 s: emergency eject</td><td>the same</td></tr>
+ *   <tr><td>No suit on, a Mk XII in the chest unit</td><td>it grows out of the unit ({@link com.projecthero.mod.ironman.nano.NanoUnit})</td><td>as the next row</td><td>as the next row</td></tr>
  *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: list of parked suits</td><td><b>tap</b>: power selector; hold: as below</td></tr>
  *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: the list</td><td><b>tap</b>, in a suit or not:
  *       off them, back to Sentry Mode; hold: as above</td></tr>
@@ -72,7 +73,7 @@ public final class IronManHKey {
 
 	private static final String WRAITH = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT;
 
-	/** v0.18.11: the Mk XII's choice, Sentry Mode (its Cloak goes to {@link EraOneMk5Cloak#choose}). */
+	/** v0.18.11: the Mk XII's choice, Sentry Mode (its Cloak goes to {@link EraOneMk5Cloak#choose}, Nanotech to {@code NanoUnit.fold}). */
 	public static boolean chooseSentry(ServerPlayer p) {
 		return p.isAlive() && WRAITH.equals(IronManArmor.wornSuitId(p)) && !IronManSuitUpManager.inTransition(p)
 				&& com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p) != null;
@@ -177,7 +178,7 @@ public final class IronManHKey {
 		Press press = new Press(p.level().getGameTime(), sneak, worn);
 		DOWN.put(p.getUUID(), press);
 		if (!worn) {
-			if (!sneak && EraThreeCall.catchable(p)) { // falling: no time to wait for the release
+			if (!sneak && (EraThreeCall.catchable(p) || p.fallDistance > 3f && com.projecthero.mod.ironman.nano.NanoUnit.ready(p))) { // falling: no time to wait for the release
 				press.done = true;
 				IronManSuitCall.tapH(p);
 			}
