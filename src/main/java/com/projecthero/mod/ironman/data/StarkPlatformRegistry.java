@@ -156,6 +156,17 @@ public final class StarkPlatformRegistry extends SavedData {
 		return n;
 	}
 
+	/** v0.18.11: every platform {@code player} may use in {@code dimension}, whatever it holds. */
+	public List<Entry> docks(UUID player, ResourceKey<Level> dimension) {
+		List<Entry> out = new ArrayList<>();
+		for (Entry e : byPos.values()) {
+			if (callableBy(e, player) && e.dimension() == dimension) {
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
 	/** Every platform callable by {@code player} in {@code dimension} that currently holds a suit. */
 	public List<Entry> platformsFor(UUID player, ResourceKey<Level> dimension) {
 		List<Entry> out = new ArrayList<>();

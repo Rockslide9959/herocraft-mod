@@ -5821,3 +5821,19 @@ sounds. While it is true, other players get:
 * no hero landing pose, dust, ring or boom (the slam still hits), no Flight Boost gust, no ripple when hit, no faceplate nod.
 
 Kept on purpose: the shimmer when a cloak goes on or off, a move's own beam or blast, water dripping off a Full Cloak, his own arc reactor.
+
+### Send a parked suit home (v0.18.11, user)
+
+Call Armour menu, right-click on a suit in Sentry Mode (`SOURCE_SEND_HOME` -> `entity/SentrySendHome.send`). Shift + right-click pins such a card
+to compare; every other card keeps its plain right-click. The hint line changes with the card under the mouse.
+
+* It takes off and really flies (`SuitFlight`, `PHASE_HOME`) to a Suit Platform of yours in the same dimension: its own old one
+  (`IronManPlatformReturn.homeOf`) if it has room, else the nearest that fits, bound ones before unclaimed. No charge is taken.
+  Platforms another suit is flying to, or that the return queue has promised, are skipped (`SentrySendHome.takes`).
+* Charge, integrity and the very same pieces arrive. Land nobody loads: the usual tickets, on both ends.
+* `StarkSentryRegistry.Entry.dock` = where it is going. `wakeHomebound` picks up suits that were in the air when the server stopped.
+* Platform full or gone on the way: another one, else it stands guard beside it (`send_home.taken`) and stays listed.
+* A call while it flies home turns it round. Refusals: `message.projecthero.ironman.send_home.*`.
+* The Micro-Repeaters' own picker leaves out suits too empty to be called, so those are sent home without the Repeaters on.
+
+**Tests:** `IronManSendHomeGameTests`.

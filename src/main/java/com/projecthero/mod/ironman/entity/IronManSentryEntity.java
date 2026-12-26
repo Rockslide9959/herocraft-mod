@@ -397,6 +397,10 @@ public class IronManSentryEntity extends Entity {
 	private int arriveStuck;
 	private BlockPos homeDock;
 	private boolean homeSkyward;
+	/** v0.18.11 (user): sent home from the menu (or done with its orders): it flies the whole way itself, however far, and looks for another platform if this one is taken. */
+	private boolean homeWhole;
+	/** Its platform is taken and there is no other: where it goes to stand instead. */
+	private Vec3 homeStand;
 	private double homeSpeed;
 	/** v0.18.11 mid-air catch: from the owner to where the suit was when it began, and how long its dive takes. */
 	private Vec3 catchFrom = Vec3.ZERO;
@@ -960,6 +964,7 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: fly over to {@code owner} and open for them (an Era III suit's call; any suit off a squad mate or a dog). */
 	public void callTo(ServerPlayer owner, float cost) {
 		charge(-IronManEnergy.capacity(suitId()) * cost);
+		forgetHome(); // (called back on its way home)
 		calledIn = true;
 		callSide = new SentryCallSide();
 		calledMode = mode();
@@ -4063,6 +4068,10 @@ public class IronManSentryEntity extends Entity {
 		if (flight == 0) {
 			IronManSounds.play(this, IronManSounds.THRUSTER, 0.9f, 1.15f);
 		}
+		if (homeWhole) {
+			homewardWhole(level, owner);
+			return;
+		}
 		if (!hulkbuster()) {
 			homeward(level, owner, flight);
 			return;
@@ -4159,6 +4168,130 @@ public class IronManSentryEntity extends Entity {
 				SentryLend.say(owner, ChatFormatting.RED, "no_way_home", com.projecthero.mod.ironman.suit.EraThreeCall.name(suitId()));
 			}
 		}
+	}
+
+	/** v0.18.11 (user): on its way home on its own account? A call turns it round. */
+	public boolean homebound() {
+		return phase == PHASE_HOME && homeWhole;
+	}
+
+	/** v0.18.11 (user): off to the platform at {@code dock}. False when it can't leave: the Hulkbuster V2 goes straight up, so under open sky only. */
+	public boolean flyHome(BlockPos dock) {
+		if (heavy() && !level().canSeeSky(BlockPos.containing(getX(), getBoundingBox().maxY, getZ()))) {
+			return false;
+		}
+		command = null;
+		returning = false;
+		post = null;
+		target = null;
+		if (autoDefending()) {
+			setMode(prevMode >= 0 ? prevMode : REGULAR);
+		}
+		endAuto();
+		clearLight();
+		setOpen(false);
+		crated = false;
+		trip = null;
+		homeDock = dock.immutable();
+		homeWhole = true;
+		homeStand = null;
+		homeSkyward = false;
+		homeSpeed = 0.0;
+		setPhase(PHASE_HOME);
+		phaseTicks = HOME_HOLD_TICKS - 1; // (nobody to close behind)
+		if (level() instanceof ServerLevel sl) {
+			recordPosition(sl);
+			SentryLend.ticket(sl, homeDock);
+		}
+		return true;
+	}
+
+	/** Not going home after all (called, or no platform left). */
+	private void forgetHome() {
+		homeDock = null;
+		homeWhole = false;
+		homeStand = null;
+		homeSkyward = false;
+	}
+
+	private boolean heavy() {
+		return com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this);
+	}
+
+	/** Every block of the way, however far: the land under it and at the platform is held by short tickets. */
+	private void homewardWhole(ServerLevel level, ServerPlayer owner) {
+		if (phaseTicks % 40 == 0) {
+			SentryLend.ticket(level, homeDock);
+		}
+		Vec3 dock = Vec3.atBottomCenterOf(homeDock.above());
+		double dist = dock.distanceTo(position());
+		boolean there = level.isPositionEntityTicking(homeDock);
+		if (homeStand == null && there && (dist < 4 || tickCount % 20 == 0) && !SentrySendHome.takes(level, homeDock, ownerId, suitId())) {
+			BlockPos other = SentrySendHome.dock(level, ownerId, suitId(), this, blockPosition(), getUUID());
+			if (other != null) {
+				homeDock = other.immutable();
+				recordPosition(level);
+				return;
+			}
+			homeStand = SentrySendHome.beside(level, this, homeDock);
+			if (owner != null) {
+				SentrySendHome.say(owner, ChatFormatting.RED, "taken", suitId());
+			}
+			if (homeStand == null) {
+				stayHere(level);
+				return;
+			}
+		}
+		if (heavy()) {
+			climbHome(level);
+			return;
+		}
+		if (!there && dist < HOME_FAR && phaseTicks < HOME_HOLD_TICKS + 100) {
+			walk(Vec3.ZERO); // (the land it is going to is still coming)
+			return;
+		}
+		if (travel(null, homeStand != null ? homeStand : dock)) {
+			if (homeStand != null) {
+				stayHere(level);
+			} else if (there) {
+				arriveHome(level);
+			}
+			return;
+		}
+		if (trip != null && (trip.shutIn() || trip.waited() > HOME_WAIT)) {
+			stayHere(level);
+			if (owner != null) {
+				SentryLend.say(owner, ChatFormatting.RED, "no_way_home", com.projecthero.mod.ironman.suit.EraThreeCall.name(suitId()));
+			}
+		}
+	}
+
+	/** The Hulkbuster V2 fits down no path: up out of sight, and Veronica sets it on its platform. */
+	private void climbHome(ServerLevel level) {
+		flying = true;
+		setNoGravity(true);
+		homeSpeed = Math.min(1.4, homeSpeed + 0.05);
+		Vec3 up = new Vec3(0, homeSpeed, 0);
+		if (!level.noCollision(this, getBoundingBox().expandTowards(up))) {
+			stayHere(level);
+			return;
+		}
+		setDeltaMovement(up);
+		setPos(getX(), getY() + homeSpeed, getZ());
+		if (phaseTicks - HOME_HOLD_TICKS > 60 && homeStand == null) {
+			queueHome(level);
+		}
+	}
+
+	/** It stands guard where it is. */
+	private void stayHere(ServerLevel level) {
+		forgetHome();
+		trip = null;
+		flying = false;
+		setNoGravity(false);
+		setDeltaMovement(Vec3.ZERO);
+		setPhase(PHASE_IDLE);
+		recordPosition(level);
 	}
 
 	/** The four stacks for the platform (stamped with the charge, their home stamp dropped). */
@@ -4854,6 +4987,16 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
+	/** Gametests: a called suit that came down where it is and stands there. */
+	public void finishArriveForTests() {
+		calledIn = false;
+		flight = null;
+		flying = false;
+		setNoGravity(false);
+		setDeltaMovement(Vec3.ZERO);
+		setPhase(PHASE_IDLE);
+	}
+
 	/** Gametests: skip the step-out (the suit closed and idle). */
 	public void finishEjectForTests() {
 		if (phase == PHASE_EJECT && level() instanceof ServerLevel level) {
@@ -5197,7 +5340,7 @@ public class IronManSentryEntity extends Entity {
 	public void recordPosition(ServerLevel level) {
 		if (ownerId != null && pieceCount() > 0 && level.getServer() != null) {
 			com.projecthero.mod.ironman.data.StarkSentryRegistry.get(level.getServer()).put(getUUID(), ownerId, suitId(), level.dimension(),
-					blockPosition(), level.getGameTime());
+					blockPosition(), level.getGameTime(), phase == PHASE_HOME || phase == PHASE_EJECT ? homeDock : null);
 		}
 	}
 
@@ -5706,6 +5849,7 @@ public class IronManSentryEntity extends Entity {
 		if (tag.contains("HomeDock")) {
 			// v0.15.15: saved mid send-home -- carry on flying home
 			homeDock = BlockPos.of(tag.getLong("HomeDock"));
+			homeWhole = tag.getBoolean("HomeWhole"); // v0.18.11
 			setOpen(false);
 			setPhase(PHASE_HOME);
 		}
@@ -5774,6 +5918,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		if (homeDock != null) {
 			tag.putLong("HomeDock", homeDock.asLong());
+			tag.putBoolean("HomeWhole", homeWhole);
 		}
 		if (phase == PHASE_LEND && lendHome != null) { // v0.18.11
 			tag.putDouble("LendHomeX", lendHome.x);
