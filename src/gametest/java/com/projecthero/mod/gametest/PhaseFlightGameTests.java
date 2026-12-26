@@ -253,14 +253,16 @@ public class PhaseFlightGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** The time or the energy runs out deep in the rock (Vision's empty bar: VisionGameTests). */
+	/** The time runs out deep in the rock (Vision's empty bar: VisionGameTests; the Surfer's bar refills faster than his phase drains it). */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void bigChillsFiveSecondsAndTheSurfersEmptyBarLetThemOut(GameTestHelper helper) {
+	public void bigChillsFiveSecondsAndTheSurfersTimeLimitLetThemOut(GameTestHelper helper) {
 		rock(helper);
 		ServerPlayer ss = hero(helper, SURFER);
 		SURFER.on.accept(ss);
 		put(helper, ss, 4.8, 3.3, 3.5);
-		SilverSurfer.setCosmic(ss, 0f);
+		var held = SilverSurfer.state(ss).copy();
+		held.phaseUntil = helper.getLevel().getGameTime() + BigChillKit.PHASE_TICKS; // the end of his 15 s
+		ss.setAttached(com.projecthero.mod.silversurfer.SilverSurferAttachments.STATE, held);
 		ServerPlayer bc = hero(helper, BIG_CHILL);
 		BIG_CHILL.on.accept(bc);
 		put(helper, bc, 4.8, 3.3, 5.5);
@@ -268,12 +270,11 @@ public class PhaseFlightGameTests implements FabricGameTest {
 			bc.tickCount++;
 			Omnitrix.tick(bc);
 			ss.tickCount++;
-			SilverSurfer.setCosmic(ss, 0f);
 			SilverSurfer.tick(ss);
 		});
-		helper.runAfterDelay(BigChillKit.PHASE_TICKS / 2, () -> helper.assertTrue(PhaseFlight.active(bc) && inRock(bc), "half way: still phased, still in there"));
+		helper.runAfterDelay(BigChillKit.PHASE_TICKS / 2, () -> helper.assertTrue(PhaseFlight.active(bc) && inRock(bc) && PhaseFlight.active(ss) && inRock(ss), "half way: still phased, still in there"));
 		helper.runAfterDelay(BigChillKit.PHASE_TICKS + 20, () -> {
-			helper.assertTrue(!PhaseFlight.active(ss) && !inRock(ss), "the Surfer ran dry and is out: " + ss.position());
+			helper.assertTrue(!PhaseFlight.active(ss) && !inRock(ss), "the Surfer's time is up and he is out: " + ss.position());
 			helper.assertTrue(!PhaseFlight.active(bc) && !inRock(bc), "Big Chill's time is up and he is out: " + bc.position());
 			ss.discard();
 			bc.discard();

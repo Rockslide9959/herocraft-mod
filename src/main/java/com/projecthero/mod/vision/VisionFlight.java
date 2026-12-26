@@ -118,7 +118,9 @@ public final class VisionFlight {
 		if (!player.getAbilities().flying || !player.getAbilities().mayfly) {
 			if (now - start >= VisionConfig.FLIGHT_LIFTOFF_GRACE && !player.getAbilities().flying && player.getAbilities().mayfly) {
 				stop(player); // the client dropped vanilla flight on its own (landed / double-tapped): follow it
-				Vision.startCooldown(player, FLIGHT, VisionConfig.FLIGHT_TOGGLE_COOLDOWN);
+				if (!com.projecthero.mod.flight.PhaseFlight.active(player)) { // v0.18.11: set down on a block inside the rock, he is up again at once, like Ghostfreak
+					Vision.startCooldown(player, FLIGHT, VisionConfig.FLIGHT_TOGGLE_COOLDOWN);
+				}
 				return;
 			}
 			grantAbilities(player);
