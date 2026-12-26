@@ -132,6 +132,8 @@ public final class ShangArmourHarness implements ClientModInitializer {
 			ownLayer = own;
 			mc.options.hideGui = true;
 			server(p -> wear(p, what));
+			mc.player.yBodyRot = mc.player.yBodyRotO = 180f;
+			mc.player.setYRot(180f);
 			cam(0, 1.15, 2.9, 0.98);
 		});
 		shot(name + "_front");
@@ -143,6 +145,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		shot(name + "_angle");
 		step(12, () -> {
 			camPos = null;
+			mc.options.hideGui = false; // (it hides the hands too)
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
 		});
 		shot(name + "_first_person");
@@ -165,6 +168,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 			model = wide;
 			ownLayer = false;
 			server(p -> wear(p, SET));
+			mc.options.hideGui = true;
 			mc.options.keyShift.setDown(true);
 			cam(1.7, 1.7, 1.9, 0.8);
 		});
@@ -205,7 +209,15 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		for (int k : new int[] { 1, 4 }) {
 			step(4, () -> {
 				double sc = mc.getWindow().getGuiScale();
-				GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), ((mc.getWindow().getGuiScaledWidth() - 176) / 2 + 16 + k * 18) * sc, ((mc.getWindow().getGuiScaledHeight() - 166) / 2 + 150) * sc);
+				try { // the window has no focus: straight into the mouse
+					for (String f : new String[] { "xpos", "ypos" }) {
+						var q = net.minecraft.client.MouseHandler.class.getDeclaredField(f);
+						q.setAccessible(true);
+						q.setDouble(mc.mouseHandler, f.equals("xpos") ? ((mc.getWindow().getGuiScaledWidth() - 176) / 2 + 16 + k * 18) * sc : ((mc.getWindow().getGuiScaledHeight() - 166) / 2 + 150) * sc);
+					}
+				} catch (ReflectiveOperationException e) {
+					e.printStackTrace(System.out);
+				}
 			});
 			shot("tooltip_" + k);
 		}
@@ -237,6 +249,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		}
 		if (t == 20) {
 			mc.options.fov().set(50);
+			mc.options.gamma().set(1.0);
 			mc.options.fovEffectScale().set(0.0);
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.options.guiScale().set(2);
@@ -256,7 +269,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 			});
 			plan();
 		}
-		if (t >= 80 && !STEPS.isEmpty()) {
+		if (t >= 200 && !STEPS.isEmpty()) {
 			STEPS.removeFirst().run();
 		}
 	}

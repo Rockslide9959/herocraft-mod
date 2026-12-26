@@ -3,6 +3,10 @@
 #   S=<own scratch folder> FROM=<folder of a sibling's cp.txt and play/{run.txt,launch.cfg}> bash scratchpad/shangchi/armour.sh compile|run <out dir>
 set -e
 J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; W="$S/play"; mkdir -p "$W/main" run
+if [ "$1" = changed ]; then # <files...> on top of the last full compile
+	shift; printf -- '-cp\n"%s;%s"\n' "$(cat "$FROM/cp.txt")" "$W/main" > "$W/args.txt"
+	"$J/javac" -J-Xmx1g -proc:none -nowarn -encoding UTF-8 -d "$W/main" "@$W/args.txt" "$@"; exit $?
+fi
 if [ "$1" = compile ]; then
 	{ find src/main/java src/client/java -name '*.java'; echo scratchpad/shangchi/harness/ShangArmourHarness.java; ls scratchpad/shangchi/harness/mixin/ShangArmour*.java; } | sed 's/.*/"&"/' > "$W/files.txt"
 	printf -- '-cp\n"%s"\n' "$(cat "$FROM/cp.txt")" > "$W/args.txt"

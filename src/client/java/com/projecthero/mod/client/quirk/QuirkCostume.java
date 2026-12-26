@@ -297,6 +297,8 @@ public final class QuirkCostume {
 		boolean vBody = vis(parent.body, com.projecthero.mod.undead.data.UndeadState.BODY);
 		boolean vRA = vis(parent.rightArm, com.projecthero.mod.undead.data.UndeadState.RIGHT_ARM);
 		boolean vLA = vis(parent.leftArm, com.projecthero.mod.undead.data.UndeadState.LEFT_ARM);
+		vRA |= standSleeves;
+		vLA |= standSleeves;
 		boolean vRL = vis(parent.rightLeg, com.projecthero.mod.undead.data.UndeadState.RIGHT_LEG);
 		boolean vLL = vis(parent.leftLeg, com.projecthero.mod.undead.data.UndeadState.LEFT_LEG);
 		// v0.17.3: a chestplate sleeve torn off with its shoulder pad (UndeadArmour) is gone until the piece is repaired
@@ -329,6 +331,8 @@ public final class QuirkCostume {
 	 * Undead's own cut drawing, so his own state is read instead).
 	 */
 	private static int undeadParts = -1, undeadLostPads = 0;
+	/** v0.18.11: Shang-Chi's top on an armour stand: its sleeves show although the stand has no arms, as a vanilla chestplate's do. */
+	private static boolean standSleeves;
 
 	private static boolean vis(ModelPart parentPart, int undeadPart) {
 		return undeadParts < 0 ? parentPart.visible : (undeadParts & (1 << undeadPart)) != 0;
@@ -412,7 +416,10 @@ public final class QuirkCostume {
 			com.projecthero.mod.client.shangchi.ShangHeadband.render(pose, buffers, light, overlay, entity, parent.head);
 		}
 		if (chest != null && !com.projecthero.mod.client.saiyan.SaiyanSsj4Fur.hidesChest(entity)) { // v0.18.5 SSJ4 fur: no chest piece over the fur
+			standSleeves = entity instanceof net.minecraft.world.entity.decoration.ArmorStand
+					&& com.projecthero.mod.shangchi.item.ShangOutfitItem.wornIn(entity, EquipmentSlot.CHEST);
 			draw(pose, buffers, light, overlay, parent, slim, chest.id(), false, true, false);
+			standSleeves = false;
 		}
 		if (legs != null) {
 			draw(pose, buffers, light, overlay, parent, slim, leggings(entity, legs, feet), false, false, true);
