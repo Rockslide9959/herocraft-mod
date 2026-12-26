@@ -6,10 +6,8 @@ import com.projecthero.mod.armor.PowerlessArmour;
 import com.projecthero.mod.armor.TransformArmourLock;
 import com.projecthero.mod.gear.GearItems;
 import com.projecthero.mod.kryptonian.Kryptonian;
-import com.projecthero.mod.space.SpaceItems;
 import com.projecthero.mod.space.gear.SpaceGear;
 import com.projecthero.mod.space.mars.fighters.GladiatorGear;
-import com.projecthero.mod.space.suit.SpaceSuit;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,8 +26,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 
 /**
- * v0.18.8 the armour made for players without powers ({@link PowerlessArmour}): Hero Alloy, Vibranium, Celestial, the Space Suit, Star
- * Alloy and Crimsonite. A powered player can't put any of it on (right-click, the inventory's armour slot), armour already on comes off
+ * v0.18.8 the armour made for players without powers ({@link PowerlessArmour}): Hero Alloy, Vibranium, Celestial, Star Alloy and
+ * Crimsonite (v0.18.11: not the Space Suit any more, see {@link SpaceSuitPowersGameTests}). A powered player can't put any of it on (right-click, the inventory's armour slot), armour already on comes off
  * when a power is granted (into the inventory, or at their feet when it is full), a player without powers wears it as before, and hero
  * suits, Power Armour and vanilla armour are untouched.
  */
@@ -42,7 +40,6 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 				new Item[] { GearItems.HERO_ALLOY_HELMET, GearItems.HERO_ALLOY_CHESTPLATE, GearItems.HERO_ALLOY_LEGGINGS, GearItems.HERO_ALLOY_BOOTS },
 				new Item[] { GearItems.VIBRANIUM_HELMET, GearItems.VIBRANIUM_CHESTPLATE, GearItems.VIBRANIUM_LEGGINGS, GearItems.VIBRANIUM_BOOTS },
 				new Item[] { GearItems.CELESTIAL_HELMET, GearItems.CELESTIAL_CHESTPLATE, GearItems.CELESTIAL_LEGGINGS, GearItems.CELESTIAL_BOOTS },
-				new Item[] { SpaceItems.SPACE_HELMET, SpaceSuit.CHESTPLATE, SpaceSuit.LEGGINGS, SpaceSuit.BOOTS },
 				new Item[] { SpaceGear.STAR_ALLOY_HELMET, SpaceGear.STAR_ALLOY_CHESTPLATE, SpaceGear.STAR_ALLOY_LEGGINGS, SpaceGear.STAR_ALLOY_BOOTS },
 				new Item[] { GladiatorGear.HELMET, GladiatorGear.CHESTPLATE, GladiatorGear.LEGGINGS, GladiatorGear.BOOTS });
 	}
@@ -86,21 +83,21 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void exactlyTheSixSetsAreBlocked(GameTestHelper h) {
+	public void exactlyTheFiveSetsAreBlocked(GameTestHelper h) {
 		for (Item[] set : sets()) {
 			for (Item i : set) {
 				h.assertTrue(PowerlessArmour.powerlessOnly(new ItemStack(i)), BuiltInRegistries.ITEM.getKey(i) + " is powerless-only");
 			}
 		}
 		// every other armour item, the mod's hero suits included, stays wearable
-		List<String> allowed = List.of("hero_alloy_", "vibranium_", "celestial_", "space_helmet", "space_suit_", "star_alloy_", "crimsonite_");
+		List<String> allowed = List.of("hero_alloy_", "vibranium_", "celestial_", "star_alloy_", "crimsonite_");
 		for (Item i : BuiltInRegistries.ITEM) {
 			if (!(i instanceof ArmorItem) || !PowerlessArmour.powerlessOnly(new ItemStack(i))) {
 				continue;
 			}
 			ResourceLocation id = BuiltInRegistries.ITEM.getKey(i);
 			h.assertTrue(id.getNamespace().equals("projecthero") && allowed.stream().anyMatch(id.getPath()::startsWith),
-					id + " is blocked but isn't one of the six sets");
+					id + " is blocked but isn't one of the five sets");
 		}
 		h.assertFalse(PowerlessArmour.powerlessOnly(new ItemStack(Items.NETHERITE_CHESTPLATE)), "vanilla armour is fine");
 		h.assertFalse(PowerlessArmour.powerlessOnly(new ItemStack(Items.ELYTRA)), "the elytra is fine");
@@ -211,20 +208,6 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 			checked++;
 		}
 		h.assertTrue(checked > 10, "the mod's other armour items were checked: " + checked);
-		h.succeed();
-	}
-
-	/** The Space Suit coming off a powered player mid-space must not break the air or the jets. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theSpaceSuitComingOffLeavesLifeSupportWorking(GameTestHelper h) {
-		ServerPlayer p = powered(h);
-		wear(p, sets().get(3));
-		p.getInventory().add(new ItemStack(SpaceItems.OXYGEN_TANK));
-		h.assertTrue(PowerlessArmour.tick(p) == 4, "the suit comes off");
-		h.assertFalse(SpaceSuit.full(p), "no suit");
-		SpaceSuit.tick(p, false);
-		SpaceSuit.tick(p, true);
-		h.assertTrue(count(p, SpaceItems.OXYGEN_TANK) == 1 && count(p, SpaceSuit.CHESTPLATE) == 1, "tank and chestpiece are in the inventory");
 		h.succeed();
 	}
 }
