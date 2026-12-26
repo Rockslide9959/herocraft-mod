@@ -170,6 +170,9 @@ public final class SpaceSuitClient {
 
 	/** White gas out of the pack's nozzles, against the push. */
 	private static void puffs(AbstractClientPlayer p, int thrust) {
+		if (!SpaceSuitRenderer.chestShows(p)) {
+			return; // v0.18.11: no pack to see in this form, so no gas out of it
+		}
 		if (p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson() && (thrust & SpaceSuit.UP) == 0) {
 			return; // they would only drift through the view
 		}

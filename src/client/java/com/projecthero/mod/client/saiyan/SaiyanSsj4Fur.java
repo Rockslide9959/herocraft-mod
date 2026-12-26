@@ -62,9 +62,10 @@ public class SaiyanSsj4Fur extends RenderLayer<AbstractClientPlayer, PlayerModel
 		super(parent);
 	}
 
-	/** In Super Saiyan 4 and drawn normally (not invisible, not a spectator). */
+	/** In Super Saiyan 4 and drawn normally (not invisible, not a spectator; v0.18.11: not under a Space Suit's chestpiece). */
 	public static boolean active(LivingEntity entity) {
-		return entity instanceof AbstractClientPlayer p && !p.isInvisible() && !p.isSpectator() && SaiyanFx.form(p) == SaiyanForm.SSJ4;
+		return entity instanceof AbstractClientPlayer p && !p.isInvisible() && !p.isSpectator() && SaiyanFx.form(p) == SaiyanForm.SSJ4
+				&& !com.projecthero.mod.client.space.suit.SpaceSuitRenderer.chestShows(p);
 	}
 
 	/** The chest armour piece isn't drawn (visual only) -- only while the fur itself is on (v0.18.5). */

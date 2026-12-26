@@ -713,7 +713,7 @@ public final class GhostRider {
 			return false; // v0.18.7: reforming in the hellfire pillar
 		}
 		if (!s.transformed) {
-			return true; // v0.16.5: a human can use the moves, at 60% (GhostRiderCombat#strike)
+			return true; // v0.16.5: a human can use the moves, at 60% (GhostRiderCombat#strike), all but the chain's (GhostRiderChainWear#ready)
 		}
 		if (!s.halfShift && GhostRiderConfig.changeAge(s.half, player.level().getGameTime() - s.formChangeAt) < GhostRiderConfig.ACT_TICK) {
 			return false; // still burning in
@@ -840,7 +840,7 @@ public final class GhostRider {
 		boolean moved = false;
 		for (net.minecraft.world.entity.EquipmentSlot slot : ARMOUR_SLOTS) {
 			net.minecraft.world.item.ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty()) {
+			if (worn.isEmpty() || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			player.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);

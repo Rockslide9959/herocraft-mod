@@ -52,4 +52,18 @@ public final class SentryPlates {
 		}
 		return false;
 	}
+
+	/**
+	 * v0.18.11: closing in a mid-air catch. The plates there run at two or three steps a tick and the suit is worn the moment the time is
+	 * up, so on the usual clock the faceplate had hardly started to drop when the worn one jumped shut in its place. It starts right
+	 * after the body, takes longer over it, and is home {@link #CATCH_FACE_SHUT} -- before the suit changes hands, on a client too.
+	 */
+	public static final int CATCH_FACE_DROP = 12, CATCH_FACE_SHUT = 21;
+
+	public static float stepCatch(int plate, float now, boolean opening, int clock) {
+		if (opening || plate != FACE) {
+			return step(plate, now, opening, clock);
+		}
+		return clock < CATCH_FACE_DROP ? now : Mth.clamp(now - 1f / (CATCH_FACE_SHUT - CATCH_FACE_DROP), 0f, 1f);
+	}
 }

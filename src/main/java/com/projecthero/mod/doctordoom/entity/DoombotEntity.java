@@ -132,7 +132,7 @@ public class DoombotEntity extends Monster {
 			return null;
 		}
 		for (DoombotEntity s : level.getEntitiesOfClass(DoombotEntity.class, getBoundingBox().inflate(DoomTuning.SENTINEL_LINK),
-				b -> b.isAlive() && b.role() == SENTINEL)) {
+				b -> b.isAlive() && b.role() == SENTINEL && sameSide(b))) {
 			if (s.distanceToSqr(this) <= DoomTuning.SENTINEL_LINK * DoomTuning.SENTINEL_LINK) {
 				return s;
 			}
@@ -187,7 +187,26 @@ public class DoombotEntity extends Monster {
 		return top;
 	}
 
-	private LivingEntity findTarget(ServerLevel level) {
+	/** v0.18.11: whose bot this is: null = Doom's, otherwise the player in his armour who called it. */
+	public java.util.UUID side() {
+		return null;
+	}
+
+	private boolean sameSide(DoombotEntity other) {
+		return java.util.Objects.equals(side(), other.side());
+	}
+
+	/** Hits that never land on it: Doom's own side (a player's bot: the player's). */
+	protected boolean immuneTo(DamageSource source) {
+		return DoomCombat.isDoomSide(source.getEntity());
+	}
+
+	/** Nothing to fight: hang in the air. */
+	protected void idle(ServerLevel level) {
+		steer(this, new Vec3(getX(), groundAt(level, getX(), getZ(), getY()) + 2.0, getZ()), 0.15, null);
+	}
+
+	protected LivingEntity findTarget(ServerLevel level) {
 		LivingEntity t = getTarget();
 		if (t != null && t.isAlive() && DoomCombat.mayHit(this, t) && t.distanceToSqr(this) < 48 * 48) {
 			return t;
@@ -213,15 +232,14 @@ public class DoombotEntity extends Monster {
 		}
 		LivingEntity t = findTarget(level);
 		if (t == null) {
-			double g = groundAt(level, getX(), getZ(), getY());
-			steer(this, new Vec3(getX(), g + 2.0, getZ()), 0.15, null);
+			idle(level);
 			entityData.set(ACTION, IDLE);
 			return;
 		}
 		if (role() == SENTINEL && tickCount % 10 == 0) {
 			// its shield links: a green line to every Doombot it guards
 			for (DoombotEntity b : level.getEntitiesOfClass(DoombotEntity.class, getBoundingBox().inflate(DoomTuning.SENTINEL_LINK),
-					b -> b != this && b.isAlive() && b.role() != SENTINEL && b.distanceToSqr(this) <= DoomTuning.SENTINEL_LINK * DoomTuning.SENTINEL_LINK)) {
+					b -> b != this && b.isAlive() && b.role() != SENTINEL && sameSide(b) && b.distanceToSqr(this) <= DoomTuning.SENTINEL_LINK * DoomTuning.SENTINEL_LINK)) {
 				DoomFx.line(level, DoomFx.GREEN, position().add(0, 1.2, 0), b.position().add(0, 1.0, 0), 0.8);
 			}
 		}
@@ -330,7 +348,7 @@ public class DoombotEntity extends Monster {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (DoomCombat.isDoomSide(source.getEntity()) || source.is(DamageTypeTags.IS_FALL)) {
+		if (immuneTo(source) || source.is(DamageTypeTags.IS_FALL)) {
 			return false;
 		}
 		if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && guardedBy() != null) {

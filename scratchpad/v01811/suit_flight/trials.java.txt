@@ -78,7 +78,9 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			var hit = o.findClosestBiome3d(h -> h.unwrapKey().map(k -> k.location().getPath().equals(b)).orElse(false), z.offset(r.nextInt(2000) - 1000, 40, r.nextInt(2000) - 1000), 4000, 64, 64);
 			if (hit != null) BIOMES.put(b, hit.getFirst());
 		}
-		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); if (a.length > 4) { suitAt = Integer.parseInt(a[4]); built = suitAt - 40; } TODO.add(new ArrayDeque<>(List.of(new Trial(Integer.parseInt(a[1]), "overworld", "course", "course", 2000, "stand", "")))); return; } // course,N,LATE[,open]: N % 3 == 1 is a whole suit
+		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); if (a.length > 4) { suitAt = Integer.parseInt(a[4]); built = suitAt - 40; } if (a.length > 5) shift = Integer.parseInt(a[5]);
+			ArrayDeque<Trial> all = new ArrayDeque<>(); for (int i = 0; i < Math.max(1, shift == 0 ? 1 : count); i++) all.add(new Trial(Integer.parseInt(a[1]) + 3 * i, "overworld", "course", "course", 2000, "stand", "")); TODO.add(all); return; } // course,N,LATE[,open|doors[,SUIT_AT[,SHIFT]]]: N % 3 == 1 is a whole suit; SHIFT: COUNT calls, each with the door clock SHIFT ticks further on
+		if (only.equals("hover")) { ArrayDeque<Trial> all = new ArrayDeque<>(); for (int i = 0; i < count; i++) all.add(new Trial(1 + 3 * i, "nether", "hover", "hover", 53, "stand", "")); TODO.add(all); return; } // the Nether call of the Sentry film (seed 424242), again and again: the first one on cold code
 		System.out.println("[SF] located in " + (System.nanoTime() - t0) / 1_000_000 + " ms: villages " + VILLAGES + " shafts " + SHAFTS + " biomes " + BIOMES);
 		String[] ps = { "surface", "cave", "cave", "tunnel", "door_open", "gap", "window", "door_shut", "cave", "surface", "water", "village", "mineshaft", "sky", "cave", "hole1", "soft", "soft", "soft" };
 		String[] ss = { "surface", "surface", "base", "cave", "surface", "tunnel" };
@@ -108,7 +110,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 
 	// ------------------------------------------------------------------ one trial after another
-	static long late; static int built, suitAt = LongCourse.SUIT;
+	static long late; static int shift, built, suitAt = LongCourse.SUIT;
 	/** The 2,000-block closed course (long_course.java.txt), slice by slice as the land under it is there. */
 	static boolean course(Lane a) {
 		for (int k = 0; k < 12 && built < LongCourse.LENGTH; k++) { BlockPos b = LongCourse.O.offset(built, 0, 0); if (k == 0) for (int i = 0; i < 6; i++) a.hold(b.offset(i * 16, 0, 0), 3); if (!a.ready(b, 2)) return false; LongCourse.slice(a.l, built++, false); }
@@ -118,7 +120,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 
 	static final class Lane {
 		final int id; ArrayDeque<Trial> mine; Trial t; int phase, ticks; FakePlayer p; ServerLevel l; BlockPos pAt, sAt; RandomSource r; String suit; Vec3 vel = Vec3.ZERO; double heading;
-		int overlap, through, lava, maxShut, waitTicks, bumps; boolean waited; long startNs; List<AABB> last = List.of(); String verdict = "", biomeP = "", biomeS = "", note = ""; int broke, needless, unsure; String what = ""; int landedAt = -1; double startDist, flown, flownBefore; int openedAt = -1; String phaseNote = ""; int moved; SuitFlight fl; int bootsAt = -1, groundAt = -1, firstAt = -1; boolean edge, whole;
+		int overlap, through, lava, maxShut, waitTicks, bumps; boolean waited; long startNs; List<AABB> last = List.of(); String verdict = "", biomeP = "", biomeS = "", note = ""; int broke, needless, unsure; String what = ""; int landedAt = -1; double startDist, flown, flownBefore; int openedAt = -1; String phaseNote = ""; int moved; SuitFlight fl; int leftAt = -1, bootsAt = -1, groundAt = -1, firstAt = -1; boolean edge, whole;
 		Lane(int id) { this.id = id; }
 
 		boolean tick(MinecraftServer s) {
@@ -133,15 +135,16 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				if (t.dim.equals("end")) c = r.nextInt(3) == 0 ? new BlockPos(r.nextInt(80) - 40, 64, r.nextInt(80) - 40) : new BlockPos(r.nextInt(3000) + 1100, 64, r.nextInt(3000) + 1100);
 				if (t.dim.equals("nether")) c = new BlockPos(c.getX() / 6, 64, c.getZ() / 6);
 				r = keep; pAt = c; double a = r.nextDouble() * Math.PI * 2; sAt = c.offset((int) (Math.cos(a) * t.dist), 0, (int) (Math.sin(a) * t.dist)); heading = r.nextDouble() * Math.PI * 2;
-				suit = SUITS[r.nextInt(SUITS.length)];
+				if (t.p.equals("hover")) { pAt = new BlockPos(7, 65, -8); sAt = new BlockPos(60, 62, -3); }
+				leftAt = -1; suit = SUITS[r.nextInt(SUITS.length)];
 			}
-			if (t.p.equals("course")) { if (phase == 0 && !course(this)) return true; LongCourse.doors(l, ticks, late); }
+			if (t.p.equals("course")) { if (phase == 0 && !course(this)) return true; int by = shift * (t.n / 3); LongCourse.doors(l, ticks + by, late < 0 ? late : phase == 0 ? Long.MAX_VALUE / 2 : late + by); }
 			ticks++;
 			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report() + missing()))); }
 			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, LAND); }
 			switch (phase) {
 				case 0 -> { if (ready(pAt, 2) && ready(sAt, LAND - 1)) { if (!setup(s)) { end("skip"); } } else if (ticks > 9000 * Math.max(1, LAND / 2)) end("no_land"); }
-				case 1 -> run();
+				case 1 -> { int n = t.n; String w = t.dim + " " + t.p + "<-" + t.s + " d=" + (int) startDist; run(); if (leftAt < 0 && flown > 3) { leftAt = ticks; System.out.println("[SF] LEFT #" + n + " " + w + " after " + ticks + (fl == null ? "" : " " + fl.describe().replaceAll("\\] \\|.*", "]"))); } }
 			}
 			return true;
 		}
@@ -151,7 +154,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 
 		boolean setup(MinecraftServer s) {
 			whole = t.n % 3 == 1;
-			BlockPos a = t.p.equals("course") ? pAt : place(t.p, pAt, true), b = t.s.equals("course") ? sAt : place(t.s, sAt, false);
+			boolean set = t.p.equals("course") || t.p.equals("hover"); BlockPos a = set ? pAt : place(t.p, pAt, true), b = set ? sAt : place(t.s, sAt, false);
 			if (a == null || b == null) { note = a == null ? "no spot for the player: " + t.p : "no spot for the suit: " + t.s; return false; }
 			p = FakePlayer.get(l, new com.mojang.authlib.GameProfile(new UUID(77, id * 1000L + t.n), "sf" + t.n));
 			p.setGameMode(GameType.SURVIVAL); TonyStark.grant(p); com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
@@ -245,7 +248,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks;
 			}
-			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? suitAt > 40 ? 3500 : 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
@@ -271,14 +274,14 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks; }
-			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? suitAt > 40 ? 3500 : 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
 		void watch(SuitFlight f) {
 			if (firstAt < 0 && f.near(9)) firstAt = ticks;
 			List<AABB> now = f.boxes();
-			for (AABB b : now) if (hits(b.deflate(1e-4))) { overlap++; if (overlap == 1) phaseNote = "overlap at " + b.getCenter() + " in " + l.getBlockState(BlockPos.containing(b.getCenter())); }
+			for (AABB b : now) if (hits(b.deflate(1e-4))) { overlap++; if (overlap == 1) { StringBuilder in = new StringBuilder(); for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(b.minX, b.minY - 1, b.minZ), BlockPos.containing(b.maxX, b.maxY, b.maxZ))) if (l.getBlockState(q).getCollisionShape(l, q).move(q.getX(), q.getY(), q.getZ()).toAabbs().stream().anyMatch(k -> k.intersects(b))) in.append(" ").append(l.getBlockState(q).getBlock()).append("@").append(q.toShortString()); phaseNote = "overlap at tick " + ticks + " of " + b + " with" + in; } }
 			for (AABB b : now) if (l.getFluidState(BlockPos.containing(b.getCenter())).is(FluidTags.LAVA)) lava++;
 			if (now.size() == last.size()) for (int i = 0; i < now.size(); i++) { Vec3 a = last.get(i).getCenter(), c = now.get(i).getCenter(); double d = a.distanceTo(c); flown += d / now.size(); if (d > 0.01 && d < 60 && l.isLoaded(BlockPos.containing(a)) && solidBetween(a, c)) { through++; if (through == 1) phaseNote += " through " + a + " -> " + c; } }
 			last = now;

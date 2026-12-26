@@ -895,6 +895,15 @@ public final class HeroPackGuide {
 		return astaChapterIndex() + 1;
 	}
 
+	/** v0.18.11 Doom's Armour (the reward for beating Doctor Doom): right after Ant-Man, last so no index moves. */
+	public static int doomArmourChapterIndex() {
+		return antManChapterIndex() + 1;
+	}
+
+	public static Chapter doomArmourChapter() {
+		return chapters().get(doomArmourChapterIndex());
+	}
+
 	public static Chapter antManChapter() {
 		return chapters().get(antManChapterIndex());
 	}
@@ -3434,6 +3443,8 @@ public final class HeroPackGuide {
 		out.add(AstaGuide.chapter());
 		// v0.18.11: Ant-Man (antManChapterIndex), after Asta so no index moves; filed under Marvel
 		out.add(AntManGuide.chapter());
+		// v0.18.11: Doom's Armour (doomArmourChapterIndex), after Ant-Man so no index moves; filed under Marvel
+		out.add(DoomArmourGuide.chapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3579,6 +3590,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == doomArmourChapterIndex()) {
+			return "projecthero:mask_of_doom"; // v0.18.11
 		}
 		if (chapterIndex == antManChapterIndex()) {
 			return "projecthero:scott_lang_ant_man_suit"; // v0.18.11
@@ -3765,6 +3779,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.falcon", CH_FALCON); // v0.17.1
 		link(marvel, "projecthero.guide.ant_man", antManChapterIndex()); // v0.18.11 (a Secondary power)
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
+		link(marvel, "projecthero.guide.doom_armour", doomArmourChapterIndex()); // v0.18.11
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5
 		link(marvel, "projecthero.guide.adam_warlock", adamWarlockChapterIndex()); // v0.18.2
@@ -4778,7 +4793,9 @@ public final class HeroPackGuide {
 		}
 		if (armourLockedChapter(titleKey)) {
 			// v0.18.2: the transformation armour rule, one line under the page's first line (com.projecthero.mod.armor.TransformArmourLock)
-			lines.add(Math.min(1, lines.size()), Component.translatable("projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));
+			// v0.18.11: the Space Suit is the exception, but not under the two suits that fill the armour slots themselves
+			boolean ownSuit = titleKey.equals("projecthero.guide.green_lantern") || titleKey.equals("projecthero.guide.symbiote");
+			lines.add(Math.min(1, lines.size()), Component.translatable(ownSuit ? "projecthero.guide.armour_lock.own_suit" : "projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));
 		}
 		return new Chapter(Component.translatable(titleKey), lines);
 	}

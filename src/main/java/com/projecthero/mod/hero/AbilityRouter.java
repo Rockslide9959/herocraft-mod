@@ -57,6 +57,10 @@ public final class AbilityRouter {
 			return;
 		}
 		AbilitySlot slot = AbilitySlot.byNumber(slotNumber);
+		// v0.18.11 (user): X at your own standing Mk XII cloaks / uncloaks it, whatever other power has X
+		if (pressed && slot == AbilitySlot.SLOT_3 && com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryKey(player, true)) {
+			return;
+		}
 		// v0.16.7: Erased (Eraser Head) -- no power of any system takes a key press (releases pass so held moves end;
 		// an Iron Man suit and the Punisher's kit are machines, not powers, and keep working)
 		if (PowerSuppression.blocksAbility(player, slot, pressed)) {
@@ -199,6 +203,12 @@ public final class AbilityRouter {
 		// Iron Man takes the slots ahead of any experimental power whenever the player has the Tony
 		// Stark power AND is wearing an Iron Man suit -- so each Mark's ability set is (Tony Stark +
 		// active suit). Server-authoritative: every downstream ability re-checks power + suit + energy.
+		// v0.18.11 (user): without a suit on nothing of his has X, so it is his standing Mk XII's from anywhere near
+		if (pressed && slot == AbilitySlot.SLOT_3 && (ExperimentalPowers.getActive(player) == null
+				|| com.projecthero.mod.ironman.ability.IronManAbilityManager.hasContext(player))
+				&& com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryKey(player, false)) {
+			return;
+		}
 		if (com.projecthero.mod.ironman.ability.IronManAbilityManager.hasContext(player)) {
 			com.projecthero.mod.ironman.ability.IronManAbilityManager.handle(player, slot, pressed);
 			return;
@@ -342,6 +352,10 @@ public final class AbilityRouter {
 			return;
 		}
 		// v0.17.3: Black Panther, on the same terms
+		if (com.projecthero.mod.doomarmour.DoomArmourKeys.hasContext(player)) { // v0.18.11: Doom's Armour
+			com.projecthero.mod.doomarmour.DoomArmourKeys.handle(player, slot, pressed);
+			return;
+		}
 		if (com.projecthero.mod.blackpanther.BlackPantherAbilityManager.hasContext(player)) {
 			com.projecthero.mod.blackpanther.BlackPantherAbilityManager.handle(player, slot, pressed);
 			return;
@@ -533,6 +547,7 @@ public final class AbilityRouter {
 		// v0.16.5: Blue Beetle -- Scarab Energy, the wings, Adaptation clock, the running moves
 		com.projecthero.mod.bluebeetle.BlueBeetle.tick(player);
 		com.projecthero.mod.blackpanther.BlackPanther.tick(player); // v0.17.3
+		com.projecthero.mod.doomarmour.DoomArmour.tick(player); // v0.18.11
 		com.projecthero.mod.undead.Undead.tick(player); // v0.17.3
 		com.projecthero.mod.saiyan.potara.PotaraEarringItem.enforce(player); // v0.18.2: only a Saiyan wears a Potara Earring
 		com.projecthero.mod.saiyan.item.SaiyanOutfitItem.enforce(player); // v0.18.2: only a Saiyan wears the Goku and Vegeta outfits -- checked for everyone

@@ -205,7 +205,8 @@ public final class IronManFlightFxClient {
 			if (player.distanceToSqr(client.player) > 128.0 * 128.0) {
 				continue;
 			}
-			boolean hidden = player.isInvisible(); // v0.16.7 (user): an invisible flier (the Mk V's Active Camo) shows nothing
+			// v0.16.7 (user): an invisible flier (the Mk V's Active Camo) shows nothing; v0.18.11: nor does one with only the armour cloaked
+			boolean hidden = player.isInvisible() || com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player);
 			if (a.evTakeoff && !hidden) {
 				takeoffBurst(level, player, a);
 			}
@@ -243,7 +244,7 @@ public final class IronManFlightFxClient {
 			}
 			palmsLighting(level, player);
 			if (a.evSupersonic) {
-				supersonicBoom(level, player, a);
+				supersonicBoom(level, player, a, hidden);
 			}
 			// v0.17.7 round 4 (user: "remove the particle effects from the repulsor flights"): no thrust puffs, exhaust, contrail,
 			// vapour cone, heat haze, ground dust / water wake or pack puffs any more -- the drawn jets, glows, light trails and
@@ -584,11 +585,14 @@ public final class IronManFlightFxClient {
 		return new Vec3(c.x(), c.y(), c.z());
 	}
 
-	private static void supersonicBoom(ClientLevel level, Player player, IronManFlightPose.Anim a) {
+	private static void supersonicBoom(ClientLevel level, Player player, IronManFlightPose.Anim a, boolean hidden) {
 		Vec3 dir = travel(player, a);
 		Vec3 centre = player.position().add(bodyCentre(player, 1.0f)).add(dir.scale(0.8));
 		level.playLocalSound(centre.x, centre.y, centre.z, SONIC_BOOM, SoundSource.PLAYERS, 1.0f, 1.0f, false);
 		level.playLocalSound(centre.x, centre.y, centre.z, LAND_BOOM, SoundSource.PLAYERS, 0.6f, 0.8f, false);
+		if (hidden) {
+			return; // heard, not seen
+		}
 		SHOCKS.add(new Shock(centre, dir, level.getGameTime(), 5.0f * player.getScale(), 12)); // round 4: the ring only, no cloud burst
 	}
 
@@ -847,7 +851,7 @@ public final class IronManFlightFxClient {
 		for (Player player : level.players()) {
 			IronManFlightPose.Anim a = IronManFlightPose.anim(player);
 			// v0.17.7 (all suits): the Mk I / Mk II air moves draw their thrusters too
-			if (a == null || !(a.flying || a.airMove) || player.isInvisible()
+			if (a == null || !(a.flying || a.airMove) || player.isInvisible() || com.projecthero.mod.client.ironman.SuitShade.covers(player)
 					|| com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player) // v0.17.7 (user) a cloaked Mk V shows no jets
 					|| player.distanceToSqr(cam) > 96.0 * 96.0) {
 				continue;
@@ -1004,7 +1008,7 @@ public final class IronManFlightFxClient {
 	}
 
 	/** v0.16.7 (user): a soft round glow -- bright in the middle, fading to nothing at {@code radius} (a fan of quads). */
-	private static void glow(VertexConsumer vc, PoseStack.Pose pose, Vec3 c, Vector3f left, Vector3f up, float radius, int rgb, float alpha) {
+	public static void glow(VertexConsumer vc, PoseStack.Pose pose, Vec3 c, Vector3f left, Vector3f up, float radius, int rgb, float alpha) {
 		Matrix4f m = pose.pose();
 		int r = (rgb >> 16) & 0xFF;
 		int g = (rgb >> 8) & 0xFF;
