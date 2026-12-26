@@ -326,6 +326,8 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 		});
 		Runnable unit = () -> server(mc, Mk12NanoFilm::ready);
 		take(mc, "up_front", "Mk XII nanotech suit-up", 120, () -> { third(mc, 28, 3.6, 1.45, 1.0); unit.run(); }, up);
+		take(mc, "up_pixels", "", 106, () -> { third(mc, 26, 2.45, 1.25, .78); unit.run(); }, up);
+		take(mc, "up_pixels_back", "", 106, () -> { third(mc, 206, 2.45, 1.35, .78); unit.run(); }, up);
 		take(mc, "up_back", "From behind", 112, () -> { third(mc, 205, 3.6, 1.6, 1.0); unit.run(); }, up);
 		take(mc, "up_close", "Close up", 112, () -> { third(mc, 24, 1.9, 1.6, 1.4); unit.run(); }, up);
 		take(mc, "up_first", "First person", 112, () -> { first(mc, 8); unit.run(); }, up);
