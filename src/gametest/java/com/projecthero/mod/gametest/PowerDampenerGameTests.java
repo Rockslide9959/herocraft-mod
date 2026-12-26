@@ -164,6 +164,11 @@ public class PowerDampenerGameTests implements FabricGameTest {
 		List<String> wrong = new ArrayList<>();
 		helper.runAfterDelay(8, () -> {
 			all.forEach((k, p) -> {
+				for (var e : List.copyOf(p.getActiveEffects())) { // the short burst of being given a power (Spider-Man's), a potion to the dampener
+					if (e.isVisible() && !e.isInfiniteDuration()) {
+						p.removeEffect(e.getEffect());
+					}
+				}
 				before.put(k, numbers(p));
 				if (holds(k, p)) {
 					held.add(k);
@@ -566,7 +571,9 @@ public class PowerDampenerGameTests implements FabricGameTest {
 		helper.runAfterDelay((taps + 38) * 4L > 390 ? 388 : (taps + 38) * 4L, () -> {
 			helper.assertTrue(Cuffs.worn(p) == null, "broke free");
 			p.setHealth(1f);
-			helper.assertTrue("projecthero.cuffs.fresh".equals(Cuffs.refusal(by, p)) || Cuffs.refusal(by, p) == null, "a moment's peace");
+			p.server.setPvpAllowed(true);
+			String no = Cuffs.refusal(by, p);
+			helper.assertTrue(no == null || "projecthero.cuffs.fresh".equals(no), "a moment's peace, not " + no);
 			leave(helper, by, p, slow, gone);
 			helper.succeed();
 		});
