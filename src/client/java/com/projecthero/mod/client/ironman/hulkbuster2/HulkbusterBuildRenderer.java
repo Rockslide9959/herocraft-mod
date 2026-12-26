@@ -245,11 +245,14 @@ public final class HulkbusterBuildRenderer {
 		if (!covered(inner, 1)) {
 			part(m.leftSleeve, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
 		}
-		part(m.rightLeg, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
+		// the suits' inner leg plates sit just inside a player's leg: under one, the legs are a touch narrower, clear of both sides
+		boolean plated = covered(inner, 2) && covered(inner, 3);
+		float apart = plated ? 2f : 1.9f, wide = plated ? 0.95f : 1f;
+		part(m.rightLeg, -apart, 12f, wide, f.pilot, 15, pose, vc, light, overlay);
 		if (!covered(inner, 2)) {
 			part(m.rightPants, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
 		}
-		part(m.leftLeg, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
+		part(m.leftLeg, apart, 12f, wide, f.pilot, 18, pose, vc, light, overlay);
 		if (!covered(inner, 2)) {
 			part(m.leftPants, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
 		}
@@ -308,11 +311,16 @@ public final class HulkbusterBuildRenderer {
 	}
 
 	private static void part(ModelPart part, float x, float y, float[] channels, int at, PoseStack pose, VertexConsumer vc, int light, int overlay) {
+		part(part, x, y, 1f, channels, at, pose, vc, light, overlay);
+	}
+
+	private static void part(ModelPart part, float x, float y, float wide, float[] channels, int at, PoseStack pose, VertexConsumer vc, int light, int overlay) {
 		var was = part.storePose();
 		boolean visible = part.visible, skip = part.skipDraw;
 		part.setPos(x, y, 0f);
 		part.setRotation(at < 0 ? 0f : channels[at] * Mth.DEG_TO_RAD, at < 0 ? 0f : channels[at + 1] * Mth.DEG_TO_RAD, at < 0 ? 0f : channels[at + 2] * Mth.DEG_TO_RAD);
-		part.xScale = part.yScale = part.zScale = 1f;
+		part.xScale = wide;
+		part.yScale = part.zScale = 1f;
 		part.visible = true;
 		part.skipDraw = false;
 		part.render(pose, vc, light, overlay);
