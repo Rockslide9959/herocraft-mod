@@ -48,6 +48,7 @@ public final class NanoPerf implements ClientModInitializer {
 	private static int n, ticks, waits, at0;
 	private static long worldFrom, worldEnd, lastHud, lastAlloc;
 	private static boolean made, taking;
+	private static long gcFrom;
 	/** Read by the mixin: is the HUD being drawn, does its next growth over this many bytes fail? */
 	public static boolean hud;
 	public static int refuseOver = -1;
@@ -113,7 +114,17 @@ public final class NanoPerf implements ClientModInitializer {
 		wd.start();
 	}
 
+	/** Milliseconds the garbage collector has worked so far. */
+	private static long gc() {
+		long ms = 0;
+		for (var b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+			ms += Math.max(0, b.getCollectionTime());
+		}
+		return ms;
+	}
+
 	private static void start() {
+		gcFrom = gc();
 		n = 0;
 		taking = true;
 		bigWorld = bigHud = grownWorld = grownHud = 0;
@@ -136,6 +147,15 @@ public final class NanoPerf implements ClientModInitializer {
 		Arrays.sort(a);
 		s.append(String.format(Locale.ROOT, " | alloc med %d KB", a[n / 2] / 1024));
 		s.append(String.format(Locale.ROOT, " | biggest buffer world %d KB (%d growths) hud %d KB (%d)", bigWorld / 1024, grownWorld, bigHud / 1024, grownHud));
+		s.append(" | slow frames (at s: world/hud ms)");
+		long sum = 0;
+		for (int i = 0; i < n; i++) {
+			sum += F[0][i];
+			if (F[0][i] > 35_000_000L) {
+				s.append(String.format(Locale.ROOT, " %.2f: %.0f/%.0f,", sum / 1e9, F[1][i] / 1e6, F[2][i] / 1e6));
+			}
+		}
+		s.append(" | gc ").append(gc() - gcFrom).append(" ms");
 		say(s.toString());
 	}
 

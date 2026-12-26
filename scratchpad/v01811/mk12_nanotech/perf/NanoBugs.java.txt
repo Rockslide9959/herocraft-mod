@@ -55,7 +55,7 @@ final class NanoBugs {
 			var f = Class.forName("com.projecthero.mod.client.ironman.nano.NanoView").getDeclaredField("BODIES");
 			f.setAccessible(true);
 			int pictures = 0;
-			var g = net.minecraft.client.renderer.texture.TextureManager.class.getDeclaredField("byPath");
+			var g = java.util.Arrays.stream(net.minecraft.client.renderer.texture.TextureManager.class.getDeclaredFields()).filter(x -> x.getType() == Map.class).findFirst().orElseThrow(); // its name differs in the finished jar
 			g.setAccessible(true);
 			for (Object id : ((Map<?, ?>) g.get(mc.getTextureManager())).keySet()) {
 				if (id.toString().startsWith("projecthero:nano/")) {
