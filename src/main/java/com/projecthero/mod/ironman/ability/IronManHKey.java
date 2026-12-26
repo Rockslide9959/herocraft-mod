@@ -42,6 +42,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Mk VII-IX, Era III, Hulkbuster V2</td><td>helmet open / closed</td><td>0.5 s: step out, Sentry Mode</td><td>0.5 s: suit into the inventory</td></tr>
  *   <tr><td>Hulkbuster I</td><td>helmet</td><td>0.9 s: climb out</td><td>suit into the inventory</td></tr>
  *   <tr><td>Mk VI</td><td>helmet</td><td>0.5 s: Suitcase / Sentry Mode choice</td><td>suit into the inventory</td></tr>
+ *   <tr><td>Mk XII</td><td>helmet</td><td>0.5 s: Sentry Mode / Cloak choice</td><td>suit into the inventory</td></tr>
  *   <tr><td>Mk V</td><td>helmet</td><td>0.5 s: Suitcase / Cloak choice</td><td>the same</td></tr>
  *   <tr><td>Mk III</td><td>helmet</td><td>1.5 s: folds into its case</td><td>the same</td></tr>
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
@@ -62,6 +63,14 @@ public final class IronManHKey {
 	public static final int HOLD_TICKS = SentryShiftC.HOLD_TICKS;
 	/** How often "H has something to call" is worked out again for the client. */
 	private static final int READY_EVERY = 5;
+
+	private static final String WRAITH = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT;
+
+	/** v0.18.11: the Mk XII's choice, Sentry Mode (its Cloak goes to {@link EraOneMk5Cloak#choose}). */
+	public static boolean chooseSentry(ServerPlayer p) {
+		return p.isAlive() && WRAITH.equals(IronManArmor.wornSuitId(p)) && !IronManSuitUpManager.inTransition(p)
+				&& com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p) != null;
+	}
 
 	private static final class Press {
 		final long at;
@@ -111,9 +120,9 @@ public final class IronManHKey {
 
 	// ------------------------------------------------------------------ shared with the client
 
-	/** Does holding H on this suit open a two-option choice (Mk V, Mk VI)? The client runs it and sends the pick. */
+	/** Does holding H on this suit open a choice (Mk V, Mk VI, Mk XII)? The client runs it and sends the pick. */
 	public static boolean picks(String suitId, boolean sneak) {
-		return EraOneMk5Cloak.ownsShiftC(suitId) || !sneak && EraTwoMk6Moves.ownsShiftC(suitId);
+		return EraOneMk5Cloak.ownsShiftC(suitId) || !sneak && (EraTwoMk6Moves.ownsShiftC(suitId) || WRAITH.equals(suitId));
 	}
 
 	/** Does Sneak + hold H put this suit into the inventory (every suit but Era I's; mixed pieces, null, too)? */
@@ -124,7 +133,7 @@ public final class IronManHKey {
 	/** The lang key of the suit's one-line H summary ("helmet / hold: Sentry Mode"): the Alt list, the workbench and the compare page. */
 	public static String moveKey(String suitId) {
 		return "hud.projecthero.ironman.h.move." + (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) ? "mk4"
-				: HulkbusterParts.SUIT_ID.equals(suitId) ? "climb" : EraOneMk5Cloak.ownsShiftC(suitId) ? "mk5"
+				: HulkbusterParts.SUIT_ID.equals(suitId) ? "climb" : EraOneMk5Cloak.ownsShiftC(suitId) ? "mk5" : WRAITH.equals(suitId) ? "mk12"
 				: EraTwoMk6Moves.ownsShiftC(suitId) ? "mk6" : com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId) ? "fold"
 				: IronManEraOne.isEraOne(suitId) ? "eject" : "sentry");
 	}

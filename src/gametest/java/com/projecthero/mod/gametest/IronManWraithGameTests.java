@@ -12,8 +12,12 @@ import static com.projecthero.mod.gametest.EraThreeTestKit.tony;
 import static com.projecthero.mod.gametest.EraThreeTestKit.wear;
 
 import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicState;
+import com.projecthero.mod.ironman.ability.IronManHKey;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeMarks;
 import com.projecthero.mod.ironman.ability.era1.EraThreeWraith;
@@ -166,6 +170,102 @@ public class IronManWraithGameTests implements FabricGameTest {
 		h.assertTrue(IronManComicState.outgoingMultiplier(p, m) >= 1f, "owner's own multipliers still there");
 		s.discard();
 		wear(p, SUIT);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void holdHCloaksJustTheArmour(GameTestHelper h) {
+		ServerPlayer p = suited(h, SUIT);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK) && EraOneMk5Cloak.cloaked(p), "the Mk V's cloak on the Mk XII");
+		h.assertFalse(p.isInvisible() || EraThreeWraith.cloakHidden(p), "he himself is still seen");
+		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "and the suit is still on");
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.SUITCASE), "it has no suitcase");
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.assertTrue(EraThreeWraith.cloakHidden(p) && !EraOneMk5Cloak.cloaked(p), "Full Cloak takes over");
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK) && !EraThreeWraith.cloakHidden(p), "and back: one at a time");
+		h.assertFalse(p.isInvisible() || p.hasEffect(MobEffects.INVISIBILITY), "seen again");
+		EraOneMk5Cloak.damagedForTests(p, 20f);
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "20 damage breaks it");
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "and it has to recharge");
+		h.assertTrue(TonyStark.abilityCooldownRemaining(p, SUIT, EraOneMk5Cloak.CLOAK_ID) > 0
+				&& TonyStark.abilityReady(p, "mark_v", EraOneMk5Cloak.CLOAK_ID), "its own cooldown, not the Mk V's");
+		h.assertTrue(IronManHKey.chooseSentry(p), "the other choice: Sentry Mode");
+		h.getLevel().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(6), s -> p.getUUID().equals(s.ownerId())).forEach(IronManSentryEntity::discard);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisOwnReactorShowsWithJustTheArmourCloaked(GameTestHelper h) {
+		for (String suit : new String[] { "mark_v", SUIT }) {
+			ServerPlayer p = suited(h, suit);
+			h.assertFalse(EraOneMk5Cloak.ownReactorShows(p), suit + ": under the chest plate");
+			h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK) && EraOneMk5Cloak.ownReactorShows(p), suit + " cloaked: his own reactor shows");
+			p.setInvisible(true);
+			h.assertFalse(EraOneMk5Cloak.ownReactorShows(p), suit + ": nothing on somebody invisible");
+			p.setInvisible(false);
+			EraOneMk5Cloak.choose(p, EraOneMk5Cloak.DECLOAK);
+			h.assertFalse(EraOneMk5Cloak.ownReactorShows(p), suit + ": and gone again with the armour back");
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void xSwitchesTheStandingSuitsCloak(GameTestHelper h) {
+		ServerPlayer p = suited(h, SUIT);
+		IronManSentryEntity s = park(h, p);
+		s.idleTicksForTests(2);
+		h.assertTrue(s.isInvisible() && s.cloakOn(), "it starts cloaked");
+		tap(p, AbilitySlot.SLOT_3, false);
+		h.assertFalse(s.isInvisible() || s.cloakOn(), "X: uncloaked");
+		s.idleTicksForTests(5);
+		h.assertFalse(s.isInvisible(), "and it stays so");
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.assertFalse(s.cloakOn(), "not Sneak + X");
+		tap(p, AbilitySlot.SLOT_3, false);
+		h.assertTrue(s.isInvisible(), "X again: cloaked");
+		var tag = s.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+		h.assertFalse(tag.getBoolean("Uncloaked"), "saved as cloaked");
+		ServerPlayer other = tony(h);
+		other.moveTo(p.getX(), p.getY(), p.getZ());
+		tap(other, AbilitySlot.SLOT_3, false);
+		h.assertTrue(s.isInvisible(), "nobody else's X");
+		s.setEnergy(0f);
+		s.idleTicksForTests(2);
+		tap(p, AbilitySlot.SLOT_3, false);
+		h.assertTrue(!s.isInvisible() && s.cloakOn(), "without power X changes nothing");
+		s.discard();
+		leave(h, other);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theCloakedSuitHidesWhoStandsBehindIt(GameTestHelper h) {
+		ServerPlayer p = suited(h, SUIT);
+		IronManSentryEntity s = park(h, p);
+		s.idleTicksForTests(2);
+		Vec3 at = s.position(), eye = at.add(0, 1.62, 5);
+		p.moveTo(at.x, at.y, at.z - 1.5);
+		h.assertTrue(EraThreeWraith.shades(s, eye, p), "straight behind it");
+		h.assertFalse(EraThreeWraith.shades(s, at.add(5, 1.62, -1.5), p), "not from the side");
+		h.assertFalse(EraThreeWraith.shades(s, at.add(0, 1.62, -6), p), "not from behind him");
+		Mob m = mob(h, at.add(0, 0, 4));
+		m.setTarget(p);
+		h.assertTrue(m.getTarget() == null, "a mob in front doesn't notice him");
+		p.moveTo(at.x + 1.5, at.y, at.z - 1.5);
+		h.assertFalse(EraThreeWraith.shades(s, eye, p), "a step to the side and he shows");
+		m.setTarget(p);
+		h.assertTrue(m.getTarget() == p, "and it goes for him");
+		p.moveTo(at.x, at.y, at.z - 1.5);
+		m.setTarget(p);
+		h.assertTrue(m.getTarget() == p, "one already after him doesn't forget him");
+		m.setTarget(null);
+		s.toggleCloak(p);
+		h.assertFalse(EraThreeWraith.shades(s, eye, p), "uncloaked it is only a suit");
+		s.discard();
 		leave(h, p);
 		h.succeed();
 	}

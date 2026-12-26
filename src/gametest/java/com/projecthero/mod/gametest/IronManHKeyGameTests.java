@@ -122,6 +122,7 @@ public class IronManHKeyGameTests implements FabricGameTest {
 		h.assertTrue(IronManHKey.holdTicks("mark_1", false) == 60 && IronManHKey.holdTicks("mark_4", true) == 60, "the eject: 3 s, sneaking or not");
 		h.assertTrue(IronManHKey.picks("mark_v", false) && IronManHKey.picks("mark_v", true) && IronManHKey.picks("mark_2", false)
 				&& !IronManHKey.picks("mark_2", true) && !IronManHKey.picks("mark_6", false), "the two choices");
+		h.assertTrue(IronManHKey.picks("mark_12", false) && !IronManHKey.picks("mark_12", true), "the Mk XII's: Sentry Mode or Cloak");
 		for (String suit : new String[] { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v" }) {
 			h.assertFalse(IronManHKey.storesOnSneak(suit), suit + ": only a Gantry takes it off");
 		}
