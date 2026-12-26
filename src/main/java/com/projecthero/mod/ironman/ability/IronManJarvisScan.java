@@ -164,7 +164,7 @@ public final class IronManJarvisScan {
 		}
 		for (ServerPlayer p : r.players()) {
 			lines.add(line("player", p.getDisplayName(),
-					com.projecthero.mod.squad.HeroIdentity.render(com.projecthero.mod.squad.HeroIdentity.describe(p)),
+					com.projecthero.mod.squad.HeroIdentity.render(com.projecthero.mod.squad.HeroIdentity.shown(p)),
 					hp(p), dist(player, p), dir(player, p)).withStyle(ChatFormatting.YELLOW));
 		}
 		for (String s : r.structures()) {

@@ -154,7 +154,9 @@ public final class IronManSuitUpSounds {
 
 	/** At an entity, heard by everyone nearby. */
 	public static void play(Entity at, SoundEvent event, float volume, float pitch) {
-		playAt(at.level(), at.getX(), at.getY() + at.getBbHeight() * 0.6, at.getZ(), event, volume, pitch);
+		if (!SuitCloak.whisperInner(at, event, volume, pitch)) { // v0.18.11: a cloaked helmet opens unheard
+			playAt(at.level(), at.getX(), at.getY() + at.getBbHeight() * 0.6, at.getZ(), event, volume, pitch);
+		}
 	}
 
 	/** On a body: {@code up} blocks over the feet and {@code right} blocks to the right, so a piece is heard where it goes on. */

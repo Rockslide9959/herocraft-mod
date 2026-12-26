@@ -1,6 +1,9 @@
 package com.projecthero.mod.armor;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import net.minecraft.world.item.ItemStack;
 
@@ -12,8 +15,13 @@ import net.minecraft.world.item.ItemStack;
  * Omnitrix aliens, Moon Knight, the Black Panther suit, the Titan Shifter's Titan, the Great Ape, the Hulk, Ghost Rider, Blue Beetle,
  * All Might's Power Form, Beast Boy's animals and the Power Armour. Suits that ARE armour items (their own pieces stay on).
  *
- * <p>Out: suits that are armour items worn as armour (Iron Man, Thor's Armour, the Flash Suit, the Goku / Vegeta outfits, the Captain
- * America suit, Quirk costumes) and powers without a transformation (Super Saiyan forms are a power-up, not a costume).
+ * <p>v0.18.11 (user, about the Sentry: "Every power that transforms and wears armour shouldnt be able to put armour on"), also in: the
+ * Sentry's suit of light and the Void, Cyborg and Vision (unless their hologram is up), Asta's Devil Union, Raven during Trigon's
+ * Wrath, Dark Shadow's Black Ankh, and the suits a power itself puts on in the armour slots: Thor's Armour, the Flash Suit out of
+ * its ring, the Ant-Man suit and a full Iron Man suit on Tony Stark.
+ *
+ * <p>Out: {@link #NOT_LOCKED}, each with its reason. A new power has to be put in {@link #LOCKED_BY} or there: a gametest goes over
+ * every hero in {@code HeroTiers} and {@code HeroNames} and fails for one that is in neither.
  */
 public final class TransformArmourLockSources {
 	/** Guidebook chapter title keys that get the armour line (the Miraculous heroes' pages are added by Kwami in HeroPackGuide). */
@@ -22,7 +30,71 @@ public final class TransformArmourLockSources {
 			"projecthero.guide.shazam", "projecthero.guide.green_lantern", "projecthero.guide.symbiote", "projecthero.guide.omnitrix",
 			"projecthero.guide.moon_knight", "projecthero.guide.black_panther", "projecthero.guide.titan_shifter", "projecthero.guide.saiyan",
 			"projecthero.guide.hulk", "projecthero.guide.ghost_rider", "projecthero.guide.blue_beetle", "projecthero.guide.all_might",
-			"projecthero.guide.beast_boy", "projecthero.guide.power_armour");
+			"projecthero.guide.beast_boy", "projecthero.guide.power_armour", "projecthero.guide.sentry");
+
+	/** v0.18.11: pages with a line of their own (locked in one form only, or a suit that is itself worn in the slots): page -> lang key. */
+	private static final Map<String, String> GUIDE_LINES = Map.ofEntries(
+			Map.entry("projecthero.guide.green_lantern", "projecthero.guide.armour_lock.own_suit"),
+			Map.entry("projecthero.guide.symbiote", "projecthero.guide.armour_lock.own_suit"),
+			Map.entry("projecthero.guide.cyborg", "projecthero.guide.armour_lock.hologram"),
+			Map.entry("projecthero.guide.vision", "projecthero.guide.armour_lock.hologram"),
+			Map.entry("projecthero.guide.asta", "projecthero.guide.armour_lock.devil_union"),
+			Map.entry("projecthero.guide.raven", "projecthero.guide.armour_lock.wrath"),
+			Map.entry("projecthero.guide.quirk.dark_shadow", "projecthero.guide.armour_lock.black_ankh"),
+			Map.entry("projecthero.guide.thor", "projecthero.guide.armour_lock.worn_suit"),
+			Map.entry("projecthero.guide.speed_force_speedster", "projecthero.guide.armour_lock.flash"),
+			Map.entry("projecthero.guide.ant_man", "projecthero.guide.armour_lock.worn_suit"),
+			Map.entry("projecthero.guide.iron_man", "projecthero.guide.armour_lock.iron_man"));
+
+	/** The armour line of the Guidebook page {@code page}, or null if the page's power takes no armour off. */
+	public static String guideLine(String page) {
+		String own = GUIDE_LINES.get(page);
+		return own != null ? own : GUIDE_PAGES.contains(page) ? "projecthero.guide.armour_lock" : null;
+	}
+
+	/** Every hero the rule covers, by its key in {@code HeroTiers.HERO_KEYS} and its id in {@code HeroNames}: hero -> source id. */
+	public static final Map<String, String> LOCKED_BY = lockedBy();
+	/** Every hero the rule leaves alone (the same keys), and why. */
+	public static final Map<String, String> NOT_LOCKED = notLocked();
+
+	private static Map<String, String> lockedBy() {
+		Map<String, String> m = new HashMap<>();
+		for (String same : new String[] { "nova", "doctor_fate", "max_steel", "shazam", "green_lantern", "omnitrix", "moon_knight", "doctor_doom",
+				"black_panther", "titan_shifter", "hulk", "ghost_rider", "blue_beetle", "all_might", "beast_boy", "arthur", "sentry", "the_void",
+				"cyborg", "vision", "asta", "raven", "thor", "flash", "ant_man", "iron_man" }) {
+			m.put(same, same);
+		}
+		for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {
+			m.put(k.heroKey, "miraculous");
+		}
+		for (String ranger : new String[] { "ranger", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" }) {
+			m.put(ranger, "dino_charge");
+		}
+		m.put("titan", "titan_shifter");
+		m.put("venom", "symbiote");
+		m.put("agent_venom", "symbiote");
+		m.put("saiyan", "great_ape"); // only the ape: a Super Saiyan form is a power-up without a costume
+		m.put("speed_force_speedster", "flash");
+		m.put("quirk_dark_shadow", "dark_shadow");
+		return Map.copyOf(m);
+	}
+
+	private static Map<String, String> notLocked() {
+		Map<String, String> m = new HashMap<>();
+		String crafted = "its suit is crafted armour put on by hand, the power itself puts nothing on";
+		for (String k : new String[] { "spider_man", "punisher", "wolverine", "super_soldier", "captain_america", "kryptonian", "superman",
+				"falcon", "gambit", "rogue", "adam_warlock", "undead", "spin", "gyro", "quirk", "quirk_hellflame", "quirk_overhaul",
+				"quirk_engine", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity" }) {
+			m.put(k, crafted);
+		}
+		m.put("silver_surfer", "has its own older rule: the silver body never wears armour (SilverSurfer.stripArmour)");
+		m.put("starfire", "Radiance is a glow, a power-up without a costume");
+		m.put("luffy", "the gears colour his own body, a power-up without a costume");
+		for (String k : new String[] { "stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom" }) {
+			m.put(k, "a Stand stands beside the player, the player's own body doesn't change");
+		}
+		return Map.copyOf(m);
+	}
 
 	private TransformArmourLockSources() {
 	}
@@ -66,5 +138,35 @@ public final class TransformArmourLockSources {
 		// armour"): the Rangers have been their own power since the rework (no longer Miraculous::transformed), so they need their own
 		// entry. Morphed covers riding a Zord and the Megazord (both need the morph). The suit is a render layer, not armour items.
 		TransformArmourLock.register("dino_charge", com.projecthero.mod.dinocharge.Rangers::transformed);
+
+		// ---- v0.18.11 (user: "Every power that transforms and wears armour shouldnt be able to put armour on")
+		Predicate<ItemStack> oldSentrySuit = s -> is(s, com.projecthero.mod.sentry.item.SentrySuitItem.class); // the wearable one from before H
+		TransformArmourLock.register("the_void", com.projecthero.mod.sentry.Sentry::voidForm, oldSentrySuit);
+		TransformArmourLock.register("sentry", com.projecthero.mod.sentry.SentrySuit::shown, oldSentrySuit);
+		// always in their own body, except while the hologram (H / V) shows the player's old self: armour goes on again then
+		TransformArmourLock.register("cyborg", p -> com.projecthero.mod.cyborg.Cyborg.hasPower(p) && !com.projecthero.mod.cyborg.Cyborg.hologram(p));
+		TransformArmourLock.register("vision", p -> com.projecthero.mod.vision.Vision.hasPower(p) && !com.projecthero.mod.vision.Vision.hologram(p));
+		// only Devil Union's black armour: the Black Forms grow a wing and an arm on the player's own look
+		TransformArmourLock.register("asta", p -> com.projecthero.mod.asta.Asta.hasPower(p)
+				&& com.projecthero.mod.asta.Asta.form(p) == com.projecthero.mod.asta.AstaForm.DEVIL_UNION);
+		TransformArmourLock.register("raven", com.projecthero.mod.raven.Raven::inWrath);
+		TransformArmourLock.register("dark_shadow", p -> com.projecthero.mod.quirk.darkshadow.DarkShadow.is(p)
+				&& com.projecthero.mod.quirk.darkshadow.DarkShadow.ankh(p));
+		// suits made of real armour stacks, last: a whole other body above comes first. Their own pieces stay, nothing goes on instead of them.
+		TransformArmourLock.register("thor", com.projecthero.mod.thorarmor.ThorArmor::isWearing, com.projecthero.mod.thorarmor.ThorArmor::isPiece);
+		// out of the ring (it stays on the finger, empty); pieces put on by hand without the ring are ordinary armour
+		TransformArmourLock.register("flash", p -> com.projecthero.mod.flash.FlashSuit.wearsAny(p) && !com.projecthero.mod.flash.FlashRing.worn(p).isEmpty()
+				&& com.projecthero.mod.flash.item.FlashRingItem.pieces(com.projecthero.mod.flash.FlashRing.worn(p)) == 0,
+				com.projecthero.mod.flash.FlashSuit::isSuit);
+		// a full set only (that is what switches the kit on): putting the pieces on one at a time is never in the way
+		TransformArmourLock.register("ant_man", p -> com.projecthero.mod.antman.AntManItems.suitWorn(p) != com.projecthero.mod.antman.data.AntManState.SUIT_NONE,
+				s -> is(s, com.projecthero.mod.antman.item.AntManSuitItem.class));
+		TransformArmourLock.register("iron_man", TransformArmourLockSources::fullIronManSuit, com.projecthero.mod.ironman.IronManArmor::isIronMan);
+	}
+
+	/** Tony Stark in a whole suit: suits going on or coming off part by part are never touched. */
+	private static boolean fullIronManSuit(net.minecraft.world.entity.player.Player p) {
+		String suit = com.projecthero.mod.ironman.IronManArmor.wornSuitId(p);
+		return suit != null && com.projecthero.mod.ironman.TonyStark.hasPower(p) && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, suit);
 	}
 }

@@ -203,8 +203,8 @@ public final class EraOneMk5Cloak {
 			return;
 		}
 		p.setAttached(ModAttachments.IRON_MAN_MK5_CLOAK_TAKEN, total);
-		// a hit ripples the cloak for a moment
-		((ServerLevel) p.level()).sendParticles(SHIMMER, p.getX(), p.getY() + 1.0, p.getZ(), 6, 0.25, 0.5, 0.25, 0.0);
+		// a hit ripples the cloak for a moment: only the wearer sees it (v0.18.11: it told everybody there was a suit)
+		((ServerLevel) p.level()).sendParticles(p, SHIMMER, false, p.getX(), p.getY() + 1.0, p.getZ(), 6, 0.25, 0.5, 0.25, 0.0);
 	}
 
 	/** The cloak going up ({@code on}) or failing / dropping: a shimmer down the body for every viewer, and a soft sound. */

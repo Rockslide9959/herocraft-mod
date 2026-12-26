@@ -95,9 +95,11 @@ public final class IronManCenturionBlades {
 	private static void extend(ServerPlayer p, boolean announce) {
 		p.setAttached(ModAttachments.IRON_MAN_BLADES, true);
 		IronManComicFx.pose(p, IronManAbilityFx.COMIC_BLADE_DEPLOY, DEPLOY_TICKS);
-		IronManSounds.move(p, IronManSounds.BLADE_EXTEND, 1.0f, 1.1f);
 		snikt(p, 1.35f);
-		IronManSounds.play(p, IronManSounds.BLADE_RING, 0.8f, 1.15f);
+		if (!com.projecthero.mod.ironman.SuitCloak.whisper(p, IronManSounds.BLADE_EXTEND, 1.0f, 1.1f)) {
+			IronManSounds.move(p, IronManSounds.BLADE_EXTEND, 1.0f, 1.1f);
+			IronManSounds.play(p, IronManSounds.BLADE_RING, 0.8f, 1.15f);
+		}
 		ServerLevel level = IronManComicFx.level(p);
 		boolean seen = !p.isInvisible() && !com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(p); // v0.18.11: no sparks off cloaked arms
 		for (int side = 0; seen && side < 2; side++) {
@@ -112,6 +114,9 @@ public final class IronManCenturionBlades {
 
 	/** v0.16.7 (user): the claw-style "snikt" of a blade sliding out of / back into its housing (metal on metal). */
 	private static void snikt(ServerPlayer p, float pitch) {
+		if (com.projecthero.mod.ironman.SuitCloak.whisper(p, SoundEvents.CHAIN_BREAK, 0.8f, pitch)) {
+			return; // v0.18.11: cloaked
+		}
 		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_BREAK, net.minecraft.sounds.SoundSource.PLAYERS,
 				0.8f, pitch);
 		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE,

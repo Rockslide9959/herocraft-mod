@@ -9,7 +9,7 @@ import com.projecthero.mod.client.fpbody.FirstPersonBody;
 import com.projecthero.mod.client.ironman.IronManBattleDamage;
 import com.projecthero.mod.client.ironman.IronManMk5CloakClient;
 import com.projecthero.mod.client.ironman.IronManSkinSuits;
-import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
+import com.projecthero.mod.ironman.SuitCloak;
 import com.projecthero.mod.ironman.nano.NanoClip;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -121,7 +121,7 @@ public final class NanoView {
 	/** Does the unit sit where Tony's own reactor would show? */
 	public static boolean unitShows(Player p) {
 		NanoClip c = NanoClip.of(p);
-		return (c.unit() || c.active()) && !EraOneMk5Cloak.cloaked(p)
+		return (c.unit() || c.active()) && !SuitCloak.hides(p)
 				&& (c.active() || !(p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof SuperheroArmorItem));
 	}
 
@@ -153,7 +153,7 @@ public final class NanoView {
 			}
 			if (now > was[1]) {
 				NanoSounds.load();
-				if (!p.isInvisible() && now < c.end() + 1f) {
+				if (!p.isInvisible() && now < c.end() + 1f && (p == mc.player || !SuitCloak.hides(p))) { // a cloaked suit gives nothing away to others
 					NanoSounds.play(p, c, was[1], now);
 					if (c.up() && was[1] < NanoRig.CLOAK0 && now >= NanoRig.CLOAK0) {
 						IronManMk5CloakClient.ripple(p); // the suit tries its cloak once
