@@ -41,8 +41,8 @@ public class KungFuFoeRenderer<T extends KungFuFoe> extends LivingEntityRenderer
 	@Override
 	public void render(T m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 		double now = ShangClock.now();
-		if (m.animSeen < 0 || m.animSeenId != m.animKey()) {
-			m.animSeen = m.animSeen < 0 ? now - 1000 : now;
+		if (m.animSeen < -1e6 || m.animSeenId != m.animKey()) {
+			m.animSeen = m.animSeen < -1e6 ? now - 1000 : now; // (what he did before we saw him is over)
 			m.animSeenId = m.animKey();
 		}
 		JointedLimbs.begin();
