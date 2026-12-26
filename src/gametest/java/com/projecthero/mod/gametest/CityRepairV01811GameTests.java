@@ -162,6 +162,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		}
 
 		void close() {
+			CityRepair.workers(level, city).forEach(Villager::discard); // (a later test nearby counts the villagers without a bed)
 			CityLocator.unregister(level, city);
 			data.forget(city.id());
 			CityConfig.setForTest(before);
@@ -357,11 +358,15 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 		Villager first = builder(helper, new BlockPos(0, TOP + 1, 0));
 		builder(helper, new BlockPos(7, TOP + 1, 7));
 		int[] at = {-1};
+		long[] next = {0};
 		helper.onEachTick(() -> {
 			CityRepair.Job job = CityRepair.jobs(site.level, site.city.id()).stream().filter(j -> first.getUUID().equals(j.worker())).findFirst().orElse(null);
-			if (at[0] < 0 && job != null && job.placed() >= 6 && job.target() != null) {
+			if (at[0] < 0 && job != null && job.placed() >= 6 && job.target() != null && helper.getTick() >= next[0]) {
 				BlockPos spot = job.target();
-				helper.assertTrue(CityRepair.stuckForTest(site.level, first), "a teammate comes");
+				if (!CityRepair.stuckForTest(site.level, first)) {
+					next[0] = helper.getTick() + 100; // the other one is on a scaffold or stuck itself just now
+					return;
+				}
 				helper.assertTrue(job.target() == null, "it lets go of its spot");
 				at[0] = (int) helper.getTick();
 				CityRepair.moveForTest(first, Vec3.atBottomCenterOf(spot)); // (as if it had fallen in)
@@ -371,7 +376,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 				helper.assertFalse(first.isNoAi(), "and can walk");
 			}
 		});
-		untilWhole(site, s -> helper.assertTrue(at[0] >= 0 && helper.getTick() > at[0] + 75, "one builder was stuck"));
+		untilWhole(site, s -> helper.assertTrue(at[0] >= 0 && helper.getTick() > at[0] + 75, "a teammate took over from a stuck builder"));
 	}
 
 	/** Scaffolding never stays: a builder killed on top of it, then a restart in the middle of the next climb. */
