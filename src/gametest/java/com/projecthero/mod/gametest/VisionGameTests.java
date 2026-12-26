@@ -397,7 +397,9 @@ public class VisionGameTests implements FabricGameTest {
 			look(p, zb);
 			helper.assertTrue(VisionMoves.comboStep(p) == i, "hit " + (i + 1) + " is next");
 			float before = zb.getHealth();
+			zb.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 			helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PUNCH) && near(ratio(before, zb, want[i])), "hit " + (i + 1) + ": " + (before - zb.getHealth()));
+			helper.assertTrue(zb.getDeltaMovement().horizontalDistance() > 0.1 == (i == 2), "only the slam pushes it: " + zb.getDeltaMovement());
 			helper.assertTrue(Vision.cooldownRemaining(p, VisionAbilityManager.PUNCH) == (i == 2 ? VisionConfig.PUNCH_COOLDOWN : VisionConfig.COMBO_GAP), "its cooldown");
 			Vision.clearCooldowns(p);
 		}

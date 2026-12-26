@@ -448,6 +448,7 @@ public final class VisionMoves {
 		target.invulnerableTime = 0; // each blow of the combo lands
 		ServerLevel level = p.serverLevel();
 		Vec3 at = target.position().add(0, target.getBbHeight() * 0.6, 0);
+		Vec3 moving = target.getDeltaMovement();
 		if (step == 0) {
 			Vision.hit(p, target, VisionConfig.COMBO_LIGHT_DAMAGE);
 			level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 8, 0.2, 0.2, 0.2, 0.2);
@@ -459,6 +460,11 @@ public final class VisionMoves {
 		} else {
 			punchHit(p, target);
 			slamSplash(p, target);
+		}
+		if (step < 2) {
+			// the first two hits don't push: two knockbacks carried the target out of the slam's reach
+			target.setDeltaMovement(moving);
+			target.hurtMarked = true;
 		}
 		anim(p, step == 0 ? VisionState.ANIM_LIGHT : step == 1 ? VisionState.ANIM_PHASED : VisionState.ANIM_SLAM);
 		Run r = run(p);

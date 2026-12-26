@@ -302,7 +302,7 @@ public final class VisionHarness {
 		} catch (java.io.IOException e) {
 			mode = "look";
 		}
-		int t = mode.equals("moves") ? moves(mc, 60) : looks(mc, 60);
+		int t = mode.equals("moves") ? moves(mc, 60) : mode.equals("fix") ? fix(mc, 60) : looks(mc, 60);
 		at(t + 10, () -> {
 			System.out.println("[HARNESS] DONE");
 			Minecraft.getInstance().stop();
@@ -417,6 +417,37 @@ public final class VisionHarness {
 		return t + ticks + 3;
 	}
 
+	private static float setMax(Mob m, float health) {
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(health);
+		return health;
+	}
+
+	/** Only the Density Combo and Entomb, both views. */
+	private static int fix(Minecraft mc, int t) {
+		for (int view = 0; view < 2; view++) {
+			boolean fp = view == 1;
+			String v = fp ? "fp_" : "tp_";
+			at(t, () -> {
+				orbitYaw = fp ? null : 270f;
+				mc.options.hideGui = !fp;
+				mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			});
+			ready(t, 0, 2.2, 5f);
+			cam(t, origin.add(0, 0, 1.6), 285f, 0.5f, 4.2f, 1.1f);
+			press(t + 14, K[1], false, 2);
+			press(t + 27, K[1], false, 2);
+			press(t + 40, K[1], false, 2);
+			t = film(t + 10, v + "d_density_combo", 62);
+			ready(t, 0, 4, 10f);
+			cam(t, origin.add(0, 0, 2.2), 285f, 0.6f, 4.6f, 0.8f);
+			at(t + 4, () -> server(mc, srv -> husk.setHealth(setMax(husk, 100))));
+			press(t + 14, K[5], false, 2);
+			report(t + 60, v + "entomb held");
+			t = film(t + 10, v + "k_entomb", 125);
+		}
+		return t;
+	}
+
 	private static int moves(Minecraft mc, int t) {
 		for (int view = 0; view < 2; view++) {
 			boolean fp = view == 1;
@@ -491,6 +522,7 @@ public final class VisionHarness {
 			at(t, () -> server(mc, srv -> me(srv).setGameMode(GameType.CREATIVE)));
 			ready(t, 0, 5, 5f);
 			cam(t, origin.add(0, 0, 3), 285f, 0.8f, 5.5f, 0.8f);
+			at(t + 4, () -> server(mc, srv -> husk.setHealth(setMax(husk, 100)))); // 150 and up counts as a boss
 			press(t + 14, K[5], false, 2);
 			t = film(t + 10, v + "k_entomb", 125);
 			ready(t, 0, 3, 5f);

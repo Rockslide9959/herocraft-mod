@@ -5,7 +5,7 @@ set -o pipefail
 free=$(powershell.exe -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)" | tr -d '\r')
 echo "free $free GB"
 [ "$free" -ge 8 ] || { echo "no client now"; exit 4; }
-mkdir -p run; echo "eula=true" > run/eula.txt; rm -f run/screenshots/vis_*.png
+mkdir -p run; echo "eula=true" > run/eula.txt; [ "$1" = fix ] || rm -f run/screenshots/vis_*.png
 for m in "$@"; do
 echo "$m" > run/visionshots.flag
 node scratchpad/low_graphics_options.js run/options.txt
