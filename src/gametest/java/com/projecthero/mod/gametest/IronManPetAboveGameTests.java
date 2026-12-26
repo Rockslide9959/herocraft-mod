@@ -144,7 +144,7 @@ public class IronManPetAboveGameTests implements FabricGameTest {
 		t.send();
 		boolean[] called = { false };
 		h.onEachTick(() -> {
-			if (!called[0] && t.steps[ABOVE] == 50) {
+			if (!called[0] && t.steps[ABOVE] >= 50) { // (not ==: the counter may run before this one tick and after it the next)
 				called[0] = true;
 				h.assertTrue(SentryLend.useOnPet(t.owner, t.pet), "called back");
 				h.assertTrue(t.suit.stepKind() == OFF, "the same way back");
@@ -162,7 +162,7 @@ public class IronManPetAboveGameTests implements FabricGameTest {
 		Trial t = new Trial(h, EntityType.WOLF);
 		t.send();
 		h.onEachTick(() -> {
-			if (t.steps[ABOVE] == 50 && !t.pet.isRemoved()) {
+			if (t.steps[ABOVE] >= 50 && !t.pet.isRemoved()) {
 				t.pet.discard();
 			}
 		});
