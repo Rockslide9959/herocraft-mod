@@ -90,8 +90,8 @@ public class AresColossusRenderer extends GeoEntityRenderer<AresColossusEntity> 
 		}
 	}
 
-	/** The eye slit's middle in the model (blocks, before the scale to his 9-block height). */
-	private static final Vector3f EYE = new Vector3f(0f, 61f / 16f, -7.4f / 16f);
+	/** The eye slit's middle, from the head bone's pivot (its matrix sits there; blocks, before the scale to his 9-block height). */
+	private static final Vector3f EYE = new Vector3f(0f, 5f / 16f, -7.4f / 16f);
 
 	/** v0.18.11: the shared eye-beam look, one beam from the crystal in his head as it is posed now (he crouches into the shot). */
 	private static void beam(AresColossusEntity e, GeoBone head, Vec3 end, float partialTick) {
