@@ -38,6 +38,8 @@ public enum FlightSpeeds {
 	VISION(17, 45, 65, 0xFFD24A),
 	STARFIRE(17, 45, 65, 0x5CFF5C),
 	DOCTOR_FATE(17, 45, 65, 0xFFD860),
+	/** v0.18.11: Doom's Armour. */
+	DOOM_ARMOUR(17, 45, 65, 0x3CFF6A),
 	MAX_STEEL(17, 45, 65, 0x2F8CFF),
 	BLUE_BEETLE(17, 45, 65, 0x3FA0FF),
 	ROGUE(17, 45, 65, 0xF2C230),
@@ -203,6 +205,9 @@ public enum FlightSpeeds {
 		}
 		if (com.projecthero.mod.kryptonian.Kryptonian.isFlying(p)) {
 			return KRYPTONIAN;
+		}
+		if (com.projecthero.mod.doomarmour.DoomArmour.flying(p)) {
+			return DOOM_ARMOUR;
 		}
 		if (com.projecthero.mod.doctorfate.DoctorFate.isFlying(p)) {
 			return DOCTOR_FATE;

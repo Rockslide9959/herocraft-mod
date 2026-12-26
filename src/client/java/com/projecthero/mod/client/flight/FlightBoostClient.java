@@ -44,7 +44,7 @@ public final class FlightBoostClient {
 		press(p, mc.screen == null && com.projecthero.mod.client.speedforce.SpeedForceSprintKey.physicallyDown(mc));
 		boostStart = !FlightBoost.on(p) ? -1L : boostStart < 0L ? mc.level.getGameTime() : boostStart;
 		for (Player other : mc.level.players()) {
-			if (FlightBoost.on(other) && !other.isInvisible()) {
+			if (FlightBoost.on(other) && !other.isInvisible() && !com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(other)) {
 				trail(mc, other);
 			}
 		}

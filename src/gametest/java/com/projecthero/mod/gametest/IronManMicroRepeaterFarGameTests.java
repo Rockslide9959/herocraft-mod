@@ -16,6 +16,7 @@ import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule;
+import com.projecthero.mod.ironman.suit.flight.SuitFlight;
 import com.projecthero.mod.network.IronManSuitListPayload;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -31,6 +32,9 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -295,5 +299,80 @@ public class IronManMicroRepeaterFarGameTests implements FabricGameTest {
 			reg.remove(ghost);
 		}
 		h.succeed();
+	}
+
+	/** v0.18.11: doors that open and shut by themselves, one at a time: the pieces go from one to the next, and none is left behind. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 9000)
+	public void aSuitInPiecesGetsThroughARowOfMovingDoors(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		ChunkPos home = isolate(h, p, 4300);
+		ServerLevel level = h.getLevel();
+		BlockPos o = p.blockPosition();
+		for (int c = -1; c <= 4; c++) {
+			for (int k = -1; k <= 1; k++) {
+				level.setChunkForced(home.x - c, home.z + k, true);
+				level.getChunk(home.x - c, home.z + k);
+			}
+		}
+		// a closed corridor, five wide and five high: the suit starts in the first room, the player stands in the last
+		int[] doors = { -48, -36, -24, -12 };
+		BlockState wall = Blocks.BEDROCK.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+		for (int x = -58; x <= 6; x++) {
+			for (int y = -1; y <= 5; y++) {
+				for (int z = -3; z <= 3; z++) {
+					level.setBlock(o.offset(x, y, z), x == -58 || x == 6 || y < 0 || y == 5 || Math.abs(z) == 3 ? wall : air, 2);
+				}
+			}
+		}
+		Vec3 feet = Vec3.atBottomCenterOf(o.offset(-54, 0, 0));
+		SuitFlight f = SuitFlight.burst(p, feet, -90f, feet, 5L, Vec3.ZERO, false);
+		h.assertTrue(f != null, "there is room for the suit to come apart");
+		SuitFlight.Host nobody = new SuitFlight.Host() {
+			@Override
+			public MicroRepeaterSchedule.Part next(java.util.function.Predicate<MicroRepeaterSchedule.Part> ready) {
+				return null;
+			}
+
+			@Override
+			public void landed(MicroRepeaterSchedule.Part part, boolean fast) {
+			}
+		};
+		int[] clock = { 0 };
+		boolean[] gone = { false };
+		boolean[] in = { false };
+		h.onEachTick(() -> {
+			if (in[0]) {
+				return;
+			}
+			int t = clock[0]++ % 600;
+			double last = f.boxes().stream().mapToDouble(b -> b.minX).min().orElse(0) - o.getX();
+			gone[0] |= f.undone() && last > doors[0] + 1;
+			for (int i = 0; i < doors.length; i++) {
+				// all open until the last piece is through the first; then they take turns, the one furthest on first
+				int from = (doors.length - 1 - i) * 150;
+				boolean open = !gone[0] || t >= from && t < from + 130;
+				for (int y = 0; y < 3; y++) {
+					for (int z = -1; z <= 1; z++) {
+						BlockPos at = o.offset(doors[i], y, z);
+						if (open || f.boxes().stream().noneMatch(b -> b.intersects(new AABB(at)))) { // (never shut on one)
+							level.setBlock(at, open ? air : wall, 2);
+						}
+					}
+				}
+				for (int y = 0; y < 5; y++) {
+					for (int z = -2; z <= 2; z++) {
+						if (y >= 3 || Math.abs(z) == 2) {
+							level.setBlock(o.offset(doors[i], y, z), wall, 2);
+						}
+					}
+				}
+			}
+			f.tick(p, nobody);
+			in[0] = f.undone() && f.boxes().stream().allMatch(b -> b.minX > o.getX() + doors[3] + 1);
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(in[0], "all twelve pieces get to the player's room: " + clock[0] + " " + f.describe());
+			h.assertTrue(f.overlaps == 0 && f.safeguards == 0, "never inside a block, and no piece had to be brought after the others: " + f.report());
+		});
 	}
 }

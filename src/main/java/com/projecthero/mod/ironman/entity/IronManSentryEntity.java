@@ -322,6 +322,8 @@ public class IronManSentryEntity extends Entity {
 	/** v0.16.7 (user): a wrecked Hulkbuster, down on one knee and smoking until it reboots ({@link #wreck}). */
 	/** v0.18.11 (synced): on a trip with no way in right now: it waits outside. */
 	private static final EntityDataAccessor<Boolean> WAITING = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
+	/** v0.18.11 (user): the parked Mk XII's cloak is switched on (X, {@link #toggleCloak}); whether it hides right now is {@link #isInvisible}. */
+	private static final EntityDataAccessor<Boolean> CLOAK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> WRECKED = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<ItemStack>[] STACK_DATA = new EntityDataAccessor[] { HEAD, CHEST, LEGS, FEET };
@@ -388,6 +390,7 @@ public class IronManSentryEntity extends Entity {
 	private double homeSpeed;
 	/** v0.18.11 mid-air catch: from the owner to where the suit was when it began, and how long its dive takes. */
 	private Vec3 catchFrom = Vec3.ZERO;
+	private double catchStartY;
 	private int catchLength;
 	private boolean catchRush;
 	/** v0.18.11 Era III: called with C -- it lands with its back to its owner, opens and they walk in; its mode is kept for later. */
@@ -474,7 +477,16 @@ public class IronManSentryEntity extends Entity {
 		return deploy(player, true);
 	}
 
+	/** v0.18.11 (user: "yes, make it fly straight to them please"): the worn suit straight off its owner and to {@code to} ({@link SentrySend} did the checks). */
+	static IronManSentryEntity shed(ServerPlayer player, LivingEntity to) {
+		return deploy(player, false, to);
+	}
+
 	private static IronManSentryEntity deploy(ServerPlayer player, boolean announce) {
+		return deploy(player, announce, null);
+	}
+
+	private static IronManSentryEntity deploy(ServerPlayer player, boolean announce, LivingEntity straightTo) {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 		if (suit == null || !TonyStark.hasPower(player)) {
@@ -517,6 +529,21 @@ public class IronManSentryEntity extends Entity {
 		float yaw = player.getYRot();
 		s.moveTo(player.getX(), player.getY(), player.getZ(), yaw, 0f);
 		s.setYHeadRot(yaw);
+		if (straightTo != null) {
+			TonyStark.setActiveSuit(player, "");
+			player.inventoryMenu.broadcastChanges();
+			s.fromWorn = true;
+			s.shedFrom = player;
+			if (straightTo instanceof ServerPlayer mate) {
+				s.lendTo(mate);
+			} else {
+				s.lendToPet(straightTo);
+			}
+			s.shedFrom = null;
+			level.addFreshEntity(s);
+			s.recordPosition(level);
+			return s;
+		}
 		s.stepOutDist = s.hulkbuster() ? STEP_OUT_DIST : s.turnToRoom(level, player, STEP_OUT_DIST); // v0.18.11: out of the front
 		s.setOpen(true);
 		s.setPhase(PHASE_EJECT);
@@ -1204,6 +1231,24 @@ public class IronManSentryEntity extends Entity {
 	private void setPhase(int p) {
 		phase = p;
 		phaseTicks = 0;
+		if (p != PHASE_IDLE) {
+			wake();
+		}
+	}
+
+	/**
+	 * v0.18.11: whatever it is told to do, it must be able to do. Past the simulation distance a suit is there but stands still: a call,
+	 * or being taken off a pet, was answered and never happened. Its land ticks for a while from now (in flight it keeps asking).
+	 */
+	private void wake() {
+		if (level() instanceof ServerLevel && !isRemoved()) {
+			com.projecthero.mod.ironman.suit.EraThreeCall.escort(this);
+		}
+	}
+
+	/** Does it get its ticks where it stands? */
+	boolean awake() {
+		return level() instanceof ServerLevel sl && sl.isPositionEntityTicking(blockPosition());
 	}
 
 	/** Server: repulsor shots fired since this entity was created (gametests). */
@@ -1314,6 +1359,7 @@ public class IronManSentryEntity extends Entity {
 		builder.define(AUTO, false);
 		builder.define(STEP_TICK, 0);
 		builder.define(WRECKED, false);
+		builder.define(CLOAK, true);
 		builder.define(WAITING, false);
 	}
 
@@ -1776,10 +1822,10 @@ public class IronManSentryEntity extends Entity {
 		if (SentryPlates.clicks(t)) {
 			plateClick(1.0f + t * 0.02f);
 		}
-		if (t == SentryPlates.FACE_DROP_TICK) {
+		if (t == (catching() ? SentryPlates.CATCH_FACE_DROP : SentryPlates.FACE_DROP_TICK)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, IronManSuitUpSounds.SLIDE, 0.5f, 1.2f);
 		}
-		if (t == SentryPlates.CLOSE_TICKS) {
+		if (t == (catching() ? SentryPlates.CATCH_FACE_SHUT : SentryPlates.CLOSE_TICKS)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, back() ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f); // from behind: the nape plate
 		}
 	}
@@ -2520,6 +2566,7 @@ public class IronManSentryEntity extends Entity {
 		returning = false;
 		clearLight();
 		catchFrom = position().subtract(owner.position());
+		catchStartY = getY();
 		catchRush = SentryCatch.rushed(owner, catchFrom.length());
 		catchLength = SentryCatch.diveTicks(catchFrom.length(), catchRush);
 		getEntityData().set(STEP_TICK, catchRush ? -catchLength : catchLength);
@@ -2553,7 +2600,7 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 			float k = SentryCatch.ease(phaseTicks / (float) catchLength);
-			Vec3 at = owner.position().add(catchFrom.scale(1f - k));
+			Vec3 at = SentryCatch.divePlace(owner.position(), catchFrom, catchStartY, k);
 			if (at.distanceToSqr(owner.position()) > 2.25 && !clearTo(at)) { // a wall came between: round it, the ordinary way
 				endCatch(owner);
 				return;
@@ -2634,6 +2681,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: where the suit started its dive, from its owner (kept from the first frame of it). */
 	private Vec3 diveFrom = Vec3.ZERO;
+	private double diveStartY;
 
 	/**
 	 * Client: where to draw a catching suit from its owner's own drawn position -- both sides run the same sum, so nothing lags a
@@ -2647,7 +2695,13 @@ public class IronManSentryEntity extends Entity {
 		Vec3 fwd = forward();
 		// "behind" in a body pitched forward by this much
 		Vec3 back = fwd.scale(-Mth.cos(pitch)).add(0, Mth.sin(pitch), 0).scale(0.95 * near);
-		return closing ? back : diveFrom.scale(1f - SentryCatch.ease(age / (float) Math.max(1, catchTicks()))).add(back);
+		if (closing) {
+			return back;
+		}
+		Entity who = level().getEntity(stepperId());
+		Vec3 at = who == null ? Vec3.ZERO : who.getPosition(partialTick);
+		return SentryCatch.divePlace(at, diveFrom, who == null ? diveFrom.y : diveStartY, SentryCatch.ease(age / (float) Math.max(1, catchTicks())))
+				.subtract(at).add(back);
 	}
 
 	@Override
@@ -2665,6 +2719,13 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: its owner wears Micro-Repeaters: on its way over, or home, in twelve parts ({@link LentParts}); this entity itself is unseen. */
 	static final int LEND_PARTS = 5;
 	static final int LEND_PARTS_BACK = 6;
+	/** v0.18.11: it was sent straight off its owner: it stands open round them, then slips off forwards ({@link #shedTo}) and sets off. */
+	static final int LEND_SHED = 7;
+	private static final int SHED_OPEN = 9, SHED_TICKS = 18;
+	private ServerPlayer shedFrom;
+	private Vec3 shedTo;
+	/** Never stood anywhere: called back, its place is next to its owner. */
+	private boolean fromWorn;
 	private LentParts parts;
 	/** Its owner called it back (not: let go, worn out, stepped out of), and since when it has been waiting for its place to be there. */
 	private boolean called;
@@ -2687,7 +2748,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Standing about, whole and powered: can it be sent to somebody? */
 	public boolean canLend() {
-		return phase == PHASE_IDLE && modeSentry() && !hulkbuster() && !crated && !busy() && !isOpen() && !sealing() && powered() && !asleep
+		return phase == PHASE_IDLE && SentrySend.kind(suitId()) && !hulkbuster() && !crated && !busy() && !isOpen() && !sealing() && powered() && !asleep
 				&& pieceCount() == 4;
 	}
 
@@ -2712,6 +2773,7 @@ public class IronManSentryEntity extends Entity {
 		command = null;
 		returning = false;
 		clearLight();
+		setInvisible(false); // (a Wraith on guard is cloaked)
 		lentTo = who.getUUID();
 		lendRecall = false;
 		lentSince = level().getGameTime();
@@ -2724,7 +2786,10 @@ public class IronManSentryEntity extends Entity {
 		flying = true;
 		setNoGravity(true);
 		getEntityData().set(BUSY, true);
-		parts = LentParts.apply(owner((ServerLevel) level()), this) ? LentParts.begin(this, who, null) : null;
+		if (shedFrom == null) {
+			fromWorn = false;
+		}
+		parts = LentParts.apply(shedFrom != null ? shedFrom : owner((ServerLevel) level()), this) ? LentParts.begin(this, who, shedFrom) : null;
 		if (parts != null) {
 			flying = false;
 			noPhysics = true;
@@ -2733,8 +2798,54 @@ public class IronManSentryEntity extends Entity {
 			lendStage(LEND_PARTS);
 			return;
 		}
+		if (shedFrom != null) {
+			double room = turnToRoom((ServerLevel) level(), shedFrom, STEP_OUT_DIST);
+			shedTo = position().add(forward().scale(room));
+			flying = false;
+			setOpen(true);
+			getEntityData().set(BACK, true);
+			STEPPING.add(ownerId);
+			setStepper(shedFrom, STEP_WRAP);
+			lendStage(LEND_SHED);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 1.0f, 1.0f);
+			return;
+		}
 		lendStage(LEND_FLY);
 		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+	}
+
+	/** Its back opens, its owner stands still, and it moves off them forwards, shuts and flies. */
+	private void tickShed(ServerPlayer owner) {
+		noPhysics = true;
+		setDeltaMovement(Vec3.ZERO);
+		boolean here = owner != null && owner.isAlive() && !owner.isRemoved() && owner.distanceToSqr(this) < 9;
+		if (here && phaseTicks < SHED_OPEN) {
+			pin(owner);
+			return;
+		}
+		if (phaseTicks == SHED_OPEN || !here) {
+			STEPPING.remove(ownerId);
+			setStepper(null, STEP_NONE);
+		}
+		if (here && phaseTicks < SHED_TICKS && shedTo != null) {
+			Vec3 step = shedTo.subtract(position()).scale(1.0 / (SHED_TICKS - phaseTicks));
+			setPos(getX() + step.x, getY() + step.y, getZ() + step.z);
+			return;
+		}
+		noPhysics = false;
+		setOpen(false);
+		flying = true;
+		lendStage(LEND_FLY);
+		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+	}
+
+	/** A suit that never stood anywhere goes to a spot next to its owner. */
+	private void homeBeside() {
+		ServerPlayer owner = fromWorn ? owner((ServerLevel) level()) : null;
+		if (owner != null) {
+			lendHome = landingSpot((ServerLevel) level(), owner);
+			lendHomeYaw = owner.getYRot();
+		}
 	}
 
 	/** The parts' tick on their way to somebody; true once they are all on and shut. */
@@ -2756,11 +2867,22 @@ public class IronManSentryEntity extends Entity {
 		return true;
 	}
 
+	/** Film tools: where its parts are on their way to somebody, or null. */
+	public Vec3 partsAtForTests() {
+		return parts == null ? null : parts.where();
+	}
+
 	/** Its owner wants it back: with Micro-Repeaters on, it comes off part by part. */
 	void callBack() {
 		called = true;
 		lendRecall = false;
+		homeBeside();
 		endLend();
+	}
+
+	/** Its owner, if they are in this world. */
+	ServerPlayer ownerInWorld() {
+		return owner((ServerLevel) level());
 	}
 
 	boolean calledBack() {
@@ -2921,6 +3043,7 @@ public class IronManSentryEntity extends Entity {
 		if (phase != PHASE_LEND) {
 			return;
 		}
+		wake();
 		if (lendStage == LEND_BACK) {
 			lendRecall = true;
 			standReady();
@@ -2936,6 +3059,11 @@ public class IronManSentryEntity extends Entity {
 	/** Called back, let go, or worn out: down first if they are in the air, then open and let them out (or, not there yet, turn round). */
 	public void endLend() {
 		if (!lending()) {
+			return;
+		}
+		wake();
+		if (lendStage == LEND_SHED) {
+			lendDone();
 			return;
 		}
 		if (pet != null) {
@@ -2968,6 +3096,10 @@ public class IronManSentryEntity extends Entity {
 
 	/** Nobody in it any more: close and go home. */
 	void lendDone() {
+		if (lendStage == LEND_SHED) {
+			STEPPING.remove(ownerId);
+		}
+		homeBeside();
 		if (parts != null) { // broken off half way: it pulls itself together where its parts are, if there is room
 			Vec3 at = parts.where().subtract(0, 1, 0);
 			parts.end(false);
@@ -3077,8 +3209,13 @@ public class IronManSentryEntity extends Entity {
 
 	private void showCharge() {
 		if (tickCount % 20 == 0 || getEntityData().get(STEP_TICK) == 0) {
-			getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
+			chargeNow();
 		}
+	}
+
+	/** What its wearer's screen shows of the charge, from this tick on (so it never starts at 0). */
+	void chargeNow() {
+		getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
 	}
 
 	/**
@@ -3130,6 +3267,17 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	private void tickLend(ServerLevel level, ServerPlayer owner) {
+		if (lendStage == LEND_SHED) {
+			tickShed(owner);
+			return;
+		}
+		if ((lendStage == LEND_FLY || lendStage == LEND_PARTS) && phaseTicks % 20 == 0) { // a long way: both ends stay loaded
+			SentryLend.ticket(level, blockPosition());
+			LivingEntity dog = pet == null ? null : pet.wearer();
+			if (dog != null) {
+				SentryLend.ticket(level, dog.blockPosition());
+			}
+		}
 		if (lendStage == LEND_BACK) {
 			tickLendBack(level, owner);
 			return;
@@ -3154,7 +3302,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		switch (lendStage) {
 			case LEND_FLY -> {
-				if (!SentryLend.fits(friend) || tripShutIn() || distanceTo(friend) > SentryLend.RANGE * 2) {
+				if (!SentryLend.fits(friend) || tripShutIn()) {
 					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
 					lendDone();
 					return;
@@ -3169,6 +3317,7 @@ public class IronManSentryEntity extends Entity {
 					return; // round whatever is in the way; no way in: it waits there until there is one, or it is called back
 				}
 				noPhysics = true; // the last steps: in behind them, already open, then on
+				getEntityData().set(BACK, false);
 				setOpen(true);
 				lendSneak++;
 				Vec3 goal = lendSneak < 12 || !friend.onGround() ? behind : friend.position();
@@ -3233,7 +3382,7 @@ public class IronManSentryEntity extends Entity {
 	private void shutRound(ServerPlayer friend) {
 		noPhysics = true;
 		moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
-		getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
+		chargeNow();
 		setStepper(friend, STEP_LENT);
 		friend.setAttached(com.projecthero.mod.attachment.ModAttachments.LENT_SUIT, suitId());
 		IronManSounds.play(friend, IronManSounds.POWER_UP, 0.9f, 1.0f);
@@ -3283,7 +3432,14 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		if (settle(spot, spot.add(Vec3.directionFromRotation(0f, lendHomeYaw).scale(4.0)))) {
+		if (Math.abs(Mth.wrapDegrees(getYRot() - lendHomeYaw)) > 3f) { // the way it stood first, then down
+			setDeltaMovement(Vec3.ZERO);
+			setYRot(Mth.approachDegrees(getYRot(), lendHomeYaw, 22f));
+			setYHeadRot(getYRot());
+			setYBodyRot(getYRot());
+			return;
+		}
+		if (settle(spot, null)) {
 			flying = false;
 			setNoGravity(false);
 			setDeltaMovement(Vec3.ZERO);
@@ -4042,6 +4198,9 @@ public class IronManSentryEntity extends Entity {
 		}
 		command = c;
 		linked = false;
+		if (c != null || returning) {
+			wake(); // told to hold and left behind, then told to regroup
+		}
 		target = null;
 		stuckTicks = 0;
 	}
@@ -4255,10 +4414,40 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: a parked, running Mk XII Wraith can't be seen; its owner and their squad see a ghost of it ({@code IronManSentryRenderer}). */
 	private void hideWraith() {
-		boolean hide = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId()) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
+		boolean hide = canCloak() && getEntityData().get(CLOAK) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
 		if (isInvisible() != hide) {
 			setInvisible(hide);
 		}
+	}
+
+	/** Is this a Mk XII, the suit whose standing cloak X switches? */
+	public boolean canCloak() {
+		return com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId());
+	}
+
+	/** Either side: is its cloak switched on (it still shows while it opens, travels or is out of charge)? */
+	public boolean cloakOn() {
+		return canCloak() && getEntityData().get(CLOAK);
+	}
+
+	/** v0.18.11 (user): X without a suit on -- the standing Mk XII cloaks or uncloaks. False when it is not standing there ready. */
+	public boolean toggleCloak(ServerPlayer owner) {
+		if (!canCloak() || phase != PHASE_IDLE || isOpen() || busy() || isRemoved()) {
+			return false;
+		}
+		if (!powered()) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.e3mk12.sentry_no_power").withStyle(ChatFormatting.RED), true);
+			return true;
+		}
+		boolean on = !cloakOn();
+		getEntityData().set(CLOAK, on);
+		hideWraith();
+		ServerLevel level = (ServerLevel) level();
+		level.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 1, getZ(), 14, 0.3, 0.7, 0.3, 0.01);
+		level.playSound(null, getX(), getY(), getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.3f, on ? 1.6f : 0.9f);
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.e3mk12." + (on ? "sentry_cloaked" : "sentry_uncloaked"))
+				.withStyle(ChatFormatting.LIGHT_PURPLE), true);
+		return true;
 	}
 
 	/** v0.18.11 Era III: pay a share of the full charge; the last of it sends the suit dark. */
@@ -4839,6 +5028,9 @@ public class IronManSentryEntity extends Entity {
 			}
 		}
 		if (!level().isClientSide() && lentTo != null) {
+			if (lendStage == LEND_SHED && ownerId != null) {
+				STEPPING.remove(ownerId);
+			}
 			STEPPING.remove(lentTo);
 			SentryLend.LENT.remove(lentTo, this);
 		}
@@ -4959,7 +5151,7 @@ public class IronManSentryEntity extends Entity {
 		System.arraycopy(plate, 0, plateO, 0, plate.length);
 		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : stepKind() == STEP_BLOWN ? 3 : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
 			for (int i = 0; i < plate.length; i++) {
-				plate[i] = SentryPlates.step(i, plate[i], open, plateClock);
+				plate[i] = catching() ? SentryPlates.stepCatch(i, plate[i], open, plateClock) : SentryPlates.step(i, plate[i], open, plateClock);
 			}
 			plateClock++;
 		}
@@ -4967,6 +5159,7 @@ public class IronManSentryEntity extends Entity {
 		if (kind == STEP_DIVE && stepAgeKind != STEP_DIVE) {
 			Entity who = level().getEntity(stepperId());
 			diveFrom = who == null ? Vec3.ZERO : position().subtract(who.position());
+			diveStartY = getY();
 		}
 		stepAge = kind == stepAgeKind ? stepAge + 1 : 0;
 		stepAgeKind = kind;
@@ -4999,7 +5192,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: ticks spent in the current {@link #stepKind}. */
 	public float stepAge(float partialTick) {
-		return stepAge + partialTick;
+		return stepKind() == stepAgeKind ? stepAge + partialTick : 0f; // (a new kind can be there a few frames before the tick that starts its clock)
 	}
 
 	/** v0.15.15: boot + palm thrusters, following the flight lean (client). */
@@ -5273,6 +5466,7 @@ public class IronManSentryEntity extends Entity {
 		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
 		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		setMode(tag.getInt("Mode"));
+		getEntityData().set(CLOAK, !tag.getBoolean("Uncloaked")); // v0.18.11
 		setOpen(tag.getBoolean("Open"));
 		getEntityData().set(BACK, tag.getBoolean("OpenBack")); // v0.18.11
 		crated = tag.getBoolean("Crated");
@@ -5296,6 +5490,7 @@ public class IronManSentryEntity extends Entity {
 			lendHome = new Vec3(tag.getDouble("LendHomeX"), tag.getDouble("LendHomeY"), tag.getDouble("LendHomeZ"));
 			lendHomeYaw = tag.getFloat("LendHomeYaw");
 			lentSince = tag.getLong("LentSince");
+			fromWorn = tag.getBoolean("LendFromWorn");
 			setOpen(false);
 			if (tag.hasUUID("LendPet")) { // still on the dog
 				lentTo = tag.getUUID("LendPet");
@@ -5324,6 +5519,9 @@ public class IronManSentryEntity extends Entity {
 		tag.putFloat("Energy", energy);
 		if (asleep) {
 			tag.putBoolean("Asleep", true); // v0.18.11 Era III
+		}
+		if (canCloak() && !cloakOn()) {
+			tag.putBoolean("Uncloaked", true); // v0.18.11
 		}
 		if (reactor >= 0f) {
 			tag.putFloat("Reactor", reactor); // v0.16.7 (user) Era II
@@ -5360,6 +5558,7 @@ public class IronManSentryEntity extends Entity {
 			tag.putDouble("LendHomeZ", lendHome.z);
 			tag.putFloat("LendHomeYaw", lendHomeYaw);
 			tag.putLong("LentSince", lentSince);
+			tag.putBoolean("LendFromWorn", fromWorn);
 			if (pet != null && (lendStage == LEND_CLOSE || lendStage == LEND_WORN)) {
 				tag.putUUID("LendPet", pet.id);
 			}

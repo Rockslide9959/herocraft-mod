@@ -365,7 +365,9 @@ public final class IronManSentryClient {
 		int lines = 0;
 		for (IronManSentryEntity s : OUT) {
 			if (lines < 3 && s != in && !s.isRemoved() && !(s.getId() == panelOf && mc.level.getGameTime() - panelAt < 3) && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
-				Component line = Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s));
+				Component line = com.projecthero.mod.ironman.entity.PetFlight.kind(who) // v0.18.11: what a mount flies on
+						? Component.translatable("hud.projecthero.ironman.lent_out_mount", who.getDisplayName(), suitName(s), percent(s), s.lentCharge())
+						: Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s));
 				if (under >= 0) {
 					y = IronManGui.chips(g, mc.font, IronManUiLayout.HUD_X, y, Math.min(IronManUiLayout.HUD_W, g.guiWidth() / 2 - 24), line, percent(s) > 25 ? IronManGui.CYAN : IronManGui.RED);
 				} else {
@@ -425,6 +427,19 @@ public final class IronManSentryClient {
 	public static IronManSentryEntity catching(Player player) {
 		IronManSentryEntity s = CATCHES.get(player.getId());
 		return s != null && !s.isRemoved() && s.catching() && s.stepperId() == player.getId() ? s : null;
+	}
+
+	/**
+	 * The chestplate whose sleeve is round {@code player}'s own first-person arm: in a mid-air catch the catching suit's, from the moment
+	 * that forearm has shut (the hand stayed bare until the whole suit was worn); otherwise {@code own}.
+	 */
+	public static net.minecraft.world.item.ItemStack sleeve(Player player, boolean right, net.minecraft.world.item.ItemStack own, float partialTick) {
+		IronManSentryEntity s = catching(player);
+		if (s == null || s.stepKind() != IronManSentryEntity.STEP_CATCH || s.isOpen()
+				|| s.plate(right ? com.projecthero.mod.ironman.entity.SentryPlates.R_FOREARM : com.projecthero.mod.ironman.entity.SentryPlates.L_FOREARM, partialTick) > 0.12f) {
+			return own;
+		}
+		return s.stack(1);
 	}
 
 	/**
@@ -536,11 +551,16 @@ public final class IronManSentryClient {
 
 	/** v0.18.11: in the shell, a skin's raised outer layer (hair, jacket, sleeves, trousers) is pressed flat: it stood out through the plates. */
 	public static void flattenSkin(Player player, net.minecraft.client.model.PlayerModel<?> model) {
-		IronManSentryEntity s = stepping(player);
+		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		IronManSentryEntity s = stepping(player), c = s == null ? catching(player) : null;
+		if (c != null && c.stepKind() == IronManSentryEntity.STEP_CATCH) {
+			s = c; // caught out of the air: pressed flat while the suit draws in, before its plates shut
+		}
 		if (s == null || "mark_8".equals(s.suitId())) {
 			return;
 		}
-		float k = insideShell(player, s, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+		float k = s == c ? com.projecthero.mod.ironman.entity.SentryCatch.ease(s.stepAge(partialTick) / com.projecthero.mod.ironman.entity.SentryCatch.DRAW_IN_TICKS)
+				: insideShell(player, s, partialTick);
 		if (k <= 0f) {
 			return;
 		}
@@ -764,6 +784,24 @@ public final class IronManSentryClient {
 		IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
 				IronManGui.TEXT_DIM, Math.round(inf * 100f) + "%", IronManGui.TEXT, inf, inf > 0.25f ? IronManGui.GREEN : IronManGui.RED);
 		y += IronManUiLayout.GAUGE_ROW_H + 2;
+		if (s.canCloak() && s.powered() && !worn && !s.isOpen() && !s.busy()) { // v0.18.11 (user): the standing Mk XII's cloak, and X for it
+			Component line = Component.translatable("hud.projecthero.ironman.sentry_cloak." + (s.cloakOn() ? "on" : "off") + (xIsFree() ? "" : ".look"),
+					com.projecthero.mod.client.ModKeyBindings.ABILITY_3.getTranslatedKeyMessage());
+			java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(line, w - 8);
+			g.fill(x, y, x + w, y + lines.size() * 10 + 2, 0xB0081018);
+			for (net.minecraft.util.FormattedCharSequence l : lines) {
+				g.drawString(font, l, x + 4, y + 1, s.cloakOn() ? 0xFFC9B4FF : IronManGui.TEXT_DIM, true);
+				y += 10;
+			}
+			y += 2;
+		}
 		return y;
+	}
+
+	/** Does no other power have X right now ({@code AbilityRouter}'s order)? Else the suit has to be looked at. */
+	private static boolean xIsFree() {
+		net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+		return p != null && !com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(p) && !com.projecthero.mod.falcon.Falcon.ownsKeys(p)
+				&& !com.projecthero.mod.antman.AntMan.ownsKeys(p) && !com.projecthero.mod.symbiote.Symbiote.isActive(p);
 	}
 }

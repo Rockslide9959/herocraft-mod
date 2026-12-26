@@ -1,0 +1,39 @@
+	private static String probed = "";
+
+	/** Every recorded picture: what draws each armour slot (parts / armour / nothing yet), and how far a catching suit's plates are. Changes only. */
+	private static void probe(int n) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null || rec == null) {
+			return;
+		}
+		float pt = pt(mc);
+		StringBuilder o = new StringBuilder();
+		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(mc.player);
+		for (EquipmentSlot s : SLOTS) {
+			boolean there = mc.player.getItemBySlot(s).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem;
+			boolean parts = com.projecthero.mod.client.ironman.MicroRepeaterClient.stillDrawing(mc.player, s, pt);
+			float show = com.projecthero.mod.client.ironman.IronManSuitReveal.progress(mc.player, s, pt);
+			boolean built = st != null && st.worn(s);
+			String w = parts ? "parts" : there ? show >= 1f ? "ARMOUR" : "GAP(" + show + ")" : built ? "GAP(no item)" : "-";
+			o.append(s.getName()).append('=').append(w).append(' ');
+		}
+		o.append(st == null ? "nocall" : "call");
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.catching()) {
+				float lo = 1f, hi = 0f, sum = 0f;
+				for (int i = 0; i < 14; i++) {
+					float v = s.plate(i, pt);
+					lo = Math.min(lo, v);
+					hi = Math.max(hi, v);
+					sum += v;
+				}
+				o.append(String.format(java.util.Locale.ROOT, " catch kind=%d age=%.1f open=%b plates min=%.2f avg=%.2f max=%.2f", s.stepKind(), s.stepAge(pt), s.isOpen(), lo, sum / 14f, hi));
+			}
+		}
+		String now = o.toString();
+		if (!now.equals(probed)) {
+			probed = now;
+			System.out.println("[PROBE] " + rec + " f" + n + " " + now);
+		}
+	}
+

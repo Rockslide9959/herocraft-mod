@@ -33,7 +33,7 @@ public final class FatePose {
 			return;
 		}
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-		flight(player, model, ageInTicks, partial);
+		levitate(player, model, ageInTicks, partial, DoctorFate.isFlying(player));
 		FateHelmetAnim a = FateHelmetAnim.of(player, partial);
 		if (a.reach() > 0.001f) {
 			reach(player, model, a.reach(), ageInTicks);
@@ -45,9 +45,10 @@ public final class FatePose {
 
 	// ---------------------------------------------------------------- flight
 
-	private static void flight(Player player, HumanoidModel<?> model, float age, float partial) {
+	/** The regal levitation (v0.18.11: Doom's Armour floats the same way). {@code flying}: right now; else only the last of the ease-out. */
+	public static void levitate(Player player, HumanoidModel<?> model, float age, float partial, boolean flying) {
 		float w = Mth.clamp(FlightPoseHelper.limbWave(player, partial) * 1.25f, 0f, 1f);
-		if (w <= 0.001f || (!DoctorFate.isFlying(player) && w < 0.02f)) {
+		if (w <= 0.001f || (!flying && w < 0.02f)) {
 			return;
 		}
 		float pace = FlightPoseHelper.pace(player, partial);

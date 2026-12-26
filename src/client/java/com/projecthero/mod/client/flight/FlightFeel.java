@@ -70,6 +70,9 @@ public record FlightFeel(float bankPerDegree, float maxBank, float strafeBank, f
 			return KRYPTONIAN; // v0.17.3: Shazam flies like the Kryptonian
 		}
 
+		if (com.projecthero.mod.doomarmour.DoomArmour.flying(player)) {
+			return DOCTOR_FATE; // v0.18.11: Doom's Armour floats as regally
+		}
 		if (com.projecthero.mod.doctorfate.DoctorFate.isFlying(player)) {
 			return DOCTOR_FATE; // v0.17.4: Doctor Fate's own regal float (his limbs are client.doctorfate.FatePose)
 		}

@@ -195,6 +195,18 @@ public final class DoomMiscRenderers {
 			shadowRadius = 0f;
 		}
 
+		/** v0.18.11: a shot you fire yourself (Doom's Armour) starts small in first person, so it never fills your own screen. */
+		private float leaving(DoomProjectileEntity e, float pt) {
+			var camera = entityRenderDispatcher.camera;
+			if (camera == null || camera.isDetached()) {
+				return 1f;
+			}
+			net.minecraft.world.phys.Vec3 off = e.getPosition(pt).subtract(camera.getPosition());
+			double d = off.length();
+			boolean away = e.tickCount <= 2 || off.dot(e.position().subtract(e.xo, e.yo, e.zo)) > 0;
+			return away ? (float) Mth.clamp(d / 8.0, 0.08, 1.0) : 1f;
+		}
+
 		@Override
 		public void render(DoomProjectileEntity e, float yaw, float pt, PoseStack pose, MultiBufferSource buffers, int light) {
 			int rgb;
@@ -222,6 +234,7 @@ public final class DoomMiscRenderers {
 				}
 			}
 			float t = e.tickCount + pt;
+			s *= leaving(e, pt);
 			pose.pushPose();
 			pose.translate(0, e.getBbHeight() * 0.5, 0);
 			pose.mulPose(entityRenderDispatcher.cameraOrientation());

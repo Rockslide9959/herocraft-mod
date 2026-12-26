@@ -91,6 +91,7 @@ public final class FlightTouchdown {
 		register("silver_surfer", p -> com.projecthero.mod.silversurfer.SilverSurfer.surfing(p)
 				&& !com.projecthero.mod.silversurfer.SilverSurfer.lightSpeed(p),
 				p -> com.projecthero.mod.silversurfer.SilverSurferFlight.stop(p, true));
+		register("doctor_doom", com.projecthero.mod.doomarmour.DoomArmour::flying, com.projecthero.mod.doomarmour.DoomArmourFlight::stop); // v0.18.11
 		register("doctor_fate", p -> com.projecthero.mod.doctorfate.DoctorFate.isFlying(p)
 				&& !com.projecthero.mod.doctorfate.DoctorFate.possessed(p), com.projecthero.mod.doctorfate.DoctorFateFlight::stop);
 		register("cyborg", com.projecthero.mod.cyborg.Cyborg::flying, com.projecthero.mod.cyborg.CyborgAbilities::stopHover);

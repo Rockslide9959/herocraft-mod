@@ -87,6 +87,8 @@ public abstract class PlayerRendererHandMixin {
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm); // v0.18.2
 		ItemStack chest = com.projecthero.mod.client.ironman.IronManSentryClient.drawnPiece(player, EquipmentSlot.CHEST,
 				player.getItemBySlot(EquipmentSlot.CHEST)); // v0.18.11: a squad mate's suit round you
+		chest = com.projecthero.mod.client.ironman.IronManSentryClient.sleeve(player, arm == ((PlayerRenderer) (Object) this).getModel().rightArm,
+				chest, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)); // v0.18.11: the suit catching you out of the air
 		if (!(chest.getItem() instanceof SuperheroArmorItem piece)) {
 			return;
 		}

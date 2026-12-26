@@ -781,7 +781,7 @@ public final class Hulk {
 		boolean any = false;
 		for (net.minecraft.world.entity.EquipmentSlot slot : ARMOUR_SLOTS) {
 			net.minecraft.world.item.ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty() || boundToSlot(worn)) {
+			if (worn.isEmpty() || boundToSlot(worn) || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			any = true;
@@ -809,7 +809,7 @@ public final class Hulk {
 	private static void bounceArmour(ServerPlayer player) {
 		for (net.minecraft.world.entity.EquipmentSlot slot : ARMOUR_SLOTS) {
 			net.minecraft.world.item.ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty() || boundToSlot(worn)) {
+			if (worn.isEmpty() || boundToSlot(worn) || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			net.minecraft.world.item.ItemStack piece = worn.copy();

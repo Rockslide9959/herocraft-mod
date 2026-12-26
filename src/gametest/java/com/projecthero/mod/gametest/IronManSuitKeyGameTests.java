@@ -10,7 +10,9 @@ import com.projecthero.mod.ghostrider.GhostRider;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.EraThree;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
@@ -118,7 +120,7 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 			String way = repeaters ? "with Micro-Repeaters: " : "without: ";
 			ServerPlayer p = tony(h);
 			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, repeaters ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
-			h.assertTrue(!hint(p), way + "nothing parked");
+			withoutAnybodysRacks(p, () -> h.assertTrue(!hint(p), way + "nothing parked"));
 			p.getInventory().add(new ItemStack(IronManItems.armor(EraThree.SENTINEL, net.minecraft.world.item.ArmorItem.Type.HELMET)));
 			h.assertTrue(!hint(p), way + "a piece in the pack goes on, it is not called");
 			p.getInventory().clearContent();
@@ -138,6 +140,73 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** With Micro-Repeaters a racked suit counts too, also one on a platform that is nobody's (H opens the list with it); somebody else's doesn't. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theHintCountsARackedSuitWithRepeaters(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+		withoutAnybodysRacks(p, () -> {
+			BlockPos rel = new BlockPos(6, 1, 6);
+			h.setBlock(rel, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM);
+			var rack = (IronManSuitPlatformBlockEntity) h.getBlockEntity(rel);
+			h.assertTrue(!hint(p), "an empty platform");
+			for (var type : EraThreeTestKit.TYPES) {
+				ItemStack piece = new ItemStack(IronManItems.armor("mark_9", type));
+				IronManEnergy.stampStack(piece, IronManEnergy.capacity("mark_9"), IronManEnergy.maxIntegrity("mark_9"));
+				rack.store(piece);
+			}
+			h.assertTrue(rack.owner().isEmpty() && hint(p) && com.projecthero.mod.ironman.suit.IronManSuitCall.hOptions(p).size() == 1, "nobody's platform");
+			rack.bindTo(java.util.UUID.randomUUID());
+			h.assertTrue(!hint(p), "somebody else's platform");
+			rack.bindTo(p.getUUID());
+			h.assertTrue(hint(p), "their own platform");
+			rack.clearContent();
+			h.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
+		});
+		leave(h, p);
+		h.succeed();
+	}
+
+	/**
+	 * Other tests in the same world leave suits on platforms that are nobody's, and those are anybody's to call: {@code run} with all of them
+	 * somebody else's, and nobody's again after it (within the one tick, so no other test sees it).
+	 */
+	private static void withoutAnybodysRacks(ServerPlayer p, Runnable run) {
+		var level = p.serverLevel();
+		var registry = StarkPlatformRegistry.get(level);
+		var stranger = java.util.UUID.randomUUID();
+		var racks = new java.util.ArrayList<IronManSuitPlatformBlockEntity>();
+		int cx = p.getBlockX() >> 4, cz = p.getBlockZ() >> 4;
+		for (int x = cx - 7; x <= cx + 7; x++) { // (one just placed is not in the registry yet)
+			for (int z = cz - 7; z <= cz + 7; z++) {
+				var chunk = level.getChunkSource().getChunkNow(x, z);
+				if (chunk != null) {
+					for (var e : chunk.getBlockEntities().values()) {
+						if (e instanceof IronManSuitPlatformBlockEntity r && r.owner().isEmpty()) {
+							racks.add(r);
+						}
+					}
+				}
+			}
+		}
+		racks.forEach(r -> r.bindTo(stranger));
+		var records = registry.platformsFor(p.getUUID(), level.dimension());
+		records.removeIf(e -> e.owner().isPresent());
+		records.forEach(e -> registry.put(level, e.blockPos(), java.util.Optional.of(stranger), e.suitId(), e.pieceMask(), e.suitEnergy(), e.suitIntegrity()));
+		try {
+			run.run();
+		} finally {
+			for (var r : racks) {
+				registry.remove(level, r.getBlockPos()); // (a record keeps its owner otherwise)
+				r.bindTo(null);
+			}
+			for (var e : records) {
+				registry.remove(level, e.blockPos());
+				registry.put(level, e.blockPos(), java.util.Optional.empty(), e.suitId(), e.pieceMask(), e.suitEnergy(), e.suitIntegrity());
+			}
+		}
+	}
+
 	private static boolean hint(ServerPlayer p) {
 		return com.projecthero.mod.ironman.suit.IronManSuitCall.wouldCall(p);
 	}
@@ -149,7 +218,7 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 		tapH(p, false);
 		h.assertTrue("none".equals(EraThreeCall.takeLastSaid(p)), "nothing parked, nothing carried");
 		tapH(p, true);
-		h.assertTrue("none".equals(EraThreeCall.takeLastSaid(p)), "nor with Shift");
+		h.assertTrue(EraThreeCall.takeLastSaid(p) == null, "with Shift it is the power selector's (nothing is lent out)");
 		wear(p, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
 		s.setIntegrity(0f);
@@ -162,7 +231,7 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 		s.setEnergy(IronManEnergy.capacity(EraThree.SENTINEL));
 		s.moveTo(s.getX(), s.getY(), s.getZ() + 80);
 		tapH(p, true);
-		h.assertTrue("no_shift".equals(EraThreeCall.takeLastSaid(p)), "Shift+H with it far off");
+		h.assertTrue(EraThreeCall.takeLastSaid(p) == null && !s.calledIn(), "Shift + a tap never calls it");
 		s.discard();
 		wear(p, EraThree.SENTINEL);
 		IronManSentryEntity opening = IronManSentryEntity.deploy(p);

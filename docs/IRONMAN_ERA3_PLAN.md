@@ -110,7 +110,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 - Also on the wheel (10 in all): Blades, Wrist Lasers 7, Shoulder Rockets 9 x4, Pressure Burst 14, Tractor Beam, Power Tap, Energy Shield 90.
 - Passive: first hit out of cloak x1.6 (Mk V is x2 of much smaller hits). No sculk, no footsteps, no jet sound.
 - Weakness: lowest integrity; water or rain shows its outline while cloaked.
-- **Sentry job, scouts:** invisible. Marks enemies within 48 through walls, only you and your squad see it. Shoots (15, silent) only
+- **Sentry job, scouts:** invisible. Marks enemies within 48 through walls, only you and your squad see it. X cloaks / uncloaks it (user). Shoots (15, silent) only
   in Defense or when something hits you.
 
 ## Mk XIII Starbound
@@ -219,6 +219,17 @@ All four are in, with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. 
 
 - **C call without Stark Gear is Era III only** (user, 2026-12-25: "New suits only"). Mk VI to IX keep needing Micro-Repeaters.
 - **Mk XII Wraith** (`EraThreeWraith`): a parked one is invisible; its owner and squad see a ghost of it. In Stay and Follow it only shoots what hit its owner.
+- **Mk XII cloaks (user)**:
+  - Hold H = Sentry Mode / Cloak (`IronManMk5CPicker`, lists of options; a third goes on top). Cloak is the Mk V's armour-only cloak
+    (`EraOneMk5Cloak.SUITS`): same 20 damage, same 10 s, own cooldown per suit. It and Full Cloak end each other.
+  - X with no suit on switches the standing one's cloak (`EraThreeWraith.sentryKey`, `IronManSentryEntity.toggleCloak`): within 128 blocks, or
+    looked at within 16 when Power Armour, Symbiote, Falcon or Ant-Man has X. Sneak + X stays theirs. Uncloaked it still scouts.
+  - Who stands behind it is hidden (`client/ironman/SuitShade`): living things up to 8 blocks behind are drawn after the entity pass with the
+    suit's outline in the depth buffer, which is then taken out again (`shaders/core/suit_shade`). Name and shadow go once head and chest are covered.
+    With an Iris shader pack, or no depth copy, a covered one is simply not drawn. A mob does not newly target a covered player
+    (`EraThreeWraith.shaded`); bosses and mobs already on them do.
+  - Hidden in either cloak: plates, glow, gauntlet, jets, boost rings, trails, arm blades. Tony's own chest reactor DOES show
+    in the armour-only cloak, Mk V and Mk XII (user: "Yes, show it"; `EraOneMk5Cloak.ownReactorShows`); nothing shows in Full Cloak.
 - **Mk XIII Starbound** (`EraThreeStarbound`, `OrbitalLanceEntity`): no height limit and hazard immune, like the Mk VIII. The lance stops at a roof's edge.
   The parked suit comes down while its owner stands within 4 blocks of its post, so it can be used. Unmarked enemies are shot within 24 blocks of the post.
 - **Mk XIV Legion Command** (`EraThreeLegion`): the order lives on each suit (`IronManSentryEntity.command`), is never saved, and overrides its own mode.

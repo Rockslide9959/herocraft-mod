@@ -64,7 +64,9 @@ public final class GhostRiderFire {
 	}
 
 	public static void releaseR(ServerPlayer p) {
-		HOLDS.remove(p.getUUID());
+		if (HOLDS.remove(p.getUUID()) != null && !breathing(p)) {
+			GhostRiderChain.needsSpirit(p); // a tap is the chain's (held long enough it was the breath, and has said why not)
+		}
 		endBreath(p);
 	}
 
