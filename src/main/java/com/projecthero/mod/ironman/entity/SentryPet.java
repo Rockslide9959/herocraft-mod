@@ -27,7 +27,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 (user: "make it so that you van give your dog and armour aswell please", "Yes let the dog shoot at enemies please"): one suit sent
- * to one tamed wolf. It lands beside the dog, goes over to it plate by plate ({@link PetPlates}) and stays until it is called back, broken
+ * to one tamed wolf. It comes down on the dog from above and folds itself round it ({@link PetAbove}; where there is no room for that it lands
+ * beside it and goes over plate by plate, {@link PetPlates}) and stays until it is called back, broken
  * or the dog is gone; then the plates go back the same way and the suit flies home. All of it is a state of the standing suit's own entity
  * ({@link IronManSentryEntity#PHASE_LEND}), which holds the four stacks throughout, follows the dog about unseen and is saved with it.
  */
@@ -46,6 +47,9 @@ final class SentryPet {
 	private final IronManSentryEntity suit;
 	private LivingEntity dog;
 	private Vec3 spot;
+	/** How high over the animal's feet it hangs before it comes down on it; 0 = no room up there: it lands beside it. And the clock when it was called back. */
+	private double over;
+	private float turned;
 	/** Where on the animal it climbs off, as it was when it started. */
 	private PetClimb.Points climb;
 	private int lost, quiet = PetPlates.FOLD_AFTER, nextShot;
@@ -84,6 +88,18 @@ final class SentryPet {
 		if (pet != null) {
 			SentryLend.LENT.putIfAbsent(id, suit); // after a reload
 		}
+		if (pet == null && suit.overPet()) { // gone while it was closing round it: it opens again by itself
+			if (left && owner != null && suit.stepKind() == IronManSentryEntity.STEP_PET_ABOVE) {
+				SentryLend.say(owner, ChatFormatting.GOLD, "pet_left", SentryLend.name(suit));
+			}
+			if (suit.stepKind() == IronManSentryEntity.STEP_PET_ABOVE) {
+				unfold(suit);
+			} else {
+				suit.setStepper(suit, IronManSentryEntity.STEP_PET_ABOVE_OFF);
+				unfolding(null, suit.stageTicks());
+			}
+			return;
+		}
 		if (pet == null) {
 			if (left && owner != null) {
 				SentryLend.say(owner, ChatFormatting.GOLD, "pet_left", SentryLend.name(suit));
@@ -111,6 +127,10 @@ final class SentryPet {
 			}
 			case IronManSentryEntity.LEND_CLOSE -> {
 				hold(pet);
+				if (suit.overPet()) {
+					folding(level, pet, t);
+					return;
+				}
 				for (PetPlates.Part p : PetPlates.PARTS) {
 					if (t == p.start() + 1) {
 						IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.3f, 1.3f);
@@ -128,6 +148,10 @@ final class SentryPet {
 				hold(pet);
 				if (suit.risingOffPet()) {
 					rise(level, pet, t);
+					return;
+				}
+				if (suit.overPet()) {
+					unfolding(pet, t);
 					return;
 				}
 				if (t % 4 == 1 && t < PetPlates.OFF_TICKS - 4) {
@@ -160,19 +184,37 @@ final class SentryPet {
 			return;
 		}
 		if (spot == null || !suit.noPhysics && t % 5 == 0) {
-			spot = beside(level, pet);
+			spot = place(level, pet);
 		}
 		if (!suit.noPhysics && !suit.travel(pet, spot)) {
 			return; // v0.18.11: round what is in the way; no way in: it waits outside
 		}
-		suit.noPhysics = true; // the last steps: down beside it
+		suit.noPhysics = true; // the last steps: over it, or down beside it
 		hold(pet);
-		if (spot.distanceTo(pet.position()) > besideBy(pet) + 0.6) {
+		if (over > 0) {
+			spot = place(level, pet); // it may have moved, or lain down
+			if (over <= 0) {
+				suit.noPhysics = false; // under a roof by now: round to its side
+				return;
+			}
+		} else if (spot.distanceTo(pet.position()) > besideBy(pet) + 0.6) {
 			spot = beside(level, pet);
 		}
 		Vec3 step = spot.subtract(suit.position()).scale(0.3);
-		face(pet, 25f);
+		if (over > 0) {
+			suit.setYRot(Mth.approachDegrees(suit.getYRot(), pet.yBodyRot, 25f));
+			suit.setYHeadRot(suit.getYRot());
+		} else {
+			face(pet, 25f);
+		}
 		suit.moveTo(suit.getX() + step.x, suit.getY() + step.y, suit.getZ() + step.z, suit.getYRot(), 0f);
+		if (suit.position().distanceTo(spot) < 0.12 && over > 0) {
+			suit.hangOver(spot, suit.getYRot());
+			suit.setStepper(pet, IronManSentryEntity.STEP_PET_ABOVE);
+			suit.lendStage(IronManSentryEntity.LEND_CLOSE);
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.THRUSTER, 0.7f, 1.2f);
+			return;
+		}
 		if (suit.position().distanceTo(spot) < 0.12) {
 			suit.noPhysics = false;
 			suit.landed();
@@ -181,6 +223,107 @@ final class SentryPet {
 			suit.lendStage(IronManSentryEntity.LEND_CLOSE);
 			IronManSounds.play(suit, IronManSounds.POD_LAND, 0.4f, 1.4f);
 		}
+	}
+
+	// ------------------------------------------------------------------ v0.18.11 from above (user: "the armour flies above the pet and then descend and opens up and closes and folds around the pet")
+
+	/** Where it goes to: over the animal, if there is room for it to come down from there; else beside it. */
+	private Vec3 place(ServerLevel level, LivingEntity pet) {
+		over = room(level, pet);
+		return over > 0 ? pet.position().add(0, over, 0) : beside(level, pet);
+	}
+
+	/** How high over the animal's feet it can hang and come down without going through a block: a full drop, or a shorter one; 0 = not at all. */
+	private double room(ServerLevel level, LivingEntity pet) {
+		double top = PetBody.top(pet);
+		Vec3 at = pet.position(), fwd = Vec3.directionFromRotation(0f, pet.yBodyRot);
+		double wide = pet.getBbWidth() / 2 + 0.15;
+		if (!level.noCollision(suit, new net.minecraft.world.phys.AABB(at.x - wide, at.y + Math.min(1.0, top * 0.6), at.z - wide, at.x + wide, at.y + top + 0.5, at.z + wide))) {
+			return 0;
+		}
+		for (double gap : new double[] { 0.55, 0.3, 0.1 }) {
+			double up = top + gap;
+			boolean clear = level.noCollision(suit, suit.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at.add(0, up, 0)));
+			for (double way : new double[] { 0.75, -0.75 }) { // it leans forward as it comes: its head and its boots swing out
+				Vec3 end = at.add(fwd.scale(way));
+				clear &= level.noCollision(suit, new net.minecraft.world.phys.AABB(end.x - 0.3, at.y + top, end.z - 0.3, end.x + 0.3, at.y + up + (way > 0 ? 1.4 : 0.6), end.z + 0.3));
+			}
+			if (clear) {
+				return up;
+			}
+		}
+		return 0;
+	}
+
+	/** Coming down and shutting: it hangs on to the animal all the while; its sounds, and when it is on. */
+	private void folding(ServerLevel level, LivingEntity pet, int t) {
+		suit.hangOver(pet.position().add(0, over, 0), Mth.approachDegrees(suit.getYRot(), pet.yBodyRot, 25f));
+		int c = t + PetAbove.START;
+		if (c < PetAbove.JETS_OUT - 4 && c % 14 == 0) { // hanging there, then easing itself down
+			IronManSuitUpSounds.playOn(suit, 0.5, 0, IronManSuitUpSounds.THRUSTER, c < 10 ? 0.5f : 0.7f, 1.25f - Math.max(0, c) * 0.008f);
+		}
+		if (c == 10) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, 1.1f);
+		}
+		if (c > 10 && c < 36 && c % 4 == 0) { // its front opens, its limbs let go
+			IronManSuitUpSounds.playOn(suit, 0.5, 0, IronManSuitUpSounds.UNLOCK, 0.45f, 1.0f + c * 0.01f);
+		}
+		if (c == (int) PetAbove.LANDED) {
+			IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 1.0f);
+			IronManSounds.play(suit, IronManSounds.POD_LAND, 0.35f, 1.5f);
+			level.sendParticles(ParticleTypes.CLOUD, pet.getX(), pet.getY() + 0.1, pet.getZ(), 8, 0.35, 0.02, 0.35, 0.03);
+		}
+		if (c > PetAbove.LANDED && c < PetAbove.FACE && c % 3 == 0) { // panel after panel turns over and shuts
+			boolean shut = c > 55;
+			IronManSuitUpSounds.playOn(pet, 0.5, 0, shut && c % 2 == 0 ? IronManSuitUpSounds.LOCK : IronManSuitUpSounds.UNLOCK, 0.45f, 1.0f + (c - 47) * 0.012f);
+			if (shut) {
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + pet.getBbHeight() * 0.6, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
+			}
+		}
+		if (c == (int) PetAbove.TICKS - 3) {
+			IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.FACEPLATE_SHUT, 0.9f, 1.1f);
+		}
+		if (c >= PetAbove.ON_TICKS) {
+			on(level, pet);
+		}
+	}
+
+	/** Called back half way, or the animal is gone ({@code who} = the suit itself): what it did, backwards. */
+	private void unfold(Entity who) {
+		turned = suit.stageTicks() + PetAbove.START;
+		suit.petTarget(null);
+		suit.setStepper(who, IronManSentryEntity.STEP_PET_ABOVE_OFF);
+		suit.lendStage(IronManSentryEntity.LEND_OPEN);
+		IronManSounds.play(suit, IronManSounds.RELEASE, 0.6f, 1.2f);
+	}
+
+	private void unfolding(LivingEntity pet, int t) {
+		if (pet != null) {
+			suit.hangOver(pet.position().add(0, over, 0), pet.yBodyRot);
+		}
+		float c = turned - t * PetAbove.BACK_SPEED;
+		if (t % 3 == 1 && c > 10f) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.45f, 1.1f + t * 0.01f);
+		}
+		if (t % 12 == 6) {
+			IronManSuitUpSounds.playOn(suit, 0.5, 0, IronManSuitUpSounds.THRUSTER, 0.6f, 1.2f);
+		}
+		if (c <= 0f) {
+			suit.lendDone(); // whole, in the air where it began: from here it flies as ever
+		}
+	}
+
+	/** The animal looks up at what is coming down on it, then holds its head still. After everything has ticked. */
+	private boolean lookUp() {
+		LivingEntity pet = suit.stepKind() == IronManSentryEntity.STEP_PET_ABOVE ? wearer() : null;
+		if (pet == null) {
+			return false;
+		}
+		if (!PetBody.steered(pet)) {
+			pet.setXRot(-PetAbove.lookUp(suit.stageTicks() + PetAbove.START));
+			pet.setYHeadRot(pet.yBodyRot);
+		}
+		return true;
 	}
 
 	/** Called back, broken, or its owner wants the suit: off, plate by plate. */
@@ -194,6 +337,10 @@ final class SentryPet {
 		}
 		if (pet == null || suit.lendStage() == IronManSentryEntity.LEND_FLY || suit.lendStage() == IronManSentryEntity.LEND_PARTS) {
 			suit.lendDone();
+			return;
+		}
+		if (suit.overPet()) {
+			unfold(pet);
 			return;
 		}
 		// v0.18.11: with Micro-Repeaters it flies to its owner in parts, but back to its place it climbs off by itself (whom: PetClimbs)
@@ -333,6 +480,9 @@ final class SentryPet {
 	 * or the dog's own wish to look at its owner would pull its head away again.
 	 */
 	void look() {
+		if (lookUp()) {
+			return;
+		}
 		LivingEntity pet = foe == null || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : wearer();
 		if (pet == null || foe.isRemoved() || foe.level() != pet.level()) {
 			foe = null;

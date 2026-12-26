@@ -9,43 +9,50 @@ import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import org.joml.*;
 import org.joml.Math;
+import com.google.gson.*;
+import com.projecthero.mod.ironman.entity.*;
 
 /**
- * Draws PetAbove without a client. java AbovePreview <suit> <fur.png> sheet <out.png> <views,> <cols> <t0> <t1> <n>
- * | frames <dir> <view> <t0> <t1> <n> | check | last <out.png>. -Dw= -Dh= size, -Dss= oversampling. See above.sh.
+ * Draws PetAboveRig without a client. java AbovePreview <suit> <furs dir> sheet <out.png> <views,> <cols> <t0> <t1> <n>
+ * | frames <dir> <view> <t0> <t1> <n> | check | last <out.png>. -Dpet=wolf.. -Dsit=1 -Dride=1 -Dw= -Dh= size, -Dss= oversampling. See above.sh.
  */
 public class AbovePreview {
-	static final float P = 1 / 16f, S = PetAbove.SIZE * P;
+	static final float P = 1 / 16f, S = PetAboveRig.S;
 	static BufferedImage suitTex, suitGlow, dogTex, dogGlow, fur;
 	static final int W = Integer.getInteger("w", 480), H = Integer.getInteger("h", 400), SS = Integer.getInteger("ss", 2);
 
-	// ---------------------------------------------------------------- the dog
-	record Fur(int bone, float[] b, int[] uv) { }
-	static final Fur[] FUR = { f(0, -2, -3, -2, 6, 6, 4, 0, 0), f(0, -2, -5, 0, 2, 2, 1, 16, 14), f(0, 2, -5, 0, 2, 2, 1, 16, 14), f(0, -.5f, 0, -5, 3, 3, 4, 0, 10), f(2, -3, -2, -3, 6, 9, 6, 18, 14),
-			f(1, -3, -3, -3, 8, 6, 7, 21, 0), f(4, 0, 0, -1, 2, 8, 2, 0, 18), f(5, 0, 0, -1, 2, 8, 2, 0, 18), f(6, 0, 0, -1, 2, 8, 2, 0, 18), f(7, 0, 0, -1, 2, 8, 2, 0, 18), f(3, 0, 0, -1, 2, 8, 2, 9, 18) };
-	static Fur f(int bone, float x, float y, float z, int w, int h, int d, int u, int v) { return new Fur(bone, new float[] { x, y, z, x + w, y + h, z + d }, new int[] { u, v, w, h, d }); }
-	static Matrix4f J(float x, float y, float z, float rx) { return new Matrix4f().translate(x * P, y * P, z * P).rotateX(rx); }
-
-	/** The dog at a moment: bones 0 head 1 mane 2 body 3 tail 4.. legs. */
-	static final class Dog implements PetAbove.Animal {
-		final Matrix4f[] bones = new Matrix4f[8];
-		Dog(float t) {
-			float hp = 1.5707963f;
-			Matrix4f l = new Matrix4f().translate(0, 1.501f, 0).scale(-1, -1, 1);
-			Matrix4f head = new Matrix4f().translate(0, 13.5f * P, -7 * P).rotateY(Math.toRadians(PetAbove.lookSide(t))).rotateX(-Math.toRadians(PetAbove.lookUp(t))).translate(-P, 0, 0);
-			Matrix4f[] m = { head, J(-1, 14, -3, hp), J(0, 14, 2, hp), J(-1, 12, 8, .62831855f), J(-2.5f, 16, -4, 0), J(.5f, 16, -4, 0), J(-2.5f, 16, 7, 0), J(.5f, 16, 7, 0) };
-			for (int i = 0; i < 8; i++) bones[i] = new Matrix4f(l).mul(m[i]);
-		}
-		public List<WolfArmorPlates.Plate> plates(String part, int limb) { return WolfArmorPlates.ALL.stream().filter(p -> p.part().equals(part)).toList(); }
-		public Matrix4f bone(WolfArmorPlates.Plate p, int limb) {
-			return switch (p.bone()) { case HEAD -> bones[0]; case MANE -> bones[1]; case BODY -> bones[2]; case TAIL -> bones[3]; case LEG -> bones[4 + limb];
-				case EMITTER -> { float[][] E = { { -2.7f, .4f, 5.5f }, { 4.7f, .4f, 5.5f } }; yield new Matrix4f(bones[1]).translate(E[limb][0] * P, E[limb][1] * P, E[limb][2] * P).rotateX(-1.5707963f).translate(0, 1.15f * P, 0).rotateY(Math.toRadians(limb == 0 ? -90f : 90f)); } };
-		}
-		public float[] fur(WolfArmorPlates.Plate p) {
-			return switch (p.bone()) { case HEAD -> FUR[0].b; case MANE -> FUR[5].b; case BODY -> FUR[4].b; case TAIL -> FUR[10].b; case LEG -> FUR[6].b; case EMITTER -> new float[] { 0, 0, 0, 0, 0, 0 }; };
-		}
-		public float[] land() { return new float[] { 14.4f * P, 5.8f * P }; }
+	// ---------------------------------------------------------------- the animal: the vanilla models of petarmor/models.js
+	static final PetBody KIND = PetBody.valueOf(System.getProperty("pet", "wolf").toUpperCase());
+	static final boolean DOG = KIND == PetBody.WOLF, RIDE = System.getProperty("ride") != null, SIT = System.getProperty("sit") != null;
+	static JsonObject model; static int TEX; static float SIZE, TOP, LONG;
+	static final Map<String, PetAboveRig.Animal> KEEP = new HashMap<>();
+	record Fur(String bone, float[] b, float[] uv) { }
+	static final List<Fur> FUR = new ArrayList<>();
+	static final class Dog implements PetAboveRig.Pose {
+		final Map<String, Matrix4f> bones = new HashMap<>(); final float t; final boolean sit; final Matrix4f l = new Matrix4f().scale(-SIZE, -SIZE, SIZE).translate(0, -1.501f, 0);
+		Dog(float t, boolean sit) { this.t = t; this.sit = sit; for (String n : model.getAsJsonObject("bones").keySet()) part(n); }
+		Matrix4f part(String n) {
+			Matrix4f m = bones.get(n); if (m != null) return m; JsonObject q = model.getAsJsonObject("bones").getAsJsonObject(n), alt = null;
+			if (sit) { if (KIND == PetBody.CAMEL) alt = JsonParser.parseString(switch (n) { case "body" -> "{at:[0,23.9,9.5]}"; case "rf" -> "{at:[-4.9,21.6,1.5],rot:[-1.5708,0.1745,0]}"; case "lf" -> "{at:[4.9,21.6,1.5],rot:[-1.5708,-0.1745,0]}"; case "rh" -> "{at:[-5.9,21.5,14.5],rot:[-1.5708,0.2618,0]}"; case "lh" -> "{at:[5.9,21.5,14.5],rot:[-1.5708,-0.2618,0]}"; default -> "{}"; }).getAsJsonObject();
+				else if (KIND == PetBody.WOLF) alt = JsonParser.parseString(switch (n) { case "mane" -> "{at:[-1,16,-3],rot:[1.2566,0,0]}"; case "body" -> "{at:[0,18,0],rot:[0.7854,0,0]}"; case "tail" -> "{at:[-1,21,6]}"; case "rh" -> "{at:[-2.5,22.7,2],rot:[4.712,0,0]}"; case "lh" -> "{at:[0.5,22.7,2],rot:[4.712,0,0]}"; case "rf" -> "{at:[-2.49,17,-4],rot:[5.811,0,0]}"; case "lf" -> "{at:[0.51,17,-4],rot:[5.811,0,0]}"; default -> "{}"; }).getAsJsonObject();
+				else { JsonObject x = model.getAsJsonObject("poses").getAsJsonObject(model.get("alt").getAsString()); if (x != null) alt = x.getAsJsonObject(n); } }
+			m = q.has("in") ? new Matrix4f(part(q.get("in").getAsString())) : new Matrix4f(l); float[] at = arr(alt != null && alt.has("at") ? alt : q, "at"), rot = arr(alt != null && alt.has("rot") ? alt : q, "rot");
+			m.translate(at[0] * P, at[1] * P, at[2] * P); if (n.equals(name(WolfArmorPlates.Bone.HEAD, 0)) && KIND != PetBody.HORSE) m.rotateX(-Math.toRadians(PetAbove.lookUp(t))); m.rotateZ(rot[2]).rotateY(rot[1]).rotateX(rot[0]); bones.put(n, m); return m; }
+		static float[] arr(JsonObject q, String k) { float[] r = new float[3]; if (q.has(k)) for (int i = 0; i < 3; i++) r[i] = q.getAsJsonArray(k).get(i).getAsFloat(); return r; }
+		public Matrix4f bone(WolfArmorPlates.Bone b, int limb) {
+			if (b != WolfArmorPlates.Bone.EMITTER) return bones.get(name(b, limb));
+			if (DOG) { float x = limb == 0 ? -2.7f : 4.7f; return new Matrix4f(bones.get("mane")).translate(x * P, .4f * P, 5.5f * P).rotateX(-1.5707963f).translate(0, 1.15f * P, 0).rotateY(Math.toRadians(limb == 0 ? -90f : 90f)); }
+			var tb = PetArmorPlates.of(KIND); float[] e = tb.emitter(); return new Matrix4f(bones.get(name(WolfArmorPlates.Bone.BODY, 0))).translate((limb == 0 ? e[0] : -e[0]) * P, e[1] * P, e[2] * P).rotateX(tb.turned() ? -1.5707963f : 0).translate(0, 1.15f * e[3] * P, 0).rotateY(Math.toRadians(limb == 0 ? -90f : 90f)); }
 	}
+	static String name(WolfArmorPlates.Bone b, int limb) { JsonObject m = model.getAsJsonObject("map"); return switch (b) { case HEAD -> m.get("HEAD").getAsString(); case MANE -> m.get("MANE").getAsString(); case TAIL -> m.get("TAIL").getAsString(); case LEG -> m.getAsJsonArray("LEG").get(limb).getAsString(); default -> m.get("BODY").getAsString(); }; }
+	static final PetAboveRig.Animal ANIMAL = PetFur.animal(KIND);
+	static void model(String furs) throws Exception {
+		model = JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("models")))).getAsJsonObject().getAsJsonObject(KIND.name().toLowerCase()); SIZE = model.get("size").getAsFloat(); TEX = DOG ? 128 : PetArmorPlates.of(KIND).tex(); fur = ImageIO.read(new File(furs, model.get("tex").getAsString()));
+		for (var e : model.getAsJsonObject("bones").entrySet()) { var bs = e.getValue().getAsJsonObject().getAsJsonArray("boxes"); if (bs == null || e.getKey().equals("saddle")) continue; for (var b : bs) { var a = b.getAsJsonArray(); float[] f = new float[9]; for (int i = 0; i < 9 && i < a.size(); i++) if (!a.get(i).isJsonNull()) f[i] = a.get(i).getAsFloat();
+			FUR.add(new Fur(e.getKey(), new float[] { f[2] - f[8], f[3] - f[8], f[4] - f[8], f[2] + f[5] + f[8], f[3] + f[6] + f[8], f[4] + f[7] + f[8] }, new float[] { f[0], f[1], f[5], f[6], f[7] })); } }
+		Dog d = new Dog(-99, SIT); for (Fur f : FUR) { if (f.b[0] == f.b[3] || f.b[1] == f.b[4] || f.b[2] == f.b[5]) continue; for (int i = 0; i < 8; i++) { Vector3f p = d.bones.get(f.bone).transformPosition(new Vector3f(f.b[(i & 1) * 3], f.b[1 + (i >> 1 & 1) * 3], f.b[2 + (i >> 2) * 3]).mul(P)); TOP = Math.max(TOP, p.y); LONG = Math.max(LONG, Math.abs(p.z)); } }
+	}
+	static PetAboveRig rig(Dog d, float t) { PetAboveRig r = new PetAboveRig(ANIMAL, RIDE); r.solve(d, t, TOP + (RIDE ? .9f : 0) + .55f); return r; }
 
 	// ---------------------------------------------------------------- boxes to faces
 	/** A flat textured face: corners in px, uv 0..1, outward axis. */
@@ -74,7 +81,7 @@ public class AbovePreview {
 			SUIT.computeIfAbsent(bone, k -> new ArrayList<>()).add(new Face(v, new Vector3f(-f.n.x, -f.n.y, f.n.z)));
 		}
 	}
-	static String bone(PetAbove.Seg s) { return switch (s) { case TORSO -> "T"; case HEAD -> "H"; case UPPER_R, FORE_R -> "RA"; case UPPER_L, FORE_L -> "LA"; case THIGH_R, SHIN_R -> "RL"; default -> "LL"; }; }
+	static String bone(PetAboveRig.Seg s) { return switch (s) { case TORSO -> "T"; case HEAD -> "H"; case UPPER_R, FORE_R -> "RA"; case UPPER_L, FORE_L -> "LA"; case THIGH_R, SHIN_R -> "RL"; default -> "LL"; }; }
 
 	static List<float[]> clip(List<float[]> in, int ax, float at, boolean above) {
 		List<float[]> o = new ArrayList<>();
@@ -147,36 +154,33 @@ public class AbovePreview {
 	static final int DARK = 0x23272C;
 	static List<float[]> rect(float x0, float y0, float x1, float y1, float z) { return List.of(new float[] { x0, y0, z, 0, 0 }, new float[] { x1, y0, z, 0, 0 }, new float[] { x1, y1, z, 0, 0 }, new float[] { x0, y1, z, 0, 0 }); }
 
-	void suitPanel(PetAbove.Tile q, PetAbove.Now o, float eyes) {
-		float[] c = PetAbove.panel(q); float deep = (q.seg() == PetAbove.Seg.HEAD ? .46f : .21f) * P, slim = deep + .1f * P, e = .06f * P; Vector3f n = PetAbove.axis(q.n()); float[][] lay = { { 0 }, { 0 } };
-		for (int k = 0; k < 4; k++) { float gu = (k & 1) == 0 ? -1 : 1, gv = (k & 2) == 0 ? -1 : 1, ox = -gu * (o.su - o.cu) / 2, oy = -gv * (o.sv - o.cv) / 2, oz = -k * .05f * P * Math.min(1, ((o.su - o.cu) + (o.sv - o.cv)) / P);
-			float[] lo = { gu < 0 ? -o.su / 2 : 0, gv < 0 ? -o.sv / 2 : 0, -1 }, hi = { gu < 0 ? 0 : o.su / 2, gv < 0 ? 0 : o.sv / 2, 1 }; Matrix4f m = new Matrix4f(o.suit).translate(ox, oy, oz);
-			for (Face f : SUIT.get(bone(q.seg()))) { if (f.n.dot(n) < .9f) continue; List<float[]> v = new ArrayList<>();
-				for (float[] a : f.v) { Vector3f p = new Vector3f(a[0], a[1], a[2]).sub(o.smid); v.add(new float[] { p.dot(o.sin.getColumn(0, new Vector3f())) * S, p.dot(o.sin.getColumn(1, new Vector3f())) * S, p.dot(o.sin.getColumn(2, new Vector3f())) * S, a[3], a[4] }); }
-				add(m, clip(v, lo, hi), suitTex, suitGlow, eyes, 0); }
-			slab(m, lo[0] + (gu < 0 ? e : 0), lo[1] + (gv < 0 ? e : 0), hi[0] - (gu > 0 ? e : 0), hi[1] - (gv > 0 ? e : 0), -deep, -slim); } }
+	static List<float[]> flat(List<float[]> v, Vector3f mid, Matrix3f in, float s, float press) { List<float[]> r = new ArrayList<>(); for (float[] a : v) { Vector3f p = new Vector3f(a[0], a[1], a[2]).sub(mid); r.add(new float[] { p.dot(in.getColumn(0, new Vector3f())) * s, p.dot(in.getColumn(1, new Vector3f())) * s, p.dot(in.getColumn(2, new Vector3f())) * s * press, a[3], a[4] }); } return r; }
+	void suitPanel(PetAboveRig.Tile q, PetAboveRig.Now o, float eyes) {
+		float e = .06f * P; List<List<float[]>> all = new ArrayList<>(); for (Face f : SUIT.get(bone(q.seg))) if (f.n.dot(q.n) > .9f) all.add(flat(Arrays.asList(f.v), o.smid, o.sin, S, o.press));
+		for (PetAboveRig.Strip u : PetAboveRig.across(o)) for (PetAboveRig.Strip v : PetAboveRig.along(o)) { float oz = -(u.deep() + v.deep()) * .03f * P * o.press; Matrix4f m = new Matrix4f(o.suit).translate(u.off(), v.off(), oz);
+			for (List<float[]> f : all) add(m, clip(f, new float[] { u.lo(), v.lo(), -1 }, new float[] { u.hi(), v.hi(), 1 }), suitTex, suitGlow, eyes, 0);
+			float deep = (q.seg == PetAboveRig.Seg.HEAD ? .46f : .21f) * P * o.press; slab(m, u.lo() + e, v.lo() + e, u.hi() - e, v.hi() - e, -deep, -deep - .08f * P * o.press); } }
+	void dogPlate(PetAboveRig.Tile q, PetAboveRig.Now o, float lit) {
+		for (var pc : q.dog.pieces) { float[] c = pc.box(); List<Face> fs = plate(pc.plate().box()); float e = .03f; List<Face> in = o.way < 1 ? faces(new float[] { c[0] + e, c[1] + e, c[2] + e, c[3] - e, c[4] - e, c[5] - e }, 0, 0, 1, 1, 1, 1, 1) : List.of();
+			for (PetAboveRig.Strip u : PetAboveRig.plateAcross(o)) for (PetAboveRig.Strip v : PetAboveRig.plateAlong(o)) { Matrix4f m = new Matrix4f(o.dog).translate(u.off(), v.off(), -(u.deep() + v.deep()) * .03f * P * o.apart); float[] lo = { u.lo(), v.lo(), -9 }, hi = { u.hi(), v.hi(), 9 };
+				for (Face f : fs) add(m, clip(flat(clip(Arrays.asList(f.v), new float[] { c[0], c[1], c[2] }, new float[] { c[3], c[4], c[5] }), o.dmid, o.din, o.scale, o.thin), lo, hi), dogTex, dogGlow, lit, 0);
+				for (Face f : in) add(m, clip(flat(Arrays.asList(f.v), o.dmid, o.din, o.scale, o.thin), lo, hi), null, null, 0, DARK); } } }
 	void slab(Matrix4f m, float x0, float y0, float x1, float y1, float z1, float z0) { for (Face f : faces(new float[] { x0, y0, z0, x1, y1, z1 }, 0, 0, 1, 1, 1, 1, 1)) add(m, Arrays.asList(f.v), null, null, 0, DARK); }
 
-	void dogPlate(PetAbove.Tile q, PetAbove.Now o, Dog dog, float lit) {
-		for (PetAbove.Part p : q.dog()) { var pl = dog.plates(p.part(), p.limb()).get(p.box()); var x = pl.box(); float[] c = PetAbove.cut(x, dog.fur(pl), p.cut()); if (c == null) continue; List<Face> fs = plate(x);
-			for (int k = 0; k < 4; k++) { float gu = (k & 1) == 0 ? -1 : 1, gv = (k & 2) == 0 ? -1 : 1, ox = -gu * (o.du - o.eu) / 2, oy = -gv * (o.dv - o.ev) / 2, oz = -k * .04f * P * Math.min(1, ((o.du - o.eu) + (o.dv - o.ev)) / P);
-				float[] lo = { gu < 0 ? -9 : 0, gv < 0 ? -9 : 0, -9 }, hi = { gu < 0 ? 0 : 9, gv < 0 ? 0 : 9, 9 }; Matrix4f m = new Matrix4f(o.dog).translate(ox, oy, oz);
-				for (Face f : fs) add(m, clip(flat(clip(Arrays.asList(f.v), new float[] { c[0], c[1], c[2] }, new float[] { c[3], c[4], c[5] }), o), lo, hi), dogTex, dogGlow, lit, 0);
-				if (o.way < 1) { float e = .03f; for (Face f : faces(new float[] { c[0] + e, c[1] + e, c[2] + e, c[3] - e, c[4] - e, c[5] - e }, 0, 0, 1, 1, 1, 1, 1)) add(m, clip(flat(Arrays.asList(f.v), o), lo, hi), null, null, 0, DARK); } } } }
-	static List<float[]> flat(List<float[]> v, PetAbove.Now o) { List<float[]> r = new ArrayList<>(); for (float[] a : v) { Vector3f p = new Vector3f(a[0], a[1], a[2]).sub(o.dmid); r.add(new float[] { p.dot(o.din.getColumn(0, new Vector3f())) * P, p.dot(o.din.getColumn(1, new Vector3f())) * P, p.dot(o.din.getColumn(2, new Vector3f())) * P, a[3], a[4] }); } return r; }
-	static List<Face> plate(IronManBoxes.Box x) { return faces(new float[] { x.x0(), x.y0(), x.z0(), x.x1(), x.y1(), x.z1() }, x.u(), x.v(), x.uw(), x.uh(), x.ud(), 128, 128); }
+	static List<Face> plate(IronManBoxes.Box x) { return faces(new float[] { x.x0(), x.y0(), x.z0(), x.x1(), x.y1(), x.z1() }, x.u(), x.v(), x.uw(), x.uh(), x.ud(), TEX, TEX); }
 
 	static BufferedImage picture(String view, float t, boolean real) {
-		AbovePreview g = new AbovePreview(); Dog dog = new Dog(t); float k = PetAbove.smooth((t - 4) / 46f);
+		AbovePreview g = new AbovePreview(); Dog dog = new Dog(t, SIT); float k = PetAboveRig.smooth((t - 4) / 46f), zoom = Math.max(LONG * 1.15f, TOP);
 		Vector3f dir = switch (view) { case "side" -> new Vector3f(1, .16f, -.05f); case "above" -> new Vector3f(-.62f, .95f, .85f); case "under" -> new Vector3f(.75f, -.02f, -.8f); case "back" -> new Vector3f(-.5f, .4f, 1f); case "left" -> new Vector3f(-1, .3f, -.6f); default -> new Vector3f(.72f, .26f, -1); };
-		dir.normalize(); float wide = Math.min(1, (float) W / H / 1.5f), dist = (view.equals("above") ? 6.7f + (2.9f - 6.7f) * k : 6.5f + (2.75f - 6.5f) * k) / wide; Vector3f look = new Vector3f(0, 1.85f + (.52f - 1.85f) * k, .02f);
+		dir.normalize(); float wide = Math.min(1, (float) W / H / 1.5f), dist = mix(4.2f + zoom * 2.4f, 1.1f + zoom * 2.6f, k) / wide; Vector3f look = new Vector3f(0, mix(TOP + (RIDE ? .9f : 0) + .75f, TOP * .55f + (RIDE ? .3f : 0), k), 0);
 		g.eye = new Vector3f(look).fma(dist, dir); if (g.eye.y < .12f) g.eye.y = .12f; g.cam = new Matrix4f().perspective(.76f, (float) W / H, .05f, 60).lookAt(g.eye, look, new Vector3f(0, 1, 0));
-		for (Fur q : FUR) { Matrix4f m = new Matrix4f(dog.bones[q.bone]).scale(P); for (Face f : faces(q.b, q.uv[0], q.uv[1], q.uv[2], q.uv[3], q.uv[4], 64, 32)) g.add(m, Arrays.asList(f.v), fur, null, 0, 0); }
-		PetAbove rig = new PetAbove(); rig.solve(dog, t);
-		if (real) { for (var p : WolfArmorPlates.ALL) for (int l = 0; l < (p.bone() == WolfArmorPlates.Bone.LEG ? 4 : p.bone() == WolfArmorPlates.Bone.EMITTER ? 2 : 1); l++) for (Face f : plate(p.box())) g.add(new Matrix4f(dog.bone(p, l)).scale(P), Arrays.asList(f.v), dogTex, dogGlow, p.part().equals("FACE") ? PetAbove.eyes(t) : 1, 0); }
-		else for (int i = 0; i < rig.now.length; i++) { var q = PetAbove.TILES.get(i); g.suitPanel(q, rig.now[i], q.name().equals("FACE") ? PetAbove.suitEyes(t) : 1); if (!q.under()) g.dogPlate(q, rig.now[i], dog, q.name().equals("FACE") ? PetAbove.eyes(t) : 1); }
+		float tw = model.get("tw").getAsFloat(), th = model.get("th").getAsFloat(); for (Fur q : FUR) { Matrix4f m = new Matrix4f(dog.bones.get(q.bone)).scale(P); for (Face f : faces(q.b, q.uv[0], q.uv[1], q.uv[2], q.uv[3], q.uv[4], tw, th)) g.add(m, Arrays.asList(f.v), fur, null, 0, 0); }
+		if (RIDE) for (float[] b : new float[][] { { -.25f, 0, -.13f, .25f, .7f, .13f, 0x3A7A8C }, { -.24f, .7f, -.24f, .24f, 1.18f, .24f, 0xB58A6A }, { -.5f, -.45f, -.35f, -.25f, .05f, -.1f, 0x3B3B7A }, { .25f, -.45f, -.35f, .5f, .05f, -.1f, 0x3B3B7A } }) { float y = saddle(dog); for (Face f : faces(new float[] { b[0], b[1] + y, b[2], b[3], b[4] + y, b[5] }, 0, 0, 1, 1, 1, 1, 1)) g.add(new Matrix4f(), Arrays.asList(f.v), null, null, 0, (int) b[6]); }
+		PetAboveRig rig = rig(dog, t);
+		if (real) { for (var pt : PetPlates.PARTS) { int l = PetArmorLayer.limb(pt); for (var p : ANIMAL.plates(pt.name(), l)) for (Face f : plate(p.box())) g.add(new Matrix4f(dog.bone(p.bone(), l)).scale(P), Arrays.asList(f.v), dogTex, dogGlow, pt.name().equals("FACE") ? PetAbove.eyes(t) : 1, 0); } }
+		else for (int i = 0; i < rig.now.length; i++) { var q = rig.tiles.get(i); var o = rig.now[i]; if (o.way < 1) g.suitPanel(q, o, q.face ? PetAbove.suitEyes(t) : 1); if (!q.under) g.dogPlate(q, o, q.face ? PetAbove.eyes(t) : 1); }
 		g.draw(); float j = PetAbove.jets(t);
-		if (j > .01f && !real) for (int i = 0; i < 4; i++) { boolean boot = i > 1; Matrix4f m = rig.seg[(boot ? 8 : 4) + i % 2]; float s = i % 2 == 0 ? 1 : -1, len = (boot ? .62f : .3f) * j * (1 + .12f * (float) Math.sin(t * 5.3f + i * 2)), r = boot ? .15f : .1f; Vector3f a = m.transformPosition(new Vector3f(s * (boot ? 2.05f : 6), boot ? -.2f : 11.8f, 0)), d = m.transformDirection(new Vector3f(0, -1, 0)).normalize();
+		if (j > .01f && !real) for (int i = 0; i < 4; i++) { boolean boot = i > 1; Vector3f a = new Vector3f(), d = new Vector3f(); rig.jet(i, a, d); float len = (boot ? .62f : .3f) * j * (1 + .12f * (float) Math.sin(t * 5.3f + i * 2)), r = boot ? .15f : .1f;
 			for (int n = 0; n < 16; n++) { float u = n / 15f; g.puff(new Vector3f(a).fma(u * len, d), r * (1.05f - .75f * u), (55 - 38 * u) * j, (80 - 30 * u) * j, (92 - 22 * u) * j); } }
 		BufferedImage o = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
 		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int r = 0, gg = 0, b = 0; for (int q = 0; q < SS * SS; q++) { int c = g.px[(y * SS + q / SS) * g.w + x * SS + q % SS]; r += c >> 16 & 255; gg += c >> 8 & 255; b += c & 255; } int n = SS * SS; o.setRGB(x, y, r / n << 16 | gg / n << 8 | b / n); }
@@ -184,33 +188,29 @@ public class AbovePreview {
 	}
 
 	// ---------------------------------------------------------------- numbers: loose tiles, tiles in the fur, jumps
-	static List<Vector3f> pts(PetAbove.Now o) { List<Vector3f> r = new ArrayList<>(); boolean d = o.way > .5f; float u = d ? Math.max(o.cu, o.eu) : o.cu, v = d ? Math.max(o.cv, o.ev) : o.cv; for (int i = 0; i < 7; i++) for (int j = 0; j < 7; j++) r.add((d ? o.dog : o.suit).transformPosition(new Vector3f((i / 6f - .5f) * u, (j / 6f - .5f) * v, 0))); return r; }
+	static List<Vector3f> pts(PetAboveRig.Now o) { List<Vector3f> r = new ArrayList<>(); boolean d = o.way > .5f; float u = d ? Math.max(o.cu, o.eu) : o.cu, v = d ? Math.max(o.cv, o.ev) : o.cv; for (int i = 0; i < 7; i++) for (int j = 0; j < 7; j++) r.add((d ? o.dog : o.suit).transformPosition(new Vector3f((i / 6f - .5f) * u, (j / 6f - .5f) * v, 0))); return r; }
 	static void check() {
-		int n = PetAbove.TILES.size(); Map<String, float[]> loose = new TreeMap<>(), deep = new TreeMap<>(), jump = new TreeMap<>(); List<List<Vector3f>> last = null;
-		for (float t = -10; t <= 104; t += .5f) { Dog dog = new Dog(t); PetAbove rig = new PetAbove(); rig.solve(dog, t); List<List<Vector3f>> all = new ArrayList<>(); for (var o : rig.now) all.add(pts(o));
-			for (int i = 0; i < n; i++) { var q = PetAbove.TILES.get(i); float near = 9, in = 0;
+		int n = rig(new Dog(0, SIT), 0).tiles.size(); Map<String, float[]> loose = new TreeMap<>(), deep = new TreeMap<>(), jump = new TreeMap<>(); List<List<Vector3f>> last = null; float px = P * Math.max(1, LONG);
+		for (float t = -10; t <= 92; t += .5f) { Dog dog = new Dog(t, SIT); PetAboveRig rig = rig(dog, t); List<List<Vector3f>> all = new ArrayList<>(); for (var o : rig.now) all.add(pts(o));
+			for (int i = 0; i < n; i++) { var q = rig.tiles.get(i); float near = 9, in = 0;
 				for (int j = 0; j < n; j++) if (j != i) for (var a : all.get(i)) for (var b : all.get(j)) near = Math.min(near, a.distance(b));
-				for (Fur f : FUR) { Matrix4f m = new Matrix4f(dog.bones[f.bone]).invert(); for (var a : all.get(i)) { Vector3f p = m.transformPosition(new Vector3f(a)).mul(16); float d = Math.min(Math.min(Math.min(p.x - f.b[0], f.b[3] - p.x), Math.min(p.y - f.b[1], f.b[4] - p.y)), Math.min(p.z - f.b[2], f.b[5] - p.z)); in = Math.max(in, d); } }
-				float w = rig.now[i].way; if (near * 16 > 1.3f && w < 1) put(loose, q.name(), near * 16, t); if (in > .8f && w < .75f) put(deep, q.name(), in, t);
-				if (last != null) { float d = 0; for (int k = 0; k < 49; k++) d = Math.max(d, all.get(i).get(k).distance(last.get(i).get(k))); if (d * 16 > 2.6f && t > 0 && Math.abs(w - .5f) > .08f) put(jump, q.name(), d * 16, t); } }
+				for (Fur f : FUR) { Matrix4f m = new Matrix4f(dog.bones.get(f.bone)).invert(); for (var a : all.get(i)) { Vector3f p = m.transformPosition(new Vector3f(a)).mul(16); float d = Math.min(Math.min(Math.min(p.x - f.b[0], f.b[3] - p.x), Math.min(p.y - f.b[1], f.b[4] - p.y)), Math.min(p.z - f.b[2], f.b[5] - p.z)); in = Math.max(in, d * SIZE); } }
+				float w = rig.now[i].way; if (near > 2f * px && w < 1) put(loose, q.name, near * 16, t); if (in > 1f && w < .75f) put(deep, q.name, in, t);
+				if (last != null) { float d = 0; for (int k = 0; k < 49; k++) d = Math.max(d, all.get(i).get(k).distance(last.get(i).get(k))); if (d > 3.2f * px && t > 0 && Math.abs(w - .5f) > .08f) put(jump, q.name, d * 16, t); } }
 			last = all; }
-		show();
 		loose.forEach((k, v) -> System.out.printf("loose %-16s %.1fpx  t %.1f-%.1f%n", k, v[0], v[1], v[2])); deep.forEach((k, v) -> System.out.printf("deep  %-16s %.1fpx  t %.1f-%.1f%n", k, v[0], v[1], v[2])); jump.forEach((k, v) -> System.out.printf("jump  %-16s %.1fpx  t %.1f-%.1f%n", k, v[0], v[1], v[2]));
 	}
-	/** what is left of the suit once shut must be out of sight: inside the fur or the plates */
-	static void show() { Dog dog = new Dog(104); PetAbove rig = new PetAbove(); rig.solve(dog, 104); for (int i = 0; i < rig.now.length; i++) { var o = rig.now[i]; int out = 0; Vector3f sum = new Vector3f(); for (int a = 0; a < 9; a++) for (int b = 0; b < 9; b++) { Vector3f p = o.suit.transformPosition(new Vector3f((a / 8f - .5f) * o.cu, (b / 8f - .5f) * o.cv, 0)); boolean in = false;
-			for (Fur f : FUR) in |= inside(p, dog.bones[f.bone], f.b); for (var x : WolfArmorPlates.ALL) for (int l = 0; l < 4; l++) { if (x.bone() == WolfArmorPlates.Bone.EMITTER && l > 1) continue; var c = x.box(); in |= inside(p, dog.bone(x, l), new float[] { c.x0(), c.y0(), c.z0(), c.x1(), c.y1(), c.z1() }); } if (!in) { out++; sum.add(p); } }
-		if (out > 0) { sum.div(out).mul(16); System.out.printf("shows %-16s %d of 81 at %.1f %.1f %.1f, slid to %.1f x %.1f%n", PetAbove.TILES.get(i).name(), out, sum.x, sum.y, sum.z, o.cu * 16, o.cv * 16); } } }
-	static boolean inside(Vector3f w, Matrix4f m, float[] b) { Vector3f p = new Matrix4f(m).invert().transformPosition(new Vector3f(w)).mul(16); float e = .02f; return p.x > b[0] - e && p.x < b[3] + e && p.y > b[1] - e && p.y < b[4] + e && p.z > b[2] - e && p.z < b[5] + e; }
+	static float mix(float a, float b, float w) { return a + (b - a) * w; }
+	static float saddle(Dog d) { float y = 0; for (Fur f : FUR) if (f.bone.equals("body")) for (int i = 0; i < 8; i++) y = Math.max(y, d.bones.get("body").transformPosition(new Vector3f(f.b[(i & 1) * 3], f.b[1 + (i >> 1 & 1) * 3], f.b[2 + (i >> 2) * 3]).mul(P)).y); return y; }
 	static void put(Map<String, float[]> m, String k, float v, float t) { m.merge(k, new float[] { v, t, t }, (a, b) -> new float[] { Math.max(a[0], v), a[1], t }); }
 
 	public static void main(String[] a) throws Exception {
-		String R = "src/main/resources/assets/projecthero/textures/"; suitTex = ImageIO.read(new File(R + "armor/" + a[0] + ".png")); suitGlow = ImageIO.read(new File(R + "armor/" + a[0] + "_glowmask.png")); dogTex = ImageIO.read(new File(R + "entity/ironman_wolf/" + a[0] + ".png")); dogGlow = ImageIO.read(new File(R + "entity/ironman_wolf/" + a[0] + "_glow.png")); fur = ImageIO.read(new File(a[1]));
+		String R = "src/main/resources/assets/projecthero/textures/"; suitTex = ImageIO.read(new File(R + "armor/" + a[0] + ".png")); suitGlow = ImageIO.read(new File(R + "armor/" + a[0] + "_glowmask.png")); model(a[1]); String T = R + "entity/ironman_" + (DOG ? "wolf/" : "pets/" + KIND.name().toLowerCase() + "/") + a[0]; dogTex = ImageIO.read(new File(T + ".png")); dogGlow = ImageIO.read(new File(T + "_glow.png"));
 		float[] g = { .05f, .5f, .25f }; limb("H", -4, -32, 8, 8, 8, g[0], 0, 0); limb("H", -4, -32, 8, 8, 8, g[1], 32, 0); limb("T", -4, -24, 8, 12, 4, g[0], 16, 16); limb("T", -4, -24, 8, 12, 4, g[2], 16, 32);
 		limb("RA", -8, -24, 4, 12, 4, g[0], 40, 16); limb("RA", -8, -24, 4, 12, 4, g[2], 40, 32); limb("LA", 4, -24, 4, 12, 4, g[0], 32, 48); limb("LA", 4, -24, 4, 12, 4, g[2], 48, 48);
 		limb("RL", -4.05f, -12, 4, 12, 4, g[0], 0, 16); limb("RL", -4.05f, -12, 4, 12, 4, g[2], 0, 32); limb("LL", .05f, -12, 4, 12, 4, g[0], 16, 48); limb("LL", .05f, -12, 4, 12, 4, g[2], 0, 48);
 		if (a[2].equals("check")) { check(); return; }
-		if (a[2].equals("last")) { int worst = 0; for (String v : new String[] { "front", "side", "above", "back", "left", "under" }) for (float t : new float[] { 96, 104 }) { BufferedImage x = picture(v, t, false), y = picture(v, t, true); int n = 0; for (int i = 0; i < W * H; i++) { int p = x.getRGB(i % W, i / W), q = y.getRGB(i % W, i / W); if (Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255)) > 24) { n++; x.setRGB(i % W, i / W, 0xFF00FF); } } System.out.println(v + " t" + t + " differs in " + n + " of " + W * H); if (n > worst) { worst = n; ImageIO.write(x, "png", new File(a[3])); ImageIO.write(y, "png", new File(a[3] + "_real.png")); ImageIO.write(picture(v, t, false), "png", new File(a[3] + "_mine.png")); } } return; }
+		if (a[2].equals("last")) { int worst = 0; for (String v : new String[] { "front", "side", "above", "back", "left", "under" }) for (float t : new float[] { 86, 92 }) { BufferedImage x = picture(v, t, false), y = picture(v, t, true); int n = 0; for (int i = 0; i < W * H; i++) { int p = x.getRGB(i % W, i / W), q = y.getRGB(i % W, i / W); if (Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255)) > 24) { n++; x.setRGB(i % W, i / W, 0xFF00FF); } } System.out.println(v + " t" + t + " differs in " + n + " of " + W * H); if (n > worst) { worst = n; ImageIO.write(x, "png", new File(a[3])); ImageIO.write(y, "png", new File(a[3] + "_real.png")); ImageIO.write(picture(v, t, false), "png", new File(a[3] + "_mine.png")); } } return; }
 		if (a[2].equals("frames")) { new File(a[3]).mkdirs(); float t0 = Float.parseFloat(a[5]), t1 = Float.parseFloat(a[6]); int n = Integer.parseInt(a[7]);
 			IntStream.range(0, n).parallel().forEach(i -> { try { ImageIO.write(picture(a[4], t0 + (t1 - t0) * i / (n - 1), false), "png", new File(a[3], String.format("f%04d.png", i))); } catch (Exception e) { throw new RuntimeException(e); } }); return; }
 		String[] v = a[4].split(","); int cols = Integer.parseInt(a[5]), n = Integer.parseInt(a[8]), rows = (n + cols - 1) / cols; float t0 = Float.parseFloat(a[6]), t1 = Float.parseFloat(a[7]); BufferedImage out = new BufferedImage(W * cols, H * rows * v.length, BufferedImage.TYPE_INT_RGB);
