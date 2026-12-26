@@ -1,0 +1,872 @@
+// TEMP-HARNESS (v0.18.11): the whole trip of a lent suit in one take: worn, Shift + hold H straight to a friend / dog, H, sent again, Shift+H.
+// Run: node scratchpad/v01811/lend_story/harness.js install ; run/lendstory.flag = "<out dir>\nfriend:parts\nfriend:whole\ndog:parts\ndog:whole"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; node .../harness.js remove ; node .../edit.js <out dir>
+// 1920x1080, 60 real in-between frames a second of game time (the game itself runs slower), straight into ffmpeg: no loose frames.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryLend;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
+import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.system.MemoryUtil;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/lendstory.flag. */
+public final class LendStoryHarness implements ClientModInitializer {
+	private static final String FF = "C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe";
+	private static final int W = 1920, H = 1080, FINE = 12, STEP = 4; // 12 moments a tick for slow motion, every 4th = 60 a second
+	private static final float RATE = 7f, RATE_FINE = 2.5f;
+	private static final String SUIT = "mark_11";
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+
+	public static volatile Supplier<Vec3[]> follow;
+	private static File out;
+	private static final List<String> STORIES = new ArrayList<>();
+	private static boolean made, staged;
+	private static int waited, ticks;
+	private static BlockPos base;
+	private static ServerPlayer mock;
+	private static Wolf hound;
+	private static Mob husk;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("lendstory.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] l = Files.readString(flag).trim().split("\\R");
+			out = new File(l[0].trim());
+			for (int i = 1; i < l.length; i++) {
+				STORIES.add(l[i].trim());
+			}
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(LendStoryHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_500_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "lendstory-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// ---- film ----
+	private static final class Film {
+		final Process ff;
+		final BlockingQueue<Object[]> queue = new ArrayBlockingQueue<>(10);
+		final Thread writer;
+		int frames, copies;
+
+		Film(String name) throws Exception {
+			ff = new ProcessBuilder(FF, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", W + "x" + H, "-framerate", "60", "-i", "-", "-vf", "vflip",
+					"-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "16", "-b:v", "0", "-g", "30", "-pix_fmt", "yuv420p", new File(out, name + ".mp4").getAbsolutePath())
+					.redirectError(new File(out, name + "_ffmpeg.txt")).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+			OutputStream to = ff.getOutputStream();
+			writer = new Thread(() -> {
+				byte[] b = new byte[W * H * 4];
+				try {
+					for (Object[] f = queue.take(); f.length > 0; f = queue.take()) {
+						Shared s = (Shared) f[0];
+						s.buf.get(0, b);
+						s.done();
+						for (int i = 0; i < (int) f[1]; i++) {
+							to.write(b);
+						}
+					}
+					to.close();
+					System.out.println("[HARNESS] ffmpeg " + name + " exit " + ff.waitFor() + " frames " + frames + " doubled " + copies);
+				} catch (Exception e) {
+					System.out.println("[HARNESS] film broke: " + e);
+				}
+			}, "film-" + name);
+			writer.start();
+		}
+
+		void add(Shared s, int times) {
+			frames += times;
+			copies += times - 1;
+			try {
+				queue.put(new Object[] { s, times });
+			} catch (InterruptedException e) {
+				throw new RuntimeException(e);
+			}
+		}
+
+		void end() {
+			try {
+				queue.put(new Object[0]);
+				writer.join(60_000);
+			} catch (InterruptedException e) {
+				throw new RuntimeException(e);
+			}
+		}
+	}
+
+	private static final BlockingQueue<ByteBuffer> POOL = new ArrayBlockingQueue<>(12);
+
+	private static final class Shared {
+		final ByteBuffer buf;
+		int users;
+
+		Shared(ByteBuffer b, int users) {
+			buf = b;
+			this.users = users;
+		}
+
+		synchronized void done() {
+			if (--users == 0) {
+				POOL.add(buf);
+			}
+		}
+	}
+
+	private static Film main, slow;
+	private static PrintWriter notes;
+	private static long start, lastMain, lastSlow;
+	private static int clock;
+	private static float yawA, yawB, pitchA, pitchB;
+	private static boolean steer;
+
+	/** Before the picture: the player's own view, smooth between ticks. */
+	public static void before(float partial) {
+		var p = Minecraft.getInstance().player;
+		if (p != null && steer && staged) {
+			p.setYRot(Mth.rotLerp(partial, yawA, yawB));
+			p.setXRot(Mth.lerp(partial, pitchA, pitchB));
+		}
+	}
+
+	public static void frame(float partial) {
+		if (main == null) {
+			return;
+		}
+		long now = (long) Math.floor((clock + partial) * FINE) - start;
+		long m = now / STEP;
+		int forMain = (int) (m - lastMain), forSlow = slow == null ? 0 : (int) (now - lastSlow);
+		if (forMain <= 0 && forSlow <= 0) {
+			return;
+		}
+		ByteBuffer b;
+		try {
+			b = POOL.take();
+		} catch (InterruptedException e) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		com.mojang.blaze3d.systems.RenderSystem.bindTexture(mc.getMainRenderTarget().getColorTextureId());
+		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+		GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+		GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, b);
+		Shared s = new Shared(b, (forMain > 0 ? 1 : 0) + (forSlow > 0 ? 1 : 0));
+		if (forMain > 0) {
+			main.add(s, forMain);
+			lastMain = m;
+		}
+		if (forSlow > 0) {
+			slow.add(s, forSlow);
+			lastSlow = now;
+		}
+	}
+
+	private static void note(String what) {
+		if (main != null) {
+			long f = (long) clock * FINE - start;
+			notes.println(f / STEP + "\t" + what);
+			notes.flush();
+			System.out.println("[HARNESS] " + String.format("%.1f", f / STEP / 60.0) + "s " + what);
+		}
+	}
+
+	private static void say(String caption) {
+		run(() -> note("CAP\t" + caption));
+	}
+
+	private static void fine(Minecraft mc, String name) { // slow motion from here (null = to here)
+		run(() -> {
+			if (name == null) {
+				if (slow != null) {
+					slow.end();
+					slow = null;
+				}
+				rate(RATE);
+				return;
+			}
+			rate(RATE_FINE);
+			lastSlow = (long) clock * FINE - start;
+			slow = open(name);
+			note("SLOW\t" + name);
+		});
+	}
+
+	private static Film open(String name) {
+		try {
+			return new Film(name);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	// ---- a list of steps, one after another ----
+	private record Step(Runnable first, BooleanSupplier until, int max) {
+	}
+
+	private static final Deque<Step> TODO = new ArrayDeque<>();
+	private static Step now;
+	private static int nowTicks;
+
+	private static void run(Runnable r) {
+		TODO.add(new Step(r, null, 0));
+	}
+
+	private static void rest(int n) {
+		TODO.add(new Step(null, () -> false, n));
+	}
+
+	private static void until(String what, int max, BooleanSupplier c) {
+		int[] n = { 0 };
+		TODO.add(new Step(null, () -> {
+			n[0]++;
+			boolean ok = c.getAsBoolean();
+			if (ok || n[0] >= max) {
+				note((ok ? "ok " : "TIMED OUT ") + what + " after " + n[0] + " ticks");
+			}
+			return ok;
+		}, max));
+	}
+
+	// ---- game ----
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static ServerPlayer me() {
+		return Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+	}
+
+	private static void rate(float r) {
+		server(p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	private static void press(KeyMapping k, boolean down) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), KeyBindingHelper.getBoundKeyOf(k).getValue(), 0, down ? 1 : 0, 0);
+	}
+
+	private static KeyMapping hKey() {
+		return ModKeyBindings.POWER_SELECT;
+	}
+
+	private static Vec3 b(double x, double y, double z) {
+		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+	}
+
+	private static float pt() {
+		return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+	}
+
+	private static Entity other(boolean dog) { // the friend / dog as the client sees them
+		Minecraft mc = Minecraft.getInstance();
+		for (Entity e : mc.level.entitiesForRendering()) {
+			if (dog ? hound != null && e.getId() == hound.getId() : mock != null && e.getId() == mock.getId()) {
+				return e;
+			}
+		}
+		return null;
+	}
+
+	private static Supplier<Vec3> aimAt;
+
+	private static void look(Supplier<Vec3> at) {
+		run(() -> {
+			var p = Minecraft.getInstance().player;
+			if (!steer) {
+				yawA = yawB = p.getYRot();
+				pitchA = pitchB = p.getXRot();
+			}
+			steer = at != null;
+			aimAt = at;
+		});
+	}
+
+	/** The real W key, towards a spot, until there. */
+	private static void walk(double x, double z, double near) {
+		Vec3[] to = { null };
+		run(() -> {
+			to[0] = b(x, 1.55, z);
+			aimAt = () -> to[0];
+			var p = Minecraft.getInstance().player;
+			if (!steer) {
+				yawA = yawB = p.getYRot();
+				pitchA = pitchB = p.getXRot();
+			}
+			steer = true;
+		});
+		rest(4);
+		run(() -> press(Minecraft.getInstance().options.keyUp, true));
+		until("walked to " + x + " " + z, 120, () -> Minecraft.getInstance().player.position().subtract(to[0]).multiply(1, 0, 1).length() < near);
+		run(() -> press(Minecraft.getInstance().options.keyUp, false));
+	}
+
+	private static void steerTick(Minecraft mc) {
+		yawA = yawB;
+		pitchA = pitchB;
+		if (!steer || aimAt == null) {
+			return;
+		}
+		Vec3 at = aimAt.get();
+		if (at == null) {
+			return;
+		}
+		Vec3 d = at.subtract(mc.player.getEyePosition());
+		if (d.horizontalDistance() < 0.5) {
+			return;
+		}
+		float yaw = (float) (Math.atan2(d.z, d.x) * 180 / Math.PI) - 90f, pitch = (float) (-Math.atan2(d.y, d.horizontalDistance()) * 180 / Math.PI);
+		yawB = yawA + Mth.clamp(Mth.wrapDegrees(yaw - yawA) * 0.3f, -14f, 14f);
+		pitchB = pitchA + Mth.clamp((pitch - pitchA) * 0.3f, -8f, 8f);
+	}
+
+	// ---- cameras ----
+	private static void eyes() {
+		run(() -> {
+			Minecraft mc = Minecraft.getInstance();
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = false;
+			mc.options.fov().set(75);
+			note("CUT eyes");
+		});
+	}
+
+	private static void outside(int fov, Supplier<Supplier<Vec3[]>> c) {
+		run(() -> {
+			Minecraft mc = Minecraft.getInstance();
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = true;
+			mc.options.fov().set(fov);
+			follow = c.get();
+			note("CUT outside");
+		});
+	}
+
+	private static void still(int fov, double x, double y, double z, double lx, double ly, double lz) {
+		outside(fov, () -> () -> new Vec3[] { b(x, y, z), b(lx, ly, lz) });
+	}
+
+	/** Camera and look, off the player (or the friend / dog) as they stand when the shot begins. */
+	private static void by(Supplier<Entity> who, int fov, double x, double y, double z, double lx, double ly, double lz) {
+		outside(fov, () -> {
+			Entity e = who.get();
+			Vec3 q = e == null ? b(0, 0, 0) : new Vec3(e.getX(), base.getY(), e.getZ());
+			return () -> new Vec3[] { q.add(x, y, z), q.add(lx, ly, lz) };
+		});
+	}
+
+	/** Slides from one spot to another over so many ticks. */
+	private static void slide(int fov, int over, double[] a, double[] c) {
+		outside(fov, () -> {
+			int from = clock;
+			return () -> {
+				float e = Mth.clamp((clock + pt() - from) / over, 0f, 1f);
+				e = e * e * (3 - 2 * e);
+				return new Vec3[] { b(a[0], a[1], a[2]).lerp(b(c[0], c[1], c[2]), e), b(a[3], a[4], a[5]).lerp(b(c[3], c[4], c[5]), e) };
+			};
+		});
+	}
+
+	// ---- the scene ----
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(3200L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		var at = level.findClosestBiome3d(h -> h.is(net.minecraft.world.level.biome.Biomes.PLAINS) || h.is(net.minecraft.world.level.biome.Biomes.SUNFLOWER_PLAINS), p.blockPosition(), 4000, 64, 64);
+		BlockPos from = at == null ? p.blockPosition() : at.getFirst().offset(40, 0, 40);
+		int y = height(level, from.getX(), from.getZ());
+		BlockPos c = new BlockPos(from.getX(), y, from.getZ());
+		for (int a = -22; a <= 22; a++) { // a level lawn, the land round it as it is
+			for (int d = -22; d <= 22; d++) {
+				double r = Math.sqrt(a * a + d * d);
+				if (r > 22) {
+					continue;
+				}
+				int x = c.getX() + a, z = c.getZ() + d, was = height(level, x, z);
+				int want = r < 16 ? y : Math.round(Mth.lerp((float) (r - 16) / 6f, y, was));
+				for (int h = want - 3; h < want + 14; h++) {
+					BlockState s = h < want - 1 ? Blocks.DIRT.defaultBlockState() : h == want - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState();
+					level.setBlock(new BlockPos(x, h, z), s, 2 | 16);
+				}
+			}
+		}
+		base = c;
+		p.connection.teleport(c.getX() + 0.5, y, c.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static int height(ServerLevel level, int x, int z) {
+		int y = level.getChunk(x >> 4, z >> 4).getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15) + 1;
+		while (level.getBlockState(new BlockPos(x, y - 1, z)).is(net.minecraft.tags.BlockTags.LOGS) || level.getBlockState(new BlockPos(x, y - 1, z)).is(net.minecraft.tags.BlockTags.LEAVES)) {
+			y--;
+		}
+		return y;
+	}
+
+	private static ServerPlayer friend(ServerPlayer p) {
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("friend6".getBytes()), "Friend"), false);
+		ServerPlayer sp = new ServerPlayer(p.server, p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+		var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		p.server.getPlayerList().placeNewPlayer(conn, sp, cookie);
+		sp.setGameMode(GameType.SURVIVAL);
+		var m = com.projecthero.mod.squad.SquadManager.get(p.server);
+		if (m.squadOf(p.getUUID()) != null) {
+			m.disband(m.squadOf(p.getUUID()));
+		}
+		m.addMember(m.create("film" + p.tickCount, p.getUUID()), sp.getUUID());
+		return sp;
+	}
+
+	private static void put(Entity e, double x, double z, float yaw) {
+		Vec3 v = b(x, 0, z);
+		e.moveTo(v.x, v.y, v.z, yaw, 0f);
+		e.setYHeadRot(yaw);
+		e.setYBodyRot(yaw);
+		e.setOnGround(true);
+	}
+
+	private static void scene(ServerPlayer p, boolean dog, boolean parts) {
+		for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+			if (!(e instanceof ServerPlayer)) {
+				e.discard();
+			}
+		}
+		TonyStark.grant(p);
+		p.getInventory().clearContent();
+		TonyStark.unlockTech(p, 99);
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(SUIT, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, SUIT);
+		IronManEnergy.setIntegrity(p, SUIT, IronManEnergy.maxIntegrity(SUIT));
+		IronManEnergy.setEnergy(p, SUIT, IronManEnergy.capacity(SUIT));
+		p.setHealth(p.getMaxHealth());
+		com.projecthero.mod.ironman.gear.StarkGear.setGear(p, parts ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
+		Vec3 v = b(-5, 0, 6);
+		p.connection.teleport(v.x, v.y, v.z, 215f, 0f);
+		if (mock == null) {
+			mock = friend(p);
+		}
+		mock.setNoGravity(dog);
+		if (dog) {
+			put(mock, 0, 60, 0f);
+			mock.setPos(mock.getX(), base.getY() + 90, mock.getZ());
+			Wolf w = EntityType.WOLF.create(p.serverLevel());
+			w.tame(p);
+			w.setOrderedToSit(false);
+			w.setPersistenceRequired();
+			w.setNoAi(true);
+			put(w, 0, OZ, 0f);
+			p.serverLevel().addFreshEntity(w);
+			hound = w;
+		} else {
+			put(mock, 0, OZ, 0f);
+		}
+	}
+
+	private static final double OZ = -6.5; // where the friend / dog stands, looking south at you
+
+	private static IronManSentryEntity suit() {
+		for (var e : me().serverLevel().getAllEntities()) {
+			if (e instanceof IronManSentryEntity s && !s.isRemoved()) {
+				return s;
+			}
+		}
+		return null;
+	}
+
+	private static boolean standing() {
+		var s = suit();
+		return s != null && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() && !s.isOpen();
+	}
+
+	private static boolean onThem(boolean dog) {
+		var s = suit();
+		return s != null && s.stepKind() == (dog ? IronManSentryEntity.STEP_PET : IronManSentryEntity.STEP_LENT);
+	}
+
+	private static boolean onMe() {
+		ServerPlayer p = me();
+		return IronManArmor.wearingFullSuit(p, SUIT) && !IronManSuitUpManager.inTransition(p) && !MicroRepeaterCall.active(p) && suit() == null;
+	}
+
+	private static void tapH(boolean shift) {
+		if (shift) {
+			run(() -> press(Minecraft.getInstance().options.keyShift, true));
+			rest(4);
+		}
+		run(() -> press(hKey(), true));
+		rest(3);
+		run(() -> press(hKey(), false));
+		if (shift) {
+			rest(4);
+			run(() -> press(Minecraft.getInstance().options.keyShift, false));
+		}
+	}
+
+	/** They walk a small loop in it and come back to their spot. */
+	private static void stroll(boolean dog) {
+		if (dog) {
+			for (double[] to : new double[][] { { 1.8, OZ - 1.2 }, { 0, OZ } }) {
+				run(() -> server(p -> {
+					hound.setNoAi(false);
+					Vec3 v = b(to[0], 0, to[1]);
+					hound.getNavigation().moveTo(v.x, v.y, v.z, 1.0);
+				}));
+				until("dog walked", 50, () -> hound.position().subtract(b(to[0], 0, to[1])).horizontalDistance() < 0.7);
+			}
+			return;
+		}
+		int n = 56;
+		for (int i = 1; i <= n; i++) {
+			double a = i * 2 * Math.PI / n;
+			run(() -> server(p -> {
+				double x = 1.3 * Math.sin(a), z = OZ - 1.3 * (1 - Math.cos(a));
+				float yaw = (float) Math.toDegrees(-a) - 90f;
+				put(mock, x, z, yaw);
+			}));
+			rest(1);
+		}
+		for (int i = 1; i <= 8; i++) {
+			float yaw = -450f + i * 90f / 8;
+			run(() -> server(p -> put(mock, 0, OZ, yaw)));
+			rest(1);
+		}
+	}
+
+	private static void shooting() {
+		run(() -> husk = null);
+		run(() -> server(p -> {
+			husk = EntityType.HUSK.create(p.serverLevel());
+			put(husk, 6.5, OZ + 4.5, 120f);
+			husk.setBaby(false);
+			husk.setPersistenceRequired();
+			husk.setNoAi(true);
+			husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(12);
+			husk.setHealth(12f);
+			p.serverLevel().addFreshEntity(husk);
+			hound.getNavigation().stop();
+		}));
+		until("husk shot", 200, () -> husk != null && !husk.isAlive());
+		rest(16);
+	}
+
+	private static void faceMe(boolean dog) { // the dog comes back round to you
+		if (dog) {
+			for (int i = 0; i < 12; i++) {
+				run(() -> server(p -> {
+					hound.setNoAi(true);
+					hound.setDeltaMovement(Vec3.ZERO);
+					Vec3 v = hound.position().lerp(b(0, 0, OZ), 0.3);
+					float yaw = Mth.approachDegrees(hound.getYRot(), 0f, 18f);
+					hound.moveTo(v.x, v.y, v.z, yaw, 0f);
+					hound.setYBodyRot(yaw);
+					hound.setYHeadRot(yaw);
+				}));
+				rest(1);
+			}
+		}
+	}
+
+	private static Supplier<Vec3> them(boolean dog) {
+		return () -> {
+			Entity e = other(dog);
+			return e == null ? null : e.position().add(0, dog ? 0.45 : 1.25, 0);
+		};
+	}
+
+	/** Shift + hold H at them: the worn suit comes off and goes straight over (from {@code IronManHKey}'s own hold). */
+	private static void sendWorn(Runnable shot) {
+		run(() -> {
+			var hit = Minecraft.getInstance().hitResult;
+			note("aiming at " + (hit == null ? "nothing" : hit.getType()));
+			press(Minecraft.getInstance().options.keyShift, true);
+		});
+		rest(4);
+		run(() -> press(hKey(), true));
+		rest(15);
+		shot.run(); // (adds its steps here) it goes at 16
+		rest(5);
+		run(() -> press(hKey(), false));
+		rest(2);
+		run(() -> press(Minecraft.getInstance().options.keyShift, false));
+	}
+
+	private static void story(Minecraft mc, String who, boolean parts) {
+		boolean dog = who.equals("dog");
+		String name = who + (parts ? "_parts" : "_whole"), them = dog ? "your dog" : "your friend", Them = dog ? "Your dog" : "Your friend";
+		Supplier<Entity> you = () -> mc.player, they = () -> other(dog);
+		double ly = dog ? 0.7 : 1.05, cy = dog ? 1.35 : 1.75, near = dog ? 0.8 : 1.0;
+		run(() -> {
+			follow = null;
+			steer = false;
+			rate(20f);
+			mc.setScreen(null);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(p -> scene(p, dog, parts));
+		});
+		rest(50);
+		look(() -> b(-2, 1.55, 3));
+		run(() -> rate(RATE));
+		rest(4);
+		// 1. worn: outside, then your own eyes
+		outside(55, () -> () -> {
+			Vec3 q = mc.player.getPosition(pt());
+			return new Vec3[] { q.add(2.6, 1.7, -3.4), q.add(0, 1.0, 0) };
+		});
+		run(() -> {
+			try {
+				notes = new PrintWriter(new File(out, name + ".txt"));
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			start = (long) clock * FINE;
+			lastMain = -1;
+			main = open(name);
+		});
+		say("You are wearing the Mark XI" + (parts ? "  (with Micro-Repeaters)" : "  (no Micro-Repeaters)"));
+		rest(12);
+		walk(-6, 1.5, 0.6);
+		walk(-2.5, 3.6, 0.6);
+		eyes();
+		say("Your own eyes");
+		walk(0, 1.0, 0.5);
+		look(them(dog));
+		rest(22);
+		// 2. straight off you and onto them
+		say("Look at " + them + ", Shift + hold H");
+		rest(14);
+		sendWorn(() -> by(you, 54, 3.7, 1.75, -2.6, 0, 1.05, -0.4)); // off you, from the front
+		rest(parts ? 40 : 26);
+		say(parts ? "It comes off you and flies over in parts" : "It comes off you and flies straight over");
+		slide(60, 24, new double[] { 5.6, 2.3, OZ + 4.6, 0.3, 1.2, OZ + 3.4 }, new double[] { 2.6 * near, cy, OZ + 2.8 * near, 0, ly, OZ });
+		until("on them", 400, () -> onThem(dog));
+		// 3. they have it
+		say(Them + " is wearing it");
+		rest(14);
+		still(60, 3.4, cy + 0.3, OZ + 3.6, 0.3, ly, OZ - 0.5);
+		stroll(dog);
+		if (dog) {
+			still(62, -2.6, 1.7, OZ - 1.9, 1.2, 0.8, OZ + 0.7);
+			say("It shoots hostile mobs near you");
+			shooting();
+			faceMe(true);
+		}
+		// 4. H
+		by(they, 54, -1.7 * near, cy, 3.5 * near, 0, ly, 0);
+		look(them(dog));
+		say("Tap H: it flies back to you");
+		rest(16);
+		fine(mc, name + "_slow_h");
+		tapH(false);
+		rest(parts ? 42 : 34);
+		eyes();
+		rest(parts ? 50 : 34);
+		fine(mc, null);
+		by(you, 54, 2.2, 1.75, -3.4, 0, 1.05, -0.3);
+		until("on me", 300, LendStoryHarness::onMe);
+		say("You have it on again");
+		rest(20);
+		// 5. again, and Shift+H
+		eyes();
+		look(them(dog));
+		say("Shift + hold H: send it again");
+		rest(12);
+		sendWorn(() -> by(you, 54, -3.7, 1.8, -2.4, 0, 1.05, -0.4));
+		rest(parts ? 40 : 26);
+		if (!dog) {
+			run(() -> server(p -> put(mock, 0, OZ, 0f))); // (he walked out of the suit a step; not in the picture now)
+		}
+		still(56, 1.9 * near, cy, OZ + 3.5 * near, 0, ly, OZ);
+		until("on them again", 400, () -> onThem(dog));
+		rest(20);
+		if (dog) {
+			still(56, 1.2, 1.55, OZ + 3.0, -0.45, 0.9, OZ);
+		}
+		say(dog ? "Tap Shift + H: it climbs off, into Sentry Mode" : "Tap Shift + H: off them, into Sentry Mode");
+		rest(14);
+		fine(mc, name + "_slow_shift_h");
+		tapH(true);
+		rest(dog ? 56 : parts ? 70 : 40);
+		fine(mc, null);
+		by(you, 58, 1.0, 1.9, -4.8, -0.7, 1.0, -0.2); // it comes to stand next to you
+		until("standing", 400, LendStoryHarness::standing);
+		say("The suit stands in Sentry Mode");
+		rest(44);
+		run(() -> {
+			main.end();
+			main = null;
+			notes.close();
+			System.out.println("[HARNESS] story " + name + " done");
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++waited > 40) {
+				made = true;
+				mc.execute(LendStoryHarness::createWorld);
+			}
+			return;
+		}
+		clock++;
+		if (++ticks == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 640, 360);
+			mc.options.renderDistance().set(10);
+			mc.options.simulationDistance().set(6);
+			mc.options.entityDistanceScaling().set(1.0);
+			mc.options.framerateLimit().set(120);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.options.bobView().set(false);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			server(LendStoryHarness::stage);
+			for (int i = 0; i < 12; i++) {
+				POOL.add(MemoryUtil.memAlloc(W * H * 4));
+			}
+		}
+		if (ticks < 60 || base == null) {
+			return;
+		}
+		if (mc.getWindow().getWidth() != W || mc.getWindow().getHeight() != H) { // the picture is 1080p, the window stays small
+			mc.getWindow().setWidth(W);
+			mc.getWindow().setHeight(H);
+			mc.options.guiScale().set(3); // (only now: a small window takes no 3)
+			mc.resizeDisplay();
+		}
+		if (!staged && ticks > 160) {
+			staged = true;
+			for (String s : STORIES) {
+				story(mc, s.split(":")[0], s.split(":")[1].equals("parts"));
+			}
+			run(() -> {
+				System.out.println("[HARNESS] done");
+				mc.stop();
+			});
+		}
+		mc.getToasts().clear();
+		mc.gui.getChat().clearMessages(false);
+		steerTick(mc);
+		while (true) {
+			if (now == null) {
+				now = TODO.poll();
+				nowTicks = 0;
+				if (now == null) {
+					return;
+				}
+				if (now.first != null) {
+					try {
+						now.first.run();
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] step failed: " + e);
+						e.printStackTrace();
+					}
+				}
+			}
+			if (now.until == null || now.until.getAsBoolean() || ++nowTicks >= now.max) {
+				now = now.until == null ? null : DONE;
+			}
+			if (now == DONE) {
+				now = null;
+				return;
+			}
+			if (now != null) {
+				return;
+			}
+		}
+	}
+
+	private static final Step DONE = new Step(null, null, 0);
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("LENDSTORY_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
+	}
+}
