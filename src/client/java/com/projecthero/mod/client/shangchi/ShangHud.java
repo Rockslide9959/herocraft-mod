@@ -26,7 +26,7 @@ import net.minecraft.network.chat.Component;
  * <pre>
  *   Stilts                        what the rings make now
  *   SHANG-CHI          Iron Fist  the style
- *   o o o o o   o o o o o         the Ten Rings, left arm and right: teal on the arm, orange while out, dim on the way back
+ *   o o o o o   o o o o o         the Ten Rings, left arm and right: dim in his colour on the arm, glowing while out
  *   | R | G | Z | X | C | V |
  * </pre>
  */
@@ -52,9 +52,10 @@ public final class ShangHud {
 		}
 		if (hook != null) {
 			int x = g.guiWidth() / 2 + 7, y = g.guiHeight() / 2 + 5;
-			ring(g, x, y, 0xC0FF8A2A, 0xC0FFD890);
+			RingInk ink = RingInk.of(p);
+			ring(g, x, y, ink.at(0.5f, 0.75f), ink.at(0.8f, 0.75f));
 			if (hook.pull()) {
-				g.fill(x + 3, y + 3, x + 6, y + 5, 0xF0FFE7B0);
+				g.fill(x + 3, y + 3, x + 6, y + 5, ink.at(0.95f, 0.94f));
 			}
 		}
 	}
@@ -85,25 +86,27 @@ public final class ShangHud {
 			st.slot(i, VanillaHud.keyLabel(slot), on || free >= ShangAbilityManager.needs(shown), shift, Math.min(1f, cd / (float) ShangAbilityManager.maxCooldown(shown)),
 					VanillaHud.seconds(cd), Math.min(1f, oc / (float) ShangAbilityManager.maxCooldown(other)), on);
 		}
+		RingInk ink = RingInk.of(p);
 		int y = st.bottom - VanillaHud.HEIGHT - 11, step = 11, x = st.x0 + (st.width - (step * 10 + 4)) / 2;
 		for (int k = 0; k < RingsState.COUNT; k++) {
 			// left arm on the left, the hands in the middle, as he sees them
 			int i = k < 5 ? 9 - k : k - 5;
 			Ring r = rings.ring(i);
-			ring(g, x + k * step + (k >= 5 ? 4 : 0), y, r.home() ? 0xFF3F7C8C : r.mode() == Ring.BACK ? 0xFF7A5030 : 0xFFFF8A2A, r.home() ? 0xFFD8AE5A : r.mode() == Ring.BACK ? 0xFF5A4030 : 0xFFFFD890);
+			ring(g, x + k * step + (k >= 5 ? 4 : 0), y, r.home() ? ink.solid(-0.45f) : r.mode() == Ring.BACK ? ink.solid(-0.7f) : ink.solid(0.12f),
+					r.home() ? ink.solid(-0.25f) : r.mode() == Ring.BACK ? ink.solid(-0.6f) : ink.solid(0.7f));
 		}
 		int ty = y - 11;
 		String style = Component.translatable("projecthero.shang_chi.style." + (ShangChi.wind(p) ? "wind" : "fist")).getString();
 		String title = font.plainSubstrByWidth(Component.translatable("projecthero.hero_name.shang_chi").getString(), st.width - font.width(style) - 4);
-		g.drawString(font, title, st.x0, ty, 0xFFFF6A50, true);
-		g.drawString(font, style, st.x0 + st.width - font.width(style), ty, ShangChi.wind(p) ? 0xFF9FE8FF : 0xFFFFC36A, true);
+		g.drawString(font, title, st.x0, ty, ink.solid(0.35f), true);
+		g.drawString(font, style, st.x0 + st.width - font.width(style), ty, 0xFFE6E2DC, true);
 		int top = ty;
 		if (c != null) {
 			String id = c.kind() == RingShape.LADDER ? "ladder" : c.kind() >= RingShape.STILTS && c.kind() <= RingShape.LAUNCHER ? name(c.kind()) : null;
 			if (id != null) {
 				top -= 10;
 				String left = c.until() > 0 ? " " + VanillaHud.seconds((int) Math.max(0, Math.min(c.until() - p.level().getGameTime(), 100000))) : "";
-				g.drawString(font, font.plainSubstrByWidth(Component.translatable("projecthero.shang_chi.construct." + id).getString() + left, st.width), st.x0, top, 0xFFFFD890, true);
+				g.drawString(font, font.plainSubstrByWidth(Component.translatable("projecthero.shang_chi.construct." + id).getString() + left, st.width), st.x0, top, ink.solid(0.6f), true);
 			}
 		}
 		if (MoveListOverlay.held()) {
@@ -113,6 +116,7 @@ public final class ShangHud {
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.shang_chi.ability." + ids[0]),
 						slot == AbilitySlot.SLOT_5 ? null : Component.translatable("projecthero.shang_chi.ability." + ids[1])));
 			}
+			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(7), Component.translatable("projecthero.shang_chi.ability.colour"), null));
 			MoveListOverlay.draw(g, st.x0 - 2, st.x0 + st.width, top - 4, rows);
 		}
 	}

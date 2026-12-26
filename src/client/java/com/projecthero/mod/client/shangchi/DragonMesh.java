@@ -49,7 +49,7 @@ final class DragonMesh {
 		return new Rib(at, dir, side, side.cross(dir), (float) Mth.clamp((out + 1.6) / 3.2, 0, 1));
 	}
 
-	static void draw(PoseStack pose, MultiBufferSource buffers, RingShape sh, double age, Vec3 eye, float partial) {
+	static void draw(PoseStack pose, MultiBufferSource buffers, RingShape sh, double age, Vec3 eye, float partial, RingInk ink) {
 		double t = age - sh.val();
 		if (t <= 0) {
 			return;
@@ -63,7 +63,7 @@ final class DragonMesh {
 		for (int i = 0; i <= CUTS; i++) {
 			ribs[i] = rib(sh, t, NECK + (DragonBody.LENGTH - NECK) * i / CUTS, partial);
 		}
-		int white = Math.round(255 * alpha) << 24 | 0xFFFFFF;
+		int white = Math.round(255 * alpha) << 24 | ink.tint(0.30f), hair = Math.round(255 * alpha) << 24 | ink.tint(0.85f);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(SCALES));
 		for (int i = 0; i < CUTS; i++) {
 			double s0 = NECK + (DragonBody.LENGTH - NECK) * i / CUTS, s1 = NECK + (DragonBody.LENGTH - NECK) * (i + 1) / CUTS;
@@ -79,10 +79,10 @@ final class DragonMesh {
 			}
 		}
 		vc = buffers.getBuffer(RenderType.entityTranslucent(PARTS));
-		mane(vc, at, sh, t, eye, white, partial);
+		mane(vc, at, sh, t, eye, hair, partial);
 		legs(vc, at, sh, t, eye, white, partial);
-		head(vc, pose, rib(sh, t, 0.55, partial), t, eye, white);
-		streams(buffers.getBuffer(EyeBeamRenderType.GLOW), at.pose(), sh, t, eye, alpha, partial);
+		head(vc, pose, rib(sh, t, 0.55, partial), t, eye, white, hair);
+		streams(buffers.getBuffer(EyeBeamRenderType.GLOW), at.pose(), sh, t, eye, alpha, partial, ink);
 	}
 
 	private static void skin(VertexConsumer vc, PoseStack.Pose at, Rib r, float g, int q, float v, Vec3 eye, int colour) {
@@ -176,7 +176,7 @@ final class DragonMesh {
 
 	// ---------------------------------------------------------------- the head
 
-	private static void head(VertexConsumer vc, PoseStack pose, Rib r, double t, Vec3 eye, int colour) {
+	private static void head(VertexConsumer vc, PoseStack pose, Rib r, double t, Vec3 eye, int colour, int hair) {
 		pose.pushPose();
 		pose.translate(r.at.x - eye.x, r.at.y - eye.y, r.at.z - eye.z);
 		// local: x to its right, y up, z back
@@ -198,7 +198,7 @@ final class DragonMesh {
 		box(vc, pose, -3.6f, -2.8f, -11.2f, 3.6f, -0.9f, 1.5f, HIDE, HIDE, colour);
 		box(vc, pose, -3.2f, -0.9f, -10.9f, 3.2f, 0.5f, 0, MOUTH, MOUTH, colour);
 		for (int q = -1; q <= 1; q++) { // the beard
-			fin(vc, pose, q * 2.4f, -2.6f, -9f + Math.abs(q) * 3, q * 0.25f, -7.5f, 5.5f + (float) Math.sin(t * 0.7 + q), 2.6f, colour);
+			fin(vc, pose, q * 2.4f, -2.6f, -9f + Math.abs(q) * 3, q * 0.25f, -7.5f, 5.5f + (float) Math.sin(t * 0.7 + q), 2.6f, hair);
 		}
 		pose.popPose();
 		for (int s = -1; s <= 1; s += 2) {
@@ -211,7 +211,7 @@ final class DragonMesh {
 			// ears and the ruff behind the cheeks
 			for (int q = 0; q < 5; q++) {
 				float y = 5 - q * 2.2f;
-				fin(vc, pose, s * 5.2f, y, 3.5f, s * (0.9f + 0.1f * q), y * 0.6f, 11f + (float) Math.sin(t * 0.8 + q) * 1.2f, 3.2f, colour);
+				fin(vc, pose, s * 5.2f, y, 3.5f, s * (0.9f + 0.1f * q), y * 0.6f, 11f + (float) Math.sin(t * 0.8 + q) * 1.2f, 3.2f, hair);
 			}
 		}
 		pose.popPose();
@@ -263,7 +263,7 @@ final class DragonMesh {
 	// ---------------------------------------------------------------- wind and water
 
 	/** Three streams winding round the body, and the two long whiskers. */
-	private static void streams(VertexConsumer vc, Matrix4f m, RingShape sh, double t, Vec3 eye, float alpha, float partial) {
+	private static void streams(VertexConsumer vc, Matrix4f m, RingShape sh, double t, Vec3 eye, float alpha, float partial, RingInk ink) {
 		for (int j = 0; j < 3; j++) {
 			Vec3 last = null;
 			float lastK = 0;
@@ -273,7 +273,7 @@ final class DragonMesh {
 				Vec3 at = r.at.add(r.side.scale(Math.cos(a) * g)).add(r.up.scale(Math.sin(a) * g));
 				float k = (float) (Mth.clamp((s - 0.8) / 2, 0, 1) * Mth.clamp((DragonBody.LENGTH + 1.5 - s) / 6, 0, 1)) * alpha * (0.55f + 0.45f * Mth.sin((float) (s * 2.3 - t * 1.3 + j)));
 				if (last != null) {
-					int rgb = j == 0 ? 0xF4FFFF : j == 1 ? 0x9FE6F2 : 0x62C4E0;
+					int rgb = ink.at(j == 0 ? 0.9f : j == 1 ? 0.6f : 0.35f, 1) & 0xFFFFFF;
 					RingWorld.ribbon(vc, m, last, at, eye, 0.05f * lastK + 0.004f, 0.05f * k + 0.004f, Math.round(170 * lastK) << 24 | rgb, Math.round(170 * k) << 24 | rgb);
 				}
 				last = at;
@@ -287,7 +287,7 @@ final class DragonMesh {
 			for (int q = 0; q < 16; q++) {
 				double f = q / 16.0, g = (q + 1) / 16.0;
 				Vec3 next = at.subtract(h.dir.scale(0.27 * z * (q < 2 ? 0.1 : 1))).add(h.side.scale(s * 0.12 * z * (1 - f))).add(h.up.scale(Math.sin(t * 0.6 - f * 7 + s) * 0.11 * z));
-				RingWorld.ribbon(vc, m, at, next, eye, (float) (0.05 * (1 - f)) * z, (float) (0.05 * (1 - g)) * z, Math.round(240 * alpha) << 24 | 0xFFF3DC, Math.round(240 * alpha) << 24 | 0xE86A5C);
+				RingWorld.ribbon(vc, m, at, next, eye, (float) (0.05 * (1 - f)) * z, (float) (0.05 * (1 - g)) * z, Math.round(240 * alpha) << 24 | ink.at(0.95f, 1) & 0xFFFFFF, Math.round(240 * alpha) << 24 | ink.at(0.4f, 1) & 0xFFFFFF);
 				at = next;
 			}
 		}

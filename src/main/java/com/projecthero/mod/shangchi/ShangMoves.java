@@ -568,7 +568,7 @@ public final class ShangMoves {
 			if (Rings.peek(p).shape(h.pull() ? RingShape.PULL : RingShape.SWING) != null) {
 				ShangChi.sound(p.serverLevel(), h.pos(), SoundEvents.CHAIN_HIT, 1f, 0.8f);
 				ShangChi.sound(p, SoundEvents.CHAIN_PLACE, 0.7f, 0.7f);
-				p.serverLevel().sendParticles(ParticleTypes.LAVA, h.pos().x, h.pos().y, h.pos().z, 3, 0.1, 0.1, 0.1, 0);
+				ShangChi.flash(p, h.pos(), 0.25f);
 			}
 		});
 	}

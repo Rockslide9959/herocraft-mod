@@ -25,7 +25,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** v0.18.11 Shang-Chi's Ring Wheel (hold V): what the ten rings can make. Point and let go of V, or click. He can keep moving under it. */
 public final class RingWheelScreen extends Screen {
-	private static final int TRACK = 0xD00A0605, FILL = 0xE8140C0A, FILL_ALT = 0xE81A100C, EMBER = 0xFFFF9A3A, EMBER_DIM = 0xFF6A3A1A, TEXT = 0xFFF4ECE0, DIM = 0xFFB8A694;
+	private static final int TRACK = 0xD0080809, FILL = 0xE8101012, FILL_ALT = 0xE8161619, TEXT = 0xFFF2F0EC, DIM = 0xFFA9A8A6;
 	private static final int DEAD_ZONE = 22;
 	/** The shape each entry makes (for "it's out now"). */
 	private static final int[] KIND = { RingShape.STILTS, RingShape.PULL, RingShape.PLATFORM, RingShape.CAGE, RingShape.GIANT, RingShape.SAW, RingShape.GAUNTLETS, RingShape.BRIDGE,
@@ -113,22 +113,24 @@ public final class RingWheelScreen extends Screen {
 		if (forceHover >= 0) {
 			hovered = forceHover % n;
 		}
+		RingInk ink = RingInk.of(p);
+		int lit = ink.solid(0.15f), dim = ink.solid(-0.55f);
 		RingShape out = Rings.peek(p).construct();
 		VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
 		Matrix4f m = g.pose().last().pose();
 		PowerWheelScreen.sector(vc, m, cx, cy, inner - 6, outer + 3f, 0, Math.PI * 2, TRACK);
-		PowerWheelScreen.sector(vc, m, cx, cy, outer + 2f, outer + 3f, 0, Math.PI * 2, EMBER_DIM);
+		PowerWheelScreen.sector(vc, m, cx, cy, outer + 2f, outer + 3f, 0, Math.PI * 2, dim);
 		double seg = Math.PI * 2 / n;
 		for (int j = 0; j < n; j++) {
 			double mid = -Math.PI / 2 + j * seg, e0 = mid - seg / 2, e1 = mid + seg / 2;
 			boolean hv = j == hovered, on = out != null && (out.kind() == KIND[j] || j == RingConstructs.BRIDGE && out.kind() == RingShape.LADDER);
 			float r1 = outer + (hv ? 5f : 0f);
-			PowerWheelScreen.band(vc, m, cx, cy, inner, r1, e0, e1, 1.6f, hv ? 0xC0703010 : j % 2 == 0 ? FILL : FILL_ALT);
-			PowerWheelScreen.band(vc, m, cx, cy, r1 - (on ? 3f : 1f), r1, e0, e1, 1.6f, on || hv ? EMBER : EMBER_DIM);
-			PowerWheelScreen.band(vc, m, cx, cy, inner, inner + 1f, e0, e1, 1.6f, hv ? EMBER : EMBER_DIM);
-			icon(vc, m, j, cx + (float) Math.cos(mid) * (inner + outer) / 2, cy + (float) Math.sin(mid) * (inner + outer) / 2 - 5, hv ? 0xFFFFD9A0 : EMBER);
+			PowerWheelScreen.band(vc, m, cx, cy, inner, r1, e0, e1, 1.6f, hv ? 0xC0000000 | ink.solid(-0.6f) & 0xFFFFFF : j % 2 == 0 ? FILL : FILL_ALT);
+			PowerWheelScreen.band(vc, m, cx, cy, r1 - (on ? 3f : 1f), r1, e0, e1, 1.6f, on || hv ? lit : dim);
+			PowerWheelScreen.band(vc, m, cx, cy, inner, inner + 1f, e0, e1, 1.6f, hv ? lit : dim);
+			icon(vc, m, j, cx + (float) Math.cos(mid) * (inner + outer) / 2, cy + (float) Math.sin(mid) * (inner + outer) / 2 - 5, hv ? ink.solid(0.75f) : lit);
 		}
-		PowerWheelScreen.sector(vc, m, cx, cy, 0f, inner - 7f, 0, Math.PI * 2, 0xE80C0706);
+		PowerWheelScreen.sector(vc, m, cx, cy, 0f, inner - 7f, 0, Math.PI * 2, 0xE80A0A0B);
 		g.flush();
 		for (int j = 0; j < n; j++) {
 			double mid = -Math.PI / 2 + j * seg;
@@ -136,11 +138,11 @@ public final class RingWheelScreen extends Screen {
 			text(g, Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[j]), cx + (float) Math.cos(mid) * r, cy + (float) Math.sin(mid) * r + 7,
 					(outer - inner) * 0.98f, 0.8f, TEXT);
 		}
-		text(g, hovered < 0 ? getTitle() : Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[hovered]), cx, cy - 8, (inner - 8) * 1.75f, 1f, EMBER);
+		text(g, hovered < 0 ? getTitle() : Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[hovered]), cx, cy - 8, (inner - 8) * 1.75f, 1f, lit);
 		text(g, Component.translatable("screen.projecthero.shang_chi.wheel.hint"), cx, cy + 5, (inner - 8) * 1.75f, 0.75f, DIM);
 		if (hovered >= 0) {
 			int y = Math.round(cy + outer + 9);
-			g.fill(0, y - 3, width, height, 0xC0080504);
+			g.fill(0, y - 3, width, height, 0xC0070708);
 			for (FormattedCharSequence row : font.split(Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[hovered] + ".desc"), Math.min(330, width - 24))) {
 				if (y > height - 10) {
 					break;

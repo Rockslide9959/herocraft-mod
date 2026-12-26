@@ -193,7 +193,7 @@ public final class RingConstructs {
 			if (!block.isAir()) {
 				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, block), at.x, at.y + 0.1, at.z, 60, 1.6, 0.1, 1.6, 0.2);
 			}
-			level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.1, at.z, 6, 0.6, 0.1, 0.6, 0);
+			ShangChi.flash(p, at.add(0, 0.25, 0), 1.1f);
 			ShangChi.sound(level, at, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.2f, 0.9f);
 			ShangChi.sound(level, at, SoundEvents.ANVIL_LAND, 0.5f, 0.7f);
 		});
@@ -374,7 +374,7 @@ public final class RingConstructs {
 		Rings.update(p, c.at(next, dir));
 		Vec3 low = next.add(0, -GIANT_RADIUS + 0.1, 0);
 		if (age % 3 == 0) {
-			level.sendParticles(ParticleTypes.LAVA, low.x, low.y, low.z, 1, 0.1, 0, 0.1, 0);
+			ShangChi.flash(p, low.add(0, 0.1, 0), 0.1f);
 			ShangChi.sound(level, next, SoundEvents.CHAIN_STEP, 1f, 0.6f);
 		}
 		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(next, next).inflate(1.0, GIANT_RADIUS, 1.0))) {
