@@ -28,6 +28,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 	private static final boolean[] slotWasDown = new boolean[6];
 
 	private static boolean wasFlying = false;
+	private static boolean wasViltrumiteFlying = false;
 	private static boolean wasKryptonianFlying = false; // v0.17.7 the Kryptonian flight wind loop
 	private static boolean jumpWasDown = false;
 	private static int ticksSinceJumpPress = Integer.MAX_VALUE;
@@ -680,6 +681,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			client.getSoundManager().play(new ThorFlightSoundInstance(client.player, com.projecthero.mod.kryptonian.Kryptonian::isFlying, 0.3f, 1.6f));
 		}
 		wasKryptonianFlying = kryptonianFlyingNow;
+		boolean viltrumiteFlyingNow = com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(client.player); // v0.18.11
+		if (viltrumiteFlyingNow && !wasViltrumiteFlying) {
+			client.getSoundManager().play(new ThorFlightSoundInstance(client.player, com.projecthero.mod.viltrumitepower.ViltrumitePower::isFlying, 0.3f, 1.6f));
+		}
+		wasViltrumiteFlying = viltrumiteFlyingNow;
 
 		if (client.screen != null) {
 			// A menu opened while a slot key was held -- release any that are "down" so a channelled
