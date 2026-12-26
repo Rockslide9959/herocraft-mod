@@ -1003,8 +1003,8 @@ public final class MicroRepeaterClient {
 	private static void drawFaceplate(PoseStack pose, MultiBufferSource buffers, VertexConsumer vc, int light, Live l, Box b,
 			List<Plate> plates, float u) {
 		float e = smooth(u);
-		// overshoot a touch and bounce home (the seal)
-		float ang = -10f * (1f - e) + (u > 0.85f ? 2f * (float) Math.sin(Math.PI * (u - 0.85f) / 0.15f) : 0f);
+		// it bounces off the seal a touch and is home. Outward: going in, it sank behind the face, which showed through the shut mask
+		float ang = -10f * (1f - e) - (u > 0.85f ? 2f * (float) Math.sin(Math.PI * (u - 0.85f) / 0.15f) : 0f);
 		float hingeY = b.y0() - b.outer(), hingeZ = b.z0() - b.outer();
 		pose.pushPose();
 		pose.translate(0, hingeY * PX, hingeZ * PX);

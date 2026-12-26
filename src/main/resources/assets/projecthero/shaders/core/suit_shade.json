@@ -1,0 +1,10 @@
+{
+  "vertex": "projecthero:suit_shade",
+  "fragment": "projecthero:suit_shade",
+  "samplers": [
+    { "name": "Sampler0" },
+    { "name": "Sampler1" },
+    { "name": "Sampler2" }
+  ],
+  "uniforms": []
+}

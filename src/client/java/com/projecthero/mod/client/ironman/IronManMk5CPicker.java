@@ -6,6 +6,7 @@ import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves;
+import com.projecthero.mod.ironman.ability.era1.EraThreeWraith;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.network.IronManActionPayload;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.player.Player;
  *   <li><b>Mk V Stealth</b>: Suitcase (left) / Cloak (right); while cloaked the same hold DECLOAKS straight away (no picker).</li>
  *   <li><b>Mk VI</b> (v0.17.7 Mk VI round, user): Suitcase (left, the Mk III / Mk V attache fold) / Sentry Mode (right, the Mk VII's
  *       powered Stay / Defense / Follow sentry with the Mk VI's guns).</li>
+ *   <li><b>Mk XII</b> (v0.18.11, user): Sentry Mode (left) / Cloak (right); while cloaked the right one is Uncloak, so Sentry Mode stays in
+ *       reach. A third {@link Option} in a suit's list goes above the crosshair (move the mouse up).</li>
  * </ul>
  * <ol>
  *   <li>hold H for {@link EraOneMk5Cloak#PICK_HOLD_TICKS}: the picker opens and the camera holds still;</li>
@@ -43,9 +46,7 @@ public final class IronManMk5CPicker {
 	public static final int NONE = -1;
 	public static final int LEFT = 0;
 	public static final int RIGHT = 1;
-	/** Kept for the Mk V callers: its left option is the Suitcase, its right the Cloak. */
-	public static final int SUITCASE = LEFT;
-	public static final int CLOAK = RIGHT;
+	public static final int TOP = 2;
 	private static final double CURSOR_MAX = 60.0;
 	private static final double DEAD_ZONE = 12.0;
 	private static final double MOUSE_SCALE = 0.35;
@@ -53,14 +54,20 @@ public final class IronManMk5CPicker {
 	private static final int BOX_W = 100;
 	private static final int PAD = 5;
 
-	/** One suit's two options: the payload each sends and their lang keys. */
-	private record Options(IronManActionPayload.Action left, IronManActionPayload.Action right, String leftKey, String rightKey) {
+	/** One option: the payload it sends and its lang key. A suit's list is left, right and (when it has a third) top. */
+	private record Option(IronManActionPayload.Action action, String key) {
 	}
 
-	private static final Options MK5 = new Options(IronManActionPayload.Action.MK5_SUITCASE, IronManActionPayload.Action.MK5_CLOAK,
-			"hud.projecthero.ironman.e1mk5.pick_suitcase", "hud.projecthero.ironman.e1mk5.pick_cloak");
-	private static final Options MK6 = new Options(IronManActionPayload.Action.MK6_SUITCASE, IronManActionPayload.Action.MK6_SENTRY,
-			"hud.projecthero.ironman.e2mk6.pick_suitcase", "hud.projecthero.ironman.e2mk6.pick_sentry");
+	private static final Option CLOAK = new Option(IronManActionPayload.Action.MK5_CLOAK, "hud.projecthero.ironman.e1mk5.pick_cloak");
+	private static final Option UNCLOAK = new Option(IronManActionPayload.Action.MK5_DECLOAK, "hud.projecthero.ironman.e1mk5.pick_uncloak");
+	private static final List<Option> MK5 = List.of(
+			new Option(IronManActionPayload.Action.MK5_SUITCASE, "hud.projecthero.ironman.e1mk5.pick_suitcase"), CLOAK);
+	private static final List<Option> MK6 = List.of(
+			new Option(IronManActionPayload.Action.MK6_SUITCASE, "hud.projecthero.ironman.e2mk6.pick_suitcase"),
+			new Option(IronManActionPayload.Action.MK6_SENTRY, "hud.projecthero.ironman.e2mk6.pick_sentry"));
+	private static final Option MK12_SENTRY = new Option(IronManActionPayload.Action.MK12_SENTRY, "hud.projecthero.ironman.e2mk6.pick_sentry");
+	private static final List<Option> MK12 = List.of(MK12_SENTRY, CLOAK);
+	private static final List<Option> MK12_CLOAKED = List.of(MK12_SENTRY, UNCLOAK);
 
 	private static boolean wasDown;
 	private static int heldTicks;
@@ -68,8 +75,9 @@ public final class IronManMk5CPicker {
 	private static boolean open;
 	private static int openTicks;
 	private static double cursorX;
+	private static double cursorY;
 	private static int highlighted = NONE;
-	private static Options opened;
+	private static List<Option> opened;
 
 	private IronManMk5CPicker() {
 	}
@@ -79,17 +87,20 @@ public final class IronManMk5CPicker {
 		HudRenderCallback.EVENT.register(IronManMk5CPicker::render);
 	}
 
-	/** Does holding H in this suit open the picker (the Mk V, the Mk VI)? Either side. */
+	/** Does holding H in this suit open the picker (the Mk V, VI, XII)? Either side. */
 	public static boolean hasPicker(String suitId) {
-		return optionsFor(suitId) != null;
+		return optionsFor(suitId, false) != null;
 	}
 
-	private static Options optionsFor(String suitId) {
+	private static List<Option> optionsFor(String suitId, boolean cloaked) {
 		if (EraOneMk5Moves.SUIT.equals(suitId)) {
 			return MK5;
 		}
 		if (EraTwoMk6Moves.SUIT.equals(suitId)) {
 			return MK6;
+		}
+		if (EraThreeWraith.SUIT.equals(suitId)) {
+			return cloaked ? MK12_CLOAKED : MK12;
 		}
 		return null;
 	}
@@ -130,9 +141,10 @@ public final class IronManMk5CPicker {
 					done = true;
 				} else {
 					open = true;
-					opened = optionsFor(suit);
+					opened = optionsFor(suit, EraOneMk5Cloak.cloaked(player));
 					openTicks = 0;
 					cursorX = 0.0;
+					cursorY = 0.0;
 					highlighted = NONE;
 					player.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.3f, 1.6f);
 				}
@@ -151,7 +163,7 @@ public final class IronManMk5CPicker {
 	/** Pick the highlighted option (if any) and close. Also the mouse-click path. */
 	public static void confirm() {
 		if (open && highlighted != NONE && opened != null) {
-			ClientPlayNetworking.send(new IronManActionPayload(highlighted == LEFT ? opened.left() : opened.right()));
+			ClientPlayNetworking.send(new IronManActionPayload(opened.get(highlighted).action()));
 		}
 		boolean stillDown = wasDown;
 		reset();
@@ -163,28 +175,31 @@ public final class IronManMk5CPicker {
 		heldTicks = 0;
 		highlighted = NONE;
 		cursorX = 0.0;
+		cursorY = 0.0;
 		if (!wasDown) {
 			done = false;
 		}
 	}
 
-	/** Raw mouse movement while open (from the MouseHandler mixin): left / right picks the side; the camera does not turn. */
+	/** Raw mouse movement while open (from the MouseHandler mixin): left / right (or up, with a third option) picks; the camera does not turn. */
 	public static void onMouseMoved(double dx, double dy) {
 		cursorX = Math.max(-CURSOR_MAX, Math.min(CURSOR_MAX, cursorX + dx * MOUSE_SCALE));
-		highlighted = Math.abs(cursorX) < DEAD_ZONE ? NONE : cursorX < 0 ? LEFT : RIGHT;
+		cursorY = opened != null && opened.size() > TOP ? Math.max(-CURSOR_MAX, Math.min(0.0, cursorY + dy * MOUSE_SCALE)) : 0.0;
+		highlighted = -cursorY >= DEAD_ZONE && -cursorY > Math.abs(cursorX) ? TOP : Math.abs(cursorX) < DEAD_ZONE ? NONE : cursorX < 0 ? LEFT : RIGHT;
 	}
 
-	/** Seconds until the Mk V's cloak can go up again (after it failed to damage), 0 when ready. */
+	/** Seconds until the worn suit's cloak can go up again (after it failed to damage), 0 when ready. */
 	private static float cloakWait(Player p) {
 		TonyStarkState st = p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
-		if (st == null || p.level() == null) {
+		String suit = IronManArmor.wornSuitId(p);
+		if (st == null || p.level() == null || suit == null) {
 			return 0f;
 		}
-		Long at = st.abilityReadyAt.get(EraOneMk5Moves.SUIT + "/" + EraOneMk5Cloak.CLOAK_ID);
+		Long at = st.abilityReadyAt.get(suit + "/" + EraOneMk5Cloak.CLOAK_ID);
 		return at == null ? 0f : Math.max(0f, (at - p.level().getGameTime()) / 20f);
 	}
 
-	/** HudRenderCallback: the two option boxes either side of the crosshair, their text wrapped to the box. */
+	/** HudRenderCallback: the option boxes around the crosshair, their text wrapped to the box. */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!open || opened == null || mc.player == null || mc.options.hideGui) {
@@ -198,24 +213,19 @@ public final class IronManMk5CPicker {
 		// the steering cursor on a thin track
 		g.fill(cx - (int) CURSOR_MAX / 2, cy + 1, cx + (int) CURSOR_MAX / 2, cy + 2, argb(a / 3, 0x9FE8FF));
 		int kx = cx + (int) Math.round(cursorX * 0.5);
-		g.fill(kx - 1, cy - 1, kx + 2, cy + 4, argb(a, 0xFFFFFF));
-		Component rightDesc;
-		boolean rightReady = true;
-		if (opened == MK5) {
-			float wait = cloakWait(mc.player);
-			rightReady = wait <= 0f;
-			rightDesc = wait > 0f
-					? Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak.wait", String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(wait)))
-					: Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak.desc", (int) EraOneMk5Cloak.BREAK_DAMAGE);
-		} else {
-			rightDesc = Component.translatable(opened.rightKey() + ".desc");
+		int ky = cy + (int) Math.round(cursorY * 0.5);
+		g.fill(kx - 1, ky - 1, kx + 2, ky + 4, argb(a, 0xFFFFFF));
+		int bottom = cy;
+		for (int i = 0; i < opened.size(); i++) {
+			Option o = opened.get(i);
+			float wait = o == CLOAK ? cloakWait(mc.player) : 0f;
+			Component desc = wait > 0f ? Component.translatable(o.key() + ".wait", String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(wait)))
+					: Component.translatable(o.key() + ".desc", (int) EraOneMk5Cloak.BREAK_DAMAGE);
+			int x = cx + (i == LEFT ? -OFFSET : i == RIGHT ? OFFSET : 0) - BOX_W / 2;
+			bottom = Math.max(bottom, option(g, font, x, i == TOP ? cy - OFFSET : cy, a, highlighted == i, Component.translatable(o.key()), desc, wait <= 0f));
 		}
-		int b1 = option(g, font, cx - OFFSET - BOX_W / 2, cy, a, highlighted == LEFT, Component.translatable(opened.leftKey()),
-				Component.translatable(opened.leftKey() + ".desc"), true);
-		int b2 = option(g, font, cx + OFFSET - BOX_W / 2, cy, a, highlighted == RIGHT, Component.translatable(opened.rightKey()), rightDesc,
-				rightReady);
 		List<FormattedCharSequence> hint = font.split(Component.translatable("hud.projecthero.ironman.e1mk5.pick_hint"), OFFSET * 2 + BOX_W);
-		int hy = Math.max(b1, b2) + 6; // under the taller box, never over it
+		int hy = bottom + 6; // under the taller box, never over it
 		for (FormattedCharSequence line : hint) {
 			g.drawString(font, line, cx - font.width(line) / 2, hy, argb(a, 0xA0A0A8), true);
 			hy += font.lineHeight + 1;

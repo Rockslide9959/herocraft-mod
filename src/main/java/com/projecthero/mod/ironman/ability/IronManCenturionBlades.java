@@ -99,7 +99,8 @@ public final class IronManCenturionBlades {
 		snikt(p, 1.35f);
 		IronManSounds.play(p, IronManSounds.BLADE_RING, 0.8f, 1.15f);
 		ServerLevel level = IronManComicFx.level(p);
-		for (int side = 0; side < 2; side++) {
+		boolean seen = !p.isInvisible() && !com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(p); // v0.18.11: no sparks off cloaked arms
+		for (int side = 0; seen && side < 2; side++) {
 			Vec3 w = wrist(p, side);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, w.x, w.y, w.z, 6, 0.08, 0.08, 0.08, 0.12);
 			level.sendParticles(ParticleTypes.END_ROD, w.x, w.y, w.z, 2, 0.05, 0.05, 0.05, 0.02);

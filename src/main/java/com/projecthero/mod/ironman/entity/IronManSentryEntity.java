@@ -322,6 +322,8 @@ public class IronManSentryEntity extends Entity {
 	/** v0.16.7 (user): a wrecked Hulkbuster, down on one knee and smoking until it reboots ({@link #wreck}). */
 	/** v0.18.11 (synced): on a trip with no way in right now: it waits outside. */
 	private static final EntityDataAccessor<Boolean> WAITING = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
+	/** v0.18.11 (user): the parked Mk XII's cloak is switched on (X, {@link #toggleCloak}); whether it hides right now is {@link #isInvisible}. */
+	private static final EntityDataAccessor<Boolean> CLOAK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> WRECKED = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<ItemStack>[] STACK_DATA = new EntityDataAccessor[] { HEAD, CHEST, LEGS, FEET };
@@ -388,6 +390,7 @@ public class IronManSentryEntity extends Entity {
 	private double homeSpeed;
 	/** v0.18.11 mid-air catch: from the owner to where the suit was when it began, and how long its dive takes. */
 	private Vec3 catchFrom = Vec3.ZERO;
+	private double catchStartY;
 	private int catchLength;
 	private boolean catchRush;
 	/** v0.18.11 Era III: called with C -- it lands with its back to its owner, opens and they walk in; its mode is kept for later. */
@@ -1338,6 +1341,7 @@ public class IronManSentryEntity extends Entity {
 		builder.define(AUTO, false);
 		builder.define(STEP_TICK, 0);
 		builder.define(WRECKED, false);
+		builder.define(CLOAK, true);
 		builder.define(WAITING, false);
 	}
 
@@ -1800,10 +1804,10 @@ public class IronManSentryEntity extends Entity {
 		if (SentryPlates.clicks(t)) {
 			plateClick(1.0f + t * 0.02f);
 		}
-		if (t == SentryPlates.FACE_DROP_TICK) {
+		if (t == (catching() ? SentryPlates.CATCH_FACE_DROP : SentryPlates.FACE_DROP_TICK)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, IronManSuitUpSounds.SLIDE, 0.5f, 1.2f);
 		}
-		if (t == SentryPlates.CLOSE_TICKS) {
+		if (t == (catching() ? SentryPlates.CATCH_FACE_SHUT : SentryPlates.CLOSE_TICKS)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, back() ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f); // from behind: the nape plate
 		}
 	}
@@ -2544,6 +2548,7 @@ public class IronManSentryEntity extends Entity {
 		returning = false;
 		clearLight();
 		catchFrom = position().subtract(owner.position());
+		catchStartY = getY();
 		catchRush = SentryCatch.rushed(owner, catchFrom.length());
 		catchLength = SentryCatch.diveTicks(catchFrom.length(), catchRush);
 		getEntityData().set(STEP_TICK, catchRush ? -catchLength : catchLength);
@@ -2577,7 +2582,7 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 			float k = SentryCatch.ease(phaseTicks / (float) catchLength);
-			Vec3 at = owner.position().add(catchFrom.scale(1f - k));
+			Vec3 at = SentryCatch.divePlace(owner.position(), catchFrom, catchStartY, k);
 			if (at.distanceToSqr(owner.position()) > 2.25 && !clearTo(at)) { // a wall came between: round it, the ordinary way
 				endCatch(owner);
 				return;
@@ -2658,6 +2663,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: where the suit started its dive, from its owner (kept from the first frame of it). */
 	private Vec3 diveFrom = Vec3.ZERO;
+	private double diveStartY;
 
 	/**
 	 * Client: where to draw a catching suit from its owner's own drawn position -- both sides run the same sum, so nothing lags a
@@ -2671,7 +2677,13 @@ public class IronManSentryEntity extends Entity {
 		Vec3 fwd = forward();
 		// "behind" in a body pitched forward by this much
 		Vec3 back = fwd.scale(-Mth.cos(pitch)).add(0, Mth.sin(pitch), 0).scale(0.95 * near);
-		return closing ? back : diveFrom.scale(1f - SentryCatch.ease(age / (float) Math.max(1, catchTicks()))).add(back);
+		if (closing) {
+			return back;
+		}
+		Entity who = level().getEntity(stepperId());
+		Vec3 at = who == null ? Vec3.ZERO : who.getPosition(partialTick);
+		return SentryCatch.divePlace(at, diveFrom, who == null ? diveFrom.y : diveStartY, SentryCatch.ease(age / (float) Math.max(1, catchTicks())))
+				.subtract(at).add(back);
 	}
 
 	@Override
@@ -4367,10 +4379,40 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: a parked, running Mk XII Wraith can't be seen; its owner and their squad see a ghost of it ({@code IronManSentryRenderer}). */
 	private void hideWraith() {
-		boolean hide = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId()) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
+		boolean hide = canCloak() && getEntityData().get(CLOAK) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
 		if (isInvisible() != hide) {
 			setInvisible(hide);
 		}
+	}
+
+	/** Is this a Mk XII, the suit whose standing cloak X switches? */
+	public boolean canCloak() {
+		return com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId());
+	}
+
+	/** Either side: is its cloak switched on (it still shows while it opens, travels or is out of charge)? */
+	public boolean cloakOn() {
+		return canCloak() && getEntityData().get(CLOAK);
+	}
+
+	/** v0.18.11 (user): X without a suit on -- the standing Mk XII cloaks or uncloaks. False when it is not standing there ready. */
+	public boolean toggleCloak(ServerPlayer owner) {
+		if (!canCloak() || phase != PHASE_IDLE || isOpen() || busy() || isRemoved()) {
+			return false;
+		}
+		if (!powered()) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.e3mk12.sentry_no_power").withStyle(ChatFormatting.RED), true);
+			return true;
+		}
+		boolean on = !cloakOn();
+		getEntityData().set(CLOAK, on);
+		hideWraith();
+		ServerLevel level = (ServerLevel) level();
+		level.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 1, getZ(), 14, 0.3, 0.7, 0.3, 0.01);
+		level.playSound(null, getX(), getY(), getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.3f, on ? 1.6f : 0.9f);
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.e3mk12." + (on ? "sentry_cloaked" : "sentry_uncloaked"))
+				.withStyle(ChatFormatting.LIGHT_PURPLE), true);
+		return true;
 	}
 
 	/** v0.18.11 Era III: pay a share of the full charge; the last of it sends the suit dark. */
@@ -5074,7 +5116,7 @@ public class IronManSentryEntity extends Entity {
 		System.arraycopy(plate, 0, plateO, 0, plate.length);
 		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : stepKind() == STEP_BLOWN ? 3 : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
 			for (int i = 0; i < plate.length; i++) {
-				plate[i] = SentryPlates.step(i, plate[i], open, plateClock);
+				plate[i] = catching() ? SentryPlates.stepCatch(i, plate[i], open, plateClock) : SentryPlates.step(i, plate[i], open, plateClock);
 			}
 			plateClock++;
 		}
@@ -5082,6 +5124,7 @@ public class IronManSentryEntity extends Entity {
 		if (kind == STEP_DIVE && stepAgeKind != STEP_DIVE) {
 			Entity who = level().getEntity(stepperId());
 			diveFrom = who == null ? Vec3.ZERO : position().subtract(who.position());
+			diveStartY = getY();
 		}
 		stepAge = kind == stepAgeKind ? stepAge + 1 : 0;
 		stepAgeKind = kind;
@@ -5389,6 +5432,7 @@ public class IronManSentryEntity extends Entity {
 		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
 		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		setMode(tag.getInt("Mode"));
+		getEntityData().set(CLOAK, !tag.getBoolean("Uncloaked")); // v0.18.11
 		setOpen(tag.getBoolean("Open"));
 		getEntityData().set(BACK, tag.getBoolean("OpenBack")); // v0.18.11
 		crated = tag.getBoolean("Crated");
@@ -5441,6 +5485,9 @@ public class IronManSentryEntity extends Entity {
 		tag.putFloat("Energy", energy);
 		if (asleep) {
 			tag.putBoolean("Asleep", true); // v0.18.11 Era III
+		}
+		if (canCloak() && !cloakOn()) {
+			tag.putBoolean("Uncloaked", true); // v0.18.11
 		}
 		if (reactor >= 0f) {
 			tag.putFloat("Reactor", reactor); // v0.16.7 (user) Era II
