@@ -186,6 +186,9 @@ final class SentryPet {
 		if (suit.lendStage() == IronManSentryEntity.LEND_OPEN) {
 			return;
 		}
+		if (suit.lendStage() == IronManSentryEntity.LEND_WORN && pet != null && PetFlight.land(pet, suit.ownerInWorld())) {
+			return; // a flying mount: down first; worn() asks again every tick
+		}
 		if (pet == null || suit.lendStage() == IronManSentryEntity.LEND_FLY || suit.lendStage() == IronManSentryEntity.LEND_PARTS) {
 			suit.lendDone();
 			return;
@@ -209,10 +212,10 @@ final class SentryPet {
 		IronManSounds.play(suit, IronManSounds.RELEASE, 0.8f, 1.2f);
 	}
 
-	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken or has no room beside it. */
+	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken, has no room beside it, or somebody rides the animal. */
 	private boolean climbOff(ServerLevel level, LivingEntity pet) {
 		PetClimb.Points on = PetClimbs.of(pet);
-		Vec3 at = on == null || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on);
+		Vec3 at = on == null || pet.isVehicle() || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on);
 		if (at == null) {
 			return false;
 		}
@@ -315,7 +318,7 @@ final class SentryPet {
 		if (t != null && nextShot == 0 && faced) {
 			nextShot = SHOT_TICKS;
 			shoot(level, owner, pet, t);
-		} else if (quiet >= EraThree.QUIET_TICKS && suit.tickCount % 20 == 0) {
+		} else if (quiet >= EraThree.QUIET_TICKS && !PetFlight.airborne(pet) && suit.tickCount % 20 == 0) {
 			suit.charge(IronManEnergy.capacity(suit.suitId()) * EraThree.QUIET_REGEN); // as a quiet suit in Stay does
 		}
 	}
@@ -419,6 +422,9 @@ final class SentryPet {
 	private static void hold(LivingEntity pet) {
 		if (pet instanceof Mob m) {
 			m.getNavigation().stop();
+		}
+		if (pet instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h && h.isEating()) {
+			h.setEating(false); // head up: the faceplate is on its way there
 		}
 		pet.setDeltaMovement(0.0, Math.min(0.0, pet.getDeltaMovement().y), 0.0);
 	}

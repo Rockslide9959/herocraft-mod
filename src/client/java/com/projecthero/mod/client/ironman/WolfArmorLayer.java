@@ -63,7 +63,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 		IronManSentryEntity suit = WolfArmorClient.on(wolf);
 		if (suit != null && DogClimbClient.climbing(suit)) {
 			WolfModelAccessor m = (WolfModelAccessor) getParentModel();
-			DogClimbClient.onPet(pose, buffers, wolf, suit, DogClimbRig.Outfit.DOG, textures(suit.suitId()), WolfArmorPlates.TEX, light, partialTick,
+			DogClimbClient.onPet(pose, buffers, wolf, suit, DogClimbRig.Outfit.DOG, textures(suit.suitId() + WolfArmorClient.hurt(suit)), WolfArmorPlates.TEX, light, partialTick,
 					(at, lead, limb) -> bone(at, m, lead.bone(), limb, wolf, suit, partialTick));
 			return;
 		}
@@ -77,7 +77,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 			}
 			return;
 		}
-		ResourceLocation[] tex = textures(suit.suitId());
+		ResourceLocation[] tex = textures(suit.suitId() + WolfArmorClient.hurt(suit));
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), wolf, suit, light, partialTick, false);
 		if (suit.powered()) {
 			draw(pose, buffers.getBuffer(RenderType.eyes(tex[1])), wolf, suit, LightTexture.FULL_BRIGHT, partialTick, true);

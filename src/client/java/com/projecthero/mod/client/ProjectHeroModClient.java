@@ -1718,10 +1718,24 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		}
 		boolean doubleTap = ticksSinceJumpPress <= DOUBLE_JUMP_WINDOW_TICKS;
 		ticksSinceJumpPress = 0;
+		if (doubleTap && petMountFlies(player)) {
+			return;
+		}
 		if (doubleTap && com.projecthero.mod.client.symbiote.SymbioteWingsClient.wantsWings(player)) {
 			ticksSinceJumpPress = Integer.MAX_VALUE;
 			com.projecthero.mod.client.symbiote.SymbioteWingsClient.requestWings();
 		}
+	}
+
+	/** v0.18.11: riding a mount in an Iron Man suit, the double tap is the mount's, whatever the rider can do themselves (the server checks). */
+	private static boolean petMountFlies(LocalPlayer player) {
+		if (!com.projecthero.mod.client.ironman.PetFlightClient.mounted(player)) {
+			return false;
+		}
+		ticksSinceJumpPress = Integer.MAX_VALUE;
+		ClientPlayNetworking.send(new com.projecthero.mod.network.IronManActionPayload(
+				com.projecthero.mod.network.IronManActionPayload.Action.TOGGLE_FLIGHT));
+		return true;
 	}
 
 	private static void handleDoubleJump(Minecraft client, LocalPlayer player) {
@@ -1744,6 +1758,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			return;
 		}
 
+		if (petMountFlies(player)) {
+			return;
+		}
 		// v0.18.11: in a squad mate's Iron Man suit the double tap is that suit's, whatever power they have (the server checks)
 		if (com.projecthero.mod.ironman.entity.LentFlight.suitId(player) != null) {
 			ticksSinceJumpPress = Integer.MAX_VALUE;
