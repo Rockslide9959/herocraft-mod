@@ -53,6 +53,9 @@ public record FlightFeel(float bankPerDegree, float maxBank, float strafeBank, f
 		if (thor) {
 			return THOR;
 		}
+		if (com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(player)) {
+			return KRYPTONIAN; // v0.18.11
+		}
 		if (com.projecthero.mod.kryptonian.Kryptonian.isFlying(player)) {
 			return KRYPTONIAN;
 		}

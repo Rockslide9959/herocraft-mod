@@ -245,6 +245,12 @@ public final class ShangPose {
 		put(m, v, k, feet ? k : k * (1 - walk), feet ? 1 : 1 - 0.7f * walk, k, new Quaternionf().rotateY(rad(v[ShangClips.SPIN])), new Vector3f(0, 12, 0), 0, 1, true);
 	}
 
+	/** v0.18.11: one key pose ({@code ShangClips} layout) on anybody's model, {@code w} of the way ({@code legs}: the legs by themselves). The same straight limbs. */
+	public static void key(HumanoidModel<?> m, float[] v, float w, float legs, boolean ground) {
+		TOUCHED.add(m);
+		put(m, v, w, legs, 1, w, new Quaternionf(), new Vector3f(0, 12, 0), 0, 1, ground);
+	}
+
 	/** The pose {@code h} on the model's parts, {@code w} of the way ({@code legs}, {@code aw}: the legs and arms by themselves). */
 	private static void put(HumanoidModel<?> m, float[] h, float w, float legs, float still, float aw, Quaternionf root, Vector3f mid, float lift, float headShare,
 			boolean ground) {

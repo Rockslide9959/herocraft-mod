@@ -248,6 +248,7 @@ public final class PowerSuppression {
 				com.projecthero.mod.power.ThorPowers.toggleFlight(player);
 			}
 			com.projecthero.mod.kryptonian.KryptonianFlight.stop(player, false);
+			com.projecthero.mod.viltrumitepower.ViltrumitePower.clearTransient(player); // v0.18.11: out of the sky, hands empty
 			com.projecthero.mod.nova.NovaFlight.stop(player, false);
 			com.projecthero.mod.greenlantern.GreenLanternFlight.forceStop(player, true);
 			com.projecthero.mod.maxsteel.MaxSteelFlight.forceStop(player, true);
