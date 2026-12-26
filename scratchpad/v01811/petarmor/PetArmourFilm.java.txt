@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: above (only the going on, from above; kind+ride, +sit, +low = a roof, +back = called back half way, +gone = the animal goes half way), climb (only the climb off; kind+ride = somebody rides it and holds forward and jump, +sit, +quick = tap H, +bumpy = uneven ground), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: above (only the going on, from above; kind+ride, +sit, +low = a roof, +back = called back half way, +gone = the animal goes half way, +ai = it may walk about, +bumpy), climb (only the climb off; kind+ride = somebody rides it and holds forward and jump, +sit, +quick = tap H, +bumpy = uneven ground), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -605,6 +605,9 @@ public final class PetArmourFilm implements ClientModInitializer {
 				}
 				if (above && since == 5) {
 					server(p -> {
+						if (kinds[job].endsWith("+ai")) {
+							((Mob) animal).setNoAi(false);
+						}
 						if (ride) {
 							((Mob) animal).setNoAi(false);
 							p.startRiding(animal, true);

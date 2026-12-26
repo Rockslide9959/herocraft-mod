@@ -178,7 +178,7 @@ public class AbovePreview {
 		if (RIDE) for (float[] b : new float[][] { { -.25f, 0, -.13f, .25f, .7f, .13f, 0x3A7A8C }, { -.24f, .7f, -.24f, .24f, 1.18f, .24f, 0xB58A6A }, { -.5f, -.45f, -.35f, -.25f, .05f, -.1f, 0x3B3B7A }, { .25f, -.45f, -.35f, .5f, .05f, -.1f, 0x3B3B7A } }) { float y = saddle(dog); for (Face f : faces(new float[] { b[0], b[1] + y, b[2], b[3], b[4] + y, b[5] }, 0, 0, 1, 1, 1, 1, 1)) g.add(new Matrix4f(), Arrays.asList(f.v), null, null, 0, (int) b[6]); }
 		PetAboveRig rig = rig(dog, t);
 		if (real) { for (var pt : PetPlates.PARTS) { int l = PetArmorLayer.limb(pt); for (var p : ANIMAL.plates(pt.name(), l)) for (Face f : plate(p.box())) g.add(new Matrix4f(dog.bone(p.bone(), l)).scale(P), Arrays.asList(f.v), dogTex, dogGlow, pt.name().equals("FACE") ? PetAbove.eyes(t) : 1, 0); } }
-		else for (int i = 0; i < rig.now.length; i++) { var q = rig.tiles.get(i); var o = rig.now[i]; if (o.way < 1) g.suitPanel(q, o, q.face ? PetAbove.suitEyes(t) : 1); if (!q.under) g.dogPlate(q, o, q.face ? PetAbove.eyes(t) : 1); }
+		else for (int i = 0; i < rig.now.length; i++) { var q = rig.tiles.get(i); var o = rig.now[i]; if (!o.gone) g.suitPanel(q, o, q.face ? PetAbove.suitEyes(t) : 1); if (!q.under) g.dogPlate(q, o, q.face ? PetAbove.eyes(t) : 1); }
 		g.draw(); float j = PetAbove.jets(t);
 		if (j > .01f && !real) for (int i = 0; i < 4; i++) { boolean boot = i > 1; Vector3f a = new Vector3f(), d = new Vector3f(); rig.jet(i, a, d); float len = (boot ? .62f : .3f) * j * (1 + .12f * (float) Math.sin(t * 5.3f + i * 2)), r = boot ? .15f : .1f;
 			for (int n = 0; n < 16; n++) { float u = n / 15f; g.puff(new Vector3f(a).fma(u * len, d), r * (1.05f - .75f * u), (55 - 38 * u) * j, (80 - 30 * u) * j, (92 - 22 * u) * j); } }

@@ -159,7 +159,7 @@ final class PetAboveClient {
 		}
 		if (w.skins.isEmpty()) {
 			for (PetAboveRig.Tile q : w.rig.tiles) {
-				w.skins.add(q.under ? new Skin(List.of(), List.of()) : skin(q.dog, texSize, q.face));
+				w.skins.add(q.under ? new Skin(List.of(), List.of()) : skin(q.dog, texSize));
 			}
 		}
 	}
@@ -409,7 +409,7 @@ final class PetAboveClient {
 		return out;
 	}
 
-	private static Skin skin(PetAboveRig.Group g, int tex, boolean face) {
+	private static Skin skin(PetAboveRig.Group g, int tex) {
 		List<Face> outside = new ArrayList<>(), inside = new ArrayList<>();
 		for (PetAboveRig.Piece piece : g.pieces) {
 			IronManBoxes.Box b = piece.plate().box();
@@ -421,10 +421,6 @@ final class PetAboveClient {
 				}
 			}
 			inside.addAll(faces(in, b, tex));
-		}
-		if (face) { // some have holes for the eyes, which are the helmet's: no back behind them
-			outside.removeIf(f -> f.n().z > 0.5f);
-			inside.removeIf(f -> f.n().z > 0.5f);
 		}
 		return new Skin(outside, inside);
 	}
@@ -459,7 +455,7 @@ final class PetAboveClient {
 		for (Bit bit : w.cut.computeIfAbsent(bone, b -> cut(w, b))) {
 			PetAboveRig.Tile q = w.rig.tiles.get(bit.tile());
 			PetAboveRig.Now o = w.rig.now[bit.tile()];
-			if (o.way >= 1f) {
+			if (o.gone) {
 				continue; // home: under the animal's plates
 			}
 			float bright = q.face ? PetAbove.suitEyes(w.clock) : 1f;
@@ -530,6 +526,9 @@ final class PetAboveClient {
 						Matrix4f m = new Matrix4f(frame).mul(o.dog).translate(a.off(), b.off(), -(a.deep() + b.deep()) * 0.03f * PX * o.apart).scale(o.scale, o.scale, o.scale * o.thin)
 								.mul(new Matrix4f(in)).translate(-o.dmid.x, -o.dmid.y, -o.dmid.z);
 						for (Face f : faces) {
+							if (q.face && o.gone && o.way < 1f && f.n().z > 0.5f) {
+								continue; // no back behind the holes for the eyes
+							}
 							List<float[]> p = whole ? List.of(f.v()) : strip(f, o, in, a, b);
 							if (p != null) {
 								emit(vc, m, nm, p, f.n(), 0f, pass == 1 ? DARK : pass == 2 ? dim(0xFFFFFFFF, bright) : 0xFFFFFFFF, pass == 2 ? LightTexture.FULL_BRIGHT : light,

@@ -692,6 +692,8 @@ final class PetAboveRig {
 
 	/** One tile now. Its own flat space: blocks, x across, y along, z out of its face, the face at 0. */
 	static final class Now {
+		/** The suit's side of it is not to be seen any more. */
+		boolean gone;
 		final Matrix4f suit = new Matrix4f(), dog = new Matrix4f();
 		/** Full size of the panel and of the plates, and the size they have slid to. */
 		float su, sv, du, dv, cu, cv, eu, ev;
@@ -870,6 +872,7 @@ final class PetAboveRig {
 		float s = Math.max(0f, Math.min(1f, (t - q.start) / q.dur));
 		float w = smooth(s), turn = q.under || q.face ? 0f : (float) Math.PI * smooth((s - 0.1f) / 0.8f);
 		o.way = s;
+		o.gone = s >= 1f;
 		float lay = (q.seg == Seg.HEAD ? 0.65f : 0.45f) * S, half = q.under ? 0f : (Math.min(thick, 1.6f * scale) + lay) / 2;
 		float mu = extent(g.main, o.din.getColumn(0, col)) * scale, mv = extent(g.main, o.din.getColumn(1, col)) * scale;
 		float gu = Math.min(o.su, mu * 0.94f), gv = Math.min(o.sv, mv * 0.94f); // home inside the biggest of its plates
@@ -896,6 +899,7 @@ final class PetAboveRig {
 		Vector3f mid = new Vector3f(h0).lerp(h1, w).add(r.transform(new Vector3f(-q.hu * u / 2, -q.hv * v / 2, lift)));
 		if (q.face) { // the visor turns over above the brow, waits there, and comes down over the face last of all
 			float shut = smooth((t - PetAbove.FACE) / (PetAbove.TICKS - PetAbove.FACE)), over = smooth((t - 25f) / 16f);
+			o.gone = shut > 0.52f; // (edge on just then; the animal's face plate has holes: the eyes are its helmet's)
 			Quaternionf up = new Quaternionf(q1).rotateX(rad(-200f * (1f - shut)));
 			Vector3f brow = new Vector3f(c1).add(q1.transform(new Vector3f(0, ev1 / 2, 0)));
 			Vector3f to = brow.add(up.transform(new Vector3f(0, -ev1 / 2, -deep)));
