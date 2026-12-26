@@ -5275,12 +5275,17 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
   Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
-* **Called with H** (user: "if the suit is in front of you it opens up in the bsck and equips that way but if its behind you it opens up in
-  front and equips that way"; `entity/SentryCallSide`): in front of its owner it comes down 1.3 blocks ahead with its back to them, the back
-  opens and they walk forward in; behind them, 1.3 blocks back, the front opens and they step back in. Both ways it faces the way they looked.
-  The side is where the suit really is as it flies in, against their look; from the side the nearer one, the back when exactly level. Inside
-  5 blocks side and facing are settled (looking round changes nothing), it turns round and opens, and it only touches down once turned. No level
-  ground on that side: the other one. Not for the Hulkbusters, nor for parts flown with Micro-Repeaters.
+* **Called with H, sent to a friend, or Defense's rescue** (user: "the suit should fly to the player and open up in front or behind and then
+  fly onto them tracking their movements and then close on them, it shouldnt slow the player down"): nobody is walked, held, turned or slowed.
+  `entity/SentryFlyOn` is the one sum for all three, run by the server and by every client from the wearer's own place: within 5.5 blocks with
+  the way clear it takes 14 ticks to draw level (1.25 blocks off, less where there is no room), opening; 10 to glide on; then the usual close
+  (`STEP_FLY_ON`, `STEP_ROUND`, `PHASE_FLY_ON`; a friend: `LEND_FLY`/`LEND_CLOSE`). Hits stop from the glide on. A wall in between or a
+  teleport before the glide sends it back to the ordinary flight. Falling fast enough: the mid-air catch.
+  Which side opens (`entity/SentryCallSide`; user: "if the suit is in front of you it opens up in the bsck and equips that way but if its
+  behind you it opens up in front"): in front of them the back, behind them the front, chosen from where it really is as it comes in and kept.
+  A wall on that side: the other one. Drawn by `SentryFlyOnClient`: from the glide on in a player layer, each plate on the wearer's own
+  limb; in first person from the walk cycle. A suit sent straight off its owner slips off them the same way (`STEP_SLIP_OFF`).
+  Right-clicking a standing suit still walks its owner in. The Hulkbusters keep their own ways in.
   A cloaked Mk XII uncloaks as it opens (`setOpen`), so its owner never shows through its plates.
 * **Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
 * **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
@@ -5403,7 +5408,7 @@ under **In pieces** below. A real right-click reaches `UseEntityCallback` twice;
 - `keepUp` (end of every server tick) takes the suit after a wearer who teleported, once their chunk ticks, and holds its own chunk until then.
 - Every trip, there and back, goes round blocks: see "Sentry trips go round blocks" below.
 
-**A friend** (`LentFlight`): fly over, open behind them, close (the step-in's own wrap), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
+**A friend** (`LentFlight`): fly over, open beside them, glide on and close as they move (`SentryFlyOn`), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
 jump takes off and lands with the ordinary suit flight (`IRON_MAN_FLYING`), at `IronManSuit.flightCruiseFor(false)` and never more: the synced
 `LENT_SUIT` attachment tells the client's flight tune, pose and jets which suit it is, and `holdToCruise` puts back whoever goes faster
 (x1.15 for lag). No sprint, boost, slam, moves or weapons, and no Tony Stark power needed or left behind. 2 energy a second in the air (Mk VII 3),

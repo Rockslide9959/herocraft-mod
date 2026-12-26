@@ -1196,8 +1196,25 @@ public final class EraOneMk7Moves {
 		return sentry != null && recall(p, sentry);
 	}
 
-	/** Close enough, {@code sentry} opens and you walk in; further away it comes to you in Follow. */
+	/**
+	 * v0.18.11: {@code sentry} flies to its owner and on to them, whatever they are doing ({@code SentryFlyOn}), as the Sentry Age suits do.
+	 * One that can't right now comes in Follow, and close enough lets them step in, as before.
+	 */
 	public static boolean recall(ServerPlayer p, IronManSentryEntity sentry) {
+		if (sentry.calledIn()) {
+			say(p, "sentry_coming");
+			return true;
+		}
+		if (sentry.phase() == IronManSentryEntity.PHASE_IDLE && !sentry.busy() && !sentry.crated() && !sentry.hulkbuster() && sentry.powered()
+				&& sentry.canWrap(p)) {
+			if (com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, sentry.position())) {
+				com.projecthero.mod.ironman.suit.EraThreeCall.shutIn(p, sentry.suitId());
+				return true;
+			}
+			sentry.callTo(p, 0f);
+			say(p, "sentry_coming");
+			return true;
+		}
 		if (!sentry.recall(p)) {
 			sentry.setMode(IronManSentryEntity.FOLLOW);
 			say(p, "sentry_coming");

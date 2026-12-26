@@ -88,6 +88,7 @@ public final class IronManSentryClient {
 
 	public static void initialize() {
 		EntityRendererRegistry.register(IronManEntityTypes.SENTRY, IronManSentryRenderer::new);
+		SentryFlyOnClient.initialize();
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
@@ -258,12 +259,14 @@ public final class IronManSentryClient {
 		Minecraft mc = Minecraft.getInstance();
 		STEPPERS.clear();
 		CATCHES.clear();
+		SentryFlyOnClient.clear();
 		LENT.clear();
 		OUT.clear();
 		waiting = false;
 		clock++;
 		if (mc.level == null) {
 			CLOSED.clear();
+			ROUND.clear();
 			WRAPPED.clear();
 			return;
 		}
@@ -283,6 +286,12 @@ public final class IronManSentryClient {
 			}
 			if (e instanceof IronManSentryEntity s && s.waitingOutside() && mc.player != null && mc.player.getUUID().equals(s.ownerId())) {
 				waiting = true;
+			}
+			if (e instanceof IronManSentryEntity s && s.stepperId() >= 0) {
+				SentryFlyOnClient.note(s);
+				if (s.stepKind() == IronManSentryEntity.STEP_ROUND) {
+					ROUND.put(s.stepperId(), clock);
+				}
 			}
 			if (e instanceof IronManSentryEntity s && s.catching() && s.stepperId() >= 0) {
 				CATCHES.put(s.stepperId(), s);
@@ -434,8 +443,11 @@ public final class IronManSentryClient {
 	 * that forearm has shut (the hand stayed bare until the whole suit was worn); otherwise {@code own}.
 	 */
 	public static net.minecraft.world.item.ItemStack sleeve(Player player, boolean right, net.minecraft.world.item.ItemStack own, float partialTick) {
-		IronManSentryEntity s = catching(player);
-		if (s == null || s.stepKind() != IronManSentryEntity.STEP_CATCH || s.isOpen()
+		IronManSentryEntity s = catching(player), on = s == null ? SentryFlyOnClient.suit(player) : null;
+		if (on != null) {
+			s = on;
+		}
+		if (s == null || s.stepKind() != (on != null ? IronManSentryEntity.STEP_ROUND : IronManSentryEntity.STEP_CATCH) || s.isOpen()
 				|| s.plate(right ? com.projecthero.mod.ironman.entity.SentryPlates.R_FOREARM : com.projecthero.mod.ironman.entity.SentryPlates.L_FOREARM, partialTick) > 0.12f) {
 			return own;
 		}
@@ -458,12 +470,17 @@ public final class IronManSentryClient {
 	/** v0.18.11: player entity id -> the client tick a suit was last closing round them (cleared with the world). */
 	private static final java.util.Map<Integer, Long> CLOSED = new java.util.HashMap<>();
 	private static long clock;
+	/** v0.18.11: the same for one that closed round somebody on the move: they held their head as they liked, so it isn't eased up again. */
+	private static final java.util.Map<Integer, Long> ROUND = new java.util.HashMap<>();
 
 	/** v0.18.11: sentry entity id -> the player id it last closed round (cleared with the world). */
 	private static final java.util.Map<Integer, Integer> WRAPPED = new java.util.HashMap<>();
 
 	/** v0.18.11: this shut sentry is already on its wearer and only waits to be removed: drawn as well, the two flickered through each other. */
 	public static boolean wornAlready(IronManSentryEntity s) {
+		if (s.stepKind() == IronManSentryEntity.STEP_ROUND) {
+			return s.level().getEntity(s.stepperId()) instanceof Player p && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, s.suitId());
+		}
 		Integer who = WRAPPED.isEmpty() || s.stepKind() != IronManSentryEntity.STEP_NONE ? null : WRAPPED.get(s.getId());
 		return who != null && s.level().getEntity(who) instanceof Player p && closedRound(p)
 				&& com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, s.suitId());
@@ -472,7 +489,8 @@ public final class IronManSentryClient {
 	/** v0.18.11: has a sentry suit just closed round {@code player}? Its pieces are worn whole at once then, not built on again. */
 	static boolean closedRound(Player player) {
 		Long at = CLOSED.get(player.getId());
-		return at != null && clock - at < 12;
+		Long round = ROUND.get(player.getId());
+		return at != null && clock - at < 12 || round != null && clock - round < 12;
 	}
 
 	private static long viewAt;
@@ -532,6 +550,11 @@ public final class IronManSentryClient {
 
 	/** v0.18.11: is the chest of the suit {@code player} is standing in (as good as) shut over them? */
 	public static boolean chestShut(Player player, float partialTick) {
+		IronManSentryEntity on = SentryFlyOnClient.suit(player);
+		if (on != null) {
+			return on.back() ? SentryFlyOnClient.on(on, partialTick) > 0.5f
+					: SentryFlyOnClient.on(on, partialTick) >= 1f && on.plate(com.projecthero.mod.ironman.entity.SentryPlates.CHEST, partialTick) < 0.12f;
+		}
 		IronManSentryEntity s = stepping(player);
 		if (s != null && s.back() && !"mark_8".equals(s.suitId())) {
 			return s.stepKind() == IronManSentryEntity.STEP_WRAP || s.stepKind() == IronManSentryEntity.STEP_IN && insideShell(player, s, partialTick) > 0.3f; // coming in from behind, its chest never opened
@@ -552,6 +575,11 @@ public final class IronManSentryClient {
 	/** v0.18.11: in the shell, a skin's raised outer layer (hair, jacket, sleeves, trousers) is pressed flat: it stood out through the plates. */
 	public static void flattenSkin(Player player, net.minecraft.client.model.PlayerModel<?> model) {
 		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		IronManSentryEntity on = SentryFlyOnClient.suit(player);
+		if (on != null) {
+			flatten(model, SentryFlyOnClient.on(on, partialTick));
+			return;
+		}
 		IronManSentryEntity s = stepping(player), c = s == null ? catching(player) : null;
 		if (c != null && c.stepKind() == IronManSentryEntity.STEP_CATCH) {
 			s = c; // caught out of the air: pressed flat while the suit draws in, before its plates shut
@@ -561,6 +589,10 @@ public final class IronManSentryClient {
 		}
 		float k = s == c ? com.projecthero.mod.ironman.entity.SentryCatch.ease(s.stepAge(partialTick) / com.projecthero.mod.ironman.entity.SentryCatch.DRAW_IN_TICKS)
 				: insideShell(player, s, partialTick);
+		flatten(model, k);
+	}
+
+	private static void flatten(net.minecraft.client.model.PlayerModel<?> model, float k) {
 		if (k <= 0f) {
 			return;
 		}

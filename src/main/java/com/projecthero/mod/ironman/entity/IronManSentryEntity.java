@@ -139,6 +139,8 @@ public class IronManSentryEntity extends Entity {
 	public static final int PHASE_CATCH = 7;
 	/** v0.18.11: sent to a squad mate ({@link SentryLend}): over to them, round them, off them, back. */
 	public static final int PHASE_LEND = 8;
+	/** v0.18.11: beside its owner, wherever they are going, and on to them ({@link SentryFlyOn}). */
+	public static final int PHASE_FLY_ON = 10;
 
 	// ---- v0.15.15: who is being walked out of / into the suit (synced for the player's pose and body lock) ----
 	public static final int STEP_NONE = 0;
@@ -175,6 +177,12 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_PARTS_BACK = 15;
 	/** v0.18.11: building an arm off the dog and pulling itself up on it ({@link PetClimb}); quick when its owner wants it on. */
 	public static final int STEP_PET_RISE = 16, STEP_PET_RISE_QUICK = 17;
+	/** v0.18.11 ({@link SentryFlyOn}): flying level with somebody who goes on as they were, opening, and on to them... */
+	public static final int STEP_FLY_ON = 20;
+	/** ...closing round them as they move... */
+	public static final int STEP_ROUND = 21;
+	/** ...or opening and slipping off an owner who sends it to somebody. None of the three holds, turns or slows anybody. */
+	public static final int STEP_SLIP_OFF = 22;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
@@ -397,6 +405,8 @@ public class IronManSentryEntity extends Entity {
 	private boolean calledIn;
 	/** v0.18.11: which side of its owner a called suit comes down on, and so which of its own sides opens. */
 	private SentryCallSide callSide = new SentryCallSide();
+	/** v0.18.11: where it is on its way on to (or off) somebody; null when it isn't. Server and client each keep their own. */
+	private SentryFlyOn flyOn;
 	private int calledMode;
 	/** v0.18.11 Era III: it ran dry -- dark until its reactor is back to {@code EraThree.WAKE_AT}. */
 	private boolean asleep;
@@ -1660,6 +1670,7 @@ public class IronManSentryEntity extends Entity {
 			case PHASE_ARRIVE -> tickArrive(level, owner);
 			case PHASE_HOME -> tickHome(level, owner);
 			case PHASE_CATCH -> tickCatch(level, owner);
+			case PHASE_FLY_ON -> tickFlyOn(level, owner);
 			case PHASE_LEND -> tickLend(level, owner);
 			default -> tickIdle(level, owner);
 		}
@@ -2220,6 +2231,7 @@ public class IronManSentryEntity extends Entity {
 				rescueArmed = true;
 			} else if (rescueArmed && canWrap(owner) && distanceTo(owner) <= RESCUE_RANGE) {
 				target = null;
+				callSide = new SentryCallSide();
 				setPhase(PHASE_RESCUE);
 				IronManSounds.play(this, IronManSounds.THRUSTER, 0.9f, 1.2f);
 				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.rescue")
@@ -2529,8 +2541,10 @@ public class IronManSentryEntity extends Entity {
 			beginCatch(owner);
 			return;
 		}
-		// v0.18.11 (user, from the film): land just BEHIND the owner, facing the way they face, already opening -- they step
-		// back into it
+		if (!hulkbuster()) {
+			comeTo(owner); // v0.18.11: round them where they are, whatever they are doing
+			return;
+		}
 		Vec3 spot = owner.position().add(Vec3.directionFromRotation(0f, owner.getYRot()).scale(-LAND_BEHIND));
 		if (!level.noCollision(this, bodyDims().makeBoundingBox(spot))) {
 			spot = owner.position();
@@ -2540,14 +2554,11 @@ public class IronManSentryEntity extends Entity {
 		if (dist < 5.0) {
 			setOpen(true);
 		}
-		if (!hulkbuster() ? travel(owner, spot) : dist < 0.9) {
+		if (dist < 0.9) {
 			moveTo(spot.x, spot.y, spot.z, owner.getYRot(), 0f);
 			setYHeadRot(owner.getYRot());
 			flying = false;
 			beginStepIn(owner);
-			return;
-		}
-		if (!hulkbuster()) {
 			return;
 		}
 		if (dist > TELEPORT_RANGE) {
@@ -2555,6 +2566,156 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		flyTowards(spot.add(0, 0.3, 0), Math.min(1.1, 0.35 + dist * 0.08));
+	}
+
+	// ------------------------------------------------------------------ v0.18.11: on to somebody who goes on as they were
+
+	/** Beside {@code who}, on the side it is coming from. */
+	private Vec3 beside(ServerPlayer who) {
+		callSide.watch(position(), who.position(), who.getYRot());
+		return SentryFlyOn.beside(level(), who.position(), who.getYRot(), callSide.front());
+	}
+
+	/** Near enough, with the way free: from now on it is placed from {@code who} ({@link #comeOn}). */
+	private boolean startOn(ServerPlayer who) {
+		if (distanceTo(who) > SentryFlyOn.REACH) {
+			return false;
+		}
+		callSide.watch(position(), who.position(), who.getYRot());
+		boolean front = callSide.front();
+		if (SentryFlyOn.room(level(), who.position(), who.getYRot(), front) < 0.6
+				&& SentryFlyOn.room(level(), who.position(), who.getYRot(), !front) > 1.0) {
+			front = !front; // a wall on that side
+		}
+		SentryFlyOn on = SentryFlyOn.on(position().subtract(who.position()), getYRot(), who.getYRot(), front);
+		if (!on.clear(level(), who.position())) {
+			return false;
+		}
+		flyOn = on;
+		callSide.settle();
+		clearLight();
+		target = null;
+		flying = true;
+		noPhysics = true;
+		setNoGravity(true);
+		setOpen(false);
+		getEntityData().set(BACK, front);
+		getEntityData().set(BUSY, true);
+		setStepper(who, STEP_FLY_ON);
+		return true;
+	}
+
+	/** One tick beside {@code who} and on to them: 1 = it is round them, -1 = something came between, 0 = still on its way. */
+	private int comeOn(ServerPlayer who) {
+		flyOn.tick(level(), who.position(), who.getYRot());
+		Vec3 at = who.position().add(flyOn.offset(1f));
+		if (at.distanceToSqr(position()) > 100.0 || flyOn.lost(level(), who.position())) {
+			return -1; // they teleported, or went round a corner: after them again, the ordinary way
+		}
+		Vec3 v = at.subtract(position());
+		moveTo(at.x, at.y, at.z, flyOn.yaw(1f), 0f);
+		setYHeadRot(getYRot());
+		setDeltaMovement(v);
+		if (flyOn.age() == SentryFlyOn.OPEN_AT) {
+			setOpen(true);
+			getEntityData().set(BACK, flyOn.front());
+			IronManSuitUpSounds.playOn(who, 1.0, 0, IronManSuitUpSounds.SUIT_OPEN, 0.9f, 1.0f);
+		}
+		if (flyOn.gliding()) {
+			STEPPING.add(who.getUUID()); // nothing hurts them from here on
+		}
+		if (!flyOn.done()) {
+			return 0;
+		}
+		flying = false;
+		setStepper(who, STEP_ROUND);
+		return 1;
+	}
+
+	/** Closing round {@code who}, {@code t} ticks into it, wherever they are; true once the faceplate is down. */
+	private boolean closeRound(ServerPlayer who, int t) {
+		STEPPING.add(who.getUUID());
+		who.resetFallDistance();
+		moveTo(who.getX(), who.getY(), who.getZ(), who.getYRot(), 0f);
+		setYHeadRot(getYRot());
+		setDeltaMovement(Vec3.ZERO);
+		if (t == FRONT_CLOSE_TICK) {
+			setOpen(false);
+		}
+		if (t > FRONT_CLOSE_TICK) {
+			closingSound(t - FRONT_CLOSE_TICK);
+		}
+		return t >= FRONT_DONE_TICK;
+	}
+
+	/** Not on to them after all: shut again, somewhere it fits. Nothing changed hands. */
+	private void letOn(Entity who, UUID id) {
+		if (id != null) {
+			STEPPING.remove(id);
+		}
+		flyOn = null;
+		callSide = new SentryCallSide();
+		setStepper(null, STEP_NONE);
+		getEntityData().set(BUSY, false);
+		noPhysics = false;
+		setOpen(false);
+		if (!level().noCollision(this) && who != null && who.level() == level()) {
+			moveTo(who.getX(), who.getY(), who.getZ(), getYRot(), 0f); // there is room where a player was
+		}
+	}
+
+	/** A called suit, or Defense's own rescue: on to {@code owner} if it can from here. */
+	private boolean beginFlyOn(ServerPlayer owner) {
+		if (!startOn(owner)) {
+			return false;
+		}
+		flight = null;
+		flightShut = 0;
+		setPhase(PHASE_FLY_ON);
+		return true;
+	}
+
+	/** The rescue's way there. */
+	private void comeTo(ServerPlayer owner) {
+		if (!beginFlyOn(owner)) {
+			travel(owner, beside(owner));
+		}
+	}
+
+	private void tickFlyOn(ServerLevel level, ServerPlayer owner) {
+		if (owner == null || !canWrap(owner)) { // gone, dead, in another suit: it comes down where it is
+			letOn(owner, ownerId);
+			setPhase(calledIn ? PHASE_ARRIVE : PHASE_IDLE);
+			return;
+		}
+		if (stepKind() == STEP_ROUND) {
+			if (closeRound(owner, phaseTicks)) {
+				if (calledIn) {
+					setMode(calledMode);
+				}
+				boolean dropping = SentryCatch.dropping(owner);
+				equipOnto(owner);
+				calledIn = false;
+				flyOn = null;
+				setStepper(owner, STEP_ROUND); // drawn on them until the worn one shows
+				if (dropping) {
+					SentryCatch.caught(owner);
+				}
+			}
+			return;
+		}
+		if (SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
+			letOn(null, ownerId);
+			beginCatch(owner); // they went off a cliff meanwhile: quicker
+			return;
+		}
+		int now = comeOn(owner);
+		if (now > 0) {
+			phaseTicks = 0;
+		} else if (now < 0) {
+			letOn(owner, ownerId);
+			setPhase(calledIn ? PHASE_ARRIVE : PHASE_RESCUE);
+		}
 	}
 
 	// ------------------------------------------------------------------ v0.18.11: the mid-air catch
@@ -2706,7 +2867,7 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
-		return catching() ? getBoundingBox().inflate(24.0) : super.getBoundingBoxForCulling(); // drawn at its owner, not where it is
+		return catching() ? getBoundingBox().inflate(24.0) : flyOn() != null ? getBoundingBox().inflate(4.0) : super.getBoundingBoxForCulling(); // drawn at its owner, not where it is
 	}
 
 	// ------------------------------------------------------------------ v0.18.11: suiting up a squad mate
@@ -2719,11 +2880,10 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: its owner wears Micro-Repeaters: on its way over, or home, in twelve parts ({@link LentParts}); this entity itself is unseen. */
 	static final int LEND_PARTS = 5;
 	static final int LEND_PARTS_BACK = 6;
-	/** v0.18.11: it was sent straight off its owner: it stands open round them, then slips off forwards ({@link #shedTo}) and sets off. */
+	/** v0.18.11: it was sent straight off its owner: it opens round them, slips off forwards as they go on ({@link SentryFlyOn#off}) and sets off. */
 	static final int LEND_SHED = 7;
-	private static final int SHED_OPEN = 9, SHED_TICKS = 18;
+	private static final int SHED_OPEN = SentryFlyOn.OFF_OPEN, SHED_TICKS = SentryFlyOn.OFF_TICKS;
 	private ServerPlayer shedFrom;
-	private Vec3 shedTo;
 	/** Never stood anywhere: called back, its place is next to its owner. */
 	private boolean fromWorn;
 	private LentParts parts;
@@ -2782,6 +2942,7 @@ public class IronManSentryEntity extends Entity {
 		lendHome = position();
 		lendHomeYaw = getYRot();
 		lendSneak = 0;
+		callSide = new SentryCallSide();
 		SentryLend.LENT.put(lentTo, this);
 		flying = true;
 		setNoGravity(true);
@@ -2799,13 +2960,13 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		if (shedFrom != null) {
-			double room = turnToRoom((ServerLevel) level(), shedFrom, STEP_OUT_DIST);
-			shedTo = position().add(forward().scale(room));
+			boolean front = SentryFlyOn.room(level(), position(), getYRot(), true) > 0.6 || SentryFlyOn.room(level(), position(), getYRot(), false) <= 0.6;
+			flyOn = SentryFlyOn.off(getYRot(), front); // forwards, unless there is a wall
 			flying = false;
 			setOpen(true);
-			getEntityData().set(BACK, true);
+			getEntityData().set(BACK, front);
 			STEPPING.add(ownerId);
-			setStepper(shedFrom, STEP_WRAP);
+			setStepper(shedFrom, STEP_SLIP_OFF);
 			lendStage(LEND_SHED);
 			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 1.0f, 1.0f);
 			return;
@@ -2814,24 +2975,24 @@ public class IronManSentryEntity extends Entity {
 		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
 	}
 
-	/** Its back opens, its owner stands still, and it moves off them forwards, shuts and flies. */
+	/** Its back opens, it moves off its owner forwards -- they go on as they were -- shuts and flies. */
 	private void tickShed(ServerPlayer owner) {
 		noPhysics = true;
 		setDeltaMovement(Vec3.ZERO);
 		boolean here = owner != null && owner.isAlive() && !owner.isRemoved() && owner.distanceToSqr(this) < 9;
-		if (here && phaseTicks < SHED_OPEN) {
-			pin(owner);
+		if (here && phaseTicks < SHED_TICKS && flyOn != null) {
+			flyOn.tick(level(), owner.position(), owner.getYRot());
+			Vec3 at = owner.position().add(flyOn.offset(1f));
+			moveTo(at.x, at.y, at.z, flyOn.yaw(1f), 0f);
+			setYHeadRot(getYRot());
+			if (phaseTicks == SHED_OPEN) {
+				STEPPING.remove(ownerId);
+			}
 			return;
 		}
-		if (phaseTicks == SHED_OPEN || !here) {
-			STEPPING.remove(ownerId);
-			setStepper(null, STEP_NONE);
-		}
-		if (here && phaseTicks < SHED_TICKS && shedTo != null) {
-			Vec3 step = shedTo.subtract(position()).scale(1.0 / (SHED_TICKS - phaseTicks));
-			setPos(getX() + step.x, getY() + step.y, getZ() + step.z);
-			return;
-		}
+		STEPPING.remove(ownerId);
+		flyOn = null;
+		setStepper(null, STEP_NONE);
 		noPhysics = false;
 		setOpen(false);
 		flying = true;
@@ -3120,6 +3281,7 @@ public class IronManSentryEntity extends Entity {
 		boolean onDog = pet != null && (stepKind() == STEP_PET || stepKind() == STEP_NONE) && lendStage == LEND_WORN;
 		pet = null;
 		lentFlight = null;
+		flyOn = null;
 		setStepper(null, STEP_NONE);
 		getEntityData().set(TARGET_ID, -1);
 		getEntityData().set(BUSY, false);
@@ -3307,33 +3469,17 @@ public class IronManSentryEntity extends Entity {
 					lendDone();
 					return;
 				}
-				Vec3 behind = friend.position().add(Vec3.directionFromRotation(0f, friend.getYRot()).scale(-1.2));
-				if (noPhysics && distanceTo(friend) > 4.0) { // they walked off again
-					noPhysics = false;
-					lendSneak = 0;
-					setOpen(false);
+				if (flyOn == null && !startOn(friend)) {
+					travel(friend, beside(friend)); // round whatever is in the way; no way in: it waits there until there is one, or it is called back
+					return;
 				}
-				if (!noPhysics && !travel(friend, level.noCollision(this, bodyDims().makeBoundingBox(behind).deflate(0.01)) ? behind : friend.position())) {
-					return; // round whatever is in the way; no way in: it waits there until there is one, or it is called back
-				}
-				noPhysics = true; // the last steps: in behind them, already open, then on
-				getEntityData().set(BACK, false);
-				setOpen(true);
-				lendSneak++;
-				Vec3 goal = lendSneak < 12 || !friend.onGround() ? behind : friend.position();
-				Vec3 step = goal.subtract(position()).scale(0.4);
-				moveTo(getX() + step.x, getY() + step.y, getZ() + step.z, Mth.approachDegrees(getYRot(), friend.getYRot(), 30f), 0f);
-				setYHeadRot(getYRot());
-				if (lendSneak >= 14 && friend.onGround() && distanceTo(friend) < 0.35) {
-					noPhysics = false;
-					flying = false;
-					setDeltaMovement(Vec3.ZERO);
-					moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
-					STEPPING.add(lentTo);
-					setStepper(friend, STEP_WRAP);
-					pin(friend);
+				int now = comeOn(friend); // v0.18.11: they go on as they were
+				if (now > 0) {
 					lendSneak = 0;
 					lendStage(LEND_CLOSE);
+				} else if (now < 0) {
+					letOn(friend, lentTo);
+					getEntityData().set(BUSY, true);
 				}
 			}
 			case LEND_PARTS -> {
@@ -3345,15 +3491,9 @@ public class IronManSentryEntity extends Entity {
 				}
 			}
 			case LEND_CLOSE -> {
-				pin(friend);
-				if (phaseTicks == FRONT_CLOSE_TICK) {
-					setOpen(false);
-				}
-				if (phaseTicks > FRONT_CLOSE_TICK) {
-					closingSound(phaseTicks - FRONT_CLOSE_TICK);
-				}
-				if (phaseTicks >= FRONT_DONE_TICK) {
+				if (closeRound(friend, phaseTicks)) {
 					STEPPING.remove(lentTo);
+					flyOn = null;
 					shutRound(friend);
 				}
 			}
@@ -3637,15 +3777,6 @@ public class IronManSentryEntity extends Entity {
 	public Vec3 landingSpot(ServerLevel level, ServerPlayer owner) {
 		Vec3 fwd = Vec3.directionFromRotation(0f, owner.getYRot());
 		Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
-		if (calledIn) { // v0.18.11: on the side of them it comes from (SentryCallSide); with no level ground there, wherever there is any
-			Vec3 at = callSide.spot(owner.position(), tries -> groundNear(level, owner, tries));
-			if (at != null) {
-				return at;
-			}
-			Vec3 b = groundNear(level, owner, new Vec3[] { fwd.scale(-LAND_BEHIND), fwd.scale(-1.0), right.scale(1.3).add(fwd.scale(-0.8)),
-					right.scale(-1.3).add(fwd.scale(-0.8)), right.scale(1.5), right.scale(-1.5), fwd.scale(1.4) });
-			return b != null ? b : owner.position();
-		}
 		Vec3[] tries = { fwd.scale(ARRIVE_FRONT), fwd.scale(1.4), fwd.scale(1.4).add(right.scale(1.2)),
 				fwd.scale(1.4).add(right.scale(-1.2)), right.scale(1.6), right.scale(-1.6) };
 		Vec3 found = groundNear(level, owner, tries);
@@ -3700,7 +3831,7 @@ public class IronManSentryEntity extends Entity {
 			calledIn = false; // v0.18.11: they put another suit on -- it lands and stands as a sentry
 			setOpen(false);
 		}
-		if (calledIn && eraThree() && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner)) && clearTo(owner.position())) {
+		if (calledIn && !hulkbuster() && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner)) && clearTo(owner.position())) {
 			flight = null;
 			beginCatch(owner);
 			return;
@@ -3749,13 +3880,10 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: one tick of the real flight: round, over and through whatever is in the way, never through a block. */
 	private void flyHere(ServerLevel level, ServerPlayer owner) {
 		double dist = distanceTo(owner);
-		if (calledIn) {
-			callSide.watch(position(), owner.position(), owner.getYRot());
+		if (calledIn && beginFlyOn(owner)) {
+			return;
 		}
-		Vec3 spot = dist < 24 ? landingSpot(level, owner) : null;
-		if (calledIn && dist < SentryCallSide.SETTLE) {
-			callSide.settle();
-		}
+		Vec3 spot = dist >= 24 ? null : calledIn ? beside(owner) : landingSpot(level, owner);
 		boolean there = flight.tickWhole(owner, spot);
 		Vec3 to = flight.feet(), v = to.subtract(position());
 		flying = true;
@@ -3765,19 +3893,12 @@ public class IronManSentryEntity extends Entity {
 		outOfTheFloor();
 		float yaw = getYRot();
 		if (dist < 5) {
-			yaw = calledIn ? callSide.yaw() : (float) (Mth.atan2(owner.getZ() - getZ(), owner.getX() - getX()) * (180.0 / Math.PI)) - 90f;
+			yaw = (float) (Mth.atan2(owner.getZ() - getZ(), owner.getX() - getX()) * (180.0 / Math.PI)) - 90f;
 		} else if (v.horizontalDistanceSqr() > 0.0025) {
 			yaw = (float) (Mth.atan2(v.z, v.x) * (180.0 / Math.PI)) - 90f;
 		}
 		setYRot(Mth.approachDegrees(getYRot(), yaw, 25f));
 		setYHeadRot(getYRot());
-		if (calledIn && dist < SentryCallSide.SETTLE) {
-			if (!isOpen()) {
-				setOpen(true); // it comes down already opening: its back in front of them, its front behind them
-				getEntityData().set(BACK, callSide.front());
-			}
-			there &= callSide.turned(getYRot()); // round first, then down
-		}
 		if (tickCount % 20 == 0) {
 			IronManSounds.play(this, IronManSounds.THRUSTER, 0.35f, 1.0f);
 		}
@@ -3788,6 +3909,12 @@ public class IronManSentryEntity extends Entity {
 		}
 		flight.send(owner, suitId());
 		com.projecthero.mod.ironman.suit.EraThreeCall.escort(this);
+		if (calledIn && there) { // beside them, but no room to be round them (they are in a hole): it waits, and says so in the end
+			if (++flightShut > 300) {
+				cantCome(owner);
+			}
+			return;
+		}
 		if (there) {
 			if (spot != null && position().distanceTo(spot) < 0.6) {
 				setPos(spot.x, spot.y, spot.z);
@@ -3820,20 +3947,14 @@ public class IronManSentryEntity extends Entity {
 		flying = false;
 		setNoGravity(false);
 		setDeltaMovement(Vec3.ZERO);
-		if (calledIn) { // v0.18.11 Era III: open up and let them walk in
+		if (calledIn) { // v0.18.11: they are gone: it stands where it came down
 			calledIn = false;
 			setMode(calledMode);
 			arriveBest = null;
 			arriveStuck = 0;
 			setPhase(PHASE_IDLE);
 			IronManSounds.play(this, IronManSounds.POD_LAND, 0.5f, 1.3f);
-			if (owner != null && canWrap(owner)) {
-				setYRot(callSide.yaw());
-				setYHeadRot(callSide.yaw());
-				beginStepIn(owner, callSide.front());
-			} else {
-				setOpen(false);
-			}
+			setOpen(false);
 			return;
 		}
 		if (owner != null) {
@@ -5034,7 +5155,7 @@ public class IronManSentryEntity extends Entity {
 			STEPPING.remove(lentTo);
 			SentryLend.LENT.remove(lentTo, this);
 		}
-		if (!level().isClientSide() && ownerId != null && (phase == PHASE_STEP_IN || phase == PHASE_WRAP || phase == PHASE_EJECT || phase == PHASE_CATCH)) {
+		if (!level().isClientSide() && ownerId != null && (phase == PHASE_STEP_IN || phase == PHASE_WRAP || phase == PHASE_EJECT || phase == PHASE_CATCH || phase == PHASE_FLY_ON)) {
 			STEPPING.remove(ownerId); // v0.16.7: + a Hulkbuster climb-out
 		}
 		if (!level().isClientSide()) {
@@ -5101,8 +5222,43 @@ public class IronManSentryEntity extends Entity {
 		lerpSteps--;
 	}
 
+	/** Client: how it is coming on to (or off) somebody right now, or null ({@link SentryFlyOn}). */
+	public SentryFlyOn flyOn() {
+		int kind = stepKind();
+		if (kind != STEP_FLY_ON && kind != STEP_ROUND && kind != STEP_SLIP_OFF || !level().isClientSide()) {
+			flyOn = level().isClientSide() ? null : flyOn;
+			return null;
+		}
+		if (flyOn == null) {
+			if (!(level().getEntity(stepperId()) instanceof LivingEntity who)) {
+				return null;
+			}
+			flyOn = kind == STEP_SLIP_OFF ? SentryFlyOn.off(who.yBodyRot, back()) : SentryFlyOn.on(position().subtract(who.position()), getYRot(), who.yBodyRot, back());
+			if (kind == STEP_ROUND) {
+				flyOn.there();
+			}
+		}
+		return flyOn;
+	}
+
+	/** Client: it goes with its wearer, not a few ticks after them. */
+	private boolean clientFlyOn() {
+		SentryFlyOn on = flyOn();
+		if (on == null || !(level().getEntity(stepperId()) instanceof LivingEntity who)) {
+			return false;
+		}
+		on.tick(level(), who.position(), who.yBodyRot);
+		Vec3 at = who.position().add(on.offset(1f));
+		setPos(at.x, at.y, at.z);
+		setYRot(on.yaw(1f));
+		lerpSteps = 0;
+		return true;
+	}
+
 	private void clientTick() {
-		clientLerp();
+		if (!clientFlyOn()) {
+			clientLerp();
+		}
 		openAnimO = openAnim;
 		float want = isOpen() ? 1f : 0f;
 		float step = 1f / OPEN_ANIM_TICKS;
@@ -5132,7 +5288,7 @@ public class IronManSentryEntity extends Entity {
 			plateOpening = open;
 			plateClock = 100;
 			// first seen standing open: already open; first seen stepping its owner out: opens from shut
-			boolean fresh = stepKind() == STEP_WRAP || stepKind() == STEP_BLOWN;
+			boolean fresh = stepKind() == STEP_WRAP || stepKind() == STEP_BLOWN || stepKind() == STEP_SLIP_OFF;
 			java.util.Arrays.fill(plate, open && !fresh ? 1f : 0f);
 			if (open && fresh) {
 				plateClock = 0;

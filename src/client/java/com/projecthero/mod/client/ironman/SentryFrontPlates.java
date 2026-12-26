@@ -62,6 +62,7 @@ public final class SentryFrontPlates {
 		if (drawing) { // every piece: the layer copies the stand's own joints in again before each one
 			HEADS.putIfAbsent(model.head, model.head.y);
 			model.head.y = 0f;
+			SentryFlyOnClient.joints(model); // v0.18.11: on somebody who is moving: their limbs
 		}
 	}
 
@@ -80,7 +81,7 @@ public final class SentryFrontPlates {
 		// moment its HUD is on
 		Minecraft mc = Minecraft.getInstance();
 		inside = mc.player != null && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
-				&& (sentry.catching() ? sentry.stepKind() == IronManSentryEntity.STEP_CATCH && sentry.stepperId() == mc.player.getId()
+				&& (sentry.flyOn() != null ? sentry.stepperId() == mc.player.getId() && SentryFlyOnClient.on(sentry, partialTick) > 0.6f : sentry.catching() ? sentry.stepKind() == IronManSentryEntity.STEP_CATCH && sentry.stepperId() == mc.player.getId()
 						: mc.player.distanceToSqr(sentry) < 0.09);
 		hideHead = inside && mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
 				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP;
