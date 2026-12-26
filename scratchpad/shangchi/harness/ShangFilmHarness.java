@@ -242,6 +242,21 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		return l.toArray();
 	}
 
+	/** The master begins that act. */
+	private static Object[] act(int t, String what) {
+		return srv(t, p -> {
+			try {
+				p.teleportTo(MASTER[0].getX(), MASTER[0].getY(), MASTER[0].getZ() + 4);
+				Class<?> k = Class.forName("com.projecthero.mod.shangchi.temple.TempleMaster$Act");
+				var b = com.projecthero.mod.shangchi.temple.TempleMaster.class.getDeclaredMethod("begin", k);
+				b.setAccessible(true);
+				b.invoke(MASTER[0], java.util.Arrays.stream(k.getEnumConstants()).filter(e -> e.toString().equals(what)).findFirst().get());
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
 	private static Object[] srv(int t, Consumer<ServerPlayer> fn) {
 		return new Object[] { t, (Runnable) () -> server(fn) };
 	}
@@ -562,6 +577,21 @@ public final class ShangFilmHarness implements ClientModInitializer {
 					srv(12, p -> { if (sc == 6) { ShangChi.sawScene(p, 5); com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].fighting().getId())); } }),
 					srv(64, p -> { if (sc == 6) { var f = MASTER[0].fighting(); f.setHealth(1); f.invulnerableTime = 0; System.out.println("[HARNESS] last " + f.hurt(p.damageSources().playerAttack(p), 20) + " mode " + f.mode()); } }),
 					srv(lens[k] + from + 40, p -> System.out.println("[HARNESS] after scene " + sc + ": " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " rings " + ShangChi.hasRings(p) + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())));
+		}
+		for (int v = 0; v < 2; v++) { // close to him: the palm, two rings shot and home again, the whip
+			final double side = v == 0 ? 1.9 : -1.9;
+			clip("master_arms_" + v, 250, () -> { mc.options.renderDistance().set(6); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); fixed(-4, 2, 42, 0, 1.2, 46); },
+					srv(2, p -> { ShangChi.sawScene(p, 1); MASTER[0].enter(p); }), srv(14, p -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].getId()))),
+					when(3, () -> every = () -> {
+						for (var m : com.projecthero.mod.shangchi.temple.TempleMaster.courts()) {
+							if (m.level() == mc.level) {
+								float part = mc.getTimer().getGameTimeDeltaPartialTick(true);
+								Vec3 at = m.getPosition(part), look = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(part)), right = new Vec3(-look.z, 0, look.x);
+								camPos = at.add(look.scale(1.7)).add(right.scale(side)).add(0, 1.75, 0);
+								camLook = at.add(look.scale(0.35)).add(0, 1.15, 0);
+							}
+						}
+					}), act(70, "PALM"), act(125, "SHOTS"), act(190, "WHIP"), srv(120, p -> p.setHealth(p.getMaxHealth())), srv(185, p -> p.setHealth(p.getMaxHealth())));
 		}
 		clip("skip_3", 150, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); mc.options.hideLightningFlash().set(true); eyes(); },
 				srv(2, p -> { ShangChi.sawScene(p, 3); MASTER[0].enter(p); MASTER[0].skipTo(3); }),

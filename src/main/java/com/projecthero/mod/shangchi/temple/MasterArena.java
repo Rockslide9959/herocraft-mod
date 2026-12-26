@@ -94,7 +94,8 @@ public final class MasterArena {
 	}
 
 	public static boolean inside(ServerPlayer p) {
-		return p.level().dimension() == DIMENSION || p.server.getLevel(DIMENSION) == null && p.getX() > FALLBACK_X - 500 && p.level() == p.server.overworld();
+		return p.level().dimension() == DIMENSION || p.server.getLevel(DIMENSION) == null && p.level() == p.server.overworld() && p.getX() > FALLBACK_X - 500 && p.getX() < FALLBACK_X + 64 * SPACING
+				&& Math.abs(p.getZ()) < 500; // (only the strip its slots lie in, not all the land beyond)
 	}
 
 	/** Piece {@code i}'s top, from the middle of the sky arena. */

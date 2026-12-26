@@ -27,11 +27,12 @@ final class ScenePunch implements MasterScene {
 	private static final Mime STANCE = Mime.REST.twist(0.35).bend(0.12).ra(0.25, -0.25, 0.8).la(-0.35, 0.05, 1).rl(0.42, -1, -0.45).ll(-0.3, -1, 0.5).head(0, -0.3, 0),
 			WIND = Mime.REST.twist(1.15).bend(0.1).ra(0.5, 0.1, -1).la(-0.45, 0.15, 1).rl(0.45, -1, -0.75).ll(-0.35, -1, 0.65).head(0, -1.05, 0),
 			BLOW = Mime.REST.twist(-0.75).bend(0.1).ra(-0.08, 0.42, 1).la(-0.5, -0.45, -0.9).rl(0.4, -1, -0.95).ll(-0.3, -1, 0.8).head(0.12, 0.6, 0),
+			GATHER = Mime.REST.twist(-0.1).bend(0.05).ra(0.62, 0.12, 0.8).la(0.3, 0.3, 1).rl(0.42, -1, -0.45).ll(-0.3, -1, 0.5).head(0, -0.35, 0),
 			UPLOAD = Mime.REST.twist(0.5).bend(0.5).ra(0.3, -1, -0.35).la(-0.4, -0.2, 0.8).rl(0.5, -1, -0.5).ll(-0.4, -1, 0.5),
 			UPPER = Mime.REST.twist(-0.5).bend(-0.12).ra(-0.1, 1, 0.55).la(-0.5, -0.8, -0.2).rl(0.3, -1, 0.1).ll(-0.3, -1, -0.2).head(0.25, 0, 0);
 	private static final Mime.Keys HIM = new Mime.Keys().at(0, STANCE).at(0.75, STANCE).at(1, load(1)).at(H[0] - 0.09, load(1)).at(H[0], hook(1), Mime.IN).at(H[0] + 0.2, hook(1))
 			.at(H[1] - 0.1, load(-1)).at(H[1], hook(-1), Mime.IN).at(H[1] + 0.16, hook(-1)).at(H[2] - 0.1, load(1)).at(H[2], hook(1), Mime.IN).at(H[2] + 0.12, hook(1)).at(H[3] - 0.1, load(-1))
-			.at(H[3], hook(-1), Mime.IN).at(H[3] + 0.12, hook(-1)).at(H[4] - 0.16, UPLOAD).at(H[4], UPPER, Mime.IN).at(H[4] + 0.4, UPPER).at(4.6, STANCE).at(5.1, WIND).at(BIG - 0.85, WIND)
+			.at(H[3], hook(-1), Mime.IN).at(H[3] + 0.12, hook(-1)).at(H[4] - 0.16, UPLOAD).at(H[4], UPPER, Mime.IN).at(H[4] + 0.4, UPPER).at(4.45, GATHER).at(5.12, GATHER).at(5.45, WIND)
 			.at(BIG - 0.2, Mime.mix(WIND, BLOW, 0.62)).at(BIG, BLOW, Mime.IN).at(7.4, BLOW).at(8.4, STANCE);
 	/** How far from the middle he is, and how far the player's eyes. */
 	private static final Mime.Line HIS = new Mime.Line().at(0, 2.9).at(0.85, 2.9).at(1.12, Mime.OUT, -1.15).at(H[1] - 0.1, -1.3).at(H[1], -1.55).at(H[2], -1.9).at(H[3], -2.25).at(H[4], -2.55)
@@ -53,6 +54,8 @@ final class ScenePunch implements MasterScene {
 			.at(SLAM + .1, Mime.OUT, 1.36).at(SLAM + .4, 1.3).at(11.45, 1.22), LEAN = new Mime.Line().at(11.45, -.80).at(HANDS - .08, Mime.IN, 1.12).at(HANDS + .1, Mime.OUT, 1.34).at(13, 1.30)
 					.at(REL, .92).at(14.25, .02), HANDZ = new Mime.Line().at(HANDS, -.02).at(HANDS + .13, Mime.OUT, -.16).at(HANDS + .45, .02).at(12.75, -.03).at(13.05, -.10).at(REL, .16);
 	private static final Mime GUARD = Mime.REST.ra(.02, .12, 1).la(-.08, .2, 1).legs(.2, -1, 0);
+	/** All ten on his right arm for the last blow: when the first of the other five leaves his left one, and how long each is on its way. */
+	private static final double GATHERS = 4.4, OVER_IN = 0.72;
 	/** The roof of the gate and the cliff, from the middle of the court and of the clearing. */
 	private static final double ROOF = 7.4, CY = 5;
 	private final StageWorld world = new StageWorld();
@@ -312,27 +315,19 @@ final class ScenePunch implements MasterScene {
 		Mime.Rig m = new Mime.Rig(pose, at, 0, air);
 		s.figure(c.master(), m);
 		s.shadow(at, .5);
-		s.armRings(m, i -> t < 4.6 + i * .03 || t > BIG + 1.2, .45 + .5 * smooth(.2, .7, t), .5 + .5 * slow);
-		double pw = smooth(4.9, BIG, t), g = smooth(4.7, 5.3, t) * (1 - smooth(BIG + .6, BIG + 1.2, t));
+		double heat = .45 + .5 * smooth(.2, .7, t);
+		if (t < GATHERS) {
+			s.armRings(m, i -> true, heat, .5 + .5 * slow);
+		} else {
+			tenOnOne(s, m, heat);
+		}
+		double pw = smooth(4.9, BIG, t), g = smooth(5.1, 5.5, t) * (1 - smooth(BIG + .6, BIG + 1.2, t));
 		if (g > 0) {
 			Vec3 hand = m.rightHand(), way = hand.subtract(m.rightShoulder()).normalize();
-			for (int b = 0; b < 2; b++) {
-				int two = b, dir = b == 0 ? 1 : -1;
-				double[] spin = { 4.6, 12, 5.3, 20, BIG - .3, 26 };
-				Vec3 mid = hand.add(way.scale(b == 0 ? -.13 : .13));
-				java.util.function.DoubleUnaryOperator r = q -> lerp(two == 0 ? 1.08 : .92, two == 0 ? .54 : .46, smooth(5.2, BIG - .1, q));
-				boolean racing = t >= 4.6 + (b * 5 + 4) * .03 + .4;
-				for (int j = 0; j < 5 && !racing; j++) {
-					int n = j, i = b * 5 + j;
-					double from = 4.6 + i * .03;
-					if (t > from) {
-						s.flyer(q -> m.slot(i).lerp(Stage.circle(mid, way, r.applyAsDouble(q), (Stage.turned(q, spin) + two) * dir + n * Mth.TWO_PI / 5), Mime.IO.applyAsDouble(seg(q, from, from + .4))),
-								.17, i, from, .2);
-					}
-				}
-				if (racing && t < BIG + 1.2) {
-					s.band(mid, way, r.applyAsDouble(t), 5, Stage.turned(t, spin) + b, dir, smooth(4.8, 5.5, t), lerp(.05, .1, smooth(5, BIG, t)), .17, 1 - smooth(BIG + .8, BIG + 1.2, t), 50 + b * 5);
-				}
+			double[] spin = { 4.6, 12, 5.3, 20, BIG - .3, 26 };
+			for (int b = 0; b < 2; b++) { // what they throw off: two energy rings round his fist
+				s.lightBand(hand.add(way.scale(b == 0 ? -.13 : .13)), way, lerp(b == 0 ? 1.08 : .92, b == 0 ? .54 : .46, smooth(5.2, BIG - .1, t)), 5, Stage.turned(t, spin) + b, b == 0 ? 1 : -1,
+						smooth(5.1, 5.6, t), lerp(.05, .1, smooth(5, BIG, t)), g);
 			}
 			s.glow(hand, .5 + .7 * pw, .6, .7 * pw);
 			for (int k = 0; k < 7; k++) {
@@ -357,6 +352,40 @@ final class ScenePunch implements MasterScene {
 				s.ribbon(new Vec3[] { v(x, y, HIS.get(t) + .3), v(x, y, 3.1) }, q -> .05, .6, q -> .7 * (1 - seg(t, 1.05, 1.25)), true);
 			}
 		}
+	}
+
+	/** The Dragon Palm: his right arm's five close up, the other five go off over his left hand, over the right one and down that forearm. Never through a hand. */
+	private static void tenOnOne(Stage s, Mime.Rig m, double heat) {
+		double t = s.t;
+		for (int i = 0; i < 10; i++) {
+			int n = i, k = i % 5;
+			double to = 10.1 - 1.56 * k - (i < 5 ? 0 : .78);
+			if (i < 5) {
+				s.armRing(m, true, lerp(RingFlight.SLOT[k], to, smooth(GATHERS, GATHERS + .3, t)), i, heat);
+				continue;
+			}
+			double from = GATHERS + .07 * k, u = seg(t, from, from + OVER_IN);
+			if (u < .2) {
+				double q = u / .2;
+				s.armRing(m, false, lerp(RingFlight.SLOT[k], RingFlight.OFF_HAND, q * q), i, heat);
+			} else if (u < .72) {
+				Vec3 a = m.along(false, RingFlight.OFF_HAND), b = m.along(true, RingFlight.OFF_HAND), outA = a.subtract(m.leftHand()).normalize().scale(1.1), outB = b.subtract(m.rightHand()).normalize().scale(1.1);
+				s.flyer(q -> over(a, a.add(outA), b.add(outB), b, seg(q, from + OVER_IN * .2, from + OVER_IN * .72)), 2.75 * Mime.PX, n, from + OVER_IN * .2, .14);
+			} else {
+				double q = 1 - (u - .72) / .28;
+				s.armRing(m, true, lerp(to, RingFlight.OFF_HAND, q * q), i, 1);
+				double lit = t - from - OVER_IN;
+				if (lit >= 0 && lit < .35) { // it clicks into its place
+					s.glow(m.along(true, to), .34 * (1 - lit / .35), .85, .8 * (1 - lit / .35));
+				}
+			}
+		}
+	}
+
+	/** A round way from {@code a} to {@code d}: it leaves towards {@code b} and comes in from {@code c}. */
+	private static Vec3 over(Vec3 a, Vec3 b, Vec3 c, Vec3 d, double u) {
+		double w = 1 - u;
+		return a.scale(w * w * w).add(b.scale(3 * w * w * u)).add(c.scale(3 * w * u * u)).add(d.scale(u * u * u));
 	}
 
 	/** Out of the sky, in front of them. */

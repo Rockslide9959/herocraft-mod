@@ -1862,7 +1862,7 @@ public class TempleMaster extends KungFuFoe {
 			return;
 		}
 		if (actTick == UP) {
-			play(ShangAnim.PALM_HOLD);
+			play(ShangAnim.BALL_HOLD);
 			sound(SoundEvents.BEACON_ACTIVATE, 1.4f, 0.7f);
 			for (ServerPlayer p : present()) {
 				p.displayClientMessage(Component.translatable("message.projecthero.temple_master.hide").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);

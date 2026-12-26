@@ -210,9 +210,6 @@ final class ShangClips {
 				f(10).r(-2.2f, 3.2f, -10.8f).l(2.2f, 3.2f, -10.8f).turn(0, 12, 0).hip(0, 2.4f, -2.8f).rf(-3.4f, 24, 7).lf(2.8f, 24, -6.6f).feet(), f(16)));
 	}
 
-	/** The temple master's palm charge: both hands round the ball that {@code MasterCourt} draws between them. */
-	static final int BALL = -2;
-
 	/** The pose of clip {@code anim} at {@code t} ticks into {@code out}; false when there is none. {@code time} runs on for the held ones. */
 	static boolean sample(int anim, float t, double time, boolean wind, float[] out) {
 		switch (anim) {
@@ -224,7 +221,7 @@ final class ShangClips {
 				copy(k.v, out);
 				return true;
 			}
-			case BALL -> {
+			case ShangAnim.BALL_HOLD -> {
 				float in = Mth.clamp(t / 5, 0, 1), a = (float) time * 0.13f;
 				copy(f(0).r(-3 + 1.4f * Mth.cos(a), 8.2f + 1.2f * Mth.sin(a), -4.6f).l(1 - 1.4f * Mth.cos(a), 5.2f - 1.2f * Mth.sin(a), -6.4f).turn(14 + 4 * Mth.sin(a), 8, 0)
 						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet().v, out);

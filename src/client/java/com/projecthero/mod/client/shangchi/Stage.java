@@ -298,7 +298,7 @@ final class Stage {
 		RingInk k = ink;
 		push(at);
 		pose.mulPose(RingMesh.along(axis.lengthSqr() < 1.0e-8 ? new Vec3(0, 1, 0) : axis).rotateY((float) spin));
-		float q = (float) Math.min(EnergyRing.METAL, r);
+		float q = com.projecthero.mod.shangchi.rings.RingPaths.fit((float) r);
 		RingMesh.draw(pose.last(), buffers, lit(at), k, q, q, Math.min(0.08f, q * 0.13f), Math.min(0.12f, 0.04f + q * 0.05f), 0, (float) heat, seed, (float) ShangClock.now(), 0,
 				at.distanceToSqr(eye) > 28 * 28);
 		pose.popPose();
@@ -697,31 +697,43 @@ final class Stage {
 		}
 	}
 
+	/** Ring {@code i} on one arm, {@code y} pixels down it. */
+	void armRing(Mime.Rig r, boolean right, double y, int i, double heat) {
+		if (flat != 0) {
+			return;
+		}
+		push(r.at);
+		pose.mulPose(r.arm(right));
+		pose.translate(right ? -1 : 1, y, 0);
+		float size = 2.62f + 0.055f * (i % 5);
+		RingMesh.draw(pose.last(), buffers, lit(r.at.add(0, 1, 0)), ink, size, size, 0.3f, 0.42f, 1, (float) heat, i, (float) ShangClock.now(), 0, false);
+		pose.popPose();
+		if (heat >= 0.4) { // light races round it
+			double dir = i % 2 == 0 ? -1 : 1, a0 = t * (19 + i * 3 % 5) + 0.4 * Math.sin(t * 7 + i);
+			Vec3[] p = new Vec3[10];
+			for (int q = 0; q < p.length; q++) {
+				double an = dir * (a0 - q * 0.26) + i;
+				p[q] = r.along(right, y, Math.cos(an) * 3.15, Math.sin(an) * 3.15);
+			}
+			ribbon(p, u -> 0.032 * (1 - u * 0.8), 0.85, u -> 0.9 * heat * (1 - u), true);
+		}
+	}
+
+	/** An energy ring that is light alone: what the rings on an arm throw off. The same as {@link #band} without the small rings in it. */
+	void lightBand(Vec3 c, Vec3 axis, double radius, int n, double phase, int dir, double close, double half, double strong) {
+		Vec3[] plane = EnergyRing.plane(axis);
+		RingInk k = ink;
+		glowing(g -> RingBand.phase(g, k, a -> EnergyRing.at(c, plane, radius, a), c, radius, axis.normalize().scale(half), n, phase * dir, dir, t * 20, (float) close, (float) strong));
+	}
+
 	/** The rings on his arms; {@code which}: which of them are there now. */
 	void armRings(Mime.Rig r, java.util.function.IntPredicate which, double heat, double arc) {
 		if (flat != 0) {
 			return;
 		}
-		int light = lit(r.at.add(0, 1, 0));
-		RingInk k = ink;
 		for (int i = 0; i < 10; i++) {
-			if (!which.test(i)) {
-				continue;
-			}
-			push(r.at);
-			pose.mulPose(r.arm(i < 5));
-			pose.translate(i < 5 ? -1 : 1, RingFlight.SLOT[i % 5], 0);
-			float size = 2.62f + 0.055f * (i % 5);
-			RingMesh.draw(pose.last(), buffers, light, k, size, size, 0.3f, 0.42f, 1, (float) heat, i, (float) ShangClock.now(), 0, false);
-			pose.popPose();
-			if (heat >= 0.4) { // light races round it
-				double dir = i % 2 == 0 ? -1 : 1, a0 = t * (19 + i * 3 % 5) + 0.4 * Math.sin(t * 7 + i);
-				Vec3[] p = new Vec3[10];
-				for (int q = 0; q < p.length; q++) {
-					double an = dir * (a0 - q * 0.26) + i;
-					p[q] = r.onArm(i, Math.cos(an) * 3.15, Math.sin(an) * 3.15);
-				}
-				ribbon(p, u -> 0.032 * (1 - u * 0.8), 0.85, u -> 0.9 * heat * (1 - u), true);
+			if (which.test(i)) {
+				armRing(r, i < 5, RingFlight.SLOT[i % 5], i, heat);
 			}
 		}
 		if (arc > 0) {

@@ -41,6 +41,11 @@ public final class MasterStage {
 	/** The sounds of the scene up to here have been heard. */
 	private static double heard;
 
+	/** After the last scene: black till he stands at home again. The world it was played in, since when, and since when he is there (-1 not yet). */
+	private static net.minecraft.client.multiplayer.ClientLevel left;
+	private static double leaves, home;
+	private static final double OPENS = 14, GIVE_UP = 160;
+
 	private MasterStage() {
 	}
 
@@ -60,7 +65,7 @@ public final class MasterStage {
 		CinematicClient.other = new CinematicClient.Other() {
 			@Override
 			public boolean active() {
-				return MasterStage.active();
+				return MasterStage.active() || covered();
 			}
 
 			@Override
@@ -94,8 +99,20 @@ public final class MasterStage {
 		}
 	}
 
+	/** The screen is dark on the way home. */
+	public static boolean covered() {
+		return left != null;
+	}
+
 	static void clear() {
+		left = null;
 		if (scene != null) {
+			Minecraft mc = Minecraft.getInstance();
+			if (scene == SCENES[6] && mc.level != null && mc.getConnection() != null && mc.level.dimension() == com.projecthero.mod.shangchi.temple.MasterArena.DIMENSION) {
+				left = mc.level;
+				leaves = ShangClock.now();
+				home = -1;
+			}
 			scene.end();
 			PieceMesh.forget();
 		}
@@ -125,6 +142,15 @@ public final class MasterStage {
 	}
 
 	static void tick(Minecraft mc) {
+		if (left != null) {
+			double now = ShangClock.now();
+			if (home < 0 && mc.level != null && mc.level != left && mc.screen == null) {
+				home = now;
+			}
+			if (mc.level == null || home >= 0 && now - home > OPENS || now - leaves > GIVE_UP) {
+				left = null;
+			}
+		}
 		if (scene == null) {
 			return;
 		}
@@ -302,6 +328,9 @@ public final class MasterStage {
 
 	private static void hud(GuiGraphics g) {
 		if (scene == null) {
+			if (left != null) {
+				over(g, g.guiWidth(), g.guiHeight(), 0, home < 0 ? 1 : 1 - (ShangClock.now() - home) / OPENS);
+			}
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
