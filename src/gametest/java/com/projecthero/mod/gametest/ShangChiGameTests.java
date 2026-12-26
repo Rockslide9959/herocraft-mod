@@ -314,7 +314,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1200)
 	public void everyRingKeyTappedAndHeld(GameTestHelper helper) {
 		ServerPlayer p = shang(helper);
-		Zombie z = zombie(helper, 4.5, 6.0);
+		Zombie[] foe = { zombie(helper, 4.5, 6.0) };
 		AbilitySlot[] keys = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_4, AbilitySlot.SLOT_6 };
 		int n = 0;
 		for (AbilitySlot k : keys) {
@@ -328,10 +328,15 @@ public class ShangChiGameTests implements FabricGameTest {
 				helper.runAfterDelay(t, () -> {
 					ShangChi.clearTransient(p);
 					ShangChi.clearCooldowns(p);
-					Vec3 at = helper.absoluteVec(new Vec3(4.5, 2, 3.0)), zat = helper.absoluteVec(new Vec3(4.5, 2, 6.0));
+					// on the ground both: the zombie falls and a mock player doesn't, and then he looks over its head
+					Vec3 at = helper.absoluteVec(new Vec3(4.5, 0, 3.0)), zat = helper.absoluteVec(new Vec3(4.5, 0, 6.0));
 					p.moveTo(at.x, at.y, at.z, 0, 0);
-					z.moveTo(zat.x, zat.y, zat.z);
-					z.setHealth(140);
+					if (!foe[0].isAlive()) { // (the beams are strong)
+						foe[0] = zombie(helper, 4.5, 6.0);
+					}
+					foe[0].setDeltaMovement(Vec3.ZERO);
+					foe[0].moveTo(zat.x, zat.y, zat.z);
+					foe[0].setHealth(140);
 					p.setOnGround(true);
 					p.setShiftKeyDown(shift);
 					ShangAbilityManager.handle(p, k, true);
@@ -346,7 +351,7 @@ public class ShangChiGameTests implements FabricGameTest {
 				helper.runAfterDelay(t + 14, () -> {
 					ten(helper, p, "during " + id);
 					if (hold) {
-						helper.assertTrue(ShangChi.state(p).anim != com.projecthero.mod.shangchi.ShangAnim.NONE || ShangChi.charging(p), id + " held does something");
+						helper.assertTrue(ShangChi.state(p).anim != com.projecthero.mod.shangchi.ShangAnim.NONE || ShangChi.charging(p), id + " held does something (the zombie: " + foe[0].isAlive() + " at " + foe[0].position().subtract(p.position()) + ", looking " + p.getLookAngle() + ")");
 						helper.assertTrue(Rings.onArms(p) < 10, id + " uses the rings");
 						ShangAbilityManager.handle(p, k, false);
 						p.setShiftKeyDown(false);
@@ -612,7 +617,8 @@ public class ShangChiGameTests implements FabricGameTest {
 				step[0] = 1;
 			} else if (step[0] == 1 && f != m && f.phase() == 3 && !f.scene()) {
 				helper.assertTrue(m.mode() == TempleMaster.AWAY && m.hidden(), "he is not in his temple");
-				helper.assertTrue(MasterArena.inside(a) && MasterArena.inside(b) && !MasterArena.inside(c), "both are with him, nobody else");
+				// (by distance: the test server has no arena dimension, and the arena's place beside the overworld can lie on either side of a test)
+				helper.assertTrue(MasterArena.inside(a) && MasterArena.inside(b) && b.position().distanceTo(f.middle()) < 200 && c.position().distanceTo(f.middle()) > 200, "both are with him, nobody else");
 				helper.assertTrue(MasterTrial.in(a) && MasterTrial.in(b), "still his fight");
 				helper.assertTrue(a.position().distanceTo(f.middle()) < MasterArena.CLEARING, "in the clearing");
 				BlockPos ground = BlockPos.containing(f.middle()).below();

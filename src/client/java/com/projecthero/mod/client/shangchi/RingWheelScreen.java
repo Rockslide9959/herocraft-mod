@@ -135,8 +135,17 @@ public final class RingWheelScreen extends Screen {
 		for (int j = 0; j < n; j++) {
 			double mid = -Math.PI / 2 + j * seg;
 			float r = (inner + outer) / 2f;
-			text(g, Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[j]), cx + (float) Math.cos(mid) * r, cy + (float) Math.sin(mid) * r + 7,
-					(outer - inner) * 0.98f, 0.8f, TEXT);
+			Component name = Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[j]);
+			float x = cx + (float) Math.cos(mid) * r, y = cy + (float) Math.sin(mid) * r + 7;
+			// as wide as its slice is there; two words that don't fit stand on two lines
+			float room = (float) Math.min((outer - inner) * 0.98, (r + 7 * Math.sin(mid)) * seg * 0.92 / Math.max(0.2, Math.abs(Math.sin(mid))));
+			String[] words = name.getString().split(" ", 2);
+			if (words.length == 2 && font.width(name) * 0.72f > room) {
+				text(g, Component.literal(words[0]), x, y - 1, room, 0.8f, TEXT);
+				text(g, Component.literal(words[1]), x, y + 6, room, 0.8f, TEXT);
+			} else {
+				text(g, name, x, y, room, 0.8f, TEXT);
+			}
 		}
 		text(g, hovered < 0 ? getTitle() : Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[hovered]), cx, cy - 8, (inner - 8) * 1.75f, 1f, lit);
 		text(g, Component.translatable("screen.projecthero.shang_chi.wheel.hint"), cx, cy + 5, (inner - 8) * 1.75f, 0.75f, DIM);

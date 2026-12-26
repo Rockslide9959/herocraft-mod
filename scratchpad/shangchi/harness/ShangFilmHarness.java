@@ -510,7 +510,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("v2_hammer", 70, 6f, () -> mobs(0, 3.4, 1.6, 4), () -> fixed(7, 3.0, 1.4, 0, 2.2, 1.6), pick(10, 0));
 		both("v2_sentries", 110, 4f, () -> mobs(0, 8, 3, 9), () -> fixed(4.2, 3.0, -3.4, 0, 1.5, 2.6), srv(2, p -> DUMMIES.forEach(p::setLastHurtMob)), pick(11, 0));
 		both("v2_storm", 130, 6f, () -> mobs(0, 8, 3, 9, -2, 6), () -> fixed(8, 4.4, 0, 0, 1.4, 7), pick(12, 0));
-		both("v2_fetch", 90, 4f, none, () -> fixed(4, 2.4, -1.6, 0, 1.0, 4), srv(-10, ShangFilmHarness::drops), when(10, () -> com.projecthero.mod.client.shangchi.ShangMoveClient.rightClick()), srv(84, p -> System.out.println("[HARNESS] has " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.BREAD) + " bread")));
+		both("v2_fetch", 90, 9.5f, none, () -> fixed(4, 2.4, -1.6, 0, 1.0, 4), srv(-10, ShangFilmHarness::drops), when(10, () -> com.projecthero.mod.client.shangchi.ShangMoveClient.rightClick()), srv(84, p -> System.out.println("[HARNESS] has " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.BREAD) + " bread")));
 		clip("v2_hud", 60, () -> { field(0f); eyes(); mc.options.hideGui = false; }, pick(8, 20), when(40, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true), when(58, () -> { com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false; mc.options.hideGui = true; }));
 		both("steps", 100, 4f, () -> mobs(0, 22), () -> with(5, 1.0, -1.0, 1), press(X, true, 4, 6), hold(w, 8, 90));
 		both("counter", 60, 4f, () -> mobs(0, 1.6), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 0.6), press(C, false, 4, 6), srv(8, p -> DUMMIES.forEach(m -> p.hurt(p.damageSources().mobAttack(m), 4f))));
@@ -538,7 +538,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(3, 0));
 		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(5, 2.4, 0.4, 0, 1.2, 3.2), pick(4, 0));
 		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(5, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
-		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(6, 0), hold(w, 40, 128));
+		both("bridge", 130, 6.4f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(6, 0), hold(w, 40, 128));
 		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(6, 0), hold(w, 36, 118));
 		both("launcher", 110, -28f, none, () -> with(4.5, 0.4, 3, 1.2), pick(7, 0), hold(w, 40, 60), hold(jump, 42, 56));
 		clip("wheel_open", 30, () -> { field(0f); eyes(); }, when(2, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 0; mc.setScreen(new com.projecthero.mod.client.shangchi.RingWheelScreen()); }),
