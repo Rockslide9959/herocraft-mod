@@ -249,9 +249,7 @@ public final class ThorArmor {
 			if (!current.isEmpty()) {
 				ItemStack displaced = current.copy();
 				player.setItemSlot(slot, ItemStack.EMPTY);
-				if (!player.getInventory().add(displaced)) {
-					player.drop(displaced, false);
-				}
+				com.projecthero.mod.armor.TransformArmourLock.stowInto(player, slot, displaced); // v0.18.11: goes back on when H takes the suit off
 			}
 			player.setItemSlot(slot, freshPiece(slot));
 		}

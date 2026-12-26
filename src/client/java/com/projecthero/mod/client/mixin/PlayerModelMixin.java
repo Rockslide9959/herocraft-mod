@@ -185,6 +185,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// v0.15.11, explicit user request: an open Iron Man faceplate only bares the FACE -- the rest of the helmet shell is
 		// still on, so only the front face of the skin's hat layer shows (its top / sides / back used to poke through)
 		if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem && IronManFaceplate.isOpen(player)
+				&& !com.projecthero.mod.ironman.SuitCloak.hides(player) // v0.18.11: his whole hat layer shows with the armour cloaked
 				&& !com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.wears(player) // v0.18.11: nothing of it is left on the head
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player) // v0.16.7 (user): shut in a fold / deploy
 				&& model.hat.visible) {

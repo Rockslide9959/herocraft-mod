@@ -185,6 +185,16 @@ public enum PetBody {
 
 	// ------------------------------------------------------------------ how big it is (blocks, a grown one of the usual size)
 
+	/** v0.18.11 how high its back, its head or whoever sits on it reaches over its feet: a suit coming from above stays over that. */
+	static double top(LivingEntity pet) {
+		PetBody b = of(pet);
+		double top = b == null ? pet.getBbHeight() : (Math.max(b.back, b.head) + 0.15) * size(pet) - low(pet, 0f);
+		for (Entity rider : pet.getIndirectPassengers()) {
+			top = Math.max(top, rider.getY() + rider.getBbHeight() - pet.getY());
+		}
+		return top;
+	}
+
 	/** Does a suit get up off its back (a mount), or beside it on the ground? */
 	public boolean onBack() {
 		return onBack;

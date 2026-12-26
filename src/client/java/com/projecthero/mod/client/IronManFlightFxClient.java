@@ -206,11 +206,13 @@ public final class IronManFlightFxClient {
 				continue;
 			}
 			// v0.16.7 (user): an invisible flier (the Mk V's Active Camo) shows nothing; v0.18.11: nor does one with only the armour cloaked
-			boolean hidden = player.isInvisible() || com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player);
+			boolean hidden = player.isInvisible() || com.projecthero.mod.ironman.SuitCloak.hides(player);
 			if (a.evTakeoff && !hidden) {
 				takeoffBurst(level, player, a);
 			}
-			if (a.evHardLand) {
+			if (hidden && (a.evHardLand || a.evFallSoft)) {
+				// v0.18.11: a cloaked suit comes down without its thud, dust and ring
+			} else if (a.evHardLand) {
 				landingImpact(level, player);
 			} else if (a.evFallSoft) {
 				fallTouchdown(level, player, a.landScale); // v0.16.7 (user): a light fall landing

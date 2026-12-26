@@ -42,7 +42,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 
 	@Override
 	protected float getShadowRadius(IronManSentryEntity sentry) {
-		return sentry.away() || SentryFlyOnClient.on(sentry, 0f) > 0f ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : 1f);
+		return sentry.away() || SentryFlyOnClient.on(sentry, 0f) > 0f ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : PetAboveClient.showing(sentry) ? PetAboveClient.shadow(sentry) : 1f);
 	}
 
 	@Override
@@ -51,9 +51,9 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry) || sentry.away()) {
 			return;
 		}
-		boolean climbing = DogClimbClient.climbing(sentry);
-		if (climbing && !DogClimbClient.drawing()) {
-			return; // v0.18.11: coming off a dog, drawn after the entities, when the dog's plates are known
+		boolean above = PetAboveClient.showing(sentry), climbing = above || DogClimbClient.climbing(sentry);
+		if (climbing && !DogClimbClient.drawing() && !PetAboveClient.drawing()) {
+			return; // v0.18.11: coming off a dog (or down on one), drawn after the entities, when the dog's plates are known
 		}
 		if ("mark_8".equals(sentry.suitId())) {
 			hulkbuster.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
@@ -65,7 +65,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		pose.pushPose();
 		boolean flyingOn = SentryFlyOnClient.place(sentry, partialTick, pose);
 		if (!flyingOn) {
-			float yaw = climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
+			float yaw = above ? entityYaw : climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
 			float pitch = 0f;
 			if (sentry.catching() && sentry.level().getEntity(sentry.stepperId()) instanceof net.minecraft.world.entity.player.Player who) {
 				// v0.18.11 mid-air catch: drawn from its owner's own place in this frame, and turned over with them

@@ -323,6 +323,7 @@
 		"ItemInHandRendererTitanMixin",
 		"ItemInHandRendererClawsMixin",
 		"ItemInHandRendererTruncheonMixin",
+		"CloakedSuitArmourValueMixin",
 		"LivingEntityPhaseMixin",
 		"LivingEntitySymbioteSkinMixin",
 		"MouseHandlerMixin",

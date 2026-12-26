@@ -88,7 +88,7 @@ public final class SentryFrontPlates {
 		active |= inside;
 		leaving = sentry.stepKind() == IronManSentryEntity.STEP_PET_ON || sentry.stepKind() == IronManSentryEntity.STEP_PET_OFF ? sentry : null;
 		leavingAge = sentry.stepAge(partialTick);
-		active |= leaving != null || DogClimbClient.drawing();
+		active |= leaving != null || DogClimbClient.drawing() || PetAboveClient.drawing();
 	}
 
 	/** v0.18.11: this one is going to a dog (or coming back) plate by plate ({@code WolfArmorLayer} draws what has left): what is still here. */
@@ -182,6 +182,10 @@ public final class SentryFrontPlates {
 			boolean frame) {
 		if (DogClimbClient.drawing()) { // v0.18.11: climbing off a dog
 			DogClimbClient.bone(bone, buffer, light, overlay, colour, lining, !frame);
+			return;
+		}
+		if (PetAboveClient.drawing()) { // v0.18.11: coming down on a pet
+			PetAboveClient.bone(bone, buffer, light, overlay, colour, lining, !frame);
 			return;
 		}
 		String name = bone.getName();

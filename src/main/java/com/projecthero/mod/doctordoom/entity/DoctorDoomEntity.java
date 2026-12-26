@@ -1881,8 +1881,9 @@ public class DoctorDoomEntity extends Monster {
 		if (com.projecthero.mod.doomarmour.DoomArmour.hasPower(p)) { // v0.18.11: his own armour
 			p.sendSystemMessage(Component.translatable("message.projecthero.doom.only_one").withStyle(ChatFormatting.GREEN));
 		}
+		String seen = com.projecthero.mod.squad.HeroIdentity.shown(p); // v0.18.11: a cloaked Iron Man suit is not named to the others
 		for (ServerPlayer o : near(level, 64)) {
-			o.displayClientMessage(Component.translatable("message.projecthero.doom.stolen", p.getDisplayName(), power).withStyle(ChatFormatting.GREEN), true);
+			o.displayClientMessage(Component.translatable("message.projecthero.doom.stolen", p.getDisplayName(), o == p || !seen.isEmpty() ? power : Component.literal("???")).withStyle(ChatFormatting.GREEN), true);
 		}
 		DoomFx.line(level, DoomFx.GREEN_BIG, p.position().add(0, 1, 0), position().add(0, 1.4, 0), 0.6);
 		DoomFx.sound(level, position(), SoundEvents.WARDEN_SONIC_BOOM, 1.2f, 1.4f);
