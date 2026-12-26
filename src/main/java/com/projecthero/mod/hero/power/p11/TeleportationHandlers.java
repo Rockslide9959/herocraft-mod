@@ -438,10 +438,10 @@ public final class TeleportationHandlers {
 		});
 
 		// v0.16.5: the ambush -- double damage on the first hit within 1 s of a teleport
-		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(TeleportationHandlers::ambush);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(TeleportationHandlers::ambush);
 
 		// Sneak + right-click a rift gate to close the pair.
-		UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hitResult) -> {
 			if (level.isClientSide || !(player instanceof ServerPlayer sp) || !player.isShiftKeyDown()) {
 				return InteractionResult.PASS;
 			}

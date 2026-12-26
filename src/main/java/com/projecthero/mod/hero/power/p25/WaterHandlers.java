@@ -537,7 +537,7 @@ public final class WaterHandlers {
 			com.projecthero.mod.hero.HoldTap.register(KEY, id);
 		}
 
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(WaterHandlers::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(WaterHandlers::allowDamage);
 		// v0.16.6: a logout ends the jets and calls the clone and the rain back (their bodies vanish with their caster)
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			if (owns(handler.player)) {

@@ -78,6 +78,7 @@ public final class ServerStateReset {
 	 * none of it is persisted state, and everything that owns it re-populates on demand.
 	 */
 	public static void clearAll() {
+		com.projecthero.mod.dampener.DampenerMod.clearSessionState(); // v0.18.11: running dampeners, whose powers are off, holds and struggles
 		com.projecthero.mod.hammer.FarReturn.clearSessionState(); // v0.18.11: Thor weapons on their way home (hold their level)
 		com.projecthero.mod.hero.HeroNames.clearSessionState(); // v0.18.11: the hero names last sent (UUIDs)
 		com.projecthero.mod.dungeon.DungeonReset.clearStatics(); // v0.18.7: a dungeon reset in progress (holds its ServerLevel)

@@ -36,7 +36,7 @@ public final class MaxSteelDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(MaxSteelDamage::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(MaxSteelDamage::onAllowDamage);
 	}
 
 	private static boolean onAllowDamage(LivingEntity entity, DamageSource source, float amount) {

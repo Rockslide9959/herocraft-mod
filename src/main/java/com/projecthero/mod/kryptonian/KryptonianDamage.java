@@ -36,8 +36,8 @@ public final class KryptonianDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(KryptonianDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(KryptonianDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity && Kryptonian.empowered(attacker)) {
 				onPunch(attacker, entity, source, taken);
 			}

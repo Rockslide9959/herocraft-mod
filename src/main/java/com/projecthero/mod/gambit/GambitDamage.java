@@ -21,9 +21,9 @@ public final class GambitDamage {
 	}
 
 	static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(GambitDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(GambitDamage::allowDamage);
 		// v0.18.7: Super Soldier's combat timer, for the out-of-combat healing
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer victim && Gambit.hasPower(victim)) {
 				Gambit.markCombat(victim);
 			}

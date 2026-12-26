@@ -74,6 +74,7 @@ public final class IronManFlight {
 	}
 
 	public static void setFlying(ServerPlayer player, boolean flying) {
+		flying &= !com.projecthero.mod.dampener.PowersOff.grounded(player); // v0.18.11: no jets near a Power Dampener
 		boolean was = isFlying(player);
 		player.setAttached(ModAttachments.IRON_MAN_FLYING, flying);
 		if (flying) {

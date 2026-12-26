@@ -239,7 +239,7 @@ public final class SpiderMoves {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpiderMoves::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpiderMoves::onAllowDamage);
 	}
 
 	public static void clearSessionState() {

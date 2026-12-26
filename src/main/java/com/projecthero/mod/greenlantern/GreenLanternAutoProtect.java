@@ -94,7 +94,7 @@ public final class GreenLanternAutoProtect {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(GreenLanternAutoProtect::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(GreenLanternAutoProtect::onAllowDamage);
 	}
 
 	public static void clearSessionState() {

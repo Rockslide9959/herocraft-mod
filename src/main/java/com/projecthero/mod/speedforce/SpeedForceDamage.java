@@ -26,8 +26,8 @@ public final class SpeedForceDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpeedForceDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpeedForceDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (!(entity instanceof ServerPlayer p) || !p.isAlive()) {
 				return;
 			}

@@ -749,24 +749,24 @@ public final class BlueBeetleAbilities {
 	 * Khaji-Da has the body (the takeover) the player's own clicks do nothing at all.
 	 */
 	static void registerCamoBreakers() {
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			touched(player);
 			return KhajiDaTakeover.active(player) ? InteractionResult.FAIL : InteractionResult.PASS;
 		});
-		UseItemCallback.EVENT.register((player, level, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> {
 			touched(player);
 			return KhajiDaTakeover.active(player) ? InteractionResultHolder.fail(player.getItemInHand(hand))
 					: InteractionResultHolder.pass(player.getItemInHand(hand));
 		});
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
 			touched(player);
 			return KhajiDaTakeover.active(player) ? InteractionResult.FAIL : InteractionResult.PASS;
 		});
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, direction) -> {
 			touched(player);
 			return KhajiDaTakeover.active(player) ? InteractionResult.FAIL : InteractionResult.PASS;
 		});
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			touched(player);
 			return KhajiDaTakeover.active(player) ? InteractionResult.FAIL : InteractionResult.PASS;
 		});

@@ -35,7 +35,7 @@ public final class WolverineSuitMend {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseAmount, dealtAmount, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseAmount, dealtAmount, blocked) -> {
 			if (Wolverine.deployingClaws()) {
 				return;
 			}

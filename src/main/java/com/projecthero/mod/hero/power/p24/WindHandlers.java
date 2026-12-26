@@ -283,7 +283,7 @@ public final class WindHandlers {
 
 	/** Cobwebs never slow a wind user (EntityWebMixin). Works on both sides. */
 	public static boolean ignoresWebs(Entity e) {
-		return e instanceof Player p && owns(p);
+		return e instanceof Player p && owns(p) && !com.projecthero.mod.dampener.PowersOff.off(p);
 	}
 
 	/** Whether the wind may carry {@code e} about: never a boss, a huge creature or an armour stand. */

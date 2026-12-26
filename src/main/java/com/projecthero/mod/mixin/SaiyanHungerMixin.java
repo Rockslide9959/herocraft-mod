@@ -16,7 +16,7 @@ import net.minecraft.world.entity.player.Player;
 public abstract class SaiyanHungerMixin {
 	@ModifyVariable(method = "causeFoodExhaustion", at = @At("HEAD"), argsOnly = true)
 	private float projecthero$saiyanHunger(float exhaustion) {
-		if (exhaustion > 0f && (Object) this instanceof ServerPlayer sp && Saiyan.hasPower(sp) && Saiyan.form(sp) != SaiyanForm.SSJ_FULL) {
+		if (exhaustion > 0f && (Object) this instanceof ServerPlayer sp && Saiyan.hasPower(sp) && !com.projecthero.mod.dampener.PowersOff.off(sp) && Saiyan.form(sp) != SaiyanForm.SSJ_FULL) {
 			return exhaustion * SaiyanConfig.HUNGER_MULT;
 		}
 		return exhaustion;

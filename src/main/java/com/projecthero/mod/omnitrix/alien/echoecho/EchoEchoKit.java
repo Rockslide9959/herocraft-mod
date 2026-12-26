@@ -256,7 +256,7 @@ public final class EchoEchoKit extends AlienKit {
 		Aliens.register(new EchoEchoKit());
 		// v0.17.2 revamp, Which One's Real?: before the Omnitrix failsafe (an early phase), a clone takes the lethal hit for him
 		ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(EARLY, Event.DEFAULT_PHASE);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(EARLY, (entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(EARLY, (entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && Aliens.kit(ID) instanceof EchoEchoKit k && k.isEcho(p)) {
 				return !k.decoy(p, source);
 			}

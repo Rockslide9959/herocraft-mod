@@ -30,7 +30,7 @@ public final class SentryDamage {
 
 	public static void initialize() {
 		SentryReform.initialize();
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SentryDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SentryDamage::allowDamage);
 		ServerLivingEntityEvents.AFTER_DEATH.register(SentryDamage::afterDeath);
 	}
 

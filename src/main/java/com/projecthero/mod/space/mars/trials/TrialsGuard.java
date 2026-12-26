@@ -237,7 +237,7 @@ public final class TrialsGuard {
 			step("giants", p -> smallAgain(p)));
 
 	/** The giants that a new dimension doesn't change back. */
-	private static void smallAgain(ServerPlayer p) {
+	public static void smallAgain(ServerPlayer p) {
 		if (Hulk.isHulk(p)) {
 			Hulk.revert(p, false);
 		}

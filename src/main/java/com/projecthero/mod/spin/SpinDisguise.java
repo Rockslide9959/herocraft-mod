@@ -52,6 +52,9 @@ public final class SpinDisguise {
 
 	/** May {@code mob} target the (possibly disguised) {@code player}? */
 	public static boolean mayTarget(Mob mob, Player player) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return true;
+		}
 		if (!Spin.disguised(player)) {
 			return true;
 		}

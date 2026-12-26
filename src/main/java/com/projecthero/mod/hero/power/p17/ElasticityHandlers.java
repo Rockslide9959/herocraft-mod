@@ -517,7 +517,7 @@ public final class ElasticityHandlers {
 	}
 
 	public static void register() {
-		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register(ElasticityHandlers::gear2Use);
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register(ElasticityHandlers::gear2Use);
 		// v0.16.5 (user: "make the parachute glide work the same as elytra"): the open canopy is a custom elytra -- vanilla
 		// elytra flight (steer with your look, dive for speed, pull up to climb) for as long as it is out
 		net.fabricmc.fabric.api.entity.event.v1.EntityElytraEvents.CUSTOM.register((entity, tickElytra) ->
@@ -730,36 +730,36 @@ public final class ElasticityHandlers {
 		});
 
 		// the balloon flings melee attackers away (also when the hit was swallowed whole)
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (entity instanceof ServerPlayer sp && shielding(sp) && meleeAttacker(sp, source) instanceof LivingEntity attacker) {
 				bounceAttacker(sp, attacker);
 			}
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ElasticityHandlers::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ElasticityHandlers::allowDamage);
 
 		// Long Reach: the arm visibly stretches out to whatever you hit or use beyond normal reach
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, dir) -> {
 			if (player instanceof ServerPlayer sp && owns(sp)) {
 				endShape(sp); // so does hitting a block
 			}
 			reachVisual(player, Vec3.atCenterOf(pos));
 			return InteractionResult.PASS;
 		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (player instanceof ServerPlayer sp && owns(sp)) {
 				endShape(sp); // using a block gives the disguise away
 			}
 			reachVisual(player, hit.getLocation());
 			return InteractionResult.PASS;
 		});
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (player instanceof ServerPlayer sp && owns(sp)) {
 				endShape(sp); // attacking breaks the disguise
 			}
 			reachVisual(player, mid(entity));
 			return InteractionResult.PASS;
 		});
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
 			reachVisual(player, mid(entity));
 			return InteractionResult.PASS;
 		});

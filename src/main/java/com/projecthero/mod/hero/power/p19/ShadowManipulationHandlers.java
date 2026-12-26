@@ -495,7 +495,7 @@ public final class ShadowManipulationHandlers {
 		});
 
 		// Deep Dark: +4 unarmed melee damage. Shadow Walk: a puddle cannot throw a punch.
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity le) {
 				Power power = power();
 				if (power != null && ExperimentalPowers.owns(sp, power)) {

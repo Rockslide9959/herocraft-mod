@@ -19,7 +19,7 @@ public final class QueenBeeMod {
 
 	public static void initialize() {
 		MiraculousKits.register(Kwami.POLLEN, new QueenBeeKit());
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity le && QueenBee.venomArmed(sp)) {
 				QueenBeeMoves.deliverVenom(sp, le);
 			}

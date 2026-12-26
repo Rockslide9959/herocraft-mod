@@ -55,7 +55,7 @@ public final class GreenLanternRecon {
 			}
 		});
 		// taking damage while the gateway is being channelled breaks it off (no cost, no cooldown)
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (entity instanceof ServerPlayer p && taken > 0f) {
 				GreenLanternGateway.onDamaged(p);
 			}

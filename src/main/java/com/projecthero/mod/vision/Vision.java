@@ -150,7 +150,7 @@ public final class Vision {
 	/** Shift+V: Intangibility is on. Client-safe. */
 	public static boolean intangible(Player player) {
 		VisionState s = peek(player);
-		return s != null && s.hasPower && s.intangible;
+		return s != null && s.hasPower && s.intangible && !com.projecthero.mod.dampener.PowersOff.off(player);
 	}
 
 	/** Phase Dash's intangible quarter second. Client-safe. */

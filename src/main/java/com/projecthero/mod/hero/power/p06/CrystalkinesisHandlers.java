@@ -288,7 +288,7 @@ public final class CrystalkinesisHandlers {
 		AbilityHandlers.register(KEY, "refract", Handlers.instant(CrystalkinesisHandlers::refract));
 
 		// Crystal Armor turns projectiles back as crystal shards.
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (!(entity instanceof ServerPlayer sp) || !(source.getDirectEntity() instanceof Projectile proj)
 					|| source.getEntity() == sp || !armorActive(sp)) {
 				return true;

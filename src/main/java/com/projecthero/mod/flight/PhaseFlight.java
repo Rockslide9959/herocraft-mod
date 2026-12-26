@@ -69,6 +69,9 @@ public final class PhaseFlight {
 
 	/** Moves by this rule right now and is not Ghostfreak. */
 	public static boolean active(Player p) {
+		if (com.projecthero.mod.dampener.PowersOff.off(p)) { // v0.18.11: powers off
+			return false;
+		}
 		if (com.projecthero.mod.vision.Vision.wallPhasing(p) || com.projecthero.mod.silversurfer.SilverSurfer.phasing(p)) {
 			return true;
 		}

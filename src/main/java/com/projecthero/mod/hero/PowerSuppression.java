@@ -153,6 +153,7 @@ public final class PowerSuppression {
 	}
 
 	private static void say(ServerPlayer player) {
+		int off = com.projecthero.mod.dampener.PowersOff.why(player);
 		if (com.projecthero.mod.spin.quest.SpinRace.blocksKeys(player)) {
 			return; // v0.18.2: the Steel Ball Run race holds the powers, with its own message
 		}
@@ -162,7 +163,8 @@ public final class PowerSuppression {
 			return;
 		}
 		LAST_MESSAGE.put(player.getUUID(), now);
-		player.displayClientMessage(Component.translatable(com.projecthero.mod.space.mars.trials.TrialsGuard.collared(player) ? "projecthero.trials.collar" : "message.projecthero.power.erased").withStyle(ChatFormatting.RED), true);
+		player.displayClientMessage(Component.translatable(com.projecthero.mod.space.mars.trials.TrialsGuard.collared(player) ? "projecthero.trials.collar"
+				: (off & com.projecthero.mod.dampener.PowersOff.CUFFED) != 0 ? "projecthero.cuffs.no_powers" : off != 0 ? "projecthero.dampener.no_powers" : "message.projecthero.power.erased").withStyle(ChatFormatting.RED), true);
 	}
 
 	/**
@@ -213,7 +215,7 @@ public final class PowerSuppression {
 			}
 			int left = remaining(player);
 			MobEffectInstance cur = player.getEffect(ErasedEffect.HOLDER);
-			if (!com.projecthero.mod.spin.quest.SpinRace.racing(player) && (cur == null || Math.abs(cur.getDuration() - left) > 30)) {
+			if (!com.projecthero.mod.spin.quest.SpinRace.racing(player) && !com.projecthero.mod.dampener.PowersOff.off(player) && (cur == null || Math.abs(cur.getDuration() - left) > 30)) {
 				player.addEffect(new MobEffectInstance(ErasedEffect.HOLDER, Math.max(left, 20) + 10, 0, false, false, true));
 			}
 			if (!was) {

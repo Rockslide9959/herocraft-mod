@@ -92,7 +92,7 @@ public final class GreenLanternArsenal {
 	public static void initialize() {
 		GreenLanternSurvival.initialize(); // v0.17.1 survival constructs (chest, scaffold tower, item net, tunneller)
 		com.projecthero.mod.greenlantern.recon.GreenLanternRecon.initialize(); // v0.17.1 Hard-Light Drone + Gateway
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, target, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, target, hitResult) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp && target instanceof LivingEntity living
 					&& GreenLantern.hasPower(sp)) {
 				onMeleeHit(sp, living);

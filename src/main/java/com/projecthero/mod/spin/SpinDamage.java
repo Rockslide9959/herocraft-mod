@@ -24,8 +24,8 @@ public final class SpinDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpinDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpinDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, dealt, blocked) -> {
 			if (dealt > 0f && source.getEntity() instanceof ServerPlayer p && p != entity && Spin.hasPower(p)) {
 				SpinDisguise.onStrike(p, entity);
 			}

@@ -17,7 +17,7 @@ import net.minecraft.world.entity.player.Player;
 public abstract class UndeadPassiveHungerMixin {
 	@ModifyVariable(method = "causeFoodExhaustion", at = @At("HEAD"), argsOnly = true)
 	private float projecthero$undeadHungerSlower(float exhaustion) {
-		if (exhaustion > 0f && (Object) this instanceof ServerPlayer sp && Undead.hasPower(sp)) {
+		if (exhaustion > 0f && (Object) this instanceof ServerPlayer sp && Undead.hasPower(sp) && !com.projecthero.mod.dampener.PowersOff.off(sp)) {
 			return exhaustion * 0.5f;
 		}
 		return exhaustion;

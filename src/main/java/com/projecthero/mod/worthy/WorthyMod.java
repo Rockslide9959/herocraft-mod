@@ -51,7 +51,7 @@ public final class WorthyMod {
 			}
 		});
 
-		UseEntityCallback.EVENT.register(WorthyLending::onUseEntity);
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register(WorthyLending::onUseEntity);
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -64,14 +64,14 @@ public final class WorthyMod {
 		ServerPlayerEvents.JOIN.register(WorthyLending::onJoin);
 
 		// a dying Super Soldier gives everything lent to him back before anything drops (keepInventory or not)
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p) {
 				WorthyLending.onDeath(p);
 			}
 			return true;
 		});
 
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (!(entity instanceof ServerPlayer p)) {
 				return true;
 			}
@@ -88,7 +88,7 @@ public final class WorthyMod {
 
 		// the Charged Shield Throw: every enemy his charged shield hits sends lightning on to two more (the shield's hits are the Super
 		// Soldier's own ability hits -- SuperSoldierAbilities.strike -- so: his hit, an ability hit, his thrown shield right there)
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (blocked || !(source.getEntity() instanceof ServerPlayer owner) || owner == entity
 					|| !com.projecthero.mod.supersoldier.SuperSoldierAbilities.isAbilityHit()
 					|| WorthyState.of(owner).chargedUntil <= owner.level().getGameTime()) {

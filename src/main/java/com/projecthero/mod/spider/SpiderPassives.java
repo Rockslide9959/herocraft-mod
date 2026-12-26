@@ -48,8 +48,8 @@ public final class SpiderPassives {
 	public static final float SPRINT_PUNCH_BONUS = 2.0f;
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpiderPassives::onAllowDamage);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpiderPassives::onSpiderOutgoingDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpiderPassives::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpiderPassives::onSpiderOutgoingDamage);
 	}
 
 	/**

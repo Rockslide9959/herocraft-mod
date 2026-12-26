@@ -36,8 +36,8 @@ public final class MoonKnightDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(MoonKnightDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(MoonKnightDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0.0f && source.getEntity() instanceof ServerPlayer attacker && attacker != entity
 					&& MoonKnight.isTransformed(attacker) && source.getDirectEntity() == attacker) {
 				MoonKnightTruncheon.onMeleeHit(attacker, entity, taken);

@@ -88,7 +88,7 @@ public final class SymbioteMonster {
 	public static void registerEvents() {
 		// touching the TYPE registers the attachment (common init, both sides)
 		ProjectHeroMod.LOGGER.debug("[ProjectHero] symbiote monster attachment {}", SymbioteMonsterState.TYPE.identifier());
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (!(entity instanceof ServerPlayer p)) {
 				return true;
 			}
