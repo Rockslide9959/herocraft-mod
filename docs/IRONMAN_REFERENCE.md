@@ -5336,6 +5336,12 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 * Boots: 6 ticks above the ground, or after 16 ticks with none near -> normal flight. Holding sneak: it drops and lands (the fall landing).
   No charge: lands on its feet, no fall damage as ever in a suit.
 * Client: drawn from the owner's own drawn place (`catchOffset`), both turned over by `IronManCatchTumbleMixin`; no roll in first person.
+* The faceplate has its own clock in a catch (`SentryPlates.stepCatch`): it starts to drop as the helmet closes and is home two ticks before
+  the suit is worn. On the ordinary clock it had barely started, and the worn helmet jumped shut in one tick. The catch is no longer for it.
+* `SentryCatch.divePlace`: the suit rides along with its owner's fall but never sinks below where it set out from. Before, a drop of about 150
+  blocks pushed a standing suit into the ground on the first tick; it gave up, tried again and so on until the player died.
+* First person: the suit's sleeve is on your own arm from the moment its forearm has shut (`IronManSentryClient.sleeve`), not only once it is worn.
+  The skin's raised outer layer is pressed flat while the suit draws in (`flattenSkin`, as when stepping in), so no shirt sleeves come through the plates.
 * C order when falling: a parked Era III suit that can make it, then the Micro-Repeaters (unchanged, Mk VI-IX still need them).
 
 **Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).
@@ -5512,6 +5518,8 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
   Log-out: Fabric fires `ServerPlayConnectionEvents.DISCONNECT` on the NETWORK thread, so a hand-over there can race the server tick or the save (it made a fifth piece); `MicroRepeaterCall.loggedOut` runs on the
   server thread only, else `JOIN` puts the saved pieces on. `MicroRepeaterSchedule.takenOver`: the parts are drawn until the worn item has arrived on the client and shows whole.
+  With Bent limbs the worn suit bends at the elbows and knees like the parts did (`SuperheroArmorRenderer.renderJointedBone`, child bones included); it used to stay straight and the skin came out through it.
+  The faceplate's little bounce as it seals goes outward (`drawFaceplate`): inward it sank behind the face for a tick and a half.
   Under a roof the way is found leg by leg, and a leg is only flown when it ends at least 24 blocks nearer the player (`GAIN`); else the same look goes on from there
   (`keepLimit`, up to 6 M cells) until it knows a way round -- flying to the nearest dead end each time sent a suit back and forth for ever. Within 150 blocks the player's side is asked first.
   Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player

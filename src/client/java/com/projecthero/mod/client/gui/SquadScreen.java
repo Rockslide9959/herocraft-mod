@@ -1278,6 +1278,7 @@ public final class SquadScreen extends Screen {
 				case "raven": return 0xFF7A3CC8; // v0.17.3: Azarath violet
 				case "beast_boy": return 0xFF58C83C; // v0.17.3: Sakutia green
 				case "shazam": return 0xFFC8141E; // v0.17.3: Shazam red
+				case "doctor_doom": return 0xFF3CFF6A; // v0.18.11: Doom green
 				case "doctor_fate": return 0xFFFFC93A; // v0.17.3: Helmet of Fate gold
 				case "vision": return 0xFFFFD23C; // v0.17.3: Mind Stone gold
 				case "rogue": return 0xFF6FD050; // v0.18.2: her green

@@ -240,6 +240,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.galactus.GalactusCinematicClient.initialize(); // v0.17.2 Galactus raid v2: cutscenes
 		com.projecthero.mod.client.doomsday.DoomsdayClient.initialize(); // v0.17.2: Doomsday
 		com.projecthero.mod.client.doctordoom.DoctorDoomClient.initialize(); // v0.18.7: Doctor Doom
+		com.projecthero.mod.client.doomarmour.DoomArmourClient.initialize(); // v0.18.11: Doom's Armour
 		HudRenderCallback.EVENT.register(com.projecthero.mod.client.gui.SymbioteHud::render);
 		HudRenderCallback.EVENT.register(com.projecthero.mod.client.gui.GreenLanternHud::render);
 		HudRenderCallback.EVENT.register(com.projecthero.mod.client.gui.SquadLocatorBarHud::render);
@@ -1848,6 +1849,12 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			return;
 		}
 
+		// v0.18.11: Doom's Armour -- double-tap Space in the air, in either mode
+		if (com.projecthero.mod.client.doomarmour.DoomArmourClient.wantsFlightToggle(player)) {
+			ticksSinceJumpPress = Integer.MAX_VALUE;
+			com.projecthero.mod.client.doomarmour.DoomArmourClient.toggleFlight();
+			return;
+		}
 		// v0.17.3: Doctor Fate -- double-tap Space in the air with the helmet on (server re-validates)
 		if (com.projecthero.mod.client.doctorfate.DoctorFateClient.wantsFlightToggle(player)) {
 			ticksSinceJumpPress = Integer.MAX_VALUE;

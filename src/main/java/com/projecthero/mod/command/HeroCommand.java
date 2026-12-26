@@ -463,7 +463,7 @@ public final class HeroCommand {
 		String name = target.getGameProfile().getName();
 		if (!revokeHeroTier(target, hero)) {
 			c.getSource().sendFailure(Component.literal(
-					"Unknown Hero-Tier power (undead, black_panther, saiyan, spin, raven, thor, iron_man, spider_man, max_steel, punisher, green_lantern, wolverine, titan_shifter, all_might, hulk, moon_knight, super_soldier, kryptonian, nova, ghost_rider, stand, cyborg, blue_beetle, falcon, ladybug, cat_noir, rena_rouge, hawk_moth, carapace, pegasus, viperion, multimouse, queen_bee, quirk_<id>, symbiote)"));
+					"Unknown Hero-Tier power (undead, black_panther, doctor_doom, saiyan, spin, raven, thor, iron_man, spider_man, max_steel, punisher, green_lantern, wolverine, titan_shifter, all_might, hulk, moon_knight, super_soldier, kryptonian, nova, ghost_rider, stand, cyborg, blue_beetle, falcon, ladybug, cat_noir, rena_rouge, hawk_moth, carapace, pegasus, viperion, multimouse, queen_bee, quirk_<id>, symbiote)"));
 			return 0;
 		}
 		c.getSource().sendSuccess(() -> Component.literal("Revoked " + hero + " from " + name), true);
@@ -495,6 +495,7 @@ public final class HeroCommand {
 			case "falcon" -> com.projecthero.mod.falcon.Falcon.revoke(target);
 			case "blue_beetle" -> com.projecthero.mod.bluebeetle.BlueBeetle.revoke(target);
 			case "black_panther" -> com.projecthero.mod.blackpanther.BlackPanther.revoke(target); // v0.17.3
+			case "doctor_doom" -> com.projecthero.mod.doomarmour.DoomArmour.revoke(target); // v0.18.11
 			case "undead" -> com.projecthero.mod.undead.Undead.revoke(target); // v0.17.3
 			case "saiyan" -> com.projecthero.mod.saiyan.Saiyan.revoke(target); // v0.17.3
 			case "spin" -> com.projecthero.mod.spin.Spin.revoke(target); // v0.17.3

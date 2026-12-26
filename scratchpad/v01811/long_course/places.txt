@@ -1,0 +1,41 @@
+Places for the calls in natural worlds (seed place distance), found by pick.sh. Nothing is built or dug there.
+Chosen:
+31337 cave 150      dripstone cave, player at 1215 27 -1331
+777 jungle 200      jungle to bamboo jungle, player at -218 66 -350
+2024 mountain 220   jagged peaks, the rock between rises 43 blocks over the higher end
+11 far 1000         forest to wooded badlands
+2024 far 5000       plains to forest
+777 pair 24         flower forest, the second player watching
+All of them:
+[PICK] E cave -640, 33, -930 is 84 blocks under the ground, open way out of 78 steps
+[PICK] 11 cave:150 player -640, 33, -930 suit -749, 80, -804 biomes forest / forest in 28 s
+[PICK] 11 jungle:200 player 83, 69, 679 suit 201, 81, 515 biomes jungle / jungle in 6 s
+[PICK] E rock between them rises 35.0 blocks over the higher of the two
+[PICK] 11 mountain:220 player -2629, 150, 1414 suit -2765, 149, 1267 biomes jagged_peaks / jagged_peaks in 265 s
+[PICK] 11 far:1000 player -397, 64, 550 suit 333, 89, -159 biomes forest / wooded_badlands in 19 s
+[PICK] 11 far:5000 player -893, 70, -295 suit -4432, 68, 3256 biomes sparse_jungle / sparse_jungle in 21 s
+[PICK] 11 pair:24 player 345, 67, 427 suit 335, 71, 444 biomes desert / forest in 12 s
+[PICK] E cave -952, 102, 61 is 42 blocks under the ground, open way out of 68 steps
+[PICK] 2024 cave:150 player -952, 102, 61 suit -874, 94, -83 biomes forest / plains in 29 s
+[PICK] 2024 jungle:200 player 543, 71, 819 suit 370, 63, 871 biomes jungle / beach in 16 s
+[PICK] E rock between them rises 43.0 blocks over the higher of the two
+[PICK] 2024 mountain:220 player -688, 181, 431 suit -833, 187, 587 biomes jagged_peaks / jagged_peaks in 64 s
+[PICK] 2024 far:1000 player 1373, 69, 1448 suit 999, 72, 534 biomes savanna / desert in 4 s
+[PICK] 2024 far:5000 player -1352, 93, 494 suit 3652, 127, 471 biomes plains / forest in 7 s
+[PICK] 2024 pair:24 player -408, 70, -899 suit -413, 68, -882 biomes desert / desert in 4 s
+[PICK] E cave -617, -20, -422 is 118 blocks under the ground, open way out of 128 steps
+[PICK] 777 cave:150 player -617, -20, -422 suit -733, 78, -539 biomes forest / savanna in 33 s
+[PICK] 777 jungle:200 player -218, 66, -350 suit -348, 71, -216 biomes jungle / bamboo_jungle in 8 s
+[PICK] E rock between them rises 27.0 blocks over the higher of the two
+[PICK] 777 mountain:220 player 309, 103, 1470 suit 405, 63, 1660 biomes old_growth_spruce_taiga / grove in 113 s
+[PICK] 777 far:1000 player -43, 77, -385 suit -1025, 86, -376 biomes forest / savanna in 39 s
+[PICK] 777 far:5000 player 65, 70, 104 suit 57, 70, -4884 biomes old_growth_birch_forest / savanna in 6 s
+[PICK] 777 pair:24 player 1251, 65, 401 suit 1273, 68, 404 biomes flower_forest / flower_forest in 2 s
+[PICK] E cave 1215, 27, -1331 is 45 blocks under the ground, open way out of 147 steps
+[PICK] 31337 cave:150 player 1215, 27, -1331 suit 1303, 63, -1222 biomes dripstone_caves / old_growth_spruce_taiga in 40 s
+[PICK] 31337 jungle:200 player -2801, 92, 2968 suit -2595, 111, 2879 biomes dark_forest / old_growth_birch_forest in 9 s
+[PICK] E rock between them rises 53.0 blocks over the higher of the two
+[PICK] 31337 mountain:220 player 7, 153, 277 suit -210, 112, 204 biomes jagged_peaks / grove in 67 s
+[PICK] 31337 far:1000 player 1126, 113, -768 suit 728, 64, 137 biomes meadow / snowy_taiga in 13 s
+[PICK] 31337 far:5000 player -1023, 63, -996 suit -4579, 64, 2520 biomes plains / forest in 6 s
+[PICK] 31337 pair:24 player 646, 64, -861 suit 600, 66, -892 biomes forest / forest in 5 s

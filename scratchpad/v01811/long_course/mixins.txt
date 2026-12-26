@@ -1,0 +1,155 @@
+//// LongCourseCamMixin
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.projecthero.mod.client.LongCourseFilm;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+@Mixin(Camera.class)
+public abstract class LongCourseCamMixin {
+	@Shadow
+	protected abstract void setPosition(Vec3 pos);
+
+	@Shadow
+	protected abstract void setRotation(float yRot, float xRot);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$longCourseCam(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partial, CallbackInfo ci) {
+		Vec3[] c = LongCourseFilm.camera(partial);
+		if (c == null || !detached) {
+			return;
+		}
+		Vec3 d = c[1].subtract(c[0]);
+		setRotation((float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		setPosition(c[0]);
+	}
+}
+//// LongCourseFrameMixin
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.projecthero.mod.client.LongCourseFilm;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.GameRenderer;
+
+@Mixin(GameRenderer.class)
+public abstract class LongCourseFrameMixin {
+	@Inject(method = "render", at = @At("TAIL"))
+	private void projecthero$longCourseFrame(DeltaTracker tracker, boolean renderLevel, CallbackInfo ci) {
+		LongCourseFilm.frame(tracker.getGameTimeDeltaPartialTick(true));
+	}
+}
+//// LongCourseViewMixin
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
+
+import com.projecthero.mod.client.LongCourseFilm;
+
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+
+@Mixin(LevelRenderer.class)
+public abstract class LongCourseViewMixin {
+	@Redirect(method = "setupRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
+	private double projecthero$longCourseX(LocalPlayer p) {
+		return LongCourseFilm.centre(p.getX(), true);
+	}
+
+	@Redirect(method = "setupRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
+	private double projecthero$longCourseZ(LocalPlayer p) {
+		return LongCourseFilm.centre(p.getZ(), false);
+	}
+}
+//// LongCourseTrackMixin
+package com.projecthero.mod.client.mixin;
+
+import java.util.Set;
+
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.projecthero.mod.client.LongCourseFilm;
+
+import net.minecraft.server.level.ServerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayerConnection;
+import net.minecraft.world.entity.Entity;
+
+/** The film camera's screen is told of the suit in flight although its player is far away. */
+@Mixin(targets = "net.minecraft.server.level.ChunkMap$TrackedEntity")
+public abstract class LongCourseTrackMixin {
+	@Shadow
+	@Final
+	ServerEntity serverEntity;
+	@Shadow
+	@Final
+	Entity entity;
+	@Shadow
+	@Final
+	private Set<ServerPlayerConnection> seenBy;
+
+	@Inject(method = "updatePlayer", at = @At("HEAD"), cancellable = true)
+	private void projecthero$longCourseSeen(ServerPlayer p, CallbackInfo ci) {
+		if (LongCourseFilm.shows(entity)) {
+			if (seenBy.add(p.connection)) {
+				serverEntity.addPairing(p);
+			}
+			ci.cancel();
+		}
+	}
+}
+//// LongCourseClockMixin
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import com.projecthero.mod.client.LongCourseFilm;
+
+import net.minecraft.client.DeltaTracker;
+
+/** While the film runs, a picture is a third of a tick, however long it took to draw. */
+@Mixin(DeltaTracker.Timer.class)
+public abstract class LongCourseClockMixin {
+	@Shadow
+	private float deltaTicks;
+	@Shadow
+	private float deltaTickResidual;
+	@Shadow
+	private long lastMs;
+
+	@Inject(method = "advanceGameTime", at = @At("HEAD"), cancellable = true)
+	private void projecthero$longCourseClock(long ms, CallbackInfoReturnable<Integer> cir) {
+		if (LongCourseFilm.filming()) {
+			int ticks = LongCourseFilm.next();
+			lastMs = ms;
+			deltaTicks = 1 / 3f;
+			deltaTickResidual = LongCourseFilm.part();
+			cir.setReturnValue(ticks);
+		}
+	}
+}

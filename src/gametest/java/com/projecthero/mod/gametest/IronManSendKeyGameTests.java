@@ -298,6 +298,36 @@ public class IronManSendKeyGameTests implements FabricGameTest {
 		brokenOff(h, true, t -> EraThreeTestKit.leave(h, t.owner()), false);
 	}
 
+	/** Parked where nothing ticks (past the simulation distance, or not loaded at all) it wakes up and comes all the same. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void theOneFarAwayComes(GameTestHelper h) {
+		IronManLendGameTests.Pair t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
+		ServerPlayer p = t.owner();
+		h.onEachTick(() -> EraThreeTestKit.pump(h));
+		var level = h.getLevel();
+		java.util.UUID id = t.suit().getUUID();
+		Vec3 far = p.position().add(0, 0, -300);
+		int cx = net.minecraft.util.Mth.floor(far.x) >> 4, cz = net.minecraft.util.Mth.floor(far.z) >> 4;
+		level.setChunkForced(cx, cz, true);
+		later(h, 40, () -> {
+			t.suit().moveTo(far.x, far.y, far.z, 0f, 0f);
+			later(h, 60, () -> { // (it writes down where it stands)
+				level.setChunkForced(cx, cz, false);
+				later(h, 100, () -> {
+					lookAt(p, t.friend());
+					send(p);
+					boolean[] done = { false };
+					h.onEachTick(() -> {
+						if (!done[0] && level.getEntity(id) instanceof IronManSentryEntity s && s.lending() && s.distanceTo(p) < 200) {
+							done[0] = true;
+							end(h, t);
+						}
+					});
+				});
+			});
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void theyGetInAnotherSuitHalfway(GameTestHelper h) {
 		brokenOff(h, false, t -> {

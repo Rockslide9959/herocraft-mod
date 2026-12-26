@@ -38,6 +38,7 @@ public abstract class SuitFirstPersonArmMixin {
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		com.projecthero.mod.client.beastboy.BeastTintLayer.renderArm(pose, buffers, light, player, arm, sleeve);
 		com.projecthero.mod.client.doctorfate.FateSuitLayer.renderArm(pose, buffers, light, player, arm, right, partial);
+		com.projecthero.mod.client.doomarmour.DoomArmourRender.renderArm(pose, buffers, light, player, arm, right, partial); // v0.18.11
 		com.projecthero.mod.client.shazam.ShazamSuitLayer.renderArm(pose, buffers, light, player, arm, right);
 		com.projecthero.mod.client.sentry.SentrySuitLayer.renderArm(pose, buffers, light, player, arm, right, partial); // v0.17.5 (moveset 2: + partial, the fade is smooth)
 		com.projecthero.mod.client.quirk.darkshadow.DarkShadowAnkhLayer.renderArm(pose, buffers, light, player, arm, right, partial);

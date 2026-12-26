@@ -13,7 +13,7 @@ The original design is `docs/V0165_POWERS_PROPOSAL.md` section 3. Code: `ghostri
 |---|---|---|---|---|---|
 | Full Spirit | H at night (human or Half Spirit) | the whole burning skeleton (the NovaSkin skin) | 100%, +11 melee | 80% (S tier, own code) | **No.** A killing blow = a 3 s hellfire pillar, then he reforms on half his max health. Only `/kill` and the void kill |
 | Half Spirit | H by day; sunrise drops the full Spirit to it | flaming skull and burning hands; his own body, clothes and outer skin layer stay | 70%, +7.7 melee, no Hell Cycle sprint boost (cruises at 15 b/s) | 60% (A tier, `HeroToughness.registerTier`) | Yes, normally; the squad knockdown applies |
-| Human | H back (out of combat, no monster in 20 blocks) | the player | 60% | none | Yes, normally |
+| Human | H back (out of combat, no monster in 20 blocks) | the player | 60%, and no chain moves | none | Yes, normally |
 
 Both Spirits keep the rest of the passives: Regeneration III paid in Hellfire, the built-in diamond armour (none worn), fire, lava and
 drowning immunity, +6 max health, undead fear, the living fear him, double hunger. No fall damage in any form.
@@ -166,8 +166,12 @@ bit after using them and after 3 seconds he wraps it back around his body".
 - **Only the Spirits have it** (user: "players with the ghost rider powers shouldnt have the chains when not transformed").
   `GhostRiderChainWear.there` says how much of it exists: it forges itself round him over ticks 40-88 of the change (from the loops to the
   loose end, its end white hot) and burns away the same way over ticks 6-42 of turning back, in his hand if that is where it is. A human has 0:
-  `onSave` never takes the chain for him, so nothing is drawn, posed or simulated, and `GhostRiderChain.rattle` leaves its sounds out. His
-  chain **moves still work** at 60% as before, only without a chain to see. Judgement Day's ground chains are not his and stay.
+  nothing is drawn, posed or simulated.
+- **Its moves need the Spirit** (user: "Only transformed"): Combo, Hook, Cyclone and Guard (on foot and from the saddle) start only with the
+  whole chain on him, `GhostRiderChainWear.ready`: either Spirit, from the end of the change. As a human the keys cost nothing, start no
+  cooldown and swing no arm; a grey line says to transform first. R held is still the Hellfire Breath, so for R the line comes when a short
+  tap is let go. The HUD greys those keys out and shows R as the breath; the Left-Alt list darkens the names. His other moves stay at 60%.
+  Judgement Day's ground chains are not his and stay.
 - **Thickness** (user: "make the chains much thinner please, its way to thick right now"): every link is 40% of what it first was,
   1.1 pixels wide, with small flames to match, in `ChainMesh`. Worn links lie flat and edge-on by turns, set down on the surface of his
   leather or jacket (`GhostRiderWornChain.lay`). Past 14 blocks links grow with the distance, so there are fewer and they do not flicker.

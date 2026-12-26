@@ -42,6 +42,10 @@ public class DoomProjectileEntity extends Entity {
 	private Vec3 start = Vec3.ZERO, dest = Vec3.ZERO;
 	private int flight = 20, age, maxAge = 100;
 	private float damage;
+	/** v0.18.11: fired for a player's side. {@link #homing}: how hard a bolt turns; {@link #limit}: may this blast hit that victim (again)? */
+	private boolean playerShot;
+	private double homing = 0.05;
+	private java.util.function.Predicate<LivingEntity> limit;
 
 	public DoomProjectileEntity(EntityType<? extends DoomProjectileEntity> type, Level level) {
 		super(type, level);
@@ -53,6 +57,7 @@ public class DoomProjectileEntity extends Entity {
 		DoomProjectileEntity p = DoomEntityTypes.PROJECTILE.create(level);
 		p.setKind(kind);
 		p.ownerId = owner.getUUID();
+		p.playerShot = DoomCombat.playerSide(owner);
 		p.targetId = target == null ? null : target.getUUID();
 		Vec3 aim = target == null ? owner.getLookAngle() : target.position().add(0, target.getBbHeight() * 0.55, 0).subtract(from);
 		p.setDeltaMovement(aim.normalize().scale(speed));
@@ -68,6 +73,7 @@ public class DoomProjectileEntity extends Entity {
 		DoomProjectileEntity p = DoomEntityTypes.PROJECTILE.create(level);
 		p.setKind(kind);
 		p.ownerId = owner.getUUID();
+		p.playerShot = DoomCombat.playerSide(owner);
 		p.start = from;
 		p.dest = dest;
 		p.flight = Math.max(4, flight);
@@ -76,6 +82,18 @@ public class DoomProjectileEntity extends Entity {
 		p.moveTo(from.x, from.y, from.z);
 		level.addFreshEntity(p);
 		return p;
+	}
+
+	/** v0.18.11: a player's bolts turn harder than Doom's (his are made to be dodged). */
+	public DoomProjectileEntity homing(double turn) {
+		homing = turn;
+		return this;
+	}
+
+	/** v0.18.11: asked before each blast hit lands (a barrage may only hit one target so many times). */
+	public DoomProjectileEntity limit(java.util.function.Predicate<LivingEntity> allow) {
+		limit = allow;
+		return this;
 	}
 
 	public byte kind() {
@@ -102,7 +120,7 @@ public class DoomProjectileEntity extends Entity {
 			return;
 		}
 		age++;
-		if (age > maxAge) {
+		if (age > maxAge || playerShot && owner(level) == null) {
 			discard();
 			return;
 		}
@@ -127,7 +145,7 @@ public class DoomProjectileEntity extends Entity {
 		Vec3 v = getDeltaMovement();
 		if (k == BOLT && targetId != null && level.getEntity(targetId) instanceof LivingEntity t && t.isAlive()) {
 			Vec3 want = t.position().add(0, t.getBbHeight() * 0.55, 0).subtract(from).normalize().scale(v.length());
-			v = v.add(want.subtract(v).scale(0.05)).normalize().scale(v.length());
+			v = v.add(want.subtract(v).scale(homing)).normalize().scale(v.length());
 			setDeltaMovement(v);
 		}
 		to = from.add(v);
@@ -140,7 +158,7 @@ public class DoomProjectileEntity extends Entity {
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, sweep, e -> DoomCombat.mayHit(owner, e))) {
 			if (e.getBoundingBox().inflate(0.35).clip(from, to).isPresent() || e.getBoundingBox().inflate(0.35).contains(from)) {
 				if (owner != null) {
-					DoomCombat.hit(owner, e, damage, false);
+					DoomCombat.hit(owner, e, damage, playerShot);
 				} else {
 					DoomCombat.hit(e, level.damageSources().magic(), damage, false);
 				}
@@ -194,7 +212,13 @@ public class DoomProjectileEntity extends Entity {
 	private void explode(ServerLevel level, Vec3 at) {
 		LivingEntity owner = owner(level);
 		double r = kind() == STAR ? 2.5 : kind() == HEXFIRE ? 2.2 : 3.0;
-		if (owner != null) {
+		if (owner != null && playerShot) {
+			for (LivingEntity v : DoomCombat.around(level, owner, at.add(0, 0.5, 0), r)) {
+				if ((limit == null || limit.test(v)) && DoomCombat.hit(owner, v, damage, true)) {
+					com.projecthero.mod.hero.power.AbilityHelpers.knockbackFrom(v, at, 0.4);
+				}
+			}
+		} else if (owner != null) {
 			DoomCombat.blast(level, owner, at, r, damage, 0.8);
 		}
 		DoomFx.blast(level, at, r);

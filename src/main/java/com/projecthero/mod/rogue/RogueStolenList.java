@@ -290,6 +290,15 @@ final class RogueStolenList {
 			VibraniumDaggerEntity.shootKnife(p);
 			sound(p, SoundEvents.TRIDENT_THROW.value(), 1.6f);
 		});
+		// v0.18.11: Doom's Armour -- three mystic bolts
+		hero("doctor_doom", 0x3CFF6A, 5, p -> {
+			var t = com.projecthero.mod.hero.power.AbilityHelpers.raycastEntity(p, 32);
+			for (int i = 0; i < 3; i++) {
+				com.projecthero.mod.doctordoom.entity.DoomProjectileEntity.shoot(lvl(p), p, com.projecthero.mod.doctordoom.entity.DoomProjectileEntity.BOLT,
+						hand(p).add((i - 1) * 0.5, 0.1 * i, (i - 1) * 0.5), t, 1.0, 7f).homing(0.2);
+			}
+			sound(p, SoundEvents.EVOKER_CAST_SPELL, 1.4f);
+		});
 		hero("vision", 0xFFD24A, 6, beam(20, 32, 0.6, 6, 0xFFD24A, (p, end) -> {
 			if (p.tickCount % 3 == 0) {
 				light(p, p.getEyePosition().add(p.getLookAngle().scale(0.6)), end, 0xFFD24A, 0.3f);
