@@ -168,6 +168,16 @@ public final class SentryCatch {
 		return t * t * (3f - 2f * t);
 	}
 
+	/**
+	 * Where a diving suit is, {@code k} (eased 0..1) of the way from {@code from} (its start, seen from the owner) to its owner at
+	 * {@code owner}. It moves with their fall -- but a suit that set out from below them never sinks under its own start for it: over a
+	 * long drop the dive begins slower than the fall, and it was pushed into the ground it stood on and gave the catch up.
+	 */
+	public static Vec3 divePlace(Vec3 owner, Vec3 from, double startY, double k) {
+		Vec3 at = owner.add(from.scale(1.0 - k));
+		return new Vec3(at.x, Math.max(at.y, Math.min(startY, owner.y)), at.z);
+	}
+
 	/** How far forward owner and suit are pitched (degrees), {@code age} ticks into the dive of {@code dive} ticks / the closing. */
 	public static float pitch(boolean closing, float age, int dive, boolean rush) {
 		return closing ? DIVE_PITCH + (360f - DIVE_PITCH) * ease((age - 2f) / (closeTicks(rush) - 4f)) : DIVE_PITCH * ease(age / Math.max(1f, dive));
