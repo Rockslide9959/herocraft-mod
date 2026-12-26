@@ -19,14 +19,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -34,8 +31,9 @@ import net.minecraft.world.phys.Vec3;
  * whoever is in a whole, working Hulkbuster (I or V2) is sealed in. Every kind of damage is the suit's, on the parts it lands on
  * ({@link HulkbusterAim}, {@link HulkbusterHealth}); only the void and /kill still reach the pilot.
  * <ul>
- *   <li>ordinary hits come through {@link IronManDamage}: the Hulkbuster I takes them raw (after its brace), the V2 after its armour and
- *   Resistance, as each always has, with the usual half second between hits;</li>
+ *   <li>ordinary hits come through {@link IronManDamage}: both suits take them whole: their armour is what is being worn down, so
+ *   neither armour points nor Resistance make a hit smaller (only a brace or a shield does), with the usual half second between hits. (With the
+ *   V2's armour counted as well Doomsday took half an hour over somebody standing still.)</li>
  *   <li>whatever sets the pilot's health itself ({@link #refusesHealth}) or kills outright ({@link #refusesDeath}) is caught at the door and
  *   charged to the suit instead;</li>
  *   <li>the hit still counts as landed for whoever dealt it ({@link #aroundHurt}): bosses go on fighting, thorns, drains and moves that
@@ -137,9 +135,6 @@ public final class HulkbusterShield {
 			return true;
 		}
 		float fresh = suit.hulkbuster() ? fresh(player, source, amount) : freshVanilla(player, source, amount);
-		if (fresh > 0f && !suit.hulkbuster()) {
-			fresh = afterArmour(player, source, fresh);
-		}
 		if (fresh > 0f) {
 			lose(player, suit.id(), source, fresh);
 		}
@@ -176,23 +171,6 @@ public final class HulkbusterShield {
 		}
 		a.projecthero$setLastHurt(amount);
 		return take;
-	}
-
-	/** Armour, Resistance and Protection, once each ({@code LivingEntity.actuallyHurt}'s sums, without wearing anything). */
-	static float afterArmour(ServerPlayer p, DamageSource source, float amount) {
-		if (!source.is(DamageTypeTags.BYPASSES_ARMOR)) {
-			amount = CombatRules.getDamageAfterAbsorb(p, amount, source, p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-		}
-		if (source.is(DamageTypeTags.BYPASSES_EFFECTS)) {
-			return amount;
-		}
-		if (p.hasEffect(MobEffects.DAMAGE_RESISTANCE) && !source.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
-			amount = Math.max(0f, amount * (25 - (p.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() + 1) * 5) / 25f);
-		}
-		if (amount > 0f && !source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS)) {
-			amount = CombatRules.getDamageAfterMagicAbsorb(amount, EnchantmentHelper.getDamageProtection(p.serverLevel(), p, source));
-		}
-		return amount;
 	}
 
 	/** Exactly {@code amount} off the suit {@code p} is sealed in, whatever its armour (a finisher's own rules). False if they aren't in one. */

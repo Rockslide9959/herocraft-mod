@@ -5882,7 +5882,8 @@ the player inside the hulkbuster doesnt take damage and make the hulkbuster armo
   Veronica's part, which brings half the part's health. V calls a broken chest first. What broken parts cost is unchanged.
 - **Reactor critical**: chest broken = 15 s (`HULKBUSTER_CORE` on the chestplate). Her call stops the clock; a pod shot down leaves at least
   5 s. At the end, or with nothing left: thrown out as before, nothing of that hit spills over, 2 s of safety.
-- **The pilot** takes nothing but the void and /kill. Hulkbuster I takes hits raw (after its brace), the V2 after armour and Resistance, once.
+- **The pilot** takes nothing but the void and /kill. Both suits take hits whole (armour points and Resistance
+  don't count, a brace or shield does): with the V2's armour counted it could not be beaten.
   Falls wear the legs (the first 5 points are free; landing from flight and the suits' own moves cost nothing). Direct `setHealth` costs the
   suit the hearts it would have taken, an outright kill empties it. Poison, wither, hunger and frost don't stick; slowness and stuns do.
 - A sealed hit still counts as landed: `AFTER_DAMAGE`, thorns, aggro. Moves that measure what they took use `HulkbusterShield.vitality`.

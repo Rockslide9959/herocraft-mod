@@ -1,0 +1,151 @@
+// v0.18.11: how long each Hulkbuster stands up to Doomsday, Darkseid and a pillager wave, pilot standing still. Headless:
+// copy to src/gametest/java/com/projecthero/mod/gametest/HulkbusterBalanceGameTests.java, list it in the gametest fabric.mod.json, then
+// ./gradlew runGameTest -PtestFilter=HulkbusterBalance   (lines "HBBAL ..."; also compiles on a master from before the health bars)
+package com.projecthero.mod.gametest;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.projecthero.mod.darkseid.entity.DarkseidEntityTypes;
+import com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+
+public class HulkbusterBalanceGameTests implements FabricGameTest {
+	private static final int REPS = 3, HALF = 20, MAX = 12000;
+
+	private static final class Fight {
+		String suit, foe;
+		boolean veronica, over;
+		ServerPlayer p;
+		final List<Mob> mobs = new ArrayList<>();
+		int ticks;
+		float low = 20f;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = MAX + 400)
+	public void hulkbusterBalance(GameTestHelper h) {
+		ServerLevel level = h.getLevel();
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, level.getServer());
+		List<Fight> fights = new ArrayList<>();
+		int n = 0;
+		for (String foe : System.getenv().getOrDefault("HBBAL", "doomsday,darkseid,raid").split(",")) {
+			for (String suit : new String[] { "mark_8", "hulkbuster_2" }) {
+				for (boolean veronica : new boolean[] { false, true }) {
+					for (int r = 0; r < REPS; r++, n++) {
+						Fight f = new Fight();
+						f.suit = suit;
+						f.foe = foe;
+						f.veronica = veronica;
+						BlockPos c = new BlockPos(3000 + n % 6 * 200, 120, 3000 + n / 6 * 200);
+						for (int x = -4; x <= 4; x++) {
+							for (int z = -4; z <= 4; z++) {
+								level.setChunkForced((c.getX() >> 4) + x, (c.getZ() >> 4) + z, true);
+							}
+						}
+						for (BlockPos b : BlockPos.betweenClosed(c.offset(-HALF, -2, -HALF), c.offset(HALF, 8, HALF))) {
+							boolean edge = Math.abs(b.getX() - c.getX()) == HALF || Math.abs(b.getZ() - c.getZ()) == HALF;
+							level.setBlock(b, b.getY() < c.getY() || edge ? Blocks.BEDROCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+						}
+						f.p = EraThreeTestKit.suited(h, suit);
+						f.p.teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+						fights.add(f);
+					}
+				}
+			}
+		}
+		h.onEachTick(() -> {
+			long t = h.getTick();
+			if (t < 40) {
+				return;
+			}
+			boolean all = true;
+			for (Fight f : fights) {
+				if (f.over) {
+					continue;
+				}
+				if (f.mobs.isEmpty()) {
+					spawn(level, f);
+				}
+				all = false;
+				f.ticks++;
+				for (Mob m : f.mobs) {
+					if (m.getTarget() != f.p) {
+						m.setTarget(f.p);
+					}
+				}
+				f.p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+				f.p.getFoodData().setFoodLevel(20);
+				f.p.setDeltaMovement(0, 0, 0);
+				try {
+					f.p.doTick();
+				} catch (RuntimeException e) {
+					// (a mock player has no real connection)
+				}
+				boolean dead = !f.p.isAlive(), off = !IronManArmor.wearingFullSuit(f.p, f.suit);
+				f.low = Math.min(f.low, f.p.getHealth());
+				if (!dead && !off && f.veronica && f.ticks % 10 == 0) {
+					if (f.suit.equals("mark_8")) {
+						EraTwoHulkbusterMoves.pressForTests(f.p, EraTwoHulkbusterMoves.UPLINK_ID);
+					} else {
+						HulkbusterPlates.callSpare(f.p);
+					}
+				}
+				if (dead || off || f.ticks >= MAX - 100) {
+					System.out.println("HBBAL " + f.foe + " " + f.suit + " veronica=" + f.veronica + " " + (dead ? "PILOT DEAD" : off ? "SUIT GONE" : "still up")
+							+ " after " + Math.round(f.ticks / 2f) / 10f + " s, integrity left " + Math.round(IronManEnergy.integrity(f.p, f.suit)) + ", lowest hearts " + f.low / 2);
+					f.over = true;
+					f.mobs.forEach(Mob::discard);
+					level.getServer().getPlayerList().remove(f.p);
+				}
+			}
+			if (all) {
+				h.succeed();
+			}
+		});
+	}
+
+	private static void spawn(ServerLevel level, Fight f) {
+		if (f.foe.equals("doomsday")) {
+			add(level, f, DoomsdayEntityTypes.DOOMSDAY.create(level), 0);
+		} else if (f.foe.equals("darkseid")) {
+			var d = DarkseidEntityTypes.DARKSEID.create(level);
+			d.setPhaseImmediate(1);
+			add(level, f, d, 0);
+		} else {
+			int i = 0;
+			for (int k = 0; k < 4; k++) {
+				add(level, f, EntityType.PILLAGER.create(level), i++);
+				add(level, f, EntityType.VINDICATOR.create(level), i++);
+			}
+			add(level, f, EntityType.WITCH.create(level), i++);
+			add(level, f, EntityType.WITCH.create(level), i++);
+			add(level, f, EntityType.EVOKER.create(level), i++);
+			add(level, f, EntityType.RAVAGER.create(level), i);
+		}
+	}
+
+	private static void add(ServerLevel level, Fight f, Mob m, int i) {
+		double a = i * Math.PI / 6;
+		m.moveTo(f.p.getX() + Math.sin(a) * 9, f.p.getY(), f.p.getZ() + Math.cos(a) * 9, 180f, 0f);
+		m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), MobSpawnType.EVENT, null);
+		m.setPersistenceRequired();
+		level.addFreshEntity(m);
+		m.setTarget(f.p);
+		f.mobs.add(m);
+	}
+}

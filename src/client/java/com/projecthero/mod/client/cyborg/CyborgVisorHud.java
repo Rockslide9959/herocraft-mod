@@ -92,7 +92,7 @@ public final class CyborgVisorHud {
 		boolean moved = bossBars > 0 && sw / 2 - 95 - infoX < oneLine;
 		int y0 = moved ? 19 * bossBars + 4 : IronManUiLayout.HUD_Y;
 		int arcHalf = moved ? 0 : IronManVisorHud.telemetry(g, font, mc, p, bossBars, infoX + oneLine + 6);
-		IronManVisorHud.topLeft(g, font, p, false, false, null, null, rows, null, notes, pills, moved ? 0 : bossBars, arcHalf, y0, now);
+		IronManVisorHud.topLeft(g, font, p, false, false, null, null, rows, false, notes, pills, moved ? 0 : bossBars, arcHalf, y0, now);
 	}
 
 	/**

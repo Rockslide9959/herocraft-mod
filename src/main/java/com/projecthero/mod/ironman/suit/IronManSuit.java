@@ -339,7 +339,7 @@ public final class IronManSuit {
 	 * ({@code IronManDamage.wearHull}). Every suit but the Hulkbuster, whose {@code HulkbusterShield} soaks every hit itself
 	 * so the pilot takes none. (The old per-suit absorb share is gone.)
 	 */
-	public boolean mirrorsDamage() { return !hulkbuster; }
+	public boolean mirrorsDamage() { return !com.projecthero.mod.ironman.HulkbusterHealth.has(id); } // v0.18.11: nor in the V2
 	/** v0.16.1: integrity a second the worn suit repairs by itself once out of combat for 10 s (Mark 6 / Mark 7 only). */
 	/**
 	 * v0.17.7 (user: "Armour integrity doesnt passively heal when outside the suit platform anymore, please remove that"): no suit

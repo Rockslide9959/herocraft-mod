@@ -51,7 +51,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 	public static volatile java.util.function.Supplier<Vec3[]> follow;
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
-	private static float lockPitch = 0f;
+	private static float lockPitch = 0f, lockYaw = 180f;
 	private static String suit = "mark_11";
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
@@ -73,6 +73,8 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			for (int i = 1; i < lines.length; i++) {
 				if (lines[i].trim().equals("watch")) {
 					watch = true;
+				} else if (lines[i].trim().equals("look")) {
+					look = watch = true;
 				} else if (lines[i].trim().equals("host")) {
 					host = true;
 				} else if (lines[i].startsWith("sub:")) {
@@ -164,14 +166,14 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			return;
 		}
 		var p = mc.player;
-		p.setYRot(180f);
-		p.yRotO = 180f;
+		p.setYRot(lockYaw);
+		p.yRotO = lockYaw;
 		p.setXRot(lockPitch);
 		p.xRotO = lockPitch;
-		p.yBodyRot = 180f;
-		p.yBodyRotO = 180f;
-		p.yHeadRot = 180f;
-		p.yHeadRotO = 180f;
+		p.yBodyRot = lockYaw;
+		p.yBodyRotO = lockYaw;
+		p.yHeadRot = lockYaw;
+		p.yHeadRotO = lockYaw;
 	}
 
 
@@ -286,7 +288,37 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 
 	private static double lift;
 	/** "watch": this client only looks on; "host": it opens its world to the watcher first. */
-	private static boolean watch, host;
+	private static boolean watch, host, look;
+
+	/** The watcher of a health film: the pilot from the front for a while, then this player's own blows. */
+	private static void onlookHealth(Minecraft mc) {
+		var s = star();
+		if (s == null || com.projecthero.mod.ironman.HulkbusterHealth.worn(s) == null) {
+			return;
+		}
+		int n = ++lookTicks;
+		if (n == 5) {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = false;
+			mc.options.guiScale().set(3);
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+			mc.resizeDisplay();
+			record("watcher", 100000);
+		}
+		Vec3 to = s.getEyePosition().subtract(0, 1.2, 0).subtract(mc.player.getEyePosition());
+		mc.player.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
+		mc.player.setXRot((float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+		if (n > 30 && n % 14 == 0) {
+			mc.gameMode.attack(mc.player, s);
+			mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+		}
+		if (n % 40 == 0) {
+			var h = com.projecthero.mod.ironman.HulkbusterHealth.of(s);
+			System.out.println("[HARNESS] watcher sees hearts=" + s.getHealth() / 2 + " hurtTime=" + s.hurtTime + " sum=" + (h == null ? -1 : h.sum()) + " broken=" + (h == null ? 0 : h.broken()));
+		}
+	}
+
+	private static int lookTicks;
 
 	private static net.minecraft.world.entity.player.Player star() {
 		Minecraft mc = Minecraft.getInstance();
@@ -763,9 +795,8 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			for (int hit = 0; hit < 5; hit++) { // healthy at first, then hit until it breaks
 				boolean last = hit == 4;
 				at(t + 24 + hit * 8, () -> server(mc, p -> {
-					float some = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL[part] / 5f + (last ? 1f : 0f);
-					IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - some);
-					com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, part, some);
+					float some = com.projecthero.mod.ironman.HulkbusterHealth.pool(suit)[part] / 5f + (last ? 1f : 0f);
+					com.projecthero.mod.ironman.HulkbusterHealth.commit(p, com.projecthero.mod.ironman.HulkbusterHealth.strike(com.projecthero.mod.ironman.HulkbusterHealth.of(p), part, some));
 					boolean arm = part == 2 || part == 3, leg = part >= 4;
 					Vec3 on = p.position().add((part % 2 == 1 ? 1 : -1) * (arm ? 0.8 : leg ? 0.3 : 0), part == 0 ? 3.3 : leg ? 0.8 : 2.2, -0.5);
 					p.serverLevel().sendParticles(last ? net.minecraft.core.particles.ParticleTypes.EXPLOSION : net.minecraft.core.particles.ParticleTypes.CRIT, on.x, on.y, on.z, last ? 2 : 14, 0.2, 0.2, 0.2, 0.3);
@@ -892,9 +923,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		at(t + 12, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.setGear(p, how.equals("repeaters") ? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY)));
 		if (how.equals("broken")) {
 			at(t + 20, () -> server(mc, p -> {
-				float all = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL[3];
-				IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - all);
-				com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, 3, all);
+				com.projecthero.mod.ironman.HulkbusterHealth.commit(p, com.projecthero.mod.ironman.HulkbusterHealth.strike(com.projecthero.mod.ironman.HulkbusterHealth.of(p), 3, com.projecthero.mod.ironman.HulkbusterHealth.pool(suit)[3]));
 			}));
 		}
 		at(t + 30, () -> server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
@@ -1261,6 +1290,138 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		});
 	}
 
+	/** A shot out of the front at the middle of that part, through the suit's own door. */
+	private static void shoot(ServerPlayer p, int part, float of) {
+		var at = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.at(p, part);
+		var arrow = new net.minecraft.world.entity.projectile.Arrow(EntityType.ARROW, p.serverLevel());
+		Vec3 fwd = Vec3.directionFromRotation(0f, p.yBodyRot);
+		arrow.setPos(at.add(fwd.scale(2)).subtract(0, 0.25, 0));
+		arrow.setDeltaMovement(fwd.scale(-2));
+		com.projecthero.mod.ironman.HulkbusterShield.takeRaw(p, p.damageSources().arrow(arrow, null), com.projecthero.mod.ironman.HulkbusterHealth.pool(suit)[part] * of);
+	}
+
+	private static void parts(Minecraft mc, String what) {
+		server(mc, p -> {
+			var s = com.projecthero.mod.ironman.HulkbusterHealth.of(p);
+			System.out.println("[HARNESS] " + what + " hearts=" + p.getHealth() / 2 + " core=" + com.projecthero.mod.ironman.HulkbusterCore.left(p) + " int=" + IronManEnergy.integrity(p, suit)
+					+ (s == null ? " no suit" : " sum=" + s.sum() + " parts=" + java.util.Arrays.toString(new float[] { s.left(0), s.left(1), s.left(2), s.left(3), s.left(4), s.left(5) }) + " broken=" + s.broken()));
+		});
+	}
+
+	/** v0.18.11 health bars, "hb/<suit>/wear|save|end|<boss>[/gui<n>]:ahead|fp|third": parts shot off one by one, the chest's countdown with and without Veronica, a boss. */
+	private static int health(Minecraft mc, int t, String scene, String v) {
+		String[] a = scene.split("/");
+		String how = a[2], name = scene.replace('/', '_') + "_" + v;
+		at(t, () -> {
+			suit = a[1];
+			lockYaw = 180f;
+			lockPitch = 4f;
+			mc.options.guiScale().set(a.length > 3 ? Integer.parseInt(a[3].substring(3)) : 3);
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+			mc.resizeDisplay();
+			view(mc, v.equals("ahead") ? "third" : v);
+			if (v.equals("ahead")) {
+				follow = () -> new Vec3[] { b(-3.4, 2.2, -5.2), b(0.3, 1.6, 0) };
+			}
+			server(mc, p -> {
+				p.serverLevel().getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(base).inflate(60), e -> !(e instanceof net.minecraft.world.entity.player.Player)).forEach(e -> e.discard());
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -16, 0, -30, 16, 14, 16);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -16, -1, -30, 16, -1, 16);
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+				com.projecthero.mod.ironman.HulkbusterParts.setPods(p.getItemBySlot(EquipmentSlot.CHEST), 3, p.level().getGameTime());
+				p.setHealth(17f);
+				p.getFoodData().setFoodLevel(14);
+			});
+		});
+		at(t + 30, () -> {
+			record(name, 100000);
+			parts(mc, name + " start");
+		});
+		int c = t + 40, end;
+		if (how.equals("wear")) {
+			for (int part : new int[] { 2, 3, 4, 5, 0 }) {
+				for (int hit = 0; hit < 3; hit++) {
+					at(c, () -> server(mc, p -> shoot(p, part, 0.34f)));
+					c += 11;
+				}
+				at(c, () -> parts(mc, name + " part " + part));
+				c += 8;
+			}
+			end = c + 20;
+		} else if (how.equals("save") || how.equals("end")) {
+			for (int hit = 0; hit < 3; hit++) {
+				at(c + hit * 12, () -> server(mc, p -> shoot(p, 1, 0.34f)));
+			}
+			if (how.equals("save")) {
+				boolean two = suit(a[1]);
+				int k = c + 110;
+				if (two) {
+					at(k - 3, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+				}
+				at(k, () -> press(mc, GLFW.GLFW_KEY_V, true));
+				at(k + 2, () -> press(mc, GLFW.GLFW_KEY_V, false));
+				at(k + 5, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+				at(k + 20, () -> parts(mc, name + " called"));
+				end = k + 210;
+			} else {
+				for (int i = 60; i < 320; i += 60) { // the others take what comes meanwhile
+					int part = 2 + i / 60 % 4;
+					at(c + i, () -> server(mc, p -> shoot(p, part, 0.2f)));
+				}
+				end = c + 24 + 300 + 70;
+			}
+		} else {
+			at(t + 20, () -> server(mc, p -> {
+				Mob m = how.equals("doomsday") ? com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes.DOOMSDAY.create(p.serverLevel()) : com.projecthero.mod.darkseid.entity.DarkseidEntityTypes.DARKSEID.create(p.serverLevel());
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server);
+				Vec3 at = b(0, 0, -8);
+				m.moveTo(at.x, at.y, at.z, 0f, 0f);
+				m.setPersistenceRequired();
+				p.serverLevel().addFreshEntity(m);
+				m.setTarget(p);
+				MOBS.clear();
+				MOBS.add(m);
+			}));
+			end = t + 480;
+			for (int i = t + 21; i < end; i++) {
+				int n = i - t;
+				at(i, () -> {
+					var foe = MOBS.isEmpty() ? null : mc.level.getEntity(MOBS.get(0).getId());
+					if (foe != null && mc.player != null) {
+						Vec3 to = foe.position().subtract(mc.player.position());
+						lockYaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+						if (v.equals("ahead")) {
+							double r = Math.toRadians(lockYaw + 118);
+							Vec3 me = mc.player.position(), eye = me.add(-Math.sin(r) * 6.5, 2.8, Math.cos(r) * 6.5), look = me.add(to.normalize().scale(1.6)).add(0, 1.7, 0);
+							follow = () -> new Vec3[] { eye, look };
+						}
+					}
+					if (n % 24 == 0) {
+						press(mc, n % 72 == 0 ? GLFW.GLFW_KEY_G : GLFW.GLFW_KEY_R, true);
+					}
+					if (n % 24 == 4) {
+						press(mc, (n - 4) % 72 == 0 ? GLFW.GLFW_KEY_G : GLFW.GLFW_KEY_R, false);
+					}
+					if (n % 60 == 0) {
+						parts(mc, name + " " + n);
+					}
+				});
+			}
+		}
+		at(end, () -> {
+			rec = null;
+			parts(mc, name + " END");
+			count2(mc, name + " END");
+		});
+		return end + 10;
+	}
+
+	private static boolean suit(String id) {
+		return id.equals("hulkbuster_2");
+	}
+
 	private static void quit(Minecraft mc, int t) {
 		at(t, () -> mc.execute(() -> {
 			world = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
@@ -1276,7 +1437,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {
@@ -1337,6 +1498,10 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		}
 		if (watch) {
 			inWorldTicks++;
+			if (look) {
+				onlookHealth(mc);
+				return;
+			}
 			onlook(mc);
 			return;
 		}
