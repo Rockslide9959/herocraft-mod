@@ -244,6 +244,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 			return;
 		}
 		int t = ++ticks;
+		mc.particleEngine.setLevel(mc.level); // no particles in the pictures
 		if (t == 10) {
 			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 720, 720);
 		}

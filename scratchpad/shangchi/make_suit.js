@@ -46,10 +46,15 @@ function slim(src) {
 const film = clothes('suit1_mcu_5227475.png', SKIN.film, 7, true), set = clothes('set2_shang_chi_6774302.png', SKIN.set, 11, false);
 for (const [n, d] of [['film_suit', film], ['suit', set]]) { PNG.write(OUT + n + '.png', 64, 64, d); PNG.write(OUT + n + '_slim.png', 64, 64, slim(d)); }
 
-// ---- the headband: the red cloth round the skin's head, texel for texel (rows 9-11); its knot and the two hanging ends are boxes of their own
+// ---- the headband: the red cloth round the skin's head, texel for texel. It is two boxes (front 8x2x2 at 0,0 on rows 9-10, back 8x2x6 at 0,8 on
+// rows 10-11), their tops and undersides plain dark cloth; the knot and the two hanging ends are boxes of their own
 const RED = '730b0b 660909 941010 800c0c 5a0707'.split(' '), src = PNG.read(IN + 'set2_shang_chi_6774302.png').px, b = Buffer.alloc(64 * 32 * 4);
-for (let y = 9; y < 12; y++) for (let x = 0; x < 32; x++) if (RED.includes(hex(src, at(x, y)))) src.copy(b, at(x, y), at(x, y), at(x, y) + 4);
+const strip = (x, y, sx, sy, w) => { for (let j = 0; j < 2; j++) for (let i = 0; i < w; i++) { const q = at(sx + i, sy + j); if (!RED.includes(hex(src, q))) throw 'not cloth: ' + (sx + i) + ',' + (sy + j); src.copy(b, at(x + i, y + j), q, q + 4); } };
 const p = (x, y, c) => b.set([...Buffer.from(RED[c], 'hex'), 255], at(x, y));
+for (let y = 0; y < 4; y++) for (let x = 0; x < 20; x++) p(x, y, 1);
+for (let y = 8; y < 16; y++) for (let x = 0; x < 28; x++) p(x, y, 1);
+strip(0, 2, 6, 9, 2); strip(2, 2, 8, 9, 8); strip(10, 2, 16, 9, 2); // front piece: right, brow, left
+strip(0, 14, 0, 10, 6); strip(14, 14, 18, 10, 6); strip(20, 14, 24, 10, 8); // back piece: right, left, back
 for (let y = 16; y < 19; y++) for (let x = 0; x < 6; x++) p(x, y, (x + y) & 1 ? 0 : 3);
 for (const u of [8, 14]) for (let y = 16; y < 21; y++) for (let x = u; x < u + 5; x++) p(x, y, y === 20 ? 4 : [2, 0, 3, 1][(x + 2 * y) & 3]);
 PNG.write(OUT + 'headband.png', 64, 32, b);
