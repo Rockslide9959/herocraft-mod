@@ -15,7 +15,7 @@ The glow is the Mark 12's own red, not the films' blue.
 | 0.00-0.38 | The right hand comes up and taps the unit; the wearer looks down at it |
 | 0.40-0.56 | The unit wakes: its claws slide apart, the light flares |
 | 0.58-1.56 | **Skeleton.** Strands of overlapping gunmetal scales, with real thickness and only a faint light at the tips, run out: collar bones, over the shoulders, spine with ribs, arms to four fingers, legs to the toes, a strut up the neck, jaw, temples, brow, nape, crown. Every end is reached at about the same moment |
-| 1.52-2.47 | **Under-armour.** Scales of the same grey, half a pixel wide, sprout from the strands. Each grows out of the scale before it, stands up, then lies down. Nearest the chest first, until the gaps close |
+| 1.52-2.4 | **Under-armour**, an engineered undersuit (user approved 2026-12-26: "Yes, the new underarmour looks right"). Black hex mesh grows out of the strands as small scales, lies down and draws tight to the body (waist, elbows, wrists, knees, ankles, neck). Ribbed bands on the joints; gunmetal panels with dark seams slide out from the strands and lock on top (collar and chest frame, shoulders, forearms, thighs, kneecaps, shins, boots with soles, back, segmented spine, knuckles and fingers); round actuators on shoulders, elbows, hips, knees and ears; eight dim red strips; a cowl with brow, nose ridge, cheeks, jaw, breather and open eyes. The strands stay as thin channels. The plates press the panels flat as they close |
 | 2.42-3.78 | **Plates.** The Mark 12's own texture in 148 plates. Each grows from one edge, its growing edge lifted 1 pixel with a glowing rim, then presses down; the joints light up once. The unit sinks into the chest (2.54-2.96) while the middle strip closes over it, and becomes the suit's reactor. Chest, back, arms and thighs, shins, hands, boots |
 | 3.44-4.42 | **Helmet**, last: up from the nape, over the crown, round the sides; the face closes from its edges to the middle |
 | 4.44 | The eyes flicker, then light |
@@ -46,6 +46,9 @@ Server, `ironman/nano/`:
 
 Client, `client/ironman/nano/`:
 
+* `NanoUndersuit`: the undersuit's pieces as outlines on the body's faces, and their timing. One file for the game and the preview (`scratchpad/v01811/mk12_nanotech/`), only the package line differs: change both.
+* `NanoSuitBodyMixin`: vanilla's own body is not drawn while a clip runs. The undersuit is tighter than the body's boxes, so `NanoPainter` draws the skin that still shows, hit flash included.
+* `mark_12.png`: 18 pale grey pixels at the collar and inner armpits looked like gaps in the finished suit; they are dark now.
 * `NanoRig`: the movement as data and maths, from the preview. `FRAME_LINES` (the skeleton as text), `CELLS` (6528 scales; one shortest-path
   run from the strands gives each its place, parent and time), `PLATES` (148 rectangles of the suit's texels). Built once, off the render thread.
 * `NanoPainter`: draws a frame on the player's own model parts, so it follows every pose. White texture, the colours in the vertices. The
