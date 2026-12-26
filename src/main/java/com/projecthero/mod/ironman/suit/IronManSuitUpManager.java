@@ -196,6 +196,9 @@ public final class IronManSuitUpManager {
 				IronManEnergy.loadFromStack(player, suitId, src);
 			}
 		}
+		if (giant) {
+			com.projecthero.mod.ironman.HulkbusterInnerSuit.stash(player); // v0.18.11: whatever they wear stays on underneath
+		}
 		TonyStark.setActiveSuit(player, suitId);
 		for (int bit = 0; bit < 4; bit++) {
 			if (at[bit] >= 0) {
@@ -819,7 +822,7 @@ public final class IronManSuitUpManager {
 					IronManEnergy.integrity(player, evicted.suitId()));
 		}
 		player.setItemSlot(slot, ItemStack.EMPTY);
-		boolean toInventory = addToMainInventoryOnly(player, out) || player.getInventory().add(out);
+		boolean toInventory = addToMainInventoryOnly(player, out) || addSafely(player, out);
 		if (!toInventory) {
 			player.drop(out, false);
 		}
@@ -860,12 +863,17 @@ public final class IronManSuitUpManager {
 		return false;
 	}
 
+	/** {@code Inventory.add}, except that a full pack in Creative says no (vanilla says yes there and deletes the stack). */
+	public static boolean addSafely(ServerPlayer player, ItemStack stack) {
+		return (player.getInventory().getFreeSlot() >= 0 || !player.hasInfiniteMaterials()) && player.getInventory().add(stack);
+	}
+
 	/** Give a stack back to a player safely: main inventory, then anywhere, then dropped at their feet. Never lost. */
 	public static void giveBack(ServerPlayer player, ItemStack stack) {
 		if (stack.isEmpty()) {
 			return;
 		}
-		if (!addToMainInventoryOnly(player, stack) && !player.getInventory().add(stack)) {
+		if (!addToMainInventoryOnly(player, stack) && !addSafely(player, stack)) {
 			player.drop(stack, false);
 		}
 	}

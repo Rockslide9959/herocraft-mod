@@ -148,6 +148,10 @@ public final class HulkbusterBuildRenderer {
 		Matrix4f base = place(pose, w);
 		if (!f.closed && !p.isInvisible()) {
 			pilot(p, f, pose, buffers, lit, inside);
+			ItemStack[] inner = w.inner(p);
+			if (inner != null) {
+				innerSuit(p, inner, f, pose, buffers, lit, inside, partial);
+			}
 		}
 		pose.popPose();
 		suit(p, c, w, f, t, base, buffers, lit, inside);
@@ -232,6 +236,55 @@ public final class HulkbusterBuildRenderer {
 		part(m.leftLeg, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
 		part(m.leftPants, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
 		pose.popPose();
+	}
+
+	private static net.minecraft.world.entity.decoration.ArmorStand stand;
+
+	/** What the pilot wears under the suit, on them: an unseen armour stand of their size in their pose. */
+	private static void innerSuit(AbstractClientPlayer p, ItemStack[] inner, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light,
+			boolean headless, float partial) {
+		if (stand == null || stand.level() != p.level()) {
+			stand = new net.minecraft.world.entity.decoration.ArmorStand(p.level(), 0, 0, 0);
+			stand.setInvisible(true); // only the armour shows
+			stand.setNoBasePlate(true);
+			stand.setShowArms(true);
+			stand.setNoGravity(true);
+		}
+		stand.setYRot(180f);
+		stand.yRotO = stand.yBodyRot = stand.yBodyRotO = stand.yHeadRot = stand.yHeadRotO = 180f;
+		stand.tickCount = p.tickCount;
+		EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+		for (int i = 0; i < 4; i++) {
+			ItemStack s = headless && i == 0 ? ItemStack.EMPTY : inner[i];
+			if (stand.getItemBySlot(slots[i]) != s) {
+				stand.setItemSlot(slots[i], s);
+			}
+		}
+		stand.setHeadPose(turned(f, 6));
+		stand.setRightArmPose(turned(f, 9));
+		stand.setLeftArmPose(turned(f, 12));
+		stand.setRightLegPose(turned(f, 15));
+		stand.setLeftLegPose(turned(f, 18));
+		pose.pushPose();
+		pose.last().pose().mul(matrix(HulkbusterClip.pilotFrame(f)));
+		pose.scale(-8f, 8f, 8f); // an entity's own space is not mirrored
+		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+		dispatcher.setRenderShadow(false);
+		try {
+			dispatcher.render(stand, 0.0, 0.0, 0.0, 0f, partial, pose, buffers, light);
+		} finally {
+			dispatcher.setRenderShadow(true);
+			pose.popPose();
+		}
+	}
+
+	private static net.minecraft.core.Rotations turned(HulkbusterClip.Frame f, int at) {
+		return new net.minecraft.core.Rotations(f.pilot[at], f.pilot[at + 1], f.pilot[at + 2]);
+	}
+
+	/** A world was left. */
+	static void clear() {
+		stand = null;
 	}
 
 	private static void part(ModelPart part, float x, float y, float[] channels, int at, PoseStack pose, VertexConsumer vc, int light, int overlay) {

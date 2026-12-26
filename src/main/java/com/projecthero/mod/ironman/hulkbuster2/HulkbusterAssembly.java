@@ -332,6 +332,7 @@ public final class HulkbusterAssembly {
 		if (!IronManArmor.wearingAnyIronMan(p)) {
 			TonyStark.setActiveSuit(p, "");
 		}
+		com.projecthero.mod.ironman.HulkbusterInnerSuit.tick(p); // back in what they wore under it, the moment it is off
 		p.containerMenu.broadcastChanges();
 		return true;
 	}

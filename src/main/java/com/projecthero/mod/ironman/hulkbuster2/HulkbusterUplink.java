@@ -9,7 +9,6 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.ability.era1.EraOneGantry;
 import com.projecthero.mod.ironman.crate.HulkbusterCrate;
 import com.projecthero.mod.ironman.crate.HulkbusterOrbit;
 import com.projecthero.mod.ironman.entity.IronManEntityTypes;
@@ -81,22 +80,8 @@ public final class HulkbusterUplink {
 		if (EraThreeCall.onItsWay(p)) {
 			return no(p, MSG + "other_coming.v2");
 		}
-		if (IronManSuitUpManager.wearsEraOne(p)) {
-			EraOneGantry.refuse(p); // it only comes off in a Gantry
-			return false;
-		}
 		if (EmergencyExit.refuses(p, slot.suit, slot.stacks[1])) {
 			return false; // at 0 integrity: a platform has to mend it first
-		}
-		int worn = 0, free = 0;
-		for (EquipmentSlot s : HulkbusterAssembly.SLOTS) {
-			worn += p.getItemBySlot(s).isEmpty() ? 0 : 1;
-		}
-		for (ItemStack s : p.getInventory().items) {
-			free += s.isEmpty() ? 1 : 0;
-		}
-		if (free < worn) {
-			return no(p, "message.projecthero.ironman.no_space_to_store"); // what is worn now goes into the pack, never on the ground
 		}
 		p.stopRiding();
 		if (HulkbusterAssembly.room(p) == null) {
@@ -104,6 +89,7 @@ public final class HulkbusterUplink {
 			return false;
 		}
 		float integrity = slot.integrity, energy = slot.energy();
+		HulkbusterInnerSuit.stash(p); // whatever they wear stays on underneath
 		for (ItemStack piece : HulkbusterOrbit.get(p.getServer()).takeDown(slot)) {
 			IronManEnergy.stampStack(piece, energy, integrity);
 			if (!IronManSuitUpManager.wearClosed(p, piece) && !piece.isEmpty()) {
