@@ -45,6 +45,8 @@ public final class BigCityHarness implements ClientModInitializer {
 	private static volatile boolean ok, busy;
 	private static Vec3 eye, look;
 	private static List<Vec3[]> path;
+	/** The middle of the old City being looked at. */
+	private static volatile BlockPos oldMid;
 	private static File filmDir;
 	private static int frame;
 	private static long filmT0;
@@ -182,13 +184,13 @@ public final class BigCityHarness implements ClientModInitializer {
 			});
 		}
 		if (ticks > 20 && ok) {
-			if (plan == null) {
+			if (plan == null && (oldMid == null || args.length < 3)) {
 				log("no big city, done");
 				mc.stop();
 				return;
 			}
 			if (now == null) {
-				for (int i = 1; i < args.length; i++) {
+				for (int i = plan == null ? 2 : 1; i < args.length; i++) {
 					job(args[i].split(":"));
 				}
 				now = new Step(() -> {
@@ -349,6 +351,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 		BlockPos in = new BlockPos(mid.getMiddleBlockX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, mid.getMiddleBlockX(), mid.getMiddleBlockZ()), mid.getMiddleBlockZ());
 		var area = com.projecthero.mod.city.CityLocator.cityAround(level, in);
+		oldMid = in;
 		log("area " + (area == null ? null : area.bounds() + " pieces " + area.pieces().size() + " big " + (area.layout() instanceof BigCityLayout)));
 		var next = level.getChunkSource().getGenerator().findNearestMapStructure(level, level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrCreateTag(
 				net.minecraft.tags.TagKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("on_city_maps"))), in, 100, false);
@@ -556,6 +559,14 @@ public final class BigCityHarness implements ClientModInitializer {
 	private static void perf() {
 		time(4500);
 		distance(12);
+		if (plan == null) { // today's City, from the same places
+			Vec3 m = Vec3.atCenterOf(oldMid);
+			measure("old City, street", m.add(0, 3, 40), m.add(1, 6, -20));
+			measure("old City, over the city", m.add(-60, 90, 90), m.add(20, 0, -20));
+			measure("old City, roof height", m.add(-100, 30, 60), m.add(60, 10, -20));
+			measure("old City, wild", m.add(-1500, 34, 0), m.add(-1400, 4, -60));
+			return;
+		}
 		int[] q = plan.crossing(plan.n * plan.n / 2);
 		measure("street downtown", at(q[0], q[1] + 40, 2.2), at(q[0] + 1, q[1] - 20, 6));
 		measure("over the city", abs(-60, 90, plan.maxLevel() + 90), abs(20, -20, plan.maxLevel()));
