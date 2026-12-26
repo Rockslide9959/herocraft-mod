@@ -36,7 +36,8 @@ public final class PetClimb {
 				return DOG.scaled(size);
 			}
 			if (b.onBack()) {
-				return new Points((float) b.climbSide(), (float) b.back(), (float) b.shoulderFwd(), (float) b.handSide(), (float) b.handFwd(), true, 0f, 0f, 1f).scaled(size);
+				float room = (float) (b.climbSide() - b.side()); // (the suit is as big beside a donkey as beside a horse)
+				return new Points((float) b.side() * size + room, (float) b.back() * size, (float) b.shoulderFwd() * size, (float) b.handSide() * size, (float) b.handFwd() * size, true, 0f, 0f, 1f);
 			}
 			// smaller than a dog: the arm comes out of its side no bigger than it is itself, and grows as it lifts the body
 			float arm = Math.max(0.5f, Math.min(1f, (float) b.back() * size / DOG.back())), root = (float) b.side() * size, fwd = (float) b.shoulderFwd() * size;
