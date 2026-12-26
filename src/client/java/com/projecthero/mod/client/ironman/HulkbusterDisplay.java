@@ -144,7 +144,10 @@ public final class HulkbusterDisplay {
 		float scale = (y1 - y0) * 0.9f / HEIGHT;
 		float cx = (x0 + x1) / 2f;
 		float cy = (y0 + y1) / 2f;
-		g.enableScissor(x0, y0, x1, y1);
+		com.projecthero.mod.client.gui.HudDoll.draw(g, x0, y0, x1, y1, own -> body(mc, own, cx, cy, scale, yawDeg));
+	}
+
+	private static void body(Minecraft mc, GuiGraphics g, float cx, float cy, float scale, float yawDeg) {
 		PoseStack pose = g.pose();
 		pose.pushPose();
 		try {
@@ -154,13 +157,12 @@ public final class HulkbusterDisplay {
 			pose.translate(0f, HEIGHT / 2f, 0f);
 			pose.mulPose(new Quaternionf().rotateZ((float) Math.PI).mul(new Quaternionf().rotateX((float) Math.toRadians(-8))));
 			Lighting.setupForEntityInInventory();
-			MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+			MultiBufferSource.BufferSource buffers = g.bufferSource();
 			render(mc.level, pose, buffers, LightTexture.FULL_BRIGHT, 1.0f, yawDeg);
 			buffers.endBatch();
 		} finally {
 			pose.popPose();
 			Lighting.setupFor3DItems();
-			g.disableScissor();
 		}
 	}
 }

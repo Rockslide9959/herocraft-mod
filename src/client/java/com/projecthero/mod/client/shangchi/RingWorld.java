@@ -98,17 +98,18 @@ final class RingWorld {
 				if (!v.onArm) {
 					RingShape in = v.state.mode() == Ring.SHAPE ? t.shape(v.state.shape()) : null;
 					boolean charge = in != null && in.kind() == RingShape.CHARGE, chain = in != null && (in.kind() == RingShape.WHIP || RingShape.chain(in.kind()));
-					if (!charge) {
+					if (!charge && !v.racing) {
 						trail(g, t.ink, v, in != null && in.kind() != RingShape.GIANT && !chain, i);
 					}
 					RingFire.rim(g, t.ink, v.at, i * 7 + 3, v.heat * (chain ? 0.8f : 1));
 					double sp = v.v0.length();
-					if (!Minecraft.getInstance().isPaused() && sp > 0.12 && RND.nextFloat() < Math.min(0.42, sp * 0.4)) {
+					if (!Minecraft.getInstance().isPaused() && sp > 0.12 && (!v.racing || RND.nextInt(3) == 0) && RND.nextFloat() < Math.min(0.42, sp * 0.4)) {
 						RingSparks.shed(v.at, v.v0, t.ink);
 					}
 				}
 			}
 			strands(g, p, t, partial);
+			RingLoops.draw(g, p, t, partial);
 			gathering(g, p, t, partial);
 			shock(g, p, t, partial);
 		}
@@ -325,15 +326,13 @@ final class RingWorld {
 						RingFire.bond(g, t.ink, k -> b.lerp(a, k * in), (int) Mth.clamp(len * 4, 8, 36), len, 0.075f, 13 + f, 0.9f);
 					}
 				}
-			} else if (sh.kind() == RingShape.LADDER || sh.kind() == RingShape.BRIDGE || sh.kind() == RingShape.LAUNCHER) {
-				hung(g, t, sh);
-			} else if (sh.kind() == RingShape.SHIELD || sh.kind() == RingShape.PLATFORM) {
+			} else if (sh.kind() == RingShape.PLATFORM) {
 				joined(g, t, sh);
 			}
 		}
 	}
 
-	/** Shield and platform: each ring joined to the next. */
+	/** The platform: each ring joined to the next. */
 	private static void joined(RingFire.Brush g, RingFlight.Track t, RingShape sh) {
 		RingFlight.View[] by = new RingFlight.View[RingsState.COUNT];
 		for (RingFlight.View v : t.views) {
@@ -341,42 +340,17 @@ final class RingWorld {
 				by[v.state.idx()] = v;
 			}
 		}
-		boolean shield = sh.kind() == RingShape.SHIELD;
-		int from = shield ? 3 : 0, n = Math.min(by.length, sh.n());
-		for (int i = from; i < n; i++) {
-			int j = i + 1 < n ? i + 1 : shield ? from : -1;
-			if (j < 0 || by[i] == null || by[j] == null || !shield && (i == 2 || i == 6)) {
+		int n = Math.min(by.length, sh.n());
+		for (int i = 0; i + 1 < n; i++) {
+			int j = i + 1;
+			if (by[i] == null || by[j] == null || i == 2 || i == 6) {
 				continue;
 			}
 			Vec3 a = by[i].at.pos, b = by[j].at.pos;
 			double len = a.distanceTo(b);
 			if (len < 1.6) {
-				RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, len, 0.045f, 50 + i, shield ? 0.75f : 0.6f);
+				RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, len, 0.045f, 50 + i, 0.6f);
 			}
-		}
-	}
-
-	/** Ladder, bridge, launcher: neighbours joined at both rims. */
-	private static void hung(RingFire.Brush g, RingFlight.Track t, RingShape sh) {
-		RingFlight.View last = null;
-		Vec3 side = sh.kind() == RingShape.LADDER ? RingPaths.side(new Vec3(0, 0, 1)) : RingPaths.side(sh.b());
-		for (int k = 0; k < RingsState.COUNT; k++) {
-			int i = k % 2 == 0 ? k / 2 : 5 + k / 2;
-			RingFlight.View v = t.views[i];
-			if (v.state.mode() != Ring.PLACED || v.onArm) {
-				last = null;
-				continue;
-			}
-			if (sh.kind() == RingShape.LADDER) {
-				side = RingPaths.side(v.state.a());
-			}
-			if (last != null && last.at.pos.distanceTo(v.at.pos) < 2.2) {
-				for (int s = -1; s <= 1; s += 2) {
-					Vec3 a = last.at.pos.add(side.scale(s * last.at.r * 0.9)), b = v.at.pos.add(side.scale(s * v.at.r * 0.9));
-					RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, a.distanceTo(b), 0.04f, 60 + k * 2 + s, 0.8f);
-				}
-			}
-			last = v;
 		}
 	}
 

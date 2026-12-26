@@ -1,26 +1,23 @@
 package com.projecthero.mod.client.ironman.nano;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Cell;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Part;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Plate;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Step;
 
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import java.util.BitSet;
 
 /**
- * v0.18.11 Mk XII nanotech: draws one frame of {@link NanoRig} on a player's own model parts: the flat grey lines of the
- * skeleton, the grey scales growing out of them, the suit's plates over those, and the unit on the chest (the skin itself is the game's own,
- * see {@link NanoView#skin}). Every colour is
- * worked out in linear light and written into the vertices on a white texture, so metal can glint and hot edges glow with one buffer.
- * Render thread only; holds nothing between frames but scratch arrays.
+ * v0.18.11 Mk XII nanotech: works out one moment of {@link NanoRig} as a {@link NanoMesh}: the flat grey lines of the skeleton, the grey
+ * scales growing out of them, the suit's plates over those, and the unit on the chest (the skin itself is the game's own, see
+ * {@link NanoView#skin}). Everything is in the body parts' own space, seen from {@link NanoEye}. Every colour is worked out in linear light
+ * and written into the pieces, so metal can glint and hot edges glow with one buffer.
+ *
+ * <p>Runs off the render thread and touches nothing of the game. What cannot be seen is left out: the sides of blocks that face away or
+ * stand against their neighbour. What lies still is drawn in as few large pieces as it takes, out of {@link NanoBody}'s picture: finished
+ * plates and finished mesh.
  */
 final class NanoPainter implements NanoUndersuit.Sink {
 	/** Gunmetal grey, the darkest and the lightest scale (linear): the strands and the under-armour are the same material. */
@@ -40,59 +37,77 @@ final class NanoPainter implements NanoUndersuit.Sink {
 	/** The wearer's own skin (null while it is not there yet) and which of its outer layers show. */
 	int[] skin;
 	boolean[] shown = new boolean[6];
-	double t;
-	boolean down, slim, far;
-	int light, overlay = OverlayTexture.NO_OVERLAY;
-	/** Is there a camera at the origin of these coordinates (false: a player drawn in a menu)? */
-	private boolean world;
-	private VertexConsumer out;
+	private double t;
+	private boolean down, slim, far, near;
+	private NanoEye eye;
+	private NanoMesh out;
+	private int part;
+	/** Does this piece lie flat on a face that is turned away right now (and only drawn in case the camera comes round)? */
+	private boolean turned;
 	private final Part[] parts = new Part[6];
-	private final Matrix4f[] at = new Matrix4f[6];
-	private final boolean[] on = new boolean[6];
 	private final boolean[][] away = new boolean[6][6];
-	private final Vector3f v = new Vector3f(), sun = new Vector3f(), fill = new Vector3f(), back = new Vector3f();
+	/** The eye over each face: along u, along v, how far off it (px of that face). */
+	private final double[][] eyeU = new double[6][6], eyeV = new double[6][6], eyeH = new double[6][6];
 	private final float[] X = new float[24], Y = new float[24], Z = new float[24];
 	private float metal, shine;
-	/** The soft red light round everything hot: one round light each (x, y, z, how strong), collected by {@link #draw}, drawn by {@link #halos}. */
-	private static final int HALOS = 1200;
-	private static final float HALO = 2.5f / 16f, SUIT_HALO = .45f; // the plates have many hot pieces side by side
-	private final float[] halo = new float[HALOS * 4];
-	private int hots;
+	private float tu0, tv0, tu1, tv1;
+	/** The soft red light round everything hot: how much of it the pieces give now. */
 	private float haloGain;
+	private static final float SUIT_HALO = .45f; // the plates have many hot pieces side by side
+	/** Texels of the finished suit that lie still, per part and face: 1 the skin-tight layer, 2 the outer one, 3 the outer one but drawn on its own. */
+	private final byte[][][][] still = new byte[6][6][][];
+	private final BitSet laid = new BitSet();
 
-	void begin(PoseStack pose, PlayerModel<?> model, boolean slimArms, int packedLight, double time, boolean goingDown, boolean distant) {
-		ModelPart[] m = { model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg };
-		slim = slimArms;
-		light = packedLight;
-		t = time;
-		down = goingDown;
-		far = distant;
-		Matrix4f root = pose.last().pose();
-		world = root.getScale(v).x < 4f;
-		root.transformDirection(-0.45f, -0.75f, -0.62f, sun).normalize();
-		root.transformDirection(0.7f, -0.25f, -0.35f, fill).normalize();
-		root.transformDirection(0.25f, -0.5f, 0.85f, back).normalize();
-		for (int i = 0; i < 6; i++) {
-			parts[i] = slimArms ? NanoRig.PARTS[i].slim() : NanoRig.PARTS[i];
-			on[i] = true;
-			pose.pushPose();
-			m[i].translateAndRotate(pose);
-			at[i] = new Matrix4f(pose.last().pose());
-			pose.popPose();
+	NanoPainter() {
+		for (Part p : NanoRig.PARTS) {
 			for (int f = 0; f < 6; f++) {
-				Part p = parts[i];
-				point(p, f, p.fw(f) / 2.0, p.fh(f) / 2.0, 1.2, 0);
-				point(p, f, p.fw(f) / 2.0, p.fh(f) / 2.0, 2.2, 1);
-				away[i][f] = world && (X[1] - X[0]) * -X[0] + (Y[1] - Y[0]) * -Y[0] + (Z[1] - Z[0]) * -Z[0] < 0f;
+				still[p.id()][f] = new byte[p.fw(f)][p.fh(f)];
 			}
 		}
 	}
 
-	/** Only this part (a first-person hand). */
-	void only(int part) {
+	void begin(NanoMesh mesh, NanoEye from, boolean slimArms, double time, boolean goingDown, boolean distant, boolean inside) {
+		out = mesh;
+		mesh.clear();
+		eye = from;
+		slim = slimArms;
+		t = time;
+		down = goingDown;
+		far = distant;
+		near = inside;
+		untextured();
 		for (int i = 0; i < 6; i++) {
-			on[i] = i == part;
+			Part p = parts[i] = slimArms ? NanoRig.PARTS[i].slim() : NanoRig.PARTS[i];
+			double x = p.px() - from.at[i].x * 16 - p.cx(), y = p.py() - from.at[i].y * 16 - p.cy(), z = p.pz() + from.at[i].z * 16 - p.cz();
+			double spare = eye.world ? .12 * Math.sqrt(x * x + y * y + z * z) : 0; // the camera may have turned on by the time this is seen
+			double wide = wide(p);
+			for (int f = 0; f < 6; f++) {
+				double over = switch (f) {
+					case NanoRig.R -> x - wide;
+					case NanoRig.L -> -x - wide;
+					case NanoRig.F -> -z - p.d() / 2.0;
+					case NanoRig.B -> z - p.d() / 2.0;
+					case NanoRig.T -> y - p.h() / 2.0;
+					default -> -y - p.h() / 2.0;
+				};
+				eyeH[i][f] = over;
+				away[i][f] = over < 1.2 - spare;
+				// a layer further out is a larger box, so what stands on a face fans out: the eye is measured on the box that reaches it
+				double a = x / Math.max(1, wide + over), b = y / Math.max(1, p.h() / 2.0 + over), c = z / Math.max(1, p.d() / 2.0 + over);
+				double u = switch (f) {
+					case NanoRig.R -> c;
+					case NanoRig.L -> -c;
+					case NanoRig.B -> -a;
+					default -> a;
+				};
+				eyeU[i][f] = p.fw(f) * (1 - u) / 2;
+				eyeV[i][f] = p.fh(f) * (1 - (f < NanoRig.T ? b : c)) / 2;
+			}
 		}
+	}
+
+	private double wide(Part p) {
+		return p.w() / 2.0 - (slim && (p.id() == NanoRig.RARM || p.id() == NanoRig.LARM) ? 0.5 : 0);
 	}
 
 	// ---------------------------------------------------------------- points and quads
@@ -108,118 +123,173 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			case NanoRig.T -> { x = a; y = 1; z = b; }
 			default -> { x = a; y = -1; z = b; }
 		}
-		double wide = p.w() / 2.0 - (slim && (p.id() == NanoRig.RARM || p.id() == NanoRig.LARM) ? 0.5 : 0);
-		local(p, p.cx() + x * (wide + h), p.cy() + y * (p.h() / 2.0 + h), p.cz() + z * (p.d() / 2.0 + h), i);
+		local(p, p.cx() + x * (wide(p) + h), p.cy() + y * (p.h() / 2.0 + h), p.cz() + z * (p.d() / 2.0 + h), i);
 	}
 
 	/** A point in the rig's pixels (x to the wearer's right, y up) on a part, as scratch point {@code i}. */
 	private void local(Part p, double x, double y, double z, int i) {
-		at[p.id()].transformPosition((float) (p.px() - x) / 16f, (float) (p.py() - y) / 16f, (float) (z - p.pz()) / 16f, v);
-		X[i] = v.x;
-		Y[i] = v.y;
-		Z[i] = v.z;
+		part = p.id();
+		X[i] = (float) (p.px() - x) / 16f;
+		Y[i] = (float) (p.py() - y) / 16f;
+		Z[i] = (float) (z - p.pz()) / 16f;
 	}
 
 	private static int enc(float x) {
 		return x <= 0f ? 0 : x >= 1f ? 255 : (int) (ENC[(int) (Math.sqrt(x) * 2048)] * 255f + 0.5f);
 	}
 
-	static float lin(int c) {
-		return (float) Math.pow((c & 255) / 255.0, 2.2);
+	private static final float[] LIN = new float[256];
+
+	static {
+		for (int i = 0; i < 256; i++) {
+			LIN[i] = (float) Math.pow(i / 255.0, 2.2);
+		}
 	}
 
-	/** A flat piece between four scratch points; e = its own light. */
-	private void quad(int a, int b, int c, int d, float r, float g, float bl, float er, float eg, float eb) {
+	static float lin(int c) {
+		return LIN[c & 255];
+	}
+
+	private void untextured() {
+		tu0 = tu1 = NanoMesh.WHITE_U;
+		tv0 = tv1 = NanoMesh.WHITE_V;
+	}
+
+	private float ex, ey, ez, nx, ny, nz, area;
+
+	/** The direction to the eye and the normal towards it, of a piece between four scratch points; false if it has no size. */
+	private boolean face(int a, int b, int c, int d) {
 		float ux = X[c] - X[a], uy = Y[c] - Y[a], uz = Z[c] - Z[a], wx = X[d] - X[b], wy = Y[d] - Y[b], wz = Z[d] - Z[b];
-		float nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-		if (l < 1e-12f) {
-			return;
+		nx = uy * wz - uz * wy;
+		ny = uz * wx - ux * wz;
+		nz = ux * wy - uy * wx;
+		area = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+		if (area < 1e-12f) {
+			return false;
 		}
-		nx /= l;
-		ny /= l;
-		nz /= l;
-		float ex = 0f, ey = 0f, ez = 1f;
-		if (world) {
-			ex = -(X[a] + X[c]) / 2;
-			ey = -(Y[a] + Y[c]) / 2;
-			ez = -(Z[a] + Z[c]) / 2;
-			float el = Mth.invSqrt(ex * ex + ey * ey + ez * ez + 1e-9f);
-			ex *= el;
-			ey *= el;
-			ez *= el;
-		}
+		nx /= area;
+		ny /= area;
+		nz /= area;
+		ex = eye.at[part].x - (X[a] + X[c]) / 2;
+		ey = eye.at[part].y - (Y[a] + Y[c]) / 2;
+		ez = eye.at[part].z - (Z[a] + Z[c]) / 2;
+		float el = Mth.invSqrt(ex * ex + ey * ey + ez * ez + 1e-9f);
+		ex *= el;
+		ey *= el;
+		ez *= el;
 		if (nx * ex + ny * ey + nz * ez < 0) {
 			nx = -nx;
 			ny = -ny;
 			nz = -nz;
 		}
-		float sp = 0f;
-		if (metal > 0f && !far) {
-			sp = metal * (glint(sun, nx, ny, nz, ex, ey, ez) + 0.55f * glint(fill, nx, ny, nz, ex, ey, ez) + 0.55f * glint(back, nx, ny, nz, ex, ey, ez));
-			float rim = 1f - Math.min(1f, nx * ex + ny * ey + nz * ez);
-			sp += rim * rim * rim * 0.07f;
-		}
-		float hot = Math.min(1f, Math.max(er, Math.max(eg, eb)) * 1.6f), keep = 1f - hot;
-		if (haloGain > 0f && world && !far && er > .04f && hots < HALOS) {
-			float a1 = haloGain * Math.min(.17f, er * l * 128f); // its light times its size in skin pixels
-			if (a1 > .008f) {
-				int o = hots++ * 4;
-				halo[o] = (X[a] + X[c]) / 2 + ex * .075f;
-				halo[o + 1] = (Y[a] + Y[c]) / 2 + ey * .075f;
-				halo[o + 2] = (Z[a] + Z[c]) / 2 + ez * .075f;
-				halo[o + 3] = a1;
-			}
-		}
-		int argb = 0xFF000000 | enc((r + sp) * keep + er) << 16 | enc((g + sp * 1.02f) * keep + eg) << 8 | enc((bl + sp * 1.1f) * keep + eb);
-		int lit = light;
-		if (hot > 0.02f) {
-			int block = Math.max(light & 0xFFFF, (int) (240 * hot));
-			lit = light & 0xFFFF0000 | block;
-			if (hot > 0.4f) {
-				nx = 0f;
-				ny = 1f; // full brightness whichever way it faces
-				nz = 0f;
-			}
-		}
-		out.addVertex(X[a], Y[a], Z[a], argb, 0f, 0f, overlay, lit, nx, ny, nz);
-		out.addVertex(X[b], Y[b], Z[b], argb, 1f, 0f, overlay, lit, nx, ny, nz);
-		out.addVertex(X[c], Y[c], Z[c], argb, 1f, 1f, overlay, lit, nx, ny, nz);
-		out.addVertex(X[d], Y[d], Z[d], argb, 0f, 1f, overlay, lit, nx, ny, nz);
+		return true;
 	}
 
-	private float glint(Vector3f l, float nx, float ny, float nz, float ex, float ey, float ez) {
+	/** The light the metal throws back here (after {@link #face}). */
+	private float shimmer() {
+		if (metal <= 0f || far) {
+			return 0f;
+		}
+		float sp = metal * (glint(eye.sun[part]) + 0.55f * glint(eye.fill[part]) + 0.55f * glint(eye.back[part]));
+		float rim = 1f - Math.min(1f, nx * ex + ny * ey + nz * ez);
+		return sp + rim * rim * rim * 0.07f;
+	}
+
+	/** A flat piece between four scratch points; e = its own light. */
+	private void quad(int a, int b, int c, int d, float r, float g, float bl, float er, float eg, float eb) {
+		if (!face(a, b, c, d)) {
+			return;
+		}
+		float sp = shimmer(), hot = Math.min(1f, Math.max(er, Math.max(eg, eb)) * 1.6f), keep = 1f - hot;
+		glow(a, c, share(er, area));
+		int argb = 0xFF000000 | enc((r + sp) * keep + er) << 16 | enc((g + sp * 1.02f) * keep + eg) << 8 | enc((bl + sp * 1.1f) * keep + eb);
+		out.quad(part, X, Y, Z, a, b, c, d, nx, ny, nz, argb, hot > 0.02f ? (int) (240 * hot) : 0, tu0, tv0, tu1, tv1);
+	}
+
+	/** How strong a glow a piece with this light and size gives: its light times its size in skin pixels. */
+	private float share(float er, float area) {
+		return haloGain <= 0f || !eye.world || far || er <= .04f ? 0f : haloGain * Math.min(.17f, er * area * eye.size * eye.size * 128f);
+	}
+
+	private void glow(int a, int c, float strength) {
+		if (strength > .008f && !turned) {
+			float k = .075f / eye.size;
+			out.light(part, (X[a] + X[c]) / 2 + ex * k, (Y[a] + Y[c]) / 2 + ey * k, (Z[a] + Z[c]) / 2 + ez * k, strength);
+		}
+	}
+
+	private float glint(org.joml.Vector3f l) {
 		float hx = l.x + ex, hy = l.y + ey, hz = l.z + ez, q = (nx * hx + ny * hy + nz * hz) * Mth.invSqrt(hx * hx + hy * hy + hz * hz + 1e-9f);
 		return q < 0.7f ? 0f : (float) Math.pow(q, shine);
 	}
 
+	/** The sides of a block: towards -v, +u, +v, -u. */
+	private static final int UP = 1, RIGHT = 2, LOW = 4, LEFT = 8, ALL = 15, LOOSE = 31; // LOOSE: all of a scale that flies by itself, not a hair of its far sides
+
+	/** Leaves out the sides that face away from the eye (all of them stay when the whole face is seen from behind). */
+	private int seen(Part p, int f, int sides, double u0, double w0, double u1, double w1, double lean) {
+		if (sides == 0 || away[p.id()][f]) {
+			return sides;
+		}
+		double u = eyeU[p.id()][f], v = eyeV[p.id()][f], k = lean * eyeH[p.id()][f]; // a leaning side is seen from further round
+		return sides & ((v < w0 + k ? UP : 0) | (u > u1 - k ? RIGHT : 0) | (v > w1 - k ? LOW : 0) | (u < u0 + k ? LEFT : 0));
+	}
+
+	@Override
+	public boolean side(int part, int f, int side, double at) {
+		double u = eyeU[part][f], v = eyeV[part][f];
+		return away[part][f] || switch (side) {
+			case 0 -> v < at;
+			case 1 -> v > at;
+			case 2 -> u < at;
+			default -> u > at;
+		};
+	}
+
 	/** A block on a face: u0..u1, w0..w1 between a floor and a top height per corner (00, 10, 11, 01), its top inset for a bevel. */
 	private void block(Part p, int f, double u0, double w0, double u1, double w1, double lo, double h0, double h1, double h2, double h3, double bev,
-			boolean sides, float r, float g, float b, float er, float eg, float eb) {
+			boolean solid, int sides, float r, float g, float b, float er, float eg, float eb) {
 		point(p, f, u0 + bev, w0 + bev, h0, 4);
 		point(p, f, u1 - bev, w0 + bev, h1, 5);
 		point(p, f, u1 - bev, w1 - bev, h2, 6);
 		point(p, f, u0 + bev, w1 - bev, h3, 7);
-		quad(4, 5, 6, 7, r, g, b, er, eg, eb);
-		if (!sides) {
-			return;
+		float gain = haloGain;
+		if (solid && gain > 0f && er > .04f && face(4, 5, 6, 7)) { // one glow for the whole block, the sides that are left out included
+			float tall = (float) ((h0 + h1 + h2 + h3) / 4 - lo), all = share(er, area);
+			all += 2 * share(er * .5f, (float) (u1 - u0) * tall / 128f) + 2 * share(er * .5f, (float) (w1 - w0) * tall / 128f);
+			glow(4, 6, all);
+			haloGain = 0f;
 		}
-		point(p, f, u0, w0, lo, 0);
-		point(p, f, u1, w0, lo, 1);
-		point(p, f, u1, w1, lo, 2);
-		point(p, f, u0, w1, lo, 3);
-		float keep = metal;
-		metal *= 0.25f;
-		r *= 0.5f;
-		g *= 0.5f;
-		b *= 0.5f;
-		er *= 0.5f;
-		eg *= 0.5f;
-		eb *= 0.5f;
-		quad(0, 1, 5, 4, r, g, b, er, eg, eb);
-		quad(1, 2, 6, 5, r, g, b, er, eg, eb);
-		quad(2, 3, 7, 6, r, g, b, er, eg, eb);
-		quad(3, 0, 4, 7, r, g, b, er, eg, eb);
-		metal = keep;
+		quad(4, 5, 6, 7, r, g, b, er, eg, eb);
+		sides = solid ? seen(p, f, sides, u0, w0, u1, w1, bev > 0 && sides != LOOSE ? bev / Math.max(.02, h0 - lo) : 0) : 0;
+		if (sides != 0) {
+			point(p, f, u0, w0, lo, 0);
+			point(p, f, u1, w0, lo, 1);
+			point(p, f, u1, w1, lo, 2);
+			point(p, f, u0, w1, lo, 3);
+			float keep = metal;
+			metal *= 0.25f;
+			r *= 0.5f;
+			g *= 0.5f;
+			b *= 0.5f;
+			er *= 0.5f;
+			eg *= 0.5f;
+			eb *= 0.5f;
+			if ((sides & UP) != 0) {
+				quad(0, 1, 5, 4, r, g, b, er, eg, eb);
+			}
+			if ((sides & RIGHT) != 0) {
+				quad(1, 2, 6, 5, r, g, b, er, eg, eb);
+			}
+			if ((sides & LOW) != 0) {
+				quad(2, 3, 7, 6, r, g, b, er, eg, eb);
+			}
+			if ((sides & LEFT) != 0) {
+				quad(3, 0, 4, 7, r, g, b, er, eg, eb);
+			}
+			metal = keep;
+		}
+		haloGain = gain;
 	}
 
 	// ---------------------------------------------------------------- the stages
@@ -284,65 +354,37 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		return px(skin, x + i, p.texV(face, true) + Mth.clamp((int) v, 0, p.fh(face) - 1)) >>> 24 > 25 ? p.outer() : 0;
 	}
 
-	void draw(VertexConsumer white) {
-		out = white;
-		hots = 0;
+	/** The whole clip but the chest unit. */
+	void draw() {
 		haloGain = 1f;
+		for (byte[][][] faces : still) {
+			for (byte[][] rows : faces) {
+				for (byte[] row : rows) {
+					java.util.Arrays.fill(row, (byte) 0);
+				}
+			}
+		}
 		NanoUndersuit.lines(t, down, far, this);
-		undersuit();
+		laid.clear();
+		NanoUndersuit.draw(t, down, far, -1, this);
+		laidMesh();
 		if (down) {
 			breaking();
 		} else {
 			plates();
 		}
+		stillPlates();
 		haloGain = 0f;
-	}
-
-	boolean hot() {
-		return hots > 0;
-	}
-
-	/** The glow of the last {@link #draw}, facing the camera: a round light added in front of each hot piece, fading out to nothing. */
-	void halos(VertexConsumer add) {
-		for (int n = 0; n < hots; n++) {
-			float x = halo[n * 4], y = halo[n * 4 + 1], z = halo[n * 4 + 2], a = halo[n * 4 + 3];
-			float flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
-			float rx = -z * flat * HALO, rz = x * flat * HALO; // to the side
-			float ux = -x * y * flat * len * HALO, uy = len / flat * HALO, uz = -z * y * flat * len * HALO; // up the screen
-			for (int i = 0; i < 9; i++) {
-				float c = Mth.cos(i * Mth.PI / 4), d = Mth.sin(i * Mth.PI / 4);
-				X[i] = rx * c + ux * d;
-				Y[i] = uy * d;
-				Z[i] = rz * c + uz * d;
-			}
-			int mid = (int) (a * 255f) << 24 | 0xFF2A20, half = (int) (a * 0.36f * 255f) << 24 | 0xFF2A20, none = 0xFF2A20;
-			for (int i = 0; i < 8; i += 2) {
-				add.addVertex(x, y, z).setColor(mid);
-				for (int k = i; k < i + 3; k++) {
-					add.addVertex(x + X[k] * .42f, y + Y[k] * .42f, z + Z[k] * .42f).setColor(half);
-				}
-			}
-			for (int i = 0; i < 8; i++) {
-				add.addVertex(x + X[i] * .42f, y + Y[i] * .42f, z + Z[i] * .42f).setColor(half);
-				add.addVertex(x + X[i], y + Y[i], z + Z[i]).setColor(none);
-				add.addVertex(x + X[i + 1], y + Y[i + 1], z + Z[i + 1]).setColor(none);
-				add.addVertex(x + X[i + 1] * .42f, y + Y[i + 1] * .42f, z + Z[i + 1] * .42f).setColor(half);
-			}
-		}
-	}
-
-	/** The under-armour, an undersuit of mesh, ribs, panels and actuators: {@link NanoUndersuit} says what lies where. */
-	private void undersuit() {
-		for (Part p : parts) {
-			if (on[p.id()]) {
-				NanoUndersuit.draw(t, down, far, p.id(), this);
+		for (Cell c : NanoRig.CELLS) {
+			if (!bare(c, t, down)) {
+				out.covered[c.id >> 6] |= 1L << c.id;
 			}
 		}
 	}
 
 	@Override
 	public boolean away(int part, int face) {
-		return !on[part] || away[part][face];
+		return away[part][face];
 	}
 
 	@Override
@@ -359,7 +401,174 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		point(p, f, u2, v2, h2, 2);
 		point(p, f, u3, v3, h3, 3);
 		float pale = Math.min(1f, er * 1.6f) * .2f; // a hot piece keeps a little of its grey
+		turned = eyeH[part][f] < 1.2;
 		quad(0, 1, 2, 3, r, g, b, er + r * pale, er * .06f + g * pale, er * .04f + b * pale);
+		turned = false;
+	}
+
+	// ---------------------------------------------------------------- what lies still
+
+	@Override
+	public boolean laid(Cell c) {
+		laid.set(c.id);
+		return true;
+	}
+
+	/** The mesh that has set: rows of scales as one piece each, the weave out of the picture. Where the metal catches the light, scale by scale. */
+	private void laidMesh() {
+		shine = 18;
+		for (Part p : parts) {
+			for (int f = 0; f < 6; f++) {
+				int[][] at = NanoRig.AT[p.id()][f];
+				for (int j = 0; j < at[0].length; j++) {
+					double v0 = j / 2.0, v1 = v0 + .5, h0 = NanoUndersuit.fit(p.id(), f, v0), h1 = NanoUndersuit.fit(p.id(), f, v1);
+					for (int i = 0; i < at.length; i++) {
+						if (!laid.get(at[i][j])) {
+							continue;
+						}
+						int n = i + 1;
+						while (n < at.length && n - i < (near ? 4 : 8) && laid.get(at[n][j])) {
+							n++;
+						}
+						row(p, f, i, n, v0, v1, h0, h1, j, at);
+						i = n - 1;
+					}
+				}
+			}
+		}
+		untextured();
+	}
+
+	private void row(Part p, int f, int i0, int i1, double v0, double v1, double h0, double h1, int j, int[][] at) {
+		metal = .03f;
+		point(p, f, i0 / 2.0, v0, h0, 0);
+		point(p, f, i1 / 2.0, v0, h0, 1);
+		point(p, f, i1 / 2.0, v1, h1, 2);
+		point(p, f, i0 / 2.0, v1, h1, 3);
+		if (!face(0, 1, 2, 3)) {
+			return;
+		}
+		if (shimmer() > .004f) { // this adds light to dark and light scales alike, which a picture cannot
+			if (i1 - i0 > 4) {
+				int half = (i0 + i1) / 2;
+				row(p, f, i0, half, v0, v1, h0, h1, j, at);
+				row(p, f, half, i1, v0, v1, h0, h1, j, at);
+				return;
+			}
+			for (int i = i0; i < i1; i++) {
+				float s = NanoUndersuit.MESH * NanoUndersuit.weave(NanoRig.CELLS.get(at[i][j]));
+				quad(p.id(), f, i / 2.0, v0, h0, (i + 1) / 2.0, v0, h0, (i + 1) / 2.0, v1, h1, i / 2.0, v1, h1, s * .96f, s, s * 1.12f, 0, .03f);
+			}
+			return;
+		}
+		float s = NanoUndersuit.MESH * LIFT * NanoBody.WEAVE, u = p.texU(f, false) * 2, v = p.texV(f, false) * 2 + j;
+		metal = 0f;
+		tu0 = (u + i0) / 256f;
+		tu1 = (u + i1) / 256f;
+		tv0 = tv1 = (v + .5f) / 128f;
+		quad(0, 1, 2, 3, s * .96f, s, s * 1.12f, 0, 0, 0);
+		untextured();
+	}
+
+	/** The plates that are home: the largest rectangles there are, out of the picture; the outer layer's sides only at its edges. */
+	private void stillPlates() {
+		metal = 0f;
+		haloGain = 0f;
+		int most = near ? 2 : 99; // from inside, pieces too near the eye are left out one by one
+		for (Part p : parts) {
+			for (int f = 0; f < 6; f++) {
+				byte[][] g = still[p.id()][f];
+				if (away[p.id()][f]) {
+					continue;
+				}
+				int w = g.length, h = g[0].length;
+				edges(p, f, g, w, h);
+				for (int j = 0; j < h; j++) {
+					for (int i = 0; i < w; i++) {
+						byte k = g[i][j];
+						if (k != 1 && k != 2) {
+							continue;
+						}
+						int a = i + 1, b = j + 1;
+						while (a < w && a - i < most && g[a][j] == k) {
+							a++;
+						}
+						grow: while (b < h && b - j < most) {
+							for (int x = i; x < a; x++) {
+								if (g[x][b] != k) {
+									break grow;
+								}
+							}
+							b++;
+						}
+						for (int x = i; x < a; x++) {
+							for (int y = j; y < b; y++) {
+								g[x][y] = 0;
+							}
+						}
+						double top = k == 2 ? p.outer() : .05;
+						point(p, f, i, j, top, 0);
+						point(p, f, a, j, top, 1);
+						point(p, f, a, b, top, 2);
+						point(p, f, i, b, top, 3);
+						texels(p, f, i, j, a, b);
+						quad(0, 1, 2, 3, 1f, 1f, 1f, 0, 0, 0);
+					}
+				}
+			}
+		}
+		untextured();
+	}
+
+	private void texels(Part p, int f, float u0, float v0, float u1, float v1) {
+		int u = 128 + p.texU(f, false), v = p.texV(f, false);
+		tu0 = (u + u0) / 256f;
+		tu1 = (u + u1) / 256f;
+		tv0 = (v + v0) / 128f;
+		tv1 = (v + v1) / 128f;
+	}
+
+	/** The outer layer's sides, down to the body, where it ends. */
+	private void edges(Part p, int f, byte[][] g, int w, int h) {
+		double top = p.outer();
+		for (int side = 0; side < 4; side++) {
+			boolean row = side < 2;
+			int d = side % 2 == 0 ? -1 : 1;
+			for (int a = 0; a < (row ? h : w); a++) {
+				int line = a + (d > 0 ? 1 : 0);
+				if (!side(p.id(), f, side, line)) {
+					continue;
+				}
+				for (int b = 0; b < (row ? w : h); b++) {
+					int n = b;
+					while (n < (row ? w : h) && (row ? g[n][a] : g[a][n]) == 2 && outer(g, row ? n : a + d, row ? a + d : n) == false) {
+						n++;
+					}
+					if (n == b) {
+						continue;
+					}
+					if (row) {
+						point(p, f, b, line, 0, 0);
+						point(p, f, n, line, 0, 1);
+						point(p, f, n, line, top, 2);
+						point(p, f, b, line, top, 3);
+						texels(p, f, b, a + .5f, n, a + .5f);
+					} else {
+						point(p, f, line, b, top, 0);
+						point(p, f, line, b, 0, 1);
+						point(p, f, line, n, 0, 2);
+						point(p, f, line, n, top, 3);
+						texels(p, f, a + .5f, b, a + .5f, n);
+					}
+					quad(0, 1, 2, 3, .5f, .5f, .5f, 0, 0, 0);
+					b = n;
+				}
+			}
+		}
+	}
+
+	private static boolean outer(byte[][] g, int i, int j) {
+		return i >= 0 && j >= 0 && i < g.length && j < g[0].length && (g[i][j] == 2 || g[i][j] == 3);
 	}
 
 	/** The suit's own plates, each growing from one edge, the growing edge glowing and standing highest, then pressed home. */
@@ -367,7 +576,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		shine = 22;
 		for (Plate p : NanoRig.PLATES) {
 			double g = NanoRig.grown(p, t);
-			if (g <= 0 || !on[p.part()]) {
+			if (g <= 0) {
 				continue;
 			}
 			Part q = parts[p.part()];
@@ -394,14 +603,19 @@ final class NanoPainter implements NanoUndersuit.Sink {
 						continue;
 					}
 					int o = texel(q, f, i, j, true);
-					boolean ou = o >>> 24 > 128;
+					boolean ou = o >>> 24 > 128, lamp = lamp(q, f, i, j, ou);
+					if (still) {
+						this.still[p.part()][f][i][j] = (byte) (ou ? lamp ? 3 : 2 : lamp ? 0 : 1);
+						if (!lamp) {
+							continue;
+						}
+					}
 					int c = ou ? o : texel(q, f, i, j, false);
 					double fin = ou ? q.outer() : .05;
 					double h0 = fin + NanoRig.lift(p, t, p.along(u0, w0)), h1 = fin + NanoRig.lift(p, t, p.along(u1, w0));
 					double h2 = fin + NanoRig.lift(p, t, p.along(u1, w1)), h3 = fin + NanoRig.lift(p, t, p.along(u0, w1));
 					double lo = still ? 0 : Math.max(-.02, Math.min(Math.min(h0, h1), Math.min(h2, h3)) - .34 - (ou ? .2 : 0));
 					float r = lin(c >> 16), gg = lin(c >> 8), b = lin(c), er = 0, eg = 0, eb = 0;
-					boolean lamp = lamp(q, f, i, j, ou);
 					if (lamp) {
 						r *= .13f;
 						gg *= .08f;
@@ -423,7 +637,8 @@ final class NanoPainter implements NanoUndersuit.Sink {
 					}
 					metal = lamp ? 0 : .12f * (float) (1 - set);
 					haloGain = SUIT_HALO * (lamp ? 1 - worn() : 1f); // the worn suit has no such light
-					block(q, f, cu + (u0 - cu) * m, cv + (w0 - cv) * m, cu + (u1 - cu) * m, cv + (w1 - cv) * m, lo, h0, h1, h2, h3, 0, !still || ou, r, gg, b, er, eg, eb);
+					block(q, f, cu + (u0 - cu) * m, cv + (w0 - cv) * m, cu + (u1 - cu) * m, cv + (w1 - cv) * m, lo, h0, h1, h2, h3, 0, !still || ou,
+							sides(q, p, g, i, j, ou, u0 > i, u1 < i + 1, w0 > j, w1 < j + 1), r, gg, b, er, eg, eb);
 				}
 			}
 			if (seam > .02 && g >= p.len() * .999 && !far) { // the joints glow while the plate seats
@@ -449,15 +664,49 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		}
 	}
 
+	/** The sides of a plate's texel that do not stand against the next texel of the same plate. */
+	private int sides(Part q, Plate p, double g, int i, int j, boolean ou, boolean cutLeft, boolean cutRight, boolean cutUp, boolean cutLow) {
+		return (cutUp || !joined(q, p, g, i, j - 1, ou) ? UP : 0) | (cutRight || !joined(q, p, g, i + 1, j, ou) ? RIGHT : 0)
+				| (cutLow || !joined(q, p, g, i, j + 1, ou) ? LOW : 0) | (cutLeft || !joined(q, p, g, i - 1, j, ou) ? LEFT : 0);
+	}
+
+	private boolean joined(Part q, Plate p, double g, int i, int j, boolean ou) {
+		if (i < p.u0() || j < p.v0() || i >= p.u1() || j >= p.v1() || texel(q, p.f(), i, j, true) >>> 24 > 128 != ou) {
+			return false;
+		}
+		int in = switch (p.dir()) {
+			case 0 -> i - p.u0();
+			case 1 -> p.u1() - 1 - i;
+			case 2 -> j - p.v0();
+			default -> p.v1() - 1 - j;
+		};
+		return g - in >= 1e-3; // the growing edge has reached it
+	}
+
 	/** Suit-down: the plates break into scales, face first and from the ends of the body inwards, and the scales run home along the strands. */
 	private void breaking() {
 		shine = 22;
+		for (Part p : parts) { // texels that have not stirred yet lie still, whole
+			for (int f = 0; f < 6; f++) {
+				int[][] at = NanoRig.AT[p.id()][f];
+				for (int i = 0; i < p.fw(f); i++) {
+					for (int j = 0; j < p.fh(f); j++) {
+						if (rests(at[i * 2][j * 2]) && rests(at[i * 2 + 1][j * 2]) && rests(at[i * 2][j * 2 + 1]) && rests(at[i * 2 + 1][j * 2 + 1])) {
+							boolean ou = texel(p, f, i, j, true) >>> 24 > 128, lamp = lamp(p, f, i, j, ou);
+							still[p.id()][f][i][j] = (byte) (ou ? lamp ? 3 : 2 : lamp ? 4 : 1);
+						}
+					}
+				}
+			}
+		}
 		for (Cell c : NanoRig.CELLS) {
-			if (!on[c.part] || far && ((c.iu | c.iv) & 1) != 0) {
+			byte lies = still[c.part][c.f][c.iu >> 1][c.iv >> 1];
+			if (lies == 1 || lies == 2 || (far || lies != 0) && ((c.iu | c.iv) & 1) != 0) {
 				continue;
 			}
+			boolean whole = far || lies != 0; // the texel in one piece
 			Part p = parts[c.part];
-			double tb = NanoRig.breakTime(c), q = far ? .5 : .25, cu = far ? c.u + .25 : c.u, cv = far ? c.v + .25 : c.v;
+			double tb = NanoRig.breakTime(c), q = whole ? .5 : .25, cu = whole ? c.u + .25 : c.u, cv = whole ? c.v + .25 : c.v;
 			double run = 0, total = c.s + c.d;
 			if (t >= tb) {
 				run = NanoRig.run(c, t);
@@ -488,7 +737,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 				pre *= pre;
 				metal = .045f * (float) pre;
 				double h = fin + .10 * pre;
-				block(p, c.f, cu - q, cv - q, cu + q, cv + q, 0, h, h, h, h, .05 * pre, ou || pre > 0, r, g, b, er, eg, eb);
+				block(p, c.f, cu - q, cv - q, cu + q, cv + q, 0, h, h, h, h, .05 * pre, ou || pre > 0, ALL, r, g, b, er, eg, eb);
 				continue;
 			}
 			// first over the scales to the strand, then down the strand
@@ -518,9 +767,9 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			if (onLine) {
 				Step s = NanoRig.STEPS.get(at.step), n = s;
 				double goal = s.s - left;
-				for (int guard = 0; s.s > goal && s.next >= 0 && guard < 900; guard++) {
-					n = s;
-					s = NanoRig.STEPS.get(s.next);
+				if (s.s > goal && s.next >= 0) {
+					n = NanoRig.STEPS.get(NanoRig.before(at.step, goal));
+					s = n.next >= 0 ? NanoRig.STEPS.get(n.next) : n;
 				}
 				double k = n == s ? 0 : NanoRig.cl((n.s - goal) / Math.max(1e-6, n.s - s.s));
 				u = s.u;
@@ -540,7 +789,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 				u -= dirV * off;
 				w += dirU * off;
 			}
-			if (!on[part] || away[part][f] || f == NanoRig.D && part == NanoRig.HEAD) {
+			if (away[part][f] || f == NanoRig.D && part == NanoRig.HEAD) {
 				continue;
 			}
 			Part to = parts[part];
@@ -548,19 +797,20 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			double base = to.outer() + (.05 + .10 * NanoRig.hash(c.id, 3, 1, 9)) * lift * (onLine ? 1 : .8), h = base + .08;
 			float k = (float) lift, gy = LIFT * .8f * (GREY0 + (GREY1 - GREY0) * (float) c.n);
 			metal = .14f;
-			block(to, f, u - size, w - size, u + size, w + size, Math.max(0, base - .08), h, h, h, h, .05, true, r * (1 - k) + k * gy * .95f, g * (1 - k) + k * gy,
+			block(to, f, u - size, w - size, u + size, w + size, Math.max(0, base - .08), h, h, h, h, .05, true, LOOSE, r * (1 - k) + k * gy * .95f, g * (1 - k) + k * gy,
 					b * (1 - k) + k * gy * 1.12f, 0, 0, 0);
 		}
 	}
 
+	/** Suit-down: does this scale still lie as it did in the finished suit? */
+	private boolean rests(int cell) {
+		return t <= NanoRig.breakTime(NanoRig.CELLS.get(cell)) - .16;
+	}
+
 	// ---------------------------------------------------------------- the chest unit
 
-	/** How far the unit's light is up: for the soft glow in front of it. */
-	float unitLight;
-
 	/** The unit on the breastbone, {@code clear} px further out (over a chestplate). {@code idle}: no clip, it only waits. */
-	void unit(VertexConsumer white, double clear, boolean idle) {
-		out = white;
+	void unit(double clear, boolean idle) {
 		double open, lit, sink;
 		if (idle) {
 			open = 0;
@@ -577,7 +827,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			open = 1 - shut;
 			lit = 1 - .78 * NanoRig.sm((t - NanoRig.D_SHUT - .1) / .35) + .9 * Math.exp(-Math.pow((t - NanoRig.D_SHUT - .02) / .06, 2));
 		}
-		unitLight = sink >= 1 ? 0f : (float) (lit * (1 - sink));
+		out.unitLight = sink >= 1 ? 0f : (float) (lit * (1 - sink));
 		if (sink >= 1) {
 			return;
 		}
@@ -608,21 +858,6 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		slab(oct(0, y + .55, .26, .26, .11), bs + .9 - dn, bs + 1.09 - dn * 1.15, .04, .2f, .1f, .1f, 1.3f * l, .42f * l, .32f * l);
 		slab(new double[][] { { -.34, y - 1.02 }, { .34, y - 1.02 }, { .22, y - 1.52 }, { -.22, y - 1.52 } }, bs + .7 - dn * .9, bs + .93 - dn * 1.05, .05, .10f, .01f, .01f,
 				.95f * l, .05f * l, .04f * l);
-	}
-
-	/** The soft light in front of the unit's reactor: one additive square of a round glow texture. */
-	void unitGlow(VertexConsumer soft, double clear) {
-		float k = Math.min(1f, unitLight * .55f);
-		double s = 1.5 + unitLight * .9;
-		Part b = parts[NanoRig.BODY];
-		local(b, s, 20.95 + s, -3.4 - clear, 0);
-		local(b, -s, 20.95 + s, -3.4 - clear, 1);
-		local(b, -s, 20.95 - s, -3.4 - clear, 2);
-		local(b, s, 20.95 - s, -3.4 - clear, 3);
-		int argb = (int) (k * 170) << 24 | 0xFF3020;
-		for (int i = 0; i < 4; i++) {
-			soft.addVertex(X[i], Y[i], Z[i], argb, i == 1 || i == 2 ? 1f : 0f, i > 1 ? 1f : 0f, overlay, 0xF000F0, 0f, 1f, 0f);
-		}
 	}
 
 	private static double[][] oct(double cx, double cy, double rx, double ry, double cut) {

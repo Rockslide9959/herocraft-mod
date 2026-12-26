@@ -56,6 +56,7 @@ public final class ShangChi {
 		RingConstructs.clearSessionState();
 		com.projecthero.mod.shangchi.temple.MasterTrial.clearSessionState();
 		com.projecthero.mod.shangchi.temple.TempleMaster.clearSessionState();
+		com.projecthero.mod.shangchi.temple.MasterArena.clearSessionState();
 	}
 
 	static void forget(UUID id) {
@@ -260,7 +261,9 @@ public final class ShangChi {
 			return false;
 		}
 		clearTransient(p);
+		int first = RingColour.of(p) == RingColour.ORANGE ? RingColour.COLOURS[p.getRandom().nextInt(RingColour.COLOURS.length)] : RingColour.of(p); // (one he picked before stays)
 		edit(p, s -> {
+			s.ringColour = first;
 			s.rings = true;
 			s.readyAt.clear();
 		});

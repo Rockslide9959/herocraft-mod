@@ -1,9 +1,7 @@
 package com.projecthero.mod.client.shangchi;
 
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
-import com.projecthero.mod.shangchi.RingConstructs;
 import com.projecthero.mod.shangchi.ShangAnim;
 import com.projecthero.mod.shangchi.ShangTable;
 import com.projecthero.mod.shangchi.rings.Ring;
@@ -66,8 +64,11 @@ final class RingShapes {
 
 	/** Ring {@code idx} of {@code sh}; {@code age} ticks since the shape began (this client's clock). */
 	static void place(Player p, RingFlight.Track tr, RingShape sh, int idx, double age, float partial, Place out) {
+		if (RingLoops.place(p, tr, sh, idx, age, partial, out)) {
+			return;
+		}
 		int n = Math.max(1, sh.n());
-		Vec3 feet = p.getPosition(partial), look = p.getViewVector(partial);
+		Vec3 feet = p.getPosition(partial);
 		Vec3 flat = Vec3.directionFromRotation(0, p.getViewYRot(partial)), side = RingPaths.side(flat);
 		double time = age;
 		switch (sh.kind()) {
@@ -89,14 +90,6 @@ final class RingShapes {
 			case RingShape.CHARGE -> {
 				orbit(p, idx, n, age, 0, partial, out);
 			}
-			case RingShape.SHIELD -> {
-				Vec3 eye = feet.add(0, p.getEyeHeight() - 0.42, 0);
-				Vec3 mid = eye.add(look.scale(1.25));
-				Vec3 s = RingPaths.side(look), u = s.cross(look);
-				boolean core = idx < 3;
-				double a = core ? idx * Math.PI * 2 / 3 - time * 0.55 : (idx - 3) * Math.PI * 2 / Math.max(1, n - 3) + time * 0.4, r = core ? 0.26 : 0.72;
-				out.at(mid.add(s.scale(Math.cos(a) * r)).add(u.scale(Math.sin(a) * r)), look, core ? 0.26f : 0.34f).spin(time * 0.5);
-			}
 			case RingShape.STILTS -> {
 				boolean right = idx % 2 == 0;
 				int k = idx / 2; // 0 = the one on the ground
@@ -113,49 +106,10 @@ final class RingShapes {
 				out.at(feet.add(flat.scale(z)).add(side.scale(x)).add(0, -0.07 + bob, 0), new Vec3(Math.sin(time * 0.07 + idx) * 0.05, 1, Math.cos(time * 0.06 + idx * 2) * 0.05).normalize(),
 						0.40f).spin(time * (idx % 2 == 0 ? 0.06 : -0.06));
 			}
-			case RingShape.CAGE -> {
-				double close = Mth.clamp((age - 3) / 5, 0, 1);
-				float r = (float) (sh.val() * Mth.lerp(close * close * (3 - 2 * close), 1.9, 1.0));
-				double turn = time * 0.05;
-				if (idx < 5) { // hoops standing up, all through the poles
-					double a = idx * Math.PI / 5 + turn;
-					out.at(sh.a(), new Vec3(Math.cos(a), 0, Math.sin(a)), r);
-				} else { // and lying round it
-					double lat = (idx - 7) * 0.42;
-					out.at(sh.a().add(0, Math.sin(lat) * r, 0), UP, (float) (Math.cos(lat) * r) + 0.02f).spin(-turn * 2);
-				}
-				out.half = 0.055f;
-			}
-			case RingShape.GIANT -> {
-				Vec3 mid = tr.moving(sh, partial), dir = sh.b(), axle = RingPaths.side(dir);
-				double grow = Mth.clamp(age / 8, 0, 1);
-				float r = (float) (RingConstructs.GIANT_RADIUS * (0.3 + 0.7 * grow) * (1 - Math.abs(idx - 4.5) * 0.012));
-				out.at(mid.add(axle.scale((idx - 4.5) * 0.115)), axle, r - 0.1f).spin(-tr.rolled / RingConstructs.GIANT_RADIUS);
-				out.half = 0.058f;
-			}
-			case RingShape.SAW -> {
-				Vec3 mid = tr.moving(sh, partial);
-				Vec3 d = sh.b(), up = new Vec3(0.12, 1, 0.08).add(d.scale(-0.25)).normalize();
-				Quaternionf q = RingMesh.along(up).rotateY((float) (time * 1.15));
-				boolean core = idx >= 7;
-				double a = core ? 0 : idx * Math.PI * 2 / 7, r = core ? 0 : 0.72;
-				Vector3f o = q.transform(new Vector3f((float) (Math.cos(a) * r), core ? 0 : (idx % 2) * 0.03f, (float) (Math.sin(a) * r)));
-				out.pos = mid.add(o.x, o.y, o.z);
-				out.rot.set(q);
-				out.r = core ? 0.24f + (idx - 7) * 0.2f : 0.40f;
-				out.half = 0.04f;
-			}
-			case RingShape.DRAGON -> {
-				double start = sh.val();
-				if (age < start) { // they circle up round him, then gather in front of his hands
-					double k = age / start, a = idx * Math.PI * 2 / n + time * 0.38, r = Mth.lerp(k, 1.5, 0.75);
-					Vec3 mid = feet.add(0, 0.3 + 3.4 * Math.min(1, k * 1.25), 0).add(sh.b().scale(Math.max(0, k - 0.6) * 3));
-					out.at(mid.add(Math.cos(a) * r, Math.sin(a) * 0.35, Math.sin(a) * r), new Vec3(-Math.sin(a), 0.2, Math.cos(a)).normalize(), 0.3f).wobble(time * 0.6, 0.3);
-				} else {
-					double s = 1.4 + idx * 1.25;
-					Vec3 at = DragonBody.point(sh, age - start, s, partial), d = DragonBody.point(sh, age - start, s - 0.2, partial).subtract(at);
-					out.at(at, d.lengthSqr() < 1.0e-8 ? sh.b() : d.normalize(), DragonBody.girth(s) + 0.12f).spin(time * 0.25 * (idx % 2 == 0 ? 1 : -1));
-				}
+			case RingShape.DRAGON -> { // they circle up round him, then gather in front of his hands (and then: RingLoops)
+				double k = age / sh.val(), a = idx * Math.PI * 2 / n + time * 0.38, r = Mth.lerp(k, 1.5, 0.75);
+				Vec3 mid = feet.add(0, 0.3 + 3.4 * Math.min(1, k * 1.25), 0).add(sh.b().scale(Math.max(0, k - 0.6) * 3));
+				out.at(mid.add(Math.cos(a) * r, Math.sin(a) * 0.35, Math.sin(a) * r), new Vec3(-Math.sin(a), 0.2, Math.cos(a)).normalize(), 0.3f).wobble(time * 0.6, 0.3);
 			}
 			default -> out.at(feet.add(0, 1, 0), UP, FLY);
 		}

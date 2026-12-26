@@ -47,7 +47,7 @@ public final class RingFlight {
 		/** When this phase begins (this client's clock; later than now = it still waits). */
 		double since;
 		double dur;
-		boolean fromArm, ghost;
+		boolean fromArm, ghost, /** in the middle of an energy ring, racing */ racing;
 		// where the phase began
 		Vec3 p0 = Vec3.ZERO, v0 = Vec3.ZERO;
 		final Quaternionf q0 = new Quaternionf();
@@ -168,6 +168,7 @@ public final class RingFlight {
 
 	static void clear() {
 		TRACKS.clear();
+		RingLoops.clear();
 		RingSparks.clear();
 	}
 
@@ -293,6 +294,7 @@ public final class RingFlight {
 			float slot = SLOT[i % RingsState.PER_ARM];
 			boolean wasArm = v.onArm;
 			v.alpha = 1;
+			v.racing &= v.phase == OUT;
 			switch (v.phase) {
 				case OUT -> out(p, t, v, i, right, slot, now, partial, warm);
 				case RETURN -> home(p, t, v, i, right, slot, now, partial, warm);
@@ -315,7 +317,8 @@ public final class RingFlight {
 	private static void motion(View v, double now) {
 		if (v.last != null && now - v.lastTime > 1.0e-4) {
 			Vec3 vel = v.at.pos.subtract(v.last).scale(1 / Math.max(0.02, now - v.lastTime));
-			v.v0 = vel.lengthSqr() > 16 ? vel.normalize().scale(4) : vel;
+			double most = v.racing ? 0.7 : 4; // (out of a racing circle it just leaves, it isn't flung away)
+			v.v0 = vel.lengthSqr() > most * most ? vel.normalize().scale(most) : vel;
 		} else if (v.last == null) {
 			v.v0 = Vec3.ZERO;
 		}
@@ -372,13 +375,21 @@ public final class RingFlight {
 			}
 			RingShapes.place(p, t, sh, v.state.idx(), t.shapeAge(sh), partial, v.at);
 		} else {
-			RingShapes.alone(v.state, i, age, v.at);
+			RingShape hung = v.state.mode() != Ring.PLACED ? null : t.shape(RingShape.BRIDGE) != null ? t.shape(RingShape.BRIDGE)
+					: t.shape(RingShape.LADDER) != null ? t.shape(RingShape.LADDER) : t.shape(RingShape.LAUNCHER);
+			if (hung != null) {
+				RingLoops.place(p, t, hung, RingLoops.hung(t, i), t.shapeAge(hung), partial, v.at);
+				sh = hung;
+			} else {
+				RingShapes.alone(v.state, i, age, v.at);
+			}
 		}
 		Vec3 from = v.fromArm ? t.onArm(p, right, OFF_HAND, partial) : v.p0;
 		double dist = from.distanceTo(v.at.pos);
 		boolean chain = sh != null && (RingShape.chain(sh.kind()) || sh.kind() == RingShape.WHIP);
 		double blend = chain ? 2.0 : v.state.mode() == Ring.SHOT ? 3.0 : Mth.clamp(3 + dist * 0.45, 3.5, 11);
 		double k = fly / blend;
+		v.racing = k >= 1 && sh != null && RingLoops.of(p, t, sh, t.shapeAge(sh), partial) != null;
 		if (k < 1) {
 			double w = k * k * (3 - 2 * k);
 			if (v.fromArm && !chain) {

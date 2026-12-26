@@ -6,9 +6,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.shangchi.RingColour;
 import com.projecthero.mod.shangchi.ShangAnim;
 import com.projecthero.mod.shangchi.ShangTable;
+import com.projecthero.mod.shangchi.rings.EnergyRing;
 import com.projecthero.mod.shangchi.rings.RingPaths;
 import com.projecthero.mod.shangchi.rings.RingShape;
 import com.projecthero.mod.shangchi.rings.RingsState;
+import com.projecthero.mod.shangchi.temple.MasterArena;
 import com.projecthero.mod.shangchi.temple.TempleMaster;
 
 import net.minecraft.client.Minecraft;
@@ -26,7 +28,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Shang-Chi: what the Temple Master does with his ten rings and with his court ({@link TempleMaster}), drawn in the world: every ring
- * that is not on his arm flies after the place it should be in, so it always gets there by flying. Lanes, marks, the slabs, the storm, the ball.
+ * that is not on his arm flies after the place it should be in, so it always gets there by flying. No metal ring of his is wider than
+ * {@link EnergyRing#METAL}: the wheels, what carries the earth and the storm are small rings racing round a {@link RingBand}.
  */
 final class MasterCourt {
 	private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -48,13 +51,35 @@ final class MasterCourt {
 		Vec3 at, axis = UP;
 		float r = 0.2f;
 		boolean arm, hard;
+		/** Racing in an energy ring: its middle, axis and radius (to get into it from afar). */
+		Vec3 round, about;
+		double wide;
 
 		void to(Vec3 p, Vec3 ax, double size) {
 			at = p;
 			axis = ax.lengthSqr() < 1.0e-6 ? UP : ax.normalize();
-			r = (float) size;
+			r = (float) Math.min(EnergyRing.METAL, size);
 			arm = false;
 			hard = false;
+			round = null;
+		}
+
+		/** Ring {@code i} of {@code n} in the energy ring round {@code c}, begun {@code t} ticks ago. */
+		void race(Vec3 c, Vec3 ax, double radius, int i, int n, double t) {
+			Vec3[] plane = EnergyRing.plane(ax);
+			double a = RingBand.angle(i, n, t, 1, 0);
+			to(EnergyRing.at(c, plane, radius, a), EnergyRing.at(Vec3.ZERO, plane, 1, a + Math.PI / 2), radius < 1.5 ? 0.24 : radius < 6 ? 0.34 : EnergyRing.METAL);
+			hard = true;
+			round = c;
+			about = ax.normalize();
+			wide = radius;
+		}
+
+		/** The nearest place of its circle to {@code p}. */
+		Vec3 join(Vec3 p) {
+			Vec3 d = p.subtract(round);
+			d = d.subtract(about.scale(d.dot(about)));
+			return d.lengthSqr() < 1.0e-6 ? at : round.add(d.normalize().scale(wide));
 		}
 	}
 
@@ -112,7 +137,7 @@ final class MasterCourt {
 	static RingFire.Brush render(PoseStack pose, MultiBufferSource buffers, RingFire.Brush g, float partial) {
 		ClientLevel level = Minecraft.getInstance().level;
 		for (TempleMaster m : TempleMaster.courts()) {
-			if (level == null || m.level() != level || !m.ringed() || m.middle().distanceToSqr(g.eye()) > 90 * 90) {
+			if (level == null || m.level() != level || !m.ringed() || m.middle().distanceToSqr(g.eye()) > 110 * 110) {
 				continue;
 			}
 			// (where a thing is between two ticks: as with an entity, from the tick before to this one)
@@ -125,7 +150,7 @@ final class MasterCourt {
 					out[i] = ring(m, k, i, pose, buffers, g);
 				}
 			}
-			slabs(m, now, pose, buffers, g);
+			stone(m, now, pose, buffers, g);
 			CompoundTag d = m.court().getCompound("Dragon");
 			double flies = d.isEmpty() ? -1 : now - d.getInt("T");
 			if (flies >= 22 && flies < 22 + ShangTable.DRAGON_FLY + 5) {
@@ -139,8 +164,8 @@ final class MasterCourt {
 			}
 			omens(m, now, g);
 			switch (m.phase()) {
-				case 2 -> pit(m, now, g);
-				case 3 -> storm(m, now, g);
+				case 4 -> earth(m, now, g);
+				case 5 -> storm(m, now, g);
 				default -> {
 				}
 			}
@@ -200,36 +225,26 @@ final class MasterCourt {
 		}
 		if (m.anim() == ShangAnim.PALM_HOLD) { // round the ball
 			Vec3 c = ballAt(m, partial);
-			double a = i * 2.399 + (i % 2 == 0 ? 1 : -1) * now * 0.42, r = m.phase() == 4 ? 1.15 : 0.7;
+			double a = i * 2.399 + (i % 2 == 0 ? 1 : -1) * now * 0.42, r = m.isNoGravity() ? 1.15 : 0.7;
 			Vec3 axis = new Vec3(Math.sin(i * 2.1), 0.75, Math.cos(i * 1.7)).normalize(), x = RingPaths.side(axis), y = x.cross(axis);
-			o.to(c.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)), y.scale(Math.cos(a)).subtract(x.scale(Math.sin(a))), m.phase() == 4 ? 0.3 : 0.2);
+			o.to(c.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)), y.scale(Math.cos(a)).subtract(x.scale(Math.sin(a))), m.isNoGravity() ? 0.3 : 0.2);
 			return;
 		}
-		if (m.phase() == 2 && i >= 4 && t > 0) { // under a slab each
-			Vec3 s = m.slab(i - 4, now);
-			o.to(s.add(0, -1.28 + 0.05 * Math.sin(now * 0.1 + i), 0), new Vec3(0.06 * Math.sin(now * 0.07 + i), 1, 0.06 * Math.cos(now * 0.06 + i)), 1.25);
-			return;
-		}
-		if (m.phase() == 3 && i < 8 && t > 0) { // the storm
-			double wide = m.storm(now), a = i * Math.PI / 4 + now * 0.085;
-			Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-			o.to(mid.add(out.scale(wide)).add(0, 1.45 + 0.35 * Math.sin(now * 0.11 + i * 2), 0), new Vec3(-out.z, 0.12, out.x), 1.2);
-			return;
-		}
-		if (m.phase() == 1 && i >= 8) {
+		if (m.phase() == 3 && i >= 6) { // two in each wheel
 			var lanes = m.court().getList("Lanes", Tag.TAG_COMPOUND);
 			int n = 0;
 			for (int q = lanes.size() - 1; q >= 0; q--) {
 				CompoundTag l = lanes.getCompound(q);
-				double in = now - l.getInt("T") - TempleMaster.LANE_WARN;
-				if (in < TempleMaster.LANE_ROLL && n++ == i - 8) {
-					Vec3 way = TempleMaster.way(l);
-					double go = Mth.clamp(in / TempleMaster.LANE_ROLL, 0, 1) * TempleMaster.LANE;
-					o.to(TempleMaster.at(l).add(way.scale(go)).add(0, TempleMaster.WHEEL_R, 0), RingPaths.side(way), TempleMaster.WHEEL_R);
-					o.hard = in > 0;
+				double in = now - l.getInt("T");
+				if (in < TempleMaster.LANE_WARN + TempleMaster.LANE_ROLL && n++ == (i - 6) / 2) {
+					o.race(wheel(l, in), RingPaths.side(TempleMaster.way(l)), TempleMaster.WHEEL_R, i % 2, 2, in - 8);
 					return;
 				}
 			}
+		}
+		if (m.phase() == 5 && i < 8 && t > 0) { // the storm
+			o.race(mid.add(0, 1.6, 0), UP, m.storm(now), i, 8, t);
+			return;
 		}
 		if (whipping(m) && i < 5) {
 			double a = m.anim() == ShangAnim.WHIP ? age + TempleMaster.WHIP_WARN : age, f = 1 - i / 4.0 * 0.9;
@@ -238,7 +253,7 @@ final class MasterCourt {
 			o.hard = a > 9;
 			return;
 		}
-		if (m.anim() == ShangAnim.SHIELD && (m.phase() != 3 || i >= 8) && (m.phase() != 2 || i < 4)) { // the ring shield before him
+		if (m.anim() == ShangAnim.SHIELD && (m.phase() != 5 || i >= 8)) { // the ring shield before him
 			Vec3 look = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial)), s = RingPaths.side(look);
 			double a = i * 2.4 + (i % 2 == 0 ? 0.4 : -0.5) * now, r = i < 3 ? 0.25 : 0.68;
 			o.to(m.getPosition(partial).add(0, 1.15, 0).add(look.scale(1.0)).add(s.scale(Math.cos(a) * r)).add(0, Math.sin(a) * r, 0), look, i < 3 ? 0.26 : 0.36);
@@ -252,8 +267,40 @@ final class MasterCourt {
 			o.hard = true;
 			return;
 		}
+		if (m.phase() == 2 && t > 0) { // a pillar is lifted, or made to fall
+			int n = 0;
+			for (String list : new String[] { "Falls", "Rises" }) {
+				for (Tag q : m.court().getList(list, Tag.TAG_COMPOUND)) {
+					CompoundTag l = (CompoundTag) q;
+					double in = now - l.getInt("T");
+					boolean falls = list.equals("Falls");
+					if (in >= 0 && in < (falls ? TempleMaster.TOPPLE_WARN : 2 * l.getFloat("V")) && n++ == i) {
+						o.race(TempleMaster.at(l).add(0, falls ? l.getFloat("V") * 0.7 : in / 2, 0), UP, PILLAR_RING, 0, 1, in);
+						return;
+					}
+				}
+			}
+		}
+		if (m.phase() == 4 && t > 0) { // four carry the middle, one each of the others
+			int piece = i < 4 ? 0 : i - 3;
+			if (piece < MasterArena.COUNT && (m.alive() >> piece & 1) != 0) {
+				o.race(belt(mid, piece), UP, MasterArena.radius(piece) + 0.7, piece == 0 ? i : 0, MasterArena.carriers(piece), t + piece * 5);
+				return;
+			}
+		}
 		o.to(hand(m, right, partial), UP, 0.16);
 		o.arm = true;
+	}
+
+	private static final double PILLAR_RING = 2.5;
+
+	/** The energy ring that carries piece {@code i} is round its waist. */
+	private static Vec3 belt(Vec3 mid, int i) {
+		return MasterArena.piece(mid, i).add(0, -1.9, 0);
+	}
+
+	private static Vec3 wheel(CompoundTag l, double in) {
+		return TempleMaster.at(l).add(TempleMaster.way(l).scale(Mth.clamp((in - TempleMaster.LANE_WARN) / TempleMaster.LANE_ROLL, 0, 1) * TempleMaster.LANE)).add(0, TempleMaster.WHEEL_R, 0);
 	}
 
 	/** Which ring he is shooting, or -1. */
@@ -262,7 +309,7 @@ final class MasterCourt {
 		if (!r && !l || age(m) < 2 || age(m) >= 2 + TempleMaster.SHOT_FLY + TempleMaster.SHOT_BACK) {
 			return -1;
 		}
-		return m.phase() == 3 ? r ? 8 : 9 : m.phase() == 2 ? r ? 0 : 1 : r ? 0 : 5;
+		return m.phase() == 5 ? r ? 8 : 9 : r ? 0 : 5;
 	}
 
 	private static void move(TempleMaster m, double now, float partial) {
@@ -297,8 +344,16 @@ final class MasterCourt {
 			if (clock < k.left[i]) {
 				continue;
 			}
+			if (o.round != null) {
+				Vec3 in = o.join(k.at[i]);
+				if (k.at[i].distanceTo(in) > 0.7) { // on its way there
+					o.at = in;
+					o.hard = false;
+				}
+			}
+			boolean racing = o.round != null && o.hard;
 			double far = k.at[i].distanceTo(o.at), f = 1 - Math.exp(-dt * (o.hard ? 0.9 : 0.3)), step = Math.min(far, Math.max(far * f, dt * 0.35));
-			if (o.hard && far < 1.2) {
+			if (racing || o.hard && far < 1.2) {
 				step = far;
 			}
 			Vec3 to = far < 1.0e-4 ? o.at : k.at[i].add(o.at.subtract(k.at[i]).scale(step / far));
@@ -315,7 +370,7 @@ final class MasterCourt {
 			}
 			if (beat != was) {
 				System.arraycopy(k.trail[i], 0, k.trail[i], 1, TRAIL - 1);
-				k.trail[i][0] = k.at[i];
+				k.trail[i][0] = racing ? null : k.at[i]; // (their trail is the band)
 			}
 		}
 	}
@@ -324,7 +379,7 @@ final class MasterCourt {
 		Vec3 at = k.at[i];
 		float r = k.r[i], heat = ShangClock.now() < k.left[i] ? 0.25f : 1, time = (float) ShangClock.now();
 		RingShapes.Place p = new RingShapes.Place();
-		p.at(at, k.axis[i], r).spin(time * (m.phase() == 1 && i >= 8 && r > 0.8f ? 0.55 : 0.16) + i);
+		p.at(at, k.axis[i], r).spin(time * 0.16 + i);
 		pose.pushPose();
 		pose.translate(at.x - g.eye().x, at.y - g.eye().y, at.z - g.eye().z);
 		pose.mulPose(p.rot);
@@ -410,6 +465,79 @@ final class MasterCourt {
 				}
 			}
 		}
+		for (Tag q : m.court().getList("Lanes", Tag.TAG_COMPOUND)) { // the wheels themselves
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T"), left = TempleMaster.LANE_WARN + TempleMaster.LANE_ROLL - in;
+			if (in > 8 && left > 0) {
+				Vec3 c = wheel(t, in), side = RingPaths.side(TempleMaster.way(t));
+				float shut = EnergyRing.closed(in - 8, left * 2);
+				RingBand.draw(g, ink, c, side, TempleMaster.WHEEL_R, 0.16, 2, in - 8, 1, 0, shut, 1);
+				RingBand.draw(g, ink, c, side, TempleMaster.WHEEL_R * 0.72, 0.07, 2, in - 8, -1, 1, shut, 0.5f);
+			}
+		}
+		for (Tag q : m.court().getList("Falls", Tag.TAG_COMPOUND)) { // where a pillar will lie
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T"), all = TempleMaster.TOPPLE_WARN + TempleMaster.TOPPLE_FALL;
+			if (in < 0 || in > all) {
+				continue;
+			}
+			Vec3 way = new Vec3(t.getFloat("U"), 0, t.getFloat("W")), a = TempleMaster.at(t).add(0, 0.05, 0), b = a.add(way.scale(t.getFloat("V") * Mth.clamp(in / 8, 0, 1))), side = way.cross(UP).scale(1.55);
+			float on = (float) Mth.clamp(in / 5, 0, 1), k = (float) (in / all);
+			flat(g, a, b, 1.55f, ink.at(0.35f, on * (0.14f + 0.3f * k)), ink.at(0.35f, on * (0.14f + 0.3f * k)));
+			flat(g, a, a.add(b.subtract(a).scale(k)), 1.55f, ink.at(0.6f, 0.22f * on), ink.at(0.6f, 0.22f * on));
+			for (int e = -1; e <= 1; e += 2) {
+				flat(g, a.add(side.scale(e)), b.add(side.scale(e)), 0.06f, ink.at(0.8f, 0.9f * on), ink.at(0.8f, 0.9f * on));
+			}
+			flat(g, b.add(side), b.subtract(side), 0.06f, ink.at(0.8f, 0.9f * on), ink.at(0.8f, 0.9f * on));
+			if (in < TempleMaster.TOPPLE_WARN) {
+				RingBand.draw(g, ink, a.add(0, t.getFloat("V") * 0.7, 0), UP, PILLAR_RING, 0.22, 1, in, 1, 0, EnergyRing.closed(in, TempleMaster.TOPPLE_WARN - in), 1);
+			}
+		}
+		for (Tag q : m.court().getList("Rises", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T"), all = 2 * t.getFloat("V") + 8;
+			if (in >= 0 && in < all) {
+				RingBand.draw(g, ink, TempleMaster.at(t).add(0, Math.min(in / 2, t.getFloat("V")), 0), UP, PILLAR_RING, 0.22, 1, in, 1, 0, EnergyRing.closed(in, all - in), 1);
+			}
+		}
+		for (Tag q : m.court().getList("Rocks", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T"), all = TempleMaster.ROCK_LIFT + TempleMaster.ROCK_FLY;
+			if (in >= 0 && in < all) {
+				Vec3 c = TempleMaster.at(t).add(TempleMaster.way(t)).add(0, 0.05, 0);
+				hoop(g, c, 2.6, 0.05f, 0.75f, 0.9f);
+				hoop(g, c, 2.6 * (1 - in / all), 0.09f, 0.95f, 0.9f);
+				RingFire.disc(g, c, new Vector3f(1, 0, 0), new Vector3f(0, 0, 1), 2.6f, ink.at(0.4f, 0.12f + 0.3f * (float) (in / all)), ink.at(0.3f, 0.1f));
+				RingBand.draw(g, ink, TempleMaster.rock(t, in), new Vec3(0.25, 1, 0.1), 1.75, 0.13, 1, in, 1, t.getInt("T"), EnergyRing.closed(in + 3), 0.95f);
+			}
+		}
+		for (Tag q : m.court().getList("Waves", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T"), left = TempleMaster.WAVE_TICKS - in;
+			if (in > 0.5 && left > 0) {
+				RingBand.draw(g, ink, TempleMaster.at(t).add(0, 0.28, 0), UP, in * TempleMaster.WAVE_SPEED, 0.26, 3, in + 9, 1, 0, 1, (float) Math.min(1, left / 6));
+				hoop(g, TempleMaster.at(t).add(0, 0.05, 0), in * TempleMaster.WAVE_SPEED, 0.12f, 0.6f, (float) Math.min(1, left / 6) * 0.6f);
+			}
+		}
+		for (Tag q : m.court().getList("Smash", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T"), k = in / TempleMaster.SMASH_WARN, r = t.getFloat("V");
+			if (in < 0 || k >= 1) {
+				continue;
+			}
+			Vec3 c = TempleMaster.at(t).add(0, 0.06, 0);
+			hoop(g, c, r * k, 0.14f, 0.95f, 0.9f);
+			for (int j = 0; j < 9; j++) { // cracks of light running outwards
+				double a = j * Math.PI * 2 / 9 + RingFire.hash(j, t.getInt("T")) * 0.5;
+				Vec3 way = new Vec3(Math.cos(a), 0, Math.sin(a)), side = way.cross(UP), last = c;
+				for (int e = 1; e <= 6; e++) {
+					double d = r * e / 6 * Math.min(1, k * 1.5);
+					Vec3 p = c.add(way.scale(d)).add(side.scale((RingFire.hash(j * 7 + e, 3) - 0.5) * 1.5));
+					flat(g, last, p, 0.08f + 0.05f * (float) k, ink.at(0.85f, 0.9f), ink.at(0.85f, 0.9f));
+					last = p;
+				}
+			}
+		}
 		for (Tag q : m.court().getList("Marks", Tag.TAG_COMPOUND)) {
 			CompoundTag t = (CompoundTag) q;
 			double in = now - t.getInt("T"), k = in / TempleMaster.MARK_WARN;
@@ -430,47 +558,96 @@ final class MasterCourt {
 
 	// ---------------------------------------------------------------- the phases
 
-	private static final BlockState EDGE = Blocks.POLISHED_ANDESITE.defaultBlockState(), CORE = Blocks.RED_NETHER_BRICKS.defaultBlockState(), UNDER = Blocks.COBBLESTONE.defaultBlockState();
+	private static final BlockState BRICK = Blocks.STONE_BRICKS.defaultBlockState(), MOSS = Blocks.MOSSY_STONE_BRICKS.defaultBlockState(), CORE = Blocks.RED_NETHER_BRICKS.defaultBlockState(),
+			GRASS = Blocks.GRASS_BLOCK.defaultBlockState(), DIRT = Blocks.DIRT.defaultBlockState(), ROCK = Blocks.STONE.defaultBlockState();
 
-	private static void block(PoseStack pose, MultiBufferSource buffers, RingFire.Brush g, Vec3 at, BlockState s, int light) {
-		pose.pushPose();
-		pose.translate(at.x - g.eye().x, at.y - g.eye().y, at.z - g.eye().z);
-		Minecraft.getInstance().getBlockRenderer().renderSingleBlock(s, pose, buffers, light, OverlayTexture.NO_OVERLAY);
-		pose.popPose();
-	}
-
-	private static void pit(TempleMaster m, double now, RingFire.Brush g) {
-		double t = m.since(now) - 10;
-		if (t < 0) {
-			return;
-		}
-		float on = (float) Mth.clamp((t - 24) / 20, 0, 1);
-		Vec3 mid = m.middle();
-		RingInk ink = ink();
-		for (int i = 0; i < 7; i++) { // lightning down there
-			int beat = Mth.floor(now / 9 + i * 0.37);
-			double a = i * Math.PI * 2 / 7 + RingFire.hash(beat, i) * 0.9, b = a + 0.5 + RingFire.hash(beat, i + 9) * 0.7;
-			Vec3 p = mid.add(Math.cos(a) * 4.8, -2.75, Math.sin(a) * 4.8), q = mid.add(Math.cos(b) * 8.8, -2.75, Math.sin(b) * 8.8);
-			float fade = (float) Math.sin(Math.PI * ((now / 9 + i * 0.37) % 1));
-			RingFire.bond(g, ink, f -> p.lerp(q, f), 10, 5, 0.12f, i * 13 + beat, on * fade);
-			RingFire.disc(g, p.lerp(q, 0.5), new Vector3f(1, 0, 0), new Vector3f(0, 0, 1), 2.2f, ink.at(0.45f, 0.4f * on * fade), ink.at(0.3f, 0));
-		}
-	}
-
-	private static void slabs(TempleMaster m, double now, PoseStack pose, MultiBufferSource buffers, RingFire.Brush g) {
-		if (m.phase() != 2 || m.since(now) < 10) {
-			return;
-		}
-		for (int i = 0; i < TempleMaster.SLABS; i++) {
-			Vec3 s = m.slab(i, now);
-			int light = LevelRenderer.getLightColor(m.level(), BlockPos.containing(s.x, s.y + 0.5, s.z));
-			for (int x = -1; x <= 1; x++) {
-				for (int z = -1; z <= 1; z++) {
-					block(pose, buffers, g, s.add(x - 0.5, -0.998, z - 0.5), x == 0 && z == 0 ? CORE : EDGE, light);
+	/** What he has torn out: pillars that lean and fall, stones in the air. */
+	private static void stone(TempleMaster m, double now, PoseStack pose, MultiBufferSource buffers, RingFire.Brush g) {
+		for (Tag q : m.court().getList("Falls", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T") - TempleMaster.TOPPLE_WARN, k = in / TempleMaster.TOPPLE_FALL;
+			if (in < 0 || k >= 1) {
+				continue;
+			}
+			Vec3 foot = TempleMaster.at(t), way = TempleMaster.way(t);
+			int tall = Math.round(t.getFloat("V")), light = LevelRenderer.getLightColor(m.level(), BlockPos.containing(foot.x, foot.y + 1, foot.z));
+			double wx = way.x, wz = way.z;
+			pose.pushPose();
+			pose.translate(foot.x + wx * 1.5 - g.eye().x, foot.y - g.eye().y, foot.z + wz * 1.5 - g.eye().z);
+			pose.mulPose(new org.joml.Quaternionf().rotateAxis((float) (k * k * Math.PI / 2), (float) wz, 0, (float) -wx)); // over its edge
+			pose.translate(-wx * 1.5, 0, -wz * 1.5);
+			for (int y = 0; y < tall; y++) {
+				for (int x = -1; x <= 1; x++) {
+					for (int z = -1; z <= 1; z++) {
+						if (x == 0 && z == 0 && y > 0 && y < tall - 1) {
+							continue;
+						}
+						pose.pushPose();
+						pose.translate(x - 0.5, y, z - 0.5);
+						Minecraft.getInstance().getBlockRenderer().renderSingleBlock(y == tall - 2 ? CORE : (x * 5 + y * 3 + z * 7 & 3) == 0 ? MOSS : BRICK, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+						pose.popPose();
+					}
 				}
 			}
-			block(pose, buffers, g, s.add(-0.5, -1.7, -0.5), UNDER, light);
+			pose.popPose();
 		}
+		for (Tag q : m.court().getList("Rocks", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T");
+			if (in < 0 || in >= TempleMaster.ROCK_LIFT + TempleMaster.ROCK_FLY) {
+				continue;
+			}
+			Vec3 at = TempleMaster.rock(t, in);
+			boolean earth = t.getInt("I") == 4;
+			int light = LevelRenderer.getLightColor(m.level(), BlockPos.containing(at));
+			float size = (float) Mth.clamp(0.4 + in / 8, 0.4, 1);
+			pose.pushPose();
+			pose.translate(at.x - g.eye().x, at.y - g.eye().y, at.z - g.eye().z);
+			pose.mulPose(new org.joml.Quaternionf().rotateXYZ((float) (in * 0.13), (float) (in * 0.09), (float) (in * 0.05)));
+			pose.scale(size, size, size);
+			for (int c = 0; c < 8; c++) {
+				pose.pushPose();
+				pose.translate((c & 1) - 1, (c >> 1 & 1) - 1, (c >> 2) - 1);
+				Minecraft.getInstance().getBlockRenderer().renderSingleBlock(earth ? (c >> 1 & 1) == 1 ? GRASS : c % 3 == 0 ? DIRT : ROCK : c % 3 == 0 ? MOSS : BRICK, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+				pose.popPose();
+			}
+			pose.popPose();
+		}
+	}
+
+	/** Phase 4: what carries each piece, and the pads between them. */
+	private static void earth(TempleMaster m, double now, RingFire.Brush g) {
+		double t = m.since(now);
+		Vec3 mid = m.middle();
+		RingInk ink = ink();
+		for (int i = 0; i < MasterArena.COUNT; i++) {
+			if ((m.alive() >> i & 1) != 0) {
+				RingBand.draw(g, ink, belt(mid, i), UP, MasterArena.radius(i) + 0.7, 0.3, MasterArena.carriers(i), t + i * 5, 1, 0, EnergyRing.closed(t + i * 5), 0.95f * breaking(m, i, now));
+			}
+		}
+		for (MasterArena.Pad p : MasterArena.pads(mid, m.alive())) {
+			Vec3 c = p.at().add(0, 0.12, 0), way = p.land().subtract(p.at()).multiply(1, 0, 1).normalize(), side = way.cross(UP);
+			RingBand.draw(g, ink, c, UP, 1.0, 0.09, 2, now % 72000, 1, 0, 1, 0.9f);
+			for (int j = 0; j < 3; j++) { // where it throws you
+				double k = (j + now * 0.06) % 3 / 3;
+				Vec3 a = c.add(way.scale(-0.7 + 1.6 * k)).add(0, 0.9 * k, 0);
+				float on = (float) Math.sin(Math.PI * k);
+				flat(g, a.subtract(way.scale(0.3)).add(side.scale(0.4)), a, 0.05f, ink.at(0.8f, 0.7f * on), ink.at(0.95f, 0.95f * on));
+				flat(g, a.subtract(way.scale(0.3)).subtract(side.scale(0.4)), a, 0.05f, ink.at(0.8f, 0.7f * on), ink.at(0.95f, 0.95f * on));
+			}
+		}
+	}
+
+	/** 1, or flickering: piece {@code i} is about to break. */
+	private static float breaking(TempleMaster m, int i, double now) {
+		for (Tag q : m.court().getList("Smash", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double in = now - t.getInt("T");
+			if (t.getInt("I") == i && in >= 0 && in <= TempleMaster.SMASH_WARN + 2) {
+				return (float) (0.55 + 0.45 * Math.sin(in * (0.5 + in * 0.02)));
+			}
+		}
+		return 1;
 	}
 
 	private static void storm(TempleMaster m, double now, RingFire.Brush g) {
@@ -482,6 +659,9 @@ final class MasterCourt {
 		Vec3 mid = m.middle();
 		RingInk ink = ink();
 		double wide = m.storm(now);
+		for (int j = 0; j < 2; j++) {
+			RingBand.draw(g, ink, mid.add(0, 1.6 + j * 1.3, 0), UP, wide, 0.3 - 0.12 * j, 8, t, j == 0 ? 1 : -1, 0, EnergyRing.closed(t), on * (1 - 0.35f * j));
+		}
 		// the wall: bands of lightning from ring to ring, haze between, a bright edge on the ground
 		for (int j = 0; j < 3; j++) {
 			double y = 0.5 + j * 0.95;
@@ -547,7 +727,7 @@ final class MasterCourt {
 
 	private static Vec3 ballAt(TempleMaster m, float partial) {
 		Vec3 look = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial));
-		return m.getPosition(partial).add(look.scale(m.phase() == 4 ? 1.0 : 0.75)).add(0, m.phase() == 4 ? 1.35 : 1.15, 0);
+		return m.getPosition(partial).add(look.scale(m.isNoGravity() ? 1.0 : 0.75)).add(0, m.isNoGravity() ? 1.35 : 1.15, 0);
 	}
 
 	private static RingShape dragon(CompoundTag d) {
@@ -557,7 +737,7 @@ final class MasterCourt {
 	private static void ball(TempleMaster m, double now, RingFire.Brush g, float partial) {
 		if (m.anim() == ShangAnim.PALM_HOLD) {
 			double a = age(m);
-			boolean big = m.phase() == 4 && m.isNoGravity();
+			boolean big = m.isNoGravity();
 			float k = (float) Mth.clamp(a / (big ? TempleMaster.AIMED - TempleMaster.UP : 22), 0, 1);
 			Vec3 c = ballAt(m, partial);
 			RingFire.ball(g, ink(), c, big ? 0.2f + 0.65f * k : 0.12f + 0.2f * k, k, 41);
