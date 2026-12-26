@@ -271,7 +271,7 @@ final class MasterCourt {
 	}
 
 	private static Vec3 whipAt(TempleMaster m, double age, double f, float partial) {
-		Vec3 flat = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial)), side = RingPaths.side(flat), hand = hand(m, true, partial);
+		Vec3 flat = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial)), side = RingPaths.side(flat), hand = along(m, true, 12.5f, partial);
 		double warn = TempleMaster.WHIP_WARN, t = age - warn;
 		if (t < 0) { // it runs out along the ground at his side: this is what is coming
 			double out = Mth.clamp((age - 2) / 9, 0, 1);
