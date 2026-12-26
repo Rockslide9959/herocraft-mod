@@ -1,0 +1,452 @@
+// TEMP-HARNESS (v0.18.11 phase flight): Ghostfreak, Vision, the Silver Surfer and Big Chill fly the same path through solid ground.
+//   node scratchpad/v01811/phase_film.js install ; run/phasefilm.flag = "<absolute out dir>\n" then a line a take: <hero>:<out|eyes>
+//   (heroes ghost,vision,surfer,chill) ; low_graphics_options.js ; runClient ; ... remove ; node scratchpad/v01811/phase_film.js cut <out dir>
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.flight.PhaseFlight;
+import com.projecthero.mod.omnitrix.Omnitrix;
+import com.projecthero.mod.omnitrix.alien.Aliens;
+import com.projecthero.mod.omnitrix.alien.bigchill.BigChillKit;
+import com.projecthero.mod.omnitrix.alien.ghostfreak.GhostfreakKit;
+import com.projecthero.mod.silversurfer.SilverSurfer;
+import com.projecthero.mod.silversurfer.SilverSurferAbilities;
+import com.projecthero.mod.silversurfer.SilverSurferFlight;
+import com.projecthero.mod.vision.Vision;
+import com.projecthero.mod.vision.VisionFlight;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+public final class PhaseFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	private static final int TOP = 20, LONG = 56, SUB = 2;
+	private static final float RATE = 7f;
+	private static boolean created;
+	private static int wait, t, s, stage, stageTick, recN;
+	private static BlockPos base;
+	private static File out, rec;
+	private static long subLast;
+	private static final List<String> TAKES = new ArrayList<>();
+	private static String take, hero;
+	private static boolean eyes;
+	private static float yaw = -90f, pitch, wantPitch;
+	private static volatile Vec3 serverPos;
+	private static volatile boolean phased;
+	private static double worst, oldX, oldY;
+	private static Vec3 last;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("phasefilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			for (int i = 1; i < lines.length; i++) {
+				TAKES.add(lines[i].trim());
+			}
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(PhaseFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[PHASE] watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[PHASE] error " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static Vec3 b(double x, double y, double z) {
+		return new Vec3(base.getX() + x, base.getY() + y, base.getZ() + z);
+	}
+
+	private static void fill(ServerLevel l, int x0, int y0, int z0, int x1, int y1, int z1, Block k) {
+		for (BlockPos p : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) {
+			l.setBlock(p, k.defaultBlockState(), 2);
+		}
+	}
+
+	/** Ground 20 deep, cut open at z 0: from there to z 2 it is unseen but solid blocks (barriers), so he flies INSIDE blocks in plain view. */
+	private static void build(ServerLevel l) {
+		fill(l, -4, 0, -16, LONG, TOP - 11, -1, Blocks.DEEPSLATE);
+		fill(l, -4, TOP - 10, -16, LONG, TOP - 4, -1, Blocks.STONE);
+		fill(l, -4, TOP - 3, -16, LONG, TOP - 2, -1, Blocks.DIRT);
+		fill(l, -4, TOP - 1, -16, LONG, TOP - 1, -1, Blocks.GRASS_BLOCK);
+		fill(l, -4, 0, 0, LONG, TOP - 1, 2, Blocks.BARRIER);
+		java.util.Random r = new java.util.Random(7);
+		Block[] ores = { Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.GOLD_ORE, Blocks.DIAMOND_ORE, Blocks.REDSTONE_ORE, Blocks.ANDESITE, Blocks.GRANITE };
+		for (int i = 0; i < 260; i++) {
+			int x = r.nextInt(LONG), y = 1 + r.nextInt(TOP - 5), z = -1 - r.nextInt(i % 2 == 0 ? 1 : 15);
+			fill(l, x, y, z, x + r.nextInt(2), y + r.nextInt(2), z, ores[r.nextInt(ores.length)]);
+		}
+		// two caves behind the cut, for the view through his eyes
+		for (int[] c : new int[][] { { 16, 10 }, { 34, 5 } }) {
+			fill(l, c[0], c[1], -10, c[0] + 5, c[1] + 4, -4, Blocks.AIR);
+			fill(l, c[0] + 2, c[1] + 4, -7, c[0] + 3, c[1] + 4, -6, Blocks.GLOWSTONE);
+		}
+	}
+
+	private static void key(Minecraft mc, KeyMapping k, boolean down) {
+		KeyMapping.set(k.getDefaultKey(), down);
+	}
+
+	private static void keysUp(Minecraft mc) {
+		key(mc, mc.options.keyUp, false);
+		key(mc, mc.options.keyShift, false);
+		key(mc, mc.options.keyJump, false);
+	}
+
+	private static void ready(ServerPlayer p) {
+		Omnitrix.revoke(p);
+		boolean ok = switch (hero) {
+			case "vision" -> Vision.grant(p);
+			case "surfer" -> SilverSurfer.grant(p);
+			default -> Omnitrix.grant(p, hero.equals("chill"));
+		};
+		System.out.println("[PHASE] " + take + " granted " + ok);
+	}
+
+	private static void change(ServerPlayer p) {
+		if (!hero.equals("ghost") && !hero.equals("chill")) {
+			return;
+		}
+		boolean sel = Omnitrix.select(p, hero.equals("chill") ? BigChillKit.ID : GhostfreakKit.ID);
+		boolean ok = Omnitrix.transform(p);
+		System.out.println("[PHASE] " + take + " select " + sel + " transform " + ok + " selected " + Omnitrix.state(p).selected + " active " + Omnitrix.state(p).active);
+	}
+
+	private static void phase(ServerPlayer p, boolean on) {
+		switch (hero) {
+			case "vision" -> {
+				Vision.clearCooldowns(p);
+				if (Vision.wallPhasing(p) != on) {
+					Vision.toggleIntangible(p);
+				}
+			}
+			case "surfer" -> {
+				if (on) {
+					SilverSurferAbilities.phase(p);
+				} else {
+					SilverSurferAbilities.endPhase(p);
+				}
+			}
+			case "chill" -> {
+				BigChillKit k = (BigChillKit) Aliens.kit(BigChillKit.ID);
+				if (k.phasing(p) != on) {
+					k.phase(p);
+				}
+			}
+			default -> {
+				GhostfreakKit k = (GhostfreakKit) Aliens.kit(GhostfreakKit.ID);
+				if (on) {
+					k.phase(p);
+				} else {
+					k.endPhase(p, true);
+				}
+			}
+		}
+		System.out.println("[PHASE] " + take + " phase " + on + " now " + PhaseFlight.phased(p) + " at " + rel(p.position()) + " in rock " + !p.level().noCollision(p, p.getBoundingBox()));
+	}
+
+	private static void fly(ServerPlayer p) {
+		switch (hero) {
+			case "vision" -> VisionFlight.start(p);
+			case "surfer" -> SilverSurferFlight.start(p);
+			default -> {
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			}
+		}
+	}
+
+	private static String rel(Vec3 v) {
+		return String.format(Locale.ROOT, "%.2f %.2f %.2f", v.x - base.getX(), v.y - base.getY(), v.z - base.getZ());
+	}
+
+	private static void next(int n) {
+		System.out.println("[PHASE] " + take + " stage " + stage + " took " + stageTick + " ticks, at " + (last == null ? "" : rel(last)));
+		stage = n;
+		stageTick = 0;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			wait++;
+			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+				created = true;
+				mc.execute(PhaseFilmHarness::createWorld);
+			}
+			return;
+		}
+		t++;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+			mc.options.renderDistance().set(6);
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.framerateLimit().set(60);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			server(mc, p -> {
+				ServerLevel l = p.serverLevel();
+				l.setDayTime(6000L);
+				l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.SURVIVAL);
+				base = new BlockPos(p.getBlockX(), p.getBlockY(), p.getBlockZ());
+				build(l);
+				p.connection.teleport(base.getX() + 0.5, base.getY() + TOP, base.getZ() + 0.6, -90f, 0f);
+			});
+			return;
+		}
+		if (t < 100 || base == null) {
+			return;
+		}
+		if (take == null) {
+			if (TAKES.isEmpty()) {
+				System.out.println("[PHASE] done");
+				mc.stop();
+				take = "end";
+				return;
+			}
+			take = TAKES.remove(0);
+			hero = take.split(":")[0];
+			eyes = take.endsWith("eyes");
+			s = 0;
+			stage = 0;
+			stageTick = 0;
+			worst = 0;
+			keysUp(mc);
+		}
+		if (take.equals("end")) {
+			return;
+		}
+		s++;
+		stageTick++;
+		var p = mc.player;
+		pitch += Mth.clamp(wantPitch - pitch, -7f, 7f);
+		p.setYRot(yaw);
+		p.yRotO = yaw;
+		p.xRotO = p.getXRot();
+		p.setXRot(pitch);
+		last = p.position();
+		double x = last.x - base.getX(), y = last.y - base.getY() - TOP;
+		server(mc, sp -> {
+			serverPos = sp.position();
+			phased = PhaseFlight.phased(sp);
+		});
+		if (serverPos != null && stage > 1 && stage < 9) {
+			worst = Math.max(worst, serverPos.distanceTo(last));
+		}
+		if (stage > 1 && s % 2 == 0) {
+			System.out.println("[PATH] " + take + " " + s + " stage " + stage + " at " + rel(last) + " fly " + p.getAbilities().flying + " ground " + p.onGround() + " phased " + phased
+					+ " pose " + p.getPose());
+		}
+		switch (stage) {
+			case 0 -> {
+				if (stageTick == 1) {
+					wantPitch = 0f;
+					mc.options.hideGui = !eyes;
+					mc.options.setCameraType(eyes ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+					server(mc, sp -> {
+						sp.server.tickRateManager().setTickRate(20f);
+						ready(sp);
+						// outside: just in front of the cut, still inside solid blocks; eyes: seven blocks inside the real ground
+						sp.connection.teleport(base.getX() + 1.5, base.getY() + TOP, base.getZ() + (eyes ? -6.5 : 0.62), -90f, 0f);
+					});
+				}
+				if (stageTick == 60 || stageTick == 100 && !hero.equals("vision")) {
+					server(mc, PhaseFilmHarness::change);
+				}
+				if (stageTick == 160) {
+					mc.gui.getChat().clearMessages(true);
+					server(mc, sp -> sp.server.tickRateManager().setTickRate(RATE));
+				}
+				if (stageTick == 166) {
+					mc.getToasts().clear();
+					recN = 0;
+					subLast = -1;
+					File r = new File(out, take.replace(':', '_'));
+					r.mkdirs();
+					rec = r;
+					next(1);
+				}
+			}
+			case 1 -> { // standing: his key is Shift + something (Ghostfreak's is not)
+				if (stageTick == 4 && !hero.equals("ghost")) {
+					key(mc, mc.options.keyShift, true);
+				}
+				if (stageTick == 8) {
+					server(mc, sp -> phase(sp, true));
+				}
+				if (stageTick == 14) {
+					System.out.println("[PHASE] " + take + " Shift held since before the phase: still at " + String.format(Locale.ROOT, "%.3f", y));
+					key(mc, mc.options.keyShift, false);
+					server(mc, PhaseFilmHarness::fly);
+				}
+				if (stageTick == 18) {
+					next(2);
+				}
+			}
+			case 2 -> { // straight down
+				key(mc, mc.options.keyShift, true);
+				if (y < -6 || stageTick > 60) {
+					key(mc, mc.options.keyShift, false);
+					next(3);
+				}
+			}
+			case 3 -> { // along
+				key(mc, mc.options.keyUp, true);
+				if (x > 14 || stageTick > 60) {
+					wantPitch = -40f;
+					next(4);
+				}
+			}
+			case 4 -> { // up where he looks
+				if (y > -4 || stageTick > 60) {
+					wantPitch = 42f;
+					key(mc, mc.options.keyShift, true);
+					next(5);
+				}
+			}
+			case 5 -> { // down where he looks
+				if (y < -11 || stageTick > 60) {
+					wantPitch = 0f;
+					key(mc, mc.options.keyShift, false);
+					next(6);
+				}
+			}
+			case 6 -> { // straight up (the look levels out meanwhile)
+				key(mc, mc.options.keyUp, false);
+				key(mc, mc.options.keyJump, true);
+				if (y > -8 || stageTick > 60) {
+					key(mc, mc.options.keyJump, false);
+					key(mc, mc.options.keyUp, true);
+					next(7);
+				}
+			}
+			case 7 -> {
+				if (x > 44 || stageTick > 60) {
+					key(mc, mc.options.keyUp, false);
+					next(8);
+				}
+			}
+			case 8 -> { // stops in the rock, turns solid there
+				if (stageTick == 10) {
+					System.out.println("[PHASE] " + take + " worst distance client to server " + String.format(Locale.ROOT, "%.2f", worst));
+					server(mc, sp -> phase(sp, false));
+					next(9);
+				}
+			}
+			default -> {
+				if (stageTick == 5) {
+					server(mc, sp -> System.out.println("[PHASE] " + take + " came out at " + rel(sp.position()) + " in rock " + !sp.level().noCollision(sp, sp.getBoundingBox()) + " health "
+							+ sp.getHealth() + "/" + sp.getMaxHealth()));
+				}
+				if (stageTick == 24) {
+					rec = null;
+					System.out.println("[PHASE] take " + take + " frames " + recN);
+					take = null;
+				}
+			}
+		}
+	}
+
+	/** The camera: slides along in front of the cut. */
+	public static void aim() {
+		if (base == null || last == null || eyes) {
+			camPos = null;
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 at = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+		double x = Mth.clamp(at.x - base.getX(), 9, 45);
+		camLook = b(x, TOP - 5.2, 0);
+		camPos = b(x, TOP - 4.2, 14.5);
+	}
+
+	public static void frame(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		File r = rec;
+		if (r == null || mc.level == null) {
+			return;
+		}
+		long at = (long) Math.floor((mc.level.getGameTime() + partial) * SUB);
+		if (at <= subLast) {
+			return;
+		}
+		subLast = at;
+		Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings ls = new LevelSettings("PHASEFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules,
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(ls.levelName(), ls, new WorldOptions(5L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

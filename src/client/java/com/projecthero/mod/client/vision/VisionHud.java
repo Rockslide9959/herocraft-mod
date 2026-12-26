@@ -64,7 +64,7 @@ public final class VisionHud {
 
 	/**
 	 * Phasing sight: while his head is inside a wall he is phasing through (the in-wall overlay and culling are lifted by
-	 * {@code VisionPhaseSightMixin} / {@code VisionPhaseCullMixin}), a faint gold glow fades in from the screen edges so he knows
+	 * {@code PhaseFlightSightMixin} / {@code VisionPhaseCullMixin}), a faint gold glow fades in from the screen edges so he knows
 	 * he's inside something. First person only.
 	 */
 	private static void phaseTint(GuiGraphics g, Minecraft mc, LocalPlayer p) {

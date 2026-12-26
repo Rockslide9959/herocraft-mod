@@ -755,7 +755,7 @@ public final class SilverSurferAbilities {
 			n.phaseUntil = 0L;
 			SilverSurfer.save(p, n);
 			cooldown(p, PHASE, SilverSurferConfig.PHASE_COOLDOWN);
-			com.projecthero.mod.hero.power.p04.SuperSpeedHandlers.settleOutsideBlocks(p);
+			com.projecthero.mod.flight.PhaseFlight.settle(p);
 			sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.8f, 0.9f);
 			return;
 		}
