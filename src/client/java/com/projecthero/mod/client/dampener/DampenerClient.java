@@ -235,7 +235,7 @@ public final class DampenerClient {
 								continue;
 							}
 							if (out == null) {
-								out = ctx.consumers().getBuffer(RenderType.lightning());
+								out = ctx.consumers().getBuffer(RenderType.debugQuads());
 							}
 							patch(at, out, axis, a, b, plane, u, u2, v, v2, eye, time);
 						}
@@ -260,7 +260,7 @@ public final class DampenerClient {
 			float near = (float) Mth.clamp(1 - d / SEEN, 0, 1);
 			// slow waves of light running over it
 			float wave = 0.45f + 0.35f * Mth.sin((float) (p[a] * 0.9 + p[b] * 0.6) + time * 0.07f) + 0.2f * Mth.sin((float) (p[b] * 1.7 - p[a] * 0.4) - time * 0.11f);
-			alpha[i] = (int) (95 * near * Math.max(0.12f, wave));
+			alpha[i] = (int) (105 * near * Math.max(0.16f, wave));
 			sum += alpha[i];
 			for (int k = 0; k < 3; k++) {
 				pos[i][k] = (float) p[k];
@@ -270,10 +270,7 @@ public final class DampenerClient {
 			return;
 		}
 		for (int i = 0; i < 4; i++) {
-			out.addVertex(at, pos[i][0], pos[i][1], pos[i][2]).setColor(150, 80, 255, alpha[i]);
-		}
-		for (int i = 3; i >= 0; i--) { // and from the other side
-			out.addVertex(at, pos[i][0], pos[i][1], pos[i][2]).setColor(150, 80, 255, alpha[i]);
+			out.addVertex(at, pos[i][0], pos[i][1], pos[i][2]).setColor(140, 60, 255, alpha[i]);
 		}
 	}
 

@@ -1,6 +1,8 @@
 // v0.18.11: texts, recipes and tags of the Power Dampener and the Power Cuffs. Run from the project root; adds or updates only its own keys.
 const fs=require('fs');const L='src/main/resources/assets/projecthero/lang/en_us.json';
 const T={
+"projecthero.jei.power_dampener":"Put it down, fill it with redstone and switch it on. Nobody inside its reach has powers, whoever placed it included: 50 blocks across for the small one, 100 for the large one. Any weapon breaks it. See Power Dampener & Cuffs in the Guidebook.",
+"projecthero.jei.power_cuffs":"Hold right-click for 2 seconds on a player or criminal below 30% health, stunned or without powers. Lead them with an empty hand. Take a criminal to a City Cop or a Precinct Desk for a reward. The Cuff Key opens them at once.",
 "block.projecthero.power_dampener":"Power Dampener",
 "block.projecthero.power_dampener_large":"Large Power Dampener",
 "block.projecthero.power_dampener.desc":"While it runs, nobody has powers in a %s x %s x %s block area around it. Not even you.",

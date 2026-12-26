@@ -26,4 +26,4 @@ node scratchpad/low_graphics_options.js run/options.txt
 printf '%s\n%s\n' "$(cygpath -m "$(cd "$2" && pwd)")" "$1" > run/dampener.flag
 cd run; C="$(cygpath -w "$W/launch.cfg")"
 "$J/java" -Xmx3g "-Dfabric.dli.config=${C// /@@0020}" -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient "@$W/run.txt" -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 net.fabricmc.devlaunchinjector.Main --username Dampener11 > "$W/log.txt" 2>&1 || echo "exit $?"
-grep -n "HARNESS\|Exception\|ERROR\|Mixin apply" "$W/log.txt" | head -50
+grep -v "data fixer" "$W/log.txt" | grep -n "HARNESS\|Exception\|ERROR\|Mixin apply" | head -60

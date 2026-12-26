@@ -270,7 +270,7 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 			at(s + 150, () -> shot("inside_hud"));
 		});
 		t = clip(t, "3_hulk_walks_in_and_out", 270, 45, () -> {
-			cam(b(11, 3.4, -2), b(0, 1.6, -6), false);
+			cam(new Vec3(9, 2.6, 3.5), new Vec3(0, 1.5, -1), true);
 			server(p -> {
 				machine(p, 0, -31, false, true);
 				put(p, 0, 0, 3, 180f, 0f);
@@ -285,11 +285,12 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 			on(s + 200, p -> Hulk.transform(p, false));
 		});
 		t = clip(t, "4_super_saiyan_floats_down", 170, 35, () -> {
-			cam(b(17, 7, -3), b(0, 6, -8), false);
+			cam(new Vec3(9, 2.4, 3), new Vec3(0, 0.8, -1), true);
 			server(p -> {
 				machine(p, 0, -31, false, true);
 				put(p, 0, 11, 6, 180f, 0f);
 				Saiyan.grant(p);
+				p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true));
 				SaiyanForms.set(p, SaiyanForm.SSJ_FULL);
 				com.projecthero.mod.saiyan.SaiyanFlight.start(p);
 			});
@@ -299,7 +300,7 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 			at(s + 60, () -> System.out.println("[HARNESS] saiyan at " + mc.player.position() + " base " + base));
 		});
 		t = clip(t, "5_iron_man_is_weakened", 190, 45, () -> {
-			cam(b(13, 4.5, -2), b(0, 2.6, -7), false);
+			cam(new Vec3(8.5, 2.4, 3), new Vec3(0, 0.9, -1), true);
 			server(p -> {
 				machine(p, 0, -31, false, true);
 				put(p, 0, 4, 6, 180f, 0f);
