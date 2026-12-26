@@ -257,6 +257,8 @@ public final class HulkbusterBuildRenderer {
 	}
 
 	private static net.minecraft.world.entity.decoration.ArmorStand stand;
+	/** One model pixel, in blocks. */
+	private static final double STAND_PIXEL = 1 / 16.0;
 
 	/** What the pilot wears under the suit, on them: an unseen armour stand of their size in their pose. */
 	private static void innerSuit(AbstractClientPlayer p, ItemStack[] inner, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light,
@@ -271,13 +273,6 @@ public final class HulkbusterBuildRenderer {
 		stand.setYRot(180f);
 		stand.yRotO = stand.yBodyRot = stand.yBodyRotO = stand.yHeadRot = stand.yHeadRotO = 180f;
 		stand.tickCount = p.tickCount;
-		EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
-		for (int i = 0; i < 4; i++) {
-			ItemStack s = headless && i == 0 ? ItemStack.EMPTY : inner[i];
-			if (stand.getItemBySlot(slots[i]) != s) {
-				stand.setItemSlot(slots[i], s);
-			}
-		}
 		stand.setHeadPose(turned(f, 6));
 		stand.setRightArmPose(turned(f, 9));
 		stand.setLeftArmPose(turned(f, 12));
@@ -289,7 +284,14 @@ public final class HulkbusterBuildRenderer {
 		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 		dispatcher.setRenderShadow(false);
 		try {
-			dispatcher.render(stand, 0.0, 0.0, 0.0, 0f, partial, pose, buffers, light);
+			// an armour stand's head sits a pixel lower than a player's and its legs a pixel higher: each on its own, put right
+			for (int pass = headless ? 1 : 0; pass < 3; pass++) {
+				stand.setItemSlot(EquipmentSlot.HEAD, pass == 0 ? inner[0] : ItemStack.EMPTY);
+				stand.setItemSlot(EquipmentSlot.CHEST, pass == 1 ? inner[1] : ItemStack.EMPTY);
+				stand.setItemSlot(EquipmentSlot.LEGS, pass == 2 ? inner[2] : ItemStack.EMPTY);
+				stand.setItemSlot(EquipmentSlot.FEET, pass == 2 ? inner[3] : ItemStack.EMPTY);
+				dispatcher.render(stand, 0.0, pass == 0 ? STAND_PIXEL : pass == 2 ? -STAND_PIXEL : 0.0, 0.0, 0f, partial, pose, buffers, light);
+			}
 		} finally {
 			dispatcher.setRenderShadow(true);
 			pose.popPose();

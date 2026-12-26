@@ -20531,6 +20531,7 @@
   "projecthero.jei.ironman_hulkbuster_2": "Mk XV Hulkbuster V2: 3.75 blocks tall, built round you piece by piece. Repulsor Blast 24, hold R for 26 + 26, Shift+R a 10-shot Barrage (14 each), G Piledriver (four blows of 12, then 26), Shift+G Wrecking Ball (16, 16, then 28), Z Arm Rocket 28, Shift+Z a vented Unibeam (22 every 0.5 s), X Freight Train 24, Shift+X Fault Line 30, C Broadside. Wheel: Jackhammer Arm, Containment Cage, Veronica Drop and seven more weapons.",
   "projecthero.jei.ironman_hulkbuster_2.sentry": "Hold H: Sentry Mode. It is the wall: enemies within 12 blocks go for it instead of you, and it takes half damage. Quick Shift+V: Veronica brings a new part for a destroyed one. Tap H with no suit on to call it from anywhere in this dimension.",
   "message.projecthero.ironman.hulkbuster_2.no_room": "Not enough room here: the Hulkbuster V2 needs a space 4 blocks high",
+  "message.projecthero.ironman.hulkbuster_2.online": "%s online.",
   "message.projecthero.ironman.hulkbuster_2.no_target": "No enemy in reach",
   "message.projecthero.ironman.era3_sneak.no_ground": "No ground there",
   "message.projecthero.ironman.era3_sneak.no_enemies": "No enemies near",

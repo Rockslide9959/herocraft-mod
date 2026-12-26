@@ -2358,6 +2358,9 @@ public class IronManSentryEntity extends Entity {
 		stepLastPos = owner.position();
 		stepStill = 0;
 		setPhase(PHASE_STEP_IN);
+		if (outer() && !hulkbuster()) { // v0.18.11: into the Hulkbuster V2 with the inner suit's helmet shut, no bare head in it
+			owner.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		}
 		getEntityData().set(BUSY, true);
 		setStepper(owner, STEP_APPROACH);
 		STEPPING.add(owner.getUUID());
