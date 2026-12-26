@@ -11,6 +11,7 @@ import java.util.Comparator;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.ability.era1.EraThreeLegion;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
@@ -164,6 +165,26 @@ public class IronManFarOrderGameTests implements FabricGameTest {
 				far.left(t.suit());
 				far.end();
 				t.end();
+			});
+		});
+	}
+
+	/** The Legion Command: a suit that was told to hold, left behind, then told to regroup. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
+	public void aSquadSuitLeftBehindRegroups(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity s = park(h, p);
+		EraThreeTestKit.wear(p, EraThree.LEGION);
+		Far far = Far.of(h, 1120, 1600);
+		far.put(s);
+		h.runAfterDelay(20, () -> {
+			far.there(s);
+			s.setCommand(new EraThreeLegion.Command(EraThreeLegion.Kind.REGROUP, p.getUUID(), null, null, 0, 0L, null));
+			h.succeedWhen(() -> {
+				far.left(s);
+				far.end();
+				s.discard();
+				leave(h, p);
 			});
 		});
 	}

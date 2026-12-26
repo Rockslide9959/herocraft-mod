@@ -4198,6 +4198,9 @@ public class IronManSentryEntity extends Entity {
 		}
 		command = c;
 		linked = false;
+		if (c != null || returning) {
+			wake(); // told to hold and left behind, then told to regroup
+		}
 		target = null;
 		stuckTicks = 0;
 	}
