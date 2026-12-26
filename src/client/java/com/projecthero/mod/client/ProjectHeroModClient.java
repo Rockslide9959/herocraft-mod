@@ -1516,6 +1516,14 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			maxSteelTransformWasDown = down;
 			return;
 		}
+		// v0.18.11 (user: "change the colour of your rings in an N menu for the power"): Shang-Chi's N
+		if (client.player != null && com.projecthero.mod.client.shangchi.RingColourScreen.ownsN(client.player) && !mutationSelected(client)) {
+			if (down && !maxSteelTransformWasDown && client.screen == null) {
+				client.setScreen(new com.projecthero.mod.client.shangchi.RingColourScreen());
+			}
+			maxSteelTransformWasDown = down;
+			return;
+		}
 		if (handleUtilityEdge(client, down, maxSteelTransformWasDown, 8)) {
 			maxSteelTransformWasDown = down;
 			return;

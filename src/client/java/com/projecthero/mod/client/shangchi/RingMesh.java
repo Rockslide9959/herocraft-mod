@@ -18,11 +18,13 @@ import net.minecraft.util.Mth;
 
 /**
  * v0.18.11 Shang-Chi: one of the Ten Rings, as a real band: a slightly rounded face with the engraving, bevelled gold edges and an inside.
- * Its hole runs along local Y. On an arm it is squared off to fit a blocky forearm and rounds out as it leaves ({@code square}). Cold it is
- * blue-teal metal; {@code heat} turns the metal dark bronze and lights the engraving like embers.
+ * Its hole runs along local Y. On an arm it is squared off to fit a blocky forearm and rounds out as it leaves ({@code square}). Dark metal,
+ * the engraving always in the colour he picked ({@link RingInk}); {@code heat} makes that same colour glow, with many small bright points
+ * along the rims.
  */
 public final class RingMesh {
-	private static final ResourceLocation REST = tex("ring_rest"), HOT = tex("ring_hot"), GLOW = tex("ring_glow");
+	private static final ResourceLocation METAL = tex("ring_metal"), INK = tex("ring_ink"), GLOW = tex("ring_glow"), POINTS = tex("ring_points");
+	private static final int ALL = 0, FACE = 1;
 	/** The profile from the bottom edge round the face to the top and back down the inside: how far out (0..1 of the thickness), height (-1..1), texture row (of 32). */
 	private static final float[][] PROFILE = { { 0f, -0.90f, 23.9f }, { 0.55f, -1f, 20f }, { 1f, -0.80f, 0f }, { 1.14f, 0f, 10f }, { 1f, 0.80f, 20f }, { 0.55f, 1f, 20f },
 			{ 0f, 0.90f, 23.9f } };
@@ -42,27 +44,27 @@ public final class RingMesh {
 	 * @param turn   the band turned on itself (the engraving runs round)
 	 * @param seed   which ring (its engraving starts elsewhere, its embers flicker by themselves)
 	 */
-	public static void draw(PoseStack.Pose at, MultiBufferSource buffers, int light, float rx, float rz, float thick, float half, float square, float heat, int seed,
-			float time, float turn, boolean far) {
+	public static void draw(PoseStack.Pose at, MultiBufferSource buffers, int light, RingInk ink, float rx, float rz, float thick, float half, float square, float heat,
+			int seed, float time, float turn, boolean far) {
 		int seg = far ? 14 : 32;
 		heat = Mth.clamp(heat, 0f, 1f);
 		if (heat > 0f) {
 			int block = Math.max(LightTexture.block(light), Math.round(9 * heat));
 			light = LightTexture.pack(block, LightTexture.sky(light));
 		}
-		if (heat < 0.985f) {
-			pass(at, buffers.getBuffer(RenderType.entityCutoutNoCull(RingTexture.ensure(REST))), light, rx, rz, thick, half, square, seg, 0xFFFFFFFF, 0f, seed, time, turn);
-		}
+		pass(at, buffers.getBuffer(RenderType.entityCutoutNoCull(RingTexture.ensure(METAL))), light, rx, rz, thick, half, square, seg, 0xFF000000 | ink.tint(0.12f + 0.3f * heat), ALL, null, 0f, seed, time,
+				turn);
+		pass(at, buffers.getBuffer(RenderType.entityTranslucent(RingTexture.ensure(INK))), light, rx, rz, thick, half, square, seg, 0xFF000000 | ink.rgb, FACE, null, 0f, seed, time, turn);
 		if (heat > 0.015f) {
-			int a = heat >= 0.985f ? 255 : Math.round(255 * heat);
-			pass(at, buffers.getBuffer(heat >= 0.985f ? RenderType.entityCutoutNoCull(RingTexture.ensure(HOT)) : RenderType.entityTranslucent(RingTexture.ensure(HOT))), light, rx, rz, thick, half, square, seg,
-					a << 24 | 0xFFFFFF, 0f, seed, time, turn);
-			pass(at, buffers.getBuffer(RenderType.eyes(RingTexture.ensure(GLOW))), LightTexture.FULL_BRIGHT, rx, rz, thick, half, square, seg, 0xFFFFFFFF, heat, seed, time, turn);
+			pass(at, buffers.getBuffer(RenderType.eyes(RingTexture.ensure(GLOW))), LightTexture.FULL_BRIGHT, rx, rz, thick, half, square, seg, 0, FACE, ink, heat, seed, time, turn);
+			if (!far) {
+				pass(at, buffers.getBuffer(RenderType.eyes(RingTexture.ensure(POINTS))), LightTexture.FULL_BRIGHT, rx, rz, thick, half, square, seg, 1, FACE, ink, heat, seed, time, turn);
+			}
 		}
 	}
 
-	private static void pass(PoseStack.Pose at, VertexConsumer vc, int light, float rx, float rz, float thick, float half, float square, int seg, int colour, float glow,
-			int seed, float time, float turn) {
+	private static void pass(PoseStack.Pose at, VertexConsumer vc, int light, float rx, float rz, float thick, float half, float square, int seg, int colour, int part,
+			RingInk ink, float glow, int seed, float time, float turn) {
 		Matrix4f m = at.pose();
 		float n = 2f + 2.2f * square, e = 2f / n;
 		float[][] ring = new float[seg + 1][4];
@@ -85,10 +87,10 @@ public final class RingMesh {
 			float ua = u0 + (float) i / seg, ub = u0 + (float) (i + 1) / seg;
 			int ca = colour, cb = colour;
 			if (glow > 0f) {
-				ca = ember(glow, seed, i, time);
-				cb = ember(glow, seed, (i + 1) % seg, time);
+				ca = colour == 0 ? ember(ink, glow, seed, i, time) : point(ink, glow, seed, i, time);
+				cb = colour == 0 ? ember(ink, glow, seed, (i + 1) % seg, time) : point(ink, glow, seed, (i + 1) % seg, time);
 			}
-			for (int f = 0; f <= faces; f++) {
+			for (int f = part == FACE ? 2 : 0; f <= (part == FACE ? 3 : faces); f++) {
 				float[] p = PROFILE[f], q = f == faces ? PROFILE[0] : PROFILE[f + 1];
 				float vp = p[2], vq = q[2];
 				if (f == faces) { // the inside
@@ -114,11 +116,16 @@ public final class RingMesh {
 		}
 	}
 
-	/** The embers in the engraving breathe and flicker along the band. */
-	private static int ember(float glow, int seed, int i, float time) {
+	/** The light in the engraving breathes and flickers along the band. */
+	private static int ember(RingInk ink, float glow, int seed, int i, float time) {
 		float k = 0.72f + 0.2f * Mth.sin(time * 0.35f + i * 0.9f + seed * 2.1f) + 0.13f * Mth.sin(time * 1.13f - i * 1.7f + seed);
-		int v = Math.round(255 * Mth.clamp(k * glow, 0f, 1f));
-		return 0xFF000000 | v << 16 | v << 8 | v;
+		return ink.glow(0.42f + 0.16f * k, k * glow);
+	}
+
+	/** The bright points along the rims twinkle, each stretch by itself. */
+	private static int point(RingInk ink, float glow, int seed, int i, float time) {
+		float k = RingFire.noise(time * (ink.cool ? 0.75 : 0.3) + i * 5.3, seed * 31 + i);
+		return ink.glow(0.85f, (0.45f + 0.75f * k * k) * glow * glow);
 	}
 
 	private static void v(VertexConsumer vc, Matrix4f m, PoseStack.Pose at, float[] R, float rx, float rz, float thick, float half, float[] p, float u, float row, int colour,

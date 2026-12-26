@@ -97,8 +97,62 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 				pose.mulPose(Axis.XP.rotation(v.tilt));
 				pose.mulPose(Axis.ZP.rotation(v.tilt * 0.6f));
 			}
-			RingMesh.draw(pose.last(), buffers, light, rx / 16f, rz / 16f, 0.30f / 16f, Mth.lerp(open, 0.41f, 0.6f) / 16f, 1 - open, v.heat, i, time, v.spin, far);
+			RingMesh.draw(pose.last(), buffers, light, t.ink, rx / 16f, rz / 16f, 0.30f / 16f, Mth.lerp(open, 0.41f, 0.6f) / 16f, 1 - open, v.heat, i, time, v.spin, far);
 			pose.popPose();
 		}
+		if (!far) {
+			float hot = 0;
+			for (int k = 0; k < RingsState.PER_ARM; k++) {
+				RingFlight.View v = t.views[right ? k : k + RingsState.PER_ARM];
+				hot = Math.max(hot, v.onArm ? v.heat : 0);
+			}
+			arcs(pose, buffers, t.ink, right, slim, (hot - 0.45f) / 0.55f, time);
+		}
+	}
+
+	/** While they glow, small arcs jump along the forearm from ring to ring and on to the hand. */
+	static void arcs(PoseStack pose, MultiBufferSource buffers, RingInk ink, boolean right, boolean slim, float on, float time) {
+		if (on <= 0.05f) {
+			return;
+		}
+		com.mojang.blaze3d.vertex.VertexConsumer vc = buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW);
+		org.joml.Matrix4f m = pose.last().pose();
+		float mid = (right ? -1 : 1) * (slim ? 0.5f : 1f), hx = slim ? 1.5f : 2f;
+		for (int j = 0; j < 5; j++) {
+			double beatAt = time / (ink.cool ? 2.2 : 3.6) + j * 0.37;
+			int beat = Mth.floor(beatAt), s = beat * 13 + j * 101 + (right ? 0 : 50);
+			float in = (float) (beatAt - beat), a = on * (1 - in * in) * (RingFire.hash(1, s) > 0.25f ? 1 : 0);
+			if (a < 0.05f) {
+				continue;
+			}
+			float angle = Mth.TWO_PI * RingFire.hash(2, s), y = 4.2f + 4.5f * RingFire.hash(3, s), to = y + 1.6f + 2.6f * RingFire.hash(4, s);
+			float px = 0, py = 0, pz = 0, tx = 0, tz = 0;
+			for (int k = 0; k <= 5; k++) {
+				float f = k / 5f, w = angle + (RingFire.hash(k, s + 7) - 0.5f) * 0.55f + f * (RingFire.hash(5, s) - 0.5f) * 1.4f, c = Mth.cos(w), z = Mth.sin(w);
+				float box = 1 / Math.max(Math.abs(c), Math.abs(z)), hop = 0.62f + 0.5f * Mth.sin(f * Mth.PI);
+				float x1 = (mid + c * (box * hx + hop)) / 16f, y1 = Mth.lerp(f, y, to) / 16f, z1 = z * (box * 2f + hop) / 16f;
+				if (k > 0) {
+					for (int q = 0; q < 2; q++) { // the glow, and the thread in it
+						float half = (q == 0 ? 0.17f : 0.055f) * (1 - 0.5f * f) / 16f;
+						int col = ink.at(q == 0 ? 0.45f : 0.95f, (q == 0 ? 0.45f : 0.95f) * a);
+						flat(vc, m, px, py, pz, x1, y1, z1, tx * half, tz * half, -z * half, c * half, q * 0.002f, c, z, col);
+					}
+				}
+				px = x1;
+				py = y1;
+				pz = z1;
+				tx = -z;
+				tz = c;
+			}
+		}
+	}
+
+	private static void flat(com.mojang.blaze3d.vertex.VertexConsumer vc, org.joml.Matrix4f m, float ax, float ay, float az, float bx, float by, float bz, float ux, float uz, float vx, float vz,
+			float lift, float nx, float nz, int col) {
+		float x = nx * lift, z = nz * lift;
+		vc.addVertex(m, ax + ux + x, ay, az + uz + z).setColor(col);
+		vc.addVertex(m, bx + vx + x, by, bz + vz + z).setColor(col);
+		vc.addVertex(m, bx - vx + x, by, bz - vz + z).setColor(col);
+		vc.addVertex(m, ax - ux + x, ay, az - uz + z).setColor(col);
 	}
 }
