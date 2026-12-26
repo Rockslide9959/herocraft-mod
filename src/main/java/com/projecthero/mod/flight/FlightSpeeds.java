@@ -185,6 +185,12 @@ public enum FlightSpeeds {
 	}
 
 	public static FlightSpeeds of(Player p) {
+		// Density's Phase borrows the vanilla flight flags; on top of a real flight that flight goes on (v0.18.11, PhaseFlight)
+		return p != null && com.projecthero.mod.hero.power.p18.DensityManipulationHandlers.phasing(p) && !PhaseFlight.active(p) ? null : own(p);
+	}
+
+	/** The flight {@code p} is really on, Density's Phase or not. */
+	static FlightSpeeds own(Player p) {
 		if (p == null || p.isPassenger() || p.isSpectator() || p.isFallFlying()) {
 			return null;
 		}
@@ -192,8 +198,7 @@ public enum FlightSpeeds {
 			return com.projecthero.mod.quirk.hellflame.Hellflame.flying(p) ? HELLFLAME : null; // the one flight without the flying flag
 		}
 		ExperimentalState st = p.getAttachedOrElse(ModAttachments.EXPERIMENTAL_STATE, null);
-		if (com.projecthero.mod.hero.power.p18.DensityManipulationHandlers.phasing(p)
-				|| com.projecthero.mod.hero.power.p05.GeokinesisHandlers.earthSwimming(p)
+		if (com.projecthero.mod.hero.power.p05.GeokinesisHandlers.earthSwimming(p)
 				|| st != null && st.resources.getOrDefault("power_15_invisibility_light_manipulation/sparkling", 0f) > 0.5f) {
 			return null;
 		}

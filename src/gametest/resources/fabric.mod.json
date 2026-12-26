@@ -384,6 +384,7 @@
       "com.projecthero.mod.gametest.OmnitrixGameTests",
       "com.projecthero.mod.gametest.OmnitrixWaveAGameTests",
       "com.projecthero.mod.gametest.OmnitrixGhostfreakGameTests",
+      "com.projecthero.mod.gametest.PhaseFlightGameTests",
       "com.projecthero.mod.gametest.SpeedForceSurvivalGameTests",
       "com.projecthero.mod.gametest.BlueBeetleGameTests",
       "com.projecthero.mod.gametest.BlackPantherGameTests",

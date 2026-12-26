@@ -37,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.3 Vision: the Cradle and the grant, the synthezoid body (health, resistance, immunities, no hunger), the Mind Stone bar (step
- * sizes), the Human Hologram, Phase Dash and Intangibility (nothing lands, he can't attack, he can't turn solid in a wall, the push-out),
+ * sizes), the Human Hologram, Phase Dash and Intangibility (nothing lands, he can't attack, the push-out),
  * Diamond Density, and the moves' costs and damage. Mock players are not ticked by the server, so the tests call the power's pieces
  * directly. Mob hits are asserted as ratios of the expected damage (the world may be on Hard); every mock player is discarded at the end.
  */
@@ -217,13 +217,17 @@ public class VisionGameTests implements FabricGameTest {
 		look(p, zb);
 		helper.assertTrue(!VisionMoves.use(p, VisionAbilityManager.PUNCH) && zb.getHealth() == before, "no attacks while phased");
 		helper.assertTrue(Vision.wallPhasing(p), "he walks through walls");
-		// can't turn solid inside a wall; an empty bar pushes him out
+		// v0.18.11: turning solid inside a wall pushes him out, and so does an empty bar
 		BlockPos feet = p.blockPosition();
 		helper.getLevel().setBlockAndUpdate(feet, Blocks.STONE.defaultBlockState());
 		helper.getLevel().setBlockAndUpdate(feet.above(), Blocks.STONE.defaultBlockState());
 		helper.assertTrue(Vision.insideWall(p), "standing in the stone");
 		Vision.clearCooldowns(p);
-		helper.assertTrue(!VisionMoves.use(p, VisionAbilityManager.PHASE) && Vision.intangible(p), "refused inside a wall");
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PHASE) && !Vision.intangible(p) && !Vision.insideWall(p), "solid again, out of the wall");
+		Vision.clearCooldowns(p);
+		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.PHASE) && Vision.intangible(p), "intangible again");
+		p.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+		helper.assertTrue(Vision.insideWall(p), "back in the stone");
 		Vision.setEnergy(p, 0.1f);
 		Vision.tickToggles(p);
 		helper.assertTrue(!Vision.intangible(p) && !Vision.insideWall(p), "the bar ran dry: solid again, pushed out of the wall");

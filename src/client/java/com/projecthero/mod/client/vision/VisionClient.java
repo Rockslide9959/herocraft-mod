@@ -17,7 +17,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
  * phase shell and the density tint), the cape, the HUD, the beams, and the double-tap-Space flight request (sent from
  * {@code ProjectHeroModClient.handleDoubleJump}). Every move goes through the ability slots; H stays the power selector and N does
  * nothing for him. The suited first-person arm is {@code VisionFirstPersonArmMixin}; the wall-phase shove is skipped by
- * {@code VisionPhaseClientMixin}.
+ * {@code PhaseFlightShoveMixin}.
  */
 public final class VisionClient {
 	private VisionClient() {
