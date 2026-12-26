@@ -1285,6 +1285,7 @@ public final class SquadScreen extends Screen {
 				case "adam_warlock": return 0xFFFFC93A; // v0.18.2: cosmic gold
 				case "gambit": return 0xFFFF3CC8; // v0.18.2: kinetic pink
 				case "shang_chi": return 0xFFC8302A; // v0.18.11: his jacket's red
+				case "viltrumite": return 0xFFD8D2C8; // v0.18.11
 				case "arthur": return 0xFF3A6EE0; // v0.18.2: Pendragon blue
 				case "asta": return 0xFFC8A85A; // v0.18.7: grimoire gold
 				case "sentry": return 0xFFFFC83A; // v0.17.5: Sentry gold

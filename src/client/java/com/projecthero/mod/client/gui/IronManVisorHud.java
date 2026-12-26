@@ -365,7 +365,7 @@ public final class IronManVisorHud {
 
 	/**
 	 * The live player, small, turned a little to the side like the inventory screen's doll -- wearing whatever suit is on.
-	 * The Hulkbuster is drawn as its own body. Never throws.
+	 * The Hulkbuster is drawn as its own body. Never throws ({@link HudDoll}).
 	 */
 	private static void paperDoll(GuiGraphics g, Player p, boolean hulkbuster, int x0, int y0, int x1, int y1) {
 		float yaw = 180f + IronManUiLayout.VISOR_DOLL_YAW;
@@ -378,8 +378,6 @@ public final class IronManVisorHud {
 		}
 		float bodyRot = p.yBodyRot, bodyRotO = p.yBodyRotO, yRot = p.getYRot(), yRotO = p.yRotO;
 		float xRot = p.getXRot(), xRotO = p.xRotO, head = p.yHeadRot, headO = p.yHeadRotO;
-		g.flush();
-		g.enableScissor(x0, y0, x1, y1);
 		try {
 			p.yBodyRot = yaw;
 			p.yBodyRotO = yaw;
@@ -396,9 +394,7 @@ public final class IronManVisorHud {
 			Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI);
 			Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(-6));
 			pose.mul(cam);
-			InventoryScreen.renderEntityInInventory(g, cx, cy, scale, new Vector3f(0f, h / 2f, 0f), pose, cam, p);
-		} catch (RuntimeException ignored) {
-			// a third-party renderer misbehaving must never take the HUD down with it
+			HudDoll.draw(g, x0, y0, x1, y1, own -> InventoryScreen.renderEntityInInventory(own, cx, cy, scale, new Vector3f(0f, h / 2f, 0f), pose, cam, p));
 		} finally {
 			p.yBodyRot = bodyRot;
 			p.yBodyRotO = bodyRotO;
@@ -408,7 +404,6 @@ public final class IronManVisorHud {
 			p.xRotO = xRotO;
 			p.yHeadRot = head;
 			p.yHeadRotO = headO;
-			g.disableScissor();
 		}
 	}
 

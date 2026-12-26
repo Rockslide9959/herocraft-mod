@@ -158,6 +158,31 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** The armour is for players without powers; the weapons, the trophies and the full-set advancement are for everyone. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void onlyTheArmourIsPowerless(GameTestHelper helper) {
+		ServerPlayer p = player(helper, new Vec3(4.5, 2, 4.5));
+		com.projecthero.mod.kryptonian.Kryptonian.grant(p);
+		for (Item i : ViltrumGear.armour()) {
+			helper.assertTrue(com.projecthero.mod.armor.TransformArmourLock.refuses(p, new ItemStack(i)), i + " is refused with a power");
+		}
+		List<Item> open = new java.util.ArrayList<>(ViltrumGear.weapons());
+		ViltrumGear.TROPHIES.values().forEach(b -> open.add(b.asItem()));
+		for (Item i : open) {
+			helper.assertTrue(!com.projecthero.mod.armor.PowerlessArmour.powerlessOnly(new ItemStack(i)), i + " is for everyone");
+		}
+		for (Item i : List.of(ViltrumGear.HELMET, ViltrumGear.REGENT_CUIRASS, ViltrumGear.LEGGINGS, ViltrumGear.BOOTS)) {
+			p.getInventory().add(new ItemStack(i));
+		}
+		p.inventoryMenu.broadcastChanges();
+		var a = helper.getLevel().getServer().getAdvancements().get(ProjectHeroMod.id("viltrum_armour"));
+		for (ItemStack s : List.copyOf(p.getInventory().items)) {
+			net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(p, p.getInventory(), s);
+		}
+		helper.assertTrue(p.getAdvancements().getOrStartProgress(a).isDone(), "holding the pieces earns the full-set advancement, no wearing needed");
+		helper.succeed();
+	}
+
 	// ---------------------------------------------------------------- specials
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -257,6 +282,11 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		ViltrumRewards.give(l.getServer(), p.getUUID(), List.of(new ItemStack(ViltrumGear.WAR_BLADE)), null);
 		List<ItemEntity> feet = l.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(3), e -> e.getItem().is(ViltrumGear.WAR_BLADE));
 		helper.assertTrue(feet.size() == 1, "a full inventory drops it at their feet, got " + feet.size());
+		feet.forEach(ItemEntity::discard);
+		p.getAbilities().instabuild = true; // creative with a full inventory: vanilla would delete it
+		ViltrumRewards.give(l.getServer(), p.getUUID(), List.of(new ItemStack(ViltrumGear.REGENT_CUIRASS)), null);
+		feet = l.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(3), e -> e.getItem().is(ViltrumGear.REGENT_CUIRASS));
+		helper.assertTrue(feet.size() == 1, "in creative too, got " + feet.size());
 		feet.forEach(ItemEntity::discard);
 		helper.succeed();
 	}

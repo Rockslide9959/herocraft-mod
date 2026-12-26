@@ -274,6 +274,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				new ItemStack(com.projecthero.mod.doomarmour.item.DoomArmourItems.MASK_BURNING), new ItemStack(com.projecthero.mod.doctordoom.DoomItems.SHARD)),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.doom_armour.origin.body"),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.doom_armour.ranks.body"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.viltrumite.ViltrumiteMod.VILTRUMITE_BLOOD),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.viltrumite.getting_text")); // v0.18.11
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.shangchi.item.TenRingsItem.TEN_RINGS),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.shang_chi.rings_text")); // v0.18.11
 		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.HEADBAND), new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.JACKET),

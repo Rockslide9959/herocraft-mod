@@ -1,7 +1,7 @@
 # Gear tiers I-IV (v0.17.5) — reference
 
 Weapons and gadgets are for anyone, power or not. **v0.18.8: the armour (Hero Alloy, Vibranium, Celestial) is for players
-without powers** (`armor/PowerlessArmour`, which also covers the Space Suit, Star Alloy and Crimsonite): a player with any power
+without powers** (`armor/PowerlessArmour`, which also covers Star Alloy, Crimsonite and Viltrumite): a player with any power
 (`HeroTiers.hasAnyPower` or the Falcon kit, the Grimoire's rule) can't put it on by any route (`TransformArmourLock.refuses`), and
 worn pieces come off every tick into the inventory or at their feet. Tests: `PowerlessArmourGameTests`. Design: `docs/STRUCTURES_PROGRESSION_DESIGN.md` §3; materials and vaults:
 `docs/LOOT_PROGRESSION_REFERENCE.md`.
@@ -68,4 +68,4 @@ for a third as long.
 
 ## Viltrumite (v0.18.11)
 
-Between netherite and Celestial, for players with or without a power: `VILTRUMITE_GEAR_REFERENCE.md`.
+Between netherite and Celestial, armour for players without a power (`PowerlessArmour`), weapons for everyone: `VILTRUMITE_GEAR_REFERENCE.md`.

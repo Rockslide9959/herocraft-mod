@@ -1,0 +1,11 @@
+// The finished jar in a real (not dev) game with the mod files in run/pack/mods: see run.sh
+allprojects { p -> p.afterEvaluate {
+	def type = p.buildscript.classLoader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')
+	def dir = p.file('run/pack/run')
+	p.tasks.register('packPerf', type) {
+		mods.setFrom(p.findProperty('nanojar') ? p.files(p.findProperty('nanojar')) : p.tasks.named('remapJar'), p.fileTree(p.file('run/pack/mods')) { include '*.jar' })
+		runDir.set(dir)
+		jvmArgs.addAll('-Xmx3G', '-Dnanoperf=' + p.findProperty('nanoperf'))
+		programArgs.addAll('--width', '854', '--height', '480')
+	}
+} }

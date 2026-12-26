@@ -107,6 +107,9 @@ public final class HeroIdentity {
 		if (com.projecthero.mod.asta.Asta.hasPower(player)) {
 			return "projecthero.squad.identity.asta"; // v0.18.7
 		}
+		if (com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(player)) {
+			return "projecthero.squad.identity.viltrumite"; // v0.18.11
+		}
 		if (com.projecthero.mod.shangchi.ShangChi.hasPower(player)) {
 			return "projecthero.squad.identity.shang_chi"; // v0.18.11
 		}

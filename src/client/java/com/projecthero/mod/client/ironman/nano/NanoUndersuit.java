@@ -18,11 +18,21 @@ final class NanoUndersuit {
 		void quad(int part, int face, double u0, double v0, double h0, double u1, double v1, double h1, double u2, double v2, double h2, double u3, double v3,
 				double h3, float r, float g, float b, float er, float metal);
 
+		/** Can a wall be seen that stands on the face at row or column {@code at} and faces up (0), down (1), left (2) or right (3)? */
+		default boolean side(int part, int face, int side, double at) {
+			return true;
+		}
+
+		/** A scale of the mesh that has set for good, its weave showing. True: the sink draws these itself, many at a time. */
+		default boolean laid(NanoRig.Cell c) {
+			return false;
+		}
+
 		/** How far the wearer's own clothes stand off the body at this spot: 0 on bare skin. */
 		double cloth(int part, int face, double u, double v);
 	}
 
-	private static final float SEAM = .006f, MESH = .020f, RIB = .040f, MID = .046f, LIGHT = .100f;
+	static final float SEAM = .006f, MESH = .020f, RIB = .040f, MID = .046f, LIGHT = .100f;
 	/** The panels lie close to the body, so the outline stays a player's; their heights go in whole steps. */
 	private static final double LOW = .58, STEP = .125;
 	/** Pixels of the under-armour to one pixel of the skin (user: "make it more pixelated but keep it looking basically the same"). */
@@ -652,8 +662,12 @@ final class NanoUndersuit {
 			k.quad(p.part, p.f, s[1] * px + su, v0 + sv, h(p, v0, hi, free), s[2] * px + su, v0 + sv, h(p, v0, hi, free), s[2] * px + su, v1 + sv, h(p, v1, hi, free),
 					s[1] * px + su, v1 + sv, h(p, v1, hi, free), c * .97f, c, c * 1.08f, e, e > 0 ? 0f : metal);
 			if (p.kind == RIBS && !far && hi > .03) {
-				rib(k, p, s, v0, hi, free, c * .4f);
-				rib(k, p, s, v1, hi, free, c * .4f);
+				if (k.side(p.part, p.f, 0, v0)) {
+					rib(k, p, s, v0, hi, free, c * .4f);
+				}
+				if (k.side(p.part, p.f, 1, v1)) {
+					rib(k, p, s, v1, hi, free, c * .4f);
+				}
 			}
 		}
 		if (far) {
@@ -663,6 +677,9 @@ final class NanoUndersuit {
 		for (int[] s : p.walls) {
 			double a = (s[1] + (s[0] % 2)) * px, b0 = s[2] * px, b1 = s[3] * px;
 			boolean row = s[0] < 2;
+			if (!k.side(p.part, p.f, s[0], a + (row ? sv : su))) {
+				continue;
+			}
 			double u0 = (row ? b0 : a) + su, u1 = (row ? b1 : a) + su, v0 = (row ? a : b0) + sv, v1 = (row ? a : b1) + sv;
 			k.quad(p.part, p.f, u0, v0, h(p, v0, 0, free), u1, v1, h(p, v1, 0, free), u1, v1, h(p, v1, top, free), u0, v0, h(p, v0, top, free), c * .97f, c, c * 1.08f, 0, 0f);
 		}
@@ -682,7 +699,7 @@ final class NanoUndersuit {
 	}
 
 	/** The mesh: scales run out from the strands, stand up, lie down, draw tight to the body and set as a fine weave of light and dark pixels. */
-	private static float weave(NanoRig.Cell c) {
+	static float weave(NanoRig.Cell c) {
 		int i = c.iu * GRID / NanoRig.SUB, j = c.iv * GRID / NanoRig.SUB;
 		return SEAMS.get(c.id) ? .3f : ((i + j) & 1) == 0 ? 1.25f + .2f * (int) (NanoRig.hash(i, j, c.f, c.part) * 3) : .36f;
 	}
@@ -707,6 +724,9 @@ final class NanoUndersuit {
 				seat = Math.min(seat, top - .16);
 			}
 			if (tight >= .98 && !far) {
+				if (top < 0 && k.laid(c)) {
+					continue;
+				}
 				double s0 = edge(c, p, cv - q, top), s1 = edge(c, p, cv + q, top);
 				float s = MESH * weave(c);
 				k.quad(c.part, c.f, cu - q, cv - q, s0, cu + q, cv - q, s0, cu + q, cv + q, s1, cu - q, cv + q, s1, s * .96f, s, s * 1.12f, 0, .03f);
@@ -749,10 +769,18 @@ final class NanoUndersuit {
 			r *= .4f;
 			b *= .4f;
 			s *= .4f;
-			k.quad(c.part, c.f, u0, v0, lo, u1, v0, lo, u1, v0, a1, u0, v0, a0, r, s, b, 0, 0);
-			k.quad(c.part, c.f, u1, v0, lo, u1, v1, lo, u1, v1, a2, u1, v0, a1, r, s, b, 0, 0);
-			k.quad(c.part, c.f, u1, v1, lo, u0, v1, lo, u0, v1, a3, u1, v1, a2, r, s, b, 0, 0);
-			k.quad(c.part, c.f, u0, v1, lo, u0, v0, lo, u0, v0, a0, u0, v1, a3, r, s, b, 0, 0);
+			if (k.side(c.part, c.f, 0, v0)) {
+				k.quad(c.part, c.f, u0, v0, lo, u1, v0, lo, u1, v0, a1, u0, v0, a0, r, s, b, 0, 0);
+			}
+			if (k.side(c.part, c.f, 3, u1)) {
+				k.quad(c.part, c.f, u1, v0, lo, u1, v1, lo, u1, v1, a2, u1, v0, a1, r, s, b, 0, 0);
+			}
+			if (k.side(c.part, c.f, 1, v1)) {
+				k.quad(c.part, c.f, u1, v1, lo, u0, v1, lo, u0, v1, a3, u1, v1, a2, r, s, b, 0, 0);
+			}
+			if (k.side(c.part, c.f, 2, u0)) {
+				k.quad(c.part, c.f, u0, v1, lo, u0, v0, lo, u0, v0, a0, u0, v1, a3, r, s, b, 0, 0);
+			}
 		}
 	}
 

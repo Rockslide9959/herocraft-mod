@@ -1,0 +1,11 @@
+package com.projecthero.mod.client.ironman.nano;
+import com.mojang.blaze3d.vertex.*; import net.minecraft.client.model.PlayerModel;
+final class New extends Common {
+	final NanoPainter p = new NanoPainter(); final NanoMesh mesh = new NanoMesh(); final NanoEye eye = new NanoEye(); int[] pic, halo;
+	void frame(PoseStack s, PlayerModel<?> m, double t, boolean down) throws Exception {
+		if (pic == null) { p.suit = img(TEX + "mark_12.png"); p.glow = img(TEX + "mark_12_glowmask.png"); pic = NanoBody.picture(p.suit); for (int i = 0; i < pic.length; i++) { int c = pic[i]; pic[i] = c & 0xFF00FF00 | (c & 255) << 16 | c >> 16 & 255; } halo = img(System.getProperty("halo")); }
+		eye.look(s, m); p.begin(mesh, eye, false, t, down, false, false); p.draw(); p.unit(0, false); mesh.draw(new Sink(pic, 256, 128, false), eye.pose, 0xF000F0, 0, false); int q = quads; if (!Boolean.getBoolean("nohalo")) mesh.halos(new Sink(halo, 64, 64, true), eye.pose, false); quads = q;
+	}
+	void bare(PoseStack s, PlayerModel<?> m, double t, boolean down) { eye.look(s, m); p.begin(mesh, eye, false, t, down, false, false); p.draw(); p.unit(0, false); if (Boolean.getBoolean("draw")) mesh.draw(NONE, eye.pose, 0xF000F0, 0, false); }
+	public static void main(String[] a) throws Exception { new New().all(a[0]); }
+}

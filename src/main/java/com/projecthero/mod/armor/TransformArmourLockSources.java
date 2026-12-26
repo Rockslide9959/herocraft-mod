@@ -82,7 +82,7 @@ public final class TransformArmourLockSources {
 	private static Map<String, String> notLocked() {
 		Map<String, String> m = new HashMap<>();
 		String crafted = "its suit is crafted armour put on by hand, the power itself puts nothing on";
-		for (String k : new String[] { "spider_man", "punisher", "wolverine", "super_soldier", "captain_america", "kryptonian", "superman",
+		for (String k : new String[] { "viltrumite", "spider_man", "punisher", "wolverine", "super_soldier", "captain_america", "kryptonian", "superman",
 				"falcon", "shang_chi", "gambit", "rogue", "adam_warlock", "undead", "spin", "gyro", "quirk", "quirk_hellflame", "quirk_overhaul",
 				"quirk_engine", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity" }) {
 			m.put(k, crafted);
