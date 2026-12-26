@@ -556,7 +556,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 			}
 			return;
 		}
-		boolean only = plan.equals("climb"), ride = kinds[job].endsWith("+ride"), sit = kinds[job].endsWith("+sit"), quick = kinds[job].endsWith("+quick"), bumpy = kinds[job].endsWith("+bumpy");
+		boolean only = plan.equals("climb"), ride = kinds[job].endsWith("+ride"), sit = kinds[job].contains("+sit"), quick = kinds[job].endsWith("+quick"), bumpy = kinds[job].endsWith("+bumpy");
 		String k = kinds[job].replaceAll("\\+.*", ""), s = suits[job % suits.length].replace("+mr", "");
 		boolean parts = suits[job % suits.length].endsWith("+mr");
 		boolean mount = k.contains("horse") || k.contains("llama") || k.equals("camel") || k.equals("donkey") || k.equals("mule"), tiny = k.equals("parrot") || k.equals("allay");
