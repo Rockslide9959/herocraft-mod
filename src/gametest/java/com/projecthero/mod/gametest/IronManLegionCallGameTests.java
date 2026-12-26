@@ -13,6 +13,7 @@ import com.projecthero.mod.gametest.IronManSendHomeGameTests.Pad;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeLegion;
+import com.projecthero.mod.ironman.ability.era1.LegionCalls;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.EraThree;
@@ -25,6 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ArmorItem;
@@ -59,6 +61,7 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 	public void threeRackedSuitsComeAndGoHome(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.LEGION);
 		Pad[] pads = { Pad.of(h, p, 0, 200), Pad.of(h, p, 48, 200), Pad.of(h, p, -48, 200), Pad.of(h, p, 0, 248), Pad.of(h, p, 48, 248), Pad.of(h, p, -48, 248) };
+		IronManSentinelGameTests.openAbove(h.getLevel(), p.blockPosition());
 		String[] suits = { "mark_2", EraThree.SENTINEL, "mark_9", EraThree.LEGION, "mark_v", EraThree.WRAITH };
 		for (int i = 0; i < 6; i++) {
 			rack(pads[i], suits[i], i == 5 ? 0.02f : 0.9f);
@@ -95,6 +98,7 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200, batch = "legion_call")
 	public void takingItOffSendsThemHome(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.LEGION);
+		IronManSentinelGameTests.openAbove(h.getLevel(), p.blockPosition());
 		Pad pad = Pad.of(h, p, 0, 320);
 		rack(pad, EraThree.SENTINEL, 0.9f);
 		h.assertTrue(order(p, 0f, -85f), "ordered");
@@ -145,30 +149,40 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 		Vec3 o = Vec3.atBottomCenterOf(pad.pos().offset(0, 0, -8));
 		p.teleportTo(o.x, o.y, o.z);
 		IronManSentryEntity[] suits = new IronManSentryEntity[2];
-		for (int i = 0; i < 2; i++) {
-			List<ItemStack> pieces = new java.util.ArrayList<>();
-			String id = i == 0 ? EraThree.SENTINEL : "mark_2";
-			for (ArmorItem.Type t : EraThreeTestKit.TYPES) {
-				pieces.add(new ItemStack(IronManItems.armor(id, t)));
-			}
-			suits[i] = IronManSentryEntity.standAgain(p, id, pieces, o.add(i * 6 - 3, 0.9, 0), 0f, 400f);
-			suits[i].setMode(IronManSentryEntity.REGULAR);
-		}
-		Mob m = mob(h, o.add(0, 0, 12));
-		Villager v = EntityType.VILLAGER.create(h.getLevel());
-		v.moveTo(o.x + 1.6, o.y, o.z + 12, 0f, 0f);
-		v.setNoAi(true);
-		h.getLevel().addFreshEntity(v);
+		LivingEntity[] foe = new LivingEntity[2]; // the one to fight, and the villager beside it
 		double[] way = { 0, 0 };
-		Vec3[] was = { suits[0].position(), suits[1].position() };
-		h.runAfterDelay(5, () -> h.assertTrue(order(p, 0f, 2f) && suits[0].command() != null && suits[1].command() != null, "sent in"));
+		Vec3[] was = new Vec3[2];
 		h.onEachTick(() -> {
-			for (int i = 0; i < 2; i++) {
-				way[i] += suits[i].position().distanceTo(was[i]);
+			if (h.getTick() % 40 == 1) {
+				LegionCalls.ticket(h.getLevel(), pad.pos());
+			}
+			for (int i = 0; i < 2 && suits[1] != null; i++) {
+				way[i] += was[i] == null ? 0 : suits[i].position().distanceTo(was[i]);
 				was[i] = suits[i].position();
 			}
 		});
-		h.runAfterDelay(300, () -> {
+		h.runAfterDelay(30, () -> { // (its land ticks by then)
+			for (int i = 0; i < 2; i++) {
+				List<ItemStack> pieces = new java.util.ArrayList<>();
+				String id = i == 0 ? EraThree.SENTINEL : "mark_2";
+				for (ArmorItem.Type t : EraThreeTestKit.TYPES) {
+					pieces.add(new ItemStack(IronManItems.armor(id, t)));
+				}
+				suits[i] = IronManSentryEntity.standAgain(p, id, pieces, o.add(i * 6 - 3, 0.9, 0), 0f, 400f);
+				suits[i].setMode(IronManSentryEntity.REGULAR);
+			}
+			Mob m = mob(h, o.add(0, 0, 12));
+			Villager v = EntityType.VILLAGER.create(h.getLevel());
+			v.moveTo(o.x + 1.6, o.y, o.z + 12, 0f, 0f);
+			v.setNoAi(true);
+			h.getLevel().addFreshEntity(v);
+			foe[0] = m;
+			foe[1] = v;
+		});
+		h.runAfterDelay(35, () -> h.assertTrue(order(p, 0f, 2f) && suits[0].command() != null && suits[1].command() != null, "sent in"));
+		h.runAfterDelay(335, () -> {
+			Mob m = (Mob) foe[0];
+			LivingEntity v = foe[1];
 			h.assertTrue(lost(m) > 60, "they fight: " + lost(m));
 			h.assertTrue(v.getHealth() == v.getMaxHealth() && p.getHealth() == p.getMaxHealth(), "and hit nobody else: " + v.getHealth());
 			for (int i = 0; i < 2; i++) {
