@@ -38,7 +38,8 @@ import net.minecraft.Util;
  * the worn suit, else a right-click-pinned card, else the last active suit (layout + numbers:
  * {@link IronManSuitCompare}).
  *
- * <p>Mouse: click a card, right-click pins it as the comparison, wheel scrolls. Keyboard: arrows move, Enter / Space
+ * <p>Mouse: click a card, right-click pins it as the comparison (v0.18.11: a suit in Sentry Mode flies home to its Suit Platform instead;
+ * Shift + right-click pins any), wheel scrolls. Keyboard: arrows move, Enter / Space
  * calls, Esc cancels. Picking sends the same {@link IronManCallSuitPayload} as before. Layout numbers:
  * {@link IronManUiLayout} (gametested to fit 320 x 240).
  */
@@ -226,11 +227,20 @@ public final class IronManSuitCallScreen extends Screen {
 		renderCompare(g);
 		// v0.15.1: with platform suits locked for want of the Stark Glasses, the hint line says so instead
 		boolean locked = anyLockedPlatformCard();
-		String hint = IronManGui.fit(font, Component.translatable(!locked ? "screen.projecthero.suit_call.hint"
+		String hint = IronManGui.fit(font, Component.translatable(sentryHint() ? "screen.projecthero.suit_call.hint_sentry" // v0.18.11
+				: !locked ? "screen.projecthero.suit_call.hint"
 				: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only_hint" // v0.17.7
 				: "screen.projecthero.suit_call.hint"), width - 12); // v0.15.7: no gear -- no nagging
-		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && repeatersOn()
+		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && repeatersOn() && !sentryHint()
 				? IronManGui.GOLD : IronManGui.TEXT_MUTED);
+	}
+
+	/** v0.18.11: what the clicks do on the card under the mouse; over none, on the list as a whole. */
+	private boolean sentryHint() {
+		if (hovered >= 0 && hovered < cards.size()) {
+			return cards.get(hovered).source == IronManSuitListPayload.SOURCE_SENTRY;
+		}
+		return cards.stream().anyMatch(c -> c.source == IronManSuitListPayload.SOURCE_SENTRY);
 	}
 
 	// ------------------------------------------------------------------ v0.14.29 compare panel
@@ -466,6 +476,12 @@ public final class IronManSuitCallScreen extends Screen {
 			return true;
 		}
 		if (button == 1 && hovered >= 0 && hovered < cards.size()) {
+			Card c = cards.get(hovered);
+			if (c.source == IronManSuitListPayload.SOURCE_SENTRY && !hasShiftDown()) { // v0.18.11 (user): home to its platform, also one too low to come
+				ClientPlayNetworking.send(new IronManCallSuitPayload(c.suitId, IronManSuitListPayload.SOURCE_SEND_HOME));
+				onClose();
+				return true;
+			}
 			pinned = pinned == hovered ? -1 : hovered; // v0.14.29: pin / unpin the comparison suit
 			return true;
 		}

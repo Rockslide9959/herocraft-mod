@@ -382,6 +382,21 @@ public final class IronManHud {
 			}
 		}
 
+		// v0.18.11 (user) Mk XIV Legion Command: a row for each suit in the squad -- what it does, its charge, red when it is nearly broken
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeLegion.SUIT.equals(suitId)) {
+			var roster = player.getAttached(ModAttachments.LEGION_ROSTER);
+			if (roster != null) {
+				for (var mate : roster.mates()) {
+					IronManSuit led = IronManSuits.byId(mate.suitId());
+					boolean hurt = mate.integrity() < 30, coming = mate.state() == 0;
+					int mColour = hurt ? IronManGui.RED : mate.charge() < 20 ? IronManGui.ORANGE : coming ? IronManGui.TEXT_DIM : IronManGui.CYAN;
+					rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.ironman.e3mk15.squad." + mate.state(),
+							led == null ? mate.suitId() : Component.translatable("projecthero.ironman.suit." + led.id() + ".short")),
+							mate.charge() + "%", mate.charge() / 100f, mColour, label, mColour));
+				}
+			}
+		}
+
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;

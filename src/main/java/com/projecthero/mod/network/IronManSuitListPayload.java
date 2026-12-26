@@ -26,6 +26,8 @@ public record IronManSuitListPayload(List<Option> options) implements CustomPack
 	public static final int SOURCE_SEND_BACK = 2;
 	/** v0.17.7 (user, Micro-Repeaters picker only): a suit of yours standing in Sentry Mode -- picking it calls it back. */
 	public static final int SOURCE_SENTRY = 3;
+	/** v0.18.11 (user; the client's answer only, never listed): right-click on a {@link #SOURCE_SENTRY} card -- it flies home to a Suit Platform. */
+	public static final int SOURCE_SEND_HOME = 4;
 
 	public static final CustomPacketPayload.Type<IronManSuitListPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "iron_man_suit_list"));

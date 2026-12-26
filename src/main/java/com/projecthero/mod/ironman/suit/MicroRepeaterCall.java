@@ -310,7 +310,7 @@ public final class MicroRepeaterCall {
 	/** Can this sentry suit be called back as twelve parts right now (owned, Mk VI+, whole, standing idle)? */
 	public static boolean sentryCallable(ServerPlayer player, IronManSentryEntity s) {
 		return s != null && !s.isRemoved() && s.isOwner(player) && callable(s.suitId()) && s.pieceCount() == 4 && !s.crated()
-				&& !s.wrecked() && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() && s.level() == player.level();
+				&& !s.wrecked() && (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || s.homebound()) && s.level() == player.level();
 	}
 
 	/** This player's sentry suits the repeaters could call, youngest (most recently stepped out of) first. */
@@ -320,7 +320,7 @@ public final class MicroRepeaterCall {
 				net.minecraft.world.level.entity.EntityTypeTest.forClass(IronManSentryEntity.class), e -> sentryCallable(player, e))) {
 			out.add(s);
 		}
-		out.sort(java.util.Comparator.comparingInt(e -> e.tickCount));
+		out.sort(java.util.Comparator.comparing(IronManSentryEntity::homebound).thenComparingInt(e -> e.tickCount)); // (v0.18.11: one sent home comes last)
 		return out;
 	}
 

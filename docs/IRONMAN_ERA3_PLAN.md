@@ -157,7 +157,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 - Weakness: costs 2 energy/s per commanded suit. Weakest armour bonus of its class when alone (no passive).
 - **Sentry job, field commander:** fights beside you (repulsor 20 every 1.5 s) and commands up to 3 parked suits within 48.
 - **Which suits can join:** any Mk VI, VII, VIII, IX, XI, XII, XIII standing in Sentry Mode, powered, in a loaded chunk, yours.
-  Nearest three. Never a second Legion. It never loads chunks and never commands other players' suits.
+  Nearest three. Never a second Legion. It never commands other players' suits. v0.18.11 (user): it also calls racked suits off your Suit Platforms, see "Mk XIV: suits off their Suit Platforms" in IRONMAN_REFERENCE.md.
 
 ## Sentry Mode rules (all five)
 

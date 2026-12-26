@@ -136,6 +136,25 @@ final class FlightAir {
 		return true;
 	}
 
+	/** Is there surely something in the way from {@code a} to {@code b} (looking at most 48 blocks on)? Land that isn't loaded isn't known, so no. */
+	boolean blocked(Vec3 a, Vec3 b) {
+		Vec3 d = b.subtract(a);
+		double len = d.length();
+		int n = Math.max(1, Mth.ceil(len / 0.5)), end = Math.min(n, 96);
+		for (int i = 1; i <= end; i++) {
+			double f = (double) i / n, x = a.x + d.x * f, y = a.y + d.y * f, z = a.z + d.z * f;
+			if (y - HH - 2 > top(Mth.floor(x), Mth.floor(z)) || over(y)) {
+				if (free(x, y, z)) {
+					continue;
+				}
+			}
+			if (loaded(x - HW, z - HW) && loaded(x + HW, z + HW) && loaded(x - HW, z + HW) && loaded(x + HW, z - HW) && !free(x, y, z)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * How much of {@code d} the body can really move, axis by axis against the blocks' true shapes. (Not {@code Entity.collideBoundingBox}:
 	 * that asks the level for its chunks, and one that is still being generated would hold up the whole server until it is done.)
