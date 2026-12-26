@@ -240,7 +240,7 @@ public class ViltrumiteWeaponItem extends SwordItem {
 		}
 		if (special == Special.WAR_HAYMAKER) {
 			for (LivingEntity e : near(p, 8)) {
-				if (e != mark && e.getBoundingBox().getCenter().distanceTo(at) < 3.5 && hurt(sl, p, e, damage * 0.5f)) {
+				if (e != mark && facing(p, e) > 0 && e.getBoundingBox().getCenter().distanceTo(at) < 3.5 && hurt(sl, p, e, damage * 0.5f)) {
 					shove(e, e.position().subtract(at).multiply(1, 0, 1).normalize().scale(0.8).add(0, 0.3, 0));
 					hit.add(e);
 				}
