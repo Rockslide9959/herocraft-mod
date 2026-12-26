@@ -213,6 +213,29 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aFriendWhoGetsIntoABoatWhileItClosesIsLeftAlone(GameTestHelper h) {
+		var t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
+		h.assertTrue(SentryLend.use(t.owner(), t.friend()), "sent");
+		boolean[] sat = { false };
+		h.onEachTick(() -> {
+			if (!sat[0] && !t.friend().isRemoved() && t.suit().stepKind() == IronManSentryEntity.STEP_ROUND) {
+				sat[0] = true;
+				var boat = net.minecraft.world.entity.EntityType.BOAT.create(h.getLevel());
+				boat.moveTo(t.friend().position());
+				h.getLevel().addFreshEntity(boat);
+				t.friend().startRiding(boat, true);
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(sat[0] && SentryLend.sentTo(t.friend()) == null && !IronManSentryEntity.steppingIn(t.friend()), "it let go of them");
+			h.assertTrue(t.friend().isPassenger() && t.suit().phase() == IronManSentryEntity.PHASE_IDLE, "still in the boat, and it is home");
+			IronManLendGameTests.whole(h, new IronManLendGameTests.Pair(t.owner(), t.friend(), t.suit(), t.squad(), h));
+			t.friend().getVehicle().discard();
+			t.end();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void aFriendGoesOnRunningToo(GameTestHelper h) {
 		var t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
 		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 4.5));

@@ -83,8 +83,8 @@ public final class SentryFrontPlates {
 		inside = mc.player != null && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
 				&& (sentry.flyOn() != null ? sentry.stepperId() == mc.player.getId() && SentryFlyOnClient.on(sentry, partialTick) > 0.6f : sentry.catching() ? sentry.stepKind() == IronManSentryEntity.STEP_CATCH && sentry.stepperId() == mc.player.getId()
 						: mc.player.distanceToSqr(sentry) < 0.09);
-		hideHead = inside && mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
-				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP;
+		hideHead = inside && (sentry.flyOn() != null || mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
+				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP); // (v0.18.11: they are on the move: no helmet in front of their eyes, not for a moment)
 		active |= inside;
 		leaving = sentry.stepKind() == IronManSentryEntity.STEP_PET_ON || sentry.stepKind() == IronManSentryEntity.STEP_PET_OFF ? sentry : null;
 		leavingAge = sentry.stepAge(partialTick);

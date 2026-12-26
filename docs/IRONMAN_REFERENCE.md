@@ -3925,7 +3925,7 @@ stays powered (eyes / reactor lit by the renderer while powered, a light block) 
   a target past 8 blocks, a punch up close. Never the owner / squad / pets (`HeroTargets.isHostile` + `AbilityHelpers.hurt`). No
   auto-defend switching for the Centurion (the owner picks). The boss threat table is not used (it does not fit a player-owned
   sentry).
-* **Controls (my picks)** (v0.18.11: this moved to **H** -- see "The H key" at the end): Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
+* **Controls (my picks)** (v0.18.11: this moved to **H** and has no 64-block limit any more -- see "The H key" at the end): Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
   you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
   64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you step back into it, further it switches
   to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
@@ -5622,6 +5622,11 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | No suit on, nothing to call | power selector | power selector | power selector |
 | In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters) |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
+
+**From any distance** (user: "make the mark 6 to 9 come from any distance too please"): every suit from the Mk VI on comes by the one call,
+`EraThreeCall`: the suit parked last by `StarkSentryRegistry`, its land loaded, the whole way by `SuitFlight`, then `SentryFlyOn`. Hold H lists
+them all with distances. In another dimension it says so. A Mk VI-IX pays the same charge for the trip but is only refused when it is dark or
+at 0 integrity, because it does not refill while parked. Micro-Repeaters still bring what they can in pieces.
 
 **Who gets H when several things want it** (first match wins):
 

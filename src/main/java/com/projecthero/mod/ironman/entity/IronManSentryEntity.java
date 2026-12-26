@@ -2979,7 +2979,7 @@ public class IronManSentryEntity extends Entity {
 	private void tickShed(ServerPlayer owner) {
 		noPhysics = true;
 		setDeltaMovement(Vec3.ZERO);
-		boolean here = owner != null && owner.isAlive() && !owner.isRemoved() && owner.distanceToSqr(this) < 9;
+		boolean here = owner != null && owner.isAlive() && !owner.isRemoved() && owner.distanceToSqr(this) < 64; // (however fast they go; a teleport leaves it behind)
 		if (here && phaseTicks < SHED_TICKS && flyOn != null) {
 			flyOn.tick(level(), owner.position(), owner.getYRot());
 			Vec3 at = owner.position().add(flyOn.offset(1f));
@@ -3491,7 +3491,13 @@ public class IronManSentryEntity extends Entity {
 				}
 			}
 			case LEND_CLOSE -> {
+				if (!SentryLend.fits(friend)) { // they got into a boat, a bed or another suit meanwhile: nothing has changed hands
+					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
+					lendDone();
+					return;
+				}
 				if (closeRound(friend, phaseTicks)) {
+					lendSneak = 0;
 					STEPPING.remove(lentTo);
 					flyOn = null;
 					shutRound(friend);

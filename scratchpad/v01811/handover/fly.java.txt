@@ -19,7 +19,8 @@
 	/** v0.18.11: a suit flying on to somebody who goes on moving, with the real keys: away / toward / turn / jump / friend; views side, front, back, fp. */
 	private static int fly(Minecraft mc, int t0, String scene, String v) {
 		boolean friend = scene.equals("friend"), toward = !scene.equals("away");
-		String tag = "fly_" + scene + "_" + v, id = scene.equals("jump") ? "mark_6" : "mark_11";
+		String tag = "fly_" + scene + "_" + v, id = scene.equals("jump") || scene.equals("far") ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT : "mark_11";
+		boolean far = scene.equals("far");
 		int t = t0;
 		at(t, () -> {
 			mc.setScreen(null);
@@ -67,7 +68,17 @@
 				}
 			});
 		});
-		int go = t + 112, end = go + 110;
+		if (far) { // everybody else stays: the player goes 1,000 blocks away, its land unloads
+			at(t + 96, () -> {
+				locked = false;
+				server(mc, p -> {
+					base = base.offset(0, 0, 1000);
+					home(p);
+				});
+			});
+			t += 160;
+		}
+		int go = t + 112, end = go + (far ? 720 : 110);
 		boolean fp = v.equals("fp");
 		at(go - 6, () -> {
 			mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
@@ -88,7 +99,7 @@
 				Vec3 p = who.getPosition(pt(mc));
 				return new Vec3[] { p.add(off), p.add(0, 1.1, 0) };
 			};
-			rate(mc, rate);
+			rate(mc, far ? 20f : rate);
 		});
 		at(go - 2, () -> record(tag, 1000));
 		at(go, () -> server(mc, p -> {
@@ -113,6 +124,9 @@
 				}
 				if (scene.equals("turn") && near[0] >= 0 && k >= near[0] + 8) {
 					yaw[0] = Math.max(0f, yaw[0] - 30f); // right round, half way through
+				}
+				if (far && near[0] < 0) {
+					return; // standing till it is there
 				}
 				if (!friend) {
 					locked = false;
