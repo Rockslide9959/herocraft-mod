@@ -512,7 +512,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		Lot lot = plan.lots.stream().filter(l -> l.type().equals("shop") || l.type().equals("rowhouse") || l.type().equals("oldhouse"))
 				.min(Comparator.comparingDouble(l -> Math.hypot(l.u(), l.v()))).orElseThrow();
 		int[] f = {lot.toU(lot.w() / 2, lot.d() - 1), lot.toV(lot.w() / 2, lot.d() - 1)};
-		int dx = lot.facing().getStepX(), dz = lot.facing().getStepZ();
+		int dx = lot.toU(lot.w() / 2, lot.d()) - f[0], dz = lot.toV(lot.w() / 2, lot.d()) - f[1];
 		BlockPos hit = new BlockPos(plan.cx + f[0] + dx * 2, lot.level() + 1, plan.cz + f[1] + dz * 2);
 		Vec3 from = Vec3.atCenterOf(hit).add(dx * 9 + dz * 12, 9, dz * 9 + dx * 12), to = Vec3.atCenterOf(hit);
 		view("repair_0_before", from, to);
