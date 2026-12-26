@@ -154,7 +154,7 @@ function make(o) {
 	const fi = Math.round((o.in ?? .002) * SR), fo = Math.min(s.length >> 1, Math.round((o.out ?? .04) * SR)); for (let i = 0; i < fi; i++) s[i] *= i / fi; for (let i = 0; i < fo; i++) { const q = i / fo; s[s.length - 1 - i] *= q * q * (3 - 2 * q); }
 	return s;
 }
-module.exports = { T, readWav, writeWav, SR, OUT, FF };
+module.exports = { T, readWav, writeWav, SR, OUT, FF, cut: (reel, o) => { src = reel; return make(o); } };
 if (require.main === module) {
 	let wav = process.argv[2]; const only = process.argv[3], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suitup'));
 	if (!/\.wav$/.test(wav)) { execFileSync(FF, ['-v', 'error', '-y', '-i', wav, '-vn', '-ar', SR, tmp + '/a.wav']); wav = tmp + '/a.wav'; }

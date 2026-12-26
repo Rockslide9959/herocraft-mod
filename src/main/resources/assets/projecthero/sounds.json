@@ -9705,5 +9705,148 @@
         "attenuation_distance": 40
       }
     ]
+  },
+  "ironman_suitup_nano_tap": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano_tap",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_tap",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_wake": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano_unit",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_wake",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_spread_a": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_spread_1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_spread_b": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_spread_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_crawl_a": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_crawl_1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_crawl_b": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_crawl_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_crawl_c": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_crawl_3",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_plate": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano_plate",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_plate_1",
+        "attenuation_distance": 20
+      },
+      {
+        "name": "projecthero:ironman/suitup/nano_plate_2",
+        "attenuation_distance": 20
+      },
+      {
+        "name": "projecthero:ironman/suitup/nano_plate_3",
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "ironman_suitup_nano_form": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_form",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_helmet": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano_plate",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_helmet",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_off_a": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_off_1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_off_b": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_off_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_wake_rev": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano_unit",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_wake_rev",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_nano_spread_rev": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/nano_spread_rev",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ironman_suitup_reactor_off": {
+    "subtitle": "message.projecthero.subtitle.ironman_suitup_nano_unit",
+    "sounds": [
+      {
+        "name": "projecthero:ironman/suitup/reactor_off",
+        "attenuation_distance": 24
+      }
+    ]
   }
 }
