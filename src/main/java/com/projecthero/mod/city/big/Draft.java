@@ -382,7 +382,7 @@ class Draft extends Kit {
 		if (b instanceof net.minecraft.world.level.block.DoorBlock) {
 			return !s.is(Blocks.IRON_DOOR);
 		}
-		return !(b instanceof net.minecraft.world.level.block.LiquidBlock) && (b instanceof net.minecraft.world.level.block.FenceGateBlock
+		return !(b instanceof net.minecraft.world.level.block.LiquidBlock) && (b instanceof net.minecraft.world.level.block.FenceGateBlock || b instanceof net.minecraft.world.level.block.CarpetBlock
 				|| s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty() || climb(x, y, z));
 	}
 

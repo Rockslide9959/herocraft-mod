@@ -57,6 +57,14 @@ class Rooms extends Draft {
 		return s;
 	}
 
+	/** Tables and chairs in a wood that shows on this floor. */
+	private void contrast(int x, int y, int z) {
+		BlockState f = get(x, y - 1, z);
+		boolean dark = f != null && (f.is(Blocks.DARK_OAK_PLANKS) || f.is(Blocks.SPRUCE_PLANKS) || f.is(Blocks.MANGROVE_PLANKS) || f.is(Blocks.POLISHED_DEEPSLATE));
+		st.table = dark ? Blocks.BIRCH_SLAB : Blocks.DARK_OAK_SLAB;
+		st.seat = dark ? Blocks.CHERRY_STAIRS : Blocks.SPRUCE_STAIRS;
+	}
+
 	void furnish(Room kind, int x1, int z1, int x2, int z2, int y, int top) {
 		if (x2 < x1 || z2 < z1) {
 			return;
@@ -234,8 +242,20 @@ class Rooms extends Draft {
 				for (int k = 0; k < 4; k++) {
 					stand(edge, y, f -> col(plant()));
 				}
+				contrast(mx, y, mz);
+				for (int z = z1 + 3; z <= z2 - 3; z += 6) { // groups of seats on a carpet, planters between them
+					for (int x = x1 + 3; x <= x2 - 3; x += 6) {
+						if (table(x, y, z, 2, rng.chance(0.5))) {
+							rug(x - 2, y, z - 2, x + 2, z + 2, st.carpet);
+						}
+						if (put(x + 3, y, z + 3, Blocks.POLISHED_ANDESITE)) {
+							put(x + 3, y + 1, z + 3, leaves(Blocks.FLOWERING_AZALEA_LEAVES));
+						}
+					}
+				}
 			}
 			case RESTAURANT -> {
+				contrast(mx, y, mz);
 				counter(edge, y, Math.min(5, Math.max(w, d) - 2), work, Blocks.SMOKER.defaultBlockState(), Blocks.FURNACE.defaultBlockState());
 				for (int z = z1 + 2; z <= z2 - 2; z += 4) {
 					for (int x = x1 + 2; x <= x2 - 2; x += 4) {
