@@ -9,6 +9,7 @@ import java.util.Comparator;
 
 import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.ability.era1.LegionCalls;
 import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
 import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
@@ -76,6 +77,13 @@ public class IronManSendHomeGameTests implements FabricGameTest {
 		}
 	}
 
+	/** Parked, with the test plot's barrier roof open above it: else it is shut in there. */
+	private static IronManSentryEntity parkOpen(GameTestHelper h, ServerPlayer p) {
+		IronManSentryEntity s = park(h, p);
+		IronManSentinelGameTests.openAbove(h.getLevel(), s.blockPosition());
+		return s;
+	}
+
 	private static void rightClick(ServerPlayer p, String suit) {
 		SentrySendHome.takeLastSaid(p);
 		IronManSuitCall.execute(p, suit, IronManSuitListPayload.SOURCE_SEND_HOME);
@@ -89,7 +97,7 @@ public class IronManSendHomeGameTests implements FabricGameTest {
 				net.minecraft.network.chat.Component.literal("Mine"));
 		IronManEnergy.setEnergy(p, EraThree.SENTINEL, 1000f);
 		IronManEnergy.setIntegrity(p, EraThree.SENTINEL, 700f);
-		IronManSentryEntity s = park(h, p);
+		IronManSentryEntity s = parkOpen(h, p);
 		float charge = s.reactorCharge(), integrity = s.integrity();
 		Pad pad = Pad.of(h, p, 0, 260);
 		rightClick(p, EraThree.SENTINEL);
@@ -126,21 +134,27 @@ public class IronManSendHomeGameTests implements FabricGameTest {
 		Vec3 at = Vec3.atBottomCenterOf(pad.pos.offset(-3, 0, 40));
 		s.moveTo(at.x, at.y, at.z);
 		s.setDeltaMovement(Vec3.ZERO);
-		h.runAfterDelay(10, () -> {
-			rightClick(p, EraThree.SENTINEL);
-			h.assertTrue(pad.pos.equals(s.homeDock()), "off home");
-			int[] still = { 0 };
-			Vec3[] was = { s.position() };
-			int[] ticks = { 0 };
-			h.onEachTick(() -> {
-				if (!s.isRemoved() && s.position().distanceTo(pad.pos.getCenter()) > 8 && ++ticks[0] > 12) {
-					still[0] += s.position().distanceTo(was[0]) < 0.12 ? 1 : 0;
+		LegionCalls.ticket(pad.level, BlockPos.containing(at)); // (this land is there and ticks)
+		boolean[] off = { false };
+		int[] still = { 0 };
+		String[] where = { "" };
+		Vec3[] was = { at };
+		h.onEachTick(() -> {
+			if (off[0] && !s.isRemoved() && s.position().distanceTo(pad.pos.getCenter()) > 8 && s.position().distanceTo(at) > 3) { // (not the look for a way at the start)
+				if (s.position().distanceTo(was[0]) < 0.12) {
+					still[0]++;
+					where[0] = s.position().subtract(Vec3.atLowerCornerOf(pad.pos)) + " " + s.tripForTests();
 				}
-				was[0] = s.position();
-			});
+			}
+			was[0] = s.position();
+		});
+		h.runAfterDelay(30, () -> {
+			rightClick(p, EraThree.SENTINEL);
+			h.assertTrue(pad.pos.equals(s.homeDock()), "off home, said " + SentrySendHome.takeLastSaid(p) + " from " + s.position());
+			off[0] = true;
 			h.succeedWhen(() -> {
 				h.assertTrue(pad.be().isFull(), "racked; it is " + s.position().subtract(Vec3.atLowerCornerOf(pad.pos)) + " " + s.tripForTests());
-				h.assertTrue(still[0] < 10, "it hung in the air for " + still[0]);
+				h.assertTrue(still[0] < 10, "it hung in the air for " + still[0] + " at " + where[0]);
 				pad.end();
 				leave(h, p);
 			});
@@ -233,7 +247,7 @@ public class IronManSendHomeGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1500)
 	public void aPlatformGoneOnTheWay(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
-		IronManSentryEntity s = park(h, p);
+		IronManSentryEntity s = parkOpen(h, p);
 		Pad one = Pad.of(h, p, 0, 200), two = Pad.of(h, p, 48, 200);
 		rightClick(p, EraThree.SENTINEL);
 		h.assertTrue(s.homebound(), "off");

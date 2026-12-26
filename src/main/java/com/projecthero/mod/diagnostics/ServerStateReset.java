@@ -153,6 +153,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.suit.EmergencyExit.clearSessionState(); // v0.18.11: suits about to throw their wearer out
 		com.projecthero.mod.ironman.entity.SentryLend.clearSessionState(); // v0.18.11: suits lent to squad mates (entities)
 		com.projecthero.mod.ironman.entity.SentryCatch.clearSessionState(); // v0.18.11: catches waiting for their boots (ids only)
+		com.projecthero.mod.ironman.suit.StarboundCall.clearSessionState(); // v0.18.11: Mk XIII calls through dimensions (ids only)
 		com.projecthero.mod.ironman.suit.EraThreeCall.clearSessionState(); // v0.18.11 Era III: C calls under way (ids only)
 		com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.clearSessionState(); // v0.17.7: Mk IX Heat, magma bombs + burning patches
 		com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.clearSessionState(); // v0.17.7: Hulkbuster moveset (grab, charge, slam, beam, C hold -- ids only)

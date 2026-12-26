@@ -103,7 +103,7 @@ public final class EraThreeCall {
 	}
 
 	public static boolean onItsWay(ServerPlayer p) {
-		return TRIPS.containsKey(p.getUUID());
+		return TRIPS.containsKey(p.getUUID()) || StarboundCall.coming(p);
 	}
 
 	/** v0.18.11: is that one being fetched from land that is still loading? */
@@ -159,6 +159,13 @@ public final class EraThreeCall {
 		List<Parked> out = parked(p);
 		if (!out.isEmpty()) {
 			say(p, ChatFormatting.RED, "no_shift", name(out.get(0).suitId())); // only Shift+C leaves one unanswered
+			return;
+		}
+		if (StarboundCall.option(p) != null) {
+			openList(p); // v0.18.11 (user): the Mk XIII can come from another dimension; its card says what that takes
+			return;
+		}
+		if (StarboundCall.explain(p)) {
 			return;
 		}
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
@@ -517,6 +524,10 @@ public final class EraThreeCall {
 						e == null ? -1f : e.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())),
 						e == null ? -1f : e.integrity() / IronManEnergy.maxIntegrity(s.suitId()), (int) s.distance()));
 			}
+		}
+		IronManSuitListPayload.Option abroad = StarboundCall.option(p); // v0.18.11 (user)
+		if (abroad != null && seen.add(abroad.suitId())) {
+			out.add(abroad);
 		}
 		return out;
 	}
