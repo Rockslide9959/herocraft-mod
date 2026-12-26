@@ -90,6 +90,59 @@ final class Greens {
 		return k.build();
 	}
 
+	private static final Block[][] AWNINGS = {{Blocks.RED_WOOL, Blocks.WHITE_WOOL}, {Blocks.YELLOW_WOOL, Blocks.WHITE_WOOL}, {Blocks.CYAN_WOOL, Blocks.WHITE_WOOL},
+			{Blocks.LIME_WOOL, Blocks.WHITE_WOOL}, {Blocks.MAGENTA_WOOL, Blocks.WHITE_WOOL}, {Blocks.ORANGE_WOOL, Blocks.WHITE_WOOL}, {Blocks.BLUE_WOOL, Blocks.WHITE_WOOL}};
+	private static final Block[][] WARES = {{Blocks.PUMPKIN, Blocks.MELON, Blocks.HAY_BLOCK}, {Blocks.BARREL, Blocks.DRIED_KELP_BLOCK, Blocks.BARREL}, {Blocks.HONEYCOMB_BLOCK, Blocks.HAY_BLOCK, Blocks.BARREL},
+			{Blocks.BLUE_WOOL, Blocks.PINK_WOOL, Blocks.GREEN_WOOL}, {Blocks.POTTED_POPPY, Blocks.POTTED_BLUE_ORCHID, Blocks.POTTED_ALLIUM}, {Blocks.DECORATED_POT, Blocks.TERRACOTTA, Blocks.FLOWER_POT}};
+	private static final Block[] TRADES = {Blocks.COMPOSTER, Blocks.BARREL, Blocks.SMOKER, Blocks.LOOM, Blocks.COMPOSTER, Blocks.STONECUTTER};
+
+	/** A field of market stalls under striped cloth, open to the street on every side. */
+	static Model stalls(Lot l) {
+		Rooms k = open(l, 1, 10);
+		k.mix(0, 0, 0, l.w() - 1, l.d() - 1, Blocks.STONE_BRICKS, Blocks.STONE_BRICKS, Blocks.ANDESITE, Blocks.POLISHED_ANDESITE);
+		int across = (l.w() - 1) / 7;
+		int left = (l.w() - across * 7 + 2) / 2;
+		int n = 0;
+		for (int z = 2; z + 3 < l.d() - 1; z += 7) {
+			for (int i = 0; i < across; i++) {
+				stall(k, left + i * 7, z, n++);
+			}
+		}
+		for (int x : new int[] {0, l.w() - 1}) {
+			for (int z = 0; z < l.d(); z += 7) {
+				k.lampPost(x, 1, z);
+			}
+		}
+		return k.build();
+	}
+
+	/** Five wide and four deep: a counter towards the street, the trader and their workplace behind it. */
+	private static void stall(Rooms k, int x, int z, int n) {
+		Block[] cloth = k.rng.pick(AWNINGS);
+		int kind = k.rng.below(WARES.length);
+		for (int a : new int[] {x, x + 4}) {
+			for (int b : new int[] {z, z + 3}) {
+				k.fill(a, 1, b, a, b == z ? 3 : 2, b, Blocks.SPRUCE_FENCE);
+			}
+		}
+		for (int i = 0; i < 5; i++) { // the cloth slopes down to the front
+			Block c = cloth[i % 2];
+			k.fill(x + i, 4, z, x + i, 4, z + 1, c);
+			k.fill(x + i, 3, z + 2, x + i, 3, z + 3, c);
+		}
+		for (int i = 1; i < 4; i++) {
+			k.set(x + i, 1, z + 3, Kit.slab(Blocks.SPRUCE_SLAB, true));
+			Block w = WARES[kind][i - 1];
+			k.set(x + i, i == 2 ? 2 : 1, z + 3, w);
+		}
+		k.set(x + 2, 3, z + 1, Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true));
+		k.set(x + 1, 1, z, Draft.turnedTo(TRADES[kind].defaultBlockState(), S));
+		k.set(x, 1, z + 1, WARES[kind][0]);
+		if (n % 3 == 0) {
+			k.villager(x + 2, 1, z + 1);
+		}
+	}
+
 	static Model playground(Lot l) {
 		Rooms k = open(l, 1, 14);
 		k.mix(0, 0, 0, l.w() - 1, l.d() - 1, Blocks.GRASS_BLOCK);

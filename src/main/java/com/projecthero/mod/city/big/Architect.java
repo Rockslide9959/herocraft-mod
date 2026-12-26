@@ -38,6 +38,7 @@ final class Architect {
 			case "gym" -> Works.gym(l);
 			case "diner" -> Works.diner(l);
 			case "plaza" -> Greens.plaza(l);
+			case "stalls" -> Greens.stalls(l);
 			case "playground" -> Greens.playground(l);
 			case "garden" -> Greens.garden(l);
 			case "park_pond" -> Greens.parkPond(l);

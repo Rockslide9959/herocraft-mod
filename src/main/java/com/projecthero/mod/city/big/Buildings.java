@@ -130,6 +130,7 @@ public final class Buildings {
 		add("container_yard", 12, 26, 14, 40, 1, 1, 4, false, in, 12);
 		add("gas_station", 16, 22, 16, 28, 1, 1, 3, false, in, 8, ho, 4);
 		add("plaza", 9, 20, 9, 44, 1, 1, 7, false, dt, 4, ot, 4, mk, 4, ca, 8);
+		add("stalls", 16, 34, 14, 40, 1, 1, 4, false, mk, 22, ot, 3);
 		add("playground", 12, 22, 12, 40, 1, 1, 4, false, ho, 7);
 		add("garden", 6, 13, 6, 64, 1, 1, 12, false, hi, 3, ho, 2);
 		add("yard", 1, 12, 1, 64, 1, 1, 99, false);
