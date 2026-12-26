@@ -384,11 +384,15 @@ public class PowerDampenerGameTests implements FabricGameTest {
 		ServerPlayer p = tony(helper, "mark_6", 3.5, 3.5), by = mock(helper, 2.5, 5.5);
 		Zombie z = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(5.5, 2, 5.5));
 		helper.runAfterDelay(4, () -> {
+			z.clearFire();
+			z.invulnerableTime = 0; // (it may be burning in the sun)
 			helper.assertTrue(z.hurt(p.damageSources().indirectMagic(p, p), 1f), "free hands hit");
 			Cuffs.put(by, p);
 		});
 		helper.runAfterDelay(30, () -> {
 			helper.assertTrue(PowersOff.cuffed(p) && IronManArmor.wearingFullSuit(p, "mark_6"), "cuffed, the suit stays on");
+			z.clearFire();
+			z.invulnerableTime = 0;
 			float was = z.getHealth();
 			press(p);
 			helper.assertFalse(z.hurt(p.damageSources().indirectMagic(p, p), 5f), "no suit weapons in cuffs");
@@ -396,6 +400,8 @@ public class PowerDampenerGameTests implements FabricGameTest {
 			Cuffs.off(p, false, null);
 		});
 		helper.runAfterDelay(50, () -> {
+			z.clearFire();
+			z.invulnerableTime = 0; // (it may be burning in the sun)
 			helper.assertTrue(z.hurt(p.damageSources().indirectMagic(p, p), 1f), "and they work again");
 			leave(helper, p, by);
 			helper.succeed();
