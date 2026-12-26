@@ -1,5 +1,7 @@
 package com.projecthero.mod.client.darkseid;
 
+import com.projecthero.mod.client.eyebeam.EyeBeamFx;
+import com.projecthero.mod.darkseid.entity.OmegaBeamEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -31,6 +33,10 @@ public class EnergyTrailRenderer<T extends EnergyProjectile> extends EntityRende
 	public void render(T entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light) {
 		Vec3 base = new Vec3(Mth.lerp(partialTick, entity.xo, entity.getX()), Mth.lerp(partialTick, entity.yo, entity.getY()),
 				Mth.lerp(partialTick, entity.zo, entity.getZ()));
+		if (entity instanceof OmegaBeamEntity) {
+			omega(entity, base);
+			return;
+		}
 		Vec3 cam = entityRenderDispatcher.camera.getPosition().subtract(base);
 		PoseStack.Pose pose = poseStack.last();
 		float width = entity.trailWidth();
@@ -65,6 +71,18 @@ public class EnergyTrailRenderer<T extends EnergyProjectile> extends EntityRende
 			}
 		}
 		super.render(entity, yaw, partialTick, poseStack, buffers, light);
+	}
+
+	/** v0.18.11: an Omega Beam is an eye beam: the shared solid look ({@link EyeBeamFx#OMEGA}) bent along everywhere it has been. */
+	private static void omega(EnergyProjectile e, Vec3 head) {
+		java.util.List<Vec3> at = new java.util.ArrayList<>();
+		at.add(head);
+		for (int i = 1; i < e.trailCount && e.trail[i] != null; i++) {
+			if (e.trail[i].distanceToSqr(at.get(at.size() - 1)) > 0.01) {
+				at.add(e.trail[i]);
+			}
+		}
+		EyeBeamFx.path(EyeBeamFx.OMEGA, at.toArray(Vec3[]::new), 3.4f);
 	}
 
 	/**

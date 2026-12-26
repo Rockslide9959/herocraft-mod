@@ -160,9 +160,14 @@ public class LaserVisionBoss extends BossPowerController {
 			Vec3 aim = mid(target).subtract(target.getDeltaMovement().scale(4.0));
 			Vec3 to = clipEnd(level, from, from.add(aimFromEyes(aim).scale(REACH)));
 			com.projecthero.mod.beamclash.BeamClash.report(boss, from, to.subtract(from), REACH, 1f, 0xFF3A20); // v0.17.3
+			if (beamHeld == 11) {
+				sound(level, SoundEvents.BLAZE_SHOOT, 0.9f, 1.8f);
+			}
+			if (beamHeld % 12 == 0) {
+				sound(level, SoundEvents.FIRE_AMBIENT, 1.0f, 1.9f);
+			}
 			if (beamHeld % 3 == 0) {
 				LaserBeams.send(level, boss, from, to, LaserBeamPayload.KIND_BEAM, LaserBeamPayload.REFRESH_TICKS);
-				particleLine(level, ParticleTypes.FLAME, from, to, 0.8);
 			}
 			addHeat(level, 1.0f / 20.0f * 2.0f);
 			if (beamHeld % 10 == 0) {
@@ -185,7 +190,6 @@ public class LaserVisionBoss extends BossPowerController {
 			Vec3 end = new Vec3(from.x + dir.x * flatReach, sweepY, from.z + dir.z * flatReach);
 			Vec3 to = clipEnd(level, from, end);
 			LaserBeams.send(level, boss, from, to, LaserBeamPayload.KIND_SWEEP, 2);
-			particleLine(level, ParticleTypes.FLAME, from, to, 0.6);
 			for (LivingEntity e : strikeLine(level, from, to, 1.0, bossDamage(14.4f))) {
 				ignite(e, 3);
 			}
@@ -219,8 +223,8 @@ public class LaserVisionBoss extends BossPowerController {
 			Vec3 to = clipEnd(level, from, from.add(aimFromEyes(maxAim).scale(REACH)));
 			com.projecthero.mod.beamclash.BeamClash.report(boss, from, to.subtract(from), REACH, 1.6f, 0xFF2A10); // v0.17.3
 			LaserBeams.send(level, boss, from, to, LaserBeamPayload.KIND_MAX, LaserBeamPayload.REFRESH_TICKS);
-			if (maxTicks % 2 == 0) {
-				particleLine(level, ParticleTypes.FLAME, from, to, 0.5);
+			if (maxTicks % 12 == 0) {
+				sound(level, SoundEvents.FIRE_AMBIENT, 1.2f, 1.5f);
 			}
 			if (maxTicks % 10 == 0) {
 				for (LivingEntity e : strikeLine(level, from, to, 0.9, bossDamage(14.0f))) {
