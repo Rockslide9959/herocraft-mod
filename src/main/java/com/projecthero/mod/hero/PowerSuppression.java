@@ -215,7 +215,7 @@ public final class PowerSuppression {
 			}
 			int left = remaining(player);
 			MobEffectInstance cur = player.getEffect(ErasedEffect.HOLDER);
-			if (!com.projecthero.mod.spin.quest.SpinRace.racing(player) && !com.projecthero.mod.dampener.PowersOff.off(player) && (cur == null || Math.abs(cur.getDuration() - left) > 30)) {
+			if (!com.projecthero.mod.spin.quest.SpinRace.racing(player) && !com.projecthero.mod.dampener.PowersOff.off(player) && !com.projecthero.mod.shangchi.temple.MasterTrial.in(player) && (cur == null || Math.abs(cur.getDuration() - left) > 30)) {
 				player.addEffect(new MobEffectInstance(ErasedEffect.HOLDER, Math.max(left, 20) + 10, 0, false, false, true));
 			}
 			if (!was) {

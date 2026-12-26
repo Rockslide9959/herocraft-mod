@@ -26,6 +26,7 @@ public final class Rebalance {
 	 */
 	public static final Set<String> IN_PROGRESS = Set.of(
 			"projecthero.guide.iron_man", // v0.18.7 (user): the Arc Reactor Mk1 costs iron blocks, a diamond, amethyst, lapis and copper
+			"projecthero.guide.shang_chi", // v0.18.11: new
 			"projecthero.guide.thor", // v0.18.5 (user): limited flight without the hammer
 			"projecthero.guide.max_steel",
 			"projecthero.guide.ghost_rider", // v0.18.11 (user): the Ghost Rider revamp (2026-12-24)

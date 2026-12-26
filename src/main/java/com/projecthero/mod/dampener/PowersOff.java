@@ -195,6 +195,11 @@ public final class PowersOff {
 			mute(p, true); // an attribute that only just came into use
 		}
 		DampenedTech.ground(p);
+		if (!p.isCreative() && !p.isSpectator() && (p.getAbilities().mayfly || p.getAbilities().flying)) {
+			p.getAbilities().mayfly = false;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+		}
 		if (p.isFallFlying()) {
 			p.stopFallFlying();
 		}

@@ -47,7 +47,7 @@ public final class DampenedTech {
 	/** The packages whose entities are a player's power taking shape. */
 	private static final Set<String> POWER_PACKAGES = Set.of("adamwarlock", "allmight", "arthur", "asta", "beastboy", "bluebeetle", "cyborg", "doctorfate",
 			"doomarmour", "gambit", "ghostrider", "greenlantern", "hero", "hulk", "kryptonian", "luffy", "maxsteel", "miraculous", "moonknight", "nova",
-			"omnitrix", "power", "quirk", "raven", "rogue", "saiyan", "sentry", "shazam", "silversurfer", "speedforce", "spider", "spin", "stand",
+			"omnitrix", "power", "quirk", "raven", "rogue", "saiyan", "sentry", "shangchi", "shazam", "silversurfer", "speedforce", "spider", "spin", "stand",
 			"starfire", "supersoldier", "symbiote", "undead", "vision");
 	private static final Set<String> POWER_DAMAGE = Set.of("alien_fire", "alien_strike", "golden_spin", "sentry_light", "sentry_void", "shazam_lightning",
 			"spin_charge", "tusk_finale", "tusk_nail");

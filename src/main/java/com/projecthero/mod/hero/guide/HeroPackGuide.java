@@ -904,6 +904,20 @@ public final class HeroPackGuide {
 		return chapters().get(doomArmourChapterIndex());
 	}
 
+	/** v0.18.11 Shang-Chi and the Ten Rings: right after Doom's Armour, last so no index moves. */
+	public static int shangChiChapterIndex() {
+		return doomArmourChapterIndex() + 1;
+	}
+
+	public static Chapter shangChiChapter() {
+		return chapters().get(shangChiChapterIndex());
+	}
+
+	/** v0.18.11 Power Dampeners and Power Cuffs: right after Shang-Chi, last so no index moves. */
+	public static int dampenerChapterIndex() {
+		return shangChiChapterIndex() + 1;
+	}
+
 	public static Chapter antManChapter() {
 		return chapters().get(antManChapterIndex());
 	}
@@ -1538,6 +1552,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.structures.coral_temple");
 			para(lines, "projecthero.guide.structures.coral_temple.body");
+			// v0.18.11: the Temple of the Ten Rings (its trial is on Shang-Chi's page)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.ten_rings_temple");
+			para(lines, "projecthero.guide.structures.ten_rings_temple.body");
 			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			head(lines, "projecthero.guide.structures.abyssal_rig");
@@ -3445,6 +3463,17 @@ public final class HeroPackGuide {
 		out.add(AntManGuide.chapter());
 		// v0.18.11: Doom's Armour (doomArmourChapterIndex), after Ant-Man so no index moves; filed under Marvel
 		out.add(DoomArmourGuide.chapter());
+		// v0.18.11: Shang-Chi (shangChiChapterIndex), after Doom's Armour so no index moves; filed under Marvel
+		out.add(ShangChiGuide.chapter());
+		// v0.18.11: Power Dampeners and Power Cuffs (dampenerChapterIndex), after Shang-Chi so no index moves; filed under Gear
+		out.add(chapter("projecthero.guide.dampener", lines -> {
+			para(lines, "projecthero.guide.dampener.body");
+			for (String section : new String[] { "machine", "fuel", "inside", "suits", "villains", "breaking", "cuffs", "cuffed", "off", "criminals", "cells", "settings" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.dampener." + section);
+				para(lines, "projecthero.guide.dampener." + section + ".body");
+			}
+		}));
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3590,6 +3619,12 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == dampenerChapterIndex()) {
+			return "projecthero:power_dampener"; // v0.18.11
+		}
+		if (chapterIndex == shangChiChapterIndex()) {
+			return "projecthero:ten_rings"; // v0.18.11
 		}
 		if (chapterIndex == doomArmourChapterIndex()) {
 			return "projecthero:mask_of_doom"; // v0.18.11
@@ -3780,6 +3815,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.ant_man", antManChapterIndex()); // v0.18.11 (a Secondary power)
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
 		link(marvel, "projecthero.guide.doom_armour", doomArmourChapterIndex()); // v0.18.11
+		link(marvel, "projecthero.guide.shang_chi", shangChiChapterIndex()); // v0.18.11
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5
 		link(marvel, "projecthero.guide.adam_warlock", adamWarlockChapterIndex()); // v0.18.2
@@ -3879,6 +3915,7 @@ public final class HeroPackGuide {
 		List<IndexEntry> gear = map.get(Category.GEAR);
 		link(gear, "projecthero.guide.devices", CH_DEVICES);
 		link(gear, "projecthero.guide.stark_sorter", CH_STARK_SORTER);
+		link(gear, "projecthero.guide.dampener", dampenerChapterIndex()); // v0.18.11
 
 		List<IndexEntry> world = map.get(Category.WORLD);
 		link(world, "projecthero.guide.structures", CH_STRUCTURES);

@@ -28,7 +28,8 @@ public abstract class SquadKnockdownPayloadMixin {
 	private void projecthero$dropKnockedPowerPackets(ServerboundCustomPayloadPacket packet, CallbackInfo ci) {
 		if (packet.payload() != null && (SquadKnockdown.blocksPayload(this.player, packet.payload().type().id())
 				|| com.projecthero.mod.space.mars.trials.TrialsGuard.blocksPayload(this.player, packet.payload().type().id()) // v0.18.2: the Trials' collar
-				|| com.projecthero.mod.dampener.PowersOff.blocksPayload(this.player, packet.payload().type().id()))) { // v0.18.11: dampened or cuffed
+				|| com.projecthero.mod.dampener.PowersOff.blocksPayload(this.player, packet.payload().type().id()) // v0.18.11: dampened or cuffed
+				|| com.projecthero.mod.shangchi.temple.MasterTrial.blocksPayload(this.player, packet.payload().type().id()))) { // v0.18.11: the Temple Master's trial
 			ci.cancel();
 		}
 	}
