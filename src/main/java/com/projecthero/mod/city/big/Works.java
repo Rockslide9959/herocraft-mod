@@ -138,6 +138,49 @@ final class Works {
 		return k.build();
 	}
 
+	/** Where the City's builders work: five Repair Benches along the back wall, a yard gate, everything a street is made of. */
+	static Model depot(Lot l) {
+		Rooms k = new Rooms(l, 1, 20);
+		java.util.Arrays.fill(k.openSide, true);
+		yard(k);
+		Box b = new Box(1, 1, l.w() - 2, l.d() - 4);
+		int h = 6;
+		Wall w = (side, t, len, row, hh) -> {
+			int m = Math.min(t, len - 1 - t);
+			return (m % 5 == 0 ? Blocks.STONE_BRICKS : row == 5 ? Blocks.YELLOW_CONCRETE : row > 1 && row < 4 && m % 5 != 1 && m % 5 != 4 ? Blocks.GLASS_PANE : Blocks.BRICKS).defaultBlockState();
+		};
+		k.storey(b, 0, h, w, Blocks.SMOOTH_STONE);
+		k.flat(b, h, Blocks.GRAY_CONCRETE, Blocks.STONE_BRICKS);
+		int mx = b.mx();
+		for (int x = mx - 2; x <= mx + 2; x++) {
+			for (int y = 1; y <= 4; y++) {
+				k.set(x, y, b.z2(), y == 4 ? Blocks.IRON_BARS : Blocks.AIR);
+			}
+			k.keep(x, 1, b.z1() + 2, x, b.z2() + 2);
+		}
+		k.mark(Model.Mark.DOOR, mx, 1, b.z2());
+		k.keep(b.x1() + 1, 1, b.z1() + 2, b.x2() - 1, b.z1() + 4);
+		for (int i = 0; i < 5; i++) {
+			int x = mx - 6 + i * 3;
+			k.set(x, 1, b.z1() + 1, Kit.hero("repair_bench", S));
+			k.set(x + 1, 1, b.z1() + 1, i % 2 == 0 ? Blocks.CHEST.defaultBlockState() : Blocks.BARREL.defaultBlockState());
+			k.villager(x, 1, b.z1() + 3);
+		}
+		Block[] stock = {Blocks.STONE_BRICKS, Blocks.GRAY_CONCRETE, Blocks.BRICKS, Blocks.SMOOTH_STONE, Blocks.OAK_PLANKS, Blocks.GLASS, Blocks.DIRT, Blocks.IRON_BLOCK};
+		int n = k.rng.below(stock.length);
+		for (int z = b.z1() + 6; z + 1 < b.z2() - 1; z += 3) {
+			for (int x : new int[] {b.x1() + 1, b.x2() - 3}) {
+				Block s = stock[n++ % stock.length];
+				k.fill(x, 1, z, x + 2, 1, z + 1, s);
+				k.fill(x + k.rng.below(2), 2, z, x + 1, 2, z + 1, s);
+			}
+		}
+		k.lights(b.x1() + 1, b.z1() + 1, b.x2() - 1, b.z2() - 1, h - 1);
+		k.sign(mx + 4, 3, b.z2() + 1, S, "depot", false);
+		k.lampPost(0, 1, l.d() - 1);
+		return k.build();
+	}
+
 	static Model factory(Lot l) {
 		Rooms k = new Rooms(l, 1, 40);
 		java.util.Arrays.fill(k.openSide, true);

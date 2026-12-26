@@ -284,7 +284,7 @@ public final class CityPlan {
 		}
 		return switch (t) {
 			case "plaza", "playground", "garden", "yard", "crops", "orchard", "pasture", "container_yard", "gas_station", "metro_station" -> 0;
-			case "midrise", "skyscraper" -> 5;
+			case "midrise", "skyscraper", "depot_west", "depot_east" -> 5;
 			case "city_hall", "grand_hotel" -> 3;
 			case "house", "farmhouse", "villa", "university", "police_hq", "lab_tower" -> 2;
 			case "shop" -> 1.5;

@@ -30,6 +30,7 @@ final class Architect {
 			case "school" -> Civic.school(l);
 			case "observatory" -> Civic.observatory(l);
 			case "power_plant" -> Works.powerPlant(l);
+			case "depot_west", "depot_east" -> Works.depot(l);
 			case "warehouse" -> Works.warehouse(l);
 			case "factory" -> Works.factory(l);
 			case "container_yard" -> Works.containerYard(l);

@@ -110,6 +110,8 @@ public final class Buildings {
 		landmark(mk, "theatre", 20, 26, 22, 30, 2, 2);
 		landmark(mk, "supermarket", 20, 26, 20, 28, 1, 1);
 		landmark(in, "power_plant", 30, 40, 26, 34, 1, 1);
+		landmark(ho, "depot_west", 20, 24, 18, 24, 1, 1);
+		landmark(in, "depot_east", 20, 24, 18, 24, 1, 1);
 		landmark(ho, "school", 28, 40, 24, 32, 2, 2);
 		landmark(hi, "observatory", 18, 22, 20, 30, 2, 2);
 		ALL.put("metro_station", new Spec("metro_station", 11, 11, 16, 24, 1, 1, 0, 99, false, null));
