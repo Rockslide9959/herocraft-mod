@@ -67,6 +67,15 @@ public final class Vision {
 	private Vision() {
 	}
 
+	/** v0.18.11: particles on him for everyone but himself: up against his own eyes they covered the view. */
+	static void toOthers(ServerPlayer player, net.minecraft.core.particles.ParticleOptions what, Vec3 at, int count, double wide, double tall) {
+		for (ServerPlayer o : player.serverLevel().players()) {
+			if (o != player) {
+				player.serverLevel().sendParticles(o, what, false, at.x, at.y, at.z, count, wide, tall, wide, 0.0);
+			}
+		}
+	}
+
 	public static void clearSessionState() {
 		LAST_MESSAGE.clear();
 		LAST_TICK.clear();
@@ -620,7 +629,7 @@ public final class Vision {
 			} else if (player.tickCount % 3 == 0) {
 				ServerLevel level = (ServerLevel) player.level();
 				Vec3 c = player.position().add(0, 1.0, 0);
-				level.sendParticles(dust(GOLD, 0.7f), c.x, c.y, c.z, 2, 0.3, 0.7, 0.3, 0.0);
+				toOthers(player, dust(GOLD, 0.7f), c, 2, 0.3, 0.7);
 			}
 		}
 		s = state(player);

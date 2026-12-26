@@ -39,7 +39,7 @@ if [ -f list.txt ]; then
     [ $n -gt 1 ] && q "${r[@]}" -filter_complex "${l}vstack=inputs=$n" -frames:v 1 "$OUT/moves_$v.png"
   done
 fi
-for s in hud hud_shift move_list shift_h_selector; do [ -f vis_still_$s.png ] && cp vis_still_$s.png "$OUT/$s.png"; done
+for s in hud hud_shift move_list guide_0 guide_1 guide_2 guide_3; do [ -f vis_still_$s.png ] && cp vis_still_$s.png "$OUT/$s.png"; done
 if [ -f vis_flight_000.png ]; then
   q -framerate 20 -start_number 0 -i vis_flight_%03d.png -c:v libx264 -pix_fmt yuv420p -crf 21 "$OUT/flight.mp4"
 fi

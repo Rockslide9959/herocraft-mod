@@ -226,7 +226,9 @@ public final class VisionHarness {
 	private static Mob target(ServerLevel level, Vec3 at) {
 		Mob m = EntityType.HUSK.create(level);
 		m.moveTo(at.x, at.y, at.z, 180f, 0f);
-		m.setNoAi(true);
+		// its own mind on, but rooted and harmless: without it a creature never counts as standing on the ground and nothing can move it
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(0);
 		m.setPersistenceRequired();
 		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
 		m.setHealth(1000f);
@@ -291,6 +293,7 @@ public final class VisionHarness {
 	}
 
 	private static void script(Minecraft mc) {
+		mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 		origin = new Vec3(Math.floor(mc.player.getX()) + 0.5, mc.player.getY(), Math.floor(mc.player.getZ()) + 0.5);
 		at(5, () -> server(mc, srv -> rules(srv, me(srv))));
 		String mode;
@@ -420,6 +423,7 @@ public final class VisionHarness {
 			String v = fp ? "fp_" : "tp_";
 			at(t, () -> {
 				orbitYaw = fp ? null : 270f;
+				mc.options.hideGui = !fp; // the hand hides with the HUD
 				mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
 			});
 			Vec3 mid = origin.add(0, 0, 2.5);
@@ -455,7 +459,8 @@ public final class VisionHarness {
 			at(t, () -> server(mc, srv -> {
 				husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
 				husk.setHealth(100f);
-				husk.setNoAi(false);
+				husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.3);
+				husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(4);
 				husk2 = target(me(srv).serverLevel(), origin.add(1.5, 0, 9));
 				husk2.setHealth(60f);
 			}));
@@ -464,7 +469,7 @@ public final class VisionHarness {
 			at(t + 90, () -> server(mc, srv -> System.out.println("[HARNESS] mind control: husk2 health " + husk2.getHealth() + ", controlled "
 					+ (VisionMoves.controlled(me(srv)) == husk))));
 			t = film(t + 4, v + "g_mind_control", 90);
-			ready(t, 0, 8, 3f);
+			ready(t, 0, 7, 14f);
 			cam(t, origin.add(0, 0, 4), 285f, 1.4f, 8f, 1.2f);
 			press(t + 14, K[3], true, 2);
 			t = film(t + 10, v + "h_unleashed", 95);
@@ -475,7 +480,7 @@ public final class VisionHarness {
 			ready(t, 0, 9, 3f);
 			press(t + 14, K[2], true, 2);
 			t = film(t + 10, v + "j_density_dive", 36);
-			ready(t, 12, 5, 20f);
+			ready(t, 12, 2.5, 20f);
 			at(t, () -> server(mc, srv -> {
 				me(srv).setGameMode(GameType.SURVIVAL);
 				VisionFlight.start(me(srv));
@@ -532,9 +537,29 @@ public final class VisionHarness {
 		});
 		shot(t + 16, "move_list");
 		at(t + 17, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
-		press(t + 26, ModKeyBindings.POWER_SELECT, true, 2);
-		shot(t + 36, "shift_h_selector");
-		at(t + 38, () -> mc.setScreen(null));
+		for (int page = 0; page < 4; page++) {
+			int line = page * 12;
+			at(t + 20 + page * 16, () -> {
+				try {
+					var all = com.projecthero.mod.hero.guide.HeroPackGuide.chapters();
+					String title = com.projecthero.mod.hero.guide.HeroPackGuide.visionChapter().title().getString();
+					int ch = 0;
+					while (!all.get(ch).title().getString().equals(title)) {
+						ch++;
+					}
+					var g = new com.projecthero.mod.client.gui.HeroPackGuideScreen();
+					mc.setScreen(g);
+					var m = g.getClass().getDeclaredMethod("openChapter", int.class, int.class);
+					m.setAccessible(true);
+					m.invoke(g, ch, Math.min(line, all.get(ch).lines().size() - 1));
+				} catch (ReflectiveOperationException | RuntimeException e) {
+					System.out.println("[HARNESS] guide error " + e);
+				}
+			});
+			shot(t + 32 + page * 16, "guide_" + page);
+		}
+		t += 60;
+		at(t + 36, () -> mc.setScreen(null));
 		return t + 40;
 	}
 }

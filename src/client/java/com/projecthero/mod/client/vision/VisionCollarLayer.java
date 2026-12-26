@@ -72,7 +72,7 @@ public class VisionCollarLayer extends RenderLayer<AbstractClientPlayer, PlayerM
 			// the yoke on the shoulders, and behind the back a skirt over the cape's top edge
 			MoonKnightCapeLayer.quad(vc, at, light, at(a, INNER, BASE_Y + 0.02f), at(b, INNER, BASE_Y + 0.02f), db, da, u0, 0.9f, u1, 1f);
 			float sa = skirt(a), sb = skirt(b);
-			MoonKnightCapeLayer.quad(vc, at, light, db, da, at(a, RADIUS - sa * 1.4f, BASE_Y + sa), at(b, RADIUS - sb * 1.4f, BASE_Y + sb), u1, 0.9f, u0, 1f);
+			MoonKnightCapeLayer.quad(vc, at, light, db, da, at(a, RADIUS - sa * 0.75f, BASE_Y + sa), at(b, RADIUS - sb * 0.75f, BASE_Y + sb), u1, 0.9f, u0, 1f);
 		}
 		for (int e = 0; e <= n; e += n) { // the two open ends
 			float h = HEIGHT[e] * rise, top = RADIUS + h * sin, y = BASE_Y - h * cos;
@@ -83,7 +83,7 @@ public class VisionCollarLayer extends RenderLayer<AbstractClientPlayer, PlayerM
 	}
 
 	private static float skirt(float a) {
-		return 1.9f * (float) Math.pow(Math.max(0f, Mth.cos(a * Mth.DEG_TO_RAD)), 1.5);
+		return 0.3f + 2.2f * Math.max(0f, Mth.cos(a * Mth.DEG_TO_RAD));
 	}
 
 	private static Vec3 at(float a, float r, float y) {

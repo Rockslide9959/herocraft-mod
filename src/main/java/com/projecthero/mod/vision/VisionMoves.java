@@ -228,10 +228,10 @@ public final class VisionMoves {
 		}
 		anim(p, VisionState.ANIM_SHOT);
 		ServerLevel level = p.serverLevel();
-		int n = (int) Math.max(4, from.distanceTo(end) * 2);
-		for (int i = 1; i <= n; i++) {
+		int n = (int) Math.max(4, from.distanceTo(end) * 4);
+		for (int i = 3; i <= n; i++) {
 			Vec3 at = from.lerp(end, i / (double) n);
-			level.sendParticles(Vision.dust(Vision.GOLD, 0.9f), at.x, at.y, at.z, 1, 0.01, 0.01, 0.01, 0.0);
+			level.sendParticles(Vision.dust(Vision.GOLD, 1.1f), at.x, at.y, at.z, 1, 0.01, 0.01, 0.01, 0.0);
 		}
 		level.sendParticles(ParticleTypes.END_ROD, end.x, end.y, end.z, 4, 0.05, 0.05, 0.05, 0.05);
 		Vision.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.35f, 2.0f);
@@ -382,7 +382,7 @@ public final class VisionMoves {
 		Vec3 stone = Vision.stonePos(p);
 		long charged = now - s.lanceStart;
 		if (charged < VisionConfig.LANCE_CHARGE_TICKS || !run(p).lanceReleased && charged < VisionConfig.LANCE_FULL_TICKS) {
-			level.sendParticles(Vision.dust(Vision.GOLD, 0.8f), stone.x, stone.y, stone.z, 3, 0.25, 0.25, 0.25, 0.0);
+			Vision.toOthers(p, Vision.dust(Vision.GOLD, 0.8f), stone, 3, 0.25, 0.25);
 			return;
 		}
 		VisionState n = s.copy();
@@ -414,9 +414,9 @@ public final class VisionMoves {
 		}
 		ServerLevel level = (ServerLevel) p.level();
 		double len = from.distanceTo(end);
-		for (double d = 0.6; d < len; d += 0.45) {
+		for (double d = 1.2; d < len; d += 0.3) {
 			Vec3 at = from.add(look.scale(d));
-			level.sendParticles(Vision.dust(Vision.GOLD, 1.4f), at.x, at.y, at.z, 1, 0.03, 0.03, 0.03, 0.0);
+			level.sendParticles(Vision.dust(Vision.GOLD, 2.0f), at.x, at.y, at.z, 1, 0.03, 0.03, 0.03, 0.0);
 			if (((int) (d * 3)) % 4 == 0) {
 				level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0.02, 0.02, 0.02, 0.0);
 			}

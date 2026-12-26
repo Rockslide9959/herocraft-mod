@@ -189,7 +189,7 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			((HumanoidModel) parent).copyPropertiesTo(g);
 			copyLayers(g);
 			show(g, top, legs);
-			float flicker = 0.6f + 0.2f * Mth.sin(time * 0.9f) + 0.1f * Mth.sin(time * 2.3f + 1f);
+			float flicker = 0.45f + 0.15f * Mth.sin(time * 0.9f) + 0.1f * Mth.sin(time * 2.3f + 1f);
 			int a = Mth.clamp(Math.round(255 * flicker), 0, 255);
 			// additive: a gold-white glow over the suit
 			int shell = (a << 24) | 0xFFE6A0;
