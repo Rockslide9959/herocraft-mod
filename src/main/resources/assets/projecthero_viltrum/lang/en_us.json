@@ -47,7 +47,7 @@
   "projecthero.guide.space.imperial_arena": "Thragg's Imperial Arena",
   "projecthero.guide.space.imperial_arena.body": "A colosseum 124 blocks across, north of the landing yard at X 0, Z -360 (/locate structure projecthero:imperial_arena finds it too). Gates on the east, south and west lead through the stands to a raised floor, and the Grand Regent's throne looks down from the north balcony. Right-click the Challenge Dais in the middle to call Thragg out. Every member of your squad within 60 blocks fights with you, and his health grows with the number of fighters. Beating him ends the Viltrumite invasion of Earth. One fight at a time; when it ends the arena is rebuilt and the next team can challenge.",
 
-  "projecthero.jei.viltrumite_plating": "Dropped by every Viltrumite. Four of them go into the Viltrum Star Chart.",
-  "projecthero.jei.coordinate_fragment": "Each named Viltrumite commander of the invasion drops one. Four of them go into the Viltrum Star Chart.",
+  "projecthero.jei.viltrumite_plating": "Dropped by Viltrumites and found in outpost caches. Makes and repairs the Viltrumite armour and weapons; four of them go into the Viltrum Star Chart.",
+  "projecthero.jei.coordinate_fragment": "Everyone who fought a named Viltrumite commander of the invasion gets one. Four of them go into the Viltrum Star Chart.",
   "projecthero.jei.viltrum_star_chart": "Use it to unlock Viltrum in the rocket's flight computer, for you and your squad. It isn't used up. On Viltrum it points to Thragg's Imperial Arena, where the Challenge Dais starts the fight with the whole squad nearby."
 }

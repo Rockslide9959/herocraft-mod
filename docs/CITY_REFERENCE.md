@@ -330,7 +330,7 @@ that would hang in the air go last.
 **The crew (`CityRepair.plan`, once a second).**
 
 - An area is worked once it and its neighbours were quiet for `repairDelayTicks` (600, 30 s).
-- Worst areas first, one builder each before anyone gets a second, 4 an area at most, any number of areas at once.
+- Worst first: each builder goes to the area with the most left to do per builder there, 4 an area at most.
 - Up to `roundTheClockBlocks` (40) broken blocks, builders come by day (0-12000). From there on, day and night.
 - A City keeps one builder for every 50 blocks it is wide (`buildersFor`: about 5 today, 12 at 600), or `builders`. The
   depot hires a missing one every `hireDelayTicks` (a day), or `hireDelayDamagedTicks` (2 min) while something is broken.
@@ -341,10 +341,14 @@ that would hang in the air go last.
 **One builder's job (`CityRepair.Job`):** walk, build, climb, come down.
 
 - He works from a safe spot: solid ground outside the damage, never on or under a block still to come.
-- Holes are filled from the rim, `groundBlocksPerSwing` (3) blocks a swing, thrown in from up to 26 blocks. Roads and
+- Holes are filled from the rim, `groundBlocksPerSwing` (3) blocks a swing (up to three times that in a crater of thousands), thrown in from up to 26 blocks. Roads and
   buildings go one block a swing, within 5.5 blocks, on scaffolding (40 high at most) for high spots.
-- Getting no nearer for 5 s, he clambers over to his spot. With nothing done for 60 s he is relieved and rests 30 s. An
-  area that beat two builders is worked from afar. So every repair ends.
+- Stuck (user: "like the video", `callForHelp`): getting no nearer for 5 s, or nothing done for 60 s. He waves for 3 s with
+  "STUCK" over his head (`CityBuilderMarkPayload`, it runs out by itself). The nearest teammate, in the same area or free,
+  says "I take over" and gets his spot; he is put back on the street and rests. If nobody can come, he clambers over to
+  his spot himself. An area that beat two builders is worked from afar. So every repair ends.
+- Looks (`CityBuilderArms`): Repair Workers have two loose arms, extra parts of the villager model with the folded arms'
+  texture. They swing the tool, or carry the next road or building block (the offhand item, drop chance 0).
 - Monsters within 10 blocks or a raid stop the work, for 5 minutes after the last damage at most.
 - With no builder at all, damage fills in on its own after `selfRepairAfterTicks`.
 
@@ -354,7 +358,7 @@ never above their feet, and the action bar asks them to step out.
 **Performance.** The hook only queues the change. The queue is worked through for at most 2 ms a tick, and at most three
 work-spot searches run in a tick, all builders together. `City.lastTickNanos()` is what it all took in the last tick.
 
-**Counts.** `CityRepair.stats(level, city)`: builders alive and wanted, builders at work (where, on what, blocks placed),
+**Counts.** `CityRepair.stats(level, city)`: one `Team` per area with builders at work (its step HOLE / GROUND / STREET / WALLS and the percentage of its repair, for the City Table), builders alive and wanted, builders at work (where, on what, blocks placed),
 ground, road and building blocks left, areas left, repairs finished, blocks rebuilt. Shown at the Repair Bench and by
 `/projecthero city status`; the Mayor's City Table reads the same.
 

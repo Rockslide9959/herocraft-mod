@@ -1,0 +1,31 @@
+{
+  "parent": "projecthero:viltrum_named",
+  "display": {
+    "icon": {
+      "id": "projecthero:thragg_trophy"
+    },
+    "title": {
+      "translate": "advancement.projecthero.viltrum_thragg.title"
+    },
+    "description": {
+      "translate": "advancement.projecthero.viltrum_thragg.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code_trigger"
+    ]
+  ],
+  "rewards": {
+    "experience": 1000
+  }
+}

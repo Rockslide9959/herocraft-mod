@@ -78,3 +78,7 @@ gravity/air values, dais with no starter + busy + replay, arena/city/terrain lay
 
 `scratchpad/viltrum_v0187_assets.js` writes the item/block textures, models, recipe and the dimension/worldgen JSON
 (`--items-only` for just the items, `--preview out.png` for a sheet).
+
+## v0.18.11: Plating gear
+
+`viltrumite_plating` now makes and repairs armour and weapons, and Thragg's arena gives the same share as the finale (trophy and cuirass once per player). See `VILTRUMITE_GEAR_REFERENCE.md`.

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "projecthero:block/anissa_trophy"
+    },
+    "facing=east": {
+      "model": "projecthero:block/anissa_trophy",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "projecthero:block/anissa_trophy",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "projecthero:block/anissa_trophy",
+      "y": 270
+    }
+  }
+}

@@ -11,5 +11,7 @@ public final class CityClient {
 
 	public static void initialize() {
 		MenuScreens.register(CityBlocks.SAFE_DEPOSIT_MENU, SafeDepositScreen::new);
+		CityBuilderMarks.initialize();
+		CityBuilderArms.initialize(); // v0.18.11
 	}
 }

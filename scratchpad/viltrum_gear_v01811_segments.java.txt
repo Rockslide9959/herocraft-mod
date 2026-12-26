@@ -1,0 +1,363 @@
+		segment("noslimes", ViltrumGearHarness::noSlimes);
+		segment("skins", ViltrumGearHarness::skins);
+		segment("brothers", () -> boss(ViltrumKind.LUCAN));
+		segment("worn", ViltrumGearHarness::worn);
+		segment("held", ViltrumGearHarness::held);
+		segment("trophies", ViltrumGearHarness::trophies);
+		segment("specials", ViltrumGearHarness::specials);
+		segment("spoils", ViltrumGearHarness::spoils);
+//====BODY
+
+	// ---------------------------------------------------------------- v0.18.11: Lucan and Vidor between two soldiers
+
+	private static void skins() {
+		Vec3[] base = new Vec3[1];
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			Vec3 c = Vec3.atBottomCenterOf(pad).add(0, 0, 14);
+			base[0] = c;
+			for (int i = 0; i < 4; i++) {
+				ViltrumiteEntity b = i == 1 ? ViltrumiteMod.boss(ViltrumKind.LUCAN).create(l) : i == 2 ? ViltrumiteMod.boss(ViltrumKind.VIDOR).create(l)
+						: ViltrumiteMod.VILTRUMITE.create(l);
+				Vec3 at = ground(l, c.x + (1.5 - i) * 1.4, c.z);
+				b.moveTo(at.x, at.y + 0.02, at.z, 180, 0);
+				b.setYHeadRot(180);
+				b.setYBodyRot(180);
+				b.setVariant(i == 0 ? 2 : 5);
+				b.setNoAi(true);
+				l.addFreshEntity(b);
+				spawned.add(b);
+			}
+			look(p, c.add(0, 1.5, -4.2), c.add(0, 1.0, 0));
+		});
+		ticks(60);
+		shot("lucan_vidor_front");
+		server(p -> look(p, base[0].add(0, 1.5, 4.2), base[0].add(0, 1.0, 0)));
+		ticks(30);
+		shot("lucan_vidor_back");
+		for (int i = 1; i < 3; i++) {
+			int n = i;
+			server(p -> {
+				Vec3 at = spawned.get(n).position();
+				look(p, at.add(0.3, 1.6, -2.3), at.add(0, 1.35, 0));
+			});
+			ticks(25);
+			shot(i == 1 ? "lucan_close" : "vidor_close");
+		}
+	}
+
+	// ---------------------------------------------------------------- the gear on wide and slim players, front and back
+
+	private static final List<net.minecraft.client.player.RemotePlayer> dolls = new ArrayList<>();
+
+	private static ItemStack of(Item i) {
+		return new ItemStack(i);
+	}
+
+	private static java.util.UUID skin(boolean slim, int from) {
+		for (int i = from;; i++) {
+			java.util.UUID u = new java.util.UUID(77L, i);
+			if ((net.minecraft.client.resources.DefaultPlayerSkin.get(u).model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM) == slim) {
+				return u;
+			}
+		}
+	}
+
+	/** Client-only players: a default skin with wide or slim arms, in the set. */
+	private static void doll(Vec3 at, boolean slim, int n, Item chest, Item hand) {
+		var d = new net.minecraft.client.player.RemotePlayer(MC.level, new com.mojang.authlib.GameProfile(skin(slim, n * 40), "Doll" + n));
+		d.setId(900000 + n);
+		d.moveTo(at.x, at.y, at.z, 180, 0);
+		d.setYBodyRot(180);
+		d.setYHeadRot(180);
+		d.yBodyRotO = d.yHeadRotO = 180;
+		d.getEntityData().set(new Object() {
+			net.minecraft.network.syncher.EntityDataAccessor<Byte> layers() {
+				return net.minecraft.network.syncher.EntityDataSerializers.BYTE.createAccessor(17);
+			}
+		}.layers(), (byte) 127);
+		if (chest != null) {
+			d.setItemSlot(EquipmentSlot.HEAD, of(com.projecthero.mod.viltrumite.gear.ViltrumGear.HELMET));
+			d.setItemSlot(EquipmentSlot.CHEST, of(chest));
+			d.setItemSlot(EquipmentSlot.LEGS, of(com.projecthero.mod.viltrumite.gear.ViltrumGear.LEGGINGS));
+			d.setItemSlot(EquipmentSlot.FEET, of(com.projecthero.mod.viltrumite.gear.ViltrumGear.BOOTS));
+		}
+		if (hand != null) {
+			d.setItemSlot(EquipmentSlot.MAINHAND, of(hand));
+		}
+		MC.level.addEntity(d);
+		dolls.add(d);
+	}
+
+	private static void noDolls() {
+		client(() -> {
+			dolls.forEach(Entity::discard);
+			dolls.clear();
+		});
+	}
+
+	private static Vec3 row() {
+		Vec3[] c = new Vec3[1];
+		server(p -> {
+			Vec3 b = Vec3.atBottomCenterOf(pad).add(0, 0, 14);
+			c[0] = ground(p.serverLevel(), b.x, b.z);
+		});
+		return c[0];
+	}
+
+	private static void view(String name, Vec3 eye, Vec3 to) {
+		server(p -> look(p, eye, to));
+		ticks(25);
+		shot(name);
+	}
+
+	private static void worn() {
+		client(() -> {
+			MC.options.hideGui = true;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		Vec3 c = row();
+		client(() -> {
+			doll(c.add(1.5, 0, 0), false, 1, com.projecthero.mod.viltrumite.gear.ViltrumGear.CHESTPLATE, null);
+			doll(c, true, 2, com.projecthero.mod.viltrumite.gear.ViltrumGear.CHESTPLATE, null);
+			doll(c.add(-1.5, 0, 0), false, 3, com.projecthero.mod.viltrumite.gear.ViltrumGear.REGENT_CUIRASS, null);
+		});
+		view("worn_front", c.add(0, 1.5, -3.2), c.add(0, 1.0, 0));
+		view("worn_back", c.add(0, 1.5, 3.2), c.add(0, 1.0, 0));
+		view("worn_side", c.add(3.3, 1.5, -1.6), c.add(0.6, 1.0, 0));
+		view("worn_close_wide", c.add(1.7, 1.7, -1.7), c.add(1.5, 1.2, 0));
+		view("worn_close_slim", c.add(0.2, 1.7, -1.7), c.add(0, 1.2, 0));
+		view("worn_close_regent", c.add(-1.3, 1.7, -1.7), c.add(-1.5, 1.2, 0));
+		noDolls();
+	}
+
+	private static void held() {
+		Vec3 c = row();
+		List<Item> w = com.projecthero.mod.viltrumite.gear.ViltrumGear.weapons();
+		client(() -> {
+			MC.options.hideGui = true;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+			for (int i = 0; i < w.size(); i++) {
+				doll(c.add((2 - i) * 1.7, 0, 0), i % 2 == 1, 10 + i, com.projecthero.mod.viltrumite.gear.ViltrumGear.CHESTPLATE, w.get(i));
+			}
+		});
+		view("held_front", c.add(0, 1.6, -4.4), c.add(0, 1.0, 0));
+		view("held_back", c.add(0, 1.6, 4.4), c.add(0, 1.0, 0));
+		view("held_side", c.add(4.6, 1.8, -3.0), c.add(0, 1.0, 0));
+		for (int i = 0; i < w.size(); i++) {
+			int n = i;
+			view("held_close_" + BuiltInRegistries.ITEM.getKey(w.get(i)).getPath(), c.add((2 - n) * 1.7 + 0.9, 1.5, -1.7), c.add((2 - n) * 1.7 + 0.1, 0.9, 0));
+		}
+		noDolls();
+		client(() -> MC.options.hideGui = false);
+		server(p -> {
+			p.getInventory().clearContent();
+			for (int i = 0; i < 5; i++) {
+				p.getInventory().setItem(i, of(w.get(i)));
+			}
+			List<Item> a = com.projecthero.mod.viltrumite.gear.ViltrumGear.armour();
+			for (int i = 0; i < 5; i++) {
+				p.getInventory().setItem(9 + i, of(a.get(i)));
+			}
+			int s = 18;
+			for (var b : com.projecthero.mod.viltrumite.gear.ViltrumGear.TROPHIES.values()) {
+				p.getInventory().setItem(s++, new ItemStack(b));
+			}
+			look(p, c.add(0, 1.6, -4), c.add(0, 1.2, 0));
+		});
+		for (int i = 0; i < 5; i++) {
+			int n = i;
+			client(() -> MC.player.getInventory().selected = n);
+			ticks(25);
+			shot("firstperson_" + BuiltInRegistries.ITEM.getKey(w.get(i)).getPath());
+		}
+		server(p -> p.setGameMode(GameType.SURVIVAL));
+		ticks(10);
+		client(() -> MC.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player)));
+		ticks(10);
+		shot("inventory_icons");
+		client(() -> MC.setScreen(null));
+		server(p -> p.getInventory().clearContent());
+	}
+
+	private static void trophies() {
+		Vec3 c = row();
+		BlockPos b = BlockPos.containing(c);
+		server(p -> {
+			int i = 0;
+			for (var t : com.projecthero.mod.viltrumite.gear.ViltrumGear.TROPHIES.values()) {
+				BlockPos at = b.offset(4 - i++, 0, 0);
+				p.serverLevel().setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+				p.serverLevel().setBlockAndUpdate(at.above(), t.defaultBlockState());
+			}
+		});
+		client(() -> MC.options.hideGui = true);
+		view("trophies", c.add(0.5, 2.4, -4.2), c.add(0.5, 1.4, 0));
+		view("trophies_back", c.add(0.5, 2.4, 4.2), c.add(0.5, 1.4, 0));
+		server(p -> {
+			for (int i = -4; i < 6; i++) {
+				p.serverLevel().removeBlock(b.offset(i, 1, 0), false);
+				p.serverLevel().removeBlock(b.offset(i, 0, 0), false);
+			}
+		});
+	}
+
+	private static void noSlimes() {
+		server(p -> p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Slime.class, p.getBoundingBox().inflate(300)).forEach(Entity::discard));
+		ticks(25);
+	}
+
+	private static net.minecraft.client.player.RemotePlayer twin;
+	private static net.minecraft.world.entity.decoration.ArmorStand eye;
+
+	/** A client-only double of the player (the camera stands to the side, where the game doesn't draw your own body). */
+	private static void twinOn(Vec3 cam, Vec3 to) {
+		client(() -> {
+			doll(MC.player.position(), false, 60, com.projecthero.mod.viltrumite.gear.ViltrumGear.CHESTPLATE, null);
+			twin = dolls.get(dolls.size() - 1);
+			eye = new net.minecraft.world.entity.decoration.ArmorStand(MC.level, cam.x, cam.y - 1.7775, cam.z);
+			eye.setNoGravity(true);
+			eye.setId(900500);
+			eye.setYRot(yaw(to.subtract(cam)));
+			eye.setXRot(pitch(to.subtract(cam)));
+			eye.yRotO = eye.getYRot();
+			eye.xRotO = eye.getXRot();
+			eye.setYHeadRot(eye.getYRot());
+			eye.yHeadRotO = eye.getYRot();
+			eye.xo = eye.xOld = cam.x;
+			eye.yo = eye.yOld = cam.y - 1.7775;
+			eye.zo = eye.zOld = cam.z;
+			MC.setCameraEntity(eye);
+		});
+	}
+
+	private static void copyTwin() {
+		var d = twin;
+		var p = MC.player;
+		if (d == null || p == null || d.isRemoved()) {
+			return;
+		}
+		d.lerpTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), 1);
+		d.lerpHeadTo(p.getYRot(), 1);
+		for (EquipmentSlot s : EquipmentSlot.values()) {
+			if (!ItemStack.matches(d.getItemBySlot(s), p.getItemBySlot(s))) {
+				d.setItemSlot(s, p.getItemBySlot(s).copy());
+			}
+		}
+		d.getEntityData().set(net.minecraft.network.syncher.EntityDataSerializers.BYTE.createAccessor(8), (byte) (p.isUsingItem() ? 1 : 0));
+		if (p.swinging && !d.swinging) {
+			d.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+		}
+	}
+
+	private static void twinOff() {
+		client(() -> {
+			twin = null;
+			MC.setCameraEntity(MC.player);
+		});
+		noDolls();
+	}
+
+	/** Each weapon on three soldiers: they stand until the blow lands (so it shows), the second time they fight. */
+	private static void specials() {
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> copyTwin());
+		client(() -> {
+			MC.options.hideGui = true;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		for (Item w : com.projecthero.mod.viltrumite.gear.ViltrumGear.weapons()) {
+			String id = BuiltInRegistries.ITEM.getKey(w).getPath();
+			boolean hold = ((com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem) w).special().charged();
+			server(p -> {
+				stage(p);
+				boolean regent = w == com.projecthero.mod.viltrumite.gear.ViltrumGear.CONQUESTS_GAUNTLET;
+				p.setItemSlot(EquipmentSlot.HEAD, of(com.projecthero.mod.viltrumite.gear.ViltrumGear.HELMET));
+				p.setItemSlot(EquipmentSlot.CHEST, of(regent ? com.projecthero.mod.viltrumite.gear.ViltrumGear.REGENT_CUIRASS : com.projecthero.mod.viltrumite.gear.ViltrumGear.CHESTPLATE));
+				p.setItemSlot(EquipmentSlot.LEGS, of(com.projecthero.mod.viltrumite.gear.ViltrumGear.LEGGINGS));
+				p.setItemSlot(EquipmentSlot.FEET, of(com.projecthero.mod.viltrumite.gear.ViltrumGear.BOOTS));
+				p.getInventory().setItem(0, of(w));
+				p.connection.teleport(arena.x, arena.y, arena.z, 0, 4);
+			});
+			client(() -> MC.player.getInventory().selected = 0);
+			ticks(15);
+			twinOn(arena.add(-3.9, 1.9, 0.6), arena.add(0, 1.0, 2.0));
+			ticks(5);
+			film("special_" + id);
+			for (int round = 0; round < 2; round++) {
+				server(p -> {
+					ServerLevel l = p.serverLevel();
+					p.getCooldowns().removeCooldown(w);
+					p.connection.teleport(arena.x, arena.y, arena.z, 0, 4);
+					for (int i = 0; i < 3; i++) {
+						ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(l);
+						v.moveTo(arena.x + (i - 1) * 1.5, arena.y, arena.z + (i == 1 ? 2.8 : 3.8), 180, 0);
+						v.setYBodyRot(180);
+						v.setYHeadRot(180);
+						v.setVariant(2 + i * 4);
+						v.setNoAi(true);
+						l.addFreshEntity(v);
+						spawned.add(v);
+					}
+				});
+				ticks(16);
+				for (int i = 0; i < 2; i++) {
+					client(() -> {
+						MC.gameMode.attack(MC.player, MC.level.getEntity(spawned.get(1).getId()));
+						MC.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+					});
+					ticks(18);
+				}
+				client(() -> MC.options.keyUse.setDown(true));
+				ticks(hold ? 32 : 3);
+				client(() -> MC.options.keyUse.setDown(false));
+				ticks(2);
+				server(p -> spawned.forEach(e -> ((ViltrumiteEntity) e).setNoAi(false)));
+				ticks(30);
+				server(p -> {
+					StringBuilder b = new StringBuilder(id + " left:");
+					spawned.forEach(e -> b.append(' ').append(((net.minecraft.world.entity.LivingEntity) e).getHealth()));
+					log(b.toString());
+				});
+				clearSpawned();
+			}
+			filming = null;
+			twinOff();
+			ticks(5);
+		}
+	}
+
+	/** What one fighter gets for Conquest and Thragg: chat, inventory. */
+	private static void spoils() {
+		for (ViltrumKind k : new ViltrumKind[] { ViltrumKind.CONQUEST, ViltrumKind.THRAGG }) {
+			client(() -> {
+				MC.options.hideGui = false;
+				MC.options.setCameraType(CameraType.FIRST_PERSON);
+				MC.gui.getChat().clearMessages(true);
+			});
+			server(p -> {
+				p.getInventory().clearContent();
+				stage(p);
+				p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+				spawned.add(ViltrumInvasion.spawnNamed(p.serverLevel(), k, arena.add(0, 1, 6)));
+			});
+			for (int i = 0; i < 80 && ask(p -> spawned.get(0).isAlive()); i++) {
+				server(p -> {
+					ViltrumiteBossEntity t = (ViltrumiteBossEntity) spawned.get(0);
+					t.invulnerableTime = 0;
+					if (!t.defeated()) {
+						t.setHealth(1);
+						t.hurt(p.damageSources().playerAttack(p), 5000);
+					}
+				});
+				ticks(5);
+			}
+			log(k + " alive " + ask(p -> spawned.get(0).isAlive()));
+			ticks(30);
+			shot("spoils_" + k.id + "_chat");
+			client(() -> MC.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player)));
+			ticks(10);
+			shot("spoils_" + k.id + "_inventory");
+			client(() -> MC.setScreen(null));
+			clearSpawned();
+		}
+	}
