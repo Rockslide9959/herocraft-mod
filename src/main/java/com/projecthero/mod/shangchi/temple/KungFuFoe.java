@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * The shared {@link BossThreat} table picks whom they go for. The fight lives in the entity; only who is in one is also kept in {@link MasterTrial}.
  */
 public abstract class KungFuFoe extends PathfinderMob implements Trial {
-	public static final int WAITING = 0, FIGHTING = 1, RESTING = 2;
+	public static final int WAITING = 0, FIGHTING = 1, RESTING = 2, /** the fight goes on somewhere else */ AWAY = 3;
 	private static final EntityDataAccessor<Integer> ANIM = SynchedEntityData.defineId(KungFuFoe.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(KungFuFoe.class, EntityDataSerializers.INT);
 
@@ -199,6 +199,20 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 			sound(SoundEvents.BELL_BLOCK, 1.4f, 0.6f);
 		}
 		p.displayClientMessage(Component.translatable("message.projecthero.temple_master.begin").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+	}
+
+	/** He goes on with a fight that began elsewhere: the same people, his health as it was. */
+	protected void takeOver(List<ServerPlayer> all, UUID starter, float health) {
+		this.starter = starter;
+		entityData.set(MODE, FIGHTING);
+		setHealth(health);
+		threat.clear();
+		for (ServerPlayer p : all) {
+			fighters.add(p.getUUID());
+			MasterTrial.add(p, this);
+			bar.addPlayer(p);
+		}
+		setTarget(all.isEmpty() ? null : all.get(0));
 	}
 
 	public void say(ServerPlayer p, String key, Object... args) {

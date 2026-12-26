@@ -31,9 +31,6 @@ public final class ShangClient {
 			ShangClock.tick();
 			if (mc.level != null && !mc.isPaused()) {
 				RingFlight.tick(mc.level);
-				if (mc.player != null) {
-					com.projecthero.mod.shangchi.temple.TempleMaster.carry(mc.player);
-				}
 				MasterCourt.tick(mc.level);
 			}
 		});

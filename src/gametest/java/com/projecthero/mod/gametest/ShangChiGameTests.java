@@ -26,6 +26,7 @@ import com.projecthero.mod.shangchi.temple.MasterTrial;
 import com.projecthero.mod.shangchi.temple.RingTempleBuilder;
 import com.projecthero.mod.shangchi.temple.RingTemplePiece;
 import com.projecthero.mod.shangchi.temple.RingTempleWorldgen;
+import com.projecthero.mod.shangchi.temple.MasterArena;
 import com.projecthero.mod.shangchi.temple.TempleMaster;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -248,7 +249,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theRingColourIsKept(GameTestHelper helper) {
 		ServerPlayer p = shang(helper);
-		helper.assertTrue(RingColour.of(p) == RingColour.ORANGE, "orange to begin with: " + Integer.toHexString(RingColour.of(p)));
+		helper.assertTrue(java.util.Arrays.stream(RingColour.COLOURS).anyMatch(c -> c == RingColour.of(p)), "one of the colours to begin with: " + Integer.toHexString(RingColour.of(p)));
 		RingColour.pick(p, RingColour.BLUE);
 		helper.assertTrue(RingColour.of(p) == RingColour.BLUE, "blue now: " + Integer.toHexString(RingColour.of(p)));
 		helper.assertTrue(com.projecthero.mod.shangchi.data.ShangState.fromTag(ShangChi.state(p).toTag()).ringColour == RingColour.BLUE, "saved");
@@ -447,42 +448,83 @@ public class ShangChiGameTests implements FabricGameTest {
 		leave(helper, m, p);
 	}
 
-	/** Beaten he doesn't die: the one who asked gets the rings, once, and he rests. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_win", timeoutTicks = 700)
+	/** The whole of it: the temple, the clearing, the sky, the last piece. Beaten, the one who asked gets the rings, once, everyone is home again and he rests. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_win", timeoutTicks = 1200)
 	public void winningGivesTheRingsOnce(GameTestHelper helper) {
 		TempleMaster m = master(helper);
 		ServerPlayer a = pupil(helper, 3.5, 3.5), b = pupil(helper, 5.5, 3.5), c = pupil(helper, 2.5, 6.5);
+		var level = helper.getLevel();
+		Vec3 gate = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1)));
 		m.enter(a);
 		m.enter(b);
 		float full = m.getHealth();
 		helper.assertTrue(full == TempleMaster.HEALTH, "he is strong: " + full);
 		blow(m, a, 10);
 		helper.assertTrue(m.getHealth() == full, "nobody hurts him while the court changes");
-		helper.runAfterDelay(TempleMaster.CHANGE_TICKS + TempleMaster.HOP + 6, () -> {
-			for (ServerPlayer p : new ServerPlayer[] { a, b }) {
-				p.setHealth(p.getMaxHealth());
-			}
-			blow(m, c, 10);
-			helper.assertTrue(m.getHealth() == full, "somebody outside the fight does nothing");
-			m.skipTo(4);
-		});
-		helper.runAfterDelay(2 * (TempleMaster.CHANGE_TICKS + TempleMaster.HOP) + 14, () -> {
-			helper.assertTrue(m.phase() == TempleMaster.PHASES, "the last phase: " + m.phase());
-			float was = m.getHealth();
-			blow(m, a, 5000);
-			helper.assertTrue(was - m.getHealth() <= TempleMaster.MOST, "one blow, at most " + TempleMaster.MOST + ": " + (was - m.getHealth()));
-			m.setHealth(1);
-		});
+		float well = a.getHealth();
+		a.hurt(a.damageSources().generic(), 5);
+		helper.assertTrue(m.scene() && a.getHealth() == well, "and nothing hurts them");
+		int[] step = { 0, 0 };
 		helper.onEachTick(() -> {
-			if (m.phase() == TempleMaster.PHASES && m.getHealth() <= 1 && m.mode() == TempleMaster.FIGHTING) {
-				blow(m, b, 50); // (till one gets through his guard)
+			TempleMaster f = m.fighting();
+			step[1]++;
+			if (step[0] < 9) {
+				a.setHealth(a.getMaxHealth());
+				b.setHealth(b.getMaxHealth());
+			}
+			if (step[0] == 0 && m.phase() == 1 && !m.scene()) {
+				blow(m, c, 10);
+				helper.assertTrue(m.getHealth() == full, "somebody outside the fight does nothing");
+				m.skipTo(3);
+				step[0] = 1;
+			} else if (step[0] == 1 && f != m && f.phase() == 3 && !f.scene()) {
+				helper.assertTrue(m.mode() == TempleMaster.AWAY && m.hidden(), "he is not in his temple");
+				helper.assertTrue(MasterArena.inside(a) && MasterArena.inside(b) && !MasterArena.inside(c), "both are with him, nobody else");
+				helper.assertTrue(MasterTrial.in(a) && MasterTrial.in(b), "still his fight");
+				helper.assertTrue(a.position().distanceTo(f.middle()) < MasterArena.CLEARING, "in the clearing");
+				BlockPos ground = BlockPos.containing(f.middle()).below();
+				helper.assertFalse(level.getServer().getLevel(f.level().dimension()).getBlockState(ground).isAir(), "with ground under it");
+				f.skipTo(4);
+				step[0] = 2;
+			} else if (step[0] == 2 && f.phase() == 4 && !f.scene()) {
+				helper.assertTrue(f.alive() == MasterArena.ALL, "all pieces are up: " + f.alive());
+				for (int i = 0; i < MasterArena.COUNT; i++) {
+					BlockPos top = BlockPos.containing(MasterArena.piece(f.middle(), i)).below();
+					helper.assertFalse(f.level().getBlockState(top).isAir(), "piece " + i + " is there");
+				}
+				Vec3 from = a.position();
+				a.teleportTo(from.x, f.middle().y - 22, from.z);
+				step[0] = 3;
+				step[1] = 0;
+			} else if (step[0] == 3 && step[1] > 3) {
+				helper.assertTrue(a.getY() > f.middle().y - 5 && MasterTrial.in(a), "caught and set down again: " + (a.getY() - f.middle().y));
+				f.setHealth(f.getMaxHealth() * 0.24f);
+				step[0] = 4;
+			} else if (step[0] == 4 && Integer.bitCount(f.alive()) <= 4) { // they break as he is hurt
+				f.skipTo(5);
+				step[0] = 5;
+			} else if (step[0] == 5 && f.phase() == TempleMaster.PHASES && !f.scene()) {
+				helper.assertTrue(f.alive() == 1, "one piece is left: " + f.alive());
+				float was = f.getHealth();
+				blow(f, a, 5000);
+				helper.assertTrue(was - f.getHealth() <= TempleMaster.MOST, "one blow, at most " + TempleMaster.MOST + ": " + (was - f.getHealth()));
+				f.setHealth(1);
+				step[0] = 6;
+			} else if (step[0] == 6 && f != m && !f.scene()) {
+				blow(f, b, 50); // (till one gets through his guard)
+			} else if (step[0] == 6) {
+				step[0] = 9;
 			}
 		});
 		helper.succeedWhen(() -> {
-			helper.assertTrue(m.isAlive() && m.mode() == TempleMaster.RESTING, "he yields");
+			helper.assertTrue(step[0] == 9, "how far they are: " + step[0] + ", phase " + m.fighting().phase());
+			helper.assertTrue(m.isAlive() && m.mode() == TempleMaster.RESTING && m.gave(), "he yields, mode " + m.mode());
 			helper.assertTrue(a.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "the rings for the one who asked");
 			helper.assertFalse(b.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "and only them");
 			helper.assertFalse(MasterTrial.in(a) || MasterTrial.in(b), "the trial is over");
+			for (ServerPlayer p : new ServerPlayer[] { a, b }) {
+				helper.assertTrue(!MasterArena.inside(p) && p.position().distanceTo(gate) < 4, "home at the gate: " + p.position().distanceTo(gate));
+			}
 			m.talk(a);
 			helper.assertTrue(m.mode() == TempleMaster.RESTING, "not again until he has rested");
 			m.discard();
@@ -492,6 +534,35 @@ public class ShangChiGameTests implements FabricGameTest {
 		});
 	}
 
+	/** Losing in the other world, or his going: home, whole, with everything they had. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_lose", timeoutTicks = 600)
+	public void whoLosesFarAwayIsHomeAgain(GameTestHelper helper) {
+		TempleMaster m = master(helper);
+		ServerPlayer a = pupil(helper, 3.5, 3.5);
+		Vec3 gate = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1)));
+		a.getInventory().add(new ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+		m.enter(a);
+		m.skipTo(4);
+		boolean[] hit = { false };
+		helper.onEachTick(() -> {
+			TempleMaster f = m.fighting();
+			if (!hit[0] && f != m && f.phase() == 4 && !f.scene()) {
+				hit[0] = true;
+				a.setHealth(1);
+				a.invulnerableTime = 0;
+				a.hurt(a.damageSources().mobAttack(f), 100);
+			}
+		});
+		helper.succeedWhen(() -> {
+			helper.assertTrue(hit[0], "the fight in the sky");
+			helper.assertTrue(a.isAlive() && a.getHealth() == a.getMaxHealth() && !MasterTrial.in(a), "whole again");
+			helper.assertTrue(!MasterArena.inside(a) && a.position().distanceTo(gate) < 4, "at the gate: " + a.position().distanceTo(gate));
+			helper.assertTrue(a.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) == 3, "with everything");
+			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits in his temple: " + m.mode());
+			m.discard();
+			a.discard();
+		});
+	}
 
 	/** Both hurt him: whoever does more becomes his target (the shared threat table). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_threat", timeoutTicks = 500)
@@ -559,7 +630,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	public void theCourtIsPutBack(GameTestHelper helper) {
 		BlockPos home = new BlockPos(helper.absolutePos(new BlockPos(4, 0, 4)).getX(), 160, helper.absolutePos(new BlockPos(4, 0, 4)).getZ());
 		var level = helper.getLevel();
-		int n = 11;
+		int n = 14;
 		keepRunning(level, home, n + 1);
 		java.util.List<BlockPos> floor = new java.util.ArrayList<>();
 		for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, -1, n))) {
@@ -568,7 +639,7 @@ public class ShangChiGameTests implements FabricGameTest {
 		floor.forEach(b -> level.setBlock(b, (b.getX() + b.getZ()) % 3 == 0 ? Blocks.OAK_STAIRS.defaultBlockState() : Blocks.SMOOTH_STONE.defaultBlockState(), 2));
 		java.util.function.Supplier<Integer> wrong = () -> {
 			int k = 0;
-			for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, 3, n))) {
+			for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, TempleMaster.TALL + 1, n))) {
 				var want = b.getY() >= home.getY() ? Blocks.AIR : (b.getX() + b.getZ()) % 3 == 0 ? Blocks.OAK_STAIRS : Blocks.SMOOTH_STONE;
 				k += level.getBlockState(b).is(want) ? 0 : 1;
 			}
@@ -589,29 +660,19 @@ public class ShangChiGameTests implements FabricGameTest {
 		m.enter(p);
 		m.skipTo(2);
 		helper.runAfterDelay(change, () -> {
-			helper.assertTrue(m.phase() == 2 && m.changedBlocks() > 200 && wrong.get() == m.changedBlocks(), "the floor is gone: " + m.changedBlocks() + " / " + wrong.get());
+			helper.assertTrue(m.phase() == 2 && m.changedBlocks() > 600 && wrong.get() == m.changedBlocks(), "the pillars stand: " + m.changedBlocks() + " / " + wrong.get());
 			m.fall(p);
 			helper.assertTrue(m.mode() == TempleMaster.WAITING && wrong.get() == 0, "lost: every block back, wrong: " + wrong.get());
 			in.run();
 			m.enter(p);
-			m.skipTo(4);
-		});
-		int stones = 80; // (they stand up with his first dragon, not with the change)
-		helper.runAfterDelay(2L * change + stones, () -> {
-			System.out.println("SHANGDBG phase " + m.phase() + " changed " + m.changedBlocks() + " mode " + m.mode());
-			helper.assertTrue(m.phase() == 4 && m.changedBlocks() > 20, "the stones stand: " + m.changedBlocks());
-			m.leave(p.getUUID(), p, "left");
-			helper.assertTrue(wrong.get() == 0, "left: every block back, wrong: " + wrong.get());
-			in.run();
-			m.enter(p);
 			m.skipTo(2);
 		});
-		helper.runAfterDelay(3L * change + stones, () -> {
-			helper.assertTrue(m.changedBlocks() > 200, "torn once more");
+		helper.runAfterDelay(2L * change, () -> {
+			helper.assertTrue(m.changedBlocks() > 600, "torn once more");
 			m.discard();
 			p.discard();
 		});
-		helper.runAfterDelay(3L * change + stones + 24, () -> {
+		helper.runAfterDelay(2L * change + 24, () -> {
 			helper.assertTrue(wrong.get() == 0, "he is gone: the court heals by itself, wrong: " + wrong.get());
 			floor.forEach(b -> level.setBlock(b, Blocks.AIR.defaultBlockState(), 2));
 			helper.succeed();

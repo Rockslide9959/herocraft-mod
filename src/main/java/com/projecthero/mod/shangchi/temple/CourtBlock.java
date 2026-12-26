@@ -34,6 +34,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class CourtBlock extends BaseEntityBlock {
 	public static final MapCodec<CourtBlock> CODEC = simpleCodec(CourtBlock::new);
 	public static final BooleanProperty RISEN = BooleanProperty.create("risen");
+	/** How a risen one looks: 0 the plain stones, 1 a pillar, 2 the red band round it. */
+	public static final net.minecraft.world.level.block.state.properties.IntegerProperty LOOK = net.minecraft.world.level.block.state.properties.IntegerProperty.create("look", 0, 2);
 	public static final CourtBlock BLOCK = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("temple_court"), new CourtBlock(BlockBehaviour.Properties.of()
 			.strength(-1, 3600000).noLootTable().noOcclusion().sound(SoundType.POLISHED_DEEPSLATE).pushReaction(PushReaction.BLOCK).isValidSpawn((s, l, p, t) -> false)
 			.isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
@@ -42,7 +44,7 @@ public class CourtBlock extends BaseEntityBlock {
 
 	public CourtBlock(Properties p) {
 		super(p);
-		registerDefaultState(stateDefinition.any().setValue(RISEN, false));
+		registerDefaultState(stateDefinition.any().setValue(RISEN, false).setValue(LOOK, 0));
 	}
 
 	static void initialize() {
@@ -55,7 +57,7 @@ public class CourtBlock extends BaseEntityBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-		b.add(RISEN);
+		b.add(RISEN, LOOK);
 	}
 
 	@Override

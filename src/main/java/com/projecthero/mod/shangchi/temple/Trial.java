@@ -20,4 +20,9 @@ public interface Trial {
 
 	/** They would have died: whole again instead, with everything they had. */
 	void fall(ServerPlayer p);
+
+	/** Right now it is only something to watch: nothing may hurt them. */
+	default boolean scene() {
+		return false;
+	}
 }

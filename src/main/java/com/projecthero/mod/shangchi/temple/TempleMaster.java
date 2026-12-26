@@ -53,31 +53,38 @@ import net.minecraft.world.phys.Vec3;
  * rules; again: the fight. He only takes on who already has the kung fu ({@link ShangChi#hasPower}). Beaten, he gives the rings to the one
  * who asked for the fight and rests for {@link #REST} ticks.
  *
- * <p>Four phases, a quarter of his health each, and each makes another place of the court ({@link #PHASE}, begun at {@link #since}):
- * <ol><li>the whip, the ring shield, and rings that roll through the court like wheels;
- * <li>the rings tear up the floor round the middle ({@link CourtBlock}): six slabs of it ride round over the pit on a ring each;
- * <li>the floor is back, and a storm of eight rings closes in and opens again, with two arms of lightning sweeping the ground or bolts from above;
- * <li>stones rise out of the ground, he goes up into the air and gathers the energy ball, and the dragon comes down on whoever is not behind a stone.
- * Then he is spent for a while.</ol>
+ * <p>Five phases (the user's design), a fifth of his health each ({@link #PHASE}, begun at {@link #since}):
+ * <ol><li>the temple's court, his kung fu, the whip and the ring shield;
+ * <li>the rings lift ten pillars out of the ground: he lets them fall on you, throws pieces of them and shoots from their tops;
+ * <li>one punch, and everyone is in a clearing among mountains ({@link MasterArena}): wheels of energy, rings of light that run along the ground, and
+ * the dragon, from which only a stone saves you;
+ * <li>the earth itself, seven pieces of it in the sky, each carried by an energy ring. Energy rings at their edges throw you from one to the next. They
+ * break as he is hurt, and he breaks them himself;
+ * <li>the last piece, with a storm round it.</ol>
+ * From the third phase on it is another entity that fights, in the other world: this one is {@link #AWAY} and waits for how it ends ({@link #other}).
  * Everything is announced before it hurts ({@link #court}: what the client draws), and where things are is worked out from the game time alone, the
- * same on both sides.
+ * same on both sides. {@link MasterScenes} is where the cutscenes between the phases go.
  */
 public class TempleMaster extends KungFuFoe {
-	public static final double HEALTH = 440, COURT = 15.5;
+	public static final double HEALTH = 600, COURT = 15.5;
 	/** One blow takes at most this much off him. */
 	public static final float MOST = 20f;
-	public static final int REST = 24000, PHASES = 4;
-	private static final float[] COMBO = { 7, 8, 9, 13 };
-	private static final float PALM = 16, LEAP = 12, THROWN = 10, SHOT = 7, WHIP = 11, WHEEL = 10, PIT = 6, WALL = 6, SWEEP = 8, BOLT = 12, DRAGON = 24;
+	public static final int REST = 24000, PHASES = 5;
+	private static final float[] COMBO = { 7, 8, 9, 14 };
+	private static final float PALM = 16, LEAP = 12, THROWN = 10, SHOT = 7, WHIP = 11, WHEEL = 11, WALL = 6, SWEEP = 8, BOLT = 12, DRAGON = 24,
+			TOPPLE = 16, ROCK = 13, WAVE = 10, FALL = 4;
 	public static final int SHOT_FLY = 8, SHOT_BACK = 9;
 	public static final double SHOT_RANGE = 15;
 	/** Ticks: between two phases; a lane or a mark is shown before it is struck; a wheel's way; a hop. */
 	public static final int CHANGE_TICKS = 64, LANE_WARN = 26, LANE_ROLL = 34, MARK_WARN = 24, HOP = 14, HOP_WARN = 10, WHIP_WARN = 14;
 	public static final double LANE = 30, WHEEL_R = 1.15, WHIP_REACH = 6.8;
-	/** Phase 2: the hole's inner and outer edge, and the slabs in it. */
-	public static final double INNER = 4.3, OUTER = 9.3, SLAB_R = 6.8, SLAB_HALF = 1.5;
-	public static final int SLABS = 6, DEEP = 3;
-	/** Phase 4: rising, gathering, and the dragon out of his hands. */
+	/** Phase 2: the pillars, one for each ring: how many, how far out, how high at most. */
+	public static final int PILLARS = 10, TALL = 14, TOPPLE_WARN = 30, TOPPLE_FALL = 12;
+	public static final double PILLAR_R = 11;
+	/** A piece of stone is lifted, then flies. A wave of light along the ground. A piece of the earth breaks. */
+	public static final int ROCK_LIFT = 12, ROCK_FLY = 16, WAVE_TICKS = 34, SMASH_WARN = 50, VICTORY = 124;
+	public static final double WAVE_SPEED = 0.42;
+	/** Phase 3: rising, gathering, and the dragon out of his hands. */
 	public static final int UP = 14, GATHER = 34, AIMED = 84, FLIES = AIMED + 22, DOWN = FLIES + 34;
 	public static final double HIGH = 5.5;
 
@@ -87,21 +94,31 @@ public class TempleMaster extends KungFuFoe {
 	private static final EntityDataAccessor<BlockPos> MIDDLE = SynchedEntityData.defineId(TempleMaster.class, EntityDataSerializers.BLOCK_POS);
 	private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(TempleMaster.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> SINCE = SynchedEntityData.defineId(TempleMaster.class, EntityDataSerializers.INT);
-	/** What is about to happen: "Lanes" and "Marks" ({@code T} game time, {@code X Y Z}, {@code U W} the way), "Dragon". */
+	private static final EntityDataAccessor<Integer> ALIVE = SynchedEntityData.defineId(TempleMaster.class, EntityDataSerializers.INT);
+	/** What is about to happen: "Lanes", "Marks", "Falls" and "Rises" (pillars), "Rocks", "Waves", "Smash" ({@code T} game time, {@code X Y Z}, {@code U V W}
+	 * the way or a size, {@code I} which), "Dragon". */
 	private static final EntityDataAccessor<CompoundTag> OMENS = SynchedEntityData.defineId(TempleMaster.class, EntityDataSerializers.COMPOUND_TAG);
 
 	private enum Act {
-		NONE, COMBO, PALM, LEAP, COUNTER, SHOTS, WHIP, CHANGE, DRAGON, SPENT
+		NONE, COMBO, PALM, LEAP, COUNTER, SHOTS, WHIP, CHANGE, DRAGON, SPENT, TOPPLE, HURL, PERCH, QUAKE, SMASH, VICTORY
 	}
 
-	/** Everyone who is in a fight: whose slabs are underfoot. A list for each side: an entity and its copy on the client are equal (the same id). */
+	/** Everyone who is in a fight: for what the client draws. A list for each side: an entity and its copy on the client are equal (the same id). */
 	private static final Set<TempleMaster> HERE = ConcurrentHashMap.newKeySet(), CLIENT = ConcurrentHashMap.newKeySet();
 
 	private final Map<UUID, Long> told = new HashMap<>();
-	private final Map<UUID, Integer> burnt = new HashMap<>(), fallen = new HashMap<>();
+	private final Map<UUID, Integer> burnt = new HashMap<>(), onPad = new HashMap<>();
 	private final Set<BlockPos> changed = new HashSet<>();
 	private Act act = Act.NONE, before = Act.NONE;
-	private int actTick, step, stepAt, pause, counterCd, leapCd, palmCd, shotCd, whipCd, laneCd, dragonCd, slab = -1;
+	private int actTick, step, stepAt, pause, counterCd, leapCd, palmCd, shotCd, whipCd, laneCd, dragonCd, toppleCd, hurlCd, perchCd, quakeCd, smashCd, hopTicks = HOP;
+	/** Phase 2: how high each pillar stands now, and when it may grow (again). */
+	private final int[] pillars = new int[PILLARS];
+	private final long[] growsAt = new long[PILLARS];
+	private int perch = -1;
+	/** He is the one in the other world; the one at home (or the other way round); their place there. Never saved. */
+	private boolean realm, won, gone;
+	private TempleMaster other;
+	private int slot = -1;
 	private boolean wind, strikes;
 	private Vec3 line = Vec3.ZERO, hopFrom = Vec3.ZERO, hopTo = Vec3.ZERO;
 	/** Client: when he took the rings, and whatever the renderer keeps of them. */
@@ -127,7 +144,7 @@ public class TempleMaster extends KungFuFoe {
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
 		super.defineSynchedData(b);
 		b.define(GAVE, false).define(AIM, new Vector3f()).define(PEDESTAL, BlockPos.ZERO).define(MIDDLE, BlockPos.ZERO).define(PHASE, 0).define(SINCE, 0)
-				.define(OMENS, new CompoundTag());
+				.define(OMENS, new CompoundTag()).define(ALIVE, 0);
 	}
 
 	@Override
@@ -145,6 +162,12 @@ public class TempleMaster extends KungFuFoe {
 		return act != Act.NONE;
 	}
 
+	/** The change between two phases, and the end: nobody is hurt. */
+	@Override
+	public boolean scene() {
+		return act == Act.CHANGE || act == Act.VICTORY;
+	}
+
 	// ================================================================ what the client reads
 
 	/** 0 = no fight, 1..{@link #PHASES}. */
@@ -154,7 +177,22 @@ public class TempleMaster extends KungFuFoe {
 
 	/** The rings are his (else on their pedestal). */
 	public boolean ringed() {
-		return phase() > 0;
+		return phase() > 0 && !isInvisible();
+	}
+
+	/** Nobody to be seen: he fights elsewhere, or is gone until he has rested. */
+	public boolean hidden() {
+		return mode() == AWAY || mode() == RESTING;
+	}
+
+	/** Which pieces of the earth are still up (a bit each, {@link MasterArena}). */
+	public int alive() {
+		return entityData.get(ALIVE);
+	}
+
+	/** Who is fighting now: himself, or the one in the other world. */
+	public TempleMaster fighting() {
+		return mode() == AWAY && other != null ? other : this;
 	}
 
 	/** Game ticks since this phase began. */
@@ -200,19 +238,34 @@ public class TempleMaster extends KungFuFoe {
 		return k * k * (3 - 2 * k);
 	}
 
-	/** Phase 2: the middle of slab {@code i}'s top. They lie where the floor was and slowly start to go round. */
-	public Vec3 slab(int i, double now) {
-		double t = Math.max(0, since(now) - CHANGE_TICKS), a = i * Mth.TWO_PI / SLABS + 0.0085 * (t < 60 ? t * t / 120 : t - 30);
-		return middle().add(Math.cos(a) * SLAB_R, 0, Math.sin(a) * SLAB_R);
+	/** Phase 2: the middle of pillar {@code i}'s foot, and how high it stands when it is whole. */
+	public Vec3 pillar(int i) {
+		double a = Math.toRadians(18 + 36 * i);
+		Vec3 m = middle();
+		return new Vec3(Mth.floor(m.x + Math.cos(a) * PILLAR_R) + 0.5, m.y, Mth.floor(m.z + Math.sin(a) * PILLAR_R) + 0.5);
 	}
 
-	/** Phase 3: how wide the storm is. */
+	public static int tall(int i) {
+		return 9 + (i * 7 + 3) % 6;
+	}
+
+	/** Where a thrown stone is, {@code t} ticks after it was taken: up, then over in an arc. */
+	public static Vec3 rock(CompoundTag tag, double t) {
+		Vec3 from = at(tag), to = from.add(way(tag));
+		if (t < ROCK_LIFT) {
+			return from.add(0, 2.4 * ease(t / ROCK_LIFT), 0);
+		}
+		double k = Mth.clamp((t - ROCK_LIFT) / ROCK_FLY, 0, 1);
+		return from.add(0, 2.4, 0).lerp(to, k).add(0, Math.sin(k * Math.PI) * 2.2, 0);
+	}
+
+	/** Phase 5: how wide the storm is. */
 	public double storm(double now) {
 		double t = since(now) - CHANGE_TICKS;
 		return t < 0 ? 13 : 9.6 + 3.2 * Math.cos(t * Mth.TWO_PI / 420);
 	}
 
-	/** Phase 3: the ground's lightning arms, 0 = none, up to 0.3 = only a warning, 1 = they burn. */
+	/** Phase 5: the ground's lightning arms, 0 = none, up to 0.3 = only a warning, 1 = they burn. */
 	public float arms(double now) {
 		double t = since(now) - CHANGE_TICKS;
 		if (t < 0) {
@@ -226,64 +279,13 @@ public class TempleMaster extends KungFuFoe {
 		return since(now) * 0.031;
 	}
 
-	/** The slabs near {@code e}, as floor ({@code ShangRingFloorMixin}). Both sides. */
-	public static List<AABB> floors(Entity e, AABB near) {
-		if (courts(e.level()).isEmpty()) {
-			return List.of();
-		}
-		List<AABB> out = null;
-		for (TempleMaster m : courts(e.level())) {
-			if (m.level() != e.level() || m.phase() != 2 || m.distanceToSqr(e) > 60 * 60) {
-				continue;
-			}
-			for (int i = 0; i < SLABS; i++) {
-				Vec3 s = m.slab(i, e.level().getGameTime());
-				double w = SLAB_HALF + (e.level().isClientSide() ? 0 : 0.35);
-				AABB box = new AABB(s.x - w, s.y - 1, s.z - w, s.x + w, s.y, s.z + w);
-				if (e.getY() >= s.y - 0.3 && box.intersects(near.inflate(0.1, 0.3, 0.1))) {
-					(out == null ? out = new ArrayList<>() : out).add(box);
-				}
-			}
-		}
-		return out == null ? List.of() : out;
-	}
-
-	/** Which slab {@code at} stands on, or -1. */
-	public int slabUnder(Vec3 at, double now, double more) {
-		if (phase() == 2 && Math.abs(at.y - middle().y) < 0.3) {
-			for (int i = 0; i < SLABS; i++) {
-				Vec3 s = slab(i, now);
-				if (Math.abs(at.x - s.x) < SLAB_HALF + more && Math.abs(at.z - s.z) < SLAB_HALF + more) {
-					return i;
-				}
-			}
-		}
-		return -1;
-	}
-
-	/** The local player rides the slab they stand on (client, once a tick, after the level). */
-	public static void carry(Player p) {
-		for (TempleMaster m : CLIENT) {
-			if (m.level() == p.level() && p.onGround()) {
-				long now = p.level().getGameTime();
-				int i = m.slabUnder(p.position(), now - 1, 0.3);
-				if (i >= 0) {
-					Vec3 d = m.slab(i, now).subtract(m.slab(i, now - 1));
-					p.setPos(p.getX() + d.x, p.getY(), p.getZ() + d.z);
-				}
-			}
-		}
-	}
-
-	/** Over the hole of phase 2? */
-	private boolean overPit(Vec3 at) {
-		double r = at.subtract(middle()).horizontalDistance();
-		return phase() == 2 && r > INNER && r < OUTER;
-	}
-
 	@Override
 	public void tick() {
 		super.tick();
+		if (gone) {
+			discard();
+			return;
+		}
 		if (phase() > 0 && !isRemoved()) {
 			courts(level()).add(this);
 		} else {
@@ -310,11 +312,24 @@ public class TempleMaster extends KungFuFoe {
 		entityData.set(PEDESTAL, pedestal.immutable());
 	}
 
-	/** In the courtyard: within {@link #COURT} blocks of its middle, and not far above it. */
+	/** In the courtyard: within {@link #COURT} blocks of its middle, and not far above it. In the other world the arena itself keeps them in. */
 	@Override
 	public boolean inCourt(Vec3 at) {
 		Vec3 m = Vec3.atBottomCenterOf(home());
-		return Math.abs(at.x - m.x) <= COURT && Math.abs(at.z - m.z) <= COURT + 4 && at.y > m.y - 6 && at.y < m.y + 14;
+		if (realm) {
+			return at.subtract(m).horizontalDistance() < 52 && at.y > m.y - 45 && at.y < m.y + 45;
+		}
+		return Math.abs(at.x - m.x) <= COURT && Math.abs(at.z - m.z) <= COURT + 4 && at.y > m.y - 6 && at.y < m.y + (phase() == 2 ? 20 : 14);
+	}
+
+	@Override
+	public boolean shouldBeSaved() {
+		return !realm && super.shouldBeSaved();
+	}
+
+	@Override
+	public boolean isPickable() {
+		return !hidden() && !isInvisible() && super.isPickable();
 	}
 
 	@Override
@@ -338,6 +353,9 @@ public class TempleMaster extends KungFuFoe {
 	public void talk(ServerPlayer p) {
 		long now = level().getGameTime();
 		if (fighters.contains(p.getUUID())) {
+			return;
+		}
+		if (mode() == AWAY || realm) {
 			return;
 		}
 		if (mode() == RESTING) {
@@ -385,13 +403,72 @@ public class TempleMaster extends KungFuFoe {
 	protected void ends() {
 		restore();
 		act = Act.NONE;
-		slab = -1;
 		noPhysics = false;
 		burnt.clear();
-		fallen.clear();
+		onPad.clear();
+		perch = -1;
+		java.util.Arrays.fill(pillars, 0);
+		java.util.Arrays.fill(growsAt, 0);
 		entityData.set(PHASE, 0);
 		entityData.set(OMENS, new CompoundTag());
+		entityData.set(ALIVE, 0);
 		courts(level()).remove(this);
+		if (slot >= 0) {
+			MasterArena.free(slot);
+			slot = -1;
+		}
+		if (realm) {
+			gone = true;
+			if (other != null) {
+				other.back(won);
+				other = null;
+			}
+		}
+	}
+
+	/** The fight elsewhere is over. */
+	private void back(boolean beaten) {
+		other = null;
+		if (mode() == AWAY) {
+			stand(beaten ? RESTING : WAITING, beaten ? REST : 0);
+			entityData.set(GAVE, beaten);
+		}
+	}
+
+	@Override
+	protected void idle() {
+		if (mode() == AWAY) {
+			if (tickCount % 20 == 0) {
+				MasterArena.holdHome((ServerLevel) level(), blockPosition());
+			}
+			if (other == null || other.isRemoved()) {
+				back(false);
+			}
+			return;
+		}
+		if (mode() != RESTING) {
+			super.idle();
+		}
+	}
+
+	/** Out of it: from the other world to the temple's gate. (Whoever logged out there is sent home when they come back.) */
+	@Override
+	public void leave(UUID id, ServerPlayer p, String key) {
+		boolean was = fighters().contains(id);
+		super.leave(id, p, key);
+		if (was && realm && p != null && p.connection != null && p.connection.isAcceptingMessages()) {
+			MasterArena.sendHome(p);
+		}
+	}
+
+	@Override
+	public void fall(ServerPlayer p) {
+		if (realm) {
+			mend(p);
+			leave(p.getUUID(), p, "fell");
+		} else {
+			super.fall(p);
+		}
 	}
 
 	@Override
@@ -409,15 +486,15 @@ public class TempleMaster extends KungFuFoe {
 			say(p, p != to ? "beaten" : gives ? "give" : "spar");
 			p.giveExperiencePoints(200);
 		}
-		stand(RESTING, REST);
-		if (!onGround()) { // (beaten in the air)
-			teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
-		}
-		entityData.set(GAVE, gives);
+		won = true;
+		begin(Act.VICTORY);
+		entityData.set(OMENS, new CompoundTag());
+		noPhysics = false;
+		setNoGravity(false);
+		Vec3 m = middle();
+		teleportTo(m.x, m.y, m.z);
+		MasterScenes.begin(this, MasterScenes.VICTORY, all);
 		sound(SoundEvents.BELL_BLOCK, 1.6f, 0.8f);
-		if (level() instanceof ServerLevel l) {
-			l.sendParticles(ParticleTypes.CHERRY_LEAVES, getX(), getY() + 2.4, getZ(), 40, 1.6, 0.8, 1.6, 0.02);
-		}
 		if (gives) {
 			ItemStack rings = new ItemStack(TenRingsItem.TEN_RINGS);
 			if (!to.getInventory().add(rings)) {
@@ -431,11 +508,41 @@ public class TempleMaster extends KungFuFoe {
 		}
 	}
 
+	/** Beaten: he kneels, bows, and goes up in light. Then everyone is back at the gate. */
+	private void victory() {
+		ServerLevel l = (ServerLevel) level();
+		if (actTick == 0) {
+			play(ShangAnim.KNEEL);
+		} else if (actTick == 40) {
+			play(ShangAnim.BOW);
+		} else if (actTick > 70 && actTick < 100) {
+			l.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.07 * (actTick - 70), getZ(), 6, 0.3, 0.1, 0.3, 0.03);
+			l.sendParticles(ParticleTypes.CHERRY_LEAVES, getX(), getY() + 1.4, getZ(), 4, 0.5, 0.7, 0.5, 0.02);
+			if (actTick == 88) {
+				setInvisible(true);
+				sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.6f, 0.6f);
+			}
+		} else if (actTick >= VICTORY) {
+			List<ServerPlayer> all = present();
+			boolean there = realm;
+			stand(there ? WAITING : RESTING, there ? 0 : REST);
+			setInvisible(false);
+			if (there) {
+				all.forEach(MasterArena::sendHome);
+			} else {
+				entityData.set(GAVE, true);
+			}
+		}
+	}
+
 	// ================================================================ being hit
 
 	@Override
 	protected float meet(ServerPlayer from, float amount, boolean thrown) {
-		if (act == Act.CHANGE || act == Act.DRAGON) {
+		if (act == Act.VICTORY) {
+			return 0;
+		}
+		if (act == Act.CHANGE || act == Act.DRAGON || act == Act.SMASH) {
 			sound(SoundEvents.AMETHYST_BLOCK_HIT, 1, 0.7f); // the rings are round him
 			return 0;
 		}
@@ -477,35 +584,60 @@ public class TempleMaster extends KungFuFoe {
 
 	// ================================================================ the court
 
-	/** The next phase: he goes back to the middle, everyone gets their breath back, and the rings make another place of the court. */
+	/** The next phase: he goes back to the middle, everyone gets their breath back, and the rings make another place of it. */
 	private void change(int to) {
 		done(0);
 		begin(Act.CHANGE);
 		step = to;
-		slab = -1;
+		perch = -1;
 		entityData.set(OMENS, new CompoundTag());
 	}
 
 	/** For the tests and the film: straight on to that phase. */
 	public void skipTo(int phase) {
 		setHealth(getMaxHealth() * (PHASES + 1 - phase) / PHASES);
+		if (phase > 3 && !realm) {
+			handOver();
+			other.skipTo(phase);
+			return;
+		}
+		if (phase > 3 && phase() < 3) {
+			entityData.set(PHASE, 3);
+		}
+		if (phase == 5 && phase() < 4) {
+			toTheSky();
+		}
 		change(phase);
 	}
 
 	private void changing() {
+		if (step == 3 && !realm) {
+			punch();
+			return;
+		}
 		if (actTick == 0) {
+			MasterScenes.begin(this, step, present());
 			hop(home().getBottomCenter(), false);
 		}
-		if (actTick < HOP) {
+		if (actTick < hopTicks) {
 			hopping();
 			return;
 		}
-		if (actTick == HOP) {
+		int t = actTick - hopTicks - MasterScenes.length(step);
+		if (t < 0) {
+			if (actTick == hopTicks) {
+				land();
+			}
+			return;
+		}
+		if (t == 0) {
 			land();
 			restore();
-			entityData.set(PHASE, step);
-			entityData.set(SINCE, (int) level().getGameTime());
-			play(step == 2 ? ShangAnim.STOMP : ShangAnim.CALL);
+			if (step != 4) {
+				entityData.set(PHASE, step);
+				entityData.set(SINCE, (int) level().getGameTime());
+			}
+			play(step == 2 || step == 4 ? ShangAnim.STOMP : ShangAnim.CALL);
 			sound(SoundEvents.BEACON_POWER_SELECT, 1.2f, 1.1f + 0.1f * step);
 			for (ServerPlayer p : present()) {
 				say(p, "phase" + step);
@@ -513,51 +645,217 @@ public class TempleMaster extends KungFuFoe {
 					p.heal(p.getMaxHealth() * 0.35f);
 				}
 			}
+			if (step == 2) {
+				slot = MasterArena.take(MasterArena.level(getServer()), getUUID());
+				java.util.Arrays.fill(growsAt, level().getGameTime() + 10);
+				toppleCd = 50;
+				hurlCd = 110;
+				perchCd = 200;
+				for (int i = 0; i < PILLARS; i++) {
+					omen("Rises", pillar(i), new Vec3(0, tall(i), 0));
+				}
+				sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.4f, 0.7f);
+			} else if (step == 3) {
+				laneCd = 60;
+				dragonCd = 260;
+				quakeCd = 90;
+			}
 		}
-		int t = actTick - HOP;
-		if (step == 2 && t >= 10 && t < 40) {
-			tear(t - 10, 30);
-		} else if (step == 4 && t >= 10) {
-			dragonCd = 30;
+		if (step == 4) {
+			if (t == 30) {
+				toTheSky();
+				entityData.set(SINCE, (int) level().getGameTime());
+				hurlCd = 80;
+				smashCd = 260;
+			}
+		} else if (step == 5) {
+			quakeCd = 80;
+			if (t % 7 == 5) {
+				for (int i = 1; i < MasterArena.COUNT; i++) {
+					if ((alive() >> i & 1) != 0) {
+						drop(i);
+						break;
+					}
+				}
+			}
+			for (ServerPlayer p : present()) {
+				if (MasterArena.pieceAt(middle(), 1, p.position(), 0) != 0 && MasterArena.pieceAt(middle(), alive(), p.position(), 0) < 0 || t == 2 && MasterArena.pieceAt(middle(), 1, p.position(), 0) != 0) {
+					rescue(p, 1);
+				}
+			}
 		}
 		if (t % 14 == 13 && t < 50) {
 			play(ShangAnim.CALL);
 		}
-		if (t >= CHANGE_TICKS) {
+		if (t >= CHANGE_TICKS + (step == 4 ? 20 : 0)) {
+			for (int i = 1; step == 5 && i < MasterArena.COUNT; i++) {
+				if ((alive() >> i & 1) != 0) {
+					drop(i);
+				}
+			}
 			done(10);
 			leapCd = Math.min(leapCd, 60);
 		}
 	}
 
-	/** Phase 2 begins: the floor round the middle falls, a bit at a time all the way round. */
-	private void tear(int t, int of) {
-		ServerLevel l = (ServerLevel) level();
-		BlockPos m = home().below();
-		int n = Mth.ceil(OUTER);
-		if (t % 5 == 0) {
-			sound(SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 0.6f + 0.05f * t / 5);
+	/** The end of phase 2: blow after blow, and one that throws them into the next place. */
+	private void punch() {
+		List<ServerPlayer> all = present();
+		if (actTick == 0) {
+			MasterScenes.begin(this, 3, all);
+			play(ShangAnim.FIST_4);
+			sound(SoundEvents.BEACON_POWER_SELECT, 1.2f, 1.4f);
 		}
-		for (int x = -n; x <= n; x++) {
-			for (int z = -n; z <= n; z++) {
-				double r = Math.sqrt(x * x + z * z), a = (Math.atan2(z, x) / Mth.TWO_PI + 1) % 1;
-				if (r <= INNER || r >= OUTER || (int) (a * of) != t) {
-					continue;
+		if (actTick == 6) {
+			for (ServerPlayer p : all) {
+				Vec3 f = flat(p);
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 50, 0, false, false));
+				throwBy(p, f.scale(1.5), 1.0);
+			}
+			sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.6f, 0.8f);
+		}
+		if (actTick >= 20 + MasterScenes.length(3)) {
+			handOver();
+		}
+	}
+
+	/** Everyone into the other world, where another one of him goes on. */
+	private void handOver() {
+		ServerLevel l = MasterArena.level(getServer());
+		if (slot < 0) {
+			slot = MasterArena.take(l, getUUID());
+		}
+		MasterArena.finish(slot);
+		TempleMaster d = RingTempleWorldgen.MASTER.create(l);
+		BlockPos c = MasterArena.clearing(l, slot);
+		d.realm = true;
+		d.slot = slot;
+		d.other = this;
+		d.settle(c, 0, gate(), BlockPos.ZERO);
+		d.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 180, 0);
+		l.addFreshEntity(d);
+		List<ServerPlayer> all = present();
+		UUID who = starter;
+		float health = getHealth();
+		slot = -1; // (his now)
+		stand(AWAY, 0);
+		other = d;
+		Vec3 out = Vec3.atBottomCenterOf(gate());
+		for (int i = 0; i < all.size(); i++) {
+			MasterArena.sendIn(all.get(i), l, Vec3.atBottomCenterOf(c).add((i - (all.size() - 1) / 2.0) * 2.5, 0, -16), 0, level(), out);
+		}
+		d.takeOver(all, who, health);
+		d.entityData.set(MIDDLE, c);
+		d.counterCd = 200;
+		d.change(3);
+	}
+
+	/** Up onto the pieces of the earth. */
+	private void toTheSky() {
+		ServerLevel l = (ServerLevel) level();
+		restore();
+		MasterArena.finish(slot);
+		BlockPos c = MasterArena.sky(l, slot);
+		settle(c, 0, gate(), BlockPos.ZERO);
+		entityData.set(MIDDLE, c);
+		entityData.set(ALIVE, MasterArena.ALL);
+		entityData.set(PHASE, 4);
+		entityData.set(OMENS, new CompoundTag());
+		Vec3 m = middle();
+		teleportTo(m.x, m.y, m.z);
+		List<ServerPlayer> all = present();
+		for (int i = 0; i < all.size(); i++) {
+			double a = -Math.PI / 2 + (i - (all.size() - 1) / 2.0) * 0.5;
+			ServerPlayer p = all.get(i);
+			p.teleportTo(l, m.x + Math.cos(a) * 7, m.y, m.z + Math.sin(a) * 7, 0, 0);
+			p.setDeltaMovement(Vec3.ZERO);
+			p.hurtMarked = true;
+			p.resetFallDistance();
+		}
+	}
+
+	/** One layer more of pillar {@code i}; false if somebody is in the way. */
+	private boolean grow(int i) {
+		ServerLevel l = (ServerLevel) level();
+		int y = pillars[i], h = tall(i);
+		Vec3 f = pillar(i);
+		if (y >= h) {
+			return false;
+		}
+		for (LivingEntity e : l.getEntitiesOfClass(LivingEntity.class, new AABB(f.x - 1.5, f.y + y, f.z - 1.5, f.x + 1.5, f.y + y + 1, f.z + 1.5))) {
+			Vec3 in = middle().subtract(e.position()).multiply(1, 0, 1).normalize();
+			if (e instanceof ServerPlayer p) {
+				throwBy(p, in.scale(0.5), 0.25);
+			} else {
+				return false;
+			}
+		}
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) {
+				BlockPos at = BlockPos.containing(f.x + x, f.y + y + 0.1, f.z + z);
+				if (l.getEntitiesOfClass(LivingEntity.class, new AABB(at)).isEmpty() && CourtBlockEntity.change(l, at, this, true, y == h - 2 ? 2 : 1)) {
+					changed.add(at);
 				}
-				for (int y = 0; y < DEEP; y++) {
-					BlockPos at = m.offset(x, -y, z);
-					var was = level().getBlockState(at);
-					if (CourtBlockEntity.change(l, at, this, false)) {
-						changed.add(at);
-						if (y == 0) {
-							l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, was), at.getX() + 0.5, at.getY() + 0.9, at.getZ() + 0.5, 3, 0.3, 0.2, 0.3, 0.1);
-						}
+			}
+		}
+		if (y % 3 == 0) {
+			l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE_BRICKS.defaultBlockState()), f.x, f.y + 0.2, f.z, 14, 1.4, 0.1, 1.4, 0.1);
+			l.playSound(null, BlockPos.containing(f), SoundEvents.DEEPSLATE_BREAK, getSoundSource(), 0.8f, 0.6f);
+		}
+		pillars[i] = y + 1;
+		return true;
+	}
+
+	/** Its top {@code layers} are gone; when none is left it grows again after a while. */
+	private void cut(int i, int layers) {
+		ServerLevel l = (ServerLevel) level();
+		Vec3 f = pillar(i);
+		int to = Math.max(0, pillars[i] - layers);
+		for (int y = to; y < pillars[i]; y++) {
+			for (int x = -1; x <= 1; x++) {
+				for (int z = -1; z <= 1; z++) {
+					BlockPos at = BlockPos.containing(f.x + x, f.y + y + 0.1, f.z + z);
+					if (changed.remove(at)) {
+						CourtBlockEntity.restore(l, at);
 					}
 				}
 			}
 		}
+		pillars[i] = to;
+		growsAt[i] = level().getGameTime() + (to == 0 ? 220 : 300);
 	}
 
-	/** Phase 4: the stones, a layer at a time ({@code y} 0..2). Not where somebody stands. */
+	/** The ring that carried piece {@code i} lets go. */
+	private void drop(int i) {
+		if ((alive() >> i & 1) == 0 || i == 0) {
+			return;
+		}
+		entityData.set(ALIVE, alive() & ~(1 << i));
+		MasterArena.drop((ServerLevel) level(), slot, i);
+		Vec3 c = MasterArena.piece(middle(), i);
+		level().playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(), 3f, 0.55f);
+		level().playSound(null, BlockPos.containing(c), SoundEvents.DEEPSLATE_BREAK, getSoundSource(), 3f, 0.5f);
+	}
+
+	/** Fell off: a ring catches them and sets them down on the nearest piece ({@code only}: which may be used). */
+	private void rescue(ServerPlayer p, int only) {
+		int i = MasterArena.nearest(middle(), alive() & only, p.position(), -1);
+		Vec3 c = MasterArena.piece(middle(), i), out = p.position().subtract(c).multiply(1, 0, 1);
+		out = out.lengthSqr() < 1.0E-3 ? new Vec3(1, 0, 0) : out.normalize();
+		Vec3 to = c.add(out.scale(MasterArena.radius(i) * 0.5));
+		p.teleportTo(to.x, to.y + 0.1, to.z);
+		p.setDeltaMovement(Vec3.ZERO);
+		p.hurtMarked = true;
+		p.resetFallDistance();
+		if (!scene()) { // it costs a little, never the fight
+			p.setHealth(Math.max(1, p.getHealth() - FALL));
+			burnt.put(p.getUUID(), tickCount + 24);
+		}
+		((ServerLevel) level()).sendParticles(ParticleTypes.END_ROD, to.x, to.y + 1, to.z, 24, 0.5, 0.8, 0.5, 0.06);
+		level().playSound(null, BlockPos.containing(to), SoundEvents.TRIDENT_RETURN, getSoundSource(), 1.4f, 0.8f);
+	}
+
+	/** Before the dragon: the stones, a layer at a time ({@code y} 0..2). Not where somebody stands. */
 	private void stones(int y) {
 		ServerLevel l = (ServerLevel) level();
 		for (int i = 0; i < 6; i++) {
@@ -598,8 +896,8 @@ public class TempleMaster extends KungFuFoe {
 			CourtBlockEntity.restore(l, p);
 		}
 		Vec3 m = Vec3.atBottomCenterOf(home());
-		for (Entity e : l.getEntities(this, new AABB(m, m).inflate(OUTER + 1, DEEP + 1, OUTER + 1).move(0, -1, 0))) {
-			if (e.getY() < m.y && e.position().subtract(m).horizontalDistance() < OUTER + 1) {
+		for (Entity e : l.getEntities(this, new AABB(m, m).inflate(COURT, 4, COURT))) {
+			if (!realm && e.getY() < m.y && e.position().subtract(m).horizontalDistance() < COURT) {
 				e.teleportTo(e.getX(), m.y + 0.05, e.getZ());
 			}
 		}
@@ -615,6 +913,10 @@ public class TempleMaster extends KungFuFoe {
 	}
 
 	private void omen(String list, Vec3 at, Vec3 way) {
+		omen(list, at, way, 0, 0);
+	}
+
+	private void omen(String list, Vec3 at, Vec3 way, int which, int later) {
 		CompoundTag o = court().copy(), t = new CompoundTag();
 		int now = (int) level().getGameTime();
 		ListTag old = o.getList(list, Tag.TAG_COMPOUND), l = new ListTag();
@@ -623,7 +925,8 @@ public class TempleMaster extends KungFuFoe {
 				l.add(q);
 			}
 		}
-		t.putInt("T", now);
+		t.putInt("T", now + later);
+		t.putInt("I", which);
 		t.putFloat("X", (float) at.x);
 		t.putFloat("Y", (float) at.y);
 		t.putFloat("Z", (float) at.z);
@@ -647,16 +950,16 @@ public class TempleMaster extends KungFuFoe {
 	private void arena() {
 		long now = level().getGameTime();
 		Vec3 m = middle();
-		boolean calm = act == Act.CHANGE;
+		boolean calm = scene();
 		List<ServerPlayer> all = present();
 		// the wheels
-		if (phase() == 1 && !calm && --laneCd <= 0 && !all.isEmpty()) {
-			laneCd = 130;
+		if (phase() == 3 && !calm && act != Act.DRAGON && act != Act.SPENT && --laneCd <= 0 && !all.isEmpty()) {
+			laneCd = 170;
 			ServerPlayer p = all.get(random.nextInt(all.size()));
 			double a = random.nextDouble() * Mth.TWO_PI;
 			Vec3 way = new Vec3(Math.cos(a), 0, Math.sin(a)), at = new Vec3(p.getX(), m.y, p.getZ()).subtract(way.scale(LANE / 2));
 			omen("Lanes", at, way);
-			if (getHealth() < getMaxHealth() * 0.88f) { // two, crossing
+			if (getHealth() < getMaxHealth() * 0.5f) { // two, crossing
 				Vec3 other = new Vec3(-way.z, 0, way.x);
 				omen("Lanes", new Vec3(p.getX(), m.y, p.getZ()).subtract(other.scale(LANE / 2)), other);
 			}
@@ -693,34 +996,190 @@ public class TempleMaster extends KungFuFoe {
 				}
 			}
 		}
-		if (phase() == 2) {
-			for (ServerPlayer p : all) {
-				pit(p, m);
+		waves(all, now, calm);
+		rocks(all, now);
+		switch (phase()) {
+			case 2 -> pillars(all, now);
+			case 3 -> fence(all, m);
+			case 4 -> pieces(all, now, m, calm);
+			case 5 -> {
+				for (ServerPlayer p : all) {
+					if (p.getY() < m.y - MasterArena.DEPTH) {
+						rescue(p, 1);
+					}
+				}
+				storm(all, m, now, calm);
 			}
-		} else if (phase() == 3) {
-			storm(all, m, now, calm);
+			default -> {
+			}
+		}
+		if (realm && now % 20 == 0) {
+			MasterArena.hold((ServerLevel) level(), slot);
 		}
 	}
 
-	/** In the hole: the lightning down there burns once, and the rings throw them out again. */
-	private void pit(ServerPlayer p, Vec3 m) {
-		Vec3 d = p.position().subtract(m);
-		double r = d.horizontalDistance();
-		if (p.getY() > m.y - 1.2 || r > OUTER + 1) {
-			fallen.remove(p.getUUID());
+	/** Rings of light that run outwards along the ground: jump over them. */
+	private void waves(List<ServerPlayer> all, long now, boolean calm) {
+		for (Tag q : court().getList("Waves", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			double r = (now - t.getInt("T")) * WAVE_SPEED;
+			if (calm || r < 0 || r > WAVE_TICKS * WAVE_SPEED) {
+				continue;
+			}
+			Vec3 c = at(t);
+			for (ServerPlayer p : all) {
+				if (Math.abs(p.position().subtract(c).horizontalDistance() - r) < 0.55 && p.getY() < c.y + 0.45 && p.getY() > c.y - 1.5 && burn(p, 20)) {
+					blow(p, WAVE);
+					throwBy(p, flat(p).scale(0.45), 0.5);
+				}
+			}
+		}
+	}
+
+	private void rocks(List<ServerPlayer> all, long now) {
+		for (Tag q : court().getList("Rocks", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			if (now - t.getInt("T") == ROCK_LIFT + ROCK_FLY) {
+				Vec3 to = at(t).add(way(t));
+				crash(to, 40);
+				for (ServerPlayer p : all) {
+					Vec3 d = p.position().subtract(to);
+					if (d.horizontalDistance() < 2.6 && Math.abs(d.y) < 2.5) {
+						blow(p, ROCK);
+						throwBy(p, d.multiply(1, 0, 1).normalize().scale(0.45), 0.4);
+					}
+				}
+			}
+		}
+	}
+
+	private void crash(Vec3 at, int n) {
+		ServerLevel l = (ServerLevel) level();
+		l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE_BRICKS.defaultBlockState()), at.x, at.y + 0.4, at.z, n, 1.1, 0.4, 1.1, 0.2);
+		l.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, at.x, at.y + 0.4, at.z, n / 6, 1, 0.2, 1, 0.02);
+		l.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(), 0.9f, 1.1f);
+		l.playSound(null, BlockPos.containing(at), SoundEvents.DEEPSLATE_BREAK, getSoundSource(), 1.4f, 0.6f);
+	}
+
+	/** Phase 2: they grow, and they fall where he points. */
+	private void pillars(List<ServerPlayer> all, long now) {
+		for (int i = 0; i < PILLARS; i++) {
+			if (growsAt[i] > 0 && now >= growsAt[i] && now % 2 == 0 && pillars[i] < tall(i)) {
+				if (pillars[i] == 0 && now > growsAt[i] + 1 && act != Act.CHANGE) {
+					omen("Rises", pillar(i), new Vec3(0, tall(i), 0));
+				}
+				grow(i);
+			}
+		}
+		for (Tag q : court().getList("Falls", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			long in = now - t.getInt("T");
+			Vec3 foot = at(t), way = new Vec3(way(t).x, 0, way(t).z);
+			double h = way(t).y;
+			if (in < TOPPLE_WARN && in % 6 == 0) {
+				((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE_BRICKS.defaultBlockState()), foot.x, foot.y + 0.3, foot.z, 8, 1.5, 0.2, 1.5, 0.1);
+			} else if (in == TOPPLE_WARN) {
+				cut(t.getInt("I"), TALL);
+				level().playSound(null, BlockPos.containing(foot), SoundEvents.WARDEN_DIG, getSoundSource(), 1.6f, 0.7f);
+			} else if (in == TOPPLE_WARN + TOPPLE_FALL) {
+				for (double d = 1.5; d < h; d += 3) {
+					crash(foot.add(way.scale(d)), 24);
+				}
+				for (ServerPlayer p : all) {
+					Vec3 d = p.position().subtract(foot);
+					double along = d.x * way.x + d.z * way.z, off = d.x * way.z - d.z * way.x;
+					if (along > -0.5 && along < h + 0.6 && Math.abs(off) < 1.8 && p.getY() < foot.y + 3) {
+						blow(p, TOPPLE);
+						throwBy(p, new Vec3(way.z, 0, -way.x).scale(off < 0 ? -0.55 : 0.55), 0.35);
+					}
+				}
+			}
+		}
+	}
+
+	/** Phase 3: the cliffs are too steep, and whoever gets up them anyway is brought back. */
+	private void fence(List<ServerPlayer> all, Vec3 m) {
+		for (ServerPlayer p : all) {
+			Vec3 d = p.position().subtract(m);
+			double r = d.horizontalDistance();
+			if (r > MasterArena.FENCE + 6 || d.y < -8) {
+				Vec3 to = m.add(new Vec3(d.x, 0, d.z).normalize().scale(MasterArena.CLEARING - 3));
+				p.teleportTo(to.x, to.y + 0.1, to.z);
+				p.setDeltaMovement(Vec3.ZERO);
+				p.hurtMarked = true;
+				p.resetFallDistance();
+			} else if (r > MasterArena.FENCE && d.y > 1.5) {
+				throwBy(p, new Vec3(-d.x / r, 0, -d.z / r).scale(0.7), 0.1);
+			}
+		}
+	}
+
+	/** Phase 4: from piece to piece, and down with them. */
+	private void pieces(List<ServerPlayer> all, long now, Vec3 m, boolean calm) {
+		List<MasterArena.Pad> pads = MasterArena.pads(m, alive());
+		for (ServerPlayer p : all) {
+			if (p.getY() < m.y - MasterArena.DEPTH - 3) {
+				rescue(p, MasterArena.ALL);
+				continue;
+			}
+			MasterArena.Pad on = null;
+			for (MasterArena.Pad a : pads) {
+				if (p.onGround() && Math.abs(p.getY() - a.at().y) < 1.2 && p.position().subtract(a.at()).horizontalDistance() < 1.15) {
+					on = a;
+				}
+			}
+			if (on == null) {
+				onPad.remove(p.getUUID());
+			} else if (onPad.merge(p.getUUID(), 1, Integer::sum) == 5) {
+				onPad.remove(p.getUUID());
+				p.setDeltaMovement(com.projecthero.mod.galactus.orbit.OrbitArena.launch(p.position(), on.land(), 26));
+				p.hurtMarked = true;
+				p.resetFallDistance();
+				level().playSound(null, p.blockPosition(), SoundEvents.TRIDENT_RIPTIDE_1.value(), getSoundSource(), 1f, 1.4f);
+			}
+		}
+		for (Tag q : court().getList("Smash", Tag.TAG_COMPOUND)) {
+			CompoundTag t = (CompoundTag) q;
+			long in = now - t.getInt("T");
+			if (in == SMASH_WARN && !calm) {
+				drop(t.getInt("I"));
+			} else if (in >= 0 && in < SMASH_WARN && in % 10 == 0) {
+				level().playSound(null, BlockPos.containing(at(t)), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), getSoundSource(), 2f, 0.7f + in / 100f);
+			}
+		}
+		if (calm) {
 			return;
 		}
-		int n = fallen.merge(p.getUUID(), 1, Integer::sum);
-		if (n < 7 || (n - 7) % 26 != 0) {
-			return;
+		// they go as he is hurt
+		float floor = getMaxHealth() * (PHASES - 4) / PHASES, k = Mth.clamp((getHealth() - floor) / (getMaxHealth() / PHASES), 0, 1);
+		int left = Integer.bitCount(alive()) - 1;
+		if (left > Math.max(1, Mth.ceil(k * (MasterArena.COUNT - 1))) && !breaking(-1, now)) {
+			int pick = -1;
+			for (int i = 1; i < MasterArena.COUNT; i++) {
+				if ((alive() >> i & 1) != 0 && (pick < 0 || crowd(all, i) < crowd(all, pick) || crowd(all, i) == crowd(all, pick) && random.nextBoolean())) {
+					pick = i;
+				}
+			}
+			omen("Smash", MasterArena.piece(m, pick), new Vec3(0, MasterArena.radius(pick), 0), pick, 0);
 		}
-		blow(p, PIT);
-		Vec3 out = r < 0.1 ? new Vec3(1, 0, 0) : new Vec3(d.x / r, 0, d.z / r);
-		double to = r < (INNER + OUTER) / 2 ? INNER - 1.6 - r : OUTER + 1.4 - r;
-		p.setDeltaMovement(out.x * to * 0.085, 1.02, out.z * to * 0.085);
-		p.hurtMarked = true;
-		p.resetFallDistance();
-		level().playSound(null, p.blockPosition(), SoundEvents.TRIDENT_RIPTIDE_2.value(), getSoundSource(), 0.7f, 1.4f);
+	}
+
+	private int crowd(List<ServerPlayer> all, int i) {
+		int n = 0;
+		for (ServerPlayer p : all) {
+			n += MasterArena.pieceAt(middle(), alive(), p.position(), 1) == i ? 1 : 0;
+		}
+		return n;
+	}
+
+	/** Is piece {@code i} (-1: any) about to break? */
+	private boolean breaking(int i, long now) {
+		for (Tag q : court().getList("Smash", Tag.TAG_COMPOUND)) {
+			if (now - ((CompoundTag) q).getInt("T") <= SMASH_WARN && (i < 0 || ((CompoundTag) q).getInt("I") == i)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void storm(List<ServerPlayer> all, Vec3 m, long now, boolean calm) {
@@ -778,17 +1237,17 @@ public class TempleMaster extends KungFuFoe {
 		shotCd--;
 		whipCd--;
 		dragonCd--;
-		long now = level().getGameTime();
-		if (slab >= 0 && phase() == 2) { // he rides it
-			Vec3 d = slab(slab, now).subtract(slab(slab, now - 1));
-			setPos(getX() + d.x, getY(), getZ() + d.z);
-		}
+		toppleCd--;
+		hurlCd--;
+		perchCd--;
+		quakeCd--;
+		smashCd--;
 		if (act != Act.NONE) {
 			run(t);
 			actTick++;
 			return;
 		}
-		if (getY() < middle().y - 0.8 || phase() == 2 && overPit(position()) && slabUnder(position(), now, 0) < 0) { // into his own hole
+		if (getY() < middle().y - 6 || phase() >= 4 && here() < 0 || phase() == 2 && onGround() && getY() > middle().y + 3) { // off the edge, or still up there
 			begin(Act.LEAP);
 			hop(home().getBottomCenter(), true);
 			return;
@@ -796,9 +1255,19 @@ public class TempleMaster extends KungFuFoe {
 		roam(t);
 	}
 
+	/** Which piece of the earth he stands over. */
+	private int here() {
+		return MasterArena.pieceAt(middle(), alive(), position(), -0.4);
+	}
+
 	/** Can he walk to {@code t}? */
 	private boolean reach(LivingEntity t) {
-		return phase() != 2 || slab < 0 && !overPit(t.position()) && (t.position().subtract(middle()).horizontalDistance() < INNER) == (position().subtract(middle()).horizontalDistance() < INNER);
+		return phase() < 4 || here() >= 0 && here() == MasterArena.pieceAt(middle(), alive(), t.position(), -0.6);
+	}
+
+	/** Is there ground for him {@code far} blocks that way? */
+	private boolean footing(Vec3 way, double far) {
+		return phase() < 4 || MasterArena.pieceAt(middle(), alive(), position().add(way.scale(far)), -1.2) == here();
 	}
 
 	private void roam(LivingEntity t) {
@@ -808,7 +1277,7 @@ public class TempleMaster extends KungFuFoe {
 		if (pause > 0) {
 			pause--;
 			// circles just out of reach while he gets his breath: that is when to hit him
-			if (slab >= 0 || !walk) {
+			if (!walk || phase() >= 4 && !footing(position().subtract(MasterArena.piece(middle(), Math.max(0, here()))).multiply(1, 0, 1).normalize(), 1.5)) {
 				getNavigation().stop();
 			} else if (d < 2.4) {
 				getMoveControl().strafe(-0.5f, 0.35f);
@@ -821,8 +1290,18 @@ public class TempleMaster extends KungFuFoe {
 			return;
 		}
 		boolean sees = hasLineOfSight(t);
-		if (phase() == 4 && dragonCd <= 0) {
+		if (phase() == 3 && dragonCd <= 0) {
 			begin(Act.DRAGON);
+		} else if (phase() == 2 && toppleCd <= 0) {
+			begin(Act.TOPPLE);
+		} else if (phase() == 2 && perchCd <= 0 && d > 4) {
+			begin(Act.PERCH);
+		} else if ((phase() == 2 || phase() == 4) && hurlCd <= 0 && d > 5) {
+			begin(Act.HURL);
+		} else if (phase() == 4 && smashCd <= 0 && Integer.bitCount(alive()) > 3 && MasterArena.pieceAt(middle(), alive(), t.position(), 0) > 0 && !breaking(-1, level().getGameTime())) {
+			begin(Act.SMASH);
+		} else if ((phase() == 3 || phase() == 5) && quakeCd <= 0 && d < 12) {
+			begin(Act.QUAKE);
 		} else if (d < 3.1) {
 			if (counterCd <= 0 && before != Act.COUNTER && random.nextInt(3) == 0) {
 				begin(Act.COUNTER);
@@ -839,11 +1318,8 @@ public class TempleMaster extends KungFuFoe {
 			begin(Act.SHOTS);
 		} else if (leapCd <= 0 && (d > 4.5 || !walk)) {
 			begin(Act.LEAP);
-		} else if (slab >= 0) { // back to the middle, where he can wait for them
-			begin(Act.LEAP);
-			hop(home().getBottomCenter(), true);
 		} else if (walk) {
-			getNavigation().moveTo(t, 1.3);
+			getNavigation().moveTo(t, phase() == 3 ? 1.45 : 1.3);
 		} else if (sees && shotCd <= 0) {
 			begin(Act.SHOTS);
 		}
@@ -872,7 +1348,7 @@ public class TempleMaster extends KungFuFoe {
 		hopFrom = position();
 		hopTo = to;
 		strikes = !quiet;
-		slab = -1;
+		hopTicks = Math.max(HOP, Math.min(26, (int) (to.distanceTo(hopFrom) / 1.5)));
 		play(ShangAnim.STEPS);
 		sound(SoundEvents.ENDER_DRAGON_FLAP, 0.7f, 1.5f);
 	}
@@ -880,11 +1356,11 @@ public class TempleMaster extends KungFuFoe {
 	private void hopping() {
 		noPhysics = true;
 		setNoGravity(true);
-		double k = Mth.clamp((actTick % 1000 + 1) / (double) HOP, 0, 1);
+		double k = Mth.clamp((actTick % 1000 + 1) / (double) hopTicks, 0, 1);
 		if (act == Act.LEAP) {
-			k = Mth.clamp((actTick - stepAt + 1) / (double) HOP, 0, 1);
+			k = Mth.clamp((actTick - stepAt + 1) / (double) hopTicks, 0, 1);
 		}
-		Vec3 at = hopFrom.lerp(hopTo, k).add(0, Math.sin(k * Math.PI) * 2.6, 0);
+		Vec3 at = hopFrom.lerp(hopTo, k).add(0, Math.sin(k * Math.PI) * (2.6 + 0.12 * Math.max(0, hopFrom.distanceTo(hopTo) - 12)), 0);
 		setDeltaMovement(Vec3.ZERO);
 		setPos(at);
 	}
@@ -894,24 +1370,23 @@ public class TempleMaster extends KungFuFoe {
 		setNoGravity(false);
 		setPos(hopTo);
 		setOnGround(true);
-		slab = slabUnder(position(), level().getGameTime(), 0);
 	}
 
 	/** Where to come down on {@code t}. */
 	private Vec3 landing(LivingEntity t) {
 		Vec3 m = middle(), at = t.position();
-		if (overPit(at)) {
-			Vec3 best = null;
-			for (int i = 0; i < SLABS; i++) {
-				Vec3 s = slab(i, level().getGameTime() + HOP_WARN + HOP);
-				if (best == null || s.distanceToSqr(at) < best.distanceToSqr(at)) {
-					best = s;
-				}
-			}
-			return best;
+		if (phase() >= 4) {
+			int i = MasterArena.nearest(m, alive(), at, -1);
+			Vec3 c = MasterArena.piece(m, i), d = at.subtract(c).multiply(1, 0, 1);
+			double most = MasterArena.radius(i) - 1.6;
+			return d.length() < most ? c.add(d) : c.add(d.normalize().scale(most));
 		}
 		HitResult hit = level().clip(new ClipContext(at.add(0, 0.5, 0), at.add(0, -6, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
 		Vec3 to = hit.getType() == HitResult.Type.MISS ? new Vec3(at.x, m.y, at.z) : hit.getLocation();
+		if (phase() == 3) {
+			Vec3 d = to.subtract(m).multiply(1, 0, 1);
+			return d.length() < MasterArena.CLEARING - 2 ? to : m.add(d.normalize().scale(MasterArena.CLEARING - 2));
+		}
 		return new Vec3(Mth.clamp(to.x, m.x - 14, m.x + 14), to.y, Mth.clamp(to.z, m.z - 15, m.z + 15));
 	}
 
@@ -924,7 +1399,7 @@ public class TempleMaster extends KungFuFoe {
 					face(t, 90);
 					play(id);
 					Vec3 to = flat(t);
-					if (distanceTo(t) > 1.7 && slab < 0 && !overPit(position().add(to.scale(1.4)))) {
+					if (distanceTo(t) > 1.7 && footing(to, 2.2)) {
 						setDeltaMovement(to.x * 0.42, getDeltaMovement().y, to.z * 0.42);
 					}
 					sound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.6f, 0.9f + step * 0.1f);
@@ -951,7 +1426,7 @@ public class TempleMaster extends KungFuFoe {
 					play(ShangAnim.PALM);
 				} else if (actTick == 24 + ShangAnim.hit(ShangAnim.PALM)) {
 					struck.clear();
-					strike(6.5, 0.7, PALM, phase() == 2 ? 0.7 : 1.5);
+					strike(6.5, 0.7, PALM, phase() >= 4 ? 0.7 : 1.5);
 					sound(SoundEvents.WIND_CHARGE_BURST.value(), 1.2f, 0.7f);
 					((ServerLevel) level()).sendParticles(ParticleTypes.GUST, getX() + getLookAngle().x * 2, getY() + 1.1, getZ() + getLookAngle().z * 2, 2, 0.3, 0.2, 0.3, 0);
 				} else if (actTick > 44) {
@@ -963,7 +1438,7 @@ public class TempleMaster extends KungFuFoe {
 				if (actTick == 0 && hopTo == null) {
 					hopTo = landing(t);
 					play(ShangAnim.CALL);
-					omen("Marks", hopTo, new Vec3(0, 1, 0)); // (V = 1: his landing, no bolt)
+					omen("Marks", hopTo, new Vec3(0, 1, 0), 0, Math.max(0, Math.min(26, (int) (hopTo.distanceTo(position()) / 1.5)) - HOP)); // (V = 1: his landing, no bolt)
 					stepAt = HOP_WARN;
 				}
 				if (actTick < stepAt) {
@@ -973,11 +1448,11 @@ public class TempleMaster extends KungFuFoe {
 				if (actTick == stepAt && stepAt > 0) {
 					hop(hopTo, false);
 				}
-				if (actTick < stepAt + HOP) {
+				if (actTick < stepAt + hopTicks) {
 					hopping();
 					return;
 				}
-				if (actTick == stepAt + HOP) {
+				if (actTick == stepAt + hopTicks) {
 					land();
 					play(ShangAnim.STOMP);
 					if (strikes) {
@@ -986,12 +1461,12 @@ public class TempleMaster extends KungFuFoe {
 						for (ServerPlayer p : present()) {
 							if (p.distanceToSqr(this) < 2.5 * 2.5 && p.getY() < getY() + 1.6) {
 								blow(p, LEAP);
-								shove(p, phase() == 2 ? 0.45 : 0.9, 0.35);
+								shove(p, phase() >= 4 ? 0.5 : 0.9, 0.35);
 							}
 						}
 					}
-				} else if (actTick > stepAt + HOP + 8) {
-					leapCd = phase() == 2 ? 70 : 130;
+				} else if (actTick > stepAt + hopTicks + 8) {
+					leapCd = phase() == 4 ? 60 : phase() == 3 ? 100 : 130;
 					done(20);
 				}
 			}
@@ -1017,7 +1492,7 @@ public class TempleMaster extends KungFuFoe {
 						if (r < WHIP_REACH && p.getY() < getY() + 0.75 && p.getY() > getY() - 1.5 && (r < 1 || Math.abs(Mth.wrapDegrees(Math.toDegrees(at + yaw))) < 26) && hasLineOfSight(p)
 								&& struck.add(p.getUUID())) {
 							blow(p, WHIP);
-							shove(p, phase() == 2 ? 0.3 : 0.6, 0.3);
+							shove(p, phase() >= 4 ? 0.3 : 0.6, 0.3);
 						}
 					}
 				} else if (actTick > WHIP_WARN + 20) {
@@ -1041,33 +1516,33 @@ public class TempleMaster extends KungFuFoe {
 				}
 			}
 			case SHOTS -> {
-				int gap = 13, k = actTick / gap, in = actTick % gap;
-				if (k >= 3) {
-					if (actTick > 3 * gap + 10) {
-						shotCd = 120;
-						done(14);
-					}
-					return;
-				}
-				if (in == 0) {
-					face(t, 180);
-					struck.clear();
-					Vec3 from = position().add(0, 1.3, 0), to = t.position().add(0, t.getBbHeight() * 0.55, 0);
-					line = to.subtract(from).normalize().scale(SHOT_RANGE);
-					entityData.set(AIM, line.toVector3f());
-					play(k % 2 == 0 ? ShangAnim.SHOOT_R : ShangAnim.SHOOT_L);
-					sound(SoundEvents.TRIDENT_THROW.value(), 0.8f, 1.5f);
-				} else if (in > 2 && in <= 2 + SHOT_FLY) {
-					Vec3 from = position().add(0, 1.3, 0), a = from.add(line.scale((in - 3) / (double) SHOT_FLY)), b = from.add(line.scale((in - 2) / (double) SHOT_FLY));
-					for (ServerPlayer p : present()) {
-						if (!struck.contains(p.getUUID()) && p.getBoundingBox().inflate(0.35).clip(a, b).isPresent() && hasLineOfSight(p)) {
-							struck.add(p.getUUID());
-							blow(p, SHOT);
-							shove(p, 0.35, 0.1);
-						}
-					}
+				if (shots(t, actTick)) {
+					shotCd = 120;
+					done(14);
 				}
 			}
+			case VICTORY -> victory();
+			case TOPPLE -> topple(t);
+			case HURL -> hurl(t);
+			case PERCH -> perch(t);
+			case QUAKE -> {
+				if (actTick == 0) {
+					face(t, 180);
+					play(ShangAnim.CALL);
+					sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, 1.2f, 0.8f);
+				}
+				int waves = phase() == 5 ? 3 : 2, in = actTick - 14;
+				if (in >= 0 && in % 13 == 0 && in / 13 < waves) {
+					play(ShangAnim.STOMP);
+					omen("Waves", position(), Vec3.ZERO);
+					sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.4f, 0.7f + 0.1f * in / 13);
+					crash(position(), 30);
+				} else if (in > waves * 13 + 6) {
+					quakeCd = 190;
+					done(18);
+				}
+			}
+			case SMASH -> smash(t);
 			case DRAGON -> dragon(t);
 			case SPENT -> {
 				if (actTick == 0) {
@@ -1081,12 +1556,187 @@ public class TempleMaster extends KungFuFoe {
 		}
 	}
 
+	/** Three rings, one after the other. True when he is done. */
+	private boolean shots(LivingEntity t, int at) {
+		int gap = 13, k = at / gap, in = at % gap;
+		if (k >= 3) {
+			return at > 3 * gap + 10;
+		}
+		if (in == 0) {
+			face(t, 180);
+			struck.clear();
+			Vec3 from = position().add(0, 1.3, 0), to = t.position().add(0, t.getBbHeight() * 0.55, 0);
+			line = to.subtract(from).normalize().scale(SHOT_RANGE);
+			entityData.set(AIM, line.toVector3f());
+			play(k % 2 == 0 ? ShangAnim.SHOOT_R : ShangAnim.SHOOT_L);
+			sound(SoundEvents.TRIDENT_THROW.value(), 0.8f, 1.5f);
+		} else if (in > 2 && in <= 2 + SHOT_FLY) {
+			Vec3 from = position().add(0, 1.3, 0), a = from.add(line.scale((in - 3) / (double) SHOT_FLY)), b = from.add(line.scale((in - 2) / (double) SHOT_FLY));
+			for (ServerPlayer p : present()) {
+				if (!struck.contains(p.getUUID()) && p.getBoundingBox().inflate(0.35).clip(a, b).isPresent() && hasLineOfSight(p)) {
+					struck.add(p.getUUID());
+					blow(p, SHOT);
+					shove(p, 0.35, 0.1);
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Phase 2: a pillar falls on where {@code t} stands; two of them once he is hurt. */
+	private void topple(LivingEntity t) {
+		int n = getHealth() < getMaxHealth() * (PHASES - 1.5f) / PHASES ? 2 : 1;
+		if (actTick == 0) {
+			face(t, 180);
+			play(ShangAnim.CALL);
+			sound(SoundEvents.TRIDENT_RIPTIDE_2.value(), 1f, 0.7f);
+		}
+		if (actTick % 12 == 6 && actTick / 12 < n) {
+			Vec3 at = t.position();
+			int best = -1;
+			double least = Double.MAX_VALUE;
+			for (int i = 0; i < PILLARS; i++) {
+				double d = pillar(i).subtract(at).horizontalDistance();
+				if (pillars[i] >= 6 && d > 2.2 && d < pillars[i] + 0.5 && !falling(i) && d < least) {
+					least = d;
+					best = i;
+				}
+			}
+			if (best >= 0) {
+				Vec3 foot = pillar(best), way = at.subtract(foot).multiply(1, 0, 1).normalize();
+				omen("Falls", foot, new Vec3(way.x, pillars[best], way.z), best, 0);
+				growsAt[best] = 0; // (not while it leans)
+				sound(SoundEvents.DEEPSLATE_BREAK, 1.6f, 0.5f);
+			}
+		}
+		if (actTick > 12 * n + 8) {
+			toppleCd = 120;
+			done(8);
+		}
+	}
+
+	private boolean falling(int i) {
+		for (Tag q : court().getList("Falls", Tag.TAG_COMPOUND)) {
+			if (((CompoundTag) q).getInt("I") == i && level().getGameTime() - ((CompoundTag) q).getInt("T") <= TOPPLE_WARN) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Stone, one piece after the other, thrown at where {@code t} stands: from the top of a pillar, or out of the earth he stands on. */
+	private void hurl(LivingEntity t) {
+		int gap = 15, k = actTick / gap, in = actTick % gap;
+		if (k < 3) {
+			if (in == 0) {
+				face(t, 180);
+				play(ShangAnim.CALL);
+			} else if (in == 3) {
+				Vec3 from = null;
+				if (phase() == 2) {
+					int best = -1;
+					for (int i = 0; i < PILLARS; i++) {
+						if (pillars[i] >= 5 && i != perch && !falling(i) && (best < 0 || pillar(i).distanceToSqr(position()) < pillar(best).distanceToSqr(position()))) {
+							best = i;
+						}
+					}
+					if (best >= 0) {
+						cut(best, 2);
+						from = pillar(best).add(0, pillars[best] + 1, 0);
+					}
+				} else {
+					from = position().add(flat(t).scale(1.6)).add(0, 0.4, 0);
+				}
+				if (from != null) {
+					omen("Rocks", from, landing(t).subtract(from), phase(), 0);
+					level().playSound(null, BlockPos.containing(from), SoundEvents.DEEPSLATE_BREAK, getSoundSource(), 1.4f, 0.8f);
+				}
+			} else if (in == 12) {
+				play(k % 2 == 0 ? ShangAnim.SHOOT_R : ShangAnim.SHOOT_L);
+				entityData.set(AIM, new Vector3f());
+			}
+		} else if (actTick > 3 * gap + 6) {
+			hurlCd = phase() == 4 ? 150 : 190;
+			done(12);
+		}
+	}
+
+	/** Up on a pillar: shots from there, then down on them. */
+	private void perch(LivingEntity t) {
+		if (actTick == 0) {
+			perch = -1;
+			for (int i = 0; i < PILLARS; i++) {
+				if (pillars[i] == tall(i) && !falling(i) && (perch < 0 || pillar(i).distanceToSqr(position()) < pillar(perch).distanceToSqr(position()))) {
+					perch = i;
+				}
+			}
+			perchCd = 330;
+			if (perch < 0) {
+				done(0);
+				return;
+			}
+			hop(pillar(perch).add(0, tall(perch), 0), true);
+		}
+		if (actTick < hopTicks) {
+			hopping();
+		} else if (actTick == hopTicks) {
+			land();
+		} else if (shots(t, actTick - hopTicks - 1)) {
+			perch = -1;
+			begin(Act.LEAP);
+			actTick = -1;
+		}
+	}
+
+	/** Phase 4: down onto the piece {@code t} stands on, and it breaks; he is off it in time. */
+	private void smash(LivingEntity t) {
+		if (actTick == 0) {
+			step = MasterArena.pieceAt(middle(), alive(), t.position(), 0);
+			if (step <= 0) {
+				smashCd = 60;
+				done(0);
+				return;
+			}
+			hop(MasterArena.piece(middle(), step), true);
+		}
+		if (actTick < hopTicks && stepAt == 0) {
+			hopping();
+		} else if (stepAt == 0) {
+			land();
+			stepAt = actTick;
+			play(ShangAnim.STOMP);
+			Vec3 c = MasterArena.piece(middle(), step);
+			omen("Smash", c, new Vec3(0, MasterArena.radius(step), 0), step, 0);
+			crash(c, 60);
+			sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 2f, 0.5f);
+			for (ServerPlayer p : present()) {
+				if (MasterArena.pieceAt(middle(), alive(), p.position(), 0) == step) {
+					p.displayClientMessage(Component.translatable("message.projecthero.temple_master.breaks").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
+				}
+			}
+		} else if (actTick == stepAt + 16) {
+			hop(MasterArena.piece(middle(), MasterArena.nearest(middle(), alive(), position(), step)), true);
+			stepAt -= 1000; // (from now on: off it)
+			actTick = 0;
+			step = -1;
+		} else if (stepAt < 0) {
+			if (actTick < hopTicks) {
+				hopping();
+			} else {
+				land();
+				smashCd = 330;
+				done(10);
+			}
+		}
+	}
+
 	private void dragon(LivingEntity t) {
 		Vec3 m = home().getBottomCenter(), top = m.add(0, HIGH, 0);
 		if (actTick == 0) {
 			hop(m, true);
 		}
 		if (actTick < UP) {
+			hopTicks = Math.min(hopTicks, UP);
 			hopping();
 			return;
 		}

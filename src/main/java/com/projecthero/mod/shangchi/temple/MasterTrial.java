@@ -98,7 +98,9 @@ public final class MasterTrial {
 			m.fall(p);
 			return false;
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && in(p))); // thrown about, not dropped
+		// thrown about, not dropped; and safe while the arena changes
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && IN.get(p.getUUID()) instanceof Trial t
+				&& (source.is(DamageTypeTags.IS_FALL) || t.scene() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			Trial m = IN.get(handler.getPlayer().getUUID());
 			if (m != null) {
@@ -107,6 +109,7 @@ public final class MasterTrial {
 		});
 		// he ticks no more (his chunk is unloaded, or they were taken far away): nobody stays without their powers
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+			MasterArena.tick(server);
 			if (IN.isEmpty() || server.getTickCount() % 20 != 0) {
 				return;
 			}
