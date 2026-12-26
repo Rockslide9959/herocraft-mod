@@ -1,0 +1,90 @@
+# Shang-Chi (v0.18.11)
+
+Hero-Tier Primary power `shang_chi`, Marvel section. A kung fu fighter with the Ten Rings, five on each bare forearm.
+
+User: "make the ring shoots off his arms with these moves and stuff and then return to his arms after, make it look really good and
+really cool", "swing with the rings, use them as stilts and grappling hooks", "a ring construct wheel".
+
+## The rule that everything hangs on
+
+There are **exactly ten rings, and each one is always somewhere**: on an arm, flying, part of a construct, hanging in the world, or on its
+way back. No ring is an entity. `RingsState` (attachment, synced to everyone, not saved) holds ten `Ring` records and the `RingShape`s
+they make. The server only says what a ring is doing and since when; every client draws the flight from that by itself.
+
+- `Rings.take` picks rings that are on the arms and reserves them, `form` / `shoot` / `place` sends them out, `end` / `recall` brings them home.
+- A ring that can't fly home (blocks in the way twice over, or more than `MAX_HOME` blocks) comes back as a *ghost*: it burns out where it is
+  and forms again on the arm. Death, dimension change, log-out: `Rings.reset`, all ten on the arms at once.
+- Fewer rings on the arms = weaker punches (`ShangChi.armWeight`, 55% with none).
+
+## Files
+
+| Where | What |
+|---|---|
+| `shangchi/ShangTable` | Every number. Balance here |
+| `shangchi/ShangMoves` | Keys, combo, every move |
+| `shangchi/RingConstructs` | The Ring Wheel's constructs |
+| `shangchi/rings/` | The ring state, paths and where a hook can hold |
+| `shangchi/item/TenRingsItem` | Right-click = the power |
+| `client/shangchi/RingFlight`, `RingShapes` | Where each ring is this frame: the flight, the overshoot, the place in a shape |
+| `client/shangchi/RingMesh`, `RingTexture` | The ring model; its own mipmaps, or the engraving glitters from afar |
+| `client/shangchi/RingWorld` | Draws the rings that are out, their trails, the palm's shock |
+| `client/shangchi/DragonBody`, `DragonMesh` | The Great Protector: its line, and its body |
+| `client/shangchi/ShangClips`, `ShangPose` | The kung fu: key poses for hands and feet, straight limbs pointed there |
+| `client/shangchi/ShangFp` | First person arms, kicks and the rings on them |
+| `client/shangchi/ShangMoveClient` | Swing, pull, steps, platform and stilts movement (his own client moves him) |
+| `scratchpad/shangchi/` | Texture scripts, `lang.js`, the film harness (`play.sh`, `film.js`) |
+
+## Moves
+
+| Key | Move | Numbers |
+|---|---|---|
+| R | Four-hit combo, the last a double palm with a ring blast | 13 / 15 / 18 / 21, blast 14 |
+| hold R | Ring shots, one after another | 7 each, 24 blocks |
+| Shift+R | Ring Whip | 17, 7 blocks |
+| G | Ring Throw, all ten | 13 out, 8 back |
+| Shift+G | Ring Grab, then a kick | 24, 20 blocks |
+| hold Z | Dragon Palm | 14 to 44 over 2 s |
+| Shift+Z | The Great Protector | 60, 30 blocks, 50 s cooldown |
+| X | Ring Dash; hold: swing, or grapple when aimed high or far | 9 |
+| Shift+X | Ring Steps, flying kick at the end | 24, 3 s |
+| C / Shift+C | Counter / Ring Shield | 26 / 70% less from the front |
+| V / hold V | Switch style / Ring Wheel | |
+
+A press made up to 7 ticks early in the combo is kept, so tapping fast gives all four hits. `ShangMoves.push` *replaces* the blow's own
+knockback; otherwise the first two hits throw the target out of reach of the rest.
+
+Styles: Iron Fist +15% damage. Wind +25% speed, shorter gaps in the combo, the dash back sooner.
+
+Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulled, caged or thrown (`ShangChi.canHold`).
+
+## Traps
+
+- **JOML 1.10.5 `Quaternionf.getEulerAnglesZYX` is wrong past 90 degrees** (the pitch comes out near 0 instead of 180), which turned his
+  body upside down in the middle of a spin. `ShangPose.angles` does it by hand.
+- Trails use `EyeBeamRenderType.GLOW` (translucent). Additive ones turn white against a bright sky.
+- A ribbon right in front of the camera fills the screen: `RingWorld.ribbon` thins and fades it.
+- The dragon is not a beam, so it does not report to `BeamClash`.
+- Film dummies need under 150 health, or he can't grab them.
+
+## The Temple of the Ten Rings (`shangchi/temple/`)
+
+`ten_rings_temple`, bamboo jungle only, spacing 16 / separation 6, Tier 2 locator. One procedural piece on the Coral Temple's
+`TempleCanvas`: `RingTempleBuilder` draws gate, walls, the yin-yang circle with ten gold studs, the hall and the pedestal.
+
+- `TempleMaster` is the boss and the trial in one: who fights, who asked, and the way home all live in the entity. `MasterTrial` only keeps
+  a map from player to master (for the packet filter, the death hook and the block rules); `ServerStateReset` clears it through `ShangChi`.
+- Right-click tells the rules, right-click again starts. More people can join. The rings go to whoever asked.
+- Powers off: `PowerSuppression.suppress` every tick, `TrialsGuard.toBase` at the start, and all of this mod's packets dropped
+  (`SquadKnockdownPayloadMixin`), so suits and gadgets are off too.
+- Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
+- 260 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
+- Moves: combo (Shang-Chi's own clips), wind palm, flying kick, counter stance, and from half health the ring shots.
+- Beaten he yields, rests a day (24000 ticks) and can be fought again, so everybody on a server can earn the rings.
+- The rings on the pedestal and on his arms are drawn by `TempleMasterRenderer`; there is no ring entity here either.
+
+## Straight limbs (the user's rule, 2026-12-26)
+
+No bent arms or legs in any of his animations, first or third person; the temple's master follows it too. `ShangPose` turns limbs only at
+the shoulder and hip: a key's hand or foot is where the limb points. A hand keyed close to the shoulder becomes an arm swung down and back
+(the wind-up), and a low stance becomes a wide one (`stand`), so the feet stay on the ground. `apply` clears every `JointedLimbs` joint, so
+shared poses can't bend him either. `RingMesh`'s faces must stay wound outwards: the ember glow (`RenderType.eyes`) culls back faces.

@@ -58,7 +58,8 @@ public class IronManHKeyGameTests implements FabricGameTest {
 		long now = p.level().getGameTime();
 		IronManHKey.press(p, true);
 		IronManHKey.tick(p, now + HOLD);
-		IronManHKey.release(p, false, now + HOLD + 3);
+		IronManHKey.tick(p, now + IronManHKey.SEND_TICKS);
+		IronManHKey.release(p, false, now + IronManHKey.SEND_TICKS + 3);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -124,7 +125,7 @@ public class IronManHKeyGameTests implements FabricGameTest {
 				&& !IronManHKey.picks("mark_2", true) && !IronManHKey.picks("mark_6", false), "the two choices");
 		h.assertTrue(IronManHKey.picks("mark_12", false) && !IronManHKey.picks("mark_12", true), "the Mk XII's: Sentry Mode or Cloak");
 		for (String suit : new String[] { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v" }) {
-			h.assertFalse(IronManHKey.storesOnSneak(suit), suit + ": only a Gantry takes it off");
+			h.assertFalse(IronManHKey.sendsOnSneak(suit), suit + ": its own hold, Shift or not");
 		}
 		ServerPlayer p = suited(h, "mark_1");
 		IronManHKey.press(p, true);
@@ -151,36 +152,25 @@ public class IronManHKeyGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11 (user: "shift+Hold H doesnt put the suit in your inventory please"): with nobody to send it to, it simply stays on. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void sneakAndHoldPutsTheSuitInTheInventory(GameTestHelper h) {
-		for (String suit : new String[] { "mark_2", "mark_6", "mark_vii", "mark_9", EraThree.SENTINEL }) {
+	public void sneakAndHoldNeverTakesTheSuitOff(GameTestHelper h) {
+		for (String suit : new String[] { "mark_2", "mark_6", "mark_vii", "mark_9", EraThree.SENTINEL, "mark_12", HulkbusterParts.SUIT_ID, EraThree.HULKBUSTER }) {
 			ServerPlayer p = suited(h, suit);
 			IronManEnergy.setIntegrity(p, suit, 321f);
-			IronManEnergy.setEnergy(p, suit, 0f); // works on a dead reactor
-			sneakHold(p);
-			h.assertTrue(worn(p) == 0 && carried(p) == 4, suit + ": four pieces carried (" + worn(p) + " / " + carried(p) + ")");
-			h.assertTrue(sentries(h, p).isEmpty(), suit + ": no sentry");
-			tapH(p, false);
-			h.assertTrue(IronManArmor.wearingFullSuit(p, suit) && carried(p) == 0, suit + ": a tap puts it back on");
-			h.assertTrue(near(IronManEnergy.integrity(p, suit), 321), suit + ": integrity kept: " + IronManEnergy.integrity(p, suit));
-			h.assertTrue(IronManEnergy.energy(p, suit) < 5f, suit + ": and the charge: " + IronManEnergy.energy(p, suit));
+			for (float charge : new float[] { 0f, 500f }) {
+				IronManEnergy.setEnergy(p, suit, charge);
+				sneakHold(p);
+				h.assertTrue(IronManArmor.wearingFullSuit(p, suit) && carried(p) == 0, suit + ": still on (" + worn(p) + " / " + carried(p) + ")");
+				h.assertTrue(sentries(h, p).isEmpty() && !IronManHKey.holding(p), suit + ": and nothing left running");
+			}
+			h.assertTrue(near(IronManEnergy.integrity(p, suit), 321), suit + ": integrity untouched: " + IronManEnergy.integrity(p, suit));
 			leave(h, p);
 		}
-		h.succeed();
-	}
-
-	/** Three free slots for four pieces: refused, and nothing lost. */
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void aFullInventoryNeverLosesAPiece(GameTestHelper h) {
 		ServerPlayer p = suited(h, "mark_6");
-		for (int i = 3; i < p.getInventory().items.size(); i++) {
-			p.getInventory().items.set(i, new ItemStack(Items.DIRT, 64));
-		}
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY); // three pieces
 		sneakHold(p);
-		h.assertTrue(worn(p) == 4 && carried(p) == 0, "stays on");
-		p.getInventory().items.set(3, ItemStack.EMPTY);
-		sneakHold(p);
-		h.assertTrue(worn(p) == 0 && carried(p) == 4, "one more slot and it comes off");
+		h.assertTrue(worn(p) == 3 && carried(p) == 0, "part of a suit stays on too");
 		leave(h, p);
 		h.succeed();
 	}
@@ -192,7 +182,7 @@ public class IronManHKeyGameTests implements FabricGameTest {
 		IronManHKey.press(p, true);
 		h.assertTrue(IronManHKey.holding(p), "held");
 		IronManHKey.forget(p);
-		IronManHKey.tick(p, now + HOLD + 5);
+		IronManHKey.tick(p, now + IronManHKey.SEND_TICKS + 5);
 		h.assertTrue(!IronManHKey.holding(p) && worn(p) == 4, "forgotten: it stays on");
 		IronManHKey.press(p, false);
 		h.assertTrue(EraOneMk7Moves.holdingShiftC(p), "stepping out");
@@ -236,7 +226,7 @@ public class IronManHKeyGameTests implements FabricGameTest {
 			h.assertTrue(IronManSuitCall.hOptions(p).size() == 2, "both listed");
 			tapH(p, false);
 			h.assertFalse(old.calledIn(), "the Mk XI stays");
-			h.assertTrue(last.stepKind() != 0 || last.isOpen() || IronManArmor.wearingAnyIronMan(p) || last.mode() == IronManSentryEntity.FOLLOW,
+			h.assertTrue(last.calledIn(),
 					"the Mk VII answers");
 			old.discard();
 			last.discard();

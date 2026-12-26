@@ -1,0 +1,61 @@
+package com.projecthero.mod.shangchi;
+
+/**
+ * v0.18.11 Shang-Chi: his body clips. The server picks one per move, every client plays it ({@code ShangClips}). {@link #hit} is the tick
+ * the blow lands in the clip; the server lands the damage on it.
+ */
+public final class ShangAnim {
+	public static final int NONE = 0;
+	/** Iron Fist: lead palm, straight punch, spinning back kick, double palm. */
+	public static final int FIST_1 = 1, FIST_2 = 2, FIST_3 = 3, FIST_4 = 4;
+	/** Wind: circling palm, backhand, crescent kick, opening arms. */
+	public static final int WIND_1 = 5, WIND_2 = 6, WIND_3 = 7, WIND_4 = 8;
+	/** One arm flung out: a ring leaves it. */
+	public static final int SHOOT_R = 9, SHOOT_L = 10;
+	public static final int WHIP = 11, THROW = 12, GRAB = 13, PALM_HOLD = 14, PALM = 15, DRAGON = 16, DASH = 17, KICK = 18, COUNTER = 19, THROW_OVER = 20,
+			SHIELD = 21, HOOK = 22, STOMP = 23, CALL = 24, STEPS = 25, LAND = 26;
+
+	private ShangAnim() {
+	}
+
+	public static int length(int anim) {
+		return switch (anim) {
+			case FIST_1, FIST_2, WIND_1, WIND_2 -> 11;
+			case FIST_3, WIND_3 -> 15;
+			case FIST_4, WIND_4 -> 18;
+			case SHOOT_R, SHOOT_L -> 8;
+			case WHIP -> 20;
+			case THROW -> 20;
+			case GRAB -> 30;
+			case PALM_HOLD, SHIELD, STEPS -> 20000;
+			case PALM -> 18;
+			case DRAGON -> 60;
+			case DASH -> 12;
+			case KICK -> 16;
+			case COUNTER -> 14;
+			case THROW_OVER -> 18;
+			case HOOK -> 10;
+			case STOMP -> 16;
+			case CALL -> 14;
+			case LAND -> 10;
+			default -> 0;
+		};
+	}
+
+	public static int hit(int anim) {
+		return switch (anim) {
+			case FIST_1, FIST_2, WIND_1, WIND_2 -> 3;
+			case FIST_3, WIND_3 -> 6;
+			case FIST_4, WIND_4 -> 6;
+			case SHOOT_R, SHOOT_L -> 2;
+			case WHIP -> 7;
+			case THROW -> 5;
+			case GRAB -> 16;
+			case PALM -> 4;
+			case DRAGON -> 22;
+			case THROW_OVER -> 5;
+			case STOMP -> 6;
+			default -> 0;
+		};
+	}
+}

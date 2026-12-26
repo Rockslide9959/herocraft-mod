@@ -1,0 +1,28 @@
+package com.projecthero.mod.shangchi.data;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.shangchi.rings.RingsState;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+
+import net.minecraft.network.codec.ByteBufCodecs;
+
+/** v0.18.11 Shang-Chi's attachments, in the power's own package (the Arthur pattern). */
+public final class ShangAttachments {
+	/** The power, the style, cooldowns, the running move and its clip. Saved, kept on death, synced to everyone. */
+	public static final AttachmentType<ShangState> STATE = AttachmentRegistry.create(ProjectHeroMod.id("shang_chi_state"),
+			b -> b.persistent(ShangState.CODEC).copyOnDeath().initializer(ShangState::new)
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(ShangState.CODEC), AttachmentSyncPredicate.all()));
+	/** The Ten Rings. Never saved: a log-out or a death always leaves all ten on his arms. */
+	public static final AttachmentType<RingsState> RINGS = AttachmentRegistry.create(ProjectHeroMod.id("shang_chi_rings"),
+			b -> b.initializer(RingsState::new).syncWith(RingsState.CODEC, AttachmentSyncPredicate.all()));
+
+	private ShangAttachments() {
+	}
+
+	public static void initialize() {
+		// loading the class registers the attachments
+	}
+}

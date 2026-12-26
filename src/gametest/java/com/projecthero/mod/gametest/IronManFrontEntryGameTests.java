@@ -62,7 +62,7 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		IronManSentryEntity s = park(h, p);
 		s.moveTo(s.getX(), s.getY(), s.getZ() + 1.0, 0f, 0f);
 		p.moveTo(s.getX() + 1.2, s.getY(), s.getZ() + 0.6, 90f, 0f); // at its side, a little in front of it
-		com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(p);
+		h.assertTrue(s.recall(p), "right-clicked: it opens");
 		h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "recalled: walked round to its front first");
 		boolean[] sawIn = { false };
 		h.onEachTick(() -> {
@@ -118,7 +118,7 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		IronManSentryEntity s = IronManSentryEntity.deploy(p);
 		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + SentryPlates.CLOSE_TICKS + 5, () -> {
 			h.assertTrue(worn(p) == 0 && s.pieceCount() == 4 && h.getLevel().noCollision(p), "out of it where they stand");
-			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(p);
+			h.assertTrue(s.recall(p), "right-clicked: it opens");
 			h.assertTrue(s.stepperId() == p.getId(), "and it opens for them again");
 			h.succeedWhen(() -> {
 				h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL), "back in it");
@@ -141,6 +141,7 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		EraThreeTestKit.tapH(p, false);
 		h.assertTrue(s.calledIn(), "H: on its way");
 		boolean[] seen = { false, false };
+		Vec3 where = p.position();
 		h.onEachTick(() -> {
 			if (s.isRemoved() || p.isRemoved()) {
 				return;
@@ -152,12 +153,10 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 					seen[1] = true;
 					p.setYRot(170f);
 				}
+				h.assertTrue(p.position().distanceTo(where) < 1.0e-6, "and nothing moves them");
 			}
-			if (s.stepKind() == IronManSentryEntity.STEP_IN && !seen[0]) {
+			if (s.stepKind() == IronManSentryEntity.STEP_FLY_ON && s.isOpen() && !seen[0]) {
 				seen[0] = true;
-				h.assertTrue(s.isOpen(), "open");
-				h.assertTrue(along(s, p) * (backOpens ? -1 : 1) > 0.9, "they stand on its open side (" + along(s, p) + ")");
-				h.assertTrue(Math.abs(Mth.wrapDegrees(s.getYRot())) < 1f, "facing the way they looked (" + s.getYRot() + ")");
 			}
 		});
 		h.succeedWhen(() -> {

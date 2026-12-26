@@ -3925,7 +3925,7 @@ stays powered (eyes / reactor lit by the renderer while powered, a light block) 
   a target past 8 blocks, a punch up close. Never the owner / squad / pets (`HeroTargets.isHostile` + `AbilityHelpers.hurt`). No
   auto-defend switching for the Centurion (the owner picks). The boss threat table is not used (it does not fit a player-owned
   sentry).
-* **Controls (my picks)** (v0.18.11: this moved to **H** -- see "The H key" at the end): Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
+* **Controls (my picks)** (v0.18.11: this moved to **H** and has no 64-block limit any more -- see "The H key" at the end): Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
   you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
   64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you step back into it, further it switches
   to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
@@ -5275,12 +5275,17 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
   Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
-* **Called with H** (user: "if the suit is in front of you it opens up in the bsck and equips that way but if its behind you it opens up in
-  front and equips that way"; `entity/SentryCallSide`): in front of its owner it comes down 1.3 blocks ahead with its back to them, the back
-  opens and they walk forward in; behind them, 1.3 blocks back, the front opens and they step back in. Both ways it faces the way they looked.
-  The side is where the suit really is as it flies in, against their look; from the side the nearer one, the back when exactly level. Inside
-  5 blocks side and facing are settled (looking round changes nothing), it turns round and opens, and it only touches down once turned. No level
-  ground on that side: the other one. Not for the Hulkbusters, nor for parts flown with Micro-Repeaters.
+* **Called with H, sent to a friend, or Defense's rescue** (user: "the suit should fly to the player and open up in front or behind and then
+  fly onto them tracking their movements and then close on them, it shouldnt slow the player down"): nobody is walked, held, turned or slowed.
+  `entity/SentryFlyOn` is the one sum for all three, run by the server and by every client from the wearer's own place: within 5.5 blocks with
+  the way clear it takes 14 ticks to draw level (1.25 blocks off, less where there is no room), opening; 10 to glide on; then the usual close
+  (`STEP_FLY_ON`, `STEP_ROUND`, `PHASE_FLY_ON`; a friend: `LEND_FLY`/`LEND_CLOSE`). Hits stop from the glide on. A wall in between or a
+  teleport before the glide sends it back to the ordinary flight. Falling fast enough: the mid-air catch.
+  Which side opens (`entity/SentryCallSide`; user: "if the suit is in front of you it opens up in the bsck and equips that way but if its
+  behind you it opens up in front"): in front of them the back, behind them the front, chosen from where it really is as it comes in and kept.
+  A wall on that side: the other one. Drawn by `SentryFlyOnClient`: from the glide on in a player layer, each plate on the wearer's own
+  limb; in first person from the walk cycle. A suit sent straight off its owner slips off them the same way (`STEP_SLIP_OFF`).
+  Right-clicking a standing suit still walks its owner in. The Hulkbusters keep their own ways in.
   A cloaked Mk XII uncloaks as it opens (`setOpen`), so its owner never shows through its plates.
 * **Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
 * **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
@@ -5403,7 +5408,7 @@ under **In pieces** below. A real right-click reaches `UseEntityCallback` twice;
 - `keepUp` (end of every server tick) takes the suit after a wearer who teleported, once their chunk ticks, and holds its own chunk until then.
 - Every trip, there and back, goes round blocks: see "Sentry trips go round blocks" below.
 
-**A friend** (`LentFlight`): fly over, open behind them, close (the step-in's own wrap), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
+**A friend** (`LentFlight`): fly over, open beside them, glide on and close as they move (`SentryFlyOn`), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
 jump takes off and lands with the ordinary suit flight (`IRON_MAN_FLYING`), at `IronManSuit.flightCruiseFor(false)` and never more: the synced
 `LENT_SUIT` attachment tells the client's flight tune, pose and jets which suit it is, and `holdToCruise` puts back whoever goes faster
 (x1.15 for lag). No sprint, boost, slam, moves or weapons, and no Tony Stark power needed or left behind. 2 energy a second in the air (Mk VII 3),
@@ -5618,18 +5623,23 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 
 | Situation | Tap H | Hold H | Sneak + hold H |
 |---|---|---|---|
-| Mk VII, VIII, IX, all of Era III, Hulkbuster V2 | helmet | 0.5 s: step out into Sentry Mode | 0.5 s: the suit goes into the inventory |
-| Hulkbuster I (`mark_8`) | helmet | 0.9 s: climb out (its own animation) | into the inventory |
-| Mk VI (`mark_2`) | helmet | 0.5 s: Suitcase / Sentry Mode choice | into the inventory |
+| Mk VII, VIII, IX, all of Era III, Hulkbuster V2 | helmet | 0.5 s: step out into Sentry Mode | sending, below |
+| Hulkbuster I (`mark_8`) | helmet | 0.9 s: climb out (its own animation) | a line: it can't be sent |
+| Mk VI (`mark_2`) | helmet | 0.5 s: Suitcase / Sentry Mode choice | sending, below |
 | Mk V | helmet | 0.5 s: Suitcase / Cloak choice (decloak while cloaked) | same as hold |
-| Mk XII | helmet | 0.5 s: Sentry Mode / Cloak choice (Uncloak while cloaked) | into the inventory |
+| Mk XII | helmet | 0.5 s: Sentry Mode / Cloak choice (Uncloak while cloaked) | sending, below |
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |
 | No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
 | No suit on, nothing to call | power selector | power selector | power selector |
-| In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters) |
+| In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters). Nobody there: a line, it stays on |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
+
+**From any distance** (user: "make the mark 6 to 9 come from any distance too please"): every suit from the Mk VI on comes by the one call,
+`EraThreeCall`: the suit parked last by `StarkSentryRegistry`, its land loaded, the whole way by `SuitFlight`, then `SentryFlyOn`. Hold H lists
+them all with distances. In another dimension it says so. A Mk VI-IX pays the same charge for the trip but is only refused when it is dark or
+at 0 integrity, because it does not refill while parked. Micro-Repeaters still bring what they can in pieces.
 
 **Who gets H when several things want it** (first match wins):
 
@@ -5641,7 +5651,7 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 6. Everything else as before (other heroes, the mutation's Utility 1, the power selector).
 
 With a dormant Symbiote stacked on Tony Stark the Symbiote is on **Sneak + tap H** whenever plain H is Iron Man's: in a suit Sneak + hold H still
-takes it off or sends it, with no suit on Sneak + hold H sends one and a second quick Sneak + tap opens the power selector.
+sends it, with no suit on Sneak + hold H sends one and a second quick Sneak + tap opens the power selector.
 
 * **Server** `ability/IronManHKey` (every rule): the client sends edges only (`IronManActionPayload.H_DOWN / H_DOWN_SNEAK / H_UP / H_CANCEL`).
   A release before `HOLD_TICKS` is the tap; a release between that and a longer hold does nothing. Log-out and death end a hold. It drives
@@ -5650,8 +5660,9 @@ takes it off or sends it, with no suit on Sneak + hold H sends one and a second 
 * **Client** `client/ironman/IronManHClient`: called from `ProjectHeroModClient.handlePowerSelect`; draws every hold on `IronManFoldHoldBar`
   (after 3 ticks, so a tap never flashes it). `ModAttachments.IRON_MAN_H_READY` (owner only) says whether there is something to call.
   The Mk V / VI choice is still `IronManMk5CPicker`.
-* **Taking it off** `IronManSuitUpManager.quickStore`: all pieces at once, integrity and charge kept. Refused with a line when there are fewer free
-  slots than pieces, while flying, or for an Era I piece. Both Hulkbusters play their own suit-down.
+* **Never into the inventory** (user: "make it so tha shift+Hold H doesnt put the suit in your inventory"): no key does that any more. What is left:
+  the pieces by hand in the inventory screen, a Suit Platform's slots (a Gantry's Remove racks the suit there), Sneak + right-click on a suit in
+  Sentry Mode at 0 integrity.
 * **Calling** `IronManSuitCall.tapH`: a fall catch, the Micro-Repeaters, the suit parked last (Mk VI to IX close by, or Era III), then a carried suit.
   `openHList` / `hOptions` = the hold's list.
 * **C**: with no suit on it only says which key to press. In a suit Sneak + C is the suit's `IronManSneakC` move or nothing. Tap C and hold C

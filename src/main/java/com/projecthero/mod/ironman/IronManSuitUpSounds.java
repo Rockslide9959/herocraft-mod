@@ -88,6 +88,23 @@ public final class IronManSuitUpSounds {
 	/** The rising whine as it powers up: 0.8 s. */
 	public static final SoundEvent HB_CHARGE = register("hb_charge");
 
+	// the Mk XII's nanotech (the reel's own nanotech scenes); clients play them from the clip's clock, on the wearer
+	public static final SoundEvent NANO_TAP = register("nano_tap");
+	public static final SoundEvent NANO_WAKE = register("nano_wake");
+	public static final SoundEvent NANO_SPREAD_A = register("nano_spread_a");
+	public static final SoundEvent NANO_SPREAD_B = register("nano_spread_b");
+	public static final SoundEvent NANO_CRAWL_A = register("nano_crawl_a");
+	public static final SoundEvent NANO_CRAWL_B = register("nano_crawl_b");
+	public static final SoundEvent NANO_CRAWL_C = register("nano_crawl_c");
+	public static final SoundEvent NANO_PLATE = register("nano_plate");
+	public static final SoundEvent NANO_FORM = register("nano_form");
+	public static final SoundEvent NANO_HELMET = register("nano_helmet");
+	public static final SoundEvent NANO_OFF_A = register("nano_off_a");
+	public static final SoundEvent NANO_OFF_B = register("nano_off_b");
+	public static final SoundEvent NANO_WAKE_REV = register("nano_wake_rev");
+	public static final SoundEvent NANO_SPREAD_REV = register("nano_spread_rev");
+	public static final SoundEvent REACTOR_OFF = register("reactor_off");
+
 	/** The ones long enough to run on after a suit-up is cut short. */
 	private static final SoundEvent[] LONG = { ARM_SERVO, RATCHET, HELMET_CLOSE, FACEPLATE_OPEN, REACTOR_ON, REACTOR_HUM, THRUSTER, FLOOR_OPEN, CASE_OPEN,
 			CASE_PLATES, SUIT_OPEN, SUIT_CLOSE, HB_SERVO, HB_ARM_IN, HB_RATCHET, HB_FLY, HB_HELMET, HB_CHARGE };

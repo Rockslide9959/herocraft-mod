@@ -1,0 +1,76 @@
+package com.projecthero.mod.shangchi.data;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import com.mojang.serialization.Codec;
+
+import net.minecraft.nbt.CompoundTag;
+
+/** v0.18.11 Shang-Chi: the power for one player (synced to everyone). Only {@code ShangChi} changes it. Times are game times (0 = none). */
+public final class ShangState {
+	public static final int IRON_FIST = 0, WIND = 1;
+
+	public boolean hasPower;
+	/** V: {@link #IRON_FIST} or {@link #WIND}. */
+	public int style;
+	/** The body clip playing ({@code ShangAnim}) and since when. */
+	public int anim;
+	public long animAt;
+	/** R: the last hit of the combo (1..4) and when. */
+	public int comboStep;
+	public long comboAt;
+	/** Z held since (0 = no). */
+	public long palmStart;
+	/** C: the counter's window ends. */
+	public long counterUntil;
+	/** Shift+X: running through the air until. */
+	public long stepsUntil;
+	/** The last time he fought (his stance stays up a while after). */
+	public long foughtAt;
+	/** Move id -> game time it is ready again. */
+	public Map<String, Long> readyAt = new HashMap<>();
+
+	public ShangState copy() {
+		return fromTag(toTag());
+	}
+
+	public CompoundTag toTag() {
+		CompoundTag t = new CompoundTag();
+		t.putBoolean("has_power", hasPower);
+		t.putInt("style", style);
+		t.putInt("anim", anim);
+		t.putLong("anim_at", animAt);
+		t.putInt("combo_step", comboStep);
+		t.putLong("combo_at", comboAt);
+		t.putLong("palm_start", palmStart);
+		t.putLong("counter_until", counterUntil);
+		t.putLong("steps_until", stepsUntil);
+		t.putLong("fought_at", foughtAt);
+		CompoundTag cds = new CompoundTag();
+		readyAt.forEach(cds::putLong);
+		t.put("ready_at", cds);
+		return t;
+	}
+
+	public static ShangState fromTag(CompoundTag t) {
+		ShangState s = new ShangState();
+		s.hasPower = t.getBoolean("has_power");
+		s.style = t.getInt("style");
+		s.anim = t.getInt("anim");
+		s.animAt = t.getLong("anim_at");
+		s.comboStep = t.getInt("combo_step");
+		s.comboAt = t.getLong("combo_at");
+		s.palmStart = t.getLong("palm_start");
+		s.counterUntil = t.getLong("counter_until");
+		s.stepsUntil = t.getLong("steps_until");
+		s.foughtAt = t.getLong("fought_at");
+		CompoundTag cds = t.getCompound("ready_at");
+		for (String k : cds.getAllKeys()) {
+			s.readyAt.put(k, cds.getLong(k));
+		}
+		return s;
+	}
+
+	public static final Codec<ShangState> CODEC = CompoundTag.CODEC.xmap(ShangState::fromTag, ShangState::toTag);
+}

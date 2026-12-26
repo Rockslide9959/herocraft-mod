@@ -620,13 +620,14 @@ public final class IronManSuitPage {
 			if (com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(id)) { // v0.18.11 (user): hold H is a choice, X the standing one's cloak
 				line(out, hold, Component.translatable(P + "move.mk5_cloak"), Component.translatable(P + "move.mk5_cloak.breaks",
 						(int) com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE).getString(), P + "move.mk12_cloak.desc");
+				line(out, hold, Component.translatable(P + "move.mk12_nanotech"), free, P + "move.mk12_nanotech.desc");
 				line(out, Component.translatable(P + "move.unsuited", x).getString(), Component.translatable(P + "move.mk12_sentry_x"), free,
 						P + "move.mk12_sentry_x.desc");
 			}
 		}
-		if (IronManHKey.storesOnSneak(id)) {
+		if (com.projecthero.mod.ironman.entity.SentrySend.kind(id)) {
 			line(out, Component.translatable(P + "move.shift_hold_s", h, seconds(IronManHKey.holdTicks(id, true))).getString(),
-					Component.translatable(P + "move.take_off"), free, P + "move.take_off.desc");
+					Component.translatable(P + "move.send"), free, P + "move.send.desc");
 		}
 		String unsuited = Component.translatable(P + "move.unsuited", h).getString();
 		if (com.projecthero.mod.ironman.suit.EraThree.is(id)) {

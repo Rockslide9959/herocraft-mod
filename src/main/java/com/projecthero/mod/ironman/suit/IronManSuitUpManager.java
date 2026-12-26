@@ -641,44 +641,6 @@ public final class IronManSuitUpManager {
 		return false;
 	}
 
-	/**
-	 * v0.18.11 (user): Sneak + hold H -- {@link #quickEquip} in reverse: every worn Iron Man piece snaps off into the inventory at once, its
-	 * charge and integrity on it. Refused with a line when they don't all fit. The two Hulkbusters keep their own suit-downs.
-	 */
-	public static boolean quickStore(ServerPlayer player) {
-		if (inTransition(player)) {
-			return false;
-		}
-		String suitId = IronManArmor.wornSuitId(player);
-		if (com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId)
-				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId)) {
-			return beginSuitDown(player, suitId);
-		}
-		int worn = 0;
-		for (EquipmentSlot slot : SLOT_BY_BIT) {
-			worn += player.getItemBySlot(slot).getItem() instanceof IronManArmorItem ? 1 : 0;
-		}
-		long free = player.getInventory().items.stream().filter(ItemStack::isEmpty).count();
-		if (worn == 0 || free < worn) {
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.no_space_to_store")
-					.withStyle(ChatFormatting.RED), true);
-			return false;
-		}
-		com.projecthero.mod.ironman.IronManSuitTicker.shutDownAllSystems(player, TonyStark.state(player), suitId == null ? null : IronManSuits.byId(suitId));
-		for (EquipmentSlot slot : SLOT_BY_BIT) {
-			if (player.getItemBySlot(slot).getItem() instanceof IronManArmorItem a) {
-				storeWorn(player, a.suitId(), slot);
-			}
-		}
-		TonyStark.setActiveSuit(player, "");
-		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
-		player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.6, 0.3, 0.06);
-		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 0.8f);
-		IronManSuitUpSounds.play(player, IronManSuitUpSounds.SLIDE, 0.9f, 0.9f);
-		player.containerMenu.broadcastChanges();
-		return true;
-	}
-
 	/** v0.18.11: the worn {@code suitId} piece of that slot, with its charge, into the main inventory (or at the feet if it has filled up). */
 	public static void storeWorn(ServerPlayer player, String suitId, EquipmentSlot slot) {
 		if (!IronManArmor.isPieceWorn(player, slot, suitId)) {
@@ -805,6 +767,7 @@ public final class IronManSuitUpManager {
 	public static boolean inTransition(ServerPlayer player) {
 		return !TonyStark.state(player).transitionSuit.isEmpty() || MicroRepeaterCall.active(player) // v0.18.11: + a called suit on its way
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
+				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player)
 				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player); // in the Hulkbuster I's workshop pod
 	}
 
@@ -815,6 +778,7 @@ public final class IronManSuitUpManager {
 	public static boolean assembling(ServerPlayer player) {
 		TonyStarkState s = TonyStark.state(player);
 		return !s.transitionSuit.isEmpty() && s.transitionUp || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
+				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player)
 				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player);
 	}
 
