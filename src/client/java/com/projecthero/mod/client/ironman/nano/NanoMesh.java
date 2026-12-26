@@ -139,6 +139,10 @@ final class NanoMesh {
 
 	private static final float HALO = 2.5f / 16f;
 
+	private static void corner(VertexConsumer add, float x, float y, float z, int colour, float u, float v) {
+		add.addVertex(x, y, z, colour, u, v, 0, 0xF000F0, 0f, 1f, 0f);
+	}
+
 	/** The glow: one round light facing the camera in front of each hot piece, added to what is behind it. */
 	void halos(VertexConsumer add, Matrix4f[] pose, boolean lens) {
 		for (int i = 0; i < halos; i++) {
@@ -153,10 +157,19 @@ final class NanoMesh {
 			float flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
 			float rx = -z * flat * HALO, rz = x * flat * HALO; // to the side
 			float ux = -x * y * flat * len * HALO, uy = len / flat * HALO, uz = -z * y * flat * len * HALO; // up the screen
-			if (lens && CullingBufferSource.hides(x, y, z, 0f, 1f, 0f)) {
+			int colour = 0xFF000000 | (int) (255 * s) << 16 | (int) (0x2A * s + .5f) << 8 | (int) (0x20 * s + .5f);
+			if (lens) { // in nine pieces: only what is too near the eye goes, not the whole glow
+				for (int n = 0; n < 9; n++) {
+					float u = n % 3 / 3f, v = n / 3 / 3f, a0 = u * 2 - 1, b0 = v * 2 - 1, a1 = a0 + 2 / 3f, b1 = b0 + 2 / 3f, am = a0 + 1 / 3f, bm = b0 + 1 / 3f;
+					if (!CullingBufferSource.hides(x + rx * am + ux * bm, y + uy * bm, z + rz * am + uz * bm, 0f, 1f, 0f)) {
+						corner(add, x + rx * a0 + ux * b0, y + uy * b0, z + rz * a0 + uz * b0, colour, u, 1 - v);
+						corner(add, x + rx * a1 + ux * b0, y + uy * b0, z + rz * a1 + uz * b0, colour, u + 1 / 3f, 1 - v);
+						corner(add, x + rx * a1 + ux * b1, y + uy * b1, z + rz * a1 + uz * b1, colour, u + 1 / 3f, 2 / 3f - v);
+						corner(add, x + rx * a0 + ux * b1, y + uy * b1, z + rz * a0 + uz * b1, colour, u, 2 / 3f - v);
+					}
+				}
 				continue;
 			}
-			int colour = 0xFF000000 | (int) (255 * s) << 16 | (int) (0x2A * s + .5f) << 8 | (int) (0x20 * s + .5f);
 			add.addVertex(x - rx - ux, y - uy, z - rz - uz, colour, 0f, 1f, 0, 0xF000F0, 0f, 1f, 0f);
 			add.addVertex(x + rx - ux, y - uy, z + rz - uz, colour, 1f, 1f, 0, 0xF000F0, 0f, 1f, 0f);
 			add.addVertex(x + rx + ux, y + uy, z + rz + uz, colour, 1f, 0f, 0, 0xF000F0, 0f, 1f, 0f);
