@@ -209,6 +209,9 @@ public final class NanoView {
 				painter.skin = pixels(p.getSkin().texture());
 				painter.shown = shown(p);
 				painter.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)));
+				if (painter.hot()) {
+					painter.halos(buffers.getBuffer(RenderType.entityTranslucentEmissive(SOFT)));
+				}
 			}
 			painter.unit(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), clear, !clip);
 			if (painter.unitLight > 0.02f) {

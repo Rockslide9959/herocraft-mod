@@ -8,7 +8,7 @@ import java.util.List;
  * v0.18.11 Mk XII nanotech: the under-armour between the skeleton and the plates, an engineered undersuit. A dark hex mesh is drawn tight
  * to the body (waist, elbows, wrists, knees and ankles pulled in), ribbed bands sit on every joint, and hard gunmetal panels slide out
  * along the strands and lock on top of it, with joint actuators, connectors and a few dim red lights. The suit's plates press the panels
- * down as they close over them. Data and geometry only: whoever draws it is the {@link Sink}. The preview and the game share this file.
+ * down as they close over them. Everything is drawn in square pixels, {@link #GRID} to a skin pixel, in a few flat shades. Data and geometry only: whoever draws it is the {@link Sink}. The preview and the game share this file.
  */
 final class NanoUndersuit {
 	/** Takes flat pieces as four points (u, v, height in px) on one face of a body part; colours are linear, e = the piece's own light. */
@@ -23,24 +23,33 @@ final class NanoUndersuit {
 	}
 
 	private static final float SEAM = .006f, MESH = .020f, RIB = .040f, MID = .046f, LIGHT = .100f;
-	/** The panels lie close to the body, so the outline stays a player's. */
-	private static final double LOW = .58;
+	/** The panels lie close to the body, so the outline stays a player's; their heights go in whole steps. */
+	private static final double LOW = .58, STEP = .125;
+	/** Pixels of the under-armour to one pixel of the skin (user: "make it more pixelated but keep it looking basically the same"). */
+	private static final int GRID = 2;
 	private static final int PANEL = 0, RIBS = 1, JOINT = 2, LAMP = 3;
 
 	/** One thing on the suit. t0: when it comes in; press0..press1: when the plates over it start and are home; b0, b1, back: the same, going. */
 	private static final class Piece {
 		int kind, part, f;
 		double[] u, v;
+		boolean plain;
 		double h, cu, cv, du, dv, t0, press, gone, bare, back;
 		float tone;
-		/** Its outline drawn in a little, made once per width; flat: how far the mesh under it stands off at most (a hard panel does not bend). */
-		final double[][][] in = new double[3][][];
+		/** How far the mesh under it stands off at most (a hard panel does not bend). */
 		double flat;
+		/** Its pixels: which of the face's grid it has (outline) and shows (no higher piece on it), and their shade. */
+		boolean[][] has, shows;
+		float[][] shade, light;
+		/** The same as strips of one shade: row, from, to, and as walls: side (0 up, 1 down, 2 left, 3 right), row or column, from, to. */
+		int[][] strips, walls;
 	}
 
 	private static final List<Piece> PIECES = new ArrayList<>();
 	/** The plates' first touch and last, per scale of the mesh; set for every eye opening: no mesh there. */
 	private static final BitSet EYES = new BitSet();
+	/** The mesh beside a panel: its dark seam. */
+	private static final BitSet SEAMS = new BitSet();
 
 	private NanoUndersuit() {
 	}
@@ -185,7 +194,8 @@ final class NanoUndersuit {
 		p.f = f;
 		p.u = u;
 		p.v = v;
-		p.h = h * LOW;
+		p.plain = h * LOW < .2 || tone == MESH || u.length < 5 && tone != LIGHT;
+		p.h = Math.max(1, Math.round(h * LOW / STEP)) * STEP;
 		p.tone = tone;
 		double u0 = 99, u1 = -99, v0 = 99, v1 = -99;
 		for (int i = 0; i < u.length; i++) {
@@ -358,10 +368,7 @@ final class NanoUndersuit {
 		mid(PANEL, "hF", "3.4,0 4.6,0 4.7,1.7 4.5,2.7 4.4,4.7 4,5.2 3.6,4.7 3.5,2.7 3.3,1.7", .36, LIGHT); // ridge and nose
 		panel("hF", "0,5.0 .6,5.0 3.0,5.2 2.6,6.0 2.7,8 0,8", .34, LIGHT); // cheek and jaw
 		mid(PANEL, "hF", "2.9,6.7 5.1,6.7 5.0,8 3.0,8", .40, MID); // chin
-		for (int i = 0; i < 3; i++) {
-			double v = 5.4 + i * .42;
-			mid(PANEL, "hF", "3.0," + v + " 5.0," + v + " 5.0," + (v + .26) + " 3.0," + (v + .26), .22, MID); // breather
-		}
+		mid(RIBS, "hF", "3.0,5.5 5.0,5.5 5.0,6.5 3.0,6.5", .22, MID); // breather
 		panel("hR", "8,1.5 6.2,1.7 5.7,2.6 6.2,3.2 8,3.2", .30, LIGHT); // temple
 		panel("hR", "8,5.0 6.0,5.3 5.4,6.1 4.0,6.4 3.5,7.0 3.7,8 8,8", .34, LIGHT); // jaw
 		panel("hR", ".2,1.2 2.8,1.2 2.8,3.3 2.0,5.2 .2,5.2", .24, MID);
@@ -385,7 +392,7 @@ final class NanoUndersuit {
 		joint("hR", 4.3, 4.3, 1.15);
 		lamp("bF", ".5,1.35 1.2,1.35 1.2,1.55 .5,1.55");
 		lamp("bB", "7.4,1.3 6.7,1.3 6.7,1.5 7.4,1.5");
-		lamp("aR", "1.6,6.8 2.4,6.8 2.4,7.0 1.6,7.0");
+		lamp("aR", "1.6,7.6 2.4,7.6 2.4,7.8 1.6,7.8");
 		lamp("lF", "1.6,7.0 2.4,7.0 2.4,7.2 1.6,7.2");
 		for (int m = 0; m < 2; m++) { // the eye openings
 			int[][] g = NanoRig.AT[NanoRig.HEAD][NanoRig.F];
@@ -400,6 +407,200 @@ final class NanoUndersuit {
 				p.t0 = Math.min(p.t0 + .12, 2.26);
 			}
 		}
+		pixels();
+	}
+
+	/** Puts every piece on its face's grid, gives each pixel to the highest piece there, and shades them. */
+	private static void pixels() {
+		Piece[][][][] owner = new Piece[6][6][][];
+		for (Piece p : PIECES) {
+			int w = NanoRig.PARTS[p.part].fw(p.f) * GRID, h = NanoRig.PARTS[p.part].fh(p.f) * GRID;
+			if (owner[p.part][p.f] == null) {
+				owner[p.part][p.f] = new Piece[w][h];
+			}
+			p.has = new boolean[w][h];
+			p.shows = new boolean[w][h];
+			p.shade = new float[w][h];
+			p.light = new float[w][h];
+			raster(p, w, h);
+			for (int i = 0; i < w; i++) {
+				for (int j = 0; j < h; j++) {
+					Piece o = owner[p.part][p.f][i][j];
+					if (p.has[i][j] && (o == null || rank(p) >= rank(o))) {
+						owner[p.part][p.f][i][j] = p;
+					}
+				}
+			}
+		}
+		for (Piece p : PIECES) {
+			for (int i = 0; i < p.has.length; i++) {
+				for (int j = 0; j < p.has[0].length; j++) {
+					p.shows[i][j] = owner[p.part][p.f][i][j] == p;
+					if (p.kind == PANEL && p.shows[i][j]) { // where two panels meet, the lower one ends in the seam
+						for (int s = 0; s < 4; s++) {
+							int a = i + (s == 0 ? 1 : s == 1 ? -1 : 0), b = j + (s == 2 ? 1 : s == 3 ? -1 : 0);
+							Piece o = a < 0 || b < 0 || a >= p.has.length || b >= p.has[0].length ? p : owner[p.part][p.f][a][b];
+							if (o != null && o != p && o.kind == PANEL && (rank(o) > rank(p) || rank(o) == rank(p) && PIECES.indexOf(o) > PIECES.indexOf(p))) {
+								p.shade[i][j] = SEAM * 1.5f;
+							}
+						}
+					}
+				}
+			}
+			merge(p);
+		}
+		for (NanoRig.Cell c : NanoRig.CELLS) {
+			Piece[][] g = owner[c.part][c.f];
+			int i = c.iu * GRID / NanoRig.SUB, j = c.iv * GRID / NanoRig.SUB;
+			if (g != null && (panel(g, i - 1, j) || panel(g, i + 1, j) || panel(g, i, j - 1) || panel(g, i, j + 1))) {
+				SEAMS.set(c.id);
+			}
+		}
+	}
+
+	private static boolean panel(Piece[][] g, int i, int j) {
+		return i >= 0 && j >= 0 && i < g.length && j < g[0].length && g[i][j] != null && g[i][j].kind == PANEL;
+	}
+
+	/** How many pixels in from the piece's outline: 1 is its rim. */
+	private static int deep(Piece p, int i, int j) {
+		int d = 1;
+		while (own(p, i - d, j) && own(p, i + d, j) && own(p, i, j - d) && own(p, i, j + d) && own(p, i - d + 1, j - d + 1) && own(p, i + d - 1, j - d + 1)
+				&& own(p, i - d + 1, j + d - 1) && own(p, i + d - 1, j + d - 1)) {
+			d++;
+		}
+		return d;
+	}
+
+	private static boolean own(Piece p, int i, int j) {
+		return i >= 0 && j >= 0 && i < p.has.length && j < p.has[0].length && p.has[i][j];
+	}
+
+	private static double rank(Piece p) {
+		return p.kind == LAMP ? 9 : p.kind == JOINT ? 8 : p.kind == RIBS ? 0 : 1 + p.h;
+	}
+
+	private static void raster(Piece p, int w, int h) {
+		double u0 = 99, u1 = -99, v0 = 99, v1 = -99;
+		for (int i = 0; i < p.u.length; i++) {
+			u0 = Math.min(u0, p.u[i] * GRID);
+			u1 = Math.max(u1, p.u[i] * GRID);
+			v0 = Math.min(v0, p.v[i] * GRID);
+			v1 = Math.max(v1, p.v[i] * GRID);
+		}
+		if (p.kind == JOINT) {
+			disc(p, w, h, (u0 + u1) / 2, (v0 + v1) / 2, Math.max(2, (int) Math.round(v1 - v0)));
+			return;
+		}
+		int a = (int) Math.round(u0), b = Math.max(a + 1, (int) Math.round(u1)), c = (int) Math.round(v0), d = Math.max(c + 1, (int) Math.round(v1));
+		if (p.kind == LAMP) {
+			c = (int) Math.floor((v0 + v1) / 2);
+			d = c + 1;
+		}
+		int n = 0;
+		for (int pass = 0; pass < 2 && n == 0; pass++) { // a piece thinner than a pixel still gets one row
+			for (int i = Math.max(0, a); i < Math.min(w, b); i++) {
+				for (int j = Math.max(0, c); j < Math.min(h, d); j++) {
+					if (p.kind != PANEL || pass == 1 || inside(p, (i + .5) / GRID, (j + .5) / GRID)) {
+						p.has[i][j] = true;
+						n++;
+					}
+				}
+			}
+		}
+		// a light upper edge, a dark lower one; inside the rim of a big panel a dark groove and a field a shade darker or lighter: like a painted texture
+		boolean big = b - a >= 6 && d - c >= 5;
+		int tint = (int) (NanoRig.hash((int) (p.cu * 16), (int) (p.cv * 16), p.f, 4) * 3);
+		float base = p.tone * (.92f + .08f * tint);
+		for (int i = 0; i < w; i++) {
+			for (int j = 0; j < h; j++) {
+				if (!p.has[i][j]) {
+					continue;
+				}
+				if (p.kind == LAMP) {
+					p.shade[i][j] = SEAM;
+					p.light[i][j] = .055f;
+				} else if (p.kind == RIBS) {
+					p.shade[i][j] = (j - Math.max(0, c)) % 2 == 0 ? RIB * 1.2f : RIB * .3f;
+				} else {
+					boolean up = !own(p, i, j - 1), low = !own(p, i, j + 1);
+					int in = deep(p, i, j);
+					p.shade[i][j] = base * (up ? 1.2f : low ? .78f : p.plain || in == 1 ? 1f : big && in == 2 ? .15f : p.tone == LIGHT ? .66f : 1.3f);
+				}
+			}
+		}
+	}
+
+	/** Is this pixel the piece's own? A panel at the edge of a face runs on round the corner. */
+	private static boolean has(Piece p, int i, int j) {
+		int w = p.has.length, h = p.has[0].length;
+		if (p.f < NanoRig.T) {
+			i = Math.max(0, Math.min(w - 1, i));
+		}
+		return i >= 0 && j >= 0 && i < w && j < h && p.has[i][j];
+	}
+
+	private static boolean inside(Piece p, double u, double v) {
+		boolean in = false;
+		for (int i = 0, j = p.u.length - 1; i < p.u.length; j = i++) {
+			if (p.v[i] > v != p.v[j] > v && u < (p.u[j] - p.u[i]) * (v - p.v[i]) / (p.v[j] - p.v[i]) + p.u[i]) {
+				in = !in;
+			}
+		}
+		return in;
+	}
+
+	/** A pixel disc: a steel ring with dark corners, a dark well, a small red light in the middle. */
+	private static void disc(Piece p, int w, int h, double cu, double cv, int size) {
+		int a = (int) Math.round(cu - size / 2.0), b = (int) Math.round(cv - size / 2.0);
+		for (int i = 0; i < size; i++) {
+			for (int j = 0; j < size; j++) {
+				if (a + i < 0 || b + j < 0 || a + i >= w || b + j >= h) {
+					continue;
+				}
+				boolean ei = i == 0 || i == size - 1, ej = j == 0 || j == size - 1, corner = ei && ej, mid = Math.abs(i - (size - 1) / 2.0) < .8 && Math.abs(j - (size - 1) / 2.0) < .8;
+				p.has[a + i][b + j] = true;
+				boolean red = size < 3 ? i == 0 && j == 0 : mid;
+				p.shade[a + i][b + j] = red ? .02f : corner && size > 2 ? SEAM * 1.5f : ei || ej ? LIGHT * (j == 0 ? 1.3f : j == size - 1 ? .8f : 1.05f) : SEAM;
+				p.light[a + i][b + j] = red ? size > 2 && size % 2 == 0 ? .06f : .26f : 0;
+			}
+		}
+	}
+
+	private static void merge(Piece p) {
+		List<int[]> strips = new ArrayList<>(), walls = new ArrayList<>();
+		int w = p.has.length, h = p.has[0].length;
+		for (int j = 0; j < h; j++) {
+			for (int i = 0; i < w; i++) {
+				if (!p.shows[i][j]) {
+					continue;
+				}
+				int e = i + 1;
+				while (e < w && p.shows[e][j] && p.shade[e][j] == p.shade[i][j] && p.light[e][j] == p.light[i][j]) {
+					e++;
+				}
+				strips.add(new int[] { j, i, e });
+				i = e - 1;
+			}
+		}
+		for (int side = 0; side < 4 && p.kind != RIBS; side++) {
+			boolean row = side < 2;
+			int d = side % 2 == 0 ? -1 : 1;
+			for (int a = 0; a < (row ? h : w); a++) {
+				for (int b = 0; b < (row ? w : h); b++) {
+					int e = b;
+					while (e < (row ? w : h) && p.shows[row ? e : a][row ? a : e] && !(row ? has(p, e, a + d) : has(p, a + d, e))) {
+						e++;
+					}
+					if (e > b) {
+						walls.add(new int[] { side, a, b, e });
+						b = e;
+					}
+				}
+			}
+		}
+		p.strips = strips.toArray(new int[0][]);
+		p.walls = walls.toArray(new int[0][]);
 	}
 
 	static void load() {
@@ -426,165 +627,66 @@ final class NanoUndersuit {
 			// the plates press everything flat under them, and let it rise again when they are gone
 			double free = down ? NanoRig.sm((t - p.bare + .05) / .14) : 1 - NanoRig.sm((t - p.press) / .13);
 			double arrive = down ? in : NanoRig.out(in), slide = (1 - arrive) * -.9, rise = (1 - arrive) * .26, flash = down ? 0 : Math.exp(-Math.pow((t - p.t0 - .2) / .05, 2));
-			switch (p.kind) {
-				case PANEL -> panel(k, p, slide, rise, free, arrive, far, flash);
-				case RIBS -> ribs(k, p, free, arrive, far);
-				case JOINT -> joint(k, p, rise, free, arrive, far, t);
-				default -> {
-					if (!far) {
-						poly(k, p, p.u, p.v, 0, 0, .24, .345 + rise * .3, 0, free, SEAM, SEAM, SEAM, (float) ((.16 + .3 * flash) * arrive), 0f);
-					}
-				}
+			piece(k, p, slide, rise, free, arrive, far, flash);
+		}
+	}
+
+	/** One piece: its pixels at one height, with straight walls down to the mesh; the ribs' rows stand up one after another. */
+	private static void piece(Sink k, Piece p, double slide, double rise, double free, double in, boolean far, double flash) {
+		if (in < .15 || far && p.kind == LAMP) {
+			return;
+		}
+		double su = p.du * slide, sv = p.dv * slide, top = (p.kind == LAMP ? 2 * STEP + .02 : p.kind == JOINT ? 3 * STEP : p.h) + rise, px = 1.0 / GRID;
+		float glow = (float) (p.kind == LAMP ? (1 + 2 * flash) * in : in), bright = p.kind == PANEL ? (float) (1 + .5 * flash) : 1f, metal = p.kind == RIBS ? .04f : .10f;
+		if (p.kind == RIBS) {
+			su = 0;
+			sv = 0;
+		}
+		for (int[] s : p.strips) {
+			double v0 = s[0] * px, v1 = v0 + px, hi = top;
+			if (p.kind == RIBS) {
+				boolean ridge = p.shade[s[1]][s[0]] > RIB;
+				hi = ridge ? STEP * NanoRig.cl(in * 1.8 - .8 * (v0 - p.v[0]) / (p.v[2] - p.v[0])) : .02;
+			}
+			float c = p.shade[s[1]][s[0]] * bright, e = p.light[s[1]][s[0]] * glow;
+			k.quad(p.part, p.f, s[1] * px + su, v0 + sv, h(p, v0, hi, free), s[2] * px + su, v0 + sv, h(p, v0, hi, free), s[2] * px + su, v1 + sv, h(p, v1, hi, free),
+					s[1] * px + su, v1 + sv, h(p, v1, hi, free), c * .97f, c, c * 1.08f, e, e > 0 ? 0f : metal);
+			if (p.kind == RIBS && !far && hi > .03) {
+				rib(k, p, s, v0, hi, free, c * .4f);
+				rib(k, p, s, v1, hi, free, c * .4f);
 			}
 		}
+		if (far) {
+			return;
+		}
+		float c = p.kind == PANEL ? p.tone * .30f * bright : SEAM * 2f;
+		for (int[] s : p.walls) {
+			double a = (s[1] + (s[0] % 2)) * px, b0 = s[2] * px, b1 = s[3] * px;
+			boolean row = s[0] < 2;
+			double u0 = (row ? b0 : a) + su, u1 = (row ? b1 : a) + su, v0 = (row ? a : b0) + sv, v1 = (row ? a : b1) + sv;
+			k.quad(p.part, p.f, u0, v0, h(p, v0, 0, free), u1, v1, h(p, v1, 0, free), u1, v1, h(p, v1, top, free), u0, v0, h(p, v0, top, free), c * .97f, c, c * 1.08f, 0, 0f);
+		}
+	}
+
+	private static void rib(Sink k, Piece p, int[] s, double v, double hi, double free, float c) {
+		double u0 = (double) s[1] / GRID, u1 = (double) s[2] / GRID;
+		k.quad(p.part, p.f, u0, v, h(p, v, .0, free), u1, v, h(p, v, .0, free), u1, v, h(p, v, hi, free), u0, v, h(p, v, hi, free), c * .97f, c, c * 1.08f, 0, 0f);
 	}
 
 	private static double base(Piece p, double v, double free) {
 		return fit(p.part, p.f, v) * free;
 	}
 
-	/** An extruded polygon, floor lo and top hi over the mesh, its top inset by bev. */
-	private static void poly(Sink k, Piece p, double[] u, double[] v, double su, double sv, double lo, double hi, double bev, double free, float r, float g, float b, float er,
-			float metal) {
-		int n = u.length;
-		double cu = p.cu + su, cv = p.cv + sv;
-		if (hi - lo > .03) {
-			for (int i = 0; i < n; i++) {
-				int j = (i + 1) % n;
-				double ia = inset(p, u[i], v[i], bev), ib = inset(p, u[j], v[j], bev);
-				double au = cu + (u[i] - p.cu) * ia, av = cv + (v[i] - p.cv) * ia, bu = cu + (u[j] - p.cu) * ib, bv = cv + (v[j] - p.cv) * ib;
-				k.quad(p.part, p.f, u[i] + su, v[i] + sv, h(p, v[i], lo, free), u[j] + su, v[j] + sv, h(p, v[j], lo, free), bu, bv, h(p, v[j], hi, free), au, av,
-						h(p, v[i], hi, free), r * .42f, g * .42f, b * .42f, er * .4f, metal * .5f);
-			}
-		}
-		double ch = 0;
-		for (int i = 0; i < n; i++) {
-			ch += h(p, v[i], hi, free) / n;
-		}
-		for (int i = 0; i < n; i += 2) { // a fan of quads round the middle
-			int a = i, m = (i + 1) % n, c = (i + 2) % n;
-			if (i + 1 >= n) {
-				m = 0;
-				c = 0;
-			}
-			double ia = inset(p, u[a], v[a], bev), im = inset(p, u[m], v[m], bev), ic = inset(p, u[c], v[c], bev);
-			k.quad(p.part, p.f, cu, cv, ch, cu + (u[a] - p.cu) * ia, cv + (v[a] - p.cv) * ia, h(p, v[a], hi, free), cu + (u[m] - p.cu) * im, cv + (v[m] - p.cv) * im,
-					h(p, v[m], hi, free), cu + (u[c] - p.cu) * ic, cv + (v[c] - p.cv) * ic, h(p, v[c], hi, free), r, g, b, er, metal);
-		}
-	}
-
-	private static double inset(Piece p, double u, double v, double by) {
-		return by <= 0 ? 1 : Math.max(.2, 1 - by / Math.max(.2, Math.hypot(u - p.cu, v - p.cv)));
-	}
-
 	private static double h(Piece p, double v, double over, double free) {
-		return -.02 * (1 - free) + (p.kind == PANEL && over > .08 ? p.flat * free : base(p, v, free)) + over * free;
+		return -.02 * (1 - free) + (p.kind != RIBS && over > .08 ? p.flat * free : base(p, v, free)) + over * free;
 	}
 
-	private static void panel(Sink k, Piece p, double slide, double rise, double free, double in, boolean far, double flash) {
-		double su = p.du * slide, sv = p.dv * slide, n = NanoRig.hash((int) (p.cu * 16), (int) (p.cv * 16), p.f, 4);
-		float c = p.tone * (float) (.88 + .24 * n) * (float) (1 + .5 * flash);
-		boolean small = p.h < .2 || p.tone == MESH;
-		if (in < .15) {
-			return;
-		}
-		// a near-black seam round it, the panel, and in the panel a groove and a raised field
-		if (!far) {
-			poly(k, p, p.u, p.v, su, sv, 0, .07, 0, free, SEAM, SEAM, SEAM * 1.1f, 0, 0);
-		}
-		double top = p.h + rise;
-		inner(k, p, su, sv, .13, .05, top, .12, free, c * .96f, c, c * 1.09f, p.tone == LIGHT ? .22f : .13f);
-		if (far || small || p.u.length < 5 && p.tone != LIGHT) {
-			return;
-		}
-		inner(k, p, su, sv, .36, top - .02, top + .012, 0, free, SEAM * 1.6f, SEAM * 1.6f, SEAM * 1.8f, 0f);
-		float d = c * (p.tone == LIGHT ? .66f : 1.35f);
-		inner(k, p, su, sv, .44, top - .02, top + .055, .05, free, d * .96f, d, d * 1.09f, .18f);
+	/** The mesh: scales run out from the strands, stand up, lie down, draw tight to the body and set as a fine weave of light and dark pixels. */
+	private static float weave(NanoRig.Cell c) {
+		int i = c.iu * GRID / NanoRig.SUB, j = c.iv * GRID / NanoRig.SUB;
+		return SEAMS.get(c.id) ? .3f : ((i + j) & 1) == 0 ? 1.25f + .2f * (int) (NanoRig.hash(i, j, c.f, c.part) * 3) : .36f;
 	}
 
-	/** The piece's own outline, {@code by} px smaller all round, extruded. */
-	private static void inner(Sink k, Piece p, double su, double sv, double by, double lo, double hi, double bev, double free, float r, float g, float b, float metal) {
-		int n = p.u.length;
-		int slot = by < .3 ? 0 : by < .4 ? 1 : 2;
-		if (p.in[slot] == null) {
-			p.in[slot] = outline(p, by, n);
-		}
-		poly(k, p, p.in[slot][0], p.in[slot][1], su, sv, lo, hi, bev, free, r, g, b, 0, metal);
-	}
-
-	private static double[][] outline(Piece p, double by, int n) {
-		double[] u = new double[n], v = new double[n];
-		int w = NanoRig.PARTS[p.part].fw(p.f), hh = NanoRig.PARTS[p.part].fh(p.f);
-		for (int i = 0; i < n; i++) {
-			double s = inset(p, p.u[i], p.v[i], by * 1.25);
-			u[i] = p.cu + (p.u[i] - p.cu) * s;
-			v[i] = p.cv + (p.v[i] - p.cv) * s;
-			if (by < .3 && p.f < NanoRig.T && (p.u[i] <= 0 || p.u[i] >= w)) { // it runs on round the corner
-				u[i] = p.u[i];
-			}
-			if (by < .3 && p.v[i] >= hh) {
-				v[i] = p.v[i];
-			}
-		}
-		return new double[][] { u, v };
-	}
-
-	private static void ribs(Sink k, Piece p, double free, double in, boolean far) {
-		double v0 = p.v[0], v1 = p.v[2], u0 = Math.min(p.u[0], p.u[1]), u1 = Math.max(p.u[0], p.u[1]), pitch = far ? .8 : .42;
-		int n = Math.max(1, (int) Math.round((v1 - v0) / pitch));
-		pitch = (v1 - v0) / n;
-		for (int i = 0; i < n; i++) {
-			double k1 = NanoRig.cl(in * 1.8 - .8 * i / n);
-			if (k1 <= 0) {
-				continue;
-			}
-			double a = v0 + i * pitch, b = a + pitch * .30, c = a + pitch * .66, d = a + pitch, top = .16 * k1, low = .02;
-			float s = RIB * (1 + .25f * (i & 1));
-			strip(k, p, u0, u1, a, low, b, top, free, s * .6f);
-			strip(k, p, u0, u1, b, top, c, top, free, s);
-			strip(k, p, u0, u1, c, top, d, low, free, s * .35f);
-		}
-	}
-
-	private static void strip(Sink k, Piece p, double u0, double u1, double a, double ha, double b, double hb, double free, float s) {
-		k.quad(p.part, p.f, u0, a, h(p, a, ha, free), u1, a, h(p, a, ha, free), u1, b, h(p, b, hb, free), u0, b, h(p, b, hb, free), s * .97f, s, s * 1.08f, 0, .08f);
-	}
-
-	/** A round joint: a black collar, a steel ring with four bolts, a dark well and a small red light in it. */
-	private static void joint(Sink k, Piece p, double rise, double free, double in, boolean far, double t) {
-		double r = (p.v[1] - p.v[0]) / 2 * (.5 + .5 * in), y = .20 + rise;
-		ring(k, p, r * 1.12, 0, y, free, SEAM * 1.5f, 0, 0);
-		ring(k, p, r * .92, y - .02, y + .16, free, LIGHT * 1.15f, 0, .26f);
-		ring(k, p, r * .58, y + .13, y + .175, free, SEAM, 0, 0);
-		ring(k, p, r * .46, y + .13, y + .23, free, MID, 0, .2f);
-		if (!far) {
-			for (int i = 0; i < 4; i++) {
-				double a = Math.PI / 4 + i * Math.PI / 2, u = p.cu + Math.cos(a) * r * .75, v = p.cv + Math.sin(a) * r * .75, q = .07, h = h(p, v, y + .19, free);
-				k.quad(p.part, p.f, u - q, v - q, h, u + q, v - q, h, u + q, v + q, h, u - q, v + q, h, SEAM, SEAM, SEAM, 0, 0);
-			}
-		}
-		ring(k, p, r * .20, y + .2, y + .26, free, .02f, (float) (.30 * in), 0);
-	}
-
-	private static void ring(Sink k, Piece p, double r, double lo, double hi, double free, float s, float er, float metal) {
-		double pu = 0, pv = 0;
-		for (int i = 0; i <= 8; i++) {
-			double a = Math.PI / 8 + i * Math.PI / 4, u = p.cu + Math.cos(a) * r, v = p.cv + Math.sin(a) * r;
-			if (i > 0) {
-				k.quad(p.part, p.f, pu, pv, h(p, pv, lo, free), u, v, h(p, v, lo, free), p.cu + (u - p.cu) * .9, p.cv + (v - p.cv) * .9, h(p, v, hi, free), p.cu + (pu - p.cu) * .9,
-						p.cv + (pv - p.cv) * .9, h(p, pv, hi, free), s * .45f, s * .45f, s * .5f, er * .3f, metal * .5f);
-				if ((i & 1) == 0) {
-					double b = a - Math.PI / 4, c = a - Math.PI / 2, q = r * .9;
-					k.quad(p.part, p.f, p.cu, p.cv, h(p, p.cv, hi, free), p.cu + Math.cos(c) * q, p.cv + Math.sin(c) * q, h(p, p.cv, hi, free), p.cu + Math.cos(b) * q,
-							p.cv + Math.sin(b) * q, h(p, p.cv, hi, free), p.cu + Math.cos(a) * q, p.cv + Math.sin(a) * q, h(p, p.cv, hi, free), s * .97f, s, s * 1.08f, er, metal);
-				}
-			}
-			pu = u;
-			pv = v;
-		}
-	}
-
-	/** The mesh: scales run out from the strands, stand up, lie down, draw tight to the body and set as small hexagons on a black ground. */
 	private static void mesh(double t, boolean down, boolean far, int only, Sink k) {
 		for (NanoRig.Cell c : NanoRig.CELLS) {
 			if (only >= 0 && c.part != only || far && ((c.iu | c.iv) & 1) != 0 || EYES.get(c.id) || k.away(c.part, c.f)) {
@@ -599,21 +701,15 @@ final class NanoUndersuit {
 				continue;
 			}
 			NanoRig.Part p = NanoRig.PARTS[c.part];
-			double q = far ? .5 : .25, cu = far ? c.u + .25 : c.u, cv = far ? c.v + .25 : c.v, w = p.fw(c.f), age = down ? 9 : t - c.tUnder, tight = tight(c, t, down);
+			double q = far ? .5 : .25, cu = far ? c.u + .25 : c.u, cv = far ? c.v + .25 : c.v, age = down ? 9 : t - c.tUnder, tight = tight(c, t, down);
 			double loose = k.cloth(c.part, c.f, c.u, c.v) + .07, seat = loose + (fit(c.part, c.f, cv) - loose) * tight;
 			if (top >= 0) {
 				seat = Math.min(seat, top - .16);
 			}
 			if (tight >= .98 && !far) {
 				double s0 = edge(c, p, cv - q, top), s1 = edge(c, p, cv + q, top);
-				k.quad(c.part, c.f, cu - q, cv - q, s0, cu + q, cv - q, s0, cu + q, cv + q, s1, cu - q, cv + q, s1, SEAM, SEAM, SEAM * 1.1f, 0, 0);
-				// rows half a step on from each other: hexagons
-				double off = (c.iv & 1) == 0 ? 0 : .25, a = .215, x = Math.min(w - a, Math.max(a, cu + off)), m = .13, e = .27, lift = .055;
-				float s = MESH * (float) (.75 + .6 * c.n);
-				double h0 = edge(c, p, cv - m, top) + lift, h1 = edge(c, p, cv + m, top) + lift, t0 = Math.max(0, cv - e), t1 = Math.min(p.fh(c.f), cv + e);
-				k.quad(c.part, c.f, x - a, cv - m, h0, x, t0, h0, x + a, cv - m, h0, x, cv, h0, s * .96f, s, s * 1.12f, 0, .05f);
-				k.quad(c.part, c.f, x - a, cv - m, h0, x + a, cv - m, h0, x + a, cv + m, h1, x - a, cv + m, h1, s * .96f, s, s * 1.12f, 0, .05f);
-				k.quad(c.part, c.f, x - a, cv + m, h1, x, t1, h1, x + a, cv + m, h1, x, cv, h1, s * .96f, s, s * 1.12f, 0, .05f);
+				float s = MESH * weave(c);
+				k.quad(c.part, c.f, cu - q, cv - q, s0, cu + q, cv - q, s0, cu + q, cv + q, s1, cu - q, cv + q, s1, s * .96f, s, s * 1.12f, 0, .03f);
 				continue;
 			}
 			// growing: from the edge it shares with the scale before it
@@ -644,7 +740,7 @@ final class NanoUndersuit {
 			double a0 = seat + (side == 1 || side == 3 ? stand : 0), a1 = seat + (side == 0 || side == 3 ? stand : 0), a2 = seat + (side == 0 || side == 2 ? stand : 0),
 					a3 = seat + (side == 1 || side == 2 ? stand : 0);
 			double hot = down ? NanoRig.cl(1 - u) : Math.exp(-Math.max(0, age) * 8.5);
-			float s = (float) ((MESH + (MID - MESH) * (1 - tight) * .55) * (.75 + .6 * c.n) + .05 * hot * (.3 + c.n)), r = s * .95f, b = s * 1.12f, metal = (float) (.05 + .10 * hot);
+			float s = (float) ((MESH + (MID - MESH) * (1 - tight) * .55) * ((.75 + .6 * c.n) * (1 - tight) + weave(c) * tight) + .05 * hot * (.3 + c.n)), r = s * .95f, b = s * 1.12f, metal = (float) (.05 + .10 * hot);
 			k.quad(c.part, c.f, u0, v0, a0, u1, v0, a1, u1, v1, a2, u0, v1, a3, r, s, b, 0, metal);
 			if (far) {
 				continue;

@@ -53,6 +53,12 @@ final class NanoPainter implements NanoUndersuit.Sink {
 	private final Vector3f v = new Vector3f(), sun = new Vector3f(), fill = new Vector3f(), back = new Vector3f();
 	private final float[] X = new float[24], Y = new float[24], Z = new float[24];
 	private float metal, shine;
+	/** The soft red light round everything hot: one sprite each (x, y, z, how strong), collected by {@link #draw}, drawn by {@link #halos}. */
+	private static final int HALOS = 1600;
+	private static final float HALO = 1.4f / 16f;
+	private final float[] halo = new float[HALOS * 4];
+	private int hots;
+	private float haloGain;
 
 	void begin(PoseStack pose, PlayerModel<?> model, boolean slimArms, int packedLight, double time, boolean goingDown, boolean distant) {
 		ModelPart[] m = { model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg };
@@ -154,6 +160,16 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			sp += rim * rim * rim * 0.07f;
 		}
 		float hot = Math.min(1f, Math.max(er, Math.max(eg, eb)) * 1.6f), keep = 1f - hot;
+		if (haloGain > 0f && world && !far && er > .04f && hots < HALOS) {
+			float a1 = Math.min(.5f, er * l * 128f * 1.7f * haloGain); // its light times its size in skin pixels
+			if (a1 > .008f) {
+				int o = hots++ * 4;
+				halo[o] = (X[a] + X[c]) / 2 + ex * .075f;
+				halo[o + 1] = (Y[a] + Y[c]) / 2 + ey * .075f;
+				halo[o + 2] = (Z[a] + Z[c]) / 2 + ez * .075f;
+				halo[o + 3] = a1;
+			}
+		}
 		int argb = 0xFF000000 | enc((r + sp) * keep + er) << 16 | enc((g + sp * 1.02f) * keep + eg) << 8 | enc((bl + sp * 1.1f) * keep + eb);
 		int lit = light;
 		if (hot > 0.02f) {
@@ -270,12 +286,33 @@ final class NanoPainter implements NanoUndersuit.Sink {
 
 	void draw(VertexConsumer white) {
 		out = white;
+		hots = 0;
+		haloGain = 1f;
 		NanoUndersuit.lines(t, down, far, this);
 		undersuit();
 		if (down) {
 			breaking();
 		} else {
 			plates();
+		}
+		haloGain = 0f;
+	}
+
+	boolean hot() {
+		return hots > 0;
+	}
+
+	/** The glow of the last {@link #draw}, facing the camera: a round soft light in front of each hot piece. */
+	void halos(VertexConsumer soft) {
+		for (int n = 0; n < hots; n++) {
+			float x = halo[n * 4], y = halo[n * 4 + 1], z = halo[n * 4 + 2], flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
+			float rx = -z * flat * HALO, rz = x * flat * HALO; // to the side
+			float ux = -x * y * flat * len * HALO, uy = len / flat * HALO, uz = -z * y * flat * len * HALO; // up the screen
+			int argb = (int) (halo[n * 4 + 3] * 255f) << 24 | 0xFF3024;
+			for (int i = 0; i < 4; i++) {
+				int sx = i == 1 || i == 2 ? 1 : -1, sy = i > 1 ? 1 : -1;
+				soft.addVertex(x + rx * sx + ux * sy, y + uy * sy, z + rz * sx + uz * sy, argb, (sx + 1) / 2f, (sy + 1) / 2f, OverlayTexture.NO_OVERLAY, 0xF000F0, 0f, 1f, 0f);
+			}
 		}
 	}
 
@@ -306,7 +343,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		point(p, f, u1, v1, h1, 1);
 		point(p, f, u2, v2, h2, 2);
 		point(p, f, u3, v3, h3, 3);
-		float pale = Math.min(1f, er * 1.6f) * .5f; // a hot piece keeps some of its grey: pale red, not plain red
+		float pale = Math.min(1f, er * 1.6f) * .2f; // a hot piece keeps a little of its grey
 		quad(0, 1, 2, 3, r, g, b, er + r * pale, er * .06f + g * pale, er * .04f + b * pale);
 	}
 
@@ -361,7 +398,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 					}
 					double edge = NanoRig.cl(1 - (g - p.along((u0 + u1) / 2, (w0 + w1) / 2)) / .5) * (g < p.len() ? 1 : Math.exp(-(t - p.t() - p.grow()) * 14));
 					if (edge > .01) {
-						er += (float) (edge * .42);
+						er += (float) (edge * .56);
 						eg += (float) (edge * .02);
 						eb += (float) (edge * .008);
 						float dk = 1 - .85f * (float) edge;
@@ -370,12 +407,14 @@ final class NanoPainter implements NanoUndersuit.Sink {
 						b *= dk;
 					}
 					metal = lamp ? 0 : .12f * (float) (1 - set);
+					haloGain = lamp ? 1 - worn() : 1f; // the worn suit has no such light
 					block(q, f, cu + (u0 - cu) * m, cv + (w0 - cv) * m, cu + (u1 - cu) * m, cv + (w1 - cv) * m, lo, h0, h1, h2, h3, 0, !still || ou, r, gg, b, er, eg, eb);
 				}
 			}
 			if (seam > .02 && g >= p.len() * .999 && !far) { // the joints glow while the plate seats
 				float er = (float) (seam * .95), eg = (float) (seam * .035), eb = (float) (seam * .03);
 				metal = 0;
+				haloGain = 1f;
 				for (int k = 0; k < 4; k++) {
 					boolean hor = k < 2;
 					int n = hor ? p.u1() - p.u0() : p.v1() - p.v0();
@@ -416,6 +455,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			int x = ou ? o : texel(p, c.f, c.u, c.v, false);
 			double fin = ou ? p.outer() : .05;
 			float r = lin(x >> 16), g = lin(x >> 8), b = lin(x), er = 0, eg = 0, eb = 0;
+			haloGain = 1 - worn();
 			if (lamp(p, c.f, (int) c.u, (int) c.v, ou)) {
 				r *= .13f;
 				g *= .08f;
