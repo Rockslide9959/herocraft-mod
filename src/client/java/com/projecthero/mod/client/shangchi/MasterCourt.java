@@ -272,17 +272,17 @@ final class MasterCourt {
 
 	private static Vec3 whipAt(TempleMaster m, double age, double f, float partial) {
 		Vec3 flat = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(partial)), side = RingPaths.side(flat), hand = along(m, true, 12.5f, partial);
-		double warn = TempleMaster.WHIP_WARN, t = age - warn;
+		double warn = TempleMaster.WHIP_WARN, t = age - warn, low = m.getPosition(partial).y + 0.45 - hand.y; // just over the floor, wherever his hand is
 		if (t < 0) { // it runs out along the ground at his side: this is what is coming
 			double out = Mth.clamp((age - 2) / 9, 0, 1);
 			Vec3 d = side.add(flat.scale(-0.35)).normalize();
-			return hand.add(d.scale(TempleMaster.WHIP_REACH * f * out)).add(0, -Math.min(0.85, f * 2.4), 0).add(flat.scale(Math.sin(f * 9 - age * 0.5) * 0.25 * f));
+			return hand.add(d.scale(TempleMaster.WHIP_REACH * f * out)).add(0, low * Math.min(1, f * 2.8) * out, 0).add(flat.scale(Math.sin(f * 9 - age * 0.5) * 0.25 * f));
 		}
 		double back = t - f * f * 2.2, sweep = Mth.clamp((back - 2.8) / 7.0, 0, 1);
 		sweep = sweep * sweep * (3 - 2 * sweep);
 		double yaw = Math.toRadians(Mth.lerp(sweep, 112, -108)), reach = TempleMaster.WHIP_REACH * (1 - Mth.clamp((t - 13) / 5, 0, 1) * 0.85);
 		Vec3 out = flat.scale(Math.cos(yaw)).add(side.scale(Math.sin(yaw)));
-		return hand.add(out.scale(reach * f)).add(0, -Math.min(0.72, f * 2.2), 0);
+		return hand.add(out.scale(reach * f)).add(0, low * Math.min(1, f * 2.8), 0);
 	}
 
 	private static boolean whipping(TempleMaster m) {
