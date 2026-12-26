@@ -1171,6 +1171,15 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.blackpanther.data.BlackPantherState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: Doom's Armour -- the power, the armour, the two bars, the rank and look. */
+	public static final AttachmentType<com.projecthero.mod.doomarmour.data.DoomArmourState> DOOM_ARMOUR_STATE =
+			AttachmentRegistry.create(ProjectHeroMod.id("doom_armour_state"),
+					builder -> builder.persistent(com.projecthero.mod.doomarmour.data.DoomArmourState.CODEC)
+							.copyOnDeath()
+							.initializer(com.projecthero.mod.doomarmour.data.DoomArmourState::new)
+							.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.doomarmour.data.DoomArmourState.CODEC),
+									AttachmentSyncPredicate.all()));
+
 	/** v0.17.3: the Saiyan -- the power, the form, Ki, mastery, timers. */
 	public static final AttachmentType<com.projecthero.mod.saiyan.data.SaiyanState> SAIYAN_STATE =
 			AttachmentRegistry.create(ProjectHeroMod.id("saiyan_state"),

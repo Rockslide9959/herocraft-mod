@@ -9,6 +9,7 @@ import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.ghostrider.GhostRider;
 import com.projecthero.mod.ghostrider.GhostRiderAbilities;
 import com.projecthero.mod.ghostrider.GhostRiderAbilityManager;
+import com.projecthero.mod.ghostrider.GhostRiderChainWear;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
@@ -32,7 +33,8 @@ import net.minecraft.network.chat.Component;
  *   | R  | G  | Z  | X  | C  | V  |           durability bar; lit while that key's move runs (breath, hook, cyclone, bike,
  *   +----+----+----+----+----+----+           stare, rush, guard); yellow while Shift shows the Shift moves
  * </pre>
- * No H / N boxes: H is the change. Shown whenever you have the power, transformed or not (the human moves still use the keys).
+ * No H / N boxes: H is the change. Shown whenever you have the power, transformed or not (the human moves still use the keys; the chain's are greyed
+ * out until he has the chain, and his R is the held breath).
  * Hold Left-Alt for the move names.
  */
 public final class GhostRiderHud {
@@ -73,6 +75,12 @@ public final class GhostRiderHud {
 		return tags;
 	}
 
+	/** A move's name for the list, grey while it needs the Spirit (inside an empty text: the list colours the outer one). */
+	private static Component name(String id, boolean chain) {
+		var name = Component.translatable("projecthero.ghost_rider.ability." + id);
+		return chain || !GhostRiderAbilityManager.chainMove(id) ? name : Component.empty().append(name.withStyle(s -> s.withColor(0x7A7A7A)));
+	}
+
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		// v0.17.5 (user): a Secondary power with the keys (Power Armour, Falcon gear, the Symbiote suit over a Primary) owns the HUD
 		if (com.projecthero.mod.client.gui.VanillaHud.secondaryOwnsHud()) {
@@ -95,10 +103,11 @@ public final class GhostRiderHud {
 		boolean shift = p.isShiftKeyDown();
 		boolean riding = p.getVehicle() instanceof HellCycleEntity;
 		boolean blue = GhostRider.blue(p);
+		boolean chain = GhostRiderChainWear.ready(s, now);
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, VanillaHud.ORDER.length).keys(VanillaHud.ORDER.length);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
 			AbilitySlot slot = VanillaHud.ORDER[i];
-			String[] ids = GhostRiderAbilityManager.idsOf(slot, riding);
+			String[] ids = GhostRiderAbilityManager.idsOf(slot, riding, chain);
 			if (ids.length == 0) {
 				continue;
 			}
@@ -114,7 +123,7 @@ public final class GhostRiderHud {
 					|| (slot == AbilitySlot.SLOT_4 && (s.stareTarget != -1 || s.judgeAt != 0L))
 					|| (slot == AbilitySlot.SLOT_5 && com.projecthero.mod.ghostrider.GhostRiderRide.riding(p))
 					|| (slot == AbilitySlot.SLOT_6 && s.guardUntil > now);
-			boolean usable = blue || !GhostRiderAbilities.JUDGEMENT.equals(shown); // v0.18.11: only while his fire is blue
+			boolean usable = (blue || !GhostRiderAbilities.JUDGEMENT.equals(shown)) && (chain || !GhostRiderAbilityManager.chainMove(shown)); // v0.18.11: only while his fire is blue
 			st.slot(i, VanillaHud.keyLabel(slot), usable, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
 
@@ -128,10 +137,9 @@ public final class GhostRiderHud {
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
 			for (AbilitySlot slot : VanillaHud.ORDER) {
-				String[] ids = GhostRiderAbilityManager.idsOf(slot, riding);
+				String[] ids = GhostRiderAbilityManager.idsOf(slot, riding, chain);
 				if (ids.length > 0) {
-					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.ghost_rider.ability." + ids[0]),
-							ids.length > 1 ? Component.translatable("projecthero.ghost_rider.ability." + ids[1]) : null));
+					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name(ids[0], chain), ids.length > 1 ? name(ids[1], chain) : null));
 				}
 			}
 			st.moveList(rows);

@@ -47,11 +47,13 @@ public final class SentrySend {
 	/** Room round small ones, so a parrot can be pointed at too (blocks). */
 	private static final double MARGIN = 0.6;
 	private static final int LOAD_TICKS = 160;
+	/** ... and this many ms: a server catching up runs those ticks off before the land is there. */
+	private static final long LOAD_MS = 8000;
 
-	/** Synced to the sender while they hold the keys: entity id, name. */
-	public record To(int id, String name) {
+	/** Synced to the sender while they hold the keys: entity id, name, and the middle of them (their client may not have them loaded). */
+	public record To(int id, String name, float x, float y, float z) {
 		public static final StreamCodec<FriendlyByteBuf, To> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, To::id,
-				ByteBufCodecs.STRING_UTF8, To::name, To::new);
+				ByteBufCodecs.STRING_UTF8, To::name, ByteBufCodecs.FLOAT, To::x, ByteBufCodecs.FLOAT, To::y, ByteBufCodecs.FLOAT, To::z, To::new);
 	}
 
 	/** A suit in land that isn't loaded, asked for before it can set off (ids and numbers only). */
@@ -62,6 +64,7 @@ public final class SentrySend {
 		BlockPos pos;
 		String suitId;
 		int ticks;
+		long since;
 
 		Pending(UUID to) {
 			this.to = to;
@@ -136,7 +139,7 @@ public final class SentrySend {
 
 	/** Let go, or done. */
 	public static void show(ServerPlayer owner, LivingEntity to) {
-		To now = to == null ? null : new To(to.getId(), to.getDisplayName().getString());
+		To now = to == null ? null : new To(to.getId(), to.getDisplayName().getString(), (float) to.getX(), (float) to.getY(0.5), (float) to.getZ());
 		if (!java.util.Objects.equals(now, owner.getAttached(ModAttachments.IRON_MAN_SEND_TO))) {
 			if (now == null) {
 				owner.removeAttached(ModAttachments.IRON_MAN_SEND_TO);
@@ -222,7 +225,7 @@ public final class SentrySend {
 			PENDING.remove(owner.getUUID());
 			return false;
 		}
-		if (best.loaded() != null) {
+		if (best.loaded() != null && awake(best.loaded())) {
 			PENDING.remove(owner.getUUID());
 			go(owner, best.loaded(), to);
 			return true;
@@ -231,10 +234,16 @@ public final class SentrySend {
 		p.pos = best.pos();
 		p.suitId = best.suitId();
 		p.ticks = 0;
+		p.since = net.minecraft.Util.getMillis();
 		SentryLend.ticket(owner.serverLevel(), p.pos);
 		PENDING.put(owner.getUUID(), p);
 		SentryLend.say(owner, ChatFormatting.GOLD, "sent", EraThreeCall.name(p.suitId), to.getDisplayName());
 		return true;
+	}
+
+	/** Past the simulation distance a suit is there but stands still, and would never set off. */
+	private static boolean awake(IronManSentryEntity s) {
+		return ((ServerLevel) s.level()).isPositionEntityTicking(s.blockPosition());
 	}
 
 	/** Closest to its owner of the suits in Sentry Mode, whole and charged, that nobody has. */
@@ -287,7 +296,7 @@ public final class SentrySend {
 				SentryLend.ticket(level, p.pos);
 			}
 			if (level.getEntity(p.sentry) instanceof IronManSentryEntity s && !s.isRemoved()) {
-				if (!s.canLend()) {
+				if (!s.canLend() || !awake(s)) {
 					// just loaded, it needs a few ticks to settle
 				} else if (SuitFlight.landThere(level, s.position())) {
 					PENDING.remove(id);
@@ -295,7 +304,7 @@ public final class SentrySend {
 					continue;
 				}
 			}
-			if (p.ticks > LOAD_TICKS) { // broken, empty or gone: the next one
+			if (p.ticks > LOAD_TICKS && net.minecraft.Util.getMillis() - p.since > LOAD_MS) { // broken, empty or gone: the next one
 				p.tried.add(p.sentry);
 				if (!next(owner, to, p)) {
 					SentryLend.say(owner, ChatFormatting.RED, "no_suit");

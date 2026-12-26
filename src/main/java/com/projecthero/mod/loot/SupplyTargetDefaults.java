@@ -26,6 +26,10 @@ final class SupplyTargetDefaults {
 	// ---------------------------------------------------------------- Energy Cell
 
 	private static void energy() {
+		E("doctor_doom", com.projecthero.mod.doomarmour.DoomArmour::hasPower, EnergyCellTargets.meter( // v0.18.11: the bar of the mode he is in
+				p -> com.projecthero.mod.doomarmour.DoomArmour.bar(p, com.projecthero.mod.doomarmour.DoomArmour.sorcery(p)),
+				(p, v) -> com.projecthero.mod.doomarmour.DoomArmour.setBar(p, com.projecthero.mod.doomarmour.DoomArmour.sorcery(p), v),
+				p -> com.projecthero.mod.doomarmour.DoomArmourConfig.BAR_MAX));
 		E("black_panther", com.projecthero.mod.blackpanther.BlackPanther::hasPower, EnergyCellTargets.meter(
 				com.projecthero.mod.blackpanther.BlackPanther::kinetic, com.projecthero.mod.blackpanther.BlackPanther::setKinetic,
 				p -> com.projecthero.mod.blackpanther.BlackPantherConfig.KINETIC_MAX));
@@ -175,6 +179,7 @@ final class SupplyTargetDefaults {
 		C("experimental", ModAttachments.EXPERIMENTAL_STATE, com.projecthero.mod.hero.data.ExperimentalState::copy, s -> s.abilityReadyAt);
 		C("all_might", ModAttachments.ALL_MIGHT_STATE, com.projecthero.mod.allmight.data.AllMightState::copy, s -> s.abilityReadyAt);
 		C("beast_boy", ModAttachments.BEAST_BOY_STATE, com.projecthero.mod.beastboy.data.BeastBoyState::copy, s -> s.readyAt);
+		C("doctor_doom", ModAttachments.DOOM_ARMOUR_STATE, com.projecthero.mod.doomarmour.data.DoomArmourState::copy, s -> s.readyAt); // v0.18.11
 		C("black_panther", ModAttachments.BLACK_PANTHER_STATE, com.projecthero.mod.blackpanther.data.BlackPantherState::copy, s -> s.abilityReadyAt);
 		C("blue_beetle", ModAttachments.BLUE_BEETLE_STATE, com.projecthero.mod.bluebeetle.data.BlueBeetleState::copy, s -> s.abilityReadyAt);
 		C("cyborg", ModAttachments.CYBORG_STATE, com.projecthero.mod.cyborg.data.CyborgState::copy, s -> s.abilityReadyAt);

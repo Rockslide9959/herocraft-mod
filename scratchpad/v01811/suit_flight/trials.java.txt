@@ -78,7 +78,8 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			var hit = o.findClosestBiome3d(h -> h.unwrapKey().map(k -> k.location().getPath().equals(b)).orElse(false), z.offset(r.nextInt(2000) - 1000, 40, r.nextInt(2000) - 1000), 4000, 64, 64);
 			if (hit != null) BIOMES.put(b, hit.getFirst());
 		}
-		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); if (a.length > 4) { suitAt = Integer.parseInt(a[4]); built = suitAt - 40; } TODO.add(new ArrayDeque<>(List.of(new Trial(Integer.parseInt(a[1]), "overworld", "course", "course", 2000, "stand", "")))); return; } // course,N,LATE[,open]: N % 3 == 1 is a whole suit
+		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); if (a.length > 4) { suitAt = Integer.parseInt(a[4]); built = suitAt - 40; } if (a.length > 5) shift = Integer.parseInt(a[5]);
+			ArrayDeque<Trial> all = new ArrayDeque<>(); for (int i = 0; i < Math.max(1, shift == 0 ? 1 : count); i++) all.add(new Trial(Integer.parseInt(a[1]) + 3 * i, "overworld", "course", "course", 2000, "stand", "")); TODO.add(all); return; } // course,N,LATE[,open|doors[,SUIT_AT[,SHIFT]]]: N % 3 == 1 is a whole suit; SHIFT: COUNT calls, each with the door clock SHIFT ticks further on
 		System.out.println("[SF] located in " + (System.nanoTime() - t0) / 1_000_000 + " ms: villages " + VILLAGES + " shafts " + SHAFTS + " biomes " + BIOMES);
 		String[] ps = { "surface", "cave", "cave", "tunnel", "door_open", "gap", "window", "door_shut", "cave", "surface", "water", "village", "mineshaft", "sky", "cave", "hole1", "soft", "soft", "soft" };
 		String[] ss = { "surface", "surface", "base", "cave", "surface", "tunnel" };
@@ -108,7 +109,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 
 	// ------------------------------------------------------------------ one trial after another
-	static long late; static int built, suitAt = LongCourse.SUIT;
+	static long late; static int shift, built, suitAt = LongCourse.SUIT;
 	/** The 2,000-block closed course (long_course.java.txt), slice by slice as the land under it is there. */
 	static boolean course(Lane a) {
 		for (int k = 0; k < 12 && built < LongCourse.LENGTH; k++) { BlockPos b = LongCourse.O.offset(built, 0, 0); if (k == 0) for (int i = 0; i < 6; i++) a.hold(b.offset(i * 16, 0, 0), 3); if (!a.ready(b, 2)) return false; LongCourse.slice(a.l, built++, false); }
@@ -135,7 +136,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				r = keep; pAt = c; double a = r.nextDouble() * Math.PI * 2; sAt = c.offset((int) (Math.cos(a) * t.dist), 0, (int) (Math.sin(a) * t.dist)); heading = r.nextDouble() * Math.PI * 2;
 				suit = SUITS[r.nextInt(SUITS.length)];
 			}
-			if (t.p.equals("course")) { if (phase == 0 && !course(this)) return true; LongCourse.doors(l, ticks, late); }
+			if (t.p.equals("course")) { if (phase == 0 && !course(this)) return true; int by = shift * (t.n / 3); LongCourse.doors(l, ticks + by, late < 0 ? late : phase == 0 ? Long.MAX_VALUE / 2 : late + by); }
 			ticks++;
 			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report() + missing()))); }
 			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, LAND); }
@@ -245,7 +246,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks;
 			}
-			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? suitAt > 40 ? 3500 : 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
@@ -271,7 +272,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks; }
-			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? suitAt > 40 ? 3500 : 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}

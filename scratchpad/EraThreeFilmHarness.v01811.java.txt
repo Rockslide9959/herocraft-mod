@@ -115,15 +115,21 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				g.pose().pushPose();
-				int w = font.width(label);
+				String[] rows = label.split("\n");
+				int w = 0;
+				for (String row : rows) {
+					w = Math.max(w, font.width(row));
+				}
 				if (sendOnly) { // bottom left, clear of names and bars
-					g.pose().translate(8 + w / 2f, g.guiHeight() - 62, 400);
+					g.pose().translate(8 + w / 2f, g.guiHeight() - 82 - 11 * (rows.length - 1), 400);
 				} else {
 					g.pose().translate(g.guiWidth() / 2f, 26, 400);
 					g.pose().scale(1.6f, 1.6f, 1f);
 				}
-				g.fill(-w / 2 - 5, -4, w / 2 + 5, 12, 0xB0000000);
-				g.drawString(font, label, -w / 2, 0, 0xFFFFFF);
+				g.fill(-w / 2 - 5, -4, w / 2 + 5, 1 + 11 * rows.length, 0xB0000000);
+				for (int i = 0; i < rows.length; i++) {
+					g.drawString(font, rows[i], -w / 2, 11 * i, 0xFFFFFF);
+				}
 				g.pose().popPose();
 			}
 		});
@@ -1669,6 +1675,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		mc.options.fov().set(70);
 		int t = 60;
+		if (only.contains("far")) {
+			at(planFar(mc, t), () -> {
+				System.out.println("[HARNESS] done");
+				mc.stop();
+			});
+			return;
+		}
 		for (int v = 0; v < 2; v++) { // you send it to a squad mate: without, then with Micro-Repeaters, from every side
 			boolean gear = v == 1;
 			if (!only.contains(gear ? "geared" : "plain") || only.contains("nofriend")) {
@@ -2056,9 +2069,6 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				t = r + len + 20;
 			}
 		}
-		if (only.contains("far")) {
-			t = planFar(mc, t);
-		}
 		if (only.contains("fight")) {
 			for (int i = 0; i < 4; i++) {
 				boolean fp = i % 2 == 1, gear = i > 1;
@@ -2141,6 +2151,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static int planFar(Minecraft mc, int t) {
 		net.minecraft.client.KeyMapping hKey = com.projecthero.mod.client.ModKeyBindings.POWER_SELECT;
 		mc.options.renderDistance().set(16);
+		mc.options.broadcastOptions(); // (the server sends what the client asked for when it joined)
 		for (String kind : new String[] { "plain", "geared", "dog" }) {
 			for (String a : new String[] { "eyes", "suit", "there" }) {
 				if (only.contains("only") && !only.contains("only" + kind) || only.contains("view") && !only.contains("view" + a)) {
@@ -2151,6 +2162,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				at(t, () -> server(mc, p -> {
 					ServerLevel level = p.serverLevel();
 					p.setGameMode(GameType.SURVIVAL);
+					p.setInvisible(false);
 					if (mock == null) {
 						mock = mockPlayer(p.server, level);
 						squadUp(p, mock);
@@ -2181,13 +2193,16 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					if (eyes) {
 						go(p, 0, 0, 180f, 0f);
 					} else {
-						p.setGameMode(GameType.SPECTATOR);
+						p.setGameMode(GameType.CREATIVE); // (a spectator counts as gone, and the suit would turn back)
+						p.getAbilities().flying = true;
+						p.onUpdateAbilities();
+						p.setInvisible(true);
 						Vec3 q = behind ? farSuit : farTo;
-						p.connection.teleport(q.x, q.y + 8, q.z, 0f, 0f);
+						p.connection.teleport(q.x, q.y + 14, q.z, 0f, 0f);
 					}
 					System.out.println("[HARNESS] far " + kind + " " + a + " to " + farTo + " (" + farTo.distanceTo(b(0, 0, 0)) + ") suit " + farSuit + " (" + farSuit.distanceTo(b(0, 0, 0)) + ")");
 				}));
-				int r = t + 160; // (the land comes in)
+				int r = t + (t < 100 ? 500 : 200); // (the land comes in)
 				if (eyes) {
 					for (int i = r - 40; i < r + 900; i++) {
 						at(i, () -> {
@@ -2212,7 +2227,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					Vec3 eye = farTo.add(side.scale(pet ? 2.6 : 3.4)).add(side.z * 2.4, pet ? 1.6 : 2.0, -side.x * 2.4);
 					return new Vec3[] { eye, farTo.add(0, pet ? 0.5 : 1.0, 0) };
 				});
-				String line = who + ": 95 blocks away. Your suit: " + 260 + " blocks away, " + with;
+				String line = who + ": 95 blocks from you\nYour suit: 260 blocks from you\n" + (gear ? "With" : "Without") + " Micro-Repeaters";
 				at(r + 2, () -> label = line);
 				if (eyes) {
 					at(r + 40, () -> label = "Hold Shift + H");
@@ -2252,13 +2267,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						}
 						int time = (farOn < 0 ? n : farOn) - farSent;
 						if (!on || n - farOn < 60) {
-							label = String.format(java.util.Locale.ROOT, on ? who + " has it: %2$.1f s" : "%1$.0f blocks to go, %2$.1f s, " + with, q.distanceTo(farTo), time / 20.0);
+							label = String.format(java.util.Locale.ROOT, on ? who + " has it: %2$.1f s" : "%1$.0f blocks to go\n%2$.1f s\n" + (gear ? "With" : "Without") + " Micro-Repeaters", q.distanceTo(farTo), time / 20.0);
 						}
 						if (farOn >= 0 && n - farOn == 70) {
 							rec = null;
 						}
 						if (behind && farOn < 0 && n % 4 == 0) {
-							p.connection.teleport(q.x, q.y + 6, q.z, 0f, 0f);
+							p.connection.teleport(q.x, q.y + 14, q.z, 0f, 0f);
 						}
 						if (partsAt == null && !x.noPhysics && !p.serverLevel().noCollision(x, x.getBoundingBox().deflate(0.1))) {
 							System.out.println("[HARNESS] IN A BLOCK far t" + n + " " + q);

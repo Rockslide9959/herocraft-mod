@@ -1,0 +1,246 @@
+package com.projecthero.mod.client;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+/** TEST TOOL (not shipped): picks the two places of a call in a natural world, and copies the land between them for the film camera. Nothing is built or dug. */
+final class LongCourseWild {
+	private static String place;
+	private static long seed;
+	private static int dist, stage, wave;
+	private static BlockPos me, suit;
+	private static List<ChunkPos> todo;
+	private static List<ChunkPos> now = List.of();
+	private static int copied;
+
+	private LongCourseWild() {
+	}
+
+	static void want(long s, String p, int d) {
+		seed = s;
+		place = p;
+		dist = d;
+	}
+
+	static void prepare(ServerPlayer p) {
+		ServerLevel l = p.serverLevel();
+		if (stage == 0) {
+			stage = 1;
+			long t = System.nanoTime();
+			pick(l);
+			LongCourseFilm.tell("E place " + place + " seed " + seed + " player " + me.toShortString() + " suit " + suit.toShortString() + " apart " + (int) Math.sqrt(me.distSqr(suit)) + " biome "
+					+ l.getBiome(me).unwrapKey().map(k -> k.location().getPath()).orElse("?") + " in " + (System.nanoTime() - t) / 1_000_000 + " ms");
+			LinkedHashSet<ChunkPos> all = new LinkedHashSet<>();
+			around(all, me, 11);
+			around(all, suit, 11);
+			int n = Math.max(1, (int) Math.sqrt(me.distSqr(suit)) / 16), wide = dist > 1500 ? 6 : 9;
+			for (int i = 0; i <= n && LongCourseFilm.filmed(); i++) {
+				around(all, BlockPos.containing(Vec3.atCenterOf(suit).lerp(Vec3.atCenterOf(me), i / (double) n)), wide);
+			}
+			todo = new ArrayList<>(all);
+			return;
+		}
+		for (ChunkPos c : now) {
+			if (l.getChunkSource().getChunkNow(c.x, c.z) == null) {
+				return;
+			}
+		}
+		if (LongCourseFilm.filmed()) {
+			for (ChunkPos c : now) {
+				LongCourseFilm.copy(l.getChunk(c.x, c.z), l);
+				copied++;
+			}
+		}
+		for (ChunkPos c : now) {
+			l.setChunkForced(c.x, c.z, false);
+		}
+		int to = Math.min(todo.size(), wave + 200);
+		now = List.copyOf(todo.subList(wave, to));
+		wave = to;
+		for (ChunkPos c : now) {
+			l.setChunkForced(c.x, c.z, true);
+		}
+		if (now.isEmpty()) {
+			LongCourseFilm.tell("E land made " + todo.size() + " chunks, copied for the screen " + copied);
+			LongCourseFilm.ready(Vec3.atBottomCenterOf(me), Vec3.atBottomCenterOf(suit));
+		}
+	}
+
+	private static void around(LinkedHashSet<ChunkPos> all, BlockPos b, int r) {
+		ChunkPos c = new ChunkPos(b);
+		for (int x = -r; x <= r; x++) {
+			for (int z = -r; z <= r; z++) {
+				all.add(new ChunkPos(c.x + x, c.z + z));
+			}
+		}
+	}
+
+	private static BlockPos biome(ServerLevel l, BlockPos from, int y, String... names) {
+		for (String n : names) {
+			var hit = l.findClosestBiome3d(h -> h.unwrapKey().map(k -> k.location().getPath().equals(n)).orElse(false), from.atY(y), 5000, 48, 48);
+			if (hit != null) {
+				return hit.getFirst();
+			}
+		}
+		return from;
+	}
+
+	private static void pick(ServerLevel l) {
+		RandomSource r = RandomSource.create(seed * 31 + place.hashCode() + dist);
+		BlockPos o = l.getSharedSpawnPos();
+		for (int round = 0; round < 12; round++) {
+			BlockPos from = o.offset(r.nextInt(3000) - 1500, 0, r.nextInt(3000) - 1500);
+			switch (place) {
+				case "cave" -> me = cave(l, biome(l, from, -20, "dripstone_caves", "lush_caves"), r);
+				case "jungle" -> me = ground(l, biome(l, from, 70, "jungle", "dark_forest"), r, true);
+				case "mountain" -> me = ground(l, biome(l, from, 120, "jagged_peaks", "frozen_peaks", "stony_peaks", "windswept_hills"), r, false);
+				default -> me = ground(l, from, r, false);
+			}
+			if (me == null) {
+				continue;
+			}
+			suit = null;
+			double most = -1e9;
+			int first = r.nextInt(16);
+			for (int i = 0; i < 16; i++) {
+				double w = Math.PI * 2 * (first + i) / 16;
+				BlockPos q = me.offset((int) (Math.cos(w) * dist), 0, (int) (Math.sin(w) * dist));
+				if (!place.equals("mountain")) {
+					suit = ground(l, q, r, place.equals("jungle"));
+					if (suit != null) {
+						return;
+					}
+					continue;
+				}
+				int high = -99; // the highest rock between them
+				for (int k = 1; k < 12; k++) {
+					BlockPos b = BlockPos.containing(Vec3.atCenterOf(me).lerp(Vec3.atCenterOf(q), k / 12.0));
+					l.getChunk(b);
+					high = Math.max(high, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, b.getX(), b.getZ()));
+				}
+				BlockPos g = ground(l, q, r, false);
+				if (g != null && high - Math.max(g.getY(), me.getY()) > most) {
+					most = high - Math.max(g.getY(), me.getY());
+					suit = g;
+				}
+			}
+			if (suit != null && (!place.equals("mountain") || most > 25 || round > 8)) {
+				LongCourseFilm.tell("E rock between them rises " + most + " blocks over the higher of the two");
+				return;
+			}
+		}
+		throw new IllegalStateException("no place found: " + place);
+	}
+
+	/** Where a second player sees both ends and the way between them. */
+	static Vec3 beside(ServerLevel l, Vec3 a, Vec3 b) {
+		Vec3 mid = a.lerp(b, 0.5), side = new Vec3(b.z - a.z, 0, a.x - b.x).normalize(), best = null;
+		int most = -1;
+		for (int i = 0; i < 40; i++) {
+			Vec3 v = mid.add(side.scale((i % 2 == 0 ? 1 : -1) * (11 + i % 5))).add(b.subtract(a).normalize().scale(i / 10 * 2 - 3));
+			BlockPos g = new BlockPos((int) Math.floor(v.x), l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(v.x), (int) Math.floor(v.z)), (int) Math.floor(v.z));
+			if (!stand(l, g)) {
+				continue;
+			}
+			Vec3 eye = Vec3.atBottomCenterOf(g).add(0, 1.6, 0);
+			int sees = 0;
+			for (int k = 0; k <= 10; k++) {
+				Vec3 to = a.lerp(b, k / 10.0).add(0, 1.4, 0);
+				sees += l.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE,
+						net.minecraft.world.phys.shapes.CollisionContext.empty())).getType() == net.minecraft.world.phys.HitResult.Type.MISS ? 1 : 0;
+			}
+			if (sees > most) {
+				most = sees;
+				best = Vec3.atBottomCenterOf(g);
+			}
+		}
+		return best == null ? mid.add(side.scale(12)) : best;
+	}
+
+	private static boolean open(ServerLevel l, BlockPos b) {
+		var s = l.getBlockState(b);
+		return s.getCollisionShape(l, b).isEmpty() && l.getFluidState(b).isEmpty();
+	}
+
+	private static boolean stand(ServerLevel l, BlockPos b) {
+		return open(l, b) && open(l, b.above()) && l.getBlockState(b.below()).isFaceSturdy(l, b.below(), Direction.UP) && l.getFluidState(b.below()).isEmpty();
+	}
+
+	/** Dry ground near here; {@code under}: with a roof of leaves over it. */
+	private static BlockPos ground(ServerLevel l, BlockPos c, RandomSource r, boolean under) {
+		for (int i = 0; i < 300; i++) {
+			int x = c.getX() + r.nextInt(48) - 24, z = c.getZ() + r.nextInt(48) - 24;
+			l.getChunk(x >> 4, z >> 4);
+			BlockPos b = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+			boolean roof = l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) > b.getY() + 3;
+			if (stand(l, b) && open(l, b.above(2)) && (!under || roof || i > 200) && (under || !roof)) {
+				return b;
+			}
+		}
+		return null;
+	}
+
+	/** Deep in a natural cave that has an open way to the sky (a plain walk through the real blocks, not the flight's code). */
+	private static BlockPos cave(ServerLevel l, BlockPos c, RandomSource r) {
+		for (int x = -5; x <= 5; x++) {
+			for (int z = -5; z <= 5; z++) {
+				l.getChunk((c.getX() >> 4) + x, (c.getZ() >> 4) + z);
+			}
+		}
+		for (int i = 0, tried = 0; i < 40000 && tried < 25; i++) {
+			int x = c.getX() + r.nextInt(80) - 40, z = c.getZ() + r.nextInt(80) - 40, top = l.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+			BlockPos b = new BlockPos(x, -54 + r.nextInt(Math.max(1, top - 40 + 54)), z);
+			if (!stand(l, b) || !open(l, b.above(2))) {
+				continue;
+			}
+			int room = 0;
+			for (BlockPos q : BlockPos.betweenClosed(b.offset(-3, 0, -3), b.offset(3, 3, 3))) {
+				room += open(l, q) ? 1 : 0;
+			}
+			if (room < 110) {
+				continue;
+			}
+			tried++;
+			int steps = out(l, b, c);
+			if (steps > 0) {
+				LongCourseFilm.tell("E cave " + b.toShortString() + " is " + (top - b.getY()) + " blocks under the ground, open way out of " + steps + " steps");
+				return b;
+			}
+		}
+		return null;
+	}
+
+	private static int out(ServerLevel l, BlockPos b, BlockPos c) {
+		var steps = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+		var q = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
+		q.enqueue(b.asLong());
+		steps.put(b.asLong(), 1);
+		while (!q.isEmpty() && steps.size() < 600_000) {
+			BlockPos p = BlockPos.of(q.dequeueLong());
+			int n = steps.get(p.asLong());
+			if (p.getY() > l.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ())) {
+				return n;
+			}
+			for (Direction d : Direction.values()) {
+				BlockPos t = p.relative(d);
+				if (Math.abs((t.getX() >> 4) - (c.getX() >> 4)) <= 5 && Math.abs((t.getZ() >> 4) - (c.getZ() >> 4)) <= 5 && t.getY() < l.getMaxBuildHeight() && !steps.containsKey(t.asLong())
+						&& open(l, t) && open(l, t.above())) {
+					steps.put(t.asLong(), n + 1);
+					q.enqueue(t.asLong());
+				}
+			}
+		}
+		return -1;
+	}
+}

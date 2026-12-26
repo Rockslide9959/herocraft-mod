@@ -177,6 +177,7 @@ public class ProjectHeroMod implements ModInitializer {
 		// v0.16.5: Blue Beetle -- the Scarab (+ pyramid loot), drones, damage rules, payload, lifecycle hooks
 		com.projecthero.mod.bluebeetle.BlueBeetleMod.initialize();
 		com.projecthero.mod.blackpanther.BlackPantherMod.initialize(); // v0.17.3
+		com.projecthero.mod.doomarmour.DoomArmourMod.initialize(); // v0.18.11: Doom's Armour
 		com.projecthero.mod.undead.UndeadMod.initialize(); // v0.17.3
 		com.projecthero.mod.cinematic.Cinematics.initialize(); // v0.18.5: the shared cinematic camera system
 		com.projecthero.mod.saiyan.SaiyanMod.initialize(); // v0.17.3

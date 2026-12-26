@@ -125,6 +125,9 @@ public final class HeroIdentity {
 		if (com.projecthero.mod.sentry.Sentry.hasPower(player)) {
 			return "projecthero.squad.identity.sentry"; // v0.17.5
 		}
+		if (com.projecthero.mod.doomarmour.DoomArmour.hasPower(player)) {
+			return "projecthero.squad.identity.doctor_doom"; // v0.18.11
+		}
 		if (com.projecthero.mod.blackpanther.BlackPanther.hasPower(player)) {
 			return "projecthero.squad.identity.black_panther"; // v0.17.3
 		}

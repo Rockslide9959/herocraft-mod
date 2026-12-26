@@ -167,6 +167,9 @@ public final class DirectionalFlight {
 		if (Kryptonian.isFlying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.KRYPTONIAN.bps(sprint, boost));
 		}
+		if (com.projecthero.mod.doomarmour.DoomArmour.flying(player)) {
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.DOOM_ARMOUR.bps(sprint, boost)); // v0.18.11
+		}
 		if (com.projecthero.mod.doctorfate.DoctorFate.isFlying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.DOCTOR_FATE.bps(sprint, boost));
 		}

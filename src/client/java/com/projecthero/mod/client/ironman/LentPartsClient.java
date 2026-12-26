@@ -102,6 +102,19 @@ final class LentPartsClient {
 		return st == null || !st.on(p) ? 0f : st.timing().unfold(p, dog.level().getGameTime() - st.start() + partial);
 	}
 
+	/** Are the parts on {@code dog} drawn as parts by now? */
+	static boolean showing(LivingEntity dog) {
+		if (suitOn(dog) == null) {
+			return false;
+		}
+		for (Part p : MicroRepeaterSchedule.PARTS) {
+			if (onDog(dog, p, 1f) > 0f) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static String suitOn(LivingEntity dog) {
 		LentParts.Leaving lv = dog.getAttached(ModAttachments.LENT_LEAVING);
 		MicroRepeaterCall.State st = dog.getAttached(ModAttachments.LENT_PARTS);

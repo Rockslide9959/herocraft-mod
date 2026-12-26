@@ -517,8 +517,8 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			mc.options.setCameraType(cam == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
 			mc.options.hideGui = cam != null;
 			if (cam != null) {
-				camLook = new Vec3(base.getX() + 0.5, base.getY() + lookY, base.getZ() + 0.5);
-				camPos = new Vec3(base.getX() + 0.5 + cam[0], base.getY() + cam[1], base.getZ() + 0.5 - cam[2]);
+				camLook = new Vec3(base.getX() + 0.5 + camShift, base.getY() + lookY, base.getZ() + 0.5);
+				camPos = new Vec3(base.getX() + 0.5 + camShift + cam[0], base.getY() + cam[1], base.getZ() + 0.5 - cam[2]);
 			}
 			server(mc, p -> {
 				fresh(p);
@@ -569,15 +569,21 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		mc.execute(() -> at(inWorldTicks - 120 + ticks, () -> server(mc, fn)));
 	}
 
+	private static double camShift;
+	private static ServerPlayer other;
+
 	private static void changes(Minecraft mc) {
 		smooth = !"no".equals(System.getProperty("grsmooth"));
 		at(100, () -> server(mc, p -> p.server.tickRateManager().setTickRate(8f)));
 		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.END.register(c -> {
-			if (mc.options.hideGui) {
+			if (mc.options.hideGui && mc.screen == null) {
 				grab(c.tickCounter().getGameTimeDeltaPartialTick(false));
 			}
 		});
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			if (mc.screen != null) {
+				return;
+			}
 			g.flush();
 			grab(d.getGameTimeDeltaPartialTick(false));
 		});
@@ -596,6 +602,62 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			key(p, R, true);
 			key(p, R, false);
 		});
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((m, screen, w, h) -> net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen)
+				.register((sc, g, mx, my, tick) -> {
+					g.flush();
+					grab(tick);
+				}));
+		Consumer<ServerPlayer> keys = p -> {
+			key(p, R, true);
+			key(p, R, false);
+			later(24, q -> key(q, G, true));
+			later(26, q -> key(q, G, false));
+			later(48, com.projecthero.mod.ghostrider.GhostRiderChain::cyclone);
+			later(96, q -> key(q, C, true));
+			later(110, q -> key(q, C, false));
+		};
+		change(mc, "keys_human_hud", null, 0, false, true, 0, 124, keys);
+		change(mc, "keys_half_hud", null, 0, false, true, 1, 124, keys);
+		change(mc, "keys_human", quarter, 1.05, false, true, 0, 124, keys);
+		at(cursor, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true);
+		change(mc, "list_human", null, 0, false, true, 0, 8, none);
+		change(mc, "list_half", null, 0, false, true, 1, 8, none);
+		at(cursor, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
+		Consumer<ServerPlayer> armour = p -> {
+			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
+		};
+		change(mc, "armour_human_front", near, 1.05, false, true, 0, 12, armour);
+		change(mc, "armour_human_back", behind, 1.05, false, true, 0, 12, armour);
+		if (only == null || "other_player".matches(only)) {
+			// another player, joined for real on the server: this client only knows what it is sent
+			at(cursor, () -> {
+				camShift = -4;
+				server(mc, p -> {
+					var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Rider2");
+					var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+					other = new ServerPlayer(p.server, p.serverLevel(), profile, cookie.clientInformation());
+					var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+					new io.netty.channel.embedded.EmbeddedChannel(conn);
+					p.server.getPlayerList().placeNewPlayer(conn, other, cookie);
+					other.setGameMode(GameType.SURVIVAL);
+					other.teleportTo(p.serverLevel(), base.getX() - 3.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+					other.setYHeadRot(180f);
+					other.yBodyRot = other.yBodyRotO = 180f;
+					GhostRider.grant(other);
+					GhostRider.setHellfire(other, 100f);
+				});
+			});
+			change(mc, "other_player", quarter, 1.05, false, false, 0, 270, p -> {
+				key(other, R, true);
+				key(other, R, false);
+				later(16, q -> GhostRider.transform(other, false));
+				later(166, q -> key(other, R, true));
+				later(168, q -> key(other, R, false));
+				later(200, q -> GhostRider.revert(other));
+			});
+			at(cursor, () -> camShift = 0);
+		}
 		change(mc, "human_inventory", near, 1.05, false, true, 0, 12, p -> mc.execute(() -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player))));
 		at(cursor, () -> mc.setScreen(null));
 		change(mc, "spirit_front", near, 1.05, false, false, 2, 12, none);

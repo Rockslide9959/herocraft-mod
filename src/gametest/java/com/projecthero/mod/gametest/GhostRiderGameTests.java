@@ -159,12 +159,12 @@ public class GhostRiderGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aHumanCanStillUseTheMoves(GameTestHelper helper) {
-		// v0.16.5 (user): by day he can't change, but the moves still work (at 60%)
+		// v0.16.5 (user): the moves work as a human too (at 60%); v0.18.11 (user): all but the chain's
 		ServerPlayer p = mock(helper, 2.5, 2.0, 2.5);
 		GhostRider.grant(p);
 		GhostRider.setHellfire(p, GhostRiderConfig.HELLFIRE_MAX);
-		GhostRiderChain.guard(p);
-		helper.assertTrue(GhostRider.guardUp(p) && GhostRider.hellfire(p) < GhostRiderConfig.HELLFIRE_MAX, "a human raised the Chain Guard (Hellfire spent)");
+		com.projecthero.mod.ghostrider.GhostRiderFire.shotgun(p);
+		helper.assertTrue(GhostRider.hellfire(p) == GhostRiderConfig.HELLFIRE_MAX - GhostRiderConfig.SHOTGUN_COST, "a human fired the Shotgun, left " + GhostRider.hellfire(p));
 		helper.succeed();
 	}
 
