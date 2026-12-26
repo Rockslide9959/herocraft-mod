@@ -56,6 +56,9 @@ public class Preview {
 		wear=new DogClimbRig.Outfit((name,limb)->table.of(com.projecthero.mod.ironman.entity.PetPlates.PARTS.stream().filter(p->p.name().equals(name)&&(limb<0||PetArmorLayer.limb(p)==limb)).findFirst().orElseThrow()),kind.onBack());
 		for(var m:com.projecthero.mod.ironman.entity.PetClimb.Points.class.getDeclaredMethods())if(m.getName().equals(RIDE?"ridden":"of")){m.setAccessible(true);points=(com.projecthero.mod.ironman.entity.PetClimb.Points)m.invoke(null,kind,1f);}
 		dogTex=ImageIO.read(new File("src/main/resources/assets/projecthero/textures/entity/ironman_pets/"+PET+"/"+suit+".png"));fur=ImageIO.read(new File(System.getProperty("furs"),model.get("tex").getAsString()));}
+	/** vanilla's CAMEL_SIT_POSE (sit = 1 with -Dpet=camel) */
+	static float LOW=0;static void lie(){LOW=19.9f*P;points=points.lowered(LOW);var bs=model.getAsJsonObject("bones");float[][] g={{0,19.9f,0,0,0},{0,20.6f,12,-90,10},{0,20.6f,12,-90,-10},{-1,20.5f,5,-90,15},{1,20.5f,5,-90,-15}};String[] n={"body","rf","lf","rh","lh"};
+		for(int i=0;i<5;i++){var q=bs.getAsJsonObject(n[i]);var at=q.getAsJsonArray("at");for(int k=0;k<3;k++)at.set(k,new JsonPrimitive(at.get(k).getAsFloat()+g[i][k]));if(i>0){var r=new JsonArray();r.add(java.lang.Math.toRadians(g[i][3]));r.add(java.lang.Math.toRadians(g[i][4]));r.add(0);q.add("rot",r);}}pb.clear();}
 	/** every box of the animal as it stands: {matrix (model), x, y, z, w, h, d (px, grown), u, v, w, h, d} */
 	static List<Object[]> petBoxes(){List<Object[]> r=new ArrayList<>();for(var e:model.getAsJsonObject("bones").entrySet()){if(e.getKey().equals("saddle"))continue;var bs=e.getValue().getAsJsonObject().getAsJsonArray("boxes");if(bs!=null)for(var b:bs){var a=b.getAsJsonArray();float[] f=new float[9];for(int i=0;i<a.size()&&i<9;i++)if(!a.get(i).isJsonNull())f[i]=a.get(i).getAsFloat();
 		r.add(new Object[]{petBone(e.getKey()),f[2]-f[8],f[3]-f[8],f[4]-f[8],f[5]+2*f[8],f[6]+2*f[8],f[7]+2*f[8],f[0],f[1],f[5],f[6],f[7]});}}return r;}
@@ -75,7 +78,7 @@ public class Preview {
 	static float out(Object[] b,Matrix4f in,Vector3f v){Vector3f q=in.transformPosition(new Vector3f(v));float m=-9;for(int k=0;k<3;k++){float lo=(float)b[1+k]*P,s=(float)b[4+k]*P,x=q.get(k);m=java.lang.Math.max(m,java.lang.Math.max(lo-x,x-lo-s));}return m*SCALE;}
 	/** players in the saddle (vanilla's riding pose): a camel's two */
 	static List<Object[]> man(){List<Object[]> r=new ArrayList<>();if(!RIDE)return r;for(float z:PET.equals("camel")?new float[]{-8f,11f}:new float[]{1f}){
-		float hip=PET.equals("horse")?1.5f:PET.equals("camel")?2.1f:1.35f,k=.9375f/SCALE;Matrix4f m=new Matrix4f().translate(0,1.501f-hip/SCALE,z*P).scale(k).translate(0,-12*P,0);
+		float hip=PET.equals("horse")?1.5f:PET.equals("camel")?2.1f-LOW:1.35f,k=.9375f/SCALE;Matrix4f m=new Matrix4f().translate(0,1.501f-hip/SCALE,z*P).scale(k).translate(0,-12*P,0);
 		r.add(new Object[]{m,-4f,-8f,-4f,8f,8f,8f});r.add(new Object[]{m,-4f,0f,-2f,8f,12f,4f});for(int s=-1;s<2;s+=2){r.add(new Object[]{new Matrix4f(m).translate(s*5*P,2*P,0).rotateX(-.6283f),s<0?-3f:-1f,-2f,-2f,4f,12f,4f});r.add(new Object[]{new Matrix4f(m).translate(s*1.9f*P,12*P,0).rotateZ(-s*.0785f).rotateY(-s*.314f).rotateX(-1.4137f),-2f,0f,-2f,4f,12f,4f});}}return r;}
 	static Matrix4f mane,body,head,tail;static Matrix4f[] legs;
 	static void dog(boolean sit){float hp=1.5707963f;mane=J(-1,14,-3,hp);body=J(0,14,2,hp);tail=J(-1,12,8,.62831855f);head=J(-1,13.5f,-7,0);legs=new Matrix4f[]{J(-2.5f,16,-4,0),J(.5f,16,-4,0),J(-2.5f,16,7,0),J(.5f,16,7,0)};
@@ -89,7 +92,7 @@ public class Preview {
 		limb("RL",.05f,0,4,12,4,.05f,0,16);limb("RL",.05f,0,4,12,4,.25f,0,32);limb("LL",-4.05f,0,4,12,4,.05f,16,48);limb("LL",-4.05f,0,4,12,4,.25f,0,48);
 		boolean left=a[3].equals("1"),sit=a[4].equals("1");int cols=Integer.parseInt(a[5]),n=Integer.parseInt(a[8]);float t0=Float.parseFloat(a[6]),t1=Float.parseFloat(a[7]);
 		float[] g=new float[4];for(int i=0;i<4&&9+i<a.length;i++)g[i]=Float.parseFloat(a[9+i]);
-		String[] views=a[2].split(",");int rows=(n+cols-1)/cols*views.length;String fr=System.getProperty("frames"),fu=System.getProperty("fur");if(fr!=null){new File(fr).mkdirs();cols=1;rows=1;}if(fu!=null)fur=ImageIO.read(new File(fu));BufferedImage out=new BufferedImage(W*cols,H*rows,BufferedImage.TYPE_INT_RGB);dog(sit);if(PET!=null)pet(a[0]);
+		String[] views=a[2].split(",");int rows=(n+cols-1)/cols*views.length;String fr=System.getProperty("frames"),fu=System.getProperty("fur");if(fr!=null){new File(fr).mkdirs();cols=1;rows=1;}if(fu!=null)fur=ImageIO.read(new File(fu));BufferedImage out=new BufferedImage(W*cols,H*rows,BufferedImage.TYPE_INT_RGB);dog(sit);if(PET!=null)pet(a[0]);if(sit&&"camel".equals(PET))lie();
 		float s=left?-1:1;Vector3f dogAt=new Vector3f(-s*points.beside(),g[3],0);
 		Matrix4f L=new Matrix4f().translation(dogAt).scale(-SCALE,-SCALE,SCALE).translate(0,-1.501f,0);DogClimbRig rig=new DogClimbRig();Map<String,float[]> loose=new TreeMap<>(),through=new TreeMap<>();
 		for(int vi=0;vi<views.length;vi++)for(int f=0;f<n;f++){float t=n==1?t0:t0+(t1-t0)*f/(n-1);px=new int[W*H];zb=new float[W*H];Arrays.fill(px,0xFF9FB4C8);

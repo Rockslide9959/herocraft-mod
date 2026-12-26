@@ -5424,7 +5424,8 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   side no bigger than the animal is (`Points.root`, `arm`) and gets to its full size as it lifts the body; off a mount it pushes itself up from the
   back and lets itself down, its faceplate riding on the helmet like a visor until it shuts (`Outfit.visor`). The reactor leaves with the chest plate.
   With somebody in the saddle (`Points.ridden`) nothing goes over the back: arm and body are built at the flank under their leg. The mount stands
-  still for it whatever the rider presses (`PetClimbs.holds`: `travelRidden`, no jump, nobody gets on). The points are taken once, as it starts.
+  still for it whatever the rider presses (`PetClimbs.holds`: `travelRidden`, no jump, nobody gets on). The points are taken once, as it starts;
+  only the height of a camel's back is followed (`PetBody.low`, vanilla's own keyframes), lying down or getting up.
   No room, or no ground beside it (a parrot in the air): plate by plate as before.
 - **One frame without armour at the start of any step** came from `stepAge`: the new `STEP_KIND` arrives between two ticks, the count was still the
   old step's. `stepAge(partial)` is 0 until the first tick that counts the new one.

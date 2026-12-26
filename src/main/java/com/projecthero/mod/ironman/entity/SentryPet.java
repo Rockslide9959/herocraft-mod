@@ -218,7 +218,7 @@ final class SentryPet {
 	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken, or has no room beside it. Somebody in the saddle stays there ({@link PetClimbs#holds}). */
 	private boolean climbOff(ServerLevel level, LivingEntity pet) {
 		PetClimb.Points on = PetClimbs.of(pet);
-		Vec3 at = on == null || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on);
+		Vec3 at = on == null || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on.lowered(PetBody.low(pet, 0f)));
 		if (at == null) {
 			return false;
 		}
@@ -271,7 +271,7 @@ final class SentryPet {
 		if (PetClimb.at(t, quick, 2f) || PetClimb.at(t, quick, PetClimb.PUSH)) {
 			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, quick ? 1.4f : 1.0f);
 		}
-		PetClimb.Points on = climb;
+		PetClimb.Points on = climb == null ? null : climb.lowered(PetBody.low(pet, 0f));
 		if (PetClimb.at(t, quick, PetClimb.SLAM) && on != null) {
 			Vec3 out = suit.position().subtract(pet.position()).multiply(1, 0, 1).normalize();
 			Vec3 hand = pet.position().add(out.scale(on.handSide())).add(Vec3.directionFromRotation(0f, suit.getYRot()).scale(on.handFwd()));

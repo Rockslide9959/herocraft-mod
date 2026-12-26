@@ -11,6 +11,7 @@ import com.projecthero.mod.mixin.OcelotAccessor;
 
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -230,6 +231,26 @@ public enum PetBody {
 	public static Vec3 shoulders(LivingEntity pet) {
 		PetBody b = of(pet);
 		return pet.position().add(0, (b == null ? WOLF : b).emitterUp * size(pet), 0);
+	}
+
+	/** Vanilla's camel lying down and getting up (CamelAnimation): seconds, and by how many pixels its body is lower. */
+	private static final float[][] LIES_DOWN = { { 0f, 0f }, { 1.3f, 0f }, { 1.8f, 6f }, { 2f, 19.9f } },
+			GETS_UP = { { 0f, 19.9f }, { 0.7f, 19.9f }, { 1.4f, 12.76f }, { 1.8f, 10.1f }, { 2.3f, 2.9f }, { 2.6f, 0f } };
+
+	/** How much lower {@code pet}'s back is right now than standing: a camel's, sitting or on its way (both sides). */
+	public static float low(LivingEntity pet, float partial) {
+		if (!(pet instanceof Camel c)) {
+			return 0f;
+		}
+		float[][] keys = c.isCamelSitting() ? LIES_DOWN : GETS_UP;
+		float s = (c.getPoseTime() + partial) / 20f, px = keys[keys.length - 1][1];
+		for (int i = 1; i < keys.length; i++) {
+			if (s < keys[i][0]) {
+				px = Mth.clampedLerp(keys[i - 1][1], keys[i][1], (s - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]));
+				break;
+			}
+		}
+		return px / 16f * size(pet);
 	}
 
 	/** Where one of a flying suit's twelve parts goes on {@code pet}, from its feet. */

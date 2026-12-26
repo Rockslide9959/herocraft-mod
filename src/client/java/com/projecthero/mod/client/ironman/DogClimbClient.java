@@ -59,6 +59,8 @@ final class DogClimbClient {
 		Vec3 spot = Vec3.ZERO;
 		float yaw;
 		float hand, near, far;
+		/** How much lower its back is than standing (a camel's, lying). */
+		float low;
 		/** The dog's middle seen from there, the last time it was there to be seen. */
 		Vector3f dog = new Vector3f(-PetClimb.BESIDE, 0f, 0f);
 	}
@@ -164,6 +166,10 @@ final class DogClimbClient {
 		c.texSize = texSize;
 		float t = clock(s, partial);
 		c.dog = local(c, wolf.getPosition(partial));
+		c.low = com.projecthero.mod.ironman.entity.PetBody.low(wolf, partial);
+		if (c.points.onBack()) { // the hand is on its back, and goes up and down with it
+			c.hand = c.dog.y + c.points.back() - c.low;
+		}
 		boolean left = c.dog.x > 0f;
 		for (int pass = 0; pass < (s.powered() ? 2 : 1); pass++) {
 			VertexConsumer vc = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(tex[0]) : RenderType.eyes(tex[1]));
@@ -201,7 +207,7 @@ final class DogClimbClient {
 			clock = clock(s, partial);
 			boolean left = c.dog.x > 0f;
 			c.rig.outfit = c.outfit;
-			c.rig.solve(c.points, clock, left, c.dog, c.hand, c.near, c.far, new float[] { s.pose(IronManSentryEntity.P_RARM_X, partial),
+			c.rig.solve(c.points.lowered(c.low), clock, left, c.dog, c.hand, c.near, c.far, new float[] { s.pose(IronManSentryEntity.P_RARM_X, partial),
 					s.pose(IronManSentryEntity.P_RARM_Z, partial), s.pose(IronManSentryEntity.P_LARM_X, partial), s.pose(IronManSentryEntity.P_LARM_Z, partial),
 					s.pose(IronManSentryEntity.P_HEAD_X, partial), s.pose(IronManSentryEntity.P_HEAD_Y, partial) });
 			Matrix4f spot = frame(c, cam);

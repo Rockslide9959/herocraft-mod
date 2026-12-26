@@ -221,6 +221,25 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11: a lying camel's back is lower, and what gets up on it knows; standing again it is as before. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theClimbFollowsACamelDown(GameTestHelper h) {
+		Camel camel = animal(h, EntityType.CAMEL, new Vec3(4.5, 2, 4.5));
+		float back = PetClimbs.of(camel).back();
+		h.startSequence().thenIdle(60).thenExecute(() -> { // in a world this young the game still counts it as getting up
+			h.assertTrue(PetBody.low(camel, 0f) == 0f, "standing, its back is where it was");
+			camel.sitDown();
+		}).thenIdle(45).thenExecute(() -> {
+			float low = PetBody.low(camel, 0f);
+			h.assertTrue(low > 1.2f && low < 1.3f, "down by as much as vanilla draws it: " + low);
+			h.assertTrue(Math.abs(PetClimbs.of(camel).lowered(low).back() - (back - low)) < 1.0e-4f, "and so is the hand's place");
+			camel.standUp();
+		}).thenIdle(60).thenExecute(() -> {
+			h.assertTrue(PetBody.low(camel, 0f) == 0f, "up again");
+			camel.discard();
+		}).thenSucceed();
+	}
+
 	/** v0.18.11 (user's film): next to every animal, not in it, and its first arm as big as that animal can carry. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aSuitStandsClearOfEveryAnimal(GameTestHelper h) {

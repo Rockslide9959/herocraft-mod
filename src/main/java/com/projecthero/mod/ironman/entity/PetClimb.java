@@ -30,6 +30,11 @@ public final class PetClimb {
 			return s == 1f ? this : new Points(beside * s, back * s, shoulderFwd * s, handSide * s, handFwd * s, onBack, out * s, root * s, arm);
 		}
 
+		/** The same while the animal's back is {@code by} lower ({@code PetBody.low}): only what gets up on its back goes down with it. */
+		public Points lowered(float by) {
+			return by == 0f || !onBack ? this : new Points(beside, back - by, shoulderFwd, handSide, handFwd, true, out, root, arm);
+		}
+
 		/** Off body {@code b} at {@code size} times its own numbers. */
 		static Points of(PetBody b, float size) {
 			if (b == PetBody.WOLF) {
