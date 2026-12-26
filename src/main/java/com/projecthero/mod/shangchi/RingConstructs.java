@@ -372,6 +372,10 @@ public final class RingConstructs {
 			return;
 		}
 		Rings.update(p, c.at(next, dir));
+		if (p.distanceToSqr(next) < 7 * 7) { // he rides along behind it (his own client moves him)
+			p.resetFallDistance();
+			((FloatingTicksAccessor) p.connection).projecthero$setFloatingTicks(0);
+		}
 		Vec3 low = next.add(0, -GIANT_RADIUS + 0.1, 0);
 		if (age % 3 == 0) {
 			ShangChi.flash(p, low.add(0, 0.1, 0), 0.1f);
@@ -501,8 +505,11 @@ public final class RingConstructs {
 		return -1;
 	}
 
+	/** Half the bridge's width, and how far apart the launcher's energy rings are. */
+	public static final double BRIDGE_HALF = 0.75, LAUNCHER_STEP = 1.4;
+
 	/**
-	 * The tops of every bridge ring near {@code e} that it stands over (they never push from below): added to what it collides with. Both
+	 * The bridge's sheet of light near {@code e}, as tiles, if it stands over it (they never push from below): added to what it collides with. Both
 	 * sides.
 	 */
 	public static List<AABB> floors(Entity e, AABB near) {
@@ -510,16 +517,17 @@ public final class RingConstructs {
 		List<AABB> out = null;
 		for (Player p : level.players()) {
 			RingsState s = p.getAttachedOrElse(com.projecthero.mod.shangchi.data.ShangAttachments.RINGS, null);
-			if (s == null || s.shape(RingShape.BRIDGE) == null) {
+			RingShape sh = s == null ? null : s.shape(RingShape.BRIDGE);
+			if (sh == null) {
 				continue;
 			}
-			for (int i = 0; i < RingsState.COUNT; i++) {
-				Ring r = s.ring(i);
-				if (r.mode() != Ring.PLACED || r.a().y < 0.9) {
-					continue;
-				}
-				double w = 0.7, top = r.b().y + 0.06;
-				AABB box = new AABB(r.b().x - w, top - 0.2, r.b().z - w, r.b().x + w, top, r.b().z + w);
+			// exactly as wide as the light: small tiles all along it
+			double each = sh.b().length(), fx = sh.b().x / each, fz = sh.b().z / each, w = BRIDGE_HALF / (Math.abs(fx) + Math.abs(fz)), end = each * (sh.n() - 1) + 2 * (BRIDGE_HALF - w);
+			int tiles = Math.max(1, (int) Math.ceil(end / 0.3));
+			for (int i = 0; i <= tiles; i++) {
+				Vec3 at = sh.a().add(sh.b().scale((end * i / tiles - (BRIDGE_HALF - w)) / each));
+				double top = at.y + 0.06;
+				AABB box = new AABB(at.x - w, top - 0.2, at.z - w, at.x + w, top, at.z + w);
 				if (e.getY() >= top - 0.62 && box.intersects(near.inflate(0.1, 0.7, 0.1)) && !(e.isShiftKeyDown() && e.getXRot() > 60)) {
 					(out == null ? out = new java.util.ArrayList<>() : out).add(box);
 				}
@@ -563,12 +571,12 @@ public final class RingConstructs {
 		Vec3 look = p.getLookAngle();
 		Vec3 dir = new Vec3(look.x, Math.max(0.25, look.y), look.z).normalize();
 		OUT.put(p.getUUID(), new Out());
-		List<Integer> r = Rings.gather(p, 6);
+		List<Integer> r = Rings.gather(p, 10);
 		long now = ShangChi.now(p);
 		Vec3 start = p.position().add(0, 1.0, 0).add(RingPaths.flat(p).scale(2.2));
 		Rings.form(p, new RingShape(RingShape.LAUNCHER, now, now + ShangTable.LAUNCHER_TICKS, start, dir, -1, 0f, r.size()), List.of(), 0);
 		for (int k = 0; k < r.size(); k++) {
-			Rings.place(p, r.get(k), k * 2, ShangTable.LAUNCHER_TICKS + 40, start.add(dir.scale(k * 1.25)), dir, 1.15f - k * 0.05f);
+			Rings.place(p, r.get(k), k, ShangTable.LAUNCHER_TICKS + 40, start.add(dir.scale(k / 2 * LAUNCHER_STEP)), dir, 0.3f); // two in each circle of light
 		}
 		return true;
 	}
@@ -596,6 +604,7 @@ public final class RingConstructs {
 				e.setDeltaMovement(v);
 				e.hurtMarked = true;
 			}
+			ShangChi.flash(p, c.a(), 1f);
 			ShangChi.sound(p.serverLevel(), c.a(), SoundEvents.TRIDENT_RIPTIDE_2.value(), 1f, 1.2f);
 			ShangChi.sound(p.serverLevel(), c.a(), SoundEvents.BREEZE_SHOOT, 1f, 0.8f);
 			p.serverLevel().sendParticles(ParticleTypes.GUST, c.a().x, c.a().y, c.a().z, 2, 0.3, 0.3, 0.3, 0);
