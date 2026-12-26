@@ -519,6 +519,14 @@ public final class ShangFilmHarness implements ClientModInitializer {
 					srv(64, p -> { if (sc == 6) { var f = MASTER[0].fighting(); f.setHealth(1); f.invulnerableTime = 0; System.out.println("[HARNESS] last " + f.hurt(p.damageSources().playerAttack(p), 20) + " mode " + f.mode()); } }),
 					srv(lens[k] + from + 40, p -> System.out.println("[HARNESS] after scene " + sc + ": " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " rings " + ShangChi.hasRings(p) + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())));
 		}
+		clip("skip_3", 150, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); mc.options.hideLightningFlash().set(true); eyes(); },
+				srv(2, p -> { ShangChi.sawScene(p, 3); MASTER[0].enter(p); MASTER[0].skipTo(3); }),
+				srv(70, p -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].getId()))),
+				srv(140, p -> System.out.println("[HARNESS] after skip: " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())), when(148, () -> mc.options.hideLightningFlash().set(false)));
+		clip("skip_4", 160, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); eyes(); },
+				srv(2, p -> { ShangChi.sawScene(p, 4); MASTER[0].enter(p); MASTER[0].skipTo(4); }),
+				srv(90, p -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].fighting().getId()))),
+				srv(150, p -> System.out.println("[HARNESS] after skip 4: " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())));
 		clip("arena_mountain", 100, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(3); }), when(3, () -> every = () -> look(-19, 15, 19, 0, 6, -20)));
 		clip("arena_sky", 200, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(4); }), when(3, () -> every = () -> { look(-34, 15, 34, 0, -4, 0); if (ticks % 4 == 0) { server(p -> { var f = MASTER[0].fighting(); System.out.println("[HARNESS] me " + p.position() + " " + p.level().dimension().location().getPath() + " he " + f.position() + " mode " + f.mode() + " phase " + f.phase() + " mid " + f.middle() + " in " + f.inCourt(p.position()) + " hp " + p.getHealth()); }); } }));
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
