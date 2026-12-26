@@ -15405,7 +15405,7 @@
   "projecthero.shang_chi.hold_shift": "Shift + hold: %s",
   "projecthero.shang_chi.right_click": "Right-click",
   "projecthero.shang_chi.rings.off": "Rings off",
-  "projecthero.shang_chi.rings.heap": "Rings dropped",
+  "projecthero.shang_chi.rings.heap": "Dropped",
   "message.projecthero.shang_chi.no_ground": "The rings need ground to lie on",
   "projecthero.guide.shang_chi.fight_head": "Fighting stance",
   "projecthero.guide.shang_chi.fight_text": "You take it when you make a move and drop it two seconds after your last one.",

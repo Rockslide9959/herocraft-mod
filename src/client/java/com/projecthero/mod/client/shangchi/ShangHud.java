@@ -109,8 +109,11 @@ public final class ShangHud {
 		} else if (has && !st0.sealed) {
 			now = Component.translatable(st0.pileIn.isEmpty() ? "projecthero.shang_chi.rings.off" : "projecthero.shang_chi.rings.heap").getString();
 		}
-		now = font.plainSubstrByWidth(now, st.width - 30);
-		String title = font.plainSubstrByWidth(Component.translatable("projecthero.hero_name.shang_chi").getString(), st.width - font.width(now) - 4);
+		now = font.plainSubstrByWidth(now, st.width);
+		String title = Component.translatable("projecthero.hero_name.shang_chi").getString();
+		if (font.width(title) + font.width(now) + 5 > st.width) {
+			title = ""; // both don't fit: what V makes matters more
+		}
 		g.drawString(font, title, st.x0, ty, ink.solid(0.35f), true);
 		g.drawString(font, now, st.x0 + st.width - font.width(now), ty, c != null ? ink.solid(0.6f) : 0xFFE6E2DC, true);
 		int top = ty;

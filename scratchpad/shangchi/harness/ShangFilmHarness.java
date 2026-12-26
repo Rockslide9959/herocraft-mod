@@ -132,9 +132,12 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		server(p -> {
 			DUMMIES.forEach(net.minecraft.world.entity.Entity::discard);
 			DUMMIES.clear();
-			com.projecthero.mod.shangchi.rings.Rings.reset(p);
 			ShangChi.grant(p);
 			ShangChi.giveRings(p);
+			if (!ShangChi.ringed(p)) {
+				ShangChi.toggle(p);
+			}
+			com.projecthero.mod.shangchi.rings.Rings.reset(p);
 			p.getInventory().clearContent();
 			ShangChi.clearCooldowns(p);
 			p.serverLevel().setDayTime(night == 1 ? 18000L : 6000L);

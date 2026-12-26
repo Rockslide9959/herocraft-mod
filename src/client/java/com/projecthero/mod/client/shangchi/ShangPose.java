@@ -130,11 +130,14 @@ public final class ShangPose {
 		boolean clip = t >= 0, shaped = rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null || rings.shape(RingShape.STILTS) != null
 				|| rings.shape(RingShape.PLATFORM) != null || rings.shape(RingShape.GAUNTLETS) != null;
 		boolean stance = stance(p, s, game), bare = p.getMainHandItem().isEmpty();
-		boolean on = clip || shaped || stance;
-		b.weight = approach(b.weight, on ? 1 : 0, dt * (clip ? 0.6f : on ? 0.16f : 0.09f));
+		boolean calm = !stance && !shaped && ShangAnim.calm(b.anim), ebbing = calm && t > ShangAnim.length(b.anim) - 7;
+		boolean on = clip && !ebbing || shaped || stance;
+		b.weight = approach(b.weight, on ? 1 : 0, dt * (clip && on ? 0.6f : on ? 0.16f : 0.09f));
 		b.arms = approach(b.arms, clip || shaped || bare ? 1 : 0, dt * 0.3f);
 		float[] o = b.pose;
-		if (!clip || !ShangClips.sample(b.anim, t, now, false, o)) {
+		if (!clip && calm && b.ready) {
+			// straight back to normal: no stance on the way
+		} else if (!clip || !ShangClips.sample(b.anim, t, now, false, o)) {
 			ShangClips.idle(false, now, o);
 			o[ShangClips.SPIN] = 0;
 			jab(p, b, o, bare);
