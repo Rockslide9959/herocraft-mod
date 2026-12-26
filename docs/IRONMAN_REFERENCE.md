@@ -5837,3 +5837,24 @@ to compare; every other card keeps its plain right-click. The hint line changes 
 * The Micro-Repeaters' own picker leaves out suits too empty to be called, so those are sent home without the Repeaters on.
 
 **Tests:** `IronManSendHomeGameTests`.
+
+The flight itself (`SuitFlight.follow`): in open sky a suit aims as far ahead as it can see, never at a point behind the hill its way goes over
+(`FlightAir.blocked`). It used to press itself against such a hillside for several seconds.
+
+### Mk XIV: suits off their Suit Platforms (v0.18.11, user)
+
+C (the order) fills an incomplete squad (three at most): parked suits near you first, then whole racked ones (Mk VI to IX, XI to XIII, never a
+second Legion) with the most charge and integrity, from any distance in the dimension (`ability/era1/LegionCalls`).
+
+* C looking up: call in and gather. C on an enemy or the ground: those with you go at once, the late ones join in as they arrive. C looking up with
+  all of them gathered: dismissed.
+* Same cost as any call (3% to 30%); a racked suit needs that plus 6% charge, and 25% integrity.
+* The pieces stay on the rack until its land has loaded and the suit lifts off, in one tick. It knows its platform (`fromDock`).
+* Dismissed, Legion off, dead, logged out, another dimension, below 6% charge or 10% integrity: a suit off a platform flies home and racks itself
+  (`goBackToRack`, through `SentrySendHome`), also after a server stop. One you had parked goes back to its post.
+* Fighting (`entity/SentryFight`): your target, then who hit you, then who hit it, then the nearest enemy. It flies from firing place to firing
+  place round the target, each with room, a clear line, out of your line of fire and off its squad mates; it holds fire with a friend, pet or
+  villager in the way. Bosses take its hits through the shared threat table like yours.
+* HUD: a line per suit under the wearer's own bars: on its way / with you / fighting / holding, its charge as the bar, red when it is nearly broken.
+
+**Tests:** `IronManLegionCallGameTests`, `IronManLegionGameTests`.

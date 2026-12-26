@@ -857,10 +857,15 @@ public final class SuitFlight {
 		}
 		// look on along the way for as long as the straight line there is clear
 		int tries = b.fast ? 10 : SWEEPS;
+		boolean bend = false;
 		while (b.aim < n - 1) {
 			double d = b.pos.distanceTo(r.at(b.aim));
 			if (r.is(b.aim, FlightRoute.FREE) && r.is(b.aim + 1, FlightRoute.FREE)) {
 				if (d > 5 + 8 * b.vel.length()) {
+					break;
+				}
+				if (d > 1 && air.blocked(b.pos, r.at(b.aim + 1))) { // v0.18.11: no short cut into the hill the way goes over
+					bend = true;
 					break;
 				}
 				b.aim++;
@@ -879,7 +884,7 @@ public final class SuitFlight {
 		}
 		Vec3 to = r.at(b.aim);
 		boolean free = r.is(b.aim, FlightRoute.FREE);
-		if (!free && (ticks + b.index) % 4 == 0 && !air.sweep(b.pos, to)) {
+		if ((ticks + b.index) % 4 == 0 && (free ? air.blocked(b.pos, to) : !air.sweep(b.pos, to))) {
 			// swung out of line (or something is new in the way): back to the last point it can see
 			int k = b.aim - 1, low = Math.max(0, b.aim - 12);
 			while (k >= low && !air.sweep(b.pos, r.at(k))) {
@@ -888,6 +893,7 @@ public final class SuitFlight {
 			if (k >= low) {
 				b.aim = k;
 				to = r.at(k);
+				free = r.is(k, FlightRoute.FREE);
 				if (++b.swung >= 2) {
 					b.rail = 40; // the same bend again: take it exactly
 				}
@@ -922,7 +928,7 @@ public final class SuitFlight {
 			return len < 1e-3 ? Vec3.ZERO : d.scale(Math.min(CRUISE, 0.16 * len) / len);
 		}
 		// the further it sees, the faster it goes; it slows for the bend it is coming to
-		double speed = free ? top(b) : Math.min(top(b), 0.42 + (b.fast ? 0.5 : 0.15) * sight);
+		double speed = free && !bend ? top(b) : Math.min(top(b), 0.42 + (b.fast ? 0.5 : 0.15) * sight);
 		if (!b.fast) {
 			for (FlightBody o : bodies) { // no running into the one in front
 				if (o != b && o.route == r && o.aim >= b.aim && o.state == FlightBody.FOLLOW && o.pos.distanceToSqr(b.pos) < 1.2

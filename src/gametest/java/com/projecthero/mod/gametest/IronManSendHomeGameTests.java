@@ -33,13 +33,14 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 (user): right-click on a suit in Sentry Mode in the Call Armour menu: it flies home to a Suit Platform and racks itself. */
 public class IronManSendHomeGameTests implements FabricGameTest {
 	private static final TicketType<Integer> HOLD = TicketType.create("projecthero_test_pad", Comparator.<Integer>naturalOrder());
 
 	/** A Suit Platform of theirs on a small floor, in land that is loaded. */
-	private record Pad(ServerLevel level, BlockPos pos, ChunkPos chunk) {
+	record Pad(ServerLevel level, BlockPos pos, ChunkPos chunk) {
 		static Pad of(GameTestHelper h, ServerPlayer p, int x, int z) {
 			ServerLevel level = h.getLevel();
 			ChunkPos cp = new ChunkPos(h.absolutePos(new BlockPos(3, 2, 3)).offset(x, 0, z));
@@ -105,6 +106,44 @@ public class IronManSendHomeGameTests implements FabricGameTest {
 			h.assertTrue(StarkSentryRegistry.get(p.getServer()).get(s.getUUID()).isEmpty(), "off the record");
 			pad.end();
 			leave(h, p);
+		});
+	}
+
+	/** A steep hill on the way: over the top in one go (it used to cut into the hillside and hang there). */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void overAHillWithoutHanging(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity s = park(h, p);
+		Pad pad = Pad.of(h, p, 96, 620);
+		for (BlockPos b : BlockPos.betweenClosed(pad.pos.offset(-20, -1, 14), pad.pos.offset(20, -1, 46))) {
+			pad.level.setBlock(b, Blocks.STONE.defaultBlockState(), 2);
+		}
+		for (BlockPos b : BlockPos.betweenClosed(pad.pos.offset(-16, 0, 20), pad.pos.offset(16, 11, 25))) {
+			if (b.getY() - pad.pos.getY() < 12 - Math.abs(b.getX() - pad.pos.getX()) / 2) {
+				pad.level.setBlock(b, Blocks.STONE.defaultBlockState(), 2);
+			}
+		}
+		Vec3 at = Vec3.atBottomCenterOf(pad.pos.offset(-3, 0, 40));
+		s.moveTo(at.x, at.y, at.z);
+		s.setDeltaMovement(Vec3.ZERO);
+		h.runAfterDelay(10, () -> {
+			rightClick(p, EraThree.SENTINEL);
+			h.assertTrue(pad.pos.equals(s.homeDock()), "off home");
+			int[] still = { 0 };
+			Vec3[] was = { s.position() };
+			int[] ticks = { 0 };
+			h.onEachTick(() -> {
+				if (!s.isRemoved() && s.position().distanceTo(pad.pos.getCenter()) > 8 && ++ticks[0] > 12) {
+					still[0] += s.position().distanceTo(was[0]) < 0.12 ? 1 : 0;
+				}
+				was[0] = s.position();
+			});
+			h.succeedWhen(() -> {
+				h.assertTrue(pad.be().isFull(), "racked; it is " + s.position().subtract(Vec3.atLowerCornerOf(pad.pos)) + " " + s.tripForTests());
+				h.assertTrue(still[0] < 10, "it hung in the air for " + still[0]);
+				pad.end();
+				leave(h, p);
+			});
 		});
 	}
 
