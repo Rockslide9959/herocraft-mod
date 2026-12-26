@@ -57,16 +57,18 @@ public final class WolfArmorClient {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
 		PetFlightClient.initialize();
-		com.projecthero.mod.ironman.entity.PetClimbs.clientHolds = pet -> on(pet) != null && DogClimbClient.climbing(on(pet));
+		com.projecthero.mod.ironman.entity.PetClimbs.clientHolds = pet -> on(pet) != null && (DogClimbClient.climbing(on(pet)) || on(pet).overPet());
 		com.projecthero.mod.ironman.IronManHighlight.armouredPet = e -> e instanceof LivingEntity pet && on(pet) != null;
 		WorldRenderEvents.AFTER_ENTITIES.register(WolfArmorClient::drawBolts);
 		WorldRenderEvents.AFTER_ENTITIES.register(DogClimbClient::render);
+		WorldRenderEvents.AFTER_ENTITIES.register(PetAboveClient::render);
 	}
 
 	private static void tick(Minecraft mc) {
 		WORN.clear();
 		WHOLE.clear();
 		DogClimbClient.tick(mc);
+		PetAboveClient.tick(mc);
 		if (mc.level == null) {
 			AIM.clear();
 			SHOTS.clear();

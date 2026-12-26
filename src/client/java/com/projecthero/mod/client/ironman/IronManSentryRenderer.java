@@ -42,7 +42,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 
 	@Override
 	protected float getShadowRadius(IronManSentryEntity sentry) {
-		return sentry.away() ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : 1f);
+		return sentry.away() ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : PetAboveClient.showing(sentry) ? PetAboveClient.shadow(sentry) : 1f);
 	}
 
 	@Override
@@ -51,9 +51,9 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry) || sentry.away()) {
 			return;
 		}
-		boolean climbing = DogClimbClient.climbing(sentry);
-		if (climbing && !DogClimbClient.drawing()) {
-			return; // v0.18.11: coming off a dog, drawn after the entities, when the dog's plates are known
+		boolean above = PetAboveClient.showing(sentry), climbing = above || DogClimbClient.climbing(sentry);
+		if (climbing && !DogClimbClient.drawing() && !PetAboveClient.drawing()) {
+			return; // v0.18.11: coming off a dog (or down on one), drawn after the entities, when the dog's plates are known
 		}
 		if ("mark_8".equals(sentry.suitId())) {
 			hulkbuster.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
@@ -69,7 +69,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 				stand.setItemSlot(IronManSentryEntity.SLOTS[i], want.copy());
 			}
 		}
-		float yaw = climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
+		float yaw = above ? entityYaw : climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
 		boolean powered = sentry.powered();
 		// every limb from the entity's eased pose channels (IronManSentryEntity#animate): no snapping between states
 		stand.setHeadPose(new Rotations(sentry.pose(IronManSentryEntity.P_HEAD_X, partialTick),
