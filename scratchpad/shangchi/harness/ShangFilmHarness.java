@@ -233,7 +233,11 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		return new Object[] { t, (Runnable) () -> server(fn) };
 	}
 
-	private static void clip(String name, int len, Runnable stage, Object[]... steps) {
+	private static String pre = "";
+
+	private static void clip(String what, int len, Runnable stage, Object[]... steps) {
+		final String name = pre + what;
+		final int ink = pre.startsWith("blue") ? 1 : pre.startsWith("purple") ? 7 : pre.startsWith("green") ? 4 : pre.startsWith("white") ? 10 : 0;
 		if (!name.matches(only)) {
 			return;
 		}
@@ -242,7 +246,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			up();
 			mc.setScreen(null);
 			every = null;
-			night = name.endsWith("_night") ? 1 : 0;
+			night = name.contains("night_") || name.endsWith("_night") ? 1 : 0;
+			server(p -> com.projecthero.mod.shangchi.RingColour.pick(p, com.projecthero.mod.shangchi.RingColour.COLOURS[ink]));
 			stage.run();
 		});
 		at(s + 24, () -> {
@@ -283,6 +288,23 @@ public final class ShangFilmHarness implements ClientModInitializer {
 	private static void plan() {
 		at(0, () -> server(p -> System.out.println("[HARNESS] grant=" + ShangChi.grant(p))));
 		cursor = 60;
+		for (String s : new String[] { "", "blue_", "purple_", "green_", "white_", "night_", "blue_night_", "purple_night_", "green_night_" }) {
+			pre = s;
+			clips();
+		}
+		at(cursor + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static com.projecthero.mod.client.shangchi.RingColourScreen menu() {
+		return (com.projecthero.mod.client.shangchi.RingColourScreen) mc.screen;
+	}
+
+	private static void clips() {
+		clip("menu", 90, () -> { field(0f); eyes(); }, when(1, () -> ModKeyBindings.MAX_STEEL_TRANSFORM.setDown(true)), when(3, () -> ModKeyBindings.MAX_STEEL_TRANSFORM.setDown(false)), when(4, () -> { if (mc.screen == null) { System.out.println("[HARNESS] N did not open it"); mc.setScreen(new com.projecthero.mod.client.shangchi.RingColourScreen()); } }),
+				when(20, () -> menu().pick(com.projecthero.mod.shangchi.RingColour.BLUE)), when(36, () -> menu().pick(0x35E04A)), when(50, () -> menu().pick(0xFF5CC8)), when(62, () -> menu().pick(0xF2F6FF)), when(74, () -> menu().pick(0x9A46FF)));
 		Runnable none = () -> {
 		};
 		KeyMapping w = mc.options.keyUp, jump = mc.options.keyJump, sneak = mc.options.keyShift, run = mc.options.keySprint;
@@ -351,7 +373,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
 		clip("temple_over", 6, () -> { field(0); raise.run(); fixed(-17, 17, 24, 2, 0, 50); });
 		clip("temple_court", 6, () -> { field(0); raise.run(); fixed(-11, 6, 34, 1, 3, 58); });
-		clip("temple_hall", 60, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 1, base.getZ() - 59, 180f, 0)); fixed(0, 3.2, 58, 0, 2.6, 66); });
+		clip("temple_hall", 60, () -> { mc.options.renderDistance().set(7); field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 1, base.getZ() - 59, 180f, 0)); fixed(0, 3.2, 58, 0, 2.6, 66); });
 		clip("temple_front", 40, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 45, 180f, 0)); fixed(9, 5, 37, 0, 5, 58); });
 		clip("temple_master", 40, () -> { field(0); raise.run(); fixed(1.6, 1.7, 44.2, 0, 1.2, 47); });
 		clip("temple_talk_fp", 60, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 44.2, 180f, 2)); eyes(); }, srv(6, p -> MASTER[0].talk(p)), srv(30, p -> MASTER[0].talk(p)));
@@ -375,10 +397,6 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			p.teleportTo(base.getX() + 0.5, base.getY() + 12, base.getZ() + 0.5);
 			mc.execute(() -> wildCam(0));
 		} finally { new Thread(() -> { try { Thread.sleep(25000); } catch (InterruptedException e) { } busy = false; }).start(); } }); }, all(when(0, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
-		at(cursor + 4, () -> {
-			System.out.println("[HARNESS] done");
-			Runtime.getRuntime().halt(0);
-		});
 	}
 
 	private static Object[] pick(int what, int t) {
