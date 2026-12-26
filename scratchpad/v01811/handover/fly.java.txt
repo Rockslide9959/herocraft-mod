@@ -20,7 +20,7 @@
 	private static int fly(Minecraft mc, int t0, String scene, String v) {
 		boolean friend = scene.equals("friend"), toward = !scene.equals("away");
 		String tag = "fly_" + scene + "_" + v, id = scene.equals("jump") || scene.equals("far") ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT : "mark_11";
-		boolean far = scene.equals("far");
+		boolean far = scene.equals("far"), shed = scene.equals("shed");
 		int t = t0;
 		at(t, () -> {
 			mc.setScreen(null);
@@ -49,12 +49,18 @@
 		});
 		at(t + 12, () -> {
 			locked = false;
+			if (shed) {
+				return; // still in it
+			}
 			server(mc, p -> System.out.println("[HARNESS] deploy " + com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
 		});
 		at(t + 90, () -> {
 			locked = true;
 			server(mc, p -> {
 				home(p);
+				if (shed) {
+					mate(p).moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 34.5, 0f, 0f);
+				}
 				if (friend) {
 					p.connection.teleport(base.getX() + 6.5, base.getY(), base.getZ() + 3.5, 120f, 0f);
 					mate(p).moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
@@ -103,7 +109,10 @@
 		});
 		at(go - 2, () -> record(tag, 1000));
 		at(go, () -> server(mc, p -> {
-			if (friend) {
+			if (shed) {
+				com.projecthero.mod.ironman.entity.SentrySend.send(p, mate(p));
+				System.out.println("[HARNESS] shed, worn=" + com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p));
+			} else if (friend) {
 				System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(p, mate(p)));
 			} else {
 				com.projecthero.mod.ironman.suit.IronManSuitCall.tapH(p);

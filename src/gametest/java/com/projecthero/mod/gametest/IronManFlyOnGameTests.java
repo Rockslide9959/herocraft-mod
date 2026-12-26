@@ -235,6 +235,32 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 		});
 	}
 
+	/** The suit they wear, sent off them while they run: it slips off, nothing holds them, and it reaches the friend whole. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void sentOffARunningOwnerItHoldsNobody(GameTestHelper h) {
+		var t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
+		t.suit().discard();
+		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 2.0));
+		t.owner().moveTo(mid.x, mid.y, mid.z, 0f, 0f);
+		EraThreeTestKit.wear(t.owner(), EraThree.WRAITH);
+		com.projecthero.mod.ironman.entity.SentrySend.send(t.owner(), t.friend());
+		IronManSentryEntity s = SentryLend.sentTo(t.friend());
+		h.assertTrue(s != null && worn(t.owner()) == 0 && s.pieceCount() == 4, "off them, all of it in the suit");
+		Walker walk = new Walker(h, t.owner());
+		int[] n = { 0 };
+		h.onEachTick(() -> {
+			if (!t.owner().isRemoved()) {
+				walk.step(mid.add(Math.sin(n[0]++ * 0.28), 0, 0), 0f);
+				h.assertTrue(s.pieceCount() == 4 && worn(t.owner()) == 0, "whole");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(SentryLend.wornBy(t.friend()) == s && !IronManSentryEntity.steppingIn(t.owner()), "round the friend");
+			s.discard();
+			t.end();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void aFriendGoesOnRunningToo(GameTestHelper h) {
 		var t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
