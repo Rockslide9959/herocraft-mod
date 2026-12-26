@@ -54,6 +54,13 @@ public final class PowersOff {
 	public static final AttachmentType<Integer> STATE = AttachmentRegistry.create(ProjectHeroMod.id("powers_off"),
 			b -> b.syncWith(ByteBufCodecs.VAR_INT.cast(), AttachmentSyncPredicate.all()));
 
+	/**
+	 * Loads this class, so {@link #STATE} is registered at start-up. Left to the first server tick, a player who had not opened a world of
+	 * their own yet joined a friend without it ("Client does not support the syncable attachments projecthero:powers_off").
+	 */
+	static void initialize() {
+	}
+
 	/** What was put aside for one player. */
 	private static final class Held {
 		final ServerPlayer player;

@@ -63,6 +63,7 @@ public final class DampenerMod {
 		cuffsOnPlayers = GameRuleRegistry.register("projectheroCuffsOnPlayers", GameRules.Category.PLAYER, GameRuleFactory.createBooleanRule(true));
 		prisonCells = GameRuleRegistry.register("projectheroPrisonCells", GameRules.Category.PLAYER, GameRuleFactory.createBooleanRule(false));
 		placing = GameRuleRegistry.register("projectheroPlaceDampeners", GameRules.Category.PLAYER, GameRuleFactory.createEnumRule(Placing.EVERYONE));
+		PowersOff.initialize();
 		Dampeners.initialize();
 		Cuffs.initialize();
 		Arrests.initialize();

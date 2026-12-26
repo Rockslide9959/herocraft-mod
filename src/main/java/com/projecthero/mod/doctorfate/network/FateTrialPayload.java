@@ -42,7 +42,7 @@ public record FateTrialPayload(int op, int[] data) implements CustomPacketPayloa
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, FateTrialPayload> CODEC = StreamCodec.of((buf, p) -> {
 		buf.writeVarInt(p.op);
-		buf.writeVarIntArray(p.data);
+		buf.writeVarIntArray(p.data.length <= 256 ? p.data : java.util.Arrays.copyOf(p.data, 256)); // no more than is read back
 	}, buf -> new FateTrialPayload(buf.readVarInt(), buf.readVarIntArray(256)));
 
 	@Override

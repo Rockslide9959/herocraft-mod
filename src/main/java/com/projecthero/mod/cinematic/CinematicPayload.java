@@ -28,8 +28,9 @@ public record CinematicPayload(String scene, int owner, double x, double y, doub
 		buf.writeDouble(p.fy);
 		buf.writeDouble(p.fz);
 		buf.writeFloat(p.extra);
-		buf.writeVarInt(p.ids.length);
-		for (int id : p.ids) {
+		int count = Math.min(p.ids.length, 64); // no more than is read back
+		buf.writeVarInt(count);
+		for (int id : java.util.Arrays.copyOf(p.ids, count)) {
 			buf.writeVarInt(id);
 		}
 	}, buf -> {

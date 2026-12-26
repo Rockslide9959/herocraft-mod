@@ -46,8 +46,9 @@ public final class NexusTracker {
 	public record Positions(long[] positions) implements CustomPacketPayload {
 		public static final Type<Positions> TYPE = new Type<>(ProjectHeroMod.id("nexus_tracker_positions"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Positions> CODEC = StreamCodec.of((buf, p) -> {
-			buf.writeVarInt(p.positions.length);
-			for (long l : p.positions) {
+			int count = Math.min(p.positions.length, 4096); // no more than is read back
+			buf.writeVarInt(count);
+			for (long l : java.util.Arrays.copyOf(p.positions, count)) {
 				buf.writeLong(l);
 			}
 		}, buf -> {

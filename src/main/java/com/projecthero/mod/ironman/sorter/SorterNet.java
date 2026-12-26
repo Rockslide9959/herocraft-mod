@@ -37,12 +37,13 @@ public final class SorterNet {
 		public static final Type<SyncPayload> TYPE = new Type<>(ProjectHeroMod.id("sorter_sync"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, SyncPayload> CODEC = StreamCodec.of((buf, p) -> {
 			buf.writeBlockPos(p.pos());
-			buf.writeVarInt(p.entries().size());
-			for (SorterIndex.Entry e : p.entries()) {
+			int count = Math.min(p.entries().size(), SorterIndex.MAX_ENTRIES), queued = Math.min(p.queue().size(), SortingStationBlockEntity.MAX_FETCH_QUEUE); // no more than is read back
+			buf.writeVarInt(count);
+			for (SorterIndex.Entry e : p.entries().subList(0, count)) {
 				SorterIndex.write(buf, e);
 			}
-			buf.writeVarInt(p.queue().size());
-			for (SorterIndex.QueueLine q : p.queue()) {
+			buf.writeVarInt(queued);
+			for (SorterIndex.QueueLine q : p.queue().subList(0, queued)) {
 				SorterIndex.write(buf, q);
 			}
 			ComponentSerialization.STREAM_CODEC.encode(buf, p.note());

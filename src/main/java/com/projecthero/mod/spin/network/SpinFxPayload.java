@@ -45,7 +45,7 @@ public record SpinFxPayload(int kind, int entity, Vec3 a, Vec3 b, int ticks, boo
 		writeVec(buf, p.b);
 		buf.writeVarInt(p.ticks);
 		buf.writeBoolean(p.flag);
-		buf.writeVarIntArray(p.ids);
+		buf.writeVarIntArray(p.ids.length <= 4096 ? p.ids : java.util.Arrays.copyOf(p.ids, 4096)); // no more than is read back
 	}
 
 	private static SpinFxPayload read(RegistryFriendlyByteBuf buf) {

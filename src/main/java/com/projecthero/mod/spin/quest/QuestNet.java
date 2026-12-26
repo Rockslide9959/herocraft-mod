@@ -48,8 +48,9 @@ public final class QuestNet {
 	public record Course(List<Vec3> gates) implements CustomPacketPayload {
 		public static final Type<Course> TYPE = new Type<>(ProjectHeroMod.id("spin_race_course"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Course> CODEC = StreamCodec.of((b, p) -> {
-			b.writeVarInt(p.gates.size());
-			for (Vec3 v : p.gates) {
+			int count = Math.min(p.gates.size(), 64); // no more than is read back
+			b.writeVarInt(count);
+			for (Vec3 v : p.gates.stream().limit(count).toList()) {
 				b.writeVec3(v);
 			}
 		}, b -> {
