@@ -72,7 +72,6 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -446,7 +445,7 @@ public final class GhostfreakKit extends AlienKit {
 	 */
 	@Override
 	public boolean phasesVertically(Player p, double dy) {
-		return flag(p, F_RUSH) || (flag(p, F_PHASE) && (dy > 0.0 || p.isShiftKeyDown()));
+		return flag(p, F_RUSH) || (flag(p, F_PHASE) && com.projecthero.mod.flight.PhaseFlight.passesVertically(dy, p.isShiftKeyDown()));
 	}
 
 	/** Client-safe: a Ghostfreak phased right now (Phase or the Ecto Rush) -- stays upright in walls, no in-wall overlay. */
@@ -1225,51 +1224,7 @@ public final class GhostfreakKit extends AlienKit {
 	 * whether he had to be moved.
 	 */
 	public static boolean settleOutsideBlocks(ServerPlayer p) {
-		ServerLevel level = p.serverLevel();
-		AABB box = p.getBoundingBox();
-		if (level.noCollision(p, box)) {
-			return false;
-		}
-		double bx = Math.floor(p.getX()) + 0.5;
-		double by = Math.floor(p.getY() + 1.0e-3);
-		double bz = Math.floor(p.getZ()) + 0.5;
-		Vec3 best = null;
-		double bestD = Double.MAX_VALUE;
-		for (int dy = -4; dy <= 4; dy++) {
-			for (int dx = -4; dx <= 4; dx++) {
-				for (int dz = -4; dz <= 4; dz++) {
-					Vec3 at = new Vec3(bx + dx, by + dy, bz + dz);
-					double d = at.distanceToSqr(p.position());
-					if (at.y < p.getY() - 1.0e-3) {
-						d = d * 1.5 + 1.0; // up (out of a floor he sank into) before down
-					}
-					if (d < bestD && level.noCollision(p, box.move(at.subtract(p.position())))) {
-						best = at;
-						bestD = d;
-					}
-				}
-			}
-		}
-		if (best != null) {
-			moveTo(p, best);
-			return true;
-		}
-		for (int up = 5; up <= 384 && by + up < level.getMaxBuildHeight(); up++) {
-			Vec3 at = new Vec3(p.getX(), by + up, p.getZ());
-			if (level.noCollision(p, box.move(at.subtract(p.position())))) {
-				moveTo(p, at);
-				return true;
-			}
-		}
-		BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(p.getX(), p.getY(), p.getZ()));
-		moveTo(p, new Vec3(top.getX() + 0.5, top.getY(), top.getZ() + 0.5));
-		return true;
-	}
-
-	private static void moveTo(ServerPlayer p, Vec3 at) {
-		p.teleportTo(at.x, at.y, at.z);
-		p.setDeltaMovement(Vec3.ZERO);
-		p.resetFallDistance();
+		return com.projecthero.mod.flight.PhaseFlight.settle(p, Double.NEGATIVE_INFINITY); // v0.18.11: the search itself is shared now
 	}
 
 	/** While intangible: each creature his body passes through takes {@code damage} once (and is slowed, or weakened by the rush). */

@@ -146,6 +146,4 @@ public final class VisionConfig {
 	public static final float PHASE_START_COST = 10f;
 	public static final float PHASE_DRAIN_PER_SECOND = 8f;
 	public static final int PHASE_TOGGLE_COOLDOWN = S;
-	/** How far the push-out looks for open space when the bar empties inside a wall. */
-	public static final int PHASE_PUSH_RADIUS = 6;
 }

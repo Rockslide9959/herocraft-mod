@@ -649,6 +649,10 @@ public final class SuperSpeedHandlers {
 		if (level.noCollision(p, box)) {
 			return;
 		}
+		if (com.projecthero.mod.flight.PhaseFlight.flying(p)) {
+			com.projecthero.mod.flight.PhaseFlight.settle(p); // v0.18.11: phased on another flight, he can be anywhere in the rock
+			return;
+		}
 		int bx = p.getBlockX();
 		int bz = p.getBlockZ();
 		for (int r = 1; r <= 8; r++) {
@@ -680,6 +684,7 @@ public final class SuperSpeedHandlers {
 				return;
 			}
 		}
+		com.projecthero.mod.flight.PhaseFlight.settle(p); // v0.18.11: deeper than that (he flew in, then lost the flight)
 	}
 
 	/**

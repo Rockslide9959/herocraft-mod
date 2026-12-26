@@ -26,7 +26,8 @@ public abstract class SpeedForcePhaseCollideMixin {
 
 	@Inject(method = "collide", at = @At("HEAD"), cancellable = true)
 	private void projecthero$speedForcePhase(Vec3 movement, CallbackInfoReturnable<Vec3> cir) {
-		if ((movement.x != 0.0 || movement.z != 0.0) && (Object) this instanceof Player player && SpeedForceSpeedster.phasing(player)) {
+		if ((movement.x != 0.0 || movement.z != 0.0) && (Object) this instanceof Player player && SpeedForceSpeedster.phasing(player)
+				&& !com.projecthero.mod.flight.PhaseFlight.active(player)) { // v0.18.11: flying too = PhaseFlight
 			Vec3 vertical = this.collide(new Vec3(0.0, movement.y, 0.0));
 			cir.setReturnValue(new Vec3(movement.x, vertical.y, movement.z));
 		}
