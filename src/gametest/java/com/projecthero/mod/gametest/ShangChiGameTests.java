@@ -448,7 +448,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	}
 
 	/** Beaten he doesn't die: the one who asked gets the rings, once, and he rests. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 700)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_win", timeoutTicks = 700)
 	public void winningGivesTheRingsOnce(GameTestHelper helper) {
 		TempleMaster m = master(helper);
 		ServerPlayer a = pupil(helper, 3.5, 3.5), b = pupil(helper, 5.5, 3.5), c = pupil(helper, 2.5, 6.5);
@@ -494,7 +494,7 @@ public class ShangChiGameTests implements FabricGameTest {
 
 
 	/** Both hurt him: whoever does more becomes his target (the shared threat table). */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 500)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_threat", timeoutTicks = 500)
 	public void heGoesForWhoeverHurtsHimMost(GameTestHelper helper) {
 		TempleMaster m = master(helper);
 		ServerPlayer a = pupil(helper, 2.5, 3.5), b = pupil(helper, 6.5, 3.5);
@@ -546,7 +546,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	}
 
 	/** The court he tears up is whole again, block for block, when the fight ends, and when he is simply gone. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 700)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_court", timeoutTicks = 700)
 	public void theCourtIsPutBack(GameTestHelper helper) {
 		BlockPos home = new BlockPos(helper.absolutePos(new BlockPos(4, 0, 4)).getX(), 160, helper.absolutePos(new BlockPos(4, 0, 4)).getZ());
 		var level = helper.getLevel();
@@ -609,7 +609,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	// ================================================================ the dojo
 
 	/** The whole way: the dojo stands, three lessons, and the kung fu without the rings. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1500)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_dojo", timeoutTicks = 1500)
 	public void threeLessonsMakeHimShangChi(GameTestHelper helper) {
 		var level = helper.getLevel();
 		BlockPos o = new BlockPos(helper.absolutePos(BlockPos.ZERO).getX(), 270, helper.absolutePos(BlockPos.ZERO).getZ());
