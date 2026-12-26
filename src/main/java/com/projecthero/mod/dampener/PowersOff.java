@@ -166,7 +166,7 @@ public final class PowersOff {
 		// the hidden effects a power keeps on its player
 		for (MobEffectInstance e : new ArrayList<>(p.getActiveEffects())) {
 			if (e.getEffect().value().isBeneficial() && !e.isVisible() && !DampenedTech.suited(p)) {
-				if (e.isInfiniteDuration()) {
+				if (e.isInfiniteDuration() || e.isAmbient()) { // (a passive that is topped up every few seconds is back at once too)
 					held.effects.add(new MobEffectInstance(e));
 				}
 				p.removeEffect(e.getEffect());
