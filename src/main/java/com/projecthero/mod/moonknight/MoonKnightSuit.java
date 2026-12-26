@@ -50,7 +50,7 @@ public final class MoonKnightSuit {
 		ItemStack[] displaced = new ItemStack[SLOTS.length];
 		for (int i = 0; i < SLOTS.length; i++) {
 			ItemStack current = player.getItemBySlot(SLOTS[i]);
-			if (isPiece(current.getItem())) {
+			if (isPiece(current.getItem()) || com.projecthero.mod.space.suit.SpaceSuit.isPiece(current)) { // v0.18.11: a worn Space Suit piece stays
 				displaced[i] = ItemStack.EMPTY;
 				continue;
 			}
@@ -66,7 +66,7 @@ public final class MoonKnightSuit {
 		// stowed is kept alongside the new pieces rather than the new pieces being thrown away
 		ItemStack[] displaced = com.projecthero.mod.symbiote.SymbioteSuit.peekDisplaced(player);
 		for (int i = 0; i < displaced.length; i++) {
-			if (isPiece(displaced[i].getItem())) {
+			if (isPiece(displaced[i].getItem()) || com.projecthero.mod.space.suit.SpaceSuit.isPiece(displaced[i])) {
 				displaced[i] = ItemStack.EMPTY;
 			}
 		}

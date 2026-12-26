@@ -44,11 +44,16 @@ public final class IronManHClient {
 		WORN,
 		/** No suit on, but one to call or put on. */
 		CALL,
-		/** No suit on, a Symbiote stacked on Tony Stark: Sneak + H, a tap is the Symbiote, a hold the power selector. */
-		SYMBIOTE_OR_WHEEL,
-		/** No suit on, a squad mate or the dog has one: Sneak + H, a tap sends it back to Sentry Mode, a hold is the power selector. */
-		RETURN_OR_WHEEL
+		/**
+		 * No suit on: Sneak + H. Held, a suit goes to a squad mate or a pet. A tap sends back the one somebody has, else it is the stacked
+		 * Symbiote's, else the power selector; a second tap straight after one of the first two is the power selector.
+		 */
+		SEND
 	}
+
+	/** A second Shift + H within this many ticks of a tap opens the power selector as well. */
+	private static final int DOUBLE_TICKS = 8;
+	private static int sinceTap = 1000;
 
 	/** The bar waits this long, so a quick tap never flashes it. */
 	private static final int BAR_AFTER_TICKS = 3;
@@ -80,6 +85,13 @@ public final class IronManHClient {
 		return p.getAttachedOrElse(ModAttachments.IRON_MAN_H_READY, false) && !IronManArmor.wearingAnyIronMan(p) && !ThorPowers.wieldsThorWeapon(p);
 	}
 
+	/** Would a tap of H bring a suit in this moment (the HUD's hint)? Not where something else has the key. */
+	public static boolean wouldCall(LocalPlayer p) {
+		return p.getAttachedOrElse(ModAttachments.IRON_MAN_H_CALLS, false) && canCall(p) && mode == Mode.IDLE
+				&& p.level().dimension() != com.projecthero.mod.hulk.HulkMind.DIMENSION && !com.projecthero.mod.client.omnitrix.AlienWheelScreen.wants(p)
+				&& !GantryClient.locked() && !GantryClient.wantsH(p);
+	}
+
 	/** Does a squad mate or the dog have one of our suits? */
 	public static boolean lentOut(LocalPlayer p) {
 		return p.getAttachedOrElse(ModAttachments.IRON_MAN_LENT_OUT, false);
@@ -92,6 +104,13 @@ public final class IronManHClient {
 			return mode != Mode.IDLE;
 		}
 		boolean shift = sneaking(p);
+		if (shift && sinceTap <= DOUBLE_TICKS) {
+			sinceTap = 1000;
+			send(IronManActionPayload.Action.H_DOWN_SNEAK); // (in the saddle, this Shift is used too)
+			send(IronManActionPayload.Action.H_CANCEL);
+			ProjectHeroModClient.openPowerWheel(mc);
+			return true;
+		}
 		if (mc.level.dimension() == com.projecthero.mod.hulk.HulkMind.DIMENSION
 				|| com.projecthero.mod.client.omnitrix.AlienWheelScreen.wants(p)) {
 			return false;
@@ -110,15 +129,8 @@ public final class IronManHClient {
 			start(Mode.CALL, false, null);
 			return true;
 		}
-		if (lentOut(p)) {
-			start(Mode.RETURN_OR_WHEEL, true, null);
-			return true;
-		}
-		if (Symbiote.stacked(p)) {
-			start(Mode.SYMBIOTE_OR_WHEEL, true, null);
-			return true;
-		}
-		return false; // Sneak + H: the power selector
+		start(Mode.SEND, true, null);
+		return true;
 	}
 
 	/** H would do nothing at all for a Tony Stark without a suit on: let the server say what is missing. */
@@ -133,9 +145,7 @@ public final class IronManHClient {
 		suitId = suit;
 		held = 0;
 		chose = false;
-		if (m != Mode.SYMBIOTE_OR_WHEEL) {
-			send(shift ? IronManActionPayload.Action.H_DOWN_SNEAK : IronManActionPayload.Action.H_DOWN);
-		}
+		send(shift ? IronManActionPayload.Action.H_DOWN_SNEAK : IronManActionPayload.Action.H_DOWN);
 	}
 
 	private static void send(IronManActionPayload.Action action) {
@@ -144,7 +154,17 @@ public final class IronManHClient {
 		}
 	}
 
+	/** Who the held Shift + H is about to send a suit to, or null; how far along the hold is (0..1). */
+	static com.projecthero.mod.ironman.entity.SentrySend.To sendingTo(LocalPlayer p) {
+		return mode != Mode.IDLE && sneak && !chose ? p.getAttached(ModAttachments.IRON_MAN_SEND_TO) : null;
+	}
+
+	static float sendProgress(float partial) {
+		return Math.min(1f, (held + partial) / IronManHKey.SEND_TICKS);
+	}
+
 	private static void tick(Minecraft mc) {
+		sinceTap++;
 		if (mode == Mode.IDLE) {
 			return;
 		}
@@ -155,23 +175,29 @@ public final class IronManHClient {
 		}
 		if (ModKeyBindings.POWER_SELECT.isDown()) {
 			held++;
-			if (mode == Mode.SYMBIOTE_OR_WHEEL && held >= IronManHKey.HOLD_TICKS) {
-				mode = Mode.IDLE;
-				ProjectHeroModClient.openPowerWheel(mc);
-			} else if (mode == Mode.RETURN_OR_WHEEL && held >= IronManHKey.HOLD_TICKS) {
-				end(IronManActionPayload.Action.H_CANCEL);
-				ProjectHeroModClient.openPowerWheel(mc);
-			}
 			return;
 		}
-		boolean tap = !chose && held < IronManHKey.HOLD_TICKS;
-		if (tap && sneak && mode != Mode.SYMBIOTE_OR_WHEEL && lentOut(p)) {
+		boolean tap = !chose && held < (mode == Mode.SEND || sendingTo(p) != null ? IronManHKey.SEND_TAP : IronManHKey.HOLD_TICKS);
+		if (tap && sneak && lentOut(p)) {
+			sinceTap = 0;
 			end(IronManActionPayload.Action.H_UP); // v0.18.11 (user): the suit somebody has goes back to Sentry Mode
 			return;
 		}
 		if (tap && sneak && Symbiote.stacked(p)) {
+			sinceTap = 0;
 			end(IronManActionPayload.Action.H_CANCEL);
 			ClientPlayNetworking.send(new SpiderActionPayload(SpiderActionPayload.Action.TOGGLE_SYMBIOTE));
+			return;
+		}
+		if (mode == Mode.SEND) {
+			end(IronManActionPayload.Action.H_CANCEL);
+			if (tap) {
+				ProjectHeroModClient.openPowerWheel(mc);
+			}
+			return; // let go early: called off
+		}
+		if (!tap && sendingTo(p) != null) {
+			end(IronManActionPayload.Action.H_CANCEL);
 			return;
 		}
 		if (tap && mode == Mode.WORN && IronManFaceplate.sealed(p) && ProjectHeroModClient.powerSelectorTap(mc)) {
@@ -182,9 +208,7 @@ public final class IronManHClient {
 	}
 
 	private static void end(IronManActionPayload.Action last) {
-		if (mode != Mode.SYMBIOTE_OR_WHEEL) {
-			send(last);
-		}
+		send(last);
 		mode = Mode.IDLE;
 	}
 
@@ -204,11 +228,20 @@ public final class IronManHClient {
 
 	private static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mode != Mode.WORN && mode != Mode.CALL || chose || held < BAR_AFTER_TICKS || mc.player == null || mc.screen != null || mc.options.hideGui) {
+		if (mode == Mode.IDLE || chose || held < BAR_AFTER_TICKS || mc.player == null || mc.screen != null || mc.options.hideGui) {
 			return;
 		}
 		if ((mode == Mode.WORN) != IronManArmor.wearingAnyIronMan(mc.player) || IronManPortableClient.active(mc.player)) {
 			return; // already out of it, or folding
+		}
+		var to = sendingTo(mc.player);
+		if (to != null || mode == Mode.SEND) {
+			float done = (held + delta.getGameTimeDeltaPartialTick(false)) / IronManHKey.SEND_TICKS;
+			if (done <= 1.25f && held >= IronManHKey.SEND_TAP - 2) {
+				IronManFoldHoldBar.draw(g, mc.font, new ItemStack(Items.ARMOR_STAND), Math.min(1f, done),
+						to == null ? Component.translatable("hud.projecthero.ironman.h.send_nobody") : Component.translatable("hud.projecthero.ironman.h.send", to.name()));
+			}
+			return;
 		}
 		float p = (held + delta.getGameTimeDeltaPartialTick(false)) / IronManHKey.holdTicks(suitId, sneak);
 		if (p > 1.25f) {

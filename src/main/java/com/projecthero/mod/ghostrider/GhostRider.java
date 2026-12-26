@@ -586,6 +586,7 @@ public final class GhostRider {
 		n.bonded = true; // the blood price is paid with the first change
 		n.animId = GhostRiderState.ANIM_TRANSFORM;
 		n.animStart = now;
+		GhostRiderChainWear.change(n, s, now);
 		save(player, n);
 		reconcile(player);
 		player.clearFire();
@@ -645,6 +646,7 @@ public final class GhostRider {
 		n.pillarUntil = 0L;
 		n.formChangeAt = now;
 		n.clearMoves();
+		GhostRiderChainWear.change(n, s, now);
 		n.animId = GhostRiderState.ANIM_REVERT;
 		n.animStart = now;
 		save(player, n);
@@ -838,7 +840,7 @@ public final class GhostRider {
 		boolean moved = false;
 		for (net.minecraft.world.entity.EquipmentSlot slot : ARMOUR_SLOTS) {
 			net.minecraft.world.item.ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty()) {
+			if (worn.isEmpty() || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			player.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);

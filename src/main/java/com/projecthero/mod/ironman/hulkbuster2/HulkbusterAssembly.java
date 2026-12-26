@@ -42,7 +42,7 @@ public final class HulkbusterAssembly {
 	private static final int DANGER_MEMORY_TICKS = 100;
 	/** The clip's record stays this long after its end, so every client can hold the last picture until the suit's size arrives. */
 	private static final int LINGER_TICKS = 10;
-	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
 	/** One running build: where it happens. Numbers and keys only. */
 	private static final class Run {
@@ -51,6 +51,8 @@ public final class HulkbusterAssembly {
 		long doneAt = -1L;
 		/** We let them hover (vanilla kicks a floating player); taken back at the end. */
 		boolean lentFlight;
+		/** Coming off for its Uplink: at the end the pieces go up to orbit, not into the inventory. */
+		boolean toOrbit;
 
 		Run(ResourceKey<Level> dimension, Vec3 at) {
 			this.dimension = dimension;
@@ -194,6 +196,12 @@ public final class HulkbusterAssembly {
 		}
 	}
 
+	/** Take the worn suit off, the same way, and send it up to orbit at the end (its Uplink). Cut short, it simply stays worn. */
+	static void startDownToOrbit(ServerPlayer p) {
+		startDown(p);
+		RUNS.get(p.getUUID()).toOrbit = true;
+	}
+
 	private static void start(ServerPlayer p, int kind, Vec3 at) {
 		ServerLevel level = p.serverLevel();
 		if (IronManFlight.isFlying(p)) {
@@ -314,8 +322,12 @@ public final class HulkbusterAssembly {
 			}
 			return true;
 		}
-		for (EquipmentSlot slot : SLOTS) {
-			IronManSuitUpManager.storeWorn(p, SUIT, slot);
+		if (r.toOrbit) {
+			HulkbusterUplink.stow(p);
+		} else {
+			for (EquipmentSlot slot : SLOTS) {
+				IronManSuitUpManager.storeWorn(p, SUIT, slot);
+			}
 		}
 		if (!IronManArmor.wearingAnyIronMan(p)) {
 			TonyStark.setActiveSuit(p, "");

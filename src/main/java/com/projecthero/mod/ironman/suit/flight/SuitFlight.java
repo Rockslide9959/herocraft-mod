@@ -316,8 +316,8 @@ public final class SuitFlight {
 
 	/** Where part {@code p} sits on {@code who} right now (from their feet): on a dog, where its own armour goes. */
 	public static Vec3 place(Entity who, Part p) {
-		return who instanceof net.minecraft.world.entity.animal.Wolf
-				? com.projecthero.mod.ironman.entity.PetPlates.spot(p, yaw(who), scale(who)) : spot(p, yaw(who), scale(who));
+		return who instanceof net.minecraft.world.entity.LivingEntity pet && com.projecthero.mod.ironman.entity.PetBody.of(pet) != null
+				? com.projecthero.mod.ironman.entity.PetBody.spot(p, pet) : spot(p, yaw(who), scale(who));
 	}
 
 	/** Roughly where part {@code p} sits on a body (from its feet), blocks. */
@@ -840,7 +840,7 @@ public final class SuitFlight {
 			b.away = 0;
 			b.reached = 0;
 			join(b, "got no further");
-		} else if (b.away % 100 == 60 && b.lost == 0) {
+		} else if (b.away % 100 == 60 && b.lost == 0 && !b.route.is(Math.min(b.aim, b.route.size() - 1), FlightRoute.FREE)) {
 			b.rail = 80; // back and forth at the same bend: take it exactly
 		}
 		if (b.lost > 0) {
@@ -969,7 +969,7 @@ public final class SuitFlight {
 				return Vec3.ZERO;
 			}
 		}
-		if (b.pos.distanceTo(to) > 4) {
+		if (b.pos.distanceTo(to) > 4 && !r.is(b.aim, FlightRoute.FREE)) { // (in the open sky there is nothing to be exact about for long)
 			b.rail = Math.max(b.rail, 10); // a long straight leg: see it through
 		}
 		return exact(b, to);

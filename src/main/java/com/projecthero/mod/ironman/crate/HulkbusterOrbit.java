@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.item.HulkbusterUplinkItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.item.SuitcaseContents;
 
@@ -54,6 +55,8 @@ public final class HulkbusterOrbit extends SavedData {
 	/** One orbiting (or deployed) Hulkbuster. */
 	public static final class Slot {
 		public final UUID id;
+		/** v0.18.11 (user): which suit waits here: the Hulkbuster I, or the Hulkbuster V2. A slot never changes suits. */
+		public final String suit;
 		public UUID owner;
 		public int gen;
 		/** True while the four stacks are up here; false while the suit is down (crate, pod, worn, Sentry). */
@@ -64,8 +67,9 @@ public final class HulkbusterOrbit extends SavedData {
 		/** v0.17.7 (user): called down at least once since it left the suit platform (a racked suit gets a fresh slot). */
 		public boolean called;
 
-		Slot(UUID id, UUID owner) {
+		Slot(UUID id, UUID owner, String suit) {
 			this.id = id;
+			this.suit = suit;
 			this.owner = owner;
 		}
 
@@ -81,17 +85,17 @@ public final class HulkbusterOrbit extends SavedData {
 
 		/** The suit's charge (the emptiest piece's). */
 		public float energy() {
-			float e = IronManEnergy.capacity(HulkbusterCrate.SUIT_ID);
+			float e = IronManEnergy.capacity(suit);
 			for (ItemStack s : stacks) {
 				if (!s.isEmpty()) {
-					e = Math.min(e, IronManEnergy.stackEnergy(s, HulkbusterCrate.SUIT_ID));
+					e = Math.min(e, IronManEnergy.stackEnergy(s, suit));
 				}
 			}
 			return e;
 		}
 
 		public int integrityPct() {
-			return Math.round(100f * integrity / Math.max(1f, IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID)));
+			return Math.round(100f * integrity / Math.max(1f, IronManEnergy.maxIntegrity(suit)));
 		}
 	}
 
@@ -116,18 +120,34 @@ public final class HulkbusterOrbit extends SavedData {
 
 	/** A new slot for {@code owner} holding {@code pieces} in orbit (each piece stamped with the slot). */
 	public Slot create(UUID owner, List<ItemStack> pieces, float integrity) {
-		Slot s = new Slot(UUID.randomUUID(), owner);
+		Slot s = new Slot(UUID.randomUUID(), owner, suitOf(pieces));
 		slots.put(s.id, s);
 		store(s, pieces, integrity);
 		return s;
 	}
 
+	/** The suit these pieces are of (the Hulkbuster I if they say nothing). */
+	public static String suitOf(List<ItemStack> pieces) {
+		for (ItemStack p : pieces) {
+			if (p.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a) {
+				return a.suitId();
+			}
+		}
+		return HulkbusterCrate.SUIT_ID;
+	}
+
+	/** The slot these pieces are stamped with, if it is one for their suit; else null. */
+	public Slot slotOfPieces(List<ItemStack> pieces) {
+		Slot s = slot(linkOf(pieces));
+		return s != null && s.suit.equals(suitOf(pieces)) ? s : null;
+	}
+
 	/** The four stacks go up into {@code s} (stamped with their shared charge and {@code integrity}). */
 	public void store(Slot s, List<ItemStack> pieces, float integrity) {
-		float energy = IronManEnergy.capacity(HulkbusterCrate.SUIT_ID);
+		float energy = IronManEnergy.capacity(s.suit);
 		for (ItemStack p : pieces) {
 			if (p.getItem() instanceof ArmorItem && !p.isEmpty()) {
-				energy = Math.min(energy, IronManEnergy.stackEnergy(p, HulkbusterCrate.SUIT_ID));
+				energy = Math.min(energy, IronManEnergy.stackEnergy(p, s.suit));
 			}
 		}
 		for (ItemStack p : pieces) {
@@ -228,16 +248,17 @@ public final class HulkbusterOrbit extends SavedData {
 
 	/** Is {@code key} an Uplink bound to some slot (live or not)? */
 	public static boolean isKey(ItemStack key) {
-		return key.is(IronManItems.HULKBUSTER_UPLINK) && linkOf(key) != null;
+		return HulkbusterUplinkItem.suitOf(key) != null && linkOf(key) != null;
 	}
 
 	/** The slot {@code key} is the LIVE key of (right id and generation), or null. */
 	public Slot slotOfKey(ItemStack key) {
-		if (!key.is(IronManItems.HULKBUSTER_UPLINK)) {
+		String suit = HulkbusterUplinkItem.suitOf(key);
+		if (suit == null) {
 			return null;
 		}
 		Slot s = slot(linkOf(key));
-		return s != null && s.gen == genOf(key) ? s : null;
+		return s != null && s.gen == genOf(key) && s.suit.equals(suit) ? s : null;
 	}
 
 	/** Refresh the key's tooltip view (only written when it changed, so nothing re-syncs every tick). */
@@ -271,18 +292,18 @@ public final class HulkbusterOrbit extends SavedData {
 		int pct = -1, pods = -1;
 		if (s != null) {
 			long now = owner.level().getGameTime();
-			float max = Math.max(1f, IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID));
+			float max = Math.max(1f, IronManEnergy.maxIntegrity(s.suit));
 			if (s.inOrbit) {
 				pct = s.integrityPct();
 				pods = com.projecthero.mod.ironman.HulkbusterParts.podCharges(s.stacks[1], now);
-			} else if (com.projecthero.mod.ironman.HulkbusterParts.wearing(owner)
+			} else if (com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(owner, s.suit)
 					&& s.id.equals(linkOf(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)))) {
-				pct = Math.round(100f * IronManEnergy.integrity(owner, HulkbusterCrate.SUIT_ID) / max);
+				pct = Math.round(100f * IronManEnergy.integrity(owner, s.suit) / max);
 				pods = com.projecthero.mod.ironman.HulkbusterParts.podCharges(owner);
 			} else {
 				for (com.projecthero.mod.ironman.entity.IronManSentryEntity e : owner.serverLevel().getEntitiesOfClass(
 						com.projecthero.mod.ironman.entity.IronManSentryEntity.class, owner.getBoundingBox().inflate(128.0),
-						x -> x.hulkbuster() && s.id.equals(linkOf(x.stack(1))))) {
+						x -> s.suit.equals(x.suitId()) && s.id.equals(linkOf(x.stack(1))))) {
 					pct = Math.round(100f * e.integrity() / max);
 					pods = com.projecthero.mod.ironman.HulkbusterParts.podCharges(e.stack(1), now);
 					break;
@@ -343,7 +364,8 @@ public final class HulkbusterOrbit extends SavedData {
 
 	// ------------------------------------------------------------------ save / load
 
-	private static HulkbusterOrbit load(CompoundTag tag, HolderLookup.Provider registries) {
+	/** Public for the gametests. */
+	public static HulkbusterOrbit load(CompoundTag tag, HolderLookup.Provider registries) {
 		HulkbusterOrbit o = new HulkbusterOrbit();
 		ListTag list = tag.getList("Slots", Tag.TAG_COMPOUND);
 		for (int i = 0; i < list.size(); i++) {
@@ -351,12 +373,13 @@ public final class HulkbusterOrbit extends SavedData {
 			if (!t.hasUUID("Id")) {
 				continue;
 			}
-			Slot s = new Slot(t.getUUID("Id"), t.hasUUID("Owner") ? t.getUUID("Owner") : null);
+			Slot s = new Slot(t.getUUID("Id"), t.hasUUID("Owner") ? t.getUUID("Owner") : null,
+					t.contains("Suit") ? t.getString("Suit") : HulkbusterCrate.SUIT_ID); // before v0.18.11 only the Hulkbuster I could be up here
 			s.gen = t.getInt("Gen");
 			s.inOrbit = t.getBoolean("InOrbit");
 			s.called = t.getBoolean("Called");
 			// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
-			s.integrity = com.projecthero.mod.ironman.IronManEnergy.rescale(HulkbusterCrate.SUIT_ID, t.getFloat("Integrity"),
+			s.integrity = com.projecthero.mod.ironman.IronManEnergy.rescale(s.suit, t.getFloat("Integrity"),
 					t.contains("IntegrityMax") ? t.getFloat("IntegrityMax") : null);
 			ListTag pieces = t.getList("Pieces", Tag.TAG_COMPOUND);
 			for (int k = 0; k < 4 && k < pieces.size(); k++) {
@@ -376,11 +399,12 @@ public final class HulkbusterOrbit extends SavedData {
 			if (s.owner != null) {
 				t.putUUID("Owner", s.owner);
 			}
+			t.putString("Suit", s.suit);
 			t.putInt("Gen", s.gen);
 			t.putBoolean("InOrbit", s.inOrbit);
 			t.putBoolean("Called", s.called);
 			t.putFloat("Integrity", s.integrity);
-			t.putFloat("IntegrityMax", com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID)); // v0.17.7
+			t.putFloat("IntegrityMax", com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(s.suit)); // v0.17.7
 			ListTag pieces = new ListTag();
 			for (ItemStack st : s.stacks) {
 				pieces.add(st.isEmpty() ? new CompoundTag() : st.save(registries));

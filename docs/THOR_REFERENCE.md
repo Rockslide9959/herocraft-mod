@@ -39,6 +39,14 @@ falls to the ground and he has to wait 10 seconds before he can fly again, dont 
 - Tests: `ThorStormFlightGameTests` (batches `thor_storm_flight_*`); `ThorRevampV0177GameTests.unarmedCannotFly` now expects the storm
   flight. Film: `docs/screenshots/v0.18.5/thor_flight/`. Guidebook: `projecthero.guide.thor.flight.storm`; Thor moved to Rebalance IN_PROGRESS.
 
+## v0.18.11: the head's second skin layer
+
+- Infinity War and 2012 have no helmet (their head area is empty): the wearer's hat layer shows, as without a suit, if their Hat skin setting is on.
+- Classic's painted helmet comes with the chestplate, so the head slot is empty and `PlayerModelMixin`'s head-slot rule never saw it: hair
+  poked through. `ThorSuitReveal.helmetCovers` (chestplate on, head slot empty, Classic, helmet more than half formed) hides the hat layer.
+- The N screen's previews follow the same rules, and Classic's preview draws its helmet.
+- Other bare-headed suits (Superman, All Might, Punisher; no head piece) keep the hat layer. Check: `scratchpad/v01811/thor_head_layer/film.sh`.
+
 ## v0.18.3: suit choice on the N screen -- `thorarmor/ThorSuit`, client `gui/ThorWeaponScreen`
 
 User: "for the N menu in thor have him able to pick from 3 suits, the current suit and then these 2" -- the PlanetMinecraft skins
@@ -922,6 +930,9 @@ find an open path". Mjolnir and Stormbreaker share all of this; older sections t
   out, and is an entity again within 90 blocks of any player. A recall of a weapon in unloaded land starts from where the registry last saw it.
   More than 1,200 blocks away it leaves its place for real, then skips the empty sky to 1,000 blocks out. Another dimension, an ender chest or an
   unknown place: it comes out of the sky near the owner (in the Nether out of the open air they can see).
+- **Soft blocks, only if it has to**: the called armour's rule and tag (`SoftBlocks`, `projecthero:suit_can_break`). With no open way anywhere the planner marks `BREAK`
+  points; `SoloFlight.make` clears one point a tick and a door shuts again behind it. Where that is refused (mobGriefing off, protected land) it
+  breaks nothing for the rest of the trip.
 - **No way in**: it hangs at the best opening, still `RETURNING` (`waitingOutside`), and looks again every second. R then calls `leaveHere`: it
   rests there, still theirs. A weapon walled in where it lies can't come either.
 - **Never lost or doubled**: owner dead, gone or in another dimension -> it rests where it is (`FarReturn` loads that land for a moment to set it

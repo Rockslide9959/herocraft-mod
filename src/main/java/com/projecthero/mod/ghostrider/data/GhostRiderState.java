@@ -108,7 +108,7 @@ public final class GhostRiderState {
 	public List<Integer> judgeTargets = List.of();
 	/** v0.18.11, his one chain ({@code GhostRiderChainWear}): 0 worn, -1 a chain move has it, else in his hands until this game time. */
 	public long chainHold;
-	/** When he last took it, and how much of it was off his body already. */
+	/** When he last took it, and how much of it was off his body already. (At {@link #formChangeAt}: how much there was of it as he began to change.) */
 	public long chainAt;
 	public float chainFrom;
 

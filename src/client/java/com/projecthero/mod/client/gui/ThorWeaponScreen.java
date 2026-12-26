@@ -436,7 +436,8 @@ public final class ThorWeaponScreen extends Screen {
 			boolean suitPass = pass >= 2;
 			boolean over = pass % 2 == 1;
 			ResourceLocation tex = suitPass ? suitTex : own;
-			if (!suitPass) {
+			// v0.18.11: Classic's helmet over the head as when worn (the other two have none), your own hat layer only where it shows then
+			if (!over || suitPass || (suit != ThorSuit.CLASSIC && cp.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT))) {
 				blitFace(g, tex, over ? HAT : HEAD, face, bodyX, y, 8, 8);
 			}
 			int by = y + 8 * PX;

@@ -1,11 +1,11 @@
-# Ant-Man (v0.18.11, held back) — design
+# Ant-Man (v0.18.11) — design
 
 User request (2026-12-23): Ant-Man as a **Secondary power** from a crafted suit; H shrinks, Shift+H Giant-Man, N collapses
 the helmet; good-looking ants; anthills; feeding ants grows red (shrink) or blue (grow) mushrooms; Pym Particles; Hank Pym's
 old suit and Scott Lang's new suit; movie-style afterimages when he shrinks. Answers: anyone can wear it (on top of any Primary or
 none), summoned ants (no taming), suits crafted at a Pym Workbench, Hank's first then upgraded into Scott's.
 
-Held out of public builds by `ReleaseGate.HELD_FEATURES` (`ANT_MAN`). The test modpack has the preview file.
+Public for everyone since 2026-12-25 (user: "dont make ant man held back anymore please"); it was behind the release gate while it was built.
 
 ## Tier
 
@@ -264,4 +264,4 @@ Choices made while building, where this doc left room:
   dust ring on any size change, and the sound is the films' own (`AntManSounds`: shrink = the bathroom scene 0:49.3, grow = the lab fight
   3:00.8, pitched 0.8 for Giant-Man). Ground-impact moves keep their effects.
 - **Camera shake** for the Stomp, Thunder Clap and giant footsteps is in (a short S2C payload, players within 24 blocks).
-- **Held back** behind `ReleaseGate.ANT_MAN` (testers / dev only) until the user releases it.
+- **Public** since 2026-12-25: no release gate, no preview condition on the recipes. The Guidebook no longer mentions the phase 2 ideas (Quantum Realm, Yellowjacket, the Wasp), which aren't built.

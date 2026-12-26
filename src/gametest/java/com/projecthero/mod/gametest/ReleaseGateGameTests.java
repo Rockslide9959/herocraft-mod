@@ -32,7 +32,7 @@ import net.minecraft.world.level.GameType;
  * Arthur Pendragon and the five Dino Charge Rangers, held back by {@link ReleaseGate} in v0.18.2-v0.18.6, are reachable in every
  * install. Each check forces the gate OFF (a public install: no {@code config/projecthero-preview.txt}, not the dev environment)
  * within one synchronous block and asserts the five can still be granted, rolled by the X-Gene, crafted, found in the world, the
- * Guidebook, the creative tab and JEI.
+ * Guidebook, the creative tab and JEI. Since 2026-12-25 nothing at all is held back ({@code nothingIsHeldBack}).
  */
 public class ReleaseGateGameTests implements FabricGameTest {
 	private static final List<String> SHIPPED = List.of("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger",
@@ -44,10 +44,34 @@ public class ReleaseGateGameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** 2026-12-25 (user: "dont make ant man held back anymore please"): Ant-Man is open in a public install. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void antManIsPublic(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		helper.assertFalse(ReleaseGate.HELD_GUIDE_KEYS.contains("projecthero.guide.ant_man"), "Ant-Man's chapter is not held back");
+		helper.assertTrue(level.getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("projecthero", "pym_workbench")).isPresent(),
+				"the Pym Workbench recipe loads");
+		CreativeModeTab.ItemDisplayParameters params = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true,
+				level.registryAccess());
+		ReleaseGate.forceForTests(false);
+		try {
+			helper.assertFalse(HeroPackGuide.hidden(HeroPackGuide.antManChapterIndex()), "the Ant-Man chapter shows with the gate off");
+			helper.assertTrue(ReleaseGate.hiddenFeatureItems().stream().noneMatch(s -> s.is(com.projecthero.mod.antman.AntManItems.PYM_WORKBENCH_ITEM)),
+					"JEI keeps the Pym Workbench");
+			List<ItemStack> shown = tabContents(params);
+			helper.assertTrue(shown.stream().anyMatch(s -> s.is(com.projecthero.mod.antman.AntManItems.PYM_WORKBENCH_ITEM)),
+					"the Pym Workbench is in the creative tab with the gate off");
+		} finally {
+			ReleaseGate.forceForTests(null);
+			tabContents(params);
+		}
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void shippedPowersAreGrantableWithoutThePreviewFile(GameTestHelper helper) {
-		// v0.18.8: only Asta and Luffy are held back (astaAndLuffyAreHeldBack); the v0.18.7 five stay public
-		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.equals(java.util.Set.of("asta", "luffy")), "only Asta and Luffy are held back: " + ReleaseGate.HELD_HERO_KEYS);
+		// 2026-12-25: nothing is held back (nothingIsHeldBack)
+		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.isEmpty(), "no power is held back: " + ReleaseGate.HELD_HERO_KEYS);
 		for (String k : List.of("projecthero.guide.rogue", "projecthero.guide.gambit", "projecthero.guide.adam_warlock", "projecthero.guide.arthur",
 				"projecthero.guide.dino_charge")) {
 			helper.assertFalse(ReleaseGate.HELD_GUIDE_KEYS.contains(k), k + " is not held back: " + ReleaseGate.HELD_GUIDE_KEYS);
@@ -125,11 +149,8 @@ public class ReleaseGateGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void shippedItemsStayInJeiAndTheCreativeTabs(GameTestHelper helper) {
-		// v0.18.8: Asta's and Luffy's items are gated again (astaAndLuffyAreHeldBack); the rest are the v0.18.7 five's
-		List<ItemStack> held = new ArrayList<>();
-		com.projecthero.mod.asta.AstaItems.addToCreativeTab((stack, visibility) -> held.add(stack));
-		com.projecthero.mod.luffy.LuffyItems.addToCreativeTab((stack, visibility) -> held.add(stack));
-		List<ItemStack> items = ReleaseGate.gatedItems().stream().filter(s -> held.stream().noneMatch(h -> h.is(s.getItem()))).toList();
+		// 2026-12-25: every gate-able power's items (Asta's and Luffy's too) are public
+		List<ItemStack> items = ReleaseGate.gatedItems();
 		helper.assertTrue(items.stream().anyMatch(s -> s.is(ArthurItems.EXCALIBUR)), "Excalibur is one of the five's items");
 		helper.assertTrue(items.stream().anyMatch(s -> s.is(com.projecthero.mod.dinocharge.DinoChargeItems.RED_ENERGEM)), "so are the Energems");
 		ServerLevel level = helper.getLevel();
@@ -137,8 +158,7 @@ public class ReleaseGateGameTests implements FabricGameTest {
 				level.registryAccess());
 		ReleaseGate.forceForTests(false);
 		try {
-			helper.assertTrue(ReleaseGate.hiddenItems().stream().allMatch(s -> held.stream().anyMatch(h -> h.is(s.getItem()))),
-					"with the gate off, JEI hides only Asta's and Luffy's items");
+			helper.assertTrue(ReleaseGate.hiddenItems().isEmpty(), "with the gate off, JEI hides nothing");
 			List<ItemStack> shown = tabContents(params);
 			for (ItemStack it : items) {
 				helper.assertTrue(shown.stream().anyMatch(s -> s.is(it.getItem())), it.getItem() + " is in a creative tab with the gate off");
@@ -151,82 +171,42 @@ public class ReleaseGateGameTests implements FabricGameTest {
 	}
 
 	/**
-	 * v0.18.7 release (user: ship everything "except Doctor Doom and his Doomsday Clock event and all the Viltrumite content"):
-	 * with the gate off (a public install) neither event can start, Viltrum can't be unlocked or seen, their items leave the
-	 * creative tabs and JEI, the Star Chart recipe carries the preview condition and their Guidebook chapters are hidden; with the
-	 * gate on (testers) all of it is back.
+	 * 2026-12-25 (user: "make sure nothing is held back but dont release the update yet please"): Doctor Doom, the Viltrumites,
+	 * Asta and Luffy were held back (v0.18.7 / v0.18.8) and are public now. With the gate off (a public install) the features don't
+	 * hide, Viltrum is in the sky, nothing leaves JEI or the creative tabs and every chapter shows.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void doomAndViltrumitesAreHeldBack(GameTestHelper helper) {
+	public void doomAndViltrumitesArePublic(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		int[] chapters = { HeroPackGuide.doctorDoomChapterIndex(), HeroPackGuide.viltrumInvasionChapterIndex() };
-		String[] titles = { HeroPackGuide.chapters().get(chapters[0]).title().getString(), HeroPackGuide.chapters().get(chapters[1]).title().getString() };
 		CreativeModeTab.ItemDisplayParameters params = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true,
 				level.registryAccess());
 		List<ItemStack> eventItems = ReleaseGate.featureItems();
-		helper.assertTrue(eventItems.size() >= 10, "Doom + Viltrumite items listed: " + eventItems.size());
+		helper.assertTrue(level.getRecipeManager().byKey(ProjectHeroMod.id("viltrum_star_chart")).isPresent(), "the Star Chart recipe loads");
 		ReleaseGate.forceForTests(false);
 		try {
-			helper.assertTrue(ReleaseGate.hidesFeature(ReleaseGate.DOCTOR_DOOM) && ReleaseGate.hidesFeature(ReleaseGate.VILTRUMITES),
-					"both features hide with the gate off");
-			helper.assertTrue(com.projecthero.mod.doctordoom.DoctorDoom.start(level.getServer().overworld(), null) == null,
-					"the Doomsday Clock can't start");
-			helper.assertFalse(com.projecthero.mod.viltrumite.ViltrumInvasion.start(level), "the Viltrumite invasion can't start");
-			ServerPlayer p = player(helper);
-			helper.assertTrue(com.projecthero.mod.space.viltrum.ViltrumUnlock.unlock(p) == 0, "Viltrum can't be unlocked");
-			helper.assertFalse(com.projecthero.mod.space.viltrum.ViltrumUnlock.isUnlocked(p), "Viltrum stays locked");
-			helper.assertFalse(com.projecthero.mod.space.SpaceBodies.present().contains(com.projecthero.mod.space.SpaceBodies.VILTRUM),
-					"Viltrum leaves the space sky");
-			helper.assertTrue(ReleaseGate.hiddenFeatureItems().size() == eventItems.size(), "JEI hides every Doom/Viltrumite item");
+			helper.assertFalse(ReleaseGate.hidesFeature(ReleaseGate.DOCTOR_DOOM) || ReleaseGate.hidesFeature(ReleaseGate.VILTRUMITES),
+					"neither feature hides with the gate off");
+			helper.assertFalse(com.projecthero.mod.doctordoom.DoctorDoom.held() || com.projecthero.mod.viltrumite.ViltrumiteMod.held(), "neither is held");
+			helper.assertTrue(com.projecthero.mod.space.SpaceBodies.present().contains(com.projecthero.mod.space.SpaceBodies.VILTRUM), "Viltrum is in the sky");
+			helper.assertTrue(ReleaseGate.hiddenFeatureItems().isEmpty(), "JEI hides nothing");
 			List<ItemStack> shown = tabContents(params);
 			for (ItemStack it : eventItems) {
-				helper.assertFalse(shown.stream().anyMatch(s -> s.is(it.getItem())), it.getItem() + " is out of the creative tabs");
+				helper.assertTrue(shown.stream().anyMatch(s -> s.is(it.getItem())), it.getItem() + " is in the creative tabs");
 			}
-			for (int i = 0; i < chapters.length; i++) {
-				int ch = chapters[i];
-				helper.assertTrue(HeroPackGuide.hidden(ch), titles[i] + " is hidden");
-				for (HeroPackGuide.Category c : HeroPackGuide.Category.values()) {
-					for (HeroPackGuide.IndexEntry e : HeroPackGuide.categoryEntries(c)) {
-						helper.assertFalse(!e.isHeading() && e.chapterIndex() == ch, titles[i] + " is not linked from " + c);
-					}
-				}
-				helper.assertFalse(HeroPackGuide.search(titles[i]).stream().anyMatch(h -> h.chapter() == ch), "search doesn't find " + titles[i]);
-			}
-			helper.assertFalse(level.getServer().getCommands().getDispatcher().getRoot().getChild("phviltrum") != null
-					&& level.getServer().getCommands().getDispatcher().getRoot().getChild("phviltrum").canUse(level.getServer().createCommandSourceStack()),
-					"/phviltrum is unavailable");
-		} finally {
-			ReleaseGate.forceForTests(null);
-		}
-		ReleaseGate.forceForTests(true);
-		try {
-			helper.assertFalse(ReleaseGate.hidesFeature(ReleaseGate.DOCTOR_DOOM) || ReleaseGate.hidesFeature(ReleaseGate.VILTRUMITES),
-					"testers (preview file) keep both");
-			helper.assertTrue(ReleaseGate.hiddenFeatureItems().isEmpty(), "JEI hides nothing for testers");
-			helper.assertTrue(com.projecthero.mod.space.SpaceBodies.present().contains(com.projecthero.mod.space.SpaceBodies.VILTRUM), "testers see Viltrum");
 			for (int ch : chapters) {
-				helper.assertFalse(HeroPackGuide.hidden(ch), "chapter " + ch + " shows for testers");
+				helper.assertFalse(HeroPackGuide.hidden(ch), "chapter " + ch + " shows");
 			}
 		} finally {
 			ReleaseGate.forceForTests(null);
 			tabContents(params);
 		}
-		try (java.io.InputStream in = ReleaseGateGameTests.class.getResourceAsStream("/data/projecthero/recipe/viltrum_star_chart.json")) {
-			helper.assertTrue(in != null && new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("projecthero:preview_enabled"),
-					"the Viltrum Star Chart recipe only loads for testers");
-		} catch (java.io.IOException e) {
-			helper.fail("viltrum_star_chart.json: " + e);
-		}
 		helper.succeed();
 	}
 
-	/**
-	 * v0.18.8 (user: "remove asta and luffy from the public release"): with the gate off neither power can be gained, their items
-	 * leave JEI and their chapters the Guidebook; a player who already has one keeps the saved state but the power sleeps, and it
-	 * is back as it was once the gate lets it through.
-	 */
+	/** 2026-12-25: Asta and Luffy are public again; a player whose power slept while they were held has it back as it was. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void astaAndLuffyAreHeldBack(GameTestHelper helper) {
+	public void astaAndLuffyAreBack(GameTestHelper helper) {
 		ServerPlayer asta = player(helper);
 		com.projecthero.mod.asta.data.AstaState as = new com.projecthero.mod.asta.data.AstaState();
 		as.hasPower = true;
@@ -236,41 +216,54 @@ public class ReleaseGateGameTests implements FabricGameTest {
 		ls.hasPower = true;
 		ls.ateFruit = true;
 		luffy.setAttached(com.projecthero.mod.luffy.data.LuffyAttachments.STATE, ls);
-		int[] chapters = { HeroPackGuide.astaChapterIndex(), HeroPackGuide.luffyChapterIndex() };
 		ReleaseGate.forceForTests(false);
 		try {
-			helper.assertTrue(ReleaseGate.hidesHero("asta") && ReleaseGate.hidesHero("luffy"), "both hide with the gate off");
-			helper.assertFalse(com.projecthero.mod.asta.Asta.hasPower(asta), "a held-back Asta is dormant");
-			helper.assertFalse(com.projecthero.mod.luffy.Luffy.hasPower(luffy), "a held-back Luffy is dormant");
-			com.projecthero.mod.asta.Asta.tick(asta);
-			com.projecthero.mod.luffy.Luffy.tick(luffy);
-			com.projecthero.mod.asta.Asta.reconcile(asta);
-			com.projecthero.mod.luffy.Luffy.reconcile(luffy);
-			helper.assertTrue(com.projecthero.mod.asta.Asta.state(asta).hasPower && com.projecthero.mod.luffy.Luffy.state(luffy).hasPower,
-					"the saved state is untouched");
-			ServerPlayer fresh = player(helper);
-			helper.assertFalse(com.projecthero.mod.asta.Asta.grant(fresh), "Asta can not be granted");
-			helper.assertFalse(com.projecthero.mod.luffy.Luffy.grant(fresh), "Luffy can not be granted");
-			helper.assertTrue("message.projecthero.release_gate.held".equals(com.projecthero.mod.asta.AstaGrimoire.refusal(fresh)),
-					"the grimoire stays shut");
-			List<ItemStack> hidden = ReleaseGate.hiddenItems();
-			helper.assertTrue(hidden.stream().anyMatch(s -> s.is(com.projecthero.mod.asta.AstaItems.FIVE_LEAF_GRIMOIRE))
-					&& hidden.stream().anyMatch(s -> s.is(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT)), "JEI hides the grimoire and the fruit");
-			for (int ch : chapters) {
-				helper.assertTrue(HeroPackGuide.hidden(ch), "chapter " + ch + " is hidden");
-			}
-		} finally {
-			ReleaseGate.forceForTests(null);
-		}
-		ReleaseGate.forceForTests(true);
-		try {
+			helper.assertFalse(ReleaseGate.hidesHero("asta") || ReleaseGate.hidesHero("luffy"), "neither hides with the gate off");
 			helper.assertTrue(com.projecthero.mod.asta.Asta.hasPower(asta) && com.projecthero.mod.luffy.Luffy.hasPower(luffy),
-					"testers (and a later release) get both powers back as they were");
+					"both powers are awake in a public install, as they were");
+			helper.assertFalse("message.projecthero.release_gate.held".equals(com.projecthero.mod.asta.AstaGrimoire.refusal(player(helper))),
+					"the grimoire isn't shut by the gate");
+			helper.assertTrue(ReleaseGate.hiddenItems().isEmpty(), "JEI hides no power's items");
+			helper.assertFalse(HeroPackGuide.hidden(HeroPackGuide.astaChapterIndex()) || HeroPackGuide.hidden(HeroPackGuide.luffyChapterIndex()),
+					"both chapters show");
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}
 		asta.removeAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE);
 		luffy.removeAttached(com.projecthero.mod.luffy.data.LuffyAttachments.STATE);
+		helper.succeed();
+	}
+
+	/**
+	 * 2026-12-25 (user: "make sure nothing is held back"): fails if anything is put behind the release gate again -- a held power,
+	 * feature or chapter, or any data file (recipes, advancements, loot, worldgen, tags) with the {@code preview_enabled} condition.
+	 * To hold something back on purpose later, change this test with it.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void nothingIsHeldBack(GameTestHelper helper) {
+		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.isEmpty(), "held powers: " + ReleaseGate.HELD_HERO_KEYS);
+		helper.assertTrue(ReleaseGate.HELD_FEATURES.isEmpty(), "held features: " + ReleaseGate.HELD_FEATURES);
+		helper.assertTrue(ReleaseGate.HELD_GUIDE_KEYS.isEmpty(), "held chapters: " + ReleaseGate.HELD_GUIDE_KEYS);
+		net.minecraft.server.packs.resources.ResourceManager rm = helper.getLevel().getServer().getResourceManager();
+		List<String> conditioned = new ArrayList<>();
+		int seen = 0;
+		for (String folder : List.of("recipe", "advancement", "loot_table", "worldgen", "tags", "structure", "damage_type", "dimension", "dimension_type")) {
+			for (var e : rm.listResources(folder, id -> id.getPath().endsWith(".json")).entrySet()) {
+				if (!e.getKey().getNamespace().startsWith(ProjectHeroMod.MOD_ID)) {
+					continue;
+				}
+				seen++;
+				try (java.io.InputStream in = e.getValue().open()) {
+					if (new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("projecthero:preview_enabled")) {
+						conditioned.add(e.getKey().toString());
+					}
+				} catch (java.io.IOException x) {
+					conditioned.add(e.getKey() + " (unreadable: " + x + ")");
+				}
+			}
+		}
+		helper.assertTrue(seen > 100, "read the mod's data files: " + seen);
+		helper.assertTrue(conditioned.isEmpty(), "files that only load for testers: " + conditioned);
 		helper.succeed();
 	}
 

@@ -556,71 +556,79 @@ public final class IronManUiLayout {
 	}
 
 	// ------------------------------------------------------------------ Stark Workbench (320 x 236, panel-relative)
-	// v0.16.7 (user): the Stark Fabricator rebuilt as the Stark Workbench. Panel 320 x 236 (fits a 320 x 240 screen):
-	//   y 0..18     title + era tabs
-	//   y 22..146   suit list (left) | hologram preview + piece toggles (middle) | stats / progress, shopping list, Fabricate + Fill (right)
-	//   y 150..236  player inventory (left) | 7x3 material tray (or the shelf of made parts), blueprint, 4 outputs (right)
+	// v0.18.11 (user: "use the assembly line layout please"). Panel 320 x 236 (fits a 320 x 240 screen):
+	//   y 2..15     title | View more | suit picker (arrows; its name opens the list of suits with the era tabs and the stats)
+	//   y 17..56    the assembly line: what is going on, the parts in the order they are made, the armour, the job's bar
+	//   y 58..143   the four pieces + Whole suit | the turning suit | raw materials in two columns, Fill + the main button
+	//   y 145..232  tray (or the left-over parts), blueprint, 4 outputs | the player's inventory
 
 	public static final int FAB_W = 320;
 	public static final int FAB_H = 236;
-	/** Era tabs (top right). */
-	public static final int FAB_ERA_X = 128;
-	public static final int FAB_ERA_Y = 3;
-	public static final int FAB_ERA_W = 45;
-	public static final int FAB_ERA_H = 13;
-	public static final int FAB_ERA_GAP = 2;
-	/** Suit list. */
-	public static final int FAB_LIST_X = 6;
-	public static final int FAB_LIST_Y = 22;
-	public static final int FAB_LIST_W = 78;
-	public static final int FAB_LIST_H = 124;
-	public static final int FAB_LIST_ROW_Y = FAB_LIST_Y + 13;
-	public static final int FAB_LIST_ROW_H = 21;
-	/** Hologram preview + the four piece toggles under it. */
-	public static final int FAB_HOLO_X = 88;
-	public static final int FAB_HOLO_Y = 22;
-	public static final int FAB_HOLO_W = 102;
-	public static final int FAB_HOLO_H = 78; // v0.18.11: was 92, the "Whole suit" button sits under the piece toggles
-	public static final int FAB_TAB_X = 88;
-	public static final int FAB_TAB_Y = 103;
-	public static final int FAB_TAB_W = 24;
-	public static final int FAB_TAB_H = 29;
-	public static final int FAB_TAB_GAP = 2;
-	public static final int FAB_WHOLE_Y = 135;
-	public static final int FAB_WHOLE_H = 12;
-	/** Right column: stats, recipe slots, Build. */
-	public static final int FAB_RIGHT_X = 194;
-	public static final int FAB_RIGHT_W = 120;
-	public static final int FAB_STATS_Y = 22;
-	public static final int FAB_STAT_ROW_H = 11;
-	public static final int FAB_STAT_LABEL_W = 48;
-	public static final int FAB_BOX_X = FAB_RIGHT_X;
-	public static final int FAB_BOX_Y = 67;
-	public static final int FAB_BOX_W = FAB_RIGHT_W;
-	public static final int FAB_BOX_H = 66;
-	public static final int FAB_MORE_W = 40;
-	/** v0.18.11: the shopping list -- four rows in view, the rest scrolls. */
-	public static final int FAB_NEED_TOP = FAB_BOX_Y + 13;
+	/** Small print. */
+	public static final float FAB_SMALL = 0.75f;
+	/** The least a button's words are scaled down to before they are cut. */
+	public static final float FAB_LEAST = 0.6f;
+
+	/** Room for the title. */
+	public static final int FAB_TITLE_W = 90;
+	public static final int FAB_PICK_X = 146;
+	public static final int FAB_PICK_W = 170;
+	public static final int FAB_PICK_ARROW = 14;
+
+	/** The assembly line. */
+	public static final int FAB_LINE_Y = 17;
+	public static final int FAB_LINE_H = 39;
+	public static final int FAB_CHIP_Y = 28;
+	public static final int FAB_CHIP = 19;
+	public static final int FAB_CHIP_STEP = 22;
+	/** The part of the line that scrolls (twelve parts in view) and the armour at its end. */
+	public static final int FAB_LINE_X = 15;
+	public static final int FAB_LINE_W = 12 * FAB_CHIP_STEP;
+	public static final int FAB_LINE_BAR_Y = 49;
+
+	/** The piece buttons, 5 = Whole suit. */
+	public static final int FAB_MID_Y = 58;
+	public static final int FAB_MID_H = 85;
+	public static final int FAB_PIECE_X = 5;
+	public static final int FAB_PIECE_W = 62;
+	/** The turning suit. */
+	public static final int FAB_HOLO_X = 69;
+	public static final int FAB_HOLO_W = 83;
+	/** The raw materials: two columns of five in view, the rest scrolls. */
+	public static final int FAB_BOX_X = 154;
+	public static final int FAB_BOX_W = 161;
+	public static final int FAB_NEED_TOP = FAB_MID_Y + 2;
 	public static final int FAB_NEED_ROW_H = 13;
-	public static final int FAB_NEED_ROWS = 4;
+	public static final int FAB_NEED_ROWS = 5;
+	public static final int FAB_NEED_W = 76;
 	/** The strip of a row its have / need numbers get, at {@link #FAB_SMALL} scale. */
 	public static final int FAB_NEED_COUNT_W = 34;
-	public static final float FAB_SMALL = 0.75f;
-	public static final int FAB_BUILD_Y = 135;
-	public static final int FAB_BUILD_W = 72; // v0.17.2: FABRICATE / CANCEL (was Build)
-	public static final int FAB_FILL_W = 45; // v0.18.11: FILL
-	public static final int FAB_BUILD_H = 12;
-	/** Bottom-right machine area: the two page tabs (materials / made parts) over the 7 x 3 tray. */
-	public static final int FAB_MACHINE_X = 185;
-	public static final int FAB_PAGE_Y = 151;
+	public static final int FAB_BUTTON_Y = FAB_NEED_TOP + FAB_NEED_ROWS * FAB_NEED_ROW_H + 1;
+	public static final int FAB_BUTTON_H = 15;
+
+	/** The machine's slots (bottom left) under the two page tabs (tray / left-over parts). */
+	public static final int FAB_MACHINE_X = 7;
+	public static final int FAB_PAGE_Y = 145;
 	public static final int FAB_PAGE_H = 10;
-	public static final int FAB_TRAY_Y = 163;
+	public static final int FAB_TRAY_Y = 157;
 	public static final int FAB_TRAY_COLS = 7;
-	public static final int FAB_OUT_Y = 218;
-	public static final int FAB_OUT_X = 240;
+	public static final int FAB_OUT_Y = 215;
+	public static final int FAB_OUT_X = 61;
 	/** Player inventory rows / hotbar. */
-	public static final int FAB_INV_Y = 154;
-	public static final int FAB_HOTBAR_Y = 212;
+	public static final int FAB_INV_X = 151;
+	public static final int FAB_INV_Y = 157;
+	public static final int FAB_HOTBAR_Y = 215;
+
+	/** The open suit picker, over the middle of the panel. */
+	public static final int FAB_MENU_X = 100;
+	public static final int FAB_MENU_Y = 16;
+	public static final int FAB_MENU_W = 216;
+	public static final int FAB_MENU_H = 128;
+	public static final int FAB_MENU_ROWS = 7;
+	public static final int FAB_MENU_ROW_H = 15;
+	public static final int FAB_MENU_LIST_W = 112;
+	public static final int FAB_STAT_LABEL_W = 48;
+
 	/**
 	 * Every slot the Workbench menu places (item top-left), in menu order: tray 1-9, blueprint, output 1, tray 10-21, outputs
 	 * 2-4, and the shelf's 21 in the same place as the tray (one of the two shows at a time).
@@ -638,47 +646,81 @@ public final class IronManUiLayout {
 		return out;
 	}
 
-	/** v0.18.11: "Whole suit", under the four piece toggles. */
-	public static Rect fabWhole() {
-		return new Rect(FAB_TAB_X, FAB_WHOLE_Y, FAB_HOLO_W, FAB_WHOLE_H);
+	/** The whole suit picker, and its two arrows ({@code dir} -1 / 1). */
+	public static Rect fabPick() {
+		return new Rect(FAB_PICK_X, 2, FAB_PICK_W, 14);
 	}
 
-	/** v0.18.11: Fill, right of Fabricate. */
-	public static Rect fabFill() {
-		return new Rect(FAB_RIGHT_X + FAB_RIGHT_W - FAB_FILL_W, FAB_BUILD_Y, FAB_FILL_W, FAB_BUILD_H);
-	}
-
-	/** v0.18.11: page tab 0 = materials, 1 = made parts. */
-	public static Rect fabPage(int i) {
-		return new Rect(FAB_MACHINE_X - 1 + i * 64, FAB_PAGE_Y, 62, FAB_PAGE_H);
-	}
-
-	/** v0.18.11: visible shopping list row {@code i}. */
-	public static Rect fabNeedRow(int i) {
-		return new Rect(FAB_BOX_X + 2, FAB_NEED_TOP + i * FAB_NEED_ROW_H, FAB_BOX_W - 8, FAB_NEED_ROW_H - 1);
-	}
-
-	/** Piece toggle {@code i} (0 = helmet .. 3 = boots) under the hologram. */
-	public static Rect fabTab(int i) {
-		return new Rect(FAB_TAB_X + i * (FAB_TAB_W + FAB_TAB_GAP), FAB_TAB_Y, FAB_TAB_W, FAB_TAB_H);
-	}
-
-	/** Era tab {@code i} (0 = Era I .. 3 = Era IV). */
-	public static Rect fabEraTab(int i) {
-		return new Rect(FAB_ERA_X + i * (FAB_ERA_W + FAB_ERA_GAP), FAB_ERA_Y, FAB_ERA_W, FAB_ERA_H);
-	}
-
-	/** Suit list row {@code i}. */
-	public static Rect fabListRow(int i) {
-		return new Rect(FAB_LIST_X + 2, FAB_LIST_ROW_Y + i * FAB_LIST_ROW_H, FAB_LIST_W - 4, FAB_LIST_ROW_H - 1);
-	}
-
-	public static Rect fabBuild() {
-		return new Rect(FAB_RIGHT_X, FAB_BUILD_Y, FAB_BUILD_W, FAB_BUILD_H);
+	public static Rect fabPickArrow(int dir) {
+		return new Rect(dir < 0 ? FAB_PICK_X : FAB_PICK_X + FAB_PICK_W - FAB_PICK_ARROW, 2, FAB_PICK_ARROW, 14);
 	}
 
 	public static Rect fabMore() {
-		return new Rect(FAB_BOX_X + FAB_BOX_W - FAB_MORE_W, FAB_BOX_Y, FAB_MORE_W, 11);
+		return new Rect(100, 3, 43, 12);
+	}
+
+	public static Rect fabMenu() {
+		return new Rect(FAB_MENU_X, FAB_MENU_Y, FAB_MENU_W, FAB_MENU_H);
+	}
+
+	/** Era tab {@code i} (0 = Era I .. 3 = Era IV) of the open picker. */
+	public static Rect fabEraTab(int i) {
+		return new Rect(FAB_MENU_X + 4 + i * 52, FAB_MENU_Y + 3, 50, 13);
+	}
+
+	/** Suit {@code i} in view in the open picker. */
+	public static Rect fabListRow(int i) {
+		return new Rect(FAB_MENU_X + 4, FAB_MENU_Y + 19 + i * FAB_MENU_ROW_H, FAB_MENU_LIST_W, FAB_MENU_ROW_H - 1);
+	}
+
+	public static Rect fabLine() {
+		return new Rect(5, FAB_LINE_Y, FAB_W - 10, FAB_LINE_H);
+	}
+
+	/** Chip {@code i} in view on the line. */
+	public static Rect fabChip(int i) {
+		return new Rect(FAB_LINE_X + i * FAB_CHIP_STEP, FAB_CHIP_Y, FAB_CHIP, FAB_CHIP);
+	}
+
+	/** The armour at the end of the line. */
+	public static Rect fabGoal() {
+		return new Rect(291, FAB_CHIP_Y - 1, 21, 21);
+	}
+
+	/** Piece button {@code i}: 0 = helmet .. 3 = boots, 4 = the whole suit. */
+	public static Rect fabTab(int i) {
+		return new Rect(FAB_PIECE_X, FAB_MID_Y + i * 17, FAB_PIECE_W, i == 4 ? 17 : 16);
+	}
+
+	public static Rect fabWhole() {
+		return fabTab(4);
+	}
+
+	public static Rect fabHolo() {
+		return new Rect(FAB_HOLO_X, FAB_MID_Y, FAB_HOLO_W, FAB_MID_H);
+	}
+
+	public static Rect fabBox() {
+		return new Rect(FAB_BOX_X, FAB_MID_Y, FAB_BOX_W, FAB_MID_H);
+	}
+
+	/** Visible material cell {@code i}, left to right, then down. */
+	public static Rect fabNeedRow(int i) {
+		return new Rect(FAB_BOX_X + 2 + i % 2 * (FAB_NEED_W + 1), FAB_NEED_TOP + i / 2 * FAB_NEED_ROW_H, FAB_NEED_W, FAB_NEED_ROW_H - 1);
+	}
+
+	public static Rect fabFill() {
+		return new Rect(FAB_BOX_X + 2, FAB_BUTTON_Y, 38, FAB_BUTTON_H);
+	}
+
+	/** The main button. */
+	public static Rect fabBuild() {
+		return new Rect(FAB_BOX_X + 42, FAB_BUTTON_Y, FAB_BOX_W - 44, FAB_BUTTON_H);
+	}
+
+	/** Page tab 0 = the tray, 1 = left-over parts. */
+	public static Rect fabPage(int i) {
+		return i == 0 ? new Rect(FAB_MACHINE_X - 1, FAB_PAGE_Y, 32, FAB_PAGE_H) : new Rect(FAB_MACHINE_X + 33, FAB_PAGE_Y, 92, FAB_PAGE_H);
 	}
 
 	// ------------------------------------------------------------------ Suit Platform (176 x 202, panel-relative)

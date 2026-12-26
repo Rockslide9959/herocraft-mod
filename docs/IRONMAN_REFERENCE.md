@@ -5274,14 +5274,21 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   the nearer of front and back, the other if that one has a wall or a drop, and only then `turnToRoom`. Synced as `back()`. The back opens
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
-  Out is always the front, and a called suit, a rescue, a mid-air catch and a lent suit always open at the front.
-* **C call / Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
+  Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
+* **Called with H** (user: "if the suit is in front of you it opens up in the bsck and equips that way but if its behind you it opens up in
+  front and equips that way"; `entity/SentryCallSide`): in front of its owner it comes down 1.3 blocks ahead with its back to them, the back
+  opens and they walk forward in; behind them, 1.3 blocks back, the front opens and they step back in. Both ways it faces the way they looked.
+  The side is where the suit really is as it flies in, against their look; from the side the nearer one, the back when exactly level. Inside
+  5 blocks side and facing are settled (looking round changes nothing), it turns round and opens, and it only touches down once turned. No level
+  ground on that side: the other one. Not for the Hulkbusters, nor for parts flown with Micro-Repeaters.
+  A cloaked Mk XII uncloaks as it opens (`setOpen`), so its owner never shows through its plates.
+* **Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
 * **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
 * **Hand-over:** `IronManSuitUpManager.wearClosed` -- the pieces are simply worn from then on (no sparks, clamps or second faceplate).
 * **First person:** the suit is drawn unculled round the lens (`FirstPersonBody.companion` says no to it), dark inside until its HUD is on.
   `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
 
-**Tests:** `IronManFrontEntryGameTests`, `IronManBackEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
+**Tests:** `IronManFrontEntryGameTests` (calls too), `IronManBackEntryGameTests`. Call films: `docs/screenshots/v0.18.11/call_side/`, harness `scratchpad/v01811/callside/`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
 
 ### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
 
@@ -5340,6 +5347,7 @@ whole suit, to somebody or to a place (a `Marker` that is in no world), on the c
 ticks it and drops it as soon as something else moves the suit. It is used for: over to a friend or a dog, back home, Follow and Legion Command when
 the owner is more than 48 blocks off or something is in the way (no teleport any more), Defense's rescue, the way back to its post, the way to and from
 an Airstrike's line, and home to a Suit Platform.
+- **No open way:** as a called suit it opens a door or breaks a few soft blocks, with its owner's rights (`SuitFlight.by`), whoever it goes to.
 - **No way in:** it waits as near as it can get. Synced `waitingOutside()`: the panel says "Waits: no way in" and the little suit at the screen's left
   edge is amber. To a friend or dog it waits until there is a way or it is called off (H onto you, Shift + H home). To a place it gives up after 10 s
   and stands guard where it is, with a line in the action bar.
@@ -5350,19 +5358,34 @@ an Airstrike's line, and home to a Suit Platform.
 - **Not covered:** the Hulkbuster (too big for the flight's body; its follow still teleports past 48 blocks) and the drop of the Hulkbuster V2.
 - The flight reckons a suit 7 cm shorter than it is, so its feet can be in the floor: `outOfTheFloor` lifts it, or gravity would take it through.
 
-### Sending a suit to a friend or to your dog (v0.18.11)
+### Sending a suit to a friend or to your pet (v0.18.11)
 
-`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
-one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
-time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
+`SentrySend` (who and which suit) + `SentryLend` + `IronManSentryEntity.PHASE_LEND`. **Shift + hold H** (0.8 s, `IronManHKey.SEND_TICKS`), or sneak +
+right-click them with an empty main hand (user: "you can send them a suit as long as they are within 100 blocks of you and it calls the closest suit
+in sentry mode to you, you shift and hold H"):
+- **Who:** a squad mate or your own pet within 100 blocks of you. Nearest the crosshair (7 degrees on top of their own size, through walls); out of a
+  suit and pointing at nobody, the animal you ride, else the closest one. The server picks every tick of the hold and syncs it to the sender alone
+  (`IRON_MAN_SEND_TO`); `SendSuitMarker` draws brackets, a filling ring, the name and the distance on them, at the screen's edge when out of view.
+  Letting go early calls it off.
+- **Which suit, wearing none:** the one in Sentry Mode closest to you (idle, whole, charged; not a Hulkbuster), however far off in the same
+  dimension. One in land that isn't loaded is loaded first (`Pending`, 8 s), and the next closest goes if it turns out unfit. Sending costs no energy.
+- **Wearing one** (user: "yes, make it fly straight to them please"): that one, only to somebody at the crosshair; else the hold takes the suit off as
+  always. Whole: its back opens, it slides off you forwards, shuts and flies (`LEND_SHED`); with Micro-Repeaters it leaves you part by part. Only a
+  suit that can stand in Sentry Mode, on the ground or in water; otherwise a line says why and it stays on. It never stood anywhere, so
+  `fromWorn` puts it next to you when it is sent home.
+There is no time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
 you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
   catch a fall goes first). `recall` -> `standReady` -> `EraThreeCall.bring`, or `partsToOwner` with Micro-Repeaters. Too little charge or shut in
   (`EraThreeCall.refuses`): a line says so and it stays on them. Hold H lists it with the others.
 - **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
-  true, Shift + hold H opens the power selector out of a suit (in one it still takes it off), and a stacked Symbiote waits for the key.
+  true, a second quick tap of Shift + H opens the power selector out of a suit, and a stacked Symbiote waits for the key.
 - The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
+- CALL ARMOUR shows only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
+  `IRON_MAN_H_CALLS`), with or without Micro-Repeaters: not for a carried suit, one too low on charge or one already on its way.
+- The squad locator bar keeps out of the suit HUD: under the heading strip and boss bars, right of the suit block, shorter or moved aside on a
+  narrow screen (`SquadLocatorBarHud.place`, which reads `IronManHud.topEdge`). The sentry panel starts under the effect icons and that bar.
 
 What Micro-Repeaters change is
 under **In pieces** below. A real right-click reaches `UseEntityCallback` twice; only the second counts.
@@ -5383,15 +5406,40 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
 
 **A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
-last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Off again at twice the speed. Client: `WolfArmorLayer` (boxes in
+last, 84 ticks). Never the wolf's shake (event 8): that is the wet one, drops and all. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
-standing suit, `WolfArmorClient` for the emitters and their bolts. Another kind of pet needs a layer of its own and a line in `SentryPet.kind`.
+standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
+- Off again it **climbs off by itself** (user: "build arm off of the dog and then pick itself off of the dog ... the suit pieces come off the dog and
+  build back into the suit seamlessly"): `STEP_PET_RISE`, clock in `PetClimb` (47 ticks; tap H without Micro-Repeaters `STEP_PET_RISE_QUICK`, 24).
+  An arm builds out of the side plates, its hand slams down (14.5), it pushes the chest up off the dog's back, the other plates run into it (back
+  and chest, second arm, helmet, legs), it stands 0.85 beside the dog, eyes last. `SentryPet.climbSpot` picks the side: room for the suit and
+  for the hand, level ground first, then the dog's right. No room on either side, or a broken suit: plate by plate, as before.
+  Dogs only (its pieces are the dog's plates); every other pet still gives the suit back plate by plate, or in parts with Micro-Repeaters.
+  `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
+  nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
+  Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
+  difference), `DogClimbRig.Outfit` its plates by part and index. Only the dog is on (`PetClimbs.ready`); another animal needs its layer to call
+  `DogClimbClient.onPet` while `climbing(suit)`, then a look at it in game, then its name in `ready`.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
   who hit the owner, who hit the dog, what the owner is fighting, the nearest `HeroTargets.isHostile`; in sight; never villagers or anybody's tamed
   animal. The hit is the owner's (credit and boss threat).
 - Dog dead, in another dimension or not found for 10 s: the suit has everything and flies home. Owner away: the dog keeps it, but it doesn't shoot.
+
+**Every other pet** (user: "make it so that the iron man armour can be put on all pets not just dogs, that includes horses, cats, parrots and all other
+pets"). `PetBody` says which animals, whose they are (`mine`) and how big they are where it matters (emitters, where the parts fly to, how far off the
+suit stands). Everything the dog does, they do, through the same `SentryPet`.
+- In: wolf, cat, parrot, horse, donkey, mule, llama, trader llama (tamed); fox (trusts you); ocelot (trusts, and you fed it last); allay (carries for
+  you); camel, skeleton and zombie horse (you rode it last); axolotl (you fed it last). The last two rules are the `PET_KEEPER` attachment, which stays
+  as it is while the animal is in a suit. Out: babies, wild animals and fish, pigs and striders (nobody's), golems, villagers, and everything of the
+  mod's own (only the exact vanilla types count): summons, illusions, quest animals, Zords, vehicles.
+- Plates: `node scratchpad/v01811/make_pet_armor.js` writes `PetArmorPlates` and `textures/entity/ironman_pets/<body>/<suit>.png` from the table per
+  body in `petarmor/tables.js`; `petarmor/preview.js` draws them on the vanilla model without the game. Same 22 parts and clock as the dog's.
+  `PetArmorRig` finds the animal's own bones, `PetArmorLayer` draws on them, so any pose carries the plates. The rows for saddles, a llama's carpet and
+  the camel's hump leave them in sight.
+- A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
+  doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
 
 **In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
 suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
@@ -5404,10 +5452,10 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   gap before the whole suit is drawn.
 - Called back: in the air they are set down first. An Era III suit called with H goes straight onto its owner (`callSentry(owner, suit, wearer)`, an
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
-- A dog: `PetPlates.from` says which plates fold out of which part.
+- A dog: `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
-**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`. **Pictures and films:**
-`docs/screenshots/v0.18.11/iron_man_sentry_age/dog/` and `.../lend/`.
+**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`. **Pictures and films:**
+`docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)
 
@@ -5533,8 +5581,9 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |
-| No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | (Sneak + H = power selector) |
+| No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
 | No suit on, nothing to call | power selector | power selector | power selector |
+| In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters) |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
 
 **Who gets H when several things want it** (first match wins):
@@ -5547,7 +5596,7 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 6. Everything else as before (other heroes, the mutation's Utility 1, the power selector).
 
 With a dormant Symbiote stacked on Tony Stark the Symbiote is on **Sneak + tap H** whenever plain H is Iron Man's: in a suit Sneak + hold H still
-takes it off, with no suit on Sneak + hold H opens the power selector.
+takes it off or sends it, with no suit on Sneak + hold H sends one and a second quick Sneak + tap opens the power selector.
 
 * **Server** `ability/IronManHKey` (every rule): the client sends edges only (`IronManActionPayload.H_DOWN / H_DOWN_SNEAK / H_UP / H_CANCEL`).
   A release before `HOLD_TICKS` is the tap; a release between that and a longer hold does nothing. Log-out and death end a hold. It drives
@@ -5644,7 +5693,17 @@ be crafted by hand; every part recipe still works by hand.
 * **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
 * **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
 * **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
-* **Client**: `StarkWorkbenchScreen` (shopping list, progress), `StarkWorkbenchRenderer` (each part grows over the lens, circles the desk, goes into the
+* **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and
+  the suit picker on top (arrows and wheel step through every suit; its name opens the list with the era tabs, stat bars and what unlocks a suit);
+  the assembly line (`FabricationPlan.line`: the parts in the order the machine makes them, the pieces between them for a whole suit, the last piece
+  as the goal; follows the running part, scrolls by wheel or the arrows at its ends); piece buttons (no job: a check = built before; during a job of this suit: a turning ring on the piece in work, orange and still while it waits, a check only on pieces this job finished, nothing on the rest); the whole suit in 3D (the
+  chosen piece lit, unbuilt ones as blueprints, the one in work filling in: its parts are the first half, putting it together the second); the
+  materials in two columns, missing first; Fill and the main button, which names what is missing; tray / Left over tabs, blueprint, four outputs,
+  inventory. While a job runs the line always shows the job, whatever is being browsed. Short material names are `stark_workbench.short.<item>`, where
+  to get one `stark_workbench.get.<item>` (a new raw material needs a `get` line, a test checks it).
+* **JEI** (`StarkWorkbenchJei`): "+" on a raw-material page shows that piece and presses Fill; the armour at the end of the line opens those pages;
+  R / U work on every icon of the line and the list.
+* **Client**: `StarkWorkbenchScreen`, `StarkWorkbenchRenderer` (each part grows over the lens, circles the desk, goes into the
   piece), JEI category `StarkRawCategory`.
 
 **Raw materials for a whole suit** (from the plan; all four pieces, leftovers shared):

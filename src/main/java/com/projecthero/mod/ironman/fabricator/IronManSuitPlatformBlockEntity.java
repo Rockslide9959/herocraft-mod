@@ -409,9 +409,9 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	// its Uplink -- a reusable key. Putting that Uplink back into a platform brings the suit home onto the rack (repaired
 	// here as usual) and uses the Uplink up. A lost Uplink is re-cut here too ("Re-link", IronManSuitPlatformMenu).
 
-	/** v0.16.7 (user): is the whole Hulkbuster racked here (the Uplink tab is offered)? */
+	/** v0.16.7 (user): is a whole Hulkbuster racked here, the first or (v0.18.11) the V2 (the Uplink tab is offered)? */
 	public boolean holdsHulkbuster() {
-		return com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(storedSuitId()) && isFull();
+		return com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(storedSuitId()) && isFull();
 	}
 
 	/**
@@ -442,11 +442,10 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 * down: fold or recall it first), the key is dead, or the rack can't take the Hulkbuster.
 	 */
 	public boolean storeUplink(Player player, ItemStack uplink) {
-		if (!uplink.is(com.projecthero.mod.ironman.item.IronManItems.HULKBUSTER_UPLINK) || locked()
-				|| !matchesStoredSuit(com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID)) {
+		String sid = com.projecthero.mod.ironman.item.HulkbusterUplinkItem.suitOf(uplink);
+		if (sid == null || locked() || !matchesStoredSuit(sid)) {
 			return false;
 		}
-		String sid = com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID;
 		java.util.List<ItemStack> contents = new java.util.ArrayList<>();
 		float integrity;
 		com.projecthero.mod.ironman.crate.HulkbusterOrbit orbit = null;

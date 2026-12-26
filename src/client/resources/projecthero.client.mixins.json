@@ -4,6 +4,8 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"WolfModelAccessor",
+		"AgeableListModelAccessor",
+		"LlamaModelAccessor",
 		"CinematicCameraMixin",
 		"GhostRiderStareCameraMixin",
 		"GhostRiderVictimMixin",

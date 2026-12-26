@@ -43,8 +43,8 @@ import net.minecraft.world.level.material.PushReaction;
 
 /**
  * v0.18.11 Ant-Man's blocks and items: the Red Shrink and Blue Grow Mushrooms, the Anthill, the Pym Workbench, Red and Blue Pym
- * Particles, Hank Pym's and Scott Lang's suits (four pieces each since round 10, and their miniatures) and a spawn egg per ant. All held back by
- * {@code ReleaseGate.ANT_MAN} (creative tab, JEI, recipes, worldgen).
+ * Particles, Hank Pym's and Scott Lang's suits (four pieces each since round 10, and their miniatures) and a spawn egg per ant. Shipped to
+ * everyone (creative tab, JEI, recipes, worldgen) since 2026-12-25.
  */
 public final class AntManItems {
 	public static Block RED_MUSHROOM_BLOCK;

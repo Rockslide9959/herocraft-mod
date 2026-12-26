@@ -408,7 +408,7 @@ public final class DoctorFateHelmet {
 		boolean moved = false;
 		for (EquipmentSlot slot : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
 			ItemStack worn = p.getItemBySlot(slot);
-			if (worn.isEmpty()) {
+			if (worn.isEmpty() || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			p.setItemSlot(slot, ItemStack.EMPTY);
