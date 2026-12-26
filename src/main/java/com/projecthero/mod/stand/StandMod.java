@@ -65,11 +65,11 @@ public final class StandMod {
 			TimeStop.tick(server);
 			StarPlatinum.tickThrown(server);
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(StandMod::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(StandMod::allowDamage);
 		TuskFinale.initialize(); // v0.18.3 Infinite Rotation: its status effect, the victim kept alive, the caster unhurt
 
 		// empty-hand Stand punches; nothing for a player frozen in stopped time
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
 				return InteractionResult.PASS;
 			}
@@ -78,13 +78,13 @@ public final class StandMod {
 			}
 			return StarPlatinum.onAttack(sp, entity);
 		});
-		UseItemCallback.EVENT.register((player, level, hand) -> !level.isClientSide() && TimeStop.actionsLocked(player)
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> !level.isClientSide() && TimeStop.actionsLocked(player)
 				? InteractionResultHolder.fail(player.getItemInHand(hand))
 				: InteractionResultHolder.pass(player.getItemInHand(hand)));
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> !level.isClientSide() && TimeStop.actionsLocked(player)
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> !level.isClientSide() && TimeStop.actionsLocked(player)
 				? InteractionResult.FAIL : InteractionResult.PASS);
 		// inside the stop the caster can't open chests or use blocks either: it is for fighting and moving
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> !level.isClientSide() && (TimeStop.actionsLocked(player) || TimeStop.isCaster(player))
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> !level.isClientSide() && (TimeStop.actionsLocked(player) || TimeStop.isCaster(player))
 				? InteractionResult.FAIL : InteractionResult.PASS);
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> level.isClientSide() || TuskFinale.digging()
 				|| !(TimeStop.actionsLocked(player) || TimeStop.isCaster(player)));

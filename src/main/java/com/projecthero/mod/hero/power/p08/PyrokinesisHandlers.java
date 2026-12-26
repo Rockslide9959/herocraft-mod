@@ -511,7 +511,7 @@ public final class PyrokinesisHandlers {
 	}
 
 	public static void register() {
-		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register(PyrokinesisHandlers::searInHand);
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register(PyrokinesisHandlers::searInHand);
 		PyroEntities.initialize();
 
 		// R -- Fireball / Flamethrower (Shift, held). Also runs the power-wide upkeep.
@@ -727,7 +727,7 @@ public final class PyrokinesisHandlers {
 		});
 
 		// punches set things alight
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (player instanceof ServerPlayer sp && owns(sp) && entity instanceof LivingEntity le && !player.isSpectator()) {
 				ignite(le, 4 * 20);
 				if (level instanceof ServerLevel sl) {
@@ -737,7 +737,7 @@ public final class PyrokinesisHandlers {
 			return InteractionResult.PASS;
 		});
 		// Flame Body: whoever hits you in melee catches fire
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (entity instanceof ServerPlayer sp && flameBodyActive(sp) && meleeAttacker(sp, source) instanceof LivingEntity attacker) {
 				ignite(attacker, IGNITE_TICKS);
 			}

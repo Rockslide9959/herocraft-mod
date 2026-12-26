@@ -93,8 +93,8 @@ public final class ChloroSurvival {
 	}
 
 	static void register() {
-		UseBlockCallback.EVENT.register(ChloroSurvival::useBlock);
-		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register(ChloroSurvival::useBlock);
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, world, hand, entity, hit) -> {
 			if (world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp) || !owns(sp)
 					|| !sp.getMainHandItem().isEmpty() || !sp.isShiftKeyDown() || !(entity instanceof Animal animal)) {
 				return InteractionResult.PASS;
@@ -113,7 +113,7 @@ public final class ChloroSurvival {
 			SENSE_TARGETS.remove(id);
 			LAST_FRUIT.remove(id);
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0) {
 				ChloroMoves.onDamaged(entity, source);
 			}

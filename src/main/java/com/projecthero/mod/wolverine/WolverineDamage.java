@@ -27,9 +27,9 @@ public final class WolverineDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(WolverineDamage::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(WolverineDamage::onAllowDamage);
 		// Started by damage as well as the tick, so a single big hit cannot slip past the 5-tick scan.
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseAmount, dealtAmount, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseAmount, dealtAmount, blocked) -> {
 			if (Wolverine.deployingClaws()) {
 				return; // v0.12.20: deploying the claws is not a fight -- no Rage, no combat timer
 			}
@@ -51,7 +51,7 @@ public final class WolverineDamage {
 				Wolverine.addRage(attacker, WolverineConfig.RAGE_PER_HIT);
 			}
 		});
-		ServerLivingEntityEvents.ALLOW_DEATH.register(WolverineDamage::allowDeath);
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(WolverineDamage::allowDeath);
 	}
 
 	/**

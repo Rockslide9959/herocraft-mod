@@ -115,6 +115,8 @@ public final class IronManDamage {
 					return false;
 				}
 				scaled = through;
+			} else if (com.projecthero.mod.ironman.entity.PetGuard.spares(entity, source)) {
+				return false; // its suit has just been broken off it
 			}
 		}
 		if (!(entity instanceof ServerPlayer player) || !TonyStark.hasPower(player)) {

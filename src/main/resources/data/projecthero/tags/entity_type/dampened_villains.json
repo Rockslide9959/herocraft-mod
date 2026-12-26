@@ -1,0 +1,205 @@
+{
+	"replace": false,
+	"values": [
+		{
+			"id": "projecthero:syndicate_thug",
+			"required": false
+		},
+		{
+			"id": "projecthero:syndicate_gunman",
+			"required": false
+		},
+		{
+			"id": "projecthero:syndicate_enforcer",
+			"required": false
+		},
+		{
+			"id": "projecthero:kingpins_enforcer",
+			"required": false
+		},
+		{
+			"id": "projecthero:escaped_convict",
+			"required": false
+		},
+		{
+			"id": "projecthero:riot_gunner",
+			"required": false
+		},
+		{
+			"id": "projecthero:riot_warden",
+			"required": false
+		},
+		{
+			"id": "projecthero:rogue_guard",
+			"required": false
+		},
+		{
+			"id": "projecthero:vault_inmate",
+			"required": false
+		},
+		{
+			"id": "projecthero:salvage_gunner",
+			"required": false
+		},
+		{
+			"id": "projecthero:salvage_merc",
+			"required": false
+		},
+		{
+			"id": "projecthero:sky_gunner",
+			"required": false
+		},
+		{
+			"id": "projecthero:sky_trooper",
+			"required": false
+		},
+		{
+			"id": "projecthero:sky_prisoner",
+			"required": false
+		},
+		{
+			"id": "projecthero:cult_acolyte",
+			"required": false
+		},
+		{
+			"id": "projecthero:tide_cultist",
+			"required": false
+		},
+		{
+			"id": "projecthero:drowned_cultist",
+			"required": false
+		},
+		{
+			"id": "projecthero:crimson_thrall",
+			"required": false
+		},
+		{
+			"id": "projecthero:ghost_pirate",
+			"required": false
+		},
+		{
+			"id": "projecthero:drowned_sailor",
+			"required": false
+		},
+		{
+			"id": "projecthero:rig_mutant",
+			"required": false
+		},
+		{
+			"id": "projecthero:rig_diver",
+			"required": false
+		},
+		{
+			"id": "projecthero:site_agent",
+			"required": false
+		},
+		{
+			"id": "projecthero:site_soldier",
+			"required": false
+		},
+		{
+			"id": "projecthero:site_cultist",
+			"required": false
+		},
+		{
+			"id": "projecthero:kree_soldier",
+			"required": false
+		},
+		{
+			"id": "projecthero:parademon",
+			"required": false
+		},
+		{
+			"id": "projecthero:viltrumite",
+			"required": false
+		},
+		{
+			"id": "projecthero:viltrumite_scout",
+			"required": false
+		},
+		{
+			"id": "projecthero:sentinel",
+			"required": false
+		},
+		{
+			"id": "projecthero:sentinel_drone",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_drone",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_grunt",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_sentry",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_sniper",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_lancer",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_hijacker",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_enforcer",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_heavy",
+			"required": false
+		},
+		{
+			"id": "projecthero:ultron_sentinel_drone",
+			"required": false
+		},
+		{
+			"id": "projecthero:hell_demon",
+			"required": false
+		},
+		{
+			"id": "projecthero:damned_soul",
+			"required": false
+		},
+		{
+			"id": "projecthero:prisoner_brute",
+			"required": false
+		},
+		{
+			"id": "projecthero:prisoner_archer",
+			"required": false
+		},
+		{
+			"id": "projecthero:prisoner_healer",
+			"required": false
+		},
+		{
+			"id": "projecthero:prisoner_blade",
+			"required": false
+		},
+		{
+			"id": "projecthero:space_pirate",
+			"required": false
+		},
+		{
+			"id": "projecthero:atlantean_soldier",
+			"required": false
+		},
+		{
+			"id": "projecthero:necromancer",
+			"required": false
+		},
+		{
+			"id": "projecthero:empowered_zombie",
+			"required": false
+		}
+	]
+}

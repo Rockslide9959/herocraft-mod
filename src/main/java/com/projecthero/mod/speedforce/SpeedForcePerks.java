@@ -56,7 +56,7 @@ public final class SpeedForcePerks {
 	}
 
 	public static void initialize() {
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (!level.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity target) {
 				onMelee(sp, target);
 			}

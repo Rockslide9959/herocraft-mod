@@ -35,7 +35,7 @@ public final class SilverSurferDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SilverSurferDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SilverSurferDamage::allowDamage);
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {

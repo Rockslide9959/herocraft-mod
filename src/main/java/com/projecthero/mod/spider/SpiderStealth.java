@@ -68,14 +68,14 @@ public final class SpiderStealth {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (!REENTRANT.get() && source.getEntity() instanceof ServerPlayer p && p != entity && SpiderMan.hasPower(p)
 					&& entity instanceof Mob mob && unaware(mob, p) && ambushReady(p)) {
 				PENDING_AMBUSH.put(entity.getId(), p.getId());
 			}
 			return true;
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (source.getEntity() instanceof ServerPlayer p && SpiderMan.hasPower(p) && p != entity) {
 				expose(p);
 				Integer by = PENDING_AMBUSH.remove(entity.getId());
@@ -93,6 +93,9 @@ public final class SpiderStealth {
 
 	/** Multiplier on {@code looker}'s detection range against {@code player} (1 = untouched). */
 	public static double factor(Player player, Entity looker) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return 1.0;
+		}
 		if (!(looker instanceof Mob mob) || !SpiderMan.hasPower(player) || player.level().isClientSide) {
 			return 1.0;
 		}

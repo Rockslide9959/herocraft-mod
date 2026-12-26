@@ -1,0 +1,257 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "projecthero:mjolnir",
+      "required": false
+    },
+    {
+      "id": "projecthero:stormbreaker",
+      "required": false
+    },
+    {
+      "id": "projecthero:flash_ring",
+      "required": false
+    },
+    {
+      "id": "projecthero:cat_ring",
+      "required": false
+    },
+    {
+      "id": "projecthero:ladybug_earrings",
+      "required": false
+    },
+    {
+      "id": "projecthero:ladybug_lucky_bow",
+      "required": false
+    },
+    {
+      "id": "projecthero:ladybug_lucky_parachute",
+      "required": false
+    },
+    {
+      "id": "projecthero:ladybug_lucky_tnt",
+      "required": false
+    },
+    {
+      "id": "projecthero:fox_necklace",
+      "required": false
+    },
+    {
+      "id": "projecthero:bee_comb",
+      "required": false
+    },
+    {
+      "id": "projecthero:dragon_choker",
+      "required": false
+    },
+    {
+      "id": "projecthero:mouse_pendant",
+      "required": false
+    },
+    {
+      "id": "projecthero:butterfly_brooch",
+      "required": false
+    },
+    {
+      "id": "projecthero:snake_bracelet",
+      "required": false
+    },
+    {
+      "id": "projecthero:turtle_bracelet",
+      "required": false
+    },
+    {
+      "id": "projecthero:black_panther_necklace",
+      "required": false
+    },
+    {
+      "id": "projecthero:crown_of_the_deep",
+      "required": false
+    },
+    {
+      "id": "projecthero:casket_of_ancient_winters",
+      "required": false
+    },
+    {
+      "id": "projecthero:power_cosmic",
+      "required": false
+    },
+    {
+      "id": "projecthero:silver_surfer_board",
+      "required": false
+    },
+    {
+      "id": "projecthero:celestial_warhammer",
+      "required": false
+    },
+    {
+      "id": "projecthero:oath_sigil",
+      "required": false
+    },
+    {
+      "id": "projecthero:gravecaller_bell",
+      "required": false
+    },
+    {
+      "id": "projecthero:mother_box",
+      "required": false
+    },
+    {
+      "id": "projecthero:crude_mother_box",
+      "required": false
+    },
+    {
+      "id": "projecthero:mother_box_fragment",
+      "required": false
+    },
+    {
+      "id": "projecthero:omega_relic",
+      "required": false
+    },
+    {
+      "id": "projecthero:chain_of_damnation",
+      "required": false
+    },
+    {
+      "id": "projecthero:mind_stone",
+      "required": false
+    },
+    {
+      "id": "projecthero:caliburn",
+      "required": false
+    },
+    {
+      "id": "projecthero:excalibur",
+      "required": false
+    },
+    {
+      "id": "projecthero:demon_slayer",
+      "required": false
+    },
+    {
+      "id": "projecthero:demon_dweller",
+      "required": false
+    },
+    {
+      "id": "projecthero:demon_destroyer",
+      "required": false
+    },
+    {
+      "id": "projecthero:demon_slayer_katana",
+      "required": false
+    },
+    {
+      "id": "projecthero:five_leaf_grimoire",
+      "required": false
+    },
+    {
+      "id": "projecthero:potara_earring",
+      "required": false
+    },
+    {
+      "id": "projecthero:starforce_hammer",
+      "required": false
+    },
+    {
+      "id": "projecthero:frostbrand",
+      "required": false
+    },
+    {
+      "id": "projecthero:necrotic_blade",
+      "required": false
+    },
+    {
+      "id": "projecthero:scarab",
+      "required": false
+    },
+    {
+      "id": "projecthero:scarab_of_khonshu",
+      "required": false
+    },
+    {
+      "id": "projecthero:nova_corps_helmet",
+      "required": false
+    },
+    {
+      "id": "projecthero:power_ring",
+      "required": false
+    },
+    {
+      "id": "projecthero:helmet_of_fate",
+      "required": false
+    },
+    {
+      "id": "projecthero:ultimate_nullifier",
+      "required": false
+    },
+    {
+      "id": "projecthero:leviathan_heart",
+      "required": false
+    },
+    {
+      "id": "projecthero:gladiator_axe",
+      "required": false
+    },
+    {
+      "id": "projecthero:gladiator_hammer",
+      "required": false
+    },
+    {
+      "id": "projecthero:hard_light_blade",
+      "required": false
+    },
+    {
+      "id": "projecthero:boom_tube_beacon",
+      "required": false
+    },
+    {
+      "id": "projecthero:omnitrix",
+      "required": false
+    },
+    {
+      "id": "projecthero:recalibrated_omnitrix",
+      "required": false
+    },
+    {
+      "id": "projecthero:practice_steel_ball",
+      "required": false
+    },
+    {
+      "id": "projecthero:ten_rings",
+      "required": false
+    },
+    {
+      "id": "projecthero:panther_habit",
+      "required": false
+    },
+    {
+      "id": "projecthero:red_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:black_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:blue_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:green_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:pink_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:hank_pym_ant_man_miniature",
+      "required": false
+    },
+    {
+      "id": "projecthero:scott_lang_ant_man_miniature",
+      "required": false
+    }
+  ]
+}

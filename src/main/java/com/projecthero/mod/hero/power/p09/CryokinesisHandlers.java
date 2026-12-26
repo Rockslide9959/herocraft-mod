@@ -512,7 +512,7 @@ public final class CryokinesisHandlers {
 				CryoHoldMoves.forget(handler.getPlayer()));
 
 		// Frozen Armor: whatever strikes you in melee takes a Frost
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (entity instanceof ServerPlayer sp && armored(sp) && source.getEntity() instanceof LivingEntity attacker
 					&& source.getDirectEntity() == attacker && attacker != sp && sp.distanceToSqr(attacker) < 25.0) {
 				FrostStacks.add(sp, attacker, 1);
@@ -523,7 +523,7 @@ public final class CryokinesisHandlers {
 			}
 		});
 		// Ice Blade: a Frost on every melee hit
-		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, target, hit) -> {
 			if (player instanceof ServerPlayer sp && bladed(sp) && target instanceof LivingEntity le && !sp.isSpectator()
 					&& com.projecthero.mod.combat.HeroTargets.canHarm(sp, le)) {
 				FrostStacks.add(sp, le, 1);

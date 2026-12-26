@@ -390,7 +390,7 @@ public final class StinkflyKit extends AlienKit {
 		AlienProjectileEntity.onHit("stinkfly_spit", (proj, hit) -> splat(proj, hit, false));
 		AlienProjectileEntity.onHit("stinkfly_net", (proj, hit) -> splat(proj, hit, true));
 		// v0.17.2 Goo Cocoon: a cocooned creature takes 25% more from every source
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (REENTRANT.get() || amount <= 0f || COCOONS.isEmpty() || entity.level().isClientSide()) {
 				return true;
 			}

@@ -84,6 +84,7 @@ public final class RepulsorBoots {
 	}
 
 	public static void setFlying(ServerPlayer player, boolean flying) {
+		flying &= !com.projecthero.mod.dampener.PowersOff.grounded(player); // v0.18.11: no jets near a Power Dampener
 		if (flying && !isFlying(player)) {
 			com.projecthero.mod.flight.FlightLanding.started(player, com.projecthero.mod.flight.FlightLanding.REPULSOR_BOOTS);
 		} else if (!flying) {

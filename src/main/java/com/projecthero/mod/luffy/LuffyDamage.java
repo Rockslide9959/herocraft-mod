@@ -38,7 +38,7 @@ public final class LuffyDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(LuffyDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(LuffyDamage::allowDamage);
 		// v0.18.7 A tier (user): 60% less damage, Gear 5 70% (the "lower S tier"); one combined cut a hit through HeroToughness
 		HeroToughness.registerTier(Luffy.KEY, p -> takenFactor(p));
 	}

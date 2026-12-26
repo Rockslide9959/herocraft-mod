@@ -52,17 +52,17 @@ public final class BeastBoyMod {
 			}
 		}));
 		ServerTickEvents.END_SERVER_TICK.register(BeastBoyMoves::tickWorld);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p)
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p)
 				|| BeastBoy.allowDamage(p, source, amount));
 		ServerEntityEvents.ENTITY_LOAD.register(BeastBoyLearning::onLoad);
 		// the fly and the mouse can't attack; no animal uses items or blocks
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) ->
 				BeastBoyForms.harmless(BeastBoy.form(player)) ? InteractionResult.FAIL : InteractionResult.PASS);
 		// he's vegetarian in every form (checked first so the animals get the message too)
-		UseItemCallback.EVENT.register((player, level, hand) -> BeastBoyDiet.refuses(player, player.getItemInHand(hand)) || BeastBoy.morphed(player)
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> BeastBoyDiet.refuses(player, player.getItemInHand(hand)) || BeastBoy.morphed(player)
 				? InteractionResultHolder.fail(player.getItemInHand(hand)) : InteractionResultHolder.pass(player.getItemInHand(hand)));
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> BeastBoy.morphed(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> BeastBoy.morphed(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
 			InteractionResult ride = BeastBoyRiding.interact(player, entity);
 			if (ride != InteractionResult.PASS) {
 				return ride;

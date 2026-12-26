@@ -114,7 +114,7 @@ public final class UndeadBoneSword {
 
 	public static void initialize() {
 		// left click with the sword out: a sword's sweep round the target, and a wet slash
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity target && held(sp)
 					&& !UndeadMod.attackBlocked(sp, hand)) {
 				melee(sp, target, sp.getAttackStrengthScale(0.5f));

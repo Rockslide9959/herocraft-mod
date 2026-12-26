@@ -70,6 +70,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.behemoth.BehemothConfig.load();
 		com.projecthero.mod.horde.HordeConfig.load(); // v0.14.20: horde boss health
 		com.projecthero.mod.carnage.CarnageConfig.load(); // v0.14.25: Carnage spawn + health
+		com.projecthero.mod.dampener.DampenerConfig.load(); // v0.18.11: Power Dampener and Power Cuffs
 		com.projecthero.mod.crime.CrimeConfig.load(); // v0.16.2: street crime (frequency, the four kinds, rewards)
 		com.projecthero.mod.city.CityConfig.load(); // v0.16.2 City part B: repair, cops, doctor, firefighter, bank, newspaper
 		com.projecthero.mod.sentinel.SentinelConfig.load(); // v0.15.1: the Sentinel Purge (read before its entity types)
@@ -324,6 +325,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.syndicate.Syndicate.initialize();
 		// v0.16.2: street crime near villages (muggings, break-ins, getaways, arson) -- the Syndicate's crooks, for any player
 		com.projecthero.mod.crime.Crimes.initialize();
+		com.projecthero.mod.dampener.DampenerMod.initialize(); // v0.18.11: Power Dampeners and Power Cuffs
 		// v0.16.2 City part B: the City's systems (repair, City Cops, Doctors, Firefighters, the bank, the Daily Bulletin)
 		com.projecthero.mod.city.City.initialize();
 		// v0.14.25: Carnage (crimson meteor boss, his brood, Crimson Biomass)
@@ -456,7 +458,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.flight.FlightTouchdown.initialize(); // v0.17.7: touching down ends every flight (backstop)
 
 		// Fall/lightning immunity for the Power of Thor.
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ThorPassives::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ThorPassives::onAllowDamage);
 
 		// (v0.17.7 user: Protocol Phoenix removed. v0.15.11: Iron Man armour drops on death like any other armour.)
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
@@ -467,16 +469,17 @@ public class ProjectHeroMod implements ModInitializer {
 			if (entity instanceof net.minecraft.server.level.ServerPlayer sp) {
 				// Max Steel: dying while unsuited pops an emergency totem -- the suit slams on around
 				// the downed pilot (v0.6.17). Costs 150 T.U.R.B.O. Energy and 20 minutes of cooldown.
-				if (com.projecthero.mod.maxsteel.MaxSteelTransform.tryEmergencyRevive(sp)) {
+				boolean off = com.projecthero.mod.dampener.PowersOff.off(sp); // v0.18.11: no power saves a dampened player
+				if (!off && com.projecthero.mod.maxsteel.MaxSteelTransform.tryEmergencyRevive(sp)) {
 					return false;
 				}
 				// v0.11.15: the Symbiote refuses to let its host die -- at the cost of half its Biomass it
 				// brings them back, throws everything within 20 blocks away and grants Resistance.
-				if (com.projecthero.mod.symbiote.Symbiote.tryResurrect(sp)) {
+				if (!off && com.projecthero.mod.symbiote.Symbiote.tryResurrect(sp)) {
 					return false;
 				}
 				// v0.13.19: Khonshu's Resurrection -- once per moon cycle, while suited
-				if (com.projecthero.mod.moonknight.MoonKnightDamage.tryResurrect(sp)) {
+				if (!off && com.projecthero.mod.moonknight.MoonKnightDamage.tryResurrect(sp)) {
 					return false;
 				}
 				// A web line must not still be drawn on a corpse -- drop the anchor as the player dies
@@ -656,11 +659,11 @@ public class ProjectHeroMod implements ModInitializer {
 	 * held ticks of a player in a Time-Slowed dimension ({@code LevelTimeScale}); the caster is never held.
 	 */
 	public static void tickPlayerSystems(net.minecraft.server.level.ServerPlayer player) {
-		TickWatchdog.run("ThorPowers.serverTick", () -> ThorPowers.serverTick(player));
+		TickWatchdog.run("ThorPowers.serverTick", () -> powers(player, () -> ThorPowers.serverTick(player)));
 		TickWatchdog.run("GuidebookHint.tick", () -> com.projecthero.mod.hero.guide.GuidebookHint.tick(player));
-		TickWatchdog.run("HeroFlight.tick", () -> HeroFlight.tick(player));
-		TickWatchdog.run("AbilityRouter.serverTick", () -> AbilityRouter.serverTick(player));
-		TickWatchdog.run("MutationManager.serverTick", () -> MutationManager.serverTick(player));
+		TickWatchdog.run("HeroFlight.tick", () -> powers(player, () -> HeroFlight.tick(player)));
+		TickWatchdog.run("AbilityRouter.serverTick", () -> powers(player, () -> AbilityRouter.serverTick(player)));
+		TickWatchdog.run("MutationManager.serverTick", () -> powers(player, () -> MutationManager.serverTick(player)));
 		TickWatchdog.run("IronManSuitTicker.tick", () -> IronManSuitTicker.tick(player));
 		// "changes 22": bare Repulsor boots -- flight without a suit, so it has its own tick.
 		TickWatchdog.run("RepulsorBoots.tick", () -> com.projecthero.mod.ironman.RepulsorBoots.tick(player));
@@ -669,6 +672,11 @@ public class ProjectHeroMod implements ModInitializer {
 		TickWatchdog.run("PunisherWeaponAbilities.tick", () -> com.projecthero.mod.punisher.ability.PunisherWeaponAbilities.tick(player)); // v0.15.18
 		TickWatchdog.run("Squads.serverTick", () -> com.projecthero.mod.squad.Squads.serverTick(player));
 		TickWatchdog.run("TitansTogether.tick", () -> com.projecthero.mod.titans.TitansTogether.tick(player)); // v0.17.3
+	}
+
+	/** v0.18.11: a tick of the player's powers, for the Power Dampener. */
+	private static void powers(net.minecraft.server.level.ServerPlayer player, Runnable tick) {
+		com.projecthero.mod.dampener.PowersOff.act(player, tick);
 	}
 
 	/**

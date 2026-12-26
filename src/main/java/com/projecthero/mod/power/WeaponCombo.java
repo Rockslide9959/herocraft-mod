@@ -107,7 +107,7 @@ public final class WeaponCombo {
 		ThorTwinThunder.initialize();
 		ThunderField.initialize();
 		ThorKit.initialize(); // v0.17.7: the Cosmic revamp's sequences, Sunder, God of Thunder's chain
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			Ctx c = CTX.get();
 			if (c != null && entity == c.target && !blocked && base > 0.0f && source.getEntity() == c.player
 					&& source.getDirectEntity() == c.player) {
@@ -196,7 +196,7 @@ public final class WeaponCombo {
 		if (weapon != WeaponComboState.WEAPON_NONE && com.projecthero.mod.worthy.WorthyLending.lentHand(player) != null) {
 			weapon = WeaponComboState.WEAPON_NONE;
 		}
-		if (weapon == WeaponComboState.WEAPON_NONE || !(target instanceof LivingEntity living)) {
+		if (weapon == WeaponComboState.WEAPON_NONE || !(target instanceof LivingEntity living) || com.projecthero.mod.dampener.PowersOff.off(player)) {
 			CTX.remove();
 			return;
 		}

@@ -49,7 +49,7 @@ public final class ShazamCombat {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> onDamaged(entity, source, damageTaken));
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseDamage, damageTaken, blocked) -> onDamaged(entity, source, damageTaken));
 	}
 
 	static void clearSessionState() {
@@ -94,7 +94,7 @@ public final class ShazamCombat {
 
 	/** The hit's attacker if it is a transformed Shazam (or family), else null. */
 	private static ServerPlayer shazamOf(DamageSource source, LivingEntity victim) {
-		return source.getEntity() instanceof ServerPlayer p && p != victim && Shazam.transformed(p) ? p : null;
+		return source.getEntity() instanceof ServerPlayer p && p != victim && Shazam.transformed(p) && !com.projecthero.mod.dampener.PowersOff.off(p) ? p : null;
 	}
 
 	/** What a hit of {@code amount} from {@code p} on {@code victim} comes to: the Wisdom crit, then the 40 cap, then the boss cap. */

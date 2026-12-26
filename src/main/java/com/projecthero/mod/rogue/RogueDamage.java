@@ -16,8 +16,8 @@ public final class RogueDamage {
 	}
 
 	static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(RogueDamage::allow);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((victim, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(RogueDamage::allow);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((victim, source, base, taken, blocked) -> {
 			if (!blocked && source.getDirectEntity() instanceof ServerPlayer p && source.is(DamageTypes.PLAYER_ATTACK) && Rogue.bare(p) && !BUSY.get()
 					&& (p.getMainHandItem().isEmpty() || RogueMoves.punching(p))) {
 				bareTouch(p, victim);

@@ -102,17 +102,17 @@ public final class SentryMod {
 			Sentry.forget(p.getUUID());
 		});
 		// the body is the Void's: his own clicks do nothing (round 3: Calm is gone)
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) ->
 				!level.isClientSide() && (Sentry.inTakeover(player) || SentryReform.reforming(player)) ? InteractionResult.FAIL : InteractionResult.PASS);
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) ->
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, dir) ->
 				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) ->
 				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseItemCallback.EVENT.register((player, level, hand) ->
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) ->
 				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResultHolder.fail(player.getItemInHand(hand))
 						: InteractionResultHolder.pass(player.getItemInHand(hand)));
 		// outside help: hold right click on the Void's body with an empty hand
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
 			if (Sentry.inTakeover(player)) {
 				return level.isClientSide() ? InteractionResult.PASS : InteractionResult.FAIL;
 			}

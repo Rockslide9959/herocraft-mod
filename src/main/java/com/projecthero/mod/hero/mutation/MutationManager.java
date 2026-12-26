@@ -62,8 +62,8 @@ public final class MutationManager {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register(MutationManager::onAfterDamage);
-		UseItemCallback.EVENT.register(MutationManager::onUseItem);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register(MutationManager::onAfterDamage);
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register(MutationManager::onUseItem);
 	}
 
 	// ---------------- per-tick ----------------

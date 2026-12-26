@@ -161,7 +161,7 @@ public final class GreenLanternSurvival {
 	public static void initialize() {
 		GreenLanternSurvivalBlocks.initialize();
 		// right-click a Hard-Light Chest: open it (owner and squad only)
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (level.isClientSide()) {
 				// the client never places a held block against a chest of light (the server opens it)
 				return hand == InteractionHand.MAIN_HAND && level.getBlockState(hit.getBlockPos()).is(GreenLanternSurvivalBlocks.HARD_LIGHT_CHEST)
@@ -177,7 +177,7 @@ public final class GreenLanternSurvival {
 			return InteractionResult.PASS;
 		});
 		// punching a chest chips at it (it spills when it breaks); tower cells just shrug a punch off
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, direction) -> {
 			if (!(player instanceof ServerPlayer sp)) {
 				return InteractionResult.PASS;
 			}
