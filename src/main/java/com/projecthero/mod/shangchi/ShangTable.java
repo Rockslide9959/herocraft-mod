@@ -14,8 +14,6 @@ public final class ShangTable {
 	// what he is made of, rings or not
 	public static final double HEALTH = SuperSoldierConfig.HEALTH_BONUS;
 	public static final float DAMAGE_TAKEN = SuperSoldierConfig.DAMAGE_TAKEN_FACTOR;
-	/** All four pieces of his outfit on: this much less again, on top of the armour itself. */
-	public static final float OUTFIT_CUT = 0.15f;
 	public static final float EMPTY_ARMS = 0.55f;
 
 	// ---- the martial artist's own moves (no rings): combo, chain punches, sweep, crescent kick, shoulder throw

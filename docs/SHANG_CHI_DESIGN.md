@@ -26,7 +26,7 @@ they make. The server only says what a ring is doing and since when; every clien
 | `shangchi/rings/` | The ring state, paths and where a hook can hold |
 | `shangchi/KungFu` | His moves without the rings, on the same keys |
 | `shangchi/item/TenRingsItem` | Right-click = the rings (needs the kung fu) |
-| `shangchi/item/ShangOutfitItem` | The craftable outfit |
+| `shangchi/item/ShangOutfitItem` | The two craftable outfits and the set bonus |
 | `shangchi/temple/` | The temple, its master, `KungFuFoe` (what both teachers share), `MasterTrial` |
 | `shangchi/dojo/` | The martial artist, his dojo and three lessons |
 | `client/shangchi/RingFlight`, `RingShapes` | Where each ring is this frame: the flight, the overshoot, the place in a shape |
@@ -50,7 +50,12 @@ they make. The server only says what a ring is doing and since when; every clien
 
 Saves from before this have no `rings` key and keep the rings. `ShangChi.ringed` = has them and they are not sealed (a trial).
 
-Outfit: four pieces at netherite's numbers, 15% less damage for the whole set (`OUTFIT_CUT`), only for him. Without it: his own skin.
+Outfits (user, 2026-12-26), only for him; without them his own skin. Both are the clothes of a skin the user picked, cut out by
+`scratchpad/shangchi/make_suit.js` with no face, hair or skin (the wearer's own outer layer is put back on bare arms and ankles by `ShangBareSkin`):
+
+- **Four pieces** (headband, robe, trousers, boots), netherite's numbers. All four: ring moves x1.15 (`ShangOutfitItem.ringDamage`), rings home x1.30
+  (`ringReturn`). They kept the first outfit's ids. The old 15% less damage is gone.
+- **Film suit** (top, trousers), diamond's numbers, no bonus. The trousers reach the ankle, unless boots of a costume are worn below them.
 
 ## Moves without rings (`KungFu`)
 
