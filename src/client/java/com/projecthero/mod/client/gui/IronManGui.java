@@ -229,7 +229,7 @@ public final class IronManGui {
 
 	/**
 	 * Draws the four {@code pieces} on an invisible armour stand, standing in the box (x0,y0)-(x1,y1), turned to
-	 * {@code yawDeg}. Scissored to the box. Never throws: a renderer failure just leaves the box empty.
+	 * {@code yawDeg}. Scissored to the box. Never throws: a renderer failure just leaves the box empty ({@link HudDoll}).
 	 */
 	public static void suitPreview(GuiGraphics g, int x0, int y0, int x1, int y1, ItemStack[] pieces, float yawDeg) {
 		if (com.projecthero.mod.client.ironman.HulkbusterDisplay.isHulkbuster(pieces)) {
@@ -264,13 +264,7 @@ public final class IronManGui {
 		Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI);
 		Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(-8));
 		pose.mul(cam);
-		g.enableScissor(x0, y0, x1, y1);
-		try {
-			InventoryScreen.renderEntityInInventory(g, cx, cy, scale, new Vector3f(0f, h / 2f, 0f), pose, cam, s);
-		} catch (RuntimeException ignored) {
-			// a third-party armour renderer misbehaving must never take the screen down with it
-		}
-		g.disableScissor();
+		HudDoll.draw(g, x0, y0, x1, y1, own -> InventoryScreen.renderEntityInInventory(own, cx, cy, scale, new Vector3f(0f, h / 2f, 0f), pose, cam, s));
 	}
 
 	/** A slow turntable angle for previews: 180 = facing the viewer, swinging +-35 degrees. */

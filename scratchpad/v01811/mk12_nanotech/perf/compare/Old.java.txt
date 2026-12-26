@@ -1,0 +1,9 @@
+package com.projecthero.mod.client.ironman.nano;
+import com.mojang.blaze3d.vertex.*; import net.minecraft.client.model.PlayerModel;
+final class Old extends Common {
+	final NanoPainter p = new NanoPainter();
+	void frame(PoseStack s, PlayerModel<?> m, double t, boolean down) throws Exception { p.suit = img(TEX + "mark_12.png"); p.glow = img(TEX + "mark_12_glowmask.png"); p.begin(s, m, false, 0xF000F0, t, down, false); p.draw(new Sink(null, 1, 1, false)); p.unit(new Sink(null, 1, 1, false), 0, false); int q = quads; if (HALO) p.halos(new Sink(null, 1, 1, true)); quads = q; }
+	static final boolean HALO = !Boolean.getBoolean("nohalo");
+	void bare(PoseStack s, PlayerModel<?> m, double t, boolean down) { p.begin(s, m, false, 0xF000F0, t, down, false); p.draw(NONE); p.halos(NONE); p.unit(NONE, 0, false); }
+	public static void main(String[] a) throws Exception { new Old().all(a[0]); }
+}
