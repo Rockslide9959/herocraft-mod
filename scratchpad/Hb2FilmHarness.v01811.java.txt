@@ -1343,7 +1343,37 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			parts(mc, name + " start");
 		});
 		int c = t + 40, end;
-		if (how.equals("wear")) {
+		if (how.equals("screens")) { // the worn-down suit in the spec sheet, then racked on a Suit Platform
+			at(c, () -> server(mc, p -> shoot(p, 2, 1.1f)));
+			at(c + 12, () -> server(mc, p -> shoot(p, 5, 0.5f)));
+			at(c + 24, () -> server(mc, p -> shoot(p, 1, 0.8f)));
+			at(c + 40, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitInfoScreen()));
+			for (int i = 0; i < 5; i++) {
+				float k = i / 4f;
+				int n = i;
+				at(c + 46 + i * 6, () -> ((com.projecthero.mod.client.gui.IronManSuitInfoScreen) mc.screen).scrollFraction(k));
+				at(c + 49 + i * 6, () -> shot(mc, a[1] + "_sheet" + n));
+			}
+			at(c + 80, () -> {
+				mc.setScreen(null);
+				server(mc, p -> {
+					var pos = base.offset(0, 0, -2);
+					p.serverLevel().setBlockAndUpdate(pos, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+					var be = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(pos);
+					be.bindTo(p.getUUID());
+					for (EquipmentSlot slot : SLOTS) {
+						ItemStack s = p.getItemBySlot(slot).copy();
+						p.setItemSlot(slot, ItemStack.EMPTY);
+						System.out.println("[HARNESS] racked " + be.store(s));
+					}
+					p.openMenu(p.serverLevel().getBlockState(pos).getMenuProvider(p.serverLevel(), pos));
+				});
+			});
+			at(c + 100, () -> shot(mc, a[1] + "_platform"));
+			at(c + 105, () -> mc.setScreen(null));
+			at(c + 110, () -> server(mc, p -> p.serverLevel().removeBlock(base.offset(0, 0, -2), false)));
+			end = c + 115;
+		} else if (how.equals("wear")) {
 			for (int part : new int[] { 2, 3, 4, 5, 0 }) {
 				for (int hit = 0; hit < 3; hit++) {
 					at(c, () -> server(mc, p -> shoot(p, part, 0.34f)));
@@ -1353,6 +1383,11 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				c += 8;
 			}
 			end = c + 20;
+		} else if (how.equals("pvp")) { // only the other player's sword
+			for (int i = 40; i <= 400; i += 40) {
+				at(t + 30 + i, () -> parts(mc, name + " sword"));
+			}
+			end = t + 440;
 		} else if (how.equals("save") || how.equals("end")) {
 			for (int hit = 0; hit < 3; hit++) {
 				at(c + hit * 12, () -> server(mc, p -> shoot(p, 1, 0.34f)));
@@ -1503,6 +1538,10 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			inWorldTicks++;
 			if (look) {
 				onlookHealth(mc);
+				if (sub == 0 && rec != null && recN < recMax) {
+					Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+					});
+				}
 				return;
 			}
 			onlook(mc);
@@ -1535,7 +1574,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		}
 		if (host && t % 20 == 0) { // the watcher stands well out of the picture (a spectator would sink into the void)
 			server(mc, p -> p.server.getPlayerList().getPlayers().stream().filter(o -> o != p).forEach(o -> {
-				if (o.distanceToSqr(base.getX(), base.getY(), base.getZ()) < 300) {
+				if (jobs.stream().anyMatch(j -> j.startsWith("hb/"))) { // here he fights: within a sword's reach, in front
+					if (o.distanceToSqr(p) > 14 || o.distanceToSqr(p) < 4) {
+						o.connection.teleport(p.getX() + 0.6, p.getY(), p.getZ() - 3.1, 0f, 0f);
+						o.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD));
+					}
+				} else if (o.distanceToSqr(base.getX(), base.getY(), base.getZ()) < 300) {
 					o.connection.teleport(base.getX() + 24, base.getY(), base.getZ() + 4, 90f, 0f);
 				}
 			}));
