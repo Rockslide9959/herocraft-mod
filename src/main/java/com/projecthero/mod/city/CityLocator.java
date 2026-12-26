@@ -47,13 +47,40 @@ public final class CityLocator {
 	private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<CityArea>> AREA_CACHE = new ConcurrentHashMap<>();
 	private static final AtomicLong NEXT_REGISTERED_ID = new AtomicLong(-1);
 
+	/**
+	 * v0.18.11 City v2: Cities that aren't one structure start (a City wider than the 8 chunks a start can reach). Add it
+	 * once at mod start. It is asked before the {@code projecthero:city} structure, for chunks it claimed only.
+	 */
+	public interface Source {
+		/** A chunk loaded: is it part of one of your Cities? (Cheap: every chunk of every dimension comes by.) */
+		boolean claims(ServerLevel level, ChunkPos chunk);
+
+		/** The City whose bounds hold {@code pos}, or null. Return the same {@link CityArea} every time. */
+		CityArea around(ServerLevel level, BlockPos pos);
+
+		List<CityArea> inChunk(ServerLevel level, ChunkPos chunk);
+
+		/** The City with this id, also when none of its chunks were looked at since the server started; or null. */
+		CityArea byId(ServerLevel level, long id);
+	}
+
+	private static final List<Source> SOURCES = new CopyOnWriteArrayList<>();
+
 	private CityLocator() {
+	}
+
+	public static void addSource(Source source) {
+		SOURCES.add(source);
 	}
 
 	static void initialize() {
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
 			Structure city = structure(level);
-			if (city != null && !chunk.getReferencesForStructure(city).isEmpty()) {
+			boolean ours = city != null && !chunk.getReferencesForStructure(city).isEmpty();
+			for (Source s : SOURCES) {
+				ours = ours || s.claims(level, chunk.getPos());
+			}
+			if (ours) {
 				chunks(level).add(chunk.getPos().toLong());
 			}
 		});
@@ -96,6 +123,12 @@ public final class CityLocator {
 		if (!isCityChunk(level, ChunkPos.asLong(pos))) {
 			return null;
 		}
+		for (Source s : SOURCES) {
+			CityArea a = s.around(level, pos);
+			if (a != null && a.hasPieceAt(pos)) {
+				return a;
+			}
+		}
 		Structure city = structure(level);
 		if (city == null) {
 			return null;
@@ -114,6 +147,12 @@ public final class CityLocator {
 		if (!isCityChunk(level, ChunkPos.asLong(pos))) {
 			return null;
 		}
+		for (Source s : SOURCES) {
+			CityArea a = s.around(level, pos);
+			if (a != null) {
+				return a;
+			}
+		}
 		Structure city = structure(level);
 		if (city == null) {
 			return null;
@@ -130,6 +169,9 @@ public final class CityLocator {
 			if (chunk.x >= b.minX() >> 4 && chunk.x <= b.maxX() >> 4 && chunk.z >= b.minZ() >> 4 && chunk.z <= b.maxZ() >> 4) {
 				out.add(a);
 			}
+		}
+		for (Source s : SOURCES) {
+			out.addAll(s.inChunk(level, chunk));
 		}
 		Structure city = structure(level);
 		if (city != null && level.hasChunk(chunk.x, chunk.z)) {
@@ -149,6 +191,12 @@ public final class CityLocator {
 				return a;
 			}
 		}
+		for (Source s : SOURCES) {
+			CityArea a = s.byId(level, id);
+			if (a != null) {
+				return a;
+			}
+		}
 		Long2ObjectOpenHashMap<CityArea> cache = AREA_CACHE.get(level.dimension());
 		return cache == null ? null : cache.get(id);
 	}
@@ -158,7 +206,9 @@ public final class CityLocator {
 		Long2ObjectOpenHashMap<CityArea> cache = AREA_CACHE.computeIfAbsent(level.dimension(), k -> new Long2ObjectOpenHashMap<>());
 		CityArea a = cache.get(id);
 		if (a == null) {
-			a = new CityArea(id, start.getBoundingBox(), List.copyOf(start.getPieces()));
+			a = start.getStructure() instanceof CityLayout.Provider own
+					? new CityArea(id, start.getBoundingBox(), List.copyOf(start.getPieces()), own.cityLayout(level, start))
+					: new CityArea(id, start.getBoundingBox(), List.copyOf(start.getPieces()));
 			cache.put(id, a);
 		}
 		return a;
@@ -174,6 +224,11 @@ public final class CityLocator {
 	 * chunks join the fast filter. Remove it with {@link #unregister}. Never saved.
 	 */
 	public static CityArea register(ServerLevel level, List<StructurePiece> pieces) {
+		return register(level, pieces, null);
+	}
+
+	/** The same with its own layout ({@code null}: read from the pieces). */
+	public static CityArea register(ServerLevel level, List<StructurePiece> pieces, CityLayout layout) {
 		BoundingBox bounds = null;
 		for (StructurePiece p : pieces) {
 			bounds = bounds == null ? p.getBoundingBox() : BoundingBox.encapsulatingBoxes(List.of(bounds, p.getBoundingBox())).orElse(bounds);
@@ -181,7 +236,8 @@ public final class CityLocator {
 		if (bounds == null) {
 			throw new IllegalArgumentException("a City needs at least one piece");
 		}
-		CityArea area = new CityArea(NEXT_REGISTERED_ID.getAndDecrement(), bounds, new ArrayList<>(pieces));
+		CityArea area = layout == null ? new CityArea(NEXT_REGISTERED_ID.getAndDecrement(), bounds, new ArrayList<>(pieces))
+				: new CityArea(NEXT_REGISTERED_ID.getAndDecrement(), bounds, new ArrayList<>(pieces), layout);
 		REGISTERED.computeIfAbsent(level.dimension(), k -> new CopyOnWriteArrayList<>()).add(area);
 		LongOpenHashSet set = chunks(level);
 		for (int cx = bounds.minX() >> 4; cx <= bounds.maxX() >> 4; cx++) {

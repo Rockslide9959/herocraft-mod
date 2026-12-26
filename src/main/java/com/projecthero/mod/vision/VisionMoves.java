@@ -53,9 +53,22 @@ public final class VisionMoves {
 		LivingEntity diveTarget;
 		Vec3 diveDir = Vec3.ZERO;
 		double meteorStartY;
-		// C: Synthezoid Grip
+		// Shift+G: the creature on his arm
 		LivingEntity gripped;
 		long gripStart;
+		// R held, not yet a beam (0 = no); G: the combo
+		long shotAt;
+		int combo;
+		long comboUntil;
+		// Z, C
+		Mob mind;
+		long mindUntil;
+		LivingEntity entombed;
+		Vec3 entombAt = Vec3.ZERO;
+		long entombStart;
+		// Shift+R let go; Shift+C: the highest point of a fall
+		boolean lanceReleased;
+		double fallTop = Double.NaN;
 		LivingEntity thrown;
 		long thrownUntil;
 
@@ -95,7 +108,12 @@ public final class VisionMoves {
 	static void endAll(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
 		if (r != null) {
-			dropGripped(p, r, false);
+			dropGripped(p, r);
+			freeMind(r);
+			releaseEntombed(r);
+			r.shotAt = 0L;
+			r.combo = 0;
+			r.fallTop = Double.NaN;
 			r.thrown = null;
 			r.punched = null;
 			r.dashLeft = 0;
@@ -117,7 +135,8 @@ public final class VisionMoves {
 			n.lanceStart = 0L;
 			Vision.save(p, n);
 		}
-		dropGripped(p, r, true);
+		dropGripped(p, r);
+		r.shotAt = 0L;
 		r.diveMode = DIVE_NONE;
 		r.diveTarget = null;
 	}
@@ -130,14 +149,14 @@ public final class VisionMoves {
 			return false;
 		}
 		return switch (id) {
-			case VisionAbilityManager.LANCE -> lance(p);
-			case VisionAbilityManager.PUNCH -> punch(p);
+			case VisionAbilityManager.PUNCH -> gripped(p) != null ? hurl(p, run(p)) : punch(p);
 			case VisionAbilityManager.STRIKE -> phaseStrike(p);
-			case VisionAbilityManager.PULSE -> pulse(p);
+			case VisionAbilityManager.MIND -> mindControl(p);
 			case VisionAbilityManager.UNLEASH -> unleash(p);
 			case VisionAbilityManager.DASH -> dash(p);
 			case VisionAbilityManager.DIVE -> dive(p);
-			case VisionAbilityManager.GRIP -> grip(p);
+			case VisionAbilityManager.ENTOMB -> entomb(p);
+			case VisionAbilityManager.VEIL -> veil(p);
 			case VisionAbilityManager.DENSITY -> toggle(p, id, Vision.toggleDensity(p), VisionConfig.DENSITY_TOGGLE_COOLDOWN);
 			case VisionAbilityManager.HOLOGRAM -> toggle(p, id, Vision.toggleHologram(p), VisionConfig.HOLOGRAM_TOGGLE_COOLDOWN);
 			case VisionAbilityManager.PHASE -> toggle(p, id, Vision.toggleIntangible(p), VisionConfig.PHASE_TOGGLE_COOLDOWN);
@@ -147,16 +166,77 @@ public final class VisionMoves {
 
 	/** A hold begins (R, the beam). False if refused (its release is then ignored). */
 	public static boolean startHold(ServerPlayer p, String id) {
-		if (VisionAbilityManager.BEAM.equals(id) && canAct(p, id)) {
-			return startBeam(p);
+		if (!canAct(p, id)) {
+			return false;
 		}
-		return false;
+		if (VisionAbilityManager.LANCE.equals(id)) {
+			return lance(p);
+		}
+		if (gripped(p) != null) {
+			pointBlank(p, run(p));
+			return false;
+		}
+		if (!Vision.hasEnergy(p, VisionConfig.SHOT_COST)) {
+			return Vision.spend(p, VisionConfig.SHOT_COST); // says why
+		}
+		run(p).shotAt = Vision.now(p);
+		return true;
 	}
 
 	public static void release(ServerPlayer p, String id) {
-		if (VisionAbilityManager.BEAM.equals(id)) {
+		Run r = run(p);
+		if (VisionAbilityManager.LANCE.equals(id)) {
+			r.lanceReleased = true;
+		} else if (VisionAbilityManager.BEAM.equals(id)) {
+			if (r.shotAt > 0L) {
+				r.shotAt = 0L;
+				quickShot(p);
+			}
 			stopBeam(p);
 		}
+	}
+
+	/** Plays a move's clip on every client ({@code VisionPose}). */
+	static void anim(ServerPlayer p, int id) {
+		VisionState n = Vision.state(p).copy();
+		n.marks.put(VisionState.ANIM, (long) id);
+		n.marks.put(VisionState.ANIM_START, Vision.now(p));
+		Vision.save(p, n);
+	}
+
+	private static void shake(ServerPlayer p, float intensity, int ticks, double radius) {
+		for (ServerPlayer o : p.serverLevel().players()) {
+			double d = o.distanceTo(p);
+			if (d < radius) {
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(o,
+						new com.projecthero.mod.network.TitanShakePayload((float) (intensity * (1.0 - d / radius)), ticks));
+			}
+		}
+	}
+
+	/** R tapped: one bolt of light, 9 to the first creature on the line. Public for the tests. */
+	public static boolean quickShot(ServerPlayer p) {
+		if (!canAct(p, VisionAbilityManager.BEAM) || !Vision.spend(p, VisionConfig.SHOT_COST)) {
+			return false;
+		}
+		Vec3 from = Vision.stonePos(p);
+		Vec3 end = beamEnd(p, from, p.getLookAngle(), VisionConfig.BEAM_RANGE);
+		LivingEntity target = beamTarget(p, from, end, 1.0);
+		if (target != null) {
+			end = target.position().add(0, target.getBbHeight() * 0.6, 0);
+			Vision.hit(p, target, VisionConfig.SHOT_DAMAGE);
+		}
+		anim(p, VisionState.ANIM_SHOT);
+		ServerLevel level = p.serverLevel();
+		int n = (int) Math.max(4, from.distanceTo(end) * 4);
+		for (int i = 3; i <= n; i++) {
+			Vec3 at = from.lerp(end, i / (double) n);
+			level.sendParticles(Vision.dust(Vision.GOLD, 1.1f), at.x, at.y, at.z, 1, 0.01, 0.01, 0.01, 0.0);
+		}
+		level.sendParticles(ParticleTypes.END_ROD, end.x, end.y, end.z, 4, 0.05, 0.05, 0.05, 0.05);
+		Vision.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.35f, 2.0f);
+		Vision.startCooldown(p, VisionAbilityManager.BEAM, VisionConfig.SHOT_COOLDOWN);
+		return true;
 	}
 
 	private static boolean ready(ServerPlayer p, String id) {
@@ -210,6 +290,10 @@ public final class VisionMoves {
 	}
 
 	private static void tickBeam(ServerPlayer p, Run r, long now) {
+		if (r.shotAt > 0L && now - r.shotAt >= VisionConfig.SHOT_TAP_TICKS) {
+			r.shotAt = 0L; // still held: the beam
+			startBeam(p);
+		}
 		if (!Vision.beaming(p)) {
 			return;
 		}
@@ -284,7 +368,7 @@ public final class VisionMoves {
 		VisionState n = Vision.state(p).copy();
 		n.lanceStart = Vision.now(p);
 		Vision.save(p, n);
-		Vision.startCooldown(p, VisionAbilityManager.LANCE, VisionConfig.LANCE_COOLDOWN);
+		run(p).lanceReleased = false;
 		Vision.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.4f, 0.8f);
 		return true;
 	}
@@ -296,34 +380,43 @@ public final class VisionMoves {
 		}
 		ServerLevel level = (ServerLevel) p.level();
 		Vec3 stone = Vision.stonePos(p);
-		if (now - s.lanceStart < VisionConfig.LANCE_CHARGE_TICKS) {
-			level.sendParticles(Vision.dust(Vision.GOLD, 0.8f), stone.x, stone.y, stone.z, 3, 0.25, 0.25, 0.25, 0.0);
+		long charged = now - s.lanceStart;
+		if (charged < VisionConfig.LANCE_CHARGE_TICKS || !run(p).lanceReleased && charged < VisionConfig.LANCE_FULL_TICKS) {
+			Vision.toOthers(p, Vision.dust(Vision.GOLD, 0.8f), stone, 3, 0.25, 0.25);
 			return;
 		}
 		VisionState n = s.copy();
 		n.lanceStart = 0L;
 		Vision.save(p, n);
-		fireLance(p);
+		Vision.startCooldown(p, VisionAbilityManager.LANCE, VisionConfig.LANCE_COOLDOWN);
+		anim(p, VisionState.ANIM_LANCE);
+		fireLance(p, lanceDamage(charged));
 	}
 
-	/** The lance: 20 to every creature on the 48-block line (blocks stop it). Public for the tests. Returns how many it hit. */
-	public static int fireLance(ServerPlayer p) {
+	/** 20 after the shortest charge, 40 after two seconds. */
+	public static float lanceDamage(long charged) {
+		float t = Mth.clamp((charged - VisionConfig.LANCE_CHARGE_TICKS) / (float) (VisionConfig.LANCE_FULL_TICKS - VisionConfig.LANCE_CHARGE_TICKS), 0f, 1f);
+		return Mth.lerp(t, VisionConfig.LANCE_DAMAGE, VisionConfig.LANCE_FULL_DAMAGE);
+	}
+
+	/** The lance: {@code damage} to every creature on the 48-block line (blocks stop it). Public for the tests. Returns how many it hit. */
+	public static int fireLance(ServerPlayer p, float damage) {
 		Vec3 from = Vision.stonePos(p);
 		Vec3 look = p.getLookAngle();
 		Vec3 end = beamEnd(p, from, look, VisionConfig.LANCE_RANGE);
 		int n = 0;
 		if (!BeamClash.inClash(p)) {
 			for (LivingEntity e : along(p, from, end, VisionConfig.LANCE_WIDTH)) {
-				if (Vision.hit(p, e, VisionConfig.LANCE_DAMAGE)) {
+				if (Vision.hit(p, e, damage)) {
 					n++;
 				}
 			}
 		}
 		ServerLevel level = (ServerLevel) p.level();
 		double len = from.distanceTo(end);
-		for (double d = 0.6; d < len; d += 0.45) {
+		for (double d = 1.2; d < len; d += 0.3) {
 			Vec3 at = from.add(look.scale(d));
-			level.sendParticles(Vision.dust(Vision.GOLD, 1.4f), at.x, at.y, at.z, 1, 0.03, 0.03, 0.03, 0.0);
+			level.sendParticles(Vision.dust(Vision.GOLD, 2.0f), at.x, at.y, at.z, 1, 0.03, 0.03, 0.03, 0.0);
 			if (((int) (d * 3)) % 4 == 0) {
 				level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0.02, 0.02, 0.02, 0.0);
 			}
@@ -336,19 +429,61 @@ public final class VisionMoves {
 
 	// ================================================================ G: Density Punch
 
+	/** Which hit of the combo comes next: 0 light, 1 phased, 2 the diamond slam. */
+	public static int comboStep(ServerPlayer p) {
+		Run r = run(p);
+		return Vision.now(p) <= r.comboUntil ? r.combo : 0;
+	}
+
 	static boolean punch(ServerPlayer p) {
 		LivingEntity target = lookTarget(p, VisionConfig.PUNCH_REACH, 0.6);
 		if (target == null || !HeroTargets.canHarm(p, target)) {
 			Vision.say(p, "message.projecthero.vision.no_target", ChatFormatting.GRAY);
 			return false;
 		}
-		if (!Vision.spend(p, VisionConfig.PUNCH_COST)) {
+		int step = comboStep(p);
+		if (!Vision.spend(p, step == 0 ? VisionConfig.COMBO_LIGHT_COST : step == 1 ? VisionConfig.COMBO_PHASED_COST : VisionConfig.PUNCH_COST)) {
 			return false;
 		}
-		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
-		punchHit(p, target);
-		Vision.startCooldown(p, VisionAbilityManager.PUNCH, VisionConfig.PUNCH_COOLDOWN);
+		target.invulnerableTime = 0; // each blow of the combo lands
+		ServerLevel level = p.serverLevel();
+		Vec3 at = target.position().add(0, target.getBbHeight() * 0.6, 0);
+		Vec3 moving = target.getDeltaMovement();
+		if (step == 0) {
+			Vision.hit(p, target, VisionConfig.COMBO_LIGHT_DAMAGE);
+			level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 8, 0.2, 0.2, 0.2, 0.2);
+			Vision.sound(level, at, SoundEvents.PLAYER_ATTACK_STRONG, 0.9f, 1.1f);
+		} else if (step == 1) {
+			Vision.hit(p, target, VisionConfig.COMBO_PHASED_DAMAGE, p.damageSources().indirectMagic(p, p));
+			level.sendParticles(Vision.dust(Vision.GOLD, 1.0f), at.x, at.y, at.z, 14, 0.2, 0.3, 0.2, 0.0);
+			Vision.sound(level, at, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.6f, 1.5f);
+		} else {
+			punchHit(p, target);
+			slamSplash(p, target);
+		}
+		if (step < 2) {
+			// the first two hits don't push: two knockbacks carried the target out of the slam's reach
+			target.setDeltaMovement(moving);
+			target.hurtMarked = true;
+		}
+		anim(p, step == 0 ? VisionState.ANIM_LIGHT : step == 1 ? VisionState.ANIM_PHASED : VisionState.ANIM_SLAM);
+		Run r = run(p);
+		r.combo = step == 2 ? 0 : step + 1;
+		r.comboUntil = Vision.now(p) + VisionConfig.COMBO_WINDOW;
+		Vision.startCooldown(p, VisionAbilityManager.PUNCH, step == 2 ? VisionConfig.PUNCH_COOLDOWN : VisionConfig.COMBO_GAP);
 		return true;
+	}
+
+	/** The slam's shock: 8 to everything else within 3 blocks of its target. */
+	private static void slamSplash(ServerPlayer p, LivingEntity target) {
+		ServerLevel level = p.serverLevel();
+		for (LivingEntity e : HeroTargets.harmable(level, p, target.getBoundingBox().inflate(VisionConfig.COMBO_SLAM_RADIUS))) {
+			if (e != target && Vision.hit(p, e, VisionConfig.COMBO_SLAM_SPLASH)) {
+				e.push(0, 0.35, 0);
+				e.hurtMarked = true;
+			}
+		}
+		shake(p, 0.5f, 6, 8);
 	}
 
 	/** The punch lands: 18 and a launch; a wall it hits in the next 1.5 s does 6 more. Public for the tests. */
@@ -395,6 +530,9 @@ public final class VisionMoves {
 	// ================================================================ Shift+G: Phase Strike
 
 	static boolean phaseStrike(ServerPlayer p) {
+		if (gripped(p) != null) {
+			return false;
+		}
 		LivingEntity target = lookTarget(p, VisionConfig.STRIKE_REACH, 0.6);
 		if (target == null || !HeroTargets.canHarm(p, target)) {
 			Vision.say(p, "message.projecthero.vision.no_target", ChatFormatting.GRAY);
@@ -403,8 +541,11 @@ public final class VisionMoves {
 		if (!Vision.spend(p, VisionConfig.STRIKE_COST)) {
 			return false;
 		}
-		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+		anim(p, VisionState.ANIM_REACH);
 		strikeHit(p, target);
+		if (target.isAlive() && grippable(p, target)) {
+			setHeld(p, run(p), target);
+		}
 		Vision.startCooldown(p, VisionAbilityManager.STRIKE, VisionConfig.STRIKE_COOLDOWN);
 		return true;
 	}
@@ -433,47 +574,127 @@ public final class VisionMoves {
 		}
 	}
 
-	// ================================================================ Z: Mind Stone Pulse
+	// ================================================================ Z: Mind Control
 
-	static boolean pulse(ServerPlayer p) {
-		if (!Vision.spend(p, VisionConfig.PULSE_COST)) {
+	static boolean mindControl(ServerPlayer p) {
+		LivingEntity target = lookTarget(p, VisionConfig.MIND_RANGE, 0.8);
+		if (target == null) {
+			Vision.say(p, "message.projecthero.vision.no_target", ChatFormatting.GRAY);
 			return false;
 		}
-		pulseBlast(p);
-		Vision.startCooldown(p, VisionAbilityManager.PULSE, VisionConfig.PULSE_COOLDOWN);
+		if (!VisionMind.controllable(p, target)) {
+			Vision.say(p, "message.projecthero.vision.mind_resisted", ChatFormatting.GRAY);
+			return false;
+		}
+		if (!Vision.spend(p, VisionConfig.MIND_COST)) {
+			return false;
+		}
+		Run r = run(p);
+		freeMind(r);
+		r.mind = (Mob) target;
+		r.mindUntil = Vision.now(p) + VisionConfig.MIND_TICKS;
+		VisionMind.take(p, r.mind);
+		anim(p, VisionState.ANIM_MIND);
+		ServerLevel level = p.serverLevel();
+		Vec3 from = Vision.stonePos(p);
+		Vec3 to = target.getEyePosition();
+		for (int i = 0; i <= 20; i++) {
+			Vec3 at = from.lerp(to, i / 20.0).add(0, Math.sin(i / 20.0 * Math.PI) * 0.4, 0);
+			level.sendParticles(Vision.dust(Vision.GOLD, 0.8f), at.x, at.y, at.z, 1, 0.02, 0.02, 0.02, 0.0);
+		}
+		Vision.sound(p, SoundEvents.ILLUSIONER_CAST_SPELL, 0.6f, 1.3f);
+		Vision.sound(level, to, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 0.7f);
+		Vision.startCooldown(p, VisionAbilityManager.MIND, VisionConfig.MIND_COOLDOWN);
 		return true;
 	}
 
-	/** The burst: 12, a hard shove outward and Glowing to everything in 7 blocks. Public for the tests. Returns how many it hit. */
-	public static int pulseBlast(ServerPlayer p) {
-		ServerLevel level = (ServerLevel) p.level();
-		Vec3 c = p.position().add(0, 1.0, 0);
-		double r = VisionConfig.PULSE_RADIUS;
-		int n = 0;
-		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(c, c).inflate(r))) {
-			if (e == p || e instanceof ArmorStand || e.distanceToSqr(c) > (r + 0.5) * (r + 0.5)) {
-				continue;
-			}
-			if (Vision.hit(p, e, VisionConfig.PULSE_DAMAGE)) {
-				n++;
-			}
-			Vec3 out = e.position().subtract(p.position());
-			Vec3 h = out.horizontalDistanceSqr() < 1.0e-4 ? p.getLookAngle() : new Vec3(out.x, 0, out.z).normalize();
-			e.push(h.x * VisionConfig.PULSE_KNOCKBACK, 0.45, h.z * VisionConfig.PULSE_KNOCKBACK);
-			e.hurtMarked = true;
-			e.addEffect(new MobEffectInstance(MobEffects.GLOWING, VisionConfig.PULSE_GLOW_TICKS, 0, false, false));
+	/** Who fights for him, or null. */
+	public static Mob controlled(ServerPlayer p) {
+		Run r = RUNS.get(p.getUUID());
+		return r == null ? null : r.mind;
+	}
+
+	private static void freeMind(Run r) {
+		if (r.mind != null) {
+			VisionMind.free(r.mind);
+			r.mind = null;
 		}
-		for (int i = 0; i < 48; i++) {
-			double a = i * (Math.PI * 2 / 48);
-			for (double rr = 2.0; rr <= r; rr += 2.5) {
-				level.sendParticles(Vision.dust(Vision.GOLD, 1.6f), c.x + Math.cos(a) * rr, c.y - 0.4, c.z + Math.sin(a) * rr, 1, 0.05, 0.1, 0.05, 0.0);
-			}
+	}
+
+	private static void tickMind(ServerPlayer p, Run r, long now) {
+		if (r.mind == null) {
+			return;
 		}
-		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 30, 0.6, 0.6, 0.6, 0.25);
-		Vision.sound(level, c, SoundEvents.BEACON_DEACTIVATE, 0.6f, 0.6f);
-		Vision.sound(level, c, SoundEvents.GENERIC_EXPLODE.value(), 0.35f, 1.5f);
-		return n;
+		if (!r.mind.isAlive() || r.mind.isRemoved() || r.mind.level() != p.level() || now >= r.mindUntil) {
+			freeMind(r);
+			return;
+		}
+		VisionMind.tick(p, r.mind);
+	}
+
+	// ================================================================ C: Entomb
+
+	static boolean entomb(ServerPlayer p) {
+		LivingEntity target = lookTarget(p, VisionConfig.ENTOMB_RANGE, 0.8);
+		if (target == null) {
+			Vision.say(p, "message.projecthero.vision.no_target", ChatFormatting.GRAY);
+			return false;
+		}
+		if (!VisionEntomb.entombable(p, target)) {
+			Vision.say(p, "message.projecthero.vision.entomb_refused", ChatFormatting.GRAY);
+			return false;
+		}
+		if (!Vision.spend(p, VisionConfig.ENTOMB_COST)) {
+			return false;
+		}
+		Run r = run(p);
+		releaseEntombed(r);
+		anim(p, VisionState.ANIM_ENTOMB);
+		Vision.hit(p, target, VisionConfig.ENTOMB_DAMAGE);
+		if (target.isAlive()) {
+			r.entombed = target;
+			r.entombAt = target.position();
+			r.entombStart = Vision.now(p);
+			VisionEntomb.sink(target);
+			stun(target, VisionEntomb.ticksFor(target));
+		}
+		Vision.sound(p.serverLevel(), target.position(), SoundEvents.ROOTED_DIRT_BREAK, 1.2f, 0.6f);
+		Vision.sound(p.serverLevel(), target.position(), SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.6f, 0.7f);
+		Vision.startCooldown(p, VisionAbilityManager.ENTOMB, VisionConfig.ENTOMB_COOLDOWN);
+		return true;
+	}
+
+	private static void releaseEntombed(Run r) {
+		if (r.entombed != null) {
+			VisionEntomb.raise(r.entombed);
+			r.entombed = null;
+		}
+	}
+
+	private static void tickEntombed(Run r, long now) {
+		LivingEntity t = r.entombed;
+		if (t == null) {
+			return;
+		}
+		if (t.isRemoved()) {
+			r.entombed = null; // unloaded: its saved height puts it back on top when it loads
+		} else if (!t.isAlive() || now - r.entombStart >= VisionEntomb.ticksFor(t)) {
+			releaseEntombed(r);
+		} else {
+			VisionEntomb.hold(t, r.entombAt, (int) (now - r.entombStart));
+		}
+	}
+
+	// ================================================================ V: Phase Veil
+
+	static boolean veil(ServerPlayer p) {
+		if (!Vision.spend(p, VisionConfig.VEIL_COST)) {
+			return false;
+		}
+		anim(p, VisionState.ANIM_VEIL);
+		VisionVeil.cast(p);
+		Vision.startCooldown(p, VisionAbilityManager.VEIL, VisionConfig.VEIL_COOLDOWN);
+		return true;
 	}
 
 	// ================================================================ Shift+Z: Mind Stone Unleashed
@@ -532,6 +753,13 @@ public final class VisionMoves {
 		if (!BeamClash.inClash(p)) {
 			unleashTick(p, from, end); // v0.17.7: each creature on its own clock (EyeBeamHits)
 		}
+		if (age == VisionConfig.UNLEASH_TICKS - VisionConfig.UNLEASH_FINISH_TICKS) {
+			anim(p, VisionState.ANIM_FINISH);
+			Vision.sound(level, from, SoundEvents.WARDEN_SONIC_CHARGE, 0.5f, 2.0f);
+		}
+		if (age == VisionConfig.UNLEASH_TICKS - 1) {
+			unleashBlast(p, end);
+		}
 		if (age % 2 == 0) {
 			level.sendParticles(Vision.dust(Vision.GOLD, 2.2f), end.x, end.y, end.z, 8, 0.5, 0.5, 0.5, 0.0);
 			level.sendParticles(ParticleTypes.END_ROD, end.x, end.y, end.z, 3, 0.3, 0.3, 0.3, 0.05);
@@ -564,6 +792,34 @@ public final class VisionMoves {
 		return n;
 	}
 
+	/** The finish: 30 to everything within 5 blocks of where the beam points, less toward the edge. No blocks are harmed. */
+	public static int unleashBlast(ServerPlayer p, Vec3 at) {
+		ServerLevel level = p.serverLevel();
+		double rad = VisionConfig.UNLEASH_BLAST_RADIUS;
+		int n = 0;
+		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(at, at).inflate(rad))) {
+			double d = e.getBoundingBox().getCenter().distanceTo(at);
+			if (d > rad + 0.5) {
+				continue;
+			}
+			e.invulnerableTime = 0;
+			if (Vision.hit(p, e, VisionConfig.UNLEASH_BLAST_DAMAGE * (float) (1.0 - 0.5 * Math.min(1.0, d / rad)))) {
+				n++;
+			}
+			Vec3 out = e.position().subtract(at);
+			Vec3 h = out.horizontalDistanceSqr() < 1.0e-4 ? Vec3.ZERO : new Vec3(out.x, 0, out.z).normalize();
+			e.push(h.x * 1.2, 0.6, h.z * 1.2);
+			e.hurtMarked = true;
+		}
+		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.FLASH, at.x, at.y, at.z, 2, 0.5, 0.5, 0.5, 0);
+		level.sendParticles(Vision.dust(Vision.GOLD, 3.0f), at.x, at.y, at.z, 90, rad * 0.4, rad * 0.3, rad * 0.4, 0.0);
+		level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 60, 0.4, 0.4, 0.4, 0.45);
+		Vision.sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 1.0f, 0.8f);
+		shake(p, 0.8f, 12, 24);
+		return n;
+	}
+
 	static void endUnleash(ServerPlayer p, Run r) {
 		r.anchor = null;
 		VisionState n = Vision.state(p).copy();
@@ -581,6 +837,7 @@ public final class VisionMoves {
 			return false;
 		}
 		Run r = run(p);
+		anim(p, VisionState.ANIM_DASH);
 		r.dashDir = p.getLookAngle().normalize();
 		r.dashLeft = VisionConfig.DASH_TICKS;
 		VisionState n = Vision.state(p).copy();
@@ -621,6 +878,7 @@ public final class VisionMoves {
 			return false;
 		}
 		Run r = run(p);
+		anim(p, VisionState.ANIM_DIVE);
 		r.diveTicks = 0;
 		r.diveTarget = null;
 		long now = Vision.now(p);
@@ -786,6 +1044,8 @@ public final class VisionMoves {
 		VisionState s = Vision.state(p).copy();
 		s.diveUntil = Vision.now(p) + 3;
 		Vision.save(p, s);
+		anim(p, VisionState.ANIM_LAND);
+		shake(p, 0.9f, 10, 16);
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y + 0.3, c.z, 1, 0, 0, 0, 0);
 		level.sendParticles(Vision.dust(Vision.GOLD, 2.4f), c.x, c.y + 0.4, c.z, 60, 2.0, 0.4, 2.0, 0.0);
 		level.sendParticles(ParticleTypes.CRIT, c.x, c.y + 0.2, c.z, 40, 2.0, 0.2, 2.0, 0.3);
@@ -798,36 +1058,30 @@ public final class VisionMoves {
 		return VisionConfig.METEOR_DAMAGE + Math.min(VisionConfig.METEOR_BONUS_MAX, (float) Math.max(0.0, fallen) * VisionConfig.METEOR_PER_BLOCK);
 	}
 
-	// ================================================================ C: Synthezoid Grip
+	// ================================================================ the creature on his arm (Phase Strike)
 
+	/** What he is holding up, or null. */
 	public static LivingEntity gripped(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
 		return r == null ? null : r.gripped;
 	}
 
-	static boolean grip(ServerPlayer p) {
-		Run r = run(p);
-		if (r.gripped != null) {
-			hurl(p, r);
-			return true;
-		}
-		LivingEntity target = lookTarget(p, VisionConfig.GRIP_REACH, 0.6);
-		if (target == null || !grippable(p, target)) {
-			Vision.say(p, "message.projecthero.vision.grip_none", ChatFormatting.GRAY);
-			return false;
-		}
-		if (!Vision.spend(p, VisionConfig.GRIP_COST)) {
-			return false;
-		}
-		r.gripped = target;
-		r.gripStart = Vision.now(p);
-		Vision.sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.6f, 0.8f);
-		return true;
+	/** Not a boss, not a player, up to 120 health. */
+	public static boolean grippable(ServerPlayer p, LivingEntity t) {
+		return !(t instanceof net.minecraft.world.entity.player.Player) && !VisionMind.isBoss(t) && t.getMaxHealth() <= VisionConfig.HOLD_MAX_HEALTH
+				&& !t.isPassenger() && !VisionEntomb.entombed(t) && HeroTargets.canHarm(p, t) && t.getBbHeight() <= 3.5f;
 	}
 
-	public static boolean grippable(ServerPlayer p, LivingEntity t) {
-		return t.isAlive() && !(t instanceof ArmorStand) && t.getMaxHealth() <= VisionConfig.GRIP_MAX_HEALTH && !t.isPassenger()
-				&& HeroTargets.canHarm(p, t) && t.getBbHeight() <= 3.5f;
+	private static void setHeld(ServerPlayer p, Run r, LivingEntity t) {
+		r.gripped = t;
+		VisionState n = Vision.state(p).copy();
+		if (t == null) {
+			n.marks.remove(VisionState.HELD);
+		} else {
+			r.gripStart = Vision.now(p);
+			n.marks.put(VisionState.HELD, (long) t.getId() + 1);
+		}
+		Vision.save(p, n);
 	}
 
 	private static void holdGripped(ServerPlayer p, Run r, long now) {
@@ -835,55 +1089,73 @@ public final class VisionMoves {
 		if (t == null) {
 			return;
 		}
-		if (!t.isAlive() || t.isRemoved() || t.level() != p.level() || t.distanceToSqr(p) > 100 || now - r.gripStart > VisionConfig.GRIP_MAX_TICKS) {
-			dropGripped(p, r, true);
+		if (!t.isAlive() || t.isRemoved() || t.level() != p.level() || t.distanceToSqr(p) > 100 || now - r.gripStart > VisionConfig.HOLD_MAX_TICKS) {
+			dropGripped(p, r);
 			return;
 		}
 		Vec3 look = p.getLookAngle();
 		Vec3 flat = new Vec3(look.x, 0, look.z);
 		flat = flat.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : flat.normalize();
-		Vec3 at = p.position().add(flat.scale(1.2 + t.getBbWidth() * 0.6)).add(0, Math.max(0.2, 1.2 - t.getBbHeight() * 0.5), 0);
-		if (t instanceof ServerPlayer sp) {
-			sp.teleportTo(at.x, at.y, at.z);
-		} else {
-			t.setPos(at.x, at.y, at.z);
-		}
+		double up = Math.min(1.0, (now - r.gripStart) / 8.0) * 0.7;
+		Vec3 at = p.position().add(flat.scale(1.0 + t.getBbWidth() * 0.5)).add(0, up, 0);
+		t.setPos(at.x, at.y, at.z);
 		t.setDeltaMovement(Vec3.ZERO);
 		t.resetFallDistance();
 		t.hurtMarked = true;
 		if (now % 4 == 0) {
-			((ServerLevel) p.level()).sendParticles(Vision.dust(Vision.GOLD, 0.8f), t.getX(), t.getY() + t.getBbHeight() * 0.5, t.getZ(), 2, 0.2,
-					0.3, 0.2, 0.0);
+			((ServerLevel) p.level()).sendParticles(Vision.dust(Vision.GOLD, 0.8f), t.getX(), t.getY() + t.getBbHeight() * 0.6, t.getZ(), 3, 0.15,
+					0.2, 0.15, 0.0);
 		}
 	}
 
-	/** C again: hurled along his look; it takes 10 when it hits something in the next 2 s. */
-	static void hurl(ServerPlayer p, Run r) {
+	/** G while holding: thrown along his look; it takes 10 when it hits something in the next 2 s, and so does what it hits. */
+	static boolean hurl(ServerPlayer p, Run r) {
 		LivingEntity t = r.gripped;
-		r.gripped = null;
-		Vision.startCooldown(p, VisionAbilityManager.GRIP, VisionConfig.GRIP_COOLDOWN);
-		if (t == null || !t.isAlive()) {
-			return;
-		}
-		Vec3 v = p.getLookAngle().scale(VisionConfig.GRIP_THROW_SPEED).add(0, 0.25, 0);
-		t.setDeltaMovement(v);
+		setHeld(p, r, null);
+		anim(p, VisionState.ANIM_THROW);
+		t.setDeltaMovement(p.getLookAngle().scale(VisionConfig.HOLD_THROW_SPEED).add(0, 0.25, 0));
 		t.hurtMarked = true;
 		t.resetFallDistance();
 		r.thrown = t;
-		r.thrownUntil = Vision.now(p) + VisionConfig.GRIP_IMPACT_TICKS;
-		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
-		Vision.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.6f, 0.7f);
+		r.thrownUntil = Vision.now(p) + VisionConfig.HOLD_IMPACT_TICKS;
+		Vision.startCooldown(p, VisionAbilityManager.PUNCH, VisionConfig.PUNCH_COOLDOWN);
+		Vision.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 0.7f);
+		return true;
 	}
 
-	private static void dropGripped(ServerPlayer p, Run r, boolean cooldown) {
+	/** R while holding: the Mind Stone goes off in its face, 22 and a launch. */
+	static boolean pointBlank(ServerPlayer p, Run r) {
+		if (!Vision.spend(p, VisionConfig.HOLD_BLAST_COST)) {
+			return false;
+		}
 		LivingEntity t = r.gripped;
-		r.gripped = null;
-		if (t != null && t.isAlive()) {
+		setHeld(p, r, null);
+		anim(p, VisionState.ANIM_BLAST);
+		t.invulnerableTime = 0;
+		Vision.hit(p, t, VisionConfig.HOLD_BLAST_DAMAGE);
+		Vec3 look = p.getLookAngle();
+		t.setDeltaMovement(look.x * 1.5, 0.35, look.z * 1.5);
+		t.hurtMarked = true;
+		ServerLevel level = p.serverLevel();
+		Vec3 at = t.position().add(0, t.getBbHeight() * 0.7, 0);
+		level.sendParticles(ParticleTypes.FLASH, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		level.sendParticles(Vision.dust(Vision.GOLD, 1.8f), at.x, at.y, at.z, 30, 0.3, 0.3, 0.3, 0.0);
+		level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 16, 0.2, 0.2, 0.2, 0.2);
+		Vision.sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.4f, 1.6f);
+		Vision.sound(level, at, SoundEvents.BEACON_DEACTIVATE, 0.5f, 2.0f);
+		Vision.startCooldown(p, VisionAbilityManager.BEAM, VisionConfig.BEAM_COOLDOWN);
+		return true;
+	}
+
+	private static void dropGripped(ServerPlayer p, Run r) {
+		LivingEntity t = r.gripped;
+		if (t == null) {
+			return;
+		}
+		setHeld(p, r, null);
+		if (t.isAlive()) {
 			t.setDeltaMovement(Vec3.ZERO);
 			t.hurtMarked = true;
-		}
-		if (cooldown && t != null) {
-			Vision.startCooldown(p, VisionAbilityManager.GRIP, VisionConfig.GRIP_COOLDOWN);
 		}
 	}
 
@@ -896,7 +1168,7 @@ public final class VisionMoves {
 			r.thrown = null;
 			return;
 		}
-		boolean struck = t.horizontalCollision || (now - (r.thrownUntil - VisionConfig.GRIP_IMPACT_TICKS) > 3 && (t.verticalCollision || t.onGround()));
+		boolean struck = t.horizontalCollision || (now - (r.thrownUntil - VisionConfig.HOLD_IMPACT_TICKS) > 3 && (t.verticalCollision || t.onGround()));
 		LivingEntity other = null;
 		for (LivingEntity e : HeroTargets.harmable(p.level(), p, t.getBoundingBox().inflate(0.3))) {
 			if (e != p && e != t && !(e instanceof ArmorStand)) {
@@ -908,9 +1180,9 @@ public final class VisionMoves {
 			return;
 		}
 		r.thrown = null;
-		Vision.hit(p, t, VisionConfig.GRIP_IMPACT_DAMAGE);
+		Vision.hit(p, t, VisionConfig.HOLD_IMPACT_DAMAGE);
 		if (other != null) {
-			Vision.hit(p, other, VisionConfig.GRIP_IMPACT_DAMAGE);
+			Vision.hit(p, other, VisionConfig.HOLD_IMPACT_DAMAGE);
 		}
 		ServerLevel level = (ServerLevel) p.level();
 		level.sendParticles(ParticleTypes.CRIT, t.getX(), t.getY() + t.getBbHeight() * 0.5, t.getZ(), 14, 0.3, 0.4, 0.3, 0.1);
@@ -958,5 +1230,55 @@ public final class VisionMoves {
 		tickBeam(p, r, now);
 		tickLance(p, now);
 		tickUnleash(p, r, now);
+		tickMind(p, r, now);
+		tickEntombed(r, now);
+		tickQuake(p, r);
+		VisionVeil.tick(p);
+	}
+
+	/** Diamond Density: a landing from 2.5 blocks or more shakes the ground (the meteor drop has its own impact). */
+	private static void tickQuake(ServerPlayer p, Run r) {
+		if (!Vision.dense(p) || r.diveMode != DIVE_NONE || p.isInWater() || p.getAbilities().flying) {
+			r.fallTop = Double.NaN;
+			return;
+		}
+		if (!p.onGround()) {
+			r.fallTop = Double.isNaN(r.fallTop) ? p.getY() : Math.max(r.fallTop, p.getY());
+			return;
+		}
+		double fell = Double.isNaN(r.fallTop) ? 0.0 : r.fallTop - p.getY();
+		r.fallTop = Double.NaN;
+		if (fell >= VisionConfig.QUAKE_MIN_FALL) {
+			quake(p, fell);
+		}
+	}
+
+	public static float quakeDamage(double fell) {
+		return (float) Math.min(VisionConfig.QUAKE_MAX_DAMAGE, VisionConfig.QUAKE_DAMAGE + VisionConfig.QUAKE_PER_BLOCK * Math.max(0.0, fell));
+	}
+
+	/** Public for the tests. Returns how many it hit. */
+	public static int quake(ServerPlayer p, double fell) {
+		ServerLevel level = p.serverLevel();
+		Vec3 c = p.position();
+		double rad = VisionConfig.QUAKE_RADIUS;
+		int n = 0;
+		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(c, c).inflate(rad, 1.5, rad))) {
+			if (e.onGround() && e.distanceToSqr(c) <= rad * rad && Vision.hit(p, e, quakeDamage(fell))) {
+				e.push(0, 0.5, 0);
+				e.hurtMarked = true;
+				n++;
+			}
+		}
+		anim(p, VisionState.ANIM_LAND);
+		var ground = level.getBlockState(p.getOnPos());
+		if (!ground.isAir()) {
+			level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), c.x, c.y + 0.1, c.z, 80, rad * 0.45, 0.1,
+					rad * 0.45, 0.2);
+		}
+		Vision.sound(level, c, SoundEvents.ANVIL_LAND, 0.4f, 0.4f);
+		Vision.sound(level, c, SoundEvents.GENERIC_EXPLODE.value(), 0.4f, 0.6f);
+		shake(p, 0.7f, 8, 14);
+		return n;
 	}
 }

@@ -16,25 +16,27 @@ import net.minecraft.world.entity.player.Player;
  * when {@link #hasContext} is true. Shift is read server-side; a key's release goes to the same move its press did.
  *
  * <pre>
- *   R  Mind Stone Beam (hold)   Shift+R  Solar Lance
- *   G  Density Punch            Shift+G  Phase Strike
- *   Z  Mind Stone Pulse         Shift+Z  Mind Stone Unleashed
+ *   R  quick shot (tap) / Mind Stone Beam (hold)   Shift+R  Solar Lance (hold to charge)
+ *   G  Density Combo            Shift+G  Phase Strike (then G throws, R blasts)
+ *   Z  Mind Control             Shift+Z  Mind Stone Unleashed
  *   X  Phase Dash               Shift+X  Density Dive
- *   C  Synthezoid Grip          Shift+C  Diamond Density (toggle)
- *   V  Human Hologram (toggle)  Shift+V  Intangibility (toggle)
+ *   C  Entomb                   Shift+C  Diamond Density (toggle)
+ *   V  Phase Veil               Shift+V  Intangibility (toggle)
+ *   H  Human Hologram (toggle; Shift+H is the power selector)
  * </pre>
- * Flight is double-tap Space ({@link VisionFlight}). H stays the power selector and N does nothing for him.
+ * Flight is double-tap Space ({@link VisionFlight}). N does nothing for him.
  */
 public final class VisionAbilityManager {
 	public static final String BEAM = "mind_beam";
 	public static final String LANCE = "solar_lance";
 	public static final String PUNCH = "density_punch";
 	public static final String STRIKE = "phase_strike";
-	public static final String PULSE = "mind_pulse";
+	public static final String MIND = "mind_control";
 	public static final String UNLEASH = "unleashed";
 	public static final String DASH = "phase_dash";
 	public static final String DIVE = "density_dive";
-	public static final String GRIP = "grip";
+	public static final String ENTOMB = "entomb";
+	public static final String VEIL = "phase_veil";
 	public static final String DENSITY = "diamond_density";
 	public static final String HOLOGRAM = "hologram";
 	public static final String PHASE = "intangibility";
@@ -62,6 +64,13 @@ public final class VisionAbilityManager {
 	}
 
 	static void tick(ServerPlayer player) {
+	}
+
+	/** H (sent by the client when Vision is the power the keys drive). */
+	public static void pressHologram(ServerPlayer player) {
+		if (hasContext(player) && player.isAlive() && !player.isSpectator()) {
+			VisionMoves.use(player, HOLOGRAM);
+		}
 	}
 
 	public static void handle(ServerPlayer player, AbilitySlot slot, boolean pressed) {
@@ -95,9 +104,9 @@ public final class VisionAbilityManager {
 		VisionMoves.use(player, id);
 	}
 
-	/** R (the Mind Stone Beam) is a hold. */
+	/** R (shot or beam) and Shift+R (the lance) act on the release too. */
 	public static boolean isHold(String id) {
-		return BEAM.equals(id);
+		return BEAM.equals(id) || LANCE.equals(id);
 	}
 
 	/** The toggles and the dash work while intangible; nothing else does (he can't touch anything). Client-safe. */
@@ -110,9 +119,9 @@ public final class VisionAbilityManager {
 			case SLOT_1 -> shift ? LANCE : BEAM;
 			case SLOT_2 -> shift ? STRIKE : PUNCH;
 			case SLOT_3 -> shift ? DIVE : DASH;
-			case SLOT_4 -> shift ? UNLEASH : PULSE;
-			case SLOT_5 -> shift ? PHASE : HOLOGRAM;
-			case SLOT_6 -> shift ? DENSITY : GRIP;
+			case SLOT_4 -> shift ? UNLEASH : MIND;
+			case SLOT_5 -> shift ? PHASE : VEIL;
+			case SLOT_6 -> shift ? DENSITY : ENTOMB;
 			default -> null;
 		};
 	}
@@ -125,15 +134,16 @@ public final class VisionAbilityManager {
 	/** Energy a move costs (the HUD greys a move he can't pay for). The beam and the toggles: what they need to start. */
 	public static float cost(String id) {
 		return switch (id) {
-			case BEAM -> VisionConfig.BEAM_START_COST;
+			case BEAM -> VisionConfig.SHOT_COST;
 			case LANCE -> VisionConfig.LANCE_COST;
-			case PUNCH -> VisionConfig.PUNCH_COST;
+			case PUNCH -> VisionConfig.COMBO_LIGHT_COST;
 			case STRIKE -> VisionConfig.STRIKE_COST;
-			case PULSE -> VisionConfig.PULSE_COST;
+			case MIND -> VisionConfig.MIND_COST;
 			case UNLEASH -> VisionConfig.UNLEASH_COST;
 			case DASH -> VisionConfig.DASH_COST;
 			case DIVE -> VisionConfig.DIVE_COST;
-			case GRIP -> VisionConfig.GRIP_COST;
+			case ENTOMB -> VisionConfig.ENTOMB_COST;
+			case VEIL -> VisionConfig.VEIL_COST;
 			case DENSITY -> 1f;
 			case PHASE -> VisionConfig.PHASE_START_COST;
 			default -> 0f;
@@ -155,11 +165,12 @@ public final class VisionAbilityManager {
 			case LANCE -> VisionConfig.LANCE_COOLDOWN;
 			case PUNCH -> VisionConfig.PUNCH_COOLDOWN;
 			case STRIKE -> VisionConfig.STRIKE_COOLDOWN;
-			case PULSE -> VisionConfig.PULSE_COOLDOWN;
+			case MIND -> VisionConfig.MIND_COOLDOWN;
 			case UNLEASH -> VisionConfig.UNLEASH_COOLDOWN;
 			case DASH -> VisionConfig.DASH_COOLDOWN;
 			case DIVE -> VisionConfig.DIVE_COOLDOWN;
-			case GRIP -> VisionConfig.GRIP_COOLDOWN;
+			case ENTOMB -> VisionConfig.ENTOMB_COOLDOWN;
+			case VEIL -> VisionConfig.VEIL_COOLDOWN;
 			case DENSITY -> VisionConfig.DENSITY_TOGGLE_COOLDOWN;
 			case HOLOGRAM -> VisionConfig.HOLOGRAM_TOGGLE_COOLDOWN;
 			case PHASE -> VisionConfig.PHASE_TOGGLE_COOLDOWN;
