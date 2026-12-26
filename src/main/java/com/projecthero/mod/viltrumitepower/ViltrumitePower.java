@@ -196,6 +196,10 @@ public final class ViltrumitePower {
 
 	/** After {@link #grant}, for the Blood: the painful way in. */
 	public static void awaken(ServerPlayer p) {
+		var advancement = p.getServer().getAdvancements().get(com.projecthero.mod.ProjectHeroMod.id("viltrumite_power"));
+		if (advancement != null) {
+			p.getAdvancements().award(advancement, "code_trigger");
+		}
 		edit(p, s -> {
 			s.awakenAt = now(p);
 			s.anim = VpAnim.AWAKEN;

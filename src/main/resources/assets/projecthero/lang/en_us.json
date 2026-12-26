@@ -19410,6 +19410,8 @@
   "message.projecthero.viltrumite.grab_hint": "Hold R: beat   G: throw   Shift+G: slam",
   "message.projecthero.viltrumite.relentless.on": "Relentless: more damage, no healing",
   "message.projecthero.viltrumite.relentless.off": "Relentless off",
+  "advancement.projecthero.viltrumite_power.title": "In the Blood",
+  "advancement.projecthero.viltrumite_power.description": "Take in Viltrumite Blood and wake up with its power",
   "message.projecthero.viltrumite.last_stand": "LAST STAND",
   "item.projecthero.viltrumite_spawn_egg": "Viltrumite Spawn Egg",
   "boss.projecthero.viltrumite.enraged": " (Enraged)",
