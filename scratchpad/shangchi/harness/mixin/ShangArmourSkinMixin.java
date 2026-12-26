@@ -13,6 +13,6 @@ import net.minecraft.client.resources.PlayerSkin;
 public abstract class ShangArmourSkinMixin {
 	@Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
 	private void projecthero$shaSkin(CallbackInfoReturnable<PlayerSkin> cir) {
-		cir.setReturnValue(com.projecthero.mod.client.ShangArmourHarness.skin(cir.getReturnValue()));
+		cir.setReturnValue(com.projecthero.mod.client.ShangArmourHarness.skin(cir.getReturnValue(), ((AbstractClientPlayer) (Object) this).getGameProfile().getName()));
 	}
 }

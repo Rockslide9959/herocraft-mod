@@ -100,6 +100,13 @@ and a fetch don't bring it up. At ease his first-person arm *is* vanilla's (`Sha
 **Tap or hold** is settled per key in `ShangMoves` (`tap`, `hold`, `letGo`); `ShangAbilityManager.idsOf` gives a key's four moves
 {tap, Shift, held, Shift held}, and HUD, move list and tests all read them from there.
 
+**On the arm every ring fits snugly** (user: "whether you have regular body or thin arms"). `RingFit` measures how thick the arm is where each ring sits,
+from the model parts and texture pixels really drawn on that player: the arm (wide or thin, each with its own middle), the skin's outer layer when
+it is switched on, a costume's or the outfit's sleeve, vanilla and GeckoLib armour. Where a sleeve's texture is empty it doesn't count, so under an
+iron chestplate the rings sit on the bare forearm. The hole is a true rounded rectangle (`RingMesh.outline`), a hair (0.07 px) off the arm; a
+ring opens only while it passes over the hand. Never scale the rings to fit armour, and never ask the local player: whoever draws a new kind of
+sleeve calls `RingFit.note` while drawing it. In first person the armour doesn't count, because the game doesn't draw it there.
+
 **No ring is ever wider than one block** (user), growing included. `RingPaths.fit` is the one limit, and everything that draws a ring goes
 through it. Big things are energy loops with small rings racing along them. `RingWorld.widest` keeps the widest one drawn, for the film
 harness to print.

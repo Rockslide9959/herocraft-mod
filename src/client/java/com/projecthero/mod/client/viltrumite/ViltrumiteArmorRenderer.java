@@ -73,6 +73,7 @@ public final class ViltrumiteArmorRenderer implements ArmorRenderer {
 			}
 		}
 		ArmorRenderer.renderPart(pose, buffers, light, stack, m, slot == EquipmentSlot.LEGS ? INNER : regent ? REGENT : OUTER);
+		com.projecthero.mod.client.shangchi.RingFit.note(slot == EquipmentSlot.LEGS ? INNER : regent ? REGENT : OUTER, m);
 	}
 
 	private static CubeListBuilder box(int u, int v, boolean mirror, float x, float y, float z, float w, float h, float d, float grow) {

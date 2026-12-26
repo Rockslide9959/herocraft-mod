@@ -63,8 +63,12 @@ public final class ShangBareSkin {
 			return;
 		}
 		boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM, film = ShangOutfitItem.filmIn(p, EquipmentSlot.CHEST);
-		draw(pose, buffers, light, overlay, p, right, arm(true, slim, film), PlayerModelPart.RIGHT_SLEEVE);
-		draw(pose, buffers, light, overlay, p, left, arm(false, slim, film), PlayerModelPart.LEFT_SLEEVE);
+		if (draw(pose, buffers, light, overlay, p, right, arm(true, slim, film), PlayerModelPart.RIGHT_SLEEVE)) {
+			RingFit.note(p.getSkin().texture(), arm(true, slim, film), true);
+		}
+		if (draw(pose, buffers, light, overlay, p, left, arm(false, slim, film), PlayerModelPart.LEFT_SLEEVE)) {
+			RingFit.note(p.getSkin().texture(), arm(false, slim, film), false);
+		}
 	}
 
 	/** Under the film trousers, unless he has something on his feet. */
@@ -76,12 +80,13 @@ public final class ShangBareSkin {
 		draw(pose, buffers, light, overlay, p, left, ankle(false), PlayerModelPart.LEFT_PANTS_LEG);
 	}
 
-	private static void draw(PoseStack pose, MultiBufferSource buffers, int light, int overlay, AbstractClientPlayer p, @Nullable ModelPart limb, ModelPart skin,
+	private static boolean draw(PoseStack pose, MultiBufferSource buffers, int light, int overlay, AbstractClientPlayer p, @Nullable ModelPart limb, ModelPart skin,
 			PlayerModelPart shown) {
 		if (limb == null || !limb.visible || !p.isModelPartShown(shown)) {
-			return;
+			return false;
 		}
 		skin.copyFrom(limb);
 		skin.render(pose, buffers.getBuffer(RenderType.entityTranslucent(p.getSkin().texture())), light, overlay);
+		return true;
 	}
 }

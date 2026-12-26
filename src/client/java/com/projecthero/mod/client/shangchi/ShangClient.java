@@ -22,6 +22,18 @@ public final class ShangClient {
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.temple.RingTempleWorldgen.MASTER, TempleMasterRenderer::new);
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.dojo.Dojo.ARTIST,
 				c -> new KungFuFoeRenderer<>(c, com.projecthero.mod.ProjectHeroMod.id("textures/entity/shangchi/martial_artist.png")));
+		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
+				.registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
+					@Override
+					public net.minecraft.resources.ResourceLocation getFabricId() {
+						return com.projecthero.mod.ProjectHeroMod.id("ring_fit");
+					}
+
+					@Override
+					public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager manager) {
+						RingFit.reset();
+					}
+				});
 		WorldRenderEvents.START.register(RingWorld::start);
 		WorldRenderEvents.AFTER_ENTITIES.register(RingWorld::render);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE,

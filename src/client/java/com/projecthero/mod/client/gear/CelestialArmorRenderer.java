@@ -52,6 +52,7 @@ public final class CelestialArmorRenderer implements ArmorRenderer {
 			return;
 		}
 		ArmorRenderer.renderPart(pose, buffers, light, stack, m, legs ? LAYER_2 : LAYER_1);
+		com.projecthero.mod.client.shangchi.RingFit.note(legs ? LAYER_2 : LAYER_1, m);
 		g.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(legs ? GLOW_2 : GLOW_1)), LightTexture.FULL_BRIGHT,
 				OverlayTexture.NO_OVERLAY);
 	}

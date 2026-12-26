@@ -366,7 +366,9 @@ public final class QuirkCostume {
 			ResourceLocation texture, boolean head, boolean body, boolean legs) {
 		RenderType type = RenderType.entityTranslucent(texture);
 		posed(base(slim), parent, true, head, body, legs).renderToBuffer(pose, buffers.getBuffer(type), light, overlay, 0xFFFFFFFF);
+		com.projecthero.mod.client.shangchi.RingFit.note(texture, base(slim)); // v0.18.11
 		posed(over(slim), parent, false, head, body, legs).renderToBuffer(pose, buffers.getBuffer(type), light, overlay, 0xFFFFFFFF);
+		com.projecthero.mod.client.shangchi.RingFit.note(texture, over(slim));
 	}
 
 	// ---------------------------------------------------------------- drawing
@@ -485,6 +487,8 @@ public final class QuirkCostume {
 		sleeve.visible = true;
 		a.render(pose, buffers.getBuffer(RenderType.entityTranslucent(chest.id())), light, OverlayTexture.NO_OVERLAY);
 		sleeve.render(pose, buffers.getBuffer(RenderType.entityTranslucent(chest.id())), light, OverlayTexture.NO_OVERLAY);
+		com.projecthero.mod.client.shangchi.RingFit.note(chest.id(), a, right); // v0.18.11
+		com.projecthero.mod.client.shangchi.RingFit.note(chest.id(), sleeve, right);
 		com.projecthero.mod.client.shangchi.ShangBareSkin.arms(pose, buffers, light, OverlayTexture.NO_OVERLAY, player, right ? arm : null, right ? null : arm); // v0.18.11
 	}
 }

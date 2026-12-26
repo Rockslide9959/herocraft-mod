@@ -457,6 +457,12 @@ public final class RingFlight {
 		}
 	}
 
+	/** How far a ring opens {@code y} pixels down the arm: wide only while it passes over the hand. */
+	private static float open(float y) {
+		float k = Mth.clamp((y - 9.2f) / (OFF_HAND - 9.2f), 0, 1);
+		return 1 + 0.35f * k * (2 - k);
+	}
+
 	/** On his arm: still, or just back and settling. */
 	private static void rest(View v, float slot, double now, float warm) {
 		double a = now - v.landedAt;
@@ -467,7 +473,7 @@ public final class RingFlight {
 			double k = Math.max(0, b) / 4;
 			v.y = (float) Mth.lerp(k * k * (3 - 2 * k), v.from, slot);
 		}
-		v.grow = 1 + (a < 10 ? (float) (0.10 * Math.exp(-a * 0.5)) : 0);
+		v.grow = 1 + (a < 10 ? (float) (0.03 * Math.exp(-a * 0.5)) : 0);
 		v.tilt = a < 14 ? (float) (0.22 * Math.exp(-a * 0.35) * Math.sin(a * 1.9)) : 0;
 		v.spin = 0;
 		v.heat = Math.max(warm, a < 30 ? (float) (1 - a / 30) : 0);
@@ -495,7 +501,7 @@ public final class RingFlight {
 			float k = (float) (age / SLIDE_OFF);
 			v.onArm = true;
 			v.y = Mth.lerp(k * k * (1.6f - 0.6f * k), slot, OFF_HAND);
-			v.grow = 1 + 0.35f * k;
+			v.grow = open(v.y);
 			v.spin = k * 1.5f;
 			v.tilt = 0;
 			return;
@@ -628,7 +634,7 @@ public final class RingFlight {
 		float to = own ? 4.4f + (4 - k) * 1.72f : 5.26f + (4 - k) * 1.72f;
 		v.spin = (float) (age * 0.16 * (own ? 1 : -1));
 		v.tilt = 0.05f * Mth.sin((float) age * 0.3f + i);
-		v.grow = 1.04f;
+		v.grow = 1;
 		if (own && v.fromArm) {
 			double w = Mth.clamp(age / 5, 0, 1);
 			v.right = v.onArm = true;
@@ -640,7 +646,7 @@ public final class RingFlight {
 			v.onArm = true;
 			v.right = own;
 			v.y = (float) Mth.lerp(age / SLIDE_OFF, slot, OFF_HAND);
-			v.grow = 1 + 0.35f * (float) (age / SLIDE_OFF);
+			v.grow = open(v.y);
 			return;
 		}
 		if (over < 6) {
@@ -656,7 +662,7 @@ public final class RingFlight {
 		double w = Mth.clamp((over - 6) / 3, 0, 1);
 		v.right = v.onArm = true;
 		v.y = (float) Mth.lerp(1 - (1 - w) * (1 - w), OFF_HAND, to);
-		v.grow = Mth.lerp((float) w, 1.35f, 1.04f);
+		v.grow = Math.min(open(v.y), Mth.lerp((float) w, 1.35f, 1));
 	}
 
 	/** All ten round his fists: five on each, big and turning. */
@@ -750,7 +756,7 @@ public final class RingFlight {
 			float k = (float) v.flight.slid(now);
 			v.onArm = true;
 			v.y = v.flight.y(now, slot);
-			v.grow = Mth.lerp(k, 1.35f, 1.1f);
+			v.grow = open(v.y);
 			v.spin = (1 - k) * 2;
 			v.tilt = 0;
 			return;

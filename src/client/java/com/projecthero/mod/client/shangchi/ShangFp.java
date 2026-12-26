@@ -262,17 +262,21 @@ public final class ShangFp {
 				continue;
 			}
 			drawing = true;
+			RingFit.begin(p);
+			RingFit.Arm arm;
 			try {
 				if (right) {
 					pr.renderRightHand(pose, buffers, light, p);
 				} else {
 					pr.renderLeftHand(pose, buffers, light, p);
 				}
+				arm = RingFit.take(pr.getTextureLocation(p), pr.getModel(), right, slim);
 			} finally {
 				drawing = false;
+				RingFit.end();
 			}
 			if (ShangChi.hasRings(p)) {
-				RingLayer.onArm(pose, buffers, light, tr, right, slim, false);
+				RingLayer.onArm(pose, buffers, light, tr, right, arm, false);
 			}
 			pose.popPose();
 		}

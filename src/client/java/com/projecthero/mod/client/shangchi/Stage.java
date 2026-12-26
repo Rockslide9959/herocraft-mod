@@ -704,9 +704,9 @@ final class Stage {
 		}
 		push(r.at);
 		pose.mulPose(r.arm(right));
-		pose.translate(right ? -1 : 1, y, 0);
-		float size = 2.62f + 0.055f * (i % 5);
-		RingMesh.draw(pose.last(), buffers, lit(r.at.add(0, 1, 0)), ink, size, size, 0.3f, 0.42f, 1, (float) heat, i, (float) ShangClock.now(), 0, false);
+		RingFit.Box b = TempleMasterRenderer.arm(right).at((float) y, RingLayer.BAND);
+		pose.translate(b.x(), y, b.z());
+		RingMesh.draw(pose.last(), buffers, lit(r.at.add(0, 1, 0)), ink, RingLayer.snug(b.hx()), RingLayer.snug(b.hz()), 0.3f, 0.42f, 1, (float) heat, i, (float) ShangClock.now(), 0, false);
 		pose.popPose();
 		if (heat >= 0.4) { // light races round it
 			double dir = i % 2 == 0 ? -1 : 1, a0 = t * (19 + i * 3 % 5) + 0.4 * Math.sin(t * 7 + i);

@@ -89,6 +89,16 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 	}
 
 	/** The rings on his forearms: like {@link RingLayer}, for somebody who has no ring state of his own. */
+	private static PlayerModel<TempleMaster> figure;
+
+	/** His arm in a cutscene, for the rings on it. */
+	static RingFit.Arm arm(boolean right) {
+		if (figure == null) {
+			figure = new PlayerModel<>(net.minecraft.client.Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
+		}
+		return RingFit.bare(SKIN, figure, right);
+	}
+
 	private static final class OnArms extends RenderLayer<TempleMaster, Model<TempleMaster>> {
 		OnArms(RenderLayerParent<TempleMaster, Model<TempleMaster>> parent) {
 			super(parent);
@@ -108,6 +118,7 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 				if (RingLayer.inWorld) {
 					MasterCourt.arm(m, right, pose.last().pose(), RingLayer.camera);
 				}
+				RingFit.Arm arm = RingFit.bare(SKIN, getParentModel(), right);
 				boolean any = false;
 				for (int i = 0; i < RingsState.COUNT; i++) {
 					int k = i % RingsState.PER_ARM;
@@ -115,13 +126,14 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 						continue;
 					}
 					any = true;
-					float size = (2.62f + 0.055f * k) / 16f, landed = (float) MasterCourt.landed(m, i);
+					float y = MasterCourt.down(m, i), landed = (float) MasterCourt.landed(m, i);
+					RingFit.Box b = arm.at(y, RingLayer.BAND);
 					pose.pushPose();
-					pose.translate((right ? -1 : 1) / 16f, MasterCourt.down(m, i) / 16f, 0);
-					RingMesh.draw(pose.last(), buffers, light, ink(), size, size, 0.30f / 16f, 0.41f / 16f, 1, Math.max(0.3f, 1 - landed / 20f), i, (float) now, 0, false);
+					pose.translate(b.x() / 16f, y / 16f, b.z() / 16f);
+					RingMesh.draw(pose.last(), buffers, light, ink(), RingLayer.snug(b.hx()) / 16f, RingLayer.snug(b.hz()) / 16f, 0.30f / 16f, 0.41f / 16f, 1, Math.max(0.3f, 1 - landed / 20f), i, (float) now, 0, false);
 					pose.popPose();
 				}
-				RingLayer.arcs(pose, buffers, ink(), right, false, m.mode() == TempleMaster.FIGHTING && any ? 0.8f : 0, (float) now);
+				RingLayer.arcs(pose, buffers, ink(), right, arm, m.mode() == TempleMaster.FIGHTING && any ? 0.8f : 0, (float) now);
 				pose.popPose();
 			}
 		}

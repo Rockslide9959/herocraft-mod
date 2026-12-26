@@ -67,6 +67,9 @@ public final class GladiatorArmorRenderer implements ArmorRenderer {
 		}
 		mesh.render(name + "/solid", pose, ItemRenderer.getArmorFoilBuffer(buffers, RenderType.armorCutoutNoCull(TEXTURE), foil), light);
 		mesh.render(name + "/glow", pose, buffers.getBuffer(RenderType.eyes(GLOW)), LightTexture.FULL_BRIGHT);
+		if (com.projecthero.mod.client.shangchi.RingFit.wants() && name.endsWith("_arm")) { // v0.18.11
+			com.projecthero.mod.client.shangchi.RingFit.note(TEXTURE, slim == 0 ? mesh.faces(name + "/solid") : mesh.faces(name + "/solid", 0.8f, -slim * 0.2f / 16), SpaceGearMesh.STRIDE, name.startsWith("right"));
+		}
 		pose.popPose();
 	}
 

@@ -51,18 +51,27 @@ public final class ShangArmourHarness implements ClientModInitializer {
 	private static File out;
 	private static boolean created;
 	private static int wait, ticks;
+	/** Second line of the flag file: nothing = the outfits, fit = the rings on every kind of sleeve, host / join = the same on two real clients. */
+	private static String mode = "";
+	private static int film;
 
 	@Override
 	public void onInitializeClient() {
 		try {
-			out = new File(Files.readString(Path.of("sharmour.flag")).trim());
+			String[] l = Files.readString(Path.of("sharmour.flag")).trim().split("\\R");
+			out = new File(l[0].trim());
+			mode = l.length > 1 ? l[1].trim() : "";
+			out.mkdirs();
+			if (mode.equals("host") || mode.equals("join")) {
+				net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((m, over) -> cue(m.getString()));
+			}
 		} catch (Exception e) {
 			return;
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(ShangArmourHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(240_000L);
+				Thread.sleep(420_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -73,7 +82,10 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		wd.start();
 	}
 
-	public static PlayerSkin skin(PlayerSkin s) {
+	public static PlayerSkin skin(PlayerSkin s, String name) {
+		if (mode.equals("host") || mode.equals("join")) { // the host wide, his friend thin
+			model = name.equals("Pilot") ? PlayerSkin.Model.WIDE : PlayerSkin.Model.SLIM;
+		}
 		if (model == null) {
 			return s;
 		}
@@ -151,7 +163,176 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		shot(name + "_first_person");
 	}
 
+	private record Kit(String name, Item... four) {
+	}
+
+	private static List<Kit> kits() {
+		return List.of(new Kit("none", null, null, null, null), new Kit("leather", null, Items.LEATHER_CHESTPLATE, null, null), new Kit("chain", null, Items.CHAINMAIL_CHESTPLATE, null, null),
+				new Kit("iron", null, Items.IRON_CHESTPLATE, null, null), new Kit("gold", null, Items.GOLDEN_CHESTPLATE, null, null), new Kit("diamond", null, Items.DIAMOND_CHESTPLATE, null, null),
+				new Kit("netherite", null, Items.NETHERITE_CHESTPLATE, null, null), new Kit("elytra", null, Items.ELYTRA, null, null), new Kit("set", SET), new Kit("film", FILM),
+				new Kit("space", null, item("space_suit_chestplate"), null, null)); // (Viltrumite and Crimsonite can't be worn with a power)
+	}
+
+	private static Item item(String id) {
+		Item i = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("projecthero", id));
+		if (i == Items.AIR) {
+			System.out.println("[HARNESS] no item " + id);
+		}
+		return i;
+	}
+
+	/** The forearms from close by. */
+	private static void near(String name) {
+		step(3, () -> cam(0, 1.0, 1.75, 0.95));
+		shot(name + "_front");
+		step(2, () -> cam(1.75, 1.0, 0.1, 0.95));
+		shot(name + "_side");
+		step(2, () -> cam(0, 1.0, -1.75, 0.95));
+		shot(name + "_back");
+	}
+
+	private static void fit() {
+		for (int s = 0; s < 4; s++) {
+			var m = s % 2 == 0 ? PlayerSkin.Model.WIDE : PlayerSkin.Model.SLIM;
+			boolean own = s >= 2;
+			for (Kit k : kits()) {
+				String name = (s % 2 == 0 ? "wide" : "slim") + (own ? "_layer_" : "_") + k.name;
+				step(9, () -> {
+					model = m;
+					ownLayer = own;
+					mc.options.hideGui = true;
+					server(p -> {
+						p.getInventory().clearContent();
+						wear(p, k.four);
+					});
+					mc.player.yBodyRot = mc.player.yBodyRotO = 180f;
+					mc.player.setYRot(180f);
+				});
+				near(name);
+				if (k.name.matches("none|iron|set|film|space")) {
+					step(4, () -> {
+						camPos = null;
+						mc.options.hideGui = false;
+						mc.options.setCameraType(CameraType.FIRST_PERSON);
+						com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[5].setDown(true); // the shield: both arms up in sight
+					});
+					step(5, () -> com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[5].setDown(false));
+					step(16, () -> {
+					});
+					shot(name + "_first_person");
+				}
+			}
+		}
+		step(12, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.setScreen(new InventoryScreen(mc.player));
+		});
+		shot("inventory");
+		STEPS.add(() -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	/** Two clients: the host says what is next in the chat, both look at it with their own eyes. */
+	private static void cue(String m) {
+		if (!m.startsWith("FIT ")) {
+			return;
+		}
+		String name = m.substring(4);
+		if (name.equals("done")) {
+			STEPS.add(() -> {
+				System.out.println("[HARNESS] done");
+				mc.stop();
+			});
+			return;
+		}
+		if (base == null) {
+			base = BlockPos.containing(mc.level.players().stream().filter(p -> p.getGameProfile().getName().equals("Pilot")).findFirst().orElseThrow().position().add(0.6, 0, 0));
+		}
+		mc.options.hideGui = true;
+		if (name.startsWith("fight")) {
+			cam(0, 1.3, 3.4, 0.95);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			for (int i = 0; i < 70; i++) {
+				int k = i;
+				STEPS.add(() -> {
+					com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[1].setDown(k >= 4 && k < 6);
+					Screenshot.grab(out, String.format("%s_%03d.png", name, k), mc.getMainRenderTarget(), q -> {
+					});
+				});
+			}
+			return;
+		}
+		step(10, () -> {
+			ownLayer = false;
+			mc.player.setYRot(180f);
+		});
+		step(3, () -> cam(0, 1.15, 2.2, 0.95));
+		shot(name + "_front");
+		step(3, () -> cam(0, 1.15, -2.2, 0.95));
+		shot(name + "_back");
+		step(3, () -> cam(2.4, 1.3, 1.2, 0.95));
+		shot(name + "_side");
+	}
+
+	private static void host() {
+		STEPS.add(() -> {
+			var s = mc.getSingleplayerServer();
+			s.setUsesAuthentication(false);
+			System.out.println("[HARNESS] open=" + s.publishServer(GameType.SURVIVAL, false, 25634));
+		});
+	}
+
+	/** Once the friend is in: every kit on both of them, one after the other. */
+	private static void both(int t) {
+		var s = mc.getSingleplayerServer();
+		if (s == null || film < 0 || s.getPlayerList().getPlayerCount() < 2) {
+			return;
+		}
+		int k = film++;
+		if (k == 60) {
+			server(p -> {
+				for (ServerPlayer q : s.getPlayerList().getPlayers()) {
+					ShangChi.grant(q);
+					ShangChi.giveRings(q);
+					q.getInventory().clearContent();
+					q.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 99999, 0, false, false));
+					q.connection.teleport(base.getX() + 0.5 + (q == p ? -0.6 : 0.6), base.getY(), base.getZ() + 0.5, 180f, 0f);
+				}
+			});
+		}
+		List<Kit> all = kits();
+		if (k >= 200 && (k - 200) % 45 == 0 && (k - 200) / 45 < all.size()) {
+			Kit now = all.get((k - 200) / 45);
+			server(p -> s.getPlayerList().getPlayers().forEach(q -> wear(q, now.four)));
+			say(now.name);
+		}
+		int end = 200 + 45 * all.size();
+		if (k == end || k == end + 110) {
+			server(p -> s.getPlayerList().getPlayers().forEach(q -> wear(q, null, k == end ? null : Items.IRON_CHESTPLATE, null, null)));
+			say(k == end ? "fight" : "fight_iron");
+		}
+		if (k == end + 220) {
+			say("done");
+			film = -1;
+		}
+	}
+
+	private static void say(String what) {
+		server(p -> p.getServer().getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal("FIT " + what), false));
+	}
+
 	private static void plan() {
+		if (mode.equals("fit")) {
+			fit();
+			return;
+		}
+		if (mode.equals("host")) {
+			host();
+			return;
+		}
 		var wide = PlayerSkin.Model.WIDE;
 		var slim = PlayerSkin.Model.SLIM;
 		look("set_wide", SET, wide, false);
@@ -231,7 +412,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		mc = client;
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
-			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 20) {
+			if (!created && !mode.equals("join") && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 20) {
 				created = true;
 				GameRules rules = new GameRules();
 				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
@@ -255,6 +436,9 @@ public final class ShangArmourHarness implements ClientModInitializer {
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.options.guiScale().set(2);
 			mc.resizeDisplay();
+			if (mode.equals("join")) {
+				return;
+			}
 			server(p -> {
 				p.serverLevel().setDayTime(5000L);
 				base = p.blockPosition();
@@ -270,7 +454,10 @@ public final class ShangArmourHarness implements ClientModInitializer {
 			});
 			plan();
 		}
-		if (t >= 200 && !STEPS.isEmpty()) {
+		if (mode.equals("host") && t > 220) {
+			both(t);
+		}
+		if (t >= (mode.equals("join") ? 40 : 200) && !STEPS.isEmpty()) {
 			STEPS.removeFirst().run();
 		}
 	}
