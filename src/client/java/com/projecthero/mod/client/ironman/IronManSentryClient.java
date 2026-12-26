@@ -549,11 +549,16 @@ public final class IronManSentryClient {
 
 	/** v0.18.11: in the shell, a skin's raised outer layer (hair, jacket, sleeves, trousers) is pressed flat: it stood out through the plates. */
 	public static void flattenSkin(Player player, net.minecraft.client.model.PlayerModel<?> model) {
-		IronManSentryEntity s = stepping(player);
+		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		IronManSentryEntity s = stepping(player), c = s == null ? catching(player) : null;
+		if (c != null && c.stepKind() == IronManSentryEntity.STEP_CATCH) {
+			s = c; // caught out of the air: pressed flat while the suit draws in, before its plates shut
+		}
 		if (s == null || "mark_8".equals(s.suitId())) {
 			return;
 		}
-		float k = insideShell(player, s, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+		float k = s == c ? com.projecthero.mod.ironman.entity.SentryCatch.ease(s.stepAge(partialTick) / com.projecthero.mod.ironman.entity.SentryCatch.DRAW_IN_TICKS)
+				: insideShell(player, s, partialTick);
 		if (k <= 0f) {
 			return;
 		}
