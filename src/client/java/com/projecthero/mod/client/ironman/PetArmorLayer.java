@@ -51,7 +51,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		super(parent);
 		this.kind = kind;
 		this.table = PetArmorPlates.of(kind);
-		this.outfit = new DogClimbRig.Outfit((name, limb) -> table.of(PetPlates.PARTS.stream().filter(p -> p.name().equals(name) && (limb < 0 || limb(p) == limb)).findFirst().orElseThrow()));
+		this.outfit = new DogClimbRig.Outfit((name, limb) -> table.of(PetPlates.PARTS.stream().filter(p -> p.name().equals(name) && (limb < 0 || limb(p) == limb)).findFirst().orElseThrow()), kind.onBack());
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

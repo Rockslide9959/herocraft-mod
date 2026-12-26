@@ -70,16 +70,26 @@ final class DogClimbRig {
 
 	/** What one kind of animal wears: which of its plates each piece is, getting up on either side, and which way they face. */
 	static final class Outfit {
-		static final Outfit DOG = new Outfit((name, limb) -> WolfArmorPlates.ALL.stream().filter(p -> p.part().equals(name)).toList(), true);
+		static final Outfit DOG = new Outfit((name, limb) -> WolfArmorPlates.ALL.stream().filter(p -> p.part().equals(name)).toList(), true, false);
 
 		private final List<List<WolfArmorPlates.Plate>> right = new ArrayList<>(), left = new ArrayList<>();
 		private final Map<WolfArmorPlates.Plate, Vector3f> out = new IdentityHashMap<>();
 
-		Outfit(Plates from) {
-			this(from, false);
+		/** When each piece leaves, in the full show's ticks. */
+		private final float[] starts = new float[PIECES.size()];
+		/** Its head is far above the suit's: the faceplate goes along with the helmet, stays up on it like a visor, and shuts when it is time. */
+		private final boolean visor;
+
+		/** {@code tall}: a mount. */
+		Outfit(Plates from, boolean tall) {
+			this(from, false, tall);
 		}
 
-		private Outfit(Plates from, boolean dog) {
+		private Outfit(Plates from, boolean dog, boolean tall) {
+			visor = tall;
+			for (Piece p : PIECES) {
+				starts[p.index()] = dog ? p.start() : p.part().equals("CHEST") ? CHEST_START : tall && p.part().equals("FACE") ? VISOR_START : p.start();
+			}
 			fill(from, false, right);
 			fill(from, true, left);
 			Map<String, float[]> around = new HashMap<>(); // the middle of all the plates on a bone: near enough the middle of the bone
@@ -148,6 +158,10 @@ final class DogClimbRig {
 			return (mirror ? left : right).get(p.index());
 		}
 
+		float start(Piece p) {
+			return starts[p.index()];
+		}
+
 		/** Which side of a plate is its outside, in its bone's space. */
 		Vector3f outside(WolfArmorPlates.Plate q) {
 			return out.get(q);
@@ -174,6 +188,9 @@ final class DogClimbRig {
 	private static Cell back(Seg s, double x0, double x1, double y0, double y1) {
 		return cell(s, x0, y0, 0, x1, y1, 9, 1);
 	}
+
+	/** Off any animal but the dog the reactor lies on the chest plate, and goes with it. */
+	private static final float CHEST_START = 13.8f, VISOR_START = 26.4f, VISOR_SHUTS = 34.6f;
 
 	private static final double ELBOW = 17.5, WRIST = 14, KNEE = 6, ANKLE = 2;
 	private static final double LAP = 0.5;
@@ -237,6 +254,8 @@ final class DogClimbRig {
 		piece("BOOT", 3, new int[] { 0, 1 }, cell(Seg.L_FOOT, -9, -1, -9, 0.2, ANKLE, 9, -1), 33.5f);
 	}
 
+	/** Where on the dog the arm grows out of it: this far beside its middle. */
+	private static final float ROOT = 0.42f;
 	/** Ticks of the full show a plate is in the air. */
 	private static final float FLIGHT = 7.5f, ARM_FLIGHT = 5.5f;
 
@@ -291,8 +310,15 @@ final class DogClimbRig {
 
 	/** The body's blocks at this moment, model at rest -> spot frame. */
 	final Matrix4f[] seg = new Matrix4f[Seg.values().length];
+	/** What it climbs off, set before {@link #solve}. */
+	Outfit outfit = Outfit.DOG;
 	private float t;
 	private boolean mirror;
+	/** The size of the arm being posed: a small animal's first arm is a small one. */
+	private float armSize = 1f, nearSize = 1f;
+	/** Somebody sits on it, whose middle is here: plates keep under their legs. */
+	private boolean rider;
+	private float seat;
 
 	/**
 	 * {@code on}: the animal's points. {@code tick}: of the full show. {@code left}: it gets up on its left. {@code dog}: its middle, from the spot, not mirrored.
@@ -302,35 +328,52 @@ final class DogClimbRig {
 	void solve(PetClimb.Points on, float tick, boolean left, Vector3f dog, float hand, float near, float far, float[] rest) {
 		t = tick;
 		mirror = left;
+		rider = on.out() > 0f;
+		seat = dog.x;
 		PetClimb.Points dogs = PetClimb.Points.DOG;
 		float up = on.back() - dogs.back(), ahead = on.shoulderFwd() - dogs.shoulderFwd(), gone = smooth((t - 30.5f) / 5f); // (gone: the hand lets go)
 		float off = smooth((t - 15f) / 20f), dy = (dog.y + up) * (1f - off); // on the animal's own height first, on the ground's at last
-		float side = (left ? -dog.x : dog.x) * (1f - off) - PetClimb.BESIDE * off, back = (dog.z - ahead) * (1f - off);
+		float side = (left ? -dog.x : dog.x) * (1f - off) - PetClimb.BESIDE * off + on.out() * (1f - off), back = (dog.z - ahead) * (1f - off);
 		Vector3f hip = new Vector3f(at(BODY, 1, t) + side, at(BODY, 2, t) + dy, at(BODY, 3, t) + back);
 		float down = smooth((t - 10f) / 4.5f) * (1f - smooth((t - 30f) / 6f));
 		hip.y += Math.max(-0.12f, Math.min(1.1f, hand - dog.y - (on.onBack() ? up : 0f))) * down * (1f - off) * 0.6f;
 		Quaternionf body = new Quaternionf().rotateY(rad(at(BODY, 6, t))).rotateZ(-rad(at(BODY, 5, t))).rotateX(-rad(at(BODY, 4, t)));
 		float hx = at(HEAD, 1, t), hy = at(HEAD, 2, t), done = smooth((t - 39f) / 6f);
 		put(Seg.TORSO, hip, body, 0f, 12f, 0f);
+		float hover = on.root() > 0f ? Math.max(0f, dog.y - hand) / dogs.back() * smooth((t - 6f) / 7f) : 0f; // (an allay hangs in the air: its arm grows down to the ground)
+		float big = Math.min(1f, on.arm() + hover), size = lerp(smooth((t - 16f) / 9f), big, 1f), rooted = on.root() > 0f ? 1f - smooth((t - 14.5f) / 8f) : 0f;
+		if (rooted > 0f) { // the arm grows out of its side, as on the dog but as big as this one is; the body comes to that shoulder first
+			Vector3f s = point(Seg.TORSO, 6f, 22f, 0f), d = new Vector3f(s).sub(hip).add(at(BODY, 1, t), at(BODY, 2, t), at(BODY, 3, t)); // (on the dog)
+			Vector3f to = new Vector3f(handSide(dog) + on.root() + (d.x - ROOT) * big, dog.y + d.y * on.arm(), dog.z + (d.z + dogs.shoulderFwd()) * big - on.shoulderFwd());
+			hip.add(to.sub(s).mul(rooted));
+			put(Seg.TORSO, hip, body, 0f, 12f, 0f);
+		}
 		Quaternionf head = new Quaternionf(body).rotateY(-rad(lerp(done, hy, mirror ? -rest[5] : rest[5]))).rotateX(-rad(lerp(done, hx, rest[4])));
 		put(Seg.HEAD, point(Seg.TORSO, 0f, 24f, 0f), head, 0f, 24f, 0f);
 
 		float plant = at(NEAR, 4, t);
-		Vector3f w = new Vector3f(at(NEAR, 1, t) + handSide(dog) + lerp(gone, on.handSide() - dogs.handSide(), on.beside() - dogs.beside()), at(NEAR, 2, t),
-				at(NEAR, 3, t) + dog.z - (on.handFwd() - dogs.handFwd()) * (1f - gone));
-		w.y += lerp(plant, dy, hand) + plant * 2f * PX * SIZE;
+		float nx = at(NEAR, 1, t), nz = at(NEAR, 3, t);
+		Vector3f w = new Vector3f(handSide(dog) + lerp(gone, on.handSide() + (nx - dogs.handSide()) * big, nx + on.beside() - dogs.beside()), at(NEAR, 2, t) * lerp(gone, big, 1f),
+				dog.z + lerp(gone, (nz + dogs.handFwd()) * big - on.handFwd(), nz));
+		w.y += lerp(plant, on.root() > 0f ? dog.y * (1f - off) : dy, hand) + plant * 2f * PX * SIZE * size;
+		armSize = nearSize = size;
 		arm(true, w, plant, done, rest);
+		armSize = 1f;
 		w.set(at(FAR, 1, t) + side, at(FAR, 2, t) + dy, at(FAR, 3, t) + back);
 		arm(false, w, 0f, done, rest);
 		leg(true, at(NEAR_FOOT, 1, t) - PetClimb.BESIDE, at(NEAR_FOOT, 2, t) + near, at(NEAR_FOOT, 3, t), done);
 		leg(false, at(FAR_FOOT, 1, t) - PetClimb.BESIDE, at(FAR_FOOT, 2, t) + far, at(FAR_FOOT, 3, t), done);
 		if (mirror) {
-			for (Seg s : Seg.values()) {
-				if (s.ordinal() < s.other().ordinal() || s == s.other()) {
-					Matrix4f m = flip(seg[s.ordinal()]), o = flip(seg[s.other().ordinal()]);
-					seg[s.ordinal()] = o;
-					seg[s.other().ordinal()] = m;
-				}
+			mirrored();
+		}
+	}
+
+	private void mirrored() {
+		for (Seg s : Seg.values()) {
+			if (s.ordinal() < s.other().ordinal() || s == s.other()) {
+				Matrix4f m = flip(seg[s.ordinal()]), o = flip(seg[s.other().ordinal()]);
+				seg[s.ordinal()] = o;
+				seg[s.other().ordinal()] = m;
 			}
 		}
 	}
@@ -346,11 +389,16 @@ final class DogClimbRig {
 	}
 
 	private void arm(boolean right, Vector3f wrist, float plant, float done, float[] rest) {
+		arm(right, wrist, plant, done, rest, seg[Seg.TORSO.ordinal()].normal(new Matrix3f()).transform(new Vector3f(right ? 0.75f : -0.75f, 0.1f, 0.8f)).normalize());
+	}
+
+	/** {@code pole}: where its elbow points. */
+	private void arm(boolean right, Vector3f wrist, float plant, float done, float[] rest, Vector3f pole) {
 		float x = right ? 6f : -6f;
 		Vector3f s = point(Seg.TORSO, x, 22f, 0f);
 		Matrix3f body = seg[Seg.TORSO.ordinal()].normal(new Matrix3f());
-		Vector3f pole = body.transform(new Vector3f(right ? 0.75f : -0.75f, 0.1f, 0.8f)).normalize();
-		Vector3f[] j = bend(s, wrist, 4.5f * PX * SIZE, 3.5f * PX * SIZE, pole);
+		float g = armSize;
+		Vector3f[] j = bend(s, wrist, 4.5f * PX * SIZE * g, 3.5f * PX * SIZE * g, pole);
 		Seg u = right ? Seg.R_UPPER : Seg.L_UPPER, f = right ? Seg.R_FORE : Seg.L_FORE, h = right ? Seg.R_HAND : Seg.L_HAND;
 		Quaternionf qu = along(s, j[0], pole, true), qf = along(j[0], j[1], pole, true);
 		Quaternionf qh = new Quaternionf(qf).slerp(new Quaternionf().rotateY(right ? -0.35f : 0.35f), plant);
@@ -368,9 +416,9 @@ final class DogClimbRig {
 			qf.slerp(q, done);
 			qh.slerp(q, done);
 		}
-		put(u, s, qu, x, 22f, 0f);
-		put(f, j[0], qf, x, 17.5f, 0f);
-		put(h, j[1], qh, x, 14f, 0f);
+		put(u, s, qu, x, 22f, 0f, g);
+		put(f, j[0], qf, x, 17.5f, 0f, g);
+		put(h, j[1], qh, x, 14f, 0f, g);
 	}
 
 	private void leg(boolean right, float fx, float fy, float fz, float done) {
@@ -412,7 +460,11 @@ final class DogClimbRig {
 
 	/** Block {@code s} with its joint (px, at rest) at {@code p}. */
 	private void put(Seg s, Vector3f p, Quaternionf q, float jx, float jy, float jz) {
-		seg[s.ordinal()] = new Matrix4f().translation(p).rotate(q).scale(SIZE).translate(-jx * PX, -jy * PX, -jz * PX);
+		put(s, p, q, jx, jy, jz, 1f);
+	}
+
+	private void put(Seg s, Vector3f p, Quaternionf q, float jx, float jy, float jz, float size) {
+		seg[s.ordinal()] = new Matrix4f().translation(p).rotate(q).scale(SIZE * size).translate(-jx * PX, -jy * PX, -jz * PX);
 	}
 
 	private Vector3f point(Seg s, float x, float y, float z) {
@@ -431,7 +483,7 @@ final class DogClimbRig {
 
 	/** 0 = still on the dog, 1 = home. */
 	float way(Piece p) {
-		return Math.max(0f, Math.min(1f, (t - p.start()) / (p.start() < 10f ? ARM_FLIGHT : FLIGHT)));
+		return Math.max(0f, Math.min(1f, (t - outfit.start(p)) / (outfit.start(p) < 10f ? ARM_FLIGHT : FLIGHT)));
 	}
 
 	Cell cell(Piece p) {
@@ -457,6 +509,9 @@ final class DogClimbRig {
 		float w = way(p);
 		Cell c = cell(p);
 		Matrix4f home = seg[c.seg().ordinal()];
+		if (outfit.visor && c.seg() == Seg.HEAD && c.nz() < 0) { // up on its hinge at the temples till the rest of the head is there
+			home = new Matrix4f(home).translate(0f, 29f * PX, -1.5f * PX).rotateX(rad(75f) * (1f - smooth((t - VISOR_SHUTS) / (PetClimb.FACE - VISOR_SHUTS)))).translate(0f, -29f * PX, 1.5f * PX);
+		}
 		if (w >= 1f) {
 			suitSide.set(home);
 			return;
@@ -472,7 +527,7 @@ final class DogClimbRig {
 		float[] sh = { (s[3] - s[0]) * 0.5f, (s[4] - s[1]) * 0.5f, (s[5] - s[2]) * 0.5f };
 		Matrix3f sf = frame(2, c.nz(), sh);
 		float[] dsize = sizes(df, dh), ssize = sizes(sf, sh);
-		float dogScale = bone.getScale(new Vector3f()).x;
+		float dogScale = bone.getScale(new Vector3f()).x, suitScale = SIZE * (p.cell().seg().name().startsWith("R_") && p.cell().seg().ordinal() <= Seg.R_HAND.ordinal() ? nearSize : 1f);
 
 		Quaternionf qd = turn(bone, df), qs = turn(home, sf);
 		if (qd.dot(qs) < 0f) {
@@ -496,12 +551,26 @@ final class DogClimbRig {
 			via.lerp(new Vector3f(from).lerp(to, 0.5f), 0.45f); // (only part of the way round)
 		}
 		Vector3f lift = bone.transformDirection(new Vector3f(out)).normalize().mul(0.10f * (float) Math.sin(Math.PI * Math.min(1f, k * 1.6f)));
+		if (rider) {
+			float side = mirror ? -1f : 1f;
+			if (from.y > via.y && c.seg() != Seg.HEAD) { // down through where it lay, and out to the side below them
+				via.set(Math.max((from.x - seat) * side, 0.3f) * side + seat, Math.min(via.y, from.y - 0.45f), via.z);
+				lift.zero();
+			} else if (c.seg() == Seg.HEAD) {
+				via.z = Math.min(via.z, from.z);
+			}
+		}
 		float a = (1f - k) * (1f - k), b = 2f * k * (1f - k), e = k * k;
 		Vector3f o = new Vector3f(from).mul(a).add(new Vector3f(via).mul(b)).add(new Vector3f(to).mul(e)).add(lift);
 
 		float grown = c.seg() == Seg.HEAD ? k * k * k : k * k * (1.6f - 0.6f * k); // (no second head beside the first)
-		float gx = lerp(grown, dsize[0] * dogScale, ssize[0] * SIZE), gy = lerp(grown, dsize[1] * dogScale, ssize[1] * SIZE);
-		float thick = smooth((1f - k) * 1.6f) * dogScale, suitThick = smooth(k * 1.6f) * SIZE;
+		float gx = lerp(grown, dsize[0] * dogScale, ssize[0] * suitScale), gy = lerp(grown, dsize[1] * dogScale, ssize[1] * suitScale);
+		if (rider) { // small on its way past their legs
+			float fold = 1f - 0.6f * smooth(k * 4f) * smooth((1f - k) * 2f);
+			gx *= fold;
+			gy *= fold;
+		}
+		float thick = smooth((1f - k) * 1.6f) * dogScale, suitThick = smooth(k * 1.6f) * suitScale;
 		Matrix4f slab = new Matrix4f().translation(o).rotate(q);
 		dogSide.set(slab).scale(gx / dsize[0], gy / dsize[1], Math.max(0.02f, thick)).translate(0f, 0f, dsize[2]).mul(inverse(df, dc));
 		suitSide.set(slab).rotateX((float) Math.PI).scale(gx / ssize[0], gy / ssize[1], Math.max(0.02f, suitThick)).translate(0f, 0f, ssize[2]).mul(inverse(sf, sc));

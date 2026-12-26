@@ -46,6 +46,8 @@ final class SentryPet {
 	private final IronManSentryEntity suit;
 	private LivingEntity dog;
 	private Vec3 spot;
+	/** Where on the animal it climbs off, as it was when it started. */
+	private PetClimb.Points climb;
 	private int lost, quiet = PetPlates.FOLD_AFTER, nextShot;
 	/** Who it is shooting at, which way its head is turned for that, and whether it has them in front of it. */
 	private LivingEntity foe;
@@ -142,6 +144,7 @@ final class SentryPet {
 	/** All of it is on. */
 	private void on(ServerLevel level, LivingEntity pet) {
 		suit.noPhysics = true;
+		suit.chargeNow();
 		suit.setStepper(pet, IronManSentryEntity.STEP_PET);
 		suit.lendStage(IronManSentryEntity.LEND_WORN);
 		IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.REACTOR_ON, 0.7f, 1.3f);
@@ -212,13 +215,14 @@ final class SentryPet {
 		IronManSounds.play(suit, IronManSounds.RELEASE, 0.8f, 1.2f);
 	}
 
-	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken, has no room beside it, or somebody rides the animal. */
+	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken, or has no room beside it. Somebody in the saddle stays there ({@link PetClimbs#holds}). */
 	private boolean climbOff(ServerLevel level, LivingEntity pet) {
 		PetClimb.Points on = PetClimbs.of(pet);
-		Vec3 at = on == null || pet.isVehicle() || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on);
+		Vec3 at = on == null || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on.lowered(PetBody.low(pet, 0f)));
 		if (at == null) {
 			return false;
 		}
+		climb = on;
 		suit.petTarget(null);
 		suit.noPhysics = false;
 		suit.moveTo(at.x, at.y, at.z, pet.yBodyRot, 0f);
@@ -267,7 +271,7 @@ final class SentryPet {
 		if (PetClimb.at(t, quick, 2f) || PetClimb.at(t, quick, PetClimb.PUSH)) {
 			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, quick ? 1.4f : 1.0f);
 		}
-		PetClimb.Points on = PetClimbs.of(pet);
+		PetClimb.Points on = climb == null ? null : climb.lowered(PetBody.low(pet, 0f));
 		if (PetClimb.at(t, quick, PetClimb.SLAM) && on != null) {
 			Vec3 out = suit.position().subtract(pet.position()).multiply(1, 0, 1).normalize();
 			Vec3 hand = pet.position().add(out.scale(on.handSide())).add(Vec3.directionFromRotation(0f, suit.getYRot()).scale(on.handFwd()));
