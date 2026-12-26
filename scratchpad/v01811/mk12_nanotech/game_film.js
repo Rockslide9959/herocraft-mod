@@ -5,7 +5,8 @@ const [dir, to, only] = process.argv.slice(2), FF = process.env.FFMPEG || 'ffmpe
 fs.mkdirSync(to, { recursive: true });
 const ff = a => { const r = cp.spawnSync(FF, ['-nostdin', '-y', '-v', 'error', ...a], { encoding: 'utf8' }); if (r.status) console.log(r.stderr.slice(0, 900)); };
 for (const take of fs.readdirSync(dir).filter(d => fs.statSync(path.join(dir, d)).isDirectory() && (!only || only.split(',').includes(d)))) {
-	const d = path.join(dir, take), frames = fs.readdirSync(d).filter(f => f.endsWith('.png')).sort();
+	const d = path.join(dir, take); if (fs.existsSync(path.join(d, 'screenshots'))) for (const f of fs.readdirSync(path.join(d, 'screenshots'))) fs.renameSync(path.join(d, 'screenshots', f), path.join(d, f)); // where the game puts them
+	const frames = fs.readdirSync(d).filter(f => f.endsWith('.png')).sort();
 	if (!frames.length) continue;
 	const no = f => +f.slice(1, 5), last = no(frames[frames.length - 1]), list = path.join(d, 'list.txt');
 	fs.writeFileSync(list, frames.map((f, i) => `file '${f}'\nduration ${((i + 1 < frames.length ? no(frames[i + 1]) : last + 1) - no(f)) / 60}`).join('\n') + '\n');

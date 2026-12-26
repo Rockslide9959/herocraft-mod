@@ -380,6 +380,44 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				mc.resizeDisplay();
 			});
 		}
+		take(mc, "chestplate", "Over an iron chestplate", 124, () -> {
+			third(mc, 24, 2.3, 1.6, 1.2);
+			unit.run();
+			server(mc, p -> p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)));
+		}, up);
+		take(mc, "cloaked", "Folding away out of the cloak", 90, () -> {
+			third(mc, 28, 3.2, 1.5, 1.0);
+			worn.run();
+			server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(p, com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK));
+		}, () -> server(mc, p -> {
+			p.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			System.out.println("[HARNESS] cloaked " + com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(p) + ", folds " + NanoUnit.fold(p));
+		}));
+		take(mc, "ride", "On a horse, hit midway", 124, () -> {
+			third(mc, 40, 4.6, 2.4, 1.6);
+			unit.run();
+			server(mc, p -> {
+				var h = EntityType.HORSE.create(p.serverLevel());
+				Vec3 v = b(0, 0, 0);
+				h.moveTo(v.x, v.y, v.z, 180f, 0f);
+				h.setTamed(true);
+				h.equipSaddle(new ItemStack(Items.SADDLE), null);
+				h.setNoAi(true);
+				p.serverLevel().addFreshEntity(h);
+				p.startRiding(h, true);
+			});
+		}, up);
+		if (only.isEmpty() || only.contains("ride")) {
+			at(at0 - 174 + 32 + 45, () -> server(mc, p -> p.hurt(p.damageSources().magic(), 3f)));
+			at(at0 - 20, () -> server(mc, p -> {
+				var h = p.getVehicle();
+				p.stopRiding();
+				if (h != null) {
+					h.discard();
+				}
+				go(p, b(0, 0, 0), 180f);
+			}));
+		}
 		// another player, slim arms, sneaking and walking, a chestplate over the unit
 		take(mc, "other", "Another player: slim arms, a chestplate, sneaking", 170, () -> {
 			third(mc, 0, 1, 1, 1);
@@ -398,7 +436,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 		if (only.isEmpty() || only.contains("other")) {
 			at(m + 20, () -> server(mc, p -> NanoUnit.unfold(mate)));
 			at(m + 45, () -> server(mc, p -> mate.setShiftKeyDown(true)));
-			at(m + 45, () -> server(mc, p -> mate.setPose(net.minecraft.world.entity.Pose.CROUCHING)));
+			at(m + 45, () -> server(mc, p -> mate.setPose(only.contains("swim") ? net.minecraft.world.entity.Pose.SWIMMING : net.minecraft.world.entity.Pose.CROUCHING)));
 			at(m + 80, () -> server(mc, p -> {
 				mate.setShiftKeyDown(false);
 				mate.setPose(net.minecraft.world.entity.Pose.STANDING);

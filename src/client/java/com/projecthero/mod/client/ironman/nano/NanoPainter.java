@@ -24,6 +24,7 @@ import org.joml.Vector3f;
 final class NanoPainter implements NanoUndersuit.Sink {
 	/** Gunmetal grey, the darkest and the lightest scale (linear): the strands and the under-armour are the same material. */
 	private static final float GREY0 = 0.038f, GREY1 = 0.105f;
+	private static final float LIFT = 1.4f; // the game shades flat faces darker than the approved preview
 	private static final float LINE_TOP = 0.30f; // over the wearer's own outer layer: the strands' tops
 	private static final float[] ENC = new float[2049];
 
@@ -251,6 +252,12 @@ final class NanoPainter implements NanoUndersuit.Sink {
 	}
 
 	private float lr, lg, lb;
+	private static final float WORN_R = .42f, WORN_G = .09f;
+
+	/** 1 where the worn suit's own model takes over (or just gave way), so its paler lights do not jump. */
+	private float worn() {
+		return (float) (down ? 1 - NanoRig.sm(t / .15) : NanoRig.sm((t - 4.6) / .35));
+	}
 
 	/**
 	 * The wearer's skin and its outer layer (hair, jacket, sleeves), as long as nothing covers them. Vanilla's own body is not drawn while
@@ -399,7 +406,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			double len = a.s - b.s;
 			for (int side = -1; side <= 1; side += 2) {
 				double m = (b.s + (side > 0 ? .25 : 0)) / .5, k0 = m - Math.floor(m + 1e-6), k1 = k0 + len * part / .5;
-				float n = (float) NanoRig.hash((int) Math.floor(m + 1e-6), a.path, side + 2, 5), sc = (GREY0 + (GREY1 - GREY0) * n) * (float) ((1 + .6 * hot) * (thin * 1.25 - .25));
+				float n = (float) NanoRig.hash((int) Math.floor(m + 1e-6), a.path, side + 2, 5), sc = LIFT * (GREY0 + (GREY1 - GREY0) * n) * (float) ((1 + .6 * hot) * (thin * 1.25 - .25));
 				double r0 = .10 * Math.max(0, k0), r1 = .10 * Math.min(1, k1), ox = -dv * ww * side, oy = du * ww * side, h = Math.max(lo + .02, hi - .10);
 				point(p, a.f, b.u, b.v, h + r0, 0);
 				point(p, a.f, au, av, h + r1, 1);
@@ -459,6 +466,9 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		Part p = parts[part];
 		metal = shiny;
 		shine = 18;
+		r *= LIFT;
+		g *= LIFT;
+		b *= LIFT;
 		point(p, f, u0, v0, h0, 0);
 		point(p, f, u1, v1, h1, 1);
 		point(p, f, u2, v2, h2, 2);
@@ -510,10 +520,10 @@ final class NanoPainter implements NanoUndersuit.Sink {
 						r *= .13f;
 						gg *= .08f;
 						b *= .08f;
-						float k = (float) lights(p.part());
-						er = lr * k;
-						eg = lg * k;
-						eb = lb * k;
+						float k = (float) lights(p.part()), w = worn();
+						er = Mth.lerp(w, lr * k, WORN_R);
+						eg = Mth.lerp(w, lg * k, WORN_G);
+						eb = Mth.lerp(w, lb * k, WORN_G);
 					}
 					double edge = NanoRig.cl(1 - (g - p.along((u0 + u1) / 2, (w0 + w1) / 2)) / .5) * (g < p.len() ? 1 : Math.exp(-(t - p.t() - p.grow()) * 14));
 					if (edge > .01) {
@@ -576,10 +586,10 @@ final class NanoPainter implements NanoUndersuit.Sink {
 				r *= .13f;
 				g *= .08f;
 				b *= .08f;
-				float k = (float) lights(c.part);
-				er = lr * k;
-				eg = lg * k;
-				eb = lb * k;
+				float k = (float) lights(c.part), m = worn();
+				er = Mth.lerp(m, lr * k, WORN_R * k);
+				eg = Mth.lerp(m, lg * k, WORN_G * k);
+				eb = Mth.lerp(m, lb * k, WORN_G * k);
 			}
 			if (t < tb) {
 				if (away[c.part][c.f]) {

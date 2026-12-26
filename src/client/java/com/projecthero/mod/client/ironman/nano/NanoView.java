@@ -267,12 +267,12 @@ public final class NanoView {
 			tap = c.from() > 0f ? 0f : bump(t, .02, NanoRig.TAP - .02, NanoRig.TAP + .12, NanoRig.TAP + .5);
 			open = bump(t, .75, 1.35, 3.9, 4.9);
 			chin = .20f * bump(t, .05, .35, .85, 1.3) - .10f * bump(t, 3.3, 3.8, 4.3, 4.8);
-			look = bump(t, .95, 1.5, 3.7, 4.2);
+			look = bump(t, .55, 1.1, 3.85, 4.3);
 		} else {
 			tap = 0f;
 			open = bump(t, .05, .5, 2.25, 2.9);
 			chin = -.06f * bump(t, .05, .3, .5, .9) + .16f * bump(t, 1.6, 2.0, 2.6, 3.1);
-			look = bump(t, .1, .5, 1.7, 2.2);
+			look = bump(t, .1, .5, 1.95, 2.5);
 		}
 		if (lying) {
 			open = look = 0f;
@@ -282,11 +282,11 @@ public final class NanoView {
 		model.rightArm.xRot -= .12f * open;
 		model.leftArm.xRot -= .12f * open;
 		if (self && look > 0f) { // from inside: both hands up in front of the eyes, to watch the suit reach them
-			model.rightArm.xRot = mix(look, model.rightArm.xRot, -1.62f);
-			model.rightArm.yRot = mix(look, model.rightArm.yRot, -.30f);
+			model.rightArm.xRot = mix(look, model.rightArm.xRot, -1.92f);
+			model.rightArm.yRot = mix(look, model.rightArm.yRot, -.16f);
 			model.rightArm.zRot = mix(look, model.rightArm.zRot, .10f);
-			model.leftArm.xRot = mix(look, model.leftArm.xRot, -1.52f);
-			model.leftArm.yRot = mix(look, model.leftArm.yRot, .30f);
+			model.leftArm.xRot = mix(look, model.leftArm.xRot, -1.82f);
+			model.leftArm.yRot = mix(look, model.leftArm.yRot, .16f);
 			model.leftArm.zRot = mix(look, model.leftArm.zRot, -.10f);
 		}
 		if (tap > 0f) { // the fingertips meet the unit, the elbow goes out

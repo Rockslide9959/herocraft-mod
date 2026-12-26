@@ -249,7 +249,7 @@ public final class IronManMk5CPicker {
 		List<FormattedCharSequence> t = font.split(title, inner);
 		List<FormattedCharSequence> d = font.split(desc, inner);
 		int h = height(font, title, desc);
-		g.fill(x, y, x + BOX_W, y + h, argb(Math.round(a * (lit ? 0.85f : 0.6f)), lit ? 0x1E2A34 : 0x0E1014));
+		g.fill(x, y, x + BOX_W, y + h, argb(Math.round(a * (lit ? 0.94f : 0.88f)), lit ? 0x1E2A34 : 0x0E1014));
 		g.renderOutline(x, y, BOX_W, h, argb(a, lit ? 0x9FE8FF : 0x3A4450));
 		int ty = y + PAD;
 		for (FormattedCharSequence line : t) {
