@@ -2850,6 +2850,11 @@ public class IronManSentryEntity extends Entity {
 		endLend();
 	}
 
+	/** Its owner, if they are in this world. */
+	ServerPlayer ownerInWorld() {
+		return owner((ServerLevel) level());
+	}
+
 	boolean calledBack() {
 		return called;
 	}

@@ -96,9 +96,12 @@ const CAT = body({ name: 'cat', onSuit: 1.7, tex: 128, texels: 2, turned: ['BODY
 	box('TAIL', 'TAIL', 'tail3', [-0.75, 0.75], [5.4, 7.2], [-0.2, 1.25]);
 });
 
-const PARROT = body({ name: 'parrot', onSuit: 2.6, tex: 256, texels: 4, turned: [], emitter: { bone: 'BODY', at: [-1.35, -0.45, 1.75], size: 0.5 }, eyes: [1, 3, 2, 2] }, ({ box, both, limbs, sides }) => {
+const PARROT = body({ name: 'parrot', wings: true, onSuit: 2.6, tex: 256, texels: 4, turned: [], emitter: { bone: 'BODY', at: [-1.35, -0.45, 1.75], size: 0.5 }, eyes: [1, 3, 2, 2] }, ({ box, both, limbs, sides }) => {
 	box('HEAD', 'HELMET', 'helm', [-1.4, 1.4], [-2.85, 1.15], [-1.3, 1.45]);
 	box('HEAD', 'HELMET', 'crest', [-0.35, 0.35], [-3.2, -2.75], [-3.0, -1.1]);
+	// the crest feathers come up out of a slot in the helmet (vanilla's flat plane has holes down there)
+	box('HEAD', 'HELMET', 'slot0', [-0.4, 0.4], [-4.6, -2.7], [-1.6, 0.6], 'main');
+	box('HEAD', 'HELMET', 'slot1', [-0.4, 0.4], [-4.05, -2.7], [0.5, 2.65], 'main');
 	box('HEAD', 'HELMET', 'jaw', [-0.8, 0.8], [0.3, 1.2], [-1.75, -1.2]);
 	sides('HEAD', 'HELMET', 'cheek', [-1.7, -1.35], [-1.1, 0.6], [-0.9, 0.7]);
 	sides('HEAD', 'HELMET', 'ear', [-1.75, -1.3], [-2.5, -1.4], [-0.1, 1.9]);
@@ -148,7 +151,14 @@ const HORSE = body({ name: 'horse', onSuit: 0.6, tex: 256, texels: 2, turned: []
 	box('HEAD', 'HELMET', 'jaw', [-2.4, 2.4], [-6.4, -5.5], [-6.2, -1.6]);
 	sides('HEAD', 'HELMET', 'cheek', [-4.0, -3.4], [-9.4, -5.9], [0.4, 4.2]);
 	sides('HEAD', 'HELMET', 'ear', [-2.85, -0.35], [-13.0, -11.3], [3.2, 4.1]);
-	box('HEAD', 'FACE', 'face', [-3.35, 3.35], [-11.7, -8.3], [-3.0, -1.9]);
+	// what its rider looks at: the back of the ears and of the neck, and a jointed guard over the mane
+	sides('HEAD', 'HELMET', 'earback', [-2.75, -0.4], [-13.05, -11.2], [4.85, 5.4], 'main');
+	box('HEAD', 'HELMET', 'helmback', [-3.4, 3.4], [-11.35, -5.75], [4.5, 5.45], 'main');
+	box('HEAD', 'COLLAR', 'neckback1', [-2.5, 2.5], [-5.6, -2.6], [4.7, 5.4], 'main');
+	box('HEAD', 'COLLAR', 'neckback3', [-2.5, 2.5], [-2.5, 0.4], [4.7, 5.4], 'main');
+	box('HEAD', 'COLLAR', 'neckback5', [-2.55, 2.55], [0.5, 5.2], [4.7, 5.45], 'main');
+	for (let i = 0; i < 6; i++) box('HEAD', 'COLLAR', 'neckguard' + (i + 1), i % 2 ? [-1.2, 1.2] : [-1.45, 1.45], [-11.5 + i * 2.8, -11.5 + (i + 1) * 2.8 + (i % 2 ? 0 : 0.1)], [5.0, i % 2 ? 7.2 : 7.5], i % 2 ? 'dark' : 'trim');
+	box('HEAD', 'FACE', 'face', [-3.65, 3.65], [-11.7, -8.3], [-3.0, -0.8]);
 	box('HEAD', 'FACE', 'snout', [-2.45, 2.45], [-11.45, -7.6], [-6.1, -2.8]);
 	box('HEAD', 'COLLAR', 'collar', [-2.75, 2.75], [3.0, 5.4], [-2.7, 5.2]);
 	box('HEAD', 'COLLAR', 'neck1', [-2.6, 2.6], [-5.6, -3.4], [-2.55, 4.75], 'main');
@@ -292,7 +302,7 @@ const CAMEL = body({ name: 'camel', onSuit: 0.5, tex: 256, texels: 2, turned: []
 	box('HEAD', 'HELMET', 'jaw', [-2.9, 2.9], [-16.7, -15.6], [-20.3, -15.2]);
 	sides('HEAD', 'HELMET', 'cheek', [-4.5, -3.85], [-19.2, -15.7], [-13.8, -9.4]);
 	sides('HEAD', 'HELMET', 'ear', [-5.7, -3.4], [-21.1, -20.3], [-10.9, -8.1]);
-	box('HEAD', 'FACE', 'face', [-3.8, 3.8], [-21.65, -18.0], [-16.4, -15.3]);
+	box('HEAD', 'FACE', 'face', [-4.1, 4.1], [-21.65, -18.0], [-16.4, -14.0]);
 	box('HEAD', 'FACE', 'snout', [-2.95, 2.95], [-21.45, -17.8], [-20.2, -16.2]);
 	box('HEAD', 'COLLAR', 'collar', [-4.1, 4.1], [-7.6, 1.6], [-3.6, -1.2]);
 	box('HEAD', 'COLLAR', 'neck1', [-3.9, 3.9], [-15.1, -12.6], [-15.45, -7.6], 'main');
@@ -337,7 +347,7 @@ const CAMEL = body({ name: 'camel', onSuit: 0.5, tex: 256, texels: 2, turned: []
 	box('TAIL', 'TAIL', 'tail3', [-1.7, 1.7], [6.4, 8.2], [-0.45, 0.45]);
 });
 
-const ALLAY = body({ name: 'allay', onSuit: 2.4, tex: 128, texels: 3, turned: [], emitter: { bone: 'BODY', at: [-1.75, -0.35, 1.45], size: 0.55 }, eyes: [1, 4, 4, 2] }, ({ box, both, limbs, sides }) => {
+const ALLAY = body({ name: 'allay', wings: true, onSuit: 2.4, tex: 128, texels: 3, turned: [], emitter: { bone: 'BODY', at: [-1.75, -0.35, 1.45], size: 0.55 }, eyes: [1, 4, 4, 2] }, ({ box, both, limbs, sides }) => {
 	box('HEAD', 'HELMET', 'helm', [-2.85, 2.85], [-5.4, 0.1], [-2.45, 2.85]);
 	box('HEAD', 'HELMET', 'crest', [-0.5, 0.5], [-5.85, -5.3], [-2.95, 2.4]);
 	box('HEAD', 'HELMET', 'jaw', [-1.6, 1.6], [-0.75, 0.3], [-3.0, -2.35]);
