@@ -136,7 +136,7 @@ public final class IronManArmor {
 			}
 			ItemStack removed = stack.copy();
 			player.setItemSlot(slot, ItemStack.EMPTY);
-			if (!player.getInventory().add(removed)) {
+			if (!com.projecthero.mod.ironman.suit.IronManSuitUpManager.addSafely(player, removed)) {
 				player.drop(removed, false);
 			}
 			rejectedAny = true;

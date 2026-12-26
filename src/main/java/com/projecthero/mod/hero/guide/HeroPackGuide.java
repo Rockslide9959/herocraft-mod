@@ -503,9 +503,10 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.17.3 Vision: the chapter's control rows {key, ability id}; each shows {@code projecthero.vision.ability.<id>} and its {@code .desc}. */
-	public static final String[][] VISION_CONTROLS = { { "2x Space", "flight" }, { "Hold R", "mind_beam" }, { "Shift+R", "solar_lance" },
-			{ "G", "density_punch" }, { "Shift+G", "phase_strike" }, { "Z", "mind_pulse" }, { "Shift+Z", "unleashed" }, { "X", "phase_dash" },
-			{ "Shift+X", "density_dive" }, { "C", "grip" }, { "Shift+C", "diamond_density" }, { "V", "hologram" }, { "Shift+V", "intangibility" } };
+	public static final String[][] VISION_CONTROLS = { { "2x Space", "flight" }, { "H", "hologram" }, { "R", "mind_beam" },
+			{ "Hold Shift+R", "solar_lance" }, { "G", "density_punch" }, { "Shift+G", "phase_strike" }, { "Z", "mind_control" }, { "Shift+Z", "unleashed" },
+			{ "X", "phase_dash" }, { "Shift+X", "density_dive" }, { "C", "entomb" }, { "Shift+C", "diamond_density" }, { "V", "phase_veil" },
+			{ "Shift+V", "intangibility" } };
 
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
 	public static final String[][] SENTRY_CONTROLS = { { "H", "suit" }, { "Hold H", "let_it_out" }, { "R", "golden_fury" }, { "Shift+R", "solar_flare" },

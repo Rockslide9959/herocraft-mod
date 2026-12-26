@@ -1,0 +1,17 @@
+// Like v01811/gecko_check/prod.gradle, but Gradle empties the run folder before the task, so its files (options.txt!) are copied in from build/realgame/seed after that.
+allprojects { p -> p.afterEvaluate {
+	def type = p.buildscript.classLoader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')
+	def dir = p.file('build/realgame/run'); def seed = p.file('build/realgame/seed')
+	p.tasks.register('realGame', type) {
+		mods.setFrom(p.tasks.named('remapJar'), p.fileTree(p.file('build/realgame/mods')) { include '*.jar' })
+		runDir.set(dir)
+		jvmArgs.addAll('-Xmx4G', '-Dgecko.out=' + dir.absolutePath)
+		programArgs.addAll('--width', '854', '--height', '480')
+		doFirst {
+			ant.copy(todir: dir, overwrite: true) { fileset(dir: seed) }
+			def o = new File(dir, 'options.txt')
+			if (!o.exists() || !o.text.contains('soundCategory_master:0.05')) throw new GradleException('options.txt is not at 5% volume, game not started')
+			println '[PACK] options.txt in the run folder has soundCategory_master:0.05'
+		}
+	}
+} }

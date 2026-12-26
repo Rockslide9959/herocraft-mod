@@ -49,9 +49,15 @@ public final class IronManSuitReveal {
 			if (seen == null) {
 				SEEN.put(key, new Seen(item, Long.MIN_VALUE / 2));
 			} else if (seen.item() != item) {
-				SEEN.put(key, new Seen(item, now));
+				SEEN.put(key, new Seen(item, since(seen, now)));
 			}
 		}
+	}
+
+	/** v0.18.11: what comes to light as a Hulkbuster is taken off was on all along. */
+	private static long since(Seen was, long now) {
+		return was.item() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a && com.projecthero.mod.ironman.HulkbusterInnerSuit.outer(a.suitId())
+				? Long.MIN_VALUE / 2 : now;
 	}
 
 	/** Drops all per-player smoothing state (leaving a world). */
@@ -81,7 +87,7 @@ public final class IronManSuitReveal {
 		Seen seen = SEEN.get(key);
 		if (seen == null || seen.item() != item) {
 			// first sight of a player (joining, coming into view) counts as long since; a swap mid-view is fresh
-			seen = new Seen(item, seen == null ? Long.MIN_VALUE / 2 : clientTicks);
+			seen = new Seen(item, seen == null ? Long.MIN_VALUE / 2 : since(seen, clientTicks));
 			SEEN.put(key, seen);
 		}
 		if (fx.pieceAge(slot, now, partialTick) < 0f) {

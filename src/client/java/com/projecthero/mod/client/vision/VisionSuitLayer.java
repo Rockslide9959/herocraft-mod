@@ -27,17 +27,17 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.17.3 Vision's look on every player with the power (the state is synced, so every viewer sees it): the user's chosen skin
- * ("Vision" by Doctor_Aurus, PlanetMinecraft -- see docs/reference/vision/SOURCE.txt; licence to check before a public release) drawn
+ * (source: docs/reference/vision/SOURCE.txt) drawn
  * as a second skin a hair over the wearer's, wide or slim to match their model, head and all (Vision's face is the synthezoid's).
- * {@code scratchpad/vision/make_vision_suit.js} took the painted cape off it; the cloth cape is {@link VisionCapeLayer}. The wearer's
+ * {@code scratchpad/vision/make_vision_suit.js} took the painted cape and collar off it; the models are {@link VisionCapeLayer} and {@link VisionCollarLayer}. The wearer's
  * outer layer is hidden while it shows ({@link #hidesSkinOverlay}). The Mind Stone and the eyes glow ({@code suit_glow.png}).
  *
  * <ul>
- *   <li><b>Human Hologram</b> (V): the wearer's own skin, base and overlay, built over the suit a texel at a time from the top of the
+ *   <li><b>Human Hologram</b> (H): the wearer's own skin, base and overlay, built over the suit a texel at a time from the top of the
  *   head down with a gold scan line (Cyborg's hologram: {@link CyborgRender#holoOrder}); once it's whole nothing of Vision is drawn
  *   and the player simply looks like themselves. Dropping it drains it away feet-first.</li>
  *   <li><b>Intangible</b> (Shift+V, a Phase Dash): a flickering gold-white ghost shell just outside the suit.</li>
- *   <li><b>Diamond Density</b> (Shift+C): the suit drawn darker and heavier.</li>
+ *   <li><b>Diamond Density</b> (Shift+C): cut facets of pale diamond over the whole suit.</li>
  * </ul>
  */
 public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -45,6 +45,9 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	public static final ResourceLocation SUIT_SLIM = tex("suit_slim");
 	public static final ResourceLocation GLOW = tex("suit_glow");
 	public static final ResourceLocation GLOW_SLIM = tex("suit_glow_slim");
+
+	/** v0.18.11: Diamond Density's facets. */
+	private static final ResourceLocation DIAMOND = tex("suit_diamond");
 
 	/** The hologram's building edge: Mind Stone gold. */
 	private static final int HOLO_EDGE = 0xFFFFD84A;
@@ -54,6 +57,8 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	private static PlayerModel<AbstractClientPlayer> slim;
 	private static PlayerModel<AbstractClientPlayer> ghostWide;
 	private static PlayerModel<AbstractClientPlayer> ghostSlim;
+	private static PlayerModel<AbstractClientPlayer> diamondWide;
+	private static PlayerModel<AbstractClientPlayer> diamondSlim;
 
 	public VisionSuitLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -69,6 +74,8 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			slim = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.06f), true), 64, 64).bakeRoot(), true);
 			ghostWide = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.32f), false), 64, 64).bakeRoot(), false);
 			ghostSlim = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.32f), true), 64, 64).bakeRoot(), true);
+			diamondWide = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.36f), false), 64, 64).bakeRoot(), false);
+			diamondSlim = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.36f), true), 64, 64).bakeRoot(), true);
 		}
 		return slimArms ? slim : wide;
 	}
@@ -116,7 +123,7 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		}
 		boolean slimArms = player.getSkin().model() == PlayerSkin.Model.SLIM;
 		// v0.18.11: under a worn Space Suit only the parts it leaves bare are drawn, or they poke through it
-		renderOn(pose, buffers, light, getParentModel(), slimArms, Vision.dense(player), Vision.phased(player), ageInTicks + partialTick,
+		renderOn(pose, buffers, light, getParentModel(), slimArms, Vision.dense(player), (Vision.phased(player) || com.projecthero.mod.vision.VisionVeil.veiled(player)), ageInTicks + partialTick,
 				!com.projecthero.mod.client.space.suit.SpaceSuitRenderer.chestShows(player),
 				!com.projecthero.mod.client.space.suit.SpaceSuitRenderer.legsShow(player));
 		if (holo != null) {
@@ -144,7 +151,7 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	/** v0.18.11: Vision's face, drawn before the Space Helmet's glass (which would hide it: this layer comes after the armour). */
 	public static void renderHeadInHelmet(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, AbstractClientPlayer player) {
 		if (suitShows(player)) {
-			renderOn(pose, buffers, light, parent, player.getSkin().model() == PlayerSkin.Model.SLIM, Vision.dense(player), Vision.phased(player),
+			renderOn(pose, buffers, light, parent, player.getSkin().model() == PlayerSkin.Model.SLIM, Vision.dense(player), (Vision.phased(player) || com.projecthero.mod.vision.VisionVeil.veiled(player)),
 					player.tickCount, false, false);
 		}
 	}
@@ -162,19 +169,27 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		((HumanoidModel) parent).copyPropertiesTo(m);
 		copyLayers(m);
 		show(m, top, legs);
-		int colour = dense ? 0xFF9A9AA6 : 0xFFFFFFFF;
+		int colour = dense ? 0xFFC4DCE6 : 0xFFFFFFFF;
 		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(slimArms ? SUIT_SLIM : SUIT)), light, OverlayTexture.NO_OVERLAY, colour);
 		// the Mind Stone and the eyes: full bright, pulsing
 		float pulse = 0.75f + 0.25f * Mth.sin(time * 0.15f);
 		int glow = (Math.round(255 * pulse) << 24) | 0xFFFFFF;
 		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(slimArms ? GLOW_SLIM : GLOW)), LightTexture.FULL_BRIGHT,
 				OverlayTexture.NO_OVERLAY, glow);
+		if (dense) {
+			PlayerModel<AbstractClientPlayer> d = slimArms ? diamondSlim : diamondWide;
+			((HumanoidModel) parent).copyPropertiesTo(d);
+			copyLayers(d);
+			show(d, top, legs);
+			d.hat.visible = d.jacket.visible = d.leftSleeve.visible = d.rightSleeve.visible = d.leftPants.visible = d.rightPants.visible = false;
+			d.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(DIAMOND)), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+		}
 		if (phased) {
 			PlayerModel<AbstractClientPlayer> g = ghostModel(slimArms);
 			((HumanoidModel) parent).copyPropertiesTo(g);
 			copyLayers(g);
 			show(g, top, legs);
-			float flicker = 0.6f + 0.2f * Mth.sin(time * 0.9f) + 0.1f * Mth.sin(time * 2.3f + 1f);
+			float flicker = 0.45f + 0.15f * Mth.sin(time * 0.9f) + 0.1f * Mth.sin(time * 2.3f + 1f);
 			int a = Mth.clamp(Math.round(255 * flicker), 0, 255);
 			// additive: a gold-white glow over the suit
 			int shell = (a << 24) | 0xFFE6A0;
@@ -211,10 +226,17 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		sleeve.copyFrom(arm);
 		a.visible = true;
 		sleeve.visible = true;
-		int colour = Vision.dense(player) ? 0xFF9A9AA6 : 0xFFFFFFFF;
+		int colour = Vision.dense(player) ? 0xFFC4DCE6 : 0xFFFFFFFF;
 		ResourceLocation tex = slimArms ? SUIT_SLIM : SUIT;
 		a.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light, OverlayTexture.NO_OVERLAY, colour);
 		sleeve.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light, OverlayTexture.NO_OVERLAY, colour);
+		if (Vision.dense(player)) {
+			PlayerModel<AbstractClientPlayer> d = slimArms ? diamondSlim : diamondWide;
+			ModelPart shell = right ? d.rightArm : d.leftArm;
+			shell.copyFrom(arm);
+			shell.visible = true;
+			shell.render(pose, buffers.getBuffer(RenderType.entityTranslucent(DIAMOND)), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+		}
 	}
 
 	/**

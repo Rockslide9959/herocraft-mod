@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.darkseid;
 
+import com.projecthero.mod.client.eyebeam.EyeBeamFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -69,39 +70,27 @@ public class DarkseidRenderer extends GeoEntityRenderer<DarkseidEntity> {
 		super.render(entity, yaw, partialTick, poseStack, buffers, light);
 		float sweep = entity.sweepYaw();
 		if (!Float.isNaN(sweep) && entity.deathTime <= 0) {
-			renderSweep(entity, sweep, partialTick, poseStack, buffers);
+			renderSweep(entity, sweep, partialTick);
 		}
 	}
 
-	private void renderSweep(DarkseidEntity entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers) {
-		Vec3 base = new Vec3(Mth.lerp(partialTick, entity.xo, entity.getX()), Mth.lerp(partialTick, entity.yo, entity.getY()),
-				Mth.lerp(partialTick, entity.zo, entity.getZ()));
-		Vec3 cam = entityRenderDispatcher.camera.getPosition().subtract(base);
-		PoseStack.Pose pose = poseStack.last();
+	/** v0.18.11: the shared eye-beam look ({@link EyeBeamFx#OMEGA}): from both his eyes down to the ground in front, then the blade. */
+	private static void renderSweep(DarkseidEntity entity, float yaw, float partialTick) {
+		Vec3 base = entity.getPosition(partialTick);
 		// the synced yaw steps 20 times a second; carry it on through the partial tick so the sweep turns smoothly
 		float smooth = yaw + (float) DarkseidConfig.abilities().omegaSweepRotationSpeed * partialTick;
 		double length = DarkseidConfig.abilities().omegaSweepLength;
-		float flicker = 0.85f + 0.15f * Mth.sin((entity.tickCount + partialTick) * 1.7f);
-		Vec3 eyes = new Vec3(0, entity.getBbHeight() * 0.9, 0);
-		java.util.List<Vec3[]> segments = new java.util.ArrayList<>();
 		for (int b = 0; b < entity.sweepBeams(); b++) {
 			Vec3 dir = DarkseidCombat.yawDir(smooth + b * 180.0f);
-			Vec3 start = new Vec3(0, 0.6, 0).add(dir.scale(entity.getBbWidth() * 0.6));
-			Vec3 worldStart = base.add(start);
-			Vec3 worldTip = worldStart.add(dir.scale(length));
-			var hit = entity.level().clip(new ClipContext(worldStart, worldTip, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
-			Vec3 end = (hit.getType() == HitResult.Type.MISS ? worldTip : hit.getLocation()).subtract(base);
-			Vec3 eye = eyes.add(dir.scale(entity.getBbWidth() * 0.3));
-			segments.add(new Vec3[] { eye, start, new Vec3(0.18, 0, 0) });
-			segments.add(new Vec3[] { start, end, new Vec3(0.45, 0, 0) });
-		}
-		VertexConsumer glow = buffers.getBuffer(RenderType.debugQuads());
-		for (Vec3[] s : segments) {
-			BeamDraw.beam(glow, true, pose, s[0], s[1], cam, (float) s[2].x, 0xD00800, flicker);
-		}
-		VertexConsumer hot = buffers.getBuffer(RenderType.lightning());
-		for (Vec3[] s : segments) {
-			BeamDraw.beam(hot, false, pose, s[0], s[1], cam, (float) s[2].x, 0xFF4020, flicker);
+			Vec3 start = base.add(0, 0.6, 0).add(dir.scale(entity.getBbWidth() * 0.6));
+			Vec3 tip = start.add(dir.scale(length));
+			var hit = entity.level().clip(new ClipContext(start, tip, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+			boolean wall = hit.getType() != HitResult.Type.MISS;
+			Vec3 eye = base.add(0, entity.getBbHeight() * 0.9, 0).add(dir.scale(entity.getBbWidth() * 0.3));
+			Vec3 side = new Vec3(-dir.z, 0, dir.x).scale(0.07 * entity.getBbHeight() / 2);
+			EyeBeamFx.from(entity, b * 2, entity, EyeBeamFx.OMEGA, new Vec3[] { eye.add(side), eye.subtract(side) }, null, EyeBeamFx.Hit.at(start), 1.8f, 1f);
+			EyeBeamFx.from(entity, b * 2 + 1, entity, EyeBeamFx.OMEGA, new Vec3[] { start }, null,
+					new EyeBeamFx.Hit(wall ? hit.getLocation() : tip, wall ? hit.getDirection() : null, false), 4.6f, 1f);
 		}
 	}
 

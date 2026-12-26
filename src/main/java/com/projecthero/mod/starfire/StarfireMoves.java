@@ -440,7 +440,7 @@ public final class StarfireMoves {
 		n.beams = true;
 		Starfire.save(p, n);
 		run(p).beamStart = Starfire.now(p);
-		Starfire.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.3f, 1.8f);
+		Starfire.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.8f);
 		return true;
 	}
 
@@ -490,7 +490,7 @@ public final class StarfireMoves {
 		level.sendParticles(Starfire.dust(Starfire.GREEN, 1.4f), at.x, at.y, at.z, 6, 0.15, 0.15, 0.15, 0.0);
 		level.sendParticles(ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0.01);
 		if ((now - r.beamStart) % 10 == 0) {
-			Starfire.sound(level, eye, SoundEvents.FIRE_AMBIENT, 0.3f, 1.6f);
+			Starfire.sound(level, eye, SoundEvents.FIRE_AMBIENT, 0.8f, 1.6f);
 		}
 	}
 
