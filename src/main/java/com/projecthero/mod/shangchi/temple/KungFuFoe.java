@@ -60,7 +60,7 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 	private float homeYaw;
 	protected long restUntil;
 	/** Client: when the clip now playing began, on whatever clock the renderer uses. */
-	public double animSeen = -1;
+	public double animSeen = -1e9;
 	public int animSeenId;
 
 	protected KungFuFoe(EntityType<? extends KungFuFoe> type, Level level, BossEvent.BossBarColor colour) {
