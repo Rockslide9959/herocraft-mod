@@ -5861,6 +5861,28 @@ second Legion) with the most charge and integrity, from any distance in the dime
 
 **Tests:** `IronManLegionCallGameTests`, `IronManLegionGameTests`.
 
+### Mk XIII Starbound: called through dimensions (v0.18.11, user)
+
+Hold H with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
+(`SOURCE_ABROAD` -> `suit/StarboundCall`). Parked or whole on a Suit Platform. With only this one to call, a tap on H opens the list, so the price
+is always seen first. One in this dimension goes before it. Every other Mark still can't cross.
+
+* **Price:** 35% for each dimension it passes into + the usual call cost, 85% at most, taken when it sets off. Overworld to Nether is one, Nether to
+  space is two (through the Overworld).
+* **Ways** (`suit/StarboundRoute`): in and out of the Nether by a portal that stands there and already leads to another one. All else (space, Moon,
+  Mars, Icy Moon, the End, Viltrum) by the sky: it climbs out of sight and comes down out of the other sky, off its owner. Event places are closed,
+  locked dimensions answer with their own line.
+* **Finding portals** (`suit/PortalScan`): the points of interest within 1024 blocks, nearest ring first. Loaded land is asked, saved land is read
+  from disk off the main thread. No chunk is loaded, no portal made, no block broken.
+* **The flight** (`entity/SentryCross`, `PHASE_CROSS`): normal path finding to the portal, waits in it until the land on the other side ticks, then
+  `changeDimension`; from there an ordinary call (`comeDown`). A portal gone or shut in: the next best, three tries.
+* **Broken off** (owner gone, dead, suited or in yet another dimension, no way, server stopped): it flies down to the nearest place to stand
+  (`Settling`, saved), else hangs in the air; it stays listed and can be called again. In space it stays where it is.
+* A crash between two saves could leave it in two places: the copy the record doesn't name goes (`staleCopy`).
+* Lines: `message.projecthero.ironman.starbound_call.*`.
+
+**Tests:** `IronManStarboundCallGameTests`.
+
 ## v0.18.11 -- Both Hulkbusters: six bars, a sealed pilot (user)
 
 User: "maybe we have each part of the armour have a health bar and the sum of the healthbars make up its entire integrity"; "make it so that
@@ -5888,25 +5910,3 @@ the player inside the hulkbuster doesnt take damage and make the hulkbuster armo
   suit the hearts it would have taken, an outright kill empties it. Poison, wither, hunger and frost don't stick; slowness and stuns do.
 - A sealed hit still counts as landed: `AFTER_DAMAGE`, thorns, aggro. Moves that measure what they took use `HulkbusterShield.vitality`.
   **New moves that drain or measure health must use it too.**
-
-### Mk XIII Starbound: called through dimensions (v0.18.11, user)
-
-Hold H with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
-(`SOURCE_ABROAD` -> `suit/StarboundCall`). Parked or whole on a Suit Platform. With only this one to call, a tap on H opens the list, so the price
-is always seen first. One in this dimension goes before it. Every other Mark still can't cross.
-
-* **Price:** 35% for each dimension it passes into + the usual call cost, 85% at most, taken when it sets off. Overworld to Nether is one, Nether to
-  space is two (through the Overworld).
-* **Ways** (`suit/StarboundRoute`): in and out of the Nether by a portal that stands there and already leads to another one. All else (space, Moon,
-  Mars, Icy Moon, the End, Viltrum) by the sky: it climbs out of sight and comes down out of the other sky, off its owner. Event places are closed,
-  locked dimensions answer with their own line.
-* **Finding portals** (`suit/PortalScan`): the points of interest within 1024 blocks, nearest ring first. Loaded land is asked, saved land is read
-  from disk off the main thread. No chunk is loaded, no portal made, no block broken.
-* **The flight** (`entity/SentryCross`, `PHASE_CROSS`): normal path finding to the portal, waits in it until the land on the other side ticks, then
-  `changeDimension`; from there an ordinary call (`comeDown`). A portal gone or shut in: the next best, three tries.
-* **Broken off** (owner gone, dead, suited or in yet another dimension, no way, server stopped): it flies down to the nearest place to stand
-  (`Settling`, saved), else hangs in the air; it stays listed and can be called again. In space it stays where it is.
-* A crash between two saves could leave it in two places: the copy the record doesn't name goes (`staleCopy`).
-* Lines: `message.projecthero.ironman.starbound_call.*`.
-
-**Tests:** `IronManStarboundCallGameTests`.
