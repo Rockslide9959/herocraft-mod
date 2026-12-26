@@ -30,6 +30,43 @@ public final class RingPaths {
 		return p.getEyePosition().add(0, -0.45, 0).add(look.scale(0.7)).add(side(look).scale(right ? 0.32 : -0.32));
 	}
 
+	/** Its place among {@code n} fanned out behind his shoulders, from one side over his head to the other. {@code yaw}: the way he faces. */
+	public static Vec3 fan(Vec3 feet, float yaw, int idx, int n, double age) {
+		double a = Math.toRadians(-105 + 210 * (idx + 0.5) / Math.max(1, n));
+		Vec3 f = Vec3.directionFromRotation(0, yaw), s = side(f);
+		double bob = Math.sin(age * 0.16 + idx * 1.7) * 0.05;
+		return feet.add(s.scale(Math.sin(a) * 1.45)).add(0, 1.35 + Math.cos(a) * 1.05 + bob, 0).add(f.scale(-0.3));
+	}
+
+	/** One of the six sentries on its way round him. */
+	public static Vec3 sentry(Vec3 feet, int idx, int n, double age) {
+		double a = Math.PI * 2 * idx / Math.max(1, n) + age * 0.05;
+		return feet.add(Math.cos(a) * 1.5, 1.75 + Math.sin(age * 0.11 + idx * 2.1) * 0.18, Math.sin(a) * 1.5);
+	}
+
+	/** The user's rule: no ring is ever wider than one block, outer edge to outer edge, in any move or on the way between two. */
+	public static final float WIDEST = 1f;
+
+	/** A ring's radius (to the inside of its hole) kept within {@link #WIDEST}. Everything that draws one of his rings goes through this. */
+	public static float fit(float r) {
+		return Math.min(r, 0.43f);
+	}
+
+	/** How wide a ring of that radius is, outer edge to outer edge. */
+	public static float width(float r) {
+		return 2 * (r + 1.14f * thick(r));
+	}
+
+	/** How thick its band is. */
+	public static float thick(float r) {
+		return Math.min(0.075f, r * 0.13f);
+	}
+
+	/** The storm of whips: how far round he has turned (degrees) {@code age} ticks into it. */
+	public static double spun(double age) {
+		return age * 32;
+	}
+
 	/** The ground ahead: the way he faces, level. */
 	public static Vec3 flat(Player p) {
 		return Vec3.directionFromRotation(0f, p.getYRot());

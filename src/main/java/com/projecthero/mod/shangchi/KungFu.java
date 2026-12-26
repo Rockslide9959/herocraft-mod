@@ -33,19 +33,13 @@ final class KungFu {
 		if (!down) {
 			switch (slot) {
 				case SLOT_1 -> {
-					r.rDown = 0;
+					r.down[0] = 0;
 					ShangChi.stopAnim(p, ShangAnim.FLURRY);
 				}
 				case SLOT_4 -> ironRelease(p);
-				case SLOT_6 -> dropGuard(p, r);
+				case SLOT_5 -> dropGuard(p, r);
 				default -> {
 				}
-			}
-			return;
-		}
-		if (slot == AbilitySlot.SLOT_5) {
-			if (!shift) {
-				ShangChi.switchStyle(p);
 			}
 			return;
 		}
@@ -57,7 +51,7 @@ final class KungFu {
 				if (shift) {
 					sweep(p);
 				} else {
-					r.rDown = now;
+					r.down[0] = now;
 					ShangMoves.combo(p);
 				}
 			}
@@ -82,9 +76,10 @@ final class KungFu {
 					iron(p);
 				}
 			}
+			case SLOT_5 -> guard(p, r);
 			case SLOT_6 -> {
 				if (shift) {
-					guard(p, r);
+					pushPalm(p);
 				} else {
 					ShangMoves.counter(p);
 				}
@@ -96,7 +91,7 @@ final class KungFu {
 
 	static void tick(ServerPlayer p, ShangMoves.Run r, long now) {
 		// R held: chain punches, till the breath is out
-		long held = r.rDown > 0 ? now - r.rDown : 0;
+		long held = r.down[0] > 0 ? now - r.down[0] : 0;
 		if (held >= ShangTable.HOLD_TICKS + 4 && held < ShangTable.HOLD_TICKS + 4 + ShangTable.FLURRY_TICKS) {
 			if (ShangChi.state(p).anim != ShangAnim.FLURRY) {
 				ShangChi.anim(p, ShangAnim.FLURRY);
@@ -105,7 +100,7 @@ final class KungFu {
 				punch(p, ShangTable.FLURRY, ShangTable.COMBO_REACH, 0.06);
 			}
 		} else if (held >= ShangTable.HOLD_TICKS + 4 + ShangTable.FLURRY_TICKS) {
-			r.rDown = 0;
+			r.down[0] = 0;
 			ShangChi.stopAnim(p, ShangAnim.FLURRY);
 			ShangMoves.combo(p);
 		}
@@ -300,6 +295,28 @@ final class KungFu {
 		ShangMoves.kickThrough(p, d, ShangTable.FLYING, 12);
 		r.noFall = true;
 		ShangChi.sound(p, SoundEvents.BREEZE_JUMP, 0.7f, 1.1f);
+		return true;
+	}
+
+	/** Both palms flat against whoever stands before him: little harm, and far away with them. */
+	static boolean pushPalm(ServerPlayer p) {
+		if (!start(p, ShangAbilityManager.PUSH, ShangTable.PUSH_CD, ShangAnim.PUSH)) {
+			return false;
+		}
+		ShangMoves.later(p, ShangAnim.hit(ShangAnim.PUSH), () -> {
+			boolean any = false;
+			for (LivingEntity e : ShangMoves.inFront(p, ShangTable.PUSH_REACH, 0.4)) {
+				if (ShangChi.hit(p, e, ShangTable.PUSH)) {
+					any = true;
+					ShangMoves.push(e, p.getLookAngle(), ShangChi.isBoss(e) ? 0.25 : 2.3, 0.42);
+				}
+			}
+			Vec3 at = p.getEyePosition().add(0, -0.35, 0).add(p.getLookAngle().scale(1.4));
+			p.serverLevel().sendParticles(ParticleTypes.GUST, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+			dust(p, 1.1, 8);
+			ShangChi.sound(p, any ? SoundEvents.PLAYER_ATTACK_KNOCKBACK : SoundEvents.PLAYER_ATTACK_SWEEP, 1.1f, 0.8f);
+			ShangChi.sound(p, SoundEvents.WIND_CHARGE_BURST.value(), 0.7f, 1.1f);
+		});
 		return true;
 	}
 

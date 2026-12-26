@@ -58,6 +58,7 @@ public final class Rings {
 		final List<Task> tasks = new ArrayList<>();
 		final Cast[] casts = new Cast[RingsState.COUNT];
 		final Trip[] trips = new Trip[RingsState.COUNT];
+		final Load[] loads = new Load[RingsState.COUNT];
 		/** The one way that is being looked for, and the last ones found (another ring near by takes the same). */
 		RingWay search;
 		final List<Known> known = new ArrayList<>();
@@ -165,6 +166,78 @@ public final class Rings {
 			Vec3 end = stop(p, from, to.get());
 			put(p, i, Ring.shot(now(p), ticks, from, end, bend == 0 || bowed(p, from, end, bend) ? bend : 0f));
 		});
+	}
+
+	/** Ring {@code i} leaves the shape it is in, from {@code from}, and flies at {@code to}. */
+	public static void dart(ServerPlayer p, int i, Vec3 from, Vec3 to, int ticks, float bend, Cast cast) {
+		Vec3 end = stop(p, from, to);
+		track(p).casts[i] = cast;
+		put(p, i, Ring.shot(now(p), ticks, from, end, bowed(p, from, end, bend) ? bend : 0f));
+	}
+
+	/** On his arms, or no farther off than the end of a blow: what a punch has behind it. */
+	public static int near(ServerPlayer p) {
+		RingsState s = peek(p);
+		int n = 0;
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			Ring r = s.rings[i];
+			n += r.home() || (r.mode() == Ring.SHOT || r.mode() == Ring.BACK) && where(p, s, i).distanceToSqr(RingPaths.chest(p)) < 16 ? 1 : 0;
+		}
+		return n;
+	}
+
+	/** Ring {@code i} goes for what lies at {@code at} and brings it to him. */
+	public static void fetch(ServerPlayer p, int i, Vec3 at, int ticks) {
+		later(p, i, 1, () -> {
+			track(p).casts[i] = null;
+			track(p).loads[i] = new Load();
+			put(p, i, Ring.shot(now(p), ticks, RingPaths.hand(p, i < RingsState.PER_ARM), at, 0f));
+		});
+	}
+
+	/** What a fetching ring carries. */
+	private static final class Load {
+		final List<net.minecraft.world.entity.item.ItemEntity> items = new ArrayList<>();
+		final List<Integer> delay = new ArrayList<>();
+		boolean there;
+	}
+
+	/** It is where they lie: the stack, and what lies right beside it, come along. Items kept for somebody else stay. */
+	private static void load(ServerPlayer p, Load l, Vec3 at) {
+		l.there = true;
+		for (net.minecraft.world.entity.item.ItemEntity e : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(at, at).inflate(1.6))) {
+			java.util.UUID kept = ((com.projecthero.mod.mixin.ItemEntityPickupAccessor) e).projecthero$getTarget();
+			if (e.isAlive() && (kept == null || kept.equals(p.getUUID())) && l.items.size() < 32) {
+				l.items.add(e);
+				e.setPickUpDelay(20); // on the way it is the ring's
+			}
+		}
+		if (!l.items.isEmpty()) {
+			p.level().playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.CHAIN_PLACE, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.5f);
+		}
+	}
+
+	private static void carry(Load l, Vec3 at) {
+		for (var e : l.items) {
+			if (e.isAlive()) {
+				e.setPos(at.x, at.y - 0.15, at.z);
+				e.setDeltaMovement(Vec3.ZERO);
+				e.setPickUpDelay(20);
+				e.hasImpulse = true;
+			}
+		}
+	}
+
+	/** Into his hands; what doesn't fit lies at his feet. */
+	private static void unload(ServerPlayer p, Load l) {
+		for (var e : l.items) {
+			if (e.isAlive()) {
+				e.setPos(p.getX(), p.getY() + 0.1, p.getZ());
+				e.setDeltaMovement(Vec3.ZERO);
+				e.setNoPickUpDelay();
+				e.playerTouch(p);
+			}
+		}
 	}
 
 	/** Is there room for the curve? Else it goes straight. */
@@ -292,7 +365,7 @@ public final class Rings {
 		Vec3 chest = p.position().add(0, p.getBbHeight() * 0.6, 0);
 		return switch (r.mode()) {
 			case Ring.SHOT -> RingPaths.shot(r.a(), r.b(), r.bend(), (now(p) - r.at()) / (double) r.ticks());
-			case Ring.PLACED -> r.b();
+			case Ring.PLACED, Ring.PILE -> r.b();
 			case Ring.BACK -> {
 				Track t = TRACKS.get(p.getUUID());
 				yield t == null || t.trips[i] == null ? r.a() : RingPaths.along(r.a(), r.way(), chest, t.trips[i].s, new int[1]);
@@ -303,7 +376,8 @@ public final class Rings {
 					yield chest;
 				}
 				yield RingShape.chain(sh.kind()) ? chest.lerp(sh.a(), (r.idx() + 0.5) / Math.max(1, sh.n()))
-						: sh.kind() == RingShape.CAGE || sh.kind() == RingShape.GIANT || sh.kind() == RingShape.SAW ? sh.a() : chest;
+						: sh.kind() == RingShape.CAGE || sh.kind() == RingShape.GIANT || sh.kind() == RingShape.SAW || sh.kind() == RingShape.STORM
+								|| sh.kind() == RingShape.LODGE ? sh.a() : chest;
 			}
 			default -> chest;
 		};
@@ -413,7 +487,7 @@ public final class Rings {
 		if (age <= 0) {
 			return r;
 		}
-		if (r.how() == Ring.GHOST) {
+		if (r.how() == Ring.GHOST || r.how() == Ring.FORM) {
 			return age >= r.ticks() ? Ring.ON_ARM : r;
 		}
 		if (q.there > 0) {
@@ -459,6 +533,17 @@ public final class Rings {
 			q.there = now;
 		}
 		return r;
+	}
+
+	/** Nothing is out: all on his arms, or away, or in their heap. */
+	public static boolean still(Player p) {
+		RingsState s = peek(p);
+		for (Ring r : s.rings) {
+			if (!r.home() && r.mode() != Ring.GONE && r.mode() != Ring.PILE) {
+				return false;
+			}
+		}
+		return s.shapes.isEmpty();
 	}
 
 	/** Every ring that is out comes home, {@code gap} ticks apart; everything they made is gone. */
@@ -509,13 +594,70 @@ public final class Rings {
 		t.reserved = 0;
 	}
 
-	/** All ten on his arms, now, with nothing left out. */
+	/** Nothing left out: all ten are on his arms, or away, or in their heap in this world, whichever he left them. */
 	public static void reset(ServerPlayer p) {
 		TRACKS.remove(p.getUUID());
-		RingsState s = p.getAttachedOrElse(ShangAttachments.RINGS, null);
-		if (s != null && (s.onArms() < RingsState.COUNT || !s.shapes.isEmpty())) {
-			set(p, new RingsState());
+		RingsState s = p.getAttachedOrElse(ShangAttachments.RINGS, null), n = new RingsState();
+		com.projecthero.mod.shangchi.data.ShangState st = ShangChi.peek(p);
+		if (st != null && st.rings && (!st.on || !st.pileIn.isEmpty())) {
+			boolean here = st.pileIn.equals(p.level().dimension().location().toString());
+			for (int i = 0; i < RingsState.COUNT; i++) {
+				n.rings[i] = here ? Ring.pile(0, 1, new Vec3(st.pileX, st.pileY, st.pileZ), i) : Ring.gone(0);
+			}
 		}
+		if (s == null ? n.onArms() < RingsState.COUNT : !s.shapes.isEmpty() || !java.util.Arrays.equals(s.rings, n.rings)) {
+			set(p, n);
+		}
+	}
+
+	// ---------------------------------------------------------------- H: off, on, and the heap
+
+	/** All ten slide off over his hands, go round once and are gone. */
+	public static void away(ServerPlayer p) {
+		RingsState s = settle(p);
+		for (int k = 0; k < RingsState.COUNT; k++) {
+			s.rings[k] = Ring.gone(now(p) + k % RingsState.PER_ARM);
+		}
+		set(p, s);
+	}
+
+	/** All ten form again beside him, go round once and slide on. */
+	public static void on(ServerPlayer p) {
+		RingsState s = settle(p);
+		for (int k = 0; k < RingsState.COUNT; k++) {
+			s.rings[elbowFirst(k)] = new Ring(Ring.BACK, (byte) 0, (byte) 0, now(p) + k / 2, Ring.CIRCLE + 8 + SLIDE, RingPaths.chest(p), Vec3.ZERO, 0.3f, Ring.FORM, List.of());
+		}
+		set(p, s);
+	}
+
+	/** All ten fly to {@code spot} and fall in a heap there. Ticks until the last one lies. */
+	public static int drop(ServerPlayer p, Vec3 spot) {
+		RingsState s = settle(p);
+		int fly = Math.max(4, (int) Math.round(spot.distanceTo(p.getEyePosition()) / 1.6));
+		for (int k = 0; k < RingsState.COUNT; k++) {
+			int i = k % 2 == 0 ? k / 2 : 5 + k / 2;
+			s.rings[i] = Ring.pile(now(p) + k, fly, spot, k);
+		}
+		set(p, s);
+		return fly + RingsState.COUNT;
+	}
+
+	/** Out of the heap at {@code spot} in this world, home to him. */
+	public static void pickUp(ServerPlayer p, Vec3 spot) {
+		RingsState s = settle(p);
+		for (int k = 0; k < RingsState.COUNT; k++) {
+			s.rings[elbowFirst(k)] = wayHome(p, elbowFirst(k), spot.add(0, 0.5, 0), k);
+		}
+		set(p, s);
+	}
+
+	/** Whatever was going on is over. */
+	private static RingsState settle(ServerPlayer p) {
+		dropTasks(p);
+		java.util.Arrays.fill(track(p).casts, null);
+		RingsState s = peek(p).copy();
+		s.shapes.clear();
+		return s;
 	}
 
 	// ---------------------------------------------------------------- the tick
@@ -532,7 +674,7 @@ public final class Rings {
 			}
 		}
 		RingsState s = peek(p);
-		if (s.onArms() == RingsState.COUNT && s.shapes.isEmpty()) {
+		if (still(p)) {
 			return;
 		}
 		for (RingShape sh : List.copyOf(s.shapes)) {
@@ -549,12 +691,22 @@ public final class Rings {
 			Ring next = switch (r.mode()) {
 				case Ring.SHOT -> {
 					strike(p, t.casts[i], r, age);
+					if (t.loads[i] != null && age >= r.ticks()) {
+						load(p, t.loads[i], r.b());
+					}
 					yield age >= r.ticks() ? wayHome(p, i, r.b(), 0) : r;
 				}
 				case Ring.PLACED -> age >= r.ticks() ? wayHome(p, i, r.b(), 0) : r;
 				case Ring.SHAPE -> s.shape(r.shape()) == null ? wayHome(p, i, where(p, s, i), 0) : r;
 				case Ring.BACK -> {
 					Ring on = r.how() == Ring.WAIT ? r : fly(p, t, i, r, now);
+					Load l = t.loads[i];
+					if (l != null && !on.home()) {
+						carry(l, where(p, s, i));
+					} else if (l != null) {
+						unload(p, l);
+						t.loads[i] = null;
+					}
 					if (on.home()) {
 						t.casts[i] = null;
 						t.trips[i] = null;

@@ -23,12 +23,18 @@ import net.minecraft.world.phys.Vec3;
  */
 public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, Vec3 b, float bend, byte how, List<Vec3> way) {
 	public static final byte HOME = 0, SHOT = 1, SHAPE = 2, BACK = 3, PLACED = 4;
+	/** H: it slid off over his hand, went round once and is gone in light ({@link #GONE}); it lies in the heap, {@code idx} its place in it ({@link #PILE}). */
+	public static final byte GONE = 5, PILE = 6;
+	/** Ticks a ring takes to be gone, or to form again out of the light before it flies on to his arm. */
+	public static final int CIRCLE = 16;
 	/**
 	 * How a ring comes home. {@link #FLY}: from where it is, round what is in the way. {@link #WAIT}: called, but its way is still being looked for
 	 * (a few ticks). {@link #AFAR}: from another dimension or land that isn't loaded: it flies in from the side it lies on. {@link #GHOST}: there
 	 * is no way at all, so it burns out where it is and forms again before his hand.
 	 */
 	public static final byte FLY = 0, WAIT = 1, AFAR = 2, GHOST = 3;
+	/** H, on again: it forms out of light beside him, goes round once and flies on to his arm. */
+	public static final byte FORM = 4;
 	public static final Ring ON_ARM = new Ring(HOME, (byte) 0, (byte) 0, 0L, 0, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
 
 	static Ring shot(long at, int ticks, Vec3 a, Vec3 b, float bend) {
@@ -53,6 +59,15 @@ public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, 
 		return new Ring(PLACED, (byte) 0, (byte) 0, at, Math.max(1, ticks), axis, pos, radius, FLY, List.of());
 	}
 
+	static Ring gone(long at) {
+		return new Ring(GONE, (byte) 0, (byte) 0, at, CIRCLE, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
+	}
+
+	/** To the heap at {@code spot}: it gets there {@code ticks} later and falls on it. */
+	static Ring pile(long at, int ticks, Vec3 spot, int idx) {
+		return new Ring(PILE, (byte) 0, (byte) idx, at, ticks, Vec3.ZERO, spot, 0f, FLY, List.of());
+	}
+
 	public boolean home() {
 		return mode == HOME;
 	}
@@ -72,6 +87,12 @@ public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, 
 			case SHAPE -> {
 				buf.writeByte(shape);
 				buf.writeByte(idx);
+			}
+			case GONE -> {
+			}
+			case PILE -> {
+				buf.writeByte(idx);
+				vec(buf, b);
 			}
 			case BACK -> {
 				buf.writeByte(how);
@@ -97,6 +118,8 @@ public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, 
 		int ticks = buf.readVarInt();
 		return switch (mode) {
 			case SHAPE -> new Ring(mode, buf.readByte(), buf.readByte(), at, ticks, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
+			case GONE -> new Ring(mode, (byte) 0, (byte) 0, at, ticks, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
+			case PILE -> new Ring(mode, (byte) 0, buf.readByte(), at, ticks, Vec3.ZERO, vec(buf), 0f, FLY, List.of());
 			case BACK -> {
 				byte how = buf.readByte();
 				float speed = buf.readFloat();

@@ -24,8 +24,7 @@ import net.minecraft.network.chat.Component;
 /**
  * v0.18.11 Shang-Chi's HUD, bottom-right like the others:
  * <pre>
- *   Stilts                        what the rings make now
- *   SHANG-CHI          Iron Fist  the style
+ *   SHANG-CHI            Stilts   what V makes (lit, with its time, while it is out)
  *   o o o o o   o o o o o         the Ten Rings, left arm and right: dim in his colour on the arm, glowing while out
  *   | R | G | Z | X | C | V |
  * </pre>
@@ -41,7 +40,7 @@ public final class ShangHud {
 
 	/** By the crosshair: a little ring while holding X would swing him from something, with a bright middle where it would pull him instead. */
 	private static void hookHint(GuiGraphics g, LocalPlayer p, RingsState rings, Minecraft mc) {
-		if (!ShangChi.ringed(p) || !mc.options.getCameraType().isFirstPerson() || p.onGround() && p.getXRot() > -12 || com.projecthero.mod.hero.PowerSuppression.isSuppressed(p) || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
+		if (!ShangChi.ringed(p) || !mc.options.getCameraType().isFirstPerson() || p.onGround() && p.getXRot() > -12 && !com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[2].isDown() || com.projecthero.mod.hero.PowerSuppression.isSuppressed(p) || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
 			hookAt = -1;
 			return;
 		}
@@ -83,7 +82,8 @@ public final class ShangHud {
 			}
 			String ck = ShangAbilityManager.cooldownOf(shown), ok = ShangAbilityManager.cooldownOf(other);
 			int cd = ck.equals(ShangAbilityManager.COMBO) ? 0 : ShangChi.cooldown(p, ck), oc = ok.equals(ShangAbilityManager.COMBO) ? 0 : ShangChi.cooldown(p, ok);
-			boolean on = shown.equals(ShangAbilityManager.SHIELD) && rings.shape(RingShape.SHIELD) != null || (shown.equals(ShangAbilityManager.PALM) || shown.equals(ShangAbilityManager.IRON)) && ShangChi.charging(p)
+			boolean on = !shift && slot == AbilitySlot.SLOT_6 && rings.shape(RingShape.SHIELD) != null || !shift && slot == AbilitySlot.SLOT_4 && ShangChi.charging(p)
+					|| shift && slot == AbilitySlot.SLOT_4 && rings.shape(RingShape.BEAMS) != null
 					|| shown.equals(ShangAbilityManager.GUARD) && ShangPose.guarding(p)
 					|| shown.equals(ShangAbilityManager.STEPS) && ShangChi.stepping(p) || slot == AbilitySlot.SLOT_5 && c != null;
 			st.slot(i, VanillaHud.keyLabel(slot), on || !ringed || free >= ShangAbilityManager.needs(shown), shift, Math.min(1f, cd / (float) ShangAbilityManager.maxCooldown(shown)),
@@ -95,49 +95,62 @@ public final class ShangHud {
 			// left arm on the left, the hands in the middle, as he sees them
 			int i = k < 5 ? 9 - k : k - 5;
 			Ring r = rings.ring(i);
-			ring(g, x + k * step + (k >= 5 ? 4 : 0), y, r.home() ? ink.solid(-0.45f) : r.mode() == Ring.BACK ? ink.solid(-0.7f) : ink.solid(0.12f),
-					r.home() ? ink.solid(-0.25f) : r.mode() == Ring.BACK ? ink.solid(-0.6f) : ink.solid(0.7f));
+			ring(g, x + k * step + (k >= 5 ? 4 : 0), y, r.home() ? ink.solid(-0.45f) : r.mode() == Ring.BACK || r.mode() == Ring.GONE || r.mode() == Ring.PILE ? ink.solid(-0.78f) : ink.solid(0.12f),
+					r.home() ? ink.solid(-0.25f) : r.mode() == Ring.PILE ? ink.solid(-0.3f) : r.mode() == Ring.BACK || r.mode() == Ring.GONE ? ink.solid(-0.6f) : ink.solid(0.7f));
 		}
 		int ty = y - 11;
-		String style = Component.translatable("projecthero.shang_chi.style." + (ShangChi.wind(p) ? "wind" : "fist")).getString();
-		String title = font.plainSubstrByWidth(Component.translatable("projecthero.hero_name.shang_chi").getString(), st.width - font.width(style) - 4);
-		g.drawString(font, title, st.x0, ty, ink.solid(0.35f), true);
-		g.drawString(font, style, st.x0 + st.width - font.width(style), ty, 0xFFE6E2DC, true);
-		int top = ty;
-		if (c != null) {
-			String id = c.kind() == RingShape.LADDER ? "ladder" : c.kind() >= RingShape.STILTS && c.kind() <= RingShape.LAUNCHER ? name(c.kind()) : null;
-			if (id != null) {
-				top -= 10;
-				String left = c.until() > 0 ? " " + VanillaHud.seconds((int) Math.max(0, Math.min(c.until() - p.level().getGameTime(), 100000))) : "";
-				g.drawString(font, font.plainSubstrByWidth(Component.translatable("projecthero.shang_chi.construct." + id).getString() + left, st.width), st.x0, top, ink.solid(0.6f), true);
-			}
+		com.projecthero.mod.shangchi.data.ShangState st0 = ShangChi.peek(p);
+		String now = "";
+		if (has && c != null && name(c.kind()) != null) {
+			now = Component.translatable("projecthero.shang_chi.construct." + name(c.kind())).getString()
+					+ (c.until() > 0 ? " " + VanillaHud.seconds((int) Math.max(0, Math.min(c.until() - p.level().getGameTime(), 100000))) : "");
+		} else if (ringed) {
+			now = Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[RingConstructs.index(st0.chosen)]).getString();
+		} else if (has && !st0.sealed) {
+			now = Component.translatable(st0.pileIn.isEmpty() ? "projecthero.shang_chi.rings.off" : "projecthero.shang_chi.rings.heap").getString();
 		}
+		now = font.plainSubstrByWidth(now, st.width - 30);
+		String title = font.plainSubstrByWidth(Component.translatable("projecthero.hero_name.shang_chi").getString(), st.width - font.width(now) - 4);
+		g.drawString(font, title, st.x0, ty, ink.solid(0.35f), true);
+		g.drawString(font, now, st.x0 + st.width - font.width(now), ty, c != null ? ink.solid(0.6f) : 0xFFE6E2DC, true);
+		int top = ty;
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
 			for (AbilitySlot slot : VanillaHud.ORDER) {
 				String[] ids = ShangAbilityManager.idsOf(slot, ringed);
-				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.shang_chi.ability." + (slot == AbilitySlot.SLOT_5 && !ringed ? "style.base" : ids[0])),
-						slot == AbilitySlot.SLOT_5 ? null : Component.translatable("projecthero.shang_chi.ability." + ids[1])));
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), move(ids[0]), ids[1].isEmpty() ? null : move(ids[1]), hold(ids)));
 			}
 			if (has) {
-				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(7), Component.translatable("projecthero.shang_chi.ability.colour"), null));
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), move(ShangAbilityManager.RINGS), null, Component.translatable("projecthero.shang_chi.hold_shift", move(ShangAbilityManager.HEAP))));
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(7), move(ShangAbilityManager.COLOUR), null));
+				if (ringed) {
+					rows.add(MoveListOverlay.Row.of(Component.translatable("projecthero.shang_chi.right_click").getString(), move(ShangAbilityManager.FETCH), null));
+				}
 			}
 			MoveListOverlay.draw(g, st.x0 - 2, st.x0 + st.width, top - 4, rows);
 		}
 	}
 
+	private static Component move(String id) {
+		return Component.translatable("projecthero.shang_chi.ability." + id);
+	}
+
+	/** "Hold: this, Shift + hold: that", or null. */
+	private static Component hold(String[] ids) {
+		Component a = ids[2].isEmpty() ? null : Component.translatable("projecthero.shang_chi.hold", move(ids[2])), b = ids[3].isEmpty() ? null : Component.translatable("projecthero.shang_chi.hold_shift", move(ids[3]));
+		return a == null ? b : b == null ? a : Component.empty().append(a).append(", ").append(b);
+	}
+
 	private static String name(int kind) {
-		return switch (kind) {
-			case RingShape.STILTS -> RingConstructs.IDS[RingConstructs.STILTS];
-			case RingShape.PLATFORM -> RingConstructs.IDS[RingConstructs.PLATFORM];
-			case RingShape.CAGE -> RingConstructs.IDS[RingConstructs.CAGE];
-			case RingShape.GIANT -> RingConstructs.IDS[RingConstructs.GIANT];
-			case RingShape.SAW -> RingConstructs.IDS[RingConstructs.SAW];
-			case RingShape.GAUNTLETS -> RingConstructs.IDS[RingConstructs.GAUNTLETS];
-			case RingShape.BRIDGE -> RingConstructs.IDS[RingConstructs.BRIDGE];
-			case RingShape.LAUNCHER -> RingConstructs.IDS[RingConstructs.LAUNCHER];
-			default -> null;
-		};
+		if (kind == RingShape.LADDER) {
+			return "ladder";
+		}
+		for (int i = 0; i < RingWheelScreen.KIND.length; i++) {
+			if (RingWheelScreen.KIND[i] == kind) {
+				return RingConstructs.IDS[i];
+			}
+		}
+		return null;
 	}
 
 	/** A 9x8 ring. */

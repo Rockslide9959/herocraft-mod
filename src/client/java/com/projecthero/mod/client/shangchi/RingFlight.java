@@ -49,12 +49,19 @@ public final class RingFlight {
 		double dur;
 		/** Its flight home ({@link #RETURN}); null while it waits. */
 		RingHome flight;
+		/** Which forearm it is on (or left): its own, but for the Dragon Palm. */
+		boolean right;
+		/** On his arm it slides from here to its place (a move that kept it on the arm is over). */
+		float from;
+		double fromAt = -100;
 		boolean fromArm, ghost, /** in the middle of an energy ring, racing */ racing;
 		// where the phase began
 		Vec3 p0 = Vec3.ZERO, v0 = Vec3.ZERO;
 		final Quaternionf q0 = new Quaternionf();
 		float r0, b0;
 		double landedAt = -100;
+		/** The heap it last clinked down on. */
+		long clinked = -1;
 		// this frame: on the arm at {@code y} (model pixels), or out in the world
 		boolean onArm = true;
 		float y, grow, spin, tilt, heat;
@@ -87,6 +94,8 @@ public final class RingFlight {
 		final double[] armAt = { -100, -100 };
 		final Matrix4f[] foot = { new Matrix4f(), new Matrix4f() };
 		double footAt = -100;
+		/** Third person's leg or first person's, a kick's. */
+		float footZoom = 1;
 		Vec3 footCam = Vec3.ZERO, shockDir, shockFrom;
 		boolean slim;
 		/** First-person hands: the hand pass has its own field of view; the rings near them are drawn this much bigger. */
@@ -108,6 +117,7 @@ public final class RingFlight {
 			for (int i = 0; i < views.length; i++) {
 				views[i] = new View();
 				views[i].clearTrail();
+				views[i].right = i < RingsState.PER_ARM;
 			}
 		}
 
@@ -188,6 +198,16 @@ public final class RingFlight {
 			return p.getPosition(partial).add(side.scale(right ? 0.13 : -0.13));
 		}
 
+		/** A point of the lower leg, {@code y} model pixels down it, in the world. */
+		Vec3 leg(Player p, boolean right, float y, float partial) {
+			if (ShangClock.now() - footAt < 2) {
+				Vector3f v = foot[right ? 0 : 1].transformPosition(new Vector3f(0, y / 16f, 0));
+				return footCam.add(v.x, v.y, v.z);
+			}
+			Vec3 f = Vec3.directionFromRotation(0, p.getViewYRot(partial)), side = RingPaths.side(f);
+			return p.getPosition(partial).add(side.scale(right ? 0.13 : -0.13)).add(0, (12.2 - y) / 16.0, 0);
+		}
+
 		Vec3 stilt(Player p, boolean right, float partial) {
 			return stilts.ground(p, right, partial);
 		}
@@ -265,7 +285,7 @@ public final class RingFlight {
 				t.movePrev = null;
 				t.rolled = 0;
 			}
-			if (sh.kind() == RingShape.GIANT || sh.kind() == RingShape.SAW) {
+			if (sh.kind() == RingShape.GIANT || sh.kind() == RingShape.SAW || sh.kind() == RingShape.STORM || sh.kind() == RingShape.CANNON && sh.val() > 0) {
 				Vec3 was = t.movePrev == null || t.moveKind != sh.kind() ? sh.a() : t.moving(sh, 0);
 				if (t.moveNow == null || t.movePrev == null || !t.moveNow.equals(sh.a())) {
 					t.rolled += t.movePrev == null ? 0 : sh.a().subtract(t.moveNow).horizontalDistance();
@@ -290,6 +310,13 @@ public final class RingFlight {
 		Ring was = v.state;
 		v.state = r;
 		boolean waiting = v.phase == OUT && now < v.since;
+		if ((r.home() || r.mode() == Ring.BACK && r.how() != Ring.FORM) && v.phase == OUT && v.onArm && v.right == i < RingsState.PER_ARM) {
+			v.phase = ARM; // the move left it on his arm: it just slides back into its place
+			v.from = v.y;
+			v.fromAt = now;
+			v.landedAt = -100;
+			return;
+		}
 		if (r.home() || r.mode() == Ring.BACK) {
 			if (v.phase == ARM || waiting) {
 				v.phase = ARM;
@@ -347,6 +374,11 @@ public final class RingFlight {
 	// ---------------------------------------------------------------- where it is this frame
 
 	static void update(Player p, Track t, float partial) {
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			if (t.views[i].phase != OUT) {
+				t.views[i].right = i < RingsState.PER_ARM;
+			}
+		}
 		read(p, t);
 		t.ink = RingInk.of(p);
 		double now = ShangClock.now();
@@ -372,13 +404,14 @@ public final class RingFlight {
 			}
 			if (v.onArm) {
 				// keep a world place too: a change starts from where it is drawn
-				Vec3 at = t.onArm(p, right, v.y, partial);
-				v.at.at(at, t.armAxis(p, right, partial), 0.2f * v.grow).spin(v.spin);
+				Vec3 at = t.onArm(p, v.right, v.y, partial);
+				v.at.at(at, t.armAxis(p, v.right, partial), 0.2f * v.grow).spin(v.spin);
 				v.last = null;
 				if (!wasArm) {
 					v.clearTrail();
 				}
 			} else {
+				v.at.r = RingPaths.fit(v.at.r);
 				motion(v, now);
 			}
 		}
@@ -429,6 +462,11 @@ public final class RingFlight {
 		double a = now - v.landedAt;
 		v.onArm = true;
 		v.y = slot - (a < 14 ? (float) (0.9 * Math.exp(-a * 0.42) * Math.cos(a * 1.5)) : 0);
+		double b = now - v.fromAt;
+		if (b < 4) {
+			double k = Math.max(0, b) / 4;
+			v.y = (float) Mth.lerp(k * k * (3 - 2 * k), v.from, slot);
+		}
 		v.grow = 1 + (a < 10 ? (float) (0.10 * Math.exp(-a * 0.5)) : 0);
 		v.tilt = a < 14 ? (float) (0.22 * Math.exp(-a * 0.35) * Math.sin(a * 1.9)) : 0;
 		v.spin = 0;
@@ -444,6 +482,11 @@ public final class RingFlight {
 		}
 		RingShape sh = v.state.mode() == Ring.SHAPE ? t.shape(v.state.shape()) : null;
 		v.heat = 1;
+		v.right = right;
+		if (sh != null && sh.kind() == RingShape.CHARGE) {
+			gather(p, t, v, i, age, right, slot, partial);
+			return;
+		}
 		if (sh != null && sh.kind() == RingShape.GAUNTLETS) {
 			gauntlet(p, t, v, sh, i, age, right, slot, partial);
 			return;
@@ -459,7 +502,25 @@ public final class RingFlight {
 		}
 		v.onArm = false;
 		double fly = v.fromArm ? age - SLIDE_OFF : age;
-		if (v.state.mode() == Ring.SHAPE) {
+		if (v.state.mode() == Ring.GONE) {
+			circle(p, i, fly, partial, v.at);
+			float left = (float) Mth.clamp((Ring.CIRCLE - fly) / 5, 0, 1);
+			v.at.r *= left;
+			v.at.half *= left;
+			if (fly > Ring.CIRCLE) {
+				v.at.r = 0;
+				v.clearTrail();
+				return;
+			}
+			if (left < 1) {
+				RingSparks.burn(v.at, now, i, t.ink);
+			}
+		} else if (v.state.mode() == Ring.PILE) {
+			pile(p, t, v, fly, i);
+			if (fly >= v.state.ticks()) {
+				return;
+			}
+		} else if (v.state.mode() == Ring.SHAPE) {
 			if (sh == null) {
 				v.at.pos = v.p0; // it's over; the way home is about to come
 				return;
@@ -478,7 +539,7 @@ public final class RingFlight {
 		Vec3 from = v.fromArm ? t.onArm(p, right, OFF_HAND, partial) : v.p0;
 		double dist = from.distanceTo(v.at.pos);
 		boolean chain = sh != null && (RingShape.chain(sh.kind()) || sh.kind() == RingShape.WHIP);
-		double blend = chain ? 2.0 : v.state.mode() == Ring.SHOT ? 3.0 : Mth.clamp(3 + dist * 0.45, 3.5, 11);
+		double blend = chain ? 2.0 : v.state.mode() == Ring.SHOT ? 3.0 : v.state.mode() == Ring.PILE ? v.state.ticks() : v.state.mode() == Ring.GONE ? 5 : Mth.clamp(3 + dist * 0.45, 3.5, 11);
 		double k = fly / blend;
 		v.racing = k >= 1 && sh != null && RingLoops.of(p, t, sh, t.shapeAge(sh), partial) != null;
 		if (k < 1) {
@@ -503,6 +564,99 @@ public final class RingFlight {
 				v.at.half = Mth.lerp(f, v.b0, v.at.half);
 			}
 		}
+	}
+
+	/** H: once round him, at the height of his chest, a little before him. */
+	private static void circle(Player p, int i, double age, float partial, RingShapes.Place out) {
+		Vec3 f = Vec3.directionFromRotation(0, p.getViewYRot(partial)), side = RingPaths.side(f);
+		double k = Mth.clamp(age / Ring.CIRCLE, -1, 1.2), a = (i < 5 ? 1 : -1) * (0.5 + k * Math.PI * 2 - (i % 5) * 0.17), r = 1.15;
+		Vec3 at = p.getPosition(partial).add(0, 1.05 + 0.12 * Math.sin(a * 2 + i) + (i % 5) * 0.03, 0).add(side.scale(Math.sin(a) * r)).add(f.scale(Math.cos(a) * r + 0.25));
+		Vec3 way = side.scale(Math.cos(a)).subtract(f.scale(Math.sin(a)));
+		out.at(at, way, 0.24f).spin(age * 0.5 + i);
+	}
+
+	/** Where each ring of the heap lies: how far out, which way, how high, how steep. */
+	private static final float[][] HEAP = { { 0.30f, 0f, 0.05f, 4 }, { 0.32f, 1.35f, 0.05f, 7 }, { 0.29f, 2.5f, 0.06f, 5 }, { 0.33f, 3.8f, 0.05f, 3 }, { 0.30f, 5.0f, 0.06f, 8 },
+			{ 0.16f, 0.7f, 0.15f, 22 }, { 0.17f, 2.9f, 0.16f, 26 }, { 0.15f, 5.1f, 0.15f, 19 }, { 0.44f, 4.4f, 0.20f, 72 }, { 0.03f, 1f, 0.26f, 14 } };
+
+	/** Ring {@code k} of a heap at {@code spot}, {@code fallen} ticks after it began to fall on it: it bounces, wobbles and lies still. */
+	static void heap(Vec3 spot, int k, double fallen, RingShapes.Place out) {
+		float[] h = HEAP[k % HEAP.length];
+		double y = 0, t = Math.max(0, fallen), high = HIGH, g = 0.075, first = Math.sqrt(2 * high / g);
+		if (t < first) {
+			y = high - g * t * t / 2;
+		} else {
+			t -= first;
+			for (int b = 0; b < 3; b++) {
+				high *= 0.2;
+				double up = 2 * Math.sqrt(2 * high / g);
+				if (t < up) {
+					y = Math.sqrt(2 * high * g) * t - g * t * t / 2;
+					break;
+				}
+				t -= up;
+			}
+		}
+		double loose = Math.exp(-Math.max(0, fallen - first) * 0.22), wob = loose * (0.5 * Math.sin(fallen * 1.1 + k));
+		double tilt = Math.toRadians(h[3]) + wob, a = h[1] * 1.0 + k;
+		Vec3 axis = new Vec3(Math.sin(tilt) * Math.cos(a), Math.cos(tilt), Math.sin(tilt) * Math.sin(a));
+		out.at(spot.add(Math.cos(h[1]) * h[0], h[2] + y, Math.sin(h[1]) * h[0]), axis, 0.21f).spin(k * 1.3 + loose * 2);
+	}
+
+	private static final double HIGH = 1.1;
+
+	/** Shift + H: over to the spot, and down on the heap. */
+	private static void pile(Player p, Track t, View v, double fly, int i) {
+		double fallen = fly - v.state.ticks();
+		heap(v.state.b(), v.state.idx(), fallen, v.at);
+		v.heat = fallen < 0 ? 1 : (float) Math.max(0.16 + 0.05 * Math.sin(ShangClock.now() * 0.07 + i), 1 - fallen / 25);
+		if (fallen >= 0) {
+			v.at.half = Mth.lerp((float) Math.min(1, fallen / 3), 0.05f, 0.045f);
+			double first = Math.sqrt(2 * HIGH / 0.075);
+			if (fallen >= first && fallen < first + 2 && v.clinked != v.state.at()) {
+				v.clinked = v.state.at();
+				RingSparks.clink(v.at.pos, new Vec3(0, 1, 0), false, t.ink);
+				p.level().playLocalSound(v.at.pos.x, v.at.pos.y, v.at.pos.z, SoundEvents.CHAIN_FALL, SoundSource.PLAYERS, 0.7f, 1.4f + (i % 5) * 0.1f, false);
+				p.level().playLocalSound(v.at.pos.x, v.at.pos.y, v.at.pos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.5f, 0.9f + (i % 5) * 0.14f, false);
+			}
+		}
+	}
+
+	/** Z held: all ten on the right arm. Its own five close up; the other five leave his left hand, fly over and slide on between them. */
+	private static void gather(Player p, Track t, View v, int i, double age, boolean own, float slot, float partial) {
+		int k = i % 5;
+		float to = own ? 4.4f + (4 - k) * 1.72f : 5.26f + (4 - k) * 1.72f;
+		v.spin = (float) (age * 0.16 * (own ? 1 : -1));
+		v.tilt = 0.05f * Mth.sin((float) age * 0.3f + i);
+		v.grow = 1.04f;
+		if (own && v.fromArm) {
+			double w = Mth.clamp(age / 5, 0, 1);
+			v.right = v.onArm = true;
+			v.y = (float) Mth.lerp(w * w * (3 - 2 * w), slot, to);
+			return;
+		}
+		double off = v.fromArm ? SLIDE_OFF : 0, over = age - off;
+		if (over < 0) {
+			v.onArm = true;
+			v.right = own;
+			v.y = (float) Mth.lerp(age / SLIDE_OFF, slot, OFF_HAND);
+			v.grow = 1 + 0.35f * (float) (age / SLIDE_OFF);
+			return;
+		}
+		if (over < 6) {
+			Vec3 from = v.fromArm ? t.onArm(p, own, OFF_HAND, partial) : v.p0, at = t.onArm(p, true, OFF_HAND, partial), side = RingPaths.side(p.getViewVector(partial));
+			Vec3 ax = t.armAxis(p, own, partial), bx = t.armAxis(p, true, partial);
+			double w = over / 6, e = w * w * (3 - 2 * w);
+			v.onArm = false;
+			Vec3 pos = from.lerp(at, e).add(ax.scale(0.9 * w * (1 - w) * (1 - w) * 2)).add(bx.scale(1.1 * w * w * (1 - w) * 2)).add(0, 0.3 * Math.sin(Math.PI * w), 0);
+			Vec3 axis = ax.scale(1 - e).add(bx.scale(-e)).add(side.scale(-Math.sin(Math.PI * w)));
+			v.at.at(pos, axis.lengthSqr() < 1.0e-6 ? side : axis.normalize(), 0.23f * near(p, t, pos)).spin(over * 0.6);
+			return;
+		}
+		double w = Mth.clamp((over - 6) / 3, 0, 1);
+		v.right = v.onArm = true;
+		v.y = (float) Mth.lerp(1 - (1 - w) * (1 - w), OFF_HAND, to);
+		v.grow = Mth.lerp((float) w, 1.35f, 1.04f);
 	}
 
 	/** All ten round his fists: five on each, big and turning. */
@@ -541,6 +695,27 @@ public final class RingFlight {
 		}
 		if (v.flight == null) {
 			Ring r = v.state;
+			if (r.how() == Ring.FORM && age < Ring.CIRCLE) { // out of the light, once round him, and then on
+				v.onArm = false;
+				if (age <= 0) {
+					v.at.r = 0;
+					v.clearTrail();
+					v.last = null;
+					return;
+				}
+				circle(p, i, age - Ring.CIRCLE, partial, v.at);
+				float in = (float) Mth.clamp(age / 5, 0, 1);
+				v.at.r *= in;
+				v.at.half *= in;
+				if (in < 1) {
+					RingSparks.burn(v.at, now, i, t.ink);
+				}
+				v.p0 = v.at.pos;
+				v.q0.set(v.at.rot);
+				v.r0 = v.at.r;
+				v.b0 = v.at.half;
+				return;
+			}
 			if (age < 0 || r.mode() == Ring.BACK && r.how() == Ring.WAIT) { // it hangs there, turning, till it goes
 				v.onArm = false;
 				v.at.pos = v.p0.add(0, Math.sin(now * 0.4 + i) * 0.02, 0);

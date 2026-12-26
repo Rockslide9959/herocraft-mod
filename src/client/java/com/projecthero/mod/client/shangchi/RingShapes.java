@@ -87,8 +87,58 @@ final class RingShapes {
 				Vec3 d = whip(p, tr, flat, side, feet, age, Math.min(1.05, f + 0.05), partial).subtract(at);
 				out.at(at, d.lengthSqr() < 1.0e-8 ? flat : d.normalize(), 0.24f + (idx == 0 ? 0.1f : 0f)).wobble(time * 0.5 + idx * 2, 0.55);
 			}
-			case RingShape.CHARGE -> {
-				orbit(p, idx, n, age, 0, partial, out);
+			case RingShape.SPIN -> { // five to each hand
+				boolean right = idx % 2 == 0;
+				double f = 1 - idx / 2 / 5.0 * 0.92;
+				Vec3 at = storm(p, tr, right, age, f, partial), d = storm(p, tr, right, age, Math.min(1.05, f + 0.05), partial).subtract(at);
+				out.at(at, d.lengthSqr() < 1.0e-8 ? flat : d.normalize(), idx < 2 ? 0.32f : 0.24f).wobble(time * 0.5 + idx * 2, 0.5);
+			}
+			case RingShape.FAN -> {
+				Vec3 look = p.getViewVector(partial);
+				out.at(RingPaths.fan(feet, p.getViewYRot(partial), idx, n, age), look, 0.27f).spin(time * 0.3 + idx).wobble(time * 0.4 + idx, 0.12);
+			}
+			case RingShape.BEAMS -> { // five before each fist, smaller towards the mouth
+				boolean right = idx % 2 == 0;
+				int k = idx / 2;
+				Vec3 look = p.getViewVector(partial), hand = tr.hand(p, right, partial);
+				double shake = age > sh.val() ? 0.012 * Math.sin(age * 2.7 + idx) : 0;
+				out.at(hand.add(look.scale(0.22 + k * 0.24 * Mth.clamp(age / 7, 0.3, 1))).add(side.scale(shake)), look, (0.30f - k * 0.03f) * tr.zoom).spin(time * (k % 2 == 0 ? 0.5 : -0.5) + idx);
+			}
+			case RingShape.LEG -> { // up and down his right shin
+				float y = 11.6f - idx * 0.62f;
+				Vec3 at = tr.leg(p, true, y, partial), d = tr.leg(p, true, y + 1, partial).subtract(at);
+				out.at(at, d.lengthSqr() < 1.0e-8 ? UP : d.normalize(), 0.205f * tr.footZoom).spin(time * 0.4 * (idx % 2 == 0 ? 1 : -1));
+				out.half = 0.028f * tr.footZoom;
+			}
+			case RingShape.LODGE -> {
+				Entity e = Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(sh.ent());
+				double wide = e == null ? 0.3 : e.getBbWidth() * 0.5, tall = e == null ? 1 : e.getBbHeight();
+				Vec3 mid = e == null ? sh.a() : e.getPosition(partial).add(0, tall * 0.5, 0);
+				double a = idx * Math.PI * 2 / n + 0.4, end = sh.until() - sh.at() - 4, pull = smooth((age - end) / 3) * 0.35;
+				Vec3 dir = new Vec3(Math.cos(a), 0, Math.sin(a));
+				Vec3 at = mid.add(dir.scale(wide * 0.9 + pull)).add(0, (idx % 3 - 1) * tall * 0.24, 0);
+				double k = sh.val() <= 0 ? 1 : Mth.clamp(age / sh.val(), 0, 1);
+				if (k < 1) {
+					at = tr.hand(p, idx % 2 == 0, partial).lerp(at, k).add(side.scale((idx - 2) * 0.35 * Math.sin(Math.PI * k)));
+				}
+				double shiver = k < 1 ? 0 : 0.05 * Math.sin(age * 3 + idx * 2);
+				out.at(at, dir, 0.27f).wobble(k < 1 ? age * 0.9 : idx, 0.25 + shiver);
+			}
+			case RingShape.CANNON -> { // one behind the other: the barrel
+				Vec3 look = p.getViewVector(partial);
+				double kick = sh.val() > 0 ? Math.max(0, 1 - Math.max(0, p.level().getGameTime() + partial - (sh.until() - 40)) / 6) * 0.5 : 0;
+				float r = 0.36f - 0.012f * idx;
+				out.at(barrel(p, partial).add(look.scale(0.75 + idx * 0.235 * smooth(age / 8) - kick)), look, r).spin(time * (idx % 2 == 0 ? 0.16 : -0.16) + idx);
+			}
+			case RingShape.SENTRIES -> {
+				double shot = age - sh.val();
+				Vec3 at = RingPaths.sentry(feet, idx, n, age), axis = at.subtract(feet.add(0, 1.6, 0)).normalize();
+				if (idx == (int) sh.b().x && sh.val() > 0 && shot < 8) { // it faces what it shoots at, and kicks back
+					Vec3 d = sh.a().subtract(at).normalize();
+					axis = d;
+					at = at.subtract(d.scale(0.25 * Math.max(0, 1 - Math.max(0, shot) / 6)));
+				}
+				out.at(at, axis, 0.27f).spin(time * 0.3 + idx);
 			}
 			case RingShape.STILTS -> {
 				boolean right = idx % 2 == 0;
@@ -115,28 +165,37 @@ final class RingShapes {
 		}
 	}
 
-	/** Where the energy ball hangs while he gathers it: before his chest; in his own eyes lower and further off, so he can see past it. */
+	private static double smooth(double k) {
+		k = Mth.clamp(k, 0, 1);
+		return k * k * (3 - 2 * k);
+	}
+
+	/** Where the energy gathers: at the fist all ten rings point to. */
 	static Vec3 ball(Player p, float partial) {
+		RingFlight.Track t = RingFlight.track(p);
+		return t.onArm(p, true, 12, partial).add(t.armAxis(p, true, partial).scale(0.16));
+	}
+
+	/** Behind the cannon's barrel: under his eyes, a little lower in his own view so that he sees past it. */
+	static Vec3 barrel(Player p, float partial) {
 		Minecraft mc = Minecraft.getInstance();
-		if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
-			Vec3 look = p.getViewVector(partial), side = RingPaths.side(look);
-			return p.getEyePosition(partial).add(look.scale(1.75)).add(side.cross(look).scale(-0.62));
-		}
-		return p.getPosition(partial).add(0, 1.12, 0).add(Vec3.directionFromRotation(0, p.getViewYRot(partial)).scale(0.95));
+		boolean own = p == mc.player && mc.options.getCameraType().isFirstPerson();
+		Vec3 look = p.getViewVector(partial), up = RingPaths.side(look).cross(look);
+		return p.getEyePosition(partial).add(up.scale(own ? -0.62 : -0.42));
+	}
+
+	/** One of the two whips of the storm, {@code f} of the way out: straight from the hand, then lagging behind round him. */
+	static Vec3 storm(Player p, RingFlight.Track tr, boolean right, double age, double f, float partial) {
+		Vec3 mid = p.getPosition(partial).add(0, 1.15, 0), hand = tr.hand(p, right, partial);
+		double yaw = p.getViewYRot(partial) + RingPaths.spun(age) + (right ? 90 : -90) - f * f * 62;
+		double reach = ShangTable.SPIN_REACH * (0.25 + 0.75 * smooth(age / 7));
+		Vec3 out = mid.add(Vec3.directionFromRotation(0, (float) yaw).scale(reach * (0.12 + 0.88 * f))).add(0, Math.sin(f * 5 - age * 0.6) * 0.14 * f - 0.15 * f, 0);
+		return hand.lerp(out, smooth(f * 2.6));
 	}
 
 	static float ballSize(double age) {
 		float k = (float) Mth.clamp(age / ShangTable.PALM_FULL, 0, 1), in = (float) Mth.clamp(age / 6, 0, 1);
-		return in * (0.10f + 0.24f * (float) Math.sqrt(k));
-	}
-
-	/** The rings race round the ball, each on its own tilted way; {@code ago} ticks back for the bright line it draws. */
-	static void orbit(Player p, int idx, int n, double age, double ago, float partial, Place out) {
-		double t = Math.max(0, age - ago), full = ShangTable.PALM_FULL, sum = t < full ? t * t / (2 * full) : t - full / 2, k = Math.min(1, t / full);
-		double a = idx * 2.399 + (idx % 2 == 0 ? 1 : -1) * (t * 0.30 + sum * 0.34), r = Mth.lerp(k, 1.15, 0.74) + 0.09 * (idx % 3 - 1);
-		Vec3 axis = new Vec3(Math.sin(idx * 2.1 + t * 0.021), 0.75, Math.cos(idx * 1.7 - t * 0.017)).normalize(), x = RingPaths.side(axis), y = x.cross(axis);
-		Vec3 at = ball(p, partial).add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)), way = y.scale(Math.cos(a)).subtract(x.scale(Math.sin(a)));
-		out.at(at, way.normalize(), 0.19f).wobble(t * 0.7 + idx, 0.3);
+		return in * (0.07f + 0.13f * (float) Math.sqrt(k));
 	}
 
 	/** The chain's far end: flying out for its first ticks, then on what it holds. */

@@ -61,30 +61,51 @@ Outfit: four pieces at netherite's numbers, 15% less damage for the whole set (`
 | G / Shift+G | Crescent Kick / Shoulder Throw | 12 / 15 |
 | hold Z / Shift+Z | Iron Palm / Hundred Fists | 8 to 22 / 10 x 3 + 20 |
 | X / Shift+X | Dash / Flying Kick | 5 / 12 |
-| C / Shift+C | Counter / Guard (60% less from the front) | 14 |
-| V | Switch style | |
+| C / Shift+C | Counter / Push Palm (far back, little damage) | 14 / 3 |
+| hold V | Guard (60% less from the front) | |
 
 ## Moves with the Ten Rings
 
 | Key | Move | Numbers |
 |---|---|---|
-| R | Four-hit combo, the last a double palm with a ring blast | 13 / 15 / 18 / 21, blast 14 |
-| hold R | Ring shots, one after another | 7 each, 24 blocks |
-| Shift+R | Ring Whip | 17, 7 blocks |
-| G | Ring Throw, all ten | 13 out, 8 back |
+| R | Ring Combo: every blow shoves that arm's rings on ahead, the last a double palm with a ring blast | 13 / 15 / 18 / 21, blast 14 |
+| hold R | Ring Shots, one after another | 7 each, 24 blocks |
+| Shift+R / Shift+hold R | Ring Whip / Whip Storm | 17, 7 blocks / 6 a turn, 4 s |
+| G / hold G | Ring Throw, all ten / Ring Volley | 13 out, 8 back / 8 each, 28 blocks |
 | Shift+G | Ring Grab, then a kick | 24, 20 blocks |
-| hold Z | Dragon Palm | 14 to 44 over 2 s |
-| Shift+Z | The Great Protector | 60, 30 blocks, 50 s cooldown |
-| X | Ring Dash; hold: swing, or grapple when aimed high or far | 9 |
-| Shift+X | Ring Steps, flying kick at the end | 24, 3 s |
-| C / Shift+C | Counter / Ring Shield | 26 / 70% less from the front |
-| V / hold V | Switch style / Ring Wheel | |
+| Z / hold Z | Ring Kick / Dragon Palm, all ten on the right arm | 20 / 14 to 44 over 2 s |
+| Shift+Z / Shift+hold Z | The Great Protector / Twin Beams (joins `BeamClash`) | 60, 50 s cooldown / 4 five times a second, 3 s |
+| X / hold X | Ring Launch, once in the air until he lands / Swing | 10 / |
+| Shift+X / Shift+hold X | Ring Steps / Grapple | 24, 3 s / 40 blocks |
+| C / hold C | Counter / Ring Shield, a dome, also while riding | 26 / 70% less from every side, 8 s |
+| Shift+C / Shift+hold C | Ring Slam / Ring Burst | 19 / 28, 8 beside it |
+| V / hold V | Make the chosen construct, again to end or fire it / Ring Wheel, which only chooses | |
+| H / Shift+hold H | Rings on or off / drop them in a heap | |
+| right-click | Fetch: items he looks at, only when right-click has nothing else to do | 100 blocks |
 | N | Ring colour | 12 colours, three bars, a hex box |
 
 A press made up to 7 ticks early in the combo is kept, so tapping fast gives all four hits. `ShangMoves.push` *replaces* the blow's own
 knockback; otherwise the first two hits throw the target out of reach of the rest.
 
-Styles: Iron Fist +15% damage. Wind +25% speed, shorter gaps in the combo, the dash back sooner.
+There are no styles any more (user, 2026-12-26): one kit.
+
+**Fighting stance:** from a move until two seconds after the last one, then it eases away (`ShangPose.stance`). The rings coming and going
+and a fetch don't bring it up. At ease his first-person arm *is* vanilla's (`ShangFp.vanilla`), so nothing looks different.
+
+**Tap or hold** is settled per key in `ShangMoves` (`tap`, `hold`, `letGo`); `ShangAbilityManager.idsOf` gives a key's four moves
+{tap, Shift, held, Shift held}, and HUD, move list and tests all read them from there.
+
+**No ring is ever wider than one block** (user), growing included. `RingPaths.fit` is the one limit, and everything that draws a ring goes
+through it. Big things are energy loops with small rings racing along them. `RingWorld.widest` keeps the widest one drawn, for the film
+harness to print.
+
+**The heap** (`RingHeaps`): where it lies is in his own save (`ShangState.pile*`), and in a level attachment so others see it while he is
+online. It stays through death, a restart and a change of dimension; H calls the rings from anywhere.
+
+**Fetch** never takes an item that is reserved for somebody else (`ItemEntityPickupAccessor`).
+
+Constructs: stilts, platform, cage, giant wheel, saw, gauntlets, bridge, launcher, drill, cannon, hammer, sentries (six rings, 12 s), storm.
+`RingConstructs.IDS` is the order on the wheel.
 
 Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulled, caged or thrown (`ShangChi.canHold`).
 

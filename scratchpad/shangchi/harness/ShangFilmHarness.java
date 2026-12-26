@@ -260,7 +260,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			recN = 0;
 			recK = -1;
 			server(p -> p.getInventory().items.clear());
-		System.out.println("[HARNESS] clip " + name);
+			System.out.println("[HARNESS] widest ring so far " + com.projecthero.mod.client.shangchi.RingWorld.widest);
+			System.out.println("[HARNESS] clip " + name);
 		});
 		Object[] a = all(steps);
 		for (int i = 0; i + 1 < a.length; i += 2) {
@@ -296,6 +297,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			clips();
 		}
 		at(cursor + 4, () -> {
+			System.out.println("[HARNESS] widest ring " + com.projecthero.mod.client.shangchi.RingWorld.widest);
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		});
@@ -461,17 +463,33 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		// ---- step 2: the moves
 		Object[] taps = all(press(R, false, 4, 6), press(R, false, 13, 15), press(R, false, 22, 24), press(R, false, 31, 33));
 		both("combo_fist", 84, 6f, () -> mobs(0, 2.3), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 1.2), taps);
-		both("combo_wind", 90, 6f, () -> mobs(0, 2.3), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 1.2), srv(-20, p -> style(p, true)), taps, srv(88, p -> style(p, false)));
 		clip("combo_fist_front", 70, () -> { field(6f); fixed(1.4, 1.6, 4.2, 0, 1.0, 0); }, taps);
-		clip("combo_wind_front", 80, () -> { field(6f); fixed(1.4, 1.6, 4.2, 0, 1.0, 0); }, srv(-20, p -> style(p, true)), taps, srv(78, p -> style(p, false)));
 		both("whip", 60, 4f, () -> mobs(0, 4, 3, 4, -3, 4), () -> fixed(4.6, 3.6, -3.6, 0, 1.0, 2.6), press(R, true, 4, 6));
 		both("grab", 80, 2f, () -> mobs(0, 11), () -> fixed(6, 2.2, 1, 0, 1.2, 4), press(G, true, 4, 6));
 		both("palm", 100, 2f, () -> mobs(0, 5, 2, 6, -2, 6), () -> fixed(5.2, 2.2, -1.2, 0, 1.1, 2.6), press(Z, false, 4, 50));
 		both("dragon", 110, 0f, () -> mobs(0, 10, 2, 14, -2, 14), () -> fixed(9, 4, -4, 0, 2.4, 6), press(Z, true, 4, 6));
-		both("dash", 60, 0f, () -> mobs(0, 7), () -> fixed(7, 2, 3, 0, 1.2, 3), press(X, false, 4, 6));
+		both("v2_launch", 80, -22f, () -> mobs(1.6, 1.4), () -> fixed(9, 3, 3, 0, 2.4, 5), press(X, false, 4, 6), press(X, false, 34, 36));
+		both("v2_ringkick", 70, 4f, () -> mobs(0, 2.6, 1.8, 1.4, -1.8, 1.4), () -> fixed(4.4, 2.0, 0.6, 0, 1.0, 1), press(Z, false, 4, 6));
+		both("v2_spin", 100, 4f, () -> mobs(0, 3.4, 3, 1, -3, 1), () -> fixed(6, 4.2, -4, 0, 1.0, 1), press(R, true, 4, 74));
+		both("v2_volley", 90, 2f, () -> mobs(0, 11, 3, 10, -3, 12), () -> fixed(3.6, 2.6, -4.2, 0, 1.4, 4), press(G, false, 4, 64));
+		both("v2_beams", 100, 0f, () -> mobs(0, 13), () -> fixed(4.4, 2.2, -2.4, 0, 1.3, 4), press(Z, true, 4, 80));
+		both("v2_slam", 70, 12f, () -> mobs(0, 2.6, 2.4, 1.4, -2.4, 1.4), () -> fixed(4.6, 2.2, 1.4, 0, 0.9, 1), press(C, true, 4, 6));
+		both("v2_burst", 80, 2f, () -> mobs(0, 7), () -> fixed(4.8, 2.0, 1.6, 0, 1.2, 4), press(C, true, 4, 16));
+		both("v2_off", 90, 6f, none, () -> fixed(2.0, 1.7, 2.6, 0, 1.0, 0.2), srv(6, ShangChi::toggle), srv(50, ShangChi::toggle));
+		both("v2_heap", 130, 24f, none, () -> fixed(3.0, 1.6, 2.4, 0, 0.6, 2.4), srv(6, ShangChi::drop), srv(76, ShangChi::toggle));
+		clip("v2_heap_close", 70, () -> { field(24f); fixed(1.2, 1.0, 2.6, 0, 0.1, 3.4); }, srv(6, ShangChi::drop));
+		both("v2_ease", 110, 4f, none, () -> fixed(2.4, 1.7, 2.4, 0, 1.0, 0.2), press(R, false, 4, 6));
+		clip("v2_punch_fp", 50, () -> { field(4f); eyes(); }, when(6, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND)), when(24, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND)));
+		both("v2_drill", 90, -6f, () -> mobs(0, 8), () -> with(4.4, 1.2, 0.5, 1), pick(8, 0));
+		both("v2_cannon", 110, 0f, () -> mobs(0, 14), () -> fixed(4.6, 2.2, -1.6, 0, 1.3, 3), pick(9, 0), press(V, false, 50, 52));
+		both("v2_hammer", 70, 6f, () -> mobs(0, 3.4, 1.6, 4), () -> fixed(7, 3.0, 1.4, 0, 2.2, 1.6), pick(10, 0));
+		both("v2_sentries", 110, 4f, () -> mobs(0, 8, 3, 9), () -> fixed(4.2, 3.0, -3.4, 0, 1.5, 2.6), srv(2, p -> DUMMIES.forEach(p::setLastHurtMob)), pick(11, 0));
+		both("v2_storm", 130, 6f, () -> mobs(0, 8, 3, 9, -2, 6), () -> fixed(8, 4.4, 0, 0, 1.4, 7), pick(12, 0));
+		both("v2_fetch", 90, 4f, none, () -> fixed(4, 2.4, -1.6, 0, 1.0, 4), srv(-10, ShangFilmHarness::drops), when(10, () -> com.projecthero.mod.client.shangchi.ShangMoveClient.rightClick()), srv(84, p -> System.out.println("[HARNESS] has " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.BREAD) + " bread")));
+		clip("v2_hud", 60, () -> { field(0f); eyes(); mc.options.hideGui = false; }, pick(8, 20), when(40, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true), when(58, () -> { com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false; mc.options.hideGui = true; }));
 		both("steps", 100, 4f, () -> mobs(0, 22), () -> with(5, 1.0, -1.0, 1), press(X, true, 4, 6), hold(w, 8, 90));
 		both("counter", 60, 4f, () -> mobs(0, 1.6), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 0.6), press(C, false, 4, 6), srv(8, p -> DUMMIES.forEach(m -> p.hurt(p.damageSources().mobAttack(m), 4f))));
-		both("shield", 90, 2f, () -> mobs(0, 12), () -> fixed(3.1, 1.8, -0.7, 0, 1.2, 1.1), press(C, true, 4, 62), srv(20, ShangFilmHarness::arrows), srv(30, ShangFilmHarness::arrows), srv(40, ShangFilmHarness::arrows));
+		both("shield", 90, 2f, () -> mobs(0, 12), () -> fixed(3.1, 1.8, -0.7, 0, 1.2, 1.1), press(C, false, 4, 62), srv(20, ShangFilmHarness::arrows), srv(30, ShangFilmHarness::arrows), srv(40, ShangFilmHarness::arrows));
 		// ---- step 3: swing, hook, stilts, wheel
 		Runnable beams = () -> { blocks(-3, 14, 9, 3, 15, 10, Blocks.OAK_LOG); blocks(-3, 14, 26, 3, 15, 27, Blocks.OAK_LOG); };
 		both("swing", 120, -40f, beams, () -> fixed(20, 7, 13, 0, 7, 13), hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
@@ -482,23 +500,22 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("swing_tree", 120, -36f, () -> { for (int z = 7, x = 1; z < 60; z += 8, x = -x) { blocks(x * 2, 0, z, x * 2, 9, z, Blocks.OAK_LOG); blocks(x * 2 - 2, 8, z - 2, x * 2 + 2, 10, z + 2, Blocks.OAK_LEAVES); } }, () -> with(5, 1.2, -2.5, 1), two);
 		both("swing_water", 120, -40f, () -> { blocks(-8, -3, -3, 8, -1, 40, Blocks.WATER); beams.run(); }, () -> with(5, 1.2, -2.5, 1), two);
 		Runnable tower = () -> blocks(-3, 0, 18, 3, 14, 22, Blocks.STONE_BRICKS);
-		both("grapple", 80, -32f, tower, () -> fixed(12, 9, 8, 0, 9, 13), press(X, false, 4, 50));
+		both("grapple", 80, -32f, tower, () -> fixed(12, 9, 8, 0, 9, 13), press(X, true, 4, 50));
 		for (int k = 0; k < 4; k++) { // let go early, from the side, further off
 			final int q = k;
-			clip("ledge" + k, 80, () -> { field(-32f); blocks(-3, 0, 14 + 2 * q, 3, 10 + q, 24, Blocks.STONE_BRICKS); fixed(12, 9, 8 + q, 0, 9, 13 + 2 * q); }, turn(-4, 0, 180f + 6 * q, -26f - 3 * q), press(X, false, 4, 14 + 4 * q), srv(78, p -> System.out.println("[HARNESS] ledge" + q + " feet " + (p.getY() - base.getY()) + " top " + (11 + q))));
+			clip("ledge" + k, 80, () -> { field(-32f); blocks(-3, 0, 14 + 2 * q, 3, 10 + q, 24, Blocks.STONE_BRICKS); fixed(12, 9, 8 + q, 0, 9, 13 + 2 * q); }, turn(-4, 0, 180f + 6 * q, -26f - 3 * q), press(X, true, 4, 14 + 4 * q), srv(78, p -> System.out.println("[HARNESS] ledge" + q + " feet " + (p.getY() - base.getY()) + " top " + (11 + q))));
 		}
 		Runnable bumps = () -> { blocks(-5, 0, 7, 5, 1, 9, Blocks.STONE_BRICKS); blocks(-5, 0, 13, 5, 3, 15, Blocks.OAK_PLANKS); };
 		both("stilts", 190, 10f, () -> { bumps.run(); mobs(0, 11); }, () -> fixed(9, 4.6, 5, 0, 2.8, 6), pick(0, 0), hold(w, 40, 118), press(R, false, 124, 126), hold(jump, 140, 160), hold(sneak, 162, 186));
 		clip("stilts_with", 120, () -> { field(10f); bumps.run(); with(3.6, 0.2, 2, -0.8); }, pick(0, 0), hold(w, 40, 118));
-		both("wheel_hook", 70, 3f, () -> mobs(0, 14), () -> fixed(7, 2.4, 5, 0, 1.2, 6), pick(1, 0));
-		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(2, 0), hold(jump, 24, 44), hold(w, 40, 112));
-		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(3.4, 2.2, 4.4, 0, 1.2, 6.8), pick(3, 0));
-		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(4, 0));
-		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(5, 2.4, 0.4, 0, 1.2, 3.2), pick(5, 0));
-		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(6, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
-		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(7, 0), hold(w, 40, 128));
-		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(7, 0), hold(w, 36, 118));
-		both("launcher", 110, -28f, none, () -> with(4.5, 0.4, 3, 1.2), pick(8, 0), hold(w, 40, 60), hold(jump, 42, 56));
+		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(1, 0), hold(jump, 24, 44), hold(w, 40, 112));
+		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(3.4, 2.2, 4.4, 0, 1.2, 6.8), pick(2, 0));
+		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(3, 0));
+		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(5, 2.4, 0.4, 0, 1.2, 3.2), pick(4, 0));
+		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(5, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
+		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(6, 0), hold(w, 40, 128));
+		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(6, 0), hold(w, 36, 118));
+		both("launcher", 110, -28f, none, () -> with(4.5, 0.4, 3, 1.2), pick(7, 0), hold(w, 40, 60), hold(jump, 42, 56));
 		clip("wheel_open", 30, () -> { field(0f); eyes(); }, when(2, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 0; mc.setScreen(new com.projecthero.mod.client.shangchi.RingWheelScreen()); }),
 				when(16, () -> com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 7), when(28, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = -1; mc.setScreen(null); }));
 		// ---- step 4: the temple
@@ -556,6 +573,14 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		} finally { new Thread(() -> { try { Thread.sleep(25000); } catch (InterruptedException e) { } busy = false; }).start(); } }); }, all(when(0, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
 	}
 
+	private static void drops(ServerPlayer p) {
+		for (var x : new Object[][] { { net.minecraft.world.item.Items.DIAMOND, 0.0 }, { net.minecraft.world.item.Items.BREAD, 0.6 } }) {
+			var e = new net.minecraft.world.entity.item.ItemEntity(p.serverLevel(), base.getX() + 0.5 + (Double) x[1], base.getY() + 0.1, base.getZ() - 8.5, new ItemStack((net.minecraft.world.item.Item) x[0], 5));
+			e.setDeltaMovement(Vec3.ZERO);
+			p.serverLevel().addFreshEntity(e);
+		}
+	}
+
 	private static Object[] pick(int what, int t) {
 		return srv(t + 2, p -> System.out.println("[HARNESS] pick " + what + " " + com.projecthero.mod.shangchi.RingConstructs.pick(p, what)));
 	}
@@ -583,11 +608,6 @@ public final class ShangFilmHarness implements ClientModInitializer {
 	}
 
 	private static void style(ServerPlayer p, boolean wind) {
-		if (ShangChi.wind(p) != wind) {
-			for (boolean d : new boolean[] { true, false }) {
-				com.projecthero.mod.hero.AbilityRouter.handleInput(p, 5, d);
-			}
-		}
 	}
 
 	private static void arrows(ServerPlayer p) {

@@ -107,10 +107,45 @@ final class RingLoops {
 	static Loop[] of(Player p, RingFlight.Track tr, RingShape sh, double age, float partial) {
 		int n = Math.max(1, sh.n());
 		switch (sh.kind()) {
-			case RingShape.SHIELD -> {
-				Vec3 look = p.getViewVector(partial), c = shield(p, partial);
-				int[] m = share(n, 7, 3);
-				return new Loop[] { round(c, look, SHIELD, 0.11, m[0], 1, 0, 0.21f), round(c, look, SHIELD * 0.48, 0.07, m[1], -1, 0, 0.17f) };
+			case RingShape.SHIELD -> { // all round him: one lying, two leaning, slowly turning
+				Vec3 c = shield(p, partial);
+				double r = shieldSize(p) * (0.5 + 0.5 * smooth(age / 6)), turn = age * 0.03;
+				int[] m = share(n, 4, 3, 3);
+				Loop[] l = new Loop[3];
+				l[0] = round(c.add(0, -0.35, 0), UP, r * 0.97, 0.10, m[0], 1, 0, 0.21f);
+				for (int i = 1; i < 3; i++) {
+					double a = turn + i * Math.PI / 2;
+					l[i] = round(c, new Vec3(Math.cos(a), 0.55, Math.sin(a)), r, 0.09, m[i], i == 1 ? -1 : 1, i, 0.21f);
+				}
+				return l;
+			}
+			case RingShape.DRILL -> { // a cone before him
+				Vec3 look = p.getViewVector(partial), c = p.getEyePosition(partial).add(0, -0.45, 0);
+				int[] m = share(n, 3, 3, 2, 2);
+				double in = smooth(age / 6);
+				Loop[] l = new Loop[4];
+				for (int i = 0; i < 4; i++) {
+					l[i] = round(c.add(look.scale(1.0 + i * 0.55 * in)), look, DRILL[i] * (0.4 + 0.6 * in), 0.11, m[i], 1, i * 0.8, 0.22f - 0.025f * i);
+				}
+				return l;
+			}
+			case RingShape.HAMMER -> {
+				Vec3 way = hammerWay(sh, age), hit = way.cross(RingPaths.side(sh.b())).normalize(), c = hammerPivot(p, partial).add(way.scale(hammerLong(age)));
+				int[] m = share(n, 6, 4);
+				double in = smooth(age / 7);
+				return new Loop[] { round(c, hit, 1.05 * in + 0.1, 0.13, m[0], 1, 0, 0.24f), round(c, hit, 0.55 * in + 0.1, 0.09, m[1], -1, 0, 0.19f) };
+			}
+			case RingShape.STORM -> {
+				Vec3 c = tr.moving(sh, partial);
+				int[] m = share(n, 2, 2, 3, 3);
+				double in = smooth(age / 10);
+				Loop[] l = new Loop[4];
+				for (int i = 0; i < 4; i++) {
+					double sway = i * 0.12;
+					l[i] = round(c.add(Math.sin(age * 0.16 + i) * sway, 0.25 + i * 0.95 * in, Math.cos(age * 0.13 + i) * sway), new Vec3(Math.sin(age * 0.2 + i) * 0.14, 1, Math.cos(age * 0.17 + i) * 0.14),
+							(0.55 + i * 0.52) * (0.4 + 0.6 * in), 0.11, m[i], 1, i * 0.9, 0.23f);
+				}
+				return l;
 			}
 			case RingShape.CAGE -> {
 				double r = sh.val() * Mth.lerp(smooth((age - 3) / 5), 1.9, 1.0), turn = age * 0.05;
@@ -177,10 +212,31 @@ final class RingLoops {
 		}
 	}
 
-	static final double SHIELD = 1.0;
+	private static final double[] DRILL = { 0.95, 0.70, 0.45, 0.22 };
 
+	/** Round him, and round what he rides. */
 	static Vec3 shield(Player p, float partial) {
-		return p.getPosition(partial).add(0, p.getEyeHeight() - 0.42, 0).add(p.getViewVector(partial).scale(1.25));
+		Vec3 c = p.getPosition(partial).add(0, p.getBbHeight() * 0.55, 0);
+		return p.getVehicle() == null ? c : c.add(0, -p.getVehicle().getBbHeight() * 0.3, 0);
+	}
+
+	private static double shieldSize(Player p) {
+		return p.getVehicle() == null ? 1.45 : Mth.clamp(1.3 + p.getVehicle().getBbWidth() * 0.55, 1.6, 2.8);
+	}
+
+	private static Vec3 hammerPivot(Player p, float partial) {
+		return p.getPosition(partial).add(0, 1.35, 0);
+	}
+
+	/** From his hands to the hammer's head: up and back over his shoulder, then down before him. */
+	private static Vec3 hammerWay(RingShape sh, double age) {
+		double hit = com.projecthero.mod.shangchi.ShangTable.HAMMER_HIT, fall = Mth.clamp((age - hit + 5) / 5, 0, 1);
+		double deg = Mth.lerp(fall * fall, Mth.lerp(smooth(age / 9), 60, 128), -19);
+		return sh.b().scale(Math.cos(Math.toRadians(deg))).add(0, Math.sin(Math.toRadians(deg)), 0);
+	}
+
+	private static double hammerLong(double age) {
+		return 1.2 + 2.3 * smooth(age / 8);
 	}
 
 	private static Vec3 sawAxis(RingShape sh) {
@@ -254,6 +310,7 @@ final class RingLoops {
 			bands(g, tr.ink, loops, t, shut, 1);
 			extras(g, p, tr, sh, loops, age, shut, partial);
 		}
+		lights(g, p, tr, partial);
 		for (Iterator<Last> it = mine.values().iterator(); it.hasNext();) {
 			Last l = it.next();
 			double gone = now - l.at;
@@ -284,7 +341,49 @@ final class RingLoops {
 			case RingShape.SHIELD -> {
 				Minecraft mc = Minecraft.getInstance();
 				boolean own = p == mc.player && mc.options.getCameraType().isFirstPerson();
-				film(g, ink, loops[0].middle, p.getViewVector(partial), SHIELD, on * (own ? 0.10f : 0.30f), t);
+				dome(g, ink, loops[1].middle, loops[1].radius, on * (own ? 0.05f : 0.20f), t);
+			}
+			case RingShape.DRILL -> { // cutting edges of light, wound round the cone to its tip
+				Vec3 look = p.getViewVector(partial), base = loops[0].middle, tip = loops[3].middle.add(look.scale(0.55));
+				Vec3[] pl = EnergyRing.plane(look);
+				double len = tip.distanceTo(base);
+				for (int j = 0; j < 3; j++) {
+					Vec3 last = null;
+					for (int k = 0; k <= 16; k++) {
+						double f = k / 16.0, r = loops[0].radius * (1 - f) * 1.06;
+						Vec3 at = EnergyRing.at(base.add(look.scale(len * f)), pl, r, j * Math.PI * 2 / 3 + f * 5.5 + t * 0.9);
+						if (last != null) {
+							RingFire.line(g, last, at, 0.05f, 0.05f, ink.at(0.8f, 0.8f * on), ink.at(0.8f, 0.8f * on));
+							RingFire.soft(g, last, at, 0.16f, 0.16f, ink.at(0.4f, 0.35f * on), ink.at(0.4f, 0.35f * on));
+						}
+						last = at;
+					}
+				}
+			}
+			case RingShape.HAMMER -> {
+				Vec3 way = hammerWay(sh, age), c = loops[0].middle, hit = way.cross(RingPaths.side(sh.b())).normalize();
+				film(g, ink, c, hit, loops[0].radius, 0.4f * on, t);
+				Vec3 a = tr.hand(p, true, partial).lerp(tr.hand(p, false, partial), 0.5), b = c.subtract(way.scale(loops[0].radius));
+				RingFire.bond(g, ink, f -> a.lerp(b, f), 14, a.distanceTo(b), 0.10f, 61, on);
+			}
+			case RingShape.STORM -> { // streaks of wind and light round the funnel
+				for (int j = 0; j < 5; j++) {
+					Vec3 last = null;
+					for (int k = 0; k <= 14; k++) {
+						double f = k / 14.0;
+						int i = Math.min(2, (int) (f * 3));
+						Vec3 c = loops[i].middle.lerp(loops[i + 1].middle, f * 3 - i);
+						double r = Mth.lerp(f * 3 - i, loops[i].radius, loops[i + 1].radius) * 1.05, a = j * Math.PI * 2 / 5 + f * 3.2 - t * 0.55;
+						Vec3 at = c.add(Math.cos(-a) * r, 0, Math.sin(-a) * r);
+						if (last != null) {
+							float q = on * (float) Math.sin(Math.PI * f);
+							RingFire.soft(g, last, at, 0.13f, 0.13f, ink.at(0.4f, 0.45f * q), ink.at(0.4f, 0.45f * q));
+							RingFire.line(g, last, at, 0.02f, 0.02f, ink.at(0.85f, 0.7f * q), ink.at(0.85f, 0.7f * q));
+						}
+						last = at;
+					}
+				}
+				RingFire.pool(g, ink, loops[0].middle, 2.4f, 0.6f * on);
 			}
 			case RingShape.SAW -> {
 				Vec3 axis = sawAxis(sh), c = loops[0].middle;
@@ -329,6 +428,100 @@ final class RingLoops {
 			default -> {
 			}
 		}
+	}
+
+	/** What isn't a loop: the two beams, the cannon's ball, the sentries' shots, the threads to the rings that are lodged. */
+	private static void lights(RingFire.Brush g, Player p, RingFlight.Track tr, float partial) {
+		RingInk ink = tr.ink;
+		for (RingShape sh : tr.seen.shapes()) {
+			double age = tr.shapeAge(sh);
+			switch (sh.kind()) {
+				case RingShape.BEAMS -> beams(g, p, tr, sh, age, partial);
+				case RingShape.CANNON -> {
+					if (sh.val() > 0) {
+						Vec3 c = tr.moving(sh, partial), tail = c.subtract(sh.b().scale(2.6));
+						float k = sh.val() - 1;
+						RingFire.bond(g, ink, f -> tail.lerp(c, f), 12, 2.6, 0.12f + 0.12f * k, 71, 1);
+						RingFire.ball(g, ink, c, 0.26f + 0.26f * k, 1, 45);
+						RingFire.pool(g, ink, c, 2, 1);
+					} else {
+						float k = (float) Mth.clamp((age - 8) / com.projecthero.mod.shangchi.ShangTable.CANNON_FULL, 0, 1);
+						if (age > 6) {
+							Vec3 look = p.getViewVector(partial), c = RingShapes.barrel(p, partial).add(look.scale(0.75 + 0.235 * (sh.n() + 0.6)));
+							RingFire.ball(g, ink, c, 0.10f + 0.20f * k, k, 45);
+						}
+					}
+				}
+				case RingShape.SENTRIES -> {
+					double shot = age - sh.val();
+					if (sh.val() > 0 && shot >= -1 && shot < 5) {
+						Vec3 from = RingPaths.sentry(p.getPosition(partial), (int) sh.b().x, sh.n(), age);
+						float k = (float) (1 - Math.max(0, shot) / 5);
+						RingFire.bond(g, ink, f -> from.lerp(sh.a(), f), 14, from.distanceTo(sh.a()), 0.05f * k + 0.01f, (int) sh.val(), k);
+						RingFire.glow(g, sh.a(), 0.5f * k, ink.at(0.8f, 0.7f * k), ink.at(0.4f, 0));
+					}
+				}
+				case RingShape.LODGE -> {
+					if (age > sh.val()) {
+						for (RingFlight.View v : tr.views) {
+							if (!v.onArm && v.state.mode() == Ring.SHAPE && v.state.shape() == RingShape.LODGE) {
+								Vec3 a = tr.hand(p, v.state.idx() % 2 == 0, partial), b = v.at.pos;
+								float k = (float) Mth.clamp((age - sh.val()) / 6, 0, 1);
+								RingFire.line(g, a, b, 0.012f, 0.02f, ink.at(0.7f, 0.55f * k), ink.at(0.9f, 0.8f * k));
+							}
+						}
+					}
+				}
+				default -> {
+				}
+			}
+		}
+	}
+
+	private static void beams(RingFire.Brush g, Player p, RingFlight.Track tr, RingShape sh, double age, float partial) {
+		RingInk ink = tr.ink;
+		Vec3 eye = p.getEyePosition(partial), look = p.getViewVector(partial);
+		float ready = (float) Mth.clamp(age / Math.max(1, sh.val()), 0, 1);
+		Vec3[] from = new Vec3[2];
+		for (int a = 0; a < 2; a++) {
+			from[a] = tr.hand(p, a == 0, partial).add(look.scale(1.25));
+			RingFire.ball(g, ink, from[a], 0.05f + 0.09f * ready, ready, 47 + a);
+		}
+		if (ready < 1 || com.projecthero.mod.client.beamclash.BeamClashClient.hides(p)) {
+			return; // (in a clash the clash draws them)
+		}
+		double out = Math.min(1, (age - sh.val()) / 3);
+		Vec3 far = eye.add(look.scale(com.projecthero.mod.shangchi.ShangTable.BEAM_RANGE));
+		var hit = p.level().clip(new net.minecraft.world.level.ClipContext(eye, far, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+		Vec3 end = hit.getLocation();
+		for (int a = 0; a < 2; a++) {
+			Vec3 s = from[a], e = s.lerp(end.add(from[a].subtract(from[1 - a]).scale(0.12)), out);
+			double len = s.distanceTo(e);
+			int seg = Mth.clamp((int) (len * 1.5), 8, 40);
+			float beat = 0.9f + 0.15f * RingFire.noise(age * 1.3, 9 + a);
+			RingFire.soft(g, s, e, 0.34f * beat, 0.42f * beat, ink.at(0.35f, 0.55f), ink.at(0.35f, 0.5f));
+			RingFire.line(g, s, e, 0.10f * beat, 0.13f * beat, ink.at(0.95f, 1), ink.at(0.95f, 1));
+			RingFire.bond(g, ink, f -> s.lerp(e, f), seg, len, 0.13f, 81 + a, 1);
+			RingFire.glow(g, e, 0.8f * beat, ink.at(0.8f, 0.8f), ink.at(0.35f, 0));
+		}
+		RingFire.pool(g, ink, end.subtract(look.scale(0.3)), 2.4f, 1);
+	}
+
+	/** A thin shell of light all round: brighter patches drift over it. */
+	private static void dome(RingFire.Brush g, RingInk ink, Vec3 c, double r, float a, double t) {
+		int rows = 6, cols = 14;
+		for (int i = 0; i < rows; i++) {
+			double la = -Math.PI / 2 + Math.PI * i / rows, lb = la + Math.PI / rows;
+			for (int j = 0; j < cols; j++) {
+				double x0 = Math.PI * 2 * j / cols, x1 = Math.PI * 2 * (j + 1) / cols;
+				int ca = ink.at(0.5f, a * (0.35f + 0.9f * RingFire.noise(i * 1.7 + t * 0.12, j % cols + 3))), cb = ink.at(0.5f, a * (0.35f + 0.9f * RingFire.noise((i + 1) * 1.7 + t * 0.12, j % cols + 3)));
+				RingBand.quad(g, ball(c, r, la, x0), ball(c, r, la, x1), ball(c, r, lb, x1), ball(c, r, lb, x0), ca, cb);
+			}
+		}
+	}
+
+	private static Vec3 ball(Vec3 c, double r, double lat, double lon) {
+		return c.add(Math.cos(lat) * Math.cos(lon) * r, Math.sin(lat) * r, Math.cos(lat) * Math.sin(lon) * r);
 	}
 
 	/** A thin sheet of light inside a loop. */

@@ -447,6 +447,7 @@
 		"ShangPoseMixin",
 		"ShangFirstPersonMixin",
 		"ShangFpArmPoseMixin",
+		"ShangFetchMixin",
 		"ShangMoveMixin",
 		"ExcaliburItemRenderMixin",
 		"ArthurComboAttackMixin",
