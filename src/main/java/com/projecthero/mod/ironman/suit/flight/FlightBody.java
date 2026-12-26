@@ -37,6 +37,8 @@ final class FlightBody {
 	/** The route {@link #reached} counts on. */
 	FlightRoute on;
 	int away, reached;
+	/** How often it swung out of its line since it last got further. */
+	int swung;
 	/** Searches of its own that led straight back to where it was. */
 	int loops;
 	CompletableFuture<PathSearch.Result> search;
