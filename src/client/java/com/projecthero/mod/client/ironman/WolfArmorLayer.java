@@ -67,6 +67,12 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 					(at, lead, limb) -> bone(at, m, lead.bone(), limb, wolf, suit, partialTick));
 			return;
 		}
+		if (suit != null && suit.overPet()) { // v0.18.11: folding itself round it from above
+			WolfModelAccessor m = (WolfModelAccessor) getParentModel();
+			PetAboveClient.onPet(pose, wolf, suit, com.projecthero.mod.ironman.entity.PetBody.WOLF, textures(suit.suitId() + WolfArmorClient.hurt(suit)), WolfArmorPlates.TEX, partialTick,
+					(at, lead, limb) -> bone(at, m, lead.bone(), limb, wolf, suit, partialTick));
+			return;
+		}
 		if (wolf.isInvisible()) {
 			return;
 		}
