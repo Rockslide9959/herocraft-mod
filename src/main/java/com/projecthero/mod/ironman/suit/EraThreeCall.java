@@ -73,7 +73,7 @@ public final class EraThreeCall {
 	/** v0.18.11: does a parked {@code suitId} come to {@code p} by this call: Mk VI and later, unless their Micro-Repeaters bring it in pieces. */
 	private static boolean comes(ServerPlayer p, String suitId) {
 		return EraThree.is(suitId) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId)
-				&& !(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(suitId));
+				&& !(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(suitId) && !IronManArmor.wearingAnyIronMan(p));
 	}
 
 	/** Has {@code p} a suit parked in this dimension that this call could bring, however far? */
@@ -275,6 +275,54 @@ public final class EraThreeCall {
 		}
 	}
 
+	// ------------------------------------------------------------------ v0.18.11 (user): changing suits, and the emergency call
+
+	/** With a suit on: the parked ones that could come and take its place. */
+	public static List<String> swaps(ServerPlayer p) {
+		if (!com.projecthero.mod.ironman.entity.SuitSwap.canLeave(p) || coming(p)) {
+			return List.of();
+		}
+		return parked(p).stream().filter(s -> swappable(p, s) && (s.sentry() == null || refusal(s.sentry(), s.distance()) == null)).map(Parked::suitId).distinct().toList();
+	}
+
+	private static boolean swappable(ServerPlayer p, Parked s) {
+		return !heavy(s.suitId()) && (s.sentry() == null || !SentryLend.fetchable(s.sentry())) && !s.suitId().equals(IronManArmor.wornSuitId(p));
+	}
+
+	/** Picked with a suit on: it comes, and the worn one goes home. */
+	public static void swap(ServerPlayer p, String suitId) {
+		if (!TonyStark.hasPower(p) || !IronManArmor.wearingAnyIronMan(p) || coming(p)) {
+			return;
+		}
+		if (!com.projecthero.mod.ironman.entity.SuitSwap.canLeave(p)) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_swap.cant").withStyle(ChatFormatting.RED), true);
+			return;
+		}
+		for (Parked s : parked(p)) {
+			if (s.suitId().equals(suitId) && swappable(p, s)) {
+				call(p, s);
+				return;
+			}
+		}
+	}
+
+	/** Nearly dead: the parked suit that should come by itself, or null. */
+	public static String emergency(ServerPlayer p) {
+		Parked best = null;
+		var orders = com.projecthero.mod.ironman.data.SuitOrders.of(p);
+		for (Parked s : parked(p)) {
+			if (heavy(s.suitId()) || !orders.emergency(s.suitId()) || s.sentry() != null && (SentryLend.fetchable(s.sentry()) || refusal(s.sentry(), s.distance()) != null
+					|| com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.sentry().position()))) {
+				continue;
+			}
+			if (best == null || com.projecthero.mod.ironman.entity.SuitEmergency.worth(s.suitId(), s.distance())
+					> com.projecthero.mod.ironman.entity.SuitEmergency.worth(best.suitId(), best.distance())) {
+				best = s;
+			}
+		}
+		return best == null ? null : best.suitId();
+	}
+
 	/** The player's parked suits in this dimension, loaded or not, the one parked last first. */
 	private static List<Parked> parked(ServerPlayer p) {
 		List<IronManSentryEntity> loaded = new ArrayList<>(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
@@ -380,6 +428,12 @@ public final class EraThreeCall {
 				return;
 			}
 			s.sentry().callTo(p, EraThree.callCost(s.distance()));
+			if (com.projecthero.mod.ironman.entity.SuitEmergency.pending(p)) {
+				s.sentry().forEmergency(p); // v0.18.11 (user)
+			} else if (IronManArmor.wearingAnyIronMan(p)) {
+				s.sentry().forSwap();
+				p.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_swap.coming", name(s.suitId())).withStyle(ChatFormatting.AQUA), true);
+			}
 			say(p, ChatFormatting.AQUA, "coming", name(s.suitId()));
 			return;
 		}
@@ -461,7 +515,7 @@ public final class EraThreeCall {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
-		if (!p.isAlive() || IronManArmor.wearingAnyIronMan(p)) {
+		if (!p.isAlive() || IronManArmor.wearingAnyIronMan(p) && !com.projecthero.mod.ironman.entity.SuitSwap.canLeave(p)) {
 			TRIPS.remove(p.getUUID());
 			return;
 		}
@@ -535,6 +589,7 @@ public final class EraThreeCall {
 	private static void openList(ServerPlayer p) {
 		List<IronManSuitListPayload.Option> options = options(p);
 		if (!options.isEmpty() && ServerPlayNetworking.canSend(p, IronManSuitListPayload.TYPE)) {
+			SuitStatus.send(p, true); // v0.18.11 (user)
 			ServerPlayNetworking.send(p, new IronManSuitListPayload(options));
 		}
 	}

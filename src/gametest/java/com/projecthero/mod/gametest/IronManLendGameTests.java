@@ -92,10 +92,13 @@ public class IronManLendGameTests implements FabricGameTest {
 		untilWorn(h, t, () -> {
 			float before = t.suit.integrity(), hp = t.friend.getHealth();
 			var hit = h.getLevel().damageSources().mobAttack(EraThreeTestKit.mob(h, h.absoluteVec(new Vec3(6.5, 2, 6.5))));
-			h.assertFalse(IronManDamage.onAllowDamage(t.friend, hit, 12f), "the hit stops at the suit");
-			h.assertTrue(Math.abs(before - 12f - t.suit.integrity()) < 0.01f && t.friend.getHealth() == hp, "and comes off its integrity");
-			h.assertFalse(IronManDamage.onAllowDamage(t.friend, hit, 12f), "the same hit again at once");
-			h.assertTrue(Math.abs(before - 12f - t.suit.integrity()) < 0.01f, "costs nothing more");
+			t.friend.invulnerableTime = 0;
+			t.friend.hurt(hit, 12f);
+			float took = hp - t.friend.getHealth(); // v0.18.11 (user): through its armour, like its owner
+			h.assertTrue(took > 0f && took < 8f, "its armour takes the most of it (" + took + " of 12)");
+			h.assertTrue(Math.abs(before - took - t.suit.integrity()) < 0.01f, "and its integrity loses what they took");
+			t.friend.hurt(hit, 12f);
+			h.assertTrue(Math.abs(before - took - t.suit.integrity()) < 0.01f, "the same hit again at once costs nothing more");
 			h.assertTrue(IronManDamage.onAllowDamage(t.friend, h.getLevel().damageSources().drown(), 2f), "it is no diving suit");
 			h.assertTrue(SentryLend.use(t.owner, t.friend), "called back");
 			h.assertTrue(t.suit.isOpen() && SentryLend.wornBy(t.friend) == null, "it opens");
@@ -110,22 +113,83 @@ public class IronManLendGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
-	public void aHitThatBreaksItLetsTheRestThrough(GameTestHelper h) {
+	public void aHitThatBreaksItLetsThemOut(GameTestHelper h) {
 		Pair t = pair(h, "mark_vii");
 		SentryLend.use(t.owner, t.friend);
 		untilWorn(h, t, () -> {
 			t.suit.setIntegrity(5f);
 			t.friend.invulnerableTime = 0;
 			float hp = t.friend.getHealth();
-			IronManDamage.onAllowDamage(t.friend, h.getLevel().damageSources().generic(), 9f);
+			t.friend.hurt(h.getLevel().damageSources().generic(), 9f);
 			h.assertTrue(t.suit.integrity() == 0f, "its integrity is used up");
-			h.assertTrue(t.friend.getHealth() < hp && t.friend.getHealth() > hp - 5f, "about 4 of 9 land (" + (hp - t.friend.getHealth()) + ")");
+			h.assertTrue(t.friend.getHealth() < hp, "and the hit lands");
 			h.succeedWhen(() -> {
 				h.assertTrue(SentryLend.sentTo(t.friend) == null && t.suit.phase() == IronManSentryEntity.PHASE_IDLE, "it has let them out and stays there");
 				whole(h, t);
 				t.end();
 			});
 		});
+	}
+
+	/** v0.18.11 (user): the same hit on a squad mate in a sent suit and on its owner in the same Mark costs both the same. */
+	private static void sameHit(GameTestHelper h, String suitId) {
+		Pair t = pair(h, suitId);
+		SentryLend.use(t.owner, t.friend);
+		untilWorn(h, t, () -> {
+			ServerPlayer other = suited(h, suitId);
+			BlackPantherGameTests.noSpawnProtection(other);
+			other.setGameMode(GameType.SURVIVAL);
+			for (var slot : com.projecthero.mod.ironman.entity.IronManSentryEntity.SLOTS) { // (nobody ticks a mock player: its armour never counts by itself)
+				other.getItemBySlot(slot).forEachModifier(slot, (what, by) -> other.getAttribute(what).addOrUpdateTransientModifier(by));
+			}
+			EraThreeTestKit.later(h, 5, () -> {
+				var src = h.getLevel().damageSources();
+				var from = EraThreeTestKit.mob(h, h.absoluteVec(new Vec3(6.5, 2, 6.5)));
+				Vec3 at = t.friend.position();
+				other.moveTo(at.x, at.y, at.z, t.friend.getYRot(), t.friend.getXRot());
+				for (var hit : java.util.List.of(src.mobAttack(from), src.explosion(from, from), src.inFire(), src.magic(), src.freeze(), src.fall(), src.drown())) {
+					for (float size : new float[] { 6f, 15f }) {
+						float[] health = new float[2], whole = new float[2];
+						for (int i = 0; i < 2; i++) {
+							ServerPlayer p = i == 0 ? other : t.friend;
+							p.setHealth(p.getMaxHealth());
+							p.setAbsorptionAmount(0f);
+							p.invulnerableTime = 0;
+							float full = i == 0 ? com.projecthero.mod.ironman.IronManEnergy.integrity(p, suitId) : t.suit.integrity();
+							p.hurt(hit, size);
+							health[i] = p.getMaxHealth() - p.getHealth();
+							whole[i] = full - (i == 0 ? com.projecthero.mod.ironman.IronManEnergy.integrity(p, suitId) : t.suit.integrity());
+						}
+						String what = suitId + " " + hit.getMsgId() + " " + size + ": owner -" + health[0] + "/-" + whole[0] + ", squad mate -" + health[1] + "/-" + whole[1];
+						h.assertTrue(Math.abs(health[0] - health[1]) < 0.02f && Math.abs(whole[0] - whole[1]) < 0.02f, what);
+					}
+				}
+				whole(h, t);
+				t.end();
+				leave(h, other);
+				h.succeed();
+			});
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theSameHitCostsAFriendWhatItCostsTheOwnerSentinel(GameTestHelper h) {
+		sameHit(h, EraThree.SENTINEL);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theSameHitCostsAFriendWhatItCostsTheOwnerCenturion(GameTestHelper h) {
+		sameHit(h, "mark_6");
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theSameHitCostsAFriendWhatItCostsTheOwnerSpace(GameTestHelper h) {
+		sameHit(h, "mark_vii");
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theSameHitCostsAFriendWhatItCostsTheOwnerInferno(GameTestHelper h) {
+		sameHit(h, "mark_9");
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)

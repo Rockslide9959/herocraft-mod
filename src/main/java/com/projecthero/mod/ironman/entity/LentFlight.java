@@ -109,6 +109,7 @@ public final class LentFlight {
 
 	/** One tick in the shut suit. */
 	void tick(ServerPlayer p) {
+		LentArmour.wear(p, suit); // v0.18.11 (user)
 		if (IronManFlight.isFlying(p)) {
 			IronManSuit def = suit.suit();
 			if (p.getAbilities().instabuild || FlightLanding.landed(p, FlightLanding.IRON_MAN)) {

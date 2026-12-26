@@ -406,6 +406,15 @@ public final class IronManHud {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
 					.getString(), dim));
 		}
+		// v0.18.11 (user): what C does while looking up, lit when it would do it now
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeLegion.SUIT.equals(suitId)) {
+			var squad = player.getAttached(ModAttachments.LEGION_ROSTER);
+			if (squad != null && squad.up() > 0) {
+				boolean up = player.getXRot() <= com.projecthero.mod.ironman.ability.era1.EraThreeLegion.ORDER_UP_PITCH;
+				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.e3mk15.up." + squad.up(),
+						keyLabel(5), squad.count()).getString(), up ? IronManGui.CYAN : dim));
+			}
+		}
 		// v0.17.7 (user, with a screenshot of "abs 15%": "remove that for all armour huds"): no absorb share on any suit's HUD
 		if (reactor && !brownout && !low) {
 			// v0.17.7 (user: "remove the +whatever from every HUD please and the gantry +50 ... from every iron man armour HUD"): the

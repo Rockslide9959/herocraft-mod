@@ -196,6 +196,7 @@ public final class IronManSuitCall {
 			return;
 		}
 		List<IronManSuitListPayload.Option> options = hOptions(player);
+		SuitStatus.send(player, true); // v0.18.11
 		if (options.isEmpty() && com.projecthero.mod.ironman.nano.NanoUnit.has(player)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.nanotech.tap").withStyle(ChatFormatting.AQUA), true);
 		} else if (options.isEmpty()) {
@@ -722,6 +723,10 @@ public final class IronManSuitCall {
 		}
 		if (source == IronManSuitListPayload.SOURCE_SEND_HOME) {
 			com.projecthero.mod.ironman.entity.SentrySendHome.send(player, suitId); // v0.18.11 (user): right-click on a suit in Sentry Mode
+			return;
+		}
+		if (source == IronManSuitListPayload.SOURCE_SWAP) {
+			EraThreeCall.swap(player, suitId); // v0.18.11 (user): out of one suit and into another
 			return;
 		}
 		if (source == IronManSuitListPayload.SOURCE_ABROAD) {

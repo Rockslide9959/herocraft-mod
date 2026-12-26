@@ -94,6 +94,52 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 		});
 	}
 
+	private static void next(GameTestHelper h, ServerPlayer p, com.projecthero.mod.ironman.ability.era1.LegionCalls.Up up, int count) {
+		p.tickCount = 20;
+		EraThreeLegion.tickForTests(p);
+		var r = p.getAttached(ModAttachments.LEGION_ROSTER);
+		h.assertTrue(r != null && r.up() == up.ordinal() && r.count() == count, "C looking up: " + up + " " + count + ", got " + r);
+	}
+
+	/** The HUD says what C looking up does, and it does that: call in while there is one to be had, else send back; a walled-in suit doesn't block it. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200, batch = "legion_call")
+	public void theHudNamesTheNextTap(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.LEGION);
+		IronManSentinelGameTests.openAbove(h.getLevel(), p.blockPosition());
+		Pad[] pads = { Pad.of(h, p, 0, 200), Pad.of(h, p, 48, 200) };
+		rack(pads[0], "mark_2", 0.9f);
+		next(h, p, com.projecthero.mod.ironman.ability.era1.LegionCalls.Up.CALL, 1);
+		h.assertTrue(order(p, 0f, -85f), "ordered");
+		int[] step = { 0 };
+		h.onEachTick(() -> EraThreeLegion.tickForTests(p));
+		h.succeedWhen(() -> {
+			if (step[0] == 0) {
+				h.assertTrue(led(p).size() == 1, "one");
+				next(h, p, com.projecthero.mod.ironman.ability.era1.LegionCalls.Up.DISMISS, 1);
+				rack(pads[1], EraThree.SENTINEL, 0.9f);
+				h.getLevel().setBlockAndUpdate(pads[1].be().getBlockPos().above(), Blocks.STONE.defaultBlockState());
+				h.getLevel().setBlockAndUpdate(pads[1].be().getBlockPos().above(2), Blocks.STONE.defaultBlockState());
+				next(h, p, com.projecthero.mod.ironman.ability.era1.LegionCalls.Up.CALL, 1);
+				h.assertTrue(order(p, 0f, -85f), "one more");
+				step[0] = 1;
+			}
+			if (step[0] == 1) {
+				h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraThreeLegion.waitingForTests(p) == 0, "it can't leave");
+				h.assertTrue(pads[1].be().isFull() && led(p).size() == 1, "still racked");
+				next(h, p, com.projecthero.mod.ironman.ability.era1.LegionCalls.Up.DISMISS, 1);
+				h.assertTrue(order(p, 0f, -85f) && led(p).isEmpty(), "sent back");
+				step[0] = 2;
+			}
+			h.assertTrue(pads[0].be().isFull(), "racked");
+			for (int i = 1; i < 3; i++) {
+				h.getLevel().setBlockAndUpdate(pads[1].be().getBlockPos().above(i), Blocks.AIR.defaultBlockState());
+			}
+			pads[0].end();
+			pads[1].end();
+			leave(h, p);
+		});
+	}
+
 	/** Off with the Legion before its suit has lifted off, and after: racked either way. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200, batch = "legion_call")
 	public void takingItOffSendsThemHome(GameTestHelper h) {

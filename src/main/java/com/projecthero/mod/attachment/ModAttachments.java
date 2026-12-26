@@ -262,6 +262,11 @@ public final class ModAttachments {
 			ProjectHeroMod.id("iron_man_legion_roster"),
 			builder -> builder.syncWith(com.projecthero.mod.ironman.ability.era1.LegionCalls.Roster.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
 
+	/** v0.18.11 (user): what a player has told their Iron Man suits to do by themselves ({@code ironman.data.SuitOrders}). */
+	public static final AttachmentType<com.projecthero.mod.ironman.data.SuitOrders> SUIT_ORDERS = AttachmentRegistry.create(ProjectHeroMod.id("iron_man_suit_orders"),
+			builder -> builder.persistent(com.projecthero.mod.ironman.data.SuitOrders.CODEC).copyOnDeath()
+					.syncWith(com.projecthero.mod.ironman.data.SuitOrders.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11: who Shift + H, held right now, is about to send a suit to (synced to the sender only; absent = nobody). */
 	public static final AttachmentType<com.projecthero.mod.ironman.entity.SentrySend.To> IRON_MAN_SEND_TO = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_send_to"),

@@ -61,21 +61,31 @@ public final class LegionCalls {
 				Mate::state, ByteBufCodecs.VAR_INT, Mate::charge, ByteBufCodecs.VAR_INT, Mate::integrity, Mate::new);
 	}
 
-	public record Roster(List<Mate> mates) {
-		public static final StreamCodec<RegistryFriendlyByteBuf, Roster> STREAM_CODEC = Mate.CODEC.apply(ByteBufCodecs.list(8)).map(Roster::new, Roster::mates);
+	/** What a tap of C does while its wearer looks up. */
+	public enum Up { NONE, CALL, REGROUP, DISMISS }
+
+	/** The squad, and what looking up and tapping C does next ({@code up}: an {@link Up}'s ordinal; {@code count}: to how many suits). */
+	public record Roster(List<Mate> mates, int up, int count) {
+		public static final StreamCodec<RegistryFriendlyByteBuf, Roster> STREAM_CODEC = StreamCodec.composite(Mate.CODEC.apply(ByteBufCodecs.list(8)),
+				Roster::mates, ByteBufCodecs.VAR_INT, Roster::up, ByteBufCodecs.VAR_INT, Roster::count, Roster::new);
 	}
 
 	private static final Map<UUID, List<Call>> CALLS = new HashMap<>();
+	/** Racks whose suit could not leave just now, and until when they are not asked again (else C would say "call in" for ever). */
+	private static final Map<UUID, Map<BlockPos, Long>> STUCK = new HashMap<>();
+	private static final int STUCK_TICKS = 600;
 
 	private LegionCalls() {
 	}
 
 	public static void clearSessionState() {
 		CALLS.clear();
+		STUCK.clear();
 	}
 
 	static void forget(UUID player) {
 		CALLS.remove(player);
+		STUCK.remove(player);
 	}
 
 	/** Suits still on their racks whose land is loading. */
@@ -101,17 +111,9 @@ public final class LegionCalls {
 		if (room <= 0) {
 			return 0;
 		}
+		List<StarkPlatformRegistry.Entry> ready = ready(p);
 		ServerLevel level = p.serverLevel();
 		List<Call> calls = CALLS.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
-		List<StarkPlatformRegistry.Entry> ready = new ArrayList<>();
-		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(level).platformsFor(p.getUUID(), level.dimension())) {
-			if (e.pieceMask() == 15 && EraThreeLegion.mayJoin(e.suitId()) && calls.stream().noneMatch(c -> c.pos().equals(e.blockPos()))
-					&& !StarkSuitReturnQueue.get(level).hasPendingFor(level, e.blockPos()) && integrity(e) >= FIT && charge(e) >= cost(p, e) + LOW) {
-				ready.add(e);
-			}
-		}
-		ready.sort(Comparator.comparingDouble((StarkPlatformRegistry.Entry e) -> -Math.round((charge(e) + integrity(e)) * 20))
-				.thenComparingDouble(e -> e.blockPos().distSqr(p.blockPosition())));
 		int n = 0;
 		for (StarkPlatformRegistry.Entry e : ready) {
 			if (n >= room) {
@@ -124,6 +126,30 @@ public final class LegionCalls {
 		}
 		tick(p); // (a platform nearby: at once)
 		return n;
+	}
+
+	/** v0.18.11 (user): their whole racked suits in this dimension with the charge to get to them. */
+	public static List<StarkPlatformRegistry.Entry> whole(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		return StarkPlatformRegistry.get(level).platformsFor(p.getUUID(), level.dimension()).stream().filter(e -> e.pieceMask() == 15 && e.ownedBy(p.getUUID())
+				&& !StarkSuitReturnQueue.get(level).hasPendingFor(level, e.blockPos()) && integrity(e) >= FIT && charge(e) >= cost(p, e) + LOW).toList();
+	}
+
+	/** Their racked suits that could join now, the best first. */
+	static List<StarkPlatformRegistry.Entry> ready(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		List<Call> calls = CALLS.getOrDefault(p.getUUID(), List.of());
+		Map<BlockPos, Long> stuck = STUCK.getOrDefault(p.getUUID(), Map.of());
+		List<StarkPlatformRegistry.Entry> ready = new ArrayList<>();
+		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(level).platformsFor(p.getUUID(), level.dimension())) {
+			if (e.pieceMask() == 15 && stuck.getOrDefault(e.blockPos(), 0L) <= level.getGameTime() && EraThreeLegion.mayJoin(e.suitId()) && calls.stream().noneMatch(c -> c.pos().equals(e.blockPos()))
+					&& !StarkSuitReturnQueue.get(level).hasPendingFor(level, e.blockPos()) && integrity(e) >= FIT && charge(e) >= cost(p, e) + LOW) {
+				ready.add(e);
+			}
+		}
+		ready.sort(Comparator.comparingDouble((StarkPlatformRegistry.Entry e) -> -Math.round((charge(e) + integrity(e)) * 20))
+				.thenComparingDouble(e -> e.blockPos().distSqr(p.blockPosition())));
+		return ready;
 	}
 
 	private static float charge(StarkPlatformRegistry.Entry e) {
@@ -168,12 +194,12 @@ public final class LegionCalls {
 			long waited = level.getGameTime() - c.since();
 			if (level.isPositionEntityTicking(c.pos())) {
 				if (!liftOff(p, level, c)) {
-					say(p, "rack_blocked", c.suitId());
+					stuck(p, level, c);
 				}
 				return true;
 			}
 			if (waited > LOAD_TICKS) {
-				say(p, "rack_blocked", c.suitId());
+				stuck(p, level, c);
 				return true;
 			}
 			if (waited % 40 == 39) {
@@ -184,6 +210,11 @@ public final class LegionCalls {
 		if (calls.isEmpty()) {
 			CALLS.remove(p.getUUID());
 		}
+	}
+
+	private static void stuck(ServerPlayer p, ServerLevel level, Call c) {
+		STUCK.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(c.pos(), level.getGameTime() + STUCK_TICKS);
+		say(p, "rack_blocked", c.suitId());
 	}
 
 	private static void say(ServerPlayer p, String key, String suitId) {
@@ -230,7 +261,7 @@ public final class LegionCalls {
 	// ------------------------------------------------------------------ the HUD
 
 	/** What the wearer sees of their squad, every half second and only when it changed. */
-	static void roster(ServerPlayer p, List<IronManSentryEntity> led) {
+	static void roster(ServerPlayer p, List<IronManSentryEntity> led, Up up, int count) {
 		List<Mate> mates = new ArrayList<>();
 		for (IronManSentryEntity s : led) {
 			mates.add(new Mate(s.suitId(), s.joiningSquad() ? 0 : s.fighting() ? 2 : s.command().kind() == EraThreeLegion.Kind.HOLD ? 3 : 1,
@@ -240,7 +271,8 @@ public final class LegionCalls {
 		for (Call c : CALLS.getOrDefault(p.getUUID(), List.of())) {
 			mates.add(new Mate(c.suitId(), 0, 100, 100));
 		}
-		Roster now = mates.isEmpty() ? null : new Roster(List.copyOf(mates.subList(0, Math.min(8, mates.size()))));
+		Roster now = mates.isEmpty() && up == Up.NONE ? null
+				: new Roster(List.copyOf(mates.subList(0, Math.min(8, mates.size()))), up.ordinal(), count);
 		if (!Objects.equals(p.getAttached(ModAttachments.LEGION_ROSTER), now)) {
 			if (now == null) {
 				p.removeAttached(ModAttachments.LEGION_ROSTER);

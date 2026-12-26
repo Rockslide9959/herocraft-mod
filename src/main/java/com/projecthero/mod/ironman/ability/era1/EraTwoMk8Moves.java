@@ -561,6 +561,11 @@ public final class EraTwoMk8Moves {
 		if (suit == null || !SUIT.equals(suit.id()) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || IronManIntegrity.disabled(p, SUIT)) {
 			return false;
 		}
+		return lifeSupport(source);
+	}
+
+	/** What a sealed suit keeps out, whoever is in it. */
+	public static boolean lifeSupport(DamageSource source) {
 		return source.is(DamageTypes.DROWN) || source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING)
 				|| source.is(DamageTypes.FREEZE) || source.is(DamageTypeTags.IS_FREEZING) || source.is(DamageTypes.WITHER);
 	}
