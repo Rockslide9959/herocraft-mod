@@ -40,6 +40,6 @@ node scratchpad/low_graphics_options.js run/options.txt; [ -z "$DIR" ] || { mkdi
 D="${DIR:-run}"; mkdir -p "$2" "$D"; [ -f "$D/options.txt" ] || cp run/options.txt "$D/options.txt"
 printf '%s\n%s\n' "$(cygpath -m "$(cd "$2" && pwd)")" "$3" > "$D/sharmour.flag" # $3: nothing, fit, host or join
 cd "$D"; C="$(cygpath -w "$W/launch.cfg")"
-"$J/java" -Xmx2500m "-Dfabric.dli.config=${C// /@@0020}" -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient "@$W/run.txt" -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 net.fabricmc.devlaunchinjector.Main --username ${NAME:-ShangChi12} $JOIN > "$W/log$3.txt" 2>&1 || echo "exit $?"
+"$J/java" -Xmx2500m $JV "-Dfabric.dli.config=${C// /@@0020}" -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient "@$W/run.txt" -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 net.fabricmc.devlaunchinjector.Main --username ${NAME:-ShangChi12} $JOIN > "$W/log$3.txt" 2>&1 || echo "exit $?"
 rm -f sharmour.flag
 grep -n "HARNESS\|Exception\|ERROR\|Mixin apply" "$W/log$3.txt" | cut -c1-200 | head -40

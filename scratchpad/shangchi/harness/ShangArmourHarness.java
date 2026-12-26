@@ -281,6 +281,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		STEPS.add(() -> {
 			var s = mc.getSingleplayerServer();
 			s.setUsesAuthentication(false);
+			s.setPvpAllowed(false); // (or their rings knock each other out of the picture)
 			System.out.println("[HARNESS] open=" + s.publishServer(GameType.SURVIVAL, false, 25634));
 		});
 	}
@@ -303,7 +304,7 @@ public final class ShangArmourHarness implements ClientModInitializer {
 				}
 			});
 		}
-		List<Kit> all = kits();
+		List<Kit> all = Boolean.getBoolean("fit.fights") ? List.of() : kits();
 		if (k >= 200 && (k - 200) % 45 == 0 && (k - 200) / 45 < all.size()) {
 			Kit now = all.get((k - 200) / 45);
 			server(p -> s.getPlayerList().getPlayers().forEach(q -> wear(q, now.four)));
@@ -311,7 +312,10 @@ public final class ShangArmourHarness implements ClientModInitializer {
 		}
 		int end = 200 + 45 * all.size();
 		if (k == end || k == end + 110) {
-			server(p -> s.getPlayerList().getPlayers().forEach(q -> wear(q, null, k == end ? null : Items.IRON_CHESTPLATE, null, null)));
+			server(p -> s.getPlayerList().getPlayers().forEach(q -> {
+				wear(q, null, k == end ? null : Items.IRON_CHESTPLATE, null, null);
+				q.connection.teleport(base.getX() + 0.5 + (q == p ? -0.6 : 0.6), base.getY(), base.getZ() + 0.5, 180f, 0f);
+			}));
 			say(k == end ? "fight" : "fight_iron");
 		}
 		if (k == end + 220) {
