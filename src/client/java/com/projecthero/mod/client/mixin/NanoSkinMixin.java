@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * v0.18.11 Mk XII nanotech: the pixel skeleton and the under-armour are the player's own skin for a moment, so the game draws and lights them
- * as ever. Not in {@code PlayerRenderer.getTextureLocation}: with the modpack's mods a hook at its return was never reached.
+ * v0.18.11 Mk XII nanotech: while the suit grows on or runs off, the player's own skin has holes where the nanotech covers it; the game draws
+ * and lights the rest as ever. Not in {@code PlayerRenderer.getTextureLocation}: with the modpack's mods a hook at its return was never reached.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class NanoSkinMixin {

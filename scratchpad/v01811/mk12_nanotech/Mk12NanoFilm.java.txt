@@ -89,7 +89,14 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				g.fill(x - w / 2 - 4, 6, x + w / 2 + 4, 19, 0xB0000000);
 				g.drawCenteredString(font, label, x, 9, 0xFFFFFF);
 			}
-			picture(g);
+			g.flush();
+			picture();
+		});
+		// with the HUD hidden its callback never runs: then the finished world is the picture
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.LAST.register(c -> {
+			if (Minecraft.getInstance().options.hideGui) {
+				picture();
+			}
 		});
 		Thread wd = new Thread(() -> {
 			try {
@@ -119,7 +126,19 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 
 	private static void shot(Minecraft mc, String name) {
 		mc.gui.getChat().clearMessages(false);
-		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		new File(out, "screenshots").mkdirs();
+		save(new File(out, "screenshots/" + name + ".png"));
+	}
+
+	/** Written by the harness itself: the game's own screenshots make Essential show a thumbnail for every picture. */
+	private static void save(File f) {
+		var image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget());
+		net.minecraft.Util.ioPool().execute(() -> {
+			try (image) {
+				image.writeToFile(f);
+			} catch (java.io.IOException e) {
+				System.out.println("[HARNESS] " + e);
+			}
 		});
 	}
 
@@ -135,7 +154,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 	}
 
 	/** Three pictures a game tick while a take runs, named by the moment they show. */
-	private static void picture(net.minecraft.client.gui.GuiGraphics g) {
+	private static void picture() {
 		Minecraft mc = Minecraft.getInstance();
 		File r = rec;
 		if (r == null || mc.level == null) {
@@ -149,9 +168,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			return;
 		}
 		recKey = key;
-		g.flush();
-		Screenshot.grab(r, String.format("f%04d.png", key - recFrom), mc.getMainRenderTarget(), m -> {
-		});
+		save(new File(r, String.format("f%04d.png", key - recFrom)));
 	}
 
 	private static Vec3 b(double x, double y, double z) {
@@ -285,12 +302,14 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 	}
 
 	private static void third(Minecraft mc, double deg, double dist, double eye, double look) {
+		mc.options.hideGui = true;
 		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		double a = Math.toRadians(deg);
 		cam(b(Math.sin(a) * dist, eye, -Math.cos(a) * dist), b(0, look, 0));
 	}
 
 	private static void first(Minecraft mc, float down) {
+		mc.options.hideGui = false; // the helmet closing over the view is drawn with the HUD
 		mc.options.setCameraType(CameraType.FIRST_PERSON);
 		cam(null, null);
 		pitch = down;
@@ -315,7 +334,9 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 
 	private static void plan(Minecraft mc) {
 		listen(mc);
-		server(mc, p -> p.server.tickRateManager().setTickRate(20f / 3f));
+		if (!only.equals("quick") && !only.equals("stills")) { // films run at a third of the speed
+			server(mc, p -> p.server.tickRateManager().setTickRate(20f / 3f));
+		}
 		Runnable up = () -> server(mc, NanoUnit::unfold), down = () -> server(mc, NanoUnit::fold);
 		Runnable worn = () -> server(mc, p -> {
 			if (NanoUnit.has(p)) {
@@ -325,17 +346,18 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.IDLE);
 		});
 		Runnable unit = () -> server(mc, Mk12NanoFilm::ready);
-		take(mc, "up_front", "Mk XII nanotech suit-up", 120, () -> { third(mc, 28, 3.6, 1.45, 1.0); unit.run(); }, up);
+		take(mc, "up_front", "Mk XII nanotech suit-up", 120, () -> { third(mc, 28, 2.75, 1.4, .98); unit.run(); }, up);
+		take(mc, "up_side", "", 112, () -> { third(mc, 80, 1.75, 1.6, 1.3); unit.run(); }, up);
 		take(mc, "up_pixels", "", 106, () -> { third(mc, 26, 2.45, 1.25, .78); unit.run(); }, up);
 		take(mc, "up_pixels_back", "", 106, () -> { third(mc, 206, 2.45, 1.35, .78); unit.run(); }, up);
-		take(mc, "up_back", "From behind", 112, () -> { third(mc, 205, 3.6, 1.6, 1.0); unit.run(); }, up);
-		take(mc, "up_close", "Close up", 112, () -> { third(mc, 24, 1.9, 1.6, 1.4); unit.run(); }, up);
+		take(mc, "up_back", "From behind", 112, () -> { third(mc, 205, 2.75, 1.55, .98); unit.run(); }, up);
+		take(mc, "up_close", "Close up", 112, () -> { third(mc, 24, 1.65, 1.6, 1.38); unit.run(); }, up);
 		take(mc, "up_first", "First person", 112, () -> { first(mc, 8); unit.run(); }, up);
-		take(mc, "down_front", "Suit-down", 72, () -> { third(mc, 28, 3.6, 1.45, 1.0); worn.run(); }, down);
-		take(mc, "down_back", "Suit-down from behind", 72, () -> { third(mc, 205, 3.6, 1.6, 1.0); worn.run(); }, down);
+		take(mc, "down_front", "Suit-down", 72, () -> { third(mc, 28, 2.75, 1.4, .98); worn.run(); }, down);
+		take(mc, "down_back", "Suit-down from behind", 72, () -> { third(mc, 205, 2.75, 1.55, .98); worn.run(); }, down);
 		take(mc, "down_first", "Suit-down, first person", 66, () -> { first(mc, 8); worn.run(); }, down);
 		take(mc, "combat", "In a fight: 1.8 s", 60, () -> {
-			third(mc, 40, 4.0, 1.6, 1.0);
+			third(mc, 40, 3.2, 1.6, 1.0);
 			unit.run();
 			server(mc, p -> {
 				var z = EntityType.HUSK.create(p.serverLevel());
@@ -358,7 +380,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			p.fallDistance = 0f;
 		}));
 		int menu = at0;
-		take(mc, "menu", "Hold H", 110, () -> { third(mc, 28, 4.2, 1.6, 1.0); worn.run(); }, () -> { });
+		take(mc, "menu", "Hold H", 110, () -> { third(mc, 28, 4.2, 1.6, 1.0); mc.options.hideGui = false; worn.run(); }, () -> { });
 		if (at0 != menu) {
 			int t = menu + 38;
 			at(t, () -> press(mc, ModKeyBindings.POWER_SELECT, true));
@@ -367,7 +389,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			}
 			at(t + 40, () -> press(mc, ModKeyBindings.POWER_SELECT, false));
 		}
-		take(mc, "sizes", "", 60, () -> { third(mc, 28, 4.2, 1.6, 1.0); worn.run(); }, () -> press(mc, ModKeyBindings.POWER_SELECT, true));
+		take(mc, "sizes", "", 60, () -> { third(mc, 28, 4.2, 1.6, 1.0); mc.options.hideGui = false; worn.run(); }, () -> press(mc, ModKeyBindings.POWER_SELECT, true));
 		if (only.isEmpty() || only.contains("sizes")) {
 			int t = at0 - 110 + 32 + 22;
 			int[][] sizes = { { 854, 480, 2 }, { 854, 480, 1 }, { 640, 480, 2 }, { 854, 480, 4 }, { 1280, 720, 3 } };
@@ -460,7 +482,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				at(m + i, () -> server(mc, p -> NanoUnit.tick(mate)));
 			}
 		}
-		if (only.isEmpty() || only.contains("stills")) {
+		if (only.isEmpty() || (only.contains("stills") || only.contains("quick"))) {
 			stills(mc);
 		}
 		at(at0 + 5, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
@@ -489,6 +511,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 	/** Every stage beside a plain player with the same skin, front and back, by day, at night, by torchlight and under a roof. */
 	private static void stills(Minecraft mc) {
 		int t0 = at0;
+		com.projecthero.mod.ironman.IronManHighlight.armouredPet = e -> true; // no outline round the plain player
 		at(t0, () -> server(mc, p -> {
 			ServerLevel l = p.serverLevel();
 			var skin = net.minecraft.client.resources.DefaultPlayerSkin.get(p.getUUID()).texture();
@@ -512,10 +535,10 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				}
 			}
 		}));
-		String[] lights = { "day", "night", "torch", "shade" };
-		double[] moments = { -1, 1.25, 1.56, 1.85, 2.40, 3.02, 3.80, 10 };
+		String[] lights = only.contains("quick") ? new String[] { "day" } : new String[] { "day", "night", "torch", "shade" };
+		double[] moments = { -1, 1.05, 1.50, 1.80, 2.40, 3.02, 3.80, 10 };
 		int t = t0 + 40;
-		for (int l = 0; l < 4; l++) {
+		for (int l = 0; l < lights.length; l++) {
 			int li = l;
 			at(t, () -> server(mc, p -> {
 				ServerLevel w = p.serverLevel();
@@ -532,11 +555,11 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			for (int m = 0; m < moments.length; m++) {
 				int mi = m;
 				at(t, () -> {
-					third(mc, li == 0 ? 20 : 0, 3.4, 1.5, .95);
+					third(mc, li == 0 ? 20 : 0, 2.6, 1.4, .95);
 					server(mc, p -> hold(p, moments[mi]));
 				});
 				at(t + 10, () -> shot(mc, "still_" + lights[li] + "_" + mi + "_front"));
-				at(t + 11, () -> third(mc, 160, 3.4, 1.5, .95));
+				at(t + 11, () -> third(mc, 160, 2.6, 1.4, .95));
 				at(t + 16, () -> shot(mc, "still_" + lights[li] + "_" + mi + "_back"));
 				t += 18;
 			}
