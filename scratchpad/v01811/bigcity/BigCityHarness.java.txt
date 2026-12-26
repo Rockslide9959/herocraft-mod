@@ -61,6 +61,9 @@ public final class BigCityHarness implements ClientModInitializer {
 			throw new RuntimeException(e);
 		}
 		OUT.mkdirs();
+		if (args[1].startsWith("old")) {
+			com.projecthero.mod.city.CityConfig.get().bigCity.enabled = false;
+		}
 		ClientTickEvents.END_CLIENT_TICK.register(BigCityHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
@@ -161,6 +164,12 @@ public final class BigCityHarness implements ClientModInitializer {
 			busy = true;
 			server(p -> {
 				long t = System.nanoTime();
+				if (args[1].startsWith("old")) {
+					oldCity(p.serverLevel(), args[1].endsWith("mix"));
+					busy = false;
+					ok = true;
+					return;
+				}
 				CitySites s = CitySites.of(p.serverLevel());
 				BlockPos c = s.nearest(BlockPos.ZERO, 4);
 				log("nearest city " + c + " in ms " + (System.nanoTime() - t) / 1e6);
@@ -174,7 +183,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 		if (ticks > 20 && ok) {
 			if (plan == null) {
-				log("no city, done");
+				log("no big city, done");
 				mc.stop();
 				return;
 			}
@@ -306,6 +315,43 @@ public final class BigCityHarness implements ClientModInitializer {
 				busy = false;
 			});
 		}, () -> !busy);
+	}
+
+	/** One of v0.16.2's Cities; with mix, half of it is generated before the big ones are switched on and half after. */
+	private static void oldCity(ServerLevel level, boolean mix) {
+		var key = net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("city"));
+		var h = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(key);
+		var at = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(h), BlockPos.ZERO, 100, false);
+		log("old city " + at);
+		if (at == null) {
+			return;
+		}
+		ChunkPos mid = new ChunkPos(at.getFirst());
+		List<ChunkPos> all = new ArrayList<>();
+		for (int z = -9; z <= 9; z++) {
+			for (int x = -9; x <= 9; x++) {
+				all.add(new ChunkPos(mid.x + x, mid.z + z));
+			}
+		}
+		for (ChunkPos c : all) {
+			if (c.x <= mid.x + 1) {
+				level.getChunk(c.x, c.z);
+			}
+		}
+		if (mix) {
+			com.projecthero.mod.city.CityConfig.get().bigCity.enabled = true;
+			log("big cities on: " + BigCities.enabled());
+		}
+		for (ChunkPos c : all) {
+			level.getChunk(c.x, c.z);
+		}
+		BlockPos in = new BlockPos(mid.getMiddleBlockX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, mid.getMiddleBlockX(), mid.getMiddleBlockZ()), mid.getMiddleBlockZ());
+		var area = com.projecthero.mod.city.CityLocator.cityAround(level, in);
+		log("area " + (area == null ? null : area.bounds() + " pieces " + area.pieces().size() + " big " + (area.layout() instanceof BigCityLayout)));
+		var next = level.getChunkSource().getGenerator().findNearestMapStructure(level, level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrCreateTag(
+				net.minecraft.tags.TagKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("on_city_maps"))), in, 100, false);
+		log("city map from here finds " + next);
+		dump(level, all, mix ? "oldmix" : "oldfull");
 	}
 
 	private static void dump(ServerLevel level, List<ChunkPos> chunks, String name) {
