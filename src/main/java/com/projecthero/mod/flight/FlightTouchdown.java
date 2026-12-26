@@ -71,6 +71,7 @@ public final class FlightTouchdown {
 				p -> com.projecthero.mod.ironman.RepulsorBoots.setFlying(p, false));
 		register("kryptonian", com.projecthero.mod.kryptonian.Kryptonian::isFlying,
 				p -> com.projecthero.mod.kryptonian.KryptonianFlight.stop(p, false));
+		register("viltrumite", com.projecthero.mod.viltrumitepower.ViltrumitePower::isFlying, com.projecthero.mod.viltrumitepower.VpFlight::stop); // v0.18.11
 		register("thor", com.projecthero.mod.power.ThorPowers::isFlying, com.projecthero.mod.power.ThorPowers::landFlight);
 		register("worthy", com.projecthero.mod.worthy.WorthyFlight::isFlying, com.projecthero.mod.worthy.WorthyFlight::stop);
 		register("green_lantern", p -> p.getAttachedOrElse(ModAttachments.GREEN_LANTERN_FLYING, false),
