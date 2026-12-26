@@ -155,7 +155,7 @@ final class FlightPlanner {
 	/** So long after the last shut door they are still taken to be on a way with more of those. */
 	private static final int BETWEEN = 300, STRAGGLE = 2400;
 	/** Without a change to the blocks round them they look again this often, in front of a shut door. */
-	private static final int NEAR_REST = 20;
+	private static final int NEAR_REST = 20, NEAR_NODES = 60_000;
 	private long doorsAt = Long.MIN_VALUE / 2, movedAt, sideAt, softAt;
 	/** The place the last quick look was asked from while the way ended at a shut door, and how far along the foremost part is. */
 	private Vec3 askedTail;
@@ -784,7 +784,7 @@ final class FlightPlanner {
 			rq.sameLand = true;
 			rq.wanted.addAll(g.wanted);
 		}
-		rq.maxNodes = pocket ? NODES[0] : nodes(g.stage);
+		rq.maxNodes = g.near ? NEAR_NODES : pocket ? NODES[0] : nodes(g.stage);
 		rq.maxNanos = NANOS[g.stage];
 		if (g.kind == Kind.LEG) {
 			rq.starts = cells(g.snap, t);
