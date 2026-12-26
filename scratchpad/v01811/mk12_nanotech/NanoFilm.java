@@ -117,7 +117,7 @@ public final class NanoFilm {
 			if (plateTop(c) >= 0) continue; double un = under(c); if (un > .72) continue; NanoRig.Part p = NanoRig.PARTS[c.part]; double q = .5 / NanoRig.SUB, u = c.u, v = c.v;
 			int b = px(skin, p.texU(c.f, false) + (int) u, p.texV(c.f, false) + (int) v), o = px(skin, p.texU(c.f, true) + (int) u, p.texV(c.f, true) + (int) v);
 			// the lines light the cloth beside them
-			double s = NanoRig.S_MAX, li = down ? (c.s < NanoRig.lineReach(t) ? 1 : 0) : NanoRig.sm((t - NanoRig.lineTime(c.s)) / .15); float gl = (float) (li * .018 * Math.exp(-c.d * 1.5));
+			double s = NanoRig.S_MAX, li = down ? (c.s < NanoRig.lineReach(t) ? 1 : 0) : NanoRig.sm((t - NanoRig.lineTime(c.s)) / .15); float gl = 0;
 			quad(wp(p, c.f, u - q, v - q, 0), wp(p, c.f, u + q, v - q, 0), wp(p, c.f, u + q, v + q, 0), wp(p, c.f, u - q, v + q, 0), lin(b >> 16 & 255), lin(b >> 8 & 255), lin(b & 255), gl, gl * .12f, gl * .08f);
 			if ((o >>> 24) > 128) { double hh = p.outer(); quad(wp(p, c.f, u - q, v - q, hh), wp(p, c.f, u + q, v - q, hh), wp(p, c.f, u + q, v + q, hh), wp(p, c.f, u - q, v + q, hh), lin(o >> 16 & 255), lin(o >> 8 & 255), lin(o & 255), gl, gl * .12f, gl * .08f); }
 		}
@@ -134,20 +134,28 @@ public final class NanoFilm {
 			boolean cloth = (px(skin, p.texU(a.f, true) + (int) Math.min(a.u, p.fw(a.f) - .01), p.texV(a.f, true) + (int) Math.min(a.v, p.fh(a.f) - .01)) >>> 24) > 128; double stand = cloth ? p.outer() : p.outer() * NanoRig.sm(un * 1.2), hi = stand + LINE_TOP + .10 * hot, lo = cloth ? p.outer() + .012 : 0; if (top >= 0) { hi = Math.min(hi, top - .30); lo = Math.min(lo, hi - .1); if (hi < .03) continue; }
 			// a wave of light runs out along the finished frame, then the lines calm down as the scales take over
 			double wave = down ? .55 * Math.pow(.5 + .5 * Math.sin((a.s * .8 + t * 26)), 6) : Math.exp(-Math.pow((a.s - (t - NanoRig.FRAME_END + .12) * 110) / 4, 2)) * .9, calm = down ? 1 : 1 - .45 * NanoRig.sm((t - 1.75) / .6);
-			double e = (.62 + wave) * calm + 1.1 * hot, ww = a.w * .5 * (1 + .45 * hot) * (a.w < .25 ? 1 : 1.0);
-			float er = (float) (1.05 * e), eg = (float) (.022 * e + .75 * hot + .10 * wave), eb = (float) (.020 * e + .55 * hot + .07 * wave);
+			double ww = strandWidth(a.w) * .5 * (down ? 1 : .5 + .5 * NanoRig.sm(age / .10)), e = .16 * hot;
+			float er = (float) (1.0 * e), eg = (float) (.20 * e), eb = (float) (.16 * e); float sg = (float) (GREY0 + (GREY1 - GREY0) * NanoRig.hash((int) Math.floor(a.s / .5), a.path, 3, 1)); metal = .16f; shine = 16;
 			if (strut) { // the neck: a thin strut from the collar to the chin (and to the nape), the head stands further out than the chest
 				double[] P0 = wp(NanoRig.PARTS[b.part], b.f, b.u, b.v, hi), P1 = wp(p, a.f, a.u, a.v, stand + LINE_TOP), Q0 = { P0[0], P0[1] + .26, P0[2] }, Q1 = new double[] { P1[0], P1[1] + .26, P1[2] }; for (int i = 0; i < 3; i++) { P1[i] = P0[i] + (P1[i] - P0[i]) * part; Q1[i] = Q0[i] + (Q1[i] - Q0[i]) * part; }
 				double[][] c4 = new double[8][]; for (int i = 0; i < 8; i++) { double[] q = i < 2 ? P0 : i < 4 ? P1 : i < 6 ? Q0 : Q1; c4[i] = new double[] { q[0] + (i % 2 == 0 ? -ww : ww), q[1], q[2] }; }
-				quad(c4[0], c4[1], c4[3], c4[2], .04f, .03f, .03f, er, eg, eb); quad(c4[4], c4[5], c4[7], c4[6], .04f, .03f, .03f, er * .28f, eg * .28f, eb * .28f); quad(c4[0], c4[4], c4[6], c4[2], .04f, .04f, .05f, er * .28f, eg * .28f, eb * .28f); quad(c4[1], c4[5], c4[7], c4[3], .04f, .04f, .05f, er * .28f, eg * .28f, eb * .28f); quad(c4[2], c4[3], c4[7], c4[6], .04f, .03f, .03f, er, eg, eb); continue; }
+				float sr = sg * .96f, sb = sg * 1.10f; quad(c4[0], c4[1], c4[3], c4[2], sr, sg, sb, er, eg, eb); quad(c4[4], c4[5], c4[7], c4[6], sr, sg, sb, 0, 0, 0); quad(c4[0], c4[4], c4[6], c4[2], sr, sg, sb, 0, 0, 0); quad(c4[1], c4[5], c4[7], c4[3], sr, sg, sb, 0, 0, 0); quad(c4[2], c4[3], c4[7], c4[6], sr, sg, sb, er, eg, eb); continue; }
 			double au = b.u + (a.u - b.u) * part, av = b.v + (a.v - b.v) * part; int f = a.f; double bu = b.u, bv = b.v; if (b.f != a.f) { f = b.f; } // the corner step sits on both faces
-			double du = au - bu, dv = av - bv, l = Math.hypot(du, dv);
-			if (b.f != a.f) continue; if (l < 1e-6) continue; du /= l; dv /= l; double ox = -dv * ww, oy = du * ww, ex = du * ww * .6, ey = dv * ww * .6; bu -= ex; bv -= ey; au += ex; av += ey;
-			double nar = .62; double[] A = wp(p, f, bu + ox, bv + oy, lo), B = wp(p, f, au + ox, av + oy, lo), C = wp(p, f, au - ox, av - oy, lo), D = wp(p, f, bu - ox, bv - oy, lo), A2 = wp(p, f, bu + ox * nar, bv + oy * nar, hi), B2 = wp(p, f, au + ox * nar, av + oy * nar, hi), C2 = wp(p, f, au - ox * nar, av - oy * nar, hi), D2 = wp(p, f, bu - ox * nar, bv - oy * nar, hi);
-			quad(A2, B2, C2, D2, .04f, .03f, .03f, er, eg, eb); float k = .28f; // bright core, dark metal flanks
-			quad(A, B, B2, A2, .045f, .045f, .058f, er * k, eg * k, eb * k); quad(C, D, D2, C2, .045f, .045f, .058f, er * k, eg * k, eb * k); quad(B, C, C2, B2, .1f, .1f, .12f, er, eg, eb);
+			double du = au - bu, dv = av - bv, l = Math.hypot(du, dv); if (b.f != a.f || l < 1e-6) continue; du /= l; dv /= l;
+			// a braid of two rows of small overlapping scales, each row half a scale on from the other: a ridge in the middle, falling off to the sides
+			double ph = .5, len = a.s - b.s;
+			for (int side = -1; side <= 1; side += 2) {
+				double off = side > 0 ? ph / 2 : 0, m = (b.s + off) / ph, k0 = m - Math.floor(m + 1e-6), k1 = k0 + len * part / ph; int id = (int) Math.floor(m + 1e-6);
+				float n = (float) NanoRig.hash(id, a.path, side + 2, 5), sc = (GREY0 + (GREY1 - GREY0) * n) * (float) (1 + .6 * hot); double r0 = .10 * Math.max(0, k0), r1 = .10 * Math.min(1, k1), ox = -dv * ww * side, oy = du * ww * side, h = Math.max(lo + .02, hi - .10);
+				double[] A = wp(p, f, bu, bv, h + r0), B = wp(p, f, au, av, h + r1), C = wp(p, f, au + ox * .78, av + oy * .78, h - .09 + r1), D = wp(p, f, bu + ox * .78, bv + oy * .78, h - .09 + r0), E = wp(p, f, au + ox, av + oy, lo), G = wp(p, f, bu + ox, bv + oy, lo);
+				float cr = sc * .95f, cb = sc * 1.12f; quad(A, B, C, D, cr, sc, cb, er, eg, eb); quad(D, C, E, G, cr * .55f, sc * .55f, cb * .55f, er * .3f, eg * .3f, eb * .3f);
+				if (k1 > .98 || part < 1 || hot > .05) { double[] B0 = wp(p, f, au, av, lo); quad(B, C, E, B0, cr * .45f, sc * .45f, cb * .45f, er, eg, eb); } // the lip over the next scale
+			}
 		}
 	}
+	/** Gunmetal grey, darkest and lightest scale (linear). */
+	static final float GREY0 = .038f, GREY1 = .105f;
+	static double strandWidth(double w) { return .16 + w * 1.35; }
 
 	void scales() {
 		for (NanoRig.Cell c : NanoRig.CELLS) {
@@ -161,8 +169,8 @@ public final class NanoFilm {
 			if (top >= 0) { double m = Math.max(.0, top - .06); hiA = Math.min(hiA, m); hiB = Math.min(hiB, m); }
 			// overlapping like fish scales: the edge away from the lines a little higher
 			hiB += top >= 0 ? 0 : .055; double[] hi = side == 0 ? new double[] { hiA, hiB, hiB, hiA } : side == 1 ? new double[] { hiB, hiA, hiA, hiB } : side == 2 ? new double[] { hiA, hiA, hiB, hiB } : side == 3 ? new double[] { hiB, hiB, hiA, hiA } : h4(hiA);
-			double hot = down ? NanoRig.cl(1 - k) : Math.exp(-Math.max(0, age) * 8.5); float s = (float) (.007 + .010 * c.n + .055 * hot * (.3 + c.n)); metal = (float) (.030 + .035 * c.n + .34 * hot); shine = 14;
-			float em = (float) (hot * hot * (.10 + .5 * c.n * c.n * c.n)); block(p, c.f, u0, v0, u1, v1, h4(0), hi, .05 * k, s * .92f, s, s * 1.22f, 1.0f * em, .05f * em, .035f * em);
+			double hot = down ? NanoRig.cl(1 - k) : Math.exp(-Math.max(0, age) * 8.5); float s = (float) (GREY0 * .75 + (GREY1 - GREY0) * .75 * c.n * c.n + .05 * hot * (.3 + c.n)); metal = (float) (.07 + .07 * c.n + .10 * hot); shine = 14;
+			block(p, c.f, u0, v0, u1, v1, h4(0), hi, .05 * k, s * .95f, s, s * 1.12f, 0, 0, 0);
 		}
 	}
 
@@ -197,7 +205,7 @@ public final class NanoFilm {
 			NanoRig.Part p = NanoRig.PARTS[c.part]; double tb = NanoRig.breakTime(c), q = .5 / NanoRig.SUB; int o = suitTex(p, c.f, c.u, c.v, true), b = suitTex(p, c.f, c.u, c.v, false); boolean ou = (o >>> 24) > 128; int x = ou ? o : b; double fin = ou ? p.outer() : .05;
 			float r = lin(x >> 16 & 255) * 1.35f + .004f, g = lin(x >> 8 & 255) * 1.35f + .004f, bl = lin(x & 255) * 1.35f + .006f; float[] e = light(p, c.f, (int) c.u, (int) c.v, ou); double on = e == null ? 0 : lights(c.part, c.f); if (e != null) { r *= .13f; g *= .08f; bl *= .08f; }
 			metal = .045f; shine = 22;
-			if (t < tb) { double pre = NanoRig.cl(1 - (tb - t) / .16); pre *= pre; float s = (float) pre; block(p, c.f, c.u - q, c.v - q, c.u + q, c.v + q, h4(0), h4(fin + .10 * pre), .05 * pre, r, g, bl, (e == null ? 0 : e[0] * (float) on) + s * .16f * (float) (c.n * 1.6), (e == null ? 0 : e[1] * (float) on) , (e == null ? 0 : e[2] * (float) on) ); continue; }
+			if (t < tb) { double pre = NanoRig.cl(1 - (tb - t) / .16); pre *= pre; float s = (float) pre; block(p, c.f, c.u - q, c.v - q, c.u + q, c.v + q, h4(0), h4(fin + .10 * pre), .05 * pre, r, g, bl, (e == null ? 0 : e[0] * (float) on) + s * .05f * (float) (c.n * 1.6), (e == null ? 0 : e[1] * (float) on) , (e == null ? 0 : e[2] * (float) on) ); continue; }
 			double run = NanoRig.run(c, t), total = c.s + c.d; if (run >= total - 1.2) continue; double lift = NanoRig.sm((t - tb) / .10), gone = run / total; NanoRig.Cell at = c; double left = run;
 			// first over the scales to the line, then down the line
 			double[] a = null, d = null; int part = c.part, f = c.f; double u = c.u, v = c.v;
@@ -205,7 +213,7 @@ public final class NanoFilm {
 			double off = (c.n - .5) * .5, hgt = p.outer() + .30 + .45 * NanoRig.hash(c.id, 3, 1, 9); boolean onLine = false; double dirU = 0, dirV = 1;
 			if (left > 0) { NanoRig.Step s = NanoRig.STEPS.get(at.step); double goal = s.s - left; onLine = true; NanoRig.Step n = s; int guard = 0; while (s.s > goal && s.next >= 0 && guard++ < 900) { n = s; s = NanoRig.STEPS.get(s.next); } double k = n == s ? 0 : NanoRig.cl((n.s - goal) / Math.max(1e-6, n.s - s.s)); NanoRig.Step w = s; if (n.f == s.f && n.part == s.part) { u = n.u + (s.u - n.u) * k; v = n.v + (s.v - n.v) * k; double l = Math.hypot(s.u - n.u, s.v - n.v); if (l > 1e-6) { dirU = (s.u - n.u) / l; dirV = (s.v - n.v) / l; } } else { u = s.u; v = s.v; } part = s.part; f = s.f; u += -dirV * off; v += dirU * off; }
 			NanoRig.Part P = NanoRig.PARTS[part]; double size = q * (1 - .15 * lift) * (onLine ? .80 : 1) * (1 - .35 * gone), base = P.outer() + (hgt - p.outer()) * lift * (onLine ? 1 : .8) , th = .16; if (f == NanoRig.D && part == NanoRig.HEAD) continue;
-			double hot = .25 + .5 * gone + .5 * Math.exp(-(t - tb) * 10); float ks = (float) lift; r = r * (1 - ks * .5f) + ks * .05f; g = g * (1 - ks * .5f) + ks * .05f; bl = bl * (1 - ks * .5f) + ks * .065f; metal = .16f; float em = (float) (hot * Math.pow(c.n, 4) * 1.1);
+			double hot = .25 + .5 * gone + .5 * Math.exp(-(t - tb) * 10); float ks = (float) lift; float gy = GREY0 + (GREY1 - GREY0) * (float) c.n; r = r * (1 - ks) + ks * gy * .95f; g = g * (1 - ks) + ks * gy; bl = bl * (1 - ks) + ks * gy * 1.12f; metal = .14f; float em = 0;
 			block(P, f, u - size, v - size, u + size, v + size, h4(Math.max(0, base - th)), h4(base + .08), .05, r, g, bl, em, em * .05f, em * .03f);
 		}
 	}
