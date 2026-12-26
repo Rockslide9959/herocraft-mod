@@ -51,7 +51,7 @@ public final class ShazamArmour {
 		boolean any = false;
 		for (int i = 0; i < SLOTS.length; i++) {
 			ItemStack worn = player.getItemBySlot(SLOTS[i]);
-			if (worn.isEmpty()) {
+			if (worn.isEmpty() || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			if (stash.get(i).isEmpty()) {
@@ -101,7 +101,7 @@ public final class ShazamArmour {
 		boolean took = false;
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack worn = player.getItemBySlot(slot);
-			if (!worn.isEmpty()) {
+			if (!worn.isEmpty() && !com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) {
 				player.setItemSlot(slot, ItemStack.EMPTY);
 				toInventory(player, worn);
 				took = true;

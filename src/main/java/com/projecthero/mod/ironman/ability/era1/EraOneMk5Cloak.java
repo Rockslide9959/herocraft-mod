@@ -36,7 +36,10 @@ import net.minecraft.world.entity.player.Player;
  *       cloak fails with a shimmer and can't come back for {@link #RECLOAK_COOLDOWN_TICKS}. Shift + hold C while cloaked
  *       decloaks ({@link #DECLOAK}, no picker).</li>
  * </ul>
- * The cloak also ends (quietly) when the Mk V comes off, is disabled or folds. All state is in synced, non-persistent player
+ * v0.18.11 (user: "for the mark 12 add the option to cloak just the armour please similar to the mark 5"): the Mk XII Wraith has the
+ * same cloak ({@link #SUITS}), next to its Full Cloak -- one of the two at a time. Its hold-H choice is Sentry Mode / Cloak.
+ *
+ * The cloak also ends (quietly) when the suit comes off, is disabled or folds. All state is in synced, non-persistent player
  * attachments (no static maps, nothing for {@code ServerStateReset}).
  */
 public final class EraOneMk5Cloak {
@@ -53,6 +56,8 @@ public final class EraOneMk5Cloak {
 	/** After the cloak fails to damage it can't be put back up for this long (a manual decloak has no wait). */
 	public static final int RECLOAK_COOLDOWN_TICKS = 10 * 20;
 
+	/** The suits that can cloak just their armour. */
+	public static final java.util.Set<String> SUITS = java.util.Set.of(EraOneMk5Moves.SUIT, EraThreeWraith.SUIT);
 	private static final DustParticleOptions SHIMMER = new DustParticleOptions(new org.joml.Vector3f(0.55f, 0.85f, 1.0f), 0.8f);
 	private static final DustParticleOptions SHIMMER_DARK = new DustParticleOptions(new org.joml.Vector3f(0.12f, 0.14f, 0.18f), 1.0f);
 	private static boolean initialized;
@@ -95,8 +100,30 @@ public final class EraOneMk5Cloak {
 		return EraOneMk5Moves.SUIT.equals(suitId);
 	}
 
+	/** Can this suit cloak just its armour? */
+	public static boolean has(String suitId) {
+		return suitId != null && SUITS.contains(suitId);
+	}
+
+	/**
+	 * v0.18.11 (user: "Yes, show it"): is Tony's own chest reactor to be seen? Not under an Iron Man chest plate -- but with only the armour
+	 * cloaked he looks like himself, reactor and all. Never on somebody invisible (Full Cloak, Active Camo). Either side.
+	 */
+	public static boolean ownReactorShows(Player p) {
+		return TonyStark.hasPower(p) && !p.isInvisible()
+				&& (!(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) || cloaked(p));
+	}
+
 	private static boolean wearing(ServerPlayer p) {
-		return EraOneMk5Moves.SUIT.equals(IronManArmor.wornSuitId(p)) && IronManArmor.hasChestplate(p, EraOneMk5Moves.SUIT);
+		String suit = IronManArmor.wornSuitId(p);
+		return has(suit) && IronManArmor.hasChestplate(p, suit);
+	}
+
+	/** The Mk XII's Full Cloak takes over: this one ends without a word. */
+	static void end(ServerPlayer p) {
+		if (cloaked(p)) {
+			setCloaked(p, false);
+		}
 	}
 
 	/**
@@ -108,8 +135,12 @@ public final class EraOneMk5Cloak {
 				|| EraOneAttache.unfolding(p)) {
 			return false;
 		}
+		String suit = IronManArmor.wornSuitId(p);
 		switch (choice) {
 			case SUITCASE -> {
+				if (!ownsShiftC(suit)) {
+					return false;
+				}
 				boolean was = cloaked(p);
 				if (was) {
 					setCloaked(p, false);
@@ -124,12 +155,13 @@ public final class EraOneMk5Cloak {
 				if (cloaked(p)) {
 					return false;
 				}
-				if (!TonyStark.abilityReady(p, EraOneMk5Moves.SUIT, CLOAK_ID)) {
+				if (!TonyStark.abilityReady(p, suit, CLOAK_ID)) {
 					p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk5.cloak_recharging",
-							String.format(java.util.Locale.ROOT, "%.1f", TonyStark.abilityCooldownRemaining(p, EraOneMk5Moves.SUIT, CLOAK_ID) / 20.0f))
+							String.format(java.util.Locale.ROOT, "%.1f", TonyStark.abilityCooldownRemaining(p, suit, CLOAK_ID) / 20.0f))
 							.withStyle(ChatFormatting.GRAY), true);
 					return false;
 				}
+				EraThreeWraith.endCloak(p);
 				setCloaked(p, true);
 				shimmer(p, true);
 				p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk5.cloak_on", (int) BREAK_DAMAGE)
@@ -165,7 +197,7 @@ public final class EraOneMk5Cloak {
 		if (total >= BREAK_DAMAGE - 1.0e-4f) {
 			setCloaked(p, false);
 			shimmer(p, false);
-			TonyStark.triggerCooldown(p, EraOneMk5Moves.SUIT, CLOAK_ID, RECLOAK_COOLDOWN_TICKS);
+			TonyStark.triggerCooldown(p, has(IronManArmor.wornSuitId(p)) ? IronManArmor.wornSuitId(p) : EraOneMk5Moves.SUIT, CLOAK_ID, RECLOAK_COOLDOWN_TICKS);
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk5.cloak_broken", RECLOAK_COOLDOWN_TICKS / 20)
 					.withStyle(ChatFormatting.RED), true);
 			return;
@@ -196,12 +228,12 @@ public final class EraOneMk5Cloak {
 		}
 	}
 
-	/** The cloak only lasts while the full-power Mk V is worn. */
+	/** The cloak only lasts while the working suit is worn. */
 	static void tickPlayer(ServerPlayer p) {
 		if (!cloaked(p)) {
 			return;
 		}
-		if (!p.isAlive() || !wearing(p) || com.projecthero.mod.ironman.IronManIntegrity.disabled(p, EraOneMk5Moves.SUIT)
+		if (!p.isAlive() || !wearing(p) || com.projecthero.mod.ironman.IronManIntegrity.disabled(p, IronManArmor.wornSuitId(p))
 				|| EraOneAttache.foldAnimating(p)) {
 			setCloaked(p, false);
 		}

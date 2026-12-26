@@ -192,6 +192,11 @@ public enum PetBody {
 		return beside;
 	}
 
+	/** The same for one getting on or off by itself: close up. */
+	public double climbSide() {
+		return width + (onBack ? 0.65 : 0.5);
+	}
+
 	/** The top of its back over its feet, and half the width of its body. */
 	public double back() {
 		return back;

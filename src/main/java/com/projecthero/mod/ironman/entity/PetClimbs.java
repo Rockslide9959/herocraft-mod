@@ -13,13 +13,13 @@ public final class PetClimbs {
 		return b == null || !ready(b) ? null : points(b).scaled(PetBody.size(pet));
 	}
 
-	/** Switched on here once its layer draws it ({@code DogClimbClient.onPet}) and it has been looked at. */
+	/** Can be switched off here for one that looks wrong. */
 	public static boolean ready(PetBody b) {
-		return b == PetBody.WOLF;
+		return true;
 	}
 
 	private static PetClimb.Points points(PetBody b) {
 		return b == PetBody.WOLF ? PetClimb.Points.DOG
-				: new PetClimb.Points((float) b.beside(), (float) b.back(), (float) b.shoulderFwd(), (float) b.handSide(), (float) b.handFwd(), b.onBack());
+				: new PetClimb.Points((float) b.climbSide(), (float) b.back(), (float) b.shoulderFwd(), (float) b.handSide(), (float) b.handFwd(), b.onBack());
 	}
 }
