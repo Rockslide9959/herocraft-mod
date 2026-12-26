@@ -92,6 +92,9 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		if (mask == null) {
 			return;
 		}
+		if ("mark_12".equals(item.armorSetId())) {
+			mask = com.projecthero.mod.client.ironman.nano.NanoView.lights(wearer, mask); // v0.18.11: only where the nanotech suit has come
+		}
 		// v0.14.21 self-assembly: per bone, not per piece -- IronManAssemblyClient keeps a bone dark (skips it in this
 		// pass) until it has snapped home, and the eyes off while the faceplate is raised. The arc reactor (chest done)
 		// and the eyes (faceplate snapped / sealed) flash: extra additive passes.

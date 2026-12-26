@@ -56,15 +56,9 @@ final class NanoSounds {
 		up(4.42, IronManSuitUpSounds.REACTOR_ON, .5, 1);
 		up(4.72, IronManSuitUpSounds.NANO_FORM, .32, .6);
 		up(4.76, IronManSuitUpSounds.NANO_OFF_B, .3, .8);
-		double[] seats = NanoRig.PLATES.stream().mapToDouble(p -> p.t() + p.grow() + p.settle() * .5).sorted().toArray();
-		double last = -1;
-		int n = 0;
-		for (double at : seats) {
-			if (at - last > .055) {
-				up(at, IronManSuitUpSounds.NANO_PLATE, n % 4 == 0 ? .42 : .30, new double[] { 1, 1.12, .9, 1.05 }[n % 4]);
-				n++;
-				last = at;
-			}
+		double[] seats = { 2.74, 2.82, 2.90, 2.96, 3.02, 3.10, 3.16, 3.23, 3.29, 3.36, 3.41, 3.48, 3.55, 3.62, 3.68, 3.73, 3.79, 3.84, 3.90, 3.96, 4.02, 4.08, 4.26 };
+		for (int n = 0; n < seats.length; n++) { // the suit's pixels seating, all the way up
+			up(seats[n], IronManSuitUpSounds.NANO_PLATE, n % 4 == 0 ? .42 : .30, new double[] { 1, 1.12, .9, 1.05 }[n % 4]);
 		}
 		down(.06, IronManSuitUpSounds.REACTOR_OFF, .22, 1);
 		down(.16, IronManSuitUpSounds.NANO_OFF_A, .95, 1);
