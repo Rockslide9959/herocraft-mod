@@ -45,7 +45,7 @@ Falling: whoever is in the air when the powers go floats down, with no fall dama
 - **Allowed in** the Overworld, Nether, End, Moon, Mars, the icy moon and Viltrum. **Refused in** worlds made for one story or fight: open space, the Trials,
   Galactus' orbit, Doom's throne, the Hulk's mind, the Ancestral Plane, Asta's heart, the Celestial council, the Rock of Eternity, the Speed Force.
 
-**Cuffs** (`cuffs`): 2 s hold; target at or under 30% health, knocked down, webbed up, heavily slowed (Slowness IV+), powerless or dampened; not squadmates while friendly
+**Cuffs** (`cuffs`): 2 s hold; target at or under 30% health (it may heal up to 20% more during the hold), knocked down, webbed up, heavily slowed (Slowness IV+), powerless or dampened; not squadmates while friendly
 fire is off. Last 3 min of world time (also while offline). A friend frees in 3 s, the key at once, whoever put them on by sneaking and holding. 90 taps of Jump, five a second
 at most: about 20 s. 10 s before the same player can be cuffed again. Death and freeing give the cuffs back; breaking out or running out breaks them.
 Lead: pulls beyond 4 blocks, lets go at 14, on a dimension change, or when the leader is cuffed or down.
@@ -79,7 +79,7 @@ running field) the clock stands still and breaking out takes five times as long.
 |---|---|---|
 | Thor, Stormbreaker, worthy borrowers | | storm passives (`ThorStorm`), hammer and axe right-click |
 | Iron Man, Falcon, Power Armour | none, weakened | section 3 |
-| Punisher | none | guns unchanged |
+| Punisher | none | guns unchanged; his +6 bare-handed damage is off |
 | Spider-Man, Spider Adhesion | | wall climbing, webs, stealth |
 | Max Steel | Turbo modes | revive |
 | Green Lantern | suit and constructs | ring's right-click |

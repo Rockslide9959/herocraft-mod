@@ -169,8 +169,10 @@ public final class DampenerClient {
 		if (cuffed) {
 			float want = p.getAttachedOrElse(Cuffs.STRUGGLE, 0) / 100f;
 			shown += (want - shown) * 0.25f;
-			int top = g.guiHeight() / 2 + 26;
-			for (FormattedCharSequence line : font.split(Component.translatable("projecthero.cuffs.struggle", mc.options.keyJump.getTranslatedKeyMessage()), SIGN_W)) {
+			var lines = font.split(Component.translatable("projecthero.cuffs.struggle", mc.options.keyJump.getTranslatedKeyMessage()), SIGN_W);
+			// under the crosshair, but never into the sign (small windows, large GUI scales)
+			int top = Math.min(g.guiHeight() / 2 + 26, y - 14 - lines.size() * (font.lineHeight + 1));
+			for (FormattedCharSequence line : lines) {
 				g.drawString(font, line, cx - font.width(line) / 2, top, 0xFFFFFFFF, true);
 				top += font.lineHeight + 1;
 			}

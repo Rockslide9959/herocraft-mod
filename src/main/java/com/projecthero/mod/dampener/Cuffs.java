@@ -94,6 +94,8 @@ public final class Cuffs {
 
 	/** A right-click held on somebody sends a packet every four ticks. */
 	private static final int HOLD_GAP = 7;
+	/** The share of health somebody may win back while being cuffed (eating well heals about this much in two seconds). */
+	private static final double HEALING_SPARE = 0.2;
 	private static final int TAP_GAP = 4, FRESH_TICKS = 200;
 	private static final double LEASH = 4.0, LEASH_SNAPS = 14.0;
 	private static final int CELL_BLOCKS = 150;
@@ -188,8 +190,12 @@ public final class Cuffs {
 
 	/** Beaten, stunned, webbed up or already without powers. */
 	public static boolean weak(LivingEntity e) {
+		return weak(e, 0);
+	}
+
+	private static boolean weak(LivingEntity e, double spare) {
 		MobEffectInstance slow = e.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-		return e.getHealth() <= e.getMaxHealth() * DampenerConfig.cuffs().healthShare || SquadKnockdown.isKnocked(e) || SpiderWrap.isWrapped(e)
+		return e.getHealth() <= e.getMaxHealth() * (DampenerConfig.cuffs().healthShare + spare) || SquadKnockdown.isKnocked(e) || SpiderWrap.isWrapped(e)
 				|| PowerSuppression.isSuppressed(e) || DampenerFields.covers(e) || slow != null && slow.getAmplifier() >= 3;
 	}
 
@@ -200,6 +206,15 @@ public final class Cuffs {
 
 	/** Why {@code by} can't cuff {@code target} now (a message key), or null. */
 	public static String refusal(ServerPlayer by, LivingEntity target) {
+		return refusal(by, target, 0);
+	}
+
+	/** Once the cuffing has begun: a full stomach's healing doesn't save anybody, a real heal does. */
+	static String refusalWhileCuffing(ServerPlayer by, LivingEntity target) {
+		return refusal(by, target, HEALING_SPARE);
+	}
+
+	private static String refusal(ServerPlayer by, LivingEntity target, double spare) {
 		if (!fits(target) || !target.isAlive() || target == by || PowersOff.cuffed(by)) {
 			return "projecthero.cuffs.cant";
 		}
@@ -217,7 +232,7 @@ public final class Cuffs {
 				return "projecthero.cuffs.fresh";
 			}
 		}
-		return weak(target) ? null : "projecthero.cuffs.too_strong";
+		return weak(target, spare) ? null : "projecthero.cuffs.too_strong";
 	}
 
 	// ---------------------------------------------------------------- on and off
@@ -244,6 +259,9 @@ public final class Cuffs {
 			p.setAttached(STRUGGLE, 0);
 			p.displayClientMessage(Component.translatable("projecthero.cuffs.you_are_cuffed", by.getDisplayName()).withStyle(ChatFormatting.RED), false);
 		}
+		Hold h = HOLDS.computeIfAbsent(by.getUUID(), k -> new Hold()); // the button is still down: that isn't a click on the lead
+		h.target = target.getId();
+		h.start = h.last = by.server.getTickCount();
 		by.displayClientMessage(Component.translatable("projecthero.cuffs.cuffed", target.getDisplayName()).withStyle(ChatFormatting.GREEN), true);
 	}
 

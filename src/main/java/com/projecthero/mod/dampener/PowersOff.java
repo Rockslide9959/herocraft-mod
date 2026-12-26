@@ -102,6 +102,11 @@ public final class PowersOff {
 		return (why(e) & CUFFED) != 0;
 	}
 
+	/** Is it a dampener or cuffs holding {@code e}'s powers (a mob's too), and not an Eraser's stare? */
+	public static boolean heldOff(Entity e) {
+		return off(e) || Cuffs.worn(e) != null || !e.level().isClientSide() && DampenerFields.covers(e);
+	}
+
 	/** Nobody flies with their powers off, on wings, jets or repulsors either. */
 	public static boolean grounded(Player p) {
 		return off(p);
@@ -157,7 +162,7 @@ public final class PowersOff {
 		PowerSuppression.suppress(p, 5);
 		// the hidden effects a power keeps on its player
 		for (MobEffectInstance e : new ArrayList<>(p.getActiveEffects())) {
-			if (e.getEffect().value().isBeneficial() && !e.isVisible() && !e.isAmbient() && !DampenedTech.suited(p)) {
+			if (e.getEffect().value().isBeneficial() && !e.isVisible() && !DampenedTech.suited(p)) {
 				if (e.isInfiniteDuration()) {
 					held.effects.add(new MobEffectInstance(e));
 				}

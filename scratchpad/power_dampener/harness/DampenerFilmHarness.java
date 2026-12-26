@@ -326,7 +326,7 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 		t = clip(t, "6_broken_from_outside", 130, 60, () -> {
 			cam(b(3.4, 2.4, 3.2), b(0, 0.9, -1), false);
 			server(p -> {
-				machine(p, 0, -1, true, true).hit(70, null);
+				machine(p, 0, -1, true, false).hit(18, null);
 				put(p, 6, 0, 8, 150f, 0f);
 			});
 		}, s -> {
@@ -346,13 +346,13 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 			server(p -> {
 				put(p, 0, 0, 0, 180f, 8f);
 				p.getInventory().setItem(0, new ItemStack(Dampeners.CUFFS));
-				friend(p, 0, -2.2, 0f).setHealth(4f);
+				friend(p, 0, -2.2, 0f).setHealth(5f);
 				otherWalks = true;
 			});
 		}, s -> {
 			at(s + 12, () -> mc.options.keyUse.setDown(true));
 			at(s + 14, () -> KeyMapping.click(key(mc.options.keyUse)));
-			at(s + 62, () -> mc.options.keyUse.setDown(false));
+			at(s + 66, () -> mc.options.keyUse.setDown(false));
 			at(s + 85, () -> KeyMapping.click(key(mc.options.keyUse)));
 			on(s + 95, p -> System.out.println("[HARNESS] cuffed " + (Cuffs.worn(other) != null) + " led " + (Cuffs.leader(other) == p)));
 			at(s + 100, () -> cam(new Vec3(5.5, 2.8, 3), new Vec3(0, 1, 1.4), true));

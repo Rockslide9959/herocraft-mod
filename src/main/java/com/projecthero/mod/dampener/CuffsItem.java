@@ -56,7 +56,7 @@ public class CuffsItem extends Item {
 			return;
 		}
 		LivingEntity e = target(by);
-		String no = e == null ? "projecthero.cuffs.cant" : Cuffs.refusal(by, e);
+		String no = e == null ? "projecthero.cuffs.cant" : Cuffs.refusalWhileCuffing(by, e);
 		boolean away = e == null || by.distanceTo(e) > REACH + e.getBbWidth() * 0.5
 				|| by.getLookAngle().dot(e.getBoundingBox().getCenter().subtract(by.getEyePosition()).normalize()) < 0.6;
 		if (no != null || away) {
@@ -81,7 +81,7 @@ public class CuffsItem extends Item {
 		if (user instanceof ServerPlayer by) {
 			LivingEntity e = target(by);
 			AIMS.remove(by.getUUID());
-			if (e != null && Cuffs.refusal(by, e) == null) {
+			if (e != null && Cuffs.refusalWhileCuffing(by, e) == null) {
 				Cuffs.put(by, e);
 				stack.consume(1, by);
 			}

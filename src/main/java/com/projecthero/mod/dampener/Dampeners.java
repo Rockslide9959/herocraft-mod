@@ -119,7 +119,10 @@ public final class Dampeners {
 
 	/** A place no dampener works in. */
 	public static boolean closed(Level level) {
-		var d = level.dimension().location();
+		return closed(level.dimension().location());
+	}
+
+	public static boolean closed(net.minecraft.resources.ResourceLocation d) {
 		return ProjectHeroMod.MOD_ID.equals(d.getNamespace()) && CLOSED.contains(d.getPath());
 	}
 
