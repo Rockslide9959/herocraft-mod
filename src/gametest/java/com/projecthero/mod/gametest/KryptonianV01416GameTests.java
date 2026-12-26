@@ -89,7 +89,7 @@ public class KryptonianV01416GameTests implements FabricGameTest {
 		spends(helper, p, () -> KryptonianAbilities.thunderclap(p), 5f, "Shift+R Thunderclap");
 		spends(helper, p, () -> KryptonianAbilities.groundSlam(p), 10f, "Shift+G Ground Pound");
 		spends(helper, p, () -> KryptonianAbilities.superDash(p), KryptonianConfig.DASH_COST, "X Super Dash");
-		spends(helper, p, () -> KryptonianAbilities.skyLaunch(p), KryptonianConfig.LAUNCH_COST, "Shift+X Sky Launch");
+		spends(helper, p, () -> com.projecthero.mod.kryptonian.SonicUppercut.start(p), KryptonianConfig.SONIC_COST, "Shift+X Sonic Uppercut");
 		spends(helper, p, () -> KryptonianAbilities.barrage(p), 5f, "C Barrage");
 		spends(helper, p, () -> KryptonianAbilities.meteorStrike(p), 10f, "Shift+C Meteor Strike");
 		spends(helper, p, () -> KryptonianAbilities.solarFlare(p), 100f, "Shift+Z Solar Flare (all of it)");

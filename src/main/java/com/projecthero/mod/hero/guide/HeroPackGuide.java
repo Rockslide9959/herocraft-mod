@@ -2431,7 +2431,7 @@ public final class HeroPackGuide {
 			for (String[] row : new String[][] { { "R", "punch" }, { "Hold R", "charged_punch" }, { "Shift+R", "thunderclap" }, { "G", "heat_vision" },
 					{ "R (Heat Vision)", "heat_sweep" }, { "Shift+G", "ground_slam" }, { "Z", "gust" }, { "Hold Z", "freeze_breath" },
 					{ "Shift+Z", "solar_flare" }, { "X", "super_dash" },
-					{ "Shift+X", "sky_launch" }, { "Hold Shift+X", "moonshot" }, { "C", "barrage" }, { "Shift+C", "meteor_strike" }, { "V", "xray_vision" }, { "Hold V", "super_speed" },
+					{ "Shift+X", "sonic_uppercut" }, { "C", "barrage" }, { "Shift+C", "meteor_strike" }, { "V", "xray_vision" },
 					{ "Shift+V", "super_grab" }, { "Shift+V (ground)", "ground_chunk" }, { "R (flying)", "flying_punch" }, { "C (flying)", "air_passes" }, { "R (holding)", "pummel" },
 					{ "G (holding)", "face_blast" }, { "X (holding)", "carry_slam" } }) { // v0.18.11: the revamp's moves
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)

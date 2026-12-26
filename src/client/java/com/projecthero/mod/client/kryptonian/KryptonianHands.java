@@ -47,7 +47,7 @@ public final class KryptonianHands {
 						KryptonianState.ANIM_FLY_PUNCH, KryptonianState.ANIM_PUMMEL -> main;
 				case KryptonianState.ANIM_CROSS -> !main;
 				case KryptonianState.ANIM_SWEEP -> false; // (Heat Vision keeps his hands out of the beams)
-				case KryptonianState.ANIM_MOONSHOT -> main;
+				case KryptonianState.ANIM_SONIC_UPPERCUT -> main;
 				default -> true;
 			};
 			if (uses) {
@@ -55,7 +55,6 @@ public final class KryptonianHands {
 			}
 		}
 		w = Math.max(w, KryptonianPose.carryHands(p, partial) * (main && s.grabEnds > 0L ? 0f : 1f));
-		w = Math.max(w, KryptonianPose.moonHands(p, partial));
 		return Math.max(w, KryptonianPose.chargeHands(p, partial));
 	}
 
@@ -139,21 +138,17 @@ public final class KryptonianHands {
 				at(pose, sg, Mth.lerp(t, -0.06f, -0.18f) * w, Mth.lerp(t, 0.27f, 0.1f) * w, Mth.lerp(t, -0.05f, -0.5f) * w, Mth.lerp(t, -6f, -62f) * w, 11f * w, drop);
 				return 0f;
 			}
-			case KryptonianState.ANIM_MOONSHOT -> {
+			case KryptonianState.ANIM_SONIC_UPPERCUT -> {
 				if (main) {
-					at(pose, sg, -0.24f * w, 0.27f * w, -0.05f * w, -4f * w, 8f * w, drop); // the fist, straight up through the view
+					// whipped up from the hip and held out ahead, shaking in the wind
+					float t = Mth.clamp(age / 4f, 0f, 1f), up = 1f - (1f - t) * (1f - t);
+					float shake = Mth.sin((p.tickCount + partial) * 2.9f) * 0.012f * up;
+					at(pose, sg, Mth.lerp(up, 0.05f, -0.3f) * w, (Mth.lerp(up, -0.5f, 0.34f) + shake) * w, -0.32f * w, Mth.lerp(up, 20f, -26f) * w, 12f * w, drop);
 					return 0f;
 				}
 			}
 			default -> {
 			}
-		}
-		float moon = KryptonianPose.moonHands(p, partial);
-		if (moon > 0.001f) {
-			float power = s.chargeStart == 0L ? 1f : Mth.clamp((p.level().getGameTime() - s.chargeStart + partial) / KryptonianConfig.MOON_CHARGE_TICKS, 0f, 1f);
-			float shake = Mth.sin((p.tickCount + partial) * 2.6f) * 0.018f * power;
-			at(pose, sg, 0.02f * moon, (0.1f - 0.1f * power + shake) * moon, 0.12f * power * moon, -10f * moon, 6f * moon, drop);
-			return 0f;
 		}
 		float charge = KryptonianPose.chargeHands(p, partial);
 		if (charge > 0.001f) {

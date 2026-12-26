@@ -60,7 +60,7 @@ always the plain gold (green near kryptonite).
 | Z | Freeze Breath (hold) | 12-block 60-deg cone, 5 dmg every 5 ticks, frozen + Slowness IV 6 s; source water -> frosted ice, fire out; max 6 s; `breathing` flag drives the pose | 1/s | 4 s after release |
 | Shift+Z | SOLAR FLARE | needs a FULL 100, spends all of it at the start; 40-tick charge; 120 in 12 blocks (falloff to 60%), knockback 3.5, lift 1.0, 8 s fire; 4-block crater (80 max); then **powerless 30 s** (`depoweredUntil`: `empowered()` false = no moves / flight / Regeneration / damage reduction / passives / solar) with Slowness IV, Weakness IV and Blindness for the first 6 s; X-Ray switched off | 100 | 90 s |
 | X | Super Dash | 28 blocks at 2 b/t along the look (flat-ish on foot), 20 dmg + 2.5 knockback to everything within 1.8; resumes flight if flying; 24-tick cap. Nothing in flight (v0.18.2) | 3 | 3 s |
-| Shift+X | Sky Launch | 8 dmg / lift 0.8 in 4 blocks at the base, launched ~40 blocks, auto-flight at the apex (if he has solar) | 3 | 6 s |
+| Shift+X | Sonic Uppercut (`SonicUppercut`, v0.18.11; was Sky Launch) | shoots 24 blocks along his look at 2.2 b/t (on foot never downward), scoops up everyone within 1.1 (max 8, carried in front of the fist), at the end 26 to each once + launched 1.7 b/t, shockwave 10 in 4.5 blocks for the rest; ends flying (if he has solar). Bosses / wider than 4.5: the 26 in passing, not carried | 6 | 8 s |
 | C | Super-Speed Barrage | 8 hits, one every 3 ticks, into a 4.5-block 70-deg cone: 3 each (targets' motion damped, "pinned"), the 8th a 12-dmg haymaker, knockback 2.8 + 0.5 up | 5 | 6 s |
 | Shift+C | Meteor Strike | grounded: launched 12 blocks up, dive at the apex (or after 30 ticks); airborne/flying: dive at once. Dive target = looked-at block below him (48 range), else the ground 16 blocks ahead; 3 b/t; impact on ground / wall / water / within 1.2 / after 60 ticks: 28 in 6 blocks (falloff), knockback 2.2, lift 1.1, 4 s fire, 2.5-block crater (24 max) | 10 | 12 s |
 | V | X-Ray Vision (toggle) | `KryptonianState.xray`; living things within 48 outlined via `mixin/KryptonianXRayGlowMixin` on `Minecraft#shouldEntityAppearGlowing` (owner's client only) + topped-up ambient Night Vision; off on kryptonite / Solar Flare / revoke / respawn | free | none |
@@ -81,7 +81,6 @@ The user: "revamp superman a bit to make him have more moves basically and also 
 |---|---|---|---|---|
 | R in flight | Flying Punch | lunge 16 blocks at 2.6 b/t, 30 and a launch of 3.0, 8 in 3 blocks round it; flight carries on | 5 | 4 s |
 | C in flight | Fast Passes | up to 5 passes at 2.6 b/t through enemies within 24 blocks (the one he looks at first): 9 each, 16 for the last | 10 (nothing without a target) | 10 s |
-| V (hold 8 ticks) | Super Speed | `SuperSpeedTimeSlow` for 5 s: the shared slow, one per dimension, other players slowed too | 25 | 45 s after it ends |
 | R holding | Pummel | 5 every 6 ticks while held, at most 8 a hold | 0.5 each | none |
 | G holding | Point-Blank Heat Vision | 5 every 4 ticks for 20 ticks, 4 s fire | 4 | 8 s |
 | X holding | Sky Slam | 14 blocks up, 34 to it and up to 14 in 5 blocks, small crater (terrain damage on) | 8 | 12 s |
@@ -90,11 +89,10 @@ The user: "revamp superman a bit to make him have more moves basically and also 
 | Z (hold) | Freeze Breath, now freezing | as above, and every hit adds one shared `FrostStacks` layer (5 = frozen solid, never bosses); any punch shatters the ice: +16 (8 to a player), once per freeze | 1/s | 4 s |
 | R in Heat Vision | Heat Sweep | the beams swing 100 deg in 10 ticks, 14 blocks, 14 dmg + 5 s fire, each target once; the beam's own damage pauses meanwhile | 6 | 6 s |
 | Shift+V, nobody to grab | Heavy Throw | `KryptonianChunkEntity` (the Hulk's chunk look), held up to 60 s, thrown at 2.6 b/t: 26 in 4 blocks, knockback 1.6 | 8 | 8 s after it leaves his hands |
-| Shift+X (hold 8 ticks + 3 s) | Moonshot | Overworld to Moon, Moon back to where he left; arrives flying 60 blocks above the ground | 30 (home: free) | 60 s (home: none) |
 | passive | Sun power | above 75 Solar Energy: x1.15 on every move (before the boss cap) and on bare fists; nothing shows on his body (the gold glow was removed, user 2026-12-26) | | |
 | passive | High sun | flying at Y 200+ in the Overworld by day with open sky: 15 Solar Energy a second (rain ignored) | | |
 
-- **Tap or hold:** R, V, Z and Shift+X are decided when the key comes up (tap) or once it has been down long enough (hold), never both. While
+- **Tap or hold:** R and Z are decided when the key comes up (tap) or once it has been down long enough (hold), never both. V acts at once. While
   carrying, V always hurls.
 - **The hold:** peaceful until the first blow, then `GRAB_FIGHT_TICKS` (4 s) and it slips free. A held player breaks out with 6 taps of
   Sneak at any time (8 s before he can grab again). Let go on death, logout, dimension change, a teleport of either (his > 20 blocks in
@@ -103,9 +101,13 @@ The user: "revamp superman a bit to make him have more moves basically and also 
   hands (`KryptonianPose.tickCarried`), so it no longer trails behind at speed.
 - **The chunk** digs a pit only with terrain damage on, where he may build, outside every structure, guarded crater and running event;
   never containers, unbreakable or very hard blocks; no drops. It is never saved and falls apart when nobody holds it. C, Shift+R, Shift+G,
-  Shift+Z and Shift+C drop it first.
-- **Moonshot** respects `DimensionLocks` (space and the Moon), `SpaceMod.TRAVEL_OPEN`, running events and a boss that targets him within
-  64 blocks. Letting go during the charge costs nothing, and the way home ignores the cost and the cooldown so nobody is stranded. Whoever he carries is set down before take-off. Any other key is ignored on the climb.
+  Shift+Z, Shift+C and Shift+X drop it first.
+- **Sonic Uppercut** carries with collision (`SonicUppercut.slide`, server and clients), so nobody is pushed into a block; one that ends up more
+  than 3 blocks behind its place is behind a wall: it takes its blow there and is let go. Every creature takes one blow, and its fall is
+  harmless. The ids and direction are synced (`KryptonianState.scoop`, session only). Hitting a wall ends it early with the blow. Whoever or
+  whatever he holds is let go first.
+- **Removed 2026-12-26 (user):** Sky Launch, the Moonshot (hold Shift+X) and Super Speed (hold V). Their cooldowns are dropped from old saves
+  (`KryptonianState.RETIRED`). From the Moon he flies home himself: above the sky limit into space, then down to Earth.
 - **Bosses** take the damage (8% of max HP a hit at most) and are never launched, lifted or grabbed.
 
 ### Damage a second on one target (raw, before armour)
@@ -120,6 +122,7 @@ The user: "revamp superman a bit to make him have more moves basically and also 
 | All of it, sun-powered | -- | x1.15 (combo 19.4, charged 10.1) | |
 | R in flight | 10.7 | 30 every 4 s = 7.5 | |
 | C in flight | barrage 33 every 6 s = 5.5 | 52 every 10 s = 5.2 | |
+| Shift+X | 8 every 6 s = 1.3 | 26 every 8 s = 3.3 to everyone on the way | |
 | A whole hold (R, G, X) | 24 (the throw) | up to 99 in 4 s, then 12 s for the slam | Sentry's Sunfall 34 every 7 s, ultimate 150 |
 
 ## Flight
@@ -128,8 +131,8 @@ Double-tap jump in the air -> `KryptonianActionPayload.TOGGLE_FLIGHT`. Client mo
 `client/flight/DirectionalFlight`, numbers in `flight/DirectionalFlightModel#kryptonian`): W / S fly forward / backward
 along the look (20 / 65 / 100 b/s cruise / sprint / boost, see `FLIGHT_SPEEDS.md`), turning around at the old brake rate (0.35 of the gap/tick),
 A/D strafe (70%), Space/Sneak 0.6 b/t vertical, coast to a hover (0.08). Big outside pushes (> 0.6 b/t off the model, or
-any server velocity packet) are adopted. Dash / Slam / Launch stop flight while they
-run (the server launches him) and Dash / Launch restore it.
+any server velocity packet) are adopted. Dash and Slam stop flight while they
+run (the server launches him) and Dash restores it; the Sonic Uppercut always ends in flight.
 
 ## The Kryptonite Meteor
 
