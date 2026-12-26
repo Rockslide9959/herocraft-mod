@@ -24,6 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -196,9 +197,26 @@ public final class ShangChi {
 		return HeroTargets.canHarm(p, e) && !isBoss(e) && AbilityHelpers.isValidGrabTarget(e, p);
 	}
 
-	/** The share of a hit he takes: the Super Soldier's. The rings and his outfits change nothing here. */
+	/**
+	 * The share of a hit he takes, moves aside (user: "remove all damage resistances besides given him level 1 resistance and upon getting the
+	 * rings he gets 30% damage shrug instead of resistance level 1"): all of it before the rings are his ({@link #resistance} is what he has
+	 * then), {@link ShangTable#RINGS_TAKEN} from then on, wherever the rings are. His outfits change nothing here.
+	 */
 	public static float damageTaken(Player p) {
-		return hasPower(p) ? ShangTable.DAMAGE_TAKEN : 1f;
+		return hasRings(p) ? ShangTable.RINGS_TAKEN : 1f;
+	}
+
+	/** Resistance I until the rings are his, then never ours again: one or the other, never both. Every tick, and the moment that changes. */
+	private static void resistance(ServerPlayer p) {
+		if (hasPower(p) && !hasRings(p)) {
+			SuperSoldier.passiveResistance(p);
+			return;
+		}
+		MobEffectInstance cur = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
+		if (cur != null && cur.isAmbient() && !cur.isVisible() && cur.showIcon() && cur.getAmplifier() == SuperSoldierConfig.PASSIVE_RESISTANCE_AMPLIFIER
+				&& !cur.isInfiniteDuration() && cur.getDuration() <= SuperSoldierConfig.PASSIVE_RESISTANCE_TICKS) { // (a beacon's shows its swirl, a potion's isn't ambient)
+			p.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+		}
 	}
 
 	/** A punch's share: all ten rings on his arms hit in full, bare arms {@link ShangTable#EMPTY_ARMS}. Public for the tests. */
@@ -277,6 +295,7 @@ public final class ShangChi {
 			s.pileIn = "";
 			s.readyAt.clear();
 		});
+		resistance(p);
 		anim(p, ShangAnim.CALL);
 		sound(p, SoundEvents.BEACON_ACTIVATE, 0.5f, 0.7f);
 		sound(p, SoundEvents.CHAIN_PLACE, 1f, 0.8f);
@@ -347,7 +366,7 @@ public final class ShangChi {
 			PowerToggles.clearModifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
 			PowerToggles.clearModifier(p, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID);
 			com.projecthero.mod.combat.MeleeBonus.clear(p, FIST_ID);
-			SuperSoldier.clearPassiveResistance(p);
+			resistance(p);
 			SuperSoldier.clearPassive(p, MobEffects.REGENERATION, SuperSoldierConfig.PASSIVE_REGEN_AMPLIFIER);
 			SuperSoldier.clearPassive(p, MobEffects.MOVEMENT_SPEED, SuperSoldierConfig.PASSIVE_SPEED_AMPLIFIER);
 		}
@@ -445,8 +464,8 @@ public final class ShangChi {
 			}
 			return;
 		}
-		// the Super Soldier's passives, to the letter
-		SuperSoldier.passiveResistance(p);
+		resistance(p);
+		// the rest of the Super Soldier's passives, to the letter
 		SuperSoldier.passiveEffect(p, MobEffects.REGENERATION, SuperSoldierConfig.PASSIVE_REGEN_AMPLIFIER);
 		SuperSoldier.passiveEffect(p, MobEffects.MOVEMENT_SPEED, SuperSoldierConfig.PASSIVE_SPEED_AMPLIFIER);
 		ShangMoves.tick(p);

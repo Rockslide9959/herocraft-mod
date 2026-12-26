@@ -4,7 +4,8 @@ import com.projecthero.mod.supersoldier.SuperSoldierConfig;
 
 /**
  * v0.18.11 Shang-Chi: every number of the power. What he is made of is the Super Soldier's (user: "Shang chi on base should be as powerful
- * as a super soldier"), read from {@link SuperSoldierConfig} so the two never drift apart, and the rings add nothing to it. The moves: the
+ * as a super soldier"), read from {@link SuperSoldierConfig} so the two never drift apart; only how much of a hit he takes is his own
+ * ({@link #RINGS_TAKEN}). The moves: the
  * martial artist's ({@code BASE_*}) next to the Super Soldier's, the rings' in the A-tier bands (regular 15-24, area 11-18, strong 22-28,
  * ultimate up to 60); ring punches are the full number with all ten on his arms and {@link #EMPTY_ARMS} of it with none.
  */
@@ -13,7 +14,8 @@ public final class ShangTable {
 
 	// what he is made of, rings or not
 	public static final double HEALTH = SuperSoldierConfig.HEALTH_BONUS;
-	public static final float DAMAGE_TAKEN = SuperSoldierConfig.DAMAGE_TAKEN_FACTOR;
+	/** Once the rings are his he takes this share of a hit; before that a plain Resistance I ({@link ShangChi#damageTaken}). */
+	public static final float RINGS_TAKEN = 0.7f;
 	public static final float EMPTY_ARMS = 0.55f;
 
 	// ---- the martial artist's own moves (no rings): combo, chain punches, sweep, crescent kick, shoulder throw

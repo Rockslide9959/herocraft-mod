@@ -45,8 +45,14 @@ they make. The server only says what a ring is doing and since when; every clien
 
 1. The **martial artist** teaches the kung fu (`ShangChi.grant`): `ShangState.hasPower`, no rings. As strong as a Super Soldier; the numbers
    come straight from `SuperSoldierConfig`.
-2. The **temple master** gives the Ten Rings (`giveRings`): `ShangState.rings`. They add damage, reach and an active shield, **never** health,
-   armour, resistance or regeneration ("getting the rings shouldnt make him more tanky"). A test holds that.
+2. The **temple master** gives the Ten Rings (`giveRings`): `ShangState.rings`. They add damage, reach and an active shield, never health,
+   armour or regeneration.
+
+How much of a hit he takes (user, 2026-12-26: "remove all damage resistances besides given him level 1 resistance and upon getting the rings he
+gets 30% damage shrug instead of resistance level 1"): without the rings only an ambient Resistance I (20% less). From the moment they are his
+(`hasRings`, not `ringed`: put away, dropped or sealed counts too) 30% less (`ShangTable.RINGS_TAKEN`) and no Resistance of ours, never both; a
+potion's or a beacon's stays. The guard, the Ring Shield and the counter are moves and unchanged. `resistanceFirstThenThirtyPercentWithTheRings`
+holds the numbers.
 
 Saves from before this have no `rings` key and keep the rings. `ShangChi.ringed` = has them and they are not sealed (a trial).
 

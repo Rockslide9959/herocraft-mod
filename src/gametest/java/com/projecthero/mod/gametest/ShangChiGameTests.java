@@ -156,24 +156,85 @@ public class ShangChiGameTests implements FabricGameTest {
 		return was - p.getHealth();
 	}
 
-	/** As strong as a Super Soldier; the rings make him no tougher, and neither does the outfit beyond its armour. */
+	private static net.minecraft.world.effect.MobEffectInstance resist(ServerPlayer p) {
+		return p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+	}
+
+	/** One tick of him, then: {@code taken} of a hit of 10, and our Resistance I or none. */
+	private static void takes(GameTestHelper helper, ServerPlayer p, float taken, boolean resistance, String when) {
+		ShangChi.tick(p);
+		float got = hurtBy(p, 10);
+		helper.assertTrue(Math.abs(got - taken) < 0.01f, when + ": " + taken + " of 10, took " + got);
+		helper.assertTrue((resist(p) != null) == resistance && (resist(p) == null || resist(p).getAmplifier() == 0), when + ": " + resist(p));
+	}
+
+	/** User: Resistance I and nothing else without the rings; 30% less instead of it from the moment they are his. Never both. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void asToughAsASuperSoldierWithOrWithoutTheRings(GameTestHelper helper) {
+	public void resistanceFirstThenThirtyPercentWithTheRings(GameTestHelper helper) {
+		var effect = net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE;
+		ServerPlayer p = pupil(helper, 4.5, 4.5);
+		takes(helper, p, 8f, true, "no rings");
+		dress(p);
+		helper.assertTrue(ShangChi.damageTaken(p) == 1f, "the outfit takes nothing off");
+		takes(helper, p, 8f, true, "no rings, in the robe");
+		ShangChi.giveRings(p);
+		helper.assertTrue(resist(p) == null, "ours is off the moment he has them: " + resist(p));
+		takes(helper, p, 7f, false, "with the rings");
+		ShangChi.toggle(p);
+		helper.assertTrue(!ShangChi.ringed(p) && ShangChi.hasRings(p), "off with H, still his");
+		takes(helper, p, 7f, false, "rings put away");
+		ShangChi.toggle(p);
+		ShangChi.seal(p, true);
+		takes(helper, p, 7f, false, "the master holds them still");
+		ShangChi.seal(p, false);
+		// death and a new world: the effects are gone, the state stays
+		p.removeAllEffects();
+		ShangChi.clearTransient(p);
+		ShangChi.reconcile(p);
+		takes(helper, p, 7f, false, "after dying with the rings");
+		// an older save of someone with the rings: our Resistance is still on him when he logs in
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 290, 0, true, false, true));
+		ShangChi.onPlayerJoin(p);
+		takes(helper, p, 7f, false, "logged in from an older save");
+		// somebody else's Resistance stays, on top of the rings
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 200, 0));
+		takes(helper, p, 5.6f, true, "a potion");
+		p.removeEffect(effect);
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 200, 0, true, true));
+		takes(helper, p, 5.6f, true, "a beacon");
+		p.removeEffect(effect);
+		// taken away by the command, and given again: from the start
+		ShangChi.revoke(p);
+		helper.assertTrue(resist(p) == null && Math.abs(hurtBy(p, 10) - 10f) < 0.01f, "nothing without the power");
+		ShangChi.grant(p);
+		takes(helper, p, 8f, true, "the kung fu again");
+		p.removeAllEffects();
+		ShangChi.onPlayerJoin(p);
+		takes(helper, p, 8f, true, "logged in without rings");
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 2000, 0));
+		ShangChi.giveRings(p);
+		helper.assertTrue(resist(p) != null && !resist(p).isAmbient(), "a potion he drank before stays when he gets them");
+		p.removeEffect(effect);
+		ShangChi.revoke(p);
+		ShangChi.grant(p);
+		ShangChi.tick(p);
+		ShangChi.revoke(p);
+		helper.assertTrue(resist(p) == null, "ours goes with the power");
+		done(helper, p);
+	}
+
+	/** A Super Soldier's body; the rings and the outfit add no health or armour of their own. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aSuperSoldiersBodyWithOrWithoutTheRings(GameTestHelper helper) {
 		ServerPlayer p = pupil(helper, 2.5, 2.5), soldier = mock(helper, 6.5, 6.5);
 		helper.assertTrue(com.projecthero.mod.supersoldier.SuperSoldier.grant(soldier), "a Super Soldier");
-		p.removeAllEffects();
-		soldier.removeAllEffects();
-		float bare = hurtBy(p, 10), his = hurtBy(soldier, 10), life = p.getMaxHealth();
+		float life = p.getMaxHealth();
 		helper.assertTrue(life == soldier.getMaxHealth(), "the same health: " + life + " / " + soldier.getMaxHealth());
-		helper.assertTrue(bare > 0 && Math.abs(bare - his) < 0.01f, "the same damage taken: " + bare + " / " + his);
 		double armour = p.getAttributeValue(Attributes.ARMOR), tough = p.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
 		ShangChi.giveRings(p);
-		p.removeAllEffects();
-		float ringed = hurtBy(p, 10);
-		helper.assertTrue(Math.abs(ringed - bare) < 0.01f, "the rings change nothing about it: " + ringed + " / " + bare);
 		helper.assertTrue(p.getMaxHealth() == life && p.getAttributeValue(Attributes.ARMOR) == armour && p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == tough, "no health or armour from them");
 		dress(p);
-		helper.assertTrue(ShangChi.damageTaken(p) == com.projecthero.mod.shangchi.ShangTable.DAMAGE_TAKEN, "the outfit takes nothing more off");
+		helper.assertTrue(ShangChi.damageTaken(p) == com.projecthero.mod.shangchi.ShangTable.RINGS_TAKEN, "the outfit takes nothing more off");
 		helper.assertTrue(ShangOutfitItem.ringDamage(p) == 1.15f && ShangOutfitItem.ringReturn(p) == 1.30f, "all four: harder rings, faster home");
 		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ShangOutfitItem.FILM_TROUSERS));
 		helper.assertTrue(ShangOutfitItem.ringDamage(p) == 1f && ShangOutfitItem.ringReturn(p) == 1f, "a film piece among them: nothing extra");
