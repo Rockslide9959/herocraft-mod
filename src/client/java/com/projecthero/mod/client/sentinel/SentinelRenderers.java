@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.darkseid.BeamDraw;
+import com.projecthero.mod.client.eyebeam.EyeBeamFx;
 import com.projecthero.mod.client.darkseid.EnergyTrailRenderer;
 import com.projecthero.mod.sentinel.entity.MasterMoldEntity;
 import com.projecthero.mod.sentinel.entity.SentinelDroneEntity;
@@ -273,20 +274,16 @@ public final class SentinelRenderers {
 			PoseStack.Pose pose = poseStack.last();
 			Vec3 start = entity.beamOrigin().subtract(entity.position());
 			Vec3 end = entity.beamTarget().subtract(base);
-			float t = entity.tickCount + partialTick;
-			float flicker = 0.85f + 0.15f * Mth.sin(t * 1.9f);
-			float width = beam == 2 ? 0.7f : 0.05f;
-			int glowColor = beam == 2 ? 0xE030C0 : 0xFF3060;
-			int coreColor = beam == 2 ? 0xFFE0FF : 0xFF8090;
-			// all glow first, then all core -- interleaving the two buffers crashes (see BeamDraw#beam)
-			VertexConsumer glow = buffers.getBuffer(RenderType.debugQuads());
-			BeamDraw.beam(glow, true, pose, start, end, cam, width, glowColor, flicker * (beam == 2 ? 1.0f : 0.6f));
 			if (beam == 2) {
-				BeamDraw.beam(glow, true, pose, start.add(0, -0.01, 0), start.add(end.subtract(start).normalize().scale(1.5)), cam, width * 2.2f,
-						glowColor, flicker * 0.8f);
+				// v0.18.11: the shared eye-beam look; the first state stays a thin aiming line
+				Vec3 eye = start.add(base), to = end.add(base);
+				EyeBeamFx.from(entity, 0, entity, EyeBeamFx.PURGE, new Vec3[] { eye }, null, EyeBeamFx.faceAt(to, to.subtract(eye).normalize()), 6f, 1f);
+				return;
 			}
-			VertexConsumer hot = buffers.getBuffer(RenderType.lightning());
-			BeamDraw.beam(hot, false, pose, start, end, cam, width, coreColor, flicker);
+			float flicker = 0.85f + 0.15f * Mth.sin((entity.tickCount + partialTick) * 1.9f);
+			// all glow first, then all core -- interleaving the two buffers crashes (see BeamDraw#beam)
+			BeamDraw.beam(buffers.getBuffer(RenderType.debugQuads()), true, pose, start, end, cam, 0.05f, 0xFF3060, flicker * 0.6f);
+			BeamDraw.beam(buffers.getBuffer(RenderType.lightning()), false, pose, start, end, cam, 0.05f, 0xFF8090, flicker);
 		}
 
 		/** Don't cull the beam just because the body's box is off-screen. */

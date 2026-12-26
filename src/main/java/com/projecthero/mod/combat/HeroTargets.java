@@ -176,6 +176,10 @@ public final class HeroTargets {
 	 * Symbiote pets), Mirror Images, Shadow Servants and a Titan Shifter's body; null for everything else.
 	 */
 	public static UUID ownerOf(Entity e) {
+		UUID master = com.projecthero.mod.vision.VisionMind.controller(e);
+		if (master != null) {
+			return master; // v0.18.11: Vision's Mind Control
+		}
 		if (e instanceof OwnableEntity ownable) {
 			return ownable.getOwnerUUID();
 		}

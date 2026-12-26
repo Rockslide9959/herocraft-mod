@@ -10,9 +10,9 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * v0.17.3 Vision: his long mustard-gold cape on the shared {@link FlowingCapeLayer} cloth (the Superman cape's mesh, collar and wind):
- * it hangs to his ankles standing and streams out behind him in flight and in the dive. Its look follows the cape painted on the
- * user's chosen skin, which was taken off the suit ({@code scratchpad/vision/make_vision_suit.js}) so this model is the only cape.
+ * v0.17.3 Vision: his long yellow cape on the shared {@link FlowingCapeLayer} cloth (the Superman cape's mesh, collar and wind):
+ * it hangs to his ankles standing and streams out behind him in flight and in the dive. Our own design
+ * ({@code scratchpad/vision/make_vision_suit.js}); it hangs from {@link VisionCollarLayer}.
  * The Human Hologram rolls it up as it builds over him (and unrolls it as it drains away); with the whole hologram up it's gone.
  */
 public class VisionCapeLayer extends FlowingCapeLayer {

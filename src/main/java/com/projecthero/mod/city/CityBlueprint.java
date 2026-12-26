@@ -15,6 +15,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -24,6 +25,8 @@ import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
@@ -76,7 +79,73 @@ public final class CityBlueprint {
 		Rotation rot = pe.getRotation();
 		BlockPos local = StructureTemplate.transform(pos.subtract(pe.getPosition()), Mirror.NONE, inverse(rot), BlockPos.ZERO);
 		BlockState s = index.get(local.asLong());
-		return s == null ? null : s.rotate(rot);
+		return s == null ? null : processed(level, pe, local, pos, s);
+	}
+
+	/**
+	 * What {@code s} became when the piece was placed: rotated, and run through the pool element's processors. Vanilla's
+	 * rule processors roll their dice from the position, so they give the same answer every time.
+	 */
+	private static BlockState processed(ServerLevel level, PoolElementStructurePiece pe, BlockPos local, BlockPos world, BlockState s) {
+		Rotation rot = pe.getRotation();
+		if (!hasProcessors(pe)) {
+			return s.rotate(rot);
+		}
+		StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(rot);
+		StructureTemplate.StructureBlockInfo info = new StructureTemplate.StructureBlockInfo(world, s, null);
+		for (StructureProcessor p : ((CitySinglePoolElementAccessor) pe.getElement()).projecthero$processors().value().list()) {
+			info = p.processBlock(level, pe.getPosition(), pe.getPosition(), new StructureTemplate.StructureBlockInfo(local, s, null), info, settings);
+			if (info == null) {
+				return null;
+			}
+		}
+		return info.state().isAir() ? null : info.state().rotate(rot);
+	}
+
+	/**
+	 * A street bent onto the land has no fixed height, but its columns are known: the template row {@code was} belongs to
+	 * in the column of {@code pos} (0 is the road surface), or -1 if the piece isn't such a street or has no such block there.
+	 */
+	static int bentRow(ServerLevel level, StructurePiece piece, BlockPos pos, BlockState was) {
+		if (!isBent(piece)) {
+			return -1;
+		}
+		PoolElementStructurePiece pe = (PoolElementStructurePiece) piece;
+		Long2ObjectOpenHashMap<BlockState> index = rawIndex(level, pe);
+		if (index == null) {
+			return -1;
+		}
+		BlockPos local = StructureTemplate.transform(pos.subtract(pe.getPosition()), Mirror.NONE, inverse(pe.getRotation()), BlockPos.ZERO);
+		for (int row = 0; row < pe.getBoundingBox().getYSpan(); row++) {
+			BlockState s = index.get(BlockPos.asLong(local.getX(), row, local.getZ()));
+			// (a village street's processor lays planks where its path crosses water)
+			if (s != null && (was.is(s.getBlock()) || s.is(Blocks.DIRT_PATH) && was.is(BlockTags.PLANKS))) {
+				return row;
+			}
+		}
+		return -1;
+	}
+
+	/** The road surface a bent street has in the column of {@code x, z}, or null. */
+	static BlockState bentSurface(ServerLevel level, StructurePiece piece, int x, int z) {
+		BoundingBox b = piece.getBoundingBox();
+		if (!isBent(piece) || x < b.minX() || x > b.maxX() || z < b.minZ() || z > b.maxZ()) {
+			return null;
+		}
+		PoolElementStructurePiece pe = (PoolElementStructurePiece) piece;
+		Long2ObjectOpenHashMap<BlockState> index = rawIndex(level, pe);
+		if (index == null) {
+			return null;
+		}
+		BlockPos local = StructureTemplate.transform(new BlockPos(x, 0, z).subtract(pe.getPosition().atY(0)), Mirror.NONE,
+				inverse(pe.getRotation()), BlockPos.ZERO);
+		BlockState s = index.get(BlockPos.asLong(local.getX(), 0, local.getZ()));
+		return s == null ? null : s.rotate(pe.getRotation());
+	}
+
+	static boolean isBent(StructurePiece piece) {
+		return piece instanceof PoolElementStructurePiece pe && pe.getElement() instanceof SinglePoolElement single
+				&& single.getProjection() == StructureTemplatePool.Projection.TERRAIN_MATCHING;
 	}
 
 	/** Calls {@code out} for every expected (non-air) block of {@code piece} inside {@code clip}, in world positions. */
@@ -93,7 +162,10 @@ public final class CityBlueprint {
 		for (Long2ObjectMap.Entry<BlockState> e : index.long2ObjectEntrySet()) {
 			BlockPos world = StructureTemplate.transform(BlockPos.of(e.getLongKey()), Mirror.NONE, rot, BlockPos.ZERO).offset(origin);
 			if (clip.isInside(world)) {
-				out.accept(world, e.getValue().rotate(rot));
+				BlockState s = processed(level, pe, BlockPos.of(e.getLongKey()), world, e.getValue());
+				if (s != null) {
+					out.accept(world, s);
+				}
 			}
 		}
 	}
@@ -128,11 +200,12 @@ public final class CityBlueprint {
 	}
 
 	private static Long2ObjectOpenHashMap<BlockState> index(ServerLevel level, PoolElementStructurePiece pe) {
-		if (!(pe.getElement() instanceof SinglePoolElement single)) {
-			return null;
-		}
 		// terrain-matching pieces (village streets) are bent onto the ground when placed: their template is no blueprint
-		if (single.getProjection() == StructureTemplatePool.Projection.TERRAIN_MATCHING) {
+		return isBent(pe) ? null : rawIndex(level, pe);
+	}
+
+	private static Long2ObjectOpenHashMap<BlockState> rawIndex(ServerLevel level, PoolElementStructurePiece pe) {
+		if (!(pe.getElement() instanceof SinglePoolElement single)) {
 			return null;
 		}
 		StructureTemplate template = ((CitySinglePoolElementAccessor) single).projecthero$template()

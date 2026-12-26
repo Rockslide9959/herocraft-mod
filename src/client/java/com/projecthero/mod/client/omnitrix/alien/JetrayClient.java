@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.omnitrix.alien;
 
+import com.projecthero.mod.client.eyebeam.EyeBeamFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ProjectHeroMod;
@@ -41,6 +42,7 @@ public final class JetrayClient implements AlienClientKit {
 
 	public static final int CORE = 0xFFF4FFC8;
 	public static final int GLOW = 0xFFA8F030;
+	private static final EyeBeamFx.Style NEUROSHOCK = EyeBeamFx.coloured(GLOW).timed(1f, 3f);
 
 	private static boolean worldPass;
 
@@ -277,11 +279,10 @@ public final class JetrayClient implements AlienClientKit {
 			Vec3 muzzle = fp ? eye.add(f.scale(0.5)).subtract(up.scale(0.18)) : eye.add(f.scale(0.3 * sc));
 			switch (st.animId) {
 				case JetrayKit.ANIM_EYES -> {
-					float k = RecalFx.fade(t, 6f);
-					Vec3 end = RecalFx.traceEnd(pl, eye, f, JetrayKit.EYES_RANGE);
-					for (int side = -1; side <= 1; side += 2) {
-						Vec3 a = muzzle.add(right.scale(side * 0.12 * sc));
-						RecalFx.beam(pose, buffers, a.subtract(cam), end.add(right.scale(side * 0.05)).subtract(cam), 0.14f, CORE, GLOW, k);
+					// v0.18.11: the shared eye-beam look, from his two eyes
+					float k = Math.min(1f, 2f * RecalFx.fade(t, 6f));
+					if (k > 0.01f && !com.projecthero.mod.client.beamclash.BeamClashClient.hides(pl)) {
+						EyeBeamFx.twin(pl, 21, NEUROSHOCK, f, EyeBeamFx.ray(pl.level(), pl, eye, f, JetrayKit.EYES_RANGE, true), 1.15f, k);
 					}
 				}
 				case JetrayKit.ANIM_TAIL -> {
