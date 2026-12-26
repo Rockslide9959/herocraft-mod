@@ -705,7 +705,7 @@ public class ShangChiGameTests implements FabricGameTest {
 		helper.succeedWhen(() -> {
 			helper.assertTrue(hit[0], "the fight in the sky");
 			helper.assertTrue(a.isAlive() && a.getHealth() == a.getMaxHealth() && !MasterTrial.in(a), "whole again");
-			helper.assertTrue(!MasterArena.inside(a) && a.position().distanceTo(gate) < 4, "at the gate: " + a.position().distanceTo(gate));
+			helper.assertTrue(a.level() == helper.getLevel() && a.position().distanceTo(gate) < 4, "at the gate: " + a.position().distanceTo(gate));
 			helper.assertTrue(a.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) == 3, "with everything");
 			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits in his temple: " + m.mode());
 			m.discard();
