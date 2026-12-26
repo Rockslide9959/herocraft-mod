@@ -5618,17 +5618,17 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 
 | Situation | Tap H | Hold H | Sneak + hold H |
 |---|---|---|---|
-| Mk VII, VIII, IX, all of Era III, Hulkbuster V2 | helmet | 0.5 s: step out into Sentry Mode | 0.5 s: the suit goes into the inventory |
-| Hulkbuster I (`mark_8`) | helmet | 0.9 s: climb out (its own animation) | into the inventory |
-| Mk VI (`mark_2`) | helmet | 0.5 s: Suitcase / Sentry Mode choice | into the inventory |
+| Mk VII, VIII, IX, all of Era III, Hulkbuster V2 | helmet | 0.5 s: step out into Sentry Mode | sending, below |
+| Hulkbuster I (`mark_8`) | helmet | 0.9 s: climb out (its own animation) | a line: it can't be sent |
+| Mk VI (`mark_2`) | helmet | 0.5 s: Suitcase / Sentry Mode choice | sending, below |
 | Mk V | helmet | 0.5 s: Suitcase / Cloak choice (decloak while cloaked) | same as hold |
-| Mk XII | helmet | 0.5 s: Sentry Mode / Cloak choice (Uncloak while cloaked) | into the inventory |
+| Mk XII | helmet | 0.5 s: Sentry Mode / Cloak choice (Uncloak while cloaked) | sending, below |
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |
 | No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
 | No suit on, nothing to call | power selector | power selector | power selector |
-| In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters) |
+| In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters). Nobody there: a line, it stays on |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
 
 **Who gets H when several things want it** (first match wins):
@@ -5641,7 +5641,7 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 6. Everything else as before (other heroes, the mutation's Utility 1, the power selector).
 
 With a dormant Symbiote stacked on Tony Stark the Symbiote is on **Sneak + tap H** whenever plain H is Iron Man's: in a suit Sneak + hold H still
-takes it off or sends it, with no suit on Sneak + hold H sends one and a second quick Sneak + tap opens the power selector.
+sends it, with no suit on Sneak + hold H sends one and a second quick Sneak + tap opens the power selector.
 
 * **Server** `ability/IronManHKey` (every rule): the client sends edges only (`IronManActionPayload.H_DOWN / H_DOWN_SNEAK / H_UP / H_CANCEL`).
   A release before `HOLD_TICKS` is the tap; a release between that and a longer hold does nothing. Log-out and death end a hold. It drives
@@ -5650,8 +5650,9 @@ takes it off or sends it, with no suit on Sneak + hold H sends one and a second 
 * **Client** `client/ironman/IronManHClient`: called from `ProjectHeroModClient.handlePowerSelect`; draws every hold on `IronManFoldHoldBar`
   (after 3 ticks, so a tap never flashes it). `ModAttachments.IRON_MAN_H_READY` (owner only) says whether there is something to call.
   The Mk V / VI choice is still `IronManMk5CPicker`.
-* **Taking it off** `IronManSuitUpManager.quickStore`: all pieces at once, integrity and charge kept. Refused with a line when there are fewer free
-  slots than pieces, while flying, or for an Era I piece. Both Hulkbusters play their own suit-down.
+* **Never into the inventory** (user: "make it so tha shift+Hold H doesnt put the suit in your inventory"): no key does that any more. What is left:
+  the pieces by hand in the inventory screen, a Suit Platform's slots (a Gantry's Remove racks the suit there), Sneak + right-click on a suit in
+  Sentry Mode at 0 integrity.
 * **Calling** `IronManSuitCall.tapH`: a fall catch, the Micro-Repeaters, the suit parked last (Mk VI to IX close by, or Era III), then a carried suit.
   `openHList` / `hOptions` = the hold's list.
 * **C**: with no suit on it only says which key to press. In a suit Sneak + C is the suit's `IronManSneakC` move or nothing. Tap C and hold C

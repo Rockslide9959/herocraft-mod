@@ -624,9 +624,9 @@ public final class IronManSuitPage {
 						P + "move.mk12_sentry_x.desc");
 			}
 		}
-		if (IronManHKey.storesOnSneak(id)) {
+		if (com.projecthero.mod.ironman.entity.SentrySend.kind(id)) {
 			line(out, Component.translatable(P + "move.shift_hold_s", h, seconds(IronManHKey.holdTicks(id, true))).getString(),
-					Component.translatable(P + "move.take_off"), free, P + "move.take_off.desc");
+					Component.translatable(P + "move.send"), free, P + "move.send.desc");
 		}
 		String unsuited = Component.translatable(P + "move.unsuited", h).getString();
 		if (com.projecthero.mod.ironman.suit.EraThree.is(id)) {
