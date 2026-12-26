@@ -4792,20 +4792,26 @@ public final class HeroPackGuide {
 			report("Building chapter " + titleKey, e);
 			lines.add(pageError());
 		}
-		if (armourLockedChapter(titleKey)) {
-			// v0.18.2: the transformation armour rule, one line under the page's first line (com.projecthero.mod.armor.TransformArmourLock)
-			// v0.18.11: the Space Suit is the exception, but not under the two suits that fill the armour slots themselves
-			boolean ownSuit = titleKey.equals("projecthero.guide.green_lantern") || titleKey.equals("projecthero.guide.symbiote");
-			lines.add(Math.min(1, lines.size()), Component.translatable(ownSuit ? "projecthero.guide.armour_lock.own_suit" : "projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));
-		}
+		addArmourLine(titleKey, lines);
 		return new Chapter(Component.translatable(titleKey), lines);
 	}
 
-	/** v0.18.2: the pages of the powers whose transformation takes armour off ({@code TransformArmourLockSources}). */
-	private static boolean armourLockedChapter(String titleKey) {
-		if (com.projecthero.mod.armor.TransformArmourLockSources.GUIDE_PAGES.contains(titleKey)) {
-			return true;
+	/**
+	 * v0.18.2: the transformation armour rule, one line under the page's first line ({@code TransformArmourLockSources}); nothing on the
+	 * pages of powers it leaves alone. v0.18.11: a page can have its own wording ({@code TransformArmourLockSources.guideLine}).
+	 */
+	static void addArmourLine(String titleKey, List<Component> lines) {
+		String key = com.projecthero.mod.armor.TransformArmourLockSources.guideLine(titleKey);
+		if (key == null && kwamiChapter(titleKey)) {
+			key = "projecthero.guide.armour_lock";
 		}
+		if (key != null) {
+			lines.add(Math.min(1, lines.size()), Component.translatable(key).withStyle(ChatFormatting.RED));
+		}
+	}
+
+	/** The page of a Miraculous hero. */
+	private static boolean kwamiChapter(String titleKey) {
 		for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {
 			if (titleKey.equals("projecthero.guide." + k.heroKey)) {
 				return true;

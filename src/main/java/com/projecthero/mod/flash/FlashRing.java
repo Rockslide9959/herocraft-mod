@@ -155,7 +155,8 @@ public final class FlashRing {
 
 	/** v0.14.14: puts a ring holding the suit into the chestplate slot if it is free, else onto the finger. */
 	private static void store(ServerPlayer player, ItemStack ring) {
-		if (FlashRingItem.pieces(ring) > 0 && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+		if (FlashRingItem.pieces(ring) > 0 && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+				&& !com.projecthero.mod.armor.TransformArmourLock.awaiting(player, EquipmentSlot.CHEST)) { // v0.18.11: their own chestplate comes back
 			player.setItemSlot(EquipmentSlot.CHEST, ring.copyWithCount(1));
 			player.removeAttached(ModAttachments.FLASH_RING);
 		} else {
@@ -280,10 +281,8 @@ public final class FlashRing {
 			}
 			EquipmentSlot slot = armor.getEquipmentSlot();
 			ItemStack old = player.getItemBySlot(slot);
-			if (!old.isEmpty() && !player.getInventory().add(old)) {
-				player.drop(old, false);
-			}
 			player.setItemSlot(slot, piece);
+			com.projecthero.mod.armor.TransformArmourLock.stowInto(player, slot, old); // v0.18.11: goes back on when the suit is in the ring again
 		}
 		setWorn(player, ringWith(ring, leftover));
 		player.setAttached(ModAttachments.FLASH_FX, new FlashFx(now, FlashFx.UP));

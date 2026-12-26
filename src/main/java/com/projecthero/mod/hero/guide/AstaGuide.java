@@ -52,6 +52,7 @@ public final class AstaGuide {
 		controls(lines, null);
 		head(lines, "projecthero.guide.asta.commands");
 		para(lines, "projecthero.guide.asta.commands.body");
+		HeroPackGuide.addArmourLine("projecthero.guide.asta", lines); // v0.18.11: no armour in Devil Union
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.asta"), lines);
 	}
 
