@@ -320,7 +320,11 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("swing_tree", 120, -36f, () -> { for (int z = 7, x = 1; z < 60; z += 8, x = -x) { blocks(x * 2, 0, z, x * 2, 9, z, Blocks.OAK_LOG); blocks(x * 2 - 2, 8, z - 2, x * 2 + 2, 10, z + 2, Blocks.OAK_LEAVES); } }, () -> with(5, 1.2, -2.5, 1), two);
 		both("swing_water", 120, -40f, () -> { blocks(-8, -3, -3, 8, -1, 40, Blocks.WATER); beams.run(); }, () -> with(5, 1.2, -2.5, 1), two);
 		Runnable tower = () -> blocks(-3, 0, 18, 3, 14, 22, Blocks.STONE_BRICKS);
-		both("grapple", 80, -32f, tower, () -> fixed(17, 7, 6, 0, 7, 10), press(X, false, 4, 50));
+		both("grapple", 80, -32f, tower, () -> fixed(12, 9, 8, 0, 9, 13), press(X, false, 4, 50));
+		for (int k = 0; k < 4; k++) { // let go early, from the side, further off
+			final int q = k;
+			clip("ledge" + k, 80, () -> { field(-32f); blocks(-3, 0, 14 + 2 * q, 3, 10 + q, 24, Blocks.STONE_BRICKS); fixed(12, 9, 8 + q, 0, 9, 13 + 2 * q); }, turn(-4, 0, 180f + 6 * q, -26f - 3 * q), press(X, false, 4, 14 + 4 * q), srv(78, p -> System.out.println("[HARNESS] ledge" + q + " feet " + (p.getY() - base.getY()) + " top " + (11 + q))));
+		}
 		Runnable bumps = () -> { blocks(-5, 0, 7, 5, 1, 9, Blocks.STONE_BRICKS); blocks(-5, 0, 13, 5, 3, 15, Blocks.OAK_PLANKS); };
 		both("stilts", 190, 10f, () -> { bumps.run(); mobs(0, 11); }, () -> fixed(9, 4.6, 5, 0, 2.8, 6), pick(0, 0), hold(w, 40, 118), press(R, false, 124, 126), hold(jump, 140, 160), hold(sneak, 162, 186));
 		clip("stilts_with", 120, () -> { field(10f); bumps.run(); with(3.6, 0.2, 2, -0.8); }, pick(0, 0), hold(w, 40, 118));
@@ -328,7 +332,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(2, 0), hold(jump, 24, 44), hold(w, 40, 112));
 		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(3.4, 2.2, 4.4, 0, 1.2, 6.8), pick(3, 0));
 		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(4, 0));
-		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(4, 2.2, 1.6, 0, 1.2, 4.2), pick(5, 0));
+		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(5, 2.4, 0.4, 0, 1.2, 3.2), pick(5, 0));
 		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(6, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
 		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(7, 0), hold(w, 40, 128));
 		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(7, 0), hold(w, 36, 118));
@@ -355,7 +359,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 				srv(400, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(3); }));
 		clip("temple_fight", 460, () -> { field(0); raise.run(); with(4.2, 1.3, 1.2, 1); }, battle);
 		clip("temple_fight_fp", 460, () -> { field(0); raise.run(); eyes(); }, battle);
-		clip("wild_temple", 30, () -> { eyes(); mc.options.hideGui = true; busy = true; server(p -> { try {
+		clip("wild_temple", 30, () -> { eyes(); mc.options.renderDistance().set(7); mc.options.hideGui = true; busy = true; server(p -> { try {
 			var set = p.serverLevel().registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("ten_rings_temple")));
 			long t0 = System.currentTimeMillis();
 			var found = p.serverLevel().getChunkSource().getGenerator().findNearestMapStructure(p.serverLevel(), net.minecraft.core.HolderSet.direct(set), near(p), 60, false);
@@ -368,7 +372,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			p.setGameMode(GameType.SPECTATOR);
 			if (!m.isEmpty()) { base = m.get(0).blockPosition(); }
 			WILD[0] = true;
-		} finally { busy = false; } }); }, all(when(-1, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
+			p.teleportTo(base.getX() + 0.5, base.getY() + 12, base.getZ() + 0.5);
+			mc.execute(() -> wildCam(0));
+		} finally { new Thread(() -> { try { Thread.sleep(25000); } catch (InterruptedException e) { } busy = false; }).start(); } }); }, all(when(0, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
 		at(cursor + 4, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
@@ -409,8 +415,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 
 	private static void wildCam(int k) {
 		double a = Math.PI * 2 * k / 3 + 0.5;
-		Vec3 from = new Vec3(base.getX() + Math.sin(a) * 44, base.getY() + 30, base.getZ() + Math.cos(a) * 44);
-		server(p -> p.teleportTo(from.x, from.y, from.z));
+		Vec3 from = new Vec3(base.getX() + Math.sin(a) * 30, base.getY() + 20, base.getZ() + Math.cos(a) * 30);
 		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		camPos = from;
 		camLook = Vec3.atCenterOf(base);

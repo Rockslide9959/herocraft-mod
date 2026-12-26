@@ -93,7 +93,7 @@ public final class ShangMoveClient {
 			Vec3 v = p.getDeltaMovement(), f = RingPaths.flat(p);
 			double up = ledge(p, f);
 			// up over the edge: exactly high enough when there is one within reach
-			p.setDeltaMovement(v.x * 0.45 + f.x * 0.16, up > 0 ? Math.sqrt(0.17 * (up + 0.55)) + 0.06 : Mth.clamp(v.y * 0.4 + 0.42, 0.2, 0.85), v.z * 0.45 + f.z * 0.16);
+			p.setDeltaMovement(v.x * 0.45 + f.x * 0.16, up > 0 ? rise(up) : Mth.clamp(v.y * 0.4 + 0.42, 0.2, 0.85), v.z * 0.45 + f.z * 0.16);
 			vault = up > 0 ? 34 : 0;
 			over = f;
 		}
@@ -179,21 +179,29 @@ public final class ShangMoveClient {
 	private static int vault;
 	private static Vec3 over = Vec3.ZERO;
 
-	/** How far above his feet the top of the wall in front of him is, with room to stand on it (up to 6 blocks); 0 = no wall, or no top. */
+	/** How far above his feet the top of the wall in front of him (up to 2 blocks off) is, with room to stand on it (up to 6 blocks up); 0 = no wall, or no top. */
 	private static double ledge(LocalPlayer p, Vec3 f) {
 		var level = p.level();
-		if (level.noCollision(p, p.getBoundingBox().move(f.scale(0.6))) && level.noCollision(p, p.getBoundingBox().move(f.scale(0.6)).move(0, -0.6, 0))) {
-			return 0;
+		double far = 0.6;
+		while (level.noCollision(p, p.getBoundingBox().move(f.scale(far))) && level.noCollision(p, p.getBoundingBox().move(f.scale(far)).move(0, -0.6, 0))) {
+			if ((far += 0.35) > 2.1) {
+				return 0;
+			}
 		}
 		for (double y = 0.25; y <= 6.5; y += 0.25) {
 			if (!level.noCollision(p, p.getBoundingBox().move(0, y, 0))) {
 				return 0; // a ceiling
 			}
-			if (level.noCollision(p, p.getBoundingBox().move(f.scale(0.7)).move(0, y, 0))) {
+			if (level.noCollision(p, p.getBoundingBox().move(f.scale(far + 0.1)).move(0, y, 0))) {
 				return y;
 			}
 		}
 		return 0;
+	}
+
+	/** The speed that carries him {@code up} blocks and a little. */
+	private static double rise(double up) {
+		return Math.sqrt(0.17 * (up + 0.55)) + 0.06;
 	}
 
 	/** On the way over an edge he keeps pressing on to it, until he stands on it. */
@@ -207,7 +215,8 @@ public final class ShangMoveClient {
 			return;
 		}
 		Vec3 v = p.getDeltaMovement();
-		p.setDeltaMovement(over.x * 0.2, v.y, over.z * 0.2);
+		double up = vault > 12 ? ledge(p, over) : 0; // the edge is still above him: he must not run out of speed below it
+		p.setDeltaMovement(over.x * 0.22, up > 0.3 ? Math.max(v.y, rise(up)) : v.y, over.z * 0.22);
 	}
 
 	private static boolean pull(LocalPlayer p, RingShape sh) {

@@ -61,7 +61,7 @@ public final class TransformArmourLockSources {
 		Map<String, String> m = new HashMap<>();
 		for (String same : new String[] { "nova", "doctor_fate", "max_steel", "shazam", "green_lantern", "omnitrix", "moon_knight", "doctor_doom",
 				"black_panther", "titan_shifter", "hulk", "ghost_rider", "blue_beetle", "all_might", "beast_boy", "arthur", "sentry", "the_void",
-				"cyborg", "vision", "asta", "raven", "thor", "flash", "ant_man", "iron_man" }) {
+				"cyborg", "vision", "asta", "raven", "thor", "flash", "ant_man", "iron_man", "shang_chi" }) {
 			m.put(same, same);
 		}
 		for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {

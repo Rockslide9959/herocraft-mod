@@ -38,11 +38,29 @@ import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 Shang-Chi (docs/SHANG_CHI_DESIGN.md): ten rings, always, and the temple's trial that never costs anybody anything. */
 public class ShangChiGameTests implements FabricGameTest {
+	/** A survival player (vanilla's own mock always answers isCreative() true, and the master turns creative players away). */
 	private static ServerPlayer mock(GameTestHelper helper, double x, double z) {
-		ServerPlayer p = helper.makeMockServerPlayerInLevel();
+		var level = helper.getLevel();
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "ring-tester"), false);
+		ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+			@Override
+			public boolean isSpectator() {
+				return false;
+			}
+
+			@Override
+			public boolean isCreative() {
+				return false;
+			}
+		};
+		var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
 		p.setGameMode(GameType.SURVIVAL);
 		Vec3 at = helper.absoluteVec(new Vec3(x, 2.0, z));
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
+		p.setOnGround(true);
+		p.getAbilities().invulnerable = false;
 		try { // a fresh mock player is spawn-protected
 			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
 			f.setAccessible(true);
