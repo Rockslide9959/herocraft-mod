@@ -97,7 +97,7 @@ Power Cosmic refill a flat **4 a second everywhere** (the sky 6 / covered 1.5 sp
 | **hold Z (new)** | Gravity Well: a point on his aim (the creature hit, or the block) drags non-bosses within 9 for 3 s, then collapses | 30 to all within 9 (bosses take it, never pulled) | 25 | 20 s |
 | **Shift+Z** (was Shift+C) | Herald's Meteor Storm + **giant meteor finale** on the centre | 22 each, finale 60 (r 5) | 35 | 40 s |
 | **C hold** (was Z) | Cosmic Barrier, reflects; **letting go (or it breaking) fires what it soaked forward** (12-block cone) | soaked hits as they came in, max 30 | 2 a second | 6 s (12 s broken) |
-| **Shift+C hold** (was Shift+Z) | Molecular Phase | -- | 18 + 2 a second | 16 s |
+| **Shift+C hold** (was Shift+Z) | Molecular Phase (v0.18.11: flies through blocks as Ghostfreak does, `PHASE_FLIGHT_REFERENCE.md`) | -- | 18 + 2 a second | 16 s |
 
 Sprint-surf 0.5 a second. Hold G / hold Z go off at 8 ticks held (`HOLD_TICKS`), the taps fire on release (like R).
 New static maps (`WELLS`, `G_HELD`, `Z_HELD`, `BARRIER_SOAK`) are cleared in `SilverSurferAbilities.clearSessionState`

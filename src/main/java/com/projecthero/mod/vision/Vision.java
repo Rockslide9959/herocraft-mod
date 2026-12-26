@@ -29,7 +29,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Vector3f;
@@ -165,7 +164,7 @@ public final class Vision {
 		return intangible(player) || dashing(player);
 	}
 
-	/** He walks through walls sideways (Intangibility only; the dash stops at walls). Client-safe. */
+	/** He moves through blocks ({@code flight.PhaseFlight}; Intangibility only, the dash stops at walls). Client-safe. */
 	public static boolean wallPhasing(Player player) {
 		return intangible(player);
 	}
@@ -429,18 +428,15 @@ public final class Vision {
 		return true;
 	}
 
-	/** Shift+V: Intangibility on / off. Off is refused inside a wall (he'd be stuck in it). */
+	/** Shift+V: Intangibility on / off. Off inside a block pushes him out to the nearest open space (v0.18.11; it used to be refused). */
 	public static boolean toggleIntangible(ServerPlayer player) {
 		VisionState s = state(player);
 		if (!s.hasPower) {
 			return false;
 		}
 		if (s.intangible) {
-			if (insideWall(player)) {
-				say(player, "message.projecthero.vision.in_wall", ChatFormatting.GRAY);
-				return false;
-			}
 			setIntangible(player, false);
+			pushOut(player);
 			return true;
 		}
 		if (!hasEnergy(player, VisionConfig.PHASE_START_COST)) {
@@ -473,11 +469,8 @@ public final class Vision {
 		}
 		if (!s.density) {
 			if (s.intangible) {
-				if (insideWall(player)) {
-					say(player, "message.projecthero.vision.in_wall", ChatFormatting.GRAY);
-					return false;
-				}
 				setIntangible(player, false);
+				pushOut(player);
 			}
 			if (!hasEnergy(player, 1f)) {
 				say(player, "message.projecthero.vision.no_energy", ChatFormatting.GRAY);
@@ -511,42 +504,13 @@ public final class Vision {
 		return !player.level().noCollision(player, player.getBoundingBox().deflate(1.0e-3));
 	}
 
-	/** Moves him to the nearest spot where he fits (searching outward); true if he was moved. */
+	/** Moves him to the nearest spot where he fits ({@code flight.PhaseFlight#settle}); true if he was moved. */
 	public static boolean pushOut(ServerPlayer player) {
 		if (!insideWall(player)) {
 			return false;
 		}
-		Level level = player.level();
-		BlockPos feet = player.blockPosition();
-		AABB box = player.getBoundingBox();
-		double w = box.getXsize() / 2.0;
-		double h = box.getYsize();
-		int r = VisionConfig.PHASE_PUSH_RADIUS;
-		Vec3 best = null;
-		double bestD = Double.MAX_VALUE;
-		for (int dy = -1; dy <= r; dy++) {
-			for (int dx = -r; dx <= r; dx++) {
-				for (int dz = -r; dz <= r; dz++) {
-					double d = dx * dx + dz * dz + dy * dy * 1.5 + (dy < 0 ? 4 : 0);
-					if (d >= bestD) {
-						continue;
-					}
-					Vec3 at = new Vec3(feet.getX() + dx + 0.5, feet.getY() + dy, feet.getZ() + dz + 0.5);
-					AABB test = new AABB(at.x - w, at.y, at.z - w, at.x + w, at.y + h, at.z + w);
-					if (level.noCollision(player, test) && level.getWorldBorder().isWithinBounds(BlockPos.containing(at))) {
-						best = at;
-						bestD = d;
-					}
-				}
-			}
-		}
-		if (best == null) {
-			best = new Vec3(player.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, feet.getX(), feet.getZ()),
-					player.getZ());
-		}
-		player.teleportTo(best.x, best.y, best.z);
-		player.resetFallDistance();
-		((ServerLevel) level).sendParticles(dust(GOLD, 1.0f), best.x, best.y + 1.0, best.z, 16, 0.3, 0.6, 0.3, 0.0);
+		com.projecthero.mod.flight.PhaseFlight.settle(player); // v0.18.11: Ghostfreak's way out
+		((ServerLevel) player.level()).sendParticles(dust(GOLD, 1.0f), player.getX(), player.getY() + 1.0, player.getZ(), 16, 0.3, 0.6, 0.3, 0.0);
 		return true;
 	}
 

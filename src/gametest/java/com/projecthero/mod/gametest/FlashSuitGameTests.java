@@ -92,7 +92,7 @@ public class FlashSuitGameTests implements FabricGameTest {
 			helper.assertTrue(FlashRing.fx(p).dir() == FlashFx.UP, "with the suit-up running");
 			helper.assertTrue(!FlashRing.worn(p).isEmpty() && FlashRingItem.pieces(FlashRing.worn(p)) == 0,
 					"the ring stays on, empty");
-			helper.assertTrue(p.getInventory().contains(oldHelmet), "the helmet it replaced went to the inventory");
+			helper.assertTrue(p.getInventory().countItem(Items.IRON_HELMET) == 1, "the helmet it replaced went to the inventory");
 			helper.succeed();
 		});
 	}
