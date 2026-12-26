@@ -567,6 +567,15 @@ public final class LongCourseFilm implements ClientModInitializer {
 			l.playSound(null, BlockPos.containing(LongCourse.at(1800 + LongCourse.LATE, 2, 0)), net.minecraft.sounds.SoundEvents.PISTON_EXTEND, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.7f);
 			say("E last door opens n " + n + " front " + String.format(Locale.ROOT, "%.1f", R.front));
 		}
+		if (f != null) { // the last piece coming on, or one more of them on, is getting further too
+			int left = f.boxes().size();
+			double back = f.boxes().stream().mapToDouble(b -> b.minX).min().orElse(0);
+			if (left != rearLeft || back > rear + 8) {
+				rearLeft = left;
+				rear = back;
+				rearAt = n;
+			}
+		}
 		boolean suited = IronManArmor.wearingFullSuit(p, suit);
 		if (!R.done && R.called && (suited && (whole || st == null || st.allOn()))) {
 			R.done = true;
@@ -574,16 +583,24 @@ public final class LongCourseFilm implements ClientModInitializer {
 			say("E suited n " + n + " inside " + R.inside + " cuts " + R.cut + (f == null ? "" : " " + f.report()));
 		}
 		boolean given = R.called && !R.done && f == null && (whole ? s == null || s.phase() == IronManSentryEntity.PHASE_IDLE : st == null);
-		String why = R.done && n > R.doneAt + 70 ? "done" : given && ++gone > 100 ? "the call was given up" : !R.called && n > 400 ? "never set off"
-				: n - R.bestAt > (!film ? 3600 : wild ? 1500 : 600) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
+		gone = given ? gone + 1 : 0; // (gone for a moment only while its land loads)
+		String why = R.done && n > R.doneAt + 70 ? "done" : gone > 450 ? "the call was given up" : !R.called && n > 400 ? "never set off"
+				: n - Math.max(R.bestAt, rearAt) > (!film ? 3600 : wild ? 1500 : 600) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
 		if (why != null) {
 			R.ended = true;
+			if (!R.called) {
+				say("E the player was told: " + com.projecthero.mod.ironman.suit.EraThreeCall.takeLastSaid(p) + ", alive " + p.isAlive() + " health " + p.getHealth() + " at " + p.blockPosition().toShortString()
+						+ (s == null ? ", no suit" : ", suit phase " + s.phase() + " charge " + s.reactorCharge() + " integrity " + s.integrity() + " sealed in "
+						+ com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.position())));
+			}
 			say("E end n " + n + " " + why + " best x " + String.format(Locale.ROOT, "%.1f", R.best) + " front " + String.format(Locale.ROOT, "%.1f", R.front) + " suited " + suited
 					+ " inside " + R.inside + " cuts " + R.cut + (f == null ? "" : " " + f.report()));
 		}
 	}
 
 	private static int gone;
+	private static int rearLeft, rearAt;
+	private static double rear;
 	private static double mark = -1e9;
 
 	private static String fmt(Vec3 v) {
@@ -1129,7 +1146,10 @@ public final class LongCourseFilm implements ClientModInitializer {
 		}
 		if (step == 1 && cue("stop")) {
 			step = 2;
-			finish(mc, 5);
+			rolling = false;
+			SINKS.values().forEach(Sink::close); // at once: the host is about to go
+			say("finished");
+			mc.stop();
 		}
 	}
 
