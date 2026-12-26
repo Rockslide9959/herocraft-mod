@@ -35,6 +35,11 @@ final class RingBand {
 
 	/** The same along any closed way ({@code line}: the point at an angle); {@code up}: half its height, {@code radius}: how far it reaches from its middle. */
 	static void draw(RingFire.Brush g, RingInk ink, DoubleFunction<Vec3> line, Vec3 middle, double radius, Vec3 up, int n, double t, int way, double start, float closed, float strong) {
+		phase(g, ink, line, middle, radius, up, n, angle(0, n, t, way, start), way, t, closed, strong);
+	}
+
+	/** The same with the first ring at {@code lead} (radians). */
+	static void phase(RingFire.Brush g, RingInk ink, DoubleFunction<Vec3> line, Vec3 middle, double radius, Vec3 up, int n, double lead, int way, double t, float closed, float strong) {
 		double off = middle.distanceTo(g.eye());
 		if (closed <= 0.01f || strong <= 0.01f || n <= 0 || off > 160 + radius) {
 			return;
@@ -42,7 +47,7 @@ final class RingBand {
 		boolean far = off > 48 + radius;
 		int seg = far ? 32 : radius > 5 ? 96 : 64;
 		float core = (float) Math.max(0.012, up.length() * 0.16);
-		double gap = ALL / n, trail = gap * closed * (closed > 0.98f ? 1.04 : 1), lead = angle(0, n, t, way, start);
+		double gap = ALL / n, trail = gap * closed * (closed > 0.98f ? 1.04 : 1);
 		float join = Mth.clamp((closed - 0.8f) / 0.2f, 0, 1);
 		Vec3 last = null;
 		float was = 0;
@@ -63,7 +68,7 @@ final class RingBand {
 		}
 		float dot = (float) Mth.clamp(0.16 + off * 0.012, 0.2, 1.1);
 		for (int i = 0; i < n; i++) { // the small rings stay bright points in it
-			RingFire.glow(g, line.apply(angle(i, n, t, way, start)), dot, ink.at(0.95f, 0.85f * strong), ink.at(0.5f, 0));
+			RingFire.glow(g, line.apply(lead + i * gap), dot, ink.at(0.95f, 0.85f * strong), ink.at(0.5f, 0));
 		}
 	}
 
@@ -84,6 +89,14 @@ final class RingBand {
 		v(g, b, cd);
 		v(g, c, cd);
 		v(g, d, ab);
+	}
+
+	/** Each corner its own colour. */
+	static void quad(RingFire.Brush g, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int ca, int cb, int cc, int cd) {
+		v(g, a, ca);
+		v(g, b, cb);
+		v(g, c, cc);
+		v(g, d, cd);
 	}
 
 	private static void v(RingFire.Brush g, Vec3 p, int c) {

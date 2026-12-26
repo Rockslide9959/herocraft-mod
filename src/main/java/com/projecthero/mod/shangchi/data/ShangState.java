@@ -21,6 +21,8 @@ public final class ShangState {
 	public double pileX, pileY, pileZ;
 	/** What V makes (chosen on the Ring Wheel). */
 	public String chosen = "stilts";
+	/** Which cutscenes of the Temple Master's fight they have seen (a bit each): those can be skipped. */
+	public int scenes;
 	/** The body clip playing ({@code ShangAnim}) and since when. */
 	public int anim;
 	public long animAt;
@@ -57,6 +59,7 @@ public final class ShangState {
 			t.putDouble("pile_z", pileZ);
 		}
 		t.putString("chosen", chosen);
+		t.putInt("scenes", scenes);
 		t.putInt("anim", anim);
 		t.putLong("anim_at", animAt);
 		t.putInt("combo_step", comboStep);
@@ -85,6 +88,7 @@ public final class ShangState {
 		if (t.contains("chosen")) {
 			s.chosen = t.getString("chosen");
 		}
+		s.scenes = t.getInt("scenes");
 		s.anim = t.getInt("anim");
 		s.animAt = t.getLong("anim_at");
 		s.comboStep = t.getInt("combo_step");

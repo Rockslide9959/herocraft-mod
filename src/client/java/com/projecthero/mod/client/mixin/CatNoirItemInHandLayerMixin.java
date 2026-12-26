@@ -24,6 +24,10 @@ public abstract class CatNoirItemInHandLayerMixin {
 			at = @At("HEAD"), cancellable = true)
 	private void projecthero$catNoirHidesItem(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm, PoseStack pose,
 			MultiBufferSource buffers, int light, CallbackInfo ci) {
+		if (com.projecthero.mod.client.shangchi.MasterStage.acting()) {
+			ci.cancel(); // v0.18.11: in the Temple Master's cutscenes everyone has empty hands
+			return;
+		}
 		if (entity instanceof AbstractClientPlayer player && arm == player.getMainArm()
 				&& CatNoirFirstPerson.drawsArm(player, InteractionHand.MAIN_HAND)) {
 			ci.cancel();

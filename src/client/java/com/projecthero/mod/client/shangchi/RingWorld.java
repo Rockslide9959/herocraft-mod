@@ -118,8 +118,10 @@ public final class RingWorld {
 		}
 		heaps(level, pose, buffers, eye, time);
 		RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
-		fetchHint(g, partial);
-		g = MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
+		if (!MasterStage.active()) {
+			fetchHint(g, partial);
+		}
+		g = MasterStage.active() ? g : MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
 		RingFire.flashes(g);
 		RingSparks.render(g);
 	}
