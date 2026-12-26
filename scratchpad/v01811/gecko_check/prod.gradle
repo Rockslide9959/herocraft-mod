@@ -1,0 +1,11 @@
+// The finished jar in a real (not dev) game, with the mod files in build/realgame/mods: see go.sh
+allprojects { p -> p.afterEvaluate {
+	def type = p.buildscript.classLoader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')
+	def dir = p.file('build/realgame/run')
+	p.tasks.register('realGame', type) {
+		mods.setFrom(p.tasks.named('remapJar'), p.fileTree(p.file('build/realgame/mods')) { include '*.jar' })
+		runDir.set(dir)
+		jvmArgs.addAll('-Xmx4G', '-Dgecko.out=' + dir.absolutePath)
+		programArgs.addAll('--width', '854', '--height', '480')
+	}
+} }
