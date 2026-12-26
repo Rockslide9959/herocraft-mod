@@ -55,6 +55,8 @@ final class Stage {
 	RingInk ink;
 	/** Only the figures, in one colour (an impact frame), or 0. */
 	int flat;
+	/** How much of the figure that is drawn is gone already, from its feet up. */
+	double gone;
 	private final Vec3 origin;
 	private final float turn;
 	private final Camera cam;
@@ -271,17 +273,18 @@ final class Stage {
 
 	/** (time, strength, how long) each: dies away fast. */
 	static Vec3 shake(double t, double... hits) {
-		double a = 0;
+		double a = 0, calm = ShangComfort.calm() ? 0.25 : 1;
 		for (int i = 0; i + 2 < hits.length; i += 3) {
 			double u = (t - hits[i]) / hits[i + 2];
 			if (u >= 0 && u < 1) {
-				a += hits[i + 1] * (1 - u) * (1 - u);
+				a += calm * hits[i + 1] * (1 - u) * (1 - u);
 			}
 		}
 		return a == 0 ? Vec3.ZERO : new Vec3(noise(t * 17, 1) * a, noise(t * 19, 2) * a, noise(t * 23, 3) * a * 0.6);
 	}
 
 	static Vec3 tremble(double t, double a) {
+		a *= ShangComfort.calm() ? 0.25 : 1;
 		return new Vec3(noise(t * 13, 7) * a, noise(t * 14, 8) * a, 0);
 	}
 
@@ -634,13 +637,63 @@ final class Stage {
 			@SuppressWarnings("unchecked")
 			net.minecraft.client.renderer.entity.EntityRenderer<net.minecraft.world.entity.LivingEntity> to = (net.minecraft.client.renderer.entity.EntityRenderer<net.minecraft.world.entity.LivingEntity>) Minecraft
 					.getInstance().getEntityRenderDispatcher().getRenderer(e);
-			to.render(e, 0, 1, pose, buffers, lit(at.add(0, 1, 0)));
+			float edge = (float) (r.at.y - eye.y - 0.35 + gone * 2.7);
+			to.render(e, 0, 1, pose, gone <= 0 ? buffers : type -> new Going(buffers.getBuffer(type), edge), lit(at.add(0, 1, 0)));
 		} finally {
 			MasterStage.rig = null;
 			e.yBodyRot = b;
 			e.yBodyRotO = o;
 			e.hurtTime = hurt;
 			pose.popPose();
+		}
+	}
+
+	/** Nothing below the edge is drawn (the shader leaves out what is nearly clear). */
+	private static final class Going implements VertexConsumer {
+		private final VertexConsumer to;
+		private final float edge;
+		private float y;
+
+		Going(VertexConsumer to, float edge) {
+			this.to = to;
+			this.edge = edge;
+		}
+
+		@Override
+		public VertexConsumer addVertex(float x, float y, float z) {
+			to.addVertex(x, y, z);
+			this.y = y;
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setColor(int r, int g, int b, int a) {
+			to.setColor(r, g, b, (int) (a * clamp(0.1 + (y - edge) * 1.3)));
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv(float u, float v) {
+			to.setUv(u, v);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv1(int u, int v) {
+			to.setUv1(u, v);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv2(int u, int v) {
+			to.setUv2(u, v);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setNormal(float x, float y, float z) {
+			to.setNormal(x, y, z);
+			return this;
 		}
 	}
 

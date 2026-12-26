@@ -19,6 +19,10 @@ import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 public abstract class ShazamJourneyLoadingMixin {
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void projecthero$journeyCover(GuiGraphics g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+		if (com.projecthero.mod.client.shangchi.MasterStage.active()) { // v0.18.11: the third cutscene of the Temple Master flies on through it
+			ci.cancel();
+			return;
+		}
 		int cover = JourneyClient.loadingCover();
 		if (cover == 0) {
 			cover = com.projecthero.mod.client.blackpanther.plane.AncestralPlaneClient.loadingCover(); // v0.17.7: the Ancestral Plane

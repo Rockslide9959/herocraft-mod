@@ -81,11 +81,7 @@ final class ScenePunch implements MasterScene {
 		} else {
 			there = true;
 		}
-		int z = -20;
-		while (z > -50 && !(MasterArena.height(-2, z) > 7 && MasterArena.height(0, z) > 7 && MasterArena.height(2, z) > 7)) {
-			z--;
-		}
-		cz = z + 1.2;
+		cz = MasterArena.cliff();
 		in = new Mime.Line().at(8.6, 0, land(0, 66, 52), 66).at(9.3, 0, land(0, 52, 46), 52).at(9.8, -.5, land(0, 34, 34), 34).at(10.25, 0, land(0, 8, 13), 8).at(SLAM, 0, CY, cz);
 	}
 
@@ -291,7 +287,7 @@ final class ScenePunch implements MasterScene {
 			crater = true;
 			for (int a = -7; a <= 7; a++) {
 				for (int b = -7; b <= 7; b++) {
-					for (int e = -3; e <= 12; e++) {
+					for (int e = -4; e <= 12; e++) {
 						double y = CY + b, r = Math.hypot(a, b * 1.05), dep = 1.6 - r * .42 + Stage.hash(a * 31 + b, 3) * .9;
 						if (y < 0) {
 							continue;
@@ -299,7 +295,7 @@ final class ScenePunch implements MasterScene {
 						BlockPos p = BlockPos.containing(s.world(v(a, y + .5, cz + e - .5)));
 						if (e > -dep && r < 6.2) {
 							world.set(s.level, p, Blocks.AIR.defaultBlockState());
-						} else if (r < 6.5 && !s.level.getBlockState(p).isAir()) {
+						} else if (r < 6.5 && (e > -dep - 2.5 && e <= 0 || !s.level.getBlockState(p).isAir())) { // (the mountains are hollow)
 							double n = Stage.hash(a * 31 + b * 7 + e, 4);
 							world.set(s.level, p, (n < .55 ? Blocks.COBBLESTONE : n < .78 ? Blocks.TUFF : Blocks.ANDESITE).defaultBlockState());
 						}

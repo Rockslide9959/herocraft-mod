@@ -118,6 +118,13 @@ public class TempleMaster extends KungFuFoe {
 	/** He is the one in the other world; the one at home (or the other way round); their place there. Never saved. */
 	private boolean realm, won, gone;
 	private TempleMaster other;
+	/** The cutscene that plays now, or null; never saved. */
+	private MasterScenes.Show show;
+	/** The change goes on from here (ticks of {@link #actTick}). */
+	private int wait;
+	/** The cutscene of this change was shown (so what it shows is done at once); the next one is left out; which way the court lies. */
+	private boolean seen, quick;
+	private float turned;
 	private int slot = -1;
 	private boolean wind, strikes;
 	private Vec3 line = Vec3.ZERO, hopFrom = Vec3.ZERO, hopTo = Vec3.ZERO;
@@ -166,6 +173,37 @@ public class TempleMaster extends KungFuFoe {
 	@Override
 	public boolean scene() {
 		return act == Act.CHANGE || act == Act.VICTORY;
+	}
+
+	MasterScenes.Show show() {
+		return show;
+	}
+
+	/** Where a cutscene leaves him, looking at them. */
+	void placeFor(Vec3 at, Vec3 look) {
+		noPhysics = false;
+		setNoGravity(false);
+		setDeltaMovement(Vec3.ZERO);
+		float yaw = (float) Math.toDegrees(Mth.atan2(at.x - look.x, look.z - at.z));
+		moveTo(at.x, at.y, at.z, yaw, 0);
+		setYBodyRot(yaw);
+		setYHeadRot(yaw);
+	}
+
+	/** True while the cutscene plays. */
+	private boolean playing() {
+		if (show == null) {
+			return false;
+		}
+		List<ServerPlayer> all = present();
+		MasterScenes.hold(show, all);
+		if (!show.skipped && actTick < show.ticks) {
+			return true;
+		}
+		MasterScenes.over(show, all);
+		turned = show.turn;
+		wait = actTick;
+		return false;
 	}
 
 	// ================================================================ what the client reads
@@ -403,6 +441,7 @@ public class TempleMaster extends KungFuFoe {
 	protected void ends() {
 		restore();
 		act = Act.NONE;
+		show = null;
 		noPhysics = false;
 		burnt.clear();
 		onPad.clear();
@@ -456,6 +495,9 @@ public class TempleMaster extends KungFuFoe {
 	public void leave(UUID id, ServerPlayer p, String key) {
 		boolean was = fighters().contains(id);
 		super.leave(id, p, key);
+		if (was && show != null && p != null && p.connection != null && p.connection.isAcceptingMessages()) {
+			MasterScenes.stop(p);
+		}
 		if (was && realm && p != null && p.connection != null && p.connection.isAcceptingMessages()) {
 			MasterArena.sendHome(p);
 		}
@@ -482,7 +524,6 @@ public class TempleMaster extends KungFuFoe {
 		List<ServerPlayer> all = present();
 		List<ServerPlayer> get = all.stream().filter(p -> !ShangChi.hasRings(p) && !p.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS))).toList(); // everyone who fought
 		for (ServerPlayer p : all) {
-			say(p, get.contains(p) ? "give" : "spar");
 			p.giveExperiencePoints(200);
 		}
 		won = true;
@@ -492,8 +533,13 @@ public class TempleMaster extends KungFuFoe {
 		setNoGravity(false);
 		Vec3 m = middle();
 		teleportTo(m.x, m.y, m.z);
-		MasterScenes.begin(this, MasterScenes.VICTORY, all);
-		sound(SoundEvents.BELL_BLOCK, 1.6f, 0.8f);
+		show = realm ? MasterScenes.begin(this, MasterScenes.VICTORY, all, false) : null;
+		if (show == null) {
+			sound(SoundEvents.BELL_BLOCK, 1.6f, 0.8f);
+		}
+		for (ServerPlayer p : all) {
+			say(p, get.contains(p) ? "give" : "spar");
+		}
 		for (ServerPlayer p : get) {
 			ItemStack rings = new ItemStack(TenRingsItem.TEN_RINGS);
 			if (!p.getInventory().add(rings)) {
@@ -511,13 +557,22 @@ public class TempleMaster extends KungFuFoe {
 					drop.setTarget(p.getUUID());
 				}
 			}
-			level().playSound(null, p.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, getSoundSource(), 0.8f, 1f);
+			if (show == null) {
+				level().playSound(null, p.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, getSoundSource(), 0.8f, 1f);
+			}
 		}
 	}
 
 	/** Beaten: he kneels, bows, and goes up in light. Then everyone is back at the gate. */
 	private void victory() {
 		ServerLevel l = (ServerLevel) level();
+		if (playing()) {
+			return;
+		}
+		if (show != null) {
+			show = null;
+			actTick = VICTORY;
+		}
 		if (actTick == 0) {
 			play(ShangAnim.KNEEL);
 		} else if (actTick == 40) {
@@ -595,6 +650,7 @@ public class TempleMaster extends KungFuFoe {
 	private void change(int to) {
 		done(0);
 		begin(Act.CHANGE);
+		show = null;
 		step = to;
 		perch = -1;
 		entityData.set(OMENS, new CompoundTag());
@@ -623,22 +679,36 @@ public class TempleMaster extends KungFuFoe {
 			return;
 		}
 		if (actTick == 0) {
-			MasterScenes.begin(this, step, present());
-			hop(home().getBottomCenter(), false);
+			seen = false;
+			if (step == 3 && quick) { // (they have skipped the first half of it)
+				quick = false;
+				wait = 0;
+				seen = true;
+				placeFor(middle().add(0.3, 0, MasterArena.cliff() + 13), middle().add(0, 0, MasterArena.cliff()));
+			} else {
+				show = MasterScenes.begin(this, step, present(), step == 3);
+				seen = show != null;
+				if (seen) {
+					restore();
+				} else {
+					hop(home().getBottomCenter(), false);
+					wait = hopTicks;
+				}
+			}
 		}
-		if (actTick < hopTicks) {
+		if (playing()) {
+			return;
+		}
+		show = null;
+		if (actTick < wait) {
 			hopping();
 			return;
 		}
-		int t = actTick - hopTicks - MasterScenes.length(step);
-		if (t < 0) {
-			if (actTick == hopTicks) {
+		int t = actTick - wait;
+		if (t == 0) {
+			if (!seen) {
 				land();
 			}
-			return;
-		}
-		if (t == 0) {
-			land();
 			restore();
 			if (step != 4) {
 				entityData.set(PHASE, step);
@@ -658,10 +728,22 @@ public class TempleMaster extends KungFuFoe {
 				toppleCd = 50;
 				hurlCd = 110;
 				perchCd = 200;
-				for (int i = 0; i < PILLARS; i++) {
-					omen("Rises", pillar(i), new Vec3(0, tall(i), 0));
+				if (seen) { // they have watched them grow: they stand, and he is on one
+					perch = 0;
+					Vec3 on = middle().add(new Vec3(3.4, 0, 10.5).yRot(turned));
+					for (int i = 0; i < PILLARS; i++) {
+						while (grow(i, true)) {
+							perch = pillar(i).distanceToSqr(on) < pillar(perch).distanceToSqr(on) ? i : perch;
+						}
+					}
+					Vec3 top = pillar(perch);
+					placeFor(top.add(0, tall(perch), 0), present().isEmpty() ? middle() : present().getFirst().position());
+				} else {
+					for (int i = 0; i < PILLARS; i++) {
+						omen("Rises", pillar(i), new Vec3(0, tall(i), 0));
+					}
+					sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.4f, 0.7f);
 				}
-				sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.4f, 0.7f);
 			} else if (step == 3) {
 				laneCd = 60;
 				dragonCd = 260;
@@ -669,7 +751,7 @@ public class TempleMaster extends KungFuFoe {
 			}
 		}
 		if (step == 4) {
-			if (t == 30) {
+			if (t == (seen ? 0 : 30)) {
 				toTheSky();
 				entityData.set(SINCE, (int) level().getGameTime());
 				hurlCd = 80;
@@ -677,7 +759,14 @@ public class TempleMaster extends KungFuFoe {
 			}
 		} else if (step == 5) {
 			quakeCd = 80;
-			if (t % 7 == 5) {
+			if (seen && t == 0) {
+				for (int i = 1; i < MasterArena.COUNT; i++) {
+					if ((alive() >> i & 1) != 0) {
+						MasterArena.remove((ServerLevel) level(), slot, i);
+					}
+				}
+				entityData.set(ALIVE, 1);
+			} else if (t % 7 == 5) {
 				for (int i = 1; i < MasterArena.COUNT; i++) {
 					if ((alive() >> i & 1) != 0) {
 						drop(i);
@@ -691,10 +780,10 @@ public class TempleMaster extends KungFuFoe {
 				}
 			}
 		}
-		if (t % 14 == 13 && t < 50) {
+		if (!seen && t % 14 == 13 && t < 50) {
 			play(ShangAnim.CALL);
 		}
-		if (t >= CHANGE_TICKS + (step == 4 ? 20 : 0)) {
+		if (t >= (seen ? step == 5 ? 30 : 16 : CHANGE_TICKS + (step == 4 ? 20 : 0))) {
 			for (int i = 1; step == 5 && i < MasterArena.COUNT; i++) {
 				if ((alive() >> i & 1) != 0) {
 					drop(i);
@@ -702,6 +791,11 @@ public class TempleMaster extends KungFuFoe {
 			}
 			done(10);
 			leapCd = Math.min(leapCd, 60);
+			if (seen && step == 2) {
+				perch = -1;
+				begin(Act.LEAP);
+				actTick = -1;
+			}
 		}
 	}
 
@@ -709,9 +803,22 @@ public class TempleMaster extends KungFuFoe {
 	private void punch() {
 		List<ServerPlayer> all = present();
 		if (actTick == 0) {
-			MasterScenes.begin(this, 3, all);
-			play(ShangAnim.FIST_4);
-			sound(SoundEvents.BEACON_POWER_SELECT, 1.2f, 1.4f);
+			restore();
+			show = MasterScenes.begin(this, 3, all, false);
+			if (show != null) {
+				show.ticks = MasterScenes.SKY;
+			} else {
+				play(ShangAnim.FIST_4);
+				sound(SoundEvents.BEACON_POWER_SELECT, 1.2f, 1.4f);
+			}
+		}
+		if (show != null) {
+			MasterScenes.hold(show, all);
+			if (show.skipped || actTick >= show.ticks) {
+				quick = show.skipped;
+				handOver();
+			}
+			return;
 		}
 		if (actTick == 6) {
 			for (ServerPlayer p : all) {
@@ -721,7 +828,7 @@ public class TempleMaster extends KungFuFoe {
 			}
 			sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.6f, 0.8f);
 		}
-		if (actTick >= 20 + MasterScenes.length(3)) {
+		if (actTick >= 20) {
 			handOver();
 		}
 	}
@@ -755,6 +862,9 @@ public class TempleMaster extends KungFuFoe {
 		d.entityData.set(MIDDLE, c);
 		d.counterCd = 200;
 		d.change(3);
+		d.quick = quick;
+		quick = false;
+		show = null;
 	}
 
 	/** Up onto the pieces of the earth. */
@@ -772,9 +882,13 @@ public class TempleMaster extends KungFuFoe {
 		teleportTo(m.x, m.y, m.z);
 		List<ServerPlayer> all = present();
 		for (int i = 0; i < all.size(); i++) {
-			double a = -Math.PI / 2 + (i - (all.size() - 1) / 2.0) * 0.5;
+			double a = -Math.PI / 2 + (i - (all.size() - 1) / 2.0) * 0.5, side = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 2.0;
 			ServerPlayer p = all.get(i);
-			p.teleportTo(l, m.x + Math.cos(a) * 7, m.y, m.z + Math.sin(a) * 7, 0, 0);
+			if (seen) { // as the cutscene left them
+				p.teleportTo(l, m.x + 1.2 + side, m.y, m.z + 9.2, 180, 0);
+			} else {
+				p.teleportTo(l, m.x + Math.cos(a) * 7, m.y, m.z + Math.sin(a) * 7, 0, 0);
+			}
 			p.setDeltaMovement(Vec3.ZERO);
 			p.hurtMarked = true;
 			p.resetFallDistance();
@@ -782,7 +896,7 @@ public class TempleMaster extends KungFuFoe {
 	}
 
 	/** One layer more of pillar {@code i}; false if somebody is in the way. */
-	private boolean grow(int i) {
+	private boolean grow(int i, boolean quiet) {
 		ServerLevel l = (ServerLevel) level();
 		int y = pillars[i], h = tall(i);
 		Vec3 f = pillar(i);
@@ -805,7 +919,7 @@ public class TempleMaster extends KungFuFoe {
 				}
 			}
 		}
-		if (y % 3 == 0) {
+		if (y % 3 == 0 && !quiet) {
 			l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE_BRICKS.defaultBlockState()), f.x, f.y + 0.2, f.z, 14, 1.4, 0.1, 1.4, 0.1);
 			l.playSound(null, BlockPos.containing(f), SoundEvents.DEEPSLATE_BREAK, getSoundSource(), 0.8f, 0.6f);
 		}
@@ -1075,7 +1189,7 @@ public class TempleMaster extends KungFuFoe {
 				if (pillars[i] == 0 && now > growsAt[i] + 1 && act != Act.CHANGE) {
 					omen("Rises", pillar(i), new Vec3(0, tall(i), 0));
 				}
-				grow(i);
+				grow(i, false);
 			}
 		}
 		for (Tag q : court().getList("Falls", Tag.TAG_COMPOUND)) {

@@ -25,6 +25,11 @@ interface MasterScene {
 		return null;
 	}
 
+	/** The one that belongs to {@code t}, if there are more. */
+	default Line line(double t) {
+		return line();
+	}
+
 	/** White over everything, 0..1. */
 	default double white(double t) {
 		return 0;

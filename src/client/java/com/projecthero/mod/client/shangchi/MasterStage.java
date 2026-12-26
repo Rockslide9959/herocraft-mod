@@ -51,6 +51,11 @@ public final class MasterStage {
 		SCENES[4] = new SceneRitual();
 		SCENES[5] = new ScenePlatform();
 		SCENES[6] = new SceneVictory();
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+			if (scene != null && mc.player != null) {
+				mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); // the ground he stands on may be in the air now
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(MasterScenePayload.TYPE, (p, c) -> c.client().execute(() -> accept(p)));
 		CinematicClient.other = new CinematicClient.Other() {
 			@Override
@@ -122,7 +127,7 @@ public final class MasterStage {
 		double t = time();
 		scene.sounds(cast, heard, t);
 		heard = t;
-		if (info.seen() && !asked && t > 0.5 && mc.screen == null && held(mc)) {
+		if (info.seen() && !asked && t > 0.5 && (mc.screen == null || mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen) && held(mc)) {
 			asked = true;
 			ClientPlayNetworking.send(new MasterSkipPayload(info.master()));
 		}
@@ -301,7 +306,7 @@ public final class MasterStage {
 		int bar = Math.round(h * 0.1f);
 		g.fill(0, 0, w, bar, 0xFF000000);
 		g.fill(0, h - bar, w, h, 0xFF000000);
-		MasterScene.Line say = scene.line();
+		MasterScene.Line say = scene.line(t);
 		if (say != null) {
 			double a = Stage.inOut(t, say.in(), say.full(), say.out(), say.gone());
 			if (a > 0.03) {

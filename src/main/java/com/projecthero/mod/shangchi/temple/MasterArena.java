@@ -282,6 +282,15 @@ public final class MasterArena {
 		return Mth.floor(wall + Math.max(far, peak + 3 * noise(x / 3.0, z / 3.0, 9) * Math.min(1, peak / 10)));
 	}
 
+	/** Where the cliff in the north is, from the middle: the third cutscene throws somebody into it. */
+	public static double cliff() {
+		int z = -20;
+		while (z > -50 && !(height(-2, z) > 7 && height(0, z) > 7 && height(2, z) > 7)) {
+			z--;
+		}
+		return z + 1.2;
+	}
+
 	private static void land(ServerLevel l, BlockPos o, int x0, int x1, int z0, int z1) {
 		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 		for (int x = x0; x < x1; x++) {
@@ -385,6 +394,12 @@ public final class MasterArena {
 				l.setBlock(m.set(o.getX() + cx + x, top + y, o.getZ() + cz + z), there ? s : Blocks.AIR.defaultBlockState(), FLAGS);
 			}
 		});
+	}
+
+	/** Gone without a trace: everyone has just seen it break. */
+	public static void remove(ServerLevel l, int slot, int i) {
+		int w = Mth.ceil(PIECES[i][2]) + 1;
+		slice(l, origin(l, slot), i, -w, w, false);
 	}
 
 	/** Its ring has let go: piece {@code i} is gone, lumps of it fall. */

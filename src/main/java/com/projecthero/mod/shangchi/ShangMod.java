@@ -47,6 +47,8 @@ public final class ShangMod {
 				RingConstructs.pick(p, payload.action());
 			}
 		}));
+		ServerPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.MasterSkipPayload.TYPE,
+				(q, c) -> c.server().execute(() -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(c.player(), q)));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer p && ShangChi.hasPower(p)) {
 				ShangMoves.fought(p);
