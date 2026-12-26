@@ -254,16 +254,16 @@ public class KryptonianV01416GameTests implements FabricGameTest {
 	public void xrayIsAFreeToggleThatIgnoresKeyRepeat(GameTestHelper helper) {
 		ServerPlayer p = hero(helper);
 		Kryptonian.setSolar(p, 40f);
-		// v0.18.11: a tap is read when the key comes up (held, V is Super Speed)
+		// v0.18.11: on the press again (V has no hold any more)
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
-		helper.assertFalse(Kryptonian.xrayActive(p), "nothing yet: it could still be a hold");
-		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
 		helper.assertTrue(Kryptonian.xrayActive(p), "V: on");
 		helper.assertTrue(p.getEffect(MobEffects.NIGHT_VISION) != null, "with night vision");
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true); // the keyboard's auto-repeat while V is held
 		helper.assertTrue(Kryptonian.xrayActive(p), "a held key does not flick it back off");
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
+		helper.assertTrue(Kryptonian.xrayActive(p), "nor does letting go");
+		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		helper.assertFalse(Kryptonian.xrayActive(p), "V again: off");
 		helper.assertTrue(p.getEffect(MobEffects.NIGHT_VISION) == null, "its night vision goes too");
 		helper.assertTrue(Math.abs(Kryptonian.solar(p) - 40f) < EPS, "free");
