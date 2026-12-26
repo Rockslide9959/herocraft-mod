@@ -35,8 +35,45 @@ public final class RingPaths {
 		return Vec3.directionFromRotation(0f, p.getYRot());
 	}
 
-	/** How long a ring takes to fly home from {@code dist} blocks away. */
-	public static int homeTicks(double dist) {
-		return Mth.clamp((int) Math.round(8 + dist * 0.5), 9, 24);
+	/** A ring on its way home: its top speed in blocks a tick (40 blocks a second), and how much faster it gets each tick. */
+	public static final double FAST = 2.0, FASTER = 0.13;
+
+	/**
+	 * How fast a ring on its way home goes {@code dt} ticks later: it gathers speed, and slows down for the hand. {@code left}: blocks still to
+	 * go; {@code away}: how fast he moves off from it; {@code age}: ticks since it set out (if he keeps outrunning it, it gets faster).
+	 */
+	public static double speed(double v, double left, double away, double age, double dt) {
+		double most = FAST + Math.max(0, age - 70) * 0.04 + Math.max(0, away);
+		return Math.min(Math.min(most, v + FASTER * dt), 0.42 + left * 0.26 + Math.max(0, away));
+	}
+
+	/** The length of the way from {@code a} round these corners to {@code b}. */
+	public static double length(Vec3 a, java.util.List<Vec3> way, Vec3 b) {
+		double l = 0;
+		for (Vec3 c : way) {
+			l += a.distanceTo(c);
+			a = c;
+		}
+		return l + a.distanceTo(b);
+	}
+
+	/** The point {@code s} blocks along it, and in {@code leg[0]} which leg that is (0 = to the first corner). */
+	public static Vec3 along(Vec3 a, java.util.List<Vec3> way, Vec3 b, double s, int[] leg) {
+		for (int i = 0; i <= way.size(); i++) {
+			Vec3 to = i < way.size() ? way.get(i) : b;
+			double d = a.distanceTo(to);
+			if (s <= d || i == way.size()) {
+				leg[0] = i;
+				return d < 1.0e-6 ? to : a.lerp(to, Mth.clamp(s / d, 0, 1));
+			}
+			s -= d;
+			a = to;
+		}
+		return b;
+	}
+
+	/** Where the rings come home to, near enough: his chest. */
+	public static Vec3 chest(net.minecraft.world.entity.Entity p) {
+		return p.position().add(0, p.getBbHeight() * 0.6, 0);
 	}
 }

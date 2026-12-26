@@ -445,6 +445,19 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("shots_night", 70, 2f, () -> mobs(0, 9), () -> fixed(2.7, 1.8, -0.9, 0.1, 1.2, 1.5), press(R, false, 4, 40));
 		both("throw", 74, 2f, () -> mobs(0, 7, 2, 10, -2, 10), () -> fixed(2.9, 2.5, -2.2, 0, 1.1, 2.4), press(G, false, 4, 6));
 		clip("throw_face", 74, () -> { field(2f); mobs(0, 9); fixed(1.6, 1.5, 6.4, 0, 1.2, 0); }, press(G, false, 4, 6));
+		// ---- kit v2, step 1: the way home
+		Runnable wall = () -> blocks(-6, 0, 8, 6, 5, 9, Blocks.STONE_BRICKS);
+		both("home_wall", 90, 4f, wall, () -> fixed(9, 7.5, -3, 0, 1.6, 6), lay(-20, 0, 0.6, 15, 0), call(8));
+		both("home_open", 90, 4f, () -> { }, () -> fixed(3.6, 2.2, -2.6, 0, 1.2, 3), lay(-20, 0, 0.6, 26, 0), call(8));
+		both("home_far", 110, 0f, () -> { }, () -> fixed(3.6, 2.2, -2.6, 0, 1.2, 3), lay(-20, 0, 0.6, 62, 0), call(8));
+		both("home_behind", 80, 4f, () -> { }, () -> fixed(2.4, 1.9, 2.9, 0, 1.1, -0.6), lay(-20, 1, 0.6, -7, 0), call(8));
+		Runnable house = () -> { blocks(-4, 0, -4, 4, 4, 5, Blocks.SPRUCE_PLANKS); blocks(-3, 0, -3, 3, 3, 4, Blocks.AIR); blocks(4, 0, 0, 4, 1, 0, Blocks.AIR); };
+		both("home_house", 100, 4f, house, () -> fixed(13, 9, 3, 1, 1, 1), lay(-20, 0, 0.6, 14, 0), call(8));
+		clip("home_house_in", 100, () -> { field(4f); house.run(); fixed(-2.6, 2.6, -2.4, 0.4, 1.1, 0.6); }, lay(-20, 0, 0.6, 14, 0), call(8));
+		clip("home_shut", 70, () -> { field(4f); house.run(); blocks(4, 0, 0, 4, 1, 0, Blocks.SPRUCE_PLANKS); fixed(-2.6, 2.6, -2.4, 0.4, 1.1, 0.6); }, lay(-20, 0, 0.6, 14, 0), call(8));
+		clip("home_arm_slow", 60, () -> { field(4f); fixed(1.5, 1.6, 1.7, 0.2, 1.25, 0.5); }, lay(-20, 0, 0.6, 9, 0), call(4));
+		clip("home_arm_back", 60, () -> { field(4f); fixed(1.9, 1.7, -0.9, 0.2, 1.25, 0.6); }, lay(-20, -5, 0.6, 5, 0), call(4));
+		both("home_run", 120, 4f, () -> { blocks(-3, 0, 4, 3, 5, 14, Blocks.STONE_BRICKS); }, () -> fixed(12, 11, 2, 1, 0, 8), lay(-20, -5, 0.6, 24, 0), call(4), turn(0, 1, 270f, 4f), hold(w, 2, 118), hold(run, 2, 118), turn(18, 24, 180f, 4f), turn(56, 62, 90f, 4f));
 		// ---- step 2: the moves
 		Object[] taps = all(press(R, false, 4, 6), press(R, false, 13, 15), press(R, false, 22, 24), press(R, false, 31, 33));
 		both("combo_fist", 84, 6f, () -> mobs(0, 2.3), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 1.2), taps);
@@ -545,6 +558,28 @@ public final class ShangFilmHarness implements ClientModInitializer {
 
 	private static Object[] pick(int what, int t) {
 		return srv(t + 2, p -> System.out.println("[HARNESS] pick " + what + " " + com.projecthero.mod.shangchi.RingConstructs.pick(p, what)));
+	}
+
+	/** All ten lie in the world, {@code x} right, {@code y} up, {@code z} ahead. */
+	private static Object[] lay(int t, double x, double y, double z, double dx) {
+		return srv(t, p -> {
+			var r = com.projecthero.mod.shangchi.rings.Rings.take(p, 10, 0);
+			for (int k = 0; k < r.size(); k++) {
+				com.projecthero.mod.shangchi.rings.Rings.place(p, r.get(k), 0, 4000, rel(x + (k % 5 - 2) * 0.7, y + k / 5 * 0.7, z), new Vec3(0, 0, 1), 0.3f);
+			}
+		});
+	}
+
+	private static long called;
+
+	private static Object[] call(int t) {
+		return all(srv(t, p -> { called = p.level().getGameTime(); long n = System.nanoTime(); com.projecthero.mod.shangchi.rings.Rings.recall(p, 1); System.out.println("[HARNESS] recall us " + (System.nanoTime() - n) / 1000); }), srv(t + 6, p -> { var s = com.projecthero.mod.shangchi.rings.Rings.peek(p); System.out.println("[HARNESS] ways " + java.util.stream.IntStream.range(0, 10).mapToObj(i -> s.ring(i).how() + ":" + s.ring(i).way().size()).toList()); }), when(t, () -> homeAt = 0), when(t + 1, () -> every = ShangFilmHarness::home));
+	}
+
+	private static volatile int homeAt;
+
+	private static void home() {
+		server(p -> { if (homeAt == 0 && com.projecthero.mod.shangchi.rings.Rings.onArms(p) == 10) { homeAt = (int) (p.level().getGameTime() - called); System.out.println("[HARNESS] all home after " + homeAt); } });
 	}
 
 	private static void style(ServerPlayer p, boolean wind) {

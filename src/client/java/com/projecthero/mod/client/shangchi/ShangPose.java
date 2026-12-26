@@ -189,6 +189,7 @@ public final class ShangPose {
 		}
 		float w = b.weight;
 		if (w <= 0.001f) {
+			catching(p, m);
 			return;
 		}
 		TOUCHED.add(m);
@@ -224,6 +225,20 @@ public final class ShangPose {
 		}
 		boolean ground = swing == null && !(clipAge(p) >= 0 && (b.anim == ShangAnim.STEPS || b.anim == ShangAnim.DASH));
 		put(m, h, w, legs, still, w * b.arms, root, mid, p.isCrouching() ? -2 : 0, swing != null ? 0.35f : 1, ground);
+		if (swing == null && !clip(p)) {
+			catching(p, m);
+		}
+	}
+
+	/** His rings come home: that arm goes out to where he looks, straight, and they come over the hand and down it. */
+	private static void catching(Player p, HumanoidModel<?> m) {
+		for (int a = 0; a < 2; a++) {
+			float k = RingFlight.reach(p, a == 0);
+			if (k > 0.001f) {
+				float up = Mth.clamp(m.head.xRot, -0.9f, 0.6f) - 1.45f, out = m.head.yRot * 0.8f + (a == 0 ? 0.13f : -0.13f);
+				blend(a == 0 ? m.rightArm : m.leftArm, new Quaternionf().rotationZYX(0, out, up), k);
+			}
+		}
 	}
 
 	/**

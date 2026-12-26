@@ -47,12 +47,17 @@ public final class ShangFp {
 			return false;
 		}
 		RingsState r = Rings.peek(p);
-		return p.getMainHandItem().isEmpty() || ShangPose.clip(p) || r.shape(RingShape.SWING) != null || r.shape(RingShape.PULL) != null;
+		return p.getMainHandItem().isEmpty() || ShangPose.clip(p) || catching(p) || r.shape(RingShape.SWING) != null || r.shape(RingShape.PULL) != null;
 	}
 
 	/** Nothing in the other hand is drawn while a move uses both arms. */
 	public static boolean hidesOffHand(AbstractClientPlayer p) {
-		return ShangPose.clip(p);
+		return ShangPose.clip(p) || catching(p);
+	}
+
+	/** His arms are out for the rings (not while he eats, draws a bow or strikes with what he holds). */
+	private static boolean catching(AbstractClientPlayer p) {
+		return !p.isUsingItem() && !p.swinging && (RingFlight.reach(p, true) > 0.02f || RingFlight.reach(p, false) > 0.02f);
 	}
 
 	/** The world pass is about to start: the arms as last drawn, turned with this frame's camera. */
@@ -150,13 +155,19 @@ public final class ShangFp {
 		for (int a = 0; a < 2; a++) {
 			boolean right = a == 0;
 			float s = right ? 1 : -1;
-			if (!right && !p.getOffhandItem().isEmpty() && !ShangPose.clip(p)) {
+			if (!right && !p.getOffhandItem().isEmpty() && !hidesOffHand(p)) {
 				continue;
 			}
 			Vector3f palm = reach(v, stance, right ? ShangClips.RH : ShangClips.LH, right);
 			Vector3f easy = new Vector3f(s * 0.36f, -0.40f + 0.006f * Mth.sin((float) now * 0.1f + a), -0.78f);
 			palm = easy.lerp(palm, w);
 			Vector3f elbow = new Vector3f(palm).add(s * Mth.lerp(w, 0.20f, 0.24f), -0.40f, Mth.lerp(w, 0.42f, 0.50f));
+			float out = ShangPose.clip(p) ? 0 : RingFlight.reach(p, right);
+			if (out > 0) { // held out for his rings: the whole forearm in sight
+				Vector3f to = new Vector3f(s * 0.27f, -0.17f, -0.98f);
+				palm.lerp(to, out);
+				elbow.lerp(to.add(s * 0.17f, -0.30f, 0.52f, new Vector3f()), out);
+			}
 			if (swing != null && right) { // his hand is on the chain
 				Vec3 d = swing.a().subtract(p.getEyePosition(partial)).normalize();
 				Vector3f in = new Quaternionf(Minecraft.getInstance().gameRenderer.getMainCamera().rotation()).invert().transform(d.toVector3f());

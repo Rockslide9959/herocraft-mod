@@ -1,5 +1,8 @@
 package com.projecthero.mod.shangchi.rings;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
@@ -11,35 +14,51 @@ import net.minecraft.world.phys.Vec3;
  * @param shape the {@link RingShape} kind it is part of ({@link #SHAPE} only)
  * @param idx   its place in that shape
  * @param at    when this began
- * @param ticks how long it takes (shot: the way out; back: the way home; placed: how long it stays)
- * @param a     shot: where it started; placed: the way its hole faces
+ * @param ticks how long it takes (shot: the way out; placed: how long it stays; back as a ghost: until it is on his arm)
+ * @param a     shot, back: where it started; placed: the way its hole faces
  * @param b     shot: the far end; placed: where it hangs
- * @param bend  shot: how far it curves sideways; placed: its radius
- * @param ghost back only: it can't fly home (blocks, too far), so it burns out where it is and forms again on his arm
+ * @param bend  shot: how far it curves sideways; placed: its radius; back: how fast it goes at the start
+ * @param how   back only: {@link #FLY}, {@link #WAIT}, {@link #AFAR} or {@link #GHOST}
+ * @param way   back only: the corners it flies round, in order; from the last one it goes straight to him
  */
-public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, Vec3 b, float bend, boolean ghost) {
+public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, Vec3 b, float bend, byte how, List<Vec3> way) {
 	public static final byte HOME = 0, SHOT = 1, SHAPE = 2, BACK = 3, PLACED = 4;
-	public static final Ring ON_ARM = new Ring(HOME, (byte) 0, (byte) 0, 0L, 0, Vec3.ZERO, Vec3.ZERO, 0f, false);
+	/**
+	 * How a ring comes home. {@link #FLY}: from where it is, round what is in the way. {@link #WAIT}: called, but its way is still being looked for
+	 * (a few ticks). {@link #AFAR}: from another dimension or land that isn't loaded: it flies in from the side it lies on. {@link #GHOST}: there
+	 * is no way at all, so it burns out where it is and forms again before his hand.
+	 */
+	public static final byte FLY = 0, WAIT = 1, AFAR = 2, GHOST = 3;
+	public static final Ring ON_ARM = new Ring(HOME, (byte) 0, (byte) 0, 0L, 0, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
 
 	static Ring shot(long at, int ticks, Vec3 a, Vec3 b, float bend) {
-		return new Ring(SHOT, (byte) 0, (byte) 0, at, Math.max(1, ticks), a, b, bend, false);
+		return new Ring(SHOT, (byte) 0, (byte) 0, at, Math.max(1, ticks), a, b, bend, FLY, List.of());
 	}
 
 	static Ring inShape(long at, int kind, int idx) {
-		return new Ring(SHAPE, (byte) kind, (byte) idx, at, 0, Vec3.ZERO, Vec3.ZERO, 0f, false);
+		return new Ring(SHAPE, (byte) kind, (byte) idx, at, 0, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
 	}
 
-	/** {@code from}: where it sets off (only the server's own sums use it). */
-	static Ring back(long at, int ticks, Vec3 from, boolean ghost) {
-		return new Ring(BACK, (byte) 0, (byte) 0, at, Math.max(1, ticks), from, Vec3.ZERO, 0f, ghost);
+	/** On its way home from {@code from}, {@code speed} blocks a tick to begin with. */
+	static Ring back(long at, byte how, Vec3 from, List<Vec3> way, float speed) {
+		return new Ring(BACK, (byte) 0, (byte) 0, at, 16, from, Vec3.ZERO, speed, how, List.copyOf(way));
+	}
+
+	/** The same flight, on along these corners. */
+	Ring along(List<Vec3> corners) {
+		return new Ring(mode, shape, idx, at, ticks, a, b, bend, how, List.copyOf(corners));
 	}
 
 	static Ring placed(long at, int ticks, Vec3 pos, Vec3 axis, float radius) {
-		return new Ring(PLACED, (byte) 0, (byte) 0, at, Math.max(1, ticks), axis, pos, radius, false);
+		return new Ring(PLACED, (byte) 0, (byte) 0, at, Math.max(1, ticks), axis, pos, radius, FLY, List.of());
 	}
 
 	public boolean home() {
 		return mode == HOME;
+	}
+
+	public boolean ghost() {
+		return how == GHOST;
 	}
 
 	void write(RegistryFriendlyByteBuf buf) {
@@ -55,8 +74,11 @@ public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, 
 				buf.writeByte(idx);
 			}
 			case BACK -> {
-				buf.writeBoolean(ghost);
+				buf.writeByte(how);
+				buf.writeFloat(bend);
 				vec(buf, a);
+				buf.writeVarInt(way.size());
+				way.forEach(v -> vec(buf, v));
 			}
 			default -> {
 				vec(buf, a);
@@ -74,12 +96,19 @@ public record Ring(byte mode, byte shape, byte idx, long at, int ticks, Vec3 a, 
 		long at = buf.readVarLong();
 		int ticks = buf.readVarInt();
 		return switch (mode) {
-			case SHAPE -> new Ring(mode, buf.readByte(), buf.readByte(), at, ticks, Vec3.ZERO, Vec3.ZERO, 0f, false);
+			case SHAPE -> new Ring(mode, buf.readByte(), buf.readByte(), at, ticks, Vec3.ZERO, Vec3.ZERO, 0f, FLY, List.of());
 			case BACK -> {
-				boolean ghost = buf.readBoolean();
-				yield new Ring(mode, (byte) 0, (byte) 0, at, ticks, vec(buf), Vec3.ZERO, 0f, ghost);
+				byte how = buf.readByte();
+				float speed = buf.readFloat();
+				Vec3 from = vec(buf);
+				int n = Math.min(256, buf.readVarInt());
+				List<Vec3> way = new ArrayList<>(n);
+				for (int i = 0; i < n; i++) {
+					way.add(vec(buf));
+				}
+				yield new Ring(mode, (byte) 0, (byte) 0, at, ticks, from, Vec3.ZERO, speed, how, List.copyOf(way));
 			}
-			default -> new Ring(mode, (byte) 0, (byte) 0, at, ticks, vec(buf), vec(buf), buf.readFloat(), false);
+			default -> new Ring(mode, (byte) 0, (byte) 0, at, ticks, vec(buf), vec(buf), buf.readFloat(), FLY, List.of());
 		};
 	}
 

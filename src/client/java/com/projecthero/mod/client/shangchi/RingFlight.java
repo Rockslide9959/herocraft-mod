@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Shang-Chi: how each ring gets from where the server says it was to where it says it is now. A ring slides down the forearm and
- * off the hand, flies its own curved, spinning way, and coming home it swoops round to the hand, slides up the arm, goes a little too far,
+ * off the hand, flies its own curved, spinning way, and comes home by {@link RingHome}: over the hand and up the arm, a little too far,
  * settles back and rings. Nothing ever jumps: every change starts from where the ring is drawn right now. Runs on this client's clock, so
  * a slow server only makes the pauses longer.
  */
@@ -36,8 +36,8 @@ public final class RingFlight {
 	/** Model pixels down the arm: the five places, the wrist first; and just past the finger tips, where a ring leaves and arrives. */
 	static final float[] SLOT = { 8.65f, 7.65f, 6.65f, 5.65f, 4.65f };
 	static final float OFF_HAND = 13.6f;
-	/** Ticks to slide off, and to slide up again. */
-	static final double SLIDE_OFF = 1.7, SLIDE_ON = 3.2;
+	/** Ticks to slide off. */
+	static final double SLIDE_OFF = 1.7;
 	private static final int ARM = 0, OUT = 1, RETURN = 2;
 
 	/** One ring as it is drawn. */
@@ -47,6 +47,8 @@ public final class RingFlight {
 		/** When this phase begins (this client's clock; later than now = it still waits). */
 		double since;
 		double dur;
+		/** Its flight home ({@link #RETURN}); null while it waits. */
+		RingHome flight;
 		boolean fromArm, ghost, /** in the middle of an energy ring, racing */ racing;
 		// where the phase began
 		Vec3 p0 = Vec3.ZERO, v0 = Vec3.ZERO;
@@ -98,6 +100,9 @@ public final class RingFlight {
 		final Stilts stilts = new Stilts();
 		double seenAt;
 		double clinkAt;
+		/** Each arm held out for the rings that come home, 0..1. */
+		final float[] reach = new float[2];
+		double reachAt;
 
 		Track() {
 			for (int i = 0; i < views.length; i++) {
@@ -123,6 +128,50 @@ public final class RingFlight {
 
 		Vec3 armAxis(Player p, boolean right, float partial) {
 			return armFresh(right) ? onArm(p, right, 12, partial).subtract(onArm(p, right, 6, partial)).normalize() : p.getViewVector(partial);
+		}
+
+		/** The arm as a ring coming home needs it. */
+		RingHome.Arm homeArm(Player p, boolean right, float partial) {
+			Vec3 gate = onArm(p, right, OFF_HAND, partial), axis = armAxis(p, right, partial), feet = p.getPosition(partial);
+			Vec3 side = RingPaths.side(Vec3.directionFromRotation(0, p.getViewYRot(partial)));
+			double height = p.getBbHeight();
+			float size = 0.25f * zoom;
+			return new RingHome.Arm() {
+				@Override
+				public Vec3 gate() {
+					return gate;
+				}
+
+				@Override
+				public Vec3 axis() {
+					return axis;
+				}
+
+				@Override
+				public Vec3 feet() {
+					return feet;
+				}
+
+				@Override
+				public double height() {
+					return height;
+				}
+
+				@Override
+				public Vec3 side() {
+					return side;
+				}
+
+				@Override
+				public boolean right() {
+					return right;
+				}
+
+				@Override
+				public float size() {
+					return size;
+				}
+			};
 		}
 
 		Vec3 hand(Player p, boolean right, float partial) {
@@ -238,6 +287,7 @@ public final class RingFlight {
 	}
 
 	private static void change(Player p, View v, Ring r, int i, double now, long game, boolean first, RingsState s) {
+		Ring was = v.state;
 		v.state = r;
 		boolean waiting = v.phase == OUT && now < v.since;
 		if (r.home() || r.mode() == Ring.BACK) {
@@ -250,9 +300,28 @@ public final class RingFlight {
 				}
 				snapshot(v);
 				v.phase = RETURN;
+				v.flight = null;
 				v.since = now + (r.home() ? 0 : Mth.clamp(r.at() - game, 0, 20));
-				v.dur = r.home() ? 10 : Math.max(8, r.ticks());
+			}
+			if (v.phase == RETURN) {
+				if (r.home()) {
+					if (v.flight != null) {
+						v.flight.hurry();
+					}
+				} else if (v.flight != null && !v.flight.onArm() && !r.ghost()) {
+					if (r.at() == was.at()) {
+						v.flight.further(r.way());
+					} else {
+						v.flight.turn(v.at.pos, v.v0, r.way());
+					}
+				}
 				v.ghost = r.ghost();
+				if (v.ghost) {
+					snapshot(v);
+					v.flight = null;
+					v.since = now;
+					v.dur = r.ticks();
+				}
 			}
 			return;
 		}
@@ -283,6 +352,7 @@ public final class RingFlight {
 		double now = ShangClock.now();
 		ShangState st = ShangChi.peek(p);
 		float warm = st == null ? 0 : (float) Mth.clamp(1 - (p.level().getGameTime() - st.foughtAt) / 60.0, 0, 1) * 0.28f;
+		reach(p, t, now);
 		if (ShangChi.charging(p)) {
 			warm = 1;
 			t.ballK = com.projecthero.mod.shangchi.ShangMoves.palmCharge(p.level().getGameTime() - st.palmStart);
@@ -312,6 +382,27 @@ public final class RingFlight {
 				motion(v, now);
 			}
 		}
+	}
+
+	/** The rings come home: that arm goes out for them, and down again when the last one sits. */
+	private static void reach(Player p, Track t, double now) {
+		float dt = (float) Mth.clamp(now - t.reachAt, 0, 3);
+		t.reachAt = now;
+		for (int a = 0; a < 2 && dt > 0; a++) {
+			boolean want = false;
+			for (int k = 0; k < RingsState.PER_ARM; k++) {
+				View v = t.views[a * RingsState.PER_ARM + k];
+				want |= v.phase == RETURN && (v.flight != null ? v.flight.left() < 11 : v.ghost && now - v.since > v.dur * 0.3) || v.phase == ARM && now - v.landedAt < 2.5;
+			}
+			t.reach[a] = Mth.clamp(t.reach[a] + (want ? dt * 0.24f : -dt * 0.13f), 0, 1);
+		}
+	}
+
+	/** How far he holds that arm out for his rings, 0..1, eased. */
+	static float reach(Player p, boolean right) {
+		Track t = peek(p);
+		float k = t == null ? 0 : t.reach[right ? 0 : 1];
+		return k * k * (3 - 2 * k);
 	}
 
 	private static void motion(View v, double now) {
@@ -395,6 +486,9 @@ public final class RingFlight {
 			if (v.fromArm && !chain) {
 				w = 1 - Math.pow(1 - k, 2.2); // it bursts off the hand
 			}
+			if (v.fromArm) { // straight off the finger tips first, then its own way
+				v.at.pos = v.at.pos.add(t.armAxis(p, right, partial).scale(Math.min(1.2, dist * 0.5) * k * (1 - k) * (1 - k) * 4));
+			}
 			Vec3 d = v.at.pos.subtract(from), side = RingPaths.side(d), up = side.cross(d.lengthSqr() < 1.0e-6 ? side : d.normalize());
 			double bow = chain || v.state.mode() == Ring.SHOT ? 0 : Math.sin(Math.PI * w) * Math.min(1.1, dist * 0.22), a = i * 2.4;
 			v.at.pos = from.lerp(v.at.pos, w).add(side.scale(Math.cos(a) * bow)).add(up.scale(Math.abs(Math.sin(a)) * bow));
@@ -434,69 +528,86 @@ public final class RingFlight {
 	}
 
 	private static void home(Player p, Track t, View v, int i, boolean right, float slot, double now, float partial, float warm) {
-		double age = now - v.since, travel = Math.max(4, v.dur - SLIDE_ON);
+		double age = now - v.since;
 		v.heat = 1;
-		if (age >= travel) {
-			double k = (age - travel) / SLIDE_ON;
-			if (k >= 1) {
+		RingHome.Arm arm = t.homeArm(p, right, partial);
+		if (v.ghost) {
+			ghost(v, i, age, now, arm, t.ink);
+			if (age >= v.dur) {
+				v.ghost = false;
+				v.flight = new RingHome(p.level(), p, arm.gate().add(arm.axis().scale(0.05)), Vec3.ZERO, java.util.List.of());
+			}
+			return;
+		}
+		if (v.flight == null) {
+			Ring r = v.state;
+			if (age < 0 || r.mode() == Ring.BACK && r.how() == Ring.WAIT) { // it hangs there, turning, till it goes
+				v.onArm = false;
+				v.at.pos = v.p0.add(0, Math.sin(now * 0.4 + i) * 0.02, 0);
+				v.at.rot.set(v.q0).rotateY((float) (Math.max(age, -20) * 0.35));
+				v.at.r = v.r0;
+				v.at.half = v.b0;
+				return;
+			}
+			boolean afar = r.mode() == Ring.BACK && r.how() == Ring.AFAR;
+			if (afar) { // it comes into view on the side it lies on, each in its own place
+				double w = i * 2.4;
+				v.p0 = r.a().add(Math.cos(w) * 1.4, Math.sin(w * 1.7) * 0.9, Math.sin(w) * 1.4);
+				v.r0 = 0;
+				v.clearTrail();
+				v.last = null;
+			}
+			v.flight = new RingHome(p.level(), p, v.p0, afar ? r.a().subtract(p.getEyePosition()).normalize().scale(-com.projecthero.mod.shangchi.rings.RingPaths.FAST) : v.v0,
+					r.way());
+			if (r.home()) {
+				v.flight.hurry();
+			}
+		}
+		if (v.flight.step(now, arm, v.at)) {
+			if (v.flight.landed(now)) {
 				v.phase = ARM;
+				v.flight = null;
 				v.landedAt = now;
 				rest(v, slot, now, warm);
 				land(p, t, i, right, slot, partial);
 				return;
 			}
+			float k = (float) v.flight.slid(now);
 			v.onArm = true;
-			v.y = (float) Mth.lerp(1 - Math.pow(1 - k, 1.8), OFF_HAND, slot - 0.9f);
-			v.grow = (float) Mth.lerp(k, 1.35, 1.1);
-			v.spin = (float) ((1 - k) * 2);
+			v.y = v.flight.y(now, slot);
+			v.grow = Mth.lerp(k, 1.35f, 1.1f);
+			v.spin = (1 - k) * 2;
 			v.tilt = 0;
 			return;
 		}
 		v.onArm = false;
-		Vec3 gate = t.onArm(p, right, OFF_HAND, partial), axis = t.armAxis(p, right, partial);
-		float r1 = 0.25f * near(p, t, gate);
-		if (age < 0) { // waits its turn, hovering
-			v.at.pos = v.p0.add(0, Math.sin(now * 0.4 + i) * 0.02, 0);
-			v.at.rot.set(v.q0).rotateY((float) (age * 0.2));
-			v.at.r = v.r0;
-			v.at.half = v.b0;
-			return;
+		float open = v.flight.opened;
+		v.at.r = Mth.lerp(open, v.r0, v.at.r);
+		v.at.half = Mth.lerp(open, v.b0, v.at.half);
+		if (open < 1) {
+			v.at.rot.set(new Quaternionf(v.q0).slerp(v.at.rot, open));
 		}
-		double u = age / travel;
-		if (v.ghost) { // it can't come through: it burns out there and forms again in front of his hand
-			double half = 0.5;
-			if (u < half) {
-				float k = (float) (u / half);
-				v.at.pos = v.p0;
-				v.at.rot.set(v.q0).rotateY(k * k * 5);
-				v.at.r = v.r0 * (1 - k);
-				v.at.half = v.b0 * (1 - k);
-				RingSparks.burn(v.at, now, i, t.ink);
-				return;
-			}
-			float k = (float) ((u - half) / (1 - half));
-			v.at.at(gate.add(axis.scale(0.5 * (1 - k))), axis, r1 * k).spin((1 - k) * 6);
+	}
+
+	/** There is no way for it at all: it burns out there and forms again in front of his hand. */
+	private static void ghost(View v, int i, double age, double now, RingHome.Arm arm, RingInk ink) {
+		double u = Mth.clamp(age / Math.max(1, v.dur), 0, 1);
+		v.onArm = false;
+		if (u < 0.5) {
+			float k = (float) (u / 0.5);
+			v.at.pos = v.p0;
+			v.at.rot.set(v.q0).rotateY(k * k * 5);
+			v.at.r = v.r0 * (1 - k);
+			v.at.half = v.b0 * (1 - k);
+		} else {
+			float k = (float) ((u - 0.5) / 0.5);
+			v.at.at(arm.gate().add(arm.axis().scale(0.05 + 0.6 * (1 - k))), arm.axis(), arm.size() * k).spin((1 - k) * 6);
 			if (v.trailHead >= 0 && v.last != null && v.last.distanceToSqr(v.at.pos) > 4) {
 				v.clearTrail();
 				v.last = null;
 			}
-			RingSparks.burn(v.at, now, i, t.ink);
-			return;
 		}
-		double e = Math.pow(u, 1.25);
-		double dist = v.p0.distanceTo(gate);
-		// it swings out on the way it was going, round, and in from in front of the hand
-		Vec3 d = gate.subtract(v.p0), side = RingPaths.side(d);
-		Vec3 m0 = v.v0.scale(Math.min(travel * 0.45, 4)).add(side.scale((i % 2 == 0 ? 1 : -1) * Math.min(3.0, 0.4 + dist * 0.28))).add(0, Math.min(1.6, dist * 0.14), 0);
-		Vec3 m1 = axis.scale(-Math.min(3.5, 0.8 + dist * 0.35));
-		double e2 = e * e, e3 = e2 * e;
-		v.at.pos = v.p0.scale(2 * e3 - 3 * e2 + 1).add(m0.scale(e3 - 2 * e2 + e)).add(gate.scale(-2 * e3 + 3 * e2)).add(m1.scale(e3 - e2));
-		Quaternionf in = RingMesh.along(axis).rotateY((float) ((1 - e) * 5));
-		Quaternionf free = new Quaternionf(v.q0).rotateY((float) (age * 0.8)).rotateX((float) (Math.sin(Math.PI * e) * (1.1 + i * 0.13)));
-		v.at.rot.set(free.slerp(in, (float) Mth.clamp((e - 0.45) / 0.5, 0, 1)));
-		float open = (float) Mth.clamp(e * 1.4, 0, 1);
-		v.at.r = Mth.lerp((float) e, Mth.lerp(open, v.r0, RingShapes.FLY), r1);
-		v.at.half = Mth.lerp(open, v.b0, v.at.r * RingShapes.BAND);
+		RingSparks.burn(v.at, now, i, ink);
 	}
 
 	/** Near the first-person hands a ring is drawn in their field of view. */
