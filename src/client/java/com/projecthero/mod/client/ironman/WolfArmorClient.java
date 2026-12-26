@@ -54,6 +54,8 @@ public final class WolfArmorClient {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
+		PetFlightClient.initialize();
+		com.projecthero.mod.ironman.IronManHighlight.armouredPet = e -> e instanceof LivingEntity pet && on(pet) != null;
 		WorldRenderEvents.AFTER_ENTITIES.register(WolfArmorClient::drawBolts);
 		WorldRenderEvents.AFTER_ENTITIES.register(DogClimbClient::render);
 	}
@@ -171,5 +173,11 @@ public final class WolfArmorClient {
 		float[] a = AIM.get(s.getId());
 		return a == null ? new float[4] : new float[] { Mth.rotLerp(partialTick, a[4], a[0]), Mth.lerp(partialTick, a[5], a[1]), Mth.lerp(partialTick, a[6], a[2]),
 				Mth.lerp(partialTick, a[7], a[3]) };
+	}
+
+	/** v0.18.11 the suit's battle damage on a pet's plates: the end of its textures' name (three stages, painted from tiers 3, 6 and 9). */
+	static String hurt(IronManSentryEntity suit) {
+		int stage = com.projecthero.mod.ironman.IronManDamageTiers.tier(IronManBattleDamage.sentryIntegrity(suit)) / 3;
+		return stage <= 0 ? "" : "_hurt" + Math.min(3, stage);
 	}
 }
