@@ -3189,8 +3189,13 @@ public class IronManSentryEntity extends Entity {
 
 	private void showCharge() {
 		if (tickCount % 20 == 0 || getEntityData().get(STEP_TICK) == 0) {
-			getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
+			chargeNow();
 		}
+	}
+
+	/** What its wearer's screen shows of the charge, from this tick on (so it never starts at 0). */
+	void chargeNow() {
+		getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
 	}
 
 	/**
@@ -3357,7 +3362,7 @@ public class IronManSentryEntity extends Entity {
 	private void shutRound(ServerPlayer friend) {
 		noPhysics = true;
 		moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
-		getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
+		chargeNow();
 		setStepper(friend, STEP_LENT);
 		friend.setAttached(com.projecthero.mod.attachment.ModAttachments.LENT_SUIT, suitId());
 		IronManSounds.play(friend, IronManSounds.POWER_UP, 0.9f, 1.0f);

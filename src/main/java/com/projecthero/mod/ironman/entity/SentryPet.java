@@ -142,6 +142,7 @@ final class SentryPet {
 	/** All of it is on. */
 	private void on(ServerLevel level, LivingEntity pet) {
 		suit.noPhysics = true;
+		suit.chargeNow();
 		suit.setStepper(pet, IronManSentryEntity.STEP_PET);
 		suit.lendStage(IronManSentryEntity.LEND_WORN);
 		IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.REACTOR_ON, 0.7f, 1.3f);
