@@ -164,8 +164,7 @@ public final class OrbitRules {
 	/** His eye beam onto {@code p}: a line of light from his face, the hit, and down they go. */
 	public static void beam(ServerLevel orbit, DevourerEntity d, ServerPlayer p, float damage) {
 		Vec3 face = d.pose().face;
-		GalactusFx.line(orbit, GalactusFx.COSMIC, face, p.position().add(0, 1, 0), 1.5);
-		GalactusFx.line(orbit, ParticleTypes.END_ROD, face, p.position().add(0, 1, 0), 3.0);
+		GalactusFx.eyeBeam(orbit, d, face, p.position().add(0, 1, 0), 12);
 		orbit.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3.0f, 0.7f);
 		GalactusCombat.hit(orbit, d, p, damage);
 		p.setDeltaMovement(p.getDeltaMovement().x * 0.2, -2.2, p.getDeltaMovement().z * 0.2);

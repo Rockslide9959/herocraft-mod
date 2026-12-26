@@ -14,19 +14,18 @@ import net.minecraft.client.renderer.RenderType;
  * reach the protected render-state shards.
  */
 public final class EyeBeamRenderType extends RenderType {
-	public static final RenderType GLOW = new EyeBeamRenderType("projecthero_eye_beam_glow", false, false);
-	public static final RenderType ADD = new EyeBeamRenderType("projecthero_eye_beam_add", true, false);
-	public static final RenderType OVER = new EyeBeamRenderType("projecthero_eye_beam_over", true, true);
+	public static final RenderType GLOW = new EyeBeamRenderType("projecthero_eye_beam_glow", false);
+	public static final RenderType ADD = new EyeBeamRenderType("projecthero_eye_beam_add", true);
 
-	private EyeBeamRenderType(String name, boolean additive, boolean noDepth) {
+	private EyeBeamRenderType(String name, boolean additive) {
 		super(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 65536, false, false, () -> {
 			RENDERTYPE_LIGHTNING_SHADER.setupRenderState();
 			(additive ? LIGHTNING_TRANSPARENCY : TRANSLUCENT_TRANSPARENCY).setupRenderState();
 			COLOR_WRITE.setupRenderState();
 			NO_CULL.setupRenderState();
-			(noDepth ? NO_DEPTH_TEST : LEQUAL_DEPTH_TEST).setupRenderState();
+			LEQUAL_DEPTH_TEST.setupRenderState();
 		}, () -> {
-			(noDepth ? NO_DEPTH_TEST : LEQUAL_DEPTH_TEST).clearRenderState();
+			LEQUAL_DEPTH_TEST.clearRenderState();
 			NO_CULL.clearRenderState();
 			COLOR_WRITE.clearRenderState();
 			(additive ? LIGHTNING_TRANSPARENCY : TRANSLUCENT_TRANSPARENCY).clearRenderState();
