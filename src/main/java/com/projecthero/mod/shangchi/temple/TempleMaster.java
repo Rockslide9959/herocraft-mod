@@ -313,7 +313,11 @@ public class TempleMaster extends PathfinderMob {
 	void fall(ServerPlayer p) {
 		p.setHealth(p.getMaxHealth());
 		p.clearFire();
-		p.removeAllEffects();
+		for (var e : List.copyOf(p.getActiveEffects())) { // (good ones are theirs, they keep those)
+			if (!e.getEffect().value().isBeneficial()) {
+				p.removeEffect(e.getEffect());
+			}
+		}
 		p.getFoodData().setFoodLevel(Math.max(10, p.getFoodData().getFoodLevel()));
 		p.stopRiding();
 		Vec3 at = Vec3.atBottomCenterOf(gate == null ? home() : gate);

@@ -24,6 +24,7 @@ public abstract class ShangFilmCamMixin {
 
 	@Inject(method = "setup", at = @At("TAIL"))
 	private void projecthero$grCam(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partialTick, CallbackInfo ci) {
+		ShangFilmHarness.frame(partialTick);
 		Vec3 pos = ShangFilmHarness.camPos, look = ShangFilmHarness.camLook;
 		if (pos == null || look == null) {
 			Vec3 rel = ShangFilmHarness.camRel;

@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 
 /**
  * v0.18.11 Shang-Chi: his kung fu, as keys on a time line ({@link ShangAnim} lengths). A key says where the hands and feet are, how the
- * body is turned and how low he stands; {@link ShangPose} bends the elbows and knees to fit. Model pixels, like the player model: x to his
+ * body is turned and how low he stands; {@link ShangPose} points the straight limbs there. Model pixels, like the player model: x to his
  * left, y down (shoulders 2, hips 12, ground 24), z backwards (so forward is minus).
  */
 final class ShangClips {

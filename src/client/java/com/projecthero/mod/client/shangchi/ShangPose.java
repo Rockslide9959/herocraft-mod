@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -28,7 +27,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Shang-Chi: puts {@link ShangClips} on the player model: the torso turns and leans from the hips, the hands and feet go where the
- * key says and the elbows and knees bend to fit ({@link JointedLimbs}). Between clips and back to vanilla's own walk it always blends.
+ * key says, on straight limbs: arms and legs turn at the shoulder and hip only and never bend (the user's wish), so a key's hand or foot is the
+ * way the limb points. He stands lower by standing wider. Between clips and back to vanilla's own walk it always blends.
  */
 public final class ShangPose {
 	/** One player's pose over time. Kept per client. */
@@ -109,7 +109,7 @@ public final class ShangPose {
 			if (rings.shape(RingShape.PLATFORM) != null) { // standing on the rings, one hand behind his back
 				float sway = Mth.sin((float) now * 0.09f);
 				set(o, ShangClips.RH, -1.6f, 3.6f + sway * 0.3f, -7);
-				set(o, ShangClips.LH, 2.2f, 9.6f, 3.4f);
+				set(o, ShangClips.LH, 4.2f, 9.4f, 5.6f);
 				set(o, ShangClips.RF, -2.2f, 24, 1.6f);
 				set(o, ShangClips.LF, 2.2f, 24, -1.6f);
 				set(o, ShangClips.YAW, 8, 2, 0);
@@ -179,6 +179,9 @@ public final class ShangPose {
 			swing = tr.shape(RingShape.PULL);
 			pull = swing != null;
 		}
+		for (int i = 0; i < 4; i++) {
+			JointedLimbs.setJoint(i, null); // whatever shared pose bends a limb: not his
+		}
 		float w = b.weight;
 		if (w <= 0.001f) {
 			return;
@@ -214,7 +217,8 @@ public final class ShangPose {
 			legs = w;
 			still = 1;
 		}
-		put(m, h, w, legs, still, w * b.arms, root, mid, p.isCrouching() ? -2 : 0, swing != null ? 0.35f : 1);
+		boolean ground = swing == null && !(clipAge(p) >= 0 && (b.anim == ShangAnim.STEPS || b.anim == ShangAnim.DASH));
+		put(m, h, w, legs, still, w * b.arms, root, mid, p.isCrouching() ? -2 : 0, swing != null ? 0.35f : 1, ground);
 	}
 
 	/**
@@ -238,14 +242,18 @@ public final class ShangPose {
 		}
 		float walk = Mth.clamp(limbSwingAmount * 2.2f, 0, 1);
 		boolean feet = v[ShangClips.FEET] > 0.5f;
-		put(m, v, k, feet ? k : k * (1 - walk), feet ? 1 : 1 - 0.7f * walk, k, new Quaternionf().rotateY(rad(v[ShangClips.SPIN])), new Vector3f(0, 12, 0), 0, 1);
+		put(m, v, k, feet ? k : k * (1 - walk), feet ? 1 : 1 - 0.7f * walk, k, new Quaternionf().rotateY(rad(v[ShangClips.SPIN])), new Vector3f(0, 12, 0), 0, 1, true);
 	}
 
 	/** The pose {@code h} on the model's parts, {@code w} of the way ({@code legs}, {@code aw}: the legs and arms by themselves). */
-	private static void put(HumanoidModel<?> m, float[] h, float w, float legs, float still, float aw, Quaternionf root, Vector3f mid, float lift, float headShare) {
+	private static void put(HumanoidModel<?> m, float[] h, float w, float legs, float still, float aw, Quaternionf root, Vector3f mid, float lift, float headShare,
+			boolean ground) {
 		// ---- the torso, from the hips
 		Quaternionf torso = new Quaternionf().rotationZYX(rad(h[ShangClips.ROLL]) * still, rad(h[ShangClips.YAW]) * still, 0).mul(new Quaternionf().rotationX(rad(h[ShangClips.PITCH])));
-		Vector3f hips = new Vector3f(h[ShangClips.HIP] * still, 12 + h[ShangClips.HIP + 1] * Math.max(legs / Math.max(0.01f, w), 0) + lift, h[ShangClips.HIP + 2] * still);
+		float yaw = rad(h[ShangClips.YAW]) * 0.35f * still;
+		Vector3f hips = new Vector3f(h[ShangClips.HIP] * still, 12, h[ShangClips.HIP + 2] * still), rightWay = new Vector3f(), leftWay = new Vector3f();
+		float low = stand(h, hips, yaw, ground, rightWay, leftWay);
+		hips.y += low * Math.max(legs / Math.max(0.01f, w), 0) + lift;
 		Vector3f neck = torso.transform(new Vector3f(0, -12, 0)).add(hips);
 		Quaternionf t = new Quaternionf(root).mul(torso);
 		Vector3f neckW = about(root, mid, neck);
@@ -261,13 +269,12 @@ public final class ShangPose {
 		m.hat.copyFrom(m.head);
 
 		// ---- arms
-		arm(m.rightArm, JointedLimbs.RIGHT_ARM, true, root, mid, torso, hips, h, ShangClips.RH, aw, w);
-		arm(m.leftArm, JointedLimbs.LEFT_ARM, false, root, mid, torso, hips, h, ShangClips.LH, aw, w);
+		arm(m.rightArm, true, root, mid, torso, hips, h, ShangClips.RH, aw, w);
+		arm(m.leftArm, false, root, mid, torso, hips, h, ShangClips.LH, aw, w);
 
 		// ---- legs
-		float yaw = rad(h[ShangClips.YAW]) * 0.35f * still;
-		leg(m.rightLeg, JointedLimbs.RIGHT_LEG, true, root, mid, hips, yaw, h, ShangClips.RF, legs, w, lift);
-		leg(m.leftLeg, JointedLimbs.LEFT_LEG, false, root, mid, hips, yaw, h, ShangClips.LF, legs, w, lift);
+		leg(m.rightLeg, true, root, mid, hips, yaw, rightWay, legs, w);
+		leg(m.leftLeg, false, root, mid, hips, yaw, leftWay, legs, w);
 	}
 
 	/** A direction in the world as the model sees it (x to his left, y down, z back) with the body turned {@code bodyYaw}. */
@@ -284,63 +291,66 @@ public final class ShangPose {
 		return q.transform(new Vector3f(p).sub(c)).add(c);
 	}
 
-	private static void arm(ModelPart part, int limb, boolean right, Quaternionf root, Vector3f mid, Quaternionf torso, Vector3f hips, float[] h, int at, float w, float bodyW) {
+	/** The arm's own reference: held out in front and a little low, where a turn to any place a fist goes is a small one. */
+	private static final float READY = -1.05f;
+	private static final Vector3f OUT = new Vector3f(0, Mth.cos(READY), Mth.sin(READY));
+
+	private static void arm(ModelPart part, boolean right, Quaternionf root, Vector3f mid, Quaternionf torso, Vector3f hips, float[] h, int at, float w, float bodyW) {
 		Vector3f pivot = torso.transform(new Vector3f(right ? -5 : 5, -10, 0)).add(hips);
 		Vector3f to = new Vector3f(h[at], h[at + 1], h[at + 2]);
 		// the hands are said for a straight back: they go some of the way with the lean and the hips
-		to.add(hips.x, (hips.y - 12) * 0.9f, hips.z);
-		Vector3f pole = new Vector3f(right ? -0.75f : 0.75f, 1.0f, 0.45f);
-		Quaternionf up = new Quaternionf(), low = new Quaternionf();
-		solve(pivot, to, 4, 5.2f, pole, false, up, low);
+		to.add(hips.x, (hips.y - 12) * 0.9f, hips.z).sub(pivot);
+		float drawn = Mth.clamp(1 - to.length() / 9.4f, 0, 1);
+		if (to.lengthSquared() < 0.01f) {
+			to.set(0, 1, 0);
+		}
+		new Quaternionf(torso).conjugate().transform(to.normalize());
+		// a fist drawn in close is a straight arm swung down and back: that is the wind-up
+		to.add(0, 0.35f * drawn, 0.9f * drawn).normalize();
+		Quaternionf q = new Quaternionf(torso).mul(new Quaternionf().rotationTo(OUT, to)).rotateX(READY);
 		Vector3f pw = about(root, mid, pivot);
 		part.x = Mth.lerp(bodyW, part.x, pw.x);
 		part.y = Mth.lerp(bodyW, part.y, pw.y);
 		part.z = Mth.lerp(bodyW, part.z, pw.z);
-		blend(part, new Quaternionf(root).mul(up), w);
-		if (w > 0.01f) {
-			JointedLimbs.setJoint(limb, new Quaternionf().slerp(low, w));
-		}
+		blend(part, new Quaternionf(root).mul(q), w);
 	}
 
-	private static void leg(ModelPart part, int limb, boolean right, Quaternionf root, Vector3f mid, Vector3f hips, float yaw, float[] h, int at, float w, float bodyW, float lift) {
-		Vector3f pivot = new Vector3f(right ? -1.9f : 1.9f, 0, 0).rotateY(yaw).add(hips);
-		Vector3f to = new Vector3f(h[at], h[at + 1] + lift, h[at + 2]);
-		Quaternionf up = new Quaternionf(), low = new Quaternionf();
-		solve(pivot, to, 6, 6, new Vector3f(right ? -0.22f : 0.22f, -0.25f, -1), true, up, low);
-		Vector3f pw = about(root, mid, pivot);
+	private static void leg(ModelPart part, boolean right, Quaternionf root, Vector3f mid, Vector3f hips, float yaw, Vector3f way, float w, float bodyW) {
+		Vector3f pw = about(root, mid, new Vector3f(right ? -1.9f : 1.9f, 0, 0).rotateY(yaw).add(hips));
 		part.x = Mth.lerp(bodyW, part.x, pw.x);
 		part.y = Mth.lerp(bodyW, part.y, pw.y);
 		part.z = Mth.lerp(bodyW, part.z, pw.z);
-		blend(part, new Quaternionf(root).mul(up), w);
-		if (w > 0.01f) {
-			JointedLimbs.setJoint(limb, new Quaternionf().slerp(low, w));
-		}
+		blend(part, new Quaternionf(root).mul(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), way)), w);
 	}
 
-	/** Two bones from {@code pivot} to {@code to}: the upper one's turn and the lower one's bend, the joint pointing to {@code pole}. */
-	static void solve(Vector3f pivot, Vector3f to, float l1, float l2, Vector3f pole, boolean knee, Quaternionf up, Quaternionf low) {
-		Vector3f d = new Vector3f(to).sub(pivot);
-		float len = Mth.clamp(d.length(), Math.abs(l1 - l2) + 0.6f, l1 + l2 - 0.02f);
-		if (d.lengthSquared() < 1.0e-6f) {
-			d.set(0, 1, 0);
+	/**
+	 * Both legs, straight: the way each points, and how much lower the hips are for it. A foot on the ground stays on it: the wider he
+	 * stands the lower he is, so a key's deep stance becomes a wide one. A lifted foot is only the way the leg points.
+	 */
+	private static float stand(float[] h, Vector3f hips, float yaw, boolean ground, Vector3f rightWay, Vector3f leftWay) {
+		float deep = h[ShangClips.HIP + 1] * (h[ShangClips.HIP + 1] > 0 ? 0.55f : 1), wide = 0, planted = 0;
+		float[] on = new float[2];
+		Vector3f[] flat = new Vector3f[2], way = { rightWay, leftWay };
+		for (int i = 0; i < 2; i++) {
+			int at = i == 0 ? ShangClips.RF : ShangClips.LF;
+			Vector3f pivot = new Vector3f(i == 0 ? -1.9f : 1.9f, 0, 0).rotateY(yaw).add(hips);
+			way[i].set(h[at], h[at + 1] + Math.max(0, deep), h[at + 2]).sub(pivot.x, 12 + deep, pivot.z);
+			flat[i] = new Vector3f(way[i].x, 0, way[i].z);
+			on[i] = ground ? 1 - Mth.clamp((24 - h[at + 1]) / 2.5f, 0, 1) : 0;
+			wide += flat[i].length() * on[i];
+			planted += on[i];
 		}
-		d.normalize();
-		float ca = Mth.clamp((l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), -1, 1), sa = Mth.sqrt(1 - ca * ca);
-		Vector3f out = new Vector3f(pole).sub(new Vector3f(d).mul(pole.dot(d)));
-		if (out.lengthSquared() < 1.0e-5f) {
-			out.set(d.y, -d.x, 0.01f);
+		float need = deep > 0 ? Mth.sqrt(144 - (12 - deep) * (12 - deep)) : 0, spread = planted > 0 ? Mth.clamp(Math.max(need, wide / planted), 0, 9) : 0;
+		float down = Mth.sqrt(144 - spread * spread);
+		for (int i = 0; i < 2; i++) {
+			float len = flat[i].length();
+			Vector3f stood = len < 1.0e-3f ? new Vector3f(0, 12, 0) : new Vector3f(flat[i]).mul(spread / Math.max(len, 0.7f)).add(0, down, 0);
+			if (way[i].lengthSquared() < 0.01f) {
+				way[i].set(0, 1, 0);
+			}
+			way[i].normalize().lerp(stood.normalize(), on[i]).normalize();
 		}
-		out.normalize();
-		Vector3f y = new Vector3f(d).mul(ca).add(new Vector3f(out).mul(sa)).normalize();
-		Vector3f lower = new Vector3f(d).mul(len).sub(new Vector3f(y).mul(l1)).normalize();
-		float bend = (float) Math.acos(Mth.clamp(y.dot(lower), -1, 1));
-		Vector3f z = new Vector3f(out).sub(new Vector3f(y).mul(out.dot(y))).normalize();
-		if (knee) {
-			z.negate();
-		}
-		Vector3f x = new Vector3f(y).cross(z).normalize();
-		up.setFromNormalized(new Matrix3f(x, y, z));
-		low.rotationX(knee ? bend : -bend);
+		return Mth.lerp(Math.min(1, planted), deep, 12 - down);
 	}
 
 	private static void part(ModelPart part, Vector3f pos, Quaternionf q, float w) {

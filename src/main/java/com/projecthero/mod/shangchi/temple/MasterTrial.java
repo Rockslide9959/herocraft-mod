@@ -76,6 +76,20 @@ public final class MasterTrial {
 				m.leave(handler.getPlayer().getUUID(), handler.getPlayer(), null);
 			}
 		});
+		// he ticks no more (his chunk is unloaded, or they were taken far away): nobody stays without their powers
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (IN.isEmpty() || server.getTickCount() % 20 != 0) {
+				return;
+			}
+			for (var e : java.util.List.copyOf(IN.entrySet())) {
+				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+				TempleMaster m = e.getValue();
+				if (p == null || m.isRemoved() || p.level() != m.level() || p.distanceToSqr(m) > 64 * 64) {
+					m.leave(e.getKey(), p, null);
+					remove(e.getKey());
+				}
+			}
+		});
 		// no walls to hide behind and no holes to drop him in
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> level.isClientSide() || !in(player));
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {

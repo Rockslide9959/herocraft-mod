@@ -105,10 +105,11 @@ public final class RingMesh {
 					nr = -1f;
 					ny = 0f;
 				}
-				v(vc, m, at, A, rx, rz, thick, half, p, ua, vp, ca, light, nr, ny);
-				v(vc, m, at, B, rx, rz, thick, half, p, ub, vp, cb, light, nr, ny);
-				v(vc, m, at, B, rx, rz, thick, half, q, ub, vq, cb, light, nr, ny);
+				// wound to face outwards: the glow's render type (eyes) shows front faces only
 				v(vc, m, at, A, rx, rz, thick, half, q, ua, vq, ca, light, nr, ny);
+				v(vc, m, at, B, rx, rz, thick, half, q, ub, vq, cb, light, nr, ny);
+				v(vc, m, at, B, rx, rz, thick, half, p, ub, vp, cb, light, nr, ny);
+				v(vc, m, at, A, rx, rz, thick, half, p, ua, vp, ca, light, nr, ny);
 			}
 		}
 	}

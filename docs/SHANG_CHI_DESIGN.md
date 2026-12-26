@@ -81,3 +81,10 @@ Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulle
 - Moves: combo (Shang-Chi's own clips), wind palm, flying kick, counter stance, and from half health the ring shots.
 - Beaten he yields, rests a day (24000 ticks) and can be fought again, so everybody on a server can earn the rings.
 - The rings on the pedestal and on his arms are drawn by `TempleMasterRenderer`; there is no ring entity here either.
+
+## Straight limbs (the user's rule, 2026-12-26)
+
+No bent arms or legs in any of his animations, first or third person; the temple's master follows it too. `ShangPose` turns limbs only at
+the shoulder and hip: a key's hand or foot is where the limb points. A hand keyed close to the shoulder becomes an arm swung down and back
+(the wind-up), and a low stance becomes a wide one (`stand`), so the feet stay on the ground. `apply` clears every `JointedLimbs` joint, so
+shared poses can't bend him either. `RingMesh`'s faces must stay wound outwards: the ember glow (`RenderType.eyes`) culls back faces.

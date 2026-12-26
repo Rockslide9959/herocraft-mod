@@ -41,7 +41,7 @@ public final class ShangHud {
 
 	/** By the crosshair: a little ring while holding X would swing him from something, with a bright middle where it would pull him instead. */
 	private static void hookHint(GuiGraphics g, LocalPlayer p, RingsState rings, Minecraft mc) {
-		if (!mc.options.getCameraType().isFirstPerson() || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
+		if (!mc.options.getCameraType().isFirstPerson() || p.onGround() && p.getXRot() > -12 || com.projecthero.mod.hero.PowerSuppression.isSuppressed(p) || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
 			hookAt = -1;
 			return;
 		}

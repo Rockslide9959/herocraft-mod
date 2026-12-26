@@ -185,13 +185,10 @@ public final class TempleMasterRenderer extends LivingEntityRenderer<TempleMaste
 			if (m.mode() == TempleMaster.FIGHTING) {
 				ShangPose.foe(this, m.anim(), m.anim() == ShangAnim.NONE ? -1 : (float) (now - m.animSeen), false, amount, 1, now);
 			} else if (amount < 0.1f) { // hands folded in his sleeves
-				rightArm.xRot = leftArm.xRot = -0.85f + 0.02f * Mth.sin((float) now * 0.06f);
+				rightArm.xRot = leftArm.xRot = -0.62f + 0.02f * Mth.sin((float) now * 0.06f);
 				rightArm.yRot = -0.55f;
 				leftArm.yRot = 0.55f;
 				rightArm.zRot = leftArm.zRot = 0;
-				Quaternionf bend = new Quaternionf().rotationX(-0.75f);
-				JointedLimbs.setJoint(JointedLimbs.RIGHT_ARM, bend);
-				JointedLimbs.setJoint(JointedLimbs.LEFT_ARM, new Quaternionf(bend));
 			}
 			hat.copyFrom(head);
 			jacket.copyFrom(body);

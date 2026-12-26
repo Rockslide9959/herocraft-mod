@@ -56,6 +56,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 	private static String only;
 	private static Minecraft mc;
 	private static Runnable every;
+	private static final int SUB = 3;
+	private static long recK;
 
 	@Override
 	public void onInitializeClient() {
@@ -248,6 +250,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			rec.mkdirs();
 			recFrom = s + 24;
 			recN = 0;
+			recK = -1;
 			server(p -> p.getInventory().clearContent());
 		System.out.println("[HARNESS] clip " + name);
 		});
@@ -286,10 +289,12 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		// ---- step 1: the rings on his arms, leaving, coming back
 		clip("arms_close", 40, () -> { field(0f); fixed(1.5, 1.3, 1.6, 0.1, 0.95, 0); });
 		clip("arms_close_back", 30, () -> { field(0f); fixed(-1.7, 1.5, -1.5, 0, 1.0, 0); });
+		clip("ring_leaves_slow", 40, () -> { field(2f); mobs(0, 9); fixed(1.35, 1.5, 1.5, 0.25, 1.2, 0.35); }, press(R, false, 4, 16));
+		clip("ring_home_slow", 44, () -> { field(2f); mobs(0, 6); fixed(1.35, 1.5, 1.5, 0.25, 1.2, 0.35); }, press(G, false, 0, 2));
 		clip("walk", 60, () -> { field(0f); with(3, 0.6, 1.5, 1); }, hold(w, 2, 58));
-		both("shots", 70, 2f, () -> mobs(0, 9), () -> fixed(5.2, 2.0, -0.6, 0, 1.2, 3.6), press(R, false, 4, 40));
-		both("shots_night", 70, 2f, () -> mobs(0, 9), () -> fixed(5.2, 2.0, -0.6, 0, 1.2, 3.6), press(R, false, 4, 40));
-		both("throw", 74, 2f, () -> mobs(0, 7, 2, 10, -2, 10), () -> fixed(6.5, 3.2, -2.5, 0, 1.0, 5), press(G, false, 4, 6));
+		both("shots", 70, 2f, () -> mobs(0, 9), () -> fixed(2.7, 1.8, -0.9, 0.1, 1.2, 1.5), press(R, false, 4, 40));
+		both("shots_night", 70, 2f, () -> mobs(0, 9), () -> fixed(2.7, 1.8, -0.9, 0.1, 1.2, 1.5), press(R, false, 4, 40));
+		both("throw", 74, 2f, () -> mobs(0, 7, 2, 10, -2, 10), () -> fixed(2.9, 2.5, -2.2, 0, 1.1, 2.4), press(G, false, 4, 6));
 		clip("throw_face", 74, () -> { field(2f); mobs(0, 9); fixed(1.6, 1.5, 6.4, 0, 1.2, 0); }, press(G, false, 4, 6));
 		// ---- step 2: the moves
 		Object[] taps = all(press(R, false, 4, 6), press(R, false, 13, 15), press(R, false, 22, 24), press(R, false, 31, 33));
@@ -304,11 +309,11 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("dash", 60, 0f, () -> mobs(0, 7), () -> fixed(7, 2, 3, 0, 1.2, 3), press(X, false, 4, 6));
 		both("steps", 100, 4f, () -> mobs(0, 22), () -> with(5, 1.0, -1.0, 1), press(X, true, 4, 6), hold(w, 8, 90));
 		both("counter", 60, 4f, () -> mobs(0, 1.6), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 0.6), press(C, false, 4, 6), srv(8, p -> DUMMIES.forEach(m -> p.hurt(p.damageSources().mobAttack(m), 4f))));
-		both("shield", 90, 2f, () -> mobs(0, 12), () -> fixed(4.6, 2.0, -1.0, 0, 1.2, 2.4), press(C, true, 4, 62), srv(20, ShangFilmHarness::arrows), srv(30, ShangFilmHarness::arrows), srv(40, ShangFilmHarness::arrows));
+		both("shield", 90, 2f, () -> mobs(0, 12), () -> fixed(3.1, 1.8, -0.7, 0, 1.2, 1.1), press(C, true, 4, 62), srv(20, ShangFilmHarness::arrows), srv(30, ShangFilmHarness::arrows), srv(40, ShangFilmHarness::arrows));
 		// ---- step 3: swing, hook, stilts, wheel
 		Runnable beams = () -> { blocks(-3, 14, 9, 3, 15, 10, Blocks.OAK_LOG); blocks(-3, 14, 26, 3, 15, 27, Blocks.OAK_LOG); };
 		both("swing", 120, -40f, beams, () -> fixed(20, 7, 13, 0, 7, 13), hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
-		clip("swing_with", 120, () -> { field(-40f); beams.run(); with(5, 1.2, -2.5, 1); }, hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
+		clip("swing_with", 120, () -> { field(-40f); beams.run(); with(3.4, 0.8, -2.2, 1); }, hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
 		// the awkward places: a low tunnel, between trees, out of water
 		Object[] two = all(hold(w, 0, 118), press(X, false, 4, 30), press(X, false, 46, 76), press(X, false, 92, 114));
 		both("swing_low", 120, -30f, () -> { blocks(-4, 5, 0, 4, 6, 60, Blocks.STONE); blocks(-4, 0, 0, -4, 5, 60, Blocks.STONE); }, () -> with(5, 0.4, 2.2, -1), two);
@@ -317,17 +322,17 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		Runnable tower = () -> blocks(-3, 0, 18, 3, 14, 22, Blocks.STONE_BRICKS);
 		both("grapple", 80, -32f, tower, () -> fixed(17, 7, 6, 0, 7, 10), press(X, false, 4, 50));
 		Runnable bumps = () -> { blocks(-5, 0, 7, 5, 1, 9, Blocks.STONE_BRICKS); blocks(-5, 0, 13, 5, 3, 15, Blocks.OAK_PLANKS); };
-		both("stilts", 190, 10f, () -> { bumps.run(); mobs(0, 11); }, () -> fixed(16, 5, 7, 0, 3.6, 7), pick(0, 0), hold(w, 40, 118), press(R, false, 124, 126), hold(jump, 140, 160), hold(sneak, 162, 186));
-		clip("stilts_with", 120, () -> { field(10f); bumps.run(); with(5, 0.4, 2.5, -1); }, pick(0, 0), hold(w, 40, 118));
+		both("stilts", 190, 10f, () -> { bumps.run(); mobs(0, 11); }, () -> fixed(9, 4.6, 5, 0, 2.8, 6), pick(0, 0), hold(w, 40, 118), press(R, false, 124, 126), hold(jump, 140, 160), hold(sneak, 162, 186));
+		clip("stilts_with", 120, () -> { field(10f); bumps.run(); with(3.6, 0.2, 2, -0.8); }, pick(0, 0), hold(w, 40, 118));
 		both("wheel_hook", 70, 3f, () -> mobs(0, 14), () -> fixed(7, 2.4, 5, 0, 1.2, 6), pick(1, 0));
-		both("platform", 120, 6f, none, () -> with(5, 1.4, 2, 0.6), pick(2, 0), hold(jump, 24, 44), hold(w, 40, 112));
-		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(4.6, 2.4, 3, 0, 1.2, 5.5), pick(3, 0));
-		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(9, 4, 1, 0, 1.4, 8), pick(4, 0));
-		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(6, 2.4, 2, 0, 1.2, 4), pick(5, 0));
+		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(2, 0), hold(jump, 24, 44), hold(w, 40, 112));
+		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(3.4, 2.2, 4.4, 0, 1.2, 6.8), pick(3, 0));
+		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(4, 0));
+		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(4, 2.2, 1.6, 0, 1.2, 4.2), pick(5, 0));
 		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(6, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
-		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(11, 4, 1, 0, 0.6, 8), pick(7, 0), hold(w, 40, 128));
-		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> fixed(8, 5, -3, 0, 4, 3), pick(7, 0), hold(w, 36, 118));
-		both("launcher", 110, -28f, none, () -> fixed(12, 5, 4, 0, 4.5, 6), pick(8, 0), hold(w, 40, 60), hold(jump, 42, 56));
+		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(7, 0), hold(w, 40, 128));
+		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(7, 0), hold(w, 36, 118));
+		both("launcher", 110, -28f, none, () -> with(4.5, 0.4, 3, 1.2), pick(8, 0), hold(w, 40, 60), hold(jump, 42, 56));
 		clip("wheel_open", 30, () -> { field(0f); eyes(); }, when(2, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 0; mc.setScreen(new com.projecthero.mod.client.shangchi.RingWheelScreen()); }),
 				when(16, () -> com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 7), when(28, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = -1; mc.setScreen(null); }));
 		// ---- step 4: the temple
@@ -342,17 +347,18 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
 		clip("temple_over", 6, () -> { field(0); raise.run(); fixed(-17, 17, 24, 2, 0, 50); });
 		clip("temple_court", 6, () -> { field(0); raise.run(); fixed(-11, 6, 34, 1, 3, 58); });
-		clip("temple_hall", 60, () -> { field(0); raise.run(); fixed(0, 3.2, 57, 0, 2.6, 66); });
+		clip("temple_hall", 60, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 1, base.getZ() - 59, 180f, 0)); fixed(0, 3.2, 58, 0, 2.6, 66); });
+		clip("temple_front", 40, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 45, 180f, 0)); fixed(9, 5, 37, 0, 5, 58); });
 		clip("temple_master", 40, () -> { field(0); raise.run(); fixed(1.6, 1.7, 44.2, 0, 1.2, 47); });
 		clip("temple_talk_fp", 60, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 44.2, 180f, 2)); eyes(); }, srv(6, p -> MASTER[0].talk(p)), srv(30, p -> MASTER[0].talk(p)));
 		Object[] battle = all(srv(2, p -> { armed(p); MASTER[0].enter(p); }), when(3, () -> every = ShangFilmHarness::fight), srv(170, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(131); }), srv(290, p -> p.setHealth(p.getMaxHealth())),
 				srv(400, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(3); }));
-		clip("temple_fight", 460, () -> { field(0); raise.run(); fixed(8, 4.5, 40, -1, 0.8, 45); }, battle);
+		clip("temple_fight", 460, () -> { field(0); raise.run(); with(4.2, 1.3, 1.2, 1); }, battle);
 		clip("temple_fight_fp", 460, () -> { field(0); raise.run(); eyes(); }, battle);
-		clip("wild_temple", 30, () -> { eyes(); mc.options.hideGui = true; server(p -> {
+		clip("wild_temple", 30, () -> { eyes(); mc.options.hideGui = true; busy = true; server(p -> { try {
 			var set = p.serverLevel().registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("ten_rings_temple")));
 			long t0 = System.currentTimeMillis();
-			var found = p.serverLevel().getChunkSource().getGenerator().findNearestMapStructure(p.serverLevel(), net.minecraft.core.HolderSet.direct(set), p.blockPosition(), 60, false);
+			var found = p.serverLevel().getChunkSource().getGenerator().findNearestMapStructure(p.serverLevel(), net.minecraft.core.HolderSet.direct(set), near(p), 60, false);
 			System.out.println("[HARNESS] temple at " + (found == null ? null : found.getFirst()) + " after " + (System.currentTimeMillis() - t0) + " ms");
 			if (found == null) { return; }
 			BlockPos f = found.getFirst();
@@ -362,7 +368,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			p.setGameMode(GameType.SPECTATOR);
 			if (!m.isEmpty()) { base = m.get(0).blockPosition(); }
 			WILD[0] = true;
-		}); }, all(when(-1, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
+		} finally { busy = false; } }); }, all(when(-1, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
 		at(cursor + 4, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
@@ -392,7 +398,14 @@ public final class ShangFilmHarness implements ClientModInitializer {
 	}
 
 	private static final com.projecthero.mod.shangchi.temple.TempleMaster[] MASTER = new com.projecthero.mod.shangchi.temple.TempleMaster[1];
+	private static volatile boolean busy;
 	private static final boolean[] WILD = new boolean[1];
+
+	private static BlockPos near(ServerPlayer p) {
+		var b = p.serverLevel().findClosestBiome3d(h -> h.is(net.minecraft.world.level.biome.Biomes.BAMBOO_JUNGLE), p.blockPosition(), 12000, 64, 64);
+		System.out.println("[HARNESS] bamboo at " + (b == null ? null : b.getFirst()));
+		return b == null ? p.blockPosition() : b.getFirst();
+	}
 
 	private static void wildCam(int k) {
 		double a = Math.PI * 2 * k / 3 + 0.5;
@@ -434,6 +447,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			}
 			return;
 		}
+		if (busy) {
+			return; // the server is looking for something
+		}
 		int t = ++ticks;
 		if (t == 10) {
 			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
@@ -450,6 +466,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 				p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
 				p.serverLevel().getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
 				p.server.setDifficulty(Difficulty.NORMAL, true);
+				p.server.tickRateManager().setTickRate(8);
 				p.setGameMode(GameType.SURVIVAL);
 				p.getInventory().clearContent();
 				base = p.blockPosition();
@@ -473,7 +490,18 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		if (every != null) {
 			every.run();
 		}
-		if (rec != null) {
+	}
+
+	/** From the camera, before a frame is drawn: three pictures a tick, the game itself running slower meanwhile (60 a second when played back). */
+	public static void frame(float partial) {
+		if (rec == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+			return;
+		}
+		long k = (long) ((ticks + (double) partial) * SUB);
+		if (recK < 0) {
+			recK = k - 1;
+		}
+		for (; recK < k; recK++) {
 			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
 			});
 		}
