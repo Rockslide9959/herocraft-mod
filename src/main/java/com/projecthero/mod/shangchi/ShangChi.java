@@ -230,8 +230,8 @@ public final class ShangChi {
 		if (e == null || !HeroTargets.canHarm(p, e)) {
 			return false;
 		}
-		float dmg = amount;
-		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), Math.min(60f, dmg))) {
+		float dmg = Math.min(60f, amount) * (ringed(p) ? com.projecthero.mod.shangchi.item.ShangOutfitItem.ringDamage(p) : 1f); // (his four-piece set)
+		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), dmg)) {
 			return false;
 		}
 		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.6, 0), to = p.getEyePosition().subtract(mid);

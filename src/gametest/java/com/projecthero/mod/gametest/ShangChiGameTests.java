@@ -672,7 +672,7 @@ public class ShangChiGameTests implements FabricGameTest {
 			helper.assertFalse(c.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "not for who only watched");
 			helper.assertFalse(MasterTrial.in(a) || MasterTrial.in(b), "the trial is over");
 			for (ServerPlayer p : new ServerPlayer[] { a, b }) {
-				helper.assertTrue(!MasterArena.inside(p) && p.position().distanceTo(gate) < 4, "home at the gate: " + p.position().distanceTo(gate));
+				helper.assertTrue(p.level() == level && p.position().distanceTo(gate) < 4, "home at the gate: " + p.position().distanceTo(gate));
 			}
 			m.talk(a);
 			helper.assertTrue(m.mode() == TempleMaster.RESTING, "not again until he has rested");

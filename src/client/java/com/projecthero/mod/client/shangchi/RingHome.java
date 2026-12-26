@@ -154,7 +154,8 @@ final class RingHome {
 		if (dt > 0) {
 			double off = age > 1 && r == route ? Mth.clamp((all - s - left) / dt, 0, 3) : 0; // (he runs away from it)
 			away += (off - away) * (1 - Math.exp(-dt / 2));
-			v = RingPaths.speed(v, all - s, away, age + (hurry ? 90 : 0), dt);
+			v = RingPaths.speed(v, all - s, away, age + (hurry ? 90 : 0), dt,
+					who instanceof net.minecraft.world.entity.LivingEntity e ? com.projecthero.mod.shangchi.item.ShangOutfitItem.ringReturn(e) : 1);
 			s += v * dt;
 		}
 		s = Math.min(s, all);

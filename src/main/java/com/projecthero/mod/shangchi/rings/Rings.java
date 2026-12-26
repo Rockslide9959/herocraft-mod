@@ -521,7 +521,7 @@ public final class Rings {
 		}
 		double left = RingPaths.length(r.a(), r.way(), chest) - q.s;
 		Vec3 to = left < 1.0e-3 ? Vec3.ZERO : chest.subtract(last ? was : r.way().getLast()).normalize();
-		q.v = RingPaths.speed(q.v, left, q.him == null ? 0 : chest.subtract(q.him).dot(to), age, 1);
+		q.v = RingPaths.speed(q.v, left, q.him == null ? 0 : chest.subtract(q.him).dot(to), age, 1, com.projecthero.mod.shangchi.item.ShangOutfitItem.ringReturn(p));
 		q.him = chest;
 		q.s += q.v;
 		Vec3 at = RingPaths.along(r.a(), r.way(), chest, q.s, leg);
