@@ -91,6 +91,22 @@ class Rooms extends Draft {
 					put(mx, y, mz, slab(st.table, false));
 					rug(mx - 1, y, mz - 1, mx + 1, mz + 1, st.carpet);
 				}
+				if (area > 110) { // a whole floor: seats, tables and plants all over it, not only along the walls
+					contrast(mx, y, mz);
+					int n = 0;
+					for (int z = z1 + 3; z <= z2 - 3; z += 5) {
+						for (int x = x1 + 3; x <= x2 - 3; x += 6, n++) {
+							if (Math.abs(x - mx) < 3 && Math.abs(z - mz) < 3) {
+								continue;
+							}
+							if (n % 3 == 2) {
+								put(x, y, z, plant());
+							} else if (table(x, y, z, 1 + n % 2, n % 2 == 0)) {
+								rug(x - 2, y, z - 2, x + 2, z + 2, st.carpet);
+							}
+						}
+					}
+				}
 			}
 			case KITCHEN -> {
 				counter(edge, y, Math.min(5, Math.max(3, Math.max(w, d) - 2)), work, Blocks.FURNACE.defaultBlockState(), Blocks.CRAFTING_TABLE.defaultBlockState());
