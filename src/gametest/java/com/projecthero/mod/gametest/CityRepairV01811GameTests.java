@@ -124,6 +124,11 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 			this.city = CityLocator.register(level, List.of(pieces));
 			this.data = CitySavedData.get(level);
 			this.whole = snapshot(helper);
+			monsters().forEach(net.minecraft.world.entity.Entity::discard); // (left by another test: builders wait while one is near)
+		}
+
+		private List<net.minecraft.world.entity.monster.Monster> monsters() {
+			return level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, net.minecraft.world.phys.AABB.of(city.bounds()).inflate(24));
 		}
 
 		CitySavedData.CityRecord rec() {
@@ -156,7 +161,8 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 			for (Map.Entry<BlockPos, BlockState> e : whole.entrySet()) {
 				BlockState now = helper.getBlockState(e.getKey());
 				helper.assertTrue(now.is(e.getValue().getBlock()) || anyEarth && CityDamageTracker.isGround(e.getValue()) && CityDamageTracker.isGround(now), e.getKey() + " should be " + e.getValue() + " again but is " + now + " ("
-						+ rec().pendingBlocks() + " queued, " + CityRepair.jobs(level, city.id()).size() + " at work)");
+						+ rec().pendingBlocks() + " queued, " + CityRepair.jobs(level, city.id()).size() + " at work, builders " + CityRepair.workers(level, city).stream().map(Villager::blockPosition).toList()
+						+ ", monsters " + monsters() + ")");
 			}
 			helper.assertTrue(CityRepair.jobs(level, city.id()).isEmpty(), "the builders are done");
 		}
