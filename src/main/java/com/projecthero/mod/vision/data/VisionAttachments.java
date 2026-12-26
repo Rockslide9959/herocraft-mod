@@ -20,6 +20,16 @@ public final class VisionAttachments {
 					.initializer(VisionState::new)
 					.syncWith(ByteBufCodecs.fromCodecWithRegistries(VisionState.CODEC), AttachmentSyncPredicate.all()));
 
+	/** v0.18.11, on a mob: who controls its mind. Never saved, so an unload or a restart frees it. */
+	public static final AttachmentType<java.util.UUID> CONTROLLER = AttachmentRegistry.create(ProjectHeroMod.id("vision_controller"),
+			builder -> builder.syncWith(net.minecraft.core.UUIDUtil.STREAM_CODEC, AttachmentSyncPredicate.all()));
+	/** v0.18.11, on anyone under a Phase Veil: when it ends. Never saved. */
+	public static final AttachmentType<Long> VEIL_UNTIL = AttachmentRegistry.create(ProjectHeroMod.id("vision_veil_until"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
+	/** v0.18.11, on an entombed creature: the height it stood at. Saved, so it is put back on top after an unload or a restart. */
+	public static final AttachmentType<Double> ENTOMBED_Y = AttachmentRegistry.create(ProjectHeroMod.id("vision_entombed_y"),
+			builder -> builder.persistent(com.mojang.serialization.Codec.DOUBLE));
+
 	private VisionAttachments() {
 	}
 

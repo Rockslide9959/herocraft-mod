@@ -652,6 +652,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player player) {
 			com.projecthero.mod.client.sentry.SentryPose.apply(player, (HumanoidModel<?>) (Object) this, ageInTicks);
+			com.projecthero.mod.client.vision.VisionPose.apply(player, (HumanoidModel<?>) (Object) this); // v0.18.11
 		}
 	}
 

@@ -38,6 +38,20 @@ public final class VisionState {
 	/** Move id -> game time it is ready again. */
 	public Map<String, Long> abilityReadyAt;
 
+	/** v0.18.11: small synced marks by name ({@link #ANIM}, {@link #ANIM_START}, {@link #HELD}); absent = none. */
+	public Map<String, Long> marks = new HashMap<>();
+	public static final String ANIM = "anim";
+	public static final String ANIM_START = "anim_start";
+	public static final String HELD = "held";
+	// the move clips (VisionPose)
+	public static final int ANIM_SHOT = 1, ANIM_LANCE = 2, ANIM_LIGHT = 3, ANIM_PHASED = 4, ANIM_SLAM = 5, ANIM_REACH = 6, ANIM_THROW = 7,
+			ANIM_BLAST = 8, ANIM_MIND = 9, ANIM_DASH = 10, ANIM_DIVE = 11, ANIM_ENTOMB = 12, ANIM_DIAMOND = 13, ANIM_VEIL = 14, ANIM_LAND = 15,
+			ANIM_FINISH = 16;
+
+	public long mark(String name) {
+		return marks.getOrDefault(name, 0L);
+	}
+
 	public VisionState() {
 		this(false, 0f, false, false, false, 0L, 0L, false, 0L, false, false, 0L, 0L, new HashMap<>());
 	}
@@ -62,8 +76,10 @@ public final class VisionState {
 	}
 
 	public VisionState copy() {
-		return new VisionState(hasPower, energy, flying, beam, unleash, unleashStart, lanceStart, hologram, holoChangeAt, intangible, density,
-				dashUntil, diveUntil, abilityReadyAt);
+		VisionState n = new VisionState(hasPower, energy, flying, beam, unleash, unleashStart, lanceStart, hologram, holoChangeAt, intangible,
+				density, dashUntil, diveUntil, abilityReadyAt);
+		n.marks = new HashMap<>(marks);
+		return n;
 	}
 
 	public static final Codec<VisionState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -81,6 +97,11 @@ public final class VisionState {
 			Codec.LONG.optionalFieldOf("dash_until", 0L).forGetter(s -> s.dashUntil),
 			Codec.LONG.optionalFieldOf("dive_until", 0L).forGetter(s -> s.diveUntil),
 			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of())
-					.forGetter(s -> new HashMap<>(s.abilityReadyAt))
-	).apply(i, VisionState::new));
+					.forGetter(s -> new HashMap<>(s.abilityReadyAt)),
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("marks", Map.of()).forGetter(s -> new HashMap<>(s.marks))
+	).apply(i, (power, energy, flying, beam, unleash, unleashStart, lance, holo, holoAt, ghost, dense, dash, dive, ready, marks) -> {
+		VisionState s = new VisionState(power, energy, flying, beam, unleash, unleashStart, lance, holo, holoAt, ghost, dense, dash, dive, ready);
+		s.marks = new HashMap<>(marks);
+		return s;
+	}));
 }
