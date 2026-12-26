@@ -77,7 +77,7 @@ public final class MasterTrial {
 
 	/** The packet filter ({@code SquadKnockdownPayloadMixin}): this mod's keys do nothing in the fight, suits and gadgets included; only Shang-Chi's get through. */
 	public static boolean blocksPayload(ServerPlayer p, ResourceLocation id) {
-		return p != null && id != null && ProjectHeroMod.MOD_ID.equals(id.getNamespace()) && in(p) && !id.getPath().startsWith("squad_")
+		return p != null && id != null && ProjectHeroMod.MOD_ID.equals(id.getNamespace()) && in(p) && !id.getPath().startsWith("squad_") && !id.getPath().equals("temple_master_skip")
 				&& !(ShangChi.hasPower(p) && (id.getPath().equals("ability_input") || id.equals(ShangActionPayload.TYPE.id())));
 	}
 

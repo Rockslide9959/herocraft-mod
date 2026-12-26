@@ -44,6 +44,10 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 
 	@Override
 	public void render(TempleMaster m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+		if (MasterStage.rig != null) { // his figure in a cutscene; the rings there are its own
+			super.render(m, yaw, partial, pose, buffers, light);
+			return;
+		}
 		double now = ShangClock.now();
 		if (!m.ringed()) {
 			m.rings = null; // (the next fight begins at the pedestal again)
@@ -93,7 +97,7 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 		@Override
 		public void render(PoseStack pose, MultiBufferSource buffers, int light, TempleMaster m, float swing, float amount, float partial, float ageTicks, float yaw,
 				float pitch) {
-			if (!m.ringed()) {
+			if (!m.ringed() || MasterStage.rig != null) {
 				return;
 			}
 			double now = ShangClock.now();

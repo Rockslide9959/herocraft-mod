@@ -136,7 +136,16 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
   second). On the test server, which has no datapack worlds, it is far out in the Overworld.
 - From phase 3 on **another entity** fights in there (never saved); the one at home is `AWAY`, not drawn, and hears how it ended (`back`). So a
   crash or restart leaves him waiting at home.
-- `MasterScenes` is the one place where the cutscenes hook in: `begin` at each change and at the end, `length` to make a change wait.
+- **Cutscenes** (six: one per phase, one for the end). `MasterScenes` (server) only says which one plays, where and with whom, holds everyone on the
+  marks where the scene ends, and lets them skip one they have seen (`ShangState.scenes`; all of them must want to). The fight waits a fixed number of
+  ticks and never for a client. Whoever has no client that knows the scenes (gametest players) gets the short change without one; a test
+  asks for them with `MasterScenes.always`. The third is handed over to the other world halfway (`SKY`, payload `extra` = -1).
+- The picture is the client's alone: `MasterStage` (clock, camera, black bars, line, skip), `MasterScene` and the six `Scene…` classes in seconds and
+  in local coordinates (middle of the floor = 0, +z = to the pedestal), `Stage` (figures, rings, light, dust), `Mime` (poses, straight limbs),
+  `StageWorld` (blocks only this client sees changed; always put back), `PieceMesh` (a whole piece of the sky as one thing). The camera and
+  the figures must use the same moment (`MasterStage.frame`), or the body slips out of the view in fast flight.
+- The fight's own rings (`MasterCourt`) are not drawn while a scene plays: there are ten rings, never more.
+- `ShangComfort`: "Hide Lightning Flashes" on, or Distortion Effects under 50%: no stark pictures, a quarter of the camera shake.
 - What moves (storm, arms, pads, stones in the air) is a function of the game time and `PHASE`/`SINCE`/`OMENS`: nothing more to sync.
 - **The ring rule (user):** no metal ring wider than about one block (`EnergyRing.METAL` 0.5 radius). Bigger things are an energy ring: small
   rings race round until their trails close into one band (`EnergyRing` on both sides, `RingBand` draws it). `EnergyRing.LAPS` is the one number for the speed.

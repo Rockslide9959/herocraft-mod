@@ -21,6 +21,9 @@ public abstract class ShangPoseMixin {
 
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
 	private void projecthero$shangPose(LivingEntity entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, CallbackInfo ci) {
+		if (com.projecthero.mod.client.shangchi.MasterStage.pose((HumanoidModel<?>) (Object) this)) {
+			return; // his figure in a cutscene
+		}
 		if (entity instanceof Player p) {
 			ShangPose.apply(p, (HumanoidModel<?>) (Object) this, limbSwingAmount);
 		}

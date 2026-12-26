@@ -36,7 +36,7 @@ public final class ShangChiGuide {
 		for (String[] row : BASE_MOVES) {
 			row(lines, row[0], "projecthero.shang_chi.ability." + row[1]);
 		}
-		for (String s : new String[] { "rings", "trial", "master" }) {
+		for (String s : new String[] { "rings", "trial", "master", "scene" }) {
 			lines.add(Component.empty());
 			head(lines, "projecthero.guide.shang_chi." + s + "_head");
 			para(lines, "projecthero.guide.shang_chi." + s + "_text");

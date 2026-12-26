@@ -82,6 +82,15 @@ public final class ShangChi {
 		p.setAttached(ShangAttachments.STATE, n);
 	}
 
+	public static void sawScene(ServerPlayer p, int scene) {
+		edit(p, s -> s.scenes |= 1 << scene);
+	}
+
+	/** The colour the rings take when he gets them. */
+	public static void firstColour(ServerPlayer p, int rgb) {
+		edit(p, s -> s.ringColour = rgb);
+	}
+
 	public static boolean hasPower(Player p) {
 		ShangState s = peek(p);
 		return s != null && s.hasPower;
