@@ -22,10 +22,14 @@ public abstract class PlayerRendererJointMixin {
 	private void projecthero$joints(AbstractClientPlayer player, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light,
 			Operation<Void> original) {
 		JointedLimbs.begin();
+		if (com.projecthero.mod.shangchi.ShangChi.hasRings(player)) { // v0.18.11
+			com.projecthero.mod.client.shangchi.RingFit.begin(player);
+		}
 		try {
 			original.call(player, yaw, partialTick, pose, buffers, light);
 		} finally {
 			JointedLimbs.end();
+			com.projecthero.mod.client.shangchi.RingFit.end();
 		}
 	}
 }

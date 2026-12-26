@@ -1,0 +1,66 @@
+package com.projecthero.mod.client.ironman.nano;
+import java.awt.image.BufferedImage; import java.io.*; import java.util.*; import javax.imageio.ImageIO;
+import com.mojang.blaze3d.vertex.*; import net.minecraft.client.model.PlayerModel; import net.minecraft.client.model.geom.builders.*; import org.joml.*;
+/** Draws one player with the nanotech on the processor, so the version before and the one after can be laid over each other. */
+abstract class Common {
+	static final int W = 420, H = 640;
+	static final int T = 0;
+	float[] z = new float[W * H]; float[][] c = new float[W * H][3]; int quads;
+	static int[] img(String f) throws IOException { BufferedImage b = ImageIO.read(new File(f)); int[] o = new int[4096]; for (int i = 0; i < 4096; i++) o[i] = b.getRGB((i & 63) * b.getWidth() / 64, (i >> 6) * b.getHeight() / 64); return o; }
+	static final String TEX = "src/main/resources/assets/projecthero/textures/armor/";
+	final class Sink implements VertexConsumer {
+		final int[] tex; final int tw, th; final boolean add; int n; final float[][] v = new float[4][];
+		Sink(int[] tex, int tw, int th, boolean add) { this.tex = tex; this.tw = tw; this.th = th; this.add = add; }
+		@Override public void addVertex(float x, float y, float z, int argb, float u, float w, int o, int l, float nx, float ny, float nz) { v[n++] = new float[] { x, y, z, u, w, nx, ny, nz, l & 0xFFFF, Float.intBitsToFloat(argb) }; col[n - 1] = argb; if (n == 4) { n = 0; quads++; tri(this, 0, 1, 2); tri(this, 0, 2, 3); } }
+		final int[] col = new int[4];
+		@Override public VertexConsumer addVertex(float x, float y, float z) { v[n] = new float[] { x, y, z, 0, 0, 0, 1, 0, 240, 0 }; return this; }
+		@Override public VertexConsumer setColor(int r, int g, int b, int a) { col[n++] = a << 24 | r << 16 | g << 8 | b; if (n == 4) { n = 0; quads++; tri(this, 0, 1, 2); tri(this, 0, 2, 3); } return this; }
+		@Override public VertexConsumer setUv(float a, float b) { return this; } @Override public VertexConsumer setUv1(int a, int b) { return this; } @Override public VertexConsumer setUv2(int a, int b) { return this; } @Override public VertexConsumer setNormal(float a, float b, float d) { return this; }
+	}
+	static final float FOC = 900;
+	void tri(Sink s, int a, int b, int d) {
+		float[][] q = { s.v[a], s.v[b], s.v[d] }; int[] k = { s.col[a], s.col[b], s.col[d] }; float[] X = new float[3], Y = new float[3], I = new float[3];
+		for (int i = 0; i < 3; i++) { if (q[i][2] > -.05f) return; I[i] = -1 / q[i][2]; X[i] = W / 2f + q[i][0] * FOC * I[i]; Y[i] = H / 2f - q[i][1] * FOC * I[i]; }
+		float ar = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (java.lang.Math.abs(ar) < 1e-6f) return;
+		int x0 = (int) java.lang.Math.max(0, java.lang.Math.floor(java.lang.Math.min(X[0], java.lang.Math.min(X[1], X[2])))), x1 = (int) java.lang.Math.min(W - 1, java.lang.Math.ceil(java.lang.Math.max(X[0], java.lang.Math.max(X[1], X[2]))));
+		int y0 = (int) java.lang.Math.max(0, java.lang.Math.floor(java.lang.Math.min(Y[0], java.lang.Math.min(Y[1], Y[2])))), y1 = (int) java.lang.Math.min(H - 1, java.lang.Math.ceil(java.lang.Math.max(Y[0], java.lang.Math.max(Y[1], Y[2]))));
+		float nx = q[0][5], ny = q[0][6], nz = q[0][7], sh = java.lang.Math.min(1, .4f + .6f * (java.lang.Math.max(0, nx * .16f + ny * .81f - nz * .57f) + java.lang.Math.max(0, -nx * .16f + ny * .81f + nz * .57f)));
+		for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+			float px = x + .5f, py = y + .5f, w2 = ((X[1] - X[0]) * (py - Y[0]) - (px - X[0]) * (Y[1] - Y[0])) / ar, w1 = ((px - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (py - Y[0])) / ar, w0 = 1 - w1 - w2;
+			if (w0 < -1e-5 || w1 < -1e-5 || w2 < -1e-5) continue;
+			float iz = w0 * I[0] + w1 * I[1] + w2 * I[2]; int at = y * W + x; if (iz < z[at]) continue;
+			float u = (w0 * q[0][3] * I[0] + w1 * q[1][3] * I[1] + w2 * q[2][3] * I[2]) / iz, v = (w0 * q[0][4] * I[0] + w1 * q[1][4] * I[1] + w2 * q[2][4] * I[2]) / iz;
+			int t = s.tex == null ? -1 : s.tex[java.lang.Math.min(s.th - 1, java.lang.Math.max(0, (int) (v * s.th))) * s.tw + java.lang.Math.min(s.tw - 1, java.lang.Math.max(0, (int) (u * s.tw)))];
+			if (!s.add && t >>> 24 < 26) continue;
+			for (int i = 0; i < 3; i++) { int f = 16 - 8 * i; float ka = 0; float[] we = { w0, w1, w2 }; for (int m = 0; m < 3; m++) ka += we[m] * (k[m] >> f & 255) / 255f * (s.add && s.tex == null ? (k[m] >>> 24) / 255f : 1); ka *= (t >> f & 255) / 255f; if (s.add) c[at][i] += ka; else c[at][i] = ka * sh; }
+			if (!s.add) z[at] = iz;
+		}
+	}
+	void clear() { Arrays.fill(z, 0); for (float[] f : c) Arrays.fill(f, .45f); quads = 0; }
+	void save(String f) throws IOException { BufferedImage o = new BufferedImage(W, H, 1); for (int i = 0; i < W * H; i++) { int r = 0; for (int k = 0; k < 3; k++) r = r << 8 | (int) (255 * java.lang.Math.min(1, c[i][k])); o.setRGB(i % W, i / W, r); } ImageIO.write(o, "png", new File(f)); }
+	/** The body inside, a little smaller, so nothing shows through from the far side. */
+	void boxes(PoseStack p, PlayerModel<?> m) {
+		net.minecraft.client.model.geom.ModelPart[] all = { m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg }; Sink s = new Sink(null, 1, 1, false);
+		for (NanoRig.Part q : NanoRig.PARTS) { p.pushPose(); all[q.id()].translateAndRotate(p); Matrix4f at = p.last().pose();
+			for (int f = 0; f < 6; f++) for (int k = 0; k < 4; k++) { double[] o = NanoRig.pos(q, f, k == 1 || k == 2 ? q.fw(f) : 0, k > 1 ? q.fh(f) : 0, -.62); Vector3f v = at.transformPosition((float) (q.px() - o[0]) / 16f, (float) (q.py() - o[1]) / 16f, (float) (o[2] - q.pz()) / 16f, new Vector3f()); s.addVertex(v.x, v.y, v.z, 0xFF8A5A40, 0, 0, 0, 240, 0, 1, 0); }
+			p.popPose(); }
+	}
+	/** The wearer's skin with holes, on plain boxes: red-brown, so a wrong hole shows. */
+	static PlayerModel<?> model() { return new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot(), false); }
+	static PoseStack stack(int view) {
+		PoseStack p = new PoseStack(); double yaw = new double[] { .45, 2.6, -1.1 }[view];
+		p.translate(0, view == 1 ? .05 : -.25, -3.1); p.mulPose(new Quaternionf().rotateX(view == 1 ? -.25f : .3f)); p.mulPose(new Quaternionf().rotateY((float) yaw)); p.scale(-.9375f, -.9375f, .9375f); p.translate(0, -.75, 0); return p;
+	}
+	static void arms(PlayerModel<?> m) { m.rightArm.zRot = .35f; m.leftArm.zRot = -.35f; m.rightArm.xRot = -.3f; m.head.yRot = .3f; }
+	static final double[] UP = { .7, 1.2, 1.6, 1.9, 2.2, 2.5, 2.7, 3.0, 3.4, 3.8, 4.1, 4.5, 4.95 }, DOWN = { .1, .35, .55, .8, 1.1, 1.5, 2.0, 2.6 };
+	abstract void frame(PoseStack p, PlayerModel<?> m, double t, boolean down) throws Exception;
+	void all(String out) throws Exception {
+		PlayerModel<?> m = model(); arms(m); new File(out).mkdirs(); NanoRig.load(); NanoUndersuit.load();
+		for (int d = 0; d < 2; d++) for (double t : d == 0 ? UP : DOWN) for (int v = 0; v < 3; v++) { clear(); boxes(stack(v), m); frame(stack(v), m, t, d == 1); int q = quads; save(out + "/" + (d == 0 ? "up" : "down") + "_" + String.format(Locale.ROOT, "%.2f", t) + "_" + v + ".png"); if (v == 0) System.out.printf(Locale.ROOT, "%s %.2f quads %d%n", d == 0 ? "up" : "down", t, q); }
+		// speed, once warm
+		for (int round = 0; round < 2; round++) for (int d = 0; d < 2; d++) { long a = System.nanoTime(); int n = 0; PoseStack p = stack(0); for (double t = 0; t < (d == 0 ? 5 : 3.3); t += .02) { bare(p, m, t, d == 1); n++; } if (round == 1) System.out.printf(Locale.ROOT, "%s: %.2f ms a moment%n", d == 0 ? "up" : "down", (System.nanoTime() - a) / 1e6 / n); }
+	}
+	abstract void bare(PoseStack p, PlayerModel<?> m, double t, boolean down);
+	static final VertexConsumer NONE = new VertexConsumer() { public VertexConsumer addVertex(float x, float y, float z) { return this; } public VertexConsumer setColor(int r, int g, int b, int a) { return this; } public VertexConsumer setUv(float a, float b) { return this; } public VertexConsumer setUv1(int a, int b) { return this; } public VertexConsumer setUv2(int a, int b) { return this; } public VertexConsumer setNormal(float a, float b, float d) { return this; }
+		public void addVertex(float x, float y, float z, int argb, float u, float w, int o, int l, float nx, float ny, float nz) { } };
+}

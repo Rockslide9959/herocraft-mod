@@ -27,15 +27,11 @@ public abstract class ShangRingFloorMixin {
 			return original;
 		}
 		List<AABB> rings = RingConstructs.floors(self, self.getBoundingBox().expandTowards(movement));
-		List<AABB> slabs = com.projecthero.mod.shangchi.temple.TempleMaster.floors(self, self.getBoundingBox().expandTowards(movement)); // the Temple Master's court
-		if (rings.isEmpty() && slabs.isEmpty()) {
+		if (rings.isEmpty()) {
 			return original;
 		}
 		List<VoxelShape> all = new ArrayList<>(original);
 		for (AABB b : rings) {
-			all.add(Shapes.create(b));
-		}
-		for (AABB b : slabs) {
 			all.add(Shapes.create(b));
 		}
 		return all;

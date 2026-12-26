@@ -38,7 +38,7 @@ import net.minecraft.world.level.material.PushReaction;
 public final class Dampeners {
 	/** Realms made for one fight or one story, and open space: a dampener could end or break what runs there. */
 	private static final Set<String> CLOSED = Set.of("asta_heart", "ancestral_plane", "doom_throne", "galactus_orbit", "hulk_mind", "celestial_council",
-			"rock_of_eternity", "space", "trials", "speed_force");
+			"rock_of_eternity", "space", "trials", "speed_force", "ring_realm");
 
 	public static Block SMALL, LARGE;
 	public static Item SMALL_ITEM, LARGE_ITEM, CUFFS, KEY;

@@ -246,6 +246,10 @@
       "required": false
     },
     {
+      "id": "projecthero:viltrumite_blood",
+      "required": false
+    },
+    {
       "id": "projecthero:hank_pym_ant_man_miniature",
       "required": false
     },

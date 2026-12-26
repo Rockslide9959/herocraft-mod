@@ -22,23 +22,35 @@ public final class ShangClient {
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.temple.RingTempleWorldgen.MASTER, TempleMasterRenderer::new);
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.dojo.Dojo.ARTIST,
 				c -> new KungFuFoeRenderer<>(c, com.projecthero.mod.ProjectHeroMod.id("textures/entity/shangchi/martial_artist.png")));
+		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
+				.registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
+					@Override
+					public net.minecraft.resources.ResourceLocation getFabricId() {
+						return com.projecthero.mod.ProjectHeroMod.id("ring_fit");
+					}
+
+					@Override
+					public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager manager) {
+						RingFit.reset();
+					}
+				});
 		WorldRenderEvents.START.register(RingWorld::start);
 		WorldRenderEvents.AFTER_ENTITIES.register(RingWorld::render);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE,
 				(m, c) -> c.client().execute(() -> RingFire.impact(new net.minecraft.world.phys.Vec3(m.x(), m.y(), m.z()), RingInk.of(m.colour()), net.minecraft.util.Mth.clamp(m.power(), 0, 1.6f))));
+		MasterStage.initialize();
 		HudRenderCallback.EVENT.register(ShangHud::render);
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			ShangClock.tick();
+			MasterStage.tick(mc);
 			if (mc.level != null && !mc.isPaused()) {
 				RingFlight.tick(mc.level);
-				if (mc.player != null) {
-					com.projecthero.mod.shangchi.temple.TempleMaster.carry(mc.player);
-				}
 				MasterCourt.tick(mc.level);
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			RingFlight.clear();
+			MasterStage.clear();
 			ShangPose.clear();
 			ShangMoveClient.clear();
 		});

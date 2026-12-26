@@ -23,13 +23,13 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** v0.18.11 Shang-Chi's Ring Wheel (hold V): what the ten rings can make. Point and let go of V, or click. He can keep moving under it. */
+/** v0.18.11 Shang-Chi's Ring Wheel (hold V): which of the things the ten rings can make V makes from now on. Point and let go of V, or click. He can keep moving under it. */
 public final class RingWheelScreen extends Screen {
 	private static final int TRACK = 0xD0080809, FILL = 0xE8101012, FILL_ALT = 0xE8161619, TEXT = 0xFFF2F0EC, DIM = 0xFFA9A8A6;
 	private static final int DEAD_ZONE = 22;
 	/** The shape each entry makes (for "it's out now"). */
-	private static final int[] KIND = { RingShape.STILTS, RingShape.PULL, RingShape.PLATFORM, RingShape.CAGE, RingShape.GIANT, RingShape.SAW, RingShape.GAUNTLETS, RingShape.BRIDGE,
-			RingShape.LAUNCHER };
+	static final int[] KIND = { RingShape.STILTS, RingShape.PLATFORM, RingShape.CAGE, RingShape.GIANT, RingShape.SAW, RingShape.GAUNTLETS, RingShape.BRIDGE, RingShape.LAUNCHER, RingShape.DRILL,
+			RingShape.CANNON, RingShape.HAMMER, RingShape.SENTRIES, RingShape.STORM };
 	private int hovered = -1, ticks;
 	private boolean held, picked;
 	/** Only the film harness sets these. */
@@ -115,7 +115,7 @@ public final class RingWheelScreen extends Screen {
 		}
 		RingInk ink = RingInk.of(p);
 		int lit = ink.solid(0.15f), dim = ink.solid(-0.55f);
-		RingShape out = Rings.peek(p).construct();
+		int chosen = RingConstructs.index(ShangChi.peek(p).chosen);
 		VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
 		Matrix4f m = g.pose().last().pose();
 		PowerWheelScreen.sector(vc, m, cx, cy, inner - 6, outer + 3f, 0, Math.PI * 2, TRACK);
@@ -123,7 +123,7 @@ public final class RingWheelScreen extends Screen {
 		double seg = Math.PI * 2 / n;
 		for (int j = 0; j < n; j++) {
 			double mid = -Math.PI / 2 + j * seg, e0 = mid - seg / 2, e1 = mid + seg / 2;
-			boolean hv = j == hovered, on = out != null && (out.kind() == KIND[j] || j == RingConstructs.BRIDGE && out.kind() == RingShape.LADDER);
+			boolean hv = j == hovered, on = j == chosen;
 			float r1 = outer + (hv ? 5f : 0f);
 			PowerWheelScreen.band(vc, m, cx, cy, inner, r1, e0, e1, 1.6f, hv ? 0xC0000000 | ink.solid(-0.6f) & 0xFFFFFF : j % 2 == 0 ? FILL : FILL_ALT);
 			PowerWheelScreen.band(vc, m, cx, cy, r1 - (on ? 3f : 1f), r1, e0, e1, 1.6f, on || hv ? lit : dim);
@@ -135,8 +135,17 @@ public final class RingWheelScreen extends Screen {
 		for (int j = 0; j < n; j++) {
 			double mid = -Math.PI / 2 + j * seg;
 			float r = (inner + outer) / 2f;
-			text(g, Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[j]), cx + (float) Math.cos(mid) * r, cy + (float) Math.sin(mid) * r + 7,
-					(outer - inner) * 0.98f, 0.8f, TEXT);
+			Component name = Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[j]);
+			float x = cx + (float) Math.cos(mid) * r, y = cy + (float) Math.sin(mid) * r + 7;
+			// as wide as its slice is there; two words that don't fit stand on two lines
+			float room = (float) Math.min((outer - inner) * 0.98, (r + 7 * Math.sin(mid)) * seg * 0.92 / Math.max(0.2, Math.abs(Math.sin(mid))));
+			String[] words = name.getString().split(" ", 2);
+			if (words.length == 2 && font.width(name) * 0.72f > room) {
+				text(g, Component.literal(words[0]), x, y - 1, room, 0.8f, TEXT);
+				text(g, Component.literal(words[1]), x, y + 6, room, 0.8f, TEXT);
+			} else {
+				text(g, name, x, y, room, 0.8f, TEXT);
+			}
 		}
 		text(g, hovered < 0 ? getTitle() : Component.translatable("projecthero.shang_chi.construct." + RingConstructs.IDS[hovered]), cx, cy - 8, (inner - 8) * 1.75f, 1f, lit);
 		text(g, Component.translatable("screen.projecthero.shang_chi.wheel.hint"), cx, cy + 5, (inner - 8) * 1.75f, 0.75f, DIM);
@@ -162,9 +171,32 @@ public final class RingWheelScreen extends Screen {
 					o(vc, m, x + 4, y - 5 + k * 4, 2.2f, 1.1f, c);
 				}
 			}
-			case RingConstructs.HOOK -> {
+			case RingConstructs.DRILL -> {
 				for (int k = 0; k < 4; k++) {
-					o(vc, m, x - 6 + k * 3.6f, y + 4 - k * 3, k == 3 ? 3.4f : 1.9f, 1, c);
+					o(vc, m, x - 5 + k * 3.6f, y, 5.2f - k * 1.4f, 1, c);
+				}
+			}
+			case RingConstructs.CANNON -> {
+				for (int k = 0; k < 4; k++) {
+					o(vc, m, x - 6 + k * 2.4f, y, 3.2f, 0.9f, c);
+				}
+				PowerWheelScreen.sector(vc, m, x + 6, y, 0, 2, 0, Math.PI * 2, c);
+			}
+			case RingConstructs.HAMMER -> {
+				o(vc, m, x, y - 3, 4.4f, 1.2f, c);
+				o(vc, m, x, y - 3, 2, 0.9f, c);
+				PowerWheelScreen.sector(vc, m, x, y + 3, 0, 1, 0, Math.PI * 2, c);
+				PowerWheelScreen.sector(vc, m, x, y + 5.4f, 0, 1, 0, Math.PI * 2, c);
+			}
+			case RingConstructs.SENTRIES -> {
+				for (int k = 0; k < 6; k++) {
+					o(vc, m, x + (float) Math.cos(k * Math.PI / 3) * 6, y + (float) Math.sin(k * Math.PI / 3) * 5, 1.9f, 0.9f, c);
+				}
+				PowerWheelScreen.sector(vc, m, x, y, 0, 1.4f, 0, Math.PI * 2, c);
+			}
+			case RingConstructs.STORM -> {
+				for (int k = 0; k < 4; k++) {
+					o(vc, m, x + (k % 2 == 0 ? -0.8f : 0.8f), y + 5 - k * 3.2f, 1.4f + k * 1.3f, 0.9f, c);
 				}
 			}
 			case RingConstructs.PLATFORM -> {

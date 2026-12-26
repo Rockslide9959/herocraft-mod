@@ -25,6 +25,8 @@ import net.minecraft.util.Mth;
 public final class RingMesh {
 	private static final ResourceLocation METAL = tex("ring_metal"), INK = tex("ring_ink"), GLOW = tex("ring_glow"), POINTS = tex("ring_points");
 	private static final int ALL = 0, FACE = 1;
+	/** How round a squared-off ring's corners are, of its half width. */
+	private static final float CORNER = 0.1f;
 	/** The profile from the bottom edge round the face to the top and back down the inside: how far out (0..1 of the thickness), height (-1..1), texture row (of 32). */
 	private static final float[][] PROFILE = { { 0f, -0.90f, 23.9f }, { 0.55f, -1f, 20f }, { 1f, -0.80f, 0f }, { 1.14f, 0f, 10f }, { 1f, 0.80f, 20f }, { 0.55f, 1f, 20f },
 			{ 0f, 0.90f, 23.9f } };
@@ -39,14 +41,14 @@ public final class RingMesh {
 	/**
 	 * @param rx     the hole's half width along local X (blocks); {@code rz} along Z
 	 * @param thick  how thick the band is, {@code half} half its height (blocks)
-	 * @param square 0 a circle .. 1 squared off
+	 * @param square 0 a circle .. 1 a rectangle with small round corners, close round a blocky arm
 	 * @param heat   0 cold .. 1 glowing
 	 * @param turn   the band turned on itself (the engraving runs round)
 	 * @param seed   which ring (its engraving starts elsewhere, its embers flicker by themselves)
 	 */
 	public static void draw(PoseStack.Pose at, MultiBufferSource buffers, int light, RingInk ink, float rx, float rz, float thick, float half, float square, float heat,
 			int seed, float time, float turn, boolean far) {
-		int seg = far ? 14 : 32;
+		int seg = far ? 16 : 32;
 		heat = Mth.clamp(heat, 0f, 1f);
 		if (heat > 0f) {
 			int block = Math.max(LightTexture.block(light), Math.round(9 * heat));
@@ -66,25 +68,12 @@ public final class RingMesh {
 	private static void pass(PoseStack.Pose at, VertexConsumer vc, int light, float rx, float rz, float thick, float half, float square, int seg, int colour, int part,
 			RingInk ink, float glow, int seed, float time, float turn) {
 		Matrix4f m = at.pose();
-		float n = 2f + 2.2f * square, e = 2f / n;
-		float[][] ring = new float[seg + 1][4];
-		for (int i = 0; i <= seg; i++) {
-			double a = Math.PI * 2 * (i % seg) / seg;
-			float c = (float) Math.cos(a), s = (float) Math.sin(a);
-			float px = Math.signum(c) * (float) Math.pow(Math.abs(c), e), pz = Math.signum(s) * (float) Math.pow(Math.abs(s), e);
-			// the way out: the curve's own normal
-			float nx = Math.signum(c) * (float) Math.pow(Math.abs(px), n - 1), nz = Math.signum(s) * (float) Math.pow(Math.abs(pz), n - 1);
-			float l = Math.max(1.0e-4f, Mth.sqrt(nx * nx + nz * nz));
-			ring[i][0] = px;
-			ring[i][1] = pz;
-			ring[i][2] = nx / l;
-			ring[i][3] = nz / l;
-		}
+		float[][] ring = outline(rx, rz, square, seg);
 		float u0 = (seed * 0.37f) % 1f + turn / Mth.TWO_PI;
 		int faces = PROFILE.length - 1;
 		for (int i = 0; i < seg; i++) {
 			float[] A = ring[i], B = ring[i + 1];
-			float ua = u0 + (float) i / seg, ub = u0 + (float) (i + 1) / seg;
+			float ua = u0 + A[4], ub = u0 + B[4];
 			int ca = colour, cb = colour;
 			if (glow > 0f) {
 				ca = colour == 0 ? ember(ink, glow, seed, i, time) : point(ink, glow, seed, i, time);
@@ -108,12 +97,44 @@ public final class RingMesh {
 					ny = 0f;
 				}
 				// wound to face outwards: the glow's render type (eyes) shows front faces only
-				v(vc, m, at, A, rx, rz, thick, half, q, ua, vq, ca, light, nr, ny);
-				v(vc, m, at, B, rx, rz, thick, half, q, ub, vq, cb, light, nr, ny);
-				v(vc, m, at, B, rx, rz, thick, half, p, ub, vp, cb, light, nr, ny);
-				v(vc, m, at, A, rx, rz, thick, half, p, ua, vp, ca, light, nr, ny);
+				v(vc, m, at, A, thick, half, q, ua, vq, ca, light, nr, ny);
+				v(vc, m, at, B, thick, half, q, ub, vq, cb, light, nr, ny);
+				v(vc, m, at, B, thick, half, p, ub, vp, cb, light, nr, ny);
+				v(vc, m, at, A, thick, half, p, ua, vp, ca, light, nr, ny);
 			}
 		}
+	}
+
+	/** The hole's outline: x and z, the way out there, and how far round it is (0..1, so the engraving runs evenly). */
+	private static float[][] outline(float rx, float rz, float square, int seg) {
+		float[][] ring = new float[seg + 1][5];
+		float r = Math.min(rx, rz) * Mth.lerp(square, 1f, CORNER), sx = rx - r, sz = rz - r;
+		int side = seg / 4, turn = r > 0.999f * Math.max(rx, rz) ? side : Mth.clamp(Math.round(side * (1 - square) + (seg > 16 ? 3 : 2) * square), 2, side - 1), flat = side - turn;
+		float run = 0;
+		for (int i = 0; i <= seg; i++) {
+			int q = i / side % 4, k = i % side;
+			// a corner first, then the flat side after it
+			double a = Math.PI / 2 * (q + Math.min(1, (double) k / turn));
+			float nx = (float) Math.cos(a), nz = (float) Math.sin(a), on = k <= turn ? 0 : (float) (k - turn) / flat;
+			float cx = q == 0 || q == 3 ? sx : -sx, cz = q < 2 ? sz : -sz;
+			if (q % 2 == 0) {
+				cx = Mth.lerp(on, cx, -cx);
+			} else {
+				cz = Mth.lerp(on, cz, -cz);
+			}
+			ring[i][0] = cx + nx * r;
+			ring[i][1] = cz + nz * r;
+			ring[i][2] = nx;
+			ring[i][3] = nz;
+			if (i > 0) {
+				run += Mth.sqrt(Mth.square(ring[i][0] - ring[i - 1][0]) + Mth.square(ring[i][1] - ring[i - 1][1]));
+			}
+			ring[i][4] = run;
+		}
+		for (float[] p : ring) {
+			p[4] /= Math.max(1.0e-6f, run);
+		}
+		return ring;
 	}
 
 	/** The light in the engraving breathes and flickers along the band. */
@@ -128,10 +149,10 @@ public final class RingMesh {
 		return ink.glow(0.85f, (0.45f + 0.75f * k * k) * glow * glow);
 	}
 
-	private static void v(VertexConsumer vc, Matrix4f m, PoseStack.Pose at, float[] R, float rx, float rz, float thick, float half, float[] p, float u, float row, int colour,
+	private static void v(VertexConsumer vc, Matrix4f m, PoseStack.Pose at, float[] R, float thick, float half, float[] p, float u, float row, int colour,
 			int light, float nr, float ny) {
 		float o = p[0] * thick;
-		vc.addVertex(m, R[0] * rx + R[2] * o, p[1] * half, R[1] * rz + R[3] * o).setColor(colour).setUv(u, row / 32f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+		vc.addVertex(m, R[0] + R[2] * o, p[1] * half, R[1] + R[3] * o).setColor(colour).setUv(u, row / 32f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
 				.setNormal(at, R[2] * nr, ny, R[3] * nr);
 	}
 

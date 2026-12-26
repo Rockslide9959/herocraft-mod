@@ -341,6 +341,11 @@ public final class AbilityRouter {
 			com.projecthero.mod.asta.AstaAbilityManager.handle(player, slot, pressed);
 			return;
 		}
+		// v0.18.11: the Viltrumite power, on the same terms
+		if (com.projecthero.mod.viltrumitepower.VpKeys.hasContext(player)) {
+			com.projecthero.mod.viltrumitepower.VpKeys.handle(player, slot, pressed);
+			return;
+		}
 		// v0.18.11: Shang-Chi, on the same terms
 		if (com.projecthero.mod.shangchi.ShangAbilityManager.hasContext(player)) {
 			com.projecthero.mod.shangchi.ShangAbilityManager.handle(player, slot, pressed);
@@ -582,6 +587,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.adamwarlock.AdamWarlock.tick(player); // v0.18.2: Adam Warlock -- both bars, the body, the cocoon, flight, the moves
 		com.projecthero.mod.asta.Asta.tick(player); // v0.18.7: Asta -- stamina, forms, swords, training, the moves
 		com.projecthero.mod.shangchi.ShangChi.tick(player); // v0.18.11: Shang-Chi -- the Ten Rings, his moves and what the rings make
+		com.projecthero.mod.viltrumitepower.ViltrumitePower.tick(player); // v0.18.11
 		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
 		com.projecthero.mod.luffy.Luffy.tick(player); // v0.18.7: Luffy -- stamina, the Gears, Haki, the water, the moves
 		com.projecthero.mod.rogue.Rogue.tick(player); // v0.18.2: Rogue -- the moves, flight, what she stole, her bare skin

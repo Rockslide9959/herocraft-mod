@@ -144,6 +144,7 @@ public final class NovaFlight {
 				|| player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)
 				|| player.getAttachedOrElse(ModAttachments.MAX_STEEL_FLYING, false)
 				|| player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_FLYING, false)
-				|| com.projecthero.mod.kryptonian.Kryptonian.isFlying(player);
+				|| com.projecthero.mod.kryptonian.Kryptonian.isFlying(player)
+				|| com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(player); // v0.18.11
 	}
 }

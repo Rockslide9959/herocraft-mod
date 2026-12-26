@@ -26,7 +26,7 @@ they make. The server only says what a ring is doing and since when; every clien
 | `shangchi/rings/` | The ring state, paths and where a hook can hold |
 | `shangchi/KungFu` | His moves without the rings, on the same keys |
 | `shangchi/item/TenRingsItem` | Right-click = the rings (needs the kung fu) |
-| `shangchi/item/ShangOutfitItem` | The craftable outfit |
+| `shangchi/item/ShangOutfitItem` | The two craftable outfits and the set bonus |
 | `shangchi/temple/` | The temple, its master, `KungFuFoe` (what both teachers share), `MasterTrial` |
 | `shangchi/dojo/` | The martial artist, his dojo and three lessons |
 | `client/shangchi/RingFlight`, `RingShapes` | Where each ring is this frame: the flight, the overshoot, the place in a shape |
@@ -45,12 +45,23 @@ they make. The server only says what a ring is doing and since when; every clien
 
 1. The **martial artist** teaches the kung fu (`ShangChi.grant`): `ShangState.hasPower`, no rings. As strong as a Super Soldier; the numbers
    come straight from `SuperSoldierConfig`.
-2. The **temple master** gives the Ten Rings (`giveRings`): `ShangState.rings`. They add damage, reach and an active shield, **never** health,
-   armour, resistance or regeneration ("getting the rings shouldnt make him more tanky"). A test holds that.
+2. The **temple master** gives the Ten Rings (`giveRings`): `ShangState.rings`. They add damage, reach and an active shield, never health,
+   armour or regeneration.
+
+How much of a hit he takes (user, 2026-12-26: "remove all damage resistances besides given him level 1 resistance and upon getting the rings he
+gets 30% damage shrug instead of resistance level 1"): without the rings only an ambient Resistance I (20% less). From the moment they are his
+(`hasRings`, not `ringed`: put away, dropped or sealed counts too) 30% less (`ShangTable.RINGS_TAKEN`) and no Resistance of ours, never both; a
+potion's or a beacon's stays. The guard, the Ring Shield and the counter are moves and unchanged. `resistanceFirstThenThirtyPercentWithTheRings`
+holds the numbers.
 
 Saves from before this have no `rings` key and keep the rings. `ShangChi.ringed` = has them and they are not sealed (a trial).
 
-Outfit: four pieces at netherite's numbers, 15% less damage for the whole set (`OUTFIT_CUT`), only for him. Without it: his own skin.
+Outfits (user, 2026-12-26), only for him; without them his own skin. Both are the clothes of a skin the user picked, cut out by
+`scratchpad/shangchi/make_suit.js` with no face, hair or skin (the wearer's own outer layer is put back on bare arms and ankles by `ShangBareSkin`):
+
+- **Four pieces** (headband, robe, trousers, boots), netherite's numbers. All four: ring moves x1.15 (`ShangOutfitItem.ringDamage`), rings home x1.30
+  (`ringReturn`). They kept the first outfit's ids. The old 15% less damage is gone.
+- **Film suit** (top, trousers), diamond's numbers, no bonus. The trousers reach the ankle, unless boots of a costume are worn below them.
 
 ## Moves without rings (`KungFu`)
 
@@ -61,30 +72,58 @@ Outfit: four pieces at netherite's numbers, 15% less damage for the whole set (`
 | G / Shift+G | Crescent Kick / Shoulder Throw | 12 / 15 |
 | hold Z / Shift+Z | Iron Palm / Hundred Fists | 8 to 22 / 10 x 3 + 20 |
 | X / Shift+X | Dash / Flying Kick | 5 / 12 |
-| C / Shift+C | Counter / Guard (60% less from the front) | 14 |
-| V | Switch style | |
+| C / Shift+C | Counter / Push Palm (far back, little damage) | 14 / 3 |
+| hold V | Guard (60% less from the front) | |
 
 ## Moves with the Ten Rings
 
 | Key | Move | Numbers |
 |---|---|---|
-| R | Four-hit combo, the last a double palm with a ring blast | 13 / 15 / 18 / 21, blast 14 |
-| hold R | Ring shots, one after another | 7 each, 24 blocks |
-| Shift+R | Ring Whip | 17, 7 blocks |
-| G | Ring Throw, all ten | 13 out, 8 back |
+| R | Ring Combo: every blow shoves that arm's rings on ahead, the last a double palm with a ring blast | 13 / 15 / 18 / 21, blast 14 |
+| hold R | Ring Shots, one after another | 7 each, 24 blocks |
+| Shift+R / Shift+hold R | Ring Whip / Whip Storm | 17, 7 blocks / 6 a turn, 4 s |
+| G / hold G | Ring Throw, all ten / Ring Volley | 13 out, 8 back / 8 each, 28 blocks |
 | Shift+G | Ring Grab, then a kick | 24, 20 blocks |
-| hold Z | Dragon Palm | 14 to 44 over 2 s |
-| Shift+Z | The Great Protector | 60, 30 blocks, 50 s cooldown |
-| X | Ring Dash; hold: swing, or grapple when aimed high or far | 9 |
-| Shift+X | Ring Steps, flying kick at the end | 24, 3 s |
-| C / Shift+C | Counter / Ring Shield | 26 / 70% less from the front |
-| V / hold V | Switch style / Ring Wheel | |
+| Z / hold Z | Ring Kick / Dragon Palm, all ten on the right arm | 20 / 14 to 44 over 2 s |
+| Shift+Z / Shift+hold Z | The Great Protector / Twin Beams (joins `BeamClash`) | 60, 50 s cooldown / 4 five times a second, 3 s |
+| X / hold X | Ring Launch, once in the air until he lands / Swing | 10 / |
+| Shift+X / Shift+hold X | Ring Steps / Grapple | 24, 3 s / 40 blocks |
+| C / hold C | Counter / Ring Shield, a dome, also while riding | 26 / 70% less from every side, 8 s |
+| Shift+C / Shift+hold C | Ring Slam / Ring Burst | 19 / 28, 8 beside it |
+| V / hold V | Make the chosen construct, again to end or fire it / Ring Wheel, which only chooses | |
+| H / Shift+hold H | Rings on or off / drop them in a heap | |
+| right-click | Fetch: items he looks at, only when right-click has nothing else to do | 100 blocks |
 | N | Ring colour | 12 colours, three bars, a hex box |
 
 A press made up to 7 ticks early in the combo is kept, so tapping fast gives all four hits. `ShangMoves.push` *replaces* the blow's own
 knockback; otherwise the first two hits throw the target out of reach of the rest.
 
-Styles: Iron Fist +15% damage. Wind +25% speed, shorter gaps in the combo, the dash back sooner.
+There are no styles any more (user, 2026-12-26): one kit.
+
+**Fighting stance:** from a move until two seconds after the last one, then it eases away (`ShangPose.stance`). The rings coming and going
+and a fetch don't bring it up. At ease his first-person arm *is* vanilla's (`ShangFp.vanilla`), so nothing looks different.
+
+**Tap or hold** is settled per key in `ShangMoves` (`tap`, `hold`, `letGo`); `ShangAbilityManager.idsOf` gives a key's four moves
+{tap, Shift, held, Shift held}, and HUD, move list and tests all read them from there.
+
+**On the arm every ring fits snugly** (user: "whether you have regular body or thin arms"). `RingFit` measures how thick the arm is where each ring sits,
+from the model parts and texture pixels really drawn on that player: the arm (wide or thin, each with its own middle), the skin's outer layer when
+it is switched on, a costume's or the outfit's sleeve, vanilla and GeckoLib armour. Where a sleeve's texture is empty it doesn't count, so under an
+iron chestplate the rings sit on the bare forearm. The hole is a true rounded rectangle (`RingMesh.outline`), a hair (0.07 px) off the arm; a
+ring opens only while it passes over the hand. Never scale the rings to fit armour, and never ask the local player: whoever draws a new kind of
+sleeve calls `RingFit.note` while drawing it. In first person the armour doesn't count, because the game doesn't draw it there.
+
+**No ring is ever wider than one block** (user), growing included. `RingPaths.fit` is the one limit, and everything that draws a ring goes
+through it. Big things are energy loops with small rings racing along them. `RingWorld.widest` keeps the widest one drawn, for the film
+harness to print.
+
+**The heap** (`RingHeaps`): where it lies is in his own save (`ShangState.pile*`), and in a level attachment so others see it while he is
+online. It stays through death, a restart and a change of dimension; H calls the rings from anywhere.
+
+**Fetch** never takes an item that is reserved for somebody else (`ItemEntityPickupAccessor`).
+
+Constructs: stilts, platform, cage, giant wheel, saw, gauntlets, bridge, launcher, drill, cannon, hammer, sentries (six rings, 12 s), storm.
+`RingConstructs.IDS` is the order on the wheel.
 
 Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulled, caged or thrown (`ShangChi.canHold`).
 
@@ -117,18 +156,43 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
 
 - `TempleMaster` is the boss and the trial in one: who fights, who asked, and the way home all live in the entity. `MasterTrial` only keeps
   a map from player to master (for the packet filter, the death hook and the block rules); `ServerStateReset` clears it through `ShangChi`.
-- Right-click tells the rules, right-click again starts. More people can join. The rings go to whoever asked.
+- Right-click tells the rules, right-click again starts. More people can join. Everyone who fought and has no rings yet gets them.
 - Only who has the kung fu may fight. In there it is the base kit: his own rings are sealed, other powers, suits and gadgets are off
   (`PowerSuppression.suppress` every tick; `MasterTrial.blocksPayload` lets only Shang-Chi's own packets through).
 - Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
-- 440 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
-- Four phases, a quarter of his health each. He can't be hurt while the court changes, and everyone gets 35% of their health back.
-  1. Whip (jump it), a ring shield, and rings that roll through lanes lit beforehand.
-  2. The floor round the middle falls three deep; six slabs circle over a pit that burns and throws you out.
-  3. A ring wall that opens and closes, two arms of lightning along the ground, marked bolts.
-  4. Six stones rise. He goes up, gathers the ball and sends the dragon: 24 damage in the open, none behind a stone. Then 90 ticks worn out.
-- What moves (slabs, storm, arms) is a function of the game time and `PHASE`/`SINCE`, the same on both sides: nothing to sync, no lag.
-  Slabs are floors through `ShangRingFloorMixin`, and each player's own client carries them along (`TempleMaster.carry`).
+- 600 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
+- Five phases (the user's design), a fifth of his health each. Nobody is hurt during a change (`Trial.scene`), and everyone gets 35% of their health back.
+  1. The court: combos, palm, leaps, counter, whip (jump it), shots, the ring shield.
+  2. Ten pillars (`CourtBlock`, `LOOK` 1/2), 9 to 14 high, one ring lifts each. TOPPLE (lit strip, 30 ticks of warning), HURL (a piece of a
+     pillar at a marked place), PERCH (up on one, shots, dive). A pillar that fell grows again after 11 seconds.
+  3. One punch, and everyone is in the clearing (`MasterArena`). Energy wheels in lit lanes, QUAKE (rings of light along the ground, jump
+     them), and the dragon with its stones: 24 damage in the open, none behind a stone. Then 90 ticks worn out.
+  4. Seven pieces of earth in the sky, each carried by an energy ring; pads at their edges throw you to the next. Pieces go as he is hurt, and
+     he breaks them himself (SMASH, 50 ticks of warning). A fall costs 4 health, never the fight.
+  5. The middle piece alone, a storm round it: the closing wall, two arms of lightning or marked bolts, QUAKE with three waves.
+- **`MasterArena`** (`projecthero:ring_realm`, an empty datapack world): a slot per fight, 2000 apart, built in small steps from phase 2 on. The
+  clearing stays, the pieces are made whole for each fight. Return places are saved; whoever is in there without a fight is sent home (join, every
+  second). On the test server, which has no datapack worlds, it is far out in the Overworld.
+- From phase 3 on **another entity** fights in there (never saved); the one at home is `AWAY`, not drawn, and hears how it ended (`back`). So a
+  crash or restart leaves him waiting at home.
+- **Cutscenes** (six: one per phase, one for the end). `MasterScenes` (server) only says which one plays, where and with whom, holds everyone on the
+  marks where the scene ends, and lets them skip one they have seen (`ShangState.scenes`; all of them must want to). The fight waits a fixed number of
+  ticks and never for a client. Whoever has no client that knows the scenes (gametest players) gets the short change without one; a test
+  asks for them with `MasterScenes.always`. The third is handed over to the other world halfway (`SKY`, payload `extra` = -1).
+- The picture is the client's alone: `MasterStage` (clock, camera, black bars, line, skip), `MasterScene` and the six `Scene…` classes in seconds and
+  in local coordinates (middle of the floor = 0, +z = to the pedestal), `Stage` (figures, rings, light, dust), `Mime` (poses, straight limbs),
+  `StageWorld` (blocks only this client sees changed; always put back), `PieceMesh` (a whole piece of the sky as one thing). The camera and
+  the figures must use the same moment (`MasterStage.frame`), or the body slips out of the view in fast flight.
+- The fight's own rings (`MasterCourt`) are not drawn while a scene plays: there are ten rings, never more.
+- The third scene (`ScenePunch`) starts with all ten rings gathering on his right arm (`tenOnOne`), then the punch; his own PALM in the fight does the same.
+- After the last scene the screen stays dark until the player is home (`MasterStage.covered`), so "Loading terrain" is never seen.
+- **His rings obey the arm rule too (user):** they leave over the end of the hand and come home round blocks to the fingertips, then slide down the
+  forearm into place (`MasterCourt` with the player's `RingHome` and `RingWay`). `TempleMasterRenderer` hands over the arms' real places. His two-handed
+  ball is `ShangAnim.BALL_HOLD`, the palm charge `PALM_HOLD`.
+- `ShangComfort`: "Hide Lightning Flashes" on, or Distortion Effects under 50%: no stark pictures, a quarter of the camera shake.
+- What moves (storm, arms, pads, stones in the air) is a function of the game time and `PHASE`/`SINCE`/`OMENS`: nothing more to sync.
+- **The ring rule (user):** no metal ring wider than about one block (`EnergyRing.METAL` 0.5 radius). Bigger things are an energy ring: small
+  rings race round until their trails close into one band (`EnergyRing` on both sides, `RingBand` draws it). `EnergyRing.LAPS` is the one number for the speed.
 - **The court heals itself.** A changed place is a `CourtBlock` whose block entity remembers what was there and puts it back as soon as no
   fight holds it: end of fight, crash, restart, unloaded chunk.
 - Beaten he yields, rests a day (24000 ticks) and can be fought again, so everybody on a server can earn the rings.

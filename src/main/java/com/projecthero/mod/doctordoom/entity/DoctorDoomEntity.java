@@ -1892,7 +1892,7 @@ public class DoctorDoomEntity extends Monster {
 	/** Which of Doom's versions a stolen power becomes. */
 	public static byte familyOf(ServerPlayer p) {
 		String k = com.projecthero.mod.squad.HeroIdentity.describe(p);
-		if (k.contains("hulk") || k.contains("kryptonian") || k.contains("all_might") || k.contains("super_soldier") || k.contains("titan")
+		if (k.contains("hulk") || k.contains("viltrumite") || k.contains("kryptonian") || k.contains("all_might") || k.contains("super_soldier") || k.contains("titan")
 				|| k.contains("wolverine") || k.contains("saiyan") || k.contains("shazam") || k.contains("banner")) {
 			return FAM_STRENGTH;
 		}

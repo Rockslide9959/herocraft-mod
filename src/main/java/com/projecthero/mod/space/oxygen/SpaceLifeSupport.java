@@ -124,7 +124,7 @@ public final class SpaceLifeSupport {
 					|| com.projecthero.mod.ghostrider.GhostRider.transformed(p) || com.projecthero.mod.vision.Vision.hasPower(p)
 					|| com.projecthero.mod.starfire.Starfire.hasPower(p) || com.projecthero.mod.sentry.Sentry.hasPower(p)
 					|| com.projecthero.mod.shazam.Shazam.transformed(p) || com.projecthero.mod.doctorfate.DoctorFate.hasPower(p)
-					|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(p)
+					|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(p) || com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(p)
 					|| com.projecthero.mod.doomarmour.DoomArmour.worn(p)) { // v0.18.11: a sealed suit
 				return true;
 			}

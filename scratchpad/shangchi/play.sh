@@ -21,7 +21,7 @@ fs.writeFileSync(W + '/main/fabric.mod.json', JSON.stringify(mj));
 const mx = W + '/main/projecthero.client.mixins.json', m = JSON.parse(fs.readFileSync(mx, 'utf8')), L = m.mixins || m.client;
 if (!L.includes('ShangFilmCamMixin')) L.push('ShangFilmCamMixin');
 fs.writeFileSync(mx, JSON.stringify(m));
-if (!fs.existsSync(BASE + '/.gradle/loom-cache/launch.cfg')) process.exit(0); // (the last run's launch.cfg and run.txt still fit)
+if (!fs.existsSync(BASE + '/build/loom-cache/argFiles/runClient')) process.exit(0); // (the last run's launch.cfg and run.txt still fit)
 const home = s => s.replace(/C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\gradle-homes\\[^\\]+\\/g, 'C:\\Users\\ethan\\.gradle\\');
 const cfg = home(fs.readFileSync(BASE + '/.gradle/loom-cache/launch.cfg', 'utf8')), b = win(fs.realpathSync(BASE));
 fs.writeFileSync(W + '/launch.cfg', cfg.split(b + '\\.gradle').join(win(ROOT) + '\\.gradle').replace(/(fabric\.classPathGroups=)[^\r\n]*?;;(?=[A-Z]:[^\r\n]*?gametest)/, (x, p) => p + win(W) + '\\main;;'));

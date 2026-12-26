@@ -70,6 +70,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(ShangFilmHarness::tick);
+		if (Boolean.getBoolean("shfilm.shipped")) { // beside the shipped jar: no camera mixin, his own eyes only (prod.sh)
+			net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.START.register(c -> frame(c.tickCounter().getGameTimeDeltaPartialTick(true)));
+		}
 		Thread wd = new Thread(() -> {
 			try {
 				Thread.sleep(540_000L);
@@ -132,9 +135,16 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		server(p -> {
 			DUMMIES.forEach(net.minecraft.world.entity.Entity::discard);
 			DUMMIES.clear();
+			if (!ShangChi.hasPower(p)) {
+				ShangChi.grant(p);
+			}
+			if (!ShangChi.hasRings(p)) {
+				ShangChi.giveRings(p);
+			}
+			if (!ShangChi.ringed(p)) {
+				ShangChi.toggle(p);
+			}
 			com.projecthero.mod.shangchi.rings.Rings.reset(p);
-			ShangChi.grant(p);
-			ShangChi.giveRings(p);
 			p.getInventory().clearContent();
 			ShangChi.clearCooldowns(p);
 			p.serverLevel().setDayTime(night == 1 ? 18000L : 6000L);
@@ -232,6 +242,21 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		return l.toArray();
 	}
 
+	/** The master begins that act. */
+	private static Object[] act(int t, String what) {
+		return srv(t, p -> {
+			try {
+				p.teleportTo(MASTER[0].getX(), MASTER[0].getY(), MASTER[0].getZ() + 4);
+				Class<?> k = Class.forName("com.projecthero.mod.shangchi.temple.TempleMaster$Act");
+				var b = com.projecthero.mod.shangchi.temple.TempleMaster.class.getDeclaredMethod("begin", k);
+				b.setAccessible(true);
+				b.invoke(MASTER[0], java.util.Arrays.stream(k.getEnumConstants()).filter(e -> e.toString().equals(what)).findFirst().get());
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
 	private static Object[] srv(int t, Consumer<ServerPlayer> fn) {
 		return new Object[] { t, (Runnable) () -> server(fn) };
 	}
@@ -260,7 +285,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			recN = 0;
 			recK = -1;
 			server(p -> p.getInventory().items.clear());
-		System.out.println("[HARNESS] clip " + name);
+			System.out.println("[HARNESS] widest ring so far " + com.projecthero.mod.client.shangchi.RingWorld.widest);
+			System.out.println("[HARNESS] clip " + name);
 		});
 		Object[] a = all(steps);
 		for (int i = 0; i + 1 < a.length; i += 2) {
@@ -296,6 +322,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			clips();
 		}
 		at(cursor + 4, () -> {
+			System.out.println(com.projecthero.mod.client.shangchi.RingWorld.widest > com.projecthero.mod.shangchi.rings.RingPaths.WIDEST ? "[HARNESS] FAILED: a ring wider than a block" : "[HARNESS] every ring within a block");
+			System.out.println("[HARNESS] widest ring " + com.projecthero.mod.client.shangchi.RingWorld.widest);
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		});
@@ -445,20 +473,52 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("shots_night", 70, 2f, () -> mobs(0, 9), () -> fixed(2.7, 1.8, -0.9, 0.1, 1.2, 1.5), press(R, false, 4, 40));
 		both("throw", 74, 2f, () -> mobs(0, 7, 2, 10, -2, 10), () -> fixed(2.9, 2.5, -2.2, 0, 1.1, 2.4), press(G, false, 4, 6));
 		clip("throw_face", 74, () -> { field(2f); mobs(0, 9); fixed(1.6, 1.5, 6.4, 0, 1.2, 0); }, press(G, false, 4, 6));
+		// ---- kit v2, step 1: the way home
+		Runnable wall = () -> blocks(-6, 0, 8, 6, 5, 9, Blocks.STONE_BRICKS);
+		both("home_wall", 90, 4f, wall, () -> fixed(9, 7.5, -3, 0, 1.6, 6), lay(-20, 0, 0.6, 15, 0), call(8));
+		both("home_open", 90, 4f, () -> { }, () -> fixed(3.6, 2.2, -2.6, 0, 1.2, 3), lay(-20, 0, 0.6, 26, 0), call(8));
+		both("home_far", 110, 0f, () -> { }, () -> fixed(3.6, 2.2, -2.6, 0, 1.2, 3), lay(-20, 0, 0.6, 62, 0), call(8));
+		both("home_behind", 80, 4f, () -> { }, () -> fixed(2.4, 1.9, 2.9, 0, 1.1, -0.6), lay(-20, 1, 0.6, -7, 0), call(8));
+		Runnable house = () -> { blocks(-4, 0, -4, 4, 4, 5, Blocks.SPRUCE_PLANKS); blocks(-3, 0, -3, 3, 3, 4, Blocks.AIR); blocks(4, 0, 0, 4, 1, 0, Blocks.AIR); };
+		both("home_house", 100, 4f, house, () -> fixed(13, 9, 3, 1, 1, 1), lay(-20, 0, 0.6, 14, 0), call(8));
+		clip("home_house_in", 100, () -> { field(4f); house.run(); fixed(-2.6, 2.6, -2.4, 0.4, 1.1, 0.6); }, lay(-20, 0, 0.6, 14, 0), call(8));
+		clip("home_shut", 70, () -> { field(4f); house.run(); blocks(4, 0, 0, 4, 1, 0, Blocks.SPRUCE_PLANKS); fixed(-2.6, 2.6, -2.4, 0.4, 1.1, 0.6); }, lay(-20, 0, 0.6, 14, 0), call(8));
+		clip("home_arm_slow", 60, () -> { field(4f); fixed(1.5, 1.6, 1.7, 0.2, 1.25, 0.5); }, lay(-20, 0, 0.6, 9, 0), call(4));
+		clip("home_arm_back", 60, () -> { field(4f); fixed(1.9, 1.7, -0.9, 0.2, 1.25, 0.6); }, lay(-20, -5, 0.6, 5, 0), call(4));
+		both("home_run", 120, 4f, () -> { blocks(-3, 0, 4, 3, 5, 14, Blocks.STONE_BRICKS); }, () -> fixed(12, 11, 2, 1, 0, 8), lay(-20, -5, 0.6, 24, 0), call(4), turn(0, 1, 270f, 4f), hold(w, 2, 118), hold(run, 2, 118), turn(18, 24, 180f, 4f), turn(56, 62, 90f, 4f));
 		// ---- step 2: the moves
 		Object[] taps = all(press(R, false, 4, 6), press(R, false, 13, 15), press(R, false, 22, 24), press(R, false, 31, 33));
 		both("combo_fist", 84, 6f, () -> mobs(0, 2.3), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 1.2), taps);
-		both("combo_wind", 90, 6f, () -> mobs(0, 2.3), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 1.2), srv(-20, p -> style(p, true)), taps, srv(88, p -> style(p, false)));
 		clip("combo_fist_front", 70, () -> { field(6f); fixed(1.4, 1.6, 4.2, 0, 1.0, 0); }, taps);
-		clip("combo_wind_front", 80, () -> { field(6f); fixed(1.4, 1.6, 4.2, 0, 1.0, 0); }, srv(-20, p -> style(p, true)), taps, srv(78, p -> style(p, false)));
 		both("whip", 60, 4f, () -> mobs(0, 4, 3, 4, -3, 4), () -> fixed(4.6, 3.6, -3.6, 0, 1.0, 2.6), press(R, true, 4, 6));
 		both("grab", 80, 2f, () -> mobs(0, 11), () -> fixed(6, 2.2, 1, 0, 1.2, 4), press(G, true, 4, 6));
 		both("palm", 100, 2f, () -> mobs(0, 5, 2, 6, -2, 6), () -> fixed(5.2, 2.2, -1.2, 0, 1.1, 2.6), press(Z, false, 4, 50));
 		both("dragon", 110, 0f, () -> mobs(0, 10, 2, 14, -2, 14), () -> fixed(9, 4, -4, 0, 2.4, 6), press(Z, true, 4, 6));
-		both("dash", 60, 0f, () -> mobs(0, 7), () -> fixed(7, 2, 3, 0, 1.2, 3), press(X, false, 4, 6));
+		both("v2_launch", 80, -22f, () -> mobs(1.6, 1.4), () -> fixed(9, 3, 3, 0, 2.4, 5), press(X, false, 4, 6), press(X, false, 34, 36));
+		both("v2_ringkick", 70, 4f, () -> mobs(0, 2.6, 1.8, 1.4, -1.8, 1.4), () -> fixed(4.4, 2.0, 0.6, 0, 1.0, 1), press(Z, false, 4, 6));
+		both("v2_spin", 100, 4f, () -> mobs(0, 3.4, 3, 1, -3, 1), () -> fixed(6, 4.2, -4, 0, 1.0, 1), press(R, true, 4, 74));
+		both("v2_volley", 90, 2f, () -> mobs(0, 11, 3, 10, -3, 12), () -> fixed(3.6, 2.6, -4.2, 0, 1.4, 4), press(G, false, 4, 64));
+		both("v2_beams", 100, 0f, () -> mobs(0, 13), () -> fixed(4.4, 2.2, -2.4, 0, 1.3, 4), press(Z, true, 4, 80));
+		both("v2_slam", 70, 12f, () -> mobs(0, 2.6, 2.4, 1.4, -2.4, 1.4), () -> fixed(4.6, 2.2, 1.4, 0, 0.9, 1), press(C, true, 4, 6));
+		both("v2_burst", 80, 2f, () -> mobs(0, 7), () -> fixed(4.8, 2.0, 1.6, 0, 1.2, 4), press(C, true, 4, 16));
+		both("v2_off", 90, 6f, none, () -> fixed(2.0, 1.7, 2.6, 0, 1.0, 0.2), srv(6, ShangChi::toggle), srv(50, ShangChi::toggle));
+		both("v2_heap", 130, 24f, none, () -> fixed(3.0, 1.6, 2.4, 0, 0.6, 2.4), srv(6, ShangChi::drop), srv(76, ShangChi::toggle));
+		clip("v2_heap_close", 70, () -> { field(24f); fixed(1.2, 1.0, 2.6, 0, 0.1, 3.4); }, srv(6, ShangChi::drop));
+		both("v2_ease", 110, 4f, none, () -> fixed(2.4, 1.7, 2.4, 0, 1.0, 0.2), press(R, false, 4, 6));
+		clip("v2_punch_fp", 50, () -> { field(4f); eyes(); }, when(6, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND)), when(24, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND)));
+		both("v2_drill", 90, -6f, () -> mobs(0, 8), () -> with(4.4, 1.2, 0.5, 1), pick(8, 0));
+		both("v2_cannon", 110, 0f, () -> mobs(0, 14), () -> fixed(4.6, 2.2, -1.6, 0, 1.3, 3), pick(9, 0), press(V, false, 50, 52));
+		both("v2_hammer", 70, 6f, () -> mobs(0, 3.4, 1.6, 4), () -> fixed(7, 3.0, 1.4, 0, 2.2, 1.6), pick(10, 0));
+		both("v2_sentries", 110, 4f, () -> mobs(0, 8, 3, 9), () -> fixed(4.2, 3.0, -3.4, 0, 1.5, 2.6), srv(2, p -> DUMMIES.forEach(p::setLastHurtMob)), pick(11, 0));
+		both("v2_storm", 130, 6f, () -> mobs(0, 8, 3, 9, -2, 6), () -> fixed(8, 4.4, 0, 0, 1.4, 7), pick(12, 0));
+		both("v2_fetch", 90, 9.5f, none, () -> fixed(4, 2.4, -1.6, 0, 1.0, 4), srv(-10, ShangFilmHarness::drops), when(10, () -> com.projecthero.mod.client.shangchi.ShangMoveClient.rightClick()), srv(84, p -> System.out.println("[HARNESS] has " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.BREAD) + " bread")));
+		// for scale: the biggest rings beside one single block
+		clip("size_hook", 50, () -> { field(-25.7f); blocks(0, 4, 6, 0, 4, 6, Blocks.GOLD_BLOCK); fixed(3.2, 4.9, 3.6, 0, 4.4, 6.2); }, press(X, true, 4, 40));
+		clip("size_platform", 60, () -> { field(6f); blocks(2, 0, 1, 2, 0, 1, Blocks.GOLD_BLOCK); fixed(2.6, 2.4, -3.0, 0.6, 0.3, 0.8); }, pick(1, 0));
+		clip("v2_hud", 60, () -> { field(0f); eyes(); mc.options.hideGui = false; }, pick(8, 20), when(40, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true), when(58, () -> { com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false; mc.options.hideGui = true; }));
 		both("steps", 100, 4f, () -> mobs(0, 22), () -> with(5, 1.0, -1.0, 1), press(X, true, 4, 6), hold(w, 8, 90));
 		both("counter", 60, 4f, () -> mobs(0, 1.6), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 0.6), press(C, false, 4, 6), srv(8, p -> DUMMIES.forEach(m -> p.hurt(p.damageSources().mobAttack(m), 4f))));
-		both("shield", 90, 2f, () -> mobs(0, 12), () -> fixed(3.1, 1.8, -0.7, 0, 1.2, 1.1), press(C, true, 4, 62), srv(20, ShangFilmHarness::arrows), srv(30, ShangFilmHarness::arrows), srv(40, ShangFilmHarness::arrows));
+		both("shield", 90, 2f, () -> mobs(0, 12), () -> fixed(3.1, 1.8, -0.7, 0, 1.2, 1.1), press(C, false, 4, 62), srv(20, ShangFilmHarness::arrows), srv(30, ShangFilmHarness::arrows), srv(40, ShangFilmHarness::arrows));
 		// ---- step 3: swing, hook, stilts, wheel
 		Runnable beams = () -> { blocks(-3, 14, 9, 3, 15, 10, Blocks.OAK_LOG); blocks(-3, 14, 26, 3, 15, 27, Blocks.OAK_LOG); };
 		both("swing", 120, -40f, beams, () -> fixed(20, 7, 13, 0, 7, 13), hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
@@ -469,23 +529,22 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("swing_tree", 120, -36f, () -> { for (int z = 7, x = 1; z < 60; z += 8, x = -x) { blocks(x * 2, 0, z, x * 2, 9, z, Blocks.OAK_LOG); blocks(x * 2 - 2, 8, z - 2, x * 2 + 2, 10, z + 2, Blocks.OAK_LEAVES); } }, () -> with(5, 1.2, -2.5, 1), two);
 		both("swing_water", 120, -40f, () -> { blocks(-8, -3, -3, 8, -1, 40, Blocks.WATER); beams.run(); }, () -> with(5, 1.2, -2.5, 1), two);
 		Runnable tower = () -> blocks(-3, 0, 18, 3, 14, 22, Blocks.STONE_BRICKS);
-		both("grapple", 80, -32f, tower, () -> fixed(12, 9, 8, 0, 9, 13), press(X, false, 4, 50));
+		both("grapple", 80, -32f, tower, () -> fixed(12, 9, 8, 0, 9, 13), press(X, true, 4, 50));
 		for (int k = 0; k < 4; k++) { // let go early, from the side, further off
 			final int q = k;
-			clip("ledge" + k, 80, () -> { field(-32f); blocks(-3, 0, 14 + 2 * q, 3, 10 + q, 24, Blocks.STONE_BRICKS); fixed(12, 9, 8 + q, 0, 9, 13 + 2 * q); }, turn(-4, 0, 180f + 6 * q, -26f - 3 * q), press(X, false, 4, 14 + 4 * q), srv(78, p -> System.out.println("[HARNESS] ledge" + q + " feet " + (p.getY() - base.getY()) + " top " + (11 + q))));
+			clip("ledge" + k, 80, () -> { field(-32f); blocks(-3, 0, 14 + 2 * q, 3, 10 + q, 24, Blocks.STONE_BRICKS); fixed(12, 9, 8 + q, 0, 9, 13 + 2 * q); }, turn(-4, 0, 180f + 6 * q, -26f - 3 * q), press(X, true, 4, 14 + 4 * q), srv(78, p -> System.out.println("[HARNESS] ledge" + q + " feet " + (p.getY() - base.getY()) + " top " + (11 + q))));
 		}
 		Runnable bumps = () -> { blocks(-5, 0, 7, 5, 1, 9, Blocks.STONE_BRICKS); blocks(-5, 0, 13, 5, 3, 15, Blocks.OAK_PLANKS); };
 		both("stilts", 190, 10f, () -> { bumps.run(); mobs(0, 11); }, () -> fixed(9, 4.6, 5, 0, 2.8, 6), pick(0, 0), hold(w, 40, 118), press(R, false, 124, 126), hold(jump, 140, 160), hold(sneak, 162, 186));
 		clip("stilts_with", 120, () -> { field(10f); bumps.run(); with(3.6, 0.2, 2, -0.8); }, pick(0, 0), hold(w, 40, 118));
-		both("wheel_hook", 70, 3f, () -> mobs(0, 14), () -> fixed(7, 2.4, 5, 0, 1.2, 6), pick(1, 0));
-		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(2, 0), hold(jump, 24, 44), hold(w, 40, 112));
-		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(3.4, 2.2, 4.4, 0, 1.2, 6.8), pick(3, 0));
-		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(4, 0));
-		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(5, 2.4, 0.4, 0, 1.2, 3.2), pick(5, 0));
-		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(6, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
-		both("bridge", 130, 12f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(7, 0), hold(w, 40, 128));
-		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(7, 0), hold(w, 36, 118));
-		both("launcher", 110, -28f, none, () -> with(4.5, 0.4, 3, 1.2), pick(8, 0), hold(w, 40, 60), hold(jump, 42, 56));
+		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(1, 0), hold(jump, 24, 44), hold(w, 40, 112));
+		both("cage", 100, 4f, () -> mobs(0, 7), () -> fixed(3.4, 2.2, 4.4, 0, 1.2, 6.8), pick(2, 0));
+		both("giant", 100, 4f, () -> mobs(0, 7, 0.6, 11, -0.6, 15), () -> fixed(5, 2.8, -0.5, 0, 1.3, 5), pick(3, 0));
+		both("saw", 90, 4f, () -> mobs(0, 6), () -> fixed(5, 2.4, 0.4, 0, 1.2, 3.2), pick(4, 0));
+		both("gauntlets", 90, 6f, () -> mobs(0, 2.3), () -> fixed(3.4, 1.7, 1.2, 0, 1.1, 0.6), pick(5, 0), press(R, false, 34, 36), press(R, false, 44, 46), press(R, false, 54, 56), press(R, false, 63, 65));
+		both("bridge", 130, 6.4f, () -> blocks(-14, -6, 3, 14, -1, 14, Blocks.AIR), () -> fixed(6.5, 3, 0, 0, 0.6, 5.5), pick(6, 0), hold(w, 40, 128));
+		both("ladder", 120, -30f, () -> blocks(-3, 0, 4, 3, 9, 6, Blocks.STONE_BRICKS), () -> with(3.4, 0.6, 3, 1), pick(6, 0), hold(w, 36, 118));
+		both("launcher", 110, -28f, none, () -> with(4.5, 0.4, 3, 1.2), pick(7, 0), hold(w, 40, 60), hold(jump, 42, 56));
 		clip("wheel_open", 30, () -> { field(0f); eyes(); }, when(2, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 0; mc.setScreen(new com.projecthero.mod.client.shangchi.RingWheelScreen()); }),
 				when(16, () -> com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 7), when(28, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = -1; mc.setScreen(null); }));
 		// ---- step 4: the temple
@@ -497,17 +556,53 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			MASTER[0] = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, new net.minecraft.world.phys.AABB(base).inflate(90)).get(0);
 			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 40.5, 180f, 0);
 		});
-		for (int ph = 1; ph <= 4; ph++) {
-			final int phase = ph;
+		for (int ph = 1; ph <= 6; ph++) { // 6 = his end
+			final int phase = Math.min(5, ph), end = ph;
 			for (int view = 0; view < 2; view++) {
 				final boolean fp = view == 1;
-				List<Object[]> l = new ArrayList<>(List.of(srv(2, p -> { MASTER[0].enter(p); if (phase > 1) { MASTER[0].skipTo(phase); } }), when(3, () -> every = ShangFilmHarness::fight)));
-				for (int q = 60; q < 470; q += 40) {
-					l.add(srv(q, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(MASTER[0].getMaxHealth() * (5 - phase) / 4f - 2); }));
+				final int len = ph == 6 ? 330 : 470;
+				List<Object[]> l = new ArrayList<>(List.of(srv(2, p -> { MASTER[0].enter(p); if (phase > 1) { MASTER[0].skipTo(phase); } }), when(3, () -> every = () -> { fight(); if (!fp && phase > 2) { watch(phase); } })));
+				for (int q = 60; q < len; q += 20) {
+					final int at = q;
+					l.add(srv(q, p -> { p.setHealth(p.getMaxHealth()); var m = MASTER[0].fighting(); if (m.mode() == 1 && !m.scene()) { m.setHealth(end == 6 ? 1 : m.getMaxHealth() * ((6 - phase) / 5f - (phase == 4 ? 0.2f * at / 520 : 0)) - 2); } }));
 				}
-				clip("master_" + phase + (fp ? "_fp" : ""), 470, () -> { mc.options.renderDistance().set(6); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); if (fp) { eyes(); } else { fixed(-10, 8, 36, 0, 0.4, 47.5); } }, l.toArray(new Object[0][]));
+				clip("master_" + ph + (fp ? "_fp" : ""), len, () -> { mc.options.renderDistance().set(ph0(phase)); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); if (fp) { eyes(); } else { fixed(-10, 8, 36, 0, 0.4, 47.5); } }, l.toArray(new Object[0][]));
 			}
 		}
+		final int[] lens = { 0, 208, 252, 348, 490, 268, 410 };
+		for (int k = 1; k <= 6; k++) { // the cutscenes, and the first moments after them
+			final int sc = k, from = k == 6 ? 70 : 2;
+			clip("scene_" + k, lens[k] + from + 60, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); eyes(); },
+					srv(2, p -> { MASTER[0].enter(p); if (sc > 1) { MASTER[0].skipTo(Math.min(5, sc)); } }),
+					srv(12, p -> { if (sc == 6) { ShangChi.sawScene(p, 5); com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].fighting().getId())); } }),
+					srv(64, p -> { if (sc == 6) { var f = MASTER[0].fighting(); f.setHealth(1); f.invulnerableTime = 0; System.out.println("[HARNESS] last " + f.hurt(p.damageSources().playerAttack(p), 20) + " mode " + f.mode()); } }),
+					srv(lens[k] + from + 40, p -> System.out.println("[HARNESS] after scene " + sc + ": " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " rings " + ShangChi.hasRings(p) + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())));
+		}
+		for (int v = 0; v < 2; v++) { // close to him: the palm, two rings shot and home again, the whip
+			final double side = v == 0 ? 1.9 : -1.9;
+			clip("master_arms_" + v, 250, () -> { mc.options.renderDistance().set(6); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); fixed(-4, 2, 42, 0, 1.2, 46); },
+					srv(2, p -> { ShangChi.sawScene(p, 1); MASTER[0].enter(p); }), srv(14, p -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].getId()))),
+					when(3, () -> every = () -> {
+						for (var m : com.projecthero.mod.shangchi.temple.TempleMaster.courts()) {
+							if (m.level() == mc.level) {
+								float part = mc.getTimer().getGameTimeDeltaPartialTick(true);
+								Vec3 at = m.getPosition(part), look = Vec3.directionFromRotation(0, m.getPreciseBodyRotation(part)), right = new Vec3(-look.z, 0, look.x);
+								camPos = at.add(look.scale(1.7)).add(right.scale(side)).add(0, 1.75, 0);
+								camLook = at.add(look.scale(0.35)).add(0, 1.15, 0);
+							}
+						}
+					}), act(70, "PALM"), act(125, "SHOTS"), act(190, "WHIP"), srv(120, p -> p.setHealth(p.getMaxHealth())), srv(185, p -> p.setHealth(p.getMaxHealth())));
+		}
+		clip("skip_3", 150, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); mc.options.hideLightningFlash().set(true); eyes(); },
+				srv(2, p -> { ShangChi.sawScene(p, 3); MASTER[0].enter(p); MASTER[0].skipTo(3); }),
+				srv(70, p -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].getId()))),
+				srv(140, p -> System.out.println("[HARNESS] after skip: " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())), when(148, () -> mc.options.hideLightningFlash().set(false)));
+		clip("skip_4", 160, () -> { mc.options.renderDistance().set(12); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); eyes(); },
+				srv(2, p -> { ShangChi.sawScene(p, 4); MASTER[0].enter(p); MASTER[0].skipTo(4); }),
+				srv(90, p -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(MASTER[0].fighting().getId()))),
+				srv(150, p -> System.out.println("[HARNESS] after skip 4: " + p.level().dimension().location().getPath() + " " + p.position() + " hp " + p.getHealth() + " phase " + MASTER[0].fighting().phase() + " scene " + MASTER[0].fighting().scene())));
+		clip("arena_mountain", 100, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(3); }), when(3, () -> every = () -> look(-19, 15, 19, 0, 6, -20)));
+		clip("arena_sky", 200, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(4); }), when(3, () -> every = () -> { look(-34, 15, 34, 0, -4, 0); if (ticks % 4 == 0) { server(p -> { var f = MASTER[0].fighting(); System.out.println("[HARNESS] me " + p.position() + " " + p.level().dimension().location().getPath() + " he " + f.position() + " mode " + f.mode() + " phase " + f.phase() + " mid " + f.middle() + " in " + f.inCourt(p.position()) + " hp " + p.getHealth()); }); } }));
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
 		clip("temple_over", 6, () -> { field(0); raise.run(); fixed(-17, 17, 24, 2, 0, 50); });
 		clip("temple_court", 6, () -> { field(0); raise.run(); fixed(-11, 6, 34, 1, 3, 58); });
@@ -539,16 +634,41 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		} finally { new Thread(() -> { try { Thread.sleep(25000); } catch (InterruptedException e) { } busy = false; }).start(); } }); }, all(when(0, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
 	}
 
+	private static void drops(ServerPlayer p) {
+		for (var x : new Object[][] { { net.minecraft.world.item.Items.DIAMOND, 0.0 }, { net.minecraft.world.item.Items.BREAD, 0.6 } }) {
+			var e = new net.minecraft.world.entity.item.ItemEntity(p.serverLevel(), base.getX() + 0.5 + (Double) x[1], base.getY() + 0.1, base.getZ() - 8.5, new ItemStack((net.minecraft.world.item.Item) x[0], 5));
+			e.setDeltaMovement(Vec3.ZERO);
+			p.serverLevel().addFreshEntity(e);
+		}
+	}
+
 	private static Object[] pick(int what, int t) {
 		return srv(t + 2, p -> System.out.println("[HARNESS] pick " + what + " " + com.projecthero.mod.shangchi.RingConstructs.pick(p, what)));
 	}
 
-	private static void style(ServerPlayer p, boolean wind) {
-		if (ShangChi.wind(p) != wind) {
-			for (boolean d : new boolean[] { true, false }) {
-				com.projecthero.mod.hero.AbilityRouter.handleInput(p, 5, d);
+	/** All ten lie in the world, {@code x} right, {@code y} up, {@code z} ahead. */
+	private static Object[] lay(int t, double x, double y, double z, double dx) {
+		return srv(t, p -> {
+			var r = com.projecthero.mod.shangchi.rings.Rings.take(p, 10, 0);
+			for (int k = 0; k < r.size(); k++) {
+				com.projecthero.mod.shangchi.rings.Rings.place(p, r.get(k), 0, 4000, rel(x + (k % 5 - 2) * 0.7, y + k / 5 * 0.7, z), new Vec3(0, 0, 1), 0.3f);
 			}
-		}
+		});
+	}
+
+	private static long called;
+
+	private static Object[] call(int t) {
+		return all(srv(t, p -> { called = p.level().getGameTime(); long n = System.nanoTime(); com.projecthero.mod.shangchi.rings.Rings.recall(p, 1); System.out.println("[HARNESS] recall us " + (System.nanoTime() - n) / 1000); }), srv(t + 6, p -> { var s = com.projecthero.mod.shangchi.rings.Rings.peek(p); System.out.println("[HARNESS] ways " + java.util.stream.IntStream.range(0, 10).mapToObj(i -> s.ring(i).how() + ":" + s.ring(i).way().size()).toList()); }), when(t, () -> homeAt = 0), when(t + 1, () -> every = ShangFilmHarness::home));
+	}
+
+	private static volatile int homeAt;
+
+	private static void home() {
+		server(p -> { if (homeAt == 0 && com.projecthero.mod.shangchi.rings.Rings.onArms(p) == 10) { homeAt = (int) (p.level().getGameTime() - called); System.out.println("[HARNESS] all home after " + homeAt); } });
+	}
+
+	private static void style(ServerPlayer p, boolean wind) {
 	}
 
 	private static void arrows(ServerPlayer p) {
@@ -589,6 +709,31 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 	}
 
+	private static int ph0(int phase) {
+		return phase > 2 ? 8 : 6;
+	}
+
+	/** A camera that stands still in the arena he is in now. */
+	private static void look(double x, double y, double z, double lx, double ly, double lz) {
+		mc.level.getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, mc.player.getBoundingBox().inflate(90)).stream().filter(q -> q.mode() == 1).findFirst().ifPresent(m -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = true;
+			camRel = null;
+			camPos = m.middle().add(x, y, z);
+			camLook = m.middle().add(lx, ly, lz);
+		});
+	}
+
+	private static void watch(int phase) {
+		if (phase == 3) {
+			look(-13, 8, 13, 0, 0.5, 0);
+		} else if (phase == 4) {
+			look(-24, 15, 28, 0, -2, 0);
+		} else {
+			look(-15, 9, 15, 0, 0, 0);
+		}
+	}
+
 	/** Goes up to the master and hits him, like somebody would. */
 	private static void fight() {
 		com.projecthero.mod.shangchi.temple.KungFuFoe m = mc.level.getEntitiesOfClass(com.projecthero.mod.shangchi.temple.KungFuFoe.class, mc.player.getBoundingBox().inflate(40)).stream().filter(q -> q.mode() == 1).findFirst().orElse(null);
@@ -597,6 +742,33 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			return;
 		}
 		Vec3 d = m.getEyePosition().subtract(mc.player.getEyePosition());
+		mc.options.keyJump.setDown(false);
+		if (m instanceof com.projecthero.mod.shangchi.temple.TempleMaster tm) {
+			for (net.minecraft.nbt.Tag q : tm.court().getList("Waves", 10)) { // over the rings of light
+				var c = (net.minecraft.nbt.CompoundTag) q;
+				double r = (mc.level.getGameTime() - c.getInt("T") + 3) * com.projecthero.mod.shangchi.temple.TempleMaster.WAVE_SPEED;
+				if (Math.abs(com.projecthero.mod.shangchi.temple.TempleMaster.at(c).subtract(mc.player.position()).horizontalDistance() - r) < 0.7) {
+					mc.options.keyJump.setDown(true);
+				}
+			}
+			if (tm.phase() == 4) {
+				Vec3 mid = tm.middle(), me = mc.player.position();
+				int on = com.projecthero.mod.shangchi.temple.MasterArena.pieceAt(mid, tm.alive(), me, 0.3), his = com.projecthero.mod.shangchi.temple.MasterArena.nearest(mid, tm.alive(), m.position(), -1);
+				if (on != his) {
+					var pad = com.projecthero.mod.shangchi.temple.MasterArena.pads(mid, tm.alive()).stream().filter(a -> a.from() == on)
+							.min(java.util.Comparator.comparingDouble(a -> a.land().distanceToSqr(m.position()))).orElse(null);
+					if (pad == null || !mc.player.onGround()) {
+						mc.options.keyUp.setDown(false);
+						return;
+					}
+					Vec3 w = pad.at().subtract(me);
+					mc.player.setYRot((float) Math.toDegrees(Math.atan2(-w.x, w.z)));
+					mc.player.setXRot(20);
+					mc.options.keyUp.setDown(w.horizontalDistance() > 0.5);
+					return;
+				}
+			}
+		}
 		mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
 		mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y - 0.4, Math.hypot(d.x, d.z))));
 		mc.options.keyUp.setDown(mc.player.distanceTo(m) > 2.7);

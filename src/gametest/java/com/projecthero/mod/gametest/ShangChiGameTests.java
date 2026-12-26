@@ -26,6 +26,8 @@ import com.projecthero.mod.shangchi.temple.MasterTrial;
 import com.projecthero.mod.shangchi.temple.RingTempleBuilder;
 import com.projecthero.mod.shangchi.temple.RingTemplePiece;
 import com.projecthero.mod.shangchi.temple.RingTempleWorldgen;
+import com.projecthero.mod.shangchi.temple.MasterArena;
+import com.projecthero.mod.shangchi.temple.MasterScenes;
 import com.projecthero.mod.shangchi.temple.TempleMaster;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -154,39 +156,106 @@ public class ShangChiGameTests implements FabricGameTest {
 		return was - p.getHealth();
 	}
 
-	/** As strong as a Super Soldier; the rings make him no tougher; the outfit takes its 15%. */
+	private static net.minecraft.world.effect.MobEffectInstance resist(ServerPlayer p) {
+		return p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+	}
+
+	/** One tick of him, then: {@code taken} of a hit of 10, and our Resistance I or none. */
+	private static void takes(GameTestHelper helper, ServerPlayer p, float taken, boolean resistance, String when) {
+		ShangChi.tick(p);
+		float got = hurtBy(p, 10);
+		helper.assertTrue(Math.abs(got - taken) < 0.01f, when + ": " + taken + " of 10, took " + got);
+		helper.assertTrue((resist(p) != null) == resistance && (resist(p) == null || resist(p).getAmplifier() == 0), when + ": " + resist(p));
+	}
+
+	/** User: Resistance I and nothing else without the rings; 30% less instead of it from the moment they are his. Never both. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void asToughAsASuperSoldierWithOrWithoutTheRings(GameTestHelper helper) {
+	public void resistanceFirstThenThirtyPercentWithTheRings(GameTestHelper helper) {
+		var effect = net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE;
+		ServerPlayer p = pupil(helper, 4.5, 4.5);
+		takes(helper, p, 8f, true, "no rings");
+		dress(p);
+		helper.assertTrue(ShangChi.damageTaken(p) == 1f, "the outfit takes nothing off");
+		takes(helper, p, 8f, true, "no rings, in the robe");
+		ShangChi.giveRings(p);
+		helper.assertTrue(resist(p) == null, "ours is off the moment he has them: " + resist(p));
+		takes(helper, p, 7f, false, "with the rings");
+		ShangChi.toggle(p);
+		helper.assertTrue(!ShangChi.ringed(p) && ShangChi.hasRings(p), "off with H, still his");
+		takes(helper, p, 7f, false, "rings put away");
+		ShangChi.toggle(p);
+		ShangChi.seal(p, true);
+		takes(helper, p, 7f, false, "the master holds them still");
+		ShangChi.seal(p, false);
+		// death and a new world: the effects are gone, the state stays
+		p.removeAllEffects();
+		ShangChi.clearTransient(p);
+		ShangChi.reconcile(p);
+		takes(helper, p, 7f, false, "after dying with the rings");
+		// an older save of someone with the rings: our Resistance is still on him when he logs in
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 290, 0, true, false, true));
+		ShangChi.onPlayerJoin(p);
+		takes(helper, p, 7f, false, "logged in from an older save");
+		// somebody else's Resistance stays, on top of the rings
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 200, 0));
+		takes(helper, p, 5.6f, true, "a potion");
+		p.removeEffect(effect);
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 200, 0, true, true));
+		takes(helper, p, 5.6f, true, "a beacon");
+		p.removeEffect(effect);
+		// taken away by the command, and given again: from the start
+		ShangChi.revoke(p);
+		helper.assertTrue(resist(p) == null && Math.abs(hurtBy(p, 10) - 10f) < 0.01f, "nothing without the power");
+		ShangChi.grant(p);
+		takes(helper, p, 8f, true, "the kung fu again");
+		p.removeAllEffects();
+		ShangChi.onPlayerJoin(p);
+		takes(helper, p, 8f, true, "logged in without rings");
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 2000, 0));
+		ShangChi.giveRings(p);
+		helper.assertTrue(resist(p) != null && !resist(p).isAmbient(), "a potion he drank before stays when he gets them");
+		p.removeEffect(effect);
+		ShangChi.revoke(p);
+		ShangChi.grant(p);
+		ShangChi.tick(p);
+		ShangChi.revoke(p);
+		helper.assertTrue(resist(p) == null, "ours goes with the power");
+		done(helper, p);
+	}
+
+	/** A Super Soldier's body; the rings and the outfit add no health or armour of their own. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aSuperSoldiersBodyWithOrWithoutTheRings(GameTestHelper helper) {
 		ServerPlayer p = pupil(helper, 2.5, 2.5), soldier = mock(helper, 6.5, 6.5);
 		helper.assertTrue(com.projecthero.mod.supersoldier.SuperSoldier.grant(soldier), "a Super Soldier");
-		p.removeAllEffects();
-		soldier.removeAllEffects();
-		float bare = hurtBy(p, 10), his = hurtBy(soldier, 10), life = p.getMaxHealth();
+		float life = p.getMaxHealth();
 		helper.assertTrue(life == soldier.getMaxHealth(), "the same health: " + life + " / " + soldier.getMaxHealth());
-		helper.assertTrue(bare > 0 && Math.abs(bare - his) < 0.01f, "the same damage taken: " + bare + " / " + his);
 		double armour = p.getAttributeValue(Attributes.ARMOR), tough = p.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
 		ShangChi.giveRings(p);
-		p.removeAllEffects();
-		float ringed = hurtBy(p, 10);
-		helper.assertTrue(Math.abs(ringed - bare) < 0.01f, "the rings change nothing about it: " + ringed + " / " + bare);
 		helper.assertTrue(p.getMaxHealth() == life && p.getAttributeValue(Attributes.ARMOR) == armour && p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == tough, "no health or armour from them");
 		dress(p);
-		helper.assertTrue(Math.abs(ShangChi.damageTaken(p) - com.projecthero.mod.shangchi.ShangTable.DAMAGE_TAKEN * 0.85f) < 0.001f, "the whole outfit: 15% less");
-		p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-		helper.assertTrue(Math.abs(ShangChi.damageTaken(p) - com.projecthero.mod.shangchi.ShangTable.DAMAGE_TAKEN) < 0.001f, "three pieces: nothing extra");
+		helper.assertTrue(ShangChi.damageTaken(p) == com.projecthero.mod.shangchi.ShangTable.RINGS_TAKEN, "the outfit takes nothing more off");
+		helper.assertTrue(ShangOutfitItem.ringDamage(p) == 1.15f && ShangOutfitItem.ringReturn(p) == 1.30f, "all four: harder rings, faster home");
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ShangOutfitItem.FILM_TROUSERS));
+		helper.assertTrue(ShangOutfitItem.ringDamage(p) == 1f && ShangOutfitItem.ringReturn(p) == 1f, "a film piece among them: nothing extra");
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ShangOutfitItem.FILM_TOP));
+		helper.assertTrue(ShangOutfitItem.dressed(p) && !ShangOutfitItem.fullSet(p), "the film suit is an outfit too, without the bonus");
 		soldier.discard();
 		done(helper, p);
 	}
 
-	/** Netherite's numbers, and only for him. */
+	/** Netherite's numbers, diamond's for the film suit, and only for him. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void onlyHeWearsTheOutfit(GameTestHelper helper) {
 		ItemStack[] netherite = { new ItemStack(net.minecraft.world.item.Items.NETHERITE_HELMET), new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE),
-				new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS), new ItemStack(net.minecraft.world.item.Items.NETHERITE_BOOTS) };
-		ShangOutfitItem[] his = { ShangOutfitItem.HEADBAND, ShangOutfitItem.JACKET, ShangOutfitItem.TROUSERS, ShangOutfitItem.SHOES };
-		for (int i = 0; i < 4; i++) {
+				new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS), new ItemStack(net.minecraft.world.item.Items.NETHERITE_BOOTS),
+				new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE), new ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS) };
+		ShangOutfitItem[] his = { ShangOutfitItem.HEADBAND, ShangOutfitItem.JACKET, ShangOutfitItem.TROUSERS, ShangOutfitItem.SHOES,
+				ShangOutfitItem.FILM_TOP, ShangOutfitItem.FILM_TROUSERS };
+		for (int i = 0; i < his.length; i++) {
 			var like = (net.minecraft.world.item.ArmorItem) netherite[i].getItem();
-			helper.assertTrue(his[i].getDefense() == like.getDefense() && his[i].getToughness() == like.getToughness(), "like netherite: " + his[i]);
+			helper.assertTrue(his[i].getDefense() == like.getDefense() && his[i].getToughness() == like.getToughness(), "like the real thing: " + his[i]);
+			helper.assertTrue(new ItemStack(his[i]).getMaxDamage() == netherite[i].getMaxDamage(), "lasts as long: " + his[i]);
 			var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(his[i]);
 			var recipe = helper.getLevel().getRecipeManager().byKey(id);
 			helper.assertTrue(recipe.isPresent() && recipe.get().value().getResultItem(helper.getLevel().registryAccess()).is(his[i]), "can be crafted: " + id);
@@ -200,6 +269,9 @@ public class ShangChiGameTests implements FabricGameTest {
 			kept += p.getInventory().countItem(o);
 		}
 		helper.assertTrue(kept == 4, "and nothing is lost: " + kept);
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ShangOutfitItem.FILM_TOP));
+		ShangOutfitItem.enforce(p);
+		helper.assertFalse(ShangOutfitItem.anyWorn(p), "nor the film suit");
 		done(helper, p);
 	}
 
@@ -248,7 +320,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theRingColourIsKept(GameTestHelper helper) {
 		ServerPlayer p = shang(helper);
-		helper.assertTrue(RingColour.of(p) == RingColour.ORANGE, "orange to begin with: " + Integer.toHexString(RingColour.of(p)));
+		helper.assertTrue(java.util.Arrays.stream(RingColour.COLOURS).anyMatch(c -> c == RingColour.of(p)), "one of the colours to begin with: " + Integer.toHexString(RingColour.of(p)));
 		RingColour.pick(p, RingColour.BLUE);
 		helper.assertTrue(RingColour.of(p) == RingColour.BLUE, "blue now: " + Integer.toHexString(RingColour.of(p)));
 		helper.assertTrue(com.projecthero.mod.shangchi.data.ShangState.fromTag(ShangChi.state(p).toTag()).ringColour == RingColour.BLUE, "saved");
@@ -306,6 +378,136 @@ public class ShangChiGameTests implements FabricGameTest {
 			ShangChi.revoke(p);
 			p.discard();
 		}));
+	}
+
+	/** With the rings: tapped, with Shift, held, and both, every key does its own thing, and it is still ten rings. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1200)
+	public void everyRingKeyTappedAndHeld(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		Zombie[] foe = { zombie(helper, 4.5, 6.0) };
+		AbilitySlot[] keys = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_4, AbilitySlot.SLOT_6 };
+		int n = 0;
+		for (AbilitySlot k : keys) {
+			for (int how = 0; how < 4; how++) {
+				String id = ShangAbilityManager.idsOf(k, true)[how];
+				if (id.isEmpty() || id.equals(ShangAbilityManager.DRAGON)) {
+					continue;
+				}
+				boolean shift = how % 2 == 1, hold = how > 1;
+				long t = 4 + 44L * n++;
+				helper.runAfterDelay(t, () -> {
+					ShangChi.clearTransient(p);
+					ShangChi.clearCooldowns(p);
+					// on the ground both: the zombie falls and a mock player doesn't, and then he looks over its head
+					Vec3 at = helper.absoluteVec(new Vec3(4.5, 0, 3.0)), zat = helper.absoluteVec(new Vec3(4.5, 0, 6.0));
+					p.moveTo(at.x, at.y, at.z, 0, 0);
+					if (!foe[0].isAlive()) { // (the beams are strong)
+						foe[0] = zombie(helper, 4.5, 6.0);
+					}
+					foe[0].setDeltaMovement(Vec3.ZERO);
+					foe[0].moveTo(zat.x, zat.y, zat.z);
+					foe[0].setHealth(140);
+					p.setOnGround(true);
+					p.setShiftKeyDown(shift);
+					ShangAbilityManager.handle(p, k, true);
+				});
+				helper.runAfterDelay(t + 2, () -> {
+					if (!hold) {
+						ShangAbilityManager.handle(p, k, false);
+						p.setShiftKeyDown(false);
+						helper.assertTrue(ShangChi.state(p).anim != com.projecthero.mod.shangchi.ShangAnim.NONE, id + " does something");
+					}
+				});
+				helper.runAfterDelay(t + 14, () -> {
+					ten(helper, p, "during " + id);
+					if (hold) {
+						helper.assertTrue(ShangChi.state(p).anim != com.projecthero.mod.shangchi.ShangAnim.NONE || ShangChi.charging(p), id + " held does something (the zombie: " + foe[0].isAlive() + " at " + foe[0].position().subtract(p.position()) + ", looking " + p.getLookAngle() + ")");
+						helper.assertTrue(Rings.onArms(p) < 10, id + " uses the rings");
+						ShangAbilityManager.handle(p, k, false);
+						p.setShiftKeyDown(false);
+					}
+				});
+			}
+		}
+		helper.runAfterDelay(8 + 44L * n, () -> done(helper, p));
+	}
+
+	/** The user's rule: whatever a move asks for, no ring is wider than one block. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void noRingIsEverWiderThanABlock(GameTestHelper helper) {
+		for (float r = 0; r < 6; r += 0.01f) {
+			float w = com.projecthero.mod.shangchi.rings.RingPaths.width(com.projecthero.mod.shangchi.rings.RingPaths.fit(r));
+			helper.assertTrue(w <= com.projecthero.mod.shangchi.rings.RingPaths.WIDEST, "asked for " + r + ": " + w + " wide");
+		}
+		helper.succeed();
+	}
+
+	/** H: off his arms and his own hands again; on: all ten back. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theRingsComeOffAndOn(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		helper.assertTrue(ShangChi.toggle(p) && !ShangChi.ringed(p) && ShangChi.hasRings(p), "off, but still his");
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(Rings.onArms(p) == 0, "none on his arms: " + Rings.onArms(p));
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
+			helper.assertTrue(ShangChi.state(p).anim == com.projecthero.mod.shangchi.ShangAnim.CRESCENT, "his own kick, not the rings' throw");
+			helper.assertTrue(ShangChi.toggle(p) && ShangChi.ringed(p), "on again");
+			helper.succeedWhen(() -> {
+				helper.assertTrue(Rings.onArms(p) == 10, "all ten home: " + Rings.onArms(p));
+				ShangChi.revoke(p);
+				p.discard();
+			});
+		});
+	}
+
+	/** The heap is kept in the save, is seen by everyone, and he calls it back from where it lies. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theHeapStaysWhereItFell(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		p.setYRot(0);
+		p.setXRot(40);
+		helper.assertTrue(ShangChi.drop(p) && !ShangChi.ringed(p), "dropped");
+		var s = com.projecthero.mod.shangchi.data.ShangState.fromTag(ShangChi.state(p).toTag());
+		helper.assertTrue(!s.on && s.pileIn.equals(helper.getLevel().dimension().location().toString()), "saved: " + s.pileIn);
+		helper.assertTrue(com.projecthero.mod.shangchi.rings.RingHeaps.in(helper.getLevel()).stream().anyMatch(h -> h.owner().equals(p.getUUID())), "in the world for everyone");
+		helper.runAfterDelay(30, () -> {
+			ShangChi.clearTransient(p); // death
+			helper.assertTrue(Rings.onArms(p) == 0 && !ShangChi.state(p).pileIn.isEmpty(), "it lies there through his death");
+			helper.assertTrue(ShangChi.toggle(p), "called");
+			helper.assertTrue(com.projecthero.mod.shangchi.rings.RingHeaps.in(helper.getLevel()).stream().noneMatch(h -> h.owner().equals(p.getUUID())), "no heap left");
+			helper.succeedWhen(() -> {
+				helper.assertTrue(Rings.onArms(p) == 10, "all ten home: " + Rings.onArms(p));
+				ShangChi.revoke(p);
+				p.discard();
+			});
+		});
+	}
+
+	/** Right-click: one ring brings the stack and what lies beside it, but nothing kept for somebody else. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void aRingFetchesWhatLiesThere(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		Vec3 at = helper.absoluteVec(new Vec3(4.5, 2.1, 6.5));
+		var items = new net.minecraft.world.item.Item[] { net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.BREAD, net.minecraft.world.item.Items.EMERALD };
+		for (int k = 0; k < 3; k++) {
+			var e = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), at.x + k * 0.3, at.y, at.z, new ItemStack(items[k], 3), 0, 0, 0);
+			if (k == 2) {
+				e.setTarget(java.util.UUID.randomUUID());
+			}
+			helper.getLevel().addFreshEntity(e);
+		}
+		helper.runAfterDelay(5, () -> {
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at);
+			helper.assertTrue(com.projecthero.mod.shangchi.ShangMoves.fetch(p), "a ring goes for them");
+			helper.succeedWhen(() -> {
+				helper.assertTrue(p.getInventory().countItem(items[0]) == 3 && p.getInventory().countItem(items[1]) == 3, "both are his");
+				helper.assertTrue(p.getInventory().countItem(items[2]) == 0, "not somebody else's");
+				helper.assertTrue(Rings.onArms(p) == 10, "and the ring is home");
+				ShangChi.revoke(p);
+				p.discard();
+			});
+		});
 	}
 
 	private void cutShort(GameTestHelper helper, String how, Consumer<ServerPlayer> cut) {
@@ -430,59 +632,109 @@ public class ShangChiGameTests implements FabricGameTest {
 	}
 
 	/** A deadly blow: alive, healed, at the gate, everything still there. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void losingCostsNothing(GameTestHelper helper) {
 		TempleMaster m = master(helper);
 		ServerPlayer p = pupil(helper, 4.5, 3.5);
 		p.getInventory().setItem(5, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
 		m.enter(p);
-		p.setHealth(1f);
-		p.hurt(p.damageSources().mobAttack(m), 500f);
-		helper.assertTrue(p.isAlive() && p.getHealth() == p.getMaxHealth(), "healed: " + p.getHealth());
-		helper.assertTrue(p.getInventory().getItem(5).getCount() == 7, "nothing lost");
-		helper.assertTrue(p.blockPosition().closerThan(helper.absolutePos(new BlockPos(1, 2, 1)), 1.8), "outside the gate");
-		helper.assertFalse(MasterTrial.in(p), "out of the trial");
-		helper.assertFalse(PowerSuppression.isSuppressed(p), "with their powers back");
-		helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits for the next");
-		leave(helper, m, p);
+		boolean[] done = { false };
+		helper.onEachTick(() -> {
+			if (done[0] || m.scene()) { // (nothing hurts anybody while he only shows himself)
+				return;
+			}
+			done[0] = true;
+			p.setHealth(1f);
+			p.hurt(p.damageSources().mobAttack(m), 500f);
+			helper.assertTrue(p.isAlive() && p.getHealth() == p.getMaxHealth(), "healed: " + p.getHealth());
+			helper.assertTrue(p.getInventory().getItem(5).getCount() == 7, "nothing lost");
+			helper.assertTrue(p.blockPosition().closerThan(helper.absolutePos(new BlockPos(1, 2, 1)), 1.8), "outside the gate");
+			helper.assertFalse(MasterTrial.in(p), "out of the trial");
+			helper.assertFalse(PowerSuppression.isSuppressed(p), "with their powers back");
+			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits for the next");
+			leave(helper, m, p);
+		});
 	}
 
-	/** Beaten he doesn't die: the one who asked gets the rings, once, and he rests. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_win", timeoutTicks = 700)
+	/** The whole of it: the temple, the clearing, the sky, the last piece. Beaten, everyone who fought gets the rings, once, everyone is home again and he rests. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_win", timeoutTicks = 1200)
 	public void winningGivesTheRingsOnce(GameTestHelper helper) {
 		TempleMaster m = master(helper);
 		ServerPlayer a = pupil(helper, 3.5, 3.5), b = pupil(helper, 5.5, 3.5), c = pupil(helper, 2.5, 6.5);
+		var level = helper.getLevel();
+		Vec3 gate = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1)));
 		m.enter(a);
 		m.enter(b);
 		float full = m.getHealth();
 		helper.assertTrue(full == TempleMaster.HEALTH, "he is strong: " + full);
 		blow(m, a, 10);
 		helper.assertTrue(m.getHealth() == full, "nobody hurts him while the court changes");
-		helper.runAfterDelay(TempleMaster.CHANGE_TICKS + TempleMaster.HOP + 6, () -> {
-			for (ServerPlayer p : new ServerPlayer[] { a, b }) {
-				p.setHealth(p.getMaxHealth());
-			}
-			blow(m, c, 10);
-			helper.assertTrue(m.getHealth() == full, "somebody outside the fight does nothing");
-			m.skipTo(4);
-		});
-		helper.runAfterDelay(2 * (TempleMaster.CHANGE_TICKS + TempleMaster.HOP) + 14, () -> {
-			helper.assertTrue(m.phase() == TempleMaster.PHASES, "the last phase: " + m.phase());
-			float was = m.getHealth();
-			blow(m, a, 5000);
-			helper.assertTrue(was - m.getHealth() <= TempleMaster.MOST, "one blow, at most " + TempleMaster.MOST + ": " + (was - m.getHealth()));
-			m.setHealth(1);
-		});
+		float well = a.getHealth();
+		a.hurt(a.damageSources().generic(), 5);
+		helper.assertTrue(m.scene() && a.getHealth() == well, "and nothing hurts them");
+		int[] step = { 0, 0 };
 		helper.onEachTick(() -> {
-			if (m.phase() == TempleMaster.PHASES && m.getHealth() <= 1 && m.mode() == TempleMaster.FIGHTING) {
-				blow(m, b, 50); // (till one gets through his guard)
+			TempleMaster f = m.fighting();
+			step[1]++;
+			if (step[0] < 9) {
+				a.setHealth(a.getMaxHealth());
+				b.setHealth(b.getMaxHealth());
+			}
+			if (step[0] == 0 && m.phase() == 1 && !m.scene()) {
+				blow(m, c, 10);
+				helper.assertTrue(m.getHealth() == full, "somebody outside the fight does nothing");
+				m.skipTo(3);
+				step[0] = 1;
+			} else if (step[0] == 1 && f != m && f.phase() == 3 && !f.scene()) {
+				helper.assertTrue(m.mode() == TempleMaster.AWAY && m.hidden(), "he is not in his temple");
+				// (by distance: the test server has no arena dimension, and the arena's place beside the overworld can lie on either side of a test)
+				helper.assertTrue(MasterArena.inside(a) && MasterArena.inside(b) && b.position().distanceTo(f.middle()) < 200 && c.position().distanceTo(f.middle()) > 200, "both are with him, nobody else");
+				helper.assertTrue(MasterTrial.in(a) && MasterTrial.in(b), "still his fight");
+				helper.assertTrue(a.position().distanceTo(f.middle()) < MasterArena.CLEARING, "in the clearing");
+				BlockPos ground = BlockPos.containing(f.middle()).below();
+				helper.assertFalse(level.getServer().getLevel(f.level().dimension()).getBlockState(ground).isAir(), "with ground under it");
+				f.skipTo(4);
+				step[0] = 2;
+			} else if (step[0] == 2 && f.phase() == 4 && !f.scene()) {
+				helper.assertTrue(f.alive() == MasterArena.ALL, "all pieces are up: " + f.alive());
+				for (int i = 0; i < MasterArena.COUNT; i++) {
+					BlockPos top = BlockPos.containing(MasterArena.piece(f.middle(), i)).below();
+					helper.assertFalse(f.level().getBlockState(top).isAir(), "piece " + i + " is there");
+				}
+				Vec3 from = a.position();
+				a.teleportTo(from.x, f.middle().y - 22, from.z);
+				step[0] = 3;
+				step[1] = 0;
+			} else if (step[0] == 3 && step[1] > 3) {
+				helper.assertTrue(a.getY() > f.middle().y - 5 && MasterTrial.in(a), "caught and set down again: " + (a.getY() - f.middle().y));
+				f.setHealth(f.getMaxHealth() * 0.24f);
+				step[0] = 4;
+			} else if (step[0] == 4 && Integer.bitCount(f.alive()) <= 4) { // they break as he is hurt
+				f.skipTo(5);
+				step[0] = 5;
+			} else if (step[0] == 5 && f.phase() == TempleMaster.PHASES && !f.scene()) {
+				helper.assertTrue(f.alive() == 1, "one piece is left: " + f.alive());
+				float was = f.getHealth();
+				blow(f, a, 5000);
+				helper.assertTrue(was - f.getHealth() <= TempleMaster.MOST, "one blow, at most " + TempleMaster.MOST + ": " + (was - f.getHealth()));
+				f.setHealth(1);
+				step[0] = 6;
+			} else if (step[0] == 6 && f != m && !f.scene()) {
+				blow(f, b, 50); // (till one gets through his guard)
+			} else if (step[0] == 6) {
+				step[0] = 9;
 			}
 		});
 		helper.succeedWhen(() -> {
-			helper.assertTrue(m.isAlive() && m.mode() == TempleMaster.RESTING, "he yields");
+			helper.assertTrue(step[0] == 9, "how far they are: " + step[0] + ", phase " + m.fighting().phase());
+			helper.assertTrue(m.isAlive() && m.mode() == TempleMaster.RESTING && m.gave(), "he yields, mode " + m.mode());
 			helper.assertTrue(a.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "the rings for the one who asked");
-			helper.assertFalse(b.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "and only them");
+			helper.assertTrue(b.getInventory().countItem(TenRingsItem.TEN_RINGS) == 1, "and for who fought beside them");
+			helper.assertFalse(c.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "not for who only watched");
 			helper.assertFalse(MasterTrial.in(a) || MasterTrial.in(b), "the trial is over");
+			for (ServerPlayer p : new ServerPlayer[] { a, b }) {
+				helper.assertTrue(p.level() == level && p.position().distanceTo(gate) < 4, "home at the gate: " + p.position().distanceTo(gate));
+			}
 			m.talk(a);
 			helper.assertTrue(m.mode() == TempleMaster.RESTING, "not again until he has rested");
 			m.discard();
@@ -492,6 +744,35 @@ public class ShangChiGameTests implements FabricGameTest {
 		});
 	}
 
+	/** Losing in the other world, or his going: home, whole, with everything they had. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_lose", timeoutTicks = 600)
+	public void whoLosesFarAwayIsHomeAgain(GameTestHelper helper) {
+		TempleMaster m = master(helper);
+		ServerPlayer a = pupil(helper, 3.5, 3.5);
+		Vec3 gate = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1)));
+		a.getInventory().add(new ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+		m.enter(a);
+		m.skipTo(4);
+		boolean[] hit = { false };
+		helper.onEachTick(() -> {
+			TempleMaster f = m.fighting();
+			if (!hit[0] && f != m && f.phase() == 4 && !f.scene()) {
+				hit[0] = true;
+				a.setHealth(1);
+				a.invulnerableTime = 0;
+				a.hurt(a.damageSources().mobAttack(f), 100);
+			}
+		});
+		helper.succeedWhen(() -> {
+			helper.assertTrue(hit[0], "the fight in the sky");
+			helper.assertTrue(a.isAlive() && a.getHealth() == a.getMaxHealth() && !MasterTrial.in(a), "whole again");
+			helper.assertTrue(a.level() == helper.getLevel() && a.position().distanceTo(gate) < 4, "at the gate: " + a.position().distanceTo(gate));
+			helper.assertTrue(a.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) == 3, "with everything");
+			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits in his temple: " + m.mode());
+			m.discard();
+			a.discard();
+		});
+	}
 
 	/** Both hurt him: whoever does more becomes his target (the shared threat table). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_threat", timeoutTicks = 500)
@@ -554,12 +835,65 @@ public class ShangChiGameTests implements FabricGameTest {
 		}
 	}
 
+	/** A cutscene holds everyone, hurts nobody, waits its full length the first time, and can be skipped once it has been seen. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_scene", timeoutTicks = 500)
+	public void aCutsceneHoldsThemAndCanBeSkippedOnceSeen(GameTestHelper helper) {
+		BlockPos home = new BlockPos(helper.absolutePos(new BlockPos(4, 0, 4)).getX(), 160, helper.absolutePos(new BlockPos(4, 0, 4)).getZ());
+		var level = helper.getLevel();
+		keepRunning(level, home, 15);
+		java.util.List<BlockPos> floor = new java.util.ArrayList<>();
+		for (BlockPos b : BlockPos.betweenClosed(home.offset(-14, -1, -14), home.offset(14, -1, 14))) {
+			floor.add(b.immutable());
+			level.setBlock(b, Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+		}
+		TempleMaster m = RingTempleWorldgen.MASTER.create(level);
+		m.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0, 0);
+		m.setPersistenceRequired();
+		level.addFreshEntity(m);
+		m.settle(home, 0, home.offset(0, 0, 10), home.offset(0, 0, -10));
+		ServerPlayer p = pupil(helper, 4.5, 3.5);
+		p.moveTo(home.getX() + 2.5, home.getY(), home.getZ() + 0.5, 0, 0);
+		p.setHealth(p.getMaxHealth());
+		MasterScenes.always = p.getUUID();
+		var skip = new com.projecthero.mod.shangchi.network.MasterSkipPayload(m.getId());
+		m.enter(p);
+		helper.runAfterDelay(6, () -> {
+			p.invulnerableTime = 0;
+			p.hurt(level.damageSources().generic(), 5);
+			helper.assertTrue(m.scene() && p.getHealth() == p.getMaxHealth(), "nothing hurts them in a cutscene");
+			p.moveTo(home.getX() + 9.5, home.getY(), home.getZ() + 0.5, 0, 0);
+			MasterScenes.skip(p, skip); // (not seen yet)
+		});
+		helper.runAfterDelay(12, () -> helper.assertTrue(m.scene() && m.phase() == 0 && p.distanceToSqr(m.middle()) < 16, "held in their place, and the first time it is not skipped"));
+		helper.runAfterDelay(240, () -> {
+			helper.assertTrue(m.phase() == 1 && !m.scene() && (ShangChi.peek(p).scenes & 2) != 0, "it is over, and seen");
+			ShangChi.sawScene(p, 2);
+			m.skipTo(2);
+		});
+		helper.runAfterDelay(250, () -> {
+			helper.assertTrue(m.scene() && m.changedBlocks() == 0, "the second one plays");
+			MasterScenes.skip(p, skip);
+		});
+		helper.runAfterDelay(260, () -> helper.assertTrue(m.phase() == 2 && m.changedBlocks() > 600, "skipped: the pillars stand at once: " + m.changedBlocks()));
+		helper.runAfterDelay(290, () -> {
+			helper.assertTrue(!m.scene(), "and he fights on");
+			MasterScenes.always = null;
+			m.fall(p);
+			m.discard();
+			p.discard();
+		});
+		helper.runAfterDelay(310, () -> {
+			floor.forEach(b -> level.setBlock(b, Blocks.AIR.defaultBlockState(), 2));
+			helper.succeed();
+		});
+	}
+
 	/** The court he tears up is whole again, block for block, when the fight ends, and when he is simply gone. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_court", timeoutTicks = 700)
 	public void theCourtIsPutBack(GameTestHelper helper) {
 		BlockPos home = new BlockPos(helper.absolutePos(new BlockPos(4, 0, 4)).getX(), 160, helper.absolutePos(new BlockPos(4, 0, 4)).getZ());
 		var level = helper.getLevel();
-		int n = 11;
+		int n = 14;
 		keepRunning(level, home, n + 1);
 		java.util.List<BlockPos> floor = new java.util.ArrayList<>();
 		for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, -1, n))) {
@@ -568,7 +902,7 @@ public class ShangChiGameTests implements FabricGameTest {
 		floor.forEach(b -> level.setBlock(b, (b.getX() + b.getZ()) % 3 == 0 ? Blocks.OAK_STAIRS.defaultBlockState() : Blocks.SMOOTH_STONE.defaultBlockState(), 2));
 		java.util.function.Supplier<Integer> wrong = () -> {
 			int k = 0;
-			for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, 3, n))) {
+			for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, TempleMaster.TALL + 1, n))) {
 				var want = b.getY() >= home.getY() ? Blocks.AIR : (b.getX() + b.getZ()) % 3 == 0 ? Blocks.OAK_STAIRS : Blocks.SMOOTH_STONE;
 				k += level.getBlockState(b).is(want) ? 0 : 1;
 			}
@@ -589,28 +923,19 @@ public class ShangChiGameTests implements FabricGameTest {
 		m.enter(p);
 		m.skipTo(2);
 		helper.runAfterDelay(change, () -> {
-			helper.assertTrue(m.phase() == 2 && m.changedBlocks() > 200 && wrong.get() == m.changedBlocks(), "the floor is gone: " + m.changedBlocks() + " / " + wrong.get());
+			helper.assertTrue(m.phase() == 2 && m.changedBlocks() > 600 && wrong.get() == m.changedBlocks(), "the pillars stand: " + m.changedBlocks() + " / " + wrong.get());
 			m.fall(p);
 			helper.assertTrue(m.mode() == TempleMaster.WAITING && wrong.get() == 0, "lost: every block back, wrong: " + wrong.get());
 			in.run();
 			m.enter(p);
-			m.skipTo(4);
-		});
-		int stones = 80; // (they stand up with his first dragon, not with the change)
-		helper.runAfterDelay(2L * change + stones, () -> {
-			helper.assertTrue(m.phase() == 4 && m.changedBlocks() > 20, "the stones stand: " + m.changedBlocks());
-			m.leave(p.getUUID(), p, "left");
-			helper.assertTrue(wrong.get() == 0, "left: every block back, wrong: " + wrong.get());
-			in.run();
-			m.enter(p);
 			m.skipTo(2);
 		});
-		helper.runAfterDelay(3L * change + stones, () -> {
-			helper.assertTrue(m.changedBlocks() > 200, "torn once more");
+		helper.runAfterDelay(2L * change, () -> {
+			helper.assertTrue(m.changedBlocks() > 600, "torn once more");
 			m.discard();
 			p.discard();
 		});
-		helper.runAfterDelay(3L * change + stones + 24, () -> {
+		helper.runAfterDelay(2L * change + 24, () -> {
 			helper.assertTrue(wrong.get() == 0, "he is gone: the court heals by itself, wrong: " + wrong.get());
 			floor.forEach(b -> level.setBlock(b, Blocks.AIR.defaultBlockState(), 2));
 			helper.succeed();

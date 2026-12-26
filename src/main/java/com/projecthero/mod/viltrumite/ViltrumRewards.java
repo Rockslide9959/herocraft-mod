@@ -173,7 +173,8 @@ public final class ViltrumRewards {
 			return;
 		}
 		for (ItemStack s : loot) {
-			if (!p.getInventory().add(s) || !s.isEmpty()) {
+			boolean room = !p.hasInfiniteMaterials() || p.getInventory().getFreeSlot() >= 0; // creative deletes what doesn't fit
+			if (!room || !p.getInventory().add(s) || !s.isEmpty()) {
 				if (s.isEmpty()) {
 					continue;
 				}

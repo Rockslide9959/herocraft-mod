@@ -8,6 +8,7 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.render.JointedLimbs;
+import com.projecthero.mod.shangchi.ShangAnim;
 import com.projecthero.mod.shangchi.ShangChi;
 import com.projecthero.mod.shangchi.rings.RingShape;
 import com.projecthero.mod.shangchi.rings.Rings;
@@ -31,6 +32,9 @@ public final class ShangFp {
 	private static final float HAND_PX = 9f;
 	private static final Matrix4f[] VIEW = { new Matrix4f(), new Matrix4f() };
 	private static final double[] DRAWN = { -100, -100 };
+	/** The kicking leg, the same way. */
+	private static final Matrix4f LEG = new Matrix4f();
+	private static double legDrawn = -100;
 	private static boolean drawing;
 
 	private ShangFp() {
@@ -47,12 +51,17 @@ public final class ShangFp {
 			return false;
 		}
 		RingsState r = Rings.peek(p);
-		return p.getMainHandItem().isEmpty() || ShangPose.clip(p) || r.shape(RingShape.SWING) != null || r.shape(RingShape.PULL) != null;
+		return p.getMainHandItem().isEmpty() || ShangPose.clip(p) || ShangPose.armed(p) > 0.02f && ShangPose.fighting(p) > 0.02f && !p.swinging && !p.isUsingItem() || catching(p) || r.shape(RingShape.SWING) != null || r.shape(RingShape.PULL) != null;
 	}
 
 	/** Nothing in the other hand is drawn while a move uses both arms. */
 	public static boolean hidesOffHand(AbstractClientPlayer p) {
-		return ShangPose.clip(p);
+		return ShangPose.clip(p) || catching(p);
+	}
+
+	/** His arms are out for the rings (not while he eats, draws a bow or strikes with what he holds). */
+	private static boolean catching(AbstractClientPlayer p) {
+		return !p.isUsingItem() && !p.swinging && (RingFlight.reach(p, true) > 0.02f || RingFlight.reach(p, false) > 0.02f);
 	}
 
 	/** The world pass is about to start: the arms as last drawn, turned with this frame's camera. */
@@ -67,6 +76,13 @@ public final class ShangFp {
 				t.cam[a] = cam.getPosition();
 				t.armAt[a] = now;
 			}
+		}
+		t.footZoom = 1;
+		if (now - legDrawn < 2) {
+			t.foot[0].identity().rotate(cam.rotation()).scale(t.zoom, t.zoom, 1f).mul(LEG);
+			t.footCam = cam.getPosition();
+			t.footAt = now;
+			t.footZoom = t.zoom;
 		}
 	}
 
@@ -98,6 +114,10 @@ public final class ShangFp {
 		pose.translate(foot.x, foot.y, foot.z);
 		pose.mulPose(new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(y).cross(z).normalize(), y, z)));
 		pose.translate(0, -12 / 16f, 0);
+		if (right) {
+			LEG.set(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
+			legDrawn = ShangClock.now();
+		}
 		renderLeg(pose, buffers, light, p, right);
 		pose.popPose();
 	}
@@ -131,8 +151,19 @@ public final class ShangFp {
 				net.minecraft.client.model.PlayerModel.createMesh(net.minecraft.client.model.geom.builders.CubeDeformation.NONE, slim), 64, 64).bakeRoot(), slim);
 	}
 
+	/** Where vanilla has its right arm: at ease it is that, swing and all, so nothing looks different until he makes a move. */
+	private static Matrix4f vanilla(float swing, float equip) {
+		float q = Mth.sqrt(swing), a = Mth.sin(q * Mth.PI), b = Mth.sin(swing * swing * Mth.PI);
+		return new Matrix4f().translate(-0.3f * a + 0.64000005f, 0.4f * Mth.sin(q * Mth.TWO_PI) - 0.6f - equip * 0.6f, -0.4f * Mth.sin(swing * Mth.PI) - 0.71999997f).rotateY(rad(45)).rotateY(rad(a * 70))
+				.rotateZ(rad(b * -20)).translate(-1, 3.6f, 3.5f).rotateZ(rad(120)).rotateX(rad(200)).rotateY(rad(-135)).translate(5.6f, 0, 0).translate(-5 / 16f, 2 / 16f, 0).rotateZ(0.1f);
+	}
+
+	private static float rad(float deg) {
+		return deg * Mth.DEG_TO_RAD;
+	}
+
 	/** Draws both arms (from {@code ItemInHandRenderer.renderArmWithItem}, in the hands' pose). */
-	public static void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float partial) {
+	public static void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float partial, float hit, float equip) {
 		if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p) instanceof PlayerRenderer pr)) {
 			return;
 		}
@@ -144,19 +175,55 @@ public final class ShangFp {
 		RingFlight.Track tr = RingFlight.track(p);
 		RingShape swing = tr.shape(RingShape.SWING) != null ? tr.shape(RingShape.SWING) : tr.shape(RingShape.PULL);
 		double now = ShangClock.now();
-		float[] stance = ShangClips.stance(ShangChi.wind(p));
+		float[] stance = ShangClips.stance(false);
+		int clip = ShangPose.playing(p);
+		float age = ShangPose.clipAge(p), held = p.getMainHandItem().isEmpty() ? 1 : ShangPose.armed(p);
+		held = held * held * (3 - 2 * held);
 		leg(pose, buffers, light, p, v, ShangClips.RF, true);
 		leg(pose, buffers, light, p, v, ShangClips.LF, false);
 		for (int a = 0; a < 2; a++) {
 			boolean right = a == 0;
 			float s = right ? 1 : -1;
-			if (!right && !p.getOffhandItem().isEmpty() && !ShangPose.clip(p)) {
+			if (!right && !p.getOffhandItem().isEmpty() && !hidesOffHand(p)) {
 				continue;
 			}
 			Vector3f palm = reach(v, stance, right ? ShangClips.RH : ShangClips.LH, right);
 			Vector3f easy = new Vector3f(s * 0.36f, -0.40f + 0.006f * Mth.sin((float) now * 0.1f + a), -0.78f);
 			palm = easy.lerp(palm, w);
 			Vector3f elbow = new Vector3f(palm).add(s * Mth.lerp(w, 0.20f, 0.24f), -0.40f, Mth.lerp(w, 0.42f, 0.50f));
+			if (clip == ShangAnim.SPIN) { // his hands sweep by, one after the other
+				float r = rad((float) com.projecthero.mod.shangchi.rings.RingPaths.spun(age)) + (right ? 0 : Mth.PI);
+				palm = new Vector3f(0.62f * Mth.cos(r), -0.24f + 0.03f * Mth.sin(r * 2), -0.72f + 0.26f * Mth.sin(r));
+				elbow = new Vector3f(palm).add(-0.12f * Mth.cos(r) + s * 0.1f, -0.42f, 0.42f);
+			}
+			if (clip == ShangAnim.LAUNCH) { // both hands hammer down in sight, then trail along his sides
+				float down = Mth.clamp((age - 0.6f) / 2.2f, 0, 1), back = Mth.clamp((age - 5) / 6, 0, 1);
+				palm.lerp(new Vector3f(s * 0.26f, Mth.lerp(down, -0.1f, -0.42f), -0.82f), 1);
+				elbow.lerp(new Vector3f(s * 0.42f, Mth.lerp(down, -0.4f, -0.2f), -0.36f), 1);
+				back = back * back * (3 - 2 * back);
+				palm.lerp(new Vector3f(s * 0.46f, -0.40f, -0.72f), back);
+				elbow.lerp(new Vector3f(s * 0.62f, -0.62f, -0.2f), back);
+			} else if (clip == ShangAnim.BEAMS) { // clear of what he aims at
+				palm.x = s * 0.36f;
+				palm.y -= 0.08f;
+				elbow.x = s * 0.5f;
+			}
+			float out = clip != 0 ? 0 : RingFlight.reach(p, right);
+			if (clip == ShangAnim.RINGS_OFF || clip == ShangAnim.RINGS_ON) { // both forearms in sight, till they are gone or home
+				float end = ShangAnim.length(clip);
+				out = Mth.clamp(Math.min(age / 5, (end - age) / 6), 0, 1);
+				out = out * out * (3 - 2 * out);
+			} else if (clip == ShangAnim.PALM_HOLD && right) { // all ten run on to this one
+				float in = Mth.clamp(age / 5, 0, 1), shake = age > 12 ? 0.004f * Mth.sin((float) now * 2.3f) : 0;
+				in = in * in * (3 - 2 * in);
+				palm.lerp(new Vector3f(0.20f + shake, -0.13f, -1.0f), in);
+				elbow.lerp(new Vector3f(0.40f, -0.40f, -0.46f), in);
+			}
+			if (out > 0) { // held out for his rings: the whole forearm in sight
+				Vector3f to = new Vector3f(s * 0.27f, -0.17f, -0.98f);
+				palm.lerp(to, out);
+				elbow.lerp(to.add(s * 0.17f, -0.30f, 0.52f, new Vector3f()), out);
+			}
 			if (swing != null && right) { // his hand is on the chain
 				Vec3 d = swing.a().subtract(p.getEyePosition(partial)).normalize();
 				Vector3f in = new Quaternionf(Minecraft.getInstance().gameRenderer.getMainCamera().rotation()).invert().transform(d.toVector3f());
@@ -177,24 +244,39 @@ public final class ShangFp {
 			Vector3f n = new Vector3f(right ? 0.45f : -0.45f, 0.9f, 0.1f);
 			Vector3f z = new Vector3f(n).sub(new Vector3f(y).mul(n.dot(y))).normalize();
 			Vector3f x = new Vector3f(y).cross(z).normalize();
+			Matrix4f at = new Matrix4f().translate(palm.x, palm.y, palm.z).rotate(new Quaternionf().setFromNormalized(new Matrix3f(x, y, z))).translate(-cx / 16f, -HAND_PX / 16f, 0f);
+			float up = Math.max(w, out);
+			if (up < 1 || held < 1) { // out of vanilla's own arm (and, on the left, from nowhere) and back into it
+				Matrix4f rest = right && held >= 1 ? vanilla(hit, equip) : new Matrix4f().translate(s * 0.12f, -0.95f, 0.2f).mul(at);
+				float k = Math.min(up, held);
+				Vector3f ta = rest.getTranslation(new Vector3f()).lerp(at.getTranslation(new Vector3f()), k);
+				Quaternionf ra = rest.getNormalizedRotation(new Quaternionf()).slerp(at.getNormalizedRotation(new Quaternionf()), k);
+				at = new Matrix4f().translate(ta).rotate(ra);
+			}
 			pose.pushPose();
-			pose.translate(palm.x, palm.y, palm.z);
-			pose.mulPose(new Quaternionf().setFromNormalized(new Matrix3f(x, y, z)));
-			pose.translate(-cx / 16f, -HAND_PX / 16f, 0f);
+			pose.mulPose(at);
 			VIEW[a].set(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
 			DRAWN[a] = now;
+			if (!right && Math.min(up, held) < 0.01f) {
+				pose.popPose();
+				continue;
+			}
 			drawing = true;
+			RingFit.begin(p);
+			RingFit.Arm arm;
 			try {
 				if (right) {
 					pr.renderRightHand(pose, buffers, light, p);
 				} else {
 					pr.renderLeftHand(pose, buffers, light, p);
 				}
+				arm = RingFit.take(pr.getTextureLocation(p), pr.getModel(), right, slim);
 			} finally {
 				drawing = false;
+				RingFit.end();
 			}
 			if (ShangChi.hasRings(p)) {
-				RingLayer.onArm(pose, buffers, light, tr, right, slim, false);
+				RingLayer.onArm(pose, buffers, light, tr, right, arm, false);
 			}
 			pose.popPose();
 		}

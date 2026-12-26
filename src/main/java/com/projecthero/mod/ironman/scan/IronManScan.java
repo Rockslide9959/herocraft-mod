@@ -85,8 +85,9 @@ public final class IronManScan {
 			ByteBufCodecs.VAR_INT.encode(buf, r.yourHits);
 			ByteBufCodecs.STRING_UTF8.encode(buf, r.weapon);
 			ByteBufCodecs.STRING_UTF8.encode(buf, r.identity);
-			ByteBufCodecs.VAR_INT.encode(buf, r.moves.size());
-			for (String m : r.moves) {
+			int count = Math.min(r.moves.size(), 8); // no more than is read back
+			ByteBufCodecs.VAR_INT.encode(buf, count);
+			for (String m : r.moves.stream().limit(count).toList()) {
 				ByteBufCodecs.STRING_UTF8.encode(buf, m);
 			}
 		}, buf -> {

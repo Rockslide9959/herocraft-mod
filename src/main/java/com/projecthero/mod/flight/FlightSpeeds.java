@@ -28,6 +28,9 @@ public enum FlightSpeeds {
 	SHAZAM(20, 65, 100, 0xFFE566),
 	JETRAY(20, 65, 100, 0x4CFF6A),
 
+	/** v0.18.11: with an empty Momentum bar; a full one adds 30%. Superman stays the faster. */
+	VILTRUMITE(20, 55, 75, 0xE6E0DA),
+
 	THOR(18, 55, 80, 0x9FD8FF),
 	GREEN_LANTERN(18, 55, 80, 0x35F075),
 	ADAM_WARLOCK(18, 55, 80, 0xFFC040),
@@ -210,6 +213,9 @@ public enum FlightSpeeds {
 		}
 		if (com.projecthero.mod.kryptonian.Kryptonian.isFlying(p)) {
 			return KRYPTONIAN;
+		}
+		if (com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(p)) {
+			return VILTRUMITE;
 		}
 		if (com.projecthero.mod.doomarmour.DoomArmour.flying(p)) {
 			return DOOM_ARMOUR;

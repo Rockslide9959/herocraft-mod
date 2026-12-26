@@ -19,6 +19,13 @@ public final class ShangAnim {
 	/** The Temple Master, worn out: on one knee. */
 	public static final int KNEEL = 32;
 
+	/** The kit's second round. A whip in each hand; the arms spread for the volley; the spinning kick with the rings on his leg; both arms out before him. */
+	public static final int SPIN = 33, VOLLEY = 34, RING_KICK = 35, BEAMS = 36;
+	/** Fist into the ground; arms pulled apart; both hands down behind him; the hammer over his head; hands to his sides, the rings off or on; an arm out and beckoning. */
+	public static final int SLAM = 37, BURST = 38, LAUNCH = 39, HAMMER = 40, RINGS_OFF = 41, RINGS_ON = 42, FETCH = 43, DRILL = 44, PUSH = 45;
+	/** The Temple Master high over the last piece: both hands round the ball that {@code MasterCourt} draws between them. */
+	public static final int BALL_HOLD = 46;
+
 	private ShangAnim() {
 	}
 
@@ -31,7 +38,16 @@ public final class ShangAnim {
 			case WHIP -> 20;
 			case THROW -> 20;
 			case GRAB -> 30;
-			case PALM_HOLD, SHIELD, STEPS, FLURRY, GUARD, KNEEL -> 20000;
+			case PALM_HOLD, BALL_HOLD, SHIELD, STEPS, FLURRY, GUARD, KNEEL, SPIN, BEAMS, VOLLEY, DRILL -> 20000;
+			case RING_KICK -> 18;
+			case SLAM -> 18;
+			case BURST -> 14;
+			case LAUNCH -> 16;
+			case HAMMER -> 28;
+			case RINGS_OFF -> 26;
+			case RINGS_ON -> 34; // until the last one sits
+			case FETCH -> 14;
+			case PUSH -> 16;
 			case SWEEP -> 18;
 			case CRESCENT -> 16;
 			case BOW -> 34;
@@ -64,7 +80,17 @@ public final class ShangAnim {
 			case STOMP -> 6;
 			case SWEEP -> 7;
 			case CRESCENT -> 6;
+			case RING_KICK -> 8;
+			case SLAM -> 7;
+			case BURST -> 3;
+			case HAMMER -> 16;
+			case PUSH -> 5;
 			default -> 0;
 		};
+	}
+
+	/** Not fighting: no stance after it. */
+	public static boolean calm(int id) {
+		return id == RINGS_OFF || id == RINGS_ON || id == FETCH || id == BOW;
 	}
 }

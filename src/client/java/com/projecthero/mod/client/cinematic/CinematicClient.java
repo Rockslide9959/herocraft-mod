@@ -82,6 +82,18 @@ public final class CinematicClient {
 		}
 	}
 
+	/** v0.18.11: scenes with their own player and camera (Shang-Chi's MasterStage) that want the same: no HUD, no hands, no keys. */
+	public interface Other {
+		boolean active();
+
+		void hud(GuiGraphics g, float partial);
+
+		/** Not drawn while it plays. */
+		boolean hides(net.minecraft.world.entity.Entity e);
+	}
+
+	public static Other other;
+
 	private CinematicClient() {
 	}
 
@@ -176,6 +188,9 @@ public final class CinematicClient {
 	}
 
 	public static boolean blocksView(net.minecraft.world.entity.Entity e, double x, double y, double z) {
+		if (other != null && other.hides(e)) {
+			return true;
+		}
 		Playing s = mine();
 		Minecraft mc = Minecraft.getInstance();
 		if (s == null || mc.player == null || e == mc.player || e.getId() == s.owner) {
@@ -204,7 +219,7 @@ public final class CinematicClient {
 
 	/** This player's camera is taken. */
 	public static boolean active() {
-		return mine() != null;
+		return mine() != null || other != null && other.active();
 	}
 
 	private static void startTick(Minecraft mc) {
@@ -305,6 +320,10 @@ public final class CinematicClient {
 
 	/** The owner's screen: the letterbox bars and the scene's own titles. Called instead of the HUD while a scene has the camera. */
 	public static void hud(GuiGraphics g, float partial) {
+		if (other != null && other.active()) {
+			other.hud(g, partial);
+			return;
+		}
 		Playing m = mine();
 		if (m == null) {
 			return;

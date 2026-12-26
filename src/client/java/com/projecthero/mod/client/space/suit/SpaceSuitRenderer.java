@@ -110,6 +110,9 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 		SpaceGearMesh m = mesh();
 		m.render(name + "/solid", pose, ItemRenderer.getArmorFoilBuffer(buffers, RenderType.armorCutoutNoCull(TEXTURE), foil), light);
 		m.render(name + "/glow", pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), LightTexture.FULL_BRIGHT);
+		if (com.projecthero.mod.client.shangchi.RingFit.wants() && name.contains("_arm")) { // v0.18.11
+			com.projecthero.mod.client.shangchi.RingFit.note(TEXTURE, m.faces(name + "/solid"), SpaceGearMesh.STRIDE, name.startsWith("right"));
+		}
 		if (jets) {
 			m.render(name + "/jet", pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), LightTexture.FULL_BRIGHT);
 		}

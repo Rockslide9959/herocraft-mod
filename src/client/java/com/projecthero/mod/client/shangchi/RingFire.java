@@ -27,6 +27,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 final class RingFire {
 	private static final Random RND = new Random();
 
+	/** The camera's left and up for a cutscene, whose own ways are turned ({@link Stage}), or null. */
+	static Vector3f[] turned;
+
 	private RingFire() {
 	}
 
@@ -124,7 +127,7 @@ final class RingFire {
 	}
 
 	static void glow(Brush g, Vec3 c, float r, int in, int out) {
-		disc(g, c, g.cam.getLeftVector(), g.cam.getUpVector(), r, in, out);
+		disc(g, c, turned != null ? turned[0] : g.cam.getLeftVector(), turned != null ? turned[1] : g.cam.getUpVector(), r, in, out);
 	}
 
 	// ---------------------------------------------------------------- what joins the rings

@@ -7,20 +7,24 @@ import com.projecthero.mod.hero.data.ExperimentalState;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * v0.18.11 Shang-Chi's keys ({@code AbilityRouter} hands them over while {@link #hasContext}). H stays the power selector, N isn't used.
+ * v0.18.11 Shang-Chi's keys ({@code AbilityRouter} hands them over while {@link #hasContext}); a held key is another move than a tapped one.
+ * H (rings on / off, Shift + hold: into a heap) and N (their colour) come in by {@code ShangActionPayload}.
  *
  * <pre>
- *   R  combo / hold: ring shots     Shift+R  Ring Whip
- *   G  Ring Throw                   Shift+G  Ring Grab
- *   Z  Dragon Palm (hold)           Shift+Z  The Great Protector
- *   X  Ring Dash / hold: the hook   Shift+X  Ring Steps
- *   C  Counter                      Shift+C  Ring Shield (hold)
- *   V  the other style / hold: the Ring Wheel (V puts a construct away)
+ *   R  ring combo / Ring Shots        Shift+R  Ring Whip / Whip Storm
+ *   G  Ring Throw / Ring Volley       Shift+G  Ring Grab
+ *   Z  Ring Kick / Dragon Palm        Shift+Z  The Great Protector / Twin Beams
+ *   X  Ring Launch / the swing        Shift+X  Ring Steps / Grapple
+ *   C  Counter / Ring Shield          Shift+C  Ring Slam / Ring Burst
+ *   V  the chosen construct / the Ring Wheel
  * </pre>
  */
 public final class ShangAbilityManager {
 	public static final String COMBO = "combo", WHIP = "whip", THROW = "throw", GRAB = "grab", PALM = "palm", DRAGON = "dragon", DASH = "dash", STEPS = "steps",
-			COUNTER = "counter", SHIELD = "shield", STYLE = "style", WHEEL = "wheel", STOMP = "stomp";
+			COUNTER = "counter", SHIELD = "shield", WHEEL = "wheel", STOMP = "stomp";
+	/** The second round. */
+	public static final String SHOTS = "shots", SPIN = "spin", VOLLEY = "volley", KICK = "kick", BEAMS = "beams", LAUNCH = "launch", SWING = "swing", GRAPPLE = "grapple", SLAM = "slam",
+			BURST = "burst", CONSTRUCT = "construct", FETCH = "fetch", RINGS = "rings", HEAP = "heap", COLOUR = "colour", PUSH = "push";
 	/** The martial artist's, on the same keys. */
 	public static final String BASE_COMBO = "base_combo", SWEEP = "sweep", CRESCENT = "crescent", TOSS = "toss", IRON = "iron", HUNDRED = "hundred", LEAP = "leap", FLYING = "flying",
 			PARRY = "parry", GUARD = "guard";
@@ -42,15 +46,15 @@ public final class ShangAbilityManager {
 		}
 	}
 
-	/** The plain and the Shift move of a key (HUD, move list), with the rings or without. */
+	/** The four moves of a key (HUD, move list): tapped, Shift, held, Shift held; "" = none. With the rings or without. */
 	public static String[] idsOf(AbilitySlot slot, boolean ringed) {
 		return ringed ? ringIds(slot) : switch (slot) {
-			case SLOT_1 -> new String[] { BASE_COMBO, SWEEP };
-			case SLOT_2 -> new String[] { CRESCENT, TOSS };
-			case SLOT_3 -> new String[] { LEAP, FLYING };
-			case SLOT_4 -> new String[] { IRON, HUNDRED };
-			case SLOT_5 -> new String[] { STYLE, STYLE };
-			case SLOT_6 -> new String[] { PARRY, GUARD };
+			case SLOT_1 -> new String[] { BASE_COMBO, SWEEP, "", "" };
+			case SLOT_2 -> new String[] { CRESCENT, TOSS, "", "" };
+			case SLOT_3 -> new String[] { LEAP, FLYING, "", "" };
+			case SLOT_4 -> new String[] { IRON, HUNDRED, "", "" };
+			case SLOT_5 -> new String[] { GUARD, "", "", "" };
+			case SLOT_6 -> new String[] { PARRY, PUSH, "", "" };
 			default -> new String[0];
 		};
 	}
@@ -67,12 +71,12 @@ public final class ShangAbilityManager {
 
 	private static String[] ringIds(AbilitySlot slot) {
 		return switch (slot) {
-			case SLOT_1 -> new String[] { COMBO, WHIP };
-			case SLOT_2 -> new String[] { THROW, GRAB };
-			case SLOT_3 -> new String[] { DASH, STEPS };
-			case SLOT_4 -> new String[] { PALM, DRAGON };
-			case SLOT_5 -> new String[] { STYLE, WHEEL };
-			case SLOT_6 -> new String[] { COUNTER, SHIELD };
+			case SLOT_1 -> new String[] { COMBO, WHIP, SHOTS, SPIN };
+			case SLOT_2 -> new String[] { THROW, GRAB, VOLLEY, "" };
+			case SLOT_3 -> new String[] { LAUNCH, STEPS, SWING, GRAPPLE };
+			case SLOT_4 -> new String[] { KICK, DRAGON, PALM, BEAMS };
+			case SLOT_5 -> new String[] { CONSTRUCT, "", WHEEL, "" };
+			case SLOT_6 -> new String[] { COUNTER, SLAM, SHIELD, BURST };
 			default -> new String[0];
 		};
 	}
@@ -80,8 +84,11 @@ public final class ShangAbilityManager {
 	/** Rings on his arms the move needs. */
 	public static int needs(String id) {
 		return switch (id) {
-			case WHIP, GRAB, SHIELD -> 5;
+			case WHIP, GRAB, SHIELD, KICK, SLAM, BURST -> 5;
+			case SPIN, VOLLEY, CONSTRUCT, BEAMS -> 6;
 			case THROW, PALM -> 4;
+			case SWING, GRAPPLE -> ShangTable.CHAIN_NEED;
+			case FETCH -> 1;
 			case DRAGON -> 10;
 			case STEPS -> 3;
 			default -> 0;
@@ -103,7 +110,20 @@ public final class ShangAbilityManager {
 			case GRAB -> ShangTable.GRAB_CD;
 			case PALM -> ShangTable.PALM_CD;
 			case DRAGON -> ShangTable.DRAGON_CD;
-			case DASH -> ShangTable.DASH_CD_FIST;
+			case DASH -> ShangTable.DASH_CD;
+			case SPIN -> ShangTable.SPIN_CD;
+			case VOLLEY -> ShangTable.VOLLEY_CD;
+			case KICK -> ShangTable.RING_KICK_CD;
+			case BEAMS -> ShangTable.BEAM_CD;
+			case LAUNCH -> ShangTable.LAUNCH_CD;
+			case SLAM -> ShangTable.SLAM_CD;
+			case BURST -> ShangTable.BURST_CD;
+			case PUSH -> ShangTable.PUSH_CD;
+			case "drill" -> ShangTable.DRILL_CD;
+			case "cannon" -> ShangTable.CANNON_CD;
+			case "hammer" -> ShangTable.HAMMER_CD;
+			case "sentries" -> ShangTable.SENTRY_CD;
+			case "storm" -> ShangTable.STORM_CD;
 			case STEPS -> ShangTable.STEPS_CD;
 			case COUNTER -> ShangTable.COUNTER_CD;
 			case SHIELD -> ShangTable.SHIELD_CD;

@@ -41,8 +41,8 @@ public class KungFuFoeRenderer<T extends KungFuFoe> extends LivingEntityRenderer
 	@Override
 	public void render(T m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 		double now = ShangClock.now();
-		if (m.animSeen < 0 || m.animSeenId != m.animKey()) {
-			m.animSeen = m.animSeen < 0 ? now - 1000 : now;
+		if (m.animSeen < -1e6 || m.animSeenId != m.animKey()) {
+			m.animSeen = m.animSeen < -1e6 ? now - 1000 : now; // (what he did before we saw him is over)
 			m.animSeenId = m.animKey();
 		}
 		JointedLimbs.begin();
@@ -63,7 +63,9 @@ public class KungFuFoeRenderer<T extends KungFuFoe> extends LivingEntityRenderer
 			super.setupAnim(m, swing, amount, ageTicks, yaw, pitch);
 			double now = ShangClock.now();
 			float t = m.anim() == ShangAnim.NONE ? -1 : (float) (now - m.animSeen);
-			if (m.mode() == KungFuFoe.FIGHTING || t >= 0 && t < Math.min(60, ShangAnim.length(m.anim()))) {
+			if (MasterStage.rig != null) { // his figure in a cutscene
+				MasterStage.rig.put(this);
+			} else if (m.mode() == KungFuFoe.FIGHTING || t >= 0 && t < Math.min(60, ShangAnim.length(m.anim()))) {
 				ShangPose.foe(this, m.anim(), t, false, amount, 1, now);
 			} else if (amount < 0.1f) { // hands folded in the sleeves
 				rightArm.xRot = leftArm.xRot = -0.62f + 0.02f * Mth.sin((float) now * 0.06f);

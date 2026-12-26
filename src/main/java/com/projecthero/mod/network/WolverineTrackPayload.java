@@ -24,8 +24,9 @@ public record WolverineTrackPayload(int ticks, String name, List<Vec3> points) i
 	private void write(RegistryFriendlyByteBuf buf) {
 		buf.writeVarInt(ticks);
 		buf.writeUtf(name, 256);
-		buf.writeVarInt(points.size());
-		for (Vec3 p : points) {
+		int count = Math.min(points.size(), 512); // no more than is read back
+		buf.writeVarInt(count);
+		for (Vec3 p : points.stream().limit(count).toList()) {
 			buf.writeVec3(p);
 		}
 	}

@@ -25,7 +25,7 @@ public abstract class ShangFirstPersonMixin {
 			return;
 		}
 		if (hand == InteractionHand.MAIN_HAND) {
-			ShangFp.render(pose, buffers, light, player, partialTick);
+			ShangFp.render(pose, buffers, light, player, partialTick, swingProgress, equipProgress);
 			ci.cancel();
 		} else if (com.projecthero.mod.client.shangchi.ShangFp.hidesOffHand(player)) {
 			ci.cancel();

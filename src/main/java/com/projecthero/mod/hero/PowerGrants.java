@@ -35,6 +35,7 @@ public final class PowerGrants {
 			"adam_warlock", // v0.18.2: Adam Warlock
 			"gambit", // v0.18.2: Gambit
 			"shang_chi", // v0.18.11: Shang-Chi
+			"viltrumite", // v0.18.11
 			"arthur", // v0.18.2: Arthur Pendragon
 			"luffy", // v0.18.7: Luffy (the Gum-Gum Fruit)
 			"asta", // v0.18.7: Asta
@@ -102,6 +103,7 @@ public final class PowerGrants {
 			"adam_warlock", // v0.18.2: only the Sovereign Birthing Pod
 			"gambit", // v0.18.2: only the X-Gene
 			"shang_chi", // v0.18.11: only the martial artist's three lessons (his dojo)
+			"viltrumite", // v0.18.11: only Viltrumite Blood (Thragg)
 			"arthur", // v0.18.2: only the Sword in the Stone
 			"luffy", // v0.18.7: only the Gum-Gum Fruit (shipwrecks, buried treasure, big bosses)
 			"asta", // v0.18.7: only the five-leaf grimoire in the Lost Grimoire Tower
@@ -292,6 +294,10 @@ public final class PowerGrants {
 				boolean ok = com.projecthero.mod.doctorfate.DoctorFate.grant(target);
 				return new Result(ok, Component.literal(ok ? name + " now serves Nabu (Doctor Fate)" : name + " already wears the Helmet of Fate"));
 			}
+			case "viltrumite" -> { // v0.18.11
+				boolean ok = com.projecthero.mod.viltrumitepower.ViltrumitePower.grant(target);
+				return new Result(ok, Component.literal(ok ? "Gave " + name + " the Viltrumite power" : name + " can't get the Viltrumite power (already has it, or someone else does)"));
+			}
 			case "shang_chi" -> { // v0.18.11
 				boolean ok = com.projecthero.mod.shangchi.ShangChi.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " Shang-Chi" : name + " can't become Shang-Chi (already is, or someone else is)"));
@@ -465,6 +471,7 @@ public final class PowerGrants {
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.revoke(target); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.revoke(target); // v0.18.2
 			case "shang_chi" -> com.projecthero.mod.shangchi.ShangChi.revoke(target); // v0.18.11
+			case "viltrumite" -> com.projecthero.mod.viltrumitepower.ViltrumitePower.revoke(target); // v0.18.11
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
 			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
 			case "asta" -> com.projecthero.mod.asta.Asta.revoke(target); // v0.18.7

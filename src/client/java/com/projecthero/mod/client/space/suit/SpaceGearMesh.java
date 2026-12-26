@@ -22,8 +22,8 @@ import org.joml.Vector3f;
  */
 public final class SpaceGearMesh {
 	/** x, y, z, u, v, nx, ny, nz a vertex. */
-	private static final int STRIDE = 8;
-	private final Map<String, float[]> groups = new HashMap<>();
+	public static final int STRIDE = 8;
+	private final Map<String, float[]> groups = new HashMap<>(), narrow = new HashMap<>();
 
 	public SpaceGearMesh(String name) {
 		try (Reader in = new InputStreamReader(SpaceGearMesh.class.getResourceAsStream("/assets/projecthero/space_gear/" + name + ".json"), StandardCharsets.UTF_8)) {
@@ -61,6 +61,22 @@ public final class SpaceGearMesh {
 			}
 		}
 		return out;
+	}
+
+	/** v0.18.11: a group's faces as they are drawn ({@link #STRIDE} floats a corner), or null. Not to be changed. */
+	public float[] faces(String group) {
+		return groups.get(group);
+	}
+
+	/** The same squeezed to {@code k} of their width and moved by {@code x}. */
+	public float[] faces(String group, float k, float x) {
+		return narrow.computeIfAbsent(group, g -> {
+			float[] v = groups.get(g) == null ? null : groups.get(g).clone();
+			for (int o = 0; v != null && o < v.length; o += STRIDE) {
+				v[o] = v[o] * k + x;
+			}
+			return v;
+		});
 	}
 
 	public void render(String group, PoseStack pose, VertexConsumer out, int light) {

@@ -158,7 +158,8 @@ public final class FlightPoseHelper {
 		// never happening for Ring Flight before since it never drove a body lean at all.
 		boolean greenLanternFlying = player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_FLYING, false);
 		// v0.14.8: the Kryptonian leans into his flight too (his own arm pose is KryptonianPose)
-		boolean kryptonianFlying = com.projecthero.mod.kryptonian.Kryptonian.isFlying(player);
+		boolean kryptonianFlying = com.projecthero.mod.kryptonian.Kryptonian.isFlying(player)
+				|| com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(player); // v0.18.11: the same lean
 		// v0.15.13: Nova too (his own arm pose is NovaPose)
 		boolean novaFlying = com.projecthero.mod.nova.Nova.isFlying(player);
 		boolean otherHeroFlying = player.getAttachedOrElse(ModAttachments.HERO_FLYING, false)
@@ -561,6 +562,7 @@ public final class FlightPoseHelper {
 		base = com.projecthero.mod.client.raven.RavenPose.adjustLean(player, base, partialTick);
 		// v0.18.11: the Kryptonian laid along a flying punch or a fast pass
 		base = com.projecthero.mod.client.kryptonian.KryptonianPose.adjustLean(player, base, partialTick);
+		base = com.projecthero.mod.client.viltrumitepower.VpPose.adjustLean(player, base, partialTick); // v0.18.11
 		// v0.18.11: the Sentry's own (and the Void, who never leans)
 		base = com.projecthero.mod.client.sentry.SentryFlightPose.adjustLean(player, base, partialTick);
 		// v0.16.5 Flight rework: a Dive Bomb lies head-first along the dive, a dash / punch along its line

@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * The shared {@link BossThreat} table picks whom they go for. The fight lives in the entity; only who is in one is also kept in {@link MasterTrial}.
  */
 public abstract class KungFuFoe extends PathfinderMob implements Trial {
-	public static final int WAITING = 0, FIGHTING = 1, RESTING = 2;
+	public static final int WAITING = 0, FIGHTING = 1, RESTING = 2, /** the fight goes on somewhere else */ AWAY = 3;
 	private static final EntityDataAccessor<Integer> ANIM = SynchedEntityData.defineId(KungFuFoe.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(KungFuFoe.class, EntityDataSerializers.INT);
 
@@ -60,7 +60,7 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 	private float homeYaw;
 	protected long restUntil;
 	/** Client: when the clip now playing began, on whatever clock the renderer uses. */
-	public double animSeen = -1;
+	public double animSeen = -1e9;
 	public int animSeenId;
 
 	protected KungFuFoe(EntityType<? extends KungFuFoe> type, Level level, BossEvent.BossBarColor colour) {
@@ -201,6 +201,20 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 		p.displayClientMessage(Component.translatable("message.projecthero.temple_master.begin").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
 	}
 
+	/** He goes on with a fight that began elsewhere: the same people, his health as it was. */
+	protected void takeOver(List<ServerPlayer> all, UUID starter, float health) {
+		this.starter = starter;
+		entityData.set(MODE, FIGHTING);
+		setHealth(health);
+		threat.clear();
+		for (ServerPlayer p : all) {
+			fighters.add(p.getUUID());
+			MasterTrial.add(p, this);
+			bar.addPlayer(p);
+		}
+		setTarget(all.isEmpty() ? null : all.get(0));
+	}
+
 	public void say(ServerPlayer p, String key, Object... args) {
 		p.sendSystemMessage(Component.translatable("message.projecthero." + who() + ".name").withStyle(ChatFormatting.GOLD)
 				.append(Component.translatable("message.projecthero." + who() + "." + key, args).withStyle(ChatFormatting.WHITE)));
@@ -217,6 +231,16 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 
 	public Set<UUID> fighters() {
 		return fighters;
+	}
+
+	@Override
+	public Level trialLevel() {
+		return level();
+	}
+
+	@Override
+	public Vec3 trialPosition() {
+		return position();
 	}
 
 	@Override
@@ -400,6 +424,16 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 	private void guard() {
 		for (UUID id : List.copyOf(fighters)) {
 			ServerPlayer p = getServer().getPlayerList().getPlayer(id);
+			if (p != null && MasterTrial.of(p) instanceof Trial t && t != this) { // in another fight by now: not ours any more
+				fighters.remove(id);
+				outside.remove(id);
+				bar.removePlayer(p);
+				if (fighters.isEmpty()) {
+					stand(WAITING, 0);
+					return;
+				}
+				continue;
+			}
 			if (p == null || p.level() != level() || !p.isAlive() || p.isSpectator() || p.isCreative()) {
 				leave(id, p, null);
 				continue;

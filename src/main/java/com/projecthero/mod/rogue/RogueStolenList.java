@@ -392,6 +392,7 @@ final class RogueStolenList {
 			send(p, new SpinFxPayload(SpinFxPayload.GOLDEN_LINE, -1, hand(p), end, 10, true, new int[0]));
 			sound(p, SoundEvents.CROSSBOW_SHOOT, 1.3f);
 		}, up(0.35)));
+		hero("viltrumite", 0xD8D2C8, 6, cone(8, 0.7, 20, 2.0, clap(0xD8D2C8, 0.8f), NOTHING)); // v0.18.11
 		hero("shang_chi", 0xFF8A2A, 5, ray(24, 0.7, true, 16, (p, end) -> {
 			light(p, hand(p), end, 0xFF8A2A, 0.6f);
 			sound(p, SoundEvents.CHAIN_BREAK, 1.3f);

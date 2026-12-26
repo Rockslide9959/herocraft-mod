@@ -29,7 +29,8 @@ import net.minecraft.world.item.ItemStack;
  * ... the armours are made for people without powers"). The mod's craftable armour sets are for players without powers:
  *
  * <ul>
- * <li><b>Blocked sets</b> ({@link #powerlessOnly}): Hero Alloy, Vibranium and Celestial (the gear tiers), Star Alloy and Crimsonite (the Mars gladiators' set). Picked by armour material, so every piece of
+ * <li><b>Blocked sets</b> ({@link #powerlessOnly}): Hero Alloy, Vibranium and Celestial (the gear tiers), Star Alloy, Crimsonite (the Mars gladiators' set) and, v0.18.11 (user:
+ * "Only without a power"), Viltrumite Battle Armour with the Regent's Cuirass. Picked by armour material, so every piece of
  * a set counts. Power Armour, hero suits (Iron Man, the Superman / Sentry / Undead suits and the rest), vanilla and other mods' armour
  * are not touched. v0.18.11 (user): nor is the Space Suit, which anyone can wear.</li>
  * <li><b>Who counts as powered</b> ({@link #powered}): the same rule as the Grimoire's "a player with any power" -- any Hero-Tier power
@@ -64,7 +65,8 @@ public final class PowerlessArmour {
 	private static List<Holder<ArmorMaterial>> materials() {
 		return List.of(com.projecthero.mod.gear.GearMaterials.HERO_ALLOY, com.projecthero.mod.gear.GearMaterials.VIBRANIUM,
 				com.projecthero.mod.gear.GearMaterials.CELESTIAL,
-				com.projecthero.mod.space.gear.SpaceGear.STAR_ALLOY, com.projecthero.mod.space.mars.fighters.GladiatorGear.MATERIAL);
+				com.projecthero.mod.space.gear.SpaceGear.STAR_ALLOY, com.projecthero.mod.space.mars.fighters.GladiatorGear.MATERIAL,
+				com.projecthero.mod.viltrumite.gear.ViltrumGear.MATERIAL, com.projecthero.mod.viltrumite.gear.ViltrumGear.REGENT_MATERIAL);
 	}
 
 	/** Is this a piece of one of the sets made for players without powers? */
@@ -156,7 +158,8 @@ public final class PowerlessArmour {
 
 	/** Into the inventory; with no room, at the player's feet with no despawn timer. Returns true if it dropped. */
 	private static boolean stow(ServerPlayer p, ItemStack worn) {
-		if (p.getInventory().add(worn) && worn.isEmpty()) {
+		// v0.18.11: only into a free slot -- with a full inventory, add() on a player in creative deletes the piece and says it fit
+		if (p.getInventory().getFreeSlot() >= 0 && p.getInventory().add(worn) && worn.isEmpty()) {
 			return false;
 		}
 		ItemEntity e = p.drop(worn, false, true);

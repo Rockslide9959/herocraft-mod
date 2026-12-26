@@ -26,8 +26,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 Shang-Chi: the rings that are off his arms, the smears they leave, and the energy that holds a chain of them together ({@link RingFire}). */
-final class RingWorld {
+public final class RingWorld {
 	private static final java.util.Random RND = new java.util.Random();
+	/** The widest ring drawn so far, outer edge to outer edge in blocks (the film harness looks at it: never above 1). */
+	public static float widest;
 
 	private RingWorld() {
 	}
@@ -82,10 +84,11 @@ final class RingWorld {
 					continue;
 				}
 				int light = LevelRenderer.getLightColor(level, BlockPos.containing(at));
+				widest = Math.max(widest, RingPaths.width(v.at.r));
 				pose.pushPose();
 				pose.translate(at.x - eye.x, at.y - eye.y, at.z - eye.z);
 				pose.mulPose(v.at.rot);
-				RingMesh.draw(pose.last(), buffers, light, t.ink, v.at.r, v.at.r, Math.min(0.075f, v.at.r * 0.13f), v.at.half, 0f, v.heat, i, time, 0f, far > 28 * 28);
+				RingMesh.draw(pose.last(), buffers, light, t.ink, v.at.r, v.at.r, RingPaths.thick(v.at.r), v.at.half, 0f, v.heat, i, time, 0f, far > 28 * 28);
 				pose.popPose();
 			}
 			RingShape dragon = t.shape(RingShape.DRAGON);
@@ -95,30 +98,74 @@ final class RingWorld {
 			RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
 			for (int i = 0; i < RingsState.COUNT; i++) {
 				RingFlight.View v = t.views[i];
-				if (!v.onArm) {
+				if (!v.onArm && v.at.r > 0.01f && !(v.state.mode() == Ring.PILE && v.v0.lengthSqr() < 1.0e-4)) {
 					RingShape in = v.state.mode() == Ring.SHAPE ? t.shape(v.state.shape()) : null;
-					boolean charge = in != null && in.kind() == RingShape.CHARGE, chain = in != null && (in.kind() == RingShape.WHIP || RingShape.chain(in.kind()));
-					if (!charge) {
+					boolean charge = in != null && in.kind() == RingShape.LEG, chain = in != null && (in.kind() == RingShape.WHIP || in.kind() == RingShape.SPIN || RingShape.chain(in.kind()));
+					if (!charge && !v.racing) {
 						trail(g, t.ink, v, in != null && in.kind() != RingShape.GIANT && !chain, i);
 					}
 					RingFire.rim(g, t.ink, v.at, i * 7 + 3, v.heat * (chain ? 0.8f : 1));
 					double sp = v.v0.length();
-					if (!Minecraft.getInstance().isPaused() && sp > 0.12 && RND.nextFloat() < Math.min(0.42, sp * 0.4)) {
+					if (!Minecraft.getInstance().isPaused() && sp > 0.12 && (!v.racing || RND.nextInt(3) == 0) && RND.nextFloat() < Math.min(0.42, sp * 0.4)) {
 						RingSparks.shed(v.at, v.v0, t.ink);
 					}
 				}
 			}
 			strands(g, p, t, partial);
+			RingLoops.draw(g, p, t, partial);
 			gathering(g, p, t, partial);
 			shock(g, p, t, partial);
 		}
+		heaps(level, pose, buffers, eye, time);
 		RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
-		g = MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
+		if (!MasterStage.active()) {
+			fetchHint(g, partial);
+		}
+		g = MasterStage.active() ? g : MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
 		RingFire.flashes(g);
 		RingSparks.render(g);
 	}
 
-	/** Z held: the energy ball grows before him, the rings racing round it, each drawing a bright loop. */
+	/** The heaps of those who are far off or in another world: they lie there all the same. */
+	private static void heaps(ClientLevel level, PoseStack pose, MultiBufferSource buffers, Vec3 eye, float time) {
+		RingShapes.Place at = new RingShapes.Place();
+		for (var h : com.projecthero.mod.shangchi.rings.RingHeaps.in(level)) {
+			if (h.at().distanceToSqr(eye) > 96 * 96 || level.getPlayerByUUID(h.owner()) != null) {
+				continue;
+			}
+			int light = LevelRenderer.getLightColor(level, BlockPos.containing(h.at().add(0, 0.2, 0)));
+			for (int k = 0; k < RingsState.COUNT; k++) {
+				RingFlight.heap(h.at(), k, 1000, at);
+				pose.pushPose();
+				pose.translate(at.pos.x - eye.x, at.pos.y - eye.y, at.pos.z - eye.z);
+				pose.mulPose(at.rot);
+				RingMesh.draw(pose.last(), buffers, light, RingInk.of(h.colour()), at.r, at.r, RingPaths.thick(at.r), 0.045f, 0f, 0.16f + 0.05f * Mth.sin(time * 0.07f + k), k, time, 0f, h.at().distanceToSqr(eye) > 28 * 28);
+				pose.popPose();
+			}
+		}
+	}
+
+	/** What a right-click would bring him: a faint ring of light round it. */
+	private static void fetchHint(RingFire.Brush g, float partial) {
+		var i = ShangMoveClient.fetchable();
+		if (i == null) {
+			return;
+		}
+		RingInk ink = RingInk.of(Minecraft.getInstance().player);
+		Vec3 c = i.getPosition(partial).add(0, 0.28, 0), last = null;
+		float far = (float) Mth.clamp(c.distanceTo(g.eye()) / 14, 1, 5);
+		for (int k = 0; k <= 20; k++) {
+			double a = k * Math.PI / 10;
+			Vec3 at = c.add(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
+			if (last != null) {
+				RingFire.line(g, last, at, 0.012f * far, 0.012f * far, ink.at(0.7f, 0.6f), ink.at(0.7f, 0.6f));
+			}
+			last = at;
+		}
+		RingFire.glow(g, c, 0.4f * (0.6f + 0.4f * far), ink.at(0.5f, 0.22f), ink.at(0.4f, 0));
+	}
+
+	/** Z held: the energy gathers at the fist that all ten rings point to. */
 	private static void gathering(RingFire.Brush g, Player p, RingFlight.Track t, float partial) {
 		RingShape sh = t.shape(RingShape.CHARGE);
 		if (sh == null || !ShangChi.charging(p)) {
@@ -126,26 +173,6 @@ final class RingWorld {
 		}
 		double age = t.shapeAge(sh);
 		Vec3 c = RingShapes.ball(p, partial);
-		RingShapes.Place at = new RingShapes.Place();
-		int cuts = c.distanceToSqr(g.eye()) > 30 * 30 ? 5 : 12;
-		double back = 5.5 + 3 * t.ballK;
-		for (int i = 0; i < RingsState.COUNT; i++) {
-			RingFlight.View v = t.views[i];
-			if (v.onArm || v.state.mode() != Ring.SHAPE || v.state.shape() != RingShape.CHARGE) {
-				continue;
-			}
-			double in = Mth.clamp((ShangClock.now() - v.since - 5) / 5, 0, 1); // (once it is on its way round)
-			Vec3 last = v.at.pos;
-			for (int j = 1; j <= cuts && in > 0; j++) {
-				double ago = back * j / cuts;
-				RingShapes.orbit(p, v.state.idx(), Math.max(1, sh.n()), age, ago, partial, at);
-				float a = (1 - (j - 1) / (float) cuts) * (float) in, b = (1 - j / (float) cuts) * (float) in;
-				float wob = 0.7f + 0.6f * RingFire.noise(ago - age, i);
-				RingFire.soft(g, last, at.pos, 0.085f * a * wob, 0.085f * b * wob, t.ink.at(0.35f, 0.6f * a), t.ink.at(0.3f, 0.6f * b));
-				RingFire.line(g, last, at.pos, 0.020f * a * wob, 0.020f * b * wob, t.ink.at(0.55f + 0.4f * a, 0.95f * a), t.ink.at(0.55f + 0.4f * b, 0.95f * b));
-				last = at.pos;
-			}
-		}
 		float r = RingShapes.ballSize(age);
 		RingFire.ball(g, t.ink, c, r, t.ballK, 41);
 		RingFire.pool(g, t.ink, c, 0.8f + 1.8f * t.ballK, 0.35f + 0.65f * t.ballK);
@@ -317,6 +344,23 @@ final class RingWorld {
 						}
 					}
 				}
+			} else if (sh.kind() == RingShape.SPIN) {
+				float on = (float) Mth.clamp((age - 2) / 4, 0, 1);
+				for (int h = 0; h < 2 && on > 0; h++) {
+					boolean right = h == 0;
+					RingFire.bond(g, t.ink, f -> RingShapes.storm(p, t, right, age, f, partial), 26, 5, 0.11f, 15 + h, on);
+					for (int j = 1; j <= 3; j++) {
+						Vec3 last = null;
+						for (int k = 4; k <= 12; k++) {
+							Vec3 at = RingShapes.storm(p, t, right, age - j * 0.6, k / 12.0, partial);
+							if (last != null) {
+								int c = t.ink.at(0.42f - 0.08f * j, on * (0.32f - 0.08f * j) * k / 12f);
+								RingFire.soft(g, last, at, 0.28f, 0.28f, c, c);
+							}
+							last = at;
+						}
+					}
+				}
 			} else if (sh.kind() == RingShape.STILTS) {
 				for (int f = 0; f < 2; f++) {
 					Vec3 a = t.stilt(p, f == 0, partial), b = t.shoe(p, f == 0, partial);
@@ -325,15 +369,13 @@ final class RingWorld {
 						RingFire.bond(g, t.ink, k -> b.lerp(a, k * in), (int) Mth.clamp(len * 4, 8, 36), len, 0.075f, 13 + f, 0.9f);
 					}
 				}
-			} else if (sh.kind() == RingShape.LADDER || sh.kind() == RingShape.BRIDGE || sh.kind() == RingShape.LAUNCHER) {
-				hung(g, t, sh);
-			} else if (sh.kind() == RingShape.SHIELD || sh.kind() == RingShape.PLATFORM) {
+			} else if (sh.kind() == RingShape.PLATFORM) {
 				joined(g, t, sh);
 			}
 		}
 	}
 
-	/** Shield and platform: each ring joined to the next. */
+	/** The platform: each ring joined to the next. */
 	private static void joined(RingFire.Brush g, RingFlight.Track t, RingShape sh) {
 		RingFlight.View[] by = new RingFlight.View[RingsState.COUNT];
 		for (RingFlight.View v : t.views) {
@@ -341,42 +383,17 @@ final class RingWorld {
 				by[v.state.idx()] = v;
 			}
 		}
-		boolean shield = sh.kind() == RingShape.SHIELD;
-		int from = shield ? 3 : 0, n = Math.min(by.length, sh.n());
-		for (int i = from; i < n; i++) {
-			int j = i + 1 < n ? i + 1 : shield ? from : -1;
-			if (j < 0 || by[i] == null || by[j] == null || !shield && (i == 2 || i == 6)) {
+		int n = Math.min(by.length, sh.n());
+		for (int i = 0; i + 1 < n; i++) {
+			int j = i + 1;
+			if (by[i] == null || by[j] == null || i == 2 || i == 6) {
 				continue;
 			}
 			Vec3 a = by[i].at.pos, b = by[j].at.pos;
 			double len = a.distanceTo(b);
 			if (len < 1.6) {
-				RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, len, 0.045f, 50 + i, shield ? 0.75f : 0.6f);
+				RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, len, 0.045f, 50 + i, 0.6f);
 			}
-		}
-	}
-
-	/** Ladder, bridge, launcher: neighbours joined at both rims. */
-	private static void hung(RingFire.Brush g, RingFlight.Track t, RingShape sh) {
-		RingFlight.View last = null;
-		Vec3 side = sh.kind() == RingShape.LADDER ? RingPaths.side(new Vec3(0, 0, 1)) : RingPaths.side(sh.b());
-		for (int k = 0; k < RingsState.COUNT; k++) {
-			int i = k % 2 == 0 ? k / 2 : 5 + k / 2;
-			RingFlight.View v = t.views[i];
-			if (v.state.mode() != Ring.PLACED || v.onArm) {
-				last = null;
-				continue;
-			}
-			if (sh.kind() == RingShape.LADDER) {
-				side = RingPaths.side(v.state.a());
-			}
-			if (last != null && last.at.pos.distanceTo(v.at.pos) < 2.2) {
-				for (int s = -1; s <= 1; s += 2) {
-					Vec3 a = last.at.pos.add(side.scale(s * last.at.r * 0.9)), b = v.at.pos.add(side.scale(s * v.at.r * 0.9));
-					RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, a.distanceTo(b), 0.04f, 60 + k * 2 + s, 0.8f);
-				}
-			}
-			last = v;
 		}
 	}
 

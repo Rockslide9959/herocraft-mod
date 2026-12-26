@@ -26,11 +26,15 @@ public class CourtBlockEntity extends BlockEntity {
 
 	/** Changes one place; false where he must not (something with contents, or changed already). */
 	static boolean change(ServerLevel level, BlockPos pos, TempleMaster m, boolean risen) {
+		return change(level, pos, m, risen, 0);
+	}
+
+	static boolean change(ServerLevel level, BlockPos pos, TempleMaster m, boolean risen, int look) {
 		BlockState was = level.getBlockState(pos);
 		if (was.hasBlockEntity() || risen != was.isAir() || !level.isLoaded(pos)) {
 			return false;
 		}
-		level.setBlock(pos, CourtBlock.BLOCK.defaultBlockState().setValue(CourtBlock.RISEN, risen), QUIET);
+		level.setBlock(pos, CourtBlock.BLOCK.defaultBlockState().setValue(CourtBlock.RISEN, risen).setValue(CourtBlock.LOOK, look), QUIET);
 		if (level.getBlockEntity(pos) instanceof CourtBlockEntity e) {
 			e.was = was;
 			e.master = m.getUUID();

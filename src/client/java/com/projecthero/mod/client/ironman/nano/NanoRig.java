@@ -163,7 +163,7 @@ final class NanoRig {
 	static double lineTime(double s) { return FRAME0 + FRAME * Math.pow(s / S_MAX, .85); }
 
 	// ================================================================ the scales
-	static final class Cell { int id, part, f, iu, iv, step, parent = -1, plate = -1; double u, v, d = 1e9, s, n, along, tUnder; int dir; }
+	static final class Cell { int id, part, f, iu, iv, step, parent = -1, plate = -1; double u, v, d = 1e9, s, n, along, tUnder, tBreak, tBack; int dir; }
 	static final List<Cell> CELLS = new ArrayList<>();
 	static final int[][][][] AT = new int[6][6][][];
 	static double D_MAX;
@@ -238,18 +238,32 @@ final class NanoRig {
 
 	// ================================================================ suit-down
 	/** When a scale of the plates breaks loose: the face first, then from the ends of the body towards the chest. */
-	static double breakTime(Cell c) {
+	static double breakTime(Cell c) { return c.tBreak; }
+	private static double breaks(Cell c) {
 		double far = 1 - Math.min(1, c.s / S_MAX), t = D_BREAK + D_BREAK_SPAN * far + .10 * c.n;
 		if (c.part == HEAD) { double front = c.f == F ? Math.hypot(c.u - 4, c.v - 4) / 5.7 * .16 : .2 + (c.f == R ? (8 - c.u) / 8 * .14 : c.f == L ? c.u / 8 * .14 : c.f == B ? .2 : .1); t = D_BREAK - .12 + front + .06 * c.n; }
 		return t;
 	}
 	/** Distance the scale has run along scales and lines towards the unit. */
 	static double run(Cell c, double t) { double tb = breakTime(c) + .10, total = c.s + c.d + .5, k = cl((t - tb) / (.42 + .62 * c.s / S_MAX)); return total * (.35 * k + .65 * k * k); }
-	static double retreat(Cell c) { return breakTime(c) + .34 + .30 * (1 - c.d / D_MAX); }
+	static double retreat(Cell c) { return c.tBack; }
+	private static double back(Cell c) { return c.tBreak + .34 + .30 * (1 - c.d / D_MAX); }
 	/** How far out (s) the lines still reach. */
 	static double lineReach(double t) { double k = cl((t - D_LINES) / D_LINES_LEN); return S_MAX * (1 - Math.pow(k, 1.25)); }
 
-	static { buildFrame(); buildCells(); buildPlates(); }
+	/** Row k: each step's ancestor 2^k steps nearer the unit, or -1. */
+	private static int[][] JUMPS;
+	private static void buildJumps() {
+		int n = STEPS.size(); JUMPS = new int[12][n]; for (int i = 0; i < n; i++) JUMPS[0][i] = STEPS.get(i).next;
+		for (int k = 1; k < JUMPS.length; k++) for (int i = 0; i < n; i++) { int j = JUMPS[k - 1][i]; JUMPS[k][i] = j < 0 ? -1 : JUMPS[k - 1][j]; }
+	}
+	/** Down the strand from a step that lies further out than {@code goal}: the last one that still does and has another after it. */
+	static int before(int step, double goal) {
+		for (int k = JUMPS.length - 1; k >= 0; k--) for (int j = JUMPS[k][step]; j >= 0 && STEPS.get(j).s > goal && STEPS.get(j).next >= 0; j = JUMPS[k][step]) step = j;
+		return step;
+	}
+
+	static { buildFrame(); buildJumps(); buildCells(); buildPlates(); for (Cell c : CELLS) { c.tBreak = breaks(c); c.tBack = back(c); } }
 
 	/** Builds the tables (a few hundred milliseconds): called off the render thread when the game starts. */
 	static void load() {

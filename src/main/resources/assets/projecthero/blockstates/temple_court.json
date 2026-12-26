@@ -3,8 +3,25 @@
     "risen=false": {
       "model": "projecthero:block/temple_court"
     },
-    "risen=true": {
+    "risen=true,look=0": {
       "model": "minecraft:block/polished_andesite"
+    },
+    "risen=true,look=1": [
+      {
+        "model": "minecraft:block/stone_bricks",
+        "weight": 6
+      },
+      {
+        "model": "minecraft:block/mossy_stone_bricks",
+        "weight": 2
+      },
+      {
+        "model": "minecraft:block/cracked_stone_bricks",
+        "weight": 2
+      }
+    ],
+    "risen=true,look=2": {
+      "model": "minecraft:block/red_nether_bricks"
     }
   }
 }

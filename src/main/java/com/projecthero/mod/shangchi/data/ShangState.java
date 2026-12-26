@@ -9,15 +9,20 @@ import net.minecraft.nbt.CompoundTag;
 
 /** v0.18.11 Shang-Chi: the power for one player (synced to everyone). Only {@code ShangChi} changes it. Times are game times (0 = none). */
 public final class ShangState {
-	public static final int IRON_FIST = 0, WIND = 1;
-
 	public boolean hasPower;
 	/** The Ten Rings are his (the temple master's prize). Without them: the martial artist's kit. */
 	public boolean rings;
 	/** The rings hold still: he is in the temple master's court. */
 	public boolean sealed;
-	/** V: {@link #IRON_FIST} or {@link #WIND}. */
-	public int style;
+	/** H: the rings are on (else they are away, and he fights with his hands). */
+	public boolean on = true;
+	/** The heap his rings lie in ("" = nowhere): the dimension, and the spot. */
+	public String pileIn = "";
+	public double pileX, pileY, pileZ;
+	/** What V makes (chosen on the Ring Wheel). */
+	public String chosen = "stilts";
+	/** Which cutscenes of the Temple Master's fight they have seen (a bit each): those can be skipped. */
+	public int scenes;
 	/** The body clip playing ({@code ShangAnim}) and since when. */
 	public int anim;
 	public long animAt;
@@ -46,7 +51,15 @@ public final class ShangState {
 		t.putBoolean("has_power", hasPower);
 		t.putBoolean("rings", rings);
 		t.putBoolean("sealed", sealed);
-		t.putInt("style", style);
+		t.putBoolean("on", on);
+		if (!pileIn.isEmpty()) {
+			t.putString("pile_in", pileIn);
+			t.putDouble("pile_x", pileX);
+			t.putDouble("pile_y", pileY);
+			t.putDouble("pile_z", pileZ);
+		}
+		t.putString("chosen", chosen);
+		t.putInt("scenes", scenes);
 		t.putInt("anim", anim);
 		t.putLong("anim_at", animAt);
 		t.putInt("combo_step", comboStep);
@@ -67,7 +80,15 @@ public final class ShangState {
 		s.hasPower = t.getBoolean("has_power");
 		s.rings = t.contains("rings") ? t.getBoolean("rings") : s.hasPower; // (from before the rings had to be won: he keeps them)
 		s.sealed = t.getBoolean("sealed");
-		s.style = t.getInt("style");
+		s.on = !t.contains("on") || t.getBoolean("on");
+		s.pileIn = t.getString("pile_in");
+		s.pileX = t.getDouble("pile_x");
+		s.pileY = t.getDouble("pile_y");
+		s.pileZ = t.getDouble("pile_z");
+		if (t.contains("chosen")) {
+			s.chosen = t.getString("chosen");
+		}
+		s.scenes = t.getInt("scenes");
 		s.anim = t.getInt("anim");
 		s.animAt = t.getLong("anim_at");
 		s.comboStep = t.getInt("combo_step");

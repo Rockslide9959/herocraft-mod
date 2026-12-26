@@ -95,6 +95,7 @@ public final class HeroBorders {
 			ProjectHeroMod.id("ancestral_plane"), ProjectHeroMod.id("hulk_mind"), ProjectHeroMod.id("celestial_council"),
 			ProjectHeroMod.id("rock_of_eternity"), ProjectHeroMod.id("trials"), ProjectHeroMod.id("speed_force"),
 			ProjectHeroMod.id("doom_throne"), // v0.18.7: Doctor Doom's Throne World
+			ProjectHeroMod.id("ring_realm"), // v0.18.11: the Temple Master's arenas
 			ProjectHeroMod.id("asta_heart")); // v0.18.7: Asta's Inner Devil arena
 
 	/** Never has a border: space (rockets) and the mod's instance/arena dimensions. */

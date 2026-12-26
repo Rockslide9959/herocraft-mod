@@ -29,11 +29,14 @@ public final class ShangMod {
 		HeroToughness.registerTier("shang_chi", ShangChi::damageTaken);
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ShangMoves::allowDamage);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE, com.projecthero.mod.shangchi.network.ShangFlashPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.MasterScenePayload.TYPE, com.projecthero.mod.shangchi.network.MasterScenePayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(com.projecthero.mod.shangchi.network.MasterSkipPayload.TYPE, com.projecthero.mod.shangchi.network.MasterSkipPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ShangActionPayload.TYPE, (payload, context) -> context.server().execute(() -> {
 			ServerPlayer p = context.player();
 			if (payload.action() >= ShangActionPayload.COLOUR) { // (only looks: it works whatever holds his powers back)
 				RingColour.pick(p, payload.action() & 0xFFFFFF);
+				com.projecthero.mod.shangchi.rings.RingHeaps.put(p);
 				return;
 			}
 			if (!ShangAbilityManager.hasContext(p) || !p.isAlive() || p.isSpectator()) {
@@ -41,10 +44,20 @@ public final class ShangMod {
 			}
 			if (payload.action() == ShangActionPayload.WHEEL_OPENED) {
 				ShangMoves.wheelOpened(p);
-			} else if (ShangChi.ringed(p) && !PowerSuppression.refuse(p) && !com.projecthero.mod.hero.AbilityRouter.keysLocked(p)) {
-				RingConstructs.pick(p, payload.action());
+			} else if (payload.action() < RingConstructs.COUNT) {
+				RingConstructs.choose(p, payload.action());
+			} else if (!PowerSuppression.refuse(p) && !com.projecthero.mod.hero.AbilityRouter.keysLocked(p)) {
+				switch (payload.action()) {
+					case ShangActionPayload.TOGGLE -> ShangChi.toggle(p);
+					case ShangActionPayload.DROP -> ShangChi.drop(p);
+					case ShangActionPayload.FETCH -> ShangMoves.fetch(p);
+					default -> {
+					}
+				}
 			}
 		}));
+		ServerPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.MasterSkipPayload.TYPE,
+				(q, c) -> c.server().execute(() -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(c.player(), q)));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer p && ShangChi.hasPower(p)) {
 				ShangMoves.fought(p);
@@ -69,6 +82,7 @@ public final class ShangMod {
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ShangChi.clearTransient(handler.getPlayer());
+			com.projecthero.mod.shangchi.rings.RingHeaps.remove(handler.getPlayer());
 			ShangChi.forget(handler.getPlayer().getUUID());
 		});
 	}

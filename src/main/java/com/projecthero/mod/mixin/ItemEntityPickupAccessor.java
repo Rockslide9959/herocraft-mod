@@ -13,4 +13,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ItemEntityPickupAccessor {
 	@Accessor("pickupDelay")
 	int projecthero$getPickupDelay();
+
+	/** v0.18.11: whom the item is kept for (null = anyone). */
+	@Accessor("target")
+	java.util.UUID projecthero$getTarget();
 }

@@ -63,6 +63,7 @@ public class FlightSpeedsGameTests implements FabricGameTest {
 		is(h, 20, 110, 150, FlightSpeeds.SILVER_SURFER);
 		is(h, 20, 65, 100, FlightSpeeds.KRYPTONIAN, FlightSpeeds.SENTRY, FlightSpeeds.NOVA, FlightSpeeds.SHAZAM, FlightSpeeds.JETRAY);
 		is(h, 18, 55, 80, FlightSpeeds.THOR, FlightSpeeds.GREEN_LANTERN, FlightSpeeds.ADAM_WARLOCK, FlightSpeeds.FLIGHT_POWER);
+		is(h, 20, 55, 75, FlightSpeeds.VILTRUMITE);
 		is(h, 17, 45, 65, FlightSpeeds.VISION, FlightSpeeds.STARFIRE, FlightSpeeds.DOCTOR_FATE, FlightSpeeds.MAX_STEEL, FlightSpeeds.BLUE_BEETLE);
 		is(h, 16, 36, 50, FlightSpeeds.FALCON, FlightSpeeds.CYBORG, FlightSpeeds.RAVEN, FlightSpeeds.HAWK_MOTH, FlightSpeeds.HEATBLAST, FlightSpeeds.STINKFLY,
 				FlightSpeeds.BIG_CHILL, FlightSpeeds.GHOSTFREAK, FlightSpeeds.BEAST_BOY_WINGS, FlightSpeeds.WORTHY);

@@ -1,0 +1,128 @@
+// TEMP-HARNESS: see NanoPerf. Cuts the clip short in every way a game does; after each one it says what is left of it.
+package com.projecthero.mod.client;
+
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.nano.NanoClip;
+import com.projecthero.mod.ironman.nano.NanoUnit;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Map;
+import java.util.function.Consumer;
+
+final class NanoBugs {
+	private NanoBugs() {
+	}
+
+	/** One suit-up ({@code up}) or suit-down, {@code cut} at some tick of it, and a look at what is left 3 s later. */
+	private static void one(Minecraft mc, String name, boolean up, int at, Runnable cut) {
+		int t = NanoPerf.now();
+		NanoPerf.at(t, () -> NanoPerf.server(p -> {
+			NanoPerf.folded(p);
+			if (!up) {
+				NanoUnit.unfold(p);
+				NanoClip c = NanoClip.of(p);
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.idle(false));
+			}
+		}));
+		NanoPerf.at(t + 12, () -> NanoPerf.server(up ? NanoUnit::unfold : NanoUnit::fold));
+		NanoPerf.at(t + 12 + at, cut);
+		NanoPerf.at(t + 12 + at + 1, () -> state(mc, name + " just after"));
+		NanoPerf.at(t + 12 + at + 60, () -> {
+			state(mc, name + " 3 s later");
+			mc.setScreen(null);
+		});
+		NanoPerf.advance(12 + at + 70);
+	}
+
+	private static Runnable srv(Consumer<ServerPlayer> what) {
+		return () -> NanoPerf.server(what);
+	}
+
+	static void state(Minecraft mc, String when) {
+		String kept = "?";
+		try {
+			var f = Class.forName("com.projecthero.mod.client.ironman.nano.NanoView").getDeclaredField("BODIES");
+			f.setAccessible(true);
+			int pictures = 0;
+			var g = java.util.Arrays.stream(net.minecraft.client.renderer.texture.TextureManager.class.getDeclaredFields()).filter(x -> x.getType() == Map.class).findFirst().orElseThrow(); // its name differs in the finished jar
+			g.setAccessible(true);
+			for (Object id : ((Map<?, ?>) g.get(mc.getTextureManager())).keySet()) {
+				if (id.toString().startsWith("projecthero:nano/")) {
+					pictures++;
+				}
+			}
+			kept = ((Map<?, ?>) f.get(null)).size() + " bodies, " + pictures + " pictures";
+		} catch (ReflectiveOperationException e) {
+			kept = e.toString();
+		}
+		if (mc.player == null) {
+			System.out.println("[PERF] BUGS " + when + ": no player, kept: " + kept);
+			return;
+		}
+		NanoClip c = NanoClip.of(mc.player);
+		System.out.println("[PERF] BUGS " + when + ": clip " + c.kind() + " done " + c.done() + " unit " + c.unit() + ", wears "
+				+ IronManArmor.wornSuitId(mc.player) + " / " + mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() + ", in " + mc.level.dimension().location() + ", kept: " + kept);
+	}
+
+	static void plan(Minecraft mc) {
+		NanoPerf.at(NanoPerf.now(), () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		one(mc, "up, nothing", true, 92, () -> { });
+		one(mc, "down, nothing", false, 56, () -> { });
+		one(mc, "up, turned back at once", true, 8, srv(NanoUnit::fold));
+		one(mc, "up, inventory open", true, 40, () -> mc.setScreen(new InventoryScreen(mc.player)));
+		one(mc, "down, inventory open", false, 14, () -> mc.setScreen(new InventoryScreen(mc.player)));
+		one(mc, "up, first person", true, 30, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		one(mc, "down, first person", false, 20, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		one(mc, "up, other chestplate", true, 45, srv(p -> p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor("mark_vii", ArmorItem.Type.CHESTPLATE)))));
+		one(mc, "down, helmet gone", false, 20, srv(p -> p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY)));
+		one(mc, "up, spectator and back", true, 45, srv(p -> {
+			p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+			p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		}));
+		one(mc, "up, hurt", true, 30, srv(p -> p.hurt(p.damageSources().generic(), 1f)));
+		one(mc, "up, invisible", true, 45, srv(p -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 30))));
+		one(mc, "up, nether", true, 45, srv(p -> go(p, Level.NETHER)));
+		one(mc, "down, back to the overworld", false, 20, srv(p -> go(p, Level.OVERWORLD)));
+		one(mc, "up, resource packs reloaded", true, 30, mc::reloadResourcePacks);
+		NanoPerf.advance(200);
+		one(mc, "down, resource packs reloaded", false, 14, mc::reloadResourcePacks);
+		NanoPerf.advance(200);
+		for (boolean up : new boolean[] { true, false }) {
+			one(mc, "dies, up " + up, up, 24, srv(p -> p.kill()));
+			NanoPerf.at(NanoPerf.now(), () -> mc.player.respawn());
+			NanoPerf.advance(40);
+			NanoPerf.at(NanoPerf.now(), () -> state(mc, "respawned"));
+		}
+		for (int i = 0; i < 6; i++) { // again and again: nothing may pile up
+			int k = i;
+			NanoPerf.at(NanoPerf.now(), () -> System.gc());
+			one(mc, "again " + i, k % 2 == 0, k % 2 == 0 ? 92 : 56, () -> { });
+		}
+		// last: log out in the middle of it
+		int t = NanoPerf.now();
+		NanoPerf.at(t, () -> NanoPerf.server(NanoPerf::folded));
+		NanoPerf.at(t + 12, () -> NanoPerf.server(NanoUnit::unfold));
+		NanoPerf.at(t + 50, () -> {
+			System.out.println("[PERF] BUGS leaving the world half-way");
+			mc.level.disconnect();
+			mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen());
+			NanoPerf.left = 100;
+		});
+		NanoPerf.advance(60);
+	}
+
+	private static void go(ServerPlayer p, net.minecraft.resources.ResourceKey<Level> to) {
+		p.changeDimension(new DimensionTransition(p.server.getLevel(to), new Vec3(8.5, to == Level.NETHER ? 100 : -59, 8.5), Vec3.ZERO, 0f, 0f, DimensionTransition.DO_NOTHING));
+	}
+}

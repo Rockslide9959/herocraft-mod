@@ -77,7 +77,7 @@ public final class MasterTrial {
 
 	/** The packet filter ({@code SquadKnockdownPayloadMixin}): this mod's keys do nothing in the fight, suits and gadgets included; only Shang-Chi's get through. */
 	public static boolean blocksPayload(ServerPlayer p, ResourceLocation id) {
-		return p != null && id != null && ProjectHeroMod.MOD_ID.equals(id.getNamespace()) && in(p) && !id.getPath().startsWith("squad_")
+		return p != null && id != null && ProjectHeroMod.MOD_ID.equals(id.getNamespace()) && in(p) && !id.getPath().startsWith("squad_") && !id.getPath().equals("temple_master_skip")
 				&& !(ShangChi.hasPower(p) && (id.getPath().equals("ability_input") || id.equals(ShangActionPayload.TYPE.id())));
 	}
 
@@ -98,7 +98,9 @@ public final class MasterTrial {
 			m.fall(p);
 			return false;
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && in(p))); // thrown about, not dropped
+		// thrown about, not dropped; and safe while the arena changes
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && IN.get(p.getUUID()) instanceof Trial t
+				&& (source.is(DamageTypeTags.IS_FALL) || t.scene() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			Trial m = IN.get(handler.getPlayer().getUUID());
 			if (m != null) {
@@ -107,13 +109,14 @@ public final class MasterTrial {
 		});
 		// he ticks no more (his chunk is unloaded, or they were taken far away): nobody stays without their powers
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+			MasterArena.tick(server);
 			if (IN.isEmpty() || server.getTickCount() % 20 != 0) {
 				return;
 			}
 			for (var e : java.util.List.copyOf(IN.entrySet())) {
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 				Trial m = e.getValue();
-				if (p == null || m.over() || p.level() != m.level() || p.distanceToSqr(m.position()) > 64 * 64) {
+				if (p == null || m.over() || p.level() != m.trialLevel() || p.distanceToSqr(m.trialPosition()) > 64 * 64) {
 					m.leave(e.getKey(), p, null);
 					remove(e.getKey(), p);
 				}

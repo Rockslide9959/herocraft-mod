@@ -28,6 +28,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 	private static final boolean[] slotWasDown = new boolean[6];
 
 	private static boolean wasFlying = false;
+	private static boolean wasViltrumiteFlying = false;
 	private static boolean wasKryptonianFlying = false; // v0.17.7 the Kryptonian flight wind loop
 	private static boolean jumpWasDown = false;
 	private static int ticksSinceJumpPress = Integer.MAX_VALUE;
@@ -210,6 +211,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
 		com.projecthero.mod.client.asta.AstaClient.initialize(); // v0.18.7: Asta -- HUD, H wheel, tower mobs, the Devil, Devil Union, horns/wings/grimoire
 		com.projecthero.mod.client.shangchi.ShangClient.initialize(); // v0.18.11: Shang-Chi -- the rings, the jacket, HUD, Ring Wheel, movement
+		com.projecthero.mod.client.viltrumitepower.VpClient.initialize(); // v0.18.11: the Viltrumite power
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air
 		com.projecthero.mod.client.luffy.LuffyClient.initialize(); // v0.18.7: Luffy -- HUD, the Gear wheel, the rubber limbs, the Gear tint
 		net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.crime.WatchPosts.WATCH_POST,
@@ -681,6 +683,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			client.getSoundManager().play(new ThorFlightSoundInstance(client.player, com.projecthero.mod.kryptonian.Kryptonian::isFlying, 0.3f, 1.6f));
 		}
 		wasKryptonianFlying = kryptonianFlyingNow;
+		boolean viltrumiteFlyingNow = com.projecthero.mod.viltrumitepower.ViltrumitePower.isFlying(client.player); // v0.18.11
+		if (viltrumiteFlyingNow && !wasViltrumiteFlying) {
+			client.getSoundManager().play(new ThorFlightSoundInstance(client.player, com.projecthero.mod.viltrumitepower.ViltrumitePower::isFlying, 0.3f, 1.6f));
+		}
+		wasViltrumiteFlying = viltrumiteFlyingNow;
 
 		if (client.screen != null) {
 			// A menu opened while a slot key was held -- release any that are "down" so a channelled
@@ -1071,6 +1078,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				|| com.projecthero.mod.client.ghostrider.GhostRiderClient.ownsH(p)
 				|| com.projecthero.mod.client.cyborg.CyborgClient.ownsH(p)
 				|| com.projecthero.mod.client.arthur.ArthurClient.ownsH(p) // v0.18.5
+				|| com.projecthero.mod.client.shangchi.ShangWheelClient.ownsH(p) // v0.18.11: the Ten Rings
 				|| com.projecthero.mod.client.luffy.LuffyClient.ownsH(p) // v0.18.7
 				|| com.projecthero.mod.client.asta.AstaClient.ownsH(p) // v0.18.7
 				|| com.projecthero.mod.client.saiyan.SaiyanClient.ownsH(p)
@@ -1234,6 +1242,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.arthur.ArthurClient.ownsH(client.player)) {
 				// v0.18.5: H as Arthur Pendragon -- into the form / out of it (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.arthur.ArthurClient.pressH();
+			} else if (client.player != null && com.projecthero.mod.client.shangchi.ShangWheelClient.ownsH(client.player)) {
+				// v0.18.11 (user): H as Shang-Chi -- the Ten Rings on / off, Shift + hold: into a heap where he looks (Shift+H tapped still
+				// opens the power wheel).
+				com.projecthero.mod.client.shangchi.ShangWheelClient.pressH();
 			} else if (client.player != null && com.projecthero.mod.client.luffy.LuffyClient.ownsH(client.player)) {
 				// v0.18.7: H as Luffy -- tap: the next Gear, hold: the Gear wheel, Shift: back to Base (in Base, the power wheel).
 				com.projecthero.mod.client.luffy.LuffyClient.pressH();
@@ -1831,6 +1843,13 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		if (com.projecthero.mod.client.sentry.SentryClient.wantsFlightToggle(player)) {
 			ticksSinceJumpPress = Integer.MAX_VALUE;
 			com.projecthero.mod.client.sentry.SentryClient.toggleFlight();
+			return;
+		}
+
+		// v0.18.11: the Viltrumite power, the same (the server checks)
+		if (!player.onGround() && com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(player)) {
+			ticksSinceJumpPress = Integer.MAX_VALUE;
+			ClientPlayNetworking.send(com.projecthero.mod.viltrumitepower.network.VpFlightPayload.INSTANCE);
 			return;
 		}
 

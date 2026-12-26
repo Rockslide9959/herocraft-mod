@@ -24,6 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -56,6 +57,7 @@ public final class ShangChi {
 		RingConstructs.clearSessionState();
 		com.projecthero.mod.shangchi.temple.MasterTrial.clearSessionState();
 		com.projecthero.mod.shangchi.temple.TempleMaster.clearSessionState();
+		com.projecthero.mod.shangchi.temple.MasterArena.clearSessionState();
 	}
 
 	static void forget(UUID id) {
@@ -81,6 +83,15 @@ public final class ShangChi {
 		p.setAttached(ShangAttachments.STATE, n);
 	}
 
+	public static void sawScene(ServerPlayer p, int scene) {
+		edit(p, s -> s.scenes |= 1 << scene);
+	}
+
+	/** The colour the rings take when he gets them. */
+	public static void firstColour(ServerPlayer p, int rgb) {
+		edit(p, s -> s.ringColour = rgb);
+	}
+
 	public static boolean hasPower(Player p) {
 		ShangState s = peek(p);
 		return s != null && s.hasPower;
@@ -92,9 +103,9 @@ public final class ShangChi {
 		return s != null && s.hasPower && s.rings;
 	}
 
-	/** He can use them now: his, and not held still by the temple master. Else his keys are the martial artist's. Client-safe. */
+	/** He can use them now: his, on (H), and not held still by the temple master. Else his keys are the martial artist's. Client-safe. */
 	public static boolean ringed(Player p) {
-		return hasRings(p) && !peek(p).sealed;
+		return hasRings(p) && !peek(p).sealed && peek(p).on;
 	}
 
 	/** The temple master's court: his rings hold still in there ({@code false}: they answer him again). */
@@ -103,12 +114,6 @@ public final class ShangChi {
 			clearTransient(p);
 			edit(p, s -> s.sealed = sealed);
 		}
-	}
-
-	/** V: the Wind style (else the Iron Fist). Client-safe. */
-	public static boolean wind(Player p) {
-		ShangState s = peek(p);
-		return s != null && s.style == ShangState.WIND;
 	}
 
 	static long now(Player p) {
@@ -148,13 +153,18 @@ public final class ShangChi {
 		edit(p, s -> {
 			s.anim = id;
 			s.animAt = now(p);
-			s.foughtAt = now(p);
+			if (!ShangAnim.calm(id)) {
+				s.foughtAt = now(p);
+			}
 		});
 	}
 
 	static void stopAnim(ServerPlayer p, int id) {
 		if (state(p).anim == id) {
-			edit(p, s -> s.anim = ShangAnim.NONE);
+			edit(p, s -> {
+				s.anim = ShangAnim.NONE;
+				s.foughtAt = now(p);
+			});
 		}
 	}
 
@@ -187,9 +197,26 @@ public final class ShangChi {
 		return HeroTargets.canHarm(p, e) && !isBoss(e) && AbilityHelpers.isValidGrabTarget(e, p);
 	}
 
-	/** The share of a hit he takes: the Super Soldier's, and a little less in his whole outfit. The rings change nothing here. */
+	/**
+	 * The share of a hit he takes, moves aside (user: "remove all damage resistances besides given him level 1 resistance and upon getting the
+	 * rings he gets 30% damage shrug instead of resistance level 1"): all of it before the rings are his ({@link #resistance} is what he has
+	 * then), {@link ShangTable#RINGS_TAKEN} from then on, wherever the rings are. His outfits change nothing here.
+	 */
 	public static float damageTaken(Player p) {
-		return !hasPower(p) ? 1f : ShangTable.DAMAGE_TAKEN * (com.projecthero.mod.shangchi.item.ShangOutfitItem.fullSet(p) ? 1f - ShangTable.OUTFIT_CUT : 1f);
+		return hasRings(p) ? ShangTable.RINGS_TAKEN : 1f;
+	}
+
+	/** Resistance I until the rings are his, then never ours again: one or the other, never both. Every tick, and the moment that changes. */
+	private static void resistance(ServerPlayer p) {
+		if (hasPower(p) && !hasRings(p)) {
+			SuperSoldier.passiveResistance(p);
+			return;
+		}
+		MobEffectInstance cur = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
+		if (cur != null && cur.isAmbient() && !cur.isVisible() && cur.showIcon() && cur.getAmplifier() == SuperSoldierConfig.PASSIVE_RESISTANCE_AMPLIFIER
+				&& !cur.isInfiniteDuration() && cur.getDuration() <= SuperSoldierConfig.PASSIVE_RESISTANCE_TICKS) { // (a beacon's shows its swirl, a potion's isn't ambient)
+			p.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+		}
 	}
 
 	/** A punch's share: all ten rings on his arms hit in full, bare arms {@link ShangTable#EMPTY_ARMS}. Public for the tests. */
@@ -216,13 +243,13 @@ public final class ShangChi {
 		}
 	}
 
-	/** One of his blows or rings lands ({@code amount} before the style). */
+	/** One of his blows or rings lands ({@code amount} in full). */
 	public static boolean hit(ServerPlayer p, LivingEntity e, float amount) {
 		if (e == null || !HeroTargets.canHarm(p, e)) {
 			return false;
 		}
-		float dmg = wind(p) ? amount : amount * ShangTable.FIST_DAMAGE;
-		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), Math.min(60f, dmg))) {
+		float dmg = Math.min(60f, amount) * (ringed(p) ? com.projecthero.mod.shangchi.item.ShangOutfitItem.ringDamage(p) : 1f); // (his four-piece set)
+		if (!AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), dmg)) {
 			return false;
 		}
 		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.6, 0), to = p.getEyePosition().subtract(mid);
@@ -260,10 +287,15 @@ public final class ShangChi {
 			return false;
 		}
 		clearTransient(p);
+		int first = RingColour.of(p) == RingColour.ORANGE ? RingColour.COLOURS[p.getRandom().nextInt(RingColour.COLOURS.length)] : RingColour.of(p); // (one he picked before stays)
 		edit(p, s -> {
+			s.ringColour = first;
 			s.rings = true;
+			s.on = true;
+			s.pileIn = "";
 			s.readyAt.clear();
 		});
+		resistance(p);
 		anim(p, ShangAnim.CALL);
 		sound(p, SoundEvents.BEACON_ACTIVATE, 0.5f, 0.7f);
 		sound(p, SoundEvents.CHAIN_PLACE, 1f, 0.8f);
@@ -284,11 +316,13 @@ public final class ShangChi {
 		ShangState none = new ShangState();
 		none.ringColour = RingColour.of(p);
 		p.setAttached(ShangAttachments.STATE, none);
+		Rings.reset(p);
+		com.projecthero.mod.shangchi.rings.RingHeaps.remove(p);
 		reconcile(p);
 		forget(p.getUUID());
 	}
 
-	/** Death, a new world, leaving: every move ends and all ten rings are on his arms. */
+	/** Death, a new world, leaving: every move ends and all ten rings are back where he keeps them (his arms, away, or their heap). */
 	public static void clearTransient(ServerPlayer p) {
 		ShangMoves.forget(p.getUUID());
 		RingConstructs.forget(p.getUUID());
@@ -307,6 +341,7 @@ public final class ShangChi {
 
 	public static void onPlayerJoin(ServerPlayer p) {
 		if (hasPower(p)) {
+			com.projecthero.mod.shangchi.rings.RingHeaps.put(p);
 			clearTransient(p);
 			reconcile(p);
 		}
@@ -317,7 +352,7 @@ public final class ShangChi {
 		PowerToggles.clearModifier(p, Attributes.ARMOR_TOUGHNESS, OLD_TOUGHNESS_ID);
 		if (hasPower(p)) {
 			PowerToggles.modifier(p, Attributes.MAX_HEALTH, HEALTH_ID, ShangTable.HEALTH, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID, wind(p) ? ShangTable.WIND_SPEED : ShangTable.FIST_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+			PowerToggles.modifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID, SuperSoldierConfig.SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 			PowerToggles.modifier(p, Attributes.JUMP_STRENGTH, JUMP_ID, SuperSoldier.jumpModifier(SuperSoldierConfig.JUMP_BLOCKS), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 			PowerToggles.modifier(p, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID, SuperSoldierConfig.SAFE_FALL_BONUS, AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, SuperSoldierConfig.KNOCKBACK_RESISTANCE, AttributeModifier.Operation.ADD_VALUE);
@@ -331,7 +366,7 @@ public final class ShangChi {
 			PowerToggles.clearModifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
 			PowerToggles.clearModifier(p, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID);
 			com.projecthero.mod.combat.MeleeBonus.clear(p, FIST_ID);
-			SuperSoldier.clearPassiveResistance(p);
+			resistance(p);
 			SuperSoldier.clearPassive(p, MobEffects.REGENERATION, SuperSoldierConfig.PASSIVE_REGEN_AMPLIFIER);
 			SuperSoldier.clearPassive(p, MobEffects.MOVEMENT_SPEED, SuperSoldierConfig.PASSIVE_SPEED_AMPLIFIER);
 		}
@@ -340,17 +375,82 @@ public final class ShangChi {
 		}
 	}
 
-	/** V tapped: the other style. */
-	static void switchStyle(ServerPlayer p) {
-		edit(p, s -> {
-			s.style = s.style == ShangState.WIND ? ShangState.IRON_FIST : ShangState.WIND;
-			s.comboStep = 0;
+	// ---------------------------------------------------------------- H
+
+	/** H: the rings off, on again, or back from their heap. False when he can't now. */
+	public static boolean toggle(ServerPlayer p) {
+		if (!hasRings(p) || state(p).sealed || !p.isAlive() || p.isSpectator()) {
+			return false;
+		}
+		ShangState s = state(p);
+		ShangMoves.breakOff(p);
+		if (s.on) {
+			RingConstructs.forget(p.getUUID());
+			Rings.away(p);
+			edit(p, n -> n.on = false);
+			anim(p, ShangAnim.RINGS_OFF);
+			sound(p, SoundEvents.CHAIN_BREAK, 0.8f, 1.3f);
+			sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.8f, 0.8f);
+			return true;
+		}
+		if (s.pileIn.isEmpty()) {
+			Rings.on(p);
+			anim(p, ShangAnim.RINGS_ON);
+			sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.8f, 1.2f);
+		} else {
+			Vec3 at = new Vec3(s.pileX, s.pileY, s.pileZ);
+			if (s.pileIn.equals(p.level().dimension().location().toString())) {
+				Rings.pickUp(p, at);
+				sound(p.serverLevel(), at, SoundEvents.CHAIN_BREAK, 1f, 1.1f);
+			} else {
+				Rings.callFrom(p, at, 1);
+			}
+			com.projecthero.mod.shangchi.rings.RingHeaps.remove(p);
+			anim(p, ShangAnim.CALL);
+			sound(p, SoundEvents.TRIDENT_RETURN, 0.8f, 0.8f);
+		}
+		edit(p, n -> {
+			n.on = true;
+			n.pileIn = "";
 		});
-		anim(p, ShangAnim.CALL);
-		reconcile(p);
-		sound(p, SoundEvents.CHAIN_PLACE, 0.7f, wind(p) ? 1.7f : 0.9f);
-		p.displayClientMessage(Component.translatable("message.projecthero.shang_chi.style." + (wind(p) ? "wind" : "fist"))
-				.withStyle(wind(p) ? ChatFormatting.AQUA : ChatFormatting.GOLD), true);
+		return true;
+	}
+
+	/** Shift + H held: all ten fly to where he looks and fall in a heap; they lie there till he calls them. */
+	public static boolean drop(ServerPlayer p) {
+		if (!ringed(p) || !p.isAlive() || p.isSpectator()) {
+			return false;
+		}
+		if (Rings.onArms(p) < com.projecthero.mod.shangchi.rings.RingsState.COUNT) {
+			ShangMoves.breakOff(p);
+			Rings.recall(p, 0);
+			say(p, "no_rings", 10);
+			return false;
+		}
+		Vec3 eye = p.getEyePosition(), to = Rings.stop(p, eye, eye.add(p.getLookAngle().scale(24)));
+		Vec3 spot = RingConstructs.groundUnder(p, to.add(0, 0.1, 0), 40);
+		if (spot == null) {
+			say(p, "no_ground");
+			return false;
+		}
+		ShangMoves.breakOff(p);
+		int fly = Rings.drop(p, spot);
+		edit(p, n -> {
+			n.on = false;
+			n.pileIn = p.level().dimension().location().toString();
+			n.pileX = spot.x;
+			n.pileY = spot.y;
+			n.pileZ = spot.z;
+		});
+		com.projecthero.mod.shangchi.rings.RingHeaps.put(p);
+		anim(p, ShangAnim.THROW);
+		sound(p, SoundEvents.CHAIN_BREAK, 1f, 1.1f);
+		ServerLevel level = p.serverLevel();
+		for (int k = 0; k < 10; k++) {
+			float pitch = 1.1f + p.getRandom().nextFloat() * 0.7f;
+			ShangMoves.later(p, fly - 10 + k, () -> sound(level, spot, SoundEvents.CHAIN_FALL, 0.8f, pitch));
+		}
+		return true;
 	}
 
 	/** Every server tick for every player ({@code AbilityRouter.serverTick}). */
@@ -359,13 +459,13 @@ public final class ShangChi {
 			return;
 		}
 		if (!p.isAlive() || p.isSpectator()) {
-			if (Rings.onArms(p) < 10) {
+			if (!Rings.still(p)) {
 				clearTransient(p);
 			}
 			return;
 		}
-		// the Super Soldier's passives, to the letter
-		SuperSoldier.passiveResistance(p);
+		resistance(p);
+		// the rest of the Super Soldier's passives, to the letter
 		SuperSoldier.passiveEffect(p, MobEffects.REGENERATION, SuperSoldierConfig.PASSIVE_REGEN_AMPLIFIER);
 		SuperSoldier.passiveEffect(p, MobEffects.MOVEMENT_SPEED, SuperSoldierConfig.PASSIVE_SPEED_AMPLIFIER);
 		ShangMoves.tick(p);
