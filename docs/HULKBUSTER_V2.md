@@ -61,7 +61,7 @@ a new arm coming in beside it, or the visor blinking for the helmet. A spare is 
 10 seconds (200 ticks), 2.5 times as fast from the moment something attacks the wearer. The suit-down is the same film backwards, 1.5 times
 as fast. All four pieces are worn from the first tick and stay worn until the last one of the suit-down, so a log-out, a death or a portal
 half-way always leaves the armour in one place. It needs 1.2 x 3.65 blocks; where that isn't there, H says so. On a ledge or stairs it is
-built hovering. Sneak + hold H takes it off; hold H 0.5 s is Sentry Mode.
+built hovering. Hold H 0.5 s is Sentry Mode; the suit-down film plays for its Uplink.
 
 ## Moves
 

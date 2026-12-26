@@ -161,6 +161,17 @@ public final class SentrySend {
 		if (!TonyStark.hasPower(owner)) {
 			return false;
 		}
+		if (IronManArmor.wearingAnyIronMan(owner)) { // v0.18.11 (user): it only ever leaves you for somebody
+			String worn = IronManArmor.wornSuitId(owner);
+			if (worn != null && !kind(worn)) {
+				SentryLend.say(owner, ChatFormatting.RED, "wrong_suit", EraThreeCall.name(worn));
+				return false;
+			}
+			if (to == null) {
+				SentryLend.say(owner, ChatFormatting.RED, "aim", (int) RANGE);
+				return false;
+			}
+		}
 		if (to == null || !mine(owner, to) || to.distanceToSqr(owner) > RANGE * RANGE) {
 			SentryLend.say(owner, ChatFormatting.RED, "nobody", (int) RANGE);
 			return false;

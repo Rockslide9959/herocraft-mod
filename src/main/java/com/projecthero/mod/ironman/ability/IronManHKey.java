@@ -9,10 +9,8 @@ import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.ironman.HulkbusterParts;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManFaceplate;
-import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.EraOneEject;
-import com.projecthero.mod.ironman.ability.era1.EraOneGantry;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
@@ -40,10 +38,10 @@ import net.minecraft.server.level.ServerPlayer;
  *
  * <table>
  *   <tr><th>Situation</th><th>tap H</th><th>hold H</th><th>Sneak + hold H</th></tr>
- *   <tr><td>Mk VII-IX, Era III, Hulkbuster V2</td><td>helmet open / closed</td><td>0.5 s: step out, Sentry Mode</td><td>0.5 s: suit into the inventory</td></tr>
- *   <tr><td>Hulkbuster I</td><td>helmet</td><td>0.9 s: climb out</td><td>suit into the inventory</td></tr>
- *   <tr><td>Mk VI</td><td>helmet</td><td>0.5 s: Suitcase / Sentry Mode choice</td><td>suit into the inventory</td></tr>
- *   <tr><td>Mk XII</td><td>helmet</td><td>0.5 s: Sentry Mode / Cloak / Nanotech choice</td><td>suit into the inventory</td></tr>
+ *   <tr><td>Mk VII-IX, Era III, Hulkbuster V2</td><td>helmet open / closed</td><td>0.5 s: step out, Sentry Mode</td><td>(sending, below)</td></tr>
+ *   <tr><td>Hulkbuster I</td><td>helmet</td><td>0.9 s: climb out</td><td>(it can't be sent)</td></tr>
+ *   <tr><td>Mk VI</td><td>helmet</td><td>0.5 s: Suitcase / Sentry Mode choice</td><td>(sending, below)</td></tr>
+ *   <tr><td>Mk XII</td><td>helmet</td><td>0.5 s: Sentry Mode / Cloak / Nanotech choice</td><td>(sending, below)</td></tr>
  *   <tr><td>Mk V</td><td>helmet</td><td>0.5 s: Suitcase / Cloak choice</td><td>the same</td></tr>
  *   <tr><td>Mk III</td><td>helmet</td><td>1.5 s: folds into its case</td><td>the same</td></tr>
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
@@ -53,7 +51,8 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: the list</td><td><b>tap</b>, in a suit or not:
  *       off them, back to Sentry Mode; hold: as above</td></tr>
  *   <tr><td>A squad mate or a pet of yours within 100 blocks</td><td></td><td></td><td>0.8 s: a suit flies to them ({@link SentrySend}). No suit on:
- *       the closest in Sentry Mode, to whoever is nearest the crosshair, else nearest you. In one: that one, only to somebody at the crosshair</td></tr>
+ *       the closest in Sentry Mode, to whoever is nearest the crosshair, else nearest you. In one: that one, only to somebody at the crosshair; nobody there:
+ *       a line says so and it stays on (user: it never goes into the inventory)</td></tr>
  *   <tr><td>No suit on, nothing to call</td><td colspan="3">power selector</td></tr>
  * </table>
  *
@@ -64,7 +63,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Sneak + tap H, a second tap straight after it opens the power selector.
  */
 public final class IronManHKey {
-	/** A release before this is a tap; the step-out, take-off and list holds go off at it. */
+	/** A release before this is a tap; the step-out and list holds go off at it. */
 	public static final int HOLD_TICKS = SentryShiftC.HOLD_TICKS;
 	/** v0.18.11: Shift + H sends a suit once held this long; let go after {@link #SEND_TAP} and before that, it was called off. */
 	public static final int SEND_TICKS = 16;
@@ -85,8 +84,6 @@ public final class IronManHKey {
 		final boolean sneak;
 		final boolean worn;
 		boolean done;
-		/** Sneak + H: pointed at somebody at some time during this press. */
-		boolean aimed;
 
 		Press(long at, boolean sneak, boolean worn) {
 			this.at = at;
@@ -136,9 +133,9 @@ public final class IronManHKey {
 		return EraOneMk5Cloak.ownsShiftC(suitId) || !sneak && (EraTwoMk6Moves.ownsShiftC(suitId) || WRAITH.equals(suitId));
 	}
 
-	/** Does Sneak + hold H put this suit into the inventory (every suit but Era I's; mixed pieces, null, too)? */
-	public static boolean storesOnSneak(String suitId) {
-		return !IronManEraOne.isEraOne(suitId);
+	/** Is Sneak + hold H in this suit about sending it to somebody (Era I's own holds don't care about Shift)? A Hulkbuster only says it can't. */
+	public static boolean sendsOnSneak(String suitId) {
+		return suitId != null && !IronManEraOne.isEraOne(suitId) && !picks(suitId, true);
 	}
 
 	/** The lang key of the suit's one-line H summary ("helmet / hold: Sentry Mode"): the Alt list, the workbench and the compare page. */
@@ -151,7 +148,10 @@ public final class IronManHKey {
 
 	/** Ticks H has to be held on the worn {@code suitId}. */
 	public static int holdTicks(String suitId, boolean sneak) {
-		if (sneak && storesOnSneak(suitId) || picks(suitId, sneak)) {
+		if (sneak && sendsOnSneak(suitId)) {
+			return SEND_TICKS;
+		}
+		if (picks(suitId, sneak)) {
 			return HOLD_TICKS;
 		}
 		if (IronManEraOne.isEraOne(suitId)) {
@@ -186,7 +186,7 @@ public final class IronManHKey {
 		}
 		String suitId = IronManArmor.wornSuitId(p);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		if (suit == null || sneak && storesOnSneak(suitId) || picks(suitId, sneak)) {
+		if (suit == null || sneak && sendsOnSneak(suitId) || picks(suitId, sneak)) {
 			return; // timed in tick(), or by the client's choice
 		}
 		if (suit.eraOne()) {
@@ -220,12 +220,6 @@ public final class IronManHKey {
 		}
 	}
 
-	/** Does Sneak + hold H send a suit: with none on, or in one whose hold is timed here (not Era I's eject, not the Mk V's choice). */
-	private static boolean sends(ServerPlayer p, boolean worn) {
-		String suitId = worn ? IronManArmor.wornSuitId(p) : null;
-		return !worn || suitId != null && storesOnSneak(suitId) && !picks(suitId, true);
-	}
-
 	private static void endHolds(ServerPlayer p) {
 		EraOneMk7Moves.shiftCKey(p, false);
 		EraOneEject.key(p, null, false);
@@ -246,7 +240,7 @@ public final class IronManHKey {
 		}
 	}
 
-	/** The holds this class times itself, at game time {@code now}: take-off, the list, and an unfinished set of armour. */
+	/** The holds this class times itself, at game time {@code now}: sending, the list, and an unfinished set of armour. */
 	public static void tick(ServerPlayer p, long now) {
 		Press press = DOWN.get(p.getUUID());
 		if (press == null || press.done) {
@@ -258,19 +252,14 @@ public final class IronManHKey {
 			endHolds(p);
 			return;
 		}
-		if (press.sneak && sends(p, press.worn)) {
+		if (press.sneak && (!press.worn || sendsOnSneak(IronManArmor.wornSuitId(p)))) {
 			net.minecraft.world.entity.LivingEntity to = SentrySend.aim(p, !press.worn);
-			press.aimed |= to != null;
-			if (!press.worn || press.aimed) {
-				if (now - press.at >= SEND_TICKS) {
-					press.done = true;
-					SentrySend.show(p, null);
-					if (to != null || !press.worn) { // (looked away at the last moment: nothing happens)
-						SentrySend.send(p, to);
-					}
-				}
-				return;
+			if (now - press.at >= SEND_TICKS) {
+				press.done = true;
+				SentrySend.show(p, null);
+				SentrySend.send(p, to);
 			}
+			return;
 		}
 		if (now - press.at < HOLD_TICKS) {
 			return;
@@ -281,29 +270,10 @@ public final class IronManHKey {
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(p);
-		if (press.sneak && storesOnSneak(suitId)) {
-			press.done = true;
-			takeOff(p);
-		} else if (suitId == null) {
+		if (suitId == null) {
 			press.done = true;
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.need_full").withStyle(ChatFormatting.RED), true);
 		}
-	}
-
-	/** Sneak + hold H: what is worn goes into the inventory with its charge and integrity. False (with a line) when it can't. */
-	public static boolean takeOff(ServerPlayer p) {
-		if (!IronManArmor.wearingAnyIronMan(p) || IronManSuitUpManager.inTransition(p)) {
-			return false;
-		}
-		if (IronManFlight.isFlying(p)) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.land_first").withStyle(ChatFormatting.RED), true);
-			return false;
-		}
-		if (IronManSuitUpManager.wearsEraOne(p)) {
-			EraOneGantry.refuse(p);
-			return false;
-		}
-		return IronManSuitUpManager.quickStore(p);
 	}
 
 	/** Another kit has the keys right now (the client doesn't send H then; checked here too). */

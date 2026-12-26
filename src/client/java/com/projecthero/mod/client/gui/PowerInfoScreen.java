@@ -613,6 +613,9 @@ public final class PowerInfoScreen extends Screen {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.shazamChapter(); // v0.17.3 (the family too)
 		}
 
+		if (com.projecthero.mod.shangchi.ShangChi.hasPower(mc.player)) {
+			return com.projecthero.mod.hero.guide.HeroPackGuide.shangChiChapter(); // v0.18.11
+		}
 		if (com.projecthero.mod.doomarmour.DoomArmour.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.doomArmourChapter(); // v0.18.11
 		}

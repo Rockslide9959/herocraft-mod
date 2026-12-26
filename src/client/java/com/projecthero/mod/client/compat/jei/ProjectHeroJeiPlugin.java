@@ -255,6 +255,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				new ItemStack(com.projecthero.mod.doomarmour.item.DoomArmourItems.MASK_BURNING), new ItemStack(com.projecthero.mod.doctordoom.DoomItems.SHARD)),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.doom_armour.origin.body"),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.doom_armour.ranks.body"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.shangchi.item.TenRingsItem.TEN_RINGS),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.shang_chi.getting_text")); // v0.18.11
 		// v0.17.7: the soup -> Bast's Blessing -> sleep -> the Ancestral Plane's test
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.blackpanther.item.BlackPantherItems.SOUP),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup"),
