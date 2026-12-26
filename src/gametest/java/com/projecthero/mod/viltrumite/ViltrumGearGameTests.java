@@ -349,10 +349,13 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		}
 		com.projecthero.mod.viltrumitepower.ViltrumitePower.grant(t);
 		if (com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(t) && !com.projecthero.mod.viltrumitepower.ViltrumitePower.awakening(t)) {
+			boolean pvp = l.getServer().isPvpAllowed();
+			l.getServer().setPvpAllowed(true); // off on the test server
 			float other = loss(t, l.damageSources().playerAttack(p), 8);
 			s = l.damageSources().playerAttack(p);
 			ViltrumGear.WAR_BLADE.getAttackDamageBonus(t, 8, s);
 			float ours = loss(t, s, 8);
+			l.getServer().setPvpAllowed(pvp);
 			ProjectHeroMod.LOGGER.info("[viltrum hits] player with the power: {} from another weapon, {} from ours, of {}", other, ours, t.getMaxHealth());
 			helper.assertTrue(other > 0 && Math.abs(ours - other * ViltrumiteWeaponItem.VERSUS_POWER) < 0.1, "three times: " + other + " and " + ours);
 		} else {
