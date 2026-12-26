@@ -1,7 +1,5 @@
 package com.projecthero.mod.gametest;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -121,6 +119,8 @@ public class TransformArmourLockPowersGameTests implements FabricGameTest {
 
 	/** Every way of putting armour on, tried while {@code id} has the player's body. {@code command}: also with /item replace. */
 	private static void nothingGoesOn(GameTestHelper h, ServerPlayer p, String id, boolean command) {
+		p.getInventory().selected = 8; // an empty hand: the stowed set is in the first slots
+		h.assertTrue(p.getMainHandItem().isEmpty(), id + ": precondition, a free hand");
 		for (int i = 0; i < 4; i++) {
 			ItemStack before = p.getItemBySlot(SLOTS[i]).copy();
 			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(IRON[i]));
@@ -416,10 +416,24 @@ public class TransformArmourLockPowersGameTests implements FabricGameTest {
 	}
 
 	private static JsonObject lang() {
-		try (var in = new InputStreamReader(TransformArmourLock.class.getResourceAsStream("/assets/projecthero/lang/en_us.json"), StandardCharsets.UTF_8)) {
-			return JsonParser.parseReader(in).getAsJsonObject();
-		} catch (java.io.IOException e) {
-			throw new java.io.UncheckedIOException(e);
+		JsonObject all = new JsonObject();
+		var mod = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("projecthero").orElseThrow();
+		for (java.nio.file.Path root : mod.getRootPaths()) { // some powers keep their text in a namespace of their own (Doom, Asta)
+			java.nio.file.Path assets = root.resolve("assets");
+			if (!java.nio.file.Files.isDirectory(assets)) {
+				continue;
+			}
+			try (var spaces = java.nio.file.Files.list(assets)) {
+				for (java.nio.file.Path space : spaces.toList()) {
+					java.nio.file.Path file = space.resolve("lang/en_us.json");
+					if (java.nio.file.Files.exists(file)) {
+						JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject().asMap().forEach(all::add);
+					}
+				}
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
 		}
+		return all;
 	}
 }
