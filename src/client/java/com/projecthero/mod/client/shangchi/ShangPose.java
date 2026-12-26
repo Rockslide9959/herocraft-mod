@@ -305,8 +305,8 @@ public final class ShangPose {
 			to.set(0, 1, 0);
 		}
 		new Quaternionf(torso).conjugate().transform(to.normalize());
-		// a fist drawn in close is a straight arm swung down and back: that is the wind-up
-		to.add(0, 0.35f * drawn, 0.9f * drawn).normalize();
+		// a fist drawn in close is a straight arm swung down and back beside him: that is the wind-up
+		to.add((right ? -0.7f : 0.7f) * drawn, 0.35f * drawn, 0.9f * drawn).normalize();
 		Quaternionf q = new Quaternionf(torso).mul(new Quaternionf().rotationTo(OUT, to)).rotateX(READY);
 		Vector3f pw = about(root, mid, pivot);
 		part.x = Mth.lerp(bodyW, part.x, pw.x);

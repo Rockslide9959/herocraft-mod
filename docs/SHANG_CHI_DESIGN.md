@@ -29,7 +29,7 @@ they make. The server only says what a ring is doing and since when; every clien
 | `client/shangchi/RingMesh`, `RingTexture` | The ring model; its own mipmaps, or the engraving glitters from afar |
 | `client/shangchi/RingWorld` | Draws the rings that are out, their trails, the palm's shock |
 | `client/shangchi/DragonBody`, `DragonMesh` | The Great Protector: its line, and its body |
-| `client/shangchi/ShangClips`, `ShangPose` | The kung fu: key poses for hands and feet, elbows and knees worked out from them |
+| `client/shangchi/ShangClips`, `ShangPose` | The kung fu: key poses for hands and feet, straight limbs pointed there |
 | `client/shangchi/ShangFp` | First person arms, kicks and the rings on them |
 | `client/shangchi/ShangMoveClient` | Swing, pull, steps, platform and stilts movement (his own client moves him) |
 | `scratchpad/shangchi/` | Texture scripts, `lang.js`, the film harness (`play.sh`, `film.js`) |
