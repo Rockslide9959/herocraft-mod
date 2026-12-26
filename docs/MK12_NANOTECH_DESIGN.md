@@ -70,14 +70,19 @@ The `OutOfMemoryError` was lost, and the next thing the HUD drew used the dead b
 `scratchpad/v01811/mk12_nanotech/perf/run.sh` measures it in the finished jar with the modpack's mods (`perf`), refuses the HUD memory on purpose (`refuse`, `refuseall`: the old
 build closes with the user's crash report, this one plays on), and cuts clips short in every way (`bugs`). It can't be a gametest: those have no screen. `perf/compare` puts old and new pictures side by side.
 
-| First clips after the game starts, ms (typical / slowest 5%) | Whole frame, old | new | World + HUD drawing, old | new |
-|---|---|---|---|---|
-| Suit-up, third person | 21.7 / 35.5 | 12.9 / 18.2 | 7.6 + 8.5 | 4.3 + 3.8 |
-| Suit-down, third person | 14.6 / 33.2 | 12.3 / 17.7 | 5.0 + 6.0 | 4.0 + 3.4 |
-| Suit-up, first person | 13.1 / 22.2 | 12.2 / 17.6 | 4.8 + 4.9 | 4.1 + 3.7 |
-| Suit-down, first person | 13.1 / 36.2 | 10.9 / 16.5 | 4.9 + 5.2 | 3.3 + 3.2 |
+Both builds back to back in the same modpack, second round (everything loaded), whole frame in ms, typical / slowest 5%:
 
-Wearing the finished suit and its HUD costs as much as the new clip. The first suit-up after a start still has a few long frames (the suit's HUD and sounds load); the later ones had none.
+| | Old | New |
+|---|---|---|
+| Suit-up, third person | 11.7 / 19.4 | 6.3 / 9.6 |
+| Suit-down, third person | 10.8 / 33.3 | 6.6 / 10.3 |
+| Suit-up, first person | 10.2 / 17.6 | 6.3 / 9.7 |
+| Suit-down, first person | 9.8 / 35.3 | 8.2 / 11.9 |
+| Mk VII call, third person (for comparison) | 5.6 / 8.2 | 5.2 / 7.8 |
+| Just wearing the Mk XII, third person | 7.5 / 10.7 | 6.2 / 8.9 |
+
+The very first suit-up after a start still has one or two long frames (about 50 ms) at its beginning; so did the old one and the Mk VII call.
+
 The offline preview (`scratchpad/v01811/mk12_nanotech/`) still works for trying out changes to the movement.
 
 ## Rules in game
