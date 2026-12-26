@@ -1,0 +1,6 @@
+{
+  "parent": "projecthero:block/viltrum_trophy",
+  "textures": {
+    "s": "projecthero:block/viltrum_trophy/thragg"
+  }
+}

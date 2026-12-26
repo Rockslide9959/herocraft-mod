@@ -18,6 +18,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
@@ -69,6 +70,9 @@ public final class ViltrumState extends SavedData {
 		/** v0.18.8: radius pushed back by the players (kills inside, pylons broken), and the pylons left at the last count. */
 		public int pushback;
 		public int pylons = -1;
+		/** v0.18.11: who helped against it (they each get a cache when it falls), and how many of its soldiers have dropped Plating. */
+		public final Set<UUID> helpers = new LinkedHashSet<>();
+		public int crewLooted;
 
 		CompoundTag save() {
 			CompoundTag t = new CompoundTag();
@@ -94,6 +98,8 @@ public final class ViltrumState extends SavedData {
 			t.put("Crew", c);
 			t.putLong("NextCrew", nextCrewAt);
 			t.putInt("Pushback", pushback);
+			t.put("Helpers", uuids(helpers));
+			t.putInt("CrewLooted", crewLooted);
 			return t;
 		}
 
@@ -117,6 +123,8 @@ public final class ViltrumState extends SavedData {
 			}
 			o.nextCrewAt = t.getLong("NextCrew");
 			o.pushback = t.getInt("Pushback");
+			uuids(t.getList("Helpers", Tag.TAG_INT_ARRAY), o.helpers);
+			o.crewLooted = t.getInt("CrewLooted");
 			return o;
 		}
 
@@ -161,6 +169,12 @@ public final class ViltrumState extends SavedData {
 	public UUID thraggId;
 	public final Set<UUID> waveMobs = new HashSet<>();
 	public long finaleEmptySince = -1;
+
+	// ---------------------------------------------------------------- v0.18.11: rewards ({@link ViltrumRewards})
+	/** Spoils waiting for players who were dead or logged out when they were handed out. */
+	public final Map<UUID, List<ItemStack>> pending = new HashMap<>();
+	/** Everyone who has beaten Thragg (a rematch in the arena gives no second trophy or cuirass). */
+	public final Set<UUID> beatThragg = new LinkedHashSet<>();
 
 	public static ViltrumState get(MinecraftServer server) {
 		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE_ID);
@@ -235,6 +249,18 @@ public final class ViltrumState extends SavedData {
 		}
 		tag.put("WaveMobs", uuids(waveMobs));
 		tag.putLong("FinaleEmpty", finaleEmptySince);
+		CompoundTag wait = new CompoundTag();
+		pending.forEach((u, items) -> {
+			ListTag l = new ListTag();
+			for (ItemStack i : items) {
+				if (!i.isEmpty()) {
+					l.add(i.save(registries));
+				}
+			}
+			wait.put(u.toString(), l);
+		});
+		tag.put("Pending", wait);
+		tag.put("BeatThragg", uuids(beatThragg));
 		return tag;
 	}
 
@@ -285,6 +311,18 @@ public final class ViltrumState extends SavedData {
 		s.thraggId = tag.hasUUID("Thragg") ? tag.getUUID("Thragg") : null;
 		uuids(tag.getList("WaveMobs", Tag.TAG_INT_ARRAY), s.waveMobs);
 		s.finaleEmptySince = tag.contains("FinaleEmpty") ? tag.getLong("FinaleEmpty") : -1;
+		CompoundTag wait = tag.getCompound("Pending");
+		for (String k : wait.getAllKeys()) {
+			try {
+				List<ItemStack> items = new ArrayList<>();
+				for (Tag t : wait.getList(k, Tag.TAG_COMPOUND)) {
+					ItemStack.parse(registries, t).ifPresent(items::add);
+				}
+				s.pending.put(UUID.fromString(k), items);
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
+		uuids(tag.getList("BeatThragg", Tag.TAG_INT_ARRAY), s.beatThragg);
 		return s;
 	}
 

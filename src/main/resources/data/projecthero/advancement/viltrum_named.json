@@ -1,0 +1,28 @@
+{
+  "parent": "projecthero:viltrum_outpost",
+  "display": {
+    "icon": {
+      "id": "projecthero:anissa_trophy"
+    },
+    "title": {
+      "translate": "advancement.projecthero.viltrum_named.title"
+    },
+    "description": {
+      "translate": "advancement.projecthero.viltrum_named.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code_trigger"
+    ]
+  ]
+}

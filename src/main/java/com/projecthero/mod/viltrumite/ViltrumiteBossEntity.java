@@ -141,6 +141,24 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		return fighters;
 	}
 
+	/** v0.18.11: who earned a share: {@link ViltrumRewards#SHARE} of its max health in damage; if nobody did that much, everyone who hurt it. */
+	public Set<UUID> earned() {
+		Set<UUID> real = damagers(ViltrumRewards.SHARE);
+		if (real.isEmpty()) {
+			real.addAll(fighters);
+			real.addAll(dealt.keySet()); // the killing blow is in here, not yet in fighters
+		}
+		return real;
+	}
+
+	/** v0.18.11: nothing on the ground: everyone who fought gets their own ({@link ViltrumRewards}). */
+	@Override
+	protected void dropFromLootTable(DamageSource source, boolean byPlayer) {
+		if (level() instanceof ServerLevel sl) {
+			ViltrumRewards.boss(sl, this, source);
+		}
+	}
+
 	public int phase() {
 		return entityData.get(PHASE);
 	}
@@ -1225,6 +1243,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 				&& !frozen() && !leaving()) {
 			if (source.getEntity() instanceof Player p) {
 				fighters.add(p.getUUID());
+				credit(p, getHealth());
 				face(p.getEyePosition()); // he kneels facing whoever beat him
 			}
 			beginDefeat();
@@ -1260,6 +1279,9 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		tag.putBoolean("ArmourOff", armourOff);
 		tag.putInt("Phase", phase());
 		tag.putInt("ScaledFor", scaledFor);
+		CompoundTag by = new CompoundTag();
+		dealt.forEach((u, d) -> by.putFloat(u.toString(), d));
+		tag.put("Dealt", by); // v0.18.11: a reload must not forget who fought
 		if (arena != null) {
 			tag.put("Arena", NbtUtils.writeBlockPos(arena));
 		}
@@ -1273,6 +1295,12 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		armourOff = tag.getBoolean("ArmourOff");
 		setPhase(Math.max(1, tag.getInt("Phase")));
 		scaledFor = Math.max(1, tag.getInt("ScaledFor"));
+		CompoundTag by = tag.getCompound("Dealt");
+		for (String k : by.getAllKeys()) {
+			UUID u = UUID.fromString(k);
+			dealt.put(u, by.getFloat(k));
+			fighters.add(u);
+		}
 		arena = NbtUtils.readBlockPos(tag, "Arena").orElse(null);
 		saidOpen = true; // no opening line again after a reload
 	}

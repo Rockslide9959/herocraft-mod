@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " PP",
+    "PNP",
+    "B  "
+  ],
+  "key": {
+    "P": {
+      "item": "projecthero:viltrumite_plating"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "B": {
+      "item": "minecraft:blaze_rod"
+    }
+  },
+  "result": {
+    "id": "projecthero:viltrumite_spear",
+    "count": 1
+  }
+}

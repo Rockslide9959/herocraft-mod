@@ -346,6 +346,9 @@ public class CityV0162GameTests implements FabricGameTest {
 	public void cityFoodBankTurnsFoodIntoANewcomer(GameTestHelper helper) {
 		floor(helper);
 		var bank = foodBank(helper, new BlockPos(3, 2, 3));
+		// a failed test nearby leaves its villagers behind, and those would need the bed first
+		helper.getLevel().getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(3, 2, 3)))
+				.inflate(com.projecthero.mod.city.FoodBankBlockEntity.HOME_RADIUS)).forEach(Villager::discard);
 		helper.assertTrue(bank.roomForNewcomers(helper.getLevel()) == 0, "no bed, no newcomer");
 		helper.setBlock(new BlockPos(6, 2, 6), Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART,
 				net.minecraft.world.level.block.state.properties.BedPart.HEAD));

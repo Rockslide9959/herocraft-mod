@@ -43,6 +43,7 @@ public final class ViltrumItems {
 		out.accept(VILTRUMITE_PLATING);
 		out.accept(COORDINATE_FRAGMENT);
 		out.accept(VILTRUM_STAR_CHART);
+		com.projecthero.mod.viltrumite.gear.ViltrumGear.addToCreativeTab(out); // v0.18.11
 	}
 
 	private static <T extends Item> T register(String path, T item) {

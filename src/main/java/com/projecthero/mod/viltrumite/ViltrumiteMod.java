@@ -88,6 +88,7 @@ public final class ViltrumiteMod {
 			}
 		});
 
+		com.projecthero.mod.viltrumite.gear.ViltrumGear.initialize(); // v0.18.11: Plating armour and weapons, the bosses' own items, trophies
 		ViltrumNet.initialize();
 		ViltrumScenes.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -96,6 +97,7 @@ public final class ViltrumiteMod {
 			}
 			ViltrumScout.tick(server);
 			ViltrumInvasion.tick(server);
+			ViltrumRewards.tick(server); // v0.18.11: shares kept for the dead and the logged out
 		});
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
 			if (state.is(CORE) && level instanceof ServerLevel sl) {
