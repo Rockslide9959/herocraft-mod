@@ -11,7 +11,9 @@ find $P/h/m -name '*.class' | grep -v ShangFilmHarness | xargs -r rm
 echo '{"schemaVersion":1,"id":"shfilm","version":"1","environment":"client","entrypoints":{"client":["com.projecthero.mod.client.ShangFilmHarness"]}}' > $P/h/m/fabric.mod.json
 (cd $P/h/m && "$J/jar" cf ../dev.jar .)
 F=$G/modules-2/files-2.1; asm=$(ls $F/org.ow2.asm/*/9.10.1/*/*-9.10.1.jar $F/net.fabricmc/tiny-remapper/0.14.0/*/tiny-remapper-0.14.0.jar $F/net.fabricmc/mapping-io/0.8.0/*/mapping-io-0.8.0.jar | grep -v sources | tr '\n' ';')
-"$J/java" -cp "$asm" net.fabricmc.tinyremapper.Main $P/h/dev.jar $R/mods/shfilm.jar "$(ls $G/fabric-loom/1.21.1/loom.mappings*/mappings.tiny | head -1)" named intermediary $(tr ';' '\n' < $S/cp.txt | tr -d '"' | grep -i "minecraft-\(common\|clientOnly\)") $S/play/main 2>&1 | tail -4
+mapfile -t mc < <(tr ';' '\n' < $S/cp.txt | tr -d '"\r' | grep -i "minecraft-\(common\|clientOnly\)")
+"$J/java" -cp "$asm" net.fabricmc.tinyremapper.Main $P/h/dev.jar $R/mods/shfilm.jar "$(ls $G/fabric-loom/1.21.1/loom.mappings*/mappings.tiny | head -1)" named intermediary "${mc[@]}" $S/play/main 2>&1 | tail -4
+[ -s $R/mods/shfilm.jar ] || { echo "no harness jar"; exit 1; }
 cp "$1" $R/mods/projecthero.jar; cp "$MODS"/fabric-api-*.jar "$MODS"/geckolib-*.jar $R/mods/
 node scratchpad/low_graphics_options.js $R/options.txt
 node -e '
