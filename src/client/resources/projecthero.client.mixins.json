@@ -445,6 +445,8 @@
 		"AdamWarlockFirstPersonArmMixin",
 		"ArthurFirstPersonArmMixin",
 		"ShangPoseMixin",
+    "ShangStageCameraMixin",
+    "ShangStageViewMixin",
 		"ShangFirstPersonMixin",
 		"ShangFpArmPoseMixin",
 		"ShangMoveMixin",

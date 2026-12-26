@@ -29,6 +29,8 @@ public final class ShangMod {
 		HeroToughness.registerTier("shang_chi", ShangChi::damageTaken);
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ShangMoves::allowDamage);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE, com.projecthero.mod.shangchi.network.ShangFlashPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.MasterScenePayload.TYPE, com.projecthero.mod.shangchi.network.MasterScenePayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(com.projecthero.mod.shangchi.network.MasterSkipPayload.TYPE, com.projecthero.mod.shangchi.network.MasterSkipPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ShangActionPayload.TYPE, (payload, context) -> context.server().execute(() -> {
 			ServerPlayer p = context.player();
