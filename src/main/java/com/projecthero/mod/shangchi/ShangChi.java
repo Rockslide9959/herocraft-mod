@@ -11,6 +11,8 @@ import com.projecthero.mod.hero.power.PowerToggles;
 import com.projecthero.mod.shangchi.data.ShangAttachments;
 import com.projecthero.mod.shangchi.data.ShangState;
 import com.projecthero.mod.shangchi.rings.Rings;
+import com.projecthero.mod.supersoldier.SuperSoldier;
+import com.projecthero.mod.supersoldier.SuperSoldierConfig;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
 
@@ -22,6 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -35,8 +38,11 @@ import net.minecraft.world.phys.Vec3;
 public final class ShangChi {
 	public static final String KEY = "shang_chi";
 
-	private static final ResourceLocation HEALTH_ID = PowerToggles.id("shang_chi_health"), ARMOUR_ID = PowerToggles.id("shang_chi_armour"),
-			TOUGHNESS_ID = PowerToggles.id("shang_chi_toughness"), SPEED_ID = PowerToggles.id("shang_chi_speed");
+	private static final ResourceLocation HEALTH_ID = PowerToggles.id("shang_chi_health"), SPEED_ID = PowerToggles.id("shang_chi_speed"),
+			JUMP_ID = PowerToggles.id("shang_chi_jump"), SAFE_FALL_ID = PowerToggles.id("shang_chi_safe_fall"), KNOCKBACK_ID = PowerToggles.id("shang_chi_knockback"),
+			ATTACK_SPEED_ID = PowerToggles.id("shang_chi_attack_speed"), FIST_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("shang_chi_fist"));
+	/** The test version's natural armour, which he no longer has: taken off again. */
+	private static final ResourceLocation OLD_ARMOUR_ID = PowerToggles.id("shang_chi_armour"), OLD_TOUGHNESS_ID = PowerToggles.id("shang_chi_toughness");
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 
 	private ShangChi() {
@@ -48,6 +54,7 @@ public final class ShangChi {
 		ShangMoves.clearSessionState();
 		RingConstructs.clearSessionState();
 		com.projecthero.mod.shangchi.temple.MasterTrial.clearSessionState();
+		com.projecthero.mod.shangchi.temple.TempleMaster.clearSessionState();
 	}
 
 	static void forget(UUID id) {
@@ -76,6 +83,25 @@ public final class ShangChi {
 	public static boolean hasPower(Player p) {
 		ShangState s = peek(p);
 		return s != null && s.hasPower;
+	}
+
+	/** The Ten Rings are his (on his arms, or out). Client-safe. */
+	public static boolean hasRings(Player p) {
+		ShangState s = peek(p);
+		return s != null && s.hasPower && s.rings;
+	}
+
+	/** He can use them now: his, and not held still by the temple master. Else his keys are the martial artist's. Client-safe. */
+	public static boolean ringed(Player p) {
+		return hasRings(p) && !peek(p).sealed;
+	}
+
+	/** The temple master's court: his rings hold still in there ({@code false}: they answer him again). */
+	public static void seal(ServerPlayer p, boolean sealed) {
+		if (hasPower(p) && state(p).sealed != sealed) {
+			clearTransient(p);
+			edit(p, s -> s.sealed = sealed);
+		}
 	}
 
 	/** V: the Wind style (else the Iron Fist). Client-safe. */
@@ -160,6 +186,11 @@ public final class ShangChi {
 		return HeroTargets.canHarm(p, e) && !isBoss(e) && AbilityHelpers.isValidGrabTarget(e, p);
 	}
 
+	/** The share of a hit he takes: the Super Soldier's, and a little less in his whole outfit. The rings change nothing here. */
+	public static float damageTaken(Player p) {
+		return !hasPower(p) ? 1f : ShangTable.DAMAGE_TAKEN * (com.projecthero.mod.shangchi.item.ShangOutfitItem.fullSet(p) ? 1f - ShangTable.OUTFIT_CUT : 1f);
+	}
+
 	/** A punch's share: all ten rings on his arms hit in full, bare arms {@link ShangTable#EMPTY_ARMS}. Public for the tests. */
 	public static float armWeight(int onArms) {
 		return ShangTable.EMPTY_ARMS + (1f - ShangTable.EMPTY_ARMS) * onArms / 10f;
@@ -194,13 +225,15 @@ public final class ShangChi {
 			return false;
 		}
 		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.6, 0), to = p.getEyePosition().subtract(mid);
-		flash(p, mid.add(to.lengthSqr() < 1.0e-4 ? Vec3.ZERO : to.normalize().scale(e.getBbWidth() * 0.45)), Math.min(1.2f, 0.15f + dmg / 40f));
+		if (ringed(p)) {
+			flash(p, mid.add(to.lengthSqr() < 1.0e-4 ? Vec3.ZERO : to.normalize().scale(e.getBbWidth() * 0.45)), Math.min(1.2f, 0.15f + dmg / 40f));
+		}
 		return true;
 	}
 
 	// ---------------------------------------------------------------- the power
 
-	/** The Ten Rings put on, or the command. False if he already is Shang-Chi (or someone else is: unique powers). */
+	/** The martial artist's three lessons learned, or the command: the kung fu, no rings yet. False if he already is Shang-Chi (or someone else is). */
 	public static boolean grant(ServerPlayer p) {
 		if (hasPower(p) || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY) || com.projecthero.mod.hero.UniquePowers.refuse(p, KEY)) {
 			return false;
@@ -213,14 +246,36 @@ public final class ShangChi {
 		Rings.reset(p);
 		reconcile(p);
 		p.setHealth(p.getMaxHealth());
-		anim(p, ShangAnim.CALL);
-		sound(p, SoundEvents.BEACON_ACTIVATE, 0.5f, 0.7f);
-		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
-				Component.translatable("message.projecthero.shang_chi.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
-		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
-				Component.translatable("message.projecthero.shang_chi.subtitle").withStyle(ChatFormatting.RED)));
+		anim(p, ShangAnim.BOW);
+		sound(p, SoundEvents.BELL_BLOCK, 0.8f, 0.9f);
+		title(p, "title", "subtitle");
 		p.displayClientMessage(Component.translatable("message.projecthero.shang_chi.acquired").withStyle(ChatFormatting.GOLD), false);
 		return true;
+	}
+
+	/** The Ten Rings go onto his arms. False if he isn't Shang-Chi, or has them. */
+	public static boolean giveRings(ServerPlayer p) {
+		if (!hasPower(p) || hasRings(p)) {
+			return false;
+		}
+		clearTransient(p);
+		edit(p, s -> {
+			s.rings = true;
+			s.readyAt.clear();
+		});
+		anim(p, ShangAnim.CALL);
+		sound(p, SoundEvents.BEACON_ACTIVATE, 0.5f, 0.7f);
+		sound(p, SoundEvents.CHAIN_PLACE, 1f, 0.8f);
+		title(p, "rings_title", "rings_subtitle");
+		p.displayClientMessage(Component.translatable("message.projecthero.shang_chi.rings_acquired").withStyle(ChatFormatting.GOLD), false);
+		return true;
+	}
+
+	private static void title(ServerPlayer p, String big, String small) {
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.shang_chi." + big).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.shang_chi." + small).withStyle(ChatFormatting.RED)));
 	}
 
 	public static void revoke(ServerPlayer p) {
@@ -240,6 +295,7 @@ public final class ShangChi {
 		if (hasPower(p)) {
 			edit(p, s -> {
 				s.anim = ShangAnim.NONE;
+				s.sealed = false; // (the master seals them again if he still is in the court)
 				s.palmStart = 0L;
 				s.counterUntil = 0L;
 				s.stepsUntil = 0L;
@@ -256,16 +312,27 @@ public final class ShangChi {
 	}
 
 	public static void reconcile(ServerPlayer p) {
+		PowerToggles.clearModifier(p, Attributes.ARMOR, OLD_ARMOUR_ID);
+		PowerToggles.clearModifier(p, Attributes.ARMOR_TOUGHNESS, OLD_TOUGHNESS_ID);
 		if (hasPower(p)) {
 			PowerToggles.modifier(p, Attributes.MAX_HEALTH, HEALTH_ID, ShangTable.HEALTH, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(p, Attributes.ARMOR, ARMOUR_ID, ShangTable.ARMOUR, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(p, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, ShangTable.TOUGHNESS, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID, wind(p) ? ShangTable.WIND_SPEED : 0.1, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+			PowerToggles.modifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID, wind(p) ? ShangTable.WIND_SPEED : ShangTable.FIST_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+			PowerToggles.modifier(p, Attributes.JUMP_STRENGTH, JUMP_ID, SuperSoldier.jumpModifier(SuperSoldierConfig.JUMP_BLOCKS), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			PowerToggles.modifier(p, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID, SuperSoldierConfig.SAFE_FALL_BONUS, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, SuperSoldierConfig.KNOCKBACK_RESISTANCE, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(p, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID, SuperSoldierConfig.ATTACK_SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+			com.projecthero.mod.combat.MeleeBonus.fist(p, FIST_ID, SuperSoldierConfig.MELEE);
 		} else {
 			PowerToggles.clearModifier(p, Attributes.MAX_HEALTH, HEALTH_ID);
-			PowerToggles.clearModifier(p, Attributes.ARMOR, ARMOUR_ID);
-			PowerToggles.clearModifier(p, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID);
+			PowerToggles.clearModifier(p, Attributes.JUMP_STRENGTH, JUMP_ID);
+			PowerToggles.clearModifier(p, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID);
+			PowerToggles.clearModifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
+			PowerToggles.clearModifier(p, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID);
+			com.projecthero.mod.combat.MeleeBonus.clear(p, FIST_ID);
+			SuperSoldier.clearPassiveResistance(p);
+			SuperSoldier.clearPassive(p, MobEffects.REGENERATION, SuperSoldierConfig.PASSIVE_REGEN_AMPLIFIER);
+			SuperSoldier.clearPassive(p, MobEffects.MOVEMENT_SPEED, SuperSoldierConfig.PASSIVE_SPEED_AMPLIFIER);
 		}
 		if (p.getHealth() > p.getMaxHealth()) {
 			p.setHealth(p.getMaxHealth());
@@ -296,8 +363,14 @@ public final class ShangChi {
 			}
 			return;
 		}
+		// the Super Soldier's passives, to the letter
+		SuperSoldier.passiveResistance(p);
+		SuperSoldier.passiveEffect(p, MobEffects.REGENERATION, SuperSoldierConfig.PASSIVE_REGEN_AMPLIFIER);
+		SuperSoldier.passiveEffect(p, MobEffects.MOVEMENT_SPEED, SuperSoldierConfig.PASSIVE_SPEED_AMPLIFIER);
 		ShangMoves.tick(p);
-		RingConstructs.tick(p);
-		Rings.tick(p);
+		if (hasRings(p)) {
+			RingConstructs.tick(p);
+			Rings.tick(p);
+		}
 	}
 }

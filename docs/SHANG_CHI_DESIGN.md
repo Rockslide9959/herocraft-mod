@@ -24,7 +24,11 @@ they make. The server only says what a ring is doing and since when; every clien
 | `shangchi/ShangMoves` | Keys, combo, every move |
 | `shangchi/RingConstructs` | The Ring Wheel's constructs |
 | `shangchi/rings/` | The ring state, paths and where a hook can hold |
-| `shangchi/item/TenRingsItem` | Right-click = the power |
+| `shangchi/KungFu` | His moves without the rings, on the same keys |
+| `shangchi/item/TenRingsItem` | Right-click = the rings (needs the kung fu) |
+| `shangchi/item/ShangOutfitItem` | The craftable outfit |
+| `shangchi/temple/` | The temple, its master, `KungFuFoe` (what both teachers share), `MasterTrial` |
+| `shangchi/dojo/` | The martial artist, his dojo and three lessons |
 | `client/shangchi/RingFlight`, `RingShapes` | Where each ring is this frame: the flight, the overshoot, the place in a shape |
 | `client/shangchi/RingMesh`, `RingTexture` | The ring model; its own mipmaps, or the engraving glitters from afar |
 | `shangchi/RingColour`, `client/shangchi/RingInk` | His ring colour (N), saved in `ShangState`; `RingInk` turns it into light |
@@ -37,7 +41,30 @@ they make. The server only says what a ring is doing and since when; every clien
 | `client/shangchi/ShangMoveClient` | Swing, pull, steps, platform and stilts movement (his own client moves him) |
 | `scratchpad/shangchi/` | Texture scripts, `lang.js`, the film harness (`play.sh`, `film.js`) |
 
-## Moves
+## Two steps (user, 2026-12-26)
+
+1. The **martial artist** teaches the kung fu (`ShangChi.grant`): `ShangState.hasPower`, no rings. As strong as a Super Soldier; the numbers
+   come straight from `SuperSoldierConfig`.
+2. The **temple master** gives the Ten Rings (`giveRings`): `ShangState.rings`. They add damage, reach and an active shield, **never** health,
+   armour, resistance or regeneration ("getting the rings shouldnt make him more tanky"). A test holds that.
+
+Saves from before this have no `rings` key and keep the rings. `ShangChi.ringed` = has them and they are not sealed (a trial).
+
+Outfit: four pieces at netherite's numbers, 15% less damage for the whole set (`OUTFIT_CUT`), only for him. Without it: his own skin.
+
+## Moves without rings (`KungFu`)
+
+| Key | Move | Damage |
+|---|---|---|
+| R / hold | Combo / Chain Punches | 5, 6, 8, 10 / 2 each |
+| Shift+R | Leg Sweep | 8 |
+| G / Shift+G | Crescent Kick / Shoulder Throw | 12 / 15 |
+| hold Z / Shift+Z | Iron Palm / Hundred Fists | 8 to 22 / 10 x 3 + 20 |
+| X / Shift+X | Dash / Flying Kick | 5 / 12 |
+| C / Shift+C | Counter / Guard (60% less from the front) | 14 |
+| V | Switch style | |
+
+## Moves with the Ten Rings
 
 | Key | Move | Numbers |
 |---|---|---|
@@ -91,13 +118,35 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
 - `TempleMaster` is the boss and the trial in one: who fights, who asked, and the way home all live in the entity. `MasterTrial` only keeps
   a map from player to master (for the packet filter, the death hook and the block rules); `ServerStateReset` clears it through `ShangChi`.
 - Right-click tells the rules, right-click again starts. More people can join. The rings go to whoever asked.
-- Powers off: `PowerSuppression.suppress` every tick, `TrialsGuard.toBase` at the start, and all of this mod's packets dropped
-  (`SquadKnockdownPayloadMixin`), so suits and gadgets are off too.
+- Only who has the kung fu may fight. In there it is the base kit: his own rings are sealed, other powers, suits and gadgets are off
+  (`PowerSuppression.suppress` every tick; `MasterTrial.blocksPayload` lets only Shang-Chi's own packets through).
 - Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
-- 260 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
-- Moves: combo (Shang-Chi's own clips), wind palm, flying kick, counter stance, and from half health the ring shots.
+- 440 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
+- Four phases, a quarter of his health each. He can't be hurt while the court changes, and everyone gets 35% of their health back.
+  1. Whip (jump it), a ring shield, and rings that roll through lanes lit beforehand.
+  2. The floor round the middle falls three deep; six slabs circle over a pit that burns and throws you out.
+  3. A ring wall that opens and closes, two arms of lightning along the ground, marked bolts.
+  4. Six stones rise. He goes up, gathers the ball and sends the dragon: 24 damage in the open, none behind a stone. Then 90 ticks worn out.
+- What moves (slabs, storm, arms) is a function of the game time and `PHASE`/`SINCE`, the same on both sides: nothing to sync, no lag.
+  Slabs are floors through `ShangRingFloorMixin`, and each player's own client carries them along (`TempleMaster.carry`).
+- **The court heals itself.** A changed place is a `CourtBlock` whose block entity remembers what was there and puts it back as soon as no
+  fight holds it: end of fight, crash, restart, unloaded chunk.
 - Beaten he yields, rests a day (24000 ticks) and can be fought again, so everybody on a server can earn the rings.
+- `skipTo(phase)` is for tests and the film.
 - The rings on the pedestal and on his arms are drawn by `TempleMasterRenderer`; there is no ring entity here either.
+
+## The dojo (`shangchi/dojo/`)
+
+One piece (`DojoBuilder`), two structures: `martial_dojo` alone in friendly biomes, `village_dojo` with the villages' own placement (same salt
+and spacing) at 0.4 of them, on a free side of the village. Both on the Tier 2 locator.
+
+Right-click says what the next lesson is, right-click again begins it. How far a player is lives with the player (`ShangAttachments.LESSONS`).
+
+- **Focus**: posts light up for this player only (block update packets), hit them in the same order; 3, 4, 5.
+- **Balance**: nine poles in order, then the bell. Falling puts you back at the start.
+- **Spar**: 80 health, at most 8 a hit, no powers. Won: `ShangChi.grant`. Lost: healed, again whenever they like.
+
+Several players can do the first two at once; the spar has the ring to itself. Posts and poles are repaired when a lesson begins.
 
 ## Straight limbs (the user's rule, 2026-12-26)
 

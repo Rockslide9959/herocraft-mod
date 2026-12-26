@@ -1,0 +1,23 @@
+package com.projecthero.mod.shangchi.temple;
+
+import java.util.UUID;
+
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** v0.18.11 Shang-Chi: something a player is in with their powers off: a fight with a {@link KungFuFoe}, or one of the martial artist's lessons. */
+public interface Trial {
+	/** The one who holds it is no more (unloaded, removed). */
+	boolean over();
+
+	Level level();
+
+	Vec3 position();
+
+	/** {@code p} (null: logged out) is out of it, powers back. {@code key}: what is said to that, or null. */
+	void leave(UUID id, ServerPlayer p, String key);
+
+	/** They would have died: whole again instead, with everything they had. */
+	void fall(ServerPlayer p);
+}

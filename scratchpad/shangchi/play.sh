@@ -10,7 +10,8 @@ if [ ! -f "$W/base.ok" ]; then cp -r "$BASE/build/classes/java/main/." "$BASE/bu
 FILES=$( { git diff --diff-filter=d --name-only ${FROM:-HEAD}; git ls-files -o --exclude-standard; } | grep '^src/.*\.java$' | grep -v gametest | sort -u)
 for f in $FILES scratchpad/shangchi/harness/ShangFilmHarness.java scratchpad/shangchi/harness/mixin/ShangFilmCamMixin.java; do [ -f "$f" ] && echo "$f"; done > "$W/files.txt"
 printf -- '-cp\n"%s;%s"\n' "$(cat $S/cp.txt)" "$W/main" > "$W/args.txt"
-"$J/javac" -J-Xmx700m -proc:none -nowarn -encoding UTF-8 -Xmaxerrs 100 -d "$W/main" "@$W/args.txt" "@$W/files.txt" 2>&1 | { grep -v "^Note\|^warning" || true; } | head -60
+"$J/javac" -J-Xmx700m -proc:none -nowarn -encoding UTF-8 -Xmaxerrs 100 -d "$W/main" "@$W/args.txt" "@$W/files.txt" 2>&1 | { grep -v "^Note\|^warning" || true; } | head -60 | tee "$W/errors.txt"
+grep -q "error:" "$W/errors.txt" && exit 3
 { git diff --diff-filter=d --name-only ${FROM:-HEAD}; git ls-files -o --exclude-standard; } | grep '^src/\(main\|client\)/resources/' | while read -r f; do [ -f "$f" ] || continue; d="$W/main/${f#src/*/resources/}"; mkdir -p "$(dirname "$d")"; cp "$f" "$d"; done
 node - "$W" "$BASE" "$ROOT" "$here" <<'N'
 const fs = require('fs'), [W, BASE, ROOT, here] = process.argv.slice(2), win = s => s.replace(/\//g, '\\');
@@ -20,6 +21,7 @@ fs.writeFileSync(W + '/main/fabric.mod.json', JSON.stringify(mj));
 const mx = W + '/main/projecthero.client.mixins.json', m = JSON.parse(fs.readFileSync(mx, 'utf8')), L = m.mixins || m.client;
 if (!L.includes('ShangFilmCamMixin')) L.push('ShangFilmCamMixin');
 fs.writeFileSync(mx, JSON.stringify(m));
+if (!fs.existsSync(BASE + '/.gradle/loom-cache/launch.cfg')) process.exit(0); // (the last run's launch.cfg and run.txt still fit)
 const home = s => s.replace(/C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\gradle-homes\\[^\\]+\\/g, 'C:\\Users\\ethan\\.gradle\\');
 const cfg = home(fs.readFileSync(BASE + '/.gradle/loom-cache/launch.cfg', 'utf8')), b = win(fs.realpathSync(BASE));
 fs.writeFileSync(W + '/launch.cfg', cfg.split(b + '\\.gradle').join(win(ROOT) + '\\.gradle').replace(/(fabric\.classPathGroups=)[^\r\n]*?;;(?=[A-Z]:[^\r\n]*?gametest)/, (x, p) => p + win(W) + '\\main;;'));

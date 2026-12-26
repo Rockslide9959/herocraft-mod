@@ -32,6 +32,10 @@ final class RingFire {
 
 	/** One frame's drawing: where to, from which eye. */
 	record Brush(VertexConsumer vc, Matrix4f m, Camera cam, Vec3 eye, double time) {
+		/** After anything solid was drawn: its layer has closed this one ("Not building!"). */
+		Brush again(net.minecraft.client.renderer.MultiBufferSource buffers) {
+			return new Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), m, cam, eye, time);
+		}
 	}
 
 	// ---------------------------------------------------------------- noise
