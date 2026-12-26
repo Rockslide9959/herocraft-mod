@@ -61,3 +61,7 @@ limbs), `VpFp` (first person), `VpHud`. Server maps are cleared in `ServerStateR
 
 `docs/screenshots/v0.18.11/viltrumite_power/`: the awakening, every move in third and first person, and 20-second fights with Anissa and two soldiers (scripted player, netherite armour without a helmet).
 Film tools: `scratchpad/ViltrumiteFilmHarness.v01811.java.txt`.
+
+## With the Viltrumite armour
+
+The armour and the Regent's Cuirass are for players without powers (`armor/PowerlessArmour`), so this power takes them off and refuses them. Checked in a real game with the modpack jar (`scratchpad/vp_armour_check_v01811.sh`, 12 steps): drinking the Blood with the set on (also with a full inventory: it drops at your feet), right-click, shift-click, number keys, dragging, log out and in, a save with the set on, losing the power.
