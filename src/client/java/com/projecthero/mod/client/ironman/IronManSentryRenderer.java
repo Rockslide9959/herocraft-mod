@@ -38,11 +38,11 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 	}
 
 	/** v0.18.11: players are drawn at this scale and armour stands are not -- without it a suit shrank as it closed round its owner. */
-	private static final float PLAYER_SCALE = 0.9375f;
+	static final float PLAYER_SCALE = 0.9375f;
 
 	@Override
 	protected float getShadowRadius(IronManSentryEntity sentry) {
-		return sentry.away() ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : PetAboveClient.showing(sentry) ? PetAboveClient.shadow(sentry) : 1f);
+		return sentry.away() || SentryFlyOnClient.on(sentry, 0f) > 0f ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : PetAboveClient.showing(sentry) ? PetAboveClient.shadow(sentry) : 1f);
 	}
 
 	@Override
@@ -59,9 +59,41 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			hulkbuster.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
 			return;
 		}
-		if (IronManSentryClient.wornAlready(sentry)) {
+		if (IronManSentryClient.wornAlready(sentry) || SentryFlyOnClient.withWearer(sentry, partialTick)) { // (v0.18.11: on its wearer, drawn with them)
 			return;
 		}
+		pose.pushPose();
+		boolean flyingOn = SentryFlyOnClient.place(sentry, partialTick, pose);
+		if (!flyingOn) {
+			float yaw = above ? entityYaw : climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
+			float pitch = 0f;
+			if (sentry.catching() && sentry.level().getEntity(sentry.stepperId()) instanceof net.minecraft.world.entity.player.Player who) {
+				// v0.18.11 mid-air catch: drawn from its owner's own place in this frame, and turned over with them
+				Vec3 to = who.getPosition(partialTick).subtract(sentry.getPosition(partialTick)).add(sentry.catchOffset(partialTick));
+				pose.translate(to.x, to.y, to.z);
+				yaw = net.minecraft.util.Mth.rotLerp(partialTick, who.yBodyRotO, who.yBodyRot);
+				pitch = IronManSentryClient.catchPitch(who, partialTick);
+			}
+			pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+			if (pitch != 0f) {
+				pose.translate(0.0, 0.95, 0.0);
+				pose.mulPose(Axis.XP.rotationDegrees(pitch));
+				pose.translate(0.0, -0.95, 0.0);
+			}
+		}
+		try {
+			drawSuit(sentry, partialTick, pose, buffers, packedLight, climbing ? 0f : flyingOn ? 1f - SentryFlyOnClient.on(sentry, partialTick) : 1f);
+		} finally {
+			SentryFlyOnClient.placed();
+			pose.popPose();
+		}
+		if (!climbing) {
+			super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
+		}
+	}
+
+	/** The suit itself, standing at the origin of {@code pose} and facing +z; {@code sway} = how much of its own lean and bob it has. */
+	static void drawSuit(IronManSentryEntity sentry, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight, float sway) {
 		ArmorStand stand = STANDS.computeIfAbsent(sentry, IronManSentryRenderer::makeStand);
 		for (int i = 0; i < 4; i++) {
 			ItemStack want = sentry.stack(i);
@@ -69,7 +101,6 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 				stand.setItemSlot(IronManSentryEntity.SLOTS[i], want.copy());
 			}
 		}
-		float yaw = above ? entityYaw : climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
 		boolean powered = sentry.powered();
 		// every limb from the entity's eased pose channels (IronManSentryEntity#animate): no snapping between states
 		stand.setHeadPose(new Rotations(sentry.pose(IronManSentryEntity.P_HEAD_X, partialTick),
@@ -82,24 +113,10 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 				1f + sentry.pose(IronManSentryEntity.P_RLEG_Z, partialTick)));
 		stand.setLeftLegPose(new Rotations(sentry.pose(IronManSentryEntity.P_LLEG_X, partialTick), 0f,
 				-1f + sentry.pose(IronManSentryEntity.P_LLEG_Z, partialTick)));
-		float lean = climbing ? 0f : sentry.pose(IronManSentryEntity.P_LEAN, partialTick);
-		float bob = climbing ? 0f : sentry.pose(IronManSentryEntity.P_BOB, partialTick);
+		float lean = sway * sentry.pose(IronManSentryEntity.P_LEAN, partialTick);
+		float bob = sway * sentry.pose(IronManSentryEntity.P_BOB, partialTick);
 
 		pose.pushPose();
-		float pitch = 0f;
-		if (sentry.catching() && sentry.level().getEntity(sentry.stepperId()) instanceof net.minecraft.world.entity.player.Player who) {
-			// v0.18.11 mid-air catch: drawn from its owner's own place in this frame, and turned over with them
-			Vec3 to = who.getPosition(partialTick).subtract(sentry.getPosition(partialTick)).add(sentry.catchOffset(partialTick));
-			pose.translate(to.x, to.y, to.z);
-			yaw = net.minecraft.util.Mth.rotLerp(partialTick, who.yBodyRotO, who.yBodyRot);
-			pitch = IronManSentryClient.catchPitch(who, partialTick);
-		}
-		pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-		if (pitch != 0f) {
-			pose.translate(0.0, 0.95, 0.0);
-			pose.mulPose(Axis.XP.rotationDegrees(pitch));
-			pose.translate(0.0, -0.95, 0.0);
-		}
 		pose.translate(0.0, bob, 0.0);
 		float size = PLAYER_SCALE * (com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(sentry) ? com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER_SCALE : 1f); // v0.18.11
 		pose.scale(size, size, size);
@@ -125,9 +142,6 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			IronManBattleDamage.renderingIntegrity = Float.NaN;
 			dispatcher.setRenderShadow(true);
 			pose.popPose();
-		}
-		if (!climbing) {
-			super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
 		}
 	}
 

@@ -141,7 +141,7 @@ public final class IronManSuitCall {
 	 *   <li>falling, a parked Era III suit that can still reach you;</li>
 	 *   <li>a suit of yours that a squad mate or your dog has (the one sent last): off them and onto you ({@code SentryLend.takeBack});</li>
 	 *   <li>Micro-Repeaters worn: they own the call ({@link #repeaterKey});</li>
-	 *   <li>the suit parked last: a Mk VI-IX sentry near you, or an Era III suit from anywhere in this dimension with no Stark Gear;</li>
+	 *   <li>the suit parked last, Mk VI or later, from anywhere in this dimension with no Stark Gear ({@link EraThreeCall});</li>
 	 *   <li>a suit carried in the pack goes on;</li>
 	 *   <li>nothing of that: a line saying why ({@link EraThreeCall#explain}), never silence.</li>
 	 * </ol>
@@ -151,7 +151,7 @@ public final class IronManSuitCall {
 		EraThreeCall.key(player, false); // two or more parked: it was a tap, so the last one comes now
 	}
 
-	/** {@link #tapH} up to the point where, with two or more Era III suits parked, letting go of the key decides. */
+	/** {@link #tapH} up to the point where, with two or more suits parked, letting go of the key decides. */
 	public static void unarmouredC(ServerPlayer player) {
 		if (com.projecthero.mod.ironman.nano.NanoUnit.unfold(player)) {
 			return; // v0.18.11 (user)
@@ -165,12 +165,7 @@ public final class IronManSuitCall {
 		if (repeaterKey(player)) {
 			return;
 		}
-		com.projecthero.mod.ironman.entity.IronManSentryEntity last = parkedLastNear(player);
-		if (last != null && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.recall(player, last)) {
-			return;
-		}
-		if (EraThreeCall.key(player, true)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player) || unsuitedC(player)) {
+		if (EraThreeCall.key(player, true) || unsuitedC(player)) {
 			return;
 		}
 		if (player.isShiftKeyDown() || !com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) { // v0.18.11: home from whoever has it
@@ -178,50 +173,12 @@ public final class IronManSuitCall {
 		}
 	}
 
-	/** The suit parked last, when it is a Mk VI-IX sentry near enough to come back by itself; null when an Era III suit was parked later. */
-	private static com.projecthero.mod.ironman.entity.IronManSentryEntity parkedLastNear(ServerPlayer player) {
-		for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).ownedBy(player.getUUID())) {
-			if (e.dimension() != player.level().dimension()) {
-				continue;
-			}
-			if (EraThree.is(e.suitId())) {
-				return null;
-			}
-			for (var s : nearSentries(player)) {
-				if (s.getUUID().equals(e.sentry())) {
-					return s;
-				}
-			}
-		}
-		return null;
-	}
-
-	/** This player's Mk VI-IX sentries standing within the recall range, nearest first (Era III suits have their own call). */
-	private static List<com.projecthero.mod.ironman.entity.IronManSentryEntity> nearSentries(ServerPlayer player) {
-		double range = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_KEY_RANGE;
-		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = new ArrayList<>(player.level().getEntitiesOfClass(
-				com.projecthero.mod.ironman.entity.IronManSentryEntity.class, player.getBoundingBox().inflate(range),
-				e -> e.modeSentry() && !EraThree.is(e.suitId()) && e.isOwner(player) && !e.isRemoved() && e.distanceToSqr(player) <= range * range));
-		out.sort(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(player)));
-		return out;
-	}
-
 	/** v0.18.11 (user): what holding H with no suit on lists -- every parked suit that could come; with the Micro-Repeaters, all they can call. */
 	public static List<IronManSuitListPayload.Option> hOptions(ServerPlayer player) {
 		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
 			return repeaterOptions(player);
 		}
-		List<IronManSuitListPayload.Option> out = new ArrayList<>(EraThreeCall.options(player));
-		java.util.Set<String> seen = new java.util.HashSet<>();
-		out.forEach(o -> seen.add(o.suitId()));
-		for (var s : nearSentries(player)) {
-			if (seen.add(s.suitId())) {
-				out.add(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
-						s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())),
-						s.integrity() / IronManEnergy.maxIntegrity(s.suitId()), (int) s.distanceTo(player)));
-			}
-		}
-		return out;
+		return EraThreeCall.options(player);
 	}
 
 	/** v0.18.11 (user): H held with no suit on -- the list. Nothing to list, or a suit already coming: a line that says so. */
@@ -265,12 +222,7 @@ public final class IronManSuitCall {
 				return true;
 			}
 		}
-		for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).ownedBy(player.getUUID())) {
-			if (EraThree.is(e.suitId()) && e.dimension() == player.level().dimension()) {
-				return true;
-			}
-		}
-		return !nearSentries(player).isEmpty()
+		return EraThreeCall.anyParked(player)
 				|| com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && !repeaterCandidates(player).isEmpty();
 	}
 
@@ -288,7 +240,7 @@ public final class IronManSuitCall {
 			return false;
 		}
 		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-			return !nearSentries(player).isEmpty() || EraThreeCall.anyCanCome(player);
+			return EraThreeCall.anyCanCome(player);
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> near = MicroRepeaterCall.sentries(player);
 		if (!near.isEmpty()) {
@@ -769,20 +721,8 @@ public final class IronManSuitCall {
 			return;
 		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
-			if (EraThree.is(suitId) && !(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId))) {
+			if (!(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId))) {
 				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-H list
-				return;
-			}
-			if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-				if (!IronManArmor.wearingAnyIronMan(player) && !IronManSuitUpManager.inTransition(player)) {
-					for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : nearSentries(player)) {
-						if (s.suitId().equals(suitId)) {
-							com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.recall(player, s);
-							return;
-						}
-					}
-					EraThreeCall.callSuit(player, suitId); // v0.18.11: a squad mate or a dog has it
-				}
 				return;
 			}
 			// v0.17.7 (user): a Micro-Repeaters pick -- that suit's youngest sentry comes back as twelve parts

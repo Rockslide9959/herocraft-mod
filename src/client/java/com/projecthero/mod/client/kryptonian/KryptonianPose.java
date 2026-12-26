@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
 import com.projecthero.mod.kryptonian.KryptonianConfig;
+import com.projecthero.mod.kryptonian.SonicUppercut;
 import com.projecthero.mod.kryptonian.KryptonianAbilities;
 import com.projecthero.mod.client.FlightPoseHelper;
 import com.projecthero.mod.client.flight.FistsForwardFlight;
@@ -75,17 +76,6 @@ public final class KryptonianPose {
 			}
 			pose(model.rightArm, carry, up, -0.22f, 0f);
 			pose(model.leftArm, carry, up, 0.22f, 0f);
-		}
-		// v0.18.11: Shift+X held -- crouched for the leap: arms drawn back and down, eyes on the sky, shaking harder and harder
-		float moon = held(MOON, player, partial);
-		if (moon > 0.001f) {
-			float power = s.chargeKind == KryptonianState.CHARGE_MOON
-					? Mth.clamp((player.level().getGameTime() - s.chargeStart + partial) / KryptonianConfig.MOON_CHARGE_TICKS, 0f, 1f) : 1f;
-			float shake = Mth.sin((player.tickCount + partial) * 2.6f) * 0.04f * power;
-			pose(model.rightArm, moon, 0.55f + 0.4f * power + shake, 0f, 0.35f);
-			pose(model.leftArm, moon, 0.55f + 0.4f * power - shake, 0f, -0.35f);
-			model.head.xRot = Mth.lerp(moon, model.head.xRot, -0.9f);
-			model.hat.copyFrom(model.head);
 		}
 		// v0.18.11: R held -- the fist drawn back further the longer it winds up, the other arm out in front, the body coiled
 		float wind = held(CHARGE, player, partial);
@@ -232,11 +222,15 @@ public final class KryptonianPose {
 				pose(model.rightArm, w, x, -0.15f, 0f);
 				pose(model.leftArm, w, x, 0.15f, 0f);
 			}
-			case KryptonianState.ANIM_MOONSHOT -> {
-				pose(fist, w, -3.05f, 0f, 0f); // one fist to the sky
-				pose(other, w, 0.15f, 0f, -0.12f * side);
-				model.head.xRot = Mth.lerp(w, model.head.xRot, -0.9f);
-				model.hat.copyFrom(model.head);
+			case KryptonianState.ANIM_SONIC_UPPERCUT -> {
+				// the body lies along the way he goes (adjustLean): the fist whips up from his hip to lead, the other arm is swept back,
+				// one knee driven up -- an uppercut that never stops
+				float up = snap(age, 4f);
+				twist(model, side, w * Mth.lerp(up, 0.6f, -0.45f));
+				pose(fist, w, Mth.lerp(up, 0.9f, -(float) Math.PI + 0.12f), -0.1f * side, 0.12f * side);
+				pose(other, w, 0.75f, 0f, -0.35f * side);
+				pose(rightMain ? model.leftLeg : model.rightLeg, w, -1.15f, 0f, 0f);
+				pose(rightMain ? model.rightLeg : model.leftLeg, w, 0.25f, 0f, 0f);
 			}
 			default -> {
 			}
@@ -273,7 +267,8 @@ public final class KryptonianPose {
 
 	private static boolean lunging(Player p) {
 		KryptonianState s = p.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
-		return s != null && s.hasPower && (s.animId == KryptonianState.ANIM_FLY_PUNCH || s.animId == KryptonianState.ANIM_PASSES)
+		return s != null && s.hasPower && (s.animId == KryptonianState.ANIM_FLY_PUNCH || s.animId == KryptonianState.ANIM_PASSES
+				|| s.animId == KryptonianState.ANIM_SONIC_UPPERCUT)
 				&& p.level().getGameTime() - s.animStart < length(s.animId);
 	}
 
@@ -282,11 +277,21 @@ public final class KryptonianPose {
 		LUNGE_PITCH.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
 		for (Player p : level.players()) {
 			if (!lunging(p)) {
-				LUNGE_PITCH.remove(p.getUUID());
+				float[] was = LUNGE_PITCH.get(p.getUUID());
+				if (was != null) {
+					was[0] = was[1]; // he comes out of it along the line he was on, not flat
+					if (held(LUNGE, p, 1f) <= 0f) {
+						LUNGE_PITCH.remove(p.getUUID());
+					}
+				}
 				continue;
 			}
 			double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo, flat = Math.hypot(dx, dz);
-			if (flat * flat + dy * dy < 0.25) {
+			if (flat * flat + dy * dy < 0.36) { // braking at the end keeps the line he came in on
+				float[] was = LUNGE_PITCH.get(p.getUUID());
+				if (was != null) {
+					was[0] = was[1];
+				}
 				continue;
 			}
 			float[] d = LUNGE_PITCH.computeIfAbsent(p.getUUID(), k -> new float[2]);
@@ -306,6 +311,9 @@ public final class KryptonianPose {
 	private static void tickCarried(ClientLevel level) {
 		for (Player p : level.players()) {
 			KryptonianState s = p.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
+			if (s != null && s.hasPower) {
+				tickScooped(level, p, s.scoop);
+			}
 			if (s == null || !s.hasPower || s.heldId < 0) {
 				continue;
 			}
@@ -336,12 +344,24 @@ public final class KryptonianPose {
 		});
 	}
 
+	/** v0.18.11: whoever rides in front of his Sonic Uppercut, the same way: at its place by his own position on this client, never through a wall. */
+	private static void tickScooped(ClientLevel level, Player p, KryptonianState.Scoop scoop) {
+		for (int i = 0; i < scoop.ids().size(); i++) {
+			if (!(level.getEntity(scoop.ids().get(i)) instanceof LivingEntity e) || e == Minecraft.getInstance().player || e.distanceTo(p) > 64f) {
+				continue;
+			}
+			e.setPos(SonicUppercut.slide(e, SonicUppercut.spot(p, e, i, scoop.dir())));
+			e.setDeltaMovement(Vec3.ZERO);
+			e.walkAnimation.setSpeed(0f);
+		}
+	}
+
 	// ================================================================== blends (every player in view)
 
 	private static final FistsForwardFlight FLIGHT = new FistsForwardFlight(Kryptonian::isFlying);
 	/** Per player {prev, now}, 0..1: how far into a held move he is. Client-only, keyed by UUID (no worlds or entities held). */
 	private static final Map<UUID, float[]> BREATH = new HashMap<>(), HEAT = new HashMap<>(), CARRY = new HashMap<>(), CHARGE = new HashMap<>(),
-			LUNGE = new HashMap<>(), MOON = new HashMap<>(), SUN = new HashMap<>(), LUNGE_PITCH = new HashMap<>();
+			LUNGE = new HashMap<>(), LUNGE_PITCH = new HashMap<>();
 	/** Whose charge blend is a punch (the blend outlives the key by a moment). */
 	private static final java.util.Set<UUID> WOUND = new java.util.HashSet<>();
 	private static final Map<UUID, Vec3> CARRIED_AT = new HashMap<>();
@@ -385,11 +405,6 @@ public final class KryptonianPose {
 		});
 		WOUND.removeIf(id -> !CHARGE.containsKey(id));
 		tickHeld(LUNGE, level, KryptonianPose::lunging);
-		tickHeld(MOON, level, p -> {
-			KryptonianState s = p.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
-			return s != null && s.hasPower && s.chargeKind == KryptonianState.CHARGE_MOON;
-		});
-		tickHeld(SUN, level, Kryptonian::sunPowered);
 		tickLunge(level);
 		tickCarried(level);
 	}
@@ -449,16 +464,6 @@ public final class KryptonianPose {
 		return held(CARRY, p, partial);
 	}
 
-	/** 0..1, eased: the sunlight in his skin (above 75% Solar Energy). */
-	public static float sunGlow(Player p, float partial) {
-		return held(SUN, p, partial);
-	}
-
-	/** 0..1, eased: how far he is coiled for a Moonshot (first person). */
-	public static float moonHands(Player p, float partial) {
-		return held(MOON, p, partial);
-	}
-
 	public static float chargeHands(Player p, float partial) {
 		return held(CHARGE, p, partial);
 	}
@@ -478,7 +483,7 @@ public final class KryptonianPose {
 			case KryptonianState.ANIM_SWEEP -> KryptonianConfig.SWEEP_TICKS;
 			case KryptonianState.ANIM_RIP -> 12;
 			case KryptonianState.ANIM_HEAVE -> 10;
-			case KryptonianState.ANIM_MOONSHOT -> KryptonianConfig.MOON_CLIMB_TICKS + 10;
+			case KryptonianState.ANIM_SONIC_UPPERCUT -> KryptonianConfig.SONIC_MAX_TICKS + 10; // ends early, with the blow
 			case KryptonianState.ANIM_PUNCH -> 9;
 			case KryptonianState.ANIM_BREATH -> 30;
 			case KryptonianState.ANIM_CLAP -> 12;
@@ -494,7 +499,7 @@ public final class KryptonianPose {
 
 	/** v0.18.11: blows that must be out at once ease in within a tick or so. */
 	private static boolean quick(int animId) {
-		return animId >= KryptonianState.ANIM_JAB && animId <= KryptonianState.ANIM_CHARGED || animId == KryptonianState.ANIM_PUMMEL
+		return animId >= KryptonianState.ANIM_JAB && animId <= KryptonianState.ANIM_CHARGED || animId == KryptonianState.ANIM_PUMMEL || animId == KryptonianState.ANIM_SONIC_UPPERCUT
 				|| animId == KryptonianState.ANIM_GUST || animId == KryptonianState.ANIM_HEAVE;
 	}
 

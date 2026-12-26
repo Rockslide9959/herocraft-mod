@@ -13,16 +13,11 @@ import com.projecthero.mod.hero.power.p09.FrostStacks;
 import com.projecthero.mod.kryptonian.data.KryptonianState;
 import com.projecthero.mod.kryptonian.entity.KryptonianChunkEntity;
 import com.projecthero.mod.kryptonian.item.KryptonianItems;
-import com.projecthero.mod.server.DimensionLocks;
-import com.projecthero.mod.space.SpaceDimensions;
-import com.projecthero.mod.space.SpaceMod;
-import com.projecthero.mod.space.SpaceTravel;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -31,14 +26,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -50,9 +41,8 @@ import net.minecraft.world.phys.Vec3;
  *       {@link FrostStacks} ice). A punch shatters the ice, once per freeze.</li>
  *   <li><b>R while Heat Vision burns</b>: the beams sweep from one side to the other.</li>
  *   <li><b>Shift+V with nobody to grab</b>: rips up a chunk of ground to throw.</li>
- *   <li><b>Sun power</b>: above {@link KryptonianConfig#SUN_POWER_SOLAR} he glows and hits a little harder; high up in daylight he
+ *   <li><b>Sun power</b>: above {@link KryptonianConfig#SUN_POWER_SOLAR} he hits a little harder; high up in daylight he
  *       fills up quickly ({@link Kryptonian#highSun}).</li>
- *   <li><b>Shift+X held</b>: Moonshot, from the Overworld to the Moon and from the Moon back to where he left.</li>
  * </ul>
  */
 public final class KryptonianFeats {
@@ -65,53 +55,34 @@ public final class KryptonianFeats {
 		}
 	}
 
-	private record Moon(long start, ResourceKey<Level> to) {
-	}
-
 	private static final Map<UUID, Long> BREATH_HELD = new ConcurrentHashMap<>();
-	private static final Map<UUID, Long> LAUNCH_HELD = new ConcurrentHashMap<>();
 	private static final Map<UUID, Sweep> SWEEPS = new ConcurrentHashMap<>();
 	/** Player -> the chunk of ground he carries (entity id). */
 	private static final Map<UUID, Integer> CHUNKS = new ConcurrentHashMap<>();
-	private static final Map<UUID, Moon> MOONS = new ConcurrentHashMap<>();
 
 	private KryptonianFeats() {
 	}
 
 	static void clearSessionState() {
 		BREATH_HELD.clear();
-		LAUNCH_HELD.clear();
 		SWEEPS.clear();
 		CHUNKS.clear();
-		MOONS.clear();
 	}
 
 	/** Death, logout, world change, kryptonite, burn-out: everything here ends. */
 	static void clear(ServerPlayer p) {
 		UUID id = p.getUUID();
 		BREATH_HELD.remove(id);
-		LAUNCH_HELD.remove(id);
 		SWEEPS.remove(id);
-		MOONS.remove(id);
 		if (CHUNKS.remove(id) != null) { // the chunk sees nobody holds it any more and falls apart
 			setChunkState(p, -1);
 		}
-	}
-
-	static boolean winding(UUID id) {
-		return BREATH_HELD.containsKey(id) || LAUNCH_HELD.containsKey(id);
-	}
-
-	/** His body is on its way to the Moon (or home): no other key does anything. */
-	static boolean busy(ServerPlayer p) {
-		return MOONS.containsKey(p.getUUID());
 	}
 
 	static boolean running(ServerPlayer p, String id) {
 		return switch (id) {
 			case KryptonianAbilities.HEAT_SWEEP -> SWEEPS.containsKey(p.getUUID());
 			case KryptonianAbilities.GROUND_CHUNK -> CHUNKS.containsKey(p.getUUID());
-			case KryptonianAbilities.MOONSHOT -> MOONS.containsKey(p.getUUID());
 			default -> false;
 		};
 	}
@@ -454,196 +425,6 @@ public final class KryptonianFeats {
 		c.setDeltaMovement(Vec3.ZERO);
 	}
 
-	// ---------------------------------------------------------------- Shift+X: tap (Sky Launch) or hold (Moonshot)
-
-	static void pressLaunch(ServerPlayer p) {
-		if (Kryptonian.canAct(p)) {
-			LAUNCH_HELD.put(p.getUUID(), p.level().getGameTime());
-		}
-	}
-
-	static void releaseLaunch(ServerPlayer p) {
-		Long since = LAUNCH_HELD.remove(p.getUUID());
-		if (since == null) {
-			return;
-		}
-		if (p.level().getGameTime() - since < KryptonianConfig.MOON_HOLD_TICKS) {
-			KryptonianAbilities.skyLaunch(p);
-		} else {
-			cancelCharge(p);
-		}
-	}
-
-	private static void cancelCharge(ServerPlayer p) {
-		KryptonianMoves.setCharge(p, KryptonianState.CHARGE_NONE);
-		Kryptonian.say(p, "message.projecthero.kryptonian.moon_cancelled", ChatFormatting.GRAY); // nothing was spent
-		sound(level(p), p.position(), SoundEvents.BEACON_DEACTIVATE, 0.8f, 1.4f);
-	}
-
-	/** Where a Moonshot from here goes, or null (with the reason) when it cannot be done. Costs nothing to ask. */
-	private static ResourceKey<Level> moonTarget(ServerPlayer p) {
-		ResourceKey<Level> here = p.level().dimension();
-		ResourceKey<Level> to = here == Level.OVERWORLD ? SpaceDimensions.MOON : here == SpaceDimensions.MOON ? Level.OVERWORLD : null;
-		String no = null;
-		if (to == null || !SpaceMod.TRAVEL_OPEN) {
-			no = "moon_where";
-		} else if (DimensionLocks.refuse(p, SpaceDimensions.SPACE) || DimensionLocks.refuse(p, to)) {
-			return null; // its own message
-		} else if (EventManager.forPlayer(p) != null || !p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(64.0),
-				m -> m.isAlive() && m.getTarget() == p && KryptonianCombat.isBoss(m)).isEmpty()) {
-			no = "moon_fight";
-		} else if (!p.level().canSeeSky(BlockPos.containing(p.getEyePosition()))) {
-			no = "moon_sky";
-		}
-		if (no != null) {
-			Kryptonian.say(p, "message.projecthero.kryptonian." + no, ChatFormatting.YELLOW);
-			return null;
-		}
-		if (to == Level.OVERWORLD) {
-			return to; // the way home is always open and costs nothing
-		}
-		int cd = Kryptonian.cooldownRemaining(p, KryptonianAbilities.MOONSHOT);
-		if (cd > 0) {
-			Kryptonian.say(p, "message.projecthero.kryptonian.cooldown", ChatFormatting.GRAY,
-					net.minecraft.network.chat.Component.translatable("projecthero.kryptonian.ability.moonshot"),
-					String.format(java.util.Locale.ROOT, "%.1f", cd / 20.0f));
-			return null;
-		}
-		if (Kryptonian.solar(p) < KryptonianConfig.MOON_COST) {
-			Kryptonian.say(p, "message.projecthero.kryptonian.low_solar", ChatFormatting.YELLOW, (int) KryptonianConfig.MOON_COST, (int) Math.floor(Kryptonian.solar(p)));
-			return null;
-		}
-		return to;
-	}
-
-	private static void tickLaunchHeld(ServerPlayer p, long since, long now) {
-		long held = now - since;
-		if (held < KryptonianConfig.MOON_HOLD_TICKS) {
-			return;
-		}
-		ServerLevel level = level(p);
-		if (held == KryptonianConfig.MOON_HOLD_TICKS) {
-			if (moonTarget(p) == null) {
-				LAUNCH_HELD.remove(p.getUUID());
-				return;
-			}
-			KryptonianMoves.setCharge(p, KryptonianState.CHARGE_MOON);
-			p.displayClientMessage(net.minecraft.network.chat.Component.translatable(level.dimension() == SpaceDimensions.MOON
-					? "message.projecthero.kryptonian.moon_home" : "message.projecthero.kryptonian.moon_charge").withStyle(ChatFormatting.GOLD), true);
-			sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 1.2f, 0.6f);
-		}
-		if (!Kryptonian.empowered(p) || !p.isAlive()) {
-			LAUNCH_HELD.remove(p.getUUID());
-			cancelCharge(p);
-			return;
-		}
-		long age = held - KryptonianConfig.MOON_HOLD_TICKS;
-		if (age >= KryptonianConfig.MOON_CHARGE_TICKS) {
-			LAUNCH_HELD.remove(p.getUUID());
-			KryptonianMoves.setCharge(p, KryptonianState.CHARGE_NONE);
-			moonshot(p);
-			return;
-		}
-		// rooted where he is, the ground shaking under him
-		AbilityHelpers.launchSelf(p, new Vec3(0, Kryptonian.isFlying(p) ? 0 : Math.min(0, p.getDeltaMovement().y), 0));
-		double k = age / (double) KryptonianConfig.MOON_CHARGE_TICKS;
-		double r = 2.4 - 1.6 * k;
-		for (int i = 0; i < 3; i++) {
-			double a = now * 0.5 + i * Math.PI * 2 / 3;
-			level.sendParticles(Kryptonian.SUN_GOLD, p.getX() + Math.cos(a) * r, p.getY() + 0.2 + k * 1.4, p.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
-		}
-		if (age % 10 == 0) {
-			sound(level, p.position(), SoundEvents.BEACON_AMBIENT, 1.6f, (float) (0.6 + k));
-			KryptonianCombat.ring(level, ParticleTypes.CLOUD, p.position().add(0, 0.15, 0), 1.0 + k * 1.5, 14);
-			KryptonianCombat.shake(level, p.position(), (float) (0.08 + 0.25 * k), 8, 12.0);
-		}
-	}
-
-	static void moonshot(ServerPlayer p) {
-		ResourceKey<Level> to = moonTarget(p);
-		if (to == null || !Kryptonian.canAct(p)) {
-			return;
-		}
-		if (to != Level.OVERWORLD) {
-			if (!KryptonianAbilities.begin(p, KryptonianAbilities.MOONSHOT, KryptonianConfig.MOON_COST)) {
-				return;
-			}
-			KryptonianAbilities.cooldown(p, KryptonianAbilities.MOONSHOT, KryptonianConfig.MOON_COOLDOWN);
-		}
-		// he goes alone: whoever he carried is set down on the ground first
-		KryptonianAbilities.setDown(p);
-		dropChunk(p);
-		KryptonianAbilities.stopHeatVision(p);
-		KryptonianAbilities.stopFreezeBreath(p);
-		KryptonianFlight.stop(p, false);
-		MOONS.put(p.getUUID(), new Moon(p.level().getGameTime(), to));
-		Kryptonian.setAnim(p, KryptonianState.ANIM_MOONSHOT);
-		ServerLevel level = level(p);
-		Vec3 at = p.position();
-		KryptonianCombat.ring(level, ParticleTypes.CLOUD, at.add(0, 0.2, 0), 2.0, 28);
-		KryptonianCombat.ring(level, ParticleTypes.CLOUD, at.add(0, 0.2, 0), 4.0, 32);
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.3, at.z, 1, 0, 0, 0, 0);
-		sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 2.0f, 0.6f);
-		sound(level, at, SoundEvents.FIREWORK_ROCKET_LAUNCH, 2.5f, 0.4f);
-		KryptonianCombat.shake(level, at, 0.8f, 18, 32.0);
-		AbilityHelpers.launchSelf(p, new Vec3(0, KryptonianConfig.MOON_CLIMB_SPEED, 0));
-	}
-
-	private static void tickMoon(ServerPlayer p, Moon m, long now) {
-		long age = now - m.start();
-		if (!Kryptonian.empowered(p) || !p.isAlive()) {
-			MOONS.remove(p.getUUID());
-			Kryptonian.setAnim(p, KryptonianState.ANIM_NONE);
-			return;
-		}
-		p.resetFallDistance();
-		if (age < KryptonianConfig.MOON_CLIMB_TICKS && p.getY() < DimensionLocks.spaceCap(p.level().dimension()) - 40.0) {
-			AbilityHelpers.launchSelf(p, new Vec3(0, KryptonianConfig.MOON_CLIMB_SPEED, 0));
-			ServerLevel level = level(p);
-			level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() - 0.5, p.getZ(), 5, 0.3, 0.6, 0.3, 0.02);
-			level.sendParticles(Kryptonian.SUN_GOLD, p.getX(), p.getY(), p.getZ(), 4, 0.3, 0.8, 0.3, 0.0);
-			return;
-		}
-		MOONS.remove(p.getUUID());
-		ServerLevel to = p.server.getLevel(m.to());
-		if (to == null || DimensionLocks.refuse(p, m.to())) {
-			KryptonianFlight.start(p);
-			return;
-		}
-		Vec3 spot = arrival(p, to);
-		KryptonianFlight.start(p); // he comes out flying, so there is nothing to fall from
-		SpaceTravel.seamless(p, to, spot, new Vec3(0, -0.8, 0), p.server.overworld().getGameTime());
-		if (!Kryptonian.isFlying(p)) {
-			KryptonianFlight.start(p);
-		}
-		p.resetFallDistance();
-		KryptonianAbilities.safeLanding(p, p.level().getGameTime());
-		Kryptonian.setAnim(p, KryptonianState.ANIM_NONE);
-		p.displayClientMessage(net.minecraft.network.chat.Component.translatable(to.dimension() == SpaceDimensions.MOON
-				? "message.projecthero.kryptonian.moon_there" : "message.projecthero.kryptonian.moon_back").withStyle(ChatFormatting.GOLD), true);
-	}
-
-	/** Well above the ground: on the Moon by where he left Earth, back on Earth where he left it (else the world spawn). */
-	private static Vec3 arrival(ServerPlayer p, ServerLevel to) {
-		double x, z;
-		if (to.dimension() == SpaceDimensions.MOON) {
-			p.setAttached(SpaceTravel.ENTRY, new SpaceTravel.Entry(p.getX(), p.getZ()));
-			x = Math.floorMod(Mth.floor(p.getX()), 800) - 400 + 0.5;
-			z = Math.floorMod(Mth.floor(p.getZ()), 800) - 400 + 0.5;
-		} else {
-			SpaceTravel.Entry e = p.getAttached(SpaceTravel.ENTRY);
-			BlockPos spawn = to.getSharedSpawnPos();
-			x = e == null ? spawn.getX() + 0.5 : e.x();
-			z = e == null ? spawn.getZ() + 0.5 : e.z();
-		}
-		var border = to.getWorldBorder();
-		x = Mth.clamp(x, border.getMinX() + 2, border.getMaxX() - 2);
-		z = Mth.clamp(z, border.getMinZ() + 2, border.getMaxZ() - 2);
-		to.getChunkSource().getChunk(Mth.floor(x) >> 4, Mth.floor(z) >> 4, ChunkStatus.FULL, true);
-		int ground = to.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
-		return new Vec3(x, Math.max(ground, to.getSeaLevel()) + KryptonianConfig.MOON_ARRIVAL_HEIGHT, z);
-	}
-
 	// ---------------------------------------------------------------- tick
 
 	static void tick(ServerPlayer p, long now) {
@@ -653,10 +434,6 @@ public final class KryptonianFeats {
 			BREATH_HELD.remove(id);
 			KryptonianAbilities.startFreezeBreath(p);
 		}
-		Long launch = LAUNCH_HELD.get(id);
-		if (launch != null) {
-			tickLaunchHeld(p, launch, now);
-		}
 		Sweep w = SWEEPS.get(id);
 		if (w != null) {
 			tickSweep(p, w, now);
@@ -664,10 +441,6 @@ public final class KryptonianFeats {
 		Integer chunk = CHUNKS.get(id);
 		if (chunk != null) {
 			tickChunk(p, chunk, now);
-		}
-		Moon m = MOONS.get(id);
-		if (m != null) {
-			tickMoon(p, m, now);
 		}
 	}
 }

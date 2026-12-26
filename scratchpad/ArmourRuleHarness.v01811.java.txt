@@ -129,6 +129,10 @@ public final class ArmourRuleHarness implements ClientModInitializer {
 			}
 			com.projecthero.mod.ironman.TonyStark.setActiveSuit(p, "mark_6");
 		});
+		String only = System.getenv("ARMOUR_RULE_ONLY"); // e.g. "thor,flash"
+		if (only != null) {
+			POWERS.keySet().retainAll(List.of(only.split(",")));
+		}
 		ClientTickEvents.END_CLIENT_TICK.register(ArmourRuleHarness::tick);
 	}
 
@@ -212,6 +216,7 @@ public final class ArmourRuleHarness implements ClientModInitializer {
 						com.projecthero.mod.raven.Raven.revoke(p);
 					}
 				}
+				com.projecthero.mod.quirk.Quirks.revoke(p); // Black Ankh would win over the suits made of items
 				p.getInventory().selected = 0;
 				p.teleportTo(0.5, p.serverLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 0), 0.5);
 				POWERS.get(id).get(0).accept(p);
