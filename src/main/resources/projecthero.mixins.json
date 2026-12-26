@@ -218,6 +218,7 @@
 		"CityHandDigMixin",
 		"CityLevelChunkMixin",
 		"BigCityWorldgenMixin",
+		"BigCityOreMixin",
 		"BigCityAnimalsMixin",
 		"BigCityBreedMixin",
 		"BigCityPlaceMixin",

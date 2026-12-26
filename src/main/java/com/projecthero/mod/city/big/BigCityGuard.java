@@ -17,6 +17,9 @@ public final class BigCityGuard {
 	/** Places on the surface keep this many chunks away. */
 	private static final int PLACES = 8;
 
+	/** How far the biggest pocket reaches from its middle. */
+	private static final int ORE_REACH = 18;
+
 	private BigCityGuard() {
 	}
 
@@ -45,6 +48,16 @@ public final class BigCityGuard {
 			return false;
 		}
 		return f.getFeatures().noneMatch(c -> c.feature() instanceof OreFeature || c.feature() instanceof ScatteredOreFeature || c.feature() instanceof SnowAndFreezeFeature);
+	}
+
+	/**
+	 * A pocket of ore or gravel at the height of the City's streets, cellars and tunnels? It would show in the pavement, and
+	 * one that reaches over from the next chunk would make the City depend on which chunk came first.
+	 */
+	public static boolean blocksOre(WorldGenLevel level, BlockPos pos) {
+		CitySites sites = CitySites.of(level.getLevel());
+		CityPlan p = sites == null ? null : sites.cityNear(pos.getX() >> 4, pos.getZ() >> 4, 1);
+		return p != null && pos.getY() > Underground.lowest(p) - ORE_REACH;
 	}
 
 	public static boolean covers(ServerLevel level, ChunkPos chunk) {
