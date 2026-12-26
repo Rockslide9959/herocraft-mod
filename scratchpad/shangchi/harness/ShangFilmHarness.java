@@ -307,6 +307,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			clips();
 		}
 		at(cursor + 4, () -> {
+			System.out.println(com.projecthero.mod.client.shangchi.RingWorld.widest > com.projecthero.mod.shangchi.rings.RingPaths.WIDEST ? "[HARNESS] FAILED: a ring wider than a block" : "[HARNESS] every ring within a block");
 			System.out.println("[HARNESS] widest ring " + com.projecthero.mod.client.shangchi.RingWorld.widest);
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
@@ -496,6 +497,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("v2_sentries", 110, 4f, () -> mobs(0, 8, 3, 9), () -> fixed(4.2, 3.0, -3.4, 0, 1.5, 2.6), srv(2, p -> DUMMIES.forEach(p::setLastHurtMob)), pick(11, 0));
 		both("v2_storm", 130, 6f, () -> mobs(0, 8, 3, 9, -2, 6), () -> fixed(8, 4.4, 0, 0, 1.4, 7), pick(12, 0));
 		both("v2_fetch", 90, 9.5f, none, () -> fixed(4, 2.4, -1.6, 0, 1.0, 4), srv(-10, ShangFilmHarness::drops), when(10, () -> com.projecthero.mod.client.shangchi.ShangMoveClient.rightClick()), srv(84, p -> System.out.println("[HARNESS] has " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.BREAD) + " bread")));
+		// for scale: the biggest rings beside one single block
+		clip("size_hook", 50, () -> { field(-25.7f); blocks(0, 4, 6, 0, 4, 6, Blocks.GOLD_BLOCK); fixed(3.2, 4.9, 3.6, 0, 4.4, 6.2); }, press(X, true, 4, 40));
+		clip("size_platform", 60, () -> { field(6f); blocks(2, 0, 1, 2, 0, 1, Blocks.GOLD_BLOCK); fixed(2.6, 2.4, -3.0, 0.6, 0.3, 0.8); }, pick(1, 0));
 		clip("v2_hud", 60, () -> { field(0f); eyes(); mc.options.hideGui = false; }, pick(8, 20), when(40, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true), when(58, () -> { com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false; mc.options.hideGui = true; }));
 		both("steps", 100, 4f, () -> mobs(0, 22), () -> with(5, 1.0, -1.0, 1), press(X, true, 4, 6), hold(w, 8, 90));
 		both("counter", 60, 4f, () -> mobs(0, 1.6), () -> fixed(4.2, 1.7, 0.4, 0, 1.1, 0.6), press(C, false, 4, 6), srv(8, p -> DUMMIES.forEach(m -> p.hurt(p.damageSources().mobAttack(m), 4f))));
