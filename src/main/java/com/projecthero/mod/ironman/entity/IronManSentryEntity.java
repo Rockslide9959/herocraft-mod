@@ -175,6 +175,8 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_PARTS_BACK = 15;
 	/** v0.18.11: building an arm off the dog and pulling itself up on it ({@link PetClimb}); quick when its owner wants it on. */
 	public static final int STEP_PET_RISE = 16, STEP_PET_RISE_QUICK = 17;
+	/** v0.18.11: coming down on a pet from above ({@link PetAbove}), and called back half way: the same backwards (its own stepper once the pet is gone). */
+	public static final int STEP_PET_ABOVE = 18, STEP_PET_ABOVE_OFF = 19;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
@@ -1429,7 +1431,13 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11 (synced): going onto, worn by or coming off a dog. */
 	public boolean onPet() {
 		int kind = stepKind();
-		return kind >= STEP_PET_ON && kind <= STEP_PET_OFF || risingOffPet();
+		return kind >= STEP_PET_ON && kind <= STEP_PET_OFF || risingOffPet() || overPet();
+	}
+
+	/** v0.18.11 (synced): over a pet, folding itself round it (or, called back, off it again). */
+	public boolean overPet() {
+		int kind = stepKind();
+		return kind == STEP_PET_ABOVE || kind == STEP_PET_ABOVE_OFF;
 	}
 
 	/** v0.18.11 (synced): climbing off the dog. */
@@ -3169,6 +3177,27 @@ public class IronManSentryEntity extends Entity {
 	void jumpTo(Entity who) {
 		moveTo(who.getX(), who.getY(), who.getZ(), who.getYRot(), 0f);
 		setDeltaMovement(Vec3.ZERO);
+	}
+
+	/** Over a pet: it hangs there by its jets, wherever the pet goes. */
+	void hangOver(Vec3 at, float yaw) {
+		flying = false;
+		noPhysics = true;
+		setNoGravity(true);
+		setDeltaMovement(Vec3.ZERO);
+		moveTo(at.x, at.y, at.z, yaw, 0f);
+		setYHeadRot(yaw);
+	}
+
+	/** Whole and in the air already: off it goes, with nothing to close and no coming down first. */
+	void homeFromTheAir() {
+		lendDone();
+		if (lendStage == LEND_BACK && phase == PHASE_LEND) {
+			phaseTicks = SentryPlates.CLOSE_TICKS + 2;
+			flying = true;
+			setNoGravity(true);
+			setDeltaMovement(Vec3.ZERO);
+		}
 	}
 
 	void landed() {
@@ -5314,7 +5343,7 @@ public class IronManSentryEntity extends Entity {
 			w[P_RARM_Z] = 8f;
 			w[P_LARM_Z] = -8f;
 			w[P_HEAD_X] = -40f;
-		} else if (!hulkbuster() && !risingOffPet() && (platesMoving() || isOpen() || busy())) {
+		} else if (!hulkbuster() && !risingOffPet() && !overPet() && (platesMoving() || isOpen() || busy())) {
 			// v0.18.11 (from the film): stepping out, the arms stay up in front; waiting for its owner they are held out to the
 			// sides; they come down once the arm plates have closed on somebody
 			boolean out = stepKind() == STEP_OUT || guardNext;
@@ -5323,13 +5352,13 @@ public class IronManSentryEntity extends Entity {
 			w[P_LARM_X] = shut ? 0f : out ? -46f : -16f + breath;
 			w[P_RARM_Z] = shut ? 5f : out ? 8f : 30f;
 			w[P_LARM_Z] = shut ? -5f : out ? -8f : -30f;
-		} else if (!risingOffPet() && (isOpen() || busy())) {
+		} else if (!risingOffPet() && !overPet() && (isOpen() || busy())) {
 			// open back: arms eased out to the sides so the shell can part, head level
 			w[P_RARM_Z] = 14f;
 			w[P_LARM_Z] = -14f;
 			w[P_RARM_X] = -6f + breath;
 			w[P_LARM_X] = -6f + breath;
-		} else if (flying()) {
+		} else if (flying() || overPet()) {
 			// v0.15.15: the Iron Man flight pose. Hovering / climbing: upright, arms down and out with the palms pushing
 			// at the ground, a knee bent. Cruising: leant far forward into the flight, arms straight back along the
 			// body (palm repulsors trailing), legs together and straight -- blended by the horizontal speed.
