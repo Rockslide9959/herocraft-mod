@@ -221,7 +221,7 @@ public class PowerDampenerGameTests implements FabricGameTest {
 				double[] was = before.get(k), now = numbers(p);
 				for (int i = 0; i < was.length; i++) {
 					if (was[i] - now[i] > Math.abs(was[i]) * (WATCHED.get(i) == Attributes.MOVEMENT_SPEED ? 0.1 : 0.02) + 0.001) { // (a speedster is still picking up speed)
-						wrong.add(k + " came back with " + WATCHED.get(i).getRegisteredName() + " " + now[i] + ", had " + was[i]);
+						wrong.add(k + " came back with " + WATCHED.get(i).getRegisteredName() + " " + now[i] + ", had " + was[i] + " " + p.getActiveEffects() + " " + (p.getAttribute(WATCHED.get(i)) == null ? "" : p.getAttribute(WATCHED.get(i)).getModifiers()));
 					}
 				}
 			});
