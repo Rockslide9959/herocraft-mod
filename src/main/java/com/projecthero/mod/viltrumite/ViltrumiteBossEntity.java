@@ -243,10 +243,19 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 	}
 
+	private boolean saidKin;
+
 	/** A signature-move line, at most one every 20 s. */
 	private void moveLine() {
 		if (tickCount >= nextLineAt) {
 			nextLineAt = tickCount + 400;
+			// v0.18.11: once a fight, the first time, about somebody who has their blood
+			if (!saidKin && level() instanceof ServerLevel sl && getTarget() instanceof ServerPlayer p
+					&& com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(p)) {
+				saidKin = true;
+				speak(sl, "taunt.projecthero." + kind.id + ".kin");
+				return;
+			}
 			say("move");
 		}
 	}
