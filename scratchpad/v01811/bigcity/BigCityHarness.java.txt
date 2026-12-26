@@ -111,7 +111,8 @@ public final class BigCityHarness implements ClientModInitializer {
 		});
 	}
 
-	private static boolean drawn() {
+	/** Is all the land in sight there and drawn? */
+	private static boolean whole() {
 		Minecraft mc = Minecraft.getInstance();
 		int r = mc.options.renderDistance().get() - 1;
 		int cx = net.minecraft.util.Mth.floor(eye.x) >> 4, cz = net.minecraft.util.Mth.floor(eye.z) >> 4, missing = 0;
@@ -122,9 +123,15 @@ public final class BigCityHarness implements ClientModInitializer {
 				}
 			}
 		}
-		calm = missing == 0 && mc.levelRenderer.hasRenderedAllSections() ? calm + 1 : 0;
+		return missing == 0 && mc.levelRenderer.hasRenderedAllSections();
+	}
+
+	private static boolean drawn() {
+		calm = whole() ? calm + 1 : 0;
 		return calm > 12;
 	}
+
+	private static int held;
 
 	private static void go(Vec3 a, Vec3 b) {
 		eye = a;
@@ -227,6 +234,11 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	private static void film(Minecraft mc) {
+		if (frame > 0 && held < 2400 && !whole()) { // new land comes in first, no holes in the picture
+			held++;
+			return;
+		}
+		held = 0;
 		if (frame > 0) {
 			grab(filmDir, String.format("f%05d", frame));
 		}
@@ -668,7 +680,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		List<Vec3> looks = new ArrayList<>();
 		int L = plan.maxLevel();
 		if (what.equals("fly")) {
-			distance(30);
+			distance(26);
 			int n = 900;
 			for (int i = 0; i <= n; i++) {
 				double t = i / (double) n, a = Math.PI * 1.75 * t + 2.2, r = 330 - 210 * Math.sin(Math.PI * t);

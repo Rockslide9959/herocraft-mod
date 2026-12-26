@@ -90,6 +90,12 @@ final class CityWriter {
 			if (e instanceof Villager v) {
 				v.finalizeSpawn(level, level.getCurrentDifficultyAt(e.blockPosition()), MobSpawnType.STRUCTURE, null);
 				v.setVillagerData(v.getVillagerData().setType(VillagerType.byBiome(level.getBiome(e.blockPosition()))));
+				String home = s.lot() < 0 ? "" : c.plan.lots.get(s.lot()).type();
+				if (home.startsWith("depot_") || home.endsWith("maintenance_depot")) {
+					// the City has its builders from the start; without the point of experience the job would be lost before the bench is found
+					v.setVillagerData(v.getVillagerData().setProfession(com.projecthero.mod.city.CityBlocks.REPAIR_WORKER));
+					v.setVillagerXp(1);
+				}
 				v.setPersistenceRequired();
 			} else if (e instanceof IronGolem g) {
 				g.finalizeSpawn(level, level.getCurrentDifficultyAt(e.blockPosition()), MobSpawnType.STRUCTURE, null);

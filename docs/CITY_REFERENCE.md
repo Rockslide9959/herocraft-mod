@@ -638,7 +638,8 @@ unchanged). In-game harness: `scratchpad/v01811/bigcity/`.
 - `BigCityOreMixin`: no pocket of ore, gravel, dirt or stone varieties above `Underground.lowest - 18` in or beside a big
   City's chunks. Without it coal turned up in the pavement, and which chunk came first decided where.
 - Builders are counted once their chunk has been loaded: a player who has not been near `depot_west` or `depot_east` sees
-  fewer than 12 in `CityRepair.stats`. The City hires one every 20 minutes while the count is short.
+  fewer than 12 in `CityRepair.stats`. The people of the three depots start out as Repair Workers
+  (`CityWriter.people`). The City hires one every 20 minutes while the count is short.
 
 ### Checked in the running game (2026-12-26, seed 1)
 
