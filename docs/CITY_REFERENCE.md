@@ -635,3 +635,15 @@ unchanged). In-game harness: `scratchpad/v01811/bigcity/`.
 - `BigCityGuard`: no structure of any step starts within 8 chunks of a big City, except the deep steps (strongholds,
   underground decoration, ores) and deep places such as ancient cities and trial chambers.
 - Repair Benches: 12 per City (five in each of `depot_west` and `depot_east`, two in the old maintenance depot).
+- `BigCityOreMixin`: no pocket of ore, gravel, dirt or stone varieties above `Underground.lowest - 18` in or beside a big
+  City's chunks. Without it coal turned up in the pavement, and which chunk came first decided where.
+- Builders are counted once their chunk has been loaded: a player who has not been near `depot_west` or `depot_east` sees
+  fewer than 12 in `CityRepair.stats`. The City hires one every 20 minutes while the count is short.
+
+### Checked in the running game (2026-12-26, seed 1)
+
+Harness: `scratchpad/v01811/bigcity` (`client.sh`, `pack.sh` for the finished jar with the modpack's mods, `cmp.js`).
+
+- All 1,444 chunks from the middle outwards and in random order: 18,772 sections identical.
+- 6,366,294 planned blocks: only frozen water and snow on top differ from the plan.
+- Blast into a street and a shop: 1,358 blocks broken, all back within five minutes.
