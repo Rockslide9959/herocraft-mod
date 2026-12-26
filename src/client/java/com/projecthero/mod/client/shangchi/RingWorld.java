@@ -25,7 +25,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 Shang-Chi: the rings that are off his arms, their ember trails, and the strands of fire that hold a chain of them together. */
+/** v0.18.11 Shang-Chi: the rings that are off his arms, the smears they leave, and the energy that holds a chain of them together ({@link RingFire}). */
 final class RingWorld {
 	private static final java.util.Random RND = new java.util.Random();
 
@@ -85,36 +85,81 @@ final class RingWorld {
 				pose.pushPose();
 				pose.translate(at.x - eye.x, at.y - eye.y, at.z - eye.z);
 				pose.mulPose(v.at.rot);
-				RingMesh.draw(pose.last(), buffers, light, v.at.r, v.at.r, Math.min(0.075f, v.at.r * 0.13f), v.at.half, 0f, v.heat, i, time, 0f, far > 28 * 28);
+				RingMesh.draw(pose.last(), buffers, light, t.ink, v.at.r, v.at.r, Math.min(0.075f, v.at.r * 0.13f), v.at.half, 0f, v.heat, i, time, 0f, far > 28 * 28);
 				pose.popPose();
 			}
 			RingShape dragon = t.shape(RingShape.DRAGON);
 			if (dragon != null) {
-				DragonMesh.draw(pose, buffers, dragon, t.shapeAge(dragon), eye, partial);
+				DragonMesh.draw(pose, buffers, dragon, t.shapeAge(dragon), eye, partial, t.ink);
 			}
-			VertexConsumer vc = buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW);
-			Matrix4f m = pose.last().pose();
+			RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
 			for (int i = 0; i < RingsState.COUNT; i++) {
 				RingFlight.View v = t.views[i];
 				if (!v.onArm) {
 					RingShape in = v.state.mode() == Ring.SHAPE ? t.shape(v.state.shape()) : null;
-					trail(vc, m, v, eye, in != null && in.kind() != RingShape.WHIP && in.kind() != RingShape.GIANT && !RingShape.chain(in.kind()));
+					boolean charge = in != null && in.kind() == RingShape.CHARGE, chain = in != null && (in.kind() == RingShape.WHIP || RingShape.chain(in.kind()));
+					if (!charge) {
+						trail(g, t.ink, v, in != null && in.kind() != RingShape.GIANT && !chain, i);
+					}
+					RingFire.rim(g, t.ink, v.at, i * 7 + 3, v.heat * (chain ? 0.8f : 1));
 					double sp = v.v0.length();
-					if (!Minecraft.getInstance().isPaused() && sp > 0.12 && RND.nextFloat() < Math.min(0.28, sp * 0.3)) {
-						RingSparks.shed(v.at, v.v0);
+					if (!Minecraft.getInstance().isPaused() && sp > 0.12 && RND.nextFloat() < Math.min(0.42, sp * 0.4)) {
+						RingSparks.shed(v.at, v.v0, t.ink);
 					}
 				}
 			}
-			strands(vc, m, p, t, eye, partial);
-			shock(vc, m, p, t, eye, partial);
+			strands(g, p, t, partial);
+			gathering(g, p, t, partial);
+			shock(g, p, t, partial);
 		}
-		RingSparks.render(pose.last().pose(), buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), cam);
+		RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
+		RingFire.flashes(g);
+		RingSparks.render(g);
 	}
 
-	/** The Dragon Palm: thin rings of pressed air race out of his hand, wider and fainter as they go, with streaks between them. */
-	private static void shock(VertexConsumer vc, Matrix4f m, Player p, RingFlight.Track t, Vec3 eye, float partial) {
+	/** Z held: the energy ball grows before him, the rings racing round it, each drawing a bright loop. */
+	private static void gathering(RingFire.Brush g, Player p, RingFlight.Track t, float partial) {
+		RingShape sh = t.shape(RingShape.CHARGE);
+		if (sh == null || !ShangChi.charging(p)) {
+			return;
+		}
+		double age = t.shapeAge(sh);
+		Vec3 c = RingShapes.ball(p, partial);
+		RingShapes.Place at = new RingShapes.Place();
+		int cuts = c.distanceToSqr(g.eye()) > 30 * 30 ? 5 : 12;
+		double back = 5.5 + 3 * t.ballK;
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			RingFlight.View v = t.views[i];
+			if (v.onArm || v.state.mode() != Ring.SHAPE || v.state.shape() != RingShape.CHARGE) {
+				continue;
+			}
+			double in = Mth.clamp((ShangClock.now() - v.since - 5) / 5, 0, 1); // (once it is on its way round)
+			Vec3 last = v.at.pos;
+			for (int j = 1; j <= cuts && in > 0; j++) {
+				double ago = back * j / cuts;
+				RingShapes.orbit(p, v.state.idx(), Math.max(1, sh.n()), age, ago, partial, at);
+				float a = (1 - (j - 1) / (float) cuts) * (float) in, b = (1 - j / (float) cuts) * (float) in;
+				float wob = 0.7f + 0.6f * RingFire.noise(ago - age, i);
+				RingFire.soft(g, last, at.pos, 0.085f * a * wob, 0.085f * b * wob, t.ink.at(0.35f, 0.6f * a), t.ink.at(0.3f, 0.6f * b));
+				RingFire.line(g, last, at.pos, 0.020f * a * wob, 0.020f * b * wob, t.ink.at(0.55f + 0.4f * a, 0.95f * a), t.ink.at(0.55f + 0.4f * b, 0.95f * b));
+				last = at.pos;
+			}
+		}
+		float r = RingShapes.ballSize(age);
+		RingFire.ball(g, t.ink, c, r, t.ballK, 41);
+		RingFire.pool(g, t.ink, c, 0.8f + 1.8f * t.ballK, 0.35f + 0.65f * t.ballK);
+	}
+
+	/** The Dragon Palm: the ball bursts out of his hands, dragging fire or lightning, with thin rings of pressed air round it, and strikes at the end. */
+	private static void shock(RingFire.Brush g, Player p, RingFlight.Track t, float partial) {
+		VertexConsumer vc = g.vc();
+		Matrix4f m = g.m();
+		Vec3 eye = g.eye();
 		com.projecthero.mod.shangchi.data.ShangState s = ShangChi.peek(p);
-		float age = s != null && s.anim == com.projecthero.mod.shangchi.ShangAnim.PALM ? ShangPose.clipAge(p) - 4 : -1;
+		float age = s != null && s.anim == com.projecthero.mod.shangchi.ShangAnim.PALM ? ShangPose.clipAge(p) - 4 : -100;
+		if (age > -5 && age < 0 && !t.ballSpent) { // drawn back for the push
+			RingFire.ball(g, t.ink, RingShapes.ball(p, partial), RingShapes.ballSize(t.ballK * com.projecthero.mod.shangchi.ShangTable.PALM_FULL + 6), t.ballK, 41);
+		}
 		if (age < 0 || age > 13) {
 			t.shockDir = null;
 			return;
@@ -124,14 +169,30 @@ final class RingWorld {
 			t.shockFrom = p.getEyePosition(partial).add(0, -0.4, 0).add(t.shockDir.scale(0.8));
 		}
 		Vec3 dir = t.shockDir, side = RingPaths.side(dir), up = side.cross(dir);
+		double reach = 12 * (0.6 + 0.4 * t.ballK);
+		if (!t.ballSpent) {
+			double at = Math.min(1, age / 7), d = reach * (1 - Math.pow(1 - at, 1.6));
+			Vec3 c = t.shockFrom.add(dir.scale(d)), tail = t.shockFrom.add(dir.scale(Math.max(0, d - 2.6 - 1.4 * t.ballK)));
+			float r = (0.24f + 0.22f * t.ballK) * (1 - 0.25f * (float) at);
+			RingFire.bond(g, t.ink, f -> tail.lerp(c, f), 14, tail.distanceTo(c), 0.10f + 0.10f * t.ballK, 77, 1);
+			RingFire.ball(g, t.ink, c, r, 1, 43);
+			RingFire.pool(g, t.ink, c, 1.6f, 1);
+			var hit = p.level().clip(new net.minecraft.world.level.ClipContext(t.shockFrom, c.add(dir.scale(0.4)), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+					net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+			boolean wall = hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+			if (at >= 1 || wall) {
+				t.ballSpent = true;
+				RingFire.impact(wall ? hit.getLocation().subtract(dir.scale(0.2)) : c, t.ink, 0.5f + 0.9f * t.ballK);
+			}
+		}
 		for (int j = 0; j < 5; j++) {
 			float a = age - j * 1.1f;
 			if (a <= 0 || a > 8) {
 				continue;
 			}
-			double d = 12 * (1 - Math.pow(1 - a / 8, 1.8)), r = 0.35 + d * 0.21;
+			double d = reach * (1 - Math.pow(1 - a / 8, 1.8)), r = 0.35 + d * 0.21;
 			float k = 1 - a / 8;
-			int col = Math.round(150 * k * k) << 24 | (j % 2 == 0 ? 0xFFF1D8 : 0xD8F0FF);
+			int col = t.ink.at(j % 2 == 0 ? 0.9f : 0.5f, 0.6f * k * k);
 			Vec3 mid = t.shockFrom.add(dir.scale(d)), last = null;
 			for (int q = 0; q <= 32; q++) {
 				double w = q * Math.PI / 16, rr = r * (1 + 0.03 * Math.sin(w * 5 + j * 2 + age));
@@ -145,90 +206,159 @@ final class RingWorld {
 		for (int q = 0; q < 14; q++) {
 			double w = q * 2.399, a = age - (q % 4) * 0.7;
 			if (a > 0 && a < 7) {
-				double d = 12 * (1 - Math.pow(1 - a / 7, 1.8)), r = 0.25 + d * 0.2 * (0.5 + 0.5 * (q % 3) / 2.0);
+				double d = reach * (1 - Math.pow(1 - a / 7, 1.8)), r = 0.25 + d * 0.2 * (0.5 + 0.5 * (q % 3) / 2.0);
 				Vec3 out = side.scale(Math.cos(w)).add(up.scale(Math.sin(w)));
 				float k = (float) (1 - a / 7);
 				ribbon(vc, m, t.shockFrom.add(dir.scale(d)).add(out.scale(r)), t.shockFrom.add(dir.scale(Math.max(0, d - 2.2 * k))).add(out.scale(r * 0.8)), eye, 0.018f, 0f,
-						Math.round(170 * k) << 24 | 0xFFFFFF, 0x00FFFFFF);
+						t.ink.at(0.95f, 0.67f * k), t.ink.at(0.5f, 0));
 			}
 		}
 	}
 
-	/** Two thin tails of embers from opposite sides of the hoop: they wind round each other as it spins. */
-	private static void trail(VertexConsumer vc, Matrix4f m, RingFlight.View v, Vec3 eye, boolean calm) {
+	/** Behind a flying ring: a wide soft smear as broad as the ring, and a thin bright tail from each side of the hoop, winding round each other. */
+	private static void trail(RingFire.Brush g, RingInk ink, RingFlight.View v, boolean calm, int seed) {
 		boolean held = v.state.mode() == Ring.SHAPE && calm;
-		double now = ShangClock.now(), life = held ? 1.9 : 4.2;
-		float wide = held ? 0.014f : 0.030f, strong = held ? 0.5f : 0.85f;
+		double now = ShangClock.now(), life = held ? 1.9 : 4.6;
+		float wide = held ? 0.012f : 0.024f, strong = held ? 0.5f : 0.9f;
 		if (v.trailHead < 0 || v.v0.lengthSqr() < 0.01) {
 			return;
 		}
 		int n = v.trail.length;
-		Vec3[] line = new Vec3[n + 1];
+		Vec3[][] line = new Vec3[2][n + 1];
 		Vector3f rim = v.at.rot.transform(new Vector3f(v.at.r, 0, 0));
-		for (int side = 0; side < (held ? 1 : 2); side++) {
-			line[0] = side == 0 ? v.at.pos.add(rim.x, rim.y, rim.z) : v.at.pos.subtract(rim.x, rim.y, rim.z);
-			int len = 1;
-			for (int j = 0; j < n; j++) {
-				int k = (v.trailHead - j + n) % n;
-				if (now - v.trailAt[k] > life || v.trail[k][side] == null) {
-					break;
-				}
-				if (line[len - 1].distanceToSqr(v.trail[k][side]) > 1.0e-4) {
-					line[len++] = v.trail[k][side];
-				}
+		line[0][0] = v.at.pos.add(rim.x, rim.y, rim.z);
+		line[1][0] = v.at.pos.subtract(rim.x, rim.y, rim.z);
+		int len = 1;
+		for (int j = 0; j < n; j++) {
+			int k = (v.trailHead - j + n) % n;
+			if (now - v.trailAt[k] > life || v.trail[k][0] == null) {
+				break;
 			}
-			// a smooth curve through them, however few frames there are
-			Vec3 a = line[0];
-			float ka = 1;
-			for (int j = 0; j + 1 < len; j++) {
-				Vec3 p0 = line[Math.max(0, j - 1)], p1 = line[j], p2 = line[j + 1], p3 = line[Math.min(len - 1, j + 2)];
-				int cuts = Mth.clamp((int) (p1.distanceTo(p2) * 4), 1, 6);
-				for (int q = 1; q <= cuts; q++) {
-					double f = q / (double) cuts, f2 = f * f, f3 = f2 * f;
-					Vec3 b = p1.scale(2).add(p2.subtract(p0).scale(f)).add(p0.scale(2).subtract(p1.scale(5)).add(p2.scale(4)).subtract(p3).scale(f2))
-							.add(p1.scale(3).subtract(p0).subtract(p2.scale(3)).add(p3).scale(f3)).scale(0.5);
-					float kb = 1 - (float) ((j + f) / (len - 1));
-					ribbon(vc, m, a, b, eye, wide * ka, wide * kb, RingSparks.colour(ka * 0.75f, ka * strong), RingSparks.colour(kb * 0.75f, kb * strong));
-					a = b;
-					ka = kb;
+			if (line[0][len - 1].distanceToSqr(v.trail[k][0]) > 1.0e-4) {
+				line[0][len] = v.trail[k][0];
+				line[1][len++] = v.trail[k][1];
+			}
+		}
+		if (len < 2) {
+			return;
+		}
+		float fast = held ? 0 : (float) Mth.clamp((v.v0.length() - 0.25) / 0.9, 0, 1);
+		int beat = Mth.floor(now / 1.6);
+		// a smooth curve through them, however few frames there are
+		Vec3 a = line[0][0], b = line[1][0];
+		float ka = 1;
+		int step = 0;
+		for (int j = 0; j + 1 < len; j++) {
+			int cuts = Mth.clamp((int) (line[0][j].distanceTo(line[0][j + 1]) * 4), 1, 6);
+			for (int q = 1; q <= cuts; q++) {
+				double f = q / (double) cuts;
+				Vec3 a1 = curve(line[0], len, j, f), b1 = curve(line[1], len, j, f);
+				float kb = 1 - (float) ((j + f) / (len - 1));
+				step++;
+				if (fast > 0) {
+					Vec3 ma = a.add(b).scale(0.5), mb = a1.add(b1).scale(0.5);
+					float w = v.at.r * (0.95f + 0.35f * RingFire.noise(step * 0.7 - now * 0.5, seed));
+					RingFire.soft(g, ma, mb, w * (0.55f + 0.45f * ka), w * (0.55f + 0.45f * kb), ink.at(0.35f + 0.2f * ka, 0.42f * ka * ka * fast), ink.at(0.35f + 0.2f * kb, 0.42f * kb * kb * fast));
 				}
+				Vec3 a2 = a1, b2 = b1;
+				if (ink.cool && !held) { // jagged, not smooth
+					double z = 0.10 * (1 - kb * 0.6);
+					a2 = a1.add((RingFire.hash(step, beat + seed) - 0.5) * z, (RingFire.hash(step, beat + seed + 1) - 0.5) * z, (RingFire.hash(step, beat + seed + 2) - 0.5) * z);
+					b2 = b1.add((RingFire.hash(step, beat + seed + 3) - 0.5) * z, (RingFire.hash(step, beat + seed + 4) - 0.5) * z, (RingFire.hash(step, beat + seed + 5) - 0.5) * z);
+				}
+				float fray = ink.cool ? 1 : 0.55f + 0.9f * RingFire.noise(step * 1.1 - now * 0.6, seed + 9);
+				int ca = ink.at(0.25f + ka * 0.6f, ka * strong), cb = ink.at(0.25f + kb * 0.6f, kb * strong);
+				RingFire.line(g, a, a2, wide * ka * fray, wide * kb * fray, ca, cb);
+				if (!held) {
+					RingFire.line(g, b, b2, wide * ka * fray, wide * kb * fray, ca, cb);
+				}
+				a = a2;
+				b = b2;
+				ka = kb;
 			}
 		}
 	}
 
-	/** What holds the rings of a chain, the whip and the stilts together: two fine strands of fire winding through them. */
-	private static void strands(VertexConsumer vc, Matrix4f m, Player p, RingFlight.Track t, Vec3 eye, float partial) {
+	private static Vec3 curve(Vec3[] line, int len, int j, double f) {
+		Vec3 p0 = line[Math.max(0, j - 1)], p1 = line[j], p2 = line[j + 1], p3 = line[Math.min(len - 1, j + 2)];
+		double f2 = f * f, f3 = f2 * f;
+		return p1.scale(2).add(p2.subtract(p0).scale(f)).add(p0.scale(2).subtract(p1.scale(5)).add(p2.scale(4)).subtract(p3).scale(f2)).add(p1.scale(3).subtract(p0).subtract(p2.scale(3)).add(p3).scale(f3))
+				.scale(0.5);
+	}
+
+	/** What holds the rings of a chain, the whip and the stilts together: the energy running through them. */
+	private static void strands(RingFire.Brush g, Player p, RingFlight.Track t, float partial) {
 		if (t.seen == null) {
 			return;
 		}
-		double time = ShangClock.now();
 		for (RingShape sh : t.seen.shapes()) {
 			double age = t.shapeAge(sh);
 			if (RingShape.chain(sh.kind())) {
 				Vec3 hand = t.hand(p, true, partial), hook = RingShapes.hook(sh, age, hand, partial);
 				double len = hook.distanceTo(hand);
-				twist(vc, m, eye, f -> RingShapes.chain(hand, hook, sh, age, f), (int) Mth.clamp(len * 2.2, 10, 60), len, 0.045, time);
+				RingFire.bond(g, t.ink, f -> RingShapes.chain(hand, hook, sh, age, f), (int) Mth.clamp(len * 3, 10, 54), len, 0.075f, 11, 1);
 			} else if (sh.kind() == RingShape.WHIP && age > 1.5) {
 				Vec3 look = Vec3.directionFromRotation(0, p.getViewYRot(partial)), side = RingPaths.side(look), feet = p.getPosition(partial);
-				twist(vc, m, eye, f -> RingShapes.whip(p, t, look, side, feet, age, f, partial), 30, 7, 0.05, time);
+				float on = (float) Mth.clamp((19 - age) / 4, 0, 1);
+				RingFire.bond(g, t.ink, f -> RingShapes.whip(p, t, look, side, feet, age, f, partial), 32, 7, 0.13f, 12, on);
+				// the sweep behind it, fading
+				for (int j = 1; j <= 3; j++) {
+					double then = age - j * 0.55;
+					if (then > 2.5 && age < 13) {
+						Vec3 last = null;
+						for (int k = 3; k <= 12; k++) {
+							Vec3 at = RingShapes.whip(p, t, look, side, feet, then, k / 12.0, partial);
+							if (last != null) {
+								int c = t.ink.at(0.42f - 0.08f * j, on * (0.36f - 0.09f * j) * k / 12f);
+								RingFire.soft(g, last, at, 0.34f, 0.34f, c, c);
+							}
+							last = at;
+						}
+					}
+				}
 			} else if (sh.kind() == RingShape.STILTS) {
 				for (int f = 0; f < 2; f++) {
 					Vec3 a = t.stilt(p, f == 0, partial), b = t.shoe(p, f == 0, partial);
 					double len = a.distanceTo(b), in = Mth.clamp(age / 8, 0, 1);
 					if (len > 0.5) {
-						twist(vc, m, eye, k -> b.lerp(a, k * in), (int) Mth.clamp(len * 3, 8, 40), len, 0.09, time);
+						RingFire.bond(g, t.ink, k -> b.lerp(a, k * in), (int) Mth.clamp(len * 4, 8, 36), len, 0.075f, 13 + f, 0.9f);
 					}
 				}
 			} else if (sh.kind() == RingShape.LADDER || sh.kind() == RingShape.BRIDGE || sh.kind() == RingShape.LAUNCHER) {
-				hung(vc, m, t, sh, eye, time);
+				hung(g, t, sh);
+			} else if (sh.kind() == RingShape.SHIELD || sh.kind() == RingShape.PLATFORM) {
+				joined(g, t, sh);
+			}
+		}
+	}
+
+	/** Shield and platform: each ring joined to the next. */
+	private static void joined(RingFire.Brush g, RingFlight.Track t, RingShape sh) {
+		RingFlight.View[] by = new RingFlight.View[RingsState.COUNT];
+		for (RingFlight.View v : t.views) {
+			if (!v.onArm && v.state.mode() == Ring.SHAPE && v.state.shape() == sh.kind() && v.state.idx() < by.length) {
+				by[v.state.idx()] = v;
+			}
+		}
+		boolean shield = sh.kind() == RingShape.SHIELD;
+		int from = shield ? 3 : 0, n = Math.min(by.length, sh.n());
+		for (int i = from; i < n; i++) {
+			int j = i + 1 < n ? i + 1 : shield ? from : -1;
+			if (j < 0 || by[i] == null || by[j] == null || !shield && (i == 2 || i == 6)) {
+				continue;
+			}
+			Vec3 a = by[i].at.pos, b = by[j].at.pos;
+			double len = a.distanceTo(b);
+			if (len < 1.6) {
+				RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, len, 0.045f, 50 + i, shield ? 0.75f : 0.6f);
 			}
 		}
 	}
 
 	/** Ladder, bridge, launcher: neighbours joined at both rims. */
-	private static void hung(VertexConsumer vc, Matrix4f m, RingFlight.Track t, RingShape sh, Vec3 eye, double time) {
+	private static void hung(RingFire.Brush g, RingFlight.Track t, RingShape sh) {
 		RingFlight.View last = null;
-		Vec3 side = sh.kind() == RingShape.LADDER ? RingPaths.side(Vec3.ZERO.equals(sh.b()) ? new Vec3(0, 0, 1) : new Vec3(0, 0, 1)) : RingPaths.side(sh.b());
+		Vec3 side = sh.kind() == RingShape.LADDER ? RingPaths.side(new Vec3(0, 0, 1)) : RingPaths.side(sh.b());
 		for (int k = 0; k < RingsState.COUNT; k++) {
 			int i = k % 2 == 0 ? k / 2 : 5 + k / 2;
 			RingFlight.View v = t.views[i];
@@ -242,30 +372,10 @@ final class RingWorld {
 			if (last != null && last.at.pos.distanceTo(v.at.pos) < 2.2) {
 				for (int s = -1; s <= 1; s += 2) {
 					Vec3 a = last.at.pos.add(side.scale(s * last.at.r * 0.9)), b = v.at.pos.add(side.scale(s * v.at.r * 0.9));
-					float w = (float) (0.75 + 0.25 * Math.sin(time * 0.3 + k + s));
-					ribbon(vc, m, a, b, eye, 0.016f, 0.016f, RingSparks.colour(0.75f, 0.6f * w), RingSparks.colour(0.75f, 0.6f * w));
+					RingFire.bond(g, t.ink, f -> a.lerp(b, f), 6, a.distanceTo(b), 0.04f, 60 + k * 2 + s, 0.8f);
 				}
 			}
 			last = v;
-		}
-	}
-
-	private static void twist(VertexConsumer vc, Matrix4f m, Vec3 eye, java.util.function.DoubleFunction<Vec3> line, int seg, double len, double wide, double time) {
-		for (int s = 0; s < 2; s++) {
-			Vec3 last = null;
-			for (int i = 0; i <= seg; i++) {
-				double f = i / (double) seg;
-				Vec3 at = line.apply(f), d = line.apply(Math.min(1, f + 0.02)).subtract(line.apply(Math.max(0, f - 0.02)));
-				Vec3 a = RingPaths.side(d), b = a.cross(d.lengthSqr() < 1.0e-9 ? new Vec3(0, 1, 0) : d.normalize());
-				double w = f * len * 2.6 - time * 0.55 + s * Math.PI, r = wide * Math.min(1, Math.min(f, 1 - f) * 8 + 0.15);
-				at = at.add(a.scale(Math.cos(w) * r)).add(b.scale(Math.sin(w) * r));
-				if (last != null) {
-					float k = 0.65f + 0.25f * (float) Math.sin(f * 21 - time * 0.9 + s);
-					int col = RingSparks.colour(k, 0.85f);
-					ribbon(vc, m, last, at, eye, 0.017f, 0.017f, col, col);
-				}
-				last = at;
-			}
 		}
 	}
 

@@ -129,13 +129,18 @@ public final class TempleMasterRenderer extends LivingEntityRenderer<TempleMaste
 		ring(p, axis, 0.17f + 0.008f * (i / 2) + 0.05f * Mth.sin(k * Mth.PI), 0.25f + 0.75f * Math.min(1, k * 4), i, now * 0.4, now, pose, buffers, k > 0 ? light : lit);
 	}
 
+	/** His rings burn blue, as his did in the film. */
+	private static RingInk ink() {
+		return RingInk.of(com.projecthero.mod.shangchi.RingColour.BLUE);
+	}
+
 	/** One ring in the air at {@code p} from his feet, its hole along {@code axis}. */
 	private static void ring(Vec3 p, Vec3 axis, float r, float heat, int seed, double turn, double now, PoseStack pose, MultiBufferSource buffers, int light) {
 		pose.pushPose();
 		pose.translate(p.x, p.y, p.z);
 		pose.mulPose(new Quaternionf().rotationTo(0, 1, 0, (float) axis.x, (float) axis.y, (float) axis.z));
 		pose.mulPose(Axis.YP.rotation((float) turn * 0.3f));
-		RingMesh.draw(pose.last(), buffers, heat > 0.9f ? LightTexture.FULL_BRIGHT : light, r, r, 0.022f, 0.045f, 0, heat, seed, (float) now, 0, false);
+		RingMesh.draw(pose.last(), buffers, heat > 0.9f ? LightTexture.FULL_BRIGHT : light, ink(), r, r, 0.022f, 0.045f, 0, heat, seed, (float) now, 0, false);
 		pose.popPose();
 	}
 
@@ -165,9 +170,10 @@ public final class TempleMasterRenderer extends LivingEntityRenderer<TempleMaste
 					float size = (2.62f + 0.055f * k) / 16f, landed = (float) (now - m.ringsSeen - i * EACH - TO_ARMS);
 					pose.pushPose();
 					pose.translate((right ? -1 : 1) / 16f, RingFlight.SLOT[k] / 16f, 0);
-					RingMesh.draw(pose.last(), buffers, light, size, size, 0.30f / 16f, 0.41f / 16f, 1, Math.max(0.3f, 1 - landed / 20f), i, (float) now, 0, false);
+					RingMesh.draw(pose.last(), buffers, light, ink(), size, size, 0.30f / 16f, 0.41f / 16f, 1, Math.max(0.3f, 1 - landed / 20f), i, (float) now, 0, false);
 					pose.popPose();
 				}
+				RingLayer.arcs(pose, buffers, ink(), right, false, m.mode() == TempleMaster.FIGHTING && gone(m, 9) >= 1 ? 0.8f : 0, (float) now);
 				pose.popPose();
 			}
 		}

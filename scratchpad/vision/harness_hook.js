@@ -22,7 +22,7 @@ if (off) {
 	c = c.replace(hook, init);
 	for (const f of [cdir + 'VisionHarness.java', ...mixins.map((m) => cdir + 'mixin/' + m + '.java')]) if (fs.existsSync(f)) fs.unlinkSync(f);
 } else {
-	fs.copyFileSync(sp + 'VisionHarness.v0173.java.txt', cdir + 'VisionHarness.java');
+	fs.copyFileSync(sp + 'VisionHarness.v01811.java.txt', cdir + 'VisionHarness.java');
 	const parts = fs.readFileSync(sp + 'VisionHarnessMixins.v0173.java.txt', 'utf8').split(/^=== (\S+)\r?\n/m);
 	for (let i = 1; i < parts.length; i += 2) fs.writeFileSync(cdir + 'mixin/' + parts[i], parts[i + 1]);
 	if (!t.includes('VisionHarnessCamMixin')) { if (!t.includes(anchor)) throw new Error('mixin anchor'); t = t.replace(anchor, added); }

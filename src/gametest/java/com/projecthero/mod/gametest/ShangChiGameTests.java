@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.HeroNames;
 import com.projecthero.mod.hero.PowerSuppression;
+import com.projecthero.mod.shangchi.RingColour;
 import com.projecthero.mod.shangchi.RingConstructs;
 import com.projecthero.mod.shangchi.ShangAbilityManager;
 import com.projecthero.mod.shangchi.ShangChi;
@@ -113,6 +114,27 @@ public class ShangChiGameTests implements FabricGameTest {
 		helper.assertTrue(p.getMainHandItem().isEmpty(), "they are on his arms now");
 		helper.assertTrue(HeroNames.heroName(p) != null, "Shang-Chi on the name tag");
 		helper.assertTrue(Rings.onArms(p) == 10, "ten on his arms: " + Rings.onArms(p));
+		done(helper, p);
+	}
+
+	/** N: the ring colour is his own: kept in the save, through death and through losing the power; orange until he picks one. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void theRingColourIsKept(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		helper.assertTrue(RingColour.of(p) == RingColour.ORANGE, "orange to begin with: " + Integer.toHexString(RingColour.of(p)));
+		RingColour.pick(p, RingColour.BLUE);
+		helper.assertTrue(RingColour.of(p) == RingColour.BLUE, "blue now: " + Integer.toHexString(RingColour.of(p)));
+		helper.assertTrue(com.projecthero.mod.shangchi.data.ShangState.fromTag(ShangChi.state(p).toTag()).ringColour == RingColour.BLUE, "saved");
+		net.minecraft.nbt.CompoundTag old = ShangChi.state(p).toTag();
+		old.remove("ring_colour");
+		helper.assertTrue(com.projecthero.mod.shangchi.data.ShangState.fromTag(old).ringColour == RingColour.ORANGE, "an older save has the film's orange");
+		ShangChi.clearTransient(p);
+		helper.assertTrue(RingColour.of(p) == RingColour.BLUE, "kept through death");
+		ShangChi.revoke(p);
+		helper.assertTrue(ShangChi.grant(p) && RingColour.of(p) == RingColour.BLUE, "kept when the power is lost and found again");
+		RingColour.pick(p, 0x000000);
+		float[] dark = RingColour.hsv(RingColour.of(p));
+		helper.assertTrue(dark[2] > 0.3f, "never too dark to see: " + dark[2]);
 		done(helper, p);
 	}
 

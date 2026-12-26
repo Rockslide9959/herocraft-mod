@@ -1,6 +1,7 @@
 // Adds / rewrites Shang-Chi's texts in en_us.json key by key (after the anchor line); never touches another key.
 const fs = require('fs'), F = 'src/main/resources/assets/projecthero/lang/en_us.json';
 const A = 'projecthero.shang_chi.ability.', K = 'projecthero.shang_chi.construct.', M = 'message.projecthero.shang_chi.', G = 'projecthero.guide.shang_chi';
+const S = 'screen.projecthero.shang_chi.colour';
 const TM = 'message.projecthero.temple_master.';
 const T = {
 	'projecthero.hero_name.shang_chi': 'Shang-Chi', 'projecthero.hero_tier.shang_chi': 'Shang-Chi', 'projecthero.squad.identity.shang_chi': 'Shang-Chi',
@@ -23,6 +24,11 @@ const T = {
 	[A + 'shield']: 'Ring Shield', [A + 'shield.desc']: 'Hold: the rings spin in front of you. Projectiles fly back to whoever shot them, and hits from the front do 70% less.',
 	[A + 'style']: 'Switch style / hold: Ring Wheel', [A + 'style.desc']: 'Tap to switch style. Iron Fist hits harder. Wind runs and strikes faster and dodges further. Hold for the Ring Wheel. While a ring construct is out, a tap puts it away.',
 	[A + 'wheel']: 'Ring Wheel', [A + 'stomp']: 'Stomp', [A + 'stomp.desc']: 'On the stilts: one stack comes down hard. 18 damage around it.',
+	[A + 'colour']: 'Ring colour', [A + 'colour.desc']: 'Pick the one colour of your rings, or mix your own. They keep it on your arms and glow in it when you use them. Warm colours burn like molten metal, cool ones crackle like lightning.',
+	[S]: 'Ring Colour', [S + '.rest']: 'Resting', [S + '.active']: 'Active', [S + '.hue']: 'Colour', [S + '.sat']: 'Strength', [S + '.val']: 'Brightness', [S + '.keep']: 'Keep', [S + '.cancel']: 'Cancel',
+	[S + '.drag']: 'Drag to turn', [S + '.own']: 'Your own', [S + '.warm']: 'Burns like molten metal', [S + '.cool']: 'Crackles like lightning', [S + '.hex']: 'Colour code',
+	[S + '.orange']: 'Ember Orange', [S + '.blue']: 'Storm Blue', [S + '.red']: 'Red', [S + '.gold']: 'Gold', [S + '.green']: 'Green', [S + '.jade']: 'Jade', [S + '.cyan']: 'Ice', [S + '.purple']: 'Purple',
+	[S + '.pink']: 'Pink', [S + '.rose']: 'Rose', [S + '.white']: 'White', [S + '.crimson']: 'Crimson',
 	'screen.projecthero.shang_chi.wheel': 'Ring Wheel', 'screen.projecthero.shang_chi.wheel.hint': 'Let go to choose',
 	[K + 'stilts']: 'Stilts', [K + 'stilts.desc']: 'Rings stack up under your feet and carry you over walls, water and enemies. Space makes them longer, Sneak shorter. R stomps.',
 	[K + 'hook']: 'Grapple', [K + 'hook.desc']: 'The chain goes where you look: it pulls you to a block, or pulls an enemy or a dropped item to you.',
