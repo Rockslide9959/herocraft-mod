@@ -48,6 +48,7 @@ Falling: whoever is in the air when the powers go floats down, with no fall dama
 **Cuffs** (`cuffs`): 2 s hold; target at or under 30% health (it may heal up to 20% more during the hold), knocked down, webbed up, heavily slowed (Slowness IV+), powerless or dampened; not squadmates while friendly
 fire is off. Last 3 min of world time (also while offline). A friend frees in 3 s, the key at once, whoever put them on by sneaking and holding. 90 taps of Jump, five a second
 at most: about 20 s. 10 s before the same player can be cuffed again. Death and freeing give the cuffs back; breaking out or running out breaks them.
+Machines too: no key and no direct hit of a cuffed player works, not a suit's (their own or a sent one), Power Armour's or a gun's. The suit stays on.
 Lead: pulls beyond 4 blocks, lets go at 14, on a dimension change, or when the leader is cuffed or down.
 
 **Criminals** (`arrests`): crooks of a street crime and the Syndicate's thugs, gunmen and enforcers. The arrest counts for the crime like a defeat. Hand in within about 4 blocks of a City
