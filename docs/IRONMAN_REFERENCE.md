@@ -5414,7 +5414,8 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   An arm builds out of the side plates, its hand slams down (14.5), it pushes the chest up off the dog's back, the other plates run into it (back
   and chest, second arm, helmet, legs), it stands 0.85 beside the dog, eyes last. `SentryPet.climbSpot` picks the side: room for the suit and
   for the hand, level ground first, then the dog's right. No room on either side, or a broken suit: plate by plate, as before.
-  Dogs only (its pieces are the dog's plates); every other pet still gives the suit back plate by plate, or in parts with Micro-Repeaters.
+  Every other pet the same way (`DogClimbRig.Pet`, sizes from `PetBody`): off a small one it gets up beside it on the ground; off a mount it pushes
+  itself up from the back and lets itself down. With a rider on it, no room, or no ground beside it (a parrot in the air), plate by plate as before.
   `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
   nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
   Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
@@ -5441,6 +5442,19 @@ suit stands). Everything the dog does, they do, through the same `SentryPet`.
 - A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
   doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
 
+**A mount that flies** (`PetFlight`, user: "Yes, let it fly", to "Should a horse wearing the armour be able to fly while you ride it?"). Horse body and
+camel, saddled, the suit all on, the suit's owner in the saddle.
+- Keys: the riding keys only. Double-tap jump (`IronManActionPayload.TOGGLE_FLIGHT`, asked before any flight of the rider's own) takes off and lands; W
+  goes where they look (12 degrees up or down still count as level), jump climbs. `canJump` is false in the air, so there is no jump bar.
+- 1.1 blocks a tick (`CRUISE`; the fastest horse gallops 0.71), 2 energy a second, a word at 15%.
+- State: the synced `PET_FLIGHT` attachment on the mount, FLYING or SINKING with the tick it began. The server sets it (`toggle`, `tick`); the rider's
+  client moves the mount (`ridden`, in place of `LivingEntity.travelRidden`). `isNoGravity` is true meanwhile, which also keeps the server's check on
+  floating vehicles quiet.
+- Whatever ends it (dry, called back, broken, the rider gone, Shift) makes it SINK: 0.32 a tick, 0.13 over the last five blocks. The suit comes off
+  after it lands (`SentryPet.end` -> `PetFlight.land`). Unridden, the server lets it down itself.
+- Shift follows `SaddleShift` in this saddle, on the ground too, because of Shift + H; in the air it only ever sets the mount down.
+- Client: `PetFlightClient` (tilt round the saddle, rider included; legs; jets at the hooves and shoulders, placed by `PetArmorLayer.nozzles`; engine loop).
+
 **In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
 suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
 order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can be sent can go this way.
@@ -5452,7 +5466,7 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   gap before the whole suit is drawn.
 - Called back: in the air they are set down first. An Era III suit called with H goes straight onto its owner (`callSentry(owner, suit, wearer)`, an
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
-- A dog: `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
+- A dog or any other pet (`LentPartsClient`): `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
 **Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
@@ -5578,6 +5592,7 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | Hulkbuster I (`mark_8`) | helmet | 0.9 s: climb out (its own animation) | into the inventory |
 | Mk VI (`mark_2`) | helmet | 0.5 s: Suitcase / Sentry Mode choice | into the inventory |
 | Mk V | helmet | 0.5 s: Suitcase / Cloak choice (decloak while cloaked) | same as hold |
+| Mk XII | helmet | 0.5 s: Sentry Mode / Cloak choice (Uncloak while cloaked) | into the inventory |
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |

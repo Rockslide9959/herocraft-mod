@@ -322,6 +322,8 @@ public class IronManSentryEntity extends Entity {
 	/** v0.16.7 (user): a wrecked Hulkbuster, down on one knee and smoking until it reboots ({@link #wreck}). */
 	/** v0.18.11 (synced): on a trip with no way in right now: it waits outside. */
 	private static final EntityDataAccessor<Boolean> WAITING = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
+	/** v0.18.11 (user): the parked Mk XII's cloak is switched on (X, {@link #toggleCloak}); whether it hides right now is {@link #isInvisible}. */
+	private static final EntityDataAccessor<Boolean> CLOAK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> WRECKED = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<ItemStack>[] STACK_DATA = new EntityDataAccessor[] { HEAD, CHEST, LEGS, FEET };
@@ -1338,6 +1340,7 @@ public class IronManSentryEntity extends Entity {
 		builder.define(AUTO, false);
 		builder.define(STEP_TICK, 0);
 		builder.define(WRECKED, false);
+		builder.define(CLOAK, true);
 		builder.define(WAITING, false);
 	}
 
@@ -2848,6 +2851,11 @@ public class IronManSentryEntity extends Entity {
 		lendRecall = false;
 		homeBeside();
 		endLend();
+	}
+
+	/** Its owner, if they are in this world. */
+	ServerPlayer ownerInWorld() {
+		return owner((ServerLevel) level());
 	}
 
 	boolean calledBack() {
@@ -4362,10 +4370,40 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: a parked, running Mk XII Wraith can't be seen; its owner and their squad see a ghost of it ({@code IronManSentryRenderer}). */
 	private void hideWraith() {
-		boolean hide = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId()) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
+		boolean hide = canCloak() && getEntityData().get(CLOAK) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
 		if (isInvisible() != hide) {
 			setInvisible(hide);
 		}
+	}
+
+	/** Is this a Mk XII, the suit whose standing cloak X switches? */
+	public boolean canCloak() {
+		return com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId());
+	}
+
+	/** Either side: is its cloak switched on (it still shows while it opens, travels or is out of charge)? */
+	public boolean cloakOn() {
+		return canCloak() && getEntityData().get(CLOAK);
+	}
+
+	/** v0.18.11 (user): X without a suit on -- the standing Mk XII cloaks or uncloaks. False when it is not standing there ready. */
+	public boolean toggleCloak(ServerPlayer owner) {
+		if (!canCloak() || phase != PHASE_IDLE || isOpen() || busy() || isRemoved()) {
+			return false;
+		}
+		if (!powered()) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.e3mk12.sentry_no_power").withStyle(ChatFormatting.RED), true);
+			return true;
+		}
+		boolean on = !cloakOn();
+		getEntityData().set(CLOAK, on);
+		hideWraith();
+		ServerLevel level = (ServerLevel) level();
+		level.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 1, getZ(), 14, 0.3, 0.7, 0.3, 0.01);
+		level.playSound(null, getX(), getY(), getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.3f, on ? 1.6f : 0.9f);
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.e3mk12." + (on ? "sentry_cloaked" : "sentry_uncloaked"))
+				.withStyle(ChatFormatting.LIGHT_PURPLE), true);
+		return true;
 	}
 
 	/** v0.18.11 Era III: pay a share of the full charge; the last of it sends the suit dark. */
@@ -5383,6 +5421,7 @@ public class IronManSentryEntity extends Entity {
 		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
 		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		setMode(tag.getInt("Mode"));
+		getEntityData().set(CLOAK, !tag.getBoolean("Uncloaked")); // v0.18.11
 		setOpen(tag.getBoolean("Open"));
 		getEntityData().set(BACK, tag.getBoolean("OpenBack")); // v0.18.11
 		crated = tag.getBoolean("Crated");
@@ -5435,6 +5474,9 @@ public class IronManSentryEntity extends Entity {
 		tag.putFloat("Energy", energy);
 		if (asleep) {
 			tag.putBoolean("Asleep", true); // v0.18.11 Era III
+		}
+		if (canCloak() && !cloakOn()) {
+			tag.putBoolean("Uncloaked", true); // v0.18.11
 		}
 		if (reactor >= 0f) {
 			tag.putFloat("Reactor", reactor); // v0.16.7 (user) Era II

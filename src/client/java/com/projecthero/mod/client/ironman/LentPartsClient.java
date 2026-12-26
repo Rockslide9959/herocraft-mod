@@ -9,7 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.LentParts;
-import com.projecthero.mod.ironman.entity.PetPlates;
+import com.projecthero.mod.ironman.entity.PetBody;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
@@ -21,7 +21,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,6 +38,10 @@ final class LentPartsClient {
 	private static final Map<Integer, Entity> GIVERS = new HashMap<>();
 
 	private LentPartsClient() {
+	}
+
+	private static float folded(PetBody b) {
+		return b == PetBody.WOLF ? ON_DOG : Mth.clamp(ON_DOG * 1.25f / PetArmorPlates.of(b).onSuit(), 0.2f, 1f);
 	}
 
 	static void clear() {
@@ -72,8 +76,9 @@ final class LentPartsClient {
 
 	/** A part that has just left a dog: small and folded, not an arm's plates in the air. */
 	static MicroRepeaterClient.Frame fromGiver(int target, float since, MicroRepeaterClient.Frame fr) {
-		return GIVERS.get(target) instanceof Wolf
-				? new MicroRepeaterClient.Frame(fr.pos(), fr.rot(), fr.scale() * Mth.lerp(Mth.clamp(since / 8f, 0f, 1f), ON_DOG, 1f), 1f) : fr;
+		PetBody b = PetBody.of(GIVERS.get(target));
+		return b != null
+				? new MicroRepeaterClient.Frame(fr.pos(), fr.rot(), fr.scale() * Mth.lerp(Mth.clamp(since / 8f, 0f, 1f), folded(b), 1f), 1f) : fr;
 	}
 
 	/** Is part {@code p} still on {@code e}, who is giving the suit back? */
@@ -87,7 +92,7 @@ final class LentPartsClient {
 	}
 
 	/** How much of part {@code p} is on a dog (0 = nothing, 1 = all its plates in place), for {@link WolfArmorLayer}; and which suit. */
-	static float onDog(Wolf dog, Part p, float partial) {
+	static float onDog(LivingEntity dog, Part p, float partial) {
 		LentParts.Leaving lv = dog.getAttached(ModAttachments.LENT_LEAVING);
 		if (lv != null) {
 			SuitFlightClient.Flight f = SuitFlightClient.of(lv.target());
@@ -97,7 +102,7 @@ final class LentPartsClient {
 		return st == null || !st.on(p) ? 0f : st.timing().unfold(p, dog.level().getGameTime() - st.start() + partial);
 	}
 
-	static String suitOn(Wolf dog) {
+	static String suitOn(LivingEntity dog) {
 		LentParts.Leaving lv = dog.getAttached(ModAttachments.LENT_LEAVING);
 		MicroRepeaterCall.State st = dog.getAttached(ModAttachments.LENT_PARTS);
 		return lv != null ? lv.suitId() : st == null ? null : st.suitId();
@@ -135,9 +140,10 @@ final class LentPartsClient {
 	/** Part {@code p}'s place on a dog, or on the spot where the suit is put together again. */
 	static MicroRepeaterClient.Frame place(Entity e, Part p, float partial) {
 		Vec3 feet = e.getPosition(partial);
-		if (e instanceof Wolf dog) {
+		PetBody b = PetBody.of(e);
+		if (b != null && e instanceof LivingEntity dog) {
 			float yaw = Mth.rotLerp(partial, dog.yBodyRotO, dog.yBodyRot);
-			return new MicroRepeaterClient.Frame(feet.add(PetPlates.spot(p, yaw, dog.getScale())), MicroRepeaterClient.frameRot(yaw, new Quaternionf()), ON_DOG, 1f);
+			return new MicroRepeaterClient.Frame(feet.add(b.spot(p, yaw, PetBody.size(dog))), MicroRepeaterClient.frameRot(yaw, new Quaternionf()), folded(b), 1f);
 		}
 		return MicroRepeaterClient.onSuit(feet, e.getYRot(), new Quaternionf(), Vec3.ZERO, MicroRepeaterClient.restPoint(p, false));
 	}
@@ -145,7 +151,7 @@ final class LentPartsClient {
 	/** What has landed: on a dog the part shrinks as its plates come out of it; at home it stands there. */
 	static void landed(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 cam, MicroRepeaterClient.Live l, Entity e, float partial) {
 		boolean home = e instanceof IronManSentryEntity s && s.stepKind() == IronManSentryEntity.STEP_PARTS_BACK;
-		if (!home && !(e instanceof Wolf)) {
+		if (!home && PetBody.of(e) == null) {
 			return;
 		}
 		for (Part p : MicroRepeaterSchedule.PARTS) {

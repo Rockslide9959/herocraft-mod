@@ -329,7 +329,7 @@ public final class IronManSuitPage {
 			}
 			out.add(Component.empty());
 		}
-		hKey(out, suit, k.length > 6 ? k[6] : DEFAULT_KEYS[6]);
+		hKey(out, suit, k.length > 6 ? k[6] : DEFAULT_KEYS[6], k.length > 2 ? k[2] : DEFAULT_KEYS[2]);
 		if (!out.isEmpty() && out.get(out.size() - 1).getString().isEmpty()) {
 			out.remove(out.size() - 1);
 		}
@@ -593,7 +593,7 @@ public final class IronManSuitPage {
 	}
 
 	/** v0.18.11 (user): everything on H in this suit ({@code IronManHKey} has the rules). */
-	private static void hKey(List<Component> out, IronManSuit suit, String h) {
+	private static void hKey(List<Component> out, IronManSuit suit, String h, String x) {
 		String id = suit.id();
 		String free = Component.translatable(P + "move.free").getString();
 		String hold = Component.translatable(P + "move.hold_for", h, seconds(IronManHKey.holdTicks(id, false))).getString();
@@ -617,6 +617,12 @@ public final class IronManSuitPage {
 		} else {
 			line(out, hold, Component.translatable(P + "move.sentry_mode"), free, P + "move." + (EraOneMk7Moves.SUIT.equals(id) ? "e2mk7"
 					: EraTwoMk8Moves.SUIT.equals(id) ? "e2mk8" : EraTwoMk9Moves.SUIT.equals(id) ? "mk9" : id) + "_sentry.desc");
+			if (com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(id)) { // v0.18.11 (user): hold H is a choice, X the standing one's cloak
+				line(out, hold, Component.translatable(P + "move.mk5_cloak"), Component.translatable(P + "move.mk5_cloak.breaks",
+						(int) com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE).getString(), P + "move.mk12_cloak.desc");
+				line(out, Component.translatable(P + "move.unsuited", x).getString(), Component.translatable(P + "move.mk12_sentry_x"), free,
+						P + "move.mk12_sentry_x.desc");
+			}
 		}
 		if (IronManHKey.storesOnSneak(id)) {
 			line(out, Component.translatable(P + "move.shift_hold_s", h, seconds(IronManHKey.holdTicks(id, true))).getString(),

@@ -365,7 +365,9 @@ public final class IronManSentryClient {
 		int lines = 0;
 		for (IronManSentryEntity s : OUT) {
 			if (lines < 3 && s != in && !s.isRemoved() && !(s.getId() == panelOf && mc.level.getGameTime() - panelAt < 3) && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
-				Component line = Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s));
+				Component line = com.projecthero.mod.ironman.entity.PetFlight.kind(who) // v0.18.11: what a mount flies on
+						? Component.translatable("hud.projecthero.ironman.lent_out_mount", who.getDisplayName(), suitName(s), percent(s), s.lentCharge())
+						: Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s));
 				if (under >= 0) {
 					y = IronManGui.chips(g, mc.font, IronManUiLayout.HUD_X, y, Math.min(IronManUiLayout.HUD_W, g.guiWidth() / 2 - 24), line, percent(s) > 25 ? IronManGui.CYAN : IronManGui.RED);
 				} else {
@@ -764,6 +766,24 @@ public final class IronManSentryClient {
 		IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
 				IronManGui.TEXT_DIM, Math.round(inf * 100f) + "%", IronManGui.TEXT, inf, inf > 0.25f ? IronManGui.GREEN : IronManGui.RED);
 		y += IronManUiLayout.GAUGE_ROW_H + 2;
+		if (s.canCloak() && s.powered() && !worn && !s.isOpen() && !s.busy()) { // v0.18.11 (user): the standing Mk XII's cloak, and X for it
+			Component line = Component.translatable("hud.projecthero.ironman.sentry_cloak." + (s.cloakOn() ? "on" : "off") + (xIsFree() ? "" : ".look"),
+					com.projecthero.mod.client.ModKeyBindings.ABILITY_3.getTranslatedKeyMessage());
+			java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(line, w - 8);
+			g.fill(x, y, x + w, y + lines.size() * 10 + 2, 0xB0081018);
+			for (net.minecraft.util.FormattedCharSequence l : lines) {
+				g.drawString(font, l, x + 4, y + 1, s.cloakOn() ? 0xFFC9B4FF : IronManGui.TEXT_DIM, true);
+				y += 10;
+			}
+			y += 2;
+		}
 		return y;
+	}
+
+	/** Does no other power have X right now ({@code AbilityRouter}'s order)? Else the suit has to be looked at. */
+	private static boolean xIsFree() {
+		net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+		return p != null && !com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(p) && !com.projecthero.mod.falcon.Falcon.ownsKeys(p)
+				&& !com.projecthero.mod.antman.AntMan.ownsKeys(p) && !com.projecthero.mod.symbiote.Symbiote.isActive(p);
 	}
 }
