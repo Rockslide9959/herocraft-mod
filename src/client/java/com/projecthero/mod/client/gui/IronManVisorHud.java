@@ -255,7 +255,7 @@ public final class IronManVisorHud {
 		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts, Veronica's pods (the sum is the Hull note under them). On a narrow screen with a lot of boss
 		// bars the panel starts under them.
 		int partsGap = parts && infoX + HulkbusterHealthHud.W > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rows.size() * rowH)) : 0;
-		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 15 : 0;
+		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 18 : 0;
 		if (parts) {
 			infoW = Math.max(infoW, HulkbusterHealthHud.W + 1);
 		}
