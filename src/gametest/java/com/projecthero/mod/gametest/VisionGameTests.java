@@ -432,6 +432,7 @@ public class VisionGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void entombSinksAndGivesBack(GameTestHelper helper) {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
+		helper.setBlock(new BlockPos(4, 1, 1), net.minecraft.world.level.block.Blocks.STONE); // the test room has no floor under y 2
 		Zombie zb = zombie(helper, 4.5, 1.5, 100);
 		zb.setOnGround(true);
 		double y = zb.getY();
