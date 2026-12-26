@@ -54,6 +54,7 @@ final class HeroLandingStyles {
 		HeroLanding.register(HeroLandingStyle.SAIYAN, com.projecthero.mod.saiyan.Saiyan::isFlying);
 		HeroLanding.register(HeroLandingStyle.STARFIRE, com.projecthero.mod.starfire.Starfire::isFlying);
 		HeroLanding.register(HeroLandingStyle.RAVEN, com.projecthero.mod.raven.Raven::isFlying);
+		HeroLanding.register(HeroLandingStyle.DOOM, com.projecthero.mod.doomarmour.DoomArmour::flying); // v0.18.11
 		HeroLanding.register(HeroLandingStyle.DOCTOR_FATE, com.projecthero.mod.doctorfate.DoctorFate::isFlying); // v0.17.3
 		HeroLanding.register(HeroLandingStyle.SHAZAM, com.projecthero.mod.shazam.Shazam::isFlying); // v0.17.3
 		// v0.17.5 round 3: the Sentry (golden) and the Sentry merged with the Void (dark), flying under his own steam

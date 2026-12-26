@@ -138,6 +138,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.bluebeetle.item.BlueBeetleItems.addToCreativeTab(output);
 				// v0.17.3 Black Panther: the Heart-Shaped Herb and its soup
 				com.projecthero.mod.blackpanther.item.BlackPantherItems.addToCreativeTab(output);
+				com.projecthero.mod.doomarmour.item.DoomArmourItems.addToCreativeTab(output); // v0.18.11
 				// v0.17.3 Undead: the Undead Card
 				com.projecthero.mod.undead.item.UndeadItems.addToCreativeTab(output);
 				// the Saiyan: Saiyan Blood, the Ki and Ritual Beacons

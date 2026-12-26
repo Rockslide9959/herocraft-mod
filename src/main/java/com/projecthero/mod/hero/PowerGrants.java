@@ -23,7 +23,7 @@ public final class PowerGrants {
 	 */
 	public static final List<String> HERO_TIER_KEYS = List.of(
 			"thor", "iron_man", "spider_man", "max_steel", "punisher", "green_lantern", "wolverine", "titan_shifter",
-			"all_might", "hulk", "moon_knight", "super_soldier", "kryptonian", "nova", "ghost_rider", "cyborg", "blue_beetle", "black_panther", "undead", "saiyan",
+			"all_might", "hulk", "moon_knight", "super_soldier", "kryptonian", "nova", "ghost_rider", "cyborg", "blue_beetle", "black_panther", "doctor_doom", "undead", "saiyan",
 			"spin", // v0.17.3: the Spin (the Spin)
 			"starfire", // v0.17.3: Starfire
 			"raven", // v0.17.3: Raven (Teen Titans)
@@ -89,6 +89,7 @@ public final class PowerGrants {
 	 */
 	public static final java.util.Set<String> NOT_FROM_SERUMS = java.util.Set.of("falcon", "silver_surfer",
 			"black_panther", // v0.17.3: only the Heart-Shaped Herb Soup
+			"doctor_doom", // v0.18.11: only the burning Mask of Doom
 			"undead", // v0.17.3: only the Undead Card
 			"spin", // v0.17.3: only the Zeppeli Steel Balls (v0.18.2: won in the Steel Ball Run quests)
 			"starfire", // v0.17.3: only the Tamaranean Starstone (End Cities, meteor craters)
@@ -325,6 +326,13 @@ public final class PowerGrants {
 				boolean ok = com.projecthero.mod.undead.Undead.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " the Undead (Undead)" : name + " is already the Undead"));
 			}
+			case "doctor_doom" -> { // v0.18.11: with the armour already on
+				boolean ok = com.projecthero.mod.doomarmour.DoomArmour.grant(target);
+				if (ok) {
+					com.projecthero.mod.doomarmour.DoomArmour.suitUp(target, true);
+				}
+				return new Result(ok, Component.literal(ok ? "Gave " + name + " Doom's Armour" : name + " already has Doom's Armour"));
+			}
 			case "black_panther" -> {
 				boolean ok = com.projecthero.mod.blackpanther.BlackPanther.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " the Black Panther" : name + " is already the Black Panther"));
@@ -437,6 +445,7 @@ public final class PowerGrants {
 			case "falcon" -> com.projecthero.mod.falcon.Falcon.revoke(target);
 			case "blue_beetle" -> com.projecthero.mod.bluebeetle.BlueBeetle.revoke(target);
 			case "black_panther" -> com.projecthero.mod.blackpanther.BlackPanther.revoke(target); // v0.17.3
+			case "doctor_doom" -> com.projecthero.mod.doomarmour.DoomArmour.revoke(target); // v0.18.11
 			case "undead" -> com.projecthero.mod.undead.Undead.revoke(target); // v0.17.3
 			case "saiyan" -> com.projecthero.mod.saiyan.Saiyan.revoke(target); // v0.17.3
 			case "spin" -> com.projecthero.mod.spin.Spin.revoke(target); // v0.17.3

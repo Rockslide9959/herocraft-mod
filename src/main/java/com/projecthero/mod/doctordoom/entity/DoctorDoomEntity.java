@@ -1731,7 +1731,7 @@ public class DoctorDoomEntity extends Monster {
 
 	private void summonBots(ServerLevel level, Vec3 at, int n) {
 		int alive = 0;
-		for (DoombotEntity b : level.getEntitiesOfClass(DoombotEntity.class, getBoundingBox().inflate(48))) {
+		for (DoombotEntity b : level.getEntitiesOfClass(DoombotEntity.class, getBoundingBox().inflate(48), b -> b.side() == null)) {
 			alive++;
 		}
 		DoomClockEvent ev = event(level);
@@ -1878,6 +1878,9 @@ public class DoctorDoomEntity extends Monster {
 		readyAt.put(STOLEN, tickCount + 20);
 		Component power = com.projecthero.mod.squad.HeroIdentity.render(com.projecthero.mod.squad.HeroIdentity.describe(p));
 		p.sendSystemMessage(Component.translatable("message.projecthero.doom.stolen_you", DoomTuning.STEAL_TICKS / 20).withStyle(ChatFormatting.DARK_GREEN));
+		if (com.projecthero.mod.doomarmour.DoomArmour.hasPower(p)) { // v0.18.11: his own armour
+			p.sendSystemMessage(Component.translatable("message.projecthero.doom.only_one").withStyle(ChatFormatting.GREEN));
+		}
 		for (ServerPlayer o : near(level, 64)) {
 			o.displayClientMessage(Component.translatable("message.projecthero.doom.stolen", p.getDisplayName(), power).withStyle(ChatFormatting.GREEN), true);
 		}

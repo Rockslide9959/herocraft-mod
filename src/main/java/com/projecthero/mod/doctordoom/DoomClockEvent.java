@@ -692,7 +692,7 @@ public final class DoomClockEvent extends EventInstance {
 		if (ownedAlive(level) >= DoomTuning.MAX_EVENT_MOBS) {
 			return;
 		}
-		int near = level.getEntitiesOfClass(DoombotEntity.class, new net.minecraft.world.phys.AABB(at).inflate(24)).size();
+		int near = level.getEntitiesOfClass(DoombotEntity.class, new net.minecraft.world.phys.AABB(at).inflate(24), b -> b.side() == null).size();
 		for (int i = near; i < n; i++) {
 			double a = level.random.nextDouble() * Math.PI * 2;
 			Vec3 p = Vec3.atBottomCenterOf(at).add(Math.cos(a) * 5, 2, Math.sin(a) * 5);

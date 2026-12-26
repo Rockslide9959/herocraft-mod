@@ -641,6 +641,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player player) {
 			com.projecthero.mod.client.doctorfate.FatePose.apply(player, (HumanoidModel<?>) (Object) this, ageInTicks);
+			com.projecthero.mod.client.doomarmour.DoomArmourPose.apply(player, (HumanoidModel<?>) (Object) this, ageInTicks); // v0.18.11
 		}
 	}
 

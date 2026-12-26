@@ -78,6 +78,11 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		void clear() {
 			kept.clear();
 		}
+
+		/** Something changed in this one. */
+		void drop(int cx, int cz) {
+			kept.remove(ChunkPos.asLong(cx, cz));
+		}
 	}
 
 	/** Put one chunk in if it is loaded (a copy at most {@code maxAge} ticks old will do); false when it is not. Server thread. */

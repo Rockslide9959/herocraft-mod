@@ -1,0 +1,449 @@
+// TEMP-HARNESS (not shipped): a 2,000-block obstacle course for a called suit, closed in all round. Ten sections of 200 blocks.
+// s = blocks along the course (+x), y = 1 is the lowest free layer, z = across. Suit at s 4, player at s 2004.
+//   LongCourse.slice(level, s, cut) for s = 0..LENGTH builds it (cut = roof and near wall left off, for pictures from above);
+//   LongCourse.doors(level, clock, lateOpenAt) every tick moves the doors of the last section.
+package com.projecthero.mod.client;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+public final class LongCourse {
+	public static final int LENGTH = 2012, SUIT = 4, PLAYER = 2004;
+	public static final String[] NAMES = { "Broken walls", "Pillar forest", "Zigzag", "Shafts, up and down", "U-turns and dead ends", "Under water", "Cave", "City street",
+			"Lava hall", "Moving doors" };
+	public static final BlockPos O = new BlockPos(0, -40, 0);
+	private static final int LOW = -14, HIGH = 40, SIDE = 18;
+	/** Moving doors: where along section 9, and how far to the side. */
+	private static final int[] DOORS = { 20, 40, 60, 80, 100, 120, 140, 160 }, ASIDE = { 0, -3, 3, 0, 3, -3, 0, 3 };
+	public static final int LATE = 185;
+	/** The eight moving doors of the last section stand open (to compare with). */
+	public static boolean heldOpen;
+
+	private LongCourse() {
+	}
+
+	public static Vec3 at(double s, double y, double z) {
+		return new Vec3(O.getX() + 0.5 + s, O.getY() + y, O.getZ() + 0.5 + z);
+	}
+
+	public static int section(double s) {
+		return Math.max(0, Math.min(9, (int) Math.floor(s / 200)));
+	}
+
+	private static int hash(int a, int b, int c) {
+		int h = a * 374761393 + b * 668265263 + c * 1274126177;
+		h = (h ^ h >>> 13) * 1103515245;
+		return (h ^ h >>> 16) & 0x7fffffff;
+	}
+
+	private static boolean in(int v, int a, int b) {
+		return v >= a && v <= b;
+	}
+
+	// ------------------------------------------------------------ the hollow
+
+	private static double caveY(int u) {
+		return 2.5 + (2.8 + 2.8 * Math.sin(u / 13.0)) * Math.sin(Math.PI * u / 200);
+	}
+
+	private static double caveZ(int u) {
+		return 7 * Math.sin(u / 19.0) * Math.sin(Math.PI * u / 200);
+	}
+
+	/** Is this inside the course (obstacles or not)? */
+	static boolean hollow(int s, int y, int z) {
+		if (s < 1 || s > LENGTH - 2) {
+			return false;
+		}
+		int k = section(s), u = s - 200 * k, w = Math.abs(z);
+		if (u == 0) {
+			return w <= 1 && in(y, 1, 4);
+		}
+		return switch (k) {
+			case 0 -> w <= 7 && in(y, 1, 10);
+			case 1 -> w <= 8 && in(y, 1, 12);
+			case 2 -> w <= 6 && in(y, 1, 6);
+			case 3 -> w <= 3 && in(y, 1, 5) && (u <= 15 || in(u, 46, 99) || u >= 146) || w <= 2 && in(y, 1, 37) && (in(u, 11, 15) || in(u, 46, 50) || in(u, 95, 99) || in(u, 146, 150))
+					|| w <= 4 && in(y, 32, 37) && (in(u, 11, 50) || in(u, 95, 150));
+			case 4 -> w <= 12 && in(y, 1, 5);
+			case 5 -> u <= 6 || u >= 194 ? w <= 5 && in(y, 1, 7) : w <= 6 && in(y, -9, in(u, 41, 149) ? 0 : 7);
+			case 6 -> {
+				if ((u < 5 || u > 195) && w <= 1 && in(y, 1, 4)) {
+					yield true;
+				}
+				double dy = y + 0.5 - caveY(u) - 0.5, dz = z - caveZ(u), r = 3.7 + 1.3 * Math.sin(u / 7.3) + (hash(u >> 1, y >> 1, z >> 1) % 100) / 100.0 * 1.6 - 0.6;
+				yield dy * dy + dz * dz <= r * r;
+			}
+			case 7 -> w <= 15 && in(y, 1, 24);
+			case 8 -> w <= 8 && in(y, -2, 11);
+			default -> w <= 6 && in(y, 1, 8);
+		};
+	}
+
+	// ------------------------------------------------------------ what stands in it
+
+	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+
+	private static BlockState b(Block x) {
+		return x.defaultBlockState();
+	}
+
+	private static BlockState content(int s, int y, int z) {
+		int k = section(s), u = s - 200 * k, w = Math.abs(z);
+		if (u == 0) {
+			return AIR;
+		}
+		switch (k) {
+			case 0: { // walls with one opening each, never at the same place; and a hole only a part fits through
+				if (u % 14 != 12) {
+					return AIR;
+				}
+				int n = u / 14, oz = hash(n, 1, 7) % 11 - 5, oy = 2 + hash(n, 2, 7) % 8, hz = hash(n, 3, 7) % 15 - 7, hy = 1 + hash(n, 4, 7) % 10;
+				if (Math.abs(z - oz) <= 1 && Math.abs(y - oy) <= 1 || z == hz && y == hy) {
+					return AIR;
+				}
+				if (Math.abs(z - oz) <= 2 && Math.abs(y - oy) <= 2) {
+					return b(Blocks.ORANGE_CONCRETE);
+				}
+				return b(n % 3 == 0 ? Blocks.LIGHT_BLUE_CONCRETE : n % 3 == 1 ? Blocks.WHITE_CONCRETE : Blocks.CYAN_CONCRETE);
+			}
+			case 1: {
+				int row = u / 4;
+				if (u % 4 == 2 && Math.floorMod(z + row, 3) == 0 && hash(row, z, 11) % 100 < 72) {
+					return b(hash(row, z, 5) % 3 == 0 ? Blocks.STRIPPED_SPRUCE_LOG : Blocks.OAK_LOG);
+				}
+				if (u % 12 == 8 && (y == 2 + hash(u, 0, 3) % 5 || y == 8 + hash(u, 1, 3) % 4)) {
+					return b(Blocks.SPRUCE_LOG).setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
+				}
+				return AIR;
+			}
+			case 2: {
+				if (u % 8 != 4) {
+					return AIR;
+				}
+				int side = u / 8 % 2 == 0 ? 1 : -1;
+				return in(z * side, 3, 6) && y <= 4 ? AIR : b(u / 8 % 3 == 0 ? Blocks.RED_NETHER_BRICKS : Blocks.NETHER_BRICKS);
+			}
+			case 3: {
+				if (in(y, 6, 31) && y % 8 == 2) { // ledges in the shafts, the way through now on one side, now on the other
+					boolean first = y / 8 % 2 == 0;
+					int v = in(u, 11, 15) ? u - 11 : in(u, 46, 50) ? u - 46 : in(u, 95, 99) ? u - 95 : u - 146;
+					return (first ? v <= 1 && z <= -1 : v >= 3 && z >= 1) ? AIR : b(Blocks.CUT_COPPER);
+				}
+				if (y >= 32 && (u == 24 || u == 36 || u == 110 || u == 122 || u == 134)) {
+					return u % 4 == 0 ? (y <= 34 && in(z, -4, -2) ? AIR : b(Blocks.OXIDIZED_CUT_COPPER)) : y >= 35 && in(z, 2, 4) ? AIR : b(Blocks.WEATHERED_CUT_COPPER);
+				}
+				if (y <= 5 && (u == 60 || u == 72 || u == 84 || u == 165 || u == 180)) {
+					return (u / 12 % 2 == 0 ? in(z, 1, 3) : in(z, -3, -1)) && y <= 3 ? AIR : b(Blocks.EXPOSED_CUT_COPPER);
+				}
+				return AIR;
+			}
+			case 4: { // up one lane, back down the next, up the third: five times
+				if (u < 10 || u > 190) {
+					return AIR;
+				}
+				int v = (u - 10) % 36, j = (u - 10) / 36, side = j % 2 == 0 ? 1 : -1, t = z * side;
+				BlockState wall = b(hash(u, y, z) % 5 == 0 ? Blocks.CHISELED_SANDSTONE : Blocks.CUT_SANDSTONE);
+				if (v == 0) {
+					return in(t, -9, -7) && y <= 4 ? AIR : wall;
+				}
+				return t == -4 && v <= 30 || t == 4 && v >= 5 ? wall : AIR;
+			}
+			case 5: {
+				if (y > 0 && u >= 7 && u <= 193 && !(in(u, 20, 21) || in(u, 172, 173))) {
+					return AIR;
+				}
+				if (u <= 6 || u >= 194) {
+					return AIR;
+				}
+				if (in(u, 20, 21) || in(u, 172, 173)) {
+					return y >= -4 ? b(Blocks.DARK_PRISMARINE) : b(Blocks.WATER);
+				}
+				if (in(u, 50, 145) && u % 15 == 5) {
+					int n = u / 15, oz = hash(n, 5, 1) % 9 - 4, oy = -8 + hash(n, 6, 1) % 7;
+					return Math.abs(z - oz) <= 1 && Math.abs(y - oy) <= 1 ? b(Blocks.WATER) : b(hash(u, y, z) % 9 == 0 ? Blocks.SEA_LANTERN : Blocks.PRISMARINE_BRICKS);
+				}
+				if (w >= 4 && y <= -9 + hash(u, z, 9) % 3 && hash(u, z, 4) % 100 < 16) {
+					return b(switch (hash(u, z, 8) % 4) {
+						case 0 -> Blocks.BRAIN_CORAL_BLOCK;
+						case 1 -> Blocks.FIRE_CORAL_BLOCK;
+						case 2 -> Blocks.HORN_CORAL_BLOCK;
+						default -> Blocks.TUBE_CORAL_BLOCK;
+					});
+				}
+				return b(Blocks.WATER);
+			}
+			case 6: { // columns from floor and roof, broken off round the middle of the cave
+				double dy = y - caveY(u), dz = z - caveZ(u);
+				return u > 5 && u < 195 && hash(u, z, 21) % 100 < 20 && dy * dy + dz * dz > 5.3 ? b(hash(u, z, 2) % 4 == 0 ? Blocks.CALCITE : Blocks.DRIPSTONE_BLOCK) : AIR;
+			}
+			case 7:
+				return city(u, y, z, w);
+			case 8: {
+				if (u <= 4 || u >= 196) {
+					return y <= 0 ? b(Blocks.POLISHED_BLACKSTONE) : AIR;
+				}
+				if (u % 25 == 17) {
+					int n = u / 25, oz = hash(n, 1, 31) % 9 - 6, oy = 1 + hash(n, 2, 31) % 7;
+					return in(z, oz, oz + 3) && in(y, oy, oy + 3) ? AIR : b(hash(u, y, z) % 6 == 0 ? Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS : Blocks.POLISHED_BLACKSTONE_BRICKS);
+				}
+				if (y <= -1) {
+					return b(Blocks.LAVA);
+				}
+				int v = u % 25;
+				if (in(v, 4, 6) && u > 8) { // lava running down from the roof
+					int near = Math.round(z / 4f) * 4;
+					boolean runs = Math.abs(near) <= 4 ? hash(u / 25, near, 13) % 3 != 0 : false;
+					if (y == 11) {
+						return v == 5 && z == near && runs ? b(Blocks.LAVA) : b(Blocks.BLACKSTONE);
+					}
+					return v == 5 && z == near && runs ? b(Blocks.LAVA).setValue(LiquidBlock.LEVEL, 8) : AIR;
+				}
+				if (v % 5 == 1 && !in(v, 3, 7) && Math.floorMod(z, 4) == 1 && hash(u, z, 17) % 100 < 55) {
+					return y <= 1 + hash(u, z, 18) % 14 ? b(Blocks.POLISHED_BASALT) : AIR;
+				}
+				return AIR;
+			}
+			default: {
+				for (int i = 0; i < DOORS.length; i++) {
+					if (u == DOORS[i]) {
+						return doorway(y, z, ASIDE[i]) ? leaf(y) : frame(y, z, ASIDE[i], u);
+					}
+				}
+				return u == LATE ? doorway(y, z, 0) ? leaf(y) : frame(y, z, 0, u) : AIR;
+			}
+		}
+	}
+
+	private static BlockState city(int u, int y, int z, int w) {
+		for (int i = 0; i < 4; i++) { // a building right across the street: in at the door and out of a window upstairs, or the other way round
+			int c = 24 + i * 46, v = u - c;
+			if (v < 0 || v > 11) {
+				continue;
+			}
+			boolean up = i % 2 == 0;
+			int e = up ? v : 11 - v;
+			if (y >= 13 || w >= 10) {
+				return facade(u, y, z, w, v == 0 || v == 11, i + 20);
+			}
+			if (e == 0) {
+				return w <= 1 && y <= 3 ? AIR : facade(u, y, z, w, true, i + 20);
+			}
+			if (e == 11) {
+				return in(z, -6, -4) && in(y, 8, 10) ? AIR : facade(u, y, z, w, true, i + 20);
+			}
+			if (y == 6) {
+				return in(z, 4, 6) && in(e, 7, 9) ? AIR : b(hash(u, z, 1) % 7 == 0 ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.SPRUCE_PLANKS);
+			}
+			if (y == 12) {
+				return b(hash(u, z, 2) % 7 == 0 ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.WHITE_CONCRETE);
+			}
+			if (e == 5 && y < 6) {
+				return in(z, -6, -4) && y <= 3 ? AIR : b(Blocks.WHITE_TERRACOTTA);
+			}
+			return AIR;
+		}
+		if (w >= 10) {
+			int n = u / 12 + (z > 0 ? 50 : 0), h = 9 + hash(n, 0, 41) % 14;
+			return u % 12 == 11 || y > h ? AIR : facade(u, y, z, w, w == 10 || u % 12 == 10 || u % 12 == 0, n);
+		}
+		if (w == 7 && u % 14 == 6 && y <= 5) {
+			return b(y == 5 ? Blocks.SEA_LANTERN : Blocks.POLISHED_DEEPSLATE_WALL);
+		}
+		int car = (u + (z > 0 ? 9 : 0)) % 23;
+		if (in(w, 3, 4) && car < 5 && y <= 2) {
+			return y == 2 && (car == 0 || car == 4) ? AIR : b(y == 2 ? Blocks.BLACK_CONCRETE : hash(u / 23, z > 0 ? 1 : 0, 6) % 2 == 0 ? Blocks.RED_CONCRETE : Blocks.YELLOW_CONCRETE);
+		}
+		return AIR;
+	}
+
+	private static BlockState facade(int u, int y, int z, int w, boolean face, int n) {
+		int a = w == 10 ? u % 12 : z;
+		if (face && y % 4 >= 2 && Math.floorMod(a, 4) >= 2) {
+			return b(hash(a / 2 + u / 12, y / 4, n) % 5 < 2 ? Blocks.OCHRE_FROGLIGHT : Blocks.BLACK_CONCRETE);
+		}
+		return b(switch (hash(n, 9, 9) % 5) {
+			case 0 -> Blocks.BRICKS;
+			case 1 -> Blocks.LIGHT_GRAY_CONCRETE;
+			case 2 -> Blocks.BROWN_TERRACOTTA;
+			case 3 -> Blocks.STONE_BRICKS;
+			default -> Blocks.CYAN_TERRACOTTA;
+		});
+	}
+
+	private static boolean doorway(int y, int z, int aside) {
+		return in(z - aside, -1, 1) && y <= 4;
+	}
+
+	private static BlockState leaf(int y) {
+		return b(y % 2 == 0 ? Blocks.YELLOW_CONCRETE : Blocks.BLACK_CONCRETE);
+	}
+
+	private static BlockState frame(int y, int z, int aside, int u) {
+		if (in(z - aside, -2, 2) && y <= 5) {
+			return b(u == LATE ? Blocks.REDSTONE_BLOCK : Blocks.GRAY_CONCRETE);
+		}
+		return b(y == 7 && Math.abs(z) % 3 == 0 ? Blocks.SEA_LANTERN : Blocks.IRON_BLOCK);
+	}
+
+	// ------------------------------------------------------------ walls, floor and roof
+
+	private static BlockState shell(int s, int y, int z, boolean floor, boolean roof) {
+		int k = section(s), u = s - 200 * k, h = hash(s, y, z);
+		if (u == 0 && Math.abs(z) <= 2 && y <= 5 && y >= 0) {
+			return b(Blocks.GOLD_BLOCK);
+		}
+		if (u == 0) {
+			k = Math.max(0, k - 1);
+		}
+		return b(switch (k) {
+			case 0 -> roof && u % 6 < 4 && Math.abs(z) % 6 == 3 || !roof && !floor && u % 7 < 2 && (y == 3 || y == 7) || floor && u % 7 == 3 && Math.abs(z) == 5 ? Blocks.SEA_LANTERN : floor ? (u + z & 1) == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.LIGHT_GRAY_CONCRETE : Blocks.QUARTZ_BRICKS;
+			case 1 -> floor ? h % 3 == 0 ? Blocks.PODZOL : Blocks.MOSS_BLOCK : roof ? h % 11 == 0 ? Blocks.SHROOMLIGHT : Blocks.DARK_OAK_PLANKS
+					: h % 23 == 0 ? Blocks.SHROOMLIGHT : Blocks.MUD_BRICKS;
+			case 2 -> roof && u % 8 == 0 && Math.abs(z) % 4 == 0 ? Blocks.GLOWSTONE : floor ? h % 4 == 0 ? Blocks.CRIMSON_NYLIUM : Blocks.NETHERRACK : u % 8 == 0 && y == 3 ? Blocks.GLOWSTONE
+					: Blocks.CRIMSON_PLANKS;
+			case 3 -> h % 17 == 0 || y % 6 == 3 && Math.abs(z) <= 1 && !floor ? Blocks.VERDANT_FROGLIGHT : y > 25 ? Blocks.OXIDIZED_COPPER : y > 12 ? Blocks.WEATHERED_COPPER : Blocks.EXPOSED_COPPER;
+			case 4 -> roof && u % 5 == 0 && Math.abs(z) % 8 == 0 ? Blocks.OCHRE_FROGLIGHT : floor ? Blocks.SMOOTH_SANDSTONE : h % 6 == 0 ? Blocks.RED_SANDSTONE : Blocks.SANDSTONE;
+			case 5 -> h % 14 == 0 ? Blocks.SEA_LANTERN : floor && y < 0 ? h % 3 == 0 ? Blocks.CLAY : Blocks.PRISMARINE : h % 4 == 0 ? Blocks.DARK_PRISMARINE : Blocks.PRISMARINE;
+			case 6 -> h % 31 == 0 ? Blocks.VERDANT_FROGLIGHT : h % 37 == 1 ? Blocks.PEARLESCENT_FROGLIGHT : switch (hash(s >> 2, y >> 1, z >> 2) % 6) {
+				case 0 -> Blocks.TUFF;
+				case 1 -> Blocks.DEEPSLATE;
+				case 2 -> Blocks.AMETHYST_BLOCK;
+				case 3 -> Blocks.ANDESITE;
+				default -> Blocks.STONE;
+			};
+			case 7 -> floor ? Math.abs(z) >= 6 ? Blocks.SMOOTH_STONE : z == 0 && u % 6 < 3 ? Blocks.YELLOW_CONCRETE : Blocks.GRAY_CONCRETE : h % 29 == 0 ? Blocks.SEA_LANTERN : Blocks.BLACK_CONCRETE;
+			case 8 -> floor ? Blocks.MAGMA_BLOCK : h % 5 == 0 ? Blocks.GILDED_BLACKSTONE : Blocks.BLACKSTONE;
+			default -> roof && u % 5 < 2 && Math.abs(z) == 3 ? Blocks.SEA_LANTERN : floor ? u % 10 == 0 ? Blocks.YELLOW_CONCRETE : Blocks.POLISHED_ANDESITE : u % 10 == 5 ? Blocks.REDSTONE_BLOCK : Blocks.GRAY_CONCRETE;
+		});
+	}
+
+	/** Build one slice across the course. */
+	public static void slice(ServerLevel l, int s, boolean cut) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int y = LOW; y <= HIGH; y++) {
+			for (int z = -SIDE; z <= SIDE; z++) {
+				BlockState put = null;
+				if (cut && section(s) == 6 && s % 200 > 3 && s % 200 < 197 && z > caveZ(s % 200) + 1.5 && y > 1) {
+					continue; // the near half of the cave
+				}
+				if (hollow(s, y, z)) {
+					put = content(s, y, z);
+					if (put.isAir()) {
+						continue;
+					}
+				} else {
+					boolean any = false, over = true, front = true;
+					for (int i = -1; i <= 1; i++) {
+						for (int j = -1; j <= 1; j++) {
+							for (int m = -1; m <= 1; m++) {
+								if (hollow(s + i, y + j, z + m)) {
+									any = true;
+									over &= j < 0;
+									front &= m < 0;
+								}
+							}
+						}
+					}
+					if (!any) {
+						continue;
+					}
+					if (cut && (over || front)) {
+						if (y > 0 || over) {
+							continue;
+						}
+						put = b(Blocks.BARRIER);
+					} else {
+						put = shell(s, y, z, hollow(s, y + 1, z), hollow(s, y - 1, z));
+					}
+				}
+				l.setBlock(p.set(O.getX() + s, O.getY() + y, O.getZ() + z), put, 2);
+			}
+		}
+	}
+
+	/** How many of a door's four rows are up at this moment. */
+	private static int rows(int i, long clock) {
+		if (heldOpen) {
+			return 4;
+		}
+		int t = (int) Math.floorMod(clock + i * 37L, 120L);
+		return t < 50 ? 0 : t < 58 ? (t - 50) / 2 : t < 112 ? 4 : 3 - (t - 112) / 2;
+	}
+
+	/** Move the doors to where they are at {@code clock}; the last one opens at {@code late} (negative = still shut). */
+	public static void doors(ServerLevel l, long clock, long late) {
+		if (l.getChunkSource().getChunkNow(O.getX() + 1900 >> 4, 0) == null) {
+			return;
+		}
+		for (int i = 0; i < DOORS.length; i++) {
+			row(l, 1800 + DOORS[i], ASIDE[i], rows(i, clock));
+		}
+		row(l, 1800 + LATE, 0, late < 0 || clock < late ? 0 : (int) Math.min(4, (clock - late) / 3));
+	}
+
+	private static void row(ServerLevel l, int s, int aside, int up) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		if (l.getChunkSource().getChunkNow(O.getX() + s >> 4, O.getZ() + aside - 1 >> 4) == null || l.getChunkSource().getChunkNow(O.getX() + s >> 4, O.getZ() + aside + 1 >> 4) == null) {
+			return; // nobody near: not moved until the land is there
+		}
+		for (int y = 1; y <= 4; y++) {
+			for (int z = -1; z <= 1; z++) {
+				BlockState want = y <= up ? AIR : leaf(y);
+				p.set(O.getX() + s, O.getY() + y, O.getZ() + aside + z);
+				if (l.getBlockState(p) != want) {
+					l.setBlock(p, want, 2);
+				}
+			}
+		}
+	}
+
+	/** Is there a way from the suit to the player through the blocks as they really are (moving doors taken as open)? Plain steps to the six neighbours, lava never. */
+	public static String reach(ServerLevel l, boolean suit) {
+		it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+		it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue todo = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
+		BlockPos start = BlockPos.containing(at(SUIT, 1, 0));
+		todo.enqueue(start.asLong());
+		seen.add(start.asLong());
+		int far = 0, lo = 999, hi = -999, wide = 0;
+		boolean there = false;
+		while (!todo.isEmpty()) {
+			BlockPos p = BlockPos.of(todo.dequeueLong());
+			int s = p.getX() - O.getX();
+			far = Math.max(far, s);
+			lo = Math.min(lo, p.getY() - O.getY());
+			hi = Math.max(hi, p.getY() - O.getY());
+			wide = Math.max(wide, Math.abs(p.getZ() - O.getZ()));
+			there |= s == PLAYER && p.getY() == O.getY() + 1 && p.getZ() == O.getZ();
+			for (Direction d : Direction.values()) {
+				BlockPos q = p.relative(d);
+				if (s > -30 && s < LENGTH + 30 && !seen.contains(q.asLong()) && open(l, q) && (!suit || open(l, q.above()))) {
+					seen.add(q.asLong());
+					todo.enqueue(q.asLong());
+				}
+			}
+		}
+		return (suit ? "whole suit" : "one part") + ": player reached " + there + ", farthest " + far + ", cells " + seen.size() + ", heights " + lo + ".." + hi + ", sideways " + wide;
+	}
+
+	private static boolean open(ServerLevel l, BlockPos p) {
+		int u = p.getX() - O.getX() - 1800, y = p.getY() - O.getY(), z = p.getZ() - O.getZ();
+		for (int i = 0; i < DOORS.length; i++) {
+			if (u == DOORS[i] && y >= 1 && doorway(y, z, ASIDE[i])) {
+				return true;
+			}
+		}
+		if (u == LATE && y >= 1 && doorway(y, z, 0)) {
+			return true;
+		}
+		BlockState b = l.getBlockState(p);
+		return b.getCollisionShape(l, p).isEmpty() && !b.getFluidState().is(net.minecraft.tags.FluidTags.LAVA);
+	}
+}
