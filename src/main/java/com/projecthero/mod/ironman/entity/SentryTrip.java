@@ -23,7 +23,7 @@ final class SentryTrip {
 	private final Entity to;
 	private final boolean place;
 	private SuitFlight flight;
-	private int shut, waited, knocks, swinging;
+	private int shut, open, waited, knocks, swinging;
 	private Vec3 mark = Vec3.ZERO;
 	/** The suit's tick count at the last {@link #tick}. */
 	int last;
@@ -67,7 +67,12 @@ final class SentryTrip {
 		double dist = suit.distanceTo(to);
 		boolean there = flight.tickWhole(to, dist < 24 ? spot : null);
 		suit.carry(flight.feet());
-		shut = flight.shutIn() ? shut + 1 : 0;
+		if (flight.shutIn()) {
+			shut++;
+			open = 0;
+		} else if (++open > 10) { // (while it looks again, every two seconds, it says for a tick or two that it isn't)
+			shut = 0;
+		}
 		waited = flight.waiting() ? waited + 1 : 0;
 		if (waited > 0 || dist > 8 || suit.position().distanceToSqr(mark) > 2.5 * 2.5) {
 			mark = suit.position();

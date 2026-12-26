@@ -388,9 +388,18 @@ public final class IronManArmoury {
 		return bolt(p, spec, spec.repulsor(), RepulsorArm.pick(p), 0.0, 10);
 	}
 
+	/** v0.18.11: the same blast from somebody in a suit that was sent to them: none of a Tony Stark's own heat, combo or lock comes into it. */
+	public static LivingEntity lentBlast(ServerPlayer p, ArmourySpec.Spec spec) {
+		return bolt(p, spec, spec.repulsor(), RepulsorArm.pick(p), 0.0, 10, true);
+	}
+
 	private static LivingEntity bolt(ServerPlayer p, ArmourySpec.Spec spec, float damage, boolean left, double spreadDeg, int poseTicks) {
+		return bolt(p, spec, damage, left, spreadDeg, poseTicks, false);
+	}
+
+	private static LivingEntity bolt(ServerPlayer p, ArmourySpec.Spec spec, float damage, boolean left, double spreadDeg, int poseTicks, boolean lent) {
 		Vec3 from = RepulsorArm.palm(p, left);
-		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), ArmourySpec.REPULSOR_RANGE).normalize();
+		Vec3 dir = lent ? lentAim(p, from) : IronManTargeting.aim(p, from, p.getLookAngle(), ArmourySpec.REPULSOR_RANGE).normalize();
 		if (spreadDeg > 0) {
 			double r = Math.toRadians(spreadDeg);
 			dir = dir.add((p.getRandom().nextDouble() - 0.5) * r, (p.getRandom().nextDouble() - 0.5) * r, (p.getRandom().nextDouble() - 0.5) * r)
@@ -398,7 +407,7 @@ public final class IronManArmoury {
 		}
 		boolean inferno = EraTwoMk9Moves.SUIT.equals(spec.suit());
 		int kind = inferno ? EraTwoMk9Moves.BEAM_BLAST : EraOneMk34Access.BEAM_REPULSOR;
-		float dmg = inferno ? damage * EraTwoMk9Moves.fireMultiplier(p) : damage;
+		float dmg = inferno && !lent ? damage * EraTwoMk9Moves.fireMultiplier(p) : damage;
 		List<LivingEntity> hits = EraOneMk34Access.beam(p, from, dir, ArmourySpec.REPULSOR_RANGE, 0.6, false, kind, dmg, ArmourySpec.REPULSOR_KNOCK);
 		LivingEntity e = hits.isEmpty() ? null : hits.get(0);
 		if (inferno) {
@@ -406,15 +415,29 @@ public final class IronManArmoury {
 			if (e != null && HeroTargets.canHarm(p, e)) {
 				e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), 80));
 			}
-			EraTwoMk9Moves.addHeat(p, 4f);
+			if (!lent) {
+				EraTwoMk9Moves.addHeat(p, 4f);
+			}
 		}
-		if (e != null) {
+		if (e != null && !lent) {
 			com.projecthero.mod.ironman.IronManCombo.onRepulsorHit(p, e);
 		}
 		EraOneMk34Access.level(p).sendParticles(ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
 		IronManAbilityFx.play(p, RepulsorArm.pose(left), poseTicks);
 		IronManSounds.move(p, IronManSounds.REPULSOR_BLAST, 0.9f, 1.0f + p.getRandom().nextFloat() * 0.1f);
 		return e;
+	}
+
+	/** From the palm to what the crosshair is on. */
+	private static Vec3 lentAim(ServerPlayer p, Vec3 from) {
+		Vec3 eye = p.getEyePosition(), look = p.getLookAngle(), end = eye.add(look.scale(ArmourySpec.REPULSOR_RANGE));
+		net.minecraft.world.phys.HitResult wall = p.level().clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+				net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+		end = wall.getLocation();
+		net.minecraft.world.phys.EntityHitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p.level(), p, eye, end,
+				new net.minecraft.world.phys.AABB(eye, end).inflate(1), x -> x.isPickable() && HeroTargets.canHarm(p, x), 0.3f);
+		Vec3 to = (hit == null ? end : hit.getLocation()).subtract(from);
+		return to.dot(look) < 0.5 ? look : to.normalize();
 	}
 
 	private static void tickRepulsor(ServerPlayer p, ArmourySpec.Spec spec, S s, long now) {

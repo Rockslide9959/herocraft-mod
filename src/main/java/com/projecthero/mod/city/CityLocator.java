@@ -241,7 +241,7 @@ public final class CityLocator {
 		if (bounds == null) {
 			throw new IllegalArgumentException("a City needs at least one piece");
 		}
-		CityArea area = layout == null ? new CityArea(NEXT_REGISTERED_ID.getAndDecrement(), bounds, new ArrayList<>(pieces))
+		CityArea area = layout == null ? new CityArea(NEXT_REGISTERED_ID.getAndDecrement(), bounds, new ArrayList<>(pieces), new TemplateCityLayout(bounds, pieces, 0))
 				: new CityArea(NEXT_REGISTERED_ID.getAndDecrement(), bounds, new ArrayList<>(pieces), layout);
 		REGISTERED.computeIfAbsent(level.dimension(), k -> new CopyOnWriteArrayList<>()).add(area);
 		LongOpenHashSet set = chunks(level);

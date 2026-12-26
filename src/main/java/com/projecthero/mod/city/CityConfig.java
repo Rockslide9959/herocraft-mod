@@ -1,5 +1,8 @@
 package com.projecthero.mod.city;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+
 import com.projecthero.mod.config.VersionedConfig;
 
 /**
@@ -11,6 +14,8 @@ public final class CityConfig {
 	public static final VersionedConfig<CityConfig> SPEC = VersionedConfig.builder(CityConfig.class, "projecthero_city.json", CityConfig::new)
 			.balance("cops", "doctor", "firefighter", "bulletin")
 			.introduce(1, "v0.16.2 City part B: repair, cops, doctor, firefighter, bank, Daily Bulletin")
+			.custom(2, "v0.18.11 City v2: builders come 30 seconds after the last damage, and a City's size sets how many it has",
+					CityConfig::teamsOfBuilders)
 			.build();
 
 	private static CityConfig instance = new CityConfig();
@@ -40,18 +45,25 @@ public final class CityConfig {
 	public static final class Repair {
 		/** Repairs on/off. Damage is still not recorded while off. The {@code projectheroCityRepair} gamerule also gates it. */
 		public boolean enabled = true;
-		/** A damaged 16x16 column waits this long after its latest damage before a worker comes (1200-72000). */
-		public int repairDelayTicks = 12000;
-		/** A worker rebuilds at most this many blocks per trip, then walks home. */
-		public int blocksPerTrip = 512;
-		/** Ticks between two rebuilt blocks. */
+		/** Builders come once an area and everything around it has been quiet for this long (100-72000). */
+		public int repairDelayTicks = 600;
+		/** Ticks between two swings of a builder. A swing is one block of a road or building... */
 		public int ticksPerBlock = 10;
-		/** Repair Workers per City. With fewer alive, the depot hires one every {@link #hireDelayTicks}. */
-		public int workersPerCity = 2;
+		/** ...or this many blocks of earth into a hole. */
+		public int groundBlocksPerSwing = 3;
+		/** Builders per City; 0 goes by its size (one for every 50 blocks it is wide). With fewer alive the depot hires. */
+		public int builders = 0;
+		/** Ticks between two hires while nothing is broken, and while something is. */
 		public int hireDelayTicks = 24000;
-		/** A worker that hasn't got within reach of the next block after this long repairs it remotely. */
-		public int reachTimeoutTicks = 600;
-		/** A due area that no worker has taken for this long fills in on its own, one block every {@link #selfRepairTicksPerBlock}. */
+		public int hireDelayDamagedTicks = 2400;
+		/** Extra builders come for a big repair, or when none is near, and leave when it is done: one every {@link #reliefEveryTicks}. */
+		public boolean reliefBuilders = true;
+		public int reliefEveryTicks = 100;
+		/** From this many broken blocks on, a City's builders work day and night. */
+		public int roundTheClockBlocks = 40;
+		/** A builder still walking after this long clambers over to its work spot. */
+		public int reachTimeoutTicks = 1200;
+		/** With no builder at all for this long, the damage fills in on its own, a block every {@link #selfRepairTicksPerBlock} (more after a big attack). */
 		public int selfRepairAfterTicks = 24000;
 		public int selfRepairTicksPerBlock = 40;
 		/** A repaired block drops nothing if broken again within this long (anti-dupe). */
@@ -64,7 +76,7 @@ public final class CityConfig {
 		public int sweepChunkEveryTicks = 48000;
 		/** Repair positions protected by vanilla spawn protection (dedicated servers) too. */
 		public boolean repairInsideSpawnProtection = false;
-		/** Repairs only happen in villager work hours (day time 2000-9000). */
+		/** Small repairs only happen by day (day time 0-12000). */
 		public boolean workHoursOnly = true;
 	}
 
@@ -128,6 +140,22 @@ public final class CityConfig {
 		public int priceEmeralds = 1;
 	}
 
+	/** Config step 2: a number a server set itself stays; the old defaults become today's. */
+	private static void teamsOfBuilders(JsonObject file, JsonObject defaults) {
+		if (!(file.get("repair") instanceof JsonObject repair)) {
+			return;
+		}
+		if (repair.get("repairDelayTicks") instanceof JsonPrimitive p && p.isNumber() && p.getAsInt() == 12000) {
+			repair.remove("repairDelayTicks");
+		}
+		if (repair.get("reachTimeoutTicks") instanceof JsonPrimitive p && p.isNumber() && p.getAsInt() == 600) {
+			repair.remove("reachTimeoutTicks");
+		}
+		if (repair.get("workersPerCity") instanceof JsonPrimitive p && p.isNumber() && p.getAsInt() != 2) {
+			repair.addProperty("builders", p.getAsInt());
+		}
+	}
+
 	public static CityConfig get() {
 		return instance;
 	}
@@ -162,7 +190,7 @@ public final class CityConfig {
 
 	public static void load() {
 		instance = SPEC.load();
-		instance.repair.repairDelayTicks = Math.max(1200, Math.min(72000, instance.repair.repairDelayTicks));
+		instance.repair.repairDelayTicks = Math.max(100, Math.min(72000, instance.repair.repairDelayTicks));
 	}
 
 	/** Tests only: run against {@code config} instead of the loaded file. */

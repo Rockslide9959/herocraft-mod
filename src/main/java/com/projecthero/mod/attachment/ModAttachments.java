@@ -248,6 +248,10 @@ public final class ModAttachments {
 			builder -> builder.persistent(com.mojang.serialization.Codec.STRING)
 					.syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: in a lent suit, the game time its Repulsor Blast is ready again (their own HUD): {@code ironman.entity.LentRepulsor}. */
+	public static final AttachmentType<Long> LENT_BLAST = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_lent_blast"), builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11: a lent suit coming to this entity in twelve parts (a squad mate, a dog, or the suit's own place): {@code ironman.entity.LentParts}. */
 	public static final AttachmentType<com.projecthero.mod.ironman.suit.MicroRepeaterCall.State> LENT_PARTS = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_lent_parts"),

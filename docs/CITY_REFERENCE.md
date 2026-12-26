@@ -252,10 +252,12 @@ So `projecthero:city/core/hospital_base` and `.../hospital_tower` are both the h
 |---|---|
 | `City` | Entry point. Registers the hooks, the `projectheroCityRepair` gamerule (default on), and the crime listener. Has `repairActive(level)` and `clearSessionState()` (in `ServerStateReset`). |
 | `CityLocator`, `CityArea` | Finds which City a position is in. `cityAt` gives the City with a piece at the position; `cityAround` gives the City whose outer bounds hold it. A per-level set of loaded City chunks (from `CHUNK_LOAD` structure references) is the one-hash-lookup filter. `register`/`unregister` add a City made of hand-built pieces (gametests). |
+| `CityLayout`, `TemplateCityLayout` | v0.18.11: what belongs at a position, and is it building, road or ground (see the repair system). |
 | `CityBlueprint` | The expected block at a position, read from the placed pieces (see below). |
 | `CitySavedData` | Per dimension (`projecthero_city`). Holds each City's damage queue, its opt-out cells and its hire clock, plus the level-wide no-drop positions and any repair scaffolding still standing. |
-| `CityDamageTracker` | The block-change hook, player renovations, the audit sweep and the fire list. |
-| `CityRepair` | Repair trips, scaffolding, self-repair, hiring, the anti-dupe drop check and the repair board. |
+| `CityDamageTracker` | The block-change hook, what is damage and what is a player's, the audit sweep and the fire list. |
+| `CityOldHoles` | v0.18.11: finds holes from before the City remembered its ground. |
+| `CityRepair` | The building crew: planning, builders' jobs, scaffolding, hiring and relief, the anti-dupe drop check, the counts and the repair board. |
 | `CityCops` | City Cop stats, targeting, combat, patrol and crime calls. |
 | `CityServices` | Doctor, firefighter and the newspaper seller's trade. |
 | `CityVillagers` | The per-villager dispatcher (`CityVillagerMixin`). |
@@ -265,7 +267,7 @@ So `projecthero:city/core/hospital_base` and `.../hospital_tower` are both the h
 | `CityBlocks`, `CityTrades`, `CityCommands`, `CityConfig` | Registration, trades, `/projecthero city`, the config. |
 
 Mixins: `CityLevelChunkMixin` (`LevelChunk.setBlockState` RETURN), `CityBlockDropMixin` (`Block.popResource` HEAD),
-`CityBlockItemMixin` (marks a player's `BlockItem.place`), `CityVillagerMixin` (`Villager.customServerAiStep` TAIL),
+`CityBlockItemMixin` (marks a player's `BlockItem.place`), `CityHandDigMixin` (marks a player's own digging), `CityVillagerMixin` (`Villager.customServerAiStep` TAIL),
 `CityVillagerPanicMixin` (`VillagerPanicTrigger.hasHostile`/`isHurt`), plus two accessors:
 `CitySinglePoolElementAccessor` and `CityStructureTemplateAccessor`. On the client, `CityVillagerSwingMixin`
 bobs a villager's folded arms on a swing, and `client/city/SafeDepositScreen` draws the vault screen.
@@ -286,85 +288,90 @@ These have no expectation (null): other piece kinds, multi-palette templates, an
 streets get bent onto the ground). `forEachExpected` walks a piece's expected blocks inside a box, for the sweep.
 `templateId` gives the template id, which is how `CityBuilding` tells buildings apart.
 
-### Repair system
+### Repair system (rebuilt in v0.18.11 for City v2)
 
-**Detecting damage (`CityDamageTracker`).**
+**What belongs where (`CityLayout`).** The repair system knows a City only through this interface: `at(pos)` gives the
+block and its kind (`GROUND`, `ROAD`, `BUILDING`), `forEach` lists a chunk's parts for the sweep, `streetLevel(x, z)`
+gives the City's reach and rough height. Today's City uses `TemplateCityLayout`, read from its placed pieces. A City with
+its own plan hands out its layout through `CityLayout.Provider` or `CityLocator.Source`.
 
-1. **Block-change hook.** Every change in a loaded City chunk is queued, then looked at at the end of the tick.
-   Damage is recorded when the old block matched the blueprint and the new one is air, fluid or fire. This catches
-   mining, explosions, fire, smashes and endermen. A burning block is also added to the firefighters' fire list.
-2. **Player renovations.** `CityBlockItemMixin` marks when a player places a block. Such a block is a renovation if it
-   is a different block from the blueprint's, and either its slot was queued, or its 4x4x4 cell took blueprint damage
-   within `renovationWindowTicks` (2 min). A renovation opts the whole cell out: its queued damage is dropped and it
-   is never repaired. If the player places the blueprint's own block, the slot just counts as fixed.
-3. **Audit sweep.** Every `sweepIntervalTicks` (40), one loaded City chunk is diffed against the blueprint. Each chunk
-   is swept at most once per `sweepChunkEveryTicks` (48000, 2 days), and at most 4096 positions are queued per sweep.
-   This catches damage done while the systems were off. Pieces with structure processors are skipped, because a
-   processor may have left a slot empty on purpose.
+**The ground is remembered as it breaks.** No copy of the City or its ground is stored. The block-change hook sees the old
+block, so when natural ground or a bent street breaks inside the City (12 blocks around its pieces, down to 32 under the
+street), that block is written down with the damage. This needs no preparation, works in every existing City, and only ever
+restores something that was really there. Saved: 8 bytes for a broken spot (none for whole ones), 16 for a 4x4x4 cell a
+player worked in.
 
-Damage is grouped into 16x16 columns. Each column keeps the time of its latest damage.
+**What counts as damage, and what doesn't:**
 
-**A repair trip (`CityRepair`).** Once a second, each City whose oldest due column has no running job gets one. A
-column is due once its latest damage is `repairDelayTicks` old: 12000, which is 10 in-game minutes (clamped to
-1200-72000), so nothing is rebuilt mid-fight. A trip needs all of these:
-
-- work hours (day time 2000-9000), when `workHoursOnly` is on
-- no raid and no monster within 16 blocks
-- an idle Repair Worker in the City
-
-The nearest worker:
-
-- walks out with a hammer (a mace in its folded arms)
-- rebuilds bottom-up, one block every `ticksPerBlock` (10), full blocks before the rest at each height
-- swings its arms on each block, with block particles, wax-on sparkles and the block's place sound
-- does up to `blocksPerTrip` (512) blocks a trip, all within about 48 blocks of the first one
-
-How it reaches the blocks:
-
-| Case | What it does |
+| Happens | Result |
 |---|---|
-| Within reach (4.5 blocks from its eyes) | Builds from where it stands. Its AI is paused while it builds. |
-| Higher than 3 blocks above its feet, within 3 blocks sideways | Climbs a temporary **scaffolding column**, one block a step (24 at most). At the end of the stretch it takes the column down from the top and steps down. |
-| Not within reach after `reachTimeoutTicks` (600, 30 s) | Repairs from where it stands. |
+| A street or building block turns to air, water, lava or fire, by anyone or anything | Damage |
+| Natural ground is broken by a blast, a power, a mob | Damage. Ore comes back as plain rock |
+| A player digs natural ground **by hand** | Theirs, stays open. Except right under a broken street or building: a hole dug down through the street is a hole in the street |
+| A player places a block | That spot is theirs |
+| ... in a broken building spot, or within `renovationWindowTicks` of building damage in the same 4x4x4 cell, or three in one cell of a crater | The whole cell is theirs (opted out) |
+| A player puts the City's own block back, or any earth into a hole | Fixed |
+| Caves, ponds, dips that were always there | Never damage: nothing broke |
+| Natural trees and plants, crops | Not repaired |
 
-A trip ends early at night, during a raid, or with a monster within 16 blocks. It also ends when the trip is done or
-the worker is gone. When it ends:
+**Holes from before v0.18.11 (`CityOldHoles`).** Each chunk is searched once, with its sweep. Found: gaps in bent streets
+(their height is worked out from the street around them), missing ground under broken pavement and floors, and the closed
+pit in the grass beside such a hole. Columns with something built in them stay. A dip in open grass, away from any street
+or building, stays, because nothing says it wasn't always there.
 
-- the scaffolding comes down
-- the worker gets its AI back and drops the hammer
-- it walks back to its bench
+**The audit sweep.** One loaded City chunk every `sweepIntervalTicks` (40), each at most once per `sweepChunkEveryTicks`,
+is compared with the layout. Vanilla pieces with processors are included now: rule processors roll from the position, so
+their result can be worked out again.
 
-If a block's gap is occupied by someone, that block is done last. If the worker itself is standing in the gap, it
-steps aside first.
+**Order.** Damage is kept in 16x16 areas, each sorted by kind and height: ground from the bottom up, then road, then
+buildings from the bottom up. A road waits while an area next to it still has a hole, and a building waits for both. Building blocks
+that would hang in the air go last.
 
-**No worker.** With no Repair Worker in the City, due damage fills in on its own once it is `selfRepairAfterTicks`
-(24000, a day) past due, one block every `selfRepairTicksPerBlock` (40).
+**The crew (`CityRepair.plan`, once a second).**
 
-The depot also hires. Every 10 s it checks its staff, and while the City has fewer than `workersPerCity` (2) workers,
-it hires one every `hireDelayTicks` (24000). A hire is a new villager at a free Repair Bench in the City:
+- An area is worked once it and its neighbours were quiet for `repairDelayTicks` (600, 30 s).
+- Worst areas first, one builder each before anyone gets a second, 4 an area at most, any number of areas at once.
+- Up to `roundTheClockBlocks` (40) broken blocks, builders come by day (0-12000). From there on, day and night.
+- A City keeps one builder for every 50 blocks it is wide (`buildersFor`: about 5 today, 12 at 600), or `builders`. The
+  depot hires a missing one every `hireDelayTicks` (a day), or `hireDelayDamagedTicks` (2 min) while something is broken.
+- Relief builders (`RELIEF_TAG`) arrive near the damage, one every `reliefEveryTicks`, when it is big or no builder is
+  loaded nearby, up to twice the normal crew. They leave when the work is done.
+- `CitySavedData.Builder` is the staff list: a builder in an unloaded chunk still counts, a dead one is off at once.
 
-- its profession is set to Repair Worker and its brain is rebuilt
-- it takes the bench's POI ticket and gets the bench as its job site
+**One builder's job (`CityRepair.Job`):** walk, build, climb, come down.
 
-A bench is free when its POI ticket isn't taken. A bench held by a worker in an unloaded chunk still counts as taken.
+- He works from a safe spot: solid ground outside the damage, never on or under a block still to come.
+- Holes are filled from the rim, `groundBlocksPerSwing` (3) blocks a swing, thrown in from up to 26 blocks. Roads and
+  buildings go one block a swing, within 5.5 blocks, on scaffolding (40 high at most) for high spots.
+- Getting no nearer for 5 s, he clambers over to his spot. With nothing done for 60 s he is relieved and rests 30 s. An
+  area that beat two builders is worked from afar. So every repair ends.
+- Monsters within 10 blocks or a raid stop the work, for 5 minutes after the last damage at most.
+- With no builder at all, damage fills in on its own after `selfRepairAfterTicks`.
+
+**Nobody gets sealed in.** Villagers and mobs in a hole are lifted out. A player never is: the fill goes on around them but
+never above their feet, and the action bar asks them to step out.
+
+**Performance.** The hook only queues the change. The queue is worked through for at most 2 ms a tick, and at most three
+work-spot searches run in a tick, all builders together. `City.lastTickNanos()` is what it all took in the last tick.
+
+**Counts.** `CityRepair.stats(level, city)`: builders alive and wanted, builders at work (where, on what, blocks placed),
+ground, road and building blocks left, areas left, repairs finished, blocks rebuilt. Shown at the Repair Bench and by
+`/projecthero city status`; the Mayor's City Table reads the same.
 
 **Safety (checked again when each block is placed).**
 
-- A slot is only filled while it is air, fluid or fire. Anything else, such as a player's block, drops the slot and
+- A spot is only filled while it is air, fluid, fire, a small plant or earth that slid in. Anything else drops the spot and
   opts its cell out.
-- Slots inside vanilla spawn protection are never filled. This applies on dedicated servers, in the Overworld, unless
-  `repairInsideSpawnProtection` is set.
-- Blocks are placed with `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`, the same flags as structure placement, so half-built
-  doors and beds don't pop off. Containers are emptied, and no block entity data or loot table is ever copied.
-- **The bank vault comes back as filler.** These blocks are rebuilt as stone bricks: emerald, gold, diamond, iron,
-  netherite, lapis, copper and the raw-ore blocks, ancient debris and beacons.
-- **Anti-dupe.** A rebuilt block is marked for `noDropTicks` (24000, a day). If it is broken in that time,
-  `CityBlockDropMixin` cancels its drops, both player breaking and explosions. Once the block is replaced, the mark
-  lasts 2 ticks so it covers that break's drops only.
-- Repair changes, scaffolding included, are never recorded as damage.
-- Entities are never respawned by repairs.
-- A worker left frozen by a restart gets its AI back when it loads (`FROZEN_TAG`). Scaffolding left over is removed
-  10 s after load.
+- Nothing inside vanilla spawn protection is recorded or filled (dedicated servers, Overworld, unless
+  `repairInsideSpawnProtection`).
+- Blocks are placed with `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`, so half-built doors and beds don't pop off. Containers are
+  emptied, and no block entity data or loot table is ever copied.
+- **The bank vault comes back as filler.** Emerald, gold, diamond, iron, netherite, lapis, copper and raw-ore blocks,
+  ancient debris and beacons are rebuilt as stone bricks.
+- **Anti-dupe.** A rebuilt block drops nothing for `noDropTicks` (24000, a day), whoever breaks it (`CityBlockDropMixin`).
+- Repair changes, scaffolding included, are never recorded as damage. Entities are never respawned by repairs.
+- A builder left frozen by a restart gets his AI back when he loads (`FROZEN_TAG`). Leftover scaffolding is removed within
+  10 s.
 
 ### City Cop (`projecthero:city_cop`)
 
@@ -467,18 +474,18 @@ The Precinct Desk reads out the same reports in chat.
 
 | Command | What it does |
 |---|---|
-| `/projecthero city status` | Shows the City you stand in: pieces, damaged blocks and areas, renovated cells, workers and the running trip. |
-| `/projecthero city repair` | Starts a trip now over everything queued, ignoring the delay and the time of day. With no worker, it fills in on its own. |
+| `/projecthero city status` | Shows the City you stand in: damage left by kind, renovated cells, builders alive and at work (where, on what), repairs finished. |
+| `/projecthero city repair` | Sends every free builder now, ignoring the delay and the time of day. With no builder, it fills in on its own. |
 | `/projecthero city sweep` | Diffs your chunk against the blueprint now. |
 | `/projecthero city optout <radius>` / `reset <radius>` | Marks or clears renovated cells around you. |
 
 Gamerule `projectheroCityRepair` (default true) turns repairs, and damage recording, off.
 
-### Config: `config/projecthero_city.json` (`CityConfig`, VersionedConfig v1)
+### Config: `config/projecthero_city.json` (`CityConfig`, VersionedConfig v2)
 
 | Section | Keys (defaults) |
 |---|---|
-| `repair` (the server's) | `enabled` true, `repairDelayTicks` 12000, `blocksPerTrip` 512, `ticksPerBlock` 10, `workersPerCity` 2, `hireDelayTicks` 24000, `reachTimeoutTicks` 600, `selfRepairAfterTicks` 24000, `selfRepairTicksPerBlock` 40, `noDropTicks` 24000, `renovationWindowTicks` 2400, `sweepIntervalTicks` 40, `sweepChunkEveryTicks` 48000, `repairInsideSpawnProtection` false, `workHoursOnly` true |
+| `repair` (the server's) | `enabled` true, `repairDelayTicks` 600, `ticksPerBlock` 10, `groundBlocksPerSwing` 3, `builders` 0 (by size), `hireDelayTicks` 24000, `hireDelayDamagedTicks` 2400, `reliefBuilders` true, `reliefEveryTicks` 100, `roundTheClockBlocks` 40, `reachTimeoutTicks` 1200, `selfRepairAfterTicks` 24000, `selfRepairTicksPerBlock` 40, `noDropTicks` 24000, `renovationWindowTicks` 2400, `sweepIntervalTicks` 40, `sweepChunkEveryTicks` 48000, `repairInsideSpawnProtection` false, `workHoursOnly` true. v2 (v0.18.11) moves the old default wait (12000) to 600 and a `workersPerCity` the server changed to `builders`; `blocksPerTrip` is gone |
 | `cops` | `maxHealth` 40, `armor` 8, `attackDamage` 6, `attackCooldownTicks` 20, `attackReach` 2.4, `monsterRange` 12, `patrolRadius` 32, `crimeResponseRange` 64, `crimeEngageDelaySeconds` 20, `crookDamageMultiplier` 0.5, `fleeHealthFraction` 0.25, `regenPerSecond` 0.5 |
 | `doctor` | `splashRange` 8, `splashCooldownTicks` 1200, `wardRegenAmplifier` 1, `healCostEmeralds` 2 |
 | `firefighter` | `extinguishRadius` 3, `ticksPerFire` 10, `responseRange` 128 |
@@ -514,6 +521,11 @@ Every test builds its own City. It places blocks, captures them into a template 
 | `cityFirefighterPutsOutFires` | default | A leatherworker in the fire station puts out a netherrack fire. |
 | `cityBulletinListsActiveCrime` | `city_bulletin` | A running arson is listed with its distance and direction. Reading the item fills in its pages. A newspaper-office librarian sells it. |
 
+`CityRepairV01811GameTests` (one batch each) checks the v0.18.11 crew block for block: a deep crater under a road, a hole
+under a house, a hole with water and lava, a hillside with a natural hollow, a builder killed halfway, a save and reload
+halfway, what a player dug or built, and an old hole in a bent street. Every one also checks the order on every tick.
+Film: `scratchpad/CityRepairFilmHarness.v01811.java.txt` (a real City; second flag line `big` measures a huge attack).
+
 ### Gotchas
 
 - **A villager's brain is built for its profession.** After `setVillagerData(...setProfession(x))`, call
@@ -521,8 +533,8 @@ Every test builds its own City. It places blocks, captures them into a template 
   erases `JOB_SITE` every tick. Vanilla's `AssignProfessionFromJobSite` does the same.
 - **The gametest mock player always counts as creative** (`isCreative()` is overridden). The cop test builds a real
   survival `ServerPlayer` on an embedded connection.
-- **A template is no blueprint** for terrain-matching pieces, for multi-palette templates, or for slots a processor
-  emptied. Hence the null expectations, and the processor skip in the sweep.
+- **A template is no blueprint** for terrain-matching pieces and multi-palette templates. Hence the null expectations;
+  bent streets are recognised by their column (`CityBlueprint.bentRow`).
 
 ### Not done yet
 

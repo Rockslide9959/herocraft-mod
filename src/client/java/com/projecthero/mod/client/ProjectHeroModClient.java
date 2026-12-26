@@ -762,7 +762,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			handleChargedPunch(client);
 		}
 
-		boolean holdingFirearm = !inArmour && !inFalcon && !inSymbiote && client.player.getMainHandItem().getItem()
+		boolean holdingFirearm = com.projecthero.mod.client.ironman.IronManSentryClient.lent(client.player) == null // v0.18.11: R is that suit's then
+				&& !inArmour && !inFalcon && !inSymbiote && client.player.getMainHandItem().getItem()
 				instanceof com.projecthero.mod.firearm.item.FirearmItem;
 
 		for (int i = 0; i < 6; i++) {

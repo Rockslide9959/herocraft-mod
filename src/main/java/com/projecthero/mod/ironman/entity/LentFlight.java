@@ -157,6 +157,7 @@ public final class LentFlight {
 			return;
 		}
 		p.removeAttached(ModAttachments.LENT_SUIT);
+		p.removeAttached(ModAttachments.LENT_BLAST);
 		if (IronManFlight.isFlying(p)) {
 			IronManFlight.setFlying(p, false);
 		} else {

@@ -22,6 +22,7 @@ public final class TemplateCityLayout implements CityLayout {
 	private static final int BEND = 24;
 	private static final StructurePiece[] NONE = {};
 
+	private final int margin;
 	private final BoundingBox bounds;
 	private final List<StructurePiece> pieces;
 	/** chunk -> the pieces over it, last placed first (a building comes after the plate it stands on). */
@@ -30,6 +31,12 @@ public final class TemplateCityLayout implements CityLayout {
 	private final Long2ObjectOpenHashMap<Integer> levels = new Long2ObjectOpenHashMap<>();
 
 	public TemplateCityLayout(BoundingBox bounds, List<StructurePiece> pieces) {
+		this(bounds, pieces, MARGIN);
+	}
+
+	/** {@code margin}: how far the City reaches around its pieces. */
+	TemplateCityLayout(BoundingBox bounds, List<StructurePiece> pieces, int margin) {
+		this.margin = margin;
 		this.bounds = bounds;
 		this.pieces = pieces;
 	}
@@ -89,10 +96,26 @@ public final class TemplateCityLayout implements CityLayout {
 
 	@Override
 	public void forEach(ServerLevel level, BoundingBox clip, Visitor out) {
-		for (StructurePiece piece : pieces) {
-			if (piece.getBoundingBox().intersects(clip)) {
-				CityBlueprint.forEachExpected(level, piece, clip, (pos, state) -> out.accept(pos, state, kind(piece, pos, state)));
+		for (int i = 0; i < pieces.size(); i++) {
+			StructurePiece piece = pieces.get(i);
+			if (!piece.getBoundingBox().intersects(clip)) {
+				continue;
 			}
+			// a piece placed later clears its own box: what an earlier one had in there says nothing any more
+			List<BoundingBox> later = new ArrayList<>();
+			for (StructurePiece other : pieces.subList(i + 1, pieces.size())) {
+				if (!CityBlueprint.isBent(other) && other.getBoundingBox().intersects(clip) && other.getBoundingBox().intersects(piece.getBoundingBox())) {
+					later.add(other.getBoundingBox());
+				}
+			}
+			CityBlueprint.forEachExpected(level, piece, clip, (pos, state) -> {
+				for (BoundingBox b : later) {
+					if (b.isInside(pos)) {
+						return;
+					}
+				}
+				out.accept(pos, state, kind(piece, pos, state));
+			});
 		}
 	}
 
@@ -111,7 +134,7 @@ public final class TemplateCityLayout implements CityLayout {
 
 	@Override
 	public int streetLevel(int x, int z) {
-		if (x < bounds.minX() - MARGIN || x > bounds.maxX() + MARGIN || z < bounds.minZ() - MARGIN || z > bounds.maxZ() + MARGIN) {
+		if (x < bounds.minX() - margin || x > bounds.maxX() + margin || z < bounds.minZ() - margin || z > bounds.maxZ() + margin) {
 			return NOT_CITY;
 		}
 		long key = ChunkPos.asLong(x >> 2, z >> 2);
@@ -125,7 +148,7 @@ public final class TemplateCityLayout implements CityLayout {
 
 	private int nearestLevel(int x, int z) {
 		int best = NOT_CITY;
-		int bestDist = MARGIN + 3;
+		int bestDist = margin + 3;
 		for (StructurePiece piece : pieces) {
 			BoundingBox b = piece.getBoundingBox();
 			int dist = Math.max(Math.max(b.minX() - x, x - b.maxX()), Math.max(Math.max(b.minZ() - z, z - b.maxZ()), 0));
