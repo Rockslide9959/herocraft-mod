@@ -205,6 +205,9 @@ final class CityProps {
 	}
 
 	private static boolean open(CityPlan p, int u, int v) {
+		if (u < -p.half || v < -p.half || u >= p.half || v >= p.half) {
+			return false; // (the chunks at the edge reach a little further than the City)
+		}
 		byte s = p.surfaceAt(u, v);
 		return (s == CityPlan.GREEN || s == CityPlan.BANDS || s == CityPlan.FIELD && p.wildness(u, v) == 0) && p.lotAt(u, v) == null && !p.water(u, v);
 	}

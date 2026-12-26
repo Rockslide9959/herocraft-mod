@@ -312,6 +312,7 @@ public final class BigCityHarness implements ClientModInitializer {
 				double ms = (System.nanoTime() - t0) / 1e6;
 				log("city " + chunks.size() + " chunks in ms " + ms + ", each " + ms / chunks.size());
 				dump(level, chunks, j[1]);
+				check(level, chunks);
 				busy = false;
 			});
 		}, () -> !busy);
@@ -352,6 +353,49 @@ public final class BigCityHarness implements ClientModInitializer {
 				net.minecraft.tags.TagKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("on_city_maps"))), in, 100, false);
 		log("city map from here finds " + next);
 		dump(level, all, mix ? "oldmix" : "oldfull");
+	}
+
+	/** Is every block of the plan really there? */
+	private static void check(ServerLevel level, List<ChunkPos> chunks) {
+		Map<String, Integer> wrong = new HashMap<>();
+		Map<String, String> where = new HashMap<>();
+		long cells = 0, bad = 0;
+		int bigDrop = 0;
+		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+		for (ChunkPos c : chunks) {
+			if (!plan.covers(c.x, c.z, 0)) {
+				continue;
+			}
+			LevelChunk ch = level.getChunk(c.x, c.z);
+			int[] natural = null;
+			if (BigCityPiece.wild(plan, c)) {
+				var st = ch.getStartForStructure(level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(BigCityStructure.KEY));
+				natural = st != null && st.isValid() && st.getPieces().get(0) instanceof BigCityPiece p ? p.natural() : null;
+				if (natural == null) {
+					log("no piece in edge chunk " + c);
+					continue;
+				}
+			}
+			ChunkCanvas want = CityPainter.paint(plan, c.x, c.z, natural);
+			for (int row = 0; row < want.height; row++) {
+				for (int i = 0; i < 256; i++) {
+					BlockState w = want.cells[(row << 8) | i];
+					if (w == null) {
+						continue;
+					}
+					cells++;
+					BlockState got = ch.getBlockState(q.set(c.getMinBlockX() + (i & 15), want.minY + row, c.getMinBlockZ() + (i >> 4)));
+					if (!got.is(w.getBlock())) {
+						bad++;
+						String k = Block.getId(w) + w.getBlock().toString() + " -> " + got.getBlock();
+						wrong.merge(k, 1, Integer::sum);
+						where.putIfAbsent(k, q.toShortString());
+					}
+				}
+			}
+		}
+		log("check: planned blocks " + cells + ", different in the world " + bad);
+		wrong.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40).forEach(e -> log("  " + e.getValue() + " " + e.getKey() + " e.g. " + where.get(e.getKey())));
 	}
 
 	private static void dump(ServerLevel level, List<ChunkPos> chunks, String name) {
