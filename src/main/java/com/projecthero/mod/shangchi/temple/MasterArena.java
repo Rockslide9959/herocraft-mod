@@ -247,7 +247,7 @@ public final class MasterArena {
 		}
 		if (server.getTickCount() % 20 == 7) {
 			for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
-				if (inside(p) && !MasterTrial.in(p) && !p.isCreative() && !p.isSpectator() && Store.get(server).has(p.getUUID())) {
+				if (inside(p) && !MasterTrial.in(p) && !p.isCreative() && !p.isSpectator() && (p.level().dimension() == DIMENSION || Store.get(server).has(p.getUUID()))) {
 					sendHome(p);
 				}
 			}

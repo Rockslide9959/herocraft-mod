@@ -498,7 +498,15 @@ public class TempleMaster extends KungFuFoe {
 		if (gives) {
 			ItemStack rings = new ItemStack(TenRingsItem.TEN_RINGS);
 			if (!to.getInventory().add(rings)) {
-				var drop = to.drop(rings, false);
+				net.minecraft.world.entity.item.ItemEntity drop;
+				if (realm && other != null) { // no room: they wait at the gate, where everyone comes back to
+					Vec3 g = Vec3.atBottomCenterOf(other.gate());
+					drop = new net.minecraft.world.entity.item.ItemEntity(other.level(), g.x, g.y + 0.2, g.z, rings);
+					drop.setUnlimitedLifetime();
+					other.level().addFreshEntity(drop);
+				} else {
+					drop = to.drop(rings, false);
+				}
 				if (drop != null) {
 					drop.setNoPickUpDelay();
 					drop.setTarget(to.getUUID());
