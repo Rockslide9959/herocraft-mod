@@ -27,6 +27,7 @@ public final class RingTempleWorldgen {
 
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(MASTER, TempleMaster.createAttributes());
+		CourtBlock.initialize();
 		MasterTrial.initialize();
 	}
 }

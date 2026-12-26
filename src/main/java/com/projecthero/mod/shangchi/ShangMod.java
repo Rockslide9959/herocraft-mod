@@ -23,8 +23,10 @@ public final class ShangMod {
 	public static void initialize() {
 		ShangAttachments.initialize();
 		com.projecthero.mod.shangchi.item.TenRingsItem.initialize();
+		com.projecthero.mod.shangchi.item.ShangOutfitItem.initialize();
 		com.projecthero.mod.shangchi.temple.RingTempleWorldgen.initialize();
-		HeroToughness.registerTier("shang_chi", p -> ShangChi.hasPower(p) ? HeroToughness.A_TIER_FACTOR : 1.0);
+		com.projecthero.mod.shangchi.dojo.Dojo.initialize();
+		HeroToughness.registerTier("shang_chi", ShangChi::damageTaken);
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ShangMoves::allowDamage);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE, com.projecthero.mod.shangchi.network.ShangFlashPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);
@@ -39,10 +41,20 @@ public final class ShangMod {
 			}
 			if (payload.action() == ShangActionPayload.WHEEL_OPENED) {
 				ShangMoves.wheelOpened(p);
-			} else if (!PowerSuppression.refuse(p) && !com.projecthero.mod.hero.AbilityRouter.keysLocked(p)) {
+			} else if (ShangChi.ringed(p) && !PowerSuppression.refuse(p) && !com.projecthero.mod.hero.AbilityRouter.keysLocked(p)) {
 				RingConstructs.pick(p, payload.action());
 			}
 		}));
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+			if (entity instanceof ServerPlayer p && ShangChi.hasPower(p)) {
+				ShangMoves.fought(p);
+			}
+			if (source.getEntity() instanceof ServerPlayer p && p != entity && ShangChi.hasPower(p)) {
+				ShangMoves.fought(p);
+			}
+		});
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers()
+				.forEach(com.projecthero.mod.shangchi.item.ShangOutfitItem::enforce));
 		ServerPlayerEvents.JOIN.register(ShangChi::onPlayerJoin);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> ShangChi.onPlayerJoin(newPlayer));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

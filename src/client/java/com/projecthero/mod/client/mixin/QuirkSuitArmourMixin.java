@@ -28,6 +28,7 @@ public abstract class QuirkSuitArmourMixin {
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.undead.item.UndeadSuitItem // v0.17.3: Undead's Suit too
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.spin.GyroSuitItem // v0.17.4: Gyro's suit
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.gambit.item.GambitSuitItem // v0.18.2: Gambit's suit
+				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.shangchi.item.ShangOutfitItem // v0.18.11: Shang-Chi's outfit
 				|| com.projecthero.mod.rogue.RogueItems.wornIn(entity, slot) // v0.18.7: Rogue's suit is a costume skin now
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem // v0.18.7: Adam Warlock's suit
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem // v0.18.11 round 10: each Ant-Man piece draws its part of the suit

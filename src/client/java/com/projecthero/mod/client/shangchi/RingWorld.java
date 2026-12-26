@@ -44,7 +44,7 @@ final class RingWorld {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		for (AbstractClientPlayer p : level.players()) {
-			if (ShangChi.hasPower(p)) {
+			if (ShangChi.hasRings(p)) {
 				RingFlight.Track t = RingFlight.track(p);
 				if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
 					ShangFp.place(t, p, c.camera(), c.projectionMatrix());
@@ -66,7 +66,7 @@ final class RingWorld {
 		Vec3 eye = cam.getPosition();
 		float partial = c.tickCounter().getGameTimeDeltaPartialTick(true), time = (float) ShangClock.now();
 		for (AbstractClientPlayer p : level.players()) {
-			if (!ShangChi.hasPower(p)) {
+			if (!ShangChi.hasRings(p)) {
 				continue;
 			}
 			RingFlight.Track t = RingFlight.track(p);
@@ -113,6 +113,7 @@ final class RingWorld {
 			shock(g, p, t, partial);
 		}
 		RingFire.Brush g = new RingFire.Brush(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.GLOW), pose.last().pose(), cam, eye, time);
+		g = MasterCourt.render(pose, buffers, g, c.tickCounter().getGameTimeDeltaPartialTick(true));
 		RingFire.flashes(g);
 		RingSparks.render(g);
 	}

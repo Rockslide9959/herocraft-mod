@@ -169,6 +169,19 @@ final class ShangClips {
 				e(16).feet()));
 		CLIPS.put(ShangAnim.CALL, List.of(f(0), f(3.4f).r(1.6f, 0.4f, -7).l(-1.6f, 1.4f, -7.6f).turn(0, 4, 0).hip(0, 2, 0), f(6).r(-7.6f, 7.4f, -4.4f).l(7.6f, 7.4f, -4.4f).turn(0, -5, 0)
 				.hip(0, 1.4f, 0), f(9).r(-7.4f, 7.6f, -4).l(7.4f, 7.6f, -4).turn(0, -4, 0).hip(0, 1.4f, 0), f(14)));
+		// ---- without the rings
+		CLIPS.put(ShangAnim.SWEEP, List.of(f(0).feet(), f(3).r(-4, 12, -5).l(4, 8, 4).turn(20, 30, 0).hip(0, 6.6f, 1).spin(30).rf(-6, 22.6f, 1).lf(1.4f, 24, -1).feet(),
+				f(5).r(-3, 15, -5.6f).l(6, 7, 3).turn(10, 34, 0).hip(0, 7.4f, 1).spin(130).rf(-9.6f, 23, -3.4f).lf(1.4f, 24, -1).feet(),
+				f(9).r(-3, 15, -5.6f).l(6, 7, 3).turn(0, 34, 0).hip(0, 7.4f, 1).spin(330).rf(-9.6f, 23, -3.4f).lf(1.4f, 24, -1).feet(),
+				f(12).r(-4, 9, -6).l(4, 6, -6).turn(10, 18, 0).hip(0, 5, 0.6f).spin(360).rf(-5, 24, 2).lf(2, 24, -3).feet(), f(18).spin(360).feet()));
+		CLIPS.put(ShangAnim.CRESCENT, List.of(f(0).feet(), f(2.6f).r(-7, 3, 1).l(4, 4, -6).turn(34, 4, 6).hip(0.4f, 1.6f, 0).rf(-6.4f, 17, 3).lf(1.4f, 24, 0).feet(),
+				f(4.4f).r(-8, 4, 2).l(6, 3, -4).turn(10, -16, 10).hip(1, 0.4f, 0.8f).rf(-9, 8.6f, -6).lf(1, 24, 0.8f).feet(),
+				f(6).r(-7.4f, 5, 3).l(6, 5, -2).turn(-30, -24, 2).hip(0.8f, 0.2f, 1).rf(0.4f, 4.4f, -10.4f).lf(1, 24, 1).feet(),
+				f(8).r(-6, 6, 2).l(5, 6, -3).turn(-52, -14, -6).hip(0.4f, 0.6f, 0.6f).rf(7, 11, -7.4f).lf(1, 24, 0.8f).feet(),
+				f(11).r(-5, 6, -3).l(4, 5, -5).turn(-30, 4, -2).hip(0, 1.8f, 0).rf(2, 21, -5).lf(1.8f, 24, 1).feet(), f(16).feet()));
+		CLIPS.put(ShangAnim.BOW, List.of(e(0).feet(), e(6).r(-1.2f, 4, -7.6f).l(1.2f, 4, -7.6f).feet(), e(10).r(-1.2f, 4, -7.6f).l(1.2f, 4, -7.6f).feet(),
+				e(16).r(-1.2f, 5, -7).l(1.2f, 5, -7).turn(0, 34, 0).hip(0, 0.2f, 1.4f).feet(), e(22).r(-1.2f, 5, -7).l(1.2f, 5, -7).turn(0, 34, 0).hip(0, 0.2f, 1.4f).feet(),
+				e(28).r(-1.2f, 4, -7.6f).l(1.2f, 4, -7.6f).feet(), e(34).feet()));
 		CLIPS.put(ShangAnim.LAND, List.of(e(0).r(-6, 5, -3).l(6, 5, -3).feet(), e(3).r(-6.4f, 8.6f, -4).l(6.4f, 8.6f, -4).turn(0, 18, 0).hip(0, 4.6f, 0).rf(-3, 24, 1).lf(3, 24, -2).feet(),
 				e(10).feet()));
 	}
@@ -181,6 +194,25 @@ final class ShangClips {
 				Key k = f(0).r(-3 + 1.4f * Mth.cos(a), 8.2f + 1.2f * Mth.sin(a), -4.6f).l(1 - 1.4f * Mth.cos(a), 5.2f - 1.2f * Mth.sin(a), -6.4f).turn(14 + 4 * Mth.sin(a), 8, 0)
 						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet();
 				copy(k.v, out);
+				return true;
+			}
+			case ShangAnim.FLURRY -> { // three ticks a blow, right, left, right
+				float a = t * Mth.PI / 3f, s = Mth.cos(a), out1 = Math.max(0, s), out2 = Math.max(0, -s);
+				out1 = 1 - (1 - out1) * (1 - out1);
+				out2 = 1 - (1 - out2) * (1 - out2);
+				float high = Mth.sin(t * 0.9f);
+				copy(f(0).r(-3.4f + 3 * out1, 5.6f - (3 + high) * out1, -3.4f - 7.8f * out1).l(3.4f - 3 * out2, 5.6f - (3 - high) * out2, -3.4f - 7.8f * out2).turn(-26 * s, 9, 0)
+						.hip(0, 2.4f, -1.6f).rf(-3.4f, 24, 5.4f).lf(2.8f, 24, -5.4f).v, out);
+				return true;
+			}
+			case ShangAnim.GUARD -> {
+				float a = Mth.sin((float) time * 0.15f) * 0.25f;
+				copy(f(0).r(-1.6f, 0.6f + a, -8).l(1.8f, 1.4f - a, -8.8f).turn(6, 10, 0).hip(0, 3.2f, 1.2f).rf(-3.8f, 24, 4.6f).lf(3.2f, 24, -3.6f).v, out);
+				return true;
+			}
+			case ShangAnim.KNEEL -> {
+				float in = Mth.clamp(t / 6, 0, 1), a = 0.5f * Mth.sin((float) time * 0.16f);
+				copy(f(0).r(-3.4f, 9.5f * in, -3 - 1.2f * in).l(5.4f, 9 * in, -1).turn(8 * in, (30 + 3 * a) * in, 0).hip(0, 6.6f * in, 1).rf(-3.2f, 24, 6.2f * in).lf(2.8f, 24, -4.6f * in).v, out);
 				return true;
 			}
 			case ShangAnim.SHIELD -> {
