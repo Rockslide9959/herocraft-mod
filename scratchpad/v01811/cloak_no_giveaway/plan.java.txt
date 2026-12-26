@@ -1,0 +1,182 @@
+	private static final java.util.ArrayDeque<Object[]> HEARD = new java.util.ArrayDeque<>();
+
+	/** What this screen hears, and what armour it reads on the other player. */
+	private static void overlay(net.minecraft.client.gui.GuiGraphics g) {
+		var mc = Minecraft.getInstance();
+		HEARD.removeIf(o -> ticks - (int) o[1] > 45);
+		int y = 26;
+		var other = mate == null ? null : mc.level.getPlayerByUUID(mate.getUUID());
+		String armour = "Armour you can read on them: " + (other == null ? "-" : other.getArmorValue());
+		g.fill(4, y - 2, 10 + mc.font.width(armour), y + 10, 0x90000000);
+		g.drawString(mc.font, armour, 7, y, 0xFFE080);
+		for (Object[] o : HEARD) {
+			y += 12;
+			String s = "You hear: " + o[0];
+			g.fill(4, y - 2, 10 + mc.font.width(s), y + 10, 0x90000000);
+			g.drawString(mc.font, s, 7, y, 0xFF9090);
+		}
+	}
+
+	private static void hop(Minecraft mc, int t, double height) {
+		for (int i = 0; i <= 14; i++) { // up, unseen by the fall itself, then down
+			double y = height * (1 - i / 14.0);
+			at(t + i, () -> server(mc, p -> {
+				Vec3 v = b(0, y, -4.2);
+				mate.moveTo(v.x, v.y, v.z, 0f, 0f);
+				mate.setYHeadRot(0f);
+			}));
+		}
+		at(t + 15, () -> server(mc, p -> {
+			com.projecthero.mod.ironman.IronManFallLanding.land(mate, 0.9f);
+			mate.setOnGround(true);
+		}));
+	}
+
+	private static void chat(ServerPlayer p, String text) {
+		p.server.getPlayerList().broadcastChatMessage(net.minecraft.network.chat.PlayerChatMessage.system(text), mate,
+				net.minecraft.network.chat.ChatType.bind(net.minecraft.network.chat.ChatType.CHAT, mate));
+	}
+
+	private static void scene(Minecraft mc, int t, boolean old) {
+		String who = old ? "BEFORE" : "AFTER";
+		at(t, () -> {
+			com.projecthero.mod.ironman.SuitCloak.filmOld = old;
+			mc.gui.getChat().clearMessages(false);
+			server(mc, p -> {
+				go(mate, b(0, 0, -4.2), 0f);
+				mate.setOnGround(true);
+				com.projecthero.mod.ironman.IronManFallLanding.clearSessionState();
+				wear(mate, "mark_12");
+				mate.doTick();
+			});
+			label = who + ": another player in the Mk XII";
+		});
+		at(t + 14, () -> record(old ? "1_before" : "2_after"));
+		at(t + 34, () -> {
+			label = who + ": they cloak the armour";
+			server(mc, p -> System.out.println("[HARNESS] cloak " + EraOneMk5Cloak.choose(mate, EraOneMk5Cloak.CLOAK)));
+		});
+		at(t + 80, () -> label = who + ": the player list");
+		at(t + 82, () -> press(mc, mc.options.keyPlayerList, true));
+		at(t + 112, () -> press(mc, mc.options.keyPlayerList, false));
+		at(t + 116, () -> {
+			label = who + ": chat";
+			server(mc, p -> chat(p, "just a normal person here"));
+		});
+		at(t + 156, () -> {
+			label = who + ": they are hit";
+			server(mc, p -> System.out.println("[HARNESS] hurt " + mate.hurt(mate.damageSources().generic(), 4f)));
+		});
+		at(t + 190, () -> label = who + ": they drop from 9 blocks up");
+		hop(mc, t + 196, 9);
+		at(t + 262, () -> {
+			label = who + ": they open the helmet";
+			server(mc, p -> System.out.println("[HARNESS] helmet " + com.projecthero.mod.ironman.IronManFaceplate.toggle(mate)));
+		});
+		at(t + 310, () -> {
+			label = who + ": uncloaked";
+			server(mc, p -> EraOneMk5Cloak.choose(mate, EraOneMk5Cloak.DECLOAK));
+		});
+		at(t + 356, () -> {
+			rec = null;
+			label = "";
+		});
+	}
+
+	private static void plan(Minecraft mc) {
+		mc.getSoundManager().addListener((sound, events, range) -> {
+			String id = sound.getLocation().getPath();
+			if (!label.isEmpty() && !id.startsWith("music") && !id.contains("ambient") && !id.startsWith("ui.")) {
+				if (HEARD.stream().noneMatch(o -> o[0].equals(id) && ticks - (int) o[1] < 5)) {
+					HEARD.addLast(new Object[] { id, ticks });
+				}
+				while (HEARD.size() > 6) {
+					HEARD.removeFirst();
+				}
+			}
+		});
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+		server(mc, p -> {
+			mate = mock(p.server, p.serverLevel());
+			TonyStark.grant(mate);
+			mate.getInventory().clearContent();
+			go(mate, b(0, 0, -4.2), 0f);
+		});
+		scene(mc, 40, true);
+		scene(mc, 440, false);
+		// the Full Cloak, dropped by a hit; and the Mk V
+		int t = 840;
+		for (int i = 0; i < 290; i++) { // a stand-in has nobody to tick them, and the invisibility comes with the tick
+			at(t + i, () -> server(mc, p -> mate.doTick()));
+		}
+		at(t, () -> {
+			mc.gui.getChat().clearMessages(false);
+			server(mc, p -> {
+				if (com.projecthero.mod.ironman.IronManFaceplate.isOpen(mate)) {
+					com.projecthero.mod.ironman.IronManFaceplate.toggle(mate);
+				}
+				wear(mate, "mark_12");
+				var cow = EntityType.COW.create(p.serverLevel());
+				Vec3 v = b(1.6, 0, -4.2);
+				cow.moveTo(v.x, v.y, v.z, 0f, 0f);
+				cow.setNoAi(true);
+				p.serverLevel().addFreshEntity(cow);
+			});
+			label = "AFTER: Full Cloak, suit and wearer";
+			record("3_full_cloak");
+		});
+		at(t + 20, () -> server(mc, p -> {
+			mate.setShiftKeyDown(true);
+			AbilityRouter.handleInput(mate, 3, true);
+			AbilityRouter.handleInput(mate, 3, false);
+			mate.setShiftKeyDown(false);
+		}));
+		at(t + 40, () -> press(mc, mc.options.keyPlayerList, true));
+		at(t + 70, () -> {
+			label = "AFTER: they attack, so the cloak drops for 3 s";
+			server(mc, p -> p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, mate.getBoundingBox().inflate(4))
+					.forEach(c -> c.hurt(mate.damageSources().playerAttack(mate), 2f)));
+		});
+		at(t + 126, () -> label = "AFTER: and hides them again");
+		at(t + 165, () -> press(mc, mc.options.keyPlayerList, false));
+		at(t + 170, () -> {
+			label = "AFTER: the Mk V";
+			server(mc, p -> {
+				wear(mate, "mark_v");
+				mate.doTick();
+			});
+		});
+		at(t + 200, () -> {
+			label = "AFTER: the Mk V, cloaked";
+			server(mc, p -> System.out.println("[HARNESS] mk5 cloak " + EraOneMk5Cloak.choose(mate, EraOneMk5Cloak.CLOAK)));
+		});
+		at(t + 240, () -> {
+			label = "AFTER: the Mk V, 20 damage breaks the cloak";
+			server(mc, p -> EraOneMk5Cloak.damagedForTests(mate, 20f));
+		});
+		at(t + 285, () -> {
+			label = "AFTER: cloaked Mk XII, flying past with a boost";
+			server(mc, p -> {
+				wear(mate, "mark_12");
+				System.out.println("[HARNESS] cloak3 " + EraOneMk5Cloak.choose(mate, EraOneMk5Cloak.CLOAK));
+				com.projecthero.mod.ironman.IronManFlight.setFlying(mate, true);
+				mate.setSprinting(true);
+			});
+		});
+		for (int i = 0; i <= 60; i++) {
+			double x = -9 + i * 0.3;
+			at(t + 300 + i, () -> server(mc, p -> {
+				Vec3 v = b(x, 1.4, -6);
+				mate.moveTo(v.x, v.y, v.z, -90f, 0f);
+				mate.setYHeadRot(-90f);
+				mate.setSprinting(true);
+			}));
+		}
+		at(t + 320, () -> server(mc, p -> System.out.println("[HARNESS] boost " + com.projecthero.mod.flight.FlightBoost.request(mate)
+				+ " flying " + com.projecthero.mod.ironman.IronManFlight.isFlying(mate))));
+		at(t + 366, () -> {
+			rec = null;
+			label = "";
+			mc.stop();
+		});
+	}

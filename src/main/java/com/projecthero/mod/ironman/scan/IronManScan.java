@@ -179,16 +179,17 @@ public final class IronManScan {
 		// ---- your hits on it (your melee, or the suit's repulsor when that hits harder)
 		float yours = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
 		yours = Math.max(yours, suit.repulsorDamage());
+		boolean plain = target instanceof Player tp && com.projecthero.mod.ironman.SuitCloak.hides(tp); // v0.18.11: a cloaked suit does not show in the numbers either
 		float yoursLanded = target.isInvulnerable() ? 0f : CombatRules.getDamageAfterAbsorb(target, yours,
-				player.damageSources().playerAttack(player), target.getArmorValue(),
-				target.getAttributes().hasAttribute(Attributes.ARMOR_TOUGHNESS) ? (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS) : 0f);
+				player.damageSources().playerAttack(player), plain ? 0f : target.getArmorValue(),
+				!plain && target.getAttributes().hasAttribute(Attributes.ARMOR_TOUGHNESS) ? (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS) : 0f);
 		int yourHits = IronManThreat.hitsToDown(target.getHealth() + target.getAbsorptionAmount(), yoursLanded);
 
 		// ---- a player's power and its moves
 		String identity = "";
 		List<String> moves = new ArrayList<>();
 		if (target instanceof ServerPlayer other) {
-			identity = com.projecthero.mod.squad.HeroIdentity.describe(other);
+			identity = com.projecthero.mod.squad.HeroIdentity.shown(other);
 			// a Quirk / Miraculous reads better as "Hellflame (Endeavor)" than as the bare hero name
 			com.projecthero.mod.quirk.Quirk quirk = com.projecthero.mod.quirk.Quirks.quirk(other);
 			com.projecthero.mod.miraculous.Kwami kwami = com.projecthero.mod.miraculous.Miraculous.kwami(other);

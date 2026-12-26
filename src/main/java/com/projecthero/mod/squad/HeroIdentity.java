@@ -168,6 +168,14 @@ public final class HeroIdentity {
 		return "";
 	}
 
+	/**
+	 * v0.18.11: what other players are told ({@link #describe} is what the player really is): somebody in a cloaked Iron Man suit is an
+	 * ordinary human, on the squad screen and on every scanner.
+	 */
+	public static String shown(ServerPlayer player) {
+		return com.projecthero.mod.ironman.SuitCloak.hides(player) ? "" : describe(player);
+	}
+
 	/** Render a key from {@link #describe} for display, falling back to a plain "no powers" line. */
 	public static Component render(String key) {
 		return key == null || key.isEmpty()

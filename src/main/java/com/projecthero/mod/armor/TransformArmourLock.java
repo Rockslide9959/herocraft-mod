@@ -67,6 +67,7 @@ public final class TransformArmourLock {
 	public record Source(String id, Predicate<Player> transformed, Predicate<ItemStack> ownCostume) {
 	}
 
+	private static final net.minecraft.resources.ResourceLocation DEATH_PHASE = com.projecthero.mod.ProjectHeroMod.id("armour_lock_markers");
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final List<Source> SOURCES = new ArrayList<>();
 	/** Players the server last told "locked" (UUIDs only). */
@@ -83,7 +84,11 @@ public final class TransformArmourLock {
 			LOCKED.remove(handler.getPlayer().getUUID());
 			RESTORE.remove(handler.getPlayer().getUUID());
 		});
-		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+		// v0.18.11: after every listener that can still stop the death (a power's second life, a squad knockdown, the Galactus orbit), so
+		// someone who doesn't die after all keeps the marks and gets the armour back on
+		var allowDeath = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH;
+		allowDeath.addPhaseOrdering(com.projecthero.mod.galactus.orbit.GalactusOrbit.GRAVE_PHASE, DEATH_PHASE);
+		allowDeath.register(DEATH_PHASE, (entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p) {
 				clearMarkers(p);
 			}
@@ -166,7 +171,9 @@ public final class TransformArmourLock {
 	}
 
 	/** The transformations the Space Suit is drawn on: an ordinary body, with their costume only in the slots the suit leaves free. */
-	private static final Set<String> SUIT_SHOWS = Set.of("max_steel", "moon_knight", "all_might");
+	private static final Set<String> SUIT_SHOWS = Set.of("max_steel", "moon_knight", "all_might",
+			// v0.18.11: these were never in this list's way: their own renderers already decide what a worn Space Suit looks like on them
+			"the_void", "sentry", "cyborg", "vision", "asta", "raven", "dark_shadow", "thor", "flash", "ant_man", "iron_man");
 
 	/**
 	 * v0.18.11: the form has a costume drawn over the body or another body altogether (Nova, the Miraculous, the Hulk, an alien...), so a
@@ -316,6 +323,16 @@ public final class TransformArmourLock {
 			e.setNoPickUpDelay(); // it's theirs: walk over it once there's room
 		}
 		return true;
+	}
+
+	/** A piece in the inventory goes back into {@code slot} when the player changes back: leave that slot free for it. */
+	public static boolean awaiting(ServerPlayer p, EquipmentSlot slot) {
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			if (slot.getName().equals(p.getInventory().getItem(i).get(STOWED_FROM))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static boolean anyMarked(ServerPlayer p) {

@@ -195,20 +195,20 @@ public final class AntManSuitUp {
 		if (held.isEmpty()) {
 			p.setItemInHand(hand, ItemStack.EMPTY);
 		}
-		List<ItemStack> off = new ArrayList<>();
+		ItemStack[] off = new ItemStack[4];
 		for (int i = 0; i < 4; i++) {
 			if (put[i] == null) {
 				continue;
 			}
 			EquipmentSlot slot = AntManItems.ARMOUR_SLOTS[i];
 			ItemStack old = p.getItemBySlot(slot);
-			if (!old.isEmpty()) {
-				off.add(old.copy());
-			}
+			off[i] = old.copy();
 			p.setItemSlot(slot, put[i]);
 		}
-		for (ItemStack o : off) {
-			give(p, o, false);
+		for (int i = 0; i < 4; i++) {
+			if (off[i] != null) {
+				com.projecthero.mod.armor.TransformArmourLock.stowInto(p, AntManItems.ARMOUR_SLOTS[i], off[i]); // v0.18.11: goes back on when he packs the suit
+			}
 		}
 		for (ItemStack o : extra) {
 			give(p, o, false);

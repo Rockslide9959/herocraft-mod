@@ -73,6 +73,8 @@ public final class HeroNames {
 	/** Server: the name each player was last seen under (kept while they lie dead), and the tab list entry last sent. UUID keys only. */
 	private static final Map<UUID, Shown> LAST = new ConcurrentHashMap<>();
 	private static final Map<UUID, Component> TAB = new ConcurrentHashMap<>();
+	/** Killed in a cloaked Iron Man suit: the cloak goes out with them, but they lie there as nobody until they respawn. */
+	private static final java.util.Set<UUID> DIED_CLOAKED = ConcurrentHashMap.newKeySet();
 
 	private HeroNames() {
 	}
@@ -188,7 +190,7 @@ public final class HeroNames {
 		// ---- suits worn (every piece of the set)
 		suit("iron_man", p -> { // every Mark and both Hulkbusters, whoever wears it
 			String mark = com.projecthero.mod.ironman.IronManArmor.wornSuitId(p);
-			return mark != null && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, mark)
+			return mark != null && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, mark) && !com.projecthero.mod.ironman.SuitCloak.hides(p) // (user) not while it is cloaked
 					// a lent suit closes around the friend as itself: nothing of it is in their armour slots
 					|| p instanceof ServerPlayer sp && com.projecthero.mod.ironman.entity.SentryLend.wornBy(sp) != null;
 		});
@@ -258,6 +260,9 @@ public final class HeroNames {
 		if (p.level().isClientSide) {
 			return p.getAttached(SHOWN);
 		}
+		if (p.isDeadOrDying() && DIED_CLOAKED.contains(p.getUUID())) {
+			return null;
+		}
 		Shown now = workOut(p);
 		// killed: whatever the death does to the suit, he died as (and stays, until he respawns) who he was
 		return now == null && p.isDeadOrDying() && HeroConfig.get().heroNames ? LAST.get(p.getUUID()) : now;
@@ -312,15 +317,24 @@ public final class HeroNames {
 	// ---------------------------------------------------------------- telling everybody
 
 	public static void initialize() {
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (entity instanceof ServerPlayer p && com.projecthero.mod.ironman.SuitCloak.hides(p)) {
+				DIED_CLOAKED.add(p.getUUID());
+			}
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(HeroNames::tick));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			LAST.remove(handler.player.getUUID());
+			DIED_CLOAKED.remove(handler.player.getUUID());
 			TAB.remove(handler.player.getUUID());
 		});
 	}
 
 	/** Once a tick per player: sends the name and the tab list entry when (and only when) they changed. Public for the gametests. */
 	public static void tick(ServerPlayer p) {
+		if (!p.isDeadOrDying()) {
+			DIED_CLOAKED.remove(p.getUUID());
+		}
 		Shown now = shown(p);
 		if (now == null) {
 			LAST.remove(p.getUUID());
@@ -349,6 +363,7 @@ public final class HeroNames {
 
 	public static void clearSessionState() {
 		LAST.clear();
+		DIED_CLOAKED.clear();
 		TAB.clear();
 	}
 }
