@@ -38,7 +38,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 final class TrialsFit {
 	private static final ResourceLocation ID = ProjectHeroMod.id("trials_upgrade");
 
-	private static final List<Consumer<ServerPlayer>> COOLDOWNS = List.of(AdamWarlock::clearCooldowns, Arthur::clearCooldowns, com.projecthero.mod.asta.Asta::clearCooldowns, BeastBoy::clearCooldowns,
+	private static final List<Consumer<ServerPlayer>> COOLDOWNS = List.of(AdamWarlock::clearCooldowns, Arthur::clearCooldowns, com.projecthero.mod.shangchi.ShangChi::clearCooldowns, com.projecthero.mod.asta.Asta::clearCooldowns, BeastBoy::clearCooldowns,
 			DoctorFate::clearCooldowns, com.projecthero.mod.doomarmour.DoomArmour::clearCooldowns, com.projecthero.mod.gambit.Gambit::clearCooldowns, Raven::clearCooldowns, com.projecthero.mod.rogue.Rogue::clearCooldowns, Sentry::clearCooldowns, Shazam::clearCooldowns, Spin::clearCooldowns, Starfire::clearCooldowns,
 			Vision::clearCooldowns, SaiyanKit::resetCooldowns);
 

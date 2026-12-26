@@ -246,8 +246,7 @@ public class IronManSendKeyGameTests implements FabricGameTest {
 		h.assertTrue(EraThree.SENTINEL.equals(IronManArmor.wornSuitId(p)), "let go early: called off, and not taken off either");
 		lookAway(p, t.friend());
 		send(p);
-		h.assertTrue(!IronManArmor.wearingAnyIronMan(p) && carried(p) == 4 && suits(h, p).isEmpty(), "at nobody: into the pack");
-		p.getInventory().clearContent();
+		h.assertTrue(EraThree.SENTINEL.equals(IronManArmor.wornSuitId(p)) && carried(p) == 0 && suits(h, p).isEmpty(), "at nobody: it stays on");
 		EraThreeTestKit.wear(p, EraThree.HULKBUSTER);
 		lookAt(p, t.friend());
 		send(p);

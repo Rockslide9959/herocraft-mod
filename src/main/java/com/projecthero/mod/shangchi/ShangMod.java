@@ -1,0 +1,62 @@
+package com.projecthero.mod.shangchi;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.combat.HeroToughness;
+import com.projecthero.mod.hero.PowerSuppression;
+import com.projecthero.mod.shangchi.data.ShangAttachments;
+import com.projecthero.mod.shangchi.network.ShangActionPayload;
+
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+
+import net.minecraft.server.level.ServerPlayer;
+
+/** v0.18.11 Shang-Chi: the one entry point of the power (from {@code ProjectHeroMod}). His tick runs from {@code AbilityRouter}. */
+public final class ShangMod {
+	private ShangMod() {
+	}
+
+	public static void initialize() {
+		ShangAttachments.initialize();
+		com.projecthero.mod.shangchi.item.TenRingsItem.initialize();
+		com.projecthero.mod.shangchi.temple.RingTempleWorldgen.initialize();
+		HeroToughness.registerTier("shang_chi", p -> ShangChi.hasPower(p) ? HeroToughness.A_TIER_FACTOR : 1.0);
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ShangMoves::allowDamage);
+		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(ShangActionPayload.TYPE, (payload, context) -> context.server().execute(() -> {
+			ServerPlayer p = context.player();
+			if (!ShangAbilityManager.hasContext(p) || !p.isAlive() || p.isSpectator()) {
+				return;
+			}
+			if (payload.action() == ShangActionPayload.WHEEL_OPENED) {
+				ShangMoves.wheelOpened(p);
+			} else if (!PowerSuppression.refuse(p) && !com.projecthero.mod.hero.AbilityRouter.keysLocked(p)) {
+				RingConstructs.pick(p, payload.action());
+			}
+		}));
+		ServerPlayerEvents.JOIN.register(ShangChi::onPlayerJoin);
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> ShangChi.onPlayerJoin(newPlayer));
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (entity instanceof ServerPlayer p && ShangChi.hasPower(p)) {
+				ShangChi.clearTransient(p);
+			}
+		});
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((p, from, to) -> {
+			if (ShangChi.hasPower(p)) {
+				ShangChi.clearTransient(p);
+			}
+		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			ShangChi.clearTransient(handler.getPlayer());
+			ShangChi.forget(handler.getPlayer().getUUID());
+		});
+	}
+
+	static net.minecraft.resources.ResourceLocation id(String path) {
+		return ProjectHeroMod.id(path);
+	}
+}

@@ -2356,7 +2356,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						p.serverLevel().setBlock(hound.blockPosition(), net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState(), 3);
 					}
 					if (k == 250 && s != null) {
-						s.setIntegrity(25f);
+						s.setIntegrity(6f);
 					}
 					if (k == 270 && s != null) {
 						p.serverLevel().explode(null, hound.getX() + 1.0, hound.getY() + 0.3, hound.getZ() - 1.0, 6f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
@@ -2449,7 +2449,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			level.getChunk(net.minecraft.util.Mth.floor(v.x) >> 4, net.minecraft.util.Mth.floor(v.z) >> 4);
 			Vec3 q = g(level, x, z);
 			BlockPos under = BlockPos.containing(q).below();
-			if (level.getFluidState(under).isEmpty() && level.getBlockState(under).isFaceSturdy(level, under, net.minecraft.core.Direction.UP) && level.canSeeSky(under.above(2))) {
+			if (level.getFluidState(under).isEmpty() && level.getBlockState(under).isFaceSturdy(level, under, net.minecraft.core.Direction.UP) && level.canSeeSky(under.above(2))
+					&& Math.abs(g(level, x + 4, z).y - q.y) <= 1 && Math.abs(g(level, x - 4, z).y - q.y) <= 1 && Math.abs(g(level, x, z + 4).y - q.y) <= 1 && Math.abs(g(level, x, z - 4).y - q.y) <= 1
+					&& !level.getBlockState(under).is(net.minecraft.tags.BlockTags.SNOW)) {
 				return new Vec3(x, q.y, z);
 			}
 		}
@@ -2548,6 +2550,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				} else {
 					at(r + 40, () -> server(mc, p -> {
 						Vec3 was = p.position();
+						if (pet) { // (its land may have gone and come back meanwhile: another entity)
+							for (var e : p.serverLevel().getAllEntities()) {
+								if (e instanceof net.minecraft.world.entity.animal.Wolf w && w.isAlive()) {
+									hound = w;
+								}
+							}
+						}
 						p.setPos(b(0, 0, 0));
 						System.out.println("[HARNESS] far sent " + com.projecthero.mod.ironman.entity.SentrySend.send(p, pet ? hound : mock));
 						p.setPos(was);

@@ -169,7 +169,7 @@ public final class Kryptonian {
 				&& level.canSeeSky(BlockPos.containing(player.getEyePosition()));
 	}
 
-	/** v0.18.11: more than {@link KryptonianConfig#SUN_POWER_SOLAR} in him: he glows and hits harder. Client-safe. */
+	/** v0.18.11: more than {@link KryptonianConfig#SUN_POWER_SOLAR} in him: he hits harder. Client-safe. */
 	public static boolean sunPowered(Player player) {
 		KryptonianState s = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
 		return s != null && s.hasPower && !s.weakened && s.depoweredUntil <= player.level().getGameTime() && s.solar > KryptonianConfig.SUN_POWER_SOLAR;

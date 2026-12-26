@@ -3,6 +3,7 @@
 	"package": "com.projecthero.mod.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"NanoSkinMixin",
 		"PetFlightCamelModelMixin",
 		"PetFlightHorseModelMixin",
 		"PetFlightStandMixin",
@@ -438,6 +439,10 @@
 		"VisionFirstPersonArmMixin",
 		"AdamWarlockFirstPersonArmMixin",
 		"ArthurFirstPersonArmMixin",
+		"ShangPoseMixin",
+		"ShangFirstPersonMixin",
+		"ShangFpArmPoseMixin",
+		"ShangMoveMixin",
 		"ExcaliburItemRenderMixin",
 		"ArthurComboAttackMixin",
 		"SuitFirstPersonArmMixin",

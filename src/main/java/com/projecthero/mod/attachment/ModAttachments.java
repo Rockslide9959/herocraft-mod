@@ -321,6 +321,16 @@ public final class ModAttachments {
 			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_build"),
 					builder -> builder.syncWith(com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 Mk XII nanotech: the four pieces folded into the chest unit. Saved, and kept through death ({@code NanoUnit.onDeath} empties it). */
+	public static final AttachmentType<java.util.List<net.minecraft.world.item.ItemStack>> NANO_UNIT =
+			AttachmentRegistry.create(ProjectHeroMod.id("nano_unit"),
+					builder -> builder.persistent(net.minecraft.world.item.ItemStack.CODEC.listOf()).copyOnDeath());
+
+	/** v0.18.11 Mk XII nanotech: is the unit on, and its running suit-up / suit-down. Synced to every viewer, never persisted. */
+	public static final AttachmentType<com.projecthero.mod.ironman.nano.NanoClip> NANO_CLIP =
+			AttachmentRegistry.create(ProjectHeroMod.id("nano_clip"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.nano.NanoClip.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	/** v0.18.11 Hulkbuster V2: a destroyed part being replaced on the worn suit, synced to every viewer, never persisted. */
 	public static final AttachmentType<com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap> HULKBUSTER_2_SWAP =
 			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_swap"),

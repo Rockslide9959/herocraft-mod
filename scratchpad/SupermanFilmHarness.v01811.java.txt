@@ -329,10 +329,6 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 					2, grab, 14, srv(p -> key(p, R, true)), 46, srv(p -> key(p, R, false)), 50, srv(p -> key(p, G, true)), 52, srv(p -> key(p, G, false)), 76, srv(p -> key(p, v, true)), 77, srv(p -> key(p, v, false)));
 			clip(mc, "sky_slam" + s, 64, () -> { field(mc, 0, 2.4, 3, 3.5, -3, 3); cam(mc, f ? fp : tp, f ? null : new Vec3(13, 4, 5), new Vec3(0, 6, -1), null, 1); },
 					2, grab, 12, srv(p -> key(p, x, true)), 14, srv(p -> key(p, x, false)));
-			clip(mc, "super_speed" + s, 130, () -> { field(mc, 0, 5, 2.5, 6, -2.5, 6); server(mc, p -> DUMMIES.forEach(m -> m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.25)));
-				cam(mc, f ? fp : tp, f ? null : new Vec3(8, 3.4, -1), new Vec3(0, 1.2, -3), null, 1); },
-					2, srv(SupermanFilmHarness::rain), 6, srv(p -> key(p, v, true)), 18, srv(p -> key(p, v, false)), 40, srv(p -> key(p, R, true)), 42, srv(p -> key(p, R, false)),
-					50, srv(p -> key(p, R, true)), 52, srv(p -> key(p, R, false)), 60, srv(p -> key(p, R, true)), 62, srv(p -> key(p, R, false)), 70, srv(p -> key(p, R, true)), 72, srv(p -> key(p, R, false)));
 		}
 		feats(mc, fp, tp);
 		clip(mc, "movelist", 20, () -> { field(mc, 0, 6); cam(mc, fp, null, null, null, 1); com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true; }, 18, (Runnable) () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
@@ -351,10 +347,6 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 					2, srv(p -> key(p, G, true)), 18, srv(p -> key(p, R, true)), 20, srv(p -> key(p, R, false)), 42, srv(p -> key(p, G, false)));
 			clip(mc, "heavy_throw" + s, 76, () -> { field(mc, 0, 12, 2, 13); cam(mc, f ? fp : tp, f ? null : new Vec3(9, 3.4, -1), new Vec3(0, 1.8, -5), null, 1); },
 					3, rip, 34, srv(p -> key(p, R, true)), 36, srv(p -> key(p, R, false)));
-			clip(mc, "moonshot" + s, 330, () -> { field(mc); cam(mc, f ? fp : tp, null, null, f ? null : new Vec3(4.5, 0.6, -2.5), 1.0); },
-					2, srv(p -> { p.setShiftKeyDown(true); key(p, x, true); p.setShiftKeyDown(false); }),
-					180, srv(p -> { key(p, x, false); p.setShiftKeyDown(true); key(p, x, true); p.setShiftKeyDown(false); }),
-					328, srv(p -> { key(p, x, false); p.teleportTo(p.server.overworld(), base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f); }));
 		}
 		// the HUD with every bar at once (client state only): GUI scale 2 is the biggest this window takes, 1 the roomy one
 		for (int gui : new int[] { 1, 2 }) {
@@ -366,9 +358,8 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 					long now = mc.level.getGameTime();
 					n.solar = 84f;
 					n.flareChargeStart = now - 26;
-					n.chargeKind = com.projecthero.mod.kryptonian.data.KryptonianState.CHARGE_MOON;
+					n.chargeKind = com.projecthero.mod.kryptonian.data.KryptonianState.CHARGE_PUNCH;
 					n.chargeStart = now - 35;
-					n.superSpeedEnds = now + 70;
 					n.heldId = 0;
 					n.grabEnds = now + 50;
 					n.depoweredUntil = now + 240;
@@ -377,21 +368,53 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 			}
 			clip(mc, "hud_all_" + gui, 34, () -> { field(mc); cam(mc, fp, null, null, null, 1); mc.options.guiScale().set(gui); mc.resizeDisplay(); }, each);
 		}
-		clip(mc, "sun_glow", 60, () -> { field(mc); cam(mc, tp, new Vec3(1.6, 1.5, -3.2), new Vec3(0, 1.1, 0), null, 1);
-				server(mc, p -> { Kryptonian.setSolarGainForTests(p, 0f); Kryptonian.setSolar(p, 60f); }); },
-				14, srv(p -> Kryptonian.setSolar(p, 100f)), 44, srv(p -> Kryptonian.setSolar(p, 60f)));
 		clip(mc, "chunk_fly", 50, () -> { hover(mc, 1.5, 0f); server(mc, p -> fill(p, -9, 0, -13, 9, 7, -5, net.minecraft.world.level.block.Blocks.AIR)); cam(mc, tp, null, null, new Vec3(4.6, 1, -2.4), 1.2); }, 2, rip, 14, (Runnable) () -> keys(mc, true, false, false, true));
 	}
 
-	/** Falling sand and a volley of arrows, so a slowed world shows. */
-	private static void rain(ServerPlayer p) {
-		for (int i = -3; i <= 3; i++) {
-			net.minecraft.world.entity.item.FallingBlockEntity.fall(p.serverLevel(), base.offset(i, 14, -4 - Math.abs(i) % 2), net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
-			var a = net.minecraft.world.entity.EntityType.ARROW.create(p.serverLevel());
-			a.moveTo(base.getX() + 0.5 + i, base.getY() + 1.6, base.getZ() - 11.5, 0f, 0f);
-			a.setDeltaMovement(0, 0.25, 0.7);
-			p.serverLevel().addFreshEntity(a);
+	private static Runnable sonicKey() {
+		return srv(p -> {
+			p.setShiftKeyDown(true);
+			key(p, AbilitySlot.SLOT_3, true);
+			key(p, AbilitySlot.SLOT_3, false);
+			p.setShiftKeyDown(false);
+		});
+	}
+
+	private static void open(ServerPlayer p) {
+		var air = net.minecraft.world.level.block.Blocks.AIR;
+		fill(p, -9, 0, -34, 9, 7, 3, air);
+		fill(p, -9, -1, -34, 9, -1, 3, net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+	}
+
+	/** Zombies floating on his line, x / up / ahead. */
+	private static void floating(ServerPlayer p, double... xyz) {
+		dummies(p, new double[xyz.length / 3 * 2]);
+		for (int i = 0; i < DUMMIES.size(); i++) {
+			var m = DUMMIES.get(i);
+			m.moveTo(base.getX() + 0.5 + xyz[i * 3], base.getY() + xyz[i * 3 + 1], base.getZ() + 0.5 - xyz[i * 3 + 2], 0f, 0f);
+			m.setNoGravity(true);
 		}
+	}
+
+	/** v0.18.11: the Sonic Uppercut -- along the ground, straight up, in flight, into a wall, a boss; from the side, close by and in first person. */
+	private static void sonic(Minecraft mc, CameraType fp, CameraType tp) {
+		double[] group = { 0, 4, 0.6, 7, -0.6, 10, 0.2, 13, -0.3, 16 };
+		for (String v : new String[] { "", "_close", "_fp" }) {
+			boolean f = v.equals("_fp"), near = v.equals("_close");
+			CameraType type = f ? fp : tp;
+			Vec3 follow = near ? new Vec3(4.6, 1.2, -1.6) : null;
+			clip(mc, "sonic_ground" + v, 44, () -> { ground(mc, 0, 180f, 4f, group); server(mc, SupermanFilmHarness::open);
+				cam(mc, type, f || near ? null : new Vec3(17, 5, -12), new Vec3(0, 2, -13), follow, 1); }, 3, sonicKey());
+			clip(mc, "sonic_up" + v, 44, () -> { ground(mc, 0, 180f, -89f, 0, 0.9, 0.9, 0, -0.9, 0.2); server(mc, SupermanFilmHarness::open);
+				cam(mc, type, f || near ? null : new Vec3(22, 9, 6), new Vec3(0, 13, 0), follow, 1); }, 3, sonicKey());
+			clip(mc, "sonic_flight" + v, 44, () -> { hover(mc, 6, -18f); server(mc, p -> { open(p); floating(p, 0, 7.2, 5, 0.6, 8.2, 8, -0.5, 9.2, 11, 0, 10.2, 14); });
+				cam(mc, type, f || near ? null : new Vec3(18, 9, -10), new Vec3(0, 10, -12), follow, 1); }, 3, sonicKey());
+		}
+		clip(mc, "sonic_wall", 44, () -> { ground(mc, 0, 180f, 4f, 0, 4, 0.6, 6, -0.6, 8); server(mc, p -> { open(p); fill(p, -4, 0, -13, 4, 6, -12, net.minecraft.world.level.block.Blocks.STONE_BRICKS); });
+			cam(mc, tp, new Vec3(9, 4, -4), new Vec3(0, 1.6, -8), null, 1); }, 3, sonicKey());
+		clip(mc, "sonic_boss", 44, () -> { ground(mc, 0, 180f, 4f, 0, 5, 0, 10); server(mc, p -> { open(p);
+			DUMMIES.get(1).getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400); DUMMIES.get(1).setHealth(400f); });
+			cam(mc, tp, new Vec3(15, 5, -11), new Vec3(0, 2, -12), null, 1); }, 3, sonicKey());
 	}
 
 	private static void plan(Minecraft mc) {
@@ -440,6 +463,7 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 			}, 0, srv(SupermanFilmHarness::airZombie), 2, srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.pickUp(p)),
 					12, (Runnable) () -> keys(mc, true, false, false, true), 54, srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.setDown(p)));
 		}
+		sonic(mc, fp, tp);
 		moves(mc, fp, tp);
 		// Shazam's own, for comparison (and to see the shared code left it alone)
 		if (only == null || "shazam_side".matches(only)) {
