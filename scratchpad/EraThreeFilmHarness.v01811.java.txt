@@ -2252,6 +2252,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				steed.tameWithName(p);
 				steed.equipSaddle(new ItemStack(net.minecraft.world.item.Items.SADDLE), null);
 				steed.setPersistenceRequired();
+				steed.setNoAi(true); // (it stays at the start until it is ridden)
 				level.addFreshEntity(steed);
 				if (with) {
 					System.out.println("[HARNESS] aug sent " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, steed));
@@ -2263,6 +2264,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			at(r - 12, () -> server(mc, p -> {
 				Vec3 at = b(0, 0, 0);
 				steed.setDeltaMovement(Vec3.ZERO);
+				steed.setNoAi(false);
 				steed.moveTo(at.x, at.y, at.z, course, 0f);
 				p.setYRot(course);
 				System.out.println("[HARNESS] aug " + c + " riding " + p.startRiding(steed, true) + " suit " + com.projecthero.mod.ironman.entity.SentryLend.onPet(steed) + " speed "
@@ -2312,6 +2314,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				p.setGameMode(GameType.SURVIVAL);
 				go(p, 0, 0, 180f, 0f);
 				hound = dog(p, 0, -4, 0f);
+				Vec3 on = g(p.serverLevel(), 0, -4);
+				hound.moveTo(on.x, on.y, on.z, 0f, 0f);
 				System.out.println("[HARNESS] aug sent " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound));
 			}));
 			int r = t + (t < 100 ? 420 : 200);
@@ -2325,6 +2329,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				}
 				spawn(p, EntityType.SKELETON, 6, -11, true);
 				spawn(p, EntityType.SKELETON, -6, -11, true);
+				for (Mob m : MOBS) {
+					double y = p.serverLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getBlockX(), m.getBlockZ());
+					m.moveTo(m.getX(), y, m.getZ(), 0f, 0f);
+				}
 			}));
 			begin(mc, r, "aug_dog", false, byDog(mc, 2.6, 2.0, 4.2));
 			for (int i = r - 18; i < r + 420; i++) {
@@ -2340,7 +2348,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 							m.discard();
 						}
 					}
-					if (s != null && (k == 90 || k == 150 || k == 210)) {
+					if (s != null && (k == 60 || k == 90 || k == 150 || k == 180 || k == 210)) {
 						p.serverLevel().explode(null, hound.getX() + 1.5, hound.getY() + 0.3, hound.getZ() - 1.5, 3f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
 					}
 					if (k == 120) {
@@ -2526,7 +2534,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					}
 					Vec3 side = farTo.subtract(farSuit).multiply(1, 0, 1).normalize();
 					Vec3 eye = farTo.add(side.scale(pet ? 2.6 : 3.4)).add(side.z * 2.4, pet ? 1.6 : 2.0, -side.x * 2.4);
-					return new Vec3[] { eye, farTo.add(0, pet ? 0.5 : 1.0, 0) };
+					double low = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, net.minecraft.util.Mth.floor(eye.x), net.minecraft.util.Mth.floor(eye.z)) + 1.4;
+					return new Vec3[] { new Vec3(eye.x, Math.max(eye.y, low), eye.z), farTo.add(0, pet ? 0.8 : 1.0, 0) };
 				});
 				String line = who + ": 95 blocks from you\nYour suit: " + (int) farAway() + " blocks from you\n" + (gear ? "With" : "Without") + " Micro-Repeaters";
 				at(r + 2, () -> label = line);
