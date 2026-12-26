@@ -472,6 +472,10 @@ public final class PowerArmour {
 		boolean any = false;
 		for (EquipmentSlot slot : ARMOUR) {
 			ItemStack piece = player.getItemBySlot(slot);
+			if (com.projecthero.mod.space.suit.SpaceSuit.isPiece(piece)) { // v0.18.11: the Space Suit stays on inside
+				stash.add(ItemStack.EMPTY);
+				continue;
+			}
 			stash.add(piece.copy());
 			any |= !piece.isEmpty();
 			player.setItemSlot(slot, ItemStack.EMPTY);
@@ -618,7 +622,7 @@ public final class PowerArmour {
 		// armour put on over the suit falls into the bag
 		for (EquipmentSlot slot : ARMOUR) {
 			ItemStack piece = player.getItemBySlot(slot);
-			if (!piece.isEmpty()) {
+			if (!piece.isEmpty() && !com.projecthero.mod.space.suit.SpaceSuit.isPiece(piece)) {
 				player.setItemSlot(slot, ItemStack.EMPTY);
 				giveOrDrop(player, piece);
 			}
