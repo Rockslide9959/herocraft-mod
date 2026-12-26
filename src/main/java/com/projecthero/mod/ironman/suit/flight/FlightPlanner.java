@@ -524,7 +524,7 @@ final class FlightPlanner {
 					carryOn(now, me);
 					return;
 				}
-				if (meanwhile) { // the long look came to nothing (they jumped away meanwhile, ...): start again
+				if (meanwhile || !shut && !route.complete) { // the long look came to nothing (they jumped away, the suit flew past where it began, ...): start again
 					meanwhile = false;
 					gather(Kind.GOAL, 0, now, me, route.size() - 1, 100);
 					return;
@@ -920,7 +920,7 @@ final class FlightPlanner {
 			undug(j, r, now, me);
 			return;
 		}
-		boolean joined = goal == Goal.JOINED && !shut && !meanwhile;
+		boolean joined = goal == Goal.JOINED && !shut && !meanwhile && route.complete;
 		switch (r.status()) {
 			case TARGET -> {
 				if (joined && r.path().length > route.left(j.cut) * 0.9) {
