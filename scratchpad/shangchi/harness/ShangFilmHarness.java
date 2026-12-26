@@ -497,17 +497,21 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			MASTER[0] = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, new net.minecraft.world.phys.AABB(base).inflate(90)).get(0);
 			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 40.5, 180f, 0);
 		});
-		for (int ph = 1; ph <= 4; ph++) {
-			final int phase = ph;
+		for (int ph = 1; ph <= 6; ph++) { // 6 = his end
+			final int phase = Math.min(5, ph), end = ph;
 			for (int view = 0; view < 2; view++) {
 				final boolean fp = view == 1;
-				List<Object[]> l = new ArrayList<>(List.of(srv(2, p -> { MASTER[0].enter(p); if (phase > 1) { MASTER[0].skipTo(phase); } }), when(3, () -> every = ShangFilmHarness::fight)));
-				for (int q = 60; q < 470; q += 40) {
-					l.add(srv(q, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(MASTER[0].getMaxHealth() * (5 - phase) / 4f - 2); }));
+				final int len = ph == 6 ? 330 : 470;
+				List<Object[]> l = new ArrayList<>(List.of(srv(2, p -> { MASTER[0].enter(p); if (phase > 1) { MASTER[0].skipTo(phase); } }), when(3, () -> every = () -> { fight(); if (!fp && phase > 2) { watch(phase); } })));
+				for (int q = 60; q < len; q += 20) {
+					final int at = q;
+					l.add(srv(q, p -> { p.setHealth(p.getMaxHealth()); var m = MASTER[0].fighting(); if (m.mode() == 1 && !m.scene()) { m.setHealth(end == 6 ? 1 : m.getMaxHealth() * ((6 - phase) / 5f - (phase == 4 ? 0.2f * at / 520 : 0)) - 2); } }));
 				}
-				clip("master_" + phase + (fp ? "_fp" : ""), 470, () -> { mc.options.renderDistance().set(6); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); if (fp) { eyes(); } else { fixed(-10, 8, 36, 0, 0.4, 47.5); } }, l.toArray(new Object[0][]));
+				clip("master_" + ph + (fp ? "_fp" : ""), len, () -> { mc.options.renderDistance().set(ph0(phase)); field(0); bare(false); raise.run(); server(ShangFilmHarness::wear); if (fp) { eyes(); } else { fixed(-10, 8, 36, 0, 0.4, 47.5); } }, l.toArray(new Object[0][]));
 			}
 		}
+		clip("arena_mountain", 100, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(3); }), when(3, () -> every = () -> look(-19, 15, 19, 0, 6, -20)));
+		clip("arena_sky", 200, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(4); }), when(3, () -> every = () -> { look(-34, 15, 34, 0, -4, 0); if (ticks % 4 == 0) { server(p -> { var f = MASTER[0].fighting(); System.out.println("[HARNESS] me " + p.position() + " " + p.level().dimension().location().getPath() + " he " + f.position() + " mode " + f.mode() + " phase " + f.phase() + " mid " + f.middle() + " in " + f.inCourt(p.position()) + " hp " + p.getHealth()); }); } }));
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
 		clip("temple_over", 6, () -> { field(0); raise.run(); fixed(-17, 17, 24, 2, 0, 50); });
 		clip("temple_court", 6, () -> { field(0); raise.run(); fixed(-11, 6, 34, 1, 3, 58); });
@@ -589,6 +593,31 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 	}
 
+	private static int ph0(int phase) {
+		return phase > 2 ? 8 : 6;
+	}
+
+	/** A camera that stands still in the arena he is in now. */
+	private static void look(double x, double y, double z, double lx, double ly, double lz) {
+		mc.level.getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, mc.player.getBoundingBox().inflate(90)).stream().filter(q -> q.mode() == 1).findFirst().ifPresent(m -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = true;
+			camRel = null;
+			camPos = m.middle().add(x, y, z);
+			camLook = m.middle().add(lx, ly, lz);
+		});
+	}
+
+	private static void watch(int phase) {
+		if (phase == 3) {
+			look(-13, 8, 13, 0, 0.5, 0);
+		} else if (phase == 4) {
+			look(-24, 15, 28, 0, -2, 0);
+		} else {
+			look(-15, 9, 15, 0, 0, 0);
+		}
+	}
+
 	/** Goes up to the master and hits him, like somebody would. */
 	private static void fight() {
 		com.projecthero.mod.shangchi.temple.KungFuFoe m = mc.level.getEntitiesOfClass(com.projecthero.mod.shangchi.temple.KungFuFoe.class, mc.player.getBoundingBox().inflate(40)).stream().filter(q -> q.mode() == 1).findFirst().orElse(null);
@@ -597,6 +626,33 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			return;
 		}
 		Vec3 d = m.getEyePosition().subtract(mc.player.getEyePosition());
+		mc.options.keyJump.setDown(false);
+		if (m instanceof com.projecthero.mod.shangchi.temple.TempleMaster tm) {
+			for (net.minecraft.nbt.Tag q : tm.court().getList("Waves", 10)) { // over the rings of light
+				var c = (net.minecraft.nbt.CompoundTag) q;
+				double r = (mc.level.getGameTime() - c.getInt("T") + 3) * com.projecthero.mod.shangchi.temple.TempleMaster.WAVE_SPEED;
+				if (Math.abs(com.projecthero.mod.shangchi.temple.TempleMaster.at(c).subtract(mc.player.position()).horizontalDistance() - r) < 0.7) {
+					mc.options.keyJump.setDown(true);
+				}
+			}
+			if (tm.phase() == 4) {
+				Vec3 mid = tm.middle(), me = mc.player.position();
+				int on = com.projecthero.mod.shangchi.temple.MasterArena.pieceAt(mid, tm.alive(), me, 0.3), his = com.projecthero.mod.shangchi.temple.MasterArena.nearest(mid, tm.alive(), m.position(), -1);
+				if (on != his) {
+					var pad = com.projecthero.mod.shangchi.temple.MasterArena.pads(mid, tm.alive()).stream().filter(a -> a.from() == on)
+							.min(java.util.Comparator.comparingDouble(a -> a.land().distanceToSqr(m.position()))).orElse(null);
+					if (pad == null || !mc.player.onGround()) {
+						mc.options.keyUp.setDown(false);
+						return;
+					}
+					Vec3 w = pad.at().subtract(me);
+					mc.player.setYRot((float) Math.toDegrees(Math.atan2(-w.x, w.z)));
+					mc.player.setXRot(20);
+					mc.options.keyUp.setDown(w.horizontalDistance() > 0.5);
+					return;
+				}
+			}
+		}
 		mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
 		mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y - 0.4, Math.hypot(d.x, d.z))));
 		mc.options.keyUp.setDown(mc.player.distanceTo(m) > 2.7);
