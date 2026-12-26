@@ -8,6 +8,7 @@ import com.projecthero.mod.client.moonknight.MoonKnightCapeLayer;
 import com.projecthero.mod.client.space.suit.SpaceSuitRenderer;
 
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -19,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11: the collar the cape hangs from: a stiff wall round the back and sides of the neck in flat panels, highest in a peak behind
- * each shoulder with a dip between them, open at the front. It rides the torso, turns a little with the head and tips back when he looks
+ * each shoulder with a dip between them, open at the front. It sits on the neck, turns a little with the head and tips back with it when he looks
  * up; its inside stays outside the circle the head's corners sweep, so no look cuts through it. The hologram sinks it with the cape.
  */
 public class VisionCollarLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -46,9 +47,15 @@ public class VisionCollarLayer extends RenderLayer<AbstractClientPlayer, PlayerM
 			return;
 		}
 		pose.pushPose();
-		getParentModel().body.translateAndRotate(pose);
-		pose.mulPose(Axis.YP.rotationDegrees(Mth.clamp(netHeadYaw * 0.25f, -18f, 18f)));
-		pose.mulPose(Axis.XP.rotationDegrees(headPitch < 0f ? Math.max(headPitch * 0.6f, -38f) : headPitch * 0.1f));
+		// on the neck: back with the head all the way when he looks up, hardly forward when he looks down; of a turn it keeps a quarter
+		// (undone round the head's own axis, so the head's circle stays clear)
+		ModelPart head = getParentModel().head;
+		float turn = Mth.wrapDegrees((head.yRot - getParentModel().body.yRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+		pose.translate(head.x / 16f, head.y / 16f, head.z / 16f);
+		pose.mulPose(Axis.ZP.rotation(head.zRot));
+		pose.mulPose(Axis.YP.rotation(head.yRot));
+		pose.mulPose(Axis.XP.rotation(head.xRot < 0f ? head.xRot : head.xRot * 0.1f));
+		pose.mulPose(Axis.YP.rotation(-turn * 0.75f));
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 		PoseStack.Pose at = pose.last();
 		float sin = Mth.sin(FLARE), cos = Mth.cos(FLARE);
@@ -59,13 +66,13 @@ public class VisionCollarLayer extends RenderLayer<AbstractClientPlayer, PlayerM
 			Vec3 ta = at(a, RADIUS + ha * sin, BASE_Y - ha * cos), tb = at(b, RADIUS + hb * sin, BASE_Y - hb * cos);
 			Vec3 ia = at(a, RADIUS + ha * sin - THICK, BASE_Y - ha * cos), ib = at(b, RADIUS + hb * sin - THICK, BASE_Y - hb * cos);
 			Vec3 da = at(a, RADIUS, BASE_Y), db = at(b, RADIUS, BASE_Y), ja = at(a, RADIUS - THICK, BASE_Y), jb = at(b, RADIUS - THICK, BASE_Y);
-			MoonKnightCapeLayer.quad(vc, at, light, ta, tb, db, da, u0, 0f, u1, 0.375f);
-			MoonKnightCapeLayer.quad(vc, at, light, ib, ia, ja, jb, u1, 0.375f, u0, 0.75f);
-			MoonKnightCapeLayer.quad(vc, at, light, ia, ib, tb, ta, u0, 0.77f, u1, 0.86f);
+			MoonKnightCapeLayer.quad(vc, at, light, tb, ta, da, db, u1, 0f, u0, 0.375f);
+			MoonKnightCapeLayer.quad(vc, at, light, ia, ib, jb, ja, u0, 0.375f, u1, 0.75f);
+			MoonKnightCapeLayer.quad(vc, at, light, ib, ia, ta, tb, u1, 0.77f, u0, 0.86f);
 			// the yoke on the shoulders, and behind the back a skirt over the cape's top edge
-			MoonKnightCapeLayer.quad(vc, at, light, at(b, INNER, BASE_Y + 0.02f), at(a, INNER, BASE_Y + 0.02f), da, db, u1, 0.9f, u0, 1f);
+			MoonKnightCapeLayer.quad(vc, at, light, at(a, INNER, BASE_Y + 0.02f), at(b, INNER, BASE_Y + 0.02f), db, da, u0, 0.9f, u1, 1f);
 			float sa = skirt(a), sb = skirt(b);
-			MoonKnightCapeLayer.quad(vc, at, light, da, db, at(b, RADIUS - sb * 1.4f, BASE_Y + sb), at(a, RADIUS - sa * 1.4f, BASE_Y + sa), u0, 0.9f, u1, 1f);
+			MoonKnightCapeLayer.quad(vc, at, light, db, da, at(a, RADIUS - sa * 1.4f, BASE_Y + sa), at(b, RADIUS - sb * 1.4f, BASE_Y + sb), u1, 0.9f, u0, 1f);
 		}
 		for (int e = 0; e <= n; e += n) { // the two open ends
 			float h = HEIGHT[e] * rise, top = RADIUS + h * sin, y = BASE_Y - h * cos;

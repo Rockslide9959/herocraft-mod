@@ -20,8 +20,8 @@ Drawn from the MCU (Avengers: Age of Ultron, Captain America: Civil War, Avenger
   - `cape.png` and `collar.png`: our own design. Yellow all over in the skin's golds (the user's call), soft
     pleats, the lining a shade darker.
 - `VisionCapeLayer`: the cape on the shared cloth (`CapeFabrics.VISION`).
-- `VisionCollarLayer`: the standing collar. Its inside stays outside the circle the head's corners sweep; it turns 0.25x with the head
-  and tips back when he looks up. The hologram sinks it with the cape.
+- `VisionCollarLayer`: the standing collar. Its inside stays outside the circle the head's corners sweep; it sits on the neck, turns
+  0.25x with the head and tips back with it all the way when he looks up. The hologram sinks it with the cape.
 - `suit_diamond.png` (`make_diamond.js`): the facets of Diamond Density. `VisionVeilLayer`: the Phase Veil's gold shell on everyone covered.
 - The suit draws head and all a hair over the wearer's skin; the wearer's own outer layer is hidden meanwhile.
 

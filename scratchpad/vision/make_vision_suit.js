@@ -35,6 +35,9 @@ const paint = (x0, y0, rows) => rows.forEach((r, y) => [...r].forEach((c, x) => 
 // outer layer: nothing of the cape stays (hat, jacket, both trousers); the sleeves' shoulder caps become green
 clearCape(32, 0, 32, 16); clearCape(16, 32, 24, 16); clearCape(0, 32, 16, 16); clearCape(0, 48, 16, 16);
 step(40, 32, 16, 16); step(48, 48, 16, 16);
+// the face, eyes and stone left on the hat layer go onto the head itself: floating half a pixel off it they showed as loose lines
+// from the side
+each(32, 0, 32, 16, (x, y) => { const c = s.get(x, y); if (c[3]) { s.set(x - 32, y, c); s.set(x, y, [0, 0, 0, 0]); } });
 // base head and arms
 step(0, 0, 32, 16); step(40, 16, 16, 16); step(32, 48, 16, 16);
 // base body: the suit's own small collar at the front of the shoulders, green behind it; the belt underneath; the back
@@ -75,8 +78,12 @@ for (const [u, v] of [[40, 16], [40, 32], [32, 48], [48, 48]]) {
   });
 }
 const glow = new Img(64, 64);
-each(40, 8, 8, 8, (x, y) => { if (s.key(x, y) === 'ffd702') glow.set(x, y, [255, 236, 120]); }); // the stone, on the hat layer
-each(8, 8, 8, 8, (x, y) => { if (s.key(x, y) === 'eeac00') glow.set(x, y, s.get(x, y)); }); // the eyes
+let lit = 0;
+each(8, 8, 8, 8, (x, y) => { // the stone and the eyes: every gold on the face
+  const [r, g, b] = s.get(x, y);
+  if (r > 200 && g > 140 && b < 90) { glow.set(x, y, y < 11 ? [255, 236, 120] : [r, g, b]); lit++; }
+});
+if (lit !== 6) throw new Error('stone and eyes: ' + lit + ' texels');
 
 // ---- our own cape and collar, yellow all over (user, 2026-12-26): the skin's golds in soft pleats, the lining a shade darker
 const lerp = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
