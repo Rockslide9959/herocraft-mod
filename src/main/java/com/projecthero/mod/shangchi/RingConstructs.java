@@ -439,10 +439,11 @@ public final class RingConstructs {
 	private static boolean bridge(ServerPlayer p) {
 		Vec3 f = RingPaths.flat(p);
 		Vec3 chest = p.position().add(0, 1.0, 0);
-		BlockHitResult wall = p.level().clip(new ClipContext(chest, chest.add(f.scale(3.5)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		BlockHitResult wall = p.level().clip(new ClipContext(chest, chest.add(f.scale(p.getXRot() < -10 ? 8 : 3.5)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 		boolean ladder = p.getXRot() < -40 || p.getXRot() < 20 && wall.getType() == HitResult.Type.BLOCK && wall.getDirection().getAxis().isHorizontal();
 		OUT.put(p.getUUID(), new Out());
 		List<Integer> r = Rings.gather(p, 10);
+		int links = Math.max(1, r.size() - 1);
 		long now = ShangChi.now(p);
 		int kind = ladder ? RingShape.LADDER : RingShape.BRIDGE;
 		Vec3 step, start, axis;
@@ -450,7 +451,8 @@ public final class RingConstructs {
 		if (ladder) {
 			Vec3 n = wall.getType() == HitResult.Type.BLOCK ? Vec3.atLowerCornerOf(wall.getDirection().getNormal()) : f.scale(-1);
 			start = (wall.getType() == HitResult.Type.BLOCK ? wall.getLocation().add(n.scale(0.16)) : chest.add(f.scale(1.0))).add(0, -0.55, 0);
-			step = new Vec3(0, 0.95, 0);
+			double top = wall.getType() == HitResult.Type.BLOCK ? top(p.level(), start.subtract(n.scale(0.5)), 1.12 * links + 0.4) : -1;
+			step = new Vec3(0, top < 0 ? 0.95 : Math.max(0.3, Math.min(1.12, (top - 0.1) / links)), 0); // just up to the wall's edge
 			axis = n;
 			radius = 0.45f;
 		} else {
@@ -458,8 +460,14 @@ public final class RingConstructs {
 			if (Math.abs(p.getXRot()) < 12 || p.getXRot() > 25 && p.onGround()) {
 				slope = 0; // looking about level, or down at the gap in front of him
 			}
-			step = f.scale(1.35).add(0, slope, 0);
-			start = p.position().add(f.scale(1.0)).add(0, -0.06 + slope * 0.5, 0);
+			double from = 1, each = 1.35;
+			if (slope == 0) { // from the edge of the gap to its other side, if the rings can reach it
+				double edge = edge(p, f, 0.4, 6, false), far = edge < 0 ? -1 : edge(p, f, edge + 0.8, edge + 1.62 * links + 1, true);
+				from = edge < 0 ? 1 : Math.max(0.6, edge + 0.3);
+				each = far < 0 ? 1.35 : Math.max(0.5, Math.min(1.62, (far - 0.2 - from) / links));
+			}
+			step = f.scale(each).add(0, slope, 0);
+			start = p.position().add(f.scale(from)).add(0, -0.06 + slope * 0.5, 0);
 			axis = new Vec3(0, 1, 0);
 			radius = 0.74f;
 		}
@@ -468,6 +476,29 @@ public final class RingConstructs {
 			Rings.place(p, r.get(k), k, ShangTable.BRIDGE_TICKS + 40, start.add(step.scale(k)), axis, radius);
 		}
 		return true;
+	}
+
+	/** How high above {@code from} (inside a wall) that wall ends, up to {@code max}; -1 = higher. */
+	private static double top(Level level, Vec3 from, double max) {
+		for (double y = 0; y <= max; y += 0.25) {
+			net.minecraft.core.BlockPos b = net.minecraft.core.BlockPos.containing(from.add(0, y, 0));
+			if (level.getBlockState(b).getCollisionShape(level, b).isEmpty()) {
+				return Math.max(0.3, b.getY() - from.y);
+			}
+		}
+		return -1;
+	}
+
+	/** How far along {@code f} the ground at his feet stops ({@code ground} = false) or is there again (true); -1 = not between the two. */
+	private static double edge(ServerPlayer p, Vec3 f, double from, double to, boolean ground) {
+		for (double d = from; d <= to; d += 0.2) {
+			Vec3 at = p.position().add(f.scale(d));
+			AABB under = new AABB(at.x - 0.05, at.y - 0.6, at.z - 0.05, at.x + 0.05, at.y + 0.1, at.z + 0.05);
+			if (p.level().noBlockCollision(p, under) != ground) {
+				return d;
+			}
+		}
+		return -1;
 	}
 
 	/**
@@ -504,7 +535,7 @@ public final class RingConstructs {
 			RingShape l = s == null ? null : s.shape(RingShape.LADDER);
 			if (l != null) {
 				Vec3 d = e.position().subtract(l.a());
-				if (d.y > -1.4 && d.y < l.b().y * (l.n() - 0.2) && d.x * d.x + d.z * d.z < 0.95) {
+				if (d.y > -1.4 && d.y < l.b().y * (l.n() - 1) + 0.45 && d.x * d.x + d.z * d.z < 0.95) {
 					return true;
 				}
 			}

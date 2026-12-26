@@ -248,7 +248,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			rec.mkdirs();
 			recFrom = s + 24;
 			recN = 0;
-			System.out.println("[HARNESS] clip " + name);
+			server(p -> p.getInventory().clearContent());
+		System.out.println("[HARNESS] clip " + name);
 		});
 		Object[] a = all(steps);
 		for (int i = 0; i + 1 < a.length; i += 2) {
@@ -307,6 +308,11 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		Runnable beams = () -> { blocks(-3, 14, 9, 3, 15, 10, Blocks.OAK_LOG); blocks(-3, 14, 26, 3, 15, 27, Blocks.OAK_LOG); };
 		both("swing", 120, -40f, beams, () -> fixed(20, 7, 13, 0, 7, 13), hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
 		clip("swing_with", 120, () -> { field(-40f); beams.run(); with(5, 1.2, -2.5, 1); }, hold(w, 0, 118), press(X, false, 4, 34), turn(40, 48, 180f, -40f), press(X, false, 50, 84), turn(84, 90, 180f, 0f));
+		// the awkward places: a low tunnel, between trees, out of water
+		Object[] two = all(hold(w, 0, 118), press(X, false, 4, 30), press(X, false, 46, 76), press(X, false, 92, 114));
+		both("swing_low", 120, -30f, () -> { blocks(-4, 5, 0, 4, 6, 60, Blocks.STONE); blocks(-4, 0, 0, -4, 5, 60, Blocks.STONE); }, () -> with(5, 0.4, 2.2, -1), two);
+		both("swing_tree", 120, -36f, () -> { for (int z = 7, x = 1; z < 60; z += 8, x = -x) { blocks(x * 2, 0, z, x * 2, 9, z, Blocks.OAK_LOG); blocks(x * 2 - 2, 8, z - 2, x * 2 + 2, 10, z + 2, Blocks.OAK_LEAVES); } }, () -> with(5, 1.2, -2.5, 1), two);
+		both("swing_water", 120, -40f, () -> { blocks(-8, -3, -3, 8, -1, 40, Blocks.WATER); beams.run(); }, () -> with(5, 1.2, -2.5, 1), two);
 		Runnable tower = () -> blocks(-3, 0, 18, 3, 14, 22, Blocks.STONE_BRICKS);
 		both("grapple", 80, -32f, tower, () -> fixed(17, 7, 6, 0, 7, 10), press(X, false, 4, 50));
 		Runnable bumps = () -> { blocks(-5, 0, 7, 5, 1, 9, Blocks.STONE_BRICKS); blocks(-5, 0, 13, 5, 3, 15, Blocks.OAK_PLANKS); };

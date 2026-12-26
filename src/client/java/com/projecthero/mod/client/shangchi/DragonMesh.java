@@ -93,6 +93,9 @@ final class DragonMesh {
 	}
 
 	private static void put(VertexConsumer vc, PoseStack.Pose at, Vec3 p, Vec3 eye, Vec3 n, float u, float v, int colour) {
+		// close to the eyes it thins out
+		float near = (float) Mth.clamp((p.distanceTo(eye) - 0.7) / 1.6, 0, 1);
+		colour = near >= 1 || eye == Vec3.ZERO ? colour : Math.round((colour >>> 24) * near) << 24 | colour & 0xFFFFFF;
 		vc.addVertex(at.pose(), (float) (p.x - eye.x), (float) (p.y - eye.y), (float) (p.z - eye.z)).setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT)
 				.setNormal(at, (float) n.x, (float) n.y, (float) n.z);
 	}
@@ -107,7 +110,7 @@ final class DragonMesh {
 				Vec3 out = a.up.scale(Math.cos(open)).add(a.side.scale(Math.sin(open)));
 				Vec3 r0 = a.at.add(out.scale(g * a.size * 0.96)), r1 = b.at.add(out.scale(DragonBody.girth(s + 0.42) * b.size * 0.96));
 				Vec3 flow = out.scale(big * 0.75).subtract(a.dir.scale(big * 0.95)).add(a.side.scale(wave * big));
-				strip(vc, at, r0, r1, r1.add(flow), r0.add(flow), a.side, eye, colour, (float) (s * 0.31 % 0.75));
+				strip(vc, at, r0, r1, r1.add(flow), r0.add(flow), new Vec3(0, 1, 0), eye, colour, (float) (s * 0.31 % 0.75));
 			}
 		}
 		Rib e = rib(sh, t, DragonBody.LENGTH - 0.6, partial);

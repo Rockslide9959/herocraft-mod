@@ -36,6 +36,8 @@ const T = {
 	[G + '.body']: 'A master of kung fu who carries the Ten Rings, five on each forearm. There are always exactly ten. Every move uses real rings: they leave your arms, do their work and fly back. Rings that are out cannot be used for something else until they are home, and with fewer rings on your arms your punches are weaker.',
 	[G + '.passive_head']: 'Always on', [G + '.passive_text']: '+10 hearts, 20 armour, no fall damage while the rings carry you. The red jacket is part of the power. Your forearms stay bare for the rings.',
 	[G + '.style_head']: 'Two styles', [G + '.style_text']: 'Iron Fist: straight, heavy strikes, 15% more damage. Wind: circling strikes, 25% more speed, quicker combos, a Ring Dash that is ready sooner.',
+	'item.projecthero.ten_rings': 'The Ten Rings', 'item.projecthero.ten_rings.hint': 'Right-click to put them on and become Shang-Chi.', 'item.projecthero.ten_rings.hint2': 'Replaces your Primary power.',
+	'message.projecthero.shang_chi.already': 'The rings are already on your arms.',
 	[G + '.getting_head']: 'Getting the power', [G + '.getting_text']: 'For now an operator gives it: /projecthero power grant shang_chi [player]',
 	[G + '.controls']: 'Moves', [G + '.wheel_head']: 'The Ring Wheel (hold V)', [G + '.wheel_text']: 'Point at a construct and let go. V puts it away again.',
 };

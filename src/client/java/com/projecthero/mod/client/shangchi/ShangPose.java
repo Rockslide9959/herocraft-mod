@@ -214,8 +214,35 @@ public final class ShangPose {
 			legs = w;
 			still = 1;
 		}
-		float lift = p.isCrouching() ? -2 : 0;
+		put(m, h, w, legs, still, w * b.arms, root, mid, p.isCrouching() ? -2 : 0, swing != null ? 0.35f : 1);
+	}
 
+	/**
+	 * The same kung fu on somebody who is not Shang-Chi (the temple's guardian): {@code anim} {@code t} ticks in ({@code < 0} = his stance),
+	 * {@code k} 0 vanilla's own pose .. 1 this one. Between {@link JointedLimbs#begin} and {@code end}.
+	 */
+	public static void foe(HumanoidModel<?> m, int anim, float t, boolean wind, float limbSwingAmount, float k, double now) {
+		TOUCHED.add(m);
+		float[] v = new float[ShangClips.SIZE];
+		boolean clip = t >= 0 && t <= ShangAnim.length(anim) && ShangClips.sample(anim, t, now, wind, v);
+		if (clip) { // out of the stance and back into it
+			float[] rest = new float[ShangClips.SIZE];
+			ShangClips.idle(wind, now, rest);
+			float in = Mth.clamp(Math.min(t / 2f, (ShangAnim.length(anim) - t) / 3f), 0, 1);
+			for (int i = 0; i < ShangClips.SPIN; i++) {
+				v[i] = Mth.lerp(in, rest[i], v[i]);
+			}
+		} else {
+			ShangClips.idle(wind, now, v);
+			v[ShangClips.SPIN] = 0;
+		}
+		float walk = Mth.clamp(limbSwingAmount * 2.2f, 0, 1);
+		boolean feet = v[ShangClips.FEET] > 0.5f;
+		put(m, v, k, feet ? k : k * (1 - walk), feet ? 1 : 1 - 0.7f * walk, k, new Quaternionf().rotateY(rad(v[ShangClips.SPIN])), new Vector3f(0, 12, 0), 0, 1);
+	}
+
+	/** The pose {@code h} on the model's parts, {@code w} of the way ({@code legs}, {@code aw}: the legs and arms by themselves). */
+	private static void put(HumanoidModel<?> m, float[] h, float w, float legs, float still, float aw, Quaternionf root, Vector3f mid, float lift, float headShare) {
 		// ---- the torso, from the hips
 		Quaternionf torso = new Quaternionf().rotationZYX(rad(h[ShangClips.ROLL]) * still, rad(h[ShangClips.YAW]) * still, 0).mul(new Quaternionf().rotationX(rad(h[ShangClips.PITCH])));
 		Vector3f hips = new Vector3f(h[ShangClips.HIP] * still, 12 + h[ShangClips.HIP + 1] * Math.max(legs / Math.max(0.01f, w), 0) + lift, h[ShangClips.HIP + 2] * still);
@@ -226,15 +253,14 @@ public final class ShangPose {
 		m.head.x = Mth.lerp(w, m.head.x, neckW.x);
 		m.head.y = Mth.lerp(w, m.head.y, neckW.y);
 		m.head.z = Mth.lerp(w, m.head.z, neckW.z);
-		if (Math.abs(h[ShangClips.SPIN] % 360) > 1 || swing != null) { // the head goes round with him, a little ahead
+		if (Math.abs(h[ShangClips.SPIN] % 360) > 1 || headShare < 1) { // the head goes round with him, a little ahead
 			Quaternionf q = new Quaternionf().rotationZYX(m.head.zRot, m.head.yRot, m.head.xRot);
-			Quaternionf r = swing != null ? new Quaternionf().slerp(root, 0.35f) : root;
+			Quaternionf r = headShare < 1 ? new Quaternionf().slerp(root, headShare) : root;
 			turn(m.head, new Quaternionf(r).mul(q));
 		}
 		m.hat.copyFrom(m.head);
 
 		// ---- arms
-		float aw = w * b.arms;
 		arm(m.rightArm, JointedLimbs.RIGHT_ARM, true, root, mid, torso, hips, h, ShangClips.RH, aw, w);
 		arm(m.leftArm, JointedLimbs.LEFT_ARM, false, root, mid, torso, hips, h, ShangClips.LH, aw, w);
 

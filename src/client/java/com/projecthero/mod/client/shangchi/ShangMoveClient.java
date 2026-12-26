@@ -63,6 +63,11 @@ public final class ShangMoveClient {
 				high = ShangTable.STILT_HEIGHT;
 			}
 		}
+		if (kind == 0) {
+			vault(p);
+		} else {
+			vault = 0;
+		}
 		return switch (kind) {
 			case RingShape.SWING -> swing(p, sh, input);
 			case RingShape.PULL -> pull(p, sh);
@@ -86,7 +91,11 @@ public final class ShangMoveClient {
 			}
 		} else if (was == RingShape.PULL && now == 0) {
 			Vec3 v = p.getDeltaMovement(), f = RingPaths.flat(p);
-			p.setDeltaMovement(v.x * 0.45 + f.x * 0.16, Mth.clamp(v.y * 0.4 + 0.42, 0.2, 0.85), v.z * 0.45 + f.z * 0.16); // up over the edge
+			double up = ledge(p, f);
+			// up over the edge: exactly high enough when there is one within reach
+			p.setDeltaMovement(v.x * 0.45 + f.x * 0.16, up > 0 ? Math.sqrt(0.17 * (up + 0.55)) + 0.06 : Mth.clamp(v.y * 0.4 + 0.42, 0.2, 0.85), v.z * 0.45 + f.z * 0.16);
+			vault = up > 0 ? 22 : 0;
+			over = f;
 		}
 	}
 
@@ -165,6 +174,40 @@ public final class ShangMoveClient {
 			}
 		}
 		return true;
+	}
+
+	private static int vault;
+	private static Vec3 over = Vec3.ZERO;
+
+	/** How far above his feet the top of the wall in front of him is, with room to stand on it (up to 4 blocks); 0 = no wall, or no top. */
+	private static double ledge(LocalPlayer p, Vec3 f) {
+		var level = p.level();
+		if (level.noCollision(p, p.getBoundingBox().move(f.scale(0.6))) && level.noCollision(p, p.getBoundingBox().move(f.scale(0.6)).move(0, -0.6, 0))) {
+			return 0;
+		}
+		for (double y = 0.25; y <= 4; y += 0.25) {
+			if (!level.noCollision(p, p.getBoundingBox().move(0, y, 0))) {
+				return 0; // a ceiling
+			}
+			if (level.noCollision(p, p.getBoundingBox().move(f.scale(0.7)).move(0, y, 0))) {
+				return y;
+			}
+		}
+		return 0;
+	}
+
+	/** On the way over an edge he keeps pressing on to it, until he stands on it. */
+	static void vault(LocalPlayer p) {
+		if (vault <= 0) {
+			return;
+		}
+		vault--;
+		if (vault < 18 && p.onGround()) {
+			vault = 0;
+			return;
+		}
+		Vec3 v = p.getDeltaMovement();
+		p.setDeltaMovement(over.x * 0.2, v.y, over.z * 0.2);
 	}
 
 	private static boolean pull(LocalPlayer p, RingShape sh) {

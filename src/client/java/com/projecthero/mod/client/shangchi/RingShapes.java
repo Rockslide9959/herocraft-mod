@@ -155,7 +155,7 @@ final class RingShapes {
 				double start = sh.val();
 				if (age < start) { // they circle up round him, then gather in front of his hands
 					double k = age / start, a = idx * Math.PI * 2 / n + time * 0.38, r = Mth.lerp(k, 1.5, 0.75);
-					Vec3 mid = feet.add(0, 0.3 + 1.5 * Math.min(1, k * 1.6), 0).add(sh.b().scale(Math.max(0, k - 0.6) * 3));
+					Vec3 mid = feet.add(0, 0.3 + 3.4 * Math.min(1, k * 1.25), 0).add(sh.b().scale(Math.max(0, k - 0.6) * 3));
 					out.at(mid.add(Math.cos(a) * r, Math.sin(a) * 0.35, Math.sin(a) * r), new Vec3(-Math.sin(a), 0.2, Math.cos(a)).normalize(), 0.3f).wobble(time * 0.6, 0.3);
 				} else {
 					double s = 1.4 + idx * 1.25;
