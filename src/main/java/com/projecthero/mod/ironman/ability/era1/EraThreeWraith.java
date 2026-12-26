@@ -267,6 +267,7 @@ public final class EraThreeWraith {
 			say(p, "cloak_off");
 			return true;
 		}
+		EraOneMk5Cloak.end(p); // one cloak at a time
 		s.cloak = true;
 		s.brokenUntil = 0L;
 		s.strike = true;
@@ -306,6 +307,14 @@ public final class EraThreeWraith {
 		visible(p);
 		EraThreeCommon.flag(p, SUIT, 3, null);
 		shimmer(p);
+	}
+
+	/** The armour-only cloak ({@link EraOneMk5Cloak}) takes over: the Full Cloak ends without a word. */
+	static void endCloak(ServerPlayer p) {
+		S s = PLAYERS.get(p.getUUID());
+		if (s != null && s.cloak) {
+			dropCloak(p, s);
+		}
 	}
 
 	/** Cloaked and not showing. */
@@ -394,6 +403,64 @@ public final class EraThreeWraith {
 		found.removeIf(e -> e.distanceTo(sentry) > SCOUT_RANGE);
 		EraThreeMarks.show(owner, found, SCOUT_EVERY + 20, true);
 		return found.size();
+	}
+
+	/** X on a parked Wraith: the owner has to look at it from this near when X is also another power's. */
+	public static final double SENTRY_LOOK_RANGE = 16.0;
+	/** With X free, any parked Wraith of theirs this near. */
+	public static final double SENTRY_X_RANGE = 128.0;
+	/** Somebody this near behind the cloaked suit is hidden by it. */
+	public static final double SHADE_BEHIND = 8.0;
+
+	/**
+	 * v0.18.11 (user: "if the suit is in sentry mode then pressing X cloaks or uncloaks it aswell"): X without a suit on. {@code looking}:
+	 * X belongs to another power too, so only a Wraith they look straight at within {@link #SENTRY_LOOK_RANGE} takes it; else their nearest
+	 * one within {@link #SENTRY_X_RANGE}. Sneak + X stays the other power's. True when a suit took the press.
+	 */
+	public static boolean sentryKey(ServerPlayer p, boolean looking) {
+		if (p.isShiftKeyDown() || p.isSpectator() || !p.isAlive() || !com.projecthero.mod.ironman.TonyStark.hasPower(p) || IronManArmor.wearingAnyIronMan(p)) {
+			return false;
+		}
+		double range = looking ? SENTRY_LOOK_RANGE : SENTRY_X_RANGE;
+		IronManSentryEntity best = null;
+		for (IronManSentryEntity s : p.serverLevel().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(range),
+				s -> p.getUUID().equals(s.ownerId()) && s.canCloak() && (!looking || looksAt(p, s)))) {
+			if (best == null || s.distanceToSqr(p) < best.distanceToSqr(p)) {
+				best = s;
+			}
+		}
+		return best != null && best.toggleCloak(p);
+	}
+
+	/** Either side: is {@code p} looking straight at {@code s}, with no block in the way? */
+	public static boolean looksAt(Player p, IronManSentryEntity s) {
+		Vec3 eye = p.getEyePosition(), to = eye.add(p.getViewVector(1f).scale(SENTRY_LOOK_RANGE));
+		Vec3 hit = s.getBoundingBox().inflate(0.15).clip(eye, to).orElse(null);
+		return hit != null && p.level().clip(new net.minecraft.world.level.ClipContext(eye, hit, net.minecraft.world.level.ClipContext.Block.VISUAL,
+				net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+	}
+
+	/** Is {@code who} behind the cloaked suit {@code s}, seen from {@code eye}? Their chest and head both have to be covered. */
+	public static boolean shades(IronManSentryEntity s, Vec3 eye, LivingEntity who) {
+		if (!s.isInvisible() || who.distanceToSqr(s) > SHADE_BEHIND * SHADE_BEHIND || eye.distanceToSqr(who.position()) <= eye.distanceToSqr(s.position())) {
+			return false;
+		}
+		var box = s.getBoundingBox().inflate(0.12, 0.05, 0.12);
+		return !box.contains(eye) && box.clip(eye, who.getEyePosition()).isPresent()
+				&& box.clip(eye, who.position().add(0, who.getBbHeight() * 0.55, 0)).isPresent();
+	}
+
+	/** {@code Mob.setTarget}: a mob does not notice a player it can't see for a cloaked suit in between. One already after them stays on them. */
+	static boolean shaded(Mob self, LivingEntity target) {
+		if (!(target instanceof Player) || self.getTarget() == target || EraOneMk5Moves.boss(self) || self.getLastHurtByMob() == target) {
+			return false;
+		}
+		for (IronManSentryEntity s : target.level().getEntitiesOfClass(IronManSentryEntity.class, target.getBoundingBox().inflate(SHADE_BEHIND), IronManSentryEntity::isInvisible)) {
+			if (shades(s, self.getEyePosition(), target)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ================================================================== tick

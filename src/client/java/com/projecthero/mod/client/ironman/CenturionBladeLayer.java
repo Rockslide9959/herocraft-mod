@@ -57,7 +57,8 @@ public class CenturionBladeLayer extends RenderLayer<AbstractClientPlayer, Playe
 
 	/** Is the Silver Centurion worn (its blades can show)? */
 	public static boolean wearing(Player player) {
-		return !player.isInvisible() && player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem a
+		return !player.isInvisible() && !com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player) // v0.18.11: the Mk XII's go with it
+				&& player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem a
 				&& com.projecthero.mod.ironman.ability.IronManCenturionBlades.has(a.suitId()); // v0.18.11: + the Mk XII and Mk XIV
 	}
 

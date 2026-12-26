@@ -293,6 +293,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.initialize(); // v0.18.11: Mk X to XV fold the whole helmet away on H
 		com.projecthero.mod.client.ironman.SendSuitMarker.initialize();
 		com.projecthero.mod.client.ironman.IronManHClient.initialize(); // v0.18.11 (user): Tony Stark's H key and its fill bar
+		com.projecthero.mod.client.ironman.SuitShade.initialize(); // v0.18.11 (user): a cloaked standing Mk XII hides who is behind it
 		com.projecthero.mod.client.ironman.IronManMk5CPicker.initialize(); // v0.17.7 (user): Mk V / Mk VI hold-H choices
 		com.projecthero.mod.client.ironman.IronManPulseBoltClient.initialize(); // v0.17.7 Mk VII round (user): the drawn Pulse Bolts
 		com.projecthero.mod.client.ironman.IronManMk5CloakClient.initialize(); // v0.17.7 (user): Mk V cloak / decloak shimmer

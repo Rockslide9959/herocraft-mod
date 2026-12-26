@@ -214,6 +214,7 @@ public final class ModNetworking {
 				case H_DOWN_SNEAK -> com.projecthero.mod.ironman.ability.IronManHKey.press(context.player(), true);
 				case H_UP -> com.projecthero.mod.ironman.ability.IronManHKey.release(context.player(), false);
 				case H_CANCEL -> com.projecthero.mod.ironman.ability.IronManHKey.release(context.player(), true);
+				case MK12_SENTRY -> com.projecthero.mod.ironman.ability.IronManHKey.chooseSentry(context.player());
 			}
 		});
 
