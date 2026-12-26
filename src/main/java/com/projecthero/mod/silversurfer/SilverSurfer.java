@@ -239,7 +239,11 @@ public final class SilverSurfer {
 	public static void revoke(ServerPlayer player) {
 		SilverSurferAbilities.clear(player);
 		SilverSurferFlight.stop(player, false);
+		boolean phased = state(player).phaseUntil != 0L;
 		save(player, new SilverSurferState());
+		if (phased && player.isAlive()) {
+			com.projecthero.mod.flight.PhaseFlight.settle(player);
+		}
 		player.removeEffect(MobEffects.REGENERATION);
 		com.projecthero.mod.hero.power.PowerToggles.clearModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, MELEE_ID);
 		forget(player.getUUID());
@@ -342,6 +346,9 @@ public final class SilverSurfer {
 		n.cosmic = Float.isNaN(n.cosmic) ? 0f : Math.max(0f, Math.min(SilverSurferConfig.COSMIC_MAX, n.cosmic));
 		n.abilityReadyAt.entrySet().removeIf(e -> e.getValue() > now + SilverSurferConfig.METEOR_COOLDOWN + 20L);
 		save(player, n);
+		if (s.phaseUntil != 0L && player.isAlive()) {
+			com.projecthero.mod.flight.PhaseFlight.settle(player); // v0.18.11: saved mid-phase
+		}
 	}
 
 	public static void onPlayerRespawn(ServerPlayer player) {
@@ -378,6 +385,9 @@ public final class SilverSurfer {
 			n.lightSpeedUntil = 0L;
 			n.ramUntil = 0L;
 			save(player, n);
+			if (s.phaseUntil != 0L && player.isAlive()) {
+				com.projecthero.mod.flight.PhaseFlight.settle(player); // v0.18.11: he may be deep in rock (logging out, losing the power)
+			}
 		}
 	}
 

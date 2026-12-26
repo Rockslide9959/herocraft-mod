@@ -120,6 +120,7 @@ public final class ServerStateReset {
 		ElectrokinesisHandlers.clearSessionState();
 		ShadowManipulationHandlers.clearSessionState();
 		IronManSuitCall.clearPending();
+		com.projecthero.mod.flight.PhaseFlight.clearSessionState(); // v0.18.11: who is phasing, whose starting Shift is down
 		com.projecthero.mod.flight.FlightLanding.clearSessionState(); // v0.15.19: take-off ticks for the landing rule
 		com.projecthero.mod.flight.FlightTouchdown.clearSessionState(); // v0.17.7: the touchdown backstop
 		com.projecthero.mod.ironman.IronManSuitArrows.clearSessionState(); // v0.15.9: last suit signature per player

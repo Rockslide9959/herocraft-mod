@@ -78,7 +78,7 @@ Density is too heavy to fly: turning it on drops him out of the sky, and flight 
 | C | **Synthezoid Grip** | 12 | 3 s after the throw | Grabs a creature (6 blocks, up to 120 health, no bosses) and holds it out in front for up to 4 s; C again hurls it along his look. It takes 10 when it hits a wall, the ground or another creature. |
 | Shift+C | **Diamond Density** (toggle) | 3/s | 1 s | Max density: another 50% off every hit (65% with the passive), knockback immunity, +6 melee, 35% slower, no flight. |
 | V | **Human Hologram** (toggle) | free | 1.5 s | Projects a hologram of your own skin over him from the Mind Stone, built top-down a texel at a time with a gold scan line (Cyborg's hologram); off, it drains away feet-first. While it's up the suit and the cape aren't drawn: you look like yourself. Every power still works and nothing turns it off but V. |
-| Shift+V | **Intangibility** (toggle) | 8/s (10 to start) | 1 s | Attacks, arrows and other projectiles pass through him and no hit lands; he can't attack (melee or moves; Phase Dash and the toggles still work). He walks through walls sideways (floors and ceilings stay solid). It can't be switched off inside a wall; if the energy runs out inside one he is pushed out to the nearest open space. |
+| Shift+V | **Intangibility** (toggle) | 8/s (10 to start) | 1 s | Attacks, arrows and other projectiles pass through him and no hit lands; he can't attack (melee or moves; Phase Dash and the toggles still work). v0.18.11: he flies any way he likes through solid blocks, exactly as Ghostfreak (Space up, Shift down; `docs/PHASE_FLIGHT_REFERENCE.md`). Switched off or out of energy inside a block, he is pushed out to the nearest open space. |
 
 Hold Left-Alt for the move list (the shared overlay).
 
@@ -90,13 +90,11 @@ Hold Left-Alt for the move list (the shared overlay).
 - **Intangible look**: the suit gets a flickering gold-white ghost shell (an additive copy just outside it) and drifts golden
   sparks; with the hologram up only the sparks show.
 - **Diamond Density look**: the suit is drawn darker and heavier-grey, with stone dust at his feet.
-- **Wall phasing** uses the Silver Surfer / Ghostfreak approach (horizontal moves ignore blocks, vertical collision kept, the
-  server's "moved wrongly" check waved through) so it's robust in Minecraft's collision; suffocation damage is cancelled while
-  phased; leaving the phase inside a block is refused, and an empty bar inside one pushes him out to the nearest free 2-high
-  space (searching 6 blocks).
+- **Phasing** is the shared `flight/PhaseFlight` since v0.18.11 (`docs/PHASE_FLIGHT_REFERENCE.md`); it used to be sideways only and
+  could not be switched off inside a block.
 - **Phasing sight**: with his head inside a wall he sees normally -- no in-wall block texture over the screen
-  (`VisionPhaseSightMixin`), and smart culling is switched off the way vanilla does for a spectator inside a solid block
-  (`VisionPhaseCullMixin`, also covers Silver Surfer's Molecular Phase), so the world around him doesn't black out. A faint
+  (`PhaseFlightSightMixin`), and smart culling is switched off the way vanilla does for a spectator inside a solid block
+  (`VisionPhaseCullMixin`, also covers the other phase fliers), so the world around him doesn't black out. A faint
   pulsing gold glow at the screen edges (first person, only while his eyes are in a block) tells him he's inside something.
 - **The hologram doesn't drop on a move** (unlike Cyborg's): the user asked that powers still work with it on.
 - **Mind Stone Unleashed** roots him in the air (no movement, he can look around to sweep it) and can't be cast while intangible.

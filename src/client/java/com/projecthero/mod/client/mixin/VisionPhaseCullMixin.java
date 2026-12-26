@@ -4,7 +4,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import com.projecthero.mod.silversurfer.SilverSurfer;
+import com.projecthero.mod.flight.PhaseFlight;
 import com.projecthero.mod.client.vision.VisionHud;
 
 import net.minecraft.client.Minecraft;
@@ -12,7 +12,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 
 /**
- * v0.17.3 Vision's Intangibility (and Silver Surfer's Molecular Phase): with the camera inside an opaque block, vanilla's
+ * v0.17.3 Vision's Intangibility (v0.18.11: and every {@link PhaseFlight} hero but Ghostfreak, who keeps the view he has): with the camera inside an opaque block, vanilla's
  * section-occlusion culling ("smart cull") starts from a section it can't see out of and blacks out the world around him.
  * Vanilla turns smart culling off for a spectator whose camera is in a solid block: {@code renderLevel} passes
  * {@code player.isSpectator()} into {@code setupRender} for exactly that check (it's the only thing the flag does there), so
@@ -28,6 +28,6 @@ public abstract class VisionPhaseCullMixin {
 			return true;
 		}
 		LocalPlayer p = Minecraft.getInstance().player;
-		return p != null && (VisionHud.phaseSight(p) || SilverSurfer.phasing(p));
+		return p != null && !VisionHud.phaseSightOff && PhaseFlight.active(p);
 	}
 }

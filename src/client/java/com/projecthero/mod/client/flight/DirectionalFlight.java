@@ -146,7 +146,7 @@ public final class DirectionalFlight {
 
 	/** The engaged flight's numbers this tick, or null if no mod flight is engaged (vanilla / creative flight). */
 	private static Tune tune(LocalPlayer player) {
-		if (com.projecthero.mod.hero.power.p18.DensityManipulationHandlers.phasing(player)
+		if (com.projecthero.mod.hero.power.p18.DensityManipulationHandlers.phasing(player) && !com.projecthero.mod.flight.PhaseFlight.active(player)
 				|| com.projecthero.mod.hero.power.p05.GeokinesisHandlers.earthSwimming(player)
 				|| resource(player, "power_15_invisibility_light_manipulation/sparkling") > 0.5f) {
 			return null;
