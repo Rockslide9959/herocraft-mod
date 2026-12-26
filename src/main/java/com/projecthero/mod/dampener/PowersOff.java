@@ -166,7 +166,7 @@ public final class PowersOff {
 		// the hidden effects a power keeps on its player
 		for (MobEffectInstance e : new ArrayList<>(p.getActiveEffects())) {
 			if (e.getEffect().value().isBeneficial() && !e.isVisible() && !DampenedTech.suited(p)) {
-				if (e.isInfiniteDuration() || e.isAmbient()) { // (a passive that is topped up every few seconds is back at once too)
+				if (e.isInfiniteDuration()) {
 					held.effects.add(new MobEffectInstance(e));
 				}
 				p.removeEffect(e.getEffect());
@@ -196,6 +196,7 @@ public final class PowersOff {
 			PowerPassives.reconcileActive(p);
 			com.projecthero.mod.hero.ExperimentalPowers.reconcileToggles(p);
 			com.projecthero.mod.power.ThorPassives.onPlayerRespawn(p);
+			com.projecthero.mod.spider.SpiderPassives.backOn(p);
 		} catch (RuntimeException e) {
 			ProjectHeroMod.LOGGER.warn("[dampener] passives didn't come straight back for {}", p.getGameProfile().getName(), e);
 		}

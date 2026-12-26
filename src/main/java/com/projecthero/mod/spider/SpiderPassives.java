@@ -133,6 +133,20 @@ public final class SpiderPassives {
 		}
 	}
 
+	private static void topUp(ServerPlayer player, int resistance) {
+		player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 120, 1, true, false, false));
+		player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, resistance, true, false, false));
+		player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 0, true, false, false));
+	}
+
+	/** v0.18.11: out of a Power Dampener or the cuffs: the passives are back at once, not at the next upkeep (the black suit is off by then). */
+	public static void backOn(ServerPlayer player) {
+		if (SpiderMan.hasPower(player)) {
+			reconcile(player);
+			topUp(player, 1);
+		}
+	}
+
 	/**
 	 * Cheap per-tick upkeep: keep the modifiers honest on a fresh entity, and keep the passive
 	 * Speed II / Resistance II / Regeneration I effects topped up. All are hidden, ambient and
@@ -160,9 +174,7 @@ public final class SpiderPassives {
 			player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, resistance, true, false, false));
 		}
 		if (player.tickCount % 40 == 0) {
-			player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 120, 1, true, false, false));
-			player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, resistance, true, false, false));
-			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 0, true, false, false));
+			topUp(player, resistance);
 		}
 		// v0.16.2: the black suit's faster "Symbiote Recovery" regen is gone -- Consume is how it heals now.
 	}
