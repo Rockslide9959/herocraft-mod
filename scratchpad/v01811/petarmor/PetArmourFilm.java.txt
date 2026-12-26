@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: climb (only the climb off; kind+ride = somebody rides it and holds forward and jump), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: climb (only the climb off; kind+ride = somebody rides it and holds forward and jump, +sit, +quick = tap H, +bumpy = uneven ground), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -556,8 +556,8 @@ public final class PetArmourFilm implements ClientModInitializer {
 			}
 			return;
 		}
-		boolean only = plan.equals("climb"), ride = kinds[job].endsWith("+ride");
-		String k = kinds[job].replace("+ride", ""), s = suits[job % suits.length].replace("+mr", "");
+		boolean only = plan.equals("climb"), ride = kinds[job].endsWith("+ride"), sit = kinds[job].endsWith("+sit"), quick = kinds[job].endsWith("+quick"), bumpy = kinds[job].endsWith("+bumpy");
+		String k = kinds[job].replaceAll("\\+.*", ""), s = suits[job % suits.length].replace("+mr", "");
 		boolean parts = suits[job % suits.length].endsWith("+mr");
 		boolean mount = k.contains("horse") || k.contains("llama") || k.equals("camel") || k.equals("donkey") || k.equals("mule"), tiny = k.equals("parrot") || k.equals("allay");
 		boolean tall = k.equals("camel");
@@ -582,6 +582,12 @@ public final class PetArmourFilm implements ClientModInitializer {
 							a.setPos(a.getX(), a.getY() + 0.35, a.getZ());
 						}
 						animal = a;
+						for (int x = -4; x <= 4; x++) { // bumpy: a step up on one side, half a one on the other
+							for (int z = -15; z <= -9; z++) {
+								p.serverLevel().setBlockAndUpdate(base.offset(x, 0, z), !bumpy || x == 0 || Math.abs(x) == 1 && k.contains("horse") ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+										: x > 0 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState() : net.minecraft.world.level.block.Blocks.STONE_SLAB.defaultBlockState());
+							}
+						}
 						IronManSentryEntity n = suit(p, s, -7, -17);
 						com.projecthero.mod.ironman.gear.StarkGear.setGear(p, parts ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
 						filmed = n;
@@ -616,6 +622,19 @@ public final class PetArmourFilm implements ClientModInitializer {
 						System.out.println("[PETFILM] mounts " + p.startRiding(animal, true));
 					});
 				}
+				if (only && since == 10 && sit) {
+					server(p -> {
+						if (animal instanceof net.minecraft.world.entity.animal.Cat cat) {
+							cat.setLying(true);
+						} else if (animal instanceof TamableAnimal t) {
+							t.setInSittingPose(true);
+						} else if (animal instanceof net.minecraft.world.entity.animal.camel.Camel camel) {
+							camel.sitDown();
+						} else if (animal instanceof net.minecraft.world.entity.animal.Fox fox) {
+							fox.setSitting(true);
+						}
+					});
+				}
 				if (only && since == 48) {
 					rate(8f);
 				}
@@ -629,7 +648,13 @@ public final class PetArmourFilm implements ClientModInitializer {
 					want(mount ? tall ? 6.8 : 5.8 : 4.0, 0.95, mount ? 0.8 : 0.5);
 				}
 				if (since == 55) {
-					server(p -> callBack(filmed));
+					server(p -> {
+						if (quick) {
+							System.out.println("[PETFILM] tap H " + com.projecthero.mod.ironman.entity.SentryLend.takeBack(p));
+						} else {
+							callBack(filmed);
+						}
+					});
 				}
 				if (since > 55 && e.stepKind() != IronManSentryEntity.STEP_PET || since > 200) {
 					System.out.println("[PETFILM] " + k + " off with step " + e.stepKind() + " mount at " + animal.position() + turned(mc));
