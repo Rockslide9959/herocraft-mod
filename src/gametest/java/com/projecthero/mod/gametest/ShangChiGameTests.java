@@ -545,12 +545,22 @@ public class ShangChiGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** A big build reaches past the chunks the test itself keeps running (the runner lets them go after the batch). */
+	private static void keepRunning(net.minecraft.server.level.ServerLevel level, BlockPos middle, int r) {
+		for (int x = middle.getX() - r >> 4; x <= middle.getX() + r >> 4; x++) {
+			for (int z = middle.getZ() - r >> 4; z <= middle.getZ() + r >> 4; z++) {
+				level.setChunkForced(x, z, true);
+			}
+		}
+	}
+
 	/** The court he tears up is whole again, block for block, when the fight ends, and when he is simply gone. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_court", timeoutTicks = 700)
 	public void theCourtIsPutBack(GameTestHelper helper) {
 		BlockPos home = new BlockPos(helper.absolutePos(new BlockPos(4, 0, 4)).getX(), 160, helper.absolutePos(new BlockPos(4, 0, 4)).getZ());
 		var level = helper.getLevel();
 		int n = 11;
+		keepRunning(level, home, n + 1);
 		java.util.List<BlockPos> floor = new java.util.ArrayList<>();
 		for (BlockPos b : BlockPos.betweenClosed(home.offset(-n, -3, -n), home.offset(n, -1, n))) {
 			floor.add(b.immutable());
@@ -586,7 +596,9 @@ public class ShangChiGameTests implements FabricGameTest {
 			m.enter(p);
 			m.skipTo(4);
 		});
-		helper.runAfterDelay(2L * change, () -> {
+		int stones = 80; // (they stand up with his first dragon, not with the change)
+		helper.runAfterDelay(2L * change + stones, () -> {
+			System.out.println("SHANGDBG phase " + m.phase() + " changed " + m.changedBlocks() + " mode " + m.mode());
 			helper.assertTrue(m.phase() == 4 && m.changedBlocks() > 20, "the stones stand: " + m.changedBlocks());
 			m.leave(p.getUUID(), p, "left");
 			helper.assertTrue(wrong.get() == 0, "left: every block back, wrong: " + wrong.get());
@@ -594,12 +606,12 @@ public class ShangChiGameTests implements FabricGameTest {
 			m.enter(p);
 			m.skipTo(2);
 		});
-		helper.runAfterDelay(3L * change, () -> {
+		helper.runAfterDelay(3L * change + stones, () -> {
 			helper.assertTrue(m.changedBlocks() > 200, "torn once more");
 			m.discard();
 			p.discard();
 		});
-		helper.runAfterDelay(3L * change + 24, () -> {
+		helper.runAfterDelay(3L * change + stones + 24, () -> {
 			helper.assertTrue(wrong.get() == 0, "he is gone: the court heals by itself, wrong: " + wrong.get());
 			floor.forEach(b -> level.setBlock(b, Blocks.AIR.defaultBlockState(), 2));
 			helper.succeed();
@@ -613,6 +625,7 @@ public class ShangChiGameTests implements FabricGameTest {
 	public void threeLessonsMakeHimShangChi(GameTestHelper helper) {
 		var level = helper.getLevel();
 		BlockPos o = new BlockPos(helper.absolutePos(BlockPos.ZERO).getX(), 270, helper.absolutePos(BlockPos.ZERO).getZ());
+		keepRunning(level, o, 26);
 		new DojoPiece(o, Rotation.NONE).buildAll(level);
 		var all = level.getEntitiesOfClass(MartialArtist.class, new AABB(o).inflate(20));
 		helper.assertTrue(all.size() == 1, "one martial artist: " + all.size());
