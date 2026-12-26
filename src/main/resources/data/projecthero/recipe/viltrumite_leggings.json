@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PPP",
+    "PNP",
+    "P P"
+  ],
+  "key": {
+    "P": {
+      "item": "projecthero:viltrumite_plating"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    }
+  },
+  "result": {
+    "id": "projecthero:viltrumite_leggings",
+    "count": 1
+  }
+}

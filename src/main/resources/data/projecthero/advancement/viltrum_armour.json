@@ -1,0 +1,77 @@
+{
+  "parent": "projecthero:viltrum_outpost",
+  "display": {
+    "icon": {
+      "id": "projecthero:viltrumite_chestplate"
+    },
+    "title": {
+      "translate": "advancement.projecthero.viltrum_armour.title"
+    },
+    "description": {
+      "translate": "advancement.projecthero.viltrum_armour.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "helmet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "projecthero:viltrumite_helmet"
+          }
+        ]
+      }
+    },
+    "leggings": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "projecthero:viltrumite_leggings"
+          }
+        ]
+      }
+    },
+    "boots": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "projecthero:viltrumite_boots"
+          }
+        ]
+      }
+    },
+    "chestplate": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "projecthero:viltrumite_chestplate",
+              "projecthero:regent_cuirass"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "helmet"
+    ],
+    [
+      "leggings"
+    ],
+    [
+      "boots"
+    ],
+    [
+      "chestplate"
+    ]
+  ]
+}

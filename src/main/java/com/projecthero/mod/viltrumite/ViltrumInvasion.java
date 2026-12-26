@@ -479,13 +479,14 @@ public final class ViltrumInvasion {
 		return true;
 	}
 
-	/** A player broke a core: the outpost goes, and its cache spills out (v0.18.8). */
+	/** A player broke a core: the outpost goes, and everyone who helped gets a cache (v0.18.11). */
 	public static void onCoreBroken(ServerLevel level, BlockPos pos, Player player) {
 		ViltrumState st = ViltrumState.get(level);
 		for (ViltrumState.Outpost o : st.outposts) {
 			if (o.core.equals(pos) && !o.collapsing) {
+				o.helpers.add(player.getUUID());
 				onCoreGone(level, st, o);
-				dropCache(level, o);
+				ViltrumRewards.cache(level, o); // v0.18.11: one for everyone who helped
 				return;
 			}
 		}
@@ -499,6 +500,7 @@ public final class ViltrumInvasion {
 			return;
 		}
 		o.pushback += ViltrumOutposts.PYLON_PUSHBACK;
+		o.helpers.add(player.getUUID()); // v0.18.11
 		o.pylons = ViltrumOutposts.pylonsLeft(level, o);
 		st.setDirty();
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 30, 0.4, 0.4, 0.4, 0.3);
@@ -516,32 +518,6 @@ public final class ViltrumInvasion {
 					o.pylons).withStyle(o.pylons > 0 ? ChatFormatting.GOLD : ChatFormatting.GREEN), true);
 		}
 		sendTerritory(level, st);
-	}
-
-	/**
-	 * v0.18.8: the Viltrumite Cache a fallen outpost leaves at its core -- Viltrumite Plating, iron, gold, diamonds, a chance of
-	 * netherite scrap (fortified ones twice as much and a sure scrap), and experience.
-	 */
-	public static void dropCache(ServerLevel level, ViltrumState.Outpost o) {
-		Vec3 at = Vec3.atCenterOf(o.core).add(0, 0.5, 0);
-		int k = o.fortified || o.hasBoss() ? 2 : 1;
-		var rnd = level.random;
-		List<ItemStack> loot = new ArrayList<>();
-		loot.add(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.VILTRUMITE_PLATING, (3 + rnd.nextInt(3)) * k));
-		loot.add(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, (4 + rnd.nextInt(5)) * k));
-		loot.add(new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, (2 + rnd.nextInt(4)) * k));
-		loot.add(new ItemStack(net.minecraft.world.item.Items.DIAMOND, (1 + rnd.nextInt(2)) * k));
-		if (k == 2 || rnd.nextFloat() < 0.25f) {
-			loot.add(new ItemStack(net.minecraft.world.item.Items.NETHERITE_SCRAP, k));
-		}
-		for (ItemStack s : loot) {
-			net.minecraft.world.entity.item.ItemEntity e = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z, s);
-			e.setDeltaMovement((rnd.nextDouble() - 0.5) * 0.3, 0.35, (rnd.nextDouble() - 0.5) * 0.3);
-			e.setDefaultPickUpDelay();
-			level.addFreshEntity(e);
-		}
-		net.minecraft.world.entity.ExperienceOrb.award(level, at, 120 * k);
-		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y, at.z, 40, 0.6, 0.8, 0.6, 0.4);
 	}
 
 	/** The core is gone: its territory goes, the pressure drops, the outpost collapses. */
@@ -888,6 +864,7 @@ public final class ViltrumInvasion {
 
 	static void onViltrumiteDied(ServerLevel level, ViltrumiteEntity v) {
 		ViltrumState st = ViltrumState.get(level);
+		ViltrumRewards.helped(level, v.outpost(), v.damagers(v instanceof ViltrumiteBossEntity ? ViltrumRewards.SHARE : ViltrumRewards.CREW_SHARE)); // v0.18.11
 		// v0.18.8: every Viltrumite killed inside a territory pushes that outpost's border back
 		if (st.stage == ViltrumState.Stage.ACTIVE || st.stage == ViltrumState.Stage.FINALE) {
 			ViltrumState.Outpost in = ViltrumOutposts.territoryAt(st, v.getX(), v.getZ());
@@ -944,7 +921,7 @@ public final class ViltrumInvasion {
 		}
 		st.bossesBeaten |= bit(k);
 		if (k == ViltrumKind.CONQUEST) { // a big boss for the Doomsday Clock tally
-			for (UUID u : b.fighters()) {
+			for (UUID u : b.earned()) {
 				ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
 				if (p != null) {
 					com.projecthero.mod.event.boss.BigBossKills.record(p, "conquest");
@@ -954,7 +931,7 @@ public final class ViltrumInvasion {
 		st.pressure = Math.max(0, st.pressure - BOSS_PRESSURE);
 		o.collapsing = true;
 		freeCrew(level, o);
-		dropCache(level, o);
+		ViltrumRewards.cache(level, o);
 		st.setDirty();
 		for (ServerPlayer p : level.players()) {
 			p.sendSystemMessage(Component.translatable("chat.projecthero.viltrum.boss_beaten", Component.translatable(k == ViltrumKind.LUCAN
@@ -963,15 +940,12 @@ public final class ViltrumInvasion {
 		sendTerritory(level, st);
 	}
 
-	/** Every fighter who hurt Thragg gets Viltrumite Blood. */
+	/** Everyone who really fought Thragg gets Viltrumite Blood (kept for them if they are dead or logged out, v0.18.11). */
 	static void giveBlood(ServerLevel level, ViltrumiteBossEntity thragg) {
-		for (UUID u : thragg.fighters()) {
+		for (UUID u : thragg.earned()) {
+			ViltrumRewards.give(level.getServer(), u, List.of(new ItemStack(ViltrumiteMod.VILTRUMITE_BLOOD)), null);
 			ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
 			if (p != null) {
-				ItemStack blood = new ItemStack(ViltrumiteMod.VILTRUMITE_BLOOD);
-				if (!p.getInventory().add(blood)) {
-					p.drop(blood, false);
-				}
 				p.sendSystemMessage(Component.translatable("chat.projecthero.thragg.blood").withStyle(ChatFormatting.DARK_RED));
 				com.projecthero.mod.event.boss.BigBossKills.record(p, "thragg"); // Earth or Viltrum; Conquest is credited in bossDown
 			}

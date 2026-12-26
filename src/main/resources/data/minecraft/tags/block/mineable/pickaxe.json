@@ -99,6 +99,14 @@
     "projecthero:torpedo_tube",
     "projecthero:depth_charge_rack",
     "projecthero:tide_altar",
-    "projecthero:viltrumite_pylon"
+    "projecthero:viltrumite_pylon",
+    "projecthero:scout_trophy",
+    "projecthero:anissa_trophy",
+    "projecthero:lucan_trophy",
+    "projecthero:vidor_trophy",
+    "projecthero:kregg_trophy",
+    "projecthero:thula_trophy",
+    "projecthero:conquest_trophy",
+    "projecthero:thragg_trophy"
   ]
 }

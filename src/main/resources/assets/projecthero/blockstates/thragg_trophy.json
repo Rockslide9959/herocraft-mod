@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "projecthero:block/thragg_trophy"
+    },
+    "facing=east": {
+      "model": "projecthero:block/thragg_trophy",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "projecthero:block/thragg_trophy",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "projecthero:block/thragg_trophy",
+      "y": 270
+    }
+  }
+}

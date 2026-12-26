@@ -129,3 +129,7 @@ boss <kind>`.
 
 `src/gametest/java/com/projecthero/mod/viltrumite/ViltrumInvasionGameTests.java` (in the feature package to reach the
 package-private steps). `ViltrumiteThreatGameTests`: switch on out-damage, no switch mid-grab, the hold cap. `ViltrumiteFlightGameTests`: fights on at 10 %, chase > cruise when far (and per kind), Dash Strike closes then cools down. `ViltrumiteThreatGameTests`: switch on out-damage, no switch mid-grab, the hold cap.
+
+## v0.18.11: rewards
+
+Everyone who really fought gets their own share (`ViltrumRewards`), named ones leave trophies and special items, and only the first 12 soldiers of an outpost carry Plating. The Viltrumite Cache no longer spills on the ground. Numbers: `VILTRUMITE_GEAR_REFERENCE.md`.
