@@ -271,6 +271,8 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "perf" -> perf();
 			case "repair" -> repair();
 			case "film" -> films(j[1], j[2]);
+			case "rooms" -> rooms();
+			case "builders" -> builders();
 			default -> log("unknown job " + j[0]);
 		}
 	}
@@ -502,6 +504,71 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
+	/** A slow look into the main room of the special buildings and a few homes: one short film each. */
+	private static void rooms() {
+		time(4500);
+		distance(8);
+		int[] n = {0};
+		for (String type : new String[] {"city_hall", "police_hq", "skyscraper", "grand_hotel", "midrise", "shop", "lab_tower", "university", "house", "villa", "depot_west"}) {
+			Lot l = plan.lots.stream().filter(x -> x.type().equals(type)).findFirst().orElse(null);
+			List<Model.Spot> v = l == null ? List.of() : Models.of(l).spots(Model.Mark.VILLAGER);
+			if (v.isEmpty()) {
+				log("no room in " + type);
+				continue;
+			}
+			Model.Spot s = v.get(0);
+			Vec3 e = abs(l.toU(s.x(), s.z()), l.toV(s.x(), s.z()), l.level() + s.y() + 1.75);
+			String name = String.format("film_rooms_%02d_%s", n[0]++, type);
+			until(30, 900, () -> go(e, e.add(0, 0, 1)), BigCityHarness::drawn);
+			step(2, () -> {
+				Minecraft mc = Minecraft.getInstance();
+				double best = 0, dir = 0;
+				for (int i = 0; i < 24; i++) {
+					double a = i * Math.PI / 12;
+					double d = mc.level.clip(new ClipContext(e, e.add(Math.cos(a) * 20, -1.5, Math.sin(a) * 20), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getLocation().distanceTo(e);
+					if (d > best) {
+						best = d;
+						dir = a;
+					}
+				}
+				List<Vec3[]> p = new ArrayList<>();
+				for (int i = 0; i < 90; i++) {
+					double t = i / 89.0, a = dir + (t - 0.5) * 1.1, go = Math.min(2.5, best * 0.3) * t;
+					Vec3 at = e.add(Math.cos(dir) * go, 0, Math.sin(dir) * go);
+					p.add(new Vec3[] {at, at.add(Math.cos(a) * 20, -2, Math.sin(a) * 20)});
+				}
+				filmDir = new File(OUT, name);
+				frame = 0;
+				filmT0 = System.nanoTime();
+				path = p;
+			});
+		}
+	}
+
+	/** Do the depots really have their builders? Two minutes of daytime at each, then who is a Repair Worker. */
+	private static void builders() {
+		distance(8);
+		for (String type : new String[] {"depot_west", "depot_east", "maintenance_depot"}) {
+			Lot l = plan.lots.stream().filter(x -> x.type().endsWith(type)).findFirst().orElse(null);
+			if (l == null) {
+				log("builders: no " + type);
+				continue;
+			}
+			Vec3 mid = abs(l.u() + l.sizeU() / 2.0, l.v() + l.sizeV() / 2.0, l.level() + 12);
+			time(2000);
+			until(30, 900, () -> go(mid, mid.add(1, -8, 1)), BigCityHarness::drawn);
+			until(20, 6000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(2400)), () -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+			step(5, () -> server(p -> {
+				ServerLevel level = p.serverLevel();
+				var near = level.getEntities(EntityType.VILLAGER, new net.minecraft.world.phys.AABB(BlockPos.containing(mid)).inflate(24), x -> true);
+				Map<String, Integer> jobs = new HashMap<>();
+				near.forEach(x -> jobs.merge(x.getVillagerData().getProfession().name(), 1, Integer::sum));
+				var st = com.projecthero.mod.city.CityRepair.stats(level, BigCities.area(plan));
+				log("builders at " + type + ": people near " + jobs + ", counted " + st.buildersAlive() + "/" + st.buildersWanted());
+			}));
+		}
+	}
+
 	/** Frame rate and server tick in the street, over the City, and the same in the wild. */
 	private static final Map<BlockPos, BlockState> BEFORE = new HashMap<>();
 
@@ -591,7 +658,7 @@ public final class BigCityHarness implements ClientModInitializer {
 				all++;
 				v += e.getType() == EntityType.VILLAGER ? 1 : 0;
 			}
-			log("perf " + name + ": fps " + sum[0] / Math.max(1, sum[1]) + ", server tick ms " + p.server.getAverageTickTimeNanos() / 1e6 + ", villagers " + v + ", entities " + all);
+			log("perf " + name + ": fps " + sum[0] / Math.max(1, sum[1]) + ", server tick ms " + p.server.getAverageTickTimeNanos() / 1e6 + " (slowest twentieth " + java.util.Arrays.stream(p.server.getTickTimesNanos()).sorted().skip(95).findFirst().orElse(0) / 1e6 + "), villagers " + v + ", entities " + all);
 		}));
 	}
 
