@@ -247,7 +247,10 @@
 		"TrialsSetBlockMixin",
 		"TrialsChunkSaveMixin",
 		"TrialsPlayerMixin",
-		"TitanBodyBoxMixin"
+		"TitanBodyBoxMixin",
+		"DampenedAttributeMixin",
+		"DampenedHitMixin",
+		"DampenedLivingMixin"
 	],
 	"client": [],
 	"server": [],

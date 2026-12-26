@@ -23,7 +23,7 @@ public final class GreenLanternDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(GreenLanternDamage::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(GreenLanternDamage::onAllowDamage);
 		// v0.17.1: right after this one, so the Z bubble / Dome soak first and the Death Save sees what would really land
 		GreenLanternAutoProtect.initialize();
 	}

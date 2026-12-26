@@ -313,6 +313,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		VersionCheckClient.initialize(); // v0.14.22: client/server Project Hero version handshake
 		com.projecthero.mod.client.spider.SpiderWebLineRenderer.initialize();
 		com.projecthero.mod.client.spider.SpiderWrapRenderer.initialize(); // v0.16.1: the Web Shot cocoon
+		com.projecthero.mod.client.dampener.DampenerClient.initialize(); // v0.18.11: Power Dampener and Power Cuffs
 		com.projecthero.mod.client.spider.SpiderStruggleClient.initialize(); // v0.16.4: struggle out of a cocoon (alternate A / D)
 		com.projecthero.mod.client.spider.SpiderTetheredClient.initialize(); // v0.18.7: webbed mid-flight by a Spider-Man: 20% slower + tugged
 		com.projecthero.mod.client.spider.FirstPersonWebAnchor.initialize(); // v0.16.1: first-person web lines leave the drawn wrist
@@ -762,7 +763,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			handleChargedPunch(client);
 		}
 
-		boolean holdingFirearm = !inArmour && !inFalcon && !inSymbiote && client.player.getMainHandItem().getItem()
+		boolean holdingFirearm = com.projecthero.mod.client.ironman.IronManSentryClient.lent(client.player) == null // v0.18.11: R is that suit's then
+				&& !inArmour && !inFalcon && !inSymbiote && client.player.getMainHandItem().getItem()
 				instanceof com.projecthero.mod.firearm.item.FirearmItem;
 
 		for (int i = 0; i < 6; i++) {

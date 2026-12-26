@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class WolverineArmourPierceMixin {
 	@ModifyVariable(method = "getDamageAfterAbsorb", at = @At("HEAD"), argsOnly = true, ordinal = 1)
 	private static float projecthero$adamantiumPierces(float armour, LivingEntity entity, float damage, DamageSource source) {
-		if (armour > 0.0f && source.getDirectEntity() instanceof Player p && source.is(DamageTypes.PLAYER_ATTACK) && Wolverine.clawsOut(p)
+		if (armour > 0.0f && source.getDirectEntity() instanceof Player p && source.is(DamageTypes.PLAYER_ATTACK) && Wolverine.clawsOut(p) && !com.projecthero.mod.dampener.PowersOff.off(p)
 				&& Wolverine.adamantium(p)) {
 			return armour * (1.0f - WolverineConfig.ARMOUR_IGNORED);
 		}

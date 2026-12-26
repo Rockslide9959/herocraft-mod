@@ -204,7 +204,7 @@ public final class ThorKit {
 		ThorSequences.initialize();
 		ThorSunder.initialize();
 		// God of Thunder: his melee hits arc on as well (ability hits chain from inside hit())
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (!blocked && taken > 0f && source.getEntity() instanceof ServerPlayer p && source.getDirectEntity() == p
 					&& entity != p) {
 				godChain(p, entity);

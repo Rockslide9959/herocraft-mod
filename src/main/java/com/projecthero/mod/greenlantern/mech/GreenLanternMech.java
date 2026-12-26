@@ -102,7 +102,7 @@ public final class GreenLanternMech {
 
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(TYPE, HardLightMechEntity.createAttributes());
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(GreenLanternMech::onPilotHurt);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(GreenLanternMech::onPilotHurt);
 		GreenLanternMechSounds.initialize(); // v0.17.1 construct combos
 	}
 

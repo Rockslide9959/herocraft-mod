@@ -248,6 +248,10 @@ public final class ModAttachments {
 			builder -> builder.persistent(com.mojang.serialization.Codec.STRING)
 					.syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: in a lent suit, the game time its Repulsor Blast is ready again (their own HUD): {@code ironman.entity.LentRepulsor}. */
+	public static final AttachmentType<Long> LENT_BLAST = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_lent_blast"), builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11: a lent suit coming to this entity in twelve parts (a squad mate, a dog, or the suit's own place): {@code ironman.entity.LentParts}. */
 	public static final AttachmentType<com.projecthero.mod.ironman.suit.MicroRepeaterCall.State> LENT_PARTS = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_lent_parts"),
@@ -1438,11 +1442,12 @@ public final class ModAttachments {
 	 * v0.16.7 (user) Hulkbuster: the armour a player had on when the Hulkbuster went on OVER it ("the inner suit", Age of
 	 * Ultron) -- the four worn stacks saved whole (components, integrity and energy stamped), see
 	 * {@code ironman.HulkbusterInnerSuit}. Persistent and kept through death (the death handler drops it unless
-	 * keepInventory is on, exactly like the worn armour); an empty tag = nothing stashed. Server only, not synced.
+	 * keepInventory is on, exactly like the worn armour); an empty tag = nothing stashed. Synced (v0.18.11): the Hulkbuster V2's suit-up shows the pilot in it.
 	 */
 	public static final AttachmentType<net.minecraft.nbt.CompoundTag> HULKBUSTER_INNER_SUIT = AttachmentRegistry.create(
 			ProjectHeroMod.id("hulkbuster_inner_suit"),
-			builder -> builder.persistent(net.minecraft.nbt.CompoundTag.CODEC).copyOnDeath());
+			builder -> builder.persistent(net.minecraft.nbt.CompoundTag.CODEC).copyOnDeath()
+					.syncWith(net.minecraft.network.codec.ByteBufCodecs.COMPOUND_TAG, AttachmentSyncPredicate.all()));
 
 	/**
 	 * v0.17.2 Stands: a player's Stand (Star Platinum first). Persistent, kept through death, and synced ONLY to the

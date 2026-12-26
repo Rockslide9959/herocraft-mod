@@ -20,10 +20,10 @@ public final class ViperionMod {
 	public static void initialize() {
 		MiraculousKits.register(Kwami.SASS, new ViperionKit());
 		// v0.16.7 (user): a killing blow while a checkpoint is live rewinds instead (one rewind is used)
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !SecondChance.cheatDeath(p, source));
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !SecondChance.cheatDeath(p, source));
 		// v0.16.7 (user): the whole world -- anything about to die anywhere is remembered, and a rewind's leftovers in
 		// unloaded chunks are put back when they load
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> {
 			SecondChance.onLethal(entity);
 			return true;
 		});

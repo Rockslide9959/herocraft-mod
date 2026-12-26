@@ -412,7 +412,7 @@ public final class UpgradeKit extends AlienKit {
 		UpgradeTakeover.register();
 		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(UpgradeTakeoverPayload.TYPE, UpgradeTakeoverPayload.CODEC);
 		UpgradeOverclockHooks.register();
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer host && entity instanceof LivingEntity le) {
 				kit.allyAttack(host, le);
 			}

@@ -375,7 +375,7 @@ public final class GreyMatterKit extends AlienKit {
 		GreyMatterMechEntity.register();
 		GreyMatterSentryEntity.register();
 		// Analyze's mark: a marked creature takes more from every source (re-issued behind a guard, the OmnitrixDamage pattern)
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (REENTRANT.get() || amount <= 0f || MARKS.isEmpty() || entity.level().isClientSide()) {
 				return true;
 			}
@@ -408,7 +408,7 @@ public final class GreyMatterKit extends AlienKit {
 			return false;
 		});
 		// v0.17.2 Backseat Genius: riding a carrier's shoulder, he reads whatever they hit -- marked for 5 s, no cooldown
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0f && source.getEntity() instanceof ServerPlayer carrier && carrier != entity && !carrier.getPassengers().isEmpty()) {
 				backseat(carrier, entity);
 			}

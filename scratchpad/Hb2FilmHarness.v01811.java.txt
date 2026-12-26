@@ -1133,6 +1133,134 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return u + 270;
 	}
 
+	/** "over/<suit>[/open|cloak][/creative][/h][/film]:view": the V2 called over a worn suit (its Uplink, or H for a parked one) and put away again. */
+	private static int over(Minecraft mc, int t, String scene, String v) {
+		List<String> a = List.of(scene.split("/"));
+		String old = a.get(1);
+		boolean h = a.contains("h"), film = a.contains("film");
+		String name = scene.replace('/', '_') + "_" + v;
+		at(t, () -> {
+			suit = "hulkbuster_2";
+			round(mc, v, film ? 9 : 14);
+			mc.player.getInventory().selected = 0;
+			server(mc, p -> {
+				p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> true).forEach(e -> e.discard());
+				p.removeAttached(com.projecthero.mod.attachment.ModAttachments.HULKBUSTER_INNER_SUIT);
+				home(p);
+				for (EquipmentSlot q : SLOTS) {
+					p.setItemSlot(q, ItemStack.EMPTY);
+				}
+				p.getInventory().clearContent();
+				p.setGameMode(a.contains("creative") ? GameType.CREATIVE : GameType.SURVIVAL);
+				if (h) {
+					wear(p);
+				} else {
+					com.projecthero.mod.ironman.crate.HulkbusterCrate.mintUplink(p, fresh(suit), 2000f, p.serverLevel(), base);
+				}
+			});
+		});
+		if (h) {
+			at(t + 12, () -> server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
+		}
+		int w = t + (h ? 90 : 12);
+		at(w, () -> server(mc, p -> {
+			home(p);
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(old, TYPES[i])));
+			}
+			TonyStark.setActiveSuit(p, old);
+			IronManEnergy.setIntegrity(p, old, IronManEnergy.maxIntegrity(old) * 0.7f);
+			if (a.contains("creative")) {
+				for (int i = 1; i < 36; i++) {
+					p.getInventory().setItem(i, new ItemStack(net.minecraft.world.item.Items.STONE));
+				}
+			}
+		}));
+		at(w + 15, () -> server(mc, p -> {
+			if (a.contains("open")) {
+				com.projecthero.mod.ironman.IronManFaceplate.toggle(p);
+			}
+			if (a.contains("cloak")) {
+				System.out.println("[HARNESS] cloak " + com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(p, com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK));
+			}
+		}));
+		int c = w + 60;
+		at(c - 8, () -> {
+			shot(mc, name + "_0before");
+			over(mc, name + " before");
+			if (film) {
+				record(name, 100000);
+			}
+		});
+		if (h) {
+			at(c, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(s ->
+					System.out.println("[HARNESS] step in " + s.use(p, false)))));
+		} else if (a.contains("hand")) {
+			at(c, () -> server(mc, p -> {
+				for (int i = 0; i < 4; i++) {
+					p.getInventory().add(p.getItemBySlot(SLOTS[i]).copy());
+					p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+				}
+			}));
+		} else if (a.contains("old")) { // as it went before the fix: the old suit moved out of the way, piece by piece
+			at(c, () -> server(mc, p -> {
+				ItemStack key = p.getInventory().getItem(0);
+				var orbit = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server);
+				for (ItemStack piece : orbit.takeDown(orbit.slotOfKey(key))) {
+					com.projecthero.mod.ironman.suit.IronManSuitUpManager.wearClosed(p, piece);
+				}
+				IronManEnergy.setIntegrity(p, suit, 2000f);
+				com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startUp(p);
+			}));
+		} else {
+			at(c, () -> use(mc));
+		}
+		if (a.contains("bug")) { // the helmet left open, as it was before the fix
+			at(c + 5, () -> server(mc, p -> p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, true)));
+		}
+		at(c + 6, () -> over(mc, name + " called"));
+		for (int i : new int[] { 60, 120, 180 }) {
+			at(c + i, () -> shot(mc, name + "_1at" + i));
+		}
+		int e = c + 290;
+		at(e, () -> {
+			shot(mc, name + "_2on");
+			over(mc, name + " on");
+		});
+		at(e + 10, () -> {
+			if (!h) {
+				use(mc);
+			} else {
+				server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p));
+			}
+		});
+		at(e + 260, () -> {
+			rec = null;
+			shot(mc, name + "_3off");
+			over(mc, name + " off");
+		});
+		return e + 270;
+	}
+
+	private static void over(Minecraft mc, String what) {
+		server(mc, p -> {
+			StringBuilder b = new StringBuilder();
+			for (int i = 0; i < 41; i++) {
+				ItemStack s = p.getInventory().getItem(i);
+				if (s.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem q) {
+					b.append(i >= 36 ? " WORN" : " pack").append(i).append('=').append(q.suitId()).append('/').append(q.getType()).append(':').append(IronManEnergy.stackIntegrity(s, q.suitId()));
+				}
+			}
+			for (int i = 0; i < 4; i++) {
+				b.append(" under=").append(com.projecthero.mod.ironman.HulkbusterInnerSuit.stashed(p, i));
+			}
+			System.out.println("[HARNESS] over " + what + ":" + b + " dropped="
+					+ p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(60)).size() + " scale=" + p.getScale()
+					+ " open=" + com.projecthero.mod.ironman.IronManFaceplate.isOpen(p) + " cloaked=" + com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(p)
+					+ " fx=" + com.projecthero.mod.ironman.suit.IronManSuitFx.of(p));
+		});
+	}
+
 	private static void quit(Minecraft mc, int t) {
 		at(t, () -> mc.execute(() -> {
 			world = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
@@ -1148,7 +1276,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

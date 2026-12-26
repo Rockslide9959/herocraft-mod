@@ -31,22 +31,22 @@ public final class HulkDamage {
 	private static final ThreadLocal<Boolean> REENTRANT = ThreadLocal.withInitial(() -> false);
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(HulkDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(HulkDamage::allowDamage);
 		// v0.16.4 (user): Banner's death brings the Hulk out (every time); v0.17.7: the Hulk's death downs him -- a fall, the
 		// slow change back, and Banner gets up spent (Hulk#tryDeathSave)
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && Hulk.tryDeathSave(p, source)));
 		// v0.18.7: a squad knockdown changes a Hulk back to Banner and ends any rampage or takeover
 		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(Hulk::knockedDown);
 		// v0.13.14: a squad-mate right-clicks the Hulk to climb onto his back (one rider at a time)
-		net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer rider && entity instanceof ServerPlayer hulk
 					&& HulkRiding.tryMount(rider, hulk)) {
 				return InteractionResult.SUCCESS;
 			}
 			return InteractionResult.PASS;
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (taken <= 0.0f) {
 				return;
 			}
@@ -59,7 +59,7 @@ public final class HulkDamage {
 			}
 		});
 
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			// v0.16.4 (user, "he struggles to hit things"): Fabric fires this from ServerPlayer.attack itself, so it used to cancel
 			// the rampage AI's own punches too -- only the player's clicks are refused now, the AI's (driven) punches land
 			boolean aiPunch = player instanceof ServerPlayer sp && HulkAbilities.drivenNow(sp);
@@ -72,7 +72,7 @@ public final class HulkDamage {
 			}
 			return InteractionResult.PASS;
 		});
-		UseItemCallback.EVENT.register((player, world, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, world, hand) -> {
 			ItemStack stack = player.getItemInHand(hand);
 			if (Hulk.dying(player)) {
 				return InteractionResultHolder.fail(stack); // v0.17.7: downed -- no bows, potions or pearls from the ground

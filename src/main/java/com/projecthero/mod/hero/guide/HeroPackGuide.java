@@ -914,6 +914,11 @@ public final class HeroPackGuide {
 		return chapters().get(shangChiChapterIndex());
 	}
 
+	/** v0.18.11 Power Dampeners and Power Cuffs: right after Shang-Chi, last so no index moves. */
+	public static int dampenerChapterIndex() {
+		return shangChiChapterIndex() + 1;
+	}
+
 	public static Chapter antManChapter() {
 		return chapters().get(antManChapterIndex());
 	}
@@ -3461,6 +3466,15 @@ public final class HeroPackGuide {
 		out.add(DoomArmourGuide.chapter());
 		// v0.18.11: Shang-Chi (shangChiChapterIndex), after Doom's Armour so no index moves; filed under Marvel
 		out.add(ShangChiGuide.chapter());
+		// v0.18.11: Power Dampeners and Power Cuffs (dampenerChapterIndex), after Shang-Chi so no index moves; filed under Gear
+		out.add(chapter("projecthero.guide.dampener", lines -> {
+			para(lines, "projecthero.guide.dampener.body");
+			for (String section : new String[] { "machine", "fuel", "inside", "suits", "villains", "breaking", "cuffs", "cuffed", "off", "criminals", "cells", "settings" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.dampener." + section);
+				para(lines, "projecthero.guide.dampener." + section + ".body");
+			}
+		}));
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3606,6 +3620,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == dampenerChapterIndex()) {
+			return "projecthero:power_dampener"; // v0.18.11
 		}
 		if (chapterIndex == shangChiChapterIndex()) {
 			return "projecthero:ten_rings"; // v0.18.11
@@ -3899,6 +3916,7 @@ public final class HeroPackGuide {
 		List<IndexEntry> gear = map.get(Category.GEAR);
 		link(gear, "projecthero.guide.devices", CH_DEVICES);
 		link(gear, "projecthero.guide.stark_sorter", CH_STARK_SORTER);
+		link(gear, "projecthero.guide.dampener", dampenerChapterIndex()); // v0.18.11
 
 		List<IndexEntry> world = map.get(Category.WORLD);
 		link(world, "projecthero.guide.structures", CH_STRUCTURES);

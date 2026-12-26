@@ -25,8 +25,8 @@ public final class StarfireDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(StarfireDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register(StarfireDamage::afterDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(StarfireDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register(StarfireDamage::afterDamage);
 	}
 
 	/** Damage that never touches her: falls, drowning, freezing, suffocating in orbit. Public for the tests. */

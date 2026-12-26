@@ -37,13 +37,13 @@ public final class ExplosionMod {
 				}
 			});
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && Explosion.is(p) && ExplosionMoves.cancelsDamage(p, source)) {
 				return false;
 			}
 			return true;
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseAmount, dealtAmount, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseAmount, dealtAmount, blocked) -> {
 			if (dealtAmount <= 0f) {
 				return;
 			}
@@ -55,7 +55,7 @@ public final class ExplosionMod {
 			}
 		});
 		// v0.17.1 survival: blast mining -- Sneak + punch a block with an empty hand
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, direction) -> {
 			if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp) || !sp.isShiftKeyDown()
 					|| !sp.getMainHandItem().isEmpty() || !Explosion.is(sp) || com.projecthero.mod.quirk.Quirks.overloaded(sp)) {
 				return InteractionResult.PASS;

@@ -33,7 +33,7 @@ public final class OverhaulMod {
 		QuirkKits.register(Quirk.OVERHAUL, new OverhaulKit());
 		OverhaulMeter.register(); // v0.17.1: Matter bands + pacing
 		// gloves off (a move tugged them off), a bare-handed punch disassembles a little too
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (!level.isClientSide() && player instanceof ServerPlayer sp
 					&& entity instanceof net.minecraft.world.entity.LivingEntity le && Quirks.activeAs(sp, Quirk.OVERHAUL)) {
 				OverhaulMoves.bareTouch(sp, le);
@@ -41,7 +41,7 @@ public final class OverhaulMod {
 			return InteractionResult.PASS;
 		});
 		// v0.17.1 survival: Sneak + a bare-hand punch on stone or earth takes a 3x3 of it apart into its drops
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, direction) -> {
 			if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp) || !sp.isShiftKeyDown()
 					|| !sp.getMainHandItem().isEmpty() || sp.isSpectator() || !Quirks.activeAs(sp, Quirk.OVERHAUL) || Quirks.overloaded(sp)) {
 				return InteractionResult.PASS;

@@ -37,13 +37,13 @@ public final class HawkMothMod {
 		PayloadTypeRegistry.playS2C().register(HawkMothLinkPayload.TYPE, HawkMothLinkPayload.CODEC);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> HawkMothCommand.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(HawkMothAkumas::serverTick);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && Miraculous.transformedAs(p, Kwami.NOOROO) && HawkMothKit.blocks(p, source)) {
 				return false;
 			}
 			return HawkMothAkumas.allowDamage(entity, source, amount);
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			// the window closes the moment his body is hurt
 			if (entity instanceof ServerPlayer p && taken > 0f && HawkMothKit.windowOpen(p)) {
 				HawkMothKit.closeWindow(p);

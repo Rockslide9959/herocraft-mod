@@ -48,7 +48,7 @@ public final class KryptonianMod {
 		});
 
 		// v0.14.16: attacking the creature you are carrying (Shift+V) throws it instead of hitting it
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp && KryptonianAbilities.isCarriedBy(sp, entity)) {
 				KryptonianAbilities.throwHeld(sp);
 				return InteractionResult.SUCCESS;
