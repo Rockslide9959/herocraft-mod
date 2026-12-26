@@ -43,6 +43,7 @@
 		"SquadKnockdownInputMixin",
 		"IronManStepInputMixin",
 		"IronManCatchTumbleMixin",
+		"IronManFlyOnMixin",
 		"SquadKnockdownGlowMixin",
 		"SquadReviveInputMixin",
 		"SquadKnockdownGlowColorMixin",
