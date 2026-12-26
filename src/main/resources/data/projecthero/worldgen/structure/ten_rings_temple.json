@@ -1,0 +1,12 @@
+{
+  "type": "projecthero:ten_rings_temple",
+  "biomes": "#projecthero:ten_rings_temple_biomes",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": []
+    }
+  },
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

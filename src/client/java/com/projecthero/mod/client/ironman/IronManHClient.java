@@ -11,9 +11,8 @@ import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManHKey;
 import com.projecthero.mod.ironman.ability.era1.EraOneAttache;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
+import com.projecthero.mod.ironman.entity.SentrySend;
 import com.projecthero.mod.ironman.item.IronManItems;
-import com.projecthero.mod.ironman.suit.IronManSuit;
-import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.network.IronManActionPayload;
 import com.projecthero.mod.network.SpiderActionPayload;
 import com.projecthero.mod.power.ThorPowers;
@@ -29,7 +28,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -235,11 +233,11 @@ public final class IronManHClient {
 			return; // already out of it, or folding
 		}
 		var to = sendingTo(mc.player);
-		if (to != null || mode == Mode.SEND) {
+		if (to != null || mode == Mode.SEND || sneak && IronManHKey.sendsOnSneak(suitId)) {
 			float done = (held + delta.getGameTimeDeltaPartialTick(false)) / IronManHKey.SEND_TICKS;
 			if (done <= 1.25f && held >= IronManHKey.SEND_TAP - 2) {
 				IronManFoldHoldBar.draw(g, mc.font, new ItemStack(Items.ARMOR_STAND), Math.min(1f, done),
-						to == null ? Component.translatable("hud.projecthero.ironman.h.send_nobody") : Component.translatable("hud.projecthero.ironman.h.send", to.name()));
+						to == null ? Component.translatable("hud.projecthero.ironman.h." + (mode == Mode.SEND ? "send_nobody" : SentrySend.kind(suitId) ? "send_aim" : "send_never")) : Component.translatable("hud.projecthero.ironman.h.send", to.name()));
 			}
 			return;
 		}
@@ -254,11 +252,6 @@ public final class IronManHClient {
 		if (mode == Mode.CALL) {
 			return new ItemStack(Items.ARMOR_STAND);
 		}
-		if (sneak && IronManHKey.storesOnSneak(suitId)) {
-			IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-			var chest = suit == null ? null : suit.armor(ArmorItem.Type.CHESTPLATE);
-			return new ItemStack(chest == null ? Items.CHEST : chest);
-		}
 		if (HulkbusterParts.SUIT_ID.equals(suitId)) {
 			return new ItemStack(IronManItems.HULKBUSTER_UPLINK);
 		}
@@ -271,9 +264,6 @@ public final class IronManHClient {
 	private static Component label() {
 		if (mode == Mode.CALL) {
 			return Component.translatable("hud.projecthero.ironman.h.list");
-		}
-		if (sneak && IronManHKey.storesOnSneak(suitId)) {
-			return Component.translatable("hud.projecthero.ironman.h.take_off");
 		}
 		if (HulkbusterParts.SUIT_ID.equals(suitId)) {
 			return Component.translatable("hud.projecthero.ironman.hb_climb_hold");
@@ -292,8 +282,8 @@ public final class IronManHClient {
 		return Component.translatable(IronManHKey.moveKey(suit));
 	}
 
-	/** Its Shift half: taking the suit off, where that exists. */
+	/** Its Shift half: sending it to somebody, where that exists. */
 	public static Component moveLineShift(String suit) {
-		return IronManHKey.storesOnSneak(suit) ? Component.translatable("hud.projecthero.ironman.h.move.take_off") : null;
+		return SentrySend.kind(suit) ? Component.translatable("hud.projecthero.ironman.h.move.send") : null;
 	}
 }

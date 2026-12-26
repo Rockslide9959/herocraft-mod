@@ -208,6 +208,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.rogue.RogueClient.initialize(); // v0.18.2: Rogue -- HUD, poses
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
 		com.projecthero.mod.client.asta.AstaClient.initialize(); // v0.18.7: Asta -- HUD, H wheel, tower mobs, the Devil, Devil Union, horns/wings/grimoire
+		com.projecthero.mod.client.shangchi.ShangClient.initialize(); // v0.18.11: Shang-Chi -- the rings, the jacket, HUD, Ring Wheel, movement
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air
 		com.projecthero.mod.client.luffy.LuffyClient.initialize(); // v0.18.7: Luffy -- HUD, the Gear wheel, the rubber limbs, the Gear tint
 		net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.crime.WatchPosts.WATCH_POST,
@@ -662,6 +663,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		handleGreenLanternConstructWheelHold(client);
 		com.projecthero.mod.client.symbiote.SymbioteKitClient.tickWheelHold(client); // v0.17.5 moveset v3: hold V = the Form wheel
 		com.projecthero.mod.client.maxsteel.MaxSteelKitClient.tickWheelHold(client); // v0.17.7 Max Steel revamp: hold V = the Turbo Mode wheel
+		com.projecthero.mod.client.shangchi.ShangWheelClient.tickWheelHold(client); // v0.18.11 Shang-Chi: hold V = the Ring Wheel
 		com.projecthero.mod.client.cyborg.CyborgKitClient.tickWheelHold(client); // v0.17.7 Cyborg revamp: Shift + hold V = the Tool Wheel
 		handleTitanSprint(client);
 
@@ -706,6 +708,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 					// v0.17.5 moveset v3: the same for V opening the Symbiote Form wheel (the server lets the press lapse)
 					if (i == 4 && (com.projecthero.mod.client.symbiote.SymbioteKitClient.wheelOpenedThisHold()
 							|| com.projecthero.mod.client.maxsteel.MaxSteelKitClient.wheelOpenedThisHold()
+							|| com.projecthero.mod.client.shangchi.ShangWheelClient.wheelOpenedThisHold()
 							|| com.projecthero.mod.client.cyborg.CyborgKitClient.wheelOpenedThisHold())) {
 						continue;
 					}
@@ -777,6 +780,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			// v0.17.5 moveset v3: the V that opened the Symbiote Form wheel, still held after it closed -- ignored until let go
 			if (i == 4 && (com.projecthero.mod.client.symbiote.SymbioteKitClient.swallowV()
 					|| com.projecthero.mod.client.maxsteel.MaxSteelKitClient.swallowV()
+					|| com.projecthero.mod.client.shangchi.ShangWheelClient.swallowV()
 					|| com.projecthero.mod.client.cyborg.CyborgKitClient.swallowV())) {
 				while (key.consumeClick()) {
 					// swallowed
