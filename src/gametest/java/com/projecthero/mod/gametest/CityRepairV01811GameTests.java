@@ -186,7 +186,18 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 				"80 ground and 16 road blocks are missing");
 		builder(helper, new BlockPos(0, TOP + 1, 0));
 		builder(helper, new BlockPos(7, TOP + 1, 7));
+		int[] last = new int[2];
+		helper.onEachTick(() -> {
+			if (CityRepair.jobs(site.level, site.city.id()).isEmpty()) {
+				return;
+			}
+			for (CityRepair.Team t : CityRepair.stats(site.level, site.city).teams()) {
+				last[0] = Math.max(last[0], t.percent());
+				last[1] |= 1 << t.step().ordinal();
+			}
+		});
 		untilWhole(site, s -> {
+			helper.assertTrue(last[0] >= 80 && last[1] == 7, "the team went through hole, ground and street and its percentage rose (" + last[0] + "%, steps " + last[1] + ")");
 			helper.assertTrue(s.rec().repairsFinished == 1 && s.rec().blocksRebuilt == 96, "one repair of 96 blocks is on the books ("
 					+ s.rec().repairsFinished + ", " + s.rec().blocksRebuilt + ")");
 			helper.assertTrue(CityRepair.suppressDrop(s.level, helper.absolutePos(new BlockPos(3, 2, 3))), "refilled ground drops nothing for a day");
@@ -353,7 +364,7 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 				helper.assertTrue(CityRepair.stuckForTest(site.level, first), "a teammate comes");
 				helper.assertTrue(job.target() == null, "it lets go of its spot");
 				at[0] = (int) helper.getTick();
-				first.moveTo(Vec3.atBottomCenterOf(spot)); // (as if it had fallen in)
+				CityRepair.moveForTest(first, Vec3.atBottomCenterOf(spot)); // (as if it had fallen in)
 			}
 			if (at[0] >= 0 && helper.getTick() == at[0] + 70) {
 				helper.assertTrue(first.blockPosition().getY() == helper.absolutePos(new BlockPos(0, TOP + 1, 0)).getY(), "it stands on the street again");

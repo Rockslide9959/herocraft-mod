@@ -179,8 +179,34 @@ public final class CityRepair {
 		}
 	}
 
+	/** The steps of a repair, in order (the City Table shows them per team). */
+	public enum Step {
+		HOLE, GROUND, STREET, WALLS
+	}
+
+	/** The builders at work in one area: where, which step they are on, and how much of the area's repair is done (0-99). */
+	public record Team(BlockPos pos, Step step, int percent, int builders, int blocksLeft) {
+	}
+
+	private static Team team(CitySavedData.DamageArea area, int builders) {
+		int first = area.layers.firstIntKey();
+		CityLayout.Kind kind = CitySavedData.DamageArea.layerKind(first);
+		Step step = kind == CityLayout.Kind.ROAD ? Step.STREET : kind == CityLayout.Kind.BUILDING ? Step.WALLS : Step.HOLE;
+		if (step == Step.HOLE) { // the last three layers of earth are "the ground"
+			int top = first;
+			for (int layer : area.layers.keySet()) {
+				if (CitySavedData.DamageArea.layerKind(layer) == CityLayout.Kind.GROUND) {
+					top = layer;
+				}
+			}
+			step = CitySavedData.DamageArea.layerY(first) > CitySavedData.DamageArea.layerY(top) - 3 ? Step.GROUND : Step.HOLE;
+		}
+		int percent = area.total <= 0 ? 0 : Math.clamp((area.total - area.size()) * 100L / area.total, 0, 99);
+		return new Team(focus(area), step, percent, builders, area.size());
+	}
+
 	/** What a City's builders are doing (the Repair Bench, {@code /projecthero city status}, the Mayor's City Table). */
-	public record Stats(int buildersAlive, int buildersWanted, List<AtWork> atWork, int groundLeft, int roadLeft, int buildingLeft, int areasLeft,
+	public record Stats(int buildersAlive, int buildersWanted, List<AtWork> atWork, List<Team> teams, int groundLeft, int roadLeft, int buildingLeft, int areasLeft,
 			int repairsFinished, long blocksRebuilt) {
 		public int blocksLeft() {
 			return groundLeft + roadLeft + buildingLeft;
@@ -195,15 +221,21 @@ public final class CityRepair {
 	public static Stats stats(ServerLevel level, CityArea city) {
 		CitySavedData.CityRecord rec = CitySavedData.get(level).city(city.id());
 		List<AtWork> work = new ArrayList<>();
+		Map<Long, Integer> crews = new java.util.LinkedHashMap<>();
 		for (Job j : jobs(level, city.id())) {
 			if (j.worker != null) {
 				var e = level.getEntity(j.worker);
 				CitySavedData.DamageArea area = rec.areas.get(j.chunk);
 				CityLayout.Kind kind = area == null || area.layers.isEmpty() ? null : CitySavedData.DamageArea.layerKind(area.layers.firstIntKey());
+				if (kind != null) {
+					crews.merge(j.chunk, 1, Integer::sum);
+				}
 				work.add(new AtWork(j.worker, e != null ? e.blockPosition() : j.stand, kind, j.placed));
 			}
 		}
-		return new Stats(rec.builders.size(), buildersFor(city), work, rec.pending(CityLayout.Kind.GROUND), rec.pending(CityLayout.Kind.ROAD),
+		List<Team> teams = new ArrayList<>();
+		crews.forEach((chunk, n) -> teams.add(team(rec.areas.get(chunk.longValue()), n)));
+		return new Stats(rec.builders.size(), buildersFor(city), work, teams, rec.pending(CityLayout.Kind.GROUND), rec.pending(CityLayout.Kind.ROAD),
 				rec.pending(CityLayout.Kind.BUILDING), rec.areas.size(), rec.repairsFinished, rec.blocksRebuilt);
 	}
 
@@ -653,14 +685,15 @@ public final class CityRepair {
 			case BUILD -> {
 				hold(v, job);
 				CityLayout.Kind kind = area.kindAt(job.target.asLong());
-				if (!inReach(v, job.target, job.reach) || job.reach > REACH && job.fromHere >= 40 && kind != CityLayout.Kind.BUILDING
+				if (!inReach(v, job.target, job.reach) || job.reach > REACH && job.fromHere >= 120 && kind != CityLayout.Kind.BUILDING
 						|| insideDamage(v.blockPosition(), rec) && job.scaffold.isEmpty()) {
 					toNextStretch(job, v);
 					return true;
 				}
 				holdTool(v, kind);
 				lookAt(v, job.target);
-				int n = kind == CityLayout.Kind.GROUND ? Math.max(1, cfg.groundBlocksPerSwing) : 1;
+				// a crater of thousands of blocks goes faster: up to three times as much in a swing
+				int n = kind == CityLayout.Kind.GROUND ? Math.max(1, cfg.groundBlocksPerSwing) * (1 + Math.min(2, rec.pending(CityLayout.Kind.GROUND) / 1500)) : 1;
 				boolean did = false;
 				for (int i = 0; i < n && job.target != null && inReach(v, job.target, job.reach); i++) {
 					did |= build(level, city, data, rec, area, job, v, now);
@@ -707,7 +740,18 @@ public final class CityRepair {
 		return job.relieved;
 	}
 
-	/** Gives {@code job}'s spot to the nearest teammate: one at work in the same area, or one with nothing to do. */
+	/** Tests: moves a builder that is held at its spot. */
+	public static void moveForTest(Villager v, Vec3 to) {
+		if (v.level() instanceof ServerLevel level) {
+			v.teleportTo(to.x, to.y, to.z);
+			Job job = jobOf(level, v.getUUID());
+			if (job != null) {
+				job.hold = to;
+			}
+		}
+	}
+
+	/** Gives {@code job}'s spot to the nearest teammate: one at work in the same area or with nothing to do, else one from close by. */
 	private static boolean handOver(ServerLevel level, Job job, Villager v) {
 		BlockPos spot = job.target;
 		if (spot == null || spot.equals(job.tookOver)) {
@@ -721,8 +765,12 @@ public final class CityRepair {
 		for (Villager mate : city == null ? List.<Villager>of() : workers(level, city)) {
 			Job j = jobOf(level, mate.getUUID());
 			boolean can = mate != v && JOINING.stream().noneMatch(x -> mate.getUUID().equals(x.worker)) && (j == null ? RESTING.getOrDefault(mate.getUUID(), 0L) <= level.getGameTime() && !mate.isPassenger()
-					: j.chunk == job.chunk && j.scaffold.isEmpty() && (j.phase == Phase.WALK || j.phase == Phase.BUILD));
+					: j.scaffold.isEmpty() && !j.relieved && (j.phase == Phase.WALK || j.phase == Phase.BUILD));
 			double d = mate.distanceToSqr(Vec3.atCenterOf(spot));
+			if (can && j != null && j.chunk != job.chunk) {
+				can = d < 32 * 32;
+				d += 32 * 32; // it leaves its own area for this one
+			}
 			if (can && d < bestDist && d < 64 * 64) {
 				best = mate;
 				bestJob = j;
@@ -738,6 +786,7 @@ public final class CityRepair {
 			start(level, null, bestJob, best);
 		}
 		unfreeze(best);
+		bestJob.chunk = job.chunk;
 		job.target = null;
 		bestJob.target = bestJob.tookOver = spot;
 		bestJob.stand = null;
