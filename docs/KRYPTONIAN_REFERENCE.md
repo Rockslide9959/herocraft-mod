@@ -91,7 +91,7 @@ The user: "revamp superman a bit to make him have more moves basically and also 
 | R in Heat Vision | Heat Sweep | the beams swing 100 deg in 10 ticks, 14 blocks, 14 dmg + 5 s fire, each target once; the beam's own damage pauses meanwhile | 6 | 6 s |
 | Shift+V, nobody to grab | Heavy Throw | `KryptonianChunkEntity` (the Hulk's chunk look), held up to 60 s, thrown at 2.6 b/t: 26 in 4 blocks, knockback 1.6 | 8 | 8 s after it leaves his hands |
 | Shift+X (hold 8 ticks + 3 s) | Moonshot | Overworld to Moon, Moon back to where he left; arrives flying 60 blocks above the ground | 30 (home: free) | 60 s (home: none) |
-| passive | Sun power | above 75 Solar Energy: x1.15 on every move (before the boss cap) and on bare fists, faint gold glow (`KryptonianSunLayer`) | | |
+| passive | Sun power | above 75 Solar Energy: x1.15 on every move (before the boss cap) and on bare fists; nothing shows on his body (the gold glow was removed, user 2026-12-26) | | |
 | passive | High sun | flying at Y 200+ in the Overworld by day with open sky: 15 Solar Energy a second (rain ignored) | | |
 
 - **Tap or hold:** R, V, Z and Shift+X are decided when the key comes up (tap) or once it has been down long enough (hold), never both. While

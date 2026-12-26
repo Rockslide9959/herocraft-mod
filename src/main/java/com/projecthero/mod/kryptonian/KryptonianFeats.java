@@ -50,7 +50,7 @@ import net.minecraft.world.phys.Vec3;
  *       {@link FrostStacks} ice). A punch shatters the ice, once per freeze.</li>
  *   <li><b>R while Heat Vision burns</b>: the beams sweep from one side to the other.</li>
  *   <li><b>Shift+V with nobody to grab</b>: rips up a chunk of ground to throw.</li>
- *   <li><b>Sun power</b>: above {@link KryptonianConfig#SUN_POWER_SOLAR} he glows and hits a little harder; high up in daylight he
+ *   <li><b>Sun power</b>: above {@link KryptonianConfig#SUN_POWER_SOLAR} he hits a little harder; high up in daylight he
  *       fills up quickly ({@link Kryptonian#highSun}).</li>
  *   <li><b>Shift+X held</b>: Moonshot, from the Overworld to the Moon and from the Moon back to where he left.</li>
  * </ul>

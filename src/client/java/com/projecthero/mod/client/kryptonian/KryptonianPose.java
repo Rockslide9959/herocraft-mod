@@ -341,7 +341,7 @@ public final class KryptonianPose {
 	private static final FistsForwardFlight FLIGHT = new FistsForwardFlight(Kryptonian::isFlying);
 	/** Per player {prev, now}, 0..1: how far into a held move he is. Client-only, keyed by UUID (no worlds or entities held). */
 	private static final Map<UUID, float[]> BREATH = new HashMap<>(), HEAT = new HashMap<>(), CARRY = new HashMap<>(), CHARGE = new HashMap<>(),
-			LUNGE = new HashMap<>(), MOON = new HashMap<>(), SUN = new HashMap<>(), LUNGE_PITCH = new HashMap<>();
+			LUNGE = new HashMap<>(), MOON = new HashMap<>(), LUNGE_PITCH = new HashMap<>();
 	/** Whose charge blend is a punch (the blend outlives the key by a moment). */
 	private static final java.util.Set<UUID> WOUND = new java.util.HashSet<>();
 	private static final Map<UUID, Vec3> CARRIED_AT = new HashMap<>();
@@ -389,7 +389,6 @@ public final class KryptonianPose {
 			KryptonianState s = p.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
 			return s != null && s.hasPower && s.chargeKind == KryptonianState.CHARGE_MOON;
 		});
-		tickHeld(SUN, level, Kryptonian::sunPowered);
 		tickLunge(level);
 		tickCarried(level);
 	}
@@ -447,11 +446,6 @@ public final class KryptonianPose {
 	/** 0..1, eased: how far his hands are round something he carries / his fist is drawn back (first person). */
 	public static float carryHands(Player p, float partial) {
 		return held(CARRY, p, partial);
-	}
-
-	/** 0..1, eased: the sunlight in his skin (above 75% Solar Energy). */
-	public static float sunGlow(Player p, float partial) {
-		return held(SUN, p, partial);
 	}
 
 	/** 0..1, eased: how far he is coiled for a Moonshot (first person). */

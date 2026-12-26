@@ -39,7 +39,7 @@ public final class KryptonianConfig {
 	// ---------------------------------------------------------------- solar energy
 	public static final float SOLAR_MAX = 100.0f;
 
-	// ---- v0.18.11: sun power -- above this much Solar Energy he glows and everything he does hits harder; up high by day he fills up fast
+	// ---- v0.18.11: sun power -- above this much Solar Energy everything he does hits harder; up high by day he fills up fast
 	public static final float SUN_POWER_SOLAR = 75.0f;
 	public static final float SUN_POWER = 1.15f;
 	public static final double HIGH_SUN_Y = 200.0;
