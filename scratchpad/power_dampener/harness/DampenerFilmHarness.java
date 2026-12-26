@@ -326,7 +326,7 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 		t = clip(t, "6_broken_from_outside", 130, 60, () -> {
 			cam(b(3.4, 2.4, 3.2), b(0, 0.9, -1), false);
 			server(p -> {
-				machine(p, 0, -1, true, false).hit(18, null);
+				machine(p, 0, -1, false, true).hit(32, null);
 				put(p, 6, 0, 8, 150f, 0f);
 			});
 		}, s -> {
@@ -334,7 +334,7 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 				on(s + 25 + i * 11, p -> {
 					Vec3 f = b(-9, 3.2, 9);
 					Arrow a = new Arrow(p.level(), f.x, f.y, f.z, new ItemStack(Items.ARROW), null);
-					Vec3 to = b(0, 1.0, -1).subtract(f);
+					Vec3 to = b(0, 0.5, -1).subtract(f);
 					a.shoot(to.x, to.y + 0.5, to.z, 2.9f, 0f);
 					a.setCritArrow(true);
 					p.level().addFreshEntity(a);
@@ -352,6 +352,7 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 		}, s -> {
 			at(s + 12, () -> mc.options.keyUse.setDown(true));
 			at(s + 14, () -> KeyMapping.click(key(mc.options.keyUse)));
+			on(s + 11, p -> other.setHealth(5f)); // beaten right now: a full stomach would heal them while the scene settles
 			at(s + 66, () -> mc.options.keyUse.setDown(false));
 			at(s + 85, () -> KeyMapping.click(key(mc.options.keyUse)));
 			on(s + 95, p -> System.out.println("[HARNESS] cuffed " + (Cuffs.worn(other) != null) + " led " + (Cuffs.leader(other) == p)));
@@ -394,10 +395,38 @@ public final class DampenerFilmHarness implements ClientModInitializer {
 			at(s + 175, () -> mc.options.keyDown.setDown(false));
 			on(s + 240, p -> System.out.println("[HARNESS] emeralds " + p.getInventory().countItem(Items.EMERALD) + " gone " + thug.isRemoved()));
 		});
-		if ("guide".matches(want)) {
-			on(t, DampenerFilmHarness::clear);
-			at(t + 10, () -> shot("scene"));
-			t += 20;
+		if ("guide".matches(want)) { // the Guidebook's pages and the tooltips
+			at(t, () -> {
+				try {
+					var s = new com.projecthero.mod.client.gui.HeroPackGuideScreen();
+					Minecraft.getInstance().setScreen(s);
+					var m = s.getClass().getDeclaredMethod("openChapter", int.class, int.class);
+					m.setAccessible(true);
+					m.invoke(s, com.projecthero.mod.hero.guide.HeroPackGuide.dampenerChapterIndex(), -1);
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			for (int i = 0; i < 9; i++) {
+				int n = i;
+				at(t + 15 + i * 8, () -> shot("guide_" + n));
+				at(t + 18 + i * 8, () -> Minecraft.getInstance().screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT, 0, 0));
+			}
+			t += 100;
+			int k = 0;
+			for (var item : List.of(Dampeners.SMALL_ITEM, Dampeners.LARGE_ITEM, Dampeners.CUFFS, Dampeners.KEY)) {
+				String name = "tooltip_" + k++;
+				at(t, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+					@Override
+					public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float d) {
+						super.render(g, mx, my, d);
+						g.renderItem(new ItemStack(item), 60, 60);
+						g.renderTooltip(font, new ItemStack(item), 80, 70);
+					}
+				}));
+				at(t + 6, () -> shot(name));
+				t += 10;
+			}
 		}
 		at(t + 5, () -> {
 			System.out.println("[HARNESS] done");

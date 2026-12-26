@@ -14,6 +14,7 @@ const mj = JSON.parse(fs.readFileSync(W + '/main/fabric.mod.json', 'utf8')); mj.
 mj.entrypoints.client = ['com.projecthero.mod.client.ProjectHeroModClient', 'com.projecthero.mod.client.DampenerFilmHarness'];
 fs.writeFileSync(W + '/main/fabric.mod.json', JSON.stringify(mj));
 const mx = W + '/main/projecthero.client.mixins.json', m = JSON.parse(fs.readFileSync(mx, 'utf8')); (m.mixins || m.client).push('DampenerFilmCamMixin'); fs.writeFileSync(mx, JSON.stringify(m));
+if (fs.existsSync(W + '/launch.cfg') && fs.existsSync(W + '/run.txt')) { console.log('launch files kept'); process.exit(0); }
 const home = s => s.replace(/C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\gradle-homes\\[^\\]+\\/g, 'C:\\Users\\ethan\\.gradle\\');
 const cfg = home(fs.readFileSync(BASE + '/.gradle/loom-cache/launch.cfg', 'utf8')), b = win(fs.realpathSync(BASE));
 fs.writeFileSync(W + '/launch.cfg', cfg.split(b + '\\.gradle').join(win(ROOT) + '\\.gradle').replace(/(fabric\.classPathGroups=)[^\r\n]*?;;(?=[A-Z]:[^\r\n]*?gametest)/, (x, p) => p + win(W) + '\\main;;'));
