@@ -50,7 +50,7 @@ public final class IronManSuitUpPose {
 		long now = player.level().getGameTime();
 		boolean touched = false;
 		if (repeaters) {
-			float fa = fx.faceplateAge(now, partial);
+			float fa = com.projecthero.mod.ironman.SuitCloak.hides(player) ? -1f : fx.faceplateAge(now, partial); // v0.18.11: no nod for a helmet nobody sees
 			if (fa >= 0f) {
 				float beat = (float) Math.sin(Math.PI * fa / IronManSuitFx.FACEPLATE_TICKS);
 				model.head.xRot += IronManFaceplate.isOpen(player) ? -0.16f * beat : 0.3f * beat;
@@ -155,7 +155,7 @@ public final class IronManSuitUpPose {
 			}
 		}
 
-		float fa = fx.faceplateAge(now, partial);
+		float fa = com.projecthero.mod.ironman.SuitCloak.hides(player) ? -1f : fx.faceplateAge(now, partial); // v0.18.11: no nod for a helmet nobody sees
 		if (fa >= 0f) {
 			float beat = (float) Math.sin(Math.PI * fa / IronManSuitFx.FACEPLATE_TICKS);
 			model.head.xRot += IronManFaceplate.isOpen(player) ? -0.16f * beat : 0.3f * beat;

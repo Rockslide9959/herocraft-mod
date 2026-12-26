@@ -28,7 +28,13 @@ import com.projecthero.mod.hero.HeroConfig;
 import com.projecthero.mod.hero.HeroNames;
 import com.projecthero.mod.hulk.Hulk;
 import com.projecthero.mod.hulk.HulkConfig;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
+import com.projecthero.mod.ironman.ability.era1.EraThreeWraith;
+import com.projecthero.mod.ironman.scan.IronManScan;
 import com.projecthero.mod.ironman.suit.EraThree;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+import com.projecthero.mod.squad.HeroIdentity;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import com.projecthero.mod.kryptonian.SupermanSuit;
 import com.projecthero.mod.miraculous.Kwami;
 import com.projecthero.mod.miraculous.Miraculous;
@@ -165,6 +171,67 @@ public class HeroNamesGameTests implements FabricGameTest {
 		EraThreeTestKit.wear(p, "mark_6");
 		p.setItemSlot(EquipmentSlot.FEET, boots);
 		ownName(h, p, "two different Marks");
+		EraThreeTestKit.leave(h, p);
+		h.succeed();
+	}
+
+	/** (user) "your name stays as iron man when it should go back to normal" */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hero_names_cloak") // alone: other tests clear every suit state mid-way
+	public void aCloakedSuitGivesTheAccountNameBack(GameTestHelper h) {
+		for (String mark : new String[] { "mark_v", EraThree.WRAITH }) {
+			ServerPlayer p = EraThreeTestKit.suited(h, mark);
+			named(h, p, hero("iron_man"));
+			h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), mark + " cloaks");
+			ownName(h, p, mark + " cloaked");
+			h.assertTrue(HeroIdentity.shown(p).isEmpty() && !HeroIdentity.describe(p).isEmpty(), mark + ": scanners and squads are told nothing");
+			ServerPlayer rival = EraThreeTestKit.suited(h, "mark_6");
+			IronManScan.Result cloaked = IronManScan.assess(rival, IronManSuits.byId("mark_6"), p);
+			h.assertTrue(cloaked.identity().isEmpty(), mark + ": no power line on an Iron Man's scan");
+			named(h, rival, hero("iron_man")); // everybody else's suit is still one
+			// somebody who joins now is told the account name
+			var row = ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(p)).entries().get(0);
+			h.assertTrue(row.displayName() == null, mark + ": a newcomer's tab list");
+			HeroNames.tick(p);
+			h.assertTrue(p.getAttached(HeroNames.SHOWN) == null, mark + ": and nothing on the clients");
+			EraOneMk5Cloak.choose(p, EraOneMk5Cloak.DECLOAK);
+			named(h, p, hero("iron_man"));
+			h.assertTrue(IronManScan.assess(rival, IronManSuits.byId("mark_6"), p).yourHits() >= cloaked.yourHits(), mark + ": and the scan sees the plates again");
+			EraThreeTestKit.leave(h, rival);
+			EraThreeTestKit.leave(h, p);
+		}
+		ServerPlayer p = EraThreeTestKit.suited(h, EraThree.WRAITH);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "on");
+		EraOneMk5Cloak.damagedForTests(p, 20f);
+		named(h, p, hero("iron_man")); // 20 damage broke it
+		EraThreeTestKit.leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hero_names_cloak2")
+	public void fullCloakTooUntilAnAttackShowsHim(GameTestHelper h) {
+		ServerPlayer p = EraThreeTestKit.suited(h, EraThree.WRAITH);
+		var m = EraThreeTestKit.mob(h, p.position().add(0, 0, 4));
+		EraThreeTestKit.tap(p, com.projecthero.mod.hero.AbilitySlot.SLOT_3, true);
+		h.assertTrue(EraThreeWraith.cloakHidden(p), "gone");
+		ownName(h, p, "Full Cloak");
+		m.hurt(p.damageSources().playerAttack(p), 5f);
+		h.assertFalse(EraThreeWraith.cloakHidden(p), "the hit shows him");
+		named(h, p, hero("iron_man"));
+		EraThreeTestKit.leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hero_names_cloak3")
+	public void killedCloakedHeLiesThereUnderHisOwnName(GameTestHelper h) {
+		ServerPlayer p = EraThreeTestKit.suited(h, EraThree.WRAITH);
+		HeroNames.tick(p);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "on");
+		HeroNames.tick(p);
+		p.setHealth(0f);
+		p.die(p.damageSources().genericKill());
+		EraOneMk5Cloak.tickForTests(p);
+		HeroNames.tick(p);
+		ownName(h, p, "dead in a cloaked suit");
 		EraThreeTestKit.leave(h, p);
 		h.succeed();
 	}
