@@ -162,6 +162,16 @@ public final class ModDataComponents {
 					.networkSynchronized(ByteBufCodecs.VAR_INT)
 					.build());
 
+	/**
+	 * v0.18.11: the critical reactor of a Hulkbuster with a broken chest: the game time it gives out at, or below 0 the ticks left while
+	 * Veronica is bringing a new one. {@code ironman.HulkbusterCore}.
+	 */
+	public static final DataComponentType<Long> HULKBUSTER_CORE = register("hulkbuster_core",
+			DataComponentType.<Long>builder()
+					.persistent(Codec.LONG)
+					.networkSynchronized(ByteBufCodecs.VAR_LONG)
+					.build());
+
 	public static final DataComponentType<java.util.List<Long>> HULKBUSTER_PODS = register("hulkbuster_pods",
 			DataComponentType.<java.util.List<Long>>builder()
 					.persistent(Codec.LONG.listOf())

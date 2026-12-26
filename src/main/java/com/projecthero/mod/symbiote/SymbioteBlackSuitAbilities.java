@@ -289,9 +289,9 @@ public final class SymbioteBlackSuitAbilities {
 		}
 		if (now - c[2] >= CONSUME_INTERVAL) {
 			c[2] = now;
-			float before = target.getHealth();
+			float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(target);
 			AbilityHelpers.hurt(player, target, CONSUME_PER_INTERVAL);
-			float dealt = Math.max(0.0f, before - target.getHealth());
+			float dealt = Math.max(0.0f, before - com.projecthero.mod.ironman.HulkbusterShield.vitality(target));
 			if (dealt > 0.0f) {
 				player.heal(dealt * CONSUME_HEAL_FRACTION);
 			}

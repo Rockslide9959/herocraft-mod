@@ -57,6 +57,12 @@ final class HulkbusterSwapView {
 		return (float) age(p, HulkbusterPlates.swap(p), partial);
 	}
 
+	/** v0.18.11, for the HUD: the part being replaced and how far it is, or null. */
+	public static float[] coming(Player p, float partial) {
+		int part = mending(p);
+		return part < 0 ? null : new float[] { part, net.minecraft.util.Mth.clamp(age(p, partial) / HulkbusterPlates.swap(p).ticks(), 0f, 1f) };
+	}
+
 	/** The part the pod works on, or -1. */
 	static int mending(Player p) {
 		HulkbusterSwap swap = HulkbusterPlates.swap(p);

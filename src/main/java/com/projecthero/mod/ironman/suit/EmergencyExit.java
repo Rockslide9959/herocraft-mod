@@ -77,6 +77,10 @@ public final class EmergencyExit {
 			forget(player.getUUID());
 			return;
 		}
+		boolean sealed = com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id());
+		if (sealed) {
+			com.projecthero.mod.ironman.HulkbusterShield.keepSafe(player); // v0.18.11: the hit that broke a Hulkbuster stops there
+		}
 		if (!player.isAlive() || IronManSuitUpManager.inTransition(player) || EraOneAttache.foldAnimating(player)
 				|| EraOneAttache.unfolding(player) || EraOneEject.domeBusy(player) || IronManSentryEntity.steppingIn(player)) {
 			return; // whatever is moving the suit right now finishes first
@@ -84,6 +88,9 @@ public final class EmergencyExit {
 		if (suit.id().equals(DUE.get(player.getUUID()))) {
 			forget(player.getUUID());
 			exit(player, suit);
+			if (sealed) {
+				com.projecthero.mod.ironman.HulkbusterShield.keepSafe(player);
+			}
 			return;
 		}
 		if (EraOneEject.holding(player)) {

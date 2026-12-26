@@ -113,10 +113,12 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 780f) < 1e-3f, "costs nothing (vanilla i-frames)");
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().generic(), 30f), "a stronger one");
 		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 770f) < 1e-3f, "lands only the extra 10");
-		// sealed in: drowning / suffocation never reach the pilot and don't wear the suit
+		// v0.18.11 (user): drowning and suffocation are the suit's too, never the pilot's
+		HulkbusterShield.forget(p.getUUID());
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().drown(), 4f), "no drowning in the Hulkbuster");
+		HulkbusterShield.forget(p.getUUID());
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().inWall(), 4f), "no suffocating either");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 770f) < 1e-3f, "and the suit loses nothing to them");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 762f) < 0.1f && p.getHealth() == hp, "the suit pays for both: " + IronManEnergy.integrity(p, SUIT));
 		h.assertTrue(!IronManSuits.MARK_8.mirrorsDamage(), "the spec says 100% (the one suit that is not worn by what you take)");
 		// a Hulkbuster at 0 (stepped back into a rebooted wreck) protects nothing: the hit lands as usual
 		HulkbusterShield.forget(p.getUUID());

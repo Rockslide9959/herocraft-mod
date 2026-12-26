@@ -21,7 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
  * nothing: the wearer takes every hit normally, after the suit's armour / toughness and its Resistance (I; II in the Mk IX),
  * and integrity drops by exactly the final damage the wearer took ({@link #wearHull}). At 0 integrity the suit is disabled
  * ({@link IronManIntegrity}) until repaired. Ultron's hits still wear the hull 10% harder ({@code UltronCombat.drainSuit}).
- * The one exception is the Hulkbuster: its {@link HulkbusterShield} soaks every hit itself and the pilot takes none. (The
+ * The exceptions are the two Hulkbusters: {@link HulkbusterShield} gives the suit every hit and the pilot takes none. (The
  * v0.16.1 per-suit absorb shares -- Mk I 20% ... Hulkbuster 60% -- are gone.)
  *
  * <p>Outgoing (also here, one cancel-and-reissue): the Hulkbuster's x1.5 (v0.17.7 (user): the Mk IV Hydro's old x1.5
@@ -61,6 +61,7 @@ public final class IronManDamage {
 			com.projecthero.mod.ironman.ability.IronManComicRouter.forget(id);
 			IronManIntegrity.forget(id);
 			HulkbusterShield.forget(id); // v0.16.7 (user)
+			HulkbusterCore.forget(id); // v0.18.11
 			com.projecthero.mod.ironman.ability.era1.EraOneEject.forget(id); // v0.16.7
 			com.projecthero.mod.ironman.suit.EmergencyExit.forget(id); // v0.18.11
 		});
@@ -83,7 +84,7 @@ public final class IronManDamage {
 
 	/** Fabric {@code ALLOW_DAMAGE}: false cancels the hit. Public for the gametests (mock players never fire it). */
 	public static boolean onAllowDamage(LivingEntity entity, DamageSource source, float amount) {
-		if (REENTRANT.get()) {
+		if (REENTRANT.get() && !HulkbusterShield.sealed(entity)) { // (a hit thrown back at a sealed pilot meanwhile is still the suit's)
 			return true;
 		}
 		// ---- outgoing: an Iron Man wearer's hits (comic multipliers), any target
@@ -131,9 +132,18 @@ public final class IronManDamage {
 		if (com.projecthero.mod.ironman.entity.IronManSentryEntity.steppingIn(player)) {
 			return false;
 		}
-		if (source.is(DamageTypeTags.IS_FALL) && fallImmune(player)) {
+		if (HulkbusterShield.safe(player)) {
+			return false; // v0.18.11: their Hulkbuster has just thrown them out
+		}
+		if (source.is(DamageTypeTags.IS_FALL) && fallImmune(player) && (!HulkbusterShield.sealed(player) || IronManFallLanding.byFlight(player))) {
 			player.resetFallDistance();
 			return false;
+		}
+		if (source.is(DamageTypeTags.IS_FALL) && HulkbusterShield.sealed(player)) {
+			scaled -= HulkbusterShield.FALL_SOAKED; // v0.18.11: a drop its legs take in their stride costs nothing
+			if (scaled <= 0f) {
+				return false;
+			}
 		}
 
 		String suitId = IronManArmor.wornSuitId(player);
@@ -174,7 +184,7 @@ public final class IronManDamage {
 		factor *= com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.incomingFactor(player, suit, source);
 		// v0.18.11 Mk XI Sentinel: Guard Plating (front x0.8, behind x1.2) and Guardian's Challenge (x0.7)
 		factor *= com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.incomingFactor(player, suit, source);
-		// v0.16.7 (user): a working Hulkbuster takes the whole hit itself, like a Titan Shifter's Titan (HulkbusterShield)
+		// v0.16.7 (user): a working Hulkbuster takes the whole hit itself, like a Titan Shifter's Titan (HulkbusterShield); v0.18.11: the V2 too
 		if (HulkbusterShield.take(player, suit, source, scaled * factor)) {
 			IronManIntegrity.markCombat(player);
 			return false;
@@ -200,7 +210,7 @@ public final class IronManDamage {
 	}
 
 	/** The suit just hit 0 integrity: the power-fail sound, the red action-bar line and the disabled-suit rules. */
-	private static void onIntegrityFailed(ServerPlayer player, IronManSuit suit) {
+	static void onIntegrityFailed(ServerPlayer player, IronManSuit suit) {
 		ServerLevel level = (ServerLevel) player.level();
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), IronManSounds.POWER_FAIL, SoundSource.PLAYERS, 1.0f, 1.0f);
 		player.displayClientMessage(net.minecraft.network.chat.Component
@@ -234,9 +244,6 @@ public final class IronManDamage {
 		}
 		float lost = Math.min(integrity, taken);
 		IronManEnergy.setIntegrity(player, suitId, integrity - lost);
-		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.SUIT.equals(suitId)) {
-			com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.onHit(player, source, lost); // v0.18.11: off the part it struck
-		}
 		IronManIntegrity.markCombat(player);
 		if (integrity - lost <= 0f) {
 			onIntegrityFailed(player, suit);
