@@ -1404,6 +1404,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
 		new io.netty.channel.embedded.EmbeddedChannel(conn);
 		srv.getPlayerList().placeNewPlayer(conn, sp, cookie);
+		if (sp.serverLevel() != level) { // (a new player always starts in the overworld)
+			sp.teleportTo(level, 0.5, 70, 0.5, 0f, 0f);
+			sp.hasChangedDimension();
+		}
 		sp.setGameMode(GameType.SURVIVAL);
 		return sp;
 	}
@@ -1990,8 +1994,20 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					tripAt = null;
 					if (far) {
 						BlockPos hole = c.equals("cave") ? cave(p.serverLevel()) : hole(p.serverLevel(), new BlockPos(0, 60, 0), 1);
-						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 100000, 0, false, false, false)); // (to see it by)
-						BlockPos me = c.equals("nether") ? hole(p.serverLevel(), hole.offset(30, 0, 20), 2) : base;
+						p.removeEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+						if (c.equals("cave")) { // (to see it by; in the Nether it turns the fog pink)
+							p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 100000, 0, false, false, false));
+						}
+						mc.execute(() -> mc.options.gamma().set(1.0));
+						BlockPos me = base;
+						for (int k = 0; c.equals("nether") && k < 16; k++) { // somewhere 40 to 95 blocks from them
+							double a = k * Math.PI / 4, r = k < 8 ? 65 : 50;
+							me = hole(p.serverLevel(), hole.offset((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r)), 0);
+							double d = Math.sqrt(me.distSqr(hole));
+							if (d > 40 && d < 95 && p.serverLevel().getBlockState(me.below()).isSolid() && p.serverLevel().getBlockState(me).isAir()) {
+								break;
+							}
+						}
 						System.out.println("[HARNESS] trip " + c + " in " + p.serverLevel().dimension().location() + " friend " + hole + " you " + me);
 						if (c.equals("nether")) {
 							base = me;
