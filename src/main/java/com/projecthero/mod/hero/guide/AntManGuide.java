@@ -44,6 +44,7 @@ public final class AntManGuide {
 		controls(lines, "projecthero.guide.ant_man.controls_tiny", TINY);
 		controls(lines, "projecthero.guide.ant_man.controls_giant", GIANT);
 		controls(lines, "projecthero.guide.ant_man.controls_wheel", WHEEL);
+		HeroPackGuide.addArmourLine("projecthero.guide.ant_man", lines); // v0.18.11
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.ant_man"), lines);
 	}
 
