@@ -74,6 +74,11 @@ public final class RingFlight {
 	/** One player's ten rings and his arms. */
 	static final class Track {
 		final View[] views = new View[RingsState.COUNT];
+		/** His colour. */
+		RingInk ink = RingInk.of(com.projecthero.mod.shangchi.RingColour.ORANGE);
+		/** How full the energy ball was when last seen, and whether it has struck since. */
+		float ballK;
+		boolean ballSpent = true;
 		/** Both forearms: model space (blocks) of the arm part to camera-relative world space, and the camera it was taken from. */
 		final Matrix4f[] arm = { new Matrix4f(), new Matrix4f() };
 		final Vec3[] cam = { Vec3.ZERO, Vec3.ZERO };
@@ -273,11 +278,14 @@ public final class RingFlight {
 
 	static void update(Player p, Track t, float partial) {
 		read(p, t);
+		t.ink = RingInk.of(p);
 		double now = ShangClock.now();
 		ShangState st = ShangChi.peek(p);
 		float warm = st == null ? 0 : (float) Mth.clamp(1 - (p.level().getGameTime() - st.foughtAt) / 60.0, 0, 1) * 0.28f;
 		if (ShangChi.charging(p)) {
 			warm = 1;
+			t.ballK = com.projecthero.mod.shangchi.ShangMoves.palmCharge(p.level().getGameTime() - st.palmStart);
+			t.ballSpent = false;
 		}
 		for (int i = 0; i < RingsState.COUNT; i++) {
 			View v = t.views[i];
@@ -452,7 +460,7 @@ public final class RingFlight {
 				v.at.rot.set(v.q0).rotateY(k * k * 5);
 				v.at.r = v.r0 * (1 - k);
 				v.at.half = v.b0 * (1 - k);
-				RingSparks.burn(v.at, now, i);
+				RingSparks.burn(v.at, now, i, t.ink);
 				return;
 			}
 			float k = (float) ((u - half) / (1 - half));
@@ -461,7 +469,7 @@ public final class RingFlight {
 				v.clearTrail();
 				v.last = null;
 			}
-			RingSparks.burn(v.at, now, i);
+			RingSparks.burn(v.at, now, i, t.ink);
 			return;
 		}
 		double e = Math.pow(u, 1.25);
@@ -487,7 +495,7 @@ public final class RingFlight {
 
 	private static void land(Player p, Track t, int i, boolean right, float slot, float partial) {
 		Vec3 at = t.onArm(p, right, slot, partial), axis = t.armAxis(p, right, partial);
-		RingSparks.clink(at, axis, p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson());
+		RingSparks.clink(at, axis, p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson(), t.ink);
 		double now = ShangClock.now();
 		if (now - t.clinkAt > 0.8) {
 			t.clinkAt = now;
