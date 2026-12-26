@@ -526,6 +526,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			System.out.println("[HARNESS] " + wild[1] + " at " + (found == null ? null : found.getFirst()) + " after " + (System.currentTimeMillis() - t0) + " ms");
 			if (found == null) { return; }
 			BlockPos f = found.getFirst();
+			var start = p.serverLevel().getChunk(f.getX() >> 4, f.getZ() >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS).getStartForStructure(set.value());
+			if (start != null && start.isValid()) { f = start.getBoundingBox().getCenter(); System.out.println("[HARNESS] built at " + f); }
 			for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) p.serverLevel().getChunk((f.getX() >> 4) + x, (f.getZ() >> 4) + z);
 			var m = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.shangchi.temple.KungFuFoe.class, new net.minecraft.world.phys.AABB(f).inflate(40, 300, 40));
 			System.out.println("[HARNESS] masters " + m.size() + (m.isEmpty() ? "" : " " + m.get(0).position()));

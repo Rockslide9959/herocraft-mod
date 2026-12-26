@@ -138,7 +138,8 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
 ## The dojo (`shangchi/dojo/`)
 
 One piece (`DojoBuilder`), two structures: `martial_dojo` alone in friendly biomes, `village_dojo` with the villages' own placement (same salt
-and spacing) at 0.4 of them, on a free side of the village. Both on the Tier 2 locator.
+and spacing) at 0.4 of them, on a free side of the village. Lone dojos keep 12 chunks away from where villages can start.
+Only the lone one is on the Tier 2 locator: working out a village takes the game seconds, and a search asks on the server's own thread.
 
 Right-click says what the next lesson is, right-click again begins it. How far a player is lives with the player (`ShangAttachments.LESSONS`).
 

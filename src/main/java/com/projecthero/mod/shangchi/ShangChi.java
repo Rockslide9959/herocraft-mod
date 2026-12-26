@@ -49,6 +49,7 @@ public final class ShangChi {
 	}
 
 	public static void clearSessionState() {
+		com.projecthero.mod.shangchi.dojo.DojoStructure.reset();
 		LAST_MESSAGE.clear();
 		Rings.clearSessionState();
 		ShangMoves.clearSessionState();

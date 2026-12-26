@@ -33,7 +33,19 @@ public class DojoStructure extends Structure {
 	public static final MapCodec<DojoStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(settingsCodec(i), Codec.BOOL.optionalFieldOf("village", false).forGetter(s -> s.village))
 			.apply(i, DojoStructure::new));
 	private static final int HALF = 13;
+	/** Where the dojo of a village goes: the game asks twice (is there one? then make it), and both must be quick. */
+	private static final java.util.Map<Key, Optional<Place>> PLACES = new java.util.concurrent.ConcurrentHashMap<>();
 	private final boolean village;
+
+	private record Key(long seed, long chunk, int generator) {
+	}
+
+	private record Place(BlockPos at, Rotation rot) {
+	}
+
+	public static void reset() {
+		PLACES.clear();
+	}
 
 	public DojoStructure(StructureSettings settings, boolean village) {
 		super(settings);
@@ -42,10 +54,23 @@ public class DojoStructure extends Structure {
 
 	@Override
 	public Optional<GenerationStub> findGenerationPoint(GenerationContext c) {
-		if (village) {
-			return byVillage(c);
-		}
 		ChunkPos chunk = c.chunkPos();
+		if (village) {
+			// quick first: a Locator asks this at many chunks, on the server's own thread, and working out a village takes long
+			if (!c.validBiome().test(c.biomeSource().getNoiseBiome(chunk.getMiddleBlockX() >> 2, 20, chunk.getMiddleBlockZ() >> 2, c.randomState().sampler()))) {
+				return Optional.empty();
+			}
+			Key key = new Key(c.seed(), chunk.toLong(), System.identityHashCode(c.chunkGenerator()));
+			Optional<Place> place = PLACES.get(key);
+			if (place == null) {
+				place = byVillage(c);
+				if (PLACES.size() > 200) {
+					PLACES.clear();
+				}
+				PLACES.put(key, place);
+			}
+			return place.flatMap(p -> stub(p.at, p.rot));
+		}
 		BlockPos at = ground(c, chunk.getMiddleBlockX(), chunk.getMiddleBlockZ(), 7);
 		return at == null ? Optional.empty() : stub(at, Rotation.getRandom(c.random()));
 	}
@@ -70,7 +95,7 @@ public class DojoStructure extends Structure {
 		return new BlockPos(x, Math.max(sea, Math.round(sum / 5f)), z);
 	}
 
-	private Optional<GenerationStub> byVillage(GenerationContext c) {
+	private static Optional<Place> byVillage(GenerationContext c) {
 		StructureStart start = village(c);
 		if (start == null) {
 			return Optional.empty();
@@ -82,7 +107,7 @@ public class DojoStructure extends Structure {
 		BoundingBox all = start.getBoundingBox();
 		int cx = (all.minX() + all.maxX()) / 2, cz = (all.minZ() + all.maxZ()) / 2, tries = 0;
 		// round the village's middle, further and further out: the first place that is free and flat
-		for (int r = 24; r <= 96 && tries < 40; r += 8) {
+		for (int r = 24; r <= 96 && tries < 16; r += 8) {
 			int n = Math.max(8, r / 5);
 			double from = c.random().nextDouble() * Mth.TWO_PI;
 			for (int k = 0; k < n; k++) {
@@ -99,7 +124,7 @@ public class DojoStructure extends Structure {
 				BlockPos at = ground(c, x, z, 4);
 				if (at != null) { // its gate looks at the village
 					int dx = cx - x, dz = cz - z;
-					return stub(at, Math.abs(dz) >= Math.abs(dx) ? dz < 0 ? Rotation.NONE : Rotation.CLOCKWISE_180 : dx > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90);
+					return Optional.of(new Place(at, Math.abs(dz) >= Math.abs(dx) ? dz < 0 ? Rotation.NONE : Rotation.CLOCKWISE_180 : dx > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90));
 				}
 			}
 		}
