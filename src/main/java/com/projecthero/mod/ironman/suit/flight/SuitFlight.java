@@ -836,6 +836,7 @@ public final class SuitFlight {
 			b.on = b.route;
 			b.reached = b.aim;
 			b.away = 0;
+			b.swung = 0;
 		} else if (++b.away > (b.route.is(Math.min(b.aim, b.route.size() - 1), FlightRoute.FREE) /* (land that is slow to come) */ || plan.route.waiting || plan.held() || b.cutOff ? 1200 : 500)) {
 			b.away = 0;
 			b.reached = 0;
@@ -885,6 +886,9 @@ public final class SuitFlight {
 			if (k >= low) {
 				b.aim = k;
 				to = r.at(k);
+				if (++b.swung >= 2) {
+					b.rail = 40; // the same bend again: take it exactly
+				}
 			} else {
 				b.lost = 1;
 			}

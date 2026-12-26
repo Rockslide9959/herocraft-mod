@@ -4,8 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.item.IronManArmorItem;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
 
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -17,11 +16,10 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
 
 /**
  * The Arc Reactor in the chest of any player with the Tony Stark power who is <b>not</b> wearing an Iron Man chestplate
- * (the suit has its own). Purely cosmetic; the power is the synced {@link TonyStark} attachment, so other players see it.
+ * (the suit has its own). Purely cosmetic; the power is the synced {@code TonyStark} attachment, so other players see it.
  *
  * <p>v0.14.26: a real 3D model instead of the flat item icon, after the comics' chest RT -- a round unit set into the
  * sternum: a bevelled steel housing ring standing a little proud of the chest, a dark recessed bowl, ten copper coil
@@ -42,10 +40,7 @@ public class ArcReactorLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int packedLight, AbstractClientPlayer player,
 			float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (!TonyStark.hasPower(player) || player.isInvisible()) {
-			return;
-		}
-		if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem) {
+		if (!EraOneMk5Cloak.ownReactorShows(player)) {
 			return;
 		}
 		if (com.projecthero.mod.client.ironman.IronManSentryClient.chestShut(player, partialTick)) {

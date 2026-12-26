@@ -132,7 +132,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 	}
 
 	/** v0.18.11 Mk XII Wraith: only its owner and their squad see the parked, cloaked suit. */
-	private static boolean seesGhost(IronManSentryEntity sentry) {
+	static boolean seesGhost(IronManSentryEntity sentry) {
 		var me = Minecraft.getInstance().player;
 		java.util.UUID owner = sentry.ownerId();
 		return me != null && owner != null && (owner.equals(me.getUUID())
