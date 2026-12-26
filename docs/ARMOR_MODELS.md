@@ -13,6 +13,12 @@ GeckoLib: `software.bernie.geckolib:geckolib-fabric-1.21.1:4.9.2` (see `gradle.p
 `geckolib_version`, `build.gradle`, and the `geckolib` depend in `fabric.mod.json`). Minecraft
 1.21.1, Fabric, Java 21 — none of which changed.
 
+Players (and the test modpack) run GeckoLib **4.9.6**, not our 4.9.2, and methods differ between the two (v0.18.11: a hook into
+`GeoReplacedEntityRenderer.postRender`, gone since 4.9.4, stopped the game from starting). So a mixin into a GeckoLib class needs
+`require = 0, expect = 0` or a check on both, and before a release run `bash scratchpad/v01811/gecko_check/go.sh <name> <gradle_own.sh> pack`:
+it starts the finished jar with the modpack's own mods. 4.9.4 and later were built with Loom 1.19, which our Loom 1.17 refuses; moving up
+needs Loom 1.19, Java 25 for Gradle and Gradle 9.8.
+
 ---
 
 ## Where the files live
