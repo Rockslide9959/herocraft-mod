@@ -191,7 +191,7 @@ public class KryptonianGameTests implements FabricGameTest {
 		// v0.14.16 layout: Freeze Breath is held (Z), C / Shift+C are new, X-Ray is a free toggle without a cooldown
 		// v0.18.11: R is a combo -- its cooldown comes after the uppercut (KryptonianMovesV01811GameTests)
 		String[] instant = { KryptonianAbilities.THUNDERCLAP, KryptonianAbilities.GROUND_SLAM,
-				KryptonianAbilities.SUPER_DASH, KryptonianAbilities.SKY_LAUNCH, KryptonianAbilities.BARRAGE, KryptonianAbilities.METEOR_STRIKE };
+				KryptonianAbilities.SUPER_DASH, KryptonianAbilities.SONIC_UPPERCUT, KryptonianAbilities.BARRAGE, KryptonianAbilities.METEOR_STRIKE };
 		float golemBefore = golem.getHealth();
 		KryptonianAbilities.punch(p);
 		helper.assertTrue(golem.getHealth() < golemBefore, "the punch lands, " + golemBefore + " -> " + golem.getHealth());
@@ -203,7 +203,7 @@ public class KryptonianGameTests implements FabricGameTest {
 		KryptonianAbilities.superDash(p);
 		KryptonianAbilities.xray(p);
 		helper.assertTrue(Kryptonian.xrayActive(p), "x-ray on");
-		KryptonianAbilities.skyLaunch(p);
+		com.projecthero.mod.kryptonian.SonicUppercut.start(p);
 		KryptonianAbilities.barrage(p);
 		KryptonianAbilities.meteorStrike(p);
 		for (String id : instant) {

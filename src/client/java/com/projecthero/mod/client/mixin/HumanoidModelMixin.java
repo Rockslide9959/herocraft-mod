@@ -528,6 +528,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 			com.projecthero.mod.client.ironman.IronManSuitUpPose.apply(player, (HumanoidModel<?>) (Object) this);
 			// v0.15.15: walking out of / into a Sentry Mode suit -- arms a little out, like the open suit
 			com.projecthero.mod.client.ironman.IronManSentryClient.applyStepPose(player, (HumanoidModel<?>) (Object) this);
+			com.projecthero.mod.client.ironman.nano.NanoView.pose(player, (HumanoidModel<?>) (Object) this); // v0.18.11
 		}
 	}
 

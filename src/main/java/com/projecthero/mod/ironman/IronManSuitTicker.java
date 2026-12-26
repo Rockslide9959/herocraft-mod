@@ -57,6 +57,7 @@ public final class IronManSuitTicker {
 		IronManFallLanding.tick(player); // v0.16.7 (user): every suit lands a big fall with its superhero landing pose
 		com.projecthero.mod.ironman.suit.MicroRepeaterCall.tick(player); // v0.17.7 (user): the Micro-Repeaters twelve-part call
 		IronManSuitUpManager.tick(player);
+		com.projecthero.mod.ironman.nano.NanoUnit.tick(player); // v0.18.11: the Mk XII's chest unit
 		IronManSuitArrows.tick(player); // v0.15.9: stuck arrows fall off at the start and end of every suit-up / suit-down
 		IronManPassives.tick(player);
 		IronManSuitCall.tickPending(player);

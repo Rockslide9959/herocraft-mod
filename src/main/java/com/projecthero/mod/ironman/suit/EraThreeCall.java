@@ -33,8 +33,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Era III (user: "when the armour is put into sentry mode then the player can call it to their location without any stark
- * gear"): the call. With no Iron Man armour on, tap H (it was C) and the Era III suit you parked last flies to you, comes down in front of or behind you, already opening,
- * and you step into it ({@code entity.SentryCallSide}); hold H with two or more parked to choose from the list. It really
+ * gear"; "make the mark 6 to 9 come from any distance too please"): the call. With no Iron Man armour on, tap H and the suit you parked last,
+ * Mk VI or later, flies to you, opens and closes round you as you go on ({@code entity.SentryFlyOn}); hold H to choose from the list. It really
  * flies the whole way ({@code flight.SuitFlight}), however far that is; with no way in it waits outside. Same dimension only.
  *
  * <p>The suit is a real sentry the whole time (the land round it is held by short tickets), so logging out, dying or changing
@@ -68,6 +68,22 @@ public final class EraThreeCall {
 	private static final Map<UUID, String> SAID = new HashMap<>();
 
 	private EraThreeCall() {
+	}
+
+	/** v0.18.11: does a parked {@code suitId} come to {@code p} by this call: Mk VI and later, unless their Micro-Repeaters bring it in pieces. */
+	private static boolean comes(ServerPlayer p, String suitId) {
+		return EraThree.is(suitId) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId)
+				&& !(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(suitId));
+	}
+
+	/** Has {@code p} a suit parked in this dimension that this call could bring, however far? */
+	static boolean anyParked(ServerPlayer p) {
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
+			if (comes(p, e.suitId()) && e.dimension() == p.level().dimension()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static void initialize() {
@@ -140,7 +156,7 @@ public final class EraThreeCall {
 			return;
 		}
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
-			if (EraThree.is(e.suitId()) && e.dimension() != p.level().dimension()) {
+			if (comes(p, e.suitId()) && e.dimension() != p.level().dimension()) {
 				say(p, ChatFormatting.RED, "other_dimension", name(e.suitId()));
 				return;
 			}
@@ -151,7 +167,7 @@ public final class EraThreeCall {
 	/** One of theirs is still opening or closing (they only just stepped out): say so. */
 	private static boolean sayNotReady(ServerPlayer p) {
 		for (IronManSentryEntity s : p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
-				s -> EraThree.is(s.suitId()) && s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0
+				s -> comes(p, s.suitId()) && s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0
 						&& (s.phase() != IronManSentryEntity.PHASE_IDLE || s.busy()))) {
 			say(p, ChatFormatting.RED, "not_ready", name(s.suitId()));
 			return true;
@@ -246,21 +262,25 @@ public final class EraThreeCall {
 		}
 	}
 
-	/** The player's parked Era III suits in this dimension: loaded ones first (parked last = first), then the unloaded ones. */
+	/** The player's parked suits in this dimension, loaded or not, the one parked last first. */
 	private static List<Parked> parked(ServerPlayer p) {
 		List<IronManSentryEntity> loaded = new ArrayList<>(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
-				s -> s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0 // (an older suit only while somebody has it)
-						&& (EraThree.is(s.suitId()) && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || SentryLend.fetchable(s))));
+				s -> s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0 // (somebody has it: any suit)
+						&& (comes(p, s.suitId()) && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || SentryLend.fetchable(s))));
 		loaded.sort(Comparator.comparingInt(s -> s.tickCount));
 		List<Parked> out = new ArrayList<>();
 		for (IronManSentryEntity s : loaded) {
 			out.add(new Parked(s, s.getUUID(), s.suitId(), s.blockPosition(), s.position().distanceTo(p.position())));
 		}
+		Map<UUID, Long> since = new HashMap<>();
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
-			if (EraThree.is(e.suitId()) && e.dimension() == p.level().dimension() && p.serverLevel().getEntity(e.sentry()) == null) {
+			since.put(e.sentry(), e.since());
+			if (comes(p, e.suitId()) && e.dimension() == p.level().dimension() && p.serverLevel().getEntity(e.sentry()) == null) {
 				out.add(new Parked(null, e.sentry(), e.suitId(), e.pos(), Math.sqrt(e.pos().distSqr(p.blockPosition()))));
 			}
 		}
+		// (not on record yet: only just parked; two of the same tick stay as sorted above, the one that has stood longer last)
+		out.sort(Comparator.comparingLong((Parked s) -> since.getOrDefault(s.id(), Long.MAX_VALUE)).reversed());
 		return out;
 	}
 
@@ -273,6 +293,9 @@ public final class EraThreeCall {
 	private static String refusal(IronManSentryEntity s, double distance) {
 		if (s.integrity() <= 0f) {
 			return "wrecked";
+		}
+		if (!EraThree.is(s.suitId())) {
+			return s.powered() ? null : "low_charge"; // (these don't refill while parked, so a low one still comes, on what it has)
 		}
 		float share = s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId()));
 		return !s.powered() || share < EraThree.callCost(distance) ? "low_charge" : null;
@@ -307,7 +330,7 @@ public final class EraThreeCall {
 	}
 
 	/** Is a suit already on its way to them, or going on? */
-	static boolean coming(ServerPlayer p) {
+	public static boolean coming(ServerPlayer p) {
 		return onItsWay(p) || arriving(p) || MicroRepeaterCall.active(p) || MicroRepeaterCall.locating(p) || IronManSuitUpManager.inTransition(p);
 	}
 

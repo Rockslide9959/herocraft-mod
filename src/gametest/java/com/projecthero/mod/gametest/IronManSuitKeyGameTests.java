@@ -248,7 +248,7 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, "mark_6");
 		IronManSentryEntity s = park(h, p);
 		h.assertTrue(s.centurion(), "the Silver Centurion");
-		p.moveTo(s.getX(), s.getY(), s.getZ() - 1.5, 0f, 0f);
+		s.moveTo(p.getX(), p.getY(), p.getZ() + 2.5, 0f, 0f); // (behind them is the test's own wall)
 		tapH(p, false);
 		h.succeedWhen(() -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_6") && !IronManSuitUpManager.inTransition(p), "H: back in it");

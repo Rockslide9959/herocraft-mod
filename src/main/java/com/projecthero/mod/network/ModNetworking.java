@@ -215,6 +215,7 @@ public final class ModNetworking {
 				case H_UP -> com.projecthero.mod.ironman.ability.IronManHKey.release(context.player(), false);
 				case H_CANCEL -> com.projecthero.mod.ironman.ability.IronManHKey.release(context.player(), true);
 				case MK12_SENTRY -> com.projecthero.mod.ironman.ability.IronManHKey.chooseSentry(context.player());
+				case MK12_NANOTECH -> com.projecthero.mod.ironman.nano.NanoUnit.fold(context.player());
 			}
 		});
 
