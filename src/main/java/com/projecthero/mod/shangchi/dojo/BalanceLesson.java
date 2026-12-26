@@ -25,7 +25,7 @@ public final class BalanceLesson extends Lesson {
 		clock++;
 		if (clock % 6 == 0) { // which one is next, for their eyes only
 			BlockPos n = on < 0 ? teacher.at(DojoBuilder.START) : on >= DojoBuilder.POLES.length ? teacher.at(DojoBuilder.GOAL) : teacher.at(DojoBuilder.POLES[on]);
-			((ServerLevel) level()).sendParticles(p, ParticleTypes.WAX_ON, true, n.getX() + 0.5, n.getY() + 1.15, n.getZ() + 0.5, 4, 0.25, 0.05, 0.25, 0.1);
+			((ServerLevel) trialLevel()).sendParticles(p, ParticleTypes.WAX_ON, true, n.getX() + 0.5, n.getY() + 1.15, n.getZ() + 0.5, 4, 0.25, 0.05, 0.25, 0.1);
 		}
 		if (on < 0) {
 			if (clock % 40 == 1) {
@@ -39,7 +39,7 @@ public final class BalanceLesson extends Lesson {
 			return;
 		}
 		if (on == DojoBuilder.POLES.length && over(DojoBuilder.GOAL, 1.7) && p.onGround()) {
-			level().playSound(null, teacher.at(DojoBuilder.GOAL), SoundEvents.BELL_BLOCK, net.minecraft.sounds.SoundSource.BLOCKS, 1.2f, 1);
+			trialLevel().playSound(null, teacher.at(DojoBuilder.GOAL), SoundEvents.BELL_BLOCK, net.minecraft.sounds.SoundSource.BLOCKS, 1.2f, 1);
 			passed();
 			return;
 		}
@@ -77,7 +77,7 @@ public final class BalanceLesson extends Lesson {
 		bar(why);
 		note(SoundEvents.PLAYER_SPLASH, p.blockPosition(), 0.5f, 1.2f);
 		Vec3 to = Vec3.atBottomCenterOf(teacher.at(DojoBuilder.START)).add(0, 1, 0), look = Vec3.atCenterOf(teacher.at(DojoBuilder.POLES[1])).subtract(to);
-		p.teleportTo((ServerLevel) level(), to.x, to.y, to.z, (float) Math.toDegrees(Math.atan2(-look.x, look.z)), 15);
+		p.teleportTo((ServerLevel) trialLevel(), to.x, to.y, to.z, (float) Math.toDegrees(Math.atan2(-look.x, look.z)), 15);
 		p.setDeltaMovement(Vec3.ZERO);
 		p.hurtMarked = true;
 		p.resetFallDistance();
