@@ -648,3 +648,5 @@ Harness: `scratchpad/v01811/bigcity` (`client.sh`, `pack.sh` for the finished ja
 - All 1,444 chunks from the middle outwards and in random order: 18,772 sections identical.
 - 6,366,294 planned blocks: only frozen water and snow on top differ from the plan.
 - Blast into a street and a shop: 1,358 blocks broken, all back within five minutes.
+- An old City, half of it generated before the big ones were switched on: same bounds, same 431 pieces, 11 to 16 of 5,776
+  sections differ from an ordinary run. Two ordinary runs differ in 11, in the same chunks: that is the game's own randomness.
