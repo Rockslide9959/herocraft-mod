@@ -221,6 +221,7 @@ public final class PowerArmour {
 				|| com.projecthero.mod.omnitrix.Omnitrix.transformed(player)
 				|| com.projecthero.mod.moonknight.ability.MoonKnightAbilityManager.hasContext(player)
 				|| com.projecthero.mod.blackpanther.BlackPanther.suited(player)
+				|| com.projecthero.mod.doomarmour.DoomArmour.worn(player) // v0.18.11
 				|| com.projecthero.mod.maxsteel.MaxSteel.isTransformed(player)
 				|| com.projecthero.mod.shazam.Shazam.transformed(player)
 				|| com.projecthero.mod.miraculous.Miraculous.transformed(player)

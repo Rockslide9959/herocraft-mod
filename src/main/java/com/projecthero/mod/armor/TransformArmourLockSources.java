@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 public final class TransformArmourLockSources {
 	/** Guidebook chapter title keys that get the armour line (the Miraculous heroes' pages are added by Kwami in HeroPackGuide). */
 	public static final Set<String> GUIDE_PAGES = Set.of(
-			"projecthero.guide.nova", "projecthero.guide.doctor_fate", "projecthero.guide.dino_charge", "projecthero.guide.max_steel",
+			"projecthero.guide.nova", "projecthero.guide.doctor_fate", "projecthero.guide.doom_armour", "projecthero.guide.dino_charge", "projecthero.guide.max_steel",
 			"projecthero.guide.shazam", "projecthero.guide.green_lantern", "projecthero.guide.symbiote", "projecthero.guide.omnitrix",
 			"projecthero.guide.moon_knight", "projecthero.guide.black_panther", "projecthero.guide.titan_shifter", "projecthero.guide.saiyan",
 			"projecthero.guide.hulk", "projecthero.guide.ghost_rider", "projecthero.guide.blue_beetle", "projecthero.guide.all_might",
@@ -45,6 +45,7 @@ public final class TransformArmourLockSources {
 		TransformArmourLock.register("omnitrix", com.projecthero.mod.omnitrix.Omnitrix::transformed);
 		TransformArmourLock.register("moon_knight", com.projecthero.mod.moonknight.MoonKnight::isTransformed,
 				s -> com.projecthero.mod.moonknight.MoonKnightSuit.isPiece(s.getItem()));
+		TransformArmourLock.register("doctor_doom", com.projecthero.mod.doomarmour.DoomArmour::worn); // v0.18.11
 		TransformArmourLock.register("black_panther", com.projecthero.mod.blackpanther.BlackPanther::suited);
 		TransformArmourLock.register("titan_shifter", p -> com.projecthero.mod.titanshifter.TitanShifter.phase(p).insideForm());
 		TransformArmourLock.register("great_ape", p -> com.projecthero.mod.saiyan.Saiyan.form(p).ape(),

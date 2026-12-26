@@ -18,8 +18,8 @@ import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.TooltipFlag;
 
 /**
- * v0.18.7: Doctor Doom's items. The real reward is still being decided (user: "decide later"), so beating him gives the
- * {@link #SHARD} -- a trophy that says so.
+ * v0.18.7: Doctor Doom's items. Beating him gives the {@link #SHARD}; v0.18.11: it forges the Mask of Doom ({@code doomarmour}), and a
+ * spare one, right-clicked, is the next rank of the armour.
  */
 public final class DoomItems {
 	public static Item SHARD;
@@ -32,9 +32,19 @@ public final class DoomItems {
 	public static void initialize() {
 		SHARD = register("shard_of_dooms_mask", new Item(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC).fireResistant()) {
 			@Override
+			public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player,
+					net.minecraft.world.InteractionHand hand) {
+				ItemStack stack = player.getItemInHand(hand);
+				if (player instanceof net.minecraft.server.level.ServerPlayer sp && com.projecthero.mod.doomarmour.DoomArmour.rankUp(sp)) {
+					stack.consume(1, sp);
+				}
+				return net.minecraft.world.InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+			}
+
+			@Override
 			public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 				tooltip.add(Component.translatable("item.projecthero.shard_of_dooms_mask.hint").withStyle(ChatFormatting.DARK_GREEN));
-				tooltip.add(Component.translatable("item.projecthero.shard_of_dooms_mask.hint2").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+				tooltip.add(Component.translatable("item.projecthero.shard_of_dooms_mask.hint2").withStyle(ChatFormatting.GRAY));
 			}
 
 			@Override
