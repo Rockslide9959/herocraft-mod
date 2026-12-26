@@ -218,6 +218,24 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** One blow from full health to dead: the killing blow must count before the loot is handed out. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aSingleKillingBlowStillCounts(GameTestHelper helper) {
+		ServerPlayer p = player(helper, new Vec3(2.5, 2, 2.5));
+		ViltrumiteBossEntity b = boss(helper, ViltrumKind.KREGG);
+		b.setHealth(1); // even a last hit that took next to nothing, when nobody else fought
+		b.hurt(helper.getLevel().damageSources().playerAttack(p), 100000);
+		helper.assertTrue(!b.isAlive(), "one blow kills");
+		helper.assertTrue(count(p, ViltrumGear.TROPHIES.get(ViltrumKind.KREGG).asItem()) == 1 && count(p, ViltrumItems.VILTRUMITE_PLATING) >= 6, "and pays");
+		ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(helper.getLevel());
+		v.moveTo(helper.absoluteVec(new Vec3(5.5, 2, 5.5)), 0, 0);
+		v.setNoAi(true);
+		helper.getLevel().addFreshEntity(v);
+		v.hurt(helper.getLevel().damageSources().playerAttack(p), 100000);
+		helper.assertTrue(!v.isAlive() && v.damagers(ViltrumRewards.CREW_SHARE).contains(p.getUUID()), "a soldier killed in one blow counts as fought");
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void spoilsWaitForTheDeadAndSurviveASave(GameTestHelper helper) {
 		ServerLevel l = helper.getLevel();

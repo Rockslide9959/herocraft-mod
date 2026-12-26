@@ -106,6 +106,8 @@ public class ViltrumiteEntity extends Monster {
 	private int lastHurtTick = -1000;
 	/** v0.18.11: health each player has taken off it (what counts as having fought it, {@link ViltrumRewards}). */
 	protected final java.util.Map<UUID, Float> dealt = new java.util.HashMap<>();
+	/** Its health when the blow now landing began, -1 once that blow is counted: the killing blow has to count before the loot is handed out. */
+	private float beforeBlow = -1;
 	/** Where it patrols when it has no one to fight (its outpost's core), and how far. */
 	protected BlockPos home;
 	protected int patrolRadius = 24;
@@ -1487,11 +1489,11 @@ public class ViltrumiteEntity extends Monster {
 		if (act == Act.STAGGER) {
 			amount *= STAGGER_DAMAGE;
 		}
-		float before = getHealth();
+		beforeBlow = getHealth();
 		boolean hurt = super.hurt(source, amount);
 		if (hurt) {
 			lastHurtTick = tickCount;
-			credit(source.getEntity(), before - Math.max(0, getHealth()));
+			countBlow(source);
 			if (source.getEntity() instanceof LivingEntity attacker && validTarget(attacker)) {
 				threat.record(source, amount); // damage is threat; acquire() switches when someone clearly out-threatens the target
 				if (getTarget() == null) {
@@ -1500,6 +1502,13 @@ public class ViltrumiteEntity extends Monster {
 			}
 		}
 		return hurt;
+	}
+
+	private void countBlow(DamageSource source) {
+		if (beforeBlow >= 0) {
+			credit(source.getEntity(), beforeBlow - Math.max(0, getHealth()));
+			beforeBlow = -1;
+		}
 	}
 
 	/** v0.18.11: {@code who} took {@code health} off it. */
@@ -1572,6 +1581,7 @@ public class ViltrumiteEntity extends Monster {
 
 	@Override
 	public void die(DamageSource source) {
+		countBlow(source);
 		super.die(source);
 		if (level() instanceof ServerLevel sl) {
 			ViltrumInvasion.onViltrumiteDied(sl, this);

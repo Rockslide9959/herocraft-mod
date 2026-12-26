@@ -144,7 +144,11 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	/** v0.18.11: who earned a share: {@link ViltrumRewards#SHARE} of its max health in damage; if nobody did that much, everyone who hurt it. */
 	public Set<UUID> earned() {
 		Set<UUID> real = damagers(ViltrumRewards.SHARE);
-		return real.isEmpty() ? Set.copyOf(fighters) : real;
+		if (real.isEmpty()) {
+			real.addAll(fighters);
+			real.addAll(dealt.keySet()); // the killing blow is in here, not yet in fighters
+		}
+		return real;
 	}
 
 	/** v0.18.11: nothing on the ground: everyone who fought gets their own ({@link ViltrumRewards}). */
