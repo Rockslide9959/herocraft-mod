@@ -833,10 +833,12 @@ public final class SuitFlight {
 		}
 		// (a way of its own is no progress yet: a part that keeps finding one and gets nowhere on it must not start its count again)
 		if (b.route == plan.route && (b.route != b.on || b.lost == 0 && (b.aim > b.reached || b.aim >= b.route.size() - 1))) {
+			if (b.route != b.on || b.aim > b.reached) { // (only aiming at the end again, after a swing in front of a doorway, is no way further)
+				b.swung = 0;
+			}
 			b.on = b.route;
 			b.reached = b.aim;
 			b.away = 0;
-			b.swung = 0;
 		} else if (++b.away > (b.route.is(Math.min(b.aim, b.route.size() - 1), FlightRoute.FREE) /* (land that is slow to come) */ || plan.route.waiting || plan.held() || b.cutOff ? 1200 : 500)) {
 			b.away = 0;
 			b.reached = 0;
