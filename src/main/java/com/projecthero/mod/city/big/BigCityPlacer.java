@@ -71,6 +71,10 @@ public final class BigCityPlacer {
 
 	/** Builds one chunk of a City into a finished chunk. */
 	public static void chunk(ServerLevel level, CityPlan p, ChunkPos pos) {
+		// the land around has to be there too: a scarecrow's pumpkin looks for a snow golem beside it and fails in unloaded land
+		for (int i = 0; i < 9; i++) {
+			level.getChunk(pos.x - 1 + i % 3, pos.z - 1 + i / 3);
+		}
 		LevelChunk c = level.getChunk(pos.x, pos.z);
 		Structure s = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(BigCityStructure.KEY);
 		BigCityPiece piece = new BigCityPiece(p, pos);

@@ -650,3 +650,8 @@ Harness: `scratchpad/v01811/bigcity` (`client.sh`, `pack.sh` for the finished ja
 - Blast into a street and a shop: 1,358 blocks broken, all back within five minutes.
 - An old City, half of it generated before the big ones were switched on: same bounds, same 431 pieces, 11 to 16 of 5,776
   sections differ from an ordinary run. Two ordinary runs differ in 11, in the same chunks: that is the game's own randomness.
+- Server cost without a window (`CityProfileGameTests.java.txt`, `prof.sh`; middle 17 x 17 chunks awake, 4 processor cores, low
+  priority): 94 villagers cost about 9 ms a tick, 0.09 ms each. A third of that is looking for a bed or a job. After five
+  minutes 40 of the 94 had no bed and 38 no job, though the City has far more of both: part 3 (homes and jobs) should give them out.
+- `BigCityPlacer.chunk` loads the land around first: a scarecrow's pumpkin at a chunk's edge looks for a snow golem beside it
+  and brought the server down when that land was not loaded (`/place` only, never natural Cities).

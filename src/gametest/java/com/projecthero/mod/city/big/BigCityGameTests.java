@@ -161,4 +161,35 @@ public class BigCityGameTests implements FabricGameTest {
 		helper.assertTrue(ours.applyAdditionalChunkRestrictions(0, 0, 42L) == !BigCities.enabled(), "old Cities stop only once the big ones are on");
 		helper.succeed();
 	}
+
+	/** A scarecrow at the edge of a chunk: building it (/place) must not fail on the unloaded land beside it. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void bigCityPlacesScarecrowsAtChunkEdges(GameTestHelper helper) {
+		CityPlan p = plan(5, 600);
+		for (int i = 0; i < p.lots().size(); i++) {
+			Lot l = p.lots().get(i);
+			for (int z = p.cz + l.v() >> 4; z <= p.cz + l.maxV() >> 4; z++) {
+				for (int x = p.cx + l.u() >> 4; x <= p.cx + l.maxU() >> 4; x++) {
+					if (!p.covers(x, z, 0) || !pumpkinAtEdge(CityPainter.paint(p, x, z, null))) {
+						continue;
+					}
+					BigCityPlacer.chunk(helper.getLevel(), p, new net.minecraft.world.level.ChunkPos(x, z));
+					helper.succeed();
+					return;
+				}
+			}
+		}
+		helper.fail("no scarecrow at a chunk's edge in this City: pick another seed");
+	}
+
+	private static boolean pumpkinAtEdge(ChunkCanvas c) {
+		for (int i = 0; i < c.cells.length; i++) {
+			int x = i & 15;
+			int z = i >> 4 & 15;
+			if (c.cells[i] != null && c.cells[i].is(net.minecraft.world.level.block.Blocks.CARVED_PUMPKIN) && (x == 0 || x == 15 || z == 0 || z == 15)) {
+				return true;
+			}
+		}
+		return false;
+	}
 }
