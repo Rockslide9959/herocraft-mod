@@ -1,7 +1,5 @@
 package com.projecthero.mod.city.big;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -267,37 +265,4 @@ public final class CityPainter {
 		}
 	}
 
-	// ---------------------------------------------------------------- "what belongs here?"
-
-	private record Key(long city, long chunk) {
-	}
-
-	private static final Map<Key, ChunkCanvas> RECENT = new LinkedHashMap<>(64, 0.75f, true) {
-		@Override
-		protected boolean removeEldestEntry(Map.Entry<Key, ChunkCanvas> eldest) {
-			return size() > 48;
-		}
-	};
-
-	/** The painted chunk, kept for a while: for asking about single blocks. */
-	public static ChunkCanvas canvas(CityPlan plan, int chunkX, int chunkZ, int[] natural) {
-		Key k = new Key(plan.id() ^ plan.seed, net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ));
-		synchronized (RECENT) {
-			ChunkCanvas c = RECENT.get(k);
-			if (c != null) {
-				return c;
-			}
-		}
-		ChunkCanvas c = paint(plan, chunkX, chunkZ, natural);
-		synchronized (RECENT) {
-			RECENT.put(k, c);
-		}
-		return c;
-	}
-
-	public static void clear() {
-		synchronized (RECENT) {
-			RECENT.clear();
-		}
-	}
 }

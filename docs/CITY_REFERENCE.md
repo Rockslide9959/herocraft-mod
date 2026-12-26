@@ -610,3 +610,12 @@ No other surface structure within 7 chunks, no trees, ponds or cave features ins
 
 `BigCityGameTests` (same seed same City, chunks independent of order, doors on the street net, marks, old spread
 unchanged). In-game harness: `scratchpad/v01811/bigcity/`.
+
+### Drawings and other places (v0.18.11)
+
+- `Drawings`: a chunk of a big City is drawn on its own low-priority thread as soon as it loads, and kept in a small form
+  (about 13 KB) until it unloads, plus the last 48. `BigCityLayout.at` / `forEach` read only that. A question that comes
+  before a chunk's turn draws it on the asking thread.
+- `BigCityGuard`: no structure of any step starts within 8 chunks of a big City, except the deep steps (strongholds,
+  underground decoration, ores) and deep places such as ancient cities and trial chambers.
+- Repair Benches: 12 per City (five in each of `depot_west` and `depot_east`, two in the old maintenance depot).

@@ -15,15 +15,16 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 /** Keeps the rest of world generation out of a big City's land. */
 public final class BigCityGuard {
 	/** Places on the surface keep this many chunks away. */
-	private static final int PLACES = 7;
+	private static final int PLACES = 8;
 
 	private BigCityGuard() {
 	}
 
 	public static boolean blocksStructure(RandomState random, Structure s, ChunkPos chunk) {
 		GenerationStep.Decoration step = s.step();
-		if (s instanceof BigCityStructure || step != GenerationStep.Decoration.SURFACE_STRUCTURES && step != GenerationStep.Decoration.UNDERGROUND_STRUCTURES
-				&& step != GenerationStep.Decoration.LAKES && step != GenerationStep.Decoration.LOCAL_MODIFICATIONS) {
+		// (v0.18.11: our craters and other late places come in the last step, so everything counts but the deep steps)
+		if (s instanceof BigCityStructure || step == GenerationStep.Decoration.STRONGHOLDS || step == GenerationStep.Decoration.UNDERGROUND_DECORATION
+				|| step == GenerationStep.Decoration.UNDERGROUND_ORES) {
 			return false;
 		}
 		// deep places (ancient cities, trial chambers) are underground structures too, but far below the metro

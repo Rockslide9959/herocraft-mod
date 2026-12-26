@@ -5,8 +5,7 @@ import com.projecthero.mod.city.CityLayout;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -19,58 +18,65 @@ public final class BigCityLayout implements CityLayout {
 		this.plan = plan;
 	}
 
-	/** The painted chunk, or null if it can't be known just now (a chunk of the outer edge that isn't loaded). */
-	private ChunkCanvas canvas(ServerLevel level, int chunkX, int chunkZ) {
+	/** The chunk's drawing, or null if it can't be known just now (a chunk of the outer edge that isn't loaded). */
+	private Drawings.Drawn drawn(ServerLevel level, int chunkX, int chunkZ) {
 		if (!plan.covers(chunkX, chunkZ, 0)) {
 			return null;
 		}
 		int[] natural = null;
-		if (BigCityPiece.wild(plan, new net.minecraft.world.level.ChunkPos(chunkX, chunkZ))) {
+		if (BigCityPiece.wild(plan, new ChunkPos(chunkX, chunkZ))) {
 			LevelChunk c = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-			StructureStart s = c == null ? null : c.getStartForStructure(level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(BigCityStructure.KEY));
-			if (s == null || !s.isValid() || !(s.getPieces().get(0) instanceof BigCityPiece p) || p.natural() == null) {
+			natural = c == null ? null : natural(level, c);
+			if (natural == null) {
 				return null;
 			}
-			natural = p.natural();
 		}
-		return CityPainter.canvas(plan, chunkX, chunkZ, natural);
+		return Drawings.get(plan, chunkX, chunkZ, natural);
 	}
 
-	private static Part part(ChunkCanvas c, int row) {
-		BlockState s = c.cells[row];
-		if (s == null || s.isAir() || s.getBlock() instanceof LiquidBlock) {
-			return null;
+	/** How high the land was before the City came, as the chunk's own piece remembers it; or null. */
+	private static int[] natural(ServerLevel level, LevelChunk c) {
+		StructureStart s = c.getStartForStructure(level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(BigCityStructure.KEY));
+		return s != null && s.isValid() && s.getPieces().get(0) instanceof BigCityPiece p ? p.natural() : null;
+	}
+
+	/** One of the City's chunks has loaded: draw it now, in the background, so that the first question finds it ready. */
+	static void chunkLoaded(CityPlan plan, ServerLevel level, LevelChunk c) {
+		int[] natural = null;
+		if (BigCityPiece.wild(plan, c.getPos())) {
+			natural = natural(level, c);
+			if (natural == null) {
+				return;
+			}
 		}
-		return new Part(s, switch (c.kinds[row]) {
-			case ChunkCanvas.GROUND -> Kind.GROUND;
-			case ChunkCanvas.ROAD -> Kind.ROAD;
-			default -> Kind.BUILDING;
-		});
+		Drawings.loaded(plan, c.getPos().x, c.getPos().z, natural);
 	}
 
 	@Override
 	public Part at(ServerLevel level, BlockPos pos) {
-		ChunkCanvas c = canvas(level, pos.getX() >> 4, pos.getZ() >> 4);
-		int row = c == null ? -1 : pos.getY() - c.minY;
-		return row < 0 || row >= c.height ? null : part(c, (row << 8) | ((pos.getZ() & 15) << 4) | (pos.getX() & 15));
+		Drawings.Drawn d = drawn(level, pos.getX() >> 4, pos.getZ() >> 4);
+		return d == null ? null : d.at(pos.getY() - d.minY, ((pos.getZ() & 15) << 4) | (pos.getX() & 15));
 	}
 
 	@Override
 	public void forEach(ServerLevel level, BoundingBox clip, Visitor out) {
 		for (int cz = clip.minZ() >> 4; cz <= clip.maxZ() >> 4; cz++) {
 			for (int cx = clip.minX() >> 4; cx <= clip.maxX() >> 4; cx++) {
-				ChunkCanvas c = canvas(level, cx, cz);
-				if (c == null) {
+				Drawings.Drawn d = drawn(level, cx, cz);
+				if (d == null) {
 					continue;
 				}
-				for (int y = Math.max(clip.minY(), c.minY); y <= Math.min(clip.maxY(), c.minY + c.height - 1); y++) {
+				for (int y = Math.max(clip.minY(), d.minY); y <= Math.min(clip.maxY(), d.minY + d.height - 1); y++) {
+					if (d.blank(y - d.minY)) {
+						continue;
+					}
 					for (int i = 0; i < 256; i++) {
 						int x = (cx << 4) + (i & 15);
 						int z = (cz << 4) + (i >> 4);
 						if (x < clip.minX() || x > clip.maxX() || z < clip.minZ() || z > clip.maxZ()) {
 							continue;
 						}
-						Part p = part(c, ((y - c.minY) << 8) | i);
+						Part p = d.at(y - d.minY, i);
 						if (p != null) {
 							out.accept(new BlockPos(x, y, z), p.state(), p.kind());
 						}

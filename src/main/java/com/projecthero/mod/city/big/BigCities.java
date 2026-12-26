@@ -86,6 +86,20 @@ public final class BigCities {
 		});
 		ServerWorldEvents.UNLOAD.register((server, level) -> CitySites.unbind(level));
 		CityLocator.addSource(new Source());
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+			CitySites sites = CitySites.of(level);
+			CityPlan p = sites == null ? null : sites.cityNear(chunk.getPos().x, chunk.getPos().z, 0);
+			if (p != null) {
+				BigCityLayout.chunkLoaded(p, level, chunk);
+			}
+		});
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+			CitySites sites = CitySites.of(level);
+			CityPlan p = sites == null ? null : sites.cityNear(chunk.getPos().x, chunk.getPos().z, 0);
+			if (p != null) {
+				Drawings.unloaded(p, chunk.getPos().x, chunk.getPos().z);
+			}
+		});
 		BigCityPlacer.initialize();
 	}
 
@@ -141,7 +155,7 @@ public final class BigCities {
 	public static void clearSessionState() {
 		CitySites.clearAll();
 		AREAS.clear();
-		CityPainter.clear();
+		Drawings.clear();
 		Models.clear();
 		BigCityPlacer.clear();
 	}
