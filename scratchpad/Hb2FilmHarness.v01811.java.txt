@@ -1195,6 +1195,13 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		if (h) {
 			at(c, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(s ->
 					System.out.println("[HARNESS] step in " + s.use(p, false)))));
+		} else if (a.contains("hand")) {
+			at(c, () -> server(mc, p -> {
+				for (int i = 0; i < 4; i++) {
+					p.getInventory().add(p.getItemBySlot(SLOTS[i]).copy());
+					p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+				}
+			}));
 		} else if (a.contains("old")) { // as it went before the fix: the old suit moved out of the way, piece by piece
 			at(c, () -> server(mc, p -> {
 				ItemStack key = p.getInventory().getItem(0);

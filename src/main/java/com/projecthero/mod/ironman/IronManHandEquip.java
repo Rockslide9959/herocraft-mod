@@ -100,6 +100,10 @@ public final class IronManHandEquip {
 		if (last == null || !TonyStark.hasPower(p) || locked(p)) {
 			return; // first tick seen (a login keeps its suit as it was), no power, or a managed path owns the slots
 		}
+		if (now[0] != null && !now[0].equals(last[0]) && IronManFaceplate.isOpen(p)) {
+			// v0.18.11 (user: "the hb 2 helmet doesnt show"): a helmet swapped in by hand is shut, however the one before it was left
+			p.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		}
 		TonyStarkState s = TonyStark.state(p);
 		for (int i = 0; i < 4; i++) {
 			String suit = now[i];

@@ -16,6 +16,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManDamage;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFaceplate;
+import com.projecthero.mod.ironman.IronManHandEquip;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.crate.HulkbusterCrate;
 import com.projecthero.mod.ironman.crate.HulkbusterOrbit;
@@ -245,6 +246,25 @@ public class IronManHulkbusterV2InnerSuitGameTests implements FabricGameTest {
 		}
 		h.assertTrue(IronManSuitUpManager.quickEquip(p, V2) && IronManArmor.wearingFullSuit(p, V2), "on");
 		h.assertTrue(HulkbusterInnerSuit.stashed(p, 2).is(Items.IRON_LEGGINGS), "the leggings under it");
+		done(h, p);
+		h.succeed();
+	}
+
+	/** Swapped on piece by piece in the armour slots, over a suit whose helmet is folded back: the V2's helmet is there, and shut. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void byHandOverAnOpenHelmet(GameTestHelper h) {
+		ServerPlayer p = pilot(h, "mark_14");
+		IronManHandEquip.tick(p);
+		IronManFaceplate.toggle(p);
+		h.assertTrue(IronManFaceplate.isOpen(p), "folded back");
+		for (int i = 0; i < 4; i++) {
+			ItemStack old = p.getItemBySlot(SLOTS[i]).copy();
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(V2, TYPES[i])));
+			p.getInventory().add(old);
+			IronManHandEquip.tick(p);
+		}
+		h.assertTrue(IronManArmor.wearingFullSuit(p, V2) && count(p, "mark_14") == 4, "all swapped");
+		h.assertFalse(IronManFaceplate.isOpen(p), "its helmet is shut");
 		done(h, p);
 		h.succeed();
 	}
