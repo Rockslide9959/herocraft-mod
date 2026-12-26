@@ -21,6 +21,10 @@ import net.minecraft.world.level.GameRules;
  * v0.16.7 (user) Hulkbuster "Veronica" overhaul, Age of Ultron: "i want the hulkbuster to be able to be worn even if you're
  * already wearing an iron man armour and it shouldnt break anything or delete any other armours please".
  *
+ * <p>v0.18.11 (user: "it should work the same as the hb 1 where u can wear another suit underneath"): the Hulkbuster V2 (Mk XV) does all of
+ * this too, however it goes on (its Uplink, H, walking into the parked suit, from the pack) and however it comes off. Never one
+ * Hulkbuster inside the other.
+ *
  * <p>When the Hulkbuster goes on ({@link #stash} -- the Sentry / crate step-in, the mid-air build) whatever armour the
  * player has on -- any Iron Man suit, Era I or II, or any other armour -- comes off into a saved per-player "inner suit"
  * ({@link ModAttachments#HULKBUSTER_INNER_SUIT}): the four real stacks, whole (every component), an Iron Man suit's live
@@ -56,7 +60,26 @@ public final class HulkbusterInnerSuit {
 		});
 	}
 
-	/** Is any Hulkbuster piece in an armour slot? */
+	/** Is this suit worn over others: a Hulkbuster, the first or the V2? */
+	public static boolean outer(String suitId) {
+		return HulkbusterParts.SUIT_ID.equals(suitId) || com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId);
+	}
+
+	private static boolean outer(ItemStack s) {
+		return s.getItem() instanceof IronManArmorItem a && outer(a.suitId());
+	}
+
+	/** Is any piece of either Hulkbuster in an armour slot? */
+	public static boolean wearingOuter(Player p) {
+		for (EquipmentSlot s : SLOTS) {
+			if (outer(p.getItemBySlot(s))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Is any Hulkbuster I piece in an armour slot? */
 	public static boolean wearingHulkbusterPiece(Player p) {
 		for (EquipmentSlot s : SLOTS) {
 			if (p.getItemBySlot(s).getItem() instanceof IronManArmorItem a && HulkbusterParts.SUIT_ID.equals(a.suitId())) {
@@ -72,8 +95,8 @@ public final class HulkbusterInnerSuit {
 		return t != null && !t.isEmpty();
 	}
 
-	/** The stashed stack for armour slot {@code i} (0 head .. 3 feet), EMPTY if none. */
-	public static ItemStack stashed(ServerPlayer p, int i) {
+	/** The stashed stack for armour slot {@code i} (0 head .. 3 feet), EMPTY if none. Both sides (the suit-up shows the pilot in it). */
+	public static ItemStack stashed(Player p, int i) {
 		CompoundTag t = p.getAttached(ModAttachments.HULKBUSTER_INNER_SUIT);
 		if (t == null || !t.contains(KEYS[i], Tag.TAG_COMPOUND)) {
 			return ItemStack.EMPTY;
@@ -93,8 +116,17 @@ public final class HulkbusterInnerSuit {
 	 * already there (should not happen) is merged: what it holds stays, anything worn on top goes to the pack.
 	 */
 	public static void stash(ServerPlayer p) {
+		stashUnseen(p);
+		p.inventoryMenu.broadcastChanges();
+	}
+
+	/**
+	 * The same, for a suit-up that is about to start: the clients are not told of the empty slots yet. The caller starts the suit-up and
+	 * only then sends the slots, or the wearer would stand there in their own clothes for a moment.
+	 */
+	public static void stashUnseen(ServerPlayer p) {
 		String worn = IronManArmor.wornSuitId(p);
-		IronManSuit suit = worn == null || HulkbusterParts.SUIT_ID.equals(worn) ? null : IronManSuits.byId(worn);
+		IronManSuit suit = worn == null || outer(worn) ? null : IronManSuits.byId(worn);
 		if (suit != null) {
 			if (IronManFlight.isFlying(p)) {
 				IronManFlight.setFlying(p, false);
@@ -106,7 +138,7 @@ public final class HulkbusterInnerSuit {
 		boolean any = false;
 		for (int i = 0; i < 4; i++) {
 			ItemStack st = p.getItemBySlot(SLOTS[i]);
-			if (st.isEmpty() || st.getItem() instanceof IronManArmorItem a && HulkbusterParts.SUIT_ID.equals(a.suitId())) {
+			if (st.isEmpty() || outer(st)) {
 				continue;
 			}
 			ItemStack out = st.copy();
@@ -130,12 +162,11 @@ public final class HulkbusterInnerSuit {
 		if (suit != null) {
 			TonyStark.setActiveSuit(p, "");
 		}
-		p.inventoryMenu.broadcastChanges();
 	}
 
 	/** Every player tick: put the inner suit back on once no Hulkbuster piece is worn (and no build is running). */
 	public static void tick(ServerPlayer p) {
-		if (!has(p) || !p.isAlive() || wearingHulkbusterPiece(p) || com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(p)) {
+		if (!has(p) || !p.isAlive() || wearingOuter(p) || com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(p)) {
 			return;
 		}
 		restore(p);

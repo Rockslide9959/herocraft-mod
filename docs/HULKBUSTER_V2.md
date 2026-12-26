@@ -114,6 +114,16 @@ ordinary parked suit, so a log-out, death or portal on the way just calls the tr
 
 It is too big for the Gantry, which says so.
 
+## Over another suit (user, 2026-12-26: "it should work the same as the hb 1 where u can wear another suit underneath")
+
+The same `HulkbusterInnerSuit` as the Hulkbuster I (`outer(suitId)` = either of them). Whatever is worn, any Iron Man suit (Era I too, cloaked or
+with its helmet back) or any other armour, is stashed whole with its integrity and energy before the four pieces go on: Uplink, H
+(`HulkbusterCall`), stepping into the parked suit (`canWrap` / `equipOnto`), from the pack (`quickEquip`). It is back on in the tick the last V2 piece
+comes off, by any route: Sentry Mode, orbit, wreck, a platform, a hand, a revoke (then into the pack). Death drops it or keeps it with
+keepInventory; it is saved with the player. Defense never rescues somebody who has a suit on. Never one Hulkbuster inside the other.
+The stash is synced, so the suit-up and suit-down show the pilot in what they wear (`HulkbusterBuildRenderer.innerSuit`).
+Gametests: `IronManHulkbusterV2InnerSuitGameTests`.
+
 ## Its Uplink (user, 2026-12-25: "the hulkbuster 2 doesnt get a uplink button")
 
 As the first Hulkbuster's (`HULKBUSTER_V0167.md`), with an Uplink of its own: `hulkbuster_2_uplink`, "Mk XV Hulkbuster V2 Uplink", icon from
@@ -123,7 +133,7 @@ As the first Hulkbuster's (`HULKBUSTER_V0167.md`), with an Uplink of its own: `h
   slot of its own kind. Someone may own both, or several: `keyless` / Re-link go through them one at a time and name the suit.
 - **Right-click, suit in orbit**: the four pieces go from the slot onto the caller within one tick, then the approved suit-up runs
   (`HulkbusterAssembly.startUp`): on the ground, falling, flying, in any dimension. No energy cost.
-- It stays in orbit, with a line saying why: no space 4 blocks high; no free slots for what is worn now; an Era I suit on (Gantry only); the first
+- It stays in orbit, with a line saying why: no space 4 blocks high; the first
   Hulkbuster on; 0 integrity; another called suit on its way.
 - **Right-click in the suit** (standing on the ground): the suit-down, and on its last tick the pieces go up as they are. Cut short by a log-out, a death or
   a teleport, the suit is simply still worn. Only the Uplink of the worn suit does it.

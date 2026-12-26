@@ -329,6 +329,7 @@
       "com.projecthero.mod.gametest.IronManHKeyGameTests",
       "com.projecthero.mod.gametest.IronManEraThreeBaseGameTests",
       "com.projecthero.mod.gametest.IronManHulkbusterV2GameTests",
+      "com.projecthero.mod.gametest.IronManHulkbusterV2InnerSuitGameTests",
       "com.projecthero.mod.gametest.IronManHulkbusterV2UplinkGameTests",
       "com.projecthero.mod.gametest.IronManFoldingHelmetGameTests",
       "com.projecthero.mod.gametest.IronManEraTwoSneakCGameTests",
