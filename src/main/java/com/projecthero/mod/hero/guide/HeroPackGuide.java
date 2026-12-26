@@ -2569,10 +2569,10 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.crime." + section + ".body");
 			}
 		}));
-		// v0.16.2: Cities (CH_CITY) -- City part A: the structure, its rings and buildings, how to find one
+		// Cities (CH_CITY): v0.18.11 the 600-block City, and a word on the older ones
 		out.add(chapter("projecthero.guide.city", lines -> {
 			para(lines, "projecthero.guide.city.body");
-			for (String section : new String[]{"finding", "rings", "downtown", "town", "village", "villagers"}) {
+			for (String section : new String[]{"finding", "districts", "towers", "below", "villagers", "older"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.city." + section);
 				para(lines, "projecthero.guide.city." + section + ".body");

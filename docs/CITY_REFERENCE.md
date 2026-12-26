@@ -530,3 +530,83 @@ Every test builds its own City. It places blocks, captures them into a template 
   vanilla spawn protection is respected.
 - The Doctor "injured villagers walk to the hospital" behaviour.
 - The bank heist itself (only the hook exists).
+
+---
+
+## Part C: the 600-block City (v0.18.11, City v2 part 2)
+
+Design: `docs/CITY_V2_DESIGN.md`. Code: `com.projecthero.mod.city.big`. The Cities above (parts A and B) are untouched: a
+world that has one keeps it, with all its systems; only new land gets big ones.
+
+### Switches and settings
+
+* `BigCities.READY` turns the feature on for players; `-Dprojecthero.bigcity=true` forces it for tests.
+* `config/projecthero_city.json`, section `bigCity`: `enabled`, `sizeBlocks` (600; 300 to 1200), `spacingBlocks` (3200),
+  `villagers` (250 for a 600-block City; others get their share by area).
+
+### Ids
+
+| What | Id |
+|---|---|
+| Structure, type, piece | `projecthero:big_city`, `projecthero:big_city`, `projecthero:big_city_chunk` |
+| Structure set / placement types | `projecthero:big_city` / `projecthero:big_city` and `projecthero:old_city` |
+| Tags | `#projecthero:city` and `#projecthero:on_city_maps` hold both kinds, so City Maps and `/locate` find either |
+| `/place structure projecthero:big_city` | builds one here, spread over ticks (35 ms per tick) |
+
+### Why it is not a jigsaw
+
+A structure start can only be referenced from 8 chunks away, so no jigsaw reaches 300 blocks. Instead the whole City is
+**planned at once from the seed** (`CityPlanner` -> `CityPlan`) and every chunk of the footprint carries its own small
+structure start with one piece that **paints only its own 16 x 16** (`CityPainter` -> `ChunkCanvas` -> `CityWriter`).
+Painting reads the plan and nothing from the world but the natural heights at the outer edge (saved in the piece), so
+the order in which chunks generate can never matter and nothing is cut off at a chunk edge.
+
+### Choosing a site (`CitySites`, `SiteFinder`)
+
+The map is cut into cells of `spacingBlocks`; each has at most one City. The first question about a cell decides it for
+good and writes it to `<dimension>/data/projecthero_big_cities/` (with the plan once it is laid out), so a later version
+or another config never moves a City. Ground heights come from the noise router's depth, about 300 times faster than a
+real height lookup. A site with any chunk that is already explored is turned down.
+
+### The plan
+
+3 x 3 districts at 600 blocks (`n` grows with the size), each on one level, split by 16-wide green steps the streets run
+down. Avenues (15 wide) run through the middle of every row and column; streets, alleys and footpaths divide the
+districts into lots; a 44-wide ring of farms runs into the wild land. Coordinates `(u, v)` are blocks from the centre.
+`CityPlan` answers for any position without loading anything: `districtAt`, `groundAt`, `surfaceAt`, `lotAt`, `roadAt`,
+`water`.
+
+### Buildings
+
+`Buildings` lists the types (size, floors, districts); `Architect` draws one (`Homes`, `Towers`, `Civic`, `Works`,
+`Greens`; toolbox `Kit` -> `Draft` -> `Rooms`), and `Templates` brings in part A's buildings as `old/<name>`. A building
+is a `Model` in its own coordinates, front at the highest z, `y = 0` the ground. `Models` keeps drawn ones.
+
+* `Draft.brighten()` floods the building with light and hangs a lamp wherever something could spawn in the dark.
+* `Draft.reach()` walks it from its doors and takes out any bed, workplace or villager spot nobody can get to.
+* **Marks** (`Model.Mark`): `VILLAGER`, `DOOR`, `CITY_TABLE` (City Hall) and `CRIME_BOARD` (Police HQ) for part 4,
+  `BASE_WAREHOUSE / BASEMENT / PENTHOUSE / LAB / SEWER / METRO` for hidden bases.
+
+### Streets as data (`StreetNet`)
+
+`StreetNet.of(plan)` is a graph of nodes and links (`WALK, CROSSING, BRIDGE, DOOR, STAIRS, SEWER, METRO`) with
+`nearest(pos)`, `doors(lot)` and `route(from, to)`. It is worked out on a worker thread; `of` returns null until then.
+
+### Below ground (`Underground`)
+
+Sewers under every avenue (walkway 12 below the street), reached by manholes; side chambers. Two metro lines cross under
+the middle, 28 and 37 below the lowest district, one station per district on the middle row and column.
+
+### What stays out (`BigCityGuard` and the `BigCity*Mixin`s)
+
+No other surface structure within 7 chunks, no trees, ponds or cave features inside, no herds at generation.
+`BigCityBreedMixin` stops villagers from having children once a City is full (it has about seven beds per villager).
+
+### Repair
+
+`BigCityLayout` implements `CityLayout` (what belongs at a position: building, road or ground) by painting the chunk again.
+
+### Tests
+
+`BigCityGameTests` (same seed same City, chunks independent of order, doors on the street net, marks, old spread
+unchanged). In-game harness: `scratchpad/v01811/bigcity/`.

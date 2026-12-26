@@ -114,7 +114,7 @@ public final class Buildings {
 		landmark(hi, "observatory", 18, 22, 20, 30, 2, 2);
 		ALL.put("metro_station", new Spec("metro_station", 11, 11, 16, 24, 1, 1, 0, 99, false, null));
 
-		add("skyscraper", 20, 30, 20, 30, 12, 22, 14, false, dt, 60, ca, 6);
+		add("skyscraper", 20, 30, 20, 30, 12, 28, 14, false, dt, 60, ca, 6);
 		add("midrise", 13, 22, 16, 30, 5, 8, 18, false, dt, 14, mk, 14, ca, 14, ho, 10, ot, 3);
 		add("shop", 8, 12, 14, 30, 2, 4, 40, false, dt, 6, mk, 40, ot, 26, ca, 8, ho, 5);
 		add("diner", 12, 16, 14, 24, 1, 1, 4, false, mk, 6, in, 3, ca, 4, dt, 2);
