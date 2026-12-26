@@ -14,6 +14,10 @@ public final class ShangAnim {
 	public static final int SHOOT_R = 9, SHOOT_L = 10;
 	public static final int WHIP = 11, THROW = 12, GRAB = 13, PALM_HOLD = 14, PALM = 15, DRAGON = 16, DASH = 17, KICK = 18, COUNTER = 19, THROW_OVER = 20,
 			SHIELD = 21, HOOK = 22, STOMP = 23, CALL = 24, STEPS = 25, LAND = 26;
+	/** Without rings: the low spin, the high kick, blow after blow, forearms up. And the bow, fist in palm. */
+	public static final int SWEEP = 27, CRESCENT = 28, FLURRY = 29, GUARD = 30, BOW = 31;
+	/** The Temple Master, worn out: on one knee. */
+	public static final int KNEEL = 32;
 
 	private ShangAnim() {
 	}
@@ -27,7 +31,10 @@ public final class ShangAnim {
 			case WHIP -> 20;
 			case THROW -> 20;
 			case GRAB -> 30;
-			case PALM_HOLD, SHIELD, STEPS -> 20000;
+			case PALM_HOLD, SHIELD, STEPS, FLURRY, GUARD, KNEEL -> 20000;
+			case SWEEP -> 18;
+			case CRESCENT -> 16;
+			case BOW -> 34;
 			case PALM -> 18;
 			case DRAGON -> 60;
 			case DASH -> 12;
@@ -55,6 +62,8 @@ public final class ShangAnim {
 			case DRAGON -> 22;
 			case THROW_OVER -> 5;
 			case STOMP -> 6;
+			case SWEEP -> 7;
+			case CRESCENT -> 6;
 			default -> 0;
 		};
 	}

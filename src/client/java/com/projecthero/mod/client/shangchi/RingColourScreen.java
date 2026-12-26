@@ -132,7 +132,7 @@ public final class RingColourScreen extends Screen {
 	@Override
 	public void tick() {
 		LocalPlayer p = Minecraft.getInstance().player;
-		if (p == null || !p.isAlive() || !ShangChi.hasPower(p)) {
+		if (p == null || !p.isAlive() || !ShangChi.hasRings(p)) {
 			onClose();
 		}
 	}

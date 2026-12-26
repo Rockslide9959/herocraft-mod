@@ -202,6 +202,10 @@ public final class QuirkCostume {
 		if (com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.gambit.item.GambitSuitItem.texture(slim(entity)));
 		}
+		// v0.18.11: Shang-Chi's outfit; its headband is a strip of cloth of its own (ShangHeadband), over the wearer's hair
+		if (slot != EquipmentSlot.HEAD && com.projecthero.mod.shangchi.item.ShangOutfitItem.wornIn(entity, slot)) {
+			return tex(com.projecthero.mod.shangchi.item.ShangOutfitItem.texture(slim(entity)));
+		}
 		// v0.17.4: Gyro's suit (the Spin), from its costume skin
 		if (com.projecthero.mod.spin.GyroSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.spin.GyroSuitItem.texture(slim(entity)));
@@ -371,6 +375,7 @@ public final class QuirkCostume {
 		if (!bird && !QuirkSuits.anyWorn(entity) && !com.projecthero.mod.undead.item.UndeadSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.spin.GyroSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.gambit.item.GambitSuitItem.anyWorn(entity)
+				&& !com.projecthero.mod.shangchi.item.ShangOutfitItem.anyWorn(entity) // v0.18.11
 				&& !com.projecthero.mod.rogue.RogueItems.anyWorn(entity) // v0.18.7
 				&& !com.projecthero.mod.supersoldier.item.CapBattleSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.anyWorn(entity)
@@ -397,6 +402,8 @@ public final class QuirkCostume {
 			draw(pose, buffers, light, overlay, parent, slim, DARK_SHADOW_HEAD, true, false, false);
 		} else if (head != null) {
 			draw(pose, buffers, light, overlay, parent, slim, head.id(), true, false, false);
+		} else if (com.projecthero.mod.shangchi.item.ShangOutfitItem.wornIn(entity, EquipmentSlot.HEAD)) {
+			com.projecthero.mod.client.shangchi.ShangHeadband.render(pose, buffers, light, overlay, entity, parent.head);
 		}
 		if (chest != null && !com.projecthero.mod.client.saiyan.SaiyanSsj4Fur.hidesChest(entity)) { // v0.18.5 SSJ4 fur: no chest piece over the fur
 			draw(pose, buffers, light, overlay, parent, slim, chest.id(), false, true, false);

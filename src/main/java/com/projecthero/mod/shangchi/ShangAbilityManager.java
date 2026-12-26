@@ -21,6 +21,9 @@ import net.minecraft.server.level.ServerPlayer;
 public final class ShangAbilityManager {
 	public static final String COMBO = "combo", WHIP = "whip", THROW = "throw", GRAB = "grab", PALM = "palm", DRAGON = "dragon", DASH = "dash", STEPS = "steps",
 			COUNTER = "counter", SHIELD = "shield", STYLE = "style", WHEEL = "wheel", STOMP = "stomp";
+	/** The martial artist's, on the same keys. */
+	public static final String BASE_COMBO = "base_combo", SWEEP = "sweep", CRESCENT = "crescent", TOSS = "toss", IRON = "iron", HUNDRED = "hundred", LEAP = "leap", FLYING = "flying",
+			PARRY = "parry", GUARD = "guard";
 
 	private ShangAbilityManager() {
 	}
@@ -39,8 +42,30 @@ public final class ShangAbilityManager {
 		}
 	}
 
-	/** The plain and the Shift move of a key (HUD, move list, Guidebook). */
-	public static String[] idsOf(AbilitySlot slot) {
+	/** The plain and the Shift move of a key (HUD, move list), with the rings or without. */
+	public static String[] idsOf(AbilitySlot slot, boolean ringed) {
+		return ringed ? ringIds(slot) : switch (slot) {
+			case SLOT_1 -> new String[] { BASE_COMBO, SWEEP };
+			case SLOT_2 -> new String[] { CRESCENT, TOSS };
+			case SLOT_3 -> new String[] { LEAP, FLYING };
+			case SLOT_4 -> new String[] { IRON, HUNDRED };
+			case SLOT_5 -> new String[] { STYLE, STYLE };
+			case SLOT_6 -> new String[] { PARRY, GUARD };
+			default -> new String[0];
+		};
+	}
+
+	/** What a move's cooldown is kept under: his combo, dash and counter are the same with rings and without. */
+	public static String cooldownOf(String id) {
+		return switch (id) {
+			case BASE_COMBO -> COMBO;
+			case LEAP -> DASH;
+			case PARRY -> COUNTER;
+			default -> id;
+		};
+	}
+
+	private static String[] ringIds(AbilitySlot slot) {
 		return switch (slot) {
 			case SLOT_1 -> new String[] { COMBO, WHIP };
 			case SLOT_2 -> new String[] { THROW, GRAB };
@@ -64,7 +89,14 @@ public final class ShangAbilityManager {
 	}
 
 	public static int maxCooldown(String id) {
-		return switch (id) {
+		return switch (cooldownOf(id)) {
+			case SWEEP -> ShangTable.SWEEP_CD;
+			case CRESCENT -> ShangTable.CRESCENT_CD;
+			case TOSS -> ShangTable.TOSS_CD;
+			case IRON -> ShangTable.IRON_CD;
+			case HUNDRED -> ShangTable.HUNDRED_CD;
+			case FLYING -> ShangTable.FLYING_CD;
+			case GUARD -> ShangTable.GUARD_CD;
 			case COMBO -> ShangTable.COMBO_END;
 			case WHIP -> ShangTable.WHIP_CD;
 			case THROW -> ShangTable.THROW_CD;

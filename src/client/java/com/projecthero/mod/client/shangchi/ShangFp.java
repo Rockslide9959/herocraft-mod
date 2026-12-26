@@ -98,8 +98,37 @@ public final class ShangFp {
 		pose.translate(foot.x, foot.y, foot.z);
 		pose.mulPose(new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(y).cross(z).normalize(), y, z)));
 		pose.translate(0, -12 / 16f, 0);
-		ShangSuit.renderLeg(pose, buffers, light, p, right);
+		renderLeg(pose, buffers, light, p, right);
 		pose.popPose();
+	}
+
+	private static net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.LivingEntity> wideLegs, slimLegs;
+
+	/** His own leg, and whatever part of a costume he has on it. */
+	private static void renderLeg(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, boolean right) {
+		if (wideLegs == null) {
+			wideLegs = legs(false);
+			slimLegs = legs(true);
+		}
+		var m = p.getSkin().model() == PlayerSkin.Model.SLIM ? slimLegs : wideLegs;
+		m.setAllVisible(false);
+		var leg = right ? m.rightLeg : m.leftLeg;
+		var over = right ? m.rightPants : m.leftPants;
+		leg.loadPose(net.minecraft.client.model.geom.PartPose.ZERO);
+		over.loadPose(net.minecraft.client.model.geom.PartPose.ZERO);
+		leg.visible = true;
+		boolean covered = com.projecthero.mod.shangchi.item.ShangOutfitItem.wornIn(p, net.minecraft.world.entity.EquipmentSlot.LEGS)
+				|| com.projecthero.mod.shangchi.item.ShangOutfitItem.wornIn(p, net.minecraft.world.entity.EquipmentSlot.FEET);
+		over.visible = !covered && p.isModelPartShown(right ? net.minecraft.world.entity.player.PlayerModelPart.RIGHT_PANTS_LEG : net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG);
+		var vc = buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucent(p.getSkin().texture()));
+		leg.render(pose, vc, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+		over.render(pose, vc, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+		com.projecthero.mod.client.quirk.QuirkCostume.renderLegs(pose, buffers, light, p, m);
+	}
+
+	private static net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.LivingEntity> legs(boolean slim) {
+		return new net.minecraft.client.model.PlayerModel<>(net.minecraft.client.model.geom.builders.LayerDefinition.create(
+				net.minecraft.client.model.PlayerModel.createMesh(net.minecraft.client.model.geom.builders.CubeDeformation.NONE, slim), 64, 64).bakeRoot(), slim);
 	}
 
 	/** Draws both arms (from {@code ItemInHandRenderer.renderArmWithItem}, in the hands' pose). */
@@ -164,7 +193,9 @@ public final class ShangFp {
 			} finally {
 				drawing = false;
 			}
-			RingLayer.onArm(pose, buffers, light, tr, right, slim, false);
+			if (ShangChi.hasRings(p)) {
+				RingLayer.onArm(pose, buffers, light, tr, right, slim, false);
+			}
 			pose.popPose();
 		}
 	}

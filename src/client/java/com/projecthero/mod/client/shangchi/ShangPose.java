@@ -68,6 +68,11 @@ public final class ShangPose {
 		return clipAge(p) >= 0;
 	}
 
+	static boolean guarding(Player p) {
+		ShangState s = ShangChi.peek(p);
+		return s != null && s.anim == ShangAnim.GUARD && clip(p);
+	}
+
 	/** 0 at ease .. 1 fighting. */
 	static float fighting(Player p) {
 		Body b = BODIES.get(p.getUUID());

@@ -21,7 +21,7 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-/** v0.18.11 Shang-Chi: the <b>Ten Rings</b>, off anyone's arms. Right-click puts them on: that is the power ({@link ShangChi#grant}), and it takes the Primary's place. */
+/** v0.18.11 Shang-Chi: the <b>Ten Rings</b>, off anyone's arms. They answer only someone who knows the kung fu already ({@link ShangChi#giveRings}). */
 public class TenRingsItem extends Item {
 	public static final Item TEN_RINGS = Registry.register(BuiltInRegistries.ITEM, ResourceKey.create(Registries.ITEM, ProjectHeroMod.id("ten_rings")),
 			new TenRingsItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
@@ -39,12 +39,9 @@ public class TenRingsItem extends Item {
 		if (!(player instanceof ServerPlayer p)) {
 			return InteractionResultHolder.sidedSuccess(stack, true);
 		}
-		if (ShangChi.hasPower(p)) {
-			p.displayClientMessage(Component.translatable("message.projecthero.shang_chi.already").withStyle(ChatFormatting.GRAY), true);
+		if (!ShangChi.giveRings(p)) {
+			p.displayClientMessage(Component.translatable("message.projecthero.shang_chi." + (ShangChi.hasPower(p) ? "already" : "not_ready")).withStyle(ChatFormatting.GRAY), true);
 			return InteractionResultHolder.fail(stack);
-		}
-		if (!ShangChi.grant(p)) {
-			return InteractionResultHolder.fail(stack); // unique powers: it says who has them
 		}
 		stack.consume(1, p);
 		return InteractionResultHolder.consume(stack);
