@@ -200,8 +200,12 @@ public final class DoomArmourPose {
 				z = el < DoomArmourConfig.REPULSE_WIND ? 0.12f : -0.3f;
 			}
 			case DoomArmourState.ANIM_ORBITAL, DoomArmourState.ANIM_LEGION -> {
-				y = 0.38f;
-				pitch = 22f;
+				if (!right && s.animId == DoomArmourState.ANIM_ORBITAL) {
+					return false; // one hand calls it down
+				}
+				y = 0.2f;
+				z = -0.1f;
+				pitch = 6f;
 			}
 			default -> { // the signs of sorcery, hands turning before the chest
 				x = -0.16f * side;

@@ -597,7 +597,7 @@ public final class DoomArmourMoves {
 		DoomArmour.sound(p, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 0.6f);
 		p.teleportTo(to.x, to.y, to.z);
 		p.resetFallDistance();
-		DoomFx.poof(level, to);
+		DoomFx.poof(level, to.subtract(Vec3.directionFromRotation(0f, p.getYRot()).scale(1.3))); // behind him: never over his own view
 		DoomArmour.anim(p, DoomArmourState.ANIM_TELEPORT);
 		return true;
 	}

@@ -58,7 +58,7 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 	private static final int STEPS = 40;
 
 	private static PlayerModel<LivingEntity> wide, slim;
-	private static ModelPart maskPart;
+	private static ModelPart maskPart, eyesPart;
 	private static final Map<String, ResourceLocation> FRAMES = new HashMap<>();
 	private static List<float[]> hoodUp, hoodDown, mantle;
 
@@ -97,6 +97,9 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 	static PlayerModel<LivingEntity> model(boolean slimArms) {
 		if (wide == null) {
 			wide = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.06f), false), 64, 64).bakeRoot(), false);
+			MeshDefinition eyes = new MeshDefinition();
+			eyes.getRoot().addOrReplaceChild("eyes", CubeListBuilder.create().texOffs(0, 0).addBox(-4f, -8f, -4f, 8f, 8f, 8f, new CubeDeformation(0.6f)), PartPose.ZERO);
+			eyesPart = LayerDefinition.create(eyes, 64, 64).bakeRoot();
 			slim = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.06f), true), 64, 64).bakeRoot(), true);
 		}
 		return slimArms ? slim : wide;
@@ -162,6 +165,8 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, OverlayTexture.NO_OVERLAY, colour);
 		if (k >= DoomSuitUp.EYES) {
 			m.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(glow(look, sorcery, slimArms))), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+			eyesPart.copyFrom(m.head); // the plates of the mask stand in front of the skin's own eyes
+			eyesPart.render(pose, buffers.getBuffer(RenderType.eyes(glow(look, sorcery, slimArms))), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
 		}
 		if (k >= DoomSuitUp.CAPE) {
 			hood(pose, buffers, light, parent, look, k >= HOOD_UP, colour);
@@ -194,13 +199,17 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 	private static void mask(PoseStack pose, MultiBufferSource buffers, HumanoidModel<?> parent, int look, float k, float age) {
 		if (maskPart == null) {
 			MeshDefinition mesh = new MeshDefinition();
-			mesh.getRoot().addOrReplaceChild("mask", CubeListBuilder.create().texOffs(7, 7).addBox(-4f, -4f, -0.5f, 8f, 8f, 1f), PartPose.ZERO);
+			// the iron of the face only (skin px 9-14, rows 9-15), not the hood painted round it
+			java.util.Set<net.minecraft.core.Direction> face = java.util.EnumSet.of(net.minecraft.core.Direction.NORTH);
+			mesh.getRoot().addOrReplaceChild("mask", CubeListBuilder.create().texOffs(9, 10).addBox(-3f, -2f, -0.5f, 6f, 6f, 0f, face).texOffs(10, 9).addBox(-2f, -3f, -0.5f, 4f, 1f, 0f, face)
+					.texOffs(9, 10).addBox(-3f, -2f, 0.5f, 6f, 6f, 0f, face).texOffs(10, 9).addBox(-2f, -3f, 0.5f, 4f, 1f, 0f, face)
+					.texOffs(9, 9).addBox(-3f, -2f, -0.5f, 0f, 6f, 1f).texOffs(13, 9).addBox(3f, -2f, -0.5f, 0f, 6f, 1f), PartPose.ZERO);
 			maskPart = LayerDefinition.create(mesh, 64, 64).bakeRoot();
 		}
 		float rise = smooth(k / DoomSuitUp.FIRE);
 		float slam = Mth.clamp((k - 0.79f) / (DoomSuitUp.SLAM - 0.79f), 0f, 1f);
 		slam *= slam;
-		float x = Mth.lerp(rise, -4f, 0f), y = Mth.lerp(rise, 8f, -4f), z = Mth.lerp(slam, Mth.lerp(rise, -9f, -11f), -4.4f);
+		float x = Mth.lerp(rise, -4f, 0f), y = Mth.lerp(rise, 8f, -4f), z = Mth.lerp(slam, Mth.lerp(rise, -9f, -8f), -4.6f);
 		pose.pushPose();
 		pose.translate(parent.head.x / 16f, parent.head.y / 16f, parent.head.z / 16f);
 		pose.mulPose(new org.joml.Quaternionf().rotationZYX(parent.head.zRot * rise, parent.head.yRot * rise, parent.head.xRot * rise));
@@ -252,58 +261,140 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 
 	private static void buildHood() {
 		mantle = new ArrayList<>();
-		cloth(mantle, false, -5.6f, 22.6f, -2.9f, 5.6f, 24.5f, -2.35f, 1f);
-		cloth(mantle, false, -5.4f, 23.98f, -2.6f, -2.8f, 24.6f, 2.9f, 1f);
-		cloth(mantle, false, 2.8f, 23.98f, -2.6f, 5.4f, 24.6f, 2.9f, 1f);
+		cloth(mantle, -5.6f, 22.6f, -2.9f, 5.6f, 24.5f, -2.35f, 1f);
+		cloth(mantle, -5.4f, 23.98f, -2.6f, -2.8f, 24.6f, 2.9f, 1f);
+		cloth(mantle, 2.8f, 23.98f, -2.6f, 5.4f, 24.6f, 2.9f, 1f);
 		// the drape behind the neck: from the shoulder blades out to the hood's hem, so the hood never stands off his back
 		int before = mantle.size();
-		cloth(mantle, false, -4.9f, 21f, -3.4f, 4.9f, 25f, -2.3f, 1f);
+		cloth(mantle, -4.9f, 21f, -3.4f, 4.9f, 25f, -2.3f, 1f);
 		for (float[] q : mantle.subList(before, mantle.size())) {
 			for (int n = 0; n < 4; n++) {
 				float up = Mth.clamp((3f / 16f - q[n * 3 + 1]) / 0.25f, 0f, 1f); // 0 at y 21, 1 at y 25
 				if (q[n * 3 + 2] > 0.16f) {
-					q[n * 3 + 2] += up * up * 2.1f / 16f;
+					q[n * 3 + 2] += up * up * 0.9f / 16f;
 				}
 				q[n * 3] *= 1f - 0.04f * up;
 			}
 		}
 		hoodDown = new ArrayList<>();
-		cloth(hoodDown, false, -4.4f, 23.6f, -6f, 4.4f, 26.4f, -2.8f, 1f);
-		List<float[]> h = new ArrayList<>();
-		cloth(h, true, -5.2f, 25.4f, -5.2f, -4.64f, 32.4f, 4.95f, 1f);
-		cloth(h, true, 4.64f, 25.4f, -5.2f, 5.2f, 32.4f, 4.95f, 1f);
-		cloth(h, true, -4.8f, 32.6f, -5.4f, 4.8f, 33.2f, 5.35f, 1.1f);
-		cloth(h, true, -4.8f, 24.6f, -5.75f, 4.8f, 32.6f, -5f, 1f);
-		cloth(h, true, -3f, 29f, -6.6f, 3f, 32.6f, -5.7f, 0.85f);
-		cloth(h, true, -5.2f, 24.1f, -5.4f, -4.5f, 25.4f, 3f, 0.8f);
-		cloth(h, true, 4.5f, 24.1f, -5.4f, 5.2f, 25.4f, 3f, 0.8f);
-		hoodUp = h;
+		cloth(hoodDown, -4.4f, 23.6f, -6f, 4.4f, 26.4f, -2.8f, 1f);
+		cloth(mantle, -5.5f, 23.4f, -3.2f, -3f, 24.8f, 3.2f, 0.95f); // the cowl over the shoulders that the hood stands in
+		cloth(mantle, 3f, 23.4f, -3.2f, 5.5f, 24.8f, 3.2f, 0.95f);
+		hoodUp = shell();
+	}
+
+	/** {z, half width, top, hem} of the hood's arches, back to front (px, sheet space). */
+	private static final float[][] ARCHES = { { -6.1f, 2.6f, 30.4f, 25.2f }, { -5.7f, 3.8f, 31.6f, 24.4f }, { -5f, 4.6f, 32.5f, 23.9f }, { -3.6f, 5f, 33.1f, 23.8f },
+			{ -1.5f, 5.15f, 33.4f, 23.8f }, { 1f, 5.2f, 33.5f, 23.9f }, { 3f, 5.15f, 33.4f, 24.1f }, { 4.9f, 5f, 33.2f, 24.5f } };
+	private static final int ARCH_POINTS = 27;
+
+	/** The hood: one cloth shell over the arches, closed at the back, its rim turned in round the face. */
+	private static List<float[]> shell() {
+		List<float[]> out = new ArrayList<>();
+		List<Vector3f[]> rows = new ArrayList<>();
+		for (int i = 0; i + 1 < ARCHES.length; i++) {
+			int cuts = Math.max(1, Math.round(ARCHES[i + 1][0] - ARCHES[i][0]));
+			for (int c = 0; c < cuts; c++) {
+				float t = c / (float) cuts;
+				float[] q = new float[4];
+				for (int n = 0; n < 4; n++) {
+					q[n] = Mth.lerp(t, ARCHES[i][n], ARCHES[i + 1][n]);
+				}
+				rows.add(arch(q, 0f));
+			}
+		}
+		float[] rim = ARCHES[ARCHES.length - 1];
+		rows.add(arch(rim, 0f));
+		for (int r = 0; r + 1 < rows.size(); r++) {
+			strip(out, rows.get(r), rows.get(r + 1), r, 1f);
+		}
+		strip(out, arch(rim, 0f), arch(rim, 0.75f), 3, 0.8f);
+		strip(out, arch(rim, 0.75f), arch(new float[] { 2.4f, rim[1], rim[2], rim[3] }, 0.55f), 6, 0.5f);
+		Vector3f[] back = rows.get(0);
+		for (int k = 0; k < ARCH_POINTS / 2; k++) { // the back's cap, side to side
+			quad(out, back[k], back[k + 1], back[ARCH_POINTS - 2 - k], back[ARCH_POINTS - 1 - k], k, 1, 1f);
+		}
+		return out;
+	}
+
+	/** One arch from hem over the head to hem; {@code in}: pulled in by this much (the lining). */
+	private static Vector3f[] arch(float[] a, float in) {
+		float w = a[1] - in, h = a[2] - in, hem = a[3], round = Math.min(2.5f, w - 0.3f);
+		Vector3f[] p = new Vector3f[ARCH_POINTS];
+		for (int k = 0; k <= ARCH_POINTS / 2; k++) { // 0..13: 7 up the side, 4 round the corner, 2 to the middle
+			float x, y;
+			if (k <= 7) {
+				x = w * (0.94f + 0.06f * Mth.sin(k / 7f * Mth.HALF_PI));
+				y = Mth.lerp(k / 7f, hem, h - round);
+			} else if (k <= 11) {
+				float c = (k - 7) / 4f * Mth.HALF_PI;
+				x = w - round + round * Mth.cos(c);
+				y = h - round + round * Mth.sin(c);
+			} else {
+				x = (w - round) * (13 - k) / 2f;
+				y = h + 0.12f * (k - 11);
+			}
+			float up = Mth.clamp((y - hem) / (h - hem), 0f, 1f), low = (1f - up) * (1f - up);
+			float z = a[0] + (a[0] > 0f ? (0.45f * up * up - 0.7f * low) * a[0] / 4.9f : 0.9f * low * -a[0] / 6f);
+			p[k] = new Vector3f(-x, y, z);
+			p[ARCH_POINTS - 1 - k] = new Vector3f(x, y, z);
+		}
+		return p;
+	}
+
+	private static void strip(List<float[]> out, Vector3f[] a, Vector3f[] b, int row, float shade) {
+		for (int k = 0; k + 1 < ARCH_POINTS; k++) {
+			quad(out, a[k], a[k + 1], b[k + 1], b[k], row, Math.min(k, ARCH_POINTS - 2 - k), shade);
+		}
+	}
+
+	/** One texel of cloth: {@code i} picks the fold, {@code j} the height on the cape's sheet. */
+	private static void quad(List<float[]> out, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int i, int j, float shade) {
+		Vector3f[] q = { new Vector3f(a), new Vector3f(b), new Vector3f(c), new Vector3f(d) };
+		Vector3f mid = new Vector3f(a).add(b).add(c).add(d).mul(0.25f);
+		Vector3f away = new Vector3f(mid.x, -(mid.y - 28f), -mid.z);
+		float[] r = new float[18];
+		for (int n = 0; n < 4; n++) {
+			q[n].set(q[n].x / 16f, (24f - q[n].y) / 16f, -q[n].z / 16f);
+			r[n * 3] = q[n].x;
+			r[n * 3 + 1] = q[n].y;
+			r[n * 3 + 2] = q[n].z;
+		}
+		Vector3f normal = new Vector3f(q[2]).sub(q[0]).cross(new Vector3f(q[1]).sub(q[3]));
+		normal = normal.lengthSquared() < 1.0e-12f ? new Vector3f(0, -1, 0) : normal.normalize();
+		if (normal.dot(away) < 0f) {
+			normal.negate();
+		}
+		r[12] = ((int) ((0.02f + 0.46f * ((i * 3 + 2) % 11) / 11f) * 64) + 0.5f) / 64f;
+		r[13] = ((int) ((0.1f + 0.4f * (13 - j) / 13f) * 48) + 0.5f) / 48f;
+		r[14] = normal.x;
+		r[15] = normal.y;
+		r[16] = normal.z;
+		r[17] = Mth.clamp(0.95f * shade * (1f + 0.07f * Mth.sin(i * 2.1f)), 0f, 1f);
+		out.add(r);
 	}
 
 	/** One slab of cloth in sheet space (px: y up from the feet with the neck at 24, his back toward -z), a quad per texel, coloured from the cape. */
-	private static void cloth(List<float[]> out, boolean shaped, float x0, float y0, float z0, float x1, float y1, float z1, float shade) {
-		face(out, shaped, 1, shade, v(x0, y1, z1), v(x1, y1, z1), v(x1, y0, z1), v(x0, y0, z1));
-		face(out, shaped, 4, shade, v(x1, y1, z0), v(x0, y1, z0), v(x0, y0, z0), v(x1, y0, z0));
-		face(out, shaped, 7, shade, v(x0, y1, z0), v(x0, y1, z1), v(x0, y0, z1), v(x0, y0, z0));
-		face(out, shaped, 2, shade, v(x1, y1, z1), v(x1, y1, z0), v(x1, y0, z0), v(x1, y0, z1));
-		face(out, shaped, 9, shade, v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1));
-		face(out, shaped, 5, shade * 0.7f, v(x0, y0, z1), v(x1, y0, z1), v(x1, y0, z0), v(x0, y0, z0));
+	private static void cloth(List<float[]> out, float x0, float y0, float z0, float x1, float y1, float z1, float shade) {
+		face(out, 1, shade, v(x0, y1, z1), v(x1, y1, z1), v(x1, y0, z1), v(x0, y0, z1));
+		face(out, 4, shade, v(x1, y1, z0), v(x0, y1, z0), v(x0, y0, z0), v(x1, y0, z0));
+		face(out, 7, shade, v(x0, y1, z0), v(x0, y1, z1), v(x0, y0, z1), v(x0, y0, z0));
+		face(out, 2, shade, v(x1, y1, z1), v(x1, y1, z0), v(x1, y0, z0), v(x1, y0, z1));
+		face(out, 9, shade, v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1));
+		face(out, 5, shade * 0.7f, v(x0, y0, z1), v(x1, y0, z1), v(x1, y0, z0), v(x0, y0, z0));
 	}
 
 	private static Vector3f v(float x, float y, float z) {
 		return new Vector3f(x, y, z);
 	}
 
-	private static void face(List<float[]> out, boolean shaped, int m, float shade, Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
+	private static void face(List<float[]> out, int m, float shade, Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
 		int nu = Math.max(1, Math.round(a.distance(b))), nv = Math.max(1, Math.round(a.distance(d)));
 		for (int i = 0; i < nu; i++) {
 			for (int j = 0; j < nv; j++) {
 				Vector3f[] q = { at(a, b, d, i, j, nu, nv), at(a, b, d, i + 1, j, nu, nv), at(a, b, d, i + 1, j + 1, nu, nv), at(a, b, d, i, j + 1, nu, nv) };
 				float[] r = new float[18];
 				for (int n = 0; n < 4; n++) {
-					if (shaped) {
-						shape(q[n]);
-					}
 					q[n].set(q[n].x / 16f, (24f - q[n].y) / 16f, -q[n].z / 16f);
 					r[n * 3] = q[n].x;
 					r[n * 3 + 1] = q[n].y;
@@ -325,18 +416,6 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 
 	private static Vector3f at(Vector3f a, Vector3f b, Vector3f d, int i, int j, int nu, int nv) {
 		return new Vector3f(b).sub(a).mul((float) i / nu).add(new Vector3f(d).sub(a).mul((float) j / nv)).add(a);
-	}
-
-	/** Slabs into a hood: narrower at the crown, falling away at the back, a peak over the brow. */
-	private static void shape(Vector3f p) {
-		if (p.y < 24.7f && Math.abs(p.x) > 2.7f && p.z > -3f) {
-			return;
-		}
-		float t = Math.max(0f, (p.y - 28.5f) / 4.5f), bk = Math.max(0f, -p.z / 6f);
-		float x = p.x * (1f - 0.1f * t * t), y = p.y - bk * bk * 1.2f * t - (float) Math.pow(Math.abs(p.x) / 5f, 4) * 0.5f * t + (p.z > 3f ? 0.35f * t : 0f);
-		float hem = Mth.clamp((27.5f - p.y) / 3f, 0f, 1f); // the back comes in to the neck below the skull
-		float z = p.z - (p.z < -4f ? 0.7f * (1f - Math.min(1f, Math.abs(p.y - 29f) / 4f)) - 0.75f * hem * (p.z < -5.2f ? 1f : 0.4f) : 0f) + (p.z > 4f ? 0.7f * t : 0f);
-		p.set(x, y, z);
 	}
 
 	// ---------------------------------------------------------------- the order it comes on in
@@ -394,7 +473,7 @@ public final class DoomArmourRender extends RenderLayer<AbstractClientPlayer, Pl
 					int px = src.getPixelRGBA(x, y);
 					if (o > line) {
 						px = 0;
-					} else if (line - o < 0.05f && (px >>> 24) > 0) {
+					} else if (o < DoomSuitUp.SLAM && line - o < 0.05f && (px >>> 24) > 0) { // the mask is cold iron already
 						float t = 1f - (line - o) / 0.05f; // abgr
 						px = px & 0xFF000000 | (int) Mth.lerp(t, px >> 16 & 255, 120) << 16 | (int) Mth.lerp(t, px >> 8 & 255, 255) << 8 | (int) Mth.lerp(t, px & 255, 110);
 					}

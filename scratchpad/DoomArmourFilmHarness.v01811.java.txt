@@ -274,6 +274,9 @@ public final class DoomArmourFilmHarness implements ClientModInitializer {
 			fill(p, -9, 0, -13, 9, 7, 3, net.minecraft.world.level.block.Blocks.AIR);
 			fill(p, -9, 0, -24, 9, 7, -13, net.minecraft.world.level.block.Blocks.AIR);
 			p.serverLevel().setDayTime(4500L);
+			List<net.minecraft.world.entity.Entity> old = new ArrayList<>();
+			p.serverLevel().getAllEntities().forEach(e -> { if (e instanceof com.projecthero.mod.doctordoom.DoomAlly) { old.add(e); } });
+			old.forEach(net.minecraft.world.entity.Entity::discard);
 			edit(p, s -> {
 				s.rank = rank;
 				s.look = look;
@@ -313,6 +316,9 @@ public final class DoomArmourFilmHarness implements ClientModInitializer {
 			Vec3 pos = i == 0 ? front : i == 1 ? back : new Vec3(3.3, 1.5, -0.8);
 			clip(mc, "suitup_" + new String[] { "front", "back", "side" }[i], 100, () -> { stand(mc, false, false, 1, 0); cam(mc, tp, pos, mid, null, 1); }, tap(v, 4));
 		}
+		clip(mc, "suitup_fp", 100, () -> { stand(mc, false, false, 1, 0); cam(mc, fp, null, null, null, 1); }, tap(v, 4));
+		clip(mc, "suitup_quick_fp", 40, () -> { stand(mc, false, false, 1, 0); cam(mc, fp, null, null, null, 1); }, 4, srv(p -> DoomArmour.suitUp(p, true)));
+		clip(mc, "suitup_quick_front", 40, () -> { stand(mc, false, false, 1, 0); cam(mc, tp, front, mid, null, 1); }, 4, srv(p -> DoomArmour.suitUp(p, true)));
 		clip(mc, "suitdown_front", 50, () -> { stand(mc, true, false, 1, 0); cam(mc, tp, front, mid, null, 1); }, 4, key(v, true), 22, key(v, false));
 		clip(mc, "mask_burns", 110, () -> { stand(mc, false, false, 1, 0); cam(mc, tp, front, mid, null, 1); server(mc, p -> {
 				DoomArmour.revoke(p);

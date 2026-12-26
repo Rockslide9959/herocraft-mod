@@ -1,5 +1,9 @@
 package com.projecthero.mod.client.doomarmour;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 import com.projecthero.mod.client.beamclash.BeamClashClient;
 import com.projecthero.mod.client.doctordoom.DoctorDoomRenderer;
 import com.projecthero.mod.client.doctordoom.DoombotRenderer;
@@ -26,11 +30,19 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.VexRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11: Doom's Armour, client side: the worn armour, its cape, the summons, the gauntlet beam, boot jets, burnout smoke and the HUD. */
 public final class DoomArmourClient {
+	/** Where each player's Orbital Strike comes down: aimed on every client from his look, the way the server does it. */
+	private record Strike(long start, Vec3 at, Vec3 dir) {
+	}
+
+	private static final Map<UUID, Strike> STRIKES = new HashMap<>();
+	private static final int STRIKE_SHOWS = 12;
+
 	private DoomArmourClient() {
 	}
 
@@ -58,9 +70,44 @@ public final class DoomArmourClient {
 		ClientPlayNetworking.send(DoomFlightPayload.INSTANCE);
 	}
 
+	private static void aimStrike(ClientLevel level, AbstractClientPlayer p) {
+		DoomArmourState s = DoomArmour.peek(p);
+		if (s == null || !s.worn || s.animId != DoomArmourState.ANIM_ORBITAL) {
+			return;
+		}
+		Strike old = STRIKES.get(p.getUUID());
+		if (level.getGameTime() - s.animStart > 10 || old != null && old.start() == s.animStart) {
+			return;
+		}
+		Vec3 at = EyeBeamFx.ray(level, p, p.getEyePosition(), p.getLookAngle(), DoomArmourConfig.ORBITAL_RANGE, true).pos();
+		at = EyeBeamFx.ray(level, p, at.add(0, 0.3, 0), new Vec3(0, -1, 0), 24.3, false).pos();
+		STRIKES.put(p.getUUID(), new Strike(s.animStart, at, Vec3.directionFromRotation(0f, p.getYRot())));
+	}
+
+	/** Five pillars of light from the sky, all along the lane. */
+	private static void strikes(ClientLevel level, float partial, Vec3 camera) {
+		STRIKES.values().removeIf(k -> {
+			float t = level.getGameTime() - k.start() - DoomArmourConfig.ORBITAL_WARN + partial;
+			if (t > STRIKE_SHOWS || t < -DoomArmourConfig.ORBITAL_WARN - 5) {
+				return true;
+			}
+			if (t >= 0f) {
+				float a = Math.min(1f, (STRIKE_SHOWS - t) / 6f);
+				Vec3 perp = new Vec3(-k.dir().z, 0, k.dir().x).scale(0.45);
+				for (int i = -2; i <= 2; i++) {
+					Vec3 foot = k.at().add(k.dir().scale(i * DoomArmourConfig.ORBITAL_HALF_LENGTH * 0.45)), sky = foot.add(0, 60, 0);
+					float near = (float) Math.min(1.0, camera.subtract(foot).horizontalDistance() / 14.0); // thinner up close, or it whites out the view
+					EyeBeamFx.twinFrom(foot, sky.add(perp), sky.subtract(perp), new EyeBeamFx.Hit(foot, Direction.UP, false), DoctorDoomRenderer.BEAM, 9f * a * near, a * (0.35f + 0.65f * near));
+				}
+			}
+			return false;
+		});
+	}
+
 	private static void beams(WorldRenderContext ctx) {
 		ClientLevel level = ctx.world();
 		float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
+		strikes(level, partial, ctx.camera().getPosition());
 		for (AbstractClientPlayer p : level.players()) {
 			DoomArmourState s = DoomArmour.peek(p);
 			if (s == null || !s.worn || s.animId != DoomArmourState.ANIM_BEAM || level.getGameTime() - s.animStart < DoomArmourConfig.BEAM_CHARGE
@@ -79,6 +126,7 @@ public final class DoomArmourClient {
 	/** Green jets under the boots in Tech flight, and smoke or sparks from the hands of a burnt-out half. */
 	private static void sparks(ClientLevel level) {
 		for (AbstractClientPlayer p : level.players()) {
+			aimStrike(level, p);
 			if (!DoomArmour.worn(p) || p.isInvisible()) {
 				continue;
 			}
