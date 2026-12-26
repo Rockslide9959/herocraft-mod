@@ -189,7 +189,7 @@ public final class RingFlight {
 			}
 		}
 		for (Player p : level.players()) {
-			if (ShangChi.hasPower(p)) {
+			if (ShangChi.hasRings(p)) {
 				Track t = track(p);
 				t.stilts.tick(p, t);
 			}

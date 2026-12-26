@@ -69,8 +69,8 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 			if (id.equals("grimoire_tower")) {
 				continue; // v0.18.7: Asta's Nether tower is a Locator find with its own Devil fight, not a guarded site with an annex
 			}
-			if (id.equals("ten_rings_temple")) {
-				continue; // v0.18.11: Shang-Chi's temple, with its own master instead of guards
+			if (id.equals("ten_rings_temple") || id.equals("martial_dojo")) {
+				continue; // v0.18.11: Shang-Chi's temple and dojo, with their own masters instead of guards
 			}
 			helper.assertTrue(SiteTheme.byId(id) != null, "a site upgrade theme for " + id);
 			n++;

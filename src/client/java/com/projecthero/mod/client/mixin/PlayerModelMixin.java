@@ -91,7 +91,6 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				|| com.projecthero.mod.client.doctorfate.FateSuitLayer.hidesSkinOverlay(player) // v0.17.3 the DCEU skin suit
 				|| com.projecthero.mod.client.vision.VisionSuitLayer.hidesSkinOverlay(player) // v0.17.3 Vision (not under the whole Human Hologram)
 				|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.hidesSkinOverlay(player) // v0.18.2 Adam Warlock
-				|| com.projecthero.mod.client.shangchi.ShangSuit.hidesSkinOverlay(player) // v0.18.11 Shang-Chi
 				|| com.projecthero.mod.client.arthur.ArthurFormRender.hidesSkinOverlay(player)) { // v0.18.2 Arthur Pendragon (v0.18.7: under the uniform, and while it forms)
 			projecthero$headCovered = true;
 			model.hat.visible = false;
@@ -106,7 +105,6 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 			// v0.17.3 tester round: Black Panther unmasked (Shift+N) -- the suit's head isn't drawn, so the wearer's hat / hair shows
 			if (com.projecthero.mod.client.blackpanther.BlackPantherRender.showsWearerHat(player)
 					|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.showsWearerHat(player) // v0.18.2: his own (gold-tinted) hair
-					|| com.projecthero.mod.client.shangchi.ShangSuit.hidesSkinOverlay(player) // v0.18.11: his own head
 					|| com.projecthero.mod.client.arthur.ArthurFormRender.showsWearerHat(player) // v0.18.7: the Arthur uniform has no head
 					|| com.projecthero.mod.client.antman.AntManRender.showsWearerHat(player)) { // v0.18.11: the Ant-Man helmet folded away
 				// helmet v2: only if his own skin settings show the hat layer
