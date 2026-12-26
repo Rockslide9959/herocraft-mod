@@ -117,18 +117,29 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
 
 - `TempleMaster` is the boss and the trial in one: who fights, who asked, and the way home all live in the entity. `MasterTrial` only keeps
   a map from player to master (for the packet filter, the death hook and the block rules); `ServerStateReset` clears it through `ShangChi`.
-- Right-click tells the rules, right-click again starts. More people can join. The rings go to whoever asked.
+- Right-click tells the rules, right-click again starts. More people can join. Everyone who fought and has no rings yet gets them.
 - Only who has the kung fu may fight. In there it is the base kit: his own rings are sealed, other powers, suits and gadgets are off
   (`PowerSuppression.suppress` every tick; `MasterTrial.blocksPayload` lets only Shang-Chi's own packets through).
 - Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
-- 440 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
-- Four phases, a quarter of his health each. He can't be hurt while the court changes, and everyone gets 35% of their health back.
-  1. Whip (jump it), a ring shield, and rings that roll through lanes lit beforehand.
-  2. The floor round the middle falls three deep; six slabs circle over a pit that burns and throws you out.
-  3. A ring wall that opens and closes, two arms of lightning along the ground, marked bolts.
-  4. Six stones rise. He goes up, gathers the ball and sends the dragon: 24 damage in the open, none behind a stone. Then 90 ticks worn out.
-- What moves (slabs, storm, arms) is a function of the game time and `PHASE`/`SINCE`, the same on both sides: nothing to sync, no lag.
-  Slabs are floors through `ShangRingFloorMixin`, and each player's own client carries them along (`TempleMaster.carry`).
+- 600 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
+- Five phases (the user's design), a fifth of his health each. Nobody is hurt during a change (`Trial.scene`), and everyone gets 35% of their health back.
+  1. The court: combos, palm, leaps, counter, whip (jump it), shots, the ring shield.
+  2. Ten pillars (`CourtBlock`, `LOOK` 1/2), 9 to 14 high, one ring lifts each. TOPPLE (lit strip, 30 ticks of warning), HURL (a piece of a
+     pillar at a marked place), PERCH (up on one, shots, dive). A pillar that fell grows again after 11 seconds.
+  3. One punch, and everyone is in the clearing (`MasterArena`). Energy wheels in lit lanes, QUAKE (rings of light along the ground, jump
+     them), and the dragon with its stones: 24 damage in the open, none behind a stone. Then 90 ticks worn out.
+  4. Seven pieces of earth in the sky, each carried by an energy ring; pads at their edges throw you to the next. Pieces go as he is hurt, and
+     he breaks them himself (SMASH, 50 ticks of warning). A fall costs 4 health, never the fight.
+  5. The middle piece alone, a storm round it: the closing wall, two arms of lightning or marked bolts, QUAKE with three waves.
+- **`MasterArena`** (`projecthero:ring_realm`, an empty datapack world): a slot per fight, 2000 apart, built in small steps from phase 2 on. The
+  clearing stays, the pieces are made whole for each fight. Return places are saved; whoever is in there without a fight is sent home (join, every
+  second). On the test server, which has no datapack worlds, it is far out in the Overworld.
+- From phase 3 on **another entity** fights in there (never saved); the one at home is `AWAY`, not drawn, and hears how it ended (`back`). So a
+  crash or restart leaves him waiting at home.
+- `MasterScenes` is the one place where the cutscenes hook in: `begin` at each change and at the end, `length` to make a change wait.
+- What moves (storm, arms, pads, stones in the air) is a function of the game time and `PHASE`/`SINCE`/`OMENS`: nothing more to sync.
+- **The ring rule (user):** no metal ring wider than about one block (`EnergyRing.METAL` 0.5 radius). Bigger things are an energy ring: small
+  rings race round until their trails close into one band (`EnergyRing` on both sides, `RingBand` draws it). `EnergyRing.LAPS` is the one number for the speed.
 - **The court heals itself.** A changed place is a `CourtBlock` whose block entity remembers what was there and puts it back as soon as no
   fight holds it: end of fight, crash, restart, unloaded chunk.
 - Beaten he yields, rests a day (24000 ticks) and can be fought again, so everybody on a server can earn the rings.

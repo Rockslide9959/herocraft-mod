@@ -48,9 +48,11 @@ public final class TempleMasterRenderer extends KungFuFoeRenderer<TempleMaster> 
 		if (!m.ringed()) {
 			m.rings = null; // (the next fight begins at the pedestal again)
 		}
-		super.render(m, yaw, partial, pose, buffers, light);
+		if (!m.hidden()) {
+			super.render(m, yaw, partial, pose, buffers, light);
+		}
 		Vec3 at = m.getPosition(partial);
-		if (!m.gave() && !m.ringed() && !m.pedestal().equals(net.minecraft.core.BlockPos.ZERO)) {
+		if (!m.gave() && !m.ringed() && m.mode() != TempleMaster.AWAY && !m.pedestal().equals(net.minecraft.core.BlockPos.ZERO)) {
 			for (int i = 0; i < RingsState.COUNT; i++) {
 				resting(m, i, at, now, pose, buffers, light);
 			}

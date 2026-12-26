@@ -41,8 +41,8 @@ public final class ShangMoveClient {
 		RingShape sh = null;
 		if (ShangChi.hasPower(p) && !p.isPassenger() && !p.isFallFlying() && !p.getAbilities().flying && !p.isSleeping()) {
 			RingsState s = Rings.peek(p);
-			for (int k : new int[] { RingShape.SWING, RingShape.PULL, RingShape.STILTS, RingShape.PLATFORM }) {
-				if (s.shape(k) != null) {
+			for (int k : new int[] { RingShape.SWING, RingShape.PULL, RingShape.STILTS, RingShape.PLATFORM, RingShape.GIANT }) {
+				if (s.shape(k) != null && (k != RingShape.GIANT || rides(p, s.shape(k)))) {
 					kind = k;
 					sh = s.shape(k);
 					break;
@@ -73,6 +73,7 @@ public final class ShangMoveClient {
 			case RingShape.PULL -> pull(p, sh);
 			case RingShape.STILTS -> stilts(p, input);
 			case RingShape.PLATFORM -> platform(p, input);
+			case RingShape.GIANT -> wheel(p, sh);
 			case 100 -> steps(p, input);
 			default -> false;
 		};
@@ -231,6 +232,38 @@ public final class ShangMoveClient {
 		if (p.horizontalCollision && d.y > 0.4) { // against the wall he runs up it
 			p.setDeltaMovement(p.getDeltaMovement().x, Math.max(p.getDeltaMovement().y, 0.55), p.getDeltaMovement().z);
 		}
+		return true;
+	}
+
+	/** The wheel he let go of (Sneak), or that got away from him. */
+	private static long letGo = -1;
+	private static Vec3 wheelWas;
+
+	private static boolean rides(LocalPlayer p, RingShape sh) {
+		if (sh.at() == letGo || p.level().getGameTime() - sh.at() < 9) {
+			return false;
+		}
+		if (p.input.shiftKeyDown || sh.a().subtract(p.position()).horizontalDistance() > 7 || Math.abs(sh.a().y - p.getY()) > 6) {
+			letGo = sh.at();
+			return false;
+		}
+		return true;
+	}
+
+	/** The giant energy ring rolls and pulls him along behind it, just over the ground. */
+	private static boolean wheel(LocalPlayer p, RingShape sh) {
+		if (ropeTicks++ == 0 || wheelWas == null) {
+			wheelWas = sh.a();
+		}
+		Vec3 roll = sh.a().subtract(wheelWas), d = sh.a().subtract(sh.b().multiply(1, 0, 1).normalize().scale(2.9)).subtract(p.position());
+		wheelWas = sh.a();
+		Vec3 want = new Vec3(d.x * 0.25 + roll.x, 0, d.z * 0.25 + roll.z);
+		if (want.length() > 1.1) {
+			want = want.normalize().scale(1.1);
+		}
+		Vec3 v = p.getDeltaMovement();
+		double y = Mth.clamp((sh.a().y - RingConstructs.GIANT_RADIUS + 0.08 - p.getY()) * 0.4, -0.7, 0.5);
+		go(p, new Vec3(Mth.lerp(0.4, v.x, want.x), y, Mth.lerp(0.4, v.z, want.z)));
 		return true;
 	}
 
