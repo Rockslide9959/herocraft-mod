@@ -57,7 +57,7 @@ public final class AllMightSuit {
 		boolean any = false;
 		for (EquipmentSlot slot : ARMOUR_SLOTS) {
 			ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty() || worn.getItem() instanceof AllMightArmorItem) {
+			if (worn.isEmpty() || worn.getItem() instanceof AllMightArmorItem || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			any = true;
@@ -85,7 +85,7 @@ public final class AllMightSuit {
 	public static void bounceRegularArmour(ServerPlayer player) {
 		for (EquipmentSlot slot : ARMOUR_SLOTS) {
 			ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty() || worn.getItem() instanceof AllMightArmorItem) {
+			if (worn.isEmpty() || worn.getItem() instanceof AllMightArmorItem || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			ItemStack piece = worn.copy();
@@ -106,8 +106,8 @@ public final class AllMightSuit {
 				continue;
 			}
 			ItemStack current = player.getItemBySlot(SLOTS[i]);
-			if (current.getItem() instanceof AllMightArmorItem) {
-				continue; // already wearing one
+			if (current.getItem() instanceof AllMightArmorItem || com.projecthero.mod.space.suit.SpaceSuit.isPiece(current)) {
+				continue; // already wearing one (or a Space Suit piece: the costume waits in the locker)
 			}
 			if (!current.isEmpty()) {
 				ItemStack displaced = current.copy();

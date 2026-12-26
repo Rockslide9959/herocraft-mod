@@ -1008,7 +1008,7 @@ public final class IronManFlightFxClient {
 	}
 
 	/** v0.16.7 (user): a soft round glow -- bright in the middle, fading to nothing at {@code radius} (a fan of quads). */
-	private static void glow(VertexConsumer vc, PoseStack.Pose pose, Vec3 c, Vector3f left, Vector3f up, float radius, int rgb, float alpha) {
+	public static void glow(VertexConsumer vc, PoseStack.Pose pose, Vec3 c, Vector3f left, Vector3f up, float radius, int rgb, float alpha) {
 		Matrix4f m = pose.pose();
 		int r = (rgb >> 16) & 0xFF;
 		int g = (rgb >> 8) & 0xFF;

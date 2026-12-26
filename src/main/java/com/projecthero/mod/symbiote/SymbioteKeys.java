@@ -13,7 +13,7 @@ package com.projecthero.mod.symbiote;
  *   <tr><td>Primary that does nothing on plain H</td><td>suit on / off</td><td>the power wheel if there is one, else suit on / off</td></tr>
  *   <tr><td>Primary that uses plain H</td><td>the Primary's H (tap)</td><td>suit on / off</td></tr>
  *   <tr><td>... and a mutation wheel (it lived on Shift+H)</td><td>tap = the Primary's H, hold 10 ticks = the power wheel</td><td>suit on / off</td></tr>
- *   <tr><td>Tony Stark with a suit on, or one to call (v0.18.11, {@code IronManHKey} / {@code IronManHClient}, before this table)</td><td>the suit</td><td>tap = Symbiote suit on; hold = the Iron Man suit off, or with none on the power wheel</td></tr>
+ *   <tr><td>Tony Stark with a suit on, or one to call (v0.18.11, {@code IronManHKey} / {@code IronManHClient}, before this table)</td><td>the suit</td><td>tap = Symbiote suit on; hold = the Iron Man suit off, or one sent to a friend or pet; a second quick tap = the power wheel</td></tr>
  *   <tr><td>Suit on, with a Primary</td><td>suit off</td><td>suit off</td></tr>
  * </table>
  * Players without the Symbiote are untouched (the wheel stays on Shift+H for them).

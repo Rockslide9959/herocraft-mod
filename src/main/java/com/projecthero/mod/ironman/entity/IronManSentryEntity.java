@@ -476,7 +476,16 @@ public class IronManSentryEntity extends Entity {
 		return deploy(player, true);
 	}
 
+	/** v0.18.11 (user: "yes, make it fly straight to them please"): the worn suit straight off its owner and to {@code to} ({@link SentrySend} did the checks). */
+	static IronManSentryEntity shed(ServerPlayer player, LivingEntity to) {
+		return deploy(player, false, to);
+	}
+
 	private static IronManSentryEntity deploy(ServerPlayer player, boolean announce) {
+		return deploy(player, announce, null);
+	}
+
+	private static IronManSentryEntity deploy(ServerPlayer player, boolean announce, LivingEntity straightTo) {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 		if (suit == null || !TonyStark.hasPower(player)) {
@@ -519,6 +528,21 @@ public class IronManSentryEntity extends Entity {
 		float yaw = player.getYRot();
 		s.moveTo(player.getX(), player.getY(), player.getZ(), yaw, 0f);
 		s.setYHeadRot(yaw);
+		if (straightTo != null) {
+			TonyStark.setActiveSuit(player, "");
+			player.inventoryMenu.broadcastChanges();
+			s.fromWorn = true;
+			s.shedFrom = player;
+			if (straightTo instanceof ServerPlayer mate) {
+				s.lendTo(mate);
+			} else {
+				s.lendToPet(straightTo);
+			}
+			s.shedFrom = null;
+			level.addFreshEntity(s);
+			s.recordPosition(level);
+			return s;
+		}
 		s.stepOutDist = s.hulkbuster() ? STEP_OUT_DIST : s.turnToRoom(level, player, STEP_OUT_DIST); // v0.18.11: out of the front
 		s.setOpen(true);
 		s.setPhase(PHASE_EJECT);
@@ -2668,6 +2692,13 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: its owner wears Micro-Repeaters: on its way over, or home, in twelve parts ({@link LentParts}); this entity itself is unseen. */
 	static final int LEND_PARTS = 5;
 	static final int LEND_PARTS_BACK = 6;
+	/** v0.18.11: it was sent straight off its owner: it stands open round them, then slips off forwards ({@link #shedTo}) and sets off. */
+	static final int LEND_SHED = 7;
+	private static final int SHED_OPEN = 9, SHED_TICKS = 18;
+	private ServerPlayer shedFrom;
+	private Vec3 shedTo;
+	/** Never stood anywhere: called back, its place is next to its owner. */
+	private boolean fromWorn;
 	private LentParts parts;
 	/** Its owner called it back (not: let go, worn out, stepped out of), and since when it has been waiting for its place to be there. */
 	private boolean called;
@@ -2690,7 +2721,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Standing about, whole and powered: can it be sent to somebody? */
 	public boolean canLend() {
-		return phase == PHASE_IDLE && modeSentry() && !hulkbuster() && !crated && !busy() && !isOpen() && !sealing() && powered() && !asleep
+		return phase == PHASE_IDLE && SentrySend.kind(suitId()) && !hulkbuster() && !crated && !busy() && !isOpen() && !sealing() && powered() && !asleep
 				&& pieceCount() == 4;
 	}
 
@@ -2715,6 +2746,7 @@ public class IronManSentryEntity extends Entity {
 		command = null;
 		returning = false;
 		clearLight();
+		setInvisible(false); // (a Wraith on guard is cloaked)
 		lentTo = who.getUUID();
 		lendRecall = false;
 		lentSince = level().getGameTime();
@@ -2727,7 +2759,10 @@ public class IronManSentryEntity extends Entity {
 		flying = true;
 		setNoGravity(true);
 		getEntityData().set(BUSY, true);
-		parts = LentParts.apply(owner((ServerLevel) level()), this) ? LentParts.begin(this, who, null) : null;
+		if (shedFrom == null) {
+			fromWorn = false;
+		}
+		parts = LentParts.apply(shedFrom != null ? shedFrom : owner((ServerLevel) level()), this) ? LentParts.begin(this, who, shedFrom) : null;
 		if (parts != null) {
 			flying = false;
 			noPhysics = true;
@@ -2736,8 +2771,54 @@ public class IronManSentryEntity extends Entity {
 			lendStage(LEND_PARTS);
 			return;
 		}
+		if (shedFrom != null) {
+			double room = turnToRoom((ServerLevel) level(), shedFrom, STEP_OUT_DIST);
+			shedTo = position().add(forward().scale(room));
+			flying = false;
+			setOpen(true);
+			getEntityData().set(BACK, true);
+			STEPPING.add(ownerId);
+			setStepper(shedFrom, STEP_WRAP);
+			lendStage(LEND_SHED);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 1.0f, 1.0f);
+			return;
+		}
 		lendStage(LEND_FLY);
 		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+	}
+
+	/** Its back opens, its owner stands still, and it moves off them forwards, shuts and flies. */
+	private void tickShed(ServerPlayer owner) {
+		noPhysics = true;
+		setDeltaMovement(Vec3.ZERO);
+		boolean here = owner != null && owner.isAlive() && !owner.isRemoved() && owner.distanceToSqr(this) < 9;
+		if (here && phaseTicks < SHED_OPEN) {
+			pin(owner);
+			return;
+		}
+		if (phaseTicks == SHED_OPEN || !here) {
+			STEPPING.remove(ownerId);
+			setStepper(null, STEP_NONE);
+		}
+		if (here && phaseTicks < SHED_TICKS && shedTo != null) {
+			Vec3 step = shedTo.subtract(position()).scale(1.0 / (SHED_TICKS - phaseTicks));
+			setPos(getX() + step.x, getY() + step.y, getZ() + step.z);
+			return;
+		}
+		noPhysics = false;
+		setOpen(false);
+		flying = true;
+		lendStage(LEND_FLY);
+		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+	}
+
+	/** A suit that never stood anywhere goes to a spot next to its owner. */
+	private void homeBeside() {
+		ServerPlayer owner = fromWorn ? owner((ServerLevel) level()) : null;
+		if (owner != null) {
+			lendHome = landingSpot((ServerLevel) level(), owner);
+			lendHomeYaw = owner.getYRot();
+		}
 	}
 
 	/** The parts' tick on their way to somebody; true once they are all on and shut. */
@@ -2759,11 +2840,22 @@ public class IronManSentryEntity extends Entity {
 		return true;
 	}
 
+	/** Film tools: where its parts are on their way to somebody, or null. */
+	public Vec3 partsAtForTests() {
+		return parts == null ? null : parts.where();
+	}
+
 	/** Its owner wants it back: with Micro-Repeaters on, it comes off part by part. */
 	void callBack() {
 		called = true;
 		lendRecall = false;
+		homeBeside();
 		endLend();
+	}
+
+	/** Its owner, if they are in this world. */
+	ServerPlayer ownerInWorld() {
+		return owner((ServerLevel) level());
 	}
 
 	boolean calledBack() {
@@ -2941,6 +3033,10 @@ public class IronManSentryEntity extends Entity {
 		if (!lending()) {
 			return;
 		}
+		if (lendStage == LEND_SHED) {
+			lendDone();
+			return;
+		}
 		if (pet != null) {
 			pet.end();
 			return;
@@ -2971,6 +3067,10 @@ public class IronManSentryEntity extends Entity {
 
 	/** Nobody in it any more: close and go home. */
 	void lendDone() {
+		if (lendStage == LEND_SHED) {
+			STEPPING.remove(ownerId);
+		}
+		homeBeside();
 		if (parts != null) { // broken off half way: it pulls itself together where its parts are, if there is room
 			Vec3 at = parts.where().subtract(0, 1, 0);
 			parts.end(false);
@@ -3133,6 +3233,17 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	private void tickLend(ServerLevel level, ServerPlayer owner) {
+		if (lendStage == LEND_SHED) {
+			tickShed(owner);
+			return;
+		}
+		if ((lendStage == LEND_FLY || lendStage == LEND_PARTS) && phaseTicks % 20 == 0) { // a long way: both ends stay loaded
+			SentryLend.ticket(level, blockPosition());
+			LivingEntity dog = pet == null ? null : pet.wearer();
+			if (dog != null) {
+				SentryLend.ticket(level, dog.blockPosition());
+			}
+		}
 		if (lendStage == LEND_BACK) {
 			tickLendBack(level, owner);
 			return;
@@ -3157,7 +3268,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		switch (lendStage) {
 			case LEND_FLY -> {
-				if (!SentryLend.fits(friend) || tripShutIn() || distanceTo(friend) > SentryLend.RANGE * 2) {
+				if (!SentryLend.fits(friend) || tripShutIn()) {
 					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
 					lendDone();
 					return;
@@ -3172,6 +3283,7 @@ public class IronManSentryEntity extends Entity {
 					return; // round whatever is in the way; no way in: it waits there until there is one, or it is called back
 				}
 				noPhysics = true; // the last steps: in behind them, already open, then on
+				getEntityData().set(BACK, false);
 				setOpen(true);
 				lendSneak++;
 				Vec3 goal = lendSneak < 12 || !friend.onGround() ? behind : friend.position();
@@ -4872,6 +4984,9 @@ public class IronManSentryEntity extends Entity {
 			}
 		}
 		if (!level().isClientSide() && lentTo != null) {
+			if (lendStage == LEND_SHED && ownerId != null) {
+				STEPPING.remove(ownerId);
+			}
 			STEPPING.remove(lentTo);
 			SentryLend.LENT.remove(lentTo, this);
 		}
@@ -5330,6 +5445,7 @@ public class IronManSentryEntity extends Entity {
 			lendHome = new Vec3(tag.getDouble("LendHomeX"), tag.getDouble("LendHomeY"), tag.getDouble("LendHomeZ"));
 			lendHomeYaw = tag.getFloat("LendHomeYaw");
 			lentSince = tag.getLong("LentSince");
+			fromWorn = tag.getBoolean("LendFromWorn");
 			setOpen(false);
 			if (tag.hasUUID("LendPet")) { // still on the dog
 				lentTo = tag.getUUID("LendPet");
@@ -5397,6 +5513,7 @@ public class IronManSentryEntity extends Entity {
 			tag.putDouble("LendHomeZ", lendHome.z);
 			tag.putFloat("LendHomeYaw", lendHomeYaw);
 			tag.putLong("LentSince", lentSince);
+			tag.putBoolean("LendFromWorn", fromWorn);
 			if (pet != null && (lendStage == LEND_CLOSE || lendStage == LEND_WORN)) {
 				tag.putUUID("LendPet", pet.id);
 			}

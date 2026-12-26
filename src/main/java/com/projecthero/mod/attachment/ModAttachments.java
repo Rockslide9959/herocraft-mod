@@ -253,9 +253,19 @@ public final class ModAttachments {
 			ProjectHeroMod.id("iron_man_lent_parts"),
 			builder -> builder.syncWith(com.projecthero.mod.ironman.suit.MicroRepeaterCall.State.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: who Shift + H, held right now, is about to send a suit to (synced to the sender only; absent = nobody). */
+	public static final AttachmentType<com.projecthero.mod.ironman.entity.SentrySend.To> IRON_MAN_SEND_TO = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_send_to"),
+			builder -> builder.syncWith(com.projecthero.mod.ironman.entity.SentrySend.To.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11: who looks after an animal that can't be tamed (last rode or fed it), so a suit can go to it ({@code PetBody}). */
 	public static final AttachmentType<java.util.UUID> PET_KEEPER = AttachmentRegistry.create(
 			ProjectHeroMod.id("pet_keeper"), builder -> builder.persistent(UUIDUtil.CODEC));
+
+	/** v0.18.11: a mount flying in a suit: since when (game time), times 4, plus what it is doing ({@code ironman.entity.PetFlight}); none = on the ground. */
+	public static final AttachmentType<Long> PET_FLIGHT = AttachmentRegistry.create(
+			ProjectHeroMod.id("pet_flight"), builder -> builder.persistent(com.mojang.serialization.Codec.LONG)
+					.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
 
 	/** v0.18.11: a lent suit coming off this entity in twelve parts, and whom those fly to. */
 	public static final AttachmentType<com.projecthero.mod.ironman.entity.LentParts.Leaving> LENT_LEAVING = AttachmentRegistry.create(

@@ -22,6 +22,9 @@ public final class IronManFlight {
 
 	/** Called on the double-tap-jump request. Validates suit + power + energy before taking off. */
 	public static void toggle(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.entity.PetFlight.toggle(player)) {
+			return; // v0.18.11: in the saddle of a mount in a suit
+		}
 		if (com.projecthero.mod.ironman.entity.LentFlight.toggle(player)) {
 			return; // v0.18.11: in a squad mate's suit
 		}

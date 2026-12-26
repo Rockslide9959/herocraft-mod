@@ -3,6 +3,10 @@
 	"package": "com.projecthero.mod.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"PetFlightCamelModelMixin",
+		"PetFlightHorseModelMixin",
+		"PetFlightStandMixin",
+		"PetFlightTiltMixin",
 		"WolfModelAccessor",
 		"AgeableListModelAccessor",
 		"LlamaModelAccessor",
