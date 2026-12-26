@@ -115,7 +115,10 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			return; // the whole hologram: he looks like himself
 		}
 		boolean slimArms = player.getSkin().model() == PlayerSkin.Model.SLIM;
-		renderOn(pose, buffers, light, getParentModel(), slimArms, Vision.dense(player), Vision.phased(player), ageInTicks + partialTick);
+		// v0.18.11: under a worn Space Suit only the parts it leaves bare are drawn, or they poke through it
+		renderOn(pose, buffers, light, getParentModel(), slimArms, Vision.dense(player), Vision.phased(player), ageInTicks + partialTick,
+				!com.projecthero.mod.client.space.suit.SpaceSuitRenderer.chestShows(player),
+				!com.projecthero.mod.client.space.suit.SpaceSuitRenderer.legsShow(player));
 		if (holo != null) {
 			float line = holo[0];
 			boolean building = holo[1] > 0.5f;
@@ -133,13 +136,32 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	}
 
 	/** Draws the suit posed like {@code parent}: the skin, the glowing stone and eyes, the density tint and the phase shell. */
-	@SuppressWarnings({ "unchecked", "rawtypes" })
 	public static void renderOn(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, boolean slimArms, boolean dense,
 			boolean phased, float time) {
+		renderOn(pose, buffers, light, parent, slimArms, dense, phased, time, true, true);
+	}
+
+	/** v0.18.11: Vision's face, drawn before the Space Helmet's glass (which would hide it: this layer comes after the armour). */
+	public static void renderHeadInHelmet(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, AbstractClientPlayer player) {
+		if (suitShows(player)) {
+			renderOn(pose, buffers, light, parent, player.getSkin().model() == PlayerSkin.Model.SLIM, Vision.dense(player), Vision.phased(player),
+					player.tickCount, false, false);
+		}
+	}
+
+	private static void show(PlayerModel<?> m, boolean top, boolean legs) {
+		m.setAllVisible(true);
+		m.body.visible = m.jacket.visible = m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = top;
+		m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = legs;
+	}
+
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void renderOn(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, boolean slimArms, boolean dense,
+			boolean phased, float time, boolean top, boolean legs) {
 		PlayerModel<AbstractClientPlayer> m = suitModel(slimArms);
 		((HumanoidModel) parent).copyPropertiesTo(m);
 		copyLayers(m);
-		m.setAllVisible(true);
+		show(m, top, legs);
 		int colour = dense ? 0xFF9A9AA6 : 0xFFFFFFFF;
 		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(slimArms ? SUIT_SLIM : SUIT)), light, OverlayTexture.NO_OVERLAY, colour);
 		// the Mind Stone and the eyes: full bright, pulsing
@@ -151,7 +173,7 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			PlayerModel<AbstractClientPlayer> g = ghostModel(slimArms);
 			((HumanoidModel) parent).copyPropertiesTo(g);
 			copyLayers(g);
-			g.setAllVisible(true);
+			show(g, top, legs);
 			float flicker = 0.6f + 0.2f * Mth.sin(time * 0.9f) + 0.1f * Mth.sin(time * 2.3f + 1f);
 			int a = Mth.clamp(Math.round(255 * flicker), 0, 255);
 			// additive: a gold-white glow over the suit
@@ -178,6 +200,9 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 
 	/** First person: the suited arm (base + sleeve + glow) over the vanilla one. */
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, Player player, ModelPart arm, boolean right) {
+		if (com.projecthero.mod.client.space.suit.SpaceSuitRenderer.chestShows(player)) {
+			return; // v0.18.11: the Space Suit's sleeve covers it
+		}
 		boolean slimArms = player instanceof AbstractClientPlayer acp && acp.getSkin().model() == PlayerSkin.Model.SLIM;
 		PlayerModel<AbstractClientPlayer> m = suitModel(slimArms);
 		ModelPart a = right ? m.rightArm : m.leftArm;

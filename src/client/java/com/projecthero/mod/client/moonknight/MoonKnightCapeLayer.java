@@ -81,7 +81,8 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 			float limbSwingAmount, float pt, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (player.isInvisible() || !MoonKnight.isTransformed(player) && !MoonKnightReveal.forming(player)) {
+		if (player.isInvisible() || !MoonKnight.isTransformed(player) && !MoonKnightReveal.forming(player)
+				|| com.projecthero.mod.client.space.suit.SpaceSuitRenderer.chestShows(player)) { // v0.18.11: the air pack takes its place
 			return;
 		}
 		float let = letOut(player, pt, false), up = letOut(player, pt, true);

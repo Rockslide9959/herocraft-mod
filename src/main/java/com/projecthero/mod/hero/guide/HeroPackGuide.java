@@ -4778,7 +4778,9 @@ public final class HeroPackGuide {
 		}
 		if (armourLockedChapter(titleKey)) {
 			// v0.18.2: the transformation armour rule, one line under the page's first line (com.projecthero.mod.armor.TransformArmourLock)
-			lines.add(Math.min(1, lines.size()), Component.translatable("projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));
+			// v0.18.11: the Space Suit is the exception, but not under the two suits that fill the armour slots themselves
+			boolean ownSuit = titleKey.equals("projecthero.guide.green_lantern") || titleKey.equals("projecthero.guide.symbiote");
+			lines.add(Math.min(1, lines.size()), Component.translatable(ownSuit ? "projecthero.guide.armour_lock.own_suit" : "projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));
 		}
 		return new Chapter(Component.translatable(titleKey), lines);
 	}
