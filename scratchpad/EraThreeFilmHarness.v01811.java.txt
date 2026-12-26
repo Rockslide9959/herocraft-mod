@@ -2513,7 +2513,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					}
 					System.out.println("[HARNESS] far " + kind + " " + a + " to " + farTo + " (" + farTo.distanceTo(b(0, 0, 0)) + ") suit " + farSuit + " (" + farSuit.distanceTo(b(0, 0, 0)) + ")");
 				}));
-				int r = t + (t < 100 ? 500 : 200); // (the land comes in)
+				int r = t + (t < 100 ? farAway() > 500 ? 1300 : 500 : 200); // (the land comes in)
 				if (eyes) {
 					for (int i = r - 40; i < r + 900; i++) {
 						at(i, () -> {
@@ -2524,6 +2524,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					}
 				}
 				begin(mc, r, "far_" + kind + "_" + a, eyes, () -> {
+					if (farTo == null || farSuit == null) {
+						return null; // (still looking for a place)
+					}
 					if (behind && farOn < 0) {
 						Vec3 q = partsAt;
 						if (q == null) {
