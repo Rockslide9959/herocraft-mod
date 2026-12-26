@@ -1,34 +1,28 @@
 # Mark 12 Wraith: nanotech suit-up
 
-Status (2026-12-26): in the game since v0.18.11. The user approved the preview film ("I like the nanotechnology suit up build preview, build it
-please") with one change: "make the skeleton like Grey nanotech underarmour". It is the first suit in the mod to use nanotech, as another way
-to take the Mark 12 off and put it back on.
+Status (2026-12-26): built for v0.18.11. The first version drew the skeleton and the under-armour as geometry; the user turned it down in the
+game: "it creates thick skeleton models on the player and messes up with the players shadow, just make it look like a normal minecraft skin ...
+work in pixels like pixel skeleton and then pixel underarmour and then the suit on top". So everything is painted skin pixels now.
 
-**What it folds into:** a chest unit. Slim, dark navy, eight-sided, four claws, a small red reactor light and a red light bar under it, 3.7 x 5.2
-model pixels and about 1 pixel thick, on the breastbone exactly where the suit's own reactor is. Everything can grow out from that one point.
-The glow is the Mark 12's own red, not the films' blue.
+**The rule:** nothing is drawn on the body but its own 64 x 64 textures. One texel is one skin pixel. No strands, plates or tips with thickness.
+
+**What it folds into:** a chest unit, one flat box of 4 x 4 x 1 pixels in the style of the mod's arc reactor. Its red core lies where the suit's
+own reactor is.
 
 ## Suit-up (4.06 s from the tap to the eyes)
 
 | Time (s) | What happens |
 |---|---|
 | 0.00-0.38 | The right hand comes up and taps the unit; the wearer looks down at it |
-| 0.40-0.56 | The unit wakes: its claws slide apart, the light flares |
-| 0.58-1.56 | **Skeleton.** Strands of overlapping gunmetal scales, with real thickness and only a faint light at the tips, run out: collar bones, over the shoulders, spine with ribs, arms to four fingers, legs to the toes, a strut up the neck, jaw, temples, brow, nape, crown. Every end is reached at about the same moment |
-| 1.52-2.4 | **Under-armour**, an engineered undersuit (user approved 2026-12-26: "Yes, the new underarmour looks right"). Black hex mesh grows out of the strands as small scales, lies down and draws tight to the body (waist, elbows, wrists, knees, ankles, neck). Ribbed bands on the joints; gunmetal panels with dark seams slide out from the strands and lock on top (collar and chest frame, shoulders, forearms, thighs, kneecaps, shins, boots with soles, back, segmented spine, knuckles and fingers); round actuators on shoulders, elbows, hips, knees and ears; eight dim red strips; a cowl with brow, nose ridge, cheeks, jaw, breather and open eyes. The strands stay as thin channels. The plates press the panels flat as they close |
-| 2.42-3.78 | **Plates.** The Mark 12's own texture in 148 plates. Each grows from one edge, its growing edge lifted 1 pixel with a glowing rim, then presses down; the joints light up once. The unit sinks into the chest (2.54-2.96) while the middle strip closes over it, and becomes the suit's reactor. Chest, back, arms and thighs, shins, hands, boots |
-| 3.44-4.42 | **Helmet**, last: up from the nape, over the crown, round the sides; the face closes from its edges to the middle |
-| 4.44 | The eyes flicker, then light |
-| 4.74-5.49 | One ripple of the cloak runs from the boots to the head |
+| 0.40 | The unit's core lights up |
+| 0.58-1.53 | **Pixel skeleton.** Grey one-pixel lines (three greys, a lighter pixel leading each) run out from the unit: collar bones, ribs, spine, arms to the fingers, legs to the toes, jaw, skull. The wearer's own skin shows between them |
+| 1.40-2.4 | **Pixel under-armour.** A hand-drawn graphite and gunmetal skin fills in from the lines: chest and belly panels, shoulders, ribbed joints, forearms, thighs, knees, shins, boots, gloves, a segmented spine, a mask through which the wearer's eyes look out, a few dim red pixels |
+| 2.42-3.84 | **The suit.** The worn Mk XII's own texture appears texel by texel on its normal armour layer, from the reactor outwards, behind a line of red pixels |
+| 3.52-4.15 | The helmet, last: up from the neck; the face shuts from its rim to the eyes |
+| 4.44 | The eyes flicker, then light. From here it is the worn suit, nothing changes over |
 
-The wearer is never frozen; only the arm pose is played.
-
-## Suit-down (2.7 s)
-
-Not the suit-up backwards. The eyes go out (0.12). From the face, the hands and the feet towards the chest, the plates break into scales
-(0.16-1.1), and the scales run along the surface to the nearest line and down the lines into the chest. The unit rises out of the breastplate
-at 0.5. The under-armour pulls back into the lines (to 1.85), the strands draw back (1.72-2.46), the claws shut and the light dims
-(2.46-2.7).
+Suit-down (2.7 s): the eyes go out (0.12), the suit runs back from the head, hands and feet to the chest (0.2-1.15), the under-armour after it
+(to 1.85), the skeleton draws back into the unit (1.72-2.42), and the core dims (2.46-2.7).
 
 ## Quick version (combat)
 
@@ -46,18 +40,18 @@ Server, `ironman/nano/`:
 
 Client, `client/ironman/nano/`:
 
-* `NanoUndersuit`: the undersuit's pieces as outlines on the body's faces, and their timing. One file for the game and the preview (`scratchpad/v01811/mk12_nanotech/`), only the package line differs: change both.
-* `NanoSuitBodyMixin`: vanilla's own body is not drawn while a clip runs. The undersuit is tighter than the body's boxes, so `NanoPainter` draws the skin that still shows, hit flash included.
-* `mark_12.png`: 18 pale grey pixels at the collar and inner armpits looked like gaps in the finished suit; they are dark now.
-* `NanoRig`: the movement as data and maths, from the preview. `FRAME_LINES` (the skeleton as text), `CELLS` (6528 scales; one shortest-path
-  run from the strands gives each its place, parent and time), `PLATES` (148 rectangles of the suit's texels). Built once, off the render thread.
-* `NanoPainter`: draws a frame on the player's own model parts, so it follows every pose. White texture, the colours in the vertices. The
-  wearer's outer skin layer is drawn texel by texel until it is covered. Faces turned away are skipped; past 24 blocks scales are twice as big.
-* `NanoView`: the render layer, the pose, the view from inside (your own body with both hands raised, then the helmet closing over the
-  screen), the unit. The worn armour's own model is hidden until 5.0 s and then takes over.
+* `NanoPixels`: the whole look, without any game classes. It knows where every texel lies on the body and how far it is from the unit along the
+  body (one shortest-path run over neighbouring texels); that is the order things grow in. For a moment of the clip it paints the wearer's skin
+  (second layer included: a hair or jacket pixel carries the skeleton and is gone once the under-armour has its place) and the suit's texture.
+* `textures/entity/ironman_nano/`: `nano_bones`, `nano_under` (each also `_slim`), `nano_unit`, `nano_unit_light`. They come from the drawings in
+  `scratchpad/v01811/mk12_nanotech/pixel/art.js` (rows of palette digits) and `unit.js`.
+* `NanoView`: hands the game those pictures. The skin goes in through `NanoSkinMixin` (`PlayerRenderer.getTextureLocation`), the suit through
+  `SuperheroArmorRenderer.getRenderType` and its lights through `IronManSuitGlowLayer`. So the game's own render types, normals, light, hurt flash and
+  shadow apply, and no extra shapes exist. Three small textures per player while a clip runs, repainted at most 40 times a second and freed after it.
+  Also the pose, the unit's box and the view from inside.
 * `NanoSounds`: the preview's sound timetable, played from the clip's clock.
 
-The offline preview (`scratchpad/v01811/mk12_nanotech/`) still works for trying out changes to the movement.
+`pixel/strip.sh` paints any moments of the clip from the game's own class, on any skin, without starting the game (`view.js` has the game's entity light).
 
 ## Rules in game
 
@@ -72,7 +66,7 @@ The offline preview (`scratchpad/v01811/mk12_nanotech/`) still works for trying 
   the suit grows or folds is dying in a worn suit.
 * **Log-out, dimension change:** the unit is saved. Half-way through, the suit is simply worn.
 * **Losing the Tony Stark power:** the unit gives the four pieces back.
-* **Cloak:** folding ends a cloak first; the ripple at the end is only for show.
+* **Cloak:** folding ends a cloak first.
 
 ## Sounds
 
