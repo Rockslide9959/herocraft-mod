@@ -15,8 +15,9 @@ advancements and text by `gen_data.js` next to it. Tests: `ViltrumGearGameTests`
 | Celestial | 3/8/6/3 | 4 | 0.15 | x45 | 20 |
 
 - **Set bonus, Smart Atoms** (`ViltrumiteSet`): all four worn and unhurt for 5 s: 1 health a second, 2 with the Regent's Cuirass.
-- **Anyone can wear it, power or not.** It is not in `PowerlessArmour` (the other craftable sets are, since v0.18.8), because the brief was
-  that it should be wearable with the Viltrumite power. A transformation still takes it off (`TransformArmourLock` covers every armour item).
+- **Only for players without a power** (user, 2026-12-26: "Only without a power"): the set and the Regent's Cuirass are in `PowerlessArmour`,
+  like the other craftable sets. Refused by every route, comes off when a power is gained (inventory, or at the feet when full). The
+  Viltrumite power counts. Weapons and trophies are for everyone, and the full-set advancement only needs the pieces in the inventory.
 - A chestplate of the mod counts as "powered" (`ViltrumiteEntity.powered`), so in this one a powerless player hits Viltrumites for full damage.
 - No armour trims (own renderer). The trophies and items are fire resistant.
 

@@ -8,6 +8,7 @@ import com.projecthero.mod.gear.GearItems;
 import com.projecthero.mod.kryptonian.Kryptonian;
 import com.projecthero.mod.space.gear.SpaceGear;
 import com.projecthero.mod.space.mars.fighters.GladiatorGear;
+import com.projecthero.mod.viltrumite.gear.ViltrumGear;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,7 +42,9 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 				new Item[] { GearItems.VIBRANIUM_HELMET, GearItems.VIBRANIUM_CHESTPLATE, GearItems.VIBRANIUM_LEGGINGS, GearItems.VIBRANIUM_BOOTS },
 				new Item[] { GearItems.CELESTIAL_HELMET, GearItems.CELESTIAL_CHESTPLATE, GearItems.CELESTIAL_LEGGINGS, GearItems.CELESTIAL_BOOTS },
 				new Item[] { SpaceGear.STAR_ALLOY_HELMET, SpaceGear.STAR_ALLOY_CHESTPLATE, SpaceGear.STAR_ALLOY_LEGGINGS, SpaceGear.STAR_ALLOY_BOOTS },
-				new Item[] { GladiatorGear.HELMET, GladiatorGear.CHESTPLATE, GladiatorGear.LEGGINGS, GladiatorGear.BOOTS });
+				new Item[] { GladiatorGear.HELMET, GladiatorGear.CHESTPLATE, GladiatorGear.LEGGINGS, GladiatorGear.BOOTS },
+				new Item[] { ViltrumGear.HELMET, ViltrumGear.CHESTPLATE, ViltrumGear.LEGGINGS, ViltrumGear.BOOTS },
+				new Item[] { ViltrumGear.HELMET, ViltrumGear.REGENT_CUIRASS, ViltrumGear.LEGGINGS, ViltrumGear.BOOTS }); // Thragg's, worn with the set
 	}
 
 	private static ServerPlayer plain(GameTestHelper h) {
@@ -83,21 +86,21 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void exactlyTheFiveSetsAreBlocked(GameTestHelper h) {
+	public void exactlyTheseSetsAreBlocked(GameTestHelper h) {
 		for (Item[] set : sets()) {
 			for (Item i : set) {
 				h.assertTrue(PowerlessArmour.powerlessOnly(new ItemStack(i)), BuiltInRegistries.ITEM.getKey(i) + " is powerless-only");
 			}
 		}
 		// every other armour item, the mod's hero suits included, stays wearable
-		List<String> allowed = List.of("hero_alloy_", "vibranium_", "celestial_", "star_alloy_", "crimsonite_");
+		List<String> allowed = List.of("hero_alloy_", "vibranium_", "celestial_", "star_alloy_", "crimsonite_", "viltrumite_", "regent_cuirass");
 		for (Item i : BuiltInRegistries.ITEM) {
 			if (!(i instanceof ArmorItem) || !PowerlessArmour.powerlessOnly(new ItemStack(i))) {
 				continue;
 			}
 			ResourceLocation id = BuiltInRegistries.ITEM.getKey(i);
 			h.assertTrue(id.getNamespace().equals("projecthero") && allowed.stream().anyMatch(id.getPath()::startsWith),
-					id + " is blocked but isn't one of the five sets");
+					id + " is blocked but isn't one of the sets");
 		}
 		h.assertFalse(PowerlessArmour.powerlessOnly(new ItemStack(Items.NETHERITE_CHESTPLATE)), "vanilla armour is fine");
 		h.assertFalse(PowerlessArmour.powerlessOnly(new ItemStack(Items.ELYTRA)), "the elytra is fine");
@@ -166,6 +169,35 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 				e -> e.getItem().is(GearItems.VIBRANIUM_CHESTPLATE));
 		h.assertTrue(drops.size() == 1, "it lies at their feet: " + drops.size());
 		drops.forEach(ItemEntity::discard);
+		h.succeed();
+	}
+
+	/** v0.18.11: a full inventory, in survival and in creative (whose inventory deletes what doesn't fit): every piece must survive. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void noViltrumitePieceIsEverLost(GameTestHelper h) {
+		for (boolean creative : new boolean[] { false, true }) {
+			for (int free : new int[] { 0, 2 }) {
+				ServerPlayer p = powered(h);
+				p.getAbilities().instabuild = creative;
+				p.getInventory().clearContent();
+				for (int i = free; i < p.getInventory().items.size(); i++) {
+					p.getInventory().items.set(i, new ItemStack(Items.COBBLESTONE, 64));
+				}
+				Item[] set = sets().get(6);
+				wear(p, set);
+				p.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(17);
+				h.assertTrue(PowerlessArmour.tick(p) == 4, "all four come off");
+				List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4), e -> !e.getItem().is(Items.COBBLESTONE));
+				h.assertTrue(drops.size() == 4 - free, "creative " + creative + ", " + free + " free: " + drops.size() + " dropped");
+				for (Item i : set) {
+					int n = count(p, i) + (int) drops.stream().filter(e -> e.getItem().is(i)).count();
+					h.assertTrue(n == 1, "creative " + creative + ", " + free + " free: exactly one " + i + ", got " + n);
+				}
+				h.assertTrue(java.util.stream.Stream.concat(p.getInventory().items.stream(), drops.stream().map(ItemEntity::getItem))
+						.anyMatch(s -> s.is(ViltrumGear.REGENT_CUIRASS) && s.getDamageValue() == 17), "the same cuirass, wear and all");
+				drops.forEach(ItemEntity::discard);
+			}
+		}
 		h.succeed();
 	}
 
