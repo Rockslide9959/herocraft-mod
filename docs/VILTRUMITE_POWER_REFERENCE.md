@@ -56,3 +56,8 @@ power's own rule (`VpMoves.canHold`); the shared limit is 200.
 `ViltrumitePower` state, granting, healing, awakening. `VpFlight` flags and Momentum. `VpMoves` the keys, one `Flight` at a time, `Hold`, `THROWN`.
 `VpAnim` clip lengths and hit ticks. Client: `VpClips` (keys), `VpPose` (third person, everyone sees it; uses `ShangPose.key` for the straight
 limbs), `VpFp` (first person), `VpHud`. Server maps are cleared in `ServerStateReset`.
+
+## Films
+
+`docs/screenshots/v0.18.11/viltrumite_power/`: the awakening, every move in third and first person, and 20-second fights with Anissa and two soldiers (scripted player, netherite armour without a helmet).
+Film tools: `scratchpad/ViltrumiteFilmHarness.v01811.java.txt`.
