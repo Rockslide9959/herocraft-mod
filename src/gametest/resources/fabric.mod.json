@@ -400,6 +400,7 @@
       "com.projecthero.mod.gametest.SaiyanUltraInstinctGameTests",
       "com.projecthero.mod.gametest.SaiyanOutfitGameTests",
       "com.projecthero.mod.gametest.TransformArmourLockGameTests",
+      "com.projecthero.mod.gametest.TransformArmourLockPowersGameTests",
       "com.projecthero.mod.gametest.PowerlessArmourGameTests",
       "com.projecthero.mod.gametest.SpaceSuitPowersGameTests",
       "com.projecthero.mod.gametest.PotaraGameTests",
