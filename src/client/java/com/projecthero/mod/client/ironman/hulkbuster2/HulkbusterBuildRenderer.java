@@ -147,8 +147,8 @@ public final class HulkbusterBuildRenderer {
 		pose.pushPose();
 		Matrix4f base = place(pose, w);
 		if (!f.closed && !p.isInvisible()) {
-			pilot(p, f, pose, buffers, lit, inside);
 			ItemStack[] inner = w.inner(p);
+			pilot(p, f, pose, buffers, lit, inside, inner);
 			if (inner != null) {
 				innerSuit(p, inner, f, pose, buffers, lit, inside, partial);
 			}
@@ -206,8 +206,14 @@ public final class HulkbusterBuildRenderer {
 		}
 	}
 
-	/** The pilot in their own skin, at their own size, exactly where the clip has them. */
-	private static void pilot(AbstractClientPlayer p, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light, boolean headless) {
+	/** An Iron Man piece fits as closely as the skin's outer layer (hair, sleeves), which would show through it. */
+	private static boolean covered(ItemStack[] inner, int slot) {
+		return inner != null && inner[slot].getItem() instanceof IronManArmorItem;
+	}
+
+	/** The pilot in their own skin, at their own size, exactly where the clip has them; {@code inner} (or null) = the suit over it. */
+	private static void pilot(AbstractClientPlayer p, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light, boolean headless,
+			ItemStack[] inner) {
 		EntityRenderer<? super AbstractClientPlayer> r = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p);
 		if (!(r instanceof PlayerRenderer renderer)) {
 			return;
@@ -223,18 +229,30 @@ public final class HulkbusterBuildRenderer {
 		// v: which three of the pilot channels turn the part
 		if (!headless) {
 			part(m.head, 0f, 0f, f.pilot, 6, pose, vc, light, overlay);
-			part(m.hat, 0f, 0f, f.pilot, 6, pose, vc, light, overlay);
+			if (!covered(inner, 0)) {
+				part(m.hat, 0f, 0f, f.pilot, 6, pose, vc, light, overlay);
+			}
 		}
 		part(m.body, 0f, 0f, f.pilot, -1, pose, vc, light, overlay);
-		part(m.jacket, 0f, 0f, f.pilot, -1, pose, vc, light, overlay);
+		if (!covered(inner, 1)) {
+			part(m.jacket, 0f, 0f, f.pilot, -1, pose, vc, light, overlay);
+		}
 		part(m.rightArm, -5f, 2f, f.pilot, 9, pose, vc, light, overlay);
-		part(m.rightSleeve, -5f, 2f, f.pilot, 9, pose, vc, light, overlay);
+		if (!covered(inner, 1)) {
+			part(m.rightSleeve, -5f, 2f, f.pilot, 9, pose, vc, light, overlay);
+		}
 		part(m.leftArm, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
-		part(m.leftSleeve, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
+		if (!covered(inner, 1)) {
+			part(m.leftSleeve, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
+		}
 		part(m.rightLeg, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
-		part(m.rightPants, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
+		if (!covered(inner, 2)) {
+			part(m.rightPants, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
+		}
 		part(m.leftLeg, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
-		part(m.leftPants, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
+		if (!covered(inner, 2)) {
+			part(m.leftPants, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
+		}
 		pose.popPose();
 	}
 

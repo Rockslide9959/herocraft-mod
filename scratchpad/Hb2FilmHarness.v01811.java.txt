@@ -1141,7 +1141,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		String name = scene.replace('/', '_') + "_" + v;
 		at(t, () -> {
 			suit = "hulkbuster_2";
-			round(mc, v, 14);
+			round(mc, v, film ? 9 : 14);
 			mc.player.getInventory().selected = 0;
 			server(mc, p -> {
 				p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> true).forEach(e -> e.discard());
@@ -1214,6 +1214,9 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			}));
 		} else {
 			at(c, () -> use(mc));
+		}
+		if (a.contains("bug")) { // the helmet left open, as it was before the fix
+			at(c + 5, () -> server(mc, p -> p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, true)));
 		}
 		at(c + 6, () -> over(mc, name + " called"));
 		for (int i : new int[] { 60, 120, 180 }) {
