@@ -1224,7 +1224,8 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 		float cap = getMaxHealth() * kind.hitCap;
 		if (cap > 0) {
-			amount = Math.min(amount, cap);
+			// a Viltrumite weapon's extra comes on top further down: the most one blow takes stays the same
+			amount = Math.min(amount, cap / Math.max(1f, blowFactor(source)));
 		}
 		if (armourOff) {
 			amount *= 1.1f;
@@ -1239,7 +1240,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		// Thragg on Earth (the finale): the killing blow starts the defeat scene instead
 		if (kind == ViltrumKind.THRAGG && arena == null && !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
 				&& level() instanceof ServerLevel sl && getUUID().equals(ViltrumState.get(sl).thraggId)
-				&& amount * (source.getEntity() instanceof ServerPlayer sp && !powered(sp) ? POWERLESS_DAMAGE : 1f) >= getHealth()
+				&& amount * blowFactor(source) * (act == Act.STAGGER ? STAGGER_DAMAGE : 1f) >= getHealth()
 				&& !frozen() && !leaving()) {
 			if (source.getEntity() instanceof Player p) {
 				fighters.add(p.getUUID());
