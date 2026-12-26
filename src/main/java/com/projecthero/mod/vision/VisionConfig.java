@@ -42,15 +42,36 @@ public final class VisionConfig {
 	public static final double BEAM_PUSH = 0.18;
 	public static final int BEAM_COOLDOWN = 30;
 
+	// ---------------------------------------------------------------- R (tap): the quick shot
+	/** R let go within this long is a shot; held longer it becomes the beam. */
+	public static final int SHOT_TAP_TICKS = 5;
+	public static final float SHOT_COST = 4f;
+	public static final float SHOT_DAMAGE = 9f;
+	public static final int SHOT_COOLDOWN = 8;
+
 	// ---------------------------------------------------------------- Shift+R: Solar Lance
 	public static final float LANCE_COST = 30f;
+	/** The shortest charge (a tap) and the full one; the damage grows evenly between them. */
 	public static final int LANCE_CHARGE_TICKS = 12;
+	public static final int LANCE_FULL_TICKS = 2 * S;
 	public static final float LANCE_DAMAGE = 20f;
+	public static final float LANCE_FULL_DAMAGE = 40f;
 	public static final double LANCE_RANGE = 48.0;
 	public static final double LANCE_WIDTH = 0.9;
 	public static final int LANCE_COOLDOWN = 6 * S;
 
-	// ---------------------------------------------------------------- G: Density Punch
+	// ---------------------------------------------------------------- G: Density Combo (light, phased, diamond slam)
+	public static final float COMBO_LIGHT_COST = 4f;
+	public static final float COMBO_LIGHT_DAMAGE = 10f;
+	public static final float COMBO_PHASED_COST = 6f;
+	/** Ignores armour. */
+	public static final float COMBO_PHASED_DAMAGE = 11f;
+	/** Between two hits, and how long he has to throw the next one. */
+	public static final int COMBO_GAP = 8;
+	public static final int COMBO_WINDOW = 30;
+	/** The slam: 18 to its target, this much to everything else round it. */
+	public static final double COMBO_SLAM_RADIUS = 3.0;
+	public static final float COMBO_SLAM_SPLASH = 8f;
 	public static final float PUNCH_COST = 10f;
 	public static final float PUNCH_DAMAGE = 18f;
 	public static final double PUNCH_REACH = 5.0;
@@ -68,13 +89,24 @@ public final class VisionConfig {
 	public static final int STRIKE_STUN_TICKS = 2 * S;
 	public static final int STRIKE_COOLDOWN = 4 * S;
 
-	// ---------------------------------------------------------------- Z: Mind Stone Pulse
-	public static final float PULSE_COST = 25f;
-	public static final float PULSE_DAMAGE = 12f;
-	public static final double PULSE_RADIUS = 7.0;
-	public static final double PULSE_KNOCKBACK = 1.5;
-	public static final int PULSE_GLOW_TICKS = 5 * S;
-	public static final int PULSE_COOLDOWN = 8 * S;
+	/** What he can lift: not bosses or players, up to this much health. G throws it, R blasts it point-blank. */
+	public static final float HOLD_MAX_HEALTH = 120f;
+	public static final int HOLD_MAX_TICKS = 3 * S;
+	public static final double HOLD_THROW_SPEED = 2.4;
+	public static final float HOLD_IMPACT_DAMAGE = 10f;
+	public static final int HOLD_IMPACT_TICKS = 2 * S;
+	public static final float HOLD_BLAST_DAMAGE = 22f;
+	public static final float HOLD_BLAST_COST = 10f;
+
+	/** From this much health a creature counts as a boss for Mind Control, Entomb and the lift. */
+	public static final float BOSS_HEALTH = 150f;
+
+	// ---------------------------------------------------------------- Z: Mind Control
+	public static final float MIND_COST = 35f;
+	public static final double MIND_RANGE = 24.0;
+	public static final int MIND_TICKS = 20 * S;
+	public static final double MIND_HUNT_RADIUS = 16.0;
+	public static final int MIND_COOLDOWN = 45 * S;
 
 	// ---------------------------------------------------------------- Shift+Z: Mind Stone Unleashed
 	public static final float UNLEASH_COST = 80f;
@@ -84,6 +116,10 @@ public final class VisionConfig {
 	public static final double UNLEASH_RANGE = 48.0;
 	/** The wide beam's reach either side of its line. */
 	public static final double UNLEASH_RADIUS = 1.6;
+	/** The finish: the beam doubles for its last moments, then goes up where it points. No blocks are harmed. */
+	public static final int UNLEASH_FINISH_TICKS = 12;
+	public static final float UNLEASH_BLAST_DAMAGE = 30f;
+	public static final double UNLEASH_BLAST_RADIUS = 5.0;
 	public static final int UNLEASH_COOLDOWN = 2 * 60 * S;
 
 	// ---------------------------------------------------------------- X: Phase Dash
@@ -118,16 +154,15 @@ public final class VisionConfig {
 	public static final double RUSH_SPEED = 1.6;
 	public static final int DIVE_COOLDOWN = 5 * S;
 
-	// ---------------------------------------------------------------- C: Synthezoid Grip
-	public static final float GRIP_COST = 12f;
-	public static final double GRIP_REACH = 6.0;
-	public static final float GRIP_MAX_HEALTH = 120f;
-	public static final int GRIP_MAX_TICKS = 4 * S;
-	public static final double GRIP_THROW_SPEED = 2.4;
-	public static final float GRIP_IMPACT_DAMAGE = 10f;
-	/** A hurled creature hurts itself on what it hits within this long. */
-	public static final int GRIP_IMPACT_TICKS = 2 * S;
-	public static final int GRIP_COOLDOWN = 3 * S;
+	// ---------------------------------------------------------------- C: Entomb
+	public static final float ENTOMB_COST = 20f;
+	public static final double ENTOMB_RANGE = 16.0;
+	public static final float ENTOMB_DAMAGE = 10f;
+	public static final int ENTOMB_TICKS = 5 * S;
+	/** A player is only rooted, and only this long. */
+	public static final int ENTOMB_PLAYER_TICKS = 30;
+	public static final int ENTOMB_SINK_TICKS = 6;
+	public static final int ENTOMB_COOLDOWN = 10 * S;
 
 	// ---------------------------------------------------------------- Shift+C: Diamond Density (toggle)
 	public static final float DENSITY_DRAIN_PER_SECOND = 3f;
@@ -137,7 +172,20 @@ public final class VisionConfig {
 	public static final double DENSITY_SLOW = -0.35;
 	public static final int DENSITY_TOGGLE_COOLDOWN = S;
 
-	// ---------------------------------------------------------------- V: Human Hologram (toggle)
+	/** Landing as diamond from this high shakes the ground. */
+	public static final double QUAKE_MIN_FALL = 2.5;
+	public static final float QUAKE_DAMAGE = 6f;
+	public static final float QUAKE_PER_BLOCK = 0.5f;
+	public static final float QUAKE_MAX_DAMAGE = 16f;
+	public static final double QUAKE_RADIUS = 4.5;
+
+	// ---------------------------------------------------------------- V: Phase Veil
+	public static final float VEIL_COST = 40f;
+	public static final double VEIL_RADIUS = 8.0;
+	public static final int VEIL_TICKS = 3 * S;
+	public static final int VEIL_COOLDOWN = 60 * S;
+
+	// ---------------------------------------------------------------- H: Human Hologram (toggle)
 	/** The hologram builds over him top-down / drains feet-first over this long. */
 	public static final int HOLOGRAM_SHIMMER_TICKS = 16;
 	public static final int HOLOGRAM_TOGGLE_COOLDOWN = 30;
@@ -146,4 +194,6 @@ public final class VisionConfig {
 	public static final float PHASE_START_COST = 10f;
 	public static final float PHASE_DRAIN_PER_SECOND = 8f;
 	public static final int PHASE_TOGGLE_COOLDOWN = S;
+	/** Whoever hits him by hand through it is dazed this long. */
+	public static final int PHASE_STUN_TICKS = S;
 }

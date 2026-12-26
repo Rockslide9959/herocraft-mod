@@ -5,7 +5,6 @@ import org.joml.Vector3f;
 
 import com.projecthero.mod.shangchi.RingConstructs;
 import com.projecthero.mod.shangchi.ShangAnim;
-import com.projecthero.mod.shangchi.ShangMoves;
 import com.projecthero.mod.shangchi.ShangTable;
 import com.projecthero.mod.shangchi.rings.Ring;
 import com.projecthero.mod.shangchi.rings.RingPaths;
@@ -88,12 +87,7 @@ final class RingShapes {
 				out.at(at, d.lengthSqr() < 1.0e-8 ? flat : d.normalize(), 0.24f + (idx == 0 ? 0.1f : 0f)).wobble(time * 0.5 + idx * 2, 0.55);
 			}
 			case RingShape.CHARGE -> {
-				float k = ShangMoves.palmCharge((long) age);
-				double r = Mth.lerp(k, 1.7, 0.85), a = idx * Math.PI * 2 / n + time * (0.16 + 0.34 * k);
-				int row = idx % 2;
-				Vec3 mid = feet.add(0, 1.05 + (row == 0 ? 0.28 : -0.28) * (1 - 0.5 * k), 0);
-				Vec3 at = mid.add(Math.cos(a) * r, Math.sin(a * 2 + idx) * 0.12, Math.sin(a) * r);
-				out.at(at, new Vec3(-Math.sin(a), 0.25, Math.cos(a)).normalize(), 0.27f).wobble(time * 0.7 + idx, 0.3);
+				orbit(p, idx, n, age, 0, partial, out);
 			}
 			case RingShape.SHIELD -> {
 				Vec3 eye = feet.add(0, p.getEyeHeight() - 0.42, 0);
@@ -165,6 +159,30 @@ final class RingShapes {
 			}
 			default -> out.at(feet.add(0, 1, 0), UP, FLY);
 		}
+	}
+
+	/** Where the energy ball hangs while he gathers it: before his chest; in his own eyes lower and further off, so he can see past it. */
+	static Vec3 ball(Player p, float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
+			Vec3 look = p.getViewVector(partial), side = RingPaths.side(look);
+			return p.getEyePosition(partial).add(look.scale(1.75)).add(side.cross(look).scale(-0.62));
+		}
+		return p.getPosition(partial).add(0, 1.12, 0).add(Vec3.directionFromRotation(0, p.getViewYRot(partial)).scale(0.95));
+	}
+
+	static float ballSize(double age) {
+		float k = (float) Mth.clamp(age / ShangTable.PALM_FULL, 0, 1), in = (float) Mth.clamp(age / 6, 0, 1);
+		return in * (0.10f + 0.24f * (float) Math.sqrt(k));
+	}
+
+	/** The rings race round the ball, each on its own tilted way; {@code ago} ticks back for the bright line it draws. */
+	static void orbit(Player p, int idx, int n, double age, double ago, float partial, Place out) {
+		double t = Math.max(0, age - ago), full = ShangTable.PALM_FULL, sum = t < full ? t * t / (2 * full) : t - full / 2, k = Math.min(1, t / full);
+		double a = idx * 2.399 + (idx % 2 == 0 ? 1 : -1) * (t * 0.30 + sum * 0.34), r = Mth.lerp(k, 1.15, 0.74) + 0.09 * (idx % 3 - 1);
+		Vec3 axis = new Vec3(Math.sin(idx * 2.1 + t * 0.021), 0.75, Math.cos(idx * 1.7 - t * 0.017)).normalize(), x = RingPaths.side(axis), y = x.cross(axis);
+		Vec3 at = ball(p, partial).add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)), way = y.scale(Math.cos(a)).subtract(x.scale(Math.sin(a)));
+		out.at(at, way.normalize(), 0.19f).wobble(t * 0.7 + idx, 0.3);
 	}
 
 	/** The chain's far end: flying out for its first ticks, then on what it holds. */

@@ -31,12 +31,15 @@ public final class VisionMod {
 		com.projecthero.mod.vision.data.VisionAttachments.initialize();
 		VisionCradle.initialize();
 		VisionDamage.initialize();
+		VisionEntomb.initialize();
 		PayloadTypeRegistry.playC2S().register(VisionActionPayload.TYPE, VisionActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(VisionActionPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();
 			context.server().execute(() -> {
 				if (payload.action() == VisionActionPayload.TOGGLE_FLIGHT && Vision.hasPower(p)) {
 					VisionFlight.toggle(p);
+				} else if (payload.action() == VisionActionPayload.HOLOGRAM) {
+					VisionAbilityManager.pressHologram(p);
 				}
 			});
 		});

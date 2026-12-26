@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 public final class ShangChiGuide {
 	static final String[][] MOVES = { { "R", ShangAbilityManager.COMBO }, { "Shift+R", ShangAbilityManager.WHIP }, { "G", ShangAbilityManager.THROW },
 			{ "Shift+G", ShangAbilityManager.GRAB }, { "Hold Z", ShangAbilityManager.PALM }, { "Shift+Z", ShangAbilityManager.DRAGON }, { "X", ShangAbilityManager.DASH },
-			{ "Shift+X", ShangAbilityManager.STEPS }, { "C", ShangAbilityManager.COUNTER }, { "Shift+C", ShangAbilityManager.SHIELD }, { "V", ShangAbilityManager.STYLE } };
+			{ "Shift+X", ShangAbilityManager.STEPS }, { "C", ShangAbilityManager.COUNTER }, { "Shift+C", ShangAbilityManager.SHIELD }, { "V", ShangAbilityManager.STYLE }, { "N", "colour" } };
 
 	private ShangChiGuide() {
 	}
