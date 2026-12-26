@@ -1,5 +1,6 @@
 package com.projecthero.mod.city;
 
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -39,6 +40,7 @@ public final class City {
 		CityBlocks.initialize();
 		CityTrades.initialize();
 		CityLocator.initialize();
+		PayloadTypeRegistry.playS2C().register(CityBuilderMarkPayload.TYPE, CityBuilderMarkPayload.CODEC);
 		REPAIR_RULE = GameRuleRegistry.register(REPAIR_RULE_NAME, GameRules.Category.UPDATES, GameRuleFactory.createBooleanRule(true));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			long start = System.nanoTime();

@@ -95,6 +95,18 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.coordinate_fragment"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.VILTRUM_STAR_CHART),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.viltrum_star_chart"));
+		// v0.18.11: the Viltrumite gear, and where the bosses' own things come from
+		java.util.List<ItemStack> viltrumGear = new java.util.ArrayList<>();
+		com.projecthero.mod.viltrumite.gear.ViltrumGear.armour().forEach(i -> viltrumGear.add(new ItemStack(i)));
+		com.projecthero.mod.viltrumite.gear.ViltrumGear.weapons().forEach(i -> viltrumGear.add(new ItemStack(i)));
+		registration.addItemStackInfo(viltrumGear, net.minecraft.network.chat.Component.translatable("projecthero.guide.viltrum_invasion.gear.body"));
+		java.util.List<ItemStack> viltrumSpoils = new java.util.ArrayList<>();
+		com.projecthero.mod.viltrumite.gear.ViltrumGear.TROPHIES.values().forEach(b -> viltrumSpoils.add(new ItemStack(b)));
+		for (net.minecraft.world.item.Item i : java.util.List.of(com.projecthero.mod.viltrumite.gear.ViltrumGear.REGENT_CUIRASS,
+				com.projecthero.mod.viltrumite.gear.ViltrumGear.BRAID_BLADE, com.projecthero.mod.viltrumite.gear.ViltrumGear.CONQUESTS_GAUNTLET)) {
+			viltrumSpoils.add(new ItemStack(i));
+		}
+		registration.addItemStackInfo(viltrumSpoils, net.minecraft.network.chat.Component.translatable("projecthero.jei.viltrum_spoils"));
 		// v0.18.2: the Mars Rover's parts and the Sandworm's things, with their Guidebook pages
 		registration.addItemStackInfo(java.util.stream.Stream.of("rover_wheel", "rover_motor", "rover_battery", "rover_canopy", "rover_beacon").map(n -> new ItemStack(
 				net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(n)))).toList(),

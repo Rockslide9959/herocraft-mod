@@ -3441,7 +3441,7 @@ public final class HeroPackGuide {
 		out.add(chapter("projecthero.guide.viltrum_invasion", lines -> {
 			para(lines, "projecthero.guide.viltrum_invasion.body");
 			for (String section : new String[]{"trigger", "scout", "invasion", "outposts", "pylons", "pressure", "soldiers", "fighting", "bosses", "finale", "endings", // v0.18.8: pylons, fighting
-					"viltrum", "rewards", "commands"}) {
+					"viltrum", "rewards", "gear", "commands"}) { // v0.18.11: gear
 				blank(lines);
 				head(lines, "projecthero.guide.viltrum_invasion." + section);
 				para(lines, "projecthero.guide.viltrum_invasion." + section + ".body");

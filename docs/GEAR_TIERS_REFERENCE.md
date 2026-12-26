@@ -65,3 +65,7 @@ for a third as long.
   (sword, baton, blade, warhammer), `enchantable/durability` (both grapples).
 - Guidebook: "Gear Tiers" section at the end of the Loot & Progression chapter (no new chapter, counts unchanged).
   JEI: an info page per gear item.
+
+## Viltrumite (v0.18.11)
+
+Between netherite and Celestial, for players with or without a power: `VILTRUMITE_GEAR_REFERENCE.md`.
