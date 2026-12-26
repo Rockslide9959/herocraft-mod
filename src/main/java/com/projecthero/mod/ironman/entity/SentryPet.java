@@ -32,9 +32,8 @@ import net.minecraft.world.phys.Vec3;
  * ({@link IronManSentryEntity#PHASE_LEND}), which holds the four stacks throughout, follows the dog about unseen and is saved with it.
  */
 final class SentryPet {
-	/** The shoulder emitters: this often, this hard, this far. */
+	/** The shoulder emitters: this often, this far; how hard is {@link PetBoost#shot}. */
 	static final int SHOT_TICKS = 30;
-	static final float SHOT_DAMAGE = 4f;
 	static final double SHOT_RANGE = 16.0;
 	/** Its head turns this far from its body; and so long before a shot it stops to turn round. */
 	static final float NECK = 30f;
@@ -153,10 +152,8 @@ final class SentryPet {
 
 	private void fly(ServerLevel level, ServerPlayer owner, LivingEntity pet, int t) {
 		if (owner == null || suit.tripShutIn()) {
-			if (owner != null) {
-				SentryLend.say(owner, ChatFormatting.RED, "cant_reach", pet.getDisplayName());
-			}
 			suit.lendDone();
+			SentrySend.cantGo(suit, pet); // the next closest one instead
 			return;
 		}
 		if (spot == null || !suit.noPhysics && t % 5 == 0) {
@@ -410,7 +407,7 @@ final class SentryPet {
 		Vec3 end = t.getBoundingBox().getCenter();
 		EraThreeCommon.sentryActing = true;
 		try {
-			if (EraOneMk34Access.hit(owner, t, SHOT_DAMAGE)) { // the owner's hit: their credit, and a boss's threat goes to them
+			if (EraOneMk34Access.hit(owner, t, PetBoost.shot(suit.suitId()))) { // the owner's hit: their credit, and a boss's threat goes to them
 				EraOneMk34Access.shove(t, shoulders(pet), 0.15, 0.05);
 			}
 		} finally {

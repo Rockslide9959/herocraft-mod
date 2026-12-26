@@ -5384,6 +5384,9 @@ in sentry mode to you, you shift and hold H"):
   always. Whole: its back opens, it slides off you forwards, shuts and flies (`LEND_SHED`); with Micro-Repeaters it leaves you part by part. Only a
   suit that can stand in Sentry Mode, on the ground or in water; otherwise a line says why and it stays on. It never stood anywhere, so
   `fromWorn` puts it next to you when it is sent home.
+- **Only sender to friend/pet counts** (user: "it shouldnt matter the distance from the suit to the pet or friend"): 100 blocks, looked at when it is
+  sent. Nothing measures how far the suit is or how long it flies, there or back. Walled in where it stands (`tripShutIn`, or in parts for
+  `REACH_TICKS`): `SentrySend.cantGo` puts it back and the next closest goes; `STUCK` leaves it out for a minute.
 There is no time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
 you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
@@ -5404,14 +5407,17 @@ under **In pieces** below. A real right-click reaches `UseEntityCallback` twice;
 - **The four stacks never leave the sentry entity**, whoever has it. Nothing is ever put in or taken out of the wearer's slots, so there is
   nothing to give back twice. While worn the entity sits on the wearer, undrawn, unpickable and unhittable.
 - Saved: where it stood (`LendHome*`) and, on a dog, whose (`LendPet`). A reload finds it on the same dog, or flying home from a friend.
-- Hits: `IronManDamage.onAllowDamage` -> `takeFor`: 1:1 off the suit's integrity; the hit that breaks it lets the rest through and ends it.
+- Hits on a friend: `IronManDamage.onAllowDamage` -> `takeFor`: 1:1 off the suit's integrity; the hit that breaks it lets the rest through and ends it.
+  Falls do nothing. Drowning, suffocation, starvation, the world border and cramming still reach them. A pet: `PetGuard`, below.
 - `keepUp` (end of every server tick) takes the suit after a wearer who teleported, once their chunk ticks, and holds its own chunk until then.
 - Every trip, there and back, goes round blocks: see "Sentry trips go round blocks" below.
 
 **A friend** (`LentFlight`): fly over, open beside them, glide on and close as they move (`SentryFlyOn`), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
 jump takes off and lands with the ordinary suit flight (`IRON_MAN_FLYING`), at `IronManSuit.flightCruiseFor(false)` and never more: the synced
 `LENT_SUIT` attachment tells the client's flight tune, pose and jets which suit it is, and `holdToCruise` puts back whoever goes faster
-(x1.15 for lag). No sprint, boost, slam, moves or weapons, and no Tony Stark power needed or left behind. 2 energy a second in the air (Mk VII 3),
+(x1.15 for lag). No sprint, boost, slam or moves but one: **R is the suit's Repulsor Blast** (`LentRepulsor`, asked in `AbilityRouter` before any
+power): `IronManArmoury.lentBlast`, the Mark's own `ArmourySpec` damage, cooldown and energy, without a Tony Stark's combo, heat or lock. Cooldown in the
+synced `LENT_BLAST`, shown over the integrity line. A held gun doesn't reload with that R. And no Tony Stark power needed or left behind. 2 energy a second in the air (Mk VII 3),
 the suit's own recharge on the ground. Called back, broken, out of the squad or owner gone while in the air: `land` first (Slow Falling, no fall
 damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` is saved on the player, so after a crash, a log-out or a portal
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
@@ -5443,7 +5449,7 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   In a new worktree the Minecraft jars' paths are too long for javac: copy them somewhere short (`JARS=`).
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
-- Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
+- Shoulder emitters: half the Mark's Repulsor Blast (`PetBoost.shot`, 6.5 to 10), every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
   who hit the owner, who hit the dog, what the owner is fighting, the nearest `HeroTargets.isHostile`; in sight; never villagers or anybody's tamed
   animal. The hit is the owner's (credit and boss threat).
 - Dog dead, in another dimension or not found for 10 s: the suit has everything and flies home. Owner away: the dog keeps it, but it doesn't shoot.
@@ -5462,11 +5468,30 @@ suit stands). Everything the dog does, they do, through the same `SentryPet`.
 - A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
   doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
 
+**Nothing hurts it** (`PetGuard`, user: "they shouldnt take damage at all all damaage gets done to the armour integrity"). Every source, falls, drowning,
+poison and the world border included, comes off integrity 1:1 and the pet gets 0, also of the hit that breaks the suit. After a broken suit
+comes off: fire out, and 60 ticks (`GRACE_TICKS`) in which nothing hurts it. `/kill` and falling out of the world still work. A mount's fall is
+`AbstractHorse`'s own sum, off the suit; the rider has nothing. Who hit it is still remembered (`setLastHurtByMob`), so it bites back. Attacks that
+set health directly ask `PetGuard.inSuit` (`TuskFinale`, `RogueMoves.bareSkin`); a new one has to as well.
+
+**Faster and stronger** (`PetBoost`, one table; transient modifiers, never saved, put on and taken off at the end of the server tick):
+
+| | |
+|---|---|
+| Horse, donkey, mule, llama, camel, skeleton and zombie horse | run x2.3 of their own |
+| Dog, cat, fox, ocelot, parrot, allay, axolotl | run x1.6 |
+| Parrot, allay | fly x1.8 |
+| Bite | + half the Mark's Repulsor Blast (6.5 to 10) |
+| Shoulder emitters | half the Mark's Repulsor Blast |
+| Mount's flight (`PetFlight`) | 38 blocks/s, 50 with sprint |
+
 **A mount that flies** (`PetFlight`, user: "Yes, let it fly", to "Should a horse wearing the armour be able to fly while you ride it?"). Horse body and
 camel, saddled, the suit all on, the suit's owner in the saddle.
 - Keys: the riding keys only. Double-tap jump (`IronManActionPayload.TOGGLE_FLIGHT`, asked before any flight of the rider's own) takes off and lands; W
   goes where they look (12 degrees up or down still count as level), jump climbs. `canJump` is false in the air, so there is no jump bar.
-- 1.1 blocks a tick (`CRUISE`; the fastest horse gallops 0.71), 2 energy a second, a word at 15%.
+- 1.9 blocks a tick (`CRUISE`), 2.5 with the sprint key (`SPRINT`), climbing 0.7. `mind` looks 18 ticks ahead on the rider's client: over a hill in the
+  open it rises in time (1.2 a tick at most) and slows down only as much as that takes; indoors it only slows down; it never flies into land the
+  client hasn't got. Looking down by more than 30 degrees is a dive: no pulling up. 2 energy a second, a word at 15%.
 - State: the synced `PET_FLIGHT` attachment on the mount, FLYING or SINKING with the tick it began. The server sets it (`toggle`, `tick`); the rider's
   client moves the mount (`ridden`, in place of `LivingEntity.travelRidden`). `isNoGravity` is true meanwhile, which also keeps the server's check on
   floating vehicles quiet.
@@ -5488,7 +5513,7 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
 - A dog or any other pet (`LentPartsClient`): `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
-**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`. **Pictures and films:**
+**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`, `IronManAugmentGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)

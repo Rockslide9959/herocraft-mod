@@ -673,7 +673,7 @@ public final class TuskFinale {
 		t.hurt(src, amount);
 		t.setDeltaMovement(Vec3.ZERO);
 		float missing = amount - (before - (t.getHealth() + t.getAbsorptionAmount()));
-		if (missing > 0.01f && t.isAlive() && !SquadKnockdown.isKnocked(t)) { // v0.18.7: a knocked-down player keeps their 1 health
+		if (missing > 0.01f && t.isAlive() && !SquadKnockdown.isKnocked(t) && !com.projecthero.mod.ironman.entity.PetGuard.inSuit(t)) { // v0.18.7: a knocked-down player keeps their 1 health
 			// v0.18.7: a player is never taken to 0 here (that skipped every death check, the squad knockdown too): the rest is owed
 			// and the last punch's finish decides, knockdown or death
 			float room = Math.max(0f, t.getHealth() - (s.released && !(t instanceof Player) ? 0f : 1f));
@@ -697,7 +697,7 @@ public final class TuskFinale {
 		s.released = true;
 		dig(p, level, s, TuskFinaleLook.FINAL + 4);
 		hit(p, t, s, FINAL_HIT);
-		if (t.isAlive() && s.owed > 0.01f) {
+		if (t.isAlive() && s.owed > 0.01f && !com.projecthero.mod.ironman.entity.PetGuard.inSuit(t)) {
 			// the punches it was held up through were more than it had: it dies on this one
 			DamageSource src = p.damageSources().source(FINALE, p);
 			t.invulnerableTime = 0;

@@ -75,6 +75,12 @@ public final class SentrySend {
 	}
 
 	private static final Map<UUID, Pending> PENDING = new HashMap<>();
+	/** The suits that turned out to have no way out of where they stand, for whom they were sent to: not picked again for a while (ids only). */
+	private static final Map<UUID, Stuck> STUCK = new HashMap<>();
+	private static final int STUCK_TICKS = 1200;
+
+	private record Stuck(UUID to, Set<UUID> suits, long until) {
+	}
 
 	private SentrySend() {
 	}
@@ -82,6 +88,7 @@ public final class SentrySend {
 	/** {@code ServerStateReset}, through {@link SentryLend}. */
 	static void clearSessionState() {
 		PENDING.clear();
+		STUCK.clear();
 	}
 
 	// ------------------------------------------------------------------ who
@@ -177,11 +184,33 @@ public final class SentrySend {
 			return sendWorn(owner, to);
 		}
 		Pending p = new Pending(to.getUUID());
+		p.tried.addAll(stuck(owner, to));
 		if (!next(owner, to, p)) {
 			SentryLend.say(owner, ChatFormatting.RED, "no_suit");
 			return false;
 		}
 		return true;
+	}
+
+	private static Set<UUID> stuck(ServerPlayer owner, LivingEntity to) {
+		Stuck s = STUCK.get(owner.getUUID());
+		return s == null || !s.to().equals(to.getUUID()) || s.until() < owner.level().getGameTime() ? Set.of() : s.suits();
+	}
+
+	/** {@code s} has no way out of where it stands (it is back there by now): the next closest one goes, however far they have walked since. */
+	static void cantGo(IronManSentryEntity s, LivingEntity to) {
+		ServerPlayer owner = s.ownerInWorld();
+		if (owner == null || to == null) {
+			return;
+		}
+		Set<UUID> tried = new HashSet<>(stuck(owner, to));
+		tried.add(s.getUUID());
+		STUCK.put(owner.getUUID(), new Stuck(to.getUUID(), tried, owner.level().getGameTime() + STUCK_TICKS));
+		Pending p = new Pending(to.getUUID());
+		p.tried.addAll(tried);
+		if (!mine(owner, to) || SentryLend.sentTo(to) != null || !fits(to) || PENDING.containsKey(owner.getUUID()) || !next(owner, to, p)) {
+			SentryLend.say(owner, ChatFormatting.RED, "cant_reach", to.getDisplayName());
+		}
 	}
 
 	static boolean fits(LivingEntity to) {
