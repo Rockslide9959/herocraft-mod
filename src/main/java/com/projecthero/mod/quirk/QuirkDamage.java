@@ -21,7 +21,7 @@ public final class QuirkDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(QuirkDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(QuirkDamage::allowDamage);
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {

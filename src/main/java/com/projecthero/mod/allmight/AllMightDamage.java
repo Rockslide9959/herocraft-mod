@@ -35,8 +35,8 @@ public final class AllMightDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(AllMightDamage::onAllowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseAmount, dealtAmount, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(AllMightDamage::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseAmount, dealtAmount, blocked) -> {
 			if (entity instanceof ServerPlayer victim && AllMight.hasPower(victim)) {
 				AllMight.markCombat(victim);
 			}

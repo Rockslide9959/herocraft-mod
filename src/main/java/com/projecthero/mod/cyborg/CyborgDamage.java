@@ -33,7 +33,7 @@ public final class CyborgDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(CyborgDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(CyborgDamage::allowDamage);
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {

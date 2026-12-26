@@ -82,7 +82,7 @@ public final class SpiderPerfectDodge {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (!REENTRANT.get() && source.getEntity() instanceof ServerPlayer p && p != entity && !blocked && taken > 0.0f
 					&& entity.isAlive() && counterActive(p)) {
 				counter(p, entity, taken);

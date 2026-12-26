@@ -83,7 +83,7 @@ public final class MiraculousMod {
 			return false;
 		});
 		// eating the Kwami's favourite food while it is hungry feeds the Kwami instead
-		UseItemCallback.EVENT.register((player, world, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, world, hand) -> {
 			ItemStack stack = player.getItemInHand(hand);
 			if (!Miraculous.wantsFood(player, stack)) {
 				return InteractionResultHolder.pass(ItemStack.EMPTY);

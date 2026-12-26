@@ -718,6 +718,9 @@ public final class Saiyan {
 
 	/** Super Saiyan God's calm Ki: mobs further than 16 blocks can't pick this player out (bosses can). */
 	public static boolean hiddenFrom(Player player, Mob mob) {
+		if (com.projecthero.mod.dampener.PowersOff.off(player)) { // v0.18.11: powers off
+			return false;
+		}
 		return form(player) == SaiyanForm.SSG && mob.distanceToSqr(player) > SaiyanConfig.SSG_HIDE_RANGE * SaiyanConfig.SSG_HIDE_RANGE
 				&& !TitanCombat.isBoss(mob);
 	}

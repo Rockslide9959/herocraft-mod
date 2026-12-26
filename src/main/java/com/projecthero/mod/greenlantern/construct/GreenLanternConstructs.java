@@ -139,7 +139,7 @@ public final class GreenLanternConstructs {
 		// Light), dismisses it outright on the first punch -- either way the vanilla break path never
 		// runs, so a construct block is never actually mined and never drops anything. Mirrors
 		// ConjuredStructures' dismiss-by-punch pattern. v0.13.21: an O(1) CELL_INDEX lookup instead of a scan.
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, direction) -> {
 			if (!(player instanceof ServerPlayer sp)) {
 				return InteractionResult.PASS;
 			}
@@ -169,7 +169,7 @@ public final class GreenLanternConstructs {
 		// v0.11.5: right-clicking a Carry Platform cell seats the clicking player on it (an invisible
 		// armour-stand "seat" riding along whenever the platform moves), so the owner can ferry more than
 		// just themselves. Anyone may sit, not just the owner or squadmates.
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp)) {
 				return InteractionResult.PASS;
 			}

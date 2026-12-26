@@ -28,15 +28,15 @@ public final class DoctorFateDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(DoctorFateDamage::allowDamage);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(DoctorFateDamage::allowDeath);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(DoctorFateDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(DoctorFateDamage::allowDeath);
 		// v0.18.7: a squad knockdown ends Nabu's possession through its own end (helmet off, 60 s lockout, Dominion 70)
 		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(p -> {
 			if (DoctorFate.possessed(p)) {
 				DoctorFatePossession.end(p);
 			}
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer p && DoctorFate.hasPower(p)) {
 				DoctorFateBargains.onHurt(p);
 			}

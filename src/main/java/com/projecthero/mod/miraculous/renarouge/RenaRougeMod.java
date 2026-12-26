@@ -37,18 +37,18 @@ public final class RenaRougeMod {
 		// v0.16.7: Eclipse -- a mob's shot loosed inside the night flies off course
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> RenaMirage.onEntityLoad(entity));
 
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && Miraculous.holds(p, Kwami.TRIXX) && RenaRougeMoves.feintHit(p, source)) {
 				return false;
 			}
 			return true;
 		});
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, baseDamage, damageTaken, blocked) -> {
 			if (source.getEntity() instanceof ServerPlayer p && p != entity && Miraculous.holds(p, Kwami.TRIXX)) {
 				RenaRouge.breakCamouflage(p);
 			}
 		});
-		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, target, hit) -> {
 			if (!level.isClientSide && player instanceof ServerPlayer p && Miraculous.holds(p, Kwami.TRIXX)) {
 				RenaRouge.breakCamouflage(p);
 				RenaMirage.onSwing(p); // v0.16.7: the Mirage copies swing with her

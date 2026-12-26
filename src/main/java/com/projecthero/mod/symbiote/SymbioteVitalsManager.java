@@ -127,7 +127,7 @@ public final class SymbioteVitalsManager {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			// v0.13.21: the Biomass drain lives here, after the hit, rather than in SymbioteDamageRules' ALLOW_DAMAGE:
 			// only damage that actually LANDED costs Biomass. A squadmate's blow (vetoed by Squads further down the
 			// ALLOW_DAMAGE chain), one eaten by invulnerability frames, a fall -- none of them touch the bar. The
@@ -177,14 +177,14 @@ public final class SymbioteVitalsManager {
 		// hand empty every tick (keepBladeHandEmpty); this closes the one-tick window before it does. Runs on both
 		// sides -- the vitals attachment is synced.
 		// v0.17.5 weapons: an Axe punch knocks a raised shield out of a player's hands, like a vanilla axe
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, world, hand, target, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((p, world, hand, target, hit) -> {
 			if (!world.isClientSide && p instanceof ServerPlayer sp && target instanceof Player victim && victim.isBlocking()
 					&& bladeActive(sp) && weapon(sp) == SymbioteWeapon.AXE && !Squads.sparesFromHarm(sp, victim)) {
 				victim.disableShield();
 			}
 			return net.minecraft.world.InteractionResult.PASS;
 		});
-		UseItemCallback.EVENT.register((player, world, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, world, hand) -> {
 			ItemStack stack = player.getItemInHand(hand);
 			if (hand == InteractionHand.MAIN_HAND && !stack.isEmpty() && bladeOut(player)) {
 				return InteractionResultHolder.fail(stack);

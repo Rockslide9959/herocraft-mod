@@ -20,7 +20,7 @@ public final class GambitDuo {
 	public static java.util.function.Predicate<Player> rogue = p -> false;
 
 	public static boolean active(Player p) {
-		return p != null && p.getAttachedOrElse(GambitAttachments.DUO, false);
+		return p != null && !com.projecthero.mod.dampener.PowersOff.off(p) && p.getAttachedOrElse(GambitAttachments.DUO, false);
 	}
 
 	private static boolean member(Player p) {

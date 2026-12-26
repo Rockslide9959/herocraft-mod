@@ -163,7 +163,7 @@ public final class PetFlight {
 		IronManSentryEntity s = worn(h);
 		ServerPlayer rider = h.getControllingPassenger() instanceof ServerPlayer p ? p : null;
 		if (state(h) == FLYING) {
-			if (s == null || rider == null || !s.isOwner(rider)) {
+			if (s == null || rider == null || !s.isOwner(rider) || com.projecthero.mod.dampener.DampenerFields.covers(h)) { // v0.18.11: no jets near a Power Dampener
 				sink(h);
 			} else if (age(h) > TAKE_OFF && h.onGround()) {
 				touchdown(h);

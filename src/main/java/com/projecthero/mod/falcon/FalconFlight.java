@@ -67,7 +67,8 @@ public final class FalconFlight {
 	/** Wings out, jets lit: flight on (from the ground, a jet kick up first). False if he can't fly right now. */
 	public static boolean start(ServerPlayer player) {
 		FalconState s = Falcon.state(player);
-		if (!s.hasPower || s.flying || !player.isAlive() || player.isPassenger() || player.isSpectator() || player.isFallFlying()) {
+		if (!s.hasPower || s.flying || !player.isAlive() || player.isPassenger() || player.isSpectator() || player.isFallFlying()
+				|| com.projecthero.mod.dampener.PowersOff.grounded(player)) { // v0.18.11
 			return false;
 		}
 		long now = player.level().getGameTime();

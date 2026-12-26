@@ -21,7 +21,7 @@ public final class MiraculousDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(MiraculousDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(MiraculousDamage::allowDamage);
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {

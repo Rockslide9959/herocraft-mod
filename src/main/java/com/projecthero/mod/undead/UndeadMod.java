@@ -47,13 +47,13 @@ public final class UndeadMod {
 		// a missing hand can't hit or use anything (main arm), or hold anything (off arm)
 		// v0.17.3 (user: "when undead sword mode is active player shouldnt be able to hold items aswell"): with the Bone Sword out his
 		// hands hold the sword (and the torn-off arm's hand is gone) -- nothing held is used, and a hit only lands with an empty hand
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> attackBlocked(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
-		AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) -> attackBlocked(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseBlockCallback.EVENT.register((player, world, hand, hit) -> handsBusy(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> handsBusy(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hit) -> attackBlocked(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, world, hand, pos, dir) -> attackBlocked(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, world, hand, hit) -> handsBusy(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, world, hand, entity, hit) -> handsBusy(player, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
 		// v0.17.3 (tester: "A way people can naturally pick up the head"): an empty hand picks up an Undead who is only a head
-		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> UndeadCarry.tryPickUp(player, hand, entity));
-		UseItemCallback.EVENT.register((player, world, hand) -> handsBusy(player, hand)
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, world, hand, entity, hit) -> UndeadCarry.tryPickUp(player, hand, entity));
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, world, hand) -> handsBusy(player, hand)
 				? InteractionResultHolder.fail(player.getItemInHand(hand)) : InteractionResultHolder.pass(player.getItemInHand(hand)));
 		ServerPlayerEvents.JOIN.register(Undead::onPlayerJoin);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Undead.clearTransient(newPlayer));

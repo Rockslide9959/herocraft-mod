@@ -3770,8 +3770,10 @@ public class IronManSentryEntity extends Entity {
 		}
 		boolean high = Math.abs(owner.getY() - getY()) > 3.5;
 		boolean far = flat.length() > FLY_RANGE;
-		if (!flying && (far || high || stuckTicks > STUCK_TICKS
-				|| (walking && flat.length() > FOLLOW_STOP + 0.5 && gapAhead(level, flat)))) {
+		// v0.18.11: near a Power Dampener it keeps its feet on the ground, unless it is stuck there
+		boolean dampened = com.projecthero.mod.dampener.DampenerFields.covers(this);
+		if (!flying && (stuckTicks > STUCK_TICKS || !dampened && (far || high
+				|| (walking && flat.length() > FOLLOW_STOP + 0.5 && gapAhead(level, flat))))) {
 			flying = true;
 			stuckTicks = 0;
 			IronManSounds.play(this, IronManSounds.THRUSTER, 0.8f, 1.1f);

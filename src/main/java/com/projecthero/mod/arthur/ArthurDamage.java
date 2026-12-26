@@ -40,8 +40,8 @@ public final class ArthurDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ArthurDamage::allowDamage);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(ArthurDamage::allowDeath); // v0.18.7 Avalon
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ArthurDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(ArthurDamage::allowDeath); // v0.18.7 Avalon
 	}
 
 	/** Magic Resistance applies to this source. Public for the tests. */

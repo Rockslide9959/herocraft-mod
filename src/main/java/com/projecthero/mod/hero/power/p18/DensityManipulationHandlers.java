@@ -308,7 +308,7 @@ public final class DensityManipulationHandlers {
 				ctx.setResource("crush_armed", left - 1, CRUSH_ARM_TICKS);
 			}
 		}));
-		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register(
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register(
 				(entity, source, base, taken, blocked) -> {
 					if (source.getEntity() instanceof ServerPlayer p && source.getDirectEntity() == p && entity != p
 							&& crushArmed(p)) {
