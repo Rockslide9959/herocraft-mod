@@ -91,7 +91,7 @@ public final class IronManFallLanding {
 		LAST.put(p.getUUID(), new Landing(now, intensity, heavy, suit, false));
 		if (HulkbusterLanding.SUIT.equals(suit)) {
 			HulkbusterLanding.land(p, intensity, heavy);
-		} else {
+		} else if (!SuitCloak.hides(p)) { // v0.18.11: cloaked, he lands like anybody else
 			IronManAbilityFx.play(p, IronManAbilityFx.IM_LAND_BASE + step(intensity), IronManAbilityFx.IM_LAND_TICKS);
 		}
 		if (heavy) {
