@@ -280,7 +280,7 @@ public final class LaserVisionsFilmHarness implements ClientModInitializer {
 			l.yBodyRot = l.yBodyRotO = l.yHeadRot = l.yHeadRotO = 0f;
 		}
 		long t = mc.level.getGameTime() - onSince;
-		Vec3 end = spot(-2.5 + 0.08 * t, 0.9, 9 - 0.001);
+		Vec3 end = spot(-2.5 + 0.08 * t, 0.9, 8.5 - 0.001);
 		Vector3f v = new Vector3f((float) end.x, (float) end.y, (float) end.z);
 		if (e instanceof com.projecthero.mod.doomsday.entity.DoomsdayEntity d) {
 			var c = com.projecthero.mod.doomsday.entity.DoomsdayEntity.class;
@@ -499,7 +499,7 @@ public final class LaserVisionsFilmHarness implements ClientModInitializer {
 			double x = -2.5 + 0.1 * i;
 			at(now + 1 + i, () -> server(p -> {
 				Vec3 from = boss == null ? spot(0, 1.74, 0) : boss.getEyePosition();
-				ServerPlayNetworking.send(p, new LaserBeamPayload(from, spot(x, 0.9, 9 - 0.001), kind, refresh));
+				ServerPlayNetworking.send(p, new LaserBeamPayload(from, spot(x, 0.9, 8.5 - 0.001), kind, refresh));
 			}));
 		}
 	}
@@ -608,7 +608,7 @@ public final class LaserVisionsFilmHarness implements ClientModInitializer {
 				int k = i;
 				at(start + i, () -> server(p -> {
 					for (int b = 0; b < c; b++) {
-						ServerPlayNetworking.send(p, new LaserBeamPayload(spot(-6 + b, 1.7, 0), spot(-6 + b + 1.5 * Math.sin(k * 0.1), 1.2, 9 - 0.001),
+						ServerPlayNetworking.send(p, new LaserBeamPayload(spot(-6 + b, 1.7, 0), spot(-6 + b + 1.5 * Math.sin(k * 0.1), 1.2, 8.5 - 0.001),
 								LaserBeamPayload.KIND_BEAM, LaserBeamPayload.REFRESH_TICKS));
 					}
 				}));
@@ -636,13 +636,19 @@ public final class LaserVisionsFilmHarness implements ClientModInitializer {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			waitTicks++;
-			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+			mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.05);
+			// a mod's or the game's own welcome screen may sit in front of the title screen
+			if (!createdWorld && mc.getOverlay() == null && (mc.screen instanceof TitleScreen && waitTicks > 40 || mc.screen != null && waitTicks > 200)) {
+				System.out.println("[HARNESS] creating the world from " + mc.screen.getClass().getName());
 				createdWorld = true;
 				mc.execute(LaserVisionsFilmHarness::createWorld);
 			}
 			return;
 		}
 		int t = ++inWorldTicks;
+		if (t == 1) {
+			System.out.println("[HARNESS] world loaded, master volume " + mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER));
+		}
 		if (t == 20) {
 			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
 		}

@@ -15,7 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import org.joml.Vector3f;
+
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
@@ -76,17 +79,30 @@ public class AresColossusRenderer extends GeoEntityRenderer<AresColossusEntity> 
 
 	@Override
 	public void render(AresColossusEntity e, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-		super.render(e, yaw, partialTick, pose, buffers, light);
 		Vec3 end = e.beamEnd();
+		var head = end == null ? null : getGeoModel().getBakedModel(getGeoModel().getModelResource(e, this)).getBone("head").orElse(null);
+		if (head != null) {
+			head.setTrackingMatrices(true); // noted while he is drawn, right below
+		}
+		super.render(e, yaw, partialTick, pose, buffers, light);
 		if (end != null && !BeamClashClient.hides(e)) {
-			beam(e, end, partialTick);
+			beam(e, head, end, partialTick);
 		}
 	}
 
-	/** v0.18.11: the shared eye-beam look, one beam from the crystal in his head. */
-	private static void beam(AresColossusEntity e, Vec3 end, float partialTick) {
-		float bodyYaw = Mth.lerp(partialTick, e.yBodyRotO, e.yBodyRot) * Mth.DEG_TO_RAD;
-		Vec3 eye = e.getPosition(partialTick).add(-Mth.sin(bodyYaw) * 1.1, AresColossusEntity.HEIGHT * 0.86, Mth.cos(bodyYaw) * 1.1);
+	/** The eye slit's middle in the model (blocks, before the scale to his 9-block height). */
+	private static final Vector3f EYE = new Vector3f(0f, 61f / 16f, -7.4f / 16f);
+
+	/** v0.18.11: the shared eye-beam look, one beam from the crystal in his head as it is posed now (he crouches into the shot). */
+	private static void beam(AresColossusEntity e, GeoBone head, Vec3 end, float partialTick) {
+		Vec3 at = e.getPosition(partialTick), eye;
+		if (head != null) {
+			Vector3f v = head.getLocalSpaceMatrix().transformPosition(EYE, new Vector3f());
+			eye = at.add(v.x(), v.y(), v.z());
+		} else {
+			float bodyYaw = Mth.lerp(partialTick, e.yBodyRotO, e.yBodyRot) * Mth.DEG_TO_RAD;
+			eye = at.add(-Mth.sin(bodyYaw) * 1.1, AresColossusEntity.HEIGHT * 0.86, Mth.cos(bodyYaw) * 1.1);
+		}
 		EyeBeamFx.from(e, 0, e, EyeBeamFx.ARES, new Vec3[] { eye }, null, EyeBeamFx.faceAt(end, end.subtract(eye).normalize()), 5f, 1f);
 	}
 }
