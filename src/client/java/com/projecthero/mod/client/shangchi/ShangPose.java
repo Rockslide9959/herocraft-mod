@@ -82,7 +82,7 @@ public final class ShangPose {
 
 	/** Two seconds after his last move he is at ease again. The rings coming and going, and a fetch, aren't fighting. */
 	private static boolean stance(Player p, ShangState s, long game) {
-		if (s == null || s.anim == ShangAnim.RINGS_OFF || s.anim == ShangAnim.RINGS_ON || s.anim == ShangAnim.FETCH || s.anim == ShangAnim.BOW) {
+		if (s == null || ShangAnim.calm(s.anim)) {
 			return false;
 		}
 		long last = s.foughtAt;

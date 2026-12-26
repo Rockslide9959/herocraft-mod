@@ -143,7 +143,9 @@ public final class ShangChi {
 		edit(p, s -> {
 			s.anim = id;
 			s.animAt = now(p);
-			s.foughtAt = now(p);
+			if (!ShangAnim.calm(id)) {
+				s.foughtAt = now(p);
+			}
 		});
 	}
 

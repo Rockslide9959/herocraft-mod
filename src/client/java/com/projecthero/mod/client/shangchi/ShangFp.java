@@ -196,6 +196,18 @@ public final class ShangFp {
 				palm = new Vector3f(0.62f * Mth.cos(r), -0.24f + 0.03f * Mth.sin(r * 2), -0.72f + 0.26f * Mth.sin(r));
 				elbow = new Vector3f(palm).add(-0.12f * Mth.cos(r) + s * 0.1f, -0.42f, 0.42f);
 			}
+			if (clip == ShangAnim.LAUNCH) { // both hands hammer down in sight, then trail along his sides
+				float down = Mth.clamp((age - 0.6f) / 2.2f, 0, 1), back = Mth.clamp((age - 5) / 6, 0, 1);
+				palm.lerp(new Vector3f(s * 0.26f, Mth.lerp(down, -0.1f, -0.42f), -0.82f), 1);
+				elbow.lerp(new Vector3f(s * 0.42f, Mth.lerp(down, -0.4f, -0.2f), -0.36f), 1);
+				back = back * back * (3 - 2 * back);
+				palm.lerp(new Vector3f(s * 0.46f, -0.40f, -0.72f), back);
+				elbow.lerp(new Vector3f(s * 0.62f, -0.62f, -0.2f), back);
+			} else if (clip == ShangAnim.BEAMS) { // clear of what he aims at
+				palm.x = s * 0.36f;
+				palm.y -= 0.08f;
+				elbow.x = s * 0.5f;
+			}
 			float out = clip != 0 ? 0 : RingFlight.reach(p, right);
 			if (clip == ShangAnim.RINGS_OFF || clip == ShangAnim.RINGS_ON) { // both forearms in sight, till they are gone or home
 				float end = ShangAnim.length(clip);

@@ -42,7 +42,8 @@ public final class ShangAnim {
 			case BURST -> 14;
 			case LAUNCH -> 16;
 			case HAMMER -> 28;
-			case RINGS_OFF, RINGS_ON -> 26;
+			case RINGS_OFF -> 26;
+			case RINGS_ON -> 34; // until the last one sits
 			case FETCH -> 14;
 			case PUSH -> 16;
 			case SWEEP -> 18;
@@ -84,5 +85,10 @@ public final class ShangAnim {
 			case PUSH -> 5;
 			default -> 0;
 		};
+	}
+
+	/** Not fighting: no stance after it. */
+	public static boolean calm(int id) {
+		return id == RINGS_OFF || id == RINGS_ON || id == FETCH || id == BOW;
 	}
 }

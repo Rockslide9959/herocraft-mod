@@ -203,7 +203,7 @@ final class ShangClips {
 				f(16).r(-1.5f, 8.4f, -10).l(1.5f, 8.4f, -10).turn(0, 34, 0).hip(0, 4.6f, -1.6f).rf(-4, 24, 6).lf(3.4f, 24, -6).feet(),
 				f(21).r(-1.5f, 8, -10).l(1.5f, 8, -10).turn(0, 31, 0).hip(0, 4.4f, -1.4f).rf(-4, 24, 6).lf(3.4f, 24, -6).feet(), f(28)));
 		CLIPS.put(ShangAnim.RINGS_OFF, List.of(e(0), e(4).r(-3.6f, 6, -9.4f).l(3.6f, 6, -9.4f).turn(0, 3, 0), e(9).r(-5, 6.4f, -8.6f).l(5, 6.4f, -8.6f), e(18).r(-5.4f, 7, -8).l(5.4f, 7, -8), e(26)));
-		CLIPS.put(ShangAnim.RINGS_ON, List.of(e(0), e(5).r(-5.4f, 7, -8).l(5.4f, 7, -8), e(12).r(-3.6f, 4.8f, -9.8f).l(3.6f, 4.8f, -9.8f).turn(0, -3, 0), e(21).r(-3.4f, 4.6f, -10).l(3.4f, 4.6f, -10), e(26)));
+		CLIPS.put(ShangAnim.RINGS_ON, List.of(e(0), e(5).r(-5.4f, 7, -8).l(5.4f, 7, -8), e(12).r(-3.6f, 4.8f, -9.8f).l(3.6f, 4.8f, -9.8f).turn(0, -3, 0), e(28).r(-3.4f, 4.6f, -10).l(3.4f, 4.6f, -10), e(34)));
 		CLIPS.put(ShangAnim.FETCH, List.of(e(0), e(2.6f).r(-1.4f, 2.8f, -11).l(6, 10, 0).turn(-18, 2, 0), e(6).r(-1.6f, 3, -10.6f).l(6, 10, 0).turn(-15, 2, 0), e(9.4f).r(-3.4f, 4.4f, -7.6f).turn(6, 0, 0), e(14)));
 		CLIPS.put(ShangAnim.PUSH, List.of(f(0), f(3).r(-4, 5.4f, -1.6f).l(4, 5.4f, -1.6f).turn(0, 2, 0).hip(0, 3.6f, 2).rf(-3.6f, 24, 4.4f).lf(3, 24, -3).feet(),
 				f(5).r(-2, 3.2f, -11.4f).l(2, 3.2f, -11.4f).turn(0, 14, 0).hip(0, 2.4f, -3).rf(-3.4f, 24, 7).lf(2.8f, 24, -6.6f).feet(),
