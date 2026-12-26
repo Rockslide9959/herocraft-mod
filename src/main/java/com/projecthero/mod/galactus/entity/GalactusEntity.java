@@ -752,7 +752,7 @@ public class GalactusEntity extends GalactusMob implements com.projecthero.mod.e
 			double gy = GalactusCombat.groundY(level, at.x, at.y + 4, at.z);
 			at = new Vec3(at.x, gy, at.z);
 			if (moveTick % 2 == 0) {
-				GalactusFx.line(level, GalactusFx.COSMIC, eyePos(), at, 2.0);
+				GalactusFx.eyeBeam(level, this, eyePos(), at, com.projecthero.mod.network.LaserBeamPayload.REFRESH_TICKS);
 				GalactusFx.forced(level, ParticleTypes.FLAME, at.x, at.y + 0.3, at.z, 8, cfg.width * 0.4, 0.2, cfg.width * 0.4, 0.04);
 				GalactusFx.forced(level, GalactusFx.EMBER, at.x, at.y + 0.5, at.z, 6, cfg.width * 0.5, 0.4, cfg.width * 0.5, 0.02);
 			}
