@@ -296,7 +296,7 @@ public final class ShangPose {
 	public static void foe(HumanoidModel<?> m, int anim, float t, boolean wind, float limbSwingAmount, float k, double now) {
 		TOUCHED.add(m);
 		float[] v = new float[ShangClips.SIZE];
-		boolean clip = t >= 0 && t <= ShangAnim.length(anim) && ShangClips.sample(anim, t, now, wind, v);
+		boolean clip = t >= 0 && t <= ShangAnim.length(anim) && ShangClips.sample(anim == ShangAnim.PALM_HOLD ? ShangClips.BALL : anim, t, now, wind, v);
 		if (clip) { // out of the stance and back into it
 			float[] rest = new float[ShangClips.SIZE];
 			ShangClips.idle(wind, now, rest);
