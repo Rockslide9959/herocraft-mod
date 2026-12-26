@@ -454,7 +454,7 @@ public final class StageDevourer {
 			Vec3 face = d.pose().face;
 			d.setEyes(1f);
 			d.setLook(point);
-			GalactusFx.line(orbit, GalactusFx.COSMIC, face, point, 3.0);
+			GalactusFx.eyeBeam(orbit, d, face, point, com.projecthero.mod.network.LaserBeamPayload.REFRESH_TICKS);
 			GalactusFx.forced(orbit, ParticleTypes.FLAME, point.x, point.y + 0.5, point.z, 8, 0.6, 0.2, 0.6, 0.02);
 			for (ServerPlayer p : ev.orbitFighters(orbit)) {
 				if (hitOnce.contains(p.getUUID())) {

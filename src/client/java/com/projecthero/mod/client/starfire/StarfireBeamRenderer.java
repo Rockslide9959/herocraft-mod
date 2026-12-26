@@ -30,7 +30,7 @@ public final class StarfireBeamRenderer {
 			if (Starfire.beaming(player) && !com.projecthero.mod.client.beamclash.BeamClashClient.hides(player)) {
 				Vec3 eye = player.getEyePosition(partial);
 				Vec3 dir = player.getViewVector(partial);
-				EyeBeamFx.twin(player, 0, EyeBeamFx.STARFIRE, dir, EyeBeamFx.ray(level, player, eye, dir, StarfireConfig.BEAM_RANGE, true), 1.1f, 1f);
+				EyeBeamFx.twin(player, 0, EyeBeamFx.STARFIRE, dir, EyeBeamFx.ray(level, player, eye, dir, StarfireConfig.BEAM_RANGE, true), 1f, 1f);
 			}
 		}
 	}

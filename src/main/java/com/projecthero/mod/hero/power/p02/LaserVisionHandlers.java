@@ -233,6 +233,7 @@ public final class LaserVisionHandlers {
 				set(p, "beaming", 1);
 				set(p, "beam_held", 0);
 				MutationVisuals.play(p, ANIM_BEAM);
+				AbilityHelpers.sound(p, SoundEvents.BLAZE_SHOOT, 0.7f, 1.8f); // v0.18.11: it starts and burns out loud, like Heat Vision
 			}
 
 			@Override
@@ -406,6 +407,9 @@ public final class LaserVisionHandlers {
 		}
 		float held = res(p, "beam_held") + 1;
 		set(p, "beam_held", Math.min(held, 2000));
+		if ((int) held % 12 == 0) {
+			AbilityHelpers.sound(p, SoundEvents.FIRE_AMBIENT, 0.9f, 1.9f); // v0.18.11: the burn
+		}
 		ensureLoop(p, ANIM_BEAM);
 		com.projecthero.mod.beamclash.BeamClash.report(p, p.getEyePosition(), p.getLookAngle(), 100.0, 1f, 0xFF3A20); // v0.17.3
 		beamToFarViewers(p, ctx.level(), LaserBeamPayload.KIND_BEAM);

@@ -191,11 +191,8 @@ public class IronManHulkbusterV2UplinkGameTests implements FabricGameTest {
 				p.getInventory().items.set(i, new ItemStack(Items.DIRT));
 			}
 		}
-		h.assertFalse(HulkbusterUplink.use(p, key), "nowhere to put the chestplate");
-		h.assertTrue(slot.inOrbit && p.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE), "nothing moved");
-		p.getInventory().items.set(20, ItemStack.EMPTY);
-		h.assertTrue(HulkbusterUplink.use(p, key), "with one free slot it comes");
-		h.assertTrue(p.getInventory().items.get(20).is(Items.DIAMOND_CHESTPLATE) && IronManArmor.wearingFullSuit(p, V2), "and the chestplate is put away");
+		h.assertTrue(HulkbusterUplink.use(p, key), "a full pack does not matter");
+		h.assertTrue(com.projecthero.mod.ironman.HulkbusterInnerSuit.stashed(p, 1).is(Items.DIAMOND_CHESTPLATE) && IronManArmor.wearingFullSuit(p, V2), "the chestplate stays on under it");
 		leave(h, p);
 		h.succeed();
 	}

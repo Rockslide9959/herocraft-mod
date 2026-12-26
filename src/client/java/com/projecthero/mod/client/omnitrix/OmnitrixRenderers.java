@@ -168,6 +168,12 @@ public final class OmnitrixRenderers {
 		}
 
 		@Override
+		public boolean shouldRender(AlienProjectileEntity e, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+			// v0.18.11: Eye Guy's carriers sit where the beam lands -- the beam still shows when that spot is off screen
+			return e.kind().startsWith("eye_guy") || super.shouldRender(e, frustum, x, y, z);
+		}
+
+		@Override
 		public void render(AlienProjectileEntity e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 			ProjectileLook look = PROJECTILE_LOOKS.get(e.kind());
 			if (look != null) {
