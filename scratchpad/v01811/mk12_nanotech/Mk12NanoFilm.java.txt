@@ -565,6 +565,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			mc.options.fovEffectScale().set(0.0);
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.options.bobView().set(false);
+			mc.options.entityShadows().set(true); // the round shadow is part of what is checked
 			mc.options.guiScale().set(2);
 			mc.resizeDisplay();
 			server(mc, Mk12NanoFilm::stage);
