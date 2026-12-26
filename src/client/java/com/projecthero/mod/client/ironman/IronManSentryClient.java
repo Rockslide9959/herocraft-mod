@@ -332,6 +332,7 @@ public final class IronManSentryClient {
 	/** The squad mate's suit shut round {@code e} right now, or null: its pieces are drawn on them over whatever they wear. */
 	public static IronManSentryEntity lent(Entity e) {
 		IronManSentryEntity s = e instanceof Player && !LENT.isEmpty() ? LENT.get(e.getId()) : null;
+		s = s == null ? SentryFlyOnClient.closed(e) : s; // shut round them since the last tick
 		return s != null && !s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() == e.getId() ? s : null;
 	}
 

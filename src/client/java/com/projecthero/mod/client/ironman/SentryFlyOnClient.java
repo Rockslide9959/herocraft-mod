@@ -74,6 +74,11 @@ public final class SentryFlyOnClient {
 		return s != null && !s.isRemoved() && s.stepperId() == player.getId() && s.flyOn() != null ? s : null;
 	}
 
+	/** The suit that was closing round {@code e} at the last client tick, whatever it is doing by now. */
+	static IronManSentryEntity closed(Entity e) {
+		return SUITS.isEmpty() ? null : SUITS.get(e.getId());
+	}
+
 	/** 0 = not on them yet .. 1 = round them. */
 	static float on(IronManSentryEntity s, float partialTick) {
 		SentryFlyOn f = s.flyOn();
