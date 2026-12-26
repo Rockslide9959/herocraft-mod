@@ -70,6 +70,11 @@ public final class AbilityRouter {
 		if (pressed && slot == AbilitySlot.SLOT_3 && com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryKey(player, true)) {
 			return;
 		}
+		// v0.18.11 Shang-Chi: in the Temple Master's court and the martial artist's lessons all powers are off but the kung fu itself
+		if (com.projecthero.mod.shangchi.temple.MasterTrial.kungFu(player)) {
+			com.projecthero.mod.shangchi.ShangAbilityManager.handle(player, slot, pressed);
+			return;
+		}
 		// v0.16.7: Erased (Eraser Head) -- no power of any system takes a key press (releases pass so held moves end;
 		// an Iron Man suit and the Punisher's kit are machines, not powers, and keep working)
 		if (PowerSuppression.blocksAbility(player, slot, pressed)) {

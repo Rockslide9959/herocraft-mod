@@ -19,6 +19,10 @@ public final class ShangAttachments {
 	public static final AttachmentType<RingsState> RINGS = AttachmentRegistry.create(ProjectHeroMod.id("shang_chi_rings"),
 			b -> b.initializer(RingsState::new).syncWith(RingsState.CODEC, AttachmentSyncPredicate.all()));
 
+	/** How many of the martial artist's lessons they have passed (0..3). Saved, kept on death. */
+	public static final AttachmentType<Integer> LESSONS = AttachmentRegistry.create(ProjectHeroMod.id("shang_chi_lessons"),
+			b -> b.persistent(com.mojang.serialization.Codec.INT).copyOnDeath());
+
 	private ShangAttachments() {
 	}
 

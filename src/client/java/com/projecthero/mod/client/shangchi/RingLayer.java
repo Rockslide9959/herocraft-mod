@@ -30,7 +30,7 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float swing, float amount, float partial, float age, float yaw,
 			float pitch) {
-		if (!ShangChi.hasPower(p)) {
+		if (!ShangChi.hasRings(p)) {
 			return;
 		}
 		RingFlight.Track t = RingFlight.track(p);
@@ -39,10 +39,17 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 			RingFlight.update(p, t, partial);
 		}
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
+		float over = overArmour(p);
 		for (int a = 0; a < 2; a++) {
 			boolean right = a == 0;
 			pose.pushPose();
 			limb(pose, right ? m.rightArm : m.leftArm, right ? JointedLimbs.RIGHT_ARM : JointedLimbs.LEFT_ARM);
+			if (over > 1) { // about the forearm's own middle
+				float x = (right ? -1 : 1) * (slim ? 0.5f : 1f) / 16f;
+				pose.translate(x, 0, 0);
+				pose.scale(over, 1, over);
+				pose.translate(-x, 0, 0);
+			}
 			if (inWorld) {
 				t.arm[a].set(pose.last().pose());
 				t.cam[a] = camera;
@@ -63,6 +70,12 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 				pose.popPose();
 			}
 		}
+	}
+
+	/** A vanilla chestplate's sleeves are a pixel thicker all round than his arms: the rings go over them. */
+	private static float overArmour(AbstractClientPlayer p) {
+		return p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem() instanceof net.minecraft.world.item.ArmorItem a && !a.getMaterial().value().layers().isEmpty()
+				&& a.getMaterial().value().layers().getFirst().texture(false).getNamespace().equals("minecraft") ? 1.36f : 1f;
 	}
 
 	/** Into the lower half of a limb. */

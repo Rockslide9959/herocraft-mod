@@ -41,7 +41,7 @@ public final class ShangHud {
 
 	/** By the crosshair: a little ring while holding X would swing him from something, with a bright middle where it would pull him instead. */
 	private static void hookHint(GuiGraphics g, LocalPlayer p, RingsState rings, Minecraft mc) {
-		if (!mc.options.getCameraType().isFirstPerson() || p.onGround() && p.getXRot() > -12 || com.projecthero.mod.hero.PowerSuppression.isSuppressed(p) || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
+		if (!ShangChi.ringed(p) || !mc.options.getCameraType().isFirstPerson() || p.onGround() && p.getXRot() > -12 || com.projecthero.mod.hero.PowerSuppression.isSuppressed(p) || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
 			hookAt = -1;
 			return;
 		}
@@ -71,24 +71,27 @@ public final class ShangHud {
 		RingsState rings = Rings.peek(p);
 		boolean shift = forceShift || p.isShiftKeyDown();
 		hookHint(g, p, rings, mc);
+		boolean ringed = ShangChi.ringed(p), has = ShangChi.hasRings(p);
 		int free = rings.onArms();
 		RingShape c = rings.construct();
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
 			AbilitySlot slot = VanillaHud.ORDER[i];
-			String[] ids = ShangAbilityManager.idsOf(slot);
+			String[] ids = ShangAbilityManager.idsOf(slot, ringed);
 			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
 			if (slot == AbilitySlot.SLOT_1 && c != null && c.kind() == RingShape.STILTS) {
 				shown = ShangAbilityManager.STOMP;
 			}
-			int cd = shown.equals(ShangAbilityManager.COMBO) ? 0 : ShangChi.cooldown(p, shown), oc = other.equals(ShangAbilityManager.COMBO) ? 0 : ShangChi.cooldown(p, other);
-			boolean on = shown.equals(ShangAbilityManager.SHIELD) && rings.shape(RingShape.SHIELD) != null || shown.equals(ShangAbilityManager.PALM) && ShangChi.charging(p)
+			String ck = ShangAbilityManager.cooldownOf(shown), ok = ShangAbilityManager.cooldownOf(other);
+			int cd = ck.equals(ShangAbilityManager.COMBO) ? 0 : ShangChi.cooldown(p, ck), oc = ok.equals(ShangAbilityManager.COMBO) ? 0 : ShangChi.cooldown(p, ok);
+			boolean on = shown.equals(ShangAbilityManager.SHIELD) && rings.shape(RingShape.SHIELD) != null || (shown.equals(ShangAbilityManager.PALM) || shown.equals(ShangAbilityManager.IRON)) && ShangChi.charging(p)
+					|| shown.equals(ShangAbilityManager.GUARD) && ShangPose.guarding(p)
 					|| shown.equals(ShangAbilityManager.STEPS) && ShangChi.stepping(p) || slot == AbilitySlot.SLOT_5 && c != null;
-			st.slot(i, VanillaHud.keyLabel(slot), on || free >= ShangAbilityManager.needs(shown), shift, Math.min(1f, cd / (float) ShangAbilityManager.maxCooldown(shown)),
+			st.slot(i, VanillaHud.keyLabel(slot), on || !ringed || free >= ShangAbilityManager.needs(shown), shift, Math.min(1f, cd / (float) ShangAbilityManager.maxCooldown(shown)),
 					VanillaHud.seconds(cd), Math.min(1f, oc / (float) ShangAbilityManager.maxCooldown(other)), on);
 		}
 		RingInk ink = RingInk.of(p);
-		int y = st.bottom - VanillaHud.HEIGHT - 11, step = 11, x = st.x0 + (st.width - (step * 10 + 4)) / 2;
-		for (int k = 0; k < RingsState.COUNT; k++) {
+		int y = st.bottom - VanillaHud.HEIGHT - (has ? 11 : 0), step = 11, x = st.x0 + (st.width - (step * 10 + 4)) / 2;
+		for (int k = 0; has && k < RingsState.COUNT; k++) {
 			// left arm on the left, the hands in the middle, as he sees them
 			int i = k < 5 ? 9 - k : k - 5;
 			Ring r = rings.ring(i);
@@ -112,11 +115,13 @@ public final class ShangHud {
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
 			for (AbilitySlot slot : VanillaHud.ORDER) {
-				String[] ids = ShangAbilityManager.idsOf(slot);
-				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.shang_chi.ability." + ids[0]),
+				String[] ids = ShangAbilityManager.idsOf(slot, ringed);
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.shang_chi.ability." + (slot == AbilitySlot.SLOT_5 && !ringed ? "style.base" : ids[0])),
 						slot == AbilitySlot.SLOT_5 ? null : Component.translatable("projecthero.shang_chi.ability." + ids[1])));
 			}
-			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(7), Component.translatable("projecthero.shang_chi.ability.colour"), null));
+			if (has) {
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(7), Component.translatable("projecthero.shang_chi.ability.colour"), null));
+			}
 			MoveListOverlay.draw(g, st.x0 - 2, st.x0 + st.width, top - 4, rows);
 		}
 	}

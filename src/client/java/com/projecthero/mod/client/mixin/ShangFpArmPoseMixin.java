@@ -7,9 +7,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.shangchi.ShangFp;
-import com.projecthero.mod.client.shangchi.ShangSuit;
 
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -27,11 +25,5 @@ public abstract class ShangFpArmPoseMixin {
 			arm.loadPose(PartPose.ZERO);
 			sleeve.loadPose(PartPose.ZERO);
 		}
-	}
-
-	@Inject(method = HAND, at = @At("TAIL"))
-	private void projecthero$shangSleeve(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
-		PlayerModel<AbstractClientPlayer> model = ((PlayerRenderer) (Object) this).getModel();
-		ShangSuit.renderArm(pose, buffers, light, player, arm, arm == model.rightArm);
 	}
 }

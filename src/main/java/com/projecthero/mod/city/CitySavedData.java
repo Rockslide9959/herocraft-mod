@@ -66,6 +66,8 @@ public final class CitySavedData extends SavedData {
 		/** The same spots in the order they are repaired: by kind, then from the bottom up. */
 		final Int2ObjectRBTreeMap<LongOpenHashSet> layers = new Int2ObjectRBTreeMap<>();
 		private final int[] count = new int[KINDS.length];
+		/** Blocks that were ever missing in this area since it was last whole (for the percentage). */
+		int total;
 		// ---- the repair crew's notes (not saved)
 		/** Spots put off until this game time (someone stands there, no way to reach them yet). */
 		final Long2LongOpenHashMap later = new Long2LongOpenHashMap();
@@ -110,6 +112,7 @@ public final class CitySavedData extends SavedData {
 			blocks.put(pos, packed);
 			layers.computeIfAbsent(layer(pos, packed), k -> new LongOpenHashSet()).add(pos);
 			count[kind.ordinal()]++;
+			total++;
 			return true;
 		}
 
@@ -446,6 +449,7 @@ public final class CitySavedData extends SavedData {
 						area.put(BlockPos.asLong(cp.getMinBlockX() + (s & 15), (s >> 8) - Y_OFFSET, cp.getMinBlockZ() + (s >> 4 & 15)), kind, id);
 					}
 				}
+				area.total = Math.max(area.size(), a.getInt("total"));
 				if (area.size() > 0) {
 					rec.areas.put(area.chunk, area);
 				}
@@ -518,6 +522,7 @@ public final class CitySavedData extends SavedData {
 			a.putLong("chunk", area.chunk);
 			a.putLong("last", area.lastDamage);
 			a.putLong("first", area.firstDamage);
+			a.putInt("total", area.total);
 			int[][] spots = new int[KINDS.length][];
 			int[] at = new int[KINDS.length];
 			for (int k = 0; k < KINDS.length; k++) {

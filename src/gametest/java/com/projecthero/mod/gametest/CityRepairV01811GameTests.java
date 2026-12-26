@@ -124,6 +124,11 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 			this.city = CityLocator.register(level, List.of(pieces));
 			this.data = CitySavedData.get(level);
 			this.whole = snapshot(helper);
+			monsters().forEach(net.minecraft.world.entity.Entity::discard); // (left by another test: builders wait while one is near)
+		}
+
+		private List<net.minecraft.world.entity.monster.Monster> monsters() {
+			return level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, net.minecraft.world.phys.AABB.of(city.bounds()).inflate(24));
 		}
 
 		CitySavedData.CityRecord rec() {
@@ -156,12 +161,14 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 			for (Map.Entry<BlockPos, BlockState> e : whole.entrySet()) {
 				BlockState now = helper.getBlockState(e.getKey());
 				helper.assertTrue(now.is(e.getValue().getBlock()) || anyEarth && CityDamageTracker.isGround(e.getValue()) && CityDamageTracker.isGround(now), e.getKey() + " should be " + e.getValue() + " again but is " + now + " ("
-						+ rec().pendingBlocks() + " queued, " + CityRepair.jobs(level, city.id()).size() + " at work)");
+						+ rec().pendingBlocks() + " queued, " + CityRepair.jobs(level, city.id()).size() + " at work, builders " + CityRepair.workers(level, city).stream().map(Villager::blockPosition).toList()
+						+ ", monsters " + monsters() + ")");
 			}
 			helper.assertTrue(CityRepair.jobs(level, city.id()).isEmpty(), "the builders are done");
 		}
 
 		void close() {
+			CityRepair.workers(level, city).forEach(Villager::discard); // (a later test nearby counts the villagers without a bed)
 			CityLocator.unregister(level, city);
 			data.forget(city.id());
 			CityConfig.setForTest(before);
@@ -186,7 +193,18 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 				"80 ground and 16 road blocks are missing");
 		builder(helper, new BlockPos(0, TOP + 1, 0));
 		builder(helper, new BlockPos(7, TOP + 1, 7));
+		int[] last = new int[2];
+		helper.onEachTick(() -> {
+			if (CityRepair.jobs(site.level, site.city.id()).isEmpty()) {
+				return;
+			}
+			for (CityRepair.Team t : CityRepair.stats(site.level, site.city).teams()) {
+				last[0] = Math.max(last[0], t.percent());
+				last[1] |= 1 << t.step().ordinal();
+			}
+		});
 		untilWhole(site, s -> {
+			helper.assertTrue(last[0] >= 80 && last[1] == 7, "the team went through hole, ground and street and its percentage rose (" + last[0] + "%, steps " + last[1] + ")");
 			helper.assertTrue(s.rec().repairsFinished == 1 && s.rec().blocksRebuilt == 96, "one repair of 96 blocks is on the books ("
 					+ s.rec().repairsFinished + ", " + s.rec().blocksRebuilt + ")");
 			helper.assertTrue(CityRepair.suppressDrop(s.level, helper.absolutePos(new BlockPos(3, 2, 3))), "refilled ground drops nothing for a day");
@@ -334,6 +352,73 @@ public class CityRepairV01811GameTests implements FabricGameTest {
 			helper.assertTrue(site.rec().pendingBlocks() == 0, "nothing is waiting any more (" + site.rec().pendingBlocks() + ")");
 			site.close();
 		}));
+	}
+
+	/** User: "a stuck builder gets a mark, a teammate takes over the spot, and the stuck one is put back on the street". */
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_stuck", timeoutTicks = 3000)
+	public void aTeammateTakesOverFromAStuckBuilder(GameTestHelper helper) {
+		ground(helper, Blocks.GRAY_CONCRETE);
+		Site site = new Site(helper, street(helper));
+		hole(helper, 2, 1, 2, 5, TOP, 5, Blocks.AIR);
+		site.damaged();
+		Villager first = builder(helper, new BlockPos(0, TOP + 1, 0));
+		builder(helper, new BlockPos(7, TOP + 1, 7));
+		int[] at = {-1};
+		long[] next = {0};
+		helper.onEachTick(() -> {
+			CityRepair.Job job = CityRepair.jobs(site.level, site.city.id()).stream().filter(j -> first.getUUID().equals(j.worker())).findFirst().orElse(null);
+			if (at[0] < 0 && job != null && job.placed() >= 6 && job.target() != null && helper.getTick() >= next[0]) {
+				BlockPos spot = job.target();
+				if (!CityRepair.stuckForTest(site.level, first)) {
+					next[0] = helper.getTick() + 100; // the other one is on a scaffold or stuck itself just now
+					return;
+				}
+				helper.assertTrue(job.target() == null, "it lets go of its spot");
+				at[0] = (int) helper.getTick();
+				CityRepair.moveForTest(first, Vec3.atBottomCenterOf(spot)); // (as if it had fallen in)
+			}
+			if (at[0] >= 0 && helper.getTick() == at[0] + 70) {
+				helper.assertTrue(first.blockPosition().getY() == helper.absolutePos(new BlockPos(0, TOP + 1, 0)).getY(), "it stands on the street again");
+				helper.assertFalse(first.isNoAi(), "and can walk");
+			}
+		});
+		untilWhole(site, s -> helper.assertTrue(at[0] >= 0 && helper.getTick() > at[0] + 75, "a teammate took over from a stuck builder"));
+	}
+
+	/** Scaffolding never stays: a builder killed on top of it, then a restart in the middle of the next climb. */
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_scaffold", timeoutTicks = 3000)
+	public void noScaffoldingStaysBehind(GameTestHelper helper) {
+		ground(helper, Blocks.GRAY_CONCRETE);
+		for (int y = TOP + 1; y <= TOP + 9; y++) {
+			helper.setBlock(new BlockPos(4, y, 6), Blocks.STONE_BRICKS);
+		}
+		Site site = new Site(helper, street(helper), piece(helper, "building/pillar", new BlockPos(4, TOP + 1, 6), new Vec3i(1, 9, 1), StructureTemplatePool.Projection.RIGID));
+		BlockPos top = new BlockPos(4, TOP + 9, 6);
+		helper.setBlock(top, Blocks.AIR);
+		CityDamageTracker.flush(site.level);
+		Villager[] v = {builder(helper, new BlockPos(1, TOP + 1, 1))};
+		int[] step = {0};
+		helper.onEachTick(() -> {
+			CityRepair.Job job = CityRepair.job(site.level, site.city.id());
+			if (job == null || job.scaffoldsPlaced() == 0 || job.target() == null) {
+				return;
+			}
+			if (step[0] == 0) {
+				step[0] = 1;
+				v[0].kill();
+				v[0] = builder(helper, new BlockPos(6, TOP + 1, 1));
+			} else if (step[0] == 1 && job.worker().equals(v[0].getUUID())) {
+				step[0] = 2;
+				site.data.reloadForTest(site.city.id(), site.level.registryAccess());
+				CityRepair.clearSessionState();
+				v[0].setNoAi(false);
+			}
+		});
+		untilWhole(site, s -> {
+			helper.assertBlockPresent(Blocks.STONE_BRICKS, top);
+			helper.assertTrue(step[0] == 2, "one was killed on its scaffold, one lost its job on it (" + step[0] + ")");
+			helper.assertTrue(s.data.scaffolds().isEmpty(), "no scaffolding is on the books");
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, batch = "city_v2_old_hole", timeoutTicks = 2400)

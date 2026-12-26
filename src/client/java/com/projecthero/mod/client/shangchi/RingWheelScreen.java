@@ -55,7 +55,7 @@ public final class RingWheelScreen extends Screen {
 			}
 		}
 		var p = Minecraft.getInstance().player;
-		if (p == null || !p.isAlive() || !ShangChi.hasPower(p)) {
+		if (p == null || !p.isAlive() || !ShangChi.ringed(p)) {
 			onClose();
 		}
 	}

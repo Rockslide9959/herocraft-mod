@@ -16,11 +16,12 @@ public final class ShangClient {
 	public static void initialize() {
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			if (renderer instanceof PlayerRenderer r) {
-				helper.register(new ShangSuit(r));
 				helper.register(new RingLayer(r));
 			}
 		});
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.temple.RingTempleWorldgen.MASTER, TempleMasterRenderer::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.dojo.Dojo.ARTIST,
+				c -> new KungFuFoeRenderer<>(c, com.projecthero.mod.ProjectHeroMod.id("textures/entity/shangchi/martial_artist.png")));
 		WorldRenderEvents.START.register(RingWorld::start);
 		WorldRenderEvents.AFTER_ENTITIES.register(RingWorld::render);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE,
@@ -30,6 +31,10 @@ public final class ShangClient {
 			ShangClock.tick();
 			if (mc.level != null && !mc.isPaused()) {
 				RingFlight.tick(mc.level);
+				if (mc.player != null) {
+					com.projecthero.mod.shangchi.temple.TempleMaster.carry(mc.player);
+				}
+				MasterCourt.tick(mc.level);
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
