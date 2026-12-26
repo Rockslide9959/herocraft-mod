@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.viltrumitepower.VpFp;
+import com.projecthero.mod.viltrumitepower.ViltrumitePower;
 
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -23,6 +24,9 @@ public abstract class VpFpArmPoseMixin {
 		if (VpFp.drawing()) {
 			arm.loadPose(PartPose.ZERO);
 			sleeve.loadPose(PartPose.ZERO);
+		} else if (ViltrumitePower.hasPower(player)) { // the plain hand: the landing's kneel is for the body, it would lift the hand into view
+			arm.loadPose(arm.getInitialPose());
+			sleeve.loadPose(sleeve.getInitialPose());
 		}
 	}
 }
