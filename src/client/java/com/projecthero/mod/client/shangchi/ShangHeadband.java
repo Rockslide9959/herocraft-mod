@@ -15,7 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
-/** v0.18.11 Shang-Chi's headband: a strip of red cloth over his own hair, knotted at the back, the two ends blowing behind him when he moves. */
+/**
+ * v0.18.11 Shang-Chi's headband: the red cloth round the head of the set's skin, texel for texel, over his own hair; knotted at the back, the two
+ * ends blowing behind him when he moves.
+ */
 public final class ShangHeadband {
 	private static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/shangchi/headband.png");
 	private static ModelPart root;
@@ -27,11 +30,11 @@ public final class ShangHeadband {
 		if (root == null) {
 			MeshDefinition mesh = new MeshDefinition();
 			var band = mesh.getRoot().addOrReplaceChild("band", CubeListBuilder.create()
-					.texOffs(0, 0).addBox(-4, -6.9f, -4, 8, 1.5f, 8, new CubeDeformation(0.62f, 0.12f, 0.62f))
-					.texOffs(0, 12).addBox(-1, -7.2f, 4.4f, 2, 2, 1), PartPose.ZERO);
+					.texOffs(0, 0).addBox(-4, -8, -4, 8, 8, 8, new CubeDeformation(0.62f))
+					.texOffs(0, 16).addBox(-1, -6.1f, 4.4f, 2, 2, 1), PartPose.ZERO);
 			for (int i = 0; i < 2; i++) {
-				band.addOrReplaceChild("end" + i, CubeListBuilder.create().texOffs(8 + i * 6, 12).addBox(-1, 0, 0, 2, 6, 0.01f),
-						PartPose.offset(i == 0 ? -0.5f : 0.5f, -5.9f, 5.1f));
+				band.addOrReplaceChild("end" + i, CubeListBuilder.create().texOffs(8 + i * 6, 16).addBox(-1, 0, 0, 2, 5, 0.01f),
+						PartPose.offset(i == 0 ? -0.5f : 0.5f, -4.8f, 5.1f));
 			}
 			root = LayerDefinition.create(mesh, 64, 32).bakeRoot();
 		}

@@ -1,0 +1,263 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.shangchi.ShangChi;
+import com.projecthero.mod.shangchi.item.ShangOutfitItem;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped, never in src): stills of Shang-Chi's two outfits. scratchpad/shangchi/armour.sh. Closes itself. */
+public final class ShangArmourHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	public static volatile PlayerSkin.Model model;
+	public static volatile boolean ownLayer;
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final List<Runnable> STEPS = new ArrayList<>();
+	private static Minecraft mc;
+	private static BlockPos base;
+	private static File out;
+	private static boolean created;
+	private static int wait, ticks;
+
+	@Override
+	public void onInitializeClient() {
+		try {
+			out = new File(Files.readString(Path.of("sharmour.flag")).trim());
+		} catch (Exception e) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(ShangArmourHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "sharmour-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	public static PlayerSkin skin(PlayerSkin s) {
+		if (model == null) {
+			return s;
+		}
+		String at = model == PlayerSkin.Model.SLIM ? "textures/entity/player/slim/alex.png" : "textures/entity/player/wide/steve.png";
+		return new PlayerSkin(ownLayer ? ResourceLocation.fromNamespaceAndPath("projecthero", "textures/harness_" + (model == PlayerSkin.Model.SLIM ? "slim" : "wide") + ".png")
+				: ResourceLocation.withDefaultNamespace(at), null, s.capeTexture(), s.elytraTexture(), model, true);
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		var s = mc.getSingleplayerServer();
+		s.execute(() -> {
+			try {
+				fn.accept(s.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				e.printStackTrace(System.out);
+			}
+		});
+	}
+
+	private static void wear(net.minecraft.world.entity.LivingEntity e, Item... four) {
+		for (int i = 0; i < 4; i++) {
+			e.setItemSlot(SLOTS[i], four[i] == null ? ItemStack.EMPTY : new ItemStack(four[i]));
+		}
+	}
+
+	private static final Item[] SET = { ShangOutfitItem.HEADBAND, ShangOutfitItem.JACKET, ShangOutfitItem.TROUSERS, ShangOutfitItem.SHOES },
+			FILM = { null, ShangOutfitItem.FILM_TOP, ShangOutfitItem.FILM_TROUSERS, null };
+
+	/** x to his right, z ahead of him; he looks north. */
+	private static void cam(double x, double y, double z, double ly) {
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		camPos = new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 - z);
+		camLook = new Vec3(base.getX() + 0.5, base.getY() + ly, base.getZ() + 0.5);
+	}
+
+	private static void shot(String name) {
+		STEPS.add(() -> {
+			mc.getToasts().clear();
+			mc.gui.getChat().clearMessages(false);
+			Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+			});
+		});
+	}
+
+	private static void step(int then, Runnable r) {
+		STEPS.add(r);
+		for (int i = 0; i < then; i++) {
+			STEPS.add(() -> {
+			});
+		}
+	}
+
+	private static void look(String name, Item[] what, PlayerSkin.Model m, boolean own) {
+		step(12, () -> {
+			model = m;
+			ownLayer = own;
+			mc.options.hideGui = true;
+			server(p -> wear(p, what));
+			cam(0, 1.15, 2.9, 0.98);
+		});
+		shot(name + "_front");
+		step(3, () -> cam(2.9, 1.15, 0, 0.98));
+		shot(name + "_side");
+		step(3, () -> cam(0, 1.15, -2.9, 0.98));
+		shot(name + "_back");
+		step(3, () -> cam(1.7, 1.9, 1.9, 0.98));
+		shot(name + "_angle");
+		step(12, () -> {
+			camPos = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		shot(name + "_first_person");
+	}
+
+	private static void plan() {
+		var wide = PlayerSkin.Model.WIDE;
+		var slim = PlayerSkin.Model.SLIM;
+		look("set_wide", SET, wide, false);
+		look("film_wide", FILM, wide, false);
+		look("set_slim", SET, slim, false);
+		look("film_slim", FILM, slim, false);
+		look("film_wide_own_layer", FILM, wide, true);
+		look("film_slim_own_layer", FILM, slim, true);
+		look("set_wide_own_layer", SET, wide, true);
+		look("mix_film_top_set_rest", new Item[] { ShangOutfitItem.HEADBAND, ShangOutfitItem.FILM_TOP, ShangOutfitItem.FILM_TROUSERS, ShangOutfitItem.SHOES }, wide, false);
+		look("film_iron_boots", new Item[] { null, ShangOutfitItem.FILM_TOP, ShangOutfitItem.FILM_TROUSERS, Items.IRON_BOOTS }, wide, false);
+		// without the rings, sneaking
+		step(12, () -> {
+			model = wide;
+			ownLayer = false;
+			server(p -> wear(p, SET));
+			mc.options.keyShift.setDown(true);
+			cam(1.7, 1.7, 1.9, 0.8);
+		});
+		shot("set_sneaking");
+		// armour stands
+		step(15, () -> {
+			mc.options.keyShift.setDown(false);
+			server(p -> {
+				for (int i = 0; i < 2; i++) {
+					var a = EntityType.ARMOR_STAND.create(p.serverLevel());
+					a.moveTo(base.getX() + 0.5 + (i == 0 ? -0.8 : 0.8), base.getY(), base.getZ() - 3.5, 0, 0);
+					wear(a, i == 0 ? SET : FILM);
+					p.serverLevel().addFreshEntity(a);
+				}
+			});
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camPos = new Vec3(base.getX() + 0.5, base.getY() + 1.3, base.getZ() - 0.4);
+			camLook = new Vec3(base.getX() + 0.5, base.getY() + 1.0, base.getZ() - 3.5);
+			server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 6.5, 180f, 0f));
+		});
+		shot("armour_stands");
+		// items and tooltips
+		step(10, () -> {
+			camPos = null;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(p -> {
+				p.getInventory().clearContent();
+				for (Item i : SET) {
+					p.getInventory().add(new ItemStack(i));
+				}
+				p.getInventory().add(new ItemStack(FILM[1]));
+				p.getInventory().add(new ItemStack(FILM[2]));
+				System.out.println("[HARNESS] names " + java.util.Arrays.stream(SET).map(i -> i.getDescription().getString()).toList());
+			});
+			mc.setScreen(new InventoryScreen(mc.player));
+		});
+		for (int k : new int[] { 1, 4 }) {
+			step(4, () -> {
+				double sc = mc.getWindow().getGuiScale();
+				GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), ((mc.getWindow().getGuiScaledWidth() - 176) / 2 + 16 + k * 18) * sc, ((mc.getWindow().getGuiScaledHeight() - 166) / 2 + 150) * sc);
+			});
+			shot("tooltip_" + k);
+		}
+		STEPS.add(() -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	private static void tick(Minecraft client) {
+		mc = client;
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 20) {
+				created = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+				rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+				LevelSettings ls = new LevelSettings("SHARMOUR_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(ls.levelName(), ls, new WorldOptions(4242L, false, false),
+						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		int t = ++ticks;
+		if (t == 10) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 720, 720);
+		}
+		if (t == 20) {
+			mc.options.fov().set(50);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(p -> {
+				p.serverLevel().setDayTime(5000L);
+				base = p.blockPosition();
+				for (BlockPos q : BlockPos.betweenClosed(base.offset(-7, -1, -7), base.offset(7, 9, 7))) {
+					boolean wall = Math.abs(q.getX() - base.getX()) == 7 || Math.abs(q.getZ() - base.getZ()) == 7;
+					p.serverLevel().setBlock(q, (q.getY() < base.getY() || wall ? Blocks.LIGHT_GRAY_CONCRETE : Blocks.AIR).defaultBlockState(), 2 | 16);
+				}
+				ShangChi.grant(p);
+				ShangChi.giveRings(p);
+				p.getInventory().clearContent();
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 99999, 0, false, false));
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+			});
+			plan();
+		}
+		if (t >= 80 && !STEPS.isEmpty()) {
+			STEPS.removeFirst().run();
+		}
+	}
+}

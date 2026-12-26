@@ -154,7 +154,7 @@ public class ShangChiGameTests implements FabricGameTest {
 		return was - p.getHealth();
 	}
 
-	/** As strong as a Super Soldier; the rings make him no tougher; the outfit takes its 15%. */
+	/** As strong as a Super Soldier; the rings make him no tougher, and neither does the outfit beyond its armour. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void asToughAsASuperSoldierWithOrWithoutTheRings(GameTestHelper helper) {
 		ServerPlayer p = pupil(helper, 2.5, 2.5), soldier = mock(helper, 6.5, 6.5);
@@ -171,22 +171,28 @@ public class ShangChiGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(ringed - bare) < 0.01f, "the rings change nothing about it: " + ringed + " / " + bare);
 		helper.assertTrue(p.getMaxHealth() == life && p.getAttributeValue(Attributes.ARMOR) == armour && p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == tough, "no health or armour from them");
 		dress(p);
-		helper.assertTrue(Math.abs(ShangChi.damageTaken(p) - com.projecthero.mod.shangchi.ShangTable.DAMAGE_TAKEN * 0.85f) < 0.001f, "the whole outfit: 15% less");
-		p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-		helper.assertTrue(Math.abs(ShangChi.damageTaken(p) - com.projecthero.mod.shangchi.ShangTable.DAMAGE_TAKEN) < 0.001f, "three pieces: nothing extra");
+		helper.assertTrue(ShangChi.damageTaken(p) == com.projecthero.mod.shangchi.ShangTable.DAMAGE_TAKEN, "the outfit takes nothing more off");
+		helper.assertTrue(ShangOutfitItem.ringDamage(p) == 1.15f && ShangOutfitItem.ringReturn(p) == 1.30f, "all four: harder rings, faster home");
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ShangOutfitItem.FILM_TROUSERS));
+		helper.assertTrue(ShangOutfitItem.ringDamage(p) == 1f && ShangOutfitItem.ringReturn(p) == 1f, "a film piece among them: nothing extra");
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ShangOutfitItem.FILM_TOP));
+		helper.assertTrue(ShangOutfitItem.dressed(p) && !ShangOutfitItem.fullSet(p), "the film suit is an outfit too, without the bonus");
 		soldier.discard();
 		done(helper, p);
 	}
 
-	/** Netherite's numbers, and only for him. */
+	/** Netherite's numbers, diamond's for the film suit, and only for him. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void onlyHeWearsTheOutfit(GameTestHelper helper) {
 		ItemStack[] netherite = { new ItemStack(net.minecraft.world.item.Items.NETHERITE_HELMET), new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE),
-				new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS), new ItemStack(net.minecraft.world.item.Items.NETHERITE_BOOTS) };
-		ShangOutfitItem[] his = { ShangOutfitItem.HEADBAND, ShangOutfitItem.JACKET, ShangOutfitItem.TROUSERS, ShangOutfitItem.SHOES };
-		for (int i = 0; i < 4; i++) {
+				new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS), new ItemStack(net.minecraft.world.item.Items.NETHERITE_BOOTS),
+				new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE), new ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS) };
+		ShangOutfitItem[] his = { ShangOutfitItem.HEADBAND, ShangOutfitItem.JACKET, ShangOutfitItem.TROUSERS, ShangOutfitItem.SHOES,
+				ShangOutfitItem.FILM_TOP, ShangOutfitItem.FILM_TROUSERS };
+		for (int i = 0; i < his.length; i++) {
 			var like = (net.minecraft.world.item.ArmorItem) netherite[i].getItem();
-			helper.assertTrue(his[i].getDefense() == like.getDefense() && his[i].getToughness() == like.getToughness(), "like netherite: " + his[i]);
+			helper.assertTrue(his[i].getDefense() == like.getDefense() && his[i].getToughness() == like.getToughness(), "like the real thing: " + his[i]);
+			helper.assertTrue(new ItemStack(his[i]).getMaxDamage() == netherite[i].getMaxDamage(), "lasts as long: " + his[i]);
 			var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(his[i]);
 			var recipe = helper.getLevel().getRecipeManager().byKey(id);
 			helper.assertTrue(recipe.isPresent() && recipe.get().value().getResultItem(helper.getLevel().registryAccess()).is(his[i]), "can be crafted: " + id);
@@ -200,6 +206,9 @@ public class ShangChiGameTests implements FabricGameTest {
 			kept += p.getInventory().countItem(o);
 		}
 		helper.assertTrue(kept == 4, "and nothing is lost: " + kept);
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ShangOutfitItem.FILM_TOP));
+		ShangOutfitItem.enforce(p);
+		helper.assertFalse(ShangOutfitItem.anyWorn(p), "nor the film suit");
 		done(helper, p);
 	}
 

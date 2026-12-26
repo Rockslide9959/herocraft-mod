@@ -279,7 +279,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.shangchi.item.TenRingsItem.TEN_RINGS),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.shang_chi.rings_text")); // v0.18.11
 		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.HEADBAND), new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.JACKET),
-				new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.TROUSERS), new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.SHOES)),
+				new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.TROUSERS), new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.SHOES),
+				new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.FILM_TOP), new ItemStack(com.projecthero.mod.shangchi.item.ShangOutfitItem.FILM_TROUSERS)),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.shang_chi.outfit_text"),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.shang_chi.getting_text"));
 		// v0.17.7: the soup -> Bast's Blessing -> sleep -> the Ancestral Plane's test

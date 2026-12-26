@@ -202,9 +202,10 @@ public final class QuirkCostume {
 		if (com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.gambit.item.GambitSuitItem.texture(slim(entity)));
 		}
-		// v0.18.11: Shang-Chi's outfit; its headband is a strip of cloth of its own (ShangHeadband), over the wearer's hair
+		// v0.18.11: Shang-Chi's two outfits; the headband is a strip of cloth of its own (ShangHeadband), over the wearer's hair
 		if (slot != EquipmentSlot.HEAD && com.projecthero.mod.shangchi.item.ShangOutfitItem.wornIn(entity, slot)) {
-			return tex(com.projecthero.mod.shangchi.item.ShangOutfitItem.texture(slim(entity)));
+			return tex(com.projecthero.mod.shangchi.item.ShangOutfitItem.texture(
+					com.projecthero.mod.shangchi.item.ShangOutfitItem.filmIn(entity, slot), slim(entity)));
 		}
 		// v0.17.4: Gyro's suit (the Spin), from its costume skin
 		if (com.projecthero.mod.spin.GyroSuitItem.wornIn(entity, slot)) {
@@ -366,6 +367,11 @@ public final class QuirkCostume {
 
 	// ---------------------------------------------------------------- drawing
 
+	/** The leggings' texels: to the knee and boots from there, but Shang-Chi's film trousers have no boots to them and reach the ankle. */
+	private static ResourceLocation leggings(LivingEntity entity, Tex legs, @Nullable Tex feet) {
+		return feet == null && com.projecthero.mod.shangchi.item.ShangOutfitItem.filmIn(entity, EquipmentSlot.LEGS) ? legs.id() : legs.legs();
+	}
+
 	/** Third person (every viewer; players, armour stands, mannequins, any humanoid): the worn suit pieces + the bird head. */
 	public static void render(PoseStack pose, MultiBufferSource buffers, int light, LivingEntity entity, HumanoidModel<?> parent) {
 		if (entity instanceof Player && entity.isInvisible()) {
@@ -409,10 +415,14 @@ public final class QuirkCostume {
 			draw(pose, buffers, light, overlay, parent, slim, chest.id(), false, true, false);
 		}
 		if (legs != null) {
-			draw(pose, buffers, light, overlay, parent, slim, legs.legs(), false, false, true);
+			draw(pose, buffers, light, overlay, parent, slim, leggings(entity, legs, feet), false, false, true);
 		}
 		if (feet != null) {
 			draw(pose, buffers, light, overlay, parent, slim, feet.boots(), false, false, true);
+		}
+		if (entity instanceof AbstractClientPlayer p) { // v0.18.11
+			com.projecthero.mod.client.shangchi.ShangBareSkin.arms(pose, buffers, light, overlay, p, parent.rightArm, parent.leftArm);
+			com.projecthero.mod.client.shangchi.ShangBareSkin.ankles(pose, buffers, light, overlay, p, parent.rightLeg, parent.leftLeg);
 		}
 	}
 
@@ -434,10 +444,13 @@ public final class QuirkCostume {
 		Tex legs = worn(entity, EquipmentSlot.LEGS);
 		Tex feet = worn(entity, EquipmentSlot.FEET);
 		if (legs != null) {
-			draw(pose, buffers, light, OverlayTexture.NO_OVERLAY, parent, slim, legs.legs(), false, false, true);
+			draw(pose, buffers, light, OverlayTexture.NO_OVERLAY, parent, slim, leggings(entity, legs, feet), false, false, true);
 		}
 		if (feet != null) {
 			draw(pose, buffers, light, OverlayTexture.NO_OVERLAY, parent, slim, feet.boots(), false, false, true);
+		}
+		if (entity instanceof AbstractClientPlayer p) { // v0.18.11
+			com.projecthero.mod.client.shangchi.ShangBareSkin.ankles(pose, buffers, light, OverlayTexture.NO_OVERLAY, p, parent.rightLeg, parent.leftLeg);
 		}
 	}
 
@@ -465,5 +478,6 @@ public final class QuirkCostume {
 		sleeve.visible = true;
 		a.render(pose, buffers.getBuffer(RenderType.entityTranslucent(chest.id())), light, OverlayTexture.NO_OVERLAY);
 		sleeve.render(pose, buffers.getBuffer(RenderType.entityTranslucent(chest.id())), light, OverlayTexture.NO_OVERLAY);
+		com.projecthero.mod.client.shangchi.ShangBareSkin.arms(pose, buffers, light, OverlayTexture.NO_OVERLAY, player, right ? arm : null, right ? null : arm); // v0.18.11
 	}
 }

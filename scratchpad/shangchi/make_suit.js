@@ -1,74 +1,56 @@
-// v0.18.11 Shang-Chi's clothes: a red jacket with a dragon-scale pattern, sleeves to the elbow (the forearms stay the player's own), dark
-// trousers, black shoes. No head: the player's own shows. Plain 64x64 skin files, so another skin can simply be dropped in.
+// v0.18.11 Shang-Chi's two outfits, cut out of the two skins the user picked: clothes only, every face, hair and skin texel is left out so the
+// wearer's own shows. Out: suit(_slim).png (four pieces), film_suit(_slim).png (top and trousers), headband.png (see ShangHeadband).
+//   four pieces: https://www.planetminecraft.com/skin/shang-chi-6774302      film suit: https://www.planetminecraft.com/skin/shang-chi-mcu-5227475
 //   node scratchpad/shangchi/make_suit.js
 const PNG = require('../pnglib.js'), path = require('path');
-const OUT = 'src/main/resources/assets/projecthero/textures/entity/shangchi';
-const R = [[74, 12, 16], [104, 16, 20], [134, 22, 26], [160, 30, 32], [186, 44, 40]], K = [[18, 18, 22], [26, 26, 31], [35, 35, 41], [46, 46, 53]], G = [[122, 84, 34], [176, 130, 58], [214, 172, 92]];
-function make(slim) {
-	const d = Buffer.alloc(64 * 64 * 4);
-	let seed = 7;
-	const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-	const px = (x, y, c, a = 255) => { const i = (y * 64 + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = a; };
-	// dragon scales: little arches, every other row moved over; the lit edge below, the shade above
-	const scale = (x, y, base) => {
-		const k = ['mhhm', 'dmmd', 'hmmh', 'mddm'][y & 3][x & 3];
-		const s = base + (k === 'h' ? 0.95 : k === 'd' ? -1.15 : 0) + (rnd() - 0.5) * 0.35;
-		return R[Math.max(0, Math.min(4, Math.round(s)))];
-	};
-	const cloth = b => K[Math.max(0, Math.min(3, Math.round(b + (rnd() - 0.5) * 0.9)))];
-	const box = (u, v, w, h, dep, f) => { // f(face, x, y, w, h): face 0 right 1 front 2 left 3 back 4 top 5 bottom
-		const faces = [[u, v + dep, dep, h], [u + dep, v + dep, w, h], [u + dep + w, v + dep, dep, h], [u + 2 * dep + w, v + dep, w, h], [u + dep, v, w, dep], [u + dep + w, v, w, dep]];
-		faces.forEach(([x0, y0, ww, hh], k) => { for (let y = 0; y < hh; y++) for (let x = 0; x < ww; x++) { const c = f(k, x, y, ww, hh); if (c) px(x0 + x, y0 + y, c); } });
-	};
-	const shade = (k, y) => (k === 0 || k === 2 ? -0.5 : k === 3 ? -0.3 : 0) + (y > 8 ? -0.4 : 0);
-	// ---- jacket body: dark panels down the sides, a gold-edged line of cloth knots closing it off the middle, belt
-	box(16, 16, 8, 12, 4, (k, x, y, w) => {
-		if (k === 5) return K[1];
-		if (k === 4) return R[2];
-		if (y >= 10) return y === 10 ? K[0] : cloth(1); // belt and the trousers' top
-		if (k === 0 || k === 2) return x === 1 || x === 2 ? cloth(1.4) : scale(x, y, 1.9);
-		if (k === 1 && x === 5) return y % 3 === 1 ? G[1] : R[0];
-		if (k === 1 && y === 0 && (x === 3 || x === 4)) return K[0];
-		return scale(x + (k === 3 ? 1 : 0), y, 2.5 + shade(k, y));
-	});
-	// the second layer: standing collar, shoulders' piping, the hem and the sash
-	box(16, 32, 8, 12, 4, (k, x, y, w) => {
-		if (k === 4) return (x === 0 || x === w - 1) ? G[0] : null;
-		if (k === 5) return null;
-		if (y === 0 && k !== 1) return R[1];
-		if (y === 0) return x < 2 || x > 5 ? R[1] : x === 2 || x === 5 ? G[1] : null;
-		if (y === 9) return R[0];
-		if (y === 10) return k === 1 && (x === 3 || x === 4) ? G[1] : K[1];
-		if (k === 1 && y > 10 && x === 2) return R[2];
-		return null;
-	});
-	// ---- sleeves: to the elbow, a dark rolled cuff
-	const aw = slim ? 3 : 4;
-	const arm = (u, v, right) => box(u, v, aw, 12, 4, (k, x, y) => {
-		if (k === 5) return null;
-		if (k === 4) return R[2];
-		if (y > 5) return null;
-		if (y === 5) return K[1];
-		if (y === 4) return K[2];
-		const outer = right ? k === 0 : k === 2;
-		if (outer && (x === 1 || x === 2) && y > 0) return y & 1 ? G[0] : cloth(1.2);
-		return scale(x + k, y, 2.4 + shade(k, y));
-	});
-	arm(40, 16, true); arm(32, 48, false);
-	const cuff = (u, v) => box(u, v, aw, 12, 4, (k, x, y) => k > 3 ? null : y === 0 ? (x & 1 ? R[3] : R[2]) : y === 5 ? K[2] : null);
-	cuff(40, 32); cuff(48, 48);
-	// ---- trousers: dark, a red line down the outside, tucked into black shoes
-	const leg = (u, v, right) => box(u, v, 4, 12, 4, (k, x, y) => {
-		if (k === 4) return K[1];
-		if (k === 5) return K[0];
-		if (y >= 10) return y === 11 ? [70, 66, 62] : K[0];
-		const outer = right ? k === 0 : k === 2;
-		if (outer && x === 1) return R[1];
-		return cloth(1.7 - (y > 6 ? 0.5 : 0) + (k === 1 && y === 5 ? 0.8 : 0));
-	});
-	leg(0, 16, true); leg(16, 48, false);
-	const shin = (u, v) => box(u, v, 4, 12, 4, (k, x, y) => k > 3 ? null : y === 8 ? K[2] : y === 9 ? K[0] : null);
-	shin(0, 32); shin(0, 48);
-	PNG.write(path.join(OUT, slim ? 'suit_slim.png' : 'suit.png'), 64, 64, d);
+const OUT = 'src/main/resources/assets/projecthero/textures/entity/shangchi/', IN = path.join(__dirname, 'skins/');
+const hex = (d, i) => d.subarray(i, i + 3).toString('hex'), at = (x, y) => (y * 64 + x) * 4;
+const SKIN = {
+	film: 'f7c29a fdceab f3b98c ffd5b4 ffdcbe f1ac75 ffe6d1'.split(' '),
+	set: 'cf8350 c77b4a c17747 b97246 d48a59 c97f4d d99367 b77143 874137 813a31'.split(' '),
+};
+const SHOE = 'f2f2f2 e6e6e6 d9d9d9 cccccc bfbfbf'.split(' ');
+const ARMS = [[40, 16], [32, 48], [40, 32], [48, 48]], LEGS = [[0, 16], [16, 48], [0, 32], [0, 48]];
+
+/** The clothes of a wide skin; {@code bareFrom}: the first arm row (0 = shoulder) that is his own, {@code shoesOff}: the ankle row and soles too. */
+function clothes(file, skin, bareFrom, shoesOff) {
+	const { px } = PNG.read(IN + file), d = Buffer.from(px);
+	const clear = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) d.fill(0, at(i, j), at(i, j) + 4); };
+	clear(0, 0, 64, 16); // head and hat
+	for (const [u, v] of ARMS) { clear(u, v + 4 + bareFrom, 16, 12 - bareFrom); clear(u + 8, v, 4, 4); }
+	if (shoesOff) for (const [u, v] of LEGS) { clear(u, v + 15, 16, 1); clear(u + 8, v, 4, 4); }
+	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+		const i = at(x, y);
+		if (d[i + 3] && (skin.includes(hex(d, i)) || (shoesOff && SHOE.includes(hex(d, i))))) throw `${file}: skin or shoe left at ${x},${y}`;
+	}
+	return d;
 }
-make(false); make(true); console.log('ok');
+
+/** Three-pixel arms: the front / back / top / bottom faces lose the one of the two middle columns that differs least from its neighbours. */
+function slim(src) {
+	const d = Buffer.from(src);
+	for (const [u, v] of ARMS) {
+		const dif = c => { let s = 0; for (let y = v + 4; y < v + 16; y++) for (const x of [u + 4 + c, u + 15 - c]) for (const n of [-1, 1]) for (let k = 0; k < 4; k++) s += Math.abs(src[at(x, y) + k] - src[at(x + n, y) + k]); return s; };
+		const c = dif(1) <= dif(2) ? 1 : 2, mid = [0, 1, 2, 3].filter(q => q !== c), rev = [0, 1, 2, 3].filter(q => q !== 3 - c);
+		for (let y = v; y < v + 16; y++) for (let x = u; x < u + 16; x++) d.fill(0, at(x, y), at(x, y) + 4);
+		const put = (x, y, sx) => src.copy(d, at(x, y), at(sx, y), at(sx, y) + 4);
+		for (let y = v; y < v + 4; y++) for (let q = 0; q < 3; q++) { put(u + 4 + q, y, u + 4 + mid[q]); put(u + 7 + q, y, u + 8 + mid[q]); }
+		for (let y = v + 4; y < v + 16; y++) {
+			for (let q = 0; q < 4; q++) { put(u + q, y, u + q); put(u + 7 + q, y, u + 8 + q); }
+			for (let q = 0; q < 3; q++) { put(u + 4 + q, y, u + 4 + mid[q]); put(u + 11 + q, y, u + 12 + rev[q]); }
+		}
+	}
+	return d;
+}
+
+const film = clothes('suit1_mcu_5227475.png', SKIN.film, 7, true), set = clothes('set2_shang_chi_6774302.png', SKIN.set, 11, false);
+for (const [n, d] of [['film_suit', film], ['suit', set]]) { PNG.write(OUT + n + '.png', 64, 64, d); PNG.write(OUT + n + '_slim.png', 64, 64, slim(d)); }
+
+// ---- the headband: the red cloth round the skin's head, texel for texel (rows 9-11); its knot and the two hanging ends are boxes of their own
+const RED = '730b0b 660909 941010 800c0c 5a0707'.split(' '), src = PNG.read(IN + 'set2_shang_chi_6774302.png').px, b = Buffer.alloc(64 * 32 * 4);
+for (let y = 9; y < 12; y++) for (let x = 0; x < 32; x++) if (RED.includes(hex(src, at(x, y)))) src.copy(b, at(x, y), at(x, y), at(x, y) + 4);
+const p = (x, y, c) => b.set([...Buffer.from(RED[c], 'hex'), 255], at(x, y));
+for (let y = 16; y < 19; y++) for (let x = 0; x < 6; x++) p(x, y, (x + y) & 1 ? 0 : 3);
+for (const u of [8, 14]) for (let y = 16; y < 21; y++) for (let x = u; x < u + 5; x++) p(x, y, y === 20 ? 4 : [2, 0, 3, 1][(x + 2 * y) & 3]);
+PNG.write(OUT + 'headband.png', 64, 32, b);
+console.log('ok');
