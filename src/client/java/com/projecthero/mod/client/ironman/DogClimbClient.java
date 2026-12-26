@@ -46,6 +46,8 @@ final class DogClimbClient {
 		final DogClimbRig rig = new DogClimbRig();
 		/** What the animal wears, and in which texture. */
 		DogClimbRig.Outfit outfit = DogClimbRig.Outfit.DOG;
+		/** Its points are known: they stay the same to the end, whoever gets on or off it. */
+		boolean placed;
 		ResourceLocation texture;
 		int texSize = WolfArmorPlates.TEX;
 		/** Where on the animal it happens. */
@@ -110,9 +112,12 @@ final class DogClimbClient {
 			c.spot = new Vec3(s.lerpTargetX(), s.lerpTargetY(), s.lerpTargetZ()); // (the entity itself still glides there from the dog)
 			c.yaw = s.lerpTargetYRot();
 			Entity dog = mc.level.getEntity(s.stepperId());
-			PetClimb.Points on = dog instanceof LivingEntity l ? PetClimbs.of(l) : null;
-			if (on != null) {
-				c.points = on;
+			if (!c.placed && dog instanceof LivingEntity l && PetClimbs.of(l) instanceof PetClimb.Points at) {
+				c.points = at;
+				c.placed = true;
+			}
+			if (dog != null && c.placed) {
+				PetClimb.Points on = c.points;
 				Vector3f d = local(c, dog.position());
 				float side = d.x > 0f ? -1f : 1f;
 				c.hand = on.onBack() ? d.y + on.back() : ground(s, c, d.x + side * on.handSide(), d.z - on.handFwd());
@@ -170,7 +175,7 @@ final class DogClimbClient {
 				if (pass == 0) {
 					c.bones[i] = new Matrix4f(pose.last().pose());
 				}
-				if (t <= p.start() && !wolf.isInvisible()) {
+				if (t <= outfit.start(p) && !wolf.isInvisible()) {
 					for (WolfArmorPlates.Plate q : plates) {
 						IronManBoxes.draw(pose, vc, q.box(), texSize, texSize, pass == 0 ? light : LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 					}
@@ -195,6 +200,7 @@ final class DogClimbClient {
 			float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(!mc.level.tickRateManager().isEntityFrozen(s));
 			clock = clock(s, partial);
 			boolean left = c.dog.x > 0f;
+			c.rig.outfit = c.outfit;
 			c.rig.solve(c.points, clock, left, c.dog, c.hand, c.near, c.far, new float[] { s.pose(IronManSentryEntity.P_RARM_X, partial),
 					s.pose(IronManSentryEntity.P_RARM_Z, partial), s.pose(IronManSentryEntity.P_LARM_X, partial), s.pose(IronManSentryEntity.P_LARM_Z, partial),
 					s.pose(IronManSentryEntity.P_HEAD_X, partial), s.pose(IronManSentryEntity.P_HEAD_Y, partial) });

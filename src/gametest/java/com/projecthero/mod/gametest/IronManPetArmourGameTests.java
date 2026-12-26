@@ -14,6 +14,8 @@ import com.projecthero.mod.ironman.IronManDamage;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.PetBody;
+import com.projecthero.mod.ironman.entity.PetClimb;
+import com.projecthero.mod.ironman.entity.PetClimbs;
 import com.projecthero.mod.ironman.entity.PetFlight;
 import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.ironman.suit.EraThree;
@@ -175,6 +177,65 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 		Allay allay = animal(h, EntityType.ALLAY, new Vec3(4.5, 2, 5.5));
 		allay.getBrain().setMemory(MemoryModuleType.LIKED_PLAYER, owner.getUUID());
 		there(h, owner, suit, allay);
+	}
+
+	/** v0.18.11: with its owner in the saddle too, who stays there: it stands still for it, whatever they press. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void itClimbsOffUnderARider(GameTestHelper h) {
+		ServerPlayer owner = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity suit = park(h, owner);
+		AbstractHorse horse = animal(h, EntityType.HORSE, new Vec3(4.5, 2, 5.5));
+		horse.tameWithName(owner);
+		horse.equipSaddle(new ItemStack(Items.SADDLE), null);
+		h.assertTrue(SentryLend.useOnPet(owner, horse), "on its way");
+		int[] rising = { 0 };
+		float[] yaw = { 0f };
+		Vec3[] at = { null };
+		h.onEachTick(() -> {
+			if (suit.stepKind() != IronManSentryEntity.STEP_PET_RISE && suit.stepKind() != IronManSentryEntity.STEP_PET_RISE_QUICK) {
+				return;
+			}
+			if (rising[0]++ == 0) {
+				at[0] = horse.position();
+				yaw[0] = horse.getYRot();
+			}
+			owner.setYRot(owner.getYRot() + 9f); // looks round
+			horse.setYHeadRot(yaw[0] + 60f); // and so would the horse: its body goes after its head
+			h.assertTrue(net.minecraft.util.Mth.degreesDifferenceAbs(horse.yBodyRot, yaw[0]) < 1f, "it doesn't turn under them: " + horse.yBodyRot + " from " + yaw[0]);
+			h.assertTrue(owner.getVehicle() == horse, "the rider stays in the saddle");
+			h.assertTrue(PetClimbs.holds(horse) && !horse.canJump() && horse.position().distanceTo(at[0]) < 0.05, "and the horse where it is");
+			h.assertTrue(suit.position().subtract(horse.position()).horizontalDistance() > 1.0, "the suit gets up beside them");
+		});
+		untilOn(h, suit, horse, () -> {
+			h.assertTrue(owner.startRiding(horse, true), "in the saddle");
+			owner.zza = 1f;
+			later(h, 5, () -> {
+				h.assertTrue(SentryLend.useOnPet(owner, horse), "called back");
+				h.succeedWhen(() -> {
+					h.assertTrue(rising[0] > PetClimb.QUICK_TICKS / 2 && SentryLend.onPet(horse) == null && !PetClimbs.holds(horse), "it climbed off by itself (" + rising[0] + " ticks)");
+					h.assertTrue(owner.getVehicle() == horse, "still riding");
+					owner.stopRiding();
+					end(h, owner, suit, horse);
+				});
+			});
+		});
+	}
+
+	/** v0.18.11 (user's film): next to every animal, not in it, and its first arm as big as that animal can carry. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aSuitStandsClearOfEveryAnimal(GameTestHelper h) {
+		for (EntityType<? extends Mob> type : List.of(EntityType.CAT, EntityType.OCELOT, EntityType.FOX, EntityType.PARROT, EntityType.ALLAY, EntityType.AXOLOTL, EntityType.HORSE,
+				EntityType.DONKEY, EntityType.LLAMA, EntityType.CAMEL)) {
+			Mob pet = animal(h, type, new Vec3(4.5, 2, 4.5));
+			PetBody b = PetBody.of(pet);
+			PetClimb.Points on = PetClimbs.of(pet);
+			String who = pet.getName().getString();
+			h.assertTrue(on.beside() - b.side() * PetBody.size(pet) - 0.47 > 0.1, "room between its arm and the " + who); // (0.47: half a suit with its arms)
+			h.assertTrue(b.onBack() == on.onBack() && on.arm() >= 0.5f && on.arm() <= 1f && (b.onBack() || on.root() > 0f && on.handSide() - on.root() <= 0.35f),
+					"the arm reaches the ground from the side of the " + who);
+			pet.discard();
+		}
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

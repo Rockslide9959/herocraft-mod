@@ -5420,13 +5420,21 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   An arm builds out of the side plates, its hand slams down (14.5), it pushes the chest up off the dog's back, the other plates run into it (back
   and chest, second arm, helmet, legs), it stands 0.85 beside the dog, eyes last. `SentryPet.climbSpot` picks the side: room for the suit and
   for the hand, level ground first, then the dog's right. No room on either side, or a broken suit: plate by plate, as before.
-  Every other pet the same way (`DogClimbRig.Pet`, sizes from `PetBody`): off a small one it gets up beside it on the ground; off a mount it pushes
-  itself up from the back and lets itself down. With a rider on it, no room, or no ground beside it (a parrot in the air), plate by plate as before.
+  Every other pet the same way (sizes from `PetBody`): off a small one it gets up beside it on the ground, on an arm that grows out of the animal's
+  side no bigger than the animal is (`Points.root`, `arm`) and gets to its full size as it lifts the body; off a mount it pushes itself up from the
+  back and lets itself down, its faceplate riding on the helmet like a visor until it shuts (`Outfit.visor`). The reactor leaves with the chest plate.
+  With somebody in the saddle (`Points.ridden`) nothing goes over the back: arm and body are built at the flank under their leg. The mount stands
+  still for it whatever the rider presses (`PetClimbs.holds`: `travelRidden`, no jump, nobody gets on). The points are taken once, as it starts.
+  No room, or no ground beside it (a parrot in the air): plate by plate as before.
+- **One frame without armour at the start of any step** came from `stepAge`: the new `STEP_KIND` arrives between two ticks, the count was still the
+  old step's. `stepAge(partial)` is 0 until the first tick that counts the new one.
+- How it is drawn:
   `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
   nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
   Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
-  difference), `DogClimbRig.Outfit` its plates by part and index. Only the dog is on (`PetClimbs.ready`); another animal needs its layer to call
-  `DogClimbClient.onPet` while `climbing(suit)`, then a look at it in game, then its name in `ready`.
+  difference), `DogClimbRig.Outfit` its plates by part and index. Every animal: `JAVA_TOOL_OPTIONS="-Dpet=cat"` (`-Dride=1` with
+  riders, `-Dcheck=1` lists blocks that hang loose or go through the rider).
+  In a new worktree the Minecraft jars' paths are too long for javac: copy them somewhere short (`JARS=`).
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
