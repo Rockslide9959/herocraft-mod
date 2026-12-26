@@ -166,6 +166,11 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
   `StageWorld` (blocks only this client sees changed; always put back), `PieceMesh` (a whole piece of the sky as one thing). The camera and
   the figures must use the same moment (`MasterStage.frame`), or the body slips out of the view in fast flight.
 - The fight's own rings (`MasterCourt`) are not drawn while a scene plays: there are ten rings, never more.
+- The third scene (`ScenePunch`) starts with all ten rings gathering on his right arm (`tenOnOne`), then the punch; his own PALM in the fight does the same.
+- After the last scene the screen stays dark until the player is home (`MasterStage.covered`), so "Loading terrain" is never seen.
+- **His rings obey the arm rule too (user):** they leave over the end of the hand and come home round blocks to the fingertips, then slide down the
+  forearm into place (`MasterCourt` with the player's `RingHome` and `RingWay`). `TempleMasterRenderer` hands over the arms' real places. His two-handed
+  ball is `ShangAnim.BALL_HOLD`, the palm charge `PALM_HOLD`.
 - `ShangComfort`: "Hide Lightning Flashes" on, or Distortion Effects under 50%: no stark pictures, a quarter of the camera shake.
 - What moves (storm, arms, pads, stones in the air) is a function of the game time and `PHASE`/`SINCE`/`OMENS`: nothing more to sync.
 - **The ring rule (user):** no metal ring wider than about one block (`EnergyRing.METAL` 0.5 radius). Bigger things are an energy ring: small
