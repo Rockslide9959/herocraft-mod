@@ -225,7 +225,7 @@ public final class SentrySend {
 			PENDING.remove(owner.getUUID());
 			return false;
 		}
-		if (best.loaded() != null && awake(best.loaded())) {
+		if (best.loaded() != null && best.loaded().awake()) {
 			PENDING.remove(owner.getUUID());
 			go(owner, best.loaded(), to);
 			return true;
@@ -239,11 +239,6 @@ public final class SentrySend {
 		PENDING.put(owner.getUUID(), p);
 		SentryLend.say(owner, ChatFormatting.GOLD, "sent", EraThreeCall.name(p.suitId), to.getDisplayName());
 		return true;
-	}
-
-	/** Past the simulation distance a suit is there but stands still, and would never set off. */
-	private static boolean awake(IronManSentryEntity s) {
-		return ((ServerLevel) s.level()).isPositionEntityTicking(s.blockPosition());
 	}
 
 	/** Closest to its owner of the suits in Sentry Mode, whole and charged, that nobody has. */
@@ -296,7 +291,7 @@ public final class SentrySend {
 				SentryLend.ticket(level, p.pos);
 			}
 			if (level.getEntity(p.sentry) instanceof IronManSentryEntity s && !s.isRemoved()) {
-				if (!s.canLend() || !awake(s)) {
+				if (!s.canLend() || !s.awake()) {
 					// just loaded, it needs a few ticks to settle
 				} else if (SuitFlight.landThere(level, s.position())) {
 					PENDING.remove(id);

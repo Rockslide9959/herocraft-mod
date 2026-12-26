@@ -1231,6 +1231,24 @@ public class IronManSentryEntity extends Entity {
 	private void setPhase(int p) {
 		phase = p;
 		phaseTicks = 0;
+		if (p != PHASE_IDLE) {
+			wake();
+		}
+	}
+
+	/**
+	 * v0.18.11: whatever it is told to do, it must be able to do. Past the simulation distance a suit is there but stands still: a call,
+	 * or being taken off a pet, was answered and never happened. Its land ticks for a while from now (in flight it keeps asking).
+	 */
+	private void wake() {
+		if (level() instanceof ServerLevel && !isRemoved()) {
+			com.projecthero.mod.ironman.suit.EraThreeCall.escort(this);
+		}
+	}
+
+	/** Does it get its ticks where it stands? */
+	boolean awake() {
+		return level() instanceof ServerLevel sl && sl.isPositionEntityTicking(blockPosition());
 	}
 
 	/** Server: repulsor shots fired since this entity was created (gametests). */
@@ -3025,6 +3043,7 @@ public class IronManSentryEntity extends Entity {
 		if (phase != PHASE_LEND) {
 			return;
 		}
+		wake();
 		if (lendStage == LEND_BACK) {
 			lendRecall = true;
 			standReady();
@@ -3042,6 +3061,7 @@ public class IronManSentryEntity extends Entity {
 		if (!lending()) {
 			return;
 		}
+		wake();
 		if (lendStage == LEND_SHED) {
 			lendDone();
 			return;
