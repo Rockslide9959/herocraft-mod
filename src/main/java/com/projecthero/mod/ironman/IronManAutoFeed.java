@@ -101,7 +101,9 @@ public final class IronManAutoFeed {
 		if (!leftover.isEmpty() && !player.getInventory().add(leftover)) {
 			player.drop(leftover, false);
 		}
-		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.5f, 1.2f);
+		if (!SuitCloak.whisper(player, SoundEvents.GENERIC_EAT, 0.5f, 1.2f)) { // v0.18.11: eating with empty hands gives a cloaked suit away
+			player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.5f, 1.2f);
+		}
 		player.displayClientMessage(Component.translatable(messageKey, name).withStyle(ChatFormatting.AQUA), true);
 		return true;
 	}

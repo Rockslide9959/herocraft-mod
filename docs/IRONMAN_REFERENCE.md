@@ -5416,10 +5416,23 @@ the suit's own recharge on the ground. Called back, broken, out of the squad or 
 damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` is saved on the player, so after a crash, a log-out or a portal
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
 
-**A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
-last, 84 ticks). Never the wolf's shake (event 8): that is the wet one, drops and all. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
+**A dog** (`SentryPet`): it comes down from above, see the next part. With no room overhead (plates and clock in
+`PetPlates`) it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face last, 84 ticks). Never the wolf's shake (event 8): that is the wet one, drops and all. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
 standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
+- **On from above** (user: "the armour flies above the pet and then descend and opens up and closes and folds around the pet"): `STEP_PET_ABOVE`, clock in
+  `PetAbove` (8 ticks of hovering, then 88; shut at 86). Every pet, sitting, lying and ridden too. The suit's entity hangs at the animal's feet + `SentryPet.over`
+  all the while (`hangOver`, no collision, no gravity); what comes down is only drawn. `SentryPet.room` looks for that height: over the back, the head or the rider's
+  head (`PetBody.top`) with a gap of 0.55, 0.3 or 0.1, and open air for the suit, for its head and boots as it leans, and round the animal. Nothing fits: from
+  beside it, as before. A mount holds still meanwhile (`PetClimbs.holds`) and the animal looks up at it.
+  Called back half way it all runs backwards, 2.2 times as fast (`STEP_PET_ABOVE_OFF`), and flies home from the air. The animal dead or gone half way: the
+  same, with the suit as its own stepper. A reload half way finds it on the pet, as ever.
+  `PetAboveRig` is the sums and knows no Minecraft: every panel of the suit (`Tile`) carries a group of the animal's plates on its back, sorted out by itself
+  from the plate table and the fur boxes in `PetFur`, so a new animal needs only those. Panels get bigger or smaller by sliding strips over each other, never by
+  stretching. With a rider the suit parts down the middle and passes them on both sides. `PetAboveClient` draws it after the entities from the suit's real
+  model, cut up, and the bones the animal's layer hands over. Without a client: `PET=horse SIT=1 RIDE=1 bash scratchpad/v01811/petabove/above.sh <build dir> sheet
+  out.png side,front 6 0 88 12`; `last` compares the end with the worn armour, `check` lists plates that hang loose or dip into the fur.
+  Film: `scratchpad/v01811/petarmor`, plan `above`.
 - Off again it **climbs off by itself** (user: "build arm off of the dog and then pick itself off of the dog ... the suit pieces come off the dog and
   build back into the suit seamlessly"): `STEP_PET_RISE`, clock in `PetClimb` (47 ticks; tap H without Micro-Repeaters `STEP_PET_RISE_QUICK`, 24).
   An arm builds out of the side plates, its hand slams down (14.5), it pushes the chest up off the dog's back, the other plates run into it (back
@@ -5769,3 +5782,16 @@ be crafted by hand; every part recipe still works by hand.
 | Mk XV Hulkbuster V2 | 62 | 48 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
 
 **Tests:** `StarkWorkbenchRawGameTests` (every Mark and piece from raw against an independent by-hand count, and every awkward moment).
+
+### Nothing gives a cloaked suit away (v0.18.11, user)
+
+`ironman/SuitCloak.hides(player)` (either side) answers "is this worn suit hidden right now": the armour-only Cloak (Mk V, Mk XII), the
+Mk V's Active Camo and the Mk XII's Full Cloak, the last two not while an attack has broken them. Ask it in anything new that a worn suit shows or
+sounds. While it is true, other players get:
+
+* the account name everywhere (`HeroNames`), "No powers" on the squad screen and scanners (`HeroIdentity.shown`; `describe` is still the truth);
+* no armour value (client `CloakedSuitArmourValueMixin`: Jade, Cyborg; the target scanner and Shazam's Wisdom ask directly; `IronManScan.assess`);
+* none of the suit's own noises (`SuitCloak.INNER`, auto-feed, the arm blades, folding helmets, the flight whoosh): only the wearer hears them;
+* no hero landing pose, dust, ring or boom (the slam still hits), no Flight Boost gust, no ripple when hit, no faceplate nod.
+
+Kept on purpose: the shimmer when a cloak goes on or off, a move's own beam or blast, water dripping off a Full Cloak, his own arc reactor.

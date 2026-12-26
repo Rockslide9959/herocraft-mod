@@ -81,6 +81,10 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 			DogClimbClient.onPet(pose, buffers, pet, suit, outfit, tex, table.tex(), light, partialTick, (at, lead, limb) -> bone(at, lead.bone(), limb, pet, suit, partialTick));
 			return;
 		}
+		if (suit != null && suit.overPet()) { // v0.18.11: folding itself round it from above
+			PetAboveClient.onPet(pose, pet, suit, kind, tex, table.tex(), partialTick, (at, lead, limb) -> bone(at, lead.bone(), limb, pet, suit, partialTick));
+			return;
+		}
 		if (pet.isInvisible()) {
 			return;
 		}

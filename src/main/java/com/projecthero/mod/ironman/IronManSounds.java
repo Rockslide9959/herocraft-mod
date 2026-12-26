@@ -163,7 +163,7 @@ public final class IronManSounds {
 
 	/** Play at an entity for everyone nearby (server side). */
 	public static void play(Entity at, SoundEvent event, float volume, float pitch) {
-		if (at.level() instanceof ServerLevel level) {
+		if (at.level() instanceof ServerLevel level && !SuitCloak.whisperInner(at, event, volume, pitch)) { // v0.18.11: a cloaked suit keeps its noises in
 			level.playSound(null, at.getX(), at.getY(), at.getZ(), event, SoundSource.PLAYERS, volume, pitch);
 		}
 	}

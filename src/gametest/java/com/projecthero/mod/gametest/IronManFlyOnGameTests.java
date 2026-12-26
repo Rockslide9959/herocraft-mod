@@ -261,6 +261,39 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 		});
 	}
 
+	/** The same straight on to their dog: off the running owner, then down on the dog from above. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
+	public void straightOffARunningOwnerOntoTheirDog(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 2.0)), at = h.absoluteVec(new Vec3(4.5, 2.0, 5.5));
+		p.moveTo(mid.x, mid.y, mid.z, 0f, 0f);
+		var dog = net.minecraft.world.entity.EntityType.WOLF.create(h.getLevel());
+		dog.moveTo(at.x, at.y, at.z, 0f, 0f);
+		dog.setNoAi(true);
+		dog.setPersistenceRequired();
+		h.getLevel().addFreshEntity(dog);
+		dog.tame(p);
+		com.projecthero.mod.ironman.entity.SentrySend.send(p, dog);
+		IronManSentryEntity s = SentryLend.onPet(dog);
+		h.assertTrue(s != null && worn(p) == 0 && s.pieceCount() == 4, "off them, all of it in the suit");
+		Walker walk = new Walker(h, p);
+		int[] n = { 0, 0 };
+		h.onEachTick(() -> {
+			if (!p.isRemoved()) {
+				EraThreeTestKit.pump(h);
+				walk.step(mid.add(Math.sin(n[0]++ * 0.28), 0, 0), 0f);
+				h.assertTrue(s.pieceCount() == 4 && worn(p) == 0, "whole");
+				n[1] += s.stepKind() == IronManSentryEntity.STEP_PET_ABOVE ? 1 : 0;
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_PET && s.stepperId() == dog.getId() && n[1] > 20, "on the dog, from above");
+			s.discard();
+			dog.discard();
+			leave(h, p);
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void aFriendGoesOnRunningToo(GameTestHelper h) {
 		var t = IronManLendGameTests.pair(h, EraThree.SENTINEL);

@@ -20,7 +20,7 @@
 	private static int fly(Minecraft mc, int t0, String scene, String v) {
 		boolean friend = scene.equals("friend"), toward = !scene.equals("away");
 		String tag = "fly_" + scene + "_" + v, id = scene.equals("jump") || scene.equals("far") ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT : "mark_11";
-		boolean far = scene.equals("far"), shed = scene.equals("shed");
+		boolean far = scene.equals("far"), dog = scene.equals("dog"), shed = dog || scene.equals("shed");
 		int t = t0;
 		at(t, () -> {
 			mc.setScreen(null);
@@ -58,7 +58,13 @@
 			locked = true;
 			server(mc, p -> {
 				home(p);
-				if (shed) {
+				if (dog) {
+					var w = net.minecraft.world.entity.EntityType.WOLF.create(p.serverLevel());
+					w.moveTo(base.getX() + 3.0, base.getY(), base.getZ() - 3.5, 180f, 0f);
+					w.setNoAi(true);
+					w.tame(p);
+					p.serverLevel().addFreshEntity(w);
+				} else if (shed) {
 					mate(p).moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 34.5, 0f, 0f);
 				}
 				if (friend) {
@@ -102,6 +108,11 @@
 						who = e;
 					}
 				}
+				if (dog) {
+					for (var e : mc.level.entitiesForRendering()) {
+						who = e instanceof net.minecraft.world.entity.animal.Wolf ? e : who;
+					}
+				}
 				Vec3 p = who.getPosition(pt(mc));
 				return new Vec3[] { p.add(off), p.add(0, 1.1, 0) };
 			};
@@ -110,7 +121,7 @@
 		at(go - 2, () -> record(tag, 1000));
 		at(go, () -> server(mc, p -> {
 			if (shed) {
-				com.projecthero.mod.ironman.entity.SentrySend.send(p, mate(p));
+				com.projecthero.mod.ironman.entity.SentrySend.send(p, dog ? p.serverLevel().getEntities(net.minecraft.world.entity.EntityType.WOLF, x -> true).get(0) : mate(p));
 				System.out.println("[HARNESS] shed, worn=" + com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p));
 			} else if (friend) {
 				System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(p, mate(p)));
