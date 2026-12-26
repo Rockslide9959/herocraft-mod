@@ -98,7 +98,7 @@ public final class Arrests {
 
 	private static void quiet(Mob m) {
 		m.removeAllGoals(g -> true);
-		m.targetSelector.removeAllGoals(g -> true);
+		((com.projecthero.mod.mixin.MobGoalsAccessor) m).projecthero$targetSelector().removeAllGoals(g -> true);
 		m.setTarget(null);
 		m.setAggressive(false);
 		m.setPersistenceRequired();
