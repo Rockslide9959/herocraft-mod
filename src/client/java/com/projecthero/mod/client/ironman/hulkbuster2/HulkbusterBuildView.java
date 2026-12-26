@@ -10,10 +10,10 @@ import org.jetbrains.annotations.Nullable;
 
 import com.projecthero.mod.client.quirk.QuirkCameraFx;
 import com.projecthero.mod.client.ironman.IronManSentryClient;
-import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterUplink;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall;
 import com.projecthero.mod.ironman.suit.EraThree;
 
@@ -59,6 +59,23 @@ public final class HulkbusterBuildView {
 		float lookYaw = Float.NaN, lookPitch;
 		/** Ticks since the pilot took the view back with the mouse (0 = they have not). */
 		int ownLook;
+		/** What the pilot wears under it (head, chest, legs, feet), or null. */
+		private net.minecraft.nbt.CompoundTag innerTag;
+		private net.minecraft.world.item.ItemStack @Nullable [] inner;
+
+		/** Kept once seen: at the end of a suit-down it is handed back while the last picture is still up. */
+		net.minecraft.world.item.ItemStack @Nullable [] inner(Player p) {
+			net.minecraft.nbt.CompoundTag t = p.getAttached(com.projecthero.mod.attachment.ModAttachments.HULKBUSTER_INNER_SUIT);
+			if (t != null && t != innerTag && !t.isEmpty()) {
+				innerTag = t;
+				inner = new net.minecraft.world.item.ItemStack[4];
+				for (int i = 0; i < 4; i++) {
+					inner[i] = com.projecthero.mod.ironman.HulkbusterInnerSuit.stashed(p, i);
+				}
+			}
+			return inner;
+		}
+
 		private final Map<Integer, HulkbusterClip.Frame> frames = new LinkedHashMap<>() {
 			@Override
 			protected boolean removeEldestEntry(Map.Entry<Integer, HulkbusterClip.Frame> e) {
@@ -124,6 +141,7 @@ public final class HulkbusterBuildView {
 	private static void clear() {
 		WATCHES.clear();
 		HulkbusterCracks.clear();
+		HulkbusterBuildRenderer.clear();
 		HulkbusterSteps.clear();
 		HulkbusterSwapView.clear();
 		level = null;
@@ -148,7 +166,7 @@ public final class HulkbusterBuildView {
 		}
 		w.build = b;
 		if (!w.released && w.build.over(w.clock)) {
-			w.released = b.up() ? p.getScale() >= EraThree.HULKBUSTER_SCALE - 0.01f : !IronManArmor.wearingAnyIronMan(p);
+			w.released = b.up() ? p.getScale() >= EraThree.HULKBUSTER_SCALE - 0.01f : !HulkbusterUplink.wearsPiece(p); // (they may be back in the suit they wore under it)
 		}
 		return w.released ? null : w;
 	}

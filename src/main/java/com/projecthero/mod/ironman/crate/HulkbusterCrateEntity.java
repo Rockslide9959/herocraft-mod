@@ -502,7 +502,7 @@ public class HulkbusterCrateEntity extends Entity {
 
 	/** Is {@code p} walking into the Hulkbuster's open back (just behind it, between it and the front wall)? */
 	private boolean walkingIn(ServerPlayer p) {
-		if (p.level() != level() || Math.abs(p.getY() - getY()) > 0.8 || com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(p)) {
+		if (p.level() != level() || Math.abs(p.getY() - getY()) > 0.8 || com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingOuter(p)) {
 			return false;
 		}
 		double[] l = local(p.position());

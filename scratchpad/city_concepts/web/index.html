@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>City v2 concepts</title><body style="margin:0;background:#000">
+<script>
+const LOG = s => fetch('/log', { method: 'POST', body: String(s) });
+window.onerror = (m, f, l, c, e) => { fetch('/done', { method: 'POST', body: (e && e.stack) || m + ' ' + f + ':' + l }); };
+window.onunhandledrejection = e => { fetch('/done', { method: 'POST', body: (e.reason && e.reason.stack) || String(e.reason) }); };
+</script>
+<script src="math.js"></script><script src="models.js"></script><script src="world.js"></script><script src="gl.js"></script>
+<script src="ents.js"></script><script src="ui.js"></script><script src="buildings.js"></script><script src="city.js"></script><script src="scenes.js"></script><script src="pictures.js"></script><script src="panels.js"></script><script src="kit.js"></script><script src="v1_builders.js"></script><script src="v2_flight.js"></script><script src="v3_day.js"></script><script src="v4_base.js"></script><script src="v5_attack.js"></script><script src="main.js"></script>
