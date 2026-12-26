@@ -234,6 +234,16 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 	}
 
 	@Override
+	public Level trialLevel() {
+		return level();
+	}
+
+	@Override
+	public Vec3 trialPosition() {
+		return position();
+	}
+
+	@Override
 	public boolean over() {
 		return isRemoved();
 	}

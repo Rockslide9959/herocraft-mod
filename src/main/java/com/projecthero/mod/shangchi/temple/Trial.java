@@ -11,9 +11,13 @@ public interface Trial {
 	/** The one who holds it is no more (unloaded, removed). */
 	boolean over();
 
-	Level level();
+	/**
+	 * Where it is held. Never named like one of the game's own methods ({@code level()}, {@code position()}): in the shipped jar those are renamed and
+	 * this is not, so an entity would no longer have it and the game would crash ({@code gradle/InterfaceCheck.java} fails the build for that).
+	 */
+	Level trialLevel();
 
-	Vec3 position();
+	Vec3 trialPosition();
 
 	/** {@code p} (null: logged out) is out of it, powers back. {@code key}: what is said to that, or null. */
 	void leave(UUID id, ServerPlayer p, String key);
