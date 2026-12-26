@@ -292,6 +292,11 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	@Override
 	public void renderCubesOfBone(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone, VertexConsumer buffer,
 			int packedLight, int packedOverlay, int colour) {
+		if (JointedLimbs.active() && limbOf(bone.getName()) >= 0) {
+			limbBone = bone; // v0.18.11: what the plates hanging on this limb bend in (renderJointedBone)
+			limbPose.set(poseStack.last().pose());
+			limbNormal.set(poseStack.last().normal());
+		}
 		// v0.17.7 (user: "make the bowl on the head fall off the player forwards ... it gets put back on when going back inside"): the
 		// Hydro's glass dome tipping forward off the head / off the head altogether (lying in front of the standing suit, rising back
 		// on) -- the helmet's other cubes as usual (back doors and all), the dome cube tipped or left out (IronManMk4DomeClient);
@@ -365,7 +370,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			return;
 		}
 		// v0.16.2: a limb bent at the elbow / knee (Spider-Man's perch): the arm / leg / boot bones drawn in two halves
-		if (JointedLimbs.active() && !bone.isHidden() && !bone.getCubes().isEmpty()
+		if (JointedLimbs.active() && !plates && !bone.isHidden() && !bone.getCubes().isEmpty()
 				&& renderJointedBone(poseStack, bone, buffer, packedLight, packedOverlay, colour)) {
 			return;
 		}
@@ -478,48 +483,46 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	 * the leg's (boots share the leg's pivot and lie wholly below the knee), on the bone's own box centre line, and the
 	 * vanilla-frame joint rotation is mirrored through the flip ({@code (x, y, z, w) -> (-x, -y, z, w)}). Returns false
 	 * for any other bone.
+	 *
+	 * <p>v0.18.11: bones that hang on a limb bone bend with it too. Every Iron Man suit keeps its boxes on such bones
+	 * ({@code right_upper_arm}, {@code left_boot}...) with the limb bone itself empty, so a worn suit stayed straight on a bent
+	 * arm and the wearer's forearm came out through it. Their vertices are first brought into the limb bone's own frame.
 	 */
 	private boolean renderJointedBone(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone,
 			VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
-		String name = bone.getName();
-		int limb;
-		float below;
-		switch (name) {
-			case "armorRightArm" -> {
-				limb = JointedLimbs.RIGHT_ARM;
-				below = 4f;
-			}
-			case "armorLeftArm" -> {
-				limb = JointedLimbs.LEFT_ARM;
-				below = 4f;
-			}
-			case "armorRightLeg", "armorRightBoot" -> {
-				limb = JointedLimbs.RIGHT_LEG;
-				below = 6f;
-			}
-			case "armorLeftLeg", "armorLeftBoot" -> {
-				limb = JointedLimbs.LEFT_LEG;
-				below = 6f;
-			}
-			default -> {
-				return false;
-			}
+		software.bernie.geckolib.cache.object.GeoBone root = bone;
+		while (root != null && limbOf(root.getName()) < 0) {
+			root = root.getParent();
 		}
+		if (root == null || root != limbBone || root != bone && (backDoorDeg > 0.01f || braceletSplit > 0.01f || frontPlates)) {
+			return false;
+		}
+		int limb = limbOf(root.getName());
 		org.joml.Quaternionf q = JointedLimbs.joint(limb);
 		if (q == null) {
 			return false;
 		}
+		float below = JointedLimbs.jointY(limb);
 		org.joml.Quaternionf full = new org.joml.Quaternionf(-q.x, -q.y, q.z, q.w);
 		org.joml.Quaternionf half = JointedLimbs.half(full);
-		float[] b = com.projecthero.mod.client.ironman.IronManBraceletClient.bounds(bone);
-		org.joml.Vector3f pivot = new org.joml.Vector3f((b[0] + b[1]) * 0.5f, (bone.getPivotY() - below) / 16f, (b[2] + b[3]) * 0.5f);
+		org.joml.Vector3f pivot;
+		if (root == bone) {
+			float[] b = com.projecthero.mod.client.ironman.IronManBraceletClient.bounds(bone);
+			pivot = new org.joml.Vector3f((b[0] + b[1]) * 0.5f, (bone.getPivotY() - below) / 16f, (b[2] + b[3]) * 0.5f);
+		} else { // the limb's own centre line, so every plate on it turns about the same elbow / knee (an arm hangs 1 px outside its pivot)
+			float x = root.getPivotX() + (limb <= JointedLimbs.LEFT_ARM ? Math.signum(root.getPivotX()) : 0f);
+			pivot = new org.joml.Vector3f(x / 16f, (root.getPivotY() - below) / 16f, root.getPivotZ() / 16f);
+		}
+		org.joml.Matrix4f toLimb = new org.joml.Matrix4f(limbPose).invert();
+		org.joml.Matrix3f normalToLimb = new org.joml.Matrix3f(limbNormal).invert();
 		for (software.bernie.geckolib.cache.object.GeoCube cube : bone.getCubes()) {
 			poseStack.pushPose();
 			software.bernie.geckolib.util.RenderUtil.translateToPivotPoint(poseStack, cube);
 			software.bernie.geckolib.util.RenderUtil.rotateMatrixAroundCube(poseStack, cube);
 			software.bernie.geckolib.util.RenderUtil.translateAwayFromPivotPoint(poseStack, cube);
-			org.joml.Matrix3f normalMat = poseStack.last().normal();
-			org.joml.Matrix4f poseMat = new org.joml.Matrix4f(poseStack.last().pose());
+			// from the cube's own frame to the limb bone's (nothing but the cube's rotation for a box on the limb bone itself)
+			org.joml.Matrix4f inLimb = new org.joml.Matrix4f(toLimb).mul(poseStack.last().pose());
+			org.joml.Matrix3f normalInLimb = new org.joml.Matrix3f(normalToLimb).mul(poseStack.last().normal());
 			for (software.bernie.geckolib.cache.object.GeoQuad quad : cube.quads()) {
 				if (quad == null) {
 					continue;
@@ -527,15 +530,31 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				var vs = quad.vertices();
 				JointedLimbs.V[] face = new JointedLimbs.V[vs.length];
 				for (int i = 0; i < vs.length; i++) {
-					var p = vs[i].position();
+					var p = inLimb.transformPosition(new org.joml.Vector3f(vs[i].position()));
 					face[i] = new JointedLimbs.V(p.x(), p.y(), p.z(), vs[i].texU(), vs[i].texV());
 				}
-				JointedLimbs.drawFace(face, new org.joml.Vector3f(quad.normal()), pivot, -1f, half, full, poseMat, normalMat, 1f,
+				JointedLimbs.drawFace(face, normalInLimb.transform(new org.joml.Vector3f(quad.normal())), pivot, -1f, half, full, limbPose, limbNormal, 1f,
 						buffer, colour, packedOverlay, packedLight);
 			}
 			poseStack.popPose();
 		}
 		return true;
+	}
+
+	/** v0.18.11: the limb bone being drawn while a joint is bent, and its frame ({@link #renderJointedBone}). */
+	private software.bernie.geckolib.cache.object.GeoBone limbBone;
+	private final org.joml.Matrix4f limbPose = new org.joml.Matrix4f();
+	private final org.joml.Matrix3f limbNormal = new org.joml.Matrix3f();
+
+	/** The {@link JointedLimbs} limb an armour limb bone stands for, or -1 for any other bone. */
+	private static int limbOf(String bone) {
+		return switch (bone) {
+			case "armorRightArm" -> JointedLimbs.RIGHT_ARM;
+			case "armorLeftArm" -> JointedLimbs.LEFT_ARM;
+			case "armorRightLeg", "armorRightBoot" -> JointedLimbs.RIGHT_LEG;
+			case "armorLeftLeg", "armorLeftBoot" -> JointedLimbs.LEFT_LEG;
+			default -> -1;
+		};
 	}
 
 	/** v0.15.15: drawing the faceplate of an open sentry: its back (+z) faces are left out (the dark lining shows there). */

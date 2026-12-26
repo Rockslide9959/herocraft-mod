@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryCatch;
+import com.projecthero.mod.ironman.entity.SentryPlates;
 import com.projecthero.mod.ironman.suit.EraThree;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuitCall;
@@ -181,5 +182,57 @@ public class IronManMidAirCatchGameTests implements FabricGameTest {
 			h.assertTrue(!p.onGround(), "in the air");
 			leave(h, p);
 		});
+	}
+
+	/** A long drop, the suit standing on something: it is not pushed into the ground by its owner's fall, and dives once, all the way. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void aSuitOnTheGroundCatchesALongFall(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		p.getAbilities().invulnerable = false;
+		IronManSentryEntity s = park(h, p);
+		rise(s, 30);
+		var under = net.minecraft.core.BlockPos.containing(s.getX(), s.getY() - 0.5, s.getZ());
+		s.setPos(s.getX(), under.getY() + 1.0, s.getZ());
+		p.serverLevel().setBlockAndUpdate(under, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+		dropFrom(p, 185);
+		h.assertTrue(!SentryCatch.rushed(p, s.distanceTo(p)), "time for an unhurried one");
+		IronManSuitCall.unarmouredC(p);
+		h.assertTrue("catching".equals(EraThreeCall.takeLastSaid(p)), "and it says so");
+		boolean[] on = new boolean[1];
+		h.onEachTick(() -> {
+			if (p.isRemoved() || on[0]) {
+				return;
+			}
+			on[0] = IronManArmor.wearingFullSuit(p, EraThree.SENTINEL);
+			h.assertTrue(on[0] || s.catching(), "it never gives the catch up");
+			fall(p);
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(on[0] && !p.onGround(), "caught in the air");
+			p.serverLevel().removeBlock(under, false);
+			leave(h, p);
+		});
+	}
+
+	/** Every plate, the faceplate too, is seen to close before the suit is worn: over several ticks, and home two ticks early. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyPlateIsShutBeforeTheSuitIsWorn(GameTestHelper h) {
+		for (boolean rush : new boolean[] { false, true }) {
+			int ticks = SentryCatch.closeTicks(rush) - SentryCatch.DRAW_IN_TICKS - 2;
+			for (int i = 0; i < SentryPlates.COUNT; i++) {
+				float v = 1f;
+				int moving = 0, clock = 0;
+				for (int t = 0; t < ticks; t++) {
+					float was = v;
+					for (int pass = 0; pass < SentryCatch.plateSpeed(rush); pass++) {
+						v = SentryPlates.stepCatch(i, v, false, clock++);
+					}
+					moving += v < was ? 1 : 0;
+				}
+				h.assertTrue(v <= 1.0e-4f, "plate " + i + " still open at " + v + " when the suit goes on (rushed " + rush + ")");
+				h.assertTrue(i != SentryPlates.FACE || moving >= 3, "the faceplate snaps shut in " + moving + " ticks (rushed " + rush + ")");
+			}
+		}
+		h.succeed();
 	}
 }

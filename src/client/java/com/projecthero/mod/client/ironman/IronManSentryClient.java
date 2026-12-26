@@ -428,6 +428,19 @@ public final class IronManSentryClient {
 	}
 
 	/**
+	 * The chestplate whose sleeve is round {@code player}'s own first-person arm: in a mid-air catch the catching suit's, from the moment
+	 * that forearm has shut (the hand stayed bare until the whole suit was worn); otherwise {@code own}.
+	 */
+	public static net.minecraft.world.item.ItemStack sleeve(Player player, boolean right, net.minecraft.world.item.ItemStack own, float partialTick) {
+		IronManSentryEntity s = catching(player);
+		if (s == null || s.stepKind() != IronManSentryEntity.STEP_CATCH || s.isOpen()
+				|| s.plate(right ? com.projecthero.mod.ironman.entity.SentryPlates.R_FOREARM : com.projecthero.mod.ironman.entity.SentryPlates.L_FOREARM, partialTick) > 0.12f) {
+			return own;
+		}
+		return s.stack(1);
+	}
+
+	/**
 	 * How far {@code player} -- and the suit with them -- is pitched forward in a mid-air catch (degrees): over into the dive, then on
 	 * over and up straight as it closes. Not in their own first-person view: there the world stays level.
 	 */
