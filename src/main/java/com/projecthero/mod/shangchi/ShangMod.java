@@ -23,6 +23,7 @@ public final class ShangMod {
 	public static void initialize() {
 		ShangAttachments.initialize();
 		com.projecthero.mod.shangchi.item.TenRingsItem.initialize();
+		com.projecthero.mod.shangchi.temple.RingTempleWorldgen.initialize();
 		HeroToughness.registerTier("shang_chi", p -> ShangChi.hasPower(p) ? HeroToughness.A_TIER_FACTOR : 1.0);
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ShangMoves::allowDamage);
 		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);

@@ -49,6 +49,7 @@ public final class ShangChi {
 		Rings.clearSessionState();
 		ShangMoves.clearSessionState();
 		RingConstructs.clearSessionState();
+		com.projecthero.mod.shangchi.temple.MasterTrial.clearSessionState();
 	}
 
 	static void forget(UUID id) {

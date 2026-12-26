@@ -20,6 +20,7 @@ public final class ShangClient {
 				helper.register(new RingLayer(r));
 			}
 		});
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.shangchi.temple.RingTempleWorldgen.MASTER, TempleMasterRenderer::new);
 		WorldRenderEvents.START.register(RingWorld::start);
 		WorldRenderEvents.AFTER_ENTITIES.register(RingWorld::render);
 		HudRenderCallback.EVENT.register(ShangHud::render);

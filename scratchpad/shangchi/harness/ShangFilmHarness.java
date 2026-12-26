@@ -133,8 +133,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			com.projecthero.mod.shangchi.rings.Rings.reset(p);
 			ShangChi.clearCooldowns(p);
 			p.serverLevel().setDayTime(night == 1 ? 18000L : 6000L);
-			set(p, -14, 0, -34, 14, 24, 8, Blocks.AIR);
-			set(p, -14, -1, -34, 14, -1, 8, Blocks.GRASS_BLOCK);
+			set(p, -14, 0, -64, 14, 24, 8, Blocks.AIR);
+			set(p, -14, -3, -64, 14, -2, 8, Blocks.DIRT); set(p, -14, -1, -64, 14, -1, 8, Blocks.GRASS_BLOCK);
 			p.setHealth(p.getMaxHealth());
 			p.getFoodData().setFoodLevel(20);
 			p.setDeltaMovement(Vec3.ZERO);
@@ -257,6 +257,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 		at(s + 26 + len, () -> {
 			rec = null;
+			every = null;
 			up();
 		});
 		cursor = s + 28 + len;
@@ -329,6 +330,39 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		both("launcher", 110, -28f, none, () -> fixed(12, 5, 4, 0, 4.5, 6), pick(8, 0), hold(w, 40, 60), hold(jump, 42, 56));
 		clip("wheel_open", 30, () -> { field(0f); eyes(); }, when(2, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 0; mc.setScreen(new com.projecthero.mod.client.shangchi.RingWheelScreen()); }),
 				when(16, () -> com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 7), when(28, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = -1; mc.setScreen(null); }));
+		// ---- step 4: the temple
+		Runnable raise = () -> server(p -> {
+			if (MASTER[0] != null) {
+				MASTER[0].discard();
+			}
+			new com.projecthero.mod.shangchi.temple.RingTemplePiece(base.offset(0, -1, -50), net.minecraft.world.level.block.Rotation.CLOCKWISE_180).buildAll(p.serverLevel());
+			MASTER[0] = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, new net.minecraft.world.phys.AABB(base).inflate(90)).get(0);
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 40.5, 180f, 0);
+		});
+		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
+		clip("temple_over", 6, () -> { field(0); raise.run(); fixed(-17, 17, 24, 2, 0, 50); });
+		clip("temple_court", 6, () -> { field(0); raise.run(); fixed(-11, 6, 34, 1, 3, 58); });
+		clip("temple_hall", 60, () -> { field(0); raise.run(); fixed(0, 3.2, 57, 0, 2.6, 66); });
+		clip("temple_master", 40, () -> { field(0); raise.run(); fixed(1.6, 1.7, 44.2, 0, 1.2, 47); });
+		clip("temple_talk_fp", 60, () -> { field(0); raise.run(); server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 44.2, 180f, 2)); eyes(); }, srv(6, p -> MASTER[0].talk(p)), srv(30, p -> MASTER[0].talk(p)));
+		Object[] battle = all(srv(2, p -> { armed(p); MASTER[0].enter(p); }), when(3, () -> every = ShangFilmHarness::fight), srv(170, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(131); }), srv(290, p -> p.setHealth(p.getMaxHealth())),
+				srv(400, p -> { p.setHealth(p.getMaxHealth()); MASTER[0].setHealth(3); }));
+		clip("temple_fight", 460, () -> { field(0); raise.run(); fixed(8, 4.5, 40, -1, 0.8, 45); }, battle);
+		clip("temple_fight_fp", 460, () -> { field(0); raise.run(); eyes(); }, battle);
+		clip("wild_temple", 30, () -> { eyes(); mc.options.hideGui = true; server(p -> {
+			var set = p.serverLevel().registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("ten_rings_temple")));
+			long t0 = System.currentTimeMillis();
+			var found = p.serverLevel().getChunkSource().getGenerator().findNearestMapStructure(p.serverLevel(), net.minecraft.core.HolderSet.direct(set), p.blockPosition(), 60, false);
+			System.out.println("[HARNESS] temple at " + (found == null ? null : found.getFirst()) + " after " + (System.currentTimeMillis() - t0) + " ms");
+			if (found == null) { return; }
+			BlockPos f = found.getFirst();
+			for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) p.serverLevel().getChunk((f.getX() >> 4) + x, (f.getZ() >> 4) + z);
+			var m = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, new net.minecraft.world.phys.AABB(f).inflate(40, 300, 40));
+			System.out.println("[HARNESS] masters " + m.size() + (m.isEmpty() ? "" : " " + m.get(0).position()));
+			p.setGameMode(GameType.SPECTATOR);
+			if (!m.isEmpty()) { base = m.get(0).blockPosition(); }
+			WILD[0] = true;
+		}); }, all(when(-1, () -> wildCam(0)), when(10, () -> wildCam(1)), when(20, () -> wildCam(2))));
 		at(cursor + 4, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
@@ -354,6 +388,39 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			a.moveTo(base.getX() + 0.5 + i * 0.3, base.getY() + 1.4, base.getZ() - 9.5, 0f, 0f);
 			a.setDeltaMovement(0, 0.1, 1.3);
 			p.serverLevel().addFreshEntity(a);
+		}
+	}
+
+	private static final com.projecthero.mod.shangchi.temple.TempleMaster[] MASTER = new com.projecthero.mod.shangchi.temple.TempleMaster[1];
+	private static final boolean[] WILD = new boolean[1];
+
+	private static void wildCam(int k) {
+		double a = Math.PI * 2 * k / 3 + 0.5;
+		Vec3 from = new Vec3(base.getX() + Math.sin(a) * 44, base.getY() + 30, base.getZ() + Math.cos(a) * 44);
+		server(p -> p.teleportTo(from.x, from.y, from.z));
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		camPos = from;
+		camLook = Vec3.atCenterOf(base);
+	}
+
+	private static void armed(ServerPlayer p) {
+		p.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+	}
+
+	/** Goes up to the master and hits him, like somebody would. */
+	private static void fight() {
+		com.projecthero.mod.shangchi.temple.TempleMaster m = mc.level.getEntitiesOfClass(com.projecthero.mod.shangchi.temple.TempleMaster.class, mc.player.getBoundingBox().inflate(40)).stream().findFirst().orElse(null);
+		if (m == null || m.mode() != 1) {
+			mc.options.keyUp.setDown(false);
+			return;
+		}
+		Vec3 d = m.getEyePosition().subtract(mc.player.getEyePosition());
+		mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+		mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y - 0.4, Math.hypot(d.x, d.z))));
+		mc.options.keyUp.setDown(mc.player.distanceTo(m) > 2.7);
+		if (mc.player.distanceTo(m) < 3 && mc.player.getAttackStrengthScale(0) >= 1) {
+			mc.gameMode.attack(mc.player, m);
+			mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 		}
 	}
 
@@ -403,6 +470,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		if (todo != null) {
 			todo.forEach(Runnable::run);
 		}
+		if (every != null) {
+			every.run();
+		}
 		if (rec != null) {
 			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
 			});
@@ -414,7 +484,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
 		LevelSettings settings = new LevelSettings("SHFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules,
 				WorldDataConfiguration.DEFAULT);
-		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
-				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, only.startsWith("wild"), false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(only.startsWith("wild") ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
 	}
 }

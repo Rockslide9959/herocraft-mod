@@ -65,3 +65,19 @@ Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulle
 - A ribbon right in front of the camera fills the screen: `RingWorld.ribbon` thins and fades it.
 - The dragon is not a beam, so it does not report to `BeamClash`.
 - Film dummies need under 150 health, or he can't grab them.
+
+## The Temple of the Ten Rings (`shangchi/temple/`)
+
+`ten_rings_temple`, bamboo jungle only, spacing 16 / separation 6, Tier 2 locator. One procedural piece on the Coral Temple's
+`TempleCanvas`: `RingTempleBuilder` draws gate, walls, the yin-yang circle with ten gold studs, the hall and the pedestal.
+
+- `TempleMaster` is the boss and the trial in one: who fights, who asked, and the way home all live in the entity. `MasterTrial` only keeps
+  a map from player to master (for the packet filter, the death hook and the block rules); `ServerStateReset` clears it through `ShangChi`.
+- Right-click tells the rules, right-click again starts. More people can join. The rings go to whoever asked.
+- Powers off: `PowerSuppression.suppress` every tick, `TrialsGuard.toBase` at the start, and all of this mod's packets dropped
+  (`SquadKnockdownPayloadMixin`), so suits and gadgets are off too.
+- Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
+- 260 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
+- Moves: combo (Shang-Chi's own clips), wind palm, flying kick, counter stance, and from half health the ring shots.
+- Beaten he yields, rests a day (24000 ticks) and can be fought again, so everybody on a server can earn the rings.
+- The rings on the pedestal and on his arms are drawn by `TempleMasterRenderer`; there is no ring entity here either.

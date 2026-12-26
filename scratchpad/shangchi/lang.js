@@ -1,6 +1,7 @@
 // Adds / rewrites Shang-Chi's texts in en_us.json key by key (after the anchor line); never touches another key.
 const fs = require('fs'), F = 'src/main/resources/assets/projecthero/lang/en_us.json';
 const A = 'projecthero.shang_chi.ability.', K = 'projecthero.shang_chi.construct.', M = 'message.projecthero.shang_chi.', G = 'projecthero.guide.shang_chi';
+const TM = 'message.projecthero.temple_master.';
 const T = {
 	'projecthero.hero_name.shang_chi': 'Shang-Chi', 'projecthero.hero_tier.shang_chi': 'Shang-Chi', 'projecthero.squad.identity.shang_chi': 'Shang-Chi',
 	'projecthero.rogue.stolen.hero.shang_chi': 'Ring Throw',
@@ -38,7 +39,28 @@ const T = {
 	[G + '.style_head']: 'Two styles', [G + '.style_text']: 'Iron Fist: straight, heavy strikes, 15% more damage. Wind: circling strikes, 25% more speed, quicker combos, a Ring Dash that is ready sooner.',
 	'item.projecthero.ten_rings': 'The Ten Rings', 'item.projecthero.ten_rings.hint': 'Right-click to put them on and become Shang-Chi.', 'item.projecthero.ten_rings.hint2': 'Replaces your Primary power.',
 	'message.projecthero.shang_chi.already': 'The rings are already on your arms.',
-	[G + '.getting_head']: 'Getting the power', [G + '.getting_text']: 'For now an operator gives it: /projecthero power grant shang_chi [player]',
+	[G + '.getting_head']: 'Getting the power', [G + '.getting_text']: 'Find the Temple of the Ten Rings in a bamboo jungle (a Tier 2 Locator points to it). The Temple Master waits in the courtyard. Right-click him to hear the rules, and again to fight. Beat him and he gives you the Ten Rings. Right-click with them to put them on: you are Shang-Chi, and they replace your Primary power.',
+	[G + '.trial_head']: 'The Temple Master', [G + '.trial_text']: 'In the fight all powers, suits and gadgets are off, so bring a weapon, armour and food. You cannot lose anything: if he beats you, you wake up healed outside the gate with all your things. Walking out of the courtyard ends the fight too. Friends can right-click him to join, and the rings go to whoever asked for the fight.',
+	[G + '.master_head']: 'How he fights', [G + '.master_text']: '260 health, and one hit takes at most 20. He goes for whoever hurts him most. Combos up close; a wind palm he gathers for a second, so step aside; a flying kick; and a counter stance: while he glows, do not hit him, or he throws you. At half health the rings fly to his arms and he shoots them too. Hit him while he gets his breath back. After losing he rests for a day, then takes on the next.',
+	'structure.projecthero.ten_rings_temple': 'Temple of the Ten Rings', 'entity.projecthero.temple_master': 'Temple Master',
+	'projecthero.guide.structures.ten_rings_temple': 'Temple of the Ten Rings (Bamboo jungle)',
+	'projecthero.guide.structures.ten_rings_temple.body': 'A walled courtyard with a sparring circle and a hall with two roofs, where the Ten Rings float above their pedestal. No monsters spawn inside. The Temple Master fights you with your powers off, and you cannot lose any items. Winning gives you the Ten Rings (see Shang-Chi).',
+	[TM + 'name']: 'Temple Master: ',
+	[TM + 'greet']: 'You came for the Ten Rings. Then show me what you are without your powers.',
+	[TM + 'join']: 'You want to stand with them? The same rules are yours.',
+	[TM + 'rule1']: 'All powers, suits and gadgets are off while we fight.',
+	[TM + 'rule2']: 'Lose, and you wake up healed outside the gate. You keep everything you have.',
+	[TM + 'rule3']: 'Leave the courtyard and the fight is over.',
+	[TM + 'rule4']: 'Win, and the rings are yours. They replace your Primary power.',
+	[TM + 'again']: 'Speak to me again when you are ready.',
+	[TM + 'resting']: 'I must rest. Come back in %s minutes.',
+	[TM + 'creative']: 'I only fight those who can lose. (Switch to Survival.)',
+	[TM + 'begin']: 'Begin!', [TM + 'leaving']: 'Go back into the courtyard, or the fight ends!',
+	[TM + 'left']: 'You walked away. Come back when you want to try again.',
+	[TM + 'fell']: 'Not yet. Rest, and come back.',
+	[TM + 'rings']: 'Good. Now let us see how you do against the rings.',
+	[TM + 'give']: 'I yield. The rings have a new master. Carry them well.',
+	[TM + 'beaten']: 'I yield. Well fought.', [TM + 'spar']: 'I yield. The rings were in good hands already.',
 	[G + '.controls']: 'Moves', [G + '.wheel_head']: 'The Ring Wheel (hold V)', [G + '.wheel_text']: 'Point at a construct and let go. V puts it away again.',
 };
 let s = fs.readFileSync(F, 'utf8'); const nl = s.includes('\r\n') ? '\r\n' : '\n'; let lines = s.split(nl), added = 0;

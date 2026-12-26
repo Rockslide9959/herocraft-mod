@@ -7,11 +7,11 @@ here="$PWD"; BASE="${BASE:-$here}"; ROOT="C:/Users/ethan/Documents/Project Hero/
 S=C:/Users/ethan/AppData/Local/Temp/claude/s/411034910411/scratchpad; W="$S/play"; J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"
 mkdir -p "$W/main" "$here/run" "$2"
 if [ ! -f "$W/base.ok" ]; then cp -r "$BASE/build/classes/java/main/." "$BASE/build/classes/java/client/." "$W/main/"; cp -r "$BASE/build/resources/main/." "$BASE/build/resources/client/." "$W/main/"; touch "$W/base.ok"; fi
-FILES=$( { git diff --name-only ${FROM:-HEAD}; git ls-files -o --exclude-standard; } | grep '^src/.*\.java$' | grep -v gametest | sort -u)
+FILES=$( { git diff --diff-filter=d --name-only ${FROM:-HEAD}; git ls-files -o --exclude-standard; } | grep '^src/.*\.java$' | grep -v gametest | sort -u)
 for f in $FILES scratchpad/shangchi/harness/ShangFilmHarness.java scratchpad/shangchi/harness/mixin/ShangFilmCamMixin.java; do [ -f "$f" ] && echo "$f"; done > "$W/files.txt"
 printf -- '-cp\n"%s;%s"\n' "$(cat $S/cp.txt)" "$W/main" > "$W/args.txt"
 "$J/javac" -J-Xmx700m -proc:none -nowarn -encoding UTF-8 -Xmaxerrs 100 -d "$W/main" "@$W/args.txt" "@$W/files.txt" 2>&1 | { grep -v "^Note\|^warning" || true; } | head -60
-{ git diff --name-only ${FROM:-HEAD}; git ls-files -o --exclude-standard; } | grep '^src/\(main\|client\)/resources/' | while read -r f; do [ -f "$f" ] || continue; d="$W/main/${f#src/*/resources/}"; mkdir -p "$(dirname "$d")"; cp "$f" "$d"; done
+{ git diff --diff-filter=d --name-only ${FROM:-HEAD}; git ls-files -o --exclude-standard; } | grep '^src/\(main\|client\)/resources/' | while read -r f; do [ -f "$f" ] || continue; d="$W/main/${f#src/*/resources/}"; mkdir -p "$(dirname "$d")"; cp "$f" "$d"; done
 node - "$W" "$BASE" "$ROOT" "$here" <<'N'
 const fs = require('fs'), [W, BASE, ROOT, here] = process.argv.slice(2), win = s => s.replace(/\//g, '\\');
 const mj = JSON.parse(fs.readFileSync(W + '/main/fabric.mod.json', 'utf8').replace('${version}', '0.18.11')); mj.version = '0.18.11';

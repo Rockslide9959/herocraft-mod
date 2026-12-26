@@ -36,6 +36,29 @@ public final class ShangHud {
 	private ShangHud() {
 	}
 
+	private static long hookAt = -1;
+	private static com.projecthero.mod.shangchi.rings.RingHook.Hook hook;
+
+	/** By the crosshair: a little ring while holding X would swing him from something, with a bright middle where it would pull him instead. */
+	private static void hookHint(GuiGraphics g, LocalPlayer p, RingsState rings, Minecraft mc) {
+		if (!mc.options.getCameraType().isFirstPerson() || rings.onArms() < com.projecthero.mod.shangchi.ShangTable.CHAIN_NEED || rings.shape(RingShape.SWING) != null || rings.shape(RingShape.PULL) != null) {
+			hookAt = -1;
+			return;
+		}
+		long t = p.level().getGameTime() / 3; // (some thirty looks round, so not every frame)
+		if (t != hookAt) {
+			hookAt = t;
+			hook = com.projecthero.mod.shangchi.rings.RingHook.find(p);
+		}
+		if (hook != null) {
+			int x = g.guiWidth() / 2 + 7, y = g.guiHeight() / 2 + 5;
+			ring(g, x, y, 0xC0FF8A2A, 0xC0FFD890);
+			if (hook.pull()) {
+				g.fill(x + 3, y + 3, x + 6, y + 5, 0xF0FFE7B0);
+			}
+		}
+	}
+
 	static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
@@ -46,6 +69,7 @@ public final class ShangHud {
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, 6).keys(6);
 		RingsState rings = Rings.peek(p);
 		boolean shift = forceShift || p.isShiftKeyDown();
+		hookHint(g, p, rings, mc);
 		int free = rings.onArms();
 		RingShape c = rings.construct();
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {

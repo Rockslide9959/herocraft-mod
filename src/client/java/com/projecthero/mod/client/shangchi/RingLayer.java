@@ -66,7 +66,7 @@ final class RingLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abst
 	}
 
 	/** Into the lower half of a limb. */
-	private static void limb(PoseStack pose, ModelPart part, int limb) {
+	static void limb(PoseStack pose, ModelPart part, int limb) {
 		part.translateAndRotate(pose);
 		Quaternionf j = JointedLimbs.joint(limb);
 		if (j != null) {

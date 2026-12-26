@@ -22,7 +22,7 @@ public final class ShangChiGuide {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.translatable("projecthero.guide.shang_chi.tier").withStyle(ChatFormatting.GOLD));
 		para(lines, "projecthero.guide.shang_chi.body");
-		for (String s : new String[] { "getting", "passive", "style" }) {
+		for (String s : new String[] { "getting", "trial", "master", "passive", "style" }) {
 			lines.add(Component.empty());
 			head(lines, "projecthero.guide.shang_chi." + s + "_head");
 			para(lines, "projecthero.guide.shang_chi." + s + "_text");

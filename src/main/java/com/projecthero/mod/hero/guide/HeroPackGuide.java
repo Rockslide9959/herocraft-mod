@@ -1547,6 +1547,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.structures.coral_temple");
 			para(lines, "projecthero.guide.structures.coral_temple.body");
+			// v0.18.11: the Temple of the Ten Rings (its trial is on Shang-Chi's page)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.ten_rings_temple");
+			para(lines, "projecthero.guide.structures.ten_rings_temple.body");
 			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			head(lines, "projecthero.guide.structures.abyssal_rig");
