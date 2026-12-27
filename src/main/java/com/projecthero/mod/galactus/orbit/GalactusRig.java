@@ -18,8 +18,10 @@ import org.joml.Vector3f;
  * render-space direction in its parent's frame.
  */
 public final class GalactusRig {
-	/** Model height (file units, head top to toes, prongs left out -- the same number {@code GalactusModelFit} measures). */
+	/** Reference height (file units): from the rig's floor line, y = 0, to the top of the helmet. {@code DevourerEntity#height()} is this many. */
 	public static final float MODEL_TOP = 126.045f;
+	/** v0.18.11 (user: "make his legs longer"): his soles hang this far below the floor line. Only drawn: nothing in the raid touches his legs. */
+	public static final float SOLE = 16f;
 	static final Vector3f WAIST = new Vector3f(0f, 62.5f, 0f);
 	static final Vector3f HEAD = new Vector3f(0f, 101.5f, 0f);
 	static final Vector3f FACE = new Vector3f(0f, 108.5f, -9.0f);

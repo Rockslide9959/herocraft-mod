@@ -122,7 +122,7 @@ public class IronManHulkbusterV2InnerSuitGameTests implements FabricGameTest {
 	}
 
 	private static void shut(ServerPlayer p) {
-		HulkbusterAssembly.clearSessionState();
+		HulkbusterAssembly.forgetForTests(p);
 		p.removeAttached(ModAttachments.HULKBUSTER_2_BUILD);
 	}
 

@@ -45,7 +45,8 @@ public final class CityPairHarness implements ClientModInitializer {
 	private static int wait, t, start, recN;
 	private static CityPlan plan;
 	private static BlockPos table, board;
-	private static String seen = "";
+	private static String seen = "", hud = "";
+	private static int away;
 
 	@Override
 	public void onInitializeClient() {
@@ -81,6 +82,14 @@ public final class CityPairHarness implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
+			if (away > 0) {
+				if (++away == 60) {
+					log("comes back");
+					net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), mc, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString("127.0.0.1:25641"),
+							new net.minecraft.client.multiplayer.ServerData("pair", "127.0.0.1:25641", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+				}
+				return;
+			}
 			if (WATCH && t > 100) {
 				Runtime.getRuntime().halt(0);
 			}
@@ -95,6 +104,21 @@ public final class CityPairHarness implements ClientModInitializer {
 						r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
 			}
 			return;
+		}
+		away = 0;
+		if (t % 40 == 0) {
+			try {
+				var f = Class.forName("com.projecthero.mod.client.city.CityShiftHud").getDeclaredField("now");
+				f.setAccessible(true);
+				var s = (com.projecthero.mod.city.jobs.JobPayloads.OnShift) f.get(null);
+				String is = s == null ? "no shift" : "job " + s.job() + " rank " + s.rank() + " done " + s.done() + " earned " + s.earned() + " | " + s.text().getString().replaceAll("[0-9]+ s$", "") + " | " + s.where().getString();
+				if (!is.equals(hud)) {
+					hud = is;
+					log("HUD " + is);
+				}
+			} catch (ReflectiveOperationException e) {
+				log("HUD? " + e);
+			}
 		}
 		if (++t == 20) {
 			mc.options.framerateLimit().set(60);
@@ -170,6 +194,20 @@ public final class CityPairHarness implements ClientModInitializer {
 				if (mc.screen != null) {
 					mc.screen.onClose();
 				}
+			}
+			case "press" -> {
+				if (field(mc.screen, "unit") == null) {
+					log("no board open");
+					return;
+				}
+				double k = (double) field(mc.screen, "unit") / mc.getWindow().getGuiScale();
+				log("presses " + o[1] + " " + o[2] + " " + mc.screen.mouseClicked((double) field(mc.screen, "left") + Double.parseDouble(o[1]) * k, (double) field(mc.screen, "top") + Double.parseDouble(o[2]) * k, 0));
+			}
+			case "leave" -> {
+				away = 1;
+				mc.level.disconnect();
+				mc.disconnect();
+				mc.setScreen(new TitleScreen());
 			}
 			case "film" -> film = o[1].equals("on");
 			case "camera" -> mc.options.setCameraType(o[1].equals("back") ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
@@ -275,7 +313,70 @@ public final class CityPairHarness implements ClientModInitializer {
 				Citizens.get(p.serverLevel()).town(plan.id()).people().size()));
 	}
 
+	private static void shifts(String what) {
+		both((p, w) -> {
+			for (ServerPlayer x : Arrays.asList(p, w)) {
+				var s = x == null ? null : com.projecthero.mod.city.jobs.CityJobs.shift(x);
+				log(what + ": " + (x == null ? "gone" : x.getScoreboardName()) + " " + (s == null ? "no shift" : s.job + " done " + s.done() + " left " + s.secondsLeft()));
+			}
+		});
+	}
+
+	/** Two players at the Job Board: each their own job, own signs; one leaves the game and comes back. */
+	private static void jobs() {
+		BlockPos jobs = spot(Model.Mark.JOB_BOARD);
+		at(0, () -> both((p, w) -> {
+			for (ServerPlayer x : List.of(p, w)) {
+				x.setGameMode(GameType.SURVIVAL);
+				x.setInvulnerable(true);
+				x.getInventory().clearContent();
+			}
+			p.serverLevel().setDayTime(2500);
+			face(p, jobs, -0.4, 2.0, 1, 0.8);
+			face(w, jobs, 2.4, 2.0, 1, 0.8);
+		}));
+		at(200, () -> both((p, w) -> {
+			tell(p, "camera back");
+			tell(p, "film on");
+			tell(w, "film on");
+		}));
+		at(260, () -> both((p, w) -> {
+			tell(p, "camera first");
+			tell(p, "use " + xyz(jobs));
+			tell(w, "use " + part(w, jobs, 2));
+		}));
+		at(330, () -> both((p, w) -> {
+			tell(p, "press 60 149");
+			tell(w, "press 60 47");
+		}));
+		at(390, () -> both((p, w) -> {
+			tell(p, "press 400 257");
+			tell(w, "press 400 257");
+		}));
+		at(520, () -> shifts("both started"));
+		at(600, () -> both((p, w) -> tell(w, "leave")));
+		at(700, () -> shifts("one has left"));
+		at(1100, () -> shifts("back again"));
+		at(1200, () -> both((p, w) -> {
+			face(w, jobs, 2.4, 2.0, 1, 0.8);
+			tell(w, "use " + part(w, jobs, 2));
+		}));
+		at(1260, () -> both((p, w) -> tell(w, "press 400 257")));
+		at(1320, () -> {
+			shifts("the second one stopped");
+			both((p, w) -> log("parcels: " + p.getInventory().countItem(com.projecthero.mod.city.jobs.JobItems.PARCEL) + " and " + w.getInventory().countItem(com.projecthero.mod.city.jobs.JobItems.PARCEL)));
+		});
+		at(1400, () -> {
+			log("done");
+			Minecraft.getInstance().stop();
+		});
+	}
+
 	private static void script() {
+		if (System.getProperty("suitpair.mode", "").equals("jobs")) {
+			jobs();
+			return;
+		}
 		at(0, () -> both((p, w) -> {
 			for (ServerPlayer x : List.of(p, w)) {
 				x.setGameMode(GameType.SURVIVAL);

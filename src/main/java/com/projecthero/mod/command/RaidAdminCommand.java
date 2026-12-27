@@ -48,7 +48,8 @@ public final class RaidAdminCommand {
 			"frost_giants", // v0.16.1: the Frost Giant Assault
 			"galactus", // v0.16.1: Galactus: The Devourer
 			"doomsday", // v0.17.2: Doomsday
-			"doom"); // v0.18.7: Doctor Doom's Doomsday Clock
+			"doom", // v0.18.7: Doctor Doom's Doomsday Clock
+			"incursion"); // v0.18.11: The Incursion
 	private static final SuggestionProvider<CommandSourceStack> RAID_KEYS =
 			(ctx, builder) -> SharedSuggestionProvider.suggest(com.projecthero.mod.doctordoom.DoctorDoom.held()
 					? RAIDS.stream().filter(r -> !r.equals("doom")).toList() : RAIDS, builder); // v0.18.7: Doom held back (ReleaseGate)
@@ -82,8 +83,11 @@ public final class RaidAdminCommand {
 	private static int run(CommandContext<CommandSourceStack> c, Action action, String name) throws CommandSyntaxException {
 							String raid = StringArgumentType.getString(c, "raid");
 							if (!RAIDS.contains(raid)) {
-								c.getSource().sendFailure(Component.literal("Unknown raid (supervillain, gravebound, darkseid, zombie_horde, skeleton_horde, spider_horde, syndicate, carnage, sentinel_purge, ultron, frost_giants, galactus, doomsday, doom)"));
+								c.getSource().sendFailure(Component.literal("Unknown raid (supervillain, gravebound, darkseid, zombie_horde, skeleton_horde, spider_horde, syndicate, carnage, sentinel_purge, ultron, frost_giants, galactus, doomsday, doom, incursion)"));
 								return 0;
+							}
+							if (raid.equals("incursion")) {
+								return com.projecthero.mod.incursion.Incursion.command(c, name);
 							}
 							if (raid.equals("doom")) {
 								return com.projecthero.mod.doctordoom.DoctorDoom.command(c, name);

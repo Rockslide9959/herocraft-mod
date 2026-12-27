@@ -118,8 +118,7 @@ public final class JarvisClient {
 
 	private static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (current == null || mc.options.hideGui || mc.player == null
-				|| com.projecthero.mod.ironman.HulkbusterCore.left(mc.player) >= 0) { // v0.18.11: the reactor's countdown has that place
+		if (current == null || mc.options.hideGui || mc.player == null) {
 			return;
 		}
 		long age = System.currentTimeMillis() - shownAt;

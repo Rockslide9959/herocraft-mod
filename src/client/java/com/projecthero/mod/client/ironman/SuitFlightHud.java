@@ -3,6 +3,7 @@ package com.projecthero.mod.client.ironman;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.projecthero.mod.client.gui.BodyFigure;
 import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part;
 
@@ -20,9 +21,9 @@ import net.minecraft.world.phys.Vec3;
  * with no way in. No words, no numbers, no box.
  */
 final class SuitFlightHud {
-	private static final int LIT = 0xFF7FE6FF, DARK = 0x66303A44, EDGE = 0xA0101418, AMBER = 0xFFFFB84A;
-	/** Where the little suit stands. */
-	private static final int X = 7, W = 13, H = 22;
+	private static final int LIT = 0xFF7FE6FF, DARK = 0x90405060, AMBER = 0xFFFFB84A;
+	/** Where the little suit ({@link BodyFigure}) stands. */
+	private static final int X = 6;
 
 	private SuitFlightHud() {
 	}
@@ -55,44 +56,45 @@ final class SuitFlightHud {
 	}
 
 	private static void figure(GuiGraphics g, MicroRepeaterCall.State st, float age, boolean waiting) {
-		int x = X, y = g.guiHeight() / 2 - H / 2;
-		if (st == null) {
-			int c = mix(DARK, waiting ? AMBER : LIT, 0.35f + 0.2f * Mth.sin(age * 0.2f));
-			for (Part p : Part.values()) {
-				int[] r = box(p);
-				g.fill(x + r[0] - 1, y + r[1] - 1, x + r[2] + 1, y + r[3] + 1, EDGE);
-				g.fill(x + r[0], y + r[1], x + r[2], y + r[3], c);
-			}
+		int x = X, y = g.guiHeight() / 2 - BodyFigure.H / 2;
+		float breath = Mth.sin(age * 0.2f);
+		if (st == null) { // a suit that comes in one piece
+			int c = mix(DARK, waiting ? AMBER : LIT, 0.45f + 0.25f * breath);
+			BodyFigure.draw(g, x, y, new BodyFigure.Paint() {
+				@Override
+				public int colour(Part part, int row) {
+					return c;
+				}
+
+				@Override
+				public boolean glows(Part part) {
+					return !waiting && breath > 0f;
+				}
+			}, 0.8f);
 			return;
 		}
 		var t = st.timing();
-		for (Part p : Part.values()) {
-			int[] r = box(p);
+		Part[] parts = Part.values();
+		int[] colour = new int[parts.length];
+		boolean[] lit = new boolean[parts.length];
+		for (Part p : parts) {
 			float on = st.on(p) ? Mth.clamp((age - t.arrive(p)) / 4f, 0f, 1f) : 0f;
 			float flash = st.on(p) ? 1f - Mth.clamp((age - t.arrive(p)) / 9f, 0f, 1f) : 0f;
-			int c = mix(waiting ? mix(DARK, AMBER, 0.25f + 0.15f * Mth.sin(age * 0.2f)) : DARK, LIT, on);
-			c = mix(c, 0xFFFFFFFF, flash * on * 0.8f);
-			g.fill(x + r[0] - 1, y + r[1] - 1, x + r[2] + 1, y + r[3] + 1, EDGE);
-			g.fill(x + r[0], y + r[1], x + r[2], y + r[3], c);
+			int c = mix(waiting ? mix(DARK, AMBER, 0.4f + 0.2f * breath) : DARK, LIT, on);
+			colour[p.ordinal()] = mix(c, 0xFFFFFFFF, flash * on * 0.8f);
+			lit[p.ordinal()] = on >= 1f;
 		}
-	}
+		BodyFigure.draw(g, x, y, new BodyFigure.Paint() {
+			@Override
+			public int colour(Part part, int row) {
+				return colour[part.ordinal()];
+			}
 
-	/** Each part on the little suit, seen from the front (its right is on the left): x0, y0, x1, y1. */
-	private static int[] box(Part p) {
-		return switch (p) {
-			case HELMET -> new int[] { 5, 0, 8, 2 };
-			case FACEPLATE -> new int[] { 5, 2, 8, 4 };
-			case CHEST -> new int[] { 4, 5, 9, 8 };
-			case BACK -> new int[] { 4, 9, 9, 11 };
-			case RIGHT_SHOULDER -> new int[] { 1, 5, 3, 8 };
-			case LEFT_SHOULDER -> new int[] { 10, 5, 12, 8 };
-			case RIGHT_GAUNTLET -> new int[] { 1, 9, 3, 12 };
-			case LEFT_GAUNTLET -> new int[] { 10, 9, 12, 12 };
-			case RIGHT_HIP -> new int[] { 4, 12, 6, 16 };
-			case LEFT_HIP -> new int[] { 7, 12, 9, 16 };
-			case RIGHT_BOOT -> new int[] { 4, 17, 6, 21 };
-			case LEFT_BOOT -> new int[] { 7, 17, 9, 21 };
-		};
+			@Override
+			public boolean glows(Part part) {
+				return lit[part.ordinal()];
+			}
+		}, 0.8f);
 	}
 
 	private static void arrow(GuiGraphics g, Minecraft mc, SuitFlightClient.Flight f, float partial, float age, boolean waiting) {
@@ -125,7 +127,7 @@ final class SuitFlightHud {
 			sx = v.x / -v.z / tan * cy;
 			sy = -v.y / -v.z / tan * cy;
 		}
-		float mx = Math.min(cx - 26, cy * 1.5f), my = cy - 44; // clear of the hotbar and the little suit
+		float mx = Math.min(cx - 30, cy * 1.5f), my = cy - 44; // clear of the hotbar and the little suit
 		int rgb = waiting ? AMBER : LIT;
 		float pulse = waiting ? 0.65f + 0.35f * Mth.sin(age * 0.25f) : 0.85f;
 		int colour = (int) (255 * show * pulse) << 24 | rgb & 0xFFFFFF;

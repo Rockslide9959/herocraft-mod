@@ -166,7 +166,7 @@ public final class HulkbusterSwapView {
 				fell[i] = stood(new Matrix4f(), new Vec3(f[0], f[1], f[2]).subtract(cam), (float) f[3]);
 			}
 		}
-		HulkbusterRepairView.draw(clip, part, t, base, turned, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(), buffers, light, fell, inside);
+		HulkbusterRepairView.draw(clip, part, t, base, turned, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(p), buffers, light, fell, inside);
 	}
 
 	/** The suit's own space for a wearer who stands at {@code at} (from the camera), facing {@code yaw}. */

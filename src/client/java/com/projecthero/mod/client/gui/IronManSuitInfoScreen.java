@@ -140,7 +140,7 @@ public class IronManSuitInfoScreen extends Screen {
 						.append(Component.literal("  " + off).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH)), wrap));
 			}
 		}
-		// v0.18.11: the Hulkbuster V2's six parts, each its own share of the integrity, and Veronica's spares
+		// v0.18.11: the Hulkbuster V2's six parts and Veronica's spares
 		if (com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER)) {
 			partRows(wrap, p);
 			row(wrap, "screen.projecthero.ironman_info.hb_pods", com.projecthero.mod.ironman.HulkbusterParts.podCharges(p) + " / "
@@ -198,21 +198,20 @@ public class IronManSuitInfoScreen extends Screen {
 		}
 	}
 
-	/** v0.18.11: "Head 180 / 180, Chest broken, ..." -- the integrity above is exactly their sum. */
+	/** v0.18.11: "5 / 6  (Left arm)": how many parts work, and which are broken. */
 	private void partRows(int wrap, Player p) {
 		com.projecthero.mod.ironman.HulkbusterHealth.State s = com.projecthero.mod.ironman.HulkbusterHealth.of(p);
 		if (s == null) {
 			return;
 		}
-		StringBuilder each = new StringBuilder();
+		StringBuilder broken = new StringBuilder();
 		for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterHealth.COUNT; k++) {
-			each.append(k == 0 ? "" : ", ").append(Component.translatable("hud.projecthero.ironman.hb_bar." + com.projecthero.mod.ironman.HulkbusterParts.NAMES[k]).getString()).append(' ')
-					.append(Math.round(s.left(k))).append('/').append(Math.round(s.max(k)));
 			if (s.gone(k)) {
-				each.append(" X");
+				broken.append(broken.length() == 0 ? "" : ", ").append(Component.translatable("hud.projecthero.ironman.hb_piece." + com.projecthero.mod.ironman.HulkbusterParts.pieceName(k)).getString());
 			}
 		}
-		row(wrap, "screen.projecthero.ironman_info.hb_parts", each.toString());
+		int all = com.projecthero.mod.ironman.HulkbusterHealth.COUNT;
+		row(wrap, "screen.projecthero.ironman_info.hb_parts", (all - Integer.bitCount(s.broken())) + " / " + all + (broken.length() == 0 ? "" : "  (" + broken + ")"));
 	}
 
 	private void row(int wrap, String key, String value) {

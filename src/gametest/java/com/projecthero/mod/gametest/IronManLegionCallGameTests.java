@@ -185,7 +185,7 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 	}
 
 	/** On open ground: they keep moving, hit what he fights, and leave the villager and the pet beside it alone. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500, batch = "legion_call")
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 6000, batch = "legion_call")
 	public void theyFightRoundTheirTarget(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.LEGION);
 		Pad pad = Pad.of(h, p, 0, 480);
@@ -199,8 +199,8 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 		double[] way = { 0, 0 };
 		Vec3[] was = new Vec3[2];
 		h.onEachTick(() -> {
-			if (h.getTick() % 40 == 1) {
-				LegionCalls.ticket(h.getLevel(), pad.pos());
+			for (int i = 0; i < 9 && h.getTick() % 40 == 1; i++) {
+				LegionCalls.ticket(h.getLevel(), pad.pos().offset(i % 3 * 16 - 16, 0, i / 3 * 16 - 16));
 			}
 			for (int i = 0; i < 2 && suits[1] != null; i++) {
 				way[i] += was[i] == null ? 0 : suits[i].position().distanceTo(was[i]);
@@ -223,9 +223,21 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 			h.succeed();
 		};
 		boolean[] begun = { false };
+		long[] from = { Long.MAX_VALUE };
+		h.onEachTick(() -> { // (where they fly to is chance: they get 700 ticks to cover the distance; one that stands still never does)
+			if (h.getTick() >= from[0] && (Math.min(way[0], way[1]) > 15 || h.getTick() >= from[0] + 395)) {
+				from[0] = Long.MAX_VALUE;
+				fought.run();
+			}
+		});
 		h.onEachTick(() -> {
-			if (begun[0] || p.isRemoved() || !h.getLevel().isPositionEntityTicking(pad.pos().offset(-3, 0, -8)) || !h.getLevel().isPositionEntityTicking(pad.pos().offset(3, 0, 4))) {
-				return; // (a busy machine takes its time to load it)
+			if (begun[0] || p.isRemoved()) {
+				return;
+			}
+			for (int i = 0; i < 9; i++) { // (CI runs the ticks faster than land loads, and a suit stands still where it doesn't run)
+				if (!h.getLevel().isPositionEntityTicking(pad.pos().offset(i % 3 * 16 - 16, 0, i / 3 * 16 - 16))) {
+					return;
+				}
 			}
 			begun[0] = true;
 			for (int i = 0; i < 2; i++) {
@@ -245,7 +257,7 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 			foe[0] = m;
 			foe[1] = v;
 			h.runAfterDelay(5, () -> h.assertTrue(order(p, 0f, 2f) && suits[0].command() != null && suits[1].command() != null, "sent in"));
-			h.runAfterDelay(305, fought);
+			from[0] = h.getTick() + 305;
 		});
 	}
 }

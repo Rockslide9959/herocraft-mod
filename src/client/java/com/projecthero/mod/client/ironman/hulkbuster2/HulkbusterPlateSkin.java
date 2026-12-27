@@ -164,7 +164,7 @@ public final class HulkbusterPlateSkin {
 	private static int[] tiers(com.projecthero.mod.ironman.HulkbusterHealth.State s, int off) {
 		int[] t = new int[HulkbusterPlates.COUNT];
 		for (int i = 0; i < t.length; i++) {
-			t[i] = i == off ? OFF : s.gone(i) ? IronManDamageTiers.MAX_TIER : IronManDamageTiers.tier(s.health(i));
+			t[i] = i == off ? OFF : s.gone(i) ? IronManDamageTiers.MAX_TIER : IronManDamageTiers.tier(s.fraction());
 		}
 		return t;
 	}
@@ -175,7 +175,7 @@ public final class HulkbusterPlateSkin {
 			HulkbusterSwap swap = HulkbusterPlates.swap(p);
 			int[] t = tiers(HulkbusterPlates.of(p), swap.active() && swap.part() != HulkbusterPlates.TORSO ? swap.part() : -1);
 			if (HulkbusterSwapView.mending(p) == HulkbusterPlates.TORSO) {
-				t[HulkbusterPlates.TORSO] = OPEN + (HulkbusterSwapView.lit(p) ? IronManDamageTiers.tier(HulkbusterPlates.SPARE) : IronManDamageTiers.MAX_TIER);
+				t[HulkbusterPlates.TORSO] = OPEN + (HulkbusterSwapView.lit(p) ? mended(p) : IronManDamageTiers.MAX_TIER);
 			}
 			return t;
 		}
@@ -195,10 +195,17 @@ public final class HulkbusterPlateSkin {
 		return id != null ? id : flicker ? null : clean;
 	}
 
-	/** What a spare looks like: as worn as the integrity it brings. */
-	static ResourceLocation fresh() {
+	/** How worn {@code p}'s suit looks once the new part is on: a spare already looks like that, so nothing jumps when it locks. */
+	private static int mended(Player p) {
+		var s = HulkbusterPlates.of(p);
+		HulkbusterSwap swap = HulkbusterPlates.swap(p);
+		boolean coming = swap.active() && s.gone(swap.part()); // (once it is fitted the 10% are in already)
+		return IronManDamageTiers.tier(coming ? com.projecthero.mod.ironman.HulkbusterHealth.afterPod(s.integrity(), s.max()) / s.max() : s.fraction());
+	}
+
+	static ResourceLocation fresh(Player p) {
 		int[] t = new int[HulkbusterPlates.COUNT];
-		java.util.Arrays.fill(t, IronManDamageTiers.tier(HulkbusterPlates.SPARE));
+		java.util.Arrays.fill(t, mended(p));
 		ResourceLocation id = get(0, t);
 		return id == null ? ProjectHeroMod.id("textures/armor/" + SET + ".png") : id;
 	}

@@ -138,6 +138,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.bluebeetle.item.BlueBeetleItems.addToCreativeTab(output);
 				// v0.17.3 Black Panther: the Heart-Shaped Herb and its soup
 				com.projecthero.mod.blackpanther.item.BlackPantherItems.addToCreativeTab(output);
+				com.projecthero.mod.incursion.IncursionItems.addToCreativeTab(output); // v0.18.11
 				com.projecthero.mod.doomarmour.item.DoomArmourItems.addToCreativeTab(output); // v0.18.11
 				output.accept(com.projecthero.mod.shangchi.item.TenRingsItem.TEN_RINGS); // v0.18.11
 				com.projecthero.mod.shangchi.item.ShangOutfitItem.addToCreativeTab(output);

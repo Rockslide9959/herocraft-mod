@@ -293,10 +293,12 @@ public class BigCityGameTests implements FabricGameTest {
 		CityPlan p = plan(5, 600);
 		int tables = 0;
 		int boards = 0;
+		int jobs = 0;
 		for (Lot l : p.lots()) {
 			Model m = Models.of(l);
-			for (Model.Mark mark : new Model.Mark[] {Model.Mark.CITY_TABLE, Model.Mark.CRIME_BOARD}) {
-				var block = (com.projecthero.mod.city.CityFurnitureBlock) (mark == Model.Mark.CITY_TABLE ? com.projecthero.mod.city.CityBlocks.CITY_TABLE : com.projecthero.mod.city.CityBlocks.CRIME_BOARD);
+			for (Model.Mark mark : new Model.Mark[] {Model.Mark.CITY_TABLE, Model.Mark.CRIME_BOARD, Model.Mark.JOB_BOARD}) {
+				var block = (com.projecthero.mod.city.CityFurnitureBlock) (mark == Model.Mark.CITY_TABLE ? com.projecthero.mod.city.CityBlocks.CITY_TABLE
+						: mark == Model.Mark.JOB_BOARD ? com.projecthero.mod.city.CityBlocks.JOB_BOARD : com.projecthero.mod.city.CityBlocks.CRIME_BOARD);
 				for (Model.Spot s : m.spots(mark)) {
 					BlockState first = m.at(s.x(), s.y(), s.z(), 0);
 					helper.assertTrue(first != null && first.is(block), l.type() + " has " + first + " at its " + mark);
@@ -307,10 +309,33 @@ public class BigCityGameTests implements FabricGameTest {
 					}
 					tables += mark == Model.Mark.CITY_TABLE ? 1 : 0;
 					boards += mark == Model.Mark.CRIME_BOARD ? 1 : 0;
+					jobs += mark == Model.Mark.JOB_BOARD ? 1 : 0;
 				}
 			}
 		}
-		helper.assertTrue(tables == 1 && boards == 1, "tables " + tables + " boards " + boards);
+		helper.assertTrue(tables == 1 && boards == 1 && jobs == 1, "tables " + tables + " boards " + boards + " job boards " + jobs);
+		helper.succeed();
+	}
+
+	/** Part 5: every City Hall finds room for the Job Board, and every City has all the new trades, with one mayor. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1200)
+	public void everyCityHasJobs(GameTestHelper helper) {
+		for (long seed = 1; seed <= 24; seed++) {
+			for (Lot l : plan(seed, 600).lots()) {
+				if (l.type().equals("city_hall")) {
+					helper.assertTrue(Models.of(l).spots(Model.Mark.JOB_BOARD).size() == 1, "no Job Board in the City Hall of seed " + seed);
+				}
+			}
+		}
+		CityPlaces places = CityPlaces.now(plan(5, 600));
+		java.util.Map<net.minecraft.world.entity.npc.VillagerProfession, Integer> n = new java.util.LinkedHashMap<>();
+		places.jobs.stream().limit(400).forEach(j -> n.merge(j.profession(), 1, Integer::sum));
+		com.projecthero.mod.ProjectHeroMod.LOGGER.info("City jobs, first 400: {}", n);
+		for (var p : com.projecthero.mod.city.jobs.CityProfessions.all()) {
+			helper.assertTrue(n.getOrDefault(p, 0) >= 1, "nobody is a " + p + ": " + n);
+		}
+		helper.assertTrue(n.get(com.projecthero.mod.city.jobs.CityProfessions.MAYOR) == 1, "mayors: " + n);
+		helper.assertTrue(n.getOrDefault(net.minecraft.world.entity.npc.VillagerProfession.CLERIC, 0) >= 2, "no doctors: " + n);
 		helper.succeed();
 	}
 
@@ -320,7 +345,7 @@ public class BigCityGameTests implements FabricGameTest {
 		var level = helper.getLevel();
 		var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
 		for (var block : new com.projecthero.mod.city.CityFurnitureBlock[] {(com.projecthero.mod.city.CityFurnitureBlock) com.projecthero.mod.city.CityBlocks.CITY_TABLE,
-				(com.projecthero.mod.city.CityFurnitureBlock) com.projecthero.mod.city.CityBlocks.CRIME_BOARD}) {
+				(com.projecthero.mod.city.CityFurnitureBlock) com.projecthero.mod.city.CityBlocks.CRIME_BOARD, (com.projecthero.mod.city.CityFurnitureBlock) com.projecthero.mod.city.CityBlocks.JOB_BOARD}) {
 			for (var facing : net.minecraft.core.Direction.Plane.HORIZONTAL) {
 				var at = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4)).relative(facing.getClockWise(), block.columns() / 2);
 				BlockState s = block.defaultBlockState().setValue(com.projecthero.mod.city.CityFurnitureBlock.FACING, facing);

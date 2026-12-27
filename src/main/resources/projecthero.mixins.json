@@ -129,6 +129,7 @@
 		"MobSymbioteMixin",
 		"MoonKnightStevenFortuneMixin",
 		"MoonKnightVillagerPricesMixin",
+		"CityVillagerTradesMixin",
 		"MoonKnightVisibilityMixin",
 		"TrophyHeadVisibilityMixin",
 		"MutationSerumEffectMixin",

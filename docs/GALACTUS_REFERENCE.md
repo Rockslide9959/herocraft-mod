@@ -135,10 +135,15 @@ Rebuilt after the user's comic picture: magenta pink, sky blue and heavy black i
 - `node scratchpad/galactus_kirby_preview.js <out.png> front,side,face:smash` draws him without the game, in the raid's poses.
 - `node scratchpad/gen_galactus_crest.js` writes the trophy block (his empty helmet), `--worldship-game` the Worldship's colours.
 - Bones, pivots, arm lengths and the measured height (126.045 px) are the same as before, so `GalactusRig` and the hit boxes did
-  not change. Only his eyes moved: 2.9 px from the middle (was 3.4), also in `DevourerRenderer.drawGlows`. The legs stand at
-  +-10.5 px and are never posed in the raid.
+  not change. Only his eyes moved: 2.9 px from the middle (was 3.4), also in `DevourerRenderer.drawGlows`.
+
 - `GalactusModelFit` measures boxes unrotated and leaves out `crest*` / `prong*` and what hangs under them: the crown, the horns
   and the cracks live there. Anything new above the helmet must too, or he shrinks.
+- **Proportions** (measured on the user's picture, neck to belt = 1): belt to boot tops 1.5, belt to soles 2.3, skirt hem 1.04, head 0.98.
+  He grew downward: the soles are at y = -16 (`GalactusRig.SOLE`, `SOLE` in `galactus_kirby.js`), the rig's floor line stays y = 0, so
+  everything from the hips up is where the raid expects it. `DevourerRenderer.modelScale` therefore uses the rig's scale, not the
+  measured height. The legs start at x = 12 and lean out 5.5 degrees (never posed in the raid), the skirt halves hang on `skirt_r` / `skirt_l`; the hands are 1.2 times bigger about the fist point, the head 1.07 about the neck.
+- `DevourerRenderer.createVerticesOfQuad` tips every normal a little upward: the game's light made the pink a dull crimson.
 - Extra bones set by `GalactusRenderers.MobModel.extras`: `yoke_r` / `yoke_l` (shoulder plates, they tip up when an arm is
   raised), `cracks` (FLAG_CRACKED) and `core_glow` (FLAG_CORE_OPEN). The two flags existed since v0.17.2 but were never drawn.
 - GeckoLib negates x: the face a file calls `west` is drawn on json +X, and top/bottom read from the other corner. `geckoFaces` in

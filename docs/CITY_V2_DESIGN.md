@@ -46,7 +46,7 @@ A villain and an army attack a district; sirens, villagers run to shelters. Goal
 2. The 600x600 city
 3. Villagers' lives, repopulating
 4. Mayor and police buildings
-5. Jobs, trades, player jobs
+5. Jobs, trades, player jobs (built 2026-12-27: see CITY_REFERENCE, "Jobs for players" and "The City's own trades"; maps to villain bases wait for part 6)
 6. New crimes and hidden bases
 7. Supervillain attacks
 

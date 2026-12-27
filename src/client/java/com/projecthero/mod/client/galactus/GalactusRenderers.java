@@ -245,9 +245,13 @@ public final class GalactusRenderers {
 				boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
 			super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
 			if (!isReRender) {
-				float s = GalactusModelFit.fit(model, targetHeight(animatable));
+				float s = modelScale(animatable, model);
 				poseStack.scale(s, s, s);
 			}
+		}
+
+		protected float modelScale(T animatable, BakedGeoModel model) {
+			return GalactusModelFit.fit(model, targetHeight(animatable));
 		}
 
 		@Override
@@ -270,6 +274,15 @@ public final class GalactusRenderers {
 		@Override
 		protected float targetHeight(GalactusEntity animatable) {
 			return (float) GalactusConfig.galactus().renderHeight;
+		}
+
+		@Override
+		public void preRender(PoseStack poseStack, GalactusEntity animatable, BakedGeoModel model, MultiBufferSource bufferSource,
+				VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+			super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+			if (!isReRender) {
+				poseStack.translate(0, com.projecthero.mod.galactus.orbit.GalactusRig.SOLE / 16f, 0); // the model's soles hang below y = 0
+			}
 		}
 
 		@Override

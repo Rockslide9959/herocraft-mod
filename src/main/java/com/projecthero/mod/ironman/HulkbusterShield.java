@@ -23,13 +23,14 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 (user: "make it so that the player inside the hulkbuster doesnt take damage and make the hulkbuster armour take all the damage"):
- * whoever is in a whole, working Hulkbuster (I or V2) is sealed in. Every kind of damage is the suit's, on the parts it lands on
- * ({@link HulkbusterAim}, {@link HulkbusterHealth}); only the void and /kill still reach the pilot.
+ * whoever is in a whole, working Hulkbuster (I or V2) is sealed in. Every kind of damage is the suit's integrity ({@link HulkbusterHealth}: a
+ * part breaks for every 15%); only the void and /kill still reach the pilot.
  * <ul>
  *   <li>ordinary hits come through {@link IronManDamage}: both suits take them whole. Their armour is what is being worn down, so
  *   neither armour points nor Resistance make a hit smaller (only a brace or a shield does), with the usual half second between hits. (With the
@@ -201,20 +202,20 @@ public final class HulkbusterShield {
 			}
 			worst.merge(by.getId(), amount, Math::max);
 		}
-		HulkbusterHealth.State was = HulkbusterHealth.of(p, suit);
-		amount = Math.min(amount, was.sum());
+		float before = IronManEnergy.integrity(p, suit);
+		amount = Math.min(amount, before);
 		float[] where = HulkbusterAim.weights(p.position(), p.yBodyRot, HulkbusterAim.height(p), source, p.getRandom());
-		HulkbusterHealth.State now = HulkbusterHealth.strike(was, where, amount);
 		pilot(p).taken += amount;
-		HulkbusterHealth.commit(p, now);
+		IronManEnergy.setIntegrity(p, suit, before - amount < 0.05f ? 0f : before - amount);
 		IronManIntegrity.markCombat(p);
 		struckFx(p, where, amount);
 		if (IronManEnergy.integrity(p, suit) <= 0f) {
 			end(p, suit);
 			return;
 		}
+		int broke = HulkbusterHealth.struck(p.getItemBySlot(EquipmentSlot.CHEST), before, IronManEnergy.integrity(p, suit), where, p.getRandom());
 		for (int i = 0; i < HulkbusterHealth.COUNT; i++) {
-			if (now.gone(i) && !was.gone(i)) {
+			if ((broke & 1 << i) != 0) {
 				if (HulkbusterPlates.SUIT.equals(suit)) {
 					HulkbusterPlates.destroyed(p, i);
 				} else {
@@ -253,15 +254,14 @@ public final class HulkbusterShield {
 		keepSafe(p);
 	}
 
-	/** The reactor's countdown ran out (or something killed the pilot outright): the whole suit is spent at once. */
+	/** Something killed the pilot outright: the whole suit is spent at once instead. */
 	public static void giveOut(ServerPlayer p) {
 		String suit = sealedIn(p);
 		if (suit == null) {
 			return;
 		}
-		HulkbusterHealth.State s = HulkbusterHealth.of(p, suit);
-		pilot(p).taken += s.sum();
-		HulkbusterHealth.commit(p, HulkbusterHealth.strike(s, HulkbusterAim.everywhere(), s.max()));
+		pilot(p).taken += IronManEnergy.integrity(p, suit);
+		IronManEnergy.setIntegrity(p, suit, 0f);
 		end(p, suit);
 	}
 

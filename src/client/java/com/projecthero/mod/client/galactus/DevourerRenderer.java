@@ -43,6 +43,23 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 		return animatable.height();
 	}
 
+	/** The rig's scale, not the measured height: his legs reach below the rig's floor line ({@link GalactusRig#SOLE}). */
+	@Override
+	protected float modelScale(DevourerEntity e, BakedGeoModel model) {
+		return GalactusRig.scale(targetHeight(e)) * 16f;
+	}
+
+	/**
+	 * The game draws an upright face at about 70 % of its colour (50 % seen from the side), which turned the comic's hot pink
+	 * into a dull crimson. Tipping the normal a little upward keeps the shape and brings the colour back.
+	 */
+	@Override
+	public void createVerticesOfQuad(software.bernie.geckolib.cache.object.GeoQuad quad, Matrix4f poseState, org.joml.Vector3f normal,
+			VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+		normal.y += 0.35f;
+		super.createVerticesOfQuad(quad, poseState, normal.normalize(), buffer, packedLight, packedOverlay, colour);
+	}
+
 	@Override
 	public boolean shouldRender(DevourerEntity entity, Frustum frustum, double x, double y, double z) {
 		return true;
@@ -110,7 +127,7 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 			// the eyes sit either side of the face point
 			Vec3 right = new Vec3(-Mth.cos(p.headY + e.getYRot() * Mth.DEG_TO_RAD), 0, -Mth.sin(p.headY + e.getYRot() * Mth.DEG_TO_RAD));
 			for (int s = -1; s <= 1; s += 2) {
-				Vec3 at = p.face.add(right.scale(s * 2.9 * p.k)).add(0, 1.6 * p.k, 0).subtract(base);
+				Vec3 at = p.face.add(right.scale(s * 3.1 * p.k)).add(0, 2.2 * p.k, 0).subtract(base);
 				float size = (2.2f + 1.2f * eyes) * p.k * (0.85f + 0.15f * Mth.sin((e.tickCount + pt) * 0.6f + s));
 				// v0.18.11: light, not grey paint: faint while he only looks at you, blazing when the beams charge
 				quad(ps, vc, cam, at, size * 2.4f, 255, 110, 190, (int) (eyes * eyes * 120));

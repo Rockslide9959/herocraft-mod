@@ -1,0 +1,508 @@
+package com.projecthero.mod.city.jobs;
+
+// TEMP-HARNESS (v0.18.11 City v2 part 5), run by BigCityHarness: job "work:<all|police+courier...>:<tasks each>:<film|test>", "board", "outfits", "trade"
+
+import java.io.File;
+import java.util.*;
+
+import com.projecthero.mod.city.big.*;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.phys.Vec3;
+
+public final class WorkHarness {
+	private static volatile Vec3 want, see, jump;
+	private static volatile boolean hold, finished, on;
+	private static volatile int click, hit, foe = -1;
+	private static CityJob job;
+	private static int goal, before, frame, ticks, idle;
+	private static boolean film, hooked;
+	private static File dir;
+	private static Task last;
+	private static String said = "";
+
+	private static Object field(Object o, String n) {
+		for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+			try {
+				var f = c.getDeclaredField(n);
+				f.setAccessible(true);
+				return f.get(o);
+			} catch (NoSuchFieldException e) {
+				// further up
+			} catch (IllegalAccessException e) {
+				throw new RuntimeException(e);
+			}
+		}
+		return null;
+	}
+
+	private static void log(String s) {
+		BigCityHarness.log(s);
+	}
+
+	private static CityPlan plan() {
+		return BigCityHarness.plan;
+	}
+
+	static void hook() {
+		if (!hooked) {
+			hooked = true;
+			ClientTickEvents.END_CLIENT_TICK.register(WorkHarness::tick);
+		}
+	}
+
+	public static void work(String which, int n, boolean filming) {
+		hook();
+		BigCityHarness.distance(10);
+		BigCityHarness.time(4000);
+		int[] q = plan().crossing(4);
+		BigCityHarness.until(200, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 20, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		BigCityHarness.step(60, () -> {
+			Minecraft.getInstance().options.hideGui = false;
+			Minecraft.getInstance().options.bobView().set(true);
+			Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			BigCityHarness.server(p -> {
+				p.setGameMode(GameType.SURVIVAL);
+				p.getAbilities().mayfly = true;
+				p.getAbilities().invulnerable = true;
+				p.setInvulnerable(true);
+				p.onUpdateAbilities();
+				CityLedger.reputation(p.serverLevel(), plan().id(), p.getUUID(), 400);
+			});
+		});
+		for (CityJob j : CityJob.values()) {
+			if (which.equals("all") || Arrays.asList(which.split("\\+")).contains(j.id())) {
+				one(j, n, filming);
+			}
+		}
+	}
+
+	private static void one(CityJob j, int n, boolean filming) {
+		BigCityHarness.step(20, () -> BigCityHarness.server(p -> {
+			p.getInventory().clearContent();
+			ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+			sword.enchant(p.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+			p.getInventory().setItem(8, sword);
+			if (j == CityJob.BOUNTY_HUNTER) {
+				log("bounty without a power: " + CityJobs.refusal(p, j, plan().id()));
+				p.setAttached(CityJobs.CAREER, Map.of());
+				com.projecthero.mod.hero.PowerGrants.grantExperimental(p, com.projecthero.mod.hero.Powers.mutations().get(0));
+			}
+			if (j == CityJob.BUILDER) {
+				Vec3 a = p.position().add(14, 1, 0);
+				p.serverLevel().explode(null, a.x, a.y, a.z, 4, Level.ExplosionInteraction.TNT);
+			}
+		}));
+		BigCityHarness.until(2, 6000, () -> {
+			job = j;
+			goal = n;
+			film = filming;
+			dir = new File(BigCityHarness.OUT, "work_" + j.id() + "/screenshots");
+			frame = 0;
+			ticks = 0;
+			last = null;
+			finished = false;
+			want = BigCityHarness.eye;
+			see = BigCityHarness.look;
+			BigCityHarness.server(p -> {
+				before = CityJobs.tasks(p, j);
+				log("== " + j.id() + " begin " + CityJobs.begin(p, j, plan().id()) + " " + p.getInventory().getItem(0));
+				on = true;
+			});
+		}, () -> finished);
+		BigCityHarness.step(50, () -> {
+			hold = false;
+			Minecraft.getInstance().options.keyUse.setDown(false);
+			BigCityHarness.server(p -> {
+				CityJobs.end(p, "stopped");
+				Map<String, Integer> items = new TreeMap<>();
+				p.getInventory().items.forEach(i -> {
+					if (!i.isEmpty()) {
+						items.merge(i.getHoverName().getString(), i.getCount(), Integer::sum);
+					}
+				});
+				log("== " + j.id() + " tasks " + (CityJobs.tasks(p, j) - before) + " in s " + ticks / 20 + " frames " + frame + " has " + items + " reputation " + CityLedger.get(p.serverLevel()).book(plan().id()).reputation(p.getUUID()));
+			});
+		});
+		BigCityHarness.step(2, () -> film = false);
+	}
+
+	private static void think(ServerPlayer p) {
+		if (!on) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		var mine = Minecraft.getInstance().player;
+		if (mine != null && mine.position().distanceTo(p.position()) > 0.7) {
+			p.absMoveTo(mine.getX(), mine.getY(), mine.getZ()); // the camera glides through fences, the server would hold it back
+		}
+		Shift s = CityJobs.shift(p);
+		if (s == null || CityJobs.tasks(p, job) - before >= goal || ++ticks > 5500) {
+			log(s == null ? "no shift" : ticks > 5500 ? "too long at " + (s.task == null ? null : s.task.text().getString()) : "all tasks done");
+			on = false;
+			hold = false;
+			foe = -1;
+			finished = true;
+			return;
+		}
+		Task t = s.task;
+		if (t == null) {
+			hold = false;
+			foe = -1;
+			return;
+		}
+		String now = t.text().getString();
+		if (!now.equals(said) && !now.contains("Tip")) {
+			said = now;
+			log("t" + ticks + " " + now + " @ " + CityStreets.address(level, t.place).getString() + " " + t.place.toShortString() + " far " + (int) Task.flat(p, t.place));
+		}
+		BlockPos to = t.place;
+		double gap = 0.5;
+		double up = 1.3;
+		LivingEntity enemy = null;
+		if (t instanceof Tasks.Fire f) {
+			List<BlockPos> burning = (List<BlockPos>) field(f, "burning");
+			to = burning.stream().min(Comparator.comparingDouble(b -> b.distSqr(p.blockPosition()))).orElse(to);
+			gap = 4.2;
+			up = 0.4;
+		} else if (t instanceof Tasks.Rebuild || t instanceof Tasks.Pothole) {
+			List<JobPayloads.Mark> m = new ArrayList<>();
+			t.marks(level, m);
+			to = m.get(0).pos();
+			gap = 2.6;
+			up = t instanceof Tasks.Pothole ? 0 : 0.5;
+		} else if (t instanceof Tasks.Delivery) {
+			gap = 2.5;
+		} else if (t instanceof Tasks.Patients) {
+			gap = 2.2;
+			up = 0.4;
+		} else if (t instanceof Tasks.Case c && !((List<BlockPos>) field(c, "clues")).isEmpty()) {
+			to = ((List<BlockPos>) field(c, "clues")).get(0);
+			gap = 2.2;
+			up = 0.2;
+		}
+		if (t instanceof Tasks.Case || t instanceof Tasks.Bounty) {
+			enemy = level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24), m -> m.isAlive() && m.getTags().contains("projecthero_city_job_mob")).stream().min(Comparator.comparingDouble(m -> m.distanceToSqr(p))).orElse(null);
+		} else if (t instanceof Tasks.Call) {
+			UUID id = (UUID) field(t, "crime");
+			for (var c : com.projecthero.mod.crime.Crimes.active(level.getServer())) {
+				if (c.id().equals(id)) {
+					enemy = c.crooks(level).stream().filter(LivingEntity::isAlive).min(Comparator.comparingDouble(m -> m.distanceToSqr(p))).orElse(null);
+				}
+			}
+		}
+		if (enemy != null) {
+			to = enemy.blockPosition();
+			gap = 2.2;
+			up = enemy.getBbHeight() * 0.7;
+		}
+		Vec3 aim = enemy != null ? enemy.position().add(0, up, 0) : Vec3.atBottomCenterOf(to).add(0, up, 0);
+		double far = Math.hypot(p.getX() - aim.x, p.getZ() - aim.z);
+		boolean clear = level.clip(new ClipContext(p.getEyePosition(), aim.add(0, 0.6, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+		idle = t == last ? idle + 1 : 0;
+		if (far > 24 || !clear && idle % 80 == 40) {
+			BlockPos from = null;
+			for (int i = 0; i < 40; i++) {
+				BlockPos b = CityStreets.pavement(level, to, 5, 15);
+				if (b != null && (from == null || level.clip(new ClipContext(Vec3.atBottomCenterOf(b).add(0, 1.62, 0), aim.add(0, 0.6, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS)) {
+					from = b;
+				}
+			}
+			if (from != null && (jump == null)) {
+				jump = Vec3.atBottomCenterOf(from).add(0, 1.62, 0);
+				see = aim;
+				want = jump;
+				last = t;
+				hold = false;
+				foe = -1;
+				return;
+			}
+		}
+		last = t;
+		Vec3 dir = new Vec3(p.getX() - aim.x, 0, p.getZ() - aim.z);
+		dir = dir.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : dir.normalize();
+		Vec3 spot = far <= gap && gap > 1 ? p.position() : new Vec3(aim.x + dir.x * gap, 0, aim.z + dir.z * gap);
+		BlockPos ground = com.projecthero.mod.crime.CrimeVillages.groundAt(level, (int) Math.floor(spot.x), (int) Math.floor(spot.z), p.blockPosition().getY(), 3);
+		want = new Vec3(spot.x, (ground == null ? (double) p.getBlockY() : ground.getY()) + 1.62, spot.z);
+		see = aim;
+		boolean close = far < gap + 0.9;
+		hold = close && (t instanceof Tasks.Fire || t instanceof Tasks.Patients);
+		if (close && ticks % 6 == 0 && (t instanceof Tasks.Rebuild || t instanceof Tasks.Pothole) || close && ticks % 14 == 0 && (t instanceof Tasks.Delivery || t instanceof Tasks.Case && enemy == null)) {
+			click++;
+		}
+		foe = enemy == null ? -1 : enemy.getId();
+		if (enemy != null && close && ticks % 13 == 0) {
+			hit++;
+		}
+	}
+
+	private static int clicked, struck;
+
+	private static void tick(Minecraft mc) {
+		if (mc.player == null || mc.getSingleplayerServer() == null) {
+			return;
+		}
+		if (on) {
+			BigCityHarness.server(WorkHarness::think);
+			if (jump != null) {
+				BigCityHarness.eye = jump;
+				BigCityHarness.look = see;
+				Vec3 j = jump;
+				BigCityHarness.server(p -> p.teleportTo(p.serverLevel(), j.x, j.y - 1.62, j.z, 0, 0));
+				jump = null;
+			} else if (want != null) {
+				Vec3 d = want.subtract(BigCityHarness.eye);
+				double h = d.horizontalDistance();
+				double k = h > 0.27 ? 0.27 / h : 1;
+				BigCityHarness.eye = BigCityHarness.eye.add(d.x * k, d.y * 0.3, d.z * k);
+				BigCityHarness.look = BigCityHarness.look.lerp(see, 0.22);
+			}
+			int slot = 0;
+			for (int i = 7; i >= 0; i--) {
+				slot = mc.player.getInventory().getItem(i).getItem() instanceof JobToolItem ? i : slot;
+			}
+			mc.player.getInventory().selected = foe >= 0 ? 8 : slot;
+			if (mc.screen != null && ticks % 40 == 0) {
+				log("a screen is in the way: " + mc.screen.getClass().getSimpleName());
+				mc.player.closeContainer();
+			}
+			mc.options.keyUse.setDown(hold);
+			if (click != clicked) {
+				clicked = click;
+				mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+			if (hit != struck) {
+				struck = hit;
+				Entity e = mc.level.getEntity(foe);
+				if (e != null) {
+					mc.gameMode.attack(mc.player, e);
+					mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+				}
+			}
+		}
+		if (film && dir != null) {
+			BigCityHarness.grab(dir, String.format("f%05d", ++frame));
+		} else if (on && ticks % 60 == 0 && dir != null) {
+			BigCityHarness.grab(dir, String.format("t%05d", ticks));
+		}
+	}
+
+	private static List<BlockPos> burnt = List.of();
+
+	/** Out of the world in the middle of a fire and back in: nothing may be left burning, and the shift goes on. */
+	public static void resume() {
+		BigCityHarness.step(20, () -> BigCityHarness.server(p -> {
+			CityJobs.setTasks(p, CityJob.FIREFIGHTER, 3);
+			log("resume begin " + CityJobs.begin(p, CityJob.FIREFIGHTER, plan().id()));
+			CityJobs.shift(p).done = 2;
+		}));
+		BigCityHarness.until(20, 1500, () -> BigCityHarness.server(p -> {
+			finished = false;
+			job = CityJob.FIREFIGHTER;
+			goal = 99;
+			before = 0;
+			ticks = 0;
+			on = true;
+		}), () -> {
+			BigCityHarness.server(p -> {
+				Shift s = CityJobs.shift(p);
+				if (s != null && s.task instanceof Tasks.Fire f && !((List<BlockPos>) field(f, "burning")).isEmpty()) {
+					burnt = List.copyOf((List<BlockPos>) field(f, "burning"));
+				}
+			});
+			return !burnt.isEmpty();
+		});
+		BigCityHarness.step(10, () -> {
+			on = false;
+			hold = false;
+			log("burning " + burnt.size() + " at " + burnt.get(0));
+		});
+		BigCityHarness.step(2, () -> {
+			BigCityHarness.reopen = 1;
+			Minecraft mc = Minecraft.getInstance();
+			mc.level.disconnect();
+			mc.disconnect();
+			mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+		});
+		BigCityHarness.step(100, () -> BigCityHarness.go(BigCityHarness.eye, BigCityHarness.look));
+		BigCityHarness.step(20, () -> BigCityHarness.server(p -> {
+			Shift s = CityJobs.shift(p);
+			log("after the restart: still burning " + burnt.stream().filter(b -> p.serverLevel().getBlockState(b).is(net.minecraft.world.level.block.Blocks.FIRE)).count() + ", shift " + (s == null ? null : s.job + " done " + s.done + " left " + s.secondsLeft())
+					+ ", tasks " + CityJobs.tasks(p, CityJob.FIREFIGHTER));
+			CityJobs.end(p, "stopped");
+		}));
+	}
+
+	/** Does every kind of task find something to do here (also in an older City)? */
+	public static void starts(BlockPos mid) {
+		hook();
+		BigCityHarness.step(100, () -> BigCityHarness.server(p -> {
+			p.setGameMode(GameType.CREATIVE);
+			long city = CityStreets.cityOf(p.serverLevel(), p.blockPosition());
+			log("city " + city + " at " + p.blockPosition());
+			for (CityJob j : CityJob.values()) {
+				for (int turn = 0; turn < 2; turn++) {
+					Shift s = new Shift(p.getUUID(), j, city, p.level().dimension(), 9999);
+					s.turn = turn;
+					Task t = Tasks.next(s, p.serverLevel(), p);
+					log("starts " + j + " " + turn + ": " + (t == null ? "nothing" : t.getClass().getSimpleName() + " at " + t.place + " " + CityStreets.address(p.serverLevel(), t.place).getString() + " " + t.text().getString()));
+					if (t != null) {
+						t.clear(p.serverLevel());
+					}
+				}
+			}
+		}));
+	}
+
+	// ---------------------------------------------------------------- the board, the outfits, a trade
+
+	private static final File SHOTS = new File(BigCityHarness.OUT, "shots");
+
+	public static void board() {
+		BlockPos b = BigCityHarness.spot(Model.Mark.JOB_BOARD);
+		log("job board at " + b);
+		BigCityHarness.distance(8);
+		BigCityHarness.time(3000);
+		BigCityHarness.until(200, 2400, () -> BigCityHarness.go(Vec3.atCenterOf(b).add(0, 1, 3), Vec3.atCenterOf(b)), BigCityHarness::drawn);
+		BigCityHarness.until(40, 900, () -> BigCityHarness.before(Model.Mark.JOB_BOARD, 3.0, 0.8, 0, 1), BigCityHarness::drawn);
+		BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "block_job_board"));
+		BigCityHarness.step(20, () -> BigCityHarness.before(Model.Mark.JOB_BOARD, 9.0, 1.6, 4, 1));
+		BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "block_job_board_far"));
+		BigCityHarness.step(20, () -> BigCityHarness.before(Model.Mark.JOB_BOARD, 3.0, 0.8, 0, 1));
+		BigCityHarness.step(20, () -> BigCityHarness.server(p -> {
+			p.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			CityJobs.setTasks(p, CityJob.POLICE, 38);
+			CityJobs.setTasks(p, CityJob.COURIER, 71);
+			CityJobs.setTasks(p, CityJob.BUILDER, 7);
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = true;
+			p.onUpdateAbilities();
+		}));
+		BigCityHarness.step(30, () -> BigCityHarness.use(Model.Mark.JOB_BOARD));
+		BigCityHarness.until(5, 200, () -> {
+		}, () -> Minecraft.getInstance().screen != null);
+		BigCityHarness.step(5, () -> log("screen " + Minecraft.getInstance().screen));
+		BigCityHarness.sizes("jobs");
+		BigCityHarness.window(1280, 720, 2);
+		for (int i = 0; i < 7; i++) {
+			int k = i;
+			BigCityHarness.step(6, () -> BigCityHarness.press(60, 32 + 34 * k + 15));
+			BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "jobs_card_" + k));
+		}
+		BigCityHarness.step(6, () -> BigCityHarness.press(60, 47)); // police
+		BigCityHarness.step(25, () -> BigCityHarness.press(446, 97 + 27.5 + 12)); // cuffs
+		BigCityHarness.step(10, () -> BigCityHarness.press(446, 97 + 27.5 * 4 + 12)); // the captain's: not yet
+		BigCityHarness.step(10, () -> BigCityHarness.server(p -> log("bought " + p.getInventory().getItem(0) + " " + p.getInventory().getItem(1) + " " + p.getInventory().getItem(2))));
+		BigCityHarness.step(40, () -> BigCityHarness.press(400, 257)); // start
+		BigCityHarness.step(5, () -> BigCityHarness.server(p -> log("shift " + (CityJobs.shift(p) == null ? null : CityJobs.shift(p).job) + " screen " + Minecraft.getInstance().screen)));
+		BigCityHarness.step(20, () -> Minecraft.getInstance().options.hideGui = false);
+		BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "jobs_hud"));
+		BigCityHarness.step(30, () -> BigCityHarness.use(Model.Mark.JOB_BOARD));
+		BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "jobs_on_shift"));
+		BigCityHarness.step(25, () -> BigCityHarness.press(400, 257)); // stop
+		BigCityHarness.step(5, () -> BigCityHarness.server(p -> log("after End shift: " + CityJobs.shift(p))));
+		BigCityHarness.step(5, () -> Minecraft.getInstance().screen.onClose());
+	}
+
+	public static void outfits() {
+		int[] q = plan().crossing(4);
+		BigCityHarness.distance(8);
+		BigCityHarness.time(5000);
+		BigCityHarness.step(5, () -> Minecraft.getInstance().options.hideGui = true);
+		BigCityHarness.until(100, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 7, 1.8), BigCityHarness.at(q[0], q[1], 1)), BigCityHarness::drawn);
+		BigCityHarness.step(60, () -> BigCityHarness.server(p -> {
+			ServerLevel level = p.serverLevel();
+			Map<String, Integer> planned = new TreeMap<>();
+			CityPlaces.now(plan()).jobs.stream().limit(400).forEach(j -> planned.merge(j.profession().name(), 1, Integer::sum));
+			log("first 400 workplaces " + planned);
+			Map<String, Integer> people = new TreeMap<>();
+			Citizens.get(level).town(plan().id()).people().forEach(c -> people.merge(c.profession().name(), 1, Integer::sum));
+			log("people " + people);
+			var all = CityProfessions.all();
+			for (int i = 0; i < all.size(); i++) {
+				Villager v = EntityType.VILLAGER.create(level);
+				Vec3 a = BigCityHarness.at(q[0] - 6 + i % 7 * 2, q[1] - 2 + (i / 7) * -2.2, i / 7 * 0.9);
+				v.moveTo(a.x, a.y, a.z, 0, 0);
+				v.setYHeadRot(0);
+				v.setYBodyRot(0);
+				v.setNoAi(true);
+				v.setNoGravity(true);
+				v.setInvulnerable(true);
+				v.setVillagerData(v.getVillagerData().setProfession(all.get(i)));
+				v.setVillagerXp(1);
+				v.setCustomName(Component.translatable("entity.minecraft.villager." + BuiltInRegistries.VILLAGER_PROFESSION.getKey(all.get(i)).getPath()));
+				v.setCustomNameVisible(true);
+				v.addTag("outfit");
+				level.addFreshEntity(v);
+			}
+		}));
+		BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "outfits"));
+		// back views
+		BigCityHarness.step(30, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] - 11, 2.6), BigCityHarness.at(q[0], q[1] - 3, 1)));
+		BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "outfits_back"));
+		for (String kind : new String[] {"engineer", "jeweller"}) {
+			for (int rep : new int[] {0, 1000}) {
+				BigCityHarness.step(30, () -> BigCityHarness.server(p -> {
+					p.setGameMode(GameType.SURVIVAL);
+					p.getAbilities().mayfly = true;
+					p.onUpdateAbilities();
+					int now = CityLedger.get(p.serverLevel()).book(plan().id()).reputation(p.getUUID());
+					CityLedger.reputation(p.serverLevel(), plan().id(), p.getUUID(), rep - now);
+					for (Entity e : p.serverLevel().getAllEntities()) {
+						if (e instanceof Villager v && v.getTags().contains("outfit") && v.getVillagerData().getProfession().name().equals(kind)) {
+							if (rep == 0) {
+								for (int l = 2; l <= 3; l++) {
+									v.setVillagerData(v.getVillagerData().setLevel(l));
+									try {
+										var m = net.minecraft.world.entity.npc.Villager.class.getDeclaredMethod("updateTrades");
+										m.setAccessible(true);
+										v.getOffers();
+										m.invoke(v);
+									} catch (ReflectiveOperationException x) {
+										log("trades " + x);
+									}
+								}
+							}
+							foe = v.getId();
+							Vec3 a = v.position().add(0, 1.6, 2);
+							BigCityHarness.eye = a;
+							BigCityHarness.look = v.getEyePosition();
+						}
+					}
+				}));
+				BigCityHarness.until(30, 600, () -> {
+				}, () -> Minecraft.getInstance().level.getEntity(foe) != null);
+				BigCityHarness.step(30, () -> {
+					Minecraft mc = Minecraft.getInstance();
+					mc.options.hideGui = false;
+					if (mc.level.getEntity(foe) == null) {
+						log("no " + kind + " to be seen");
+						return;
+					}
+					log("trade " + mc.gameMode.interact(mc.player, mc.level.getEntity(foe), net.minecraft.world.InteractionHand.MAIN_HAND));
+				});
+				BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "trade_" + kind + "_" + rep));
+				BigCityHarness.step(10, () -> {
+					if (Minecraft.getInstance().player.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu m) {
+						m.getOffers().forEach(o -> log(kind + " at " + rep + ": " + o.getCostA() + " (" + o.getBaseCostA().getCount() + ") -> " + o.getResult() + " " + o.getUses() + "/" + o.getMaxUses()));
+					}
+					Minecraft.getInstance().player.closeContainer();
+				});
+			}
+		}
+		BigCityHarness.step(5, () -> BigCityHarness.server(p -> p.serverLevel().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(40), v -> v.getTags().contains("outfit")).forEach(v -> {
+			log(v.getVillagerData().getProfession() + " keeps " + v.getOffers().size());
+			v.discard();
+		})));
+	}
+}

@@ -1,6 +1,8 @@
 #!/bin/bash
 # pair.sh <finished jar> <NEW out dir>   from the worktree root (compiled once, so build/classes is there): two production clients (official game
 # jar, intermediary names; ) with the finished jar, Fabric API and GeckoLib. Needs P = a scratch folder. No Gradle.
+# Test games always start through quiet_game.sh: one at a time, low priority, 6 threads (QUIET_THREADS=0 for speed measurements).
+[ -n "$GAME_SLOT_HELD" ] || exec bash "C:/Users/ethan/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_75161d48-6694-404b-8196-b8911ecb7997/quiet_game.sh" city-generator bash "$0" "$@"
 J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; W="$(pwd -W)"; O="$2"
 G=C:/Users/ethan/.gradle/caches; I=C:/Users/ethan/curseforge/minecraft/Install; MODS="C:/Users/ethan/curseforge/minecraft/Instances/herocraft test/mods"
 mkdir -p "$O" $P/h/m $P/pilot/mods $P/watcher/mods; rm -rf $P/h/m/* $P/pilot/saves $P/pilot/mods/* $P/watcher/mods/*

@@ -50,6 +50,8 @@ public final class CityPlaces {
 	public final List<Home> homes = new ArrayList<>();
 	/** Workplaces in the order they are filled: police, builders, hospital and so on first, then a bit of everything. */
 	public final List<Job> jobs = new ArrayList<>();
+	/** The same by the workplace's own block. */
+	final Map<BlockPos, Job> bySite = new HashMap<>();
 	public final Map<Outing, List<Spot>> outings = new EnumMap<>(Outing.class);
 	/** The middle of the market and of downtown: where people like to go in their free time. */
 	public final List<BlockPos> busy = new ArrayList<>();
@@ -142,6 +144,7 @@ public final class CityPlaces {
 		}
 		busy.sort(java.util.Comparator.comparingDouble(b -> Math.hypot(b.getX() - plan.cx, b.getZ() - plan.cz))); // the middle of the City first
 		fillOrder(plan, found);
+		cityTrades(plan);
 		indoors.clear();
 	}
 
@@ -330,6 +333,50 @@ public final class CityPlaces {
 	/** 0 in the middle of the City to 3 at its edge: that much rather do people live and work in the middle, where the streets should be full. */
 	static double quiet(CityPlan plan, BlockPos p) {
 		return 3.0 * Math.max(Math.abs(p.getX() - plan.cx), Math.abs(p.getZ() - plan.cz)) / plan.half;
+	}
+
+	/** Part 5: the mayor, bankers, chefs... instead of the vanilla trade, by the building. The order stays, but for the mayor, who comes first. */
+	private void cityTrades(CityPlan plan) {
+		Map<String, Integer> nth = new HashMap<>();
+		Job mayor = null;
+		for (int i = 0; i < jobs.size(); i++) {
+			Job j = jobs.get(i);
+			String t = plan.lots.get(j.lot).type();
+			int n = nth.merge(j.lot + " " + j.profession, 1, Integer::sum) - 1;
+			boolean first = mayor == null && t.equals("city_hall") && j.profession != CityBlocks.CITY_COP && j.profession != CityBlocks.REPAIR_WORKER;
+			Job now = new Job(j.lot, j.site, j.stand, first ? com.projecthero.mod.city.jobs.CityProfessions.MAYOR : com.projecthero.mod.city.jobs.CityProfessions.at(t, j.profession, n));
+			jobs.set(i, now);
+			bySite.put(now.site, now);
+			mayor = first ? now : mayor;
+		}
+		atLeast(plan, com.projecthero.mod.city.jobs.CityProfessions.JEWELLER, 3, "shop", "supermarket", "midrise", "skyscraper");
+		atLeast(plan, com.projecthero.mod.city.jobs.CityProfessions.PARAMEDIC, 4, "midrise", "skyscraper", "oldhouse", "shop");
+		atLeast(plan, com.projecthero.mod.city.jobs.CityProfessions.COURIER, 4, "shop", "midrise", "skyscraper");
+		atLeast(plan, com.projecthero.mod.city.jobs.CityProfessions.TAILOR, 3, "shop", "oldhouse", "midrise");
+		atLeast(plan, com.projecthero.mod.city.jobs.CityProfessions.BANKER, 3, "skyscraper", "midrise");
+		atLeast(plan, com.projecthero.mod.city.jobs.CityProfessions.REPORTER, 3, "skyscraper", "midrise");
+		if (mayor != null) {
+			jobs.remove(mayor);
+			jobs.add(0, mayor);
+		}
+	}
+
+	/** Some trades have few buildings of their own: then shops and offices with one librarian, mapmaker, fisherman or farmer too many have them. */
+	private void atLeast(CityPlan plan, VillagerProfession wanted, int most, String... where) {
+		List<Job> early = jobs.subList(0, Math.min(jobs.size(), 260)); // (those filled in a City of the usual size)
+		int have = (int) early.stream().filter(j -> j.profession == wanted).count();
+		for (String type : where) {
+			for (int i = 0; i < early.size() && have < most; i++) {
+				Job j = early.get(i);
+				boolean common = j.profession == VillagerProfession.CARTOGRAPHER || j.profession == VillagerProfession.LIBRARIAN || j.profession == VillagerProfession.FISHERMAN || j.profession == VillagerProfession.FARMER;
+				if (common && plan.lots.get(j.lot).type().equals(type)) {
+					Job now = new Job(j.lot, j.site, j.stand, wanted);
+					early.set(i, now);
+					bySite.put(now.site, now);
+					have++;
+				}
+			}
+		}
 	}
 
 	private void fillOrder(CityPlan plan, List<Job> found) {

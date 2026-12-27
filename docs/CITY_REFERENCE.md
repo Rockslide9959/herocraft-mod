@@ -690,6 +690,30 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
   whatever the GUI scale; `text` shrinks and then shortens a line that is too wide.
 - Hidden base clues say "Nothing yet." until part 6.
 
+### Jobs for players (City v2 part 5, `city/jobs`)
+
+The Job Board (`job_board`, 3 x 2, `CityFurnitureBlock.Jobs`) hangs on the ground floor of City Hall and can be crafted. `Civic.jobBoard` places it as the last step, on free cells and without the building's random numbers, so in a City that stands already the builders simply put it up (missing block = damage) and nothing else moves.
+
+- `CityJob`: the seven jobs, ranks at 0 / 5 / 15 / 35 / 70 finished tasks, pay x1 / 1.25 / 1.5 / 1.75 / 2. Detective needs 150 reputation in that City, bounty hunter any power.
+- `CityJobs`: shifts, pay, the board, saving. `CAREER` is a persistent player attachment (tasks by job, kept through death, one career for all Cities). A shift on the way out is saved in `city_shift` and goes on at the next login; its task is not saved, a new one is given.
+- `Shift` holds one `Task` (`Tasks`: Patrol, Call, Fire, Rebuild, Pothole, Delivery, Patients, Case, Bounty). A task picks its place from the plan (`CityStreets.pavement` / `door`), sets its scene up when the player is within 40 blocks, and takes everything out again in `clear` (done, lost, shift over, logout, server stopping).
+- `CityStreets` answers for the 600-block City from its plan and for v0.16.2's City from what is loaded. Nothing in here asks for the overworld.
+- Fires burn only on spots `ArsonCrime.safeFireSpot` allows and are lit and doused with the damage tracker switched off. Potholes are real damage on the City's list: if nobody comes, the builders lay them.
+- The trowel puts blocks back through `CityHandRepair`, which uses the builders' own list, order and checks (`CityRepair.validate` / `place`); the repair code itself is unchanged.
+- Patients are real citizens: `CityJobs.held` stops their brain and their day (`Citizens.busy` / `thinks`) and all damage until they are let go.
+- Crooks of a case or bounty carry the tag `projecthero_city_job_mob` and vanish with the task (or when loaded without one). If the Crime Board has a poster, the target is somebody from it, and `CityOffice.bringIn` pays that bounty too. Beaten or cuffed both count.
+- `JobItems`: the work tools and the gear of ranks 2 to 5 (first one free on promotion, more at the board for emeralds). Every three tasks of a shift add one crate of goods and 5 reputation at its end.
+- Screens: `JobBoardScreen` (on `CityOfficeScreen`), `CityShiftHud` (the box on the left and the signs in the street, both only for the player at work).
+- Config, section `jobs`: `enabled`, `shiftMinutes` (10), `payMultiplier` (1), `reputationTrades`.
+
+### The City's own trades (City v2 part 5, `CityProfessions`)
+
+Fourteen professions: mayor, detective, banker, chef, mechanic, engineer, scientist, jeweller, tailor, courier, paramedic, dock_worker, reporter, shopkeeper. Nobody takes one up by themselves (`acquirableJobSite` never matches); `CityPlaces.cityTrades` gives them out by the building a vanilla workplace stands in, after the filling order is decided, so nobody's workplace changes. The first two clerics of a hospital stay doctors, the first two librarians of the newspaper keep selling the Bulletin, firefighters, cops and builders stay. In an older save a citizen changes over when seen, unless somebody has traded with them.
+
+The trade tables are filled in at `SERVER_STARTING`, when every item is registered. `CityVillagerTradesMixin` calls `opened` / `closed`: 0 / 5 / 10 / 15 / 25% off by reputation rank for every villager in a City, and "specials" by rank, added to the offers only while the trade is open, with today's sales kept on the villager.
+
+Textures, models, loot and recipes come from `scratchpad/v01811/bigcity/job_assets.js`. Tests: `CityJobsGameTests`, `BigCityGameTests.everyCityHasJobs`.
+
 ### Drawings and other places (v0.18.11)
 
 - `Drawings`: a chunk of a big City is drawn on its own low-priority thread as soon as it loads, and kept in a small form

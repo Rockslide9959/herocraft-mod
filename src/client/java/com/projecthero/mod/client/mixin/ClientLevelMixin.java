@@ -39,6 +39,15 @@ public class ClientLevelMixin {
 		cir.setReturnValue(cir.getReturnValue().lerp(tint, Math.min(1.0f, s)));
 	}
 
+	/** v0.18.11: a cutscene that darkens the day darkens the ground too. */
+	@Inject(method = "getSkyDarken", at = @At("RETURN"), cancellable = true)
+	private void projecthero$sceneDark(float partialTick, CallbackInfoReturnable<Float> cir) {
+		float d = com.projecthero.mod.client.cinematic.CinematicClient.dim(partialTick);
+		if (d > 0) {
+			cir.setReturnValue(Math.max(0.2f, cir.getReturnValueF() * (1 - d)));
+		}
+	}
+
 	/** v0.18.5: a cutscene's clouds take the sky's light (gold, red, storm grey). */
 	@Inject(method = "getCloudColor", at = @At("RETURN"), cancellable = true)
 	private void projecthero$sceneClouds(float partialTick, CallbackInfoReturnable<Vec3> cir) {

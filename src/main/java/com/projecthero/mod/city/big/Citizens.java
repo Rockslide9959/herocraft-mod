@@ -635,8 +635,23 @@ public final class Citizens extends SavedData {
 		}
 	}
 
+	/** Part 5, in a City from before it: whoever works where the City now has a trade of its own takes that up, unless somebody has traded with them. */
+	private static void cityTrade(CityPlan p, Citizen c, Villager v) {
+		CityPlaces places = c.site == null ? null : CityPlaces.of(p);
+		CityPlaces.Job j = places == null ? null : places.bySite.get(c.site);
+		if (j == null || j.profession() == c.profession || !com.projecthero.mod.city.jobs.CityProfessions.is(j.profession()) || c.profession == VillagerProfession.NONE || v.isBaby() || v.isTrading()
+				|| v.getVillagerXp() > 1 || v.getVillagerData().getLevel() > 1 || c.officer) {
+			return;
+		}
+		c.profession = j.profession();
+		v.setVillagerData(v.getVillagerData().setProfession(c.profession));
+		v.setVillagerXp(1);
+		label(v, c);
+	}
+
 	/** Keeps the villager's own memory of its bed and workplace in step with the record. */
 	private static void remember(ServerLevel level, CityPlan p, Citizen c, Villager v) {
+		cityTrade(p, c, v);
 		var brain = v.getBrain();
 		VillagerProfession job = v.getVillagerData().getProfession();
 		if (c.profession != VillagerProfession.NONE && job == VillagerProfession.NONE && !v.isBaby()) {
@@ -832,7 +847,7 @@ public final class Citizens extends SavedData {
 	// ---------------------------------------------------------------- walking
 
 	private static boolean busy(ServerLevel level, Villager v, Live l) {
-		if (v.isNoAi() || v.isTrading() || v.isPassenger() || v.isLeashed() || !v.isAlive() || v.getTags().contains(CrimeAI.VICTIM_TAG)) {
+		if (com.projecthero.mod.city.jobs.CityJobs.held(v) || v.isNoAi() || v.isTrading() || v.isPassenger() || v.isLeashed() || !v.isAlive() || v.getTags().contains(CrimeAI.VICTIM_TAG)) {
 			return true;
 		}
 		var brain = v.getBrain();
@@ -1055,6 +1070,9 @@ public final class Citizens extends SavedData {
 	 * their legs move on every tick all the same. Anybody hurt or frightened thinks at once.
 	 */
 	public static boolean thinks(Villager v) {
+		if (com.projecthero.mod.city.jobs.CityJobs.held(v)) {
+			return false; // a paramedic's patient
+		}
 		Live l = LIVE.get(v.getUUID());
 		return l == null || l.who.pace == 1 || (v.tickCount + v.getId()) % l.who.pace == 0 || v.hurtTime > 0 || v.isTrading() || v.getBrain().isActive(Activity.PANIC);
 	}
