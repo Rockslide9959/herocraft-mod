@@ -200,7 +200,7 @@ public final class Defence {
 	}
 
 	static void tick(MinecraftServer server, IncursionState st, MachineState m) {
-		if (!m.running()) {
+		if (!m.running() || server.getPlayerList().getPlayers().isEmpty()) { // nobody online: it waits for them
 			return;
 		}
 		if (ending > 0) {
