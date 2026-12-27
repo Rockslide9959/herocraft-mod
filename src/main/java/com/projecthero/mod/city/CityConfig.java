@@ -29,6 +29,18 @@ public final class CityConfig {
 	public Bank bank = new Bank();
 	public Bulletin bulletin = new Bulletin();
 	public BigCity bigCity = new BigCity();
+	public Jobs jobs = new Jobs();
+
+	/** v0.18.11 City v2 part 5: jobs for players, from the Job Board. */
+	public static final class Jobs {
+		public boolean enabled = true;
+		/** How long a shift is, in real minutes. */
+		public int shiftMinutes = 10;
+		/** Times the emeralds for every task. */
+		public double payMultiplier = 1.0;
+		/** Lower prices and rarer goods for those a City thinks well of. */
+		public boolean reputationTrades = true;
+	}
 
 	/** v0.18.11 City v2: the 600 x 600 City. Changes only touch land nobody has explored yet. */
 	public static final class BigCity {

@@ -93,7 +93,7 @@ public class IncursionGameTests implements FabricGameTest {
 		float before = e.getHealth();
 		e.hurt(h.getLevel().damageSources().playerAttack(p), 1.0e6f);
 		h.assertTrue(e.isAlive() && before - e.getHealth() <= e.most() + 0.01f && e.getHealth() < before, "a blow takes at most " + e.most() + ", took " + (before - e.getHealth()));
-		h.assertTrue(!e.shouldBeSaved(), "she is never written to disk");
+		h.assertTrue(!e.getType().canSerialize(), "she is never written to disk");
 		e.discard();
 		p.discard();
 		h.succeed();

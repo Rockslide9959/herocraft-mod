@@ -1,6 +1,6 @@
 // v0.18.11: Galactus rebuilt after the user's comic picture (magenta pink + sky blue + heavy black ink, no letter G).
 // Used by gen_galactus_models.js (buildGalactus / its shader); same bones, pivots, arm lengths, hands and measured height
-// (126.045 px, the prong*/crest* bones left out) as before, so GalactusRig, the hit-boxes and the old clips still fit.
+// (126.045 px above the rig's floor line, the prong*/crest* bones left out) as before, so GalactusRig, the hit-boxes and the old clips still fit.
 //   head: tall helmet, wider at the top, stepped front with a crescent, a brow bar, cheek guards, a pink mask round the eyes and
 //   a bare lower face; two flat horns shaped "< >". Body: ribbed collar, U-shaped blue yoke (shoulder plates on their own
 //   bones yoke_r / yoke_l, lifted by DevourerRenderer when an arm goes up), lens - disc - lens on the chest, ribbed torso, belt
@@ -13,12 +13,19 @@ const L = require('./lib_concept_models.js');
 const { mix, mul, fbm, hash3, clamp, vadd, vsub, vsc, vnorm, vlen } = L;
 
 const C = {
-	pink: [255, 44, 146], pinkD: [222, 34, 124], pinkL: [255, 112, 186],
+	pink: [255, 60, 146], pinkD: [244, 46, 130], pinkL: [255, 128, 188],
 	blue: [44, 178, 252], blueD: [26, 124, 200], blueL: [126, 216, 255],
 	ink: [16, 11, 24], face: [255, 222, 204], faceD: [214, 160, 146],
 };
 const EYE = { x: 2.9, y: 110.1 };
 const SIDES = [[-1, 'r'], [1, 'l']];
+// Measured on the user's picture (neck to belt = 34 units): the soles hang 78.7 below the belt's middle, so they lie at y = -16.
+// GalactusRig's floor line stays y = 0: he grew downward, and everything from the hips up is where the raid expects it.
+const SOLE = -16;
+// the yoke's outline, front and back: one sweep from the squared shoulder plates into the lobes (|x|, y)
+const YOKE_F = [[0, 90.2], [6, 90.0], [10.2, 88.9], [13.2, 90.4], [14.4, 93.2], [14.6, 100.5], [22.5, 100.5], [22.3, 93.0], [21.2, 87.2], [19.2, 82.0], [16.2, 79.0], [12.4, 78.0], [8.4, 78.8], [5, 80.2], [0, 80.4]];
+const YOKE_B = [[0, 93.6], [9, 94.2], [12.6, 96.6], [13.4, 100.5], [22.5, 100.5], [22.1, 92.6], [20.6, 87.0], [17.6, 82.8], [11, 81.6], [0, 82.6]];
+const within = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 
 // ================================================================ geometry
 function build(M, A, hand) {
@@ -36,12 +43,19 @@ function build(M, A, hand) {
 		box(bone, cx - hx, cx + hx, y0 + 0.07, y1 - 0.07, z0 + ch, z1 - ch, mat, q);
 		box(bone, cx - hx + ch * 0.45, cx + hx - ch * 0.45, y0 + 0.14, y1 - 0.14, z0 + ch * 0.45, z1 - ch * 0.45, mat, q);
 	};
+	// a rounded muscle: crossed boxes whose corners lie on one ellipsoid (a little squared off)
+	const blob = (bone, cx, cy, cz, rx, ry, rz, mat, k = {}) => {
+		const q = Object.assign({ ol: 'none' }, k);
+		for (const [a, b, c] of [[1, 0.56, 0.56], [0.56, 1, 0.54], [0.54, 0.56, 1], [0.86, 0.84, 0.5], [0.85, 0.52, 0.85], [0.52, 0.84, 0.86]])
+			box(bone, cx - rx * a, cx + rx * a, cy - ry * b, cy + ry * b, cz - rz * c, cz + rz * c, mat, q);
+	};
 	// a disc facing front (dir -1) or back (+1): three crossed boxes
 	const disc = (bone, cx, cy, rx, ry, z0, z1, mat, k = {}) => {
 		const q = Object.assign({ ol: 'none', disc: [cx, cy, rx, ry] }, k);
-		box(bone, cx - rx, cx + rx, cy - ry * 0.45, cy + ry * 0.45, z0, z1, mat, q);
+		box(bone, cx - rx, cx + rx, cy - ry * (rx > 3.8 ? 0.32 : 0.45), cy + ry * (rx > 3.8 ? 0.32 : 0.45), z0, z1, mat, q);
 		box(bone, cx - rx * 0.76, cx + rx * 0.76, cy - ry * 0.76, cy + ry * 0.76, z0 + 0.07, z1 - 0.07, mat, q);
-		box(bone, cx - rx * 0.45, cx + rx * 0.45, cy - ry, cy + ry, z0 + 0.14, z1 - 0.14, mat, q);
+		if (rx > 3.8) for (const [u, v, d] of [[0.9, 0.62, 0.21], [0.62, 0.9, 0.28]]) box(bone, cx - rx * u, cx + rx * u, cy - ry * v, cy + ry * v, z0 + d, z1 - d, mat, q);
+		box(bone, cx - rx * (rx > 3.8 ? 0.32 : 0.45), cx + rx * (rx > 3.8 ? 0.32 : 0.45), cy - ry, cy + ry, z0 + 0.14, z1 - 0.14, mat, q);
 	};
 
 	// ---------------------------------------------------------------- head
@@ -112,31 +126,35 @@ function build(M, A, hand) {
 	box('chest', -12.6, 12.6, 80, 94.6, -10.6, -9, R, { p: 'torso', ol: 'none' });
 	round('chest', 0, 14.2, 70.9, 78.4, -9.0, 9.0, 2.2, R, { p: 'torso', ol: 'none' });
 	round('chest', 0, 14.6, 75.2, 77.5, -10.0, 9.7, 2.2, B, { p: 'band' });
-	// the yoke: straps down from the shoulder plates into two big lobes, a lens each side of the middle disc
+	// the yoke: one blue piece in rows, cut to its outline; the part over the arm hangs on the shoulder plate's bone (yoke_n),
+	// which DevourerRenderer lifts and tips out of a raised arm's way
 	for (const [s, n] of SIDES) {
-		const f = { p: 'yoke', ol: 'none' };
-		S(s, 'chest', 6.6, 15.6, 79.6, 89.4, -12.7, -9, B, f);
-		S(s, 'chest', 5.4, 16.8, 81.6, 88.4, -12.63, -9, B, f);
-		S(s, 'chest', 8.8, 16.8, 88.0, 91.6, -12.56, -9, B, f);
-		S(s, 'chest', 10.8, 16.8, 91.2, 95.0, -12.49, -9, B, f);
-		S(s, 'chest', 12.2, 16.8, 94.6, 99.0, -12.42, 11.8, B, f);
-		disc('chest', s * 6.4, 84.0, 3.0, 5.7, -13.5, -10, B, { p: 'lens' });
-		// back of the yoke
-		S(s, 'chest', 3.0, 15.8, 84.0, 95.0, 9, 11.9, B, f);
-		S(s, 'chest', 8.0, 16.8, 82.0, 95.2, 8.8, 11.83, B, f);
-		// the squared shoulder plate, on its own bone so it can lift out of a raised arm's way
 		M.bone(`yoke_${n}`, `shoulder_${n}`, [s * 13.2, 98.4, 0]);
-		const y = `yoke_${n}`, tilt = { rot: [0, 0, -s * 5], pivot: [s * 13.2, 98.4, 0] };
-		S(s, y, 12.6, 25.2, 98.0, 100.8, -11.4, 10.8, B, Object.assign({ p: 'plate_top' }, tilt));
-		S(s, y, 12.9, 25.6, 95.6, 98.6, -12.7, -9.6, B, Object.assign({ p: 'plate_lip' }, tilt));
-		S(s, y, 12.9, 25.6, 95.6, 98.6, 9.0, 12.1, B, Object.assign({ p: 'plate_lip' }, tilt));
-		S(s, y, 23.6, 26.0, 96.4, 99.6, -10.4, 9.8, B, Object.assign({ p: 'plate_lip' }, tilt));
+		const y = `yoke_${n}`, f = { p: 'yoke', ol: 'none' }, CUT = 16.8;
+		for (const [P, z0, z1] of [[YOKE_F, -12.7, -9.2], [YOKE_B, 8.8, 11.9]]) {
+			const STEP = 0.92;
+			for (let y0 = 77.8; y0 < 100.4; y0 += STEP) {
+				const ym = y0 + STEP / 2; let a = null, b = null;
+				for (let x = 0; x < 24; x += 0.1) if (within(x + 0.001, ym, P)) { if (a == null) a = x; b = x + 0.1; }
+				if (a == null) continue;
+				if (ym < 98.6 && a < CUT) S(s, 'chest', a < 0.2 ? 0 : a, Math.min(b, CUT), y0, y0 + STEP, z0, z1, B, f);
+				if (b > CUT) S(s, y, CUT, b, y0, y0 + STEP, z0, z1, B, f);
+			}
+		}
+		// the squared shoulder plate stands up and out from it
+		const tilt = { rot: [0, 0, s * 3], pivot: [s * 13.2, 98.4, 0] };
+		S(s, y, 13.0, 22.6, 98.2, 101.4, -13.3, 12.5, B, Object.assign({ p: 'plate_top' }, tilt));
+		S(s, y, 12.6, 23.2, 99.0, 100.7, -13.7, 12.9, B, Object.assign({ p: 'plate_top', ol: 'none' }, tilt));
+		S(s, y, 20.6, 22.7, 95.0, 98.6, -12.2, 11.4, B, Object.assign({ p: 'plate_lip', ol: 'none' }, tilt));
+		// the row of discs: each a little smaller and further back than the one before
+		disc('chest', s * 13.6, 84.2, 3.4, 4.7, -13.7, -10, B, { p: 'lens' });
+		disc('chest', s * 9.0, 84.2, 3.9, 5.9, -14.4, -10, B, { p: 'lens' });
 	}
-	disc('chest', 0, 84.0, 5.4, 5.4, -14.6, -10, B, { p: 'ring' });
-	disc('chest', 0, 84.0, 4.2, 4.2, -15.1, -14, B, { p: 'disc' });
-	disc('chest', 0, 88.6, 4.6, 4.6, 11, 13.0, B, { p: 'disc' });
+	disc('chest', 0, 84.2, 7.0, 7.0, -15.1, -10, B, { p: 'ring' });
+	disc('chest', 0, 84.2, 6.1, 6.1, -15.5, -14, B, { p: 'disc' });
+	disc('chest', 0, 88.4, 5.6, 5.6, 11, 13.2, B, { p: 'disc' });
 	M.bone('core_glow', 'chest', [0, 84, -15]);
-	disc('core_glow', 0, 84.0, 3.4, 3.4, -15.7, -14.6, 'k_glow', { p: 'glow' });
+	disc('core_glow', 0, 84.2, 4.4, 4.4, -16.1, -15, 'k_glow', { p: 'glow' });
 	// midriff: ribbed pink panels between blue uprights that widen into the belt
 	for (const [s] of SIDES) {
 		S(s, 'chest', 5.4, 10.0, 70.9, 75.6, -9.9, -8.6, B, { p: 'upright', ol: 'lr' });
@@ -152,64 +170,75 @@ function build(M, A, hand) {
 	disc('hips', 0, 63.0, 3.0, 4.0, -12.2, -9.5, B, { p: 'stud' });
 	disc('hips', 0, 63.0, 3.0, 4.0, 9.5, 11.8, B, { p: 'stud' });
 	for (const [s] of SIDES) { disc('hips', s * 11.6, 62.7, 2.5, 3.6, -11.6, -8, B, { p: 'stud' }); disc('hips', s * 11.6, 62.7, 2.5, 3.6, 8, 11.2, B, { p: 'stud' }); }
-	round('hips', 0, 13.0, 42, 60.6, -8.2, 8.2, 2, 'k_ink', { p: 'ink', ol: 'none' });
+	round('hips', 0, 13.0, 34, 60.6, -8.2, 8.2, 2, 'k_ink', { p: 'ink', ol: 'none' });
 	for (const z of [-1, 1]) {
 		const zz = (a, b) => z < 0 ? [-a, -b] : [b, a];
-		box('hips', -6.9, 6.9, 54.4, 57.4, ...zz(12.0, 9), B, { p: 'buckle' });
-		box('hips', -5.4, 5.4, 52.0, 54.7, ...zz(12.5, 9), B, { p: 'buckle' });
-		box('hips', -3.2, 3.2, 55.6, 58.2, ...zz(12.7, 9), B, { p: 'buckle' });
+		box('hips', -6.9, 6.9, 53.2, 56.2, ...zz(13.0, 9), B, { p: 'buckle' });
+		box('hips', -5.4, 5.4, 50.8, 53.5, ...zz(13.5, 9), B, { p: 'buckle' });
+		box('hips', -3.2, 3.2, 54.4, 57.0, ...zz(13.7, 9), B, { p: 'buckle' });
 		// the pointed middle panel hangs lower than the hem
-		box('hips', -10.4, 10.4, 38.6, 43.6, ...zz(11.9, 9), B, { p: 'skirt', ol: 'none' });
-		box('hips', -8.2, 8.2, 35.0, 38.8, ...zz(11.95, 9), B, { p: 'skirt', ol: 'none' });
-		box('hips', -6.4, 6.4, 31.2, 35.2, ...zz(12.0, 9), B, { p: 'skirt', ol: 'none' });
+		const PT = [[31.5, 10.4], [28.4, 9.6], [26.4, 8.8], [24.6, 7.9], [22.8, 7.0], [20.6, 6.1]];
+		for (let i = 1; i < PT.length; i++) box('hips', -PT[i][1], PT[i][1], PT[i][0], PT[i - 1][0] + 0.02, ...zz(12.9, 9), B, { p: 'skirt', ol: 'none' });
 	}
 	for (const [s, n] of SIDES) { // each half hangs on its thigh, so a raised leg takes its half with it
-		const t = `thigh_${n}`;
-		S(s, t, 0, 15.8, 51.6, 60.2, -10.5, 10.3, B, { p: 'skirt', ol: 'none' });
-		S(s, t, 0, 17.4, 44.2, 51.9, -10.9, 10.7, B, { p: 'skirt', ol: 'none' });
-		S(s, t, 0, 18.8, 37.0, 44.5, -11.3, 11.1, B, { p: 'skirt', ol: 'none' });
+		// on a bone of its own that takes back the thigh's outward lean, so the skirt keeps its cut
+		const t = `skirt_${n}`, th = M.B[`thigh_${n}`];
+		M.bone(t, th.name, th.pivot.slice(), th.rot.map(v => -v));
+		M.B[`foot_${n}`].rot = th.rot.map(v => -v); // the soles stand flat
+		const HW = [[60.2, 14.8], [57.4, 15.8], [54.4, 16.9], [51.2, 18.1], [47.6, 19.3], [43.6, 20.3], [39.2, 21.0], [34.4, 21.5], [27.4, 21.8]];
+		for (let i = 1; i < HW.length; i++) S(s, t, 0, HW[i][1], HW[i][0], HW[i - 1][0] + 0.02, -9.6 - i * 0.3, 9.4 + i * 0.3, B, { p: 'skirt', ol: 'none' });
 	}
 
 	// ---------------------------------------------------------------- arms
 	for (const [s, n] of SIDES) {
 		const cx = A.shX, sx = s * cx, a = `arm_${n}`, f = `forearm_${n}`;
 		const lim = p => ({ p, limb: [sx, 0, s] });
-		round(a, sx, 7.2, 85.0, 96.8, -7.3, 7.2, 2.3, R, lim('armribs'));
-		round(a, sx, 5.2, 96.6, 98.4, -5.4, 5.4, 1.6, R, lim('armribs'));
-		S(s, a, cx + 5.4, cx + 8.9, 82.4, 93.6, -4.4, 7.3, B, lim('muscle'));                      // the blue outer muscle
-		S(s, a, cx + 5.0, cx + 8.0, 74.8, 82.0, -4.6, 6.7, B, lim('muscle'));
-		S(s, a, cx - 6.2, cx + 4.6, 79.0, 87.0, -8.0, -5, R, lim('armribs'));                       // the pink ribbed bulge in front
-		S(s, a, cx - 5.6, cx + 6.2, 76.0, 88.0, 5, 8.4, B, lim('muscle'));                          // triceps
-		round(a, sx, 6.5, 72.0, 85.4, -6.8, 6.9, 2.0, B, lim('muscle'));
-		S(s, a, cx - 5.0, cx + 4.6, 72.6, 79.2, -8.5, -6, B, lim('bicep'));
-		round(a, sx, 5.6, 65.2, 73.0, -5.7, 5.7, 1.9, B, lim('muscle'));                            // the elbow
-		round(f, sx, 5.85, 62.0, 73.4, -5.95, 5.95, 2.1, B, lim('muscle'));
-		round(f, sx, 8.0, 58.0, 64.6, -8.0, 8.0, 2.4, P, lim('cuff'));                              // the flared cuff
-		round(f, sx, 9.0, 63.8, 67.8, -9.0, 9.0, 2.6, P, lim('cuff'));
-		S(s, f, cx + 7.6, cx + 10.2, 59.0, 69.0, -4.6, 5.0, P, lim('cuffwing'));
-		round(f, sx, 6.3, 51.2, 58.4, -7.0, 7.0, 1.9, P, lim('wrist'));
+		const at = o => s * (cx + o), Z = lim('muscle'), RB = lim('armribs');
+		blob(a, at(-0.2), 90.0, 0, 7.6, 8.6, 8.0, R, RB);                                          // the ribbed pink shoulder
+		blob(a, at(3.3), 82.4, 1.2, 4.9, 12.0, 6.2, B, Z);                                        // the blue outer muscle over it
+		blob(a, at(-1.0), 82.4, -4.0, 5.4, 5.6, 4.6, R, RB);                                      // the pink bulge in front
+		blob(a, at(0.2), 80.4, 3.2, 6.2, 8.6, 5.4, B, Z);                                         // triceps
+		blob(a, at(-0.4), 75.6, -2.8, 6.0, 6.0, 5.8, B, lim('bicep'));
+		round(a, sx, 5.4, 64.8, 88.0, -5.6, 5.6, 2.0, B, Object.assign(lim('muscle'), { ol: 'none' }));
+		blob(f, at(0.4), 68.6, 0, 6.5, 6.4, 6.4, B, Z);                                           // forearm
+		round(f, sx, 5.5, 60.0, 73.0, -5.6, 5.6, 2.1, B, Object.assign(lim('muscle'), { ol: 'none' }));
+		round(f, sx, 7.4, 58.0, 64.6, -7.5, 7.5, 2.4, P, lim('cuff'));                              // the flared cuff
+		round(f, sx, 8.2, 63.8, 67.8, -8.2, 8.2, 2.6, P, lim('cuff'));
+		S(s, f, cx + 6.8, cx + 9.4, 59.0, 69.0, -4.4, 4.8, P, lim('cuffwing'));
+		round(f, sx, 6.0, 51.2, 58.4, -6.8, 6.8, 1.9, P, lim('wrist'));
 		hand(s, n);
+		{ // the hands are a fifth bigger, grown about the middle of the fist: the rig's fist point stays where it is
+			const k = 1.2, o = [sx, A.elbowY - 27, 0], big = p => p.map((v, i) => o[i] + (v - o[i]) * k);
+			for (const b of M.bones) if (new RegExp('^(hand|fingers|fingertips|tip\\d|thumb|thumbtip)_' + n + '$').test(b.name)) {
+				if (b.name !== `hand_${n}`) b.pivot = big(b.pivot);
+				for (const c of b.cubes) { c.from = big(c.from); c.to = big(c.to); if (c.pivot) c.pivot = big(c.pivot); }
+			}
+		}
 		// ---------------------------------------------------------------- legs
 		const lx = A.legX, X = s * lx, t = `thigh_${n}`, sh = `shin_${n}`, ft = `foot_${n}`;
 		const leg = p => ({ p, limb: [X, 0, s] });
-		round(t, X, 7.3, 31.6, 44.6, -7.8, 7.6, 2.4, B, leg('thigh'));
-		S(s, t, lx - 5.6, lx - 0.5, 33.0, 44, -9.2, -6, B, leg('quad'));
-		S(s, t, lx + 0.1, lx + 5.8, 34.2, 44, -9.3, -6, B, leg('quad'));
-		round(t, X, 5.7, 26.4, 34.0, -6.1, 6.1, 1.9, B, leg('thigh'));                              // the knee
-		round(sh, X, 6.0, 18.4, 33.4, -6.5, 6.8, 2.0, B, leg('calf'));
-		S(s, sh, lx - 3.2, lx + 3.2, 27.4, 33.4, -8.2, -6, B, leg('kneecap'));
-		S(s, sh, lx + 3.4, lx + 7.1, 19.4, 27.6, -4.2, 6.2, B, leg('calf'));
-		S(s, sh, lx - 5.4, lx + 5.6, 19.4, 28.6, 5, 8.7, B, leg('calf'));
-		round(sh, X, 6.5, 4.6, 19.8, -6.9, 6.9, 2.0, P, leg('shaft'));
-		for (const y of [16.8, 12.0, 7.2]) {
-			round(sh, X, 8.6, y - 0.1, y + 3.5, -8.9, 8.9, 2.4, P, leg('bootring'));
-			S(s, sh, lx - 2.4, lx + 2.4, y - 0.6, y + 3.9, -11.0, -7.5, P, leg('clasp'));
-			S(s, sh, lx - 2.4, lx + 2.4, y - 0.6, y + 3.9, 7.5, 10.4, P, leg('clasp'));
+		const ax = o => s * (lx + o), TH = leg('thigh'), CF = leg('calf');
+		round(t, X, 6.4, 19.0, 50, -6.6, 6.6, 2.4, B, Object.assign(leg('thigh'), { ol: 'none' }));
+		blob(t, ax(0), 36.0, -0.4, 6.6, 14.0, 8.0, B, TH);                                        // the long thigh
+		blob(t, ax(-3.0), 27.6, -3.6, 4.2, 6.8, 4.6, B, leg('quad'));                              // teardrop muscles over the knee
+		blob(t, ax(2.5), 28.8, -3.4, 4.0, 7.0, 4.6, B, leg('quad'));
+		blob(t, ax(-0.2), 28.4, 3.4, 5.6, 9.0, 4.6, B, TH);
+		blob(sh, ax(0.2), 20.6, -4.2, 4.0, 4.2, 4.2, B, leg('kneecap'));
+		round(sh, X, 5.7, 8.0, 21.6, -6.0, 6.0, 2.0, B, Object.assign(leg('calf'), { ol: 'none' }));
+		blob(sh, ax(2.6), 14.6, 0.8, 4.6, 5.6, 5.8, B, CF);
+		blob(sh, ax(-2.4), 14.8, 1.0, 4.3, 5.4, 5.8, B, CF);
+		blob(sh, ax(0.2), 14.8, 3.0, 5.6, 5.6, 5.0, B, CF);
+		const G = SOLE;
+		round(sh, X, 7.0, G + 4.6, 11.2, -7.2, 7.2, 2.0, P, leg('shaft'));
+		for (const y of [7.6, 2.0, -3.6, -9.2]) {
+			round(sh, X, 9.3, y, y + 3.9, -9.5, 9.5, 2.7, P, leg('bootring'));
+			S(s, sh, lx - 2.7, lx + 2.7, y - 0.6, y + 4.4, -11.6, -7.5, P, leg('clasp'));
+			S(s, sh, lx - 2.7, lx + 2.7, y - 0.6, y + 4.4, 7.5, 11.0, P, leg('clasp'));
 		}
-		round(ft, X, 7.4, 0.02, 6.6, -11.5, 8.4, 2.0, P, leg('boot'));
-		round(ft, X, 6.8, 0.04, 5.0, -16.6, -8, 1.8, P, leg('boot'));
-		S(s, ft, lx - 7.7, lx + 7.7, 0, 1.4, -15.2, 8.9, 'k_ink', leg('ink'));
-		S(s, ft, lx - 6.0, lx + 6.0, 4.6, 5.9, -14.4, -8, P, leg('toecap'));
+		round(ft, X, 7.8, G + 0.02, G + 7.2, -12, 9.0, 2.0, P, leg('boot'));
+		round(ft, X, 7.2, G + 0.04, G + 5.2, -17.6, -8, 1.8, P, leg('boot'));
+		S(s, ft, lx - 8.1, lx + 8.1, G, G + 1.4, -16.2, 9.5, 'k_ink', leg('ink'));
+		S(s, ft, lx - 6.4, lx + 6.4, G + 4.8, G + 6.1, -15.2, -8, P, leg('toecap'));
 	}
 }
 
@@ -226,7 +255,7 @@ function shine(x, y, cx, cy, len, hw, ang, seed) {
 	return Math.abs(u) < end && Math.abs(v) < hw * (1 - 0.45 * Math.pow(Math.abs(u) / len, 2));
 }
 // the skirt's crossing straps, as they lie on its front (|x|, y)
-const STRAP_A = [[4.4, 55.5], [12.6, 41.4], [19.6, 38.6]], STRAP_V1 = [[17.6, 54.8], [8.6, 49.0], [2.6, 43.2], [0, 43.2]], STRAP_V2 = [[19.6, 48.6], [11.4, 43.4], [4.2, 32.9], [0, 32.9]];
+const STRAP_A = [[5.0, 52.0], [13.0, 34.8], [15.4, 31.2], [23, 29.2]], STRAP_V1 = [[18.6, 51.6], [14.6, 48.8], [9.4, 44.0], [2.8, 35.4], [0, 35.4]], STRAP_V2 = [[21.6, 43.0], [18, 41.2], [13.7, 37.4], [10.4, 32.6], [4.2, 22.4], [0, 22.4]], STRAP_B = [[11.2, 62], [10.4, 57.2], [6.6, 54.8]];
 
 function shade(M) {
 	return (c, f, s, t, p, info) => {
@@ -239,9 +268,9 @@ function shade(M) {
 		const pinkish = c.mat !== 'k_blue';
 		let base = c.mat === 'k_blue' ? C.blue : c.mat === 'k_pinkD' ? C.pinkD : C.pink;
 		const strip = (d, w, v, seed) => Math.abs(d) < w + 0.35 * (d < 0 ? tooth(v / 2.6, seed) : tooth(v / 3.4 + 9, seed + 5)); // a long brush stroke
-		const dark = pinkish ? mul(base, 0.72) : C.blueD, light = pinkish ? mix(base, C.pinkL, 0.55) : mix(base, C.blueL, 0.6);
+		const dark = pinkish ? mul(base, 0.8) : C.blueD, light = pinkish ? mix(base, C.pinkL, 0.55) : mix(base, C.blueL, 0.6);
 		let col = base, black = false;
-		if (side && !ns) base = mix(base, [255, 255, 255], 0.14); // the game lights side faces at half strength
+		if (side && !ns) base = mul(base, 0.92); // DevourerRenderer lights every upright face nearly the same: the shading is painted
 		col = base;
 		if (f === 'up') col = light; else if (f === 'down') return [mix(ink, base, info.ePx < 0.3 ? 0 : 0.16), 255, null];
 		const tone = (d, w) => { if (d < w) col = dark; };
@@ -249,7 +278,7 @@ function shade(M) {
 		if (k.limb) {
 			const lx = (p[0] - k.limb[0]) * k.limb[2]; // + = away from the body
 			const inner = (f === 'east') === (k.limb[2] < 0) && !ns && side;
-			const hx = Math.max(Math.abs(c.to[0] - k.limb[0]), Math.abs(c.from[0] - k.limb[0]));
+			const hx = /thigh|quad|calf|kneecap|muscle|bicep|armribs/.test(P) ? (/muscle|bicep|armribs/.test(P) ? (y > 74 ? 8.4 : 7) : y > 30 ? 8.4 : 7.2) : Math.max(Math.abs(c.to[0] - k.limb[0]), Math.abs(c.from[0] - k.limb[0]));
 			if (ns) { const d = lx + hx; tone(d, 3.2); if (feather(d, y, 0.7, 2.6, 0.85, c.seed)) black = true; }
 			else if (inner) { col = dark; if (feather(z + 7, y, 9, 4, 0.9, c.seed)) black = z > -5.5; }
 			else if (side) { const d = 8 - z; tone(d, 5.5); if (feather(d, y, 1.0, 4.0, 0.85, c.seed)) black = true; }
@@ -332,28 +361,24 @@ function shade(M) {
 			case 'band': if (side && f === 'north' && shine(ax, y, 11.6, 76.2, 2.6, 0.55, 0.5, 9)) black = true; break;
 			case 'yoke': case 'plate_top': case 'plate_lip': {
 				if (P === 'yoke' && ns) {
-					const inside = (x, yy) => { // the outline of the front lobe + strap, drawn as one shape
-						if (f === 'south') return x > 3.0 && yy > 82 && x < 16.8 && (x > 8 || yy > 84);
-						const e = Math.pow((x - 11.2) / 5.8, 2) + Math.pow((yy - 84.5) / 4.9, 2);
-						return e < 1 || (yy > 84.5 && x < 16.8 && x > (yy < 88.4 ? 5.4 : yy < 91.6 ? 8.8 : yy < 95 ? 10.8 : 12.2));
-					};
-					const w = 0.34; if (!inside(ax - w, y) || !inside(ax + w, y) || !inside(ax, y - w) || !inside(ax, y + w)) black = true;
-					if (f === 'north') { if (shine(ax, y, 10.6, 82.6, 4.2, 1.15, 0.45, 21) || shine(ax, y, 14.2, 92.4, 2.6, 0.8, 0.5, 23) || shine(ax, y, 13.8, 95.4, 2.2, 0.3, 0.5, 25)) black = true; }
-					else if (shine(ax, y, 11.6, 88.4, 4.4, 1.2, 0.45, 27)) black = true;
-					if (y < 82) tone(82 - y, 9);
+					const Q = f === 'south' ? YOKE_B : YOKE_F, w = 0.36;
+					if (!within(ax - w, y, Q) && ax > w || !within(ax + w, y, Q) || !within(ax, y - w, Q) || !within(ax, y + w, Q) && y < 98) black = true;
+					if (f === 'north') { if (shine(ax, y, 17.6, 82.6, 3.4, 1.0, 0.75, 21) || shine(ax, y, 18.6, 93.2, 3.8, 1.15, 0.5, 23) || shine(ax, y, 18.2, 96.4, 3.0, 0.4, 0.5, 25)) black = true; }
+					else if (shine(ax, y, 14.6, 89.0, 5.0, 1.3, 0.45, 27)) black = true;
+					if (y < 81) tone(81 - y, 9);
 				} else if (P === 'yoke') { col = dark; if (feather(y - 79, z, 1.5, 2, 0.7, 2)) black = true; }
 				else {
 					if (f === 'up') { if (shine(ax, z, 19, -3.6, 5.0, 1.2, 0.5, 31) || shine(ax, z, 18, 4.4, 4.4, 0.7, 0.5, 33)) black = true; if (Math.abs(info.ePx - 1.1) < 0.14) black = true; }
-					else if (P === 'plate_lip') { if (feather(y - 95.6, h, 0.5, 1.2, 0.6, 12)) black = true; if (ns && shine(ax, y, 19.5, 97.4, 2.6, 0.5, 0.35, 5)) black = true; }
+					else if (P === 'plate_lip') { if (feather(y - 95.0, h, 0.3, 0.9, 0.6, 12)) black = true; if (ns && shine(ax, y, 19.5, 97.4, 2.6, 0.5, 0.35, 5)) black = true; }
 				}
 				break;
 			}
 			case 'lens': case 'ring': case 'disc': case 'stud': {
 				const [cx, cy, rx, ry] = k.disc, dx = p[0] - cx, dy = y - cy, r = Math.hypot(dx / rx, dy / ry);
 				if (!ns) { col = dark; break; }
-				if (P === 'lens') { if (r > 0.86) black = true; else if (shine(dx * Math.sign(cx || 1), dy, 0, 0.4, 2.1, 1.0, 0.85, 3)) black = true; }
+				if (P === 'lens') { if (r > 0.86) black = true; else if (shine(dx * Math.sign(cx || 1), dy, 0.4, 0.4, 2.6, 1.1, 0.95, 3)) black = true; }
 				if (P === 'ring') { if (r > 0.93) black = true; else if (dy < 0) col = dark; else col = light; }
-				if (P === 'disc') { if (r > 0.9) black = true; else if (shine(dx, dy, 0, 0.5, 3.4, 1.05, 0.55, 8)) black = true; else if (dx + dy > 2.6) col = light; else if (dx - dy > 2.6) col = dark; }
+				if (P === 'disc') { if (r > 0.9) black = true; else if (shine(dx, dy, 0, 0.6, 4.9, 1.5, 0.55, 8)) black = true; else if (dx + dy > 4.2) col = light; else if (dx - dy > 4.2) col = dark; }
 				if (P === 'stud') { if (r > 0.87) black = true; else { const q = Math.hypot(dx / (rx * 0.52), (dy + ry * 0.38) / (ry * 0.36)); if (q < 1) black = true; else if (Math.abs(Math.hypot(dx / (rx * 0.66), (dy + ry * 0.06) / (ry * 0.74)) - 1) < 0.09) black = true; } }
 				break;
 			}
@@ -363,12 +388,12 @@ function shade(M) {
 			case 'skirt': {
 				if (!side) { black = true; break; }
 				const front = ns, u = front ? ax : 19;
-				const wA = 1.35, wV = 1.4;
+				const wA = 1.8, wV = 1.75;
 				const band = (d, w) => d < w ? 1 : d < w + 0.36 ? -1 : 0;
 				let b = 0;
-				if (front) { b = band(seg(u, y, STRAP_A), wA); if (!b) b = band(seg(u, y, STRAP_V1), wV); if (!b) b = band(seg(u, y, STRAP_V2), wV + 0.1); }
-				else for (const yy of [38.6, 48.4, 54.6]) if (!b) b = band(Math.abs(y - yy + Math.sin((z + 11) / 22 * Math.PI) * 0.8), 1.4);
-				if (b === 1) { col = C.blue; if (front && u < 5 && y < 34) col = mix(C.blue, C.blueL, 0.25); }
+				if (front) { b = band(seg(u, y, STRAP_A), wA); if (!b) b = band(seg(u, y, STRAP_V1), wV); if (!b) b = band(seg(u, y, STRAP_V2), wV); if (!b) b = band(seg(u, y, STRAP_B), 0.9); }
+				else for (const yy of [29.2, 41.8, 50.8]) if (!b) b = band(Math.abs(y - yy + Math.sin((z + 11) / 22 * Math.PI) * 0.8), 1.4);
+				if (b === 1) { col = C.blue; if (front && u < 5 && y < 25) col = mix(C.blue, C.blueL, 0.25); }
 				else if (b === -1) black = true;
 				else {
 					const pink = C.pinkD;
@@ -394,7 +419,7 @@ function shade(M) {
 				if (!ns && feather(Math.abs(z - 1.2 - (y - 82) * 0.18), y, 0.1, 1.2, 0.6, 4) && y < 84) black = true;
 				break;
 			}
-			case 'bicep': if (f === 'north') { const lx = (p[0] - k.limb[0]) * k.limb[2]; if (shine(lx, y, -1.6, 74.0, 2.6, 0.9, 0.7, 2)) black = true; const e = Math.hypot(lx / 4.6, (y - 75.4) / 3.2); if (e > 1.12) col = dark; else if (lx > 1 && y > 76.4) col = light; } break;
+			case 'bicep': if (f === 'north') { const lx = (p[0] - k.limb[0]) * k.limb[2]; if (shine(lx, y, -1.6, 75.4, 2.8, 0.9, 0.7, 2)) black = true; const e = Math.hypot(lx / 4.6, (y - 75.4) / 3.2); if (e > 1.12) col = dark; else if (lx > 1 && y > 76.4) col = light; } break;
 			case 'cuff': {
 				if (!side) { col = f === 'up' ? ink : col; if (f === 'up' && info.ePx < 0.8) col = C.pink; break; }
 				const lx = (p[0] - k.limb[0]) * k.limb[2];
@@ -409,32 +434,34 @@ function shade(M) {
 			case 'thigh': case 'quad': case 'calf': case 'kneecap': {
 				if (!side) break;
 				const lx = (p[0] - k.limb[0]) * k.limb[2];
-				if (P === 'quad' && f === 'north') { if (feather(y - 32.2, lx, 0.5 + Math.abs(lx) * 0.15, 2.4, 0.55, 5)) black = true; else if (feather(36.4 - y, lx * 1.0, -1.4, 2.2, 0.5, 15)) black = true; if (info.ePx < 0.26 && s < 0.5 === (p[0] < k.limb[0])) black = true; }
-				if (P === 'kneecap' && f === 'north') { const e = Math.hypot(lx / 3.0, (y - 30.4) / 2.7); if (e > 0.94 && y < 31.6) black = true; if (shine(lx, y, -1.2, 29.2, 1.5, 0.5, 1.0, 5)) black = true; }
-				if (P === 'calf' && ns) { if (Math.abs(Math.abs(lx) - 3.2 - Math.sin(y) * 0.2) < 0.15 && y < 27.4) black = true; if (f === 'south' && Math.abs(lx) < 0.4) black = true; }
+				if (P === 'quad' && f === 'north' && y < 31) { const q = Math.abs(lx - 0.2); if (q < 0.18 + 0.1 * Math.max(0, 27 - y)) black = true; else if (feather(y - 22.6, lx, 0.1, 1.9, 0.6, 5)) black = true; }
+				if (P === 'thigh' && f === 'north' && y < 36 && y > 26 && (Math.abs(lx - 5.0 + (y - 30) * 0.12) < 0.17 || Math.abs(lx + 4.4 - (y - 30) * 0.14) < 0.17)) black = true;
+				if (P === 'kneecap' && f === 'north') { const e = Math.hypot(lx / 3.4, (y - 20.8) / 3.1); if (e > 0.9 && y < 21.4) black = true; if (shine(lx, y, -1.0, 19.8, 1.6, 0.5, 1.0, 5)) black = true; }
+				if (P === 'calf' && f === 'north' && y < 17) { if (Math.abs(lx - 3.4 - Math.sin(y * 0.6) * 0.5) < 0.17 || Math.abs(lx + 3.0 + Math.sin(y * 0.6) * 0.4) < 0.17) black = true; }
+				if (P === 'calf' && f === 'south' && Math.abs(lx) < 0.2 + 0.1 * Math.max(0, 12 - y)) black = true;
 				if (P === 'thigh' && !ns && Math.abs(z + 1.8 - (y - 30) * 0.12) < 0.2) black = true;
 				break;
 			}
-			case 'shaft': if (side && line(y, 1.6, 0.26)) black = true; if (side && y < 9) break; if (side) tone(0, 1); break;
+			case 'shaft': if (side && line(y, 1.6, 0.26)) black = true; if (side && y < SOLE + 9) break; if (side) tone(0, 1); break;
 			case 'bootring': if (side) { const m = (c.from[1] + c.to[1]) / 2; if (feather(y - c.from[1], h, 0.5, 0.9, 0.7, 4)) black = true; else if (y > m + 0.7) col = light; if (Math.abs(y - m - 0.2) < 0.12 && Math.sin(h * 0.8 + m) > 0.2) black = true; } break;
 			case 'clasp': if (ns) { const m = (c.from[1] + c.to[1]) / 2; if (y < m - 0.2) black = !(info.ePx > 0.3 && info.ePx < 0.5); else col = light; } break;
-			case 'boot': if (side) { if (y < 1.6) black = true; if (!ns && (Math.abs(z + 8.4) < 0.18 || Math.abs(y - 5.6 - (z + 8) * 0.12) < 0.16 && z > -8)) black = true; if (f === 'north' && y > 4) col = light; } else { if (Math.abs(z + 10) < 0.2) black = true; } break;
+			case 'boot': if (side) { if (y < SOLE + 1.6) black = true; if (!ns && (Math.abs(z + 8.4) < 0.18 || Math.abs(y - SOLE - 5.6 - (z + 8) * 0.12) < 0.16 && z > -8)) black = true; if (f === 'north' && y > SOLE + 4) col = light; } else { if (Math.abs(z + 10) < 0.2) black = true; } break;
 			case 'glove': case 'palm': case 'fingers': case 'guard': glove(); break;
 			default:
 		}
 		function glove() {
 			if (P === 'palm') { // the palm emitter stays (the rig's grab and beams use it)
 				const inner = (p[0] < 0 && f === 'east') || (p[0] > 0 && f === 'west');
-				const d = Math.hypot(s - 0.5, (t - 0.4) * info.fh / info.fw);
-				if (inner && d < 0.26) { k.g = 1; return; }
-				if (inner && d < 0.34) black = true;
+				const d = Math.hypot(s - 0.5, (t - 0.62) * info.fh / info.fw);
+				if (inner && d < 0.2) { k.g = 1; return; }
+				if (inner && d < 0.27) black = true;
 				if (inner && Math.abs(y - (c.from[1] + 1.5) - z * 0.06) < 0.13) black = true;
 			}
 			if (P === 'fingers' && side && Math.abs(info.ePx - 0) < 0) black = true;
 			if (P === 'guard' && side) { if (line(z + 1.55, 3.05, 0.26)) black = true; if (y < c.from[1] + 0.5) black = true; }
 			if (P === 'glove' && !ns && side && info.fw > 8 && info.fh > 4) { if (shine(z, y, 1.6, (c.from[1] + c.to[1]) / 2, 3.0, 0.8, 0.9, 8)) black = true; }
 		}
-		if (P === 'palm' && k.g) { k.g = 0; const d = Math.hypot(s - 0.5, (t - 0.4) * info.fh / info.fw) / 0.26; return [mix([236, 246, 255], [140, 196, 255], d), 255, mix([236, 246, 255], [140, 196, 255], d)]; }
+		if (P === 'palm' && k.g) { k.g = 0; const d = Math.hypot(s - 0.5, (t - 0.62) * info.fh / info.fw) / 0.2; return [mix([236, 246, 255], [140, 196, 255], d), 255, mix([236, 246, 255], [140, 196, 255], d)]; }
 		// outlines
 		const ol = k.ol || 'all', lw = Math.min(0.32, Math.min(info.fw, info.fh) * 0.14);
 		const eU = Math.min(s, 1 - s) * info.fw, eV = Math.min(t, 1 - t) * info.fh;
@@ -496,7 +523,7 @@ function cull(M) {
 
 /** Visible faces of two boxes that share a plane and overlap while showing different paint would flicker: list them (nudge: draw the second one in by a hair). */
 function flicker(M, nudge) {
-	const group = b => ({ shoulder_r: 'chest', shoulder_l: 'chest', waist: 'chest', hips: 'chest', thigh_r: 'chest', thigh_l: 'chest', shin_r: 'chest', shin_l: 'chest', foot_r: 'chest', foot_l: 'chest', neck: 'chest', helmet: 'chest', head: 'chest', crest: 'chest', hand_r: 'forearm_r', hand_l: 'forearm_l' }[b] || b);
+	const group = b => ({ shoulder_r: 'chest', shoulder_l: 'chest', waist: 'chest', hips: 'chest', skirt_r: 'chest', skirt_l: 'chest', thigh_r: 'chest', thigh_l: 'chest', shin_r: 'chest', shin_l: 'chest', foot_r: 'chest', foot_l: 'chest', neck: 'chest', helmet: 'chest', head: 'chest', crest: 'chest', hand_r: 'forearm_r', hand_l: 'forearm_l' }[b] || b);
 	const out = [], cs = M.cubes().filter(c => !c.rot && c.mat !== 'halo' && c.k);
 	for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
 		const a = cs[i], b = cs[j]; if (group(a.bone) !== group(b.bone)) continue;
