@@ -955,12 +955,17 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		int n = plates();
 		float max = IronManEnergy.maxIntegrity(HulkbusterParts.SUIT_ID);
-		// v0.18.11: the integrity climbs with the plates that are welded, and the parts with it (HulkbusterHealth: the chest first)
+		// the integrity climbs with the plates that are welded; a broken part works again once all of its own are on
 		float total = 0f;
+		int unfinished = 0;
 		for (int j = 0; j < n; j++) {
-			total += weld(j, age);
+			float w = weld(j, age);
+			total += w;
+			if (w < 1f) {
+				unfinished |= 1 << plateTarget(j);
+			}
 		}
-		apply(target, integrityStart + (max - integrityStart) * (total / Math.max(1, n)));
+		apply(target, integrityStart + (max - integrityStart) * (total / Math.max(1, n)), unfinished);
 		// plate landings: a clang, a burst of sparks at the part
 		for (int j = 0; j < n; j++) {
 			int land = Math.round(plateLaunch(j) + PLATE_FLIGHT);
@@ -984,7 +989,20 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 	}
 
-	private static void apply(Entity target, float integrity) {
+	/** {@code unfinished}: the parts still being plated (a bit each); a broken one that isn't works again. */
+	private static void apply(Entity target, float integrity, int unfinished) {
+		net.minecraft.world.item.ItemStack chest = target instanceof ServerPlayer sp ? sp.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)
+				: target instanceof IronManSentryEntity s ? s.stack(1) : net.minecraft.world.item.ItemStack.EMPTY;
+		int broken = HulkbusterParts.brokenPieces(chest), left = broken & unfinished;
+		if (left != broken) {
+			net.minecraft.world.item.ItemStack mended = chest.copy();
+			HulkbusterParts.setPieces(mended, left, HulkbusterParts.missingPieces(chest) & left);
+			if (target instanceof ServerPlayer sp) {
+				sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, mended);
+			} else if (target instanceof IronManSentryEntity s) {
+				s.setStack(1, mended);
+			}
+		}
 		if (target instanceof ServerPlayer sp) {
 			IronManEnergy.setIntegrity(sp, HulkbusterParts.SUIT_ID, integrity);
 		} else if (target instanceof IronManSentryEntity s) {
@@ -995,7 +1013,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	private void finishRepair(ServerLevel level, Entity target, boolean whole) {
 		entityData.set(DONE, true);
 		if (target != null && whole) {
-			apply(target, IronManEnergy.maxIntegrity(HulkbusterParts.SUIT_ID));
+			apply(target, IronManEnergy.maxIntegrity(HulkbusterParts.SUIT_ID), 0);
 			if (target instanceof IronManSentryEntity s) {
 				s.rebootNow();
 			}

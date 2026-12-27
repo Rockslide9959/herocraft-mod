@@ -159,39 +159,32 @@ public class IronManHulkbusterV2GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** Six pools make up the suit's integrity; a hit wears the part it struck, the rest goes to the chest. */
+	/** What a broken arm costs, and a repair: it works again once the suit is whole. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyPartHasItsOwnIntegrity(GameTestHelper h) {
+	public void aBrokenArmCostsAndAFullRepairMends(GameTestHelper h) {
 		ServerPlayer p = worn(h);
-		float max = IronManEnergy.maxIntegrity(ID), all = 0f;
-		for (float f : HulkbusterHealth.pool(ID)) {
-			all += f;
-		}
-		h.assertTrue(Math.abs(all - max) < 0.01f, "the pools add up to " + max + ", not " + all);
-		h.assertTrue(HulkbusterPlates.of(p).broken() == 0 && HulkbusterPlates.damageFactor(p) == 1f, "whole");
-		strike(p, HulkbusterPlates.RARM, 300f);
-		h.assertTrue(near(HulkbusterPlates.of(p).health(HulkbusterPlates.RARM), 0.25f) && near(HulkbusterPlates.of(p).health(HulkbusterPlates.TORSO), 1f), "only the arm is worn");
-		strike(p, HulkbusterPlates.RARM, 150f);
+		float max = IronManEnergy.maxIntegrity(ID);
+		h.assertTrue(max == 2600f && HulkbusterPlates.of(p).broken() == 0 && HulkbusterPlates.damageFactor(p) == 1f, "whole");
+		EraThreeTestKit.breakParts(p, HulkbusterPlates.RARM);
 		HulkbusterHealth.State s = HulkbusterPlates.of(p);
-		h.assertTrue(s.gone(HulkbusterPlates.RARM) && s.arms() == 1 && near(s.damage()[HulkbusterPlates.TORSO], 50f), "the arm is gone, the last 50 went to the chest");
+		h.assertTrue(s.gone(HulkbusterPlates.RARM) && s.arms() == 1 && near(s.fraction(), 0.85f), "the arm is gone");
 		h.assertTrue(HulkbusterPlates.damageFactor(p) < 1f, "it hits less hard");
 		h.assertTrue("arm".equals(HulkbusterPlates.blockedBy(EraThreeHulkbuster.BALL_ID, s)) && HulkbusterPlates.blockedBy(EraThreeHulkbuster.PILE_ID, s) == null,
 				"no Wrecking Ball with one arm, Piledriver still works");
-		// a platform's repair: a little brings back nothing, a lot brings the arm back
-		IronManEnergy.setIntegrity(p, ID, max - 400f);
-		h.assertTrue(HulkbusterPlates.of(p).gone(HulkbusterPlates.RARM), "a little repair does not mend an arm");
-		IronManEnergy.setIntegrity(p, ID, max);
-		h.assertTrue(HulkbusterPlates.of(p).broken() == 0, "a full one does");
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		h.assertFalse(HulkbusterHealth.follow(chest, max - 100f), "a little repair does not mend an arm");
+		h.assertTrue(HulkbusterHealth.follow(chest, max) && HulkbusterPlates.of(p).broken() == 0, "a full one does");
 		leave(h, p);
 		h.succeed();
 	}
 
-	/** Quick Shift+V: one charge, one new part at half its integrity; three charges, then none. */
+	/** Quick Shift+V: one charge, one new part and 10% integrity. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void veronicaBringsANewPart(GameTestHelper h) {
 		ServerPlayer p = worn(h);
 		h.assertFalse(HulkbusterPlates.callSpare(p), "nothing is destroyed: the key does its other job");
-		strike(p, HulkbusterPlates.LLEG, 400f);
+		EraThreeTestKit.breakParts(p, HulkbusterPlates.LLEG);
+		IronManEnergy.setIntegrity(p, ID, 1000f);
 		h.assertTrue(HulkbusterPlates.of(p).legs() == 1, "a leg is gone");
 		float before = IronManEnergy.integrity(p, ID);
 		h.assertTrue(HulkbusterPlates.callSpare(p) && HulkbusterPlates.swap(p).part() == HulkbusterPlates.LLEG, "a new leg is on its way");
@@ -200,19 +193,15 @@ public class IronManHulkbusterV2GameTests implements FabricGameTest {
 		h.succeedWhen(() -> {
 			h.assertFalse(HulkbusterPlates.swap(p).active(), "still flying in");
 			HulkbusterHealth.State s = HulkbusterPlates.of(p);
-			h.assertTrue(s.broken() == 0 && near(s.health(HulkbusterPlates.LLEG), HulkbusterPlates.SPARE), "the new leg at half its integrity, not " + s.health(HulkbusterPlates.LLEG));
+			h.assertTrue(s.broken() == 0, "the new leg works");
 			h.assertTrue(HulkbusterParts.podCharges(p.getItemBySlot(EquipmentSlot.CHEST), p.level().getGameTime()) == 2, "one spare used");
-			h.assertTrue(near(IronManEnergy.integrity(p, ID) - before, 200f), "and the suit's integrity is up by as much");
+			h.assertTrue(near(IronManEnergy.integrity(p, ID) - before, 260f), "and the suit has 10% back");
 			leave(h, p);
 		});
 	}
 
 	private static boolean near(float a, float b) {
 		return Math.abs(a - b) < 0.02f * Math.max(1f, Math.abs(b));
-	}
-
-	private static void strike(ServerPlayer p, int part, float amount) {
-		HulkbusterHealth.commit(p, HulkbusterHealth.strike(HulkbusterHealth.of(p), part, amount));
 	}
 
 	private static ServerPlayer worn(GameTestHelper h) {

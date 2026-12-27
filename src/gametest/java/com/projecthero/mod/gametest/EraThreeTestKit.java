@@ -140,4 +140,17 @@ final class EraThreeTestKit {
 		s.finishEjectForTests();
 		return s;
 	}
+
+	/** Breaks these parts of the Hulkbuster {@code p} wears, and takes 15% of its integrity for each, like the hits that would. */
+	static void breakParts(ServerPlayer p, int... parts) {
+		String suit = com.projecthero.mod.ironman.HulkbusterHealth.worn(p);
+		float max = com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(suit);
+		net.minecraft.world.item.ItemStack chest = p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		int broken = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(chest);
+		for (int part : parts) {
+			broken |= 1 << part;
+		}
+		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, suit, max * (1f - com.projecthero.mod.ironman.HulkbusterHealth.STEP * Integer.bitCount(broken)));
+		com.projecthero.mod.ironman.HulkbusterParts.setPieces(chest, broken, com.projecthero.mod.ironman.HulkbusterParts.missingPieces(chest));
+	}
 }

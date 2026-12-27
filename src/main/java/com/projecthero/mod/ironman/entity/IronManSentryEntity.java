@@ -878,7 +878,7 @@ public class IronManSentryEntity extends Entity {
 		return level().isClientSide() ? getEntityData().get(STACK_DATA[i]) : stacks[i];
 	}
 
-	private void setStack(int i, ItemStack s) {
+	void setStack(int i, ItemStack s) {
 		stacks[i] = s == null ? ItemStack.EMPTY : s;
 		getEntityData().set(STACK_DATA[i], stacks[i].copy());
 		refreshDimensions();
@@ -980,7 +980,7 @@ public class IronManSentryEntity extends Entity {
 	public void setIntegrity(float v) {
 		integrity = Math.max(0f, Math.min(IronManEnergy.maxIntegrity(suitId()), v));
 		getEntityData().set(INTEGRITY, integrity);
-		if (stacks != null && com.projecthero.mod.ironman.HulkbusterHealth.follow(stacks[1], integrity)) { // v0.18.11: its parts are its integrity
+		if (stacks != null && com.projecthero.mod.ironman.HulkbusterHealth.follow(stacks[1], integrity)) { // v0.18.11: repaired in full, all its parts are back
 			getEntityData().set(STACK_DATA[1], stacks[1].copy());
 		}
 	}
@@ -5918,8 +5918,8 @@ public class IronManSentryEntity extends Entity {
 		// v0.15.9 (user): integrity takes 100% of the damage dealt, 1:1, and never regenerates
 		float bleed = com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this) && powered() ? amount * com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.TAKES : amount;
 		float left = Math.max(0f, integrity - bleed);
-		if (com.projecthero.mod.ironman.HulkbusterHealth.struck(stacks[1], integrity, bleed, // v0.18.11: a Hulkbuster loses it where it was hit
-				com.projecthero.mod.ironman.HulkbusterAim.weights(position(), getYRot(), getBbHeight(), source, random))) {
+		if (com.projecthero.mod.ironman.HulkbusterHealth.struck(stacks[1], integrity, left, // v0.18.11: a part breaks for every 15%, parked too
+				com.projecthero.mod.ironman.HulkbusterAim.weights(position(), getYRot(), getBbHeight(), source, random), random) != 0) {
 			getEntityData().set(STACK_DATA[1], stacks[1].copy());
 		}
 		setIntegrity(left);

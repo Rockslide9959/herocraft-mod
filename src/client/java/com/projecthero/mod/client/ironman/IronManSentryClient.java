@@ -835,8 +835,8 @@ public final class IronManSentryClient {
 		IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
 				IronManGui.TEXT_DIM, Math.round(inf * 100f) + "%", IronManGui.TEXT, inf, inf > 0.25f ? IronManGui.GREEN : IronManGui.RED);
 		y += IronManUiLayout.GAUGE_ROW_H + 2;
-		if (com.projecthero.mod.ironman.HulkbusterHealth.has(s.suitId())) { // v0.18.11: each part of a parked Hulkbuster
-			com.projecthero.mod.client.gui.HulkbusterHealthHud.loose(g, font, s.stack(1), s.integrity(), x + (w - com.projecthero.mod.client.gui.HulkbusterHealthHud.W) / 2, y + 2, s.level().getGameTime());
+		if (com.projecthero.mod.ironman.HulkbusterHealth.has(s.suitId())) { // v0.18.11: which parts of a parked Hulkbuster work
+			com.projecthero.mod.client.gui.HulkbusterHealthHud.loose(g, s.stack(1), s.integrity(), x + (w - com.projecthero.mod.client.gui.HulkbusterHealthHud.W) / 2, y + 2, s.level().getGameTime());
 			y += com.projecthero.mod.client.gui.HulkbusterHealthHud.H + 4;
 		}
 		if (s.canCloak() && s.powered() && !worn && !s.isOpen() && !s.busy()) { // v0.18.11 (user): the standing Mk XII's cloak, and X for it

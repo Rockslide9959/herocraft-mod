@@ -4649,7 +4649,7 @@ the cell for the overload (`IronManHud`), the Shift cell is SENTRY. `hbm_c` and 
 
 ### Six parts, each with its own integrity (`HulkbusterParts`)
 
-(Superseded by v0.18.11 "six bars, a sealed pilot" at the end of this file.)
+(Superseded: v0.17.7 made it one pool with a part per 15%, and v0.18.11 "one integrity, random parts, a sealed pilot" at the end of this file is what counts.)
 
 * **Pools** (placeholders): helmet `HEAD_INTEGRITY` 300, chest `CHEST_INTEGRITY` 800, each arm `ARM_INTEGRITY` 350, each leg `LEG_INTEGRITY`
   350 = the suit's 2500. `SHARE` = pool / sum, so a retuned max scales them. The damage is still the six floats on the chestplate
@@ -5930,44 +5930,43 @@ suit: standing, in unloaded land (loaded for it), or on a platform. Suits that t
 
 **Tests:** `IronManSuitJobsGameTests`, `IronManHousePartyGameTests`.
 
-## v0.18.11 -- Both Hulkbusters: six bars, a sealed pilot (user)
+## v0.18.11 -- Both Hulkbusters: one integrity, random parts, a sealed pilot (user)
 
-User: "maybe we have each part of the armour have a health bar and the sum of the healthbars make up its entire integrity"; "make it so that
-the player inside the hulkbuster doesnt take damage and make the hulkbuster armour take all the damage". Replaces the pool with a piece per 15%.
+User: "make it so that the player inside the hulkbuster doesnt take damage and make the hulkbuster armour take all the damage please".
+
+**The six health bars came and went (2026-12-27).** The user first asked for "each part of the armour have a health bar". After playing it: "it
+still seems like the head and kinda the chest get mainly targetted so i have an idea, either we go back to the old system or we do the new system
+and make it a random limb". Asked which one: "Old system". So: one pool again, a part per 15%. The one difference from v0.18.10 answers the
+complaint: **which part breaks is random** among those that still work. `HulkbusterHealth.RANDOM_PART = false` puts it back to where the hit
+landed (`HulkbusterAim`).
 
 | Class | What it does |
 |---|---|
-| `HulkbusterHealth` | The parts' health of both suits (180 / 480 / 210 x4 = 1500, 250 / 750 / 400 x4 = 2600), pure functions `strike`, `heal`, `fit`, `patch`; reading and writing the chestplate |
-| `HulkbusterAim` | Which part a hit lands on: aim or flight path, the attacker's height and side, blasts over the parts facing them, falls on the legs, fire mostly on the legs |
+| `HulkbusterHealth` | The rule for both suits: 1500 / 2600 in one pool, `STEP` 15%, `struck` (breaks parts), `fitted` (a new part: +10%, up to 55%), `follow` (whole = no broken parts), `fromPartHealth` (suits from the bars) |
+| `HulkbusterAim` | Where a hit lands: the sparks, and the part if `RANDOM_PART` is off |
 | `HulkbusterShield` | The sealed pilot: every kind of damage goes to the suit |
-| `HulkbusterCore` | The 15 s countdown of a broken chest |
 | `HulkbusterPilotMixin`, `ServerPlayerHulkbusterDeathMixin` | The doors: `hurt`, `setHealth`, `addEffect`, `die` |
-| `client/gui/HulkbusterHealthHud` | The figure with six bars (HUD, Sentry panel, Suit Platform), hit flashes, the countdown |
+| `client/gui/BodyFigure` | The little body at player proportions (16 x 32, one GUI pixel a cell), shared with the suit on its way (`SuitFlightHud`) |
+| `client/gui/HulkbusterHealthHud` | That body for a Hulkbuster (HUD, Sentry panel, Suit Platform): blue works, dark red with a cross is broken, white flash when it breaks, light blue filling up for a new part |
 
-- **The sum is the integrity, always.** `HULKBUSTER_PARTS` on the chestplate (six losses and the mask of broken parts). Whoever writes an
-  integrity (`IronManEnergy.setIntegrity`, `stampStack`, a parked suit) has the parts follow; a hit or a new part writes the parts and the
-  integrity follows. Old saves: broken parts stay broken and carry the loss first, the rest is shared by size.
-- **A hit**: the part it lands on; what it can't take goes to the chest, then the rest. 0 = broken, works again from 25% (a repair) or with
-  Veronica's part, which brings half the part's health. V calls a broken chest first. What broken parts cost is unchanged.
-- **Reactor critical**: chest broken = 15 s (`HULKBUSTER_CORE` on the chestplate). Her call stops the clock; a pod shot down leaves at least
-  5 s. At the end, or with nothing left: thrown out as before, nothing of that hit spills over, 2 s of safety.
+- **A part per 15%** (85, 70, 55, 40, 25, 10% left), by the threshold a hit crosses, so +10% from a new part is not undone by the next scratch.
+  The hit that empties the suit breaks no more. The V2 follows the same rule (before the bars it had a pool per part). Parked suits too.
+- **Broken parts** are bits on the chestplate (`HULKBUSTER_PIECES`, both suits). They work again with Veronica's part or when the suit is
+  repaired in full (platform, wreck pod). What they cost is unchanged. The Hulkbuster I's V brings a lost limb first, then a random broken part;
+  the V2's Shift+V the chest first, then arms, legs, head.
+- **0 integrity** throws the pilot out; there is no countdown. The Hulkbuster I's field repair: 3 pods, 15% and up to three random parts.
+- **Suits from the bars** (`HULKBUSTER_PARTS`, `HULKBUSTER_CORE`: retired, but they must stay registered or those chestplates don't load) keep
+  their integrity. Broken parts stay broken as far as the 15% allow, limbs before the chest and the head. Reading gives the same answer
+  before and after it is written over, so a crated or framed suit is right without being touched.
 - **The pilot** takes nothing but the void and /kill. Both suits take hits whole (armour points and Resistance
-  don't count, a brace or shield does): with the V2's armour counted it could not be beaten.
-  Falls wear the legs (the first 5 points are free; landing from flight and the suits' own moves cost nothing). Direct `setHealth` costs the
+  don't count, a brace or shield does): with the V2's armour counted it could not be beaten. The first 5 points of a fall are free; landing from
+  flight and the suits' own moves cost nothing. Direct `setHealth` costs the
   suit the hearts it would have taken, an outright kill empties it. Poison, wither, hunger and frost don't stick; slowness and stuns do.
+  Thrown out unhurt, nothing of that hit spills over, 2 s of safety.
 - A sealed hit still counts as landed: `AFTER_DAMAGE`, thorns, aggro. Moves that measure what they took use `HulkbusterShield.vitality`.
   **New moves that drain or measure health must use it too.**
 
-**How long they last** (`scratchpad/HulkbusterBalance.v01811.java.txt`: pilot standing still, no moves, 3 fights each, Normal, seconds until the suit
-is gone; "with V" = Veronica called whenever she can be):
-
-| | Hulkbuster I before | Hulkbuster I now | with V before | with V now | V2 before (pilot dies) | V2 now | V2 with V now |
-|---|---|---|---|---|---|---|---|
-| Doomsday | 280 | 235 | 462 | 381 | 28 | 224 | 372 |
-| Darkseid | 87 | 57 | 99 | 71 | 14 | 80 | 127 |
-| Pillagers (14, with a ravager) | 150 | 112 | 194 | 192 | 11 | 153 | 177 (1 fight) |
-
-The Hulkbuster I lasts a little less than before because a broken chest now starts the countdown while the limbs still have health.
+@@TABLE@@
 
 **A dimension with nobody in it.** The game stops every entity in a dimension 300 ticks after its last player left, tickets or not. Every ticket a suit asks for (`EraThreeCall.ticket`, `LegionCalls.ticket`, `SentryLend.ticket`) therefore also calls `resetEmptyTime()`; without it a Mk XIII parked in the Overworld never left once its owner had been in the Nether for 15 seconds.
 

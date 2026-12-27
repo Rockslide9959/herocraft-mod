@@ -61,7 +61,6 @@ public final class IronManDamage {
 			com.projecthero.mod.ironman.ability.IronManComicRouter.forget(id);
 			IronManIntegrity.forget(id);
 			HulkbusterShield.forget(id); // v0.16.7 (user)
-			HulkbusterCore.forget(id); // v0.18.11
 			com.projecthero.mod.ironman.ability.era1.EraOneEject.forget(id); // v0.16.7
 			com.projecthero.mod.ironman.suit.EmergencyExit.forget(id); // v0.18.11
 		});

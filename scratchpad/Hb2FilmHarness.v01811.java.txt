@@ -314,7 +314,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		}
 		if (n % 40 == 0) {
 			var h = com.projecthero.mod.ironman.HulkbusterHealth.of(s);
-			System.out.println("[HARNESS] watcher sees hearts=" + s.getHealth() / 2 + " hurtTime=" + s.hurtTime + " sum=" + (h == null ? -1 : h.sum()) + " broken=" + (h == null ? 0 : h.broken()));
+			System.out.println("[HARNESS] watcher sees hearts=" + s.getHealth() / 2 + " hurtTime=" + s.hurtTime + " sum=" + (h == null ? -1 : h.integrity()) + " broken=" + (h == null ? 0 : h.broken()));
 		}
 	}
 
@@ -792,8 +792,9 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			for (int hit = 0; hit < 5; hit++) { // healthy at first, then hit until it breaks
 				boolean last = hit == 4;
 				at(t + 24 + hit * 8, () -> server(mc, p -> {
-					float some = com.projecthero.mod.ironman.HulkbusterHealth.pool(suit)[part] / 5f + (last ? 1f : 0f);
-					com.projecthero.mod.ironman.HulkbusterHealth.commit(p, com.projecthero.mod.ironman.HulkbusterHealth.strike(com.projecthero.mod.ironman.HulkbusterHealth.of(p), part, some));
+					if (last) {
+						breakPart(p, part);
+					}
 					boolean arm = part == 2 || part == 3, leg = part >= 4;
 					Vec3 on = p.position().add((part % 2 == 1 ? 1 : -1) * (arm ? 0.8 : leg ? 0.3 : 0), part == 0 ? 3.3 : leg ? 0.8 : 2.2, -0.5);
 					p.serverLevel().sendParticles(last ? net.minecraft.core.particles.ParticleTypes.EXPLOSION : net.minecraft.core.particles.ParticleTypes.CRIT, on.x, on.y, on.z, last ? 2 : 14, 0.2, 0.2, 0.2, 0.3);
@@ -838,7 +839,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			at(t + end, () -> {
 				rec = null;
 				log(mc, scene + " part " + part + " END");
-				server(mc, p -> System.out.println("[HARNESS] " + scene + " END: swap=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(p) + " gone=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).gone(part) + " health=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).health(part)
+				server(mc, p -> System.out.println("[HARNESS] " + scene + " END: swap=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(p) + " gone=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).gone(part) + " int=" + IronManEnergy.integrity(p, suit)
 						+ " spares=" + com.projecthero.mod.ironman.HulkbusterParts.podCharges(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), p.level().getGameTime())));
 				count2(mc, scene + " END");
 			});
@@ -920,7 +921,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		at(t + 12, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.setGear(p, how.equals("repeaters") ? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY)));
 		if (how.equals("broken")) {
 			at(t + 20, () -> server(mc, p -> {
-				com.projecthero.mod.ironman.HulkbusterHealth.commit(p, com.projecthero.mod.ironman.HulkbusterHealth.strike(com.projecthero.mod.ironman.HulkbusterHealth.of(p), 3, com.projecthero.mod.ironman.HulkbusterHealth.pool(suit)[3]));
+				breakPart(p, 3);
 			}));
 		}
 		at(t + 30, () -> server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
@@ -1294,14 +1295,67 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		Vec3 fwd = Vec3.directionFromRotation(0f, p.yBodyRot);
 		arrow.setPos(at.add(fwd.scale(2)).subtract(0, 0.25, 0));
 		arrow.setDeltaMovement(fwd.scale(-2));
-		com.projecthero.mod.ironman.HulkbusterShield.takeRaw(p, p.damageSources().arrow(arrow, null), com.projecthero.mod.ironman.HulkbusterHealth.pool(suit)[part] * of);
+		com.projecthero.mod.ironman.HulkbusterShield.takeRaw(p, p.damageSources().arrow(arrow, null), IronManEnergy.maxIntegrity(suit) * 0.151f * of); // (1 = a part's worth; which one breaks is chance)
+	}
+
+	/** That very part broken, and the 15% it stands for gone. */
+	private static void breakPart(ServerPlayer p, int part) {
+		ItemStack c = p.getItemBySlot(EquipmentSlot.CHEST);
+		int gone = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(c) | 1 << part;
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * (1f - 0.15f * Integer.bitCount(gone)));
+		com.projecthero.mod.ironman.HulkbusterParts.setPieces(c, gone, com.projecthero.mod.ironman.HulkbusterParts.missingPieces(c));
+	}
+
+	/** "flight/<suit>/gui<n>[/whole][/fp|ahead]": the little suit by the left edge while a suit comes in, part by part or whole. */
+	private static int flight(Minecraft mc, int t, String scene, String v) {
+		String[] a = scene.split("/");
+		boolean whole = scene.endsWith("/whole");
+		int gui = Integer.parseInt(a[2].substring(3));
+		String name = scene.replace('/', '_') + "_" + v;
+		at(t, () -> {
+			suit = a[1];
+			lockYaw = 180f;
+			lockPitch = 0f;
+			view(mc, "fp");
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, gui == 4 ? 960 : 720);
+			server(mc, p -> {
+				com.projecthero.mod.ironman.suit.MicroRepeaterCall.finishNow(p);
+				p.serverLevel().getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(base).inflate(60), e -> !(e instanceof net.minecraft.world.entity.player.Player)).forEach(e -> e.discard());
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -16, 0, -30, 16, 14, 16);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -16, -1, -30, 16, -1, 16);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				TonyStark.unlockTech(p, 99);
+				p.getInventory().clearContent();
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, whole ? ItemStack.EMPTY : new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS));
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 20, () -> {
+			mc.options.guiScale().set(gui);
+			mc.resizeDisplay();
+		});
+		at(t + 30, () -> server(mc, p -> {
+			p.connection.teleport(base.getX() - 4.5, base.getY(), base.getZ() - 17.5, 0f, 0f);
+			com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+		}));
+		at(t + 100, () -> server(mc, Hb2FilmHarness::home));
+		at(t + 125, () -> record(name, 100000));
+		at(t + 130, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(t + 132, () -> press(mc, GLFW.GLFW_KEY_H, false));
+		at(t + 140, () -> count2(mc, name));
+		at(t + 340, () -> {
+			rec = null;
+			count2(mc, name + " END");
+		});
+		return t + 350;
 	}
 
 	private static void parts(Minecraft mc, String what) {
 		server(mc, p -> {
 			var s = com.projecthero.mod.ironman.HulkbusterHealth.of(p);
-			System.out.println("[HARNESS] " + what + " hearts=" + p.getHealth() / 2 + " core=" + com.projecthero.mod.ironman.HulkbusterCore.left(p) + " int=" + IronManEnergy.integrity(p, suit)
-					+ (s == null ? " no suit" : " sum=" + s.sum() + " parts=" + java.util.Arrays.toString(new float[] { s.left(0), s.left(1), s.left(2), s.left(3), s.left(4), s.left(5) }) + " broken=" + s.broken()));
+			System.out.println("[HARNESS] " + what + " hearts=" + p.getHealth() / 2 + " int=" + IronManEnergy.integrity(p, suit)
+					+ (s == null ? " no suit" : " broken=" + s.broken()));
 		});
 	}
 
@@ -1375,43 +1429,43 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			at(c + 105, () -> mc.setScreen(null));
 			at(c + 110, () -> server(mc, p -> p.serverLevel().removeBlock(base.offset(0, 0, -2), false)));
 			end = c + 115;
-		} else if (how.equals("wear")) {
-			for (int part : new int[] { 2, 3, 4, 5, 0 }) {
-				for (int hit = 0; hit < 3; hit++) {
-					at(c, () -> server(mc, p -> shoot(p, part, 0.34f)));
-					c += 11;
+		} else if (how.equals("wear")) { // one part after another, a new one with V in between, thrown out at 0
+			int[] where = { 0, 3, 1, 4, 2, 5 };
+			for (int k = 0; k < 6; k++) {
+				int part = where[k];
+				at(c, () -> server(mc, p -> shoot(p, part, 0.4f)));
+				at(c + 12, () -> server(mc, p -> shoot(p, part, 0.6f)));
+				at(c + 20, () -> parts(mc, name + " hit"));
+				c += 34;
+				if (k == 2) {
+					int key = c;
+					if (suit(a[1])) {
+						at(key - 3, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+					}
+					at(key, () -> press(mc, GLFW.GLFW_KEY_V, true));
+					at(key + 2, () -> press(mc, GLFW.GLFW_KEY_V, false));
+					at(key + 5, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+					at(key + 200, () -> parts(mc, name + " new part"));
+					c += 215;
 				}
-				at(c, () -> parts(mc, name + " part " + part));
-				c += 8;
 			}
-			end = c + 20;
+			at(c, () -> server(mc, p -> shoot(p, 1, 3f)));
+			at(c + 5, () -> parts(mc, name + " thrown out"));
+			end = c + 70;
 		} else if (how.equals("pvp")) { // only the other player's sword
 			for (int i = 40; i <= 400; i += 40) {
 				at(t + 30 + i, () -> parts(mc, name + " sword"));
 			}
 			end = t + 440;
-		} else if (how.equals("save") || how.equals("end")) {
-			for (int hit = 0; hit < 3; hit++) {
-				at(c + hit * 12, () -> server(mc, p -> shoot(p, 1, 0.34f)));
+		} else if (how.equals("states")) { // the figure by itself: whole, each part broken in turn, all of them
+			at(c, () -> shot(mc, name + "_whole"));
+			for (int k = 0; k < 6; k++) {
+				int part = new int[] { 2, 5, 0, 1, 3, 4 }[k], n = k + 1;
+				at(c + 5 + k * 30, () -> server(mc, p -> breakPart(p, part)));
+				at(c + 10 + k * 30, () -> shot(mc, name + "_flash" + n));
+				at(c + 30 + k * 30, () -> shot(mc, name + "_broken" + n));
 			}
-			if (how.equals("save")) {
-				boolean two = suit(a[1]);
-				int k = c + 110;
-				if (two) {
-					at(k - 3, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
-				}
-				at(k, () -> press(mc, GLFW.GLFW_KEY_V, true));
-				at(k + 2, () -> press(mc, GLFW.GLFW_KEY_V, false));
-				at(k + 5, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
-				at(k + 20, () -> parts(mc, name + " called"));
-				end = k + 210;
-			} else {
-				for (int i = 60; i < 320; i += 60) { // the others take what comes meanwhile
-					int part = 2 + i / 60 % 4;
-					at(c + i, () -> server(mc, p -> shoot(p, part, 0.2f)));
-				}
-				end = c + 24 + 300 + 70;
-			}
+			end = c + 190;
 		} else {
 			at(t + 20, () -> server(mc, p -> {
 				Mob m = !how.equals("darkseid") ? com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes.DOOMSDAY.create(p.serverLevel()) : com.projecthero.mod.darkseid.entity.DarkseidEntityTypes.DARKSEID.create(p.serverLevel());
@@ -1672,7 +1726,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("helm/") ? helm(mc, t, j[0], v) : j[0].startsWith("doll/") ? doll(mc, t, j[0], v) : j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("helm/") ? helm(mc, t, j[0], v) : j[0].startsWith("doll/") ? doll(mc, t, j[0], v) : j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("flight/") ? flight(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

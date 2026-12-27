@@ -7,7 +7,6 @@ import static com.projecthero.mod.gametest.EraThreeTestKit.suited;
 import java.util.List;
 
 import com.projecthero.mod.ironman.HulkbusterAim;
-import com.projecthero.mod.ironman.HulkbusterCore;
 import com.projecthero.mod.ironman.HulkbusterHealth;
 import com.projecthero.mod.ironman.HulkbusterParts;
 import com.projecthero.mod.ironman.HulkbusterShield;
@@ -39,7 +38,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 (user): six health bars that are the integrity, and a pilot nothing reaches. Both Hulkbusters, the same rules. */
+/** v0.18.11 (user): one integrity, a random part broken for every 15% of it, and a pilot nothing reaches. Both Hulkbusters, the same rules. */
 public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 	private static final String[] SUITS = { HulkbusterParts.SUIT_ID, EraThree.HULKBUSTER };
 
@@ -47,21 +46,11 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 		return p.getItemBySlot(EquipmentSlot.CHEST);
 	}
 
-	private static void sums(GameTestHelper h, ServerPlayer p, String suit, String when) {
-		h.assertTrue(Math.abs(HulkbusterHealth.of(p, suit).sum() - IronManEnergy.integrity(p, suit)) < 0.06f,
-				suit + " " + when + ": the parts add up to " + HulkbusterHealth.of(p, suit).sum() + ", the integrity is " + IronManEnergy.integrity(p, suit));
-	}
-
 	private static void fresh(ServerPlayer p, String suit) {
 		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
 		HulkbusterShield.forget(p.getUUID());
 		p.invulnerableTime = 0;
 		p.setHealth(p.getMaxHealth());
-	}
-
-	private static void destroy(ServerPlayer p, String suit, int part) {
-		HulkbusterHealth.State s = HulkbusterHealth.of(p, suit);
-		HulkbusterHealth.commit(p, HulkbusterHealth.strike(s, part, s.left(part)));
 	}
 
 	/** The V2 throws its pilot out on the next suit tick (nothing changes slots inside a hit); the Hulkbuster I at once. */
@@ -90,7 +79,6 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 				h.assertTrue(p.getHealth() == hp && p.isAlive(), name + ": the pilot lost " + (hp - p.getHealth()));
 				h.assertTrue(p.hurtTime == 0, name + ": the pilot flinched");
 				h.assertTrue(IronManEnergy.integrity(p, suit) < whole, name + ": the suit lost nothing");
-				sums(h, p, suit, name);
 			}
 			leave(h, p);
 		}
@@ -140,7 +128,6 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 			p.setTicksFrozen(100);
 			HulkbusterShield.tick(p);
 			h.assertTrue(p.getTicksFrozen() == 0, suit + ": no frost inside");
-			sums(h, p, suit, "after that");
 			p.die(p.damageSources().generic());
 			h.assertTrue(p.getHealth() == hp && p.isAlive() && thrownOut(p, suit), suit + ": a killing move spends the suit, not the pilot");
 			p.hurt(p.damageSources().generic(), 15f);
@@ -168,7 +155,153 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** The part a hit lands on: from the front, high, low, left and right, an arrow, a blast; what doesn't fit goes to the chest. */
+	private static int broken(ServerPlayer p, String suit) {
+		return HulkbusterHealth.of(p, suit).broken();
+	}
+
+	/** One part for every 15% lost, by the threshold and not by the hit; the sixth at 10% left; the hit that empties it breaks no more. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aPartBreaksForEveryFifteenPercent(GameTestHelper h) {
+		h.assertTrue(HulkbusterHealth.dueAt(86f, 100f) == 0 && HulkbusterHealth.dueAt(85f, 100f) == 1 && HulkbusterHealth.dueAt(25f, 100f) == 5
+				&& HulkbusterHealth.dueAt(10f, 100f) == 6 && HulkbusterHealth.dueAt(0f, 100f) == 6, "one at 85%, five at 25%, all six at 10%");
+		for (String suit : SUITS) {
+			ServerPlayer p = suited(h, suit);
+			float max = IronManEnergy.maxIntegrity(suit);
+			for (int step = 0; step <= 6; step++) {
+				for (float at : new float[] { 0.02f, 0.13f }) { // (just past the step, and just before the next)
+					if (step == 6 && at > 0.05f) {
+						continue;
+					}
+					HulkbusterShield.forget(p.getUUID());
+					p.invulnerableTime = 0;
+					p.hurt(p.damageSources().generic(), IronManEnergy.integrity(p, suit) - max * (1f - 0.15f * step - at));
+					h.assertTrue(Integer.bitCount(broken(p, suit)) == step, suit + " with " + IronManEnergy.integrity(p, suit) + ": " + broken(p, suit));
+				}
+			}
+			fresh(p, suit);
+			HulkbusterParts.setPieces(chest(p), 0, 0);
+			p.hurt(p.damageSources().generic(), max * 0.5f);
+			h.assertTrue(Integer.bitCount(broken(p, suit)) == 3, suit + ": one big hit over three steps breaks three");
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	/** A new part gives 10%, not 15%: the next scratch must not break one for that. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aNewPartIsNotUndoneByTheNextScratch(GameTestHelper h) {
+		for (String suit : SUITS) {
+			ServerPlayer p = suited(h, suit);
+			float max = IronManEnergy.maxIntegrity(suit);
+			p.hurt(p.damageSources().generic(), max * 0.56f);
+			int three = broken(p, suit);
+			h.assertTrue(Integer.bitCount(three) == 3, suit + ": three at 44%");
+			HulkbusterHealth.fitted(p, suit, Integer.numberOfTrailingZeros(three));
+			h.assertTrue(near(IronManEnergy.integrity(p, suit), 0.54f * max) && Integer.bitCount(broken(p, suit)) == 2, suit + ": 54%, two broken");
+			HulkbusterShield.forget(p.getUUID());
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), 10f);
+			h.assertTrue(Integer.bitCount(broken(p, suit)) == 2, suit + ": a scratch breaks nothing");
+			HulkbusterShield.forget(p.getUUID());
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), max * 0.15f);
+			h.assertTrue(Integer.bitCount(broken(p, suit)) == 3, suit + ": past the next step one more");
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	/** User: "the head and kinda the chest get mainly targetted": a blow at the head breaks any part, each about as often as the others. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void whichPartBreaksIsChance(GameTestHelper h) {
+		RandomSource rnd = RandomSource.create(7);
+		float[] head = { 1f, 0f, 0f, 0f, 0f, 0f };
+		for (String suit : SUITS) {
+			float max = IronManEnergy.maxIntegrity(suit);
+			int[] first = new int[HulkbusterHealth.COUNT];
+			for (int i = 0; i < 1200; i++) {
+				ItemStack c = new ItemStack(IronManItems.armor(suit, ArmorItem.Type.CHESTPLATE));
+				int one = HulkbusterHealth.struck(c, max, max * 0.84f, head, rnd);
+				h.assertTrue(Integer.bitCount(one) == 1 && HulkbusterParts.brokenPieces(c) == one, suit + ": one part");
+				first[Integer.numberOfTrailingZeros(one)]++;
+				int two = HulkbusterHealth.struck(c, max * 0.84f, max * 0.69f, head, rnd);
+				h.assertTrue(Integer.bitCount(two) == 1 && (two & one) == 0, suit + ": then another one, never the same");
+			}
+			for (int n : first) { // 200 each on average
+				h.assertTrue(n > 140 && n < 260, suit + ": " + java.util.Arrays.toString(first));
+			}
+		}
+		h.succeed();
+	}
+
+	/** Parked, folded and hit while parked: the same broken parts, and the same rule. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aParkedSuitKeepsItsBrokenParts(GameTestHelper h) {
+		for (String suit : SUITS) {
+			ServerPlayer p = suited(h, suit);
+			float max = IronManEnergy.maxIntegrity(suit);
+			EraThreeTestKit.breakParts(p, HulkbusterHealth.LARM, HulkbusterHealth.HEAD);
+			int was = broken(p, suit);
+			IronManSentryEntity stands = IronManSentryEntity.deploy(p);
+			h.assertTrue(stands != null && near(stands.integrity(), max * 0.7f) && HulkbusterParts.brokenPieces(stands.stack(1)) == was, suit + ": parked as it was");
+			ItemStack folded = stands.stack(1).copy();
+			IronManEnergy.stampStack(folded, IronManEnergy.FULL, stands.integrity());
+			h.assertTrue(HulkbusterParts.brokenPieces(folded) == was, suit + ": and folded");
+			stands.setIntegrity(max * 0.56f);
+			stands.hurt(p.damageSources().generic(), max * 0.04f); // (parked, the V2 takes half)
+			h.assertTrue(Integer.bitCount(HulkbusterParts.brokenPieces(stands.stack(1))) == 3, suit + ": hit past the next step, one more breaks");
+			stands.setIntegrity(max);
+			h.assertTrue(HulkbusterParts.brokenPieces(stands.stack(1)) == 0, suit + ": repaired in full, all back");
+			stands.discard();
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	private static ItemStack partHealth(String suit, float... v) {
+		ItemStack c = new ItemStack(IronManItems.armor(suit, ArmorItem.Type.CHESTPLATE));
+		List<Float> l = new java.util.ArrayList<>();
+		for (float f : v) {
+			l.add(f);
+		}
+		c.set(ModDataComponents.HULKBUSTER_PARTS, List.copyOf(l));
+		return c;
+	}
+
+	/** Suits from the days of the part health: the integrity they had, and what was broken stays broken as far as the 15% allow. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void suitsWithPartHealthComeOver(GameTestHelper h) {
+		String one = HulkbusterParts.SUIT_ID, two = EraThree.HULKBUSTER;
+		int rarm = 1 << HulkbusterHealth.RARM, head = 1 << HulkbusterHealth.HEAD, larm = 1 << HulkbusterHealth.LARM;
+		// 440 of 1500 lost (29%): one step, so one of the two broken parts stays, and that the arm
+		ItemStack c = partHealth(one, 180, 50, 0, 210, 0, 0, head | rarm);
+		h.assertTrue(HulkbusterParts.brokenPieces(c) == rarm, "one of two: " + HulkbusterParts.brokenPieces(c));
+		IronManEnergy.stampStack(c, IronManEnergy.FULL, 1060f);
+		h.assertTrue(HulkbusterParts.brokenPieces(c) == rarm && !c.has(ModDataComponents.HULKBUSTER_PARTS) && near(IronManEnergy.stackIntegrity(c, one), 1060), "written over, the same");
+		// 850 lost (32%): both stay
+		c = partHealth(two, 250, 0, 200, 400, 0, 0, head | rarm);
+		h.assertTrue(HulkbusterParts.brokenPieces(c) == (head | rarm), "both");
+		// a scratch (4%): nothing stays broken, and a suit nobody broke has nothing broken
+		h.assertTrue(HulkbusterParts.brokenPieces(partHealth(one, 0, 0, 60, 0, 0, 0, larm)) == 0, "under 15%");
+		h.assertTrue(HulkbusterParts.brokenPieces(partHealth(two, 100, 300, 200, 200, 100, 100, 0)) == 0, "none broken, none made up");
+		for (String suit : SUITS) { // worn: the next look at it writes it over, integrity untouched, and it saves and loads
+			ServerPlayer p = suited(h, suit);
+			float left = IronManEnergy.maxIntegrity(suit) * 0.6f;
+			IronManEnergy.setIntegrity(p, suit, left);
+			ItemStack worn = chest(p);
+			worn.set(ModDataComponents.HULKBUSTER_PARTS, List.of(0f, IronManEnergy.maxIntegrity(suit) * 0.3f, 210f, 0f, 0f, 0f, (float) larm));
+			worn.set(ModDataComponents.HULKBUSTER_CORE, 12345L);
+			ItemStack loaded = ItemStack.parseOptional(h.getLevel().registryAccess(), (net.minecraft.nbt.CompoundTag) worn.save(h.getLevel().registryAccess()));
+			h.assertTrue(HulkbusterParts.brokenPieces(loaded) == larm, suit + ": saved and loaded");
+			HulkbusterHealth.follow(worn, left);
+			h.assertTrue(broken(p, suit) == larm && near(IronManEnergy.integrity(p, suit), left) && !worn.has(ModDataComponents.HULKBUSTER_PARTS)
+					&& !worn.has(ModDataComponents.HULKBUSTER_CORE), suit + ": worn");
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	/** Where a hit lands: the sparks, and the part that would break if it were not left to chance ({@code RANDOM_PART}). */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aHitWearsWhereItLands(GameTestHelper h) {
 		RandomSource rnd = RandomSource.create(5);
@@ -191,99 +324,6 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 		h.assertTrue(w[HulkbusterHealth.HEAD] == 1f, "an arrow in the face");
 		w = HulkbusterAim.weights(feet, 0f, tall, h.getLevel().damageSources().fall(), rnd);
 		h.assertTrue(w[HulkbusterHealth.LLEG] == w[HulkbusterHealth.RLEG] && w[HulkbusterHealth.TORSO] == 0f, "a fall is the legs'");
-		for (String suit : SUITS) {
-			HulkbusterHealth.State s = HulkbusterHealth.whole(suit);
-			s = HulkbusterHealth.strike(s, HulkbusterHealth.HEAD, s.max(HulkbusterHealth.HEAD) + 30f);
-			h.assertTrue(s.broken() == 1 << HulkbusterHealth.HEAD && near(s.damage()[HulkbusterHealth.TORSO], 30), suit + ": the rest goes to the chest");
-			s = HulkbusterHealth.strike(s, HulkbusterHealth.TORSO, s.left(HulkbusterHealth.TORSO) + 80f);
-			h.assertTrue(near(s.damage()[HulkbusterHealth.LARM], 20) && near(s.damage()[HulkbusterHealth.RLEG], 20), suit + ": and then to the others alike");
-			h.assertTrue(HulkbusterHealth.strike(s, HulkbusterHealth.LARM, 99999f).sum() < 0.01f, suit + ": it can be beaten");
-		}
-		h.succeed();
-	}
-
-	/** Random hits and repairs of every kind: the sum is the integrity, and nothing is ever gained by parking, racking or folding. */
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void theSumIsAlwaysTheIntegrity(GameTestHelper h) {
-		RandomSource rnd = RandomSource.create(11);
-		for (String suit : SUITS) {
-			ServerPlayer p = suited(h, suit);
-			for (int i = 0; i < 400; i++) {
-				float now = IronManEnergy.integrity(p, suit);
-				if (rnd.nextInt(3) == 0) {
-					IronManEnergy.setIntegrity(p, suit, now + rnd.nextFloat() * 120f);
-				} else {
-					HulkbusterHealth.State s = HulkbusterHealth.of(p, suit);
-					HulkbusterHealth.commit(p, HulkbusterHealth.strike(s, rnd.nextInt(6), Math.min(rnd.nextFloat() * 90f, s.sum() * 0.5f)));
-				}
-				sums(h, p, suit, "step " + i);
-			}
-			IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
-			h.assertTrue(HulkbusterHealth.of(p, suit).broken() == 0 && !chest(p).has(ModDataComponents.HULKBUSTER_PARTS), suit + ": whole again, nothing left on it");
-			destroy(p, suit, HulkbusterHealth.LARM);
-			HulkbusterHealth.commit(p, HulkbusterHealth.strike(HulkbusterHealth.of(p, suit), HulkbusterHealth.TORSO, 100f));
-			HulkbusterHealth.State before = HulkbusterHealth.of(p, suit);
-			IronManSentryEntity stands = IronManSentryEntity.deploy(p);
-			h.assertTrue(stands != null && near(stands.integrity(), before.sum()), suit + ": parked with what it had");
-			HulkbusterHealth.State parked = HulkbusterHealth.read(suit, stands.stack(1), stands.integrity());
-			for (int i = 0; i < 6; i++) {
-				h.assertTrue(near(parked.left(i), before.left(i)) && parked.gone(i) == before.gone(i), suit + ": part " + i + " the same when parked");
-			}
-			ItemStack folded = stands.stack(1).copy();
-			IronManEnergy.stampStack(folded, IronManEnergy.FULL, stands.integrity());
-			h.assertTrue(near(HulkbusterHealth.read(suit, folded, stands.integrity()).left(HulkbusterHealth.TORSO), before.left(HulkbusterHealth.TORSO)), suit + ": and folded");
-			stands.hurt(p.damageSources().generic(), 60f);
-			h.assertTrue(near(HulkbusterHealth.read(suit, stands.stack(1), stands.integrity()).sum(), stands.integrity()), suit + ": a parked suit's parts add up too");
-			stands.discard();
-			leave(h, p);
-		}
-		h.succeed();
-	}
-
-	/** Suits from before: the integrity they had, split by size; what was broken stays broken. */
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void oldSavesKeepTheirIntegrity(GameTestHelper h) {
-		ItemStack one = new ItemStack(IronManItems.armor(HulkbusterParts.SUIT_ID, ArmorItem.Type.CHESTPLATE));
-		HulkbusterHealth.State s = HulkbusterHealth.read(HulkbusterParts.SUIT_ID, one, 750f);
-		h.assertTrue(near(s.sum(), 750) && near(s.left(HulkbusterHealth.TORSO), 240) && near(s.left(HulkbusterHealth.HEAD), 90) && s.broken() == 0, "half of everything");
-		HulkbusterParts.setPieces(one, 1 << HulkbusterHealth.RARM | 1 << HulkbusterHealth.HEAD, 0);
-		s = HulkbusterHealth.read(HulkbusterParts.SUIT_ID, one, 1000f);
-		h.assertTrue(near(s.sum(), 1000) && s.broken() == (1 << HulkbusterHealth.RARM | 1 << HulkbusterHealth.HEAD) && s.left(HulkbusterHealth.RARM) < 0.1f, "the broken arm and head carry the loss first");
-		s = HulkbusterHealth.read(HulkbusterParts.SUIT_ID, one, 1400f);
-		h.assertTrue(near(s.sum(), 1400) && s.gone(HulkbusterHealth.RARM) && s.gone(HulkbusterHealth.HEAD), "a patched-up suit keeps its broken parts");
-		ItemStack two = new ItemStack(IronManItems.armor(EraThree.HULKBUSTER, ArmorItem.Type.CHESTPLATE));
-		two.set(ModDataComponents.HULKBUSTER_PARTS, List.of(0f, 50f, 0f, 400f, 0f, 0f, 8f));
-		s = HulkbusterHealth.read(EraThree.HULKBUSTER, two, 2150f);
-		h.assertTrue(near(s.sum(), 2150) && s.gone(HulkbusterHealth.RARM) && near(s.left(HulkbusterHealth.TORSO), 700), "a V2 as it was");
-		h.succeed();
-	}
-
-	/** Chest broken: 15 s, the others take the hits; a new chest saves it, none ends it. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void aBrokenChestCountsDown(GameTestHelper h) {
-		for (String suit : SUITS) {
-			ServerPlayer p = suited(h, suit);
-			HulkbusterCore.tick(p);
-			h.assertTrue(HulkbusterCore.left(p) < 0, suit + ": no countdown on a whole suit");
-			destroy(p, suit, HulkbusterHealth.TORSO);
-			HulkbusterCore.tick(p);
-			h.assertTrue(HulkbusterCore.left(p) == HulkbusterCore.TICKS, suit + ": 15 seconds, " + HulkbusterCore.left(p));
-			float before = IronManEnergy.integrity(p, suit);
-			p.invulnerableTime = 0;
-			p.hurt(p.damageSources().generic(), 40f);
-			h.assertTrue(IronManEnergy.integrity(p, suit) < before && IronManArmor.wearingFullSuit(p, suit), suit + ": the other parts take it");
-			// a new chest
-			HulkbusterHealth.commit(p, HulkbusterHealth.fit(HulkbusterHealth.of(p, suit), HulkbusterHealth.TORSO, HulkbusterHealth.SPARE));
-			h.assertTrue(HulkbusterCore.left(p) < 0 && near(HulkbusterHealth.of(p, suit).health(HulkbusterHealth.TORSO) * 100, 50), suit + ": saved, half a chest");
-			// and none
-			destroy(p, suit, HulkbusterHealth.TORSO);
-			HulkbusterCore.tick(p);
-			chest(p).set(ModDataComponents.HULKBUSTER_CORE, p.level().getGameTime());
-			float hp = p.getHealth();
-			HulkbusterCore.tick(p);
-			h.assertTrue(thrownOut(p, suit) && p.getHealth() == hp, suit + ": thrown out unhurt");
-			leave(h, p);
-		}
 		h.succeed();
 	}
 

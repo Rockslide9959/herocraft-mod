@@ -143,8 +143,8 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 				: "+" + rate(IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND) + "/s", 30);
 		g.drawString(font, rv, 139, 41, eraOne && !gantry ? IronManGui.TEXT_MUTED : IronManGui.CYAN, false);
 
-		if (leftPos > HulkbusterHealthHud.W + 5 && menu.hasStoredSuit() && suitId != null && com.projecthero.mod.ironman.HulkbusterHealth.has(suitId)) { // v0.18.11: its six parts, beside the screen
-			HulkbusterHealthHud.loose(g, font, pieces()[1], IronManEnergy.stackIntegrity(pieces()[1], suitId), -HulkbusterHealthHud.W - 4, 17, minecraft.level.getGameTime());
+		if (leftPos > HulkbusterHealthHud.W + 5 && menu.hasStoredSuit() && suitId != null && com.projecthero.mod.ironman.HulkbusterHealth.has(suitId)) { // v0.18.11: which of its parts work, beside the screen
+			HulkbusterHealthHud.loose(g, pieces()[1], IronManEnergy.stackIntegrity(pieces()[1], suitId), -HulkbusterHealthHud.W - 4, 17, minecraft.level.getGameTime());
 		}
 		if (menu.hasStoredSuit()) {
 			// v0.16.1 comic rework: integrity first; the second row is the reactor (v0.17.7: no absorb share any more)

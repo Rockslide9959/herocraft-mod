@@ -1,6 +1,5 @@
 package com.projecthero.mod.ironman;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import com.projecthero.mod.attachment.ModAttachments;
@@ -17,28 +16,27 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * v0.18.11 (user: "each part of the armour have a health bar and the sum of the healthbars make up its entire integrity"): the six parts'
- * health of both Hulkbusters, I ({@code mark_8}) and V2 ({@code hulkbuster_2}).
+ * The damage of both Hulkbusters, I ({@code mark_8}) and V2 ({@code hulkbuster_2}): ONE pool, the suit's integrity, and which of its six
+ * parts are broken. The parts have no health of their own: for every {@link #STEP} (15%) of the pool a hit takes, one more breaks.
  *
- * <p>What each part has lost is kept on the CHESTPLATE ({@link ModDataComponents#HULKBUSTER_PARTS}: six amounts and the mask of broken
- * parts), so it goes wherever the suit goes. The suit's integrity is always their sum: whoever writes an integrity
- * ({@link IronManEnergy#setIntegrity}, {@link IronManEnergy#stampStack}, a parked suit) has the parts follow it ({@link #follow}), and a hit
- * or a new part changes the parts and has the integrity follow them ({@link #commit}). {@link #read} settles any difference that is left
- * (an old save, a suit written on one side only): a loss is spread over what is left, a repair goes to the chest first and then to every
- * part alike.
+ * <p>v0.18.11: for a while each part had its own health and the hits landed where they struck; the user tried it ("it still seems like the
+ * head and kinda the chest get mainly targetted") and chose the old system again. What is different from before: WHICH part breaks is random
+ * ({@link #RANDOM_PART}), not where the hit landed.
  *
- * <p>A part is broken once it has nothing left, and works again when repairs have brought it back to {@link #WORKS_AT}. The Hulkbuster I
- * also keeps {@link ModDataComponents#HULKBUSTER_PIECES} in step (broken, and which limbs are off it in a swap).
+ * <p>The broken parts are kept on the CHESTPLATE ({@link ModDataComponents#HULKBUSTER_PIECES}), so they go wherever the suit goes; the
+ * integrity is kept where every suit's is. A broken part works again when Veronica brings a new one, or once the suit is repaired in full.
+ * Suits from the days of the part health ({@link ModDataComponents#HULKBUSTER_PARTS}) are read by {@link #fromPartHealth}.
  */
 public final class HulkbusterHealth {
 	public static final int HEAD = 0, TORSO = 1, LARM = 2, RARM = 3, LLEG = 4, RLEG = 5, COUNT = 6;
-	/** A broken part works again once repairs have brought it back this far. */
-	public static final float WORKS_AT = 0.25f;
-	/** A new part from Veronica comes with this much of its own health (she flies the light spares). */
-	public static final float SPARE = 0.5f;
-	/** The Hulkbuster I's 1500 and the V2's 2600, shared out: head, chest, left / right arm, left / right leg. */
-	private static final float[] POOL_1 = { 180f, 480f, 210f, 210f, 210f, 210f }, POOL_2 = { 250f, 750f, 400f, 400f, 400f, 400f };
-	private static final float EPS = 0.02f;
+	/** One more part breaks for every this share of the suit's integrity lost: the sixth at 10% left. */
+	public static final float STEP = 0.15f;
+	/** Which part breaks: any that still works (true), or the one the hit struck (false, as it was up to v0.18.10). */
+	public static final boolean RANDOM_PART = true;
+	/** A new part from Veronica gives the suit this share of its integrity back, but never past {@link #POD_HEAL_CAP}. */
+	public static final float POD_HEAL = 0.10f, POD_HEAL_CAP = 0.55f;
+	/** This close to the full integrity a suit is whole, and so is every part. */
+	private static final float WHOLE = 0.5f;
 
 	private HulkbusterHealth() {
 	}
@@ -48,44 +46,21 @@ public final class HulkbusterHealth {
 		return HulkbusterParts.SUIT_ID.equals(suitId) || HulkbusterPlates.SUIT.equals(suitId);
 	}
 
-	/** What each part can take. Never changed by anybody. */
-	public static float[] pool(String suitId) {
-		return HulkbusterParts.SUIT_ID.equals(suitId) ? POOL_1 : POOL_2;
-	}
-
 	// ======================================================================== one reading
 
-	/** The six parts of one suit: what each has lost, and which are broken. */
-	public record State(String suit, float[] damage, int broken) {
-		public float max(int part) {
-			return pool(suit)[part];
+	/** One suit: what it has left, and which of its parts are broken. */
+	public record State(String suit, float integrity, int broken) {
+		public float max() {
+			return IronManEnergy.maxIntegrity(suit);
 		}
 
-		/** Health left, in points. */
-		public float left(int part) {
-			return Math.max(0f, max(part) - damage[part]);
-		}
-
-		/** Health left, 0..1. A broken part under repair is above 0 and still {@link #gone}. */
-		public float health(int part) {
-			return Mth.clamp(left(part) / max(part), 0f, 1f);
+		/** The suit's integrity, 0..1. */
+		public float fraction() {
+			return Mth.clamp(integrity / Math.max(1f, max()), 0f, 1f);
 		}
 
 		public boolean gone(int part) {
 			return (broken & 1 << part) != 0;
-		}
-
-		/** The suit's integrity. */
-		public float sum() {
-			float s = 0f;
-			for (int i = 0; i < COUNT; i++) {
-				s += left(i);
-			}
-			return s;
-		}
-
-		public float max() {
-			return total(pool(suit));
 		}
 
 		public int arms() {
@@ -98,199 +73,20 @@ public final class HulkbusterHealth {
 	}
 
 	public static State whole(String suit) {
-		return new State(suit, new float[COUNT], 0);
+		return new State(suit, IronManEnergy.maxIntegrity(suit), 0);
 	}
 
-	private static float total(float[] a) {
-		float s = 0f;
-		for (float f : a) {
-			s += f;
-		}
-		return s;
+	/** How many parts break on the way from full down to this integrity: one per {@link #STEP} lost (0..6). */
+	public static int dueAt(float integrity, float max) {
+		return max <= 0f ? 0 : Math.min(COUNT, (int) Math.floor(Math.max(0f, max - integrity) / max / STEP + 1.0e-4f));
 	}
 
-	// ======================================================================== wear and repair (each returns a new reading)
-
-	/**
-	 * A hit of {@code amount} on the parts by {@code weights}. What a part can't take goes to the chest, and what the chest can't take over the
-	 * rest by what they have left.
-	 */
-	public static State strike(State s, float[] weights, float amount) {
-		float[] d = s.damage.clone(), pool = pool(s.suit);
-		float rest = Math.max(0f, amount);
-		float all = total(weights);
-		if (all > 0f) {
-			float over = 0f;
-			for (int i = 0; i < COUNT; i++) {
-				float part = rest * weights[i] / all, take = Math.min(part, pool[i] - d[i]);
-				d[i] += take;
-				over += part - take;
-			}
-			rest = over;
-			float chest = Math.min(rest, pool[TORSO] - d[TORSO]);
-			d[TORSO] += chest;
-			rest -= chest;
-		}
-		if (rest > 1.0e-4f) {
-			spread(d, pool, rest);
-		}
-		return new State(s.suit, d, breaks(d, pool, s.broken));
-	}
-
-	/** All of it on one part. */
-	public static State strike(State s, int part, float amount) {
-		float[] w = new float[COUNT];
-		w[part] = 1f;
-		return strike(s, w, amount);
-	}
-
-	/** {@code amount} over all the parts, by what each has left. */
-	private static void spread(float[] d, float[] pool, float amount) {
-		float left = total(pool) - total(d);
-		if (left <= 0f) {
-			return;
-		}
-		float k = Math.min(1f, amount / left);
-		for (int i = 0; i < COUNT; i++) {
-			d[i] += (pool[i] - d[i]) * k;
-		}
-	}
-
-	private static int breaks(float[] d, float[] pool, int broken) {
-		for (int i = 0; i < COUNT; i++) {
-			if (d[i] >= pool[i] - 0.05f) {
-				broken |= 1 << i;
-			}
-		}
-		return broken;
-	}
-
-	/**
-	 * A repair of {@code amount} for no part in particular (a platform, the Gantry, iron): a broken chest first, until it works again, then
-	 * every part by what it has lost. A limb that is off the suit ({@code missing}) waits until the rest is whole.
-	 */
-	public static State heal(State s, float amount, int missing) {
-		float[] d = s.damage.clone(), pool = pool(s.suit);
-		float rest = Math.max(0f, amount);
-		if (s.gone(TORSO)) {
-			float need = Math.min(rest, Math.max(0f, d[TORSO] - pool[TORSO] * (1f - WORKS_AT)));
-			d[TORSO] -= need;
-			rest -= need;
-		}
-		for (int pass = 0; pass < 2 && rest > 0f; pass++) {
-			float lost = 0f;
-			for (int i = 0; i < COUNT; i++) {
-				lost += pass == 0 && (missing & 1 << i) != 0 ? 0f : d[i];
-			}
-			if (lost <= 0f) {
-				continue;
-			}
-			float k = Math.min(1f, rest / lost);
-			for (int i = 0; i < COUNT; i++) {
-				if (pass == 1 || (missing & 1 << i) == 0) {
-					rest -= d[i] * k;
-					d[i] = k >= 1f ? 0f : d[i] * (1f - k);
-				}
-			}
-		}
-		return new State(s.suit, d, works(d, pool, s.broken));
-	}
-
-	/** {@code part} back to at least {@code fraction} of its health, and working. */
-	public static State fit(State s, int part, float fraction) {
-		float[] d = s.damage.clone();
-		d[part] = Math.min(d[part], s.max(part) * (1f - fraction));
-		return new State(s.suit, d, s.broken & ~(1 << part));
-	}
-
-	private static int works(float[] d, float[] pool, int broken) {
-		for (int i = 0; i < COUNT; i++) {
-			if (d[i] <= pool[i] * (1f - WORKS_AT) + 0.01f) {
-				broken &= ~(1 << i);
-			}
-		}
-		return broken;
+	/** The integrity after a new part: +{@link #POD_HEAL} of the max, capped at {@link #POD_HEAL_CAP} (never lowered). */
+	public static float afterPod(float now, float max) {
+		return Math.max(now, Math.min(now + POD_HEAL * max, POD_HEAL_CAP * max));
 	}
 
 	// ======================================================================== on the chestplate
-
-	/** The parts of the suit whose chestplate is {@code chest} and which has {@code integrity} left (worn, parked or racked; both sides). */
-	public static State read(String suit, ItemStack chest, float integrity) {
-		float[] pool = pool(suit);
-		float max = total(pool), lost = Mth.clamp(max - integrity, 0f, max);
-		if (chest == null || chest.isEmpty()) {
-			return lost <= EPS ? whole(suit) : strike(whole(suit), new float[COUNT], lost);
-		}
-		List<Float> v = chest.get(ModDataComponents.HULKBUSTER_PARTS);
-		if (v == null || v.size() <= COUNT) {
-			return old(suit, chest, lost);
-		}
-		float[] d = new float[COUNT];
-		for (int i = 0; i < COUNT; i++) {
-			d[i] = Mth.clamp(v.get(i), 0f, pool[i]);
-		}
-		State s = new State(suit, d, breaks(d, pool, Math.round(v.get(COUNT)) & 0x3F));
-		float had = total(d);
-		if (lost > had + EPS) {
-			return strike(s, new float[COUNT], lost - had);
-		}
-		return lost < had - EPS ? heal(s, had - lost, HulkbusterParts.missingPieces(chest)) : s;
-	}
-
-	/**
-	 * A suit from before the parts had health: what it has lost is the broken parts' first (they stay broken until a repair), the rest is
-	 * shared out by the parts' size.
-	 */
-	private static State old(String suit, ItemStack chest, float lost) {
-		int broken = HulkbusterParts.SUIT_ID.equals(suit) ? HulkbusterParts.brokenPieces(chest) : 0;
-		State s = whole(suit);
-		if (broken != 0 && lost > EPS) {
-			float[] w = new float[COUNT];
-			float room = 0f;
-			for (int i = 0; i < COUNT; i++) {
-				w[i] = (broken & 1 << i) != 0 ? s.max(i) : 0f;
-				room += w[i];
-			}
-			float now = Math.min(lost, room);
-			s = strike(s, w, now);
-			lost -= now;
-		}
-		if (lost > EPS) {
-			s = strike(s, new float[COUNT], lost);
-		}
-		return new State(suit, s.damage, s.broken | broken);
-	}
-
-	/** Keep {@code s} on its chestplate. {@code missing} = the Hulkbuster I's limbs that are off it. */
-	public static void write(ItemStack chest, State s, int missing) {
-		if (chest == null || chest.isEmpty()) {
-			return;
-		}
-		if (s.broken == 0 && total(s.damage) < EPS) {
-			if (chest.has(ModDataComponents.HULKBUSTER_PARTS)) {
-				chest.remove(ModDataComponents.HULKBUSTER_PARTS);
-			}
-		} else {
-			List<Float> v = new ArrayList<>(COUNT + 1);
-			for (float f : s.damage) {
-				v.add(f);
-			}
-			v.add((float) s.broken);
-			if (!v.equals(chest.get(ModDataComponents.HULKBUSTER_PARTS))) {
-				chest.set(ModDataComponents.HULKBUSTER_PARTS, List.copyOf(v));
-			}
-		}
-		if (HulkbusterParts.SUIT_ID.equals(s.suit)) {
-			HulkbusterParts.setPieces(chest, s.broken, missing & s.broken);
-		}
-		if (!s.gone(TORSO) && chest.has(ModDataComponents.HULKBUSTER_CORE)) {
-			chest.remove(ModDataComponents.HULKBUSTER_CORE); // the reactor has its housing again
-		}
-	}
-
-	public static void write(ItemStack chest, State s) {
-		write(chest, s, HulkbusterParts.missingPieces(chest));
-	}
 
 	/** Is {@code chest} the chestplate of a suit with parts? Its suit, or null. */
 	public static String suitOf(ItemStack chest) {
@@ -298,25 +94,75 @@ public final class HulkbusterHealth {
 				&& has(a.suitId()) ? a.suitId() : null;
 	}
 
-	/** Somebody has just given the suit {@code integrity}: its parts follow, wherever the chestplate is. True if they changed. */
+	/** The suit whose chestplate is {@code chest} and which has {@code integrity} left (worn, parked or racked; both sides). */
+	public static State read(String suit, ItemStack chest, float integrity) {
+		float max = IronManEnergy.maxIntegrity(suit);
+		return new State(suit, Mth.clamp(integrity, 0f, max), HulkbusterParts.brokenPieces(chest));
+	}
+
+	/** Somebody has just given the suit {@code integrity}: a whole suit has no broken parts. True if the chestplate changed. */
 	public static boolean follow(ItemStack chest, float integrity) {
 		String suit = suitOf(chest);
 		if (suit == null) {
 			return false;
 		}
-		List<Float> was = chest.get(ModDataComponents.HULKBUSTER_PARTS);
-		write(chest, read(suit, chest, integrity));
-		return !java.util.Objects.equals(was, chest.get(ModDataComponents.HULKBUSTER_PARTS));
-	}
-
-	/** A parked suit is hit for {@code amount} on the parts by {@code weights}. False if {@code chest} is no Hulkbuster's. */
-	public static boolean struck(ItemStack chest, float integrity, float amount, float[] weights) {
-		String suit = suitOf(chest);
-		if (suit == null) {
+		boolean old = chest.has(ModDataComponents.HULKBUSTER_PARTS) || chest.has(ModDataComponents.HULKBUSTER_CORE);
+		boolean healed = integrity >= IronManEnergy.maxIntegrity(suit) - WHOLE && chest.has(ModDataComponents.HULKBUSTER_PIECES);
+		if (!old && !healed) {
 			return false;
 		}
-		write(chest, strike(read(suit, chest, integrity), weights, amount));
+		HulkbusterParts.setPieces(chest, healed ? 0 : HulkbusterParts.brokenPieces(chest), healed ? 0 : HulkbusterParts.missingPieces(chest));
 		return true;
+	}
+
+	/**
+	 * A hit took the suit from {@code before} to {@code after}: one part breaks for every {@link #STEP} crossed. (Crossed, not "as many as the
+	 * integrity calls for": a new part heals only 10%, and the next scratch would break one again.) A hit that empties it breaks no more: it is
+	 * thrown off as it is. {@code where} = the share each part takes ({@link HulkbusterAim}). Returns the parts broken now, a bit each.
+	 */
+	public static int struck(ItemStack chest, float before, float after, float[] where, RandomSource rnd) {
+		String suit = suitOf(chest);
+		if (suit == null || after <= 0f || after >= before) {
+			return 0;
+		}
+		float max = IronManEnergy.maxIntegrity(suit);
+		int broken = HulkbusterParts.brokenPieces(chest), now = 0;
+		for (int n = dueAt(after, max) - dueAt(Math.min(before, max), max); n > 0; n--) {
+			int part = pick(broken | now, RANDOM_PART || now != 0 ? null : where, rnd);
+			if (part < 0) {
+				break;
+			}
+			now |= 1 << part;
+		}
+		if (now != 0) {
+			HulkbusterParts.setPieces(chest, broken | now, HulkbusterParts.missingPieces(chest));
+		}
+		return now;
+	}
+
+	/** One of the working parts: any, or by the shares in {@code where}. -1 = none left. */
+	private static int pick(int broken, float[] where, RandomSource rnd) {
+		float[] w = new float[COUNT];
+		float all = 0f;
+		for (int i = 0; i < COUNT; i++) {
+			w[i] = (broken & 1 << i) != 0 ? 0f : where == null ? 1f : where[i];
+			all += w[i];
+		}
+		if (all <= 0f) {
+			return where == null ? -1 : pick(broken, null, rnd);
+		}
+		float r = rnd.nextFloat() * all;
+		int last = -1;
+		for (int i = 0; i < COUNT; i++) {
+			if (w[i] > 0f) {
+				last = i;
+				r -= w[i];
+				if (r < 0f) {
+					break;
+				}
+			}
+		}
+		return last;
 	}
 
 	// ======================================================================== worn
@@ -327,7 +173,7 @@ public final class HulkbusterHealth {
 				: IronManArmor.wearingFullSuit(p, HulkbusterPlates.SUIT) ? HulkbusterPlates.SUIT : null;
 	}
 
-	/** Its parts, or null when {@code p} wears neither (both sides). */
+	/** Its state, or null when {@code p} wears neither (both sides). */
 	public static State of(Player p) {
 		String suit = worn(p);
 		return suit == null ? null : of(p, suit);
@@ -340,50 +186,50 @@ public final class HulkbusterHealth {
 		return read(suit, p.getItemBySlot(EquipmentSlot.CHEST), v == null ? IronManEnergy.maxIntegrity(suit) : v);
 	}
 
-	/** The worn suit's parts are now {@code s}: onto the chestplate, and the integrity is their sum. */
-	public static void commit(ServerPlayer p, State s, int missing) {
-		write(p.getItemBySlot(EquipmentSlot.CHEST), s, missing);
-		float sum = s.sum();
-		IronManEnergy.putIntegrity(p, s.suit, sum < 0.05f ? 0f : sum);
+	/** Veronica's new {@code part} is on: it works again, and the suit has some of its integrity back ({@link #afterPod}). */
+	public static void fitted(ServerPlayer p, String suit, int part) {
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		HulkbusterParts.setPieces(chest, HulkbusterParts.brokenPieces(chest) & ~(1 << part), HulkbusterParts.missingPieces(chest) & ~(1 << part));
+		IronManEnergy.setIntegrity(p, suit, afterPod(IronManEnergy.integrity(p, suit), IronManEnergy.maxIntegrity(suit)));
 	}
 
-	public static void commit(ServerPlayer p, State s) {
-		commit(p, s, HulkbusterParts.missingPieces(p.getItemBySlot(EquipmentSlot.CHEST)));
-	}
+	// ======================================================================== suits from the days of the part health
 
-	// ======================================================================== the emergency patch
+	/** What each part could take then: head, chest, left / right arm, left / right leg. */
+	private static final float[] POOL_1 = { 180f, 480f, 210f, 210f, 210f, 210f }, POOL_2 = { 250f, 750f, 400f, 400f, 400f, 400f };
 
-	/** Three charges on an emptied Hulkbuster I: {@code amount} on its chest and two other broken parts, enough for each to work. */
-	public static State patch(State s, float amount, RandomSource rnd) {
-		float before = s.sum();
-		List<Integer> broken = new ArrayList<>();
+	/**
+	 * The broken parts of a suit that still carries {@link ModDataComponents#HULKBUSTER_PARTS} (what each part had lost, and the mask of the
+	 * broken ones), or -1 if it doesn't. Its integrity was the parts' sum and stays what it is. No more stay broken than that integrity allows:
+	 * those that had lost most, the limbs before the chest and the helmet. Always the same answer, so it doesn't matter when it is written.
+	 */
+	static int fromPartHealth(ItemStack chest) {
+		List<Float> v = chest.get(ModDataComponents.HULKBUSTER_PARTS);
+		String suit = v == null || v.size() <= COUNT ? null : suitOf(chest);
+		if (suit == null) {
+			return -1;
+		}
+		float[] pool = HulkbusterParts.SUIT_ID.equals(suit) ? POOL_1 : POOL_2, worn = new float[COUNT];
+		float max = 0f, lost = 0f;
 		for (int i = 0; i < COUNT; i++) {
-			if (s.gone(i) && i != TORSO) {
-				broken.add(i);
+			float d = Mth.clamp(v.get(i), 0f, pool[i]);
+			worn[i] = d / pool[i];
+			max += pool[i];
+			lost += d;
+		}
+		int was = Math.round(v.get(COUNT)) & 0x3F, stay = 0;
+		for (int n = dueAt(max - lost, max); n > 0; n--) {
+			int most = -1;
+			for (int i = 0; i < COUNT; i++) {
+				if ((was & ~stay & 1 << i) != 0 && (most < 0 || worn[i] >= worn[most] - 1.0e-3f)) {
+					most = i;
+				}
 			}
+			if (most < 0) {
+				break;
+			}
+			stay |= 1 << most;
 		}
-		int[] fix = new int[Math.min(2, broken.size()) + 1];
-		fix[0] = TORSO;
-		for (int i = 1; i < fix.length; i++) {
-			fix[i] = broken.remove(rnd.nextInt(broken.size()));
-		}
-		for (int part : fix) {
-			s = fit(s, part, WORKS_AT);
-		}
-		float rest = amount - (s.sum() - before);
-		return rest > 0f ? raise(s, fix, rest) : s;
-	}
-
-	private static State raise(State s, int[] parts, float amount) {
-		float[] d = s.damage.clone();
-		float lost = 0f;
-		for (int i : parts) {
-			lost += d[i];
-		}
-		float k = lost <= 0f ? 0f : Math.min(1f, amount / lost);
-		for (int i : parts) {
-			d[i] *= 1f - k;
-		}
-		return new State(s.suit, d, s.broken);
+		return stay;
 	}
 }
