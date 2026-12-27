@@ -453,17 +453,20 @@ public class IncursionGameTests implements FabricGameTest {
 		var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 4));
 		var s = com.projecthero.mod.incursion.other.SuperiorEntity.spawn(h.getLevel(), at, 0, 1, com.projecthero.mod.incursion.other.SuperiorEntity.FOE);
 		var p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-		float before = s.getHealth();
+		float[] took = { 0 };
 		h.onEachTick(() -> {
-			if (h.getTick() % 10 == 0 && s.isAlive() && s.getHealth() >= before) {
+			if (h.getTick() % 10 == 0 && took[0] <= 0) { // only this blow counts, and he stays here: other tests run next door
+				s.teleportTo(at.x, at.y, at.z);
+				s.setHealth(s.getMaxHealth());
 				p.moveTo(s.getX(), s.getY(), s.getZ() + 2);
 				s.invulnerableTime = 0;
 				s.hurt(h.getLevel().damageSources().playerAttack(p), 500);
+				took[0] = s.getMaxHealth() - s.getHealth();
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(s.getHealth() < before, "nothing got through yet");
-			h.assertTrue(before - s.getHealth() < s.getMaxHealth() * 0.1, "one blow takes at most a set share, took " + (before - s.getHealth()));
+			h.assertTrue(took[0] > 0, "nothing got through yet");
+			h.assertTrue(took[0] < s.getMaxHealth() * 0.1, "one blow takes at most a set share, took " + took[0]);
 			s.discard();
 		});
 	}
