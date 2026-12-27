@@ -65,6 +65,12 @@ public final class CityPlaces {
 	private final Map<BlockPos, Exit> exits = new HashMap<>();
 	private final Map<Model, Indoors> indoors = new java.util.IdentityHashMap<>();
 
+	/** The points from a home, workplace or shop to its front door, or nothing if that isn't known. */
+	public List<BlockPos> wayOut(BlockPos spot) {
+		Exit e = exits.get(spot);
+		return e == null ? List.of() : e.way;
+	}
+
 	/** How somebody gets from this home, workplace or shop to the street, or null if that isn't known. */
 	Exit exit(BlockPos spot) {
 		return exits.get(spot);

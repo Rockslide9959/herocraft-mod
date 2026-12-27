@@ -897,6 +897,7 @@ final class Tasks {
 			CityJobs.chime(player, 0.9f + 0.15f * found);
 			player.displayClientMessage(tr("case.clue." + level.random.nextInt(8)).withStyle(net.minecraft.ChatFormatting.AQUA), true);
 			if (found == CLUES) {
+				com.projecthero.mod.city.lair.Lairs.tip(level, com.projecthero.mod.city.big.CityStreets.cityOf(level, player.blockPosition()), com.projecthero.mod.city.lair.Lairs.CASE, player);
 				player.sendSystemMessage(tr("case.solved", who()).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
 			}
 			return true;

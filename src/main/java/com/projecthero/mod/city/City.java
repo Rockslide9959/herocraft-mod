@@ -79,6 +79,8 @@ public final class City {
 
 	/** Every static City cache ({@code ServerStateReset}). */
 	public static void clearSessionState() {
+		com.projecthero.mod.city.crime.CityCrimes.clearSessionState();
+		com.projecthero.mod.city.lair.Lairs.clearSessionState();
 		CityLocator.clearSessionState();
 		CityBlueprint.clearSessionState();
 		CityDamageTracker.clearSessionState();

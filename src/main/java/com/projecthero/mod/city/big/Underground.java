@@ -3,6 +3,7 @@ package com.projecthero.mod.city.big;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -289,6 +290,45 @@ public final class Underground {
 				r.set(a, 0, f + 5, Kit.facing(Blocks.END_ROD, Direction.DOWN));
 			}
 		}
+	}
+
+	/** The middle of the back wall of every forgotten platform of one line, just above its floor, in the world. */
+	static List<BlockPos> forgotten(CityPlan p, boolean x) {
+		List<BlockPos> out = new ArrayList<>();
+		int m = p.n / 2;
+		int[] stops = x ? p.laneU : p.laneV;
+		int mid = x ? p.laneV[m] : p.laneU[m];
+		int f = p.minLevel() - METRO - (x ? 0 : DEEPER);
+		for (int i = 1; i < stops.length; i++) {
+			int a = (stops[i - 1] + stops[i]) / 2 + 9;
+			out.add(new BlockPos(p.cx + (x ? a : mid + 14), f + 2, p.cz + (x ? mid + 14 : a)));
+		}
+		return out;
+	}
+
+	/** A metro train standing at a platform: its middle, on the platform beside it, and which way it stands. */
+	public record Train(BlockPos aisle, BlockPos platform, Direction along) {
+	}
+
+	/** The trains that stand in the stations (every other one), in the world. */
+	public static List<Train> trains(CityPlan p) {
+		List<Train> out = new ArrayList<>();
+		int m = p.n / 2;
+		int f1 = p.minLevel() - METRO;
+		for (int l = 0; l < 2; l++) {
+			boolean x = l == 0;
+			int[] stops = x ? p.laneU : p.laneV;
+			int mid = x ? p.laneV[m] : p.laneU[m];
+			int f = x ? f1 : f1 - DEEPER;
+			for (int i = 0; i < stops.length; i++) {
+				if (Math.floorMod(i + (x ? 0 : 1), 2) == 0) {
+					int a = stops[i];
+					out.add(new Train(new BlockPos(p.cx + (x ? a : mid - 2), f + 2, p.cz + (x ? mid - 2 : a)), new BlockPos(p.cx + (x ? a : mid - 6), f + 2, p.cz + (x ? mid - 6 : a)),
+							x ? Direction.EAST : Direction.SOUTH));
+				}
+			}
+		}
+		return out;
 	}
 
 	private static void station(CityPlan p, Rail r, int at, int f, int n) {

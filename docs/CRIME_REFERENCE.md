@@ -235,6 +235,20 @@ If a crook dies with no player involved (a fall, lava...), the crime is still st
 - **Guide:** chapter `CH_CRIME = 36` (the power chapters now start at 37). `HeroPackGameTests` now expects 37 framing
   chapters.
 
+## Crimes of the big City (v0.18.11, City v2 part 6, `city/crime`)
+
+Seven types with `CrimeType.cityOnly()`: they start only where `BigCities.at` finds a City, each at a place that fits (`CrimeEvent.prepare` returns the scene, or null when nothing fits; the scheduler then tries another type, up to six). Old 240-block Cities get only the gang fight and the sabotage.
+
+| Id | Class | What happens | How it is stopped |
+|---|---|---|---|
+| `bank_robbery`, `shop_robbery`, `train_heist` | `RobberyCrime` | robbers work on the safe / till / strongbox, then run through the streets | put down enough of them |
+| `kidnapping` | `KidnappingCrime` | a citizen is led off on a rope (`CityCrimes.led`: can't be harmed). Gone: they are missing for a day, or sit in a hidden base's cell | beat the kidnappers |
+| `car_chase` | `CarChaseCrime`, `GetawayCarEntity`, `CityRoute` | a car drives a route over the avenues, worked out off the main thread | stop the car, then the crew |
+| `gang_fight` | `GangFightCrime` | two gangs; between themselves they only bruise | beat most of them |
+| `sabotage` | `SabotageCrime`, `TimeBombEntity`, `CityBlast` | bombs in a building. `CityBlast` breaks only blocks the City owns | hold use on each bomb, or beat the bombers |
+
+Numbers: `projecthero_crime.json`, section `city` and the seven `trigger.weight...` keys.
+
 ## Design notes
 
 - **No bosses.** There is no boss, so the shared threat table does not apply.

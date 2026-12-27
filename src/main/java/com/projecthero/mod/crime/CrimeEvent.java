@@ -178,6 +178,19 @@ public abstract class CrimeEvent extends EventInstance {
 
 	// ---------------------------------------------------------------- the crime
 
+	/**
+	 * v0.18.11: where this crime would happen if it started around {@code around}, or null if it can't. Asked once, before the
+	 * crime is on.
+	 */
+	public BlockPos prepare(ServerLevel level, BlockPos around) {
+		return around;
+	}
+
+	/** v0.18.11: what this kind pays next to a mugging. */
+	protected double worth() {
+		return 1;
+	}
+
 	/** Spawns the crooks and sets the scene. May end the crime at once (no victim to be found, ...). */
 	protected abstract void begin(ServerLevel level);
 
@@ -409,7 +422,7 @@ public abstract class CrimeEvent extends EventInstance {
 		if (state().finished()) {
 			return;
 		}
-		payRewards(level, Mth.clamp(share, 0.1, 1.0));
+		payRewards(level, Mth.clamp(share, 0.1, 1.0) * worth());
 		tell(level, true);
 		complete(level);
 	}

@@ -1,0 +1,811 @@
+package com.projecthero.mod.city.lair;
+
+// TEMP-HARNESS (v0.18.11 City v2 part 6), run by BigCityHarness: "lair:<kind>:<test|film>", "crimes:<type+type|all>:<seconds each>", "clueboard"
+
+import java.io.File;
+import java.util.*;
+
+import com.projecthero.mod.city.big.*;
+import com.projecthero.mod.crime.*;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+public final class LairHarness {
+	private static final File SHOTS = new File(BigCityHarness.OUT, "shots");
+	static volatile Lair lair;
+	static volatile boolean flag, filming, fight;
+	static volatile Vec3 want, see;
+	static volatile int foe = -1, hit;
+	static int struck, frame, t;
+	static File dir;
+	static boolean hooked;
+	static final Map<BlockPos, BlockState> BEFORE = new HashMap<>();
+	static final Set<String> SEEN = new TreeSet<>();
+
+	private static void log(String s) {
+		BigCityHarness.log(s);
+	}
+
+	private static void server(java.util.function.Consumer<ServerPlayer> f) {
+		BigCityHarness.server(f);
+	}
+
+	private static void step(int n, Runnable r) {
+		BigCityHarness.step(n, r);
+	}
+
+	static Vec3 on(BlockPos b, double up) {
+		return Vec3.atBottomCenterOf(b).add(0, up, 0);
+	}
+
+	static Vec3 board(double x, double y, double z) {
+		BlockPos b = lair.world(BlockPos.containing(x, y, z));
+		return Vec3.atBottomCenterOf(b).add(0, y - Math.floor(y), 0);
+	}
+
+	private static void still(String name, java.util.function.Supplier<Vec3[]> v) {
+		BigCityHarness.until(25, 900, () -> {
+			Vec3[] q = v.get();
+			BigCityHarness.go(q[0], q[1]);
+		}, BigCityHarness::drawn);
+		step(2, () -> BigCityHarness.grab(SHOTS, name));
+	}
+
+	static void setup() {
+		if (!hooked) {
+			hooked = true;
+			net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(LairHarness::tick);
+		}
+		BigCityHarness.distance(8);
+		step(10, () -> server(p -> {
+			CrimeConfig.bases().enabled = false; // only the ones asked for
+			var r = p.serverLevel().getServer().getCommands();
+			r.performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes false");
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = true;
+			p.getAbilities().invulnerable = false;
+			p.setInvulnerable(true);
+			r.performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule keepInventory true");
+			p.onUpdateAbilities();
+			ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+			sword.enchant(p.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+			p.getInventory().setItem(0, sword);
+		}));
+	}
+
+	public static void lair(LairKind kind, boolean film) {
+		setup();
+		BigCityHarness.time(film ? 14500 : 5000);
+		CityPlan plan = BigCityHarness.plan;
+		// to where one could be
+		BigCityHarness.until(60, 3000, () -> {
+			lair = null;
+			flag = false;
+			tries = 0;
+		}, () -> {
+			if (lair != null) {
+				return true;
+			}
+			if (tries % 160 == 0) {
+				List<Lot> lots = plan.lots().stream().filter(l -> switch (kind) {
+					case WAREHOUSE -> l.type().equals("warehouse") || l.type().equals("factory");
+					case CELLAR, PENTHOUSE -> l.type().equals("skyscraper") || kind == LairKind.CELLAR && l.type().equals("midrise");
+					case LAB -> List.of("lab", "lab_tower", "observatory", "power_plant").contains(l.type());
+					default -> true;
+				}).toList();
+				Lot l = lots.get((tries / 160 * 7 + 3) % lots.size());
+				BigCityHarness.go(new Vec3(plan.cx + l.u() + l.w() / 2.0, l.level() + 90, plan.cz + l.v() + l.d() / 2.0), new Vec3(plan.cx + l.u() + l.w() / 2.0 + 1, l.level(), plan.cz + l.v() + l.d() / 2.0));
+			} else if (tries % 160 == 120) {
+				server(p -> {
+					long t0 = System.nanoTime();
+					Lairs data = Lairs.get(p.serverLevel());
+					List<BlockPos> taken = data.all().stream().map(q -> q.site.zero()).toList();
+					LairPlaces.Site s = LairPlaces.find(p.serverLevel(), plan, kind, taken, 0);
+					double ms = (System.nanoTime() - t0) / 1e6;
+					if (s == null) {
+						log(kind + " no place, ms " + ms);
+						return;
+					}
+					Lair l = data.create(p.serverLevel(), plan, kind, 0);
+					if (l != null) {
+						BEFORE.clear();
+						var b = l.box();
+						for (BlockPos q : BlockPos.betweenClosed(b.minX() - 2, b.minY() - 2, b.minZ() - 2, b.maxX() + 2, b.maxY() + 3, b.maxZ() + 2)) {
+							BEFORE.put(q.immutable(), p.serverLevel().getBlockState(q));
+						}
+						lair = l;
+						log(kind + " at " + l.doorstep().toShortString() + " turn " + l.site.turn() + " drop " + l.site.drop() + " ms " + ms + " address " + Lairs.address(p.serverLevel(), l).getString() + " prisoners " + l.prisoners);
+					}
+				});
+			}
+			tries++;
+			return false;
+		});
+		String k = kind.key();
+		BigCityHarness.until(5, 200, () -> {
+		}, () -> lair == null || lair.state() != Lair.State.DIGGING);
+		step(5, () -> server(p -> check(p.serverLevel(), k)));
+		if (film) { // somebody carries something in, at night
+			BigCityHarness.until(40, 900, () -> {
+				Vec3 n = on(lair.site.near(), 1);
+				BigCityHarness.go(n.add(9, 5, 11), n);
+			}, BigCityHarness::drawn);
+			BigCityHarness.until(1, 1200, () -> {
+				cam = null;
+				t = 0;
+				frame = 0;
+				dir = new File(BigCityHarness.OUT, "lair_" + k + "_night/screenshots");
+			}, () -> {
+				server(p -> {
+					Entity s = lair.stranger == null ? null : p.serverLevel().getEntity(lair.stranger);
+					if (s != null) {
+						view(p, s, 5.2);
+					} else if (cam != null) {
+						t++;
+					}
+				});
+				if (cam != null && see != null) {
+					boolean cut = BigCityHarness.eye.distanceTo(cam) > 10;
+					BigCityHarness.eye = cut ? cam : BigCityHarness.eye.lerp(cam, 0.06);
+					BigCityHarness.look = cut ? see : BigCityHarness.look.lerp(see, 0.2);
+					filming = true;
+				}
+				return t > 40;
+			});
+			step(2, () -> filming = false);
+		}
+		// outside: the way in while it is shut, then opening
+		if (kind != LairKind.PENTHOUSE) {
+			still("lair_" + k + "_1_shut", () -> doorView(4.4));
+			BigCityHarness.step(45, () -> BigCityHarness.go(doorView(0)[0], doorView(0)[1]));
+			step(2, () -> log("hatch open " + lair.hatchOpen + " manned " + lair.manned));
+			BigCityHarness.step(10, () -> BigCityHarness.go(doorView(1.6)[0], doorView(1.6)[1]));
+			step(2, () -> BigCityHarness.grab(SHOTS, "lair_" + k + "_2_open"));
+			still("lair_" + k + "_3_hall", () -> new Vec3[] {board(Math.max(3, 23 - lair.site.drop()), 5.4, 2), board(11, 1.4, 14)});
+			still("lair_" + k + "_4_wall", () -> new Vec3[] {board(11, 3.2, 9), board(10, 2.6, 19)});
+			still("lair_" + k + "_5_cells", () -> new Vec3[] {board(13, 3.4, 9), board(21, 2, 13)});
+			still("lair_" + k + "_6_back", () -> new Vec3[] {board(17, 5.5, 18), board(3, 2, 6)});
+		} else {
+			still("lair_" + k + "_3_hall", () -> new Vec3[] {board(lair.site.flat()[0] / 2, 2.6, 1), board(lair.site.flat()[0] / 2, 1.2, lair.site.flat()[2] - 3)});
+			still("lair_" + k + "_4_back", () -> new Vec3[] {board(lair.site.flat()[0] / 2 + 2, 2.6, lair.site.flat()[2] - 5), board(2, 1, 3)});
+		}
+		step(5, () -> server(p -> {
+			log(k + " crew " + lair.crew.size() + " captives " + lair.captives.size() + " alarm " + lair.alarm + " clues " + lair.clues());
+			for (UUID id : lair.crew) {
+				Entity e = p.serverLevel().getEntity(id);
+				log("  " + (e == null ? "gone" : e.getName().getString() + " " + e.blockPosition().toShortString() + " inside " + lair.inside(e.position()) + " in wall " + e.isInWall()));
+			}
+			var v = com.projecthero.mod.loot.HeroVault.open(p.serverLevel(), lair.one("vault"), p);
+			log("vault while the boss stands: " + v.result());
+		}));
+		if (film) {
+			walkIn(k);
+		}
+		fight(k, film);
+		step(20, () -> server(p -> {
+			var v = com.projecthero.mod.loot.HeroVault.open(p.serverLevel(), lair.one("vault"), p);
+			var w = com.projecthero.mod.loot.HeroVault.open(p.serverLevel(), lair.one("vault2"), p);
+			log(k + " vaults: " + v + " " + w);
+			log(k + " state " + lair.state() + " emeralds " + p.getInventory().countItem(Items.EMERALD) + " reputation " + CityLedger.get(p.serverLevel()).book(plan.id()).reputation(p.getUUID()));
+		}));
+		if (kind != LairKind.PENTHOUSE) {
+			still("lair_" + k + "_8_beaten", () -> new Vec3[] {board(12, 3.4, 15), board(21, 1.5, 16)});
+		}
+		step(5, () -> server(p -> {
+			p.serverLevel().setBlock(lair.world(new BlockPos(5, 1, 3)), net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK.defaultBlockState(), 3); // somebody's own
+			Lairs.get(p.serverLevel()).end(p.serverLevel(), lair, true);
+		}));
+		step(60, () -> {
+		});
+		step(5, () -> server(p -> {
+			log(k + " after closing: player at " + p.blockPosition().toShortString() + " doorstep " + lair.doorstep().toShortString() + " bases left " + Lairs.get(p.serverLevel()).all().size());
+			compare(p.serverLevel(), k);
+		}));
+		still("lair_" + k + "_9_closed", () -> kind == LairKind.PENTHOUSE ? new Vec3[] {board(lair.site.flat()[0] / 2, 2.6, 1), board(lair.site.flat()[0] / 2, 1.2, lair.site.flat()[2] - 3)} : doorView(4.4));
+	}
+
+	private static int tries;
+
+	/** Filmed: from in front of the building's floor hatch down the stairs into the hall. */
+	private static void walkIn(String k) {
+		List<Vec3> way = new ArrayList<>();
+		int[] at = {0};
+		BigCityHarness.until(30, 900, () -> {
+			for (UUID id : List.copyOf(lair.crew)) {
+				// (they are home; the player is protected until the fight)
+			}
+			Vec3[] v = doorView(4.4);
+			way.clear();
+			way.add(v[0]);
+			way.add(on(lair.one("outside"), 1.62));
+			BlockPos from = lair.design().at("inside").get(0), goal = lair.design().at("foot").get(0);
+			Map<BlockPos, BlockPos> back = new HashMap<>();
+			Deque<BlockPos> q = new ArrayDeque<>(List.of(from));
+			back.put(from, from);
+			ServerLevel level = Minecraft.getInstance().getSingleplayerServer().overworld();
+			while (!q.isEmpty() && !back.containsKey(goal)) {
+				BlockPos b = q.poll();
+				for (Direction d : Direction.Plane.HORIZONTAL) {
+					for (int dy = 1; dy >= -1; dy--) {
+						BlockPos c = b.relative(d).above(dy);
+						if (!back.containsKey(c) && free(level, c) && free(level, c.above()) && !free(level, c.below())) {
+							back.put(c, b);
+							q.add(c);
+						}
+					}
+				}
+			}
+			LinkedList<Vec3> rest = new LinkedList<>();
+			for (BlockPos b = goal; back.containsKey(b); b = back.get(b)) {
+				rest.addFirst(on(lair.world(b), 1.62));
+				if (back.get(b).equals(b)) {
+					break;
+				}
+			}
+			way.addAll(rest);
+			BigCityHarness.go(v[0], v[1]);
+			at[0] = 0;
+			frame = 0;
+			dir = new File(BigCityHarness.OUT, "lair_" + k + "_in/screenshots");
+		}, BigCityHarness::drawn);
+		BigCityHarness.until(1, 900, () -> filming = true, () -> {
+			if (at[0]++ > 30) {
+				double go = 0.2;
+				while (go > 0 && way.size() > 1) {
+					Vec3 to = way.get(1), d = to.subtract(BigCityHarness.eye);
+					if (d.length() <= go) {
+						go -= d.length();
+						BigCityHarness.eye = to;
+						way.remove(0);
+					} else {
+						BigCityHarness.eye = BigCityHarness.eye.add(d.scale(go / d.length()));
+						go = 0;
+					}
+				}
+				Vec3 ahead = way.size() > 6 ? way.get(6).add(0, -0.6, 0) : on(lair.one("boss"), 1.4);
+				BigCityHarness.look = BigCityHarness.look.lerp(ahead, 0.12);
+				Vec3 e = BigCityHarness.eye;
+				server(p -> p.teleportTo(p.serverLevel(), e.x, e.y - 1.62, e.z, 0, 0));
+			}
+			return way.size() <= 1 && at[0] > 40;
+		});
+		BigCityHarness.until(1, 60, () -> at[0] = 0, () -> at[0]++ > 40);
+		step(1, () -> filming = false);
+	}
+
+	/** A base that comes by itself, its signs at night, the maps and the Crime Board. */
+	public static void clues() {
+		setup();
+		BigCityHarness.time(14500);
+		CityPlan plan = BigCityHarness.plan;
+		int[] m = plan.crossing(4);
+		BigCityHarness.until(60, 2400, () -> BigCityHarness.go(BigCityHarness.at(m[0], m[1] + 20, 1.6), BigCityHarness.at(m[0], m[1], 1.6)), BigCityHarness::drawn);
+		long[] slow = {0, 0};
+		step(5, () -> server(p -> {
+			lair = null;
+			CrimeConfig.bases().enabled = true;
+			CrimeConfig.bases().firstAfterTicks = 40;
+			p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes true");
+			t = p.getServer().getTickCount();
+		}));
+		BigCityHarness.until(5, 2400, () -> {
+		}, () -> {
+			server(p -> {
+				long ms = p.getServer().getTickTimesNanos()[p.getServer().getTickCount() % 100] / 1000000;
+				slow[0] = Math.max(slow[0], ms);
+				var all = Lairs.get(p.serverLevel()).all();
+				if (!all.isEmpty() && lair == null) {
+					lair = all.get(0);
+					log("a base came by itself after ticks " + (p.getServer().getTickCount() - t) + ": " + lair.kind() + " at " + lair.doorstep().toShortString() + " me " + p.blockPosition().toShortString() + " longest tick ms " + slow[0]);
+					p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes false");
+				}
+			});
+			return lair != null && lair.state() == Lair.State.OPEN;
+		});
+		// from across the street, at night
+		BigCityHarness.until(60, 900, () -> {
+			Vec3 n = on(lair.site.near(), 1);
+			BigCityHarness.go(n.add(9, 6, 11), n);
+		}, BigCityHarness::drawn);
+		for (int i = 0; i < 5; i++) {
+			int k = i;
+			step(100, () -> {
+			});
+			step(2, () -> BigCityHarness.grab(SHOTS, "clue_outside_" + k));
+			step(2, () -> server(p -> {
+				Entity s = lair.stranger == null ? null : p.serverLevel().getEntity(lair.stranger);
+				log("clues " + lair.clues() + " stranger " + (s == null ? "-" : s.blockPosition().toShortString()) + " near " + lair.site.near().toShortString());
+				if (s != null) {
+					Vec3 e = s.position().add(3.4, 2.4, 3.4);
+					BigCityHarness.eye = e;
+					BigCityHarness.look = s.position().add(0, 1, 0);
+					p.teleportTo(p.serverLevel(), e.x, e.y - 1.62, e.z, 0, 0);
+				}
+			}));
+		}
+		step(5, () -> {
+			Minecraft.getInstance().options.hideGui = false;
+			server(p -> {
+				p.getInventory().setItem(1, new ItemStack(LairItems.TORN_BASE_MAP));
+				p.getInventory().setItem(2, new ItemStack(LairItems.BASE_MAP));
+				p.getInventory().selected = 1;
+			});
+		});
+		step(10, () -> Minecraft.getInstance().player.getInventory().selected = 1);
+		step(20, () -> Minecraft.getInstance().gameMode.useItem(Minecraft.getInstance().player, net.minecraft.world.InteractionHand.MAIN_HAND));
+		step(3, () -> BigCityHarness.grab(SHOTS, "clue_torn_map"));
+		step(3, () -> server(p -> log("after the torn map: clues " + lair.clues() + " known " + lair.known())));
+		BigCityHarness.boardOnly();
+		step(10, () -> Minecraft.getInstance().player.getInventory().selected = 2);
+		step(20, () -> Minecraft.getInstance().gameMode.useItem(Minecraft.getInstance().player, net.minecraft.world.InteractionHand.MAIN_HAND));
+		step(20, () -> {
+		});
+		step(3, () -> BigCityHarness.grab(SHOTS, "clue_whole_map"));
+		step(3, () -> server(p -> log("after the whole map: clues " + lair.clues() + " known " + lair.known())));
+		step(5, () -> Minecraft.getInstance().options.hideGui = true);
+	}
+
+	// ---------------------------------------------------------------- crimes on film
+
+	private static Vec3 cam;
+
+	public static void crimeFilm(String which, int seconds) {
+		setup();
+		BigCityHarness.time(5000);
+		for (CrimeType type : CrimeType.values()) {
+			if (!type.cityOnly() || !which.equals("all") && !Arrays.asList(which.split("\\+")).contains(type.id())) {
+				continue;
+			}
+			int[] q = place(type);
+			BigCityHarness.until(60, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 20, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+			step(20, () -> {
+				crime = null;
+				cam = null;
+				frame = 0;
+				dir = new File(BigCityHarness.OUT, "crime_" + type.id() + "/screenshots");
+				CrimeConfig.city().bombSeconds = 14;
+				server(p -> crime = Crimes.start(p.serverLevel(), type, p.blockPosition(), false, true));
+			});
+			int from = type == CrimeType.CAR_CHASE ? 60 : type == CrimeType.SHOP_ROBBERY ? 260 : type == CrimeType.BANK_ROBBERY ? 780 : type == CrimeType.TRAIN_HEIST ? 780 : 60;
+			int[] n = {0};
+			BigCityHarness.until(1, from + seconds * 20, () -> n[0] = 0, () -> {
+				server(LairHarness::follow);
+				if (cam != null && see != null) {
+					var mc = Minecraft.getInstance();
+					boolean cut = BigCityHarness.eye.distanceTo(cam) > 14 || !free(mc.level, BigCityHarness.eye, cam, mc.player) || !free(mc.level, BigCityHarness.eye, see, mc.player);
+					BigCityHarness.eye = cut ? cam : BigCityHarness.eye.lerp(cam, riding ? 0.4 : 0.12);
+					BigCityHarness.look = cut ? see : BigCityHarness.look.lerp(see, 0.25);
+				}
+				filming = n[0]++ > from;
+				return false;
+			});
+			step(20, () -> {
+				filming = false;
+				server(p -> Crimes.endAll(p.getServer()));
+			});
+		}
+	}
+
+	private static int[] place(CrimeType type) {
+		if (type == CrimeType.SABOTAGE) {
+			CityPlan p = BigCityHarness.plan;
+			Lot l = p.lots().stream().filter(o -> o.type().equals("power_plant") || o.type().equals("factory")).findFirst().orElse(p.lots().get(0));
+			return new int[] {l.u() + l.w() / 2, l.v() + l.d() + 4};
+		}
+		return BigCityHarness.plan.crossing(4);
+	}
+
+	private static void follow(ServerPlayer p) {
+		if (crime == null) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		Entity on = null;
+		for (var car : level.getEntitiesOfClass(com.projecthero.mod.city.crime.GetawayCarEntity.class, new net.minecraft.world.phys.AABB(p.blockPosition()).inflate(200))) {
+			on = car;
+		}
+		for (var b : level.getEntitiesOfClass(com.projecthero.mod.city.crime.TimeBombEntity.class, new net.minecraft.world.phys.AABB(p.blockPosition()).inflate(200))) {
+			on = on == null ? b : on;
+		}
+		if (on == null) {
+			on = crime.crooks(level).stream().filter(LivingEntity::isAlive).findFirst().orElse(null);
+		}
+		if (on == null) {
+			return;
+		}
+		riding = on instanceof com.projecthero.mod.city.crime.GetawayCarEntity;
+		if (riding) { // right behind it, a little to the side
+			Vec3 back = Vec3.directionFromRotation(0, on.getYRot());
+			see = on.position().add(back.scale(2)).add(0, 0.8, 0);
+			for (double[] o : new double[][] {{6.5, 2.6, 1.2}, {6.5, 2.6, -1.2}, {5, 2.2, 0}, {3.5, 2.4, 0}}) {
+				Vec3 e = on.position().subtract(back.scale(o[0])).add(back.yRot((float) Math.PI / 2).scale(o[2])).add(0, o[1], 0);
+				if (level.getBlockState(BlockPos.containing(e)).isAir() && free(level, e, see, p)) {
+					cam = e;
+					break;
+				}
+			}
+			if (cam != null) {
+				p.teleportTo(level, cam.x, cam.y - 1.62, cam.z, 0, 0);
+			}
+			return;
+		}
+		others = crime.crooks(level).stream().filter(LivingEntity::isAlive).map(x -> x.position().add(0, 1.4, 0)).toList();
+		view(p, on, 6);
+	}
+
+	private static boolean riding;
+	private static java.util.List<Vec3> others = java.util.List.of();
+
+	private static boolean free(net.minecraft.world.level.Level level, Vec3 a, Vec3 b, Entity by) {
+		return level.clip(new net.minecraft.world.level.ClipContext(a, b, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, by)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+	}
+
+	/** The camera goes with it, from the nearest side it can be seen from. */
+	private static void view(ServerPlayer p, Entity on, double far) {
+		ServerLevel level = p.serverLevel();
+		see = on.position().add(0, 1, 0);
+		if (cam == null || on.tickCount % 10 == 0) {
+			Vec3 best = null;
+			double least = 1e9;
+			for (int i = 0; i < 48; i++) {
+				double w = i * Math.PI / 8, r = i < 16 ? far : i < 32 ? 4.5 : 3;
+				Vec3 e = on.position().add(Math.cos(w) * r, i < 32 ? 3 : 1.9, Math.sin(w) * r);
+				if (level.clip(new net.minecraft.world.level.ClipContext(e, see, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS && level.getBlockState(BlockPos.containing(e)).isAir()) {
+					double d = i / 16 * 4 + (cam == null ? 0 : e.distanceTo(cam)) - 5 * others.stream().filter(o -> free(level, e, o, p)).count();
+					if (d < least) {
+						least = d;
+						best = e;
+					}
+				}
+			}
+			if (best != null) {
+				cam = best;
+			}
+		}
+		if (cam != null) {
+			p.teleportTo(level, cam.x, cam.y - 1.62, cam.z, 0, 0);
+		}
+	}
+
+	static Vec3[] doorView(double back) {
+		Vec3 in = Vec3.ZERO;
+		for (BlockPos b : lair.at("hatch")) {
+			in = in.add(Vec3.atBottomCenterOf(b).scale(1.0 / lair.at("hatch").size()));
+		}
+		Vec3 out = Vec3.atBottomCenterOf(lair.one("outside"));
+		Vec3 d = new Vec3(out.x - in.x, 0, out.z - in.z).normalize();
+		double up = lair.kind().door() ? 1.62 : 2.0;
+		return new Vec3[] {new Vec3(out.x, out.y + up, out.z).add(d.scale(back - 1)), new Vec3(in.x, lair.kind().door() ? in.y + 0.4 : in.y, in.z).subtract(d.scale(0.5))};
+	}
+
+	private static void check(ServerLevel level, String k) {
+		if (lair == null) {
+			log(k + " NO BASE");
+			return;
+		}
+		int wrong = 0;
+		var m = lair.design().model;
+		Map<String, Integer> what = new TreeMap<>();
+		int n = 0;
+		for (int x = 0; x < m.w; x++) {
+			for (int z = 0; z < m.d; z++) {
+				for (int y = m.lowest(); y <= m.highest(); y++) {
+					BlockState s = lair.design().state(x, y, z, lair.site.turn());
+					BlockPos b = new BlockPos(x, y, z);
+					if (s == null || lair.design().at("hatch").contains(b)) {
+						continue;
+					}
+					n++;
+					BlockState now = level.getBlockState(lair.world(b));
+					if (!now.is(s.getBlock())) {
+						wrong++;
+						what.merge(s.getBlock().getDescriptionId() + "->" + now.getBlock().getDescriptionId(), 1, Integer::sum);
+					}
+				}
+			}
+		}
+		log(k + " state " + lair.state() + " blocks " + n + " wrong " + wrong + " " + what);
+		// can one walk from the door to the boss?
+		if (lair.site.flat() == null) {
+			Deque<BlockPos> q = new ArrayDeque<>();
+			Set<BlockPos> seen = new HashSet<>();
+			BlockPos from = lair.design().at("inside").get(0);
+			q.add(from);
+			BlockPos goal = lair.design().at("boss").get(0);
+			while (!q.isEmpty()) {
+				BlockPos b = q.poll();
+				if (!seen.add(b) || seen.size() > 20000) {
+					continue;
+				}
+				for (Direction d : Direction.Plane.HORIZONTAL) {
+					for (int dy = 1; dy >= -1; dy--) {
+						BlockPos c = b.relative(d).above(dy);
+						if (free(level, c) && free(level, c.above()) && !free(level, c.below()) && !seen.contains(c)) {
+							q.add(c);
+						}
+					}
+				}
+			}
+			log(k + " way from " + from.toShortString() + " to the boss " + seen.contains(goal) + " to the cells " + seen.contains(lair.design().at("cell_door").get(0).west()) + " places " + seen.size());
+		}
+	}
+
+	private static boolean free(ServerLevel level, BlockPos board) {
+		BlockPos w = lair.world(board);
+		return level.getBlockState(w).getCollisionShape(level, w).isEmpty();
+	}
+
+	private static void compare(ServerLevel level, String k) {
+		int off = 0;
+		Map<String, Integer> what = new TreeMap<>();
+		for (var e : BEFORE.entrySet()) {
+			BlockState now = level.getBlockState(e.getKey());
+			if (now != e.getValue() && !(now.isAir() && e.getValue().isAir())) {
+				off++;
+				what.merge(e.getValue() + " -> " + now, 1, Integer::sum);
+			}
+		}
+		log(k + " after closing " + off + " of " + BEFORE.size() + " cells differ " + (what.size() > 12 ? what.size() + " kinds" : what));
+	}
+
+	// ---------------------------------------------------------------- the fight
+
+	static void fight(String k, boolean film) {
+		step(2, () -> server(p -> {
+			p.setInvulnerable(false);
+			dress(p);
+		}));
+		BigCityHarness.until(2, film ? 2600 : 2600, () -> {
+			SEEN.clear();
+			t = 0;
+			frame = 0;
+			dir = film ? new File(BigCityHarness.OUT, "lair_" + k + "_fight/screenshots") : new File(BigCityHarness.OUT, "lairfight_" + k + "/screenshots");
+			filming = film;
+			Vec3 s = lair.site.flat() == null ? on(lair.one("foot"), 1.62) : on(lair.one("inside"), 1.62);
+			BigCityHarness.go(s, on(lair.one("boss"), 1.4));
+			want = s;
+			see = on(lair.one("boss"), 1.4);
+			Minecraft.getInstance().options.hideGui = false;
+			fight = true;
+		}, () -> !fight);
+		step(2, () -> {
+			log(k + " fight over after s " + t / 20 + " frames " + frame + " moves seen " + SEEN + " lowest health " + worst);
+			filming = false;
+			Minecraft.getInstance().options.hideGui = true;
+		});
+	}
+
+	/** Somebody who means it: diamond armour, and hard to put down (the film goes on whatever happens). */
+	static void dress(ServerPlayer p) {
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(Items.DIAMOND_HELMET));
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(Items.DIAMOND_CHESTPLATE));
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(Items.DIAMOND_LEGGINGS));
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(Items.DIAMOND_BOOTS));
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 12000, 2, false, false, false));
+	}
+
+	private static void think(ServerPlayer p) {
+		if (!fight) {
+			return;
+		}
+		var mine = Minecraft.getInstance().player;
+		if (mine != null && mine.position().distanceTo(p.position()) > 0.7) {
+			p.absMoveTo(mine.getX(), mine.getY(), mine.getZ());
+		}
+		if (p.getHealth() < worst) {
+			worst = p.getHealth();
+		}
+		p.setHealth(20);
+		p.getFoodData().setFoodLevel(20);
+		t++;
+		ServerLevel level = p.serverLevel();
+		if (lair.state() != Lair.State.OPEN || t > 2400) {
+			if (lair.state() == Lair.State.OPEN && after == 0) {
+				log("the fight takes too long");
+				server(q -> Lairs.get(level).end(level, lair, false));
+			}
+			foe = -1;
+			p.setInvulnerable(true);
+			if (after++ > 60) {
+				fight = false;
+				after = 0;
+			}
+			return;
+		}
+		LairBoss b = lair.boss == null ? null : (LairBoss) level.getEntity(lair.boss);
+		List<Mob> foes = new ArrayList<>();
+		for (UUID id : lair.crew) {
+			if (level.getEntity(id) instanceof Mob m && m.isAlive()) {
+				foes.add(m);
+			}
+		}
+		foes.removeIf(m -> m == b);
+		if (b != null && b.move() > 0) {
+			SEEN.add(b.kind().key() + b.move());
+		}
+		Mob to = foes.stream().filter(m -> m.distanceTo(p) < 6).min(Comparator.comparingDouble(m -> m.distanceToSqr(p))).orElse(b);
+		if (to == null) {
+			return;
+		}
+		Vec3 d = new Vec3(p.getX() - to.getX(), 0, p.getZ() - to.getZ());
+		double far = d.length();
+		d = far < 0.1 ? new Vec3(1, 0, 0) : d.normalize();
+		double gap = to == b && t % 200 < 110 ? 7 : 2.3; // give the boss room for its moves
+		Vec3 spot = to.position().add(d.scale(gap));
+		BlockPos at = BlockPos.containing(spot.x, lair.one("middle").getY(), spot.z);
+		if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty() || !lair.inside(at.getCenter())) {
+			spot = p.position();
+		}
+		want = new Vec3(spot.x, lair.one("middle").getY() + 1.62, spot.z);
+		see = to.position().add(0, to.getBbHeight() * 0.7, 0);
+		foe = to.getId();
+		if (far < 3.4 && t % 13 == 0) {
+			hit++;
+		}
+	}
+
+	static int after;
+	static float worst = 20;
+
+	private static void tick(Minecraft mc) {
+		if (mc.player == null || mc.getSingleplayerServer() == null) {
+			return;
+		}
+		if (mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen) {
+			mc.player.respawn();
+			mc.setScreen(null);
+		}
+		if (fight) {
+			server(LairHarness::think);
+			if (want != null) {
+				Vec3 d = want.subtract(BigCityHarness.eye);
+				double h = d.horizontalDistance();
+				double k = h > 0.25 ? 0.25 / h : 1;
+				BigCityHarness.eye = BigCityHarness.eye.add(d.x * k, d.y * 0.2, d.z * k);
+				BigCityHarness.look = BigCityHarness.look.lerp(see, 0.2);
+			}
+			mc.player.getInventory().selected = 0;
+			if (hit != struck) {
+				struck = hit;
+				Entity e = mc.level.getEntity(foe);
+				if (e != null) {
+					mc.gameMode.attack(mc.player, e);
+					mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+				}
+			}
+			if (!filming && t % 50 == 10) {
+				BigCityHarness.grab(dir, String.format("t%05d", t));
+			}
+		}
+		if (filming) {
+			BigCityHarness.grab(dir, String.format("f%05d", ++frame));
+		}
+	}
+
+	// ---------------------------------------------------------------- crimes
+
+	public static void crimes(String which, int seconds) {
+		setup();
+		BigCityHarness.time(5000);
+		step(5, () -> server(p -> p.setInvulnerable(true)));
+		for (CrimeType type : CrimeType.values()) {
+			if (!type.cityOnly() || !which.equals("all") && !Arrays.asList(which.split("\\+")).contains(type.id())) {
+				continue;
+			}
+			crime(type, seconds, false);
+			crime(type, seconds, true);
+		}
+	}
+
+	private static volatile CrimeEvent crime;
+	private static int crimeT;
+
+	private static void crime(CrimeType type, int seconds, boolean stop) {
+		CityPlan plan = BigCityHarness.plan;
+		int[] q = place(type);
+		BigCityHarness.until(60, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 20, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		String name = "crime_" + type.id() + (stop ? "_stopped" : "_left");
+		BigCityHarness.until(5, seconds * 20, () -> {
+			crime = null;
+			crimeT = 0;
+			flag = false;
+			Minecraft.getInstance().options.hideGui = false;
+			server(p -> {
+				CrimeEvent c = Crimes.start(p.serverLevel(), type, p.blockPosition(), false, true);
+				log(name + (c == null ? " NOT STARTED" : " at " + c.center().toShortString() + " " + c.villageName()));
+				crime = c;
+				flag = c == null;
+			});
+		}, () -> {
+			if (flag) {
+				return true;
+			}
+			crimeT++;
+			if (crime != null) {
+				if (crimeT % 5 == 0) {
+					server(p -> watch(p, stop));
+				}
+				if (crimeT == 90 || crimeT == 300 || crimeT == 700) {
+					BigCityHarness.grab(SHOTS, name + "_" + crimeT);
+				}
+			}
+			return false;
+		});
+		step(40, () -> server(p -> {
+			if (crime != null && !flag) {
+				log(name + " still " + crime.state() + " after " + seconds + " s, ended");
+			}
+			Crimes.endAll(p.getServer());
+		}));
+		step(2, () -> Minecraft.getInstance().options.hideGui = true);
+	}
+
+	private static void watch(ServerPlayer p, boolean stop) {
+		CrimeEvent c = crime;
+		if (c == null || flag) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		List<Mob> crooks = c.crooks(level).stream().filter(LivingEntity::isAlive).toList();
+		if (!Crimes.active(p.getServer()).contains(c)) {
+			log("  over after s " + crimeT / 20 + ": " + c.state());
+			flag = true;
+			return;
+		}
+		Entity on = crooks.isEmpty() ? null : crooks.get(0);
+		for (var car : level.getEntitiesOfClass(com.projecthero.mod.city.crime.GetawayCarEntity.class, new net.minecraft.world.phys.AABB(p.blockPosition()).inflate(200))) {
+			if (car.state() != com.projecthero.mod.city.crime.GetawayCarEntity.State.STOPPED || crooks.isEmpty()) {
+				on = car;
+			}
+		}
+		if (on != null) {
+			Vec3 a = on.position();
+			Vec3 best = null;
+			for (int i = 0; i < 40 && best == null; i++) {
+				double w = i * 2.4 + 0.6, r = 6 - i / 10 * 1.4;
+				Vec3 e = a.add(Math.cos(w) * r, i / 10 == 0 ? 3.2 : 2, Math.sin(w) * r);
+				if (level.clip(new net.minecraft.world.level.ClipContext(e, a.add(0, 1, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS && level.getBlockState(BlockPos.containing(e)).isAir()) {
+					best = e;
+				}
+			}
+			if (best != null) {
+				BigCityHarness.eye = best;
+				BigCityHarness.look = a.add(0, 1, 0);
+				p.teleportTo(level, best.x, best.y - 1.62, best.z, 0, 0);
+			}
+		}
+		if (crimeT % 100 == 0) {
+			log("  s " + crimeT / 20 + " " + c.state() + " crooks " + crooks.size() + " at " + (on == null ? "-" : on.blockPosition().toShortString()) + " me " + p.blockPosition().toShortString() + " " + p.isAlive());
+		}
+		if (stop && crimeT > 320 && crimeT % 20 == 0) {
+			if (on != null) {
+				on.hurt(level.damageSources().playerAttack(p), 12);
+			}
+		}
+	}
+
+	private static String bar(CrimeEvent c) {
+		for (Class<?> k = c.getClass(); k != null; k = k.getSuperclass()) {
+			for (var f : k.getDeclaredFields()) {
+				if (net.minecraft.world.BossEvent.class.isAssignableFrom(f.getType()) || f.getName().equals("bar") || f.getName().equals("bossBar")) {
+					try {
+						f.setAccessible(true);
+						Object o = f.get(c);
+						return o instanceof net.minecraft.world.BossEvent b ? b.getName().getString() + " " + b.getProgress() : String.valueOf(o);
+					} catch (ReflectiveOperationException e) {
+						return e.toString();
+					}
+				}
+			}
+		}
+		return "?";
+	}
+}

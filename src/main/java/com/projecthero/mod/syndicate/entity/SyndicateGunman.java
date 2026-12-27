@@ -105,7 +105,7 @@ public class SyndicateGunman extends SyndicateCriminal {
 			return SyndicateGunfire.skeletonInaccuracy(difficulty) * spreadScale + spreadAdd;
 		}
 
-		Item gun() {
+		public Item gun() {
 			return switch (this) {
 				case PISTOL -> FirearmItems.PUNISHER_PISTOL;
 				case SHOTGUN -> FirearmItems.PUNISHER_SHOTGUN;

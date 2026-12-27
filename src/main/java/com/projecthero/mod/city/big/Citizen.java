@@ -43,6 +43,9 @@ public final class Citizen {
 	/** When {@link #body} was taken (a child grows meanwhile). */
 	long bodyAt;
 
+	/** Taken by kidnappers until this game time at the latest, or 0. */
+	long away;
+
 	// not saved
 	DayPlan plan;
 	java.util.concurrent.CompletableFuture<DayPlan> planning;
@@ -148,6 +151,7 @@ public final class Citizen {
 		t.putBoolean("Real", real);
 		t.putInt("Serial", serial);
 		t.putBoolean("Officer", officer);
+		t.putLong("Away", away);
 		if (body != null) {
 			t.put("Body", body);
 			t.putLong("BodyAt", bodyAt);
@@ -175,6 +179,7 @@ public final class Citizen {
 		c.real = t.getBoolean("Real");
 		c.serial = t.getInt("Serial");
 		c.officer = t.getBoolean("Officer");
+		c.away = t.getLong("Away");
 		if (t.contains("Body", Tag.TAG_COMPOUND)) {
 			c.body = t.getCompound("Body");
 			c.bodyAt = t.getLong("BodyAt");

@@ -2584,7 +2584,7 @@ public final class HeroPackGuide {
 		// v0.16.2: street crime (CH_CRIME)
 		out.add(chapter("projecthero.guide.crime", lines -> {
 			para(lines, "projecthero.guide.crime.body");
-			for (String section : new String[]{"when", "alerts", "mugging", "break_in", "getaway", "arson", "rewards", "watch_post", "commands"}) { // v0.18.2: watch_post
+			for (String section : new String[]{"when", "alerts", "mugging", "break_in", "getaway", "arson", "city", "bank_robbery", "kidnapping", "car_chase", "gang_fight", "sabotage", "train_heist", "rewards", "watch_post", "commands"}) { // v0.18.2: watch_post
 				blank(lines);
 				head(lines, "projecthero.guide.crime." + section);
 				para(lines, "projecthero.guide.crime." + section + ".body");
@@ -2593,7 +2593,7 @@ public final class HeroPackGuide {
 		// Cities (CH_CITY): v0.18.11 the 600-block City, and a word on the older ones
 		out.add(chapter("projecthero.guide.city", lines -> {
 			para(lines, "projecthero.guide.city.body");
-			for (String section : new String[]{"finding", "districts", "towers", "below", "villagers", "older"}) {
+			for (String section : new String[]{"finding", "districts", "towers", "below", "villagers", "bases", "base_clues", "base_inside", "base_bosses", "base_after", "older"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.city." + section);
 				para(lines, "projecthero.guide.city." + section + ".body");
