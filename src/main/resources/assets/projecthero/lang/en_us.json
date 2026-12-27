@@ -3011,7 +3011,7 @@
   "screen.projecthero.suit_call.cmp.abilities": "KEY ABILITIES",
   "screen.projecthero.suit_call.cmp.wheel_weapon": "Weapon picked on the wheel",
   "screen.projecthero.suit_platform.empty_hint": "Place armour in the slots, or dock a packed suit here, to store and repair it.",
-  "screen.projecthero.suit_platform.regen_short": "REPAIR",
+  "screen.projecthero.suit_platform.regen_short": "REGEN",
   "screen.projecthero.suit_platform.full_time": "%s min",
   "screen.projecthero.suit_platform.time_left": "Repaired in %s",
   "screen.projecthero.suit_platform.regen_tip": "A full repair takes %s minutes, from 0 to 100%%, for every suit. Era I suits (Mk I to Mk V) only repair -- and charge +50 energy/s -- on a platform within 20 blocks of a Stark Gantry.",

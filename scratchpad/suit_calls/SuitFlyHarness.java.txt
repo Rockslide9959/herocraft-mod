@@ -283,7 +283,7 @@ public final class SuitPairHarness implements ClientModInitializer {
 			for (Player o : mc.level.players()) {
 				if (o != mc.player) {
 					watch("LOOKER-ON", o, o.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false));
-					Vec3 at = o.position().add(5.2, 0.4, -1.4);
+					Vec3 at = o.position().add(3.9, 0.3, -1.0);
 					mc.player.setDeltaMovement(Vec3.ZERO);
 					mc.player.setPos(at.x, base == null ? at.y : Math.max(at.y, base.getY() + 0.4), at.z);
 					Vec3 d = o.getEyePosition().add(0, -0.6, 0).subtract(mc.player.getEyePosition());
@@ -292,7 +292,7 @@ public final class SuitPairHarness implements ClientModInitializer {
 				}
 			}
 		}
-		if (t % 2 == 0) {
+		if (t >= 0) {
 			File f = new File(OUT, ROLE + "_" + take);
 			f.mkdirs();
 			Screenshot.grab(f, String.format("f%05d.png", age), mc.getMainRenderTarget(), m -> { });
