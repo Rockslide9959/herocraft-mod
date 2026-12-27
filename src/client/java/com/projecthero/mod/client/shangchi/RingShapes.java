@@ -42,7 +42,7 @@ final class RingShapes {
 		}
 	}
 
-	static final float FLY = 0.30f, BAND = 0.20f;
+	static final float FLY = com.projecthero.mod.shangchi.rings.RingHome.FLY, BAND = com.projecthero.mod.shangchi.rings.RingHome.BAND;
 	private static final Vec3 UP = new Vec3(0, 1, 0);
 
 	private RingShapes() {

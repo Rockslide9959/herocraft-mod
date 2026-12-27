@@ -19,6 +19,8 @@ import com.projecthero.mod.shangchi.dojo.TrainingPostBlock;
 import com.projecthero.mod.shangchi.item.ShangOutfitItem;
 import com.projecthero.mod.shangchi.item.TenRingsItem;
 import com.projecthero.mod.shangchi.rings.Ring;
+import com.projecthero.mod.shangchi.rings.RingHome;
+import com.projecthero.mod.shangchi.rings.RingPaths;
 import com.projecthero.mod.shangchi.rings.RingShape;
 import com.projecthero.mod.shangchi.rings.Rings;
 import com.projecthero.mod.shangchi.rings.RingsState;
@@ -1025,5 +1027,92 @@ public class ShangChiGameTests implements FabricGameTest {
 			}
 			level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(o).inflate(40)).forEach(net.minecraft.world.entity.Entity::discard);
 		});
+	}
+
+	/** An arm held out, for the rings that fly home to it. */
+	private record Hand(Vec3 gate, Vec3 axis, Vec3 feet, Vec3 side, boolean right) implements RingHome.Arm {
+		static Hand of(Vec3 feet, double yaw, boolean right) {
+			Vec3 f = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), s = RingPaths.side(f);
+			return new Hand(feet.add(0, 1.35, 0).add(s.scale(right ? 0.33 : -0.33)).add(f.scale(0.85)), f, feet, s, right);
+		}
+
+		@Override
+		public double height() {
+			return 1.8;
+		}
+
+		@Override
+		public float size() {
+			return 0.25f;
+		}
+	}
+
+	/** How a flight home begins: where each ring is, when it goes, and how he moves meanwhile. */
+	private record Return(String what, int rings, java.util.function.IntFunction<Vec3> from, double apartAfter, java.util.function.IntToDoubleFunction leaves, Vec3 run, double turn, double most) {
+	}
+
+	/**
+	 * The user's: rings that fly back together must never look like one. All ten, from one spot and from all round him, standing, running and
+	 * turning, at a steady 20, 60 and 144 frames a second and at a stumbling rate: between any two there is always air, and all land in time.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ringsNeverFlyHomeInsideOneAnother(GameTestHelper helper) {
+		RingHome.Sight open = (a, b) -> Double.MAX_VALUE;
+		Vec3 still = Vec3.ZERO;
+		// (from the very same point they need a moment to draw apart; "most" is how much later than one alone the last may land)
+		Return[] all = { new Return("one spot", 10, i -> new Vec3(0, 1.5, 15), 5, i -> 0, still, 0, 7), new Return("far off", 10, i -> new Vec3(3, 4, 40), 5, i -> 0, still, 0, 7),
+				new Return("called one by one", 10, i -> new Vec3(0, 1.5, 14), 5, i -> 9 - i, still, 0, 11), new Return("one late", 10, i -> new Vec3(0, 1.5, 16), 5, i -> i == 4 ? 6 : 0, still, 0, 8),
+				new Return("side by side", 10, i -> new Vec3((i % 5 - 2) * 0.8, 1 + i / 5 * 0.8, 12), 0, i -> 0, still, 0, 8),
+				new Return("round him", 10, i -> new Vec3(Math.cos(i * 0.628) * 2, 1.3, Math.sin(i * 0.628) * 2), 0, i -> 0, still, 0, 14),
+				new Return("he runs and turns", 10, i -> new Vec3(2, 1.5, 18), 5, i -> 0, new Vec3(-0.28, 0, -0.1), 0.06, 11) };
+		for (Return c : all) {
+			for (int fps : c == all[0] ? new int[] { 20, 60, 144, 0 } : new int[] { 20, 60, 0 }) {
+				double alone = fly(helper, c, fps, true, open), together = fly(helper, c, fps, false, open);
+				helper.assertTrue(together - alone <= c.most, c.what + " at " + fps + " fps: the last lands " + (together - alone) + " ticks after one alone");
+			}
+		}
+		helper.succeed();
+	}
+
+	/** When the last one sits (ticks). */
+	private static double fly(GameTestHelper helper, Return c, int fps, boolean alone, RingHome.Sight sight) {
+		RingHome[] f = new RingHome[c.rings];
+		RingHome.Flock flock = new RingHome.Flock();
+		java.util.Random rnd = new java.util.Random(5);
+		int landed = 0, first = alone ? 4 : 0, end = alone ? 5 : c.rings;
+		double t = 0;
+		boolean[] sits = new boolean[c.rings];
+		while (landed < end - first) {
+			t += fps > 0 ? 20.0 / fps : 0.1 + rnd.nextDouble() * rnd.nextDouble() * 2.2;
+			if (t >= 120) {
+				helper.fail(c.what + " at " + fps + " fps: only " + landed + " are home");
+			}
+			java.util.List<RingHome> flying = new java.util.ArrayList<>();
+			for (int i = first; i < end; i++) {
+				if (f[i] == null && t >= c.leaves.applyAsDouble(i)) {
+					f[i] = new RingHome(sight, i, c.from.apply(i), Vec3.ZERO, java.util.List.of(), 1).was(new org.joml.Quaternionf(), RingHome.FLY, RingHome.FLY * RingHome.BAND);
+				}
+				if (f[i] != null && !sits[i]) {
+					flying.add(f[i]);
+				}
+			}
+			Vec3 feet = c.run.scale(t);
+			flock.step(t, Hand.of(feet, c.turn * t, true), Hand.of(feet, c.turn * t, false), flying);
+			for (RingHome a : flying) {
+				if (a.landed(t)) {
+					sits[a.ring] = true;
+					landed++;
+				}
+				for (RingHome b : flying) {
+					if (b.ring > a.ring && !(a.onArm() && b.onArm()) && t - Math.max(c.leaves.applyAsDouble(a.ring), c.leaves.applyAsDouble(b.ring)) >= c.apartAfter) {
+						double air = RingHome.apart(a, b);
+						if (air <= 0.01) {
+							helper.fail(c.what + " at " + fps + " fps, tick " + t + ": " + a.ring + " and " + b.ring + " touch (" + air + ")");
+						}
+					}
+				}
+			}
+		}
+		return t;
 	}
 }

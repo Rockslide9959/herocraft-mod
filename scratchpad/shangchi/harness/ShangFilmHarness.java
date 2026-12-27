@@ -284,6 +284,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			recFrom = s + 24;
 			recN = 0;
 			recK = -1;
+			nearest = 9;
+			touching = looked = 0;
+			who = "";
 			server(p -> p.getInventory().items.clear());
 			System.out.println("[HARNESS] widest ring so far " + com.projecthero.mod.client.shangchi.RingWorld.widest);
 			System.out.println("[HARNESS] clip " + name);
@@ -293,6 +296,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			at(s + 26 + (Integer) a[i], (Runnable) a[i + 1]);
 		}
 		at(s + 26 + len, () -> {
+			System.out.println(String.format("[HARNESS] %s: nearest %.3f (%s), frames touching %d of %d", name, nearest, who, touching, looked));
 			rec = null;
 			every = null;
 			up();
@@ -466,6 +470,14 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		// ---- step 1: the rings on his arms, leaving, coming back
 		clip("arms_close", 40, () -> { field(0f); fixed(1.5, 1.3, 1.6, 0.1, 0.95, 0); });
 		clip("arms_close_back", 30, () -> { field(0f); fixed(-1.7, 1.5, -1.5, 0, 1.0, 0); });
+		for (String slow : new String[] { "", "_slow" }) { // ten rings from one place, back to him: from the side, from before him, his own eyes
+			clip("back_side" + slow, 62, () -> { field(2f); fixed(5.2, 2.2, 5.5, 0, 1.4, 4.6); }, cluster(-20, 0, 1.6, 11), call(4));
+			clip("back_front" + slow, 62, () -> { field(2f); fixed(1.9, 1.9, 3.4, 0, 1.3, 0.8); }, cluster(-20, 0, 1.6, 11), call(4));
+			clip("back_fp" + slow, 62, () -> { field(0f); eyes(); }, cluster(-20, 0.4, 1.7, 11), call(4));
+		}
+		clip("back_behind", 80, () -> { field(0f); fixed(4.6, 2.6, 3.5, 0, 1.2, -1.5); }, cluster(-20, 0.6, 1.4, -8), call(4));
+		clip("back_far", 80, () -> { field(0f); fixed(4.6, 2.2, 4.5, 0, 1.3, 2.5); }, cluster(-20, 2, 3, 30), call(4));
+		clip("back_run", 90, () -> { field(0f); with(4.2, 1.6, 3.2, 1.1); }, cluster(-20, 0, 1.6, 9), hold(mc.options.keyLeft, 2, 60), turn(10, 60, 90, 0), call(6));
 		clip("ring_leaves_slow", 40, () -> { field(2f); mobs(0, 9); fixed(1.35, 1.5, 1.5, 0.25, 1.2, 0.35); }, press(R, false, 4, 16));
 		clip("ring_home_slow", 44, () -> { field(2f); mobs(0, 6); fixed(1.35, 1.5, 1.5, 0.25, 1.2, 0.35); }, press(G, false, 0, 2));
 		clip("walk", 60, () -> { field(0f); with(3, 0.6, 1.5, 1); }, hold(w, 2, 58));
@@ -664,6 +676,72 @@ public final class ShangFilmHarness implements ClientModInitializer {
 
 	private static volatile int homeAt;
 
+	// How near the rings that fly home come to each other (the user: never look like one). Works with any build: reads the drawn places by reflection.
+	private static double nearest;
+	private static int touching, looked;
+	private static String who = "";
+
+	private static Object get(Object o, String name) throws Exception {
+		var f = o.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(o);
+	}
+
+	private static double across(org.joml.Quaternionf q, float r, float half, Vec3 d) {
+		var n = q.transform(new org.joml.Vector3f(0, 1, 0));
+		double c = Math.abs(n.x * d.x + n.y * d.y + n.z * d.z);
+		return (r + 1.14 * com.projecthero.mod.shangchi.rings.RingPaths.thick(r)) * Math.sqrt(Math.max(0, 1 - c * c)) + half * 0.5 * c;
+	}
+
+	private static void measure() {
+		try {
+			var tf = Class.forName("com.projecthero.mod.client.shangchi.RingFlight").getDeclaredField("TRACKS");
+			tf.setAccessible(true);
+			Object track = ((Map<?, ?>) tf.get(null)).get(mc.player.getUUID());
+			if (track == null) {
+				return;
+			}
+			Object[] v = (Object[]) get(track, "views");
+			boolean touch = false, any = false;
+			for (int i = 0; i < 10; i++) {
+				for (int j = i + 1; j < 10; j++) {
+					if ((Integer) get(v[i], "phase") != 2 || (Integer) get(v[j], "phase") != 2 || (Boolean) get(v[i], "onArm") || (Boolean) get(v[j], "onArm")) {
+						continue;
+					}
+					Object a = get(v[i], "at"), b = get(v[j], "at");
+					Vec3 d = ((Vec3) get(a, "pos")).subtract((Vec3) get(b, "pos"));
+					float ra = (Float) get(a, "r"), rb = (Float) get(b, "r");
+					if (ra < 0.15f || rb < 0.15f) {
+						continue;
+					}
+					any = true;
+					double l = d.length();
+					Vec3 u = l < 1.0e-6 ? new Vec3(1, 0, 0) : d.scale(1 / l);
+					double air = l - across((org.joml.Quaternionf) get(a, "rot"), ra, (Float) get(a, "half"), u) - across((org.joml.Quaternionf) get(b, "rot"), rb, (Float) get(b, "half"), u);
+					touch |= air < 0;
+					if (air < nearest) {
+						nearest = air;
+						who = i + "/" + j + " frame " + recN + " middles " + String.format("%.2f", l);
+					}
+				}
+			}
+			looked += any ? 1 : 0;
+			touching += touch ? 1 : 0;
+		} catch (Exception e) {
+			System.out.println("[HARNESS] error: " + e);
+		}
+	}
+
+	private static Object[] cluster(int t, double x, double y, double z) {
+		return srv(t, p -> {
+			var r = com.projecthero.mod.shangchi.rings.Rings.take(p, 10, 0);
+			for (int k = 0; k < r.size(); k++) {
+				double a = k * 2.4, w = 0.09 * k;
+				com.projecthero.mod.shangchi.rings.Rings.place(p, r.get(k), 0, 4000, rel(x + Math.cos(a) * w, y + Math.sin(a) * w, z), new Vec3(0, 0, 1), 0.3f);
+			}
+		});
+	}
+
 	private static void home() {
 		server(p -> { if (homeAt == 0 && com.projecthero.mod.shangchi.rings.Rings.onArms(p) == 10) { homeAt = (int) (p.level().getGameTime() - called); System.out.println("[HARNESS] all home after " + homeAt); } });
 	}
@@ -838,6 +916,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		if (rec == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
 			return;
 		}
+		measure();
 		long k = (long) ((ticks + (double) partial) * SUB);
 		if (recK < 0) {
 			recK = k - 1;
