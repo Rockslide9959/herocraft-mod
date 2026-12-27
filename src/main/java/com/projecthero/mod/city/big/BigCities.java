@@ -106,6 +106,7 @@ public final class BigCities {
 		BigCityPlacer.initialize();
 		Citizens.initialize();
 		CityOffice.initialize();
+		com.projecthero.mod.city.jobs.CityJobs.initialize();
 	}
 
 	/** Is this chunk a big City's, so that other places, trees and ponds stay out? */
@@ -165,5 +166,6 @@ public final class BigCities {
 		BigCityPlacer.clear();
 		Citizens.clear();
 		CityOffice.clear();
+		com.projecthero.mod.city.jobs.CityJobs.clearSessionState();
 	}
 }

@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "projecthero:job_board"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "projecthero:job_board",
+          "properties": {
+            "part": "0"
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "projecthero:blocks/job_board"
+}

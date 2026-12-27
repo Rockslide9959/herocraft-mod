@@ -136,7 +136,67 @@ final class Civic {
 		}
 		dome(k, b.mx(), roof + 4, mz, r, Blocks.OXIDIZED_COPPER, Blocks.GOLD_BLOCK, Blocks.GOLD_BLOCK);
 		k.set(b.mx(), roof + 4, mz, Blocks.SEA_LANTERN);
+		jobBoard(k, b);
 		return k.build();
+	}
+
+	/**
+	 * Part 5: the Job Board, on a wall of the ground floor as near to the entrance as there is room. It comes last and takes only empty
+	 * cells, nothing is drawn by lot: in a City that stands already the builders put it up without anything else changing.
+	 */
+	private static void jobBoard(Rooms k, Box b) {
+		int bx = 0;
+		int bz = 0;
+		Direction bf = null;
+		boolean stand = false;
+		double least = Double.MAX_VALUE;
+		for (int x = b.x1() + 1; x < b.x2(); x++) {
+			for (int z = b.z1() + 1; z < b.z2(); z++) {
+				for (Direction f : new Direction[] {S, N, E, W}) {
+					for (boolean own : new boolean[] {false, true}) {
+						double d = Math.hypot(x - b.mx(), z - b.z2() + 2) + (own ? 1000 : 0);
+						if (d < least && roomForBoard(k, b, x, z, f, own)) {
+							least = d;
+							bx = x;
+							bz = z;
+							bf = f;
+							stand = own;
+						}
+					}
+				}
+			}
+		}
+		if (bf == null) {
+			return;
+		}
+		if (stand) {
+			for (int i = 0; i < 3; i++) {
+				k.fill(bx + bf.getCounterClockWise().getStepX() * i - bf.getStepX(), 1, bz + bf.getCounterClockWise().getStepZ() * i - bf.getStepZ(), bx + bf.getCounterClockWise().getStepX() * i - bf.getStepX(), 3,
+						bz + bf.getCounterClockWise().getStepZ() * i - bf.getStepZ(), Blocks.DARK_OAK_PLANKS);
+			}
+		}
+		k.mark(Model.Mark.JOB_BOARD, bx, 2, bz, 3, 2, 1);
+		k.furniture("job_board", bx, 2, bz, bf);
+	}
+
+	/** Three wide, two high at eye level, with two steps of free floor in front, and a wall behind it (or room for one of its own). */
+	private static boolean roomForBoard(Rooms k, Box b, int x, int z, Direction f, boolean own) {
+		Direction right = f.getCounterClockWise();
+		for (int i = 0; i < 3; i++) {
+			for (int out = -1; out <= 2; out++) {
+				int px = x + right.getStepX() * i + f.getStepX() * out;
+				int pz = z + right.getStepZ() * i + f.getStepZ() * out;
+				if (px < b.x1() || px > b.x2() || pz < b.z1() || pz > b.z2() || out >= 0 && (px == b.x1() || px == b.x2() || pz == b.z1() || pz == b.z2())) {
+					return false;
+				}
+				for (int y = 1; y <= 3; y++) {
+					if (out == -1 && !own ? y > 1 && !k.solid(px, y, pz) : !(k.free(px, y, pz) || out > 0 && y == 1 && k.get(px, y, pz).getBlock() instanceof net.minecraft.world.level.block.CarpetBlock)) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
 	}
 
 	static Model policeHq(Lot l) {

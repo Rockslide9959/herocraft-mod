@@ -122,7 +122,7 @@ public final class CityOffice {
 	// ---------------------------------------------------------------- which City
 
 	/** The City here (old or new), or 0. */
-	private static long cityAt(ServerLevel level, BlockPos pos) {
+	static long cityAt(ServerLevel level, BlockPos pos) {
 		CityPlan p = BigCities.at(level, pos);
 		if (p != null) {
 			return p.id();
@@ -492,21 +492,32 @@ public final class CityOffice {
 		}
 		CityLedger ledger = CityLedger.get(level);
 		for (CityLedger.Wanted w : List.copyOf(ledger.book(city).wanted)) {
-			if (w.name != name) {
-				continue;
+			if (w.name == name) {
+				UUID top = crime.topHelper();
+				bringIn(level, city, w, by != null ? by : top == null ? null : level.getServer().getPlayerList().getPlayer(top));
 			}
-			ledger.book(city).wanted.remove(w);
-			ledger.setDirty();
-			UUID top = crime.topHelper();
-			ServerPlayer hero = by != null ? by : top == null ? null : level.getServer().getPlayerList().getPlayer(top);
-			if (hero != null) {
-				ItemStack pay = new ItemStack(Items.EMERALD, w.bounty);
-				if (!hero.getInventory().add(pay)) {
-					hero.drop(pay, false);
-				}
-				CityLedger.reputation(level, city, hero.getUUID(), 25);
-				hero.sendSystemMessage(Component.translatable("screen.projecthero.crime_board.bounty", CROOKS[Math.floorMod(w.name, CROOKS.length)], w.bounty).withStyle(ChatFormatting.GOLD));
+		}
+	}
+
+	/** What a crook is called. */
+	public static Component crook(int name) {
+		return Component.literal(CROOKS[Math.floorMod(name, CROOKS.length)]);
+	}
+
+	/** Somebody off the posters is caught: the poster comes down and {@code hero} (or nobody) gets the bounty. */
+	public static void bringIn(ServerLevel level, long city, CityLedger.Wanted w, ServerPlayer hero) {
+		CityLedger ledger = CityLedger.get(level);
+		if (!ledger.book(city).wanted.remove(w)) {
+			return;
+		}
+		ledger.setDirty();
+		if (hero != null) {
+			ItemStack pay = new ItemStack(Items.EMERALD, w.bounty);
+			if (!hero.getInventory().add(pay)) {
+				hero.drop(pay, false);
 			}
+			CityLedger.reputation(level, city, hero.getUUID(), 25);
+			hero.sendSystemMessage(Component.translatable("screen.projecthero.crime_board.bounty", crook(w.name), w.bounty).withStyle(ChatFormatting.GOLD));
 		}
 	}
 

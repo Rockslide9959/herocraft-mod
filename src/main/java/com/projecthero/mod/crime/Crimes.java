@@ -184,7 +184,7 @@ public final class Crimes {
 	}
 
 	/** True if any running world event (of any kind) is within {@link #EVENT_CLEARANCE} of {@code pos}. */
-	static boolean otherEventNear(ServerLevel level, BlockPos pos) {
+	public static boolean otherEventNear(ServerLevel level, BlockPos pos) {
 		for (EventInstance e : EventSavedData.get(level).events()) {
 			if (e.state().active() && e.isAt(level, pos, EVENT_CLEARANCE)) {
 				return true;
@@ -207,7 +207,7 @@ public final class Crimes {
 	}
 
 	/** A weighted pick of the kinds that can happen at {@code bell} (a mugging needs a villager about). */
-	static CrimeType pickType(ServerLevel level, BlockPos bell) {
+	public static CrimeType pickType(ServerLevel level, BlockPos bell) {
 		boolean villagers = !villagersNear(level, bell).isEmpty();
 		int total = 0;
 		for (CrimeType t : CrimeType.values()) {

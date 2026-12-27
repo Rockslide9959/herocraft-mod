@@ -152,6 +152,54 @@ public abstract class CityFurnitureBlock extends CityFacingBlock {
 		}
 	}
 
+	/** v0.18.11 City v2 part 5: the Job Board, where a player starts a shift. */
+	public static final class Jobs extends CityFurnitureBlock {
+		public static final MapCodec<Jobs> CODEC = simpleCodec(Jobs::new);
+		public static final IntegerProperty PART = IntegerProperty.create("part", 0, 5);
+
+		public Jobs(Properties properties) {
+			super(properties);
+		}
+
+		@Override
+		protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
+			return CODEC;
+		}
+
+		@Override
+		public IntegerProperty part() {
+			return PART;
+		}
+
+		@Override
+		public int columns() {
+			return 3;
+		}
+
+		@Override
+		public int rows() {
+			return 2;
+		}
+
+		@Override
+		protected boolean upright() {
+			return true;
+		}
+
+		@Override
+		protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+			if (player instanceof ServerPlayer sp) {
+				com.projecthero.mod.city.jobs.CityJobs.open(sp, pos);
+			}
+			return InteractionResult.sidedSuccess(level.isClientSide());
+		}
+
+		@Override
+		protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+			return Board.flat(state.getValue(FACING));
+		}
+	}
+
 	/** The police's cork board, flat against the wall behind it. */
 	public static final class Board extends CityFurnitureBlock {
 		public static final MapCodec<Board> CODEC = simpleCodec(Board::new);
@@ -190,7 +238,11 @@ public abstract class CityFurnitureBlock extends CityFacingBlock {
 
 		@Override
 		protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-			return switch (state.getValue(FACING)) {
+			return flat(state.getValue(FACING));
+		}
+
+		static VoxelShape flat(Direction facing) {
+			return switch (facing) {
 				case SOUTH -> S;
 				case EAST -> E;
 				case WEST -> W;
