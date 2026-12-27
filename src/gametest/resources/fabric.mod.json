@@ -326,6 +326,7 @@
       "com.projecthero.mod.gametest.IronManSuitOrdersGameTests",
       "com.projecthero.mod.gametest.IronManSuitJobsGameTests",
       "com.projecthero.mod.gametest.IronManHousePartyGameTests",
+      "com.projecthero.mod.gametest.IronManPartyFallGameTests",
       "com.projecthero.mod.gametest.IronManLegionCallGameTests",
       "com.projecthero.mod.gametest.IronManStarboundCallGameTests",
       "com.projecthero.mod.gametest.IronManSendKeyGameTests",

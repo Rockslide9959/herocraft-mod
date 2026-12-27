@@ -27,7 +27,7 @@ import net.minecraft.world.level.Level;
 public final class SuitStatus {
 	/** What a suit is doing. The menu's words are {@code screen.projecthero.suit_call.state.<name>}. Only ever add at the end. */
 	public enum State {
-		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING;
+		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING, DOWN_EMPTY, DOWN_DESTROYED, CARRYING, BROUGHT_HOME;
 
 		public static State of(int i) {
 			return i < 0 || i >= values().length ? BUSY : values()[i];
@@ -53,7 +53,7 @@ public final class SuitStatus {
 			return;
 		}
 		SENT.put(p.getUUID(), t);
-		ServerPlayNetworking.send(p, new SuitStatusPayload(rows(p)));
+		ServerPlayNetworking.send(p, new SuitStatusPayload(rows(p), HouseParty.standing(p)));
 	}
 
 	/** One line per suit; of two of the same kind the one that is out, and then the nearer. */
@@ -73,7 +73,8 @@ public final class SuitStatus {
 		String on = IronManArmor.wornSuitId(p);
 		if (on != null && IronManSuits.byId(on) != null) {
 			out.put(on, new SuitStatusPayload.Row(on, State.WORN.ordinal(), -1, 0, -1, share(IronManEnergy.energy(p, on), IronManEnergy.capacity(on)),
-					share(IronManEnergy.integrity(p, on), IronManEnergy.maxIntegrity(on)), "", hold(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))));
+					share(IronManEnergy.integrity(p, on), IronManEnergy.maxIntegrity(on)), "", hold(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)),
+					PartyWear.on(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))));
 		}
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
 			ServerLevel level = p.server.getLevel(e.dimension());
@@ -84,7 +85,7 @@ public final class SuitStatus {
 			if (e.pieceMask() == 15) {
 				int charge = share(e.suitEnergy(), IronManEnergy.capacity(e.suitId())), whole = share(e.suitIntegrity(), IronManEnergy.maxIntegrity(e.suitId()));
 				add(out, new SuitStatusPayload.Row(e.suitId(), (charge < 100 ? State.CHARGING : State.RACKED).ordinal(), source.getOrDefault(e.suitId(), -1),
-						far(p, e.dimension(), e.blockPos()), -1, charge, whole, elsewhere(p, e.dimension()), List.of()));
+						far(p, e.dimension(), e.blockPos()), -1, charge, whole, elsewhere(p, e.dimension()), List.of(), e.partyWorn()));
 			}
 		}
 		return new ArrayList<>(out.values());
@@ -102,7 +103,7 @@ public final class SuitStatus {
 		String where = elsewhere(p, e.dimension());
 		if (s == null) {
 			State st = EraThreeCall.onItsWay(p, e.sentry()) ? State.COMING : e.dock().isPresent() ? State.GOING_HOME : State.PARKED;
-			return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far(p, e.dimension(), e.pos()), -1, e.charge(), e.integrity(), where, List.of());
+			return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far(p, e.dimension(), e.pos()), -1, e.charge(), e.integrity(), where, List.of(), false);
 		}
 		State st = state(s);
 		int far = far(p, e.dimension(), s.blockPosition()), eta = -1;
@@ -114,7 +115,7 @@ public final class SuitStatus {
 			eta = eta(s.duty().spot().distanceTo(s.position()));
 		}
 		return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far, eta, share(s.reactorCharge(), IronManEnergy.capacity(s.suitId())),
-				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, hold(s.stack(1)));
+				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, hold(s.stack(1)), PartyWear.on(s.stack(1)));
 	}
 
 	private static List<SuitStatusPayload.Held> hold(net.minecraft.world.item.ItemStack chest) {
@@ -124,6 +125,9 @@ public final class SuitStatus {
 
 	/** The one place that says what a suit is up to. */
 	public static State state(IronManSentryEntity s) {
+		if (s.fall() != null) { // v0.18.11 (user)
+			return !s.fall().loose() ? State.BROUGHT_HOME : s.downKind() == com.projecthero.mod.ironman.entity.SentryFall.DESTROYED ? State.DOWN_DESTROYED : State.DOWN_EMPTY;
+		}
 		if (s.integrity() <= 0f || s.wrecked()) {
 			return State.BROKEN;
 		}
@@ -133,6 +137,7 @@ public final class SuitStatus {
 			case IronManSentryEntity.PHASE_ARRIVE, IronManSentryEntity.PHASE_CROSS, IronManSentryEntity.PHASE_CATCH, IronManSentryEntity.PHASE_FLY_ON,
 					IronManSentryEntity.PHASE_RESCUE -> State.COMING;
 			case IronManSentryEntity.PHASE_IDLE -> s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PARTY ? State.PARTY
+					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.CARRY ? State.CARRYING
 					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.FETCH ? State.FETCHING : s.duty() != null && s.duty().under() ? State.GOING : s.fighting() ? State.FIGHTING : s.command() != null ? State.SQUAD
 					: s.mode() == IronManSentryEntity.FOLLOW ? State.FOLLOWING : s.mode() == IronManSentryEntity.DEFENSIVE ? State.DEFENDING : s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PATROL ? s.duty().waiting() ? State.WAITING : State.PATROLLING : s.duty() != null ? State.GUARDING : State.PARKED;
 			default -> State.BUSY;

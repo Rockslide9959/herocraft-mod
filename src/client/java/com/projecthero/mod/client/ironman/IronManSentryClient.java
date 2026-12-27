@@ -89,6 +89,7 @@ public final class IronManSentryClient {
 	public static void initialize() {
 		EntityRendererRegistry.register(IronManEntityTypes.SENTRY, IronManSentryRenderer::new);
 		SentryFlyOnClient.initialize();
+		FallenSuits.initialize();
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
@@ -805,7 +806,8 @@ public final class IronManSentryClient {
 		String head = Component.translatable(s.autoDefending() ? "hud.projecthero.ironman.sentry_auto" : "hud.projecthero.ironman.sentry",
 				s.modeLabel()).getString();
 		if (!s.powered()) {
-			head = Component.translatable("hud.projecthero.ironman.sentry_offline").getString();
+			head = Component.translatable(s.downKind() == com.projecthero.mod.ironman.entity.SentryFall.DESTROYED ? "hud.projecthero.ironman.sentry_destroyed"
+					: s.fallen() ? "hud.projecthero.ironman.sentry_empty" : "hud.projecthero.ironman.sentry_offline").getString();
 		}
 		boolean worn = (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
 				&& s.level().getEntity(s.stepperId()) instanceof LivingEntity;

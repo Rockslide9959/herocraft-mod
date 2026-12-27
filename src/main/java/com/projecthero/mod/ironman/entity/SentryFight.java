@@ -133,7 +133,7 @@ final class SentryFight {
 				continue;
 			}
 			double score = c.distanceTo(s.position()) * 0.15 + rnd.nextDouble() * 2;
-			for (IronManSentryEntity mate : level.getEntitiesOfClass(IronManSentryEntity.class, box(c).inflate(5), m -> m != s && !m.isRemoved())) {
+			for (IronManSentryEntity mate : level.getEntitiesOfClass(IronManSentryEntity.class, box(c).inflate(5), m -> m != s && !m.isRemoved() && !m.fallen())) {
 				score += 14 - 2 * Math.min(6, mate.position().distanceTo(c));
 			}
 			score += Math.max(0, 4 - owner.position().distanceTo(c)) * 3;
@@ -180,7 +180,7 @@ final class SentryFight {
 	}
 
 	private static boolean innocent(ServerPlayer owner, Entity e, LivingEntity t) {
-		return e != t && !e.isSpectator() && e.isAlive() && (e instanceof IronManSentryEntity
+		return e != t && !e.isSpectator() && e.isAlive() && (e instanceof IronManSentryEntity down && !down.fallen()
 				|| e instanceof LivingEntity && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand) && !HeroTargets.isHostile(owner, e));
 	}
 }

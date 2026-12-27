@@ -47,7 +47,7 @@ public final class StarkPlatformRegistry extends SavedData {
 	private static final String FILE_ID = ProjectHeroMod.MOD_ID + "_stark_platforms";
 
 	public record Entry(GlobalPos pos, Optional<UUID> owner, String suitId, int pieceMask,
-			float suitEnergy, float suitIntegrity) {
+			float suitEnergy, float suitIntegrity, boolean partyWorn) {
 
 		public static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
 				GlobalPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
@@ -56,7 +56,8 @@ public final class StarkPlatformRegistry extends SavedData {
 				Codec.INT.optionalFieldOf("pieces", 0).forGetter(Entry::pieceMask),
 				Codec.FLOAT.optionalFieldOf("energy", 0f).forGetter(Entry::suitEnergy),
 				Codec.FLOAT.optionalFieldOf("integrity", com.projecthero.mod.ironman.IronManEnergy.MAX_INTEGRITY)
-						.forGetter(Entry::suitIntegrity)
+						.forGetter(Entry::suitIntegrity),
+				Codec.BOOL.optionalFieldOf("party_worn", false).forGetter(Entry::partyWorn) // v0.18.11: for the menu
 		).apply(i, Entry::new));
 
 		public boolean holdsAnything() {
@@ -120,12 +121,12 @@ public final class StarkPlatformRegistry extends SavedData {
 	// ---------------- updates (from the block entity) ----------------
 
 	public void put(ServerLevel level, BlockPos pos, Optional<UUID> owner, String suitId, int pieceMask,
-			float suitEnergy, float suitIntegrity) {
+			float suitEnergy, float suitIntegrity, boolean partyWorn) {
 		GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
 		Entry existing = byPos.get(key);
 		Optional<UUID> keepOwner = owner.isPresent() ? owner : (existing != null ? existing.owner() : Optional.empty());
 		Entry updated = new Entry(key, keepOwner, suitId == null ? "" : suitId, pieceMask,
-				suitEnergy, suitIntegrity);
+				suitEnergy, suitIntegrity, partyWorn);
 		if (!Objects.equals(existing, updated)) {
 			byPos.put(key, updated);
 			setDirty();

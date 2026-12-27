@@ -196,7 +196,11 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 		float integ = suitIntegrity();
 		float maxInteg = IronManEnergy.maxIntegrity(suitId);
-		float repaired = Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit) / 20f)); // v0.18.11: every suit in 4 minutes
+		if (integ >= maxInteg && com.projecthero.mod.ironman.suit.PartyWear.on(pieces.get(1))) { // v0.18.11: whole again: the party is forgotten
+			com.projecthero.mod.ironman.suit.PartyWear.clear(pieces.get(1));
+			setChanged();
+		}
+		float repaired = Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit, pieces.get(1)) / 20f)); // v0.18.11: 4 or 10 minutes
 		if (suit.eraOne()) {
 			// v0.16.7 (user) Era I: repaired -- and charged +50/s -- only within range of a complete Stark Gantry; on any
 			// other rack the reactor just trickles its own regen and the hull stays as it is (the screen says why)
@@ -304,7 +308,8 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	private void syncRegistry(ServerLevel level) {
 		lastRegistrySync = level.getGameTime();
 		StarkPlatformRegistry.get(level).put(level, worldPosition, Optional.ofNullable(owner),
-				storedSuitId() == null ? "" : storedSuitId(), pieceMask(), suitEnergy(), suitIntegrity());
+				storedSuitId() == null ? "" : storedSuitId(), pieceMask(), suitEnergy(), suitIntegrity(),
+				com.projecthero.mod.ironman.suit.PartyWear.on(pieces.get(1)));
 	}
 
 	public int pieceMask() {
