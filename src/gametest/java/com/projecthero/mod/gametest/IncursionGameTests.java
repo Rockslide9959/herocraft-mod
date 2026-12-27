@@ -5,6 +5,13 @@ import com.projecthero.mod.incursion.Incursion;
 import com.projecthero.mod.incursion.IncursionConfig;
 import com.projecthero.mod.incursion.IncursionItems;
 import com.projecthero.mod.incursion.IncursionState;
+import com.projecthero.mod.incursion.battleworld.BattleworldItems;
+import com.projecthero.mod.incursion.battleworld.BattleworldScenes;
+import com.projecthero.mod.incursion.battleworld.BattleworldState;
+import com.projecthero.mod.incursion.battleworld.ClosedWorld;
+import com.projecthero.mod.incursion.battleworld.Lands;
+import com.projecthero.mod.incursion.battleworld.Market;
+import com.projecthero.mod.incursion.battleworld.RuneItem;
 import com.projecthero.mod.incursion.entity.DoombotCaptainEntity;
 import com.projecthero.mod.incursion.entity.HeliodorEntity;
 import com.projecthero.mod.incursion.entity.HexEntity;
@@ -29,7 +36,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 The Incursion, parts 1 and 2: the machine, the countdown's numbers and saving, the scene's times, Heliodor and her shard; Latveria and Doom outside his castle. */
+/** v0.18.11 The Incursion, parts 1 to 4: the machine, the countdown's numbers and saving, the scene's times, Heliodor and her shard; Latveria and Doom outside his castle. */
 public class IncursionGameTests implements FabricGameTest {
 	private static HeliodorEntity witch(GameTestHelper h) {
 		HeliodorEntity e = IncursionItems.HELIODOR.create(h.getLevel());
@@ -311,10 +318,97 @@ public class IncursionGameTests implements FabricGameTest {
 	/** Nothing the event puts in the world may stay behind by itself. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void nothingIsSaved(GameTestHelper h) {
-		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX, IncursionItems.EMERALD, IncursionItems.AMETHYST, IncursionItems.WITCH_HEX }) {
+		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX, IncursionItems.EMERALD, IncursionItems.AMETHYST, IncursionItems.WITCH_HEX, BattleworldItems.SOLDIER, BattleworldItems.LOAD }) {
 			Entity e = t.create(h.getLevel());
 			h.assertTrue(!t.canSerialize() && e != null, t + " is not saved");
 		}
+		h.succeed();
+	}
+
+	// ---------------------------------------------------------------- Battleworld (the world itself is never closed here: every other test lives in it)
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void battleworldsScenesRunForwards(GameTestHelper h) {
+		for (LatveriaScenes.Cut c : BattleworldScenes.all()) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+			h.assertTrue(Math.abs(c.at(c.length) - c.to) < 0.06 && Math.abs(c.at(c.lead) - c.from) < 0.001, c.id + " shows all of itself");
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void battleworldIsSaved(GameTestHelper h) {
+		var r = h.getLevel().registryAccess();
+		BattleworldState a = new BattleworldState();
+		a.closed = true;
+		a.epoch = 3;
+		a.faction = 2;
+		a.dayTime = 18123;
+		a.supplies = 1;
+		a.nextWar = 777;
+		a.weakened = 0;
+		a.sources[0] = BattleworldState.CARRIED;
+		a.sources[1] = BattleworldState.CAMP;
+		a.witches[0] = a.witches[1] = true;
+		a.upgrades[2] = 2;
+		a.sold.put(10, 4);
+		a.away.add(new java.util.UUID(1, 2));
+		BattleworldState b = BattleworldState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.closed && b.epoch == 3 && b.faction == 2 && b.dayTime == 18123 && b.supplies == 1 && b.nextWar == 777 && b.weakened == 0 && b.upgrades[2] == 2 && b.sold.get(10) == 4 && b.away.size() == 1, "everything comes back after a restart");
+		h.assertTrue(b.sources[1] == BattleworldState.CAMP && b.sources[0] == BattleworldState.VAULT && !b.witches[0], "a source in the camp stays there, one on the way goes home");
+		h.succeed();
+	}
+
+	/** The old world is only shut while everybody is in Battleworld. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theOldWorldIsOpen(GameTestHelper h) {
+		h.assertTrue(!ClosedWorld.closed(h.getLevel().getServer()) && !ClosedWorld.frozen(h.getLevel()), "nothing stands still without Doom");
+		h.assertTrue(h.getLevel().getServer().getLevel(ClosedWorld.BATTLEWORLD) != null, "Battleworld is there");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theFourLandsStand(GameTestHelper h) {
+		for (int l = 0; l < 4; l++) {
+			for (Lands.Site s : new Lands.Site[] { Lands.CAMPS[l], Lands.FIELDS[l], Lands.VAULTS[l], Lands.PITS[l] }) {
+				h.assertTrue(s.land() == l && Lands.guarded(s.x(), s.z()), s.kind() + " of " + Lands.NAMES[l] + " is guarded");
+				h.assertTrue(Lands.column(s.x(), s.z()).equals(Lands.column(s.x(), s.z())) && Lands.column(s.x(), s.z()).land() == l, s.kind() + " lies in " + Lands.NAMES[l]);
+			}
+		}
+		for (int e = 1; e < 40; e++) {
+			h.assertTrue(Lands.epoch(Lands.originX(e)) == e && Lands.epoch(Lands.originX(e) + 1200) == e, "every Battleworld lies somewhere else");
+		}
+		h.succeed();
+	}
+
+	/** Only Doom Marks buy, and nothing that gives a power, a boss's reward or an operator's block. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMarketIsHonest(GameTestHelper h) {
+		for (Market.Good g : Market.GOODS) {
+			ItemStack s = g.item().get();
+			var id = BuiltInRegistries.ITEM.getKey(s.getItem());
+			h.assertTrue(g.price() > 0 && !s.isEmpty(), id + " has a price");
+			h.assertTrue(id.getNamespace().equals("minecraft") || s.getItem() instanceof RuneItem, id + " is not for sale");
+			h.assertTrue(!(s.getItem() instanceof net.minecraft.world.item.SpawnEggItem) && !(s.getItem() instanceof net.minecraft.world.item.GameMasterBlockItem), id + " is not for sale");
+		}
+		h.succeed();
+	}
+
+	/** While no source shines on him, blows hardly touch the god; and he never falls below his next third. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theGodIsNearlyUntouchable(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		IncursionDoomEntity d = IncursionDoomEntity.god(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 1, (l, x) -> {
+		}, null);
+		d.setNoAi(true);
+		float full = d.getHealth();
+		d.hurt(h.getLevel().damageSources().playerAttack(p), 1.0e6f);
+		h.assertTrue(d.isAlive() && full - d.getHealth() < full * 0.02f, "one blow does next to nothing: " + (full - d.getHealth()));
+		d.discard();
+		p.discard();
 		h.succeed();
 	}
 }

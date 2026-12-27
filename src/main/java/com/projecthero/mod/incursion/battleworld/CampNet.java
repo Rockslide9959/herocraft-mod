@@ -94,7 +94,46 @@ public final class CampNet {
 				War.vote(p, st, List.of(Lands.NAMES).indexOf(StringArgumentType.getString(c, "land")));
 			}
 			return 1;
-		})))));
+		}))).then(operator("crash", (p, st, c) -> !st.closed && Battleworld.crash(p.server))).then(operator("begin", (p, st, c) -> {
+			if (!st.closed) {
+				Battleworld.begin(p.server);
+				return true;
+			}
+			return false;
+		})).then(operator("finish", (p, st, c) -> {
+			boolean was = st.closed;
+			Battleworld.finish(p.server);
+			return was;
+		})).then(operator("sources", (p, st, c) -> st.closed && Sources.all(p, st)))
+				.then(Commands.literal("war").requires(s -> s.hasPermission(2)).then(Commands.argument("kind", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(War.KINDS, b))
+						.then(Commands.argument("against", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(Lands.NAMES, b)).executes(c -> {
+							ServerPlayer p = c.getSource().getPlayerOrException();
+							BattleworldState st = BattleworldState.get(p.server);
+							int k = List.of(War.KINDS).indexOf(StringArgumentType.getString(c, "kind")), t = List.of(Lands.NAMES).indexOf(StringArgumentType.getString(c, "against"));
+							if (!st.closed || k < 0 || t < 0 || t == st.faction || GodThrone.running()) {
+								c.getSource().sendFailure(net.minecraft.network.chat.Component.literal("Not possible now."));
+								return 0;
+							}
+							War.begin(ClosedWorld.level(p.server), st, k, t);
+							return 1;
+						}))))));
+	}
+
+	private interface Deed {
+		boolean run(ServerPlayer p, BattleworldState st, com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c);
+	}
+
+	/** One of the operators' words, for testing and for getting a server out of trouble. */
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> operator(String word, Deed deed) {
+		return Commands.literal(word).requires(s -> s.hasPermission(2)).executes(c -> {
+			ServerPlayer p = c.getSource().getPlayerOrException();
+			if (deed.run(p, BattleworldState.get(p.server), c)) {
+				c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("Battleworld: " + word), true);
+				return 1;
+			}
+			c.getSource().sendFailure(net.minecraft.network.chat.Component.literal("Not possible now."));
+			return 0;
+		});
 	}
 
 	/** At the table {@code part}. */

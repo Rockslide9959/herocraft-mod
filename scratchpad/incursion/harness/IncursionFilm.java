@@ -144,6 +144,15 @@ public final class IncursionFilm implements ClientModInitializer {
 	}
 
 	private static void plan() {
+		if (what.startsWith("bw")) {
+			switch (what) {
+				case "bwwar" -> BattleworldActs.wars();
+				case "bwgod" -> BattleworldActs.god();
+				case "bwsave" -> BattleworldActs.save();
+				default -> BattleworldActs.scenes();
+			}
+			return;
+		}
 		if (what.contains("acts")) {
 			LatveriaActs.scenes();
 			return;
@@ -351,7 +360,7 @@ public final class IncursionFilm implements ClientModInitializer {
 				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
 				LevelSettings s = new LevelSettings("incfilm" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
 				m.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
-						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(what.matches(".*(land|acts|moves|waves).*") ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
+						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(what.matches(".*(land|acts|moves|waves|bwsave).*") ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
 			}
 			return;
 		}

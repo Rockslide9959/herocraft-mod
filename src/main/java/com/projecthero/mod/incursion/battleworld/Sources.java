@@ -231,6 +231,19 @@ public final class Sources {
 		DoomFx.sound(level, Vec3.atCenterOf(pos), SoundEvents.BEACON_DEACTIVATE, 1.2f, 1.4f);
 	}
 
+	/** For operators: {@code p} holds all three. */
+	static boolean all(ServerPlayer p, BattleworldState st) {
+		if (p.level().dimension() != ClosedWorld.BATTLEWORLD || GodThrone.running()) {
+			return false;
+		}
+		for (int l = 0; l < 4; l++) {
+			if (l != st.faction && OUT[l] == null) {
+				take(p.serverLevel(), st, p, l, p.blockPosition());
+			}
+		}
+		return true;
+	}
+
 	/** Carried by somebody within {@code range} of {@code at}: how many of the three. */
 	static int near(ServerLevel level, Vec3 at, double range) {
 		int n = 0;

@@ -74,7 +74,7 @@ public final class BattleworldState extends SavedData {
 		setDirty();
 	}
 
-	private static BattleworldState load(CompoundTag t, HolderLookup.Provider r) {
+	public static BattleworldState load(CompoundTag t, HolderLookup.Provider r) {
 		BattleworldState s = new BattleworldState();
 		s.closed = t.getBoolean("Closed");
 		s.epoch = t.getInt("Epoch");
