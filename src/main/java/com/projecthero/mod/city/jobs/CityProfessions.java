@@ -90,6 +90,7 @@ public final class CityProfessions {
 		sells(5, "projecthero:police_scanner", 1, 14);
 		special(1, "projecthero:power_cuffs", 2, 8, 2);
 		special(3, "projecthero:villain_dossier", 1, 20, 1);
+		special(3, "projecthero:base_map", 1, 16, 1);
 	}
 	public static final VillagerProfession BANKER = make("banker", SoundEvents.VILLAGER_WORK_LIBRARIAN);
 	static {
@@ -198,6 +199,7 @@ public final class CityProfessions {
 		sells(5, "shulker_shell", 1, 14);
 		special(1, "ender_pearl", 3, 9, 2);
 		special(3, "shulker_shell", 2, 18, 1);
+		special(2, "projecthero:base_map", 1, 24, 1);
 	}
 	public static final VillagerProfession PARAMEDIC = make("paramedic", SoundEvents.VILLAGER_WORK_CLERIC);
 	static {
@@ -237,6 +239,7 @@ public final class CityProfessions {
 		sells(5, "projecthero:research_note", 1, 20);
 		special(1, "projecthero:research_note", 1, 16, 1);
 		special(3, "projecthero:villain_dossier", 1, 20, 1);
+		special(1, "projecthero:torn_base_map", 1, 8, 2);
 	}
 	public static final VillagerProfession SHOPKEEPER = make("shopkeeper", SoundEvents.VILLAGER_WORK_FARMER);
 	static {

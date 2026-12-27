@@ -17,6 +17,8 @@ public final class CityClient {
 		MenuScreens.register(CityBlocks.SAFE_DEPOSIT_MENU, SafeDepositScreen::new);
 		CityBuilderMarks.initialize();
 		CityBuilderArms.initialize(); // v0.18.11
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.city.crime.CityCrimes.CAR, GetawayCarRenderer::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.city.crime.CityCrimes.BOMB, TimeBombRenderer::new);
 		// v0.18.11 City v2 part 4: the City Table and the Crime Board
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.TYPE, (p, ctx) -> CityOfficeScreen.show(p));
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.Map.TYPE, (p, ctx) -> CityMapTexture.accept(p));

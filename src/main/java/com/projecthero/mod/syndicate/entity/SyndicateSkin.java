@@ -56,7 +56,18 @@ public enum SyndicateSkin {
 	/** v0.18.7 Sunken Submarine Pen: a salvage gunner -- the merc dry suit with a grey harness and a blue mask. */
 	SUB_PEN_GUNNER("sub_pen/salvage_gunner", false),
 	/** v0.18.7 Sunken Submarine Pen: Commander Varga -- black wetsuit, a steel cyborg arm, a brass diving helmet with a red visor (over {@code thug_a}). */
-	SUB_PEN_COMMANDER("sub_pen/commander_varga", false);
+	SUB_PEN_COMMANDER("sub_pen/commander_varga", false),
+	// v0.18.11 City v2 part 6 (painted by scratchpad/v01811/bigcity/base_assets.js)
+	/** A robber: ski mask, dark work clothes, gloves, a bag's strap across the chest. */
+	CITY_ROBBER("city/robber", false),
+	/** The two gangs of a street fight: red bandana and leather, blue cap and hooded jumper. */
+	GANG_RED("city/gang_red", false),
+	GANG_BLUE("city/gang_blue", false),
+	/** The hidden bases of the Cities: the guards and three of the four who run them (the fourth is Commander Varga). */
+	LAIR_GUARD("city/lair_guard", false),
+	DOCTOR_VEX("city/doctor_vex", false),
+	GUTTER_KING("city/gutter_king", false),
+	MADAME_ONYX("city/madame_onyx", false);
 
 	private final ResourceLocation texture;
 	private final boolean slim;

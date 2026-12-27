@@ -61,6 +61,8 @@ public class SyndicateModel extends PlayerModel<SyndicateCriminal> {
 				default -> {
 				}
 			}
+		} else if (e instanceof com.projecthero.mod.city.lair.LairBoss) {
+			lairBoss(action, age, hx, hy);
 		} else if (e instanceof KingpinEntity) {
 			switch (action) {
 				case KingpinEntity.ACTION_RUSH_WINDUP -> {
@@ -109,6 +111,56 @@ public class SyndicateModel extends PlayerModel<SyndicateCriminal> {
 		rightPants.copyFrom(rightLeg);
 		jacket.copyFrom(body);
 		hat.copyFrom(head);
+	}
+
+	/** v0.18.11: the four who run the hidden bases of the Cities. */
+	private void lairBoss(byte action, float age, float hx, float hy) {
+		switch (action) {
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_RAISE -> slam(age);
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_AIM -> { // crouched for the jump
+				rightArm.xRot = 0.9f;
+				leftArm.xRot = 0.9f;
+				rightLeg.xRot = -0.7f;
+				leftLeg.xRot = 0.5f;
+			}
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_DASH -> {
+				rightArm.xRot = -1.5f;
+				rightArm.yRot = -0.2f;
+				leftArm.xRot = 0.8f;
+				leftArm.zRot = -0.4f;
+			}
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_THROW -> {
+				rightArm.xRot = -2.5f + Mth.sin(age * 0.6f) * 0.5f;
+				rightArm.zRot = 0.35f;
+				leftArm.xRot = -0.6f;
+			}
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_SWEEP -> {
+				rightArm.xRot = -0.9f;
+				rightArm.yRot = -0.8f;
+				leftArm.xRot = -0.5f;
+				leftArm.yRot = 0.5f;
+			}
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_CANNON -> {
+				aimRight(hx, hy);
+				leftArm.xRot = -1.3f + hx;
+				leftArm.yRot = hy + 0.65f;
+			}
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_TWIN -> { // like the gunmen: from the hip, but both hands
+				rightArm.xRot = -0.35f + hx * 0.6f;
+				rightArm.yRot = hy * 0.8f - 0.05f;
+				rightArm.zRot = 0;
+				leftArm.xRot = -0.35f + hx * 0.6f;
+				leftArm.yRot = hy * 0.8f + 0.05f;
+				leftArm.zRot = 0;
+			}
+			case com.projecthero.mod.city.lair.LairBoss.ACTION_DIG -> {
+				rightArm.xRot = -0.6f + Mth.sin(age * 1.5f) * 0.6f;
+				leftArm.xRot = -0.6f - Mth.sin(age * 1.5f) * 0.6f;
+				body.xRot = 0.4f;
+			}
+			default -> {
+			}
+		}
 	}
 
 	private void aimRight(float hx, float hy) {

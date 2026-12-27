@@ -101,6 +101,11 @@ public final class HeroVault {
 		if (!state.is(LootItems.HERO_VAULT) || !(level.getBlockEntity(pos) instanceof HeroVaultBlockEntity vault) || player.isSpectator()) {
 			return new Opened(OpenResult.NOT_A_VAULT, List.of());
 		}
+		if (com.projecthero.mod.city.lair.Lairs.locked(level, pos)) { // v0.18.11: a hidden base in a City
+			player.displayClientMessage(Component.translatable("event.projecthero.lair.locked").withStyle(ChatFormatting.RED), true);
+			level.playSound(null, pos, SoundEvents.VAULT_INSERT_ITEM_FAIL, SoundSource.BLOCKS, 0.8f, 0.8f);
+			return new Opened(OpenResult.NOT_A_VAULT, List.of());
+		}
 		int tier = state.getValue(HeroVaultBlock.TIER);
 		if (vault.hasLooted(player.getUUID())) {
 			player.displayClientMessage(Component.translatable("block.projecthero.hero_vault.looted").withStyle(ChatFormatting.GRAY), true);

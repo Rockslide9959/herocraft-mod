@@ -9,9 +9,10 @@ import com.projecthero.mod.config.VersionedConfig;
  */
 public final class CrimeConfig {
 	public static final VersionedConfig<CrimeConfig> SPEC = VersionedConfig.builder(CrimeConfig.class, "projecthero_crime.json", CrimeConfig::new)
-			.balance("mugging", "breakIn", "getaway", "arson", "rewards")
+			.balance("mugging", "breakIn", "getaway", "arson", "rewards", "city", "bases")
 			.introduce(1, "v0.16.2 crime events")
 			.introduce(2, "v0.16.4 rewards.ironMin/ironMax/topHelperBonusIron/foodMin/foodMax")
+			.introduce(3, "v0.18.11 city crimes: trigger.weightBankRobbery.. and the city and bases sections")
 			.build();
 
 	private static CrimeConfig instance = new CrimeConfig();
@@ -23,6 +24,8 @@ public final class CrimeConfig {
 	public Getaway getaway = new Getaway();
 	public Arson arson = new Arson();
 	public Rewards rewards = new Rewards();
+	public CityCrimes city = new CityCrimes();
+	public Bases bases = new Bases();
 
 	/** When and where crimes happen on their own. */
 	public static final class Trigger {
@@ -44,6 +47,14 @@ public final class CrimeConfig {
 		public int weightBreakIn = 30;
 		public int weightGetaway = 20;
 		public int weightArson = 15;
+		/** v0.18.11: these happen in Cities only, on top of the four above. */
+		public int weightBankRobbery = 16;
+		public int weightShopRobbery = 28;
+		public int weightKidnapping = 20;
+		public int weightCarChase = 24;
+		public int weightGangFight = 22;
+		public int weightSabotage = 16;
+		public int weightTrainHeist = 16;
 		/** Players within this many blocks of a crime get the alert, the boss bar and the direction hint. */
 		public int alertRadius = 96;
 		/** Two crimes never run closer together than this. */
@@ -104,6 +115,65 @@ public final class CrimeConfig {
 		public int timeLimitSeconds = 180;
 	}
 
+	/** v0.18.11 City v2: the crimes of the big Cities. Times in seconds, distances in blocks. */
+	public static final class CityCrimes {
+		/** How long they need for the safe, the till and the train's strongbox. */
+		public int bankSeconds = 45;
+		public int shopSeconds = 18;
+		public int trainSeconds = 45;
+		/** They have got away after about this much way through the streets. */
+		public int escapeDistance = 110;
+		public double fleeSpeed = 0.95;
+		public int robberyTimeLimitSeconds = 300;
+		/** How far they lead whoever they kidnap, and how fast. */
+		public int kidnapDistance = 120;
+		public double kidnapSpeed = 0.62;
+		public int kidnapTimeLimitSeconds = 240;
+		/** The getaway car: blocks a tick, health, and when it is gone for good. */
+		public double carSpeed = 0.42;
+		public double carHealth = 140;
+		public int carChaseSeconds = 130;
+		/** Gang members on each side. */
+		public int gangSize = 4;
+		public int gangFightSeconds = 150;
+		/** Bombs, how long until they go off, and how long one takes to defuse. */
+		public int bombs = 3;
+		public int bombSeconds = 110;
+		public double defuseSeconds = 2.5;
+		/** What stopping one pays, next to a mugging. */
+		public double payBank = 3;
+		public double payShop = 1.25;
+		public double payKidnapping = 2;
+		public double payCarChase = 2.5;
+		public double payGangFight = 2.25;
+		public double paySabotage = 2.5;
+		public double payTrain = 3;
+	}
+
+	/** v0.18.11 City v2: the hidden bases. Times in ticks (24000 = a day). */
+	public static final class Bases {
+		public boolean enabled = true;
+		/** At the same time in one City. */
+		public int perCity = 2;
+		/** After somebody first comes to a City. */
+		public int firstAfterTicks = 3000;
+		/** The next one, after the last opened or closed: this long to twice as long. */
+		public int againAfterTicks = 24000;
+		/** A beaten base stays open for this long; then the building is as it was. */
+		public int beatenStaysTicks = 24000;
+		/** Guards for one player (two more for each other one). */
+		public int guards = 7;
+		public double bossHealth = 1;
+		/** How often a crook that a player catches knows something. */
+		public double talkChance = 0.12;
+		/** What a base left alone for four days takes from a City's safety (1 is all of it). */
+		public double fearEach = 0.12;
+		/** Paid to everybody who helped, on top of the vaults. */
+		public int emeralds = 24;
+		public int xp = 300;
+		public int reputation = 60;
+	}
+
 	/** What stopping a crime pays. Everyone who hurt a crook gets the base; whoever did the most gets the rest. */
 	public static final class Rewards {
 		public int emeraldsMin = 3;
@@ -150,6 +220,14 @@ public final class CrimeConfig {
 
 	public static Rewards rewards() {
 		return instance.rewards;
+	}
+
+	public static Bases bases() {
+		return instance.bases;
+	}
+
+	public static CityCrimes city() {
+		return instance.city;
 	}
 
 	public static CrimeConfig fresh() {
