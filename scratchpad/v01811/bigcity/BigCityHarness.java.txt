@@ -1,0 +1,857 @@
+package com.projecthero.mod.city.big;
+
+// TEMP-HARNESS (v0.18.11 City v2). bash scratchpad/v01811/bigcity/client.sh <seed> <jobs...>
+// jobs: gen:<name>:<order 0 near first, 1 far first, 2 random>[:off] stills:<day|night> inside film:<walk|fly>:<day|night> perf old
+// Self-driving, self-closing (watchdog).
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+public final class BigCityHarness implements ClientModInitializer {
+	record Step(Runnable run, int ticks, BooleanSupplier ready, int limit) {
+	}
+
+	private static final File OUT = new File("bigcity_out");
+	private static final ArrayDeque<Step> STEPS = new ArrayDeque<>();
+	private static String[] args;
+	private static boolean created;
+	private static int wait, ticks, left, over, calm;
+	private static Step now;
+	private static volatile CityPlan plan;
+	private static volatile boolean ok, busy;
+	private static Vec3 eye, look;
+	private static List<Vec3[]> path;
+	/** The middle of the old City being looked at. */
+	private static volatile BlockPos oldMid;
+	private static File filmDir;
+	private static int frame;
+	private static long filmT0;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("bigcity.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			args = Files.readString(flag).trim().split("\\s+");
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		OUT.mkdirs();
+		if (args[1].startsWith("old")) {
+			com.projecthero.mod.city.CityConfig.get().bigCity.enabled = false;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(BigCityHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(4_200_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("WATCHDOG");
+			Runtime.getRuntime().halt(3);
+		}, "bigcity-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				log("error: " + e);
+				e.printStackTrace(System.out);
+				busy = false;
+			}
+		});
+	}
+
+	private static void step(int ticks, Runnable r) {
+		STEPS.add(new Step(r, ticks, null, 0));
+	}
+
+	private static void until(int ticks, int limit, Runnable r, BooleanSupplier ready) {
+		STEPS.add(new Step(r, ticks, ready, limit));
+	}
+
+	private static void grab(File dir, String name) {
+		dir.mkdirs();
+		Screenshot.grab(dir, name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
+		});
+	}
+
+	/** Is all the land in sight there and drawn? */
+	private static boolean whole() {
+		Minecraft mc = Minecraft.getInstance();
+		int r = mc.options.renderDistance().get() - 1;
+		int cx = net.minecraft.util.Mth.floor(eye.x) >> 4, cz = net.minecraft.util.Mth.floor(eye.z) >> 4, missing = 0;
+		for (int x = -r; x <= r; x++) {
+			for (int z = -r; z <= r; z++) {
+				if (x * x + z * z <= r * r && !mc.level.getChunkSource().hasChunk(cx + x, cz + z)) {
+					missing++;
+				}
+			}
+		}
+		return missing == 0 && mc.levelRenderer.hasRenderedAllSections();
+	}
+
+	private static boolean drawn() {
+		calm = whole() ? calm + 1 : 0;
+		return calm > 12;
+	}
+
+	private static int held;
+
+	private static void go(Vec3 a, Vec3 b) {
+		eye = a;
+		look = b;
+		calm = 0;
+		server(p -> p.teleportTo(p.serverLevel(), a.x, a.y - 1.62, a.z, 0, 0));
+	}
+
+	private static void view(String name, Vec3 a, Vec3 b) {
+		until(25, 900, () -> go(a, b), BigCityHarness::drawn);
+		step(2, () -> grab(new File(OUT, "shots"), args[0] + "_" + name));
+		step(1, () -> log(name + " fps " + Minecraft.getInstance().getFps() + " entities " + Minecraft.getInstance().level.getEntityCount()));
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.screen instanceof TitleScreen && !created) {
+			if (wait++ > 20) {
+				created = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+				rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+				LevelSettings s = new LevelSettings("BIGCITY_" + System.currentTimeMillis(), GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(Long.parseLong(args[0]), true, false),
+						r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) {
+			return;
+		}
+		if (++ticks == 1) {
+			mc.options.hideGui = true;
+			mc.options.framerateLimit().set(260);
+			mc.options.pauseOnLostFocus = false;
+			mc.options.entityDistanceScaling().set(1.0);
+			mc.options.broadcastOptions();
+		}
+		if (ticks == 20) {
+			busy = true;
+			server(p -> {
+				long t = System.nanoTime();
+				if (args[1].startsWith("old")) {
+					oldCity(p.serverLevel(), args[1].endsWith("mix"));
+					busy = false;
+					ok = true;
+					return;
+				}
+				CitySites s = CitySites.of(p.serverLevel());
+				BlockPos c = s.nearest(BlockPos.ZERO, 4);
+				log("nearest city " + c + " in ms " + (System.nanoTime() - t) / 1e6);
+				if (c != null) {
+					plan = s.cityNear(c.getX() >> 4, c.getZ() >> 4, 0);
+					log("lots " + plan.lots.size() + " levels " + Arrays.toString(plan.level) + " types " + Arrays.toString(plan.type));
+				}
+				busy = false;
+				ok = true;
+			});
+		}
+		if (ticks > 20 && ok) {
+			if (plan == null && (oldMid == null || args.length < 3)) {
+				log("no big city, done");
+				mc.stop();
+				return;
+			}
+			if (now == null) {
+				for (int i = plan == null ? 2 : 1; i < args.length; i++) {
+					job(args[i].split(":"));
+				}
+				now = new Step(() -> {
+				}, 0, null, 0);
+			}
+			if (path != null) {
+				film(mc);
+			} else if (left > 0) {
+				left--;
+			} else if (now.ready != null && !now.ready.getAsBoolean() && over++ < now.limit) {
+				// waiting
+			} else if (!STEPS.isEmpty()) {
+				if (now.ready != null && over >= now.limit) {
+					log("gave up waiting");
+				}
+				now = STEPS.poll();
+				left = now.ticks;
+				over = 0;
+				now.run.run();
+			} else {
+				log("done");
+				mc.stop();
+			}
+		}
+		if (eye != null) {
+			mc.player.getAbilities().flying = true;
+			mc.player.onUpdateAbilities();
+			Vec3 d = look.subtract(eye);
+			mc.player.setPos(eye.x, eye.y - 1.62, eye.z);
+			mc.player.setDeltaMovement(Vec3.ZERO);
+			mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+			mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		}
+	}
+
+	private static void film(Minecraft mc) {
+		if (frame > 0 && held < 2400 && !whole()) { // new land comes in first, no holes in the picture
+			held++;
+			return;
+		}
+		held = 0;
+		if (frame > 0) {
+			grab(filmDir, String.format("f%05d", frame));
+		}
+		if (frame >= path.size()) {
+			log(filmDir.getName() + " frames " + frame + " in s " + (System.nanoTime() - filmT0) / 1e9);
+			path = null;
+			return;
+		}
+		Vec3[] p = path.get(frame++);
+		eye = p[0];
+		look = p[1];
+	}
+
+	// ------------------------------------------------------------------ places
+
+	private static Vec3 at(double u, double v, double up) {
+		return new Vec3(plan.cx + u + 0.5, Math.floor(plan.groundAt((int) Math.round(u), (int) Math.round(v)) + 0.26) + 1 + up, plan.cz + v + 0.5);
+	}
+
+	private static Vec3 abs(double u, double v, double y) {
+		return new Vec3(plan.cx + u + 0.5, y, plan.cz + v + 0.5);
+	}
+
+	private static void time(int t) {
+		step(5, () -> server(p -> p.serverLevel().setDayTime(t)));
+	}
+
+	private static void distance(int r) {
+		step(5, () -> {
+			Minecraft.getInstance().options.renderDistance().set(r);
+			Minecraft.getInstance().options.broadcastOptions();
+		});
+	}
+
+	// ------------------------------------------------------------------ jobs
+
+	private static void job(String[] j) {
+		switch (j[0]) {
+			case "gen" -> gen(j);
+			case "stills" -> stills(j[1]);
+			case "inside" -> inside();
+			case "perf" -> perf();
+			case "repair" -> repair();
+			case "film" -> films(j[1], j[2]);
+			case "rooms" -> rooms();
+			case "top" -> top(j[1]);
+			case "builders" -> builders();
+			default -> log("unknown job " + j[0]);
+		}
+	}
+
+	/** Generates every chunk of the City in some order, times it, and writes down what every chunk holds. */
+	private static void gen(String[] j) {
+		int order = Integer.parseInt(j[2]);
+		until(1, 24000, () -> {
+			busy = true;
+			server(p -> {
+				ServerLevel level = p.serverLevel();
+				List<ChunkPos> chunks = new ArrayList<>();
+				int a = (plan.cx - plan.half) >> 4, b = (plan.cz - plan.half) >> 4, n = (plan.size >> 4) + 1;
+				for (int z = 0; z < n; z++) {
+					for (int x = 0; x < n; x++) {
+						chunks.add(new ChunkPos(a + x, b + z));
+					}
+				}
+				ChunkPos mid = new ChunkPos(plan.cx >> 4, plan.cz >> 4);
+				if (order == 2) {
+					Collections.shuffle(chunks, new Random(5));
+				} else {
+					chunks.sort(Comparator.comparingInt(c -> (order == 0 ? 1 : -1) * c.distanceSquared(mid)));
+				}
+				// the wild land beside it first, for comparison
+				long w0 = System.nanoTime();
+				int wild = 0;
+				if (order == 0) {
+					int far = 40;
+					for (int z = 0; z < 12; z++) {
+						for (int x = 0; x < 12; x++) {
+							level.getChunk(a - far + x, b + z);
+							wild++;
+						}
+					}
+					log("wild " + wild + " chunks, ms each " + (System.nanoTime() - w0) / 1e6 / wild);
+				}
+				long t0 = System.nanoTime();
+				for (ChunkPos c : chunks) {
+					level.getChunk(c.x, c.z);
+				}
+				double ms = (System.nanoTime() - t0) / 1e6;
+				log("city " + chunks.size() + " chunks in ms " + ms + ", each " + ms / chunks.size());
+				dump(level, chunks, j[1]);
+				check(level, chunks, j[1]);
+				busy = false;
+			});
+		}, () -> !busy);
+	}
+
+	/** One of v0.16.2's Cities; with mix, half of it is generated before the big ones are switched on and half after. */
+	private static void oldCity(ServerLevel level, boolean mix) {
+		var key = net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("city"));
+		var h = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(key);
+		var at = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(h), BlockPos.ZERO, 100, false);
+		log("old city " + at);
+		if (at == null) {
+			return;
+		}
+		ChunkPos mid = new ChunkPos(at.getFirst());
+		List<ChunkPos> all = new ArrayList<>();
+		for (int z = -9; z <= 9; z++) {
+			for (int x = -9; x <= 9; x++) {
+				all.add(new ChunkPos(mid.x + x, mid.z + z));
+			}
+		}
+		for (ChunkPos c : all) {
+			if (c.x <= mid.x + 1) {
+				level.getChunk(c.x, c.z);
+			}
+		}
+		if (mix) {
+			com.projecthero.mod.city.CityConfig.get().bigCity.enabled = true;
+			log("big cities on: " + BigCities.enabled());
+		}
+		for (ChunkPos c : all) {
+			level.getChunk(c.x, c.z);
+		}
+		BlockPos in = new BlockPos(mid.getMiddleBlockX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, mid.getMiddleBlockX(), mid.getMiddleBlockZ()), mid.getMiddleBlockZ());
+		var area = com.projecthero.mod.city.CityLocator.cityAround(level, in);
+		oldMid = in;
+		log("area " + (area == null ? null : area.bounds() + " pieces " + area.pieces().size() + " big " + (area.layout() instanceof BigCityLayout)));
+		var next = level.getChunkSource().getGenerator().findNearestMapStructure(level, level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrCreateTag(
+				net.minecraft.tags.TagKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("on_city_maps"))), in, 100, false);
+		log("city map from here finds " + next);
+		dump(level, all, mix ? "oldmix" : "oldfull");
+	}
+
+	/** Is every block of the plan really there? */
+	private static void check(ServerLevel level, List<ChunkPos> chunks, String name) {
+		StringBuilder out = new StringBuilder();
+		Map<String, Integer> wrong = new HashMap<>();
+		Map<String, String> where = new HashMap<>();
+		long cells = 0, bad = 0;
+		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+		for (ChunkPos c : chunks) {
+			if (!plan.covers(c.x, c.z, 0)) {
+				continue;
+			}
+			LevelChunk ch = level.getChunk(c.x, c.z);
+			int[] natural = null;
+			if (BigCityPiece.wild(plan, c)) {
+				var st = ch.getStartForStructure(level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(BigCityStructure.KEY));
+				natural = st != null && st.isValid() && st.getPieces().get(0) instanceof BigCityPiece p ? p.natural() : null;
+				if (natural == null) {
+					log("no piece in edge chunk " + c);
+					continue;
+				}
+			}
+			ChunkCanvas want = CityPainter.paint(plan, c.x, c.z, natural);
+			long[] hash = new long[(want.height + 15) >> 4];
+			for (int row = 0; row < want.height; row++) {
+				for (int i = 0; i < 256; i++) {
+					BlockState w = want.cells[(row << 8) | i];
+					if (w == null) {
+						continue;
+					}
+					cells++;
+					BlockState got = ch.getBlockState(q.set(c.getMinBlockX() + (i & 15), want.minY + row, c.getMinBlockZ() + (i >> 4)));
+					hash[row >> 4] = hash[row >> 4] * 31 + Block.getId(got) * 8192L + (row & 15) * 256 + i;
+					if (!got.is(w.getBlock())) {
+						bad++;
+						String k = Block.getId(w) + w.getBlock().toString() + " -> " + got.getBlock();
+						wrong.merge(k, 1, Integer::sum);
+						where.putIfAbsent(k, q.toShortString());
+					}
+				}
+			}
+			for (int s = 0; s < hash.length; s++) {
+				out.append(c.x).append(',').append(c.z).append(',').append(s).append(' ').append(hash[s]).append('\n');
+			}
+		}
+		try {
+			Files.writeString(new File(OUT, args[0] + "_" + name + "_plan.txt").toPath(), out.toString(), StandardCharsets.UTF_8);
+		} catch (Exception e) {
+			log("write " + e);
+		}
+		log("check: planned blocks " + cells + ", different in the world " + bad);
+		wrong.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40).forEach(e -> log("  " + e.getValue() + " " + e.getKey() + " e.g. " + where.get(e.getKey())));
+	}
+
+	private static void dump(ServerLevel level, List<ChunkPos> chunks, String name) {
+		chunks.sort(Comparator.comparingLong(ChunkPos::toLong));
+		StringBuilder sb = new StringBuilder();
+		Map<Block, Integer> count = new HashMap<>();
+		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+		int villagers = 0, others = 0;
+		for (ChunkPos c : chunks) {
+			LevelChunk ch = level.getChunk(c.x, c.z);
+			for (int sec = 0; sec < 16; sec++) { // y -64..192, hash per 16 blocks
+				long h = 1125899906842597L;
+				for (int y = -64 + sec * 16; y < -48 + sec * 16; y++) {
+					for (int i = 0; i < 256; i++) {
+						BlockState s = ch.getBlockState(q.set(c.getMinBlockX() + (i & 15), y, c.getMinBlockZ() + (i >> 4)));
+						h = 31 * h + Block.getId(s);
+						if (level.getBrightness(LightLayer.BLOCK, q) < 0) {
+							h++;
+						}
+					}
+				}
+				sb.append(c.x).append(',').append(c.z).append(',').append(sec).append(' ').append(h).append('\n');
+			}
+		}
+		try {
+			Files.writeString(new File(OUT, args[0] + "_" + name + ".txt").toPath(), sb.toString(), StandardCharsets.UTF_8);
+		} catch (Exception e) {
+			log("write " + e);
+		}
+	}
+
+	private static void stills(String when) {
+		boolean night = when.equals("night");
+		time(night ? 14500 : 4500);
+		distance(22);
+		int L = plan.maxLevel();
+		String k = when + "_";
+		view(k + "00_air", abs(-250, 290, L + 190), abs(20, -20, L - 20));
+		view(k + "01_air_back", abs(260, -270, L + 150), abs(-20, 20, L));
+		distance(12);
+		for (int d = 0; d < 9; d++) {
+			int[] q = plan.crossing(d);
+			String t = plan.type[d].name().toLowerCase();
+			view(k + "1" + d + "_" + t + "_street", at(q[0], q[1] + 40, 2.2), at(q[0] + 1, q[1] - 20, 6));
+			view(k + "2" + d + "_" + t + "_over", at(q[0] - 45, q[1] + 55, 34), at(q[0] + 5, q[1] - 15, 4));
+		}
+		if (!night) {
+			int[] q = plan.crossing(plan.n * plan.n / 2);
+			int f = Underground.sewerFloor(plan, q[0], q[1]);
+			view("30_sewer", abs(q[0] - 14, q[1] + 2, f + 2.7), abs(q[0] - 45, q[1] - 1, f + 1));
+			int m = plan.minLevel() - 28;
+			view("31_metro", abs(q[0] + 13, q[1] + 8, m + 4), abs(q[0] - 16, q[1] - 3, m + 2));
+			view("32_metro_low", abs(q[0] + 7, q[1] + 14, m - 5), abs(q[0] - 2, q[1] - 12, m - 7));
+			for (Underground.Shaft s : Underground.ways(plan)) {
+				view("33_way_down_" + s.stop() + "_" + s.alongX(), abs(s.u() + (s.facing() == 1 ? -7 : s.facing() == 3 ? 7 : 2), s.v() + (s.facing() == 0 ? 7 : s.facing() == 2 ? -7 : 2), s.level() + 3.2),
+						abs(s.u(), s.v(), s.level() - 3));
+				break;
+			}
+		}
+	}
+
+	private static void inside() {
+		time(4500);
+		distance(8);
+		Set<String> seen = new HashSet<>();
+		for (Lot l : plan.lots) {
+			Model m = Models.of(l);
+			List<Model.Spot> v = m.spots(Model.Mark.VILLAGER);
+			if (v.isEmpty() || !seen.add(l.type())) {
+				continue;
+			}
+			Model.Spot s = v.get(v.size() / 2);
+			Vec3 e = abs(l.toU(s.x(), s.z()), l.toV(s.x(), s.z()), l.level() + s.y() + 1.75);
+			until(20, 600, () -> go(e, e.add(0, 0, 1)), BigCityHarness::drawn);
+			step(8, () -> {
+				Minecraft mc = Minecraft.getInstance();
+				Vec3 best = e.add(0, 0, 1);
+				double far = 0;
+				for (int i = 0; i < 24; i++) {
+					Vec3 to = e.add(Math.cos(i * Math.PI / 12) * 20, -2, Math.sin(i * Math.PI / 12) * 20);
+					double d = mc.level.clip(new ClipContext(e, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getLocation().distanceTo(e);
+					if (d > far) {
+						far = d;
+						best = to;
+					}
+				}
+				look = best;
+			});
+			step(2, () -> grab(new File(OUT, "inside"), l.type().replace('/', '_')));
+		}
+	}
+
+	/** A slow look into the main room of the special buildings and a few homes: one short film each. */
+	private static void rooms() {
+		time(4500);
+		distance(8);
+		int[] n = {0};
+		for (String type : new String[] {"city_hall", "police_hq", "skyscraper", "grand_hotel", "midrise", "shop", "lab_tower", "university", "house", "villa", "depot_west"}) {
+			Lot l = plan.lots.stream().filter(x -> x.type().equals(type)).findFirst().orElse(null);
+			List<Model.Spot> v = l == null ? List.of() : Models.of(l).spots(Model.Mark.VILLAGER);
+			if (v.isEmpty()) {
+				log("no room in " + type);
+				continue;
+			}
+			Model.Spot s = v.get(0);
+			Vec3 e = abs(l.toU(s.x(), s.z()), l.toV(s.x(), s.z()), l.level() + s.y() + 1.6);
+			String name = String.format("film_rooms_%02d_%s", n[0]++, type);
+			until(30, 900, () -> go(e, e.add(0, 0, 1)), BigCityHarness::drawn);
+			step(2, () -> {
+				List<BlockPos> best = List.of();
+				double top = -1;
+				for (Model.Spot o : v) {
+					List<BlockPos> room = room(new BlockPos(plan.cx + l.toU(o.x(), o.z()), l.level() + o.y() + 1, plan.cz + l.toV(o.x(), o.z())));
+					Set<Object> things = new HashSet<>();
+					for (BlockPos q : room) {
+						things.add(Minecraft.getInstance().level.getBlockState(q.below()).getBlock());
+						things.add(Minecraft.getInstance().level.getBlockState(q.below(2)).getBlock());
+					}
+					double score = things.size() * 4 + Math.min(70, room.size()) * 0.4;
+					if (room.size() > 8 && score > top) {
+						top = score;
+						best = room;
+					}
+				}
+				if (best.isEmpty()) {
+					log("no room to film in " + type);
+					return;
+				}
+				double mx = best.stream().mapToInt(BlockPos::getX).average().orElse(0) + 0.5, mz = best.stream().mapToInt(BlockPos::getZ).average().orElse(0) + 0.5;
+				BlockPos corner = best.stream().max(Comparator.comparingDouble(q -> Math.hypot(q.getX() + 0.5 - mx, q.getZ() + 0.5 - mz))).orElseThrow();
+				Vec3 a = new Vec3(corner.getX() + 0.5, corner.getY() + 0.75, corner.getZ() + 0.5);
+				double dir = Math.atan2(mz - a.z, mx - a.x), far = Math.hypot(mz - a.z, mx - a.x);
+				List<Vec3[]> p = new ArrayList<>();
+				for (int i = 0; i < 90; i++) {
+					double t = i / 89.0, w = dir + (t - 0.5) * 0.8, on = Math.min(1.6, far * 0.35) * t;
+					Vec3 at = a.add(Math.cos(dir) * on, 0, Math.sin(dir) * on);
+					p.add(new Vec3[] {at, at.add(Math.cos(w) * 10, -2.6, Math.sin(w) * 10)});
+				}
+				filmDir = new File(OUT, name);
+				frame = 0;
+				filmT0 = System.nanoTime();
+				path = p;
+			});
+		}
+	}
+
+	/** Four looks across the highest furnished floor of a building. */
+	private static void top(String type) {
+		time(4500);
+		distance(8);
+		Lot l = plan.lots.stream().filter(x -> x.type().equals(type)).findFirst().orElseThrow();
+		Model m = Models.of(l);
+		int y = 0;
+		for (int h = m.lowest(); h <= m.highest(); h++) {
+			int things = 0;
+			for (int z = 0; z < m.d; z++) {
+				for (int x = 0; x < m.w; x++) {
+					BlockState s = m.at(x, h, z, 0);
+					things += s != null && s.getBlock() instanceof net.minecraft.world.level.block.CarpetBlock ? 1 : 0;
+				}
+			}
+			y = things > 6 ? h : y;
+		}
+		int floor = y;
+		log("top floor of " + type + " at " + floor + " of " + m.highest());
+		for (int k = 0; k < 4; k++) {
+			double x = k % 2 == 0 ? 3 : m.w - 4, z = k < 2 ? 3 : m.d - 4;
+			Vec3 a = abs(l.toU((int) x, (int) z), l.toV((int) x, (int) z), l.level() + floor + 2.3);
+			Vec3 b = abs(l.toU(m.w - 1 - (int) x, m.d - 1 - (int) z), l.toV(m.w - 1 - (int) x, m.d - 1 - (int) z), l.level() + floor - 1);
+			view("top_" + type + "_" + k, a, b);
+		}
+	}
+
+	/** The open cells at eye height around a spot, as far as walls, windows and doors let through. */
+	private static List<BlockPos> room(BlockPos from) {
+		var level = Minecraft.getInstance().level;
+		List<BlockPos> out = new ArrayList<>();
+		Set<BlockPos> seen = new HashSet<>(List.of(from));
+		java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>(List.of(from));
+		while (!todo.isEmpty()) {
+			BlockPos q = todo.poll();
+			if (q.distManhattan(from) > 14 || !level.getBlockState(q).getCollisionShape(level, q).isEmpty() || level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) {
+				continue;
+			}
+			out.add(q);
+			for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+				if (seen.add(q.relative(d))) {
+					todo.add(q.relative(d));
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Do the depots really have their builders? Two minutes of daytime at each, then who is a Repair Worker. */
+	private static void builders() {
+		distance(8);
+		for (String type : new String[] {"depot_west", "depot_east", "maintenance_depot"}) {
+			Lot l = plan.lots.stream().filter(x -> x.type().endsWith(type)).findFirst().orElse(null);
+			if (l == null) {
+				log("builders: no " + type);
+				continue;
+			}
+			Vec3 mid = abs(l.u() + l.sizeU() / 2.0, l.v() + l.sizeV() / 2.0, l.level() + 12);
+			time(2000);
+			until(30, 900, () -> go(mid, mid.add(1, -8, 1)), BigCityHarness::drawn);
+			until(20, 6000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(2400)), () -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+			step(5, () -> server(p -> {
+				ServerLevel level = p.serverLevel();
+				var near = level.getEntities(EntityType.VILLAGER, new net.minecraft.world.phys.AABB(BlockPos.containing(mid)).inflate(24), x -> true);
+				Map<String, Integer> jobs = new HashMap<>();
+				near.forEach(x -> jobs.merge(x.getVillagerData().getProfession().name(), 1, Integer::sum));
+				var st = com.projecthero.mod.city.CityRepair.stats(level, BigCities.area(plan));
+				log("builders at " + type + ": people near " + jobs + ", counted " + st.buildersAlive() + "/" + st.buildersWanted());
+			}));
+		}
+	}
+
+	/** Frame rate and server tick in the street, over the City, and the same in the wild. */
+	private static final Map<BlockPos, BlockState> BEFORE = new HashMap<>();
+
+	/** Blows a hole into a street and the house beside it, then lets the builders work for three quarters of an hour. */
+	private static void repair() {
+		time(2000);
+		distance(8);
+		Lot lot = plan.lots.stream().filter(l -> l.type().equals("shop") || l.type().equals("rowhouse") || l.type().equals("oldhouse"))
+				.min(Comparator.comparingDouble(l -> Math.hypot(l.u(), l.v()))).orElseThrow();
+		int[] f = {lot.toU(lot.w() / 2, lot.d() - 1), lot.toV(lot.w() / 2, lot.d() - 1)};
+		int dx = lot.toU(lot.w() / 2, lot.d()) - f[0], dz = lot.toV(lot.w() / 2, lot.d()) - f[1];
+		BlockPos hit = new BlockPos(plan.cx + f[0] + dx * 2, lot.level() + 1, plan.cz + f[1] + dz * 2);
+		Vec3 from = Vec3.atCenterOf(hit).add(dx * 9 + dz * 12, 9, dz * 9 + dx * 12), to = Vec3.atCenterOf(hit);
+		view("repair_0_before", from, to);
+		step(5, () -> server(p -> {
+			ServerLevel level = p.serverLevel();
+			BEFORE.clear();
+			for (BlockPos q : BlockPos.betweenClosed(hit.offset(-16, -14, -16), hit.offset(16, 24, 16))) {
+				BEFORE.put(q.immutable(), level.getBlockState(q));
+			}
+			for (int[] o : new int[][] {{0, 0, 0}, {-3, -1, 2}, {3, -1, 2}, {0, -4, 1}, {-1, 3, -3}, {2, 6, -4}}) {
+				BlockPos at = hit.offset(dx * o[2] + dz * o[0], o[1], dz * o[2] + dx * o[0]);
+				level.explode(null, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 6f, net.minecraft.world.level.Level.ExplosionInteraction.TNT);
+			}
+			damage(level, "after the blast at " + hit.toShortString() + " " + lot.type());
+		}));
+		view("repair_1_blast", from, to);
+		for (int i = 0; i < 9; i++) {
+			int n = i;
+			until(20, 6000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(6000)), () -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+			step(5, () -> server(p -> damage(p.serverLevel(), "after " + (n + 1) * 5 + " minutes")));
+			if (n % 3 == 0) {
+				view("repair_2_" + (n + 1) * 5 + "min", from, to);
+			}
+		}
+		view("repair_3_end", from, to);
+	}
+
+	private static void damage(ServerLevel level, String when) {
+		Map<String, Integer> kinds = new HashMap<>();
+		int bad = 0;
+		for (var e : BEFORE.entrySet()) {
+			BlockState now = level.getBlockState(e.getKey());
+			if (!now.is(e.getValue().getBlock())) {
+				bad++;
+				kinds.merge(e.getValue().getBlock() + " -> " + now.getBlock(), 1, Integer::sum);
+			}
+		}
+		var s = com.projecthero.mod.city.CityRepair.stats(level, BigCities.area(plan));
+		log("repair " + when + ": different " + bad + ", builders " + s.buildersAlive() + "/" + s.buildersWanted() + ", at work " + s.atWork().size() + ", left ground "
+				+ s.groundLeft() + " road " + s.roadLeft() + " building " + s.buildingLeft() + ", rebuilt " + s.blocksRebuilt());
+		kinds.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(6).forEach(e -> log("   " + e.getValue() + " " + e.getKey()));
+	}
+
+	private static void perf() {
+		time(4500);
+		distance(12);
+		if (plan == null) { // today's City, from the same places
+			Vec3 m = Vec3.atCenterOf(oldMid);
+			measure("old City, street", m.add(0, 3, 40), m.add(1, 6, -20));
+			measure("old City, over the city", m.add(-60, 90, 90), m.add(20, 0, -20));
+			measure("old City, roof height", m.add(-100, 30, 60), m.add(60, 10, -20));
+			measure("old City, wild", m.add(-1500, 34, 0), m.add(-1400, 4, -60));
+			return;
+		}
+		int[] q = plan.crossing(plan.n * plan.n / 2);
+		measure("street downtown", at(q[0], q[1] + 40, 2.2), at(q[0] + 1, q[1] - 20, 6));
+		measure("over the city", abs(-60, 90, plan.maxLevel() + 90), abs(20, -20, plan.maxLevel()));
+		measure("roof height", abs(-100, 60, plan.maxLevel() + 30), abs(60, -20, plan.maxLevel() + 10));
+		measure("wild", abs(-1500, 0, 100), abs(-1400, -60, 70));
+	}
+
+	private static final Map<String, Integer> SAMPLES = new HashMap<>();
+	private static volatile boolean sampling;
+
+	/** What the server thread is doing, looked at every few milliseconds (idle time is one of the lines). */
+	private static void sample() {
+		Thread srv = Minecraft.getInstance().getSingleplayerServer().getRunningThread();
+		while (sampling) {
+			Set<String> seen = new HashSet<>();
+			for (StackTraceElement e : srv.getStackTrace()) {
+				seen.add(e.getClassName().replaceAll(".*\\.", "") + "." + e.getMethodName());
+			}
+			synchronized (SAMPLES) {
+				seen.forEach(k -> SAMPLES.merge(k, 1, Integer::sum));
+				SAMPLES.merge("all", 1, Integer::sum);
+			}
+			try {
+				Thread.sleep(4);
+			} catch (InterruptedException e) {
+				return;
+			}
+		}
+	}
+
+	/** Just after arriving (new land comes in, the first 15 seconds) and again a minute later, when it has settled. */
+	private static void measure(String name, Vec3 a, Vec3 b) {
+		step(1, () -> go(a, b));
+		look(name + " JUST ARRIVED", 300);
+		until(40, 1500, () -> go(a, b), BigCityHarness::drawn);
+		step(1200, () -> {
+		});
+		look(name + " settled", 200);
+	}
+
+	private static void look(String name, int ticks) {
+		int[] sum = new int[2];
+		long[] from = new long[2];
+		step(1, () -> {
+			synchronized (SAMPLES) {
+				SAMPLES.clear();
+			}
+			sampling = true;
+			from[0] = System.nanoTime();
+			from[1] = Minecraft.getInstance().getSingleplayerServer().getTickCount();
+			Thread t = new Thread(BigCityHarness::sample, "bigcity-sampler");
+			t.setDaemon(true);
+			t.start();
+		});
+		for (int i = 0; i < ticks / 20; i++) {
+			step(20, () -> {
+				sum[0] += Minecraft.getInstance().getFps();
+				sum[1]++;
+			});
+		}
+		step(5, () -> server(p -> {
+			sampling = false;
+			double s = (System.nanoTime() - from[0]) / 1e9;
+			int v = 0, all = 0;
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				all++;
+				v += e.getType() == EntityType.VILLAGER ? 1 : 0;
+			}
+			log("perf " + name + ": fps " + sum[0] / Math.max(1, sum[1]) + ", server tick ms " + p.server.getAverageTickTimeNanos() / 1e6 + " (slowest twentieth "
+					+ java.util.Arrays.stream(p.server.getTickTimesNanos()).sorted().skip(95).findFirst().orElse(0) / 1e6 + "), ticks a second "
+					+ Math.round((p.server.getTickCount() - from[1]) / s * 10) / 10.0 + ", villagers " + v + ", entities " + all);
+			synchronized (SAMPLES) {
+				int n = SAMPLES.getOrDefault("all", 1);
+				SAMPLES.entrySet().stream().filter(e -> e.getValue() * 50 >= n).sorted((a1, b1) -> b1.getValue() - a1.getValue()).limit(90)
+						.forEach(e -> log("   " + e.getValue() * 100 / n + "% " + e.getKey()));
+			}
+		}));
+	}
+
+	private static void films(String what, String when) {
+		time(when.equals("night") ? 14500 : 4500);
+		List<Vec3> eyes = new ArrayList<>();
+		List<Vec3> looks = new ArrayList<>();
+		int L = plan.maxLevel();
+		if (what.equals("fly")) {
+			distance(26);
+			int n = 900;
+			for (int i = 0; i <= n; i++) {
+				double t = i / (double) n, a = Math.PI * 1.75 * t + 2.2, r = 330 - 210 * Math.sin(Math.PI * t);
+				eyes.add(abs(Math.cos(a) * r, Math.sin(a) * r, L + 150 - 95 * Math.sin(Math.PI * t)));
+				looks.add(abs(Math.cos(a + 0.9) * r * 0.25, Math.sin(a + 0.9) * r * 0.25, L + 12));
+			}
+		} else { // along the middle avenues through every district
+			distance(12);
+			List<double[]> way = new ArrayList<>();
+			for (int row = 0; row < plan.n; row++) {
+				for (int c = 0; c < plan.n; c++) {
+					int col = row % 2 == 0 ? c : plan.n - 1 - c;
+					way.add(new double[] {plan.laneU[col], plan.laneV[row]});
+				}
+			}
+			double speed = 0.55;
+			for (int i = 0; i + 1 < way.size(); i++) {
+				double[] a = way.get(i), b = way.get(i + 1);
+				double d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+				for (double s = 0; s < d; s += speed) {
+					double f = s / d;
+					eyes.add(at(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 3.4));
+				}
+			}
+			for (int k = 0; k < 2; k++) { // smooth heights and corners
+				List<Vec3> o = new ArrayList<>();
+				for (int i = 0; i < eyes.size(); i++) {
+					Vec3 s = Vec3.ZERO;
+					int c = 0;
+					for (int m = Math.max(0, i - 14); m <= Math.min(eyes.size() - 1, i + 14); m++) {
+						s = s.add(eyes.get(m));
+						c++;
+					}
+					o.add(s.scale(1.0 / c));
+				}
+				eyes = o;
+			}
+			for (int i = 0; i < eyes.size(); i++) {
+				Vec3 f = eyes.get(Math.min(eyes.size() - 1, i + 34));
+				Vec3 d = f.subtract(eyes.get(i));
+				if (d.length() < 6) {
+					d = eyes.get(eyes.size() - 1).subtract(eyes.get(eyes.size() - 40));
+				}
+				double sway = Math.sin(i / 55.0) * 7;
+				looks.add(eyes.get(i).add(d).add(new Vec3(-d.z, 0, d.x).normalize().scale(sway)).add(0, 1.6, 0));
+			}
+		}
+		List<Vec3> e = eyes;
+		List<Vec3[]> all = new ArrayList<>();
+		for (int i = 0; i < e.size(); i++) {
+			all.add(new Vec3[] {e.get(i), looks.get(i)});
+		}
+		until(40, 1500, () -> go(all.get(0)[0], all.get(0)[1]), BigCityHarness::drawn);
+		step(2, () -> {
+			filmDir = new File(OUT, "film_" + what + "_" + when);
+			frame = 0;
+			filmT0 = System.nanoTime();
+			path = all;
+		});
+	}
+}
