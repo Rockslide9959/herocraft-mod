@@ -387,11 +387,11 @@ public final class AdamWarlock {
 
 	/** A Soul Gem hit: armour-ignoring (magic), and a kill feeds the bar. Returns the health it took. */
 	public static float soulHit(ServerPlayer player, LivingEntity target, float amount) {
-		float before = target.getHealth();
+		float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(target); // v0.18.11: a Hulkbuster's pilot pays with the suit
 		if (!hit(player, target, amount, player.damageSources().indirectMagic(player, player))) {
 			return 0f;
 		}
-		float dealt = Math.max(0f, before - Math.max(0f, target.getHealth()));
+		float dealt = Math.max(0f, before - com.projecthero.mod.ironman.HulkbusterShield.vitality(target));
 		if (!target.isAlive() || target.getHealth() <= 0f) {
 			absorb(player, AdamWarlockConfig.SOUL_KILL_ENERGY);
 			ServerLevel level = (ServerLevel) player.level();

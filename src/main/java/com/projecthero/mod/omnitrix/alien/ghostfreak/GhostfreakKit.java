@@ -1169,7 +1169,7 @@ public final class GhostfreakKit extends AlienKit {
 		}
 		anim(p, ANIM_GRASP);
 		ServerLevel l = level(p);
-		float before = t.getHealth();
+		float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(t);
 		t.invulnerableTime = 0;
 		if (!com.projecthero.mod.omnitrix.OmnitrixRiding.partners(p, t)) {
 			// magic: the one vanilla kind armour does nothing against -- his hand is inside them, not hitting them
@@ -1181,7 +1181,7 @@ public final class GhostfreakKit extends AlienKit {
 		QuirkFx.ribbon(l, chest(p), in).colours(0xFFFFFF, PURPLE).size(0.3f).life(8).style(QuirkFx.RIBBON_SHADOW).spawn();
 		QuirkFx.ring(l, in).colours(0xFFFFFF, PURPLE).size(0.9f).thickness(0.15f).life(8).vec(p.getLookAngle()).flags(QuirkFx.F_VERTICAL).spawn();
 		OmnitrixSounds.play(l, t.position(), SND_TENDRIL, 0.9f, 0.5f);
-		return before - t.getHealth();
+		return before - com.projecthero.mod.ironman.HulkbusterShield.vitality(t);
 	}
 
 	// ---------------------------------------------------------------- X: Phase / Shift+X: Ecto Rush / C: Fade

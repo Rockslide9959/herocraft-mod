@@ -501,11 +501,11 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 
 	/** Hard skin and suits still feel him: at least a third of the blow gets through whatever they are made of (a shield stops all of it). */
 	protected void blow(ServerPlayer p, float damage) {
-		float had = p.getHealth() + p.getAbsorptionAmount();
+		float had = com.projecthero.mod.ironman.HulkbusterShield.vitality(p) + p.getAbsorptionAmount();
 		if (!p.hurt(damageSources().mobAttack(this), damage) || !fighters.contains(p.getUUID())) {
 			return;
 		}
-		float lost = had - p.getHealth() - p.getAbsorptionAmount(), least = damage * 0.35f;
+		float lost = had - com.projecthero.mod.ironman.HulkbusterShield.vitality(p) - p.getAbsorptionAmount(), least = damage * 0.35f;
 		if (lost >= 0 && lost < least && !p.isBlocking()) {
 			p.setHealth(Math.max(1, p.getHealth() - (least - lost)));
 		}

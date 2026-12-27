@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>The wearer is never drawn meanwhile ({@link HulkbusterPose#hideWearer}), whatever part it is and from whichever side (user's rule).
  */
-final class HulkbusterSwapView {
+public final class HulkbusterSwapView {
 	private static final Map<UUID, Seen> SEEN = new HashMap<>();
 	/** From inside only the pod's arms and the plates in them come up into the bottom of the view; a new arm comes in beside it. */
 	private static final float LIFT = 2f, AHEAD = -4f, ARM_LIFT = 1f, ARM_AHEAD = -9f;
@@ -55,6 +55,12 @@ final class HulkbusterSwapView {
 
 	private static float age(Player p, float partial) {
 		return (float) age(p, HulkbusterPlates.swap(p), partial);
+	}
+
+	/** v0.18.11, for the HUD: the part being replaced and how far it is, or null. */
+	public static float[] coming(Player p, float partial) {
+		int part = mending(p);
+		return part < 0 ? null : new float[] { part, net.minecraft.util.Mth.clamp(age(p, partial) / HulkbusterPlates.swap(p).ticks(), 0f, 1f) };
 	}
 
 	/** The part the pod works on, or -1. */

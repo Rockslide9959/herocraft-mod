@@ -422,9 +422,9 @@ public final class RavenSpells {
 			level.sendParticles(ParticleTypes.SCULK_SOUL, mid.x, mid.y, mid.z, 1, 0.1, 0.1, 0.1, 0.0);
 		}
 		if (age % RavenConfig.DEVOUR_PULSE == RavenConfig.DEVOUR_PULSE - 1 && !BeamClash.inClash(p)) {
-			float before = t.getHealth();
+			float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(t);
 			Raven.hit(p, t, RavenConfig.DEVOUR_DAMAGE);
-			float dealt = Math.max(0f, before - t.getHealth());
+			float dealt = Math.max(0f, before - com.projecthero.mod.ironman.HulkbusterShield.vitality(t));
 			if (dealt > 0f) {
 				p.heal(dealt * RavenConfig.DEVOUR_HEAL_SHARE);
 			}

@@ -112,6 +112,8 @@
 		"LivingEntityThorStormMixin",
 		"LivingEntityUltronDamageMixin",
 		"LivingEntityIronManHullMixin",
+		"HulkbusterPilotMixin",
+		"ServerPlayerHulkbusterDeathMixin",
 		"PlayerSaiyanToughnessMixin",
 		"PlayerLuffyMixin",
 		"LivingEntityAlarmDamageMixin",

@@ -242,7 +242,7 @@ public final class RepairRig {
 		if (j.open || !DROPS.getOrDefault(j.pod.getId(), Map.of()).isEmpty()) {
 			fallen(j, base, cam, down, downAt);
 		}
-		int own = IronManDamageTiers.tier(HulkbusterParts.integrityFraction((Player) j.pod.level().getEntity(j.pod.targetId())));
+		int own = IronManDamageTiers.tier(com.projecthero.mod.ironman.HulkbusterHealth.SPARE); // v0.18.11: what the part is worth once it is on
 		draw(old, oldAt, IronManDamageTiers.MAX_TIER, j, t, buffers, light, true);
 		draw(down, downAt, IronManDamageTiers.MAX_TIER, j, t, buffers, light, false); // dead metal: no lights
 		draw(rest, restAt, own, j, t, buffers, light, true);

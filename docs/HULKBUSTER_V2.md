@@ -92,6 +92,7 @@ Looking out level, the Cage and the Drop take the enemy nearest the crosshair: f
 | Each leg | 400 | 30% slower walk, 40% slower flight, 10% less damage; no Freight Train or Fault Line with none |
 
 They add up to the suit's 2600 integrity. A hit wears the part it struck; what that part can't take goes to the chest, then to the rest.
+The rules, the countdown of a broken chest and the sealed pilot are shared with the Hulkbuster I: `IRONMAN_REFERENCE.md`, "six bars, a sealed pilot".
 The suit never mends itself (as Hulkbuster I). A destroyed part stays on, wrecked. A platform's repair mends all of them alike; one works again from 25%. **Quick Shift+V**: Veronica flies in a
 new one at half integrity (chest first, then arms, legs, head). Three spares, a minute each.
 

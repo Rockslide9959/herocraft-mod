@@ -82,8 +82,8 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 		});
 		getBone("flinch").ifPresent(flinch -> {
 			float jolt = 0f;
-			if (state.getData(DataTickets.ENTITY) instanceof LivingEntity living && living.hurtTime > 0) {
-				jolt = living.hurtTime / (float) Math.max(1, living.hurtDuration);
+			if (state.getData(DataTickets.ENTITY) instanceof net.minecraft.world.entity.player.Player pilot) { // v0.18.11: he is never hurt; the suit is
+				jolt = com.projecthero.mod.client.gui.HulkbusterHealthHud.hit(pilot, -1, state.getPartialTick());
 			}
 			flinch.setRotX(0.22f * jolt);
 		});

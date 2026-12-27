@@ -377,11 +377,12 @@ public final class IronManEnergy {
 		if (suitId != null) {
 			stack.set(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX, maxIntegrity(suitId)); // v0.17.7
 		}
+		HulkbusterHealth.follow(stack, integrity); // v0.18.11: a Hulkbuster's parts are always its integrity
 	}
 
 	/** Load an armour stack's carried integrity (v0.16.7: and an Era I suit's energy) into the player's suit pool. */
 	public static void loadFromStack(ServerPlayer player, String suitId, net.minecraft.world.item.ItemStack stack) {
-		setIntegrity(player, suitId, stackIntegrity(stack, suitId));
+		putIntegrity(player, suitId, stackIntegrity(stack, suitId)); // (the chestplate brings its own parts)
 		if (real(suitId)) {
 			setEnergy(player, suitId, stackEnergy(stack, suitId));
 		}
@@ -397,6 +398,17 @@ public final class IronManEnergy {
 	}
 
 	public static void setIntegrity(ServerPlayer player, String suitId, float value) {
+		putIntegrity(player, suitId, value);
+		if (HulkbusterHealth.has(suitId)) { // v0.18.11: its integrity is its parts' sum, so they follow
+			net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+			if (suitId.equals(HulkbusterHealth.suitOf(chest))) {
+				HulkbusterHealth.follow(chest, integrity(player, suitId));
+			}
+		}
+	}
+
+	/** The number alone. Only {@link HulkbusterHealth#commit} (which has set the parts itself) needs this. */
+	static void putIntegrity(ServerPlayer player, String suitId, float value) {
 		TonyStarkState s = TonyStark.state(player).copy();
 		s.suitIntegrity.put(suitId, Math.max(0f, Math.min(maxIntegrity(suitId), value)));
 		s.hullMax.put(suitId, maxIntegrity(suitId)); // v0.17.7: written on today's scale (migrateHull rescales it if the max changes)
@@ -405,6 +417,9 @@ public final class IronManEnergy {
 	}
 
 	public static void damageIntegrity(ServerPlayer player, String suitId, float amount) {
+		if (suitId != null && suitId.equals(HulkbusterHealth.worn(player)) && HulkbusterShield.takeRaw(player, null, amount)) {
+			return; // v0.18.11: off its parts, with all that follows
+		}
 		setIntegrity(player, suitId, integrity(player, suitId) - amount);
 	}
 
