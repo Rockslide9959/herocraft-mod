@@ -21,6 +21,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
  * memory left to grow one, the game threw an {@link OutOfMemoryError} out of the figure and the HUD's next flush drew the dead buffer: that
  * second error hid the first and closed the game. Now a failure costs only the figure: its buffers are thrown away, the reason is logged,
  * and it is tried again a few seconds later.
+ *
+ * <p>GeckoLib's armour renderer ignores the buffers it is handed and draws into the game's shared ones. A suit then only showed when those
+ * happened to be drawn at the right moment, which stopped as soon as Essential had a notice on the screen: the portrait was the bare player,
+ * or only a head in the Hulkbuster V2. So while a figure is drawn that renderer is given the figure's own buffers ({@link #buffers},
+ * {@code FirstPersonBodyGeoArmorMixin}).
  */
 public final class HudDoll {
 	private static final int START_BYTES = 262_144;
@@ -29,8 +34,14 @@ public final class HudDoll {
 	private static ByteBufferBuilder memory;
 	private static GuiGraphics own;
 	private static long restUntil;
+	private static boolean drawing;
 
 	private HudDoll() {
+	}
+
+	/** The buffers of the figure being drawn right now, or null. */
+	public static MultiBufferSource buffers() {
+		return drawing && own != null ? own.bufferSource() : null;
 	}
 
 	/** Draws {@code figure} inside the box (gui pixels), on top of everything drawn to {@code g} so far. It must draw to the graphics it is given, not to {@code g}. */
@@ -50,6 +61,7 @@ public final class HudDoll {
 			PoseStack.Pose from = g.pose().last(), to = own.pose().last();
 			to.pose().set(from.pose());
 			to.normal().set(from.normal());
+			drawing = true;
 			figure.accept(own);
 			own.flush();
 		} catch (Throwable t) { // Errors too: "out of memory" is one
@@ -58,6 +70,7 @@ public final class HudDoll {
 				mc.options.graphicsMode().set(graphics);
 			}
 		} finally {
+			drawing = false;
 			g.disableScissor(); // nothing of the figure is in g, so this has nothing broken to draw
 		}
 	}

@@ -234,7 +234,8 @@ public final class IronManGui {
 	public static void suitPreview(GuiGraphics g, int x0, int y0, int x1, int y1, ItemStack[] pieces, float yawDeg) {
 		if (com.projecthero.mod.client.ironman.HulkbusterDisplay.isHulkbuster(pieces)) {
 			// v0.16.7 (user): the Hulkbuster is shown as its own body, never as player armour
-			com.projecthero.mod.client.ironman.HulkbusterDisplay.preview(g, x0, y0, x1, y1, yawDeg);
+			com.projecthero.mod.client.ironman.HulkbusterDisplay.parked(pieces.length > 1 && pieces[1] != null ? pieces[1] : ItemStack.EMPTY,
+					() -> com.projecthero.mod.client.ironman.HulkbusterDisplay.preview(g, x0, y0, x1, y1, yawDeg));
 			return;
 		}
 		ArmorStand s = stand();

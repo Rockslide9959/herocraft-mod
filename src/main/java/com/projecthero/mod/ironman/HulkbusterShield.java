@@ -60,6 +60,8 @@ public final class HulkbusterShield {
 		float taken, told;
 		/** Out of the suit and safe until this game time. */
 		long safeUntil = Long.MIN_VALUE;
+		/** The hardest single hit each attacker (entity id) has landed on the suit, for the target scanner. */
+		final Map<Integer, Float> worst = new java.util.HashMap<>();
 		/** The void or /kill is hurting them right now. */
 		int absolute;
 	}
@@ -185,7 +187,20 @@ public final class HulkbusterShield {
 		return true;
 	}
 
+	/** The hardest hit {@code by} has landed on {@code p}'s Hulkbuster this session (0 = none yet). */
+	public static float worst(ServerPlayer p, LivingEntity by) {
+		Pilot s = PILOTS.get(p.getUUID());
+		return s == null ? 0f : s.worst.getOrDefault(by.getId(), 0f);
+	}
+
 	private static void lose(ServerPlayer p, String suit, DamageSource source, float amount) {
+		if (source != null && source.getEntity() instanceof LivingEntity by && by != p) {
+			Map<Integer, Float> worst = pilot(p).worst;
+			if (worst.size() >= 64 && !worst.containsKey(by.getId())) {
+				worst.clear();
+			}
+			worst.merge(by.getId(), amount, Math::max);
+		}
 		HulkbusterHealth.State was = HulkbusterHealth.of(p, suit);
 		amount = Math.min(amount, was.sum());
 		float[] where = HulkbusterAim.weights(p.position(), p.yBodyRot, HulkbusterAim.height(p), source, p.getRandom());

@@ -1466,6 +1466,85 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return end + 10;
 	}
 
+	/** "doll/<suit>:fp": the HUD's portrait, the target card on a Doomsday and a zombie, and the suit racked on a platform with a broken arm. */
+	private static int doll(Minecraft mc, int t, String scene, String v) {
+		String[] a = scene.split("/");
+		at(t, () -> {
+			suit = a[1];
+			lockYaw = 180f;
+			lockPitch = 0f;
+			mc.options.guiScale().set(3);
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+			mc.resizeDisplay();
+			view(mc, "fp");
+			server(mc, p -> {
+				p.serverLevel().getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(base).inflate(60), e -> !(e instanceof net.minecraft.world.entity.player.Player)).forEach(e -> e.discard());
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -16, 0, -30, 16, 14, 16);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -16, -1, -30, 16, -1, 16);
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+			});
+		});
+		at(t + 60, () -> {
+			mc.options.guiScale().set(3);
+			mc.resizeDisplay();
+		});
+		at(t + 70, () -> shot(mc, "doll_" + a[1] + "_whole"));
+		if (com.projecthero.mod.ironman.HulkbusterHealth.has(a[1])) {
+			at(t + 72, () -> server(mc, p -> shoot(p, 2, 1.1f)));
+			at(t + 90, () -> shot(mc, "doll_" + a[1] + "_arm"));
+		}
+		int k = t + 95;
+		for (String foe : new String[] { "doomsday", "zombie", "creeper" }) {
+			at(k, () -> server(mc, p -> {
+				MOBS.forEach(m -> m.discard());
+				MOBS.clear();
+				Mob m = foe.equals("doomsday") ? com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes.DOOMSDAY.create(p.serverLevel())
+						: foe.equals("zombie") ? EntityType.ZOMBIE.create(p.serverLevel()) : EntityType.CREEPER.create(p.serverLevel());
+				Vec3 at = b(0, 0, -9);
+				m.setNoAi(true);
+				m.setPersistenceRequired();
+				m.moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.serverLevel().addFreshEntity(m);
+				MOBS.add(m);
+			}));
+			at(k + 30, () -> {
+				shot(mc, "doll_" + a[1] + "_scan_" + foe);
+				server(mc, p -> System.out.println("[HARNESS] scan " + a[1] + " " + foe + " " + com.projecthero.mod.ironman.scan.IronManScan.assess(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(a[1]), MOBS.get(0))));
+			});
+			k += 35;
+			if (foe.equals("doomsday")) { // the same card once he has really landed one
+				at(k, () -> server(mc, p -> p.hurt(p.damageSources().mobAttack(MOBS.get(0)), 45f)));
+				at(k + 30, () -> shot(mc, "doll_" + a[1] + "_scan_doomsday_hit"));
+				k += 35;
+			}
+		}
+		int c = k;
+		at(c, () -> server(mc, p -> {
+			MOBS.forEach(m -> m.discard());
+			MOBS.clear();
+			var pos = base.offset(0, 0, -2);
+			p.serverLevel().setBlockAndUpdate(pos, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+			var be = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(pos);
+			be.bindTo(p.getUUID());
+			for (EquipmentSlot slot : SLOTS) {
+				ItemStack s = p.getItemBySlot(slot).copy();
+				p.setItemSlot(slot, ItemStack.EMPTY);
+				be.store(s);
+			}
+			p.openMenu(p.serverLevel().getBlockState(pos).getMenuProvider(p.serverLevel(), pos));
+		}));
+		for (int i = 0; i < 4; i++) {
+			int n = i;
+			at(c + 20 + i * 36, () -> shot(mc, "doll_" + a[1] + "_platform" + n));
+		}
+		at(c + 135, () -> mc.setScreen(null));
+		at(c + 140, () -> shot(mc, "doll_" + a[1] + "_rack"));
+		at(c + 145, () -> server(mc, p -> p.serverLevel().removeBlock(base.offset(0, 0, -2), false)));
+		return c + 155;
+	}
+
 	private static boolean suit(String id) {
 		return id.equals("hulkbuster_2");
 	}
@@ -1485,7 +1564,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("doll/") ? doll(mc, t, j[0], v) : j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

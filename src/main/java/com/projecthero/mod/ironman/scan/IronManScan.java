@@ -49,6 +49,8 @@ public final class IronManScan {
 	public static final int RANGED = 4;
 	public static final int HOSTILE = 8;
 	public static final int HAS_POWER = 16;
+	/** v0.18.11: in a Hulkbuster, {@code hull} is the hardest hit it has really landed, not an estimate from its strength. */
+	public static final int MEASURED = 32;
 
 	/** How far the scanner answers (the client's own range is 100; a little slack for movement). */
 	public static final double MAX_RANGE = 110.0;
@@ -175,6 +177,13 @@ public final class IronManScan {
 				(float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
 		float integrity = IronManEnergy.integrity(player, suit.id());
 		boolean sealed = HulkbusterShield.sealed(player); // v0.18.11: a Hulkbuster takes it whole, whoever is inside nothing
+		if (sealed) { // (a boss's special moves are far harder than its plain strength says: once one has landed, that is the number)
+			float worst = HulkbusterShield.worst(player, target);
+			if (worst > 0f && worst >= attack) {
+				attack = worst;
+				flags |= MEASURED;
+			}
+		}
 		float hull = sealed ? Math.min(integrity, attack) : integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
 		// v0.17.7: no suit absorbs a share -- you take the hit and the suit loses the same amount (the Hulkbuster's shield takes it all)
 		float toYou = sealed ? 0f : suit.mirrorsDamage() ? afterArmour : Math.max(0f, afterArmour - hull);
@@ -206,7 +215,7 @@ public final class IronManScan {
 				flags |= HAS_POWER;
 			}
 		}
-		IronManThreat.Level level = IronManThreat.level(toYou, player.getHealth(), yourHits, (flags & BOSS) != 0,
+		IronManThreat.Level level = IronManThreat.level(sealed ? hull : toYou, sealed ? integrity : player.getHealth(), yourHits, (flags & BOSS) != 0,
 				(flags & HAS_POWER) != 0, hostile);
 		return new Result(target.getId(), level.ordinal(), flags, toYou, hull, yourHits, weapon, identity, moves);
 	}

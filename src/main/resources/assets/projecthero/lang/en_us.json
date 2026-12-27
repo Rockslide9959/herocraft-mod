@@ -7635,6 +7635,8 @@
   "hud.projecthero.ironman.threat.extreme": "EXTREME",
   "hud.projecthero.ironman.threat.harmless": "Harmless to you",
   "hud.projecthero.ironman.threat.soaked": "Your suit soaks its hits (%s hull)",
+  "hud.projecthero.ironman.threat.hits_suit": "Hits your suit for ~%s (%s hull)",
+  "hud.projecthero.ironman.threat.hit_suit": "Has hit your suit for %s (%s hull)",
   "hud.projecthero.ironman.threat.hits_you": "Hits you for ~%s hearts (%s hull)",
   "hud.projecthero.ironman.threat.hits_you_short": "Hits you for ~%s hearts",
   "hud.projecthero.ironman.threat.cant_hurt": "Your hits can't hurt it",

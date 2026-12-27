@@ -97,6 +97,31 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** The target scanner: the pilot loses nothing, the suit the whole hit, and a harder one that has landed is the number from then on. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theScannerReadsWhatTheSuitReallyTakes(GameTestHelper h) {
+		for (String suit : SUITS) {
+			ServerPlayer p = suited(h, suit);
+			fresh(p, suit);
+			var spec = com.projecthero.mod.ironman.suit.IronManSuits.byId(suit);
+			var zombie = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(5, 2, 5));
+			float strength = com.projecthero.mod.ironman.scan.IronManScan.scaleForDifficulty(
+					(float) zombie.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), h.getLevel().getDifficulty());
+			var before = com.projecthero.mod.ironman.scan.IronManScan.assess(p, spec, zombie);
+			h.assertTrue(before.toYou() == 0f && near(before.hull(), strength) && !before.has(com.projecthero.mod.ironman.scan.IronManScan.MEASURED),
+					suit + ": unmet, " + before);
+			float whole = IronManEnergy.integrity(p, suit);
+			p.hurt(p.damageSources().mobAttack(zombie), 40f);
+			float took = whole - IronManEnergy.integrity(p, suit);
+			var after = com.projecthero.mod.ironman.scan.IronManScan.assess(p, spec, zombie);
+			h.assertTrue(took > strength && after.toYou() == 0f && Math.abs(after.hull() - took) < 0.1f
+					&& after.has(com.projecthero.mod.ironman.scan.IronManScan.MEASURED), suit + ": it took " + took + ", the scanner says " + after);
+			zombie.discard();
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
 	/** What reaches round armour: health set by hand, a kill, poison and frost. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void nothingReachesRoundTheArmour(GameTestHelper h) {

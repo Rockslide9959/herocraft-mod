@@ -6,7 +6,7 @@ rm -rf $R; mkdir -p $R/mods $R/seed
 cp "$M"/mods/*.jar $R/mods/; rm -f $R/mods/projecthero-*.jar; cp -r "$M/config" $R/seed/
 cp "$1" $R/seed/hb2film.flag
 printf 'version:3955\nonboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nskipMultiplayerWarning:true\n' > $R/seed/options.txt
-rm -f $R/mods/Essential*.jar # (its pop-ups cover the HUD)
+[ -n "$ESSENTIAL" ] || rm -f $R/mods/Essential*.jar # (its pop-ups cover the HUD)
 node scratchpad/low_graphics_options.js $R/seed/options.txt
 free=$(powershell -NoProfile -c "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)" | tr -d '\r'); [ "$free" -ge 8 ] || { echo "only $free GB free"; exit 4; }
 ./gradlew -I scratchpad/v01811_laser_pack.gradle realGame --console=plain > $R/out.txt 2>&1
