@@ -102,9 +102,14 @@ public final class StarkGear {
 		return gear(player).getItem() instanceof MicroRepeatersItem;
 	}
 
-	/** Can {@code stack} go in the Stark Gear slot? (v0.17.7: only the Micro-Repeaters.) */
+	/** v0.18.11 (user): is the House Party Protocol in the Stark Gear slot? Works on both sides. */
+	public static boolean hasParty(Player player) {
+		return gear(player).getItem() instanceof HousePartyItem;
+	}
+
+	/** Can {@code stack} go in the Stark Gear slot? (The Micro-Repeaters or, v0.18.11, the House Party Protocol: one of them.) */
 	public static boolean isGear(ItemStack stack) {
-		return stack.getItem() instanceof MicroRepeatersItem;
+		return stack.getItem() instanceof MicroRepeatersItem || stack.getItem() instanceof HousePartyItem;
 	}
 
 	/** Replace the slot's contents (a copy is stored; empty clears it). Server-side -- syncs to every client. */

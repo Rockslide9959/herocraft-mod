@@ -71,6 +71,24 @@ public final class IronManSuitCompare {
 				IronManUiLayout.gridViewportHeight(screenH));
 	}
 
+	/** v0.18.11 (user): the height of a suit panel's tabs, and of one order in it. */
+	public static final int TAB_H = 12, ORDER_H = 14;
+
+	/** Tab {@code i} of {@code n} along the top of the panel. */
+	public static Rect tab(Rect panel, int i, int n) {
+		int w = panel.w() / n;
+		return new Rect(panel.x() + i * w, panel.y(), i == n - 1 ? panel.w() - i * w : w - 1, TAB_H);
+	}
+
+	public static Rect underTabs(Rect panel) {
+		return new Rect(panel.x(), panel.y() + TAB_H + 1, panel.w(), panel.h() - TAB_H - 1);
+	}
+
+	/** The three lines in a card's corner that open its orders. */
+	public static Rect chooser(Rect card) {
+		return new Rect(card.right() - 15, card.y() + 3, 12, 11);
+	}
+
 	public static int columns(int screenW) {
 		return IronManUiLayout.gridColumns(gridAreaWidth(screenW));
 	}

@@ -1,0 +1,416 @@
+package com.projecthero.mod.ironman.entity;
+
+import java.util.List;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.data.SuitOrders;
+import com.projecthero.mod.ironman.suit.EraThree;
+import com.projecthero.mod.ironman.suit.EraThreeCall;
+import com.projecthero.mod.ironman.suit.HouseParty;
+import com.projecthero.mod.ironman.suit.StarboundCall;
+import com.projecthero.mod.ironman.suit.SuitErrands;
+import com.projecthero.mod.ironman.suit.SuitHold;
+import com.projecthero.mod.ironman.suit.SuitWarnings;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11 (user: "Build all of it please"): the ONE thing a parked suit is doing by itself, saved with it. Every order a suit gets while it is
+ * its own (go there and guard, go back to where you were, walk your rounds, fetch things, come to the House Party) is one of these, and
+ * {@link IronManSentryEntity} has room for one: a new order takes the old one's place, and being called, put on, sent home or lent ends it.
+ *
+ * <p>With its owner gone it still finishes the way; in land nobody loads it stands still and goes on when somebody does.
+ */
+public final class SentryDuty {
+	public enum Job {
+		/** Fly to a saved place and stand guard there. */
+		PLACE,
+		/** Back to where it was, in the mode it was in. */
+		RETURN,
+		/** Round and round between saved points; whatever it finds it fights. */
+		PATROL,
+		/** To the chests beside a platform, and to its owner with what they want. */
+		FETCH,
+		/** With its owner until the party is over. */
+		PARTY
+	}
+
+	private static final int NO_WAY = 200, LOAD = 192, REST = 40;
+
+	private final Job job;
+	private final String name;
+	private Vec3 spot;
+	private final float yaw;
+	private final int mode;
+	private boolean there;
+	private int ticks;
+
+	/** PATROL: the round, and which point is next. */
+	private List<BlockPos> points = List.of();
+	private int at, rest, failed;
+	private boolean waiting;
+	/** PARTY: when it ends, and which one of them this is. */
+	private long until;
+	private int slot;
+	/** FETCH: it has been at the chests and is off to its owner. */
+	private boolean loaded;
+	/** What it goes back to when it is done; null = home to a platform. */
+	private SentryDuty before;
+
+	private SentryDuty(Job job, String name, Vec3 spot, float yaw, int mode) {
+		this.job = job;
+		this.name = name;
+		this.spot = spot;
+		this.yaw = yaw;
+		this.mode = mode;
+	}
+
+	public static SentryDuty place(String name, BlockPos pos, float yaw) {
+		return new SentryDuty(Job.PLACE, name, Vec3.atBottomCenterOf(pos), yaw, IronManSentryEntity.REGULAR);
+	}
+
+	public static SentryDuty back(BlockPos pos, float yaw, int mode) {
+		return new SentryDuty(Job.RETURN, "", Vec3.atBottomCenterOf(pos), yaw, mode);
+	}
+
+	/** The round {@code points}, starting with the one nearest to {@code from}. */
+	public static SentryDuty patrol(String name, List<BlockPos> points, BlockPos from) {
+		SentryDuty d = new SentryDuty(Job.PATROL, name, Vec3.ZERO, 0f, IronManSentryEntity.REGULAR);
+		d.points = List.copyOf(points);
+		for (int i = 1; i < points.size(); i++) {
+			d.at = points.get(i).distSqr(from) < points.get(d.at).distSqr(from) ? i : d.at;
+		}
+		d.spot = Vec3.atBottomCenterOf(points.get(d.at));
+		return d;
+	}
+
+	/** To the platform at {@code pad} and with what is wanted to its owner; {@code s} = the suit if it stands somewhere, null = it comes off a rack. */
+	public static SentryDuty fetch(BlockPos pad, IronManSentryEntity s) {
+		SentryDuty d = new SentryDuty(Job.FETCH, "", Vec3.atBottomCenterOf(pad.above()), 0f, IronManSentryEntity.REGULAR);
+		d.before = s == null ? null : wasDoing(s);
+		return d;
+	}
+
+	public static SentryDuty party(Vec3 owner, long until, int slot, IronManSentryEntity s) {
+		SentryDuty d = new SentryDuty(Job.PARTY, "", owner, 0f, IronManSentryEntity.REGULAR);
+		d.until = until;
+		d.slot = slot;
+		d.before = s == null ? null : wasDoing(s);
+		return d;
+	}
+
+	/** What {@code s} goes back to: its place, its round, or simply where it stands. */
+	private static SentryDuty wasDoing(IronManSentryEntity s) {
+		SentryDuty d = s.duty();
+		if (d != null && (d.job == Job.PLACE || d.job == Job.PATROL)) {
+			return d;
+		}
+		return back(s.blockPosition(), s.getYRot(), s.modeBeforeFight() >= 0 ? s.modeBeforeFight() : s.mode());
+	}
+
+	public Job job() {
+		return job;
+	}
+
+	/** The place's or the round's name, or "". */
+	public String name() {
+		return name;
+	}
+
+	public Vec3 spot() {
+		return spot;
+	}
+
+	/** Which one of the party it is. */
+	int slot() {
+		return slot;
+	}
+
+	/** Is this how it stands from now on, so that a suit gone to charge comes back to it? */
+	boolean lasting() {
+		return job != Job.FETCH && job != Job.PARTY;
+	}
+
+	/** Has it still a way to go (or its hands full)? On its rounds it is at anybody's service. */
+	public boolean under() {
+		return !there;
+	}
+
+	/** On its rounds, and the next point is in land nobody loads. */
+	public boolean waiting() {
+		return waiting;
+	}
+
+	/** What it takes, as a share of its charge, to set off on this from {@code from}. */
+	public float cost(BlockPos from, ServerPlayer p) {
+		double way = Math.sqrt(spot.distanceToSqr(from.getX(), from.getY(), from.getZ()));
+		return job == Job.PARTY ? HouseParty.COST : EraThree.callCost(job == Job.FETCH ? way + Math.sqrt(p.distanceToSqr(spot)) : way);
+	}
+
+	/** One tick. True = this was all it does; false = its own mode runs as ever. */
+	boolean tick(IronManSentryEntity s, ServerLevel level, ServerPlayer owner) {
+		ticks++;
+		return switch (job) {
+			case PLACE, RETURN -> go(s, level, owner);
+			case PATROL -> round(s, level, owner);
+			case FETCH -> fetching(s, level);
+			case PARTY -> party(s, level, owner);
+		};
+	}
+
+	/** On to {@code spot} through land that is kept loaded for it. 1 = there, 0 = on its way, -1 = there is no way. */
+	private int fly(IronManSentryEntity s, ServerLevel level) {
+		BlockPos to = BlockPos.containing(spot);
+		if (ticks % 40 == 1) {
+			SentryLend.ticket(level, to);
+		}
+		EraThreeCall.escort(s);
+		if (!level.isPositionEntityTicking(to) && s.distanceToSqr(spot) < LOAD * LOAD && ticks < 160) {
+			s.hang(); // (the land it is going to is still coming)
+			return 0;
+		}
+		return s.travel(null, spot) ? 1 : s.tripShutIn() || s.tripWaited() > NO_WAY ? -1 : 0;
+	}
+
+	private boolean go(IronManSentryEntity s, ServerLevel level, ServerPlayer owner) {
+		if (there) {
+			if (s.mode() != IronManSentryEntity.REGULAR || spot.distanceToSqr(s.position()) > 64 * 64) {
+				s.endDuty(); // somebody gave it other orders
+			}
+			return false;
+		}
+		if (job == Job.RETURN && mode != IronManSentryEntity.REGULAR && owner != null && ticks % 20 == 1) {
+			spot = s.landingSpot(level, owner); // it was with them, and they have gone on
+		}
+		if (job == Job.PLACE && owner != null && s.entrance(level, owner, spot)) {
+			return true;
+		}
+		int got = fly(s, level);
+		if (got > 0) {
+			there = true;
+			s.standAt(spot, yaw, mode);
+			if (job == Job.RETURN) {
+				s.endDuty();
+			} else {
+				say(s, ChatFormatting.AQUA, "arrived", EraThreeCall.name(s.suitId()), name);
+			}
+		} else if (got < 0) {
+			noWay(s);
+		}
+		return true;
+	}
+
+	private static void noWay(IronManSentryEntity s) {
+		s.endDuty();
+		s.comeToRest();
+		say(s, ChatFormatting.RED, "no_way", EraThreeCall.name(s.suitId()));
+	}
+
+	// ------------------------------------------------------------------ its rounds
+
+	private boolean round(IronManSentryEntity s, ServerLevel level, ServerPlayer owner) {
+		if (s.mode() != IronManSentryEntity.REGULAR || points.isEmpty()) {
+			s.endDuty();
+			return false;
+		}
+		if (!there) { // to its first point, wherever that is: from there on it needs somebody to keep the land loaded
+			int got = fly(s, level);
+			if (got > 0) {
+				there = true;
+				s.standAt(spot, s.getYRot(), IronManSentryEntity.REGULAR);
+				next();
+			} else if (got < 0) {
+				noWay(s);
+			}
+			return true;
+		}
+		if (ticks % 20 == 0 && !waiting) {
+			s.drain(IronManEnergy.capacity(s.suitId()) * EraThree.FOLLOW_DRAIN);
+		}
+		if (owner != null && s.fightHere(level, owner)) {
+			waiting = false;
+			rest = 0;
+			return true;
+		}
+		if (rest > 0) {
+			rest--;
+			s.standStill();
+			return true;
+		}
+		if (!s.travelling() && (!waiting || ticks % 20 == 0)) {
+			waiting = !level.isPositionEntityTicking(BlockPos.containing(spot));
+		}
+		if (waiting) { // nobody is near that part of the round: it stands here until somebody is
+			s.standStill();
+			return true;
+		}
+		if (s.travel(null, spot)) {
+			failed = 0;
+			s.standAt(spot, s.getYRot(), IronManSentryEntity.REGULAR);
+			next();
+		} else if (s.tripShutIn() || s.tripWaited() > NO_WAY) {
+			if (++failed >= points.size()) {
+				noWay(s);
+				return true;
+			}
+			s.forgetTrip();
+			next();
+		}
+		return true;
+	}
+
+	private void next() {
+		at = (at + 1) % points.size();
+		spot = Vec3.atBottomCenterOf(points.get(at));
+		rest = REST;
+	}
+
+	// ------------------------------------------------------------------ things to bring
+
+	private boolean fetching(IronManSentryEntity s, ServerLevel level) {
+		ServerPlayer who = StarboundCall.owner(level.getServer(), s.ownerId());
+		boolean here = who != null && who.level() == level && who.isAlive();
+		if (rest > 0) {
+			rest--;
+			s.standStill();
+			return true;
+		}
+		if (!loaded) {
+			int got = fly(s, level);
+			if (got < 0) {
+				noWay(s);
+			} else if (got > 0) {
+				s.standAt(spot, s.getYRot(), IronManSentryEntity.REGULAR);
+				if (!here) {
+					done(s, level, null); // nobody to ask whether it may, nobody to bring it to
+					return true;
+				}
+				ItemStack chest = s.stack(1).copy();
+				BlockPos pad = BlockPos.containing(spot).below();
+				SuitHold.unload(level, pad, chest, who);
+				int n = SuitHold.load(level, pad, chest, who, SuitOrders.of(who).wanted().getOrDefault(s.suitId(), List.of()));
+				s.hold(SuitHold.read(chest));
+				if (n == 0) {
+					done(s, level, "nothing");
+					return true;
+				}
+				loaded = true;
+				rest = REST / 2;
+				ticks = 0;
+			}
+			return true;
+		}
+		if (!here) {
+			done(s, level, null); // (it is all still in the hold)
+			return true;
+		}
+		if (ticks % 20 == 1) {
+			spot = s.landingSpot(level, who);
+		}
+		int got = fly(s, level);
+		if (got < 0) {
+			noWay(s);
+		} else if (got > 0) {
+			s.standAt(spot, who.getYRot() + 180f, IronManSentryEntity.REGULAR);
+			if (SuitHold.handOver(who, s)) {
+				done(s, level, "brought");
+			} else { // it waits here with the rest
+				s.endDuty();
+				say(s, ChatFormatting.GOLD, "pockets", EraThreeCall.name(s.suitId()));
+			}
+		}
+		return true;
+	}
+
+	/** This is over: back to what it did before, or home. */
+	private void done(IronManSentryEntity s, ServerLevel level, String word) {
+		if (word != null) {
+			say(s, "nothing".equals(word) ? ChatFormatting.RED : ChatFormatting.AQUA, word, EraThreeCall.name(s.suitId()));
+		}
+		if (before != null) {
+			before.there = false;
+			before.ticks = before.rest = 0;
+			s.giveDuty(before, 0f);
+			return;
+		}
+		s.endDuty();
+		BlockPos dock = SentrySendHome.dock(level, s.ownerId(), s.suitId(), s, s.blockPosition(), s.getUUID());
+		if (dock == null || !s.flyHome(dock)) {
+			s.comeToRest();
+		}
+	}
+
+	// ------------------------------------------------------------------ the party
+
+	private boolean party(IronManSentryEntity s, ServerLevel level, ServerPlayer owner) {
+		boolean low = s.reactorCharge() < IronManEnergy.capacity(s.suitId()) * SuitWarnings.LOW / 2;
+		if (low || !HouseParty.on(owner, until)) {
+			done(s, level, null);
+			return true;
+		}
+		s.besideOwner(level, owner, slot);
+		return true;
+	}
+
+	static void say(IronManSentryEntity s, ChatFormatting colour, String key, Object... args) {
+		ServerPlayer p = s.getServer() == null ? null : StarboundCall.owner(s.getServer(), s.ownerId());
+		if (p != null) {
+			SuitErrands.note(p, key);
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_duty." + key, args).withStyle(colour), true);
+		}
+	}
+
+	// ------------------------------------------------------------------ saved with the suit
+
+	CompoundTag save() {
+		CompoundTag t = new CompoundTag();
+		t.putString("Job", job.name());
+		t.putString("Name", name);
+		t.putDouble("X", spot.x);
+		t.putDouble("Y", spot.y);
+		t.putDouble("Z", spot.z);
+		t.putFloat("Yaw", yaw);
+		t.putInt("Mode", mode);
+		t.putBoolean("There", there);
+		if (!points.isEmpty()) {
+			t.putLongArray("Points", points.stream().mapToLong(BlockPos::asLong).toArray());
+			t.putInt("At", at);
+		}
+		if (job == Job.PARTY) {
+			t.putLong("Until", until);
+			t.putInt("Slot", slot);
+		}
+		if (loaded) {
+			t.putBoolean("Loaded", true);
+		}
+		if (before != null) {
+			t.put("Before", before.save());
+		}
+		return t;
+	}
+
+	/** Null for one this version doesn't know. */
+	static SentryDuty load(CompoundTag t) {
+		for (Job j : Job.values()) {
+			if (j.name().equals(t.getString("Job"))) {
+				SentryDuty d = new SentryDuty(j, t.getString("Name"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z")), t.getFloat("Yaw"), t.getInt("Mode"));
+				d.there = t.getBoolean("There");
+				d.points = java.util.Arrays.stream(t.getLongArray("Points")).limit(SuitOrders.MAX_POINTS).mapToObj(BlockPos::of).toList();
+				d.at = d.points.isEmpty() ? 0 : Math.floorMod(t.getInt("At"), d.points.size());
+				d.until = t.getLong("Until");
+				d.slot = t.getInt("Slot");
+				d.loaded = t.getBoolean("Loaded");
+				d.before = t.contains("Before") ? load(t.getCompound("Before")) : null;
+				return d;
+			}
+		}
+		return null;
+	}
+}

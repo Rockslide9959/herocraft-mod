@@ -22,6 +22,8 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(PowerSelectPayload.TYPE, PowerSelectPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(IronManActionPayload.TYPE, IronManActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(IronManCallSuitPayload.TYPE, IronManCallSuitPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(SuitOrderPayload.TYPE, SuitOrderPayload.CODEC); // v0.18.11: the Call Armour menu's buttons
+		PayloadTypeRegistry.playS2C().register(SuitStatusPayload.TYPE, SuitStatusPayload.CODEC); // v0.18.11: what every suit is doing
 		PayloadTypeRegistry.playC2S().register(StarkGantryActionPayload.TYPE, StarkGantryActionPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playS2C().register(StarkGantryMenuPayload.TYPE, StarkGantryMenuPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playC2S().register(IronManWeaponWheelPayload.TYPE, IronManWeaponWheelPayload.CODEC);
@@ -530,6 +532,8 @@ public final class ModNetworking {
 		// Iron Man call-armour picker: the player chose a suit from the C-key screen.
 		ServerPlayNetworking.registerGlobalReceiver(IronManCallSuitPayload.TYPE, (payload, context) ->
 				com.projecthero.mod.ironman.suit.IronManSuitCall.execute(context.player(), payload.suitId(), payload.source()));
+		ServerPlayNetworking.registerGlobalReceiver(SuitOrderPayload.TYPE, (payload, context) ->
+				com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(context.player(), payload)); // v0.18.11
 
 		// Mark 7 weapon wheel: the player picked which ability slot 3 (X) fires, or toggled entity glow.
 		ServerPlayNetworking.registerGlobalReceiver(AttacheFoldPayload.TYPE, (payload, context) ->

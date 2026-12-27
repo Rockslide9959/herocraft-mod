@@ -34,6 +34,8 @@ public record IronManSuitListPayload(List<Option> options) implements CustomPack
 	public static final int SOURCE_SEND_HOME = 4;
 	/** v0.18.11 (user): the Mk XIII in another dimension. {@code way}: 0 = through the sky, 1 = through a Nether portal, 2 = both. */
 	public static final int SOURCE_ABROAD = 5;
+	/** v0.18.11 (user): a suit is worn -- this parked one flies here and they change over. */
+	public static final int SOURCE_SWAP = 6;
 
 	public static final CustomPacketPayload.Type<IronManSuitListPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "iron_man_suit_list"));

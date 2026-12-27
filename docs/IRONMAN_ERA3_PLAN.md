@@ -141,7 +141,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Key | Move | Does | Dmg | Energy | CD |
 |---|---|---|---|---|---|
 | G | Commander's Blow | Heavy punch, reach 6. Your suits out attack that target | 28 | 14 | 3 s |
-| Shift+G | **House Party** (signature) | You and up to 3 suits fire at one spot, radius 5 | 30 + 15 per suit | 80 | 60 s |
+| Shift+G | **Focus Fire** (signature; called House Party until 2026-12-27) | You and up to 3 suits fire at one spot, radius 5 | 30 + 15 per suit | 80 | 60 s |
 | X | Vanguard Dash | 14-block dash that trails repulsor fire | 20 | 14 | 4 s |
 | Shift+X | Trade Places | Swap with the suit you look at (or the nearest) within 64 | - | 20 | 8 s |
 | C | Order | On an enemy: attack it. On the ground: go there and hold. On yourself (look up): regroup | - | 5 | 1 s |
@@ -237,7 +237,7 @@ All four are in, with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. 
   - Look up + C gathers the suits; a second time sends them back to their posts. Changing a suit's mode by hand also ends its order.
   - An ordered attack ends in a regroup. The ones Commander's Blow or a parked Legion start last 10 s at most, then the suit goes back to what it did.
   - A suit over 72 blocks from its commander drops out. A regrouping one catches up instead.
-  - House Party is one hit of 30 + 15 a suit, only for suits with a clear line. It gives no order.
+  - Focus Fire is one hit of 30 + 15 a suit, only for suits with a clear line. It gives no order.
   - Recipe: one AI Core a piece, one Nether Star in the chest.
 - Recipes rise strictly in cost: cost tiers 8, 9, 10, 11, 12.
 

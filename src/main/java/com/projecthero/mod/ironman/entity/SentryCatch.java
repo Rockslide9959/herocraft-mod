@@ -184,9 +184,26 @@ public final class SentryCatch {
 		return new Vec3(at.x, Math.max(at.y, Math.min(startY, owner.y)), at.z);
 	}
 
+	/**
+	 * v0.18.11 (user: three different catches): 0 = straight in at their back, over forwards and up; 1 = round them in a spiral, and up straight
+	 * without the somersault; 2 = past them and from below: they fall into it lying on their back.
+	 */
+	public static final int MOVES = 3;
+
+	/** How far off the straight dive the suit is, {@code k} (eased 0..1) of the way in. */
+	public static Vec3 detour(int move, double k, float yaw) {
+		double out = Math.sin(Math.PI * k);
+		if (move == 1) {
+			double a = Math.toRadians(yaw) + k * Math.PI * 4;
+			return new Vec3(Math.cos(a) * 2.6 * out, 0, Math.sin(a) * 2.6 * out);
+		}
+		return move == 2 ? Vec3.directionFromRotation(0f, yaw).scale(2.2 * out).add(0, -3.4 * out, 0) : Vec3.ZERO;
+	}
+
 	/** How far forward owner and suit are pitched (degrees), {@code age} ticks into the dive of {@code dive} ticks / the closing. */
-	public static float pitch(boolean closing, float age, int dive, boolean rush) {
-		return closing ? DIVE_PITCH + (360f - DIVE_PITCH) * ease((age - 2f) / (closeTicks(rush) - 4f)) : DIVE_PITCH * ease(age / Math.max(1f, dive));
+	public static float pitch(boolean closing, float age, int dive, boolean rush, int move) {
+		float to = move == 2 ? -DIVE_PITCH : DIVE_PITCH, end = move == 0 ? 360f : 0f;
+		return closing ? to + (end - to) * ease((age - 2f) / (closeTicks(rush) - 4f)) : to * ease(age / Math.max(1f, dive));
 	}
 
 	// ------------------------------------------------------------------ the boots

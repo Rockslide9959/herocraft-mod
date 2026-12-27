@@ -47,7 +47,7 @@ public final class StarboundCall {
 	private record Abroad(UUID sentry, ResourceKey<Level> level, BlockPos pos, float charge, float integrity) {
 	}
 
-	private record Job(Abroad suit, ResourceKey<Level> to, StarboundRoute route, float cost, int start) {
+	private record Job(Abroad suit, ResourceKey<Level> to, StarboundRoute route, float cost, int start, com.projecthero.mod.ironman.entity.SentryDuty duty) {
 	}
 
 	private static final Map<UUID, Job> JOBS = new HashMap<>();
@@ -211,7 +211,16 @@ public final class StarboundCall {
 
 	/** The menu's pick. */
 	public static boolean call(ServerPlayer p) {
-		if (!TonyStark.hasPower(p) || IronManArmor.wearingAnyIronMan(p) || EraThreeCall.coming(p)) {
+		return !IronManArmor.wearingAnyIronMan(p) && call(p, null);
+	}
+
+	/** v0.18.11 (user): {@code suitId} is the Mk XIII and in another dimension: from there to a place in this one. False = it isn't, try the ordinary way. */
+	public static boolean sendTo(ServerPlayer p, String suitId, com.projecthero.mod.ironman.entity.SentryDuty duty) {
+		return EraThree.STARBOUND.equals(suitId) && find(p) != null && call(p, duty);
+	}
+
+	private static boolean call(ServerPlayer p, com.projecthero.mod.ironman.entity.SentryDuty duty) {
+		if (!TonyStark.hasPower(p) || EraThreeCall.coming(p)) {
 			return false;
 		}
 		Abroad a = find(p);
@@ -228,7 +237,7 @@ public final class StarboundCall {
 			return false;
 		}
 		JOBS.put(p.getUUID(), new Job(a, p.level().dimension(), new StarboundRoute(p.server, a.level(), a.pos(), p.level().dimension(), p.blockPosition(), List.of()),
-				cost, p.server.getTickCount()));
+				cost, p.server.getTickCount(), duty));
 		LegionCalls.ticket(p.server.getLevel(a.level()), a.pos());
 		say(p, ChatFormatting.AQUA, "coming", EraThreeCall.name(EraThree.STARBOUND), ServerRulesText.dim(a.level()));
 		return true;
@@ -257,7 +266,7 @@ public final class StarboundCall {
 		}
 		ServerLevel level = p.server.getLevel(j.suit().level());
 		int waited = p.server.getTickCount() - j.start();
-		if (level == null || !p.isAlive() || IronManArmor.wearingAnyIronMan(p) || p.level().dimension() != j.to()) {
+		if (level == null || !p.isAlive() || j.duty() == null && IronManArmor.wearingAnyIronMan(p) || p.level().dimension() != j.to()) {
 			JOBS.remove(p.getUUID()); // it never left
 			if (p.isAlive() && p.level().dimension() != j.to()) {
 				no(p, "moved");
@@ -296,12 +305,14 @@ public final class StarboundCall {
 				return;
 			}
 			s.crossTo(p, 0f, j.route().legs());
+			s.afterwards(j.duty());
 			return;
 		}
 		if (s.phase() != IronManSentryEntity.PHASE_IDLE && !s.homebound() || s.busy()) {
 			no(p, "busy");
 		} else if (!refuses(p, s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.powered() ? s.integrity() : 0f, j.cost())) {
 			s.crossTo(p, j.cost(), new ArrayList<>(j.route().legs()));
+			s.afterwards(j.duty());
 		}
 	}
 

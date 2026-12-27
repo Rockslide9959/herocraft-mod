@@ -91,6 +91,11 @@ public final class StarkGearLayout {
 	}
 
 	/** The INFO panel's lines (lang keys, each wrapped to the panel) for the item in focus: the Micro-Repeaters, or an empty slot. */
+	/** v0.18.11 (user): what the House Party Protocol does. */
+	public static String[] partyKeys() {
+		return new String[] { P + "info.party.what", P + "info.party.home", P + "info.party.wait" };
+	}
+
 	public static String[] infoKeys(boolean repeaters) {
 		return repeaters
 				? new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.range" }

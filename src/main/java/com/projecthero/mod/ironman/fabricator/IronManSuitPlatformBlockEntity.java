@@ -171,6 +171,15 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			}
 		}
 
+		if (be.owner != null && level.getGameTime() % 20L == 0L && com.projecthero.mod.ironman.suit.SuitHold.used(be.pieces.get(1)) > 0) { // v0.18.11 (user): what it carried goes into the chest beside
+			ServerPlayer o = com.projecthero.mod.ironman.suit.StarboundCall.owner(serverLevel.getServer(), be.owner);
+			ItemStack chest = be.pieces.get(1).copy();
+			if (com.projecthero.mod.ironman.suit.SuitHold.unload(serverLevel, pos, chest, o)) {
+				be.pieces.set(1, chest);
+				be.afterContentsChanged();
+				level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BARREL_CLOSE, net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 1.1f);
+			}
+		}
 		if (level.getGameTime() - be.lastRegistrySync >= 40) {
 			be.syncRegistry(serverLevel);
 			be.setChanged();

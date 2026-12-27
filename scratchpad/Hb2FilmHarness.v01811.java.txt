@@ -1342,6 +1342,11 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			record(name, 100000);
 			parts(mc, name + " start");
 		});
+		at(t + 20, () -> { // the window has its size by now: the scale is really the asked one
+			mc.options.guiScale().set(a.length > 3 ? Integer.parseInt(a[3].substring(3)) : 3);
+			mc.resizeDisplay();
+			System.out.println("[HARNESS] scale=" + mc.getWindow().getGuiScale() + " window=" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight());
+		});
 		int c = t + 40, end;
 		if (how.equals("screens")) { // the worn-down suit in the spec sheet, then racked on a Suit Platform
 			at(c, () -> server(mc, p -> shoot(p, 2, 1.1f)));
@@ -1412,7 +1417,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			}
 		} else {
 			at(t + 20, () -> server(mc, p -> {
-				Mob m = how.equals("doomsday") ? com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes.DOOMSDAY.create(p.serverLevel()) : com.projecthero.mod.darkseid.entity.DarkseidEntityTypes.DARKSEID.create(p.serverLevel());
+				Mob m = !how.equals("darkseid") ? com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes.DOOMSDAY.create(p.serverLevel()) : com.projecthero.mod.darkseid.entity.DarkseidEntityTypes.DARKSEID.create(p.serverLevel());
 				p.serverLevel().getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server);
 				Vec3 at = b(0, 0, -8);
 				m.moveTo(at.x, at.y, at.z, 0f, 0f);
@@ -1422,7 +1427,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				MOBS.clear();
 				MOBS.add(m);
 			}));
-			end = t + 480;
+			end = t + (how.equals("crit") ? 260 : 480);
+			if (how.equals("crit")) { // the chest goes in the middle of a boss fight
+				for (int hit = 0; hit < 3; hit++) {
+					at(t + 60 + hit * 12, () -> server(mc, p -> shoot(p, 1, 0.4f)));
+				}
+			}
 			for (int i = t + 21; i < end; i++) {
 				int n = i - t;
 				at(i, () -> {

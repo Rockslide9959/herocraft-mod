@@ -1,0 +1,252 @@
+
+	private static Vec3 shotA, shotB;
+	private static final boolean[] shotOn = new boolean[1];
+
+	/**
+	 * The Mk XIII through dimensions. what: "nether" (Overworld to Nether), "back" (Nether to Overworld), "moon", "space" (from the Overworld).
+	 * v: "own" = this player calls it from the menu; "go" = a second player calls, seen where it starts; "come" = the same, seen where it arrives.
+	 */
+	private static int cross(Minecraft mc, int t, String what, String v) {
+		boolean own = v.equals("own"), go = v.equals("go"), portals = what.equals("nether") || what.equals("back");
+		var nether = net.minecraft.world.level.Level.NETHER;
+		var over = net.minecraft.world.level.Level.OVERWORLD;
+		var from = what.equals("back") || what.equals("deep") ? nether : over;
+		var to = switch (what) {
+			case "nether" -> nether;
+			case "back" -> over;
+			case "moon" -> com.projecthero.mod.space.SpaceDimensions.MOON;
+			default -> com.projecthero.mod.space.SpaceDimensions.SPACE;
+		};
+		at(t, () -> shotOn[0] = false);
+		String id = "mark_14", tag = "cross_" + what + "_" + v;
+		BlockPos[] f = new BlockPos[2];
+		java.util.function.Function<ServerPlayer, ServerPlayer> who = p -> own ? p : second(p);
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			suit = id;
+			rate(mc, 20f);
+			mc.options.renderDistance().set(8);
+			mc.options.broadcastOptions();
+			server(mc, p -> {
+				for (var l : p.server.getAllLevels()) {
+					for (var e : com.google.common.collect.Lists.newArrayList(l.getAllEntities())) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity) {
+							e.discard();
+						}
+					}
+				}
+				ServerLevel a = p.server.getLevel(from), z = p.server.getLevel(to);
+				BlockPos o = new BlockPos(800, 0, 800);
+				int ya = from == over ? base.getY() : 80, yz = to == over ? base.getY() : to == nether ? 80 : what.equals("moon") ? 0 : 120;
+				f[0] = new BlockPos(from == nether ? 100 : o.getX(), ya, from == nether ? 100 : o.getZ());
+				f[1] = new BlockPos(to == nether ? 100 : o.getX(), yz, to == nether ? 100 : o.getZ());
+				z.getChunk(f[1]);
+				if (what.equals("moon")) {
+					f[1] = f[1].atY(z.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, f[1].getX(), f[1].getZ()));
+				}
+				if (portals) {
+					room(a, f[0], from == nether);
+					room(z, f[1], to == nether);
+					gate(a, f[0].offset(6, 0, -9));
+					gate(z, f[1].offset(-7, 0, -12));
+				}
+				if (what.equals("deep")) { // Nether, Overworld, space
+					room(a, f[0], true);
+					gate(a, f[0].offset(6, 0, -9));
+					BlockPos mid = new BlockPos(848, base.getY(), 728);
+					p.serverLevel().getServer().getLevel(over).getChunk(mid);
+					gate(p.server.getLevel(over), mid);
+				}
+				ServerPlayer w = who.apply(p);
+				TonyStark.unlockTech(w, 99);
+				w.setHealth(w.getMaxHealth());
+				Vec3 at = Vec3.atBottomCenterOf(f[0]);
+				w.teleportTo(a, at.x, at.y, at.z, 180f, 0f);
+				wear(w);
+				if (!own) {
+					Vec3 see = Vec3.atBottomCenterOf(f[0].offset(-9, 0, 12));
+					p.teleportTo(a, see.x, see.y, see.z, 180f, 0f);
+				}
+			});
+		});
+		at(t + 60, () -> {
+			locked = false;
+			server(mc, p -> System.out.println("[HARNESS] deploy " + com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(who.apply(p))));
+		});
+		for (int i = t + 61; i < t + 130; i++) {
+			at(i, () -> server(mc, p -> {
+				if (!own) {
+					second(p).doTick();
+				}
+			}));
+		}
+		at(t + 130, () -> {
+			locked = true;
+			server(mc, p -> {
+				ServerPlayer w = who.apply(p);
+				ServerLevel z = p.server.getLevel(to);
+				Vec3 at = Vec3.atBottomCenterOf(f[1]);
+				w.teleportTo(z, at.x, at.y, at.z, 180f, 0f);
+				w.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
+				for (ServerPlayer q : List.of(p, w)) {
+					q.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 100000, 0, false, false));
+				}
+				p.setGameMode(own ? GameType.SURVIVAL : GameType.CREATIVE);
+				if (!own && !go) {
+					Vec3 see = Vec3.atBottomCenterOf(f[1].offset(9, 0, 12));
+					p.teleportTo(z, see.x, see.y, see.z, 180f, 0f);
+				}
+			});
+			mc.options.hideGui = !own;
+			mc.options.setCameraType(own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+		});
+		at(t + 230, () -> {
+			if (own) {
+				return;
+			}
+			BlockPos m = go ? f[0] : f[1];
+			Vec3 mid = Vec3.atBottomCenterOf(m);
+			if (portals) {
+				Vec3 stand = go ? mid.add(-3.2, 2.0, 1.6) : mid.add(2.6, 1.9, 1.8), gateAt = go ? mid.add(6.5, 1.3, -9) : mid.add(-6.5, 1.3, -12);
+				Vec3 close = go ? gateAt.add(-3.6, 0.9, 3.6) : gateAt.add(4.2, 0.9, 4.6);
+				Vec3[] c = { go ? stand : close, go ? mid.add(0, 1.1, 0) : gateAt };
+				follow = () -> {
+					var s = any(mc);
+					boolean near = s != null && s.getPosition(pt(mc)).distanceTo(gateAt.subtract(0, 1.3, 0)) < 7;
+					boolean here = go ? near : s == null && c[0].distanceTo(stand) > 1 && !shotOn[0] || near;
+					if (s != null) {
+						shotOn[0] = true;
+					}
+					Vec3 want = here ? close : stand, look = s != null ? s.getPosition(pt(mc)).add(0, 1, 0) : here || go && shotOn[0] ? gateAt : mid.add(0, 1.1, 0);
+					c[0] = c[0].lerp(want, 0.07);
+					c[1] = c[1].lerp(look, 0.2);
+					return new Vec3[] { c[0], c[1] };
+				};
+			} else if (go) {
+				cam(mid.add(-2.6, 1.4, 3.0), mid.add(0, 1.2, 0));
+			} else {
+				follow = () -> { // up at it as it comes down, then the two of them
+					var s = any(mc);
+					Vec3 mid0 = mid;
+					for (var q : mc.level.players()) {
+						if (q != mc.player) {
+							mid0 = q.getPosition(pt(mc));
+						}
+					}
+					Vec3 look = mid0.add(0, 1.2, 0);
+					if (s != null) {
+						Vec3 q = s.getPosition(pt(mc)).add(0, 1, 0);
+						look = q.distanceTo(look) > 6 ? q : look.lerp(q, 0.5);
+					}
+					shotB = shotB == null || shotB.distanceTo(look) > 200 ? look : shotB.lerp(look, 0.15);
+					if (!what.equals("moon")) { // beside them; the suit comes up from below
+						return new Vec3[] { mid0.add(2.6, 1.9, 2.2), look.distanceTo(mid0) > 8 ? mid0.lerp(look, 0.12) : mid0.add(0, 0.9, 0) };
+					}
+					return new Vec3[] { mid.add(2.2, 1.6, 2.8), shotB };
+				};
+			}
+		});
+		int press = t + 250;
+		at(press + 62, () -> {
+			if (own && what.equals("space")) {
+				lockPitch = 62f;
+			}
+		});
+		at(press + 200, () -> lockPitch = 0f);
+		at(press - 4, () -> {
+			rate(mc, rate);
+			record(tag, 4000);
+		});
+		at(press, () -> server(mc, p -> {
+			ServerPlayer w = who.apply(p);
+			var o = com.projecthero.mod.ironman.suit.StarboundCall.option(w);
+			System.out.println("[HARNESS] card " + o);
+			if (own) {
+				com.projecthero.mod.ironman.suit.IronManSuitCall.openHList(w);
+			}
+		}));
+		at(press + 14, () -> {
+			if (own) {
+				var r = com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0);
+				mouse(mc, r.x() + 30, r.y() + 20);
+				System.out.println("[HARNESS] screen " + mc.screen);
+			}
+		});
+		at(press + 50, () -> {
+			if (own && mc.screen != null) {
+				var r = com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0);
+				System.out.println("[HARNESS] click " + mc.screen.mouseClicked(r.x() + 30, r.y() + 20, 0));
+			} else {
+				server(mc, p -> com.projecthero.mod.ironman.suit.IronManSuitCall.execute(who.apply(p), id, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_ABROAD));
+			}
+		});
+		int end = press + (portals ? 230 : 400);
+		boolean[] on = { false };
+		for (int i = press + 52; i < end; i++) {
+			int k = i - press - 50;
+			at(i, () -> server(mc, p -> {
+				ServerPlayer w = who.apply(p);
+				if (!own) {
+					w.doTick();
+					if (what.equals("space") || what.equals("deep")) { // (a simulated player has no client to hold it still)
+						w.setDeltaMovement(Vec3.ZERO);
+						Vec3 hold = Vec3.atBottomCenterOf(f[1]);
+						w.setPos(hold.x, hold.y, hold.z);
+					}
+				}
+				if (!on[0] && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(w, id)) {
+					on[0] = true;
+					System.out.println("[HARNESS] SUITED " + tag + " after " + k + " ticks, charge " + 100 * IronManEnergy.energy(w, id) / IronManEnergy.capacity(id));
+				}
+				if (k % 15 == 2 && !on[0]) {
+					StringBuilder sb = new StringBuilder("[HARNESS] at " + k + " said " + com.projecthero.mod.ironman.suit.StarboundCall.takeLastSaid(w));
+					for (var l : p.server.getAllLevels()) {
+						for (var e : l.getAllEntities()) {
+							if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+								Vec3 q = s.position().subtract(Vec3.atBottomCenterOf(l.dimension() == to ? f[1] : f[0]));
+								sb.append(String.format(java.util.Locale.ROOT, " %s phase %d %.1f %.1f %.1f ", l.dimension().location().getPath(), s.phase(), q.x, q.y, q.z)).append(s.tripForTests());
+							}
+						}
+					}
+					System.out.println(sb);
+				}
+			}));
+		}
+		if (go && !portals) {
+			at(press + 56, () -> follow = () -> {
+				var s = any(mc);
+				shotA = s != null ? s.getPosition(pt(mc)) : shotA;
+				return new Vec3[] { Vec3.atBottomCenterOf(f[0]).add(-2.6, 1.4, 3.0), shotA == null ? Vec3.atBottomCenterOf(f[0]).add(0, 2, 0) : shotA.add(0, 1, 0) };
+			});
+		}
+		at(end, () -> {
+			rec = null;
+			follow = null;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN + " on=" + on[0]);
+		});
+		return end + 4;
+	}
+
+	/** A flat floor with air over it. */
+	private static void room(ServerLevel l, BlockPos at, boolean nether) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-22, -2, -26), at.offset(22, 16, 14))) {
+			if (nether || q.getY() >= at.getY()) {
+				l.setBlock(q, (q.getY() < at.getY() ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16);
+			}
+		}
+	}
+
+	private static void gate(ServerLevel l, BlockPos at) {
+		for (int i = -1; i <= 2; i++) {
+			for (int k = -1; k <= 3; k++) {
+				boolean frame = i < 0 || i > 1 || k < 0 || k > 2;
+				l.setBlock(at.offset(i, k, 0), frame ? net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState() : net.minecraft.world.level.block.Blocks.NETHER_PORTAL.defaultBlockState(), 2 | 16);
+			}
+		}
+	}

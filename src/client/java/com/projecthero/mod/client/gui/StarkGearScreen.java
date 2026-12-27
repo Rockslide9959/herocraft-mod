@@ -213,11 +213,11 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 		iy += 12;
 		ItemStack focus = hoveredSlot != null && StarkGear.isGear(hoveredSlot.getItem()) ? hoveredSlot.getItem()
 				: minecraft != null && minecraft.player != null ? StarkGear.gear(minecraft.player) : ItemStack.EMPTY;
-		boolean repeaters = StarkGear.isGear(focus);
+		boolean house = focus.getItem() instanceof com.projecthero.mod.ironman.gear.HousePartyItem, repeaters = StarkGear.isGear(focus);
 		if (repeaters) {
 			iy = wrap(g, focus.getHoverName(), ix, iy, iw, bottom, IronManGui.CYAN) + 2;
 		}
-		for (String key : StarkGearLayout.infoKeys(repeaters)) {
+		for (String key : house ? StarkGearLayout.partyKeys() : StarkGearLayout.infoKeys(repeaters)) {
 			iy = wrap(g, Component.translatable(key), ix, iy, iw, bottom, IronManGui.TEXT_DIM);
 			if (iy < 0) {
 				break;

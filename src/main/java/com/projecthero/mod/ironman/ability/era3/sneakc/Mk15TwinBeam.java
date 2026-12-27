@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11 Mk XIV Legion Command, Sneak + C: <b>Twin Beam</b>. A hologram of the suit steps out beside the wearer and both fire at what the
  * wearer aims at for two seconds. The hologram is only light: it is drawn by the clients and can't be hit. The wearer's beam can lock in a
- * beam clash; the clock then waits. Between Commander's Blow (28) and House Party (30 to 75).
+ * beam clash; the clock then waits. Between Commander's Blow (28) and Focus Fire (30 to 75).
  */
 public final class Mk15TwinBeam {
 	public static final String SUIT = EraThree.LEGION, ID = "e3mk15_twin_beam";

@@ -1,0 +1,152 @@
+package com.projecthero.mod.ironman.suit;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
+import com.projecthero.mod.ironman.data.StarkSentryRegistry;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.suit.flight.SuitFlight;
+import com.projecthero.mod.network.IronManSuitListPayload;
+import com.projecthero.mod.network.SuitStatusPayload;
+
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+/** v0.18.11 (user: "live status in the menu"): what every Iron Man suit of a player's is doing, wherever it is. */
+public final class SuitStatus {
+	/** What a suit is doing. The menu's words are {@code screen.projecthero.suit_call.state.<name>}. Only ever add at the end. */
+	public enum State {
+		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING;
+
+		public static State of(int i) {
+			return i < 0 || i >= values().length ? BUSY : values()[i];
+		}
+	}
+
+	/** Last time the menu of each player was answered. */
+	private static final Map<UUID, Long> SENT = new HashMap<>();
+	private static final int EVERY = 8;
+
+	private SuitStatus() {
+	}
+
+	/** {@code ServerStateReset}. */
+	public static void clearSessionState() {
+		SENT.clear();
+	}
+
+	public static void send(ServerPlayer p, boolean now) {
+		long t = p.server.getTickCount();
+		Long last = SENT.get(p.getUUID());
+		if (!now && last != null && t - last >= 0 && t - last < EVERY || !ServerPlayNetworking.canSend(p, SuitStatusPayload.TYPE)) {
+			return;
+		}
+		SENT.put(p.getUUID(), t);
+		ServerPlayNetworking.send(p, new SuitStatusPayload(rows(p)));
+	}
+
+	/** One line per suit; of two of the same kind the one that is out, and then the nearer. */
+	public static List<SuitStatusPayload.Row> rows(ServerPlayer p) {
+		Map<String, Integer> source = new HashMap<>();
+		boolean worn = IronManArmor.wearingAnyIronMan(p);
+		if (worn) {
+			for (String id : EraThreeCall.swaps(p)) {
+				source.put(id, IronManSuitListPayload.SOURCE_SWAP);
+			}
+		} else {
+			for (IronManSuitListPayload.Option o : IronManSuitCall.hOptions(p)) {
+				source.putIfAbsent(o.suitId(), o.source());
+			}
+		}
+		Map<String, SuitStatusPayload.Row> out = new LinkedHashMap<>();
+		String on = IronManArmor.wornSuitId(p);
+		if (on != null && IronManSuits.byId(on) != null) {
+			out.put(on, new SuitStatusPayload.Row(on, State.WORN.ordinal(), -1, 0, -1, share(IronManEnergy.energy(p, on), IronManEnergy.capacity(on)),
+					share(IronManEnergy.integrity(p, on), IronManEnergy.maxIntegrity(on)), "", 0));
+		}
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
+			ServerLevel level = p.server.getLevel(e.dimension());
+			IronManSentryEntity s = level != null && level.getEntity(e.sentry()) instanceof IronManSentryEntity x && !x.isRemoved() ? x : null;
+			add(out, sentry(p, e, s, source.getOrDefault(e.suitId(), -1)));
+		}
+		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(p.server).racksOf(p.getUUID())) {
+			if (e.pieceMask() == 15) {
+				int charge = share(e.suitEnergy(), IronManEnergy.capacity(e.suitId())), whole = share(e.suitIntegrity(), IronManEnergy.maxIntegrity(e.suitId()));
+				add(out, new SuitStatusPayload.Row(e.suitId(), (charge < 100 ? State.CHARGING : State.RACKED).ordinal(), source.getOrDefault(e.suitId(), -1),
+						far(p, e.dimension(), e.blockPos()), -1, charge, whole, elsewhere(p, e.dimension()), 0));
+			}
+		}
+		return new ArrayList<>(out.values());
+	}
+
+	private static void add(Map<String, SuitStatusPayload.Row> out, SuitStatusPayload.Row r) {
+		SuitStatusPayload.Row had = out.get(r.suitId());
+		if (had == null || had.state() <= State.CHARGING.ordinal() && r.state() <= State.CHARGING.ordinal() && r.distance() >= 0
+				&& (had.distance() < 0 || r.distance() < had.distance())) {
+			out.put(r.suitId(), r);
+		}
+	}
+
+	private static SuitStatusPayload.Row sentry(ServerPlayer p, StarkSentryRegistry.Entry e, IronManSentryEntity s, int source) {
+		String where = elsewhere(p, e.dimension());
+		if (s == null) {
+			State st = EraThreeCall.onItsWay(p, e.sentry()) ? State.COMING : e.dock().isPresent() ? State.GOING_HOME : State.PARKED;
+			return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far(p, e.dimension(), e.pos()), -1, e.charge(), e.integrity(), where, 0);
+		}
+		State st = state(s);
+		int far = far(p, e.dimension(), s.blockPosition()), eta = -1;
+		if (far >= 0 && st == State.COMING) {
+			eta = eta(far) + 2; // (and closing)
+		} else if (st == State.GOING_HOME && s.homeDock() != null) {
+			eta = eta(Math.sqrt(s.homeDock().distSqr(s.blockPosition())));
+		} else if (st == State.GOING) {
+			eta = eta(s.duty().spot().distanceTo(s.position()));
+		}
+		return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far, eta, share(s.reactorCharge(), IronManEnergy.capacity(s.suitId())),
+				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, SuitHold.used(s.stack(1)));
+	}
+
+	/** The one place that says what a suit is up to. */
+	public static State state(IronManSentryEntity s) {
+		if (s.integrity() <= 0f || s.wrecked()) {
+			return State.BROKEN;
+		}
+		return switch (s.phase()) {
+			case IronManSentryEntity.PHASE_LEND -> State.LENT;
+			case IronManSentryEntity.PHASE_HOME, IronManSentryEntity.PHASE_SLIP -> State.GOING_HOME;
+			case IronManSentryEntity.PHASE_ARRIVE, IronManSentryEntity.PHASE_CROSS, IronManSentryEntity.PHASE_CATCH, IronManSentryEntity.PHASE_FLY_ON,
+					IronManSentryEntity.PHASE_RESCUE -> State.COMING;
+			case IronManSentryEntity.PHASE_IDLE -> s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PARTY ? State.PARTY
+					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.FETCH ? State.FETCHING : s.duty() != null && s.duty().under() ? State.GOING : s.fighting() ? State.FIGHTING : s.command() != null ? State.SQUAD
+					: s.mode() == IronManSentryEntity.FOLLOW ? State.FOLLOWING : s.mode() == IronManSentryEntity.DEFENSIVE ? State.DEFENDING : s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PATROL ? s.duty().waiting() ? State.WAITING : State.PATROLLING : s.duty() != null ? State.GUARDING : State.PARKED;
+			default -> State.BUSY;
+		};
+	}
+
+	private static int eta(double blocks) {
+		return (int) Math.ceil(blocks / (SuitFlight.CRUISE * 20));
+	}
+
+	private static int far(ServerPlayer p, ResourceKey<Level> dimension, BlockPos pos) {
+		return dimension == p.level().dimension() ? (int) Math.sqrt(pos.distSqr(p.blockPosition())) : -1;
+	}
+
+	private static String elsewhere(ServerPlayer p, ResourceKey<Level> dimension) {
+		return dimension == p.level().dimension() ? "" : dimension.location().toString();
+	}
+
+	public static int share(float now, float max) {
+		return Math.max(0, Math.min(100, Math.round(now * 100f / Math.max(1f, max))));
+	}
+}

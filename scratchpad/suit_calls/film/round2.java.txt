@@ -1,0 +1,548 @@
+
+	/** The camera beside whatever {@code who} gives, smoothly. */
+	private static void chase(Minecraft mc, java.util.function.Supplier<net.minecraft.world.entity.Entity> who, Vec3 off, double soft) {
+		Vec3[] last = { null, null };
+		follow = () -> {
+			var e = who.get();
+			if (e != null) {
+				Vec3 at = e.getPosition(pt(mc));
+				last[0] = last[0] == null ? at : last[0].lerp(at, soft);
+			}
+			if (last[0] == null) {
+				last[0] = b(0, 0, 0);
+			}
+			return new Vec3[] { last[0].add(off), last[0].add(0, 1.0, 0) };
+		};
+	}
+
+	private static com.projecthero.mod.ironman.entity.IronManSentryEntity suitOf(Minecraft mc, String id) {
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && id.equals(s.suitId())) {
+				return s;
+			}
+		}
+		return null;
+	}
+
+	private static void clear(ServerPlayer p) {
+		if (other != null) {
+			p.server.getPlayerList().remove(other);
+			other = null;
+		}
+		com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+		if (p.isDeadOrDying()) {
+			System.out.println("[HARNESS] DEAD, the rest is worth nothing");
+		}
+		p.setHealth(p.getMaxHealth());
+		for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+			if (!(e instanceof ServerPlayer)) {
+				e.discard();
+			}
+		}
+		TonyStark.unlockTech(p, 99);
+	}
+
+	/** swap:ground|air:side|own and rescue:side|own. */
+	private static int change(Minecraft mc, int t, String what, String v) {
+		boolean rescue = what.equals("rescue"), air = what.equals("air"), own = v.equals("own");
+		String in = "mark_vii", old = "mark_11", tag = "swap_" + what + "_" + v;
+		double up = air ? 14 : 0;
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			rate(mc, 20f);
+			suit = rescue ? old : in;
+			server(mc, p -> {
+				clear(p);
+				for (int i = -1; i < 2; i++) {
+					p.serverLevel().removeBlock(base.offset(i * 4, 0, 26), false);
+				}
+				rack(p, base.offset(4, 0, 12), null);
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> o.emergencyAt(0));
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 14, () -> server(mc, p -> {
+			var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+			s.finishEjectForTests();
+			Vec3 a = rescue ? b(6, 0, -16) : b(-9, 0, -18);
+			s.moveTo(a.x, a.y, a.z, 0f, 0f);
+			home(p);
+		}));
+		at(t + 20, () -> {
+			if (!rescue) {
+				suit = old;
+			}
+			server(mc, p -> {
+				if (!rescue) {
+					wear(p);
+				}
+				if (air) {
+					p.connection.teleport(base.getX() + 0.5, base.getY() + up, base.getZ() + 0.5, 180f, 0f);
+					com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+				}
+				if (rescue) {
+					FOES.clear();
+					for (int i = 0; i < 2; i++) {
+						Mob m = EntityType.VINDICATOR.create(p.serverLevel());
+						Vec3 a = b(i * 1.6 - 0.8, 0, -7);
+						m.moveTo(a.x, a.y, a.z, 0f, 0f);
+						m.finalizeSpawn(p.serverLevel(), p.serverLevel().getCurrentDifficultyAt(m.blockPosition()), net.minecraft.world.entity.MobSpawnType.EVENT, null);
+						m.setPersistenceRequired();
+						p.serverLevel().addFreshEntity(m);
+						FOES.add(m);
+					}
+				}
+			});
+			mc.options.hideGui = !own;
+			mc.options.setCameraType(own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+			if (!own) {
+				cam(b(4.6, up + 1.3, -2.6), b(-0.1, up + (air ? 0.1 : 1.05), -0.2));
+			}
+		});
+		int go = t + 50;
+		at(go - 6, () -> {
+			rate(mc, rate);
+			record(tag, 4000);
+		});
+		at(go, () -> server(mc, p -> {
+			if (rescue) {
+				p.setLastHurtByMob(FOES.get(0));
+				p.setHealth(5f);
+			} else {
+				System.out.println("[HARNESS] can come " + com.projecthero.mod.ironman.suit.EraThreeCall.swaps(p) + " flying " + com.projecthero.mod.ironman.IronManFlight.isFlying(p));
+				com.projecthero.mod.ironman.suit.EraThreeCall.swap(p, in);
+			}
+		}));
+		if (own && !rescue) {
+			at(go + 2, () -> lockYaw = 180f);
+		}
+		boolean[] on = { false };
+		String want = rescue ? old : in;
+		int end = go + 150;
+		for (int i = go + 1; i < end; i++) {
+			int k = i - go;
+			at(i, () -> server(mc, p -> {
+				if (!on[0] && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, want)) {
+					on[0] = true;
+					System.out.println("[HARNESS] CHANGED " + tag + " after " + k + " ticks, y " + (p.getY() - base.getY()) + " flying " + com.projecthero.mod.ironman.IronManFlight.isFlying(p) + " health " + p.getHealth());
+				}
+				if (on[0] && rescue && k > 100) {
+					FOES.forEach(f -> f.discard());
+				}
+				if (k % 10 == 0) {
+					StringBuilder sb = new StringBuilder("[HARNESS] " + tag + " " + k + String.format(java.util.Locale.ROOT, " me y %.2f hp %.1f", p.getY() - base.getY(), p.getHealth()));
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 q = s.position().subtract(b(0, 0, 0));
+							sb.append(String.format(java.util.Locale.ROOT, " | %s phase %d (%.1f %.1f %.1f) shield %d", s.suitId(), s.phase(), q.x, q.y, q.z, s.shieldedFor()));
+						}
+					}
+					System.out.println(sb);
+				}
+			}));
+		}
+		at(end, () -> {
+			rec = null;
+			server(mc, p -> {
+				FOES.forEach(f -> f.discard());
+				System.out.println("[HARNESS] rack " + (p.serverLevel().getBlockEntity(base.offset(4, 0, 12)) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be ? be.storedSuitId() + " full " + be.isFull() : "none"));
+			});
+			System.out.println("[HARNESS] take " + tag + " frames " + recN + " on=" + on[0]);
+		});
+		return end + 30;
+	}
+
+	/** errand:place|low|fav:side|own. */
+	private static int errand(Minecraft mc, int t, String what, String v) {
+		boolean own = v.equals("own"), place = what.equals("place"), fav = what.equals("fav");
+		String id = place ? "mark_11" : fav ? "mark_vii" : "mark_11", tag = "errand_" + what + "_" + v;
+		BlockPos pad = base.offset(4, 0, 26);
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			rate(mc, 20f);
+			suit = id;
+			server(mc, p -> {
+				clear(p);
+				for (int i = -1; i < 2; i++) {
+					p.serverLevel().removeBlock(base.offset(i * 4, 0, 26), false);
+				}
+				p.serverLevel().removeBlock(base.offset(4, 0, 12), false);
+				rack(p, pad, fav ? id : null);
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> com.projecthero.mod.ironman.data.SuitOrders.NONE);
+				home(p);
+				if (!fav) {
+					wear(p);
+				}
+			});
+		});
+		at(t + 14, () -> server(mc, p -> {
+			if (!fav) {
+				var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+				s.finishEjectForTests();
+				Vec3 a = b(-1.5, 0, -5);
+				s.moveTo(a.x, a.y, a.z, 0f, 0f);
+				p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+			} else {
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.FAVOURITE, id, 0, ""));
+			}
+			if (place) {
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 24.5, 180f, 0f);
+				com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.PLACE_SAVE, "", 0, "Front gate"));
+			}
+			home(p);
+		}));
+		int go = t + 50;
+		at(go - 10, () -> {
+			mc.options.hideGui = !own;
+			mc.options.setCameraType(own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+			if (own) {
+				lockYaw = fav ? 0f : 165f;
+			} else {
+				chase(mc, () -> suitOf(mc, id) == null ? mc.player : suitOf(mc, id), new Vec3(3.4, 1.6, 3.2), 0.35);
+			}
+		});
+		at(go - 6, () -> {
+			rate(mc, rate);
+			record(tag, 6000);
+		});
+		at(go, () -> server(mc, p -> {
+			if (place) {
+				com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.PLACE_GO, id, 0, "Front gate"));
+			} else if (fav) {
+				com.projecthero.mod.ironman.ability.IronManHKey.press(p, false);
+				com.projecthero.mod.ironman.ability.IronManHKey.release(p, false);
+			} else {
+				com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.GO_HOME_LOW, id, 1, ""));
+				for (var e : p.serverLevel().getAllEntities()) {
+					if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+						s.setEnergy(IronManEnergy.capacity(id) * 0.12f);
+					}
+				}
+			}
+			System.out.println("[HARNESS] said " + com.projecthero.mod.ironman.suit.SuitErrands.takeLastSaid(p));
+		}));
+		int end = go + (place ? 260 : fav ? 150 : 420);
+		if (place) {
+			at(go + 130, () -> server(mc, p -> {
+				for (int i = 0; i < 2; i++) {
+					Mob m = EntityType.HUSK.create(p.serverLevel());
+					Vec3 a = b(i * 4 - 2, 0, -35);
+					m.moveTo(a.x, a.y, a.z, 0f, 0f);
+					m.setPersistenceRequired();
+					p.serverLevel().addFreshEntity(m);
+				}
+			}));
+		}
+		int[] racked = { 0 };
+		for (int i = go + 1; i < end; i++) {
+			int k = i - go;
+			at(i, () -> server(mc, p -> {
+				if (what.equals("low") && p.serverLevel().getBlockEntity(pad) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be && be.isFull() && ++racked[0] == 30) {
+					be.pieces().forEach(s -> IronManEnergy.stampStack(s, IronManEnergy.capacity(id) * 0.95f, IronManEnergy.maxIntegrity(id)));
+				}
+				if (k % 20 == 0) {
+					StringBuilder sb = new StringBuilder("[HARNESS] " + tag + " " + k);
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 q = s.position().subtract(b(0, 0, 0));
+							sb.append(String.format(java.util.Locale.ROOT, " | %s phase %d %s (%.1f %.1f %.1f) %.0f%%", s.suitId(), s.phase(), com.projecthero.mod.ironman.suit.SuitStatus.state(s), q.x, q.y, q.z, 100 * s.reactorCharge() / IronManEnergy.capacity(id)));
+						}
+					}
+					System.out.println(sb);
+				}
+			}));
+		}
+		at(end, () -> {
+			rec = null;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN);
+		});
+		return end + 10;
+	}
+
+	/** menu:<gui scale>: suits in every state, one suit's orders open. */
+	private static int menu(Minecraft mc, int t, String scale) {
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			rate(mc, 20f);
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.guiScale().set(Integer.parseInt(scale));
+			mc.resizeDisplay();
+			server(mc, p -> {
+				clear(p);
+				home(p);
+				rack(p, base.offset(-4, 0, 26), "mark_12");
+				rack(p, base.offset(4, 0, 26), "mark_2");
+			});
+		});
+		String[] ids = { "mark_vii", "mark_9", "mark_11" };
+		for (int i = 0; i < 3; i++) {
+			int n = i;
+			at(t + 10 + i * 6, () -> {
+				suit = ids[n];
+				server(mc, p -> {
+					wear(p);
+					var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+					s.finishEjectForTests();
+					Vec3 a = b(n * 3 - 3, 0, -7);
+					s.moveTo(a.x, a.y, a.z, 0f, 0f);
+					s.setEnergy(IronManEnergy.capacity(ids[n]) * (0.3f + 0.3f * n));
+					s.setMode(n == 1 ? com.projecthero.mod.ironman.entity.IronManSentryEntity.FOLLOW : com.projecthero.mod.ironman.entity.IronManSentryEntity.REGULAR);
+					home(p);
+				});
+			});
+		}
+		at(t + 30, () -> server(mc, p -> {
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE));
+			for (String id : ids) {
+				order(p, com.projecthero.mod.network.SuitOrderPayload.WANT, id, "");
+			}
+			order(p, com.projecthero.mod.network.SuitOrderPayload.PLACE_SAVE, "", "Stark Tower roof");
+			order(p, com.projecthero.mod.network.SuitOrderPayload.PLACE_SAVE, "", "Village");
+			for (double[] q : new double[][] { { -5, -8 }, { 5, -8 }, { 5, -18 } }) {
+				p.moveTo(base.getX() + q[0] + 0.5, base.getY(), base.getZ() + q[1] + 0.5);
+				order(p, com.projecthero.mod.network.SuitOrderPayload.ROUTE_ADD, "", "Castle wall");
+			}
+			p.getInventory().clearContent();
+			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.HOUSE_PARTY_PROTOCOL));
+			home(p);
+		}));
+		at(t + 40, () -> server(mc, p -> com.projecthero.mod.ironman.suit.IronManSuitCall.openHList(p)));
+		at(t + 60, () -> shot(mc, "menu_" + scale + "_list"));
+		at(t + 62, () -> {
+			var c = com.projecthero.mod.ironman.ui.IronManSuitCompare.chooser(com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0));
+			System.out.println("[HARNESS] gui " + mc.getWindow().getGuiScaledWidth() + "x" + mc.getWindow().getGuiScaledHeight() + " screen " + mc.screen);
+			if (mc.screen != null) {
+				mouse(mc, c.x() + 5, c.y() + 5);
+				System.out.println("[HARNESS] orders " + mc.screen.mouseClicked(c.x() + 5, c.y() + 5, 0));
+			}
+		});
+		at(t + 74, () -> shot(mc, "menu_" + scale + "_orders"));
+		at(t + 75, () -> {
+			if (mc.screen instanceof com.projecthero.mod.client.gui.IronManSuitCallScreen s) {
+				try {
+					Class<?> tabs = null;
+					for (Class<?> c : s.getClass().getDeclaredClasses()) {
+						tabs = c.getSimpleName().equals("Tab") ? c : tabs;
+					}
+					var show = s.getClass().getDeclaredMethod("show", tabs);
+					show.setAccessible(true);
+					show.invoke(s, tabs.getEnumConstants()[1]);
+				} catch (ReflectiveOperationException e) {
+					System.out.println("[HARNESS] error: " + e);
+				}
+			}
+		});
+		at(t + 82, () -> shot(mc, "menu_" + scale + "_jobs"));
+		at(t + 84, () -> mc.setScreen(null));
+		at(t + 86, () -> server(mc, p -> {
+			suit = "mark_14";
+			wear(p);
+			com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""));
+		}));
+		at(t + 104, () -> shot(mc, "menu_" + scale + "_worn"));
+		at(t + 105, () -> {
+			mc.setScreen(null);
+			server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.openMenu(p));
+		});
+		at(t + 118, () -> shot(mc, "menu_" + scale + "_gear"));
+		at(t + 120, () -> {
+			mc.player.closeContainer();
+			mc.options.guiScale().set(0);
+			mc.resizeDisplay();
+		});
+		return t + 126;
+	}
+
+	/** Shows which catch this is ("fall0" .. "fall2"). */
+	private static void forceCatch(ServerPlayer p, String scene) {
+		for (var e : p.serverLevel().getAllEntities()) {
+			if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.catchTicks() > 0
+					&& s.stepKind() == com.projecthero.mod.ironman.entity.IronManSentryEntity.STEP_DIVE && s.catchMove() != scene.charAt(4) - '0') {
+				s.catchMoveForTests(scene.charAt(4) - '0');
+			}
+		}
+	}
+
+	private static void order(ServerPlayer p, int action, String id, String text) {
+		com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(action, id, 0, text));
+		System.out.println("[HARNESS] order " + action + " said " + com.projecthero.mod.ironman.suit.SuitErrands.takeLastSaid(p));
+	}
+
+	private static void foe(ServerPlayer p, EntityType<? extends Mob> type, double x, double z, float hp) {
+		Mob m = type.create(p.serverLevel());
+		Vec3 a = b(x, 0, z);
+		m.moveTo(a.x, a.y, a.z, 0f, 0f);
+		m.setPersistenceRequired();
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(hp);
+		m.setHealth(hp);
+		p.serverLevel().addFreshEntity(m);
+		FOES.add(m);
+	}
+
+	/** jobs:patrol|fetch|party|slam:side|own. */
+	private static int jobs(Minecraft mc, int t, String what, String v) {
+		boolean own = v.equals("own"), party = what.equals("party"), fetch = what.equals("fetch"), patrol = what.equals("patrol");
+		String id = fetch ? "mark_6" : patrol ? "mark_9" : "mark_11", tag = "jobs_" + what + "_" + v;
+		BlockPos pad = base.offset(6, 0, -18);
+		String[] all = { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_11", "mark_12", "mark_14", "mark_15", "mark_2", "mark_6" };
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			rate(mc, 20f);
+			suit = id;
+			FOES.clear();
+			server(mc, p -> {
+				clear(p);
+				p.setHealth(p.getMaxHealth());
+				for (BlockPos q : BlockPos.betweenClosed(base.offset(-24, 0, -45), base.offset(24, 0, 30))) {
+					if (!p.serverLevel().getBlockState(q).isAir()) {
+						p.serverLevel().setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> com.projecthero.mod.ironman.data.SuitOrders.NONE);
+				home(p);
+				if (fetch) {
+					rack(p, pad, id);
+					p.serverLevel().setBlockAndUpdate(pad.west(), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+					if (p.serverLevel().getBlockEntity(pad.west()) instanceof net.minecraft.world.Container c) {
+						c.setItem(0, new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 16));
+						c.setItem(1, new ItemStack(net.minecraft.world.item.Items.ARROW, 64));
+					}
+				} else if (party) {
+					for (int i = 0; i < all.length; i++) {
+						rack(p, base.offset(-18 + i * 4, 0, -34), all[i]);
+					}
+				} else {
+					wear(p);
+				}
+			});
+		});
+		at(t + 14, () -> server(mc, p -> {
+			if (!fetch && !party) {
+				var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+				s.finishEjectForTests();
+				Vec3 a = patrol ? b(-5, 0, -8) : b(-6, 0, 30);
+				s.moveTo(a.x, a.y, a.z, 0f, 0f);
+			}
+			for (EquipmentSlot s : SLOTS) {
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
+			p.getInventory().clearContent();
+			if (patrol) {
+				for (double[] q : new double[][] { { -5, -8 }, { 5, -8 }, { 5, -18 }, { -5, -18 } }) {
+					p.moveTo(base.getX() + q[0] + 0.5, base.getY(), base.getZ() + q[1] + 0.5);
+					order(p, com.projecthero.mod.network.SuitOrderPayload.ROUTE_ADD, "", "Yard");
+				}
+			} else if (fetch) {
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE));
+				order(p, com.projecthero.mod.network.SuitOrderPayload.WANT, id, "");
+				p.getInventory().clearContent();
+			} else if (party) {
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.HOUSE_PARTY_PROTOCOL));
+			} else {
+				p.moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 5.5);
+				order(p, com.projecthero.mod.network.SuitOrderPayload.PLACE_SAVE, "", "Yard");
+			}
+			home(p);
+			if (party || !fetch && !patrol) {
+				for (int i = 0; i < (party ? 8 : 5); i++) {
+					double a = i * Math.PI * 2 / (party ? 8 : 5);
+					foe(p, party ? EntityType.PIGLIN_BRUTE : EntityType.HUSK, Math.cos(a) * (party ? 9 : 2), Math.sin(a) * (party ? 9 : 2) - (party ? 4 : 7), party ? 120 : 30);
+				}
+				if (party) {
+					FOES.forEach(f -> ((net.minecraft.world.entity.monster.piglin.AbstractPiglin) f).setImmuneToZombification(true));
+				}
+			}
+			p.setInvulnerable(!fetch && !patrol);
+		}));
+		int go = t + 60;
+		at(go - 10, () -> {
+			mc.options.hideGui = !own;
+			mc.options.setCameraType(own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+			if (!own) {
+				if (party) {
+					cam(b(11, 6, 9), b(0, 1.0, -5));
+				} else if (fetch) {
+					chase(mc, () -> suitOf(mc, id) == null ? null : suitOf(mc, id), new Vec3(-3.6, 1.8, 3.6), 0.3);
+				} else if (patrol) {
+					chase(mc, () -> suitOf(mc, id), new Vec3(4.0, 2.2, 4.4), 0.2);
+				} else {
+					cam(b(5.5, 2.2, -2.5), b(0, 1.0, -6));
+				}
+			}
+		});
+		at(go - 6, () -> {
+			rate(mc, rate);
+			record(tag, 6000);
+		});
+		at(go, () -> server(mc, p -> {
+			if (patrol) {
+				order(p, com.projecthero.mod.network.SuitOrderPayload.ROUTE_GO, id, "Yard");
+			} else if (fetch) {
+				order(p, com.projecthero.mod.network.SuitOrderPayload.FETCH, id, "");
+			} else if (party) {
+				order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "");
+			} else {
+				order(p, com.projecthero.mod.network.SuitOrderPayload.PLACE_GO, id, "Yard");
+			}
+		}));
+		if (patrol) {
+			at(go + 170, () -> server(mc, p -> {
+				foe(p, EntityType.HUSK, 8, -19, 40);
+				foe(p, EntityType.HUSK, 3, -22, 40);
+			}));
+		}
+		int end = go + (party ? 420 : patrol ? 420 : fetch ? 260 : 110);
+		if (party) {
+			at(go + 330, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.setGear(p, ItemStack.EMPTY)));
+		}
+		for (int i = go - 5; i < end; i++) {
+			int k = i - go;
+			at(i, () -> server(mc, p -> {
+				if (k % 20 == 0) {
+					StringBuilder sb = new StringBuilder("[HARNESS] " + tag + " " + k + String.format(java.util.Locale.ROOT, " ms/tick %.2f foes %d", p.server.getAverageTickTimeNanos() / 1e6, FOES.stream().filter(f -> f.isAlive()).count()));
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 q = s.position().subtract(b(0, 0, 0));
+							sb.append(String.format(java.util.Locale.ROOT, " | %s %s (%.1f %.1f %.1f)", s.suitId(), com.projecthero.mod.ironman.suit.SuitStatus.state(s), q.x, q.y, q.z));
+						}
+					}
+					System.out.println(sb);
+				}
+			}));
+		}
+		at(end, () -> {
+			rec = null;
+			server(mc, p -> {
+				p.setInvulnerable(false);
+				FOES.forEach(f -> f.discard());
+				System.out.println("[HARNESS] end " + tag + " apples " + p.getInventory().countItem(net.minecraft.world.item.Items.GOLDEN_APPLE));
+			});
+			System.out.println("[HARNESS] take " + tag + " frames " + recN);
+		});
+		return end + 10;
+	}

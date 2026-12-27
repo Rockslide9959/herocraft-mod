@@ -163,7 +163,7 @@ public final class EraThreeLegion {
 	/** Could this suit take orders right now? */
 	public static boolean joins(IronManSentryEntity s) {
 		return JOINS.contains(s.suitId()) && s.powered() && !s.asleep() && !s.crated() && !s.wrecked() && !s.isOpen() && !s.busy()
-				&& s.phase() == IronManSentryEntity.PHASE_IDLE;
+				&& s.phase() == IronManSentryEntity.PHASE_IDLE && (s.duty() == null || !s.duty().under());
 	}
 
 	/** The suits already under {@code by}. */
@@ -248,7 +248,7 @@ public final class EraThreeLegion {
 		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 24, 0.3, 0.4, 0.3, 0.5);
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_HARPOON, 10);
 		EraOneMk34Access.sound(p, IronManSounds.PUNCH, 1.2f, 0.7f);
-		if (t.isAlive()) {
+		if (t.isAlive() && !spared(p, t)) {
 			int n = attack(p, p.getUUID(), p.position(), t, true);
 			if (n > 0) {
 				EraThreeMarks.show(p, List.of(t), 60, false);
@@ -413,20 +413,54 @@ public final class EraThreeLegion {
 		return true;
 	}
 
+	/** What a tap of C looking up does now, for the tap and for the HUD alike. {@code n}: to how many suits. */
+	private record Next(LegionCalls.Up up, int n) {
+	}
+
+	/** v0.18.11 (user: "Yes, C looking up"): fewer than three and more to be had = call them in; else gather; all gathered = dismissed. */
+	private static Next next(ServerPlayer p, List<IronManSentryEntity> squad) {
+		int waiting = LegionCalls.waiting(p), have = squad.size() + waiting;
+		int more = have >= SQUAD ? 0 : Math.min(SQUAD - have, LegionCalls.ready(p).size());
+		if (more > 0) {
+			return new Next(LegionCalls.Up.CALL, more);
+		}
+		if (have == 0) {
+			return new Next(LegionCalls.Up.NONE, 0);
+		}
+		boolean together = squad.stream().allMatch(s -> s.command() != null && s.command().by().equals(p.getUUID()) && s.command().kind() == Kind.REGROUP);
+		return new Next(together ? LegionCalls.Up.DISMISS : LegionCalls.Up.REGROUP, have);
+	}
+
+	/** Villagers, traders, village golems and anybody's pets: the squad is never sent at them, unless they are after its owner. */
+	private static boolean spared(ServerPlayer p, LivingEntity e) {
+		return (e instanceof net.minecraft.world.entity.npc.AbstractVillager || e instanceof net.minecraft.world.entity.animal.IronGolem || HeroTargets.ownerOf(e) != null)
+				&& !HeroTargets.isHostile(p, e);
+	}
+
+	/** Who the squad is sent at: what you aim at; with somebody it spares in the way, the enemy nearest your aim instead. */
+	private static LivingEntity orderTarget(ServerPlayer p) {
+		LivingEntity t = EraOneMk34Access.target(p, ORDER_RANGE);
+		if (t == null || HeroTargets.canHarm(p, t) && !spared(p, t)) {
+			return t;
+		}
+		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+		return EraOneMk34Access.cone(p, eye, look, ORDER_RANGE, 12).stream().filter(e -> HeroTargets.isHostile(p, e) && p.hasLineOfSight(e))
+				.max(java.util.Comparator.comparingDouble(e -> EraOneMk34Access.centre(e).subtract(eye).normalize().dot(look))).orElse(null);
+	}
+
 	private static boolean order(ServerPlayer p) {
 		List<IronManSentryEntity> squad = squad(p, p.getUUID(), p.position());
-		LivingEntity t = EraOneMk34Access.target(p, ORDER_RANGE);
-		if (t != null && HeroTargets.canHarm(p, t)) {
+		LivingEntity t = orderTarget(p);
+		if (t != null) {
 			UUID id = t.getUUID();
 			if (!send(p, squad, i -> new Command(Kind.ATTACK, p.getUUID(), id, null, i, 0L, null), "attack", t.getDisplayName())) {
 				return false;
 			}
 			EraThreeMarks.show(p, List.of(t), 80, false);
 		} else if (p.getXRot() <= ORDER_UP_PITCH) {
-			boolean together = (!squad.isEmpty() || LegionCalls.waiting(p) > 0)
-					&& squad.stream().allMatch(s -> s.command() != null && s.command().by().equals(p.getUUID()) && s.command().kind() == Kind.REGROUP);
-			if (together) {
-				int n = squad.size() + LegionCalls.waiting(p);
+			Next next = next(p, squad);
+			if (next.up() == LegionCalls.Up.DISMISS) {
+				int n = next.n();
 				LegionCalls.retask(p, null);
 				for (IronManSentryEntity s : squad) {
 					s.setCommand(null);
@@ -473,7 +507,7 @@ public final class EraThreeLegion {
 		if (!EraThreeCommon.wearing(p, SUIT) || !leading(p)) {
 			LegionCalls.forget(p.getUUID());
 			if (p.tickCount % 10 == 0) {
-				LegionCalls.roster(p, List.of());
+				LegionCalls.roster(p, List.of(), LegionCalls.Up.NONE, 0);
 			}
 			if (!EraThreeCommon.wearing(p, SUIT)) {
 				return;
@@ -484,7 +518,8 @@ public final class EraThreeLegion {
 			return;
 		}
 		List<IronManSentryEntity> led = commanded(p, p.getUUID());
-		LegionCalls.roster(p, led);
+		Next next = next(p, squad(p, p.getUUID(), p.position()));
+		LegionCalls.roster(p, led, next.up(), next.n());
 		int n = led.size();
 		EraThreeCommon.flag(p, SUIT, 6, n > 0 ? (long) n : null);
 		if (n > 0 && p.tickCount % 20 == 0) {
@@ -493,6 +528,10 @@ public final class EraThreeLegion {
 				say(p, ChatFormatting.RED, "link_lost");
 			}
 		}
+	}
+
+	public static int waitingForTests(ServerPlayer p) {
+		return LegionCalls.waiting(p);
 	}
 
 	/** Gametests: mock players are not on the server's list. */

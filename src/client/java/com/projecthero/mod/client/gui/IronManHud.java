@@ -69,7 +69,7 @@ public final class IronManHud {
 	private static final int MK9_PINK = 0xFFFF6A80;
 
 	/** v0.18.11: what the suit's own HUD takes along the top edge: the block on the left, the heading strip / boss bars in the middle. */
-	record TopEdge(int blockRight, int blockBottom, int stripBottom) {
+	public record TopEdge(int blockRight, int blockBottom, int stripBottom) {
 	}
 
 	private static TopEdge edge, edgeNow;
@@ -82,7 +82,7 @@ public final class IronManHud {
 	}
 
 	/** The top edge as it was drawn last, or null with no suit HUD on the screen. */
-	static TopEdge topEdge() {
+	public static TopEdge topEdge() {
 		return edge;
 	}
 
@@ -410,6 +410,15 @@ public final class IronManHud {
 		if (reactor) {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
 					.getString(), dim));
+		}
+		// v0.18.11 (user): what C does while looking up, lit when it would do it now
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeLegion.SUIT.equals(suitId)) {
+			var squad = player.getAttached(ModAttachments.LEGION_ROSTER);
+			if (squad != null && squad.up() > 0) {
+				boolean up = player.getXRot() <= com.projecthero.mod.ironman.ability.era1.EraThreeLegion.ORDER_UP_PITCH;
+				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.e3mk15.up." + squad.up(),
+						keyLabel(5), squad.count()).getString(), up ? IronManGui.CYAN : dim));
+			}
 		}
 		// v0.17.7 (user, with a screenshot of "abs 15%": "remove that for all armour huds"): no absorb share on any suit's HUD
 		if (reactor && !brownout && !low) {
