@@ -11,6 +11,7 @@ import com.projecthero.mod.client.fpbody.FirstPersonBody;
 import com.projecthero.mod.client.ironman.IronManBattleDamage;
 import com.projecthero.mod.client.ironman.IronManSkinSuits;
 import com.projecthero.mod.ironman.SuitCloak;
+import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.nano.NanoClip;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -23,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -30,15 +32,20 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
+
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.renderer.GeoArmorRenderer;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -76,6 +83,7 @@ public final class NanoView {
 			NanoRig.load();
 			NanoSkin.load();
 			NanoPainter.load();
+			NanoBody.load();
 			NanoSounds.load();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(NanoView::tick);
@@ -316,6 +324,65 @@ public final class NanoView {
 				pixels(id);
 				return;
 			}
+		}
+		if (warmed < 4) {
+			warm(p, warmed++);
+		}
+	}
+
+	/** How many of the worn suit's four pieces have been drawn for nobody. */
+	private static int warmed;
+
+	/** Draws a piece of the worn suit into nothing, before any clip: its model is loaded then, and not in the moment it takes over from the nanotech. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void warm(AbstractClientPlayer p, int i) {
+		try {
+			ArmorItem.Type type = ArmorItem.Type.values()[i];
+			ItemStack stack = new ItemStack(IronManItems.armor("mark_12", type));
+			HumanoidModel<AbstractClientPlayer> body = new HumanoidModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_INNER_ARMOR));
+			if (GeoRenderProvider.of(stack).getGeoArmorRenderer(p, stack, type.getSlot(), body) instanceof GeoArmorRenderer<?> suit) {
+				MultiBufferSource nowhere = kind -> new Nothing();
+				suit.prepForRender(p, stack, type.getSlot(), body, nowhere, 0f, 0f, 0f, 0f, 0f);
+				body.copyPropertiesTo((HumanoidModel) suit);
+				suit.renderToBuffer(new PoseStack(), nowhere.getBuffer(RenderType.armorCutoutNoCull(SUIT)), 0xF000F0, OverlayTexture.NO_OVERLAY, -1);
+			}
+			Minecraft.getInstance().getTextureManager().getTexture(HALO);
+			Minecraft.getInstance().getTextureManager().getTexture(SOFT);
+		} catch (RuntimeException e) { // then it loads when it is first worn, as ever
+			ProjectHeroMod.LOGGER.debug("The Mk XII could not be drawn ahead", e);
+		}
+	}
+
+	/** Takes everything and draws nothing. */
+	private static final class Nothing implements VertexConsumer {
+		@Override
+		public VertexConsumer addVertex(float x, float y, float z) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setColor(int r, int g, int b, int a) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv(float u, float v) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv1(int u, int v) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv2(int u, int v) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setNormal(float x, float y, float z) {
+			return this;
 		}
 	}
 

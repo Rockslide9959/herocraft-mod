@@ -102,26 +102,37 @@ final class NanoBody {
 			s.busy = true;
 			s.finished = false;
 			s.eye.copy(eye);
-			NanoMesh to = s.next;
-			double at = Math.min(step / rate, end);
-			worker().execute(() -> {
-				try {
-					NanoPainter p = PAINTER;
-					p.suit = suit;
-					p.glow = glow;
-					p.skin = own;
-					p.shown = shown;
-					p.begin(to, s.eye, slim, at, down, far, lens);
-					p.draw();
-					p.unit(0, false);
-				} catch (Throwable e) { // out of memory, or a bug: the suit still goes on, without the show
-					failed = true;
-					tell(e);
-				}
-				s.finished = true;
-			});
+			worker().execute(new Job(this, s, s.next, Math.min(step / rate, end), down, slim, far, lens, suit, glow, own, shown));
 		}
 		return s.has ? s.shown : take(other) ? other.shown : null;
+	}
+
+	/** One moment to work out. (A class with a name, not a lambda: it is loaded when the game starts, not in the first frame of a clip.) */
+	private record Job(NanoBody of, Slot s, NanoMesh to, double at, boolean down, boolean slim, boolean far, boolean lens, int[] suit, int[] glow, int @Nullable [] own, boolean[] shown)
+			implements Runnable {
+		@Override
+		public void run() {
+			try {
+				NanoPainter p = PAINTER;
+				p.suit = suit;
+				p.glow = glow;
+				p.skin = own;
+				p.shown = shown;
+				p.begin(to, s.eye, slim, at, down, far, lens);
+				p.draw();
+				p.unit(0, false);
+			} catch (Throwable e) { // out of memory, or a bug: the suit still goes on, without the show
+				of.failed = true;
+				tell(e);
+			}
+			s.finished = true;
+		}
+	}
+
+	/** Off the render thread when the game starts. */
+	static void load() {
+		new Job(new NanoBody(-1), new Slot(), new NanoMesh(), 0, false, false, false, false, new int[0], new int[0], null, new boolean[6]);
+		worker();
 	}
 
 	private static synchronized void tell(Throwable e) {
@@ -131,7 +142,7 @@ final class NanoBody {
 		}
 	}
 
-	private static ThreadPoolExecutor worker() {
+	private static synchronized ThreadPoolExecutor worker() {
 		if (worker == null) {
 			worker = new ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
 				Thread t = new Thread(r, "Project Hero nanotech");

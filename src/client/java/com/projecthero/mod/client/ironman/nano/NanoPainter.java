@@ -61,8 +61,22 @@ final class NanoPainter {
 		}
 	}
 
-	/** Works the tables out (off the render thread when the game starts). */
+	/** Paints a few moments for nobody (off the render thread when the game starts): the first real one then finds everything loaded. */
 	static void load() {
+		NanoPainter p = new NanoPainter();
+		p.suit = p.glow = new int[64 * 64];
+		NanoEye eye = new NanoEye();
+		eye.world = true;
+		eye.size = 1f;
+		for (int i = 0; i < 6; i++) {
+			eye.at[i].set(0f, 0f, -3f);
+		}
+		NanoMesh to = new NanoMesh();
+		for (int i = 1; i < 16; i++) {
+			p.begin(to, eye, false, i * .25, i % 2 == 0, false, false);
+			p.draw();
+			p.unit(0, false);
+		}
 	}
 
 	void begin(NanoMesh mesh, NanoEye from, boolean slimArms, double time, boolean goingDown, boolean distant, boolean inside) {
