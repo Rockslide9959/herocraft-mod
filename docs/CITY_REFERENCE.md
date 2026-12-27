@@ -728,6 +728,21 @@ Textures, models, loot and recipes come from `scratchpad/v01811/bigcity/job_asse
 - Ops: `/projecthero city base list | create [kind] | reveal | beat | close`.
 - Tests: `LairGameTests` (every hall can be walked, a base leaves nothing behind, the bosses use the threat table, clues). In the running game: `scratchpad/v01811/bigcity/LairHarness.java.txt`.
 
+### Supervillain attacks (City v2 part 7, `city/attack`)
+
+- **`CityAttacks`** (SavedData per level, `projecthero_city_attacks`): when the next one comes, per City (or bell of an old one). First after 3 to 5 days, then every 7 to 10. The clock only runs while somebody is in the City. Off with `trigger.cityAttacks`, on Peaceful, and with the game rule `projectheroCrimes`.
+- Order: warning (`warningTicks`, 5 minutes: banner, chat, Crime Board), waiting for somebody to come near (`waitTicks`, then they come to the player), `CityAttack`.
+- **`CityAttack`** (event `city_attack`): ARRIVAL, PLAN, SHOWDOWN, then BEATEN or LEAVING. The plan is up to three `AttackGoal`s out of BANK, HOSTAGES, BOMBS, RAMPAGE, by the villain's taste and what there is near by.
+- **`VillainKind`**: Crypt Lord, Overload, Cinder Queen, Landslide; each with an army. **`CityVillain`**: one entity type, shared `BossThreat`, moves 1 to 3 each, SMASH on a building, LEAP (Landslide). They can't fall below `planFloor` until the plan is over. Damage they take grows with `weakness()`, the steps that were stopped.
+- Blocks break only through `CityBlast` (the City's own, never a player's), at most `mostBlocks` in one attack. The builders do the rest.
+- **People**: `Citizens.shelter / calm / celebrate` are drills that replace a citizen's day. Shelters are `CityPlaces.Outing.SHELTER` (metro stations), else home. More than about nine in one place go "further down the platform": they are taken out of the world and come up again there afterwards, a few at a time. In an old City the villagers get the raid's hiding.
+- Hostages are real citizens (`Citizens.snatch`). Taken away: into a cell of a hidden base, or missing for some days.
+- While one runs or is announced, no street crime starts by itself in that City. After a lost one `shaken` halves the wait between crimes for `shakenDays`.
+- Saved while running: an attack doesn't go on after a restart. It is called off without a loser and a new one comes later; whoever carries the tag `projecthero_city_attack` without belonging to anybody is removed on load.
+- Ops: `/projecthero city attack ...` (start a villain, warn, stop, status).
+- Client: `CityAlertHud` (banner), `CrimeBoardScreen` (first card), sound `city.siren` (made with ffmpeg, no recording).
+- Tests: `CityAttackGameTests`. In the running game: `scratchpad/v01811/bigcity/AttackHarness.java.txt` (`attack:<villain>:test|film|lose`, `attackwarn`, `attackbase`).
+
 ### Drawings and other places (v0.18.11)
 
 - `Drawings`: a chunk of a big City is drawn on its own low-priority thread as soon as it loads, and kept in a small form

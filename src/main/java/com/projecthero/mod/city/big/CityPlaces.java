@@ -42,7 +42,9 @@ public final class CityPlaces {
 	public enum Outing {
 		LUNCH, SHOP, PARK, SCHOOL, STATION,
 		/** Up and down the avenues in the middle of the City. Its spots belong to no building: {@code lot} is a stretch of pavement, -2 and below. */
-		AVENUE
+		AVENUE,
+		/** Down in the metro, when the sirens go (part 7). */
+		SHELTER
 	}
 
 	public final StreetNet net;
@@ -280,6 +282,10 @@ public final class CityPlaces {
 			case "school" -> {
 				o = Outing.SCHOOL;
 				most = 16;
+			}
+			case "metro_station" -> {
+				o = Outing.SHELTER;
+				most = 14;
 			}
 			case "old/train_station" -> {
 				o = Outing.STATION;

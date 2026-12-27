@@ -63,6 +63,8 @@ public class SyndicateModel extends PlayerModel<SyndicateCriminal> {
 			}
 		} else if (e instanceof com.projecthero.mod.city.lair.LairBoss) {
 			lairBoss(action, age, hx, hy);
+		} else if (e instanceof com.projecthero.mod.city.attack.CityVillain v) {
+			villain(v, action, age, hx, hy);
 		} else if (e instanceof KingpinEntity) {
 			switch (action) {
 				case KingpinEntity.ACTION_RUSH_WINDUP -> {
@@ -111,6 +113,71 @@ public class SyndicateModel extends PlayerModel<SyndicateCriminal> {
 		rightPants.copyFrom(rightLeg);
 		jacket.copyFrom(body);
 		hat.copyFrom(head);
+	}
+
+	/** v0.18.11: the supervillains who attack Cities. Up in the air the legs hang and the arms are a little out. */
+	private void villain(com.projecthero.mod.city.attack.CityVillain v, byte action, float age, float hx, float hy) {
+		boolean up = v.aloft();
+		if (up) {
+			float bob = Mth.sin(age * 0.09f);
+			rightLeg.xRot = 0.32f + bob * 0.06f;
+			leftLeg.xRot = 0.1f - bob * 0.06f;
+			rightLeg.zRot = 0.04f;
+			leftLeg.zRot = -0.04f;
+			rightArm.xRot = 0.18f + bob * 0.05f;
+			leftArm.xRot = 0.18f - bob * 0.05f;
+			rightArm.zRot = 0.5f + bob * 0.06f;
+			leftArm.zRot = -0.5f - bob * 0.06f;
+		}
+		switch (action) {
+			case com.projecthero.mod.city.attack.CityVillain.ACTION_CHARGE -> {
+				float s = Mth.sin(age * 0.8f) * 0.06f;
+				rightArm.xRot = -2.85f + s;
+				leftArm.xRot = -2.85f - s;
+				rightArm.yRot = 0;
+				leftArm.yRot = 0;
+				rightArm.zRot = 0.3f;
+				leftArm.zRot = -0.3f;
+			}
+			case com.projecthero.mod.city.attack.CityVillain.ACTION_CAST -> {
+				rightArm.xRot = -Mth.HALF_PI + hx;
+				rightArm.yRot = hy - 0.1f;
+				rightArm.zRot = 0;
+				leftArm.xRot = -1.2f + hx;
+				leftArm.yRot = hy + 0.45f;
+				leftArm.zRot = 0;
+			}
+			case com.projecthero.mod.city.attack.CityVillain.ACTION_SLAM -> {
+				rightArm.xRot = -0.75f;
+				leftArm.xRot = -0.75f;
+				rightArm.zRot = -0.1f;
+				leftArm.zRot = 0.1f;
+				rightLeg.xRot = -0.5f;
+				leftLeg.xRot = 0.5f;
+			}
+			case com.projecthero.mod.city.attack.CityVillain.ACTION_DASH -> {
+				if (up) { // head first
+					rightArm.xRot = -2.9f;
+					leftArm.xRot = -2.9f;
+					rightArm.zRot = -0.15f;
+					leftArm.zRot = 0.15f;
+				} else { // shoulder first
+					rightArm.xRot = -1.2f;
+					rightArm.yRot = -0.9f;
+					leftArm.xRot = 0.7f;
+				}
+			}
+			case com.projecthero.mod.city.attack.CityVillain.ACTION_LEAP -> {
+				rightArm.xRot = -2.5f;
+				leftArm.xRot = -2.5f;
+				rightArm.zRot = 0.4f;
+				leftArm.zRot = -0.4f;
+				rightLeg.xRot = -0.8f;
+				leftLeg.xRot = 0.4f;
+			}
+			default -> {
+			}
+		}
 	}
 
 	/** v0.18.11: the four who run the hidden bases of the Cities. */

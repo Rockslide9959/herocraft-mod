@@ -122,6 +122,102 @@ public final class Citizens extends SavedData {
 	}
 
 	private static final Map<UUID, Live> LIVE = new ConcurrentHashMap<>();
+
+	/** Part 7: something that makes everybody drop what they are doing: off to the shelters, or to the square to celebrate. */
+	private record Drill(boolean party, BlockPos at, double reach, long until, int no) {
+	}
+
+	private static final Map<Long, Drill> DRILLS = new ConcurrentHashMap<>();
+	private static int drills;
+
+	/** The sirens go: to the metro stations, or home, until {@link #calm}. */
+	public static void shelter(long city, BlockPos at, double reach) {
+		DRILLS.put(city, new Drill(false, at.immutable(), reach, Long.MAX_VALUE, ++drills));
+	}
+
+	/** It is over: back to their own day. */
+	public static void calm(long city) {
+		DRILLS.remove(city);
+	}
+
+	/** Out on the street and together: the City has won. */
+	public static void celebrate(ServerLevel level, long city, BlockPos at, int ticks) {
+		DRILLS.put(city, new Drill(true, at.immutable(), 90, level.getGameTime() + ticks, ++drills));
+	}
+
+	/** Is this one on the way to a shelter, or down there? (tests, films) */
+	public static boolean sheltered(Citizen c) {
+		return c.shelter != null;
+	}
+
+	private static Drill drill(ServerLevel level, Town t, Citizen c, double x, double z) {
+		Drill d = DRILLS.isEmpty() || c.officer || c.profession == CityBlocks.CITY_COP || c.profession == CityBlocks.REPAIR_WORKER ? null : DRILLS.get(t.id);
+		if (d != null && level.getGameTime() > d.until) {
+			DRILLS.remove(t.id);
+			return null;
+		}
+		return d == null || Math.hypot(x - d.at.getX(), z - d.at.getZ()) > d.reach ? null : d;
+	}
+
+	/** Where they go in a drill, or null if there is nowhere to go: then they go on as they were. */
+	private static DayPlan.Part drillPart(ServerLevel level, Villager v, Live l, Drill d) {
+		Citizen c = l.who;
+		Citizen.Walk w = c.walk;
+		if (w.drill == d.no) {
+			return w.drillPart;
+		}
+		w.drill = d.no;
+		w.drillPart = null;
+		if (d.party) {
+			for (int i = 0; i < 8 && w.drillPart == null; i++) {
+				double a = c.id * 2.399 + i;
+				double r = 5 + Math.floorMod(c.id * 7 + i * 3, 12);
+				BlockPos p = com.projecthero.mod.crime.CrimeVillages.groundAt(level, d.at.getX() + (int) (Math.cos(a) * r), d.at.getZ() + (int) (Math.sin(a) * r), d.at.getY(), 2);
+				if (p != null) {
+					w.drillPart = new DayPlan.Part(DayPlan.Doing.PARK, 0, -2, p, null, null);
+				}
+			}
+			return w.drillPart;
+		}
+		CityPlaces.Spot best = null;
+		double least = 120 * 120;
+		for (CityPlaces.Spot s : l.places.outings.get(CityPlaces.Outing.SHELTER)) {
+			double far = s.pos().distSqr(v.blockPosition());
+			if (far < least) {
+				least = far;
+				best = s;
+			}
+		}
+		if (best != null) {
+			int lot = best.lot();
+			List<CityPlaces.Spot> all = l.places.outings.get(CityPlaces.Outing.SHELTER).stream().filter(s -> s.lot() == lot).toList();
+			w.drillPart = new DayPlan.Part(DayPlan.Doing.SHOP, 0, lot, all.get(Math.floorMod(c.id, all.size())).pos(), null, null);
+		} else if (c.homeStand != null && c.homeStand.distSqr(v.blockPosition()) < 130 * 130) {
+			w.drillPart = new DayPlan.Part(DayPlan.Doing.HOME, 0, c.homeLot, c.homeStand, null, null);
+		}
+		return w.drillPart;
+	}
+
+	/** In the shelter or at the feast. True if they are gone below. */
+	private static void inDrill(ServerLevel level, Villager v, Live l, Drill d, DayPlan.Part part) {
+		Citizen c = l.who;
+		if ((level.getGameTime() + c.id * 7L) % 40 != 0) {
+			return;
+		}
+		if (d.party) {
+			v.getLookControl().setLookAt(d.at.getX() + 0.5, d.at.getY() + 6, d.at.getZ() + 0.5);
+			if (v.onGround() && level.random.nextInt(3) == 0) {
+				v.getJumpControl().jump();
+				level.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, v.getX(), v.getY() + 2, v.getZ(), 3, 0.3, 0.2, 0.3, 0);
+			}
+		} else if (part.doing() != DayPlan.Doing.HOME && mayGo(v) && level.getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(9, 3, 9)).size() > 9) {
+			snapshot(level, c, v); // further down the platform: there is room for everybody
+			c.real = false;
+			c.shelter = v.blockPosition();
+			LIVE.remove(c.uuid);
+			v.discard();
+		}
+	}
 	/** Villagers to look at once the tick is over: taking one out of the world while it is just coming in is not safe. */
 	private static final ArrayDeque<Villager> ARRIVED = new ArrayDeque<>();
 
@@ -537,6 +633,19 @@ public final class Citizens extends SavedData {
 		}
 		int time = (int) (level.getDayTime() % DayPlan.DAY);
 		BlockPos at = plan.whereAt(time);
+		if (at != null) {
+			Drill d = drill(level, t, c, at.getX(), at.getZ());
+			if (d != null && !d.party) {
+				return; // whoever nobody has seen yet stays indoors while the sirens go
+			}
+		}
+		if (c.shelter != null) { // up again, not all at once
+			if (DRILLS.get(t.id) instanceof Drill d && !d.party || (now / SLICES + c.id) % 14 != 0) {
+				return;
+			}
+			at = level.isPositionEntityTicking(c.shelter) ? c.shelter : at;
+			c.shelter = null;
+		}
 		if (at == null || !level.isPositionEntityTicking(at)) {
 			return;
 		}
@@ -969,7 +1078,14 @@ public final class Citizens extends SavedData {
 		}
 		int time = (int) (level.getDayTime() % DayPlan.DAY);
 		int i = plan.indexAt(time);
-		DayPlan.Part part = plan.parts().get(i);
+		Drill drill = drill(level, l.town, c, v.getX(), v.getZ());
+		DayPlan.Part instead = drill == null ? null : drillPart(level, v, l, drill);
+		if (instead == null) {
+			drill = null;
+		} else {
+			i = 1000 + drill.no;
+		}
+		DayPlan.Part part = instead != null ? instead : plan.parts().get(i);
 		BlockPos goal = part.spot();
 		if (i != w.part || day != w.day) {
 			boolean same = w.part >= 0 && day == w.day && w.route != null && w.route.get(w.route.size() - 1).equals(goal);
@@ -982,9 +1098,13 @@ public final class Citizens extends SavedData {
 		}
 		double off = Math.hypot(v.getX() - goal.getX() - 0.5, v.getZ() - goal.getZ() - 0.5);
 		boolean level3 = Math.abs(v.getY() - goal.getY()) < 2.6;
+		if (w.route == null && drill != null && level3 && off < 4) {
+			inDrill(level, v, l, drill, part);
+			return;
+		}
 		if (w.route == null) {
-			boolean own = part.doing() == DayPlan.Doing.HOME || part.doing() == DayPlan.Doing.WORK;
-			if (level3 && off < (part.walk() ? 1.5 : own ? 12 : part.doing() == DayPlan.Doing.STROLL ? 42 : 16) || v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
+			boolean own = drill != null ? false : part.doing() == DayPlan.Doing.HOME || part.doing() == DayPlan.Doing.WORK;
+			if (drill == null && level3 && off < (part.walk() ? 1.5 : own ? 12 : part.doing() == DayPlan.Doing.STROLL ? 42 : 16) || drill == null && v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
 				if (part.doing() == DayPlan.Doing.HOME && time > 12500 && !v.isSleeping() && !bed(v, level, c, w, now)) {
 					return;
 				}
@@ -1031,7 +1151,7 @@ public final class Citizens extends SavedData {
 		}
 		WalkTarget t = v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElse(null);
 		if (t == null || !t.getTarget().currentBlockPosition().equals(to)) {
-			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new BlockPosTracker(to), 0.5f + (c.id & 7) * 0.01f, last ? 0 : 1));
+			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new BlockPosTracker(to), (drill == null ? 0.5f : drill.party ? 0.65f : 0.85f) + (c.id & 7) * 0.01f, last ? 0 : 1));
 		}
 	}
 
@@ -1267,6 +1387,7 @@ public final class Citizens extends SavedData {
 
 	static void clear() {
 		LIVE.clear();
+		DRILLS.clear();
 		ARRIVED.clear();
 	}
 }

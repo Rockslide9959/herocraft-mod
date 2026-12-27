@@ -9858,5 +9858,14 @@
         "attenuation_distance": 24
       }
     ]
+  },
+  "city.siren": {
+    "subtitle": "message.projecthero.subtitle.city_siren",
+    "sounds": [
+      {
+        "name": "projecthero:city/siren",
+        "attenuation_distance": 32
+      }
+    ]
   }
 }

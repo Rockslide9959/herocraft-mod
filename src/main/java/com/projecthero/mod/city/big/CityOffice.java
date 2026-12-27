@@ -350,6 +350,7 @@ public final class CityOffice {
 		}
 		t.put("Wanted", wanted);
 		t.put("Bases", com.projecthero.mod.city.lair.Lairs.board(level, area.id()));
+		t.put("Attack", com.projecthero.mod.city.attack.CityAttacks.board(level, area.id()));
 		return t;
 	}
 

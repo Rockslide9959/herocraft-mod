@@ -334,6 +334,9 @@ public final class BigCityHarness implements ClientModInitializer {
 			}
 			case "board" -> com.projecthero.mod.city.jobs.WorkHarness.board();
 			case "outfits" -> com.projecthero.mod.city.jobs.WorkHarness.outfits();
+			case "attack" -> com.projecthero.mod.city.attack.AttackHarness.run(j[1], j[2]);
+			case "attackwarn" -> com.projecthero.mod.city.attack.AttackHarness.warn();
+			case "attackbase" -> com.projecthero.mod.city.attack.AttackHarness.baseline();
 			case "lair" -> com.projecthero.mod.city.lair.LairHarness.lair(com.projecthero.mod.city.lair.LairKind.of(j[1]), j.length > 2 && j[2].equals("film"));
 			case "crimes" -> com.projecthero.mod.city.lair.LairHarness.crimes(j[1], Integer.parseInt(j[2]));
 			case "clues" -> com.projecthero.mod.city.lair.LairHarness.clues();
