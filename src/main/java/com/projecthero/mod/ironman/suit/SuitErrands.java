@@ -55,6 +55,7 @@ public final class SuitErrands {
 
 	public static void initialize() {
 		ServerTickEvents.END_SERVER_TICK.register(SuitErrands::tick);
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> HouseParty.leaving(handler.player));
 	}
 
 	/** {@code ServerStateReset}. */
@@ -62,6 +63,7 @@ public final class SuitErrands {
 		WAITING.clear();
 		MISSED.clear();
 		SAID.clear();
+		HouseParty.clearSessionState();
 	}
 
 	private static void tick(MinecraftServer server) {
@@ -71,13 +73,32 @@ public final class SuitErrands {
 				WAITING.remove(id); // (it never left)
 			}
 		}
+		HouseParty.tick(server);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			tickPlayer(p);
 		}
 	}
 
+	private static boolean toParty(Errand e) {
+		return e.duty() != null && e.duty().job() == SentryDuty.Job.PARTY;
+	}
+
+	/** How many of {@code owner}'s suits are still being woken up for the House Party. */
+	static int comingToParty(UUID owner) {
+		return (int) WAITING.getOrDefault(owner, List.of()).stream().filter(SuitErrands::toParty).count();
+	}
+
+	/** Those needn't come any more. */
+	static void partyOver(UUID owner) {
+		List<Errand> all = WAITING.get(owner);
+		if (all != null) {
+			all.removeIf(SuitErrands::toParty);
+		}
+	}
+
 	/** Public for the gametests (their mock players are not on the server's list). */
 	public static void tickPlayer(ServerPlayer p) {
+		HouseParty.tickPlayer(p);
 		List<Errand> all = WAITING.get(p.getUUID());
 		if (all != null) {
 			for (Errand e : List.copyOf(all)) {
@@ -435,6 +456,9 @@ public final class SuitErrands {
 					pad = e.blockPos();
 				}
 			}
+		}
+		if (pad == null && s != null && !com.projecthero.mod.ironman.sorter.SorterStations.get(p.serverLevel()).near(s.blockPosition(), 50).isEmpty()) {
+			return send(p, suitId, SentryDuty.fetch(null, s));
 		}
 		return pad == null ? no(p, "no_platform", suitId) : send(p, suitId, SentryDuty.fetch(pad, s));
 	}

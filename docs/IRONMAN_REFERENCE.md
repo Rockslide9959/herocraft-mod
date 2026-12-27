@@ -576,6 +576,7 @@ reshuffling chests while it runs. GameTests: `StarkSorterGameTests` (`sorterTidy
 - GameTests: `sorterSearchCountsAcrossTwoChests`, `sorterFetchSixteenMovesExactlySixteen`,
   `sorterFetchAllEmptiesBothChests`, `sorterFetchIntoAFullStationIsPartial`, `sorterFetchReturnsCargoWhenTheBotIsLost`,
   `sorterFetchedGoodsSurviveARunningSort`; layout `sortingStationSearchViewFits`.
+- **Iron Man suits** use the same queue for their errands (v0.18.11, `SentryFetch`, 15's FETCH); tests in `IronManSorterFetchGameTests`.
 ## 15c. Block models: Fabricator + Suit Platform (v0.14.21)
 
 All assets come from `scratchpad/gen_v01421_ironman_blocks.js` (re-run it after any change; with a directory argument
@@ -2231,7 +2232,7 @@ All explicit user requests, every mark (1-7).
 * **No worn integrity regen.** `IronManSuit.armorRegenPerSecond` / `.armorRegen(..)`, `IronManEnergy.tickArmorRegen` and
   `WORN_REGEN_SCALE` are removed; the spec sheet "Self-repair (worn)" row, the Fabricator "Armour regen / s" stat and the
   Call Armour compare panel's "Repair" row are gone (lang keys deleted). Repair = a Suit Platform (flat 5 integrity/s since v0.15.20, was 10,
-  `REGEN_INTEGRITY_PER_SECOND`; v0.18.11: 4 minutes for every suit) or creative, unchanged.
+  `REGEN_INTEGRITY_PER_SECOND`; v0.18.11: 4 minutes, 10 for the two Hulkbusters and for any suit after a House Party) or creative, unchanged.
 * **Integrity = 75% of the damage taken; hits land in full.** `integritySplit` / `mitigateSplit`, the 90/10 and 80/20
   splits and the per-hit energy cost are removed. `ALLOW_DAMAGE` now only *cancels* (Phoenix, suit-up, falls,
   bulletproof, the Mark III-line Energy Shield, arrows + fire on a powered Mark 1-5) or *reduces* (the Repulsor Shield's
@@ -5916,19 +5917,35 @@ suit: standing, in unloaded land (loaded for it), or on a platform. Suits that t
 * **PLACE:** 8 named places. Flies there, stands guard. Your own dimension only; the Mk XIII may come from another one.
 * **PATROL:** 4 routes of 2 to 8 points, 3 blocks apart at least. Flies to the nearest point from anywhere in the dimension. Rests 2 s per point, fights enemies within 22 blocks of where it left the round,
   skips a point it can't reach. Costs what following costs. After that, where nobody loads the land it waits (no tickets). No fighting without its owner online.
-* **FETCH and cargo** (`suit/SuitHold`): 9 slots in the `minecraft:container` component of the suit's own chestplate, so cargo is always exactly
+* **FETCH** (`entity/SentryFetch`, user): the nearest Stark Sorting Station within 50 blocks of its platform (`sorter/SorterStations`, a saved list per
+  dimension; no platform: of where it stands), then the next, at last the chests beside the platform. The suit waits there while the Sorter Bot does an
+  ordinary queued fetch (`SortingStationBlockEntity.askForSuit`), takes only that much out (`takeForSuit`) and flies to its owner. Things lying in the
+  station count as available, but not slots marked as fetched for somebody in the running job. Each of the up to 3 kinds gets its share of the 9 slots.
+  45 seconds without any progress: "the sorter is too busy". Called away or restarted: what was fetched stays in the station; after a restart it asks again.
+* **Cargo** (`suit/SuitHold`): 9 slots in the `minecraft:container` component of the suit's own chestplate, so cargo is always exactly
   where the suit is. A racked suit unloads into containers beside its platform (only ones its owner may open, only while they are online). The list
   holds 3 kinds. Nothing that holds items itself goes in. A destroyed suit drops it.
-* **PARTY** (`suit/HouseParty`, gear `house_party_protocol` in the one Stark Gear slot): up to 10 suits with 30% charge, 25% each, 60 s, then racked
-  ones fly home and parked ones do what they did before. 15 minutes until the next (`SuitOrders.partyAt`, overworld time). Gear off, owner dead or
-  in another dimension: over. The Mk XIV's Shift+G is now called **Focus Fire** (ids still say `house_party`).
+* **PARTY** (`suit/HouseParty`, gear `house_party_protocol` in the one Stark Gear slot): up to 10 suits with 30% charge, 25% each. No time limit (user):
+  the button ends it, or the last suit down, or gear off, owner dead, gone or in another dimension. 15 minutes until the next, from its END
+  (`SuitOrders.partyAt`, overworld time). Then racked ones fly home and parked ones do what they did before. Which parties are on is only known
+  while the server runs: after a stop there is none, and everybody who was at one goes home. The Mk XIV's Shift+G is now called **Focus Fire** (ids still say `house_party`).
+* **What it costs:** `SentryDuty.FIGHT_DRAIN` 0.06%/s with an enemy, `IDLE_DRAIN` 0.02%/s without, 0.3% a shot (shots: about 0.2%/s in steady
+  fighting, measured). So a suit that was full when it was called fights for about 5 minutes. Each suit that came gets the
+  `PartyWear` mark (10 minutes for a full repair).
+* **Down** (`entity/SentryFall`, `PHASE_DOWN`): empty or destroyed at the party (or while carrying) a suit falls, tumbles, lies in one of five
+  poses, fitted to the ground. Not attackable, blocks nobody. Iron mends it, right-click stands it up, sneak + right-click packs it. Lava and
+  water: it sinks and is fetched from there. Under the world: straight to its platform. Other parked suits don't fall (left as they were).
+* **Home again:** at the end each suit with 12% charge takes the nearest fallen one within 96 blocks (`Job.CARRY`, it rides in the carrier's arms and is
+  saved with it). The rest are fetched by recovery drones: drawn only (`client/ironman/RecoveryDrones`), the suit itself flies slowly. Its own
+  platform first, then a free one, else beside its owner. No way out: straight to its platform.
+* Client: `FallenSuits` works out where a fallen suit is and which way round (also in the arms, from the carrier's own pose).
 * At the House Party each suit takes another enemy within 22 blocks of you (`SentryFight.party`) and lands beside another one.
 * **Coming down hard** (`entity/SentryArrival`): sent to a place, a party or the Legion's squad with an enemy near: it dives beside them, 6 damage and
   knockback within 4.5 blocks, enemies only, no block touched, then kneels 14 ticks.
 * **Three catches** (`SentryCatch.MOVES`): the somersault, a spiral round you, and from below. Picked at random, the hurried catch is always the first.
 * `equipOnto` counts the armour at once (vanilla waits for the wearer's next tick, and a hit in between killed a rescued player).
 
-**Tests:** `IronManSuitJobsGameTests`, `IronManHousePartyGameTests`.
+**Tests:** `IronManSuitJobsGameTests`, `IronManHousePartyGameTests`, `IronManPartyFallGameTests`.
 
 ## v0.18.11 -- Both Hulkbusters: six bars, a sealed pilot (user)
 
@@ -5990,6 +6007,7 @@ between packets and, while it "flies", clears `onGround()` again, and a client t
 - **Switched off high up**: the boots soften the fall, 10 blocks a second, 6 for the last few, no damage; a jump or a step is left alone, Jump lifts nobody. The
   wobble of the boots alone never pushes down on to the ground.
 - `situation()` no longer calls the end of an ordinary jump "falling" (it re-planned the order of the parts).
-- **Repairs**: `IronManEnergy.REPAIR_SECONDS` 240 for every suit, so max integrity / 240 a second (1500: 6.25; the Hulkbuster V2's 2600: 10.8), in
-  `platformIntegrityPerSecond`: racks and the Gantry floor. A Hulkbuster's six parts are whole at the same moment. Land that isn't loaded repairs nothing, as before.
+- **Repairs**: max integrity / `IronManEnergy.repairSeconds` a second, in `platformIntegrityPerSecond`: racks and the Gantry floor. `REPAIR_SECONDS` 240;
+  `LONG_REPAIR_SECONDS` 600 for the two Hulkbusters and for a suit that was at a House Party (`PartyWear`, a mark on its chestplate that a full repair takes
+  off; iron and charging are unchanged). Land that isn't loaded repairs nothing, as before.
   The platform's screen shows "Repaired in 2:10".
