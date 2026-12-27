@@ -116,3 +116,15 @@ The Mk XIV already wears the Bleeding Edge skin (PlanetMinecraft "Iron Man, Mode
 
 ## Order
 1. Nanite system and the XVI, playable in the modpack before the rest. 2. XVII to XX, one at a time, each copied when done. 3. Skins as picked by the user, balance, films.
+
+## As built (v0.18.11)
+Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, the shrug in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
+`ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManExtremisGameTests` (the system and the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
+Chosen while building, not asked:
+- Suit-up seconds 4.0 / 3.2 / 2.6 / 2.0 / 1.5; reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
+- The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit shrugs nothing.
+- Full Arsenal: up to 4 enemies, 16 volleys of 8. Shoulder Cannons: 30 on what they hit, 15 around it, no blocks broken.
+- Below 60% these don't form: the special weapons marked "big" in the code (Impaler and the like).
+- Lightning can't hurt the Mk XX: it gives 400 energy, 40 to the Godshield's store, and Judgement hits half as hard again.
+- The Workbench cost rises with every suit; each piece also needs Nanite Samples (1 to 3).
+Not measured in the game yet: the time until empty.

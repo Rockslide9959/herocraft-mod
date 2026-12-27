@@ -479,4 +479,81 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 			done(h, p);
 		});
 	}
+
+	// ------------------------------------------------------------------ leaps, dives, forms, the copy, the boosters
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void theSplashStepLandsHard(GameTestHelper h) {
+		ServerPlayer p = suited(h, ENDO); // (a mock player always stands on the ground, so it lands at once)
+		Mob m = mob(h, p.position().add(0, 0, 2));
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.runAfterDelay(20, () -> {
+			h.assertTrue(near(lost(m), EraFourEndoSym.SPLASH_DAMAGE), "damage where it lands: " + lost(m));
+			done(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void theSkyhookLandsHard(GameTestHelper h) {
+		ServerPlayer p = suited(h, PRIME); // (a mock player always stands on the ground, so it lands at once)
+		Mob m = mob(h, p.position().add(0, 0, 2));
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.runAfterDelay(40, () -> {
+			h.assertTrue(near(lost(m), EraFourModelPrime.HOOK_DAMAGE), "damage where it lands: " + lost(m));
+			done(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void theMeteorDiveLandsHard(GameTestHelper h) {
+		ServerPlayer p = suited(h, GOD); // (a mock player always stands on the ground, so it lands at once)
+		Mob m = mob(h, p.position().add(0, 0, 2));
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.runAfterDelay(40, () -> {
+			h.assertTrue(near(lost(m), EraFourGodkiller.DIVE_DAMAGE), "damage where it lands: " + lost(m));
+			done(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void theLiquidCopyComesBack(GameTestHelper h) {
+		ServerPlayer p = suited(h, ENDO);
+		IronManArmoury.selectWeapon(p, ArmourySpec.W_COPY);
+		tap(p, AbilitySlot.SLOT_5, false);
+		h.assertTrue(Nanites.borrowed(p) == EraFourEndoSym.COPY_NANITES, "100 are out in it: " + Nanites.borrowed(p));
+		h.runAfterDelay(EraFourEndoSym.COPY_TICKS + 10, () -> {
+			h.assertTrue(Nanites.borrowed(p) == 0f && left(p) == max(ENDO), "all of them come back: " + left(p));
+			done(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160)
+	public void theBoosterNeedsFlightAndDoublesIt(GameTestHelper h) {
+		ServerPlayer p = suited(h, EDGE);
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.assertFalse(EraFourBleedingEdge.boosting(TonyStark.state(p), EDGE), "not on the ground");
+		com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+		tap(p, AbilitySlot.SLOT_3, true);
+		h.assertTrue(EraFourBleedingEdge.boosting(TonyStark.state(p), EDGE) && Nanites.borrowed(p) == EraFourBleedingEdge.BOOSTER_NANITES, "lit in the air");
+		h.runAfterDelay(EraFourBleedingEdge.BOOSTER_TICKS + 5, () -> {
+			h.assertTrue(!EraFourBleedingEdge.boosting(TonyStark.state(p), EDGE) && Nanites.borrowed(p) == 0f, "four seconds, then folded away");
+			done(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void everyFormGoesOnOneAtATime(GameTestHelper h) {
+		ServerPlayer p = suited(h, PRIME);
+		String[] ids = { ArmourySpec.W_WATER, ArmourySpec.W_SPACE, ArmourySpec.W_FIRE, ArmourySpec.W_STEALTH };
+		int[] forms = { EraFourModelPrime.WATER, EraFourModelPrime.SPACE, EraFourModelPrime.FIRE, EraFourModelPrime.STEALTH };
+		for (int i = 0; i < 4; i++) {
+			int k = i;
+			h.runAfterDelay(1 + i * 15, () -> {
+				IronManArmoury.selectWeapon(p, ids[k]);
+				tap(p, AbilitySlot.SLOT_5, false);
+				h.assertTrue(EraFourModelPrime.form(TonyStark.state(p), PRIME) == forms[k], ids[k] + " is on, got " + EraFourModelPrime.form(TonyStark.state(p), PRIME));
+			});
+		}
+		h.runAfterDelay(65, () -> done(h, p));
+	}
 }
