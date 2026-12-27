@@ -13,7 +13,7 @@ if(process.argv[2]==='on'&&process.env.CAM){fs.writeFileSync(cam,fs.readFileSync
 if(j!==fs.readFileSync(mj,'utf8'))fs.writeFileSync(mj,j);
 if(process.argv[2]==='on'){
  let s=fs.readFileSync(__dirname+'/viltrumite_v0188/ViltrumiteFilmHarness.v0188.java.txt','utf8').replace(/\r\n/g,'\n').replace(/ViltrumiteFilmHarness/g,'ViltrumGearHarness');
- s=s.replace('1_200_000L',(process.env.LIMIT||'600_000')+'L').replace('renderDistance().set(10)','renderDistance().set(6)');
+ s=s.replace('vs[0].rushForTest()','{}');s=s.replace('1_200_000L',(process.env.LIMIT||'600_000')+'L').replace('renderDistance().set(10)','renderDistance().set(6)');
  const extra=fs.readFileSync(__dirname+'/'+(process.env.SEG||'viltrum_gear_v01811')+'_segments.java.txt','utf8').replace(/\r\n/g,'\n');
  const [calls,body]=extra.split('//====BODY');
  const a=s.indexOf('\t\tsegment("lineup"'),b=s.indexOf('\t}\n\n\t// ------',a);
