@@ -57,6 +57,9 @@ public final class IncursionConfig {
 	/** On the players' side. */
 	public double superiorAllyHealth = 200;
 
+	/** Doom's two machines can be stolen and guarded to stop the Incursion. Off: beating him in his castle is the only way. */
+	public boolean machines = true;
+
 	private IncursionConfig() {
 	}
 

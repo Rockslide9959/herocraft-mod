@@ -53,6 +53,9 @@ public final class BossTargets {
 			return !p.getAbilities().invulnerable && !com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)
 					&& !com.projecthero.mod.ghostrider.GhostRider.inPillar(p); // v0.18.7: a Ghost Rider reforming in his hellfire pillar
 		}
+		if (target instanceof com.projecthero.mod.incursion.other.SuperiorEntity s && s.mood() == com.projecthero.mod.incursion.other.SuperiorEntity.ALLY) {
+			return com.projecthero.mod.doctordoom.DoomCombat.isDoomSide(boss); // v0.18.11: he guards a machine with the players
+		}
 		if (target instanceof Enemy) {
 			// the raid's own horde, other bosses, and wild monsters -- a player's Shadow Servant is not an Enemy
 			return false;

@@ -1142,6 +1142,14 @@ public class IncursionDoomEntity extends Monster {
 		}
 	}
 
+	/** Beaten, but not gone: he stays there, bent, and does nothing more. */
+	public void kneels() {
+		over = true;
+		act(OPEN, false);
+		setDeltaMovement(Vec3.ZERO);
+		bar.removeAllPlayers();
+	}
+
 	/** His magic goes with him. */
 	private void clear(ServerLevel level) {
 		AABB box = getBoundingBox().inflate(72);

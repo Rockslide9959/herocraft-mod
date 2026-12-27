@@ -64,6 +64,8 @@ public final class OtherEarth {
 	/** His Earth as seen from space: its middle, and how big it is. */
 	public static final Vec3 IN_SPACE = new Vec3(0, 1400, 0);
 	public static final double RADIUS = 260;
+	/** Who has just gone through one of the ways there or back (server tick). */
+	private static final Map<UUID, Integer> CROSSED = new HashMap<>();
 	/** Out of its sky again. */
 	public static final double CEILING = 900;
 	public static final int YES = 1, NO = 2;
@@ -105,6 +107,7 @@ public final class OtherEarth {
 		superior = null;
 		OUT.clear();
 		LIFTS.clear();
+		CROSSED.clear();
 		TOLD.clear();
 		alone = 0;
 		SuperiorGear.clear();
@@ -187,17 +190,63 @@ public final class OtherEarth {
 		level.getChunkSource().addRegionTicket(TICKET, c, 5, c);
 	}
 
+	/** They step through a way a machine may be carried through. */
+	public static void crosses(ServerPlayer p) {
+		CROSSED.put(p.getUUID(), p.server.getTickCount());
+	}
+
+	public static boolean crossing(ServerPlayer p) {
+		return p.server.getTickCount() - CROSSED.getOrDefault(p.getUUID(), -100) < 5;
+	}
+
+	/** Remembers where they were before they went over. */
+	public static void leaves(ServerPlayer p) {
+		crosses(p);
+		p.setAttached(BACK, GlobalPos.of(p.level().dimension(), p.blockPosition()));
+	}
+
+	/** He comes to {@code at}, as friend or enemy, wherever he was. Null: he is down, or nobody is near enough to see it. */
+	public static SuperiorEntity comes(ServerLevel level, Vec3 at, int fighters) {
+		IncursionState st = IncursionState.get(level.getServer());
+		if (st.answer == 0 || st.superiorDown > 0 || !level.isPositionEntityTicking(BlockPos.containing(at))) {
+			return null;
+		}
+		boolean ally = st.answer == YES;
+		SuperiorEntity s = superior(level);
+		if (s != null && s.mood() == SuperiorEntity.DOWNED) {
+			return s;
+		}
+		double a = level.random.nextDouble() * Math.PI * 2;
+		Vec3 by = at.add(Math.cos(a) * 7, 1, Math.sin(a) * 7);
+		by = SuperiorEntity.floor(level, by);
+		if (s != null && s.hostile() != ally) {
+			s.teleportTo(by.x, by.y, by.z);
+		} else {
+			if (s != null) {
+				s.discard();
+			}
+			s = SuperiorEntity.spawn(level, by, 0, Math.max(1, fighters), ally ? SuperiorEntity.ALLY : SuperiorEntity.FOE);
+			if (s != null && !ally && st.superiorLeft > 0) {
+				s.setHealth(Math.max(1, s.getMaxHealth() * Math.min(1, st.superiorLeft)));
+			}
+			superior = s == null ? null : s.getUUID();
+		}
+		DoomFx.sound(level, by, SoundEvents.COBWEB_PLACE, 1.4f, 1.4f);
+		return s;
+	}
+
 	/** On the square in the middle of his City. */
 	public static void arrive(ServerPlayer p) {
 		ServerLevel level = level(p.server);
 		BlockPos s = plan(p.server).square;
-		p.setAttached(BACK, GlobalPos.of(p.level().dimension(), p.blockPosition()));
+		leaves(p);
 		p.teleportTo(level, s.getX() + 0.5 + level.random.nextInt(5) - 2, s.getY(), s.getZ() + 0.5 + level.random.nextInt(5) - 2, 180, 0);
 		p.resetFallDistance();
 	}
 
 	/** To where they came from, or to the spawn. */
 	public static void home(ServerPlayer p) {
+		crosses(p);
 		GlobalPos was = p.getAttached(BACK);
 		ServerLevel to = was == null || was.dimension() == DIMENSION ? null : p.server.getLevel(was.dimension());
 		if (to == null || to.dimension() == SpaceDimensions.SPACE || ClosedWorld.closed(p.server) != (to.dimension() == ClosedWorld.BATTLEWORLD)) {
@@ -243,6 +292,7 @@ public final class OtherEarth {
 			return false;
 		}
 		WebTrap.free(p);
+		com.projecthero.mod.incursion.machines.Machines.fell(p);
 		p.stopRiding();
 		p.setHealth(Math.min(6, p.getMaxHealth()));
 		p.clearFire();
@@ -368,6 +418,9 @@ public final class OtherEarth {
 		}
 		if (s == null) {
 			boolean ally = st.answer == YES;
+			if (com.projecthero.mod.incursion.machines.Machines.away(level.getServer())) {
+				return; // he has other things to do
+			}
 			if (st.superiorDown > 0) {
 				s = SuperiorEntity.spawn(level, roof, 0, at.size(), SuperiorEntity.BEATEN);
 			} else if (ally || onDeck) {

@@ -146,7 +146,7 @@ public final class LatveriaPlan {
 
 	/** Under the castle, its rock and its bridge nobody breaks or builds anything. */
 	public boolean guarded(int u, int v) {
-		return guarded[v * SIZE + u] != 0;
+		return guarded[v * SIZE + u] != 0 || LatveriaLab.covers(u, v);
 	}
 
 	byte top(int u, int v) {
@@ -155,7 +155,7 @@ public final class LatveriaPlan {
 
 	/** Above everything that is built in this chunk of the land. */
 	int highest(int cu, int cv) {
-		return highest[cv * CHUNKS + cu];
+		return Math.max(highest[cv * CHUNKS + cu], LatveriaLab.near(cu, cv) ? LatveriaLab.top() : 0);
 	}
 
 	/** Everything built in one chunk by column ({@code v << 4 | u}) and height above {@code low}; null = nothing there. */
@@ -171,10 +171,23 @@ public final class LatveriaPlan {
 				}
 			}
 		}
+		for (int col = 0; col < 256; col++) {
+			int u = (cu << 4) + (col & 15), v = (cv << 4) + (col >> 4);
+			for (int y = low; LatveriaLab.covers(u, v) && y <= LatveriaLab.top() && (y - low << 8 | col) < cells.length; y++) {
+				BlockState lab = LatveriaLab.at(u, y, v);
+				if (lab != null) {
+					cells[y - low << 8 | col] = lab;
+				}
+			}
+		}
 	}
 
 	/** What is built at a place (air counts), or null. */
 	private BlockState built(int u, int y, int v) {
+		BlockState lab = LatveriaLab.covers(u, v) ? LatveriaLab.at(u, y, v) : null;
+		if (lab != null) {
+			return lab;
+		}
 		int c = (v >> 4) * CHUNKS + (u >> 4), col = (v & 15) << 4 | u & 15;
 		int lo = first[c], hi = first[c + 1];
 		while (lo < hi) {

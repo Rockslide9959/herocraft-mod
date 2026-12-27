@@ -54,6 +54,7 @@ public final class Latveria {
 		LatveriaGuard.clear();
 		LatveriaDefence.clear();
 		LatveriaCastle.clear();
+		LatveriaLab.clear();
 	}
 
 	// ================================================================ making the land

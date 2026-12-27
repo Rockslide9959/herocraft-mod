@@ -158,6 +158,7 @@ public final class Battleworld {
 			return false;
 		}
 		crashing = true;
+		com.projecthero.mod.incursion.machines.Machines.ended(server);
 		int i = 0;
 		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
 			if (p.isAlive()) {

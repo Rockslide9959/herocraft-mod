@@ -74,6 +74,8 @@ public class SuperiorEntity extends Monster {
 	private static final EntityDataAccessor<Integer> STAGE_NOW = SynchedEntityData.defineId(SuperiorEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> MOOD = SynchedEntityData.defineId(SuperiorEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LOST = SynchedEntityData.defineId(SuperiorEntity.class, EntityDataSerializers.INT);
+	/** He has one of the machines on his back. */
+	private static final EntityDataAccessor<Boolean> LOADED = SynchedEntityData.defineId(SuperiorEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Vector3f> ANCHOR = SynchedEntityData.defineId(SuperiorEntity.class, EntityDataSerializers.VECTOR3);
 
 	private final BossThreat threat = new BossThreat(this).range(72).holdWhile(() -> action() != IDLE);
@@ -133,7 +135,7 @@ public class SuperiorEntity extends Monster {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
 		super.defineSynchedData(b);
-		b.define(ACTION, IDLE).define(VICTIM, -1).define(STAGE_NOW, 1).define(MOOD, FOE).define(LOST, 0).define(ANCHOR, new Vector3f());
+		b.define(ACTION, IDLE).define(VICTIM, -1).define(STAGE_NOW, 1).define(MOOD, FOE).define(LOST, 0).define(ANCHOR, new Vector3f()).define(LOADED, false);
 	}
 
 	// ================================================================ what the client reads
@@ -203,6 +205,81 @@ public class SuperiorEntity extends Monster {
 		seenNow = Mth.approach(seenNow, action() == HIDE ? 0.28f : 1, 0.12f);
 	}
 
+	// ================================================================ the machines
+
+	private Vec3 post, errand;
+	private float load;
+	private UUID friend;
+	private int stays;
+
+	public boolean loaded() {
+		return entityData.get(LOADED);
+	}
+
+	/** Where he stands while there is nobody to fight; null = on his roof. */
+	public void post(Vec3 at) {
+		post = at;
+	}
+
+	/** Straight there on his webs, fighting nobody; with {@code loaded} a machine on his back. */
+	public void errand(Vec3 to, boolean loaded) {
+		errand = to;
+		load = 0;
+		entityData.set(LOADED, loaded);
+		if (to != null && level() instanceof ServerLevel level) {
+			free(level);
+			setTarget(null);
+		}
+	}
+
+	/** He has been hit hard enough to let go of it. */
+	public boolean drops() {
+		return loaded() && load >= 20;
+	}
+
+	private void errand(ServerLevel level) {
+		if (action() == SWING) {
+			swing(level);
+			return;
+		}
+		if (action() != IDLE) {
+			act(IDLE, false);
+			setNoGravity(false);
+		}
+		double d = position().distanceTo(errand);
+		if (d > 5 && age > 3) {
+			Vec3 to = errand;
+			if (d > 40) {
+				Vec3 on = position().lerp(errand, 34 / d);
+				to = new Vec3(on.x, Math.max(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(on.x), (int) Math.floor(on.z)), on.y - 20), on.z);
+			}
+			swingTo(level, to, IDLE);
+		}
+	}
+
+	/** He comes when {@code p} calls and stays for {@code ticks}. */
+	public void visits(Player p, int ticks) {
+		friend = p.getUUID();
+		stays = ticks;
+	}
+
+	/** False: his time is up. */
+	private boolean visiting(ServerLevel level) {
+		Player p = level.getPlayerByUUID(friend);
+		if (--stays <= 0 || p == null) {
+			say("bye");
+			DoomFx.forced(level, ParticleTypes.CLOUD, position().add(0, 1, 0), 16, 0.4, 0.05);
+			sound(SoundEvents.COBWEB_PLACE, 1.4f, 1.4f);
+			discard();
+			return false;
+		}
+		post = p.position();
+		if (distanceToSqr(p) > 34 * 34 && action() == IDLE) {
+			swingTo(level, p.position().add(Vec3.directionFromRotation(0, p.getYRot() + 130).scale(3)), IDLE);
+		}
+		return true;
+	}
+
 	// ================================================================ his tick
 
 	private void act(int id, boolean variant) {
@@ -236,6 +313,13 @@ public class SuperiorEntity extends Monster {
 			if (age >= 30) {
 				done(20);
 			}
+			return;
+		}
+		if (friend != null && !visiting(level)) {
+			return;
+		}
+		if (errand != null) {
+			errand(level);
 			return;
 		}
 		if (sinceHit > 100) {
@@ -282,7 +366,7 @@ public class SuperiorEntity extends Monster {
 
 	/** Nobody to fight: on his roof, eyes on whoever is near. */
 	private void idle(ServerLevel level) {
-		Vec3 home = level.dimension() == OtherEarth.DIMENSION ? OtherPlan.of(OtherPlan.numberAt(getX())).onRoof(0, 0, 0) : null;
+		Vec3 home = post != null ? post : level.dimension() == OtherEarth.DIMENSION ? OtherPlan.of(OtherPlan.numberAt(getX())).onRoof(0, 0, 0) : null;
 		if (home != null && home.distanceToSqr(position()) > 9 && tickCount % 20 == 0 && onGround()) {
 			swingTo(level, home, IDLE);
 			return;
@@ -802,6 +886,9 @@ public class SuperiorEntity extends Monster {
 
 	/** {@link WebTrap} was lost: he pulls them in and hits. */
 	void reels(ServerPlayer p) {
+		if (hostile() && com.projecthero.mod.incursion.machines.Machines.webbed(p)) {
+			return;
+		}
 		if (level() instanceof ServerLevel level && isAlive() && mood() == FOE && p.level() == level) {
 			Vec3 at = position().add(p.position().subtract(position()).multiply(1, 0, 1).normalize().scale(1.8));
 			Vec3 g = floor(level, at.add(0, 1, 0));
@@ -1044,6 +1131,11 @@ public class SuperiorEntity extends Monster {
 		}
 		if (by instanceof Player p) {
 			fought.add(p.getUUID());
+		}
+		if (loaded()) { // both hands full: he can't get out of the way
+			load += amount;
+			sound(SoundEvents.ANVIL_PLACE, 0.6f, 1.3f);
+			return fall(level, source, Math.min(amount, 26));
 		}
 		if (action() == HOLD || action() == HURL && held != null) {
 			if (by.getUUID().equals(held) && --struggles > 0) {
