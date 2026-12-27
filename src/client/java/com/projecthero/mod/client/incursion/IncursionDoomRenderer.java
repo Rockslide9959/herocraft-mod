@@ -194,6 +194,12 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 		return e.getPosition(partial).add(r.scale(x * g)).add(f.scale(z * g)).add(0, .8 * kneel + y, 0);
 	}
 
+	/** Never a black shape: in his dark hall he would be only eyes and hands. */
+	@Override
+	protected int getBlockLightLevel(IncursionDoomEntity e, net.minecraft.core.BlockPos pos) {
+		return Math.max(11, super.getBlockLightLevel(e, pos));
+	}
+
 	// ================================================================ his magic
 
 	@Override
