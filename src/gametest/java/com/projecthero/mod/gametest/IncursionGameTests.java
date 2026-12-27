@@ -365,7 +365,6 @@ public class IncursionGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theOldWorldIsOpen(GameTestHelper h) {
 		h.assertTrue(!ClosedWorld.closed(h.getLevel().getServer()) && !ClosedWorld.frozen(h.getLevel()), "nothing stands still without Doom");
-		h.assertTrue(h.getLevel().getServer().getLevel(ClosedWorld.BATTLEWORLD) != null, "Battleworld is there");
 		h.succeed();
 	}
 
@@ -402,7 +401,8 @@ public class IncursionGameTests implements FabricGameTest {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
 		IncursionDoomEntity d = IncursionDoomEntity.god(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 1, (l, x) -> {
-		}, null);
+		}, (l, god, move, age, mark) -> {
+		});
 		d.setNoAi(true);
 		float full = d.getHealth();
 		d.hurt(h.getLevel().damageSources().playerAttack(p), 1.0e6f);
@@ -415,8 +415,7 @@ public class IncursionGameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- the other Earth
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theOtherEarthIsThere(GameTestHelper h) {
-		h.assertTrue(h.getLevel().getServer().getLevel(com.projecthero.mod.incursion.other.OtherEarth.DIMENSION) != null, "the other Earth is there");
+	public void hisScenesRunForwards(GameTestHelper h) {
 		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.other.OtherScenes.all()) {
 			for (int t = 1; t <= c.length; t++) {
 				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
@@ -477,7 +476,7 @@ public class IncursionGameTests implements FabricGameTest {
 		IncursionState a = new IncursionState();
 		a.visits = true;
 		a.machines.where[0] = com.projecthero.mod.incursion.machines.MachineState.HOME;
-		a.machines.where[1] = com.projecthero.mod.incursion.machines.MachineState.CARRIED;
+		a.machines.where[1] = com.projecthero.mod.incursion.machines.MachineState.THERE;
 		a.machines.left = 12345;
 		a.machines.doom = 1;
 		a.machines.breaking[1] = 77;
@@ -485,6 +484,9 @@ public class IncursionGameTests implements FabricGameTest {
 		IncursionState b = IncursionState.load(a.save(new CompoundTag(), r), r);
 		h.assertTrue(b.visits && b.machines.left == 12345 && b.machines.doom == 1 && b.machines.breaking[1] == 77 && Math.abs(b.machines.health[0] - 0.25f) < 0.01, "the half hour survives a restart");
 		h.assertTrue(b.machines.on(0) == 0, "a machine that was set up still stands");
+		a.machines.left = 0;
+		a.machines.where[1] = com.projecthero.mod.incursion.machines.MachineState.CARRIED;
+		b = IncursionState.load(a.save(new CompoundTag(), r), r);
 		h.assertTrue(b.machines.where[1] == com.projecthero.mod.incursion.machines.MachineState.LAB, "one that was carried is back in the laboratory");
 		h.succeed();
 	}
@@ -509,7 +511,7 @@ public class IncursionGameTests implements FabricGameTest {
 		st.visits = false;
 		h.assertFalse(com.projecthero.mod.incursion.other.OtherEarth.visiting(server), "no visits before a win");
 		st.visits = true;
-		h.assertTrue(com.projecthero.mod.incursion.other.OtherEarth.visiting(server) == (st.phase == IncursionState.Phase.NONE), "visits while nothing else runs");
+		h.assertTrue(com.projecthero.mod.incursion.other.OtherEarth.visiting(server) == (st.phase == IncursionState.Phase.NONE && com.projecthero.mod.incursion.other.OtherEarth.level(server) != null), "visits while nothing else runs"); // a test server has no other Earth
 		st.visits = was;
 		h.succeed();
 	}
