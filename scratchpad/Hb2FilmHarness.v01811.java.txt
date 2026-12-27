@@ -92,7 +92,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(Hb2FilmHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(1_200_000L);
+				Thread.sleep(2_700_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -1340,6 +1340,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
 		}));
 		at(t + 100, () -> server(mc, Hb2FilmHarness::home));
+		at(t + 115, () -> server(mc, p -> {
+			if (scene.endsWith("/shut")) { // no way in: it waits outside
+				put(p, net.minecraft.world.level.block.Blocks.GLASS, -2, 0, -2, 2, 3, 2);
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -1, 0, -1, 1, 2, 1);
+			}
+		}));
 		at(t + 125, () -> record(name, 100000));
 		at(t + 130, () -> press(mc, GLFW.GLFW_KEY_H, true));
 		at(t + 132, () -> press(mc, GLFW.GLFW_KEY_H, false));
