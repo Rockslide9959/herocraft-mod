@@ -27,7 +27,9 @@ import software.bernie.geckolib.cache.object.GeoBone;
  * raid sets; its waist, head, shoulders, arms and forearms are posed every frame from {@link GalactusRig} (the same solve
  * the server uses for his hit-boxes and fist impacts), from inputs interpolated between the last two ticks so the huge
  * motions stay smooth. His fingers close into fists when he punches (v0.17.5: rebuilt jointed hands, eased between open, relaxed, grip and fist). Drawn full-bright in orbit (lit by the Power Cosmic),
- * with burning eyes ({@link DevourerEntity#eyes}) and the Planet Cracker sphere between his hands.
+ * with burning eyes (v0.18.11: his classic comic look, magenta and sky blue; the model is built by
+ * {@code scratchpad/galactus_kirby.js}; his helmet cracks at half health and his chest core lights up when it is open)
+ * ({@link DevourerEntity#eyes}) and the Planet Cracker sphere between his hands.
  */
 public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity> {
 	private static final ResourceLocation GLOW = ResourceLocation.withDefaultNamespace("textures/particle/glow.png");
@@ -108,7 +110,7 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 			// the eyes sit either side of the face point
 			Vec3 right = new Vec3(-Mth.cos(p.headY + e.getYRot() * Mth.DEG_TO_RAD), 0, -Mth.sin(p.headY + e.getYRot() * Mth.DEG_TO_RAD));
 			for (int s = -1; s <= 1; s += 2) {
-				Vec3 at = p.face.add(right.scale(s * 3.4 * p.k)).add(0, 1.6 * p.k, 0).subtract(base);
+				Vec3 at = p.face.add(right.scale(s * 2.9 * p.k)).add(0, 1.6 * p.k, 0).subtract(base);
 				float size = (2.2f + 1.2f * eyes) * p.k * (0.85f + 0.15f * Mth.sin((e.tickCount + pt) * 0.6f + s));
 				quad(ps, vc, cam, at, size * 2.4f, 255, 245, 200, (int) (eyes * 170));
 				quad(ps, vc, cam, at, size, 255, 255, 255, (int) (eyes * 255));
@@ -157,6 +159,7 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 			// v0.17.5: the rebuilt hands (knuckle -> middle -> tip, two-segment thumb), eased between poses
 			hand("r", e, 0, state.getPartialTick(), -1f);
 			hand("l", e, 1, state.getPartialTick(), 1f);
+			extras(e.flag(DevourerEntity.FLAG_CRACKED), e.flag(DevourerEntity.FLAG_CORE_OPEN));
 			GeoBone flinch = getAnimationProcessor().getBone("flinch");
 			if (flinch != null) {
 				flinch.setRotX(0f);

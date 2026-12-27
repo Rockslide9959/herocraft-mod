@@ -139,6 +139,35 @@ public final class GalactusRenderers {
 				flinch.setRotX(k * 6.0f * Mth.DEG_TO_RAD);
 				flinch.setRotZ(k * 2.0f * Mth.DEG_TO_RAD);
 			}
+			extras(false, false);
+		}
+
+		/**
+		 * v0.18.11: Galactus's loose parts (nothing on the other models): his shoulder plates tip up out of the way of a
+		 * raised arm, the glowing cracks show once his helmet is broken and the light in his chest once the core is open.
+		 */
+		protected final void extras(boolean cracked, boolean coreOpen) {
+			shoulderPlate("arm_r", "yoke_r", 1f);
+			shoulderPlate("arm_l", "yoke_l", -1f);
+			show("cracks", cracked);
+			show("core_glow", coreOpen);
+		}
+
+		private void shoulderPlate(String armName, String plateName, float side) {
+			GeoBone arm = getAnimationProcessor().getBone(armName), plate = getAnimationProcessor().getBone(plateName);
+			if (arm != null && plate != null) {
+				// how high the upper arm points: -1 hanging, 0 level, 1 straight up
+				float up = -Mth.cos(arm.getRotX()) * Mth.cos(arm.getRotZ());
+				float t = Mth.clamp((up + 0.55f) / 1.45f, 0f, 1f);
+				plate.setRotZ(side * t * t * (3f - 2f * t) * 1.15f);
+			}
+		}
+
+		private void show(String name, boolean shown) {
+			GeoBone bone = getAnimationProcessor().getBone(name);
+			if (bone != null) {
+				bone.setHidden(!shown);
+			}
 		}
 	}
 

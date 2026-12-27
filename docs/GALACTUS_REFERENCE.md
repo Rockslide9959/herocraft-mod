@@ -107,7 +107,7 @@ the hand was a thin slab (6.4 x 13.5) with four fingers spread along 23 px (twic
 thumb, and `DevourerRenderer` bent the fingers about **X** -- which, for fingers lined up front to back, swung the whole
 row sideways, so a "fist" threw the finger blocks off the hand. Now (`galactusHand` in `scratchpad/gen_galactus_models.js`,
 exported with `--hands-game`; preview sheet with `--hands <png>`):
-- Palm 5.4 x 12.4 x 9.5 px (as wide as the four fingers), purple back plate, knuckle guard, ribbed wrist band, thenar /
+- Palm 5.4 x 12.4 x 9.5 px (as wide as the four fingers), ink-lined pink back plate, knuckle guard, ribbed wrist band, thenar /
   hypothenar pads round the glowing palm emitter (the palm halo plate moved to the new palm face).
 - Four fingers (index at the front, by the thumb) in three segments with plated backs: `fingers_n` (all four knuckle
   segments, curl axis = the knuckle line) > `fingertips_n` (the four middle segments) > `tip0_n`..`tip3_n` (each tip at
@@ -124,6 +124,24 @@ exported with `--hands-game`; preview sheet with `--hands <png>`):
   `fingers_n` / `fingertips_n` / `thumb_n` (the tips stay straight there; that entity is never spawned).
 - Note: `--game` would also rewrite `galactus.animation.json` from an older clip table (walk etc. missing), so use
   `--hands-game` for model-only changes. Stills, MP4 and frame sheet: `docs/screenshots/v0175/galactus_hands/`.
+
+### 4b. His look (v0.18.11)
+
+Rebuilt after the user's comic picture: magenta pink, sky blue and heavy black ink, no letter G, no purple. Everything is made by
+`scratchpad/galactus_kirby.js` (shapes + paint); never edit the exported files by hand.
+
+- `node scratchpad/gen_galactus_models.js --hands-game` writes `galactus` and `galactus_hand` (geometry + textures, never the clips).
+  It also moves faces that share a plane apart (`K.flicker`) and leaves out faces buried in other boxes (`K.cull`).
+- `node scratchpad/galactus_kirby_preview.js <out.png> front,side,face:smash` draws him without the game, in the raid's poses.
+- `node scratchpad/gen_galactus_crest.js` writes the trophy block (his empty helmet), `--worldship-game` the Worldship's colours.
+- Bones, pivots, arm lengths and the measured height (126.045 px) are the same as before, so `GalactusRig` and the hit boxes did
+  not change. Only his eyes moved: 2.9 px from the middle (was 3.4), also in `DevourerRenderer.drawGlows`. The legs stand at
+  +-10.5 px and are never posed in the raid.
+- `GalactusModelFit` measures boxes unrotated and leaves out `crest*` / `prong*` and what hangs under them: the crown, the horns
+  and the cracks live there. Anything new above the helmet must too, or he shrinks.
+- Extra bones set by `GalactusRenderers.MobModel.extras`: `yoke_r` / `yoke_l` (shoulder plates, they tip up when an arm is
+  raised), `cracks` (FLAG_CRACKED) and `core_glow` (FLAG_CORE_OPEN). The two flags existed since v0.17.2 but were never drawn.
+- Test: `scratchpad/galactus_v01811_run.sh studio|win` plays in the finished jar with the modpack's mods.
 
 ## 5. Stage 1: the Shattered Orbit (`StageIslands`)
 11 islands (+1 per extra fighter, 19 max): the Anchor (r7, never smashed) + a hex ring of 6 + outer ring, 5-block gaps
