@@ -15592,7 +15592,7 @@
   "screen.projecthero.shang_chi.wheel": "Ring Wheel",
   "screen.projecthero.shang_chi.wheel.hint": "Let go to choose",
   "projecthero.shang_chi.construct.stilts": "Stilts",
-  "projecthero.shang_chi.construct.stilts.desc": "Rings stack up under your feet and carry you over walls, water and enemies. Space makes them longer, Sneak shorter. Below 5 blocks 2 rings go back to your arms, below 4 blocks 4, below 3 blocks 6, and you can punch, shoot and throw with those. R stomps while all ten are under you.",
+  "projecthero.shang_chi.construct.stilts.desc": "Rings under your feet carry you over walls, water and enemies. Space: longer, Sneak: shorter. Below 5 blocks 2 to 6 rings go back to your arms, so you can fight. With all ten, R stomps.",
   "projecthero.shang_chi.construct.platform": "Platform",
   "projecthero.shang_chi.construct.platform.desc": "Stand on the rings and glide slowly, 40 seconds. Space goes up, Sneak goes down.",
   "projecthero.shang_chi.construct.cage": "Cage",

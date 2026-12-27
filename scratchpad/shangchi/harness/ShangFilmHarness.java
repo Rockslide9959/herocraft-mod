@@ -551,8 +551,8 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		// down through every step, blows and a throw while low, and up again
 		Object[][] low = { pick(0, 0), hold(sneak, 30, 34), hold(sneak, 58, 64), hold(sneak, 88, 94), press(R, false, 122, 124), press(R, false, 130, 132), press(R, false, 138, 140), press(R, false, 160, 186),
 				press(G, false, 214, 216), hold(jump, 258, 264), hold(jump, 284, 290), hold(jump, 312, 320), press(R, false, 346, 348), srv(56, ShangFilmHarness::told), srv(86, ShangFilmHarness::told), srv(118, ShangFilmHarness::told), srv(224, ShangFilmHarness::told), srv(256, ShangFilmHarness::told), srv(283, ShangFilmHarness::told), srv(311, ShangFilmHarness::told), srv(344, ShangFilmHarness::told) };
-		clip("stilts_low", 380, () -> { field(24f); mobs(0, 4); fixed(5.6, 2.6, 2.2, 0, 2.9, 1.2); }, low);
-		clip("stilts_low_fp", 380, () -> { field(38f); bare(false); mobs(0, 4); eyes(); }, low);
+		clip("stilts_low", 380, () -> { field(24f); mobs(0, 4); fixed(6.6, 3.4, 2.0, 0, 3.6, 1.0); }, low);
+		clip("stilts_low_fp", 380, () -> { field(38f); mobs(0, 4); eyes(); }, low);
 		clip("stilts_low_wheel", 30, () -> { field(0f); eyes(); }, when(2, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = 0; mc.setScreen(new com.projecthero.mod.client.shangchi.RingWheelScreen()); }), when(28, () -> { com.projecthero.mod.client.shangchi.RingWheelScreen.forceHover = -1; mc.setScreen(null); }));
 		clip("stilts_with", 120, () -> { field(10f); bumps.run(); with(3.6, 0.2, 2, -0.8); }, pick(0, 0), hold(w, 40, 118));
 		both("platform", 120, 6f, none, () -> with(3.2, 1.2, 2, 0.7), pick(1, 0), hold(jump, 24, 44), hold(w, 40, 112));
@@ -895,9 +895,9 @@ public final class ShangFilmHarness implements ClientModInitializer {
 	}
 
 	private static long began, last;
-	private static int was, hits;
+	private static int stage;
 	private static float lost;
-	private static boolean skipped;
+
 
 	/** On the server, every tick: what somebody without the rings does to him, key by key; and the times. */
 	private static void kungFu(ServerPlayer p) {
@@ -910,16 +910,16 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		lost += Math.max(0, p.getMaxHealth() - p.getHealth());
 		p.setHealth(p.getMaxHealth());
 		if (m.mode() != 1) {
-			if (was == 5) {
+			if (stage == 5) {
 				System.out.println(String.format("[HARNESS] phase 5: %.1f s, he took %.0f off the fighter", (now - began) / 20.0, lost));
-				was = 0;
+				stage = 0;
 				if (only.equals("long_fight")) { System.out.println("[HARNESS] done"); Runtime.getRuntime().halt(0); }
 			}
 			return;
 		}
 		if (m.scene()) {
-			if (was == m.phase() && was > 0 && began > 0) {
-				System.out.println(String.format("[HARNESS] phase %d: %.1f s, he took %.0f off the fighter, health now %.0f of %.0f, pieces %d", was, (now - began) / 20.0, lost, m.getHealth(), m.getMaxHealth(), Integer.bitCount(m.alive())));
+			if (stage == m.phase() && stage > 0 && began > 0) {
+				System.out.println(String.format("[HARNESS] phase %d: %.1f s, he took %.0f off the fighter, health now %.0f of %.0f, pieces %d", stage, (now - began) / 20.0, lost, m.getHealth(), m.getMaxHealth(), Integer.bitCount(m.alive())));
 			}
 			began = 0;
 			com.projecthero.mod.shangchi.temple.MasterScenes.skip(p, new com.projecthero.mod.shangchi.network.MasterSkipPayload(m.getId()));
@@ -927,7 +927,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 		if (began == 0) {
 			began = now;
-			was = m.phase();
+			stage = m.phase();
 			lost = 0;
 		}
 		if ((now - began) % 200 == 199) {
