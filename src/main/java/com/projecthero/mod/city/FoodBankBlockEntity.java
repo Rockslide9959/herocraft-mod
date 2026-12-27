@@ -157,6 +157,9 @@ public class FoodBankBlockEntity extends BlockEntity {
 
 	/** Free beds around the bank, minus the villagers already waiting for one. */
 	public int roomForNewcomers(ServerLevel level) {
+		if (com.projecthero.mod.city.big.BigCities.crowded(level, worldPosition)) {
+			return 0; // the City is full
+		}
 		PoiManager poi = level.getPoiManager();
 		long free = poi.getCountInRange(h -> h.is(PoiTypes.HOME), worldPosition, HOME_RADIUS, PoiManager.Occupancy.HAS_SPACE);
 		List<Villager> people = level.getEntitiesOfClass(Villager.class, new AABB(worldPosition).inflate(HOME_RADIUS), Villager::isAlive);

@@ -49,6 +49,9 @@ public final class StreetNet {
 	private final Map<BlockPos, Integer> at = new HashMap<>();
 	private final Map<Integer, List<Integer>> doors = new HashMap<>();
 	private final Map<Long, List<Integer>> grid = new HashMap<>();
+	/** Nodes on the avenues: people rather walk there, past the shops. */
+	private final java.util.BitSet avenues = new java.util.BitSet();
+	private static final float AVENUE = 0.6f;
 
 	private StreetNet(CityPlan plan) {
 		this.plan = plan;
@@ -143,11 +146,11 @@ public final class StreetNet {
 				if (!underground && l.kind().ordinal() >= Kind.STAIRS.ordinal()) {
 					continue;
 				}
-				float c = cost[n] + l.length() * (l.kind() == Kind.CROSSING ? 1.3f : l.kind() == Kind.METRO ? 0.3f : 1);
+				float c = cost[n] + l.length() * (l.kind() == Kind.CROSSING ? 1.3f : l.kind() == Kind.METRO ? 0.3f : 1) * (avenues.get(n) && avenues.get(l.to()) ? AVENUE : 1);
 				if (c < cost[l.to()]) {
 					cost[l.to()] = c;
 					back[l.to()] = n;
-					float guess = (float) Math.sqrt(nodes.get(l.to()).pos().distSqr(goal)) * (underground ? 0.3f : 1);
+					float guess = (float) Math.sqrt(nodes.get(l.to()).pos().distSqr(goal)) * (underground ? 0.3f : AVENUE);
 					open.add(new float[] {c + guess, l.to(), c});
 				}
 			}
@@ -209,11 +212,13 @@ public final class StreetNet {
 	private static final class Line {
 		final boolean x;
 		final int c;
+		final boolean avenue;
 		int a0;
 		int a1;
 		final java.util.TreeSet<Integer> stops = new java.util.TreeSet<>();
 
-		Line(boolean x, int c, int a0, int a1) {
+		Line(boolean x, int c, int a0, int a1, boolean avenue) {
+			this.avenue = avenue;
 			this.x = x;
 			this.c = c;
 			this.a0 = a0;
@@ -232,7 +237,7 @@ public final class StreetNet {
 			};
 			int far = plan.core + CityPlan.LEVEL_RING - 1; // beyond, the land is as nature made it
 			for (int side = off == 0 ? 1 : -1; side <= 1; side += 2) {
-				lines.add(new Line(r.alongX(), r.c() + side * off, Math.max(-far, r.a0()), Math.min(far, r.a1())));
+				lines.add(new Line(r.alongX(), r.c() + side * off, Math.max(-far, r.a0()), Math.min(far, r.a1()), r.kind() == Road.Kind.AVENUE));
 			}
 		}
 		// a side street stops at the edge of the bigger one: let it reach the pavement's line
@@ -286,7 +291,13 @@ public final class StreetNet {
 						gap |= s == CityPlan.RIVER;
 					}
 					if (!gap) {
-						link(node(l.x ? street(last, l.c) : street(l.c, last), -1), node(l.x ? street(a, l.c) : street(l.c, a), -1), kind);
+						int from = node(l.x ? street(last, l.c) : street(l.c, last), -1);
+						int to = node(l.x ? street(a, l.c) : street(l.c, a), -1);
+						if (l.avenue) {
+							avenues.set(from);
+							avenues.set(to);
+						}
+						link(from, to, kind);
 					}
 				}
 				last = a;

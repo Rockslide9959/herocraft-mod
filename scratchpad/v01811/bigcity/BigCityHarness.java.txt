@@ -147,6 +147,15 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	private static void tick(Minecraft mc) {
+		if (reopen > 0 && mc.player == null) {
+			if (reopen++ == 40) {
+				mc.createWorldOpenFlows().openWorld(world, () -> log("not opened"));
+			} else if (reopen == 2400) {
+				log("gave up reopening, screen " + mc.screen);
+				mc.stop();
+			}
+			return;
+		}
 		if (mc.screen instanceof TitleScreen && !created) {
 			if (wait++ > 20) {
 				created = true;
@@ -154,6 +163,7 @@ public final class BigCityHarness implements ClientModInitializer {
 				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
 				rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
 				LevelSettings s = new LevelSettings("BIGCITY_" + System.currentTimeMillis(), GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+				world = s.levelName();
 				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(Long.parseLong(args[0]), true, false),
 						r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
 			}
@@ -166,6 +176,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			mc.options.hideGui = true;
 			mc.options.framerateLimit().set(260);
 			mc.options.pauseOnLostFocus = false;
+			mc.options.simulationDistance().set(12); // as in the modpack
 			mc.options.entityDistanceScaling().set(1.0);
 			mc.options.broadcastOptions();
 		}
@@ -222,7 +233,13 @@ public final class BigCityHarness implements ClientModInitializer {
 				mc.stop();
 			}
 		}
+		if (who != null) {
+			follow(mc);
+		}
 		if (eye != null) {
+		if (mc.player == null) { // a step has just left the world
+			return;
+		}
 			mc.player.getAbilities().flying = true;
 			mc.player.onUpdateAbilities();
 			Vec3 d = look.subtract(eye);
@@ -284,6 +301,20 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "repair" -> repair();
 			case "film" -> films(j[1], j[2]);
 			case "rooms" -> rooms();
+			case "life" -> life();
+			case "restart" -> restart();
+			case "crowd" -> {
+				distance(12);
+				time(10);
+				int[] m = plan.crossing(4);
+				until(400, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
+				clock(true);
+				crowd(6800);
+				crowd(11000);
+				clock(false);
+			}
+			case "day" -> day();
+			case "streets" -> streets();
 			case "top" -> top(j[1]);
 			case "builders" -> builders();
 			default -> log("unknown job " + j[0]);
@@ -785,6 +816,301 @@ public final class BigCityHarness implements ClientModInitializer {
 						.forEach(e -> log("   " + e.getValue() * 100 / n + "% " + e.getKey()));
 			}
 		}));
+	}
+
+	private static void sprint(int ticks) {
+		until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(ticks)), () -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+	}
+
+	private static void clock(boolean on) {
+		step(5, () -> server(p -> p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(on, p.server)));
+	}
+
+	private static Citizens.Town town(ServerLevel level) {
+		return Citizens.get(level).town(plan.id());
+	}
+
+	/** A whole day seen from one crossing: who is a villager, are they where their day says, do they sleep, what does it cost. */
+	private static void life() {
+		distance(12);
+		time(23900);
+		int[] q = plan.crossing(plan.n * plan.n / 2);
+		Vec3 a = at(q[0] + 2, q[1] + 36, 7), b = at(q[0], q[1] - 6, 1);
+		until(200, 2400, () -> go(a, b), BigCityHarness::drawn);
+		clock(true);
+		for (int i = 0; i < 25; i++) {
+			int n = i;
+			sprint(1000);
+			step(60, () -> {
+			});
+			step(3, () -> server(p -> count(p.serverLevel(), n)));
+			step(2, () -> grab(new File(OUT, "life"), String.format("h%02d", n)));
+		}
+		clock(false);
+	}
+
+	private static void count(ServerLevel level, int n) {
+		Citizens.Town t = town(level);
+		if (t == null) {
+			log("life: no people yet");
+			return;
+		}
+		Map<String, Integer> all = new java.util.TreeMap<>(), real = new java.util.TreeMap<>(), astray = new java.util.TreeMap<>();
+		int sleeping = 0, outside = 0, gone = 0, bare = 0;
+		Set<java.util.UUID> ids = new HashSet<>();
+		for (Citizen c : t.people()) {
+			DayPlan.Part part = Citizens.doing(level, c);
+			String d = part == null ? "?" : part.doing().name();
+			all.merge(d, 1, Integer::sum);
+			if (!c.real()) {
+				continue;
+			}
+			if (!(level.getEntity(c.uuid) instanceof net.minecraft.world.entity.npc.Villager v)) {
+				gone++;
+				continue;
+			}
+			ids.add(v.getUUID());
+			real.merge(d, 1, Integer::sum);
+			sleeping += v.isSleeping() ? 1 : 0;
+			outside += level.canSeeSky(v.blockPosition().above()) ? 1 : 0;
+			bare += !v.isBaby() && c.profession() != v.getVillagerData().getProfession() ? 1 : 0;
+			BlockPos w = Citizens.whereabouts(level, c);
+			if (w != null && Math.sqrt(w.distSqr(v.blockPosition())) > 24) {
+				astray.merge(d, 1, Integer::sum);
+				if (astray.size() < 3 && n % 4 == 0) {
+					log("   astray: " + c.name() + " " + d + " is at " + v.blockPosition().toShortString() + ", should be at " + w.toShortString() + ", next " + (c.walk == null || c.walk.route == null ? "-" : c.walk.route.get(c.walk.next).toShortString()));
+				}
+			}
+		}
+		int others = 0;
+		for (Entity e : level.getAllEntities()) {
+			others += e.getType() == EntityType.VILLAGER && !ids.contains(e.getUUID()) ? 1 : 0;
+		}
+		log("life " + level.getDayTime() + ": people " + t.people().size() + " " + all + ", villagers here " + real + ", sleeping " + sleeping + ", under the open sky " + outside + ", astray " + astray
+				+ ", missing " + gone + ", wrong job " + bare + ", villagers nobody knows " + others + ", helped on " + Citizens.helped + ", died " + t.deaths() + ", tick ms " + level.getServer().getAverageTickTimeNanos() / 100000 / 10.0);
+	}
+
+	private static java.util.UUID who;
+	private static boolean filming;
+	private static double turn = 0.7;
+
+	/** Over the shoulder of the person being filmed, never through a wall. */
+	private static void follow(Minecraft mc) {
+		Entity e = null;
+		for (Entity x : mc.level.entitiesForRendering()) {
+			if (x.getUUID().equals(who)) {
+				e = x;
+			}
+		}
+		if (e != null) {
+			Vec3 head = e.position().add(0, 1.5, 0);
+			Vec3 best = null;
+			double far = 0;
+			double back = Math.toRadians(e.getYRot() - 90) + turn;
+			for (int i = 0; i < 12; i++) {
+				double w = back + (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * Math.PI / 6;
+				Vec3 to = head.add(Math.cos(w) * 5.5, 1.6, Math.sin(w) * 5.5);
+				double d = mc.level.clip(new ClipContext(head, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getLocation().distanceTo(head) - 0.35;
+				if (d > far + 1.2) {
+					far = d;
+					best = head.add(to.subtract(head).normalize().scale(d));
+				}
+			}
+			if (best != null) {
+				eye = eye == null || eye.distanceTo(best) > 14 || mc.level.clip(new ClipContext(head, eye, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getType() != net.minecraft.world.phys.HitResult.Type.MISS
+						? best : eye.lerp(best, 0.12);
+				look = look == null || look.distanceTo(head) > 10 ? head : look.lerp(head, 0.35);
+			}
+		}
+		if (filming) {
+			grab(filmDir, String.format("f%05d", ++frame));
+		}
+	}
+
+	private static void scene(String name, int at, int frames) {
+		until(20, 12000, () -> server(p -> {
+			int wait = at - (int) p.serverLevel().getDayTime();
+			if (wait > 0) {
+				p.server.tickRateManager().requestGameToSprint(wait);
+			}
+		}), () -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+		step(50, () -> {
+		});
+		step(frames, () -> {
+			filming = true;
+			log("scene " + name + " from frame " + (frame + 1));
+		});
+		step(1, () -> filming = false);
+	}
+
+	private static void day() {
+		distance(10);
+		time(10);
+		int[] q = plan.crossing(plan.n * plan.n / 2);
+		Vec3 a = at(q[0], q[1] + 20, 20);
+		until(200, 2400, () -> go(a, a.add(1, -4, -10)), BigCityHarness::drawn);
+		step(20, () -> server(p -> {
+			ServerLevel level = p.serverLevel();
+			Citizen star = null;
+			double best = Double.MAX_VALUE;
+			for (Citizen c : town(level).people()) {
+				if (c.plan == null || c.child(0) || c.jobStand == null) {
+					continue;
+				}
+				Set<DayPlan.Doing> does = new HashSet<>();
+				c.plan.parts().forEach(x -> does.add(x.doing()));
+				double d = Math.hypot(c.homeStand.getX() - a.x, c.homeStand.getZ() - a.z) + 4 * Math.abs(c.homeStand.getY() - a.y + 20) + (plan.lots.get(c.homeLot).type().contains("house") ? 0 : 200);
+				if (!plan.lots.get(c.jobLot).type().equals("stalls") && does.contains(DayPlan.Doing.LUNCH) && does.contains(DayPlan.Doing.SHOP) && d < best) {
+					best = d;
+					star = c;
+				}
+			}
+			log("the star is " + star.name() + ", " + star.profession().name() + ", lives in " + plan.lots.get(star.homeLot).type() + ", works in " + plan.lots.get(star.jobLot).type());
+			p.teleportTo(level, star.homeStand.getX() + 0.5, star.homeStand.getY() + 1, star.homeStand.getZ() + 0.5, 0, 0);
+			eye = Vec3.atCenterOf(star.homeStand.above());
+			look = eye.add(1, 0, 0);
+			filmDir = new File(OUT, "film_day");
+			frame = 0;
+			who = star.uuid;
+			DayPlan d = star.plan;
+			Minecraft.getInstance().execute(() -> {
+				scene("home", 60, 80);
+				int walks = 0;
+				for (int i = 1; i < d.parts().size(); i++) {
+					DayPlan.Part x = d.parts().get(i);
+					int end = i + 1 < d.parts().size() ? d.parts().get(i + 1).from() : 15000;
+					if (x.walk()) {
+						scene("walk " + ++walks, x.from() + 60, 140);
+						if (end - x.from() > 500) {
+							scene("walk " + walks + " further", (x.from() + end) / 2, 160);
+						}
+					} else {
+						scene(x.doing().name(), Math.min(end - 200, x.from() + 250), 120);
+					}
+				}
+				scene("asleep", 15000, 100);
+				step(5, () -> who = null);
+			});
+		}));
+		clock(true);
+		step(60, () -> {
+		});
+	}
+
+	private static int[] lane;
+	private static String world;
+	private static int reopen;
+
+	/** Out of the world and in again: is everybody still there, once? */
+	private static void restart() {
+		time(6500);
+		int[] m = plan.crossing(4);
+		until(400, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
+		step(5, () -> server(p -> count(p.serverLevel(), 1)));
+		step(2, () -> {
+			reopen = 1;
+			Minecraft mc = Minecraft.getInstance();
+			mc.level.disconnect();
+			mc.disconnect();
+			mc.setScreen(new TitleScreen());
+		});
+		step(100, () -> go(eye, look));
+		step(5, () -> server(p -> count(p.serverLevel(), 1)));
+		step(400, () -> {
+		});
+		step(5, () -> server(p -> count(p.serverLevel(), 1)));
+	}
+
+	private static double[] crowd;
+
+	/** Once around the open place with the most people on it. */
+	private static void crowd(int time) {
+		int[] m = plan.crossing(4);
+		until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(Math.max(1, time - 200 - (int) p.serverLevel().getDayTime()))),
+				() -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+		step(100, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)));
+		step(20, () -> server(p -> {
+			List<Vec3> all = new ArrayList<>();
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				if (e.getType() == EntityType.VILLAGER && p.serverLevel().canSeeSky(e.blockPosition().above(5))) {
+					all.add(e.position());
+				}
+			}
+			int most = 0;
+			for (Vec3 a : all) {
+				int n = 0;
+				for (Vec3 b : all) {
+					n += a.distanceToSqr(b) < 196 ? 1 : 0;
+				}
+				if (n > most) {
+					most = n;
+					crowd = new double[] {a.x, a.y, a.z};
+				}
+			}
+			log("crowd at " + time + ": " + most + " people within 14 blocks of " + java.util.Arrays.toString(crowd));
+		}));
+		until(100, 1500, () -> go(new Vec3(crowd[0] + 13, crowd[1] + 5, crowd[2]), new Vec3(crowd[0], crowd[1] + 1, crowd[2])), BigCityHarness::drawn);
+		step(2, () -> {
+			List<Vec3[]> p = new ArrayList<>();
+			for (int i = 0; i < 300; i++) {
+				double a = i / 300.0 * Math.PI * 1.5;
+				p.add(new Vec3[] {new Vec3(crowd[0] + Math.cos(a) * 13, crowd[1] + 5, crowd[2] + Math.sin(a) * 13), new Vec3(crowd[0], crowd[1] + 1, crowd[2])});
+			}
+			filmDir = new File(OUT, "film_crowd_" + time);
+			frame = 0;
+			filmT0 = System.nanoTime();
+			path = p;
+		});
+	}
+
+	/** Slow walks at eye height along busy streets: morning, lunch, evening. */
+	private static void streets() {
+		distance(12);
+		time(10);
+		int[][] when = {{1300, 4}, {6300, 3}, {10200, 3}, {12400, 4}};
+		int[] m = plan.crossing(4);
+		until(200, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
+		clock(true);
+		for (int[] w : when) {
+			until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(Math.max(1, w[0] - 300 - (int) p.serverLevel().getDayTime()))),
+					() -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+			step(60, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)));
+			step(20, () -> server(p -> { // the stretch of avenue with the most people on it
+				int most = -1;
+				for (int d = 0; d < plan.type.length; d++) {
+					int[] q = plan.crossing(d);
+					for (int k = 0; k < 4; k++) {
+						int dx = new int[] {0, 1, 0, -1}[k], dz = new int[] {-1, 0, 1, 0}[k];
+						int n = 0;
+						for (Entity e : p.serverLevel().getAllEntities()) {
+							double u = e.getX() - plan.cx - q[0], v = e.getZ() - plan.cz - q[1];
+							double on = u * dx + v * dz, off = Math.abs(u * dz - v * dx);
+							n += e.getType() == EntityType.VILLAGER && on > -40 && on < 40 && off < 10 && p.serverLevel().canSeeSky(e.blockPosition().above(12)) ? 1 : 0;
+						}
+						if (n > most) {
+							most = n;
+							lane = new int[] {q[0] - dx * 50, q[1] - dz * 50, dx, dz};
+						}
+					}
+				}
+				log("street at " + w[0] + ": " + most + " people on the stretch");
+			}));
+			until(100, 1500, () -> go(at(lane[0], lane[1], 3.0), at(lane[0] + lane[2] * 40, lane[1] + lane[3] * 40, 1.5)), BigCityHarness::drawn);
+			step(2, () -> {
+				List<Vec3[]> p = new ArrayList<>();
+				Vec3 from = at(lane[0], lane[1], 3.0);
+				for (int i = 0; i < 260; i++) {
+					Vec3 e = from.add(lane[2] * i * 0.2, 0, lane[3] * i * 0.2);
+					double turn = Math.sin(i / 40.0) * 8;
+					p.add(new Vec3[] {e, e.add(lane[2] * 30 - lane[3] * turn, -2.2, lane[3] * 30 + lane[2] * turn)});
+				}
+				filmDir = new File(OUT, "film_street_" + w[0]);
+				frame = 0;
+				filmT0 = System.nanoTime();
+				path = p;
+			});
+		}
+		clock(false);
 	}
 
 	private static void films(String what, String when) {

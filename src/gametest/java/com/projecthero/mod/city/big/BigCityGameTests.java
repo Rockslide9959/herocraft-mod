@@ -232,6 +232,61 @@ public class BigCityGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** Everybody has a bed of their own, nobody shares a workplace, and the depots have their builders. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void bigCityPeopleHaveHomesAndJobs(GameTestHelper helper) {
+		CityPlan p = plan(5, 600);
+		CityPlaces places = CityPlaces.now(p);
+		Citizens.Town t = Citizens.found(p, places, 0);
+		helper.assertTrue(t.people().size() == Citizens.full(p), "people " + t.people().size());
+		Set<Object> beds = new HashSet<>();
+		Set<Object> sites = new HashSet<>();
+		int working = 0;
+		int builders = 0;
+		int cops = 0;
+		for (Citizen c : t.people()) {
+			helper.assertTrue(c.bed() != null && beds.add(c.bed()), c.name() + " has a bed of their own");
+			if (c.workplace() != null) {
+				working++;
+				helper.assertTrue(sites.add(c.workplace()), c.name() + " has a workplace of their own");
+				builders += c.profession() == com.projecthero.mod.city.CityBlocks.REPAIR_WORKER ? 1 : 0;
+				cops += c.profession() == com.projecthero.mod.city.CityBlocks.CITY_COP ? 1 : 0;
+			}
+			Citizen back = Citizen.load(c.save());
+			helper.assertTrue(back.save().equals(c.save()), "somebody saved comes back as they were");
+		}
+		int wanted = 0;
+		for (Lot l : p.lots()) {
+			wanted += CityPlan.benches(l);
+		}
+		helper.assertTrue(builders == wanted, "builders " + builders + " of " + wanted);
+		helper.assertTrue(cops > 0, "police");
+		helper.assertTrue(working >= t.people().size() * 3 / 4, "working " + working);
+		helper.succeed();
+	}
+
+	/** A day has no gaps, moves on without jumps, and ends at home. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void bigCityDaysEndAtHome(GameTestHelper helper) {
+		CityPlan p = plan(5, 600);
+		CityPlaces places = CityPlaces.now(p);
+		int streets = 0;
+		for (Citizen c : Citizens.found(p, places, 0).people()) {
+			DayPlan d = DayPlan.make(places, c, c.child(0), 3, -1);
+			int from = -1;
+			for (DayPlan.Part part : d.parts()) {
+				helper.assertTrue(part.from() >= from, c.name() + "'s day goes backwards");
+				from = part.from();
+			}
+			helper.assertTrue(d.at(0).doing() == DayPlan.Doing.HOME && d.at(16000).doing() == DayPlan.Doing.HOME, c.name() + " sleeps at home");
+			streets += d.at(12300).walk() ? 1 : 0;
+			DayPlan first = DayPlan.make(places, c, false, 4, 2000);
+			helper.assertTrue(first.at(2050).doing() == DayPlan.Doing.ARRIVE && first.at(16000).doing() == DayPlan.Doing.HOME, "newcomers get off the train and find their home");
+		}
+		helper.assertTrue(streets > 60, "on the streets in the evening " + streets);
+		helper.succeed();
+	}
+
 	private static boolean pumpkinAtEdge(ChunkCanvas c) {
 		for (int i = 0; i < c.cells.length; i++) {
 			int x = i & 15;

@@ -627,6 +627,38 @@ No other surface structure within 7 chunks, no trees, ponds or cave features ins
 `BigCityGameTests` (same seed same City, chunks independent of order, doors on the street net, marks, old spread
 unchanged). In-game harness: `scratchpad/v01811/bigcity/`.
 
+### The people (`Citizens`, City v2 part 3)
+
+Everybody in a 600-block City has a name, a bed, usually a workplace, and a day of their own.
+
+- **`CityPlaces`** reads homes, workplaces and places to go out to from the plan and its models (worked out once, off the
+  server thread). `jobs` is in the order it should be filled: police, builders, hospital, fire station, then a mix.
+- **`Citizens`** (SavedData `projecthero_citizens`, one per level) holds one `Town` per City with about 250 `Citizen` records.
+  They are made the first time a player comes within 200 blocks of the City. The villagers put down with the blocks are
+  not placed any more (`CityWriter`); any that carry `projecthero_city_founder` are swapped for records.
+- **Record or villager.** within about 128 blocks of a player (less with a short simulation distance) a citizen is a real
+  villager. Beyond about 160 they are a record again, and where they are follows from the clock (`DayPlan.whereAt`).
+  Repair Workers stay villagers wherever the City is loaded, because repairs look for builders among the villagers.
+- **Never twice.** The entity carries the tag `projecthero_citizen:<city>:<number>:<serial>`; the serial goes up each time
+  somebody appears. An entity loaded from an old chunk with a smaller serial, or whose citizen is a record, is discarded.
+- **`DayPlan`**: home, walk to work by about 1700-2200, lunch near work with the people from the same building, work until
+  about 9000, shops and parks, home by about 13000. Children go to school. Routes come from `StreetNet`.
+  One in four works from noon until late, half of the others run an errand in the morning, and lunch is staggered, so the
+  streets are not empty between the rush hours.
+- **`Indoors`** searches each building model from its doors over floors, stairs and slabs. Only beds, workplaces and outings
+  that can be reached from the street are handed out (police and builders are placed anyway). A way through a building has a
+  point about every four cells, **never in a doorway**: nobody can be sent into a closed door, only past it. Routes drop
+  the street network's door points for the same reason.
+- **Fuller streets.** `StreetNet` makes avenues cheaper than side streets (`AVENUE`), and `CityPlaces.quiet` prefers homes
+  and jobs near the middle. `Citizens.lane` spreads people one block to either side so they do not walk in single file.
+- **`Citizens.steer`** runs after the villager's brain (`CityVillagers`) and only sets walk targets, point by point. It
+  leaves them alone while they trade, panic, sleep at home, fight, put out fires, repair, or are a crime's victim.
+  Somebody stuck for 8 seconds is put at the next point once no player can see them.
+- **Filling up again.** Deaths leave a gap. Every in-game hour a City below its number may get a child (born at home) or a
+  newcomer by train, more often the safer the City (`Town.safety`: deaths and crimes lower it, time brings it back).
+- Numbers for the City Table (part 4): `Town.people/births/movedIn/deaths/safety`, `Citizens.doing`, `Citizens.whereabouts`.
+- Switch: `bigCity.villagerLives` (on). The older 240-block Cities keep ordinary villagers.
+
 ### Drawings and other places (v0.18.11)
 
 - `Drawings`: a chunk of a big City is drawn on its own low-priority thread as soon as it loads, and kept in a small form

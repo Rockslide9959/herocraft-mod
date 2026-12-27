@@ -1,0 +1,997 @@
+package com.projecthero.mod.city.big;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.city.CityBlocks;
+import com.projecthero.mod.city.CityConfig;
+import com.projecthero.mod.city.CityCops;
+import com.projecthero.mod.city.CityRepair;
+import com.projecthero.mod.city.CityServices;
+import com.projecthero.mod.crime.CrimeAI;
+import com.projecthero.mod.crime.Crimes;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * City v2 part 3: the people of the big Cities. Everybody has a name, a home, usually a job, and a day of their own
+ * ({@link DayPlan}).
+ *
+ * <p><b>Near a player</b> a citizen is a real villager, and {@link #steer} walks them along the pavements to wherever
+ * their day says. <b>Far away</b> they are only a record: where they are follows from the clock, so somebody who left for
+ * work across town arrives on time although nobody was there to see it, and costs the server nothing on the way.
+ *
+ * <p><b>Nobody is ever there twice.</b> A villager carries a tag with its City, its number and how many times it has been
+ * put into the world. Whatever turns up from an old chunk with a smaller count is an old copy, and goes.
+ */
+public final class Citizens extends SavedData {
+	private static final String FILE = "projecthero_citizens";
+	private static final SavedData.Factory<Citizens> FACTORY = new SavedData.Factory<>(Citizens::new, Citizens::load, null);
+	private static final String TAG = "projecthero_citizen:";
+	private static final int SLICES = 20;
+	private static final int HOUR = 1000;
+
+	/** One City's people. */
+	public static final class Town {
+		public final long id;
+		private final List<Citizen> people = new ArrayList<>();
+		private final Map<Integer, Citizen> byId = new HashMap<>();
+		private int nextId;
+		private long lastHour = Long.MIN_VALUE;
+		/** 0 to 1. Deaths and crimes take from it, quiet days give it back; a safe City fills up faster. */
+		private double safety = 1;
+		private int births;
+		private int movedIn;
+		private int deaths;
+
+		private Town(long id) {
+			this.id = id;
+		}
+
+		public List<Citizen> people() {
+			return people;
+		}
+
+		public double safety() {
+			return safety;
+		}
+
+		public int births() {
+			return births;
+		}
+
+		public int movedIn() {
+			return movedIn;
+		}
+
+		public int deaths() {
+			return deaths;
+		}
+
+		private Citizen add() {
+			Citizen c = new Citizen(nextId++);
+			people.add(c);
+			byId.put(c.id, c);
+			return c;
+		}
+	}
+
+	private record Live(Town town, CityPlan plan, CityPlaces places, Citizen who) {
+	}
+
+	private static final Map<UUID, Live> LIVE = new ConcurrentHashMap<>();
+	/** Villagers to look at once the tick is over: taking one out of the world while it is just coming in is not safe. */
+	private static final ArrayDeque<Villager> ARRIVED = new ArrayDeque<>();
+
+	private final Map<Long, Town> towns = new HashMap<>();
+
+	private Citizens() {
+	}
+
+	public static Citizens get(ServerLevel level) {
+		return level.getDataStorage().computeIfAbsent(FACTORY, FILE);
+	}
+
+	public static boolean active() {
+		return CityConfig.get().bigCity.villagerLives;
+	}
+
+	/** The people of a City, or null if nobody has been near it yet. */
+	public Town town(long city) {
+		return towns.get(city);
+	}
+
+	/** How many people a City is meant to have. */
+	public static int full(CityPlan p) {
+		return (int) Math.round(CityPlan.people * (p.size / 600.0) * (p.size / 600.0));
+	}
+
+	// ---------------------------------------------------------------- saving
+
+	static Citizens load(CompoundTag t, HolderLookup.Provider reg) {
+		Citizens d = new Citizens();
+		for (Tag x : t.getList("Towns", Tag.TAG_COMPOUND)) {
+			CompoundTag c = (CompoundTag) x;
+			Town town = new Town(c.getLong("Id"));
+			town.nextId = c.getInt("Next");
+			town.lastHour = c.getLong("Hour");
+			town.safety = c.getDouble("Safety");
+			town.births = c.getInt("Births");
+			town.movedIn = c.getInt("MovedIn");
+			town.deaths = c.getInt("Deaths");
+			for (Tag y : c.getList("People", Tag.TAG_COMPOUND)) {
+				Citizen who = Citizen.load((CompoundTag) y);
+				town.people.add(who);
+				town.byId.put(who.id, who);
+			}
+			d.towns.put(town.id, town);
+		}
+		return d;
+	}
+
+	@Override
+	public CompoundTag save(CompoundTag t, HolderLookup.Provider reg) {
+		ListTag list = new ListTag();
+		for (Town town : towns.values()) {
+			CompoundTag c = new CompoundTag();
+			c.putLong("Id", town.id);
+			c.putInt("Next", town.nextId);
+			c.putLong("Hour", town.lastHour);
+			c.putDouble("Safety", town.safety);
+			c.putInt("Births", town.births);
+			c.putInt("MovedIn", town.movedIn);
+			c.putInt("Deaths", town.deaths);
+			ListTag people = new ListTag();
+			town.people.forEach(p -> people.add(p.save()));
+			c.put("People", people);
+			list.add(c);
+		}
+		t.put("Towns", list);
+		return t;
+	}
+
+	// ---------------------------------------------------------------- events
+
+	static void initialize() {
+		ServerTickEvents.END_SERVER_TICK.register(Citizens::tick);
+		ServerEntityEvents.ENTITY_LOAD.register((e, level) -> {
+			if (e instanceof Villager v && !LIVE.containsKey(v.getUUID()) && (tagOf(v) != null || BigCities.at(level, v.blockPosition()) != null)) {
+				ARRIVED.add(v);
+			}
+		});
+		ServerEntityEvents.ENTITY_UNLOAD.register((e, level) -> {
+			if (e instanceof Villager v) {
+				left(level, v);
+			}
+		});
+		Crimes.addListener((level, crime) -> {
+			CityPlan p = BigCities.at(level, crime.center());
+			Town t = p == null || !active() ? null : get(level).town(p.id());
+			if (t != null) {
+				t.safety = Math.max(0, t.safety - 0.01);
+			}
+		});
+	}
+
+	private static void tick(MinecraftServer server) {
+		for (int n = ARRIVED.size(); n > 0; n--) {
+			Villager v = ARRIVED.poll();
+			if (active() && v.isAlive() && v.level() instanceof ServerLevel level) {
+				arrived(level, v);
+			}
+		}
+		if (!active()) {
+			return;
+		}
+		for (ServerLevel level : server.getAllLevels()) {
+			CitySites sites = CitySites.of(level);
+			if (sites == null || level.players().isEmpty()) {
+				continue;
+			}
+			for (CityPlan p : sites.known()) {
+				run(level, p, server.getTickCount());
+			}
+		}
+	}
+
+	private static double toCity(ServerLevel level, CityPlan p) {
+		double best = Double.MAX_VALUE;
+		for (ServerPlayer pl : level.players()) {
+			best = Math.min(best, Math.max(Math.abs(pl.getX() - p.cx), Math.abs(pl.getZ() - p.cz)) - p.half);
+		}
+		return best;
+	}
+
+	private static void run(ServerLevel level, CityPlan p, int tick) {
+		boolean near = toCity(level, p) < 200;
+		Citizens data = get(level);
+		Town town = data.towns.get(p.id());
+		if (town == null && !near) {
+			return;
+		}
+		CityPlaces places = CityPlaces.of(p);
+		if (places == null) {
+			return;
+		}
+		if (town == null) {
+			town = found(p, places, level.getGameTime());
+			data.towns.put(town.id, town);
+			data.setDirty();
+			ProjectHeroMod.LOGGER.info("[City] {} people live in the City at {} {}", town.people.size(), p.cx, p.cz);
+		}
+		if (level.getGameTime() - town.lastHour >= HOUR || town.lastHour > level.getGameTime()) {
+			town.lastHour = level.getGameTime();
+			hour(level, p, places, town);
+			data.setDirty();
+		}
+		if (near) {
+			for (int i = tick % SLICES; i < town.people.size(); i += SLICES) {
+				look(level, p, places, town, town.people.get(i));
+			}
+			if (tick % 200 == 0) {
+				data.setDirty();
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- the first people, newcomers, births
+
+	static Town found(CityPlan p, CityPlaces places, long now) {
+		Town t = new Town(p.id());
+		t.lastHour = now;
+		Rng rng = new Rng(p.id() * 31 + 17);
+		int n = full(p);
+		// whole households: a few beds in each building, one surname to a house
+		Map<Integer, List<CityPlaces.Home>> by = new java.util.LinkedHashMap<>();
+		places.homes.forEach(h -> by.computeIfAbsent(h.lot(), k -> new ArrayList<>()).add(h));
+		List<CityPlaces.Home> beds = new ArrayList<>();
+		for (int round = 0; beds.size() < 2 * n && round < 400; round++) {
+			boolean any = false;
+			for (List<CityPlaces.Home> h : by.values()) {
+				for (int k = 0; k < 2 && round * 2 + k < h.size(); k++) {
+					beds.add(h.get(round * 2 + k));
+					any = true;
+				}
+			}
+			if (!any) {
+				break;
+			}
+		}
+		int jobs = Math.min(places.jobs.size(), n - n / 10 - n / 20); // the rest are children, and people who have retired
+		for (int i = 0; i < n; i++) {
+			Citizen c = t.add();
+			c.uuid = new UUID(Rng.mix(p.id() + i * 2L), Rng.mix(p.id() * 17 + i * 2L + 1) & 0x3fffffffffffffffL | 0x8000000000000000L);
+			c.first = rng.below(CitizenNames.firsts());
+			c.last = rng.below(CitizenNames.lasts());
+			if (i < jobs) {
+				c.job(places.jobs.get(i));
+			} else if (i >= n - n / 10) {
+				c.born = now - rng.below(20000);
+			}
+			CityPlaces.Home best = null;
+			double least = Double.MAX_VALUE;
+			for (int k = 0; k < 8 && !beds.isEmpty(); k++) { // some live round the corner from work, some at the other end of town
+				CityPlaces.Home h = beds.get(rng.below(beds.size()));
+				double far = CityPlaces.quiet(p, h.stand()) * p.half / 3 + (c.jobStand == null ? 0 : Math.sqrt(h.stand().distSqr(c.jobStand)));
+				if (far < least) {
+					least = far;
+					best = h;
+				}
+			}
+			if (best != null) {
+				beds.remove(best);
+				c.home(best);
+				family(p, t, c);
+			}
+		}
+		return t;
+	}
+
+	private static boolean family(CityPlan p, Town t, Citizen c) {
+		String type = c.homeLot < 0 ? "" : p.lots.get(c.homeLot).type();
+		if (!type.contains("house") && !type.equals("villa")) {
+			return false;
+		}
+		for (Citizen o : t.people) {
+			if (o != c && o.homeLot == c.homeLot) {
+				c.last = o.last;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static CityPlaces.Home freeHome(CityPlaces places, Town t, int lot) {
+		Set<BlockPos> taken = new HashSet<>();
+		t.people.forEach(c -> taken.add(c.bed));
+		List<CityPlaces.Home> free = places.homes.stream().filter(h -> !taken.contains(h.bed()) && (lot < 0 || h.lot() == lot)).toList();
+		return free.isEmpty() ? null : free.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(free.size()));
+	}
+
+	/** The most needed job nobody has. */
+	private static CityPlaces.Job freeJob(CityPlaces places, Town t) {
+		Set<BlockPos> taken = new HashSet<>();
+		t.people.forEach(c -> taken.add(c.site));
+		for (CityPlaces.Job j : places.jobs) {
+			if (!taken.contains(j.site())) {
+				return j;
+			}
+		}
+		return null;
+	}
+
+	/** Every hour of the day: a City that lost people fills up again, with newcomers by train and children. */
+	private static void hour(ServerLevel level, CityPlan p, CityPlaces places, Town t) {
+		t.safety = Math.min(1, t.safety + 0.1 / 24);
+		int missing = full(p) - t.people.size();
+		if (missing <= 0) {
+			return;
+		}
+		double chance = Math.min(1, (0.2 + missing / 40.0) * (0.3 + 0.7 * t.safety));
+		if (level.random.nextDouble() < chance) {
+			welcome(level, p, places, t, level.random.nextInt(3) == 0);
+		}
+	}
+
+	static Citizen welcome(ServerLevel level, CityPlan p, CityPlaces places, Town t, boolean child) {
+		long now = level.getGameTime();
+		Citizen parent = null;
+		CityPlaces.Home home = null;
+		if (child) {
+			List<Citizen> grown = t.people.stream().filter(c -> !c.child(now) && c.homeLot >= 0).toList();
+			for (int k = 0; k < 8 && home == null && !grown.isEmpty(); k++) {
+				parent = grown.get(level.random.nextInt(grown.size()));
+				home = freeHome(places, t, parent.homeLot);
+			}
+		}
+		if (home == null) {
+			parent = null;
+			home = freeHome(places, t, -1);
+		}
+		if (home == null) {
+			return null;
+		}
+		CityPlaces.Job job = parent == null ? freeJob(places, t) : null;
+		Citizen c = t.add();
+		c.uuid = UUID.randomUUID();
+		c.first = level.random.nextInt(CitizenNames.firsts());
+		c.last = level.random.nextInt(CitizenNames.lasts());
+		c.home(home);
+		if (parent != null) {
+			c.last = parent.last;
+			c.born = now;
+			t.births++;
+		} else {
+			c.job(job);
+			family(p, t, c);
+			long at = level.getDayTime() + 200;
+			int time = (int) (at % DayPlan.DAY);
+			if (time > 11000) { // the last train has gone: tomorrow morning
+				at += DayPlan.DAY - time + 500;
+			}
+			c.arriveDay = at / DayPlan.DAY;
+			c.arriveAt = (int) (at % DayPlan.DAY);
+			t.movedIn++;
+		}
+		get(level).setDirty();
+		return c;
+	}
+
+	// ---------------------------------------------------------------- record or villager
+
+	private static DayPlan dayOf(CityPlaces places, Citizen c, long day, long now) {
+		if (c.plan != null && c.plan.day == day) {
+			return c.plan;
+		}
+		if (c.planning == null) {
+			boolean child = c.child(now);
+			int arriving = c.arriveDay == day ? c.arriveAt : c.arriveDay > day ? DayPlan.DAY : -1;
+			c.planning = CompletableFuture.supplyAsync(() -> DayPlan.make(places, c, child, day, arriving), net.minecraft.Util.backgroundExecutor());
+			return null;
+		}
+		if (!c.planning.isDone()) {
+			return null;
+		}
+		try {
+			c.plan = c.planning.join();
+		} catch (RuntimeException e) {
+			ProjectHeroMod.LOGGER.error("[City] can't plan {}'s day", c.name(), e);
+		}
+		c.planning = null;
+		return c.plan != null && c.plan.day == day ? c.plan : null;
+	}
+
+	private static double nearestPlayer(ServerLevel level, double x, double z) {
+		double best = Double.MAX_VALUE;
+		for (ServerPlayer p : level.players()) {
+			best = Math.min(best, Math.hypot(p.getX() - x, p.getZ() - z));
+		}
+		return best;
+	}
+
+	private static int simulated(ServerLevel level) {
+		return level.getServer().getPlayerList().getSimulationDistance() * 16;
+	}
+
+	/** Once a second for everybody: is this one a villager, and should they be? */
+	private static void look(ServerLevel level, CityPlan p, CityPlaces places, Town t, Citizen c) {
+		long now = level.getGameTime();
+		DayPlan plan = dayOf(places, c, level.getDayTime() / DayPlan.DAY, now);
+		if (!c.child(now) && c.site == null && c.born >= 0 && (now / SLICES) % 30 == 0) {
+			c.job(freeJob(places, t)); // grown up
+		}
+		if (c.real) {
+			if (!(level.getEntity(c.uuid) instanceof Villager v)) {
+				// its chunk is gone, and with it the villager: from here on the clock says where they are
+				if (c.missingSince < 0) {
+					c.missingSince = now;
+				} else if (now - c.missingSince > 200) {
+					c.real = false;
+					c.missingSince = -1;
+					LIVE.remove(c.uuid);
+				}
+				return;
+			}
+			c.missingSince = -1;
+			remember(level, p, c, v);
+			if (now - c.bodyAt > 2400) {
+				snapshot(level, c, v);
+			}
+			// (a builder stays as long as the place is awake; standing in land that is asleep nobody could go on with their day)
+			if ((!level.isPositionEntityTicking(v.blockPosition())
+					|| c.profession != CityBlocks.REPAIR_WORKER && nearestPlayer(level, v.getX(), v.getZ()) > Math.min(160, simulated(level) - 16)) && mayGo(v)) {
+				snapshot(level, c, v);
+				c.real = false;
+				LIVE.remove(c.uuid);
+				v.discard();
+			}
+			return;
+		}
+		if (plan == null) {
+			return;
+		}
+		int time = (int) (level.getDayTime() % DayPlan.DAY);
+		BlockPos at = plan.whereAt(time);
+		if (at == null || !level.isPositionEntityTicking(at)) {
+			return;
+		}
+		// (a builder is there wherever the City is awake: repairs look for builders among the villagers)
+		if (c.profession == CityBlocks.REPAIR_WORKER || nearestPlayer(level, at.getX(), at.getZ()) < Math.min(128, simulated(level) - 40)) {
+			appear(level, p, places, t, c, plan, time, at);
+		}
+	}
+
+	private static boolean mayGo(Villager v) {
+		return !v.isTrading() && !v.isPassenger() && !v.isLeashed() && v.getTarget() == null && !v.getTags().contains(CrimeAI.VICTIM_TAG);
+	}
+
+	private static void snapshot(ServerLevel level, Citizen c, Villager v) {
+		CompoundTag t = new CompoundTag();
+		v.saveWithoutId(t);
+		for (String k : new String[] {"SleepingX", "SleepingY", "SleepingZ", "Passengers"}) {
+			t.remove(k);
+		}
+		c.body = t;
+		c.bodyAt = level.getGameTime();
+	}
+
+	private static BlockPos room(ServerLevel level, BlockPos at) {
+		for (int r = 0; r <= 2; r++) {
+			for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -1, -r), at.offset(r, 1, r))) {
+				if (level.getBlockState(p).getFluidState().isEmpty() && level.getBlockState(p.below()).getFluidState().isEmpty()
+						&& !level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty()
+						&& level.noCollision(EntityType.VILLAGER.getDimensions().makeBoundingBox(p.getX() + 0.5, p.getY() + 0.52, p.getZ() + 0.5))) {
+					return p.immutable();
+				}
+			}
+		}
+		return null;
+	}
+
+	private static Villager appear(ServerLevel level, CityPlan p, CityPlaces places, Town t, Citizen c, DayPlan plan, int time, BlockPos at) {
+		BlockPos spot = room(level, at);
+		Villager v = spot == null ? null : EntityType.VILLAGER.create(level);
+		if (v == null) {
+			return null;
+		}
+		long now = level.getGameTime();
+		boolean fresh = c.body == null;
+		if (!fresh) {
+			v.load(c.body);
+		}
+		v.setUUID(c.uuid);
+		v.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, (c.id * 73 + time) % 360, 0);
+		v.setDeltaMovement(Vec3.ZERO);
+		if (fresh) {
+			v.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
+			v.setVillagerData(v.getVillagerData().setType(VillagerType.byBiome(level.getBiome(spot))));
+		}
+		if (c.child(now)) {
+			v.setAge((int) (now - c.born) - 24000);
+		} else if (v.isBaby()) {
+			v.setAge(0);
+		}
+		if (!v.isBaby() && c.profession != VillagerProfession.NONE && v.getVillagerData().getProfession() == VillagerProfession.NONE) {
+			v.setVillagerData(v.getVillagerData().setProfession(c.profession));
+			v.setVillagerXp(Math.max(1, v.getVillagerXp())); // (without any, the job would be lost again before the workplace is found)
+		}
+		v.setPersistenceRequired();
+		v.refreshBrain(level);
+		c.serial++;
+		mark(v, t, c);
+		c.real = true;
+		c.missingSince = -1;
+		c.walk = new Citizen.Walk();
+		LIVE.put(c.uuid, new Live(t, p, places, c));
+		remember(level, p, c, v);
+		if (!level.addFreshEntity(v)) {
+			c.real = false;
+			LIVE.remove(c.uuid);
+			return null;
+		}
+		if (plan.at(time).doing() == DayPlan.Doing.HOME && level.isNight() && c.bed != null && level.getBlockState(c.bed).getBlock() instanceof BedBlock
+				&& !level.getBlockState(c.bed).getValue(BedBlock.OCCUPIED)) {
+			v.startSleeping(c.bed);
+			v.getBrain().setMemory(MemoryModuleType.LAST_SLEPT, now);
+		}
+		return v;
+	}
+
+	private static void mark(Villager v, Town t, Citizen c) {
+		v.getTags().stream().filter(s -> s.startsWith(TAG)).toList().forEach(v::removeTag);
+		v.removeTag(CityWriter.FOUNDER_TAG);
+		v.addTag(TAG + t.id + ":" + c.id + ":" + c.serial);
+		label(v, c);
+	}
+
+	private static void label(Villager v, Citizen c) {
+		VillagerProfession p = v.getVillagerData().getProfession();
+		Component name = Component.literal(c.name());
+		if (!v.isBaby() && p != VillagerProfession.NONE) {
+			name = Component.translatable("entity.projecthero.citizen", c.name(),
+					Component.translatable(EntityType.VILLAGER.getDescriptionId() + "." + net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getKey(p).getPath()));
+		}
+		if (!name.equals(v.getCustomName())) {
+			v.setCustomName(name);
+		}
+	}
+
+	/** Keeps the villager's own memory of its bed and workplace in step with the record. */
+	private static void remember(ServerLevel level, CityPlan p, Citizen c, Villager v) {
+		var brain = v.getBrain();
+		VillagerProfession job = v.getVillagerData().getProfession();
+		if (c.profession != VillagerProfession.NONE && job == VillagerProfession.NONE && !v.isBaby()) {
+			v.setVillagerData(v.getVillagerData().setProfession(c.profession));
+			v.setVillagerXp(Math.max(1, v.getVillagerXp()));
+			v.refreshBrain(level);
+			brain = v.getBrain();
+		}
+		GlobalPos site = brain.getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+		if (site != null && site.dimension() == level.dimension() && job != VillagerProfession.NONE && (job != c.profession || !site.pos().equals(c.site))) {
+			c.profession = job; // they found themselves another job
+			c.site = site.pos();
+			BlockPos stand = room(level, site.pos().above(0));
+			c.jobStand = stand == null ? site.pos().above() : stand;
+			c.jobLot = p.lotIndexAt(site.pos().getX() - p.cx, site.pos().getZ() - p.cz);
+			c.plan = null;
+		} else if (site == null && c.site != null && !v.isBaby() && there(level, c.site)) {
+			brain.setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), c.site));
+			claim(level, c.site);
+		}
+		GlobalPos bed = brain.getMemory(MemoryModuleType.HOME).orElse(null);
+		if (bed == null && c.bed != null && there(level, c.bed)) {
+			brain.setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), c.bed));
+			claim(level, c.bed);
+		} else if (bed != null && c.bed == null) {
+			c.bed = bed.pos();
+			BlockPos stand = room(level, bed.pos());
+			c.homeStand = stand == null ? bed.pos().above() : stand;
+			c.homeLot = p.lotIndexAt(bed.pos().getX() - p.cx, bed.pos().getZ() - p.cz);
+			c.plan = null;
+		}
+		label(v, c);
+	}
+
+	/** True unless the spot is loaded and the bed or workplace isn't there any more. */
+	private static boolean there(ServerLevel level, BlockPos pos) {
+		return !level.isLoaded(pos) || net.minecraft.world.entity.ai.village.poi.PoiTypes.hasPoi(level.getBlockState(pos));
+	}
+
+	private static void claim(ServerLevel level, BlockPos pos) {
+		if (level.isLoaded(pos)) {
+			level.getPoiManager().take(h -> true, (h, p) -> p.equals(pos), pos, 1);
+		}
+	}
+
+	private static long[] tagOf(Villager v) {
+		for (String s : v.getTags()) {
+			if (s.startsWith(TAG)) {
+				String[] x = s.substring(TAG.length()).split(":");
+				return new long[] {Long.parseLong(x[0]), Long.parseLong(x[1]), Long.parseLong(x[2])};
+			}
+		}
+		return null;
+	}
+
+	/** A villager came into the world by some other way than {@link #appear}: from an old chunk, or born. */
+	private static void arrived(ServerLevel level, Villager v) {
+		if (LIVE.containsKey(v.getUUID())) {
+			return;
+		}
+		CityPlan p = BigCities.at(level, v.blockPosition());
+		long[] tag = tagOf(v);
+		Citizens data = get(level);
+		if (tag != null) {
+			Town t = data.towns.get(tag[0]);
+			Citizen c = t == null ? null : t.byId.get((int) tag[1]);
+			CitySites sites = CitySites.of(level);
+			CityPlan home = sites == null ? null : sites.byId(tag[0]);
+			CityPlaces places = home == null ? null : CityPlaces.of(home);
+			if (home != null && places == null) {
+				ARRIVED.add(v); // (the City is still being worked out)
+				return;
+			}
+			if (c == null || tag[2] < c.serial || !c.real && tag[2] == c.serial) {
+				v.discard();
+				return;
+			}
+			if (home != null) {
+				c.real = true;
+				c.serial = (int) tag[2];
+				c.missingSince = -1;
+				c.walk = new Citizen.Walk();
+				LIVE.put(v.getUUID(), new Live(t, home, places, c));
+			}
+			return;
+		}
+		if (p == null) {
+			return;
+		}
+		if (v.getTags().contains(CityWriter.FOUNDER_TAG)) {
+			v.discard(); // everybody who lives here has a record of their own now
+			return;
+		}
+		Town t = data.towns.get(p.id());
+		CityPlaces places = CityPlaces.of(p);
+		boolean builder = v.getVillagerData().getProfession() == CityBlocks.REPAIR_WORKER && !v.getTags().contains(CityRepair.RELIEF_TAG);
+		if (t == null || places == null || !v.isBaby() && !builder) {
+			return; // somebody a player brought here keeps to themselves
+		}
+		Citizen c = t.add();
+		c.uuid = v.getUUID();
+		c.first = level.random.nextInt(CitizenNames.firsts());
+		c.last = level.random.nextInt(CitizenNames.lasts());
+		c.home(freeHome(places, t, -1));
+		if (v.isBaby()) {
+			c.born = level.getGameTime() - 24000 - v.getAge();
+			t.births++;
+		}
+		c.real = true;
+		c.walk = new Citizen.Walk();
+		mark(v, t, c);
+		LIVE.put(c.uuid, new Live(t, p, places, c));
+		data.setDirty();
+	}
+
+	/** A villager left the world: its chunk was unloaded, or it is dead. */
+	private static void left(ServerLevel level, Villager v) {
+		Live l = LIVE.get(v.getUUID());
+		if (l == null || !l.who.real) {
+			return;
+		}
+		Entity.RemovalReason why = v.getRemovalReason();
+		if (why == null || why.shouldSave()) {
+			snapshot(level, l.who, v);
+			if (why == Entity.RemovalReason.UNLOADED_TO_CHUNK && level.getServer().isRunning()) {
+				l.who.real = false;
+			}
+			LIVE.remove(v.getUUID());
+			get(level).setDirty();
+			return;
+		}
+		LIVE.remove(v.getUUID());
+		l.town.people.remove(l.who);
+		l.town.byId.remove(l.who.id);
+		l.town.deaths++;
+		l.town.safety = Math.max(0, l.town.safety - 0.08);
+		get(level).setDirty();
+	}
+
+	/** Is this City as full as it should be, so that nobody needs to have children? */
+	public static boolean isFull(ServerLevel level, CityPlan p) {
+		Town t = get(level).town(p.id());
+		return t != null && t.people.size() >= full(p);
+	}
+
+	/** How many Repair Workers live in a City, near or far, or 0 if its people aren't known. */
+	public static int builders(ServerLevel level, long city) {
+		Town t = active() ? get(level).town(city) : null;
+		return t == null ? 0 : (int) t.people.stream().filter(c -> c.profession == CityBlocks.REPAIR_WORKER).count();
+	}
+
+	/** Who a villager is, or null. */
+	public static Citizen of(Villager v) {
+		Live l = LIVE.get(v.getUUID());
+		return l == null ? null : l.who;
+	}
+
+	/** What a citizen is up to right now, or null if that isn't known yet. */
+	public static DayPlan.Part doing(ServerLevel level, Citizen c) {
+		return c.plan == null ? null : c.plan.at((int) (level.getDayTime() % DayPlan.DAY));
+	}
+
+	public static BlockPos whereabouts(ServerLevel level, Citizen c) {
+		return c.plan == null ? null : c.plan.whereAt((int) (level.getDayTime() % DayPlan.DAY));
+	}
+
+	// ---------------------------------------------------------------- walking
+
+	private static boolean busy(ServerLevel level, Villager v, Live l) {
+		if (v.isNoAi() || v.isTrading() || v.isPassenger() || v.isLeashed() || !v.isAlive() || v.getTags().contains(CrimeAI.VICTIM_TAG)) {
+			return true;
+		}
+		var brain = v.getBrain();
+		if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID) || brain.isActive(Activity.PRE_RAID)) {
+			return true;
+		}
+		VillagerProfession p = v.getVillagerData().getProfession();
+		if (p == CityBlocks.CITY_COP) {
+			return v.getTarget() != null || CityCops.responding(v);
+		}
+		if (p == CityBlocks.REPAIR_WORKER) {
+			for (CityRepair.Job j : CityRepair.jobs(level, l.town.id)) {
+				if (v.getUUID().equals(j.worker())) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return p == VillagerProfession.LEATHERWORKER && CityServices.atAFire(v);
+	}
+
+	/** After the brain's own tick: keep them on their way. Cheap for anybody who isn't a citizen. */
+	public static void steer(Villager v, ServerLevel level) {
+		Live l = LIVE.get(v.getUUID());
+		if (l == null) {
+			return;
+		}
+		Citizen c = l.who;
+		Citizen.Walk w = c.walk;
+		long now = level.getGameTime();
+		if (busy(level, v, l)) {
+			w.route = null;
+			w.part = -1;
+			return;
+		}
+		long day = level.getDayTime() / DayPlan.DAY;
+		DayPlan plan = c.plan;
+		if (plan == null || plan.day != day) {
+			return; // (made within the second)
+		}
+		int time = (int) (level.getDayTime() % DayPlan.DAY);
+		int i = plan.indexAt(time);
+		DayPlan.Part part = plan.parts().get(i);
+		BlockPos goal = part.spot();
+		if (i != w.part || day != w.day) {
+			boolean same = w.part >= 0 && day == w.day && w.route != null && w.route.get(w.route.size() - 1).equals(goal);
+			w.part = i;
+			w.day = day;
+			w.stroll = null;
+			if (!same) {
+				w.route = null;
+			}
+		}
+		double off = Math.hypot(v.getX() - goal.getX() - 0.5, v.getZ() - goal.getZ() - 0.5);
+		boolean level3 = Math.abs(v.getY() - goal.getY()) < 2.6;
+		if (w.route == null) {
+			boolean own = part.doing() == DayPlan.Doing.HOME || part.doing() == DayPlan.Doing.WORK;
+			if (level3 && off < (part.walk() ? 1.5 : own ? 12 : 16) || v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
+				if (part.doing() == DayPlan.Doing.HOME && time > 12500 && !v.isSleeping() && !bed(v, level, c, w, now)) {
+					return;
+				}
+				if (!own && !part.walk()) {
+					strollAbout(v, level, l, part, w, now);
+				}
+				return; // at home and at work the villager's own habits take over
+			}
+			set(w, wayFrom(l, v, part), now);
+		}
+		if (v.isSleeping()) {
+			v.stopSleeping();
+		}
+		BlockPos to = lane(level, c, w);
+		double d = Math.hypot(v.getX() - to.getX() - 0.5, v.getZ() - to.getZ() - 0.5);
+		boolean last = w.next == w.route.size() - 1;
+		if (d < (last ? 1.3 : 2.2) && Math.abs(v.getY() - to.getY()) < 2.2) {
+			if (last) {
+				w.route = null;
+				v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+				return;
+			}
+			w.next++;
+			w.nearest = Double.MAX_VALUE;
+			w.movedAt = now;
+			to = lane(level, c, w);
+		} else if (d + Math.abs(v.getY() - to.getY()) < w.nearest - 0.5) {
+			w.nearest = d + Math.abs(v.getY() - to.getY());
+			w.movedAt = now;
+		} else if (now - w.movedAt > 160 && (now - w.movedAt) % 40 == 0) {
+			help(level, v, w, to, now);
+		}
+		WalkTarget t = v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElse(null);
+		if (t == null || !t.getTarget().currentBlockPosition().equals(to)) {
+			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new BlockPosTracker(to), 0.5f + (c.id & 7) * 0.01f, last ? 0 : 1));
+		}
+	}
+
+	/** Bedtime: over to the bed and in. False while there is still a way to go. */
+	private static boolean bed(Villager v, ServerLevel level, Citizen c, Citizen.Walk w, long now) {
+		if (c.bed == null || (now + c.id) % 20 != 0) {
+			return true;
+		}
+		if (v.blockPosition().distSqr(c.homeStand) > 3 * 3) {
+			set(w, List.of(v.blockPosition(), c.homeStand), now);
+			return false;
+		}
+		BlockState s = level.getBlockState(c.bed);
+		if (s.getBlock() instanceof BedBlock && !s.getValue(BedBlock.OCCUPIED) && v.getBrain().isActive(Activity.REST)) {
+			v.startSleeping(c.bed);
+			v.getBrain().setMemory(MemoryModuleType.LAST_SLEPT, now);
+			v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+		}
+		return true;
+	}
+
+	/** The next point of the way; out on the pavement a little to the left or right of it, each their own. */
+	private static BlockPos lane(ServerLevel level, Citizen c, Citizen.Walk w) {
+		if (w.toFor == w.next) {
+			return w.to;
+		}
+		BlockPos p = w.route.get(w.next);
+		w.toFor = w.next;
+		w.to = p;
+		int side = c.id % 3 - 1;
+		if (side != 0 && w.next > 0 && w.next < w.route.size() - 1 && p.distSqr(w.route.get(w.next - 1)) > 25 && p.distSqr(w.route.get(w.next + 1)) > 25) {
+			BlockPos q = p.offset(side, 0, side);
+			if (level.isLoaded(q) && level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty()
+					&& !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty()) {
+				w.to = q;
+			}
+		}
+		return w.to;
+	}
+
+	private static void set(Citizen.Walk w, List<BlockPos> route, long now) {
+		w.toFor = -1;
+		w.route = route;
+		w.next = route.size() > 1 ? 1 : 0;
+		w.nearest = Double.MAX_VALUE;
+		w.movedAt = now;
+	}
+
+	/** The way to where they should be, from wherever they happen to be: the day's own way if they are on it. */
+	private static List<BlockPos> wayFrom(Live l, Villager v, DayPlan.Part part) {
+		BlockPos at = v.blockPosition();
+		if (part.walk()) {
+			int best = -1;
+			double far = 14 * 14;
+			for (int k = 0; k < part.route().size(); k++) {
+				double d = part.route().get(k).distSqr(at) + 8 * Math.pow(part.route().get(k).getY() - at.getY(), 2);
+				if (d < far) {
+					far = d;
+					best = k;
+				}
+			}
+			if (best >= 0) {
+				List<BlockPos> rest = new ArrayList<>();
+				rest.add(at);
+				rest.addAll(part.route().subList(best, part.route().size()));
+				return rest;
+			}
+		}
+		return DayPlan.way(l.places, l.plan.lotIndexAt(at.getX() - l.plan.cx, at.getZ() - l.plan.cz), at, part.lot(), part.spot());
+	}
+
+	/** At the market or in the park: from stall to stall, from bench to bench. */
+	private static void strollAbout(Villager v, ServerLevel level, Live l, DayPlan.Part part, Citizen.Walk w, long now) {
+		if (w.stroll == null || now > w.strollUntil) {
+			CityPlaces.Outing o = switch (part.doing()) {
+				case LUNCH -> CityPlaces.Outing.LUNCH;
+				case SHOP -> CityPlaces.Outing.SHOP;
+				case SCHOOL -> CityPlaces.Outing.SCHOOL;
+				case ARRIVE -> CityPlaces.Outing.STATION;
+				default -> CityPlaces.Outing.PARK;
+			};
+			List<BlockPos> near = new ArrayList<>();
+			for (CityPlaces.Spot s : l.places.outings.get(o)) {
+				if (s.lot() == part.lot() && s.pos().distSqr(v.blockPosition()) < 14 * 14) {
+					near.add(s.pos());
+				}
+			}
+			w.stroll = near.isEmpty() ? part.spot() : near.get(level.random.nextInt(near.size()));
+			w.strollUntil = now + 120 + level.random.nextInt(200);
+		}
+		if (!v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
+			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new BlockPosTracker(w.stroll), 0.42f, 1));
+		}
+	}
+
+	private static boolean seen(ServerLevel level, Villager v, BlockPos to) {
+		for (ServerPlayer p : level.players()) {
+			double d = Math.min(p.distanceToSqr(v), p.distanceToSqr(Vec3.atBottomCenterOf(to)));
+			if (d > 80 * 80) {
+				continue;
+			}
+			if (d < 6 * 6 || p.hasLineOfSight(v) || level.clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(to).add(0, 0.8, 0), ClipContext.Block.VISUAL,
+					ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** No way through (a flat on the tenth floor, a crate in the door): once nobody is looking they are past it. */
+	private static void help(ServerLevel level, Villager v, Citizen.Walk w, BlockPos to, long now) {
+		if (!level.isPositionEntityTicking(to) || seen(level, v, to) && now - w.movedAt < 1200) {
+			return;
+		}
+		BlockPos spot = room(level, to);
+		if (spot != null) {
+			v.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+			v.getNavigation().stop();
+		} else if (w.next < w.route.size() - 1) {
+			w.next++;
+		}
+		helped++;
+		w.movedAt = now;
+		w.nearest = Double.MAX_VALUE;
+		if (BigCities.FORCED) { // only in our own test runs
+			ProjectHeroMod.LOGGER.info("[City] stuck: {} at {} on the way to {}, point {} of {}", v.getName().getString(), v.blockPosition().toShortString(), to.toShortString(), w.next, w.route.size());
+		}
+	}
+
+	/** How often somebody had to be helped on since the server started (tests and films). */
+	static int helped;
+
+	static void clear() {
+		LIVE.clear();
+		ARRIVED.clear();
+	}
+}

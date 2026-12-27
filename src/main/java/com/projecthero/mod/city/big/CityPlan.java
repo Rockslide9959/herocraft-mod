@@ -54,6 +54,8 @@ public final class CityPlan {
 
 	// worked out from the above, never saved
 	volatile java.util.concurrent.CompletableFuture<StreetNet> streets;
+	/** Homes, jobs and outings, once somebody has asked ({@link CityPlaces#of}). */
+	volatile java.util.concurrent.CompletableFuture<CityPlaces> places;
 	/** The last count of the villagers in the loaded part, and when that was. */
 	volatile int counted;
 	volatile long countedAt = Long.MIN_VALUE;

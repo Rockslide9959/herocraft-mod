@@ -78,6 +78,9 @@ final class CityWriter {
 
 	private static void people(ChunkCanvas c, WorldGenLevel level) {
 		for (ChunkCanvas.WorldSpot s : c.spots) {
+			if (s.mark() == Model.Mark.VILLAGER && Citizens.active()) {
+				continue; // the people of the City come by themselves: see Citizens
+			}
 			Entity e = switch (s.mark()) {
 				case VILLAGER -> EntityType.VILLAGER.create(level.getLevel());
 				case IRON_GOLEM -> EntityType.IRON_GOLEM.create(level.getLevel());

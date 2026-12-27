@@ -19,7 +19,7 @@ After talking about the size: "yes make it 600x600 and go with your picks"
 Districts: downtown, old town, market, industrial and docks, housing, a rich hill, parks, farms at the edge. Main roads, side streets, alleys, bridges over rivers, sewers, a small metro. Many more buildings, several versions of each, real interiors. Feel big through height and depth: enterable skyscrapers, rooftops, sewers, metro, basements that can hold hidden bases. Follows the land, one level per district.
 
 ## 2. Villagers
-Each has a name, home, job and daily routine (work, lunch, shopping, park, home at night). Near players they are real and walk; far away they are records whose place the game works out, so someone who lives across the city is seen leaving and arrives home on time. They follow the road network. Repopulating: births and newcomers by train until the city is full; safer cities refill faster.
+Each has a name, home, job and daily routine (work, lunch, shopping, park, home at night). Near players they are real and walk; far away they are records whose place the game works out, so someone who lives across the city is seen leaving and arrives home on time. They follow the road network. Repopulating: births and newcomers by train until the city is full; safer cities refill faster. (Built 2026-12-27 as `Citizens`, `DayPlan`, `CityPlaces`, `Indoors`; see "The people" in `CITY_REFERENCE.md`.)
 
 ## 3. Jobs and trades
 Mayor, detective, banker, chef, mechanic, engineer, scientist, jeweller, tailor, courier, paramedic, dock worker, reporter, shopkeeper. Better trades (suit parts, power hints, rare materials, maps to villain bases), better with your reputation in that city.

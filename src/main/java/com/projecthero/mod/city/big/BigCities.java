@@ -28,7 +28,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 public final class BigCities {
 	/** Off until the City is good enough to play in; {@code -Dprojecthero.bigcity=true} turns it on for testing. */
 	private static final boolean READY = true;
-	private static final boolean FORCED = Boolean.getBoolean("projecthero.bigcity");
+	static final boolean FORCED = Boolean.getBoolean("projecthero.bigcity");
 
 	public static final StructureType<BigCityStructure> STRUCTURE = Registry.register(BuiltInRegistries.STRUCTURE_TYPE, ProjectHeroMod.id("big_city"),
 			() -> BigCityStructure.CODEC);
@@ -69,6 +69,9 @@ public final class BigCities {
 		if (p == null) {
 			return false;
 		}
+		if (Citizens.active() && Citizens.get(level).town(p.id()) != null) {
+			return Citizens.isFull(level, p);
+		}
 		long now = level.getGameTime();
 		if (p.countedAt == Long.MIN_VALUE || now - p.countedAt > 400 || now < p.countedAt) {
 			p.countedAt = now;
@@ -101,6 +104,7 @@ public final class BigCities {
 			}
 		});
 		BigCityPlacer.initialize();
+		Citizens.initialize();
 	}
 
 	/** Is this chunk a big City's, so that other places, trees and ponds stay out? */
@@ -158,5 +162,6 @@ public final class BigCities {
 		Drawings.clear();
 		Models.clear();
 		BigCityPlacer.clear();
+		Citizens.clear();
 	}
 }
