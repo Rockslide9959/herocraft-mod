@@ -187,7 +187,7 @@ final class GalactusStudio {
 				} else if (waited > 40) {
 					made = true;
 					mc.execute(() -> {
-						LevelSettings s = new LevelSettings("GS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(),
+						LevelSettings s = new LevelSettings("GS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(),
 								WorldDataConfiguration.DEFAULT);
 						mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1L, false, false),
 								reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
@@ -212,6 +212,7 @@ final class GalactusStudio {
 				l.setDayTime(5000L);
 				l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
 				l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
 				p.setGameMode(GameType.SPECTATOR);
 				DevourerEntity d = GalactusEntityTypes.DEVOURER.create(l);
 				d.setHeight(60);

@@ -16,5 +16,7 @@ cp scratchpad/GalactusRaidHarness.v01811.java.txt $J/GalactusRaidHarness.java; c
 cp src/main/resources/fabric.mod.json $R/fabric.mod.json.was
 trap 'rm -f $J/GalactusRaidHarness.java $J/GalactusStudio.java; cp $R/fabric.mod.json.was src/main/resources/fabric.mod.json' EXIT
 sed -i 's/"com.projecthero.mod.client.ProjectHeroModClient"/&,\n\t\t\t"com.projecthero.mod.client.GalactusRaidHarness"/' src/main/resources/fabric.mod.json
+# the game's own command line, so a second run with the same jar needs no Gradle (galactus_v01811_again.sh)
+( for i in $(seq 1 200); do sleep 3; powershell -NoProfile -c "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -match 'KnotClient' -and \$_.CommandLine -match 'galactus-model' } | Select-Object -First 1 -ExpandProperty CommandLine" > $R/cmd.txt 2>/dev/null; [ -s $R/cmd.txt ] && break; done ) &
 ./gradlew -I scratchpad/v01811_laser_pack.gradle realGame --console=plain > $R/out.txt 2>&1
 grep -E "\[HARNESS\]|error:|BUILD|What went wrong|Mixin apply|InvalidInjection|GL error" $R/out.txt | cut -c1-240 | tail -150
