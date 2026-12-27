@@ -39,9 +39,11 @@ final class SentryArrival {
 	/** On the ground beside an enemy near {@code to}, the way there free; or null. */
 	static Vec3 spot(IronManSentryEntity s, ServerLevel level, ServerPlayer owner, Vec3 to) {
 		List<LivingEntity> near = HeroTargets.hostiles(level, owner, HeroTargets.around(to, 14)).stream()
-				.sorted(Comparator.comparingDouble(e -> e.distanceToSqr(to))).limit(4).toList();
-		for (LivingEntity e : near) {
-			Vec3 away = s.position().subtract(e.position()).multiply(1, 0, 1), out = (away.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : away.normalize()).scale(1.6 + e.getBbWidth() * 0.5);
+				.sorted(Comparator.comparingDouble(e -> e.distanceToSqr(to))).toList();
+		int turn = s.duty() == null ? 0 : s.duty().slot(); // (ten at once don't come down on one another)
+		for (int k = 0; k < Math.min(4, near.size()); k++) {
+			LivingEntity e = near.get((k + turn) % near.size());
+			Vec3 away = s.position().subtract(e.position()).multiply(1, 0, 1), out = (away.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : away.normalize()).scale(1.6 + e.getBbWidth() * 0.5).yRot(turn / near.size() * 2.1f);
 			for (int i = 0; i < 6; i++) { // on its near side if there is room, else round it
 				Vec3 on = down(s, level, owner, e.position().add(out.yRot((float) Math.toRadians((i + 1) / 2 * (i % 2 == 0 ? -60 : 60)))));
 				if (on != null) {

@@ -1359,9 +1359,8 @@ public class IronManSentryEntity extends Entity {
 		if (entrance(level, owner, owner.position())) {
 			return;
 		}
-		if (target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0) {
-			target = SentryFight.pick(this, level, owner, hitMe != null && tickCount - hitMeAt < HeroTargets.RECENT_ATTACK_TICKS
-					&& level.getEntity(hitMe) instanceof LivingEntity e ? e : null);
+		if (target == null || !target.isAlive() || target.distanceTo(owner) > SentryFight.PARTY + 6 || !HeroTargets.isHostile(owner, target)) {
+			target = SentryFight.party(this, level, owner, slot);
 		}
 		if (distanceTo(owner) > JOINED || travelling() && trip.fits(owner)) {
 			com.projecthero.mod.ironman.suit.EraThreeCall.escort(this);

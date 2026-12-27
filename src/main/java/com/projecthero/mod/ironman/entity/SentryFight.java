@@ -55,6 +55,17 @@ final class SentryFight {
 		return best;
 	}
 
+	/** At the House Party they look farther. */
+	static final double PARTY = 22;
+
+	/** The House Party: each of them on somebody else, as far as there are enough enemies; the nearest to the owner first. */
+	static LivingEntity party(IronManSentryEntity s, ServerLevel level, ServerPlayer owner, int slot) {
+		java.util.List<LivingEntity> all = HeroTargets.hostiles(level, owner, HeroTargets.around(owner.position(), PARTY)).stream()
+				.filter(e -> e.distanceTo(owner) <= PARTY && valid(s, owner, e) && sees(level, s, s.getEyePosition(), e))
+				.sorted(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(owner))).toList();
+		return all.isEmpty() ? null : all.get(slot % all.size());
+	}
+
 	/** On its rounds, which it left at {@code from}: the nearest enemy it can see; nothing far off its way. */
 	static LivingEntity round(IronManSentryEntity s, ServerLevel level, ServerPlayer owner, Vec3 from) {
 		LivingEntity best = null;

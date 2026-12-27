@@ -128,6 +128,11 @@ public final class SentryDuty {
 		return spot;
 	}
 
+	/** Which one of the party it is. */
+	int slot() {
+		return slot;
+	}
+
 	/** Is this how it stands from now on, so that a suit gone to charge comes back to it? */
 	boolean lasting() {
 		return job != Job.FETCH && job != Job.PARTY;
