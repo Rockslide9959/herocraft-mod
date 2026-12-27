@@ -340,6 +340,9 @@ public final class War {
 			}
 			return;
 		}
+		if (met == 0 && !level.isPositionEntityTicking(BlockPos.containing(mid))) { // somebody comes, but the field isn't awake yet
+			return;
+		}
 		met++;
 		switch (kind) {
 			case BANNERS -> banners(level, st, here, mid);
@@ -612,6 +615,15 @@ public final class War {
 
 	// ---------------------------------------------------------------- one against one
 
+	private static void challenge(ServerLevel level, Vec3 mid) {
+		WarSoldierEntity c = WarSoldiers.send(level, mid.x, mid.z - 8, target, WarSoldierEntity.COMMANDER, false, "war");
+		if (c != null) {
+			c.duel = new UUID(0, 1);
+			c.tougher(1.2);
+			champion = c.getUUID();
+		}
+	}
+
 	private static void duel(ServerLevel level, BattleworldState st, List<ServerPlayer> here, Vec3 mid) {
 		if (met == 1) {
 			for (int i = 0; i < 20; i++) { // they watch
@@ -623,17 +635,12 @@ public final class War {
 					s.goal = s.position();
 				}
 			}
-			WarSoldierEntity c = WarSoldiers.send(level, mid.x, mid.z - 8, target, WarSoldierEntity.COMMANDER, false, "war");
-			if (c != null) {
-				c.duel = new UUID(0, 1);
-				c.tougher(1.2);
-				champion = c.getUUID();
-			}
+			challenge(level, mid);
 		}
 		WarSoldierEntity c = champion != null && level.getEntity(champion) instanceof WarSoldierEntity w && w.isAlive() ? w : null;
 		if (c == null) { // fell() has said who won
-			if (met > 20 && on) {
-				end(level, st, false);
+			if (on && met % 40 == 0) { // gone without a fight: they send another
+				challenge(level, mid);
 			}
 			return;
 		}

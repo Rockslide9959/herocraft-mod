@@ -162,7 +162,7 @@ final class BattleworldActs {
 			});
 		});
 		String[] kinds = { "banners", "defend", "raid", "duel" };
-		for (int k = 0; k < 4; k++) {
+		for (int k = what.endsWith("duel") ? 3 : 0; k < 4; k++) {
 			String kind = kinds[k];
 			int n = k;
 			at(40, () -> server(p -> {
@@ -170,7 +170,14 @@ final class BattleworldActs {
 				p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), "battleworld war " + kind + " " + Lands.NAMES[land]);
 				p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack(), "battleworld front");
 			}));
-			at(200, () -> film("war_" + kind, 1, 20));
+			if (n == 3) {
+				at(80, () -> server(p -> {
+					Lands.Site f = Lands.FIELDS[(BattleworldState.get(p.server).faction + 1) % 4];
+					BlockPos at = Lands.feet(BattleworldState.get(p.server).epoch, f, 0, 3);
+					p.teleportTo(p.serverLevel(), at.getX() + .5, at.getY(), at.getZ() + .5, 180, 0);
+				}));
+			}
+			at(n == 3 ? 20 : 200, () -> film("war_" + kind, 1, 20));
 			for (int i = 0; i < 24; i++) {
 				at(10, () -> server(p -> fightOn(p, 7, 14)));
 			}

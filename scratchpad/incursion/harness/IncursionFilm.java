@@ -157,7 +157,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		}
 		if (what.startsWith("bw")) {
 			switch (what) {
-				case "bwwar" -> BattleworldActs.wars();
+				case "bwwar", "bwduel" -> BattleworldActs.wars();
 				case "bwgod" -> BattleworldActs.god();
 				case "bwsave" -> BattleworldActs.save();
 				default -> BattleworldActs.scenes();

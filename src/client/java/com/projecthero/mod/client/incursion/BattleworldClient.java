@@ -20,6 +20,7 @@ final class BattleworldClient {
 
 	static void initialize() {
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(BattleworldFx::remember);
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> BattleworldFx.between(g));
 		EntityRendererRegistry.register(BattleworldItems.SOLDIER, WarSoldierRenderer::new);
 		EntityRendererRegistry.register(BattleworldItems.LOAD, LoadRenderer::new);
 		for (Block b : new Block[] { BattleworldBlocks.PIT_BELL, BattleworldBlocks.LOCK, BattleworldBlocks.WAR_TABLE, BattleworldBlocks.CATAPULT }) {

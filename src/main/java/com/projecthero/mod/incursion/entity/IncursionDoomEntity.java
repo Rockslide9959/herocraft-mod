@@ -1080,8 +1080,9 @@ public class IncursionDoomEntity extends Monster {
 					sound(SoundEvents.SHIELD_BLOCK, 0.7f, 1.6f);
 				}
 			}
-			amount = Math.min(amount, getHealth() - getMaxHealth() * least);
-			if (amount <= 0 && least > 0) {
+			float stop = godhood() == 1 ? Math.max(least, 0.01f) : least; // a scratch never ends a god
+			amount = stop <= 0 && amount >= getHealth() ? getHealth() * 10 + 20 : Math.min(amount, getHealth() - getMaxHealth() * stop); // his armour doesn't stretch the last blow for ever
+			if (amount <= 0) {
 				return false;
 			}
 		}

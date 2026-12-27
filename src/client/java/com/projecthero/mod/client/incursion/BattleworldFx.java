@@ -87,9 +87,25 @@ public final class BattleworldFx implements CinematicFx {
 	private List<Piece> pieces;
 
 	private static boolean there;
+	private static int hold;
+	private static Object held;
+
+	/** From one of the scenes to the next nothing else is seen, not even for a moment. */
+	static void between(GuiGraphics g) {
+		if (hold > 0 && CinematicClient.mine() == null) {
+			g.fill(0, 0, g.guiWidth(), g.guiHeight(), held == DOOR || held == RETURN ? 0xFFFFFFFF : 0xFF000000);
+		}
+	}
 
 	/** Every tick: between the worlds it stays dark instead of showing "Loading terrain". */
 	static void remember(Minecraft mc) {
+		Playing s = CinematicClient.mine();
+		if (s != null) {
+			hold = s.script instanceof Cut c && (c == DOOR || c == RETURN || c == FALLS || c == CRASH || c == WAKE || land(s) >= 0) && s.time(0) >= c.length - 3 ? 30 : 0;
+			held = s.script;
+		} else if (hold > 0) {
+			hold--;
+		}
 		if (mc.level == null) {
 			there = false;
 		} else if (!(mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen)) {
