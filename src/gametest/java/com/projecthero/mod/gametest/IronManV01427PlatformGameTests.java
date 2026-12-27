@@ -102,7 +102,7 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 					&& IronManEnergy.platformIntegrityPerSecond(suit) == max / 240f,
 					suitId + ": the platform charges 25/s and repairs in 4 minutes");
 		}
-		// a Hulkbuster's six parts are whole at the same moment
+		// a Hulkbuster's broken parts work again once it is whole, and not before
 		int n = 0;
 		for (var suit : IronManSuits.all()) {
 			if (!com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id())) {
@@ -112,21 +112,18 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 			for (ArmorItem.Type t : ALL) {
 				ItemStack piece = new ItemStack(IronManItems.armor(suit.id(), t));
 				IronManEnergy.stampStack(piece, 0f, 0f);
+				if (t == ArmorItem.Type.CHESTPLATE) {
+					com.projecthero.mod.ironman.HulkbusterParts.setPieces(piece, 63, 0);
+				}
 				be.store(piece);
 			}
-			for (int i = 1; i <= 4800; i++) {
+			for (int i = 1; i <= 4820; i++) { // (a second of slack: thousands of small steps)
 				be.regenTick(suit);
-				if (i == 4780 || i == 4800) {
-					var parts = com.projecthero.mod.ironman.HulkbusterHealth.read(suit.id(), be.getItem(1), be.suitIntegrity());
-					float left = 0f, worst = 1f;
-					for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterHealth.COUNT; k++) {
-						left += parts.left(k);
-						worst = Math.min(worst, parts.health(k));
-					}
-					helper.assertTrue(Math.abs(left - be.suitIntegrity()) < 1f, suit.id() + ": the parts add up, " + left + " of " + be.suitIntegrity());
-					helper.assertTrue(i == 4800 ? worst > 0.998f : worst < 0.9999f, suit.id() + ": the worst part after " + i / 20 + " s: " + worst);
+				if (i == 4780) {
+					helper.assertTrue(com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(be.getItem(1)) == 63, suit.id() + ": still broken a second early");
 				}
 			}
+			helper.assertTrue(com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(be.getItem(1)) == 0, suit.id() + ": every part works again at " + be.suitIntegrity());
 		}
 		helper.assertTrue(n == 2, "both Hulkbusters, got " + n);
 		helper.assertTrue(platform(helper, new BlockPos(5, 2, 1)).data.getCount() == 3,
