@@ -493,10 +493,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		boolean down = scene.equals("ground") || scene.equals("air") || scene.equals("low");
 		if (down) {
 			at(d, () -> record(scene + "_down_" + v, 100000));
-			at(d + 2, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
-			at(d + 5, () -> press(mc, GLFW.GLFW_KEY_H, true));
-			at(d + 21, () -> press(mc, GLFW.GLFW_KEY_H, false));
-			at(d + 23, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			at(d + 5, () -> server(mc, p -> com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startDown(p)));
 			at(d + 180, () -> {
 				rec = null;
 				say(mc, scene + " down done");
@@ -1466,6 +1463,117 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return end + 10;
 	}
 
+	private static double helmAngle, helmScale = 2;
+
+	/** "helm/<suit>:x": the head from close by, worn, folded back (H), crouched, swimming, flying, in the inventory, parked. */
+	private static int helm(Minecraft mc, int t, String scene, String v) {
+		String id = scene.split("/")[1];
+		at(t, () -> {
+			suit = id;
+			view(mc, "helm");
+			helmAngle = 145;
+			follow = () -> {
+				double a = Math.toRadians(helmAngle), h = mc.player.getScale(), d = 3.3 * h;
+				Vec3 l = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true)).add(0, mc.player.getBbHeight() * 0.72, 0);
+				return new Vec3[] { l.add(Math.sin(a) * d, 0.35 * h, Math.cos(a) * d), l };
+			};
+			mobs(mc, false);
+			server(mc, p -> {
+				p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> true).forEach(e -> e.discard());
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -16, 0, -30, 16, 14, 16);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -16, -1, -30, 16, -1, 16);
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+			});
+		});
+		int c = helmShots(mc, t + 40, id + "_worn");
+		at(c, () -> {
+			helmAngle = 145;
+			helmScale = mc.player.getScale();
+			record(id + "_fold", 100000);
+		});
+		at(c + 14, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(c + 16, () -> press(mc, GLFW.GLFW_KEY_H, false));
+		at(c + 80, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(c + 82, () -> press(mc, GLFW.GLFW_KEY_H, false));
+		at(c + 140, () -> rec = null);
+		c += 150;
+		at(c, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(c + 2, () -> press(mc, GLFW.GLFW_KEY_H, false));
+		c = helmShots(mc, c + 60, id + "_open");
+		at(c, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(c + 2, () -> press(mc, GLFW.GLFW_KEY_H, false));
+		at(c + 60, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+		c = helmShots(mc, c + 75, id + "_crouch");
+		at(c, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+		at(c + 5, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		at(c + 25, () -> shot(mc, id + "_inventory"));
+		at(c + 27, () -> mc.setScreen(null));
+		at(c + 30, () -> server(mc, p -> {
+			p.connection.teleport(p.getX(), p.getY() + 10, p.getZ(), 180f, 0f);
+			com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+		}));
+		c = helmShots(mc, c + 55, id + "_hover");
+		at(c, () -> press(mc, GLFW.GLFW_KEY_W, true));
+		c = helmShots(mc, c + 18, id + "_flying");
+		at(c, () -> press(mc, GLFW.GLFW_KEY_W, false));
+		at(c + 2, () -> server(mc, p -> {
+			put(p, net.minecraft.world.level.block.Blocks.WATER, -9, 0, -30, 9, 7, 9);
+			home(p);
+			p.connection.teleport(p.getX(), p.getY() + 2, p.getZ(), 180f, 0f);
+		}));
+		at(c + 20, () -> {
+			mc.options.keySprint.setDown(true);
+			press(mc, GLFW.GLFW_KEY_W, true);
+		});
+		c = helmShots(mc, c + 34, id + "_swim");
+		at(c, () -> {
+			mc.options.keySprint.setDown(false);
+			press(mc, GLFW.GLFW_KEY_W, false);
+			log(mc, "swam " + id + " pose=" + mc.player.getPose());
+			server(mc, p -> {
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 7, 9);
+				home(p);
+			});
+		});
+		at(c + 20, () -> server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
+		at(c + 80, () -> {
+			follow = () -> {
+				Vec3 l = b(0, 1.9, 0);
+				return new Vec3[] { l.add(3, 1, -9), l };
+			};
+		});
+		at(c + 90, () -> shot(mc, id + "_parked"));
+		at(c + 92, () -> { // somebody else in the same suit
+			var o = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Other"));
+			Vec3 q = b(3, 0, -1);
+			o.moveTo(q.x, q.y, q.z, 180f, 0f);
+			o.yBodyRot = o.yBodyRotO = o.yHeadRot = o.yHeadRotO = 180f;
+			for (int i = 0; i < 4; i++) {
+				o.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(id, TYPES[i])));
+			}
+			o.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE).setBaseValue(id.equals("hulkbuster_2") ? helmScale : 1);
+			o.setId(987654);
+			mc.level.addEntity(o);
+			follow = () -> new Vec3[] { q.add(3, 1.6, -8), q.add(0, 1.9, 0) };
+		});
+		at(c + 112, () -> shot(mc, id + "_other_player"));
+		at(c + 114, () -> mc.level.removeEntity(987654, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+		return c + 118;
+	}
+
+	private static int helmShots(Minecraft mc, int t, String name) {
+		int i = 0;
+		for (int angle : new int[] { 145, 90, 15 }) {
+			String at = angle == 145 ? "_front" : angle == 90 ? "_side" : "_back";
+			at(t + i, () -> helmAngle = angle);
+			at(t + i + 4, () -> shot(mc, name + at));
+			i += 6;
+		}
+		return t + i;
+	}
+
 	/** "doll/<suit>:fp": the HUD's portrait, the target card on a Doomsday and a zombie, and the suit racked on a platform with a broken arm. */
 	private static int doll(Minecraft mc, int t, String scene, String v) {
 		String[] a = scene.split("/");
@@ -1564,7 +1672,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("doll/") ? doll(mc, t, j[0], v) : j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("helm/") ? helm(mc, t, j[0], v) : j[0].startsWith("doll/") ? doll(mc, t, j[0], v) : j[0].startsWith("hb/") ? health(mc, t, j[0], v) : j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("over/") ? over(mc, t, j[0], v) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

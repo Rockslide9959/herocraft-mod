@@ -304,6 +304,14 @@ tasks.register('copyToModpack') {
 		def target = new File(modpackModsDir.get())
 		def src = jarFile.get().asFile
 
+		// v0.18.11: GeckoLib draws every suit, and an update of it changed them in the user's game only (tiny Hulkbuster V2 helmets): our own test
+		// games run an older one. Say so when the modpack has a version nobody has looked at yet.
+		def checked = project.geckolib_checked_version.toString()
+		(target.listFiles() ?: []).findAll { it.name ==~ /(?i)geckolib-fabric-.*\.jar/ && !it.name.endsWith("-${checked}.jar") }.each { gecko ->
+			logger.error("[ProjectHero] The modpack has ${gecko.name}, the suits were last checked on GeckoLib ${checked}. Look at them in the finished " +
+					"jar (docs/ARMOR_MODELS.md), then set geckolib_checked_version in gradle.properties.")
+		}
+
 		// v0.16.2: never hand the test modpack a broken jar. Overlapping Gradle runs once left a jar holding only 22 of
 		// ~110 client mixin classes, and the game crashed at launch (mixin PREPARE: a listed mixin class was missing).
 		// Check that every mixin each config lists is really in the jar before copying it.
