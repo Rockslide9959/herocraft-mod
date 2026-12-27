@@ -32,6 +32,11 @@ public record RingShape(int kind, long at, long until, Vec3 a, Vec3 b, int ent, 
 		return new RingShape(kind, at, until, a, b, ent, v, n);
 	}
 
+	/** Made of {@code count} rings from now on. */
+	public RingShape rings(int count) {
+		return new RingShape(kind, at, until, a, b, ent, val, count);
+	}
+
 	public RingShape at(Vec3 na, Vec3 nb) {
 		return new RingShape(kind, at, until, na, nb, ent, val, n);
 	}

@@ -126,8 +126,8 @@ wearer's returning rings are flown together by `RingHome.Flock` (`shangchi/rings
   hand, beside blocks and beside him; in a tunnel only the string is left. One ring alone flies as it always did;
 - a ring lets another pass that comes by on another way; rings for the far hand go round in front of the near hand's; and `keepOff` makes sure
   there is always air between two (`AIR`), whatever happens. Each ring tumbles in its own time.
-The server knows nothing of this: its times, hits and ring counts are unchanged, the last of ten just lands about a quarter of a second later
-on screen. `RingHome` uses nothing of a client, so `ringsNeverFlyHomeInsideOneAnother` flies the real thing at 20, 60, 144 and uneven frame rates.
+The server knows nothing of this: its times, hits and ring counts are unchanged, and measured in the game the last of ten is home no later
+than it was. `RingHome` uses nothing of a client, so `ringsNeverFlyHomeInsideOneAnother` flies the real thing at 20, 60, 144 and uneven frame rates.
 
 **The heap** (`RingHeaps`): where it lies is in his own save (`ShangState.pile*`), and in a level attachment so others see it while he is
 online. It stays through death, a restart and a change of dimension; H calls the rings from anywhere.
@@ -136,6 +136,14 @@ online. It stays through death, a restart and a change of dimension; H calls the
 
 Constructs: stilts, platform, cage, giant wheel, saw, gauntlets, bridge, launcher, drill, cannon, hammer, sentries (six rings, 12 s), storm.
 `RingConstructs.IDS` is the order on the wheel.
+
+**Lower stilts give rings back** (user, 2026-12-27: "then they get some rings back on their arms so that they can still fight a little bit"). By the
+height he chose, never by the ground or a ceiling: 5 blocks and more all ten, under 5 eight, under 4 six, under 3 four (two a leg); the others are on
+his arms, as many on each. His client sends the height (`ShangActionPayload.HEIGHT`), the server limits it and counts (`RingConstructs.stiltsTick`,
+`Rings.resize`): two leave 0.25 below the step and join again exactly at it, so nothing flutters. On the way up they join two and two as soon as
+they are free; what a move has out comes home first, and the stilts stand on what they have meanwhile. `val` of the shape is how many it should be.
+R stomps only while that is ten; lower down it is the combo and the ring shots, and every other move goes by the rings on his arms as always.
+X (launch, swing, pull, steps) takes him off the stilts.
 
 Bosses (`#c:bosses`, or 150 health and more) take the damage and are never pulled, caged or thrown (`ShangChi.canHold`).
 
@@ -172,7 +180,7 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
 - Only who has the kung fu may fight. In there it is the base kit: his own rings are sealed, other powers, suits and gadgets are off
   (`PowerSuppression.suppress` every tick; `MasterTrial.blocksPayload` lets only Shang-Chi's own packets through).
 - Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
-- 600 health, one hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
+- 1250 health, 250 a phase (user, 2026-12-27; it was 600). One in a world from before is raised when he loads. One hit takes at most 20, projectiles half. At least 35% of each of his blows gets through any armour (not a shield).
 - Five phases (the user's design), a fifth of his health each. Nobody is hurt during a change (`Trial.scene`), and everyone gets 35% of their health back.
   1. The court: combos, palm, leaps, counter, whip (jump it), shots, the ring shield.
   2. Ten pillars (`CourtBlock`, `LOOK` 1/2), 9 to 14 high, one ring lifts each. TOPPLE (lit strip, 30 ticks of warning), HURL (a piece of a
