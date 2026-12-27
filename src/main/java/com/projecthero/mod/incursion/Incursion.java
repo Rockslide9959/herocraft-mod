@@ -99,6 +99,10 @@ public final class Incursion {
 		if (state.getValue(MultiverseGateBlock.ACTIVE)) {
 			return;
 		}
+		if (p.isShiftKeyDown() && com.projecthero.mod.incursion.other.OtherEarth.visiting(p.server)) {
+			com.projecthero.mod.incursion.other.OtherEarth.openWay(p);
+			return;
+		}
 		Component no = refusal(level, pos, state.getValue(HorizontalDirectionalBlock.FACING), true);
 		if (no != null) {
 			ARMED_GATES.remove(pos);
@@ -416,6 +420,7 @@ public final class Incursion {
 		}
 		witch = null;
 		com.projecthero.mod.incursion.machines.Machines.ended(server);
+		boolean won = key.equals("message.projecthero.machines.saved") || key.equals("message.projecthero.incursion.stopped");
 		com.projecthero.mod.incursion.other.OtherEarth.leave(server);
 		st.phase = IncursionState.Phase.NONE;
 		st.remaining = st.total = 0;
@@ -426,7 +431,12 @@ public final class Incursion {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			sync(p, st);
 			p.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.GREEN));
+			if (won && !st.visits) {
+				p.sendSystemMessage(Component.translatable("message.projecthero.other_earth.visits").withStyle(ChatFormatting.AQUA));
+			}
 		}
+		st.visits |= won;
+		st.setDirty();
 	}
 
 	/** Battleworld is over: the other Earth went with it. */

@@ -47,6 +47,8 @@ public final class IncursionState extends SavedData {
 	public float superiorLeft;
 	/** The two machines ({@code machines.Machines}). */
 	public final com.projecthero.mod.incursion.machines.MachineState machines = new com.projecthero.mod.incursion.machines.MachineState();
+	/** Doom was beaten once: his Earth can be visited through the Gate. */
+	public boolean visits;
 	/** Who has met him in this Incursion. */
 	public final java.util.Set<java.util.UUID> met = new java.util.HashSet<>();
 
@@ -90,6 +92,7 @@ public final class IncursionState extends SavedData {
 		s.answer = Math.max(0, Math.min(2, tag.getInt("Answer")));
 		s.superiorDown = tag.getInt("SuperiorDown");
 		s.superiorLeft = tag.getFloat("SuperiorLeft");
+		s.visits = tag.getBoolean("Visits");
 		s.machines.load(tag.getCompound("Machines"));
 		for (net.minecraft.nbt.Tag t : tag.getList("Met", net.minecraft.nbt.Tag.TAG_INT_ARRAY)) {
 			s.met.add(net.minecraft.nbt.NbtUtils.loadUUID(t));
@@ -115,6 +118,7 @@ public final class IncursionState extends SavedData {
 		tag.putInt("Answer", answer);
 		tag.putInt("SuperiorDown", superiorDown);
 		tag.putFloat("SuperiorLeft", superiorLeft);
+		tag.putBoolean("Visits", visits);
 		tag.put("Machines", machines.save());
 		net.minecraft.nbt.ListTag all = new net.minecraft.nbt.ListTag();
 		met.forEach(id -> all.add(net.minecraft.nbt.NbtUtils.createUUID(id)));

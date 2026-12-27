@@ -77,6 +77,7 @@ public final class Machines {
 
 	public static void initialize() {
 		MachineItems.initialize();
+		commands();
 		MachineScenes.initialize();
 		PayloadTypeRegistry.playS2C().register(MachinePayload.TYPE, MachinePayload.CODEC);
 		Defence.initialize();
@@ -603,6 +604,52 @@ public final class Machines {
 		IncursionState st = IncursionState.get(server);
 		st.machines.reset();
 		st.setDirty();
+	}
+
+	/** For operators: {@code /incursionmachines set|start|sense|sense_there|soon|end}: both set up, running, noticed at home or there, half a minute left, back to the laboratory. */
+	private static void commands() {
+		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((d, access, env) -> {
+			var root = net.minecraft.commands.Commands.literal("incursionmachines").requires(s -> s.hasPermission(2));
+			for (String verb : new String[] { "set", "start", "sense", "sense_there", "soon", "end" }) {
+				root.then(net.minecraft.commands.Commands.literal(verb).executes(c -> {
+					MinecraftServer server = c.getSource().getServer();
+					MachineState m = state(server);
+					boolean ok = switch (verb) {
+						case "set" -> both(server);
+						case "start" -> {
+							boolean set = m.on(0) >= 0 && m.on(1) >= 0 || both(server);
+							if (set && !m.running()) {
+								Defence.begin(server, m);
+							}
+							yield set;
+						}
+						case "end" -> {
+							Defence.over(server);
+							m.reset();
+							dirty(server);
+							yield true;
+						}
+						default -> {
+							if (m.running()) {
+								if (verb.equals("soon")) {
+									Defence.ahead(server, 600);
+								} else {
+									Defence.sense(server, verb.equals("sense") ? 0 : 1);
+								}
+							}
+							yield m.running();
+						}
+					};
+					if (!ok) {
+						c.getSource().sendFailure(Component.literal("Not now: an Incursion must be counting down, and the machines must be running for sense and soon."));
+						return 0;
+					}
+					c.getSource().sendSuccess(() -> Component.literal("Machines: " + (m.running() ? Defence.time(m.left).getString() + " left" : "not running") + "."), true);
+					return 1;
+				}));
+			}
+			d.register(root);
+		});
 	}
 
 	/** For operators and films: both machines set up where they belong. */

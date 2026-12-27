@@ -128,6 +128,12 @@ public final class OtherEarth {
 		return IncursionConfig.get().otherEarth && level(server) != null && IncursionState.get(server).phase == IncursionState.Phase.COUNTDOWN && !ClosedWorld.closed(server) && !Battleworld.crashing();
 	}
 
+	/** No Incursion, but the way over has been free since the first win: just a visit. */
+	public static boolean visiting(MinecraftServer server) {
+		IncursionState st = IncursionState.get(server);
+		return IncursionConfig.get().otherEarth && level(server) != null && st.visits && st.phase == IncursionState.Phase.NONE && !ClosedWorld.closed(server) && !Battleworld.crashing();
+	}
+
 	public static OtherPlan plan(MinecraftServer server) {
 		return OtherPlan.of(IncursionState.get(server).started);
 	}
@@ -148,7 +154,7 @@ public final class OtherEarth {
 	public static boolean openWay(ServerPlayer p) {
 		MinecraftServer server = p.server;
 		boolean back = here(p);
-		if (Cinematics.playing(p) || !back && (!open(server) || com.projecthero.mod.server.HeroBorders.borderless(p.level().dimension()) || shutOut(p))) {
+		if (Cinematics.playing(p) || !back && (!open(server) && !(visiting(server) && p.isShiftKeyDown()) || com.projecthero.mod.server.HeroBorders.borderless(p.level().dimension()) || shutOut(p))) {
 			return false;
 		}
 		ServerLevel from = p.serverLevel();
@@ -168,7 +174,7 @@ public final class OtherEarth {
 				who.stopRiding();
 				if (here(who)) {
 					home(who);
-				} else if (open(who.server) && !shutOut(who)) {
+				} else if ((open(who.server) || visiting(who.server)) && !shutOut(who)) {
 					arrive(who);
 				}
 				DoomFx.sound(who.serverLevel(), who.position(), SoundEvents.PORTAL_TRAVEL, 0.3f, 1.4f);
@@ -325,7 +331,7 @@ public final class OtherEarth {
 			return;
 		}
 		IncursionState st = IncursionState.get(server);
-		boolean open = open(server);
+		boolean visit = visiting(server), open = open(server) || visit;
 		if (open && st.superiorDown > 0 && server.tickRateManager().runsNormally() && !server.getPlayerList().getPlayers().isEmpty()) {
 			if (--st.superiorDown == 0) {
 				st.superiorLeft = 0;
@@ -356,6 +362,18 @@ public final class OtherEarth {
 			if (TOLD.add(p.getUUID())) {
 				title(p, Component.translatable("title.projecthero.other_earth").withStyle(ChatFormatting.RED), Component.translatable("title.projecthero.other_earth.sub"));
 				p.sendSystemMessage(Component.translatable("message.projecthero.other_earth.look").withStyle(ChatFormatting.GRAY));
+			}
+		}
+		if (visit && server.getTickCount() % 400 == 0) { // the way back stands open
+			HexEntity gate = HexEntity.open(level, HexEntity.GATE, plan(server).square.getBottomCenter().add(7, 0, 0), 90, 1.6f, 398, null);
+			if (gate != null) {
+				gate.into(e -> {
+					if (e instanceof ServerPlayer who) {
+						who.stopRiding();
+						home(who);
+						DoomFx.sound(who.serverLevel(), who.position(), SoundEvents.PORTAL_TRAVEL, 0.3f, 1.4f);
+					}
+				});
 			}
 		}
 		if (open && server.getTickCount() % 10 == 0) {
@@ -410,6 +428,13 @@ public final class OtherEarth {
 			return;
 		}
 		SuperiorEntity s = superior(level);
+		if (visiting(level.getServer())) { // he lets them, grumbling
+			if (s == null) {
+				s = SuperiorEntity.spawn(level, roof, 0, 1, SuperiorEntity.ALLY);
+				superior = s == null ? null : s.getUUID();
+			}
+			return;
+		}
 		if (st.answer == 0) {
 			if (onDeck) {
 				answer(level, st, plan, at);

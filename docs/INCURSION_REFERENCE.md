@@ -112,3 +112,18 @@ stages 3 and 4), `siege` (the castle played).
 
 Battleworld: `bwscenes` (scenes, every place, the camp's screens), `bwwar`, `bwgod`, `bwsave` (compares every block, chest and animal of the
 old world before, during and after, with a restart in the middle).
+
+## The laboratory and the two machines (`incursion/machines/`, part 6)
+| File | What |
+|---|---|
+| `latveria/LatveriaLab` | The hall under the castle, built with it; its red alarm lights |
+| `MachineState` | Everything that is saved: where each machine is, the half hour, Doom's side, health and breaking (in `IncursionState`) |
+| `Machines` | Taking, carrying (`CARRIES`), dropping, setting up, starting, the alarm, `/incursionmachines set/start/sense/sense_there/soon/end` |
+| `Thief` | The Superior Spider-Man after a "no": takes a machine from a back or an empty square and breaks it on his roof |
+| `Defence` | The 30 minutes: Doom and the witches, gates between the machines, fallen players, his help, losing and winning |
+| `MachineScenes`, client `MachineFx` | Previews 8 to 12 and "He gets back up". Each Earth sees its own half: `MachineFx.clock` turns a scene's second into the preview's |
+| client `MachineClient`, `MachineModel` | The machine standing and on a back, its beam, the timer |
+
+A loss takes the machines away until the next Incursion; the countdown never drops under 10 minutes then. A win ends the Incursion
+(`message.projecthero.machines.saved`) and, like beating Doom in his castle, sets `IncursionState.visits`: from then on sneaking and using a Multiverse
+Gate opens a way to his Earth while no Incursion runs, and a gate on his square leads back. While both machines run the countdown stands still.

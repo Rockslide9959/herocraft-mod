@@ -40,6 +40,9 @@ public final class IncursionGuide {
 			lines.add(Component.translatable(k + "sup." + s).withStyle(ChatFormatting.WHITE));
 			lines.add(Component.translatable(k + "sup." + s + ".desc").withStyle(ChatFormatting.GRAY));
 		}
+		for (String s : new String[] { "machines", "thief", "defend", "won", "visits" }) {
+			section(lines, k + s);
+		}
 		for (String s : new String[] { "battleworld", "camp", "war" }) {
 			section(lines, k + s);
 		}

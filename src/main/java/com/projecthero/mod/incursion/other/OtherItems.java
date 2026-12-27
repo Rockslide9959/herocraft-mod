@@ -70,6 +70,7 @@ public final class OtherItems {
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		suit().forEach(output::accept);
 		output.accept(ARMS);
+		output.accept(com.projecthero.mod.incursion.machines.MachineItems.SIGNAL);
 		output.accept(EGG);
 	}
 

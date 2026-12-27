@@ -468,4 +468,49 @@ public class IncursionGameTests implements FabricGameTest {
 			s.discard();
 		});
 	}
+
+	// ---------------------------------------------------------------- the machines
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMachinesAreSaved(GameTestHelper h) {
+		var r = h.getLevel().registryAccess();
+		IncursionState a = new IncursionState();
+		a.visits = true;
+		a.machines.where[0] = com.projecthero.mod.incursion.machines.MachineState.HOME;
+		a.machines.where[1] = com.projecthero.mod.incursion.machines.MachineState.CARRIED;
+		a.machines.left = 12345;
+		a.machines.doom = 1;
+		a.machines.breaking[1] = 77;
+		a.machines.health[0] = 0.25f;
+		IncursionState b = IncursionState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.visits && b.machines.left == 12345 && b.machines.doom == 1 && b.machines.breaking[1] == 77 && Math.abs(b.machines.health[0] - 0.25f) < 0.01, "the half hour survives a restart");
+		h.assertTrue(b.machines.on(0) == 0, "a machine that was set up still stands");
+		h.assertTrue(b.machines.where[1] == com.projecthero.mod.incursion.machines.MachineState.LAB, "one that was carried is back in the laboratory");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMachinesScenesRunForwards(GameTestHelper h) {
+		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.machines.MachineScenes.all()) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+			h.assertTrue(Math.abs(c.at(c.length) - c.to) < 0.06, c.id + " doesn't reach its end");
+		}
+		h.succeed();
+	}
+
+	/** Nobody visits before the first win; and never while there is nothing to visit through. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void visitsComeWithAWin(GameTestHelper h) {
+		var server = h.getLevel().getServer();
+		IncursionState st = IncursionState.get(server);
+		boolean was = st.visits;
+		st.visits = false;
+		h.assertFalse(com.projecthero.mod.incursion.other.OtherEarth.visiting(server), "no visits before a win");
+		st.visits = true;
+		h.assertTrue(com.projecthero.mod.incursion.other.OtherEarth.visiting(server) == (st.phase == IncursionState.Phase.NONE), "visits while nothing else runs");
+		st.visits = was;
+		h.succeed();
+	}
 }
