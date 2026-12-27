@@ -149,7 +149,9 @@ public final class DayPlan {
 		boolean stroll = o == CityPlaces.Outing.AVENUE;
 		boolean town = !c.busy.isEmpty() && (stroll || Math.floorMod(Rng.mix(r + 77 + k), 3) != 0);
 		long pick = Rng.mix(r + 31 * k) >>> 8;
-		CityPlaces.Spot s = choose(c, o, town ? c.busy.get((int) Math.floorMod(r >> 40, c.busy.size())) : here, pick, pick >> 20, stroll ? 12 : town ? 5 : 4);
+		// three in four strolls are right in the middle of the City
+		boolean middle = stroll && (r >> 38 + (k & 3) * 2 & 3) != 0;
+		CityPlaces.Spot s = choose(c, o, town ? c.busy.get(middle ? 0 : (int) Math.floorMod(r >> 40, c.busy.size())) : here, pick, pick >> 20, middle ? 4 : stroll ? 12 : town ? 5 : 4);
 		if (town && s != null && late(c, t, s, nextLot, next, by)) {
 			s = choose(c, o, here, pick, pick >> 20, 4); // too far for today
 		}
@@ -208,10 +210,20 @@ public final class DayPlan {
 			d.stay(Doing.HOME, 0);
 		}
 		boolean works = !child && who.jobStand != null;
-		if (works) {
-			// a third works the morning, a third the afternoon, so that at any hour of the day many are out in the streets
+		if (works && who.officer) { // on the beat
+			t = Math.max(t, 600 + late);
+			for (int i = 0; i < 12; i++) {
+				int then = d.outing(c, t, r, i, CityPlaces.Outing.AVENUE, who.homeLot, home, 12000 + late);
+				if (then == t) {
+					break;
+				}
+				t = then;
+			}
+		} else if (works) {
+			// two in five work the morning, two the afternoon, so that at any hour of the day many are out in the streets
 			boolean serves = who.profession == CityBlocks.CITY_COP || who.profession == CityBlocks.REPAIR_WORKER;
-			int shift = serves ? 0 : (int) Math.floorMod(Rng.mix(who.id * 13L), 3);
+			int fifth = (int) Math.floorMod(Rng.mix(who.id * 13L), 5);
+			int shift = serves || fifth == 0 ? 0 : fifth < 3 ? 1 : 2;
 			if (shift == 2) {
 				t = d.free(c, Math.max(t, 900 + late), r, 90, who.jobLot, who.jobStand, 6300 + late);
 			}

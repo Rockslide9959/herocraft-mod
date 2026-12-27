@@ -40,6 +40,11 @@ crime is gone is discarded on load, so there are no orphans.
   - the bell is not entity-ticking
   - a vanilla raid is running there (`isRaided`)
   - another world event of any kind is within 160 blocks
+- v0.18.11: in a 600-block City no bell is needed. The crime starts on a pavement 24-64 blocks from the player
+  (`CityOffice.crimeSpot`), with one cooldown for the whole City, and is named after the City. In a district with extra
+  street lights three in five night crimes are called off.
+- v0.18.11: `Crimes.CrimeListener` also hears of every crook put down (`onCrookDown`) and of the end (`onEnd`: stopped or
+  not; not for crimes ended by command or a restart, or that never got going).
 - If a check finds nothing, that player is checked again 30 s later.
 - The kind is a weighted pick from `weightMugging` / `weightBreakIn` / `weightGetaway` / `weightArson` (35 / 30 / 20 / 15).
   A mugging is only picked if a grown villager is within 32 blocks of the bell.

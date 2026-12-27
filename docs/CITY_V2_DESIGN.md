@@ -30,6 +30,8 @@ The city remembers its ground, roads and buildings. Order: fill the hole, fix th
 ## 5. Mayor's building and police headquarters
 City Table (mayor): villagers alive against the full number, births, deaths, builders at work and where, damage left, safety, your reputation, projects to pay for (more police, street lights). Crime Board (police): crimes in the last 7 in-game days, how many stopped and how many succeeded, map of active crimes, wanted villains, clues to hidden bases.
 
+(Built 2026-12-27: `CityOffice`, `CityLedger`, `CityTableScreen`, `CrimeBoardScreen`; see "The City Table and the Crime Board" in `CITY_REFERENCE.md`. Clues wait for part 7.)
+
 ## 6. Player jobs
 Police officer, firefighter, builder, courier, paramedic, detective, bounty hunter (powered players). Shifts at a job board, paid in emeralds, resources and reputation; ranks pay more and unlock gear.
 

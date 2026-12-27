@@ -140,6 +140,7 @@ public final class CityPlaces {
 				promenade(plan, q);
 			}
 		}
+		busy.sort(java.util.Comparator.comparingDouble(b -> Math.hypot(b.getX() - plan.cx, b.getZ() - plan.cz))); // the middle of the City first
 		fillOrder(plan, found);
 		indoors.clear();
 	}
@@ -172,7 +173,7 @@ public final class CityPlaces {
 		}
 	}
 
-	private static BlockPos world(CityPlan plan, Lot l, int x, int y, int z) {
+	static BlockPos world(CityPlan plan, Lot l, int x, int y, int z) {
 		return new BlockPos(plan.cx + l.toU(x, z), l.level() + y, plan.cz + l.toV(x, z));
 	}
 
