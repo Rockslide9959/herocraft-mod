@@ -93,7 +93,7 @@ public final class BattleworldFx implements CinematicFx {
 	/** From one of the scenes to the next nothing else is seen, not even for a moment. */
 	static void between(GuiGraphics g) {
 		if (hold > 0 && CinematicClient.mine() == null) {
-			g.fill(0, 0, g.guiWidth(), g.guiHeight(), held == DOOR || held == RETURN ? 0xFFFFFFFF : 0xFF000000);
+			g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), 0, 0, g.guiWidth(), g.guiHeight(), held == DOOR || held == RETURN ? 0xFFFFFFFF : 0xFF000000);
 		}
 	}
 
