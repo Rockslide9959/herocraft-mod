@@ -282,7 +282,7 @@ function loadGameModel(geoFile, texFile, glowFile, modelScale, geckoMask = false
 		for (const c of b.cubes || []) {
 			const cc = M.box(bb, c.origin[0], c.origin[1], c.origin[2], c.origin[0] + c.size[0], c.origin[1] + c.size[1], c.origin[2] + c.size[2], 'x', c.rotation ? { rot: c.rotation, pivot: c.pivot } : {});
 			cc.uv = {};
-			for (const f of L.FACES) { const u = c.uv[f]; cc.uv[f] = { u: u.uv[0], v: u.uv[1], w: u.uv_size[0], h: u.uv_size[1] }; }
+			for (const f of L.FACES) { const u = c.uv[f]; if (u) cc.uv[f] = { u: u.uv[0], v: u.uv[1], w: u.uv_size[0], h: u.uv_size[1] }; }
 		}
 	}
 	const t = decodePng(fs.readFileSync(texFile)), g = decodePng(fs.readFileSync(glowFile));
