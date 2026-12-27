@@ -52,6 +52,8 @@ public final class RingConstructs {
 		final Map<Integer, Long> hit = new HashMap<>();
 		double fall;
 		Entity caged;
+		/** The stilts: how high he wants to stand, as his client says. */
+		double height = ShangTable.STILT_HEIGHT;
 		boolean stomping;
 		/** The cannon's ball: where it is and which way it goes, once it is fired; how hard. */
 		Vec3 ball, way;
@@ -215,6 +217,8 @@ public final class RingConstructs {
 			case RingShape.STILTS, RingShape.PLATFORM -> {
 				if (p.isPassenger() || p.isSleeping() || p.isFallFlying()) {
 					putAway(p);
+				} else if (c.kind() == RingShape.STILTS) {
+					stiltsTick(p, c);
 				}
 			}
 			case RingShape.CAGE -> cageTick(p, c);
@@ -230,7 +234,45 @@ public final class RingConstructs {
 	// ================================================================ stilts
 
 	private static boolean stilts(ServerPlayer p) {
-		return make(p, RingShape.STILTS, 0, 10, Vec3.ZERO, Vec3.ZERO, -1, (float) ShangTable.STILT_HEIGHT);
+		return make(p, RingShape.STILTS, 0, 10, Vec3.ZERO, Vec3.ZERO, -1, 10f);
+	}
+
+	/** How many rings stilts of that height are made of; the others are on his arms (user: "so that they can still fight a little bit"). */
+	public static int stiltRings(double height) {
+		return height >= ShangTable.STILT_HEIGHT ? 10 : height >= ShangTable.STILT_HEIGHT - 1 ? 8 : height >= ShangTable.STILT_HEIGHT - 2 ? 6 : 4;
+	}
+
+	/** His client: so high he wants to stand (the ground and a low ceiling have no say in it). Public for the tests. */
+	public static void height(ServerPlayer p, double height) {
+		if (Double.isFinite(height) && Rings.peek(p).shape(RingShape.STILTS) != null) {
+			out(p).height = net.minecraft.util.Mth.clamp(height, ShangTable.STILT_LEAST, ShangTable.STILT_REACH);
+		}
+	}
+
+	/** All ten hold him up: R stomps. Lower down it is his fists again. Client-safe. */
+	public static boolean stomps(net.minecraft.world.entity.player.Player p) {
+		RingShape c = Rings.peek(p).shape(RingShape.STILTS);
+		return c != null && c.val() >= RingsState.COUNT;
+	}
+
+	/** Lower stilts need fewer rings: two and two they go back to his arms, and join again on the way up as soon as they are free. {@code val}: how many it should be. */
+	private static void stiltsTick(ServerPlayer p, RingShape c) {
+		double h = out(p).height;
+		int up = stiltRings(h), want = net.minecraft.util.Mth.clamp((int) c.val(), up, stiltRings(h + ShangTable.STILT_SLACK));
+		if (want != (int) c.val()) {
+			Rings.update(p, c.val(want));
+			ShangChi.sound(p, want > c.val() ? SoundEvents.CHAIN_BREAK : SoundEvents.CHAIN_PLACE, 0.7f, 1.3f);
+		}
+		if (c.n() != want) {
+			Rings.resize(p, RingShape.STILTS, want, p.position().add(0, 0.1, 0));
+		}
+	}
+
+	/** Off the stilts, before something else carries him. */
+	static void offStilts(ServerPlayer p) {
+		if (Rings.peek(p).shape(RingShape.STILTS) != null) {
+			putAway(p);
+		}
 	}
 
 	/** The ground (or the water too deep to stand in) under {@code at}, or null when there is none within {@code depth}. Client-safe. */

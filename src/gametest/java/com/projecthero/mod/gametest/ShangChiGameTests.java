@@ -585,6 +585,98 @@ public class ShangChiGameTests implements FabricGameTest {
 		done(helper, p);
 	}
 
+	/** How many rings are in the stilts, how many on his right arm, on his left. */
+	private static String split(ServerPlayer p) {
+		RingsState s = Rings.peek(p);
+		int in = 0, right = 0, left = 0;
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			in += s.ring(i).mode() == com.projecthero.mod.shangchi.rings.Ring.SHAPE && s.ring(i).shape() == RingShape.STILTS ? 1 : 0;
+			right += i < RingsState.PER_ARM && s.ring(i).home() ? 1 : 0;
+			left += i >= RingsState.PER_ARM && s.ring(i).home() ? 1 : 0;
+		}
+		return in + " " + right + " " + left;
+	}
+
+	/** User: lower stilts give some rings back, "so that they can still fight a little bit". Each step down and up again, with a little slack. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void lowerStiltsGiveRingsBack(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		helper.assertTrue(RingConstructs.pick(p, RingConstructs.STILTS) && split(p).equals("10 0 0"), "all ten: " + split(p));
+		Object[][] steps = { { 4.9, "10 0 0" }, { 4.6, "8 1 1" }, { 4.9, "8 1 1" }, { 3.8, "8 1 1" }, { 3.6, "6 2 2" }, { 2.7, "4 3 3" }, { -50.0, "4 3 3" }, { 2.95, "4 3 3" }, { 3.05, "6 2 2" },
+				{ 4.0, "8 1 1" }, { 5.0, "10 0 0" }, { 1.5, "4 3 3" }, { 99.0, "10 0 0" }, { Double.NaN, "10 0 0" } };
+		int[] at = { 0, 0 };
+		helper.onEachTick(() -> {
+			if (at[0] < steps.length && at[1]++ % 22 == 0) {
+				RingConstructs.height(p, (Double) steps[at[0]][0]);
+			} else if (at[0] < steps.length && at[1] % 22 == 0) {
+				helper.assertTrue(split(p).equals(steps[at[0]][1]), "at " + steps[at[0]][0] + ": " + split(p) + ", not " + steps[at[0]][1]);
+				helper.assertTrue(RingConstructs.stomps(p) == split(p).startsWith("10"), "R stomps with all ten only");
+				at[0]++;
+			}
+		});
+		helper.succeedWhen(() -> {
+			helper.assertTrue(at[0] == steps.length, "every step: " + at[0]);
+			p.discard();
+		});
+	}
+
+	/** A throw from low stilts takes the arms' six; raised meanwhile, the stilts wait for them, stay up, and there are always ten. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void lowStiltsStillFight(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		RingConstructs.pick(p, RingConstructs.STILTS);
+		RingConstructs.height(p, 2);
+		int[] at = { 0, 0 };
+		helper.onEachTick(() -> {
+			RingShape s = Rings.peek(p).shape(RingShape.STILTS);
+			if (at[1] == 0) {
+				helper.assertTrue(s != null && s.n() >= 4 && s.n() % 2 == 0, "the stilts carry him all along");
+			}
+			int t = ++at[0];
+			if (t == 20) {
+				helper.assertTrue(split(p).equals("4 3 3"), "low: " + split(p));
+				ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+				ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
+				helper.assertTrue(ShangChi.cooldown(p, ShangAbilityManager.THROW) > 0, "the throw goes off");
+			} else if (t == 32) {
+				helper.assertTrue(split(p).equals("4 0 0"), "all six are out: " + split(p));
+				RingConstructs.height(p, 9);
+			} else if (t == 34) {
+				helper.assertTrue(split(p).startsWith("4"), "it waits for them: " + split(p));
+			} else if (t > 200 && split(p).equals("10 0 0") && at[1] == 0) {
+				at[1] = 1;
+				ShangChi.clearTransient(p); // what logging out does
+			}
+		});
+		helper.succeedWhen(() -> {
+			helper.assertTrue(at[1] == 1, "and has all ten again: " + split(p));
+			helper.assertTrue(split(p).equals("0 5 5") && Rings.peek(p).shapes().isEmpty(), "logged out: " + split(p));
+			p.discard();
+		});
+	}
+
+	/** Logging out on low stilts: ten on his arms, none left standing. X on low stilts leaves them as it always did. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void leavingLowStilts(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		RingConstructs.pick(p, RingConstructs.STILTS);
+		RingConstructs.height(p, 1.5);
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(split(p).equals("4 3 3"), "low: " + split(p));
+			ShangChi.clearTransient(p);
+			helper.assertTrue(split(p).equals("0 5 5"), "logged out: " + split(p));
+			RingConstructs.pick(p, RingConstructs.STILTS);
+			helper.assertTrue(split(p).equals("10 0 0"), "new stilts begin high: " + split(p));
+			RingConstructs.height(p, 1.5);
+		});
+		helper.runAfterDelay(60, () -> {
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
+			helper.assertTrue(Rings.peek(p).shape(RingShape.STILTS) == null, "the launch takes him off them");
+			done(helper, p);
+		});
+	}
+
 	// ================================================================ the temple
 
 	/** The next blow comes whenever the last one is over. */
@@ -771,6 +863,47 @@ public class ShangChiGameTests implements FabricGameTest {
 			helper.assertTrue(a.level() == helper.getLevel() && a.position().distanceTo(gate) < 4, "at the gate: " + a.position().distanceTo(gate));
 			helper.assertTrue(a.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) == 3, "with everything");
 			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits in his temple: " + m.mode());
+			m.discard();
+			a.discard();
+		});
+	}
+
+	/** One from a world where he had 600: 250 a phase from the moment he loads, more than vanilla's 1024 allows, and so is the one who goes on far away. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_health", timeoutTicks = 600)
+	public void anOldMasterGetsHisNewHealth(GameTestHelper helper) {
+		TempleMaster m = master(helper);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(600);
+		m.setHealth(600);
+		var tag = new net.minecraft.nbt.CompoundTag();
+		m.saveWithoutId(tag);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(600);
+		m.load(tag);
+		helper.assertTrue(TempleMaster.HEALTH == 250 * TempleMaster.PHASES && m.getMaxHealth() == 1250 && m.getHealth() == 1250, "raised: " + m.getHealth() + " of " + m.getMaxHealth());
+		ServerPlayer a = pupil(helper, 3.5, 3.5);
+		m.enter(a);
+		int[] n = { 0, 0 };
+		helper.onEachTick(() -> {
+			a.setHealth(a.getMaxHealth());
+			if (n[1] == 0 && m.phase() == 1 && !m.scene()) {
+				n[0]++;
+				if (m.getHealth() > 1000) {
+					blow(m, a, 20);
+					helper.assertTrue(m.getHealth() >= 1000, "it stops at the phase's end: " + m.getHealth());
+				}
+				if (m.getHealth() == 1000) {
+					n[1] = 1;
+				}
+			} else if (n[1] == 1 && m.phase() == 2 && !m.scene()) {
+				helper.assertTrue(m.getHealth() == 1000, "the second begins at 1000: " + m.getHealth());
+				m.skipTo(4);
+				n[1] = 2;
+			}
+		});
+		helper.succeedWhen(() -> {
+			TempleMaster f = m.fighting();
+			helper.assertTrue(n[1] == 2 && f != m && f.phase() == 4 && !f.scene(), "on to the sky: " + n[1] + ", phase " + f.phase());
+			helper.assertTrue(f.getMaxHealth() == 1250 && f.getHealth() == 500, "the one there: " + f.getHealth() + " of " + f.getMaxHealth());
+			helper.assertTrue(n[0] >= 13, "250 at 20 a blow: " + n[0]);
 			m.discard();
 			a.discard();
 		});

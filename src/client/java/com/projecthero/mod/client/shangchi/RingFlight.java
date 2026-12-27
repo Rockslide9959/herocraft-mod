@@ -840,6 +840,8 @@ public final class RingFlight {
 		private final Vec3[] from = new Vec3[2], to = new Vec3[2];
 		private final double[] at = new double[2];
 		private static final double STEP = 5;
+		/** Rings a leg, eased: the others spread out when some leave. */
+		private double per = 5, perWas = 5;
 
 		void tick(Player p, Track t) {
 			RingShape sh = Rings.peek(p).shape(RingShape.STILTS);
@@ -847,6 +849,9 @@ public final class RingFlight {
 				from[0] = null;
 				return;
 			}
+			double rings = (sh.n() + 1) / 2;
+			perWas = from[0] == null ? rings : per;
+			per = from[0] == null ? rings : per + (rings - per) * 0.3;
 			double now = ShangClock.now();
 			Vec3 vel = p.position().subtract(p.xo, p.yo, p.zo);
 			vel = new Vec3(vel.x, 0, vel.z);
@@ -873,6 +878,10 @@ public final class RingFlight {
 					from[f] = to[f] = want;
 				}
 			}
+		}
+
+		double per(float partial) {
+			return Mth.lerp(partial, perWas, per);
 		}
 
 		Vec3 ground(Player p, boolean right, float partial) {

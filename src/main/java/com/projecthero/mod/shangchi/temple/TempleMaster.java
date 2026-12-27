@@ -66,7 +66,8 @@ import net.minecraft.world.phys.Vec3;
  * same on both sides. {@link MasterScenes} is where the cutscenes between the phases go.
  */
 public class TempleMaster extends KungFuFoe {
-	public static final double HEALTH = 600, COURT = 15.5;
+	/** 250 for each phase (user, 2026-12-27). More than vanilla's 1024: {@link com.projecthero.mod.titan.TitanHealthCap}. */
+	public static final double HEALTH = 1250, COURT = 15.5;
 	/** One blow takes at most this much off him. */
 	public static final float MOST = 20f;
 	public static final int REST = 24000, PHASES = 5;
@@ -380,6 +381,11 @@ public class TempleMaster extends KungFuFoe {
 	@Override
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
+		var most = getAttribute(Attributes.MAX_HEALTH);
+		if (most != null && most.getBaseValue() != HEALTH) { // saved when he had 600
+			most.setBaseValue(HEALTH);
+			setHealth(getMaxHealth());
+		}
 		entityData.set(PEDESTAL, BlockPos.of(tag.getLong("Pedestal")));
 		entityData.set(GAVE, tag.getBoolean("Gave"));
 	}
