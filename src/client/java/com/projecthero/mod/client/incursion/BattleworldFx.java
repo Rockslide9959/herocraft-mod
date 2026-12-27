@@ -86,6 +86,22 @@ public final class BattleworldFx implements CinematicFx {
 
 	private List<Piece> pieces;
 
+	private static boolean there;
+
+	/** Every tick: between the worlds it stays dark instead of showing "Loading terrain". */
+	static void remember(Minecraft mc) {
+		if (mc.level == null) {
+			there = false;
+		} else if (!(mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen)) {
+			there = com.projecthero.mod.incursion.battleworld.ClosedWorld.open(mc.level.dimension());
+		}
+	}
+
+	public static int loadingCover() {
+		Minecraft mc = Minecraft.getInstance();
+		return there || mc.level != null && com.projecthero.mod.incursion.battleworld.ClosedWorld.open(mc.level.dimension()) ? 0xFF000000 : 0;
+	}
+
 	private static float at(Playing s, float tick) {
 		return s.script instanceof Cut c ? c.at(tick) : 0;
 	}
@@ -195,10 +211,9 @@ public final class BattleworldFx implements CinematicFx {
 		int l = land(s);
 		if (l >= 0) {
 			float u = (t - ((Cut) s.script).from) / 1.4f;
-			Vec3 mid = s.focus.add(0, s.anchor.y, 0), way = mid.subtract(s.anchor).multiply(1, 0, 1).normalize(), side = new Vec3(-way.z, 0, way.x);
-			double high = l == Lands.CITY ? 30 : l == Lands.COLONY ? 14 : l == Lands.FROST ? 12 : 7;
-			Vec3 eye = s.anchor.add(way.scale(-14 + 24 * u)).add(side.scale(12 - 5 * u)).add(0, high - 5 * u, 0);
-			return aim(eye, s.anchor.add(way.scale(110)).add(side.scale(-16)).add(0, l == Lands.CITY ? 4 : 0, 0).subtract(eye), l == Lands.COLONY ? 60 : 56);
+			double high = l == Lands.CITY || l == Lands.COLONY ? 15 : 12;
+			Vec3 eye = s.anchor.add(9 - 6 * u, high - 3 * u, -3 - 12 * u);
+			return aim(eye, s.anchor.add(-3, high + 9, -110).subtract(eye), l == Lands.COLONY ? 64 : 60);
 		}
 		if (s.script == SIGHT) {
 			return see(s.anchor, keys(t - 9.8f, "s", k(0, 4.5, 2.2, 11, 0, 16, -76, 60), k(2.2, 7, 9, 22, 0, 26, -96, 64)), Vec3.ZERO);
@@ -941,7 +956,7 @@ public final class BattleworldFx implements CinematicFx {
 			fill(g, w, h, smooth(4.05f, 4.2f, t), 0);
 		} else if (land(s) >= 0) {
 			fill(g, w, h, Math.max(wait ? 1 : 1 - smooth(0, .15f, since), smooth(c.to - .12f, c.to, t)), 0);
-			LatveriaFx.headline(g, w, h, .72f, inOut(t - c.from, .1f, .3f, 1.2f, 1.4f), Component.translatable("title.projecthero.battleworld.land." + Lands.NAMES[land(s)]), null);
+			LatveriaFx.headline(g, w, h, .72f, wait ? smooth(2, 8, tick) : 1 - smooth(1.2f, 1.4f, t - c.from), Component.translatable("title.projecthero.battleworld.land." + Lands.NAMES[land(s)]), null);
 		} else if (s.script == SIGHT) {
 			fill(g, w, h, Math.max(wait ? 1 : 1 - smooth(0, .2f, since), smooth(11.6f, 11.95f, t)), 0);
 			LatveriaFx.headline(g, w, h, .2f, inOut(t, 10, 10.4f, 11.3f, 11.7f), Component.translatable("title.projecthero.battleworld"), Component.translatable("title.projecthero.battleworld.sub"));

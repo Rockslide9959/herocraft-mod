@@ -61,7 +61,8 @@ public final class War {
 	private static final Set<UUID> COMING = new HashSet<>();
 	private static final ServerBossEvent BAR = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
 	private static boolean on;
-	private static int age, kind, target, ours, theirs, wave, lives, hall, twist, delivered;
+	/** How long the war lasts, and how long somebody has been on the field: who comes late still finds the armies. */
+	private static int age, met, kind, target, ours, theirs, wave, lives, hall, twist, delivered;
 	/** Banners: -100 theirs to 100 ours. */
 	private static final int[] HELD = new int[3];
 	private static final LoadEntity[] LOADS = new LoadEntity[CRATES];
@@ -79,7 +80,7 @@ public final class War {
 	/** The field empties. */
 	static void stop() {
 		on = false;
-		age = 0;
+		age = met = 0;
 		FIGHTERS.clear();
 		BAR.removeAllPlayers();
 		champion = duellist = null;
@@ -339,6 +340,7 @@ public final class War {
 			}
 			return;
 		}
+		met++;
 		switch (kind) {
 			case BANNERS -> banners(level, st, here, mid);
 			case DEFEND -> defend(level, st, here, mid);
@@ -366,7 +368,7 @@ public final class War {
 		for (int side = 0; side < 2; side++) {
 			boolean mine = side == 0;
 			int army = mine ? st.faction : target, full = army == Lands.DEAD ? most * 3 / 2 : army == Lands.COLONY ? most * 2 / 3 : most;
-			int n = Math.min(age < 5 ? full : 5, full - count(level, mid, mine));
+			int n = Math.min(met < 5 ? full : 5, full - count(level, mid, mine));
 			for (int i = 0; i < n; i++) {
 				if (mine ? ours <= 0 : theirs <= 0) {
 					break;
@@ -389,7 +391,7 @@ public final class War {
 				}
 			}
 		}
-		if (age < 5) {
+		if (met < 5) {
 			for (int i = 0; i < st.heroes; i++) {
 				WarSoldierEntity h = WarSoldiers.send(level, mid.x + i * 3 - 6, mid.z + START - 8, st.faction, WarSoldierEntity.HERO, true, "war");
 				if (h != null) {
@@ -442,7 +444,7 @@ public final class War {
 				int before = Integer.signum(HELD[i] / 100);
 				HELD[i] = Mth.clamp(HELD[i] + Mth.clamp(pull, -4, 4) * 3, -100, 100);
 				int now = HELD[i] / 100;
-				if (now != 0 && now != before || age == 10) {
+				if (now != 0 && now != before || met == 10) {
 					flag(level, st, i, now);
 					if (now != 0) {
 						DoomFx.sound(level, b, now > 0 ? SoundEvents.NOTE_BLOCK_BELL.value() : SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), 2, 1);
@@ -490,7 +492,7 @@ public final class War {
 
 	private static void defend(ServerLevel level, BattleworldState st, List<ServerPlayer> here, Vec3 mid) {
 		List<WarSoldierEntity> foes = WarSoldiers.group(level, "war", mid, 90).stream().filter(s -> !s.ours()).toList();
-		if (age == 1) {
+		if (met == 1) {
 			for (int i = 0; i < 10; i++) {
 				WarSoldierEntity s = WarSoldiers.send(level, mid.x + i * 3 - 14, mid.z + 6, st.faction, i % 4 == 3 ? WarSoldierEntity.SHOOTER : WarSoldierEntity.FIGHTER, true, "war");
 				if (s != null && st.upgrades[2] > 0) {
@@ -611,7 +613,7 @@ public final class War {
 	// ---------------------------------------------------------------- one against one
 
 	private static void duel(ServerLevel level, BattleworldState st, List<ServerPlayer> here, Vec3 mid) {
-		if (age == 1) {
+		if (met == 1) {
 			for (int i = 0; i < 20; i++) { // they watch
 				double a = i * Math.PI / 10;
 				boolean mine = Math.sin(a) > 0;
@@ -630,7 +632,7 @@ public final class War {
 		}
 		WarSoldierEntity c = champion != null && level.getEntity(champion) instanceof WarSoldierEntity w && w.isAlive() ? w : null;
 		if (c == null) { // fell() has said who won
-			if (age > 20 && on) {
+			if (met > 20 && on) {
 				end(level, st, false);
 			}
 			return;

@@ -202,7 +202,7 @@ final class BattleworldActs {
 		at(40, () -> server(p -> Cinematics.stop(p)));
 		at(60, () -> server(p -> {
 			p.setGameMode(GameType.SURVIVAL);
-			p.teleportTo(p.serverLevel(), Lands.originX(BattleworldState.get(p.server).epoch) + .5, 122, 136.5, 180, 0);
+			p.teleportTo(p.serverLevel(), Lands.originX(BattleworldState.get(p.server).epoch) + .5, 122, 129.5, 180, 0);
 		}));
 		at(200, () -> {
 			told("before the door");
@@ -256,7 +256,7 @@ final class BattleworldActs {
 	}
 
 	private static void knock(ServerPlayer p) {
-		for (BlockPos b : BlockPos.betweenClosed(p.blockPosition().offset(-6, -2, -14), p.blockPosition().offset(6, 8, 3))) {
+		for (BlockPos b : BlockPos.betweenClosed(p.blockPosition().offset(-6, -2, -22), p.blockPosition().offset(6, 8, 3))) {
 			if (p.level().getBlockState(b).getBlock().getDescriptionId().contains("doom_door")) {
 				BlockPos at = b.immutable();
 				p.level().getBlockState(at).useWithoutItem(p.level(), p, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.SOUTH, at, false));

@@ -23,7 +23,7 @@ public final class Lands {
 	private static final double CHASM_IN = 82, CHASM_OUT = 106;
 	public static final int ROAD = 450;
 	/** The giant door's middle (feet), and where the players wake. */
-	public static final int DOOR_Z = 128, LEDGE_Z = 182, LEDGE_Y = 118;
+	public static final int DOOR_Z = 128, LEDGE_Z = 182, LEDGE_Y = 124;
 
 	private Lands() {
 	}
@@ -160,7 +160,7 @@ public final class Lands {
 		double h = wild(land, x, z);
 		// up to the hill before the bridge, and the piece of home on its ledge
 		double up = Math.max(1 - smooth(22, 62, hill), 1 - smooth(9, 46, ledge));
-		h = h + (LEDGE_Y + 3 - h) * up;
+		h = h + (121 + (LEDGE_Y - 122) * (1 - smooth(9, 34, ledge)) - h) * up; // the ledge is a little higher than the yard: they see the castle when they wake
 		if (pad) {
 			h = 121;
 		} else if (ledge < 9) {

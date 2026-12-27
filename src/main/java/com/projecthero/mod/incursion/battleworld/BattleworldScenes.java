@@ -26,7 +26,7 @@ public final class BattleworldScenes {
 	public static final Cut CRASH = script("battleworld_crash", 2, 0, 15), WAKE = script("battleworld_wake", 50, 0, 4.2f), SIGHT = script("battleworld_sight", 26, 9.8f, 12), DOOR = script("battleworld_door", 10, 0, 7.7f),
 			GOD = script("battleworld_god", 40, 7.7f, 12), RETURN = script("battleworld_beaten", 2, 0, 5.4f), FALLS = script("battleworld_falls", 40, 5.4f, 8.6f), HOME = script("battleworld_home", 40, 8.6f, 15);
 	/** A look at each land. */
-	public static final Cut[] LANDS = { script("battleworld_city", 26, 4.2f, 5.6f), script("battleworld_frost", 26, 5.6f, 7), script("battleworld_colony", 26, 7, 8.4f), script("battleworld_dead", 26, 8.4f, 9.8f) };
+	public static final Cut[] LANDS = { script("battleworld_city", 20, 4.2f, 5.6f), script("battleworld_frost", 20, 5.6f, 7), script("battleworld_colony", 20, 7, 8.4f), script("battleworld_dead", 20, 8.4f, 9.8f) };
 
 	private BattleworldScenes() {
 	}
@@ -45,18 +45,10 @@ public final class BattleworldScenes {
 		return l;
 	}
 
-	/** Where somebody stands who is shown land {@code l}: on the way from the castle to its battlefield. */
+	/** Where somebody stands who is shown land {@code l}: on its battlefield, behind the camera; the broken Earths hang in the north. */
 	static Vec3 look(int epoch, int l) {
 		Lands.Site f = Lands.FIELDS[l];
-		double k = 236 / Math.hypot(f.x(), f.z());
-		int x = (int) Math.round(f.x() * k), z = (int) Math.round(f.z() * k);
-		return new Vec3(Lands.originX(epoch) + x + 0.5, Lands.base(l) + 16, z + 0.5);
-	}
-
-	/** Which way out of the middle land {@code l} lies: degrees of a player who looks at the castle from there. */
-	private static float inward(int l) {
-		Lands.Site f = Lands.FIELDS[l];
-		return (float) Math.toDegrees(Math.atan2(f.x(), -f.z()));
+		return new Vec3(Lands.originX(epoch) + f.x() + 0.5, f.y() + 1, f.z() + 34.5);
 	}
 
 	/** Scene 16: they wake, see the four lands, and then where they are. {@code after} runs at its end, or as soon as they skip it. */
@@ -72,8 +64,8 @@ public final class BattleworldScenes {
 		load(p, l < 3 ? look(epoch, l + 1) : home);
 		load(p, l < 2 ? look(epoch, l + 2) : home);
 		Vec3 at = look(epoch, l);
-		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, inward(l), 0);
-		Cinematics.play(p, LANDS[l], at, inward(l), focus, l, null, new Then(LANDS[l], after, () -> {
+		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, 180, 0);
+		Cinematics.play(p, LANDS[l], at, 180, focus, l, null, new Then(LANDS[l], after, () -> {
 			if (l < 3) {
 				land(p, epoch, l + 1, home, focus, after);
 				return;
