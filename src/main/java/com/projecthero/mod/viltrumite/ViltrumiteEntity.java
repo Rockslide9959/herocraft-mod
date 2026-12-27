@@ -435,6 +435,7 @@ public class ViltrumiteEntity extends Monster {
 		tickCooldowns();
 		regenerate();
 		tickThrown();
+		leaveIfOver();
 		if (tickScripted()) {
 			return;
 		}
@@ -514,7 +515,27 @@ public class ViltrumiteEntity extends Monster {
 		frozenT = 0;
 		setTarget(null);
 		dropEverything();
+		if (level() instanceof ServerLevel sl && !sl.isPositionEntityTicking(blockPosition())) {
+			discard(); // out where nothing moves: it would hang there until somebody came by
+		}
 	}
+
+	/** v0.18.11: it was away (unloaded) when its invasion ended: it leaves now that somebody is back. Asked once, after loading. */
+	private void leaveIfOver() {
+		if (!fromSave) {
+			return;
+		}
+		fromSave = false;
+		if (level() instanceof ServerLevel sl && sl.dimension() == net.minecraft.world.level.Level.OVERWORLD
+				&& (getTags().contains(TAG) || getTags().contains(ViltrumInvasion.TAG_LONE))) {
+			ViltrumState.Stage stage = ViltrumState.get(sl).stage;
+			if (stage == ViltrumState.Stage.WON || stage == ViltrumState.Stage.OCCUPIED && kind() == ViltrumKind.THRAGG) {
+				leave();
+			}
+		}
+	}
+
+	private boolean fromSave;
 
 	public boolean leaving() {
 		return leaving;
@@ -1838,6 +1859,9 @@ public class ViltrumiteEntity extends Monster {
 		super.addAdditionalSaveData(tag);
 		tag.putInt("Numbers", NUMBERS);
 		tag.putInt("Variant", variant());
+		if (leaving) {
+			tag.putBoolean("Leaving", true);
+		}
 		tag.putBoolean("FaceMixed", faceMixed);
 		if (home != null) {
 			tag.put("Home", NbtUtils.writeBlockPos(home));
@@ -1852,6 +1876,8 @@ public class ViltrumiteEntity extends Monster {
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
 		refreshNumbers(tag);
+		leaving = tag.getBoolean("Leaving");
+		fromSave = true;
 		setVariant(tag.getInt("Variant"));
 		faceMixed = tag.getBoolean("FaceMixed");
 		home = NbtUtils.readBlockPos(tag, "Home").orElse(null);

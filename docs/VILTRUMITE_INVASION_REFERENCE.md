@@ -57,6 +57,8 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
   Measured in a real game with the player standing on the ground, within 1 block of their height: soldier 80 %, Scout 89, Anissa 86,
   Lucan and Vidor 82, Kregg 85, Thula 79, Conquest 80, Thragg 75. Script: `scratchpad/viltrum_height_v01811_segments.java.txt`.
   Measured by `ViltrumiteHeightGameTests` (`[viltrum height]` in the log).
+- **Leaving (v0.18.11):** `leave()` flies it off; outside the entity-ticking area it is removed at once. "Leaving" is saved, and one that was
+  unloaded when its invasion ended (won: all of them; occupied: Thragg) leaves when it is loaded again (`leaveIfOver`).
 - Regular: 150 HP, punches of 16, flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %
   retreat is gone for every kind).
 - **Flight (all kinds, v0.18.7):** `FLYING_SPEED` = `ViltrumKind.speed` stays the base (enrage multiplies it). Cruise / closing in =
