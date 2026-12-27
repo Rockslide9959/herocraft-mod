@@ -79,7 +79,7 @@ public final class ShangTable {
 
 	// the Ring Wheel
 	public static final float STOMP = 18f, CAGE_CRUSH = 12f, GIANT = 22f, SAW = 5f, GAUNTLETS = 1.4f;
-	public static final double STILT_HEIGHT = 5.0, STILT_REACH = 9.0;
+	public static final double STILT_HEIGHT = 5.0, STILT_REACH = 9.0, STILT_LEAST = 1.5, /** so much lower than the step before two rings leave them */ STILT_SLACK = 0.25;
 	public static final int STOMP_CD = 3 * S, STILTS_CD = S, PLATFORM_TICKS = 40 * S, CAGE_TICKS = 6 * S, GIANT_TICKS = 70, SAW_TICKS = 5 * S,
 			GAUNTLET_TICKS = 12 * S, BRIDGE_TICKS = 30 * S, LAUNCHER_TICKS = 15 * S;
 

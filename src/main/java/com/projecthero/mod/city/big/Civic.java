@@ -108,6 +108,7 @@ final class Civic {
 		int y = HALL;
 		k.keep(cx - 3, y + 1, tz - 3, cx + 4, tz + 3);
 		k.mark(Model.Mark.CITY_TABLE, cx, y + 1, tz, 2, 2, 1);
+		k.furniture("city_table", cx, y + 1, tz, S);
 		k.fill(cx - 2, y, tz - 2, cx + 3, y, tz + 2, Blocks.POLISHED_DIORITE);
 		k.fill(cx - 1, y, tz - 1, cx + 2, y, tz + 1, Blocks.GOLD_BLOCK);
 		Towers.open(k, b, cx, y, H, Room.LOBBY);
@@ -163,7 +164,17 @@ final class Civic {
 		k.keep(bx - 1, y + 1, tz - 1, bx + 5, tz + 3);
 		k.fill(bx, y + 1, tz - 1, bx + 4, y + 3, tz - 1, Blocks.BLUE_CONCRETE);
 		k.mark(Model.Mark.CRIME_BOARD, bx, y + 1, tz, 5, 3, 1);
+		k.furniture("crime_board", bx, y + 1, tz, S);
 		Towers.open(k, b, cx, y, H, Room.OPEN_OFFICE);
+		for (int x = bx - 1; x <= bx + 5; x++) { // no lamp in front of the board
+			for (int z = tz + 1; z <= tz + 4; z++) {
+				for (int up = y + 3; up < y + H; up++) {
+					if (k.get(x, up, z) != null && k.get(x, up, z).is(Blocks.END_ROD)) {
+						k.set(x, up, z, Blocks.AIR.defaultBlockState());
+					}
+				}
+			}
+		}
 		k.villager(b.mx(), y + 1, b.z2() - 1);
 		k.villager(b.mx() + 1, 1, b.z2() - 3);
 		for (int f = 2; f < l.floors(); f++) {

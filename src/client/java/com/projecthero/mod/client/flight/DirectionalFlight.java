@@ -94,6 +94,10 @@ public final class DirectionalFlight {
 		boolean pushedNow = false;
 		if (velocity == null) {
 			velocity = current;
+			if (current.y < 0.28 && player.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)
+					&& !player.level().noCollision(player, player.getBoundingBox().expandTowards(0, -0.7, 0))) {
+				velocity = new Vec3(current.x, 0.28, current.z); // v0.18.11: the jump is as good as over: the jets lift off, or touching the ground would end it
+			}
 		} else if (serverPush || tune.adoptPushes() && DirectionalFlightModel.outsidePush(velocity, current, vanillaNudge)) {
 			// the server set this player's velocity this tick (a dash, a dive, a launch, a knockback) -- or something
 			// else shoved it hard: go with it this tick exactly as vanilla would, then carry it for a moment

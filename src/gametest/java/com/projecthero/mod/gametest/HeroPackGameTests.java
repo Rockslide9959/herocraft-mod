@@ -1792,15 +1792,15 @@ public class HeroPackGameTests implements FabricGameTest {
 		var m2 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_2");
 		var m7 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_vii");
 
-		// v0.16.1: no suit energy -- a platform only repairs, a flat 5 integrity/s
+		// v0.16.1: no suit energy -- a platform only repairs
 		for (var suit : new com.projecthero.mod.ironman.suit.IronManSuit[] { m1, m2, m7 }) {
 			// v0.16.7: an Era I suit (the Mk I) charges +50/s on a platform in a Stark Gantry's range
 			// v0.16.7 (user): an Era II suit (Mk VI, Mk VIII) charges +25/s on any rack
 			float energy = suit.eraOne() ? com.projecthero.mod.ironman.IronManEnergy.GANTRY_CHARGE_PER_SECOND
 					: suit.hasReactor() ? com.projecthero.mod.ironman.IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND : 0f;
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.platformEnergyPerSecond(suit) == energy
-					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == 10f,
-					"platform charge / 10/s integrity repair (v0.17.7, every suit) for " + suit.id());
+					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(suit.id()) / 240f,
+					"platform charge / a full repair in 4 minutes (v0.18.11, every suit) for " + suit.id());
 		}
 		helper.succeed();
 	}

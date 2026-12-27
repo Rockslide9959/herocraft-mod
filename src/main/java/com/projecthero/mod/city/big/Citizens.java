@@ -76,7 +76,7 @@ public final class Citizens extends SavedData {
 		private int nextId;
 		private long lastHour = Long.MIN_VALUE;
 		/** 0 to 1. Deaths and crimes take from it, quiet days give it back; a safe City fills up faster. */
-		private double safety = 1;
+		private double safety = CityOffice.SAFE;
 		private int births;
 		private int movedIn;
 		private int deaths;
@@ -91,6 +91,11 @@ public final class Citizens extends SavedData {
 
 		public double safety() {
 			return safety;
+		}
+
+		/** Something happened that makes the City feel safer, or less safe. */
+		void feel(double by) {
+			safety = Math.clamp(safety + by, 0, 1);
 		}
 
 		public int births() {
@@ -141,6 +146,11 @@ public final class Citizens extends SavedData {
 	/** How many people a City is meant to have. */
 	public static int full(CityPlan p) {
 		return (int) Math.round(CityPlan.people * (p.size / 600.0) * (p.size / 600.0));
+	}
+
+	/** The same with the police officers players have paid for. */
+	public static int full(ServerLevel level, CityPlan p) {
+		return full(p) + CityLedger.get(level).book(p.id()).officers;
 	}
 
 	// ---------------------------------------------------------------- saving
@@ -266,6 +276,7 @@ public final class Citizens extends SavedData {
 				look(level, p, places, town, town.people.get(i));
 			}
 			if (tick % 200 == 0) {
+				CityMap.of(p); // drawn by the time somebody opens the City Table
 				data.setDirty();
 			}
 		}
@@ -359,14 +370,41 @@ public final class Citizens extends SavedData {
 
 	/** Every hour of the day: a City that lost people fills up again, with newcomers by train and children. */
 	private static void hour(ServerLevel level, CityPlan p, CityPlaces places, Town t) {
-		t.safety = Math.min(1, t.safety + 0.1 / 24);
-		int missing = full(p) - t.people.size();
+		CityLedger.Book book = CityLedger.get(level).book(p.id());
+		CityLights.light(level, p, book);
+		// it settles where its police can keep it
+		double rest = Math.min(1, CityOffice.SAFE + CityOffice.SAFE_OFFICER * book.officers);
+		t.safety = t.safety < rest ? Math.min(rest, t.safety + 0.1 / 24) : Math.max(rest, t.safety - 0.05 / 24);
+		if (t.people.stream().filter(c -> c.officer).count() < book.officers) {
+			hire(level, p, places, t, 1); // one of them died
+			return;
+		}
+		int missing = full(level, p) - t.people.size();
 		if (missing <= 0) {
 			return;
 		}
-		double chance = Math.min(1, (0.2 + missing / 40.0) * (0.3 + 0.7 * t.safety));
+		double chance = Math.min(1, (0.2 + missing / 40.0) * (0.3 + 0.7 * t.safety / CityOffice.SAFE));
 		if (level.random.nextDouble() < chance) {
 			welcome(level, p, places, t, level.random.nextInt(3) == 0);
+		}
+	}
+
+	/** Police officers somebody paid for: they come by train and walk the avenues all day. */
+	static void hire(ServerLevel level, CityPlan p, CityPlaces places, Town t, int n) {
+		for (int i = 0; i < n; i++) {
+			Citizen c = welcome(level, p, places, t, false);
+			if (c == null) {
+				return;
+			}
+			c.job(null);
+			c.officer = true;
+			c.profession = CityBlocks.CITY_COP;
+			for (CityPlaces.Job j : places.jobs) {
+				if (j.profession() == CityBlocks.CITY_COP) {
+					c.jobLot = j.lot();
+					c.jobStand = j.stand();
+				}
+			}
 		}
 	}
 
@@ -398,6 +436,7 @@ public final class Citizens extends SavedData {
 			c.last = parent.last;
 			c.born = now;
 			t.births++;
+			CityLedger.note(level, p.id(), CityLedger.Entry.BORN);
 		} else {
 			c.job(job);
 			family(p, t, c);
@@ -409,6 +448,7 @@ public final class Citizens extends SavedData {
 			c.arriveDay = at / DayPlan.DAY;
 			c.arriveAt = (int) (at % DayPlan.DAY);
 			t.movedIn++;
+			CityLedger.note(level, p.id(), CityLedger.Entry.MOVED_IN);
 		}
 		get(level).setDirty();
 		return c;
@@ -454,7 +494,7 @@ public final class Citizens extends SavedData {
 	private static void look(ServerLevel level, CityPlan p, CityPlaces places, Town t, Citizen c) {
 		long now = level.getGameTime();
 		DayPlan plan = dayOf(places, c, level.getDayTime() / DayPlan.DAY, now);
-		if (!c.child(now) && c.site == null && c.born >= 0 && (now / SLICES) % 30 == 0) {
+		if (!c.child(now) && c.site == null && !c.officer && c.born >= 0 && (now / SLICES) % 30 == 0) {
 			c.job(freeJob(places, t)); // grown up
 		}
 		if (c.real) {
@@ -470,6 +510,8 @@ public final class Citizens extends SavedData {
 				return;
 			}
 			c.missingSince = -1;
+			double far = nearestPlayer(level, v.getX(), v.getZ());
+			c.pace = c.profession == CityBlocks.CITY_COP || c.profession == CityBlocks.REPAIR_WORKER || v.getTarget() != null ? 1 : far < 24 ? 1 : far < 56 ? 2 : 3;
 			remember(level, p, c, v);
 			if (now - c.bodyAt > 2400) {
 				snapshot(level, c, v);
@@ -702,6 +744,10 @@ public final class Citizens extends SavedData {
 		if (v.isBaby()) {
 			c.born = level.getGameTime() - 24000 - v.getAge();
 			t.births++;
+			CityLedger.note(level, p.id(), CityLedger.Entry.BORN);
+		} else { // a new builder for one who died
+			t.movedIn++;
+			CityLedger.note(level, p.id(), CityLedger.Entry.MOVED_IN);
 		}
 		c.real = true;
 		c.walk = new Citizen.Walk();
@@ -727,6 +773,28 @@ public final class Citizens extends SavedData {
 			return;
 		}
 		LIVE.remove(v.getUUID());
+		CityLedger ledger = CityLedger.get(level);
+		CityLedger.Book book = ledger.book(l.town.id);
+		if (book.hospital && why == Entity.RemovalReason.KILLED && level.random.nextBoolean()) {
+			// the bigger hospital: half of them pull through, and are home again the day after
+			Citizen c = l.who;
+			snapshot(level, c, v);
+			for (String k : new String[] {"DeathTime", "HurtTime", "Fire", "active_effects"}) {
+				c.body.remove(k);
+			}
+			c.body.putFloat("Health", 20);
+			c.real = false;
+			c.walk = null;
+			c.plan = null;
+			c.planning = null;
+			c.arriveDay = level.getDayTime() / DayPlan.DAY + 1;
+			c.arriveAt = 500;
+			book.saved++;
+			ledger.setDirty();
+			get(level).setDirty();
+			return;
+		}
+		CityLedger.note(level, l.town.id, CityLedger.Entry.DIED);
 		l.town.people.remove(l.who);
 		l.town.byId.remove(l.who.id);
 		l.town.deaths++;
@@ -737,7 +805,7 @@ public final class Citizens extends SavedData {
 	/** Is this City as full as it should be, so that nobody needs to have children? */
 	public static boolean isFull(ServerLevel level, CityPlan p) {
 		Town t = get(level).town(p.id());
-		return t != null && t.people.size() >= full(p);
+		return t != null && t.people.size() >= full(level, p);
 	}
 
 	/** How many Repair Workers live in a City, near or far, or 0 if its people aren't known. */
@@ -822,7 +890,7 @@ public final class Citizens extends SavedData {
 		boolean level3 = Math.abs(v.getY() - goal.getY()) < 2.6;
 		if (w.route == null) {
 			boolean own = part.doing() == DayPlan.Doing.HOME || part.doing() == DayPlan.Doing.WORK;
-			if (level3 && off < (part.walk() ? 1.5 : own ? 12 : 16) || v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
+			if (level3 && off < (part.walk() ? 1.5 : own ? 12 : part.doing() == DayPlan.Doing.STROLL ? 42 : 16) || v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
 				if (part.doing() == DayPlan.Doing.HOME && time > 12500 && !v.isSleeping() && !bed(v, level, c, w, now)) {
 					return;
 				}
@@ -848,12 +916,24 @@ public final class Citizens extends SavedData {
 			w.next++;
 			w.nearest = Double.MAX_VALUE;
 			w.movedAt = now;
+			w.mark = null;
 			to = lane(level, c, w);
 		} else if (d + Math.abs(v.getY() - to.getY()) < w.nearest - 0.5) {
 			w.nearest = d + Math.abs(v.getY() - to.getY());
 			w.movedAt = now;
-		} else if (now - w.movedAt > 160 && (now - w.movedAt) % 40 == 0) {
-			help(level, v, w, to, now);
+			w.mark = null;
+		} else if (now - w.movedAt >= 40 && (now - w.movedAt) % 20 == 0) {
+			if ((w.mark == null || w.mark.distManhattan(v.blockPosition()) > 2) && now - w.movedAt < 700) {
+				w.mark = v.blockPosition(); // no nearer, but on the move: round a pond, or along a counter
+				w.markAt = now;
+			} else if (last && part.doing() == DayPlan.Doing.WORK && d < 4 && Math.abs(v.getY() - to.getY()) < 1.5) {
+				w.route = null; // on the other side of their own counter: near enough
+				return;
+			} else if (now - w.markAt == 20 || now - w.markAt == 80) {
+				free(level, v, to);
+			} else if (now - w.markAt >= 140) {
+				help(level, v, w, to, now);
+			}
 		}
 		WalkTarget t = v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElse(null);
 		if (t == null || !t.getTarget().currentBlockPosition().equals(to)) {
@@ -904,6 +984,7 @@ public final class Citizens extends SavedData {
 		w.next = route.size() > 1 ? 1 : 0;
 		w.nearest = Double.MAX_VALUE;
 		w.movedAt = now;
+		w.mark = null;
 	}
 
 	/** The way to where they should be, from wherever they happen to be: the day's own way if they are on it. */
@@ -937,16 +1018,18 @@ public final class Citizens extends SavedData {
 				case SHOP -> CityPlaces.Outing.SHOP;
 				case SCHOOL -> CityPlaces.Outing.SCHOOL;
 				case ARRIVE -> CityPlaces.Outing.STATION;
+				case STROLL -> CityPlaces.Outing.AVENUE;
 				default -> CityPlaces.Outing.PARK;
 			};
+			boolean avenue = o == CityPlaces.Outing.AVENUE;
 			List<BlockPos> near = new ArrayList<>();
 			for (CityPlaces.Spot s : l.places.outings.get(o)) {
-				if (s.lot() == part.lot() && s.pos().distSqr(v.blockPosition()) < 14 * 14) {
+				if (s.lot() == part.lot() && s.pos().distSqr(v.blockPosition()) < (avenue ? 30 * 30 : 14 * 14) && (!avenue || s.pos().distSqr(v.blockPosition()) > 8 * 8)) {
 					near.add(s.pos());
 				}
 			}
 			w.stroll = near.isEmpty() ? part.spot() : near.get(level.random.nextInt(near.size()));
-			w.strollUntil = now + 120 + level.random.nextInt(200);
+			w.strollUntil = now + 120 + level.random.nextInt(avenue ? 120 : 200);
 		}
 		if (!v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
 			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new BlockPosTracker(w.stroll), 0.42f, 1));
@@ -967,12 +1050,102 @@ public final class Citizens extends SavedData {
 		return false;
 	}
 
+	/**
+	 * Does this villager's brain get its turn this tick? A City's people out of everybody's sight decide less often where to go;
+	 * their legs move on every tick all the same. Anybody hurt or frightened thinks at once.
+	 */
+	public static boolean thinks(Villager v) {
+		Live l = LIVE.get(v.getUUID());
+		return l == null || l.who.pace == 1 || (v.tickCount + v.getId()) % l.who.pace == 0 || v.hurtTime > 0 || v.isTrading() || v.getBrain().isActive(Activity.PANIC);
+	}
+
+	/** The search for a bed, a workplace or a bell, and the look round for somebody better at the same work: two seconds a minute for a City's own people, as always for all others. */
+	public record SeldomSearch<E extends net.minecraft.world.entity.PathfinderMob>(net.minecraft.world.entity.ai.behavior.BehaviorControl<E> search)
+			implements net.minecraft.world.entity.ai.behavior.BehaviorControl<E> {
+		@Override
+		public net.minecraft.world.entity.ai.behavior.Behavior.Status getStatus() {
+			return search.getStatus();
+		}
+
+		@Override
+		public boolean tryStart(ServerLevel level, E mob, long time) {
+			return (!(mob instanceof Villager) || (time / 40 + mob.getId()) % 30 == 0 || !LIVE.containsKey(mob.getUUID())) && search.tryStart(level, mob, time);
+		}
+
+		@Override
+		public void tickOrStop(ServerLevel level, E mob, long time) {
+			search.tickOrStop(level, mob, time);
+		}
+
+		@Override
+		public void doStop(ServerLevel level, E mob, long time) {
+			search.doStop(level, mob, time);
+		}
+
+		@Override
+		public String debugString() {
+			return search.debugString();
+		}
+	}
+
+	/** Do these two let each other through? (One of them has not got any further for a while.) */
+	public static boolean passing(Villager a, Villager b) {
+		Live x = LIVE.get(a.getUUID());
+		Live y = x == null ? null : LIVE.get(b.getUUID());
+		return y != null && (held(x, a) || held(y, b));
+	}
+
+	private static boolean held(Live l, Villager v) {
+		return l.who.walk.route != null && v.level().getGameTime() - l.who.walk.movedAt > 25;
+	}
+
+	/** Caught in a double door, or up on somebody's desk: one step on, down on the floor. Everybody else looks for the way anew. */
+	private static void free(ServerLevel level, Villager v, BlockPos to) {
+		BlockPos at = v.blockPosition();
+		var block = level.getBlockState(at).getBlock();
+		boolean door = block instanceof net.minecraft.world.level.block.DoorBlock;
+		if (door || block instanceof net.minecraft.world.level.block.TrapDoorBlock || v.getNavigation().createPath(to, 1) == null) {
+			BlockPos best = null;
+			double least = Double.MAX_VALUE;
+			for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 1, 2))) {
+				BlockState s = level.getBlockState(p);
+				double far = Math.sqrt(p.distSqr(to)) + 0.6 * Math.sqrt(p.distSqr(at));
+				if (far < least && !p.equals(at) && !(s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) && s.getFluidState().isEmpty()
+						&& level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)
+						&& level.noCollision(EntityType.VILLAGER.getDimensions().makeBoundingBox(p.getX() + 0.5, p.getY() + 0.07, p.getZ() + 0.5))
+						&& (door || level.clip(new ClipContext(v.getEyePosition(), Vec3.atBottomCenterOf(p).add(0, 1.6, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, v)).getType() == HitResult.Type.MISS)) {
+					best = p.immutable();
+					least = far;
+				}
+			}
+			if (best != null) {
+				v.teleportTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
+			}
+		}
+		v.getNavigation().stop();
+	}
+
 	/** No way through (a flat on the tenth floor, a crate in the door): once nobody is looking they are past it. */
 	private static void help(ServerLevel level, Villager v, Citizen.Walk w, BlockPos to, long now) {
 		if (!level.isPositionEntityTicking(to) || seen(level, v, to) && now - w.movedAt < 1200) {
 			return;
 		}
 		BlockPos spot = room(level, to);
+		if (BigCities.FORCED) { // only in our own test runs
+			var path = v.getNavigation().createPath(to, 1);
+			StringBuilder way = new StringBuilder();
+			for (int i = 0; i <= 3; i++) {
+				BlockPos p = BlockPos.containing(v.position().lerp(Vec3.atBottomCenterOf(to), i / 3.0).add(0, 0.1, 0));
+				way.append(' ').append(level.getBlockState(p.below()).getBlock().getDescriptionId().replace("block.", "")).append('/').append(level.getBlockState(p).getBlock().getDescriptionId().replace("block.", "")).append('/')
+						.append(level.getBlockState(p.above()).getBlock().getDescriptionId().replace("block.", ""));
+			}
+			ProjectHeroMod.LOGGER.info("[City] stuck near {} others, ground {}, target {}, cant reach {}, moving {}, way{}", level.getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(0.4)).size() - 1, v.onGround(),
+					v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(t -> t.getTarget().currentBlockPosition().toShortString()).orElse("none"), v.getBrain().hasMemoryValue(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE),
+					v.getNavigation().isInProgress(), way);
+			ProjectHeroMod.LOGGER.info("[City] stuck: {} {} at {} ({}) on the way to {} ({}, room {}), point {} of {}, path {}, end {}", c0(v), v.getBrain().getActiveNonCoreActivity().orElse(null),
+					v.blockPosition().toShortString(), level.getBlockState(v.blockPosition()).getBlock(), to.toShortString(), level.getBlockState(to).getBlock(), spot, w.next, w.route.size(),
+					path == null ? null : path.canReach() + " " + path.getNodeCount(), path == null || path.getEndNode() == null ? null : path.getEndNode().asBlockPos().toShortString());
+		}
 		if (spot != null) {
 			v.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
 			v.getNavigation().stop();
@@ -981,10 +1154,12 @@ public final class Citizens extends SavedData {
 		}
 		helped++;
 		w.movedAt = now;
+		w.mark = null;
 		w.nearest = Double.MAX_VALUE;
-		if (BigCities.FORCED) { // only in our own test runs
-			ProjectHeroMod.LOGGER.info("[City] stuck: {} at {} on the way to {}, point {} of {}", v.getName().getString(), v.blockPosition().toShortString(), to.toShortString(), w.next, w.route.size());
-		}
+	}
+
+	private static String c0(Villager v) {
+		return v.getName().getString();
 	}
 
 	/** How often somebody had to be helped on since the server started (tests and films). */

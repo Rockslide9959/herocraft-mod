@@ -1,11 +1,11 @@
 #!/bin/bash
 # pair.sh <finished jar> <NEW out dir>   from the worktree root (compiled once, so build/classes is there): two production clients (official game
-# jar, intermediary names; MODE=fight|cross|stop, STOP=ticks after the call) with the finished jar, Fabric API and GeckoLib. Needs P = a scratch folder. No Gradle.
+# jar, intermediary names; SRC=another harness, e.g. SuitFlyHarness: WHO=Pilot|Watcher flies, LAG=ms, TAKES=a,b; MODE=fight|cross|stop, STOP=ticks after the call) with the finished jar, Fabric API and GeckoLib. Needs P = a scratch folder. No Gradle.
 J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; W="$(pwd -W)"; O="$2"
 G=C:/Users/ethan/.gradle/caches; I=C:/Users/ethan/curseforge/minecraft/Install; MODS="C:/Users/ethan/curseforge/minecraft/Instances/herocraft test/mods"
 mkdir -p "$O" $P/h/m $P/pilot/mods $P/watcher/mods; rm -rf $P/h/m/* $P/pilot/saves $P/pilot/mods/* $P/watcher/mods/*
 DEV="$(sed -n 2p build/loom-cache/argFiles/runClient | sed 's/" "/ /g; s/"//g')"
-sed 1d scratchpad/suit_calls/SuitPairHarness.java.txt | sed '1,/^package/{/^\/\//d}' > $P/h/SuitPairHarness.java
+sed 1d ${SRC:-scratchpad/suit_calls/SuitPairHarness.java.txt} | sed '1,/^package/{/^\/\//d}' > $P/h/SuitPairHarness.java
 printf -- '-cp\n"%s"\n' "$(echo "$DEV" | tr '\\' '/')" > $P/args.txt
 "$J/javac" -proc:none -nowarn -encoding UTF-8 -d $P/h/m "@$P/args.txt" $P/h/SuitPairHarness.java 2>&1 | grep "error" -A3
 find $P/h/m -name '*.class' | grep -v SuitPairHarness | xargs -r rm
@@ -25,7 +25,7 @@ out.push(`${I}/versions/1.21.1/1.21.1.jar`);fs.writeFileSync(process.argv[2],"-c
 go(){ r=$1; id=$2; name=$3; shift 3; R=$P/$r
  cp "$JAR" $R/mods/projecthero.jar; cp $P/h/suitpair.jar "$MODS"/fabric-api-*.jar "$MODS"/geckolib-*.jar $R/mods/
  [ -f $R/options.txt ] || cp run/options.txt $R/options.txt; node scratchpad/low_graphics_options.js $R/options.txt
- (cd $R && "$J/java" -Xmx3g -Dsuitpair=$r "-Dsuitpair.out=$O" "-Dsuitpair.mode=${MODE:-fight}" "-Dsuitpair.stop=${STOP:-25}" "@$P/cp.txt" net.fabricmc.loader.impl.launch.knot.KnotClient --username $name --version 1.21.1 --gameDir . --assetsDir $I/assets --assetIndex 17 --accessToken 0 --uuid 0000000000000000000000000000002$id --width 854 --height 480 "$@") > "$O/$r.log" 2>&1; }
+ (cd $R && "$J/java" -Xmx3g -Dsuitpair=$r "-Dsuitpair.out=$O" "-Dsuitpair.mode=${MODE:-fight}" "-Dsuitpair.stop=${STOP:-25}" "-Dfly.lag=${LAG:-0}" "-Dfly.who=${WHO:-Pilot}" "-Dfly.takes=${TAKES:-}" "@$P/cp.txt" net.fabricmc.loader.impl.launch.knot.KnotClient --username $name --version 1.21.1 --gameDir . --assetsDir $I/assets --assetIndex 17 --accessToken 0 --uuid 0000000000000000000000000000002$id --width 854 --height 480 "$@") > "$O/$r.log" 2>&1; }
 JAR="$1"
 go pilot 1 Pilot & A=$!
 until grep -q "open=" "$O/pilot.log" 2>/dev/null || ! kill -0 $A 2>/dev/null; do sleep 1; done

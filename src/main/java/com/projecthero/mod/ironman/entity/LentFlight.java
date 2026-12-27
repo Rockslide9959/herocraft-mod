@@ -1,10 +1,10 @@
 package com.projecthero.mod.ironman.entity;
 
 import com.projecthero.mod.attachment.ModAttachments;
-import com.projecthero.mod.flight.FlightLanding;
 import com.projecthero.mod.flight.FlightSpeeds;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.IronManGround;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -112,7 +112,7 @@ public final class LentFlight {
 		LentArmour.wear(p, suit); // v0.18.11 (user)
 		if (IronManFlight.isFlying(p)) {
 			IronManSuit def = suit.suit();
-			if (p.getAbilities().instabuild || FlightLanding.landed(p, FlightLanding.IRON_MAN)) {
+			if (p.getAbilities().instabuild || IronManGround.touched(p)) {
 				IronManFlight.setFlying(p, false);
 			} else if (!suit.drain(IronManEnergy.ERA_ONE_FLIGHT_PER_SECOND * (EraOneMk7Moves.SUIT.equals(suit.suitId()) ? EraOneMk7Moves.FLIGHT_DRAIN_MULTIPLIER : 1f) / 20f)) {
 				IronManFlight.setFlying(p, false);

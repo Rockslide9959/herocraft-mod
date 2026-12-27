@@ -247,7 +247,7 @@ public final class MicroRepeaterPose {
 		float tStand = 0, tRun = 0, tJump = 0, tFall = 0, tHover = 0, tFly = 0;
 		if (flying) {
 			tFly = 1;
-		} else if (!ground && live && MicroRepeaterCall.bootsOnline(player)) {
+		} else if (!ground && live && vy < -0.28 && MicroRepeaterCall.bootsOnline(player)) { // the boots braking a fall (v0.18.11: not a jump)
 			tHover = 1;
 		} else if (!ground) {
 			if (vy < -0.28 || player.fallDistance > 2.0f) {

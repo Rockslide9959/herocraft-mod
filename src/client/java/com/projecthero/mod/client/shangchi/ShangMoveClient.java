@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class ShangMoveClient {
 	private static int last;
-	private static double rope, stand = -1, high = ShangTable.STILT_HEIGHT;
+	private static double rope, stand = -1, high = ShangTable.STILT_HEIGHT, told = high;
 	private static Vec3 speed = Vec3.ZERO;
 	private static int ropeTicks;
 
@@ -60,7 +60,7 @@ public final class ShangMoveClient {
 			rope = 0;
 			stand = -1;
 			if (kind == RingShape.STILTS) {
-				high = ShangTable.STILT_HEIGHT;
+				high = told = ShangTable.STILT_HEIGHT;
 			}
 		}
 		if (kind == 0) {
@@ -335,7 +335,12 @@ public final class ShangMoveClient {
 		if (p.input.jumping) {
 			high = Math.min(ShangTable.STILT_REACH, high + 0.18);
 		} else if (p.input.shiftKeyDown) {
-			high = Math.max(1.5, high - 0.18);
+			high = Math.max(ShangTable.STILT_LEAST, high - 0.18);
+		}
+		if (high != told && (p.tickCount % 2 == 0 || high == ShangTable.STILT_LEAST || high == ShangTable.STILT_REACH)) { // the server counts the rings by it
+			told = high;
+			net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.shangchi.network.ShangActionPayload(
+					com.projecthero.mod.shangchi.network.ShangActionPayload.HEIGHT + (int) Math.round(high * 100)));
 		}
 		Vec3 v = p.getDeltaMovement();
 		Vec3 g = RingConstructs.groundUnder(p, p.position().add(0, 0.5, 0), ShangTable.STILT_REACH + 8);
