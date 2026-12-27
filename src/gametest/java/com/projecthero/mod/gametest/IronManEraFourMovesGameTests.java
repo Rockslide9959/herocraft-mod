@@ -456,9 +456,11 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	/** Alone in its batch: it reaches 28 blocks, which is into the neighbouring tests. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "era4_judgement")
 	public void judgementStrikesFiveTimes(GameTestHelper h) {
 		ServerPlayer p = suited(h, GOD);
+		h.getLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(48.0)).forEach(Mob::discard);
 		Mob m = mob(h, p.position().add(0, 0, 4));
 		tap(p, AbilitySlot.SLOT_6, true);
 		h.runAfterDelay(40, () -> {
@@ -472,10 +474,14 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, GOD);
 		Mob m = mob(h, p.position().add(0, 0, 4));
 		IronManArmoury.selectWeapon(p, ArmourySpec.W_ANCHOR);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60.0); // (400 health counts as a boss)
+		Mob boss = mob(h, p.position().add(1.5, 0, 4));
 		tap(p, AbilitySlot.SLOT_5, false);
 		m.setDeltaMovement(1, 0, 0);
+		boss.setDeltaMovement(1, 0, 0);
 		h.runAfterDelay(5, () -> {
 			h.assertTrue(m.getDeltaMovement().horizontalDistance() < 0.01, "it stays: " + m.getDeltaMovement());
+			h.assertTrue(boss.getDeltaMovement().horizontalDistance() > 0.5 && boss.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "a boss is only slowed: " + boss.getDeltaMovement());
 			done(h, p);
 		});
 	}

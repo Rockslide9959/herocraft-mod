@@ -128,3 +128,6 @@ Chosen while building, not asked:
 - Lightning can't hurt the Mk XX: it gives 400 energy, 40 to the Godshield's store, and Judgement hits half as hard again.
 - The Workbench cost rises with every suit; each piece also needs Nanite Samples (1 to 3).
 Not measured in the game yet: the time until empty.
+
+## Skins (the user's choice)
+The user picked skin A for all five: "All A". A is what is in the game; sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
