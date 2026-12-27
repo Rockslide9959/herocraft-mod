@@ -9,10 +9,11 @@ import com.projecthero.mod.config.VersionedConfig;
  */
 public final class CrimeConfig {
 	public static final VersionedConfig<CrimeConfig> SPEC = VersionedConfig.builder(CrimeConfig.class, "projecthero_crime.json", CrimeConfig::new)
-			.balance("mugging", "breakIn", "getaway", "arson", "rewards", "city", "bases")
+			.balance("mugging", "breakIn", "getaway", "arson", "rewards", "city", "bases", "attacks")
 			.introduce(1, "v0.16.2 crime events")
 			.introduce(2, "v0.16.4 rewards.ironMin/ironMax/topHelperBonusIron/foodMin/foodMax")
 			.introduce(3, "v0.18.11 city crimes: trigger.weightBankRobbery.. and the city and bases sections")
+			.introduce(4, "v0.18.11 supervillain attacks: trigger.cityAttacks.. and the attacks section")
 			.build();
 
 	private static CrimeConfig instance = new CrimeConfig();
@@ -26,6 +27,7 @@ public final class CrimeConfig {
 	public Rewards rewards = new Rewards();
 	public CityCrimes city = new CityCrimes();
 	public Bases bases = new Bases();
+	public Attacks attacks = new Attacks();
 
 	/** When and where crimes happen on their own. */
 	public static final class Trigger {
@@ -61,6 +63,12 @@ public final class CrimeConfig {
 		public int minDistanceBetweenCrimes = 96;
 		/** With no player within {@link #alertRadius} + 32 for this long, the crooks clear off and the crime ends. */
 		public int abandonSeconds = 60;
+		/** v0.18.11: supervillains attack Cities on their own. In-game days between two attacks on one City, and before the first. */
+		public boolean cityAttacks = true;
+		public double cityAttackDaysMin = 7;
+		public double cityAttackDaysMax = 10;
+		public double cityAttackFirstDaysMin = 3;
+		public double cityAttackFirstDaysMax = 5;
 	}
 
 	/** A villager cornered by 1-3 thugs. */
@@ -174,6 +182,48 @@ public final class CrimeConfig {
 		public int reputation = 60;
 	}
 
+	/** v0.18.11 City v2: supervillain attacks. Ticks where it says so (20 a second). */
+	public static final class Attacks {
+		/** From the warning until they are there. It only passes while somebody is in the City. */
+		public int warningTicks = 6000;
+		/** How long they wait for somebody to come to the district before they come to the player instead. */
+		public int waitTicks = 2400;
+		/** Nobody within 130 blocks for this long: the City has lost. */
+		public int nobodyThereTicks = 2400;
+		public double bossHealth = 1;
+		/** Soldiers in the streets for one player (two more for each other one), and at each step of the plan. */
+		public int army = 6;
+		public int squad = 4;
+		/** Steps of the plan, and how long there is to stop each. */
+		public int goals = 3;
+		public int bankSeconds = 100;
+		public int hostageSeconds = 100;
+		public int bombSeconds = 120;
+		public int bombs = 3;
+		public int rampageSeconds = 90;
+		/** What the villain has to take, as a part of their health, before they leave a building alone. */
+		public double rampageHurt = 0.1;
+		public int showdownSeconds = 300;
+		/** How much of what hits the villain counts: while the plan runs, afterwards, and more for each step that was stopped. */
+		public double hurtDuringPlan = 0.5;
+		public double hurtBase = 0.8;
+		public double hurtPerGoal = 0.2;
+		/** They can't be brought below this part of their health until the plan is over. */
+		public double planFloor = 0.35;
+		/** After this many blocks they leave the houses alone. */
+		public int mostBlocks = 1800;
+		public int emeralds = 32;
+		public int perGoal = 4;
+		public int topBonus = 8;
+		public int xp = 500;
+		public int reputation = 100;
+		public double safetyWon = 0.1;
+		public double safetyLost = 0.25;
+		/** A City that lost has more crime for so many days. */
+		public double shakenDays = 3;
+		public int partySeconds = 60;
+	}
+
 	/** What stopping a crime pays. Everyone who hurt a crook gets the base; whoever did the most gets the rest. */
 	public static final class Rewards {
 		public int emeraldsMin = 3;
@@ -224,6 +274,10 @@ public final class CrimeConfig {
 
 	public static Bases bases() {
 		return instance.bases;
+	}
+
+	public static Attacks attacks() {
+		return instance.attacks;
 	}
 
 	public static CityCrimes city() {

@@ -374,9 +374,9 @@ public final class LairHarness {
 				CrimeConfig.city().bombSeconds = 14;
 				server(p -> crime = Crimes.start(p.serverLevel(), type, p.blockPosition(), false, true));
 			});
-			int from = type == CrimeType.CAR_CHASE ? 60 : type == CrimeType.SHOP_ROBBERY ? 260 : type == CrimeType.BANK_ROBBERY ? 780 : type == CrimeType.TRAIN_HEIST ? 780 : 60;
+			int from = type == CrimeType.CAR_CHASE ? 130 : type == CrimeType.SHOP_ROBBERY ? 260 : type == CrimeType.BANK_ROBBERY ? 780 : type == CrimeType.TRAIN_HEIST ? 780 : 60;
 			int[] n = {0};
-			BigCityHarness.until(1, from + seconds * 20, () -> n[0] = 0, () -> {
+			BigCityHarness.until(1, from + (type == CrimeType.CAR_CHASE ? 24 : seconds) * 20, () -> n[0] = 0, () -> {
 				server(LairHarness::follow);
 				if (cam != null && see != null) {
 					var mc = Minecraft.getInstance();
@@ -641,8 +641,19 @@ public final class LairHarness {
 		double gap = to == b && t % 200 < 110 ? 7 : 2.3; // give the boss room for its moves
 		Vec3 spot = to.position().add(d.scale(gap));
 		BlockPos at = BlockPos.containing(spot.x, lair.one("middle").getY(), spot.z);
-		if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty() || !lair.inside(at.getCenter())) {
-			spot = p.position();
+		if (bad(level, at)) {
+			double base = Math.atan2(d.z, d.x), least = 1e9;
+			Vec3 best = p.position();
+			for (int i = 0; i < 32; i++) {
+				double w = i * Math.PI / 8, g = i < 16 ? gap : 2.3;
+				Vec3 c = to.position().add(Math.cos(w) * g, 0, Math.sin(w) * g);
+				double off = c.distanceTo(p.position()) + i / 16 * 4;
+				if (off < least && !bad(level, BlockPos.containing(c.x, lair.one("middle").getY(), c.z))) {
+					least = off;
+					best = c;
+				}
+			}
+			spot = best;
 		}
 		want = new Vec3(spot.x, lair.one("middle").getY() + 1.62, spot.z);
 		see = to.position().add(0, to.getBbHeight() * 0.7, 0);
@@ -650,6 +661,24 @@ public final class LairHarness {
 		if (far < 3.4 && t % 13 == 0) {
 			hit++;
 		}
+	}
+
+	/** In a wall, outside, or in a cell or the strongroom: no place for the one who is filmed. */
+	static boolean bad(ServerLevel level, BlockPos at) {
+		if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty() || !level.getBlockState(at.above()).getCollisionShape(level, at).isEmpty() || !lair.inside(at.getCenter())) {
+			return true;
+		}
+		if (lair.site.flat() == null) {
+			for (int x = 18; x < 25; x++) {
+				for (int z = 4; z < 21; z++) {
+					BlockPos w = lair.world(new BlockPos(x, 1, z));
+					if (w.getX() == at.getX() && w.getZ() == at.getZ()) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	static int after;

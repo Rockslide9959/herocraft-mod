@@ -199,15 +199,25 @@ final class CrimeBoardScreen extends CityOfficeScreen {
 		List<CompoundTag> all = list(data, "Active");
 		paper(453.5, 36, 114.5, 129, 0xFFFDF2A0, true);
 		text(tr("active"), 510.7, 43, 1, 108, 0.5, INK, false);
-		if (all.isEmpty()) {
-			wrapped(tr("active.none"), 462, 60, SMALL, 98, 6, 0, 0xFF746B3A);
-		}
 		double s = size(SMALL);
+		CompoundTag attack = data.getCompound("Attack"); // part 7: a supervillain comes before everything else
+		int first = attack.contains("Villain") ? 1 : 0;
+		if (first > 0) {
+			Component villain = Component.translatable("entity.projecthero.city_villain." + attack.getString("Villain"));
+			int minutes = Math.max(1, Math.round(attack.getInt("Seconds") / 60f));
+			box(462, 56, 3, 29, 0xFFB31020);
+			text(villain, 469.5, 57, 1, 94, 0, 0xFFB31020, false);
+			text(attack.getString("District").isEmpty() ? address(attack) : Component.translatable(attack.getString("District")), 469.5, 67, SMALL, 94, 0, 0xFF746B3A, false);
+			text(attack.getBoolean("Here") ? tr("attack.now") : tr("attack.soon", minutes), 469.5, 76.4, SMALL, 94, 0, RED, false);
+			marker(attack, villain, 0xFFB31020);
+		} else if (all.isEmpty()) {
+			wrapped(attack.getInt("Shaken") > 0 ? tr("attack.shaken", attack.getInt("Shaken")) : tr("active.none"), 462, 60, SMALL, 98, 9, 0, 0xFF746B3A);
+		}
 		for (int i = 0; i < all.size(); i++) {
 			CompoundTag t = all.get(i);
 			Component name = Component.translatable(t.getString("Crime"));
-			if (i < 3) {
-				double y = 56 + i * 35.5;
+			if (i + first < 3) {
+				double y = 56 + (i + first) * 35.5;
 				int minutes = t.getInt("Seconds") / 60;
 				box(462, y, 3, 29, i == 0 ? 0xFFF0584A : 0xFFF2A83A);
 				text(name, 469.5, y + 1, 1, 94, 0, INK, false);
@@ -222,8 +232,8 @@ final class CrimeBoardScreen extends CityOfficeScreen {
 			}
 		}
 		markers();
-		if (all.size() > 3) {
-			text(tr("active.more", all.size() - 3), 564, 157, SMALL, 80, 1, FADED, false);
+		if (all.size() + first > 3) {
+			text(tr("active.more", all.size() + first - 3), 564, 157, SMALL, 80, 1, FADED, false);
 		}
 		// a thread from the first note to its place on the map, and a ring round it
 		if (!all.isEmpty() && data.getBoolean("Big") && CityMapTexture.of(data.getLong("City")) != null) {

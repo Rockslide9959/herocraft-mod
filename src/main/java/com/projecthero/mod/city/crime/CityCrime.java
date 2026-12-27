@@ -65,7 +65,7 @@ public abstract class CityCrime extends CrimeEvent {
 	// ---------------------------------------------------------------- places
 
 	/** Somewhere people work on the ground floor of one of these kinds of building, within {@code reach} blocks and awake; or null. */
-	static CityPlaces.Job workplace(ServerLevel level, BlockPos around, double reach, String... types) {
+	public static CityPlaces.Job workplace(ServerLevel level, BlockPos around, double reach, String... types) {
 		CityPlan p = BigCities.at(level, around);
 		CityPlaces places = p == null ? null : CityPlaces.of(p);
 		if (places == null) {
@@ -84,7 +84,7 @@ public abstract class CityCrime extends CrimeEvent {
 	}
 
 	/** Everybody's workplace on the ground floor of the building {@code lot}. */
-	static List<BlockPos> stands(ServerLevel level, BlockPos in, int lot) {
+	public static List<BlockPos> stands(ServerLevel level, BlockPos in, int lot) {
 		CityPlan p = BigCities.at(level, in);
 		CityPlaces places = p == null ? null : CityPlaces.of(p);
 		return places == null ? List.of() : places.jobs.stream().filter(j -> j.lot() == lot && Math.abs(j.stand().getY() - p.lots().get(lot).level()) <= 3).map(CityPlaces.Job::stand).distinct().toList();

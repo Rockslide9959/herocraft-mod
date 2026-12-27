@@ -1,0 +1,532 @@
+package com.projecthero.mod.city.attack;
+
+// TEMP-HARNESS (v0.18.11 City v2 part 7), run by BigCityHarness: "attack:<villain>:<test|film|lose>", "attackwarn"
+
+import java.io.File;
+import java.util.*;
+
+import com.projecthero.mod.city.*;
+import com.projecthero.mod.city.big.*;
+import com.projecthero.mod.city.crime.TimeBombEntity;
+import com.projecthero.mod.crime.*;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.*;
+
+public final class AttackHarness {
+	static volatile CityAttack attack;
+	static volatile boolean playing, filming, fp;
+	static volatile Vec3 cam, see;
+	static volatile String mode = "";
+	static int frame, t, after;
+	static File dir;
+	static boolean hooked, lose;
+	static final Set<String> SEEN = new TreeSet<>();
+	static final Map<String, Integer> CLIPS = new LinkedHashMap<>();
+	static String was = "";
+	static long worst, sum;
+	static int ticks;
+
+	static void log(String s) {
+		BigCityHarness.log(s);
+	}
+
+	static void server(java.util.function.Consumer<ServerPlayer> f) {
+		BigCityHarness.server(f);
+	}
+
+	static boolean clear(ServerLevel l, Vec3 a, Vec3 b, Entity by) {
+		return l.clip(new ClipContext(a, b, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, by)).getType() == HitResult.Type.MISS;
+	}
+
+	static void setup() {
+		if (!hooked) {
+			hooked = true;
+			net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(AttackHarness::tick);
+			sampler();
+			long[] at = {0};
+			net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.START_SERVER_TICK.register(s -> at[0] = tickFrom = System.nanoTime());
+			net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
+				tickFrom = 0;
+				if (sampling) {
+					long n = System.nanoTime() - at[0];
+					worst = Math.max(worst, n);
+					sum += n;
+					ticks++;
+				}
+			});
+		}
+		BigCityHarness.distance(9);
+		BigCityHarness.step(10, () -> server(p -> {
+			CrimeConfig.bases().enabled = false;
+			CrimeConfig.trigger().cityAttacks = false;
+			var r = p.getServer().getCommands();
+			r.performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes false");
+			r.performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule keepInventory true");
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = true;
+			p.onUpdateAbilities();
+			ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+			p.getInventory().setItem(0, sword);
+			for (var q : new Object[][] {{EquipmentSlot.HEAD, Items.DIAMOND_HELMET}, {EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE}, {EquipmentSlot.LEGS, Items.DIAMOND_LEGGINGS}, {EquipmentSlot.FEET, Items.DIAMOND_BOOTS}}) {
+				p.setItemSlot((EquipmentSlot) q[0], new ItemStack((Item) q[1]));
+			}
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 72000, 2, false, false, false));
+		}));
+	}
+
+	public static void run(String who, String how) {
+		VillainKind k = VillainKind.of(who);
+		boolean film = how.equals("film");
+		setup();
+		BigCityHarness.time(how.equals("lose") ? 13200 : 5500);
+		int[] q = BigCityHarness.plan.crossing(4);
+		BigCityHarness.until(200, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 24, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		BigCityHarness.step(5, () -> server(p -> {
+			attack = null;
+			playing = false;
+			t = after = frame = 0;
+			worst = sum = ticks = 0;
+			SEEN.clear();
+			CLIPS.clear();
+			was = "";
+			lose = how.equals("lose");
+			dir = new File(BigCityHarness.OUT, "attack_" + who);
+			ServerLevel level = p.serverLevel();
+			AttackPlaces.Place at = AttackPlaces.choose(level, p.blockPosition());
+			log("place " + at + " shelters " + AttackPlaces.shelters(level, at.at(), 170));
+			attack = CityAttacks.start(level, BigCityHarness.plan.id(), k, at.at(), at.district());
+			log(who + " started " + (attack != null));
+			log("metro: " + BigCityHarness.shelters(level));
+			playing = attack != null;
+			filming = film;
+			sampling = playing;
+			mode = "";
+		}));
+		BigCityHarness.step(10, () -> Minecraft.getInstance().options.hideGui = false);
+		BigCityHarness.until(1, 16000, () -> {
+		}, () -> {
+			server(p -> play(p, film));
+			if (cam != null && see != null) {
+				boolean cut = BigCityHarness.eye.distanceTo(cam) > 6;
+				BigCityHarness.eye = cut ? cam : BigCityHarness.eye.lerp(cam, 0.2);
+				BigCityHarness.look = cut ? see : BigCityHarness.look.lerp(see, 0.25);
+			}
+			return !playing;
+		});
+		BigCityHarness.step(20, () -> {
+			filming = false;
+			log(who + " frames " + CLIPS);
+		});
+		BigCityHarness.step(5, () -> server(p -> {
+			log(who + " left over: " + count(p.serverLevel()) + ", event " + (CityAttacks.running(p.serverLevel(), BigCityHarness.plan.id()) != null) + ", shaken " + CityAttacks.shaken(p.serverLevel(), p.blockPosition()) + ", board "
+					+ CityAttacks.board(p.serverLevel(), BigCityHarness.plan.id()));
+		}));
+	}
+
+	static String count(ServerLevel level) {
+		int n = 0;
+		for (Entity e : level.getAllEntities()) {
+			n += e.getTags().contains(CityAttacks.TAG) ? 1 : 0;
+		}
+		return n + " tagged";
+	}
+
+	static int people(ServerLevel level, boolean below) {
+		int n = 0;
+		for (Citizen c : Citizens.get(level).town(BigCityHarness.plan.id()).people()) {
+			n += (below ? Citizens.sheltered(c) : c.real()) ? 1 : 0;
+		}
+		return n;
+	}
+
+	/** Somebody who knows what to do: to where the plan is, everything there put down, then the villain. */
+	static void play(ServerPlayer p, boolean film) {
+		if (!playing) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		CityAttack a = attack;
+		p.setHealth(p.getMaxHealth());
+		p.getFoodData().setFoodLevel(20);
+		t++;
+		CityVillain v = a.villain(level);
+		AttackGoal g = a.goal();
+		String now = a.stage() + (g == null ? "" : " " + g.type + " " + g.state);
+		if (!now.equals(was)) {
+			log("  s " + t / 20 + " " + now + " villain " + (v == null ? "-" : Math.round(v.getHealth()) + "/" + Math.round(v.getMaxHealth())) + " soldiers " + a.soldiers(level) + " blocks " + a.broken() + " people " + people(level, false) + " below " + people(level, true)
+					+ (g == null ? "" : " at " + g.at.toShortString() + " squad " + g.squad.size() + " things " + g.things.size()));
+			was = now;
+			mode = "";
+		}
+		if (v != null && v.move() > 0 && SEEN.add(v.kind().key() + v.move())) {
+			log("  s " + t / 20 + " move " + v.move() + " aloft " + v.aloft() + " above ground " + Math.round(v.getY() - a.center().getY()));
+		}
+		if (a.state().finished()) {
+			if (after++ == 0) {
+				log(a.kind().key() + " over after s " + t / 20 + ": " + a.state() + " stopped " + a.stopped() + "/" + a.goals().size() + " blocks " + a.broken() + " moves " + SEEN + " emeralds " + p.getInventory().countItem(Items.EMERALD)
+						+ " reputation " + CityLedger.get(level).book(a.city()).reputation(p.getUUID()));
+				hot("the attack");
+				clip("party");
+				cam = null;
+			}
+			if (cam == null) {
+				aim(level, p, Vec3.atBottomCenterOf(a.center()).add(0, 6, 0), 17, new double[] {4, 3, 5});
+			}
+			if (after == 400) {
+				log("  people " + people(level, false) + " below " + people(level, true));
+				var s = CityRepair.stats(level, CityLocator.cityAround(level, a.center()));
+				log("  to repair " + s.blocksLeft() + " builders at work " + s.atWork().size());
+			}
+			if (after > (film ? 420 : 420)) {
+				playing = sampling = false;
+				hot("the party");
+			}
+			return;
+		}
+		if (lose) {
+			look(level, p, v, 14);
+			return;
+		}
+		switch (a.stage()) {
+			case ARRIVAL -> {
+				clip("arrive");
+				look(level, p, v, 13);
+			}
+			case PLAN -> {
+				if (g == null || g.over()) {
+					return;
+				}
+				boolean wait = g.total - g.left < (film ? 260 : 100);
+				Entity foe = null;
+				if (g.type == AttackGoal.Type.RAMPAGE) {
+					foe = v;
+				} else {
+					for (UUID id : g.type == AttackGoal.Type.BOMBS && g.squad.stream().noneMatch(u -> level.getEntity(u) instanceof Mob m && m.isAlive()) ? g.things : g.squad) {
+						Entity e = level.getEntity(id);
+						if (e != null && e.isAlive() && !(e instanceof TimeBombEntity b && b.safe())) {
+							foe = e;
+							break;
+						}
+					}
+				}
+				clip(g.type.key());
+				if (foe != null) {
+					look(level, p, foe, foe == v ? 10 : 4.5);
+					if (!wait && t % 12 == 0) {
+						hit(p, foe, 9);
+					}
+				}
+			}
+			case SHOWDOWN -> {
+				clip("showdown");
+				if (v != null) {
+					look(level, p, v, v.aloft() ? 10 : 7);
+					if (t % 15 == 0) {
+						hit(p, v, 13);
+					}
+				}
+			}
+			default -> look(level, p, v, 9);
+		}
+	}
+
+	static void hit(ServerPlayer p, Entity e, float n) {
+		if (e instanceof TimeBombEntity b) {
+			b.defuse(p);
+		} else {
+			e.invulnerableTime = 0;
+			e.hurt(p.damageSources().playerAttack(p), n);
+			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+		}
+	}
+
+	static void clip(String name) {
+		mode = name;
+	}
+
+	static double high = 0;
+
+	/** Room for a head there, and nothing right in front of it. */
+	static boolean room(ServerLevel l, Vec3 c, Vec3 to, Entity by) {
+		Vec3 d = to.subtract(c).normalize();
+		Vec3 side = new Vec3(-d.z, 0, d.x).normalize();
+		return l.noCollision(new AABB(c, c).inflate(0.45)) && clear(l, c, to, by) && clear(l, c.add(side), c.add(side).add(d.scale(3)), by) && clear(l, c.subtract(side), c.subtract(side).add(d.scale(3)), by);
+	}
+
+	static void look(ServerLevel level, ServerPlayer p, Entity e, double far) {
+		if (e != null) {
+			aim(level, p, e.position().add(0, e.getBbHeight() * 0.6, 0), far, e instanceof CityVillain ? new double[] {4, 1.62, 7, 11} : new double[] {1.62, 3});
+		}
+	}
+
+	static void aim(ServerLevel level, ServerPlayer p, Vec3 to, double far, double[] highs) {
+		see = to;
+		if (cam == null || t % 80 == 0 || cam.distanceTo(see) > far * 1.9 || cam.distanceTo(see) < far * 0.4 || !clear(level, cam, see, p)) {
+			Vec3 best = null;
+			double least = 1e9;
+			for (int h = 0; h < highs.length; h++) {
+				for (int i = 0; i < 48; i++) {
+					double w = i * Math.PI / 8, r = far * (i < 16 ? 1 : i < 32 ? 0.7 : 1.4);
+					double x = to.x + Math.cos(w) * r, z = to.z + Math.sin(w) * r;
+					BlockPos b = CrimeVillages.groundAt(level, (int) Math.floor(x), (int) Math.floor(z), Math.min((int) to.y, attack.center().getY() + 3), 7);
+					if (b == null || !level.canSeeSky(b) && highs.length > 2) {
+						continue;
+					}
+					Vec3 c = Vec3.atBottomCenterOf(b).add(0, highs[h], 0);
+					double d = h * 6 + i / 16 * 3 + (cam == null ? 0 : Math.min(12, c.distanceTo(cam)));
+					if (d < least && room(level, c, to, p)) {
+						least = d;
+						best = c;
+					}
+				}
+			}
+			if (best != null) {
+				cam = best;
+			}
+		}
+		if (cam != null) {
+			p.teleportTo(level, cam.x, cam.y - 1.62, cam.z, 0, 0);
+		}
+	}
+
+	// ---------------------------------------------------------------- where the time goes
+
+	static final Map<String, Integer> HOT = new HashMap<>();
+	static volatile int samples;
+	static volatile long tickFrom;
+	static volatile boolean sampling;
+
+	/** Looks at the server thread every 4 ms while it is in a tick, and counts what it is busy with. */
+	static void sampler() {
+		Thread th = new Thread(() -> {
+			Thread srv = Minecraft.getInstance().getSingleplayerServer().getRunningThread();
+			while (Minecraft.getInstance().getSingleplayerServer() != null) {
+				try {
+					Thread.sleep(4);
+				} catch (InterruptedException e) {
+					return;
+				}
+				if (!sampling || tickFrom == 0) {
+					continue;
+				}
+				StackTraceElement[] st = srv.getStackTrace();
+				String mine = null, vanilla = null;
+				for (StackTraceElement q : st) {
+					String c = q.getClassName();
+					if (mine == null && c.startsWith("com.projecthero") && !c.contains("Harness") && !q.getMethodName().contains("$")) {
+						mine = c.substring(c.lastIndexOf('.') + 1) + "." + q.getMethodName();
+					}
+					if (vanilla == null && (c.endsWith("Goal") || c.endsWith("Navigation") || c.contains(".behavior.") || c.contains(".sensing.") || c.endsWith("PathFinder") || c.endsWith("NaturalSpawner") || c.endsWith("ServerChunkCache") || c.endsWith("ChunkMap") || c.endsWith("LivingEntity"))) {
+						vanilla = c.substring(c.lastIndexOf('.') + 1) + "." + q.getMethodName();
+					}
+				}
+				synchronized (HOT) {
+					samples++;
+					HOT.merge("M " + mine, 1, Integer::sum);
+					HOT.merge("V " + vanilla, 1, Integer::sum);
+					if (System.nanoTime() - tickFrom > 150e6) {
+						HOT.merge("SLOW " + mine + " / " + vanilla, 1, Integer::sum);
+					}
+				}
+			}
+		}, "attack-sampler");
+		th.setDaemon(true);
+		th.start();
+	}
+
+	static void hot(String what) {
+		synchronized (HOT) {
+			int n = Math.max(1, samples);
+			log("time of " + what + ": tick ms " + Math.round(sum / 1e5 / Math.max(1, ticks)) / 10.0 + " worst " + worst / 1000000);
+			for (String k : new String[] {"M", "V", "SLOW"}) {
+				log("  " + k + " " + HOT.entrySet().stream().filter(e -> e.getKey().startsWith(k + " ")).sorted((a, b) -> b.getValue() - a.getValue()).limit(14)
+						.map(e -> e.getKey().substring(k.length() + 1) + " " + Math.round(1000f * e.getValue() / n) / 10f + "%").toList());
+			}
+			HOT.clear();
+			samples = 0;
+			worst = sum = ticks = 0;
+		}
+	}
+
+	/** An ordinary minute in the same street, to compare with. */
+	public static void baseline() {
+		setup();
+		BigCityHarness.time(5500);
+		int[] q = BigCityHarness.plan.crossing(4);
+		BigCityHarness.until(600, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 24, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		BigCityHarness.step(600, () -> {
+			hot("getting there");
+			sampling = true;
+		});
+		BigCityHarness.step(5, () -> {
+			sampling = false;
+			hot("an ordinary street");
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen && mc.player != null) {
+			mc.player.respawn();
+			mc.setScreen(null);
+		}
+		if (!playing || mode.isEmpty()) {
+			return;
+		}
+		String m = mode;
+		int fov = m.equals("arrive") ? 38 : m.equals("rampage") || m.equals("showdown") ? 48 : 70;
+		if (mc.options.fov().get() != fov) {
+			mc.options.fov().set(fov);
+		}
+		int n = CLIPS.merge(m, 1, Integer::sum);
+		if (filming && n <= (m.equals("showdown") ? 1100 : 420)) {
+			BigCityHarness.grab(new File(dir, m), String.format("f%05d", n));
+		} else if (!filming && n % 100 == 30 && n < 700) {
+			BigCityHarness.grab(new File(dir, "stills"), m + String.format("_%05d", n));
+		}
+	}
+
+	/** The warning, the board, and that they come by themselves. */
+	public static void warn() {
+		setup();
+		int[] q = BigCityHarness.plan.crossing(4);
+		BigCityHarness.until(60, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 24, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		BigCityHarness.step(40, () -> server(p -> {
+			CrimeConfig.trigger().cityAttacks = true;
+			CrimeConfig.attacks().warningTicks = 1600;
+			p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes true");
+			Minecraft.getInstance().options.hideGui = false;
+		}));
+		BigCityHarness.step(60, () -> {
+		});
+		BigCityHarness.step(40, () -> server(p -> {
+			log("a few quiet minutes: " + CityAttacks.board(p.serverLevel(), BigCityHarness.plan.id()));
+			p.serverLevel().setDayTime(p.serverLevel().getDayTime() + 5 * 24000 + 4100);
+		}));
+		BigCityHarness.until(1, 1200, () -> {
+		}, () -> {
+			server(p -> attackBoard = CityAttacks.board(p.serverLevel(), BigCityHarness.plan.id()));
+			return attackBoard.contains("Villain");
+		});
+		BigCityHarness.step(30, () -> log("warned: " + attackBoard));
+		BigCityHarness.step(30, () -> BigCityHarness.grab(new File(BigCityHarness.OUT, "shots"), "attack_warning"));
+		BigCityHarness.step(40, () -> server(p -> CityOffice.open(p, p.blockPosition(), true)));
+		BigCityHarness.step(5, () -> BigCityHarness.grab(new File(BigCityHarness.OUT, "shots"), "attack_board"));
+		BigCityHarness.step(5, () -> Minecraft.getInstance().setScreen(null));
+		BigCityHarness.until(1, 2400, () -> {
+		}, () -> {
+			server(p -> attackBoard = CityAttacks.board(p.serverLevel(), BigCityHarness.plan.id()));
+			return attackBoard.getBoolean("Here");
+		});
+		BigCityHarness.step(30, () -> log("here: " + attackBoard));
+		BigCityHarness.step(10, () -> server(p -> {
+			CityAttack a = CityAttacks.running(p.serverLevel(), BigCityHarness.plan.id());
+			log("came by itself " + (a != null));
+			if (a != null) {
+				a.abort(p.serverLevel());
+			}
+			CrimeConfig.trigger().cityAttacks = false;
+			log("after abort " + count(p.serverLevel()));
+		}));
+	}
+
+	/** An attack on a 240-block City of v0.16.2: the first seed argument is followed by "old". */
+	public static void old(String who) {
+		if (!hooked) {
+			hooked = true;
+			net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(AttackHarness::tick);
+		}
+		BlockPos m = BigCityHarness.oldMid;
+		BigCityHarness.distance(9);
+		BigCityHarness.time(5500);
+		BigCityHarness.until(300, 2400, () -> BigCityHarness.go(Vec3.atBottomCenterOf(m).add(0, 12, 0), Vec3.atBottomCenterOf(m).add(20, 4, 0)), BigCityHarness::drawn);
+		BigCityHarness.step(20, () -> server(p -> {
+			ServerLevel level = p.serverLevel();
+			CrimeConfig.trigger().cityAttacks = false;
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = true;
+			p.onUpdateAbilities();
+			long city = CityStreets.cityOf(level, m);
+			AttackPlaces.Place at = AttackPlaces.choose(level, m);
+			log("old city " + city + " place " + at);
+			attack = at == null ? null : CityAttacks.start(level, city, VillainKind.of(who), at.at(), at.district());
+			log("old started " + (attack != null));
+			dir = new File(BigCityHarness.OUT, "attack_old");
+			cam = null;
+			t = after = 0;
+			was = "";
+			CLIPS.clear();
+			filming = false;
+			playing = attack != null;
+			Minecraft.getInstance().options.hideGui = false;
+		}));
+		BigCityHarness.until(1, 5000, () -> {
+		}, () -> {
+			server(p -> {
+				if (!playing) {
+					return;
+				}
+				ServerLevel level = p.serverLevel();
+				CityAttack a = attack;
+				CityVillain v = a.villain(level);
+				p.setHealth(p.getMaxHealth());
+				AttackGoal g = a.goal();
+				String now = a.stage() + (g == null ? "" : " " + g.type + " " + g.state) + " " + a.state();
+				t++;
+				if (!now.equals(was)) {
+					var vs = level.getEntitiesOfClass(Villager.class, new AABB(a.center()).inflate(70));
+					log("  s " + t / 20 + " " + now + " goals " + a.goals().size() + " soldiers " + a.soldiers(level) + " blocks " + a.broken() + " villagers " + vs.size() + " under a roof " + vs.stream().filter(q -> !level.canSeeSky(q.blockPosition())).count());
+					was = now;
+				}
+				if (a.state().finished()) {
+					clip("party");
+					if (after++ > 200) {
+						var s = CityRepair.stats(level, CityLocator.cityAround(level, a.center()));
+						log("old over " + a.state() + " to repair " + s.blocksLeft() + " " + count(level));
+						playing = false;
+					}
+					return;
+				}
+				clip("old");
+				if (v != null && v.move() > 0 && SEEN.add("old" + v.move())) {
+					log("  s " + t / 20 + " old move " + v.move() + " soldiers " + a.soldiers(level));
+				}
+				if (a.stage() == CityAttack.Stage.SHOWDOWN && t % 60 == 0) { // without his army he calls the dead
+					int had = a.soldiers(level);
+					for (Mob q : level.getEntitiesOfClass(Mob.class, new AABB(a.center()).inflate(90), q -> q != v && q instanceof com.projecthero.mod.syndicate.entity.SyndicateCriminal)) {
+						q.kill();
+					}
+					log("  army " + had + " -> " + a.soldiers(level) + " move " + (v == null ? 0 : v.move()));
+				}
+				Entity foe = v;
+				if (g != null && g.type != AttackGoal.Type.RAMPAGE) {
+					for (UUID id : g.squad) {
+						if (level.getEntity(id) instanceof Mob q && q.isAlive()) {
+							foe = q;
+						}
+					}
+				}
+				if (foe != null) {
+					look(level, p, foe, foe == v ? 10 : 5);
+					if (t % 12 == 0 && a.stage() != CityAttack.Stage.ARRIVAL) {
+						hit(p, foe, 14);
+					}
+				}
+			});
+			if (cam != null && see != null) {
+				BigCityHarness.eye = cam;
+				BigCityHarness.look = see;
+			}
+			return !playing;
+		});
+	}
+
+	static volatile net.minecraft.nbt.CompoundTag attackBoard = new net.minecraft.nbt.CompoundTag();
+}

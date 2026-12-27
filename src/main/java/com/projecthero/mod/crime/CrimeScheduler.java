@@ -97,6 +97,12 @@ public final class CrimeScheduler {
 		}
 	}
 
+	/** The small fry stay at home while a supervillain is in town. */
+	private static boolean inCityUnderAttack(ServerLevel level, BlockPos at) {
+		long city = com.projecthero.mod.city.big.CityStreets.cityOf(level, at);
+		return city != 0 && com.projecthero.mod.city.attack.CityAttacks.running(level, city) != null;
+	}
+
 	/**
 	 * Tries to start a natural crime in the village nearest {@code player}. {@code ignoreCooldowns} is the
 	 * {@code /projecthero crime trigger} test path. Returns the crime, or {@code null} with nothing changed.
@@ -122,6 +128,9 @@ public final class CrimeScheduler {
 		if (WatchPosts.watched(level, bell)) { // v0.18.2: a Village Watch Post within 64 blocks of the bell
 			return null;
 		}
+		if (inCityUnderAttack(level, bell)) { // v0.18.11
+			return null;
+		}
 		if (!level.isPositionEntityTicking(bell) || level.isRaided(bell) || Crimes.otherEventNear(level, bell)) {
 			return null;
 		}
@@ -136,8 +145,9 @@ public final class CrimeScheduler {
 		}
 		if (crime != null) {
 			noteCrime(player.getUUID(), city != null ? city : bell, now, level.random);
-			if (city != null && com.projecthero.mod.city.lair.Lairs.badCorner(level, player.blockPosition())) { // v0.18.11: a hidden base close by
-				VILLAGE_NEXT.computeIfPresent(city.asLong(), (k, v) -> now + (v - now) / 2);
+			if (city != null && com.projecthero.mod.city.lair.Lairs.badCorner(level, player.blockPosition()) // v0.18.11: a hidden base close by, or a lost battle
+					|| inCity && com.projecthero.mod.city.attack.CityAttacks.shaken(level, bell)) {
+				VILLAGE_NEXT.computeIfPresent((city != null ? city : bell).asLong(), (k, v) -> now + (v - now) / 2);
 				PLAYER_NEXT.computeIfPresent(player.getUUID(), (k, v) -> now + (v - now) / 2);
 			}
 		}
