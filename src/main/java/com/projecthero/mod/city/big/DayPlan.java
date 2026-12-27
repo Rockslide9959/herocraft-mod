@@ -3,6 +3,8 @@ package com.projecthero.mod.city.big;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.city.CityBlocks;
+
 import net.minecraft.core.BlockPos;
 
 /**
@@ -72,15 +74,30 @@ public final class DayPlan {
 		return d.isEmpty() ? null : c.net.nodes().get(d.get(0)).pos();
 	}
 
+	private static int door(StreetNet net, int lot, BlockPos at, CityPlaces.Exit exit) {
+		List<Integer> doors = lot < 0 ? List.of() : net.doors(lot);
+		return doors.isEmpty() ? net.nearest(at) : doors.get(exit == null ? 0 : Math.min(exit.door(), doors.size() - 1));
+	}
+
 	/** The way from a spot in one building to a spot in another: out of the door, along the streets, in at the door. */
 	static List<BlockPos> way(CityPlaces c, int lotA, BlockPos a, int lotB, BlockPos b) {
 		List<BlockPos> out = new ArrayList<>();
 		out.add(a);
 		if (lotA != lotB || lotA < 0) {
 			StreetNet net = c.net;
-			int n = lotA >= 0 && !net.doors(lotA).isEmpty() ? net.doors(lotA).get(0) : net.nearest(a);
-			int m = lotB >= 0 && !net.doors(lotB).isEmpty() ? net.doors(lotB).get(0) : net.nearest(b);
-			out.addAll(net.route(n, m));
+			CityPlaces.Exit from = c.exit(a);
+			CityPlaces.Exit to = c.exit(b);
+			if (from != null) {
+				out.addAll(from.way());
+			}
+			List<BlockPos> street = net.route(door(net, lotA, a, from), door(net, lotB, b, to));
+			// the first and the last are doors; a closed door is no place to walk to, so they go through it to the next point
+			int first = lotA >= 0 && street.size() > 1 ? 1 : 0;
+			int last = street.size() - (lotB >= 0 && street.size() > first + 1 ? 1 : 0);
+			out.addAll(street.subList(first, last));
+			if (to != null) {
+				out.addAll(to.way().reversed());
+			}
 		}
 		out.add(b);
 		return out;
@@ -126,6 +143,26 @@ public final class DayPlan {
 		return here.get((int) Math.floorMod(seat, here.size()));
 	}
 
+	/** Somewhere to go in the free time, if there is time enough to be at {@code next} by {@code by} afterwards. The time it is over. */
+	private int outing(CityPlaces c, int t, long r, int k, CityPlaces.Outing o, int nextLot, BlockPos next, int by) {
+		// two in three go into town, where the others are; the rest stay in their own streets
+		boolean town = !c.busy.isEmpty() && Math.floorMod(Rng.mix(r + 77 + k), 3) != 0;
+		CityPlaces.Spot s = choose(c, o, town ? c.busy.get((int) Math.floorMod(r >> 40, c.busy.size())) : here, r >> 16 + k, r >> 24 + k, town ? 5 : 4);
+		if (town && s != null && late(c, t, s, nextLot, next, by)) {
+			s = choose(c, o, here, r >> 16 + k, r >> 24 + k, 4); // too far for today
+		}
+		if (s == null || late(c, t, s, nextLot, next, by)) {
+			return t;
+		}
+		t = walk(c, t, s.lot(), s.pos());
+		stay(o == CityPlaces.Outing.SHOP ? Doing.SHOP : Doing.PARK, t);
+		return t + 700 + (int) (Rng.mix(r + k) & 1023);
+	}
+
+	private boolean late(CityPlaces c, int t, CityPlaces.Spot s, int nextLot, BlockPos next, int by) {
+		return t + length(c, lot, here, s.lot(), s.pos()) + 500 + length(c, s.lot(), s.pos(), nextLot, next) > by;
+	}
+
 	/**
 	 * @param arriving the tick of this day a newcomer steps off the train, or -1
 	 */
@@ -156,19 +193,34 @@ public final class DayPlan {
 		}
 		boolean works = !child && who.jobStand != null;
 		if (works) {
-			int start = 1700 + late;
+			// one in four starts around noon and has the morning off, so that the streets are never empty
+			boolean noon = (Rng.mix(who.id * 13L) & 3) == 0 && who.profession != CityBlocks.CITY_COP && who.profession != CityBlocks.REPAIR_WORKER;
+			if (noon) {
+				t = d.outing(c, Math.max(t, 1500 + late), r, 9, (r & 1) == 0 ? CityPlaces.Outing.SHOP : CityPlaces.Outing.PARK, who.jobLot, who.jobStand, 5600 + late);
+			}
+			int start = noon ? 5200 + late : 1700 + late;
 			t = Math.max(Math.max(t, 100 + late / 2), start - length(c, d.lot, d.here, who.jobLot, who.jobStand));
 			t = d.walk(c, t, who.jobLot, who.jobStand);
 			d.stay(Doing.WORK, t);
-			int lunch = 5200 + (int) (Rng.mix(who.jobLot + day) & 511);
+			if (!noon && (Rng.mix(r + 5) & 1) == 0) { // half of them have an errand in the morning
+				int out = t + 500 + (int) (r >> 9 & 1023);
+				CityPlaces.Spot e = choose(c, CityPlaces.Outing.SHOP, d.here, r >> 12, r >> 20, 6);
+				if (e != null && out + 2 * length(c, d.lot, d.here, e.lot(), e.pos()) < 4900) {
+					t = d.walk(c, out, e.lot(), e.pos());
+					d.stay(Doing.SHOP, t);
+					t = d.walk(c, t + 150 + (int) (r >> 30 & 127), who.jobLot, who.jobStand);
+					d.stay(Doing.WORK, t);
+				}
+			}
+			int lunch = 5200 + (int) (Rng.mix(who.jobLot + day) & 511) + (int) (r >> 5 & 255); // much at the same time as the others there, not in step
 			CityPlaces.Spot l = choose(c, CityPlaces.Outing.LUNCH, d.here, Rng.mix(who.jobLot * 31L + day), r >> 8, 3);
-			if (l != null && t < lunch - 400 && length(c, d.lot, d.here, l.lot(), l.pos()) < 1500) {
+			if (l != null && !noon && t < lunch - 400 && length(c, d.lot, d.here, l.lot(), l.pos()) < 1500) {
 				t = d.walk(c, lunch, l.lot(), l.pos());
 				d.stay(Doing.LUNCH, t);
 				t = d.walk(c, t + 700 + late / 2, who.jobLot, who.jobStand);
 				d.stay(Doing.WORK, t);
 			}
-			t = Math.max(t + 300, 8700 + late);
+			t = Math.max(t + 300, noon ? 11000 + late : 8700 + late);
 		} else if (child) {
 			CityPlaces.Spot s = choose(c, CityPlaces.Outing.SCHOOL, d.here, 0, who.id, 1);
 			t = Math.max(t, 1000 + late);
@@ -186,18 +238,7 @@ public final class DayPlan {
 				: new CityPlaces.Outing[] {CityPlaces.Outing.SHOP, CityPlaces.Outing.PARK};
 		for (int k = 0; k < want.length * (works || child ? 1 : 3); k++) {
 			CityPlaces.Outing o = want[k % want.length];
-			// two in three go into town, where the others are; the rest stay in their own streets
-			boolean town = !c.busy.isEmpty() && Math.floorMod(Rng.mix(r + 77 + k), 3) != 0;
-			CityPlaces.Spot s = choose(c, o, town ? c.busy.get((int) Math.floorMod(r >> 40, c.busy.size())) : d.here, r >> 16 + k, r >> 24 + k, town ? 5 : 4);
-			if (town && s != null && t + length(c, d.lot, d.here, s.lot(), s.pos()) + 500 + length(c, s.lot(), s.pos(), who.homeLot, home) > bed) {
-				s = choose(c, o, d.here, r >> 16 + k, r >> 24 + k, 4); // too far for today
-			}
-			if (s == null || t + length(c, d.lot, d.here, s.lot(), s.pos()) + 500 + length(c, s.lot(), s.pos(), who.homeLot, home) > bed) {
-				continue;
-			}
-			t = d.walk(c, t, s.lot(), s.pos());
-			d.stay(o == CityPlaces.Outing.SHOP ? Doing.SHOP : Doing.PARK, t);
-			t += 700 + (int) (Rng.mix(r + k) & 1023);
+			t = d.outing(c, t, r, k, o, who.homeLot, home, bed);
 		}
 		// home, so that they are in bed around nightfall even from the other end of the City
 		if (d.lot != who.homeLot || !d.here.equals(home)) {

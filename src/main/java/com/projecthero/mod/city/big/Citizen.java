@@ -52,6 +52,9 @@ public final class Citizen {
 		long day = -1;
 		java.util.List<BlockPos> route;
 		int next;
+		/** Where on the pavement they walk to: not everybody in the same line. */
+		BlockPos to;
+		int toFor = -1;
 		long movedAt;
 		double nearest = Double.MAX_VALUE;
 		BlockPos stroll;

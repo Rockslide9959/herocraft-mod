@@ -54,6 +54,18 @@ public final class CityPlaces {
 	/** The City's bell (where a villager's brain wants to meet the others), or null. */
 	public final BlockPos bell;
 
+	/** The way out of a building from a spot in it. {@code door}: which of {@link StreetNet#doors}. */
+	record Exit(int door, List<BlockPos> way) {
+	}
+
+	private final Map<BlockPos, Exit> exits = new HashMap<>();
+	private final Map<Model, Indoors> indoors = new java.util.IdentityHashMap<>();
+
+	/** How somebody gets from this home, workplace or shop to the street, or null if that isn't known. */
+	Exit exit(BlockPos spot) {
+		return exits.get(spot);
+	}
+
 	private static final Map<Block, VillagerProfession> TRADES = new HashMap<>();
 
 	public static CityPlaces of(CityPlan plan) {
@@ -84,6 +96,7 @@ public final class CityPlaces {
 		for (int i = 0; i < plan.lots.size(); i++) {
 			Lot l = plan.lots.get(i);
 			Model m = Models.of(l);
+			Indoors in = indoors.computeIfAbsent(m, Indoors::new);
 			boolean living = livesHere(l.type());
 			for (int y = Math.max(m.lowest(), -4); y <= m.highest(); y++) {
 				for (int z = 0; z < m.d; z++) {
@@ -94,7 +107,7 @@ public final class CityPlaces {
 						}
 						if (s.getBlock() instanceof BedBlock) {
 							if (living && s.getValue(BedBlock.PART) == BedPart.HEAD) {
-								BlockPos stand = beside(plan, l, m, x, y, z);
+								BlockPos stand = beside(plan, l, m, in, x, y, z);
 								if (stand != null) {
 									homes.add(new Home(i, world(plan, l, x, y, z), stand));
 								}
@@ -105,14 +118,17 @@ public final class CityPlaces {
 							ring = world(plan, l, x, y, z);
 						}
 						VillagerProfession p = trade(s);
-						BlockPos stand = p == null ? null : beside(plan, l, m, x, y, z);
+						BlockPos stand = p == null ? null : beside(plan, l, m, in, x, y, z);
+						if (stand == null && p != null && (p == CityBlocks.CITY_COP || p == CityBlocks.REPAIR_WORKER)) {
+							stand = beside(plan, l, m, null, x, y, z); // the City needs these, whatever the way in
+						}
 						if (stand != null) {
 							found.add(new Job(i, world(plan, l, x, y, z), stand, p));
 						}
 					}
 				}
 			}
-			outing(plan, i, l, m);
+			outing(plan, i, l, m, in);
 		}
 		this.bell = ring;
 		for (int d = 0; d < plan.type.length; d++) {
@@ -122,6 +138,7 @@ public final class CityPlaces {
 			}
 		}
 		fillOrder(plan, found);
+		indoors.clear();
 	}
 
 	private static boolean livesHere(String t) {
@@ -175,13 +192,14 @@ public final class CityPlaces {
 	}
 
 	/** Where somebody using the block at this cell stands: next to it, on the same floor. */
-	private static BlockPos beside(CityPlan plan, Lot l, Model m, int x, int y, int z) {
+	private BlockPos beside(CityPlan plan, Lot l, Model m, Indoors in, int x, int y, int z) {
 		for (int dy = 0; dy >= -1; dy--) {
 			for (int r = 1; r <= 2; r++) {
 				for (int dz = -r; dz <= r; dz++) {
 					for (int dx = -r; dx <= r; dx++) {
-						if (Math.abs(dx) + Math.abs(dz) == r && canStand(m, x + dx, y + dy, z + dz)) {
-							return world(plan, l, x + dx, y + dy, z + dz);
+						if (Math.abs(dx) + Math.abs(dz) == r && canStand(m, x + dx, y + dy, z + dz)
+								&& (in == null || in.reached(x + dx, y + dy, z + dz))) {
+							return in == null ? world(plan, l, x + dx, y + dy, z + dz) : spot(plan, l, in, x + dx, y + dy, z + dz);
 						}
 					}
 				}
@@ -190,12 +208,19 @@ public final class CityPlaces {
 		return null;
 	}
 
+	/** A spot somebody goes to, and the way out from it. */
+	private BlockPos spot(CityPlan plan, Lot l, Indoors in, int x, int y, int z) {
+		BlockPos at = world(plan, l, x, y, z);
+		exits.computeIfAbsent(at, k -> new Exit(in.doorOf(x, y, z), in.out(x, y, z).stream().map(c -> world(plan, l, c[0], c[1], c[2])).toList()));
+		return at;
+	}
+
 	/** Up to {@code most} spots on the ground floor (or lawn) of a lot, spread over it. */
-	private static List<BlockPos> standing(CityPlan plan, Lot l, Model m, int most) {
+	private List<BlockPos> standing(CityPlan plan, Lot l, Model m, Indoors in, int most) {
 		List<int[]> all = new ArrayList<>();
 		for (int z = 1; z < m.d - 1; z++) {
 			for (int x = 1; x < m.w - 1; x++) {
-				if (canStand(m, x, 1, z) && canStand(m, x + 1, 1, z) && canStand(m, x, 1, z + 1)) {
+				if (canStand(m, x, 1, z) && canStand(m, x + 1, 1, z) && canStand(m, x, 1, z + 1) && in.reached(x, 1, z)) {
 					all.add(new int[] {x, z});
 				}
 			}
@@ -204,12 +229,12 @@ public final class CityPlaces {
 		int n = Math.min(most, all.size());
 		for (int k = 0; k < n; k++) {
 			int[] c = all.get((int) ((k + 0.5) * all.size() / n));
-			out.add(world(plan, l, c[0], 1, c[1]));
+			out.add(spot(plan, l, in, c[0], 1, c[1]));
 		}
 		return out;
 	}
 
-	private void outing(CityPlan plan, int lot, Lot l, Model m) {
+	private void outing(CityPlan plan, int lot, Lot l, Model m, Indoors in) {
 		String t = l.type();
 		Outing o = null;
 		Outing also = null;
@@ -253,7 +278,7 @@ public final class CityPlaces {
 		if (o == null) {
 			return;
 		}
-		for (BlockPos p : standing(plan, l, m, most)) {
+		for (BlockPos p : standing(plan, l, m, in, most)) {
 			outings.get(o).add(new Spot(lot, p));
 			if (also != null) {
 				outings.get(also).add(new Spot(lot, p));
@@ -271,10 +296,17 @@ public final class CityPlaces {
 				|| t.contains("bulletin") && j.profession == VillagerProfession.LIBRARIAN;
 	}
 
+	/** 0 in the middle of the City to 3 at its edge: that much rather do people live and work in the middle, where the streets should be full. */
+	static double quiet(CityPlan plan, BlockPos p) {
+		return 3.0 * Math.max(Math.abs(p.getX() - plan.cx), Math.abs(p.getZ() - plan.cz)) / plan.half;
+	}
+
 	private void fillOrder(CityPlan plan, List<Job> found) {
 		List<Job> rest = new ArrayList<>();
+		Map<Integer, Integer> newsroom = new HashMap<>();
 		for (Job j : found) {
-			(serves(j, plan) ? jobs : rest).add(j);
+			boolean first = serves(j, plan) && (j.profession != VillagerProfession.LIBRARIAN || newsroom.merge(j.lot, 1, Integer::sum) <= 2);
+			(first ? jobs : rest).add(j);
 		}
 		// then always the trade there is least of so far, in the building with the fewest people working in it
 		Map<VillagerProfession, List<Job>> by = new java.util.LinkedHashMap<>();
@@ -286,7 +318,7 @@ public final class CityPlaces {
 			for (List<Job> t : trades) {
 				Job best = null;
 				for (Job j : t) {
-					if (best == null || staff.getOrDefault(j.lot, 0) < staff.getOrDefault(best.lot, 0)) {
+					if (best == null || staff.getOrDefault(j.lot, 0) + quiet(plan, j.stand) < staff.getOrDefault(best.lot, 0) + quiet(plan, best.stand)) {
 						best = j;
 					}
 				}

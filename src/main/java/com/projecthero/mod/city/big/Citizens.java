@@ -145,7 +145,7 @@ public final class Citizens extends SavedData {
 
 	// ---------------------------------------------------------------- saving
 
-	private static Citizens load(CompoundTag t, HolderLookup.Provider reg) {
+	static Citizens load(CompoundTag t, HolderLookup.Provider reg) {
 		Citizens d = new Citizens();
 		for (Tag x : t.getList("Towns", Tag.TAG_COMPOUND)) {
 			CompoundTag c = (CompoundTag) x;
@@ -282,7 +282,7 @@ public final class Citizens extends SavedData {
 		Map<Integer, List<CityPlaces.Home>> by = new java.util.LinkedHashMap<>();
 		places.homes.forEach(h -> by.computeIfAbsent(h.lot(), k -> new ArrayList<>()).add(h));
 		List<CityPlaces.Home> beds = new ArrayList<>();
-		for (int round = 0; beds.size() < n && round < 400; round++) {
+		for (int round = 0; beds.size() < 2 * n && round < 400; round++) {
 			boolean any = false;
 			for (List<CityPlaces.Home> h : by.values()) {
 				for (int k = 0; k < 2 && round * 2 + k < h.size(); k++) {
@@ -306,9 +306,12 @@ public final class Citizens extends SavedData {
 				c.born = now - rng.below(20000);
 			}
 			CityPlaces.Home best = null;
-			for (int k = 0; k < 5 && !beds.isEmpty(); k++) { // some live round the corner from work, some at the other end of town
+			double least = Double.MAX_VALUE;
+			for (int k = 0; k < 8 && !beds.isEmpty(); k++) { // some live round the corner from work, some at the other end of town
 				CityPlaces.Home h = beds.get(rng.below(beds.size()));
-				if (best == null || c.jobStand != null && h.stand().distSqr(c.jobStand) < best.stand().distSqr(c.jobStand)) {
+				double far = CityPlaces.quiet(p, h.stand()) * p.half / 3 + (c.jobStand == null ? 0 : Math.sqrt(h.stand().distSqr(c.jobStand)));
+				if (far < least) {
+					least = far;
 					best = h;
 				}
 			}
@@ -833,7 +836,7 @@ public final class Citizens extends SavedData {
 		if (v.isSleeping()) {
 			v.stopSleeping();
 		}
-		BlockPos to = w.route.get(w.next);
+		BlockPos to = lane(level, c, w);
 		double d = Math.hypot(v.getX() - to.getX() - 0.5, v.getZ() - to.getZ() - 0.5);
 		boolean last = w.next == w.route.size() - 1;
 		if (d < (last ? 1.3 : 2.2) && Math.abs(v.getY() - to.getY()) < 2.2) {
@@ -845,7 +848,7 @@ public final class Citizens extends SavedData {
 			w.next++;
 			w.nearest = Double.MAX_VALUE;
 			w.movedAt = now;
-			to = w.route.get(w.next);
+			to = lane(level, c, w);
 		} else if (d + Math.abs(v.getY() - to.getY()) < w.nearest - 0.5) {
 			w.nearest = d + Math.abs(v.getY() - to.getY());
 			w.movedAt = now;
@@ -876,7 +879,27 @@ public final class Citizens extends SavedData {
 		return true;
 	}
 
+	/** The next point of the way; out on the pavement a little to the left or right of it, each their own. */
+	private static BlockPos lane(ServerLevel level, Citizen c, Citizen.Walk w) {
+		if (w.toFor == w.next) {
+			return w.to;
+		}
+		BlockPos p = w.route.get(w.next);
+		w.toFor = w.next;
+		w.to = p;
+		int side = c.id % 3 - 1;
+		if (side != 0 && w.next > 0 && w.next < w.route.size() - 1 && p.distSqr(w.route.get(w.next - 1)) > 25 && p.distSqr(w.route.get(w.next + 1)) > 25) {
+			BlockPos q = p.offset(side, 0, side);
+			if (level.isLoaded(q) && level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty()
+					&& !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty()) {
+				w.to = q;
+			}
+		}
+		return w.to;
+	}
+
 	private static void set(Citizen.Walk w, List<BlockPos> route, long now) {
+		w.toFor = -1;
 		w.route = route;
 		w.next = route.size() > 1 ? 1 : 0;
 		w.nearest = Double.MAX_VALUE;
@@ -956,9 +979,16 @@ public final class Citizens extends SavedData {
 		} else if (w.next < w.route.size() - 1) {
 			w.next++;
 		}
+		helped++;
 		w.movedAt = now;
 		w.nearest = Double.MAX_VALUE;
+		if (BigCities.FORCED) { // only in our own test runs
+			ProjectHeroMod.LOGGER.info("[City] stuck: {} at {} on the way to {}, point {} of {}", v.getName().getString(), v.blockPosition().toShortString(), to.toShortString(), w.next, w.route.size());
+		}
 	}
+
+	/** How often somebody had to be helped on since the server started (tests and films). */
+	static int helped;
 
 	static void clear() {
 		LIVE.clear();

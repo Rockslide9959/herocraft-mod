@@ -28,7 +28,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 public final class BigCities {
 	/** Off until the City is good enough to play in; {@code -Dprojecthero.bigcity=true} turns it on for testing. */
 	private static final boolean READY = true;
-	private static final boolean FORCED = Boolean.getBoolean("projecthero.bigcity");
+	static final boolean FORCED = Boolean.getBoolean("projecthero.bigcity");
 
 	public static final StructureType<BigCityStructure> STRUCTURE = Registry.register(BuiltInRegistries.STRUCTURE_TYPE, ProjectHeroMod.id("big_city"),
 			() -> BigCityStructure.CODEC);
