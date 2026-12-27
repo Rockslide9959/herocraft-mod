@@ -68,6 +68,12 @@ public class IronManStarboundCallGameTests implements FabricGameTest {
 			return Vec3.atBottomCenterOf(floor).add(dx, 0, dz);
 		}
 
+		/** All of it runs. */
+		boolean ready() {
+			return level.isPositionEntityTicking(floor.offset(-9, 0, -9)) && level.isPositionEntityTicking(floor.offset(9, 0, -9)) && level.isPositionEntityTicking(floor.offset(-9, 0, 9))
+					&& level.isPositionEntityTicking(floor.offset(9, 0, 9));
+		}
+
 		void end() {
 			for (BlockPos b : BlockPos.betweenClosed(floor.offset(-9, 0, -9), floor.offset(9, 8, 9))) {
 				level.setBlock(b, Blocks.AIR.defaultBlockState(), 2 | 16);
@@ -108,7 +114,7 @@ public class IronManStarboundCallGameTests implements FabricGameTest {
 	}
 
 	/** Parked in the Overworld, its owner in the Nether: into the one portal, out of the other, and round them. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600, batch = "starbound")
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 6000, batch = "starbound")
 	public void throughANetherPortal(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.STARBOUND);
 		IronManSentryEntity s = park(h, p);
@@ -121,7 +127,12 @@ public class IronManStarboundCallGameTests implements FabricGameTest {
 		go(p, there, 3, -4);
 		java.util.Set<String> seen = new java.util.HashSet<>();
 		h.onEachTick(() -> all(h, p).forEach(e -> seen.add(e.level().dimension().location().getPath() + (e.phase() == IronManSentryEntity.PHASE_CROSS ? "+" : ""))));
-		h.runAfterDelay(20, () -> {
+		boolean[] called = { false };
+		h.onEachTick(() -> { // (CI runs the ticks faster than land loads, and it only waits so many of them)
+			if (called[0] || h.getTick() < 20 || !here.ready() || !there.ready()) {
+				return;
+			}
+			called[0] = true;
 			var o1 = StarboundCall.option(p);
 			h.assertTrue(o1 != null && o1.way() == 1 && o1.cost() >= 38 && o1.cost() <= 45 && "minecraft:overworld".equals(o1.from()), "its card: " + o1);
 			pick(p);
