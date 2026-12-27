@@ -282,6 +282,9 @@ final class LatveriaActs {
 			l.addFreshEntity(w);
 		}));
 		at(10, () -> {
+			own();
+		});
+		at(40, () -> {
 			watch(120.5 + 6, 74, 160, 120.5, 71, 152);
 			film(name, 1, 14);
 		});

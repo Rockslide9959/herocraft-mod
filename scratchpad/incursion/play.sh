@@ -4,7 +4,7 @@
 set -e
 here="$PWD"; W="${FILM_TMP:-$(cygpath -m "$TEMP")/incursion_film}/play"; J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; O="$2"
 rm -rf "$W"; mkdir -p "$W/main" run "$O"
-cp -r build/classes/java/main/. build/classes/java/client/. src/main/resources/. src/client/resources/. "$W/main/"
+if [ -d "${FILM_TMP:-/none}/frozen" ]; then cp -r "$FILM_TMP/frozen/." "$W/main/"; else cp -r build/classes/java/main/. build/classes/java/client/. src/main/resources/. src/client/resources/. "$W/main/"; fi # frozen: a build kept aside while the next one is being written
 L="${LAUNCH:-build/launch}" # launch.cfg and argFiles/runClient of a checkout that ran the client once
 node - "$W" "$L" <<'N'
 const fs = require('fs'), [W, L0] = process.argv.slice(2), win = s => s.replace(/\//g, '\\'), b = win(fs.realpathSync('.'));
