@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 City v2 part 5: a shift on the left of the screen (what to do, where, how long yet), and signs in the street that only the player at work sees. */
 public final class CityShiftHud {
-	private static final int W = 124;
+	private static final int W = 138;
 	private static JobPayloads.OnShift now;
 	private static long heard;
 
@@ -39,7 +39,7 @@ public final class CityShiftHud {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> now = null));
 		HudRenderCallback.EVENT.register(CityShiftHud::hud);
-		WorldRenderEvents.AFTER_ENTITIES.register(CityShiftHud::signs);
+		WorldRenderEvents.LAST.register(CityShiftHud::signs); // (after water, glass and clouds)
 	}
 
 	private static JobPayloads.OnShift shift() {
@@ -113,11 +113,12 @@ public final class CityShiftHud {
 	private static void signs(WorldRenderContext ctx) {
 		Minecraft mc = Minecraft.getInstance();
 		JobPayloads.OnShift s = shift();
-		if (s == null || mc.options.hideGui || ctx.consumers() == null || ctx.matrixStack() == null) {
+		if (s == null || mc.options.hideGui || ctx.matrixStack() == null) {
 			return;
 		}
 		Vec3 cam = ctx.camera().getPosition();
 		PoseStack pose = ctx.matrixStack();
+		var buffers = mc.renderBuffers().bufferSource();
 		for (JobPayloads.Mark m : s.marks()) {
 			Vec3 at = Vec3.atBottomCenterOf(m.pos()).add(0, 2.5, 0);
 			double far = at.distanceTo(cam);
@@ -131,14 +132,15 @@ public final class CityShiftHud {
 			pose.translate(to.x - cam.x, to.y - cam.y, to.z - cam.z);
 			pose.mulPose(ctx.camera().rotation());
 			pose.scale(k, -k, k);
-			line(mc.font, m.label(), 0, 0xFFFFE27A, pose, ctx);
-			line(mc.font, dist, 10, 0xFFFFFFFF, pose, ctx);
+			line(mc.font, m.label(), 0, 0xFFFFE27A, pose, buffers);
+			line(mc.font, dist, 10, 0xFFFFFFFF, pose, buffers);
 			pose.popPose();
 		}
+		buffers.endBatch();
 	}
 
-	private static void line(Font font, Component c, float y, int colour, PoseStack pose, WorldRenderContext ctx) {
+	private static void line(Font font, Component c, float y, int colour, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers) {
 		// (through walls: these show the way)
-		font.drawInBatch(c, -font.width(c) / 2f, y, colour, false, pose.last().pose(), ctx.consumers(), Font.DisplayMode.SEE_THROUGH, 0x90000000, LightTexture.FULL_BRIGHT);
+		font.drawInBatch(c, -font.width(c) / 2f, y, colour, false, pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0x90000000, LightTexture.FULL_BRIGHT);
 	}
 }

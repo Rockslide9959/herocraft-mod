@@ -633,7 +633,8 @@ final class Tasks {
 				return false;
 			}
 			java.util.Collections.shuffle(about);
-			about.sort(java.util.Comparator.comparing(v -> !level.canSeeSky(v.blockPosition()))); // rather out in the street
+			// rather out in the street, and else on a floor that is easy to get to
+			about.sort(java.util.Comparator.comparingInt(v -> (level.canSeeSky(v.blockPosition()) ? 0 : 100) + (int) Math.abs(v.getY() - player.getY())));
 			Villager first = about.get(0);
 			int n = 1 + level.random.nextInt(1 + Math.min(2, 1 + CityJobs.rank(shift) / 2));
 			for (Villager v : about) {

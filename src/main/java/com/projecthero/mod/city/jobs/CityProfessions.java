@@ -46,6 +46,8 @@ public final class CityProfessions {
 	private static final Map<VillagerProfession, List<Special>> SPECIALS = new HashMap<>();
 	private static final List<VillagerProfession> ALL = new ArrayList<>();
 	private static final List<Row> ROWS = new ArrayList<>();
+	/** Read once everything is registered: other parts of the mod add their items later. (Has to stand above the trades.) */
+	private static final List<Runnable> LATER = new ArrayList<>();
 	private static VillagerProfession making;
 
 	private record Row(VillagerProfession who, int level, boolean sells, Item item, int count, int emeralds, int uses) {
@@ -272,8 +274,6 @@ public final class CityProfessions {
 		return BuiltInRegistries.ITEM.getOptional(at).orElseThrow(() -> new IllegalStateException("City trades: no item " + id));
 	}
 
-	// (read once everything is registered: other parts of the mod add their items later)
-	private static final List<Runnable> LATER = new ArrayList<>();
 
 	private static void later(Runnable r) {
 		LATER.add(r);

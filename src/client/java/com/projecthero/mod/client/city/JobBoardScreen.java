@@ -147,7 +147,7 @@ final class JobBoardScreen extends CityOfficeScreen {
 		ItemStack s = ItemStack.parseOptional(minecraft.level.registryAccess(), g.getCompound("Item"));
 		int cost = g.getInt("Cost");
 		item(s, RX + 120, y + 5, 16);
-		text(s.getHoverName(), RX + 141, y + 9, 1, RW - 141 - 76, 0, c, true);
+		text(s.getHoverName(), RX + 141, y + 9, 1, RW - 141 - (has ? 76 : 10), 0, c, true);
 		if (has) {
 			emerald(RX + RW - 72, y + 7, 12);
 			text(number(cost), RX + RW - 59, y + 9, 1, 18, 0, 0xFFFFFFFF, true);

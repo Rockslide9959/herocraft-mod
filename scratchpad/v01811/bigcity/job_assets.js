@@ -96,6 +96,7 @@ const back = new Pic(16, 16); back.box(0, 0, 16, 16, (i, j) => j % 4 === 3 ? WOO
 const it = new Pic(32, 32); it.box(0, 5, 32, 22, WOOD); it.box(2, 7, 28, 18, () => hex(FELT[rnd() * 3 | 0])); it.box(9, 8, 14, 4, 0xF2C94AFF); it.box(11, 9, 10, 2, 0x3A2A12FF);
 cards.slice(0, 6).forEach(([, , c], i) => { const x = 4 + i % 3 * 9, y = 13 + (i / 3 | 0) * 6; it.box(x, y, 6, 5, 0xF3EDDCFF); it.box(x, y, 6, 2, hex(c)); it.box(x + 1, y + 3, 4, 1, INK); });
 it.save(A + 'textures/item/job_board.png');
+json(A + 'models/item/job_board.json', {parent: 'minecraft:item/generated', textures: {layer0: 'projecthero:item/job_board'}});
 const ROT = {north: 0, east: 90, south: 180, west: 270}, v = {};
 for (const f in ROT) for (let i = 0; i < 6; i++) v[`facing=${f},part=${i}`] = {model: `projecthero:block/job_board/${i}`, ...(ROT[f] ? {y: ROT[f]} : {})};
 json(A + 'blockstates/job_board.json', {variants: v});
