@@ -51,7 +51,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>It flies (no pathfinder: it steers itself, hovers when close, dashes when far), opens on the <b>strongest-powered</b> player in range
  * ({@link #powerScore}) and then follows the shared threat table ({@link #threat}: whoever hurts it most clearly takes it), and fights with a four-hit punch combo, a grab and throw, a dive slam, and a sonic clap. Out of combat it
- * regenerates fast; it never flees, it fights to the end. It cruises a little slow, ramps into a faster chase (with a
+ * heals (the named ones slowly); it never flees, it fights to the end. It cruises a little slow, ramps into a faster chase (with a
  * speed trail) when its target is far or pulling away, and has three telegraphed dashes ({@link #pickDash}). Knocked-down players and players in a
  * cutscene are never targets. The named ones ({@link ViltrumiteBossEntity}) add their own moves through {@link #pickMove}.
  */
@@ -618,12 +618,12 @@ public class ViltrumiteEntity extends Monster {
 		aloftCd--;
 	}
 
-	/** Fast regeneration out of combat (5 s since the last hit): 1% of max health a second. It never retreats to heal. */
+	/** Healing out of combat, from the last hit on: a soldier 1% of max health a second after 5 s, the named ones half that after 10 s. It never retreats to heal. */
 	private void regenerate() {
-		if (tickCount % 20 != 0 || getHealth() >= getMaxHealth() || tickCount - lastHurtTick < 100) {
+		if (tickCount % 20 != 0 || getHealth() >= getMaxHealth() || tickCount - lastHurtTick < (kind().boss() ? 200 : 100)) {
 			return;
 		}
-		heal(getMaxHealth() * 0.01f * regenScale());
+		heal(getMaxHealth() * (kind().boss() ? 0.005f : 0.01f) * regenScale());
 	}
 
 	protected float regenScale() {
@@ -1834,7 +1834,7 @@ public class ViltrumiteEntity extends Monster {
 	// ---------------------------------------------------------------- save
 
 	/** Goes up when {@link ViltrumKind}'s health, damage or armour changes: attributes are saved with the mob, so one from an older save is refreshed. */
-	private static final int NUMBERS = 2;
+	private static final int NUMBERS = 3;
 
 	/** What its max health should be (Thragg's grows with the fighters he was scaled for). */
 	protected double savedMaxHealth(CompoundTag tag) {

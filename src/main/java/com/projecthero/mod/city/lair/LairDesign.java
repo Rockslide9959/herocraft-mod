@@ -136,7 +136,7 @@ public final class LairDesign {
 					for (int dx = -r; dx <= r; dx++) {
 						for (int dz = -r; dz <= r; dz++) {
 							BlockPos q = b.offset(dx, 0, dz);
-							if (k.free(q.getX(), q.getY(), q.getZ()) && k.free(q.getX(), q.getY() + 1, q.getZ()) && !k.free(q.getX(), q.getY() - 1, q.getZ())) {
+							if (k.free(q.getX(), q.getY(), q.getZ()) && k.free(q.getX(), q.getY() + 1, q.getZ()) && !k.free(q.getX(), q.getY() - 1, q.getZ()) && k.get(q.getX(), q.getY() - 1, q.getZ()).getFluidState().isEmpty()) {
 								l.set(i, q);
 								break search;
 							}
@@ -286,6 +286,7 @@ public final class LairDesign {
 		int z = DEPTH - 2;
 		k.fill(18, 1, 17, 18, 5, z, p.wall);
 		k.fill(19, 5, 17, W - 2, 5, z, p.wall);
+		k.fill(19, 1, 17, 19, 4, 17, p.wall); // up to the cells
 		k.fill(18, 1, 18, 18, 3, z, Blocks.IRON_BARS);
 		for (int y = 1; y <= 3; y++) {
 			for (int q = 18; q <= z; q++) {

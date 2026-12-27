@@ -207,6 +207,39 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** The named ones heal half a percent a second and only 10 s after the last hit; a soldier 1% after 5 s. One blow takes about 130 at most. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theNamedOnesHealSlowly(GameTestHelper helper) {
+		helper.assertTrue(ViltrumKind.THRAGG.health == 2600 && ViltrumKind.CONQUEST.health == 2200, "Thragg has 2600 health, Conquest 2200");
+		for (ViltrumKind k : ViltrumKind.values()) {
+			if (k == ViltrumKind.THRAGG || k == ViltrumKind.CONQUEST) {
+				helper.assertTrue(Math.abs(k.health * k.hitCap - 131) < 1.5, k + ": one blow takes " + k.health * k.hitCap);
+			}
+			ViltrumiteEntity v = make(helper, k, helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+			v.tickCount = 1000;
+			v.setHealth(v.getMaxHealth() * 0.5f);
+			v.hurt(helper.getLevel().damageSources().generic(), 1);
+			float hurt = v.getHealth();
+			int from = v.tickCount, first = -1;
+			float second = 0;
+			for (int i = 0; i < 300; i++) {
+				float before = v.getHealth();
+				v.tickCount++;
+				v.tick();
+				if (v.getHealth() > before) {
+					first = first < 0 ? v.tickCount - from : first;
+					second = v.getHealth() - before;
+				}
+			}
+			int wait = k.boss() ? 200 : 100;
+			helper.assertTrue(hurt < v.getMaxHealth() * 0.5f, "precondition: " + k + " was hurt");
+			helper.assertTrue(first >= wait && first < wait + 25, k + " starts healing after " + first + " ticks, wanted " + wait);
+			helper.assertTrue(Math.abs(second / v.getMaxHealth() - (k.boss() ? 0.005 : 0.01)) < 0.0002, k + " heals " + second + " a second");
+			v.discard();
+		}
+		helper.succeed();
+	}
+
 	/** No armour, today's numbers; and one from an older save gets them too, with its share of health and Thragg's scaling kept. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void noArmourAndTheNewNumbersInOldSavesToo(GameTestHelper helper) {
@@ -221,14 +254,23 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 			helper.assertTrue(old.getArmorValue() == 0 && old.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == 0 && old.getMaxHealth() == (float) max
 					&& old.getAttributeValue(Attributes.ATTACK_DAMAGE) == k.punch, k + " has no armour and its own numbers");
 			// what a world from before saved
-			double oldMax = k == ViltrumKind.REGULAR ? 250 : max;
+			double oldMax = switch (k) {
+				case REGULAR -> 250;
+				case CONQUEST -> 2600;
+				case THRAGG -> 3200 * (1 + 0.65 * 2);
+				default -> max;
+			};
 			old.getAttribute(Attributes.MAX_HEALTH).setBaseValue(oldMax);
 			old.getAttribute(Attributes.ARMOR).setBaseValue(20);
 			old.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(10);
 			old.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(38);
 			old.setHealth((float) (oldMax * 0.4));
 			CompoundTag tag = old.saveWithoutId(new CompoundTag());
-			tag.remove("Numbers");
+			if (k.boss()) {
+				tag.putInt("Numbers", 2); // the last build before the two were lowered
+			} else {
+				tag.remove("Numbers");
+			}
 			ViltrumiteEntity now = make(helper, k, old.position());
 			now.load(tag);
 			helper.assertTrue(now.getArmorValue() == 0 && now.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == 0, k + " from an old save loses its armour");

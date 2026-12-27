@@ -206,7 +206,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 
 	// ---------------------------------------------------------------- Thragg's health
 
-	/** Thragg: max health = base x (1 + 0.65 per extra fighter), only ever growing, the share of health kept. */
+	/** Thragg: max health = base x (1 + {@link #PER_FIGHTER} per extra fighter), only ever growing, the share of health kept. */
 	public void scaleForFighters(int n) {
 		n = Math.max(1, n);
 		if (n <= scaledFor && getMaxHealth() > 0 && tickCount > 1) {
@@ -219,8 +219,11 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		scaledFor = n;
 	}
 
+	/** Thragg's extra health for every fighter after the first. */
+	public static final double PER_FIGHTER = 0.5;
+
 	public static double healthFor(ViltrumKind kind, int fighters) {
-		return kind.health * (1 + 0.65 * (Math.max(1, fighters) - 1));
+		return kind.health * (1 + PER_FIGHTER * (Math.max(1, fighters) - 1));
 	}
 
 	public int scaledFor() {

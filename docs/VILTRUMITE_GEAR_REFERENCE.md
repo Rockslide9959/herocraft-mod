@@ -54,8 +54,8 @@ any more, and a soldier has 150 health. Ours do the same with or without a power
 | Lucan, Vidor (each) | 900 | 450 (281 s) | 113 (71 s) | **80 (50 s)** | 103 (47 s) | 80 (62 s) | 90 (50 s) | 80 (40 s) |
 | Kregg | 1800 | 900 (563 s) | 225 (141 s) | **160 (100 s)** | 206 (94 s) | 160 (123 s) | 180 (100 s) | 160 (80 s) |
 | Thula | 1300 | 650 (406 s) | 163 (102 s) | **116 (73 s)** | 149 (68 s) | 116 (89 s) | 130 (72 s) | 116 (58 s) |
-| Conquest | 2600 | 1300 (813 s) | 325 (203 s) | **232 (145 s)** | 298 (135 s) | 232 (178 s) | 260 (144 s) | 232 (116 s) |
-| Thragg, one fighter | 3200 | 1600 (1000 s) | 400 (250 s) | **285 (178 s)** | 366 (166 s) | 285 (219 s) | 320 (178 s) | 285 (143 s) |
+| Conquest | 2200 | 1100 (688 s) | 275 (172 s) | **196 (122 s)** | 252 (115 s) | 196 (151 s) | 220 (122 s) | 196 (98 s) |
+| Thragg, one fighter | 2600 | 1300 (813 s) | 325 (203 s) | **232 (145 s)** | 298 (135 s) | 232 (178 s) | 260 (144 s) | 232 (116 s) |
 
 Conquest is a little quicker than this in his second half (he takes 10% more). `viltrumiteWeaponsAreTheBestAgainstViltrumites`
 prints the table again (`[viltrum hits]` in the log).
