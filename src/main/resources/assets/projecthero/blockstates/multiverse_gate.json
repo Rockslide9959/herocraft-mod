@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "projecthero:block/multiverse_gate"
+    },
+    "facing=north,lit=true": {
+      "model": "projecthero:block/multiverse_gate_scene"
+    },
+    "facing=east,lit=false": {
+      "model": "projecthero:block/multiverse_gate",
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "projecthero:block/multiverse_gate_scene"
+    },
+    "facing=south,lit=false": {
+      "model": "projecthero:block/multiverse_gate",
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "projecthero:block/multiverse_gate_scene"
+    },
+    "facing=west,lit=false": {
+      "model": "projecthero:block/multiverse_gate",
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "projecthero:block/multiverse_gate_scene"
+    }
+  }
+}

@@ -118,7 +118,8 @@ public final class Galactus {
 
 	public static GalactusEvent start(ServerLevel level, BlockPos at, ServerPlayer activator, Source source,
 			java.util.function.Consumer<GalactusEvent> before) {
-		if (!GalactusConfig.trigger().enabled || level.getDifficulty() == Difficulty.PEACEFUL) {
+		if (!GalactusConfig.trigger().enabled || level.getDifficulty() == Difficulty.PEACEFUL
+				|| com.projecthero.mod.incursion.WorldEnding.incursion(level.getServer())) { // v0.18.11: one world-ending event at a time
 			return null;
 		}
 		if (EventManager.anyActiveNear(level, at, GalactusEvent.TYPE_ID, EventConfig.framework().minDistanceBetweenEvents)) {
