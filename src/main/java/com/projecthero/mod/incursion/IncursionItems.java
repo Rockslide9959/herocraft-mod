@@ -52,8 +52,8 @@ public final class IncursionItems {
 			.sized(0.4f, 0.4f).fireImmune().noSave().clientTrackingRange(10).updateInterval(20).build("doom_hex"));
 	public static final EntityType<IncursionDoomEntity> DOOM = entity("incursion_doom", EntityType.Builder.<IncursionDoomEntity>of(IncursionDoomEntity::new, MobCategory.MONSTER)
 			.sized(0.75f, 2.2f).eyeHeight(1.95f).fireImmune().noSave().clientTrackingRange(12).updateInterval(1).build("incursion_doom"));
-	public static final EntityType<DamnedSoulEntity> SOUL = entity("damned_soul", EntityType.Builder.<DamnedSoulEntity>of(DamnedSoulEntity::new, MobCategory.MONSTER)
-			.sized(0.6f, 1.8f).fireImmune().noSave().clientTrackingRange(8).build("damned_soul"));
+	public static final EntityType<DamnedSoulEntity> SOUL = entity("latverian_soul", EntityType.Builder.<DamnedSoulEntity>of(DamnedSoulEntity::new, MobCategory.MONSTER)
+			.sized(0.6f, 1.8f).fireImmune().noSave().clientTrackingRange(8).build("latverian_soul"));
 	public static final EntityType<DoombotCaptainEntity> CAPTAIN = entity("doombot_captain", EntityType.Builder.<DoombotCaptainEntity>of(DoombotCaptainEntity::new, MobCategory.MONSTER)
 			.sized(0.85f, 2.4f).eyeHeight(2.15f).fireImmune().noSave().clientTrackingRange(10).build("doombot_captain"));
 
