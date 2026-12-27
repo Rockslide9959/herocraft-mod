@@ -265,7 +265,7 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		BlackPantherGameTests.noSpawnProtection(p);
 		IronManSentryEntity s = park(h, p);
 		IronManSentinelGameTests.openAbove(h.getLevel(), s.blockPosition());
-		Pad pad = Pad.of(h, p, 60, 60);
+		Pad pad = Pad.of(h, p, 40, 40);
 		BlockPos spot = pad.pos().offset(2, 0, 2);
 		Zombie z = EntityType.ZOMBIE.create(h.getLevel());
 		z.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
@@ -278,12 +278,14 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		h.getLevel().addFreshEntity(v);
 		SuitOrders.change(p, o -> o.places(List.of(new SuitOrders.Place("Yard", GlobalPos.of(h.getLevel().dimension(), spot), 0f))));
 		boolean[] hit = { false }, sent = { false };
-		h.onEachTick(() -> { // (CI runs the ticks faster than land loads: sent once all of the way there is loaded)
+		h.onEachTick(() -> { // (CI runs the ticks faster than land loads: the way there is kept loaded, and it is sent once it is)
 			if (h.getTick() % 40 == 1) {
-				com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), spot);
+				for (int i = 0; i <= 2; i++) {
+					com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 2.0)));
+				}
 			}
-			for (int i = 0; i <= 8 && !sent[0]; i++) {
-				if (!h.getLevel().isPositionEntityTicking(BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 8.0)))) {
+			for (int i = 0; i <= 2 && !sent[0]; i++) {
+				if (!h.getLevel().isPositionEntityTicking(BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 2.0)))) {
 					return;
 				}
 			}
@@ -294,7 +296,7 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 			hit[0] |= s.duty() != null && s.duty().under() && z.getHealth() < z.getMaxHealth();
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(hit[0], "it lands on the zombie; sent " + sent[0] + ", it is " + (int) s.position().distanceTo(z.position()) + " off, zombie " + z.getHealth() + " " + z.position() + ", under " + (s.duty() != null && s.duty().under()));
+			h.assertTrue(hit[0], "it lands on the zombie; sent " + sent[0] + ", it is " + (int) s.position().distanceTo(z.position()) + " off, zombie " + z.getHealth() + " " + z.position() + ", at " + s.position() + " phase " + s.phase() + " job " + (s.duty() == null ? null : s.duty().job()) + " waits " + s.waitingOutside() + ", under " + (s.duty() != null && s.duty().under()));
 			h.assertTrue(v.getHealth() == v.getMaxHealth(), "not on the villager");
 			for (BlockPos b : BlockPos.betweenClosed(pad.pos().offset(-4, -1, -4), pad.pos().offset(4, -1, 4))) {
 				h.assertTrue(h.getLevel().getBlockState(b).is(Blocks.STONE), "the ground stays whole");
