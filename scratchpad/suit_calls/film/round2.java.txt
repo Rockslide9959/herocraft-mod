@@ -284,6 +284,7 @@
 			rate(mc, 20f);
 			mc.options.hideGui = false;
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.getWindow().setWindowed(scale.equals("2") ? 854 : 1280, scale.equals("2") ? 480 : scale.equals("3") ? 720 : 960); // (a smaller one caps the scale)
 			mc.options.guiScale().set(Integer.parseInt(scale));
 			mc.resizeDisplay();
 			server(mc, p -> {
@@ -331,7 +332,7 @@
 		at(t + 60, () -> shot(mc, "menu_" + scale + "_list"));
 		at(t + 62, () -> {
 			var c = com.projecthero.mod.ironman.ui.IronManSuitCompare.chooser(com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0));
-			System.out.println("[HARNESS] gui " + mc.getWindow().getGuiScaledWidth() + "x" + mc.getWindow().getGuiScaledHeight() + " screen " + mc.screen);
+			System.out.println("[HARNESS] gui " + mc.getWindow().getGuiScaledWidth() + "x" + mc.getWindow().getGuiScaledHeight() + " scale " + mc.getWindow().getGuiScale() + " screen " + mc.screen);
 			if (mc.screen != null) {
 				mouse(mc, c.x() + 5, c.y() + 5);
 				System.out.println("[HARNESS] orders " + mc.screen.mouseClicked(c.x() + 5, c.y() + 5, 0));
@@ -354,6 +355,7 @@
 			}
 		});
 		at(t + 82, () -> shot(mc, "menu_" + scale + "_jobs"));
+		at(t + 83, () -> server(mc, p -> p.displayClientMessage(net.minecraft.network.chat.Component.literal("Castle wall has a point here already.").withStyle(net.minecraft.ChatFormatting.RED), true)));
 		at(t + 84, () -> {
 			var w = mc.getWindow();
 			if (mc.screen != null) {

@@ -379,11 +379,27 @@ public final class IronManSuitCallScreen extends Screen {
 				: !locked ? "screen.projecthero.suit_call.hint"
 				: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only_hint" // v0.17.7
 				: "screen.projecthero.suit_call.hint"), width - 12); // v0.15.7: no gear -- no nagging
+		int col = locked && repeatersOn() && !sentryHint() || over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD ? IronManGui.GOLD : IronManGui.TEXT;
+		if (said != null && said != saidBefore) { // what the last click came to
+			hint = IronManGui.fit(font, said.getString(), width - 12);
+			col = said.getStyle().getColor() != null ? 0xFF000000 | said.getStyle().getColor().getValue() : IronManGui.TEXT;
+		}
 		int half = Math.max(96, this.font.width(hint) / 2 + 5); // v0.18.11: hides the hearts and the food behind it
 		g.fill(width / 2 - half, height - 40, width / 2 + half, height - 25, 0xFF101A26);
 		g.renderOutline(width / 2 - half, height - 40, half * 2, 15, IronManGui.PANEL_BORDER);
-		g.drawCenteredString(this.font, hint, width / 2, height - 36, locked && repeatersOn() && !sentryHint()
-				|| over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD ? IronManGui.GOLD : IronManGui.TEXT);
+		g.drawCenteredString(this.font, hint, width / 2, height - 36, col);
+	}
+
+	private Component said, saidBefore;
+	private boolean heard;
+
+	/** v0.18.11: the line over the hotbar, which this screen hides with the rest of the HUD. One from before it opened is not its business. */
+	public void said(Component line) {
+		if (!heard) {
+			heard = true;
+			saidBefore = line;
+		}
+		said = line;
 	}
 
 	/** v0.18.11: what the clicks do on the card under the mouse; over none, on the list as a whole. */
