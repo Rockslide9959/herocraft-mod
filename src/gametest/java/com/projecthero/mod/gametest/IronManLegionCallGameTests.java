@@ -185,7 +185,7 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 	}
 
 	/** On open ground: they keep moving, hit what he fights, and leave the villager and the pet beside it alone. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200, batch = "legion_call")
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 6000, batch = "legion_call")
 	public void theyFightRoundTheirTarget(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.LEGION);
 		Pad pad = Pad.of(h, p, 0, 480);
@@ -199,8 +199,8 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 		double[] way = { 0, 0 };
 		Vec3[] was = new Vec3[2];
 		h.onEachTick(() -> {
-			if (h.getTick() % 40 == 1) {
-				LegionCalls.ticket(h.getLevel(), pad.pos());
+			for (int i = 0; i < 9 && h.getTick() % 40 == 1; i++) {
+				LegionCalls.ticket(h.getLevel(), pad.pos().offset(i % 3 * 16 - 16, 0, i / 3 * 16 - 16));
 			}
 			for (int i = 0; i < 2 && suits[1] != null; i++) {
 				way[i] += was[i] == null ? 0 : suits[i].position().distanceTo(was[i]);
@@ -231,8 +231,13 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 			}
 		});
 		h.onEachTick(() -> {
-			if (begun[0] || p.isRemoved() || !h.getLevel().isPositionEntityTicking(pad.pos().offset(-3, 0, -8)) || !h.getLevel().isPositionEntityTicking(pad.pos().offset(3, 0, 4))) {
-				return; // (a busy machine takes its time to load it)
+			if (begun[0] || p.isRemoved()) {
+				return;
+			}
+			for (int i = 0; i < 9; i++) { // (CI runs the ticks faster than land loads, and a suit stands still where it doesn't run)
+				if (!h.getLevel().isPositionEntityTicking(pad.pos().offset(i % 3 * 16 - 16, 0, i / 3 * 16 - 16))) {
+					return;
+				}
 			}
 			begun[0] = true;
 			for (int i = 0; i < 2; i++) {
