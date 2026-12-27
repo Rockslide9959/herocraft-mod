@@ -415,7 +415,7 @@ public class DevourerEntity extends GalactusMob implements com.projecthero.mod.e
 	@Override
 	public AABB getBoundingBoxForCulling() {
 		float h = height();
-		return new AABB(getX() - h, getY() - h * DROP - 4, getZ() - h, getX() + h, getY() + h * 1.1, getZ() + h);
+		return new AABB(getX() - h, getY() - h * (DROP + 0.14) - 4, getZ() - h, getX() + h, getY() + h * 1.1, getZ() + h);
 	}
 
 	@Override

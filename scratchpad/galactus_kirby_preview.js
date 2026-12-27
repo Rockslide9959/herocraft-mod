@@ -8,7 +8,19 @@ const A = require('./lib_geckogen_anim.js');
 const { vnorm, vdot, vsub, vadd, vsc, vlen } = L;
 const RES = process.env.GAL_RES || path.join(__dirname, '../src/main/resources/assets/projecthero');
 const id = process.env.GAL_ID || 'galactus';
-const M = A.loadGameModel(`${RES}/geo/galactus/${id}.geo.json`, `${RES}/textures/entity/galactus/${id}.png`, `${RES}/textures/entity/galactus/${id}_glowmask.png`, 16 * (id === 'galactus' ? 100 / 126.045 : 0.3), true);
+// the game file has its faces the way GeckoLib draws them (geckoFaces in gen_galactus_models.js): turned back for this renderer
+const fs = require('fs'), GEO = path.join(require('os').tmpdir(), `gal_preview_${process.pid}.geo.json`);
+{
+	const g = JSON.parse(fs.readFileSync(`${RES}/geo/galactus/${id}.geo.json`, 'utf8'));
+	if (!process.env.GAL_OLD) for (const b of g['minecraft:geometry'][0].bones) for (const c of b.cubes || []) {
+		const { east, west } = c.uv; delete c.uv.east; delete c.uv.west;
+		if (east) c.uv.west = east; if (west) c.uv.east = west;
+		for (const f of ['up', 'down']) if (c.uv[f]) { const { uv, uv_size: q } = c.uv[f]; c.uv[f] = { uv: [uv[0] + q[0], uv[1] + q[1]], uv_size: [-q[0], -q[1]] }; }
+	}
+	fs.writeFileSync(GEO, JSON.stringify(g));
+	process.on('exit', () => fs.unlinkSync(GEO));
+}
+const M = A.loadGameModel(GEO, `${RES}/textures/entity/galactus/${id}.png`, `${RES}/textures/entity/galactus/${id}_glowmask.png`, 16 * (id === 'galactus' ? 100 / 126.045 : 0.3), true);
 // ---- GalactusRig.solve in this file's (json) space: render space is x mirrored; bone rotations come out as pose angles
 const R2D = 180 / Math.PI;
 const rot = (x, y, z) => L.mm3(L.Rz(z), L.mm3(L.Ry(y), L.Rx(x))), T = m => [0, 1, 2].map(i => [0, 1, 2].map(j => m[j][i]));
@@ -61,7 +73,7 @@ const L0 = vnorm([0.2, 1, -0.7]), L1 = vnorm([-0.2, 1, 0.7]);
 const panels = views.split(',').map(v => {
 	const [name, pn] = v.split(':'), [yaw, pitch, keep, drop] = VIEWS[name];
 	const faces = L.gather([{ model: M, pose: (POSES[pn || poseName || 'rest'])(), hide: c => (/^(cracks|core_glow)$/.test(c.bone) && !(show && show.test(c.bone))) || (keep && (!keep.test(c.bone) || (drop && drop.test(c.bone)))) }]);
-	for (const f of faces) { const b = 0.4 + 0.6 * (Math.max(0, vdot(f.n, L0)) + Math.max(0, vdot(f.n, L1))); const q = Math.min(1, b); f.tint = [q, q, q]; }
+	for (const f of faces) { if (id === 'galactus') f.n = vnorm(vadd(f.n, [0, 0.35, 0])); /* DevourerRenderer.createVerticesOfQuad */ const b = 0.4 + 0.6 * (Math.max(0, vdot(f.n, L0)) + Math.max(0, vdot(f.n, L1))); const q = Math.min(1, b); f.tint = [q, q, q]; }
 	const b = L.projBounds(faces, { yaw, pitch }), ppu = PH * 0.92 / Math.max(b.hi[1] - b.lo[1], (b.hi[0] - b.lo[0]) / 1.4), W = Math.round((b.hi[0] - b.lo[0]) * ppu + PH * 0.08);
 	const px = L.renderPanel({ faces, items: [], W, H: PH, cam: { yaw, pitch }, ppu, origin: [W / 2 - (b.lo[0] + b.hi[0]) / 2 * ppu, PH / 2 + (b.lo[1] + b.hi[1]) / 2 * ppu], ss: 2, shadow: false, bloom: 0.05, edgeK: 0.8, aoR: 0.4, edgeThr: 0.5, bg: { top: [226, 226, 232], bottom: [206, 206, 214] }, light: { key: [0, 0, 1], keyCol: [1, 1, 1], keyK: 0, rim: [1, 0, 0], rimCol: [0, 0, 0], rimK: 0, fill: [0, 0, 1], fillK: 0, amb: 1, sky: 0 } });
 	return { px, W };

@@ -139,6 +139,11 @@ Rebuilt after the user's comic picture: magenta pink, sky blue and heavy black i
   +-10.5 px and are never posed in the raid.
 - `GalactusModelFit` measures boxes unrotated and leaves out `crest*` / `prong*` and what hangs under them: the crown, the horns
   and the cracks live there. Anything new above the helmet must too, or he shrinks.
+- **Proportions** (measured on the user's picture, neck to belt = 1): belt to boot tops 1.5, belt to soles 2.3, skirt hem 1.04, head 0.98.
+  He grew downward: the soles are at y = -16 (`GalactusRig.SOLE`, `SOLE` in `galactus_kirby.js`), the rig's floor line stays y = 0, so
+  everything from the hips up is where the raid expects it. `DevourerRenderer.modelScale` therefore uses the rig's scale, not the
+  measured height. The legs now stand at x = 13.2, the hands are 1.2 times bigger about the fist point, the head 1.07 about the neck.
+- `DevourerRenderer.createVerticesOfQuad` tips every normal a little upward: the game's light made the pink a dull crimson.
 - Extra bones set by `GalactusRenderers.MobModel.extras`: `yoke_r` / `yoke_l` (shoulder plates, they tip up when an arm is
   raised), `cracks` (FLAG_CRACKED) and `core_glow` (FLAG_CORE_OPEN). The two flags existed since v0.17.2 but were never drawn.
 - GeckoLib negates x: the face a file calls `west` is drawn on json +X, and top/bottom read from the other corner. `geckoFaces` in

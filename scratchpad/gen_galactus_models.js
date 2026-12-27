@@ -488,7 +488,7 @@ function finish(M, id, blocks, filter) {
 function buildGalactus() {
 	const M = new Model('galactus', { TW: 2048, D: 4 });
 	const P = {
-		footH: 5, footLen: 20, footW: 12, shinLen: 26, shinW: 10.5, shinD: 11, thighLen: 26, thighW: 13, thighD: 14, legX: 10.5, legOut: 0,
+		footH: -11, footLen: 20, footW: 12, shinLen: 31, shinW: 10.5, shinD: 11, thighLen: 37, thighW: 13, thighD: 14, legX: 13.2, legOut: 0, // soles at y = -16 (galactus_kirby.js SOLE)
 		pelvisH: 10, pelvisW: 28, pelvisD: 16, waistH: 9, waistW: 25, waistD: 15, chestH: 26, chestW: 38, chestD: 20,
 		neckH: 4, neckW: 12, headW: 15, headH: 19, headD: 16, headSink: 3,
 		armW: 12, armD: 12, upperLen: 21, foreLen: 18, foreW: 13, handLen: 9.5, handT: 6.4, handW: 13.5, fingerLen: 10.5, armOut: 9, shIn: 3, detailHand: true,
@@ -1799,6 +1799,12 @@ function handsGalactus() {
 	const eyes = [-1, 1].map(s => ({ bone: 'head', c: [s * A0.eyeX, A0.eyeY, A0.faceZ - 0.3], s: [4.6, 2.4, 0.2], col: [200, 230, 255], k: 1 }));
 	const palms = SIDES.map(([s, n]) => ({ bone: `hand_${n}`, c: [s * A0.shX - s * ((A0.palmIn || 3.6) + 0.15), A0.knuckY + 5, 0], s: [0.2, 6, 6], col: PC_GLOW, k: 0.9 }));
 	gameLook(G, 'galactus', eyes.concat(palms));
+	// measured on the user's picture his head is 7 % bigger than the paint's coordinates: grown about the neck, once painted
+	const HK = 1.07, HO = [0, 101.5, 0], big = p => p.map((v, i) => HO[i] + (v - HO[i]) * HK);
+	for (const b of G.bones) if (/^(head|helmet|prong_[rl]|crest|cracks|eye_[rl]|weak_crest)$/.test(b.name)) {
+		b.pivot = big(b.pivot);
+		for (const c of b.cubes) { c.from = big(c.from); c.to = big(c.to); if (c.pivot) c.pivot = big(c.pivot); }
+	}
 	return G;
 }
 /**
