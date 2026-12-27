@@ -41,7 +41,8 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
 
 - **Numbers (v0.18.11, user: between a ravager and what they were, and no armour at all):** armour and toughness are 0 for every kind. Health / punch:
   soldier 150 / 16 (was 250 / 24); the named ones keep theirs (user): Scout 600 / 24, Anissa 1200 / 26, Lucan and Vidor 900 / 26 each, Kregg
-  1800 / 32, Thula 1300 / 24, Conquest 2600 / 34, Thragg 3200 / 38. Moves are shares of the punch. Attributes are saved with the mob, so `refreshNumbers` gives one from an older
+  1800 / 32, Thula 1300 / 24, Conquest 2200 / 34 (was 2600), Thragg 2600 / 38 (was 3200; user, 2026-12-27: "Lower both please"), one blow takes at most about 130 of either (`hitCap` 0.06 / 0.05).
+  Out of combat the named ones heal 0.5 %/s after 10 s unhurt (was 1 % after 5 s; soldiers still do). Moves are shares of the punch. Attributes are saved with the mob, so `refreshNumbers` gives one from an older
   save today's (no `Numbers` tag, or a lower one): same share of health, Thragg's `ScaledFor` kept. Raise `NUMBERS` when they change again.
 - **At your height (v0.18.11, user: "kind of on the same Y level as you"):** `beside(t, gap, lift)` is where it fights from: level with the
   ground under the target (a jump or knock up doesn't count) or with a flier, `lift` 0 (standing) to 0.95 (`stance`, changes every 2-4 s), further
@@ -96,7 +97,7 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
 - Bosses (`ViltrumiteBossEntity`): the same table (inherited), boss bar, per-hit damage cap.
   Anissa chain dives; Lucan+Vidor pincer, the survivor enrages (+35 % damage, +25 % speed); Kregg quake + grab drives into the
   ground; Thula circles you in reach and dives (v0.18.11; she hung 7 up before); Conquest rampage + Unleashed at 50 % (once "armour off"); Thragg scream, breaker (red ring, rise 22), summons
-  2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 3200 x (1 + 0.65 per extra fighter), only grows.
+  2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 2600 x (1 + 0.5 per extra fighter), only grows.
 - Skins: the uniform is the PlanetMinecraft "Viltrumite (bucketblob)" skin (credited to velvet), faces/hands painted by
   `scratchpad/viltrumite_v0187/gen_viltrumite_skins.js`. Blocks/item art: `gen_viltrumite_assets.js`.
 
