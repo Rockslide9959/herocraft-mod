@@ -202,8 +202,9 @@ class Model {
 		for (const c of this.cubes()) {
 			c.uv = {};
 			for (const f of FACES) {
-				const [fw, fh] = faceDims(c, f);
-				const r = { c, f, w: Math.max(1, Math.round(fw * this.D)), h: Math.max(1, Math.round(fh * this.D)), fw, fh };
+				if (c.skip && c.skip.has(f)) continue; // a face nobody can see: no texture, not in the geo
+				const [fw, fh] = faceDims(c, f), D = c.den || this.D; // den: this box's own texels per pixel
+				const r = { c, f, w: Math.max(1, Math.round(fw * D)), h: Math.max(1, Math.round(fh * D)), fw, fh };
 				c.uv[f] = r; rects.push(r);
 			}
 		}
@@ -256,7 +257,7 @@ class Model {
 						const cc = { origin: c.from.map(R3), size: [0, 1, 2].map(i => R3(c.to[i] - c.from[i])) };
 						if (c.rot) { cc.pivot = c.pivot.map(R3); cc.rotation = c.rot.map(R3); }
 						cc.uv = {};
-						for (const f of FACES) { const r = c.uv[f]; cc.uv[f] = { uv: [r.u, r.v], uv_size: [r.w, r.h] }; }
+						for (const f of FACES) { const r = c.uv[f]; if (r) cc.uv[f] = { uv: [r.u, r.v], uv_size: [r.w, r.h] }; }
 						return cc;
 					});
 					return o;
@@ -337,6 +338,7 @@ function gather(items) {
 			if (it.hide && it.hide(c)) continue;
 			const a = M.cubeWorld(c, W);
 			for (const f of FACES) {
+				if (!c.uv[f]) continue;
 				const P = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([s, t]) => toW(affApply(a, facePoint(c, f, s, t))));
 				const n = vnorm(mv3(R, mv3(a.m, FACE_N[f])));
 				faces.push({ M, r: c.uv[f], P, n, id: idx + 1, c, tint: it.tint || null, glowK: it.glowK == null ? 1 : it.glowK, silhouette: it.silhouette || null });

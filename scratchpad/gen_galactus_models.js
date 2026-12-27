@@ -17,6 +17,7 @@
 const path = require('path');
 const fs = require('fs');
 const L = require('./lib_concept_models.js');
+const K = require('./galactus_kirby.js'); // v0.18.11: Galactus himself (geometry + ink shading)
 const { Model, mix, mul, fbm, vnoise, hash3, clamp, smooth, seeded, vnorm, vadd, vsub, vsc, vlen, vdot, mv3, affApply } = L;
 
 const args = process.argv.slice(2);
@@ -28,7 +29,7 @@ const OUT = ci >= 0 ? args[ci + 1] : path.join(MAIN, 'scratchpad', 'concepts_gal
 const oi = args.indexOf('--only');
 const ONLY = oi >= 0 ? args[oi + 1].split(',') : null;
 const GAME = args.includes('--game');
-const WANT = n => !GAME && (!ONLY || ONLY.includes(n));
+const WANT = n => !GAME && !args.includes('--worldship-game') && !args.includes('--hands-game') && !args.includes('--hands') && (!ONLY || ONLY.includes(n));
 const ASSETS = !args.includes('--no-assets');
 const DEGR = Math.PI / 180;
 
@@ -151,19 +152,6 @@ function chrome(c, f, s, t, p, info, tint = [1, 1, 1]) {
 	return col;
 }
 
-// The bold Kirby "G" in a unit square (u right, v down); returns 1 on a stroke.
-function gMask(u, v) {
-	const w = 0.21;
-	if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
-	if (v < w) return u < 0.94 ? 1 : 0;
-	if (u < w) return 1;
-	if (v > 1 - w) return 1;
-	if (u > 1 - w && v > 0.46) return 1;
-	if (v > 0.46 && v < 0.46 + w * 0.9 && u > 0.48) return 1;
-	if (u > 1 - w && v < w + 0.1) return 1; // the serif at the top right
-	return 0;
-}
-
 // ================================================================ rig: a generic humanoid (bones + base cubes)
 // Bones: root > hips > (thigh > shin > foot) x2, hips > waist > chest > neck > head, chest > shoulder > arm >
 // forearm > hand > (fingers > fingertips, thumb) x2. `mats` names the material of every base part.
@@ -183,7 +171,7 @@ function humanoid(M, P) {
 	M.box(hips, -P.pelvisW / 2, hipY - P.pelvisH * 0.45, -P.pelvisD / 2, P.pelvisW / 2, pelvisTop, P.pelvisD / 2, m('pelvis'), { paint: 'pelvis' });
 	for (const [s, n] of SIDES) {
 		const lx = s * P.legX;
-		const thigh = M.bone(`thigh_${n}`, 'hips', [lx, hipY, 0], [0, 0, -s * (P.legOut || 1)]);
+		const thigh = M.bone(`thigh_${n}`, 'hips', [lx, hipY, 0], [0, 0, -s * (P.legOut == null ? 1 : P.legOut)]);
 		M.box(thigh, lx - P.thighW / 2, kneeY - 0.5, -P.thighD / 2, lx + P.thighW / 2, hipY + 1, P.thighD / 2, m('thigh'), { paint: 'thigh' });
 		const shin = M.bone(`shin_${n}`, `thigh_${n}`, [lx, kneeY, 0]);
 		M.box(shin, lx - P.shinW / 2, ankleY - 0.3, -P.shinD / 2, lx + P.shinW / 2, kneeY + 0.4, P.shinD / 2, m('shin'), { paint: 'shin' });
@@ -211,7 +199,7 @@ function humanoid(M, P) {
 		M.box(fa, sx - P.foreW / 2, wristY - 0.2, -P.foreW / 2, sx + P.foreW / 2, elbowY + 0.4, P.foreW / 2, m('fore'), { paint: 'fore' });
 		const hand = M.bone(`hand_${n}`, `forearm_${n}`, [sx, wristY, 0]);
 		if (P.detailHand) {
-			galactusHand(M, P, s, n, sx, wristY, knuckY, m);
+			(P.handHook || galactusHand)(M, P, s, n, sx, wristY, knuckY, m);
 			continue;
 		}
 		const hT = P.handT / 2, hW = P.handW / 2;
@@ -266,35 +254,35 @@ function GHAND(n, mode) {
 }
 function galactusHand(M, P, s, n, sx, W, K, m) {
 	const xi = d => sx - s * d; // d > 0: toward the palm / the body
-	const B = (bone, d0, d1, y0, y1, z0, z1, mat, o = {}) => M.box(bone, xi(d0), y0, z0, xi(d1), y1, z1, mat, o);
+	const B = (bone, d0, d1, y0, y1, z0, z1, mat, o = {}) => { const c = M.box(bone, xi(d0), y0, z0, xi(d1), y1, z1, mat, o); c.k = { ol: 'all' }; return c; };
 	const hand = `hand_${n}`, blue = m('hand');
 	// palm + armour
 	B(hand, GH.palmOut, GH.palmIn, K, W + 0.3, -GH.palmZ, GH.palmZ, blue, { paint: 'palm', seed: 58 });
-	B(hand, 1.6, 3.3, K + 0.8, K + 6.6, -6.5, -3.6, blue, { seed: 70 });                       // thenar pad (thumb side)
-	B(hand, 1.8, 3.1, K + 0.6, K + 5.2, 3.9, 6.4, blue, { seed: 71 });                         // hypothenar pad (pinky side)
-	B(hand, -3.6, -2.6, K + 1.4, W - 0.8, -5.4, 5.4, 'g_purple', { tag: 'panel', seed: 72 }); // back plate
-	B(hand, -3.85, -1.3, K - 0.5, K + 1.6, -6.35, 6.35, 'g_blueD', { tag: 'dots', seed: 73 });   // knuckle guard
-	B(hand, -3.2, 3.0, W - 1.4, W + 0.6, -6.6, 6.6, 'g_blueD', { tag: 'ribs', seed: 74, ribPer: 1.0 }); // wrist band
+	B(hand, 1.6, 3.3, K + 0.8, K + 6.6, -6.5, -3.6, blue, { paint: 'glove', seed: 70 });                       // thenar pad (thumb side)
+	B(hand, 1.8, 3.1, K + 0.6, K + 5.2, 3.9, 6.4, blue, { paint: 'glove', seed: 71 });                         // hypothenar pad (pinky side)
+	B(hand, -3.6, -2.6, K + 1.4, W - 0.8, -5.4, 5.4, 'k_pink', { paint: 'glove', seed: 72 }); // back plate
+	B(hand, -3.85, -1.3, K - 0.5, K + 1.6, -6.35, 6.35, 'k_pink', { paint: 'guard', seed: 73 });   // knuckle guard
+	B(hand, -3.2, 3.0, W - 1.4, W + 0.6, -6.6, 6.6, 'k_pink', { paint: 'guard', seed: 74 }); // wrist band
 	// fingers
 	const ax = GH.axis;
 	const fing = M.bone(`fingers_${n}`, hand, [xi(ax), K, 0]);
 	const mid = M.bone(`fingertips_${n}`, `fingers_${n}`, [xi(ax), K - GH.L1, 0]);
 	for (let i = 0; i < 4; i++) {
 		const z = GH.fingerZ[i], w1 = GH.fingerW[i], w2 = w1 - 0.12, w3 = w2 - 0.12, L2 = GH.L2[i], L3 = GH.L3[i];
-		B(fing, ax - 1.6, ax + 1.4, K - GH.L1, K + 1.0, z - w1 / 2, z + w1 / 2, m('finger'), { paint: 'finger', seed: 80 + i });
-		B(fing, ax - 2.0, ax - 1.6, K - GH.L1 + 0.6, K - 0.7, z - w1 / 2 + 0.35, z + w1 / 2 - 0.35, 'g_blueD', { seed: 84 + i });
-		B(mid, ax - 1.5, ax + 1.3, K - GH.L1 - L2, K - GH.L1 + 0.9, z - w2 / 2, z + w2 / 2, m('finger'), { paint: 'finger', seed: 88 + i });
-		B(mid, ax - 1.85, ax - 1.5, K - GH.L1 - L2 + 0.5, K - GH.L1 - 0.45, z - w2 / 2 + 0.35, z + w2 / 2 - 0.35, 'g_blueD', { seed: 92 + i });
+		B(fing, ax - 1.6, ax + 1.4, K - GH.L1, K + 1.0, z - w1 / 2, z + w1 / 2, m('finger'), { paint: 'fingers', seed: 80 + i });
+		B(fing, ax - 2.0, ax - 1.6, K - GH.L1 + 0.6, K - 0.7, z - w1 / 2 + 0.35, z + w1 / 2 - 0.35, 'k_pink', { paint: 'fingers', seed: 84 + i });
+		B(mid, ax - 1.5, ax + 1.3, K - GH.L1 - L2, K - GH.L1 + 0.9, z - w2 / 2, z + w2 / 2, m('finger'), { paint: 'fingers', seed: 88 + i });
+		B(mid, ax - 1.85, ax - 1.5, K - GH.L1 - L2 + 0.5, K - GH.L1 - 0.45, z - w2 / 2 + 0.35, z + w2 / 2 - 0.35, 'k_pink', { paint: 'fingers', seed: 92 + i });
 		const tip = M.bone(`tip${i}_${n}`, `fingertips_${n}`, [xi(ax), K - GH.L1 - L2, 0]);
-		B(tip, ax - 1.4, ax + 1.2, K - GH.L1 - L2 - L3, K - GH.L1 - L2 + 0.8, z - w3 / 2, z + w3 / 2, m('finger'), { paint: 'fingertip', seed: 96 + i });
+		B(tip, ax - 1.4, ax + 1.2, K - GH.L1 - L2 - L3, K - GH.L1 - L2 + 0.8, z - w3 / 2, z + w3 / 2, m('finger'), { paint: 'fingers', seed: 96 + i });
 	}
 	// thumb: a thick base and a tip, hanging from the front of the palm, angled forward and a little inward at rest
 	const T = GH.thumb, ty = K + T.dy;
 	const th = M.bone(`thumb_${n}`, hand, [xi(T.d), ty, T.z], [T.rest[0], T.rest[1], s * T.rest[2]]);
-	B(th, T.d - 1.65, T.d + 1.55, ty - 4.8, ty + 0.6, T.z - 1.55, T.z + 1.55, m('finger'), { paint: 'finger', seed: 100 });
-	B(th, T.d - 2.05, T.d - 1.65, ty - 4.1, ty - 1.0, T.z - 1.05, T.z + 1.05, 'g_blueD', { seed: 101 });
+	B(th, T.d - 1.65, T.d + 1.55, ty - 4.8, ty + 0.6, T.z - 1.55, T.z + 1.55, m('finger'), { paint: 'fingers', seed: 100 });
+	B(th, T.d - 2.05, T.d - 1.65, ty - 4.1, ty - 1.0, T.z - 1.05, T.z + 1.05, 'k_pink', { paint: 'fingers', seed: 101 });
 	const tt = M.bone(`thumbtip_${n}`, `thumb_${n}`, [xi(T.d), ty - 4.8, T.z]);
-	B(tt, T.d - 1.45, T.d + 1.4, ty - 4.8 - 3.4, ty - 4.8 + 0.85, T.z - 1.4, T.z + 1.4, m('finger'), { paint: 'fingertip', seed: 102 });
+	B(tt, T.d - 1.45, T.d + 1.4, ty - 4.8 - 3.4, ty - 4.8 + 0.85, T.z - 1.4, T.z + 1.4, m('finger'), { paint: 'fingers', seed: 102 });
 	M.A.palmIn = GH.palmIn;
 }
 
@@ -494,235 +482,48 @@ function finish(M, id, blocks, filter) {
 }
 
 // ================================================================ GALACTUS
-// Kirby's 1966 design: towering armoured figure; a huge helmet with two tall purple tuning-fork prongs, a blue helmet
-// shell and a purple W-shaped faceplate frame around a stern grey face; the big chest plate with the "G"; purple
-// armour with blue segmented plating, flared gauntlets and boots, a belt with a disc buckle.
-// Weak points (glow): eyes, the helmet crest, the G emblem, the gauntlet energy rings + palm emitters.
+// v0.18.11 (user: "look at the reference image I sent and make him look like that"): the comic look lives in
+// galactus_kirby.js. This only lays out the skeleton every pose solver and clip relies on (the bones of humanoid(), the
+// v0.17.5 hands, the locators) and hands it over. Glow: the eyes and the palm emitters.
 function buildGalactus() {
-	const M = new Model('galactus', { TW: 2048, D: 3 });
+	const M = new Model('galactus', { TW: 2048, D: 4 });
 	const P = {
-		footH: 5, footLen: 20, footW: 12, shinLen: 26, shinW: 10.5, shinD: 11, thighLen: 26, thighW: 13, thighD: 14, legX: 8, legOut: 1.5,
+		footH: 5, footLen: 20, footW: 12, shinLen: 26, shinW: 10.5, shinD: 11, thighLen: 26, thighW: 13, thighD: 14, legX: 10.5, legOut: 0,
 		pelvisH: 10, pelvisW: 28, pelvisD: 16, waistH: 9, waistW: 25, waistD: 15, chestH: 26, chestW: 38, chestD: 20,
 		neckH: 4, neckW: 12, headW: 15, headH: 19, headD: 16, headSink: 3,
 		armW: 12, armD: 12, upperLen: 21, foreLen: 18, foreW: 13, handLen: 9.5, handT: 6.4, handW: 13.5, fingerLen: 10.5, armOut: 9, shIn: 3, detailHand: true,
-		mats: { def: 'g_purple', pelvis: 'g_blue', foot: 'g_blue', shin: 'g_blue', hand: 'g_blue', finger: 'g_blue', fore: 'g_blue', head: 'g_face', neck: 'g_blueD', waist: 'g_blue' },
+		mats: { def: 'k_pink' },
 	};
+	const hands = [];
+	P.handHook = (...a) => hands.push(a);
 	humanoid(M, P);
+	for (const b of M.bones) b.cubes = []; // the skeleton only
 	const A = M.A;
-	// The head + helmet are authored in "head units" (a 11-wide head; y measured up from the jaw line) and scaled by hs.
-	const hs = P.headW / 11, hb = A.headBot;
-	const HB = (b, x0, y0, z0, x1, y1, z1, mat, o = {}) => {
-		if (o.pivot) o = Object.assign({}, o, { pivot: [o.pivot[0] * hs, hb + o.pivot[1] * hs, o.pivot[2] * hs] });
-		return M.box(b, x0 * hs, hb + y0 * hs, z0 * hs, x1 * hs, hb + y1 * hs, z1 * hs, mat, o);
-	};
-	const HC = (b, x0, y0, z0, x1, y1, z1, k, mat, o = {}) => { HB(b, x0 + k, y0, z0, x1 - k, y1, z1, mat, o); HB(b, x0, y0, z0 + k, x1, y1, z1 - k, mat, o); };
-	const HDX = (b, c, r, d, mat, o = {}) => { const k = r * 0.42; HB(b, c[0] - d / 2, c[1] - r + k, c[2] - r, c[0] + d / 2, c[1] + r - k, c[2] + r, mat, o); HB(b, c[0] - d / 2 - 0.02, c[1] - r, c[2] - r + k, c[0] + d / 2 - 0.02, c[1] + r, c[2] + r - k, mat, o); };
-	const ht = 14, eyeY = 8.6; // head units
-	Object.assign(A, { hs, eyeYu: eyeY, eyeY: hb + eyeY * hs, eyeX: 2.5 * hs, faceZ: -P.headD / 2 });
-	// ---- face: brow, nose, cheekbones, chin
-	HB('head', -4.8, eyeY + 0.75, -6.9, 4.8, eyeY + 2.3, -5.4, 'g_face', { paint: 'brow' });
-	HB('head', -1.05, eyeY - 4.3, -7.2, 1.05, eyeY + 0.9, -5.7, 'g_face', { paint: 'nose' });
-	HB('head', -4.6, eyeY - 2.6, -6.5, 4.6, eyeY - 1.2, -5.6, 'g_face', { paint: 'cheek' });
-	HB('head', -2.8, -0.8, -6.7, 2.8, 2.2, -4.0, 'g_face', { paint: 'chin' });
-	// ---- helmet
-	const helm = M.bone('helmet', 'head', [0, A.eyeY, 0]);
-	HC(helm, -9, ht - 1, -8, 9, ht + 4, 8.5, 1.6, 'g_blue', { tag: 'panel', seed: 1 });             // dome
-	HC(helm, -7.4, ht + 4, -6.6, 7.4, ht + 6.2, 7, 1.6, 'g_blue', { seed: 2 });                      // dome cap
-	for (const [s] of SIDES) {
-		const X = (a, b) => s > 0 ? [a, b] : [-b, -a];
-		const [x0, x1] = X(5.0, 9.4);
-		HB(helm, x0, -2.2, -6.4, x1, ht + 1, 8.6, 'g_blue', { tag: 'panel vrib', seed: 3 });            // side shell
-		const [f0, f1] = X(4.4, 8.6);
-		HB(helm, f0, 1.5, -8.2, f1, eyeY + 3.0, -6.0, 'g_frame', { paint: 'cheekframe', seed: 4 });      // purple cheek frame
-		const [j0, j1] = X(3.2, 6.6);
-		HB(helm, j0, -2.4, -7.6, j1, 2.4, -5.0, 'g_frame', { paint: 'jawframe', seed: 5, rot: [0, 0, s * 18], pivot: [s * 5, 1, -6] });
-		const [t0, t1] = X(4.2, 4.9);
-		HB(helm, t0, 0.6, -8.35, t1, eyeY + 2.2, -7.8, 'g_blueL', { seed: 6 });                          // blue inner trim
-		HDX(helm, [s * 9.8, eyeY - 1.2, 1.2], 4.0, 1.4, 'g_disc', { seed: 7 });                           // ear disc
-		HDX(helm, [s * 10.6, eyeY - 1.2, 1.2], 1.8, 1.0, 'g_buckle', { seed: 8, paint: 'nolight' });
-		// the tuning-fork prongs: tall flat purple fins rising from the helmet sides, flaring slightly outward
-		const pr = M.bone(`prong_${s > 0 ? 'l' : 'r'}`, 'helmet', [s * 9.6 * hs, hb + (ht - 1) * hs, 0.8 * hs], [0, 0, -s * 5]);
-		const [p0, p1] = X(8.3, 11.3);
-		HB(pr, p0, ht - 3, -3.6, p1, ht + 21, 5.2, 'g_prong', { tag: 'panel', seed: 9 });
-		const [q0, q1] = X(7.9, 11.7);
-		HB(pr, q0, ht + 21, -4.1, q1, ht + 23.5, 5.7, 'g_blue', { seed: 10, tag: 'dots' });              // cap
-		HB(pr, q0, ht - 3.5, -4.3, q1, ht + 1.5, 5.9, 'g_blue', { seed: 11, tag: 'ribs' });              // collar at the base
-	}
-	// brow band with the W: dips to a point between the eyes, the forehead plate above it carries the glowing crest
-	HB(helm, -8.6, eyeY + 2.2, -8.5, 8.6, eyeY + 4.4, -6.0, 'g_frame', { paint: 'browband', seed: 13 });
-	HB(helm, -2.4, eyeY + 1.0, -8.6, 2.4, eyeY + 2.4, -6.2, 'g_frame', { seed: 14 });
-	HB(helm, -1.2, eyeY - 0.1, -8.5, 1.2, eyeY + 1.2, -6.4, 'g_frame', { seed: 15 });
-	HB(helm, -8.2, eyeY + 4.4, -8.0, 8.2, ht + 1.5, -5.8, 'g_blue', { paint: 'forehead', seed: 16 });
-	// the crest: its own bone (GalactusModelFit skips 'crest*' / 'prong*' bones when it fits him to 60 blocks)
-	const crestB = M.bone('crest', 'helmet', [0, hb + (eyeY + 2.6) * hs, -8.5 * hs]);
-	HB(crestB, -1.15, eyeY + 2.6, -9.1, 1.15, ht + 6.9, -7.8, 'g_crest', { seed: 17 });                 // crest (front)
-	HB(crestB, -1.15, ht + 6.0, -7.9, 1.15, ht + 7.1, 6.4, 'g_crest', { seed: 18 });                      // crest (over the top)
-	for (const [s] of SIDES) HB(crestB, s > 0 ? 1.15 : -2.6, eyeY + 4.4, -8.9, s > 0 ? 2.6 : -1.15, ht + 5.5, -7.6, 'g_frame', { seed: 19 });
-	// back of the helmet flaring down over the neck
-	HB(helm, -9.2, -3, 5.2, 9.2, ht + 3.5, 10.2, 'g_blue', { tag: 'panel vrib', seed: 20 });
-	HB(helm, -10.5, -7.5, 6.5, 10.5, -2.5, 12.5, 'g_blue', { tag: 'ribs', seed: 21, rot: [-18, 0, 0], pivot: [0, -3, 6] });
-	// ---- torso: wide yoke tapering through the ribcage segments to the banded midriff
-	const cb = A.chestBot, ct = A.chestTop;
-	cham(M, 'chest', -19.4, cb + 10, -11, 19.4, ct + 0.8, 10.6, 3.0, 'g_purple', { tag: 'panel', seed: 30 });     // upper chest/yoke
-	M.box('chest', -14.5, cb + 5, -12.2, 14.5, ct - 1.5, -10.4, 'g_blue', { tag: 'panel', seed: 31 });       // emblem frame
-	M.box('chest', -11.6, cb + 7, -13.2, 11.6, ct - 4.0, -11.8, 'g_G', { seed: 32 });                         // the G plate
-	cham(M, 'chest', -10.5, ct - 2.0, -7.5, 10.5, ct + 3.4, 9.0, 2.0, 'g_blue', { tag: 'ribs', seed: 33 });    // collar
-	M.box('chest', -16.5, cb + 2, 10.2, 16.5, ct - 1, 12.2, 'g_purple', { tag: 'vrib panel', seed: 34 });     // back plate
-	cham(M, 'chest', -17.2, cb + 4.5, -10.4, 17.2, cb + 10.5, 10.4, 2.6, 'g_purpleD', { tag: 'ribs', seed: 35, ribPer: 3.0 }); // ribcage segments
-	cham(M, 'chest', -15.0, cb - 0.4, -9.8, 15.0, cb + 4.8, 9.8, 2.4, 'g_purpleD', { tag: 'ribs', seed: 35, ribPer: 3.0 });
-	// segmented midriff + belt + disc buckle
-	for (let i = 0; i < 3; i++) cham(M, 'waist', -13.6 + i * 0.4, A.pelvisTop + 0.5 + i * 2.9, -8.6 + i * 0.2, 13.6 - i * 0.4, A.pelvisTop + 3.0 + i * 2.9, 8.6 - i * 0.2, 2.0, i % 2 ? 'g_blueD' : 'g_blue', { seed: 36 + i, tag: 'dots' });
-	cham(M, 'hips', -15.4, A.pelvisTop - 2.6, -9.4, 15.4, A.pelvisTop + 1.2, 9.4, 2.2, 'g_blueD', { tag: 'circles', seed: 40 });
-	discZ(M, 'hips', [0, A.pelvisTop - 0.7, -10.0], 4.6, 1.8, 'g_disc', { seed: 41 });
-	discZ(M, 'hips', [0, A.pelvisTop - 0.7, -11.0], 2.2, 0.8, 'g_buckle', { seed: 42 });
-	cham(M, 'hips', -14.6, A.hipY - 6, -8.6, 14.6, A.pelvisTop - 2.4, 8.6, 2.2, 'g_purpleD', { tag: 'panel', seed: 43 }); // trunks
-	// ---- arms: layered pauldrons, banded upper arms, flared gauntlets with energy rings + palm emitters
-	for (const [s, n] of SIDES) {
-		const sx = s * A.shX, X = (a, b) => s > 0 ? [a, b] : [-b, -a];
-		const sh = `shoulder_${n}`;
-		cham(M, sh, sx - 8.5, A.shY - 1, -8.5, sx + 8.5, A.shY + 7.5, 8.5, 2.8, 'g_purple', { tag: 'panel', seed: 50 });
-		M.box(sh, ...[X(A.shX - 2, A.shX + 9.6)[0], A.shY - 4.5, -8.9, X(A.shX - 2, A.shX + 9.6)[1], A.shY + 0.5, 8.9], 'g_blue', { tag: 'circles', seed: 51, rot: [0, 0, s * 14], pivot: [sx, A.shY, 0] });
-		M.box(sh, ...[X(A.shX + 0, A.shX + 10.4)[0], A.shY - 7.8, -8.4, X(A.shX + 0, A.shX + 10.4)[1], A.shY - 4.0, 8.4], 'g_purpleD', { tag: 'ribs', seed: 52, rot: [0, 0, s * 22], pivot: [sx, A.shY - 3, 0] });
-		const ua = `arm_${n}`;
-		cham(M, ua, sx - 6.4, A.elbowY - 0.5, -6.4, sx + 6.4, A.shY - 3, 6.4, 1.8, 'g_purple', { seed: 49 });
-		for (const y of [A.elbowY + 3, A.elbowY + 9.5]) cham(M, ua, sx - 7.0, y, -7.0, sx + 7.0, y + 2.4, 7.0, 1.8, 'g_blue', { seed: 53, tag: 'dots' });
-		const fa = `forearm_${n}`;
-		cham(M, fa, sx - 7.4, A.wristY + 0.5, -7.4, sx + 7.4, A.elbowY - 4.5, 7.4, 1.8, 'g_blue', { tag: 'circles glowdisc panel', seed: 54 });
-		cham(M, fa, sx - 10.2, A.elbowY - 7.5, -10.2, sx + 10.2, A.elbowY + 0.5, 10.2, 2.8, 'g_blue', { tag: 'circles panel', seed: 55 });   // flared cuff
-		cham(M, fa, sx - 10.4, A.elbowY - 8.5, -10.4, sx + 10.4, A.elbowY - 7.3, 10.4, 2.8, 'g_purple', { seed: 56 });
-		cham(M, fa, sx - 7.9, A.wristY + 1.2, -7.9, sx + 7.9, A.wristY + 3.0, 7.9, 1.9, 'g_core', { seed: 57 });                             // energy ring
-		// v0.17.5: the hand's own armour is built with it (galactusHand)
-	}
-	// ---- legs: purple thighs (tapering to the knee), knee guards, big flared boots
-	for (const [s, n] of SIDES) {
-		const lx = s * A.legX;
-		cham(M, `thigh_${n}`, lx - 7.6, A.kneeY + 11, -7.8, lx + 7.6, A.hipY - 1, 7.6, 2.6, 'g_purple', { tag: 'panel', seed: 60 });
-		cham(M, `thigh_${n}`, lx - 6.6, A.kneeY + 1, -7.0, lx + 6.6, A.kneeY + 11.5, 6.8, 2.2, 'g_purple', { tag: 'panel', seed: 59 });
-		cham(M, `shin_${n}`, lx - 7.0, A.kneeY - 3.5, -8.4, lx + 7.0, A.kneeY + 3.5, 6.2, 2.0, 'g_blueD', { tag: 'panel', seed: 61 });   // knee guard
-		cham(M, `shin_${n}`, lx - 8.6, A.kneeY - 9, -8.6, lx + 8.6, A.kneeY - 3.5, 8.6, 2.6, 'g_blue', { tag: 'panel', seed: 62 });     // boot cuff
-		cham(M, `shin_${n}`, lx - 6.8, A.ankleY - 0.5, -7.0, lx + 6.8, A.kneeY - 9, 6.8, 2.0, 'g_blue', { tag: 'panel', seed: 63 });
-		cham(M, `foot_${n}`, lx - 7.0, 0, -14.6, lx + 7.0, A.ankleY + 2, 7.6, 2.0, 'g_blue', { tag: 'sole panel', seed: 64, paint: 'boot' });
-		M.box(`foot_${n}`, lx - 7.3, 0, -15.2, lx + 7.3, 1.3, 8.0, 'g_sole', { tag: 'sole', seed: 65 });
-		M.box(`foot_${n}`, lx - 5.0, 2.0, -15.4, lx + 5.0, A.ankleY + 1.0, -13.6, 'g_purple', { seed: 66 });   // toe cap
-	}
+	Object.assign(A, { hs: 1, eyeY: K.EYE.y, eyeX: K.EYE.x, faceZ: -8 });
+	K.build(M, A, (s, n) => galactusHand(...hands.find(h => h[3] === n)));
 	// empty locator bones for the gameplay code (beam origins, weak-point hit boxes, the grab socket)
 	M.bone('eye_r', 'head', [-A.eyeX, A.eyeY, A.faceZ - 0.5]);
 	M.bone('eye_l', 'head', [A.eyeX, A.eyeY, A.faceZ - 0.5]);
-	M.bone('weak_crest', 'helmet', [0, A.headBot + (A.eyeYu + 7) * A.hs, -8.5 * A.hs]);
-	M.bone('weak_emblem', 'chest', [0, (A.chestBot + 7 + A.chestTop - 4) / 2, -13.2]);
+	M.bone('weak_crest', 'helmet', [0, 119.8, -10.5]);
+	M.bone('weak_emblem', 'chest', [0, 84, -15.2]);
 	for (const [s, n] of SIDES) {
 		M.bone(`weak_gauntlet_${n}`, `forearm_${n}`, [s * A.shX, A.wristY + 2.1, 0]);
 		M.bone(`palm_${n}`, `hand_${n}`, [s * A.shX - s * (A.palmIn || 3.6), A.knuckY + 4, 0]);
 	}
 	M.bone('grab_socket', 'hand_r', [-A.shX + 2, A.knuckY - 2, 0]);
+	for (let i = 0; i < 12 && K.flicker(M, true).length; i++);
+	console.log(`galactus: ${K.cull(M)} buried faces left out`);
+	for (const w of K.flicker(M)) console.log('SAME PLANE ' + w);
 	return M;
-}
-
-function galactusFace(M, c, f, s, t, p, info) {
-	const A = M.A;
-	const hs = A.hs, x = p[0] / hs, y = (p[1] - A.headBot) / hs, ax = Math.abs(x);
-	const U = { eyeY: A.eyeYu, eyeX: 2.5, eyeW: 1.65, eyeH: 0.62, mouthY: 3.0 };
-	let col = mix([116, 118, 132], [182, 184, 196], 0.35 + 0.55 * fbm(p[0] * 0.45 + 3, p[1] * 0.45, p[2] * 0.45, 3));
-	col = vgrad(col, f, t, 0.1);
-	let g = null;
-	const P = c.paint;
-	if (f === 'north' && P === 'face') {
-		const ex = ax - U.eyeX, ey = y - U.eyeY;
-		const sock = Math.pow(ex / (U.eyeW + 1.0), 2) + Math.pow((ey - 0.2) / (U.eyeH + 0.9), 2);
-		if (sock < 1) col = mul(col, 0.42 + 0.5 * sock);
-		const e = Math.pow(ex / U.eyeW, 2) + Math.pow((ey + ex * 0.16) / U.eyeH, 2);
-		if (e < 1) { const k = Math.sqrt(e); col = mix(PC_WHITE, [150, 210, 255], k); g = mix([240, 250, 255], [110, 180, 255], k); }
-		if (y < U.eyeY - 0.9 && y > U.eyeY - 1.4 && ax > 1.0 && ax < 4.2) col = mul(col, 0.7);                             // under-eye
-		if (segDist(ax, y, 1.3, U.eyeY - 3.4, 2.5, U.mouthY - 0.1) < 0.2) col = mul(col, 0.52);                           // nasolabial folds
-		if (ax > 3.0 && y < U.eyeY - 2.6 && y > U.mouthY - 1) col = mul(col, 0.8);                                         // cheek hollow
-		const my = U.mouthY - Math.max(0, ax - 1.0) * 0.45;                                                                 // stern down-turned mouth
-		if (Math.abs(y - my) < 0.2 && ax < 2.3) col = [40, 38, 50];
-		else if (y > my && y < my + 0.55 && ax < 2.1) col = mul(col, 0.8);
-		else if (y < my - 0.2 && y > my - 0.6 && ax < 1.6) col = mix(col, [210, 212, 222], 0.3);
-	}
-	if (f === 'north' && P === 'brow') { if (t > 0.65) col = mul(col, 0.7); if (ax < 0.8 && t > 0.2) col = mul(col, 0.62); /* frown furrows */ if (Math.abs(ax - 1.1) < 0.14) col = mul(col, 0.65); }
-	if (P === 'nose') { if (f === 'north' && t > 0.86) col = mul(col, 0.6); if (f === 'east' || f === 'west') col = mul(col, 0.8); }
-	if (P === 'chin' && f === 'north') { if (ax < 0.18 && t > 0.4) col = mul(col, 0.6); if (t < 0.2) col = mul(col, 0.8); }
-	if (P === 'cheek' && f === 'down') col = mul(col, 0.6);
-	return [bevel(col, info, 0.85, 0.95), 255, g];
 }
 
 // ================================================================ material switch (every model)
 function shadeFor(M) {
+	const kirby = K.shade(M);
 	return (c, f, s, t, p, info) => {
 		const P = c.paint;
+		if (c.mat.startsWith('k_')) return kirby(c, f, s, t, p, info);
 		switch (c.mat) {
-			// ---------------- Galactus
-			case 'g_purple': { const [col, g] = plate(GAL.purple, c, f, s, t, p, info); return [col, 255, g]; }
-			case 'g_purpleD': { const [col, g] = plate(GAL.purpleD, c, f, s, t, p, info); return [col, 255, g]; }
-			case 'g_blue': {
-				let [col, g] = plate(GAL.blue, c, f, s, t, p, info);
-				if (P === 'palm') { // palm emitter on the inner face (the gauntlet energy weak point)
-					const inner = (p[0] < 0 && f === 'east') || (p[0] > 0 && f === 'west');
-					const d = Math.hypot(s - 0.5, (t - 0.4) * info.fh / info.fw);
-					if (inner && d < 0.3) { col = mix(PC_WHITE, PC_GLOW, d / 0.3); g = mix(PC_WHITE, PC_GLOW, d / 0.3); }
-					else if (inner && d < 0.38) col = mul(col, 0.45);
-				}
-				if (P === 'forehead' && f === 'north') { // the W: purple chevrons rising from the brow band
-					const [u, v] = UV(s, t, info); const xx = Math.abs(u - info.fw / 2), yy = info.fh - v;
-					const w1 = Math.abs(yy - (xx - 2.6) * 0.95);
-					if (xx > 2.6 && w1 < 1.1) col = mix(GAL.purple, [255, 255, 255], w1 < 0.25 ? 0.2 : 0);
-					else if (xx > 2.6 && w1 < 1.35) col = mul(col, 0.5);
-				}
-				return [col, 255, g];
-			}
-			case 'g_blueD': { const [col, g] = plate(GAL.blueD, c, f, s, t, p, info); return [col, 255, g]; }
-			case 'g_blueL': { const [col, g] = plate(GAL.blueL, c, f, s, t, p, info); return [col, 255, g]; }
-			case 'g_frame': { // the purple faceplate frame: purple with a blue inset line following its length
-				let [col] = plate(GAL.magenta, c, f, s, t, p, info);
-				if (f === 'north' && info.fw > 1.6 && info.fh > 1.6) {
-					if (Math.abs(info.ePx - 0.75) < 0.16) col = mix(col, GAL.blueL, 0.8);
-				}
-				return [col, 255, null];
-			}
-			case 'g_prong': {
-				let [col] = plate(GAL.magenta, c, f, s, t, p, info);
-				const [u, v] = UV(s, t, info);
-				if ((f === 'north' || f === 'south' || f === 'east' || f === 'west') && info.fw > 2) {
-					const x = Math.abs(u - info.fw / 2);
-					if (x < info.fw * 0.16 && v > 2.5 && v < info.fh - 3) col = mix(col, GAL.blue, 0.9);       // a blue inlay down each face
-					else if (x < info.fw * 0.16 + 0.3 && v > 2.2 && v < info.fh - 2.7) col = mul(col, 0.5);
-					for (const yy of [4, 9, 14, 19]) { const d = Math.hypot(u - info.fw / 2, v - yy); if (d < 1.0 && d > 0.6) col = mul(col, 0.45); }
-				}
-				return [col, 255, null];
-			}
-			case 'g_disc': { // a Kirby disc: concentric rings
-				let col = plate(GAL.blueL, c, f, s, t, p, info)[0];
-				const d = Math.hypot(s - 0.5, t - 0.5) * 2;
-				if (f === 'north' || f === 'east' || f === 'west') { if (Math.abs(d - 0.62) < 0.07 || Math.abs(d - 0.32) < 0.06) col = mul(col, 0.45); else if (d < 0.25) col = mix(col, [255, 255, 255], 0.3); }
-				return [col, 255, null];
-			}
-			case 'g_buckle': { let col = mix([200, 206, 230], [255, 255, 255], 0.2); const d = Math.hypot(s - 0.5, t - 0.5) * 2; if (d > 0.6 && d < 0.75) col = mul(col, 0.5); return [bevel(col, info), 255, d < 0.5 && P !== 'nolight' ? mul(PC_GLOW, 0.5) : null]; }
-			case 'g_core': return [mix(PC_WHITE, PC_GLOW, 0.25 + 0.3 * vnoise(p[0] * 2, p[1] * 2, p[2] * 2)), 255, mix(PC_WHITE, PC_GLOW, 0.5)];
-			case 'g_crest': { // the helmet crest: a channel of Power Cosmic, banded, framed dark
-				const band = 0.5 + 0.5 * Math.sin((p[1] + p[2]) * 1.4);
-				let col = mix(PC_GLOW, PC_WHITE, 0.4 + 0.5 * band);
-				if (info.ePx < 0.25) col = mix(col, GAL.blueD, 0.6);
-				return [col, 255, mix(PC_GLOW, PC_WHITE, 0.3 + 0.4 * band)];
-			}
-			case 'g_G': { // the chest emblem: pale blue plate, the big purple G with a glowing outline
-				let col = plate([150, 186, 238], c, f, s, t, p, info)[0];
-				let g = null;
-				if (f === 'north') {
-					const m = 0.13;
-					const u = (s - m) / (1 - 2 * m), v = (t - m) / (1 - 2 * m);
-					const e = 0.022;
-					const on = gMask(u, v);
-					const edge = on && (!gMask(u + e, v) || !gMask(u - e, v) || !gMask(u, v + e * 1.2) || !gMask(u, v - e * 1.2));
-					if (on) { col = mix(GAL.purple, [170, 110, 230], 0.25 * (1 - v)); if (v < 0.5 && u < 0.5) col = mul(col, 1.08); }
-					if (edge) { col = PC_WHITE; g = PC_GLOW; }
-					if (info.ePx < 0.5) { col = mix(PC_WHITE, PC_GLOW, 0.4); g = mul(PC_GLOW, 0.8); }
-					for (const [cx, cy] of [[0.05, 0.06], [0.95, 0.06], [0.05, 0.94], [0.95, 0.94]]) if (Math.hypot((s - cx) * info.fw, (t - cy) * info.fh) < 0.55) { col = PC_WHITE; g = PC_GLOW; }
-				}
-				return [col, 255, g];
-			}
-			case 'g_sole': return [bevel(mul(GAL.blueD, 0.55), info), 255, null];
-			case 'g_face': return galactusFace(M, c, f, s, t, p, info);
 			// ---------------- Silver Surfer + board
 			case 's_chrome': return surferChrome(M, c, f, s, t, p, info);
 			case 'board': case 'board_glow': return boardShade(c, f, s, t, p, info);
@@ -1311,7 +1112,7 @@ function renderConverter(M, G) {
 // Kirby's planet-eating vessel: a vast machined sphere wrapped in an equatorial ring of hangar pods, a crown of spires
 // on top (the tuning-fork prongs again), and an inverted cone below ending in the Power Cosmic intake aperture.
 // Render-only prop, about 240 blocks across (2 blocks per model px).
-const WS = { hull: [76, 80, 128], hullD: [48, 50, 86], trim: [118, 68, 170], blue: [50, 84, 168] };
+const WS = { hull: [76, 80, 128], hullD: [48, 50, 86], trim: [184, 34, 108], blue: [34, 108, 176] };
 function buildWorldship() {
 	const M = new Model('worldship', { TW: 2048, D: 3 });
 	const root = M.bone('root', null, [0, 0, 0]);
@@ -1618,8 +1419,8 @@ function boardGlowLite(ctx, item) {
 //     them into bloom.
 //   - cube counts stay modest: Galactus is one entity; Punishers come in groups.
 const GLOW_HALO = {
-	galactus: { mats: { g_core: PC_GLOW, g_crest: PC_GLOW, g_G: PC_GLOW }, k: 0.9 },
-	galactus_hand: { mats: { g_core: PC_GLOW }, k: 0.9 },
+	galactus: { mats: {}, k: 0.9 }, // the eyes and palms (halo plates)
+	galactus_hand: { mats: {}, k: 0.9 },
 	punisher: { mats: { p_glow: ORANGE_GLOW }, k: 0.9 },
 	element_converter: { mats: { ec_core: EC.glow }, k: 1.0 },
 	worldship: { mats: { ws_glow: PC_GLOW, ws_aperture: PC_VIOLET }, k: 1.0 },
@@ -1665,6 +1466,7 @@ function gameShade(M) {
 			col = mix(col, g, 0.3).map(v => clamp(v * 1.08));
 			return [col, a, W, 255];
 		}
+		if (c.mat.startsWith('k_')) return [col, a, null]; // Galactus: flat comic colours as painted
 		return [contrastC(satC(col, 1.12), 1.05), a, null];
 	};
 }
@@ -1683,7 +1485,7 @@ function transformModel(M, origin, f) {
 // Galactus's right gauntlet + hand as its own render-only model, rooted at the palm (root > forearm_r > hand_r > ...),
 // sharing Galactus's painted texture. Drawn at Galactus's model scale.
 function handFromGalactus(G) {
-	const keep = ['forearm_r', 'hand_r', 'fingers_r', 'fingertips_r', 'thumb_r', 'palm_r', 'grab_socket', 'weak_gauntlet_r'];
+	const keep = ['forearm_r', 'hand_r', 'fingers_r', 'fingertips_r', 'tip0_r', 'tip1_r', 'tip2_r', 'tip3_r', 'thumb_r', 'thumbtip_r', 'palm_r', 'grab_socket', 'weak_gauntlet_r'];
 	const palm = [-G.A.shX, G.A.knuckY + 4, 0];
 	const H = new Model('galactus_hand', { TW: G.TW, D: G.D });
 	H.bone('root', null, [0, 0, 0]);
@@ -1692,7 +1494,7 @@ function handFromGalactus(G) {
 		const nb = H.bone(n, n === 'forearm_r' ? 'root' : b.parent, b.pivot.map((v, i) => v - palm[i]), b.rot);
 		for (const c of b.cubes) {
 			const cc = H.box(nb, c.from[0] - palm[0], c.from[1] - palm[1], c.from[2] - palm[2], c.to[0] - palm[0], c.to[1] - palm[1], c.to[2] - palm[2], c.mat, { rot: c.rot, pivot: c.pivot ? c.pivot.map((v, i) => v - palm[i]) : null, paint: c.paint, tag: c.tag });
-			cc.uv = c.uv;
+			cc.uv = c.uv; cc.skip = c.skip; cc.k = c.k; cc.den = c.den;
 		}
 	}
 	H.TH = G.TH; H.tex = G.tex; H.glow = G.glow; H.rects = G.rects;
@@ -1787,7 +1589,7 @@ function gameExport() {
 		G.setHeight(60, fitSkip(G));
 		const poses = galactusPoses(G);
 		const A0 = G.A, hs = A0.hs;
-		const eyes = [-1, 1].map(s => ({ bone: 'head', c: [s * A0.eyeX, A0.eyeY, A0.faceZ - 0.35], s: [3.3 * 2 * hs * 0.5 + 1.6, 0.62 * 2 * hs + 1.3, 0.2], col: [200, 230, 255], k: 1 }));
+		const eyes = [-1, 1].map(s => ({ bone: 'head', c: [s * A0.eyeX, A0.eyeY, A0.faceZ - 0.3], s: [4.6, 2.4, 0.2], col: [200, 230, 255], k: 1 }));
 		const palms = SIDES.map(([s, n]) => ({ bone: `hand_${n}`, c: [s * A0.shX - s * ((A0.palmIn || 3.6) + 0.15), A0.knuckY + 5, 0], s: [0.2, 6, 6], col: PC_GLOW, k: 0.9 }));
 		gameLook(G, 'galactus', eyes.concat(palms));
 		unit('galactus', G, (an, t) => CL.galactusClips(an, t, poses), { cam: { yaw: 30, pitch: 6 }, note: 'height_blocks = toes to the top of the head; the helmet prongs rise above. Locators: eye_l/eye_r (beam origins), weak_crest, weak_emblem, weak_gauntlet_l/r (weak points), palm_l/r, grab_socket (where a grabbed player sits).' });
@@ -1945,7 +1747,7 @@ function renderGalactus(M) {
 	const handPt = wpt(reachItem, 'hand_r', [-A.shX, A.knuckY, 0]);
 	const plItem = { model: PL, pose: {}, root: [0, 0, 0], pos: [handPt[0] + 1, 0, handPt[2] - 2], silhouette: [40, 42, 56], noFloor: true };
 	const ro = { panelH: 1200, minW: 2900, maxW: 3600, bg: galBg(), shadowSoft: 0.9, aoR: 1.0, edgeThr: 0.5, contactH: 3 };
-	const row1 = sheet(null, 'GALACTUS', '60 BLOCKS TOES TO HEAD (PRONGS RISE ABOVE) - KIRBY CLASSIC: TUNING-FORK HELMET, G CHEST PLATE, GLOWING WEAK POINTS', [
+	const row1 = sheet(null, 'GALACTUS', '60 BLOCKS TOES TO HEAD (CROWN AND HORNS RISE ABOVE)', [
 		{ label: 'FRONT', items: [it(M.poses.stand)], cam: { yaw: 0, pitch: 6 }, pre },
 		{ label: 'THREE-QUARTER', items: [it(M.poses.stand)], cam: { yaw: 35, pitch: 6 }, pre },
 		{ label: 'SIDE', items: [it(M.poses.stand)], cam: { yaw: 90, pitch: 6 }, pre },
@@ -1966,9 +1768,9 @@ function renderGalactus(M) {
 	const only = re => c => !re.test(c.bone);
 	const row2 = sheet(null, '', '', [
 		{ label: 'HELMET + FACE', items: [it(M.poses.stand, { hide: only(/^(head|helmet|prong|crest|neck|nod)/), noFloor: true })], cam: { yaw: 0, pitch: 2 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre },
-		{ label: 'HELMET (THREE-QUARTER)', items: [it(M.poses.stand, { hide: only(/^(head|helmet|prong|crest|neck|nod)/), noFloor: true })], cam: { yaw: 40, pitch: 6 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre, note: ['CREST + EYES GLOW: WEAK POINT'] },
-		{ label: 'CHEST EMBLEM + BELT', items: [it(M.poses.stand, { hide: only(/^(chest|waist|hips)$/), noFloor: true })], cam: { yaw: 14, pitch: 4 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre, note: ['THE G GLOWS: WEAK POINT'] },
-		{ label: 'GAUNTLET', items: [it(M.poses.stand, { hide: only(/^(forearm_l|hand_l|fingers_l|fingertips_l|thumb_l)$/), noFloor: true })], cam: { yaw: 50, pitch: 10 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre, note: ['ENERGY RING + PALM EMITTER: WEAK POINT'] },
+		{ label: 'HELMET (THREE-QUARTER)', items: [it(M.poses.stand, { hide: only(/^(head|helmet|prong|crest|neck|nod)/), noFloor: true })], cam: { yaw: 40, pitch: 6 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre },
+		{ label: 'CHEST EMBLEM + BELT', items: [it(M.poses.stand, { hide: only(/^(chest|waist|hips|core_glow|yoke_.)$/), noFloor: true })], cam: { yaw: 14, pitch: 4 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre },
+		{ label: 'GAUNTLET', items: [it(M.poses.stand, { hide: only(/^(forearm_l|hand_l|fingers_l|fingertips_l|thumb_l)$/), noFloor: true })], cam: { yaw: 50, pitch: 10 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre },
 		{ label: 'BOOT', items: [it(M.poses.stand, { hide: only(/^(shin_l|foot_l)$/), noFloor: true })], cam: { yaw: 35, pitch: 8 }, ownScale: true, ownScaleMax: 20, noOrigin: true, pre },
 	], Object.assign({}, ro, { returnCanvas: true, titleH: 0, panelH: 760, minW: row1.w, maxW: row1.w, shadow: false }));
 	stackRows(path.join(OUT, '01_galactus.png'), [row1, row2]);
@@ -1988,23 +1790,50 @@ function buildPlayer() {
 
 // v0.17.5 hands:
 //   node scratchpad/gen_galactus_models.js --hands <sheet.png>   the right hand in every pose from four sides (game paint)
-//   node scratchpad/gen_galactus_models.js --hands-game          writes ONLY galactus.geo.json / .png / _glowmask.png
+//   node scratchpad/gen_galactus_models.js --hands-game          writes ONLY galactus + galactus_hand: .geo.json / .png / _glowmask.png
 //     (the clips in galactus.animation.json are maintained separately now; --game would rewrite them from an older table)
 function handsGalactus() {
 	const G = buildGalactus();
 	G.setHeight(60, fitSkip(G));
 	const A0 = G.A, hs = A0.hs;
-	const eyes = [-1, 1].map(s => ({ bone: 'head', c: [s * A0.eyeX, A0.eyeY, A0.faceZ - 0.35], s: [3.3 * 2 * hs * 0.5 + 1.6, 0.62 * 2 * hs + 1.3, 0.2], col: [200, 230, 255], k: 1 }));
+	const eyes = [-1, 1].map(s => ({ bone: 'head', c: [s * A0.eyeX, A0.eyeY, A0.faceZ - 0.3], s: [4.6, 2.4, 0.2], col: [200, 230, 255], k: 1 }));
 	const palms = SIDES.map(([s, n]) => ({ bone: `hand_${n}`, c: [s * A0.shX - s * ((A0.palmIn || 3.6) + 0.15), A0.knuckY + 5, 0], s: [0.2, 6, 6], col: PC_GLOW, k: 0.9 }));
 	gameLook(G, 'galactus', eyes.concat(palms));
 	return G;
 }
+/**
+ * GeckoLib negates x when it loads a model, so the face a file calls "west" is drawn on json +X (our "east"), and it reads the
+ * top and bottom faces from the other corner. The geometry is written the way it draws it (BakedModelFactory / GeoQuad 4.9).
+ */
+function geckoFaces(geo) {
+	for (const b of geo['minecraft:geometry'][0].bones) for (const c of b.cubes || []) {
+		const { east, west } = c.uv;
+		delete c.uv.east; delete c.uv.west;
+		if (east) c.uv.west = east;
+		if (west) c.uv.east = west;
+		for (const f of ['up', 'down']) if (c.uv[f]) { const { uv, uv_size: s } = c.uv[f]; c.uv[f] = { uv: [uv[0] + s[0], uv[1] + s[1]], uv_size: [-s[0], -s[1]] }; }
+	}
+	return geo;
+}
+/** Geometry + textures only: the clips stay as they are. */
+function writeLook(M, id) {
+	const RES = path.join(REPO, 'src/main/resources/assets/projecthero');
+	const geo = M.geoJson(`geometry.${id}`);
+	fs.writeFileSync(path.join(RES, `geo/galactus/${id}.geo.json`), JSON.stringify(id === 'worldship' ? geo : geckoFaces(geo), null, '\t') + '\n');
+	fs.writeFileSync(path.join(RES, `textures/entity/galactus/${id}.png`), L.encodePng(M.TW, M.TH, M.tex));
+	fs.writeFileSync(path.join(RES, `textures/entity/galactus/${id}_glowmask.png`), L.encodePng(M.TW, M.TH, M.glow));
+}
+if (args.includes('--worldship-game')) { // v0.18.11: the ship wears his colours too
+	const M = buildWorldship();
+	M.k = 2; M.MODEL_SCALE = 32; M.heightBlocks = 240;
+	gameLook(M, 'worldship');
+	writeLook(M, 'worldship');
+	console.log(`worldship: ${M.cubes().length} cubes, tex ${M.TW}x${M.TH}`);
+}
 if (args.includes('--hands-game')) {
 	const G = handsGalactus();
-	const RES = path.join(REPO, 'src/main/resources/assets/projecthero');
-	fs.writeFileSync(path.join(RES, 'geo/galactus/galactus.geo.json'), JSON.stringify(G.geoJson('geometry.galactus'), null, '\t') + '\n');
-	fs.writeFileSync(path.join(RES, 'textures/entity/galactus/galactus.png'), L.encodePng(G.TW, G.TH, G.tex));
-	fs.writeFileSync(path.join(RES, 'textures/entity/galactus/galactus_glowmask.png'), L.encodePng(G.TW, G.TH, G.glow));
+	writeLook(G, 'galactus');
+	writeLook(handFromGalactus(G), 'galactus_hand');
 	console.log(`galactus: ${G.bones.length} bones, ${G.cubes().length} cubes, tex ${G.TW}x${G.TH}`);
 }
 if (args.includes('--hands')) {

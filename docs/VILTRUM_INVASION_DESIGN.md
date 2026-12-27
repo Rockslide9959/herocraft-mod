@@ -1,5 +1,8 @@
 # Viltrumite Invasion revamp (v0.18.8)
 
+> **v0.18.11:** no Viltrumite has armour any more, soldiers have 150 health and punch for 16, and they all fight at your height.
+> Where this older design says otherwise, `VILTRUMITE_INVASION_REFERENCE.md` is right.
+
 The v0.18.7 build is described in `VILTRUMITE_INVASION_REFERENCE.md`. This is the v0.18.8 revamp on top of it: better fights,
 outposts worth attacking with visible territory, and new boss models and cutscenes. **Pacing is unchanged**: the scout, the
 multi-day campaign, boss days 5 / 10 / 15 / 18 / 22, the finale around day 30, the occupied ending. Still held back by
