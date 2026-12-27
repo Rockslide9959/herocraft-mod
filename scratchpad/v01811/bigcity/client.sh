@@ -1,5 +1,7 @@
 #!/bin/bash
 # client.sh <install|remove|run> ... : run <log> <seed> <jobs...>. The harness is only in the tree while it is installed.
+# Test games always start through quiet_game.sh: one at a time, low priority, 6 threads (QUIET_THREADS=0 for speed measurements).
+[ "$1" != run ] || [ -n "$GAME_SLOT_HELD" ] || exec bash "C:/Users/ethan/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_75161d48-6694-404b-8196-b8911ecb7997/quiet_game.sh" city-generator bash "$0" "$@"
 H=src/client/java/com/projecthero/mod/city/big; J=src/main/resources/fabric.mod.json
 case "$1" in
 install) mkdir -p $H; cp scratchpad/v01811/bigcity/BigCityHarness.java.txt $H/BigCityHarness.java
