@@ -69,13 +69,13 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 		for (int i = 0; i < 20; i++) {
 			IronManSuitPlatformBlockEntity.serverTick(level, abs, be.getBlockState(), be);
 		}
-		helper.assertTrue(be.suitIntegrity() >= maxI - 0.01f, "2 integrity is repaired well within a second at 5/s");
+		helper.assertTrue(be.suitIntegrity() >= maxI - 0.01f, "2 integrity is repaired well within a second");
 		helper.assertFalse(be.repairing(), "the arms go down once the suit is whole");
 		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void platformRegenIsFlatTenPerSecondForEveryMark(GameTestHelper helper) {
+	public void aPlatformTakesFourMinutesOverAnyWreck(GameTestHelper helper) {
 		// v0.16.7: later suits (an Era I suit repairs only near a Stark Gantry -- IronManEraOneCoreGameTests)
 		for (String suitId : new String[] { "mark_2", "mark_6" }) {
 			BlockPos rel = new BlockPos(suitId.equals("mark_2") ? 1 : 3, 2, 1);
@@ -86,16 +86,49 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 				helper.assertTrue(be.store(piece), "platform must accept " + suitId + " " + t);
 			}
 			var suit = IronManSuits.byId(suitId);
-			for (int i = 0; i < 20; i++) {
+			// v0.18.11 (user): 0 to 100% in 4 minutes, whatever the suit, and nothing lost to rounding on the way
+			float max = IronManEnergy.maxIntegrity(suitId);
+			for (int i = 1; i <= 4800; i++) {
 				be.regenTick(suit);
+				if (i == 2400) {
+					helper.assertTrue(Math.abs(be.suitIntegrity() - max / 2) < max * 0.001f, suitId + ": half whole after 2 minutes, got " + be.suitIntegrity());
+				} else if (i == 4780) {
+					helper.assertTrue(be.suitIntegrity() < max - 0.5f, suitId + ": not whole a second early");
+				}
 			}
-			// v0.17.7 (user, one armour system): the platform repairs 10 integrity/s for every suit
-			helper.assertTrue(Math.abs(be.suitIntegrity() - 10f) < 0.05f, suitId + ": 1 s on the rack = +10 integrity, got " + be.suitIntegrity());
+			helper.assertTrue(be.suitIntegrity() >= max - max * 0.001f, suitId + ": whole after 4 minutes, got " + be.suitIntegrity());
 			// v0.16.7: Era II suits have a reactor again -- any platform charges them 25/s
 			helper.assertTrue(IronManEnergy.platformEnergyPerSecond(suit) == IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND
-					&& IronManEnergy.platformIntegrityPerSecond(suit) == 10f,
-					suitId + ": the platform charges 25/s and repairs 10/s");
+					&& IronManEnergy.platformIntegrityPerSecond(suit) == max / 240f,
+					suitId + ": the platform charges 25/s and repairs in 4 minutes");
 		}
+		// a Hulkbuster's six parts are whole at the same moment
+		int n = 0;
+		for (var suit : IronManSuits.all()) {
+			if (!com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id())) {
+				continue;
+			}
+			IronManSuitPlatformBlockEntity be = platform(helper, new BlockPos(1 + 2 * n++, 2, 4));
+			for (ArmorItem.Type t : ALL) {
+				ItemStack piece = new ItemStack(IronManItems.armor(suit.id(), t));
+				IronManEnergy.stampStack(piece, 0f, 0f);
+				be.store(piece);
+			}
+			for (int i = 1; i <= 4800; i++) {
+				be.regenTick(suit);
+				if (i == 4780 || i == 4800) {
+					var parts = com.projecthero.mod.ironman.HulkbusterHealth.read(suit.id(), be.getItem(1), be.suitIntegrity());
+					float left = 0f, worst = 1f;
+					for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterHealth.COUNT; k++) {
+						left += parts.left(k);
+						worst = Math.min(worst, parts.health(k));
+					}
+					helper.assertTrue(Math.abs(left - be.suitIntegrity()) < 1f, suit.id() + ": the parts add up, " + left + " of " + be.suitIntegrity());
+					helper.assertTrue(i == 4800 ? worst > 0.998f : worst < 0.9999f, suit.id() + ": the worst part after " + i / 20 + " s: " + worst);
+				}
+			}
+		}
+		helper.assertTrue(n == 2, "both Hulkbusters, got " + n);
 		helper.assertTrue(platform(helper, new BlockPos(5, 2, 1)).data.getCount() == 3,
 				"the platform menu no longer syncs a reserve value");
 		helper.succeed();

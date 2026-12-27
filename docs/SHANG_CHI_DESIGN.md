@@ -117,6 +117,18 @@ sleeve calls `RingFit.note` while drawing it. In first person the armour doesn't
 through it. Big things are energy loops with small rings racing along them. `RingWorld.widest` keeps the widest one drawn, for the film
 harness to print.
 
+**Rings that fly home together never look like one** (user, 2026-12-27: "they kinda fly inside one another and only look like 1 ring"). All of a
+wearer's returning rings are flown together by `RingHome.Flock` (`shangchi/rings/RingHome`, drawn by `RingFlight` and the Temple Master's
+`MasterCourt`):
+- a loose string: each ring keeps a beat behind the one before it, measured in ticks to the hand (`BEAT`, `GAP`), so the string is long on the
+  open way and closes up at the finger tips. Who is nearer goes first, from one spot the ring that sits furthest up the arm;
+- a lane of its own beside the way (`LANE`), all slowly winding round each other; rings from one spot fan out first. The lanes close up before the
+  hand, beside blocks and beside him; in a tunnel only the string is left. One ring alone flies as it always did;
+- a ring lets another pass that comes by on another way; rings for the far hand go round in front of the near hand's; and `keepOff` makes sure
+  there is always air between two (`AIR`), whatever happens. Each ring tumbles in its own time.
+The server knows nothing of this: its times, hits and ring counts are unchanged, the last of ten just lands about a quarter of a second later
+on screen. `RingHome` uses nothing of a client, so `ringsNeverFlyHomeInsideOneAnother` flies the real thing at 20, 60, 144 and uneven frame rates.
+
 **The heap** (`RingHeaps`): where it lies is in his own save (`ShangState.pile*`), and in a level attachment so others see it while he is
 online. It stays through death, a restart and a change of dimension; H calls the rings from anywhere.
 

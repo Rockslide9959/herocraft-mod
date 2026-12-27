@@ -1,0 +1,374 @@
+// TEMP-HARNESS copy (v0.18.11): two real clients with the finished jar at the City Table and the Crime Board of one City.
+// bash scratchpad/v01811/bigcity/pair.sh <jar> <NEW out dir>
+package com.projecthero.mod.city.big;
+
+import java.io.File;
+import java.util.*;
+import java.util.function.BiConsumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class CityPairHarness implements ClientModInitializer {
+	private static final String ROLE = System.getProperty("suitpair", "");
+	private static final boolean WATCH = ROLE.equals("watcher");
+	private static final File OUT = new File(System.getProperty("suitpair.out", "."));
+	private static final TreeMap<Integer, List<Runnable>> AT = new TreeMap<>();
+	private static boolean made, film;
+	private static int wait, t, start, recN;
+	private static CityPlan plan;
+	private static BlockPos table, board;
+	private static String seen = "";
+
+	@Override
+	public void onInitializeClient() {
+		if (ROLE.isEmpty()) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(CityPairHarness::tick);
+		ClientReceiveMessageEvents.ALLOW_GAME.register((m, overlay) -> {
+			String s = m.getString();
+			if (s.startsWith("#")) {
+				order(s.substring(1).split(" "));
+				return false;
+			}
+			return true;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(900_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "pair-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + ROLE + ": " + s);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (WATCH && t > 100) {
+				Runtime.getRuntime().halt(0);
+			}
+			if (!WATCH && !made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+				made = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+				rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+				rules.getRule(GameRules.RULE_KEEPINVENTORY).set(true, null);
+				LevelSettings s = new LevelSettings("CITYPAIR_" + System.currentTimeMillis(), GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1, true, false),
+						r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		if (++t == 20) {
+			mc.options.framerateLimit().set(60);
+			mc.options.renderDistance().set(8);
+			mc.options.fov().set(75);
+			mc.options.bobView().set(false);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			OUT.mkdirs();
+		}
+		if (!WATCH) {
+			host(mc);
+		}
+		if (mc.screen != null && t % 5 == 0) {
+			look(mc);
+		}
+		if (film && t % 2 == 0) {
+			File f = new File(OUT, ROLE);
+			f.mkdirs();
+			Screenshot.grab(f, String.format("f%05d.png", ++recN), mc.getMainRenderTarget(), m -> { });
+		}
+	}
+
+	private static Object field(Object o, String n) {
+		if (o == null) {
+			return null;
+		}
+		for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+			try {
+				var f = c.getDeclaredField(n);
+				f.setAccessible(true);
+				return f.get(o);
+			} catch (NoSuchFieldException e) {
+				// further up
+			} catch (IllegalAccessException e) {
+				throw new RuntimeException(e);
+			}
+		}
+		return null;
+	}
+
+	/** What this player's own screen has been told. */
+	private static void look(Minecraft mc) {
+		if (field(mc.screen, "data") instanceof CompoundTag d) {
+			String s = mc.screen.getClass().getSimpleName().contains("Board") || d.contains("Active")
+					? "board stopped " + Arrays.toString(d.getIntArray("Stopped")) + " succeeded " + Arrays.toString(d.getIntArray("Succeeded")) + " active " + d.getList("Active", 10).size() + " wanted " + d.getList("Wanted", 10).size()
+					: "table people " + d.getInt("People") + "/" + d.getInt("Full") + " safety " + d.getInt("Safety") + " my reputation " + d.getInt("Reputation") + " week " + Arrays.toString(d.getIntArray("Week")) + " teams " + d.getList("Teams", 10).size() + " projects "
+							+ d.getList("Projects", 10).stream().map(x -> ((CompoundTag) x).getInt("Id") + ":" + ((CompoundTag) x).getInt("Count") + ((CompoundTag) x).getString("District") + (((CompoundTag) x).getBoolean("Done") ? " done" : "")).toList();
+			s += " emeralds " + mc.player.getInventory().countItem(Items.EMERALD);
+			if (!s.equals(seen)) {
+				seen = s;
+				log("t" + mc.level.getGameTime() + " sees " + s);
+			}
+		}
+	}
+
+	private static void order(String[] o) {
+		Minecraft mc = Minecraft.getInstance();
+		switch (o[0]) {
+			case "use" -> {
+				BlockPos p = new BlockPos(Integer.parseInt(o[1]), Integer.parseInt(o[2]), Integer.parseInt(o[3]));
+				var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(p), net.minecraft.core.Direction.SOUTH, p, false);
+				log("uses " + mc.level.getBlockState(p) + " " + mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+			}
+			case "pay" -> {
+				if (field(mc.screen, "unit") == null) {
+					log("no table open");
+					return;
+				}
+				double k = (double) field(mc.screen, "unit") / mc.getWindow().getGuiScale();
+				log("pays " + o[1] + " " + mc.screen.mouseClicked((double) field(mc.screen, "left") + 229 * k, (double) field(mc.screen, "top") + (223 + Integer.parseInt(o[1]) * 26.4) * k, 0));
+			}
+			case "close" -> {
+				if (mc.screen != null) {
+					mc.screen.onClose();
+				}
+			}
+			case "film" -> film = o[1].equals("on");
+			case "camera" -> mc.options.setCameraType(o[1].equals("back") ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
+			case "gui" -> mc.options.hideGui = o[1].equals("off");
+			default -> log("what is " + o[0]);
+		}
+	}
+
+	private static void at(int when, Runnable r) {
+		AT.computeIfAbsent(when, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void both(BiConsumer<ServerPlayer, ServerPlayer> fn) {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				var l = srv.getPlayerList();
+				fn.accept(l.getPlayerByName("Pilot"), l.getPlayerByName("Watcher"));
+			} catch (Throwable e) {
+				log("error: " + e);
+				e.printStackTrace(System.out);
+			}
+		});
+	}
+
+	private static void tell(ServerPlayer p, String order) {
+		p.sendSystemMessage(Component.literal("#" + order));
+	}
+
+	private static String xyz(BlockPos p) {
+		return p.getX() + " " + p.getY() + " " + p.getZ();
+	}
+
+	private static void put(ServerPlayer p, double x, double y, double z, Vec3 at) {
+		Vec3 d = at.subtract(x, y + 1.62, z);
+		p.connection.teleport(x, y, z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+	}
+
+	private static BlockPos spot(Model.Mark mark) {
+		for (Lot l : plan.lots) {
+			for (Model.Spot s : Models.of(l).spots(mark)) {
+				return CityPlaces.world(plan, l, s.x(), s.y(), s.z());
+			}
+		}
+		return null;
+	}
+
+	private static void host(Minecraft mc) {
+		if (t == 60) {
+			both((p, w) -> {
+				ServerLevel l = p.serverLevel();
+				CitySites s = CitySites.of(l);
+				BlockPos c = s.nearest(BlockPos.ZERO, 4);
+				plan = s.cityNear(c.getX() >> 4, c.getZ() >> 4, 0);
+				table = spot(Model.Mark.CITY_TABLE);
+				board = spot(Model.Mark.CRIME_BOARD);
+				l.setDefaultSpawnPos(table.offset(0, 0, 3), 0);
+				p.teleportTo(l, table.getX() + 0.5, table.getY(), table.getZ() + 3.5, 180, 20);
+				p.server.setUsesAuthentication(false);
+			});
+		}
+		if (t == 700) {
+			both((p, w) -> System.out.println("[HARNESS] open=" + ((IntegratedServer) p.server).publishServer(GameType.SURVIVAL, true, 25641)));
+		}
+		if (t < 700 || mc.getSingleplayerServer() == null || start == 0 && mc.getSingleplayerServer().getPlayerCount() < 2) {
+			return;
+		}
+		if (start == 0) {
+			start = t + 200;
+			script();
+		}
+		List<Runnable> todo = AT.remove(t - start);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	/** In front of it: {@code side} blocks along it from its first block, {@code far} away from it. */
+	private static void face(ServerPlayer p, BlockPos o, double side, double far, double mid, double up) {
+		var f = p.serverLevel().getBlockState(o).getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+		var r = f.getCounterClockWise();
+		Vec3 c = Vec3.atBottomCenterOf(o);
+		Vec3 at = c.add(r.getStepX() * side + f.getStepX() * far, 0, r.getStepZ() * side + f.getStepZ() * far);
+		put(p, at.x, at.y, at.z, c.add(r.getStepX() * mid, up, r.getStepZ() * mid));
+	}
+
+	private static String part(ServerPlayer p, BlockPos o, int n) {
+		var s = p.serverLevel().getBlockState(o);
+		var b = (com.projecthero.mod.city.CityFurnitureBlock) s.getBlock();
+		return xyz(o.offset(b.offset(s.getValue(com.projecthero.mod.city.CityFurnitureBlock.FACING), n)));
+	}
+
+	private static void count(ServerPlayer p, String what) {
+		Map<String, Integer> tags = new HashMap<>();
+		int all = 0;
+		for (Entity e : p.serverLevel().getAllEntities()) {
+			if (e instanceof Villager v) {
+				all++;
+				v.getTags().stream().filter(x -> x.startsWith("projecthero_citizen:")).forEach(x -> tags.merge(x.substring(0, x.lastIndexOf(':')), 1, Integer::sum));
+			}
+		}
+		log(what + String.format(Locale.ROOT, ": tick %.1f ms, villagers %d, citizens %d, twice %d, people %d", p.server.getAverageTickTimeNanos() / 1e6, all, tags.size(), tags.values().stream().filter(n -> n > 1).count(),
+				Citizens.get(p.serverLevel()).town(plan.id()).people().size()));
+	}
+
+	private static void script() {
+		at(0, () -> both((p, w) -> {
+			for (ServerPlayer x : List.of(p, w)) {
+				x.setGameMode(GameType.SURVIVAL);
+				x.setInvulnerable(true);
+				x.getInventory().clearContent();
+				x.getInventory().add(new ItemStack(Items.EMERALD, 64));
+				x.getInventory().add(new ItemStack(Items.EMERALD, 64));
+				x.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			}
+			p.serverLevel().setDayTime(2500);
+			p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(true, p.server);
+			face(p, table, -0.5, 1.9, 0.5, 0.7);
+			face(w, table, 1.6, 1.9, 0.5, 0.7);
+			int[] q = plan.crossing(4);
+			p.serverLevel().explode(null, plan.cx + q[0] + 24, plan.groundAt(q[0] + 24, q[1]) + 1, plan.cz + q[1], 6, Level.ExplosionInteraction.TNT);
+			count(p, "start");
+		}));
+		at(700, () -> both((p, w) -> {
+			tell(p, "camera back");
+			tell(p, "film on");
+			tell(w, "film on");
+		}));
+		at(760, () -> both((p, w) -> {
+			tell(p, "camera first");
+			tell(p, "use " + xyz(table));
+			tell(w, "use " + part(w, table, 1));
+		}));
+		at(860, () -> both((p, w) -> tell(p, "pay 0")));
+		at(960, () -> both((p, w) -> tell(w, "pay 1")));
+		at(1060, () -> both((p, w) -> {
+			tell(p, "pay 2");
+			tell(w, "pay 2"); // both at once: it must only be paid for once
+		}));
+		at(1180, () -> both((p, w) -> {
+			tell(p, "close");
+			tell(w, "close");
+		}));
+		at(1200, () -> both((p, w) -> {
+			face(p, board, 1, 2.6, 2, 1.5);
+			face(w, board, 3.2, 2.6, 2, 1.5);
+		}));
+		at(1300, () -> both((p, w) -> {
+			tell(p, "use " + xyz(board));
+			tell(w, "use " + part(w, board, 8));
+		}));
+		at(1400, () -> both((p, w) -> {
+			var c = com.projecthero.mod.crime.Crimes.start(p.serverLevel(), com.projecthero.mod.crime.CrimeType.GETAWAY, CityOffice.crimeSpot(p.serverLevel(), board), false, false);
+			log("crime " + c);
+			at(1560, () -> both((p2, w2) -> {
+				int n = 0;
+				for (Mob m : c.crooks(p2.serverLevel())) {
+					m.hurt(p2.serverLevel().damageSources().playerAttack(w2), 1000); // the second player stops it
+					n++;
+				}
+				log("watcher put down " + n);
+			}));
+		}));
+		at(1760, () -> both((p, w) -> {
+			tell(p, "close");
+			tell(w, "close");
+			count(p, "after the board");
+		}));
+		// the second player goes to the far side of the City, then comes back
+		at(1800, () -> both((p, w) -> {
+			tell(p, "film off");
+			tell(w, "film off");
+			int[] q = plan.crossing(0);
+			put(w, plan.cx + q[0] + 8, plan.groundAt(q[0] + 8, q[1] + 8) + 1.1, plan.cz + q[1] + 8, new Vec3(plan.cx + q[0], 70, plan.cz + q[1]));
+		}));
+		for (int i = 1; i <= 5; i++) {
+			int k = i;
+			at(1800 + i * 200, () -> both((p, w) -> count(p, "apart " + k)));
+		}
+		at(2850, () -> both((p, w) -> {
+			int[] q = plan.crossing(4);
+			p.serverLevel().setDayTime(p.serverLevel().getDayTime() / 24000 * 24000 + 10200);
+			double y = plan.groundAt(q[0], q[1] + 24) + 1.1;
+			put(p, plan.cx + q[0] + 0.5, y, plan.cz + q[1] + 26.5, new Vec3(plan.cx + q[0] + 2.5, y + 1.2, plan.cz + q[1]));
+			put(w, plan.cx + q[0] + 2.5, y, plan.cz + q[1] + 14.5, new Vec3(plan.cx + q[0] - 1, y + 1.2, plan.cz + q[1] + 40));
+		}));
+		at(3300, () -> both((p, w) -> {
+			count(p, "together on the avenue");
+			tell(p, "film on");
+			tell(w, "film on");
+		}));
+		at(3500, () -> both((p, w) -> {
+			count(p, "end");
+			tell(p, "film off");
+			tell(w, "film off");
+		}));
+		at(3560, () -> {
+			log("done");
+			Minecraft.getInstance().stop();
+		});
+	}
+}

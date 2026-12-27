@@ -49,6 +49,14 @@ public final class Crimes {
 	@FunctionalInterface
 	public interface CrimeListener {
 		void onBegin(ServerLevel level, CrimeEvent crime);
+
+		/** v0.18.11: a crook of this crime was put down or cuffed ({@code by} may be null: a cop, a fall). */
+		default void onCrookDown(ServerLevel level, CrimeEvent crime, Mob crook, ServerPlayer by) {
+		}
+
+		/** v0.18.11: it is over: stopped, or the crooks got what they came for. Not called for one that never got going, was ended by command or by a restart. */
+		default void onEnd(ServerLevel level, CrimeEvent crime, boolean stopped) {
+		}
 	}
 
 	private static final List<CrimeListener> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -61,6 +69,18 @@ public final class Crimes {
 	static void fireBegin(ServerLevel level, CrimeEvent crime) {
 		for (CrimeListener l : LISTENERS) {
 			l.onBegin(level, crime);
+		}
+	}
+
+	static void fireCrookDown(ServerLevel level, CrimeEvent crime, Mob crook, ServerPlayer by) {
+		for (CrimeListener l : LISTENERS) {
+			l.onCrookDown(level, crime, crook, by);
+		}
+	}
+
+	static void fireEnd(ServerLevel level, CrimeEvent crime, boolean stopped) {
+		for (CrimeListener l : LISTENERS) {
+			l.onEnd(level, crime, stopped);
 		}
 	}
 
@@ -226,6 +246,10 @@ public final class Crimes {
 		}
 		CrimeEvent crime = type.create(UUID.randomUUID());
 		crime.setVillage(centre, hasBell);
+		String city = com.projecthero.mod.city.big.CityOffice.nameAt(level, centre); // v0.18.11: in a City it is the City's name
+		if (city != null) {
+			crime.villageName = city;
+		}
 		BlockPos scene = centre;
 		if (crime instanceof MuggingCrime mugging) {
 			if (victim == null) {
