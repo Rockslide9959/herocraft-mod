@@ -69,6 +69,9 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 			v.tickCount++;
 			ViltrumiteEntity.lastWide = -1000; // the game time stands still here
 			v.tick();
+			if (i % ViltrumiteEntity.GRAB_REST == 0) {
+				ViltrumiteEntity.forgetGrabForTest(h); // so does the server's clock: the 4 s without a grab would never end
+			}
 			if (v.grabbedForTest() != h) {
 				// back to where they stood, falling like anyone
 				double y = Math.max(stand.y, h.getY() - 0.6);

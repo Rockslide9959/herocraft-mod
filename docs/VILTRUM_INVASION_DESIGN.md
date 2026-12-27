@@ -18,7 +18,7 @@ terrain" is block-crack particles of the block that was hit, a dust burst, a cam
 | Move | When | What |
 |---|---|---|
 | Punch combo (v0.18.7) | in reach | 4 hits, last one knocks back |
-| **Punch Rush** | in reach, 1 in 4 of the combos | the *Invincible* flurry: 10 hits 2 ticks apart, each one carries the target a little further along (it is pushed through the air with the Viltrumite following), ends in an uppercut |
+| ~~**Punch Rush**~~ (removed in v0.18.11) | in reach, 1 in 4 of the combos | the *Invincible* flurry: 10 hits 2 ticks apart, each one carries the target a little further along (it is pushed through the air with the Viltrumite following), ends in an uppercut |
 | Grab and throw (v0.18.7) | in reach | the throw now hits walls *and* the ground: a crash = second blow + block-crack burst + shake |
 | **Grab and Drag** | in reach, soldiers 1 in 3 of the grabs | grabs, dives to 1 block above the ground and flies 14 blocks with the target held in front, scraping the ground: a trail of the ground's block particles, a hit every 5 ticks, then a throw. It never drags through solid blocks: blocked = throws at once |
 | **Hammer Fist** | target airborne 3+ above the ground, in reach | both fists down: the target is spiked into the ground at speed (impact = shockwave on landing) |
@@ -36,12 +36,12 @@ on the first hit and at phase changes), and uses the shared `BossThreat` table.
 | Boss | Personality | Signature moves |
 |---|---|---|
 | **Scout** | cold, curious, testing you | the shared kit; opens with a Dash Strike when the cutscene ends |
-| **Anissa** | cruel, quick, toys with her prey | Chain Dive (v0.18.7), **Blur Barrage** (a 14-hit Punch Rush 1 tick apart), **Backbreaker** (grab, up 6, down onto her knee: heavy hit + Weakness II + Slowness 4 s) |
+| **Anissa** | cruel, quick, toys with her prey | Chain Dive (v0.18.7), ~~Blur Barrage~~ (removed in v0.18.11), **Backbreaker** (grab, up 6, down onto her knee: heavy hit + Weakness II + Slowness 4 s) |
 | **Lucan + Vidor** | brothers, finish each other's lines | Pincer (v0.18.7), **Ping-Pong** (one throws the target at the other, who punches it back: 3 passes), **Twin Dive** (both dive at once). The survivor enrages (v0.18.7) |
 | **Kregg** | brute, slow, proud | Quake (v0.18.7), ground drive grab (v0.18.7), **Pile Driver** (grab, up 16, down headfirst: shockwave r6), **Shoulder Charge** (a 3-second bull rush along the ground, anything in the way is thrown 3x as far) |
 | **Thula** | hunter, keeps to the sky | Hover (v0.18.7), Chain Dive, Scream (v0.18.7), **Talon Rake** (three Flybys back to back), **Sky Drop** (grab, carry up 28 blocks, let go) |
 | **Conquest** | old war-dog, loves a real fight | Rampage (v0.18.7), armour off at 50 % (v0.18.7), **Grab and Drag** with a 24-block drag, **Bring It** (a 2 s guard: hits on him do 20 %, then he answers with a single huge punch on whoever hit him most), **Headbutt** (stun: Slowness IV + Blindness 2 s) |
-| **Thragg** | Grand Regent, contempt | 3 phases (v0.18.7), Planet Breaker (v0.18.7), summons (v0.18.7), **Regent's Command** (every soldier within 48 switches to his target), **Force Pulse** (a hovering ring blast r8), phase 3 **Bloodlust** (red aura, +15 % speed, Punch Rush on every combo) |
+| **Thragg** | Grand Regent, contempt | 3 phases (v0.18.7), Planet Breaker (v0.18.7), summons (v0.18.7), **Regent's Command** (every soldier within 48 switches to his target), **Force Pulse** (a hovering ring blast r8), phase 3 **Bloodlust** (red aura, +15 % speed, big moves more often; no Punch Rush since v0.18.11) |
 
 ## 2. Outposts and territory
 
