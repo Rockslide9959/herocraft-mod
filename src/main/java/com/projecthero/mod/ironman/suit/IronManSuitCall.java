@@ -162,6 +162,9 @@ public final class IronManSuitCall {
 		if (!player.isShiftKeyDown() && !EraThreeCall.coming(player) && com.projecthero.mod.ironman.entity.SentryLend.takeBack(player)) {
 			return; // v0.18.11 (user)
 		}
+		if (!com.projecthero.mod.ironman.entity.SentryCatch.falling(player) && SuitErrands.callFavourite(player)) {
+			return; // v0.18.11 (user): nothing parked: the favourite for this kind of place
+		}
 		if (repeaterKey(player)) {
 			return;
 		}
@@ -223,7 +226,7 @@ public final class IronManSuitCall {
 				return true;
 			}
 		}
-		return EraThreeCall.anyParked(player) || StarboundCall.option(player) != null // v0.18.11: the Mk XIII, from another dimension
+		return EraThreeCall.anyParked(player) || SuitErrands.favourite(player) != null || StarboundCall.option(player) != null // v0.18.11: the Mk XIII, from another dimension
 				|| com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && !repeaterCandidates(player).isEmpty();
 	}
 
@@ -239,6 +242,9 @@ public final class IronManSuitCall {
 		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player) || EraThreeCall.coming(player)
 				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null) {
 			return false;
+		}
+		if (!EraThreeCall.anyParked(player) && SuitErrands.favourite(player) != null) {
+			return true; // v0.18.11
 		}
 		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
 			return EraThreeCall.anyCanCome(player) || StarboundCall.canCome(player);

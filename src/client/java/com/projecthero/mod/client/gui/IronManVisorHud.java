@@ -502,16 +502,17 @@ public final class IronManVisorHud {
 		int w = 0;
 		String sep = "  ";
 		for (VanillaHud.Tag t : tags) {
-			String text = IronManGui.fit(font, t.text(), maxW);
-			int tw = font.width(text);
+			int tw = font.width(t.text());
 			if (w > 0 && w + font.width(sep) + tw > maxW) {
 				out.add(line.getVisualOrderText());
-				if (out.size() >= 2) {
-					return out;
-				}
 				line = Component.empty();
 				w = 0;
 			}
+			if (tw > maxW) { // v0.18.11: wrapped, never cut
+				out.addAll(font.split(Component.literal(t.text()).withStyle(s -> s.withColor(t.colour() & 0xFFFFFF)), maxW));
+				continue;
+			}
+			String text = t.text();
 			if (w > 0) {
 				line.append(sep);
 				w += font.width(sep);

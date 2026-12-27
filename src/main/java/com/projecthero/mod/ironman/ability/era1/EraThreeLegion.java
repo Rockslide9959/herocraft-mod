@@ -163,7 +163,7 @@ public final class EraThreeLegion {
 	/** Could this suit take orders right now? */
 	public static boolean joins(IronManSentryEntity s) {
 		return JOINS.contains(s.suitId()) && s.powered() && !s.asleep() && !s.crated() && !s.wrecked() && !s.isOpen() && !s.busy()
-				&& s.phase() == IronManSentryEntity.PHASE_IDLE;
+				&& s.phase() == IronManSentryEntity.PHASE_IDLE && (s.duty() == null || !s.duty().under());
 	}
 
 	/** The suits already under {@code by}. */

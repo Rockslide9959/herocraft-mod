@@ -468,6 +468,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		// v0.17.7 (user): the Subdermal Micro-Repeaters gear
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.micro_repeaters"));
+		// v0.18.11 (user): the House Party Protocol gear
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.HOUSE_PARTY_PROTOCOL),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.house_party_protocol"));
 		// v0.17.7 (user): the Mk IX Inferno's own moveset -- one info page for its four pieces
 		java.util.List<ItemStack> inferno = new java.util.ArrayList<>();
 		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {

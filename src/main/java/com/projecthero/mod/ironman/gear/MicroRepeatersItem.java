@@ -25,13 +25,18 @@ public class MicroRepeatersItem extends Item {
 
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+		return wear(level, player, hand, "message.projecthero.micro_repeaters.on");
+	}
+
+	/** Right-clicked: into the Stark Gear slot, and what was in it into the hand. */
+	static InteractionResultHolder<ItemStack> wear(Level level, Player player, InteractionHand hand, String word) {
 		ItemStack held = player.getItemInHand(hand);
 		if (level.isClientSide || !(player instanceof ServerPlayer sp)) {
 			return InteractionResultHolder.sidedSuccess(held, level.isClientSide);
 		}
 		ItemStack old = StarkGear.equip(sp, held);
 		held.shrink(1);
-		sp.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.on").withStyle(ChatFormatting.AQUA), true);
+		sp.displayClientMessage(Component.translatable(word).withStyle(ChatFormatting.AQUA), true);
 		if (!old.isEmpty()) {
 			if (held.isEmpty()) {
 				return InteractionResultHolder.success(old); // swap whatever was worn into the hand

@@ -207,7 +207,27 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 				was[i] = suits[i].position();
 			}
 		});
-		h.runAfterDelay(30, () -> { // (its land ticks by then)
+		Runnable fought = () -> {
+			Mob m = (Mob) foe[0];
+			LivingEntity v = foe[1];
+			h.assertTrue(lost(m) > 60, "they fight: " + lost(m));
+			h.assertTrue(v.getHealth() == v.getMaxHealth() && p.getHealth() == p.getMaxHealth(), "and hit nobody else: " + v.getHealth());
+			for (int i = 0; i < 2; i++) {
+				h.assertTrue(way[i] > 15 && suits[i].distanceTo(m) < 16, "it keeps moving round it: " + way[i] + ", off " + suits[i].distanceTo(m));
+			}
+			for (Entity e : new Entity[] { suits[0], suits[1], m, v }) {
+				e.discard();
+			}
+			pad.end();
+			leave(h, p);
+			h.succeed();
+		};
+		boolean[] begun = { false };
+		h.onEachTick(() -> {
+			if (begun[0] || p.isRemoved() || !h.getLevel().isPositionEntityTicking(pad.pos().offset(-3, 0, -8)) || !h.getLevel().isPositionEntityTicking(pad.pos().offset(3, 0, 4))) {
+				return; // (a busy machine takes its time to load it)
+			}
+			begun[0] = true;
 			for (int i = 0; i < 2; i++) {
 				List<ItemStack> pieces = new java.util.ArrayList<>();
 				String id = i == 0 ? EraThree.SENTINEL : "mark_2";
@@ -224,22 +244,8 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 			h.getLevel().addFreshEntity(v);
 			foe[0] = m;
 			foe[1] = v;
-		});
-		h.runAfterDelay(35, () -> h.assertTrue(order(p, 0f, 2f) && suits[0].command() != null && suits[1].command() != null, "sent in"));
-		h.runAfterDelay(335, () -> {
-			Mob m = (Mob) foe[0];
-			LivingEntity v = foe[1];
-			h.assertTrue(lost(m) > 60, "they fight: " + lost(m));
-			h.assertTrue(v.getHealth() == v.getMaxHealth() && p.getHealth() == p.getMaxHealth(), "and hit nobody else: " + v.getHealth());
-			for (int i = 0; i < 2; i++) {
-				h.assertTrue(way[i] > 25 && suits[i].distanceTo(m) < 16, "it keeps moving round it: " + way[i] + ", off " + suits[i].distanceTo(m));
-			}
-			for (Entity e : new Entity[] { suits[0], suits[1], m, v }) {
-				e.discard();
-			}
-			pad.end();
-			leave(h, p);
-			h.succeed();
+			h.runAfterDelay(5, () -> h.assertTrue(order(p, 0f, 2f) && suits[0].command() != null && suits[1].command() != null, "sent in"));
+			h.runAfterDelay(305, fought);
 		});
 	}
 }

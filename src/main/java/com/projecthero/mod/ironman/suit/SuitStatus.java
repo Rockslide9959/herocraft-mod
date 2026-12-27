@@ -110,9 +110,11 @@ public final class SuitStatus {
 			eta = eta(far) + 2; // (and closing)
 		} else if (st == State.GOING_HOME && s.homeDock() != null) {
 			eta = eta(Math.sqrt(s.homeDock().distSqr(s.blockPosition())));
+		} else if (st == State.GOING) {
+			eta = eta(s.duty().spot().distanceTo(s.position()));
 		}
 		return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far, eta, share(s.reactorCharge(), IronManEnergy.capacity(s.suitId())),
-				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, 0);
+				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, SuitHold.used(s.stack(1)));
 	}
 
 	/** The one place that says what a suit is up to. */
@@ -125,8 +127,9 @@ public final class SuitStatus {
 			case IronManSentryEntity.PHASE_HOME, IronManSentryEntity.PHASE_SLIP -> State.GOING_HOME;
 			case IronManSentryEntity.PHASE_ARRIVE, IronManSentryEntity.PHASE_CROSS, IronManSentryEntity.PHASE_CATCH, IronManSentryEntity.PHASE_FLY_ON,
 					IronManSentryEntity.PHASE_RESCUE -> State.COMING;
-			case IronManSentryEntity.PHASE_IDLE -> s.fighting() ? State.FIGHTING : s.command() != null ? State.SQUAD
-					: s.mode() == IronManSentryEntity.FOLLOW ? State.FOLLOWING : s.mode() == IronManSentryEntity.DEFENSIVE ? State.DEFENDING : State.PARKED;
+			case IronManSentryEntity.PHASE_IDLE -> s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PARTY ? State.PARTY
+					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.FETCH ? State.FETCHING : s.duty() != null && s.duty().under() ? State.GOING : s.fighting() ? State.FIGHTING : s.command() != null ? State.SQUAD
+					: s.mode() == IronManSentryEntity.FOLLOW ? State.FOLLOWING : s.mode() == IronManSentryEntity.DEFENSIVE ? State.DEFENDING : s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PATROL ? s.duty().waiting() ? State.WAITING : State.PATROLLING : s.duty() != null ? State.GUARDING : State.PARKED;
 			default -> State.BUSY;
 		};
 	}

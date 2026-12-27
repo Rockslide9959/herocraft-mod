@@ -483,7 +483,7 @@ public final class IronManSentryClient {
 		if (s == null || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
 			return 0f;
 		}
-		return com.projecthero.mod.ironman.entity.SentryCatch.pitch(s.stepKind() == IronManSentryEntity.STEP_CATCH, s.stepAge(partialTick), s.catchTicks(), s.catchRushed());
+		return com.projecthero.mod.ironman.entity.SentryCatch.pitch(s.stepKind() == IronManSentryEntity.STEP_CATCH, s.stepAge(partialTick), s.catchTicks(), s.catchRushed(), s.catchMove());
 	}
 
 	/** v0.18.11: player entity id -> the client tick a suit was last closing round them (cleared with the world). */

@@ -54,10 +54,11 @@ public record SuitOrders(Set<String> noEmergency, Set<String> goHomeLow, boolean
 				BlockPos.CODEC.listOf().fieldOf("points").forGetter(Route::points)).apply(i, Route::new));
 	}
 
-	/** Where a suit that is charging goes back to, and in which mode. */
-	public record Post(GlobalPos pos, int mode) {
+	/** Where a suit that is charging goes back to, in which mode, and the saved place's name if it guards one (else ""); {@code round}: a patrol's name. */
+	public record Post(GlobalPos pos, int mode, float yaw, String name, boolean round) {
 		static final Codec<Post> CODEC = RecordCodecBuilder.create(i -> i.group(GlobalPos.CODEC.fieldOf("pos").forGetter(Post::pos),
-				Codec.INT.fieldOf("mode").forGetter(Post::mode)).apply(i, Post::new));
+				Codec.INT.fieldOf("mode").forGetter(Post::mode), Codec.FLOAT.optionalFieldOf("yaw", 0f).forGetter(Post::yaw),
+				Codec.STRING.optionalFieldOf("name", "").forGetter(Post::name), Codec.BOOL.optionalFieldOf("round", false).forGetter(Post::round)).apply(i, Post::new));
 	}
 
 	private static final Codec<Set<String>> NAMES = Codec.STRING.listOf().xmap(l -> Set.copyOf(l), l -> l.stream().sorted().toList());

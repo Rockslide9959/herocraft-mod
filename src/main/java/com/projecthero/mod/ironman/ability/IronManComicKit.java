@@ -415,7 +415,7 @@ public final class IronManComicKit {
 				armouryZ("mark_14"), armouryV("mark_14"),
 				reg(new Move(EraThreeStarbound.C_ID, Input.HOLD, 0, 0f, Items.NETHER_STAR, EraThreeStarbound.C_ID)));
 
-		// MK XIV LEGION COMMAND (mark_15): G Commander's Blow / House Party, X Vanguard Dash / Trade Places, C tap Order / hold Reactor Overload
+		// MK XIV LEGION COMMAND (mark_15): G Commander's Blow / Focus Fire (was House Party), X Vanguard Dash / Trade Places, C tap Order / hold Reactor Overload
 		en(tap(EraThreeLegion.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
 		kit6("mark_15", armouryR("mark_15"),
 				key(en(tap(EraThreeLegion.BLOW_ID, EraThreeLegion.BLOW_COOLDOWN_TICKS, EraThreeLegion.BLOW_DAMAGE, Items.MACE), EraThreeLegion.BLOW_ENERGY),

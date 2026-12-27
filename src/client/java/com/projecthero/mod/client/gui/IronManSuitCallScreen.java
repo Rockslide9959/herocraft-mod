@@ -26,6 +26,7 @@ import com.projecthero.mod.network.SuitStatusPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -63,7 +64,6 @@ public final class IronManSuitCallScreen extends Screen {
 	private final List<Hit> hits = new ArrayList<>();
 	/** The suit whose orders are open in the panel, or null: the panel then compares whatever is under the mouse. */
 	private String chosen;
-	private boolean ordersTab = true;
 	private int ticks;
 
 	/** The server's answer to {@link SuitOrderPayload#WATCH}. */
@@ -121,9 +121,32 @@ public final class IronManSuitCallScreen extends Screen {
 				Component.translatable("gui.cancel"), this::onClose));
 		warnings = addRenderableWidget(new IronManGui.StarkButton(IronManUiLayout.GRID_MARGIN, height - 22, bw, 16, Component.empty(),
 				() -> order(SuitOrderPayload.WARNINGS, "", orders().quiet() ? 1 : 0)));
+		Rect p = IronManSuitCompare.panel(width, height);
+		party = com.projecthero.mod.ironman.gear.StarkGear.hasParty(minecraft.player) ? addRenderableWidget(new IronManGui.StarkButton(
+				width - IronManUiLayout.GRID_MARGIN - bw, height - 22, bw, 16, Component.empty(), () -> {
+					order(SuitOrderPayload.PARTY, "", 0);
+					onClose();
+				})) : null; // v0.18.11 (user): only with the House Party Protocol on
+		int x = p.x() + IronManSuitCompare.PAD, w = IronManSuitCompare.innerWidth(), y = p.bottom() - IronManSuitCompare.PAD - 30, half = (w - 2) / 2;
+		String had = nameBox == null ? "" : nameBox.getValue();
+		nameBox = addRenderableWidget(new EditBox(font, x, y, w, 14, order("name")));
+		nameBox.setMaxLength(SuitOrders.NAME_LENGTH);
+		nameBox.setHint(order("name"));
+		nameBox.setValue(had);
+		nameAdd = addRenderableWidget(new IronManGui.StarkButton(x, y + 16, half, 14, order("save"), () -> nameNow(SuitOrderPayload.PLACE_SAVE)));
+		routeAdd = addRenderableWidget(new IronManGui.StarkButton(x + w - half, y + 16, half, 14, order("route_add"), () -> nameNow(SuitOrderPayload.ROUTE_ADD)));
+	}
+
+	private IronManGui.StarkButton party, routeAdd;
+
+	/** The House Party button's words: go, or how long until it can. */
+	private Component partyLabel() {
+		long wait = minecraft.level == null ? 0 : orders().partyAt() - minecraft.level.getGameTime();
+		return wait <= 0 ? Component.translatable("screen.projecthero.suit_call.party") : Component.translatable("screen.projecthero.suit_call.party_wait", (wait + 1199) / 1200);
 	}
 
 	private IronManGui.StarkButton warnings;
+
 
 	private SuitOrders orders() {
 		return minecraft == null || minecraft.player == null ? SuitOrders.NONE : SuitOrders.of(minecraft.player);
@@ -283,7 +306,11 @@ public final class IronManSuitCallScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		warnings.setMessage(Component.translatable("screen.projecthero.suit_call.warnings", onOff(!orders().quiet())));
+		if (party != null) {
+			party.setMessage(partyLabel());
+		}
 		hits.clear();
+		nameBox.visible = nameAdd.visible = routeAdd.visible = false; // (over the panel, which is drawn after the widgets)
 		super.render(g, mouseX, mouseY, partialTick);
 		g.drawCenteredString(this.font, this.title.copy().withStyle(s -> s.withBold(true)), this.width / 2, 8, IronManGui.CYAN);
 		int lineW = width - 12;
@@ -322,6 +349,14 @@ public final class IronManSuitCallScreen extends Screen {
 			renderCompare(g);
 		} else {
 			renderChosen(g, cards.get(index(chosen)), mouseX, mouseY);
+		}
+		nameBox.visible = nameAdd.visible = routeAdd.visible = naming();
+		if (naming()) {
+			nameBox.render(g, mouseX, mouseY, partialTick);
+			nameAdd.render(g, mouseX, mouseY, partialTick);
+			routeAdd.render(g, mouseX, mouseY, partialTick);
+		} else if (nameBox.isFocused()) {
+			setFocused(null);
 		}
 		// v0.15.1: with platform suits locked for want of the Stark Glasses, the hint line says so instead
 		boolean locked = anyLockedPlatformCard();
@@ -392,9 +427,10 @@ public final class IronManSuitCallScreen extends Screen {
 
 	private void renderChosen(GuiGraphics g, Card c, int mouseX, int mouseY) {
 		Rect p = IronManSuitCompare.panel(width, height);
-		tab(g, IronManSuitCompare.tab(p, 0, 2), "orders", ordersTab, () -> ordersTab = true, mouseX, mouseY);
-		tab(g, IronManSuitCompare.tab(p, 1, 2), "compare", !ordersTab, () -> ordersTab = false, mouseX, mouseY);
-		if (!ordersTab) {
+		tab(g, IronManSuitCompare.tab(p, 0, 3), "orders", tab == Tab.ORDERS, () -> show(Tab.ORDERS), mouseX, mouseY);
+		tab(g, IronManSuitCompare.tab(p, 1, 3), "jobs", tab == Tab.JOBS, () -> show(Tab.JOBS), mouseX, mouseY);
+		tab(g, IronManSuitCompare.tab(p, 2, 3), "compare", tab == Tab.COMPARE, () -> show(Tab.COMPARE), mouseX, mouseY);
+		if (tab == Tab.COMPARE) {
 			renderCompare(g, IronManSuitCompare.underTabs(p), index(chosen));
 			return;
 		}
@@ -421,32 +457,167 @@ public final class IronManSuitCallScreen extends Screen {
 					x, y, w, bottom, IronManGui.TEXT_MUTED);
 			return;
 		}
-		boolean comes = orders().emergency(c.suitId);
-		y = toggle(g, x, y, w, "emergency", comes, () -> order(SuitOrderPayload.EMERGENCY, c.suitId, comes ? 0 : 1), mouseX, mouseY);
+		rows(g, tab == Tab.ORDERS ? orderRows(c) : jobRows(c), x, y, w, naming() ? nameBox.getY() - 3 : bottom, mouseX, mouseY);
+	}
+
+	private enum Tab { ORDERS, JOBS, COMPARE }
+
+	/** One line of the panel. {@code run} null = a heading; {@code cross}: what the x at its end does, or null. */
+	private record Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross) {
+	}
+
+	private Tab tab = Tab.ORDERS;
+	private int panelScroll;
+	private EditBox nameBox;
+	private IronManGui.StarkButton nameAdd;
+
+	private void show(Tab t) {
+		tab = t;
+		panelScroll = 0;
+	}
+
+	/** Is there a name to type in the panel right now? */
+	private boolean naming() {
+		return chosen != null && tab == Tab.JOBS && com.projecthero.mod.ironman.entity.SentrySend.kind(chosen);
+	}
+
+	private static Component order(String key, Object... args) {
+		return Component.translatable("screen.projecthero.suit_call.order." + key, args);
+	}
+
+	private Line toggle(String key, boolean on, Runnable run) {
+		return new Line(order(key).getString(), onOff(on).getString(), on ? IronManGui.GREEN : IronManGui.TEXT_MUTED, IronManGui.TEXT, order(key + ".hint"), run, null);
+	}
+
+	private static Line heading(String key) {
+		return new Line(order(key).getString(), "", 0, IronManGui.GOLD, null, null, null);
+	}
+
+	/** What it does by itself, and what it is the favourite for. */
+	private List<Line> orderRows(Card c) {
+		List<Line> out = new ArrayList<>();
+		SuitOrders o = orders();
+		boolean comes = o.emergency(c.suitId), charges = o.goHomeLow().contains(c.suitId);
+		out.add(toggle("emergency", comes, () -> order(SuitOrderPayload.EMERGENCY, c.suitId, comes ? 0 : 1)));
+		out.add(toggle("charge", charges, () -> order(SuitOrderPayload.GO_HOME_LOW, c.suitId, charges ? 0 : 1)));
+		out.add(heading("favourite"));
+		for (int i = 0; i < SuitOrders.FAVOURITES.size(); i++) {
+			String what = SuitOrders.FAVOURITES.get(i);
+			boolean on = c.suitId.equals(o.favourites().get(what));
+			int number = i;
+			out.add(toggle("favourite." + what, on, () -> order(SuitOrderPayload.FAVOURITE, on ? "" : c.suitId, number)));
+		}
+		return out;
+	}
+
+	private List<Line> jobRows(Card c) {
+		List<Line> out = new ArrayList<>();
 		if (c.source == IronManSuitListPayload.SOURCE_SENTRY) {
-			button(g, x, y, w, "home", () -> {
+			out.add(new Line(order("home").getString(), "", 0, IronManGui.CYAN, order("home.hint"), () -> {
 				ClientPlayNetworking.send(new IronManCallSuitPayload(c.suitId, IronManSuitListPayload.SOURCE_SEND_HOME));
 				onClose();
-			}, mouseX, mouseY);
+			}, null));
+		}
+		out.add(heading("places"));
+		for (SuitOrders.Place at : orders().places()) {
+			boolean here = minecraft.player.level().dimension() == at.pos().dimension();
+			String far = here ? (int) Math.sqrt(at.pos().pos().distSqr(minecraft.player.blockPosition())) + "m" : "";
+			out.add(new Line(at.name(), far, IronManGui.TEXT_DIM, here ? IronManGui.CYAN : IronManGui.TEXT_MUTED,
+					here ? order("place.hint") : order("place.elsewhere", com.projecthero.mod.server.ServerRulesText.dim(at.pos().dimension())),
+					() -> {
+						if (here) {
+							ClientPlayNetworking.send(new SuitOrderPayload(SuitOrderPayload.PLACE_GO, c.suitId, 0, at.name()));
+							onClose();
+						}
+					}, () -> text(SuitOrderPayload.PLACE_DROP, "", at.name())));
+		}
+		out.add(heading("patrols"));
+		for (SuitOrders.Route r : orders().routes()) {
+			boolean here = minecraft.player.level().dimension() == r.dimension(), goes = here && r.points().size() >= SuitOrders.MIN_POINTS;
+			out.add(new Line(r.name(), r.points().size() + "/" + SuitOrders.MAX_POINTS, IronManGui.TEXT_DIM, goes ? IronManGui.CYAN : IronManGui.TEXT_MUTED,
+					goes ? order("route.hint") : here ? order("route.few") : order("place.elsewhere", com.projecthero.mod.server.ServerRulesText.dim(r.dimension())),
+					() -> {
+						if (goes) {
+							text(SuitOrderPayload.ROUTE_GO, c.suitId, r.name());
+							onClose();
+						}
+					}, () -> text(SuitOrderPayload.ROUTE_DROP, "", r.name())));
+		}
+		out.add(heading("cargo"));
+		int used = c.live == null ? 0 : c.live.cargo();
+		out.add(new Line(order("hold").getString(), used + "/" + com.projecthero.mod.ironman.suit.SuitHold.SLOTS, IronManGui.TEXT_DIM, IronManGui.CYAN, order("hold.hint"),
+				() -> order(SuitOrderPayload.HOLD, c.suitId, 0), null));
+		List<net.minecraft.resources.ResourceLocation> wanted = orders().wanted().getOrDefault(c.suitId, List.of());
+		for (net.minecraft.resources.ResourceLocation id : wanted) {
+			out.add(new Line(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id).getDescription().getString(), "", 0, IronManGui.TEXT, order("wanted.hint"),
+					() -> { }, () -> text(SuitOrderPayload.UNWANT, c.suitId, id.toString())));
+		}
+		if (wanted.size() < SuitOrders.MAX_WANTED) {
+			net.minecraft.world.item.ItemStack held = minecraft.player.getMainHandItem();
+			out.add(new Line(order("want").getString(), "", 0, held.isEmpty() ? IronManGui.TEXT_MUTED : IronManGui.TEXT,
+					held.isEmpty() ? order("want.empty") : order("want.hint", held.getHoverName()), () -> order(SuitOrderPayload.WANT, c.suitId, 0), null));
+		}
+		if (!wanted.isEmpty()) {
+			out.add(new Line(order("fetch").getString(), "", 0, IronManGui.CYAN, order("fetch.hint"), () -> {
+				order(SuitOrderPayload.FETCH, c.suitId, 0);
+				onClose();
+			}, null));
+		}
+		return out;
+	}
+
+	private void text(int action, String suitId, String text) {
+		ClientPlayNetworking.send(new SuitOrderPayload(action, suitId, 0, text));
+	}
+
+	/** The spot I stand on, under the typed name: a place, or the next point of a patrol (its name stays, for the points after it). */
+	private void nameNow(int action) {
+		String name = nameBox.getValue().strip();
+		if (!name.isEmpty()) {
+			text(action, "", name);
+			if (action == SuitOrderPayload.PLACE_SAVE) {
+				nameBox.setValue("");
+			}
 		}
 	}
 
-	private int toggle(GuiGraphics g, int x, int y, int w, String key, boolean on, Runnable run, int mouseX, int mouseY) {
-		Rect r = new Rect(x, y, w, IronManSuitCompare.ORDER_H);
-		box(g, r, r.contains(mouseX, mouseY));
-		String s = onOff(on).getString();
-		g.drawString(font, s, r.right() - 4 - font.width(s), y + 3, on ? IronManGui.GREEN : IronManGui.TEXT_MUTED, false);
-		g.drawString(font, IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.order." + key).getString(), w - 14 - font.width(s)), x + 4, y + 3, IronManGui.TEXT, false);
-		hits.add(new Hit(r, Component.translatable("screen.projecthero.suit_call.order." + key + ".hint"), run));
-		return y + IronManSuitCompare.ORDER_H + 2;
-	}
-
-	private int button(GuiGraphics g, int x, int y, int w, String key, Runnable run, int mouseX, int mouseY) {
-		Rect r = new Rect(x, y, w, IronManSuitCompare.ORDER_H);
-		box(g, r, r.contains(mouseX, mouseY));
-		g.drawString(font, IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.order." + key).getString(), w - 8), x + 4, y + 3, IronManGui.CYAN, false);
-		hits.add(new Hit(r, Component.translatable("screen.projecthero.suit_call.order." + key + ".hint"), run));
-		return y + IronManSuitCompare.ORDER_H + 2;
+	private void rows(GuiGraphics g, List<Line> all, int x, int y, int w, int bottom, int mouseX, int mouseY) {
+		int step = IronManSuitCompare.ORDER_H + 2, over = all.size() * step - 2 - (bottom - y);
+		panelScroll = Math.max(0, Math.min(panelScroll, over));
+		g.enableScissor(x, y, x + w, bottom);
+		for (int i = 0; i < all.size(); i++) {
+			Line l = all.get(i);
+			Rect r = new Rect(x, y + i * step - panelScroll, w - (over > 0 ? 4 : 0), IronManSuitCompare.ORDER_H);
+			if (r.bottom() <= y || r.y() >= bottom) {
+				continue;
+			}
+			if (l.run == null) {
+				g.drawString(font, IronManGui.fit(font, l.label, r.w()), r.x(), r.y() + 4, l.col, false);
+				continue;
+			}
+			boolean in = mouseY >= y && mouseY < bottom && r.contains(mouseX, mouseY);
+			box(g, r, in);
+			int right = r.right() - 4;
+			if (l.cross != null) {
+				Rect k = new Rect(r.right() - 12, r.y(), 12, r.h());
+				g.drawString(font, "x", k.x() + 3, r.y() + 3, in && k.contains(mouseX, mouseY) ? IronManGui.RED : IronManGui.TEXT_MUTED, false);
+				if (in) {
+					hits.add(new Hit(k, order("drop.hint"), l.cross));
+				}
+				right = k.x() - 1;
+			}
+			g.drawString(font, l.right, right - font.width(l.right), r.y() + 3, l.rightCol, false);
+			g.drawString(font, IronManGui.fit(font, l.label, right - font.width(l.right) - r.x() - 8), r.x() + 4, r.y() + 3, l.col, false);
+			if (in) {
+				hits.add(new Hit(r, l.hint, l.run));
+			}
+		}
+		g.disableScissor();
+		if (over > 0) { // more than fits: how far down this is
+			int h = bottom - y, bar = Math.max(8, h * h / (h + over)), at = y + (h - bar) * panelScroll / over;
+			g.fill(x + w - 2, y, x + w, bottom, 0x60101318);
+			g.fill(x + w - 2, at, x + w, at + bar, IronManGui.CYAN_DIM);
+		}
 	}
 
 	private static void box(GuiGraphics g, Rect r, boolean hot) {
@@ -716,6 +887,10 @@ public final class IronManSuitCallScreen extends Screen {
 		if (cards.isEmpty()) {
 			return true;
 		}
+		if (chosen != null && tab != Tab.COMPARE && IronManSuitCompare.panel(width, height).contains(mx, my)) {
+			panelScroll -= (int) Math.round(dy * (IronManSuitCompare.ORDER_H + 2));
+			return true;
+		}
 		syncBar();
 		bar.mouseScrolled(dy);
 		scroll = bar.offset();
@@ -739,6 +914,13 @@ public final class IronManSuitCallScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int key, int scan, int mods) {
+		if (nameBox.isFocused() && naming() && key != GLFW.GLFW_KEY_ESCAPE) {
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				nameNow(SuitOrderPayload.PLACE_SAVE);
+				return true;
+			}
+			return super.keyPressed(key, scan, mods);
+		}
 		if (!cards.isEmpty()) {
 			int cols = IronManSuitCompare.columns(width);
 			int step = switch (key) {

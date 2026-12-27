@@ -1182,6 +1182,14 @@ public class IronManSentryEntity extends Entity {
 	void comeDown(ServerPlayer owner) {
 		cross = null;
 		trip = null;
+		if (after != null) { // v0.18.11 (user): it was not coming to them, but to a place here
+			SentryDuty next = after;
+			after = null;
+			calledIn = false;
+			setPhase(PHASE_IDLE);
+			giveDuty(next, 0f);
+			return;
+		}
 		int was = calledMode;
 		callTo(owner, 0f);
 		calledMode = was;
@@ -1206,6 +1214,240 @@ public class IronManSentryEntity extends Entity {
 		settleTicks = 0;
 		settleAt = null;
 		recordPosition((ServerLevel) level());
+	}
+
+	// ------------------------------------------------------------------ v0.18.11 (user): a job of its own (SentryDuty)
+
+	/** The one thing it is doing by itself, or null. */
+	private SentryDuty duty;
+	/** The Mk XIII on its way through dimensions: what it does once it is through, instead of coming to its owner. */
+	private SentryDuty after;
+
+	public SentryDuty duty() {
+		return duty;
+	}
+
+	void endDuty() {
+		duty = null;
+	}
+
+	SentryDuty after() {
+		return after;
+	}
+
+	/** Once it is through the dimensions it does {@code d}. */
+	public void afterwards(SentryDuty d) {
+		after = d;
+	}
+
+	/** Off on {@code d}, for {@code cost} of its charge; whatever it was doing is over. */
+	public void giveDuty(SentryDuty d, float cost) {
+		charge(-IronManEnergy.capacity(suitId()) * cost);
+		command = null;
+		fromDock = null;
+		joining = false;
+		returning = false;
+		settling = false;
+		post = null;
+		target = null;
+		trip = null;
+		flight = null;
+		clearLight();
+		setOpen(false);
+		crated = false;
+		endAuto();
+		setMode(REGULAR); // (a mode of its own only once it is there)
+		duty = d;
+		entranceDue = true;
+		slamAt = null;
+		slamTicks = 0;
+		roundFrom = null;
+		wake();
+		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+		recordPosition((ServerLevel) level());
+	}
+
+	/** Down on {@code spot}: here it is on duty from now on. */
+	void standAt(Vec3 spot, float yaw, int mode) {
+		boolean space = com.projecthero.mod.space.SpaceDimensions.isSpace(level().dimension());
+		flying = false;
+		setNoGravity(space);
+		setDeltaMovement(Vec3.ZERO);
+		moveTo(spot.x, spot.y, spot.z, yaw, 0f);
+		setYHeadRot(yaw);
+		setYBodyRot(yaw);
+		setMode(mode);
+		post = mode == REGULAR ? spot : null;
+		recordPosition((ServerLevel) level());
+	}
+
+	/** It can't get there: down to the nearest place to stand, and on guard. */
+	void comeToRest() {
+		trip = null;
+		flight = null;
+		settling = true;
+		settleTicks = 0;
+		settleAt = null;
+	}
+
+	/** Nearly empty, and told to look after itself: home to a platform, and its owner's orders remember where from. False when it can't. */
+	public boolean goHomeToCharge() {
+		ServerPlayer p = level() instanceof ServerLevel sl ? com.projecthero.mod.ironman.suit.StarboundCall.owner(sl.getServer(), ownerId) : null;
+		BlockPos dock = p == null || !powered() ? null : SentrySendHome.dock((ServerLevel) level(), ownerId, suitId(), this, blockPosition(), getUUID());
+		if (dock == null || duty != null && !duty.lasting()) {
+			return false; // (busy with something that ends by itself)
+		}
+		int mode = prevMode >= 0 ? prevMode : mode();
+		Vec3 at = duty != null ? duty.spot() : post != null ? post : position();
+		String name = duty != null ? duty.name() : "";
+		com.projecthero.mod.ironman.data.SuitOrders.Post back = new com.projecthero.mod.ironman.data.SuitOrders.Post(
+				net.minecraft.core.GlobalPos.of(level().dimension(), BlockPos.containing(at)), mode, getYRot(), name, duty != null && duty.job() == SentryDuty.Job.PATROL);
+		if (!flyHome(dock)) {
+			return false;
+		}
+		com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> o.post(suitId(), back));
+		return true;
+	}
+
+	/** On its feet where it is. */
+	void standStill() {
+		target = null;
+		walk(Vec3.ZERO);
+	}
+
+	void forgetTrip() {
+		trip = null;
+	}
+
+	/** What is in its cargo hold from now on ({@link com.projecthero.mod.ironman.suit.SuitHold}: written on the chestplate, so it is never anywhere twice). */
+	public void hold(List<ItemStack> all) {
+		ItemStack chest = stacks[1].copy();
+		com.projecthero.mod.ironman.suit.SuitHold.write(chest, all);
+		setStack(1, chest);
+	}
+
+	/** Where it left its round for a fight. */
+	private Vec3 roundFrom;
+
+	/** On its rounds: something to fight round here? Then that is what it does this tick. */
+	boolean fightHere(ServerLevel level, ServerPlayer owner) {
+		if (boltCooldown > 0) {
+			boltCooldown--;
+		}
+		if (target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0) {
+			LivingEntity was = target;
+			target = SentryFight.round(this, level, owner, was == null || roundFrom == null ? position() : roundFrom);
+			if (target == null) {
+				roundFrom = null;
+				if (was != null) {
+					firePlace = null;
+					trip = null;
+				}
+			} else if (roundFrom == null) {
+				roundFrom = position();
+				trip = null;
+			}
+		}
+		if (target == null) {
+			return false;
+		}
+		quietTicks = 0;
+		fightRound(level, owner, this, target);
+		fireAt(level, owner, 1f);
+		return true;
+	}
+
+	/** The House Party: with its owner, on whatever threatens them. */
+	void besideOwner(ServerLevel level, ServerPlayer owner, int slot) {
+		if (boltCooldown > 0) {
+			boltCooldown--;
+		}
+		quietTicks = 0;
+		if (entrance(level, owner, owner.position())) {
+			return;
+		}
+		if (target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0) {
+			target = SentryFight.pick(this, level, owner, hitMe != null && tickCount - hitMeAt < HeroTargets.RECENT_ATTACK_TICKS
+					&& level.getEntity(hitMe) instanceof LivingEntity e ? e : null);
+		}
+		if (distanceTo(owner) > JOINED || travelling() && trip.fits(owner)) {
+			com.projecthero.mod.ironman.suit.EraThreeCall.escort(this);
+			travel(owner, landingSpot(level, owner));
+			return;
+		}
+		if (target != null) {
+			fightRound(level, owner, owner, target);
+			fireAt(level, owner, 1f);
+			return;
+		}
+		firePlace = null;
+		double a = Math.toRadians(owner.getYRot() - 90) + slot * Math.PI * 0.2; // a ring, the first one behind them
+		Vec3 spot = owner.position().add(Math.cos(a) * 3.6, 0, Math.sin(a) * 3.6);
+		if (!owner.onGround() && !owner.isInWater()) {
+			flyTowards(spot, Math.min(2.4, 0.35 + spot.distanceTo(position()) * 0.12));
+		} else {
+			goTo(com.projecthero.mod.ironman.ability.EraOneMk34Access.groundAt(owner, spot.add(0, 0.8, 0)), owner.getEyePosition().add(owner.getLookAngle().scale(20)));
+		}
+	}
+
+	// ------------------------------------------------------------------ v0.18.11 (user): coming down hard into a fight
+
+	/** It has just been sent into something: the next enemy near where it is going gets it on the head. */
+	private boolean entranceDue;
+	private Vec3 slamAt, slamTop;
+	private int slamTicks;
+
+	/** On its way to {@code to}: is it coming down on somebody? True = that was this tick. */
+	boolean entrance(ServerLevel level, ServerPlayer owner, Vec3 to) {
+		if (slamTicks < 0) { // down, one knee on the ground
+			slamTicks++;
+			standStill();
+			return true;
+		}
+		if (slamAt != null) {
+			if (slamTop != null && (position().distanceTo(slamTop) < 1.2 || slamTicks > 14)) {
+				slamTop = null;
+			}
+			flyTowards(slamTop == null ? slamAt : slamTop, slamTop == null ? 1.7 : 1.1);
+			double off = position().distanceTo(slamAt);
+			if (slamTop == null && (off < 0.8 || verticalCollisionBelow && off < 4)) {
+				slamAt = null;
+				slamTicks = -SentryArrival.KNEEL;
+				flying = false;
+				setNoGravity(false);
+				setDeltaMovement(Vec3.ZERO);
+				SentryArrival.land(this, level, owner);
+			} else if (++slamTicks > 40) {
+				slamAt = null; // something is in the way after all
+				slamTicks = 0;
+			}
+			return true;
+		}
+		if (!entranceDue || !flying || distanceToSqr(to) > 26 * 26 || tickCount % 3 != 0) {
+			return false;
+		}
+		slamAt = SentryArrival.spot(this, level, owner, to);
+		if (slamAt == null) {
+			return false;
+		}
+		slamTop = getY() < slamAt.y + SentryArrival.HIGH ? SentryArrival.top(this, slamAt) : null;
+		entranceDue = false;
+		slamTicks = 0;
+		trip = null;
+		target = null;
+		return true;
+	}
+
+	/** Client: ticks it still kneels after a hard landing. */
+	private int kneel;
+
+	@Override
+	public void handleEntityEvent(byte id) {
+		if (id == SentryArrival.EVENT) {
+			kneel = SentryArrival.KNEEL;
+		} else {
+			super.handleEntityEvent(id);
+		}
 	}
 
 	/** Hanging in the air. */
@@ -1522,6 +1764,9 @@ public class IronManSentryEntity extends Entity {
 		phaseTicks = 0;
 		fromAfar = false;
 		settling = false;
+		if (p != PHASE_IDLE) {
+			duty = null; // v0.18.11 (user): called, put on, lent or sent home: that ends what it was doing by itself
+		}
 		if (p != PHASE_IDLE) {
 			wake();
 		}
@@ -2492,6 +2737,9 @@ public class IronManSentryEntity extends Entity {
 		}
 		if (eraThree()) {
 			tickReactor(owner); // v0.18.11
+			if (duty != null && duty.under()) {
+				quietTicks = 0; // (nothing charges in flight)
+			}
 			boolean low = reactor < IronManEnergy.capacity(suitId()) * com.projecthero.mod.ironman.suit.SuitWarnings.LOW;
 			if (low && !saidLow) {
 				com.projecthero.mod.ironman.suit.SuitWarnings.warn(this, "low"); // v0.18.11 (user): once, until it has charged again
@@ -2509,6 +2757,13 @@ public class IronManSentryEntity extends Entity {
 			setCommand(null); // v0.18.11
 		}
 		if (fromDock != null && goBackToRack(level, owner)) {
+			return;
+		}
+		if (owner != null && tickCount % 40 == 0 && fromDock == null && powered() && !isOpen() && Math.min(energy(), reactorCharge())
+				< IronManEnergy.capacity(suitId()) * com.projecthero.mod.ironman.suit.SuitWarnings.LOW && com.projecthero.mod.ironman.suit.SuitErrands.goHomeLow(owner, this)) {
+			return; // v0.18.11 (user): to its platform, to charge
+		}
+		if (duty != null && powered() && command == null && duty.tick(this, level, owner)) {
 			return;
 		}
 		if (!powered()) {
@@ -3088,7 +3343,8 @@ public class IronManSentryEntity extends Entity {
 		catchStartY = getY();
 		catchRush = SentryCatch.rushed(owner, catchFrom.length());
 		catchLength = SentryCatch.diveTicks(catchFrom.length(), catchRush);
-		getEntityData().set(STEP_TICK, catchRush ? -catchLength : catchLength);
+		catchMove = catchRush ? 0 : getRandom().nextInt(SentryCatch.MOVES); // v0.18.11 (user)
+		getEntityData().set(STEP_TICK, (catchRush ? -1 : 1) * (catchLength + 100 * catchMove));
 		setOpen(false);
 		flying = true;
 		setNoGravity(true);
@@ -3119,7 +3375,10 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 			float k = SentryCatch.ease(phaseTicks / (float) catchLength);
-			Vec3 at = SentryCatch.divePlace(owner.position(), catchFrom, catchStartY, k);
+			Vec3 straight = SentryCatch.divePlace(owner.position(), catchFrom, catchStartY, k), at = straight.add(SentryCatch.detour(catchMove, k, owner.getYRot()));
+			if (catchMove != 0 && !clearTo(at)) {
+				at = straight; // no room for the fancy way
+			}
 			if (at.distanceToSqr(owner.position()) > 2.25 && !clearTo(at)) { // a wall came between: round it, the ordinary way
 				endCatch(owner);
 				return;
@@ -3184,7 +3443,20 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11 (synced): how long the dive of a catch takes. */
 	public int catchTicks() {
-		return Math.abs(getEntityData().get(STEP_TICK));
+		return Math.abs(getEntityData().get(STEP_TICK)) % 100;
+	}
+
+	private int catchMove;
+
+	/** v0.18.11 (user, synced): which of the {@link SentryCatch#MOVES} ways it catches them. */
+	public int catchMove() {
+		return Math.abs(getEntityData().get(STEP_TICK)) / 100;
+	}
+
+	/** Gametests and films: this catch is that move. */
+	public void catchMoveForTests(int move) {
+		catchMove = move;
+		getEntityData().set(STEP_TICK, (catchRush ? -1 : 1) * (catchLength + 100 * move));
 	}
 
 	/** v0.18.11 (synced): the quick version of the catch, when the ground is near? */
@@ -3209,7 +3481,7 @@ public class IronManSentryEntity extends Entity {
 	public Vec3 catchOffset(float partialTick) {
 		boolean closing = stepKind() == STEP_CATCH;
 		float age = stepAge(partialTick);
-		float pitch = (float) Math.toRadians(SentryCatch.pitch(closing, age, catchTicks(), catchRushed()));
+		float pitch = (float) Math.toRadians(SentryCatch.pitch(closing, age, catchTicks(), catchRushed(), catchMove()));
 		double near = closing ? 1f - SentryCatch.ease(age / SentryCatch.DRAW_IN_TICKS) : SentryCatch.ease(age / (float) Math.max(1, catchTicks()));
 		Vec3 fwd = forward();
 		// "behind" in a body pitched forward by this much
@@ -3220,7 +3492,7 @@ public class IronManSentryEntity extends Entity {
 		Entity who = level().getEntity(stepperId());
 		Vec3 at = who == null ? Vec3.ZERO : who.getPosition(partialTick);
 		return SentryCatch.divePlace(at, diveFrom, who == null ? diveFrom.y : diveStartY, SentryCatch.ease(age / (float) Math.max(1, catchTicks())))
-				.subtract(at).add(back);
+				.subtract(at).add(SentryCatch.detour(catchMove(), SentryCatch.ease(age / (float) Math.max(1, catchTicks())), who == null ? 0f : who.getYRot())).add(back);
 	}
 
 	@Override
@@ -4881,7 +5153,7 @@ public class IronManSentryEntity extends Entity {
 
 	private void fireAt(ServerLevel level, ServerPlayer owner, float link) {
 		tight = false;
-		if (command != null) { // v0.18.11 (user): never into a friend, a pet or a villager
+		if (command != null || duty != null) { // v0.18.11 (user): never into a friend, a pet or a villager
 			if (SentryFight.friendInLine(this, level, owner, getEyePosition(), target, com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId()))) {
 				faceTowards(target.position());
 				return;
@@ -4930,12 +5202,12 @@ public class IronManSentryEntity extends Entity {
 		return returning;
 	}
 
-	/** House Party: turn to the spot. */
+	/** Focus Fire: turn to the spot. */
 	public void aimAt(Vec3 at) {
 		faceTowards(at);
 	}
 
-	/** House Party: this suit's part of it (the commander's fire does the damage). */
+	/** Focus Fire: this suit's part of it (the commander's fire does the damage). */
 	public void partyShot(ServerPlayer owner, Vec3 at) {
 		faceTowards(at);
 		shotsFired++;
@@ -4964,6 +5236,10 @@ public class IronManSentryEntity extends Entity {
 	private void runCommand(ServerLevel level, ServerPlayer owner, boolean retarget) {
 		Entity chief = com.projecthero.mod.ironman.ability.era1.EraThreeLegion.commander(this, owner);
 		boolean regroup = command.kind() == com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Kind.REGROUP;
+		if (chief != null && entrance(level, owner, owner.position())) {
+			joining = false;
+			return;
+		}
 		if (chief != null && joining) {
 			double d = distanceTo(owner);
 			if (d > JOINED && !(travelling() && (trip.shutIn() || trip.waited() > HOME_WAIT))) {
@@ -5054,6 +5330,7 @@ public class IronManSentryEntity extends Entity {
 	/** The squad has called: over to its commander first, then the order. */
 	public void joinSquad() {
 		joining = true;
+		entranceDue = true;
 		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 0.9f);
 	}
 
@@ -5752,6 +6029,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		IronManEnergy.setEnergy(owner, sid, e);
 		IronManEnergy.setIntegrity(owner, sid, i);
+		countsAtOnce(owner);
 		owner.inventoryMenu.broadcastChanges();
 		if (hulkbuster()) {
 			IronManSounds.play(owner, IronManSounds.POWER_UP, 0.9f, 1.0f);
@@ -5767,6 +6045,19 @@ public class IronManSentryEntity extends Entity {
 		getEntityData().set(BUSY, true);
 	}
 
+	/** v0.18.11: vanilla only counts new armour from its wearer's next tick on, and a hit in between killed somebody a rescue had just saved. */
+	private static void countsAtOnce(ServerPlayer owner) {
+		for (EquipmentSlot slot : SLOTS) {
+			owner.getItemBySlot(slot).forEachModifier(slot, (attribute, modifier) -> {
+				var a = owner.getAttribute(attribute);
+				if (a != null) {
+					a.removeModifier(modifier.id());
+					a.addTransientModifier(modifier);
+				}
+			});
+		}
+	}
+
 	/** Fall inert as the four pieces right here (stamped). Only {@code /kill} does this. */
 	public void dropPieces() {
 		if (level().isClientSide() || isRemoved()) {
@@ -5774,6 +6065,12 @@ public class IronManSentryEntity extends Entity {
 		}
 		for (ItemStack s : takeAll()) {
 			if (!s.isEmpty()) {
+				for (ItemStack in : com.projecthero.mod.ironman.suit.SuitHold.read(s)) { // v0.18.11: what it carried lies beside it
+					if (!in.isEmpty()) {
+						spawnAtLocation(in, 0.5f);
+					}
+				}
+				com.projecthero.mod.ironman.suit.SuitHold.write(s, List.of());
 				spawnAtLocation(s, 0.5f);
 			}
 		}
@@ -6160,6 +6457,19 @@ public class IronManSentryEntity extends Entity {
 			w[P_LEAN] = 8f;
 			w[P_BOB] = -0.04f;
 			flourish = 0;
+		} else if (kneel > 0) {
+			// v0.18.11 (user): down hard: one knee and one fist on the ground, the other arm back, then the head comes up
+			kneel--;
+			w[P_RLEG_X] = 62f;
+			w[P_LLEG_X] = -58f;
+			w[P_LEAN] = 26f;
+			w[P_RARM_X] = -34f;
+			w[P_RARM_Z] = 6f;
+			w[P_LARM_X] = 58f;
+			w[P_LARM_Z] = -26f;
+			w[P_BOB] = -0.5f;
+			w[P_HEAD_X] = kneel > SentryArrival.KNEEL / 2 ? 24f : -26f;
+			flourish = 0;
 		} else if (stepKind() == STEP_DIVE && !isOpen()) {
 			// v0.18.11: diving after them, arms back along the body
 			w[P_RARM_X] = 14f;
@@ -6334,6 +6644,7 @@ public class IronManSentryEntity extends Entity {
 		lightPos = tag.contains("Light") ? BlockPos.of(tag.getLong("Light")) : null;
 		setPhase(PHASE_IDLE);
 		settling = tag.getBoolean("Settling"); // v0.18.11
+		duty = tag.contains("Duty") ? SentryDuty.load(tag.getCompound("Duty")) : null; // v0.18.11
 		fromDock = tag.contains("FromDock") ? BlockPos.of(tag.getLong("FromDock")) : null;
 		if (tag.contains("HomeDock")) {
 			// v0.15.15: saved mid send-home -- carry on flying home
@@ -6388,6 +6699,9 @@ public class IronManSentryEntity extends Entity {
 		tag.putBoolean("Open", isOpen());
 		tag.putBoolean("OpenBack", isOpen() && back());
 		tag.putBoolean("Crated", crated);
+		if (duty != null) {
+			tag.put("Duty", duty.save()); // v0.18.11
+		}
 		if (strikeHome != null) {
 			tag.putDouble("StrikeHomeX", strikeHome.x);
 			tag.putDouble("StrikeHomeY", strikeHome.y);

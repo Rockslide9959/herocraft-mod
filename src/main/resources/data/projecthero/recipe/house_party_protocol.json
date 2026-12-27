@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " A ",
+    "CNC",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "projecthero:ai_core"
+    },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
+    "C": {
+      "item": "projecthero:stark_circuit"
+    }
+  },
+  "result": {
+    "id": "projecthero:house_party_protocol",
+    "count": 1
+  }
+}

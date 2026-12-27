@@ -5847,7 +5847,7 @@ C (the order) fills an incomplete squad (three at most): parked suits near you f
 second Legion) with the most charge and integrity, from any distance in the dimension (`ability/era1/LegionCalls`).
 
 * C looking up: call in and gather. C on an enemy or the ground: those with you go at once, the late ones join in as they arrive. C looking up with
-  all of them gathered: dismissed.
+  all of them gathered: dismissed. While looking up the HUD says which of the three the next tap does (`EraThreeLegion.Next`).
 * Same cost as any call (3% to 30%); a racked suit needs that plus 6% charge, and 25% integrity.
 * The pieces stay on the rack until its land has loaded and the suit lifts off, in one tick. It knows its platform (`fromDock`).
 * Dismissed, Legion off, dead, logged out, another dimension, below 6% charge or 10% integrity: a suit off a platform flies home and racks itself
@@ -5880,3 +5880,47 @@ is always seen first. One in this dimension goes before it. Every other Mark sti
 * Lines: `message.projecthero.ironman.starbound_call.*`.
 
 **Tests:** `IronManStarboundCallGameTests`.
+
+### The Armour menu: status, changing suits, the rescue (v0.18.11, user: "Build all of it please")
+
+`IronManSuitCallScreen` lists every suit of yours, wherever it is, with what it is doing (`suit/SuitStatus`, sent every 8 ticks while the menu is
+open: `SuitOrderPayload.WATCH` -> `SuitStatusPayload`). The three lines on a card open its orders in the panel. What a player picks is
+`data/SuitOrders` (attachment `SUIT_ORDERS`, saved, kept through death); every click is checked again in `suit/SuitMenuOrders`. With a suit on it
+opens from the I screen. Hulkbusters and the Mk I to V take no orders, and the panel says so.
+
+* **Changing suits** (`entity/SuitSwap`, `SOURCE_SWAP`): with a suit on, click a parked Mk VI or later. It flies up beside you as in any call; the
+  tick it opens, the worn one slips off the other way (`PHASE_SLIP`) and flies home. You hang where you are (a gravity modifier that is never
+  saved) and nothing hurts you until the new one is shut. No free platform: the old one waits next to you.
+* **The rescue** (`entity/SuitEmergency`): under 6 health with no Iron Man suit on, every 3 minutes at most. A parked suit first, else one off a
+  platform. Within 300 blocks the latest Mark, farther away the nearest one. It hovers between you and whoever hit you last before it closes. On for
+  every suit, off per suit in the menu.
+* **Warnings** (`suit/SuitWarnings`): attacked, or under 15% charge; once a minute per suit at most, low only once until it has charged.
+* **A squad mate in a sent suit** takes hits as its owner would (`entity/LentArmour`): armour, toughness, Resistance, Protection and what the Mark
+  shrugs off; what lands costs their health and the suit's integrity. Their own armour counts only where it is better. Pets still take nothing.
+
+**Tests:** `IronManSuitOrdersGameTests`, `IronManLendGameTests` (the same hits on both).
+
+### Jobs for parked suits, cargo, the House Party (v0.18.11, user: "Build all of it please")
+
+A parked suit does ONE thing by itself: `entity/SentryDuty` (saved with the suit, nested `Before` for what it goes back to). A new order replaces
+it; being called, put on, lent or sent home ends it. Orders come from the Armour menu (`SuitMenuOrders` -> `suit/SuitErrands`), which finds the
+suit: standing, in unloaded land (loaded for it), or on a platform. Suits that take orders: `SentrySend.kind` (not the Hulkbusters, not Mk I to V).
+
+* **Favourites:** everyday, Nether, underwater, space. Tap H with nothing parked and it comes off its platform, without any gear.
+* **Charges itself** (off by default, per suit): under 15% it flies home, at 90% it goes back to its post and mode (`SuitOrders.Post`). Its
+  platform's land stays loaded meanwhile. A suit you call or put on forgets its post.
+* **PLACE:** 8 named places. Flies there, stands guard. Your own dimension only; the Mk XIII may come from another one.
+* **PATROL:** 4 routes of 2 to 8 points, 3 blocks apart at least. Flies to the nearest point from anywhere in the dimension. Rests 2 s per point, fights enemies within 22 blocks of where it left the round,
+  skips a point it can't reach. Costs what following costs. After that, where nobody loads the land it waits (no tickets). No fighting without its owner online.
+* **FETCH and cargo** (`suit/SuitHold`): 9 slots in the `minecraft:container` component of the suit's own chestplate, so cargo is always exactly
+  where the suit is. A racked suit unloads into containers beside its platform (only ones its owner may open, only while they are online). The list
+  holds 3 kinds. Nothing that holds items itself goes in. A destroyed suit drops it.
+* **PARTY** (`suit/HouseParty`, gear `house_party_protocol` in the one Stark Gear slot): up to 10 suits with 30% charge, 25% each, 60 s, then racked
+  ones fly home and parked ones do what they did before. 15 minutes until the next (`SuitOrders.partyAt`, overworld time). Gear off, owner dead or
+  in another dimension: over. The Mk XIV's Shift+G is now called **Focus Fire** (ids still say `house_party`).
+* **Coming down hard** (`entity/SentryArrival`): sent to a place, a party or the Legion's squad with an enemy near: it dives beside them, 6 damage and
+  knockback within 4.5 blocks, enemies only, no block touched, then kneels 14 ticks.
+* **Three catches** (`SentryCatch.MOVES`): the somersault, a spiral round you, and from below. Picked at random, the hurried catch is always the first.
+* `equipOnto` counts the armour at once (vanilla waits for the wearer's next tick, and a hit in between killed a rescued player).
+
+**Tests:** `IronManSuitJobsGameTests`, `IronManHousePartyGameTests`.

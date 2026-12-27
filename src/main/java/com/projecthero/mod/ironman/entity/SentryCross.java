@@ -78,7 +78,7 @@ final class SentryCross {
 			suit.breakOff("moved");
 			return;
 		}
-		if (IronManArmor.wearingAnyIronMan(p)) {
+		if (IronManArmor.wearingAnyIronMan(p) && suit.after() == null) {
 			suit.breakOff(null);
 			return;
 		}
@@ -287,6 +287,7 @@ final class SentryCross {
 		if (suit.changeDimension(new DimensionTransition(to, at, Vec3.ZERO, suit.getYRot(), 0f, DimensionTransition.DO_NOTHING)) instanceof IronManSentryEntity next) {
 			SentryCross on = new SentryCross(next, goal, legs);
 			next.crossed(on);
+			next.afterwards(suit.after());
 			IronManSounds.play(next, IronManSounds.THRUSTER, 1.0f, 1.0f);
 		} else if (!suit.isRemoved()) {
 			suit.breakOff("no_way");

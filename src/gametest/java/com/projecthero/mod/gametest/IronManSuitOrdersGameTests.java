@@ -110,7 +110,14 @@ public class IronManSuitOrdersGameTests implements FabricGameTest {
 		h.assertTrue(s.calledIn(), "less: it comes by itself");
 		h.assertTrue(SuitOrders.of(p).emergencyAt() > h.getLevel().getGameTime() + SuitEmergency.COOLDOWN_TICKS - 5, "not again for three minutes");
 		int[] between = { 0 };
-		h.onEachTick(() -> between[0] = Math.max(between[0], s.shieldedFor()));
+		boolean[] on = { false };
+		h.onEachTick(() -> {
+			between[0] = Math.max(between[0], s.shieldedFor());
+			if (!on[0] && !p.isRemoved() && IronManArmor.wearingFullSuit(p, EraThree.SENTINEL)) {
+				on[0] = true;
+				h.assertTrue(p.getArmorValue() >= 15, "it counts from the first tick on, not from their next one: " + p.getArmorValue());
+			}
+		});
 		h.succeedWhen(() -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL), "it is on");
 			h.assertTrue(between[0] > 0, "it stood between them first");
@@ -162,7 +169,7 @@ public class IronManSuitOrdersGameTests implements FabricGameTest {
 	public void thePanelFitsTheSmallestScreen(GameTestHelper h) {
 		Rect panel = IronManSuitCompare.panel(320, 240), under = IronManSuitCompare.underTabs(panel);
 		h.assertTrue(panel.x() >= 0 && panel.right() <= 320 && under.bottom() == panel.bottom(), "inside: " + panel);
-		h.assertTrue(IronManSuitCompare.tab(panel, 1, 2).right() == panel.right(), "two tabs across");
+		h.assertTrue(IronManSuitCompare.tab(panel, 2, 3).right() == panel.right(), "three tabs across");
 		h.assertTrue(under.h() >= 4 * 10 + 6 * (IronManSuitCompare.ORDER_H + 2), "four lines and six orders fit: " + under);
 		Rect card = IronManSuitCompare.card(0, 320, 0), corner = IronManSuitCompare.chooser(card);
 		h.assertTrue(corner.right() < card.right() && corner.y() > card.y(), "the corner is in the card");

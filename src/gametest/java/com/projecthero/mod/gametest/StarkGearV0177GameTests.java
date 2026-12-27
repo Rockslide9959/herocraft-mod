@@ -196,6 +196,11 @@ public class StarkGearV0177GameTests implements FabricGameTest {
 		h.assertTrue(12 + lines * 9 + 3 * 3 + 2 * StarkGearLayout.PAD <= StarkGearLayout.PANEL_H, "the implant's description fits (" + lines + " lines)");
 		h.assertTrue(12 + IronManUiLayout.wrapLines(t(StarkGearLayout.infoKeys(false)[0]), iw, IronManUiLayout::approxWidth) * 9
 				<= StarkGearLayout.PANEL_H, "the empty-slot text fits");
+		int party = IronManUiLayout.wrapLines(t("item.projecthero.house_party_protocol"), iw, IronManUiLayout::approxWidth);
+		for (String k : StarkGearLayout.partyKeys()) {
+			party += IronManUiLayout.wrapLines(t(k), iw, IronManUiLayout::approxWidth);
+		}
+		h.assertTrue(12 + party * 9 + 3 * 3 + 2 * StarkGearLayout.PAD <= StarkGearLayout.PANEL_H, "the House Party Protocol's description fits (" + party + " lines)");
 		for (String k : StarkGearLayout.allInfoKeys()) {
 			t(k);
 		}

@@ -54,6 +54,7 @@ public final class SentryLend {
 	public static void initialize() {
 		SuitSwap.initialize(); // v0.18.11 (user)
 		SuitEmergency.initialize();
+		com.projecthero.mod.ironman.suit.SuitErrands.initialize();
 		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			// one click arrives twice, first with the point it hit: only the second counts, or the suit would be called straight back
 			if (hit != null || world.isClientSide || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer owner)
@@ -100,6 +101,7 @@ public final class SentryLend {
 		SuitSwap.clearSessionState();
 		SuitEmergency.clearSessionState();
 		com.projecthero.mod.ironman.suit.SuitStatus.clearSessionState();
+		com.projecthero.mod.ironman.suit.SuitErrands.clearSessionState();
 		com.projecthero.mod.ironman.suit.SuitWarnings.clearSessionState();
 		LentArmour.clearSessionState();
 		PetBoost.clearSessionState();
