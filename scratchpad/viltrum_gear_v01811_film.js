@@ -1,7 +1,7 @@
 // v0.18.11: ViltrumGearHarness output -> docs/screenshots/v0.18.11/viltrumite_gear: stills, and every film_* as an MP4 (10 fps, a frame every 2 ticks) + a sheet.
 //   node scratchpad/viltrum_gear_v01811_film.js <out dir> [frames on the sheet]
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe', base = process.argv[2], N = +(process.argv[3] || 24), out = path.join(__dirname, '../docs/screenshots/v0.18.11/viltrumite_gear');
+const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe', base = process.argv[2], N = +(process.argv[3] || 24), out = process.env.OUT || path.join(__dirname, '../docs/screenshots/v0.18.11/viltrumite_gear');
 fs.mkdirSync(out, { recursive: true });
 const shots = path.join(base, 'screenshots'); if (fs.existsSync(shots)) for (const f of fs.readdirSync(shots)) fs.copyFileSync(path.join(shots, f), path.join(out, f));
 for (const dir of fs.readdirSync(base).filter(d => d.startsWith('film_'))) {

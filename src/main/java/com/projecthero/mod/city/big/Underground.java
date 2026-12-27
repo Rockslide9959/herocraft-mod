@@ -479,18 +479,8 @@ public final class Underground {
 			}
 			int drop = s.level - s.floor;
 			int flights = (drop + 2) / 3;
-			Direction out = s.alongX ? side > 0 ? Direction.NORTH : Direction.SOUTH : side > 0 ? Direction.WEST : Direction.EAST;
-			int gate = out == Direction.NORTH ? 0 : out == Direction.EAST ? 1 : out == Direction.SOUTH ? 2 : 3;
-			int[] front = switch (s.facing) {
-				case 1 -> new int[] {0, 3};
-				case 2 -> new int[] {0, 1};
-				case 3 -> new int[] {1, 2};
-				default -> new int[] {2, 3};
-			};
-			int start = Math.floorMod(front[0] - flights, 4);
-			if (start == gate) {
-				start = Math.floorMod(front[1] - flights, 4);
-			}
+			int gate = gate(s);
+			int start = start(s);
 			for (int y = s.floor - 1; y < s.level; y++) {
 				for (int a = -4; a <= 4; a++) {
 					for (int b = -4; b <= 4; b++) {
@@ -547,6 +537,63 @@ public final class Underground {
 				c.set(s.u + a, s.level + 1, s.v + b, CityPainter.rail(Blocks.GLASS_PANE, !flat, flat, !flat, flat));
 			}
 		}
+	}
+
+	/** On which side of the shaft the corridor to the trains begins. */
+	private static int gate(Shaft s) {
+		int side = (s.alongX ? s.v : s.u) - s.mid > 0 ? 1 : -1;
+		Direction out = s.alongX ? side > 0 ? Direction.NORTH : Direction.SOUTH : side > 0 ? Direction.WEST : Direction.EAST;
+		return out == Direction.NORTH ? 0 : out == Direction.EAST ? 1 : out == Direction.SOUTH ? 2 : 3;
+	}
+
+	/** In which corner the stairs begin at the bottom, so that they end at the pavilion's front. */
+	private static int start(Shaft s) {
+		int flights = (s.level - s.floor + 2) / 3;
+		int[] front = switch (s.facing) {
+			case 1 -> new int[] {0, 3};
+			case 2 -> new int[] {0, 1};
+			case 3 -> new int[] {1, 2};
+			default -> new int[] {2, 3};
+		};
+		int start = Math.floorMod(front[0] - flights, 4);
+		return start == gate(s) ? Math.floorMod(front[1] - flights, 4) : start;
+	}
+
+	/** The way down into a metro station: the landings from the street to the bottom, then the corridor's beginning; and places to stand along it. */
+	record WayDown(List<net.minecraft.core.BlockPos> steps, List<net.minecraft.core.BlockPos> spots) {
+	}
+
+	static WayDown wayDown(CityPlan p, Lot l) {
+		for (Shaft s : ways(p)) {
+			if (s.u != l.toU(5, l.d() - 9) || s.v != l.toV(5, l.d() - 9)) {
+				continue;
+			}
+			List<net.minecraft.core.BlockPos> up = new ArrayList<>();
+			int drop = s.level - s.floor;
+			int flights = (drop + 2) / 3;
+			int y = s.floor;
+			for (int i = 0; i <= flights; i++) {
+				int[] q = CORNER[Math.floorMod(start(s) + i, 4)];
+				up.add(new net.minecraft.core.BlockPos(p.cx + s.u + (q[0] < 0 ? -3 : 3), y + 1, p.cz + s.v + (q[1] < 0 ? -3 : 3)));
+				y += i == 0 && drop % 3 != 0 ? drop % 3 : 3;
+			}
+			int line = (s.alongX ? s.v : s.u) - s.mid;
+			int to = line > 0 ? -1 : 1;
+			List<net.minecraft.core.BlockPos> steps = new ArrayList<>(up.reversed());
+			steps.add(along(p, s, to * 5, 0));
+			List<net.minecraft.core.BlockPos> spots = new ArrayList<>();
+			int length = Math.max(1, Math.abs(line) - WIDE - 6);
+			for (int k = 0; k < 14; k++) {
+				spots.add(along(p, s, to * (6 + k * length / 14), k % 3 - 1));
+			}
+			return new WayDown(steps, spots.stream().distinct().toList());
+		}
+		return null;
+	}
+
+	/** In the corridor, so far from the shaft's middle towards the line. */
+	private static net.minecraft.core.BlockPos along(CityPlan p, Shaft s, int far, int aside) {
+		return new net.minecraft.core.BlockPos(p.cx + s.u + (s.alongX ? aside : far), s.floor + 1, p.cz + s.v + (s.alongX ? far : aside));
 	}
 
 	private static boolean facesGate(int a, int b, int gate) {

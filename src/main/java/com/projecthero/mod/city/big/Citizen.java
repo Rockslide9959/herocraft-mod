@@ -51,6 +51,8 @@ public final class Citizen {
 	java.util.concurrent.CompletableFuture<DayPlan> planning;
 	long missingSince = -1;
 	Walk walk;
+	/** Where they have gone below while the sirens go, or null. */
+	BlockPos shelter;
 
 	/** How far a real villager has got. */
 	/** Their brain works every so many ticks: 1 near a player, 2 or 3 further off. */
@@ -71,6 +73,9 @@ public final class Citizen {
 		long markAt;
 		BlockPos stroll;
 		long strollUntil;
+		/** Where they go in the drill with this number. */
+		int drill;
+		DayPlan.Part drillPart;
 	}
 
 	Citizen(int id) {

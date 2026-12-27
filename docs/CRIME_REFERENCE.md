@@ -251,7 +251,7 @@ Numbers: `projecthero_crime.json`, section `city` and the seven `trigger.weight.
 
 ## Design notes
 
-- **No bosses.** There is no boss, so the shared threat table does not apply.
+- **No bosses.** There is no boss, so the shared threat table does not apply. (Supervillain attacks do have one: CITY_REFERENCE, "Supervillain attacks". No crime starts by itself while one runs.)
 - **Victim damage.** A mugging is a hit counter rather than real health, so a thug's stone sword can't end it before a
   player 90 blocks away can get there.
 - **Ending a failed crime.** A failed crime uses `abort` after its own message. The framework's `fail` would also
