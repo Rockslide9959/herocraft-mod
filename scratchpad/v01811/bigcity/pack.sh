@@ -1,6 +1,7 @@
 #!/bin/bash
 # The finished jar with the harness in it, in a real game with the modpack's mods (Sodium, ImmediatelyFast, Entity Culling, ...).
 # The "herocraft test" instance is only read.   pack.sh <log> <seed> <jobs...>   (BIG=false: today's City)
+[ -n "$GAME_SLOT_HELD" ] || exec bash "C:/Users/ethan/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_75161d48-6694-404b-8196-b8911ecb7997/quiet_game.sh" city-generator bash "$0" "$@"
 R=build/realgame; M="/c/Users/ethan/curseforge/minecraft/Instances/herocraft test"; log="$1"; shift
 rm -rf $R; mkdir -p $R/mods $R/seed
 cp "$M"/mods/*.jar $R/mods/; rm -f $R/mods/projecthero-*.jar; cp -r "$M/config" $R/seed/
