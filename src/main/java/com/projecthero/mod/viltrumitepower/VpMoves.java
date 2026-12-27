@@ -243,7 +243,7 @@ public final class VpMoves {
 		if (!HeroTargets.canHarm(p, e) || isBoss(e) || e.isPassenger() || e.isVehicle() || e.getBbWidth() > 2.2f || isCarried(e)) {
 			return false;
 		}
-		// an ordinary Viltrumite (250 health) is over the shared limit, and wrestling them is what this power is for
+		// the shared grab leaves ordinary Viltrumites out; wrestling them is what this power is for
 		return e instanceof ViltrumiteEntity ? e.getMaxHealth() <= VpTable.GRAB_MAX_HEALTH : AbilityHelpers.isValidGrabTarget(e, p);
 	}
 

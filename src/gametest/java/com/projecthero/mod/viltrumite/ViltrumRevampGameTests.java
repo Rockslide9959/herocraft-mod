@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.phys.Vec3;
 
@@ -42,11 +41,6 @@ public class ViltrumRevampGameTests implements FabricGameTest {
 		return h;
 	}
 
-	private static void bare(ViltrumiteEntity v) {
-		v.getAttribute(Attributes.ARMOR).setBaseValue(0);
-		v.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(0);
-	}
-
 	private static float hit(ViltrumiteEntity v, net.minecraft.world.damagesource.DamageSource src, float amount) {
 		v.invulnerableTime = 0;
 		v.setHealth(v.getMaxHealth());
@@ -60,7 +54,6 @@ public class ViltrumRevampGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void powerlessPlayersDealAQuarter(GameTestHelper helper) {
 		ViltrumiteEntity v = viltrumite(helper, new Vec3(4.5, 2, 4.5), false);
-		bare(v);
 		Husk h = dummy(helper, new Vec3(2.5, 2, 2.5));
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		helper.assertTrue(!ViltrumiteEntity.powered(p), "a fresh player has no power");
@@ -76,7 +69,6 @@ public class ViltrumRevampGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aClashStaggersAndStaggeredTakesMore(GameTestHelper helper) {
 		ViltrumiteEntity v = viltrumite(helper, new Vec3(4.5, 2, 4.5), false);
-		bare(v);
 		Husk h = dummy(helper, new Vec3(2.5, 2, 2.5));
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setPos(helper.absoluteVec(new Vec3(2.5, 2, 4.5)));

@@ -45,6 +45,10 @@ import net.minecraft.world.phys.Vec3;
  * mob, so a player model (wide for men, slim for women) in the PlanetMinecraft uniform with one of twenty faces taken from skins found
  * online (v0.18.8, {@code scratchpad/viltrumite_faces}; {@link #variant}, saved; 0..{@code MEN-1} men, the rest women). About Kryptonian level: a powerless player in netherite can only run.
  *
+ * <p>v0.18.11 (user: "stay ... kind of on the same Y level as you"): it fights at its target's height ({@link #beside}): standing, or floating
+ * up to a block over the ground beside them. It only goes up for a move that needs it, at most once every {@link #ALOFT_CD} ticks, and
+ * after one it comes straight back down and gives them {@link #OPENING} ticks on their level to hit it.
+ *
  * <p>It flies (no pathfinder: it steers itself, hovers when close, dashes when far), opens on the <b>strongest-powered</b> player in range
  * ({@link #powerScore}) and then follows the shared threat table ({@link #threat}: whoever hurts it most clearly takes it), and fights with a four-hit punch combo, a grab and throw, a dive slam, and a sonic clap. Out of combat it
  * regenerates fast; it never flees, it fights to the end. It cruises a little slow, ramps into a faster chase (with a
@@ -125,8 +129,7 @@ public class ViltrumiteEntity extends Monster {
 	}
 
 	public static AttributeSupplier.Builder attributes(ViltrumKind k) {
-		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, k.health).add(Attributes.ARMOR, k.armour)
-				.add(Attributes.ARMOR_TOUGHNESS, k.toughness).add(Attributes.ATTACK_DAMAGE, k.punch).add(Attributes.MOVEMENT_SPEED, 0.3)
+		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, k.health).add(Attributes.ATTACK_DAMAGE, k.punch).add(Attributes.MOVEMENT_SPEED, 0.3)
 				.add(Attributes.FLYING_SPEED, k.speed).add(Attributes.FOLLOW_RANGE, 64.0).add(Attributes.KNOCKBACK_RESISTANCE, k.boss() ? 1.0 : 0.8)
 				.add(Attributes.STEP_HEIGHT, 1.0);
 	}
@@ -281,7 +284,7 @@ public class ViltrumiteEntity extends Monster {
 	public static final double DASH_SPEED = 2.0;
 	/** The dash wind-up (the tell): ticks between the flash and the burst. */
 	public static final int DASH_WIND_TICKS = 8;
-	public static final int DASH_STRIKE_CD = 90, FLYBY_CD = 160, SIDESTEP_CD = 60;
+	public static final int DASH_STRIKE_CD = 90, FLYBY_CD = 160, SIDESTEP_CD = 80;
 
 	public double cruiseSpeed() {
 		return speed() * CRUISE;
@@ -439,6 +442,7 @@ public class ViltrumiteEntity extends Monster {
 			return;
 		}
 		LivingEntity t = acquire();
+		watchFlight(t);
 		if (act != Act.NONE) {
 			actT++;
 			tickAct(t);
@@ -590,6 +594,7 @@ public class ViltrumiteEntity extends Monster {
 		dashStrikeCd--;
 		flybyCd--;
 		sidestepCd--;
+		aloftCd--;
 	}
 
 	/** Fast regeneration out of combat (5 s since the last hit): 1% of max health a second. It never retreats to heal. */
@@ -620,20 +625,183 @@ public class ViltrumiteEntity extends Monster {
 		}
 	}
 
-	/** Close in (cruise, ramping up into a chase when far or falling behind), hover near, dodge, and start a move. */
+	/** Close in (cruise, ramping up into a chase when far or falling behind), stay beside them at their height, dodge, and start a move. */
 	protected void chase(LivingEntity t) {
 		double dist = distanceTo(t);
 		face(t.getEyePosition());
 		double sp = updateChase(dist);
 		setPoseId(dist > 6 ? POSE_FLY : POSE_HOVER);
-		Vec3 side = new Vec3(-(t.getZ() - getZ()), 0, t.getX() - getX()).normalize().scale(Math.sin(tickCount * 0.05) * 0.8);
-		steer(t.position().add(side).add(0, 0.4, 0).add(position().subtract(t.position()).normalize().scale(1.6)), sp, chaseRamp > 0.5f ? 0.4 : 0.25);
+		Vec3 spot = beside(t, standOff(), stance());
+		if (opening > 0) {
+			sp = Math.max(sp, 1.2); // straight back down
+		}
+		steer(aroundBlocks(t, spot, sp), sp, chaseRamp > 0.5f || opening > 0 ? 0.4 : 0.25);
+		if (opening > 0) {
+			// a breather on their level: no dodge, no new move
+			if (Math.abs(spot.y - getY()) < 1.2 && dist < 5) {
+				opening--;
+			} else if (++openingLate > 60) {
+				opening = 0; // they went somewhere it can't follow: fight on
+			}
+			return;
+		}
 		if (watchForAttack(t)) {
 			return;
 		}
 		if (!pickMove(t, dist)) {
 			pickBasic(t, dist);
 		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.11: at your height
+
+	/** Ticks between two moves that take it into the air (Thula: less, {@link #aloftCooldown}). */
+	public static final int ALOFT_CD = 200;
+	/** Ticks beside you, not dodging and not starting anything, once it is back from the air. */
+	public static final int OPENING = 25;
+	private int aloftCd = 60, opening, openingLate;
+	private boolean aloft;
+	private int stanceT;
+	private double stance = 0.4;
+	private int climbT, climbStuck, aroundT, roofs;
+	private Vec3 around = Vec3.ZERO;
+
+	protected int aloftCooldown() {
+		return ALOFT_CD;
+	}
+
+	/** May it start a move that goes up now? */
+	protected boolean mayGoUp() {
+		return aloftCd <= 0;
+	}
+
+	/** A move that takes it up starts now: it owes an {@link #OPENING} afterwards. */
+	protected void goUp() {
+		aloft = true;
+		aloftCd = aloftCooldown();
+	}
+
+	public boolean opening() {
+		return opening > 0;
+	}
+
+	/** How far from the target's middle it stands: bigger ones a little further, so they don't stand inside you. */
+	protected double standOff() {
+		return 1.6 + Math.max(0, getBbWidth() - 0.6) * 0.5;
+	}
+
+	/** How high its feet are over the ground (or yours, in the air): standing about a third of the time, else floating, changed every 2-4 s. */
+	protected double stance() {
+		if (--stanceT <= 0) {
+			stanceT = 40 + random.nextInt(40);
+			int r = random.nextInt(6);
+			stance = r < 2 ? 0 : r < 4 ? 0.3 : 0.5 + random.nextDouble() * 0.3;
+		}
+		return stance;
+	}
+
+	/** The top of what one could stand on ({@code water}: or the water's face) under {@code x, z}, from {@code from} down {@code depth} blocks; NaN: nothing. */
+	protected double floor(double x, double z, double from, double depth, boolean water) {
+		for (int y = Mth.floor(from); y >= Mth.floor(from - depth); y--) {
+			BlockPos at = BlockPos.containing(x, y, z);
+			net.minecraft.world.level.block.state.BlockState s = level().getBlockState(at);
+			net.minecraft.world.phys.shapes.VoxelShape shape = s.getCollisionShape(level(), at);
+			double top = !shape.isEmpty() ? y + shape.max(net.minecraft.core.Direction.Axis.Y)
+					: water && !s.getFluidState().isEmpty() ? y + s.getFluidState().getHeight(level(), at) : Double.NaN;
+			if (!Double.isNaN(top) && top <= from + 1.0e-3) {
+				return top;
+			}
+		}
+		return Double.NaN;
+	}
+
+	/** The ground at {@code x, z} for a move along it: what is under its own height (a roof over it doesn't count), a step up included. */
+	protected double groundUnder(double x, double z) {
+		double f = floor(x, z, getY() + 1.3, 12, true);
+		return Double.isNaN(f) ? level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z)) : f;
+	}
+
+	/** Ticks the target has been off the ground without a break, and whose they are. */
+	private int offGround;
+	private LivingEntity watched;
+	/** Off the ground longer than this is flying; shorter is a jump, a throw or an uppercut, and it waits for them below. */
+	public static final int THROWN_TICKS = 40;
+
+	private void watchFlight(LivingEntity t) {
+		offGround = t == null || t != watched || t.onGround() || t.isInWater() || t.onClimbable() ? 0 : offGround + 1;
+		watched = t;
+	}
+
+	/** Really flying (creative-style flight, an elytra, or staying up by a power), not on the way down from a blow. */
+	protected boolean flying(LivingEntity t) {
+		return t.isFallFlying() || t instanceof Player p && p.getAbilities().flying || t.isNoGravity() || t == watched && offGround > THROWN_TICKS;
+	}
+
+	/** The height {@code t} fights at: their own feet when flying, else the ground they will come down on. */
+	protected double levelOf(LivingEntity t) {
+		if (t.onGround() || t.isInWater()) {
+			return t.getY();
+		}
+		double f = floor(t.getX(), t.getZ(), t.getY() + 0.1, flying(t) ? 1.2 : 16, true);
+		return Double.isNaN(f) ? t.getY() : f;
+	}
+
+	private boolean fits(Vec3 at) {
+		return level().noCollision(this, getDimensions(getPose()).makeBoundingBox(at).deflate(0.05));
+	}
+
+	/**
+	 * Where to fight {@code t} from: {@code gap} blocks to the side it is already on (level: how high it is now doesn't count), its feet
+	 * {@code lift} over the ground there. A wall there and it tries further round them; no room anywhere and it hangs right over them.
+	 */
+	protected Vec3 beside(LivingEntity t, double gap, double lift) {
+		Vec3 out = position().subtract(t.position()).multiply(1, 0, 1);
+		out = out.lengthSqr() < 1.0e-3 ? Vec3.directionFromRotation(0, getYRot()).scale(-1) : out;
+		double a = Math.atan2(out.z, out.x) + Math.sin(tickCount * 0.05) * 0.4, level = levelOf(t);
+		for (int i = 0; i < 8; i++) {
+			double turn = a + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * Math.PI / 4;
+			double x = t.getX() + Math.cos(turn) * gap, z = t.getZ() + Math.sin(turn) * gap;
+			double f = floor(x, z, level + 1.3, 2.6, !t.isInWater());
+			Vec3 at = new Vec3(x, (Double.isNaN(f) ? level : f) + lift, z);
+			if (fits(at) || lift > 0 && fits(at = at.add(0, -lift, 0))) {
+				return lift <= 0 ? at.add(0, -0.08, 0) : at; // standing: its feet pressed to the ground
+			}
+		}
+		return t.position().add(0, t.getBbHeight() + 0.1, 0);
+	}
+
+	/**
+	 * {@code spot}, or a detour when blocks are in the way: over them (a step, a wall, a hill), and if there is a roof on top, by turns low
+	 * along the ground (a doorway) and sideways. Down a hole it goes to the middle first.
+	 */
+	protected Vec3 aroundBlocks(LivingEntity t, Vec3 spot, double speed) {
+		Vec3 flat = spot.subtract(position()).multiply(1, 0, 1);
+		if (flat.lengthSqr() < 0.36 && Math.abs(spot.y - getY()) < 1.2) {
+			climbT = aroundT = climbStuck = 0;
+			return spot;
+		}
+		if (aroundT > 0) {
+			aroundT--;
+			return position().add(around.scale(3));
+		}
+		if (horizontalCollision) {
+			climbT = 8;
+		}
+		if (climbT > 0) {
+			climbT--;
+			if (verticalCollision && !onGround() && ++climbStuck > 6) {
+				climbStuck = climbT = 0;
+				aroundT = 20;
+				Vec3 d = flat.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : flat.normalize();
+				around = roofs++ % 2 == 0 ? new Vec3(d.x, -0.5, d.z) : random.nextBoolean() ? new Vec3(-d.z, 0, d.x) : new Vec3(d.z, 0, -d.x);
+			}
+			Vec3 on = flat.lengthSqr() < 1.0e-4 ? Vec3.ZERO : flat.normalize().scale(Math.min(1, flat.length()));
+			return position().add(on).add(0, 2, 0);
+		}
+		if (onGround() && spot.y < getY() - 1.2) {
+			return new Vec3(t.getX(), getY(), t.getZ()); // they are below the ledge it is on
+		}
+		return spot;
 	}
 
 	/** Named ones add their own moves here; true when one started. */
@@ -663,7 +831,7 @@ public class ViltrumiteEntity extends Monster {
 			}
 		} else if (pickDash(t, dist)) {
 			return;
-		} else if (dist < 14 && dist > 4 && diveCd <= 0 && random.nextInt(30) == 0) {
+		} else if (dist < 14 && dist > 4 && diveCd <= 0 && mayGoUp() && random.nextInt(30) == 0) {
 			start(Act.DIVE_RISE);
 			diveCd = 220;
 		} else if (dist < 8 && clapCd <= 0 && random.nextInt(40) == 0) {
@@ -675,6 +843,9 @@ public class ViltrumiteEntity extends Monster {
 	protected void start(Act a) {
 		act = a;
 		actT = 0;
+		if (a == Act.DIVE_RISE || a == Act.FLYBY) {
+			goUp();
+		}
 	}
 
 	/** v0.18.8: a grab; {@code drag} = the Grab and Drag along the ground instead of the throw. */
@@ -715,6 +886,11 @@ public class ViltrumiteEntity extends Monster {
 
 	protected void endAct() {
 		unstick(grabbed);
+		if (aloft) {
+			aloft = false;
+			opening = OPENING;
+			openingLate = 0;
+		}
 		act = Act.NONE;
 		actT = 0;
 		grabbed = null;
@@ -762,7 +938,7 @@ public class ViltrumiteEntity extends Monster {
 			return;
 		}
 		face(t.getEyePosition());
-		steer(t.position().add(position().subtract(t.position()).normalize().scale(1.2)).add(0, 0.2, 0), speed() * 1.2, 0.4);
+		steer(beside(t, standOff() - 0.4, 0.15), speed() * 1.2, 0.4);
 		int gap = comboGap();
 		if (actT % gap == 1) {
 			int hit = actT / gap;
@@ -825,7 +1001,7 @@ public class ViltrumiteEntity extends Monster {
 			return;
 		}
 		if (actT < 24) {
-			setDeltaMovement(new Vec3(0, 0.12, 0));
+			setDeltaMovement(new Vec3(0, 0.02, 0)); // off their feet, not off into the sky
 			Vec3 look = Vec3.directionFromRotation(0, getYRot());
 			Vec3 at = position().add(look.scale(1.1)).add(0, 0.2, 0);
 			if (level().noCollision(grabbed, grabbed.getDimensions(grabbed.getPose()).makeBoundingBox(at))) {
@@ -997,7 +1173,7 @@ public class ViltrumiteEntity extends Monster {
 		}
 		setPoseId(POSE_GRAB);
 		Vec3 next = position().add(dragDir.scale(1.0));
-		int ground = level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(next.x), Mth.floor(next.z));
+		double ground = groundUnder(next.x, next.z);
 		Vec3 self = new Vec3(next.x, Math.max(ground + 0.4, Math.min(getY(), ground + 1.2) - 0.4), next.z);
 		if (actT < 4) {
 			self = new Vec3(next.x, getY() + (ground + 0.6 - getY()) * 0.4, next.z);
@@ -1156,22 +1332,17 @@ public class ViltrumiteEntity extends Monster {
 	/** What a powerless player's blows are worth against a Viltrumite. */
 	public static final float POWERLESS_DAMAGE = 0.25f;
 	/**
-	 * v0.18.11 (user: "Yes, extra damage"): Viltrumite weapons are the best way to fight them. A blow struck with one ignores both what makes
-	 * every other weapon weak here ({@link #POWERLESS_DAMAGE} and their armour) and then lands for this much: soldiers, and the named ones.
+	 * v0.18.11 (user: "Yes, extra damage"): Viltrumite weapons are the best way to fight them. A blow struck with one ignores what makes a
+	 * powerless player's weapon weak here ({@link #POWERLESS_DAMAGE}) and lands for this much: soldiers, and the named ones.
 	 */
 	public static final float PLATING_DAMAGE = 1.5f, PLATING_DAMAGE_NAMED = 1.25f;
 
-	/** What a blow is multiplied by before armour: by who struck it, and with what. */
+	/** What a blow is multiplied by: by who struck it, and with what. */
 	protected float blowFactor(DamageSource source) {
 		if (com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem.struck(source)) {
 			return kind().boss() ? PLATING_DAMAGE_NAMED : PLATING_DAMAGE;
 		}
 		return source.getEntity() instanceof ServerPlayer sp && !powered(sp) ? POWERLESS_DAMAGE : 1f; // v0.18.8: without a power, run
-	}
-
-	@Override
-	protected float getDamageAfterArmorAbsorb(DamageSource source, float damage) {
-		return com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem.struck(source) ? damage : super.getDamageAfterArmorAbsorb(source, damage);
 	}
 
 	// ---------------------------------------------------------------- the dive slam
@@ -1313,7 +1484,7 @@ public class ViltrumiteEntity extends Monster {
 			windUp(Act.DASH_STRIKE);
 			return true;
 		}
-		if (dist > 7 && dist < 20 && flybyCd <= 0 && random.nextInt(25) == 0) {
+		if (dist > 7 && dist < 20 && flybyCd <= 0 && mayGoUp() && random.nextInt(25) == 0) {
 			windUp(Act.FLYBY);
 			return true;
 		}
@@ -1370,6 +1541,9 @@ public class ViltrumiteEntity extends Monster {
 
 	private void tickDashStrike(LivingEntity t) {
 		setPoseId(POSE_FLY);
+		if (verticalCollision && dashDir.y < 0) {
+			dashDir = dashDir.multiply(1, 0, 1).normalize(); // along the ground, not into it
+		}
 		setDeltaMovement(dashDir.scale(DASH_SPEED));
 		dashTrail();
 		if (t instanceof Player p && clashes(p)) {
@@ -1383,7 +1557,7 @@ public class ViltrumiteEntity extends Monster {
 			setPoseId(POSE_PUNCH_R);
 			return;
 		}
-		if (actT >= 12 || horizontalCollision || verticalCollision && actT > 2) {
+		if (actT >= 12 || horizontalCollision) {
 			setDeltaMovement(getDeltaMovement().scale(0.3));
 			endAct();
 		}
@@ -1416,32 +1590,32 @@ public class ViltrumiteEntity extends Monster {
 		}
 		face(t.getEyePosition());
 		chaseRamp = 1f;
-		steer(t.position().add(0, 1.0, 0), chaseSpeed(), 0.25);
+		steer(beside(t, standOff(), 0.3), chaseSpeed(), 0.25);
 		if (actT >= 12) {
 			endAct();
 		}
 	}
 
 	/**
-	 * The Sidestep: when the target swings at it (within 6, looking at it) or points a beam at it, it dodges sideways -- 60% of the
-	 * time, at most once every {@link #SIDESTEP_CD} ticks. True when it dodged.
+	 * The Sidestep: when the target points a beam at it (60% of the time) or swings at it (within 6, looking at it; v0.18.11: 35%, or your
+	 * sword would hit air all fight), it dodges sideways, at most once every {@link #SIDESTEP_CD} ticks. True when it dodged.
 	 */
 	protected boolean watchForAttack(LivingEntity t) {
 		if (sidestepCd > 0 || act != Act.NONE || t == null) {
 			return false;
 		}
-		boolean threatened = false;
+		boolean threatened = false, beam = false;
 		if (t instanceof Player p && p.swinging && p.swingTime <= 1 && distanceTo(p) < 6) {
 			Vec3 to = position().add(0, 1.0, 0).subtract(p.getEyePosition()).normalize();
 			threatened = p.getViewVector(1f).dot(to) > 0.8;
 		}
-		if (!threatened && BeamClash.aimedAt(t, this, 2)) {
-			threatened = true;
+		if (BeamClash.aimedAt(t, this, 2)) {
+			threatened = beam = true;
 		}
 		if (!threatened) {
 			return false;
 		}
-		if (random.nextFloat() > 0.6f) {
+		if (random.nextFloat() > (beam ? 0.6f : 0.35f)) {
 			sidestepCd = 10; // read it, didn't react this time
 			return false;
 		}
@@ -1464,7 +1638,7 @@ public class ViltrumiteEntity extends Monster {
 
 	private void tickSidestep() {
 		setPoseId(POSE_HOVER);
-		setDeltaMovement(dashDir.scale(actT <= 4 ? 1.3 : 0.4).add(0, 0.05, 0));
+		setDeltaMovement(dashDir.scale(actT <= 4 ? 0.8 : 0.3)); // about 4 blocks: one step and you can swing again
 		if (actT >= 6) {
 			endAct();
 		}
@@ -1569,9 +1743,31 @@ public class ViltrumiteEntity extends Monster {
 
 	// ---------------------------------------------------------------- save
 
+	/** Goes up when {@link ViltrumKind}'s health, damage or armour changes: attributes are saved with the mob, so one from an older save is refreshed. */
+	private static final int NUMBERS = 2;
+
+	/** What its max health should be (Thragg's grows with the fighters he was scaled for). */
+	protected double savedMaxHealth(CompoundTag tag) {
+		return kind().health;
+	}
+
+	/** One saved with older numbers gets today's: no armour, this kind's damage and max health, the same share of health left. */
+	private void refreshNumbers(CompoundTag tag) {
+		if (tag.getInt("Numbers") >= NUMBERS) {
+			return;
+		}
+		float share = Mth.clamp(getHealth() / getMaxHealth(), 0f, 1f);
+		getAttribute(Attributes.ARMOR).setBaseValue(0);
+		getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(0);
+		getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(kind().punch);
+		getAttribute(Attributes.MAX_HEALTH).setBaseValue(savedMaxHealth(tag));
+		setHealth(getMaxHealth() * share);
+	}
+
 	@Override
 	public void addAdditionalSaveData(CompoundTag tag) {
 		super.addAdditionalSaveData(tag);
+		tag.putInt("Numbers", NUMBERS);
 		tag.putInt("Variant", variant());
 		tag.putBoolean("FaceMixed", faceMixed);
 		if (home != null) {
@@ -1586,6 +1782,7 @@ public class ViltrumiteEntity extends Monster {
 	@Override
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
+		refreshNumbers(tag);
 		setVariant(tag.getInt("Variant"));
 		faceMixed = tag.getBoolean("FaceMixed");
 		home = NbtUtils.readBlockPos(tag, "Home").orElse(null);
