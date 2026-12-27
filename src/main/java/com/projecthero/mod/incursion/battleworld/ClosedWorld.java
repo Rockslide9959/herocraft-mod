@@ -57,8 +57,27 @@ public final class ClosedWorld {
 		// the field registers it
 	}
 
+	private static net.minecraft.world.level.GameRules rules;
+	private static int rulesOf = -1;
+
+	/** The server's own rules, but the fallen keep what they carry. Read anew every tick, so /gamerule works there too. */
+	public static net.minecraft.world.level.GameRules rules(ServerLevel level, net.minecraft.world.level.GameRules own) {
+		if (own.getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY) || !level.getServer().isSameThread()) {
+			return own;
+		}
+		int now = level.getServer().getTickCount();
+		if (rules == null || rulesOf != now) {
+			rules = own.copy();
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY).set(true, null);
+			rulesOf = now;
+		}
+		return rules;
+	}
+
 	static void clear() {
 		moving = 0;
+		rules = null;
+		rulesOf = -1;
 	}
 
 	public static boolean closed(MinecraftServer server) {

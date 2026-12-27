@@ -352,7 +352,66 @@ final class BattleworldActs {
 		return p.getInventory().save(new net.minecraft.nbt.ListTag()).toString().hashCode() + " / " + p.getEnderChestInventory().createTag(p.registryAccess()).toString().hashCode();
 	}
 
+	/** What the save files say about every animal and thing in that land, loaded or not. */
+	private static TreeMap<String, String> disk(ServerPlayer p) {
+		TreeMap<String, String> m = new TreeMap<>();
+		var info = new net.minecraft.world.level.chunk.storage.RegionStorageInfo("check", net.minecraft.world.level.Level.OVERWORLD, "entities");
+		java.nio.file.Path at = p.server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("entities");
+		try (var store = new net.minecraft.world.level.chunk.storage.SimpleRegionStorage(info, at, p.server.getFixerUpper(), false, net.minecraft.util.datafix.DataFixTypes.ENTITY_CHUNK)) {
+			for (int x = -6; x <= 6; x++) {
+				for (int z = -6; z <= 6; z++) {
+					store.read(new ChunkPos(middle.x + x, middle.z + z)).join().ifPresent(t -> {
+						for (net.minecraft.nbt.Tag e : t.getList("Entities", 10)) {
+							var c = (net.minecraft.nbt.CompoundTag) e;
+							m.put("entity " + c.getUUID("UUID"), line(c));
+						}
+					});
+				}
+			}
+		} catch (java.io.IOException e) {
+			System.out.println("[HARNESS] can't read the save " + e);
+		}
+		return m;
+	}
+
+	private static String line(net.minecraft.nbt.CompoundTag c) {
+		var at = c.getList("Pos", 6);
+		return c.getString("id") + "|" + c.getFloat("Health") + "|" + c.getCompound("Item") + c.getList("Items", 10) + c.getCompound("Offers") + "|" + at.getDouble(0) + "|" + at.getDouble(1) + "|" + at.getDouble(2);
+	}
+
+	/** Every animal and thing: the loaded ones as they are, the others as they are saved. */
+	private static void living(ServerPlayer p, String when) {
+		p.server.saveEverything(true, true, true);
+		TreeMap<String, String> now = disk(p);
+		for (Entity e : p.server.overworld().getAllEntities()) {
+			net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag();
+			if (e.save(c)) {
+				now.put("entity " + e.getUUID(), line(c));
+			}
+		}
+		int lost = 0, other = 0;
+		double far = 0;
+		for (var e : alive.entrySet()) {
+			String is = now.get(e.getKey());
+			if (is == null) {
+				lost++;
+				System.out.println("[HARNESS] LOST " + when + " " + e);
+				continue;
+			}
+			String[] a = e.getValue().split("\\|"), b = is.split("\\|");
+			if (!a[0].equals(b[0]) || !a[1].equals(b[1]) || !a[2].equals(b[2])) {
+				other++;
+				System.out.println("[HARNESS] CHANGED " + when + " " + e + "\n   is " + is);
+			}
+			far = Math.max(far, new Vec3(Double.parseDouble(a[3]) - Double.parseDouble(b[3]), Double.parseDouble(a[4]) - Double.parseDouble(b[4]), Double.parseDouble(a[5]) - Double.parseDouble(b[5])).length());
+		}
+		System.out.println("[HARNESS] " + when + ": " + alive.size() + " animals and things, " + lost + " lost, " + other + " changed, moved at most " + far + " blocks");
+	}
+
+	private static TreeMap<String, String> alive = new TreeMap<>();
+
 	private static void compare(ServerPlayer p, String when) {
+		living(p, when);
 		TreeMap<String, String> now = print(p.server.overworld());
 		int bad = 0;
 		for (var e : before.entrySet()) {
@@ -412,6 +471,13 @@ final class BattleworldActs {
 			pocket = pocket(p);
 			before = print(p.serverLevel());
 			before.values().removeIf(v -> v.startsWith("wolf"));
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag();
+				if (before.containsKey("entity " + e.getUUID()) && e.save(c)) {
+					alive.put("entity " + e.getUUID(), line(c));
+				}
+			}
+			before.keySet().removeIf(k -> k.startsWith("entity"));
 			com.projecthero.mod.incursion.battleworld.Battleworld.begin(p.server);
 			System.out.println("[HARNESS] home was " + p.position() + " pocket " + pocket);
 		}));
@@ -429,10 +495,14 @@ final class BattleworldActs {
 					System.out.println("[HARNESS] the dog came along: " + w.position());
 				}
 			}
+			p.giveExperienceLevels(12);
 			p.kill();
 		}));
 		at(40, () -> mc.player.respawn());
-		at(40, () -> told("after a death"));
+		at(40, () -> {
+			told("after a death");
+			server(p -> System.out.println("[HARNESS] pocket after a death " + pocket(p) + " (was " + pocket + ") levels " + p.experienceLevel));
+		});
 		at(20, () -> { // out and in again, as after a restart
 			String name = mc.getSingleplayerServer().getWorldData().getLevelName();
 			mc.level.disconnect();
