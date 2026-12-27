@@ -228,6 +228,7 @@
 		"BigCityPlaceMixin",
 		"CityBlockDropMixin",
 		"CityBlockItemMixin",
+		"CityJobScanMixin",
 		"CityPassingMixin",
 		"CityPoiSearchMixin",
 		"CityVillagerMixin",

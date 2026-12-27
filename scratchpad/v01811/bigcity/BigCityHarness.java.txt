@@ -1407,6 +1407,7 @@ public final class BigCityHarness implements ClientModInitializer {
 				filmT0 = System.nanoTime();
 				path = p;
 			});
+			look("in the street at " + w[0], 200);
 		}
 		clock(false);
 	}

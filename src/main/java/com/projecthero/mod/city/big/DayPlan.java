@@ -165,8 +165,9 @@ public final class DayPlan {
 
 	/** The hours off: out into town, mostly up and down the avenues, with the shops and the park in between. */
 	private int free(CityPlaces c, int t, long r, int k, int nextLot, BlockPos next, int by) {
-		boolean avenue = (r >> 7 & 3) != 0; // three in four begin there, then it is every other outing
-		for (int i = 0; i < 8; i++, avenue = !avenue) {
+		int first = (int) (r >> 7 & 3); // two outings in three are there
+		for (int i = 0; i < 12; i++) {
+			boolean avenue = (first + i) % 3 != 0;
 			CityPlaces.Outing o = avenue ? CityPlaces.Outing.AVENUE : (Rng.mix(r + 5 * i + k) & 1) == 0 ? CityPlaces.Outing.SHOP : CityPlaces.Outing.PARK;
 			int then = outing(c, t, r + k, i, o, nextLot, next, by);
 			if (then == t && !avenue) {
@@ -220,14 +221,14 @@ public final class DayPlan {
 				t = then;
 			}
 		} else if (works) {
-			// two in five work the morning, two the afternoon, so that at any hour of the day many are out in the streets
+			// two in five work the morning, two the late afternoon, so that at any hour of the day many are out in the streets, most of all around noon
 			boolean serves = who.profession == CityBlocks.CITY_COP || who.profession == CityBlocks.REPAIR_WORKER;
 			int fifth = (int) Math.floorMod(Rng.mix(who.id * 13L), 5);
 			int shift = serves || fifth == 0 ? 0 : fifth < 3 ? 1 : 2;
 			if (shift == 2) {
-				t = d.free(c, Math.max(t, 900 + late), r, 90, who.jobLot, who.jobStand, 6300 + late);
+				t = d.free(c, Math.max(t, 200 + late), r, 90, who.jobLot, who.jobStand, 8300 + late);
 			}
-			int start = shift == 2 ? 6000 + late : 1700 + late;
+			int start = shift == 2 ? 8000 + late : 1700 + late;
 			t = Math.max(Math.max(t, 100 + late / 2), start - length(c, d.lot, d.here, who.jobLot, who.jobStand));
 			t = d.walk(c, t, who.jobLot, who.jobStand);
 			d.stay(Doing.WORK, t);
@@ -257,7 +258,7 @@ public final class DayPlan {
 					d.stay(Doing.WORK, t);
 				}
 			}
-			t = Math.max(t + 300, shift == 2 ? 11000 + late / 2 : shift == 1 ? 6000 + late : 8700 + late);
+			t = Math.max(t + 300, shift == 2 ? 11200 + late / 2 : shift == 1 ? 4700 + late : 8700 + late);
 		} else if (child) {
 			CityPlaces.Spot s = choose(c, CityPlaces.Outing.SCHOOL, d.here, 0, who.id, 1);
 			t = Math.max(t, 1000 + late);
@@ -267,7 +268,7 @@ public final class DayPlan {
 				t = Math.max(t + 300, 7000 + late);
 			}
 		} else {
-			t = Math.max(t, 1500 + 2 * late);
+			t = Math.max(t, 300 + 2 * late);
 		}
 		int bed = 12500 + late;
 		t = d.free(c, t, r, 0, who.homeLot, home, bed);
