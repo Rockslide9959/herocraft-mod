@@ -96,6 +96,9 @@ public final class DoctorDoom {
 		ServerLevel ow = server.overworld();
 		if (ws.pendingAt >= 0 && ow.getGameTime() >= ws.pendingAt && ow.getDifficulty() != Difficulty.PEACEFUL) {
 			if (DoomClockEvent.active(server) == null && !server.getPlayerList().getPlayers().isEmpty()) {
+				if (com.projecthero.mod.incursion.WorldEnding.incursion(server)) {
+					return; // v0.18.11: The Incursion has the stage, the clock waits until it is over
+				}
 				start(ow, ws.pendingFor);
 			}
 			ws.pendingAt = -1;
@@ -106,7 +109,7 @@ public final class DoctorDoom {
 
 	/** Starts the clock (centred on {@code earnedBy} if online in the Overworld, else world spawn). */
 	public static DoomClockEvent start(ServerLevel overworld, java.util.UUID earnedBy) {
-		if (held() || DoomClockEvent.active(overworld.getServer()) != null) {
+		if (held() || DoomClockEvent.active(overworld.getServer()) != null || com.projecthero.mod.incursion.WorldEnding.incursion(overworld.getServer())) {
 			return null;
 		}
 		BlockPos centre = overworld.getSharedSpawnPos();
@@ -140,7 +143,7 @@ public final class DoctorDoom {
 			case "start" -> {
 				ServerPlayer player = c.getSource().getPlayerOrException();
 				if (start(server.overworld(), player.getUUID()) == null) {
-					c.getSource().sendFailure(Component.literal("The Doomsday Clock is already running (one per world)."));
+					c.getSource().sendFailure(Component.literal("The Doomsday Clock is already running, or The Incursion is (one at a time)."));
 					return 0;
 				}
 				c.getSource().sendSuccess(() -> Component.literal("The Doomsday Clock has started."), true);

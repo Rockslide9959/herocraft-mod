@@ -18,6 +18,24 @@ public interface CinematicFx {
 	default void world(WorldRenderContext ctx, CinematicClient.Playing s, float t) {
 	}
 
+	/** v0.18.11: solid things of the scene (its own figures, a machine), with the entities and before the translucent pass. */
+	default void solid(WorldRenderContext ctx, CinematicClient.Playing s, float t) {
+	}
+
+	/** v0.18.11: the scene's own camera: {eye x, y, z, look at x, y, z, field of view}, world coordinates; null = the script's keyframes. */
+	default double[] view(CinematicClient.Playing s, float t) {
+		return null;
+	}
+
+	/** v0.18.11: how much daylight the scene takes away, 0..1. */
+	default float dim(CinematicClient.Playing s, float t) {
+		return 0f;
+	}
+
+	/** v0.18.11: the pose of the player whose scene this is, after everything else has posed them. */
+	default void pose(net.minecraft.client.model.PlayerModel<?> m, CinematicClient.Playing s, float t) {
+	}
+
 	/** The owner's screen, over the letterbox bars (titles, flashes). */
 	default void hud(GuiGraphics g, CinematicClient.Playing s, float t) {
 	}
