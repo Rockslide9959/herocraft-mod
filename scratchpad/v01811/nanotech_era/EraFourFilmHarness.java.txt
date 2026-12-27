@@ -65,7 +65,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
 	private static final List<Mob> MOBS = new ArrayList<>();
 	private static final List<LivingEntity> FOES = new ArrayList<>();
-	private static float hurtSum, lastHealth;
+	private static float hurtSum, lastHealth, rawSum;
+	private static int hits, deaths;
 
 	@Override
 	public void onInitializeClient() {
@@ -81,13 +82,30 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			return;
 		}
 		out.mkdirs();
+		// the suit is measured, not the wearer: a hit that would kill is counted and healed
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((e, src, amount) -> {
+			if (!(e instanceof ServerPlayer p)) {
+				return true;
+			}
+			deaths++;
+			p.setHealth(p.getMaxHealth());
+			return false;
+		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((e, src, base, taken, blocked) -> {
+			if (fighting && e instanceof ServerPlayer) {
+				hits++;
+				rawSum += base;
+				hurtSum += taken;
+			}
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(EraFourFilmHarness::tick);
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				int w = font.width(label);
-				g.fill(6, 6, 16 + w, 20, 0xB0000000);
-				g.drawString(font, label, 11, 9, 0xFFFFFF);
+				int y = g.guiHeight() - 22; // bottom left: clear of the suit HUD
+				g.fill(6, y, 16 + w, y + 14, 0xB0000000);
+				g.drawString(font, label, 11, y + 3, 0xFFFFFF);
 			}
 		});
 		Thread wd = new Thread(() -> {
@@ -455,7 +473,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				home(p);
 				IronManArmoury.selectWeapon(p, ArmourySpec.W_SHIELD);
 				lastHealth = p.getHealth();
-				hurtSum = 0f;
+				hurtSum = rawSum = 0f;
+				hits = deaths = 0;
 			});
 			spawn(mc, id, count);
 			record(name.replace(' ', '_'), 2);
@@ -467,9 +486,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			at(t + 20 + i * 20, () -> key(mc, keys[k], shift[k], true));
 			at(t + 23 + i * 20, () -> key(mc, keys[k], shift[k], false));
 			at(t + 30 + i * 20, () -> server(mc, p -> {
-				if (sec % 5 == 4 || nanites(p) <= 0f) {
-					System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] FIGHT %s %s s=%d nanites=%.0f (%.0f%%) energy=%.0f hurt=%.0f foes=%d", suit, name, sec + 1, nanites(p),
-							100f * nanites(p) / IronManEnergy.maxIntegrity(suit), IronManEnergy.energy(p, suit), hurtSum, FOES.size()));
+				if (sec % 5 == 4) {
+					System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] FIGHT %s %s s=%d nanites=%.0f (%.0f%%) energy=%.0f hits=%d raw=%.0f taken=%.0f deaths=%d foes=%d", suit, name, sec + 1, nanites(p),
+							100f * nanites(p) / IronManEnergy.maxIntegrity(suit), IronManEnergy.energy(p, suit), hits, rawSum, hurtSum, deaths, FOES.size()));
 				}
 				FOES.removeIf(e -> !e.isAlive() || e.isRemoved());
 				if (p.distanceToSqr(b(0, 0, 0)) > 30 * 30) {
@@ -542,10 +561,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			}
 			server(mc, p -> {
 				float h = p.getHealth();
-				if (h < lastHealth) {
-					hurtSum += lastHealth - h;
-				}
-				if (h < p.getMaxHealth() * 0.4f) { // it is the suit that is measured, not the wearer
+				if (h < p.getMaxHealth()) { // it is the suit that is measured, not the wearer
 					p.setHealth(p.getMaxHealth());
 				}
 				lastHealth = p.getHealth();
@@ -601,8 +617,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "looks" -> looks(mc, k);
 					case "moves" -> moves(mc, k);
 					case "empty" -> empty(mc, k);
-					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 60);
-					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 60);
+					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
+					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
 					default -> k;
 				};
 			}

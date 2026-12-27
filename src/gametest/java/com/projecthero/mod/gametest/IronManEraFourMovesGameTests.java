@@ -269,7 +269,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "era4_theliquidspikeshit")
 	public void theLiquidSpikesHit(GameTestHelper h) {
 		ServerPlayer p = suited(h, ENDO);
 		Mob m = mob(h, p.position().add(0, 0, 3));
@@ -307,7 +307,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ Mk XIX
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "era4_theenergybladesareacombo")
 	public void theEnergyBladesAreACombo(GameTestHelper h) {
 		ServerPlayer p = suited(h, PRIME);
 		Mob m = mob(h, p.position().add(0, 0, 3));
@@ -396,7 +396,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ Mk XX
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70, batch = "era4_thetitanfistlands")
 	public void theTitanFistLands(GameTestHelper h) {
 		ServerPlayer p = suited(h, GOD);
 		Mob m = mob(h, p.position().add(0, 0, 4));
@@ -488,7 +488,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ leaps, dives, forms, the copy, the boosters
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "era4_thesplashsteplandshard")
 	public void theSplashStepLandsHard(GameTestHelper h) {
 		ServerPlayer p = suited(h, ENDO); // (a mock player always stands on the ground, so it lands at once)
 		Mob m = mob(h, p.position().add(0, 0, 2));

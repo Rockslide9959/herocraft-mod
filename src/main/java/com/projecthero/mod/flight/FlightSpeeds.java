@@ -86,10 +86,10 @@ public enum FlightSpeeds {
 	IRON_MAN_MK14(20, 58, 90, 0x9FC4FF), // Starbound: the fastest of Era III
 	IRON_MAN_MK15(20, 52, 75, 0xFFD24A), // Legion Command
 	IRON_MAN_MK16(20, 54, 78, 0xFF8C2E), // Extremis
-	IRON_MAN_MK17(21, 56, 80, 0x7FE4FF), // Bleeding Edge (the Booster Pack doubles it)
-	IRON_MAN_MK18(21, 57, 81, 0xE4F4FF), // Endo-Sym
-	IRON_MAN_MK19(22, 58, 83, 0x35E8FF), // Model Prime (a quarter more in the Space form)
-	IRON_MAN_MK20(22, 60, 86, 0xFFD020), // Godkiller
+	IRON_MAN_MK17(20, 56, 80, 0x7FE4FF), // Bleeding Edge (the Booster Pack doubles it)
+	IRON_MAN_MK18(20, 57, 81, 0xE4F4FF), // Endo-Sym
+	IRON_MAN_MK19(20, 58, 83, 0x35E8FF), // Model Prime (a quarter more in the Space form)
+	IRON_MAN_MK20(20, 60, 86, 0xFFD020), // Godkiller
 	IRON_MAN_HULKBUSTER_2(15, 27, 38, 0x9FE8FF), // Hulkbuster V2: heavy, a little quicker than Hulkbuster I
 
 	SAIYAN_BASE(15, 45, 65, 0xEFF4FF),
