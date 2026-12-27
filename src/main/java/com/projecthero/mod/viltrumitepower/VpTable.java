@@ -25,7 +25,7 @@ public final class VpTable {
 	public static final float RUSH = 3, RUSH_LAST = 11;
 	public static final double RUSH_RANGE = 10;
 	public static final double GRAB_RANGE = 8;
-	/** Regular Viltrumites (250 health) can be carried; bosses never. */
+	/** Regular Viltrumites (150 health) can be carried; bosses never. */
 	public static final float GRAB_MAX_HEALTH = 260;
 	public static final int GRAB_CD = 160, HOLD_MAX = 160, PUMMEL_GAP = 6, PUMMEL_MAX = 6;
 	public static final float PUMMEL = 5, THROW = 22, HEADBUTT = 20, SLAM = 30, SLAM_WAVE = 12;

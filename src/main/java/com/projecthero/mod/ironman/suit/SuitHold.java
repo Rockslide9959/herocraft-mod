@@ -187,14 +187,14 @@ public final class SuitHold {
 		return changed;
 	}
 
-	/** Fills {@code chest}'s hold with the kinds its owner wants out of the chests at {@code pad}, each its share of the slots. Returns how many stacks. */
-	public static int load(ServerLevel level, BlockPos pad, ItemStack chest, ServerPlayer owner, List<ResourceLocation> wanted) {
+	/** Fills {@code chest}'s hold with the kinds its owner wants out of the chests at {@code pad}, {@code share} slots each. Returns how many stacks. */
+	public static int load(ServerLevel level, BlockPos pad, ItemStack chest, ServerPlayer owner, List<ResourceLocation> wanted, int share) {
 		if (wanted.isEmpty()) {
 			return 0;
 		}
 		List<Container> from = chests(level, pad, owner);
 		List<ItemStack> all = read(chest);
-		int got = 0, share = SLOTS / wanted.size();
+		int got = 0;
 		for (ResourceLocation id : wanted) {
 			Item item = BuiltInRegistries.ITEM.get(id);
 			int mine = 0;
@@ -215,6 +215,18 @@ public final class SuitHold {
 			write(chest, all);
 		}
 		return got;
+	}
+
+	/** Is there any {@code item} in the chests at {@code pad}? */
+	public static boolean beside(ServerLevel level, BlockPos pad, ServerPlayer owner, Item item) {
+		for (Container c : chests(level, pad, owner)) {
+			for (int i = 0; i < c.getContainerSize(); i++) {
+				if (c.getItem(i).is(item) && fits(c.getItem(i))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Up to a stack of {@code item}, all of one sort. */

@@ -48,7 +48,7 @@ dealt, 30% less taken, every 90 s. No move breaks a block.
 Momentum (x1.6), Relentless (x1.15) and Last Stand (x1.25) multiply, x2.3 together, so `VpTable.blow` limits a blow: `SKYFALL_MAX` 100, `BLOW_MAX` 50.
 The Skyfall wave gets no Momentum (43 at most).
 
-A boss (300+ health) loses at most 8% of its health to a blow and is never carried or launched. Ordinary Viltrumites (250) can be carried, by this
+A boss (300+ health) loses at most 8% of its health to a blow and is never carried or launched. Ordinary Viltrumites (150) can be carried, by this
 power's own rule (`VpMoves.canHold`); the shared limit is 200.
 
 ## Code

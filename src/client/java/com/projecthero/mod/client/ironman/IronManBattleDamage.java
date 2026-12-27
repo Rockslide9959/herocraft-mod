@@ -492,6 +492,9 @@ public final class IronManBattleDamage {
 			case 3 -> { side = rnd.nextBoolean() ? 0.42 : -0.42; up = 0.85 + rnd.nextDouble() * 0.4; fwd = 0.0; } // arms
 			default -> { side = (rnd.nextDouble() - 0.5) * 0.3; up = 1.05 + rnd.nextDouble() * 0.25; fwd = 0.17; } // chest
 		}
+		if (p instanceof IronManSentryEntity down && FallenSuits.showing(down)) {
+			return FallenSuits.point(down, side, up, fwd); // v0.18.11: it lies there
+		}
 		if (p.isCrouching()) {
 			up *= 0.85;
 		}

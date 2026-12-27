@@ -59,6 +59,13 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			hulkbuster.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
 			return;
 		}
+		if (FallenSuits.showing(sentry)) { // v0.18.11 (user): down at a House Party
+			FallenSuits.render(sentry, partialTick, pose, buffers, packedLight);
+			if (sentry.downStage() == com.projecthero.mod.ironman.entity.SentryFall.REST) {
+				super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
+			}
+			return;
+		}
 		if (IronManSentryClient.wornAlready(sentry) || SentryFlyOnClient.withWearer(sentry, partialTick)) { // (v0.18.11: on its wearer, drawn with them)
 			return;
 		}
@@ -128,7 +135,8 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 		dispatcher.setRenderShadow(false);
 		SentryFrontPlates.begin(sentry, partialTick); // v0.18.11: the front opens
-		IronManSentryClient.dark = !powered;
+		IronManSentryClient.dark = sentry.fallen() ? FallenSuits.dark(sentry) : !powered;
+		IronManSentryClient.dead = IronManSentryClient.dark && sentry.fallen();
 		IronManSentryClient.ghost = sentry.isInvisible();
 		IronManSentryClient.flash = Math.max(DogClimbClient.flash(), sentry.pose(IronManSentryEntity.P_FLASH, partialTick));
 		IronManBattleDamage.renderingIntegrity = IronManBattleDamage.sentryIntegrity(sentry); // v0.15.15 battle damage
@@ -136,7 +144,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
 		} finally {
 			SentryFrontPlates.end(buffers);
-			IronManSentryClient.dark = false;
+			IronManSentryClient.dark = IronManSentryClient.dead = false;
 			IronManSentryClient.ghost = false;
 			IronManSentryClient.flash = 0f;
 			IronManBattleDamage.renderingIntegrity = Float.NaN;

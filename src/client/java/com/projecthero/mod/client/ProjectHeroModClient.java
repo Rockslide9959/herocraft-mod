@@ -361,7 +361,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						new com.projecthero.mod.client.gui.IronManSuitCallScreen(payload.options()))));
 
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.SuitStatusPayload.TYPE, (payload, context) ->
-				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.status(context.client(), payload.rows()))); // v0.18.11 (user)
+				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.status(context.client(), payload.rows(), payload.party()))); // v0.18.11 (user)
 
 		// Teleportation Portal picker (v0.10.13): the 5-second Z charge finished.
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.PortalPickerPayload.TYPE,

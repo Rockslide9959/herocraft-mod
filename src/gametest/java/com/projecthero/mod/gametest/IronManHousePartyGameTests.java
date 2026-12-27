@@ -260,7 +260,7 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		order(p, SuitOrderPayload.PARTY, "", "");
 		h.assertTrue("party_on".equals(SuitErrands.takeLastSaid(p)), "it is on");
 		h.assertTrue(Math.abs(charge - s.reactorCharge() - IronManEnergy.capacity(EraThree.SENTINEL) * HouseParty.COST) < IronManEnergy.capacity(EraThree.SENTINEL) * 0.01f, "a quarter each");
-		h.assertTrue(HouseParty.start(p) == 0 && HouseParty.wait(p) > HouseParty.COOLDOWN - 40, "not again for a while");
+		h.assertTrue(HouseParty.start(p) == 0 && HouseParty.running(p), "one at a time");
 	}
 
 	/** Sent into a fight it lands on them: they are hurt and thrown back, the villager beside them is not, and the ground stays whole. */

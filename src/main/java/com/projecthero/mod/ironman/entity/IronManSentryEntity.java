@@ -145,6 +145,8 @@ public class IronManSentryEntity extends Entity {
 	public static final int PHASE_CROSS = 11;
 	/** v0.18.11 (user): coming off its owner, who changes into another suit; then it flies home. */
 	public static final int PHASE_SLIP = 12;
+	/** v0.18.11 (user): out of power or destroyed at a House Party, and down ({@link SentryFall}). */
+	public static final int PHASE_DOWN = 13;
 	private SentryCross cross;
 	/** It has come through and is on the last stretch. */
 	private boolean fromAfar;
@@ -348,6 +350,12 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11 (user): the parked Mk XII's cloak is switched on (X, {@link #toggleCloak}); whether it hides right now is {@link #isInvisible}. */
 	private static final EntityDataAccessor<Boolean> CLOAK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> WRECKED = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
+	/** v0.18.11 (user): how it went down and what it is going through ({@link SentryFall#synced}); 0 = it stands. */
+	private static final EntityDataAccessor<Integer> DOWN = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.INT);
+	/** It bends down to one that lies there, or to set it on its platform. */
+	private static final EntityDataAccessor<Boolean> REACHING = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
+	/** The platform it is being set on. */
+	private static final EntityDataAccessor<Optional<BlockPos>> RACK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<ItemStack>[] STACK_DATA = new EntityDataAccessor[] { HEAD, CHEST, LEGS, FEET };
 
@@ -847,6 +855,11 @@ public class IronManSentryEntity extends Entity {
 	@Override
 	public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
 		var d = super.getDimensions(pose);
+		if (suitId != null && stacks != null && fallen()) { // v0.18.11: a tumbling suit is a small thing, a lying one low and wide
+			int st = downStage();
+			return st == SentryFall.REST ? net.minecraft.world.entity.EntityDimensions.scalable(1.5f, 0.6f)
+					: st == SentryFall.FALL || st == SentryFall.LAND ? net.minecraft.world.entity.EntityDimensions.scalable(0.6f, 0.6f) : d;
+		}
 		return suitId != null && stacks != null && com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this) ? d.scale(com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER_SCALE) : d;
 	}
 
@@ -1211,6 +1224,177 @@ public class IronManSentryEntity extends Entity {
 
 	// ------------------------------------------------------------------ v0.18.11 (user): a job of its own (SentryDuty)
 
+	/** The House Party (user): it is down; null = it stands. */
+	private SentryFall fall;
+
+	/** Either side: down on the ground, on its way there, or being brought home from there. */
+	public boolean fallen() {
+		return getEntityData().get(DOWN) != 0;
+	}
+
+	/** Either side: {@link SentryFall#EMPTY} or {@link SentryFall#DESTROYED}; 0 = it stands. */
+	public int downKind() {
+		return SentryFall.kindOf(getEntityData().get(DOWN));
+	}
+
+	public int downStage() {
+		return SentryFall.stageOf(getEntityData().get(DOWN));
+	}
+
+	public int downPose() {
+		return SentryFall.poseOf(getEntityData().get(DOWN));
+	}
+
+	/** It has come to a House Party: its next repairs take long. */
+	void wornOut() {
+		com.projecthero.mod.ironman.suit.PartyWear.mark(stacks[1]);
+		getEntityData().set(STACK_DATA[1], stacks[1].copy());
+	}
+
+	/** Either side: bending down with its arms out. */
+	public boolean reaching() {
+		return getEntityData().get(REACHING);
+	}
+
+	void reaching(boolean on) {
+		getEntityData().set(REACHING, on);
+	}
+
+	public Optional<BlockPos> rackAt() {
+		return getEntityData().get(RACK);
+	}
+
+	void rackAt(BlockPos dock) {
+		getEntityData().set(RACK, Optional.ofNullable(dock));
+	}
+
+	/** Server: how it is down, or null. */
+	public SentryFall fall() {
+		return fall;
+	}
+
+	/** The fallen suit in its arms, or null. */
+	public IronManSentryEntity load() {
+		return getFirstPassenger() instanceof IronManSentryEntity s ? s : null;
+	}
+
+	void fallChanged() {
+		boolean was = noPhysics;
+		noPhysics = true; // (or the new size would push it about)
+		getEntityData().set(DOWN, fall == null ? 0 : fall.synced());
+		refreshDimensions();
+		noPhysics = was;
+	}
+
+	void jets(boolean on) {
+		flying = on;
+	}
+
+	void dockAt(BlockPos dock) {
+		homeDock = dock == null ? null : dock.immutable();
+		if (level() instanceof ServerLevel sl) {
+			recordPosition(sl);
+		}
+	}
+
+	/** Empty or destroyed at the party {@code party}: down it goes. Public for the gametests. */
+	public void goDown(int kind, long party) {
+		ejectPassengers(); // (what it carried falls beside it)
+		reaching(false);
+		setPhase(PHASE_DOWN);
+		command = null;
+		target = null;
+		firePlace = null;
+		fromDock = null;
+		joining = false;
+		returning = false;
+		post = null;
+		trip = null;
+		flight = null;
+		slamAt = null;
+		slamTicks = 0;
+		forgetHome();
+		clearLight();
+		setOpen(false);
+		endAuto();
+		setMode(REGULAR);
+		setInvisible(false);
+		setNoGravity(true); // (its fall is its own)
+		flying = false;
+		getEntityData().set(TARGET_ID, -1);
+		getEntityData().set(WAITING, false);
+		fall = new SentryFall(this, kind, party);
+		fall.begin((ServerLevel) level());
+		recordPosition((ServerLevel) level());
+	}
+
+	/** On its feet again where it lay: repaired, or stood up by its owner. */
+	private void getUp() {
+		fall = null;
+		fallChanged();
+		rackAt(null);
+		noPhysics = false;
+		for (int i = 0; i < 8 && !level().noCollision(this); i++) {
+			setPos(getX(), getY() + 0.125, getZ());
+		}
+		forgetHome();
+		setNoGravity(false);
+		setDeltaMovement(Vec3.ZERO);
+		setPhase(PHASE_IDLE);
+		wake();
+		recordPosition((ServerLevel) level());
+		IronManSounds.play(this, IronManSounds.SERVO, 0.8f, 0.8f);
+	}
+
+	/** Its four pieces on to the platform it was brought to. */
+	void rackFallen(ServerLevel level, boolean byDrones) {
+		BlockPos dock = homeDock;
+		if (dock == null || !SentrySendHome.takes(level, dock, ownerId, suitId())
+				|| !(level.getBlockEntity(dock) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity)) {
+			if (dock == null) {
+				fall.bringHome(level, owner(level));
+			}
+			stopRiding();
+			fall.again(); // somebody was quicker: down, and once more
+			return;
+		}
+		stopRiding();
+		Vec3 at = Vec3.atBottomCenterOf(dock.above());
+		moveTo(at.x, at.y, at.z, getYRot(), 0f);
+		if (!byDrones) {
+			arriveHome(level);
+			return;
+		}
+		drawnOut = SentryFall.AWAY_TICKS;
+		arriveHome(level);
+	}
+
+	/** Its pieces are gone already, and it is only there for the drones that fly off. */
+	private int drawnOut;
+
+	/** Straight to its platform, however shut in it is. */
+	void queueFallen(ServerLevel level) {
+		stopRiding();
+		if (homeDock != null) {
+			queueHome(level);
+		}
+	}
+
+	/** At the House Party or carrying one home from it, and empty or destroyed: down. */
+	private boolean fallsNow() {
+		if (duty == null || !duty.heavyDuty()) {
+			return false;
+		}
+		int kind = integrity() <= 0f ? SentryFall.DESTROYED : reactorCharge() <= 0f || energy() <= 0f ? SentryFall.EMPTY : 0;
+		if (kind == 0) {
+			return false;
+		}
+		long party = duty.partyId();
+		goDown(kind, party);
+		com.projecthero.mod.ironman.suit.HouseParty.fell(this, kind);
+		return true;
+	}
+
 	/** The one thing it is doing by itself, or null. */
 	private SentryDuty duty;
 	/** The Mk XIII on its way through dimensions: what it does once it is through, instead of coming to its owner. */
@@ -1525,7 +1709,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Energy and integrity both above zero: it can move, light up and fight. */
 	public boolean powered() {
-		return energy() > 0f && integrity() > 0f;
+		return energy() > 0f && integrity() > 0f && !fallen();
 	}
 
 	public int mode() {
@@ -1663,11 +1847,16 @@ public class IronManSentryEntity extends Entity {
 	private static final int HOME_WAIT = 200;
 	private SentryTrip trip;
 
+	/** How fast its trips are, of the usual speed: slower with a load, or on the drones' cables. */
+	float pace() {
+		return fallen() ? SentryFall.DRONE_PACE : load() != null ? SentryFall.CARRY_PACE : 1f;
+	}
+
 	/** One tick of the way to {@code who} (or, null, to a place), coming down at {@code spot}: only ever through open air. True once there. */
 	boolean travel(Entity who, Vec3 spot) {
 		if (!travelling() || !trip.fits(who)) {
 			trip = new SentryTrip(this, who, spot);
-			IronManSounds.play(this, IronManSounds.THRUSTER, 0.7f, 1.1f);
+			IronManSounds.play(this, IronManSounds.THRUSTER, fallen() ? 0.3f : 0.7f, fallen() ? 1.8f : load() != null ? 0.8f : 1.1f);
 		}
 		SentryTrip t = trip;
 		t.last = tickCount;
@@ -1712,8 +1901,8 @@ public class IronManSentryEntity extends Entity {
 			setYRot(Mth.approachDegrees(getYRot(), (float) (Mth.atan2(v.z, v.x) * (180.0 / Math.PI)) - 90f, 25f));
 			setYHeadRot(getYRot());
 		}
-		if (tickCount % 20 == 0) {
-			IronManSounds.play(this, IronManSounds.THRUSTER, 0.35f, 1.0f);
+		if (tickCount % 20 == 0 && !fallen()) {
+			IronManSounds.play(this, IronManSounds.THRUSTER, 0.35f, load() != null ? 0.75f : 1.0f);
 		}
 	}
 
@@ -1889,6 +2078,9 @@ public class IronManSentryEntity extends Entity {
 		builder.define(WRECKED, false);
 		builder.define(CLOAK, true);
 		builder.define(WAITING, false);
+		builder.define(DOWN, 0);
+		builder.define(REACHING, false);
+		builder.define(RACK, Optional.empty());
 	}
 
 	/**
@@ -2048,7 +2240,7 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: iron onto a broken Sentry Mode suit (owner or a squad mate), at the standing suit's rates. The rest is a Suit Platform's job. */
 	public boolean ironRepair(ServerPlayer p, ItemStack iron) {
 		ServerPlayer owner = level() instanceof ServerLevel sl ? owner(sl) : null;
-		if (!broken() || phase != PHASE_IDLE || !isOwner(p) && (owner == null || !com.projecthero.mod.squad.Squads.areAllies(owner, p))) {
+		if (!broken() || phase != PHASE_IDLE && (fall == null || !fall.rests()) || !isOwner(p) && (owner == null || !com.projecthero.mod.squad.Squads.areAllies(owner, p))) {
 			return false;
 		}
 		float max = IronManEnergy.maxIntegrity(suitId());
@@ -2061,6 +2253,13 @@ public class IronManSentryEntity extends Entity {
 		level().playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.6f, 1.2f);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.standing_suit.repaired", Math.round(integrity()), Math.round(max),
 				Math.round(100f * integrity() / Math.max(1f, max))).withStyle(ChatFormatting.AQUA), true);
+		if (fall != null) { // v0.18.11: up it gets, if there is anything in its reactor
+			if (reactorCharge() > 0f) {
+				getUp();
+			} else {
+				fall.nowEmpty();
+			}
+		}
 		return true;
 	}
 
@@ -2070,6 +2269,22 @@ public class IronManSentryEntity extends Entity {
 	 * Ignored while the suit is busy (stepping out, closing around someone, flying to the rescue).
 	 */
 	public boolean use(ServerPlayer owner, boolean sneak) {
+		if (fall != null && fall.rests() && !isRemoved()) { // v0.18.11 (user): lying there after a House Party
+			if (sneak) {
+				for (ItemStack piece : packIntoCrate()) {
+					IronManSuitUpManager.giveBack(owner, piece);
+				}
+				IronManSounds.play(owner, IronManSounds.RELEASE, 0.8f, 0.8f);
+				com.projecthero.mod.ironman.suit.EmergencyExit.say(owner, "packed");
+				return true;
+			}
+			if (integrity() <= 0f) {
+				com.projecthero.mod.ironman.suit.EmergencyExit.say(owner, "iron");
+				return false;
+			}
+			getUp();
+			return true;
+		}
 		if (phase != PHASE_IDLE || isRemoved() || strikeHome != null) {
 			return false;
 		}
@@ -2196,6 +2411,9 @@ public class IronManSentryEntity extends Entity {
 		if (strikeHome != null) {
 			endStrike(); // called away, or wrecked on the run
 		}
+		if (load() != null && (phase != PHASE_IDLE || duty == null || !duty.heavyDuty())) {
+			ejectPassengers(); // v0.18.11: called away with one in its arms: it lets go, and the drones come for that one
+		}
 		switch (phase) {
 			case PHASE_EJECT -> {
 				if (hulkbuster()) {
@@ -2213,6 +2431,13 @@ public class IronManSentryEntity extends Entity {
 			case PHASE_FLY_ON -> tickFlyOn(level, owner);
 			case PHASE_LEND -> tickLend(level, owner);
 			case PHASE_SLIP -> tickSlip(level, owner);
+			case PHASE_DOWN -> {
+				if (fall != null) {
+					fall.tick(level, owner);
+				} else {
+					setPhase(PHASE_IDLE);
+				}
+			}
 			case PHASE_CROSS -> {
 				if (cross != null) {
 					cross.tick(level);
@@ -2223,7 +2448,7 @@ public class IronManSentryEntity extends Entity {
 			default -> tickIdle(level, owner);
 		}
 		if (!isRemoved()) {
-			getEntityData().set(FLYING, flying);
+			getEntityData().set(FLYING, flying && (!fallen() || downStage() == SentryFall.SPUTTER)); // (nothing burns while the drones carry it)
 			if (waitingOutside() && !travelling() && parts == null) {
 				getEntityData().set(WAITING, false);
 			}
@@ -2548,6 +2773,11 @@ public class IronManSentryEntity extends Entity {
 	/** v0.16.7 (user): carry the climbing pilot along the climb path (both sides run this off the synced tick). */
 	@Override
 	protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+		if (passenger instanceof IronManSentryEntity) { // v0.18.11 (user): a fallen suit in its arms (how it hangs there is the client's: FallenSuits)
+			Vec3 to = position().add(forward().scale(0.45));
+			move.accept(passenger, to.x, to.y + 1.15, to.z);
+			return;
+		}
 		int kind = stepKind();
 		if (passenger.getId() == stepperId() && (kind == STEP_CLIMB_OUT || kind == STEP_CLIMB_IN || kind == STEP_WRAP)) {
 			net.minecraft.world.phys.Vec2 at = kind == STEP_CLIMB_OUT ? HulkbusterClimb.out(climbTick())
@@ -2713,6 +2943,9 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	private void tickIdle(ServerLevel level, ServerPlayer owner) {
+		if (fallsNow()) {
+			return; // v0.18.11 (user)
+		}
 		getEntityData().set(TARGET_ID, target != null && target.isAlive() ? target.getId() : -1);
 		if (hulkbuster()) {
 			// v0.17.7 (user): the empty Hulkbuster stands unpowered, like the Mk I standing suit -- no Stay / Follow / Defense, no
@@ -3489,7 +3722,7 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
-		return catching() ? getBoundingBox().inflate(24.0) : flyOn() != null ? getBoundingBox().inflate(4.0) : super.getBoundingBoxForCulling(); // drawn at its owner, not where it is
+		return catching() ? getBoundingBox().inflate(24.0) : flyOn() != null || fallen() ? getBoundingBox().inflate(downStage() == SentryFall.COME || downStage() == SentryFall.AWAY ? 28.0 : 4.0) : super.getBoundingBoxForCulling(); // drawn at its owner, not where it is
 	}
 
 	// ------------------------------------------------------------------ v0.18.11: suiting up a squad mate
@@ -4004,7 +4237,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/** Out of its reactor (every suit that can be lent has a real one); false once it is empty. */
-	boolean drain(float amount) {
+	public boolean drain(float amount) {
 		charge(-amount);
 		return reactorCharge() > 0f;
 	}
@@ -5035,7 +5268,7 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public float maxUpStep() {
-		return 1.0f;
+		return fallen() ? 0f : 1.0f;
 	}
 
 	// ------------------------------------------------------------------ defending
@@ -5890,7 +6123,7 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (level().isClientSide() || isRemoved() || linger > 0 || isInvulnerableTo(source) || amount <= 0f || away() || onPet()) {
+		if (level().isClientSide() || isRemoved() || linger > 0 || isInvulnerableTo(source) || amount <= 0f || away() || onPet() || fallen()) {
 			return false; // v0.18.11: round a squad mate it is hit through them (takeFor), never twice
 		}
 		Entity attacker = source.getEntity();
@@ -5943,12 +6176,19 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public boolean isPickable() {
-		return !isRemoved() && !catching() && !away() && !onPet(); // v0.18.11: never in the way of whoever is in it
+		return !isRemoved() && !catching() && !away() && !onPet() // v0.18.11: never in the way of whoever is in it
+				&& (!fallen() || downStage() == SentryFall.REST);
 	}
 
 	@Override
 	public boolean isAttackable() {
-		return true;
+		return !fallen();
+	}
+
+	/** v0.18.11: shots go over one that is down. */
+	@Override
+	public boolean canBeHitByProjectile() {
+		return !fallen() && super.canBeHitByProjectile();
 	}
 
 	@Override
@@ -5963,7 +6203,7 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public boolean shouldBeSaved() {
-		return !isRemoved() && linger == 0 && pieceCount() > 0;
+		return !isRemoved() && linger == 0 && pieceCount() > 0 && !(getVehicle() instanceof IronManSentryEntity); // (one in another's arms is saved with that one)
 	}
 
 	// ------------------------------------------------------------------ the only ways the suit leaves the sentry
@@ -6076,6 +6316,14 @@ public class IronManSentryEntity extends Entity {
 
 	private void finish() {
 		clearLight();
+		if (drawnOut > 0 && pieceCount() == 0) { // v0.18.11: racked; the drones still have to fly off
+			linger = drawnOut;
+			fall.away();
+			if (level() instanceof ServerLevel sl && sl.getServer() != null) {
+				com.projecthero.mod.ironman.data.StarkSentryRegistry.get(sl.getServer()).remove(getUUID());
+			}
+			return;
+		}
 		discard();
 	}
 
@@ -6086,6 +6334,9 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		ServerLevel level = (ServerLevel) level();
+		if (fall != null && fall.lost(level)) {
+			return; // v0.18.11: it fell out of the world at the party
+		}
 		ServerPlayer owner = owner(level);
 		if (owner != null) {
 			for (ItemStack s : takeAll()) {
@@ -6118,7 +6369,7 @@ public class IronManSentryEntity extends Entity {
 	public void recordPosition(ServerLevel level) {
 		if (ownerId != null && pieceCount() > 0 && level.getServer() != null) {
 			com.projecthero.mod.ironman.data.StarkSentryRegistry.get(level.getServer()).put(getUUID(), ownerId, suitId(), level.dimension(),
-					blockPosition(), level.getGameTime(), phase == PHASE_HOME || phase == PHASE_EJECT ? homeDock : fromDock);
+					blockPosition(), level.getGameTime(), phase == PHASE_HOME || phase == PHASE_EJECT || phase == PHASE_DOWN ? homeDock : fromDock);
 			com.projecthero.mod.ironman.data.StarkSentryRegistry.get(level.getServer()).condition(getUUID(),
 					com.projecthero.mod.ironman.suit.SuitStatus.share(reactorCharge(), IronManEnergy.capacity(suitId())),
 					com.projecthero.mod.ironman.suit.SuitStatus.share(integrity(), IronManEnergy.maxIntegrity(suitId())));
@@ -6431,7 +6682,22 @@ public class IronManSentryEntity extends Entity {
 		}
 		recoil *= 0.72f;
 		float breath = Mth.sin(t * 0.09f);
-		if (wrecked() && !hulkbuster()) {
+		if (fallen()) { // v0.18.11 (user)
+			limp(w, t);
+			flourish = 0;
+		} else if (reaching() || load() != null) {
+			// v0.18.11 (user): bent down to a fallen suit with its arms out, or with it across them
+			boolean down = reaching() && load() == null, up = load() != null && !reaching();
+			float cruise = up && flying() ? Mth.clamp((hspeed - 0.08f) / 0.5f, 0f, 1f) : 0f;
+			w[P_RARM_X] = down ? -62f : -56f;
+			w[P_LARM_X] = down ? -62f : -56f;
+			w[P_RLEG_X] = down ? -34f : flying() ? 8f + cruise * 6f : 0f;
+			w[P_LLEG_X] = down ? 16f : flying() ? -6f + cruise * 12f : 0f;
+			w[P_LEAN] = down ? 42f : reaching() ? 16f : cruise * 26f;
+			w[P_BOB] = down ? -0.14f : 0f;
+			w[P_HEAD_X] = down ? 14f : reaching() ? 18f : -cruise * 18f;
+			flourish = 0;
+		} else if (wrecked() && !hulkbuster()) {
 			// v0.18.11: thrown open, then down on its knees with its arms hanging and its head on its chest
 			boolean down = stepKind() != STEP_BLOWN || tickCount > 5;
 			w[P_HEAD_X] = down ? 38f : -20f;
@@ -6593,6 +6859,99 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
+	/** Nobody holds these limbs. */
+	private void limp(float[] w, int t) {
+		float swing = Mth.sin(t * 0.22f + getId());
+		switch (downStage()) {
+			case SentryFall.SPUTTER -> { // it grabs at the air
+				w[P_RARM_X] = -30f + Mth.sin(t * 1.1f) * 26f;
+				w[P_LARM_X] = -18f + Mth.sin(t * 1.3f + 2f) * 26f;
+				w[P_RARM_Z] = 38f + swing * 10f;
+				w[P_LARM_Z] = -34f + swing * 10f;
+				w[P_RLEG_X] = Mth.sin(t * 0.9f) * 20f;
+				w[P_LLEG_X] = -Mth.sin(t * 0.9f) * 20f;
+				w[P_HEAD_X] = 16f + Mth.sin(t * 1.7f) * 9f;
+				w[P_HEAD_Y] = Mth.sin(t * 1.2f) * 14f;
+			}
+			case SentryFall.FALL, SentryFall.LAND -> { // everything trails behind
+				w[P_RARM_X] = -34f + Mth.sin(t * 0.5f) * 24f;
+				w[P_LARM_X] = 18f + Mth.sin(t * 0.45f + 1.4f) * 28f;
+				w[P_RARM_Z] = 62f;
+				w[P_LARM_Z] = -54f;
+				w[P_RLEG_X] = 18f + Mth.sin(t * 0.4f) * 14f;
+				w[P_LLEG_X] = -16f + Mth.sin(t * 0.38f + 2f) * 14f;
+				w[P_RLEG_Z] = 6f;
+				w[P_LLEG_Z] = -8f;
+				w[P_HEAD_X] = 20f;
+				w[P_HEAD_Y] = 18f;
+			}
+			case SentryFall.REST, SentryFall.COME -> {
+				switch (downPose()) {
+					case SentryFall.BACK -> {
+						w[P_RARM_Z] = 58f;
+						w[P_LARM_Z] = -26f;
+						w[P_RLEG_Z] = 11f;
+						w[P_LLEG_Z] = -7f;
+						w[P_HEAD_Y] = 38f;
+					}
+					case SentryFall.BACK_ARM -> { // one arm fell across its chest
+						w[P_RARM_Z] = 96f;
+						w[P_LARM_X] = -38f;
+						w[P_LARM_Y] = 42f;
+						w[P_RLEG_Z] = 3f;
+						w[P_LLEG_Z] = -16f;
+						w[P_HEAD_Y] = -34f;
+					}
+					case SentryFall.FRONT -> {
+						w[P_RARM_Z] = 24f;
+						w[P_LARM_Z] = -48f;
+						w[P_RLEG_Z] = 5f;
+						w[P_LLEG_Z] = -13f;
+						w[P_HEAD_Y] = 52f;
+					}
+					case SentryFall.FRONT_REACH -> { // one arm stretched out past its head
+						w[P_RARM_Z] = 152f;
+						w[P_LARM_Z] = -18f;
+						w[P_RLEG_Z] = 14f;
+						w[P_LLEG_Z] = -4f;
+						w[P_HEAD_Y] = -48f;
+					}
+					default -> { // sitting against the wall of a hole
+						w[P_RARM_X] = -14f;
+						w[P_LARM_X] = -8f;
+						w[P_RARM_Z] = 10f;
+						w[P_LARM_Z] = -12f;
+						w[P_RLEG_X] = -76f;
+						w[P_LLEG_X] = -82f;
+						w[P_RLEG_Z] = 7f;
+						w[P_LLEG_Z] = -6f;
+						w[P_HEAD_X] = 40f;
+						w[P_HEAD_Y] = 14f;
+					}
+				}
+			}
+			case SentryFall.HELD -> { // on its back across two arms: what is over the edge hangs
+				w[P_RARM_X] = 58f + swing * 5f;
+				w[P_RARM_Z] = 6f;
+				w[P_LARM_X] = -24f;
+				w[P_LARM_Y] = 30f;
+				w[P_RLEG_X] = 26f + swing * 4f;
+				w[P_LLEG_X] = 18f - swing * 4f;
+				w[P_HEAD_X] = -32f + swing * 3f;
+				w[P_HEAD_Y] = 10f;
+			}
+			default -> { // under the drones, or being stood on its platform
+				w[P_RARM_X] = swing * 7f;
+				w[P_LARM_X] = -swing * 7f;
+				w[P_RARM_Z] = 9f;
+				w[P_LARM_Z] = -9f;
+				w[P_RLEG_X] = -swing * 5f;
+				w[P_LLEG_X] = swing * 6f;
+				w[P_HEAD_X] = downStage() == SentryFall.PLACE ? 12f : 36f;
+			}
+		}
+	}
+
 	/** Client: pose channel {@code i} at {@code partialTick}. */
 	public float pose(int i, float partialTick) {
 		return Mth.lerp(partialTick, poseO[i], pose[i]);
@@ -6667,6 +7026,15 @@ public class IronManSentryEntity extends Entity {
 				lendStage(LEND_BACK);
 			}
 		}
+		if (tag.contains("Fall")) { // v0.18.11 (user): down at a House Party, or on its way home from there
+			fall = SentryFall.load(this, tag.getCompound("Fall"));
+			setPhase(PHASE_DOWN);
+			noPhysics = fall.stage() != SentryFall.FALL;
+			fallChanged();
+		} else {
+			fall = null;
+			getEntityData().set(DOWN, 0);
+		}
 		if (phase == PHASE_IDLE && isNoGravity() && mode() == REGULAR && !hulkbuster() && duty == null && !returning && fromDock == null) {
 			settling = true; // v0.18.11: saved in flight to its owner or closing round them: it comes down instead of drifting off
 			setDeltaMovement(Vec3.ZERO);
@@ -6702,6 +7070,9 @@ public class IronManSentryEntity extends Entity {
 		tag.putBoolean("Crated", crated);
 		if (duty != null) {
 			tag.put("Duty", duty.save()); // v0.18.11
+		}
+		if (fall != null) {
+			tag.put("Fall", fall.save()); // v0.18.11
 		}
 		if (strikeHome != null) {
 			tag.putDouble("StrikeHomeX", strikeHome.x);
