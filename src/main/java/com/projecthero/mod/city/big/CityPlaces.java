@@ -283,10 +283,7 @@ public final class CityPlaces {
 				o = Outing.SCHOOL;
 				most = 16;
 			}
-			case "metro_station" -> {
-				o = Outing.SHELTER;
-				most = 14;
-			}
+			case "metro_station" -> shelter(plan, lot, l, m, in);
 			case "old/train_station" -> {
 				o = Outing.STATION;
 				most = 8;
@@ -303,6 +300,55 @@ public final class CityPlaces {
 				outings.get(also).add(new Spot(lot, p));
 			}
 		}
+	}
+
+	/** The stairs down into a metro station, the street first. */
+	record Stairs(int lot, List<BlockPos> steps) {
+	}
+
+	private final List<Stairs> stairs = new ArrayList<>();
+
+	/** Down in the corridor of a metro station, by way of its stairs. */
+	private void shelter(CityPlan plan, int lot, Lot l, Model m, Indoors in) {
+		Underground.WayDown w = Underground.wayDown(plan, l);
+		if (w == null) {
+			return;
+		}
+		BlockPos top = w.steps().get(0);
+		int door = 0;
+		double least = Double.MAX_VALUE;
+		for (int z = 0; z < m.d; z++) {
+			for (int x = 0; x < m.w; x++) {
+				double far = world(plan, l, x, 1, z).distSqr(top);
+				if (far < least && in.reached(x, 1, z)) {
+					least = far;
+					door = in.doorOf(x, 1, z);
+				}
+			}
+		}
+		stairs.add(new Stairs(lot, w.steps()));
+		exits.put(top, new Exit(door, List.of()));
+		for (BlockPos p : w.spots()) {
+			exits.put(p, new Exit(door, w.steps().reversed()));
+			outings.get(Outing.SHELTER).add(new Spot(lot, p));
+		}
+	}
+
+	/** All landings of all stations (for tests). */
+	public List<BlockPos> allSteps() {
+		return stairs.stream().flatMap(s -> s.steps().stream()).toList();
+	}
+
+	/** The stairs somebody at {@code at} is on or below, or null. */
+	Stairs stairsAbove(BlockPos at) {
+		for (Stairs s : stairs) {
+			BlockPos top = s.steps().get(0);
+			BlockPos end = s.steps().get(s.steps().size() - 1);
+			if (at.getY() < top.getY() - 1 && at.getY() > end.getY() - 3 && Math.hypot(at.getX() - end.getX(), at.getZ() - end.getZ()) < 60) {
+				return s;
+			}
+		}
+		return null;
 	}
 
 	/** How far from a busy crossing people stroll, in stretches this long. */

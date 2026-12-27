@@ -290,6 +290,29 @@ public final class BigCityHarness implements ClientModInitializer {
 		});
 	}
 
+	/** Can one really stand on the metro's stairs and in its shelters, where they are loaded? */
+	public static String shelters(net.minecraft.server.level.ServerLevel l) {
+		StringBuilder b = new StringBuilder();
+		CityPlaces c = CityPlaces.of(plan);
+		List<BlockPos> all = new ArrayList<>();
+		c.outings.get(CityPlaces.Outing.SHELTER).forEach(q -> all.add(q.pos()));
+		int spots = all.size();
+		all.addAll(c.allSteps());
+		int seen = 0;
+		for (int i = 0; i < all.size(); i++) {
+			BlockPos p = all.get(i);
+			if (!l.isPositionEntityTicking(p)) {
+				continue;
+			}
+			seen++;
+			boolean ok = l.getBlockState(p).getCollisionShape(l, p).isEmpty() && l.getBlockState(p.above()).getCollisionShape(l, p.above()).isEmpty() && !l.getBlockState(p.below()).getCollisionShape(l, p.below()).isEmpty();
+			if (!ok) {
+				b.append(i < spots ? " spot " : " step ").append(p.toShortString()).append(' ').append(l.getBlockState(p)).append(" on ").append(l.getBlockState(p.below()));
+			}
+		}
+		return seen + " of " + all.size() + " looked at, wrong:" + b;
+	}
+
 	// ------------------------------------------------------------------ jobs
 
 	public static void job(String[] j) {
@@ -335,6 +358,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "board" -> com.projecthero.mod.city.jobs.WorkHarness.board();
 			case "outfits" -> com.projecthero.mod.city.jobs.WorkHarness.outfits();
 			case "attack" -> com.projecthero.mod.city.attack.AttackHarness.run(j[1], j[2]);
+			case "attackold" -> com.projecthero.mod.city.attack.AttackHarness.old(j[1]);
 			case "attackwarn" -> com.projecthero.mod.city.attack.AttackHarness.warn();
 			case "attackbase" -> com.projecthero.mod.city.attack.AttackHarness.baseline();
 			case "lair" -> com.projecthero.mod.city.lair.LairHarness.lair(com.projecthero.mod.city.lair.LairKind.of(j[1]), j.length > 2 && j[2].equals("film"));

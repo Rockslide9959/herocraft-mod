@@ -21453,7 +21453,7 @@
   "event.projecthero.attack.bar.last": "Beat %s: %s:%s left",
   "event.projecthero.attack.bar.protected": "%s (stop the plan first)",
   "event.projecthero.attack.last.title": "SHOWDOWN",
-  "event.projecthero.attack.last.text": "%s stands alone now. Steps stopped: %s of %s",
+  "event.projecthero.attack.last.text": "%s fights to the end now. Steps stopped: %s of %s",
   "event.projecthero.attack.won.title": "THE CITY IS SAVED",
   "event.projecthero.attack.won.text": "%s is beaten and %s celebrates",
   "event.projecthero.attack.won.you": "You saved the City! You get %s emeralds and loot (steps stopped: %s of %s).",

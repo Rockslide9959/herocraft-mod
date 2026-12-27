@@ -104,6 +104,7 @@ public final class AttackHarness {
 			log("place " + at + " shelters " + AttackPlaces.shelters(level, at.at(), 170));
 			attack = CityAttacks.start(level, BigCityHarness.plan.id(), k, at.at(), at.district());
 			log(who + " started " + (attack != null));
+			log("metro: " + BigCityHarness.shelters(level));
 			playing = attack != null;
 			filming = film;
 			sampling = playing;
@@ -434,6 +435,97 @@ public final class AttackHarness {
 			CrimeConfig.trigger().cityAttacks = false;
 			log("after abort " + count(p.serverLevel()));
 		}));
+	}
+
+	/** An attack on a 240-block City of v0.16.2: the first seed argument is followed by "old". */
+	public static void old(String who) {
+		if (!hooked) {
+			hooked = true;
+			net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(AttackHarness::tick);
+		}
+		BlockPos m = BigCityHarness.oldMid;
+		BigCityHarness.distance(9);
+		BigCityHarness.time(5500);
+		BigCityHarness.until(300, 2400, () -> BigCityHarness.go(Vec3.atBottomCenterOf(m).add(0, 12, 0), Vec3.atBottomCenterOf(m).add(20, 4, 0)), BigCityHarness::drawn);
+		BigCityHarness.step(20, () -> server(p -> {
+			ServerLevel level = p.serverLevel();
+			CrimeConfig.trigger().cityAttacks = false;
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = true;
+			p.onUpdateAbilities();
+			long city = CityStreets.cityOf(level, m);
+			AttackPlaces.Place at = AttackPlaces.choose(level, m);
+			log("old city " + city + " place " + at);
+			attack = at == null ? null : CityAttacks.start(level, city, VillainKind.of(who), at.at(), at.district());
+			log("old started " + (attack != null));
+			dir = new File(BigCityHarness.OUT, "attack_old");
+			cam = null;
+			t = after = 0;
+			was = "";
+			CLIPS.clear();
+			filming = false;
+			playing = attack != null;
+			Minecraft.getInstance().options.hideGui = false;
+		}));
+		BigCityHarness.until(1, 5000, () -> {
+		}, () -> {
+			server(p -> {
+				if (!playing) {
+					return;
+				}
+				ServerLevel level = p.serverLevel();
+				CityAttack a = attack;
+				CityVillain v = a.villain(level);
+				p.setHealth(p.getMaxHealth());
+				AttackGoal g = a.goal();
+				String now = a.stage() + (g == null ? "" : " " + g.type + " " + g.state) + " " + a.state();
+				t++;
+				if (!now.equals(was)) {
+					var vs = level.getEntitiesOfClass(Villager.class, new AABB(a.center()).inflate(70));
+					log("  s " + t / 20 + " " + now + " goals " + a.goals().size() + " soldiers " + a.soldiers(level) + " blocks " + a.broken() + " villagers " + vs.size() + " under a roof " + vs.stream().filter(q -> !level.canSeeSky(q.blockPosition())).count());
+					was = now;
+				}
+				if (a.state().finished()) {
+					clip("party");
+					if (after++ > 200) {
+						var s = CityRepair.stats(level, CityLocator.cityAround(level, a.center()));
+						log("old over " + a.state() + " to repair " + s.blocksLeft() + " " + count(level));
+						playing = false;
+					}
+					return;
+				}
+				clip("old");
+				if (v != null && v.move() > 0 && SEEN.add("old" + v.move())) {
+					log("  s " + t / 20 + " old move " + v.move() + " soldiers " + a.soldiers(level));
+				}
+				if (a.stage() == CityAttack.Stage.SHOWDOWN && t % 60 == 0) { // without his army he calls the dead
+					int had = a.soldiers(level);
+					for (Mob q : level.getEntitiesOfClass(Mob.class, new AABB(a.center()).inflate(90), q -> q != v && q instanceof com.projecthero.mod.syndicate.entity.SyndicateCriminal)) {
+						q.kill();
+					}
+					log("  army " + had + " -> " + a.soldiers(level) + " move " + (v == null ? 0 : v.move()));
+				}
+				Entity foe = v;
+				if (g != null && g.type != AttackGoal.Type.RAMPAGE) {
+					for (UUID id : g.squad) {
+						if (level.getEntity(id) instanceof Mob q && q.isAlive()) {
+							foe = q;
+						}
+					}
+				}
+				if (foe != null) {
+					look(level, p, foe, foe == v ? 10 : 5);
+					if (t % 12 == 0 && a.stage() != CityAttack.Stage.ARRIVAL) {
+						hit(p, foe, 14);
+					}
+				}
+			});
+			if (cam != null && see != null) {
+				BigCityHarness.eye = cam;
+				BigCityHarness.look = see;
+			}
+			return !playing;
+		});
 	}
 
 	static volatile net.minecraft.nbt.CompoundTag attackBoard = new net.minecraft.nbt.CompoundTag();

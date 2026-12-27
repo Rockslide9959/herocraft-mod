@@ -643,7 +643,9 @@ public final class Citizens extends SavedData {
 			if (DRILLS.get(t.id) instanceof Drill d && !d.party || (now / SLICES + c.id) % 14 != 0) {
 				return;
 			}
-			at = level.isPositionEntityTicking(c.shelter) ? c.shelter : at;
+			CityPlaces.Stairs up = places.stairsAbove(c.shelter);
+			BlockPos out = up == null ? c.shelter : up.steps().get(0); // at the top of the stairs: they are narrow
+			at = level.isPositionEntityTicking(out) ? out : at;
 			c.shelter = null;
 		}
 		if (at == null || !level.isPositionEntityTicking(at)) {
@@ -1098,6 +1100,12 @@ public final class Citizens extends SavedData {
 		}
 		double off = Math.hypot(v.getX() - goal.getX() - 0.5, v.getZ() - goal.getZ() - 0.5);
 		boolean level3 = Math.abs(v.getY() - goal.getY()) < 2.6;
+		if (drill != null && !drill.party && !(level3 && off < 4) && (now + c.id * 7L) % 40 == 0 && l.places.stairsAbove(v.blockPosition()) != null) {
+			inDrill(level, v, l, drill, part); // on the stairs, and it is full below: they go through to the back
+			if (v.isRemoved()) {
+				return;
+			}
+		}
 		if (w.route == null && drill != null && level3 && off < 4) {
 			inDrill(level, v, l, drill, part);
 			return;
@@ -1174,6 +1182,10 @@ public final class Citizens extends SavedData {
 	}
 
 	/** The next point of the way; out on the pavement a little to the left or right of it, each their own. */
+	private static double off(BlockPos a, BlockPos b) {
+		return a.distSqr(b) + 3 * Math.pow(a.getY() - b.getY(), 2);
+	}
+
 	private static BlockPos lane(ServerLevel level, Citizen c, Citizen.Walk w) {
 		if (w.toFor == w.next) {
 			return w.to;
@@ -1204,6 +1216,27 @@ public final class Citizens extends SavedData {
 	/** The way to where they should be, from wherever they happen to be: the day's own way if they are on it. */
 	private static List<BlockPos> wayFrom(Live l, Villager v, DayPlan.Part part) {
 		BlockPos at = v.blockPosition();
+		CityPlaces.Stairs s = l.places.stairsAbove(at);
+		if (s != null && l.plan.groundAt(at.getX() - l.plan.cx, at.getZ() - l.plan.cz) > at.getY() + 1) { // in the metro: by its stairs, up or down
+			List<BlockPos> steps = s.steps();
+			int near = 0;
+			for (int k = 1; k < steps.size(); k++) {
+				if (off(steps.get(k), at) < off(steps.get(near), at)) {
+					near = k;
+				}
+			}
+			List<BlockPos> way = new ArrayList<>();
+			way.add(at);
+			if (part.lot() == s.lot() && part.spot().getY() < at.getY() + 3 && part.spot().getY() <= steps.get(steps.size() - 1).getY()) {
+				way.addAll(steps.subList(near, steps.size()));
+				way.add(part.spot());
+			} else {
+				way.addAll(steps.subList(0, near + 1).reversed());
+				List<BlockPos> rest = DayPlan.way(l.places, s.lot(), steps.get(0), part.lot(), part.spot());
+				way.addAll(rest.subList(1, rest.size()));
+			}
+			return way;
+		}
 		if (part.walk()) {
 			int best = -1;
 			double far = 14 * 14;
