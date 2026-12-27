@@ -84,6 +84,7 @@ public final class Incursion {
 	public static void initialize() {
 		GateTimes.initialize();
 		IncursionItems.initialize();
+		com.projecthero.mod.incursion.battleworld.Battleworld.initialize();
 		PayloadTypeRegistry.playS2C().register(IncursionPayload.TYPE, IncursionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(BrokenMindPayload.TYPE, BrokenMindPayload.CODEC);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer(), IncursionState.get(server)));
@@ -314,6 +315,10 @@ public final class Incursion {
 
 	public static void serverTick(MinecraftServer server) {
 		IncursionState st = IncursionState.get(server);
+		com.projecthero.mod.incursion.battleworld.Battleworld.serverTick(server);
+		if (com.projecthero.mod.incursion.battleworld.Battleworld.crashing() || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
+			return; // the days don't count while there is no world for them
+		}
 		com.projecthero.mod.incursion.latveria.LatveriaDefence.serverTick(server);
 		boolean online = !server.getPlayerList().getPlayers().isEmpty();
 		if (!online || !server.tickRateManager().runsNormally()) {
@@ -340,6 +345,9 @@ public final class Incursion {
 		st.remaining--;
 		st.setDirty();
 		if (st.remaining <= 0) {
+			if (com.projecthero.mod.incursion.battleworld.Battleworld.crash(server)) {
+				return;
+			}
 			end(server, "message.projecthero.incursion.passed");
 			return;
 		}
@@ -411,9 +419,14 @@ public final class Incursion {
 		}
 	}
 
+	/** Battleworld is over: the other Earth went with it. */
+	public static void home(MinecraftServer server) {
+		end(server, "message.projecthero.battleworld.home");
+	}
+
 	private static void sync(ServerPlayer p, IncursionState st) {
 		if (ServerPlayNetworking.canSend(p, IncursionPayload.TYPE)) {
-			boolean on = st.phase == IncursionState.Phase.COUNTDOWN;
+			boolean on = st.phase == IncursionState.Phase.COUNTDOWN && !com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(p.server);
 			ServerPlayNetworking.send(p, new IncursionPayload(on ? st.remaining : 0, on ? st.total : 0));
 		}
 	}
@@ -544,5 +557,6 @@ public final class Incursion {
 		witch = null;
 		nextTremor = 0;
 		com.projecthero.mod.incursion.latveria.Latveria.clearStatics();
+		com.projecthero.mod.incursion.battleworld.Battleworld.clearStatics();
 	}
 }

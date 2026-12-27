@@ -18,14 +18,14 @@ import net.minecraft.world.level.block.state.BlockState;
 public abstract class LatveriaBlocksMixin {
 	@Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At("HEAD"), cancellable = true)
 	private void projecthero$castleStone(BlockPos pos, BlockState state, int flags, int depth, CallbackInfoReturnable<Boolean> cir) {
-		if (LatveriaGuard.denies((Level) (Object) this, pos, state)) {
+		if (LatveriaGuard.denies((Level) (Object) this, pos, state) || com.projecthero.mod.incursion.battleworld.Battleworld.denies((Level) (Object) this, pos, state)) {
 			cir.setReturnValue(false);
 		}
 	}
 
 	@Inject(method = "destroyBlock(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/entity/Entity;I)Z", at = @At("HEAD"), cancellable = true)
 	private void projecthero$noCastleDrops(BlockPos pos, boolean drop, Entity by, int depth, CallbackInfoReturnable<Boolean> cir) {
-		if (LatveriaGuard.denies((Level) (Object) this, pos, Blocks.AIR.defaultBlockState())) {
+		if (LatveriaGuard.denies((Level) (Object) this, pos, Blocks.AIR.defaultBlockState()) || com.projecthero.mod.incursion.battleworld.Battleworld.denies((Level) (Object) this, pos, Blocks.AIR.defaultBlockState())) {
 			cir.setReturnValue(false);
 		}
 	}

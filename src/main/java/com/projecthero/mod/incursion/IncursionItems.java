@@ -106,6 +106,7 @@ public final class IncursionItems {
 		output.accept(HELIODOR_EGG);
 		output.accept(EMERALD_EGG);
 		output.accept(AMETHYST_EGG);
+		com.projecthero.mod.incursion.battleworld.BattleworldItems.addToCreativeTab(output);
 	}
 
 	private static Item item(String path, Item item) {

@@ -6,7 +6,7 @@ import com.projecthero.mod.config.VersionedConfig;
 public final class IncursionConfig {
 	public static final VersionedConfig<IncursionConfig> SPEC = VersionedConfig.builder(IncursionConfig.class, "projecthero_incursion.json", IncursionConfig::new)
 			.balance("countdownDays", "restDays", "heliodorHealth", "heliodorHealthPerExtraFighter", "captainHealth", "captainHealthPerExtraFighter", "doomHealth", "doomHealthPerExtraFighter",
-					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter")
+					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter")
 			.introduce(1, "v0.18.11 The Incursion")
 			.build();
 
@@ -38,6 +38,14 @@ public final class IncursionConfig {
 	/** Doom in his castle, with all four stages. */
 	public double castleDoomHealth = 2000;
 	public double castleDoomHealthPerExtraFighter = 800;
+
+	/** The countdown ends in Battleworld. Off: the other Earth drifts past and nothing happens. */
+	public boolean battleworld = true;
+	/** When Doom falls in Battleworld the old world comes back as it was. Off: it is lost for ever, and Battleworld stays home. */
+	public boolean oldWorldReturns = true;
+	/** God Emperor Doom on his throne in Battleworld. */
+	public double godHealth = 2400;
+	public double godHealthPerExtraFighter = 900;
 
 	private IncursionConfig() {
 	}

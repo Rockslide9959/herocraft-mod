@@ -693,7 +693,9 @@ public class HeliodorEntity extends Monster {
 		}
 		if (guard) {
 			ExperienceOrb.award(level, position(), 150);
-			com.projecthero.mod.incursion.latveria.LatveriaDefence.down(this);
+			if (!com.projecthero.mod.incursion.battleworld.WarSoldiers.fled(level, this)) {
+				com.projecthero.mod.incursion.latveria.LatveriaDefence.down(this);
+			}
 			slipAway();
 			return;
 		}

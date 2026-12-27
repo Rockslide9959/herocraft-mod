@@ -33,6 +33,9 @@ public final class EventManager {
 	 * @return true if the event was started
 	 */
 	public static boolean start(ServerLevel level, EventInstance instance, BlockPos center) {
+		if (com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(level.getServer())) {
+			return false; // v0.18.11: other raids wait until the world is back
+		}
 		// v0.17.5: a cleared villain hideout calms its faction's raids nearby for a while (operator commands bypass it)
 		if (com.projecthero.mod.hideout.HideoutCalm.refuses(level, instance, center)) {
 			return false;
@@ -129,7 +132,7 @@ public final class EventManager {
 
 	public static void tick(MinecraftServer server) {
 		int interval = Math.max(1, EventConfig.framework().tickIntervalTicks);
-		if (server.getTickCount() % interval != 0) {
+		if (server.getTickCount() % interval != 0 || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
 			return;
 		}
 		EventSavedData data = EventSavedData.get(server);

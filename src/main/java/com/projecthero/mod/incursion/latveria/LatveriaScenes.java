@@ -20,7 +20,7 @@ public final class LatveriaScenes {
 		public final float from, to;
 		private final boolean bars, skips;
 
-		Cut(String id, int lead, float from, float to, boolean bars, boolean skips) {
+		public Cut(String id, int lead, float from, float to, boolean bars, boolean skips) {
 			super(id, lead + Math.round((to - from) * 20));
 			this.lead = lead;
 			this.from = from;

@@ -53,6 +53,9 @@ public class IncursionDoomEntity extends Monster {
 	public static final int IDLE = 0, FISTS = 1, CATCH = 2, GRAB = 3, HOLD = 4, PULSE = 5, CLOUD = 6, ROT = 7, AWAY = 8, SOULS = 9, PULL = 10, OPEN = 11, STAGE = 12, THROW = 13;
 	/** Stage 3, powers he took from heroes: red hexes, a giant's leap, a golden beam, a magic shield; a player shut in crystal; a Sentinel. {@link #SIT}: on his throne. */
 	public static final int HEXES = 14, SMASH = 15, BEAM = 16, SHIELD = 17, CELLAR = 18, SENTINEL = 19, SIT = 20;
+	/** God Emperor Doom: the floor becomes something else; a piece of the arena is gone; jump on the beat; a sun to hide from. */
+	public static final int REWRITE = 21, ERASE = 22, KNEEL = 23, SUN = 24;
+	public static final int REWRITE_AT = 40, REWRITE_END = 56, ERASE_AT = 30, ERASE_END = 44, BEAT_1 = 30, BEATS = 20, KNEEL_END = 84, WALLS_AT = 16, SUN_AT = 96, SUN_END = 112;
 	public static final int HEX_FIRST = 20, HEX_EVERY = 6, HEXES_END = 56, LEAP_AT = 14, LAND_AT = 32, SMASH_END = 36, BEAM_AT = 26, BEAM_END = 70, SHIELD_AT = 10, SHIELD_END = 84, CELLAR_AT = 26, CELLAR_END = 36, CALL_AT = 20, CALL_END = 40;
 	public static final double SMASH_RADIUS = 5, BEAM_RANGE = 40;
 	private static final int VIOLET_RING = 0x9A30FF, GREEN_RING = 0x20FF40;
@@ -64,6 +67,8 @@ public class IncursionDoomEntity extends Monster {
 	private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(IncursionDoomEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> VICTIM = SynchedEntityData.defineId(IncursionDoomEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Float> ANGLE = SynchedEntityData.defineId(IncursionDoomEntity.class, EntityDataSerializers.FLOAT);
+	/** 0 he is no god; 1 he is; 2 he is, and can be hurt just now. */
+	private static final EntityDataAccessor<Integer> GOD = SynchedEntityData.defineId(IncursionDoomEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> STAGE_NOW = SynchedEntityData.defineId(IncursionDoomEntity.class, EntityDataSerializers.INT);
 
 	/** What becomes of him when he is beaten, and what he does when nobody is left. */
@@ -130,6 +135,55 @@ public class IncursionDoomEntity extends Monster {
 		done(20);
 	}
 
+	/** What his godhood does to the arena: {@code GodThrone}. */
+	public interface Arena {
+		/** One tick of {@link #REWRITE}, {@link #ERASE}, {@link #KNEEL} or {@link #SUN}. */
+		void move(ServerLevel level, IncursionDoomEntity god, int move, int age, Vec3 mark);
+	}
+
+	private Arena arena;
+	private float least;
+	private int sinceGod, godly;
+
+	/** On the throne of Battleworld, white and gold. */
+	public static IncursionDoomEntity god(ServerLevel level, Vec3 at, int fighters, Ending ending, Arena arena) {
+		IncursionDoomEntity d = IncursionItems.DOOM.create(level);
+		if (d == null) {
+			return null;
+		}
+		d.arena = arena;
+		d.entityData.set(GOD, 1);
+		d.entityData.set(STAGE_NOW, 4);
+		d.moveTo(at.x, at.y, at.z, 0, 0);
+		d.ending = ending;
+		d.addTag(DoomCombat.DOOM_SIDE);
+		d.health(Math.max(1, fighters));
+		d.setHealth(d.getMaxHealth());
+		d.bar.setName(Component.translatable("entity.projecthero.god_doom"));
+		d.bar.setColor(BossEvent.BossBarColor.YELLOW);
+		d.bar.setOverlay(BossEvent.BossBarOverlay.PROGRESS);
+		level.addFreshEntity(d);
+		return d;
+	}
+
+	public int godhood() {
+		return entityData.get(GOD);
+	}
+
+	/** A source took his godhood for a while: blows count, down to {@code least} of his health. */
+	public void mortal(boolean on, float least) {
+		entityData.set(GOD, on ? 2 : 1);
+		this.least = least;
+		if (on && level() instanceof ServerLevel level) {
+			free(level);
+			last = OPEN;
+			stagger(70);
+			sound(SoundEvents.WITHER_HURT, 2, 0.6f);
+		} else {
+			sound(SoundEvents.WITHER_SPAWN, 0.8f, 1.2f);
+		}
+	}
+
 	public boolean castle() {
 		return castle;
 	}
@@ -152,7 +206,7 @@ public class IncursionDoomEntity extends Monster {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
 		super.defineSynchedData(b);
-		b.define(ACTION, IDLE).define(VICTIM, -1).define(ANGLE, 0f).define(STAGE_NOW, 1);
+		b.define(ACTION, IDLE).define(VICTIM, -1).define(ANGLE, 0f).define(STAGE_NOW, 1).define(GOD, 0);
 	}
 
 	// ================================================================ what the client reads
@@ -296,6 +350,14 @@ public class IncursionDoomEntity extends Monster {
 			case SHIELD -> shield(level, t);
 			case CELLAR -> cellar(level, t);
 			case SENTINEL -> call(level, t);
+			case REWRITE, ERASE, KNEEL, SUN -> {
+				getNavigation().stop();
+				turn(t.position(), 8);
+				arena.move(level, this, action(), age, mark);
+				if (age >= (action() == REWRITE ? REWRITE_END : action() == ERASE ? ERASE_END : action() == KNEEL ? KNEEL_END : SUN_END)) {
+					stagger(action() == SUN || action() == KNEEL ? 50 : 24);
+				}
+			}
 			case PULL -> pull(level, t);
 			case OPEN -> {
 				getNavigation().stop();
@@ -328,7 +390,7 @@ public class IncursionDoomEntity extends Monster {
 	/** Nothing going on: walk up to them and pick what comes next, never the same three times. */
 	private void choose(ServerLevel level, LivingEntity t) {
 		float share = getHealth() / getMaxHealth();
-		int want = castle ? share <= 0.25f ? 4 : share <= 0.5f ? 3 : share <= 0.75f ? 2 : 1 : share <= 0.5f ? 2 : 1;
+		int want = arena != null ? 4 : castle ? share <= 0.25f ? 4 : share <= 0.5f ? 3 : share <= 0.75f ? 2 : 1 : share <= 0.5f ? 2 : 1;
 		if (want > stage()) {
 			entityData.set(STAGE_NOW, want);
 			mixed = false;
@@ -360,7 +422,13 @@ public class IncursionDoomEntity extends Monster {
 			begin(level, PULL, t);
 			return;
 		}
-		if (stage() >= 3 && !called && getHealth() < getMaxHealth() * 0.42f) {
+		if (arena != null && ++sinceGod > 160) {
+			sinceGod = 0;
+			int[] order = { KNEEL, REWRITE, SUN, ERASE };
+			begin(level, order[godly++ % 4], t);
+			return;
+		}
+		if (arena == null && stage() >= 3 && !called && getHealth() < getMaxHealth() * 0.42f) {
 			called = true;
 			begin(level, SENTINEL, t);
 			return;
@@ -480,6 +548,13 @@ public class IncursionDoomEntity extends Monster {
 						cells.add(h.position());
 					}
 				}
+			}
+			case REWRITE, ERASE, KNEEL, SUN -> {
+				mark = floor(level, t == null ? position() : t.position());
+				String key = move == REWRITE ? "rewrite" : move == ERASE ? "erase" : move == KNEEL ? "kneel" : "sun";
+				say(key);
+				hint(key);
+				sound(SoundEvents.WARDEN_SONIC_CHARGE, 1.8f, 0.5f);
 			}
 			case SENTINEL -> {
 				say("sentinel");
@@ -998,6 +1073,18 @@ public class IncursionDoomEntity extends Monster {
 		}
 		boolean open = action() == OPEN;
 		amount = Math.min(open ? amount * 1.5f : amount, most() * (open ? 2 : 1));
+		if (arena != null) {
+			if (godhood() == 1) { // a god: it hardly scratches him
+				amount *= 0.1f;
+				if (tickCount % 4 == 0) {
+					sound(SoundEvents.SHIELD_BLOCK, 0.7f, 1.6f);
+				}
+			}
+			amount = Math.min(amount, getHealth() - getMaxHealth() * least);
+			if (amount <= 0 && least > 0) {
+				return false;
+			}
+		}
 		boolean hit = super.hurt(source, amount);
 		if (hit) {
 			threat.record(source, amount);
@@ -1116,7 +1203,7 @@ public class IncursionDoomEntity extends Monster {
 		fighters = n;
 		AttributeInstance a = getAttribute(Attributes.MAX_HEALTH);
 		IncursionConfig c = IncursionConfig.get();
-		double want = castle ? c.castleDoomHealth + (n - 1) * c.castleDoomHealthPerExtraFighter : c.doomHealth + (n - 1) * c.doomHealthPerExtraFighter;
+		double want = arena != null ? c.godHealth + (n - 1) * c.godHealthPerExtraFighter : castle ? c.castleDoomHealth + (n - 1) * c.castleDoomHealthPerExtraFighter : c.doomHealth + (n - 1) * c.doomHealthPerExtraFighter;
 		if (a != null && a.getBaseValue() != want) {
 			float share = getHealth() / getMaxHealth();
 			a.setBaseValue(Math.max(20, want));
