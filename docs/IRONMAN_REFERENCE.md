@@ -5966,7 +5966,17 @@ landed (`HulkbusterAim`).
 - A sealed hit still counts as landed: `AFTER_DAMAGE`, thorns, aggro. Moves that measure what they took use `HulkbusterShield.vitality`.
   **New moves that drain or measure health must use it too.**
 
-@@TABLE@@
+**How long they last**, standing still and doing nothing (seconds, mean of three fights, normal difficulty; "V" = Veronica called whenever she can):
+
+| | Doomsday | Darkseid | Pillager raid |
+|---|---|---|---|
+| Hulkbuster I: v0.18.10 / part health / now | 280 / 235 / **282** | 87 / 57 / **84** | 150 / 112 / **141** |
+| Hulkbuster I with V | 462 / 381 / **406** | 99 / 71 / **102** | 194 / 192 / **172** |
+| V2 (v0.18.10: the pilot died in it) | 28 / 224 / **288** | 14 / 80 / **150** | 11 / 153 / **189** |
+| V2 with V | 28 / 372 / **447** | 14 / 127 / **179** | 11 / 177 / **236** |
+
+The raid scatters by up to 40 seconds. Doomsday against the Hulkbuster I with V is one pod short of the old time: the parts, pods and healing are the same, but the suit
+runs out about four seconds before the next charge is back.
 
 **A dimension with nobody in it.** The game stops every entity in a dimension 300 ticks after its last player left, tickets or not. Every ticket a suit asks for (`EraThreeCall.ticket`, `LegionCalls.ticket`, `SentryLend.ticket`) therefore also calls `resetEmptyTime()`; without it a Mk XIII parked in the Overworld never left once its owner had been in the Nether for 15 seconds.
 
