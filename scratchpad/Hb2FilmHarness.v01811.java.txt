@@ -1342,7 +1342,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		at(t + 100, () -> server(mc, Hb2FilmHarness::home));
 		at(t + 115, () -> server(mc, p -> {
 			if (scene.endsWith("/shut")) { // no way in: it waits outside
-				put(p, net.minecraft.world.level.block.Blocks.GLASS, -2, 0, -2, 2, 3, 2);
+				put(p, net.minecraft.world.level.block.Blocks.BEDROCK, -2, -1, -2, 2, 3, 2); // (they break glass)
 				put(p, net.minecraft.world.level.block.Blocks.AIR, -1, 0, -1, 1, 2, 1);
 			}
 		}));
