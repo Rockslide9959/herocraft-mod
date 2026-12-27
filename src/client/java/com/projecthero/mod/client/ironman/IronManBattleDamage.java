@@ -118,7 +118,7 @@ public final class IronManBattleDamage {
 		}
 		float max = IronManEnergy.maxIntegrity(suitId);
 		Float v = s.suitIntegrity.get(suitId);
-		return v == null || max <= 0f ? 1f : Mth.clamp(v / max, 0f, 1f);
+		return v == null || max <= 0f ? 1f : com.projecthero.mod.client.ironman.nanite.NaniteView.damageShare(suitId, Mth.clamp(v / max, 0f, 1f));
 	}
 
 	/**
@@ -135,7 +135,7 @@ public final class IronManBattleDamage {
 		if (wearer != null && stack != null && !stack.isEmpty()
 				&& stack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY) != null) {
 			float max = IronManEnergy.maxIntegrity(suitId);
-			return max <= 0f ? 1f : Mth.clamp(IronManEnergy.stackIntegrity(stack, suitId) / max, 0f, 1f);
+			return max <= 0f ? 1f : com.projecthero.mod.client.ironman.nanite.NaniteView.damageShare(suitId, Mth.clamp(IronManEnergy.stackIntegrity(stack, suitId) / max, 0f, 1f));
 		}
 		return 1f;
 	}

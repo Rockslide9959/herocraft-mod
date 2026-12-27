@@ -61,7 +61,7 @@ public final class EraThreeCommon {
 
 	/** The kit id of a suit's Reactor Overload ({@code e3mk11_reactor_overload}). */
 	public static String overloadId(String suitId) {
-		return "e3" + suitId.replace("mark_", "mk") + "_reactor_overload";
+		return (com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "e4" : "e3") + suitId.replace("mark_", "mk") + "_reactor_overload";
 	}
 
 	static void registerC(CKey key) {

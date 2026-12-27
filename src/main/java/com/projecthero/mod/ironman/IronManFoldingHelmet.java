@@ -16,7 +16,7 @@ public final class IronManFoldingHelmet {
 	}
 
 	/** Shown Mk X to XV (the ids: {@code suit.EraThree}). */
-	public static final Set<String> SUITS = Set.of("mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2");
+	public static final Set<String> SUITS = Set.of("mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20");
 	/** 0.9 s from shut to packed. */
 	public static final int FOLD_TICKS = 18;
 	/** Up to here nothing has moved: only the eyes go out. */

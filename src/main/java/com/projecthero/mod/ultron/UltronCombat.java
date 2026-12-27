@@ -87,6 +87,9 @@ public final class UltronCombat {
 		if (worn != null && worn.hulkbuster()) {
 			return; // v0.18.11: the Hulkbuster I takes the whole hit raw, that is enough (as before)
 		}
+		if (com.projecthero.mod.ironman.suit.EraFour.is(suitId)) {
+			amount /= com.projecthero.mod.ironman.suit.EraFour.def(suitId).stoppedPerNanite(); // v0.18.11 Era IV: 10% of what the hit costs in nanites
+		}
 		float share = com.projecthero.mod.ironman.IronManDamage.hullShare(worn);
 		float extra = (float) (amount * share * IronManEnergy.INTEGRITY_PER_DAMAGE * UltronConfig.damage().ironManDrainBonus);
 		if (extra > 0f) {

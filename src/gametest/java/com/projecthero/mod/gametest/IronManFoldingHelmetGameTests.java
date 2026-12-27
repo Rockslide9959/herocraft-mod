@@ -18,9 +18,10 @@ import net.minecraft.world.entity.EntityType;
 /** v0.18.11 (user): H folds the whole helmet of a Mk X to XV behind the neck -- which suits, the timetable, and the shape's promises. */
 public class IronManFoldingHelmetGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void onlyMarkTenToFifteenFold(GameTestHelper h) {
+	public void onlyMarkTenAndLaterFold(GameTestHelper h) {
 		h.assertTrue(IronManFoldingHelmet.SUITS.containsAll(EraThree.SUITS) && IronManFoldingHelmet.folds("mark_8")
-				&& IronManFoldingHelmet.SUITS.size() == EraThree.SUITS.size() + 1, "both Hulkbusters and the Sentry Age suits, nothing else");
+				&& IronManFoldingHelmet.SUITS.containsAll(com.projecthero.mod.ironman.suit.EraFour.SUITS)
+				&& IronManFoldingHelmet.SUITS.size() == EraThree.SUITS.size() + com.projecthero.mod.ironman.suit.EraFour.SUITS.size() + 1, "both Hulkbusters, the Sentry Age and the nanotech suits, nothing else");
 		h.assertFalse(IronManFoldingHelmet.folds("mark_9") || IronManFoldingHelmet.folds("mark_1") || IronManFoldingHelmet.folds(null), "the others keep their faceplate");
 		h.succeed();
 	}

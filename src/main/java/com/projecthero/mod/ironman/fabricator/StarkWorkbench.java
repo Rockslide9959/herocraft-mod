@@ -41,11 +41,11 @@ import net.minecraft.world.item.ItemStack;
 public final class StarkWorkbench {
 	/** The four era tabs; Era I (the Gantry Age) and Era II (the portable suits + the Hulkbuster) are live in v0.16.7. */
 	public static final int ERA_COUNT = 4;
-	public static final int LIVE_ERAS = 3; // v0.18.11: + Era III (the Sentry Age), see liveEras()
+	public static final int LIVE_ERAS = 4; // v0.18.11: + Era III (the Sentry Age), see liveEras()
 
 	/** The era tabs that open on this install (Era III is held back from public ones, {@code ReleaseGate.SENTRY_AGE}). */
 	public static int liveEras() {
-		return com.projecthero.mod.ironman.suit.EraThree.hidden() ? LIVE_ERAS - 1 : LIVE_ERAS;
+		return com.projecthero.mod.ironman.suit.EraThree.hidden() ? LIVE_ERAS - 2 : LIVE_ERAS; // (Era IV needs Era III's last suit)
 	}
 
 
@@ -91,6 +91,7 @@ public final class StarkWorkbench {
 				case 1 -> IronManEraOne.isEraOne(id);
 				case 2 -> IronManEraOne.isEraTwo(id);
 				case 3 -> com.projecthero.mod.ironman.suit.EraThree.is(id); // v0.18.11
+				case 4 -> com.projecthero.mod.ironman.suit.EraFour.is(id);
 				default -> false;
 			};
 			if (inEra && IronManSuits.byId(id) != null) {

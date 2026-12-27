@@ -23,6 +23,8 @@ import com.projecthero.mod.ironman.ability.RepulsorArm;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity;
 import com.projecthero.mod.ironman.entity.IronManMissileEntity;
+import com.projecthero.mod.ironman.nanite.Nanites;
+import com.projecthero.mod.ironman.suit.EraFour;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.shield.ForceBubble;
@@ -111,6 +113,15 @@ public final class IronManArmoury {
 
 	/** The shield style for this suit (either side). */
 	public static ForceBubble.Style shieldStyle(String suitId) {
+		if (EraFour.is(suitId)) {
+			return switch (suitId) {
+				case EraFour.EXTREMIS -> SHIELD_STYLE_EXTREMIS;
+				case EraFour.BLEEDING_EDGE -> SHIELD_STYLE_BLEEDING_EDGE;
+				case EraFour.ENDO_SYM -> SHIELD_STYLE_ENDO_SYM;
+				case EraFour.GODKILLER -> SHIELD_STYLE_GODKILLER;
+				default -> SHIELD_STYLE;
+			};
+		}
 		return pink(suitId) ? SHIELD_STYLE_MK9 : com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId) ? SHIELD_STYLE_HULKBUSTER : SHIELD_STYLE;
 	}
 
@@ -122,6 +133,23 @@ public final class IronManArmoury {
 	/** The same round the Hulkbuster V2, 3.75 blocks tall: all of it inside. */
 	public static final ForceBubble.Style SHIELD_STYLE_HULKBUSTER = new ForceBubble.Style(SHIELD_STYLE.rgb(), SHIELD_STYLE.hotRgb(), SHIELD_STYLE.accentRgb(),
 			SHIELD_STYLE.dust(), SHIELD_STYLE.dustBig(), 2.7);
+
+	/** v0.18.11 Era IV: energy an energy shield loses per point it stops. */
+	static final float SHIELD_ENERGY_PER_DAMAGE = 0.8f;
+	/** v0.18.11: the prototype's shield is a shell of hot nanites. */
+	public static final ForceBubble.Style SHIELD_STYLE_EXTREMIS = new ForceBubble.Style(0x9A5A2A, 0xFFB050, 0xFFE0A0,
+			new DustParticleOptions(new org.joml.Vector3f(1f, 0.55f, 0.16f), 1.3f),
+			new DustParticleOptions(new org.joml.Vector3f(0.8f, 0.4f, 0.12f), 2.2f), ArmourySpec.SHIELD_RADIUS);
+
+	public static final ForceBubble.Style SHIELD_STYLE_BLEEDING_EDGE = new ForceBubble.Style(0x8A2A22, 0x7FE4FF, 0xC8F4FF,
+			new DustParticleOptions(new org.joml.Vector3f(0.6f, 0.15f, 0.12f), 1.3f),
+			new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
+	public static final ForceBubble.Style SHIELD_STYLE_ENDO_SYM = new ForceBubble.Style(0xB8C8D8, 0xF4FBFF, 0x9FE8FF,
+			new DustParticleOptions(new org.joml.Vector3f(0.78f, 0.84f, 0.9f), 1.3f),
+			new DustParticleOptions(new org.joml.Vector3f(0.9f, 0.96f, 1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
+	public static final ForceBubble.Style SHIELD_STYLE_GODKILLER = new ForceBubble.Style(0xFFC020, 0xFFF2A0, 0xFF6A20,
+			new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.3f),
+			new DustParticleOptions(new org.joml.Vector3f(1f, 0.6f, 0.1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
 
 	private static final DustParticleOptions BLUE = new DustParticleOptions(new org.joml.Vector3f(0.6f, 0.9f, 1f), 1.2f);
 	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(1f, 0.15f, 0.1f), 1.0f);
@@ -1437,6 +1465,24 @@ public final class IronManArmoury {
 		syncKey(p, spec.suit(), SHIELD_KEY, shown >= (long) spec.shieldMax() ? null : shown);
 	}
 
+	/** v0.18.11 Era IV: the {@link Nanites} part the shield is made of. */
+	private static final String SHIELD_PART = "shield";
+
+	/** The share of what the shield stops that its own nanites pay (0 = it is all energy). */
+	private static float naniteShare(ArmourySpec.Spec spec) {
+		EraFour.Def d = EraFour.def(spec.suit());
+		return d == null ? 0f : d.shield().nanites;
+	}
+
+	/** v0.18.11 Era IV: the suit ran out of nanites under a raised shield. */
+	static void collapseShield(ServerPlayer p) {
+		S s = peek(p);
+		ArmourySpec.Spec spec = s == null ? null : ArmourySpec.of(s.suit);
+		if (spec != null) {
+			dropShield(p, spec, s, true);
+		}
+	}
+
 	/** V with the shield equipped: raise it (refused while broken) or drop it. */
 	static void shieldKey(ServerPlayer p, ArmourySpec.Spec spec, S s) {
 		long now = p.level().getGameTime();
@@ -1450,6 +1496,13 @@ public final class IronManArmoury {
 		}
 		if (!IronManEraOne.canPayAmount(p, suit(spec), ArmourySpec.shieldRaiseEnergy(spec.suit()))) {
 			return;
+		}
+		if (naniteShare(spec) > 0f) {
+			if (!Nanites.can(p, spec.shieldMax() * naniteShare(spec), false)) {
+				return;
+			}
+			Nanites.borrow(p, SHIELD_PART, spec.shieldMax() * naniteShare(spec));
+			setShieldHp(p, spec, s, spec.shieldMax()); // new nanites, a whole shield
 		}
 		IronManEraOne.payAmount(p, suit(spec), ArmourySpec.shieldRaiseEnergy(spec.suit()));
 		shieldHp(spec, s);
@@ -1465,6 +1518,7 @@ public final class IronManArmoury {
 		}
 		s.shieldUp = false;
 		syncKey(p, spec.suit(), SHIELD_UP_KEY, null);
+		Nanites.giveBack(p, SHIELD_PART);
 		if (sound) {
 			ForceBubble.drop(p, shieldStyle(spec.suit()));
 		}
@@ -1485,6 +1539,18 @@ public final class IronManArmoury {
 		if (EraThreeSentinel.SUIT.equals(spec.suit())) { // v0.18.11 (user): what its barrier stops costs power too
 			float stopped = Math.min(amount, shieldHp(spec, s));
 			IronManEnergy.setEnergy(p, spec.suit(), Math.max(0f, IronManEnergy.energy(p, spec.suit()) - stopped * EraThreeBarriers.SHIELD_ENERGY_PER_DAMAGE));
+		}
+		EraFour.Def nano = EraFour.def(spec.suit());
+		if (nano != null) { // v0.18.11 Era IV: what it stops costs nanites, energy or both
+			float stopped = Math.min(amount, shieldHp(spec, s));
+			Nanites.loseFrom(p, SHIELD_PART, stopped * nano.shield().nanites);
+			if (EraFour.ENDO_SYM.equals(spec.suit())) {
+				EraFourEndoSym.spilled(p, stopped * nano.shield().nanites);
+			} else if (EraFour.GODKILLER.equals(spec.suit())) {
+				EraFourGodkiller.stopped(p, stopped);
+			}
+			IronManEnergy.setEnergy(p, spec.suit(), Math.max(0f, IronManEnergy.energy(p, spec.suit()) - stopped * (1f - nano.shield().nanites) * SHIELD_ENERGY_PER_DAMAGE));
+			IronManIntegrity.markCombat(p);
 		}
 		setShieldHp(p, spec, s, shieldHp(spec, s) - amount);
 		ForceBubble.absorb(p, source, shieldStyle(spec.suit()), e -> false);
@@ -1508,7 +1574,7 @@ public final class IronManArmoury {
 			IronManSounds.play(p, SoundEvents.BEACON_POWER_SELECT, 0.6f, 1.5f);
 			say(p, "shield_ready");
 		}
-		if (s.shieldBrokenUntil == 0L && s.shieldHp >= 0f && s.shieldHp < spec.shieldMax()
+		if (naniteShare(spec) <= 0f && s.shieldBrokenUntil == 0L && s.shieldHp >= 0f && s.shieldHp < spec.shieldMax()
 				&& now - s.shieldHitAt >= ArmourySpec.SHIELD_REGEN_DELAY_TICKS) {
 			setShieldHp(p, spec, s, s.shieldHp + spec.shieldMax() * ArmourySpec.SHIELD_REGEN_SHARE_PER_SECOND / 20f);
 		}

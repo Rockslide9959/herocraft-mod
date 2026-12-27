@@ -34,6 +34,9 @@ public final class IronManPassives {
 	private static final ResourceLocation MINE = ProjectHeroMod.id("iron_man_mining");
 	/** Mark 1's "25% bigger than the normal player model" (spec "changes 12"). */
 	private static final ResourceLocation SCALE = ProjectHeroMod.id("iron_man_suit_scale");
+	/** v0.18.11 Era IV: what a suit short of nanites no longer covers. */
+	private static final ResourceLocation NANITE_ARMOUR = ProjectHeroMod.id("iron_man_nanite_armour");
+	private static final ResourceLocation NANITE_TOUGHNESS = ProjectHeroMod.id("iron_man_nanite_toughness");
 	/** v0.16.1: the Mark 1's 10% slower walk. */
 	private static final ResourceLocation WALK = ProjectHeroMod.id("iron_man_walk_speed");
 	/** v0.16.1: the Hydro armour's underwater swimming. */
@@ -134,6 +137,14 @@ public final class IronManPassives {
 		// when the level changes (Mk IX -> Mk I). A Resistance potion from elsewhere at least as strong is left alone (only our
 		// ambient / hidden / no-icon instance is ever removed or replaced).
 		boolean wantResistance = powered && resistance >= 0 && frac >= 1.0;
+		// v0.18.11 Era IV: bare limbs protect nobody -- the legs' and feet's armour goes with them, an empty suit has none at all
+		int nanites = suit == null ? com.projecthero.mod.ironman.nanite.Nanites.WHOLE : com.projecthero.mod.ironman.nanite.Nanites.stage(player, suit.id());
+		int[] plates = com.projecthero.mod.ironman.suit.EraFour.ARMOUR;
+		set(player, Attributes.ARMOR, NANITE_ARMOUR, nanites == com.projecthero.mod.ironman.nanite.Nanites.EMPTY ? -(plates[0] + plates[1] + plates[2] + plates[3]) : -(plates[2] + plates[3]),
+				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0 && nanites >= com.projecthero.mod.ironman.nanite.Nanites.STRIPPED);
+		set(player, Attributes.ARMOR_TOUGHNESS, NANITE_TOUGHNESS, -com.projecthero.mod.ironman.suit.EraFour.TOUGHNESS * (nanites == com.projecthero.mod.ironman.nanite.Nanites.EMPTY ? 4 : 2),
+				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0 && nanites >= com.projecthero.mod.ironman.nanite.Nanites.STRIPPED);
+		wantResistance &= nanites < com.projecthero.mod.ironman.nanite.Nanites.STRIPPED;
 		MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
 		boolean ours = res != null && res.isAmbient() && !res.isVisible() && !res.showIcon()
 				&& (res.isInfiniteDuration() || res.getDuration() <= RESISTANCE_REFRESH_TICKS);

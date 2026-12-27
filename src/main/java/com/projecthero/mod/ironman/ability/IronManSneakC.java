@@ -85,6 +85,13 @@ public final class IronManSneakC {
 		// ---- Era III (Mk XI-XV): mark_11, mark_12, mark_14, mark_15, hulkbuster_2
 		com.projecthero.mod.ironman.ability.era3.sneakc.EraThreeSneakC.registerSneakC();
 
+		// ---- Era IV (Mk XVI-XX)
+		com.projecthero.mod.ironman.ability.era1.EraFourExtremis.registerSneakC();
+		com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge.registerSneakC();
+		com.projecthero.mod.ironman.ability.era1.EraFourEndoSym.registerSneakC();
+		com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.registerSneakC();
+		com.projecthero.mod.ironman.ability.era1.EraFourGodkiller.registerSneakC();
+
 	}
 
 	// ------------------------------------------------------------------ registering
@@ -130,6 +137,10 @@ public final class IronManSneakC {
 		IronManComicKit.Move m = e.move();
 		if (IronManIntegrity.disabled(player, suitId)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_disabled").withStyle(ChatFormatting.RED), true);
+			return;
+		}
+		if (com.projecthero.mod.ironman.nanite.Nanites.empty(player, suitId)) {
+			com.projecthero.mod.ironman.nanite.Nanites.say(player, "empty"); // v0.18.11 Era IV
 			return;
 		}
 		String part = IronManComicRouter.partBlock(player, suit, m);

@@ -187,7 +187,7 @@ public final class IronManJarvisScan {
 				.withStyle(ChatFormatting.GRAY));
 		String id = suit.id();
 		int integrityPct = Math.round(100f * IronManEnergy.integrity(player, id) / Math.max(1f, IronManEnergy.maxIntegrity(id)));
-		lines.add(line("suit", integrityPct + "%").withStyle(ChatFormatting.DARK_AQUA)); // v0.16.1: no suit energy
+		lines.add(line(com.projecthero.mod.ironman.suit.EraFour.is(id) ? "suit_nanites" : "suit", integrityPct + "%").withStyle(ChatFormatting.DARK_AQUA)); // v0.16.1: no suit energy
 
 		MutableComponent tag = Component.literal("[JARVIS] ").withStyle(ChatFormatting.DARK_AQUA);
 		for (Component l : lines) {

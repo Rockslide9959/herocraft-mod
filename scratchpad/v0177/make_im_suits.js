@@ -142,6 +142,17 @@ const SUITS = [
 	{ src: 'mark_vii_deepspace', set: 'mark_14', palms: true, recolour: 'starbound', geo: false },
 	{ src: 'mark_15_model37', set: 'mark_15', palms: true, anywhere: true, glow: 'cyan', flatten: true, geo: false },
 	// Mk XV Hulkbuster V2: 'Hulkbuster' by Duvain Feynorim, https://www.planetminecraft.com/skin/hulkbuster-4269320/ (used as it is)
+	// v0.18.11 Era IV; Mk XVI Extremis: "Iron Man Model 29 - Extremis Armor" (Steve), file 16089742,
+	// https://www.planetminecraft.com/skin/iron-man-model-29-extremis-armor/
+	{ src: 'mark_16_model29', set: 'mark_16', palms: true, geo: false },
+	// Mk XVII Bleeding Edge: "Iron Man (Marvel Comics)", https://www.planetminecraft.com/skin/iron-man-marvel-comics-5187587/  (file 15381195)
+	{ src: 'mark_17_bleeding_edge', set: 'mark_17', palms: true, anywhere: true, glow: 'cyan', geo: false },
+	// Mk XVIII Endo-Sym: "Iron Man Model 50 - Superior Armor", https://www.planetminecraft.com/skin/iron-man-model-50-superior-armor/  (file 19463793)
+	{ src: 'mark_18_model50', set: 'mark_18', palms: true, geo: false },
+	// Mk XIX Model Prime: "Iron Man Model 51 - Model Prime", https://www.planetminecraft.com/skin/iron-man-model-51-model-prime/  (file 16701901)
+	{ src: 'mark_19_model51', set: 'mark_19', palms: true, anywhere: true, glow: 'cyan', geo: false },
+	// Mk XX Godkiller: "God Killer Armor - Iron Man" (128x128, scaled down to 64), https://www.planetminecraft.com/skin/god-killer-armor-iron-man/  (file 16988315)
+	{ src: 'mark_20_godkiller', set: 'mark_20', palms: true, geo: false },
 	{ src: 'hulkbuster_2', set: 'hulkbuster_2', palms: true, anywhere: true, glow: 'hulkbuster', geo: false },
 ];
 const onlyArg = process.argv.indexOf('--only');

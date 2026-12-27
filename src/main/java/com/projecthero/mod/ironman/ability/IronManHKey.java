@@ -42,6 +42,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Hulkbuster I</td><td>helmet</td><td>0.9 s: climb out</td><td>(it can't be sent)</td></tr>
  *   <tr><td>Mk VI</td><td>helmet</td><td>0.5 s: Suitcase / Sentry Mode choice</td><td>(sending, below)</td></tr>
  *   <tr><td>Mk XII</td><td>helmet</td><td>0.5 s: Sentry Mode / Cloak / Nanotech choice</td><td>(sending, below)</td></tr>
+ *   <tr><td>Era IV (Mk XVI-XX)</td><td>helmet</td><td>0.5 s: folds into its chest unit ({@link com.projecthero.mod.ironman.nanite.EraFourUnit})</td><td>(it can't be sent)</td></tr>
  *   <tr><td>Mk V</td><td>helmet</td><td>0.5 s: Suitcase / Cloak choice</td><td>the same</td></tr>
  *   <tr><td>Mk III</td><td>helmet</td><td>1.5 s: folds into its case</td><td>the same</td></tr>
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
@@ -142,7 +143,7 @@ public final class IronManHKey {
 	public static String moveKey(String suitId) {
 		return "hud.projecthero.ironman.h.move." + (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) ? "mk4"
 				: HulkbusterParts.SUIT_ID.equals(suitId) ? "climb" : EraOneMk5Cloak.ownsShiftC(suitId) ? "mk5" : WRAITH.equals(suitId) ? "mk12"
-				: EraTwoMk6Moves.ownsShiftC(suitId) ? "mk6" : com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId) ? "fold"
+				: com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "nano" : EraTwoMk6Moves.ownsShiftC(suitId) ? "mk6" : com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId) ? "fold"
 				: IronManEraOne.isEraOne(suitId) ? "eject" : "sentry");
 	}
 
@@ -178,7 +179,7 @@ public final class IronManHKey {
 		Press press = new Press(p.level().getGameTime(), sneak, worn);
 		DOWN.put(p.getUUID(), press);
 		if (!worn) {
-			if (!sneak && (EraThreeCall.catchable(p) || p.fallDistance > 3f && com.projecthero.mod.ironman.nano.NanoUnit.ready(p))) { // falling: no time to wait for the release
+			if (!sneak && (EraThreeCall.catchable(p) || p.fallDistance > 3f && (com.projecthero.mod.ironman.nano.NanoUnit.ready(p) || com.projecthero.mod.ironman.nanite.EraFourUnit.ready(p)))) { // falling: no time to wait for the release
 				press.done = true;
 				IronManSuitCall.tapH(p);
 			}
@@ -270,6 +271,11 @@ public final class IronManHKey {
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(p);
+		if (com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: back into its chest unit
+			press.done = true;
+			com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p);
+			return;
+		}
 		if (suitId == null) {
 			press.done = true;
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.need_full").withStyle(ChatFormatting.RED), true);

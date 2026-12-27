@@ -105,6 +105,11 @@ public final class IronManFlightLook {
 			case "mark_6" -> 0xA8DCFF; // the Silver Centurion's ice blue
 			case "mark_9" -> 0xFF7A1E; // v0.16.7 (user) Era II: the Mk IX Inferno's fiery orange
 			case "mark_12" -> 0xFF4A50; // v0.18.11: the Wraith's red lights
+			case "mark_16" -> 0xFF9A3A; // the Extremis' hot orange
+			case "mark_17" -> 0x7FE4FF; // the Bleeding Edge's blue lights
+			case "mark_18" -> 0xE4F4FF; // the Endo-Sym's white
+			case "mark_19" -> 0x35E8FF; // the Model Prime's cyan
+			case "mark_20" -> 0xFFD020; // the Godkiller's gold
 			case "mark_14" -> 0xFFB45A; // the Starbound's amber
 			default -> DEFAULT_THRUST;
 		};

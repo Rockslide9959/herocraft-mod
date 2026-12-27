@@ -1,6 +1,7 @@
 package com.projecthero.mod.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -8,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.projecthero.mod.ironman.IronManDamage;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryLend;
+import com.projecthero.mod.ironman.nanite.Nanites;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -22,6 +24,15 @@ import net.minecraft.world.entity.LivingEntity;
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityIronManHullMixin {
+	/** v0.18.11 Era IV: the size of the hit now being worked out, before armour. */
+	@Unique
+	private float projecthero$beforeArmour;
+
+	@Inject(method = "getDamageAfterArmorAbsorb", at = @At("HEAD"))
+	private void projecthero$rawHit(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
+		projecthero$beforeArmour = amount;
+	}
+
 	@Inject(method = "getDamageAfterMagicAbsorb", at = @At("RETURN"), cancellable = true)
 	private void projecthero$ironManHull(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
 		if ((Object) this instanceof ServerPlayer player) {
@@ -32,6 +43,13 @@ public abstract class LivingEntityIronManHullMixin {
 					cir.setReturnValue(landed);
 				}
 				lent.wornHit(player, source, landed);
+				return;
+			}
+			if (Nanites.worn(player) != null) { // v0.18.11 Era IV: at least 80% of it never lands, and that costs nanites
+				float taken = Nanites.shrug(player, source, projecthero$beforeArmour, cir.getReturnValueF());
+				if (taken != cir.getReturnValueF()) {
+					cir.setReturnValue(taken);
+				}
 				return;
 			}
 			IronManDamage.wearHull(player, source, cir.getReturnValueF());

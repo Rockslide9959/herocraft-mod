@@ -59,6 +59,7 @@ public final class IronManSuitTicker {
 		com.projecthero.mod.ironman.suit.MicroRepeaterCall.tick(player); // v0.17.7 (user): the Micro-Repeaters twelve-part call
 		IronManSuitUpManager.tick(player);
 		com.projecthero.mod.ironman.nano.NanoUnit.tick(player); // v0.18.11: the Mk XII's chest unit
+		com.projecthero.mod.ironman.nanite.EraFourUnit.tick(player); // v0.18.11 Era IV: the nanotech suits' one
 		IronManSuitArrows.tick(player); // v0.15.9: stuck arrows fall off at the start and end of every suit-up / suit-down
 		IronManPassives.tick(player);
 		IronManSuitCall.tickPending(player);
@@ -138,7 +139,8 @@ public final class IronManSuitTicker {
 		applyHelmetOptics(player, suit, suitId);
 		applyWaterDrag(player, suit, suitId);
 
-		boolean integrityFailed = IronManEnergy.integrity(player, suitId) <= 0f;
+		com.projecthero.mod.ironman.nanite.Nanites.tick(player, suitId); // v0.18.11 Era IV
+		boolean integrityFailed = IronManIntegrity.disabled(player, suitId);
 		// "Systems freeze" above a suit's altitude ceiling (Mark 2, spec "changes 12") behaves like a
 		// depleted suit for as long as the player is up there -- no active abilities, flight cut.
 		boolean altitudeLocked = suit.altitudeCeiling() > 0.0 && player.getY() >= suit.altitudeCeiling();
