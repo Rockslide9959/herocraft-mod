@@ -7,6 +7,7 @@ cp "$M"/mods/*.jar $R/mods/; rm -f $R/mods/projecthero-*.jar; cp -r "$M/config" 
 cp "$1" $R/seed/hb2film.flag
 printf 'version:3955\nonboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nskipMultiplayerWarning:true\n' > $R/seed/options.txt
 [ -n "$ESSENTIAL" ] || rm -f $R/mods/Essential*.jar # (its pop-ups cover the HUD)
+[ -z "$GECKO" ] || { rm -f $R/mods/geckolib-fabric*.jar; cp "$GECKO" $R/mods/; } # (another GeckoLib: GECKO=<jar>)
 node scratchpad/low_graphics_options.js $R/seed/options.txt
 free=$(powershell -NoProfile -c "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)" | tr -d '\r'); [ "$free" -ge 8 ] || { echo "only $free GB free"; exit 4; }
 ./gradlew -I scratchpad/v01811_laser_pack.gradle realGame --console=plain > $R/out.txt 2>&1

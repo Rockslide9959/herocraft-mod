@@ -38,7 +38,7 @@ import net.minecraft.world.level.GameType;
  * v0.17.7 (user, one armour system for every suit -- began as the Mk I / II / III "Era I armour"): no suit absorbs a share
  * of a hit. The wearer takes every hit after the suit's armour / toughness and its Resistance (I; II in the Mk IX; none in
  * the Hulkbuster) and integrity drops by exactly the final damage taken. The Hulkbuster keeps its shield: the suit soaks
- * every hit itself and the pilot takes none. Platform / Gantry repair 10/s for every suit, standing-suit iron +100 / +900,
+ * every hit itself and the pilot takes none. Platform / Gantry repair in 4 minutes for every suit, standing-suit iron +100 / +900,
  * and integrity saved against an older max is rescaled proportionally.
  */
 public class IronManEraOneArmourGameTests implements FabricGameTest {
@@ -112,7 +112,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			int plate = PLATE[i][0] + PLATE[i][1] + PLATE[i][2] + PLATE[i][3];
 			h.assertTrue(total[0] == plate && total[1] == Math.round(TOUGH[i] * 4f), IDS[i] + " totals " + total[0] + " / " + total[1]);
 			h.assertTrue(s.resistanceAmplifier() == RESISTANCE[i] - 1, IDS[i] + " Resistance level " + RESISTANCE[i]);
-			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == 10f, IDS[i] + " repairs 10/s on a platform / at the Gantry");
+			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == IronManEnergy.maxIntegrity(s.id()) / 240f, IDS[i] + " repairs in 4 minutes on a platform / at the Gantry");
 		}
 		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_4) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f,
 				"every suit's hull takes the whole (post-armour) hit");
@@ -297,10 +297,9 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ repairs
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void repairRatesAreTenASecondAndIronIsHundred(GameTestHelper h) {
-		h.assertTrue(IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND == 10f, "platform repair 10/s");
+	public void aFullRepairIsFourMinutesAndIronIsHundred(GameTestHelper h) {
 		for (IronManSuit s : IronManSuits.all()) {
-			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == 10f, s.id() + " repairs 10/s");
+			h.assertTrue(Math.abs(IronManEnergy.platformIntegrityPerSecond(s) * 240f - IronManEnergy.maxIntegrity(s.id())) < 0.01f, s.id() + " is whole after 240 s");
 		}
 		h.assertTrue(StandingSuitEntity.INGOT_REPAIR == 100f && StandingSuitEntity.BLOCK_REPAIR == 900f,
 				"standing suit: ingot +100, block +900, got " + StandingSuitEntity.INGOT_REPAIR + " / " + StandingSuitEntity.BLOCK_REPAIR);

@@ -6,6 +6,7 @@ import com.projecthero.mod.flight.FlightLanding;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.IronManGround;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
@@ -145,7 +146,7 @@ public class IronManV01519GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ 3. touching the floor ends the flight
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void ironManFlightLandsOnTouchdownPastTheGraceAndNotWhileRising(GameTestHelper h) {
+	public void ironManFlightEndsOnAnyContactOnceItHasLiftedOff(GameTestHelper h) {
 		ServerPlayer p = tony(h, new BlockPos(1, 3, 5));
 		wear(p, "mark_iii");
 		p.setNoGravity(true);
@@ -155,18 +156,36 @@ public class IronManV01519GameTests implements FabricGameTest {
 		IronManFlight.tick(p);
 		h.assertTrue(IronManFlight.isFlying(p), "the take-off grace: still on the ground right after take-off, still flying");
 		p.setOnGround(false);
-		h.runAfterDelay(FlightLanding.LIFTOFF_GRACE_TICKS + 2, () -> {
-			h.assertTrue(IronManFlight.isFlying(p), "airborne the whole time: still flying");
-			p.setOnGround(true);
-			p.setKnownMovement(new Vec3(0.0, 0.4, 0.0));
-			IronManFlight.tick(p);
-			h.assertTrue(IronManFlight.isFlying(p), "on the ground but rising (taking off again): still flying");
-			p.setKnownMovement(new Vec3(0.1, -0.2, 0.0));
-			IronManFlight.tick(p);
-			h.assertFalse(IronManFlight.isFlying(p), "touched down: the flight ends");
-			h.assertFalse(p.getAbilities().flying || p.getAbilities().mayfly, "exactly as toggling it off (abilities cleared)");
-			h.succeed();
-		});
+		IronManFlight.tick(p);
+		h.assertTrue(IronManFlight.isFlying(p), "in the air: flying");
+		// v0.18.11 (user: "if the user touches the ground at all the iron man flight should stop"): rising, and two ticks after take-off
+		p.setOnGround(true);
+		p.setKnownMovement(new Vec3(0.0, 0.4, 0.0));
+		IronManFlight.tick(p);
+		h.assertFalse(IronManFlight.isFlying(p), "touched the ground: the flight ends");
+		h.assertFalse(p.getAbilities().flying || p.getAbilities().mayfly, "exactly as toggling it off (abilities cleared)");
+		// what the client says counts, however short: down and off again between two ticks
+		p.setOnGround(false);
+		IronManFlight.setFlying(p, true);
+		IronManGround.heard(p, false);
+		IronManGround.heard(p, true);
+		IronManGround.heard(p, false);
+		IronManFlight.tick(p);
+		h.assertFalse(IronManFlight.isFlying(p), "a touch between two packets of one tick ends it too");
+		// a take-off from the ground: its first packets still say so, and it goes on
+		IronManGround.heard(p, true);
+		IronManFlight.setFlying(p, true);
+		IronManGround.heard(p, true);
+		IronManFlight.tick(p);
+		h.assertTrue(IronManFlight.isFlying(p), "still lifting off");
+		IronManGround.heard(p, false);
+		IronManFlight.tick(p);
+		h.assertTrue(IronManFlight.isFlying(p), "off the ground: flying");
+		IronManGround.forget(p.getUUID());
+		IronManFlight.setFlying(p, false);
+		h.assertTrue(IronManGround.heardOf(0) == 0 && IronManGround.heardOf(240) == 6 && IronManGround.heardOf(5000) == IronManGround.LIFT_TICKS,
+				"only a slow line gets a moment longer");
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
