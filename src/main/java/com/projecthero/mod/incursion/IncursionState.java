@@ -37,6 +37,9 @@ public final class IncursionState extends SavedData {
 	/** Ticks with somebody online that Latveria leaves its visitors alone (Doom was beaten there). */
 	public int quiet;
 	public int started;
+	/** Who stands in the way in Doom's castle ({@code LatveriaCastle}), and how much of him is left (0..1, 0 = he hasn't fought yet). */
+	public int castle;
+	public float doomLeft;
 
 	public static IncursionState get(MinecraftServer server) {
 		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "projecthero_incursion");
@@ -73,6 +76,8 @@ public final class IncursionState extends SavedData {
 		s.rest = tag.getInt("Rest");
 		s.quiet = tag.getInt("LatveriaQuiet");
 		s.started = tag.getInt("Started");
+		s.castle = Math.max(0, Math.min(2, tag.getInt("Castle")));
+		s.doomLeft = tag.getFloat("DoomLeft");
 		return s;
 	}
 
@@ -89,6 +94,8 @@ public final class IncursionState extends SavedData {
 		tag.putInt("Rest", rest);
 		tag.putInt("LatveriaQuiet", quiet);
 		tag.putInt("Started", started);
+		tag.putInt("Castle", castle);
+		tag.putFloat("DoomLeft", doomLeft);
 		return tag;
 	}
 }

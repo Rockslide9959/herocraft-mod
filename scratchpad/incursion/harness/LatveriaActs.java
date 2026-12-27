@@ -30,6 +30,7 @@ final class LatveriaActs {
 		at(20, () -> {
 			own();
 			mc.options.renderDistance().set(16);
+			mc.options.broadcastOptions();
 			mc.options.simulationDistance().set(8);
 			cmd("gamerule doMobSpawning false");
 			cmd("gamerule doDaylightCycle false");
@@ -240,6 +241,204 @@ final class LatveriaActs {
 			((LivingEntity) e).hurt(p.damageSources().playerAttack(p), 40);
 			if (n % 20 == 0) {
 				System.out.println("[HARNESS]   " + e.getType().toShortString() + " " + ((LivingEntity) e).getHealth() + " target " + (((Mob) e).getTarget() != null) + " " + Math.round(e.distanceTo(p)));
+			}
+		}
+	}
+	// ================================================================ the castle
+
+	private static Vec3 inCastle(ServerLevel l, double x, double y, double z) {
+		return Latveria.exact(l, x, y, z);
+	}
+
+	private static com.projecthero.mod.incursion.IncursionState countdown(ServerPlayer p) {
+		com.projecthero.mod.incursion.IncursionState st = com.projecthero.mod.incursion.IncursionState.get(p.server);
+		st.phase = com.projecthero.mod.incursion.IncursionState.Phase.COUNTDOWN;
+		st.total = st.remaining = 96000;
+		st.gate = p.server.overworld().getSharedSpawnPos();
+		st.setDirty();
+		return st;
+	}
+
+	private static void watch(double x, double y, double z, double lx, double ly, double lz) {
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		camPos = base.add(x, y, z);
+		camLook = base.add(lx, ly, lz);
+	}
+
+	private static Vec3 base = Vec3.ZERO;
+
+	private static void witch(String name, boolean green, int trick, int len, double away) {
+		at(6, () -> server(p -> {
+			ServerLevel l = p.serverLevel();
+			p.stopRiding();
+			for (Entity e : l.getEntities(p, p.getBoundingBox().inflate(80), x -> x instanceof com.projecthero.mod.incursion.entity.WitchHexEntity || x instanceof com.projecthero.mod.incursion.entity.DamnedSoulEntity || x instanceof com.projecthero.mod.incursion.entity.HaazarethEntity)) {
+				e.discard();
+			}
+			Vec3 at = inCastle(l, 120.5, 70, 156);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+			com.projecthero.mod.incursion.entity.HaazarethEntity w = (green ? IncursionItems.EMERALD : IncursionItems.AMETHYST).create(l);
+			w.setHome(inCastle(l, 120.5, 70, 156 - away), 0, 1);
+			l.addFreshEntity(w);
+		}));
+		at(10, () -> {
+			watch(120.5 + 6, 74, 160, 120.5, 71, 152);
+			film(name, 1, 14);
+		});
+		at(4, () -> server(p -> {
+			com.projecthero.mod.incursion.entity.HaazarethEntity w = find(p.serverLevel(), com.projecthero.mod.incursion.entity.HaazarethEntity.class);
+			if (w != null) {
+				w.setTarget(p);
+				w.begin(p.serverLevel(), trick, p);
+			}
+		}));
+		at(len, IncursionFilm::stop);
+	}
+
+	private static void stolen(String name, int move, int len, double away, float share, double[] c) {
+		at(6, () -> server(p -> {
+			ServerLevel l = p.serverLevel();
+			p.stopRiding();
+			Vec3 at = inCastle(l, 120.5, 70, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+			IncursionDoomEntity d = com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(l);
+			if (d != null) {
+				d.setHealth(d.getMaxHealth() * share);
+				d.begin(l, IncursionDoomEntity.CATCH, p);
+				d.teleportTo(at.x, at.y, at.z - away);
+			}
+		}));
+		at(8, () -> {
+			watch(c[0], c[1], c[2], c[3], c[4], c[5]);
+			film(name, 1, 14);
+		});
+		at(3, () -> server(p -> {
+			IncursionDoomEntity d = com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(p.serverLevel());
+			if (d != null) {
+				d.setTarget(p);
+				d.begin(p.serverLevel(), move, p);
+			}
+		}));
+		at(len, IncursionFilm::stop);
+	}
+
+	/** The witches' tricks, the throne, scene 13 and what Doom stole. */
+	static void castle() {
+		prepare();
+		at(10, () -> server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			p.setGameMode(GameType.CREATIVE);
+			base = inCastle(l, 0, 0, 0);
+			Vec3 at = inCastle(l, 120.5, 70, 156);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(900, () -> {
+			heal = true;
+			server(p -> p.setGameMode(GameType.SURVIVAL));
+		});
+		int[][] em = { { com.projecthero.mod.incursion.entity.EmeraldEntity.STASIS, 110, 8 }, { com.projecthero.mod.incursion.entity.EmeraldEntity.CHAINS, 110, 8 }, { com.projecthero.mod.incursion.entity.EmeraldEntity.TURNED, 110, 7 }, { com.projecthero.mod.incursion.entity.EmeraldEntity.VAULT, 110, 5 } },
+				am = { { com.projecthero.mod.incursion.entity.AmethystEntity.DEAD, 120, 8 }, { com.projecthero.mod.incursion.entity.AmethystEntity.HANDS, 100, 7 }, { com.projecthero.mod.incursion.entity.AmethystEntity.MIST, 100, 7 }, { com.projecthero.mod.incursion.entity.AmethystEntity.HEADLESS, 120, 6 } };
+		String[] en = { "stasis", "chains", "turned", "vault" }, an = { "dead", "hands", "mist", "headless" };
+		for (int i = 0; i < 4; i++) {
+			witch("f" + (i + 1) + "_emerald_" + en[i], true, em[i][0], em[i][1], em[i][2]);
+		}
+		for (int i = 0; i < 4; i++) {
+			witch("g" + (i + 1) + "_amethyst_" + an[i], false, am[i][0], am[i][1], am[i][2]);
+		}
+		at(6, () -> server(p -> {
+			for (Entity e : p.serverLevel().getEntities(p, p.getBoundingBox().inflate(80), x -> !(x instanceof net.minecraft.world.entity.player.Player))) {
+				e.discard();
+			}
+			countdown(p);
+			com.projecthero.mod.incursion.latveria.LatveriaCastle.force(p.serverLevel(), 2);
+		}));
+		at(60, () -> server(p -> {
+			p.setGameMode(GameType.SPECTATOR);
+			Vec3 at = inCastle(p.serverLevel(), 120.5, 72, 125);
+			p.teleportTo(p.serverLevel(), at.x, at.y, at.z, 180, 0);
+			System.out.println("[HARNESS] on his throne " + (com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(p.serverLevel()) != null));
+		}));
+		at(30, () -> watch(120.5, 71.3, 110.5, 120.5, 74.7, 88));
+		at(20, () -> shot("t1_hall"));
+		at(5, () -> watch(122.25, 73.12, 93.05, 120.38, 73.7, 88.85));
+		at(20, () -> shot("t2_poster"));
+		at(5, () -> {
+			own();
+			film("s13_the_throne", 1.5, 10);
+		});
+		at(4, () -> server(p -> p.setGameMode(GameType.SURVIVAL)));
+		at(330, IncursionFilm::stop);
+		double[] hallCam = { 129, 76, 118, 120.5, 71.2, 106 }, near = { 126.5, 72.6, 111, 120.5, 71.3, 108.5 };
+		stolen("h1_stolen_hexes", IncursionDoomEntity.HEXES, 80, 8, .45f, hallCam);
+		stolen("h2_stolen_smash", IncursionDoomEntity.SMASH, 70, 8, .45f, hallCam);
+		stolen("h3_stolen_beam", IncursionDoomEntity.BEAM, 100, 9, .45f, hallCam);
+		stolen("h4_stolen_shield", IncursionDoomEntity.SHIELD, 110, 5, .45f, near);
+		stolen("h5_cellar", IncursionDoomEntity.CELLAR, 130, 6, .45f, hallCam);
+		stolen("h6_sentinel", IncursionDoomEntity.SENTINEL, 240, 7, .45f, new double[] { 131, 79, 126, 120.5, 72, 104 });
+		stolen("h7_unmasked", IncursionDoomEntity.STAGE, 70, 4, .2f, near);
+		stolen("h8_two_moves", IncursionDoomEntity.HEXES, 200, 6, .2f, hallCam);
+		at(20, () -> mc.stop());
+	}
+
+	private static int stand = -1;
+
+	/** The whole castle, played by somebody who hits hard: hill, courtyard, hall. */
+	static void siege() {
+		prepare();
+		at(10, () -> server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			p.setGameMode(GameType.CREATIVE);
+			base = inCastle(l, 0, 0, 0);
+			hill = Latveria.at(l, Latveria.HILL);
+			p.teleportTo(l, hill.x, hill.y, hill.z, 180, 0);
+			countdown(p).castle = 0;
+			p.setAttached(LatveriaDefence.SEEN, true);
+		}));
+		at(700, () -> server(p -> {
+			heal = true;
+			p.setGameMode(GameType.SURVIVAL);
+		}));
+		for (int i = 0; i < 400; i++) {
+			int n = i;
+			at(10, () -> server(p -> besiege(p, n)));
+		}
+		at(20, () -> mc.stop());
+	}
+
+	private static void besiege(ServerPlayer p, int n) {
+		ServerLevel l = p.serverLevel();
+		com.projecthero.mod.incursion.IncursionState st = com.projecthero.mod.incursion.IncursionState.get(p.server);
+		if (Cinematics.playing(p)) {
+			return;
+		}
+		int now = st.phase == com.projecthero.mod.incursion.IncursionState.Phase.NONE ? 9 : st.castle;
+		if (now != stand) {
+			stand = now;
+			from = n;
+			System.out.println("[HARNESS] " + n * .5 + " s: castle " + now + " at " + p.position().subtract(base) + " shards " + p.getInventory().countItem(com.projecthero.mod.doctordoom.DoomItems.SHARD) + " rest " + st.rest);
+			if (now == 1 || now == 2) { // straight into the hall: with witches in the court he must be put out again
+				Vec3 to = inCastle(l, 120.5, 70, now == 1 ? 125 : 121);
+				p.teleportTo(l, to.x, to.y, to.z, 180, 0);
+			}
+		}
+		if (n % 6 == 0) {
+			System.out.println("[HARNESS]   at " + p.position().subtract(base) + " doom " + st.doomLeft);
+			mc.execute(() -> shot("c_" + n));
+		}
+		if (n - from < 16) {
+			return;
+		}
+		for (Entity e : l.getEntities(p, p.getBoundingBox().inflate(60), x -> x instanceof HeliodorEntity || x instanceof IncursionDoomEntity || x instanceof com.projecthero.mod.incursion.entity.HaazarethEntity)) {
+			if (now == 1 && e instanceof com.projecthero.mod.incursion.entity.EmeraldEntity w && w.restored() == 0 && w.down()) {
+				continue;
+			}
+			if (now == 1 && e instanceof com.projecthero.mod.incursion.entity.AmethystEntity && com.projecthero.mod.incursion.latveria.LatveriaCastle.witch(l, true) instanceof com.projecthero.mod.incursion.entity.HaazarethEntity g && g.restored() == 0) {
+				continue; // wait for Doom to raise the other one
+			}
+			e.invulnerableTime = 0;
+			boolean hit = ((LivingEntity) e).hurt(p.damageSources().playerAttack(p), 60);
+			if (n % 10 == 0) {
+				System.out.println("[HARNESS]   " + e.getType().toShortString() + " " + ((LivingEntity) e).getHealth() + " hit " + hit + (e instanceof IncursionDoomEntity d ? " stage " + d.stage() + " does " + d.action() : ""));
 			}
 		}
 	}

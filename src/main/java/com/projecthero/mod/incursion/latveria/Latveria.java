@@ -46,12 +46,14 @@ public final class Latveria {
 		ServerTickEvents.END_WORLD_TICK.register(LatveriaGuard::tick);
 		LatveriaGuard.initialize();
 		LatveriaDefence.initialize();
+		LatveriaCastle.initialize();
 	}
 
 	public static void clearStatics() {
 		LatveriaSite.clear();
 		LatveriaGuard.clear();
 		LatveriaDefence.clear();
+		LatveriaCastle.clear();
 	}
 
 	// ================================================================ making the land

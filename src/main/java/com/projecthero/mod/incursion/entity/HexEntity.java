@@ -39,8 +39,8 @@ import net.minecraft.world.phys.Vec3;
  * bright core is hit) and his Rot ({@link #ROT}: eats the floor, which grows back). Never saved. Drawn by {@code HexEntityRenderer}.
  */
 public class HexEntity extends Entity {
-	public static final int GATE = 0, DOOR = 1, HOLE = 2, FLOOR = 3, CLOUD = 4, ROT = 5;
-	/** Ticks before each begins to do something. */
+	public static final int GATE = 0, DOOR = 1, HOLE = 2, FLOOR = 3, CLOUD = 4, ROT = 5, MARK = 6;
+	/** {@link #MARK}: only a ring that closes: here something comes down ({@link #life} ticks from now). Ticks before each begins to do something: */
 	public static final int OPENS = 16, HOLE_OPENS = 24, CLOUD_CLOSES = 26, ROT_EATS = 32;
 	public static final double CLOUD_RADIUS = 5, ROT_RADIUS = 4;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(HexEntity.class, EntityDataSerializers.INT);
@@ -71,8 +71,20 @@ public class HexEntity extends Entity {
 		e.moveTo(at.x, at.y, at.z, yaw, 0);
 		e.refreshDimensions();
 		level.addFreshEntity(e);
-		DoomFx.sound(level, at, kind == CLOUD || kind == ROT ? SoundEvents.SOUL_ESCAPE.value() : SoundEvents.END_PORTAL_SPAWN, kind == GATE ? 0.7f : 0.45f, kind == CLOUD ? 0.5f : 1.3f);
+		DoomFx.sound(level, at, kind == CLOUD || kind == ROT ? SoundEvents.SOUL_ESCAPE.value() : kind == MARK ? SoundEvents.BEACON_ACTIVATE : SoundEvents.END_PORTAL_SPAWN, kind == GATE ? 0.7f : 0.45f, kind == CLOUD ? 0.5f : 1.3f);
 		return e;
+	}
+
+	private static final EntityDataAccessor<Integer> TINT = SynchedEntityData.defineId(HexEntity.class, EntityDataSerializers.INT);
+
+	/** {@link #MARK}: its colour. */
+	public HexEntity tint(int rgb) {
+		entityData.set(TINT, rgb);
+		return this;
+	}
+
+	public int tint() {
+		return entityData.get(TINT);
 	}
 
 	public HexEntity into(Consumer<Entity> r) {
@@ -94,7 +106,7 @@ public class HexEntity extends Entity {
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
-		b.define(KIND, GATE).define(LIFE, 100).define(SIZE, 1.6f);
+		b.define(TINT, 0x20FF40).define(KIND, GATE).define(LIFE, 100).define(SIZE, 1.6f);
 	}
 
 	@Override

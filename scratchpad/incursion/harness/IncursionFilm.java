@@ -152,6 +152,14 @@ public final class IncursionFilm implements ClientModInitializer {
 			LatveriaActs.fights();
 			return;
 		}
+		if (what.contains("castle")) {
+			LatveriaActs.castle();
+			return;
+		}
+		if (what.contains("siege")) {
+			LatveriaActs.siege();
+			return;
+		}
 		if (what.contains("waves")) {
 			LatveriaActs.waves();
 			return;

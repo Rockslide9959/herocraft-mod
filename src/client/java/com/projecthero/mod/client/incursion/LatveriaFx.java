@@ -60,6 +60,7 @@ public final class LatveriaFx implements CinematicFx {
 	private static final Vec3 D0 = new Vec3(204.5, 70, 304.2), D1 = new Vec3(203.9, 70, 297.2);
 	private static final float[] SNOW = { .62f, .67f, .68f }, EARTH = { .3f, .25f, .17f }, CLOUD = { .7f, .74f, .78f }, FLAKE = { .8f, .84f, .88f };
 	private static final float DOOM_AWAY = 4.5f;
+	private static final double TX = 120.5;
 	private static final ResourceLocation CONTAINER = ResourceLocation.withDefaultNamespace("hud/heart/container"), HEART = ResourceLocation.withDefaultNamespace("hud/heart/full");
 
 	private final Hex hex = new Hex();
@@ -80,10 +81,17 @@ public final class LatveriaFx implements CinematicFx {
 		return s.script == FIRST || s.script == COMES || s.script == FALLS;
 	}
 
+	private static boolean hall(Playing s) {
+		return s.script == THRONE || s.script == THRONE_SHORT;
+	}
+
 	/** A place of the preview in the world. */
 	private static Vec3 w(Playing s, double x, double y, double z) {
 		if (hill(s)) {
 			return new Vec3(s.focus.x + x - 80, s.focus.y + y, s.focus.z + z - 60);
+		}
+		if (hall(s)) {
+			return s.focus.add(x, y, z);
 		}
 		return s.anchor.add(turn(s, x, y, z));
 	}
@@ -142,6 +150,19 @@ public final class LatveriaFx implements CinematicFx {
 		if (s.script == THROW || s.script == LAND) {
 			Eye e = eye(s, t);
 			return aim(e.at, e.look, e.fov);
+		}
+		if (hall(s)) {
+			float[] from = { 0, 3.6f, 5.2f, 7.2f, 9.9f, 11.3f };
+			int n = cut(t, from);
+			float c = t - from[n];
+			return cam(s, switch (n) {
+				case 0 -> keys(c, "s", k(0, TX, 71, 117.5, TX, 75.6, 88, 40), k(3.6, TX, 71.3, 110.5, TX, 74.7, 88, 36));
+				case 1 -> keys(c, "s", k(0, TX - 2.4, 71.5, 100.6, TX + .2, 71.6, 109, 50), k(1.6, TX - 1.9, 71.6, 99.8, TX + .2, 71.6, 107, 46));
+				case 2 -> keys(c, "s", k(0, TX + .8, 71.2, 101.4, TX, 73.6, 88.7, 44), k(2, TX - .9, 73.1, 94.9, TX, 73.85, 88.7, 40));
+				case 3 -> keys(c, "s", k(0, TX + 1.75, 73.12, 93.05, TX - .12, 73.7, 88.85, 36), k(2.7, TX + 1.6, 73.14, 92.65, TX - .12, 73.7, 88.85, 36));
+				case 4 -> keys(c, "s", k(0, TX - 1.3, 73.85, 91.05, TX - .26, 74.06, 89, 36), k(1.4, TX - 1.15, 73.9, 90.8, TX - .22, 74.1, 89, 33));
+				default -> keys(c, "s", k(0, TX - .9, 73.15, 93.3, TX, 73.9, 89, 42), k(1, TX - 1, 72.9, 93.7, TX, 74.2, 89.3, 44), k(2.7, TX - 1.1, 72.7, 94.3, TX, 74.5, 89.3, 46));
+			}, shake(t, new float[] { RISE + 1, .3f, .8f }));
 		}
 		if (s.script == FIRST) {
 			int n = cut(t, 0, 3, 5.4f);
@@ -244,6 +265,9 @@ public final class LatveriaFx implements CinematicFx {
 	/** Own eyes: no own body in front of them, and the Doom of the scene stands where the real one is. */
 	@Override
 	public boolean hides(Playing s, Entity e, float tick) {
+		if (hall(s)) {
+			return e instanceof IncursionDoomEntity;
+		}
 		return (s.script == THROW || s.script == LAND) && (e.getId() == s.owner || s.mine() && e instanceof IncursionDoomEntity && e.position().distanceTo(s.anchor) < 24);
 	}
 
@@ -261,6 +285,9 @@ public final class LatveriaFx implements CinematicFx {
 	@Override
 	public float[] sky(Playing s, float tick) {
 		float t = at(s, tick);
+		if (hall(s)) {
+			return null;
+		}
 		if (s.script == SKY) {
 			return new float[] { .075f, .09f, .15f, .88f * inOut(t, 0, .4f, 7.4f, 8) };
 		}
@@ -271,7 +298,7 @@ public final class LatveriaFx implements CinematicFx {
 	@Override
 	public float dim(Playing s, float tick) {
 		float t = at(s, tick);
-		return s.script == SKY ? .3f : clamp(.42f * storm(s, t) - .4f * flash(s, t));
+		return s.script == SKY ? .3f : hall(s) ? .35f : clamp(.42f * storm(s, t) - .4f * flash(s, t));
 	}
 
 	// ================================================================ the people
@@ -300,6 +327,8 @@ public final class LatveriaFx implements CinematicFx {
 		} else if (s.script == FIRST) {
 			float c = Math.max(0, t - 3);
 			p = ScenePose.mix(gait(c * 7 + i, .45f, .35f), STAND.head(.22, i % 3 == 1 ? -.1 : i % 3 == 2 ? .12 : 0, 0), smooth(1.2f, 1.7f, c));
+		} else if (hall(s)) {
+			p = ScenePose.mix(gait(t * 6.2f + i * 1.7f, .5f, .35f).head(.16, i % 3 == 0 ? 0 : i % 3 == 1 ? -.25 * Mth.sin(t * 1.3f + i) : .25 * Mth.sin(t * 1.3f + i), 0), (i == 0 ? STAND : GUARD).head(.24, 0, 0), smooth(4.6f, 5.1f, t));
 		} else if (s.script == COMES) {
 			float br = Mth.sin(t * 4.2f + i * 1.3f), low = 1 - smooth(1.3f + i * .12f, 1.9f + i * .12f, t), hit = t > STRIKE ? (float) Math.exp(-(t - STRIKE) * 2.2f) : 0;
 			ScenePose tired = ScenePose.REST.arms(v(.25, -.85, .45), v(-.2, -.8, .5)).legs(v(.18, -1, -.28), v(-.16, -1, .32)).body(0, .34 + .04 * br, 0).head(.05 + .04 * br, 0, 0);
@@ -345,7 +374,7 @@ public final class LatveriaFx implements CinematicFx {
 	}
 
 	private static boolean doomThere(Playing s, float t) {
-		return s.script == COMES && t > STRIKE || s.script == FALLS && t < OUT + 1.2f || s.script == THROW;
+		return s.script == COMES && t > STRIKE || s.script == FALLS && t < OUT + 1.2f || s.script == THROW || hall(s);
 	}
 
 	private static float gone(float t) {
@@ -353,6 +382,9 @@ public final class LatveriaFx implements CinematicFx {
 	}
 
 	private static Vec3 doomAt(Playing s, float t) {
+		if (hall(s)) {
+			return w(s, ThronePose.ORIGIN).add(0, .42, .44);
+		}
 		if (s.script == COMES) {
 			return w(s, D0);
 		}
@@ -367,7 +399,7 @@ public final class LatveriaFx implements CinematicFx {
 	}
 
 	private static float doomYaw(Playing s) {
-		return hill(s) ? 0 : s.yaw + 180;
+		return hill(s) || hall(s) ? 0 : s.yaw + 180;
 	}
 
 	// ================================================================ every tick
@@ -391,7 +423,19 @@ public final class LatveriaFx implements CinematicFx {
 			doom.tick(at, doomYaw(s));
 		}
 		Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-		if (s.script == SKY) {
+		if (hall(s)) {
+			Vec3 d = w(s, ThronePose.ORIGIN);
+			on(before, t, .2f, mc, eye, SoundEvents.AMBIENT_CAVE.value(), .8f, .6f);
+			for (float f = .4f; f < 4.8f; f += .52f) {
+				on(before, t, f, mc, eye, SoundEvents.DEEPSLATE_TILES_STEP, .5f, .8f);
+			}
+			on(before, t, 5.3f, mc, d, SoundEvents.WARDEN_HEARTBEAT, 1.4f, .6f);
+			on(before, t, 6.4f, mc, d, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, .5f, .5f);
+			on(before, t, 9.95f, mc, d, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1.2f, .6f);
+			on(before, t, RISE, mc, d, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1.4f, .5f);
+			on(before, t, RISE + .9f, mc, d, SoundEvents.FIRECHARGE_USE, 1.3f, .5f);
+			on(before, t, RISE + 1.05f, mc, d, SoundEvents.WITHER_SPAWN, .5f, 1.3f);
+		} else if (s.script == SKY) {
 			on(before, t, 1.1f, mc, eye, SoundEvents.LIGHTNING_BOLT_THUNDER, .5f, .5f);
 			on(before, t, 1.6f, mc, eye, SoundEvents.WARDEN_AMBIENT, 1, .5f);
 			on(before, t, 3.65f, mc, eye, SoundEvents.PORTAL_TRIGGER, .35f, .5f);
@@ -471,6 +515,11 @@ public final class LatveriaFx implements CinematicFx {
 		float t = at(s, tick), partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
 		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 		if (doom != null && CinematicClient.draws(s) && doomThere(s, t)) {
+			if (hall(s)) {
+				seated(ctx, buffers, s, t, partial);
+				buffers.endBatch();
+				return;
+			}
 			float dark = s.script == COMES ? .97f * (1 - smooth(STRIKE, STRIKE + 1.4f, t)) : .1f,
 					blow = s.script == COMES ? clamp(.2f + .7f * (float) Math.exp(-(t - STRIKE) * 1.4f) + .35f * smooth(8.2f, 8.6f, t)) : s.script == FALLS ? .15f + .7f * inOut(t, BLOW, BLOW + .15f, 1.4f, 2.2f) : .45f;
 			float down = s.script == FALLS ? smooth(1.7f, KNEELS, t) : 0;
@@ -482,6 +531,36 @@ public final class LatveriaFx implements CinematicFx {
 			ownBody(ctx, buffers, s, t);
 		}
 		buffers.endBatch();
+	}
+
+	private static float talks(float t, float a, float b) {
+		return inOut(t, a, a + .1f, b - .2f, b) * Mth.sin(t * 5.3f) * Mth.sin(t * 1.4f);
+	}
+
+	/** Scene 13: him on his throne, then on his feet. */
+	private void seated(WorldRenderContext ctx, MultiBufferSource buffers, Playing s, float t, float partial) {
+		float r = clamp((t - RISE) / 1.3f), up = smooth(6, 6.9f, t), key = smooth(5.6f, 7.4f, t);
+		Vec3 at = ThronePose.place(doom, w(s, ThronePose.ORIGIN), r);
+		ScenePose p = ThronePose.pose(r, -.22f * (1 - up) + .03f * (talks(t, 6.6f, 9) + talks(t, 10, 11.4f)) + .1f * smooth(9.9f, 10.4f, t), -.1f * smooth(10, 10.5f, t), .05f * smooth(8.2f, 8.8f, t), .012f * Mth.sin(t * 1.5f));
+		doom.render(ctx.matrixStack(), buffers, ctx.camera().getPosition(), at, 0, p, Mth.lerp(key, .6f, .1f), .05f + .4f * r, 8, partial);
+	}
+
+	private void throne(Hex h, Playing s, float t) {
+		h.groundFog(w(s, TX, 70, 104), 15, 60, .14f, .4f, 1.6f, new float[] { .12f, .16f, .1f });
+		if (doom == null) {
+			return;
+		}
+		float r = clamp((t - RISE) / 1.3f), k = smooth(.6f, 1, r), u = t - RISE - 1.05f;
+		doom.eyes(h, .45f + .55f * (t < 3.6f ? 1 : smooth(9.9f, 10.5f, t)), Hex.GREEN);
+		if (k > 0) {
+			h.flame(doom.rightHand(), .22f * k, k, k, 60, 5, 18, 1, Hex.GREEN);
+			h.flame(doom.leftHand(), .22f * k, k, k, 60, 5, 18, 2, Hex.GREEN);
+		}
+		if (u > 0) {
+			Vec3 o = w(s, ThronePose.ORIGIN).add(0, .06, 1);
+			h.shock(o, UP, .05f + 15 * out(clamp(u / .9f)), .6f, Hex.GREEN.mid(), 1.1f * (1 - clamp(u / .9f)));
+			h.murk(o, 3, 2.4f, 46, .5f * smooth(0, .5f, u), .8f);
+		}
 	}
 
 	private static ScenePose flail(float t, int i) {
@@ -535,7 +614,9 @@ public final class LatveriaFx implements CinematicFx {
 		Camera cam = ctx.camera();
 		h.begin(cam.getPosition(), cam.getLeftVector(), cam.getUpVector(), t);
 		if (CinematicClient.draws(s)) {
-			if (s.script == FIRST) {
+			if (hall(s)) {
+				throne(h, s, t);
+			} else if (s.script == FIRST) {
 				first(h, s, t);
 			} else if (s.script == COMES) {
 				comes(h, s, t);
@@ -545,7 +626,7 @@ public final class LatveriaFx implements CinematicFx {
 				cast(h, s, t);
 			}
 		}
-		if (s.mine()) {
+		if (s.mine() && !hall(s)) {
 			Vec3 eye = cam.getPosition(), f = new Vec3(cam.getLookVector()), up = new Vec3(cam.getUpVector()), right = new Vec3(cam.getLeftVector()).scale(-1);
 			float k = storm(s, t);
 			if (s.script == SKY) {
@@ -747,7 +828,10 @@ public final class LatveriaFx implements CinematicFx {
 		}
 		Cut c = (Cut) s.script;
 		fill(g, w, h, Math.max(1 - smooth(0, .4f, waits(s, tick) ? 0 : (tick - c.lead) / 20), smooth(c.to - .35f, c.to - .05f, t)), 0);
-		if (s.script == SKY) {
+		if (hall(s)) {
+			GateScene.line(g, w, h, t, 6.5f, 9.1f, "subtitle.projecthero.latveria.kneel");
+			GateScene.line(g, w, h, t, 9.95f, 11.6f, "subtitle.projecthero.latveria.fall");
+		} else if (s.script == SKY) {
 			headline(g, w, h, .62f, inOut(t, 3.9f, 4.3f, 5.4f, 5.7f), Component.translatable("subtitle.projecthero.incursion.sky", IncursionClient.days()), Component.translatable("subtitle.projecthero.incursion.sky2"));
 		} else if (s.script == FIRST) {
 			headline(g, w, h, .2f, inOut(t, .7f, 1.1f, 2.5f, 2.9f), Component.translatable("title.projecthero.latveria"), Component.translatable("title.projecthero.latveria.sub"));

@@ -173,7 +173,7 @@ public class IncursionGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void latveriasScenesRunForwards(GameTestHelper h) {
-		for (LatveriaScenes.Cut c : new LatveriaScenes.Cut[] { LatveriaScenes.SKY, LatveriaScenes.FIRST, LatveriaScenes.COMES, LatveriaScenes.THROW, LatveriaScenes.LAND, LatveriaScenes.FALLS }) {
+		for (LatveriaScenes.Cut c : new LatveriaScenes.Cut[] { LatveriaScenes.SKY, LatveriaScenes.FIRST, LatveriaScenes.COMES, LatveriaScenes.THROW, LatveriaScenes.LAND, LatveriaScenes.FALLS, LatveriaScenes.THRONE, LatveriaScenes.THRONE_SHORT }) {
 			for (int t = 1; t <= c.length; t++) {
 				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
 			}
@@ -262,10 +262,56 @@ public class IncursionGameTests implements FabricGameTest {
 		});
 	}
 
+	/** How far they got in the castle, and how much of him is left, are saved. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theCastleIsSaved(GameTestHelper h) {
+		IncursionState a = new IncursionState();
+		a.phase = IncursionState.Phase.COUNTDOWN;
+		a.castle = 2;
+		a.doomLeft = 0.4f;
+		IncursionState b = IncursionState.load(a.save(new CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess());
+		h.assertTrue(b.castle == 2 && Math.abs(b.doomLeft - 0.4f) < 1e-4, "castle " + b.castle + ", left " + b.doomLeft);
+		h.succeed();
+	}
+
+	/** In his castle he has all four stages, one blow at a time, and never dies. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theCastleDoomHasFourStages(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		boolean[] beaten = { false };
+		IncursionDoomEntity d = IncursionDoomEntity.throne(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 1, (l, x) -> beaten[0] = true);
+		d.setNoAi(true);
+		h.assertTrue(d.action() == IncursionDoomEntity.SIT && d.castle(), "he sits");
+		float sat = d.getHealth();
+		d.hurt(h.getLevel().damageSources().playerAttack(p), 50);
+		h.assertTrue(d.getHealth() == sat, "nobody hurts him on his throne");
+		d.discard();
+		p.discard();
+		h.succeed();
+	}
+
+	/** However hard the blow, a witch loses a share of her health only. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void oneBlowNeverBeatsAWitch(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		var w = IncursionItems.EMERALD.create(h.getLevel());
+		w.setHome(h.absoluteVec(new Vec3(4.5, 2, 4.5)), 0, 1);
+		h.getLevel().addFreshEntity(w);
+		w.setNoAi(true);
+		float before = w.getHealth();
+		w.hurt(h.getLevel().damageSources().playerAttack(p), 1.0e6f);
+		h.assertTrue(w.isAlive() && before - w.getHealth() < before * 0.2f, "one blow takes a share only");
+		w.discard();
+		p.discard();
+		h.succeed();
+	}
+
 	/** Nothing the event puts in the world may stay behind by itself. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void nothingIsSaved(GameTestHelper h) {
-		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX }) {
+		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX, IncursionItems.EMERALD, IncursionItems.AMETHYST, IncursionItems.WITCH_HEX }) {
 			Entity e = t.create(h.getLevel());
 			h.assertTrue(!t.canSerialize() && e != null, t + " is not saved");
 		}

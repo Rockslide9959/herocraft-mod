@@ -29,6 +29,7 @@ final class LatveriaFilm {
 			own();
 			mc.options.hideGui = true;
 			mc.options.renderDistance().set(24);
+			mc.options.broadcastOptions();
 			mc.options.simulationDistance().set(5);
 			cmd("gamerule doMobSpawning false");
 			cmd("gamerule doDaylightCycle false");

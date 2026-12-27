@@ -25,6 +25,9 @@ public final class Hex {
 
 	public static final Ink GREEN = new Ink(new float[] { .03f, 1, .09f }, new float[] { .22f, 1.25f, .26f });
 	public static final Ink YELLOW = new Ink(new float[] { 1, .55f, .06f }, new float[] { 1.25f, .85f, .22f });
+	public static final Ink BLUE = new Ink(new float[] { .06f, .22f, 1 }, new float[] { .35f, .6f, 1.3f });
+	public static final Ink GOLD = new Ink(new float[] { 1, .68f, .12f }, new float[] { 1.3f, 1.1f, .55f });
+	public static final Ink VIOLET = new Ink(new float[] { .62f, .1f, 1 }, new float[] { .95f, .5f, 1.3f });
 	public static final Ink SCARLET = new Ink(new float[] { 1, .04f, .07f }, new float[] { 1.25f, .3f, .28f });
 	private static final float[][] PAL_YELLOW = { { .24f, .085f, 0 }, { .55f, .24f, .003f }, { .95f, .5f, .01f }, { 1, .68f, .04f }, { 1, .84f, .2f } };
 	private static final float[][] PAL_GREEN = { { .004f, .05f, .012f }, { .01f, .2f, .03f }, { .02f, .5f, .06f }, { .08f, .95f, .14f }, { .55f, 1, .5f } };
@@ -295,6 +298,29 @@ public final class Hex {
 			light(o0, p[i], p[i + 1], o1, col, 1, 0, a, a, 0);
 			light(p[i], i0, i1, p[i + 1], col, 1, a, 0, 0, a);
 		}
+	}
+
+	/** A warning ring on the ground: dark under its light, so that it shows on snow as well. */
+	public void sign(Vec3 c, float r, float w, Ink ink, float a) {
+		if (r <= 0 || a <= 0.01f) {
+			return;
+		}
+		float[] dark = { ink.mid[0] * .42f, ink.mid[1] * .42f, ink.mid[2] * .42f };
+		for (int i = 0; i < 56; i++) {
+			double p = i * Math.PI / 28, q = (i + 1) * Math.PI / 28, in = Math.max(0, r - w * 1.3), o = r + w * 1.3;
+			Vec3 u = new Vec3(Math.cos(p), 0, Math.sin(p)), v = new Vec3(Math.cos(q), 0, Math.sin(q));
+			paint(c.add(u.scale(o)), c.add(u.scale(r)), c.add(v.scale(r)), c.add(v.scale(o)), dark, 0, .9f * a, .9f * a, 0);
+			paint(c.add(u.scale(r)), c.add(u.scale(in)), c.add(v.scale(in)), c.add(v.scale(r)), dark, .9f * a, 0, 0, .9f * a);
+		}
+		shock(c.add(0, .02, 0), new Vec3(0, 1, 0), r, w * .6f, ink.mid, a);
+	}
+
+	/** The same as a line. */
+	public void sign(Vec3 a, Vec3 b, float w, Ink ink, float al) {
+		Vec3 d = b.subtract(a), s = new Vec3(-d.z, 0, d.x).normalize().scale(w);
+		float[] dark = { ink.mid[0] * .42f, ink.mid[1] * .42f, ink.mid[2] * .42f };
+		paint(a.add(s), a, b, b.add(s), dark, 0, .9f * al, .9f * al, 0);
+		paint(a, a.subtract(s), b.subtract(s), b, dark, .9f * al, 0, 0, .9f * al);
 	}
 
 	/** Bits of light sucked into a point. */

@@ -37,16 +37,33 @@ import net.minecraft.world.phys.Vec3;
 public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDoomEntity, IncursionDoomRenderer.Model> {
 	private static final float SIZE = 1.2f;
 	private static final Vec3 UP = new Vec3(0, 1, 0);
+	private static final ResourceLocation UNMASKED = com.projecthero.mod.ProjectHeroMod.id("textures/entity/incursion/doom_unmasked.png"), CRACKED = com.projecthero.mod.ProjectHeroMod.id("textures/entity/incursion/doom_unmasked_glow.png");
 	private final Hex hex = new Hex();
+	/** Him on his throne. */
+	private SceneFigure seated;
+	private int seatedId = -1, seatedTick;
 
 	public IncursionDoomRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx, new Model(ctx.bakeLayer(ModelLayers.PLAYER)), 0.6f);
 		addLayer(new CapeLayer<>(this, GateScene.DOOM_CAPE));
+		addLayer(new net.minecraft.client.renderer.entity.layers.EyesLayer<IncursionDoomEntity, Model>(this) {
+			@Override
+			public RenderType renderType() {
+				return RenderType.eyes(CRACKED);
+			}
+
+			@Override
+			public void render(PoseStack stack, MultiBufferSource buffers, int light, IncursionDoomEntity e, float swing, float amount, float partial, float age, float headYaw, float headPitch) {
+				if (e.stage() == 4) {
+					super.render(stack, buffers, light, e, swing, amount, partial, age, headYaw, headPitch);
+				}
+			}
+		});
 	}
 
 	@Override
 	public ResourceLocation getTextureLocation(IncursionDoomEntity e) {
-		return GateScene.DOOM;
+		return e.stage() == 4 ? UNMASKED : GateScene.DOOM;
 	}
 
 	@Override
@@ -96,11 +113,23 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 			SWEEP = ScenePose.REST.arms(v(.9, .2, .5), v(-.4, -.9, .1)).legs(v(.14, -1, .2), v(-.12, -1, -.25)).body(-.45, 0, 0).head(0, -.35, 0),
 			SPREAD = ScenePose.REST.arms(v(.9, .25, .2), v(-.9, .25, .2)).legs(v(.16, -1, .05), v(-.16, -1, -.05)).body(0, -.15, 0).head(.25, 0, 0);
 
+	private static final ScenePose THRUST_R = ScenePose.REST.arms(v(.08, .1, 1), v(-.45, -.5, .5)).legs(v(.14, -1, .3), v(-.12, -1, -.35)).body(.3, .05, 0).head(0, .25, 0), THRUST_L = ScenePose.REST.arms(v(.45, -.5, .5), v(-.08, .1, 1)).legs(v(.12, -1, -.35), v(-.14, -1, .3)).body(-.3, .05, 0).head(0, -.25, 0),
+			SPRING = ScenePose.REST.arms(v(.5, -.7, -.6), v(-.5, -.7, -.6)).legs(v(.2, -.8, .6), v(-.2, -.8, -.1)).body(0, .55, 0).head(.35, 0, 0),
+			ALOFT = ScenePose.REST.arms(v(.25, 1, .1), v(-.25, 1, .1)).legs(v(.2, -.7, -.6), v(-.2, -.8, -.4)).body(0, -.2, 0).head(-.4, 0, 0),
+			SLAM = ScenePose.REST.arms(v(.2, -.9, .7), v(-.2, -.9, .7)).legs(v(.3, -.5, .8), v(-.3, -.6, -.7)).body(0, .8, 0).head(-.3, 0, 0),
+			BOTH = ScenePose.REST.arms(v(-.12, .02, 1), v(.12, .02, 1)).legs(v(.14, -1, .3), v(-.12, -1, -.35)).body(0, .08, 0).head(-.02, 0, 0), GATHER = BOTH.arms(v(.55, -.5, .1), v(-.55, -.5, .1)).body(0, -.08, 0),
+			WARD = ScenePose.REST.arms(v(-.25, .15, 1), v(-.4, -.9, .1)).legs(v(.14, -1, .3), v(-.12, -1, -.3)).body(-.15, .08, 0).head(0, .1, 0),
+			CLENCH = ScenePose.REST.arms(v(.3, .75, .8), v(-.4, -.9, .1)).legs(v(.14, -1, .1), v(-.12, -1, -.2)).body(-.05, -.05, 0).head(.02, 0, 0), CRUSH = CLENCH.arms(v(.1, .1, 1), v(-.4, -.9, .1)).body(.1, .12, 0),
+			CALLS = ScenePose.REST.arms(v(.12, 1, .15), v(-.45, -.9, .2)).legs(v(.14, -1, .1), v(-.14, -1, -.1)).body(0, -.12, 0).head(.35, 0, 0);
+
 	private static ScenePose resting(IncursionDoomEntity e, float age) {
 		return switch (e.actionBefore) {
 			case FISTS -> e.leftBefore ? HIT_L : HIT_R;
 			case PULSE -> GROUND;
 			case CATCH, THROW -> CATCHING;
+			case SMASH -> SLAM;
+			case BEAM -> BOTH;
+			case SHIELD -> WARD;
 			default -> SLUMP;
 		};
 	}
@@ -121,6 +150,17 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 			case PULSE -> GateScene.steps(t, "sis", new float[] { 0, PULSE_AT - 5, PULSE_AT - 1, PULSE_END }, new ScenePose[] { IDLE_POSE, RAISED, GROUND, GROUND });
 			case CLOUD, ROT, AWAY, SOULS -> GateScene.steps(t, "sosss", new float[] { 0, CAST_AT - 4, CAST_AT, CAST_END - 6, CAST_END }, new ScenePose[] { IDLE_POSE, CASTING, SENT, SENT, SLUMP });
 			case PULL -> GateScene.steps(t, "sso", new float[] { 0, 10, PULL_AT, PULL_AT + 6 }, new ScenePose[] { IDLE_POSE, DRAW, DRAW, DRAWN });
+			case HEXES -> {
+				int i = Mth.floor((t - HEX_FIRST) / HEX_EVERY);
+				float u = clamp((t - HEX_FIRST - i * HEX_EVERY) / HEX_EVERY);
+				yield t < HEX_FIRST ? ScenePose.mix(IDLE_POSE, GATHER, out(clamp(t / 12))) : i >= 5 ? ScenePose.mix(THRUST_R, SLUMP, smooth(HEX_FIRST + 5 * HEX_EVERY, HEXES_END, t))
+						: ScenePose.mix(i == 0 ? GATHER : i % 2 == 0 ? THRUST_L : THRUST_R, i % 2 == 0 ? THRUST_R : THRUST_L, out(clamp(u * 2)));
+			}
+			case SMASH -> GateScene.steps(t, "sosos", new float[] { 0, LEAP_AT - 5, LEAP_AT, LEAP_AT + 6, LAND_AT - 4, LAND_AT }, new ScenePose[] { IDLE_POSE, SPRING, SPRING, ALOFT, ALOFT, SLAM });
+			case BEAM -> t < BEAM_AT ? GateScene.steps(t, "sso", new float[] { 0, 10, BEAM_AT - 6, BEAM_AT }, new ScenePose[] { IDLE_POSE, GATHER, GATHER, BOTH }) : BOTH.body(.03 * Mth.sin(age * 1.9f), .08 + .02 * Mth.sin(age * 2.7f), 0);
+			case SHIELD -> ScenePose.mix(IDLE_POSE, WARD, out(clamp(t / SHIELD_AT)));
+			case CELLAR -> GateScene.steps(t, "sso", new float[] { 0, 12, CELLAR_AT - 4, CELLAR_AT }, new ScenePose[] { IDLE_POSE, CLENCH, CLENCH, CRUSH });
+			case SENTINEL -> GateScene.steps(t, "sss", new float[] { 0, 10, CALL_AT + 8, CALL_END }, new ScenePose[] { IDLE_POSE, CALLS, CALLS, IDLE_POSE });
 			case OPEN -> {
 				ScenePose from = resting(e, age), low = e.actionBefore == PULSE ? GROUND : SLUMP;
 				ScenePose p = ScenePose.mix(from, low, smooth(0, 6, t));
@@ -146,8 +186,12 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 
 	@Override
 	public void render(IncursionDoomEntity e, float yaw, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
-		super.render(e, yaw, partial, stack, buffers, light);
 		Camera cam = entityRenderDispatcher.camera;
+		if (e.action() == SIT) {
+			sits(e, partial, stack, buffers, cam);
+			return;
+		}
+		super.render(e, yaw, partial, stack, buffers, light);
 		float t = since(e, partial), secs = (e.tickCount + partial) / 20f;
 		Vec3 at = e.getPosition(partial);
 		Hex h = hex;
@@ -157,6 +201,7 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 		float r = .22f, l = .22f, big = .12f;
 		int a = e.action();
 		boolean lf = e.variant();
+		Hex.Ink ink = a == HEXES ? Hex.SCARLET : a == SMASH ? Hex.VIOLET : a == BEAM ? Hex.GOLD : a == SHIELD ? Hex.BLUE : Hex.GREEN;
 		switch (a) {
 			case FISTS -> { // the fist that comes next burns
 				boolean first = t < BLOW_1 + 2, second = !first && t < BLOW_2 + 2;
@@ -209,6 +254,47 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 					h.binding(v.getPosition(partial), v.getBbHeight(), .5f, smooth(PULL_AT, PULL_AT + 4, t), 3, .9f, Hex.GREEN);
 				}
 			}
+			case HEXES -> {
+				r = l = smooth(0, 10, t) * (1 - smooth(HEXES_END - 8, HEXES_END, t));
+				big = .24f;
+			}
+			case SMASH -> {
+				r = l = smooth(0, 8, t);
+				big = .34f;
+				float u = t - LAND_AT;
+				if (u > 0) {
+					h.shock(at.add(0, .15, 0), UP, .05f + (float) SMASH_RADIUS * 1.3f * out(clamp(u / 8)), .7f, Hex.VIOLET.mid(), 1 - clamp(u / 9));
+					h.dust(at, u / 20, 5, 40, 1.4f, .4f, new float[] { .3f, .28f, .34f });
+				}
+			}
+			case BEAM -> {
+				r = l = 1;
+				big = .2f;
+				beam(h, e, t, partial);
+			}
+			case SHIELD -> {
+				float k = smooth(2, SHIELD_AT, t) * (1 - smooth(SHIELD_END - 2, SHIELD_END + 2, t));
+				r = k;
+				Vec3 f = Vec3.directionFromRotation(0, Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot)), side = new Vec3(-f.z, 0, f.x), c = at.add(0, 1.25, 0).add(f.scale(1.15));
+				float q = 1.35f * k, beat = .75f + .25f * Mth.sin(secs * 7);
+				h.shock(c, f, q, .09f, Hex.BLUE.hot(), k);
+				h.shock(c, f, q * .66f, .05f, Hex.BLUE.mid(), k * beat);
+				for (int i = 0; i < 6; i++) { // a wheel of signs, as the sorcerers draw them
+					double an = i * Math.PI / 3 + secs * .8, b = an + Math.PI * 2 / 3;
+					Vec3 u = c.add(side.scale(Math.cos(an) * q)).add(0, Math.sin(an) * q, 0), w = c.add(side.scale(Math.cos(b) * q)).add(0, Math.sin(b) * q, 0);
+					h.ribbon(new Vec3[] { u, w }, 2, z -> .035f, Hex.BLUE.mid(), 1, z -> k);
+				}
+				h.paint(c.add(side.scale(q)), c.add(0, q, 0), c.add(side.scale(-q)), c.add(0, -q, 0), new float[] { .05f, .16f, .5f }, .35f * k, .35f * k, .35f * k, .35f * k);
+			}
+			case CELLAR -> {
+				r = smooth(0, 10, t);
+				big = .26f;
+				h.drawIn(right, 1.4f, Math.round(30 * inOut(t, 0, 8, CELLAR_AT, CELLAR_AT + 4)), 1, Hex.GREEN);
+			}
+			case SENTINEL -> {
+				r = inOut(t, 0, 8, CALL_END - 8, CALL_END);
+				big = .2f;
+			}
 			case OPEN -> r = l = .05f;
 			case STAGE -> {
 				float k = smooth(16, 24, t) * (1 - smooth(STAGE_TIME - 8, STAGE_TIME, t));
@@ -221,15 +307,36 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 			}
 			default -> {
 				if (e.stage() > 1) {
-					r = l = .45f;
+					r = l = e.stage() == 4 ? .8f : .45f;
 				}
 			}
 		}
-		h.flame(right, big, r, .45f, 34, 4, 14, 1, Hex.GREEN);
-		h.flame(left, a == FISTS && l > .3f || a >= CLOUD && a <= SOULS || a == STAGE ? big : .12f, l, .4f, 28, 3, 10, 2, Hex.GREEN);
+		h.flame(right, big, r, .45f, 34, 4, 14, 1, ink);
+		h.flame(left, a == FISTS && l > .3f || a >= CLOUD && a <= SOULS || a == STAGE || a == HEXES || a == SMASH || a == BEAM ? big : .12f, l, .4f, 28, 3, 10, 2, ink);
 		cracks(h, e, at, partial);
 		eyes(h, e, p, at, partial, a == OPEN ? .35f : 1);
 		h.flush(stack, buffers);
+	}
+
+	private void sits(IncursionDoomEntity e, float partial, PoseStack stack, MultiBufferSource buffers, Camera cam) {
+		Vec3 at = e.getPosition(partial), throne = at.add(0, 0, -.44);
+		if (seated == null || seatedId != e.getId()) {
+			seated = new SceneFigure((net.minecraft.client.multiplayer.ClientLevel) e.level(), GateScene.DOOM, GateScene.DOOM_CAPE, false, SIZE, at);
+			seatedId = e.getId();
+		}
+		if (seatedTick != e.tickCount) {
+			seatedTick = e.tickCount;
+			seated.tick(at, 0);
+		}
+		float t = (e.tickCount + partial) / 20;
+		Vec3 feet = ThronePose.place(seated, throne, 0);
+		stack.pushPose();
+		stack.translate(-at.x, -at.y, -at.z);
+		seated.render(stack, buffers, Vec3.ZERO, feet, 0, ThronePose.pose(0, .02f * Mth.sin(t * .7f), .06f * Mth.sin(t * .31f), 0, .012f * Mth.sin(t * 1.5f)), .1f, .05f, 8, partial);
+		stack.popPose();
+		hex.begin(at, cam.getPosition(), cam.getLeftVector(), cam.getUpVector(), t);
+		seated.eyes(hex, .6f, Hex.GREEN);
+		hex.flush(stack, buffers);
 	}
 
 	private static void eyes(Hex h, IncursionDoomEntity e, ScenePose p, Vec3 at, float partial, float k) {
@@ -263,6 +370,7 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 				if (before != null) {
 					Vec3 b = before;
 					if (sign > .01f) { // where they will run
+						h.sign(b, g, .13f, Hex.GREEN, sign);
 						h.ribbon(new Vec3[] { b, g }, 2, u -> .07f, Hex.GREEN.mid(), .7f, u -> sign);
 					}
 					float k = clamp((front - (q - 2)) / 2f);
@@ -277,6 +385,28 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 				}
 				before = g;
 			}
+		}
+	}
+
+	/** Gold: a thin line first, then the beam. */
+	private static void beam(Hex h, IncursionDoomEntity e, float t, float partial) {
+		Vec3 at = e.getPosition(partial), way = Vec3.directionFromRotation(e.getViewXRot(partial), Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot)), from = at.add(0, 1.45, 0).add(Vec3.directionFromRotation(0, Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot)).scale(.9));
+		Vec3 to = e.level().clip(new net.minecraft.world.level.ClipContext(from, from.add(way.scale(BEAM_RANGE)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e)).getLocation();
+		float on = smooth(BEAM_AT - 1, BEAM_AT + 2, t) * (1 - smooth(BEAM_END - 4, BEAM_END, t)), line = .8f * smooth(4, 12, t) * (1 - on);
+		h.drawIn(from, 1.5f, Math.round(34 * inOut(t, 0, 8, BEAM_AT - 4, BEAM_AT)), 1, Hex.GOLD);
+		h.glow(from, .4f + .5f * smooth(0, BEAM_AT, t), Hex.GOLD.mid(), .8f, smooth(0, 10, t) * (t < BEAM_END ? 1 : 0));
+		h.ribbon(new Vec3[] { from, to }, 2, u -> .03f, Hex.GOLD.mid(), .8f, u -> line);
+		if (on > 0 && !com.projecthero.mod.client.beamclash.BeamClashClient.hides(e)) {
+			float w = on * (.34f + .05f * Mth.sin(t * 2.3f));
+			Vec3[] p = new Vec3[9];
+			for (int i = 0; i < 9; i++) {
+				p[i] = from.lerp(to, i / 8.0);
+			}
+			h.ribbon(p, 9, u -> w * 2, Hex.GOLD.mid(), .7f, u -> on);
+			h.ribbon(p, 9, u -> w, Hex.GOLD.hot(), 1.4f, u -> on);
+			h.ribbon(p, 9, u -> w * .45f, new float[] { 1.4f, 1.35f, 1.1f }, 1.4f, u -> on);
+			h.glow(to, 1.1f * on, Hex.GOLD.mid(), 1, on);
+			h.sparks(to, t * .05f % .4f, 14, 5, .4f, Hex.GOLD, (int) (t / 8));
 		}
 	}
 

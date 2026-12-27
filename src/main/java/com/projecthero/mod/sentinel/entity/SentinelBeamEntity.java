@@ -116,7 +116,8 @@ public class SentinelBeamEntity extends EnergyProjectile {
 
 	@Override
 	protected boolean canHit(Entity target) {
-		return target != getOwner() && !(target instanceof EnergyProjectile) && SentinelTargets.canTarget(target);
+		return target != getOwner() && !(target instanceof EnergyProjectile) && (SentinelTargets.canTarget(target)
+				|| target instanceof com.projecthero.mod.incursion.entity.IncursionDoomEntity && getOwner() != null && getOwner().getTags().contains(com.projecthero.mod.incursion.entity.IncursionDoomEntity.ROBOT)); // v0.18.11: Doom's own, lured onto him
 	}
 
 	@Override

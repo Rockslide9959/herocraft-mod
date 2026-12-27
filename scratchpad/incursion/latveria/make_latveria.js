@@ -61,8 +61,21 @@ for (let i = 0; i < 9000 && used.length < 46; i++) {
 box.statue(m, vil[0], at(...vil), vil[1] - 8); { const z = 448, x = 114, y = at(x, z); for (const s of [-7, 7]) { m.disc(x + s, z, 2, y - 6, y + 9, WALL); m.cone(x + s, z, 3.4, y + 10, 8); m.banner(x + s, y + 8, z + 2, 'south', 3, 6); } m.box(x - 5, y + 7, z - 1, x + 5, y + 9, z + 1, WALL); }
 // lamps along the roads
 for (let z = 270; z < 480; z += 14) for (let x = 40; x < 140; x++) if (TOP[k(x, z)] === ROAD && TOP[k(x - 1, z)] < ROAD) { const y = at(x - 2, z); if (W.get(x - 2, y + 1, z)) break; m.box(x - 2, y + 1, z, x - 2, y + 3, z, 'spruce_fence'); W.set(x - 2, y + 4, z, 'lantern[hanging=false]'); break; }
+// ---- the hall's far end as in the approved throne room (throne_preview.js, hall3): the throne, its steps and the glass are drawn by the
+// throne block; what one stands on there are unseen forms of the right height
+function throneHall() {
+	const DK = ['polished_deepslate', 'deepslate_tiles', 'polished_deepslate', 'deepslate_bricks'];
+	m.box(106, Y, 86, 134, Y + 30, 99, 'air'); m.box(106, Y - 1, 86, 134, Y - 1, 134, ['polished_deepslate', 'polished_deepslate', 'deepslate_tiles']); for (let z = 98; z <= 134; z++) for (const x of [115, 125]) W.set(x, Y - 1, z, 'polished_blackstone');
+	m.box(106, Y, 84, 134, Y + 30, 85, DK); m.box(112, Y, 86, 128, Y + 1, 90, 'polished_deepslate'); for (const x of [106, 134]) m.box(x, Y, 86, x, Y + 28, 98, DK);
+	m.box(118, Y, 86, 122, Y + 32, 86, 'polished_deepslate'); for (const x of [117, 123]) m.box(x, Y, 86, x, Y + 32, 86, 'deepslate_tiles'); for (const x of [112, 128, 107, 133]) m.box(x, Y, 86, x, Y + 30, 86, 'polished_deepslate'); m.box(107, Y + 26, 86, 133, Y + 28, 86, 'polished_deepslate');
+	for (const [a, b] of [[108, 111], [113, 116], [124, 127], [129, 132]]) for (let x = a; x <= b; x++) for (let y = Y + 2; y < Y + 26; y++) if (x % 2 && y % 6 === 0) W.set(x, y, 85, 'ochre_froglight');
+	const form = (x, y, z, h) => { for (let k = 0; h > .03; k++, h--) { const n = Math.min(16, Math.round(h * 16)); if (n && !W.get(x, y + k, z)) W.set(x, y + k, z, `projecthero:latverian_form[layers=${n}]`); } };
+	for (let z = 87; z < 98; z++) for (let x = 108; x <= 132; x++) { let h = 0; for (let i = 0; i < 8; i++) if (z + .5 < 91.3 + (7 - i) * .78 && Math.abs(x - 120) < 6.4 + (7 - i) * .42) h = Math.max(h, (i + 1) * .3); if (h) form(x, Y, z, h); }
+	const solid = (x, y, z) => { W.set(x, y, z, 'projecthero:latverian_form[layers=16]'); }; for (const x of [119, 120, 121]) for (let y = 73; y < 80; y++) solid(x, y, 88); for (const x of [119, 121]) { solid(x, 72, 88); W.set(x, 73, 89, 'projecthero:latverian_form[layers=12]'); W.set(x, 72, 89, 'projecthero:latverian_form[layers=16]'); } W.set(120, 72, 89, 'projecthero:latverian_form[layers=16]');
+	W.set(120, 72, 88, 'projecthero:latverian_throne');
+}
 // ---- the castle
-castleBuild(m, W, null); for (let z = 170; z < 240; z++) for (let x = 112; x <= 128; x++) PR[k(x, z)] = 1; for (let z = 60; z < 184; z++) for (let x = 68; x <= 172; x++) PR[k(x, z)] = 1;
+castleBuild(m, W, null); throneHall(); for (let z = 170; z < 240; z++) for (let x = 112; x <= 128; x++) PR[k(x, z)] = 1; for (let z = 60; z < 184; z++) for (let x = 68; x <= 172; x++) PR[k(x, z)] = 1;
 // ---- fences, panes and bars join up
 { const kind = s => { const n = pal[s]; return /_fence/.test(n) ? 1 : /iron_bars|glass_pane/.test(n) ? 2 : 0; }, full = s => s > 0 && !/lantern|campfire|snow\[|torch|door|candle|chain|leaves|rod|bed|ladder|bell|fence|bars|pane/.test(pal[s]), todo = []; for (let i = 0; i < W.b.length; i++) { const s = W.b[i]; if (s && s !== UNSET && kind(s)) todo.push(i, s); }
 	for (let j = 0; j < todo.length; j += 2) { const i = todo[j], x = i % N + X0, z = (i / N | 0) % N + Z0, y = i / (N * N) | 0, kk = kind(todo[j + 1]), o = Object.entries(DIRS).filter(([, v]) => { const n = W.get(x + v[0], y, z + v[2]); return full(n) || kind(n) === kk; }).map(([d]) => d + '=true'); if (o.length) W.set(x, y, z, pal[todo[j + 1]].replace(/\[.*/, '') + '[' + o.join(',') + ']'); } }

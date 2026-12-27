@@ -60,10 +60,14 @@ public final class IncursionClient {
 		CinematicClient.register(GateTimes.SHORT.id, scene);
 		net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(IncursionItems.TROPHY, net.minecraft.client.renderer.RenderType.cutout());
 		LatveriaFx latveria = new LatveriaFx();
-		for (LatveriaScenes.Cut c : new LatveriaScenes.Cut[] { LatveriaScenes.SKY, LatveriaScenes.FIRST, LatveriaScenes.COMES, LatveriaScenes.THROW, LatveriaScenes.LAND, LatveriaScenes.FALLS }) {
+		for (LatveriaScenes.Cut c : new LatveriaScenes.Cut[] { LatveriaScenes.SKY, LatveriaScenes.FIRST, LatveriaScenes.COMES, LatveriaScenes.THROW, LatveriaScenes.LAND, LatveriaScenes.FALLS, LatveriaScenes.THRONE, LatveriaScenes.THRONE_SHORT }) {
 			CinematicClient.register(c.id, latveria);
 		}
 		EntityRendererRegistry.register(IncursionItems.HEX, HexEntityRenderer::new);
+		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(IncursionItems.THRONE_ENTITY, ThroneRenderer::new);
+		EntityRendererRegistry.register(IncursionItems.EMERALD, c -> new HaazarethRenderer<>(c, "emerald", Hex.GREEN));
+		EntityRendererRegistry.register(IncursionItems.AMETHYST, c -> new HaazarethRenderer<>(c, "amethyst", Hex.BLUE));
+		EntityRendererRegistry.register(IncursionItems.WITCH_HEX, WitchHexRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.DOOM, IncursionDoomRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.SOUL, DamnedSoulRenderer::new);
 		registerCaptain();

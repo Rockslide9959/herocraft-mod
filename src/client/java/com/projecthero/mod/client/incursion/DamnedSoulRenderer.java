@@ -39,7 +39,7 @@ public final class DamnedSoulRenderer extends HumanoidMobRenderer<DamnedSoulEnti
 	@Override
 	public void render(DamnedSoulEntity e, float yaw, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
 		float t = e.tickCount + partial, up = Hex.smooth(0, DamnedSoulEntity.RISE, t);
-		model.tint = e.flame() ? 0xF070FF90 : 0xA8A6E8BC;
+		model.tint = e.carry() == 2 ? 0xF0A8C8FF : e.carry() == 1 ? 0xB07FA0F0 : e.flame() ? 0xF070FF90 : 0xA8A6E8BC;
 		stack.pushPose();
 		stack.translate(0, -1.9 * (1 - up), 0);
 		super.render(e, yaw, partial, stack, buffers, 0xF000F0 & 0xFFFF0000 | Math.max(light & 0xFFFF, 0xA0));
@@ -50,6 +50,11 @@ public final class DamnedSoulRenderer extends HumanoidMobRenderer<DamnedSoulEnti
 		if (up < 1) {
 			hex.groundFog(at, .9f, 10, .4f * (1 - up), .3f, .7f, new float[] { .06f, .14f, .09f });
 			hex.flakesUp((i, a, b, z) -> at.add((a - .5) * 1.2, .05, (z - .5) * 1.2), 8, .8f, .05f, new Vec3(0, 1.2, 0), 0, 99, Hex.GREEN);
+		}
+		if (e.carry() == 2) { // what it carries
+			Vec3 c = at.add(0, 1.2, 0);
+			hex.glow(c, .35f, new float[] { 1.3f, .35f, .4f }, 1.4f, 1);
+			hex.glow(c, 1.3f, Hex.BLUE.mid(), .8f, 1);
 		}
 		if (e.flame()) {
 			Vec3 c = at.add(0, 2.2 - 1.9 * (1 - up), 0);

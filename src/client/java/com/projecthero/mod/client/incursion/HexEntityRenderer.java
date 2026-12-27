@@ -52,11 +52,19 @@ public final class HexEntityRenderer extends EntityRenderer<HexEntity> {
 				Vec3 c = at.add(0, .06, 0);
 				if (e.kind() == HOLE && t < wait + 4) { // step off it
 					float k = smooth(0, 4, t);
-					h.shock(c, UP, r, .12f, Hex.GREEN.hot(), k);
-					h.shock(c, UP, r * (1 - clamp(t / wait)) + .05f, .08f, Hex.GREEN.mid(), k);
+					h.sign(c, r, .12f, Hex.GREEN, k);
+					h.sign(c, r * (1 - clamp(t / wait)) + .05f, .08f, Hex.GREEN, k);
 					h.flakesUp((i, a, b, z) -> c.add(Mth.cos(a * 6.28f) * r, b * .1, Mth.sin(a * 6.28f) * r), 30, .9f, .05f, new Vec3(0, 1.4, 0), 0, 99, Hex.GREEN);
 				}
 				h.portal(c, UP, EAST, SOUTH, r * g, true, secs * 2.2f, .06f, 0, 0);
+			}
+			case MARK -> { // full when the second ring reaches the first
+				Hex.Ink ink = e.tint() == 0x9A30FF ? Hex.VIOLET : e.tint() == 0xFFC03A ? Hex.GOLD : Hex.GREEN;
+				float k = smooth(0, 4, t) * (1 - smooth(end - 3, end, t));
+				Vec3 c = at.add(0, .07, 0);
+				h.sign(c, r, .16f, ink, k);
+				h.sign(c, r * clamp(t / end), .09f, ink, k);
+				h.flakesUp((i, a, b, z) -> c.add(Mth.cos(a * 6.28f) * r, b * .1, Mth.sin(a * 6.28f) * r), Math.round(12 * r), .9f, .06f, new Vec3(0, 1.6, 0), 0, 99, ink);
 			}
 			case CLOUD -> cloud(h, at, t, secs, r, shut);
 			default -> rot(h, e, at, t, secs, r, shut);
@@ -66,7 +74,7 @@ public final class HexEntityRenderer extends EntityRenderer<HexEntity> {
 
 	private static void cloud(Hex h, Vec3 at, float t, float secs, float r, float shut) {
 		float in = smooth(0, CLOUD_CLOSES, t), k = in * shut;
-		h.shock(at.add(0, .08, 0), UP, r, .16f, Hex.GREEN.mid(), (.5f + .5f * (1 - in)) * shut);
+		h.sign(at.add(0, .08, 0), r, .16f, Hex.GREEN, (.5f + .5f * (1 - in)) * shut);
 		int n = 110;
 		for (int i = 0; i < n; i++) { // it closes in from the edge
 			float a = i * 2.399f + secs * (.25f + .2f * Hex.hash(i, 1, 9)), d = r * Mth.sqrt(Hex.hash(i, 2, 9)), from = r * 1.5f, q = Mth.lerp(in, from, d), y = .2f + 3.2f * Hex.hash(i, 3, 9) * (1 - .4f * d / r) + .15f * Mth.sin(secs * 1.3f + i);
@@ -89,7 +97,7 @@ public final class HexEntityRenderer extends EntityRenderer<HexEntity> {
 	private static void rot(Hex h, HexEntity e, Vec3 at, float t, float secs, float r, float shut) {
 		float grow = smooth(0, ROT_EATS - 4, t), eaten = smooth(ROT_EATS - 2, ROT_EATS + 4, t);
 		Vec3 g = at.add(0, .05, 0);
-		h.shock(g, UP, r, .14f, Hex.GREEN.hot(), shut * (1 - .6f * eaten));
+		h.sign(g, r, .14f, Hex.GREEN, shut * (1 - .6f * eaten));
 		for (int i = 0; i < 16; i++) { // it spreads through the floor before the floor goes
 			double a = i * .3927 + .2, d = r * (.7 + .3 * Hex.hash(i, 1, 3));
 			h.vein(g, g.add(Math.cos(a) * d, 0, Math.sin(a) * d), grow, i, .05f * (1 - eaten) + .005f, .25f, UP, Hex.GREEN);

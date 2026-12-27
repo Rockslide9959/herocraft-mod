@@ -51,6 +51,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public class IncursionDoomEntity extends Monster {
 	public static final int IDLE = 0, FISTS = 1, CATCH = 2, GRAB = 3, HOLD = 4, PULSE = 5, CLOUD = 6, ROT = 7, AWAY = 8, SOULS = 9, PULL = 10, OPEN = 11, STAGE = 12, THROW = 13;
+	/** Stage 3, powers he took from heroes: red hexes, a giant's leap, a golden beam, a magic shield; a player shut in crystal; a Sentinel. {@link #SIT}: on his throne. */
+	public static final int HEXES = 14, SMASH = 15, BEAM = 16, SHIELD = 17, CELLAR = 18, SENTINEL = 19, SIT = 20;
+	public static final int HEX_FIRST = 20, HEX_EVERY = 6, HEXES_END = 56, LEAP_AT = 14, LAND_AT = 32, SMASH_END = 36, BEAM_AT = 26, BEAM_END = 70, SHIELD_AT = 10, SHIELD_END = 84, CELLAR_AT = 26, CELLAR_END = 36, CALL_AT = 20, CALL_END = 40;
+	public static final double SMASH_RADIUS = 5, BEAM_RANGE = 40;
+	private static final int VIOLET_RING = 0x9A30FF, GREEN_RING = 0x20FF40;
 	/** When each thing in a move happens, in ticks. */
 	public static final int BLOW_1 = 16, BLOW_2 = 30, BLOW_3 = 48, FISTS_END = 52, CATCH_FROM = 9, CATCH_TO = 52, CATCH_END = 56, GRAB_AT = 17, HOLD_TIME = 64, PULSE_AT = 20, PULSE_END = 26,
 			CAST_AT = 14, CAST_END = 30, PULL_AT = 24, PULL_END = 44, STAGE_TIME = 56, THROW_TIME = 14;
@@ -69,10 +74,14 @@ public class IncursionDoomEntity extends Monster {
 	private final BossThreat threat = new BossThreat(this).range(56).holdWhile(() -> action() != IDLE);
 	private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.projecthero.incursion_doom"), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_6);
 	private int age, rest = 30, openFor, fighters = 1, struggles, far, last = -1, before = -1, sorcery;
-	private boolean over, stages;
+	private boolean over, castle, mixed, called;
+	private int stored;
+	private UUID robot;
+	private Vec3 leapFrom = Vec3.ZERO;
 	private UUID held;
 	private Vec3 mark = Vec3.ZERO;
 	private final java.util.Set<UUID> struck = new java.util.HashSet<>();
+	private final List<Vec3> cells = new ArrayList<>();
 	public Ending ending;
 	/** Where {@link #AWAY} drops people; null = a little behind him. */
 	public Vec3 court;
@@ -92,6 +101,37 @@ public class IncursionDoomEntity extends Monster {
 	public static AttributeSupplier.Builder createAttributes() {
 		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 1200).add(Attributes.MOVEMENT_SPEED, 0.31).add(Attributes.FOLLOW_RANGE, 56)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.ARMOR, 10).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.ATTACK_DAMAGE, 10);
+	}
+
+	/** On his throne, for all four stages. {@link #rise} begins the fight. */
+	public static IncursionDoomEntity throne(ServerLevel level, Vec3 at, int fighters, Ending ending) {
+		IncursionDoomEntity d = IncursionItems.DOOM.create(level);
+		if (d == null) {
+			return null;
+		}
+		d.castle = true;
+		d.moveTo(at.x, at.y, at.z, 0, 0);
+		d.yBodyRot = d.yHeadRot = 0;
+		d.ending = ending;
+		d.addTag(DoomCombat.DOOM_SIDE);
+		d.health(Math.max(1, fighters));
+		d.setHealth(d.getMaxHealth());
+		d.setNoGravity(true);
+		d.act(SIT, false);
+		level.addFreshEntity(d);
+		return d;
+	}
+
+	/** Off his throne, onto the floor at {@code at}, with {@code share} of his health. */
+	public void rise(ServerLevel level, Vec3 at, float share) {
+		setNoGravity(false);
+		teleportTo(at.x, at.y, at.z);
+		setHealth(Math.max(1, getMaxHealth() * share));
+		done(20);
+	}
+
+	public boolean castle() {
+		return castle;
 	}
 
 	public static IncursionDoomEntity spawn(ServerLevel level, Vec3 at, float yaw, int fighters, Ending ending) {
@@ -140,7 +180,7 @@ public class IncursionDoomEntity extends Monster {
 		return entityData.get(ANGLE);
 	}
 
-	/** 1 Iron, 2 Sorcery. */
+	/** 1 Iron, 2 Sorcery; in his castle also 3 Stolen Power, 4 Unmasked. */
 	public int stage() {
 		return entityData.get(STAGE_NOW);
 	}
@@ -181,6 +221,11 @@ public class IncursionDoomEntity extends Monster {
 		}
 		age++;
 		resetFallDistance();
+		if (action() == SIT) {
+			setDeltaMovement(Vec3.ZERO);
+			bar.removeAllPlayers();
+			return;
+		}
 		threat.tick();
 		LivingEntity t = getTarget();
 		if (t == null || !BossTargets.isVictim(this, t) && !t.getUUID().equals(held) || t.level() != level() || t.distanceToSqr(this) > 56 * 56) {
@@ -188,6 +233,11 @@ public class IncursionDoomEntity extends Monster {
 			if (t == null) {
 				t = victims(56).stream().filter(e -> e instanceof Player).min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
 			}
+			setTarget(t);
+		}
+		if (t != null && t.getVehicle() instanceof WitchHexEntity) { // he has them where he wants them: the others first
+			LivingEntity in = t;
+			t = victims(56).stream().filter(e -> e != in && e instanceof Player && !(e.getVehicle() instanceof WitchHexEntity)).min(Comparator.comparingDouble(this::distanceToSqr)).orElse(in);
 			setTarget(t);
 		}
 		if (tickCount % 20 == 1) {
@@ -240,6 +290,12 @@ public class IncursionDoomEntity extends Monster {
 				}
 			}
 			case CLOUD, ROT, AWAY, SOULS -> cast(level, t);
+			case HEXES -> hexes(level, t);
+			case SMASH -> smash(level, t);
+			case BEAM -> beam(level, t);
+			case SHIELD -> shield(level, t);
+			case CELLAR -> cellar(level, t);
+			case SENTINEL -> call(level, t);
 			case PULL -> pull(level, t);
 			case OPEN -> {
 				getNavigation().stop();
@@ -271,11 +327,19 @@ public class IncursionDoomEntity extends Monster {
 
 	/** Nothing going on: walk up to them and pick what comes next, never the same three times. */
 	private void choose(ServerLevel level, LivingEntity t) {
-		if (!stages && getHealth() <= getMaxHealth() * 0.5f) {
-			stages = true;
-			entityData.set(STAGE_NOW, 2);
-			say("stage2");
+		float share = getHealth() / getMaxHealth();
+		int want = castle ? share <= 0.25f ? 4 : share <= 0.5f ? 3 : share <= 0.75f ? 2 : 1 : share <= 0.5f ? 2 : 1;
+		if (want > stage()) {
+			entityData.set(STAGE_NOW, want);
+			mixed = false;
+			say("stage" + want);
 			begin(level, STAGE, t);
+			return;
+		}
+		if (t.getVehicle() instanceof WitchHexEntity) { // nobody else is left: he waits
+			getNavigation().stop();
+			turn(t.position(), 8);
+			rest = 20;
 			return;
 		}
 		turn(t.position(), 14);
@@ -296,19 +360,32 @@ public class IncursionDoomEntity extends Monster {
 			begin(level, PULL, t);
 			return;
 		}
-		if (stage() == 2 && ++sorcery >= 2 && d < 26) {
+		if (stage() >= 3 && !called && getHealth() < getMaxHealth() * 0.42f) {
+			called = true;
+			begin(level, SENTINEL, t);
+			return;
+		}
+		if (stage() >= 2 && ++sorcery >= 2 && d < 30) {
 			sorcery = 0;
-			int[] magic = { CLOUD, SOULS, ROT, AWAY };
-			begin(level, pick(magic), t);
+			begin(level, pick(magic()), t);
 			return;
 		}
 		if (d < 3.4 && Math.abs(up) < 2.4) {
 			begin(level, pick(new int[] { FISTS, FISTS, GRAB, CATCH, PULSE }), t);
-		} else if (d < 13 && sees && up < 3 && random.nextInt(stage() == 2 ? 26 : 34) == 0) {
+		} else if (d < 13 && sees && up < 3 && random.nextInt(stage() >= 2 ? 26 : 34) == 0) {
 			begin(level, pick(new int[] { PULSE, CATCH }), t);
-		} else if (stage() == 2) {
+		} else if (stage() >= 2) {
 			sorcery--; // not chosen yet: don't count this tick
 		}
+	}
+
+	/** What he may cast now. */
+	private int[] magic() {
+		return switch (stage()) {
+			case 2 -> new int[] { CLOUD, SOULS, ROT, AWAY };
+			case 3 -> new int[] { HEXES, SMASH, BEAM, SHIELD, CELLAR, SMASH, BEAM, HEXES, SOULS };
+			default -> new int[] { HEXES, SMASH, BEAM, CELLAR, CLOUD, AWAY, ROT, SOULS };
+		};
 	}
 
 	private int pick(int[] of) {
@@ -327,6 +404,22 @@ public class IncursionDoomEntity extends Monster {
 
 	/** His guard is down for {@code ticks}: now is the time to hit him. */
 	private void open(int ticks) {
+		LivingEntity t = getTarget();
+		if (stage() == 4 && level() instanceof ServerLevel level && t != null && last != SENTINEL) { // unmasked: two moves in one, then a longer opening
+			if (!mixed) {
+				mixed = true;
+				blink(level, t);
+				begin(level, distanceTo(t) < 5 ? pick(new int[] { FISTS, GRAB, PULSE }) : pick(new int[] { HEXES, SMASH, BEAM }), t);
+				return;
+			}
+			ticks = ticks * 3 / 2 + 12;
+		}
+		stagger(ticks);
+	}
+
+	/** The same without a second move first. */
+	private void stagger(int ticks) {
+		mixed = false;
 		entityData.set(VICTIM, -1);
 		openFor = ticks;
 		act(OPEN, false);
@@ -336,6 +429,7 @@ public class IncursionDoomEntity extends Monster {
 	public void begin(ServerLevel level, int move, LivingEntity t) {
 		getNavigation().stop();
 		struck.clear();
+		cells.clear();
 		if (move != last) {
 			before = last;
 		}
@@ -356,6 +450,42 @@ public class IncursionDoomEntity extends Monster {
 				hint("pulse");
 			}
 			case CLOUD, ROT, AWAY, SOULS -> sound(SoundEvents.EVOKER_PREPARE_SUMMON, 1.2f, 0.8f);
+			case HEXES -> {
+				sound(SoundEvents.EVOKER_PREPARE_ATTACK, 1.4f, 1.2f);
+				hint("hexes");
+			}
+			case SMASH -> {
+				mark = floor(level, t.position());
+				HexEntity.open(level, HexEntity.MARK, mark, 0, (float) SMASH_RADIUS, LAND_AT, this).tint(VIOLET_RING);
+				sound(SoundEvents.RAVAGER_ROAR, 1.4f, 0.6f);
+				hint("smash");
+			}
+			case BEAM -> {
+				sound(SoundEvents.BEACON_POWER_SELECT, 1.6f, 0.6f);
+				hint("beam");
+			}
+			case SHIELD -> {
+				stored = 0;
+				sound(SoundEvents.SHIELD_BLOCK, 1.5f, 0.5f);
+				hint("shield");
+			}
+			case CELLAR -> {
+				sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 2, 0.5f);
+				say("cellar");
+				hint("cellar");
+				for (LivingEntity e : several(t, fighters > 2 ? 2 : 1)) {
+					HexEntity h = HexEntity.open(level, HexEntity.MARK, floor(level, e.position()), 0, 1.9f, CELLAR_AT, this);
+					if (h != null) {
+						h.tint(GREEN_RING);
+						cells.add(h.position());
+					}
+				}
+			}
+			case SENTINEL -> {
+				say("sentinel");
+				hint("sentinel");
+				sound(SoundEvents.WARDEN_SONIC_CHARGE, 1.5f, 0.5f);
+			}
 			case PULL -> {
 				far = 0;
 				sound(SoundEvents.EVOKER_PREPARE_ATTACK, 1.4f, 0.6f);
@@ -396,8 +526,13 @@ public class IncursionDoomEntity extends Monster {
 					ground(level, position().add(facing().scale(1.8)), 24);
 					DoomFx.shake(level, position(), 0.45f, 8, 14);
 					sound(SoundEvents.MACE_SMASH_GROUND, 1, 0.8f);
-				} else if (hit) {
-					sound(SoundEvents.ANVIL_LAND, 0.35f, 1.5f);
+				} else {
+					if (hit) {
+						sound(SoundEvents.ANVIL_LAND, 0.35f, 1.5f);
+					}
+					if (stage() == 4) {
+						blink(level, t);
+					}
 				}
 			}
 		}
@@ -486,7 +621,7 @@ public class IncursionDoomEntity extends Monster {
 	private void escaped(ServerLevel level) {
 		free(level);
 		sound(SoundEvents.CHAIN_BREAK, 1.5f, 0.8f);
-		open(44);
+		stagger(44);
 	}
 
 	/** Whoever stands on a crack as its front passes. Jump. */
@@ -598,6 +733,192 @@ public class IncursionDoomEntity extends Monster {
 		level.playSound(null, to.x, to.y, to.z, SoundEvents.ENDERMAN_TELEPORT, getSoundSource(), 1, 0.6f);
 	}
 
+	// ---------------------------------------------------------------- Stolen Power, Unmasked
+
+	private static final net.minecraft.core.particles.DustParticleOptions VIOLET = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.6f, 0.2f, 1), 2.4f);
+
+	/** Red: five hexes, one after the other, at whoever is there. */
+	private void hexes(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		turn(t.position(), 12);
+		int i = (age - HEX_FIRST) / HEX_EVERY;
+		if (age >= HEX_FIRST && (age - HEX_FIRST) % HEX_EVERY == 0 && i < 5) {
+			List<LivingEntity> at = several(t, 4);
+			Vec3 f = facing();
+			HeliodorBoltEntity.shoot(level, this, position().add(0, 1.7, 0).add(f.scale(0.8)).add(new Vec3(-f.z, 0, f.x).scale(i % 2 == 0 ? 0.6 : -0.6)), at.get(i % at.size()), HeliodorBoltEntity.SCARLET_BOLT, 7);
+			sound(SoundEvents.ILLUSIONER_CAST_SPELL, 1.1f, 1.2f);
+		}
+		if (age >= HEXES_END) {
+			open(40);
+		}
+	}
+
+	/** Violet: up, and down on the ring with a giant's weight. */
+	private void smash(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		if (age < LEAP_AT) {
+			turn(mark, 20);
+			leapFrom = position();
+		} else if (age < LAND_AT) {
+			double u = (age - LEAP_AT + 1) / (double) (LAND_AT - LEAP_AT);
+			Vec3 p = leapFrom.lerp(mark, u).add(0, 4 * 4.5 * u * (1 - u), 0);
+			setDeltaMovement(Vec3.ZERO);
+			setPos(p.x, p.y, p.z);
+		} else if (age == LAND_AT) {
+			setPos(mark.x, mark.y, mark.z);
+			sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 2, 0.6f);
+			sound(SoundEvents.GENERIC_EXPLODE.value(), 1.2f, 0.6f);
+			DoomFx.shake(level, position(), 0.9f, 16, 34);
+			DoomFx.forced(level, VIOLET, position().add(0, 0.4, 0), 60, 2.4, 0.1);
+			for (int i = 0; i < 12; i++) {
+				double a = i * Math.PI / 6;
+				ground(level, position().add(Math.cos(a) * 3, 0, Math.sin(a) * 3), 8);
+			}
+			for (LivingEntity e : victims(SMASH_RADIUS + 0.3)) {
+				if (e.getY() - getY() < 2) {
+					blow(e, 15);
+					push(e, 1.2, 0.55);
+				}
+			}
+		}
+		if (age >= SMASH_END) {
+			open(44);
+		}
+	}
+
+	/** The way his beam points: he turns too slowly to follow somebody who runs. */
+	public Vec3 beamWay() {
+		return Vec3.directionFromRotation(getXRot(), yBodyRot);
+	}
+
+	public Vec3 beamFrom() {
+		return position().add(0, 1.45, 0).add(facing().scale(0.9));
+	}
+
+	/** Gold: a beam that sweeps after its target. */
+	private void beam(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		turn(t.position(), age < BEAM_AT - 6 ? 14 : age < BEAM_AT ? 0 : 1.9f);
+		if (age < BEAM_AT) {
+			return;
+		}
+		if (age == BEAM_AT) {
+			sound(SoundEvents.WARDEN_SONIC_BOOM, 1.3f, 1.4f);
+		}
+		Vec3 from = beamFrom(), way = beamWay();
+		com.projecthero.mod.beamclash.BeamClash.report(this, from, way, BEAM_RANGE, 1.6f, 0xFFC03A);
+		if (com.projecthero.mod.beamclash.BeamClash.inClash(this)) {
+			age = Math.min(age, BEAM_END - 10);
+			return;
+		}
+		var end = level.clip(new net.minecraft.world.level.ClipContext(from, from.add(way.scale(BEAM_RANGE)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, this)).getLocation();
+		if (age % 5 == 0) {
+			sound(SoundEvents.GUARDIAN_ATTACK, 0.9f, 1.6f);
+			for (LivingEntity e : victims(BEAM_RANGE)) {
+				AABB box = e.getBoundingBox().inflate(0.45);
+				if (box.contains(from) || box.clip(from, end).isPresent()) {
+					strike(e, damageSources().indirectMagic(this, this), 5);
+				}
+			}
+			DoomFx.forced(level, DoomFx.GOLD, end, 6, 0.2, 0.05);
+		}
+		if (age >= BEAM_END) {
+			open(44);
+		}
+	}
+
+	/** Blue: a shield before him that drinks what hits it. From behind he is open. */
+	private void shield(ServerLevel level, LivingEntity t) {
+		if (age < SHIELD_AT) {
+			getNavigation().stop();
+			turn(t.position(), 14);
+			return;
+		}
+		turn(t.position(), 3.2f);
+		if (distanceTo(t) > 3) {
+			Vec3 f = facing();
+			setDeltaMovement(f.x * 0.1, getDeltaMovement().y, f.z * 0.1);
+		}
+		if (age >= SHIELD_END) {
+			sound(SoundEvents.GENERIC_EXPLODE.value(), 1.2f, 1.5f);
+			DoomFx.shake(level, position(), 0.5f, 10, 20);
+			for (LivingEntity e : victims(7)) {
+				blow(e, Math.min(16, 5 + stored * 0.15f));
+				push(e, 1.3, 0.45);
+			}
+			open(44);
+		}
+	}
+
+	private boolean inFront(Entity e) {
+		Vec3 to = e.position().subtract(position()).multiply(1, 0, 1);
+		return to.lengthSqr() < 0.01 || to.normalize().dot(Vec3.directionFromRotation(0, yBodyRot)) > 0.1;
+	}
+
+	/** Whoever stands in the ring when it closes is frozen. */
+	private void cellar(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		turn(t.position(), 8);
+		if (age == CELLAR_AT) {
+			for (Vec3 c : cells) {
+				for (LivingEntity e : victims(56)) {
+					if (e.position().subtract(c).horizontalDistance() < 1.9 && Math.abs(e.getY() - c.y) < 2.5) {
+						WitchHexEntity.freeze(level, e, 160, e.getMaxHealth() * 0.4f, this);
+					}
+				}
+			}
+			sound(SoundEvents.AMETHYST_BLOCK_PLACE, 2, 0.5f);
+		}
+		if (age >= CELLAR_END) {
+			open(30);
+		}
+	}
+
+	/** One of the Sentinels he took over comes down through the roof. */
+	private void call(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		turn(t.position(), 10);
+		if (age == CALL_AT) {
+			Vec3 at = floor(level, position().add(facing().scale(-6)).add(0, 0.5, 0));
+			var s = com.projecthero.mod.sentinel.entity.SentinelEntityTypes.SENTINEL.create(level);
+			if (s != null) {
+				s.moveTo(at.x, at.y + 14, at.z, getYRot(), 0);
+				s.addTag(DoomCombat.DOOM_SIDE);
+				s.addTag(ROBOT);
+				s.setPersistenceRequired();
+				s.startArrival();
+				s.setTarget(t);
+				level.addFreshEntity(s);
+				robot = s.getUUID();
+				DoomFx.shake(level, at, 0.6f, 20, 40);
+				DoomFx.forced(level, new BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.DEEPSLATE_BRICKS.defaultBlockState()), at.add(0, 12, 0), 90, 2, 0.2);
+				level.playSound(null, at.x, at.y + 8, at.z, SoundEvents.DEEPSLATE_BREAK, getSoundSource(), 3, 0.5f);
+			}
+		}
+		if (age >= CALL_END) {
+			done(10);
+		}
+	}
+
+	public static final String ROBOT = "projecthero.doom_sentinel";
+
+	/** Gone in green, and there on another side of them. */
+	private void blink(ServerLevel level, LivingEntity t) {
+		double a = Math.atan2(getZ() - t.getZ(), getX() - t.getX()) + (random.nextBoolean() ? 1 : -1) * (1.2 + random.nextDouble() * 1.2);
+		for (int i = 0; i < 6; i++, a += 0.9) {
+			Vec3 to = floor(level, t.position().add(Math.cos(a) * 2.6, 0.6, Math.sin(a) * 2.6));
+			if (Math.abs(to.y - t.getY()) < 2.5 && level.noCollision(this, getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(to.add(0, 0.05, 0)))) {
+				DoomFx.forced(level, DoomFx.GREEN_BIG, position().add(0, 1, 0), 18, 0.4, 0.04);
+				DoomFx.forced(level, ParticleTypes.LARGE_SMOKE, position().add(0, 1, 0), 12, 0.35, 0.03);
+				teleportTo(to.x, to.y, to.z);
+				turn(t.position(), 360);
+				DoomFx.forced(level, DoomFx.GREEN_BIG, position().add(0, 1, 0), 18, 0.4, 0.04);
+				sound(SoundEvents.ENDERMAN_TELEPORT, 1, 0.6f);
+				return;
+			}
+		}
+	}
+
 	private void pull(ServerLevel level, LivingEntity t) {
 		getNavigation().stop();
 		turn(t.position(), 20);
@@ -637,7 +958,15 @@ public class IncursionDoomEntity extends Monster {
 			return super.hurt(source, amount);
 		}
 		Entity by = source.getEntity();
-		if (over || by == null || by == this || DoomCombat.isDoomSide(by) || action() == STAGE) {
+		if (!over && source.getDirectEntity() instanceof com.projecthero.mod.sentinel.entity.SentinelBeamEntity && action() != SIT && action() != STAGE && action() != OPEN) {
+			free(level); // his own machine
+			say("own");
+			sound(SoundEvents.SHIELD_BREAK, 1.5f, 0.6f);
+			last = OPEN;
+			stagger(80);
+			return true;
+		}
+		if (over || action() == SIT || by == null || by == this || DoomCombat.isDoomSide(by) || action() == STAGE) {
 			return false;
 		}
 		if (action() == HOLD) {
@@ -654,6 +983,18 @@ public class IncursionDoomEntity extends Monster {
 		if (action() == CATCH && age >= CATCH_FROM && age <= CATCH_TO && by instanceof LivingEntity who) {
 			caught(level, who, source);
 			return false;
+		}
+		if (action() == SHIELD && age >= SHIELD_AT) {
+			if (inFront(by)) {
+				stored += Math.min(30, amount);
+				sound(SoundEvents.SHIELD_BLOCK, 1, 1.2f);
+				if (source.getDirectEntity() instanceof Projectile q) {
+					q.discard();
+				}
+				return false;
+			}
+			sound(SoundEvents.GLASS_BREAK, 1.6f, 0.6f);
+			stagger(60);
 		}
 		boolean open = action() == OPEN;
 		amount = Math.min(open ? amount * 1.5f : amount, most() * (open ? 2 : 1));
@@ -717,8 +1058,13 @@ public class IncursionDoomEntity extends Monster {
 	/** His magic goes with him. */
 	private void clear(ServerLevel level) {
 		AABB box = getBoundingBox().inflate(72);
-		level.getEntitiesOfClass(HexEntity.class, box, h -> h.kind() == HexEntity.CLOUD || h.kind() == HexEntity.ROT || h.kind() == HexEntity.HOLE).forEach(Entity::discard);
+		level.getEntitiesOfClass(HexEntity.class, box, h -> h.kind() == HexEntity.CLOUD || h.kind() == HexEntity.ROT || h.kind() == HexEntity.HOLE || h.kind() == HexEntity.MARK).forEach(Entity::discard);
 		level.getEntitiesOfClass(DamnedSoulEntity.class, box).forEach(DamnedSoulEntity::fall);
+		if (robot != null && level.getEntity(robot) instanceof Entity s) {
+			DoomFx.blast(level, s.position().add(0, 2, 0), 2);
+			s.discard();
+			robot = null;
+		}
 	}
 
 	/** Gone, without a fight won or lost. */
@@ -769,7 +1115,8 @@ public class IncursionDoomEntity extends Monster {
 	private void health(int n) {
 		fighters = n;
 		AttributeInstance a = getAttribute(Attributes.MAX_HEALTH);
-		double want = IncursionConfig.get().doomHealth + (n - 1) * IncursionConfig.get().doomHealthPerExtraFighter;
+		IncursionConfig c = IncursionConfig.get();
+		double want = castle ? c.castleDoomHealth + (n - 1) * c.castleDoomHealthPerExtraFighter : c.doomHealth + (n - 1) * c.doomHealthPerExtraFighter;
 		if (a != null && a.getBaseValue() != want) {
 			float share = getHealth() / getMaxHealth();
 			a.setBaseValue(Math.max(20, want));

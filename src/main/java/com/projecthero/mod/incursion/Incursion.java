@@ -207,6 +207,8 @@ public final class Incursion {
 		st.sceneStart = level.getGameTime();
 		st.shortScene = brief;
 		st.witchBeaten = false;
+		st.castle = 0;
+		st.doomLeft = 0;
 		st.started++;
 		st.setDirty();
 		BlockState s = level.getBlockState(pos);
@@ -399,6 +401,8 @@ public final class Incursion {
 		witch = null;
 		st.phase = IncursionState.Phase.NONE;
 		st.remaining = st.total = 0;
+		st.castle = 0;
+		st.doomLeft = 0;
 		st.rest = IncursionConfig.get().restTicks();
 		st.setDirty();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {

@@ -31,6 +31,8 @@ import net.minecraft.world.phys.Vec3;
 public class DamnedSoulEntity extends Monster {
 	public static final int RISE = 26, LASTS = 400;
 	private static final EntityDataAccessor<Boolean> FLAME = SynchedEntityData.defineId(DamnedSoulEntity.class, EntityDataSerializers.BOOLEAN);
+	/** 0 Doom's; 1 Amethyst's, still empty; 2 on its way back to her with what it took. */
+	private static final EntityDataAccessor<Integer> CARRY = SynchedEntityData.defineId(DamnedSoulEntity.class, EntityDataSerializers.INT);
 	private UUID master;
 	private int nextHit;
 
@@ -61,7 +63,20 @@ public class DamnedSoulEntity extends Monster {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
 		super.defineSynchedData(b);
-		b.define(FLAME, false);
+		b.define(FLAME, false).define(CARRY, 0);
+	}
+
+	/** One of Amethyst's: it takes health and brings it back to her. */
+	void carries() {
+		entityData.set(CARRY, 1);
+	}
+
+	public int carry() {
+		return entityData.get(CARRY);
+	}
+
+	boolean of(LivingEntity e) {
+		return e.getUUID().equals(master);
 	}
 
 	public boolean flame() {
@@ -80,6 +95,20 @@ public class DamnedSoulEntity extends Monster {
 		}
 		if (tickCount < RISE) {
 			getNavigation().stop();
+			return;
+		}
+		if (carry() == 2) {
+			LivingEntity her = (LivingEntity) level.getEntity(master);
+			setTarget(null);
+			if (tickCount % 10 == 0 || getNavigation().isDone()) {
+				getNavigation().moveTo(her, 0.95);
+			}
+			if (distanceToSqr(her) < 4) {
+				if (her instanceof AmethystEntity a) {
+					a.fed(level);
+				}
+				fall();
+			}
 			return;
 		}
 		if (tickCount % 10 == 0 || getTarget() == null) {
@@ -101,7 +130,10 @@ public class DamnedSoulEntity extends Monster {
 		if (t != null && --nextHit <= 0 && t.distanceToSqr(this) < 2.6 && Math.abs(t.getY() - getY()) < 1.8) {
 			nextHit = 24;
 			swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-			HeliodorEntity.strike(t, damageSources().mobAttack(this), 4);
+			if (HeliodorEntity.strike(t, damageSources().mobAttack(this), 4) && carry() == 1) {
+				entityData.set(CARRY, 2);
+				DoomFx.sound(level, position(), SoundEvents.SOUL_ESCAPE.value(), 1.4f, 1.2f);
+			}
 		}
 	}
 

@@ -175,7 +175,10 @@ public final class LatveriaDefence {
 			warnNew(level, in);
 		}
 		if (incursion) {
-			patrols(level, in);
+			LatveriaCastle.tick(level, in, st);
+			if (!LatveriaCastle.busy()) {
+				patrols(level, in);
+			}
 		} else if (st.phase == IncursionState.Phase.NONE && st.quiet <= 0) {
 			waves(level, in);
 		}
@@ -194,6 +197,7 @@ public final class LatveriaDefence {
 
 	/** Everything back to before anybody came. */
 	private static void reset(ServerLevel level) {
+		LatveriaCastle.reset(level);
 		if (level != null) {
 			for (UUID id : BOTS) {
 				if (level.getEntity(id) instanceof Entity e) {
@@ -279,7 +283,7 @@ public final class LatveriaDefence {
 	}
 
 	/** Keeps the castle and the hill loaded; true once all of it that a scene shows is there. */
-	private static boolean ready(ServerLevel level) {
+	static boolean ready(ServerLevel level) {
 		ChunkPos c = new ChunkPos(BlockPos.containing(Latveria.exact(level, 116, 70, 200)));
 		level.getChunkSource().addRegionTicket(TICKET, c, 11, c);
 		for (int x = -8; x <= 8; x++) {
@@ -306,6 +310,7 @@ public final class LatveriaDefence {
 		if (e.getUUID().equals(boss)) {
 			bossDown = true;
 		}
+		LatveriaCastle.down(e);
 	}
 
 	private static void waves(ServerLevel level, List<ServerPlayer> in) {
@@ -465,6 +470,13 @@ public final class LatveriaDefence {
 		in.forEach(p -> WARNED.add(p.getUUID()));
 	}
 
+	/** The fight in the castle is over: nothing of his is left in the land, and nobody is warned again. */
+	static void settle(ServerLevel level, List<ServerPlayer> in) {
+		reset(level);
+		patrols = false;
+		in.forEach(p -> WARNED.add(p.getUUID()));
+	}
+
 	/** Once per player: his trophy. */
 	public static void reward(ServerPlayer p) {
 		if (!p.getAttachedOrElse(TROPHY, false)) {
@@ -579,7 +591,7 @@ public final class LatveriaDefence {
 		return true;
 	}
 
-	/** Out of the land, 1500 blocks back the way they came, on two hearts, with everything they own. */
+	/** Out of the land, 1500 blocks back the way they came, on two hearts, with everything they own. From the castle's fights only to where the road enters. */
 	public static void thrown(ServerPlayer p) {
 		ServerLevel level = p.serverLevel();
 		p.stopRiding();
@@ -590,8 +602,11 @@ public final class LatveriaDefence {
 			}
 		}
 		p.clearFire();
-		p.setAttached(HUNTED, DAY);
-		GlobalPos to = landing(level, p);
+		boolean castle = patrols && LatveriaCastle.near(level, p.position());
+		if (!castle) {
+			p.setAttached(HUNTED, DAY);
+		}
+		GlobalPos to = castle ? GlobalPos.of(level.dimension(), BlockPos.containing(Latveria.at(level, Latveria.ROAD))) : landing(level, p);
 		ServerLevel there = level.getServer().getLevel(to.dimension());
 		ChunkPos c = new ChunkPos(to.pos());
 		there.getChunkSource().addRegionTicket(TICKET, c, 4, c);
@@ -640,8 +655,11 @@ public final class LatveriaDefence {
 
 	private static void landed(ServerPlayer p) {
 		p.addEffect(new MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 100, 3, false, false));
-		p.sendSystemMessage(Component.translatable("message.projecthero.latveria.thrown").withStyle(ChatFormatting.GREEN));
-		p.sendSystemMessage(Component.translatable("message.projecthero.latveria.hunted").withStyle(ChatFormatting.GRAY));
+		boolean near = Latveria.in(p);
+		p.sendSystemMessage(Component.translatable(near ? "message.projecthero.castle.thrown" : "message.projecthero.latveria.thrown").withStyle(ChatFormatting.GREEN));
+		if (!near) {
+			p.sendSystemMessage(Component.translatable("message.projecthero.latveria.hunted").withStyle(ChatFormatting.GRAY));
+		}
 	}
 
 	/** The way they came, 1500 blocks on: land, not water, no City, inside the border. */
@@ -737,7 +755,7 @@ public final class LatveriaDefence {
 
 	// ================================================================ words
 
-	private static Component doom(String key) {
+	static Component doom(String key) {
 		return Component.translatable("message.projecthero.idoom.name").withStyle(ChatFormatting.GREEN).append(Component.translatable("message.projecthero.idoom." + key).withStyle(ChatFormatting.WHITE));
 	}
 
