@@ -108,9 +108,9 @@ public final class ShangMoves {
 		r.down[k] = now;
 		r.shift[k] = shift;
 		r.held[k] = false;
-		if (slot == AbilitySlot.SLOT_1 && (Rings.peek(p).shape(RingShape.STILTS) != null || !shift)) {
+		if (slot == AbilitySlot.SLOT_1 && (RingConstructs.stomps(p) || !shift)) {
 			// the blow comes at once; held on, the shots follow it
-			if (Rings.peek(p).shape(RingShape.STILTS) != null) {
+			if (RingConstructs.stomps(p)) {
 				RingConstructs.stomp(p);
 				r.down[k] = 0;
 			} else {
@@ -905,6 +905,7 @@ public final class ShangMoves {
 		if (ShangChi.cooldown(p, ShangAbilityManager.LAUNCH) > 0 || r.flung && !p.onGround()) {
 			return false;
 		}
+		RingConstructs.offStilts(p);
 		RingShape c = Rings.peek(p).construct();
 		if (c != null && Rings.free(p) < ShangTable.CHAIN_NEED && c.kind() != RingShape.BRIDGE && c.kind() != RingShape.LADDER && c.kind() != RingShape.LAUNCHER) {
 			RingConstructs.putAway(p);
@@ -941,6 +942,7 @@ public final class ShangMoves {
 
 	/** Throws the hook: the chain is taut when it lands, {@code val} ticks later. */
 	static void hook(ServerPlayer p, RingHook.Hook h) {
+		RingConstructs.offStilts(p);
 		long now = ShangChi.now(p);
 		List<Integer> rings = Rings.take(p, ShangTable.CHAIN_RINGS, 0);
 		int fly = RingHook.flight(h.pos().distanceTo(p.getEyePosition()));
@@ -1005,6 +1007,7 @@ public final class ShangMoves {
 		if (!ready(p, ShangAbilityManager.STEPS)) {
 			return false;
 		}
+		RingConstructs.offStilts(p);
 		long now = ShangChi.now(p);
 		ShangChi.cool(p, ShangAbilityManager.STEPS, ShangTable.STEPS_CD);
 		ShangChi.edit(p, s -> {
