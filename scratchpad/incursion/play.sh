@@ -15,7 +15,7 @@ const a = fs.readFileSync(L0 + '/runClient', 'utf8').replace(/" "/g, ' ').split(
 fs.writeFileSync(W + '/run.txt', '-classpath\n"' + [win(W) + '\\main', ...cp].join(';').replace(/\\/g, '\\\\') + '"\n');
 fs.writeFileSync(W + '/javac.txt', '-cp\n"' + [win(W) + '\\main', ...cp].join(';').replace(/\\/g, '\\\\') + '"\n');
 N
-H=scratchpad/incursion/harness
+H="${HARNESS:-scratchpad/incursion/harness}"
 "$J/javac" -J-Xmx700m -proc:none -nowarn -encoding UTF-8 -d "$W/main" "@$W/javac.txt" $H/*.java $H/mixin/*.java 2>&1 | { grep -v "^Note\|^warning" || true; } | tee "$W/errors.txt"
 grep -q "error:" "$W/errors.txt" && exit 3
 node scratchpad/low_graphics_options.js run/options.txt
