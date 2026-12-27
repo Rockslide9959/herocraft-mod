@@ -85,6 +85,16 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		}
 		// v0.15.9: a powered-down Sentry Mode suit (no energy / no integrity) stands dark
 		if (IronManSentryClient.dark && !(wearer instanceof Player)) {
+			if (IronManSentryClient.dead) { // v0.18.11 (user: "in their powered down ... state"): the skin's own bright texels go dark too
+				RenderType out = RenderType.armorCutoutNoCull(mask); // (as far forward as the armour itself)
+				IronManAssemblyClient.glowPass = true;
+				try {
+					getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, out, bufferSource.getBuffer(out), partialTick, packedLight, OverlayTexture.NO_OVERLAY,
+							0xFF1C242A);
+				} finally {
+					IronManAssemblyClient.glowPass = false;
+				}
+			}
 			return;
 		}
 		// v0.15.15: a damaged suit's lenses / reactor crack, dim and flicker, and torn plate edges glow orange-hot

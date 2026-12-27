@@ -1,0 +1,347 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import com.projecthero.mod.galactus.block.GalactusBlocks;
+import com.projecthero.mod.galactus.entity.GalactusEntityTypes;
+import com.projecthero.mod.galactus.orbit.DevourerEntity;
+
+/**
+ * TEMP-HARNESS (not shipped), v0.18.11: Galactus on a flat world, 60 blocks tall: a turn round him, his head close by, the raid's poses from
+ * outside, cracks and core, the trophy, and the frame rate with the old and the new model (resource pack "oldgal" in resourcepacks/).
+ */
+final class GalactusStudio {
+	private static File out;
+	private static int waited, t = -1, frame, still;
+	private static boolean made;
+	private static Vec3 cam = Vec3.ZERO, look = Vec3.ZERO, camO, lookO;
+	private static volatile int frames;
+	private static long since;
+	private static int sinceFrames;
+	private static final double Y = -60;
+	private static final List<Runnable> steps = new ArrayList<>();
+	private static final StringBuilder fps = new StringBuilder();
+
+	static void start(File dir) {
+		out = dir;
+		ClientTickEvents.END_CLIENT_TICK.register(GalactusStudio::tick);
+		WorldRenderEvents.START.register(c -> {
+			frames++;
+			// the camera glides between ticks: the player is moved before each frame is drawn
+			Minecraft mc = Minecraft.getInstance();
+			if (t > 60 && mc.player != null && camO != null) {
+				aim(mc);
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG");
+			Runtime.getRuntime().halt(3);
+		}, "studio-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void server(java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				log("error " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static DevourerEntity him(ServerPlayer p) {
+		for (var e : p.serverLevel().getAllEntities()) {
+			if (e instanceof DevourerEntity d) {
+				return d;
+			}
+		}
+		return null;
+	}
+
+	private static void aim(Minecraft mc) {
+		Vec3 d = look.subtract(cam);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		var p = mc.player;
+		p.setPos(cam.x, cam.y - p.getEyeHeight(), cam.z);
+		p.xo = p.xOld = p.getX();
+		p.yo = p.yOld = p.getY();
+		p.zo = p.zOld = p.getZ();
+		p.setYRot(yaw);
+		p.setXRot(pitch);
+		p.yRotO = yaw;
+		p.xRotO = pitch;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static void grab(String dir, String name) {
+		File d = new File(out, dir);
+		d.mkdirs();
+		Screenshot.grab(d, name, Minecraft.getInstance().getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static Vec3 round(double deg, double r, double y) {
+		double a = Math.toRadians(deg);
+		return new Vec3(0.5 + Math.sin(a) * r, Y + y, 0.5 + Math.cos(a) * r);
+	}
+
+	private record Pose(String name, float lean, float[] r, float[] l, int flags, Vec3 look, float eyes, float charge) {
+	}
+
+	private static final Pose[] POSES = {
+			new Pose("rest", 0, null, null, 0, null, 0.55f, 0),
+			new Pose("windup", 0.3f, new float[] { 11, 61, 10 }, null, DevourerEntity.FLAG_FIST_R, new Vec3(0, 0, 40), 0.6f, 0),
+			new Pose("smash", 0.9f, new float[] { 3, 20, 26 }, null, DevourerEntity.FLAG_FIST_R, new Vec3(0, 0, 30), 0.7f, 0),
+			new Pose("grab", 0.55f, new float[] { 6, 33, 22 }, null, DevourerEntity.FLAG_GRIP_R, new Vec3(-6, 33, 22), 0.7f, 0),
+			new Pose("devour", 1.2f, null, null, DevourerEntity.FLAG_MOUTH, new Vec3(0, 0, 60), 0.9f, 0),
+			new Pose("cracker", 0.1f, new float[] { 5, 60, 14 }, new float[] { -5, 60, 14 }, 0, new Vec3(0, 40, 60), 0.9f, 0.5f),
+			new Pose("kneel", 0.75f, new float[] { 9, 20, 18 }, new float[] { -9, 20, 18 }, 0, new Vec3(0, 20, 60), 0.5f, 0),
+			new Pose("cracked", 0, null, null, DevourerEntity.FLAG_CRACKED | DevourerEntity.FLAG_CORE_OPEN, null, 0.85f, 0) };
+
+	private static void pose(Pose q) {
+		server(p -> {
+			DevourerEntity d = him(p);
+			for (int f : new int[] { DevourerEntity.FLAG_FIST_R, DevourerEntity.FLAG_GRIP_R, DevourerEntity.FLAG_MOUTH, DevourerEntity.FLAG_CRACKED, DevourerEntity.FLAG_CORE_OPEN }) {
+				d.setFlag(f, (q.flags & f) != 0);
+			}
+			d.setLean(q.lean);
+			d.setEyes(q.eyes);
+			d.setCharge(q.charge);
+			d.setLook(q.look == null ? new Vec3(0.5, Y + 52, 80) : new Vec3(0.5 + q.look.x, Y + q.look.y, q.look.z));
+			// his right hand is on -x when he faces +z
+			d.setArm(true, q.r == null ? null : new Vec3(0.5 - q.r[0], Y + q.r[1], q.r[2]), q.r == null ? 0 : 1);
+			d.setArm(false, q.l == null ? null : new Vec3(0.5 - q.l[0], Y + q.l[1], q.l[2]), q.l == null ? 0 : 1);
+		});
+	}
+
+	private static void view(Vec3 c, Vec3 l) {
+		cam = c;
+		look = l;
+		camO = c;
+	}
+
+	private static int stage;
+	private static int stageAt;
+
+	private static void next() {
+		stage++;
+		stageAt = t;
+		frame = 0;
+	}
+
+	private static void measure(String what) {
+		long now = System.nanoTime();
+		fps.append(String.format("%s %.1f fps; ", what, (frames - sinceFrames) * 1.0e9 / (now - since)));
+		log(String.format("fps %s: %.1f (%d frames)", what, (frames - sinceFrames) * 1.0e9 / (now - since), frames - sinceFrames));
+	}
+
+	private static java.util.concurrent.CompletableFuture<?> reload;
+	private static int round;
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waited++;
+			if (!made && mc.getOverlay() == null) {
+				if (!(mc.screen instanceof TitleScreen)) {
+					if (waited % 60 == 0) {
+						mc.options.onboardAccessibility = false;
+						mc.setScreen(new TitleScreen());
+					}
+				} else if (waited > 40) {
+					made = true;
+					mc.execute(() -> {
+						LevelSettings s = new LevelSettings("GS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(),
+								WorldDataConfiguration.DEFAULT);
+						mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1L, false, false),
+								reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+										.createWorldDimensions(),
+								mc.screen);
+					});
+				}
+			}
+			return;
+		}
+		t++;
+		if (mc.screen != null && t > 30) {
+			mc.setScreen(null);
+		}
+		if (t == 20) {
+			mc.getWindow().setWindowed(854, 480);
+			mc.options.hideGui = true;
+			mc.options.fov().set(50);
+			mc.options.bobView().set(false);
+			server(p -> {
+				ServerLevel l = p.serverLevel();
+				l.setDayTime(5000L);
+				l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.setGameMode(GameType.SPECTATOR);
+				DevourerEntity d = GalactusEntityTypes.DEVOURER.create(l);
+				d.setHeight(60);
+				d.moveToFeet(0.5, Y, 0.5, 0f);
+				d.setEyes(0.55f);
+				d.setLook(new Vec3(0.5, Y + 52, 80));
+				l.addFreshEntity(d);
+				BlockPos b = new BlockPos(0, (int) Y, 60);
+				l.setBlockAndUpdate(b, Blocks.QUARTZ_BLOCK.defaultBlockState());
+				l.setBlockAndUpdate(b.above(), GalactusBlocks.HELMET_CREST.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.SOUTH));
+				p.getInventory().setItem(0, new ItemStack(GalactusBlocks.HELMET_CREST));
+				log("studio: placed " + d.position());
+			});
+			view(round(0, 90, 34), new Vec3(0.5, Y + 32, 0.5));
+		}
+		if (t < 120) {
+			stageAt = t;
+			return;
+		}
+		int k = t - stageAt;
+		mc.particleEngine.setLevel(mc.level); // no specks from other features in the pictures
+		switch (stage) {
+			case 0 -> { // round him
+				double deg = k * 360.0 / 200;
+				view(round(deg, 82, 30 + 8 * Math.sin(Math.toRadians(deg))), new Vec3(0.5, Y + 32.5, 0.5));
+				if (k > 1) {
+					grab("turntable", String.format("f%05d.png", frame++));
+				}
+				if (k == 200) {
+					next();
+				}
+			}
+			case 1 -> { // round his head
+				double deg = -20 + k * 360.0 / 160;
+				view(round(deg, 26, 53), new Vec3(0.5, Y + 55, 0.5));
+				if (k > 1) {
+					grab("turntable", String.format("g%05d.png", frame++));
+				}
+				if (k == 160) {
+					next();
+				}
+			}
+			case 2 -> { // the poses, from four sides
+				int per = 48, i = k / per, m = k % per;
+				if (i >= POSES.length) {
+					next();
+					return;
+				}
+				Pose q = POSES[i];
+				if (m == 0) {
+					pose(q);
+				}
+				int side = m / 8 - 2;
+				if (side >= 0) {
+					double[] deg = { 0, 45, 100, 200 };
+					double r = side == 2 ? 80 : 74;
+					view(round(deg[Math.min(3, side)], r, side == 1 ? 12 : 40), new Vec3(0.5, Y + 34, q.lean > 0.5 ? 10 : 0));
+					if (m % 8 == 6) {
+						grab("poses", String.format("%d_%s_%d.png", i, q.name, side));
+					}
+				}
+			}
+			case 3 -> { // close-ups: face, cracks, chest, plate, skirt, boots; the trophy
+				Object[][] v = { { "face_cracked", round(8, 15, 50), new Vec3(0.5, Y + 53, 0) }, { "chest_core", round(0, 26, 40), new Vec3(0.5, Y + 40, 0) },
+						{ "belt_skirt", round(-15, 28, 24), new Vec3(0.5, Y + 25, 0) }, { "boots", round(30, 26, 8), new Vec3(0.5, Y + 7, 0) },
+						{ "plate", round(60, 24, 54), new Vec3(8, Y + 45, 0) }, { "back", round(180, 34, 42), new Vec3(0.5, Y + 42, 0) },
+						{ "from_the_ground", round(10, 24, 1.7), new Vec3(0.5, Y + 42, 0) }, { "far", round(20, 200, 20), new Vec3(0.5, Y + 32, 0) },
+						{ "trophy", new Vec3(1.6, Y + 2.1, 62.4), new Vec3(0.5, Y + 1.4, 60.5) }, { "trophy_side", new Vec3(2.8, Y + 2.0, 60.9), new Vec3(0.5, Y + 1.4, 60.5) } };
+				int i = k / 10;
+				if (i >= v.length) {
+					mc.options.enableVsync().set(false);
+					mc.options.framerateLimit().set(260);
+					pose(POSES[0]);
+					next();
+					return;
+				}
+				view((Vec3) v[i][1], (Vec3) v[i][2]);
+				if (k % 10 == 8) {
+					grab("close", v[i][0] + ".png");
+				}
+			}
+			case 4 -> { // frame rate: new, old, new, old, nobody
+				boolean old = round % 2 == 1;
+				if (k == 1) {
+					view(round(0, 60, 34), new Vec3(0.5, Y + 32, 0.5));
+				}
+				if (k == 40 || k == 140) {
+					since = System.nanoTime();
+					sinceFrames = frames;
+				}
+				if (k == 139 || k == 239) {
+					measure((round >= 4 ? "nobody" : old ? "OLD" : "NEW") + (k == 139 ? " whole" : " close"));
+					if (k == 139) {
+						grab("close", "fps_" + round + ".png");
+						view(round(10, 22, 50), new Vec3(0.5, Y + 50, 0.5));
+					}
+				}
+				if (k == 240) {
+					round++;
+					if (round == 5) {
+						next();
+						return;
+					}
+					if (round == 4) {
+						server(p -> him(p).discard());
+						stageAt = t;
+						return;
+					}
+					var repo = mc.getResourcePackRepository();
+					repo.reload();
+					var ids = new ArrayList<>(repo.getSelectedIds());
+					ids.remove("file/oldgal");
+					if (round % 2 == 1) {
+						ids.add("file/oldgal");
+					}
+					repo.setSelected(ids);
+					log("packs " + repo.getSelectedIds());
+					reload = mc.reloadResourcePacks();
+				}
+				if (k > 240) {
+					if (reload.isDone() && mc.getOverlay() == null) {
+						stageAt = t;
+					}
+				}
+			}
+			default -> {
+				log("studio done: " + fps);
+				Runtime.getRuntime().halt(0);
+			}
+		}
+	}
+}

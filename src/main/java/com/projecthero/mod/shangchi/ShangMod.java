@@ -44,6 +44,8 @@ public final class ShangMod {
 			}
 			if (payload.action() == ShangActionPayload.WHEEL_OPENED) {
 				ShangMoves.wheelOpened(p);
+			} else if (payload.action() >= ShangActionPayload.HEIGHT) {
+				RingConstructs.height(p, (payload.action() - ShangActionPayload.HEIGHT) / 100.0);
 			} else if (payload.action() < RingConstructs.COUNT) {
 				RingConstructs.choose(p, payload.action());
 			} else if (!PowerSuppression.refuse(p) && !com.projecthero.mod.hero.AbilityRouter.keysLocked(p)) {

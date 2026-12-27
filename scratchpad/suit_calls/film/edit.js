@@ -18,6 +18,6 @@ const txt=(f,s,x,y)=>`drawtext=fontfile=f.ttf:textfile=${f}:fontsize=${s}:fontco
  const q=jobs.slice();await Promise.all([0,1,2,3].map(async()=>{while(q.length)await q.shift()()}));
  fs.writeFileSync(T+'/list.txt',c.segs.map((_,i)=>`file s${i}.mp4`).join('\n'));
  await run(['-f','concat','-i','list.txt','-c','copy','-movflags','+faststart',path.resolve(out+'.mp4')]);
- await run([...rows.flatMap(i=>['-i',`r${i}.png`]),'-filter_complex',`${rows.map((_,k)=>`[${k}]`).join('')}vstack=inputs=${rows.length}`,'-q:v','3','-frames:v','1',path.resolve(out+'_sheet.jpg')]);
+ if(rows.length===1){fs.writeFileSync(T+"/x","");await run(["-i",`r${rows[0]}.png`,"-q:v","3","-frames:v","1",path.resolve(out+"_sheet.jpg")]);}else await run([...rows.flatMap(i=>['-i',`r${i}.png`]),'-filter_complex',`${rows.map((_,k)=>`[${k}]`).join('')}vstack=inputs=${rows.length}`,'-q:v','3','-frames:v','1',path.resolve(out+'_sheet.jpg')]);
  fs.rmSync(T,{recursive:true,force:true});console.log(out,fs.statSync(out+'.mp4').size/1e6,'MB',(c.segs.reduce((t,s)=>{const n=fs.readdirSync(frames(s.dir)).length;return t+(Math.min(s.to||n,n)-(s.from||0))*(s.slow||1)/60},0)).toFixed(0)+'s');
 })().catch(e=>{console.error(e.message);process.exit(1)});

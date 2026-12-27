@@ -77,7 +77,7 @@ public final class ShangHud {
 			AbilitySlot slot = VanillaHud.ORDER[i];
 			String[] ids = ShangAbilityManager.idsOf(slot, ringed);
 			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
-			if (slot == AbilitySlot.SLOT_1 && c != null && c.kind() == RingShape.STILTS) {
+			if (slot == AbilitySlot.SLOT_1 && RingConstructs.stomps(p)) {
 				shown = ShangAbilityManager.STOMP;
 			}
 			String ck = ShangAbilityManager.cooldownOf(shown), ok = ShangAbilityManager.cooldownOf(other);

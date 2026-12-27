@@ -27,7 +27,9 @@ import software.bernie.geckolib.cache.object.GeoBone;
  * raid sets; its waist, head, shoulders, arms and forearms are posed every frame from {@link GalactusRig} (the same solve
  * the server uses for his hit-boxes and fist impacts), from inputs interpolated between the last two ticks so the huge
  * motions stay smooth. His fingers close into fists when he punches (v0.17.5: rebuilt jointed hands, eased between open, relaxed, grip and fist). Drawn full-bright in orbit (lit by the Power Cosmic),
- * with burning eyes ({@link DevourerEntity#eyes}) and the Planet Cracker sphere between his hands.
+ * with burning eyes ({@link DevourerEntity#eyes}) and the Planet Cracker sphere between his hands. v0.18.11: his classic
+ * comic look, magenta and sky blue; the model is built by {@code scratchpad/galactus_kirby.js}. His helmet cracks at half
+ * health and his chest core lights up when it is open.
  */
 public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity> {
 	private static final ResourceLocation GLOW = ResourceLocation.withDefaultNamespace("textures/particle/glow.png");
@@ -102,16 +104,17 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 		}
 		GalactusRig.Pose p = GalactusRig.solve(frameInput(e, pt));
 		Vec3 base = new Vec3(Mth.lerp(pt, e.xOld, e.getX()), Mth.lerp(pt, e.yOld, e.getY()), Mth.lerp(pt, e.zOld, e.getZ()));
-		VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
+		VertexConsumer vc = buffer.getBuffer(RenderType.energySwirl(GLOW, 0f, 0f));
 		var cam = Minecraft.getInstance().gameRenderer.getMainCamera();
 		if (eyes > 0.01f) {
 			// the eyes sit either side of the face point
 			Vec3 right = new Vec3(-Mth.cos(p.headY + e.getYRot() * Mth.DEG_TO_RAD), 0, -Mth.sin(p.headY + e.getYRot() * Mth.DEG_TO_RAD));
 			for (int s = -1; s <= 1; s += 2) {
-				Vec3 at = p.face.add(right.scale(s * 3.4 * p.k)).add(0, 1.6 * p.k, 0).subtract(base);
+				Vec3 at = p.face.add(right.scale(s * 2.9 * p.k)).add(0, 1.6 * p.k, 0).subtract(base);
 				float size = (2.2f + 1.2f * eyes) * p.k * (0.85f + 0.15f * Mth.sin((e.tickCount + pt) * 0.6f + s));
-				quad(ps, vc, cam, at, size * 2.4f, 255, 245, 200, (int) (eyes * 170));
-				quad(ps, vc, cam, at, size, 255, 255, 255, (int) (eyes * 255));
+				// v0.18.11: light, not grey paint: faint while he only looks at you, blazing when the beams charge
+				quad(ps, vc, cam, at, size * 2.4f, 255, 110, 190, (int) (eyes * eyes * 120));
+				quad(ps, vc, cam, at, size, 255, 255, 255, (int) (eyes * eyes * 255));
 			}
 		}
 		if (charge > 0.01f) {
@@ -131,6 +134,11 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 		Matrix4f m = ps.last().pose();
 		var n = ps.last();
 		int light = 0xF000F0;
+		// this pass adds its colour to what is behind it, so its strength is in the colour
+		r = r * a / 255;
+		g = g * a / 255;
+		b = b * a / 255;
+		a = 255;
 		vc.addVertex(m, -size, -size, 0).setColor(r, g, b, a).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 0, 1);
 		vc.addVertex(m, size, -size, 0).setColor(r, g, b, a).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 0, 1);
 		vc.addVertex(m, size, size, 0).setColor(r, g, b, a).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 0, 1);
@@ -157,6 +165,7 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 			// v0.17.5: the rebuilt hands (knuckle -> middle -> tip, two-segment thumb), eased between poses
 			hand("r", e, 0, state.getPartialTick(), -1f);
 			hand("l", e, 1, state.getPartialTick(), 1f);
+			extras(e.flag(DevourerEntity.FLAG_CRACKED), e.flag(DevourerEntity.FLAG_CORE_OPEN));
 			GeoBone flinch = getAnimationProcessor().getBone("flinch");
 			if (flinch != null) {
 				flinch.setRotX(0f);

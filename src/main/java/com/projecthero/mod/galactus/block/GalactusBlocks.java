@@ -95,7 +95,7 @@ public final class GalactusBlocks {
 		}
 	}
 
-	/** The trophy: a horned violet crest that hums with Power Cosmic. Faces whoever placed it. */
+	/** The trophy: his horned magenta helmet, empty, that hums with Power Cosmic. Faces whoever placed it. */
 	public static class HelmetCrestBlock extends HorizontalDirectionalBlock {
 		public static final MapCodec<HelmetCrestBlock> CODEC = simpleCodec(HelmetCrestBlock::new);
 		private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 15, 14);
