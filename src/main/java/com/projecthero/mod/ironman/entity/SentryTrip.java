@@ -64,6 +64,7 @@ final class SentryTrip {
 				flight.by(owner); // (theirs to open doors and break soft blocks with, whoever it goes to)
 			}
 		}
+		flight.pace = suit.pace();
 		double dist = suit.distanceTo(to);
 		boolean there = flight.tickWhole(to, dist < 24 ? spot : null);
 		suit.carry(flight.feet());

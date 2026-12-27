@@ -811,8 +811,11 @@ public final class SuitFlight {
 
 	// ------------------------------------------------------------------ on the way
 
+	/** Of its usual speed: a whole suit with another one in its arms is slower. */
+	public float pace = 1f;
+
 	private double top(FlightBody b) {
-		return b.fast ? RESCUE : Math.max(CRUISE, Math.min(4, playerVel.length() * 1.4 + 0.4));
+		return b.fast ? RESCUE : pace * Math.max(CRUISE, Math.min(4, playerVel.length() * 1.4 + 0.4));
 	}
 
 	/** Straight to a player in sight. */

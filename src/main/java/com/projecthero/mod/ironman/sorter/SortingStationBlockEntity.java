@@ -150,8 +150,10 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 	/** One fetch job: bring {@code amount} of {@code proto} from the chests into the station. */
 	public static final class FetchJob {
 		final ItemStack proto;
-		final int amount;
+		int amount;
 		final UUID requester;
+		/** v0.18.11: the parked suit that waits at the station for it, or null. */
+		UUID suit;
 		int fetched;
 		/** The station ran out of room for it. */
 		boolean full;
@@ -160,6 +162,19 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 			this.proto = proto;
 			this.amount = amount;
 			this.requester = requester;
+		}
+
+		public ItemStack proto() {
+			return proto;
+		}
+
+		public int fetched() {
+			return fetched;
+		}
+
+		/** The station had no room for all of it. */
+		public boolean full() {
+			return full;
 		}
 	}
 
@@ -171,6 +186,8 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 	/** The bot is on a fetch trip right now (flying to the chest, or home with the goods). */
 	private boolean fetchTrip;
 	private Component fetchNote = Component.empty();
+	/** Written into {@link SorterStations}. */
+	private boolean listed;
 	private List<SorterIndex.Entry> indexCache;
 	private long indexTime;
 
@@ -1114,6 +1131,133 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 
 	// ------------------------------------------------------------------ search + fetch (v0.18.7)
 
+	// ------------------------------------------------------------------ for a suit that fetches (v0.18.11, user)
+
+	/** One sort of an item: how many lie in the station for anybody, and how many are in the chests round it. */
+	public record Offer(ItemStack proto, int inStation, int inChests) {
+	}
+
+	/** What there is of {@code item} for a suit of {@code p}: every sort of it, most first. Nothing out of chests {@code p} has no key for. */
+	public List<Offer> offers(net.minecraft.world.item.Item item, ServerPlayer p) {
+		if (!(level instanceof ServerLevel server)) {
+			return List.of();
+		}
+		List<Offer> out = new ArrayList<>();
+		for (int i = 0; i < SIZE; i++) {
+			if (!fetchedSlots.get(i)) { // (what is being fetched for somebody is theirs)
+				offer(out, items.get(i), item, true);
+			}
+		}
+		for (SortPlan.Target t : scan(server)) {
+			Container c = SorterIndex.loaded(server, t) && opens(server, t, p) ? t.resolve(server) : null;
+			for (int i = 0; c != null && i < c.getContainerSize(); i++) {
+				offer(out, c.getItem(i), item, false);
+			}
+		}
+		out.sort(java.util.Comparator.comparingInt((Offer o) -> o.inStation() + o.inChests()).reversed());
+		return out;
+	}
+
+	private static void offer(List<Offer> out, ItemStack s, net.minecraft.world.item.Item item, boolean here) {
+		if (s.isEmpty() || !s.is(item) || !com.projecthero.mod.ironman.suit.SuitHold.fits(s)) {
+			return;
+		}
+		int a = here ? s.getCount() : 0, b = here ? 0 : s.getCount();
+		for (int i = 0; i < out.size(); i++) {
+			Offer o = out.get(i);
+			if (ItemStack.isSameItemSameComponents(o.proto(), s)) {
+				out.set(i, new Offer(o.proto(), o.inStation() + a, o.inChests() + b));
+				return;
+			}
+		}
+		out.add(new Offer(s.copyWithCount(1), a, b));
+	}
+
+	/** Has {@code p} the key for it? (Asked without the "it is locked" line and sound.) */
+	private static boolean opens(ServerLevel server, SortPlan.Target t, ServerPlayer p) {
+		for (BlockPos at : t.blocks()) {
+			net.minecraft.world.LockCode lock = server.getBlockEntity(at) == null ? null
+					: server.getBlockEntity(at).collectComponents().get(net.minecraft.core.component.DataComponents.LOCK);
+			if (lock != null && (p == null || !p.isSpectator() && !lock.unlocksWith(p.getMainHandItem())) || p != null && !server.mayInteract(p, at)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** {@code amount} of {@code proto} out of the chests for {@code suit}, in the ordinary queue. Null = no room in it, or the bot can't start. */
+	public FetchJob askForSuit(ServerPlayer owner, UUID suit, ItemStack proto, int amount) {
+		if (!(level instanceof ServerLevel server) || amount <= 0 || fetchQueue.size() >= MAX_FETCH_QUEUE) {
+			return null;
+		}
+		FetchJob job = new FetchJob(proto.copyWithCount(1), amount, owner.getUUID());
+		job.suit = suit;
+		fetchQueue.add(job);
+		if (!running && !launchFetchOnly(server, owner.getUUID())) {
+			fetchQueue.clear();
+			return null;
+		}
+		syncViewers();
+		return job;
+	}
+
+	public boolean isOver(FetchJob job) {
+		return !fetchQueue.contains(job);
+	}
+
+	/** Changes whenever {@code job} has come any further. */
+	public int progress(FetchJob job) {
+		int before = 0;
+		for (FetchJob j : fetchQueue) {
+			if (j == job) {
+				break;
+			}
+			before += 10000 - j.fetched;
+		}
+		return job.fetched - before;
+	}
+
+	/** Nobody waits for it any more. If the bot is on its way for it, that trip still ends in the station. */
+	public void cancel(FetchJob job) {
+		if (fetchTrip && fetchQueue.peek() == job) {
+			job.amount = job.fetched;
+		} else {
+			fetchQueue.remove(job);
+		}
+		syncViewers();
+	}
+
+	private boolean waitsFor(ServerLevel server, FetchJob job) {
+		return server.getEntity(job.suit) instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && !s.isRemoved() && s.duty() != null && s.duty().awaits(job);
+	}
+
+	/** Up to {@code n} of {@code proto} out of the station. {@code fetched}: they were brought for it; else only what lies there for anybody. Returns how many. */
+	public int takeForSuit(ItemStack proto, int n, boolean fetched) {
+		int taken = 0;
+		for (boolean marked : fetched ? new boolean[] { true, false } : new boolean[] { false }) {
+			for (int i = 0; i < SIZE && taken < n; i++) {
+				ItemStack s = items.get(i);
+				if (s.isEmpty() || fetchedSlots.get(i) != marked || !ItemStack.isSameItemSameComponents(s, proto)) {
+					continue;
+				}
+				int part = Math.min(n - taken, s.getCount());
+				s.shrink(part);
+				taken += part;
+				if (s.isEmpty()) {
+					items.set(i, ItemStack.EMPTY);
+					fetchedSlots.clear(i);
+				}
+			}
+		}
+		if (taken > 0) {
+			indexCache = null;
+			needsDirty = true;
+			setChanged();
+			syncViewers();
+		}
+		return taken;
+	}
+
 	/** The bot is fetching right now: on a fetch trip, or running a fetch-only job. */
 	public boolean isFetching() {
 		return running && (fetchTrip || fetchOnly);
@@ -1279,13 +1423,18 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		}
 		while (!fetchQueue.isEmpty()) {
 			FetchJob job = fetchQueue.peek();
+			if (job.suit != null && !waitsFor(server, job)) { // v0.18.11: that suit was called away
+				fetchQueue.poll();
+				continue;
+			}
+			ServerPlayer asks = job.suit == null ? null : server.getServer().getPlayerList().getPlayer(job.requester);
 			if (job.fetched < job.amount) {
 				if (roomFor(job.proto) <= 0) {
 					job.full = true;
 				} else {
 					for (SortPlan.Target t : scan(server)) {
 						Container c = SorterIndex.loaded(server, t) ? t.resolve(server) : null;
-						if (c != null && SorterIndex.count(c, job.proto) > 0) {
+						if (c != null && SorterIndex.count(c, job.proto) > 0 && (job.suit == null || opens(server, t, asks))) {
 							fetchTrip = true;
 							return t;
 						}
@@ -1410,7 +1559,7 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 					.withStyle(ChatFormatting.GOLD);
 		}
 		fetchNote = note;
-		ServerPlayer p = job.requester == null ? null : server.getServer().getPlayerList().getPlayer(job.requester);
+		ServerPlayer p = job.requester == null || job.suit != null ? null : server.getServer().getPlayerList().getPlayer(job.requester);
 		if (p != null) {
 			if (all) {
 				p.displayClientMessage(note, true);
@@ -1429,6 +1578,9 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 
 	/** Called when the block is broken: stop the job; the block drops {@link #items}, {@link #carried} and the supply. */
 	public void onBroken() {
+		if (level instanceof ServerLevel here) {
+			SorterStations.get(here).remove(worldPosition);
+		}
 		if (level instanceof ServerLevel server && botId != null) {
 			Entity bot = server.getEntity(botId);
 			if (bot instanceof SorterBotEntity sorter) {
@@ -1464,6 +1616,10 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 	public static void serverTick(Level level, BlockPos pos, BlockState state, SortingStationBlockEntity be) {
 		if (!(level instanceof ServerLevel server)) {
 			return;
+		}
+		if (!be.listed) {
+			be.listed = true;
+			SorterStations.get(server).add(pos);
 		}
 		if (!be.running) {
 			if (!be.carried.isEmpty()) {

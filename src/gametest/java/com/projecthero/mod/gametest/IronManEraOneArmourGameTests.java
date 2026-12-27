@@ -112,7 +112,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			int plate = PLATE[i][0] + PLATE[i][1] + PLATE[i][2] + PLATE[i][3];
 			h.assertTrue(total[0] == plate && total[1] == Math.round(TOUGH[i] * 4f), IDS[i] + " totals " + total[0] + " / " + total[1]);
 			h.assertTrue(s.resistanceAmplifier() == RESISTANCE[i] - 1, IDS[i] + " Resistance level " + RESISTANCE[i]);
-			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == IronManEnergy.maxIntegrity(s.id()) / 240f, IDS[i] + " repairs in 4 minutes on a platform / at the Gantry");
+			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == IronManEnergy.maxIntegrity(s.id()) / (IDS[i].equals("mark_8") || IDS[i].equals("hulkbuster_2") ? 600f : 240f), IDS[i] + " repairs in 4 minutes on a platform / at the Gantry, a Hulkbuster in 10");
 		}
 		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_4) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f,
 				"every suit's hull takes the whole (post-armour) hit");
@@ -298,8 +298,13 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aFullRepairIsFourMinutesAndIronIsHundred(GameTestHelper h) {
-		for (IronManSuit s : IronManSuits.all()) {
-			h.assertTrue(Math.abs(IronManEnergy.platformIntegrityPerSecond(s) * 240f - IronManEnergy.maxIntegrity(s.id())) < 0.01f, s.id() + " is whole after 240 s");
+		net.minecraft.world.item.ItemStack worn = new net.minecraft.world.item.ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", net.minecraft.world.item.ArmorItem.Type.CHESTPLATE));
+		com.projecthero.mod.ironman.suit.PartyWear.mark(worn);
+		for (IronManSuit s : IronManSuits.all()) { // (user) four minutes, the two Hulkbusters ten; and ten for whatever was at a House Party
+			boolean big = s.id().equals("mark_8") || s.id().equals("hulkbuster_2");
+			float whole = IronManEnergy.maxIntegrity(s.id());
+			h.assertTrue(Math.abs(IronManEnergy.platformIntegrityPerSecond(s) * (big ? 600f : 240f) - whole) < 0.01f, s.id() + " is whole after " + (big ? 600 : 240) + " s");
+			h.assertTrue(Math.abs(IronManEnergy.platformIntegrityPerSecond(s, worn) * 600f - whole) < 0.01f, s.id() + " after a party: 600 s, never longer");
 		}
 		h.assertTrue(StandingSuitEntity.INGOT_REPAIR == 100f && StandingSuitEntity.BLOCK_REPAIR == 900f,
 				"standing suit: ingot +100, block +900, got " + StandingSuitEntity.INGOT_REPAIR + " / " + StandingSuitEntity.BLOCK_REPAIR);

@@ -1,0 +1,333 @@
+
+	/** down:dry|wreck|carry|drones|whole:side -- the House Party's fallen suits. */
+	private static int down(Minecraft mc, int t, String what, String v) {
+		boolean whole = what.equals("whole"), carry = what.equals("carry"), dry = what.equals("dry"), drones = what.equals("drones"), stairs = v.equals("stairs");
+		String tag = "down_" + what + "_" + v;
+		String[] all = whole ? new String[] { "mark_vii", "mark_11", "mark_9", "mark_12", "mark_14", "mark_6" } : carry ? new String[] { "mark_11", "mark_9" } : dry ? new String[] { "mark_11" } : new String[] { "mark_vii" };
+		String shown = all[0];
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			rate(mc, 20f);
+			FOES.clear();
+			server(mc, p -> {
+				if (com.projecthero.mod.ironman.suit.HouseParty.running(p)) {
+					com.projecthero.mod.ironman.suit.HouseParty.press(p);
+				}
+				clear(p);
+				for (BlockPos q : BlockPos.betweenClosed(base.offset(-24, 0, -45), base.offset(24, 3, 30))) {
+					if (!p.serverLevel().getBlockState(q).isAir()) {
+						p.serverLevel().setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> com.projecthero.mod.ironman.data.SuitOrders.NONE);
+				if (stairs) {
+					for (int x = -5; x <= 5; x++) {
+						for (int z = 0; z < 3; z++) {
+							for (int y = 0; y <= z; y++) {
+								p.serverLevel().setBlock(base.offset(x, y, -8 - z), y < z ? net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
+										: net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS.defaultBlockState(), 2);
+							}
+						}
+					}
+				}
+				home(p);
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				p.getInventory().clearContent();
+				for (int i = 0; i < all.length; i++) {
+					rack(p, base.offset(whole ? -10 + i * 4 : 6 - i * 5, 0, -20), all[i]);
+				}
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.HOUSE_PARTY_PROTOCOL));
+				p.setInvulnerable(true);
+			});
+		});
+		at(t + 30, () -> server(mc, p -> {
+			order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "");
+			for (int i = 0; i < (whole ? 6 : 0); i++) {
+				double a = i * Math.PI * 2 / 6;
+				foe(p, EntityType.PIGLIN_BRUTE, Math.cos(a) * 6, Math.sin(a) * 5 - 4, 200);
+				FOES.get(FOES.size() - 1).getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+			}
+			FOES.forEach(f -> ((net.minecraft.world.entity.monster.piglin.AbstractPiglin) f).setImmuneToZombification(true));
+		}));
+		int go = whole ? t + 36 : t + 200;
+		at(go - 12, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+			if (whole) {
+				cam(b(6.5, 3.6, 6.5), b(0.5, 1.4, -3));
+			} else if (dry || what.equals("wreck")) {
+				Vec3[] eye = { b(0, 6, -8.5) };
+				follow = () -> {
+					var s = suitOf(mc, shown);
+					eye[0] = s == null ? eye[0] : eye[0].lerp(s.getPosition(pt(mc)).add(0, 0.5, 0), 0.4);
+					return new Vec3[] { b(3.4, 1.9, -4.9), eye[0] };
+				};
+			} else {
+				chase(mc, () -> suitOf(mc, shown), drones ? new Vec3(2.6, 1.6, 2.7) : new Vec3(2.4, 1.4, 2.6), 0.25);
+			}
+			server(mc, p -> {
+				for (var e : p.serverLevel().getAllEntities()) {
+					if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && !whole) {
+						boolean first = s.suitId().equals(shown);
+						Vec3 a = first ? b(0, dry || what.equals("wreck") ? 9 : 0, -8.5) : b(-5, 0, -4);
+						s.moveTo(a.x, a.y, a.z, 180f, 0f);
+					}
+				}
+			});
+		});
+		at(go - 6, () -> {
+			rate(mc, rate);
+			record(tag, 9000);
+		});
+		java.util.function.BiConsumer<String, Boolean> fell = (id, empty) -> server(mc, p -> {
+			for (var e : p.serverLevel().getAllEntities()) {
+				if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.suitId().equals(id) && !s.fallen()) {
+					if (empty) {
+						s.drain(100000f);
+					} else {
+						s.setIntegrity(0f);
+					}
+				}
+			}
+		});
+		if (whole) {
+			for (int i = 0; i < 4; i++) { // they go down where the camera is
+				int n = i;
+				at(go + 190 + i * 32, () -> {
+					server(mc, p -> {
+						for (var e : p.serverLevel().getAllEntities()) {
+							if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.suitId().equals(all[n])) {
+								s.moveTo(base.getX() + 5.5 - n * 2.6, base.getY() + 5, base.getZ() - 1.5 - n % 2 * 2.5, 160f, 0f);
+							}
+						}
+					});
+					fell.accept(all[n], n == 1 || n == 2);
+				});
+			}
+			at(go + 370, () -> server(mc, p -> {
+				FOES.forEach(f -> f.discard());
+				order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "");
+			}));
+		} else {
+			if (dry || what.equals("wreck")) {
+				at(go, () -> server(mc, p -> {
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 a = b(0, 7, -8.5);
+							s.moveTo(a.x, a.y, a.z, 180f, 0f);
+							s.setDeltaMovement(0.05, 0, 0);
+						}
+					}
+				}));
+			}
+			at(go, () -> fell.accept(shown, dry || carry));
+			if (carry) {
+				at(go + 70, () -> server(mc, p -> order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "")));
+			}
+		}
+		int end = go + (whole ? 760 : carry ? 420 : drones ? 380 : 110);
+		for (int i = go - 5; i < end; i++) {
+			int k = i - go;
+			at(i, () -> server(mc, p -> {
+				if (k % 20 == 0) {
+					StringBuilder sb = new StringBuilder("[HARNESS] " + tag + " " + k + String.format(java.util.Locale.ROOT, " ms/tick %.2f", p.server.getAverageTickTimeNanos() / 1e6));
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 q = s.position().subtract(b(0, 0, 0));
+							sb.append(String.format(java.util.Locale.ROOT, " | %s %s %d (%.1f %.1f %.1f) %.0f%%", s.suitId(), com.projecthero.mod.ironman.suit.SuitStatus.state(s), s.downStage(), q.x, q.y, q.z,
+									100 * s.reactorCharge() / IronManEnergy.capacity(s.suitId())));
+						}
+					}
+					System.out.println(sb);
+				}
+			}));
+		}
+		at(end, () -> {
+			rec = null;
+			server(mc, p -> {
+				p.setInvulnerable(false);
+				FOES.forEach(f -> f.discard());
+				int racked = 0;
+				for (int i = 0; i < all.length; i++) {
+					racked += p.serverLevel().getBlockEntity(base.offset(whole ? -10 + i * 4 : 6 - i * 5, 0, -20)) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be && be.isFull() ? 1 : 0;
+				}
+				System.out.println("[HARNESS] end " + tag + " racked " + racked + " of " + all.length);
+			});
+			System.out.println("[HARNESS] take " + tag + " frames " + recN);
+		});
+		return end + 10;
+	}
+
+	/** drain:fight|wait:<seconds>: how long a full suit lasts, and what ten of them cost the server. Not filmed. */
+	private static int drain(Minecraft mc, int t, String what, String v) {
+		boolean fight = what.equals("fight");
+		String[] all = { "mark_6", "mark_vii", "mark_9", "mark_11", "mark_12", "mark_14", "mark_6", "mark_vii", "mark_9", "mark_11" };
+		int ticks = Integer.parseInt(v) * 20;
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			rate(mc, 20f);
+			FOES.clear();
+			server(mc, p -> {
+				clear(p);
+				for (BlockPos q : BlockPos.betweenClosed(base.offset(-24, 0, -45), base.offset(24, 3, 30))) {
+					if (!p.serverLevel().getBlockState(q).isAir()) {
+						p.serverLevel().setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> com.projecthero.mod.ironman.data.SuitOrders.NONE);
+				home(p);
+				for (int i = 0; i < all.length; i++) {
+					rack(p, base.offset(-18 + i * 4, 0, -34), all[i]);
+				}
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.HOUSE_PARTY_PROTOCOL));
+				p.setInvulnerable(true);
+			});
+		});
+		at(t + 40, () -> server(mc, p -> System.out.println("[HARNESS] drain before the party ms/tick " + p.server.getAverageTickTimeNanos() / 1e6)));
+		at(t + 41, () -> server(mc, p -> order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "")));
+		int go = t + 200;
+		at(go, () -> server(mc, p -> {
+			for (var e : p.serverLevel().getAllEntities()) {
+				if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+					s.setEnergy(IronManEnergy.capacity(s.suitId()));
+				}
+			}
+		}));
+		for (int i = go; i < go + ticks; i++) {
+			int k = i - go;
+			at(i, () -> server(mc, p -> {
+				FOES.removeIf(f -> !f.isAlive());
+				while (fight && FOES.size() < 8) {
+					double a = p.getRandom().nextDouble() * Math.PI * 2;
+					foe(p, EntityType.HUSK, Math.cos(a) * 10, Math.sin(a) * 10, 300);
+				}
+				for (var f : FOES) {
+					if (f.distanceTo(p) > 14 || f.distanceTo(p) < 3) { // steady fighting: they stay near
+						double a = p.getRandom().nextDouble() * Math.PI * 2;
+						f.teleportTo(p.getX() + Math.cos(a) * 10, p.getY(), p.getZ() + Math.sin(a) * 10);
+					}
+				}
+				if (k % 200 == 0) {
+					StringBuilder sb = new StringBuilder("[HARNESS] " + "drain_" + what + " " + k / 20 + String.format(java.util.Locale.ROOT, " s ms/tick %.2f", p.server.getAverageTickTimeNanos() / 1e6) + " foes " + FOES.size());
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							sb.append(String.format(java.util.Locale.ROOT, " | %s %.0f%% %.0f%s", s.suitId(), 100 * s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.integrity(), s.fighting() ? "F" : s.fallen() ? " down " + s.downStage() : ""));
+						}
+					}
+					System.out.println(sb);
+				}
+			}));
+		}
+		at(go + ticks, () -> server(mc, p -> {
+			FOES.forEach(f -> f.discard());
+			if (com.projecthero.mod.ironman.suit.HouseParty.running(p)) {
+				com.projecthero.mod.ironman.suit.HouseParty.press(p);
+			}
+		}));
+		for (int k = 20; k < 500; k += 40) {
+			at(go + ticks + k, () -> server(mc, p -> System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] drain recovery ms/tick %.2f", p.server.getAverageTickTimeNanos() / 1e6))));
+		}
+		return go + ticks + 510;
+	}
+
+	/** sorter:fetch:side -- a racked suit gets golden apples and iron through a Sorting Station. */
+	private static int sorter(Minecraft mc, int t, String what, String v) {
+		String id = "mark_vii", tag = "sorter_" + what + "_" + v;
+		BlockPos pad = base.offset(9, 0, -20), st = base.offset(0, 0, -16);
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			rate(mc, 20f);
+			server(mc, p -> {
+				if (com.projecthero.mod.ironman.suit.HouseParty.running(p)) {
+					com.projecthero.mod.ironman.suit.HouseParty.press(p);
+				}
+				clear(p);
+				for (BlockPos q : BlockPos.betweenClosed(base.offset(-24, 0, -45), base.offset(24, 3, 30))) {
+					if (!p.serverLevel().getBlockState(q).isAir()) {
+						p.serverLevel().setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> com.projecthero.mod.ironman.data.SuitOrders.NONE);
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				p.getInventory().clearContent();
+				home(p);
+				rack(p, pad, id);
+				p.serverLevel().setBlockAndUpdate(st, com.projecthero.mod.ironman.sorter.StarkSorter.STATION.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.SOUTH));
+				for (int i = 0; i < 3; i++) {
+					BlockPos c = base.offset(-6, 0, -18 + i * 3);
+					p.serverLevel().setBlockAndUpdate(c, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.EAST));
+					if (p.serverLevel().getBlockEntity(c) instanceof net.minecraft.world.Container b) {
+						b.setItem(0, i == 0 ? new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 16) : i == 1 ? new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64) : new ItemStack(net.minecraft.world.item.Items.ARROW, 64));
+					}
+				}
+			});
+		});
+		at(t + 14, () -> server(mc, p -> {
+			for (var i : List.of(net.minecraft.world.item.Items.GOLDEN_APPLE, net.minecraft.world.item.Items.IRON_INGOT)) {
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(i));
+				order(p, com.projecthero.mod.network.SuitOrderPayload.WANT, id, "");
+			}
+			p.getInventory().clearContent();
+		}));
+		int go = t + 60, end = go + 260;
+		boolean[] done = { false };
+		at(go - 10, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+			cam(b(2.6, 2.7, -12.2), b(-1.0, 1.0, -16));
+		});
+		at(go - 6, () -> {
+			rate(mc, rate);
+			record(tag, 9000);
+		});
+		at(go, () -> server(mc, p -> order(p, com.projecthero.mod.network.SuitOrderPayload.FETCH, id, "")));
+		for (int i = go + 1; i < end; i++) {
+			int k = i - go;
+			at(i, () -> {
+				var s = suitOf(mc, id);
+				if (s != null && follow == null && k > 100 && s.position().distanceTo(b(0, 0, -16)) > 6) { // off to its owner
+					chase(mc, () -> suitOf(mc, id) == null ? mc.player : suitOf(mc, id), new Vec3(3.6, 1.8, 3.6), 0.3);
+				}
+				server(mc, p -> {
+					int got = p.getInventory().countItem(net.minecraft.world.item.Items.GOLDEN_APPLE) + p.getInventory().countItem(net.minecraft.world.item.Items.IRON_INGOT);
+					if (got == 80 && !done[0]) {
+						done[0] = true;
+						System.out.println("[HARNESS] " + tag + " handed over after " + k + " ticks");
+					}
+					if (k % 20 == 0) {
+						StringBuilder sb = new StringBuilder("[HARNESS] " + tag + " " + k + " pockets " + got);
+						for (var e : p.serverLevel().getAllEntities()) {
+							if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity x) {
+								Vec3 q = x.position().subtract(b(0, 0, 0));
+								sb.append(String.format(java.util.Locale.ROOT, " | %s (%.1f %.1f %.1f)", com.projecthero.mod.ironman.suit.SuitStatus.state(x), q.x, q.y, q.z));
+							}
+						}
+						System.out.println(sb);
+					}
+				});
+			});
+		}
+		at(end, () -> {
+			rec = null;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN);
+		});
+		return end + 10;
+	}

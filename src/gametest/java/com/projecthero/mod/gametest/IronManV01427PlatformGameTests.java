@@ -102,33 +102,31 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 					&& IronManEnergy.platformIntegrityPerSecond(suit) == max / 240f,
 					suitId + ": the platform charges 25/s and repairs in 4 minutes");
 		}
-		// a Hulkbuster's six parts are whole at the same moment
+		// (user: "Only Hulkbusters"): those two take ten; and so does a suit that was at a House Party, until it is whole
 		int n = 0;
-		for (var suit : IronManSuits.all()) {
-			if (!com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id())) {
-				continue;
-			}
+		for (String suitId : new String[] { "mark_8", "hulkbuster_2", "mark_6" }) {
 			IronManSuitPlatformBlockEntity be = platform(helper, new BlockPos(1 + 2 * n++, 2, 4));
 			for (ArmorItem.Type t : ALL) {
-				ItemStack piece = new ItemStack(IronManItems.armor(suit.id(), t));
+				ItemStack piece = new ItemStack(IronManItems.armor(suitId, t));
 				IronManEnergy.stampStack(piece, 0f, 0f);
+				if (n == 3 && t == ArmorItem.Type.CHESTPLATE) {
+					com.projecthero.mod.ironman.suit.PartyWear.mark(piece);
+				}
 				be.store(piece);
 			}
-			for (int i = 1; i <= 4800; i++) {
-				be.regenTick(suit);
-				if (i == 4780 || i == 4800) {
-					var parts = com.projecthero.mod.ironman.HulkbusterHealth.read(suit.id(), be.getItem(1), be.suitIntegrity());
-					float left = 0f, worst = 1f;
-					for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterHealth.COUNT; k++) {
-						left += parts.left(k);
-						worst = Math.min(worst, parts.health(k));
-					}
-					helper.assertTrue(Math.abs(left - be.suitIntegrity()) < 1f, suit.id() + ": the parts add up, " + left + " of " + be.suitIntegrity());
-					helper.assertTrue(i == 4800 ? worst > 0.998f : worst < 0.9999f, suit.id() + ": the worst part after " + i / 20 + " s: " + worst);
+			float max = IronManEnergy.maxIntegrity(suitId);
+			for (int i = 1; i <= 12010; i++) {
+				be.regenTick(IronManSuits.byId(suitId));
+				if (i == 6000) {
+					helper.assertTrue(Math.abs(be.suitIntegrity() - max / 2) < max * 0.001f, suitId + ": half whole after 5 minutes, got " + be.suitIntegrity());
+				} else if (i == 11980) {
+					helper.assertTrue(be.suitIntegrity() < max - 0.5f, suitId + ": not whole a second early");
+					helper.assertTrue(n < 3 || com.projecthero.mod.ironman.suit.PartyWear.on(be.getItem(1)), "still worn out");
 				}
 			}
+			helper.assertTrue(be.suitIntegrity() >= max - max * 0.001f, suitId + ": whole after 10 minutes, got " + be.suitIntegrity());
+			helper.assertTrue(!com.projecthero.mod.ironman.suit.PartyWear.on(be.getItem(1)), "whole again, and the party forgotten");
 		}
-		helper.assertTrue(n == 2, "both Hulkbusters, got " + n);
 		helper.assertTrue(platform(helper, new BlockPos(5, 2, 1)).data.getCount() == 3,
 				"the platform menu no longer syncs a reserve value");
 		helper.succeed();
