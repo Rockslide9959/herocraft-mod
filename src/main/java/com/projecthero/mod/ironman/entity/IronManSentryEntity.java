@@ -546,7 +546,7 @@ public class IronManSentryEntity extends Entity {
 	private static IronManSentryEntity deploy(ServerPlayer player, boolean announce, LivingEntity straightTo) {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		if (suit == null || !TonyStark.hasPower(player)) {
+		if (suit == null || !TonyStark.hasPower(player) || com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: a nanotech suit has no Sentry Mode
 			return null;
 		}
 		if (!IronManArmor.wearingFullSuit(player, suitId)) {

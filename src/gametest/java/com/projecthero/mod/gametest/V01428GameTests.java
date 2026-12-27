@@ -91,6 +91,9 @@ public class V01428GameTests implements FabricGameTest {
 			if (com.projecthero.mod.ironman.suit.EraThree.is(suit.id())) { // v0.18.11: Mk XI and on
 				want = "Mk " + new String[] { "XI", "XII", "XIII", "XIV", "XV" }[suit.markNumber() - 11];
 			}
+			if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // Mk XVI to XX
+				want = "Mk " + new String[] { "XVI", "XVII", "XVIII", "XIX", "XX" }[suit.markNumber() - 16];
+			}
 			h.assertTrue(name.equals(want), suit.id() + " should be named " + want + ", got " + name);
 		}
 		for (var e : lang.entrySet()) {

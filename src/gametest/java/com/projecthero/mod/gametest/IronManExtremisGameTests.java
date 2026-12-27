@@ -145,7 +145,11 @@ public class IronManExtremisGameTests implements FabricGameTest {
 			h.assertTrue(near(MAX - left(p), (raw - took) / 2f), raw + " cost " + (MAX - left(p)) + " nanites");
 		}
 		nanites(p, MAX);
-		h.assertTrue(hit(p, plain, 40f) < 40f * 0.2f - 0.5f, "armour does better than 80% on a 40");
+		p.getAttribute(Attributes.ARMOR).setBaseValue(27.0);
+		p.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(20.0);
+		com.projecthero.mod.ironman.IronManPassives.tick(p); // Resistance II
+		float worn = hit(p, plain, 40f);
+		h.assertTrue(Math.abs(worn - 4.8f) < 0.3f, "the armour does better than 80% on a 40: 88%, took " + worn);
 		nanites(p, MAX);
 		float took = hit(p, pierce, 40f);
 		h.assertTrue(Math.abs(took - 8f) < 0.05f, "a hit through armour: 80%, took " + took);
