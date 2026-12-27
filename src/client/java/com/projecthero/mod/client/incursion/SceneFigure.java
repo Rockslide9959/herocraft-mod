@@ -1,8 +1,10 @@
 package com.projecthero.mod.client.incursion;
 
+import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.client.render.CapeCloth;
 import com.projecthero.mod.client.render.CapeFabrics;
@@ -11,6 +13,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -35,6 +42,10 @@ final class SceneFigure {
 	private Vec3 now;
 	private final PoseStack place = new PoseStack();
 	private Vec3 origin = Vec3.ZERO;
+	/** Somebody on one knee: the lower legs own directions, and how far they are bent that way. */
+	private float[] shinR, shinL;
+	private float bent, lean, lift;
+	private ModelPart halves;
 
 	SceneFigure(ClientLevel level, ResourceLocation skin, ResourceLocation cape, boolean slim, float scale, Vec3 at) {
 		model = new PlayerModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), slim);
@@ -57,20 +68,71 @@ final class SceneFigure {
 		body.tickCount++;
 	}
 
+	void shins(float[] right, float[] left, float k) {
+		shinR = right;
+		shinL = left;
+		bent = right == null ? 0 : k;
+	}
+
+	/** The whole figure tipped forwards (radians). */
+	void lean(float forwards) {
+		lean = forwards;
+	}
+
+	/** The leg in two halves, each with its half of the skin. */
+	private static ModelPart halves() {
+		MeshDefinition mesh = new MeshDefinition();
+		int[][] uv = { { 0, 16, 0, 32 }, { 0, 22, 0, 38 }, { 16, 48, 0, 48 }, { 16, 54, 0, 54 } };
+		for (int i = 0; i < 4; i++) {
+			mesh.getRoot().addOrReplaceChild("h" + i, CubeListBuilder.create().texOffs(uv[i][0], uv[i][1]).addBox(-2, 0, -2, 4, 6, 4).texOffs(uv[i][2], uv[i][3]).addBox(-2, 0, -2, 4, 6, 4, new CubeDeformation(.25f)), PartPose.ZERO);
+		}
+		return LayerDefinition.create(mesh, 64, 64).bakeRoot();
+	}
+
+	/** Places the four halves; returns how far the figure must come down. */
+	private float kneel(ScenePose p) {
+		if (halves == null) {
+			halves = halves();
+		}
+		float low = -99;
+		for (int s = 0; s < 2; s++) {
+			float[] thigh = s == 0 ? p.rl() : p.ll();
+			Matrix3f a = ScenePose.limb(thigh), b = ScenePose.limb(Hex.mix(thigh, s == 0 ? shinR : shinL, bent));
+			Vector3f knee = a.transform(new Vector3f(0, 6, 0)).add(s == 0 ? -1.9f : 1.9f, 12, 0);
+			ModelPart up = halves.getChild("h" + s * 2), down = halves.getChild("h" + (s * 2 + 1));
+			up.setPos(s == 0 ? -1.9f : 1.9f, 12, 0);
+			ScenePose.turn(up, a);
+			down.setPos(knee.x, knee.y, knee.z);
+			ScenePose.turn(down, b);
+			for (int i = 0; i < 4; i++) {
+				low = Math.max(low, knee.y + b.transform(new Vector3f(i % 2 == 0 ? -2 : 2, 6, i < 2 ? -2 : 2)).y);
+				low = Math.max(low, knee.y + b.transform(new Vector3f(i % 2 == 0 ? -2 : 2, 0, i < 2 ? -2 : 2)).y);
+			}
+		}
+		return (24 - low) / 16;
+	}
+
 	/** {@code dark} 0..1 = only a shape; {@code billow} 0..1 = how much the wind has the cape. */
 	void render(PoseStack stack, MultiBufferSource buffers, Vec3 cam, Vec3 at, float yaw, ScenePose pose, float dark, float billow, int bright, float partial) {
 		now = at;
-		pose.apply(model, false);
+		boolean kneels = bent > .01f;
+		pose.apply(model, kneels);
+		lift = kneels ? kneel(pose) : 0;
+		model.rightLeg.visible = model.leftLeg.visible = model.rightPants.visible = model.leftPants.visible = !kneels;
 		int c = Math.round(255 * (1 - dark)), rgb = 0xFF000000 | c << 16 | c << 8 | c;
 		BlockPos p = BlockPos.containing(at.add(0, 1.2, 0));
 		int l = LevelRenderer.getLightColor(body.level(), p), light = LightTexture.pack(Math.max(LightTexture.block(l), bright), LightTexture.sky(l));
+		VertexConsumer body = buffers.getBuffer(RenderType.entityCutoutNoCull(skin));
 		stack.pushPose();
 		stack.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
 		turn(stack, yaw);
-		model.renderToBuffer(stack, buffers.getBuffer(RenderType.entityCutoutNoCull(skin)), light, OverlayTexture.NO_OVERLAY, rgb);
+		if (kneels) {
+			halves.render(stack, body, light, OverlayTexture.NO_OVERLAY, rgb);
+		}
+		model.renderToBuffer(stack, body, light, OverlayTexture.NO_OVERLAY, rgb);
 		cloth.look.reset().billow = billow;
 		cloth.look.colour = rgb;
-		cloth.render(body, model, stack, buffers.getBuffer(RenderType.entityCutoutNoCull(cape)), light, partial, CapeFabrics.DOCTOR_DOOM);
+		cloth.render(this.body, model, stack, buffers.getBuffer(RenderType.entityCutoutNoCull(cape)), light, partial, CapeFabrics.DOCTOR_DOOM);
 		stack.popPose();
 		place.setIdentity();
 		turn(place, yaw);
@@ -79,9 +141,10 @@ final class SceneFigure {
 
 	private void turn(PoseStack s, float yaw) {
 		s.mulPose(Axis.YP.rotationDegrees(180 - yaw));
+		s.mulPose(Axis.XP.rotation(-lean));
 		s.scale(scale * 0.9375f, scale * 0.9375f, scale * 0.9375f);
 		s.scale(-1, -1, 1);
-		s.translate(0, -1.501f, 0);
+		s.translate(0, -1.501f + lift, 0);
 	}
 
 	/** Where a point of a body part (sixteenths) is in the world, as last drawn. */

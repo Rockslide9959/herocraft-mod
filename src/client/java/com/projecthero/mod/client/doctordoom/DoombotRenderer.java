@@ -23,7 +23,7 @@ import net.minecraft.util.Mth;
  * armour, riveted faceplate, red eyes and a red chest light; no cape). Hovering legs, blaster arm raised while it charges.
  */
 public final class DoombotRenderer extends HumanoidMobRenderer<DoombotEntity, DoombotRenderer.Model> {
-	static final ResourceLocation SKIN = ProjectHeroMod.id("textures/entity/doctor_doom/doombot.png");
+	public static final ResourceLocation SKIN = ProjectHeroMod.id("textures/entity/doctor_doom/doombot.png");
 	static final ResourceLocation GLOW = ProjectHeroMod.id("textures/entity/doctor_doom/doombot_glow.png");
 	/** v0.18.8: the glow in white, tinted by role (Blaster red, Bruiser orange, Sentinel green). */
 	static final ResourceLocation GLOW_WHITE = ProjectHeroMod.id("textures/entity/doctor_doom/doombot_glow_white.png");
@@ -49,7 +49,7 @@ public final class DoombotRenderer extends HumanoidMobRenderer<DoombotEntity, Do
 		pose.scale(s, s, s);
 	}
 
-	public static final class Model extends PlayerModel<DoombotEntity> {
+	public static class Model extends PlayerModel<DoombotEntity> {
 		public Model(ModelPart root) {
 			super(root, false);
 		}
@@ -100,8 +100,8 @@ public final class DoombotRenderer extends HumanoidMobRenderer<DoombotEntity, Do
 		}
 	}
 
-	static final class Glow extends RenderLayer<DoombotEntity, Model> {
-		Glow(RenderLayerParent<DoombotEntity, Model> parent) {
+	public static final class Glow extends RenderLayer<DoombotEntity, Model> {
+		public Glow(RenderLayerParent<DoombotEntity, Model> parent) {
 			super(parent);
 		}
 

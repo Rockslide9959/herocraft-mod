@@ -26,6 +26,10 @@ public abstract class CinematicFovMixin {
 	@Inject(method = { "bobView", "bobHurt" }, at = @At("HEAD"), cancellable = true)
 	private void projecthero$sceneStill(PoseStack pose, float partialTick, CallbackInfo ci) {
 		if (CinematicClient.fov(partialTick) > 1) {
+			float roll = "bobHurt".equals(ci.getId()) ? CinematicClient.roll(partialTick) : 0;
+			if (roll != 0) {
+				pose.mulPose(com.mojang.math.Axis.ZP.rotation(roll));
+			}
 			ci.cancel();
 		}
 	}

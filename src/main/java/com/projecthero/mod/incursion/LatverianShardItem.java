@@ -3,6 +3,7 @@ package com.projecthero.mod.incursion;
 import java.util.List;
 
 import com.projecthero.mod.doctordoom.DoomFx;
+import com.projecthero.mod.incursion.latveria.LatveriaDefence;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -17,8 +18,8 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
 /**
- * v0.18.11: the <b>Latverian Shard</b> Heliodor drops. It will open the way to Latveria and to the other Earth; neither is in the game yet,
- * so for now it says so and leads nowhere. It is never used up.
+ * v0.18.11: the <b>Latverian Shard</b> Heliodor drops: opens a green portal to the road into Latveria for everybody near, and in Latveria one back to
+ * where each of them came from. It is never used up. (The way to the other Earth comes with that Earth.)
  */
 public final class LatverianShardItem extends Item {
 	public LatverianShardItem(Properties p) {
@@ -29,9 +30,11 @@ public final class LatverianShardItem extends Item {
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
 		if (player instanceof ServerPlayer p) {
-			p.getCooldowns().addCooldown(this, 60);
-			p.sendSystemMessage(Component.translatable("message.projecthero.latverian_shard.vision").withStyle(ChatFormatting.GREEN, ChatFormatting.ITALIC));
-			p.sendSystemMessage(Component.translatable("message.projecthero.latverian_shard.not_yet").withStyle(ChatFormatting.GRAY));
+			boolean open = LatveriaDefence.openWay(p);
+			p.getCooldowns().addCooldown(this, open ? 420 : 40);
+			if (!open) {
+				p.displayClientMessage(Component.translatable("message.projecthero.latverian_shard.no_way").withStyle(ChatFormatting.GRAY), true);
+			}
 			DoomFx.forced(p.serverLevel(), DoomFx.GREEN, p.position().add(p.getLookAngle().scale(0.8)).add(0, 1.3, 0), 14, 0.25, 0.02);
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.AMETHYST_BLOCK_RESONATE, 1f, 0.6f);
 		}

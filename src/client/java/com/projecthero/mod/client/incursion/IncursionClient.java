@@ -14,6 +14,7 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.cinematic.CinematicClient;
 import com.projecthero.mod.incursion.GateTimes;
 import com.projecthero.mod.incursion.IncursionItems;
+import com.projecthero.mod.incursion.latveria.LatveriaScenes;
 import com.projecthero.mod.incursion.network.BrokenMindPayload;
 import com.projecthero.mod.incursion.network.IncursionPayload;
 
@@ -32,12 +33,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 The Incursion on the player's side: the opening scene, Heliodor, the other Earth in the sky, the countdown and Broken Mind. */
 public final class IncursionClient {
 	private static final ResourceLocation EARTH = ProjectHeroMod.id("textures/environment/other_earth.png");
 	/** How far away the sky is drawn, and how big the other Earth is there on the first and on the last day (blocks from its middle to its edge). */
-	private static final float DOME = 80, FIRST = 5, LAST = 27;
+	private static final float DOME = 80, FIRST = 7, LAST = 27;
 	/** Where it hangs, and which way it leaves: seconds it takes to drift past. */
 	private static final double YAW = Math.toRadians(150), HEIGHT = Math.toRadians(38);
 	private static final int LEAVING = 240;
@@ -56,6 +58,15 @@ public final class IncursionClient {
 		GateScene scene = new GateScene();
 		CinematicClient.register(GateTimes.FULL.id, scene);
 		CinematicClient.register(GateTimes.SHORT.id, scene);
+		net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(IncursionItems.TROPHY, net.minecraft.client.renderer.RenderType.cutout());
+		LatveriaFx latveria = new LatveriaFx();
+		for (LatveriaScenes.Cut c : new LatveriaScenes.Cut[] { LatveriaScenes.SKY, LatveriaScenes.FIRST, LatveriaScenes.COMES, LatveriaScenes.THROW, LatveriaScenes.LAND, LatveriaScenes.FALLS }) {
+			CinematicClient.register(c.id, latveria);
+		}
+		EntityRendererRegistry.register(IncursionItems.HEX, HexEntityRenderer::new);
+		EntityRendererRegistry.register(IncursionItems.DOOM, IncursionDoomRenderer::new);
+		EntityRendererRegistry.register(IncursionItems.SOUL, DamnedSoulRenderer::new);
+		registerCaptain();
 		EntityRendererRegistry.register(IncursionItems.HELIODOR, HeliodorRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.BOLT, HeliodorBoltRenderer::new);
 		ClientPlayNetworking.registerGlobalReceiver(IncursionPayload.TYPE, (p, ctx) -> ctx.client().execute(() -> accept(p)));
@@ -67,6 +78,21 @@ public final class IncursionClient {
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionClient::tick);
 		WorldRenderEvents.AFTER_ENTITIES.register(IncursionClient::sky);
 		HudRenderCallback.EVENT.register(IncursionClient::hud);
+	}
+
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void registerCaptain() {
+		EntityRendererRegistry.register((net.minecraft.world.entity.EntityType) IncursionItems.CAPTAIN, DoombotCaptainRenderer::new);
+	}
+
+	/** Which way the other Earth hangs. */
+	static Vec3 earthAt() {
+		return new Vec3(Math.cos(YAW) * Math.cos(HEIGHT), Math.sin(HEIGHT), Math.sin(YAW) * Math.cos(HEIGHT));
+	}
+
+	/** How many days the countdown has. */
+	static int days() {
+		return total <= 0 ? 4 : Math.max(1, Math.round(total / 24000f));
 	}
 
 	private static void accept(IncursionPayload p) {
@@ -118,10 +144,12 @@ public final class IncursionClient {
 
 	private static void sky(WorldRenderContext ctx) {
 		Minecraft mc = Minecraft.getInstance();
-		if (size <= 0 || mc.level == null || mc.level.dimension() != Level.OVERWORLD || CinematicClient.mine() != null) {
+		CinematicClient.Playing scene = CinematicClient.mine();
+		float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false), look = scene != null && scene.script == LatveriaScenes.SKY ? LatveriaScenes.SKY.at(scene.time(partial)) : -1;
+		if (mc.level == null || mc.level.dimension() != Level.OVERWORLD || look < 0 && (size <= 0 || scene != null) || look >= 0 && (look < .9f || look > 5.7f)) {
 			return;
 		}
-		float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false), time = mc.level.getGameTime() + partial, r = size, away = 0;
+		float time = mc.level.getGameTime() + partial, r = size, away = 0;
 		double yaw = YAW, up = HEIGHT;
 		if (leaving >= 0) { // it slides over and shrinks away behind the horizon
 			away = Mth.clamp((leaving + partial) / LEAVING, 0, 1);
@@ -132,6 +160,13 @@ public final class IncursionClient {
 		}
 		// what the weather and the sun leave of it
 		float seen = (1 - mc.level.getRainLevel(partial) * .75f) * (1 - Mth.clamp((away - .8f) * 5, 0, 1)), night = mc.level.getStarBrightness(partial) * 2;
+		if (look >= 0) { // scene 2: the clouds tear open and there it is
+			yaw = YAW;
+			up = HEIGHT;
+			r = 9 + .12f * look;
+			seen = Hex.smooth(1, 2.6f, look);
+			night = 1;
+		}
 		Vector3f n = new Vector3f((float) (Math.cos(yaw) * Math.cos(up)), (float) Math.sin(up), (float) (Math.sin(yaw) * Math.cos(up))), c = new Vector3f(n).mul(DOME);
 		Vector3f x = new Vector3f(n).cross(0, 1, 0).normalize(), y = new Vector3f(x).cross(n).normalize();
 		float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();

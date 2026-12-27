@@ -367,7 +367,7 @@ public final class TimeStop {
 	}
 
 	private static boolean exempt(Stop s, Entity e) {
-		if (e.getUUID().equals(s.caster)) {
+		if (e.getUUID().equals(s.caster) || e instanceof com.projecthero.mod.incursion.entity.IncursionDoomEntity d && d.breaksFree()) {
 			return true;
 		}
 		Entity caster = e.level().getEntity(s.casterId);

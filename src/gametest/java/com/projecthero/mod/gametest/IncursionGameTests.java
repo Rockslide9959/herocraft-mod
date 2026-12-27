@@ -5,7 +5,14 @@ import com.projecthero.mod.incursion.Incursion;
 import com.projecthero.mod.incursion.IncursionConfig;
 import com.projecthero.mod.incursion.IncursionItems;
 import com.projecthero.mod.incursion.IncursionState;
+import com.projecthero.mod.incursion.entity.DoombotCaptainEntity;
 import com.projecthero.mod.incursion.entity.HeliodorEntity;
+import com.projecthero.mod.incursion.entity.HexEntity;
+import com.projecthero.mod.incursion.entity.IncursionDoomEntity;
+import com.projecthero.mod.incursion.latveria.Latveria;
+import com.projecthero.mod.incursion.latveria.LatveriaDefence;
+import com.projecthero.mod.incursion.latveria.LatveriaPlan;
+import com.projecthero.mod.incursion.latveria.LatveriaScenes;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
@@ -22,7 +29,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 The Incursion, part 1: the machine, the countdown's numbers and saving, the scene's times, Heliodor and her shard. */
+/** v0.18.11 The Incursion, parts 1 and 2: the machine, the countdown's numbers and saving, the scene's times, Heliodor and her shard; Latveria and Doom outside his castle. */
 public class IncursionGameTests implements FabricGameTest {
 	private static HeliodorEntity witch(GameTestHelper h) {
 		HeliodorEntity e = IncursionItems.HELIODOR.create(h.getLevel());
@@ -118,24 +125,147 @@ public class IncursionGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** The shard opens a way in front of you and stays yours. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theShardLeadsNowhereYet(GameTestHelper h) {
+	public void theShardOpensAWay(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
+		Vec3 at = h.absoluteVec(new Vec3(4.5, 2, 4.5));
+		p.moveTo(at.x, at.y, at.z, 0, 0);
 		ItemStack s = new ItemStack(IncursionItems.SHARD);
 		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s);
-		Vec3 before = p.position();
 		s.use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
-		h.assertTrue(p.level() == h.getLevel() && p.position().equals(before), "it takes nobody anywhere");
-		h.assertTrue(p.getMainHandItem().is(IncursionItems.SHARD) && p.getMainHandItem().getCount() == 1, "and it is kept");
+		var gates = h.getLevel().getEntitiesOfClass(HexEntity.class, p.getBoundingBox().inflate(6), e -> e.kind() == HexEntity.GATE);
+		h.assertTrue(gates.size() == 1, "one portal, not " + gates.size());
+		h.assertTrue(p.position().distanceTo(at) < 0.1 && p.getMainHandItem().is(IncursionItems.SHARD), "it takes nobody by itself, and it is kept");
+		gates.forEach(Entity::discard);
 		p.discard();
 		h.succeed();
+	}
+
+	// ================================================================ part 2: Latveria
+
+	private static IncursionDoomEntity doom(GameTestHelper h) {
+		IncursionDoomEntity d = IncursionDoomEntity.spawn(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 0, 1, null);
+		d.setNoAi(true);
+		return d;
+	}
+
+	private static ServerPlayer fighter(GameTestHelper h, Entity near) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		p.moveTo(near.getX(), near.getY(), near.getZ() + 1.5);
+		return p;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void latveriaIsWhole(GameTestHelper h) {
+		LatveriaPlan plan = LatveriaPlan.get();
+		h.assertTrue(plan.complete(), "every block of the land is known");
+		int first = plan.height((int) LatveriaPlan.u(Latveria.HILL.x), (int) LatveriaPlan.v(Latveria.HILL.z));
+		for (int x = -4; x <= 4; x++) {
+			for (int z = -4; z <= 4; z++) {
+				h.assertTrue(plan.height((int) LatveriaPlan.u(Latveria.HILL.x + x), (int) LatveriaPlan.v(Latveria.HILL.z + z)) == first, "the hill he fights on is flat");
+			}
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void latveriasScenesRunForwards(GameTestHelper h) {
+		for (LatveriaScenes.Cut c : new LatveriaScenes.Cut[] { LatveriaScenes.SKY, LatveriaScenes.FIRST, LatveriaScenes.COMES, LatveriaScenes.THROW, LatveriaScenes.LAND, LatveriaScenes.FALLS }) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+			h.assertTrue(Math.abs(c.at(c.length) - c.to) < 0.06 && Math.abs(c.at(c.lead) - c.from) < 0.001, c.id + " shows all of itself");
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void doomCatchesAndOpens(GameTestHelper h) {
+		IncursionDoomEntity d = doom(h);
+		ServerPlayer p = fighter(h, d);
+		var by = h.getLevel().damageSources().playerAttack(p);
+		float before = d.getHealth();
+		d.hurt(by, 1.0e6f);
+		h.assertTrue(before - d.getHealth() <= d.most() + 0.01f && d.getHealth() < before, "one blow takes at most " + d.most());
+		d.begin(h.getLevel(), IncursionDoomEntity.OPEN, p);
+		d.invulnerableTime = 0;
+		before = d.getHealth();
+		d.hurt(by, 1.0e6f);
+		h.assertTrue(before - d.getHealth() > d.most() && before - d.getHealth() <= d.most() * 2 + 0.01f, "twice that while he is open, not " + (before - d.getHealth()));
+		h.assertTrue(!d.getType().canSerialize(), "he is never written to disk");
+		d.discard();
+		p.discard();
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void nobodyKillsDoom(GameTestHelper h) {
+		IncursionDoomEntity d = doom(h);
+		ServerPlayer p = fighter(h, d);
+		boolean[] ended = new boolean[1];
+		d.ending = (level, who) -> ended[0] = who.isAlive();
+		d.setHealth(1);
+		d.hurt(h.getLevel().damageSources().playerAttack(p), 50);
+		h.assertTrue(ended[0] && d.isAlive() && d.getHealth() >= 1, "beaten, he still stands");
+		ended[0] = false;
+		d.invulnerableTime = 0;
+		d.hurt(h.getLevel().damageSources().playerAttack(p), 50);
+		h.assertTrue(!ended[0], "and only once");
+		d.discard();
+		p.discard();
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theCaptainIsShieldedFromLuck(GameTestHelper h) {
+		DoombotCaptainEntity c = DoombotCaptainEntity.spawn(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 2);
+		c.setNoAi(true);
+		h.assertTrue(c.getMaxHealth() == (float) (IncursionConfig.get().captainHealth + IncursionConfig.get().captainHealthPerExtraFighter), "stronger against two");
+		ServerPlayer p = fighter(h, c);
+		float before = c.getHealth();
+		c.hurt(h.getLevel().damageSources().playerAttack(p), 1.0e6f);
+		h.assertTrue(before - c.getHealth() <= 20.01f, "one blow takes at most 20");
+		c.discard();
+		p.discard();
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theTrophyComesOnce(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		LatveriaDefence.reward(p);
+		LatveriaDefence.reward(p);
+		h.assertTrue(p.getInventory().countItem(IncursionItems.TROPHY_ITEM) == 1, "one trophy, not " + p.getInventory().countItem(IncursionItems.TROPHY_ITEM));
+		p.discard();
+		h.succeed();
+	}
+
+	/** Step off in time and nothing happens; stand there and you are gone. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theHoleOpensLate(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		Vec3 at = h.absoluteVec(new Vec3(4.5, 2, 4.5));
+		p.moveTo(at.x, at.y, at.z);
+		int[] fell = { 0, 0 };
+		HexEntity e = HexEntity.open(h.getLevel(), HexEntity.HOLE, at, 0, 1.7f, 46, null);
+		e.into(x -> fell[0] = ++fell[1] * 1000 + e.tickCount);
+		h.succeedWhen(() -> {
+			h.assertTrue(fell[1] == 1, "waiting");
+			h.assertTrue(fell[0] - 1000 >= HexEntity.HOLE_OPENS, "not before the ring closed: " + fell[0]);
+			p.discard();
+			e.discard();
+		});
 	}
 
 	/** Nothing the event puts in the world may stay behind by itself. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void nothingIsSaved(GameTestHelper h) {
-		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT }) {
+		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX }) {
 			Entity e = t.create(h.getLevel());
 			h.assertTrue(!t.canSerialize() && e != null, t + " is not saved");
 		}

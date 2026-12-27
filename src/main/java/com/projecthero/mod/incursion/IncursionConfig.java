@@ -5,7 +5,7 @@ import com.projecthero.mod.config.VersionedConfig;
 /** v0.18.11: The Incursion's settings, at {@code config/projecthero_incursion.json} (see {@code docs/CONFIGS.md}). */
 public final class IncursionConfig {
 	public static final VersionedConfig<IncursionConfig> SPEC = VersionedConfig.builder(IncursionConfig.class, "projecthero_incursion.json", IncursionConfig::new)
-			.balance("countdownDays", "restDays", "heliodorHealth", "heliodorHealthPerExtraFighter")
+			.balance("countdownDays", "restDays", "heliodorHealth", "heliodorHealthPerExtraFighter", "captainHealth", "captainHealthPerExtraFighter", "doomHealth", "doomHealthPerExtraFighter")
 			.introduce(1, "v0.18.11 The Incursion")
 			.build();
 
@@ -22,6 +22,14 @@ public final class IncursionConfig {
 	public boolean tremors = true;
 	public double heliodorHealth = 500;
 	public double heliodorHealthPerExtraFighter = 250;
+
+	/** Latveria defends itself: waves for whoever enters, patrols while the other Earth is coming. Off: only the land is there. */
+	public boolean latveriaDefends = true;
+	public double captainHealth = 260;
+	public double captainHealthPerExtraFighter = 120;
+	/** Doctor Doom with his first two stages, as he fights outside his castle. */
+	public double doomHealth = 1200;
+	public double doomHealthPerExtraFighter = 500;
 
 	private IncursionConfig() {
 	}

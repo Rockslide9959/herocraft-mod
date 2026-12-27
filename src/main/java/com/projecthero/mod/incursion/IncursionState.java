@@ -34,6 +34,8 @@ public final class IncursionState extends SavedData {
 	public boolean witchBeaten;
 	/** Ticks with somebody online before the next one can be started. */
 	public int rest;
+	/** Ticks with somebody online that Latveria leaves its visitors alone (Doom was beaten there). */
+	public int quiet;
 	public int started;
 
 	public static IncursionState get(MinecraftServer server) {
@@ -69,6 +71,7 @@ public final class IncursionState extends SavedData {
 		s.total = tag.getInt("Total");
 		s.witchBeaten = tag.getBoolean("WitchBeaten");
 		s.rest = tag.getInt("Rest");
+		s.quiet = tag.getInt("LatveriaQuiet");
 		s.started = tag.getInt("Started");
 		return s;
 	}
@@ -84,6 +87,7 @@ public final class IncursionState extends SavedData {
 		tag.putInt("Total", total);
 		tag.putBoolean("WitchBeaten", witchBeaten);
 		tag.putInt("Rest", rest);
+		tag.putInt("LatveriaQuiet", quiet);
 		tag.putInt("Started", started);
 		return tag;
 	}

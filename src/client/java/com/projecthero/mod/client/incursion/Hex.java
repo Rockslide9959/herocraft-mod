@@ -571,11 +571,15 @@ public final class Hex {
 	 * 0..1.1: how far his magic has eaten it, beginning at the angle {@code from}.
 	 */
 	public void portal(Vec3 c, Vec3 n, Vec3 right, float r, boolean green, float spin, float wob, float rot, float from) {
+		portal(c, n, right, new Vec3(0, 1, 0), r, green, spin, wob, rot, from);
+	}
+
+	/** One that lies any way: {@code v} is up on its face. */
+	public void portal(Vec3 c, Vec3 n, Vec3 right, Vec3 v, float r, boolean green, float spin, float wob, float rot, float from) {
 		if (r < .04f) {
 			return;
 		}
 		float[][] pal = green ? PAL_GREEN : PAL_YELLOW;
-		Vec3 v = new Vec3(0, 1, 0);
 		int cells = Mth.clamp(Math.round(r * 23), 14, 60);
 		float s = 2.4f * r / cells;
 		Ink ink = green ? GREEN : YELLOW;
@@ -596,7 +600,7 @@ public final class Hex {
 					col = mix(pal[2], pal[4], h * .8f);
 					k = .84f;
 				}
-				Vec3 q = c.add(right.scale(x)).add(0, y, 0).add(n.scale(.05 * sw - .16 * (1 - d) * Math.sin(spin * .7)));
+				Vec3 q = c.add(right.scale(x)).add(v.scale(y)).add(n.scale(.05 * sw - .16 * (1 - d) * Math.sin(spin * .7)));
 				if (rot > 0) {
 					float q0 = noise2(x / r * 4.2 + 20, y / r * 4.2 + 3), away = (1 - Mth.cos(a - from)) * .42f * Math.max(0, 1 - rot * 1.7f), e = rot * 2.1f - (1 - d) * .55f - q0 * .75f - h * .12f - away;
 					if (e > .95f) {
