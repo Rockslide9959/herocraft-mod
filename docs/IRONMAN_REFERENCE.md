@@ -2231,7 +2231,7 @@ All explicit user requests, every mark (1-7).
 * **No worn integrity regen.** `IronManSuit.armorRegenPerSecond` / `.armorRegen(..)`, `IronManEnergy.tickArmorRegen` and
   `WORN_REGEN_SCALE` are removed; the spec sheet "Self-repair (worn)" row, the Fabricator "Armour regen / s" stat and the
   Call Armour compare panel's "Repair" row are gone (lang keys deleted). Repair = a Suit Platform (flat 5 integrity/s since v0.15.20, was 10,
-  `REGEN_INTEGRITY_PER_SECOND`) or creative, unchanged.
+  `REGEN_INTEGRITY_PER_SECOND`; v0.18.11: 4 minutes for every suit) or creative, unchanged.
 * **Integrity = 75% of the damage taken; hits land in full.** `integritySplit` / `mitigateSplit`, the 90/10 and 80/20
   splits and the per-hit energy cost are removed. `ALLOW_DAMAGE` now only *cancels* (Phoenix, suit-up, falls,
   bulletproof, the Mark III-line Energy Shield, arrows + fire on a powered Mark 1-5) or *reduces* (the Repulsor Shield's
@@ -5972,3 +5972,24 @@ The Hulkbuster I lasts a little less than before because a broken chest now star
 **A dimension with nobody in it.** The game stops every entity in a dimension 300 ticks after its last player left, tickets or not. Every ticket a suit asks for (`EraThreeCall.ticket`, `LegionCalls.ticket`, `SentryLend.ticket`) therefore also calls `resetEmptyTime()`; without it a Mk XIII parked in the Overworld never left once its owner had been in the Nether for 15 seconds.
 
 **Saved in flight.** A suit that is loaded weightless with nothing to do (`readAdditionalSaveData`) was saved on its way to its owner or closing round them: it settles down on the nearest place to stand. Leaving the world at any point of a crossing leaves exactly one suit (tried at 18, 45, 60 and 85 ticks: `scratchpad/suit_calls/pair.sh`, `MODE=stop`).
+
+## v0.18.11 -- Flight in a Micro-Repeaters call, the ground, four-minute repairs (user)
+
+"When calling the suit with micro repeaters you start flying accidentally sometimes and then you cadnt stop flying ... if the user touches the ground at all the iron man flight should stop."
+
+**What was wrong** (`scratchpad/suit_calls/SuitFlyHarness.java.txt`, two clients, real key presses): (1) the call switched flight on every tick its owner was off
+the ground, so a jump did, and switching it off lasted one tick; (2) the server hardly ever knew they were standing: `ServerPlayer` moves itself along
+between packets and, while it "flies", clears `onGround()` again, and a client that stands still says so once a second. One jump left the flag on for all of
+270 ticks of walking about. That was every Iron Man flight, not only a call; (3) with both boots on, holding Jump climbed even without flying.
+
+- **`IronManGround`**: a flight is down at any contact, rising or not, as reported by the client's own packets (`IronManGroundMixin` hears each one, so a
+  touch between two packets of a tick counts). Nothing counts until the flier has been off the ground once, or 10 ticks have gone by without. Every Mark
+  and lent suits (`LentFlight`). Unchanged: mounts (`PetFlight`: any contact after its 14-tick climb), Repulsor Boots worn without a suit, the other heroes.
+- **In a call** flight starts by itself only out of a real fall: `CAUGHT_AFTER` 3 blocks fallen and 3 more to go, once (`Run.flew`: any flight in the call uses
+  it up). A double-tap within 8 ticks of being caught is taken as the take-off it was meant to be. Nothing starts as the call ends.
+- **Switched off high up**: the boots soften the fall, 10 blocks a second, 6 for the last few, no damage; a jump or a step is left alone, Jump lifts nobody. The
+  wobble of the boots alone never pushes down on to the ground.
+- `situation()` no longer calls the end of an ordinary jump "falling" (it re-planned the order of the parts).
+- **Repairs**: `IronManEnergy.REPAIR_SECONDS` 240 for every suit, so max integrity / 240 a second (1500: 6.25; the Hulkbuster V2's 2600: 10.8), in
+  `platformIntegrityPerSecond`: racks and the Gantry floor. A Hulkbuster's six parts are whole at the same moment. Land that isn't loaded repairs nothing, as before.
+  The platform's screen shows "Repaired in 2:10".

@@ -154,6 +154,7 @@ public final class FlightTouchdown {
 	private static void forget(UUID id) {
 		SEEN.remove(id);
 		GROUNDED.remove(id);
+		com.projecthero.mod.ironman.IronManGround.forget(id);
 	}
 
 	/** Server stopped. */

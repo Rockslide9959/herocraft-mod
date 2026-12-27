@@ -1,0 +1,516 @@
+// TEMP-HARNESS copy (v0.18.11): flight during a Micro-Repeaters call with real key presses, two clients. One flies (WHO, with LAG ms each way
+// when it is the Watcher, the remote one), the other looks on.
+//   SRC=scratchpad/suit_calls/SuitFlyHarness.java.txt WHO=Watcher LAG=150 TAKES=jumps,fall bash scratchpad/suit_calls/pair.sh <jar> <NEW out dir>
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
+import com.projecthero.mod.ironman.gear.StarkGear;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
+
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelDuplexHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelPromise;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class SuitPairHarness implements ClientModInitializer {
+	private static final String ROLE = System.getProperty("suitpair", "");
+	private static final boolean HOST = ROLE.equals("pilot");
+	private static final File OUT = new File(System.getProperty("suitpair.out", "."));
+	private static final String WHO = System.getProperty("fly.who", "Pilot");
+	private static final boolean FLIER = HOST == WHO.equals("Pilot");
+	private static final int LAG = Integer.getInteger("fly.lag", 0);
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final String SUIT = "mark_6";
+	private static final int LONG = 330;
+	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
+	private static final String[] TAKES = System.getProperty("fly.takes", "").isEmpty() ? new String[] { "jumps", "course", "knock", "toggle", "land", "fall", "skim", "water" }
+			: System.getProperty("fly.takes").split(",");
+	private static boolean made;
+	private static int wait, t, start, recN;
+	private static BlockPos base;
+
+	private static String take = "";
+	private static int age, boots, on, tapA = -99, tapB = -99;
+
+	@Override
+	public void onInitializeClient() {
+		if (ROLE.isEmpty()) {
+			return;
+		}
+		ClientTickEvents.START_CLIENT_TICK.register(SuitPairHarness::keys);
+		ClientTickEvents.END_CLIENT_TICK.register(SuitPairHarness::tick);
+		ServerTickEvents.END_SERVER_TICK.register(srv -> {
+			ServerPlayer p = srv.getPlayerList().getPlayerByName(WHO);
+			if (p != null) {
+				watch("SERVER", p, IronManFlight.isFlying(p));
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(800_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "pair-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// ------------------------------------------------------------------ what happened
+
+	private static final class Seen {
+		boolean flag, ground, able, boots, active;
+		int starts, groundFlag, longest, run, off, split;
+		String take = "";
+	}
+
+	private static final Map<String, Seen> SEEN = new HashMap<>();
+
+	private static void watch(String side, Player p, boolean flag) {
+		Seen s = SEEN.computeIfAbsent(side, k -> new Seen());
+		if (!s.take.equals(take)) {
+			sum(side);
+			s = new Seen();
+			s.take = take;
+			SEEN.put(side, s);
+		}
+		boolean ground = p.onGround(), able = p.getAbilities().flying, worn = MicroRepeaterCall.flightOnline(p), active = MicroRepeaterCall.active(p);
+		if (flag && !s.flag) {
+			s.starts++;
+		}
+		if (flag && ground) {
+			s.groundFlag++;
+			s.longest = Math.max(s.longest, ++s.run);
+		} else {
+			s.run = 0;
+		}
+		if (flag != able) {
+			s.split++;
+		}
+		if (flag != s.flag || able != s.able || worn != s.boots || active != s.active || flag && ground != s.ground) {
+			System.out.println("[HARNESS] " + side + " " + take + "@" + age + (flag ? " FLYING" : " -") + (able ? " able" : "") + (ground ? " ground" : " air") + (active ? worn ? " call+boots" : " call" : " nocall")
+					+ String.format(Locale.ROOT, " y %.2f vy %.2f", base == null ? p.getY() : p.getY() - base.getY(), p.getDeltaMovement().y));
+		}
+		s.flag = flag;
+		s.able = able;
+		s.ground = ground;
+		s.boots = worn;
+		s.active = active;
+	}
+
+	private static void sum(String side) {
+		Seen s = SEEN.get(side);
+		if (s != null && !s.take.isEmpty()) {
+			System.out.println("[HARNESS] SUM " + side + " " + s.take + ": flight started " + s.starts + "x, ticks on the ground still flying " + s.groundFlag + " (longest " + s.longest + "), ticks flag and flying disagree " + s.split);
+		}
+	}
+
+	// ------------------------------------------------------------------ keys: what a player would press
+
+	private static boolean down(int from, int len) {
+		return age >= from && age < from + len;
+	}
+
+	private static void keys(Minecraft mc) {
+		LocalPlayer p = mc.player;
+		if (p == null || !FLIER || take.isEmpty()) {
+			return;
+		}
+		if (boots < 0 && MicroRepeaterCall.flightOnline(p)) {
+			boots = age;
+		}
+		if (on < 0 && boots >= 0 && !MicroRepeaterCall.active(p)) {
+			on = age;
+		}
+		boolean jump = false, fwd = false, sneak = false, sprint = false;
+		int b = boots < 0 ? 9999 : age - boots, o = on < 0 ? 9999 : age - on;
+		float pitch = 5f;
+		switch (take) {
+			case "jumps" -> {
+				jump = age > 30 && age % 16 < 3;
+				fwd = age % 120 > 60 && age % 120 < 90;
+			}
+			case "course" -> {
+				fwd = age > 25;
+				sprint = true;
+				jump = age > 30 && age % 22 < 3;
+			}
+			case "knock", "screen", "screenhb" -> jump = false; // the last two: a wreck on the platform, its screen open
+			case "toggle" -> { // on, a little flight, off high up, then hops
+				jump = tap(b, 6) || tap(b, 11) || b > 12 && b < 26 || tap(b, 40) || tap(b, 45) || b > 90 && b % 16 < 3;
+				fwd = b > 20 && b < 60;
+			}
+			case "land" -> { // on, up, down on to the ground mid-call, then hops
+				jump = tap(b, 6) || tap(b, 11) || b > 12 && b < 20 || b > 62 && b % 16 < 3;
+				sneak = b > 26 && b < 58;
+				fwd = b > 14 && b < 40;
+			}
+			case "fall" -> { // caught; off by hand; hops on the ground
+				jump = tap(b, 34) || tap(b, 39) || p.getY() < 40 && p.onGround() && age % 16 < 8;
+			}
+			case "skim" -> { // the suit all on: run, take off, fly low, touch the ground flat out, hop at once
+				fwd = o < 9999 && o > 5 && o < 120;
+				sprint = fwd;
+				jump = tap(o, 20) || tap(o, 25) || o > 26 && o < 34 || o > 75 && o < 9999 && o % 16 < 3;
+				pitch = o > 40 && o < 60 ? 14f : 5f;
+			}
+			case "water" -> {
+				fwd = age > 30 && age < 60 || age > 200 && age < 260;
+				jump = age > 60 && age % 30 < 14;
+			}
+			default -> {
+			}
+		}
+		mc.options.keyJump.setDown(jump);
+		mc.options.keyUp.setDown(fwd);
+		mc.options.keyShift.setDown(sneak);
+		mc.options.keySprint.setDown(sprint);
+		p.setYRot(180f);
+		p.setXRot(pitch);
+	}
+
+	private static boolean tap(int at, int when) {
+		return at >= when && at < when + 2;
+	}
+
+	// ------------------------------------------------------------------ the clock
+
+	private static void next(String name) {
+		take = name;
+		age = 0;
+		boots = on = -1;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!HOST && t > 100) {
+				Runtime.getRuntime().halt(0);
+			}
+			if (HOST && !made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+				made = true;
+				mc.execute(SuitPairHarness::world);
+			}
+			return;
+		}
+		if (++t == 20) {
+			mc.options.framerateLimit().set(60);
+			mc.options.fov().set(75);
+			mc.options.bobView().set(false);
+			mc.options.hideGui = false;
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			OUT.mkdirs();
+			if (LAG > 0 && !HOST) {
+				lag(mc);
+			}
+		}
+		if (HOST) {
+			host(mc);
+		} else {
+			Path f = OUT.toPath().resolve("take.txt");
+			try {
+				String[] w = Files.exists(f) ? Files.readString(f).trim().split(" ") : new String[0];
+				if (w.length == 5 && !w[0].equals(take)) {
+					next(w[0]);
+					base = new BlockPos(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]));
+				}
+			} catch (java.io.IOException e) {
+				// next tick
+			}
+		}
+		if (take.isEmpty()) {
+			return;
+		}
+		age++;
+		if (FLIER) {
+			watch("CLIENT", mc.player, mc.player.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false));
+			mc.options.setCameraType(take.equals("toggle") || take.equals("jumps") || take.equals("skim") ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = false;
+		} else {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = true;
+			for (Player o : mc.level.players()) {
+				if (o != mc.player) {
+					watch("LOOKER-ON", o, o.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false));
+					Vec3 at = o.position().add(5.2, 0.4, -1.4);
+					mc.player.setDeltaMovement(Vec3.ZERO);
+					mc.player.setPos(at.x, base == null ? at.y : Math.max(at.y, base.getY() + 0.4), at.z);
+					Vec3 d = o.getEyePosition().add(0, -0.6, 0).subtract(mc.player.getEyePosition());
+					mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+					mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+				}
+			}
+		}
+		if (t % 2 == 0) {
+			File f = new File(OUT, ROLE + "_" + take);
+			f.mkdirs();
+			Screenshot.grab(f, String.format("f%05d.png", age), mc.getMainRenderTarget(), m -> { });
+		}
+	}
+
+	/** {@code LAG} ms each way, now and then a stall of three times that; everything stays in order, as on a real line. */
+	private static void lag(Minecraft mc) {
+		try {
+			var c = mc.getConnection().getConnection();
+			for (var f : c.getClass().getDeclaredFields()) {
+				if (f.getType() == Channel.class) {
+					f.setAccessible(true);
+					Channel ch = (Channel) f.get(c);
+					long[] last = { 0, 0 };
+					java.util.Random r = new java.util.Random(7);
+					ch.pipeline().addBefore("packet_handler", "fly_lag_in", new ChannelDuplexHandler() {
+						@Override
+						public void channelRead(ChannelHandlerContext x, Object m) {
+							x.executor().schedule(() -> x.fireChannelRead(m), when(last, 0, r), java.util.concurrent.TimeUnit.NANOSECONDS);
+						}
+
+						@Override
+						public void write(ChannelHandlerContext x, Object m, ChannelPromise pr) {
+							x.executor().schedule(() -> x.writeAndFlush(m, pr), when(last, 1, r), java.util.concurrent.TimeUnit.NANOSECONDS);
+						}
+					});
+					System.out.println("[HARNESS] lag " + LAG + " ms each way");
+				}
+			}
+		} catch (Exception e) {
+			System.out.println("[HARNESS] error: " + e);
+		}
+	}
+
+	private static long when(long[] last, int way, java.util.Random r) {
+		long now = System.nanoTime(), stall = (System.currentTimeMillis() / 250) % 9 == 0 ? 3L : 1L;
+		last[way] = Math.max(last[way] + 1000, now + (LAG * stall + r.nextInt(LAG / 4 + 1)) * 1_000_000L);
+		return last[way] - now;
+	}
+
+	// ------------------------------------------------------------------ the host
+
+	private static void at(int when, Runnable r) {
+		AT.computeIfAbsent(when, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayerByName(WHO));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void host(Minecraft mc) {
+		if (t == 60) {
+			var srv = mc.getSingleplayerServer();
+			srv.execute(() -> {
+				srv.setUsesAuthentication(false);
+				ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+				base = p.blockPosition();
+				p.serverLevel().setDayTime(6000L);
+				System.out.println("[HARNESS] open=" + ((IntegratedServer) srv).publishServer(GameType.SURVIVAL, true, 25641));
+			});
+		}
+		if (mc.getSingleplayerServer() == null || start == 0 && mc.getSingleplayerServer().getPlayerCount() < 2) {
+			return;
+		}
+		if (start == 0) {
+			start = t + 100;
+			at(0, () -> server(SuitPairHarness::build));
+			int when = 40;
+			for (String k : TAKES) {
+				int from = when;
+				at(from, () -> begin(k));
+				when += LONG + (k.equals("fall") ? 60 : 0);
+			}
+			at(when, () -> {
+				next("end");
+				write("end");
+			});
+			at(when + 10, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+		}
+		List<Runnable> todo = AT.remove(t - start);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void write(String name) {
+		try {
+			Files.writeString(OUT.toPath().resolve("take.txt"), name + " " + base.getX() + " " + base.getY() + " " + base.getZ() + " x");
+		} catch (java.io.IOException e) {
+			System.out.println("[HARNESS] error: " + e);
+		}
+	}
+
+	/** East of the flat strip: stairs up, slabs, steps down, twice. A pool to the west. */
+	private static void build(ServerPlayer p) {
+		ServerLevel l = p.serverLevel();
+		BlockState stone = Blocks.STONE_BRICKS.defaultBlockState(), slab = Blocks.STONE_BRICK_SLAB.defaultBlockState();
+		for (int turn = 0; turn < 5; turn++) {
+			int z = -6 - turn * 20;
+			for (int x = 28; x <= 32; x++) {
+				for (int i = 0; i < 4; i++) {
+					for (int y = 0; y < i; y++) {
+						l.setBlock(base.offset(x, y, z - i), stone, Block.UPDATE_CLIENTS);
+					}
+					l.setBlock(base.offset(x, i, z - i), Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+				}
+				for (int i = 4; i < 10; i++) {
+					for (int y = 0; y < 4; y++) {
+						l.setBlock(base.offset(x, y, z - i), stone, Block.UPDATE_CLIENTS);
+					}
+					if (i % 2 == 0) {
+						l.setBlock(base.offset(x, 4, z - i), slab, Block.UPDATE_CLIENTS);
+					}
+				}
+				for (int i = 10; i < 13; i++) {
+					for (int y = 0; y < 13 - i; y++) {
+						l.setBlock(base.offset(x, y, z - i), stone, Block.UPDATE_CLIENTS);
+					}
+				}
+			}
+		}
+		for (BlockPos q : BlockPos.betweenClosed(base.offset(-34, -4, -14), base.offset(-26, -1, -4))) {
+			boolean rim = q.getX() == base.getX() - 34 || q.getX() == base.getX() - 26 || q.getZ() == base.getZ() - 14 || q.getZ() == base.getZ() - 4 || q.getY() == base.getY() - 4;
+			l.setBlock(q, (rim ? stone : Blocks.WATER.defaultBlockState()), Block.UPDATE_CLIENTS);
+		}
+		for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
+			o.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 3, false, false));
+			if (o != p) {
+				o.setGameMode(GameType.SPECTATOR);
+			}
+		}
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+	}
+
+	private static void begin(String k) {
+		next(k);
+		write(k);
+		server(p -> {
+			MicroRepeaterCall.finishNow(p);
+			IronManFlight.setFlying(p, false);
+			p.setGameMode(GameType.SURVIVAL);
+			p.setHealth(p.getMaxHealth());
+			p.getInventory().clearContent();
+			for (EquipmentSlot s : SLOTS) {
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
+			TonyStark.setActiveSuit(p, "");
+			StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+			double x = switch (k) {
+				case "course" -> 30;
+				case "water" -> -30;
+				default -> 0;
+			};
+			BlockPos pad = base.offset((int) x + 6, 0, 0);
+			p.serverLevel().setBlockAndUpdate(pad, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+			IronManSuitPlatformBlockEntity be = (IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(pad);
+			be.bindTo(p.getUUID());
+			be.takeAllPieces();
+			for (ArmorItem.Type ty : TYPES) {
+				ItemStack s = new ItemStack(IronManItems.armor(SUIT, ty));
+				IronManEnergy.stampStack(s, IronManEnergy.capacity(SUIT), IronManEnergy.maxIntegrity(SUIT));
+				be.store(s);
+			}
+			p.connection.teleport(base.getX() + 0.5 + x, base.getY() + (k.equals("fall") ? 95 : 0), base.getZ() + 0.5, 180f, 0f);
+		});
+		if (k.startsWith("screen")) {
+			String suit = k.equals("screen") ? SUIT : "mark_8";
+			at(t - start + 20, () -> server(p -> {
+				IronManSuitPlatformBlockEntity be = (IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(base.offset(6, 0, 0));
+				be.takeAllPieces();
+				for (ArmorItem.Type ty : TYPES) {
+					ItemStack s = new ItemStack(IronManItems.armor(suit, ty));
+					IronManEnergy.stampStack(s, IronManEnergy.capacity(suit) * 0.6f, IronManEnergy.maxIntegrity(suit) * 0.445f);
+					be.store(s);
+				}
+				p.teleportTo(base.getX() + 4.5, base.getY(), base.getZ() + 0.5);
+				p.openMenu(be);
+			}));
+			at(t - start + LONG - 6, () -> server(p -> p.closeContainer()));
+			return;
+		}
+		at(t - start + (k.equals("fall") ? 6 : 14), () -> server(p -> {
+			com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, SUIT, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
+			System.out.println("[HARNESS] called " + k + " " + (MicroRepeaterCall.state(p) != null));
+		}));
+		if (k.equals("knock")) {
+			for (int i = 30; i < LONG - 10; i += 25) {
+				double up = i % 50 < 25 ? 0.42 : 0.8;
+				at(t - start + i, () -> server(p -> {
+					p.setDeltaMovement(up > 0.5 ? 0 : 0.35, up, up > 0.5 ? 0 : -0.35); // a hit, a launch 3 blocks up
+					p.hurtMarked = true;
+				}));
+			}
+		}
+		at(t - start + LONG - 4, () -> server(p -> System.out.println("[HARNESS] end of " + k + ": worn " + IronManArmor.wearingFullSuit(p, SUIT) + " health " + p.getHealth())));
+	}
+
+	private static void world() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("SUITFLY_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				r -> r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}
