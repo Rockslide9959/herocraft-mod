@@ -210,7 +210,7 @@ public class IronManHulkbusterV2UplinkGameTests implements FabricGameTest {
 		HulkbusterOrbit.bindKey(forged, a);
 		h.assertTrue(orbit(h).slotOfKey(forged) == null, "a V2 Uplink never opens the first one's slot");
 		h.assertTrue(HulkbusterUplink.use(p, two) && !b.inOrbit && a.inOrbit && c.inOrbit, "only its own came");
-		HulkbusterAssembly.clearSessionState(); // shut
+		HulkbusterAssembly.forgetForTests(p); // shut
 		h.assertFalse(HulkbusterUplink.use(p, other), "not that one's suit");
 		h.assertFalse(HulkbusterCrate.use(p, one, false), "nor the first one round it");
 		h.assertTrue(a.inOrbit && c.inOrbit && IronManArmor.wearingFullSuit(p, V2), "nothing moved");
@@ -244,7 +244,7 @@ public class IronManHulkbusterV2UplinkGameTests implements FabricGameTest {
 		ItemStack key = uplink(h, p, V2, 1700f);
 		HulkbusterOrbit.Slot slot = orbit(h).slotOfKey(key);
 		HulkbusterUplink.use(p, key);
-		HulkbusterAssembly.clearSessionState();
+		HulkbusterAssembly.forgetForTests(p);
 		IronManSentryEntity s = IronManSentryEntity.deploy(p);
 		h.assertTrue(s != null && !IronManArmor.wearingAnyIronMan(p), "parked");
 		h.runAfterDelay(80, () -> {
