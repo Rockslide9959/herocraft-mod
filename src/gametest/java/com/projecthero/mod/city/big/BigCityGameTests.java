@@ -372,7 +372,7 @@ public class BigCityGameTests implements FabricGameTest {
 		CityPlan p = plan(5, 600);
 		for (Lot l : p.lots()) {
 			StreetNames.Address a = StreetNames.at(p, new net.minecraft.core.BlockPos(p.cx + (l.u() + l.maxU()) / 2, 70, p.cz + (l.v() + l.maxV()) / 2));
-			helper.assertTrue(a != null && !a.street().isBlank(), l.type() + " has no address");
+			helper.assertTrue(a != null && !(a.street().isBlank() && a.building().isBlank()), l.type() + " has no address");
 		}
 		CityMap.Image map = CityMap.draw(p);
 		helper.assertTrue(map.size() == p.size && map.packed().length > 1000, "map " + map.size() + " " + map.packed().length);

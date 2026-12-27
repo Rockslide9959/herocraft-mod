@@ -643,7 +643,7 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
   somebody appears. An entity loaded from an old chunk with a smaller serial, or whose citizen is a record, is discarded.
 - **`DayPlan`**: home, walk to work by about 1700-2200, lunch near work with the people from the same building, work until
   about 9000, shops and parks, home by about 13000. Children go to school. Routes come from `StreetNet`.
-  Two in five work the morning, two the afternoon, the rest (and all police and builders) the whole day with an errand and
+  Two in five work the morning, two the late afternoon (both are off around midday, when the avenues are fullest), the rest (and all police and builders) the whole day with an errand and
   a staggered lunch. The free half of the day is a chain of outings (`DayPlan.free`), every other one a **stroll**
   (`Doing.STROLL`, `Outing.AVENUE`) up and down 36 blocks of avenue pavement, three in four of those right at the middle crossing.
 - **`Indoors`** searches each building model from its doors over floors, stairs and slabs. Only beds, workplaces and outings
@@ -657,8 +657,8 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
   Somebody stuck for 8 seconds is put at the next point once no player can see them.
 - **Filling up again.** Deaths leave a gap. Every in-game hour a City below its number may get a child (born at home) or a
   newcomer by train, more often the safer the City (`Town.safety`: deaths and crimes lower it, time brings it back).
-- **Speed.** `CityPoiSearchMixin`: citizens look for free beds, workplaces and bells two seconds a minute instead of all the time.
-  `Citizens.thinks`: beyond 40 blocks from every player their brain works every 2nd tick, beyond 72 every 3rd (not cops, builders,
+- **Speed.** `CityPoiSearchMixin`, `CityJobScanMixin`: citizens look for free beds, workplaces and bells two seconds a minute instead of all the time.
+  `Citizens.thinks`: beyond 24 blocks from every player their brain works every 2nd tick, beyond 56 every 3rd (not cops, builders,
   anybody hurt, trading or frightened). `CityPassingMixin`: two who meet in a narrow place let each other through.
 - Switch: `bigCity.villagerLives` (on). The older 240-block Cities keep ordinary villagers.
 

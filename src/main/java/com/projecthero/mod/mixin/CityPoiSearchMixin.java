@@ -20,6 +20,6 @@ public abstract class CityPoiSearchMixin {
 	@Inject(method = "create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
 			at = @At("RETURN"), cancellable = true)
 	private static void projecthero$lookSeldom(CallbackInfoReturnable<BehaviorControl<PathfinderMob>> cir) {
-		cir.setReturnValue(new Citizens.SeldomSearch(cir.getReturnValue()));
+		cir.setReturnValue(new Citizens.SeldomSearch<>(cir.getReturnValue()));
 	}
 }
