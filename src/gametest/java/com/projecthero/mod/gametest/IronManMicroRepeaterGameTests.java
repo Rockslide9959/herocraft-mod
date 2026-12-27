@@ -844,6 +844,61 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11 (user: "you start flying accidentally sometimes and then you cadnt stop flying"): only a real fall starts it, once a call. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
+	public void onlyARealFallStartsFlightAndOffStaysOff(GameTestHelper h) {
+		ServerPlayer p = tony(h, 3, 3);
+		wearRepeaters(p);
+		rack(h, p, "mark_6", 1, 6, -1, 4);
+		double floor = p.getY();
+		int[] step = { 0 }, starts = { 0 };
+		boolean[] was = { false };
+		p.setNoGravity(true);
+		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
+		h.assertTrue(MicroRepeaterCall.active(p), "called");
+		h.onEachTick(() -> {
+			boolean flies = com.projecthero.mod.ironman.IronManFlight.isFlying(p);
+			starts[0] += flies && !was[0] ? 1 : 0;
+			was[0] = flies;
+			if (step[0] > 60 || !MicroRepeaterCall.flightOnline(p)) {
+				return;
+			}
+			int s = step[0]++;
+			// a jump, up and down again, in the first dozen ticks with the boots on
+			double[] jump = { 0.42, 0.75, 1.0, 1.17, 1.25, 1.24, 1.16, 1.0, 0.77, 0.45, 0.07, 0 };
+			if (s < jump.length) {
+				p.setOnGround(s == jump.length - 1);
+				p.setPos(p.getX(), floor + jump[s], p.getZ());
+				h.assertFalse(flies, "a jump never starts it (" + s + ")");
+			} else if (s < 20) { // a real fall: 12 blocks up and coming down
+				p.setOnGround(false);
+				p.setPos(p.getX(), floor + 12 - (s - 12), p.getZ());
+			} else if (s == 20) {
+				h.assertTrue(flies && starts[0] == 1, "a real fall starts it");
+				h.assertTrue(MicroRepeaterCall.active(p), "during the call");
+			} else if (s == 30) {
+				com.projecthero.mod.ironman.IronManFlight.toggle(p);
+				h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "the double-tap ends it");
+			} else if (s > 30 && s <= 36) { // falling on: nothing turns it on again
+				p.setPos(p.getX(), floor + 12 - (s - 30), p.getZ());
+				h.assertFalse(flies, "off stays off");
+			} else if (s == 37) {
+				com.projecthero.mod.ironman.IronManFlight.toggle(p);
+				h.assertTrue(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "but for their own double-tap");
+			} else if (s == 39) {
+				p.setPos(p.getX(), floor, p.getZ());
+				p.setOnGround(true);
+			} else if (s >= 41 && s < 60) {
+				h.assertFalse(flies, "the ground ended it, for good");
+				p.setOnGround(false);
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(step[0] > 60 && !MicroRepeaterCall.active(p) && wearingAll(p, "mark_6"), "the suit is on");
+			h.assertTrue(starts[0] == 2 && !com.projecthero.mod.ironman.IronManFlight.isFlying(p), "started " + starts[0] + " times, and not again as the call ended");
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void combatBringsThePlatingThenRepulsorsFirst(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);

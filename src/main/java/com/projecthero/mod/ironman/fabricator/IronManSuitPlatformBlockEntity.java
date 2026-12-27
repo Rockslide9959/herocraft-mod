@@ -54,13 +54,6 @@ import net.minecraft.world.level.block.state.BlockState;
 public class IronManSuitPlatformBlockEntity extends BlockEntity
 		implements Container, ExtendedScreenHandlerFactory<BlockPos> {
 	public static final int SIZE = 4;
-	/**
-	 * v0.14.27: every docked suit -- any mark -- is charged and repaired every second. The platform's own Reactor-Core
-	 * reserve is gone (an old save's {@code StoredEnergy} key is simply ignored). v0.15.20: repair is 5 integrity/s (was
-	 * 10) and the charge is the suit's own passive Arc Reactor rate ({@link IronManEnergy#platformEnergyPerSecond}).
-	 * v0.17.7 (user, one armour system): 10 integrity/s for every suit (the Mk I-III had 25/s for a while).
-	 */
-	public static final float REGEN_INTEGRITY_PER_SECOND = 10f;
 	/** Fallback capacity shown for an empty rack. */
 	public static final int MAX_ENERGY = 50_000;
 
@@ -153,7 +146,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 				}
 			}
 			if (suit != null) {
-				// v0.15.20: the suit's passive energy rate + a flat integrity repair for every mark (v0.17.7: 10/s)
+				// v0.15.20: the suit's passive energy rate + its repair
 				be.regenTick(suit);
 			}
 		}
@@ -203,6 +196,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 		float integ = suitIntegrity();
 		float maxInteg = IronManEnergy.maxIntegrity(suitId);
+		float repaired = Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit) / 20f)); // v0.18.11: every suit in 4 minutes
 		if (suit.eraOne()) {
 			// v0.16.7 (user) Era I: repaired -- and charged +50/s -- only within range of a complete Stark Gantry; on any
 			// other rack the reactor just trickles its own regen and the hull stays as it is (the screen says why)
@@ -210,7 +204,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			float energy = suitEnergy();
 			float cap = suit.energyCapacity();
 			float newEnergy = Math.min(cap, energy + (gantry ? IronManEnergy.GANTRY_CHARGE_PER_SECOND : suit.energyRegenPerSecond()) / 20f);
-			float newInteg = gantry ? Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit) / 20f)) : integ;
+			float newInteg = gantry ? repaired : integ;
 			if (newEnergy != energy || newInteg != integ) {
 				stampAllPieces(newEnergy, newInteg);
 			}
@@ -222,7 +216,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			float cap = suit.energyCapacity();
 			float rate = gantryInRange() ? IronManEnergy.GANTRY_CHARGE_PER_SECOND : IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND;
 			float newEnergy = Math.min(cap, energy + rate / 20f);
-			float newInteg = Math.min(maxInteg, Math.max(integ, integ + REGEN_INTEGRITY_PER_SECOND / 20f));
+			float newInteg = repaired;
 			if (newEnergy != energy || newInteg != integ) {
 				stampAllPieces(newEnergy, newInteg);
 			}
@@ -231,7 +225,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		if (integ >= maxInteg) {
 			return;
 		}
-		stampAllPieces(IronManEnergy.FULL, Math.min(maxInteg, Math.max(integ, integ + REGEN_INTEGRITY_PER_SECOND / 20f)));
+		stampAllPieces(IronManEnergy.FULL, repaired);
 	}
 
 	/**

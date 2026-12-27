@@ -148,7 +148,7 @@ public class IronManSuitInfoScreen extends Screen {
 			row(wrap, "screen.projecthero.ironman_info.hb_damage", Math.round(com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(p) * 100f) + "%");
 		}
 		row(wrap, "screen.projecthero.ironman_info.platform_repair",
-				String.format(java.util.Locale.ROOT, "%.1f / s", IronManEnergy.platformIntegrityPerSecond(suit)));
+				Component.translatable("screen.projecthero.suit_platform.full_time", IronManEnergy.REPAIR_SECONDS / 60).getString());
 
 		// v0.17.7 (user: "make it more fleshed out ... as if its a regular power"): the rest of the page is the shared suit page --
 		// stats, every key with its numbers and what it does, passives, how to get / wear it, the HUD and tips (IronManSuitPage)

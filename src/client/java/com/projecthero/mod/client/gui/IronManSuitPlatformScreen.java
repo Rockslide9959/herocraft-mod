@@ -2,7 +2,6 @@ package com.projecthero.mod.client.gui;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.ironman.IronManEnergy;
-import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformMenu;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -26,10 +25,10 @@ import net.minecraft.world.item.ItemStack;
  *   x 7..48    y 18..113   rotating 3D preview of the stored suit (holo well)
  *   y 19       stored mark name (or "No suit stored")
  *   y 32       the four armour slots (empty ones show the vanilla armour silhouettes)
- *   x 136..170 y 29..51    REGEN plate (v0.14.27: the flat platform charge rate; the reserve is gone)
+ *   x 136..170 y 29..51    REGEN plate (v0.18.11: how long a full repair takes)
  *   y 57 / 65  CHARGE  label + %, Slab bar with the exact energy inside
  *   y 78 / 86  INTEGRITY label + %, Slab bar with the exact integrity inside
- *   y 97..115  v0.15.4: the Stark Gantry hint (the Deploy / Retrieve buttons are gone)
+ *   y 97..115  v0.15.4: the Stark Gantry hint, or the time left while it is repaired
  *   y 124 / 182 player inventory / hotbar
  * </pre>
  */
@@ -131,16 +130,14 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 				: Component.translatable("screen.projecthero.suit_platform.empty");
 		g.drawString(font, IronManGui.fit(font, head, 80), MX + 1, 19, suit != null ? IronManGui.TEXT : IronManGui.TEXT_MUTED, false);
 
-		// v0.14.27: the reserve is gone -- the plate shows the flat regen rate instead
 		g.drawString(font, IronManGui.fit(font, Component.translatable("screen.projecthero.suit_platform.regen_short"), 30),
 				139, 31, IronManGui.TEXT_DIM, false);
-		// v0.15.20: the energy rate is the stored suit's own passive rate (a dash when empty)
-		// v0.16.1: no suit energy -- the platform only repairs, so the plate shows its integrity repair rate
+		// v0.16.1: no suit energy -- the platform only repairs, so the plate shows how long that takes
 		// v0.16.7 (user) Era I: no Gantry in range = no repair here
 		boolean eraOne = suit != null && suit.eraOne();
 		boolean gantry = menu.gantryInRange();
-		String rv = IronManGui.fit(font, suit == null ? "-" : eraOne && !gantry ? "0/s"
-				: "+" + rate(IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND) + "/s", 30);
+		String rv = IronManGui.fit(font, suit == null ? "-" : eraOne && !gantry ? "-"
+				: Component.translatable("screen.projecthero.suit_platform.full_time", IronManEnergy.REPAIR_SECONDS / 60).getString(), 30); // v0.18.11: 0 to 100% in 4 minutes
 		g.drawString(font, rv, 139, 41, eraOne && !gantry ? IronManGui.TEXT_MUTED : IronManGui.CYAN, false);
 
 		if (leftPos > HulkbusterHealthHud.W + 5 && menu.hasStoredSuit() && suitId != null && com.projecthero.mod.ironman.HulkbusterHealth.has(suitId)) { // v0.18.11: which of its parts work, beside the screen
@@ -175,6 +172,11 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 				? com.projecthero.mod.ironman.item.HulkbusterUplinkItem.lang("screen.projecthero.suit_platform.hulkbuster_hint", suit.id())
 				: !eraOne ? "screen.projecthero.suit_platform.gantry_hint"
 				: gantry ? "screen.projecthero.suit_platform.gantry_ok" : "screen.projecthero.suit_platform.no_gantry";
+		Component hint = Component.translatable(hintKey);
+		if (suit != null && (!eraOne || gantry) && menu.suitIntegrityPercentExact() < 99.99f) { // v0.18.11: at work, the time left comes first
+			int left = IronManEnergy.repairSecondsLeft(menu.suitIntegrityPercentExact() / 100f);
+			hint = Component.translatable("screen.projecthero.suit_platform.time_left", String.format(java.util.Locale.ROOT, "%d:%02d", left / 60, left % 60));
+		}
 		int gy = 97;
 		if (!menu.hasStoredSuit()) { // v0.18.11: first, so the hint below always starts clear of it
 			int ty = 57;
@@ -188,7 +190,7 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 			gy = Math.max(gy, ty + 4);
 		}
 		int last = gy + 9;
-		for (var line : font.split(Component.translatable(hintKey), MW)) {
+		for (var line : font.split(hint, MW)) {
 			g.drawString(font, line, MX + 1, gy, eraOne && !gantry ? IronManGui.GOLD : IronManGui.CYAN_DIM, false);
 			gy += 9;
 			if (gy > last) {
@@ -200,12 +202,6 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 	private IronManSuit platformSuit() {
 		String id = storedSuitId();
 		return id == null ? null : IronManSuits.byId(id);
-	}
-
-	/** "5", or "0.5" for a fractional rate. */
-	private static String rate(float perSecond) {
-		return perSecond == Math.round(perSecond) ? Integer.toString(Math.round(perSecond))
-				: String.format(java.util.Locale.ROOT, "%.1f", perSecond);
 	}
 
 	private void meter(GuiGraphics g, int y, String label, float frac, String exact, int fill) {
@@ -237,7 +233,7 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 		if (mouseX >= leftPos + 136 && mouseX < leftPos + 170 && mouseY >= topPos + 29 && mouseY < topPos + 51) {
 			// v0.16.7: wrapped (the tip is longer now -- TooltipWrap rule)
 			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.regen_tip",
-					rate(IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND)), 180), mouseX, mouseY);
+					IronManEnergy.REPAIR_SECONDS / 60), 180), mouseX, mouseY);
 		}
 	}
 }

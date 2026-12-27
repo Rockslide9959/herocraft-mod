@@ -327,7 +327,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertTrue(EraOneGantry.onGantryFloor(p), "standing on the Gantry floor");
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_1);
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 151f) < 1e-3f, "+50/s on the Gantry floor, got " + IronManEnergy.energy(p, "mark_1"));
-		h.assertTrue(IronManEnergy.integrity(p, "mark_1") == 310f, "and it repairs 10/s there (v0.17.7, every suit)");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_1") - 300f - IronManEnergy.maxIntegrity("mark_1") / 240f) < 1e-2f, "and it repairs there, a wreck in 4 minutes (v0.18.11)");
 		// stacks keep an Era I suit's energy; a dry stack loads browned out
 		ItemStack chest = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.CHESTPLATE));
 		IronManEnergy.stampStack(chest, 222f, 400f);
@@ -355,13 +355,13 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		be.regenTick(IronManSuits.MARK_III);
 		h.assertTrue(be.suitIntegrity() == 500f, "no repair without a Gantry, got " + be.suitIntegrity());
 		h.assertTrue(Math.abs(be.suitEnergy() - (100f + 2.0f / 20f)) < 1e-3f, "only the suit's own slow regen, got " + be.suitEnergy());
-		// a complete Gantry within 20 blocks: repairs 10/s (v0.17.7) and charges +50/s
+		// a complete Gantry within 20 blocks: repairs (v0.18.11: a wreck in 4 minutes) and charges +50/s
 		IronManGantryV0154GameTests.floor(h, CENTRE);
 		be.recheckGantry();
 		h.assertTrue(be.gantryInRange() && EraOneGantry.platformInRange(h.getLevel(), be.getBlockPos()), "Gantry in range");
 		float e0 = be.suitEnergy();
 		be.regenTick(IronManSuits.MARK_III);
-		h.assertTrue(Math.abs(be.suitIntegrity() - 500.5f) < 1e-3f, "10/s repair (v0.17.7, every suit), got " + be.suitIntegrity());
+		h.assertTrue(Math.abs(be.suitIntegrity() - 500f - IronManEnergy.maxIntegrity("mark_iii") / 4800f) < 1e-3f, "one tick of a four-minute repair, got " + be.suitIntegrity());
 		h.assertTrue(Math.abs(be.suitEnergy() - (e0 + 2.5f)) < 1e-3f, "+50/s charge, got " + be.suitEnergy());
 		leave(h, p);
 		h.succeed();

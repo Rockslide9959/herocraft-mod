@@ -30,6 +30,10 @@ public final class IronManFlight {
 		}
 		if (isFlying(player)) {
 			// landing early cancels a Mark 1 timed burst too -- and puts it on its 13 s cooldown
+			if (com.projecthero.mod.ironman.suit.MicroRepeaterCall.justCaught(player)) {
+				player.onUpdateAbilities(); // v0.18.11: they meant to start it, and the call was a moment quicker
+				return;
+			}
 			com.projecthero.mod.ironman.ability.IronManAbilities.endTimedFlight(player, IronManArmor.wornSuitId(player));
 			setFlying(player, false);
 			return;
@@ -80,11 +84,14 @@ public final class IronManFlight {
 		if (flying) {
 			if (!was) {
 				com.projecthero.mod.flight.FlightLanding.started(player, com.projecthero.mod.flight.FlightLanding.IRON_MAN);
+				IronManGround.started(player);
+				com.projecthero.mod.ironman.suit.MicroRepeaterCall.flew(player);
 			}
 			IronManLandingSlam.reset(player); // v0.14.27: fresh motion history for the landing slam
 			IronManFaceplate.autoClose(player); // v0.15.3: taking off seals the visor
 		} else {
 			com.projecthero.mod.flight.FlightLanding.ended(player, com.projecthero.mod.flight.FlightLanding.IRON_MAN);
+			IronManGround.ended(player);
 		}
 		if (player.getAbilities().instabuild) {
 			return;
@@ -151,10 +158,9 @@ public final class IronManFlight {
 		long timedFlightUntil = TonyStark.state(player).timedFlightUntil;
 		boolean timedBurst = timedFlightUntil > 0L;
 		// v0.15.19, explicit user request ("when players touch the floor they stop flying"): touching down ends the flight
-		// on every mark, the Mark 1's timed burst too, exactly as the double-tap toggle would -- but only past the shared
-		// take-off grace (FlightLanding) and while not rising, so the burst still launches you up off the floor and a
-		// take-off from the ground still works.
-		if (com.projecthero.mod.flight.FlightLanding.landed(player, com.projecthero.mod.flight.FlightLanding.IRON_MAN)) {
+		// on every mark, the Mark 1's timed burst too, exactly as the double-tap toggle would. v0.18.11 (user: "if the user
+		// touches the ground at all the iron man flight should stop"): any contact once they have lifted off (IronManGround).
+		if (IronManGround.touched(player)) {
 			land(player);
 			return;
 		}

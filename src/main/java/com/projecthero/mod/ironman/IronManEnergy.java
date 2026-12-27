@@ -232,7 +232,7 @@ public final class IronManEnergy {
 	public static final float ERA_TWO_PLATFORM_CHARGE_PER_SECOND = 25f;
 
 	/**
-	 * v0.16.7 (user): one tick of a worn Era I suit's reactor -- once a second its own regen (+50/s and a 5/s repair instead
+	 * v0.16.7 (user): one tick of a worn Era I suit's reactor -- once a second its own regen (+50/s and a platform's repair instead
 	 * while the wearer stands on a complete Stark Gantry floor), and the flying suits' (Mk III / IV / V) flight drain every tick. No-op for the
 	 * later suits.
 	 */
@@ -262,7 +262,7 @@ public final class IronManEnergy {
 
 	/**
 	 * v0.16.7: one second of a worn Era I suit's reactor -- its own regen, or (standing on a complete Stark Gantry floor)
-	 * +{@link #GANTRY_CHARGE_PER_SECOND} and a {@link #platformIntegrityPerSecond} repair (v0.17.7: 10/s). Public for the gametests.
+	 * +{@link #GANTRY_CHARGE_PER_SECOND} and a {@link #platformIntegrityPerSecond} repair. Public for the gametests.
 	 */
 	public static void rechargeStep(ServerPlayer player, IronManSuit suit) {
 		if (suit == null || !suit.hasReactor()) {
@@ -413,12 +413,19 @@ public final class IronManEnergy {
 	}
 
 	/**
-	 * Integrity per second a docked suit repairs on a Suit Platform (and an Era I suit on the Gantry floor). v0.17.7 (user,
-	 * one armour system): a flat 10/s for every suit ({@code IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND};
-	 * was 25/s for the Mk I-III and 5/s for the rest).
+	 * v0.18.11 (user: "making the armours take a full 4 minutes to repair from 0% to 100% is good"): how long a Suit Platform, or the
+	 * Gantry floor under an Era I suit, takes over a wreck, whatever the suit (was a flat 10 integrity a second).
 	 */
+	public static final int REPAIR_SECONDS = 240;
+
+	/** Integrity per second a docked suit repairs. */
 	public static float platformIntegrityPerSecond(IronManSuit suit) {
-		return suit == null ? 0f : com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND;
+		return suit == null ? 0f : maxIntegrity(suit.id()) / REPAIR_SECONDS;
+	}
+
+	/** Seconds until a docked suit is whole again, from what it has left (0..1). */
+	public static int repairSecondsLeft(float fraction) {
+		return net.minecraft.util.Mth.ceil((1f - net.minecraft.util.Mth.clamp(fraction, 0f, 1f)) * REPAIR_SECONDS - 0.01f);
 	}
 
 	/**
