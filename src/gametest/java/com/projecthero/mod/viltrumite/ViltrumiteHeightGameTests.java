@@ -130,6 +130,9 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 		fill(helper, mid, -2, 0, -2, 2, 2, 2, Blocks.AIR);
 		fill(helper, mid, 0, 0, 3, 0, 1, 3, Blocks.AIR);
 		reaches(helper, "in a house with a doorway", mid, mid, false);
+		for (int i = 0; i < 4; i++) {
+			reaches(helper, "in a house, from its roof " + i, mid, mid, false, mid.add(i - 1.5, 4.2, -i));
+		}
 		fill(helper, mid, -3, 0, -3, 3, 3, 3, Blocks.AIR);
 		fill(helper, mid, -4, -5, -4, 4, -5, 4, Blocks.STONE);
 		fill(helper, mid, -2, -4, -2, 2, -1, 2, Blocks.AIR);
@@ -138,7 +141,11 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 	}
 
 	private static void reaches(GameTestHelper helper, String where, Vec3 mid, Vec3 stand, boolean flying) {
-		ViltrumiteEntity v = make(helper, ViltrumKind.REGULAR, mid.add(0.7, 0.2, 14));
+		reaches(helper, where, mid, stand, flying, mid.add(0.7, 0.2, 14));
+	}
+
+	private static void reaches(GameTestHelper helper, String where, Vec3 mid, Vec3 stand, boolean flying, Vec3 from) {
+		ViltrumiteEntity v = make(helper, ViltrumKind.REGULAR, from);
 		Husk h = target(helper, stand);
 		int[] n = new int[3];
 		run(v, h, stand, flying, 1600, i -> {

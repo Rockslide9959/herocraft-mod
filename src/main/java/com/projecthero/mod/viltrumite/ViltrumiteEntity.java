@@ -813,6 +813,10 @@ public class ViltrumiteEntity extends Monster {
 	private net.minecraft.world.entity.ai.navigation.FlyingPathNavigation finder;
 	private net.minecraft.world.level.pathfinder.Path route;
 	private int routeNode, routeCd, bumped, routeStuck;
+	private boolean routeWide;
+	private int routeFails;
+	/** Game time of the last long search by any of them: they are slow, so one a second for all of them together. */
+	private static long lastWide;
 	private Vec3 routeFrom = Vec3.ZERO;
 
 	/** The next point of the way round the blocks to {@code t}; null: the straight line is fine, or there is no way at all. */
@@ -827,14 +831,24 @@ public class ViltrumiteEntity extends Monster {
 			if (routeStuck >= 3) {
 				routeStuck = 0;
 				routeCd = 60;
+				routeWide = false;
+			} else if (routeWide && Math.abs(level().getGameTime() - lastWide) < 20) {
+				routeCd = 2 + random.nextInt(6); // another one is looking
 			} else if (distanceToSqr(t) < 48 * 48 && (bumped > 0 || !hasLineOfSight(t))) {
 				if (finder == null) {
 					finder = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level());
 					finder.setCanFloat(true);
 				}
+				if (routeWide) {
+					lastWide = level().getGameTime();
+				}
+				finder.setMaxVisitedNodesMultiplier(routeWide ? 6 : 1);
 				net.minecraft.world.level.pathfinder.Path found = finder.createPath(BlockPos.containing(t.getX(), levelOf(t) + 0.1, t.getZ()), 1);
-				routeCd = found != null && found.canReach() ? 20 : 60;
 				route = found != null && found.canReach() ? found : null;
+				// not found: once more, looking further (down from a roof there is a lot of open air to search), then a rest, longer each time
+				routeFails = route != null ? 0 : routeWide ? Math.min(4, routeFails + 1) : routeFails;
+				routeCd = route != null ? 20 : routeWide ? 100 * routeFails : 1;
+				routeWide = route == null && !routeWide;
 				routeNode = 1;
 			}
 		}
