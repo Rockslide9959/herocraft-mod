@@ -1801,10 +1801,25 @@ function handsGalactus() {
 	gameLook(G, 'galactus', eyes.concat(palms));
 	return G;
 }
+/**
+ * GeckoLib negates x when it loads a model, so the face a file calls "west" is drawn on json +X (our "east"), and it reads the
+ * top and bottom faces from the other corner. The geometry is written the way it draws it (BakedModelFactory / GeoQuad 4.9).
+ */
+function geckoFaces(geo) {
+	for (const b of geo['minecraft:geometry'][0].bones) for (const c of b.cubes || []) {
+		const { east, west } = c.uv;
+		delete c.uv.east; delete c.uv.west;
+		if (east) c.uv.west = east;
+		if (west) c.uv.east = west;
+		for (const f of ['up', 'down']) if (c.uv[f]) { const { uv, uv_size: s } = c.uv[f]; c.uv[f] = { uv: [uv[0] + s[0], uv[1] + s[1]], uv_size: [-s[0], -s[1]] }; }
+	}
+	return geo;
+}
 /** Geometry + textures only: the clips stay as they are. */
 function writeLook(M, id) {
 	const RES = path.join(REPO, 'src/main/resources/assets/projecthero');
-	fs.writeFileSync(path.join(RES, `geo/galactus/${id}.geo.json`), JSON.stringify(M.geoJson(`geometry.${id}`), null, '\t') + '\n');
+	const geo = M.geoJson(`geometry.${id}`);
+	fs.writeFileSync(path.join(RES, `geo/galactus/${id}.geo.json`), JSON.stringify(id === 'worldship' ? geo : geckoFaces(geo), null, '\t') + '\n');
 	fs.writeFileSync(path.join(RES, `textures/entity/galactus/${id}.png`), L.encodePng(M.TW, M.TH, M.tex));
 	fs.writeFileSync(path.join(RES, `textures/entity/galactus/${id}_glowmask.png`), L.encodePng(M.TW, M.TH, M.glow));
 }

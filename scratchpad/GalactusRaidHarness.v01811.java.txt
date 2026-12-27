@@ -498,7 +498,7 @@ public final class GalactusRaidHarness implements ClientModInitializer {
 			log("done; fails " + fails);
 			Runtime.getRuntime().halt(0);
 		}
-		if (!section.isEmpty() && t % every == 0 && frame < limit()) {
+		if (!section.isEmpty() && t % (List.of("devourer", "stage1", "move_hammer", "move_grab", "move_beam", "move_cracker", "rise", "ending").contains(section) ? every : 10) == 0 && frame < limit()) {
 			grab(mc, section, String.format("f%05d.png", frame++));
 		}
 	}
@@ -968,6 +968,9 @@ public final class GalactusRaidHarness implements ClientModInitializer {
 							choose.invoke(s, e, orbit, d, o, List.of(p), now);
 						}
 					}
+					if (want != com.projecthero.mod.galactus.orbit.StageDevourer.Move.DEVOUR) { // the titles of the moves that came up on the way
+						p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true));
+					}
 					if (s.move != want) {
 						fail("could not start " + want);
 						step++;
@@ -1001,7 +1004,9 @@ public final class GalactusRaidHarness implements ClientModInitializer {
 				return false;
 			}
 			// every hit-box, with the real attack key
-			DevourerPartEntity.Kind[] kinds = DevourerPartEntity.Kind.values();
+			// (the chest is sealed until both gauntlets are broken; his hands hang below the arena, so they are hit from outside)
+			DevourerPartEntity.Kind[] kinds = { DevourerPartEntity.Kind.HEAD, DevourerPartEntity.Kind.HAND_R, DevourerPartEntity.Kind.FORE_R, DevourerPartEntity.Kind.UPPER_R,
+					DevourerPartEntity.Kind.HAND_L, DevourerPartEntity.Kind.FORE_L, DevourerPartEntity.Kind.UPPER_L, DevourerPartEntity.Kind.CHEST };
 			if (partStep < kinds.length) {
 				s.cooldown = 1000;
 				if (s.move != com.projecthero.mod.galactus.orbit.StageDevourer.Move.NONE) {
@@ -1028,6 +1033,10 @@ public final class GalactusRaidHarness implements ClientModInitializer {
 				if (k % 14 == 2) {
 					float y = d.getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
 					Vec3 front = new Vec3(-Math.sin(y), 0, Math.cos(y));
+					if (kinds[partStep].rightArm() || kinds[partStep].leftArm()) {
+						front = b.getCenter().subtract(d.getX(), 0, d.getZ()).multiply(1, 0, 1);
+						front = front.subtract(new Vec3(-Math.sin(y), 0, Math.cos(y)).scale(front.dot(new Vec3(-Math.sin(y), 0, Math.cos(y))))).normalize();
+					}
 					place(p, b.getCenter().add(front.scale(b.getXsize() / 2 + 2.2)), b.getCenter());
 					aimAt = b.getCenter();
 					attackAt = t + 3;

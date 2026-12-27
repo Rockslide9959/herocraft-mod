@@ -113,7 +113,7 @@ public final class DevourerRenderer extends GalactusRenderers.Mob<DevourerEntity
 				Vec3 at = p.face.add(right.scale(s * 2.9 * p.k)).add(0, 1.6 * p.k, 0).subtract(base);
 				float size = (2.2f + 1.2f * eyes) * p.k * (0.85f + 0.15f * Mth.sin((e.tickCount + pt) * 0.6f + s));
 				// v0.18.11: light, not grey paint: faint while he only looks at you, blazing when the beams charge
-				quad(ps, vc, cam, at, size * 2.4f, 255, 245, 200, (int) (eyes * eyes * 150));
+				quad(ps, vc, cam, at, size * 2.4f, 255, 110, 190, (int) (eyes * eyes * 120));
 				quad(ps, vc, cam, at, size, 255, 255, 255, (int) (eyes * eyes * 255));
 			}
 		}
