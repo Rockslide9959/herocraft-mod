@@ -69,7 +69,7 @@ public final class IronManHud {
 	private static final int MK9_PINK = 0xFFFF6A80;
 
 	/** v0.18.11: what the suit's own HUD takes along the top edge: the block on the left, the heading strip / boss bars in the middle. */
-	record TopEdge(int blockRight, int blockBottom, int stripBottom) {
+	public record TopEdge(int blockRight, int blockBottom, int stripBottom) {
 	}
 
 	private static TopEdge edge, edgeNow;
@@ -82,7 +82,7 @@ public final class IronManHud {
 	}
 
 	/** The top edge as it was drawn last, or null with no suit HUD on the screen. */
-	static TopEdge topEdge() {
+	public static TopEdge topEdge() {
 		return edge;
 	}
 

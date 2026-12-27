@@ -251,17 +251,25 @@ public final class IronManVisorHud {
 		int infoW = Math.max(barW, infoRight - infoX);
 		int rowH = stacked ? IronManUiLayout.VISOR_ROW_H + 9 : IronManUiLayout.VISOR_ROW_H;
 
-		List<FormattedCharSequence> noteLines = flowTags(font, notes, infoW);
-		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts, Veronica's pods (the sum is the Hull note under them). On a narrow screen with a lot of boss
+		// v0.18.11: a Hulkbuster's exact numbers stand under the bar they belong to, not in the dim notes (while its reactor counts down only
+		// the first: the block stays clear of the countdown)
+		List<VanillaHud.Tag> under = !parts || notes == null ? List.of()
+				: notes.subList(0, Math.min(com.projecthero.mod.ironman.HulkbusterCore.left(player) >= 0 ? 1 : rows.size(), notes.size()));
+		if (parts && !stacked) { // ("(100%)" keeps a little air to the block's edge)
+			barW -= 3;
+		}
+		List<FormattedCharSequence> noteLines = flowTags(font, parts ? null : notes, infoW);
+		int rowsH = rows.size() * rowH + under.size() * 9;
+		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts and Veronica's pods. On a narrow screen with a lot of boss
 		// bars the panel starts under them.
-		int partsGap = parts && infoX + HulkbusterHealthHud.W > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rows.size() * rowH)) : 0;
-		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 18 : 0;
+		int partsGap = parts && infoX + HulkbusterHealthHud.W > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rowsH)) : 0;
+		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 16 : 0;
 		if (parts) {
 			infoW = Math.max(infoW, HulkbusterHealthHud.W + 1);
 		}
 		int rowsTopOff = name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP; // v0.17.7: no name line = the rows start at the top
 		int rowsTop = y0 + rowsTopOff;
-		int infoH = rowsTopOff + 2 + rows.size() * rowH + partsH + noteLines.size() * 9 + 2;
+		int infoH = rowsTopOff + 2 + rowsH + partsH + noteLines.size() * 9 + 2;
 		int blockH = Math.max(dollH, infoH);
 		blockRight = infoX + infoW + 3;
 		blockBottom = y0 + blockH;
@@ -302,7 +310,7 @@ public final class IronManVisorHud {
 		}
 
 		// ---- the rows
-		int y = rowsTop + 2;
+		int y = rowsTop + 2, row = 0;
 		for (Row r : rows) {
 			if (stacked) {
 				// a narrow screen: the bar on its own line, "Label (value)" under it
@@ -317,6 +325,11 @@ public final class IronManVisorHud {
 						r.valueColour());
 			}
 			y += rowH;
+			if (row < under.size()) {
+				g.drawString(font, IronManGui.fit(font, under.get(row).text(), infoW), infoX, y - 1, r.labelColour(), true);
+				y += 9;
+			}
+			row++;
 		}
 
 		// ---- the Hulkbuster's six parts, each with its own health; together they are the integrity
@@ -417,7 +430,7 @@ public final class IronManVisorHud {
 	/** "Pods  [] [] []  1:24": the Veronica pod charges, the next one's countdown while one is missing (v0.17.7). */
 	private static void hulkbusterPods(GuiGraphics g, Font font, Player player, int x, int y, int maxW, long now) {
 		String label = Component.translatable("hud.projecthero.ironman.hud.pods").getString();
-		g.drawString(font, label, x, y, IronManGui.TEXT_DIM, true);
+		g.drawString(font, label, x, y, IronManGui.TEXT, true);
 		int cx = x + font.width(label) + 5;
 		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
 		long t = player.level().getGameTime();
@@ -433,7 +446,7 @@ public final class IronManVisorHud {
 			int secs = (next + 19) / 20;
 			String time = String.format(java.util.Locale.ROOT, "%d:%02d", secs / 60, secs % 60);
 			if (cx + 3 + font.width(time) <= x + maxW) {
-				g.drawString(font, time, cx + 3, y, IronManGui.TEXT_DIM, true);
+				g.drawString(font, time, cx + 3, y, IronManGui.TEXT, true);
 			}
 		}
 	}

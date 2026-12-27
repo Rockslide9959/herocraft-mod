@@ -222,7 +222,12 @@ public final class HulkbusterHealthHud {
 		Font font = mc.font;
 		boolean held = HulkbusterCore.held(p);
 		boolean blink = held || p.level().getGameTime() % (left < 100 ? 6 : 12) < (left < 100 ? 4 : 9);
-		int cx = g.guiWidth() / 2, y = g.guiHeight() / 2 + 11, c = held ? NEW : blink ? RED : 0xFFB02020;
+		int cx = g.guiWidth() / 2, y = g.guiHeight() / 2 + 11;
+		IronManHud.TopEdge block = IronManHud.topEdge(); // boss bars push the parts' block down: then it makes room beside it
+		if (block != null && block.blockBottom() > y && block.blockRight() + 4 > cx - 70) {
+			cx = block.blockRight() + 74;
+		}
+		int c = held ? NEW : blink ? RED : 0xFFB02020;
 		if (!held) { // a red breath round the edge of the view
 			int a = Math.round((left < 100 ? 70 : 40) * (0.6f + 0.4f * Mth.sin((p.level().getGameTime() + partial) * (left < 100 ? 0.7f : 0.35f)))) << 24;
 			g.fillGradient(0, 0, g.guiWidth(), g.guiHeight() / 5, a | 0xE02020, 0x00E02020);
