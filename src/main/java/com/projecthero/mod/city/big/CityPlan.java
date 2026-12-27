@@ -255,7 +255,7 @@ public final class CityPlan {
 	}
 
 	/** How many villagers a City of the usual size starts out with (set from the config). */
-	static volatile int people = 250;
+	static volatile int people = 400;
 	private int[] quota;
 
 	/** How many of the City's villagers start out in this building. */

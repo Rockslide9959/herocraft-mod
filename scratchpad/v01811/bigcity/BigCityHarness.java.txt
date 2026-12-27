@@ -887,7 +887,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			others += e.getType() == EntityType.VILLAGER && !ids.contains(e.getUUID()) ? 1 : 0;
 		}
 		log("life " + level.getDayTime() + ": people " + t.people().size() + " " + all + ", villagers here " + real + ", sleeping " + sleeping + ", under the open sky " + outside + ", astray " + astray
-				+ ", missing " + gone + ", wrong job " + bare + ", villagers nobody knows " + others + ", helped on " + Citizens.helped + ", died " + t.deaths() + ", tick ms " + level.getServer().getAverageTickTimeNanos() / 100000 / 10.0);
+				+ ", missing " + gone + ", wrong job " + bare + ", villagers nobody knows " + others + ", busiest avenue " + stretch(level) + ", helped on " + Citizens.helped + ", died " + t.deaths() + ", tick ms " + level.getServer().getAverageTickTimeNanos() / 100000 / 10.0);
 	}
 
 	private static java.util.UUID who;
@@ -1063,6 +1063,28 @@ public final class BigCityHarness implements ClientModInitializer {
 		});
 	}
 
+	/** The 80 blocks of avenue with the most people on them (sets {@link #lane}); how many that is. */
+	private static int stretch(ServerLevel level) {
+		int most = -1;
+		for (int d = 0; d < plan.type.length; d++) {
+			int[] q = plan.crossing(d);
+			for (int k = 0; k < 4; k++) {
+				int dx = new int[] {0, 1, 0, -1}[k], dz = new int[] {-1, 0, 1, 0}[k];
+				int n = 0;
+				for (Entity e : level.getAllEntities()) {
+					double u = e.getX() - plan.cx - q[0], v = e.getZ() - plan.cz - q[1];
+					double on = u * dx + v * dz, off = Math.abs(u * dz - v * dx);
+					n += e.getType() == EntityType.VILLAGER && on > -40 && on < 40 && off < 10 && level.canSeeSky(e.blockPosition().above(12)) ? 1 : 0;
+				}
+				if (n > most) {
+					most = n;
+					lane = new int[] {q[0] - dx * 50, q[1] - dz * 50, dx, dz};
+				}
+			}
+		}
+		return most;
+	}
+
 	/** Slow walks at eye height along busy streets: morning, lunch, evening. */
 	private static void streets() {
 		distance(12);
@@ -1075,26 +1097,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(Math.max(1, w[0] - 300 - (int) p.serverLevel().getDayTime()))),
 					() -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
 			step(60, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)));
-			step(20, () -> server(p -> { // the stretch of avenue with the most people on it
-				int most = -1;
-				for (int d = 0; d < plan.type.length; d++) {
-					int[] q = plan.crossing(d);
-					for (int k = 0; k < 4; k++) {
-						int dx = new int[] {0, 1, 0, -1}[k], dz = new int[] {-1, 0, 1, 0}[k];
-						int n = 0;
-						for (Entity e : p.serverLevel().getAllEntities()) {
-							double u = e.getX() - plan.cx - q[0], v = e.getZ() - plan.cz - q[1];
-							double on = u * dx + v * dz, off = Math.abs(u * dz - v * dx);
-							n += e.getType() == EntityType.VILLAGER && on > -40 && on < 40 && off < 10 && p.serverLevel().canSeeSky(e.blockPosition().above(12)) ? 1 : 0;
-						}
-						if (n > most) {
-							most = n;
-							lane = new int[] {q[0] - dx * 50, q[1] - dz * 50, dx, dz};
-						}
-					}
-				}
-				log("street at " + w[0] + ": " + most + " people on the stretch");
-			}));
+			step(20, () -> server(p -> log("street at " + w[0] + ": " + stretch(p.serverLevel()) + " people on the stretch")));
 			until(100, 1500, () -> go(at(lane[0], lane[1], 3.0), at(lane[0] + lane[2] * 40, lane[1] + lane[3] * 40, 1.5)), BigCityHarness::drawn);
 			step(2, () -> {
 				List<Vec3[]> p = new ArrayList<>();

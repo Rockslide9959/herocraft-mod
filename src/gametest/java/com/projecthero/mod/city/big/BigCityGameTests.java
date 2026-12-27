@@ -59,7 +59,7 @@ public class BigCityGameTests implements FabricGameTest {
 				}
 			}
 		}
-		helper.assertTrue(Math.abs(people - 250) <= 1, "villagers " + people);
+		helper.assertTrue(Math.abs(people - CityPlan.people) <= 1, "villagers " + people);
 		helper.succeed();
 	}
 

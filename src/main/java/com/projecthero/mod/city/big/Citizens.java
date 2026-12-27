@@ -822,7 +822,7 @@ public final class Citizens extends SavedData {
 		boolean level3 = Math.abs(v.getY() - goal.getY()) < 2.6;
 		if (w.route == null) {
 			boolean own = part.doing() == DayPlan.Doing.HOME || part.doing() == DayPlan.Doing.WORK;
-			if (level3 && off < (part.walk() ? 1.5 : own ? 12 : 16) || v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
+			if (level3 && off < (part.walk() ? 1.5 : own ? 12 : part.doing() == DayPlan.Doing.STROLL ? 42 : 16) || v.isSleeping() && part.doing() == DayPlan.Doing.HOME) {
 				if (part.doing() == DayPlan.Doing.HOME && time > 12500 && !v.isSleeping() && !bed(v, level, c, w, now)) {
 					return;
 				}
@@ -937,16 +937,18 @@ public final class Citizens extends SavedData {
 				case SHOP -> CityPlaces.Outing.SHOP;
 				case SCHOOL -> CityPlaces.Outing.SCHOOL;
 				case ARRIVE -> CityPlaces.Outing.STATION;
+				case STROLL -> CityPlaces.Outing.AVENUE;
 				default -> CityPlaces.Outing.PARK;
 			};
+			boolean avenue = o == CityPlaces.Outing.AVENUE;
 			List<BlockPos> near = new ArrayList<>();
 			for (CityPlaces.Spot s : l.places.outings.get(o)) {
-				if (s.lot() == part.lot() && s.pos().distSqr(v.blockPosition()) < 14 * 14) {
+				if (s.lot() == part.lot() && s.pos().distSqr(v.blockPosition()) < (avenue ? 30 * 30 : 14 * 14) && (!avenue || s.pos().distSqr(v.blockPosition()) > 8 * 8)) {
 					near.add(s.pos());
 				}
 			}
 			w.stroll = near.isEmpty() ? part.spot() : near.get(level.random.nextInt(near.size()));
-			w.strollUntil = now + 120 + level.random.nextInt(200);
+			w.strollUntil = now + 120 + level.random.nextInt(avenue ? 120 : 200);
 		}
 		if (!v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
 			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new BlockPosTracker(w.stroll), 0.42f, 1));
