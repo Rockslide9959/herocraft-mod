@@ -100,7 +100,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		for (int i = 0; i < IDS.length; i++) {
 			IronManSuit s = IronManSuits.byId(IDS[i]);
 			h.assertTrue(s != null, IDS[i] + " exists");
-			h.assertTrue(s.mirrorsDamage() == !"mark_8".equals(IDS[i]), IDS[i] + ": takes-what-you-take unless it is the Hulkbuster");
+			h.assertTrue(s.mirrorsDamage() == !com.projecthero.mod.ironman.HulkbusterHealth.has(IDS[i]), IDS[i] + ": takes-what-you-take unless it is a Hulkbuster");
 			h.assertTrue(s.maxIntegrity() == POOLS[i] && IronManEnergy.maxIntegrity(IDS[i]) == POOLS[i],
 					IDS[i] + " max integrity " + POOLS[i] + ", got " + s.maxIntegrity());
 			for (int k = 0; k < 4; k++) {
@@ -172,7 +172,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		DamageSource hit = zombieHit(h);
 		for (int i = 0; i < IDS.length; i++) {
 			String id = IDS[i];
-			if ("mark_8".equals(id)) {
+			if (com.projecthero.mod.ironman.HulkbusterHealth.has(id)) {
 				continue; // the shield, below
 			}
 			ServerPlayer p = tony(h, id);
@@ -198,7 +198,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		DamageSource hit = zombieHit(h);
 		for (int i = 0; i < IDS.length; i++) {
 			String id = IDS[i];
-			if ("mark_8".equals(id)) {
+			if (com.projecthero.mod.ironman.HulkbusterHealth.has(id)) {
 				continue;
 			}
 			ServerPlayer p = tony(h, id);

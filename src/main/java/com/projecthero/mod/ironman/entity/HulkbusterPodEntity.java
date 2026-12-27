@@ -408,15 +408,14 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		float[] raw;
 		if (target instanceof IronManSentryEntity s && s.hulkbuster()) {
 			integrity = s.integrity();
-			raw = HulkbusterParts.raw(s.stack(1));
+			raw = HulkbusterParts.of(s.stack(1), integrity / Math.max(1f, max));
 		} else if (target == owner && HulkbusterParts.wearing(owner)) {
 			integrity = IronManEnergy.integrity(owner, HulkbusterParts.SUIT_ID);
-			raw = HulkbusterParts.raw(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST));
+			raw = HulkbusterParts.of(owner);
 		} else {
 			return null;
 		}
-		float[] eff = HulkbusterParts.effective(raw, integrity / Math.max(1f, max));
-		int[] order = HulkbusterParts.damagedOrder(eff);
+		int[] order = HulkbusterParts.damagedOrder(raw);
 		if (integrity >= max - 0.01f && order.length == 0) {
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.pod_not_needed"), true);
 			return null;
@@ -956,23 +955,12 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		int n = plates();
 		float max = IronManEnergy.maxIntegrity(HulkbusterParts.SUIT_ID);
-		// each part heals as its plates weld; the integrity climbs with the welded share of all the plates
-		float[] count = new float[HulkbusterParts.COUNT];
-		float[] welded = new float[HulkbusterParts.COUNT];
+		// v0.18.11: the integrity climbs with the plates that are welded, and the parts with it (HulkbusterHealth: the chest first)
 		float total = 0f;
 		for (int j = 0; j < n; j++) {
-			int part = plateTarget(j);
-			float w = weld(j, age);
-			count[part] += 1f;
-			welded[part] += w;
-			total += w;
+			total += weld(j, age);
 		}
-		float[] raw = new float[HulkbusterParts.COUNT];
-		for (int i = 0; i < HulkbusterParts.COUNT; i++) {
-			raw[i] = count[i] <= 0f ? rawStart[i] * (1f - total / Math.max(1, n)) : rawStart[i] * (1f - welded[i] / count[i]);
-		}
-		float integrity = integrityStart + (max - integrityStart) * (total / Math.max(1, n));
-		apply(target, raw, integrity);
+		apply(target, integrityStart + (max - integrityStart) * (total / Math.max(1, n)));
 		// plate landings: a clang, a burst of sparks at the part
 		for (int j = 0; j < n; j++) {
 			int land = Math.round(plateLaunch(j) + PLATE_FLIGHT);
@@ -996,20 +984,18 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 	}
 
-	private static void apply(Entity target, float[] raw, float integrity) {
+	private static void apply(Entity target, float integrity) {
 		if (target instanceof ServerPlayer sp) {
 			IronManEnergy.setIntegrity(sp, HulkbusterParts.SUIT_ID, integrity);
-			HulkbusterParts.write(sp.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), raw);
 		} else if (target instanceof IronManSentryEntity s) {
 			s.setIntegrity(integrity);
-			s.setChestParts(raw);
 		}
 	}
 
 	private void finishRepair(ServerLevel level, Entity target, boolean whole) {
 		entityData.set(DONE, true);
 		if (target != null && whole) {
-			apply(target, new float[HulkbusterParts.COUNT], IronManEnergy.maxIntegrity(HulkbusterParts.SUIT_ID));
+			apply(target, IronManEnergy.maxIntegrity(HulkbusterParts.SUIT_ID));
 			if (target instanceof IronManSentryEntity s) {
 				s.rebootNow();
 			}

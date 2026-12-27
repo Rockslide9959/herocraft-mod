@@ -418,9 +418,9 @@ public final class Arthur {
 			return false;
 		}
 		float dmg = bonus(player, target, amount);
-		float before = target.getHealth();
+		float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(target);
 		boolean landed = com.projecthero.mod.hero.power.AbilityHelpers.hurtBurst(player, target, player.damageSources().playerAttack(player), dmg);
-		float dealt = Math.max(0f, before - target.getHealth());
+		float dealt = Math.max(0f, before - com.projecthero.mod.ironman.HulkbusterShield.vitality(target));
 		if (dealt > 0f) {
 			ArthurSeals.onDealt(player, target, dealt);
 		}

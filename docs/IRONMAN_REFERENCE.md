@@ -4649,6 +4649,8 @@ the cell for the overload (`IronManHud`), the Shift cell is SENTRY. `hbm_c` and 
 
 ### Six parts, each with its own integrity (`HulkbusterParts`)
 
+(Superseded by v0.18.11 "six bars, a sealed pilot" at the end of this file.)
+
 * **Pools** (placeholders): helmet `HEAD_INTEGRITY` 300, chest `CHEST_INTEGRITY` 800, each arm `ARM_INTEGRITY` 350, each leg `LEG_INTEGRITY`
   350 = the suit's 2500. `SHARE` = pool / sum, so a retuned max scales them. The damage is still the six floats on the chestplate
   (`HULKBUSTER_PARTS`, 0 whole .. 1 gone, saved + synced); `BREAK_SHARE` is now 1 (a part is gone once it lost its whole pool), so
@@ -5880,3 +5882,42 @@ is always seen first. One in this dimension goes before it. Every other Mark sti
 * Lines: `message.projecthero.ironman.starbound_call.*`.
 
 **Tests:** `IronManStarboundCallGameTests`.
+
+## v0.18.11 -- Both Hulkbusters: six bars, a sealed pilot (user)
+
+User: "maybe we have each part of the armour have a health bar and the sum of the healthbars make up its entire integrity"; "make it so that
+the player inside the hulkbuster doesnt take damage and make the hulkbuster armour take all the damage". Replaces the pool with a piece per 15%.
+
+| Class | What it does |
+|---|---|
+| `HulkbusterHealth` | The parts' health of both suits (180 / 480 / 210 x4 = 1500, 250 / 750 / 400 x4 = 2600), pure functions `strike`, `heal`, `fit`, `patch`; reading and writing the chestplate |
+| `HulkbusterAim` | Which part a hit lands on: aim or flight path, the attacker's height and side, blasts over the parts facing them, falls on the legs, fire mostly on the legs |
+| `HulkbusterShield` | The sealed pilot: every kind of damage goes to the suit |
+| `HulkbusterCore` | The 15 s countdown of a broken chest |
+| `HulkbusterPilotMixin`, `ServerPlayerHulkbusterDeathMixin` | The doors: `hurt`, `setHealth`, `addEffect`, `die` |
+| `client/gui/HulkbusterHealthHud` | The figure with six bars (HUD, Sentry panel, Suit Platform), hit flashes, the countdown |
+
+- **The sum is the integrity, always.** `HULKBUSTER_PARTS` on the chestplate (six losses and the mask of broken parts). Whoever writes an
+  integrity (`IronManEnergy.setIntegrity`, `stampStack`, a parked suit) has the parts follow; a hit or a new part writes the parts and the
+  integrity follows. Old saves: broken parts stay broken and carry the loss first, the rest is shared by size.
+- **A hit**: the part it lands on; what it can't take goes to the chest, then the rest. 0 = broken, works again from 25% (a repair) or with
+  Veronica's part, which brings half the part's health. V calls a broken chest first. What broken parts cost is unchanged.
+- **Reactor critical**: chest broken = 15 s (`HULKBUSTER_CORE` on the chestplate). Her call stops the clock; a pod shot down leaves at least
+  5 s. At the end, or with nothing left: thrown out as before, nothing of that hit spills over, 2 s of safety.
+- **The pilot** takes nothing but the void and /kill. Both suits take hits whole (armour points and Resistance
+  don't count, a brace or shield does): with the V2's armour counted it could not be beaten.
+  Falls wear the legs (the first 5 points are free; landing from flight and the suits' own moves cost nothing). Direct `setHealth` costs the
+  suit the hearts it would have taken, an outright kill empties it. Poison, wither, hunger and frost don't stick; slowness and stuns do.
+- A sealed hit still counts as landed: `AFTER_DAMAGE`, thorns, aggro. Moves that measure what they took use `HulkbusterShield.vitality`.
+  **New moves that drain or measure health must use it too.**
+
+**How long they last** (`scratchpad/HulkbusterBalance.v01811.java.txt`: pilot standing still, no moves, 3 fights each, Normal, seconds until the suit
+is gone; "with V" = Veronica called whenever she can be):
+
+| | Hulkbuster I before | Hulkbuster I now | with V before | with V now | V2 before (pilot dies) | V2 now | V2 with V now |
+|---|---|---|---|---|---|---|---|
+| Doomsday | 280 | 235 | 462 | 381 | 28 | 224 | 372 |
+| Darkseid | 87 | 57 | 99 | 71 | 14 | 80 | 127 |
+| Pillagers (14, with a ravager) | 150 | 112 | 194 | 192 | 11 | 153 | 177 (1 fight) |
+
+The Hulkbuster I lasts a little less than before because a broken chest now starts the countdown while the limbs still have health.

@@ -17,4 +17,11 @@ public interface LivingEntityAccessor {
 	/** v0.14.20 (tests): sets how charged the attack swing is ({@code getAttackStrengthScale} reads it). */
 	@Accessor("attackStrengthTicker")
 	void projecthero$setAttackStrengthTicker(int ticks);
+
+	/** v0.18.11: the size of the last hit, for the half second a Hulkbuster V2 shares with its pilot ({@code HulkbusterShield}). */
+	@Accessor("lastHurt")
+	float projecthero$lastHurt();
+
+	@Accessor("lastHurt")
+	void projecthero$setLastHurt(float amount);
 }
