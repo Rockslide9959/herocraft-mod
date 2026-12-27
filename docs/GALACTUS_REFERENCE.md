@@ -141,6 +141,10 @@ Rebuilt after the user's comic picture: magenta pink, sky blue and heavy black i
   and the cracks live there. Anything new above the helmet must too, or he shrinks.
 - Extra bones set by `GalactusRenderers.MobModel.extras`: `yoke_r` / `yoke_l` (shoulder plates, they tip up when an arm is
   raised), `cracks` (FLAG_CRACKED) and `core_glow` (FLAG_CORE_OPEN). The two flags existed since v0.17.2 but were never drawn.
+- GeckoLib negates x: the face a file calls `west` is drawn on json +X, and top/bottom read from the other corner. `geckoFaces` in
+  the generator writes them that way for him and his hand (check: the palm light must be on the inside of his hand).
+- The two glow passes draw only the bones in `GalactusRenderers.Mob.GLOWING`: add a bone there if it gets glowing paint.
+- His eye flare and the Planet Cracker sphere are additive (`RenderType.energySwirl`), strength in the colour.
 - Test: `scratchpad/galactus_v01811_run.sh studio|win` plays in the finished jar with the modpack's mods.
 
 ## 5. Stage 1: the Shattered Orbit (`StageIslands`)
