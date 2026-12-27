@@ -59,6 +59,11 @@ public abstract class CinematicScript {
 		return body(t, extra);
 	}
 
+	/** v0.18.11: may the people in it skip it (all of them together)? */
+	public boolean skippable() {
+		return false;
+	}
+
 	/** Where the camera looks around at {@code t} (default: the body). Offsets from the anchor, like {@link #body}. */
 	public Vec3 focus(float t, float extra, float yaw) {
 		return body(t, extra, yaw);

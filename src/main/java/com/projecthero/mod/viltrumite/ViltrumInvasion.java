@@ -126,7 +126,7 @@ public final class ViltrumInvasion {
 		}
 		MinecraftServer server = any.getServer();
 		ViltrumState st = ViltrumState.get(server);
-		if (st.stage.running()) {
+		if (st.stage.running() || com.projecthero.mod.incursion.WorldEnding.incursion(server)) { // v0.18.11: one world-ending event at a time
 			return false;
 		}
 		ViltrumScout.reset(server.overworld());

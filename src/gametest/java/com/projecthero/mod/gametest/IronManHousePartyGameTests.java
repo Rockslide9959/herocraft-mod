@@ -285,12 +285,12 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		boolean[] hit = { false }, sent = { false };
 		h.onEachTick(() -> { // (CI runs the ticks faster than land loads: the way there is kept loaded, and it is sent once it is)
 			if (h.getTick() % 40 == 1) {
-				for (int i = 0; i <= 2; i++) {
-					com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 2.0)));
+				for (int i = 0; i <= 8; i++) { // (every chunk on the way: it stands still for good in one that doesn't run)
+					com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 8.0)));
 				}
 			}
-			for (int i = 0; i <= 2 && !sent[0]; i++) {
-				if (!h.getLevel().isPositionEntityTicking(BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 2.0)))) {
+			for (int i = 0; i <= 8 && !sent[0]; i++) {
+				if (!h.getLevel().isPositionEntityTicking(BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 8.0)))) {
 					return;
 				}
 			}

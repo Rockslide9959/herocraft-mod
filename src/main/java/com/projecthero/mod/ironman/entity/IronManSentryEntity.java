@@ -1581,6 +1581,7 @@ public class IronManSentryEntity extends Entity {
 			return true;
 		}
 		if (slamAt != null) {
+			com.projecthero.mod.ironman.suit.EraThreeCall.escort(this); // (or, far from everybody, it dives into land that stands still and hangs there)
 			if (slamTop != null && (position().distanceTo(slamTop) < 1.2 || slamTicks > 14)) {
 				slamTop = null;
 			}
