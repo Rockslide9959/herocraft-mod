@@ -150,10 +150,6 @@ public final class IronManTargetScanner {
 	 * a player with a power: the power and its moves.
 	 */
 	public static void renderPanel(GuiGraphics g, Font font, Player player, IronManSuit suit, float partial) {
-		if (com.projecthero.mod.ironman.HulkbusterCore.left(player) >= 0) { // v0.18.11: a Hulkbuster's reactor counts down there
-			card = null;
-			return;
-		}
 		LivingEntity locked = com.projecthero.mod.ironman.IronManTargeting.hasTargeting(suit) ? lockTarget() : null;
 		LivingEntity t = locked != null ? locked : pick(player, range(suit), partial);
 		long now = player.level().getGameTime();

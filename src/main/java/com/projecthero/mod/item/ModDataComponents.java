@@ -137,9 +137,9 @@ public final class ModDataComponents {
 					.build());
 
 	/**
-	 * v0.16.7 (user) Hulkbuster: the per-part damage of a Hulkbuster I, kept on its CHESTPLATE stack -- six floats, 0 whole
-	 * .. 1 broken (head, torso, left arm, right arm, left leg, right leg; {@code ironman.HulkbusterParts}). Absent = whole.
-	 * Synced, so every viewer (worn body, Sentry, rack) draws the same broken limbs.
+	 * Retired: what each of a Hulkbuster's six parts had lost and the mask of the broken ones, from the time the parts had health of their
+	 * own (v0.18.11 test builds, and the V2 before). Only read, to bring such a suit over ({@code ironman.HulkbusterHealth#fromPartHealth});
+	 * it must stay registered, or those chestplates don't load.
 	 */
 	public static final DataComponentType<java.util.List<Float>> HULKBUSTER_PARTS = register("hulkbuster_parts",
 			DataComponentType.<java.util.List<Float>>builder()
@@ -153,8 +153,8 @@ public final class ModDataComponents {
 	 * ({@code ironman.HulkbusterParts#podCharges}). Absent = full.
 	 */
 	/**
-	 * v0.17.7 (user): the Hulkbuster I's destroyed armour pieces, on its CHESTPLATE -- bits 0-11 destroyed, bits 12-23 already ejected (a
-	 * replacement on its way). Absent = all whole. {@code ironman.HulkbusterParts}.
+	 * v0.17.7 (user): a Hulkbuster's (I; v0.18.11: and V2) broken parts, on its CHESTPLATE -- the low bits broken, bits 12 up already ejected
+	 * (a replacement on its way). Absent = all whole. {@code ironman.HulkbusterParts}.
 	 */
 	public static final DataComponentType<Integer> HULKBUSTER_PIECES = register("hulkbuster_pieces",
 			DataComponentType.<Integer>builder()
@@ -163,8 +163,7 @@ public final class ModDataComponents {
 					.build());
 
 	/**
-	 * v0.18.11: the critical reactor of a Hulkbuster with a broken chest: the game time it gives out at, or below 0 the ticks left while
-	 * Veronica is bringing a new one. {@code ironman.HulkbusterCore}.
+	 * Retired: the countdown of a Hulkbuster with a broken chest (v0.18.11 test builds). Never read; registered so those chestplates load.
 	 */
 	public static final DataComponentType<Long> HULKBUSTER_CORE = register("hulkbuster_core",
 			DataComponentType.<Long>builder()

@@ -225,7 +225,7 @@ public final class IronManVisorHud {
 	 *
 	 * @param name     the suit's mark ("Mk VII"), bold
 	 * @param subtitle its comic name ("Silver Centurion"), dim (dropped first when space is short)
-	 * @param parts    a Hulkbuster: its six parts too ({@link HulkbusterHealthHud})
+	 * @param parts    a Hulkbuster: which of its six parts work too ({@link HulkbusterHealthHud})
 	 * @param arcHalf  the telemetry strip's half-width (the name line keeps clear of it)
 	 */
 	public static int topLeft(GuiGraphics g, Font font, Player player, boolean retro, boolean hulkbuster, Component name, Component subtitle,
@@ -251,21 +251,19 @@ public final class IronManVisorHud {
 		int infoW = Math.max(barW, infoRight - infoX);
 		int rowH = stacked ? IronManUiLayout.VISOR_ROW_H + 9 : IronManUiLayout.VISOR_ROW_H;
 
-		// v0.18.11: a Hulkbuster's exact numbers stand under the bar they belong to, not in the dim notes (while its reactor counts down only
-		// the first: the block stays clear of the countdown)
-		List<VanillaHud.Tag> under = !parts || notes == null ? List.of()
-				: notes.subList(0, Math.min(com.projecthero.mod.ironman.HulkbusterCore.left(player) >= 0 ? 1 : rows.size(), notes.size()));
+		// v0.18.11: a Hulkbuster's exact numbers stand under the bar they belong to, not in the dim notes
+		List<VanillaHud.Tag> under = !parts || notes == null ? List.of() : notes.subList(0, Math.min(rows.size(), notes.size()));
 		if (parts && !stacked) { // ("(100%)" keeps a little air to the block's edge)
 			barW -= 3;
 		}
 		List<FormattedCharSequence> noteLines = flowTags(font, parts ? null : notes, infoW);
 		int rowsH = rows.size() * rowH + under.size() * 9;
-		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts and Veronica's pods. On a narrow screen with a lot of boss
-		// bars the panel starts under them.
-		int partsGap = parts && infoX + HulkbusterHealthHud.W > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rowsH)) : 0;
-		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 16 : 0;
+		// v0.18.11: the Hulkbuster's little body and Veronica's pods beside it. On a narrow screen with a lot of boss bars they start under them.
+		int partsW = parts ? HulkbusterHealthHud.W + 4 + podsWidth(font) : 0;
+		int partsGap = parts && infoX + partsW > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rowsH)) : 0;
+		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 3 : 0;
 		if (parts) {
-			infoW = Math.max(infoW, HulkbusterHealthHud.W + 1);
+			infoW = Math.max(infoW, partsW);
 		}
 		int rowsTopOff = name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP; // v0.17.7: no name line = the rows start at the top
 		int rowsTop = y0 + rowsTopOff;
@@ -332,11 +330,11 @@ public final class IronManVisorHud {
 			row++;
 		}
 
-		// ---- the Hulkbuster's six parts, each with its own health; together they are the integrity
+		// ---- which of the Hulkbuster's six parts work, and what Veronica has left
 		if (parts) {
 			int py = y + partsGap + 1;
-			HulkbusterHealthHud.worn(g, font, player, infoX - 1, py);
-			hulkbusterPods(g, font, player, infoX + 3, py + HulkbusterHealthHud.H + 3, infoW - 3, now);
+			HulkbusterHealthHud.worn(g, player, infoX - 1, py);
+			hulkbusterPods(g, font, player, infoX + HulkbusterHealthHud.W + 4, py + HulkbusterHealthHud.H / 2 - 4, infoW - HulkbusterHealthHud.W - 4, now);
 			y += partsH;
 		}
 
@@ -425,6 +423,11 @@ public final class IronManVisorHud {
 			p.yHeadRot = head;
 			p.yHeadRotO = headO;
 		}
+	}
+
+	/** How wide {@link #hulkbusterPods} is with its countdown. */
+	private static int podsWidth(Font font) {
+		return font.width(Component.translatable("hud.projecthero.ironman.hud.pods")) + 5 + 10 * HulkbusterParts.POD_CHARGES_MAX + 3 + font.width("0:00");
 	}
 
 	/** "Pods  [] [] []  1:24": the Veronica pod charges, the next one's countdown while one is missing (v0.17.7). */

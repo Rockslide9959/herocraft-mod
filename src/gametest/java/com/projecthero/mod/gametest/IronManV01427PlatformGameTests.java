@@ -102,7 +102,7 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 					&& IronManEnergy.platformIntegrityPerSecond(suit) == max / 240f,
 					suitId + ": the platform charges 25/s and repairs in 4 minutes");
 		}
-		// (user: "Only Hulkbusters"): those two take ten; and so does a suit that was at a House Party, until it is whole
+		// (user: "Only Hulkbusters"): those two take ten; and so does a suit that was at a House Party, until it is whole. A Hulkbuster's broken parts work again once it is whole, and not before
 		int n = 0;
 		for (String suitId : new String[] { "mark_8", "hulkbuster_2", "mark_6" }) {
 			IronManSuitPlatformBlockEntity be = platform(helper, new BlockPos(1 + 2 * n++, 2, 4));
@@ -111,6 +111,9 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 				IronManEnergy.stampStack(piece, 0f, 0f);
 				if (n == 3 && t == ArmorItem.Type.CHESTPLATE) {
 					com.projecthero.mod.ironman.suit.PartyWear.mark(piece);
+				}
+				if (n < 3 && t == ArmorItem.Type.CHESTPLATE) {
+					com.projecthero.mod.ironman.HulkbusterParts.setPieces(piece, 63, 0);
 				}
 				be.store(piece);
 			}
@@ -122,10 +125,12 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 				} else if (i == 11980) {
 					helper.assertTrue(be.suitIntegrity() < max - 0.5f, suitId + ": not whole a second early");
 					helper.assertTrue(n < 3 || com.projecthero.mod.ironman.suit.PartyWear.on(be.getItem(1)), "still worn out");
+					helper.assertTrue(n == 3 || com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(be.getItem(1)) == 63, suitId + ": still broken a second early");
 				}
 			}
 			helper.assertTrue(be.suitIntegrity() >= max - max * 0.001f, suitId + ": whole after 10 minutes, got " + be.suitIntegrity());
 			helper.assertTrue(!com.projecthero.mod.ironman.suit.PartyWear.on(be.getItem(1)), "whole again, and the party forgotten");
+			helper.assertTrue(com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(be.getItem(1)) == 0, suitId + ": every part works again");
 		}
 		helper.assertTrue(platform(helper, new BlockPos(5, 2, 1)).data.getCount() == 3,
 				"the platform menu no longer syncs a reserve value");

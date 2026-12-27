@@ -38,7 +38,6 @@ public final class IronManSuitTicker {
 		HulkbusterParts.tick(player); // v0.17.7: missing-leg slow, pod charges, auto replacement
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.tick(player); // v0.18.11: the Hulkbuster V2's parts
 		HulkbusterShield.tick(player); // v0.18.11: sealed in
-		HulkbusterCore.tick(player); // v0.18.11: the countdown of a broken chest
 		IronManArmor.enforce(player);
 		IronManHandEquip.tick(player); // v0.17.7 (user): armour put on / taken off by hand -- adopt / stamp the suit's charge
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the emergency eject hold

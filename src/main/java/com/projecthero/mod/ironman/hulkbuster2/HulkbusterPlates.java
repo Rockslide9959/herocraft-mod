@@ -29,8 +29,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 Hulkbuster V2: its six parts. Their health is {@link HulkbusterHealth}'s (shared with the Hulkbuster I); here is what a broken part
- * costs, and Veronica's spares.
+ * v0.18.11 Hulkbuster V2: its six parts on one integrity pool (2600). When one breaks is {@link HulkbusterHealth}'s (shared with the
+ * Hulkbuster I); here is what a broken part costs, and Veronica's spares.
  *
  * <p>A destroyed part stays on, wrecked, with the Hulkbuster I's penalties, until Veronica flies in a new one (quick Shift+V): the old
  * part drops off and the new one closes round the limb as it does in the suit-up. The same three charges, a minute each.
@@ -39,8 +39,6 @@ public final class HulkbusterPlates {
 	public static final String SUIT = EraThree.HULKBUSTER;
 	public static final int HEAD = HulkbusterParts.HEAD, TORSO = HulkbusterParts.TORSO, LARM = HulkbusterParts.LARM, RARM = HulkbusterParts.RARM,
 			LLEG = HulkbusterParts.LLEG, RLEG = HulkbusterParts.RLEG, COUNT = HulkbusterParts.COUNT;
-	/** A new part from Veronica comes with this much of its own health. */
-	public static final float SPARE = HulkbusterHealth.SPARE;
 	/** Walking speed lost per destroyed leg. */
 	public static final float LEG_SLOW = 0.3f;
 	private static final ResourceLocation LEG_SLOW_ID = ProjectHeroMod.id("hulkbuster_2_broken_leg");
@@ -48,6 +46,7 @@ public final class HulkbusterPlates {
 	private HulkbusterPlates() {
 	}
 
+	/** Nothing broken. */
 	public static final State WHOLE = HulkbusterHealth.whole(SUIT);
 
 	/** The parts of a suit whose chestplate is {@code chest} and which has {@code integrity} left (worn, parked or racked; both sides). */
@@ -162,7 +161,7 @@ public final class HulkbusterPlates {
 
 	/** The new part has locked on. */
 	private static void fitted(ServerPlayer p, int part) {
-		HulkbusterHealth.commit(p, HulkbusterHealth.fit(of(p), part, SPARE));
+		HulkbusterHealth.fitted(p, SUIT, part);
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
 		HulkbusterParts.spendPodCharge(chest, p.level().getGameTime());
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.fitted", name(part)).withStyle(ChatFormatting.GREEN), true);
@@ -194,6 +193,7 @@ public final class HulkbusterPlates {
 		if (s.gone(TORSO)) {
 			IronManEnergy.addEnergy(p, SUIT, -HulkbusterParts.CHEST_REGEN_PER_SECOND);
 		}
+		HulkbusterHealth.follow(chest, IronManEnergy.integrity(p, SUIT)); // repaired in full: every part is back
 	}
 
 	private static void slow(ServerPlayer p, int legsGone) {

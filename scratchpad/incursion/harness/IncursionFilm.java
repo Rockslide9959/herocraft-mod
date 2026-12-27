@@ -175,7 +175,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		}
 		if (what.contains("fight")) {
 			at(50, () -> {
-				cmd("time set 12900");
+				cmd("time set 6000");
 				heal = true;
 				server(p -> {
 					p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() - 1.5, 180, 4);
@@ -322,7 +322,9 @@ public final class IncursionFilm implements ClientModInitializer {
 		if (!created) {
 			if (m.screen instanceof TitleScreen && ++wait > 10) {
 				created = true;
-				LevelSettings s = new LevelSettings("incfilm" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+				GameRules rules = new GameRules();
+				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+				LevelSettings s = new LevelSettings("incfilm" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
 				m.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
 						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
 			}

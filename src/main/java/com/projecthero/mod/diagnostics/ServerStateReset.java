@@ -132,7 +132,6 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.clearSessionState(); // v0.17.7 (user): Mk VIII / Mk IX Sentry Mode holds
 		com.projecthero.mod.ironman.crate.HulkbusterCrate.clearSessionState(); // v0.16.7 (user) Era II: Hulkbuster crate folds
 		com.projecthero.mod.ironman.HulkbusterShield.clearSessionState(); // v0.16.7 (user): Hulkbuster hit i-frames, v0.18.11: what its suits took
-		com.projecthero.mod.ironman.HulkbusterCore.clearSessionState(); // v0.18.11: running reactor countdowns (ids only)
 		com.projecthero.mod.ironman.entity.HulkbusterPodEntity.clearSessionState(); // v0.16.7 (user): Hulkbuster mid-air builds
 		com.projecthero.mod.ironman.gantry.StarkGantry.clearSessionState(); // v0.15.4: where each suit last came from
 		com.projecthero.mod.ironman.drone.IronManDrones.clearSessionState(); // v0.14.29 agent E: Remote Pilot links

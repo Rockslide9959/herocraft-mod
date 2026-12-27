@@ -95,11 +95,6 @@ public final class IronManHud {
 	 * read from the worn chestplate every frame, so it comes back the moment a new head docks (also after a relog or a respawn).
 	 */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
-		frame(g, delta);
-		HulkbusterHealthHud.core(g, delta.getGameTimeDeltaPartialTick(false)); // v0.18.11: the countdown, whatever is left of the rest
-	}
-
-	private static void frame(GuiGraphics g, DeltaTracker delta) {
 		Player pl = Minecraft.getInstance().player;
 		if (pl != null && !Minecraft.getInstance().options.hideGui && (com.projecthero.mod.ironman.HulkbusterParts.wearing(pl)
 				&& !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(pl) || com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(pl))) {
@@ -494,7 +489,7 @@ public final class IronManHud {
 		}
 
 		boolean hulkbuster = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id());
-		boolean parts = com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null; // v0.18.11: six parts, six bars
+		boolean parts = com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null; // v0.18.11: six parts that can break
 		Component name = Component.translatable(suit.nameKey());
 
 		// ---- sharing the top edge: the telemetry strip (visor closed, Mark II+) keeps clear of the block, and on a screen too

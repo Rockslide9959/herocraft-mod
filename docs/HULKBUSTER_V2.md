@@ -84,20 +84,21 @@ Looking out level, the Cage and the Drop take the enemy nearest the crosshair: f
 
 ## Six parts
 
-| Part | Integrity | Destroyed |
-|---|---|---|
-| Head | 250 | No targeting, broken-up HUD, 15% less damage |
-| Chest | 750 | Reactor leaks 2.5 a second, no Broadside |
-| Each arm | 400 | 25% less damage; no Wrecking Ball with one, no Piledriver with none |
-| Each leg | 400 | 30% slower walk, 40% slower flight, 10% less damage; no Freight Train or Fault Line with none |
+One integrity, 2600. For every 15% lost one of the six parts breaks, at random:
 
-They add up to the suit's 2600 integrity. A hit wears the part it struck; what that part can't take goes to the chest, then to the rest.
-The rules, the countdown of a broken chest and the sealed pilot are shared with the Hulkbuster I: `IRONMAN_REFERENCE.md`, "six bars, a sealed pilot".
-The suit never mends itself (as Hulkbuster I). A destroyed part stays on, wrecked. A platform's repair mends all of them alike; one works again from 25%. **Quick Shift+V**: Veronica flies in a
-new one at half integrity (chest first, then arms, legs, head). Three spares, a minute each.
+| Part | Broken |
+|---|---|
+| Head | No targeting, broken-up HUD, 15% less damage |
+| Chest | Reactor leaks 2.5 a second, no Broadside |
+| Each arm | 25% less damage; no Wrecking Ball with one, no Piledriver with none |
+| Each leg | 30% slower walk, 40% slower flight, 10% less damage; no Freight Train or Fault Line with none |
 
-Stored on the chestplate (`HULKBUSTER_PARTS`: six damages and a mask), always read against the suit's integrity, so whatever changes the
-integrity elsewhere can never disagree with the parts.
+The rules and the sealed pilot are shared with the Hulkbuster I: `IRONMAN_REFERENCE.md`, "one integrity, random parts, a sealed pilot" (also why
+the health bar per part is gone again).
+The suit never mends itself (as Hulkbuster I). A broken part stays on, wrecked, until the suit is repaired in full. **Quick Shift+V**: Veronica
+flies in a new one (chest first, then arms, legs, head), and the suit has 10% integrity back, up to 55%. Three spares, a minute each.
+
+The broken parts are kept on the chestplate (`HULKBUSTER_PIECES`), like the Hulkbuster I's.
 
 ## Sentry Mode: the wall
 

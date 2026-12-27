@@ -80,6 +80,11 @@ public final class HulkbusterAssembly {
 		RUNS.clear();
 	}
 
+	/** Gametests: only this player's (the tests run side by side, and {@link #clearSessionState} would end the others' suit-ups). */
+	public static void forgetForTests(ServerPlayer p) {
+		RUNS.remove(p.getUUID());
+	}
+
 	/** Is the suit still going on or coming off? (Not the short linger after it.) */
 	public static boolean running(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
