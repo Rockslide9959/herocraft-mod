@@ -19,14 +19,12 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * v0.18.11 Mk XII nanotech: what is kept for one player while their suit grows on or runs off: the moments of the clip as finished pieces
- * ({@link NanoMesh}), and two small pictures. The pieces are worked out on a thread of their own, a moment ahead, and only put in place by
+ * ({@link NanoMesh}), their skin with the under-armour on it ({@link NanoSkin}) and a small picture of the suit. The pieces are worked out on a thread of their own, a moment ahead, and only put in place by
  * the render thread: however slow the computer, the game never waits for them, it shows the moment before a little longer.
  *
  * <p>Everything here belongs to the render thread but {@link Slot#job}, {@link Slot#next} and the painter while a job runs.
  */
 final class NanoBody {
-	/** The lightest scale of the weave; the picture holds the weave as parts of it. */
-	static final float WEAVE = 1.65f;
 	/** New moments a second: of a body in the world, and of the small one in the HUD. */
 	static final double RATE = 60, SMALL_RATE = 30;
 
@@ -51,15 +49,12 @@ final class NanoBody {
 	/** The clip the pieces belong to; the pieces of another are never shown. */
 	private long clip = Long.MIN_VALUE;
 	private volatile boolean failed;
-	final ResourceLocation skinId, atlasId;
-	private DynamicTexture skin, atlas;
-	private int[] skinOf, suitOf;
-	private boolean skinSlim;
-	/** What the skin's holes were cut from. */
-	private final long[] cut = new long[NanoRig.CELLS.size() + 63 >> 6];
-
+	final NanoSkin skin;
+	private final ResourceLocation atlasId;
+	private DynamicTexture atlas;
+	private int[] suitOf;
 	NanoBody(int player) {
-		skinId = ProjectHeroMod.id("nano/skin_" + player);
+		skin = new NanoSkin(ProjectHeroMod.id("nano/skin_" + player));
 		atlasId = ProjectHeroMod.id("nano/suit_" + player);
 	}
 
@@ -163,29 +158,24 @@ final class NanoBody {
 
 	// ---------------------------------------------------------------- the pictures
 
-	/**
-	 * 256 x 128 ABGR: on the left the finished mesh's weave, a pixel a scale, laid out like a skin of twice the size; from 128 on the suit's
-	 * own texels, each spot's outer layer over its inner one; white everywhere else, for the pieces that bring their own colour.
-	 */
-	static int[] picture(int[] suit) {
-		int[] to = new int[256 * 128];
+	/** 128 x 64 ABGR: on the left the suit's own texels, each spot's outer layer over its inner one; white on the right, for the pieces that bring their own colour. */
+	private static int[] picture(int[] suit) {
+		int[] to = new int[128 * 64];
 		Arrays.fill(to, -1);
 		for (Cell c : NanoRig.CELLS) {
 			Part p = NanoRig.PARTS[c.part];
-			int k = Math.min(255, (int) (255 * Math.pow(NanoUndersuit.weave(c) / WEAVE, 1 / 2.2) + .5));
-			to[(p.texV(c.f, false) * 2 + c.iv) * 256 + p.texU(c.f, false) * 2 + c.iu] = 0xFF000000 | k << 16 | k << 8 | k;
 			int i = c.iu >> 1, j = c.iv >> 1, argb = suit[(p.texV(c.f, true) + j) * 64 + p.texU(c.f, true) + i];
 			if (argb >>> 24 <= 128) {
 				argb = suit[(p.texV(c.f, false) + j) * 64 + p.texU(c.f, false) + i];
 			}
-			to[(p.texV(c.f, false) + j) * 256 + 128 + p.texU(c.f, false) + i] = 0xFF000000 | abgr(argb);
+			to[(p.texV(c.f, false) + j) * 128 + p.texU(c.f, false) + i] = 0xFF000000 | abgr(argb);
 		}
 		return to;
 	}
 
 	ResourceLocation atlas(int[] suit) {
 		if (atlas == null) {
-			atlas = new DynamicTexture(256, 128, false);
+			atlas = new DynamicTexture(128, 64, false);
 			Minecraft.getInstance().getTextureManager().register(atlasId, atlas);
 			suitOf = null;
 		}
@@ -194,89 +184,25 @@ final class NanoBody {
 			int[] from = picture(suit);
 			NativeImage image = atlas.getPixels();
 			for (int i = 0; i < from.length; i++) {
-				image.setPixelRGBA(i & 255, i >> 8, from[i]);
+				image.setPixelRGBA(i & 127, i >> 7, from[i]);
 			}
 			atlas.upload();
 		}
 		return atlasId;
 	}
 
-	/** The scale over each pixel of a 128 x 128 skin, or -1; for wide and for slim arms. */
-	private static final int[][] OVER = new int[2][];
-
-	private static int[] over(boolean slim) {
-		int[] to = OVER[slim ? 1 : 0];
-		if (to != null) {
-			return to;
-		}
-		to = new int[128 * 128];
-		Arrays.fill(to, -1);
-		for (Part p : NanoRig.PARTS) {
-			boolean arm = slim && (p.id() == NanoRig.RARM || p.id() == NanoRig.LARM);
-			for (int f = 0; f < 6; f++) {
-				boolean squeeze = arm && f != NanoRig.R && f != NanoRig.L;
-				int off = !arm ? p.texU(f, false) - p.bu() : f == NanoRig.R ? 0 : f == NanoRig.B ? 11 : f == NanoRig.L || f == NanoRig.D ? 7 : 4;
-				int w = (squeeze ? 3 : p.fw(f)) * 2, h = p.fh(f) * 2, v = p.texV(f, false) * 2, vo = p.texV(f, true) * 2;
-				int[][] cells = NanoRig.AT[p.id()][f];
-				for (int i = 0; i < w; i++) {
-					for (int j = 0; j < h; j++) {
-						int c = cells[squeeze ? i * 4 / 3 : i][j];
-						to[(v + j) * 128 + (p.bu() + off) * 2 + i] = c;
-						to[(vo + j) * 128 + (p.ou() + off) * 2 + i] = c;
-					}
-				}
-			}
-		}
-		return OVER[slim ? 1 : 0] = to;
-	}
-
-	/**
-	 * The wearer's skin for the game to draw as ever, lit and shadowed like any player's, with holes where the nanotech covers it (the
-	 * under-armour is drawn tighter than the body, which would show through it). Twice the resolution: a scale is half a pixel wide.
-	 */
-	ResourceLocation skin(int[] own, boolean slim) {
-		boolean all = skinOf != own || skinSlim != slim;
-		if (skin == null) {
-			skin = new DynamicTexture(128, 128, true);
-			Minecraft.getInstance().getTextureManager().register(skinId, skin);
-			all = true;
-		}
-		skinOf = own;
-		skinSlim = slim;
-		take(world);
-		long[] covered = (world.has && world.asked / RATE > menu.asked / SMALL_RATE - .2 ? world : menu).shown.covered;
-		if (!all && Arrays.equals(cut, covered)) {
-			return skinId;
-		}
-		int[] over = over(slim);
-		NativeImage image = skin.getPixels();
-		for (int i = 0; i < over.length; i++) {
-			int c = over[i];
-			boolean hole = c >= 0 && (covered[c >> 6] >>> c & 1) != 0;
-			if (all || c >= 0 && hole != ((cut[c >> 6] >>> c & 1) != 0)) {
-				image.setPixelRGBA(i & 127, i >> 7, hole ? 0 : abgr(own[(i >> 8) * 64 + ((i & 127) >> 1)]));
-			}
-		}
-		System.arraycopy(covered, 0, cut, 0, cut.length);
-		skin.upload();
-		return skinId;
-	}
-
-	private static int abgr(int c) {
+	static int abgr(int c) {
 		return c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF;
 	}
 
 	/** The clip is over: nothing of it is kept. */
 	void rest() {
-		if (skin != null) {
-			Minecraft.getInstance().getTextureManager().release(skinId);
-			skin = null;
-		}
+		skin.release();
 		if (atlas != null) {
 			Minecraft.getInstance().getTextureManager().release(atlasId);
 			atlas = null;
 		}
-		skinOf = suitOf = null;
+		suitOf = null;
 		if (clip != Long.MIN_VALUE) {
 			clip = Long.MIN_VALUE;
 			world = new Slot();

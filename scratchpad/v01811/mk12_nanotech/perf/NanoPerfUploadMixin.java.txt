@@ -1,0 +1,15 @@
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** TEMP-HARNESS (not shipped): counts the pictures sent to the graphics card. */
+@Mixin(com.mojang.blaze3d.platform.NativeImage.class)
+public abstract class NanoPerfUploadMixin {
+	@Inject(method = "_upload", at = @At("HEAD"))
+	private void projecthero$count(int level, int x, int y, int fromX, int fromY, int w, int h, boolean a, boolean b, boolean c, boolean d, CallbackInfo ci) {
+		com.projecthero.mod.client.NanoPerf.upload((long) w * h * 4);
+	}
+}

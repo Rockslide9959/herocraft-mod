@@ -78,7 +78,7 @@ final class NanoBugs {
 	static void plan(Minecraft mc) {
 		NanoPerf.at(NanoPerf.now(), () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		one(mc, "up, nothing", true, 92, () -> { });
-		one(mc, "down, nothing", false, 56, () -> { });
+		one(mc, "down, nothing", false, 86, () -> { });
 		one(mc, "up, turned back at once", true, 8, srv(NanoUnit::fold));
 		one(mc, "up, inventory open", true, 40, () -> mc.setScreen(new InventoryScreen(mc.player)));
 		one(mc, "down, inventory open", false, 14, () -> mc.setScreen(new InventoryScreen(mc.player)));
@@ -107,7 +107,7 @@ final class NanoBugs {
 		for (int i = 0; i < 6; i++) { // again and again: nothing may pile up
 			int k = i;
 			NanoPerf.at(NanoPerf.now(), () -> System.gc());
-			one(mc, "again " + i, k % 2 == 0, k % 2 == 0 ? 92 : 56, () -> { });
+			one(mc, "again " + i, k % 2 == 0, k % 2 == 0 ? 92 : 86, () -> { });
 		}
 		// last: log out in the middle of it
 		int t = NanoPerf.now();

@@ -1,0 +1,266 @@
+// TEMP-HARNESS: see NanoPerf. What every phase of the suit-up and suit-down costs, one table line each (modes: phases; why = also what the slow frames were busy with).
+package com.projecthero.mod.client;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.nano.NanoClip;
+import com.projecthero.mod.ironman.nano.NanoUnit;
+
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+final class NanoPhases {
+	private static final boolean NEW = NanoClip.UP_DONE < 4.2f;
+	private static final String[] UP = { "tap", "skeleton", "under-armour", "armour", "last light" }, DOWN = { "armour off", "under-armour", "skeleton", "unit" };
+	private static final double[] UP_AT = NEW ? new double[] { .35, 1.3, 2.4, 4.0, 99 } : new double[] { .58, 1.52, 2.42, 4.5, 99 };
+	private static final double[] DOWN_AT = NEW ? new double[] { 1.5, 2.7, 3.65, 99 } : new double[] { 1.1, 1.75, 2.46, 99 };
+	private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+	private static final com.sun.management.OperatingSystemMXBean OS = (com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+
+	/** Frame ns, and per phase sums: 0 render bytes, 1 worker cpu ns, 2 worker bytes, 3 uploads, 4 upload bytes, 5 process cpu ns, 6 gc ms, 7 wall ns. */
+	private static final Map<String, long[][]> ALL = new java.util.LinkedHashMap<>();
+	private static final int CAP = 60_000;
+	private static String take;
+	private static long last, lastAlloc, workId = -1;
+	private static final long[] was = new long[8];
+	private static ServerPlayer mate;
+	private static volatile long tickFrom;
+	private static final long[] TICKS = new long[20_000];
+	private static volatile int tickN;
+	private static final Map<String, long[]> TICKED = new HashMap<>();
+	private static Thread render;
+	private static volatile long frameFrom;
+	private static volatile boolean sampling;
+	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> SAMPLES = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	/** From the mixin. */
+	public static long uploads, uploadBytes;
+
+	private NanoPhases() {
+	}
+
+	private static long[] now() {
+		if (workId < 0 || THREADS.getThreadInfo(workId) == null) {
+			workId = -1;
+			for (Thread t : Thread.getAllStackTraces().keySet()) {
+				if (t.getName().equals("Project Hero nanotech")) {
+					workId = t.threadId();
+				}
+			}
+		}
+		long gc = 0;
+		for (var b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+			gc += Math.max(0, b.getCollectionTime());
+		}
+		return new long[] { 0, workId < 0 ? 0 : THREADS.getThreadCpuTime(workId), workId < 0 ? 0 : THREADS.getThreadAllocatedBytes(workId), uploads, uploadBytes, OS.getProcessCpuTime(), gc, 0 };
+	}
+
+	private static String phase() {
+		NanoClip c = NanoClip.of(Minecraft.getInstance().player);
+		if (!c.active()) {
+			return "no clip";
+		}
+		float t = c.time(Minecraft.getInstance().level.getGameTime());
+		double[] at = c.up() ? UP_AT : DOWN_AT;
+		int i = 0;
+		while (t >= at[i]) {
+			i++;
+		}
+		return c.up() ? "up " + (i + 1) + " " + UP[i] : "down " + (i + 1) + " " + DOWN[i];
+	}
+
+	private static int looked;
+	private static void frame() {
+		long now = System.nanoTime();
+		frameFrom = now;
+		if (take != null && last != 0) {
+			String key = take + " | " + phase();
+			long[][] a = ALL.computeIfAbsent(key, k -> new long[][] { new long[CAP], new long[8], new long[1] });
+			long alloc = THREADS.getCurrentThreadAllocatedBytes(), took = now - last;
+			if (a[2][0] < CAP) {
+				a[0][(int) a[2][0]++] = took;
+			}
+			a[1][0] += alloc - lastAlloc;
+			a[1][7] += took;
+			if (++looked % 8 == 0) { // looking costs, too
+				long[] n = now();
+				for (int i = 1; i < 7; i++) {
+					if (n[i] >= was[i]) {
+						a[1][i] += n[i] - was[i];
+					}
+					was[i] = n[i];
+				}
+			}
+			if (sampling) {
+				slow(key, last, now, took);
+			}
+		}
+		last = System.nanoTime();
+		lastAlloc = THREADS.getCurrentThreadAllocatedBytes();
+	}
+
+	private static void slow(String key, long from, long to, long took) {
+		Map<String, Integer> n = new HashMap<>();
+		Object[] s;
+		int all = 0;
+		while ((s = SAMPLES.peek()) != null && (long) s[0] < to) {
+			SAMPLES.poll();
+			if ((long) s[0] < from) {
+				continue;
+			}
+			all++;
+			StackTraceElement[] st = (StackTraceElement[]) s[1];
+			StringBuilder b = new StringBuilder();
+			int shown = 0;
+			for (int i = 0; i < st.length && shown < 7; i++) {
+				String c = st[i].getClassName();
+				if (i < 3 || c.contains("projecthero")) {
+					b.append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(st[i].getMethodName()).append(':').append(st[i].getLineNumber()).append(" < ");
+					shown++;
+				}
+			}
+			n.merge(b.toString(), 1, Integer::sum);
+		}
+		if (took > 22_000_000L) {
+			StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "SLOW %.0f ms in %s, %d looks:", took / 1e6, key, all));
+			n.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(6).forEach(e -> b.append("\n[PERF]     ").append(e.getValue()).append("x ").append(e.getKey()));
+			System.out.println("[PERF] " + b);
+		}
+	}
+
+	private static void begin(String name) {
+		NanoPerf.at(NanoPerf.now(), () -> {
+			take = name;
+			tickN = 0;
+			long[] n = now();
+			System.arraycopy(n, 0, was, 0, 8);
+			last = 0;
+		});
+	}
+
+	private static void end() {
+		NanoPerf.at(NanoPerf.now(), () -> {
+			long[] t = Arrays.copyOf(TICKS, Math.min(tickN, TICKS.length)), old = TICKED.getOrDefault(take, new long[0]), both = Arrays.copyOf(old, old.length + t.length);
+			System.arraycopy(t, 0, both, old.length, t.length);
+			TICKED.put(take, both);
+			take = null;
+		});
+		NanoPerf.advance(1);
+	}
+
+	/** Wearing, off, on: one round. */
+	private static void round(String name, boolean two) {
+		NanoPerf.at(NanoPerf.now(), () -> NanoPerf.server(p -> {
+			NanoPerf.folded(p);
+			if (two) {
+				NanoPerf.folded(mate);
+			}
+		}));
+		NanoPerf.advance(18);
+		begin(name);
+		NanoPerf.at(NanoPerf.now() + 2, () -> NanoPerf.server(p -> both(p, two, true)));
+		NanoPerf.advance(NEW ? 90 : 122);
+		end();
+		NanoPerf.advance(12);
+		begin(name + " | wearing");
+		NanoPerf.advance(36);
+		end();
+		begin(name);
+		NanoPerf.at(NanoPerf.now() + 2, () -> NanoPerf.server(p -> both(p, two, false)));
+		NanoPerf.advance(NEW ? 90 : 72);
+		end();
+	}
+
+	private static void both(ServerPlayer p, boolean two, boolean up) {
+		for (ServerPlayer q : two ? new ServerPlayer[] { p, mate } : new ServerPlayer[] { p }) {
+			if (!(up ? NanoUnit.unfold(q) : NanoUnit.fold(q))) {
+				System.out.println("[PERF] refused: up " + up + " " + q.getScoreboardName());
+			}
+		}
+	}
+
+	private static void mock(ServerPlayer p) {
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Second"), false);
+		mate = new ServerPlayer(p.server, p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+		var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		p.server.getPlayerList().placeNewPlayer(conn, mate, cookie);
+		mate.setGameMode(GameType.SURVIVAL);
+		TonyStark.grant(mate);
+		mate.moveTo(p.getX() + 1.3, p.getY(), p.getZ(), p.getYRot(), 0f);
+	}
+
+	static void plan(Minecraft mc, boolean why) {
+		render = Thread.currentThread();
+		HudRenderCallback.EVENT.register((g, d) -> frame());
+		ServerTickEvents.START_SERVER_TICK.register(s -> tickFrom = System.nanoTime());
+		ServerTickEvents.END_SERVER_TICK.register(s -> {
+			if (tickN < TICKS.length) {
+				TICKS[tickN++] = System.nanoTime() - tickFrom;
+			}
+			if (mate != null) {
+				NanoUnit.tick(mate);
+			}
+		});
+		sampling = why;
+		if (why) {
+			Thread t = new Thread(() -> {
+				while (true) {
+					SAMPLES.add(new Object[] { System.nanoTime(), take != null ? render.getStackTrace() : new StackTraceElement[0] });
+					java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+				}
+			});
+			t.setDaemon(true);
+			t.start();
+		}
+		NanoPerf.at(NanoPerf.now(), () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		round("1 the first ever", false);
+		for (int i = 0; i < (why ? 1 : 3); i++) {
+			round("2 later, from outside", false);
+		}
+		NanoPerf.at(NanoPerf.now(), () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		for (int i = 0; i < (why ? 1 : 2); i++) {
+			round("3 first person", false);
+		}
+		NanoPerf.at(NanoPerf.now(), () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			NanoPerf.server(NanoPhases::mock);
+		});
+		NanoPerf.advance(20);
+		for (int i = 0; i < (why ? 1 : 2); i++) {
+			round("4 two players", true);
+		}
+		NanoPerf.at(NanoPerf.now(), NanoPhases::print);
+		NanoPerf.advance(5);
+	}
+
+	private static void print() {
+		System.out.println("[PERF] PHASES " + (NEW ? "new" : "old") + " build, " + Runtime.getRuntime().availableProcessors() + " threads, heap " + (Runtime.getRuntime().maxMemory() >> 20) + " MB");
+		ALL.forEach((k, a) -> {
+			int n = (int) a[2][0];
+			if (n < 3) {
+				return;
+			}
+			long[] f = Arrays.copyOf(a[0], n), s = a[1];
+			Arrays.sort(f);
+			double sec = s[7] / 1e9;
+			System.out.println(String.format(Locale.ROOT,
+					"[PERF] %-46s %5d frames %5.1f s | ms typical %5.2f slowest5%% %5.2f worst %5.1f | render %4d KB/frame | worker %3.0f%% of a thread %5.0f KB/s | uploads %4.0f/s %6.0f KB/s | game cpu %4.1f threads | gc %d ms", k, n, sec,
+					f[n / 2] / 1e6, f[n * 95 / 100] / 1e6, f[n - 1] / 1e6, s[0] / n / 1024, s[1] / 1e7 / sec, s[2] / 1024. / sec, s[3] / sec, s[4] / 1024. / sec, s[5] / 1e9 / sec, s[6]));
+		});
+		TICKED.forEach((k, t) -> {
+			if (t.length > 0) {
+				Arrays.sort(t);
+				System.out.println(String.format(Locale.ROOT, "[PERF] server tick, %-34s typical %.2f slowest5%% %.2f worst %.1f ms", k, t[t.length / 2] / 1e6, t[t.length * 95 / 100] / 1e6, t[t.length - 1] / 1e6));
+			}
+		});
+	}
+}
