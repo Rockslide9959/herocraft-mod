@@ -697,12 +697,14 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		try {
 			var tf = Class.forName("com.projecthero.mod.client.shangchi.RingFlight").getDeclaredField("TRACKS");
 			tf.setAccessible(true);
+			masters();
 			Object track = ((Map<?, ?>) tf.get(null)).get(mc.player.getUUID());
 			if (track == null) {
 				return;
 			}
 			Object[] v = (Object[]) get(track, "views");
 			boolean touch = false, any = false;
+			StringBuilder pairs = new StringBuilder();
 			for (int i = 0; i < 10; i++) {
 				for (int j = i + 1; j < 10; j++) {
 					if ((Integer) get(v[i], "phase") != 2 || (Integer) get(v[j], "phase") != 2 || (Boolean) get(v[i], "onArm") || (Boolean) get(v[j], "onArm")) {
@@ -719,17 +721,72 @@ public final class ShangFilmHarness implements ClientModInitializer {
 					Vec3 u = l < 1.0e-6 ? new Vec3(1, 0, 0) : d.scale(1 / l);
 					double air = l - across((org.joml.Quaternionf) get(a, "rot"), ra, (Float) get(a, "half"), u) - across((org.joml.Quaternionf) get(b, "rot"), rb, (Float) get(b, "half"), u);
 					touch |= air < 0;
+					if (air < 0) {
+						pairs.append(String.format(java.util.Locale.ROOT, " %d/%d %.2f(%.2f)", i, j, air, l));
+					}
 					if (air < nearest) {
 						nearest = air;
 						who = i + "/" + j + " frame " + recN + " middles " + String.format("%.2f", l);
 					}
 				}
 			}
+			if (Boolean.getBoolean("shfilm.log")) {
+				StringBuilder sb = new StringBuilder("[HARNESS] air " + recN + " TOUCH" + pairs + " |");
+				double low = 9;
+				for (int i = 0; i < 10; i++) {
+					Object a = get(v[i], "at");
+					Vec3 p = ((Vec3) get(a, "pos")).subtract(mc.player.position());
+					sb.append(String.format(java.util.Locale.ROOT, " %d%s%.2f,%.2f,%.2f", (Integer) get(v[i], "phase"), (Boolean) get(v[i], "onArm") ? "a" : ":", p.x, p.y, p.z));
+				}
+				System.out.println(sb.append(String.format(java.util.Locale.ROOT, " t=%.2f", ticks + mc.getTimer().getGameTimeDeltaPartialTick(false))));
+			}
 			looked += any ? 1 : 0;
 			touching += touch ? 1 : 0;
 		} catch (Exception e) {
 			System.out.println("[HARNESS] error: " + e);
 		}
+	}
+
+	/** The Temple Master's, of any build: whoever keeps a MasterCourt.Rings. */
+	private static void masters() throws Exception {
+		for (var e : mc.level.entitiesForRendering()) {
+			if (!(e instanceof com.projecthero.mod.shangchi.temple.TempleMaster m)) {
+				continue;
+			}
+			Object k = m.rings;
+			if (k == null) {
+				continue;
+			}
+			Object[] home = (Object[]) get(k, "home");
+			Vec3[] at = (Vec3[]) get(k, "at"), axis = (Vec3[]) get(k, "axis");
+			float[] r = (float[]) get(k, "r");
+			boolean[] arm = (boolean[]) get(k, "arm");
+			boolean any = false, touch = false;
+			for (int i = 0; i < 10; i++) {
+				for (int j = i + 1; j < 10; j++) {
+					if (home[i] == null || home[j] == null || arm[i] || arm[j] || r[i] < 0.15f || r[j] < 0.15f) {
+						continue;
+					}
+					any = true;
+					Vec3 d = at[i].subtract(at[j]);
+					double l = d.length();
+					Vec3 u = l < 1.0e-6 ? new Vec3(1, 0, 0) : d.scale(1 / l);
+					double air = l - flat(axis[i], r[i], u) - flat(axis[j], r[j], u);
+					touch |= air < 0;
+					if (air < nearest) {
+						nearest = air;
+						who = "master " + i + "/" + j + " frame " + recN + " middles " + String.format("%.2f", l);
+					}
+				}
+			}
+			looked += any ? 1 : 0;
+			touching += touch ? 1 : 0;
+		}
+	}
+
+	private static double flat(Vec3 axis, float r, Vec3 u) {
+		double c = Math.abs(axis.normalize().dot(u));
+		return (r + 1.14 * com.projecthero.mod.shangchi.rings.RingPaths.thick(r)) * Math.sqrt(Math.max(0, 1 - c * c)) + r * 0.1 * c;
 	}
 
 	private static Object[] cluster(int t, double x, double y, double z) {
@@ -871,7 +928,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 		}
 		int t = ++ticks;
 		if (t == 10) {
-			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), Integer.getInteger("shfilm.w", 854), Integer.getInteger("shfilm.h", 480));
 		}
 		if (t == 20) {
 			mc.options.fov().set(70);

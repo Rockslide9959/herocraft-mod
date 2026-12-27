@@ -109,8 +109,9 @@ public final class RingHome {
 	private float r0 = FLY, half0 = FLY * BAND;
 	// among the others: its lane (-1: none yet), the way out to it, where it is beside the way, and how much room the blocks leave
 	private int lane = -1;
+	private int /** who it has once been clear of (bits) */ clear;
 	private Vec3 across, beside = Vec3.ZERO, pushed = Vec3.ZERO, vel = Vec3.ZERO, tangent = Vec3.ZERO;
-	private double room = 1, crowd, spread, age, moved, hung;
+	private double room = 1, crowd, spread, age, hung, /** since it hangs or flies among the others */ lived;
 
 	/** {@code speed}: where to and how fast it flies when it turns (blocks a tick); {@code pace}: times every speed (his four-piece set). */
 	public RingHome(Sight sight, int ring, Vec3 from, Vec3 speed, List<Vec3> corners, double pace) {
@@ -356,8 +357,8 @@ public final class RingHome {
 			spread += (Mth.clamp(1 - close, 0, 1) - spread) * (1 - Math.exp(-dt / 2.5));
 			v = Math.max(most, Math.min(next, v - (0.4 + 0.3 * v) * dt));
 			s += v * dt;
-			moved += v * dt;
 		}
+		lived += dt;
 		if (wait) {
 			hung += dt;
 		}
@@ -395,25 +396,45 @@ public final class RingHome {
 		r = RingPaths.fit(Mth.lerp(open, r0, size));
 		half = Mth.lerp(open, half0, size * BAND);
 		if (dt > 0) {
-			keepOff(arm, near, order, me);
+			keepOff(dt, arm, near, order, me);
 			vel = pos.subtract(was).scale(1 / dt);
 		}
 		last = pos;
 	}
 
 	/** Whatever happened: it never touches one that flies before it. */
-	private void keepOff(Arm arm, double near, List<RingHome> order, int me) {
+	private void keepOff(double dt, Arm arm, double near, List<RingHome> order, int me) {
 		Vec3 low = arm.feet().add(0, 0.2, 0), high = arm.feet().add(0, arm.height(), 0);
+		double ease = 0.45 * dt * Math.min(1, lived / 2); // (right where they started they draw apart smoothly)
 		for (int k = 0; k < 3; k++) {
 			boolean fine = true;
 			for (int i = 0; i < me; i++) {
 				RingHome o = order.get(i);
 				double air = apart(this, o);
-				if (air >= AIR || o.moved + moved < 0.8 && born.distanceToSqr(o.born) < 0.5) { // (right where they started they still draw apart)
+				if (air >= AIR) {
+					clear |= 1 << o.ring;
 					continue;
 				}
-				Vec3 d = pos.subtract(o.pos), by = (d.lengthSqr() < 1.0e-4 ? across : d.normalize()).scale(AIR - air);
-				if (sight.free(pos, pos.add(by.normalize().scale(by.length() + reach()))) < Double.MAX_VALUE || to(pos.add(by), low, high) < Math.min(0.6, to(pos, low, high))) {
+				double far = AIR - air;
+				if ((clear & 1 << o.ring) == 0 && (o.clear & 1 << ring) == 0 && Math.min(o.lived, lived) < 6) {
+					far = Math.min(far, ease);
+					ease -= far;
+					if (far < 1.0e-4) {
+						continue;
+					}
+				}
+				Vec3 d = pos.subtract(o.pos), by = aside((d.lengthSqr() < 1.0e-4 ? across : d.normalize()).scale(far), low, high);
+				if (by == null) { // no room beside it (a doorway): it drops back
+					double back = Math.min(Math.max(far, 0.05), s);
+					Vec3 step = smooth(s - back, all).subtract(smooth(s, all));
+					if (step.lengthSqr() < 1.0e-6 || sight.free(pos, pos.add(step)) < Double.MAX_VALUE) {
+						continue;
+					}
+					s -= back;
+					left = all - s;
+					v *= 0.8;
+					pos = pos.add(step);
+					fine = false;
 					continue;
 				}
 				fine = false;
@@ -424,6 +445,24 @@ public final class RingHome {
 				break;
 			}
 		}
+	}
+
+	/** That step, or as long a one level or upright if the ground, a block or he is there; null if there is no room at all. */
+	private Vec3 aside(Vec3 by, Vec3 low, Vec3 high) {
+		double l = by.length(), him = Math.min(0.6, to(pos, low, high));
+		Vec3 flat = new Vec3(by.x, 0, by.z), level = flat.length() > l * 0.05 ? flat : new Vec3(across.x, 0, across.z);
+		for (int k = 0; k < 4; k++) {
+			Vec3 d = k == 0 ? by : k == 1 ? level : k == 2 ? new Vec3(-level.z, 0, level.x) : new Vec3(0, by.y < 0 ? 1 : -1, 0);
+			if (d.lengthSqr() < 1.0e-8) {
+				continue;
+			}
+			d = d.normalize();
+			Vec3 step = d.scale(l);
+			if (sight.free(pos, pos.add(d.scale(l + reach()))) == Double.MAX_VALUE && to(pos.add(step), low, high) >= him) {
+				return step;
+			}
+		}
+		return null;
 	}
 
 	/** Beside the way: to its own lane, away from whoever is too near, and not into a block or him. */
@@ -470,8 +509,17 @@ public final class RingHome {
 			push = push.normalize().scale(0.7);
 		}
 		pushed = pushed.add(push.scale(1 - Math.exp(-dt / 0.9))).scale(Math.exp(-dt / 5));
-		beside = beside.add(want.subtract(beside).scale(1 - Math.exp(-dt / Math.min(1.3, 0.8 + age * 0.1))));
+		beside = beside.add(want.subtract(beside).scale(1 - Math.exp(-dt / Math.min(1.3, 0.8 + lived * 0.1))));
 		Vec3 sum = beside.add(pushed);
+		if (Math.abs(sum.y) > 0.02) { // the ground or a ceiling: only that far up or down, and all the way aside
+			double clear = sight.free(mid, mid.add(0, sum.y + Math.signum(sum.y) * 0.36, 0));
+			if (clear < Double.MAX_VALUE) {
+				double k = Math.min(1, Math.max(0, clear - 0.36) / Math.abs(sum.y));
+				beside = beside.multiply(1, k, 1);
+				pushed = pushed.multiply(1, k, 1);
+				sum = beside.add(pushed);
+			}
+		}
 		double l = sum.length();
 		if (l > 0.02) {
 			// the blocks beside the way, here and a little further on

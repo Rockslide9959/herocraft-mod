@@ -1057,10 +1057,13 @@ public class ShangChiGameTests implements FabricGameTest {
 	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void ringsNeverFlyHomeInsideOneAnother(GameTestHelper helper) {
-		RingHome.Sight open = (a, b) -> Double.MAX_VALUE;
+		// level ground at his feet
+		RingHome.Sight open = (a, b) -> b.y >= 0 || a.y <= b.y ? Double.MAX_VALUE : Math.max(0, a.y) / (a.y - b.y) * a.distanceTo(b);
 		Vec3 still = Vec3.ZERO;
 		// (from the very same point they need a moment to draw apart; "most" is how much later than one alone the last may land)
-		Return[] all = { new Return("one spot", 10, i -> new Vec3(0, 1.5, 15), 5, i -> 0, still, 0, 7), new Return("far off", 10, i -> new Vec3(3, 4, 40), 5, i -> 0, still, 0, 7),
+		Return[] all = { new Return("one spot", 10, i -> new Vec3(0, 1.5, 15), 5, i -> 0, still, 0, 7), new Return("a tight crowd", 10, i -> new Vec3(Math.cos(i * 2.4) * i * 0.09, 1.6 + Math.sin(i * 2.4) * i * 0.09, 11), 5, i -> 0, still, 0, 9),
+				new Return("far off", 10, i -> new Vec3(3, 4, 40), 5, i -> 0, still, 0, 7),
+				new Return("hanging in a heap till called", 10, i -> new Vec3(1 + i % 4 * 0.2, 0.5 + i / 4 * 0.15, 11), 5, i -> 1 + i % 5 * 1.5, still, 0, 16),
 				new Return("called one by one", 10, i -> new Vec3(0, 1.5, 14), 5, i -> 9 - i, still, 0, 11), new Return("one late", 10, i -> new Vec3(0, 1.5, 16), 5, i -> i == 4 ? 6 : 0, still, 0, 8),
 				new Return("side by side", 10, i -> new Vec3((i % 5 - 2) * 0.8, 1 + i / 5 * 0.8, 12), 0, i -> 0, still, 0, 8),
 				new Return("round him", 10, i -> new Vec3(Math.cos(i * 0.628) * 2, 1.3, Math.sin(i * 0.628) * 2), 0, i -> 0, still, 0, 14),
@@ -1089,8 +1092,15 @@ public class ShangChiGameTests implements FabricGameTest {
 			}
 			java.util.List<RingHome> flying = new java.util.ArrayList<>();
 			for (int i = first; i < end; i++) {
-				if (f[i] == null && t >= c.leaves.applyAsDouble(i)) {
+				boolean hangs = c.what.startsWith("hanging");
+				if (f[i] != null && f[i].waits() && t >= c.leaves.applyAsDouble(i)) {
+					f[i].turn(Vec3.ZERO, java.util.List.of());
+				}
+				if (f[i] == null && (hangs || t >= c.leaves.applyAsDouble(i))) {
 					f[i] = new RingHome(sight, i, c.from.apply(i), Vec3.ZERO, java.util.List.of(), 1).was(new org.joml.Quaternionf(), RingHome.FLY, RingHome.FLY * RingHome.BAND);
+					if (hangs) {
+						f[i].waiting();
+					}
 				}
 				if (f[i] != null && !sits[i]) {
 					flying.add(f[i]);
@@ -1104,7 +1114,7 @@ public class ShangChiGameTests implements FabricGameTest {
 					landed++;
 				}
 				for (RingHome b : flying) {
-					if (b.ring > a.ring && !(a.onArm() && b.onArm()) && t - Math.max(c.leaves.applyAsDouble(a.ring), c.leaves.applyAsDouble(b.ring)) >= c.apartAfter) {
+					if (b.ring > a.ring && !(a.onArm() && b.onArm()) && t - (c.what.startsWith("hanging") ? 0 : 1) * Math.max(c.leaves.applyAsDouble(a.ring), c.leaves.applyAsDouble(b.ring)) >= c.apartAfter) {
 						double air = RingHome.apart(a, b);
 						if (air <= 0.01) {
 							helper.fail(c.what + " at " + fps + " fps, tick " + t + ": " + a.ring + " and " + b.ring + " touch (" + air + ")");
