@@ -29,5 +29,6 @@ public final class CityVillagers {
 		} else if (prof == VillagerProfession.LIBRARIAN) {
 			CityServices.tickLibrarian(v, level);
 		}
+		com.projecthero.mod.city.big.Citizens.steer(v, level);
 	}
 }

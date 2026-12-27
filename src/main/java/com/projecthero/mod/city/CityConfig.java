@@ -39,6 +39,8 @@ public final class CityConfig {
 		public int spacingBlocks = 3200;
 		/** How many villagers a new City starts out with (at 600 blocks; a smaller or larger one has its share). */
 		public int villagers = 250;
+		/** Villagers of a big City have names, homes, jobs and a day of their own. Off: ordinary villagers. */
+		public boolean villagerLives = true;
 	}
 
 	/** The self-repairing city (damage tracking, Repair Worker trips). */

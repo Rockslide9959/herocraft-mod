@@ -1400,7 +1400,8 @@ public final class CityRepair {
 		});
 		data.setDirty();
 		CityConfig.Repair cfg = CityConfig.repair();
-		long staff = rec.builders.values().stream().filter(b -> !b.relief).count();
+		// (the builders of a big City who are too far away to be villagers right now count as well)
+		long staff = Math.max(rec.builders.values().stream().filter(b -> !b.relief).count(), com.projecthero.mod.city.big.Citizens.builders(level, city.id()));
 		if (staff >= buildersFor(city) || rec.lastHire < 0) {
 			rec.lastHire = now; // the clock only runs while the City is short of builders
 			return;

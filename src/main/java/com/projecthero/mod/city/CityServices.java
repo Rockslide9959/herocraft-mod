@@ -243,6 +243,11 @@ public final class CityServices {
 		FIRE_SINCE.put(ff.getUUID(), now);
 	}
 
+	/** Is this firefighter on the way to a fire (or putting one out)? */
+	public static boolean atAFire(Villager v) {
+		return FIRE_SINCE.containsKey(v.getUUID());
+	}
+
 	static void douse(ServerLevel level, Villager ff, BlockPos fire) {
 		level.setBlock(fire, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		level.playSound(null, fire, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.7f, 1.0f);

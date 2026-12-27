@@ -69,6 +69,9 @@ public final class BigCities {
 		if (p == null) {
 			return false;
 		}
+		if (Citizens.active() && Citizens.get(level).town(p.id()) != null) {
+			return Citizens.isFull(level, p);
+		}
 		long now = level.getGameTime();
 		if (p.countedAt == Long.MIN_VALUE || now - p.countedAt > 400 || now < p.countedAt) {
 			p.countedAt = now;
@@ -101,6 +104,7 @@ public final class BigCities {
 			}
 		});
 		BigCityPlacer.initialize();
+		Citizens.initialize();
 	}
 
 	/** Is this chunk a big City's, so that other places, trees and ponds stay out? */
@@ -158,5 +162,6 @@ public final class BigCities {
 		Drawings.clear();
 		Models.clear();
 		BigCityPlacer.clear();
+		Citizens.clear();
 	}
 }

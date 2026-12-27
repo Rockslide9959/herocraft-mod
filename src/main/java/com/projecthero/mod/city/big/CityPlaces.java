@@ -1,0 +1,302 @@
+package com.projecthero.mod.city.big;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+import com.projecthero.mod.city.CityBlocks;
+
+import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+
+/**
+ * City v2 part 3: where people can live, work and go in a big City, read from the plan alone (no chunk needs to be
+ * loaded). Worked out once on a worker thread, like {@link StreetNet}; {@link #of} answers null until it is done.
+ */
+public final class CityPlaces {
+	/** Somewhere to stand, {@code lot} being the building's place in {@link CityPlan#lots()}. */
+	public record Spot(int lot, BlockPos pos) {
+	}
+
+	public record Home(int lot, BlockPos bed, BlockPos stand) {
+	}
+
+	public record Job(int lot, BlockPos site, BlockPos stand, VillagerProfession profession) {
+	}
+
+	/** What people go out for. */
+	public enum Outing {
+		LUNCH, SHOP, PARK, SCHOOL, STATION
+	}
+
+	public final StreetNet net;
+	/** Beds in houses and flats, building by building. */
+	public final List<Home> homes = new ArrayList<>();
+	/** Workplaces in the order they are filled: police, builders, hospital and so on first, then a bit of everything. */
+	public final List<Job> jobs = new ArrayList<>();
+	public final Map<Outing, List<Spot>> outings = new EnumMap<>(Outing.class);
+	/** The middle of the market and of downtown: where people like to go in their free time. */
+	public final List<BlockPos> busy = new ArrayList<>();
+	/** The City's bell (where a villager's brain wants to meet the others), or null. */
+	public final BlockPos bell;
+
+	private static final Map<Block, VillagerProfession> TRADES = new HashMap<>();
+
+	public static CityPlaces of(CityPlan plan) {
+		CompletableFuture<CityPlaces> f = plan.places;
+		if (f == null) {
+			synchronized (plan) {
+				f = plan.places;
+				if (f == null) {
+					plan.places = f = CompletableFuture.supplyAsync(() -> now(plan), Util.backgroundExecutor());
+				}
+			}
+		}
+		return f.getNow(null);
+	}
+
+	/** Worked out here and now (tests). */
+	public static CityPlaces now(CityPlan plan) {
+		return new CityPlaces(plan);
+	}
+
+	private CityPlaces(CityPlan plan) {
+		this.net = StreetNet.now(plan);
+		for (Outing o : Outing.values()) {
+			outings.put(o, new ArrayList<>());
+		}
+		List<Job> found = new ArrayList<>();
+		BlockPos ring = null;
+		for (int i = 0; i < plan.lots.size(); i++) {
+			Lot l = plan.lots.get(i);
+			Model m = Models.of(l);
+			boolean living = livesHere(l.type());
+			for (int y = Math.max(m.lowest(), -4); y <= m.highest(); y++) {
+				for (int z = 0; z < m.d; z++) {
+					for (int x = 0; x < m.w; x++) {
+						BlockState s = m.at(x, y, z, 0);
+						if (s == null || s.isAir()) {
+							continue;
+						}
+						if (s.getBlock() instanceof BedBlock) {
+							if (living && s.getValue(BedBlock.PART) == BedPart.HEAD) {
+								BlockPos stand = beside(plan, l, m, x, y, z);
+								if (stand != null) {
+									homes.add(new Home(i, world(plan, l, x, y, z), stand));
+								}
+							}
+							continue;
+						}
+						if (s.getBlock() instanceof BellBlock && ring == null) {
+							ring = world(plan, l, x, y, z);
+						}
+						VillagerProfession p = trade(s);
+						BlockPos stand = p == null ? null : beside(plan, l, m, x, y, z);
+						if (stand != null) {
+							found.add(new Job(i, world(plan, l, x, y, z), stand, p));
+						}
+					}
+				}
+			}
+			outing(plan, i, l, m);
+		}
+		this.bell = ring;
+		for (int d = 0; d < plan.type.length; d++) {
+			if (plan.type[d] == District.MARKET || plan.type[d] == District.DOWNTOWN) {
+				int[] q = plan.crossing(d);
+				busy.add(new BlockPos(plan.cx + q[0], plan.level[d], plan.cz + q[1]));
+			}
+		}
+		fillOrder(plan, found);
+	}
+
+	private static boolean livesHere(String t) {
+		return switch (t) {
+			case "house", "rowhouse", "oldhouse", "villa", "midrise", "skyscraper", "shop", "farmhouse", "old/apartment_tower", "old/brownstone_walkup" -> true;
+			default -> false;
+		};
+	}
+
+	/** The profession a block is the workplace of, or null. */
+	static VillagerProfession trade(BlockState s) {
+		synchronized (TRADES) {
+			if (TRADES.containsKey(s.getBlock())) {
+				return TRADES.get(s.getBlock());
+			}
+			VillagerProfession found = null;
+			var poi = PoiTypes.forState(s).orElse(null);
+			if (poi != null) {
+				for (VillagerProfession p : BuiltInRegistries.VILLAGER_PROFESSION) {
+					if (p != VillagerProfession.NONE && p != VillagerProfession.NITWIT && p.heldJobSite().test(poi)) {
+						found = p;
+						break;
+					}
+				}
+			}
+			TRADES.put(s.getBlock(), found);
+			return found;
+		}
+	}
+
+	private static BlockPos world(CityPlan plan, Lot l, int x, int y, int z) {
+		return new BlockPos(plan.cx + l.toU(x, z), l.level() + y, plan.cz + l.toV(x, z));
+	}
+
+	// ---------------------------------------------------------------- room to stand
+
+	private static boolean free(Model m, int x, int y, int z) {
+		if (x < 0 || z < 0 || x >= m.w || z >= m.d) {
+			return false;
+		}
+		BlockState s = m.at(x, y, z, 0);
+		return s == null ? y > 0 : s.getFluidState().isEmpty() && !s.is(BlockTags.FIRE) && s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(Direction.Axis.Y) < 0.1;
+	}
+
+	static boolean canStand(Model m, int x, int y, int z) {
+		if (!free(m, x, y, z) || !free(m, x, y + 1, z)) {
+			return false;
+		}
+		BlockState under = m.at(x, y - 1, z, 0);
+		return under == null ? y == 1 : under.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP);
+	}
+
+	/** Where somebody using the block at this cell stands: next to it, on the same floor. */
+	private static BlockPos beside(CityPlan plan, Lot l, Model m, int x, int y, int z) {
+		for (int dy = 0; dy >= -1; dy--) {
+			for (int r = 1; r <= 2; r++) {
+				for (int dz = -r; dz <= r; dz++) {
+					for (int dx = -r; dx <= r; dx++) {
+						if (Math.abs(dx) + Math.abs(dz) == r && canStand(m, x + dx, y + dy, z + dz)) {
+							return world(plan, l, x + dx, y + dy, z + dz);
+						}
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Up to {@code most} spots on the ground floor (or lawn) of a lot, spread over it. */
+	private static List<BlockPos> standing(CityPlan plan, Lot l, Model m, int most) {
+		List<int[]> all = new ArrayList<>();
+		for (int z = 1; z < m.d - 1; z++) {
+			for (int x = 1; x < m.w - 1; x++) {
+				if (canStand(m, x, 1, z) && canStand(m, x + 1, 1, z) && canStand(m, x, 1, z + 1)) {
+					all.add(new int[] {x, z});
+				}
+			}
+		}
+		List<BlockPos> out = new ArrayList<>();
+		int n = Math.min(most, all.size());
+		for (int k = 0; k < n; k++) {
+			int[] c = all.get((int) ((k + 0.5) * all.size() / n));
+			out.add(world(plan, l, c[0], 1, c[1]));
+		}
+		return out;
+	}
+
+	private void outing(CityPlan plan, int lot, Lot l, Model m) {
+		String t = l.type();
+		Outing o = null;
+		Outing also = null;
+		int most = 6;
+		switch (t) {
+			case "diner" -> o = Outing.LUNCH;
+			case "stalls", "old/market_square" -> {
+				o = Outing.SHOP;
+				also = Outing.LUNCH;
+				most = 24;
+			}
+			case "supermarket" -> {
+				o = Outing.SHOP;
+				most = 10;
+			}
+			case "shop" -> {
+				o = Outing.SHOP;
+				most = 2;
+			}
+			case "plaza" -> {
+				o = Outing.PARK;
+				also = Outing.LUNCH;
+				most = 8;
+			}
+			case "park_pond", "park_sports", "park_gardens", "park_stage" -> {
+				o = Outing.PARK;
+				most = 30;
+			}
+			case "playground", "garden", "library", "museum", "gym" -> o = Outing.PARK;
+			case "school" -> {
+				o = Outing.SCHOOL;
+				most = 16;
+			}
+			case "old/train_station" -> {
+				o = Outing.STATION;
+				most = 8;
+			}
+			default -> {
+			}
+		}
+		if (o == null) {
+			return;
+		}
+		for (BlockPos p : standing(plan, l, m, most)) {
+			outings.get(o).add(new Spot(lot, p));
+			if (also != null) {
+				outings.get(also).add(new Spot(lot, p));
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- who is needed first
+
+	private static boolean serves(Job j, CityPlan plan) {
+		String t = plan.lots.get(j.lot).type();
+		return j.profession == CityBlocks.CITY_COP || j.profession == CityBlocks.REPAIR_WORKER
+				|| t.contains("hospital") && j.profession == VillagerProfession.CLERIC
+				|| t.contains("fire_station") && j.profession == VillagerProfession.LEATHERWORKER
+				|| t.contains("bulletin") && j.profession == VillagerProfession.LIBRARIAN;
+	}
+
+	private void fillOrder(CityPlan plan, List<Job> found) {
+		List<Job> rest = new ArrayList<>();
+		for (Job j : found) {
+			(serves(j, plan) ? jobs : rest).add(j);
+		}
+		// then always the trade there is least of so far, in the building with the fewest people working in it
+		Map<VillagerProfession, List<Job>> by = new java.util.LinkedHashMap<>();
+		rest.forEach(j -> by.computeIfAbsent(j.profession, k -> new ArrayList<>()).add(j));
+		Map<Integer, Integer> staff = new HashMap<>();
+		int wanted = Math.min(rest.size(), 600);
+		List<List<Job>> trades = new ArrayList<>(by.values());
+		for (int k = 0; k < wanted;) {
+			for (List<Job> t : trades) {
+				Job best = null;
+				for (Job j : t) {
+					if (best == null || staff.getOrDefault(j.lot, 0) < staff.getOrDefault(best.lot, 0)) {
+						best = j;
+					}
+				}
+				if (best != null) {
+					t.remove(best);
+					staff.merge(best.lot, 1, Integer::sum);
+					jobs.add(best);
+					k++;
+				}
+			}
+		}
+	}
+}
