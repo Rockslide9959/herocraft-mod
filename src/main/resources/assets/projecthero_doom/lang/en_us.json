@@ -325,7 +325,7 @@
   "item.projecthero.heliodor_spawn_egg": "Heliodor Spawn Egg",
   "entity.projecthero.heliodor": "Heliodor",
   "entity.projecthero.heliodor_bolt": "Heliodor's Bolt",
-  "message.projecthero.heliodor.name": "Heliodor",
+  "message.projecthero.heliodor.name": "Heliodor: ",
   "message.projecthero.heliodor.greet": "The Master is gone. You will have to make do with me.",
   "message.projecthero.heliodor.face": "Which of us will you strike?",
   "message.projecthero.heliodor.mind": "Look at me.",

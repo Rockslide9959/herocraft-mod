@@ -196,12 +196,14 @@ public final class IncursionClient {
 		int w = g.guiWidth(), h = g.guiHeight();
 		if (mind > 0) {
 			float k = Math.min(1, Math.min(mindAge / 4f, mind / 12f)) * (.75f + .25f * Mth.sin(mindAge * .7f));
-			for (int i = 0; i < 6; i++) {
-				int c = (int) (k * (60 - i * 9)) << 24 | 0xD0101C, x = i * w / 30, y = i * h / 30;
-				g.fill(x, y, w - x, y + h / 30, c);
-				g.fill(x, h - y - h / 30, w - x, h - y, c);
-				g.fill(x, y + h / 30, x + w / 30, h - y - h / 30, c);
-				g.fill(w - x - w / 30, y + h / 30, w - x, h - y - h / 30, c);
+			int n = Math.max(1, h / 5); // one ring a pixel, so no steps show
+			for (int i = 0; i < n; i++) {
+				float q = 1 - i / (float) n;
+				int c = (int) (k * 120 * q * q) << 24 | 0xD0101C;
+				g.fill(i, i, w - i, i + 1, c);
+				g.fill(i, h - i - 1, w - i, h - i, c);
+				g.fill(i, i + 1, i + 1, h - i - 1, c);
+				g.fill(w - i - 1, i + 1, w - i, h - i - 1, c);
 			}
 		}
 		if (total <= 0) {

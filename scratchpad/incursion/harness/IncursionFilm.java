@@ -44,7 +44,7 @@ public final class IncursionFilm implements ClientModInitializer {
 	private static int recN, ticks, wait;
 	private static long last;
 	private static double sub = 1.5;
-	private static boolean created;
+	private static boolean created, heal;
 	private static String what = "";
 	private static BlockPos base;
 
@@ -67,7 +67,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionFilm::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(560_000L);
+				Thread.sleep(900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -145,6 +145,7 @@ public final class IncursionFilm implements ClientModInitializer {
 	private static void plan() {
 		at(20, () -> {
 			cmd("gamerule doMobSpawning false");
+			cmd("gamerule projectheroSpawnCallings false");
 			cmd("gamerule doDaylightCycle false");
 			cmd("gamerule doWeatherCycle false");
 			cmd("time set 2500");
@@ -174,20 +175,29 @@ public final class IncursionFilm implements ClientModInitializer {
 		}
 		if (what.contains("fight")) {
 			at(50, () -> {
-				cmd("time set 6000");
+				cmd("time set 12900");
+				heal = true;
 				server(p -> {
-					p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
-					p.setHealth(400);
 					p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() - 1.5, 180, 4);
 				});
 				fixed(4.6, 2.3, -.2, -.3, 1.2, 5);
 			});
 			move("2_scarlet_bolts", HeliodorEntity.BOLTS, 60, false);
-			move("3_borrowed_face", HeliodorEntity.FACE, 70, true);
+			move("3_borrowed_face", HeliodorEntity.FACE, 90, false);
 			move("4_golden_dagger", HeliodorEntity.DAGGER, 60, false);
 			move("5_broken_mind", HeliodorEntity.MIND, 90, true);
 			move("6_hall_of_faces", HeliodorEntity.HALL, 90, false);
-			at(10, () -> film("7_she_flees", 1.5, 12));
+			at(10, () -> {
+				server(p -> {
+					HeliodorEntity h = witch(p.serverLevel());
+					p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() - 1.5, 180, 0);
+					if (h != null) {
+						h.teleportTo(base.getX() + .5, base.getY(), base.getZ() - 5.5);
+					}
+				});
+				fixed(2.6, 1.7, 3, .1, 1, 4.9);
+			});
+			at(6, () -> film("7_she_flees", 1.5, 12));
 			at(4, () -> server(p -> {
 				HeliodorEntity h = witch(p.serverLevel());
 				if (h != null) {
@@ -199,6 +209,15 @@ public final class IncursionFilm implements ClientModInitializer {
 			at(80, IncursionFilm::stop);
 		}
 		if (what.contains("sky")) {
+			at(10, () -> mc.options.hideGui = false);
+			at(1, () -> server(p -> {
+				IncursionState.get(p.server).witchBeaten = true;
+				HeliodorEntity h = witch(p.serverLevel());
+				if (h != null) {
+					h.slipAway();
+				}
+				p.setHealth(p.getMaxHealth());
+			}));
 			for (int d = 1; d <= 4; d++) {
 				int day = d;
 				at(20, () -> {
@@ -240,15 +259,20 @@ public final class IncursionFilm implements ClientModInitializer {
 	/** One of her moves; {@code eyes} = seen by the player themself. */
 	private static void move(String name, int move, int len, boolean eyes) {
 		at(30, () -> {
+			mc.options.hideGui = false;
 			if (eyes) {
 				own();
 			} else {
-				fixed(4.8, 2.4, -.6, -.4, 1.1, 5);
+				mc.options.hideGui = true;
+				if (move == HeliodorEntity.FACE || move == HeliodorEntity.HALL) {
+					fixed(5, 4.6, -4.2, -.2, .7, 1.8);
+				} else {
+					fixed(3.9, 1.9, 3.1, 0, 1.15, 3.3);
+				}
 			}
 			server(p -> {
 				HeliodorEntity h = witch(p.serverLevel());
 				p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() - 1.5, 180, 0);
-				p.setHealth(400);
 				if (h != null) {
 					h.setHealth(h.getMaxHealth());
 					h.teleportTo(base.getX() + .5, base.getY(), base.getZ() - 7.5);
@@ -313,6 +337,12 @@ public final class IncursionFilm implements ClientModInitializer {
 			plan();
 		}
 		clock++;
+		if (clock > 60) {
+			m.gui.getChat().clearMessages(false);
+		}
+		if (heal && clock % 4 == 0) {
+			server(p -> p.setHealth(p.getMaxHealth()));
+		}
 		while (!STEPS.isEmpty() && STEPS.get(0).at <= clock) {
 			m.getToasts().clear();
 			STEPS.remove(0).run.run();

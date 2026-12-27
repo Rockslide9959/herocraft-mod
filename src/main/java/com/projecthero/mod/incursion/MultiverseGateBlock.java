@@ -87,7 +87,7 @@ public final class MultiverseGateBlock extends HorizontalDirectionalBlock {
 
 	@Override
 	public void animateTick(BlockState s, Level level, BlockPos pos, RandomSource r) {
-		if (r.nextInt(6) == 0) {
+		if (!s.getValue(ACTIVE) && r.nextInt(6) == 0) {
 			level.addParticle(ParticleTypes.ELECTRIC_SPARK, pos.getX() + r.nextDouble(), pos.getY() + 0.7 + r.nextDouble() * 0.6, pos.getZ() + r.nextDouble(), 0, 0.02, 0);
 		}
 	}

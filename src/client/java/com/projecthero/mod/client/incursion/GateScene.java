@@ -233,6 +233,11 @@ public final class GateScene implements CinematicFx {
 
 	// ================================================================ light
 
+	/** The weather turns while the machine loads: light shows on a dark sky, also at noon. */
+	private static float storm(float t) {
+		return smooth(PRESS + .4f, BEAM + .1f, t);
+	}
+
 	private static float gloom(float t) {
 		return smooth(19.4f, 22.8f, t);
 	}
@@ -249,14 +254,14 @@ public final class GateScene implements CinematicFx {
 
 	@Override
 	public float[] sky(Playing s, float tick) {
-		float t = at(s, tick), g = gloom(t), f = flash(t) * .4f;
-		return g <= 0 ? null : new float[] { .035f + f * .1f, .062f + f * .3f, .048f + f * .15f, .94f * g };
+		float t = at(s, tick), g = gloom(t), f = flash(t) * .4f, d = storm(t);
+		return d <= 0 ? null : new float[] { Mth.lerp(g, .15f, .06f) + f * .1f, Mth.lerp(g, .16f, .105f) + f * .3f, Mth.lerp(g, .22f, .082f) + f * .15f, Mth.lerp(g, .74f, .94f) * d };
 	}
 
 	@Override
 	public float dim(Playing s, float tick) {
 		float t = at(s, tick);
-		return clamp(.62f * gloom(t) - .4f * flash(t));
+		return clamp(Mth.lerp(gloom(t), .26f * storm(t), .44f) - .4f * flash(t));
 	}
 
 	// ================================================================ the people

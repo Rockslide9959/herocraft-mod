@@ -209,7 +209,7 @@ public final class Hex {
 			Vec3 t = p[Math.min(n - 1, i + 1)].subtract(p[Math.max(0, i - 1)]), s = t.cross(p[i].subtract(eye));
 			double l = s.length();
 			s = l < 1e-7 ? camRight : s.scale(1 / l);
-			float u = i / (float) (n - 1), wa = w.at(u), aa = a.at(u);
+			float u = i / (float) (n - 1), wa = w.at(u) * clamp((float) p[i].distanceTo(eye) / 3.5f), aa = a.at(u); // thinner right before the camera
 			if (i > 0) {
 				Vec3 q = p[i - 1], r = p[i];
 				light(q.add(ps.scale(pw)), q, r, r.add(s.scale(wa)), col, k, 0, pa, aa, 0);
