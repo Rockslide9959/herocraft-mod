@@ -188,6 +188,25 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** One sent away flies off, also after a reload; one out where nothing moves is simply gone instead of hanging there. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theyReallyLeave(GameTestHelper helper) {
+		ViltrumiteEntity near = make(helper, ViltrumKind.THRAGG, helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+		helper.getLevel().addFreshEntity(near);
+		near.leave();
+		helper.assertTrue(near.leaving() && !near.isRemoved(), "one close by flies off");
+		ViltrumiteEntity back = make(helper, ViltrumKind.THRAGG, near.position());
+		back.load(near.saveWithoutId(new CompoundTag()));
+		helper.assertTrue(back.leaving(), "and still does after a reload");
+		ViltrumiteEntity far = make(helper, ViltrumKind.THRAGG, new Vec3(9000.5, 200, 9000.5));
+		helper.assertFalse(helper.getLevel().isPositionEntityTicking(far.blockPosition()), "precondition: nothing moves out there");
+		far.leave();
+		helper.assertTrue(far.isRemoved(), "one far off is gone at once");
+		near.discard();
+		back.discard();
+		helper.succeed();
+	}
+
 	/** No armour, today's numbers; and one from an older save gets them too, with its share of health and Thragg's scaling kept. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void noArmourAndTheNewNumbersInOldSavesToo(GameTestHelper helper) {

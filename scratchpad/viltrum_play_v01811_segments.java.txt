@@ -1,6 +1,19 @@
-		segment("table", ViltrumGearHarness::table);
+		segment("superman", () -> table("superman"));
+		segment("shangchi", () -> table("shangchi"));
 		segment("soldiers", ViltrumGearHarness::powerless);
 		segment("story", ViltrumGearHarness::story);
+		segment("ends", ViltrumGearHarness::ends);
+		segment("finale", () -> {
+			robot();
+			server(ViltrumGearHarness::back);
+			be("superman");
+			fast(60);
+			server(p -> {
+				ViltrumInvasion.start(p.serverLevel());
+				state(p).nextSquadDay = 99;
+			});
+			finale();
+		});
 		segment("viltrum", ViltrumGearHarness::onViltrum);
 //====BODY
 
@@ -26,6 +39,7 @@
 	private static int at, held, gap;
 	private static float lastHealth, lost, lowest;
 	private static int lives;
+	private static volatile int st;
 	private static boolean robotOn;
 
 	/** The hands and the feet: looks at the nearest Viltrumite, walks up to it, swings. The keys are pressed on the server. */
@@ -58,7 +72,19 @@
 				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 			}
 		});
+		// a blow that kills: a new life on the spot, counted
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((e, src, amount) -> {
+			if (!(e instanceof ServerPlayer p)) {
+				return true;
+			}
+			lost += lastHealth;
+			p.setHealth(p.getMaxHealth());
+			lastHealth = p.getHealth();
+			lives++;
+			return false;
+		});
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
+			st++;
 			if (!aim || s.getPlayerList().getPlayers().isEmpty()) {
 				return;
 			}
@@ -68,10 +94,6 @@
 			if (h < lastHealth) {
 				lost += lastHealth - h;
 				lowest = Math.min(lowest, h);
-			}
-			if (p.getHealth() < p.getMaxHealth() * 0.35f) {
-				p.setHealth(p.getMaxHealth()); // a second life: counted
-				lives++;
 			}
 			lastHealth = p.getHealth() + p.getAbsorptionAmount();
 			Key[] ks = keys;
@@ -158,20 +180,20 @@
 			cool(p);
 			list.addAll(who.apply(p));
 		});
-		int start = ticks;
+		int start = st;
 		aim = true;
 		boolean[] won = { false };
-		while (ticks - start < max && !won[0]) {
+		while (st - start < max && !won[0]) {
 			ticks(5);
 			server(p -> won[0] = list.stream().allMatch(ViltrumGearHarness::down));
 		}
 		aim = false;
-		int t = ticks - start;
+		int t = st - start;
 		server(p -> {
 			double left = list.stream().filter(e -> !down(e)).mapToDouble(e -> ((net.minecraft.world.entity.LivingEntity) e).getHealth()).sum();
 			double all = list.stream().mapToDouble(e -> ((net.minecraft.world.entity.LivingEntity) e).getMaxHealth()).sum();
 			double secs = t / 20.0;
-			log(String.format(java.util.Locale.ROOT, "[TABLE] %s vs %s: %s in %.0f s%s, %.1f health lost (%.1f per 10 s, own max %.0f, refilled %d times)", hero.isEmpty() ? "nobody" : hero, what,
+			log(String.format(java.util.Locale.ROOT, "[TABLE] %s vs %s: %s in %.0f s%s, %.1f health lost (%.1f per 10 s, own max %.0f, died %d times)", hero.isEmpty() ? "nobody" : hero, what,
 					won[0] ? "won" : "NOT won", secs, won[0] ? "" : String.format(java.util.Locale.ROOT, " (%.0f of %.0f left)", left, all), lost, lost / secs * 10, p.getMaxHealth(), lives));
 		});
 		return won[0];
@@ -190,16 +212,16 @@
 	}
 
 	/** Every named one against a strong and a middling hero. */
-	private static void table() {
+	private static void table(String... heroes) {
 		fast(60);
-		for (String h : new String[] { "superman", "shangchi" }) {
+		for (String h : heroes) {
 			server(ViltrumGearHarness::back);
 			be(h);
 			for (ViltrumKind kind : new ViltrumKind[] { ViltrumKind.REGULAR, ViltrumKind.SCOUT, ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.KREGG, ViltrumKind.THULA, ViltrumKind.CONQUEST,
 					ViltrumKind.THRAGG }) {
 				server(ViltrumGearHarness::back);
 				ticks(10);
-				fight(kind.id, p -> foes(p, kind), 6000);
+				fight(kind.id, p -> foes(p, kind), 3600);
 				clearSpawned();
 				ticks(20);
 			}
@@ -236,7 +258,7 @@
 		be("");
 		String[][] kits = { { "minecraft:netherite_sword", "minecraft:netherite_" }, { "projecthero:viltrumite_war_blade", "minecraft:netherite_" }, { "projecthero:viltrumite_war_blade", "projecthero:viltrumite_" } };
 		for (String[] kit : kits) {
-			for (int round = 0; round < 3; round++) {
+			for (int round = 0; round < 2; round++) {
 				server(p -> {
 					back(p);
 					p.getInventory().clearContent();
@@ -250,7 +272,7 @@
 				});
 				ticks(20);
 				server(p -> log("kit " + p.getMainHandItem() + " armour " + p.getArmorValue() + " chest " + p.getItemBySlot(EquipmentSlot.CHEST)));
-				fight("soldier with " + kit[0] + " in " + kit[1] + "*", p -> foes(p, ViltrumKind.REGULAR), 3600);
+				fight("soldier with " + kit[0] + " in " + kit[1] + "*", p -> foes(p, ViltrumKind.REGULAR), 2400);
 				clearSpawned();
 				ticks(20);
 			}
@@ -277,10 +299,10 @@
 	}
 
 	private static boolean waitFor(String what, int max, java.util.function.Predicate<ServerPlayer> s) {
-		int end = ticks + max, from = ticks;
-		while (ticks < end) {
+		int end = st + max, from = st;
+		while (st < end) {
 			if (ask(s)) {
-				log("[STORY] ok: " + what + " (after " + (ticks - from) + " ticks)");
+				log("[STORY] ok: " + what + " (after " + (st - from) + " ticks)");
 				return true;
 			}
 			ticks(5);
@@ -358,7 +380,10 @@
 			});
 			outpostRound(kind.id, kind);
 		}
-		// the finale
+		finale();
+	}
+
+	private static void finale() {
 		server(p -> {
 			back(p);
 			state(p).day = 30.01;
@@ -373,7 +398,9 @@
 		waitFor("Thragg comes", 2000, p -> state(p).finaleWave >= 4);
 		ticks(100);
 		shot("story_3_thragg_arrives");
+		who("just arrived");
 		waitFor("his scene ends and the escort is sent off", 1600, p -> !com.projecthero.mod.cinematic.Cinematics.playing(p) && around(p, 120).size() == 1);
+		who("before the fight with Thragg");
 		fight("thragg (finale)", p -> around(p, 120), 9000);
 		ticks(60);
 		shot("story_4_thragg_beaten");
@@ -389,12 +416,61 @@
 			state(p).finaleWave = 4;
 			ViltrumInvasion.thraggArrives(p.serverLevel(), state(p), List.of(p), p.serverLevel().getGameTime());
 		});
+		who("second Thragg called");
 		ticks(700);
+		who("before spectating");
 		server(p -> p.setGameMode(GameType.SPECTATOR));
 		waitFor("nobody fights him: Earth is occupied", 7000, p -> state(p).stage == ViltrumState.Stage.OCCUPIED);
+		who("lost");
 		ticks(200);
+		who("lost, later");
 		check("Thragg has left", p -> around(p, 200).stream().noneMatch(v -> v instanceof ViltrumiteBossEntity));
 		shot("story_5_occupied");
+		fast(20);
+	}
+
+	/** Who is about, with what each is doing. */
+	private static void who(String when) {
+		server(p -> {
+			StringBuilder b = new StringBuilder();
+			for (ViltrumiteEntity v : p.serverLevel().getEntitiesOfClass(ViltrumiteEntity.class, p.getBoundingBox().inflate(300))) {
+				b.append(String.format(java.util.Locale.ROOT, " | %s#%d%s%s%s %s up %.0f away %.0f age %d", v.getType().toShortString(), v.getId(), v.leaving() ? " LEAVING" : "", v.frozen() ? " frozen" : "",
+						v.isAlive() ? "" : " dead", v.getTags(), v.getY() - arena.y, Math.sqrt(v.distanceToSqr(p)), v.tickCount));
+			}
+			log("[WHO] " + when + " t" + st + " stage " + state(p).stage + " wave " + state(p).finaleWave + " mobs " + state(p).waveMobs.size() + " scene "
+					+ com.projecthero.mod.cinematic.Cinematics.playing(p) + b);
+		});
+	}
+
+	/** Only Thragg's arrival and the lost ending, watched closely. */
+	private static void ends() {
+		robot();
+		server(ViltrumGearHarness::back);
+		be("superman");
+		fast(60);
+		server(p -> {
+			p.getAbilities().invulnerable = true;
+			ViltrumInvasion.start(p.serverLevel());
+			ViltrumInvasion.startFinale(p.serverLevel(), state(p));
+			state(p).finaleWave = 3;
+			state(p).finaleAt = p.serverLevel().getGameTime();
+		});
+		for (int i = 0; i < 16; i++) {
+			int end = st + 50;
+			while (st < end) {
+				ticks(2);
+			}
+			who("arrival");
+		}
+		server(p -> p.setGameMode(GameType.SPECTATOR));
+		waitFor("occupied", 7000, p -> state(p).stage == ViltrumState.Stage.OCCUPIED);
+		for (int i = 0; i < 8; i++) {
+			who("lost");
+			int end = st + 40;
+			while (st < end) {
+				ticks(2);
+			}
+		}
 		fast(20);
 	}
 
