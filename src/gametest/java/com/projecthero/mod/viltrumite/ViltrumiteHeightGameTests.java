@@ -38,6 +38,7 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 		BlockPos c = BlockPos.containing(mid);
 		for (BlockPos p : BlockPos.betweenClosed(c.offset(x0, y0, z0), c.offset(x1, y1, z1))) {
 			helper.getLevel().setBlock(p, b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			helper.getLevel().getPathTypeCache().invalidate(p); // the game does this itself where chunks tick; these don't
 		}
 	}
 

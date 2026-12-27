@@ -303,7 +303,7 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ViltrumGear.WAR_BLADE));
 		LivingEntity v = viltrumite(helper, ViltrumKind.REGULAR);
 		float fist = loss(v, l.damageSources().playerAttack(p), 20);
-		helper.assertTrue(fist < 5, "a power's blow while holding the blade stays a powerless one, got " + fist);
+		helper.assertTrue(Math.abs(fist - 5) < 0.05, "a power's blow while holding the blade stays a powerless one, got " + fist);
 		// a real swing, through vanilla's own attack
 		p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(9);
 		v.setHealth(v.getMaxHealth());

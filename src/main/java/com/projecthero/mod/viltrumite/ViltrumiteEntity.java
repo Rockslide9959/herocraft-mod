@@ -645,7 +645,7 @@ public class ViltrumiteEntity extends Monster {
 			}
 			return;
 		}
-		if (watchForAttack(t)) {
+		if (routing(t) || watchForAttack(t)) {
 			return;
 		}
 		if (!pickMove(t, dist)) {
@@ -780,6 +780,11 @@ public class ViltrumiteEntity extends Monster {
 			climbT = aroundT = climbStuck = 0;
 			return spot;
 		}
+		Vec3 way = route(t);
+		if (way != null) {
+			climbT = aroundT = climbStuck = 0;
+			return way;
+		}
 		if (aroundT > 0) {
 			aroundT--;
 			return position().add(around.scale(3));
@@ -802,6 +807,56 @@ public class ViltrumiteEntity extends Monster {
 			return new Vec3(t.getX(), getY(), t.getZ()); // they are below the ledge it is on
 		}
 		return spot;
+	}
+
+	/** Finds the way when it can't see them or bumped into something (a roof, a doorway, a corner); only asked, never left to steer. */
+	private net.minecraft.world.entity.ai.navigation.FlyingPathNavigation finder;
+	private net.minecraft.world.level.pathfinder.Path route;
+	private int routeNode, routeCd, bumped, routeStuck;
+	private Vec3 routeFrom = Vec3.ZERO;
+
+	/** The next point of the way round the blocks to {@code t}; null: the straight line is fine, or there is no way at all. */
+	private Vec3 route(LivingEntity t) {
+		bumped = horizontalCollision ? 30 : Math.max(0, bumped - 1);
+		if (--routeCd <= 0) {
+			// a way that gets it nowhere: back to plain climbing for a while
+			routeStuck = route != null && routeFrom.distanceToSqr(position()) < 0.25 ? routeStuck + 1 : 0;
+			routeFrom = position();
+			route = null;
+			routeCd = 10;
+			if (routeStuck >= 3) {
+				routeStuck = 0;
+				routeCd = 60;
+			} else if (distanceToSqr(t) < 48 * 48 && (bumped > 0 || !hasLineOfSight(t))) {
+				if (finder == null) {
+					finder = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level());
+					finder.setCanFloat(true);
+				}
+				net.minecraft.world.level.pathfinder.Path found = finder.createPath(BlockPos.containing(t.getX(), levelOf(t) + 0.1, t.getZ()), 1);
+				routeCd = found != null && found.canReach() ? 20 : 60;
+				route = found != null && found.canReach() ? found : null;
+				routeNode = 1;
+			}
+		}
+		if (route == null) {
+			return null;
+		}
+		while (routeNode < route.getNodeCount()) {
+			Vec3 at = route.getEntityPosAtNode(this, routeNode).add(0, 0.05, 0);
+			if (at.distanceToSqr(position()) > 0.2) {
+				// slower than the ease would carry it past a corner
+				Vec3 d = at.subtract(position());
+				return d.lengthSqr() < 1 ? at.add(d.normalize().scale(0.3)) : at;
+			}
+			routeNode++;
+		}
+		route = null;
+		return null;
+	}
+
+	/** On a way round blocks to somebody it can't see: it gets there first, instead of diving onto their roof. */
+	protected boolean routing(LivingEntity t) {
+		return route != null && !hasLineOfSight(t);
 	}
 
 	/** Named ones add their own moves here; true when one started. */

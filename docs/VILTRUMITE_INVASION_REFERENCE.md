@@ -51,6 +51,8 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
   A thrown player is waited for below: only somebody who really flies (elytra, creative-style flight, no gravity, or off the
   ground for more than 40 ticks, `watchFlight`/`flying`) is followed up. Kregg's Shoulder Charge ends once he is 14 blocks past
   his target (he used to run on, far out of the fight).
+  When it can't see its target or bumps into something, `route` asks Minecraft's flying path search for the way (a doorway, round a
+  corner) and it starts no move until it sees them; no way at all, or one that gets it nowhere, and it climbs and claps as before.
   Measured in a real game with the player standing on the ground, within 1 block of their height: soldier 80 %, Scout 89, Anissa 86,
   Lucan and Vidor 82, Kregg 85, Thula 79, Conquest 80, Thragg 75. Script: `scratchpad/viltrum_height_v01811_segments.java.txt`.
   Measured by `ViltrumiteHeightGameTests` (`[viltrum height]` in the log).
