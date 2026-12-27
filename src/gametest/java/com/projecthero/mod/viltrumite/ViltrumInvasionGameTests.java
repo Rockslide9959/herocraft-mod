@@ -220,7 +220,7 @@ public class ViltrumInvasionGameTests implements FabricGameTest {
 		helper.assertTrue(t != null && t.isAlive(), "the starter spawns Thragg");
 		helper.assertTrue(centre.equals(t.arena()), "Thragg knows his arena");
 		double ratio = t.getMaxHealth() / ViltrumiteBossEntity.healthFor(ViltrumKind.THRAGG, 1);
-		helper.assertTrue(Math.abs(ratio - 1.65) < 0.01, "two fighters: +65% health, got x" + ratio);
+		helper.assertTrue(Math.abs(t.getMaxHealth() - 3900) < 1 && Math.abs(ratio - 1.5) < 0.01, "two fighters: +50% health, 3900, got x" + ratio);
 		helper.assertTrue(Math.abs(t.getHealth() - t.getMaxHealth()) < 1, "at full health");
 		ThraggDuel.Ended was = ThraggDuel.ended;
 		boolean[] won = { false };

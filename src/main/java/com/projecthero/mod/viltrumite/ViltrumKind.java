@@ -18,8 +18,8 @@ public enum ViltrumKind {
 	VIDOR("vidor", 900, 26, 0.6, 0.08f, false, 10),
 	KREGG("kregg", 1800, 32, 0.5, 0.06f, true, 15), // v0.18.8: slim because his PlanetMinecraft skin has slim arms
 	THULA("thula", 1300, 24, 0.72, 0.07f, true, 18),
-	CONQUEST("conquest", 2600, 34, 0.6, 0.05f, false, 22),
-	THRAGG("thragg", 3200, 38, 0.66, 0.04f, false, -1);
+	CONQUEST("conquest", 2200, 34, 0.6, 0.06f, false, 22), // v0.18.11: 2600 and Thragg 3200 before (user: "Lower both please"); one blow still takes about 130
+	THRAGG("thragg", 2600, 38, 0.66, 0.05f, false, -1);
 
 	public final String id;
 	public final double health, punch, speed;

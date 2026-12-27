@@ -81,6 +81,7 @@ public final class City {
 	public static void clearSessionState() {
 		com.projecthero.mod.city.crime.CityCrimes.clearSessionState();
 		com.projecthero.mod.city.lair.Lairs.clearSessionState();
+		com.projecthero.mod.city.attack.CityAttacks.clearSessionState();
 		CityLocator.clearSessionState();
 		CityBlueprint.clearSessionState();
 		CityDamageTracker.clearSessionState();

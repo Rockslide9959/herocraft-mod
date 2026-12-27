@@ -12,7 +12,7 @@ import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.7: Viltrumite flight. They never flee (they fight on at low health), cruise at 70% of the kind's speed and ramp up to a 130%
+ * v0.18.7: Viltrumite flight. They never flee (they fight on at low health), cruise slowly and ramp up to a faster
  * chase when the target is far, and their telegraphed Dash Strike bursts at the target then cools down. The target is a no-AI,
  * invulnerable husk (it can be aimed at and punched, never dies, never moves). Assertions are on step sizes and ratios.
  */
@@ -70,7 +70,7 @@ public class ViltrumiteFlightGameTests implements FabricGameTest {
 	public void chaseIsFasterThanCruiseWhenFar(GameTestHelper helper) {
 		ViltrumiteEntity v = viltrumite(helper, new Vec3(2.5, 2, 2.5), false);
 		double base = ViltrumKind.REGULAR.speed;
-		helper.assertTrue(Math.abs(v.cruiseSpeed() / base - ViltrumiteEntity.CRUISE) < 1e-6, "cruise is 70% of the kind's speed");
+		helper.assertTrue(Math.abs(v.cruiseSpeed() / base - ViltrumiteEntity.CRUISE) < 1e-6, "cruise is its share of the kind's speed");
 		helper.assertTrue(Math.abs(v.flySpeed() - v.cruiseSpeed()) < 1e-6, "it starts at cruise");
 		double prev = v.flySpeed();
 		for (int i = 0; i < 40; i++) {
@@ -81,7 +81,7 @@ public class ViltrumiteFlightGameTests implements FabricGameTest {
 		}
 		helper.assertTrue(Math.abs(v.flySpeed() - v.chaseSpeed()) < 1e-6, "far away it reaches full chase");
 		helper.assertTrue(v.chaseSpeed() / v.cruiseSpeed() > 1.8, "chase is well above cruise: " + v.chaseSpeed() / v.cruiseSpeed());
-		helper.assertTrue(v.chaseSpeed() > base, "and above the old cruise speed");
+		helper.assertTrue(Math.abs(v.cruiseSpeed() * 20 - 5) < 0.1 && Math.abs(v.chaseSpeed() * 20 - 9) < 0.2, "a soldier: 5 blocks a second, 9 in a chase");
 		for (int i = 0; i < 20; i++) {
 			v.updateChase(3);
 		}
