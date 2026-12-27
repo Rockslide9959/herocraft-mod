@@ -190,6 +190,46 @@ public final class GalactusRenderers {
 			addRenderLayer(new FrostHaloLayer<>(this, 0.55f)); // additive bloom + the halo shells around the glowing parts
 		}
 
+		/** v0.18.11 (perf): the only bones of his model with a glowing box on them (scratchpad/galactus_kirby.js). */
+		private static final java.util.Set<String> GLOWING = java.util.Set.of("nod", "hand_r", "hand_l", "cracks", "core_glow");
+		private boolean glowPass;
+
+		private static boolean glows(GeoBone bone) {
+			if (GLOWING.contains(bone.getName())) {
+				return true;
+			}
+			for (GeoBone child : bone.getChildBones()) {
+				if (glows(child)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		@Override
+		public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, net.minecraft.client.renderer.RenderType renderType,
+				MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+			// the two glow passes draw a few dozen boxes of Galactus, not all of him again
+			glowPass = isReRender && model.getBone("core_glow").isPresent();
+			super.actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+			glowPass = false;
+		}
+
+		@Override
+		public void renderRecursively(PoseStack poseStack, T animatable, GeoBone bone, net.minecraft.client.renderer.RenderType renderType,
+				MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+			if (!glowPass || glows(bone)) {
+				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+			}
+		}
+
+		@Override
+		public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+			if (!glowPass || GLOWING.contains(bone.getName())) {
+				super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+			}
+		}
+
 		protected float targetHeight(T animatable) {
 			return fixedHeight > 0 ? fixedHeight : animatable.getBbHeight();
 		}

@@ -233,6 +233,7 @@ final class GalactusStudio {
 			return;
 		}
 		int k = t - stageAt;
+		mc.particleEngine.setLevel(mc.level); // no specks from other features in the pictures
 		switch (stage) {
 			case 0 -> { // round him
 				double deg = k * 360.0 / 200;

@@ -7,7 +7,7 @@ cp "$M"/mods/*.jar $R/mods/; rm -f $R/mods/projecthero-*.jar $R/mods/Essential*.
 printf '%s\n%s\n%s\n' "$1" "$2" "$3" > $R/seed/galraid.flag
 printf 'version:3955\nonboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nskipMultiplayerWarning:true\n' > $R/seed/options.txt
 node scratchpad/low_graphics_options.js $R/seed/options.txt
-[ "$1" = studio ] || sed -i 's/^renderDistance:.*/renderDistance:6/' $R/seed/options.txt
+D=6; [ "$1" = studio ] && D=10; sed -i "s/^renderDistance:.*/renderDistance:$D/" $R/seed/options.txt
 if [ "$1" = studio ]; then # the old look as a resource pack, for the frame rate
   P=$R/seed/resourcepacks/oldgal; echo '{"pack":{"pack_format":34,"description":"old"}}' > $P/pack.mcmeta
   for f in geo/galactus/galactus.geo.json textures/entity/galactus/galactus.png textures/entity/galactus/galactus_glowmask.png; do mkdir -p $P/assets/projecthero/$(dirname $f); git show edb0df459:src/main/resources/assets/projecthero/$f > $P/assets/projecthero/$f; done
