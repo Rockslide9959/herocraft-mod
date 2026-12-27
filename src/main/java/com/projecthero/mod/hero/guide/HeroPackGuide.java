@@ -915,6 +915,11 @@ public final class HeroPackGuide {
 		return dampenerChapterIndex() + 1;
 	}
 
+	/** v0.18.11 The Incursion: right after the Viltrumite power, last so no index moves. */
+	public static int incursionChapterIndex() {
+		return viltrumiteChapterIndex() + 1;
+	}
+
 	public static Chapter viltrumiteChapter() {
 		return chapters().get(viltrumiteChapterIndex());
 	}
@@ -3488,6 +3493,7 @@ public final class HeroPackGuide {
 		}));
 		// v0.18.11: the Viltrumite power (viltrumiteChapterIndex), after the Power Dampener so no index moves; filed under Marvel
 		out.add(ViltrumiteGuide.chapter());
+		out.add(IncursionGuide.chapter()); // v0.18.11: filed under Events
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3633,6 +3639,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == incursionChapterIndex()) {
+			return "projecthero:latverian_shard"; // v0.18.11
 		}
 		if (chapterIndex == viltrumiteChapterIndex()) {
 			return "projecthero:viltrumite_blood"; // v0.18.11
@@ -3924,6 +3933,7 @@ public final class HeroPackGuide {
 		}
 		events.add(new IndexEntry(all.get(viltrumInvasionChapterIndex()).title(), 2, viltrumInvasionChapterIndex())); // v0.18.7
 		events.add(new IndexEntry(all.get(doctorDoomChapterIndex()).title(), 2, doctorDoomChapterIndex())); // v0.18.7 the Doomsday Clock
+		events.add(new IndexEntry(all.get(incursionChapterIndex()).title(), 2, incursionChapterIndex())); // v0.18.11
 		sub(events, "projecthero.guide.sub.bosses");
 		for (int ch : new int[] { CH_TITAN, CH_ABYSSAL_BEHEMOTH, CH_OATHBREAKER, CH_CARNAGE }) {
 			events.add(new IndexEntry(all.get(ch).title(), 2, ch));

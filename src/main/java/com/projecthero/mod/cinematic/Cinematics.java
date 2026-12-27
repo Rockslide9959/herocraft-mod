@@ -70,6 +70,8 @@ public final class Cinematics {
 		final long start;
 		final boolean mayfly, flying;
 		final Set<UUID> told = new HashSet<>();
+		/** v0.18.11: they want to skip it. */
+		boolean skip;
 
 		Running(ServerPlayer p, CinematicScript script, Vec3 anchor, float yaw, Vec3 focus, float extra, int[] ids, Director director) {
 			this.player = p.getUUID();
@@ -102,6 +104,9 @@ public final class Cinematics {
 
 	public static void initialize() {
 		PayloadTypeRegistry.playS2C().register(CinematicPayload.TYPE, CinematicPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(CinematicSkipPayload.TYPE, CinematicSkipPayload.CODEC); // v0.18.11
+		PayloadTypeRegistry.playS2C().register(CinematicSkipPayload.TYPE, CinematicSkipPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(CinematicSkipPayload.TYPE, (payload, context) -> skip(context.player()));
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && playing(p)));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p) {
@@ -160,6 +165,38 @@ public final class Cinematics {
 	public static int elapsed(ServerPlayer p) {
 		Running r = RUNNING.get(p.getUUID());
 		return r == null ? -1 : r.elapsed(p);
+	}
+
+	/**
+	 * v0.18.11: {@code p} wants to skip a scene that allows it ({@link CinematicScript#skippable}). It ends for everybody who is in the same
+	 * one once all of them want to, as if it had reached its end.
+	 */
+	public static void skip(ServerPlayer p) {
+		Running mine = RUNNING.get(p.getUUID());
+		if (mine == null || mine.skip || !mine.script.skippable()) {
+			return;
+		}
+		mine.skip = true;
+		int votes = 0;
+		List<ServerPlayer> all = new ArrayList<>();
+		for (Running r : RUNNING.values()) {
+			ServerPlayer o = p.server.getPlayerList().getPlayer(r.player);
+			if (o == null && r == mine) {
+				o = p; // a test's mock player
+			}
+			if (o != null && r.script == mine.script && r.level == mine.level && r.focus.equals(mine.focus)) {
+				all.add(o);
+				votes += r.skip ? 1 : 0;
+			}
+		}
+		for (ServerPlayer o : all) {
+			if (ServerPlayNetworking.canSend(o, CinematicSkipPayload.TYPE)) {
+				ServerPlayNetworking.send(o, new CinematicSkipPayload(votes, all.size()));
+			}
+			if (votes >= all.size()) {
+				end(o, null, true);
+			}
+		}
 	}
 
 	/** Ends {@code p}'s scene early (the director's {@code abort} runs with {@link Reason#STOPPED}). */

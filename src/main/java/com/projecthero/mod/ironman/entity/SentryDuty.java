@@ -70,7 +70,7 @@ public final class SentryDuty {
 	private static final int GO = 0, REACH = 1, RISE = 2, HAUL = 3, SET = 4, FREE = 5;
 	private static final int REACH_TICKS = 16, RISE_TICKS = 16;
 	/** Of its charge a second: at the party with an enemy, at the party without, and with a load. */
-	public static final float FIGHT_DRAIN = 0.0006f, IDLE_DRAIN = 0.0002f, CARRY_DRAIN = 0.0008f;
+	public static final float FIGHT_DRAIN = 0.0013f, IDLE_DRAIN = 0.0002f, CARRY_DRAIN = 0.0008f;
 	/** FETCH: how far it is with that. */
 	private SentryFetch fetch;
 	/** What it goes back to when it is done; null = home to a platform. */
