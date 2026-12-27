@@ -5852,6 +5852,8 @@ second Legion) with the most charge and integrity, from any distance in the dime
   all of them gathered: dismissed. While looking up the HUD says which of the three the next tap does (`EraThreeLegion.Next`).
 * Same cost as any call (3% to 30%); a racked suit needs that plus 6% charge, and 25% integrity.
 * The pieces stay on the rack until its land has loaded and the suit lifts off, in one tick. It knows its platform (`fromDock`).
+* C and the Commander's Blow never send the squad at a villager, trader, village golem or pet (unless it is after you): the enemy nearest your aim
+  is taken instead, else they move to the spot.
 * Dismissed, Legion off, dead, logged out, another dimension, below 6% charge or 10% integrity: a suit off a platform flies home and racks itself
   (`goBackToRack`, through `SentrySendHome`), also after a server stop. One you had parked goes back to its post.
 * Fighting (`entity/SentryFight`): your target, then who hit you, then who hit it, then the nearest enemy. It flies from firing place to firing
@@ -5920,6 +5922,7 @@ suit: standing, in unloaded land (loaded for it), or on a platform. Suits that t
 * **PARTY** (`suit/HouseParty`, gear `house_party_protocol` in the one Stark Gear slot): up to 10 suits with 30% charge, 25% each, 60 s, then racked
   ones fly home and parked ones do what they did before. 15 minutes until the next (`SuitOrders.partyAt`, overworld time). Gear off, owner dead or
   in another dimension: over. The Mk XIV's Shift+G is now called **Focus Fire** (ids still say `house_party`).
+* At the House Party each suit takes another enemy within 22 blocks of you (`SentryFight.party`) and lands beside another one.
 * **Coming down hard** (`entity/SentryArrival`): sent to a place, a party or the Legion's squad with an enemy near: it dives beside them, 6 damage and
   knockback within 4.5 blocks, enemies only, no block touched, then kneels 14 ticks.
 * **Three catches** (`SentryCatch.MOVES`): the somersault, a spiral round you, and from below. Picked at random, the hurried catch is always the first.

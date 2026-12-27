@@ -248,7 +248,7 @@ public final class EraThreeLegion {
 		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 24, 0.3, 0.4, 0.3, 0.5);
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_HARPOON, 10);
 		EraOneMk34Access.sound(p, IronManSounds.PUNCH, 1.2f, 0.7f);
-		if (t.isAlive()) {
+		if (t.isAlive() && !spared(p, t)) {
 			int n = attack(p, p.getUUID(), p.position(), t, true);
 			if (n > 0) {
 				EraThreeMarks.show(p, List.of(t), 60, false);
@@ -431,10 +431,27 @@ public final class EraThreeLegion {
 		return new Next(together ? LegionCalls.Up.DISMISS : LegionCalls.Up.REGROUP, have);
 	}
 
+	/** Villagers, traders, village golems and anybody's pets: the squad is never sent at them, unless they are after its owner. */
+	private static boolean spared(ServerPlayer p, LivingEntity e) {
+		return (e instanceof net.minecraft.world.entity.npc.AbstractVillager || e instanceof net.minecraft.world.entity.animal.IronGolem || HeroTargets.ownerOf(e) != null)
+				&& !HeroTargets.isHostile(p, e);
+	}
+
+	/** Who the squad is sent at: what you aim at; with somebody it spares in the way, the enemy nearest your aim instead. */
+	private static LivingEntity orderTarget(ServerPlayer p) {
+		LivingEntity t = EraOneMk34Access.target(p, ORDER_RANGE);
+		if (t == null || HeroTargets.canHarm(p, t) && !spared(p, t)) {
+			return t;
+		}
+		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+		return EraOneMk34Access.cone(p, eye, look, ORDER_RANGE, 12).stream().filter(e -> HeroTargets.isHostile(p, e) && p.hasLineOfSight(e))
+				.max(java.util.Comparator.comparingDouble(e -> EraOneMk34Access.centre(e).subtract(eye).normalize().dot(look))).orElse(null);
+	}
+
 	private static boolean order(ServerPlayer p) {
 		List<IronManSentryEntity> squad = squad(p, p.getUUID(), p.position());
-		LivingEntity t = EraOneMk34Access.target(p, ORDER_RANGE);
-		if (t != null && HeroTargets.canHarm(p, t)) {
+		LivingEntity t = orderTarget(p);
+		if (t != null) {
 			UUID id = t.getUUID();
 			if (!send(p, squad, i -> new Command(Kind.ATTACK, p.getUUID(), id, null, i, 0L, null), "attack", t.getDisplayName())) {
 				return false;

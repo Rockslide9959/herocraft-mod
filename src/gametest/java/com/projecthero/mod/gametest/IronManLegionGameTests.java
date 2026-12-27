@@ -99,6 +99,32 @@ public class IronManLegionGameTests implements FabricGameTest {
 		});
 	}
 
+	/** A villager in the crosshair: the suits go for the enemy behind it, and with no enemy there they only move up. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "legion")
+	public void neverSentAtAVillager(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.WRAITH);
+		Vec3 o = p.position();
+		IronManSentryEntity s = post(h, p, EraThree.WRAITH, o.add(-2, 0, 0));
+		wear(p, SUIT);
+		Mob v = net.minecraft.world.entity.EntityType.VILLAGER.create(h.getLevel());
+		v.moveTo(o.x, o.y, o.z + 2.5);
+		v.setNoAi(true);
+		h.getLevel().addFreshEntity(v);
+		Mob m = mob(h, o.add(0.5, 0, 4.5));
+		look(p, 0f, 5f);
+		h.runAfterDelay(5, () -> {
+			h.assertTrue(EraThreeCommon.cKeyForTests(p, 2) && s.command() != null && m.getUUID().equals(s.command().target()), "the enemy behind it: " + s.command());
+			m.discard();
+			com.projecthero.mod.ironman.TonyStark.state(p).abilityReadyAt.clear();
+			EraThreeCommon.cKeyForTests(p, 2);
+			h.assertTrue(s.command() == null || s.command().kind() != EraThreeLegion.Kind.ATTACK, "nobody to attack: " + s.command());
+			h.assertTrue(v.getHealth() == v.getMaxHealth(), "unhurt");
+			v.discard();
+			done(h, p, s);
+			h.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120, batch = "legion")
 	public void blowSendsTheSuitsInWithTheLink(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.WRAITH);

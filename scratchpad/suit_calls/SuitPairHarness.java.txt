@@ -59,7 +59,7 @@ public final class SuitPairHarness implements ClientModInitializer {
 	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
 	private static final List<Mob> FOES = new ArrayList<>();
 	private static final List<LivingEntity> FRIENDS = new ArrayList<>();
-	private static boolean made;
+	private static boolean made, hostileBefore;
 	private static int wait, t, start, recN;
 	private static BlockPos base;
 
@@ -72,8 +72,25 @@ public final class SuitPairHarness implements ClientModInitializer {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> {
 			if ((e instanceof ServerPlayer || FRIENDS.contains(e)) && (source.getEntity() instanceof ServerPlayer || source.getDirectEntity() instanceof IronManSentryEntity || source.getEntity() instanceof IronManSentryEntity)) {
 				System.out.println("[HARNESS] FRIENDLY HIT " + e.getName().getString() + " " + amount + " " + source.getMsgId() + " by " + source.getEntity() + " with " + source.getDirectEntity());
+				if (source.getEntity() instanceof ServerPlayer o) {
+					System.out.println("[HARNESS] why: hostile " + com.projecthero.mod.combat.HeroTargets.isHostile(o, e) + " target " + (e instanceof Mob m ? m.getTarget() : null) + " hurtBy " + o.getLastHurtByMob() + " hurt " + o.getLastHurtMob()
+							+ " victim " + e.getLastHurtMob() + " enemy " + (e instanceof net.minecraft.world.entity.monster.Enemy) + " squad " + EraThreeLegion.commanded(o, o.getUUID()).stream().map(s -> s.suitId() + " " + s.command()).toList());
+					new Throwable("hit").printStackTrace(System.out);
+				}
 			}
 			return true;
+		});
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(srv -> {
+			ServerPlayer o = srv.getPlayerList().getPlayerByName("Pilot");
+			if (o == null || FRIENDS.size() < 2) {
+				return;
+			}
+			LivingEntity e = FRIENDS.get(1);
+			boolean now = com.projecthero.mod.combat.HeroTargets.isHostile(o, e);
+			if (now != hostileBefore) {
+				hostileBefore = now;
+				System.out.println("[HARNESS] villager hostile " + now + " target " + (e instanceof Mob m ? m.getTarget() : null) + " hurtBy " + o.getLastHurtByMob() + " hurt " + o.getLastHurtMob() + " victim " + e.getLastHurtMob());
+			}
 		});
 		Thread wd = new Thread(() -> {
 			try {
@@ -285,6 +302,9 @@ public final class SuitPairHarness implements ClientModInitializer {
 			order(p, (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
 		}));
 		log(60, 480, "legion");
+		if (Boolean.getBoolean("suitpair.legion")) {
+			at(482, () -> Runtime.getRuntime().halt(0));
+		}
 		at(490, () -> both((p, w) -> {
 			FOES.forEach(f -> f.discard());
 			order(p, -85f);
