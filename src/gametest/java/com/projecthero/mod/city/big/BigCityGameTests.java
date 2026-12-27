@@ -59,7 +59,7 @@ public class BigCityGameTests implements FabricGameTest {
 				}
 			}
 		}
-		helper.assertTrue(Math.abs(people - 250) <= 1, "villagers " + people);
+		helper.assertTrue(Math.abs(people - CityPlan.people) <= 1, "villagers " + people);
 		helper.succeed();
 	}
 
@@ -284,6 +284,98 @@ public class BigCityGameTests implements FabricGameTest {
 			helper.assertTrue(first.at(2050).doing() == DayPlan.Doing.ARRIVE && first.at(16000).doing() == DayPlan.Doing.HOME, "newcomers get off the train and find their home");
 		}
 		helper.assertTrue(streets > 60, "on the streets in the evening " + streets);
+		helper.succeed();
+	}
+
+	/** City Hall has the City Table, Police HQ the Crime Board, whole and where people can get to them. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void bigCityHasItsTableAndBoard(GameTestHelper helper) {
+		CityPlan p = plan(5, 600);
+		int tables = 0;
+		int boards = 0;
+		for (Lot l : p.lots()) {
+			Model m = Models.of(l);
+			for (Model.Mark mark : new Model.Mark[] {Model.Mark.CITY_TABLE, Model.Mark.CRIME_BOARD}) {
+				var block = (com.projecthero.mod.city.CityFurnitureBlock) (mark == Model.Mark.CITY_TABLE ? com.projecthero.mod.city.CityBlocks.CITY_TABLE : com.projecthero.mod.city.CityBlocks.CRIME_BOARD);
+				for (Model.Spot s : m.spots(mark)) {
+					BlockState first = m.at(s.x(), s.y(), s.z(), 0);
+					helper.assertTrue(first != null && first.is(block), l.type() + " has " + first + " at its " + mark);
+					for (int i = 0; i < block.columns() * block.rows(); i++) {
+						net.minecraft.core.BlockPos o = block.offset(first.getValue(com.projecthero.mod.city.CityFurnitureBlock.FACING), i);
+						BlockState b = m.at(s.x() + o.getX(), s.y() + o.getY(), s.z() + o.getZ(), 0);
+						helper.assertTrue(b != null && b.is(block) && b.getValue(block.part()) == i, mark + " part " + i + " is " + b);
+					}
+					tables += mark == Model.Mark.CITY_TABLE ? 1 : 0;
+					boards += mark == Model.Mark.CRIME_BOARD ? 1 : 0;
+				}
+			}
+		}
+		helper.assertTrue(tables == 1 && boards == 1, "tables " + tables + " boards " + boards);
+		helper.succeed();
+	}
+
+	/** Putting it down gives all of it, breaking any part takes all of it. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void cityFurnitureComesAndGoesWhole(GameTestHelper helper) {
+		var level = helper.getLevel();
+		var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+		for (var block : new com.projecthero.mod.city.CityFurnitureBlock[] {(com.projecthero.mod.city.CityFurnitureBlock) com.projecthero.mod.city.CityBlocks.CITY_TABLE,
+				(com.projecthero.mod.city.CityFurnitureBlock) com.projecthero.mod.city.CityBlocks.CRIME_BOARD}) {
+			for (var facing : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+				var at = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4)).relative(facing.getClockWise(), block.columns() / 2);
+				BlockState s = block.defaultBlockState().setValue(com.projecthero.mod.city.CityFurnitureBlock.FACING, facing);
+				level.setBlock(at, s, 3);
+				block.setPlacedBy(level, at, s, player, net.minecraft.world.item.ItemStack.EMPTY);
+				int n = block.columns() * block.rows();
+				for (int i = 0; i < n; i++) {
+					BlockState b = level.getBlockState(at.offset(block.offset(facing, i)));
+					helper.assertTrue(b.is(block) && b.getValue(block.part()) == i, "part " + i + " facing " + facing + " is " + b);
+				}
+				var hit = at.offset(block.offset(facing, n - 1));
+				block.playerWillDestroy(level, hit, level.getBlockState(hit), player);
+				level.removeBlock(hit, false);
+				for (int i = 0; i < n; i++) {
+					helper.assertTrue(level.getBlockState(at.offset(block.offset(facing, i))).isAir(), "part " + i + " is still there");
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	/** What the table and the board count from: per day, a week long, and the same after a restart. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void cityLedgerCountsAndIsSaved(GameTestHelper helper) {
+		var level = helper.getLevel();
+		long city = 987654321L;
+		java.util.UUID who = java.util.UUID.randomUUID();
+		long today = CityLedger.today(level);
+		CityLedger.Book b = CityLedger.get(level).book(city);
+		int before = b.count(CityLedger.Entry.STOPPED, today, 1);
+		CityLedger.note(level, city, CityLedger.Entry.STOPPED);
+		CityLedger.note(level, city, CityLedger.Entry.STOPPED);
+		CityLedger.note(level, city, CityLedger.Entry.DIED);
+		helper.assertTrue(b.count(CityLedger.Entry.STOPPED, today, 1) == before + 2, "stopped today " + b.count(CityLedger.Entry.STOPPED, today, 1));
+		helper.assertTrue(b.count(CityLedger.Entry.STOPPED, today + 7, 7) == 0, "a week later they are off the board");
+		helper.assertTrue(CityLedger.reputation(level, city, who, 30) == 30 && CityLedger.reputation(level, city, who, -50) == 0, "never below nothing");
+		helper.assertTrue(CityLedger.reputation(level, city, who, 5000) == CityLedger.BEST, "never above the best");
+		b.officers = 4;
+		b.hospital = true;
+		var saved = CityLedger.get(level).save(new net.minecraft.nbt.CompoundTag(), level.registryAccess());
+		CityLedger.Book back = CityLedger.load(saved, level.registryAccess()).book(city);
+		helper.assertTrue(back.count(CityLedger.Entry.STOPPED, today, 1) == before + 2 && back.reputation(who) == CityLedger.BEST && back.officers() == 4 && back.hospital(), "a City's books come back as they were");
+		helper.succeed();
+	}
+
+	/** Every building has an address, and the map is drawn. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void bigCityStreetsHaveNames(GameTestHelper helper) {
+		CityPlan p = plan(5, 600);
+		for (Lot l : p.lots()) {
+			StreetNames.Address a = StreetNames.at(p, new net.minecraft.core.BlockPos(p.cx + (l.u() + l.maxU()) / 2, 70, p.cz + (l.v() + l.maxV()) / 2));
+			helper.assertTrue(a != null && !a.street().isBlank(), l.type() + " has no address");
+		}
+		CityMap.Image map = CityMap.draw(p);
+		helper.assertTrue(map.size() == p.size && map.packed().length > 1000, "map " + map.size() + " " + map.packed().length);
 		helper.succeed();
 	}
 

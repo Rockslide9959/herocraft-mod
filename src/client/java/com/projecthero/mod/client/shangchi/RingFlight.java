@@ -13,6 +13,7 @@ import com.projecthero.mod.shangchi.RingConstructs;
 import com.projecthero.mod.shangchi.ShangChi;
 import com.projecthero.mod.shangchi.data.ShangState;
 import com.projecthero.mod.shangchi.rings.Ring;
+import com.projecthero.mod.shangchi.rings.RingHome;
 import com.projecthero.mod.shangchi.rings.RingPaths;
 import com.projecthero.mod.shangchi.rings.RingShape;
 import com.projecthero.mod.shangchi.rings.Rings;
@@ -35,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 public final class RingFlight {
 	/** Model pixels down the arm: the five places, the wrist first; and just past the finger tips, where a ring leaves and arrives. */
 	static final float[] SLOT = { 8.65f, 7.65f, 6.65f, 5.65f, 4.65f };
-	static final float OFF_HAND = 13.6f;
+	static final float OFF_HAND = RingHome.OFF_HAND;
 	/** Ticks to slide off. */
 	static final double SLIDE_OFF = 1.7;
 	private static final int ARM = 0, OUT = 1, RETURN = 2;
@@ -47,8 +48,10 @@ public final class RingFlight {
 		/** When this phase begins (this client's clock; later than now = it still waits). */
 		double since;
 		double dur;
-		/** Its flight home ({@link #RETURN}); null while it waits. */
+		/** Its flight home ({@link #RETURN}); null as long as it does something else first. */
 		RingHome flight;
+		/** It flies this frame. */
+		boolean flies;
 		/** Which forearm it is on (or left): its own, but for the Dragon Palm. */
 		boolean right;
 		/** On his arm it slides from here to its place (a move that kept it on the arm is over). */
@@ -83,6 +86,8 @@ public final class RingFlight {
 	/** One player's ten rings and his arms. */
 	static final class Track {
 		final View[] views = new View[RingsState.COUNT];
+		/** Those on their way home, together: none ever inside another. */
+		final RingHome.Flock flock = new RingHome.Flock();
 		/** His colour. */
 		RingInk ink = RingInk.of(com.projecthero.mod.shangchi.RingColour.ORANGE);
 		/** How full the energy ball was when last seen, and whether it has struck since. */
@@ -335,11 +340,11 @@ public final class RingFlight {
 					if (v.flight != null) {
 						v.flight.hurry();
 					}
-				} else if (v.flight != null && !v.flight.onArm() && !r.ghost()) {
+				} else if (v.flight != null && !v.flight.waits() && !v.flight.onArm() && !r.ghost()) {
 					if (r.at() == was.at()) {
 						v.flight.further(r.way());
 					} else {
-						v.flight.turn(v.at.pos, v.v0, r.way());
+						v.flight.turn(v.v0, r.way());
 					}
 				}
 				v.ghost = r.ghost();
@@ -390,6 +395,16 @@ public final class RingFlight {
 			t.ballK = com.projecthero.mod.shangchi.ShangMoves.palmCharge(p.level().getGameTime() - st.palmStart);
 			t.ballSpent = false;
 		}
+		RingHome.Arm[] arms = { t.homeArm(p, true, partial), t.homeArm(p, false, partial) };
+		java.util.List<RingHome> flying = new java.util.ArrayList<>(RingsState.COUNT);
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			View v = t.views[i];
+			v.flies = v.phase == RETURN && sets(p, t, v, i, now, partial, arms[i < RingsState.PER_ARM ? 0 : 1]);
+			if (v.flies) {
+				flying.add(v.flight);
+			}
+		}
+		t.flock.step(now, arms[0], arms[1], flying);
 		for (int i = 0; i < RingsState.COUNT; i++) {
 			View v = t.views[i];
 			boolean right = i < RingsState.PER_ARM;
@@ -687,27 +702,29 @@ public final class RingFlight {
 		v.tilt = 0.07f * Mth.sin((float) age * 0.23f + i * 2);
 	}
 
-	private static void home(Player p, Track t, View v, int i, boolean right, float slot, double now, float partial, float warm) {
+	/** It is on its way home: does it fly this frame ({@code v.flight}), or is it still busy with something else (then it is put there)? */
+	private static boolean sets(Player p, Track t, View v, int i, double now, float partial, RingHome.Arm arm) {
 		double age = now - v.since;
-		v.heat = 1;
-		RingHome.Arm arm = t.homeArm(p, right, partial);
+		RingHome.Sight sight = RingHome.Sight.of(p.level(), p);
+		double pace = com.projecthero.mod.shangchi.item.ShangOutfitItem.ringReturn(p);
 		if (v.ghost) {
-			ghost(v, i, age, now, arm, t.ink);
+			ghost(v, i, age, now, arm, sight, t.ink);
 			if (age >= v.dur) {
 				v.ghost = false;
-				v.flight = new RingHome(p.level(), p, arm.gate().add(arm.axis().scale(0.05)), Vec3.ZERO, java.util.List.of());
+				v.flight = new RingHome(sight, i, v.at.pos, Vec3.ZERO, java.util.List.of(), pace).was(v.at.rot, v.at.r, v.at.half);
 			}
-			return;
+			return false;
 		}
+		Ring r = v.state;
+		boolean hangs = age < 0 || r.mode() == Ring.BACK && r.how() == Ring.WAIT;
 		if (v.flight == null) {
-			Ring r = v.state;
 			if (r.how() == Ring.FORM && age < Ring.CIRCLE) { // out of the light, once round him, and then on
 				v.onArm = false;
 				if (age <= 0) {
 					v.at.r = 0;
 					v.clearTrail();
 					v.last = null;
-					return;
+					return false;
 				}
 				circle(p, i, age - Ring.CIRCLE, partial, v.at);
 				float in = (float) Mth.clamp(age / 5, 0, 1);
@@ -720,17 +737,9 @@ public final class RingFlight {
 				v.q0.set(v.at.rot);
 				v.r0 = v.at.r;
 				v.b0 = v.at.half;
-				return;
+				return false;
 			}
-			if (age < 0 || r.mode() == Ring.BACK && r.how() == Ring.WAIT) { // it hangs there, turning, till it goes
-				v.onArm = false;
-				v.at.pos = v.p0.add(0, Math.sin(now * 0.4 + i) * 0.02, 0);
-				v.at.rot.set(v.q0).rotateY((float) (Math.max(age, -20) * 0.35));
-				v.at.r = v.r0;
-				v.at.half = v.b0;
-				return;
-			}
-			boolean afar = r.mode() == Ring.BACK && r.how() == Ring.AFAR;
+			boolean afar = !hangs && r.mode() == Ring.BACK && r.how() == Ring.AFAR;
 			if (afar) { // it comes into view on the side it lies on, each in its own place
 				double w = i * 2.4;
 				v.p0 = r.a().add(Math.cos(w) * 1.4, Math.sin(w * 1.7) * 0.9, Math.sin(w) * 1.4);
@@ -738,13 +747,26 @@ public final class RingFlight {
 				v.clearTrail();
 				v.last = null;
 			}
-			v.flight = new RingHome(p.level(), p, v.p0, afar ? r.a().subtract(p.getEyePosition()).normalize().scale(-com.projecthero.mod.shangchi.rings.RingPaths.FAST) : v.v0,
-					r.way());
+			v.flight = new RingHome(sight, i, v.p0, hangs ? Vec3.ZERO : afar ? r.a().subtract(p.getEyePosition()).normalize().scale(-RingPaths.FAST) : v.v0, r.way(), pace)
+					.was(v.q0, v.r0, v.b0);
+			if (hangs) {
+				v.flight.waiting(); // it hangs there, turning, till it goes
+			}
 			if (r.home()) {
 				v.flight.hurry();
 			}
+		} else if (v.flight.waits() && !hangs) {
+			v.flight.turn(Vec3.ZERO, r.way());
 		}
-		if (v.flight.step(now, arm, v.at)) {
+		return true;
+	}
+
+	private static void home(Player p, Track t, View v, int i, boolean right, float slot, double now, float partial, float warm) {
+		v.heat = 1;
+		if (!v.flies) {
+			return;
+		}
+		if (v.flight.onArm()) {
 			if (v.flight.landed(now)) {
 				v.phase = ARM;
 				v.flight = null;
@@ -762,16 +784,14 @@ public final class RingFlight {
 			return;
 		}
 		v.onArm = false;
-		float open = v.flight.opened;
-		v.at.r = Mth.lerp(open, v.r0, v.at.r);
-		v.at.half = Mth.lerp(open, v.b0, v.at.half);
-		if (open < 1) {
-			v.at.rot.set(new Quaternionf(v.q0).slerp(v.at.rot, open));
-		}
+		v.at.pos = v.flight.pos;
+		v.at.rot.set(v.flight.rot);
+		v.at.r = v.flight.r;
+		v.at.half = v.flight.half;
 	}
 
 	/** There is no way for it at all: it burns out there and forms again in front of his hand. */
-	private static void ghost(View v, int i, double age, double now, RingHome.Arm arm, RingInk ink) {
+	private static void ghost(View v, int i, double age, double now, RingHome.Arm arm, RingHome.Sight sight, RingInk ink) {
 		double u = Mth.clamp(age / Math.max(1, v.dur), 0, 1);
 		v.onArm = false;
 		if (u < 0.5) {
@@ -782,7 +802,9 @@ public final class RingFlight {
 			v.at.half = v.b0 * (1 - k);
 		} else {
 			float k = (float) ((u - 0.5) / 0.5);
-			v.at.at(arm.gate().add(arm.axis().scale(0.05 + 0.6 * (1 - k))), arm.axis(), arm.size() * k).spin((1 - k) * 6);
+			// one behind the other, the one that sits furthest up first
+			double free = Math.min(2.4, sight.free(arm.gate(), arm.gate().add(arm.axis().scale(2.6)))), place = 0.05 + (RingsState.PER_ARM - 1 - i % RingsState.PER_ARM) * Mth.clamp((free - 0.5) / 5, 0.1, 0.32);
+			v.at.at(arm.gate().add(arm.axis().scale(place + Math.min(0.6, free * 0.2) * (1 - k))), arm.axis(), arm.size() * k).spin((1 - k) * 6);
 			if (v.trailHead >= 0 && v.last != null && v.last.distanceToSqr(v.at.pos) > 4) {
 				v.clearTrail();
 				v.last = null;

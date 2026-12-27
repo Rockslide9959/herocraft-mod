@@ -228,6 +228,8 @@
 		"BigCityPlaceMixin",
 		"CityBlockDropMixin",
 		"CityBlockItemMixin",
+		"CityPassingMixin",
+		"CityPoiSearchMixin",
 		"CityVillagerMixin",
 		"CityVillagerPanicMixin",
 		"RenaRougeFakeWallSightMixin",

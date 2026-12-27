@@ -79,6 +79,34 @@ public abstract class CrimeEvent extends EventInstance {
 	private final Map<UUID, Float> contribution = new HashMap<>();
 	private transient EventBossBar bar;
 	private transient int sinceHint;
+	/** v0.18.11: the end was told to the {@link Crimes.CrimeListener}s, or there is none to tell of. */
+	private transient boolean told;
+	/** Every crook this crime ever had. */
+	private transient final java.util.Set<UUID> everyCrook = new java.util.LinkedHashSet<>();
+
+	/** v0.18.11: every crook this crime had, the ones that got away or went down too. */
+	public java.util.Set<UUID> ownedBefore() {
+		return everyCrook;
+	}
+
+	/** v0.18.11: everybody who had a hand in it. */
+	public java.util.Set<UUID> helpers() {
+		return java.util.Set.copyOf(contribution.keySet());
+	}
+
+	/** v0.18.11: where the action is right now, for the Crime Board's map. */
+	public Vec3 where(ServerLevel level) {
+		return scene(level);
+	}
+
+	private void tell(ServerLevel level, boolean stopped) {
+		if (!told) {
+			told = true;
+			if (runTicks > 0) {
+				Crimes.fireEnd(level, this, stopped);
+			}
+		}
+	}
 
 	protected CrimeEvent(UUID id) {
 		super(id);
@@ -226,6 +254,7 @@ public abstract class CrimeEvent extends EventInstance {
 		own(mob);
 		mob.addTag(CrimeAI.CROOK_TAG);
 		roles.put(mob.getUUID(), role);
+		everyCrook.add(mob.getUUID());
 		level.addFreshEntity(mob);
 		CrimeAI.apply(mob, role);
 		level.sendParticles(ParticleTypes.POOF, mob.getX(), mob.getY() + 0.8, mob.getZ(), 6, 0.25, 0.4, 0.25, 0.02);
@@ -348,6 +377,7 @@ public abstract class CrimeEvent extends EventInstance {
 		if (killer != null) {
 			addContribution(killer.getUUID(), KILL_CREDIT);
 		}
+		Crimes.fireCrookDown(level, this, crook, killer);
 		onCrookDown(level, crook, killer);
 	}
 
@@ -355,6 +385,7 @@ public abstract class CrimeEvent extends EventInstance {
 	public void arrested(ServerLevel level, Mob crook, ServerPlayer by) {
 		addContribution(by.getUUID(), KILL_CREDIT);
 		disown(crook.getUUID());
+		Crimes.fireCrookDown(level, this, crook, by);
 		onCrookDown(level, crook, by);
 	}
 
@@ -379,6 +410,7 @@ public abstract class CrimeEvent extends EventInstance {
 			return;
 		}
 		payRewards(level, Mth.clamp(share, 0.1, 1.0));
+		tell(level, true);
 		complete(level);
 	}
 
@@ -387,11 +419,13 @@ public abstract class CrimeEvent extends EventInstance {
 			return;
 		}
 		tellNearby(level, Component.translatable(key, displayName(), villageName).withStyle(ChatFormatting.RED), false);
+		tell(level, false);
 		abort(level); // the line above is the message; abort skips the framework's own broadcast
 	}
 
 	@Override
 	protected void onFinished(ServerLevel level, boolean success) {
+		tell(level, success); // (nobody was near any more)
 		if (bar != null) {
 			bar.clear(level);
 		}
@@ -403,6 +437,7 @@ public abstract class CrimeEvent extends EventInstance {
 
 	@Override
 	protected void onAborted(ServerLevel level) {
+		told = true;
 		onFinished(level, false);
 	}
 

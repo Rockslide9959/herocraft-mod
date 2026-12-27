@@ -633,7 +633,7 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
 
 - **`CityPlaces`** reads homes, workplaces and places to go out to from the plan and its models (worked out once, off the
   server thread). `jobs` is in the order it should be filled: police, builders, hospital, fire station, then a mix.
-- **`Citizens`** (SavedData `projecthero_citizens`, one per level) holds one `Town` per City with about 250 `Citizen` records.
+- **`Citizens`** (SavedData `projecthero_citizens`, one per level) holds one `Town` per City with about 500 `Citizen` records (`bigCity.villagers`).
   They are made the first time a player comes within 200 blocks of the City. The villagers put down with the blocks are
   not placed any more (`CityWriter`); any that carry `projecthero_city_founder` are swapped for records.
 - **Record or villager.** within about 128 blocks of a player (less with a short simulation distance) a citizen is a real
@@ -643,8 +643,9 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
   somebody appears. An entity loaded from an old chunk with a smaller serial, or whose citizen is a record, is discarded.
 - **`DayPlan`**: home, walk to work by about 1700-2200, lunch near work with the people from the same building, work until
   about 9000, shops and parks, home by about 13000. Children go to school. Routes come from `StreetNet`.
-  One in four works from noon until late, half of the others run an errand in the morning, and lunch is staggered, so the
-  streets are not empty between the rush hours.
+  Two in five work the morning, two the afternoon, the rest (and all police and builders) the whole day with an errand and
+  a staggered lunch. The free half of the day is a chain of outings (`DayPlan.free`), every other one a **stroll**
+  (`Doing.STROLL`, `Outing.AVENUE`) up and down 36 blocks of avenue pavement, three in four of those right at the middle crossing.
 - **`Indoors`** searches each building model from its doors over floors, stairs and slabs. Only beds, workplaces and outings
   that can be reached from the street are handed out (police and builders are placed anyway). A way through a building has a
   point about every four cells, **never in a doorway**: nobody can be sent into a closed door, only past it. Routes drop
@@ -656,8 +657,38 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
   Somebody stuck for 8 seconds is put at the next point once no player can see them.
 - **Filling up again.** Deaths leave a gap. Every in-game hour a City below its number may get a child (born at home) or a
   newcomer by train, more often the safer the City (`Town.safety`: deaths and crimes lower it, time brings it back).
-- Numbers for the City Table (part 4): `Town.people/births/movedIn/deaths/safety`, `Citizens.doing`, `Citizens.whereabouts`.
+- **Speed.** `CityPoiSearchMixin`: citizens look for free beds, workplaces and bells two seconds a minute instead of all the time.
+  `Citizens.thinks`: beyond 40 blocks from every player their brain works every 2nd tick, beyond 72 every 3rd (not cops, builders,
+  anybody hurt, trading or frightened). `CityPassingMixin`: two who meet in a narrow place let each other through.
 - Switch: `bigCity.villagerLives` (on). The older 240-block Cities keep ordinary villagers.
+
+### The City Table and the Crime Board (City v2 part 4)
+
+- **Blocks** (`CityFurnitureBlock`): `city_table` (2 x 2) and `crime_board` (5 x 3 on a wall). Each block has `facing` and a `part`
+  number, stands on its own (a blast can take one, a builder puts it back) and opens the screen. Breaking one by hand
+  takes all of it; only part 0 drops the item. They are part of the models of City Hall and Police HQ (`Kit.furniture`),
+  so in a City that was generated before, the builders add them like any other missing block.
+  Assets come from `scratchpad/v01811/bigcity/office_assets.js`.
+- **`CityOffice`** (server): who has which screen open; sends everything afresh each second and at once after a payment.
+  Checks payments (screen open, within 10 blocks, enough emeralds). In a City without a `CityPlan` (the 240-block ones) the
+  table shows repairs, crimes and reputation and says the rest is not kept there.
+- **`CityLedger`** (SavedData `projecthero_city_ledger`): per City and day crimes stopped / succeeded, births, newcomers, deaths;
+  reputation per player (0-1000; ranks at 150, 400, 750, 1000), wanted crooks, projects paid for. The screens show nothing
+  that is not in here, in `Citizens` or in `CityRepair.stats`.
+- **Projects** (`CityOffice.pay`): two police officers for 64 emeralds, up to 8 (`Citizen.officer`: no desk, on the avenues all day,
+  replaced when they die, City's full number +2); street lights in the next district for 40 (`CityLights`: real lamps between the
+  old ones, put up again hourly, three in five night crimes there called off); a bigger hospital for 128 (half of the citizens
+  who are killed come back the next day).
+- **Safety** settles at 75% plus 3% per hired officer. Deaths -8, crimes -1 (and -4 if they succeed), a stopped crime +2.
+- **Reputation**: 20 for helping to stop a crime, 30 for the one who did most, 25 for a wanted crook, a quarter of what a
+  project cost; -50 for killing a villager. Part 5 (trades, jobs) builds on it.
+- **Wanted**: a crook who got away gets a name and a reward (at most three posters). Two in three later crimes in that City
+  have one of them in it, with their name over their head; whoever catches them is paid. Getting away again raises it.
+- **The map** (`CityMap`): the plan painted from above once, on a worker thread, and sent once per player and City.
+- **Names**: `CityOffice.nameAt` for the City (crimes there use it too), `StreetNames.at` for "Main Street 14".
+- **Client** (`client/city`): `CityOfficeScreen` draws a sheet in units of its own at the largest whole pixel size that fits,
+  whatever the GUI scale; `text` shrinks and then shortens a line that is too wide.
+- Hidden base clues say "Nothing yet." until part 6.
 
 ### Drawings and other places (v0.18.11)
 
