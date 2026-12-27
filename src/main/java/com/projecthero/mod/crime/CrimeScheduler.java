@@ -107,11 +107,16 @@ public final class CrimeScheduler {
 		}
 		long now = level.getGameTime();
 		Optional<BlockPos> found = CrimeVillages.findBell(level, player.blockPosition(), CrimeConfig.trigger().villageSearchRadius);
-		if (found.isEmpty()) {
+		// v0.18.11: in a big City crimes happen in the streets around the player, bell or not; one wait for the whole City
+		BlockPos city = com.projecthero.mod.city.big.CityOffice.cityKey(level, player.blockPosition());
+		if (found.isEmpty() && city == null) {
 			return null;
 		}
-		BlockPos bell = found.get();
-		if (!ignoreCooldowns && villageOnCooldown(bell, now)) {
+		if (!ignoreCooldowns && villageOnCooldown(city != null ? city : found.get(), now)) {
+			return null;
+		}
+		BlockPos bell = city != null ? com.projecthero.mod.city.big.CityOffice.crimeSpot(level, player.blockPosition()) : found.get();
+		if (bell == null || city != null && !ignoreCooldowns && com.projecthero.mod.city.big.CityOffice.tooBright(level, bell)) {
 			return null;
 		}
 		if (WatchPosts.watched(level, bell)) { // v0.18.2: a Village Watch Post within 64 blocks of the bell
@@ -124,9 +129,9 @@ public final class CrimeScheduler {
 		if (type == null) {
 			return null;
 		}
-		CrimeEvent crime = Crimes.start(level, type, bell, true, true);
+		CrimeEvent crime = Crimes.start(level, type, bell, city == null, true);
 		if (crime != null) {
-			noteCrime(player.getUUID(), bell, now, level.random);
+			noteCrime(player.getUUID(), city != null ? city : bell, now, level.random);
 		}
 		return crime;
 	}

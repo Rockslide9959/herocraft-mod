@@ -26,6 +26,9 @@ public final class Citizen {
 	BlockPos jobStand;
 	VillagerProfession profession = VillagerProfession.NONE;
 
+	/** One of the police officers a player paid for: no desk of their own, all day out on the avenues. */
+	boolean officer;
+
 	/** Game time of the birth of a child born here, or -1. */
 	long born = -1;
 	/** Day and tick somebody new comes by train, or -1. */
@@ -47,6 +50,9 @@ public final class Citizen {
 	Walk walk;
 
 	/** How far a real villager has got. */
+	/** Their brain works every so many ticks: 1 near a player, 2 or 3 further off. */
+	int pace = 1;
+
 	static final class Walk {
 		int part = -1;
 		long day = -1;
@@ -57,6 +63,9 @@ public final class Citizen {
 		int toFor = -1;
 		long movedAt;
 		double nearest = Double.MAX_VALUE;
+		/** Where they were seen last when they had got no nearer for a while, and since when they stand there. */
+		BlockPos mark;
+		long markAt;
 		BlockPos stroll;
 		long strollUntil;
 	}
@@ -138,6 +147,7 @@ public final class Citizen {
 		t.putInt("ArriveAt", arriveAt);
 		t.putBoolean("Real", real);
 		t.putInt("Serial", serial);
+		t.putBoolean("Officer", officer);
 		if (body != null) {
 			t.put("Body", body);
 			t.putLong("BodyAt", bodyAt);
@@ -164,6 +174,7 @@ public final class Citizen {
 		c.arriveAt = t.getInt("ArriveAt");
 		c.real = t.getBoolean("Real");
 		c.serial = t.getInt("Serial");
+		c.officer = t.getBoolean("Officer");
 		if (t.contains("Body", Tag.TAG_COMPOUND)) {
 			c.body = t.getCompound("Body");
 			c.bodyAt = t.getLong("BodyAt");

@@ -1,0 +1,40 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "front": "projecthero:block/crime_board/12",
+    "back": "projecthero:block/crime_board/back",
+    "particle": "projecthero:block/crime_board/back"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        14.5
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#back",
+          "cullface": "south"
+        },
+        "up": {
+          "texture": "#back"
+        }
+      }
+    }
+  ]
+}

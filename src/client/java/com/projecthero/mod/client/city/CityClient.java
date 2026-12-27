@@ -1,6 +1,10 @@
 package com.projecthero.mod.client.city;
 
 import com.projecthero.mod.city.CityBlocks;
+import com.projecthero.mod.city.CityOfficePayload;
+
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.gui.screens.MenuScreens;
 
@@ -13,5 +17,9 @@ public final class CityClient {
 		MenuScreens.register(CityBlocks.SAFE_DEPOSIT_MENU, SafeDepositScreen::new);
 		CityBuilderMarks.initialize();
 		CityBuilderArms.initialize(); // v0.18.11
+		// v0.18.11 City v2 part 4: the City Table and the Crime Board
+		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.TYPE, (p, ctx) -> CityOfficeScreen.show(p));
+		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.Map.TYPE, (p, ctx) -> CityMapTexture.accept(p));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(CityMapTexture::clear));
 	}
 }

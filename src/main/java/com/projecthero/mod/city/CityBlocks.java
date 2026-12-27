@@ -55,6 +55,14 @@ public final class CityBlocks {
 			BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("food_bank"),
 			net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(FoodBankBlockEntity::new, FOOD_BANK).build(null));
 
+	/** v0.18.11 City v2 part 4: the mayor's City Table and the police's Crime Board. */
+	public static final Block CITY_TABLE = registerBlock("city_table", new CityFurnitureBlock.Table(BlockBehaviour.Properties.of()
+			.mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD).noOcclusion().ignitedByLava()));
+	public static final Block CRIME_BOARD = registerBlock("crime_board", new CityFurnitureBlock.Board(BlockBehaviour.Properties.of()
+			.mapColor(MapColor.WOOD).strength(2.0f).sound(SoundType.WOOD).noOcclusion().ignitedByLava()));
+	public static final Item CITY_TABLE_ITEM = registerBlockItem("city_table", CITY_TABLE, Rarity.UNCOMMON);
+	public static final Item CRIME_BOARD_ITEM = registerBlockItem("crime_board", CRIME_BOARD, Rarity.UNCOMMON);
+
 	public static final Item PRECINCT_DESK_ITEM = registerBlockItem("precinct_desk", PRECINCT_DESK, Rarity.COMMON);
 	public static final Item REPAIR_BENCH_ITEM = registerBlockItem("repair_bench", REPAIR_BENCH, Rarity.COMMON);
 	public static final Item SAFE_DEPOSIT_ITEM = registerBlockItem("safe_deposit", SAFE_DEPOSIT, Rarity.UNCOMMON);
@@ -90,6 +98,8 @@ public final class CityBlocks {
 			entries.accept(REPAIR_BENCH_ITEM);
 			entries.accept(SAFE_DEPOSIT_ITEM);
 			entries.accept(FOOD_BANK_ITEM);
+			entries.accept(CITY_TABLE_ITEM);
+			entries.accept(CRIME_BOARD_ITEM);
 			entries.accept(DAILY_BULLETIN);
 		});
 	}
