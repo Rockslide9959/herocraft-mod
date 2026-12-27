@@ -816,7 +816,7 @@ public class ViltrumiteEntity extends Monster {
 	private boolean routeWide;
 	private int routeFails;
 	/** Game time of the last long search by any of them: they are slow, so one a second for all of them together. */
-	private static long lastWide;
+	static long lastWide;
 	private Vec3 routeFrom = Vec3.ZERO;
 
 	/** The next point of the way round the blocks to {@code t}; null: the straight line is fine, or there is no way at all. */

@@ -67,6 +67,7 @@ public class ViltrumiteHeightGameTests implements FabricGameTest {
 			v.setTarget(h);
 			v.setOldPosAndRot();
 			v.tickCount++;
+			ViltrumiteEntity.lastWide = -1000; // the game time stands still here
 			v.tick();
 			if (v.grabbedForTest() != h) {
 				// back to where they stood, falling like anyone
