@@ -19,6 +19,13 @@ Players (and the test modpack) run GeckoLib **4.9.6**, not our 4.9.2, and method
 it starts the finished jar with the modpack's own mods. 4.9.4 and later were built with Loom 1.19, which our Loom 1.17 refuses; moving up
 needs Loom 1.19, Java 25 for Gradle and Gradle 9.8.
 
+What 4.9.6 draws differently (v0.18.11, the tiny Hulkbuster V2 helmet): `GeoArmorRenderer.applyBaseTransformations` also gives each armour bone the
+**scale** of the body part under it. Good for limbs that really grow or shrink (Elasticity, Hulk's change, Four Arms), wrong when only the wearer's own
+part is scaled to fit inside a suit: undo it in `SuperheroArmorRenderer.applyBaseTransformations`, as for the V2 pilot's head. It also turns the
+normals of flat (0-thick) cubes toward the camera, no longer draws leashes itself, and keeps a glowing outline out of menus.
+`geckolib_checked_version` in `gradle.properties` is the version the suits were last looked at with; `copyToModpack` says so when the modpack's differs.
+Films in the finished jar: `scratchpad/v01811/hb2/pack.sh` (`GECKO=<jar>` for another GeckoLib), job `helm/<suit>:x` for close looks at any suit's head.
+
 ---
 
 ## Where the files live

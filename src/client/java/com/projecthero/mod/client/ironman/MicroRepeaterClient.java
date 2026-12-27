@@ -1535,25 +1535,32 @@ public final class MicroRepeaterClient {
 		if (loose <= 0f || p.onGround()) {
 			return;
 		}
-		double t = p.tickCount * 0.21;
-		p.setDeltaMovement(p.getDeltaMovement().add(Math.sin(t) * 0.022 * loose, Math.sin(t * 1.7 + 1) * 0.02 * loose, Math.cos(t * 0.8) * 0.022 * loose));
+		double t = p.tickCount * 0.21, dip = Math.sin(t * 1.7 + 1);
+		if (dip < 0 && !p.level().noCollision(p, p.getBoundingBox().expandTowards(0, -1.5, 0))) {
+			dip = 0; // never down on to the ground: that would end the flight
+		}
+		p.setDeltaMovement(p.getDeltaMovement().add(Math.sin(t) * 0.022 * loose, dip * 0.02 * loose, Math.cos(t * 0.8) * 0.022 * loose));
 	}
 
 	/**
-	 * Both boots built on mid-call and you are in the air: the boot thrusters hold you up -- the fall stops at a slow sink, Jump climbs
-	 * (the server keeps your fall distance at 0). Your own movement only (the server cannot steer a player smoothly).
+	 * Both boots built on mid-call and you are falling, not flying: the boot thrusters soften it, more so near the ground (the server keeps
+	 * your fall distance at 0). v0.18.11 (user): a jump or a step down is left alone, and Jump lifts nobody: that was flying by accident.
+	 * Your own movement only (the server cannot steer a player smoothly).
 	 */
 	private static void hover(Minecraft mc) {
 		var p = mc.player;
 		if (p != null && MicroRepeaterCall.flightOnline(p) && p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FLYING, false)) {
 			sway(p);
 		}
-		if (p == null || p.onGround() || p.isInWater() || p.getAbilities().flying || !MicroRepeaterCall.bootsOnline(p)) {
+		if (p == null || p.onGround() || p.isInWater() || p.getAbilities().flying || p.isFallFlying() || p.isPassenger() || p.fallDistance < 1.6f || !MicroRepeaterCall.bootsOnline(p)) {
 			return;
 		}
 		Vec3 v = p.getDeltaMovement();
-		double vy = mc.options.keyJump.isDown() ? Math.min(0.32, Math.max(v.y, 0.0) + 0.09) : Math.max(v.y * 0.55, -0.05);
-		p.setDeltaMovement(v.x * 0.96, vy, v.z * 0.96);
+		double most = p.level().noCollision(p, p.getBoundingBox().expandTowards(0, -4, 0)) ? 0.5 : 0.3; // 10 blocks a second, 6 for the last few
+		if (v.y >= -most) {
+			return;
+		}
+		p.setDeltaMovement(v.x * 0.96, Math.min(-most, v.y * 0.7), v.z * 0.96);
 		if (p.tickCount % 2 == 0) {
 			for (int s = -1; s <= 1; s += 2) {
 				double a = Math.toRadians(p.yBodyRot), ox = Math.cos(a) * 0.12 * s, oz = Math.sin(a) * 0.12 * s;

@@ -77,7 +77,8 @@ public class IronManSuitPlatformRenderer implements BlockEntityRenderer<IronManS
 			// v0.16.7 (user): the racked Hulkbuster is its real body (scaled to the rack), never the old player armour
 			float hb = com.projecthero.mod.client.ironman.HulkbusterDisplay.RACK_SCALE;
 			pose.scale(hb, hb, hb);
-			com.projecthero.mod.client.ironman.HulkbusterDisplay.render(level, pose, buffers, packedLight, partialTick, 0f);
+			com.projecthero.mod.client.ironman.HulkbusterDisplay.parked(be.getItem(1), // v0.18.11: broken parts show on the rack too
+					() -> com.projecthero.mod.client.ironman.HulkbusterDisplay.render(level, pose, buffers, packedLight, partialTick, 0f));
 		} else {
 			pose.scale(RACK_SCALE, RACK_SCALE, RACK_SCALE);
 			dispatcher.render(rack, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);

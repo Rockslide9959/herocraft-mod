@@ -99,17 +99,32 @@ public final class HulkbusterDisplay {
 		}
 		float max = com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID);
 		float integrity = com.projecthero.mod.ironman.HulkbusterParts.integrityFraction(wearer) * max; // the synced suit state (client)
-		s.setDisplayChest(wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST));
+		dressed(s, wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), integrity, integrity > 0f, () -> preview(g, x0, y0, x1, y1, yawDeg));
+	}
+
+	/** Runs {@code draw} with the shared stand-in wearing {@code chest}'s parts and damage; afterwards it is a clean parked suit again. */
+	private static void dressed(IronManSentryEntity s, ItemStack chest, float integrity, boolean powered, Runnable draw) {
+		s.setDisplayChest(chest);
 		s.setIntegrity(integrity);
-		poweredDoll = integrity > 0f ? s : null;
+		poweredDoll = powered ? s : null;
 		try {
-			preview(g, x0, y0, x1, y1, yawDeg);
+			draw.run();
 		} finally {
 			poweredDoll = null;
 			HulkbusterPartRender.glowMask = HulkbusterPartRender.ALL; // never leaks into the world draw
-			s.setDisplayChest(ItemStack.EMPTY); // the shared stand-in goes back to a clean parked suit for the platform / picker previews
-			s.setIntegrity(max);
+			s.setDisplayChest(ItemStack.EMPTY);
+			s.setIntegrity(com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID));
 		}
+	}
+
+	/** v0.18.11: {@code draw} (a {@link #preview} or {@link #render}) of a parked Hulkbuster as its {@code chest} says it is: worn, broken parts broken. */
+	public static void parked(ItemStack chest, Runnable draw) {
+		IronManSentryEntity s = stand(Minecraft.getInstance().level);
+		if (s == null || !(chest.getItem() instanceof IronManArmorItem a) || !HulkbusterCrate.SUIT_ID.equals(a.suitId())) {
+			draw.run();
+			return;
+		}
+		dressed(s, chest, com.projecthero.mod.ironman.IronManEnergy.stackIntegrity(chest, HulkbusterCrate.SUIT_ID), false, draw);
 	}
 
 	/**

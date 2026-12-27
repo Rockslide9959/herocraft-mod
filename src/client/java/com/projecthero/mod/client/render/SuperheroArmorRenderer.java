@@ -874,6 +874,20 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				limbSwingAmount, netHeadYaw, headPitch);
 	}
 
+	/**
+	 * v0.18.11 (user: "the hb2 still has a bug where the helmet is tiny"): newer GeckoLib (4.9.6, the one players download) also gives a suit's bones
+	 * the size of the body parts under them. That is right for a limb that really grows (Elasticity's arms take their sleeves along), but the pilot's
+	 * own head is only drawn smaller to fit a Hulkbuster V2: its helmet stays the suit's size. GeckoLib 4.9.2 never did this, so there it changes nothing.
+	 */
+	@Override
+	protected void applyBaseTransformations(net.minecraft.client.model.HumanoidModel<?> baseModel) {
+		super.applyBaseTransformations(baseModel);
+		if (this.head != null && getCurrentEntity() instanceof Player pilot
+				&& com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.headScale(pilot) != 1f) {
+			this.head.updateScale(1f, 1f, 1f);
+		}
+	}
+
 	@Override
 	public void renderToBuffer(PoseStack poseStack, @Nullable VertexConsumer buffer, int packedLight,
 			int packedOverlay, int colour) {

@@ -226,6 +226,11 @@ public final class MicroRepeaterCall {
 		int stuckIn;
 		/** v0.18.11: whoever it is coming off, or null. */
 		net.minecraft.world.entity.LivingEntity wearer;
+		/** v0.18.11: they have flown in this call, by themselves or caught: from here on only their own double-tap starts it. */
+		boolean flew;
+		long caughtAt = Long.MIN_VALUE / 2;
+		/** The highest they have been since they last stood on something (NaN = they are). */
+		double top = Double.NaN;
 	}
 
 	private static final java.util.Map<UUID, Run> RUNS = new java.util.HashMap<>();
@@ -719,22 +724,47 @@ public final class MicroRepeaterCall {
 		// floating doing the armour calling pose"): boots worn while airborne -> the suit's real flight (the shared directional flight,
 		// flight pose and thrusters); the rest of the parts keep coming in onto the flying wearer. v0.18.11: on the boot jets alone until
 		// the gauntlets are on -- slower and wobblier (client DirectionalFlight, MicroRepeaterClient), and no palm lights up before its gauntlet is there
-		if (!IronManFlight.isFlying(player) && flightOnline(player) && !player.onGround() && !player.isInWater() && !player.isPassenger()
-				&& !player.isFallFlying() && !player.getAbilities().instabuild) {
+		// v0.18.11 (user: "you start flying accidentally sometimes and then you cadnt stop flying"): only a real fall does that, once a call
+		boolean falling = falls(player, run);
+		if (!run.flew && falling && flightOnline(player)) {
 			IronManSuit flier = IronManSuits.byId(st.suitId());
-			if (flier != null && flier.manualFlight() && IronManEnergy.has(player, st.suitId(), 1.0f)) {
+			if (flier != null && flier.manualFlight() && !IronManEnergy.brownedOut(player, st.suitId())) {
+				run.caughtAt = player.level().getGameTime();
 				IronManFlight.setFlying(player, true);
 			}
 		}
 		if (mask == 15 && st.allOn() && age >= t.total() + LINGER_TICKS) {
 			clear(player);
-			// still in the air when the suit is on (a falling call): it is flying now, not dropping
-			IronManSuit suit = IronManSuits.byId(st.suitId());
-			if (!player.onGround() && !player.isInWater() && suit != null && suit.manualFlight() && !IronManFlight.isFlying(player)
-					&& IronManArmor.wearingFullSuit(player, st.suitId())) {
-				IronManFlight.setFlying(player, true);
-			}
 		}
+	}
+
+	/** Fallen this far, with this much still to go, is a real fall: no jump, step down, knock or slope is. */
+	public static final double CAUGHT_AFTER = 3.0;
+
+	/** Each tick of a call: are they really falling? (Also keeps track of how far.) */
+	private static boolean falls(ServerPlayer p, Run run) {
+		if (com.projecthero.mod.ironman.IronManGround.standing(p) || p.isInWater() || p.isInLava() || p.isPassenger() || p.isFallFlying() || p.onClimbable()
+				|| p.getAbilities().flying || p.getAbilities().instabuild || IronManFlight.isFlying(p)) {
+			run.top = Double.NaN;
+			return false;
+		}
+		run.top = Double.isNaN(run.top) ? p.getY() + p.fallDistance : Math.max(run.top, p.getY());
+		return Integer.valueOf(MicroRepeaterSchedule.FALLING).equals(FORCED.get(p.getUUID()))
+				|| run.top - p.getY() >= CAUGHT_AFTER && noGroundBelow(p, (int) CAUGHT_AFTER);
+	}
+
+	/** Flight has started, whoever started it. */
+	public static void flew(ServerPlayer p) {
+		Run run = RUNS.get(p.getUUID());
+		if (run != null) {
+			run.flew = true;
+		}
+	}
+
+	/** The call has only just caught them: a double-tap now was meant to start flying, not to stop. */
+	public static boolean justCaught(ServerPlayer p) {
+		Run run = RUNS.get(p.getUUID());
+		return run != null && p.level().getGameTime() - run.caughtAt < 8;
 	}
 
 	/**
@@ -912,8 +942,8 @@ public final class MicroRepeaterCall {
 
 	/**
 	 * What the wearer is doing right now ({@link MicroRepeaterSchedule#FALLING} > {@code UNDERWATER} > {@code COMBAT} > {@code CALM}):
-	 * falling = airborne (not riding, gliding, swimming or flying) and dropping fast, 1.5+ blocks into the fall, or with no ground in
-	 * the 3 blocks below; underwater = head under water; combat = hit by a mob in the last 10 s, or a hostile within 16 blocks has you
+	 * falling = airborne (not riding, gliding, swimming or flying) and 1.5+ blocks into the fall, or with no ground in
+	 * the 3 blocks below (never an ordinary jump); underwater = head under water; combat = hit by a mob in the last 10 s, or a hostile within 16 blocks has you
 	 * as its target.
 	 */
 	public static int situation(ServerPlayer p) {
@@ -923,7 +953,7 @@ public final class MicroRepeaterCall {
 		}
 		if (!p.onGround() && !p.isInWater() && !p.isInLava() && !p.isPassenger() && !p.isFallFlying() && !p.getAbilities().flying
 				&& !IronManFlight.isFlying(p)
-				&& (p.fallDistance >= 1.5f || p.getDeltaMovement().y < -0.35 || noGroundBelow(p, 3))) {
+				&& (p.fallDistance >= 1.5f || noGroundBelow(p, 3))) {
 			return MicroRepeaterSchedule.FALLING;
 		}
 		if (p.isUnderWater()) {
@@ -945,7 +975,7 @@ public final class MicroRepeaterCall {
 		BlockPos at = p.blockPosition();
 		for (int i = 0; i <= depth; i++) {
 			BlockPos b = at.below(i);
-			if (!p.level().getBlockState(b).getCollisionShape(p.level(), b).isEmpty()) {
+			if (!p.level().getBlockState(b).getCollisionShape(p.level(), b).isEmpty() || !p.level().getFluidState(b).isEmpty()) {
 				return false;
 			}
 		}
@@ -993,7 +1023,7 @@ public final class MicroRepeaterCall {
 		return st != null && st.built(Part.RIGHT_GAUNTLET, age) && st.built(Part.LEFT_GAUNTLET, age);
 	}
 
-	/** Both boots have built on: you hover (no fall damage), and fly once the suit is on. */
+	/** Both boots have built on: they soften a fall (no fall damage). */
 	public static boolean bootsOnline(net.minecraft.world.entity.player.Player player) {
 		State st = state(player);
 		float age = age(player, st);
@@ -1002,7 +1032,7 @@ public final class MicroRepeaterCall {
 
 	/**
 	 * v0.17.7: repulsor flight is online mid-call -- v0.18.11 (user): as soon as the boots are worn, on their jets alone; the gauntlets add
-	 * theirs one by one. Real flight starts by itself if airborne, and the double-tap take-off works from here on.
+	 * theirs one by one. Real flight starts by itself only out of a real fall, and the double-tap take-off works from here on.
 	 */
 	public static boolean flightOnline(net.minecraft.world.entity.player.Player player) {
 		State st = state(player);
@@ -1031,7 +1061,7 @@ public final class MicroRepeaterCall {
 
 	private static void earlyAbilities(ServerPlayer player, State st, MicroRepeaterSchedule.Timing t, int age) {
 		if (st.built(Part.RIGHT_BOOT, age) && st.built(Part.LEFT_BOOT, age) && !player.onGround()) {
-			player.fallDistance = 0f; // the boots hold you up (the hover itself is the client's, MicroRepeaterClient)
+			player.fallDistance = 0f; // the boots soften the fall (the braking itself is the client's, MicroRepeaterClient)
 		}
 		if (st.built(Part.CHEST, age) && st.built(Part.BACK, age) && !st.worn(EquipmentSlot.CHEST)) {
 			net.minecraft.world.effect.MobEffectInstance res = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);

@@ -158,6 +158,7 @@
 		"PlayerHydroNoSwimMixin",
 		"IronManTractorFlightKickMixin",
 		"IronManFlightSprintParticleMixin",
+		"IronManGroundMixin",
 		"PowderSnowBlockMixin",
 		"PowderSnowSlowMixin",
 		"CryoIceFrictionMixin",

@@ -184,6 +184,12 @@ public final class IronManTargetScanner {
 			}
 			if (a.toYou() <= 0.01f && a.hull() <= 0.01f) {
 				rs.add(t("hud.projecthero.ironman.threat.harmless"));
+			} else if (a.toYou() <= 0.01f && com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null) {
+				// v0.18.11: a Hulkbuster takes the whole hit and its pilot nothing -- in points of hull, as its bars count
+				float pct = a.hull() / maxI * 100f;
+				rs.add(t(a.has(IronManScan.MEASURED) ? "hud.projecthero.ironman.threat.hit_suit" : "hud.projecthero.ironman.threat.hits_suit",
+						Math.max(1, Math.round(a.hull())), pct >= 10f ? Math.round(pct) + "%"
+								: String.format(java.util.Locale.ROOT, "%.1f%%", Math.max(0.1f, pct))));
 			} else if (a.toYou() <= 0.01f) {
 				rs.add(t("hud.projecthero.ironman.threat.soaked", hullPct));
 			} else {
@@ -200,7 +206,7 @@ public final class IronManTargetScanner {
 			if (!a.weapon().isEmpty()) {
 				rs.add(t("hud.projecthero.ironman.threat.armed", Component.translatable(a.weapon())));
 			}
-			if (!a.has(IronManScan.HOSTILE) && !(t instanceof Player) && a.toYou() > 0.01f) {
+			if (!a.has(IronManScan.HOSTILE) && !(t instanceof Player) && (a.toYou() > 0.01f || a.hull() > 0.01f)) {
 				rs.add(t("hud.projecthero.ironman.threat.neutral"));
 			}
 			for (String r : rs) {
