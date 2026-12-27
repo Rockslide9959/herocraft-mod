@@ -6667,6 +6667,10 @@ public class IronManSentryEntity extends Entity {
 				lendStage(LEND_BACK);
 			}
 		}
+		if (phase == PHASE_IDLE && isNoGravity() && mode() == REGULAR && !hulkbuster() && duty == null && !returning && fromDock == null) {
+			settling = true; // v0.18.11: saved in flight to its owner or closing round them: it comes down instead of drifting off
+			setDeltaMovement(Vec3.ZERO);
+		}
 	}
 
 	@Override

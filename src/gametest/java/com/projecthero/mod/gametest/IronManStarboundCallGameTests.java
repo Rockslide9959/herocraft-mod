@@ -142,6 +142,62 @@ public class IronManStarboundCallGameTests implements FabricGameTest {
 		});
 	}
 
+	/** Parked in the Nether, and nobody has been there for so long that the game has stopped everything in it: it comes all the same. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2400, batch = "starbound_asleep")
+	public void outOfADimensionThatSleeps(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.STARBOUND);
+		BlockPos o = h.absolutePos(new BlockPos(3, 2, 3));
+		Place here = Place.of(h.getLevel(), o.getX(), o.getY() + 6, o.getZ() + 3600), there = Place.of(level(h, Level.NETHER), here.floor.getX() / 8, 70, here.floor.getZ() / 8);
+		here.portal(4, 6);
+		there.portal(-3, 5);
+		go(p, there, 3, -4);
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.assertTrue(s != null, "stepped out of it");
+		s.finishEjectForTests();
+		go(p, here, -4, -4);
+		h.runAfterDelay(360, () -> {
+			pick(p);
+			h.assertTrue(StarboundCall.coming(p), "called: " + StarboundCall.takeLastSaid(p));
+			h.succeedWhen(() -> {
+				h.assertTrue(worn(p), "round its owner; it is " + all(h, p).stream().map(e -> e.level().dimension().location() + " " + e.position() + " phase " + e.phase() + " "
+						+ e.tripForTests()).toList() + ", said " + StarboundCall.takeLastSaid(p));
+				here.end();
+				there.end();
+				leave(h, p);
+			});
+		});
+	}
+
+	/** Saved in the middle of any call, coming in or already closing round its owner: loaded again it comes down and stands, it does not drift off. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900, batch = "starbound")
+	public void savedInFlightItComesDown(GameTestHelper h) {
+		ServerPlayer p = suited(h, "mark_vii");
+		IronManSentryEntity s = park(h, p);
+		BlockPos o = h.absolutePos(new BlockPos(3, 2, 3));
+		Place here = Place.of(h.getLevel(), o.getX(), o.getY() + 6, o.getZ() + 4000);
+		Vec3 up = here.at(0, 0).add(0, 4, 0);
+		s.moveTo(up.x, up.y, up.z);
+		s.setNoGravity(true);
+		s.setDeltaMovement(0.2, 0.4, 0.1);
+		CompoundTag tag = new CompoundTag();
+		h.assertTrue(s.save(tag), "saved");
+		s.discard();
+		IronManSentryEntity[] again = { null };
+		h.succeedWhen(() -> {
+			h.assertTrue(h.getLevel().isPositionEntityTicking(here.floor), "its land");
+			if (again[0] == null) {
+				again[0] = (IronManSentryEntity) EntityType.loadEntityRecursive(tag, h.getLevel(), e -> e);
+				h.getLevel().addFreshEntity(again[0]);
+			}
+			IronManSentryEntity t = again[0];
+			h.assertTrue(t.phase() == IronManSentryEntity.PHASE_IDLE && !t.settling() && t.onGround() && Math.abs(t.getY() - here.floor.getY()) < 0.1,
+					"down and standing: " + t.position() + " phase " + t.phase() + " settling " + t.settling());
+			t.discard();
+			here.end();
+			leave(h, p);
+		});
+	}
+
 	/** Its owner in the End (a test server has no Moon; the way is the same): out of the one sky and down from the other. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600, batch = "starbound")
 	public void outOfTheSky(GameTestHelper h) {

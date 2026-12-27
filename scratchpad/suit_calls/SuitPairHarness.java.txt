@@ -48,6 +48,7 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
 
 /** TEMP-HARNESS (not shipped). */
 public final class SuitPairHarness implements ClientModInitializer {
@@ -277,7 +278,7 @@ public final class SuitPairHarness implements ClientModInitializer {
 	private static void room(ServerLevel l, BlockPos at, boolean nether) {
 		for (BlockPos q : BlockPos.betweenClosed(at.offset(-22, -2, -26), at.offset(22, 16, 14))) {
 			if (nether || q.getY() >= at.getY()) {
-				l.setBlock(q, (q.getY() < at.getY() ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16);
+				l.setBlock(q, (q.getY() < at.getY() || nether && (Math.abs(q.getX() - at.getX()) == 22 || q.getZ() == at.getZ() - 26 || q.getZ() == at.getZ() + 14 || q.getY() == at.getY() + 16) ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16);
 			}
 		}
 	}
@@ -291,10 +292,11 @@ public final class SuitPairHarness implements ClientModInitializer {
 		}
 	}
 
-	private static final BlockPos HELL = new BlockPos(100, 80, 100);
+	private static final BlockPos HELL = new BlockPos(8, 80, 12);
 
 	private static void ready(ServerPlayer p) {
 		p.setGameMode(GameType.SURVIVAL);
+		p.setInvulnerable(true);
 		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
 		p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 100000, 0, false, false));
 		TonyStark.grant(p);
@@ -401,6 +403,24 @@ public final class SuitPairHarness implements ClientModInitializer {
 				gate(p.serverLevel(), base.offset(6, 0, -9));
 			}));
 		} else {
+			for (int i = -98; i <= 10; i += 3) {
+				at(i, () -> both((p, w) -> {
+					for (var l : p.server.getAllLevels()) {
+						for (var e : l.getAllEntities()) {
+							if (e instanceof IronManSentryEntity s) {
+								Object aim = "?";
+								try {
+									var q = IronManSentryEntity.class.getDeclaredField("settleAt");
+									q.setAccessible(true);
+									aim = q.get(s);
+								} catch (ReflectiveOperationException x) {
+								}
+								System.out.println("[HARNESS] waking " + s.position() + " settling " + s.settling() + " to " + aim + " weightless " + s.isNoGravity() + " moves " + s.getDeltaMovement() + " mode " + s.mode() + " " + s.tripForTests());
+							}
+						}
+					}
+				}));
+			}
 			for (int i = 10; i <= 210; i += 50) {
 				at(i, () -> both((p, w) -> {
 					for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
@@ -411,10 +431,13 @@ public final class SuitPairHarness implements ClientModInitializer {
 				}));
 			}
 			at(215, () -> both((p, w) -> {
-				System.out.println("[HARNESS] called again: card " + com.projecthero.mod.ironman.suit.StarboundCall.option(p));
+				System.out.println("[HARNESS] called again: alive " + p.isAlive() + " card " + com.projecthero.mod.ironman.suit.StarboundCall.option(p));
 				com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, "mark_14", com.projecthero.mod.ironman.suit.StarboundCall.option(p) != null
 						? com.projecthero.mod.network.IronManSuitListPayload.SOURCE_ABROAD : com.projecthero.mod.network.IronManSuitListPayload.SOURCE_SENTRY);
 			}));
+			for (int i = 230; i < 640; i += 40) {
+				at(i, () -> both((p, w) -> System.out.println("[HARNESS] again said " + com.projecthero.mod.ironman.suit.StarboundCall.takeLastSaid(p) + suits(p))));
+			}
 			at(640, () -> both((p, w) -> System.out.println("[HARNESS] END OF STOP " + stops[stopped - 1] + suits(p))));
 			if (stopped >= stops.length) {
 				at(660, () -> {
