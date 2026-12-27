@@ -576,6 +576,7 @@ reshuffling chests while it runs. GameTests: `StarkSorterGameTests` (`sorterTidy
 - GameTests: `sorterSearchCountsAcrossTwoChests`, `sorterFetchSixteenMovesExactlySixteen`,
   `sorterFetchAllEmptiesBothChests`, `sorterFetchIntoAFullStationIsPartial`, `sorterFetchReturnsCargoWhenTheBotIsLost`,
   `sorterFetchedGoodsSurviveARunningSort`; layout `sortingStationSearchViewFits`.
+- **Iron Man suits** use the same queue for their errands (v0.18.11, `SentryFetch`, 15's FETCH); tests in `IronManSorterFetchGameTests`.
 ## 15c. Block models: Fabricator + Suit Platform (v0.14.21)
 
 All assets come from `scratchpad/gen_v01421_ironman_blocks.js` (re-run it after any change; with a directory argument
@@ -5916,7 +5917,12 @@ suit: standing, in unloaded land (loaded for it), or on a platform. Suits that t
 * **PLACE:** 8 named places. Flies there, stands guard. Your own dimension only; the Mk XIII may come from another one.
 * **PATROL:** 4 routes of 2 to 8 points, 3 blocks apart at least. Flies to the nearest point from anywhere in the dimension. Rests 2 s per point, fights enemies within 22 blocks of where it left the round,
   skips a point it can't reach. Costs what following costs. After that, where nobody loads the land it waits (no tickets). No fighting without its owner online.
-* **FETCH and cargo** (`suit/SuitHold`): 9 slots in the `minecraft:container` component of the suit's own chestplate, so cargo is always exactly
+* **FETCH** (`entity/SentryFetch`, user): the nearest Stark Sorting Station within 50 blocks of its platform (`sorter/SorterStations`, a saved list per
+  dimension; no platform: of where it stands), then the next, at last the chests beside the platform. The suit waits there while the Sorter Bot does an
+  ordinary queued fetch (`SortingStationBlockEntity.askForSuit`), takes only that much out (`takeForSuit`) and flies to its owner. Things lying in the
+  station count as available, but not slots marked as fetched for somebody in the running job. Each of the up to 3 kinds gets its share of the 9 slots.
+  45 seconds without any progress: "the sorter is too busy". Called away or restarted: what was fetched stays in the station; after a restart it asks again.
+* **Cargo** (`suit/SuitHold`): 9 slots in the `minecraft:container` component of the suit's own chestplate, so cargo is always exactly
   where the suit is. A racked suit unloads into containers beside its platform (only ones its owner may open, only while they are online). The list
   holds 3 kinds. Nothing that holds items itself goes in. A destroyed suit drops it.
 * **PARTY** (`suit/HouseParty`, gear `house_party_protocol` in the one Stark Gear slot): up to 10 suits with 30% charge, 25% each. No time limit (user):

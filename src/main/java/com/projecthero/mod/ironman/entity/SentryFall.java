@@ -464,7 +464,8 @@ public final class SentryFall {
 
 	private boolean whereTo(ServerLevel level) {
 		BlockPos now = s.homeDock();
-		if (now != null && level.isPositionEntityTicking(now) && !SentrySendHome.takes(level, now, s.ownerId(), s.suitId())) {
+		if (now != null && (level.isPositionEntityTicking(now) ? !SentrySendHome.takes(level, now, s.ownerId(), s.suitId())
+				: com.projecthero.mod.ironman.data.StarkPlatformRegistry.get(level).at(level, now).isEmpty())) { // (broken in land nobody loads)
 			now = null;
 		}
 		if (now == null) {

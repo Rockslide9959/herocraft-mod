@@ -154,6 +154,9 @@ public final class SentrySendHome {
 		return out;
 	}
 
+	/** A platform nobody owns only counts this near. */
+	private static final double NOBODYS = 96;
+
 	/**
 	 * The platform a suit goes home to: the one it was called off, if that has room for all of it, else the nearest to {@code near} that has
 	 * (one bound to its owner before an unclaimed one). {@code s} may be null (its land isn't loaded): then without its own old one.
@@ -178,6 +181,9 @@ public final class SentrySendHome {
 		}
 		StarkPlatformRegistry.Entry best = null;
 		for (StarkPlatformRegistry.Entry e : platforms.docks(owner, level.dimension())) {
+			if (e.owner().isEmpty() && e.blockPos().distSqr(near) > NOBODYS * NOBODYS) {
+				continue; // it would stand on some stranger's rack at the other end of the world
+			}
 			if (!taken.contains(e.blockPos()) && fits(level, e, owner, suitId) && (best == null || e.ownedBy(owner) && !best.ownedBy(owner)
 					|| e.ownedBy(owner) == best.ownedBy(owner) && e.blockPos().distSqr(near) < best.blockPos().distSqr(near))) {
 				best = e;

@@ -100,7 +100,7 @@ public class IronManPartyFallGameTests implements FabricGameTest {
 
 		String where() {
 			return theirs(p).stream().map(s -> s.suitId() + " " + SuitStatus.state(s) + " stage " + s.downStage() + " " + s.blockPosition().subtract(p.blockPosition())).toList()
-					+ " racked " + pads.stream().map(pad -> pad.be() != null && pad.be().isFull()).toList() + " party " + HouseParty.running(p);
+					+ " with them " + p.getInventory().items.stream().filter(i -> i.getItem() instanceof net.minecraft.world.item.ArmorItem).count() + " racked " + pads.stream().map(pad -> pad.be() != null && pad.be().isFull()).toList() + " party " + HouseParty.running(p);
 		}
 
 		boolean racked() {
@@ -222,7 +222,11 @@ public class IronManPartyFallGameTests implements FabricGameTest {
 	/** Its platform is gone and there is no other: it is set down beside its owner and stays there. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
 	public void withoutAPlatformItComesToItsOwner(GameTestHelper h) {
-		Scene sc = new Scene(h, 1, 60, 880);
+		noPlatform(h, 880);
+	}
+
+	private static void noPlatform(GameTestHelper h, int z) {
+		Scene sc = new Scene(h, 1, 60, z);
 		IronManSentryEntity[] s = { null };
 		boolean[] lifted = { false };
 		sc.run(now -> {

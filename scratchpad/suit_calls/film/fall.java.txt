@@ -207,3 +207,95 @@
 		}
 		return go + ticks + 510;
 	}
+
+	/** sorter:fetch:side -- a racked suit gets golden apples and iron through a Sorting Station. */
+	private static int sorter(Minecraft mc, int t, String what, String v) {
+		String id = "mark_vii", tag = "sorter_" + what + "_" + v;
+		BlockPos pad = base.offset(9, 0, -20), st = base.offset(0, 0, -16);
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			locked = true;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			rate(mc, 20f);
+			server(mc, p -> {
+				if (com.projecthero.mod.ironman.suit.HouseParty.running(p)) {
+					com.projecthero.mod.ironman.suit.HouseParty.press(p);
+				}
+				clear(p);
+				for (BlockPos q : BlockPos.betweenClosed(base.offset(-24, 0, -45), base.offset(24, 3, 30))) {
+					if (!p.serverLevel().getBlockState(q).isAir()) {
+						p.serverLevel().setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+				com.projecthero.mod.ironman.data.SuitOrders.change(p, o -> com.projecthero.mod.ironman.data.SuitOrders.NONE);
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				p.getInventory().clearContent();
+				home(p);
+				rack(p, pad, id);
+				p.serverLevel().setBlockAndUpdate(st, com.projecthero.mod.ironman.sorter.StarkSorter.STATION.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.SOUTH));
+				for (int i = 0; i < 3; i++) {
+					BlockPos c = base.offset(-6, 0, -18 + i * 3);
+					p.serverLevel().setBlockAndUpdate(c, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.EAST));
+					if (p.serverLevel().getBlockEntity(c) instanceof net.minecraft.world.Container b) {
+						b.setItem(0, i == 0 ? new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 16) : i == 1 ? new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64) : new ItemStack(net.minecraft.world.item.Items.ARROW, 64));
+					}
+				}
+			});
+		});
+		at(t + 14, () -> server(mc, p -> {
+			for (var i : List.of(net.minecraft.world.item.Items.GOLDEN_APPLE, net.minecraft.world.item.Items.IRON_INGOT)) {
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(i));
+				order(p, com.projecthero.mod.network.SuitOrderPayload.WANT, id, "");
+			}
+			p.getInventory().clearContent();
+		}));
+		int go = t + 60, end = go + 760;
+		boolean[] done = { false };
+		at(go - 10, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(70);
+			cam(b(4.5, 3.4, -9.5), b(-0.8, 1.0, -16));
+		});
+		at(go - 6, () -> {
+			rate(mc, rate);
+			record(tag, 9000);
+		});
+		at(go, () -> server(mc, p -> order(p, com.projecthero.mod.network.SuitOrderPayload.FETCH, id, "")));
+		for (int i = go + 1; i < end; i++) {
+			int k = i - go;
+			at(i, () -> {
+				var s = suitOf(mc, id);
+				if (s != null && follow == null && k > 100 && s.position().distanceTo(b(0, 0, -16)) > 6) { // off to its owner
+					chase(mc, () -> suitOf(mc, id) == null ? mc.player : suitOf(mc, id), new Vec3(3.6, 1.8, 3.6), 0.3);
+				}
+				server(mc, p -> {
+					int got = p.getInventory().countItem(net.minecraft.world.item.Items.GOLDEN_APPLE) + p.getInventory().countItem(net.minecraft.world.item.Items.IRON_INGOT);
+					if (got == 80 && !done[0]) {
+						done[0] = true;
+						System.out.println("[HARNESS] " + tag + " handed over after " + k + " ticks");
+					}
+					if (k % 20 == 0) {
+						StringBuilder sb = new StringBuilder("[HARNESS] " + tag + " " + k + " pockets " + got);
+						for (var e : p.serverLevel().getAllEntities()) {
+							if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity x) {
+								Vec3 q = x.position().subtract(b(0, 0, 0));
+								sb.append(String.format(java.util.Locale.ROOT, " | %s (%.1f %.1f %.1f)", com.projecthero.mod.ironman.suit.SuitStatus.state(x), q.x, q.y, q.z));
+							}
+						}
+						System.out.println(sb);
+					}
+				});
+			});
+		}
+		at(end, () -> {
+			rec = null;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN);
+		});
+		return end + 10;
+	}

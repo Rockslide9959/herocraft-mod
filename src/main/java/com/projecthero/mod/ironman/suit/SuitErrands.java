@@ -457,6 +457,9 @@ public final class SuitErrands {
 				}
 			}
 		}
+		if (pad == null && s != null && !com.projecthero.mod.ironman.sorter.SorterStations.get(p.serverLevel()).near(s.blockPosition(), 50).isEmpty()) {
+			return send(p, suitId, SentryDuty.fetch(null, s));
+		}
 		return pad == null ? no(p, "no_platform", suitId) : send(p, suitId, SentryDuty.fetch(pad, s));
 	}
 
