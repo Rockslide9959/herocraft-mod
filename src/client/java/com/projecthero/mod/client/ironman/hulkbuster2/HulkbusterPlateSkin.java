@@ -161,7 +161,7 @@ public final class HulkbusterPlateSkin {
 
 	// ------------------------------------------------------------------ whose suit
 
-	private static int[] tiers(HulkbusterPlates.State s, int off) {
+	private static int[] tiers(com.projecthero.mod.ironman.HulkbusterHealth.State s, int off) {
 		int[] t = new int[HulkbusterPlates.COUNT];
 		for (int i = 0; i < t.length; i++) {
 			t[i] = i == off ? OFF : s.gone(i) ? IronManDamageTiers.MAX_TIER : IronManDamageTiers.tier(s.health(i));

@@ -63,9 +63,17 @@ public class ViltrumiteWeaponItem extends SwordItem {
 		}
 	}
 
+	/** Against a player with the Viltrumite power: his toughness halved, then +50% (three times what any other weapon does). */
+	public static final float VERSUS_POWER = 3f;
 	/** The least charge (ticks) that throws a haymaker. */
 	public static final int MIN_CHARGE = 8;
 	private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.95f, 0.15f, 0.15f), 1.1f);
+
+	/**
+	 * The last blow one of these weapons struck, a swing or a special. Compared by identity, so a power, a beam or a thrown thing that
+	 * lands while the weapon is only held gets nothing (all of those use the same "player attack" kind of damage).
+	 */
+	private static java.lang.ref.WeakReference<net.minecraft.world.damagesource.DamageSource> blow = new java.lang.ref.WeakReference<>(null);
 
 	private final Special special;
 
@@ -78,10 +86,29 @@ public class ViltrumiteWeaponItem extends SwordItem {
 		return special;
 	}
 
+	/** Was this blow struck with a Viltrumite weapon? They are made to kill Viltrumites: see {@code ViltrumiteEntity.blowFactor}. */
+	public static boolean struck(net.minecraft.world.damagesource.DamageSource source) {
+		return source != null && blow.get() == source;
+	}
+
+	private static net.minecraft.world.damagesource.DamageSource mark(net.minecraft.world.damagesource.DamageSource source) {
+		blow = new java.lang.ref.WeakReference<>(source);
+		return source;
+	}
+
+	/** Vanilla asks this once in every melee swing, with the source it then hurts the target (and the sweep's) with. */
+	@Override
+	public float getAttackDamageBonus(Entity target, float damage, net.minecraft.world.damagesource.DamageSource source) {
+		mark(source);
+		return super.getAttackDamageBonus(target, damage, source);
+	}
+
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable(getDescriptionId() + ".hint").withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable(getDescriptionId() + ".special").withStyle(ChatFormatting.GOLD));
+		tooltip.add(Component.translatable("item.projecthero.viltrumite_weapon.bonus", Math.round(com.projecthero.mod.viltrumite.ViltrumiteEntity.PLATING_DAMAGE * 100) - 100,
+				Math.round(com.projecthero.mod.viltrumite.ViltrumiteEntity.PLATING_DAMAGE_NAMED * 100) - 100).withStyle(ChatFormatting.RED));
 	}
 
 	// ---------------------------------------------------------------- right-click
@@ -288,7 +315,7 @@ public class ViltrumiteWeaponItem extends SwordItem {
 	}
 
 	private static boolean hurt(ServerLevel sl, Player p, LivingEntity e, float damage) {
-		return e.hurt(sl.damageSources().playerAttack(p), damage);
+		return e.hurt(mark(sl.damageSources().playerAttack(p)), damage);
 	}
 
 	/** Pushes by {@code v}, less for the ones that resist being knocked back (bosses don't move at all). */

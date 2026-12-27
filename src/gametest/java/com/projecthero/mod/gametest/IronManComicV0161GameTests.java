@@ -83,7 +83,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		for (int i = 0; i < ORDER.length; i++) {
 			IronManSuit s = IronManSuits.byId(ORDER[i]);
 			h.assertTrue(s != null, ORDER[i] + " registered");
-			h.assertTrue(s.mirrorsDamage() == !s.hulkbuster(), ORDER[i] + " takes what you take (the Hulkbuster: its shield)");
+			h.assertTrue(s.mirrorsDamage() == !com.projecthero.mod.ironman.HulkbusterHealth.has(s.id()), ORDER[i] + " takes what you take (the Hulkbuster: its shield)");
 			h.assertTrue(s.maxIntegrity() == INTEGRITY[i], ORDER[i] + " integrity " + INTEGRITY[i] + ", got " + s.maxIntegrity());
 			h.assertTrue(s.progressionIndex() == i, ORDER[i] + " progression index " + i);
 			IronManComicKit.Kit kit = IronManComicKit.kit(ORDER[i]);

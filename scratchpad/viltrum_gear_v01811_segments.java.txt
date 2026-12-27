@@ -6,6 +6,8 @@
 		segment("trophies", ViltrumGearHarness::trophies);
 		segment("specials", ViltrumGearHarness::specials);
 		segment("spoils", ViltrumGearHarness::spoils);
+		segment("versus", ViltrumGearHarness::versus);
+		segment("tooltips", ViltrumGearHarness::tooltips);
 //====BODY
 
 	// ---------------------------------------------------------------- v0.18.11: Lucan and Vidor between two soldiers
@@ -360,4 +362,111 @@
 			client(() -> MC.setScreen(null));
 			clearSpawned();
 		}
+	}
+
+	// ---------------------------------------------------------------- the extra damage against Viltrumites: the same hits, its health over its head
+
+	private static void tag(net.minecraft.world.entity.LivingEntity e, String who) {
+		e.setCustomName(net.minecraft.network.chat.Component.literal(who + ": " + String.format(java.util.Locale.ROOT, "%.0f / %.0f", e.getHealth(), e.getMaxHealth()))
+				.withStyle(e.getHealth() < e.getMaxHealth() ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.GREEN));
+		e.setCustomNameVisible(true);
+	}
+
+	private static void versus() {
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+			MC.options.attackIndicator().set(net.minecraft.client.AttackIndicatorStatus.HOTBAR);
+		});
+		List<Item> all = new ArrayList<>();
+		all.add(net.minecraft.world.item.Items.NETHERITE_SWORD);
+		all.addAll(com.projecthero.mod.viltrumite.gear.ViltrumGear.weapons());
+		for (ViltrumKind k : new ViltrumKind[] { ViltrumKind.REGULAR, ViltrumKind.CONQUEST }) {
+			String who = k == ViltrumKind.REGULAR ? "Soldier" : "Conquest";
+			server(p -> {
+				p.getInventory().clearContent();
+				stage(p);
+				for (EquipmentSlot s : EquipmentSlot.values()) {
+					p.setItemSlot(s, ItemStack.EMPTY); // no armour and no power: the weakest anyone can be
+				}
+				for (int i = 0; i < all.size(); i++) {
+					p.getInventory().setItem(i, of(all.get(i)));
+				}
+			});
+			film("versus_" + (k == ViltrumKind.REGULAR ? "soldier" : "conquest"));
+			for (int i = 0; i < all.size(); i++) {
+				int n = i;
+				String name = new ItemStack(all.get(i)).getHoverName().getString();
+				client(() -> MC.player.getInventory().selected = n);
+				server(p -> {
+					ServerLevel l = p.serverLevel();
+					net.minecraft.world.entity.LivingEntity v = k == ViltrumKind.REGULAR ? ViltrumiteMod.VILTRUMITE.create(l) : ViltrumiteMod.boss(k).create(l);
+					v.moveTo(arena.x, arena.y, arena.z + 2.3, 180, 0);
+					v.setYBodyRot(180);
+					v.setYHeadRot(180);
+					((net.minecraft.world.entity.Mob) v).setNoAi(true);
+					tag(v, who);
+					l.addFreshEntity(v);
+					spawned.add(v);
+					p.connection.teleport(arena.x, arena.y, arena.z, 0, 0);
+					p.displayClientMessage(net.minecraft.network.chat.Component.literal(name + ", no power, no armour"), true);
+				});
+				ticks(26);
+				for (int h = 1; h <= 5; h++) {
+					int hit = h;
+					client(() -> {
+						MC.gameMode.attack(MC.player, MC.level.getEntity(spawned.get(0).getId()));
+						MC.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+					});
+					ticks(2);
+					server(p -> {
+						var v = (net.minecraft.world.entity.LivingEntity) spawned.get(0);
+						tag(v, who);
+						String line = String.format(java.util.Locale.ROOT, "%s, hit %d: %.1f damage so far", name, hit, v.getMaxHealth() - v.getHealth());
+						p.displayClientMessage(net.minecraft.network.chat.Component.literal(line).withStyle(net.minecraft.ChatFormatting.GOLD), true);
+						log(who + " " + line);
+					});
+					ticks(20);
+				}
+				clearSpawned();
+				ticks(4);
+			}
+			filming = null;
+			ticks(5);
+		}
+	}
+
+	/** The mouse held over each weapon in the inventory (the game's own idea of where it is; the real cursor isn't touched). */
+	private static void tooltips() {
+		List<Item> w = com.projecthero.mod.viltrumite.gear.ViltrumGear.weapons();
+		server(p -> {
+			p.getInventory().clearContent();
+			for (int i = 0; i < w.size(); i++) {
+				p.getInventory().setItem(i, of(w.get(i)));
+			}
+			p.setGameMode(GameType.SURVIVAL);
+		});
+		client(() -> MC.options.hideGui = false);
+		ticks(15);
+		client(() -> MC.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player)));
+		for (int i = 0; i < w.size(); i++) {
+			int n = i;
+			client(() -> {
+				var win = MC.getWindow();
+				double x = (win.getGuiScaledWidth() - 176) / 2.0 + 16 + n * 18, y = (win.getGuiScaledHeight() - 166) / 2.0 + 150;
+				try {
+					for (var e : java.util.Map.of("xpos", x * win.getScreenWidth() / win.getGuiScaledWidth(), "ypos", y * win.getScreenHeight() / win.getGuiScaledHeight()).entrySet()) {
+						var f = net.minecraft.client.MouseHandler.class.getDeclaredField(e.getKey());
+						f.setAccessible(true);
+						f.setDouble(MC.mouseHandler, e.getValue());
+					}
+				} catch (ReflectiveOperationException e) {
+					log("no mouse: " + e);
+				}
+			});
+			ticks(8);
+			shot("tooltip_" + BuiltInRegistries.ITEM.getKey(w.get(i)).getPath());
+		}
+		client(() -> MC.setScreen(null));
+		server(p -> p.getInventory().clearContent());
 	}

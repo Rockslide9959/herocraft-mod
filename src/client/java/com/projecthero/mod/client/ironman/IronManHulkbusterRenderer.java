@@ -207,9 +207,8 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 				HulkbusterPartRender.missing = 0;
 				if (IronManHulkbusterAnimatable.active(currentEntity)) {
 					float[] eff = com.projecthero.mod.ironman.HulkbusterParts.of(currentEntity);
-					// v0.17.7 (user): the whole suit wears its overall integrity (like the other suits); destroyed pieces wrecked, ejected ones gone
-					float whole = 1f - com.projecthero.mod.ironman.HulkbusterParts.integrityFraction(currentEntity);
-					partTiers = HulkbusterPartRender.tiers(new float[] { whole, whole, whole, whole, whole, whole });
+					// v0.18.11: every part shows its own damage; broken ones wrecked, ejected ones gone
+					partTiers = HulkbusterPartRender.tiers(eff);
 					net.minecraft.world.item.ItemStack chestStack = currentEntity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
 					int missingPieces = com.projecthero.mod.ironman.HulkbusterParts.missingPieces(chestStack);
 					int wreckedPieces = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(chestStack) & ~missingPieces;

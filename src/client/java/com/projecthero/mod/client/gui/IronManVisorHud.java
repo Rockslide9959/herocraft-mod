@@ -225,11 +225,11 @@ public final class IronManVisorHud {
 	 *
 	 * @param name     the suit's mark ("Mk VII"), bold
 	 * @param subtitle its comic name ("Silver Centurion"), dim (dropped first when space is short)
-	 * @param parts    the Hulkbuster's six part damages ({@link HulkbusterParts#of}), or null
+	 * @param parts    a Hulkbuster: its six parts too ({@link HulkbusterHealthHud})
 	 * @param arcHalf  the telemetry strip's half-width (the name line keeps clear of it)
 	 */
 	public static int topLeft(GuiGraphics g, Font font, Player player, boolean retro, boolean hulkbuster, Component name, Component subtitle,
-			List<Row> rows, float[] parts, List<VanillaHud.Tag> notes, List<VanillaHud.Tag> pills, int bossBars, int arcHalf, int y0, long now) {
+			List<Row> rows, boolean parts, List<VanillaHud.Tag> notes, List<VanillaHud.Tag> pills, int bossBars, int arcHalf, int y0, long now) {
 		int sw = g.guiWidth();
 		int x0 = IronManUiLayout.HUD_X;
 		int accent = retro ? IronManGui.AMBER : IronManGui.CYAN;
@@ -251,11 +251,25 @@ public final class IronManVisorHud {
 		int infoW = Math.max(barW, infoRight - infoX);
 		int rowH = stacked ? IronManUiLayout.VISOR_ROW_H + 9 : IronManUiLayout.VISOR_ROW_H;
 
-		List<FormattedCharSequence> noteLines = flowTags(font, notes, infoW);
-		int partsH = parts != null ? 30 : 0; // v0.17.7 (user): the 12-piece limb diagram with the pod charges beside it
+		// v0.18.11: a Hulkbuster's exact numbers stand under the bar they belong to, not in the dim notes (while its reactor counts down only
+		// the first: the block stays clear of the countdown)
+		List<VanillaHud.Tag> under = !parts || notes == null ? List.of()
+				: notes.subList(0, Math.min(com.projecthero.mod.ironman.HulkbusterCore.left(player) >= 0 ? 1 : rows.size(), notes.size()));
+		if (parts && !stacked) { // ("(100%)" keeps a little air to the block's edge)
+			barW -= 3;
+		}
+		List<FormattedCharSequence> noteLines = flowTags(font, parts ? null : notes, infoW);
+		int rowsH = rows.size() * rowH + under.size() * 9;
+		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts and Veronica's pods. On a narrow screen with a lot of boss
+		// bars the panel starts under them.
+		int partsGap = parts && infoX + HulkbusterHealthHud.W > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rowsH)) : 0;
+		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 16 : 0;
+		if (parts) {
+			infoW = Math.max(infoW, HulkbusterHealthHud.W + 1);
+		}
 		int rowsTopOff = name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP; // v0.17.7: no name line = the rows start at the top
 		int rowsTop = y0 + rowsTopOff;
-		int infoH = rowsTopOff + 2 + rows.size() * rowH + partsH + noteLines.size() * 9 + 2;
+		int infoH = rowsTopOff + 2 + rowsH + partsH + noteLines.size() * 9 + 2;
 		int blockH = Math.max(dollH, infoH);
 		blockRight = infoX + infoW + 3;
 		blockBottom = y0 + blockH;
@@ -296,7 +310,7 @@ public final class IronManVisorHud {
 		}
 
 		// ---- the rows
-		int y = rowsTop + 2;
+		int y = rowsTop + 2, row = 0;
 		for (Row r : rows) {
 			if (stacked) {
 				// a narrow screen: the bar on its own line, "Label (value)" under it
@@ -311,12 +325,18 @@ public final class IronManVisorHud {
 						r.valueColour());
 			}
 			y += rowH;
+			if (row < under.size()) {
+				g.drawString(font, IronManGui.fit(font, under.get(row).text(), infoW), infoX, y - 1, r.labelColour(), true);
+				y += 9;
+			}
+			row++;
 		}
 
-		// ---- the Hulkbuster's six parts, each coloured by its own health
-		if (parts != null) {
-			hulkbusterDiagram(g, player, infoX, y, now);
-			hulkbusterPods(g, font, player, infoX + 26, y + 10, infoW - 26, now);
+		// ---- the Hulkbuster's six parts, each with its own health; together they are the integrity
+		if (parts) {
+			int py = y + partsGap + 1;
+			HulkbusterHealthHud.worn(g, font, player, infoX - 1, py);
+			hulkbusterPods(g, font, player, infoX + 3, py + HulkbusterHealthHud.H + 3, infoW - 3, now);
 			y += partsH;
 		}
 
@@ -407,71 +427,10 @@ public final class IronManVisorHud {
 		}
 	}
 
-	/**
-	 * "Parts  HD TR LA RA LL RL": each part's letters in its health colour (holo / orange / red) with its own integrity bar under them
-	 * (v0.17.7: each part has its own pool); an ejected part blinks dark red, struck through, with an empty bar.
-	 */
-	private static void hulkbusterParts(GuiGraphics g, Font font, int x, int y, int maxW, float[] eff, long now) {
-		String label = Component.translatable("hud.projecthero.ironman.hud.parts").getString();
-		g.drawString(font, label, x, y, IronManGui.TEXT_DIM, true);
-		int cx = x + font.width(label) + 5;
-		boolean blink = (now % 16) < 9;
-		for (int i = 0; i < HulkbusterParts.COUNT && i < eff.length; i++) {
-			String s = Component.translatable("hud.projecthero.ironman.hb_abbr." + HulkbusterParts.NAMES[i]).getString();
-			int w = Math.max(font.width(s), 11);
-			if (cx + w > x + maxW) {
-				break;
-			}
-			float hp = 1f - eff[i];
-			boolean broken = HulkbusterParts.broken(eff[i]);
-			int c = broken ? (blink ? IronManGui.RED : 0xFF701010) : hp > 0.66f ? IronManGui.CYAN : hp > 0.33f ? IronManGui.ORANGE : IronManGui.RED;
-			g.drawString(font, s, cx, y, c, true);
-			if (broken) {
-				g.fill(cx - 1, y + 4, cx + font.width(s), y + 5, 0xFFFF3030); // struck through
-			}
-			// the part's own integrity (a Hairline under the letters)
-			VanillaBars.hairline(g, cx, y + 8, w, broken ? 0f : Math.max(1f / w, hp), c);
-			cx += w + 4;
-		}
-	}
-
-	/** v0.17.7 (user): one box per piece (head, torso, left arm, right arm, left leg, right leg) -- {x, y, w, h} in 2 px cells, front view. */
-	private static final int[][] PIECE_BOX = {
-			{ 4, 0, 2, 3 }, // head
-			{ 3, 3, 4, 5 }, // torso
-			{ 7, 3, 2, 6 }, // left arm (screen right)
-			{ 1, 3, 2, 6 }, // right arm (screen left)
-			{ 5, 8, 2, 6 }, // left leg
-			{ 3, 8, 2, 6 } }; // right leg
-
-	/** v0.17.7 (user): "a diagram showing the different limbs, by default theyre blue ... when they get destroyed they become red". */
-	private static void hulkbusterDiagram(GuiGraphics g, Player player, int x, int y, long now) {
-		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
-		int broken = HulkbusterParts.brokenPieces(chest), missing = HulkbusterParts.missingPieces(chest);
-		boolean blink = (now % 16) < 9;
-		com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.State plates = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.wearing(player) ? com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(player) : null;
-		if (plates != null) { // v0.18.11 Hulkbuster V2: every part has an integrity of its own
-			broken = plates.broken();
-			com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap swap = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(player);
-			missing = swap.active() ? 1 << swap.part() : 0;
-		}
-		for (int k = 0; k < PIECE_BOX.length; k++) {
-			int[] b = PIECE_BOX[k];
-			int x0 = x + b[0] * 2, y0 = y + b[1] * 2, x1 = x0 + b[2] * 2, y1 = y0 + b[3] * 2;
-			boolean gone = (missing & (1 << k)) != 0, bad = (broken & (1 << k)) != 0;
-			int c = gone ? (blink ? 0xFFB01818 : 0x60B01818) : bad ? 0xFFE03030 : 0xFF3FA9FF;
-			if (plates != null && !gone && !bad && plates.health(k) < 0.6f) {
-				c = plates.health(k) < 0.3f ? 0xFFF08030 : 0xFFE8C040; // worn, then badly
-			}
-			g.fill(x0, y0, x1, y1, 0xC0101418);
-			g.fill(x0, y0, x1 - (b[2] > 1 ? 1 : 0), y1 - (b[3] > 1 ? 1 : 0), c);
-		}
-	}
-
 	/** "Pods  [] [] []  1:24": the Veronica pod charges, the next one's countdown while one is missing (v0.17.7). */
 	private static void hulkbusterPods(GuiGraphics g, Font font, Player player, int x, int y, int maxW, long now) {
 		String label = Component.translatable("hud.projecthero.ironman.hud.pods").getString();
-		g.drawString(font, label, x, y, IronManGui.TEXT_DIM, true);
+		g.drawString(font, label, x, y, IronManGui.TEXT, true);
 		int cx = x + font.width(label) + 5;
 		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
 		long t = player.level().getGameTime();
@@ -487,7 +446,7 @@ public final class IronManVisorHud {
 			int secs = (next + 19) / 20;
 			String time = String.format(java.util.Locale.ROOT, "%d:%02d", secs / 60, secs % 60);
 			if (cx + 3 + font.width(time) <= x + maxW) {
-				g.drawString(font, time, cx + 3, y, IronManGui.TEXT_DIM, true);
+				g.drawString(font, time, cx + 3, y, IronManGui.TEXT, true);
 			}
 		}
 	}

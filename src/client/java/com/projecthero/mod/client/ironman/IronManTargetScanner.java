@@ -150,6 +150,10 @@ public final class IronManTargetScanner {
 	 * a player with a power: the power and its moves.
 	 */
 	public static void renderPanel(GuiGraphics g, Font font, Player player, IronManSuit suit, float partial) {
+		if (com.projecthero.mod.ironman.HulkbusterCore.left(player) >= 0) { // v0.18.11: a Hulkbuster's reactor counts down there
+			card = null;
+			return;
+		}
 		LivingEntity locked = com.projecthero.mod.ironman.IronManTargeting.hasTargeting(suit) ? lockTarget() : null;
 		LivingEntity t = locked != null ? locked : pick(player, range(suit), partial);
 		long now = player.level().getGameTime();
@@ -224,6 +228,11 @@ public final class IronManTargetScanner {
 		}
 		int h = 4 + 10 + 10 + 8 + 13 + reasons.size() * 9 + (power.isEmpty() ? 0 : 3 + power.size() * 9) + 3;
 		Rect card = IronManUiLayout.targetCard(g.guiWidth(), g.guiHeight(), w, h);
+		com.projecthero.mod.client.gui.IronManHud.TopEdge block = com.projecthero.mod.client.gui.IronManHud.topEdge();
+		if (block != null && com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null && card.x() < block.blockRight() && card.y() < block.blockBottom()
+				&& block.blockRight() + 1 + w <= g.guiWidth()) { // v0.18.11: a small screen: beside the Hulkbuster's parts, above the key boxes
+			card = new Rect(block.blockRight() + 1, Math.max(30, Math.min(card.y(), g.guiHeight() - 64 - h)), w, h);
+		}
 		IronManTargetScanner.card = card;
 		cardAt = System.currentTimeMillis();
 		int x = card.x();

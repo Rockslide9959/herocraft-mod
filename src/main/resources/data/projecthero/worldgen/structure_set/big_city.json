@@ -1,0 +1,10 @@
+{
+  "structures": [
+    { "structure": "projecthero:big_city", "weight": 1 }
+  ],
+  "placement": {
+    "type": "projecthero:big_city",
+    "spacing": 200,
+    "salt": 1621016025
+  }
+}

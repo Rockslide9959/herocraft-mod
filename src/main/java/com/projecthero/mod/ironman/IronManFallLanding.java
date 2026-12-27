@@ -100,6 +100,12 @@ public final class IronManFallLanding {
 		return true;
 	}
 
+	/** v0.18.11: has a flight just set {@code p} down (its landing is no fall)? */
+	public static boolean byFlight(ServerPlayer p) {
+		Landing l = LAST.get(p.getUUID());
+		return l != null && l.flight() && p.level().getGameTime() - l.time() < SAME_LANDING_TICKS;
+	}
+
 	/** The intensity sent to the clients, in tenths (0..10). */
 	public static int step(float intensity) {
 		return Mth.clamp(Math.round(intensity * 10f), 0, 10);

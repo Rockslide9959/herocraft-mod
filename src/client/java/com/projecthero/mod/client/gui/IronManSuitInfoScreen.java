@@ -123,18 +123,7 @@ public class IronManSuitInfoScreen extends Screen {
 		// v0.17.7 (user): the Hulkbuster's six parts, its Veronica pods, what the missing parts have cost it
 		if (com.projecthero.mod.ironman.HulkbusterParts.wearing(p)) {
 			float[] eff = com.projecthero.mod.ironman.HulkbusterParts.of(p);
-			// v0.17.7 (user): no per-piece health any more -- how many of the 12 pieces work, and which are destroyed
-			int brokenPieces = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p);
-			StringBuilder parts = new StringBuilder((com.projecthero.mod.ironman.HulkbusterParts.PIECES - Integer.bitCount(brokenPieces)) + " / " + com.projecthero.mod.ironman.HulkbusterParts.PIECES);
-			for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterParts.PIECES; k++) {
-				if ((brokenPieces & (1 << k)) != 0) {
-					parts.append(parts.indexOf("(") < 0 ? "  (" : ", ").append(Component.translatable("hud.projecthero.ironman.hb_piece." + com.projecthero.mod.ironman.HulkbusterParts.pieceName(k)).getString());
-				}
-			}
-			if (brokenPieces != 0) {
-				parts.append(")");
-			}
-			row(wrap, "screen.projecthero.ironman_info.hb_parts", parts.toString());
+			partRows(wrap, p);
 			row(wrap, "screen.projecthero.ironman_info.hb_pods", com.projecthero.mod.ironman.HulkbusterParts.podCharges(p) + " / "
 					+ com.projecthero.mod.ironman.HulkbusterParts.POD_CHARGES_MAX);
 			row(wrap, "screen.projecthero.ironman_info.hb_damage", Math.round(com.projecthero.mod.ironman.HulkbusterParts.damageFactor(p) * 100f) + "%");
@@ -153,13 +142,7 @@ public class IronManSuitInfoScreen extends Screen {
 		}
 		// v0.18.11: the Hulkbuster V2's six parts, each its own share of the integrity, and Veronica's spares
 		if (com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER)) {
-			var parts = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p);
-			StringBuilder each = new StringBuilder();
-			for (int k = 0; k < com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL.length; k++) {
-				each.append(k == 0 ? "" : ", ").append(com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.name(k).getString()).append(' ')
-						.append(parts.gone(k) ? "X" : Math.round(parts.health(k) * 100f) + "%");
-			}
-			row(wrap, "screen.projecthero.ironman_info.hb_parts", each.toString());
+			partRows(wrap, p);
 			row(wrap, "screen.projecthero.ironman_info.hb_pods", com.projecthero.mod.ironman.HulkbusterParts.podCharges(p) + " / "
 					+ com.projecthero.mod.ironman.HulkbusterParts.POD_CHARGES_MAX);
 			row(wrap, "screen.projecthero.ironman_info.hb_damage", Math.round(com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(p) * 100f) + "%");
@@ -213,6 +196,23 @@ public class IronManSuitInfoScreen extends Screen {
 			lines.add(i == 0 || lead == 0 ? split.get(i)
 					: FormattedCharSequence.composite(FormattedCharSequence.forward(indent, net.minecraft.network.chat.Style.EMPTY), split.get(i)));
 		}
+	}
+
+	/** v0.18.11: "Head 180 / 180, Chest broken, ..." -- the integrity above is exactly their sum. */
+	private void partRows(int wrap, Player p) {
+		com.projecthero.mod.ironman.HulkbusterHealth.State s = com.projecthero.mod.ironman.HulkbusterHealth.of(p);
+		if (s == null) {
+			return;
+		}
+		StringBuilder each = new StringBuilder();
+		for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterHealth.COUNT; k++) {
+			each.append(k == 0 ? "" : ", ").append(Component.translatable("hud.projecthero.ironman.hb_bar." + com.projecthero.mod.ironman.HulkbusterParts.NAMES[k]).getString()).append(' ')
+					.append(Math.round(s.left(k))).append('/').append(Math.round(s.max(k)));
+			if (s.gone(k)) {
+				each.append(" X");
+			}
+		}
+		row(wrap, "screen.projecthero.ironman_info.hb_parts", each.toString());
 	}
 
 	private void row(int wrap, String key, String value) {

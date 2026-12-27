@@ -84,6 +84,9 @@ public final class UltronCombat {
 		}
 		// Ultron wears the hull 10% harder than the hit (v0.17.7: hullShare is 1 for every suit)
 		com.projecthero.mod.ironman.suit.IronManSuit worn = com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId);
+		if (worn != null && worn.hulkbuster()) {
+			return; // v0.18.11: the Hulkbuster I takes the whole hit raw, that is enough (as before)
+		}
 		float share = com.projecthero.mod.ironman.IronManDamage.hullShare(worn);
 		float extra = (float) (amount * share * IronManEnergy.INTEGRITY_PER_DAMAGE * UltronConfig.damage().ironManDrainBonus);
 		if (extra > 0f) {

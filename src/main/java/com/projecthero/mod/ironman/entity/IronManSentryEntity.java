@@ -884,16 +884,6 @@ public class IronManSentryEntity extends Entity {
 		refreshDimensions();
 	}
 
-	/** v0.16.7 (user): the Hulkbuster's per-part damage on its chestplate changed (the Replacement Pod) -- resync it. */
-	public void setChestParts(float[] raw) {
-		if (stacks[1].isEmpty()) {
-			return;
-		}
-		ItemStack c = stacks[1].copy();
-		com.projecthero.mod.ironman.HulkbusterParts.write(c, raw);
-		setStack(1, c);
-	}
-
 	/**
 	 * v0.16.7 (user): the owner calls the Hulkbuster's Replacement Pod to this suit (sharing the worn move's 180 s cooldown).
 	 * Public for the gametests.
@@ -990,6 +980,9 @@ public class IronManSentryEntity extends Entity {
 	public void setIntegrity(float v) {
 		integrity = Math.max(0f, Math.min(IronManEnergy.maxIntegrity(suitId()), v));
 		getEntityData().set(INTEGRITY, integrity);
+		if (stacks != null && com.projecthero.mod.ironman.HulkbusterHealth.follow(stacks[1], integrity)) { // v0.18.11: its parts are its integrity
+			getEntityData().set(STACK_DATA[1], stacks[1].copy());
+		}
 	}
 
 	/** v0.18.11: an Era III (Sentry Age) suit -- real charge, its own guns and job, the C call. */
@@ -5925,7 +5918,12 @@ public class IronManSentryEntity extends Entity {
 		float before = integrity;
 		// v0.15.9 (user): integrity takes 100% of the damage dealt, 1:1, and never regenerates
 		float bleed = com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this) && powered() ? amount * com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.TAKES : amount;
-		setIntegrity(integrity - bleed);
+		float left = Math.max(0f, integrity - bleed);
+		if (com.projecthero.mod.ironman.HulkbusterHealth.struck(stacks[1], integrity, bleed, // v0.18.11: a Hulkbuster loses it where it was hit
+				com.projecthero.mod.ironman.HulkbusterAim.weights(position(), getYRot(), getBbHeight(), source, random))) {
+			getEntityData().set(STACK_DATA[1], stacks[1].copy());
+		}
+		setIntegrity(left);
 		ServerLevel level = (ServerLevel) level();
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 8, 0.3, 0.5, 0.3, 0.08);
 		level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.25f, 1.8f);

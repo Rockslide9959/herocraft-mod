@@ -1143,9 +1143,9 @@ public final class RipjawsKit extends AlienKit {
 			if (to.length() > MEGA_RANGE + e.getBbWidth() * 0.5 || to.lengthSqr() > 0.5 && to.normalize().dot(look) < Math.cos(Math.toRadians(55))) {
 				continue;
 			}
-			float before = e.getHealth();
+			float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(e);
 			chomp(p, e, MEGA_DAMAGE, 1f);
-			dealt += Math.max(0f, before - Math.max(0f, e.getHealth()));
+			dealt += Math.max(0f, before - com.projecthero.mod.ironman.HulkbusterShield.vitality(e));
 			if (!e.isAlive() || e.getHealth() <= 0f) {
 				kills++;
 			}

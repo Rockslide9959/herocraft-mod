@@ -1,0 +1,191 @@
+package com.projecthero.mod.city.big;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.ChunkPos;
+
+/** Local only: what does a big City cost the server, and what is it doing? */
+public class CityProfileGameTests implements FabricGameTest {
+	private final Map<String, Integer> samples = new HashMap<>();
+	private volatile boolean sampling;
+	private long t0;
+	private int ticks;
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200000)
+	public void cityprofile(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ChunkPos mid = new ChunkPos(helper.absolutePos(BlockPos.ZERO).offset(3000, 0, 3000));
+		for (int x = -8; x <= 8; x++) {
+			for (int z = -8; z <= 8; z++) {
+				level.setChunkForced(mid.x + x, mid.z + z, true);
+			}
+		}
+		CityPlan[] plan = {null};
+		int[] wait = {0};
+		java.util.ArrayDeque<ChunkPos> left = new java.util.ArrayDeque<>();
+		int[] at = {0};
+		int[] failed = {0};
+		Runnable tick = () -> {
+			if (wait[0]++ < 200) {
+				return;
+			}
+			if (plan[0] == null) {
+				plan[0] = CityPlanner.create(mid.getMinBlockX(), mid.getMinBlockZ(), 5, 600, Terrain.sample((x, z) -> 67, mid.getMinBlockX(), mid.getMinBlockZ(), CityPlanner.terrainReach(600)));
+				try {
+					java.lang.reflect.Field pl = CitySites.class.getDeclaredField("placed");
+					pl.setAccessible(true);
+					@SuppressWarnings("unchecked")
+					Map<Long, CityPlan> m = (Map<Long, CityPlan>) pl.get(CitySites.of(level));
+					m.put(plan[0].id(), plan[0]);
+				} catch (ReflectiveOperationException e) {
+					throw new RuntimeException(e);
+				}
+				left.addAll(BigCityPlacer.chunks(plan[0]));
+			}
+			CityPlan p = plan[0];
+			if (wait[0] % 40 == 0 && at[0] < 400) {
+				say("people so far " + all(level).stream().filter(e -> e.getType() == EntityType.VILLAGER).count() + " building " + BigCityPlacer.busy()
+						+ " ticking " + level.isPositionEntityTicking(new BlockPos(p.cx, 70, p.cz)) + " centre " + p.cx + " " + p.cz + " asked " + mid);
+			}
+			if (!left.isEmpty()) {
+				for (int i = 0; i < 12 && !left.isEmpty(); i++) {
+					ChunkPos c = left.poll();
+					try {
+						BigCityPlacer.chunk(level, p, c);
+					} catch (RuntimeException e) {
+						if (failed[0]++ < 2) {
+							e.printStackTrace(System.out);
+						}
+					}
+				}
+				return;
+			}
+			int t = at[0]++;
+			if (t == 0) {
+				say("placed, half " + p.half + " lots " + p.lots.size() + " highest " + p.maxLevel());
+				int spots = 0, quota = 0;
+				for (ChunkPos c : BigCityPlacer.chunks(p)) {
+					spots += CityPainter.paint(p, c.x, c.z, null).spots.stream().filter(q -> q.mark() == Model.Mark.VILLAGER).count();
+				}
+				for (int i = 0; i < p.lots.size(); i++) {
+					quota += p.villagers(i);
+				}
+				say("villager spots " + spots + " quota " + quota + " config " + BigCities.villagers() + " npcs " + level.getServer().areNpcsEnabled());
+				Villager v = EntityType.VILLAGER.create(level);
+				v.moveTo(p.cx + 0.5, p.maxLevel() + 40, p.cz + 0.5, 0, 0);
+				say("one by hand: added " + level.addFreshEntity(v) + ", people " + all(level).stream().filter(e -> e instanceof Villager).count());
+			}
+			level.setDayTime(3000 + t % 5000);
+			if (t == 20) {
+				int n = (int) all(level).stream().filter(e -> e instanceof Villager).count();
+				say("people " + n);
+				if (n < 20) {
+					helper.succeed();
+				}
+			} else if (t == 1200) {
+				begin("fresh City, first minutes", level);
+			} else if (t == 2400) {
+				end(level, p);
+			} else if (t == 6000) {
+				begin("after five minutes", level);
+			} else if (t == 7200) {
+				end(level, p);
+				for (Entity e : all(level)) {
+					if (e.getType() == EntityType.VILLAGER) {
+						e.discard();
+					}
+				}
+			} else if (t == 7400) {
+				begin("without villagers", level);
+			} else if (t == 8600) {
+				end(level, p);
+				helper.succeed();
+			}
+		};
+		helper.onEachTick(() -> {
+			try {
+				tick.run();
+			} catch (RuntimeException | Error e) {
+				say("failed " + e);
+				e.printStackTrace(System.out);
+				throw e;
+			}
+		});
+	}
+
+	private static List<Entity> all(ServerLevel level) {
+		List<Entity> out = new ArrayList<>();
+		level.getAllEntities().forEach(out::add);
+		return out;
+	}
+
+	private static void say(String s) {
+		System.out.println("[PROFILE] " + s);
+	}
+
+	private void begin(String name, ServerLevel level) {
+		say("---- " + name);
+		synchronized (samples) {
+			samples.clear();
+		}
+		t0 = System.nanoTime();
+		ticks = level.getServer().getTickCount();
+		sampling = true;
+		Thread srv = Thread.currentThread();
+		Thread t = new Thread(() -> {
+			while (sampling) {
+				Set<String> seen = new HashSet<>();
+				for (StackTraceElement e : srv.getStackTrace()) {
+					seen.add(e.getClassName().replaceAll(".*\\.", "") + "." + e.getMethodName());
+				}
+				synchronized (samples) {
+					seen.forEach(k -> samples.merge(k, 1, Integer::sum));
+					samples.merge("all", 1, Integer::sum);
+				}
+				try {
+					Thread.sleep(3);
+				} catch (InterruptedException e) {
+					return;
+				}
+			}
+		}, "city-sampler");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private void end(ServerLevel level, CityPlan p) {
+		sampling = false;
+		int n = level.getServer().getTickCount() - ticks;
+		int v = 0, home = 0, job = 0, other = 0;
+		for (Entity e : all(level)) {
+			if (e instanceof Villager w) {
+				v++;
+				home += w.getBrain().hasMemoryValue(MemoryModuleType.HOME) ? 1 : 0;
+				job += w.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE) ? 1 : 0;
+			} else {
+				other++;
+			}
+		}
+		say("ms per tick " + (System.nanoTime() - t0) / 1e6 / n + " over " + n + ", villagers " + v + " with bed " + home + " with job " + job + ", others " + other);
+		synchronized (samples) {
+			int all = samples.getOrDefault("all", 1);
+			samples.entrySet().stream().filter(e -> e.getValue() * 100 >= all * 2).sorted((a, b) -> b.getValue() - a.getValue()).limit(110)
+					.forEach(e -> say(String.format("%5.1f%% %s", e.getValue() * 100.0 / all, e.getKey())));
+		}
+	}
+}

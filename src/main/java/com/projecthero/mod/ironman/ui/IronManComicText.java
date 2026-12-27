@@ -74,7 +74,7 @@ public final class IronManComicText {
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"),
 				Component.translatable(suit.mirrorsDamage() ? "screen.projecthero.ironman_comic.mirror"
 						: "screen.projecthero.ironman_comic.shield").getString()));
-		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.resistance"), suit.resistanceAmplifier() >= 0
+		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.resistance"), suit.mirrorsDamage() && suit.resistanceAmplifier() >= 0
 				? Component.translatable("screen.projecthero.ironman_comic.resistance_value", roman(suit.resistanceAmplifier() + 1)).getString()
 				: Component.translatable("screen.projecthero.ironman_comic.resistance_none").getString()));
 		if (suit.hasReactor()) {

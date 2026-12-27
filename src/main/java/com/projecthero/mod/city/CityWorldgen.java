@@ -44,6 +44,7 @@ public final class CityWorldgen {
 	}
 
 	public static void initialize() {
+		com.projecthero.mod.city.big.BigCities.initialize(); // v0.18.11: the 600 x 600 City
 		// cartographers everywhere (including the ones in a City's office tower and station) sell City Maps
 		TradeOfferHelper.registerVillagerOffers(VillagerProfession.CARTOGRAPHER, CITY_MAP_LEVEL, factories -> factories.add(cityMapTrade()));
 	}

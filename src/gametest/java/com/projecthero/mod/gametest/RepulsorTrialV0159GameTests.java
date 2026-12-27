@@ -172,6 +172,7 @@ public class RepulsorTrialV0159GameTests implements FabricGameTest {
 				com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().generic(), 100f);
 			}
 			h.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(p, id) == 0f, id + ": integrity bottoms out at 0");
+			com.projecthero.mod.ironman.HulkbusterShield.forget(p.getUUID()); // v0.18.11: (a Hulkbuster's pilot is safe for 2 s after it throws them out)
 			h.assertTrue(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 10f),
 					id + ": a failed suit still lets hits land");
 			h.getLevel().getServer().getPlayerList().remove(p);

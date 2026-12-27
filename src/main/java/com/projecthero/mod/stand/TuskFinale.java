@@ -667,12 +667,15 @@ public final class TuskFinale {
 	/** One blow: the damage lands through any hurt time; what armour, a boss's own rules or the 1-health floor kept off is still counted. */
 	private static void hit(ServerPlayer p, LivingEntity t, Scene s, float amount) {
 		DamageSource src = p.damageSources().source(FINALE, p);
-		float before = t.getHealth() + t.getAbsorptionAmount();
+		float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(t) + t.getAbsorptionAmount();
 		t.invulnerableTime = 0;
 		Stands.markCombat(p);
 		t.hurt(src, amount);
 		t.setDeltaMovement(Vec3.ZERO);
-		float missing = amount - (before - (t.getHealth() + t.getAbsorptionAmount()));
+		float missing = amount - (before - (com.projecthero.mod.ironman.HulkbusterShield.vitality(t) + t.getAbsorptionAmount()));
+		if (missing > 0.01f && t instanceof ServerPlayer pilot && com.projecthero.mod.ironman.HulkbusterShield.takeRaw(pilot, src, missing)) {
+			missing = 0f; // v0.18.11: the rest is their Hulkbuster's
+		}
 		if (missing > 0.01f && t.isAlive() && !SquadKnockdown.isKnocked(t) && !com.projecthero.mod.ironman.entity.PetGuard.inSuit(t)) { // v0.18.7: a knocked-down player keeps their 1 health
 			// v0.18.7: a player is never taken to 0 here (that skipped every death check, the squad knockdown too): the rest is owed
 			// and the last punch's finish decides, knockdown or death
@@ -697,7 +700,7 @@ public final class TuskFinale {
 		s.released = true;
 		dig(p, level, s, TuskFinaleLook.FINAL + 4);
 		hit(p, t, s, FINAL_HIT);
-		if (t.isAlive() && s.owed > 0.01f && !com.projecthero.mod.ironman.entity.PetGuard.inSuit(t)) {
+		if (t.isAlive() && s.owed > 0.01f && !com.projecthero.mod.ironman.HulkbusterShield.sealed(t) && !com.projecthero.mod.ironman.entity.PetGuard.inSuit(t)) {
 			// the punches it was held up through were more than it had: it dies on this one
 			DamageSource src = p.damageSources().source(FINALE, p);
 			t.invulnerableTime = 0;

@@ -118,7 +118,8 @@ public final class JarvisClient {
 
 	private static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (current == null || mc.options.hideGui || mc.player == null) {
+		if (current == null || mc.options.hideGui || mc.player == null
+				|| com.projecthero.mod.ironman.HulkbusterCore.left(mc.player) >= 0) { // v0.18.11: the reactor's countdown has that place
 			return;
 		}
 		long age = System.currentTimeMillis() - shownAt;
@@ -157,6 +158,10 @@ public final class JarvisClient {
 		// v0.16.7 (user): below the crosshair, just above vanilla's action-bar line (the key boxes moved to the right edge)
 		int floor = g.guiHeight() - 76;
 		int y = Math.max(g.guiHeight() / 2 + 10, floor - boxH);
+		var block = com.projecthero.mod.client.gui.IronManHud.topEdge();
+		if (block != null && x < block.blockRight() && y < block.blockBottom()) { // v0.18.11: a Hulkbuster's parts reach down here on a small screen
+			y = Math.max(y, Math.min(block.blockBottom() + 1, g.guiHeight() - 51 - boxH));
+		}
 		g.fill(x, y, x + boxW, y + boxH, IronManGui.alpha(currentCrude ? 0xFF140C04 : 0xFF041826, 0.72f * alpha));
 		g.renderOutline(x, y, boxW, boxH, IronManGui.alpha(accent, 0.8f * alpha));
 		g.fill(x, y, x + 2, y + boxH, IronManGui.alpha(accent, alpha));

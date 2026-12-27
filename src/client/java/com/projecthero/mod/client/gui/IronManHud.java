@@ -69,7 +69,7 @@ public final class IronManHud {
 	private static final int MK9_PINK = 0xFFFF6A80;
 
 	/** v0.18.11: what the suit's own HUD takes along the top edge: the block on the left, the heading strip / boss bars in the middle. */
-	record TopEdge(int blockRight, int blockBottom, int stripBottom) {
+	public record TopEdge(int blockRight, int blockBottom, int stripBottom) {
 	}
 
 	private static TopEdge edge, edgeNow;
@@ -82,7 +82,7 @@ public final class IronManHud {
 	}
 
 	/** The top edge as it was drawn last, or null with no suit HUD on the screen. */
-	static TopEdge topEdge() {
+	public static TopEdge topEdge() {
 		return edge;
 	}
 
@@ -95,6 +95,11 @@ public final class IronManHud {
 	 * read from the worn chestplate every frame, so it comes back the moment a new head docks (also after a relog or a respawn).
 	 */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
+		frame(g, delta);
+		HulkbusterHealthHud.core(g, delta.getGameTimeDeltaPartialTick(false)); // v0.18.11: the countdown, whatever is left of the rest
+	}
+
+	private static void frame(GuiGraphics g, DeltaTracker delta) {
 		Player pl = Minecraft.getInstance().player;
 		if (pl != null && !Minecraft.getInstance().options.hideGui && (com.projecthero.mod.ironman.HulkbusterParts.wearing(pl)
 				&& !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(pl) || com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(pl))) {
@@ -489,9 +494,7 @@ public final class IronManHud {
 		}
 
 		boolean hulkbuster = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id());
-		boolean plates = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.wearing(player);
-		// v0.18.11: the Hulkbuster V2 shows its six parts and Veronica's spares too (the diagram reads the suit itself)
-		float[] parts = hulkbuster || plates ? com.projecthero.mod.ironman.HulkbusterParts.of(player) : null;
+		boolean parts = com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null; // v0.18.11: six parts, six bars
 		Component name = Component.translatable(suit.nameKey());
 
 		// ---- sharing the top edge: the telemetry strip (visor closed, Mark II+) keeps clear of the block, and on a screen too

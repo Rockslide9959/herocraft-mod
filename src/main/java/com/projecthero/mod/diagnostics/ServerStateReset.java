@@ -130,7 +130,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.suit.PortableDeploy.clearSessionState(); // v0.16.7 (user) Era II: Shift+C fold holds
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.clearSessionState(); // v0.17.7 (user): Mk VIII / Mk IX Sentry Mode holds
 		com.projecthero.mod.ironman.crate.HulkbusterCrate.clearSessionState(); // v0.16.7 (user) Era II: Hulkbuster crate folds
-		com.projecthero.mod.ironman.HulkbusterShield.clearSessionState(); // v0.16.7 (user): Hulkbuster hit i-frames
+		com.projecthero.mod.ironman.HulkbusterShield.clearSessionState(); // v0.16.7 (user): Hulkbuster hit i-frames, v0.18.11: what its suits took
+		com.projecthero.mod.ironman.HulkbusterCore.clearSessionState(); // v0.18.11: running reactor countdowns (ids only)
 		com.projecthero.mod.ironman.entity.HulkbusterPodEntity.clearSessionState(); // v0.16.7 (user): Hulkbuster mid-air builds
 		com.projecthero.mod.ironman.gantry.StarkGantry.clearSessionState(); // v0.15.4: where each suit last came from
 		com.projecthero.mod.ironman.drone.IronManDrones.clearSessionState(); // v0.14.29 agent E: Remote Pilot links
@@ -201,6 +202,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.carnage.CarnageSpawner.clearSessionState(); // v0.14.25
 		com.projecthero.mod.crime.CrimeScheduler.clearSessionState(); // v0.16.2: per-player / per-village crime cooldowns
 		com.projecthero.mod.city.City.clearSessionState(); // v0.16.2 City part B: city chunks, blueprint cache, damage queue, jobs, cops
+		com.projecthero.mod.city.big.BigCities.clearSessionState(); // v0.18.11: big City plans, painted chunks, buildings
 		com.projecthero.mod.sentinel.SentinelSpawner.clearSessionState(); // v0.15.1
 		com.projecthero.mod.sentinel.SentinelTargets.clearSessionState(); // v0.15.1
 		com.projecthero.mod.ultron.MindStoneCharm.clearSessionState(); // v0.15.12: Mind Stone charms

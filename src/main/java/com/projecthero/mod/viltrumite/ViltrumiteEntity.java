@@ -1155,6 +1155,24 @@ public class ViltrumiteEntity extends Monster {
 
 	/** What a powerless player's blows are worth against a Viltrumite. */
 	public static final float POWERLESS_DAMAGE = 0.25f;
+	/**
+	 * v0.18.11 (user: "Yes, extra damage"): Viltrumite weapons are the best way to fight them. A blow struck with one ignores both what makes
+	 * every other weapon weak here ({@link #POWERLESS_DAMAGE} and their armour) and then lands for this much: soldiers, and the named ones.
+	 */
+	public static final float PLATING_DAMAGE = 1.5f, PLATING_DAMAGE_NAMED = 1.25f;
+
+	/** What a blow is multiplied by before armour: by who struck it, and with what. */
+	protected float blowFactor(DamageSource source) {
+		if (com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem.struck(source)) {
+			return kind().boss() ? PLATING_DAMAGE_NAMED : PLATING_DAMAGE;
+		}
+		return source.getEntity() instanceof ServerPlayer sp && !powered(sp) ? POWERLESS_DAMAGE : 1f; // v0.18.8: without a power, run
+	}
+
+	@Override
+	protected float getDamageAfterArmorAbsorb(DamageSource source, float damage) {
+		return com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem.struck(source) ? damage : super.getDamageAfterArmorAbsorb(source, damage);
+	}
 
 	// ---------------------------------------------------------------- the dive slam
 
@@ -1483,9 +1501,7 @@ public class ViltrumiteEntity extends Monster {
 		if ((frozenT > 0 || leaving) && !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
 			return false; // a cutscene: untouchable
 		}
-		if (source.getEntity() instanceof ServerPlayer sp && !powered(sp)) {
-			amount *= POWERLESS_DAMAGE; // v0.18.8: without a power, run
-		}
+		amount *= blowFactor(source);
 		if (act == Act.STAGGER) {
 			amount *= STAGGER_DAMAGE;
 		}

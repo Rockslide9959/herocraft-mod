@@ -33,7 +33,11 @@ public enum CityBuilding {
 		if (template == null) {
 			return false;
 		}
-		String path = template.getPath();
+		return matches(template.getPath());
+	}
+
+	/** The same for a building's name in a big City. */
+	private boolean matches(String path) {
 		for (String k : keys) {
 			if (path.contains(k)) {
 				return true;
@@ -48,6 +52,10 @@ public enum CityBuilding {
 		if (city == null) {
 			return false;
 		}
+		if (city.layout() instanceof com.projecthero.mod.city.big.BigCityLayout big) {
+			com.projecthero.mod.city.big.Lot l = big.lotAt(pos);
+			return l != null && matches(l.type()) && big.boxOf(l).isInside(pos);
+		}
 		for (StructurePiece p : city.piecesAt(pos)) {
 			if (matches(CityBlueprint.templateId(p))) {
 				return true;
@@ -59,6 +67,17 @@ public enum CityBuilding {
 	/** The boxes of this building's pieces in {@code city} within {@code range} blocks of {@code near}. */
 	public List<BoundingBox> boxesNear(CityArea city, BlockPos near, int range) {
 		List<BoundingBox> out = new ArrayList<>();
+		if (city.layout() instanceof com.projecthero.mod.city.big.BigCityLayout big) {
+			for (com.projecthero.mod.city.big.Lot l : big.plan.lots()) {
+				if (matches(l.type())) {
+					BoundingBox b = big.boxOf(l);
+					if (b.inflatedBy(range).isInside(near)) {
+						out.add(b);
+					}
+				}
+			}
+			return out;
+		}
 		for (StructurePiece p : city.pieces()) {
 			BoundingBox b = p.getBoundingBox();
 			if (matches(CityBlueprint.templateId(p)) && b.inflatedBy(range).isInside(near)) {

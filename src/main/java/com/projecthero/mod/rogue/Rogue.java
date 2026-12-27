@@ -314,10 +314,10 @@ public final class Rogue {
 		if (target == null || !HeroTargets.canHarm(p, target)) {
 			return 0f;
 		}
-		float before = target.getHealth() + target.getAbsorptionAmount();
+		float before = com.projecthero.mod.ironman.HulkbusterShield.vitality(target) + target.getAbsorptionAmount();
 		amount = amount * hitScale + RogueMoves.counter(p);
 		boolean landed = AbilityHelpers.hurtBurst(p, target, source, Math.min(RogueConfig.MAX_HIT, amount * boost(p)));
-		float took = before - Math.max(0f, target.getHealth()) - target.getAbsorptionAmount();
+		float took = before - com.projecthero.mod.ironman.HulkbusterShield.vitality(target) - target.getAbsorptionAmount();
 		return took > 0f ? took : landed ? 0.01f : 0f;
 	}
 
