@@ -259,7 +259,7 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 	}
 
 	/** Sent into a fight it lands on them: they are hurt and thrown back, the villager beside them is not, and the ground stays whole. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 6000)
 	public void itComesDownHardAmongEnemies(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		BlackPantherGameTests.noSpawnProtection(p);
@@ -277,11 +277,24 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		v.setNoAi(true);
 		h.getLevel().addFreshEntity(v);
 		SuitOrders.change(p, o -> o.places(List.of(new SuitOrders.Place("Yard", GlobalPos.of(h.getLevel().dimension(), spot), 0f))));
-		order(p, SuitOrderPayload.PLACE_GO, EraThree.SENTINEL, "Yard");
-		boolean[] hit = { false };
-		h.onEachTick(() -> hit[0] |= s.duty() != null && s.duty().under() && z.getHealth() < z.getMaxHealth());
+		boolean[] hit = { false }, sent = { false };
+		h.onEachTick(() -> { // (CI runs the ticks faster than land loads: sent once all of the way there is loaded)
+			if (h.getTick() % 40 == 1) {
+				com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), spot);
+			}
+			for (int i = 0; i <= 8 && !sent[0]; i++) {
+				if (!h.getLevel().isPositionEntityTicking(BlockPos.containing(p.position().lerp(Vec3.atCenterOf(spot), i / 8.0)))) {
+					return;
+				}
+			}
+			if (!sent[0]) {
+				sent[0] = true;
+				order(p, SuitOrderPayload.PLACE_GO, EraThree.SENTINEL, "Yard");
+			}
+			hit[0] |= s.duty() != null && s.duty().under() && z.getHealth() < z.getMaxHealth();
+		});
 		h.succeedWhen(() -> {
-			h.assertTrue(hit[0], "it lands on the zombie; it is " + (int) s.position().distanceTo(z.position()) + " off, zombie " + z.getHealth() + " " + z.position() + ", under " + (s.duty() != null && s.duty().under()));
+			h.assertTrue(hit[0], "it lands on the zombie; sent " + sent[0] + ", it is " + (int) s.position().distanceTo(z.position()) + " off, zombie " + z.getHealth() + " " + z.position() + ", under " + (s.duty() != null && s.duty().under()));
 			h.assertTrue(v.getHealth() == v.getMaxHealth(), "not on the villager");
 			for (BlockPos b : BlockPos.betweenClosed(pad.pos().offset(-4, -1, -4), pad.pos().offset(4, -1, 4))) {
 				h.assertTrue(h.getLevel().getBlockState(b).is(Blocks.STONE), "the ground stays whole");
