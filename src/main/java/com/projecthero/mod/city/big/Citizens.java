@@ -511,7 +511,7 @@ public final class Citizens extends SavedData {
 			}
 			c.missingSince = -1;
 			double far = nearestPlayer(level, v.getX(), v.getZ());
-			c.pace = c.profession == CityBlocks.CITY_COP || c.profession == CityBlocks.REPAIR_WORKER || v.getTarget() != null ? 1 : far < 40 ? 1 : far < 72 ? 2 : 3;
+			c.pace = c.profession == CityBlocks.CITY_COP || c.profession == CityBlocks.REPAIR_WORKER || v.getTarget() != null ? 1 : far < 24 ? 1 : far < 56 ? 2 : 3;
 			remember(level, p, c, v);
 			if (now - c.bodyAt > 2400) {
 				snapshot(level, c, v);
@@ -1059,26 +1059,26 @@ public final class Citizens extends SavedData {
 		return l == null || l.who.pace == 1 || (v.tickCount + v.getId()) % l.who.pace == 0 || v.hurtTime > 0 || v.isTrading() || v.getBrain().isActive(Activity.PANIC);
 	}
 
-	/** The search for a bed, a workplace or a bell: two seconds a minute for a City's own people, as always for all others. */
-	public record SeldomSearch(net.minecraft.world.entity.ai.behavior.BehaviorControl<net.minecraft.world.entity.PathfinderMob> search)
-			implements net.minecraft.world.entity.ai.behavior.BehaviorControl<net.minecraft.world.entity.PathfinderMob> {
+	/** The search for a bed, a workplace or a bell, and the look round for somebody better at the same work: two seconds a minute for a City's own people, as always for all others. */
+	public record SeldomSearch<E extends net.minecraft.world.entity.PathfinderMob>(net.minecraft.world.entity.ai.behavior.BehaviorControl<E> search)
+			implements net.minecraft.world.entity.ai.behavior.BehaviorControl<E> {
 		@Override
 		public net.minecraft.world.entity.ai.behavior.Behavior.Status getStatus() {
 			return search.getStatus();
 		}
 
 		@Override
-		public boolean tryStart(ServerLevel level, net.minecraft.world.entity.PathfinderMob mob, long time) {
+		public boolean tryStart(ServerLevel level, E mob, long time) {
 			return (!(mob instanceof Villager) || (time / 40 + mob.getId()) % 30 == 0 || !LIVE.containsKey(mob.getUUID())) && search.tryStart(level, mob, time);
 		}
 
 		@Override
-		public void tickOrStop(ServerLevel level, net.minecraft.world.entity.PathfinderMob mob, long time) {
+		public void tickOrStop(ServerLevel level, E mob, long time) {
 			search.tickOrStop(level, mob, time);
 		}
 
 		@Override
-		public void doStop(ServerLevel level, net.minecraft.world.entity.PathfinderMob mob, long time) {
+		public void doStop(ServerLevel level, E mob, long time) {
 			search.doStop(level, mob, time);
 		}
 
