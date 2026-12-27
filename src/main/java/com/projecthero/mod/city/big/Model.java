@@ -23,6 +23,8 @@ public final class Model {
 		DOOR,
 		/** Where part 4 puts the mayor's City Table and the police's Crime Board. */
 		CITY_TABLE, CRIME_BOARD,
+		/** Part 5: where a player starts a shift. */
+		JOB_BOARD,
 		/** Rooms with space for a hidden villain base. */
 		BASE_WAREHOUSE, BASE_BASEMENT, BASE_PENTHOUSE, BASE_LAB, BASE_SEWER, BASE_METRO,
 		CART, BOAT;

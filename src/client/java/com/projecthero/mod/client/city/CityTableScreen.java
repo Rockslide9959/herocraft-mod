@@ -16,8 +16,6 @@ import net.minecraft.world.item.Items;
 final class CityTableScreen extends CityOfficeScreen {
 	private static final int W = 538;
 	private static final int H = 300;
-	private static final int DARK = 0xFF404040;
-	private static final int GREY = 0xFF7B7B7B;
 	private static final String[] STEPS = {"hole", "ground", "street", "walls"};
 	private static final String[] RANKS = {"newcomer", "known", "trusted", "respected", "hero"};
 	private static final int[] RANK_FROM = {0, 150, 400, 750, 1000};
@@ -52,12 +50,7 @@ final class CityTableScreen extends CityOfficeScreen {
 
 	@Override
 	protected Component sheet(double mx, double my) {
-		double l = line();
-		box(-3 * l, -2 * l, W + 6 * l, H + 4 * l, 0xFF000000);
-		box(-2 * l, -3 * l, W + 4 * l, H + 6 * l, 0xFF000000);
-		box(0, 0, W, H, 0xFF555555);
-		box(0, 0, W - 1, H - 1, 0xFFFFFFFF);
-		box(1, 1, W - 2, H - 2, 0xFFC6C6C6);
+		window(W, H);
 		text(Component.translatable("screen.projecthero.city_table.title", data.getString("Name")), 9, 9, BIG, 400, 0, DARK, false);
 		text(tr("place"), W - 10, 12, 1, 110, 1, GREY, false);
 		boolean known = data.contains("People");
@@ -111,12 +104,6 @@ final class CityTableScreen extends CityOfficeScreen {
 
 	private static int light(int c) {
 		return 0xFF000000 | Math.min(255, (c >> 16 & 255) + 34) << 16 | Math.min(255, (c >> 8 & 255) + 34) << 8 | Math.min(255, (c & 255) + 34);
-	}
-
-	private void inset(double x, double y, double w, double h, int color) {
-		box(x, y, w, h, 0xFFFFFFFF);
-		box(x, y, w - 1, h - 1, 0xFF373737);
-		box(x + 1, y + 1, w - 2, h - 2, color);
 	}
 
 	private void tile(double x, String key, int n, int color) {

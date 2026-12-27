@@ -20,6 +20,8 @@ public final class CityClient {
 		// v0.18.11 City v2 part 4: the City Table and the Crime Board
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.TYPE, (p, ctx) -> CityOfficeScreen.show(p));
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.Map.TYPE, (p, ctx) -> CityMapTexture.accept(p));
+		CityShiftHud.initialize(); // part 5: jobs for players
+		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.city.jobs.JobPayloads.Board.TYPE, (p, ctx) -> JobBoardScreen.show(p));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(CityMapTexture::clear));
 	}
 }

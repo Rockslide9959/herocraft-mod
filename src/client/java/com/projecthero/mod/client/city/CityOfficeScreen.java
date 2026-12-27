@@ -88,8 +88,13 @@ abstract class CityOfficeScreen extends Screen {
 	@Override
 	public void removed() {
 		if (minecraft.getConnection() != null) {
-			ClientPlayNetworking.send(new CityOfficePayload.Action(-1));
+			closed();
 		}
+	}
+
+	/** Tells the server that nobody is looking any more. */
+	protected void closed() {
+		ClientPlayNetworking.send(new CityOfficePayload.Action(-1));
 	}
 
 	@Override
@@ -241,6 +246,15 @@ abstract class CityOfficeScreen extends Screen {
 		return y;
 	}
 
+	void item(ItemStack stack, double x, double y, double size) {
+		g.pose().pushPose();
+		g.pose().translate(x, y, 0);
+		g.pose().scale((float) (size / 16), (float) (size / 16), 1);
+		g.renderFakeItem(stack, 0, 0);
+		g.renderItemDecorations(font, stack, 0, 0);
+		g.pose().popPose();
+	}
+
 	void emerald(double x, double y, double size) {
 		g.pose().pushPose();
 		g.pose().translate(x, y, 0);
@@ -383,6 +397,25 @@ abstract class CityOfficeScreen extends Screen {
 			return Component.literal(t.getString("Street") + (t.getInt("Number") > 0 ? " " + t.getInt("Number") : ""));
 		}
 		return Component.literal(t.getInt("X") + ", " + t.getInt("Z"));
+	}
+
+	static final int DARK = 0xFF404040;
+	static final int GREY = 0xFF7B7B7B;
+
+	/** The grey window of the game's own menus. */
+	void window(double w, double h) {
+		double l = line();
+		box(-3 * l, -2 * l, w + 6 * l, h + 4 * l, 0xFF000000);
+		box(-2 * l, -3 * l, w + 4 * l, h + 6 * l, 0xFF000000);
+		box(0, 0, w, h, 0xFF555555);
+		box(0, 0, w - 1, h - 1, 0xFFFFFFFF);
+		box(1, 1, w - 2, h - 2, 0xFFC6C6C6);
+	}
+
+	void inset(double x, double y, double w, double h, int color) {
+		box(x, y, w, h, 0xFFFFFFFF);
+		box(x, y, w - 1, h - 1, 0xFF373737);
+		box(x + 1, y + 1, w - 2, h - 2, color);
 	}
 
 	static Component number(long n) {

@@ -35,21 +35,21 @@ public final class BigCityHarness implements ClientModInitializer {
 	record Step(Runnable run, int ticks, BooleanSupplier ready, int limit) {
 	}
 
-	private static final File OUT = new File("bigcity_out");
-	private static final ArrayDeque<Step> STEPS = new ArrayDeque<>();
-	private static String[] args;
-	private static boolean created;
-	private static int wait, ticks, left, over, calm;
-	private static Step now;
-	private static volatile CityPlan plan;
-	private static volatile boolean ok, busy;
-	private static Vec3 eye, look;
-	private static List<Vec3[]> path;
+	public static final File OUT = new File("bigcity_out");
+	public static final ArrayDeque<Step> STEPS = new ArrayDeque<>();
+	public static String[] args;
+	public static boolean created;
+	public static int wait, ticks, left, over, calm;
+	public static Step now;
+	public static volatile CityPlan plan;
+	public static volatile boolean ok, busy;
+	public static Vec3 eye, look;
+	public static List<Vec3[]> path;
 	/** The middle of the old City being looked at. */
-	private static volatile BlockPos oldMid;
-	private static File filmDir;
-	private static int frame;
-	private static long filmT0;
+	public static volatile BlockPos oldMid;
+	public static File filmDir;
+	public static int frame;
+	public static long filmT0;
 
 	@Override
 	public void onInitializeClient() {
@@ -80,11 +80,11 @@ public final class BigCityHarness implements ClientModInitializer {
 		wd.start();
 	}
 
-	static void log(String s) {
+	public static void log(String s) {
 		System.out.println("[HARNESS] " + s);
 	}
 
-	private static void server(Consumer<ServerPlayer> fn) {
+	public static void server(Consumer<ServerPlayer> fn) {
 		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
 		srv.execute(() -> {
 			try {
@@ -97,22 +97,22 @@ public final class BigCityHarness implements ClientModInitializer {
 		});
 	}
 
-	private static void step(int ticks, Runnable r) {
+	public static void step(int ticks, Runnable r) {
 		STEPS.add(new Step(r, ticks, null, 0));
 	}
 
-	private static void until(int ticks, int limit, Runnable r, BooleanSupplier ready) {
+	public static void until(int ticks, int limit, Runnable r, BooleanSupplier ready) {
 		STEPS.add(new Step(r, ticks, ready, limit));
 	}
 
-	private static void grab(File dir, String name) {
+	public static void grab(File dir, String name) {
 		dir.mkdirs();
 		Screenshot.grab(dir, name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
 		});
 	}
 
 	/** Is all the land in sight there and drawn? */
-	private static boolean whole() {
+	public static boolean whole() {
 		Minecraft mc = Minecraft.getInstance();
 		int r = mc.options.renderDistance().get() - 1;
 		int cx = net.minecraft.util.Mth.floor(eye.x) >> 4, cz = net.minecraft.util.Mth.floor(eye.z) >> 4, missing = 0;
@@ -126,27 +126,27 @@ public final class BigCityHarness implements ClientModInitializer {
 		return missing == 0 && mc.levelRenderer.hasRenderedAllSections();
 	}
 
-	private static boolean drawn() {
+	public static boolean drawn() {
 		calm = whole() ? calm + 1 : 0;
 		return calm > 12;
 	}
 
-	private static int held;
+	public static int held;
 
-	private static void go(Vec3 a, Vec3 b) {
+	public static void go(Vec3 a, Vec3 b) {
 		eye = a;
 		look = b;
 		calm = 0;
 		server(p -> p.teleportTo(p.serverLevel(), a.x, a.y - 1.62, a.z, 0, 0));
 	}
 
-	private static void view(String name, Vec3 a, Vec3 b) {
+	public static void view(String name, Vec3 a, Vec3 b) {
 		until(25, 900, () -> go(a, b), BigCityHarness::drawn);
 		step(2, () -> grab(new File(OUT, "shots"), args[0] + "_" + name));
 		step(1, () -> log(name + " fps " + Minecraft.getInstance().getFps() + " entities " + Minecraft.getInstance().level.getEntityCount()));
 	}
 
-	private static void tick(Minecraft mc) {
+	public static void tick(Minecraft mc) {
 		if (reopen > 0 && mc.player == null) {
 			if (reopen++ == 40) {
 				mc.createWorldOpenFlows().openWorld(world, () -> log("not opened"));
@@ -250,7 +250,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void film(Minecraft mc) {
+	public static void film(Minecraft mc) {
 		if (frame > 0 && held < 2400 && !whole()) { // new land comes in first, no holes in the picture
 			held++;
 			return;
@@ -271,19 +271,19 @@ public final class BigCityHarness implements ClientModInitializer {
 
 	// ------------------------------------------------------------------ places
 
-	private static Vec3 at(double u, double v, double up) {
+	public static Vec3 at(double u, double v, double up) {
 		return new Vec3(plan.cx + u + 0.5, Math.floor(plan.groundAt((int) Math.round(u), (int) Math.round(v)) + 0.26) + 1 + up, plan.cz + v + 0.5);
 	}
 
-	private static Vec3 abs(double u, double v, double y) {
+	public static Vec3 abs(double u, double v, double y) {
 		return new Vec3(plan.cx + u + 0.5, y, plan.cz + v + 0.5);
 	}
 
-	private static void time(int t) {
+	public static void time(int t) {
 		step(5, () -> server(p -> p.serverLevel().setDayTime(t)));
 	}
 
-	private static void distance(int r) {
+	public static void distance(int r) {
 		step(5, () -> {
 			Minecraft.getInstance().options.renderDistance().set(r);
 			Minecraft.getInstance().options.broadcastOptions();
@@ -292,7 +292,7 @@ public final class BigCityHarness implements ClientModInitializer {
 
 	// ------------------------------------------------------------------ jobs
 
-	private static void job(String[] j) {
+	public static void job(String[] j) {
 		switch (j[0]) {
 			case "gen" -> gen(j);
 			case "stills" -> stills(j[1]);
@@ -320,12 +320,26 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "office" -> office(j.length > 1);
 			case "lights" -> oldTown();
 			case "ledger" -> ledger();
+			case "work" -> com.projecthero.mod.city.jobs.WorkHarness.work(j[1], Integer.parseInt(j[2]), j[3].equals("film"));
+			case "resume" -> com.projecthero.mod.city.jobs.WorkHarness.resume();
+			case "starts" -> {
+				if (plan == null) {
+					until(100, 2400, () -> go(Vec3.atCenterOf(oldMid).add(0, 2, 0), Vec3.atCenterOf(oldMid).add(8, 2, 0)), BigCityHarness::drawn);
+				}
+				else {
+					int[] m = plan.crossing(4);
+					until(100, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
+				}
+				com.projecthero.mod.city.jobs.WorkHarness.starts(oldMid);
+			}
+			case "board" -> com.projecthero.mod.city.jobs.WorkHarness.board();
+			case "outfits" -> com.projecthero.mod.city.jobs.WorkHarness.outfits();
 			default -> log("unknown job " + j[0]);
 		}
 	}
 
 	/** Generates every chunk of the City in some order, times it, and writes down what every chunk holds. */
-	private static void gen(String[] j) {
+	public static void gen(String[] j) {
 		int order = Integer.parseInt(j[2]);
 		until(1, 24000, () -> {
 			busy = true;
@@ -371,7 +385,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** One of v0.16.2's Cities; with mix, half of it is generated before the big ones are switched on and half after. */
-	private static void oldCity(ServerLevel level, boolean mix) {
+	public static void oldCity(ServerLevel level, boolean mix) {
 		var key = net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("city"));
 		var h = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(key);
 		var at = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(h), BlockPos.ZERO, 100, false);
@@ -409,7 +423,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Is every block of the plan really there? */
-	private static void check(ServerLevel level, List<ChunkPos> chunks, String name) {
+	public static void check(ServerLevel level, List<ChunkPos> chunks, String name) {
 		StringBuilder out = new StringBuilder();
 		Map<String, Integer> wrong = new HashMap<>();
 		Map<String, String> where = new HashMap<>();
@@ -461,7 +475,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		wrong.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40).forEach(e -> log("  " + e.getValue() + " " + e.getKey() + " e.g. " + where.get(e.getKey())));
 	}
 
-	private static void dump(ServerLevel level, List<ChunkPos> chunks, String name) {
+	public static void dump(ServerLevel level, List<ChunkPos> chunks, String name) {
 		chunks.sort(Comparator.comparingLong(ChunkPos::toLong));
 		StringBuilder sb = new StringBuilder();
 		Map<Block, Integer> count = new HashMap<>();
@@ -490,7 +504,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void stills(String when) {
+	public static void stills(String when) {
 		boolean night = when.equals("night");
 		time(night ? 14500 : 4500);
 		distance(22);
@@ -520,7 +534,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void inside() {
+	public static void inside() {
 		time(4500);
 		distance(8);
 		Set<String> seen = new HashSet<>();
@@ -552,7 +566,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** A slow look into the main room of the special buildings and a few homes: one short film each. */
-	private static void rooms() {
+	public static void rooms() {
 		time(4500);
 		distance(8);
 		int[] n = {0};
@@ -606,7 +620,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Four looks across the highest furnished floor of a building. */
-	private static void top(String type) {
+	public static void top(String type) {
 		time(4500);
 		distance(8);
 		Lot l = plan.lots.stream().filter(x -> x.type().equals(type)).findFirst().orElseThrow();
@@ -633,7 +647,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** The open cells at eye height around a spot, as far as walls, windows and doors let through. */
-	private static List<BlockPos> room(BlockPos from) {
+	public static List<BlockPos> room(BlockPos from) {
 		var level = Minecraft.getInstance().level;
 		List<BlockPos> out = new ArrayList<>();
 		Set<BlockPos> seen = new HashSet<>(List.of(from));
@@ -654,7 +668,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Do the depots really have their builders? Two minutes of daytime at each, then who is a Repair Worker. */
-	private static void builders() {
+	public static void builders() {
 		distance(8);
 		for (String type : new String[] {"depot_west", "depot_east", "maintenance_depot"}) {
 			Lot l = plan.lots.stream().filter(x -> x.type().endsWith(type)).findFirst().orElse(null);
@@ -678,10 +692,10 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Frame rate and server tick in the street, over the City, and the same in the wild. */
-	private static final Map<BlockPos, BlockState> BEFORE = new HashMap<>();
+	public static final Map<BlockPos, BlockState> BEFORE = new HashMap<>();
 
 	/** Blows a hole into a street and the house beside it, then lets the builders work for three quarters of an hour. */
-	private static void repair() {
+	public static void repair() {
 		time(2000);
 		distance(8);
 		Lot lot = plan.lots.stream().filter(l -> l.type().equals("shop") || l.type().equals("rowhouse") || l.type().equals("oldhouse"))
@@ -715,7 +729,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		view("repair_3_end", from, to);
 	}
 
-	private static void damage(ServerLevel level, String when) {
+	public static void damage(ServerLevel level, String when) {
 		Map<String, Integer> kinds = new HashMap<>();
 		int bad = 0;
 		for (var e : BEFORE.entrySet()) {
@@ -731,7 +745,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		kinds.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(6).forEach(e -> log("   " + e.getValue() + " " + e.getKey()));
 	}
 
-	private static void perf() {
+	public static void perf() {
 		time(4500);
 		distance(12);
 		if (plan == null) { // today's City, from the same places
@@ -749,11 +763,11 @@ public final class BigCityHarness implements ClientModInitializer {
 		measure("wild", abs(-1500, 0, 100), abs(-1400, -60, 70));
 	}
 
-	private static final Map<String, Integer> SAMPLES = new HashMap<>();
-	private static volatile boolean sampling;
+	public static final Map<String, Integer> SAMPLES = new HashMap<>();
+	public static volatile boolean sampling;
 
 	/** What the server thread is doing, looked at every few milliseconds (idle time is one of the lines). */
-	private static void sample() {
+	public static void sample() {
 		Thread srv = Minecraft.getInstance().getSingleplayerServer().getRunningThread();
 		while (sampling) {
 			Set<String> seen = new HashSet<>();
@@ -773,7 +787,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Just after arriving (new land comes in, the first 15 seconds) and again a minute later, when it has settled. */
-	private static void measure(String name, Vec3 a, Vec3 b) {
+	public static void measure(String name, Vec3 a, Vec3 b) {
 		step(1, () -> go(a, b));
 		look(name + " JUST ARRIVED", 300);
 		until(40, 1500, () -> go(a, b), BigCityHarness::drawn);
@@ -783,11 +797,11 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** What the server thread itself has worked, whatever else the machine is doing. */
-	private static long cpu() {
+	public static long cpu() {
 		return java.lang.management.ManagementFactory.getThreadMXBean().getThreadCpuTime(Minecraft.getInstance().getSingleplayerServer().getRunningThread().threadId());
 	}
 
-	private static void look(String name, int ticks) {
+	public static void look(String name, int ticks) {
 		int[] sum = new int[2];
 		long[] from = new long[3];
 		step(1, () -> {
@@ -827,20 +841,20 @@ public final class BigCityHarness implements ClientModInitializer {
 		}));
 	}
 
-	private static void sprint(int ticks) {
+	public static void sprint(int ticks) {
 		until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(ticks)), () -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
 	}
 
-	private static void clock(boolean on) {
+	public static void clock(boolean on) {
 		step(5, () -> server(p -> p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(on, p.server)));
 	}
 
-	private static Citizens.Town town(ServerLevel level) {
+	public static Citizens.Town town(ServerLevel level) {
 		return Citizens.get(level).town(plan.id());
 	}
 
 	/** A whole day seen from one crossing: who is a villager, are they where their day says, do they sleep, what does it cost. */
-	private static void life() {
+	public static void life() {
 		distance(12);
 		time(23900);
 		int[] q = plan.crossing(plan.n * plan.n / 2);
@@ -858,7 +872,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		clock(false);
 	}
 
-	private static void count(ServerLevel level, int n) {
+	public static void count(ServerLevel level, int n) {
 		Citizens.Town t = town(level);
 		if (t == null) {
 			log("life: no people yet");
@@ -899,12 +913,12 @@ public final class BigCityHarness implements ClientModInitializer {
 				+ ", missing " + gone + ", wrong job " + bare + ", villagers nobody knows " + others + ", busiest avenue " + stretch(level) + ", helped on " + Citizens.helped + ", died " + t.deaths() + ", tick ms " + level.getServer().getAverageTickTimeNanos() / 100000 / 10.0);
 	}
 
-	private static java.util.UUID who;
-	private static boolean filming;
-	private static double turn = 0.7;
+	public static java.util.UUID who;
+	public static boolean filming;
+	public static double turn = 0.7;
 
 	/** Over the shoulder of the person being filmed, never through a wall. */
-	private static void follow(Minecraft mc) {
+	public static void follow(Minecraft mc) {
 		Entity e = null;
 		for (Entity x : mc.level.entitiesForRendering()) {
 			if (x.getUUID().equals(who)) {
@@ -936,7 +950,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void scene(String name, int at, int frames) {
+	public static void scene(String name, int at, int frames) {
 		until(20, 12000, () -> server(p -> {
 			int wait = at - (int) p.serverLevel().getDayTime();
 			if (wait > 0) {
@@ -952,7 +966,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		step(1, () -> filming = false);
 	}
 
-	private static void day() {
+	public static void day() {
 		distance(10);
 		time(10);
 		int[] q = plan.crossing(plan.n * plan.n / 2);
@@ -1008,7 +1022,7 @@ public final class BigCityHarness implements ClientModInitializer {
 
 	// ------------------------------------------------------------------ part 4: the City Table and the Crime Board
 
-	private static BlockPos spot(Model.Mark mark) {
+	public static BlockPos spot(Model.Mark mark) {
 		for (Lot l : plan.lots) {
 			Model m = Models.of(l);
 			for (Model.Spot s : m.spots(mark)) {
@@ -1018,12 +1032,12 @@ public final class BigCityHarness implements ClientModInitializer {
 		return null;
 	}
 
-	private static net.minecraft.core.Direction front(BlockPos p) {
+	public static net.minecraft.core.Direction front(BlockPos p) {
 		return Minecraft.getInstance().level.getBlockState(p).getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
 	}
 
 	/** In front of it, {@code far} away, {@code up} above the floor. */
-	private static void before(Model.Mark mark, double far, double up, double side, double at) {
+	public static void before(Model.Mark mark, double far, double up, double side, double at) {
 		BlockPos p = spot(mark);
 		var f = front(p);
 		var r = f.getCounterClockWise();
@@ -1032,14 +1046,14 @@ public final class BigCityHarness implements ClientModInitializer {
 		go(mid.add(f.getStepX() * far + r.getStepX() * side, up - at, f.getStepZ() * far + r.getStepZ() * side), mid);
 	}
 
-	private static void use(Model.Mark mark) {
+	public static void use(Model.Mark mark) {
 		Minecraft mc = Minecraft.getInstance();
 		BlockPos p = spot(mark);
 		var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(p), front(p), p, false);
 		log(mark + " " + mc.level.getBlockState(p) + " used " + mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
 	}
 
-	private static void window(int w, int h, int gui) {
+	public static void window(int w, int h, int gui) {
 		step(15, () -> {
 			Minecraft mc = Minecraft.getInstance();
 			mc.getWindow().setWindowed(w, h);
@@ -1048,7 +1062,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		});
 	}
 
-	private static void sizes(String name) {
+	public static void sizes(String name) {
 		int[][] all = {{854, 480, 2}, {1280, 720, 2}, {1280, 720, 3}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}};
 		for (int[] s : all) {
 			window(s[0], s[1], s[2]);
@@ -1058,7 +1072,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** A press on the sheet at x, y in its own units. */
-	private static void press(double x, double y) {
+	public static void press(double x, double y) {
 		Minecraft mc = Minecraft.getInstance();
 		try {
 			Class<?> c = mc.screen.getClass().getSuperclass();
@@ -1076,7 +1090,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void ledgerLine(ServerLevel level, String what) {
+	public static void ledgerLine(ServerLevel level, String what) {
 		Citizens.Town t = town(level);
 		CityLedger.Book b = CityLedger.get(level).book(plan.id());
 		long d = CityLedger.today(level);
@@ -1087,7 +1101,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Real crimes, one after another, some stopped by the player and some not. */
-	private static void crimes(ServerPlayer p, int stop, int lose) {
+	public static void crimes(ServerPlayer p, int stop, int lose) {
 		ServerLevel level = p.serverLevel();
 		for (int i = 0; i < stop + lose; i++) {
 			BlockPos at = CityOffice.crimeSpot(level, new BlockPos(plan.cx + plan.crossing(4)[0], 70, plan.cz + plan.crossing(4)[1]));
@@ -1113,7 +1127,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void office(boolean quick) {
+	public static void office(boolean quick) {
 		distance(8);
 		time(1500);
 		step(5, () -> {
@@ -1184,7 +1198,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** The extra street lights of the first district, at night. */
-	private static void oldTown() {
+	public static void oldTown() {
 		time(15500);
 		List<BlockPos> lamps = CityLights.spots(plan, CityLights.districts(plan).get(0));
 		Vec3 near = Vec3.atCenterOf(lamps.get(lamps.size() / 2)).add(0, 14, 0);
@@ -1234,7 +1248,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Deaths, births, newcomers, over two days, and the hospital. */
-	private static void ledger() {
+	public static void ledger() {
 		clock(true);
 		step(5, () -> server(p -> {
 			CityLedger.get(p.serverLevel()).book(plan.id()).hospital = true;
@@ -1255,12 +1269,12 @@ public final class BigCityHarness implements ClientModInitializer {
 		}
 	}
 
-	private static int[] lane;
-	private static String world;
-	private static int reopen;
+	public static int[] lane;
+	public static String world;
+	public static int reopen;
 
 	/** Out of the world and in again: is everybody still there, once? */
-	private static void restart() {
+	public static void restart() {
 		time(6500);
 		int[] m = plan.crossing(4);
 		until(400, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
@@ -1279,10 +1293,10 @@ public final class BigCityHarness implements ClientModInitializer {
 		step(5, () -> server(p -> count(p.serverLevel(), 1)));
 	}
 
-	private static double[] crowd;
+	public static double[] crowd;
 
 	/** Once around the open place with the most people on it. */
-	private static void crowd(int time) {
+	public static void crowd(int time) {
 		int[] m = plan.crossing(4);
 		until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(Math.max(1, time - 200 - (int) p.serverLevel().getDayTime()))),
 				() -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
@@ -1322,7 +1336,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** The 80 blocks of avenue with the most people on them (sets {@link #lane}); how many that is. */
-	private static int stretch(ServerLevel level) {
+	public static int stretch(ServerLevel level) {
 		int most = -1;
 		for (int d = 0; d < plan.type.length; d++) {
 			int[] q = plan.crossing(d);
@@ -1344,7 +1358,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Who a player at the camera sees: within the drawing distance, in front, nothing solid in between. Near = within 30 blocks. */
-	private static String inSight(ServerLevel level, Vec3 e, Vec3 to) {
+	public static String inSight(ServerLevel level, Vec3 e, Vec3 to) {
 		int near = 0, all = 0, open = 0;
 		Vec3 d = to.subtract(e).normalize();
 		for (Entity x : level.getAllEntities()) {
@@ -1364,7 +1378,7 @@ public final class BigCityHarness implements ClientModInitializer {
 	}
 
 	/** Slow walks at eye height along busy streets: morning, lunch, evening. */
-	private static void streets() {
+	public static void streets() {
 		distance(12);
 		time(10);
 		int[][] when = {{1300, 4}, {6300, 3}, {10200, 3}, {12400, 4}};
@@ -1412,7 +1426,7 @@ public final class BigCityHarness implements ClientModInitializer {
 		clock(false);
 	}
 
-	private static void films(String what, String when) {
+	public static void films(String what, String when) {
 		time(when.equals("night") ? 14500 : 4500);
 		List<Vec3> eyes = new ArrayList<>();
 		List<Vec3> looks = new ArrayList<>();
