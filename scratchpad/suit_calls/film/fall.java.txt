@@ -51,7 +51,8 @@
 			order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "");
 			for (int i = 0; i < (whole ? 6 : 0); i++) {
 				double a = i * Math.PI * 2 / 6;
-				foe(p, EntityType.PIGLIN_BRUTE, Math.cos(a) * 8, Math.sin(a) * 8 - 4, 200);
+				foe(p, EntityType.PIGLIN_BRUTE, Math.cos(a) * 6, Math.sin(a) * 5 - 4, 200);
+				FOES.get(FOES.size() - 1).getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
 			}
 			FOES.forEach(f -> ((net.minecraft.world.entity.monster.piglin.AbstractPiglin) f).setImmuneToZombification(true));
 		}));
@@ -61,11 +62,16 @@
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			mc.options.fov().set(70);
 			if (whole) {
-				cam(b(11, 5, 8), b(0, 1.0, -6));
+				cam(b(6.5, 3.6, 6.5), b(0.5, 1.4, -3));
 			} else if (dry || what.equals("wreck")) {
-				cam(b(4.6, 2.2, -2.2), b(0, 1.6, -8));
+				Vec3[] eye = { b(0, 6, -8.5) };
+				follow = () -> {
+					var s = suitOf(mc, shown);
+					eye[0] = s == null ? eye[0] : eye[0].lerp(s.getPosition(pt(mc)).add(0, 0.5, 0), 0.4);
+					return new Vec3[] { b(3.4, 1.9, -4.9), eye[0] };
+				};
 			} else {
-				chase(mc, () -> suitOf(mc, shown), new Vec3(3.0, 1.7, 3.4), 0.25);
+				chase(mc, () -> suitOf(mc, shown), drones ? new Vec3(2.6, 1.6, 2.7) : new Vec3(2.4, 1.4, 2.6), 0.25);
 			}
 			server(mc, p -> {
 				for (var e : p.serverLevel().getAllEntities()) {
@@ -93,15 +99,35 @@
 			}
 		});
 		if (whole) {
-			at(go + 190, () -> fell.accept(all[0], false));
-			at(go + 230, () -> fell.accept(all[1], true));
-			at(go + 270, () -> fell.accept(all[2], true));
-			at(go + 300, () -> fell.accept(all[3], false));
+			for (int i = 0; i < 4; i++) { // they go down where the camera is
+				int n = i;
+				at(go + 190 + i * 32, () -> {
+					server(mc, p -> {
+						for (var e : p.serverLevel().getAllEntities()) {
+							if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.suitId().equals(all[n])) {
+								s.moveTo(base.getX() + 5.5 - n * 2.6, base.getY() + 5, base.getZ() - 1.5 - n % 2 * 2.5, 160f, 0f);
+							}
+						}
+					});
+					fell.accept(all[n], n == 1 || n == 2);
+				});
+			}
 			at(go + 370, () -> server(mc, p -> {
 				FOES.forEach(f -> f.discard());
 				order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "");
 			}));
 		} else {
+			if (dry || what.equals("wreck")) {
+				at(go, () -> server(mc, p -> {
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 a = b(0, 7, -8.5);
+							s.moveTo(a.x, a.y, a.z, 180f, 0f);
+							s.setDeltaMovement(0.05, 0, 0);
+						}
+					}
+				}));
+			}
 			at(go, () -> fell.accept(shown, dry || carry));
 			if (carry) {
 				at(go + 70, () -> server(mc, p -> order(p, com.projecthero.mod.network.SuitOrderPayload.PARTY, "", "")));
@@ -185,11 +211,17 @@
 					double a = p.getRandom().nextDouble() * Math.PI * 2;
 					foe(p, EntityType.HUSK, Math.cos(a) * 10, Math.sin(a) * 10, 300);
 				}
+				for (var f : FOES) {
+					if (f.distanceTo(p) > 14 || f.distanceTo(p) < 3) { // steady fighting: they stay near
+						double a = p.getRandom().nextDouble() * Math.PI * 2;
+						f.teleportTo(p.getX() + Math.cos(a) * 10, p.getY(), p.getZ() + Math.sin(a) * 10);
+					}
+				}
 				if (k % 200 == 0) {
-					StringBuilder sb = new StringBuilder("[HARNESS] " + "drain_" + what + " " + k / 20 + String.format(java.util.Locale.ROOT, " s ms/tick %.2f", p.server.getAverageTickTimeNanos() / 1e6));
+					StringBuilder sb = new StringBuilder("[HARNESS] " + "drain_" + what + " " + k / 20 + String.format(java.util.Locale.ROOT, " s ms/tick %.2f", p.server.getAverageTickTimeNanos() / 1e6) + " foes " + FOES.size());
 					for (var e : p.serverLevel().getAllEntities()) {
 						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
-							sb.append(String.format(java.util.Locale.ROOT, " | %s %.0f%% %.0f%s", s.suitId(), 100 * s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.integrity(), s.fallen() ? " down " + s.downStage() : ""));
+							sb.append(String.format(java.util.Locale.ROOT, " | %s %.0f%% %.0f%s", s.suitId(), 100 * s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.integrity(), s.fighting() ? "F" : s.fallen() ? " down " + s.downStage() : ""));
 						}
 					}
 					System.out.println(sb);
@@ -254,13 +286,13 @@
 			}
 			p.getInventory().clearContent();
 		}));
-		int go = t + 60, end = go + 760;
+		int go = t + 60, end = go + 260;
 		boolean[] done = { false };
 		at(go - 10, () -> {
 			mc.options.hideGui = true;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			mc.options.fov().set(70);
-			cam(b(4.5, 3.4, -9.5), b(-0.8, 1.0, -16));
+			cam(b(2.6, 2.7, -12.2), b(-1.0, 1.0, -16));
 		});
 		at(go - 6, () -> {
 			rate(mc, rate);

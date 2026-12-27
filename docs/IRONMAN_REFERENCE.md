@@ -5929,7 +5929,8 @@ suit: standing, in unloaded land (loaded for it), or on a platform. Suits that t
   the button ends it, or the last suit down, or gear off, owner dead, gone or in another dimension. 15 minutes until the next, from its END
   (`SuitOrders.partyAt`, overworld time). Then racked ones fly home and parked ones do what they did before. Which parties are on is only known
   while the server runs: after a stop there is none, and everybody who was at one goes home. The Mk XIV's Shift+G is now called **Focus Fire** (ids still say `house_party`).
-* **What it costs:** `SentryDuty.FIGHT_DRAIN` 0.10%/s with an enemy, `IDLE_DRAIN` 0.02%/s without, 0.3% a shot. Each suit that came gets the
+* **What it costs:** `SentryDuty.FIGHT_DRAIN` 0.06%/s with an enemy, `IDLE_DRAIN` 0.02%/s without, 0.3% a shot (shots: about 0.2%/s in steady
+  fighting, measured). So a suit that was full when it was called fights for about 5 minutes. Each suit that came gets the
   `PartyWear` mark (10 minutes for a full repair).
 * **Down** (`entity/SentryFall`, `PHASE_DOWN`): empty or destroyed at the party (or while carrying) a suit falls, tumbles, lies in one of five
   poses, fitted to the ground. Not attackable, blocks nobody. Iron mends it, right-click stands it up, sneak + right-click packs it. Lava and

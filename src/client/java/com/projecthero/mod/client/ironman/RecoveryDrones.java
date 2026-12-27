@@ -89,15 +89,14 @@ final class RecoveryDrones {
 		Vec3 me = s.getPosition(partialTick), going = new Vec3(s.getX() - s.xo, 0, s.getZ() - s.zo);
 		double fast = Math.min(1, going.length());
 		float yaw = s.getViewYRot(partialTick);
-		VertexConsumer lines = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 		for (int i = 0; i < COUNT; i++) {
-			double a = Math.toRadians(yaw + (i == 0 ? 0 : i == 1 ? 180 : 270)) + 0.0, r = 0.62 + out * 1.4;
+			double a = Math.toRadians(yaw + (i == 0 ? 0 : i == 1 ? 180 : 270)), r = 1.0 + out * 1.4; // (a drone is 1.3 wide)
 			Vec3 at = f.middle().add(Math.cos(a) * r, 1.55 + Math.sin(time * 0.13 + i * 2.1) * 0.05, Math.sin(a) * r)
 					.add(v.way.scale(out * v.far)).subtract(going.scale(0.12)).subtract(me);
 			Vec3 to = f.point(HOLD[i][0], HOLD[i][1], HOLD[i][2]).subtract(me);
 			if (cable > 0.01f) {
 				Vec3 winch = at.add(0, -0.2, 0), end = winch.lerp(to, cable);
-				cable(pose, lines, winch, end, 0.018f, packedLight);
+				cable(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), winch, end, 0.018f, packedLight); // (asked for anew each time: another kind ends it)
 			}
 			pose.pushPose();
 			pose.translate(at.x, at.y, at.z);
