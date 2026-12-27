@@ -643,6 +643,14 @@ Everybody in a 600-block City has a name, a bed, usually a workplace, and a day 
   somebody appears. An entity loaded from an old chunk with a smaller serial, or whose citizen is a record, is discarded.
 - **`DayPlan`**: home, walk to work by about 1700-2200, lunch near work with the people from the same building, work until
   about 9000, shops and parks, home by about 13000. Children go to school. Routes come from `StreetNet`.
+  One in four works from noon until late, half of the others run an errand in the morning, and lunch is staggered, so the
+  streets are not empty between the rush hours.
+- **`Indoors`** searches each building model from its doors over floors, stairs and slabs. Only beds, workplaces and outings
+  that can be reached from the street are handed out (police and builders are placed anyway). A way through a building has a
+  point about every four cells, **never in a doorway**: nobody can be sent into a closed door, only past it. Routes drop
+  the street network's door points for the same reason.
+- **Fuller streets.** `StreetNet` makes avenues cheaper than side streets (`AVENUE`), and `CityPlaces.quiet` prefers homes
+  and jobs near the middle. `Citizens.lane` spreads people one block to either side so they do not walk in single file.
 - **`Citizens.steer`** runs after the villager's brain (`CityVillagers`) and only sets walk targets, point by point. It
   leaves them alone while they trade, panic, sleep at home, fight, put out fires, repair, or are a crime's victim.
   Somebody stuck for 8 seconds is put at the next point once no player can see them.

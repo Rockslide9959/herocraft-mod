@@ -237,6 +237,9 @@ public final class BigCityHarness implements ClientModInitializer {
 			follow(mc);
 		}
 		if (eye != null) {
+		if (mc.player == null) { // a step has just left the world
+			return;
+		}
 			mc.player.getAbilities().flying = true;
 			mc.player.onUpdateAbilities();
 			Vec3 d = look.subtract(eye);
@@ -300,6 +303,16 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "rooms" -> rooms();
 			case "life" -> life();
 			case "restart" -> restart();
+			case "crowd" -> {
+				distance(12);
+				time(10);
+				int[] m = plan.crossing(4);
+				until(400, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
+				clock(true);
+				crowd(6800);
+				crowd(11000);
+				clock(false);
+			}
 			case "day" -> day();
 			case "streets" -> streets();
 			case "top" -> top(j[1]);
@@ -1006,6 +1019,48 @@ public final class BigCityHarness implements ClientModInitializer {
 		step(400, () -> {
 		});
 		step(5, () -> server(p -> count(p.serverLevel(), 1)));
+	}
+
+	private static double[] crowd;
+
+	/** Once around the open place with the most people on it. */
+	private static void crowd(int time) {
+		int[] m = plan.crossing(4);
+		until(20, 12000, () -> server(p -> p.server.tickRateManager().requestGameToSprint(Math.max(1, time - 200 - (int) p.serverLevel().getDayTime()))),
+				() -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting());
+		step(100, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)));
+		step(20, () -> server(p -> {
+			List<Vec3> all = new ArrayList<>();
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				if (e.getType() == EntityType.VILLAGER && p.serverLevel().canSeeSky(e.blockPosition().above(5))) {
+					all.add(e.position());
+				}
+			}
+			int most = 0;
+			for (Vec3 a : all) {
+				int n = 0;
+				for (Vec3 b : all) {
+					n += a.distanceToSqr(b) < 196 ? 1 : 0;
+				}
+				if (n > most) {
+					most = n;
+					crowd = new double[] {a.x, a.y, a.z};
+				}
+			}
+			log("crowd at " + time + ": " + most + " people within 14 blocks of " + java.util.Arrays.toString(crowd));
+		}));
+		until(100, 1500, () -> go(new Vec3(crowd[0] + 13, crowd[1] + 5, crowd[2]), new Vec3(crowd[0], crowd[1] + 1, crowd[2])), BigCityHarness::drawn);
+		step(2, () -> {
+			List<Vec3[]> p = new ArrayList<>();
+			for (int i = 0; i < 300; i++) {
+				double a = i / 300.0 * Math.PI * 1.5;
+				p.add(new Vec3[] {new Vec3(crowd[0] + Math.cos(a) * 13, crowd[1] + 5, crowd[2] + Math.sin(a) * 13), new Vec3(crowd[0], crowd[1] + 1, crowd[2])});
+			}
+			filmDir = new File(OUT, "film_crowd_" + time);
+			frame = 0;
+			filmT0 = System.nanoTime();
+			path = p;
+		});
 	}
 
 	/** Slow walks at eye height along busy streets: morning, lunch, evening. */
