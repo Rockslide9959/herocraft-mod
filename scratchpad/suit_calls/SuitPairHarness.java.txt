@@ -377,7 +377,7 @@ public final class SuitPairHarness implements ClientModInitializer {
 			gate(n, HELL.offset(-7, 0, -12));
 			gate(p.serverLevel(), base.offset(6, 0, -9));
 			w.setGameMode(GameType.CREATIVE);
-			put(w, 1, 3, 200f);
+			put(w, -3, -8, -90f);
 		}));
 		int at = leg(30, "to the Nether", p -> dim(p, net.minecraft.world.level.Level.NETHER), l -> Vec3.atBottomCenterOf(HELL), 330);
 		at = leg(at, "back home", home, l -> Vec3.atBottomCenterOf(base), 330);

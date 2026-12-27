@@ -370,6 +370,14 @@
 			wear(p);
 			com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""));
 		}));
+		at(t + 110, () -> server(mc, p -> {
+			BlockPos q = base.offset(0, 0, 26);
+			p.serverLevel().setBlockAndUpdate(q, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+			if (p.serverLevel().getBlockEntity(q) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be) {
+				be.bindTo(p.getUUID());
+				be.takeAllPieces();
+			}
+		}));
 		at(t + 113, () -> {
 			var c = com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0);
 			mouse(mc, c.x() + 30, c.y() + 40);

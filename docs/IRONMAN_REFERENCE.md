@@ -5968,3 +5968,7 @@ is gone; "with V" = Veronica called whenever she can be):
 | Pillagers (14, with a ravager) | 150 | 112 | 194 | 192 | 11 | 153 | 177 (1 fight) |
 
 The Hulkbuster I lasts a little less than before because a broken chest now starts the countdown while the limbs still have health.
+
+**A dimension with nobody in it.** The game stops every entity in a dimension 300 ticks after its last player left, tickets or not. Every ticket a suit asks for (`EraThreeCall.ticket`, `LegionCalls.ticket`, `SentryLend.ticket`) therefore also calls `resetEmptyTime()`; without it a Mk XIII parked in the Overworld never left once its owner had been in the Nether for 15 seconds.
+
+**Saved in flight.** A suit that is loaded weightless with nothing to do (`readAdditionalSaveData`) was saved on its way to its owner or closing round them: it settles down on the nearest place to stand. Leaving the world at any point of a crossing leaves exactly one suit (tried at 18, 45, 60 and 85 ticks: `scratchpad/suit_calls/pair.sh`, `MODE=stop`).

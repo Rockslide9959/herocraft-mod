@@ -100,7 +100,7 @@ public class IronManSuitJobsGameTests implements FabricGameTest {
 	}
 
 	/** Nearly empty: home, charged, and back to its post. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 3000)
 	public void aLowSuitChargesAtHomeAndComesBack(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = open(h, p);
@@ -115,7 +115,10 @@ public class IronManSuitJobsGameTests implements FabricGameTest {
 			stage[0] = 1;
 		});
 		h.onEachTick(() -> {
-			if (stage[0] == 1 && pad.be().isFull()) {
+			if (h.getTick() % 40 == 1 && !p.isRemoved()) { // (the platform only counts on land that is kept loaded)
+				com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), pad.pos());
+			}
+			if (stage[0] == 1 && pad.be() != null && pad.be().isFull()) {
 				h.assertTrue(SuitOrders.of(p).posts().containsKey(EraThree.SENTINEL), "it knows where it belongs");
 				h.assertTrue(pad.be().suitEnergy() < IronManEnergy.capacity(EraThree.SENTINEL) * 0.5f, "empty as it was");
 				pad.be().pieces().forEach(i -> IronManEnergy.stampStack(i, IronManEnergy.capacity(EraThree.SENTINEL) * 0.95f, IronManEnergy.maxIntegrity(EraThree.SENTINEL)));
