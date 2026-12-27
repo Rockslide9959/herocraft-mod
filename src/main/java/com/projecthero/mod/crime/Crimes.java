@@ -144,6 +144,7 @@ public final class Crimes {
 				v.removeTag(CrimeAI.VICTIM_TAG);
 			}
 		});
+		com.projecthero.mod.city.crime.CityCrimes.initialize(); // v0.18.11: bombs, the getaway car, who is being kidnapped
 		// a crime is a few minutes long: one that was running when the server stopped is simply over
 		ServerLifecycleEvents.SERVER_STARTED.register(Crimes::endAll);
 	}
@@ -208,10 +209,15 @@ public final class Crimes {
 
 	/** A weighted pick of the kinds that can happen at {@code bell} (a mugging needs a villager about). */
 	public static CrimeType pickType(ServerLevel level, BlockPos bell) {
+		return pickType(level, bell, false);
+	}
+
+	/** {@code city}: with the crimes that only happen in Cities. */
+	public static CrimeType pickType(ServerLevel level, BlockPos bell, boolean city) {
 		boolean villagers = !villagersNear(level, bell).isEmpty();
 		int total = 0;
 		for (CrimeType t : CrimeType.values()) {
-			if (t != CrimeType.MUGGING || villagers) {
+			if ((t != CrimeType.MUGGING || villagers) && (city || !t.cityOnly())) {
 				total += t.weight();
 			}
 		}
@@ -220,7 +226,7 @@ public final class Crimes {
 		}
 		int roll = level.random.nextInt(total);
 		for (CrimeType t : CrimeType.values()) {
-			if (t == CrimeType.MUGGING && !villagers) {
+			if (t == CrimeType.MUGGING && !villagers || t.cityOnly() && !city) {
 				continue;
 			}
 			roll -= t.weight();
@@ -261,6 +267,10 @@ public final class Crimes {
 			}
 			mugging.setVictim(victim);
 			scene = victim.blockPosition();
+		}
+		scene = crime.prepare(level, scene);
+		if (scene == null || type.cityOnly() && city == null) {
+			return null;
 		}
 		crime.placeAt(level, scene);
 		EventSavedData.get(level).add(crime);
@@ -316,11 +326,15 @@ public final class Crimes {
 		ServerLevel level = player.serverLevel();
 		CrimeType type = CrimeType.byId(StringArgumentType.getString(c, "type"));
 		if (type == null) {
-			c.getSource().sendFailure(Component.literal("Unknown crime (mugging, break_in, getaway, arson)."));
+			c.getSource().sendFailure(Component.literal("Unknown crime."));
 			return 0;
 		}
 		Optional<BlockPos> bell = CrimeVillages.findBell(level, player.blockPosition(), CrimeConfig.trigger().villageSearchRadius);
 		BlockPos centre = bell.orElse(player.blockPosition().relative(player.getDirection(), 10));
+		if (com.projecthero.mod.city.big.CityOffice.cityKey(level, player.blockPosition()) != null) { // v0.18.11: in the streets around you
+			BlockPos street = com.projecthero.mod.city.big.CityOffice.crimeSpot(level, player.blockPosition());
+			centre = street == null ? player.blockPosition() : street;
+		}
 		Villager victim = null;
 		if (type == CrimeType.MUGGING) {
 			List<Villager> near = villagersNear(level, centre);

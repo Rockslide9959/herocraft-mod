@@ -373,7 +373,7 @@ public final class Citizens extends SavedData {
 		CityLedger.Book book = CityLedger.get(level).book(p.id());
 		CityLights.light(level, p, book);
 		// it settles where its police can keep it
-		double rest = Math.min(1, CityOffice.SAFE + CityOffice.SAFE_OFFICER * book.officers);
+		double rest = Math.min(1, CityOffice.SAFE + CityOffice.SAFE_OFFICER * book.officers) - com.projecthero.mod.city.lair.Lairs.fear(level, p.id());
 		t.safety = t.safety < rest ? Math.min(rest, t.safety + 0.1 / 24) : Math.max(rest, t.safety - 0.05 / 24);
 		if (t.people.stream().filter(c -> c.officer).count() < book.officers) {
 			hire(level, p, places, t, 1); // one of them died
@@ -493,6 +493,12 @@ public final class Citizens extends SavedData {
 	/** Once a second for everybody: is this one a villager, and should they be? */
 	private static void look(ServerLevel level, CityPlan p, CityPlaces places, Town t, Citizen c) {
 		long now = level.getGameTime();
+		if (c.away > 0) { // in somebody's cell: nowhere to be seen until they are let out, or get out by themselves
+			if (now < c.away) {
+				return;
+			}
+			c.away = 0;
+		}
 		DayPlan plan = dayOf(places, c, level.getDayTime() / DayPlan.DAY, now);
 		if (!c.child(now) && c.site == null && !c.officer && c.born >= 0 && (now / SLICES) % 30 == 0) {
 			c.job(freeJob(places, t)); // grown up
@@ -829,6 +835,79 @@ public final class Citizens extends SavedData {
 		return t == null ? 0 : (int) t.people.stream().filter(c -> c.profession == CityBlocks.REPAIR_WORKER).count();
 	}
 
+	/** Somebody has been taken: out of the world, for {@code ticks} at most. Their number, or -1 if this is nobody the City knows. */
+	public static int take(ServerLevel level, Villager v, long ticks) {
+		Live l = LIVE.get(v.getUUID());
+		if (l == null) {
+			return -1;
+		}
+		snapshot(level, l.who, v);
+		for (String k : new String[] {"leash", "ActiveEffects", "active_effects"}) {
+			l.who.body.remove(k);
+		}
+		l.who.real = false;
+		l.who.missingSince = -1;
+		l.who.away = level.getGameTime() + ticks;
+		LIVE.remove(v.getUUID());
+		v.discard();
+		get(level).setDirty();
+		return l.who.id;
+	}
+
+	/** Somebody who isn't in the world just now has gone missing. Their number, or -1. */
+	public static int snatch(ServerLevel level, long city, long ticks) {
+		Town t = get(level).town(city);
+		long now = level.getGameTime();
+		List<Citizen> free = t == null ? List.of() : t.people.stream().filter(c -> !c.real && c.born < 0 && !c.officer && c.away == 0 && c.arriveDay <= CityLedger.today(level) && c.body != null).toList();
+		if (free.isEmpty()) {
+			return -1;
+		}
+		Citizen c = free.get(level.random.nextInt(free.size()));
+		c.away = now + ticks;
+		get(level).setDirty();
+		return c.id;
+	}
+
+	/** One of a City's people by number, or null. */
+	public static Citizen byId(ServerLevel level, long city, int id) {
+		Town t = get(level).town(city);
+		return t == null ? null : t.byId.get(id);
+	}
+
+	/** They stay away for this long from now on. */
+	public static void keep(ServerLevel level, long city, int id, long ticks) {
+		Citizen c = byId(level, city, id);
+		if (c != null) {
+			c.away = level.getGameTime() + ticks;
+			get(level).setDirty();
+		}
+	}
+
+	/** Everybody feels a little safer, or less safe. */
+	public static void feel(ServerLevel level, long city, double by) {
+		Town t = get(level).town(city);
+		if (t != null) {
+			t.feel(by);
+			get(level).setDirty();
+		}
+	}
+
+	/** Everybody of a City who was taken and is not back yet. */
+	public static List<Citizen> taken(ServerLevel level, long city) {
+		Town t = get(level).town(city);
+		return t == null ? List.of() : t.people.stream().filter(c -> c.away > level.getGameTime()).toList();
+	}
+
+	/** Free again: they are back in their own day. */
+	public static void giveBack(ServerLevel level, long city, int id) {
+		Town t = get(level).town(city);
+		Citizen c = t == null ? null : t.byId.get(id);
+		if (c != null) {
+			c.away = 0;
+			get(level).setDirty();
+		}
+	}
+
 	/** Who a villager is, or null. */
 	public static Citizen of(Villager v) {
 		Live l = LIVE.get(v.getUUID());
@@ -1072,6 +1151,9 @@ public final class Citizens extends SavedData {
 	public static boolean thinks(Villager v) {
 		if (com.projecthero.mod.city.jobs.CityJobs.held(v)) {
 			return false; // a paramedic's patient
+		}
+		if (com.projecthero.mod.city.crime.CityCrimes.led(v)) {
+			return false; // on a rope
 		}
 		Live l = LIVE.get(v.getUUID());
 		return l == null || l.who.pace == 1 || (v.tickCount + v.getId()) % l.who.pace == 0 || v.hurtTime > 0 || v.isTrading() || v.getBrain().isActive(Activity.PANIC);

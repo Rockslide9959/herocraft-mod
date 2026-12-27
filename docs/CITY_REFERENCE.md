@@ -714,6 +714,20 @@ The trade tables are filled in at `SERVER_STARTING`, when every item is register
 
 Textures, models, loot and recipes come from `scratchpad/v01811/bigcity/job_assets.js`. Tests: `CityJobsGameTests`, `BigCityGameTests.everyCityHasJobs`.
 
+### Hidden bases (City v2 part 6, `city/lair`)
+
+- **`Lairs`** (SavedData per level, `projecthero_city_lairs`): at most `bases.perCity` in a City, opened only while a player is in it. States: digging, open, beaten (a day), closing.
+- **`LairKind`**: warehouse, cellar, sewer, metro, lab, penthouse; each with a look and a boss. **`LairDesign`** draws the rooms on a `Kit` with named places (`boss`, `guard`, `cell`, `vault`, `plate`, `beam`, `hatch`...). All but the penthouse are a 25 x 21 hall below with straight stairs up to a piece of floor or wall that opens.
+- **`big/LairPlaces`** finds the place: only plain ground (no City pipe, tunnel or cellar, no block entity), no cell a player built (`isByHand`, `isOptedOut`), the entrance undamaged.
+- **`Lair`** remembers every block it replaces (palette + int array) and puts it back 1500 a tick. A block that is neither the base's nor the old one stays. Container contents come out at the entrance. Players inside are moved to the door.
+- While a base stands, `BigCityLayout.at/forEach` say "not the City's" for its cells (`Lairs.covers`), so builders leave it alone.
+- The crew exists only while somebody is near. Guards that were beaten stay beaten; the boss heals. Entities with the tag `projecthero_lair` that belong to nobody are removed on load.
+- **Clues**: lights and strangers (once each), a caught crook (`talkChance`), a detective's case, a map. Three give the address. `big/CityOffice.board` sends them as `Bases`.
+- **`LairBoss`**: one entity type, four kinds (by skin). Moves 1 to 4 in the order of the class comment; every big one shows where it lands. Shared `BossThreat`.
+- A base older than a day: crimes near it come twice as often (`badCorner`), and the City's resting safety sinks (`fear`, up to `fearEach` each after four days).
+- Ops: `/projecthero city base list | create [kind] | reveal | beat | close`.
+- Tests: `LairGameTests` (every hall can be walked, a base leaves nothing behind, the bosses use the threat table, clues). In the running game: `scratchpad/v01811/bigcity/LairHarness.java.txt`.
+
 ### Drawings and other places (v0.18.11)
 
 - `Drawings`: a chunk of a big City is drawn on its own low-priority thread as soon as it loads, and kept in a small form

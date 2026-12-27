@@ -78,8 +78,43 @@ final class CrimeBoardScreen extends CityOfficeScreen {
 		active();
 		paper(453.5, 172, 114.5, 124, 0xFFDFD0F4, true);
 		text(tr("clues"), 510.7, 179, 1, 108, 0.5, 0xFF56398C, false);
-		wrapped(tr("clues.none"), 462, 194, SMALL, 98, 8, 0, 0xFF5B4C78);
+		clues();
 		return null;
+	}
+
+	/** What is known of the hidden bases: how many clues, then the district, then where. */
+	private void clues() {
+		List<CompoundTag> all = list(data, "Bases");
+		int faint = 0xFF5B4C78;
+		if (all.isEmpty()) {
+			wrapped(tr("clues.none"), 462, 194, SMALL, 98, 9, 0, faint);
+			return;
+		}
+		double step = 10 * size(SMALL);
+		for (int i = 0; i < Math.min(2, all.size()); i++) {
+			CompoundTag t = all.get(i);
+			double y = 192 + i * 51;
+			boolean known = t.getBoolean("Known") || t.getBoolean("Beaten");
+			int[] found = t.getIntArray("Clues");
+			box(460, y, 2.4, 45, t.getBoolean("Beaten") ? GREEN : known ? 0xFF9A5CE0 : 0xFFB9A6D8);
+			Component head = t.contains("Kind") ? Component.translatable("event.projecthero.lair.kind." + t.getString("Kind")) : tr("clues.count", found.length, 3);
+			text(head, 465, y, 1, 99, 0, 0xFF56398C, false);
+			double at = y + 11;
+			if (t.getBoolean("Beaten")) {
+				text(tr("clues.beaten"), 465, at, SMALL, 99, 0, GREEN, false);
+			} else if (known) {
+				text(address(t), 465, at, SMALL, 99, 0, faint, false);
+				text(Component.literal(t.getInt("X") + ", " + t.getInt("Z")), 465, at + step, SMALL, 99, 0, faint, false);
+				if (t.getInt("Prisoners") > 0) {
+					text(tr("clues.prisoners", t.getInt("Prisoners")), 465, at + 2 * step, SMALL, 99, 0, RED, false);
+				}
+			} else {
+				at = wrapped(t.getString("District").isEmpty() ? tr("clues.unknown") : tr("clues.district", Component.translatable(t.getString("District"))), 465, at, SMALL, 99, 2, 0, faint);
+				if (found.length > 0) {
+					wrapped(Component.translatable("event.projecthero.lair.clue." + found[found.length - 1]), 465, at, SMALL, 99, (int) ((y + 47 - at) / step), 0, FADED);
+				}
+			}
+		}
 	}
 
 	private void figure(int i, Component n, String key, int color) {
@@ -180,6 +215,11 @@ final class CrimeBoardScreen extends CityOfficeScreen {
 				text(minutes == 0 ? tr("active.now") : tr("active.since", minutes), 469.5, y + 20.4, SMALL, 94, 0, RED, false);
 			}
 			marker(t, name, 0xFFE84A3C);
+		}
+		for (CompoundTag t : list(data, "Bases")) {
+			if (t.getBoolean("Known") && !t.getBoolean("Beaten")) {
+				marker(t, Component.translatable("event.projecthero.lair.kind." + t.getString("Kind")), 0xFF9A5CE0);
+			}
 		}
 		markers();
 		if (all.size() > 3) {

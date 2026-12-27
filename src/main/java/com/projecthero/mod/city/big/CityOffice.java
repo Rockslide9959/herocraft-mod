@@ -225,6 +225,17 @@ public final class CityOffice {
 		return t;
 	}
 
+	/** Address and place of something, as the screens want it. */
+	public static CompoundTag placeTag(ServerLevel level, BlockPos at) {
+		return place(BigCities.at(level, at), at);
+	}
+
+	/** Lang key of the district here, or empty. */
+	public static String district(ServerLevel level, BlockPos at) {
+		CityPlan p = BigCities.at(level, at);
+		return p == null ? "" : "city.projecthero.district." + p.districtAt(at.getX() - p.cx, at.getZ() - p.cz).name().toLowerCase(java.util.Locale.ROOT);
+	}
+
 	private static CompoundTag place(CityPlan plan, BlockPos at) {
 		CompoundTag t = plan == null ? new CompoundTag() : address(StreetNames.at(plan, at));
 		t.putInt("X", at.getX());
@@ -338,6 +349,7 @@ public final class CityOffice {
 			wanted.add(x);
 		}
 		t.put("Wanted", wanted);
+		t.put("Bases", com.projecthero.mod.city.lair.Lairs.board(level, area.id()));
 		return t;
 	}
 

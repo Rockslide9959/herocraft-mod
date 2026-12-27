@@ -54,6 +54,9 @@ public final class BigCityLayout implements CityLayout {
 
 	@Override
 	public Part at(ServerLevel level, BlockPos pos) {
+		if (com.projecthero.mod.city.lair.Lairs.covers(level, pos)) {
+			return null; // a hidden base is here for now
+		}
 		Drawings.Drawn d = drawn(level, pos.getX() >> 4, pos.getZ() >> 4);
 		return d == null ? null : d.at(pos.getY() - d.minY, ((pos.getZ() & 15) << 4) | (pos.getX() & 15));
 	}
@@ -77,8 +80,9 @@ public final class BigCityLayout implements CityLayout {
 							continue;
 						}
 						Part p = d.at(y - d.minY, i);
-						if (p != null) {
-							out.accept(new BlockPos(x, y, z), p.state(), p.kind());
+						BlockPos at = p == null ? null : new BlockPos(x, y, z);
+						if (at != null && !com.projecthero.mod.city.lair.Lairs.covers(level, at)) {
+							out.accept(at, p.state(), p.kind());
 						}
 					}
 				}

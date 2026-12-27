@@ -27,6 +27,7 @@ public final class CityCommands {
 				.then(Commands.literal("status").executes(CityCommands::status))
 				.then(Commands.literal("repair").executes(CityCommands::repairNow))
 				.then(Commands.literal("sweep").executes(CityCommands::sweepHere))
+				.then(com.projecthero.mod.city.lair.LairCommands.build())
 				.then(Commands.literal("optout").then(Commands.argument("radius", IntegerArgumentType.integer(0, 64))
 						.executes(c -> mark(c, true))))
 				.then(Commands.literal("reset").then(Commands.argument("radius", IntegerArgumentType.integer(0, 64))

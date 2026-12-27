@@ -107,6 +107,7 @@ public final class BigCities {
 		Citizens.initialize();
 		CityOffice.initialize();
 		com.projecthero.mod.city.jobs.CityJobs.initialize();
+		com.projecthero.mod.city.lair.Lairs.initialize();
 	}
 
 	/** Is this chunk a big City's, so that other places, trees and ponds stay out? */

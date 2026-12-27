@@ -125,13 +125,21 @@ public final class CrimeScheduler {
 		if (!level.isPositionEntityTicking(bell) || level.isRaided(bell) || Crimes.otherEventNear(level, bell)) {
 			return null;
 		}
-		CrimeType type = Crimes.pickType(level, bell);
-		if (type == null) {
-			return null;
+		boolean inCity = com.projecthero.mod.city.big.CityOffice.nameAt(level, bell) != null;
+		CrimeEvent crime = null;
+		for (int i = 0; crime == null && i < (inCity ? 6 : 1); i++) { // (no bank round the corner? then something else)
+			CrimeType type = Crimes.pickType(level, bell, inCity);
+			if (type == null) {
+				return null;
+			}
+			crime = Crimes.start(level, type, bell, city == null, true);
 		}
-		CrimeEvent crime = Crimes.start(level, type, bell, city == null, true);
 		if (crime != null) {
 			noteCrime(player.getUUID(), city != null ? city : bell, now, level.random);
+			if (city != null && com.projecthero.mod.city.lair.Lairs.badCorner(level, player.blockPosition())) { // v0.18.11: a hidden base close by
+				VILLAGE_NEXT.computeIfPresent(city.asLong(), (k, v) -> now + (v - now) / 2);
+				PLAYER_NEXT.computeIfPresent(player.getUUID(), (k, v) -> now + (v - now) / 2);
+			}
 		}
 		return crime;
 	}
