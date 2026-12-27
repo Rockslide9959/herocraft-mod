@@ -27,6 +27,9 @@ final class Indoors {
 	/** The cell before this one on the way from the door, itself at a door, -1 where nobody gets to. */
 	private final int[] back;
 	private final byte[] door;
+	/** Steps from the door; getting up on something without a stair counts for {@link #CLIMB}. */
+	private final int[] steps;
+	private static final int CLIMB = 25;
 
 	Indoors(Model m) {
 		this.m = m;
@@ -34,8 +37,10 @@ final class Indoors {
 		this.high = m.highest() + 2;
 		this.back = new int[m.w * m.d * (high - low + 1)];
 		this.door = new byte[back.length];
+		this.steps = new int[back.length];
 		Arrays.fill(back, -1);
 		ArrayDeque<Integer> todo = new ArrayDeque<>();
+		java.util.TreeMap<Integer, ArrayDeque<Integer>> later = new java.util.TreeMap<>();
 		List<Model.Spot> doors = m.spots(Model.Mark.DOOR);
 		if (doors.isEmpty()) {
 			start(m.w / 2, 1, m.d - 1, 0, todo);
@@ -43,8 +48,19 @@ final class Indoors {
 		for (int i = 0; i < Math.min(127, doors.size()); i++) {
 			start(doors.get(i).x(), doors.get(i).y(), doors.get(i).z(), i, todo);
 		}
-		while (!todo.isEmpty()) {
+		int at = 0;
+		while (true) {
+			if (todo.isEmpty()) {
+				if (later.isEmpty()) {
+					break;
+				}
+				at = later.firstKey();
+				todo = later.pollFirstEntry().getValue();
+			}
 			int c = todo.poll();
+			if (steps[c] < at) {
+				continue; // found a shorter way since
+			}
 			int x = c % m.w;
 			int z = c / m.w % m.d;
 			int y = c / (m.w * m.d) + low;
@@ -53,7 +69,11 @@ final class Indoors {
 				int nz = z + d.getStepZ();
 				for (int dy = 1; dy >= -1; dy--) {
 					int ny = y + dy;
-					if (!stand(nx, ny, nz) || back[cell(nx, ny, nz)] >= 0) {
+					if (!stand(nx, ny, nz)) {
+						continue;
+					}
+					int far = at + (dy == 0 || stair(x, y - 1, z) || stair(nx, ny - 1, nz) ? 1 : CLIMB); // over a desk only if there is no other way
+					if (back[cell(nx, ny, nz)] >= 0 && steps[cell(nx, ny, nz)] <= far) {
 						continue;
 					}
 					// one up or down: room for the head over the lower of the two
@@ -63,10 +83,16 @@ final class Indoors {
 					int n = cell(nx, ny, nz);
 					back[n] = c;
 					door[n] = door[c];
-					todo.add(n);
+					steps[n] = far;
+					later.computeIfAbsent(far, k -> new ArrayDeque<>()).add(n);
 				}
 			}
 		}
+	}
+
+	private boolean stair(int x, int y, int z) {
+		BlockState s = inside(x, y, z) ? m.at(x, y, z, 0) : null;
+		return s != null && s.getBlock() instanceof net.minecraft.world.level.block.StairBlock;
 	}
 
 	private int cell(int x, int y, int z) {

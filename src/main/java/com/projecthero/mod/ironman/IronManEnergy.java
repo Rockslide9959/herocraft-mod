@@ -278,7 +278,9 @@ public final class IronManEnergy {
 			float max = suit.maxIntegrity();
 			float cur = integrity(player, suit.id());
 			if (cur < max) {
-				setIntegrity(player, suit.id(), Math.min(max, cur + platformIntegrityPerSecond(suit)));
+				setIntegrity(player, suit.id(), Math.min(max, cur + platformIntegrityPerSecond(suit, player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))));
+			} else {
+				com.projecthero.mod.ironman.suit.PartyWear.clear(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)); // v0.18.11
 			}
 		}
 	}
@@ -414,18 +416,30 @@ public final class IronManEnergy {
 
 	/**
 	 * v0.18.11 (user: "making the armours take a full 4 minutes to repair from 0% to 100% is good"): how long a Suit Platform, or the
-	 * Gantry floor under an Era I suit, takes over a wreck, whatever the suit (was a flat 10 integrity a second).
+	 * Gantry floor, takes over a wreck (was a flat 10 integrity a second).
 	 */
 	public static final int REPAIR_SECONDS = 240;
+	/** v0.18.11 (user: "a full 10 minutes ... Only Hulkbusters"), and any suit worn out from a House Party ({@code PartyWear}). */
+	public static final int LONG_REPAIR_SECONDS = 600;
 
-	/** Integrity per second a docked suit repairs. */
-	public static float platformIntegrityPerSecond(IronManSuit suit) {
-		return suit == null ? 0f : maxIntegrity(suit.id()) / REPAIR_SECONDS;
+	/** How long a full repair of {@code suitId} takes; {@code chest}: its chestplate, which says whether it is worn out (may be empty). */
+	public static int repairSeconds(String suitId, net.minecraft.world.item.ItemStack chest) {
+		return com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(suitId) || com.projecthero.mod.ironman.suit.PartyWear.on(chest) ? LONG_REPAIR_SECONDS : REPAIR_SECONDS;
 	}
 
-	/** Seconds until a docked suit is whole again, from what it has left (0..1). */
-	public static int repairSecondsLeft(float fraction) {
-		return net.minecraft.util.Mth.ceil((1f - net.minecraft.util.Mth.clamp(fraction, 0f, 1f)) * REPAIR_SECONDS - 0.01f);
+	/** Integrity per second a docked suit repairs. The one place that says so. */
+	public static float platformIntegrityPerSecond(IronManSuit suit, net.minecraft.world.item.ItemStack chest) {
+		return suit == null ? 0f : maxIntegrity(suit.id()) / repairSeconds(suit.id(), chest);
+	}
+
+	/** The same, for one that was at no party. */
+	public static float platformIntegrityPerSecond(IronManSuit suit) {
+		return platformIntegrityPerSecond(suit, net.minecraft.world.item.ItemStack.EMPTY);
+	}
+
+	/** Seconds until a docked suit is whole again, from what it has left (0..1) of a repair that takes {@code whole} seconds. */
+	public static int repairSecondsLeft(float fraction, int whole) {
+		return net.minecraft.util.Mth.ceil((1f - net.minecraft.util.Mth.clamp(fraction, 0f, 1f)) * whole - 0.01f);
 	}
 
 	/**

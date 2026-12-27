@@ -200,6 +200,16 @@ public class Kit {
 		return b == Blocks.AIR ? Blocks.CRAFTING_TABLE.defaultBlockState() : facing(b, f);
 	}
 
+	/** The City Table or the Crime Board, every block of it; {@code x, y, z} is its front (or lower) left. */
+	public void furniture(String path, int x, int y, int z, Direction f) {
+		if (BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("projecthero", path)) instanceof com.projecthero.mod.city.CityFurnitureBlock b) {
+			for (int i = 0; i < b.columns() * b.rows(); i++) {
+				net.minecraft.core.BlockPos p = b.offset(f, i);
+				set(x + p.getX(), y + p.getY(), z + p.getZ(), facing(b, f).setValue(b.part(), i));
+			}
+		}
+	}
+
 	/** A door whose outside is towards {@code out}, on the floor at {@code y - 1}. */
 	public void door(int x, int y, int z, Block b, Direction out, boolean rightHinge) {
 		BlockState s = b.defaultBlockState().setValue(DoorBlock.FACING, out.getOpposite())

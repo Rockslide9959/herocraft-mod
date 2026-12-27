@@ -7,6 +7,7 @@ import com.projecthero.mod.shangchi.RingColour;
 import com.projecthero.mod.shangchi.ShangAnim;
 import com.projecthero.mod.shangchi.ShangTable;
 import com.projecthero.mod.shangchi.rings.EnergyRing;
+import com.projecthero.mod.shangchi.rings.RingHome;
 import com.projecthero.mod.shangchi.rings.RingPaths;
 import com.projecthero.mod.shangchi.rings.RingShape;
 import com.projecthero.mod.shangchi.rings.RingWay;
@@ -52,7 +53,7 @@ final class MasterCourt {
 		final boolean[] seated = new boolean[RingsState.COUNT];
 		/** On its way to an arm, and how it is turned there. */
 		final RingHome[] home = new RingHome[RingsState.COUNT];
-		final RingShapes.Place[] free = new RingShapes.Place[RingsState.COUNT];
+		final RingHome.Flock flock = new RingHome.Flock();
 		/** How fast it flew last (blocks a tick). */
 		final Vec3[] speed = new Vec3[RingsState.COUNT];
 		/** Both arms as they were drawn last. */
@@ -419,6 +420,7 @@ final class MasterCourt {
 			return;
 		}
 		Goal o = new Goal();
+		java.util.List<RingHome> flying = new java.util.ArrayList<>(RingsState.COUNT);
 		for (int i = 0; i < RingsState.COUNT; i++) {
 			goal(m, i, now, partial, o);
 			if (first || k.at[i] == null) { // from their pedestal, one after the other
@@ -463,28 +465,15 @@ final class MasterCourt {
 				RingHome.Arm arm = homeArm(m, o.right, partial);
 				if (k.home[i] == null || k.right[i] != o.right) {
 					java.util.List<Vec3> way = RingWay.find(m.level(), m, k.at[i], arm.gate().add(arm.axis()), 500);
-					k.home[i] = new RingHome(m.level(), m, k.at[i], k.speed[i], way == null ? java.util.List.of() : way);
+					RingHome old = k.home[i];
+					k.home[i] = new RingHome(RingHome.Sight.of(m.level(), m), i, k.at[i], k.speed[i], way == null ? java.util.List.of() : way, 1).to(o.right)
+							.was(old != null ? old.rot : RingMesh.along(k.axis[i]), k.r[i], k.r[i] * RingHome.BAND);
 					k.right[i] = o.right;
-					k.free[i] = new RingShapes.Place();
 				}
-				boolean on = k.home[i].step(clock, arm, k.free[i]);
-				k.at[i] = k.free[i].pos;
-				k.axis[i] = arm.axis();
-				k.r[i] = (float) Mth.lerp(1 - Math.exp(-dt * 0.4), k.r[i], k.free[i].r);
-				if (on) {
-					k.arm[i] = true;
-					k.y[i] = RingFlight.OFF_HAND;
-					k.seated[i] = false;
-					k.home[i] = null;
-					k.free[i] = null;
-				} else if (beat != was) {
-					System.arraycopy(k.trail[i], 0, k.trail[i], 1, TRAIL - 1);
-					k.trail[i][0] = k.at[i];
-				}
+				flying.add(k.home[i]);
 				continue;
 			}
 			k.home[i] = null;
-			k.free[i] = null;
 			if (o.round != null) {
 				Vec3 in = o.join(k.at[i]);
 				if (k.at[i].distanceTo(in) > 0.7) { // on its way there
@@ -513,6 +502,28 @@ final class MasterCourt {
 				k.trail[i][0] = racing ? null : k.at[i]; // (their trail is the band)
 			}
 		}
+		// those that come home fly together: none ever inside another
+		k.flock.step(clock, homeArm(m, true, partial), homeArm(m, false, partial), flying);
+		for (RingHome f : flying) {
+			int i = f.ring;
+			if (f.onArm()) {
+				k.arm[i] = true;
+				k.at[i] = along(m, k.right[i], RingFlight.OFF_HAND, partial);
+				k.y[i] = RingFlight.OFF_HAND;
+				k.seated[i] = false;
+				k.home[i] = null;
+				continue;
+			}
+			Vector3f hole = f.rot.transform(new Vector3f(0, 1, 0));
+			k.speed[i] = dt > 0.01 ? f.pos.subtract(k.at[i]).scale(1 / dt) : k.speed[i];
+			k.at[i] = f.pos;
+			k.axis[i] = new Vec3(hole.x, hole.y, hole.z);
+			k.r[i] = f.r;
+			if (beat != was) {
+				System.arraycopy(k.trail[i], 0, k.trail[i], 1, TRAIL - 1);
+				k.trail[i][0] = k.at[i];
+			}
+		}
 	}
 
 	private static RingShapes.Place ring(TempleMaster m, Rings k, int i, PoseStack pose, MultiBufferSource buffers, RingFire.Brush g) {
@@ -520,8 +531,8 @@ final class MasterCourt {
 		float r = k.r[i], heat = ShangClock.now() < k.left[i] ? 0.25f : 1, time = (float) ShangClock.now();
 		RingShapes.Place p = new RingShapes.Place();
 		p.at(at, k.axis[i], r).spin(time * 0.16 + i);
-		if (k.free[i] != null) {
-			p.rot.set(k.free[i].rot);
+		if (k.home[i] != null) {
+			p.rot.set(k.home[i].rot);
 		}
 		pose.pushPose();
 		pose.translate(at.x - g.eye().x, at.y - g.eye().y, at.z - g.eye().z);

@@ -66,6 +66,8 @@ public final class IronManSuitCallScreen extends Screen {
 
 	/** v0.18.11 (user): what every suit is doing, as the server last said. Names and numbers only. */
 	private static List<SuitStatusPayload.Row> live = List.of();
+	/** How many of their suits still fight at the House Party that is on; -1 = none is. */
+	private static int partySize = -1;
 	private static final int LIVE_EVERY = 10;
 
 	private final List<Hit> hits = new ArrayList<>();
@@ -74,8 +76,9 @@ public final class IronManSuitCallScreen extends Screen {
 	private int ticks;
 
 	/** The server's answer to {@link SuitOrderPayload#WATCH}. */
-	public static void status(net.minecraft.client.Minecraft mc, List<SuitStatusPayload.Row> rows) {
+	public static void status(net.minecraft.client.Minecraft mc, List<SuitStatusPayload.Row> rows, int fighting) {
 		live = List.copyOf(rows);
+		partySize = fighting;
 		if (mc.screen instanceof IronManSuitCallScreen open) {
 			open.fill();
 		}
@@ -148,6 +151,9 @@ public final class IronManSuitCallScreen extends Screen {
 
 	/** The House Party button's words: go, or how long until it can. */
 	private Component partyLabel() {
+		if (partySize >= 0) { // it is on: how many still stand
+			return Component.translatable("screen.projecthero.suit_call.party_end", partySize);
+		}
 		long wait = minecraft.level == null ? 0 : orders().partyAt() - minecraft.level.getGameTime();
 		return wait <= 0 ? Component.translatable("screen.projecthero.suit_call.party") : Component.translatable("screen.projecthero.suit_call.party_wait", (wait + 1199) / 1200);
 	}
@@ -370,6 +376,7 @@ public final class IronManSuitCallScreen extends Screen {
 		Card over = hovered >= 0 && hovered < cards.size() ? cards.get(hovered) : null;
 		Hit on = hitAt(mouseX, mouseY);
 		String hint = on != null ? IronManGui.fit(font, on.hint.getString(), width - 12)
+				: over != null && over.live != null && over.live.partyWorn() && over.live.integrity() < 100 ? IronManGui.fit(font, partyWorn().getString(), width - 12)
 				: over != null && !over.available && over.canGoHome() ? IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.hint_home").getString(), width - 12)
 				: wornSuitId() != null ? IronManGui.fit(font, Component.translatable(sentryHint() ? "screen.projecthero.suit_call.hint_swap_sentry" : "screen.projecthero.suit_call.hint_swap").getString(), width - 12)
 				: over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD // v0.18.11 (user): what it takes, before the click
@@ -436,8 +443,15 @@ public final class IronManSuitCallScreen extends Screen {
 		}
 	}
 
+	private static Component partyWorn() {
+		return Component.translatable("screen.projecthero.suit_platform.party_worn", IronManEnergy.LONG_REPAIR_SECONDS / 60);
+	}
+
 	/** What a suit is doing, short enough for its card. */
 	private static Component doing(SuitStatusPayload.Row r) {
+		if (r.partyWorn() && r.integrity() < 100 && r.state() <= SuitStatus.State.CHARGING.ordinal()) {
+			return Component.translatable("screen.projecthero.suit_call.state.party_worn");
+		}
 		return Component.translatable("screen.projecthero.suit_call.state." + SuitStatus.State.of(r.state()).name().toLowerCase(java.util.Locale.ROOT));
 	}
 
@@ -472,6 +486,9 @@ public final class IronManSuitCallScreen extends Screen {
 			if (y > 0 && !r.where().isEmpty()) {
 				y = drawWrapped(g, com.projecthero.mod.server.ServerRulesText.dim(net.minecraft.resources.ResourceLocation.parse(r.where())), x, y, w, bottom, IronManGui.TEXT_DIM);
 			}
+		}
+		if (y > 0 && r != null && r.partyWorn()) { // (user) why its repair takes so long
+			y = drawWrapped(g, partyWorn(), x, y, w, bottom, IronManGui.GOLD);
 		}
 		if (y < 0) {
 			return;

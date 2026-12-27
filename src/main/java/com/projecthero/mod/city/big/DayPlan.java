@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
  */
 public final class DayPlan {
 	public enum Doing {
-		HOME, WORK, LUNCH, SHOP, PARK, SCHOOL, WALK, ARRIVE
+		HOME, WORK, LUNCH, SHOP, PARK, SCHOOL, WALK, ARRIVE, STROLL
 	}
 
 	/** From {@code from} until the next part begins. A walk has a route; everything else a spot. */
@@ -146,17 +146,36 @@ public final class DayPlan {
 	/** Somewhere to go in the free time, if there is time enough to be at {@code next} by {@code by} afterwards. The time it is over. */
 	private int outing(CityPlaces c, int t, long r, int k, CityPlaces.Outing o, int nextLot, BlockPos next, int by) {
 		// two in three go into town, where the others are; the rest stay in their own streets
-		boolean town = !c.busy.isEmpty() && Math.floorMod(Rng.mix(r + 77 + k), 3) != 0;
-		CityPlaces.Spot s = choose(c, o, town ? c.busy.get((int) Math.floorMod(r >> 40, c.busy.size())) : here, r >> 16 + k, r >> 24 + k, town ? 5 : 4);
+		boolean stroll = o == CityPlaces.Outing.AVENUE;
+		boolean town = !c.busy.isEmpty() && (stroll || Math.floorMod(Rng.mix(r + 77 + k), 3) != 0);
+		long pick = Rng.mix(r + 31 * k) >>> 8;
+		// three in four strolls are right in the middle of the City
+		boolean middle = stroll && (r >> 38 + (k & 3) * 2 & 3) != 0;
+		CityPlaces.Spot s = choose(c, o, town ? c.busy.get(middle ? 0 : (int) Math.floorMod(r >> 40, c.busy.size())) : here, pick, pick >> 20, middle ? 4 : stroll ? 12 : town ? 5 : 4);
 		if (town && s != null && late(c, t, s, nextLot, next, by)) {
-			s = choose(c, o, here, r >> 16 + k, r >> 24 + k, 4); // too far for today
+			s = choose(c, o, here, pick, pick >> 20, 4); // too far for today
 		}
 		if (s == null || late(c, t, s, nextLot, next, by)) {
 			return t;
 		}
 		t = walk(c, t, s.lot(), s.pos());
-		stay(o == CityPlaces.Outing.SHOP ? Doing.SHOP : Doing.PARK, t);
-		return t + 700 + (int) (Rng.mix(r + k) & 1023);
+		stay(o == CityPlaces.Outing.SHOP ? Doing.SHOP : stroll ? Doing.STROLL : Doing.PARK, t);
+		return t + (stroll ? 1100 : 600) + (int) (Rng.mix(r + k) & 1023);
+	}
+
+	/** The hours off: out into town, mostly up and down the avenues, with the shops and the park in between. */
+	private int free(CityPlaces c, int t, long r, int k, int nextLot, BlockPos next, int by) {
+		int first = (int) (r >> 7 & 3); // two outings in three are there
+		for (int i = 0; i < 12; i++) {
+			boolean avenue = (first + i) % 3 != 0;
+			CityPlaces.Outing o = avenue ? CityPlaces.Outing.AVENUE : (Rng.mix(r + 5 * i + k) & 1) == 0 ? CityPlaces.Outing.SHOP : CityPlaces.Outing.PARK;
+			int then = outing(c, t, r + k, i, o, nextLot, next, by);
+			if (then == t && !avenue) {
+				break;
+			}
+			t = then;
+		}
+		return t;
 	}
 
 	private boolean late(CityPlaces c, int t, CityPlaces.Spot s, int nextLot, BlockPos next, int by) {
@@ -192,17 +211,28 @@ public final class DayPlan {
 			d.stay(Doing.HOME, 0);
 		}
 		boolean works = !child && who.jobStand != null;
-		if (works) {
-			// one in four starts around noon and has the morning off, so that the streets are never empty
-			boolean noon = (Rng.mix(who.id * 13L) & 3) == 0 && who.profession != CityBlocks.CITY_COP && who.profession != CityBlocks.REPAIR_WORKER;
-			if (noon) {
-				t = d.outing(c, Math.max(t, 1500 + late), r, 9, (r & 1) == 0 ? CityPlaces.Outing.SHOP : CityPlaces.Outing.PARK, who.jobLot, who.jobStand, 5600 + late);
+		if (works && who.officer) { // on the beat
+			t = Math.max(t, 600 + late);
+			for (int i = 0; i < 12; i++) {
+				int then = d.outing(c, t, r, i, CityPlaces.Outing.AVENUE, who.homeLot, home, 12000 + late);
+				if (then == t) {
+					break;
+				}
+				t = then;
 			}
-			int start = noon ? 5200 + late : 1700 + late;
+		} else if (works) {
+			// two in five work the morning, two the late afternoon, so that at any hour of the day many are out in the streets, most of all around noon
+			boolean serves = who.profession == CityBlocks.CITY_COP || who.profession == CityBlocks.REPAIR_WORKER;
+			int fifth = (int) Math.floorMod(Rng.mix(who.id * 13L), 5);
+			int shift = serves || fifth == 0 ? 0 : fifth < 3 ? 1 : 2;
+			if (shift == 2) {
+				t = d.free(c, Math.max(t, 200 + late), r, 90, who.jobLot, who.jobStand, 8300 + late);
+			}
+			int start = shift == 2 ? 8000 + late : 1700 + late;
 			t = Math.max(Math.max(t, 100 + late / 2), start - length(c, d.lot, d.here, who.jobLot, who.jobStand));
 			t = d.walk(c, t, who.jobLot, who.jobStand);
 			d.stay(Doing.WORK, t);
-			if (!noon && (Rng.mix(r + 5) & 1) == 0) { // half of them have an errand in the morning
+			if (shift == 0 && (Rng.mix(r + 5) & 1) == 0) { // half of them have an errand in the morning
 				int out = t + 500 + (int) (r >> 9 & 1023);
 				CityPlaces.Spot e = choose(c, CityPlaces.Outing.SHOP, d.here, r >> 12, r >> 20, 6);
 				if (e != null && out + 2 * length(c, d.lot, d.here, e.lot(), e.pos()) < 4900) {
@@ -212,15 +242,23 @@ public final class DayPlan {
 					d.stay(Doing.WORK, t);
 				}
 			}
-			int lunch = 5200 + (int) (Rng.mix(who.jobLot + day) & 511) + (int) (r >> 5 & 255); // much at the same time as the others there, not in step
-			CityPlaces.Spot l = choose(c, CityPlaces.Outing.LUNCH, d.here, Rng.mix(who.jobLot * 31L + day), r >> 8, 3);
-			if (l != null && !noon && t < lunch - 400 && length(c, d.lot, d.here, l.lot(), l.pos()) < 1500) {
-				t = d.walk(c, lunch, l.lot(), l.pos());
-				d.stay(Doing.LUNCH, t);
-				t = d.walk(c, t + 700 + late / 2, who.jobLot, who.jobStand);
-				d.stay(Doing.WORK, t);
+			if (shift == 0) {
+				int lunch = 5200 + (int) (Rng.mix(who.jobLot + day) & 511) + (int) (r >> 5 & 255); // much at the same time as the others there, not in step
+				// lunch at a table, or something in the hand out on the avenue
+				boolean out = (Rng.mix(who.jobLot * 7L + day) & 1) == 0;
+				CityPlaces.Spot l = choose(c, out ? CityPlaces.Outing.AVENUE : CityPlaces.Outing.LUNCH, d.here, Rng.mix(who.jobLot * 31L + day), r >> 8, 3);
+				if (l == null || length(c, d.lot, d.here, l.lot(), l.pos()) >= 1500) {
+					out = false;
+					l = choose(c, CityPlaces.Outing.LUNCH, d.here, Rng.mix(who.jobLot * 31L + day), r >> 8, 3);
+				}
+				if (l != null && t < lunch - 400 && length(c, d.lot, d.here, l.lot(), l.pos()) < 1500) {
+					t = d.walk(c, lunch, l.lot(), l.pos());
+					d.stay(out ? Doing.STROLL : Doing.LUNCH, t);
+					t = d.walk(c, t + 900 + late, who.jobLot, who.jobStand);
+					d.stay(Doing.WORK, t);
+				}
 			}
-			t = Math.max(t + 300, noon ? 11000 + late : 8700 + late);
+			t = Math.max(t + 300, shift == 2 ? 11200 + late / 2 : shift == 1 ? 4700 + late : 8700 + late);
 		} else if (child) {
 			CityPlaces.Spot s = choose(c, CityPlaces.Outing.SCHOOL, d.here, 0, who.id, 1);
 			t = Math.max(t, 1000 + late);
@@ -230,16 +268,10 @@ public final class DayPlan {
 				t = Math.max(t + 300, 7000 + late);
 			}
 		} else {
-			t = Math.max(t, 1500 + 2 * late);
+			t = Math.max(t, 300 + 2 * late);
 		}
-		// the free part of the day: the shops, the park, or both
 		int bed = 12500 + late;
-		CityPlaces.Outing[] want = (r & 3) == 0 ? new CityPlaces.Outing[] {CityPlaces.Outing.PARK} : (r & 3) == 1 ? new CityPlaces.Outing[] {CityPlaces.Outing.SHOP}
-				: new CityPlaces.Outing[] {CityPlaces.Outing.SHOP, CityPlaces.Outing.PARK};
-		for (int k = 0; k < want.length * (works || child ? 1 : 3); k++) {
-			CityPlaces.Outing o = want[k % want.length];
-			t = d.outing(c, t, r, k, o, who.homeLot, home, bed);
-		}
+		t = d.free(c, t, r, 0, who.homeLot, home, bed);
 		// home, so that they are in bed around nightfall even from the other end of the City
 		if (d.lot != who.homeLot || !d.here.equals(home)) {
 			t = Math.max(Math.min(t, DAY - 1), Math.min(bed - length(c, d.lot, d.here, who.homeLot, home), Math.max(t, 11200 + late)));

@@ -15,6 +15,7 @@ import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.data.StarkSuitReturnQueue;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
+import com.projecthero.mod.ironman.suit.HouseParty;
 import com.projecthero.mod.ironman.suit.IronManPlatformReturn;
 
 import net.minecraft.ChatFormatting;
@@ -96,6 +97,17 @@ public final class SentrySendHome {
 			}
 			return no(p, "lost", suitId);
 		}
+		if (ready == null && other.fall() != null) { // v0.18.11 (user): it lies there: the recovery drones
+			if (!other.fall().rests() || HouseParty.running(p)) {
+				return no(p, HouseParty.running(p) ? "after_party" : "already", suitId);
+			}
+			if (dock(level, p.getUUID(), suitId, other, other.blockPosition(), other.getUUID()) == null) {
+				return no(p, "no_platform", suitId);
+			}
+			other.fall().bringHome(level, p);
+			say(p, ChatFormatting.AQUA, "drones", suitId);
+			return true;
+		}
 		if (ready == null) {
 			return no(p, other.homebound() ? "already" : other.phase() == IronManSentryEntity.PHASE_LEND ? "lent"
 					: other.phase() == IronManSentryEntity.PHASE_EJECT || other.phase() == IronManSentryEntity.PHASE_IDLE ? "not_ready" : "coming", suitId);
@@ -142,6 +154,9 @@ public final class SentrySendHome {
 		return out;
 	}
 
+	/** A platform nobody owns only counts this near. */
+	private static final double NOBODYS = 96;
+
 	/**
 	 * The platform a suit goes home to: the one it was called off, if that has room for all of it, else the nearest to {@code near} that has
 	 * (one bound to its owner before an unclaimed one). {@code s} may be null (its land isn't loaded): then without its own old one.
@@ -158,8 +173,17 @@ public final class SentrySendHome {
 				}
 			}
 		}
+		for (IronManSentryEntity other : level.getEntities(EntityTypeTest.forClass(IronManSentryEntity.class), // v0.18.11: nor the one another of the party came off
+				x -> x != s && !x.isRemoved() && owner != null && owner.equals(x.ownerId()) && (x.fallen() || x.duty() != null && x.duty().heavyDuty()))) {
+			for (int i = 0; i < 4; i++) {
+				IronManPlatformReturn.homeOf(other.stack(i)).filter(g -> g.dimension() == level.dimension()).ifPresent(g -> taken.add(g.pos()));
+			}
+		}
 		StarkPlatformRegistry.Entry best = null;
 		for (StarkPlatformRegistry.Entry e : platforms.docks(owner, level.dimension())) {
+			if (e.owner().isEmpty() && e.blockPos().distSqr(near) > NOBODYS * NOBODYS) {
+				continue; // it would stand on some stranger's rack at the other end of the world
+			}
 			if (!taken.contains(e.blockPos()) && fits(level, e, owner, suitId) && (best == null || e.ownedBy(owner) && !best.ownedBy(owner)
 					|| e.ownedBy(owner) == best.ownedBy(owner) && e.blockPos().distSqr(near) < best.blockPos().distSqr(near))) {
 				best = e;

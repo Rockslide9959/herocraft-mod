@@ -39,7 +39,25 @@ package only plugs into the arena through `ArenaLink`.
 `projecthero:viltrumite` (regular, player model, 20 skins from `scratchpad/viltrumite_faces` (v0.18.8, real-looking faces and hands from The Skindex on the bucketblob uniform): 0-10 wide men with moustaches, 11-19 slim women; the variant is saved, and a new soldier swaps to a face nobody within 48 blocks wears, so squads are never clones). Bosses each have
 their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thula`, `conquest`, `thragg`. Stats in `ViltrumKind`.
 
-- Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %
+- **Numbers (v0.18.11, user: between a ravager and what they were, and no armour at all):** armour and toughness are 0 for every kind. Health / punch:
+  soldier 150 / 16 (was 250 / 24); the named ones keep theirs (user): Scout 600 / 24, Anissa 1200 / 26, Lucan and Vidor 900 / 26 each, Kregg
+  1800 / 32, Thula 1300 / 24, Conquest 2600 / 34, Thragg 3200 / 38. Moves are shares of the punch. Attributes are saved with the mob, so `refreshNumbers` gives one from an older
+  save today's (no `Numbers` tag, or a lower one): same share of health, Thragg's `ScaledFor` kept. Raise `NUMBERS` when they change again.
+- **At your height (v0.18.11, user: "kind of on the same Y level as you"):** `beside(t, gap, lift)` is where it fights from: level with the
+  ground under the target (a jump or knock up doesn't count) or with a flier, `lift` 0 (standing) to 0.95 (`stance`, changes every 2-4 s), further
+  round when a wall is there. `aroundBlocks` takes it over steps and walls, through doorways and down holes. It goes up only for dives,
+  flybys, carries and the Planet Breaker: one shared cooldown (`ALOFT_CD` 200 ticks, Thula 130), straight back down after it, then `OPENING`
+  25 ticks beside you with no dodge and no new move. Swinging at one makes it sidestep 35% of the time (a beam 60%), 4 blocks, cd 80.
+  A thrown player is waited for below: only somebody who really flies (elytra, creative-style flight, no gravity, or off the
+  ground for more than 40 ticks, `watchFlight`/`flying`) is followed up. Kregg's Shoulder Charge ends once he is 14 blocks past
+  his target (he used to run on, far out of the fight).
+  When it can't see its target or bumps into something, `route` asks Minecraft's flying path search for the way (a doorway, round a
+  corner) and it starts no move until it sees them; not found, it looks further (slow: one such search a second for all of them, 5-20 s rest);
+  no way at all, or one that gets it nowhere, and it climbs and claps as before.
+  Measured in a real game with the player standing on the ground, within 1 block of their height: soldier 80 %, Scout 89, Anissa 86,
+  Lucan and Vidor 82, Kregg 85, Thula 79, Conquest 80, Thragg 75. Script: `scratchpad/viltrum_height_v01811_segments.java.txt`.
+  Measured by `ViltrumiteHeightGameTests` (`[viltrum height]` in the log).
+- Regular: 150 HP, punches of 16, flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %
   retreat is gone for every kind).
 - **Flight (all kinds, v0.18.7):** `FLYING_SPEED` = `ViltrumKind.speed` stays the base (enrage multiplies it). Cruise / closing in =
   `CRUISE` 0.7 x base, full chase = `CHASE` 1.3 x base, in blocks a tick:
@@ -62,7 +80,7 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
   `POSE_DASH_WIND` = 12, brakes, FLASH + sparks + low sweep), direction locked, `DASH_SPEED` 2.0 b/t for up to 12 ticks, punch
   x1.25 within 2.2. Flyby (7..20, 1/25, cd 160): same tell, aims over the head (dir.y >= -0.35), one hit x0.9 within 2.6 on the
   way, `FLYBY_TURN` 12 ticks back at chase speed. Sidestep (`watchForAttack`): the target swings within 6 looking at it, or
-  `BeamClash.aimedAt(target, it, 2)`; 60 % chance, cd 60 (10 after a miss), 1.3 b/t sideways for 4 ticks. Bosses get all three
+  `BeamClash.aimedAt(target, it, 2)`; 60 % chance, cd 80 (10 after a miss), 0.8 b/t sideways for 4 ticks (35 % for a swing, v0.18.11). Bosses get all three
   (Thula from her hover too) on top of their own moves; any act holds the threat target as before.
 - **Targeting (all of them, regulars, scout and named):** the shared `event/boss/BossThreat` table, an instance field on
   `ViltrumiteEntity` (`threat()`), range 64, filter `validTarget` (no knocked-down, cutscene, creative/spectator players).
@@ -75,7 +93,7 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
     after `BossThreat.MAX_HOLD_TICKS` (5 s; shared by every boss) so a boss chaining move into move still switches.
 - Bosses (`ViltrumiteBossEntity`): the same table (inherited), boss bar, per-hit damage cap.
   Anissa chain dives; Lucan+Vidor pincer, the survivor enrages (+35 % damage, +25 % speed); Kregg quake + grab drives into the
-  ground; Thula hovers 7 up and dives; Conquest rampage + armour off at 50 %; Thragg scream, breaker (red ring, rise 22), summons
+  ground; Thula circles you in reach and dives (v0.18.11; she hung 7 up before); Conquest rampage + Unleashed at 50 % (once "armour off"); Thragg scream, breaker (red ring, rise 22), summons
   2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 3200 x (1 + 0.65 per extra fighter), only grows.
 - Skins: the uniform is the PlanetMinecraft "Viltrumite (bucketblob)" skin (credited to velvet), faces/hands painted by
   `scratchpad/viltrumite_v0187/gen_viltrumite_skins.js`. Blocks/item art: `gen_viltrumite_assets.js`.

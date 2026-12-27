@@ -376,6 +376,9 @@ public final class AbilityHelpers {
 		if (target instanceof ArmorStand || living.getMaxHealth() > 200.0f) {
 			return false; // no armor stands, no bosses (Warden/Ender Dragon/Wither-scale health)
 		}
+		if (target instanceof com.projecthero.mod.viltrumite.ViltrumiteEntity) {
+			return false; // v0.18.11: 150 health now, still too strong to carry off (the Viltrumite power has its own rule)
+		}
 		if (target instanceof Player) {
 			return HeroConfig.get().abilityHardCrowdControlOnPlayers;
 		}

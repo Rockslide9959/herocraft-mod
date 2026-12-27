@@ -1,0 +1,36 @@
+package com.projecthero.mod.hero.guide;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+
+/** v0.18.11: The Incursion's Guidebook chapter ({@link HeroPackGuide#incursionChapterIndex}). */
+public final class IncursionGuide {
+	private IncursionGuide() {
+	}
+
+	public static HeroPackGuide.Chapter chapter() {
+		String k = "projecthero.guide.incursion.";
+		List<Component> lines = new ArrayList<>();
+		lines.add(Component.translatable(k + "tier").withStyle(ChatFormatting.GOLD));
+		lines.add(Component.translatable(k + "body").withStyle(ChatFormatting.GRAY));
+		for (String s : new String[] { "gate", "scene", "countdown", "heliodor" }) {
+			section(lines, k + s);
+		}
+		for (String s : new String[] { "face", "dagger", "mind", "hall" }) {
+			lines.add(Component.translatable(k + s).withStyle(ChatFormatting.WHITE));
+			lines.add(Component.translatable(k + s + ".desc").withStyle(ChatFormatting.GRAY));
+		}
+		section(lines, k + "shard");
+		section(lines, k + "rules");
+		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.incursion"), lines);
+	}
+
+	private static void section(List<Component> lines, String key) {
+		lines.add(Component.empty());
+		lines.add(Component.translatable(key + "_head").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+		lines.add(Component.translatable(key + "_text").withStyle(ChatFormatting.GRAY));
+	}
+}

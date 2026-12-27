@@ -137,7 +137,7 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 		boolean eraOne = suit != null && suit.eraOne();
 		boolean gantry = menu.gantryInRange();
 		String rv = IronManGui.fit(font, suit == null ? "-" : eraOne && !gantry ? "-"
-				: Component.translatable("screen.projecthero.suit_platform.full_time", IronManEnergy.REPAIR_SECONDS / 60).getString(), 30); // v0.18.11: 0 to 100% in 4 minutes
+				: Component.translatable("screen.projecthero.suit_platform.full_time", IronManEnergy.repairSeconds(suitId, pieces()[1]) / 60).getString(), 30); // v0.18.11: 0 to 100%
 		g.drawString(font, rv, 139, 41, eraOne && !gantry ? IronManGui.TEXT_MUTED : IronManGui.CYAN, false);
 
 		if (leftPos > HulkbusterHealthHud.W + 5 && menu.hasStoredSuit() && suitId != null && com.projecthero.mod.ironman.HulkbusterHealth.has(suitId)) { // v0.18.11: which of its parts work, beside the screen
@@ -174,8 +174,11 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 				: gantry ? "screen.projecthero.suit_platform.gantry_ok" : "screen.projecthero.suit_platform.no_gantry";
 		Component hint = Component.translatable(hintKey);
 		if (suit != null && (!eraOne || gantry) && menu.suitIntegrityPercentExact() < 99.99f) { // v0.18.11: at work, the time left comes first
-			int left = IronManEnergy.repairSecondsLeft(menu.suitIntegrityPercentExact() / 100f);
+			int left = IronManEnergy.repairSecondsLeft(menu.suitIntegrityPercentExact() / 100f, IronManEnergy.repairSeconds(suitId, pieces()[1]));
 			hint = Component.translatable("screen.projecthero.suit_platform.time_left", String.format(java.util.Locale.ROOT, "%d:%02d", left / 60, left % 60));
+			if (com.projecthero.mod.ironman.suit.PartyWear.on(pieces()[1])) { // (user) why it takes so long
+				hint = Component.translatable("screen.projecthero.suit_platform.time_left_party", String.format(java.util.Locale.ROOT, "%d:%02d", left / 60, left % 60));
+			}
 		}
 		int gy = 97;
 		if (!menu.hasStoredSuit()) { // v0.18.11: first, so the hint below always starts clear of it
@@ -233,7 +236,7 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 		if (mouseX >= leftPos + 136 && mouseX < leftPos + 170 && mouseY >= topPos + 29 && mouseY < topPos + 51) {
 			// v0.16.7: wrapped (the tip is longer now -- TooltipWrap rule)
 			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.regen_tip",
-					IronManEnergy.REPAIR_SECONDS / 60), 180), mouseX, mouseY);
+					IronManEnergy.REPAIR_SECONDS / 60, IronManEnergy.LONG_REPAIR_SECONDS / 60), 180), mouseX, mouseY);
 		}
 	}
 }

@@ -55,7 +55,7 @@ public final class SuitMenuOrders {
 					}
 				}
 			}
-			case SuitOrderPayload.PARTY -> HouseParty.start(p);
+			case SuitOrderPayload.PARTY -> HouseParty.press(p);
 			case SuitOrderPayload.WARNINGS -> SuitOrders.change(p, s -> s.quiet(!on));
 			default -> {
 			}

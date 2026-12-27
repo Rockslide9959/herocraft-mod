@@ -192,7 +192,7 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 		racks.forEach(r -> r.bindTo(stranger));
 		var records = registry.platformsFor(p.getUUID(), level.dimension());
 		records.removeIf(e -> e.owner().isPresent());
-		records.forEach(e -> registry.put(level, e.blockPos(), java.util.Optional.of(stranger), e.suitId(), e.pieceMask(), e.suitEnergy(), e.suitIntegrity()));
+		records.forEach(e -> registry.put(level, e.blockPos(), java.util.Optional.of(stranger), e.suitId(), e.pieceMask(), e.suitEnergy(), e.suitIntegrity(), e.partyWorn()));
 		try {
 			run.run();
 		} finally {
@@ -202,7 +202,7 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 			}
 			for (var e : records) {
 				registry.remove(level, e.blockPos());
-				registry.put(level, e.blockPos(), java.util.Optional.empty(), e.suitId(), e.pieceMask(), e.suitEnergy(), e.suitIntegrity());
+				registry.put(level, e.blockPos(), java.util.Optional.empty(), e.suitId(), e.pieceMask(), e.suitEnergy(), e.suitIntegrity(), e.partyWorn());
 			}
 		}
 	}

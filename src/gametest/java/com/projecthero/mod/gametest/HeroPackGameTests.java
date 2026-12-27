@@ -1800,7 +1800,7 @@ public class HeroPackGameTests implements FabricGameTest {
 					: suit.hasReactor() ? com.projecthero.mod.ironman.IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND : 0f;
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.platformEnergyPerSecond(suit) == energy
 					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(suit.id()) / 240f,
-					"platform charge / a full repair in 4 minutes (v0.18.11, every suit) for " + suit.id());
+					"platform charge / a full repair in 4 minutes (v0.18.11) for " + suit.id());
 		}
 		helper.succeed();
 	}

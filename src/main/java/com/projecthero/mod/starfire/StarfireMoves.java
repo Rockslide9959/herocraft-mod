@@ -359,7 +359,7 @@ public final class StarfireMoves {
 	}
 
 	public static boolean grabbable(ServerPlayer p, LivingEntity t) {
-		return t.isAlive() && !(t instanceof ArmorStand) && t.getMaxHealth() <= StarfireConfig.GRAB_MAX_HEALTH && !t.isPassenger()
+		return t.isAlive() && !(t instanceof ArmorStand) && !(t instanceof com.projecthero.mod.viltrumite.ViltrumiteEntity) && t.getMaxHealth() <= StarfireConfig.GRAB_MAX_HEALTH && !t.isPassenger()
 				&& HeroTargets.canHarm(p, t) && t.getBbHeight() <= 3.5f;
 	}
 

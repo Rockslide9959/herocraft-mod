@@ -243,6 +243,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.galactus.GalactusClient.initialize(); // v0.16.1: Galactus: The Devourer
 		com.projecthero.mod.client.galactus.GalactusCinematicClient.initialize(); // v0.17.2 Galactus raid v2: cutscenes
 		com.projecthero.mod.client.doomsday.DoomsdayClient.initialize(); // v0.17.2: Doomsday
+		com.projecthero.mod.client.incursion.IncursionClient.initialize(); // v0.18.11: The Incursion
 		com.projecthero.mod.client.doctordoom.DoctorDoomClient.initialize(); // v0.18.7: Doctor Doom
 		com.projecthero.mod.client.doomarmour.DoomArmourClient.initialize(); // v0.18.11: Doom's Armour
 		HudRenderCallback.EVENT.register(com.projecthero.mod.client.gui.SymbioteHud::render);
@@ -360,7 +361,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						new com.projecthero.mod.client.gui.IronManSuitCallScreen(payload.options()))));
 
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.SuitStatusPayload.TYPE, (payload, context) ->
-				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.status(context.client(), payload.rows()))); // v0.18.11 (user)
+				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.status(context.client(), payload.rows(), payload.party()))); // v0.18.11 (user)
 
 		// Teleportation Portal picker (v0.10.13): the 5-second Z charge finished.
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.PortalPickerPayload.TYPE,

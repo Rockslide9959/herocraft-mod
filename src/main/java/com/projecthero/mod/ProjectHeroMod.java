@@ -77,6 +77,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.ultron.UltronConfig.load(); // v0.15.12: the Ultron Uprising (read before its entity types)
 		com.projecthero.mod.frostgiant.FrostGiantConfig.load(); // v0.16.1: the Frost Giant Assault (read before its entity types)
 		com.projecthero.mod.ultron.contagion.ContagionConfig.load(); // v0.16.1: the Ultron Contagion (read before its entity types)
+		com.projecthero.mod.incursion.IncursionConfig.load(); // v0.18.11: The Incursion
 		com.projecthero.mod.galactus.GalactusConfig.load(); // v0.16.1: Galactus: The Devourer (read before its entity types)
 		com.projecthero.mod.doomsday.DoomsdayConfig.load(); // v0.17.2: Doomsday (read before its entity types)
 		// v0.13.18: the Darkseid Raid (read before its entity types -- they take attributes and hit-box scale from it).
@@ -341,6 +342,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.galactus.Galactus.initialize();
 		com.projecthero.mod.entity.BigHitboxes.initialize(); // v0.17.4: area searches find giant hit-boxes (Galactus parts)
 		com.projecthero.mod.doomsday.Doomsday.initialize(); // v0.17.2: Doomsday
+		com.projecthero.mod.incursion.Incursion.initialize(); // v0.18.11: The Incursion (the Multiverse Gate, Heliodor)
 		com.projecthero.mod.doctordoom.DoctorDoom.initialize(); // v0.18.7: Doctor Doom + the Doomsday Clock (and the Big Boss tally)
 		com.projecthero.mod.event.entity.CursedZombieSpawns.initialize();
 		com.projecthero.mod.grave.GraveboundEffect.initialize();
@@ -424,6 +426,7 @@ public class ProjectHeroMod implements ModInitializer {
 			com.projecthero.mod.frostgiant.FrostGiants.serverTick(server); // v0.16.1: the cold, Ymir, the natural trigger, the orphan sweep
 			com.projecthero.mod.galactus.Galactus.serverTick(server); // v0.16.1: converters, zones, the terrain revert, the cosmic signal
 			com.projecthero.mod.doomsday.Doomsday.serverTick(server); // v0.17.2: the natural casket impact
+			com.projecthero.mod.incursion.Incursion.serverTick(server); // v0.18.11: the scene, the countdown, Heliodor
 			com.projecthero.mod.doctordoom.DoctorDoom.serverTick(server); // v0.18.7: the Doomsday Clock's scheduled start
 			com.projecthero.mod.oathbreaker.OathbreakerSummon.tick(server);
 			com.projecthero.mod.spider.SpiderWebs.tick(server);

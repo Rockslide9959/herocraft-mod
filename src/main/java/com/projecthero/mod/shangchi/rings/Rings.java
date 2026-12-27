@@ -343,6 +343,49 @@ public final class Rings {
 		set(p, s);
 	}
 
+	/**
+	 * {@code kind} is to be made of {@code want} rings, two and two. Too many: its last ones fly home from {@code from}. Too few: free ones from
+	 * his arms join, the right arm's in the even places; while there aren't two it waits (call it again).
+	 */
+	public static void resize(ServerPlayer p, int kind, int want, Vec3 from) {
+		RingsState old = peek(p);
+		RingShape sh = old.shape(kind);
+		if (sh == null) {
+			return;
+		}
+		List<Integer> in = new ArrayList<>();
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			if (old.rings[i].mode() == Ring.SHAPE && old.rings[i].shape() == kind) {
+				in.add(i);
+			}
+		}
+		in.sort(java.util.Comparator.comparingInt(i -> old.rings[i].idx()));
+		int had = in.size();
+		RingsState s = null;
+		while (in.size() > want) {
+			s = s == null ? old.copy() : s;
+			int i = in.removeLast();
+			track(p).casts[i] = null;
+			s.rings[i] = wayHome(p, i, from, (had - 1 - in.size()) / 2);
+		}
+		while (in.size() < want && free(p) >= (in.size() % 2 == 0 ? 2 : 1)) {
+			s = s == null ? old.copy() : s;
+			for (int k = in.size() % 2; k < 2; k++) {
+				List<Integer> one = take(p, 1, k == 0 ? 1 : -1);
+				int i = (one.isEmpty() ? take(p, 1, 0) : one).getFirst();
+				s.rings[i] = Ring.inShape(now(p), kind, in.size());
+				in.add(i);
+			}
+		}
+		if (s != null) {
+			for (int i : in) {
+				track(p).reserved &= ~(1 << i);
+			}
+			s.put(sh.rings(in.size()));
+			set(p, s);
+		}
+	}
+
 	/** Moves a shape that is out (a rolling wheel, the saw, a chain's hook). */
 	public static void update(ServerPlayer p, RingShape shape) {
 		if (peek(p).shape(shape.kind()) != null) {

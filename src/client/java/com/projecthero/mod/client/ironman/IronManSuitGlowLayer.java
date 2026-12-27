@@ -72,6 +72,18 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		if (mask == null || wearer == null) {
 			return;
 		}
+		if (IronManSentryClient.dead && !(wearer instanceof Player)) { // (first: the stand that wears it is an invisible one)
+			// v0.18.11 (user: "in their powered down ... state"): a fallen suit's own bright texels go dark too
+			RenderType out = RenderType.armorCutoutNoCull(mask); // (as far forward as the armour itself)
+			IronManAssemblyClient.glowPass = true;
+			try {
+				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, out, bufferSource.getBuffer(out), partialTick, packedLight, OverlayTexture.NO_OVERLAY,
+						0xFF1C242A);
+			} finally {
+				IronManAssemblyClient.glowPass = false;
+			}
+			return;
+		}
 		if (wearer.isInvisible() && (Minecraft.getInstance().player == null || wearer.isInvisibleTo(Minecraft.getInstance().player))) {
 			return;
 		}

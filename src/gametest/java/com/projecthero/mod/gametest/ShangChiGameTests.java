@@ -19,6 +19,8 @@ import com.projecthero.mod.shangchi.dojo.TrainingPostBlock;
 import com.projecthero.mod.shangchi.item.ShangOutfitItem;
 import com.projecthero.mod.shangchi.item.TenRingsItem;
 import com.projecthero.mod.shangchi.rings.Ring;
+import com.projecthero.mod.shangchi.rings.RingHome;
+import com.projecthero.mod.shangchi.rings.RingPaths;
 import com.projecthero.mod.shangchi.rings.RingShape;
 import com.projecthero.mod.shangchi.rings.Rings;
 import com.projecthero.mod.shangchi.rings.RingsState;
@@ -583,6 +585,98 @@ public class ShangChiGameTests implements FabricGameTest {
 		done(helper, p);
 	}
 
+	/** How many rings are in the stilts, how many on his right arm, on his left. */
+	private static String split(ServerPlayer p) {
+		RingsState s = Rings.peek(p);
+		int in = 0, right = 0, left = 0;
+		for (int i = 0; i < RingsState.COUNT; i++) {
+			in += s.ring(i).mode() == com.projecthero.mod.shangchi.rings.Ring.SHAPE && s.ring(i).shape() == RingShape.STILTS ? 1 : 0;
+			right += i < RingsState.PER_ARM && s.ring(i).home() ? 1 : 0;
+			left += i >= RingsState.PER_ARM && s.ring(i).home() ? 1 : 0;
+		}
+		return in + " " + right + " " + left;
+	}
+
+	/** User: lower stilts give some rings back, "so that they can still fight a little bit". Each step down and up again, with a little slack. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void lowerStiltsGiveRingsBack(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		helper.assertTrue(RingConstructs.pick(p, RingConstructs.STILTS) && split(p).equals("10 0 0"), "all ten: " + split(p));
+		Object[][] steps = { { 4.9, "10 0 0" }, { 4.6, "8 1 1" }, { 4.9, "8 1 1" }, { 3.8, "8 1 1" }, { 3.6, "6 2 2" }, { 2.7, "4 3 3" }, { -50.0, "4 3 3" }, { 2.95, "4 3 3" }, { 3.05, "6 2 2" },
+				{ 4.0, "8 1 1" }, { 5.0, "10 0 0" }, { 1.5, "4 3 3" }, { 99.0, "10 0 0" }, { Double.NaN, "10 0 0" } };
+		int[] at = { 0, 0 };
+		helper.onEachTick(() -> {
+			if (at[0] < steps.length && at[1]++ % 22 == 0) {
+				RingConstructs.height(p, (Double) steps[at[0]][0]);
+			} else if (at[0] < steps.length && at[1] % 22 == 0) {
+				helper.assertTrue(split(p).equals(steps[at[0]][1]), "at " + steps[at[0]][0] + ": " + split(p) + ", not " + steps[at[0]][1]);
+				helper.assertTrue(RingConstructs.stomps(p) == split(p).startsWith("10"), "R stomps with all ten only");
+				at[0]++;
+			}
+		});
+		helper.succeedWhen(() -> {
+			helper.assertTrue(at[0] == steps.length, "every step: " + at[0]);
+			p.discard();
+		});
+	}
+
+	/** A throw from low stilts takes the arms' six; raised meanwhile, the stilts wait for them, stay up, and there are always ten. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void lowStiltsStillFight(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		RingConstructs.pick(p, RingConstructs.STILTS);
+		RingConstructs.height(p, 2);
+		int[] at = { 0, 0 };
+		helper.onEachTick(() -> {
+			RingShape s = Rings.peek(p).shape(RingShape.STILTS);
+			if (at[1] == 0) {
+				helper.assertTrue(s != null && s.n() >= 4 && s.n() % 2 == 0, "the stilts carry him all along");
+			}
+			int t = ++at[0];
+			if (t == 20) {
+				helper.assertTrue(split(p).equals("4 3 3"), "low: " + split(p));
+				ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+				ShangAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
+				helper.assertTrue(ShangChi.cooldown(p, ShangAbilityManager.THROW) > 0, "the throw goes off");
+			} else if (t == 32) {
+				helper.assertTrue(split(p).equals("4 0 0"), "all six are out: " + split(p));
+				RingConstructs.height(p, 9);
+			} else if (t == 34) {
+				helper.assertTrue(split(p).startsWith("4"), "it waits for them: " + split(p));
+			} else if (t > 200 && split(p).equals("10 0 0") && at[1] == 0) {
+				at[1] = 1;
+				ShangChi.clearTransient(p); // what logging out does
+			}
+		});
+		helper.succeedWhen(() -> {
+			helper.assertTrue(at[1] == 1, "and has all ten again: " + split(p));
+			helper.assertTrue(split(p).equals("0 5 5") && Rings.peek(p).shapes().isEmpty(), "logged out: " + split(p));
+			p.discard();
+		});
+	}
+
+	/** Logging out on low stilts: ten on his arms, none left standing. X on low stilts leaves them as it always did. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void leavingLowStilts(GameTestHelper helper) {
+		ServerPlayer p = shang(helper);
+		RingConstructs.pick(p, RingConstructs.STILTS);
+		RingConstructs.height(p, 1.5);
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(split(p).equals("4 3 3"), "low: " + split(p));
+			ShangChi.clearTransient(p);
+			helper.assertTrue(split(p).equals("0 5 5"), "logged out: " + split(p));
+			RingConstructs.pick(p, RingConstructs.STILTS);
+			helper.assertTrue(split(p).equals("10 0 0"), "new stilts begin high: " + split(p));
+			RingConstructs.height(p, 1.5);
+		});
+		helper.runAfterDelay(60, () -> {
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+			ShangAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
+			helper.assertTrue(Rings.peek(p).shape(RingShape.STILTS) == null, "the launch takes him off them");
+			done(helper, p);
+		});
+	}
+
 	// ================================================================ the temple
 
 	/** The next blow comes whenever the last one is over. */
@@ -769,6 +863,47 @@ public class ShangChiGameTests implements FabricGameTest {
 			helper.assertTrue(a.level() == helper.getLevel() && a.position().distanceTo(gate) < 4, "at the gate: " + a.position().distanceTo(gate));
 			helper.assertTrue(a.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) == 3, "with everything");
 			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits in his temple: " + m.mode());
+			m.discard();
+			a.discard();
+		});
+	}
+
+	/** One from a world where he had 600: 250 a phase from the moment he loads, more than vanilla's 1024 allows, and so is the one who goes on far away. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_health", timeoutTicks = 600)
+	public void anOldMasterGetsHisNewHealth(GameTestHelper helper) {
+		TempleMaster m = master(helper);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(600);
+		m.setHealth(600);
+		var tag = new net.minecraft.nbt.CompoundTag();
+		m.saveWithoutId(tag);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(600);
+		m.load(tag);
+		helper.assertTrue(TempleMaster.HEALTH == 250 * TempleMaster.PHASES && m.getMaxHealth() == 1250 && m.getHealth() == 1250, "raised: " + m.getHealth() + " of " + m.getMaxHealth());
+		ServerPlayer a = pupil(helper, 3.5, 3.5);
+		m.enter(a);
+		int[] n = { 0, 0 };
+		helper.onEachTick(() -> {
+			a.setHealth(a.getMaxHealth());
+			if (n[1] == 0 && m.phase() == 1 && !m.scene()) {
+				n[0]++;
+				if (m.getHealth() > 1000) {
+					blow(m, a, 20);
+					helper.assertTrue(m.getHealth() >= 1000, "it stops at the phase's end: " + m.getHealth());
+				}
+				if (m.getHealth() == 1000) {
+					n[1] = 1;
+				}
+			} else if (n[1] == 1 && m.phase() == 2 && !m.scene()) {
+				helper.assertTrue(m.getHealth() == 1000, "the second begins at 1000: " + m.getHealth());
+				m.skipTo(4);
+				n[1] = 2;
+			}
+		});
+		helper.succeedWhen(() -> {
+			TempleMaster f = m.fighting();
+			helper.assertTrue(n[1] == 2 && f != m && f.phase() == 4 && !f.scene(), "on to the sky: " + n[1] + ", phase " + f.phase());
+			helper.assertTrue(f.getMaxHealth() == 1250 && f.getHealth() == 500, "the one there: " + f.getHealth() + " of " + f.getMaxHealth());
+			helper.assertTrue(n[0] >= 13, "250 at 20 a blow: " + n[0]);
 			m.discard();
 			a.discard();
 		});
@@ -1025,5 +1160,102 @@ public class ShangChiGameTests implements FabricGameTest {
 			}
 			level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(o).inflate(40)).forEach(net.minecraft.world.entity.Entity::discard);
 		});
+	}
+
+	/** An arm held out, for the rings that fly home to it. */
+	private record Hand(Vec3 gate, Vec3 axis, Vec3 feet, Vec3 side, boolean right) implements RingHome.Arm {
+		static Hand of(Vec3 feet, double yaw, boolean right) {
+			Vec3 f = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), s = RingPaths.side(f);
+			return new Hand(feet.add(0, 1.35, 0).add(s.scale(right ? 0.33 : -0.33)).add(f.scale(0.85)), f, feet, s, right);
+		}
+
+		@Override
+		public double height() {
+			return 1.8;
+		}
+
+		@Override
+		public float size() {
+			return 0.25f;
+		}
+	}
+
+	/** How a flight home begins: where each ring is, when it goes, and how he moves meanwhile. */
+	private record Return(String what, int rings, java.util.function.IntFunction<Vec3> from, double apartAfter, java.util.function.IntToDoubleFunction leaves, Vec3 run, double turn, double most) {
+	}
+
+	/**
+	 * The user's: rings that fly back together must never look like one. All ten, from one spot and from all round him, standing, running and
+	 * turning, at a steady 20, 60 and 144 frames a second and at a stumbling rate: between any two there is always air, and all land in time.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ringsNeverFlyHomeInsideOneAnother(GameTestHelper helper) {
+		// level ground at his feet
+		RingHome.Sight open = (a, b) -> b.y >= 0 || a.y <= b.y ? Double.MAX_VALUE : Math.max(0, a.y) / (a.y - b.y) * a.distanceTo(b);
+		Vec3 still = Vec3.ZERO;
+		// (from the very same point they need a moment to draw apart; "most" is how much later than one alone the last may land)
+		Return[] all = { new Return("one spot", 10, i -> new Vec3(0, 1.5, 15), 5, i -> 0, still, 0, 7), new Return("a tight crowd", 10, i -> new Vec3(Math.cos(i * 2.4) * i * 0.09, 1.6 + Math.sin(i * 2.4) * i * 0.09, 11), 5, i -> 0, still, 0, 9),
+				new Return("far off", 10, i -> new Vec3(3, 4, 40), 5, i -> 0, still, 0, 7),
+				new Return("hanging in a heap till called", 10, i -> new Vec3(1 + i % 4 * 0.2, 0.5 + i / 4 * 0.15, 11), 5, i -> 1 + i % 5 * 1.5, still, 0, 16),
+				new Return("called one by one", 10, i -> new Vec3(0, 1.5, 14), 5, i -> 9 - i, still, 0, 11), new Return("one late", 10, i -> new Vec3(0, 1.5, 16), 5, i -> i == 4 ? 6 : 0, still, 0, 8),
+				new Return("side by side", 10, i -> new Vec3((i % 5 - 2) * 0.8, 1 + i / 5 * 0.8, 12), 0, i -> 0, still, 0, 8),
+				new Return("round him", 10, i -> new Vec3(Math.cos(i * 0.628) * 2, 1.3, Math.sin(i * 0.628) * 2), 0, i -> 0, still, 0, 14),
+				new Return("he runs and turns", 10, i -> new Vec3(2, 1.5, 18), 5, i -> 0, new Vec3(-0.28, 0, -0.1), 0.06, 11) };
+		for (Return c : all) {
+			for (int fps : c == all[0] ? new int[] { 20, 60, 144, 0 } : new int[] { 20, 60, 0 }) {
+				double alone = fly(helper, c, fps, true, open), together = fly(helper, c, fps, false, open);
+				helper.assertTrue(together - alone <= c.most, c.what + " at " + fps + " fps: the last lands " + (together - alone) + " ticks after one alone");
+			}
+		}
+		helper.succeed();
+	}
+
+	/** When the last one sits (ticks). */
+	private static double fly(GameTestHelper helper, Return c, int fps, boolean alone, RingHome.Sight sight) {
+		RingHome[] f = new RingHome[c.rings];
+		RingHome.Flock flock = new RingHome.Flock();
+		java.util.Random rnd = new java.util.Random(5);
+		int landed = 0, first = alone ? 4 : 0, end = alone ? 5 : c.rings;
+		double t = 0;
+		boolean[] sits = new boolean[c.rings];
+		while (landed < end - first) {
+			t += fps > 0 ? 20.0 / fps : 0.1 + rnd.nextDouble() * rnd.nextDouble() * 2.2;
+			if (t >= 120) {
+				helper.fail(c.what + " at " + fps + " fps: only " + landed + " are home");
+			}
+			java.util.List<RingHome> flying = new java.util.ArrayList<>();
+			for (int i = first; i < end; i++) {
+				boolean hangs = c.what.startsWith("hanging");
+				if (f[i] != null && f[i].waits() && t >= c.leaves.applyAsDouble(i)) {
+					f[i].turn(Vec3.ZERO, java.util.List.of());
+				}
+				if (f[i] == null && (hangs || t >= c.leaves.applyAsDouble(i))) {
+					f[i] = new RingHome(sight, i, c.from.apply(i), Vec3.ZERO, java.util.List.of(), 1).was(new org.joml.Quaternionf(), RingHome.FLY, RingHome.FLY * RingHome.BAND);
+					if (hangs) {
+						f[i].waiting();
+					}
+				}
+				if (f[i] != null && !sits[i]) {
+					flying.add(f[i]);
+				}
+			}
+			Vec3 feet = c.run.scale(t);
+			flock.step(t, Hand.of(feet, c.turn * t, true), Hand.of(feet, c.turn * t, false), flying);
+			for (RingHome a : flying) {
+				if (a.landed(t)) {
+					sits[a.ring] = true;
+					landed++;
+				}
+				for (RingHome b : flying) {
+					if (b.ring > a.ring && !(a.onArm() && b.onArm()) && t - (c.what.startsWith("hanging") ? 0 : 1) * Math.max(c.leaves.applyAsDouble(a.ring), c.leaves.applyAsDouble(b.ring)) >= c.apartAfter) {
+						double air = RingHome.apart(a, b);
+						if (air <= 0.01) {
+							helper.fail(c.what + " at " + fps + " fps, tick " + t + ": " + a.ring + " and " + b.ring + " touch (" + air + ")");
+						}
+					}
+				}
+			}
+		}
+		return t;
 	}
 }

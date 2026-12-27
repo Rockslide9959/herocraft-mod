@@ -1,0 +1,31 @@
+// v0.18.11 The Incursion: the Multiverse Gate's textures and models and the Latverian Shard. node scratchpad/incursion/make_gate_assets.js
+const fs = require('fs'), path = require('path'), P = require('./pnglib.js');
+const A = path.join(__dirname, '../../src/main/resources/assets/projecthero/');
+const h = (x, y, s) => { let v = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1440662683)) | 0; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+const tex = (file, W, f) => { const px = Buffer.alloc(W * W * 4); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const c = f(x, y); px.set([...c.slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(v)))), c.length > 3 ? c[3] : 255], (y * W + x) * 4); } P.write(A + 'textures/' + file, W, W, px); };
+// a plate: lit upper left edge, dark lower right one, brushed grain, rivets in the corners
+const plate = (lo, hi, s, seam) => (x, y) => { let k = .42 + .22 * h(x >> 1, y, s) + .12 * h(x, y >> 2, s + 1); if (x === 0 || y === 0) k += .3; if (x === 15 || y === 15) k -= .28; if (seam && (y === 7)) k -= .2; if (seam && y === 8) k += .14; const cx = x < 8 ? x : 15 - x, cy = y < 8 ? y : 15 - y; if (cx === 2 && cy === 2) k += .36; if (cx === 3 && cy === 3 && x > 7 === y > 7) k -= .16; return lo.map((v, i) => v + (hi[i] - v) * k); };
+tex('block/multiverse_gate_steel.png', 16, plate([20, 24, 28], [104, 114, 122], 3, true));
+tex('block/multiverse_gate_brass.png', 16, plate([60, 38, 12], [226, 172, 78], 7, false));
+tex('block/multiverse_gate_core.png', 16, (x, y) => { const w = Math.sin(x * .9 + Math.sin(y * .7) * 1.6) * .5 + .5, k = .35 + .5 * w + .2 * (h(x, y, 5) - .5); return [205 + 50 * k, 128 + 110 * k, 18 + 110 * k * k]; });
+// the shard: a green sliver with a hint of another sky in it
+const S = ['................', '..........cc....', '.........cwd....', '........cwgd....', '.......cwggd....', '......cwgGgd....', '.....cwgGGgd....', '....cwgGbGgd....', '....cgGbBbgd....', '...cwgGbBGgd....', '...cgGbBGgd.....', '...cgGGGgd......', '...cgGGgd.......', '....dggd........', '.....dd.........', '................'];
+const C = { c: [150, 255, 178], w: [226, 255, 232], g: [44, 190, 88], G: [18, 128, 58], b: [16, 70, 60], B: [120, 190, 240], d: [6, 58, 30] };
+tex('item/latverian_shard.png', 16, (x, y) => C[S[y][x]] || [0, 0, 0, 0]);
+// ---- the machine: [x, y, z, w, h, d, material] in 1/16, middle at 0
+const B = [[-8, 0, -8, 16, 3, 16, 'steel'], [-7, 3, -7, 14, 1.5, 14, 'brass'], [-6.5, 4.5, -6, 13, 6, 12, 'steel'], [-6.7, 6, -3.5, 13.4, 2.6, 7, 'core'], [-3, 5.4, 5.6, 6, 3.4, .8, 'core'], [-7.5, 13, -8, 15, 1.4, 2, 'steel'], [-7.5, 13, 6, 15, 1.4, 2, 'steel'], [-1.4, 13.6, -9, 2.8, 2.8, 12, 'steel'], [-2, 13, -10.6, 4, 4, 2, 'brass'], [-1.1, 13.9, -11, 2.2, 2.2, .6, 'core']];
+for (const x of [-8, 6]) for (const z of [-8, 6]) B.push([x, 3, z, 2, 11, 2, 'brass']);
+const r = v => Math.round(v * 1000) / 1000, el = (x, y, z, w, hh, d, m, rot) => { const uv = (a, b) => [0, 0, r(Math.min(16, a)), r(Math.min(16, b))], t = { texture: '#' + m }; const e = { from: [r(x + 8), r(y), r(z + 8)], to: [r(x + 8 + w), r(y + hh), r(z + 8 + d)], faces: { north: { uv: uv(w, hh), ...t }, south: { uv: uv(w, hh), ...t }, east: { uv: uv(d, hh), ...t }, west: { uv: uv(d, hh), ...t }, up: { uv: uv(w, d), ...t }, down: { uv: uv(w, d), ...t } } }; if (rot) e.rotation = rot; if (m === 'core') { e.shade = false; } return e; };
+const E = B.map(b => el(...b));
+for (let i = 0; i < 12; i++) { const a = i * 30, c = Math.cos(a * Math.PI / 180) * 5.2, s = 15 + Math.sin(a * Math.PI / 180) * 5.2; const q = ((a + 45) % 90) - 45, ang = [-45, -22.5, 0, 22.5, 45].reduce((b, v) => Math.abs(v - q) < Math.abs(b - q) ? v : b, 0); E.push(el(c - 1.3, s - 1.3, -2.2, 2.6, 2.6, 4.4, i % 3 ? 'brass' : 'steel', ang ? { origin: [r(c + 8), r(s), 8], axis: 'z', angle: ang } : null)); }
+const J = (f, o) => { const p = f; fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o, null, 2) + '\n'); }, D = path.join(__dirname, '../../src/main/resources/data/');
+const T = { steel: 'projecthero:block/multiverse_gate_steel', brass: 'projecthero:block/multiverse_gate_brass', core: 'projecthero:block/multiverse_gate_core', particle: 'projecthero:block/multiverse_gate_steel' };
+J(A + 'models/block/multiverse_gate.json', { ambientocclusion: false, textures: T, elements: E, display: { gui: { rotation: [24, 215, 0], translation: [0, -2, 0], scale: [.56, .56, .56] }, ground: { translation: [0, 2, 0], scale: [.3, .3, .3] }, fixed: { scale: [.55, .55, .55] }, thirdperson_righthand: { rotation: [75, 45, 0], translation: [0, 2, 0], scale: [.35, .35, .35] }, firstperson_righthand: { rotation: [0, 45, 0], scale: [.4, .4, .4] }, firstperson_lefthand: { rotation: [0, 225, 0], scale: [.4, .4, .4] } } });
+J(A + 'models/block/multiverse_gate_scene.json', { textures: { particle: T.particle }, elements: [] }); // the scene draws it itself
+J(A + 'models/item/multiverse_gate.json', { parent: 'projecthero:block/multiverse_gate' });
+J(A + 'models/item/latverian_shard.json', { parent: 'minecraft:item/generated', textures: { layer0: 'projecthero:item/latverian_shard' } });
+J(A + 'models/item/heliodor_spawn_egg.json', { parent: 'minecraft:item/template_spawn_egg' });
+const V = {}; for (const [f, y] of [['north', 0], ['east', 90], ['south', 180], ['west', 270]]) { V[`facing=${f},lit=false`] = { model: 'projecthero:block/multiverse_gate', ...(y ? { y } : {}) }; V[`facing=${f},lit=true`] = { model: 'projecthero:block/multiverse_gate_scene' }; }
+J(A + 'blockstates/multiverse_gate.json', { variants: V });
+J(D + 'projecthero/loot_table/blocks/multiverse_gate.json', { type: 'minecraft:block', pools: [{ rolls: 1, entries: [{ type: 'minecraft:item', name: 'projecthero:multiverse_gate' }], conditions: [{ condition: 'minecraft:survives_explosion' }] }] });
+J(D + 'projecthero/recipe/multiverse_gate.json', { type: 'minecraft:crafting_shaped', category: 'misc', pattern: ['RSR', 'NCN', 'OEO'], key: { R: { item: 'projecthero:hero_alloy_ingot' }, S: { item: 'minecraft:nether_star' }, N: { item: 'minecraft:netherite_ingot' }, C: { item: 'minecraft:conduit' }, O: { item: 'minecraft:crying_obsidian' }, E: { item: 'minecraft:end_crystal' } }, result: { id: 'projecthero:multiverse_gate', count: 1 } });

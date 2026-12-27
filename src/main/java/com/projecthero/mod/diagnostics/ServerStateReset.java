@@ -283,6 +283,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.blackpanther.BlackPantherMod.clearSessionState(); // v0.17.3 (v0.17.7: + Ancestral Plane dreams, pending wake-ups, slot builds)
 		com.projecthero.mod.undead.UndeadMod.clearSessionState(); // v0.17.3
 		com.projecthero.mod.saiyan.SaiyanMod.clearSessionState(); // v0.17.3
+		com.projecthero.mod.incursion.Incursion.clearStatics(); // v0.18.11: The Incursion -- machines pressed once, the running scene
 		com.projecthero.mod.cinematic.Cinematics.clearStatics(); // v0.18.5: running cutscenes (UUID-keyed)
 		com.projecthero.mod.saiyan.trial.VegetaTrial.clearSessionState(); // v0.18.7: Vegeta's Saiyan Blood trials (UUIDs, boss bars)
 		com.projecthero.mod.viltrumite.ViltrumScout.clearStatics(); // v0.18.7: the scout's timer bar (players)

@@ -42,7 +42,7 @@ final class RingShapes {
 		}
 	}
 
-	static final float FLY = 0.30f, BAND = 0.20f;
+	static final float FLY = com.projecthero.mod.shangchi.rings.RingHome.FLY, BAND = com.projecthero.mod.shangchi.rings.RingHome.BAND;
 	private static final Vec3 UP = new Vec3(0, 1, 0);
 
 	private RingShapes() {
@@ -145,7 +145,7 @@ final class RingShapes {
 				int k = idx / 2; // 0 = the one on the ground
 				Vec3 foot = tr.shoe(p, right, partial), ground = tr.stilt(p, right, partial);
 				Vec3 d = foot.subtract(ground);
-				double f = k == 0 ? 0.015 : (k + 0.0) / 4.0;
+				double f = k == 0 ? 0.015 : Math.min(1, k / Math.max(1, tr.stilts.per(partial) - 1));
 				out.at(ground.add(d.scale(f)), k == 0 || d.lengthSqr() < 0.01 ? UP : d.normalize(), 0.24f + (4 - k) * 0.035f + (k == 0 ? 0.08f : 0f));
 				out.spin(time * (k % 2 == 0 ? 0.11 : -0.11) + idx);
 			}

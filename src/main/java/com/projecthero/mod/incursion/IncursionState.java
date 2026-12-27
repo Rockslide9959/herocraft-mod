@@ -1,0 +1,90 @@
+package com.projecthero.mod.incursion;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** v0.18.11: where this world's Incursion stands ({@code data/projecthero_incursion.dat}). Everything a restart needs is in here. */
+public final class IncursionState extends SavedData {
+	private static final SavedData.Factory<IncursionState> FACTORY = new SavedData.Factory<>(IncursionState::new, IncursionState::load,
+			DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
+
+	public enum Phase {
+		/** Nothing going on. */
+		NONE,
+		/** The opening scene plays round the machine. */
+		SCENE,
+		/** The other Earth is on its way. */
+		COUNTDOWN
+	}
+
+	public Phase phase = Phase.NONE;
+	/** Where the machine stands or stood, and which way it fired. */
+	public BlockPos gate = BlockPos.ZERO;
+	public Direction facing = Direction.NORTH;
+	/** Overworld game time the scene began, and whether it is the short one. */
+	public long sceneStart;
+	public boolean shortScene;
+	/** Ticks with somebody online until the other Earth arrives, and how many there were at first. */
+	public int remaining, total;
+	public boolean witchBeaten;
+	/** Ticks with somebody online before the next one can be started. */
+	public int rest;
+	public int started;
+
+	public static IncursionState get(MinecraftServer server) {
+		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "projecthero_incursion");
+	}
+
+	public boolean running() {
+		return phase != Phase.NONE;
+	}
+
+	/** 1 on the first day. */
+	public int day() {
+		return phase == Phase.NONE ? 0 : 1 + Math.max(0, total - Math.max(1, remaining)) / Incursion.DAY;
+	}
+
+	public int days() {
+		return Math.max(1, (total + Incursion.DAY - 1) / Incursion.DAY);
+	}
+
+	public static IncursionState load(CompoundTag tag, HolderLookup.Provider registries) {
+		IncursionState s = new IncursionState();
+		try {
+			s.phase = Phase.valueOf(tag.getString("Phase"));
+		} catch (IllegalArgumentException e) {
+			s.phase = Phase.NONE;
+		}
+		s.gate = BlockPos.of(tag.getLong("Gate"));
+		Direction d = Direction.byName(tag.getString("Facing"));
+		s.facing = d == null || d.getAxis().isVertical() ? Direction.NORTH : d;
+		s.sceneStart = tag.getLong("SceneStart");
+		s.shortScene = tag.getBoolean("ShortScene");
+		s.remaining = tag.getInt("Remaining");
+		s.total = tag.getInt("Total");
+		s.witchBeaten = tag.getBoolean("WitchBeaten");
+		s.rest = tag.getInt("Rest");
+		s.started = tag.getInt("Started");
+		return s;
+	}
+
+	@Override
+	public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+		tag.putString("Phase", phase.name());
+		tag.putLong("Gate", gate.asLong());
+		tag.putString("Facing", facing.getName());
+		tag.putLong("SceneStart", sceneStart);
+		tag.putBoolean("ShortScene", shortScene);
+		tag.putInt("Remaining", remaining);
+		tag.putInt("Total", total);
+		tag.putBoolean("WitchBeaten", witchBeaten);
+		tag.putInt("Rest", rest);
+		tag.putInt("Started", started);
+		return tag;
+	}
+}

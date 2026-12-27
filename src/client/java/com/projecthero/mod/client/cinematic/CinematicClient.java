@@ -5,11 +5,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.projecthero.mod.cinematic.CameraKey;
 import com.projecthero.mod.cinematic.CinematicPayload;
 import com.projecthero.mod.cinematic.CinematicScript;
+import com.projecthero.mod.cinematic.CinematicSkipPayload;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -110,11 +113,70 @@ public final class CinematicClient {
 				}
 			}
 		});
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> { // v0.18.11
+			for (Playing s : new ArrayList<>(PLAYING.values())) {
+				CinematicFx fx = s.fx();
+				if (fx != null) {
+					fx.solid(ctx, s, s.time(ctx.tickCounter().getGameTimeDeltaPartialTick(false)));
+				}
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(CinematicSkipPayload.TYPE, (p, ctx) -> ctx.client().execute(() -> votes = p));
 		com.projecthero.mod.client.cutscene.CutsceneHands.register(CinematicClient::active);
 	}
 
 	public static void register(String scriptId, CinematicFx fx) {
 		FX.put(scriptId, fx);
+	}
+
+	/** v0.18.11: who of the people in this player's scene wants to skip it, as the server last said. */
+	private static CinematicSkipPayload votes;
+	private static boolean spaceDown;
+
+	/** Keys do nothing in a scene, so the jump key is read from the keyboard itself. */
+	private static void skipKey(Minecraft mc, Playing m) {
+		if (m == null || !m.script.skippable()) {
+			votes = null;
+			spaceDown = true; // (one held from before doesn't count)
+			return;
+		}
+		InputConstants.Key k = KeyBindingHelper.getBoundKeyOf(mc.options.keyJump);
+		boolean down = mc.screen == null && k.getType() == InputConstants.Type.KEYSYM && k.getValue() >= 0
+				&& InputConstants.isKeyDown(mc.getWindow().getWindow(), k.getValue());
+		if (down && !spaceDown && ClientPlayNetworking.canSend(CinematicSkipPayload.TYPE)) {
+			ClientPlayNetworking.send(new CinematicSkipPayload(0, 0));
+		}
+		spaceDown = down;
+	}
+
+	/** v0.18.11: of several people in the same scene, one draws it: is it {@code s}? */
+	public static boolean draws(Playing s) {
+		for (Playing o : PLAYING.values()) {
+			if (o.owner < s.owner && o.script == s.script && o.focus.equals(s.focus)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** v0.18.11: the field of view this player's scene wants, or 0. */
+	public static double fov(float partial) {
+		Playing m = mine();
+		CinematicFx fx = m == null ? null : m.fx();
+		double[] v = fx == null ? null : fx.view(m, m.time(partial));
+		return v == null ? 0 : v[6];
+	}
+
+	/** v0.18.11: how much daylight the scenes near by take away, 0..1. */
+	public static float dim(float partial) {
+		float most = 0;
+		for (Playing s : PLAYING.values()) {
+			CinematicFx fx = s.fx();
+			if (fx != null) {
+				most = Math.max(most, fx.dim(s, s.time(partial)));
+			}
+		}
+		return most;
 	}
 
 	static void accept(CinematicPayload p) {
@@ -229,6 +291,7 @@ public final class CinematicClient {
 	}
 
 	private static void endTick(Minecraft mc) {
+		skipKey(mc, mine());
 		if (PLAYING.isEmpty()) {
 			return;
 		}
@@ -287,6 +350,11 @@ public final class CinematicClient {
 			return null;
 		}
 		float t = m.time(partial);
+		CinematicFx own = m.fx();
+		double[] view = own == null ? null : own.view(m, t);
+		if (view != null) {
+			return look(player, new Vec3(view[0], view[1], view[2]), new Vec3(view[3], view[4], view[5]));
+		}
 		CameraKey k = m.script.camera(t);
 		Vec3 focus = m.anchor.add(m.script.focus(t, m.extra, m.yaw));
 		double ang = Math.toRadians(m.yaw + k.yaw());
@@ -318,6 +386,21 @@ public final class CinematicClient {
 		return new double[] { cam.x, cam.y, cam.z, yaw, Mth.clamp(pitch, -89f, 89f) };
 	}
 
+	/** From {@code eye} to {@code at}, moved in front of a wall between them. */
+	private static double[] look(Player player, Vec3 eye, Vec3 at) {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 d = at.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		if (mc.level != null) {
+			BlockHitResult hit = mc.level.clip(new ClipContext(at, eye, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
+			if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceTo(eye) > 0.05) {
+				double keep = Math.max(0.6, hit.getLocation().distanceTo(at) - 0.3);
+				eye = at.subtract(d.normalize().scale(keep));
+			}
+		}
+		return new double[] { eye.x, eye.y, eye.z, yaw, Mth.clamp(pitch, -89f, 89f) };
+	}
+
 	/** The owner's screen: the letterbox bars and the scene's own titles. Called instead of the HUD while a scene has the camera. */
 	public static void hud(GuiGraphics g, float partial) {
 		if (other != null && other.active()) {
@@ -339,6 +422,18 @@ public final class CinematicClient {
 			g.fill(0, 0, w, bar, 0xFF000000);
 			g.fill(0, h - bar, w, h, 0xFF000000);
 		}
+		if (m.script.skippable() && t > 20 && t < m.script.length - 10) { // v0.18.11
+			CinematicSkipPayload v = votes;
+			net.minecraft.network.chat.Component key = KeyBindingHelper.getBoundKeyOf(mc().options.keyJump).getDisplayName();
+			net.minecraft.network.chat.Component line = v != null && v.of() > 1
+					? net.minecraft.network.chat.Component.translatable("hud.projecthero.cinematic.skip_votes", key, v.votes(), v.of())
+					: net.minecraft.network.chat.Component.translatable("hud.projecthero.cinematic.skip", key);
+			g.drawString(mc().font, line, w - mc().font.width(line) - 8, h - Math.max(12, bar / 2 + 4), 0xFF9AA39E, false);
+		}
+	}
+
+	private static Minecraft mc() {
+		return Minecraft.getInstance();
 	}
 
 	/**

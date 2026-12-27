@@ -40,7 +40,9 @@ public final class CityPlaces {
 
 	/** What people go out for. */
 	public enum Outing {
-		LUNCH, SHOP, PARK, SCHOOL, STATION
+		LUNCH, SHOP, PARK, SCHOOL, STATION,
+		/** Up and down the avenues in the middle of the City. Its spots belong to no building: {@code lot} is a stretch of pavement, -2 and below. */
+		AVENUE
 	}
 
 	public final StreetNet net;
@@ -135,8 +137,10 @@ public final class CityPlaces {
 			if (plan.type[d] == District.MARKET || plan.type[d] == District.DOWNTOWN) {
 				int[] q = plan.crossing(d);
 				busy.add(new BlockPos(plan.cx + q[0], plan.level[d], plan.cz + q[1]));
+				promenade(plan, q);
 			}
 		}
+		busy.sort(java.util.Comparator.comparingDouble(b -> Math.hypot(b.getX() - plan.cx, b.getZ() - plan.cz))); // the middle of the City first
 		fillOrder(plan, found);
 		indoors.clear();
 	}
@@ -169,7 +173,7 @@ public final class CityPlaces {
 		}
 	}
 
-	private static BlockPos world(CityPlan plan, Lot l, int x, int y, int z) {
+	static BlockPos world(CityPlan plan, Lot l, int x, int y, int z) {
 		return new BlockPos(plan.cx + l.toU(x, z), l.level() + y, plan.cz + l.toV(x, z));
 	}
 
@@ -282,6 +286,33 @@ public final class CityPlaces {
 			outings.get(o).add(new Spot(lot, p));
 			if (also != null) {
 				outings.get(also).add(new Spot(lot, p));
+			}
+		}
+	}
+
+	/** How far from a busy crossing people stroll, in stretches this long. */
+	private static final int STRETCH = 36;
+
+	/** Both pavements of the four avenues that meet at a crossing. */
+	private void promenade(CityPlan plan, int[] q) {
+		List<Spot> all = outings.get(Outing.AVENUE);
+		int stretch = all.isEmpty() ? -2 : all.get(all.size() - 1).lot() - 1;
+		for (int arm = 0; arm < 4; arm++) {
+			int du = new int[] {1, 0, -1, 0}[arm];
+			int dv = new int[] {0, 1, 0, -1}[arm];
+			for (int far = 0; far < 2; far++) {
+				for (int side = -1; side <= 1; side += 2) {
+					for (int k = 0; k < STRETCH; k += 3) {
+						int on = 9 + far * STRETCH + k;
+						int off = side * (6 + k / 3 % 2);
+						int u = q[0] + du * on - dv * off;
+						int v = q[1] + dv * on + du * off;
+						if (plan.surfaceAt(u, v) == CityPlan.PAVEMENT && !plan.water(u, v)) {
+							all.add(new Spot(stretch, new BlockPos(plan.cx + u, (int) Math.floor(plan.groundAt(u, v) + 0.26) + 1, plan.cz + v)));
+						}
+					}
+					stretch--;
+				}
 			}
 		}
 	}

@@ -16,6 +16,7 @@ public final class CityConfig {
 			.introduce(1, "v0.16.2 City part B: repair, cops, doctor, firefighter, bank, Daily Bulletin")
 			.custom(2, "v0.18.11 City v2: builders come 30 seconds after the last damage, and a City's size sets how many it has",
 					CityConfig::teamsOfBuilders)
+			.custom(3, "v0.18.11 City v2: more people in a big City (250 to 500)", CityConfig::morePeople)
 			.build();
 
 	private static CityConfig instance = new CityConfig();
@@ -38,7 +39,7 @@ public final class CityConfig {
 		/** The map is split into squares this wide, with at most one City in each (about two in three have one). */
 		public int spacingBlocks = 3200;
 		/** How many villagers a new City starts out with (at 600 blocks; a smaller or larger one has its share). */
-		public int villagers = 250;
+		public int villagers = 500;
 		/** Villagers of a big City have names, homes, jobs and a day of their own. Off: ordinary villagers. */
 		public boolean villagerLives = true;
 	}
@@ -155,6 +156,13 @@ public final class CityConfig {
 		}
 		if (repair.get("workersPerCity") instanceof JsonPrimitive p && p.isNumber() && p.getAsInt() != 2) {
 			repair.addProperty("builders", p.getAsInt());
+		}
+	}
+
+	/** Config step 3: only a file that still has the old default gets the new one. */
+	private static void morePeople(JsonObject file, JsonObject defaults) {
+		if (file.get("bigCity") instanceof JsonObject big && big.get("villagers") instanceof JsonPrimitive p && p.isNumber() && p.getAsInt() == 250) {
+			big.remove("villagers");
 		}
 	}
 
