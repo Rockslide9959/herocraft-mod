@@ -748,6 +748,10 @@ final class Tasks {
 					.noneMatch(x -> x.city == shift.city && x.task instanceof Hunt h && h != this && h.wanted == w)).toList();
 			wanted = all.isEmpty() ? null : all.get(level.random.nextInt(all.size()));
 			name = wanted != null ? wanted.name : level.random.nextInt(1000);
+			if (wanted == null && who().equals(CityOffice.crook(shift.crook))) {
+				name++;
+			}
+			shift.crook = name;
 		}
 
 		Component who() {
@@ -781,6 +785,11 @@ final class Tasks {
 				return State.DONE;
 			}
 			return e.isRemoved() ? State.LOST : State.GOING;
+		}
+
+		/** Over the head and the name of whoever stands there. */
+		BlockPos sign() {
+			return target == null ? place : place.above();
 		}
 
 		void bring(ServerLevel level, ServerPlayer p) {
@@ -900,7 +909,7 @@ final class Tasks {
 
 		@Override
 		void marks(ServerLevel level, List<JobPayloads.Mark> out) {
-			out.add(new JobPayloads.Mark(place, found < CLUES ? tr("case.mark") : who()));
+			out.add(new JobPayloads.Mark(sign(), found < CLUES ? tr("case.mark") : who()));
 		}
 
 		@Override
@@ -963,7 +972,7 @@ final class Tasks {
 
 		@Override
 		void marks(ServerLevel level, List<JobPayloads.Mark> out) {
-			out.add(new JobPayloads.Mark(place, who()));
+			out.add(new JobPayloads.Mark(sign(), who()));
 		}
 
 		@Override

@@ -22,6 +22,8 @@ public final class Shift {
 	int turn;
 	/** Ticks until the next task. */
 	int pause = 40;
+	/** The crook of the last case or bounty, so the next one is somebody else. */
+	int crook = -1;
 	/** Ticks outside the City. */
 	int away;
 	Task task;

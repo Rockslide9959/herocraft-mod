@@ -100,6 +100,7 @@ public final class CityJobs {
 			VIEWS.remove(p.getUUID());
 			Shift s = SHIFTS.remove(p.getUUID());
 			if (s != null) {
+				p.setAttached(SAVED, s.save()); // (saved with the player right after this)
 				drop(server, s);
 			}
 		});
@@ -113,6 +114,10 @@ public final class CityJobs {
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (Shift s : SHIFTS.values()) {
+				ServerPlayer p = server.getPlayerList().getPlayer(s.player);
+				if (p != null) {
+					p.setAttached(SAVED, s.save());
+				}
 				drop(server, s); // fires out, stones back, patients up: before the world is saved
 			}
 		});

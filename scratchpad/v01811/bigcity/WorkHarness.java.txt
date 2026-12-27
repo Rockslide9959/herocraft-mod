@@ -141,6 +141,10 @@ public final class WorkHarness {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
+		var mine = Minecraft.getInstance().player;
+		if (mine != null && mine.position().distanceTo(p.position()) > 0.7) {
+			p.absMoveTo(mine.getX(), mine.getY(), mine.getZ()); // the camera glides through fences, the server would hold it back
+		}
 		Shift s = CityJobs.shift(p);
 		if (s == null || CityJobs.tasks(p, job) - before >= goal || ++ticks > 5500) {
 			log(s == null ? "no shift" : ticks > 5500 ? "too long at " + (s.task == null ? null : s.task.text().getString()) : "all tasks done");
@@ -385,6 +389,8 @@ public final class WorkHarness {
 			p.onUpdateAbilities();
 		}));
 		BigCityHarness.step(30, () -> BigCityHarness.use(Model.Mark.JOB_BOARD));
+		BigCityHarness.until(5, 200, () -> {
+		}, () -> Minecraft.getInstance().screen != null);
 		BigCityHarness.step(5, () -> log("screen " + Minecraft.getInstance().screen));
 		BigCityHarness.sizes("jobs");
 		BigCityHarness.window(1280, 720, 2);
@@ -474,9 +480,15 @@ public final class WorkHarness {
 						}
 					}
 				}));
+				BigCityHarness.until(30, 600, () -> {
+				}, () -> Minecraft.getInstance().level.getEntity(foe) != null);
 				BigCityHarness.step(30, () -> {
 					Minecraft mc = Minecraft.getInstance();
 					mc.options.hideGui = false;
+					if (mc.level.getEntity(foe) == null) {
+						log("no " + kind + " to be seen");
+						return;
+					}
 					log("trade " + mc.gameMode.interact(mc.player, mc.level.getEntity(foe), net.minecraft.world.InteractionHand.MAIN_HAND));
 				});
 				BigCityHarness.step(2, () -> BigCityHarness.grab(SHOTS, "trade_" + kind + "_" + rep));

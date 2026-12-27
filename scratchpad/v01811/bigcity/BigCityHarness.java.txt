@@ -326,6 +326,10 @@ public final class BigCityHarness implements ClientModInitializer {
 				if (plan == null) {
 					until(100, 2400, () -> go(Vec3.atCenterOf(oldMid).add(0, 2, 0), Vec3.atCenterOf(oldMid).add(8, 2, 0)), BigCityHarness::drawn);
 				}
+				else {
+					int[] m = plan.crossing(4);
+					until(100, 2400, () -> go(at(m[0], m[1] + 30, 2.4), at(m[0], m[1], 2)), BigCityHarness::drawn);
+				}
 				com.projecthero.mod.city.jobs.WorkHarness.starts(oldMid);
 			}
 			case "board" -> com.projecthero.mod.city.jobs.WorkHarness.board();
