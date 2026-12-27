@@ -41,7 +41,7 @@ final class GalactusStudio {
 	private static volatile int frames;
 	private static long since;
 	private static int sinceFrames;
-	private static final double Y = -60;
+	private static final double GROUND = -60, Y = GROUND + 7.7; // Y: the rig's floor line, his soles hang 16 units (7.6 blocks) below it
 	private static final List<Runnable> steps = new ArrayList<>();
 	private static final StringBuilder fps = new StringBuilder();
 
@@ -220,7 +220,7 @@ final class GalactusStudio {
 				d.setEyes(0.55f);
 				d.setLook(new Vec3(0.5, Y + 52, 80));
 				l.addFreshEntity(d);
-				BlockPos b = new BlockPos(0, (int) Y, 60);
+				BlockPos b = new BlockPos(0, (int) GROUND, 60);
 				l.setBlockAndUpdate(b, Blocks.QUARTZ_BLOCK.defaultBlockState());
 				l.setBlockAndUpdate(b.above(), GalactusBlocks.HELMET_CREST.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.SOUTH));
 				p.getInventory().setItem(0, new ItemStack(GalactusBlocks.HELMET_CREST));
@@ -237,7 +237,7 @@ final class GalactusStudio {
 		switch (stage) {
 			case 0 -> { // round him
 				double deg = k * 360.0 / 200;
-				view(round(deg, 82, 30 + 8 * Math.sin(Math.toRadians(deg))), new Vec3(0.5, Y + 32.5, 0.5));
+				view(round(deg, 92, 27 + 8 * Math.sin(Math.toRadians(deg))), new Vec3(0.5, Y + 28.5, 0.5));
 				if (k > 1) {
 					grab("turntable", String.format("f%05d.png", frame++));
 				}
@@ -268,8 +268,8 @@ final class GalactusStudio {
 				int side = m / 8 - 2;
 				if (side >= 0) {
 					double[] deg = { 0, 45, 100, 200 };
-					double r = side == 2 ? 80 : 74;
-					view(round(deg[Math.min(3, side)], r, side == 1 ? 12 : 40), new Vec3(0.5, Y + 34, q.lean > 0.5 ? 10 : 0));
+					double r = side == 2 ? 90 : 84;
+					view(round(deg[Math.min(3, side)], r, side == 1 ? 8 : 36), new Vec3(0.5, Y + 29, q.lean > 0.5 ? 10 : 0));
 					if (m % 8 == 6) {
 						grab("poses", String.format("%d_%s_%d.png", i, q.name, side));
 					}
@@ -277,10 +277,10 @@ final class GalactusStudio {
 			}
 			case 3 -> { // close-ups: face, cracks, chest, plate, skirt, boots; the trophy
 				Object[][] v = { { "face_cracked", round(8, 15, 50), new Vec3(0.5, Y + 53, 0) }, { "chest_core", round(0, 26, 40), new Vec3(0.5, Y + 40, 0) },
-						{ "belt_skirt", round(-15, 28, 24), new Vec3(0.5, Y + 25, 0) }, { "boots", round(30, 26, 8), new Vec3(0.5, Y + 7, 0) },
+						{ "belt_skirt", round(-15, 28, 24), new Vec3(0.5, Y + 25, 0) }, { "boots", round(30, 34, 6), new Vec3(0.5, Y + 3, 0) },
 						{ "plate", round(60, 24, 54), new Vec3(8, Y + 45, 0) }, { "back", round(180, 34, 42), new Vec3(0.5, Y + 42, 0) },
-						{ "from_the_ground", round(10, 24, 1.7), new Vec3(0.5, Y + 42, 0) }, { "far", round(20, 200, 20), new Vec3(0.5, Y + 32, 0) },
-						{ "trophy", new Vec3(1.6, Y + 2.1, 62.4), new Vec3(0.5, Y + 1.4, 60.5) }, { "trophy_side", new Vec3(2.8, Y + 2.0, 60.9), new Vec3(0.5, Y + 1.4, 60.5) } };
+						{ "from_the_ground", round(10, 26, -5.9), new Vec3(0.5, Y + 42, 0) }, { "far", round(20, 200, 20), new Vec3(0.5, Y + 32, 0) },
+						{ "trophy", new Vec3(1.6, GROUND + 2.1, 62.4), new Vec3(0.5, GROUND + 1.4, 60.5) }, { "trophy_side", new Vec3(2.8, GROUND + 2.0, 60.9), new Vec3(0.5, GROUND + 1.4, 60.5) } };
 				int i = k / 10;
 				if (i >= v.length) {
 					mc.options.enableVsync().set(false);

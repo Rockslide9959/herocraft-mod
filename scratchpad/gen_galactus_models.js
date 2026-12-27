@@ -488,7 +488,7 @@ function finish(M, id, blocks, filter) {
 function buildGalactus() {
 	const M = new Model('galactus', { TW: 2048, D: 4 });
 	const P = {
-		footH: -11, footLen: 20, footW: 12, shinLen: 31, shinW: 10.5, shinD: 11, thighLen: 37, thighW: 13, thighD: 14, legX: 13.2, legOut: 0, // soles at y = -16 (galactus_kirby.js SOLE)
+		footH: -11, footLen: 20, footW: 12, shinLen: 31, shinW: 10.5, shinD: 11, thighLen: 37, thighW: 13, thighD: 14, legX: 12, legOut: 5.5, // soles at y = -16 (galactus_kirby.js SOLE)
 		pelvisH: 10, pelvisW: 28, pelvisD: 16, waistH: 9, waistW: 25, waistD: 15, chestH: 26, chestW: 38, chestD: 20,
 		neckH: 4, neckW: 12, headW: 15, headH: 19, headD: 16, headSink: 3,
 		armW: 12, armD: 12, upperLen: 21, foreLen: 18, foreW: 13, handLen: 9.5, handT: 6.4, handW: 13.5, fingerLen: 10.5, armOut: 9, shIn: 3, detailHand: true,

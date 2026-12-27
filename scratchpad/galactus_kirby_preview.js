@@ -65,7 +65,7 @@ const POSES = {
 const VIEWS = {
 	front: [0, 4], side: [90, 4], back: [180, 4], quarter: [35, 6], quarterl: [-35, 6], backq: [145, 8], below: [20, -30], above: [30, 40],
 	face: [0, 0, /^(head|helmet|prong|crest|neck|cracks)/], faceq: [38, 4, /^(head|helmet|prong|crest|neck)/], headside: [90, 2, /^(head|helmet|prong|crest|neck)/], headback: [180, 4, /^(head|helmet|prong|crest|neck)/], mask: [0, 0, /^head$/],
-	chest: [0, 0, /^(chest|waist|yoke|hips)/], skirt: [0, 0, /^(hips|thigh)/], boots: [25, 10, /^(shin|foot)/], hand: [60, 8, /^(forearm_r|hand_r|finger|tip\d_r|thumb)/, /_l$/], arm: [0, 0, /^(arm_r|forearm_r|hand_r|finger|tip\d_r|thumb)/, /_l$/],
+	chest: [0, 0, /^(chest|waist|yoke|hips)/], skirt: [0, 0, /^(hips|skirt|thigh)/], boots: [25, 10, /^(shin|foot)/], hand: [60, 8, /^(forearm_r|hand_r|finger|tip\d_r|thumb)/, /_l$/], arm: [0, 0, /^(arm_r|forearm_r|hand_r|finger|tip\d_r|thumb)/, /_l$/],
 };
 const [out, views, H0, poseName] = process.argv.slice(2);
 const PH = +(H0 || 900), show = process.env.GAL_SHOW ? new RegExp(process.env.GAL_SHOW) : null;

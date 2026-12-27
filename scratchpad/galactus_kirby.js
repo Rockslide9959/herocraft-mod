@@ -181,7 +181,10 @@ function build(M, A, hand) {
 		for (let i = 1; i < PT.length; i++) box('hips', -PT[i][1], PT[i][1], PT[i][0], PT[i - 1][0] + 0.02, ...zz(12.9, 9), B, { p: 'skirt', ol: 'none' });
 	}
 	for (const [s, n] of SIDES) { // each half hangs on its thigh, so a raised leg takes its half with it
-		const t = `thigh_${n}`;
+		// on a bone of its own that takes back the thigh's outward lean, so the skirt keeps its cut
+		const t = `skirt_${n}`, th = M.B[`thigh_${n}`];
+		M.bone(t, th.name, th.pivot.slice(), th.rot.map(v => -v));
+		M.B[`foot_${n}`].rot = th.rot.map(v => -v); // the soles stand flat
 		const HW = [[60.2, 14.8], [57.4, 15.8], [54.4, 16.9], [51.2, 18.1], [47.6, 19.3], [43.6, 20.3], [39.2, 21.0], [34.4, 21.5], [27.4, 21.8]];
 		for (let i = 1; i < HW.length; i++) S(s, t, 0, HW[i][1], HW[i][0], HW[i - 1][0] + 0.02, -9.6 - i * 0.3, 9.4 + i * 0.3, B, { p: 'skirt', ol: 'none' });
 	}
@@ -218,8 +221,8 @@ function build(M, A, hand) {
 		round(t, X, 6.4, 19.0, 50, -6.6, 6.6, 2.4, B, Object.assign(leg('thigh'), { ol: 'none' }));
 		blob(t, ax(0), 36.0, -0.4, 6.6, 14.0, 8.0, B, TH);                                        // the long thigh
 		blob(t, ax(-3.0), 27.6, -3.6, 4.2, 6.8, 4.6, B, leg('quad'));                              // teardrop muscles over the knee
-		blob(t, ax(3.4), 28.8, -3.4, 4.2, 7.0, 4.6, B, leg('quad'));
-		blob(t, ax(0.2), 28.4, 3.4, 5.8, 9.0, 4.6, B, TH);
+		blob(t, ax(2.5), 28.8, -3.4, 4.0, 7.0, 4.6, B, leg('quad'));
+		blob(t, ax(-0.2), 28.4, 3.4, 5.6, 9.0, 4.6, B, TH);
 		blob(sh, ax(0.2), 20.6, -4.2, 4.0, 4.2, 4.2, B, leg('kneecap'));
 		round(sh, X, 5.7, 8.0, 21.6, -6.0, 6.0, 2.0, B, Object.assign(leg('calf'), { ol: 'none' }));
 		blob(sh, ax(2.6), 14.6, 0.8, 4.6, 5.6, 5.8, B, CF);
@@ -520,7 +523,7 @@ function cull(M) {
 
 /** Visible faces of two boxes that share a plane and overlap while showing different paint would flicker: list them (nudge: draw the second one in by a hair). */
 function flicker(M, nudge) {
-	const group = b => ({ shoulder_r: 'chest', shoulder_l: 'chest', waist: 'chest', hips: 'chest', thigh_r: 'chest', thigh_l: 'chest', shin_r: 'chest', shin_l: 'chest', foot_r: 'chest', foot_l: 'chest', neck: 'chest', helmet: 'chest', head: 'chest', crest: 'chest', hand_r: 'forearm_r', hand_l: 'forearm_l' }[b] || b);
+	const group = b => ({ shoulder_r: 'chest', shoulder_l: 'chest', waist: 'chest', hips: 'chest', skirt_r: 'chest', skirt_l: 'chest', thigh_r: 'chest', thigh_l: 'chest', shin_r: 'chest', shin_l: 'chest', foot_r: 'chest', foot_l: 'chest', neck: 'chest', helmet: 'chest', head: 'chest', crest: 'chest', hand_r: 'forearm_r', hand_l: 'forearm_l' }[b] || b);
 	const out = [], cs = M.cubes().filter(c => !c.rot && c.mat !== 'halo' && c.k);
 	for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
 		const a = cs[i], b = cs[j]; if (group(a.bone) !== group(b.bone)) continue;
