@@ -215,6 +215,9 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 			float reach = tips(e, a, t, face, aim, at, tips);
 			fig.to(buffers.getBuffer(clear ? RenderType.entityCutoutNoCull(SuperiorFigure.ARM) : RenderType.entityTranslucent(SuperiorFigure.ARM)), stack.last(), bright, over, seen).arms(fig.body, open, tips, reach, secs, false);
 		}
+		if (e.loaded()) {
+			MachineModel.onBack(buffers.getBuffer(Strands.TYPE), stack.last(), fig.body, .25f, secs * .6f, bright);
+		}
 		webs(e, a, t, at, aim, new Strands(buffers.getBuffer(Strands.TYPE), stack.last()), bright, face);
 		Hex h = hex;
 		h.begin(at, cam.getPosition(), cam.getLeftVector(), cam.getUpVector(), secs);

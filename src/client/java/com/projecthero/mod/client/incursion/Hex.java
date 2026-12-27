@@ -623,10 +623,28 @@ public final class Hex {
 		if (r < .04f) {
 			return;
 		}
-		float[][] pal = green ? PAL_GREEN : PAL_YELLOW;
+		portal(c, n, right, v, r, green ? PAL_GREEN : PAL_YELLOW, green ? GREEN : YELLOW, spin, wob, rot, from);
+	}
+
+	/** One in the colour of a witch. */
+	public void portal(Vec3 c, Vec3 n, Vec3 right, Vec3 v, float r, Ink ink, float spin, float wob) {
+		float[][] pal = PAL_GREEN;
+		if (ink != GREEN) {
+			pal = new float[PAL_GREEN.length][];
+			for (int i = 0; i < pal.length; i++) {
+				float[] p = PAL_GREEN[i];
+				pal[i] = ink == BLUE ? new float[] { p[0] * .8f, p[0] * .5f + p[1] * .28f, p[1] } : new float[] { p[1], p[0] * .5f + p[1] * .06f, p[2] * .5f + p[1] * .07f };
+			}
+		}
+		portal(c, n, right, v, r, pal, ink, spin, wob, 0, 0);
+	}
+
+	private void portal(Vec3 c, Vec3 n, Vec3 right, Vec3 v, float r, float[][] pal, Ink ink, float spin, float wob, float rot, float from) {
+		if (r < .04f) {
+			return;
+		}
 		int cells = Mth.clamp(Math.round(r * 23), 14, 60);
 		float s = 2.4f * r / cells;
-		Ink ink = green ? GREEN : YELLOW;
 		for (int j = 0; j < cells; j++) {
 			for (int i = 0; i < cells; i++) {
 				float x = (i + .5f - cells / 2f) * s, y = (j + .5f - cells / 2f) * s, d = Mth.sqrt(x * x + y * y) / r;

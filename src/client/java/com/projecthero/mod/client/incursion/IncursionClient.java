@@ -76,6 +76,7 @@ public final class IncursionClient {
 		}
 		BattleworldClient.initialize();
 		OtherClient.initialize();
+		MachineClient.initialize();
 		registerCaptain();
 		EntityRendererRegistry.register(IncursionItems.HELIODOR, HeliodorRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.BOLT, HeliodorBoltRenderer::new);
@@ -256,7 +257,7 @@ public final class IncursionClient {
 				g.fill(w - i - 1, i + 1, w - i, h - i - 1, c);
 			}
 		}
-		if (total <= 0) {
+		if (total <= 0 || MachineClient.running()) {
 			return;
 		}
 		int days = Math.max(1, Math.round(total / 24000f)), day = Math.min(days, days - (remaining - 1) / 24000), secs = remaining / 20;

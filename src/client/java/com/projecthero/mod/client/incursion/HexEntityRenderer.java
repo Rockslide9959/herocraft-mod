@@ -59,7 +59,12 @@ public final class HexEntityRenderer extends EntityRenderer<HexEntity> {
 				h.portal(c, UP, EAST, SOUTH, r * g, true, secs * 2.2f, .06f, 0, 0);
 			}
 			case MARK -> { // full when the second ring reaches the first
-				Hex.Ink ink = e.tint() == 0x9A30FF ? Hex.VIOLET : e.tint() == 0xFFC03A ? Hex.GOLD : Hex.GREEN;
+				Hex.Ink ink = switch (e.tint()) {
+					case 0x9A30FF -> Hex.VIOLET;
+					case 0xFFC03A, 0xFFB020 -> Hex.GOLD;
+					case 0xFF3A2A -> Hex.SCARLET;
+					default -> Hex.GREEN;
+				};
 				float k = smooth(0, 4, t) * (1 - smooth(end - 3, end, t));
 				Vec3 c = at.add(0, .07, 0);
 				h.sign(c, r, .16f, ink, k);

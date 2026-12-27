@@ -222,6 +222,10 @@ final class SceneFigure {
 		place.setIdentity();
 		turn(place, yaw);
 		origin = at;
+		if (cape == null) {
+			stack.popPose();
+			return;
+		}
 		if (seat != null) {
 			stack.popPose();
 			stack.pushPose();

@@ -241,7 +241,7 @@ final class SuperiorFx implements CinematicFx {
 	}
 
 	/** The player of this scene themself, with everything they wear, somewhere else. */
-	private static void mate(Minecraft mc, PoseStack stack, MultiBufferSource buffers, Vec3 cam, Playing s, Vec3 at, float yaw, float lean, float partial) {
+	static void mate(Minecraft mc, PoseStack stack, MultiBufferSource buffers, Vec3 cam, Playing s, Vec3 at, float yaw, float lean, float partial) {
 		if (mc.level == null || !(mc.level.getEntity(s.owner) instanceof Player p)) {
 			return;
 		}
@@ -250,7 +250,7 @@ final class SuperiorFx implements CinematicFx {
 		stack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot) - yaw));
 		if (lean != 0) {
 			float b = Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot);
-			stack.translate(0, .7, 0);
+			stack.translate(0, .7 - .55 * clamp((Math.abs(lean) - .9f) / .6f), 0);
 			stack.mulPose(Axis.YP.rotationDegrees(-b));
 			stack.mulPose(Axis.XP.rotation(-lean));
 			stack.mulPose(Axis.YP.rotationDegrees(b));
