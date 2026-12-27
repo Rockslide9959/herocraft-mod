@@ -43,6 +43,14 @@ public final class Hex {
 	private int lits, overs;
 	private long[] order = new long[4096];
 
+	Vec3 camRight() {
+		return camRight;
+	}
+
+	Vec3 camUp() {
+		return camUp;
+	}
+
 	public void begin(Vec3 camera, Vector3f left, Vector3f up, float seconds) {
 		begin(camera, camera, left, up, seconds);
 	}

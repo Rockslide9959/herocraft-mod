@@ -24,6 +24,7 @@ public abstract class LatveriaExplosionMixin {
 		if (!level.isClientSide) {
 			LatveriaGuard.explosion(level, ((Explosion) (Object) this).getToBlow());
 			com.projecthero.mod.incursion.battleworld.Battleworld.explosion(level, ((Explosion) (Object) this).getToBlow());
+			((Explosion) (Object) this).getToBlow().removeIf(pos -> com.projecthero.mod.incursion.other.OtherEarth.guarded(level, pos));
 		}
 	}
 }

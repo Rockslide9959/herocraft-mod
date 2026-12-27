@@ -453,7 +453,7 @@ public final class BattleworldFx implements CinematicFx {
 
 	// ================================================================ the Earths
 
-	private static void earths(java.util.function.Consumer<BufferBuilder> what) {
+	static void earths(java.util.function.Consumer<BufferBuilder> what) {
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
 		RenderSystem.disableBlend();

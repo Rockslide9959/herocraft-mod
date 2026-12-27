@@ -107,6 +107,9 @@ public final class SpaceTravel {
 		if (com.projecthero.mod.server.DimensionLocks.capHeight(p)) {
 			return; // v0.18.2 (user): space is locked -- nobody climbs past the cap
 		}
+		if (p.isAlive() && com.projecthero.mod.incursion.other.OtherEarth.travel(p, pos, vel, now, now - LAST_MOVE.getOrDefault(p.getUUID(), Long.MIN_VALUE / 2) < COOLDOWN)) {
+			return; // v0.18.11: into the air of the Earth that is coming, or out of it
+		}
 		if (!p.isAlive() || dim != Level.OVERWORLD && !SpaceDimensions.isSpaceRelated(dim)) {
 			return;
 		}

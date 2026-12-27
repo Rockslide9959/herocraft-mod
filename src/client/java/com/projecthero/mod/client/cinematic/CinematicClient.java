@@ -159,6 +159,17 @@ public final class CinematicClient {
 		return true;
 	}
 
+	/** v0.18.11: how many people are in the same scene as {@code s}. */
+	public static int sharing(Playing s) {
+		int n = 0;
+		for (Playing o : PLAYING.values()) {
+			if (o.script == s.script && o.focus.equals(s.focus)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
 	/** v0.18.11: the field of view this player's scene wants, or 0. */
 	public static double fov(float partial) {
 		Playing m = mine();

@@ -6,7 +6,8 @@ import com.projecthero.mod.config.VersionedConfig;
 public final class IncursionConfig {
 	public static final VersionedConfig<IncursionConfig> SPEC = VersionedConfig.builder(IncursionConfig.class, "projecthero_incursion.json", IncursionConfig::new)
 			.balance("countdownDays", "restDays", "heliodorHealth", "heliodorHealthPerExtraFighter", "captainHealth", "captainHealthPerExtraFighter", "doomHealth", "doomHealthPerExtraFighter",
-					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter")
+					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter",
+					"superiorHelpsChance", "superiorHealth", "superiorHealthPerExtraFighter", "superiorAllyHealth")
 			.introduce(1, "v0.18.11 The Incursion")
 			.build();
 
@@ -46,6 +47,15 @@ public final class IncursionConfig {
 	/** God Emperor Doom on his throne in Battleworld. */
 	public double godHealth = 2400;
 	public double godHealthPerExtraFighter = 900;
+
+	/** While it is on its way, the other Earth can be visited. Off: nobody gets there. */
+	public boolean otherEarth = true;
+	/** How likely the Superior Spider-Man sides with the players, 0 to 1; thrown once per Incursion. */
+	public double superiorHelpsChance = 0.5;
+	public double superiorHealth = 900;
+	public double superiorHealthPerExtraFighter = 400;
+	/** On the players' side. */
+	public double superiorAllyHealth = 200;
 
 	private IncursionConfig() {
 	}

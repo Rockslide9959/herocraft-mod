@@ -85,6 +85,7 @@ public final class Incursion {
 		GateTimes.initialize();
 		IncursionItems.initialize();
 		com.projecthero.mod.incursion.battleworld.Battleworld.initialize();
+		com.projecthero.mod.incursion.other.OtherEarth.initialize();
 		PayloadTypeRegistry.playS2C().register(IncursionPayload.TYPE, IncursionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(BrokenMindPayload.TYPE, BrokenMindPayload.CODEC);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer(), IncursionState.get(server)));
@@ -316,6 +317,7 @@ public final class Incursion {
 	public static void serverTick(MinecraftServer server) {
 		IncursionState st = IncursionState.get(server);
 		com.projecthero.mod.incursion.battleworld.Battleworld.serverTick(server);
+		com.projecthero.mod.incursion.other.OtherEarth.serverTick(server);
 		if (com.projecthero.mod.incursion.battleworld.Battleworld.crashing() || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
 			return; // the days don't count while there is no world for them
 		}
@@ -407,6 +409,7 @@ public final class Incursion {
 			h.slipAway();
 		}
 		witch = null;
+		com.projecthero.mod.incursion.other.OtherEarth.leave(server);
 		st.phase = IncursionState.Phase.NONE;
 		st.remaining = st.total = 0;
 		st.castle = 0;
@@ -558,5 +561,6 @@ public final class Incursion {
 		nextTremor = 0;
 		com.projecthero.mod.incursion.latveria.Latveria.clearStatics();
 		com.projecthero.mod.incursion.battleworld.Battleworld.clearStatics();
+		com.projecthero.mod.incursion.other.OtherEarth.clearStatics();
 	}
 }

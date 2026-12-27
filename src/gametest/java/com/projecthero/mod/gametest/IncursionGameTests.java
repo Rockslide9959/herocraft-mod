@@ -411,4 +411,61 @@ public class IncursionGameTests implements FabricGameTest {
 		p.discard();
 		h.succeed();
 	}
+
+	// ---------------------------------------------------------------- the other Earth
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theOtherEarthIsThere(GameTestHelper h) {
+		h.assertTrue(h.getLevel().getServer().getLevel(com.projecthero.mod.incursion.other.OtherEarth.DIMENSION) != null, "the other Earth is there");
+		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.other.OtherScenes.all()) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+		}
+		h.succeed();
+	}
+
+	/** His laboratory has a lift that goes up to a deck you can stand on. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisCityHasALaboratory(GameTestHelper h) {
+		com.projecthero.mod.incursion.other.OtherPlan a = com.projecthero.mod.incursion.other.OtherPlan.of(1), b = com.projecthero.mod.incursion.other.OtherPlan.of(1);
+		h.assertTrue(a.roof.equals(b.roof) && a.liftLow.equals(b.liftLow), "the same number is the same city");
+		h.assertTrue(a.liftHigh.getY() > a.liftLow.getY() + 10, "the lift goes up");
+		h.assertTrue(com.projecthero.mod.incursion.other.OtherPlan.numberAt(a.roof.getX()) == 1, "the roof belongs to its city");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisAnswerIsKept(GameTestHelper h) {
+		var r = h.getLevel().registryAccess();
+		IncursionState a = new IncursionState();
+		a.answer = 2;
+		a.superiorDown = 900;
+		a.superiorLeft = 0.5f;
+		a.met.add(new java.util.UUID(3, 4));
+		IncursionState b = IncursionState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.answer == 2 && b.superiorDown == 900 && Math.abs(b.superiorLeft - 0.5f) < 0.01 && b.met.size() == 1, "his answer survives a restart");
+		h.succeed();
+	}
+
+	/** Blows from one side miss at first, then one gets through; and no blow takes more than its share. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void heCanBeHitByOnePlayer(GameTestHelper h) {
+		var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 4));
+		var s = com.projecthero.mod.incursion.other.SuperiorEntity.spawn(h.getLevel(), at, 0, 1, com.projecthero.mod.incursion.other.SuperiorEntity.FOE);
+		var p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+		float before = s.getHealth();
+		h.onEachTick(() -> {
+			if (h.getTick() % 10 == 0 && s.isAlive() && s.getHealth() >= before) {
+				p.moveTo(s.getX(), s.getY(), s.getZ() + 2);
+				s.invulnerableTime = 0;
+				s.hurt(h.getLevel().damageSources().playerAttack(p), 500);
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(s.getHealth() < before, "nothing got through yet");
+			h.assertTrue(before - s.getHealth() < s.getMaxHealth() * 0.1, "one blow takes at most a set share, took " + (before - s.getHealth()));
+			s.discard();
+		});
+	}
 }

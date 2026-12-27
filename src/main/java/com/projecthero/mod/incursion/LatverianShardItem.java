@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * v0.18.11: the <b>Latverian Shard</b> Heliodor drops: opens a green portal to the road into Latveria for everybody near, and in Latveria one back to
- * where each of them came from. It is never used up. (The way to the other Earth comes with that Earth.)
+ * where each of them came from. While the other Earth is on its way, sneaking opens the way there. It is never used up.
  */
 public final class LatverianShardItem extends Item {
 	public LatverianShardItem(Properties p) {
@@ -30,7 +30,7 @@ public final class LatverianShardItem extends Item {
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
 		if (player instanceof ServerPlayer p) {
-			boolean open = LatveriaDefence.openWay(p);
+			boolean open = player.isShiftKeyDown() || com.projecthero.mod.incursion.other.OtherEarth.here(p) ? com.projecthero.mod.incursion.other.OtherEarth.openWay(p) : LatveriaDefence.openWay(p);
 			p.getCooldowns().addCooldown(this, open ? 420 : 40);
 			if (!open) {
 				p.displayClientMessage(Component.translatable("message.projecthero.latverian_shard.no_way").withStyle(ChatFormatting.GRAY), true);
@@ -45,6 +45,7 @@ public final class LatverianShardItem extends Item {
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("item.projecthero.latverian_shard.hint").withStyle(ChatFormatting.GREEN));
 		tooltip.add(Component.translatable("item.projecthero.latverian_shard.hint2").withStyle(ChatFormatting.GRAY));
+		tooltip.add(Component.translatable("item.projecthero.latverian_shard.hint3").withStyle(ChatFormatting.RED));
 	}
 
 	@Override

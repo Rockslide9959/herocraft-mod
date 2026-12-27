@@ -33,6 +33,13 @@ public final class IncursionGuide {
 		}
 		section(lines, k + "thrown");
 		section(lines, k + "patrol");
+		for (String s : new String[] { "other", "ally", "superior" }) {
+			section(lines, k + s);
+		}
+		for (String s : new String[] { "web", "slash", "skewer", "hold", "guard", "bots", "scan", "jam", "spoils" }) {
+			lines.add(Component.translatable(k + "sup." + s).withStyle(ChatFormatting.WHITE));
+			lines.add(Component.translatable(k + "sup." + s + ".desc").withStyle(ChatFormatting.GRAY));
+		}
 		for (String s : new String[] { "battleworld", "camp", "war" }) {
 			section(lines, k + s);
 		}

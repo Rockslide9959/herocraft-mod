@@ -75,6 +75,7 @@ public final class IncursionClient {
 			CinematicClient.register(c.id, battleworld);
 		}
 		BattleworldClient.initialize();
+		OtherClient.initialize();
 		registerCaptain();
 		EntityRendererRegistry.register(IncursionItems.HELIODOR, HeliodorRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.BOLT, HeliodorBoltRenderer::new);
@@ -97,6 +98,11 @@ public final class IncursionClient {
 	/** Which way the other Earth hangs. */
 	static Vec3 earthAt() {
 		return new Vec3(Math.cos(YAW) * Math.cos(HEIGHT), Math.sin(HEIGHT), Math.sin(YAW) * Math.cos(HEIGHT));
+	}
+
+	/** The other Earth is on its way. */
+	static boolean coming() {
+		return total > 0;
 	}
 
 	/** How many days the countdown has. */

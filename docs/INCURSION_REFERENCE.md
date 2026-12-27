@@ -1,7 +1,7 @@
-# The Incursion (v0.18.11, parts 1 to 4)
+# The Incursion (v0.18.11, parts 1 to 5)
 
 Doctor Doom's big event, built in seven parts. In the game: the Multiverse Gate and its opening (1), Latveria and its defenders (2),
-Doom's castle with the three witches (3), and the crash, Battleworld and the way back (4). Still to come: the other Earth (5), the lab,
+Doom's castle with the three witches (3), the crash, Battleworld and the way back (4), and the other Earth (5). Still to come: the lab,
 machines and defence (6), played through and balanced (7).
 
 ## Where things are
@@ -85,6 +85,26 @@ edge under the light.
 - Other raids and world events wait (`EventManager`). Everything in Battleworld with a clock only runs while somebody is online.
 - `/battleworld crash|begin|finish|sources|war <kind> <land>` for operators; `front` and `vote` are what the chat buttons send.
 - Settings: `battleworld`, `oldWorldReturns` (off = the loss is permanent), `godHealth`, `godHealthPerExtraFighter`.
+
+## The other Earth (`incursion/other/`)
+| File | What |
+|---|---|
+| `OtherEarth` | Coming and going, guarded city, his answer, throwing players out, rewards at the end, `/otherearth` |
+| `OtherPlan`, `OtherPainter`, `OtherGenerator` | The city, made with the City's public planner and painter; nothing in `city/` is changed. A new Incursion = a new city further out |
+| `SuperiorEntity` | His fight (three stages) and his help. Never saved; `IncursionState` keeps answer, health left and time down |
+| `SuperiorWebEntity`, `SpiderBotEntity` | Web shot, bomb, net and mine; the three kinds of robots |
+| `WebTrap`, `WebBarPayload` | The bar to break free. Part 6 uses it for the theft: `WebTrap.wrap(player, whatHappensWhenLost)` |
+| `SuperiorSuitItem`, `SuperiorArmsItem`, `SuperiorGear` | What players get, and what it does by itself |
+| `OtherScenes`, client `SuperiorFx` | Scenes 6a and 6b, in the previews' numbers |
+| client `BentPose`, `SuperiorFigure`, `SuperiorRenderer` | Bending elbows and knees, the four arms, one pose per move |
+| client `Strands`, `OtherClient` | Webs and solid one-colour shapes; suit, arms on players, web bar, the sign, the Earths in the sky |
+
+- The answer is thrown once per Incursion (`superiorHelpsChance`), when the first player reaches the roof of the laboratory.
+- He dodges four blows in a row, then is open for 3 s. Two sides at once, wide blasts and his own attacks get through. One blow takes at most
+  26 health, 48 while he is open. The attack he has seen most is dodged more easily until it changes.
+- A blow that would kill a visitor while he is hostile throws them home with everything they carry; back in after 60 s.
+- Beaten = down for 20 minutes, then he gets up. Gifts once per player, ever (`superior_rewarded`).
+- Settings: `otherEarth`, `superiorHelpsChance`, `superiorHealth`, `superiorHealthPerExtraFighter`, `superiorAllyHealth`.
 
 ## Test runs
 `scratchpad/incursion/play.sh "<modes>" <out>`: `acts` (scenes), `moves` (Doom outside), `waves` (the defence played), `castle` (witches, scene 13,
