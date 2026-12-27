@@ -33,6 +33,21 @@ public final class IncursionGuide {
 		}
 		section(lines, k + "thrown");
 		section(lines, k + "patrol");
+		for (String s : new String[] { "battleworld", "camp", "war" }) {
+			section(lines, k + s);
+		}
+		for (String s : new String[] { "banners", "defend", "raid", "duel" }) {
+			lines.add(Component.translatable("title.projecthero.war." + s).withStyle(ChatFormatting.WHITE));
+			lines.add(Component.translatable(k + "war." + s).withStyle(ChatFormatting.GRAY));
+		}
+		for (String s : new String[] { "marks", "runes", "sources", "god" }) {
+			section(lines, k + s);
+		}
+		for (String s : new String[] { "rewrite", "erase", "kneel", "sun" }) {
+			lines.add(Component.translatable(k + "god." + s).withStyle(ChatFormatting.WHITE));
+			lines.add(Component.translatable(k + "god." + s + ".desc").withStyle(ChatFormatting.GRAY));
+		}
+		section(lines, k + "home");
 		section(lines, k + "rules");
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.incursion"), lines);
 	}

@@ -88,6 +88,11 @@ public final class ClosedWorld {
 		return true;
 	}
 
+	/** {@code Entity.changeDimension}: the same for everything that isn't a player. */
+	public static boolean refuses(Entity e, ServerLevel to) {
+		return moving == 0 && to != null && e.level() instanceof ServerLevel from && from != to && open(from.dimension()) != open(to.dimension()) && closed(from.getServer());
+	}
+
 	/** Runs {@code r} with leave to cross. */
 	static void moving(Runnable r) {
 		moving++;

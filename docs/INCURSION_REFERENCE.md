@@ -1,8 +1,8 @@
-# The Incursion (v0.18.11, parts 1 to 3)
+# The Incursion (v0.18.11, parts 1 to 4)
 
-Doctor Doom's big event, built in seven parts. In the game: the Multiverse Gate and its opening (1), Latveria and its defenders (2), and
-Doom's castle with the three witches (3), which took the Doomsday Clock's place. Still to come: the crash and Battleworld (4), the other
-Earth (5), the lab, machines and defence (6), played through and balanced (7).
+Doctor Doom's big event, built in seven parts. In the game: the Multiverse Gate and its opening (1), Latveria and its defenders (2),
+Doom's castle with the three witches (3), and the crash, Battleworld and the way back (4). Still to come: the other Earth (5), the lab,
+machines and defence (6), played through and balanced (7).
 
 ## Where things are
 | File | What |
@@ -20,7 +20,7 @@ Earth (5), the lab, machines and defence (6), played through and balanced (7).
 
 ## Rules
 - The countdown is 4 days of 24000 ticks. It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
-- Until part 4, at the end nothing bad happens: the Earth drifts past, and the Gate rests for 3 days.
+- At the end the Earths collide (part 4). With `battleworld` off the other Earth drifts past instead, and the Gate rests for 3 days.
 - A scene that is cut short (restart, everybody leaves) counts as seen: the countdown starts.
 - Heliodor is not saved. She stands at the gate's place while a player is within 36 blocks, slips away when all are gone, and comes back
   whole. One hit takes at most 24 health (48 while stunned).
@@ -63,6 +63,32 @@ the server starts and puts its blocks back. The classes stay because the Embassy
 Doom's light is added to what is behind it, so thin green on snow turns white. Warning rings and lines go through `Hex.sign`, which lays a dark
 edge under the light.
 
+## Battleworld (`incursion/battleworld/`)
+| File | What |
+|---|---|
+| `ClosedWorld` | Closing and opening the old world, where everybody was (`HOME`), the two rules in `settle` that bring players over and back, who may cross |
+| `Battleworld` | The crash, waking, falling asleep places, guarded places, the way home |
+| `BattleworldState` | Saved: closed or not, epoch, land, supplies, war clock, sources, upgrades, stocks |
+| `Lands`, `LandsPainter`, `BattleworldGenerator` | The ground of the four lands; all places are fixed numbers from the middle |
+| `War`, `WarSoldiers` | The four battles; guards, patrols, vaults, cages, pits |
+| `Sources`, `LoadEntity` | The three power sources and the crates. Carried things, never items |
+| `Market`, `RuneItem`, `CampNet` | Goods, runes, the camp's screen and the operators' commands |
+| `GodThrone`, `GodArena` | The door, God Emperor Doom's fight (his body is `IncursionDoomEntity.god`) in the `doom_throne` dimension |
+| `BattleworldScenes`, client `BattleworldFx`, `BlockEarth` | Scenes 15 to 18 |
+
+- **The old world is never deleted or copied.** Its levels stop: no entities, block entities, block ticks, crops, fire or spawns
+  (`ClosedWorldLevelMixin`, `ClosedWorldChunksMixin`). Only its clock runs on, because the mod's timers read it; the time of day is put back.
+- Every Battleworld gets a new number (`epoch`) and lies 4096 blocks further out, so the last one's buildings never show up again and nothing has to be deleted.
+- Players are moved by state, not by event: closed and no `HOME` of this epoch = over there; open and a `HOME` = back. That covers offline
+  players, new players and a restart at any moment.
+- Animals, suits and items don't cross by themselves (`ClosedWorldEntityMixin`); pets within 24 blocks come along with their owner.
+- Other raids and world events wait (`EventManager`). Everything in Battleworld with a clock only runs while somebody is online.
+- `/battleworld crash|begin|finish|sources|war <kind> <land>` for operators; `front` and `vote` are what the chat buttons send.
+- Settings: `battleworld`, `oldWorldReturns` (off = the loss is permanent), `godHealth`, `godHealthPerExtraFighter`.
+
 ## Test runs
 `scratchpad/incursion/play.sh "<modes>" <out>`: `acts` (scenes), `moves` (Doom outside), `waves` (the defence played), `castle` (witches, scene 13,
 stages 3 and 4), `siege` (the castle played).
+
+Battleworld: `bwscenes` (scenes, every place, the camp's screens), `bwwar`, `bwgod`, `bwsave` (compares every block, chest and animal of the
+old world before, during and after, with a restart in the middle).

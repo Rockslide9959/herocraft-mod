@@ -261,6 +261,7 @@
 		"BattleworldCropsMixin",
 		"ClosedWorldChunksMixin",
 		"ClosedWorldLevelMixin",
+		"ClosedWorldEntityMixin",
 		"ClosedWorldPlayerMixin",
 		"LatveriaWorldgenMixin",
 		"LatveriaBlocksMixin",

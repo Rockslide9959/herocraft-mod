@@ -68,6 +68,9 @@ public final class HulkbusterUplink {
 		if (wearsPiece(p)) {
 			return takeOff(p, slot);
 		}
+		if (com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(p.server)) { // v0.18.11: its orbit is round the Earth that is gone
+			return no(p, MSG + "unreachable.v2");
+		}
 		return slot.inOrbit ? call(p, slot) : recall(p, slot);
 	}
 
