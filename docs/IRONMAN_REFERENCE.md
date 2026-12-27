@@ -5911,7 +5911,7 @@ it; being called, put on, lent or sent home ends it. Orders come from the Armour
 suit: standing, in unloaded land (loaded for it), or on a platform. Suits that take orders: `SentrySend.kind` (not the Hulkbusters, not Mk I to V).
 
 * **Favourites:** everyday, Nether, underwater, space. Tap H with nothing parked and it comes off its platform, without any gear.
-* **Charges itself** (off by default, per suit): under 15% it flies home, at 90% it goes back to its post and mode (`SuitOrders.Post`). Its
+* **Fly home to charge** (off by default, per suit): under 15% it flies home, at 90% it goes back to its post and mode (`SuitOrders.Post`). Its
   platform's land stays loaded meanwhile. A suit you call or put on forgets its post.
 * **PLACE:** 8 named places. Flies there, stands guard. Your own dimension only; the Mk XIII may come from another one.
 * **PATROL:** 4 routes of 2 to 8 points, 3 blocks apart at least. Flies to the nearest point from anywhere in the dimension. Rests 2 s per point, fights enemies within 22 blocks of where it left the round,

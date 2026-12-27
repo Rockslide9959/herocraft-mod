@@ -18,7 +18,7 @@ public record SuitStatusPayload(List<Row> rows) implements CustomPacketPayload {
 	 * it can't be called; {@code distance} in blocks, -1 = another dimension ({@code where} names it); {@code eta} in seconds, -1 = not on its way
 	 * anywhere; charge and integrity 0..100, -1 = not known; {@code cargo}: how many of its nine slots are full.
 	 */
-	public record Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, int cargo) {
+	public record Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, java.util.List<Held> cargo) {
 		private static final StreamCodec<RegistryFriendlyByteBuf, Row> CODEC = StreamCodec.of((buf, r) -> {
 			buf.writeUtf(r.suitId);
 			buf.writeVarInt(r.state);
@@ -28,8 +28,24 @@ public record SuitStatusPayload(List<Row> rows) implements CustomPacketPayload {
 			buf.writeByte(r.charge);
 			buf.writeByte(r.integrity);
 			buf.writeUtf(r.where);
-			buf.writeByte(r.cargo);
-		}, buf -> new Row(buf.readUtf(), buf.readVarInt(), buf.readByte(), buf.readInt(), buf.readShort(), buf.readByte(), buf.readByte(), buf.readUtf(), buf.readByte()));
+			buf.writeByte(r.cargo.size());
+			r.cargo.forEach(h -> {
+				buf.writeVarInt(h.item);
+				buf.writeByte(h.count);
+			});
+		}, buf -> new Row(buf.readUtf(), buf.readVarInt(), buf.readByte(), buf.readInt(), buf.readShort(), buf.readByte(), buf.readByte(), buf.readUtf(), held(buf)));
+
+		private static java.util.List<Held> held(RegistryFriendlyByteBuf buf) {
+			java.util.ArrayList<Held> out = new java.util.ArrayList<>();
+			for (int i = Math.min(com.projecthero.mod.ironman.suit.SuitHold.SLOTS, buf.readByte()); i > 0; i--) {
+				out.add(new Held(buf.readVarInt(), buf.readByte()));
+			}
+			return java.util.List.copyOf(out);
+		}
+	}
+
+	/** One slot of a suit's hold: the item's number in the registry, and how many. */
+	public record Held(int item, int count) {
 	}
 
 	public static final CustomPacketPayload.Type<SuitStatusPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("suit_status"));

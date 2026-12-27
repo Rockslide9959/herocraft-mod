@@ -152,12 +152,14 @@ public class IronManSuitOrdersGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, "mark_vii");
 		IronManSentryEntity s = park(h, p);
 		wear(p, EraThree.SENTINEL);
+		s.hold(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE, 16)));
 		List<SuitStatusPayload.Row> rows = SuitStatus.rows(p);
 		h.assertTrue(rows.size() == 2, "two suits: " + rows);
 		for (SuitStatusPayload.Row r : rows) {
 			boolean worn = r.suitId().equals(EraThree.SENTINEL);
 			h.assertTrue(r.state() == (worn ? SuitStatus.State.WORN : SuitStatus.State.PARKED).ordinal(), r.toString());
 			h.assertTrue(r.charge() > 90 && r.integrity() == 100 && r.where().isEmpty(), r.toString());
+			h.assertTrue(r.cargo().size() == (worn ? 0 : 1) && (worn || r.cargo().get(0).count() == 16), "what it carries: " + r);
 		}
 		s.setIntegrity(0f);
 		h.assertTrue(SuitStatus.state(s) == SuitStatus.State.BROKEN, "broken shows first");

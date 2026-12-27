@@ -51,6 +51,13 @@ import net.minecraft.Util;
 public final class IronManSuitCallScreen extends Screen {
 	private record Card(String suitId, int source, float energyFrac, float integrityFrac, int distance, boolean available, int cost, String from, int way,
 			SuitStatusPayload.Row live) {
+		/** Out there on its own in this dimension, whatever it is doing: it can be sent home (also with another suit on). */
+		boolean canGoHome() {
+			return source == IronManSuitListPayload.SOURCE_SENTRY || live != null && live.where().isEmpty() && switch (SuitStatus.State.of(live.state())) {
+				case PARKED, FOLLOWING, DEFENDING, FIGHTING, GOING, GUARDING, PATROLLING, WAITING -> true;
+				default -> false;
+			};
+		}
 	}
 
 	/** v0.18.11 (user): something to click that is drawn, not a widget (it moves with the list). */
@@ -118,7 +125,7 @@ public final class IronManSuitCallScreen extends Screen {
 		fill();
 		int bw = Math.min(100, (width - 4 * IronManUiLayout.GRID_MARGIN) / 3);
 		addRenderableWidget(new IronManGui.StarkButton(width / 2 - bw / 2, height - 22, bw, 16,
-				Component.translatable("gui.cancel"), this::onClose));
+				Component.translatable("screen.projecthero.suit_call.close"), this::onClose));
 		warnings = addRenderableWidget(new IronManGui.StarkButton(IronManUiLayout.GRID_MARGIN, height - 22, bw, 16, Component.empty(),
 				() -> order(SuitOrderPayload.WARNINGS, "", orders().quiet() ? 1 : 0)));
 		Rect p = IronManSuitCompare.panel(width, height);
@@ -363,7 +370,8 @@ public final class IronManSuitCallScreen extends Screen {
 		Card over = hovered >= 0 && hovered < cards.size() ? cards.get(hovered) : null;
 		Hit on = hitAt(mouseX, mouseY);
 		String hint = on != null ? IronManGui.fit(font, on.hint.getString(), width - 12)
-				: wornSuitId() != null ? IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.hint_swap").getString(), width - 12)
+				: over != null && !over.available && over.canGoHome() ? IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.hint_home").getString(), width - 12)
+				: wornSuitId() != null ? IronManGui.fit(font, Component.translatable(sentryHint() ? "screen.projecthero.suit_call.hint_swap_sentry" : "screen.projecthero.suit_call.hint_swap").getString(), width - 12)
 				: over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD // v0.18.11 (user): what it takes, before the click
 				? IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.abroad_way_" + over.way,
 						com.projecthero.mod.server.ServerRulesText.dim(net.minecraft.resources.ResourceLocation.parse(over.from)), over.cost).getString(), width - 12)
@@ -371,18 +379,19 @@ public final class IronManSuitCallScreen extends Screen {
 				: !locked ? "screen.projecthero.suit_call.hint"
 				: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only_hint" // v0.17.7
 				: "screen.projecthero.suit_call.hint"), width - 12); // v0.15.7: no gear -- no nagging
-		int half = this.font.width(hint) / 2 + 4; // v0.18.11: readable over the hearts behind it
-		g.fill(width / 2 - half, height - 37, width / 2 + half, height - 25, 0xC0101418);
-		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && repeatersOn() && !sentryHint()
-				|| over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD ? IronManGui.GOLD : IronManGui.TEXT_MUTED);
+		int half = Math.max(96, this.font.width(hint) / 2 + 5); // v0.18.11: hides the hearts and the food behind it
+		g.fill(width / 2 - half, height - 40, width / 2 + half, height - 25, 0xFF101A26);
+		g.renderOutline(width / 2 - half, height - 40, half * 2, 15, IronManGui.PANEL_BORDER);
+		g.drawCenteredString(this.font, hint, width / 2, height - 36, locked && repeatersOn() && !sentryHint()
+				|| over != null && over.source == IronManSuitListPayload.SOURCE_ABROAD ? IronManGui.GOLD : IronManGui.TEXT);
 	}
 
 	/** v0.18.11: what the clicks do on the card under the mouse; over none, on the list as a whole. */
 	private boolean sentryHint() {
 		if (hovered >= 0 && hovered < cards.size()) {
-			return cards.get(hovered).source == IronManSuitListPayload.SOURCE_SENTRY;
+			return cards.get(hovered).canGoHome();
 		}
-		return cards.stream().anyMatch(c -> c.source == IronManSuitListPayload.SOURCE_SENTRY);
+		return cards.stream().anyMatch(Card::canGoHome);
 	}
 
 	// ------------------------------------------------------------------ v0.18.11 (user): one suit's status and orders
@@ -463,7 +472,11 @@ public final class IronManSuitCallScreen extends Screen {
 	private enum Tab { ORDERS, JOBS, COMPARE }
 
 	/** One line of the panel. {@code run} null = a heading; {@code cross}: what the x at its end does, or null. */
-	private record Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross) {
+	private record Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross, List<net.minecraft.world.item.ItemStack> icons) {
+		Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross) {
+			this(label, right, rightCol, col, hint, run, cross, List.of());
+		}
+
 	}
 
 	private Tab tab = Tab.ORDERS;
@@ -512,7 +525,7 @@ public final class IronManSuitCallScreen extends Screen {
 
 	private List<Line> jobRows(Card c) {
 		List<Line> out = new ArrayList<>();
-		if (c.source == IronManSuitListPayload.SOURCE_SENTRY) {
+		if (c.canGoHome()) {
 			out.add(new Line(order("home").getString(), "", 0, IronManGui.CYAN, order("home.hint"), () -> {
 				ClientPlayNetworking.send(new IronManCallSuitPayload(c.suitId, IronManSuitListPayload.SOURCE_SEND_HOME));
 				onClose();
@@ -544,13 +557,18 @@ public final class IronManSuitCallScreen extends Screen {
 					}, () -> text(SuitOrderPayload.ROUTE_DROP, "", r.name())));
 		}
 		out.add(heading("cargo"));
-		int used = c.live == null ? 0 : c.live.cargo();
-		out.add(new Line(order("hold").getString(), used + "/" + com.projecthero.mod.ironman.suit.SuitHold.SLOTS, IronManGui.TEXT_DIM, IronManGui.CYAN, order("hold.hint"),
+		List<net.minecraft.world.item.ItemStack> in = c.live == null ? List.of() : c.live.cargo().stream()
+				.map(x -> new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(x.item()), x.count())).toList();
+		out.add(new Line(order("hold").getString(), in.size() + "/" + com.projecthero.mod.ironman.suit.SuitHold.SLOTS, IronManGui.TEXT_DIM, IronManGui.CYAN, order("hold.hint"),
 				() -> order(SuitOrderPayload.HOLD, c.suitId, 0), null));
+		if (!in.isEmpty()) {
+			out.add(new Line("", "", 0, 0, order("hold.hint"), () -> order(SuitOrderPayload.HOLD, c.suitId, 0), null, in));
+		}
 		List<net.minecraft.resources.ResourceLocation> wanted = orders().wanted().getOrDefault(c.suitId, List.of());
 		for (net.minecraft.resources.ResourceLocation id : wanted) {
 			out.add(new Line(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id).getDescription().getString(), "", 0, IronManGui.TEXT, order("wanted.hint"),
-					() -> { }, () -> text(SuitOrderPayload.UNWANT, c.suitId, id.toString())));
+					() -> { }, () -> text(SuitOrderPayload.UNWANT, c.suitId, id.toString()),
+					List.of(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id)))));
 		}
 		if (wanted.size() < SuitOrders.MAX_WANTED) {
 			net.minecraft.world.item.ItemStack held = minecraft.player.getMainHandItem();
@@ -607,7 +625,17 @@ public final class IronManSuitCallScreen extends Screen {
 				right = k.x() - 1;
 			}
 			g.drawString(font, l.right, right - font.width(l.right), r.y() + 3, l.rightCol, false);
-			g.drawString(font, IronManGui.fit(font, l.label, right - font.width(l.right) - r.x() - 8), r.x() + 4, r.y() + 3, l.col, false);
+			int from = r.x() + 4;
+			for (net.minecraft.world.item.ItemStack icon : l.icons) { // (12 pixels each: nine fit the narrowest panel)
+				g.pose().pushPose();
+				g.pose().translate(from - 2, r.y() + 1, 0);
+				g.pose().scale(0.75f, 0.75f, 1f);
+				g.renderItem(icon, 0, 0);
+				g.renderItemDecorations(font, icon, 0, 0);
+				g.pose().popPose();
+				from += 14;
+			}
+			g.drawString(font, IronManGui.fit(font, l.label, right - font.width(l.right) - from - 4), from, r.y() + 3, l.col, false);
 			if (in) {
 				hits.add(new Hit(r, l.hint, l.run));
 			}
@@ -871,7 +899,7 @@ public final class IronManSuitCallScreen extends Screen {
 		}
 		if (button == 1 && hovered >= 0 && hovered < cards.size()) {
 			Card c = cards.get(hovered);
-			if (c.source == IronManSuitListPayload.SOURCE_SENTRY && !hasShiftDown()) { // v0.18.11 (user): home to its platform, also one too low to come
+			if (c.canGoHome() && !hasShiftDown()) { // v0.18.11 (user): home to its platform, also one too low to come
 				ClientPlayNetworking.send(new IronManCallSuitPayload(c.suitId, IronManSuitListPayload.SOURCE_SEND_HOME));
 				onClose();
 				return true;

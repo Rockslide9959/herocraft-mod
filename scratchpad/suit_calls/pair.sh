@@ -1,6 +1,6 @@
 #!/bin/bash
 # pair.sh <finished jar> <NEW out dir>   from the worktree root (compiled once, so build/classes is there): two production clients (official game
-# jar, intermediary names) with the finished jar, Fabric API and GeckoLib. Needs P = a scratch folder. No Gradle.
+# jar, intermediary names; MODE=fight|cross|stop, STOP=ticks after the call) with the finished jar, Fabric API and GeckoLib. Needs P = a scratch folder. No Gradle.
 J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; W="$(pwd -W)"; O="$2"
 G=C:/Users/ethan/.gradle/caches; I=C:/Users/ethan/curseforge/minecraft/Install; MODS="C:/Users/ethan/curseforge/minecraft/Instances/herocraft test/mods"
 mkdir -p "$O" $P/h/m $P/pilot/mods $P/watcher/mods; rm -rf $P/h/m/* $P/pilot/saves $P/pilot/mods/* $P/watcher/mods/*
@@ -25,9 +25,9 @@ out.push(`${I}/versions/1.21.1/1.21.1.jar`);fs.writeFileSync(process.argv[2],"-c
 go(){ r=$1; id=$2; name=$3; shift 3; R=$P/$r
  cp "$JAR" $R/mods/projecthero.jar; cp $P/h/suitpair.jar "$MODS"/fabric-api-*.jar "$MODS"/geckolib-*.jar $R/mods/
  [ -f $R/options.txt ] || cp run/options.txt $R/options.txt; node scratchpad/low_graphics_options.js $R/options.txt
- (cd $R && "$J/java" -Xmx3g -Dsuitpair=$r "-Dsuitpair.out=$O" "@$P/cp.txt" net.fabricmc.loader.impl.launch.knot.KnotClient --username $name --version 1.21.1 --gameDir . --assetsDir $I/assets --assetIndex 17 --accessToken 0 --uuid 0000000000000000000000000000002$id --width 854 --height 480 "$@") > "$O/$r.log" 2>&1; }
+ (cd $R && "$J/java" -Xmx3g -Dsuitpair=$r "-Dsuitpair.out=$O" "-Dsuitpair.mode=${MODE:-fight}" "-Dsuitpair.stop=${STOP:-25}" "@$P/cp.txt" net.fabricmc.loader.impl.launch.knot.KnotClient --username $name --version 1.21.1 --gameDir . --assetsDir $I/assets --assetIndex 17 --accessToken 0 --uuid 0000000000000000000000000000002$id --width 854 --height 480 "$@") > "$O/$r.log" 2>&1; }
 JAR="$1"
 go pilot 1 Pilot & A=$!
 until grep -q "open=" "$O/pilot.log" 2>/dev/null || ! kill -0 $A 2>/dev/null; do sleep 1; done
-go watcher 2 Watcher --quickPlayMultiplayer 127.0.0.1:25641 &
+[ "$MODE" = stop ] || go watcher 2 Watcher --quickPlayMultiplayer 127.0.0.1:25641 &
 wait; grep -ah "HARNESS\|Exception\|AbstractMethod\|NoSuch" "$O/pilot.log" "$O/watcher.log" | sed 's/.*HARNESS\]//' | cut -c1-330 | head -150

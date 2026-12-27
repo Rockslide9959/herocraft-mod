@@ -305,6 +305,8 @@
 					Vec3 a = b(n * 3 - 3, 0, -7);
 					s.moveTo(a.x, a.y, a.z, 0f, 0f);
 					s.setEnergy(IronManEnergy.capacity(ids[n]) * (0.3f + 0.3f * n));
+					s.hold(List.of(new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 12), new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64), new ItemStack(net.minecraft.world.item.Items.DIAMOND, 7),
+							new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 32), new ItemStack(net.minecraft.world.item.Items.REDSTONE, 48)));
 					s.setMode(n == 1 ? com.projecthero.mod.ironman.entity.IronManSentryEntity.FOLLOW : com.projecthero.mod.ironman.entity.IronManSentryEntity.REGULAR);
 					home(p);
 				});
@@ -352,24 +354,43 @@
 			}
 		});
 		at(t + 82, () -> shot(mc, "menu_" + scale + "_jobs"));
-		at(t + 84, () -> mc.setScreen(null));
-		at(t + 86, () -> server(mc, p -> {
+		at(t + 84, () -> {
+			var w = mc.getWindow();
+			if (mc.screen != null) {
+				mouse(mc, w.getGuiScaledWidth() - 60, 150);
+				for (int i = 0; i < 40; i++) {
+					mc.screen.mouseScrolled(w.getGuiScaledWidth() - 60, 150, 0, -1);
+				}
+			}
+		});
+		at(t + 92, () -> shot(mc, "menu_" + scale + "_cargo"));
+		at(t + 93, () -> mc.setScreen(null));
+		at(t + 95, () -> server(mc, p -> {
 			suit = "mark_14";
 			wear(p);
 			com.projecthero.mod.ironman.suit.SuitMenuOrders.handle(p, new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""));
 		}));
-		at(t + 104, () -> shot(mc, "menu_" + scale + "_worn"));
-		at(t + 105, () -> {
+		at(t + 113, () -> {
+			var c = com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0);
+			mouse(mc, c.x() + 30, c.y() + 40);
+		});
+		at(t + 118, () -> shot(mc, "menu_" + scale + "_worn"));
+		at(t + 119, () -> {
+			var c = com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0);
+			System.out.println("[HARNESS] right-click in a suit " + (mc.screen != null && mc.screen.mouseClicked(c.x() + 30, c.y() + 40, 1)) + ", screen " + mc.screen);
+		});
+		at(t + 124, () -> server(mc, p -> System.out.println("[HARNESS] order said " + com.projecthero.mod.ironman.suit.SuitStatus.rows(p))));
+		at(t + 125, () -> {
 			mc.setScreen(null);
 			server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.openMenu(p));
 		});
-		at(t + 118, () -> shot(mc, "menu_" + scale + "_gear"));
-		at(t + 120, () -> {
+		at(t + 138, () -> shot(mc, "menu_" + scale + "_gear"));
+		at(t + 140, () -> {
 			mc.player.closeContainer();
 			mc.options.guiScale().set(0);
 			mc.resizeDisplay();
 		});
-		return t + 126;
+		return t + 146;
 	}
 
 	/** Shows which catch this is ("fall0" .. "fall2"). */

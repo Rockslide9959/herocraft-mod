@@ -73,7 +73,7 @@ public final class SuitStatus {
 		String on = IronManArmor.wornSuitId(p);
 		if (on != null && IronManSuits.byId(on) != null) {
 			out.put(on, new SuitStatusPayload.Row(on, State.WORN.ordinal(), -1, 0, -1, share(IronManEnergy.energy(p, on), IronManEnergy.capacity(on)),
-					share(IronManEnergy.integrity(p, on), IronManEnergy.maxIntegrity(on)), "", 0));
+					share(IronManEnergy.integrity(p, on), IronManEnergy.maxIntegrity(on)), "", hold(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))));
 		}
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
 			ServerLevel level = p.server.getLevel(e.dimension());
@@ -84,7 +84,7 @@ public final class SuitStatus {
 			if (e.pieceMask() == 15) {
 				int charge = share(e.suitEnergy(), IronManEnergy.capacity(e.suitId())), whole = share(e.suitIntegrity(), IronManEnergy.maxIntegrity(e.suitId()));
 				add(out, new SuitStatusPayload.Row(e.suitId(), (charge < 100 ? State.CHARGING : State.RACKED).ordinal(), source.getOrDefault(e.suitId(), -1),
-						far(p, e.dimension(), e.blockPos()), -1, charge, whole, elsewhere(p, e.dimension()), 0));
+						far(p, e.dimension(), e.blockPos()), -1, charge, whole, elsewhere(p, e.dimension()), List.of()));
 			}
 		}
 		return new ArrayList<>(out.values());
@@ -102,7 +102,7 @@ public final class SuitStatus {
 		String where = elsewhere(p, e.dimension());
 		if (s == null) {
 			State st = EraThreeCall.onItsWay(p, e.sentry()) ? State.COMING : e.dock().isPresent() ? State.GOING_HOME : State.PARKED;
-			return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far(p, e.dimension(), e.pos()), -1, e.charge(), e.integrity(), where, 0);
+			return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far(p, e.dimension(), e.pos()), -1, e.charge(), e.integrity(), where, List.of());
 		}
 		State st = state(s);
 		int far = far(p, e.dimension(), s.blockPosition()), eta = -1;
@@ -114,7 +114,12 @@ public final class SuitStatus {
 			eta = eta(s.duty().spot().distanceTo(s.position()));
 		}
 		return new SuitStatusPayload.Row(e.suitId(), st.ordinal(), source, far, eta, share(s.reactorCharge(), IronManEnergy.capacity(s.suitId())),
-				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, SuitHold.used(s.stack(1)));
+				share(s.integrity(), IronManEnergy.maxIntegrity(s.suitId())), where, hold(s.stack(1)));
+	}
+
+	private static List<SuitStatusPayload.Held> hold(net.minecraft.world.item.ItemStack chest) {
+		return SuitHold.read(chest).stream().filter(x -> !x.isEmpty()).limit(SuitHold.SLOTS)
+				.map(x -> new SuitStatusPayload.Held(net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(x.getItem()), x.getCount())).toList();
 	}
 
 	/** The one place that says what a suit is up to. */

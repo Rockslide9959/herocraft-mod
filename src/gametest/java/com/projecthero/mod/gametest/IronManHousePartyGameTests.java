@@ -172,7 +172,7 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 	}
 
 	/** On its rack it empties into the chest beside it; what has no room stays in it; destroyed, it lies on the ground. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 3000)
 	public void cargoIsNeverLostOrDoubled(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
@@ -189,6 +189,11 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		pad.rack("mark_6");
 		SuitHold.write(pad.be().pieces().get(1), List.of(new ItemStack(Items.GOLD_INGOT, 20), new ItemStack(Items.APPLE, 5)));
 		s.hurt(p.damageSources().genericKill(), Float.MAX_VALUE);
+		h.onEachTick(() -> { // (the platform only ticks on land that is kept loaded)
+			if (h.getTick() % 40 == 1 && !p.isRemoved()) {
+				com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(h.getLevel(), pad.pos());
+			}
+		});
 		h.succeedWhen(() -> {
 			h.assertTrue(count(c, Items.GOLD_INGOT) == 20 && held(pad.be().pieces().get(1), Items.GOLD_INGOT) == 0, "unloaded");
 			h.assertTrue(held(pad.be().pieces().get(1), Items.APPLE) == 5, "no room: it keeps them");

@@ -59,6 +59,7 @@ public final class SuitPairHarness implements ClientModInitializer {
 	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
 	private static final List<Mob> FOES = new ArrayList<>();
 	private static final List<LivingEntity> FRIENDS = new ArrayList<>();
+	private static final String MODE = System.getProperty("suitpair.mode", "fight");
 	private static boolean made, hostileBefore;
 	private static int wait, t, start, recN;
 	private static BlockPos base;
@@ -128,6 +129,17 @@ public final class SuitPairHarness implements ClientModInitializer {
 		}
 		if (!WATCH) {
 			host(mc);
+		} else if (MODE.equals("cross") && t % 10 == 0 && mc.level != null) {
+			StringBuilder sb = new StringBuilder();
+			for (var e : mc.level.entitiesForRendering()) {
+				if (e instanceof IronManSentryEntity s) {
+					sb.append(String.format(java.util.Locale.ROOT, " %s(%.0f %.0f %.0f)", s.suitId(), s.getX(), s.getY(), s.getZ()));
+				}
+			}
+			if (!sb.toString().equals(seen)) {
+				seen = sb.toString();
+				System.out.println("[HARNESS] watcher sees" + (seen.isEmpty() ? " no suit" : seen));
+			}
 		}
 		if (t > 60 && t % 2 == 0) {
 			File f = new File(OUT, ROLE);
@@ -176,12 +188,16 @@ public final class SuitPairHarness implements ClientModInitializer {
 				System.out.println("[HARNESS] open=" + ((IntegratedServer) p.server).publishServer(GameType.SURVIVAL, true, 25641));
 			});
 		}
-		if (mc.getSingleplayerServer() == null || start == 0 && mc.getSingleplayerServer().getPlayerCount() < 2) {
+		if (mc.getSingleplayerServer() == null || start == 0 && mc.getSingleplayerServer().getPlayerCount() < (MODE.equals("stop") ? 1 : 2)) {
 			return;
 		}
 		if (start == 0) {
 			start = t + 100;
-			plan();
+			switch (MODE) {
+				case "cross" -> crossPlan();
+				case "stop" -> stopPlan();
+				default -> plan();
+			}
 		}
 		List<Runnable> todo = AT.remove(t - start);
 		if (todo != null) {
@@ -248,6 +264,200 @@ public final class SuitPairHarness implements ClientModInitializer {
 				p.setHealth(p.getMaxHealth());
 				w.setHealth(w.getMaxHealth());
 			}));
+		}
+	}
+
+	private static String seen = "", world;
+	private static int stopped = -1, reopened = -1;
+
+	private static ServerLevel dim(ServerPlayer p, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> d) {
+		return p.server.getLevel(d);
+	}
+
+	private static void room(ServerLevel l, BlockPos at, boolean nether) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-22, -2, -26), at.offset(22, 16, 14))) {
+			if (nether || q.getY() >= at.getY()) {
+				l.setBlock(q, (q.getY() < at.getY() ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16);
+			}
+		}
+	}
+
+	private static void gate(ServerLevel l, BlockPos at) {
+		for (int i = -1; i <= 2; i++) {
+			for (int k = -1; k <= 3; k++) {
+				boolean frame = i < 0 || i > 1 || k < 0 || k > 2;
+				l.setBlock(at.offset(i, k, 0), (frame ? net.minecraft.world.level.block.Blocks.OBSIDIAN : net.minecraft.world.level.block.Blocks.NETHER_PORTAL).defaultBlockState(), 2 | 16);
+			}
+		}
+	}
+
+	private static final BlockPos HELL = new BlockPos(100, 80, 100);
+
+	private static void ready(ServerPlayer p) {
+		p.setGameMode(GameType.SURVIVAL);
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 100000, 0, false, false));
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_14", TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, "mark_14");
+		IronManEnergy.setIntegrity(p, "mark_14", IronManEnergy.maxIntegrity("mark_14"));
+		IronManEnergy.setEnergy(p, "mark_14", IronManEnergy.capacity("mark_14"));
+	}
+
+	private static void go(ServerPlayer p, ServerLevel l, Vec3 at) {
+		l.getChunk(BlockPos.containing(at));
+		p.teleportTo(l, at.x, at.y, at.z, 180f, 0f);
+	}
+
+	private static String suits(ServerPlayer p) {
+		StringBuilder sb = new StringBuilder();
+		for (var l : p.server.getAllLevels()) {
+			for (var e : l.getAllEntities()) {
+				if (e instanceof IronManSentryEntity s) {
+					sb.append(String.format(java.util.Locale.ROOT, " [%s %.0f %.0f %.0f phase %d %s]", l.dimension().location().getPath(), s.getX(), s.getY(), s.getZ(), s.phase(), s.tripForTests()));
+				}
+			}
+		}
+		return sb + " registry " + com.projecthero.mod.ironman.data.StarkSentryRegistry.get(p.server).ownedBy(p.getUUID()).size() + " worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " in pack "
+				+ p.getInventory().items.stream().filter(i -> i.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem).count();
+	}
+
+	/** One leg: put it on, step out of it, off to {@code to}, call it, and look on until it is worn again. */
+	private static int leg(int at, String what, java.util.function.Function<ServerPlayer, ServerLevel> to, java.util.function.Function<ServerLevel, Vec3> where, int most) {
+		at(at, () -> both((p, w) -> ready(p)));
+		at(at + 20, () -> both((p, w) -> System.out.println("[HARNESS] == " + what + ": deploy " + IronManSentryEntity.deploy(p))));
+		at(at + 90, () -> both((p, w) -> {
+			System.out.println("[HARNESS] parked" + suits(p));
+			ServerLevel l = to.apply(p);
+			go(p, l, where.apply(l));
+		}));
+		at(at + 170, () -> both((p, w) -> {
+			System.out.println("[HARNESS] card " + com.projecthero.mod.ironman.suit.StarboundCall.option(p));
+			com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, "mark_14", com.projecthero.mod.network.IronManSuitListPayload.SOURCE_ABROAD);
+		}));
+		boolean[] on = { false };
+		for (int i = 0; i < most; i += 5) {
+			int k = i;
+			at(at + 171 + i, () -> both((p, w) -> {
+				if (on[0]) {
+					return;
+				}
+				if (com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_14")) {
+					on[0] = true;
+					System.out.println("[HARNESS] SUITED " + what + " after " + k + " ticks, charge " + 100 * IronManEnergy.energy(p, "mark_14") / IronManEnergy.capacity("mark_14") + suits(p));
+				} else if (k % 15 == 0) {
+					System.out.println("[HARNESS] at " + k + " said " + com.projecthero.mod.ironman.suit.StarboundCall.takeLastSaid(p) + suits(p));
+				}
+			}));
+		}
+		at(at + 172 + most, () -> {
+			if (!on[0]) {
+				System.out.println("[HARNESS] NOT SUITED " + what);
+			}
+		});
+		return at + most + 180;
+	}
+
+	private static Vec3 ground(ServerLevel l) {
+		l.getChunk(50, 50);
+		return new Vec3(808.5, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 808, 808) + 0.1, 808.5);
+	}
+
+	private static void crossPlan() {
+		var home = (java.util.function.Function<ServerPlayer, ServerLevel>) p -> dim(p, net.minecraft.world.level.Level.OVERWORLD);
+		at(0, () -> both((p, w) -> {
+			ServerLevel n = dim(p, net.minecraft.world.level.Level.NETHER);
+			n.getChunk(HELL);
+			room(n, HELL, true);
+			gate(n, HELL.offset(-7, 0, -12));
+			gate(p.serverLevel(), base.offset(6, 0, -9));
+			w.setGameMode(GameType.CREATIVE);
+			put(w, 1, 3, 200f);
+		}));
+		int at = leg(30, "to the Nether", p -> dim(p, net.minecraft.world.level.Level.NETHER), l -> Vec3.atBottomCenterOf(HELL), 330);
+		at = leg(at, "back home", home, l -> Vec3.atBottomCenterOf(base), 330);
+		at = leg(at, "to Mars", p -> dim(p, com.projecthero.mod.space.SpaceDimensions.MARS), SuitPairHarness::ground, 700);
+		at = leg(at, "Mars to the Icy Moon", p -> dim(p, com.projecthero.mod.space.SpaceDimensions.ICY_MOON), SuitPairHarness::ground, 700);
+		at(at, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	/** The world is left {@code suitpair.stop} ticks after the call, and opened again. */
+	private static void stopPlan() {
+		int[] stops = java.util.Arrays.stream(System.getProperty("suitpair.stop", "25").split(",")).mapToInt(Integer::parseInt).toArray();
+		if (stopped < 0) {
+			stopped = 0;
+			world = Minecraft.getInstance().getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().getFileName().toString();
+			at(0, () -> both((p, w) -> {
+				ServerLevel n = dim(p, net.minecraft.world.level.Level.NETHER);
+				n.getChunk(HELL);
+				room(n, HELL, true);
+				gate(n, HELL.offset(-7, 0, -12));
+				gate(p.serverLevel(), base.offset(6, 0, -9));
+			}));
+		} else {
+			for (int i = 10; i <= 210; i += 50) {
+				at(i, () -> both((p, w) -> {
+					for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
+						EraThreeLegionTicket.at(p.server.getLevel(e.dimension()), e.pos());
+						System.out.println("[HARNESS] on the list: " + e);
+					}
+					System.out.println("[HARNESS] AFTER STOP " + stops[stopped - 1] + ", me in " + p.level().dimension().location().getPath() + suits(p));
+				}));
+			}
+			at(215, () -> both((p, w) -> {
+				System.out.println("[HARNESS] called again: card " + com.projecthero.mod.ironman.suit.StarboundCall.option(p));
+				com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, "mark_14", com.projecthero.mod.ironman.suit.StarboundCall.option(p) != null
+						? com.projecthero.mod.network.IronManSuitListPayload.SOURCE_ABROAD : com.projecthero.mod.network.IronManSuitListPayload.SOURCE_SENTRY);
+			}));
+			at(640, () -> both((p, w) -> System.out.println("[HARNESS] END OF STOP " + stops[stopped - 1] + suits(p))));
+			if (stopped >= stops.length) {
+				at(660, () -> {
+					System.out.println("[HARNESS] done");
+					Runtime.getRuntime().halt(0);
+				});
+				return;
+			}
+		}
+		int from = stopped == 0 ? 30 : 700, cut = stops[stopped];
+		at(from, () -> both((p, w) -> {
+			for (var l : p.server.getAllLevels()) {
+				for (var e : com.google.common.collect.Lists.newArrayList(l.getAllEntities())) {
+					if (e instanceof IronManSentryEntity) {
+						e.discard();
+					}
+				}
+			}
+			go(p, p.server.overworld(), Vec3.atBottomCenterOf(base));
+			p.getInventory().clearContent();
+			ready(p);
+		}));
+		at(from + 40, () -> both((p, w) -> System.out.println("[HARNESS] == stop at " + cut + ": deploy " + IronManSentryEntity.deploy(p))));
+		at(from + 110, () -> both((p, w) -> go(p, dim(p, net.minecraft.world.level.Level.NETHER), Vec3.atBottomCenterOf(HELL))));
+		at(from + 190, () -> both((p, w) -> com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, "mark_14", com.projecthero.mod.network.IronManSuitListPayload.SOURCE_ABROAD)));
+		at(from + 190 + cut, () -> both((p, w) -> System.out.println("[HARNESS] LEAVING" + suits(p))));
+		at(from + 191 + cut, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			stopped++;
+			AT.clear();
+			start = 0;
+			mc.execute(() -> {
+				mc.level.disconnect();
+				mc.disconnect(new TitleScreen());
+				System.out.println("[HARNESS] world left; opening " + world);
+				mc.createWorldOpenFlows().openWorld(world, () -> System.out.println("[HARNESS] error: not opened"));
+			});
+		});
+	}
+
+	private static final class EraThreeLegionTicket {
+		static void at(ServerLevel l, BlockPos at) {
+			com.projecthero.mod.ironman.ability.era1.LegionCalls.ticket(l, at);
 		}
 	}
 
