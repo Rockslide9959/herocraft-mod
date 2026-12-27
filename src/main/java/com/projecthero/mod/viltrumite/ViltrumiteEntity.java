@@ -75,8 +75,8 @@ public class ViltrumiteEntity extends Monster {
 
 	protected enum Act {
 		NONE, COMBO, GRAB, DIVE_RISE, DIVE, CLAP_WIND, CLAP, SLAM_REST, SPECIAL, DASH_WIND, DASH_STRIKE, FLYBY, FLYBY_TURN, SIDESTEP,
-		/** v0.18.8: the Punch Rush, the Grab and Drag, the Hammer Fist, staggered after a Clash. */
-		RUSH, DRAG, HAMMER, STAGGER
+		/** v0.18.8: the Grab and Drag, the Hammer Fist, staggered after a Clash (its Punch Rush is gone since v0.18.11, user: "too powerful"). */
+		DRAG, HAMMER, STAGGER
 	}
 
 	protected Act act = Act.NONE;
@@ -87,8 +87,8 @@ public class ViltrumiteEntity extends Monster {
 	private int thrownT;
 	/** v0.18.8: how fast the thrown/spiked one was going last tick (a crash needs speed). */
 	private double thrownSpeed;
-	/** v0.18.8 Punch Rush: hits and ticks between them (bosses tune both); the Grab and Drag: how long, which way, whether the grab drags. */
-	protected int rushHits = 10, rushGap = 2, rushCd = 120, hammerCd = 60, dragTicks = 14;
+	/** v0.18.8 the Grab and Drag: how long, which way, whether the grab drags. */
+	protected int hammerCd = 60, dragTicks = 14;
 	private Vec3 dragDir = Vec3.ZERO;
 	protected boolean dragNext;
 	protected int comboCd, grabCd, diveCd, clapCd;
@@ -276,22 +276,56 @@ public class ViltrumiteEntity extends Monster {
 		return getAttributeValue(Attributes.FLYING_SPEED);
 	}
 
-	/** Cruising / closing-in speed: 70% of the kind's speed (regular 0.385 b/t = 7.7 b/s, Thula 0.504, Kregg 0.35). */
-	public static final double CRUISE = 0.7;
-	/** Full chase speed: 130% of the kind's speed (regular 0.715 b/t = 14.3 b/s: beats normal creative-style flight, ~10.9 b/s). */
-	public static final double CHASE = 1.3;
+	/**
+	 * v0.18.11 (user: "they follow you too quickly"): how fast it really follows you, as a share of the kind's speed. Closing in: a soldier 5
+	 * blocks a second (a sprint is 5.6), Thragg 6. {@link #fly} makes these the speeds it reaches.
+	 */
+	public static final double CRUISE = 0.4545;
+	/** Full chase: a soldier 9 blocks a second, Thragg 11. */
+	public static final double CHASE = 0.825;
+	/** Rage, Unleashed and Bloodlust make its moves faster, but it follows at most this much faster. */
+	public static final double FOLLOW_BOOST = 1.1;
+	/** Half a second before it comes after you once you step out of its reach. */
+	public static final int REACT_TICKS = 10;
+	private int reactT;
 	/** Dash Strike / Flyby burst speed, blocks a tick. */
 	public static final double DASH_SPEED = 2.0;
 	/** The dash wind-up (the tell): ticks between the flash and the burst. */
 	public static final int DASH_WIND_TICKS = 8;
 	public static final int DASH_STRIKE_CD = 90, FLYBY_CD = 160, SIDESTEP_CD = 80;
 
+	private double followSpeed() {
+		return Math.min(speed(), kind().speed * FOLLOW_BOOST);
+	}
+
 	public double cruiseSpeed() {
-		return speed() * CRUISE;
+		return followSpeed() * CRUISE;
 	}
 
 	public double chaseSpeed() {
-		return speed() * CHASE;
+		return followSpeed() * CHASE;
+	}
+
+	/** {@link #steer}, but {@code speed} is what it really reaches (the drag in {@link #travel} takes its share of a plain steer). */
+	protected void fly(Vec3 to, double speed, double ease) {
+		steer(to, speed * (1 - 0.9 * (1 - ease)) / ease, ease);
+	}
+
+	/** You just stepped out of its reach: it slows down where it is until it has caught on. */
+	protected boolean reacting(LivingEntity t, double dist) {
+		if (dist < 3.4) {
+			reactT = REACT_TICKS;
+			return false;
+		}
+		if (reactT <= 0) {
+			return false;
+		}
+		reactT--;
+		lastGap = dist;
+		chaseRamp = Math.max(0f, chaseRamp - 0.1f);
+		setPoseId(POSE_HOVER);
+		setDeltaMovement(getDeltaMovement().scale(0.7));
+		return true;
 	}
 
 	/** The speed it is flying at towards its target right now: cruise, ramping up to chase. */
@@ -444,9 +478,13 @@ public class ViltrumiteEntity extends Monster {
 		}
 		LivingEntity t = acquire();
 		watchFlight(t);
+		keepTurn(t);
 		if (act != Act.NONE) {
 			actT++;
 			tickAct(t);
+			if (grabbed != null) {
+				noteGrab(grabbed);
+			}
 			return;
 		}
 		if (t == null) {
@@ -608,7 +646,6 @@ public class ViltrumiteEntity extends Monster {
 	private void tickCooldowns() {
 		comboCd--;
 		grabCd--;
-		rushCd--;
 		hammerCd--;
 		diveCd--;
 		clapCd--;
@@ -650,13 +687,25 @@ public class ViltrumiteEntity extends Monster {
 	protected void chase(LivingEntity t) {
 		double dist = distanceTo(t);
 		face(t.getEyePosition());
+		if (opening <= 0 && !takeTurn(t, dist)) {
+			circle(t, dist);
+			return;
+		}
+		if (reacting(t, dist)) {
+			return;
+		}
 		double sp = updateChase(dist);
 		setPoseId(dist > 6 ? POSE_FLY : POSE_HOVER);
 		Vec3 spot = beside(t, standOff(), stance());
-		if (opening > 0) {
-			sp = Math.max(sp, 1.2); // straight back down
+		if (opening > 0 && Math.abs(spot.y - getY()) >= 1.2) {
+			// straight back down, but no faster after you than a chase
+			steer(aroundBlocks(t, spot, 1.2), 1.2, 0.4);
+			Vec3 v = getDeltaMovement();
+			double across = v.horizontalDistance(), k = across > chaseSpeed() ? chaseSpeed() / across : 1;
+			setDeltaMovement(v.x * k, v.y, v.z * k);
+		} else {
+			fly(aroundBlocks(t, spot, sp), sp, chaseRamp > 0.5f ? 0.4 : 0.25);
 		}
-		steer(aroundBlocks(t, spot, sp), sp, chaseRamp > 0.5f || opening > 0 ? 0.4 : 0.25);
 		if (opening > 0) {
 			// a breather on their level: no dodge, no new move
 			if (Math.abs(spot.y - getY()) < 1.2 && dist < 5) {
@@ -672,6 +721,209 @@ public class ViltrumiteEntity extends Monster {
 		if (!pickMove(t, dist)) {
 			pickBasic(t, dist);
 		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.11: taking turns
+
+	/**
+	 * User: "when there are a few viltrumites they can overpower you easily by all attacking ... at the same time". At most this many fight one
+	 * target at once and only one of them is in a big move; the others circle it at {@link #RING} blocks until a turn comes free. Nothing is
+	 * kept outside the Viltrumites themselves: everyone who wants a turn counts those near the target, so one that dies, unloads or leaves
+	 * is simply not counted any more.
+	 */
+	public static final int ATTACKERS = 2;
+	public static final double RING = 7;
+	/** How long a turn lasts once others are waiting (a soldier's also ends with its first big move), and the rest after it. */
+	private static final int TURN = 90, TURN_NAMED = 200, REST = 50, REST_NAMED = 25;
+	/** From how near it may ask for a turn, how near it must wait to be given one's place, how far off it loses its turn; and ticks out of sight. */
+	private static final double ASK_RANGE = 20, WAIT_RANGE = 14, LOSE_RANGE = 28;
+	private static final int LOSE_SIGHT = 40;
+	private UUID turnOn;
+	private int turnT, turnRest, blind, asks, ringT, ringDir = 1;
+	private boolean waiting;
+	/** Game time its brain last ran: one that stands still somewhere (unloaded, in a scene) holds no turn. */
+	private long awake = -1000;
+
+	private boolean attacks(LivingEntity t) {
+		return t.getUUID().equals(turnOn);
+	}
+
+	private boolean waitsFor(LivingEntity t) {
+		return waiting && turnRest <= 0 && act == Act.NONE && getTarget() == t && distanceToSqr(t) <= WAIT_RANGE * WAIT_RANGE;
+	}
+
+	/** The other Viltrumites fighting {@code t} or waiting to. */
+	private List<ViltrumiteEntity> matesOn(LivingEntity t) {
+		long now = level().getGameTime();
+		return level().getEntitiesOfClass(ViltrumiteEntity.class, t.getBoundingBox().inflate(LOSE_RANGE + 12), v -> v != this && v.isAlive() && !v.leaving
+				&& now - v.awake <= 20 && (v.attacks(t) || v.getTarget() == t));
+	}
+
+	/** Is there room for one more to fight {@code t}? */
+	protected boolean roomOn(LivingEntity t) {
+		return matesOn(t).stream().filter(v -> v.attacks(t)).count() < ATTACKERS;
+	}
+
+	/** May it start a big move on {@code t}: nobody else is in one? */
+	protected boolean mayGoBig(LivingEntity t) {
+		return matesOn(t).stream().noneMatch(v -> v.attacks(t) && v.inBigMove());
+	}
+
+	/** Everything but the punch combo, a dodge and reeling is a big move. */
+	protected boolean inBigMove() {
+		return act != Act.NONE && act != Act.COMBO && act != Act.SIDESTEP && act != Act.STAGGER;
+	}
+
+	/** Its turn on {@code t} starts now, room or not (the brothers' moves together ask nobody). */
+	protected void beginTurn(LivingEntity t) {
+		turnOn = t.getUUID();
+		turnT = kind().boss() ? TURN_NAMED : TURN;
+		turnRest = 0;
+		waiting = false;
+	}
+
+	protected void endTurn(int rest) {
+		turnOn = null;
+		turnRest = rest;
+		waiting = false;
+	}
+
+	/** Every tick, also in the middle of a move: a turn is on whoever it is fighting now, or it is over. */
+	private void keepTurn(LivingEntity t) {
+		awake = level().getGameTime();
+		turnT--;
+		if (t == null) {
+			endTurn(0);
+		} else if (act != Act.NONE && turnOn != null && !attacks(t) && grabbed == null && !picksItsOwnVictim()) {
+			// its target changed in the middle of a move
+			if (roomOn(t)) {
+				beginTurn(t);
+			} else {
+				breakOff();
+				endTurn(0);
+			}
+		}
+	}
+
+	/** A move that chooses who it hits by itself (Conquest's Bring It). */
+	protected boolean picksItsOwnVictim() {
+		return false;
+	}
+
+	/** Ends the move at once, with whatever it still had to come. */
+	protected void breakOff() {
+		endAct();
+	}
+
+	/** Between two moves: is it (still) its turn to fight {@code t}? */
+	private boolean takeTurn(LivingEntity t, double dist) {
+		blind = getSensing().hasLineOfSight(t) ? 0 : blind + 1;
+		boolean look = asks++ % 3 == 0;
+		if (turnOn != null && !attacks(t)) {
+			endTurn(0);
+			look = true;
+		}
+		if (turnOn != null) {
+			if (look && (turnT <= 0 || blind > LOSE_SIGHT || dist > LOSE_RANGE) && matesOn(t).stream().anyMatch(v -> v.waitsFor(t))) {
+				endTurn(kind().boss() ? REST_NAMED : REST);
+				return false;
+			}
+			return true;
+		}
+		turnRest = Math.max(0, turnRest - 1);
+		if (!look) {
+			return false;
+		}
+		List<ViltrumiteEntity> mates = matesOn(t);
+		if (mates.isEmpty()) {
+			turnRest = 0; // alone with you: nobody to make room for
+		}
+		long busy = mates.stream().filter(v -> v.attacks(t)).count();
+		if (turnRest <= 0 && dist <= ASK_RANGE && busy < ATTACKERS && (blind == 0 || busy == 0)) {
+			beginTurn(t);
+			return true;
+		}
+		waiting = true;
+		for (ViltrumiteEntity v : mates) {
+			if (v.waiting && distanceToSqr(v) < 9) {
+				// not on top of each other: the one behind turns round
+				Vec3 me = position().subtract(t.position()), it = v.position().subtract(t.position());
+				double side = it.x * me.z - it.z * me.x;
+				ringDir = side > 0 || side == 0 && getId() > v.getId() ? 1 : -1;
+				ringT = 40;
+			}
+		}
+		return false;
+	}
+
+	/** {@link #takeTurn} for a kind with a chase of its own. */
+	protected boolean mine(LivingEntity t) {
+		return takeTurn(t, distanceTo(t));
+	}
+
+	public boolean waitingForTest() {
+		return waiting;
+	}
+
+	public boolean attacksForTest(LivingEntity t) {
+		return attacks(t);
+	}
+
+	/** Waiting for its turn: round and round you, {@link #RING} blocks off and on your level, dodging but starting nothing. */
+	private void circle(LivingEntity t, double dist) {
+		double sp = cruiseSpeed();
+		if (dist > RING + 2) {
+			sp = updateChase(dist);
+		} else {
+			lastGap = dist;
+			chaseRamp = Math.max(0f, chaseRamp - 0.1f);
+		}
+		setPoseId(dist > RING + 3 ? POSE_FLY : POSE_HOVER);
+		if (--ringT <= 0) {
+			ringT = 60 + random.nextInt(80);
+			ringDir = random.nextBoolean() ? 1 : -1;
+		}
+		Vec3 out = position().subtract(t.position());
+		double a = Math.atan2(out.z, out.x) + ringDir * 0.35, r = RING + Math.sin((tickCount + getId() * 17) * 0.05) * 0.7;
+		double x = t.getX() + Math.cos(a) * r, z = t.getZ() + Math.sin(a) * r, level = levelOf(t);
+		double f = flying(t) ? Double.NaN : floor(x, z, level + 3.3, 7, true);
+		Vec3 spot = new Vec3(x, (Double.isNaN(f) ? level : f) + 0.5 + Math.sin(tickCount * 0.08) * 0.25, z);
+		if (!fits(spot)) {
+			spot = new Vec3(x, level + 3, z);
+		}
+		fly(aroundBlocks(t, spot, sp), sp, 0.2);
+		if (!routing(t)) {
+			watchForAttack(t);
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.11: no grab chains
+
+	/** After any grab, drag, carry or throw nobody can grab the same one again for this long (4 s). */
+	public static final int GRAB_REST = 80;
+	/** Who was grabbed, and the server tick until which nobody may grab them again. */
+	private static final java.util.Map<UUID, Integer> GRABBED = new java.util.HashMap<>();
+
+	public static void clearStatics() {
+		GRABBED.clear();
+	}
+
+	protected static void noteGrab(LivingEntity e) {
+		if (e.getServer() != null) {
+			int now = e.getServer().getTickCount();
+			GRABBED.values().removeIf(until -> until <= now);
+			GRABBED.put(e.getUUID(), now + GRAB_REST);
+		}
+	}
+
+	/** Test hook: as if the four seconds were over. */
+	static void forgetGrabForTest(LivingEntity e) {
+		GRABBED.remove(e.getUUID());
+	}
+
+	public static boolean mayGrab(LivingEntity e) {
+		Integer until = GRABBED.get(e.getUUID());
+		return until == null || e.getServer() == null || e.getServer().getTickCount() >= until;
 	}
 
 	// ---------------------------------------------------------------- v0.18.11: at your height
@@ -902,29 +1154,25 @@ public class ViltrumiteEntity extends Monster {
 	protected void pickBasic(LivingEntity t, double dist) {
 		if (dist < 3.2) {
 			int roll = random.nextInt(10);
-			if (hammerCd <= 0 && airborne(t)) {
+			if (hammerCd <= 0 && airborne(t) && mayGoBig(t)) {
 				start(Act.HAMMER);
 				hammerCd = 140;
-			} else if (grabCd <= 0 && roll < 2) {
+			} else if (grabCd <= 0 && roll < 2 && mayGrab(t) && mayGoBig(t)) {
 				startGrab(random.nextFloat() < dragChance());
 				grabCd = 160;
-			} else if (clapCd <= 0 && roll < 4) {
+			} else if (clapCd <= 0 && roll < 4 && mayGoBig(t)) {
 				start(Act.CLAP_WIND);
 				clapCd = 180;
 			} else if (comboCd <= 0) {
-				if (rushCd <= 0 && random.nextInt(4) == 0) {
-					startRush();
-				} else {
-					start(Act.COMBO);
-					comboCd = 30;
-				}
+				start(Act.COMBO);
+				comboCd = 30;
 			}
 		} else if (pickDash(t, dist)) {
 			return;
-		} else if (dist < 14 && dist > 4 && diveCd <= 0 && mayGoUp() && random.nextInt(30) == 0) {
+		} else if (dist < 14 && dist > 4 && diveCd <= 0 && mayGoUp() && random.nextInt(30) == 0 && mayGoBig(t)) {
 			start(Act.DIVE_RISE);
 			diveCd = 220;
-		} else if (dist < 8 && clapCd <= 0 && random.nextInt(40) == 0) {
+		} else if (dist < 8 && clapCd <= 0 && random.nextInt(40) == 0 && mayGoBig(t)) {
 			start(Act.CLAP_WIND);
 			clapCd = 180;
 		}
@@ -933,6 +1181,11 @@ public class ViltrumiteEntity extends Monster {
 	protected void start(Act a) {
 		act = a;
 		actT = 0;
+		if (a == Act.STAGGER) {
+			endTurn(20);
+		} else if (a != Act.SIDESTEP && turnOn == null && getTarget() != null) {
+			beginTurn(getTarget()); // a move started from outside (the scout's opening, the other brother): it counts as attacking
+		}
 		if (a == Act.DIVE_RISE || a == Act.FLYBY) {
 			goUp();
 		}
@@ -947,12 +1200,6 @@ public class ViltrumiteEntity extends Monster {
 	/** v0.18.8: how often a grab becomes a Grab and Drag (soldiers 1 in 3). */
 	protected float dragChance() {
 		return 0.33f;
-	}
-
-	/** v0.18.8: the Punch Rush, {@link #rushHits} hits {@link #rushGap} ticks apart. */
-	protected void startRush() {
-		rushCd = 200;
-		start(Act.RUSH);
 	}
 
 	/** v0.18.8: whoever a move let go of is never left inside blocks: up to the first free spot (at most 6 blocks), if they're in one. */
@@ -981,6 +1228,9 @@ public class ViltrumiteEntity extends Monster {
 			opening = OPENING;
 			openingLate = 0;
 		}
+		if (inBigMove() && !kind().boss()) {
+			turnT = Math.min(turnT, 0); // one big move a turn, then somebody else
+		}
 		act = Act.NONE;
 		actT = 0;
 		grabbed = null;
@@ -1002,7 +1252,6 @@ public class ViltrumiteEntity extends Monster {
 			case DASH_STRIKE -> tickDashStrike(t);
 			case FLYBY, FLYBY_TURN -> tickFlyby(t);
 			case SIDESTEP -> tickSidestep();
-			case RUSH -> tickRush(t);
 			case DRAG -> tickDrag();
 			case HAMMER -> tickHammer(t);
 			case STAGGER -> tickStagger();
@@ -1028,7 +1277,7 @@ public class ViltrumiteEntity extends Monster {
 			return;
 		}
 		face(t.getEyePosition());
-		steer(beside(t, standOff() - 0.4, 0.15), speed() * 1.2, 0.4);
+		fly(beside(t, standOff() - 0.4, 0.15), cruiseSpeed() * 1.2, 0.4); // v0.18.11: no longer stuck to you, you can walk out of it
 		int gap = comboGap();
 		if (actT % gap == 1) {
 			int hit = actT / gap;
@@ -1069,7 +1318,7 @@ public class ViltrumiteEntity extends Monster {
 
 	private void tickGrab(LivingEntity t) {
 		if (actT == 1) {
-			if (t == null || distanceTo(t) > 3.0) {
+			if (t == null || distanceTo(t) > 3.0 || !mayGrab(t)) {
 				endAct();
 				return;
 			}
@@ -1202,53 +1451,7 @@ public class ViltrumiteEntity extends Monster {
 		}
 	}
 
-	// ---------------------------------------------------------------- v0.18.8: the Punch Rush, the Grab and Drag, the Hammer Fist
-
-	/**
-	 * The Punch Rush: a flurry of {@link #rushHits} blows {@link #rushGap} ticks apart that carries the target along -- each one pushes
-	 * it a little and the Viltrumite follows, so the pair travel through the air -- ending in an uppercut. Each blow ignores the hurt
-	 * cooldown (that is the point of a rush), so each one is light.
-	 */
-	private void tickRush(LivingEntity t) {
-		if (t == null) {
-			endAct();
-			return;
-		}
-		face(t.getEyePosition());
-		Vec3 to = t.position().subtract(position()).multiply(1, 0, 1);
-		Vec3 dir = to.lengthSqr() < 1.0e-4 ? Vec3.directionFromRotation(0, getYRot()) : to.normalize();
-		steer(t.position().subtract(dir.scale(1.1)).add(0, 0.1, 0), speed() * 2.2, 0.6);
-		if (actT <= 3 && t instanceof Player p && clashes(p)) {
-			clash(p);
-			return;
-		}
-		if (actT % rushGap == 1) {
-			int hit = actT / rushGap;
-			boolean last = hit >= rushHits - 1;
-			setPoseId(hit % 2 == 0 ? POSE_PUNCH_R : POSE_PUNCH_L);
-			if (distanceTo(t) < 3.6) {
-				t.invulnerableTime = 0;
-				if (last) {
-					hitWith(t, punch() * 1.5f, 0.9, 1.0);
-					launch(t, 25);
-					if (level() instanceof ServerLevel sl) {
-						shake(sl, t.position(), 12, 0.45f, 8);
-					}
-				} else {
-					hitWith(t, punch() * 0.35f, 0.25, 0.03);
-				}
-			}
-			if (last) {
-				comboCd = 50;
-				endAct();
-				setPoseId(POSE_RISE);
-				return;
-			}
-		}
-		if (actT > rushHits * rushGap + 6) {
-			endAct();
-		}
-	}
+	// ---------------------------------------------------------------- v0.18.8: the Grab and Drag, the Hammer Fist
 
 	/**
 	 * The Grab and Drag: holding the target in front, it drops to just above the ground and flies {@link #dragTicks} ticks along it,
@@ -1347,7 +1550,7 @@ public class ViltrumiteEntity extends Monster {
 	public static final float STAGGER_DAMAGE = 1.5f;
 
 	/**
-	 * v0.18.8: does {@code p} meet this one's incoming rush head on -- a powered player swinging at it in the last moment (within 3.5,
+	 * v0.18.8: does {@code p} meet this one's incoming dash head on -- a powered player swinging at it in the last moment (within 3.5,
 	 * looking at it) or flying straight at it fast (0.8 b/t or more)? Powerless players never clash: they can only run.
 	 */
 	protected boolean clashes(Player p) {
@@ -1570,11 +1773,11 @@ public class ViltrumiteEntity extends Monster {
 	 * dodge. True when one started.
 	 */
 	protected boolean pickDash(LivingEntity t, double dist) {
-		if (dist > 5 && dist < 14 && dashStrikeCd <= 0 && random.nextInt(15) == 0) {
+		if (dist > 5 && dist < 14 && dashStrikeCd <= 0 && random.nextInt(15) == 0 && mayGoBig(t)) {
 			windUp(Act.DASH_STRIKE);
 			return true;
 		}
-		if (dist > 7 && dist < 20 && flybyCd <= 0 && mayGoUp() && random.nextInt(25) == 0) {
+		if (dist > 7 && dist < 20 && flybyCd <= 0 && mayGoUp() && random.nextInt(25) == 0 && mayGoBig(t)) {
 			windUp(Act.FLYBY);
 			return true;
 		}
@@ -1680,7 +1883,7 @@ public class ViltrumiteEntity extends Monster {
 		}
 		face(t.getEyePosition());
 		chaseRamp = 1f;
-		steer(beside(t, standOff(), 0.3), chaseSpeed(), 0.25);
+		fly(beside(t, standOff(), 0.3), chaseSpeed(), 0.25);
 		if (actT >= 12) {
 			endAct();
 		}
@@ -1901,13 +2104,10 @@ public class ViltrumiteEntity extends Monster {
 		grabbed = null;
 		thrown = null;
 		act = Act.NONE;
+		endTurn(0);
 	}
 
 	/** Test hooks (v0.18.8). */
-	public void rushForTest() {
-		startRush();
-	}
-
 	public void dragForTest(LivingEntity e) {
 		dragNext = true;
 		start(Act.GRAB);

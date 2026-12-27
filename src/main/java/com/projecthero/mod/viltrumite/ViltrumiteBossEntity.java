@@ -45,11 +45,11 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * v0.18.7, revamped v0.18.8: the named Viltrumites -- the scout, Anissa, Lucan and Vidor, Kregg, Thula, Conquest and Thragg. Each has its
  * kind's numbers ({@link ViltrumKind}), a boss bar for everyone within 64 blocks, the shared
  * {@link com.projecthero.mod.event.boss.BossThreat} table (from {@link ViltrumiteEntity}: it switches targets to whoever hurts it most),
- * the soldier's whole kit (combo, Punch Rush, grab and throw, Grab and Drag, Hammer Fist, dive, clap, dashes, the Clash) and, since
+ * the soldier's whole kit (combo, grab and throw, Grab and Drag, Hammer Fist, dive, clap, dashes, the Clash) and, since
  * v0.18.8, its own signature moves and lines (see {@code docs/VILTRUM_INVASION_DESIGN.md}):
  *
  * <ul>
- * <li><b>Anissa</b> (cruel, quick): Chain Dive, <b>Blur Barrage</b> (a 14-hit rush one tick apart), <b>Backbreaker</b>.</li>
+ * <li><b>Anissa</b> (cruel, quick): Chain Dive, <b>Backbreaker</b>.</li>
  * <li><b>Lucan and Vidor</b> (brothers): Pincer, <b>Ping-Pong</b> (they bat the target between them), <b>Twin Dive</b>; the survivor
  * enrages.</li>
  * <li><b>Kregg</b> (a brute): Quake, the ground-drive grab, <b>Pile Driver</b>, <b>Shoulder Charge</b>.</li>
@@ -63,7 +63,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * takes at most {@link ViltrumKind#hitCap} of their max health; nobody flees.
  */
 public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity {
-	static final int S_CHAIN = 1, S_QUAKE = 2, S_PINCER = 3, S_RAMPAGE = 4, S_SCREAM = 5, S_BREAKER = 6, S_SUMMON = 7, S_BLUR = 8,
+	static final int S_CHAIN = 1, S_QUAKE = 2, S_PINCER = 3, S_RAMPAGE = 4, S_SCREAM = 5, S_BREAKER = 6, S_SUMMON = 7,
 			S_BACKBREAK = 9, S_PINGPONG = 10, S_TWINDIVE = 11, S_PILEDRIVER = 12, S_CHARGE = 13, S_RAKE = 14, S_SKYDROP = 15, S_BRINGIT = 17,
 			S_HEADBUTT = 18, S_COMMAND = 19, S_PULSE = 20, S_RECEIVE = 21, S_LASH = 22;
 	/** v0.18.8 Braid Lash: wind-up ticks, then the strike, the end, and the reach (blocks, centre to centre). */
@@ -116,7 +116,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	}
 
 	private int baseCombo() {
-		return kind == ViltrumKind.ANISSA ? 6 : kind == ViltrumKind.KREGG ? 3 : 4;
+		return kind == ViltrumKind.ANISSA ? 5 : kind == ViltrumKind.KREGG ? 3 : 4;
 	}
 
 	@Override
@@ -430,7 +430,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 
 	@Override
 	protected int comboGap() {
-		return kind == ViltrumKind.ANISSA || special == S_RAMPAGE ? 3 : kind == ViltrumKind.KREGG ? 7 : 5;
+		return special == S_RAMPAGE ? 6 : kind == ViltrumKind.ANISSA ? 4 : kind == ViltrumKind.KREGG ? 7 : 5; // v0.18.11: no more flurries (3 before)
 	}
 
 	@Override
@@ -460,7 +460,10 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 
 	@Override
 	protected void chase(LivingEntity t) {
-		if (kind == ViltrumKind.THULA && act == Act.NONE && !opening() && distanceTo(t) < 12) {
+		if (kind == ViltrumKind.THULA && act == Act.NONE && !opening() && distanceTo(t) < 12 && mine(t)) {
+			if (reacting(t, distanceTo(t))) {
+				return;
+			}
 			// v0.18.11: never on her feet, circling you just off the ground within reach (she used to hang 7 up, where no sword gets)
 			face(t.getEyePosition());
 			double a = tickCount * 0.04, sp = updateChase(distanceTo(t));
@@ -468,7 +471,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			double f = floor(at.x, at.z, levelOf(t) + 1.3, 2.6, !t.isInWater());
 			Vec3 spot = new Vec3(at.x, (Double.isNaN(f) ? levelOf(t) : f) + 0.55 + Math.sin(tickCount * 0.09) * 0.3, at.z);
 			setPoseId(POSE_HOVER);
-			steer(aroundBlocks(t, spot, sp), sp, 0.2);
+			fly(aroundBlocks(t, spot, sp), sp, 0.2);
 			if (watchForAttack(t)) {
 				return;
 			}
@@ -495,7 +498,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		switch (kind) {
 			case ANISSA -> {
 				if (random.nextInt(22) == 0) {
-					pick = dist < 3.2 ? (random.nextBoolean() ? S_BLUR : S_BACKBREAK) : dist < 18 && dist > 4 ? S_CHAIN : 0;
+					pick = dist < 3.2 ? S_BACKBREAK : dist < 18 && dist > 4 ? S_CHAIN : 0;
 				}
 			}
 			case LUCAN, VIDOR -> {
@@ -522,11 +525,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			}
 			case THRAGG -> {
 				int ph = phase();
-				if (ph == 3 && dist < 3.2 && rushCd <= 0 && random.nextInt(3) == 0) {
-					startRush(); // Bloodlust: rush after rush
-					return true;
-				}
-				if (random.nextInt(ph == 3 ? 16 : 26) == 0) {
+				if (random.nextInt(ph == 3 ? 12 : 26) == 0) { // Bloodlust: move after move
 					int r = random.nextInt(4);
 					pick = ph == 3 && r == 0 ? S_BREAKER : ph >= 2 && r == 1 ? S_COMMAND : dist < 6 && r == 2 ? S_PULSE
 							: dist < 3.5 && ph >= 2 ? S_RAMPAGE : dist < 9 ? S_QUAKE : S_CHAIN;
@@ -538,6 +537,9 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		if (goesUp(pick) && !mayGoUp()) {
 			pick = 0; // v0.18.11: it was up there a moment ago
 		}
+		if (pick != 0 && (grabs(pick) && !mayGrab(t) || !mayGoBig(t))) {
+			pick = 0; // they were just grabbed, or another one is in the middle of a big move
+		}
 		if (pick == 0) {
 			return false;
 		}
@@ -545,9 +547,11 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		if (level() instanceof ServerLevel sl && partner != null && sl.getEntity(partner) instanceof ViltrumiteBossEntity mate && mate.act == Act.NONE) {
 			if (pick == S_PINCER || pick == S_TWINDIVE) {
 				mate.setTarget(t);
+				mate.beginTurn(t);
 				mate.startSpecial(pick);
 			} else if (pick == S_PINGPONG) {
 				mate.setTarget(t);
+				mate.beginTurn(t);
 				mate.special = S_RECEIVE;
 				mate.start(Act.SPECIAL);
 			}
@@ -555,12 +559,29 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		return true;
 	}
 
+	private static boolean grabs(int s) {
+		return s == S_BACKBREAK || s == S_PILEDRIVER || s == S_SKYDROP || s == S_PINGPONG;
+	}
+
+	/** Lucan and Vidor's moves together: both attack, whoever else is at it. */
+	private static boolean together(int s) {
+		return s == S_PINCER || s == S_TWINDIVE || s == S_PINGPONG || s == S_RECEIVE;
+	}
+
 	@Override
-	protected void startRush() {
-		super.startRush();
-		if (kind == ViltrumKind.THRAGG && phase() == 3) {
-			rushCd = 60;
-		}
+	protected boolean inBigMove() {
+		return super.inBigMove() || act == Act.COMBO && special == S_RAMPAGE;
+	}
+
+	@Override
+	protected boolean picksItsOwnVictim() {
+		return special == S_BRINGIT || together(special);
+	}
+
+	@Override
+	protected void breakOff() {
+		chainLeft = rakeLeft = 0;
+		super.breakOff();
 	}
 
 	/** The specials that take it (or both of you) up: they share one cooldown and end with a moment on your level. */
@@ -574,6 +595,9 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 		special = s;
 		specialCd = s == S_BREAKER ? 300 : s == S_BRINGIT || s == S_CHARGE ? 160 : 120;
+		if (kind == ViltrumKind.THRAGG && phase() == 3) {
+			specialCd = specialCd * 3 / 4; // Bloodlust
+		}
 		switch (s) {
 			case S_CHAIN -> {
 				chainLeft = 2;
@@ -584,15 +608,10 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 				start(Act.DIVE_RISE);
 			}
 			case S_RAMPAGE -> {
-				comboHits = 8;
+				comboHits = 5;
 				start(Act.COMBO);
 			}
 			case S_SCREAM -> start(Act.CLAP_WIND);
-			case S_BLUR -> {
-				rushHits = 14;
-				rushGap = 1;
-				startRush();
-			}
 			case S_RAKE -> {
 				rakeLeft = 2;
 				windUp(Act.FLYBY);
@@ -618,10 +637,6 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 		if (special == S_RAMPAGE) {
 			comboHits = baseCombo();
-		}
-		if (special == S_BLUR) {
-			rushHits = 10;
-			rushGap = 2;
 		}
 		if (special == S_PINGPONG && level() instanceof ServerLevel sl && partner != null && sl.getEntity(partner) instanceof ViltrumiteBossEntity mate
 				&& mate.special == S_RECEIVE) {
@@ -782,7 +797,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	 */
 	private void tickCarry(LivingEntity t, double rise, double speedUp, boolean headfirst) {
 		if (actT == 1) {
-			if (t == null || distanceTo(t) > 3.2) {
+			if (t == null || distanceTo(t) > 3.2 || !mayGrab(t)) {
 				endAct();
 				return;
 			}
@@ -838,7 +853,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	/** Thula's Sky Drop: grab, up 28 blocks with them, let go. */
 	private void tickSkyDrop(LivingEntity t) {
 		if (actT == 1) {
-			if (t == null || distanceTo(t) > 3.2) {
+			if (t == null || distanceTo(t) > 3.2 || !mayGrab(t)) {
 				endAct();
 				return;
 			}
@@ -876,7 +891,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			return;
 		}
 		if (actT == 1) {
-			if (distanceTo(t) > 3.2) {
+			if (distanceTo(t) > 3.2 || !mayGrab(t)) {
 				endAct();
 				return;
 			}
@@ -914,6 +929,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 
 	/** {@code from} bats {@code t} towards {@code to}. */
 	private void bat(ViltrumiteBossEntity from, LivingEntity t, ViltrumiteBossEntity to) {
+		noteGrab(t);
 		t.invulnerableTime = 0;
 		from.setPoseId(from.random.nextBoolean() ? POSE_PUNCH_R : POSE_PUNCH_L);
 		t.hurt(from.damageSources().mobAttack(from), from.punch() * 0.45f);
@@ -966,7 +982,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		setPoseId(POSE_FLY);
 		double ground = groundUnder(getX(), getZ());
 		double dy = (ground + 0.3 - getY()) * 0.3;
-		setDeltaMovement(chargeDir.scale(chaseSpeed() * 1.5).add(0, dy, 0));
+		setDeltaMovement(chargeDir.scale(speed() * 1.95).add(0, dy, 0));
 		face(position().add(chargeDir));
 		if (level() instanceof ServerLevel sl) {
 			net.minecraft.world.level.block.state.BlockState st = sl.getBlockState(BlockPos.containing(getX(), ground - 1, getZ()));
@@ -1014,6 +1030,13 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			endAct();
 			return;
 		}
+		if (!attacksForTest(victim)) {
+			if (!roomOn(victim)) {
+				endAct(); // two others are on them already
+				return;
+			}
+			beginTurn(victim);
+		}
 		setPoseId(POSE_FLY);
 		face(victim.getEyePosition());
 		steer(victim.position().add(0, 0.2, 0), 2.0, 0.8);
@@ -1059,8 +1082,10 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		if (actT == 4 && t != null && level() instanceof ServerLevel sl) {
 			for (ViltrumiteEntity v : sl.getEntitiesOfClass(ViltrumiteEntity.class, getBoundingBox().inflate(48), v -> !(v instanceof ViltrumiteBossEntity))) {
 				v.threat().add(t, 500f);
-				v.setTarget(t);
-				v.threat().noteSwitched();
+				if (v.act == Act.NONE) { // (one in the middle of a move finishes it first); they still take turns
+					v.setTarget(t);
+					v.threat().noteSwitched();
+				}
 			}
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 1.5f, 1.4f);
 		}
@@ -1344,7 +1369,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	/** Every scheduled kind's signature specials (tests check each one starts and ends cleanly). */
 	public static int[] signatures(ViltrumKind k) {
 		return switch (k) {
-			case ANISSA -> new int[] { S_CHAIN, S_BLUR, S_BACKBREAK };
+			case ANISSA -> new int[] { S_CHAIN, S_BACKBREAK };
 			case LUCAN, VIDOR -> new int[] { S_PINCER, S_TWINDIVE };
 			case KREGG -> new int[] { S_QUAKE, S_PILEDRIVER, S_CHARGE };
 			case THULA -> new int[] { S_CHAIN, S_SCREAM, S_RAKE, S_SKYDROP };

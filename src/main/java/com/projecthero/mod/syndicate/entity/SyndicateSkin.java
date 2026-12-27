@@ -67,7 +67,17 @@ public enum SyndicateSkin {
 	LAIR_GUARD("city/lair_guard", false),
 	DOCTOR_VEX("city/doctor_vex", false),
 	GUTTER_KING("city/gutter_king", false),
-	MADAME_ONYX("city/madame_onyx", false);
+	MADAME_ONYX("city/madame_onyx", false),
+	// v0.18.11 City v2 part 7 (painted by scratchpad/v01811/bigcity/attack_assets.js; the Crypt Lord is the hideout boss skin of v0.17.5)
+	/** The supervillains who attack Cities, and their soldiers. */
+	CITY_CRYPT_LORD("city/crypt_lord", false),
+	CRYPT_SOLDIER("city/crypt_soldier", false),
+	OVERLOAD("city/overload", false),
+	VOLT_TROOPER("city/volt_trooper", false),
+	CINDER_QUEEN("city/cinder_queen", false),
+	CINDER_RAIDER("city/cinder_raider", false),
+	LANDSLIDE("city/landslide", false),
+	LANDSLIDE_CREW("city/landslide_crew", false);
 
 	private final ResourceLocation texture;
 	private final boolean slim;

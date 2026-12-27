@@ -62,29 +62,42 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
   unloaded when its invasion ended (won: all of them; occupied: Thragg) leaves when it is loaded again (`leaveIfOver`).
 - Regular: 150 HP, punches of 16, flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %
   retreat is gone for every kind).
-- **Flight (all kinds, v0.18.7):** `FLYING_SPEED` = `ViltrumKind.speed` stays the base (enrage multiplies it). Cruise / closing in =
-  `CRUISE` 0.7 x base, full chase = `CHASE` 1.3 x base, in blocks a tick:
+- **Flight (all kinds, v0.18.7):** `FLYING_SPEED` = `ViltrumKind.speed` stays the base of every move (enrage multiplies it).
+  **Following you (v0.18.11, user: "they follow you too quickly")** is slower: closing in = `CRUISE` 0.4545 x base, full chase = `CHASE` 0.825 x base,
+  and rage / Unleashed / Bloodlust add at most 10 % (`FOLLOW_BOOST`). `fly()` makes these the speeds it really reaches (a plain `steer` settles 13-23 %
+  below what it is given: the old 7.7 / 14.3 b/s on paper were about 5.9 / 12.4). Blocks a second:
 
   | kind | base | cruise | chase |
   |---|---|---|---|
-  | Regular | 0.55 | 0.385 (7.7 b/s) | 0.715 (14.3 b/s) |
-  | Scout | 0.58 | 0.406 | 0.754 |
-  | Anissa | 0.64 | 0.448 | 0.832 |
-  | Lucan / Vidor | 0.60 | 0.42 | 0.78 |
-  | Kregg (slowest) | 0.50 | 0.35 | 0.65 |
-  | Thula (fastest) | 0.72 | 0.504 | 0.936 |
-  | Conquest | 0.60 | 0.42 | 0.78 |
-  | Thragg | 0.66 | 0.462 | 0.858 |
+  | Regular | 0.55 | 5.0 | 9.1 |
+  | Scout | 0.58 | 5.3 | 9.6 |
+  | Anissa | 0.64 | 5.8 | 10.6 |
+  | Lucan / Vidor | 0.60 | 5.5 | 9.9 |
+  | Kregg (slowest) | 0.50 | 4.5 | 8.3 |
+  | Thula (fastest) | 0.72 | 6.5 | 11.9 |
+  | Conquest | 0.60 | 5.5 | 9.9 |
+  | Thragg | 0.66 | 6.0 | 10.9 |
+
+  A sprint is 5.6. Step out of its reach (3.4) and it waits `REACT_TICKS` 10 before it comes after you. A punch combo follows at 1.2 x cruise (was 1.2 x
+  base), so you can walk out of it. The way down after a dive is still fast, but across no faster than a chase.
 
   `updateChase(gap)`: the ramp goes up 0.06 a tick (full in ~17 ticks) while the gap is > 12 or growing (> +0.03 a tick, gap > 6),
-  down 0.1 a tick inside 8. Ramp > 0.4 = cloud trail, > 0.9 = end-rod sparks too. Creative-style flight (~10.9 b/s) gets caught;
-  sprint flight (~21.6 b/s) and the mod's fast fliers (Kryptonian, Speed Force) outrun even Thula.
+  down 0.1 a tick inside 8. Ramp > 0.4 = cloud trail, > 0.9 = end-rod sparks too. Creative-style flight (~10.9 b/s) outruns
+  soldiers; only Thula is faster than that.
 - **Dashes:** `pickDash` from the chase. Dash Strike (5..14 away, 1/15 a tick, cd 90): `DASH_WIND` 8 ticks (pose
   `POSE_DASH_WIND` = 12, brakes, FLASH + sparks + low sweep), direction locked, `DASH_SPEED` 2.0 b/t for up to 12 ticks, punch
   x1.25 within 2.2. Flyby (7..20, 1/25, cd 160): same tell, aims over the head (dir.y >= -0.35), one hit x0.9 within 2.6 on the
   way, `FLYBY_TURN` 12 ticks back at chase speed. Sidestep (`watchForAttack`): the target swings within 6 looking at it, or
   `BeamClash.aimedAt(target, it, 2)`; 60 % chance, cd 80 (10 after a miss), 0.8 b/t sideways for 4 ticks (35 % for a swing, v0.18.11). Bosses get all three
   (Thula from her hover too) on top of their own moves; any act holds the threat target as before.
+- **Taking turns (v0.18.11, user: "they can overpower you easily by all attacking"):** at most `ATTACKERS` 2 fight one target at once, soldiers and named
+  ones together, counted per target, and only one of those may be in a big move (`inBigMove`: everything but the punch combo, a sidestep and reeling;
+  Rampage is big). The rest `circle` at `RING` 7 blocks, on your level, and may dodge. A turn lasts 90 ticks (named 200) once others are waiting, a
+  soldier's also ends with its first big move, then a rest of 50 (25). `takeTurn` counts the Viltrumites near the target each time it asks: nothing is
+  kept anywhere else, so one that dies, unloads or leaves simply no longer counts. A turn also ends on a stagger, a target switch (`keepTurn`, also in
+  mid-move), 40 ticks out of sight or 28 blocks away. Lucan and Vidor's moves together ask nobody. Thragg's Command switches targets, not turns.
+- **No grab chains (v0.18.11):** `noteGrab` / `mayGrab`: 4 s (`GRAB_REST`) after any grab, drag, carry or throw nobody can grab the same one. Ping-Pong is
+  one grab. The map holds UUIDs only and is cleared in `ServerStateReset`.
 - **Targeting (all of them, regulars, scout and named):** the shared `event/boss/BossThreat` table, an instance field on
   `ViltrumiteEntity` (`threat()`), range 64, filter `validTarget` (no knocked-down, cutscene, creative/spectator players).
   - Damage taken is threat (`hurt` -> `threat.record`; a target-less Viltrumite answers the first hit at once).
@@ -96,14 +109,14 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
     after `BossThreat.MAX_HOLD_TICKS` (5 s; shared by every boss) so a boss chaining move into move still switches.
 - Bosses (`ViltrumiteBossEntity`): the same table (inherited), boss bar, per-hit damage cap.
   Anissa chain dives; Lucan+Vidor pincer, the survivor enrages (+35 % damage, +25 % speed); Kregg quake + grab drives into the
-  ground; Thula circles you in reach and dives (v0.18.11; she hung 7 up before); Conquest rampage + Unleashed at 50 % (once "armour off"); Thragg scream, breaker (red ring, rise 22), summons
+  ground; Thula circles you in reach and dives (v0.18.11; she hung 7 up before); Conquest rampage (5 punches 6 ticks apart; 8 at 3 before v0.18.11) + Unleashed at 50 % (once "armour off"); Thragg scream, breaker (red ring, rise 22), summons
   2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 2600 x (1 + 0.5 per extra fighter), only grows.
 - Skins: the uniform is the PlanetMinecraft "Viltrumite (bucketblob)" skin (credited to velvet), faces/hands painted by
   `scratchpad/viltrumite_v0187/gen_viltrumite_skins.js`. Blocks/item art: `gen_viltrumite_assets.js`.
 
 ## v0.18.8 revamp (see docs/VILTRUM_INVASION_DESIGN.md for the full design)
 
-- **Shared kit** (`ViltrumiteEntity`): Punch Rush (`Act.RUSH`), Grab and Drag (`Act.DRAG`, scrapes along the ground, throws when blocked), Hammer Fist on airborne targets (`Act.HAMMER`). Thrown bodies crash into walls/ground with block-crack particles and screen shake only: **no block is ever broken**. `shake(level, at, r, strength, ticks)` sends `TitanShakePayload`.
+- **Shared kit** (`ViltrumiteEntity`): ~~Punch Rush~~ (removed in v0.18.11 with Anissa's Blur Barrage, user: "too powerful"; Thragg's Bloodlust now means special moves a third more often), Grab and Drag (`Act.DRAG`, scrapes along the ground, throws when blocked), Hammer Fist on airborne targets (`Act.HAMMER`). Thrown bodies crash into walls/ground with block-crack particles and screen shake only: **no block is ever broken**. `shake(level, at, r, strength, ticks)` sends `TitanShakePayload`.
 - **Clash**: a powered player swinging at (or flying into) a Dash Strike or Flyby clashes. Both fly apart; the Viltrumite staggers `STAGGER_TICKS`=30 and takes `STAGGER_DAMAGE`=1.5x.
 - **Powerless rule**: `powered(ServerPlayer)` = `HeroTiers.hasAnyPower` or a projecthero item in the chest slot. Everyone else deals `POWERLESS_DAMAGE`=0.25x. Viltrumite weapons are the exception (v0.18.11, `VILTRUMITE_GEAR_REFERENCE.md`).
 - **Boss looks (v0.18.8, later pass):** Thragg, Conquest, Kregg, Lucan, Anissa, Vidor and Thula are drawn on the **player model** (`ViltrumiteRenderer`, `PLAYER_MODEL_BOSSES`) with PlanetMinecraft skins in `textures/entity/viltrumite/<id>.png` (sources: `scratchpad/viltrumite_v0188/pmc/SOURCES.txt`; Thula's braid is painted out of both layers, leaving the back of her head clean for a 3D braid; Kregg, Anissa and Thula are slim-armed, so `ViltrumKind.KREGG.slim` is true). They keep their boss size (`scale()*0.9375`), poses, lean and kneel. Their GeckoLib rigs and Conquest's armour pieces are gone (the skin wins; the armour-off phase still runs, it just isn't drawn). Only the **Scout** still uses `ViltrumiteBossRenderer`. The old "doubled Thragg" in the lineup came from the GeckoLib heads: the hat-layer cube was the same size as the head, so the two z-fought and a second face showed.

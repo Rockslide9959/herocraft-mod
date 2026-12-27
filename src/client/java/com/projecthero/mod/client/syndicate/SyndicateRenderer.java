@@ -49,6 +49,7 @@ public class SyndicateRenderer extends HumanoidMobRenderer<SyndicateCriminal, Sy
 		EntityRendererRegistry.register(SyndicateEntityTypes.ENFORCER, SyndicateRenderer::new);
 		EntityRendererRegistry.register(SyndicateEntityTypes.KINGPIN, SyndicateRenderer::new);
 		EntityRendererRegistry.register(com.projecthero.mod.city.lair.LairBoss.TYPE, SyndicateRenderer::new); // v0.18.11
+		EntityRendererRegistry.register(com.projecthero.mod.city.attack.CityVillain.TYPE, SyndicateRenderer::new); // v0.18.11
 		EntityRendererRegistry.register(SyndicateEntityTypes.BULLET, SyndicateBulletRenderer::new); // v0.16.2
 	}
 
