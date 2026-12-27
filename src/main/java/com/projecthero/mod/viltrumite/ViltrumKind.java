@@ -2,36 +2,35 @@ package com.projecthero.mod.viltrumite;
 
 /**
  * v0.18.7: every kind of Viltrumite, with its numbers. The regular soldier and the eight named ones (the scout, the five invasion
- * bosses -- Lucan and Vidor are a pair -- and Thragg). About Kryptonian level: a powerless player in netherite can only run.
+ * bosses -- Lucan and Vidor are a pair -- and Thragg). None of them wears any armour (v0.18.11, user: "remove all armour values from the
+ * viltrumites"), and a soldier is between a ravager (100 health, 12 damage) and what it was (250, 24).
  *
- * <p>{@code health} is the base max health (Thragg's grows with the number of fighters), {@code punch} one combo hit before armour,
+ * <p>{@code health} is the base max health (Thragg's grows with the number of fighters), {@code punch} one combo hit before the target's armour (every move is a share of it),
  * {@code speed} the base flight speed in blocks a tick (v0.18.7: it cruises at 70% of it and chases at up to 130%, see
  * {@link ViltrumiteEntity#CRUISE}; Dash Strike / Flyby bursts are a flat {@link ViltrumiteEntity#DASH_SPEED}), {@code hitCap} the most one hit can
  * take off as a share of max health (bosses only: no one-shot cheese from the mod's heaviest hitters), {@code slim} the slim model.
  */
 public enum ViltrumKind {
-	REGULAR("viltrumite", 250, 16, 8, 24, 0.55, 0f, false, -1),
-	SCOUT("viltrumite_scout", 600, 16, 8, 24, 0.58, 0.10f, false, -1),
-	ANISSA("anissa", 1200, 18, 8, 26, 0.64, 0.07f, true, 5),
-	LUCAN("lucan", 900, 18, 8, 26, 0.6, 0.08f, false, 10),
-	VIDOR("vidor", 900, 18, 8, 26, 0.6, 0.08f, false, 10),
-	KREGG("kregg", 1800, 20, 10, 32, 0.5, 0.06f, true, 15), // v0.18.8: slim because his PlanetMinecraft skin has slim arms
-	THULA("thula", 1300, 16, 8, 24, 0.72, 0.07f, true, 18),
-	CONQUEST("conquest", 2600, 22, 12, 34, 0.6, 0.05f, false, 22),
-	THRAGG("thragg", 3200, 24, 12, 38, 0.66, 0.04f, false, -1);
+	REGULAR("viltrumite", 150, 16, 0.55, 0f, false, -1),
+	SCOUT("viltrumite_scout", 600, 24, 0.58, 0.10f, false, -1),
+	ANISSA("anissa", 1200, 26, 0.64, 0.07f, true, 5),
+	LUCAN("lucan", 900, 26, 0.6, 0.08f, false, 10),
+	VIDOR("vidor", 900, 26, 0.6, 0.08f, false, 10),
+	KREGG("kregg", 1800, 32, 0.5, 0.06f, true, 15), // v0.18.8: slim because his PlanetMinecraft skin has slim arms
+	THULA("thula", 1300, 24, 0.72, 0.07f, true, 18),
+	CONQUEST("conquest", 2600, 34, 0.6, 0.05f, false, 22),
+	THRAGG("thragg", 3200, 38, 0.66, 0.04f, false, -1);
 
 	public final String id;
-	public final double health, armour, toughness, punch, speed;
+	public final double health, punch, speed;
 	public final float hitCap;
 	public final boolean slim;
 	/** The invasion day the boss lands on (-1: not on the schedule). */
 	public final int day;
 
-	ViltrumKind(String id, double health, double armour, double toughness, double punch, double speed, float hitCap, boolean slim, int day) {
+	ViltrumKind(String id, double health, double punch, double speed, float hitCap, boolean slim, int day) {
 		this.id = id;
 		this.health = health;
-		this.armour = armour;
-		this.toughness = toughness;
 		this.punch = punch;
 		this.speed = speed;
 		this.hitCap = hitCap;

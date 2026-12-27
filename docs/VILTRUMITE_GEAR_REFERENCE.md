@@ -35,7 +35,7 @@ Specials never hurt your pets or squadmates (`Squads.sparesFromHarm`), never bre
 
 ## Against Viltrumites (user, 2026-12-27: "Yes, extra damage")
 
-A blow struck with one of these weapons (swing, sweep or special) ignores the powerless rule (`POWERLESS_DAMAGE` 0.25x) and their armour, then
+A blow struck with one of these weapons (swing, sweep or special) ignores the powerless rule (`POWERLESS_DAMAGE` 0.25x), then
 lands for `ViltrumiteEntity.PLATING_DAMAGE` 1.5x on soldiers and `PLATING_DAMAGE_NAMED` 1.25x on the scout, the bosses and Thragg. The cap on
 one blow (`ViltrumKind.hitCap`) still holds. A player with the Viltrumite power takes `ViltrumiteWeaponItem.VERSUS_POWER` 3x what another
 weapon does to him: ignoring his toughness altogether would have killed him in three hits. His worn armour and his brace still count.
@@ -43,21 +43,21 @@ weapon does to him: ignoring his toughness altogether would have killed him in t
 The blow is recognised by its damage source (`ViltrumiteWeaponItem.struck`), marked in the swing or the special. A power used while holding
 the weapon gets nothing.
 
-Full swings to kill, one player, plain weapon (no enchantments, crits or specials), the boss standing still. "Before" is for a player with
-a power or a suit; without one it was four to five times as many, and is now the same.
+Full swings to kill, one player, plain weapon (no enchantments, crits or specials), every swing landing. v0.18.11: no Viltrumite has armour
+any more, and a soldier has 150 health. Ours do the same with or without a power.
 
-| | Health | Netherite sword, no power | Netherite sword, power | War Blade before | War Blade now | Gauntlet now | Spear now | Braid Blade now | Conquest's now |
-|---|---|---|---|---|---|---|---|---|---|
-| Soldier | 250 | 329 | 72 | 62 | **19** (12 s) | 24 (11 s) | 19 (14 s) | 21 (12 s) | 19 (9 s) |
-| Scout | 600 | 790 | 171 | 149 | **54** (33 s) | 69 (31 s) | 54 (41 s) | 60 (33 s) | 54 (27 s) |
-| Anissa | 1200 | 2001 | 417 | 361 | **107** (67 s) | 138 (62 s) | 107 (82 s) | 120 (67 s) | 107 (53 s) |
-| Lucan, Vidor (each) | 900 | 1501 | 313 | 271 | **80** (50 s) | 103 (47 s) | 80 (62 s) | 90 (50 s) | 80 (40 s) |
-| Kregg | 1800 | 4133 | 830 | 715 | **160** (100 s) | 206 (94 s) | 160 (123 s) | 180 (100 s) | 160 (80 s) |
-| Thula | 1300 | 1711 | 370 | 321 | **116** (72 s) | 149 (68 s) | 116 (89 s) | 130 (72 s) | 116 (58 s) |
-| Conquest | 2600 | 6502 | 1625 | 1445 | **232** (144 s) | 298 (135 s) | 232 (178 s) | 260 (144 s) | 232 (116 s) |
-| Thragg, one fighter | 3200 | 8002 | 2000 | 1778 | **285** (178 s) | 366 (166 s) | 285 (219 s) | 320 (178 s) | 285 (142 s) |
+| | Health | Netherite sword, no power | Netherite sword, power | War Blade | Gauntlet | Spear | Braid Blade | Conquest's |
+|---|---|---|---|---|---|---|---|---|
+| Soldier | 150 | 75 (47 s) | 19 (12 s) | **12 (8 s)** | 15 (7 s) | 12 (9 s) | 13 (7 s) | 12 (6 s) |
+| Scout | 600 | 300 (188 s) | 75 (47 s) | **54 (34 s)** | 69 (31 s) | 54 (42 s) | 60 (33 s) | 54 (27 s) |
+| Anissa | 1200 | 600 (375 s) | 150 (94 s) | **107 (67 s)** | 138 (63 s) | 107 (82 s) | 120 (67 s) | 107 (54 s) |
+| Lucan, Vidor (each) | 900 | 450 (281 s) | 113 (71 s) | **80 (50 s)** | 103 (47 s) | 80 (62 s) | 90 (50 s) | 80 (40 s) |
+| Kregg | 1800 | 900 (563 s) | 225 (141 s) | **160 (100 s)** | 206 (94 s) | 160 (123 s) | 180 (100 s) | 160 (80 s) |
+| Thula | 1300 | 650 (406 s) | 163 (102 s) | **116 (73 s)** | 149 (68 s) | 116 (89 s) | 130 (72 s) | 116 (58 s) |
+| Conquest | 2600 | 1300 (813 s) | 325 (203 s) | **232 (145 s)** | 298 (135 s) | 232 (178 s) | 260 (144 s) | 232 (116 s) |
+| Thragg, one fighter | 3200 | 1600 (1000 s) | 400 (250 s) | **285 (178 s)** | 366 (166 s) | 285 (219 s) | 320 (178 s) | 285 (143 s) |
 
-Conquest is a little quicker than this in his second half (his armour drops and he takes 10% more). `viltrumiteWeaponsAreTheBestAgainstViltrumites`
+Conquest is a little quicker than this in his second half (he takes 10% more). `viltrumiteWeaponsAreTheBestAgainstViltrumites`
 prints the table again (`[viltrum hits]` in the log).
 
 ## Recipes (P = Plating, N = netherite ingot, B = blaze rod)

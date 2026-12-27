@@ -258,7 +258,7 @@ public class ViltrumGearGameTests implements FabricGameTest {
 			for (boolean powered : new boolean[] { false, true }) {
 				p.setItemSlot(EquipmentSlot.CHEST, powered ? new ItemStack(ViltrumGear.CHESTPLATE) : ItemStack.EMPTY); // counts as powered here
 				helper.assertTrue(ViltrumiteEntity.powered(p) == powered, "precondition: powered " + powered);
-				double bestOther = 0, worstOurs = 1e9;
+				double bestOther = 0, sword = 0, worstOurs = 1e9;
 				StringBuilder line = new StringBuilder();
 				for (Item i : List.of(Items.NETHERITE_SWORD, com.projecthero.mod.gear.GearItems.VIBRANIUM_BLADE, com.projecthero.mod.gear.GearItems.CELESTIAL_WARHAMMER,
 						ViltrumGear.WAR_BLADE, ViltrumGear.GAUNTLET, ViltrumGear.SPEAR, ViltrumGear.BRAID_BLADE, ViltrumGear.CONQUESTS_GAUNTLET)) {
@@ -274,13 +274,18 @@ public class ViltrumGearGameTests implements FabricGameTest {
 						worstOurs = Math.min(worstOurs, now * rate);
 					} else {
 						helper.assertTrue(Math.abs(now - plain) < 0.01, i + " gets nothing extra");
+						float want = Math.min(d * (powered ? 1 : ViltrumiteEntity.POWERLESS_DAMAGE), 1e6f);
+						helper.assertTrue(Math.abs(now - want) < 0.05, k + " wears no armour: " + i + " does " + now + " instead of " + want);
 						bestOther = Math.max(bestOther, now * rate);
+						sword = i == Items.NETHERITE_SWORD ? now * rate : sword;
 					}
 					line.append(String.format(java.util.Locale.ROOT, " | %s %d>%d (%.0fs)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath(),
 							(int) Math.ceil(e.getMaxHealth() / plain), (int) Math.ceil(e.getMaxHealth() / now), e.getMaxHealth() / now / rate));
 				}
 				ProjectHeroMod.LOGGER.info("[viltrum hits] {} {}{}", k, powered ? "powered" : "powerless", line);
-				helper.assertTrue(worstOurs > bestOther * 1.5, k + " powered " + powered + ": the weakest of ours " + worstOurs + " a second, the best other weapon " + bestOther);
+				// without a power ours are far ahead of anything; with one, the extra still puts every one of ours over a netherite sword
+				helper.assertTrue(powered ? worstOurs > sword * 1.1 : worstOurs > bestOther * 1.5,
+						k + " powered " + powered + ": the weakest of ours " + worstOurs + " a second, a netherite sword " + sword + ", the best other weapon " + bestOther);
 			}
 			e.discard();
 		}
@@ -298,7 +303,7 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ViltrumGear.WAR_BLADE));
 		LivingEntity v = viltrumite(helper, ViltrumKind.REGULAR);
 		float fist = loss(v, l.damageSources().playerAttack(p), 20);
-		helper.assertTrue(fist < 5, "a power's blow while holding the blade stays a powerless one, got " + fist);
+		helper.assertTrue(Math.abs(fist - 5) < 0.05, "a power's blow while holding the blade stays a powerless one, got " + fist);
 		// a real swing, through vanilla's own attack
 		p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(9);
 		v.setHealth(v.getMaxHealth());
@@ -367,7 +372,7 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** On Earth the last blow brings Thragg to his knees for his scene; a weapon that ignores his armour must not kill him past it. */
+	/** On Earth the last blow brings Thragg to his knees for his scene; a weapon with extra damage must not kill him past it. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "viltrum_thragg_falls_v01811")
 	public void theLastBlowStillStartsThraggsScene(GameTestHelper helper) {
 		ServerLevel l = helper.getLevel();

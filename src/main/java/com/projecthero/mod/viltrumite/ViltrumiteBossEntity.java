@@ -31,7 +31,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -54,9 +53,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * <li><b>Lucan and Vidor</b> (brothers): Pincer, <b>Ping-Pong</b> (they bat the target between them), <b>Twin Dive</b>; the survivor
  * enrages.</li>
  * <li><b>Kregg</b> (a brute): Quake, the ground-drive grab, <b>Pile Driver</b>, <b>Shoulder Charge</b>.</li>
- * <li><b>Thula</b> (a hunter in the sky): the hover, Chain Dive, Scream, <b>Talon Rake</b> (three flybys), <b>Sky Drop</b>.</li>
- * <li><b>Conquest</b> (a war-dog): Rampage, the long Grab and Drag, <b>Bring It</b> (a guard, then the answer), <b>Headbutt</b>; armour
- * off at half health.</li>
+ * <li><b>Thula</b> (a hunter in the sky): she circles you within reach and climbs for a Chain Dive every few seconds, Scream, <b>Talon Rake</b> (three flybys), <b>Sky Drop</b>.</li>
+ * <li><b>Conquest</b> (a war-dog): Rampage, the long Grab and Drag, <b>Bring It</b> (a guard, then the answer), <b>Headbutt</b>; at
+ * half health he stops holding back.</li>
  * <li><b>Thragg</b> (the Grand Regent): three phases, Planet Breaker, summons, <b>Regent's Command</b>, <b>Force Pulse</b>, and in
  * phase 3 <b>Bloodlust</b>. His health grows with the number of fighters ({@link #scaleForFighters}).</li>
  * </ul>
@@ -167,7 +166,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		entityData.set(PHASE, p);
 	}
 
-	/** Conquest with his armour off (v0.18.8: no longer drawn, his skin wins; the phase still plays). */
+	/** Conquest past half health: faster, hits harder, takes 10% more. Only the phase: none of them has any armour value (v0.18.11), and it isn't drawn. */
 	public boolean armourOff() {
 		return kind == ViltrumKind.CONQUEST && phase() >= 2;
 	}
@@ -392,11 +391,9 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			setPhase(2);
 			roar();
 			say("phase");
-			getAttribute(Attributes.ARMOR).setBaseValue(kind.armour * 0.5);
 			getAttribute(Attributes.FLYING_SPEED).setBaseValue(kind.speed * 1.3);
 			if (level() instanceof ServerLevel sl) {
 				sl.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1, getZ(), 30, 0.5, 0.8, 0.5, 0.05);
-				sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.HOSTILE, 2f, 0.5f);
 			}
 		}
 	}
@@ -434,6 +431,11 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	}
 
 	@Override
+	protected int aloftCooldown() {
+		return kind == ViltrumKind.THULA ? 130 : ALOFT_CD;
+	}
+
+	@Override
 	protected double diveHeight() {
 		return chainLeft > 0 ? 6 : kind == ViltrumKind.THULA ? 12 : 10;
 	}
@@ -455,13 +457,15 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 
 	@Override
 	protected void chase(LivingEntity t) {
-		if (kind == ViltrumKind.THULA && act == Act.NONE && distanceTo(t) < 20) {
-			// she keeps to the air: hover 7 above and circle
+		if (kind == ViltrumKind.THULA && act == Act.NONE && !opening() && distanceTo(t) < 12) {
+			// v0.18.11: never on her feet, circling you just off the ground within reach (she used to hang 7 up, where no sword gets)
 			face(t.getEyePosition());
-			double a = tickCount * 0.04;
-			Vec3 spot = t.position().add(Math.cos(a) * 5, 7, Math.sin(a) * 5);
+			double a = tickCount * 0.04, sp = updateChase(distanceTo(t));
+			Vec3 at = t.position().add(Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2);
+			double f = floor(at.x, at.z, levelOf(t) + 1.3, 2.6, !t.isInWater());
+			Vec3 spot = new Vec3(at.x, (Double.isNaN(f) ? levelOf(t) : f) + 0.55 + Math.sin(tickCount * 0.09) * 0.3, at.z);
 			setPoseId(POSE_HOVER);
-			steer(spot, updateChase(distanceTo(t)), 0.2);
+			steer(aroundBlocks(t, spot, sp), sp, 0.2);
 			if (watchForAttack(t)) {
 				return;
 			}
@@ -528,6 +532,9 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			default -> {
 			}
 		}
+		if (goesUp(pick) && !mayGoUp()) {
+			pick = 0; // v0.18.11: it was up there a moment ago
+		}
 		if (pick == 0) {
 			return false;
 		}
@@ -553,7 +560,15 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 	}
 
+	/** The specials that take it (or both of you) up: they share one cooldown and end with a moment on your level. */
+	private static boolean goesUp(int s) {
+		return s == S_CHAIN || s == S_TWINDIVE || s == S_RAKE || s == S_SKYDROP || s == S_BACKBREAK || s == S_PILEDRIVER || s == S_BREAKER;
+	}
+
 	void startSpecial(int s) {
+		if (goesUp(s)) {
+			goUp();
+		}
 		special = s;
 		specialCd = s == S_BREAKER ? 300 : s == S_BRINGIT || s == S_CHARGE ? 160 : 120;
 		switch (s) {
@@ -687,12 +702,12 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 		if (actT < 20) {
 			setPoseId(POSE_HOVER);
-			steer(t.position().add(side.scale(5)).add(0, 1, 0), speed() * 2, 0.4);
+			steer(t.position().add(side.scale(5)).add(0, 0.3, 0), speed() * 2, 0.4);
 			face(t.getEyePosition());
 			return;
 		}
 		setPoseId(POSE_FLY);
-		steer(t.position().add(side.scale(-6)).add(0, 1, 0), 2.0, 0.7);
+		steer(t.position().add(side.scale(-6)).add(0, 0.3, 0), 2.0, 0.7);
 		if (actT < 32 && distanceTo(t) < 2.2 && actT % 4 == 0) {
 			hitWith(t, punch() * 1.1f, 1.2, 0.3);
 		}
@@ -935,15 +950,18 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			}
 			return;
 		}
+		boolean past = false;
 		if (t != null) {
 			// he turns a little towards them as he goes, never sharply
 			Vec3 want = t.position().subtract(position()).multiply(1, 0, 1);
+			// v0.18.11: well past them he stops, instead of running 50 blocks out (off the loaded part of the world, where he stood frozen)
+			past = want.horizontalDistance() > 14 && want.dot(chargeDir) < 0;
 			if (want.lengthSqr() > 1.0e-4) {
 				chargeDir = chargeDir.lerp(want.normalize(), 0.06).normalize();
 			}
 		}
 		setPoseId(POSE_FLY);
-		int ground = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, getBlockX(), getBlockZ());
+		double ground = groundUnder(getX(), getZ());
 		double dy = (ground + 0.3 - getY()) * 0.3;
 		setDeltaMovement(chargeDir.scale(chaseSpeed() * 1.5).add(0, dy, 0));
 		face(position().add(chargeDir));
@@ -959,7 +977,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 				}
 			}
 		}
-		if (actT > 72 || horizontalCollision) {
+		if (actT > 72 || past || horizontalCollision) {
 			setDeltaMovement(getDeltaMovement().scale(0.2));
 			if (horizontalCollision && level() instanceof ServerLevel sl) {
 				shake(sl, position(), 20, 0.6f, 10); // ran into a hill: the effect only
@@ -995,7 +1013,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 		setPoseId(POSE_FLY);
 		face(victim.getEyePosition());
-		steer(victim.position().add(0, 0.6, 0), 2.0, 0.8);
+		steer(victim.position().add(0, 0.2, 0), 2.0, 0.8);
 		if (distanceTo(victim) < 3) {
 			victim.invulnerableTime = 0;
 			setPoseId(POSE_PUNCH_R);
@@ -1197,7 +1215,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	private void tickDefeat() {
 		defeatT++;
 		setPoseId(POSE_KNEEL);
-		int ground = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, getBlockX(), getBlockZ());
+		double ground = groundUnder(getX(), getZ());
 		setDeltaMovement(new Vec3(0, Math.max(-0.6, (ground - getY()) * 0.3), 0));
 		if (level() instanceof ServerLevel sl && defeatT % 4 == 0) {
 			sl.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.5, getZ(), 2, 0.4, 0.6, 0.4, 0.01);
@@ -1268,6 +1286,11 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	@Override
 	public boolean removeWhenFarAway(double distance) {
 		return false;
+	}
+
+	@Override
+	protected double savedMaxHealth(CompoundTag tag) {
+		return healthFor(kind, tag.getInt("ScaledFor"));
 	}
 
 	@Override

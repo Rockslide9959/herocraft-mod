@@ -1,0 +1,212 @@
+		segment("measure", ViltrumGearHarness::measure);
+		segment("films", ViltrumGearHarness::films);
+//====BODY
+
+	// ---------------------------------------------------------------- v0.18.11: how much of a fight is at your height and in reach
+
+	private static final String LABEL = System.getProperty("viltrum.label", readLabel());
+	private static volatile boolean aim;
+	private static volatile Entity[] foes = {};
+	private static volatile int swingEvery = 14;
+
+	private static String readLabel() {
+		try {
+			return Files.readString(Path.of("viltrum_label.txt")).trim();
+		} catch (Exception e) {
+			return "now";
+		}
+	}
+
+	/** The player's own hand: turns to the nearest of them each tick (as far as a mouse would in a tick) and swings when one is in reach. */
+	private static void handOn() {
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (!aim || mc.player == null || mc.level == null) {
+				return;
+			}
+			Entity best = null;
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (e instanceof ViltrumiteEntity v && v.isAlive() && (best == null || mc.player.distanceToSqr(e) < mc.player.distanceToSqr(best))) {
+					best = e;
+				}
+			}
+			if (best == null) {
+				return;
+			}
+			Vec3 d = best.position().add(0, best.getBbHeight() * 0.6, 0).subtract(mc.player.getEyePosition());
+			float y = net.minecraft.util.Mth.wrapDegrees(yaw(d) - mc.player.getYRot()), x = pitch(d) - mc.player.getXRot();
+			mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.clamp(y, -24, 24));
+			mc.player.setXRot(net.minecraft.util.Mth.clamp(mc.player.getXRot() + net.minecraft.util.Mth.clamp(x, -16, 16), -89, 89));
+			if (ticks % swingEvery == 0 && mc.player.canInteractWithEntity(best, 0) && Math.abs(y) < 30) {
+				mc.gameMode.attack(mc.player, best);
+				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+		});
+	}
+
+	private static List<ViltrumiteEntity> spawnFoes(ServerPlayer p, ViltrumKind k, int soldiers) {
+		ServerLevel l = p.serverLevel();
+		List<ViltrumiteEntity> list = new ArrayList<>();
+		if (k == ViltrumKind.REGULAR) {
+			for (int i = 0; i < soldiers; i++) {
+				ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(l);
+				v.moveTo(arena.x + (i - (soldiers - 1) / 2.0) * 3, arena.y + 6, arena.z + 10, 180, 0);
+				v.setVariant(2 + i * 5);
+				v.setTarget(p);
+				l.addFreshEntity(v);
+				list.add(v);
+			}
+		} else {
+			list.add(ViltrumInvasion.spawnNamed(l, k, arena.add(0, 6, 10)));
+			if (k == ViltrumKind.LUCAN) {
+				list.add(ViltrumInvasion.spawnNamed(l, ViltrumKind.VIDOR, arena.add(4, 6, 10)));
+			}
+			list.forEach(v -> v.setTarget(p));
+		}
+		spawned.addAll(list);
+		return list;
+	}
+
+	/** Stands on the ground, can be hurt and thrown (that is part of the fight) but is healed every tick. */
+	private static void fighter(ServerPlayer p) {
+		p.getInventory().clearContent();
+		stage(p);
+		p.getAbilities().invulnerable = false;
+		p.onUpdateAbilities();
+		p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024);
+		p.setHealth(1024);
+		p.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD));
+	}
+
+	private static void measure() {
+		handOn();
+		server(p -> p.server.tickRateManager().setTickRate(60));
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+			MC.options.renderDistance().set(4);
+		});
+		ViltrumKind[] ks = { ViltrumKind.REGULAR, ViltrumKind.SCOUT, ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.KREGG, ViltrumKind.THULA, ViltrumKind.CONQUEST,
+				ViltrumKind.THRAGG };
+		if (LABEL.equals("after")) {
+			ks = new ViltrumKind[] { ViltrumKind.KREGG, ViltrumKind.CONQUEST }; // the last check before the films
+		}
+		for (ViltrumKind k : ks) {
+			List<ViltrumiteEntity> list = new ArrayList<>();
+			server(p -> {
+				fighter(p);
+				list.addAll(spawnFoes(p, k, 1));
+			});
+			int[] n = new int[10];
+			double[] sum = new double[5];
+			boolean[] on = { true };
+			java.util.Map<String, int[]> acts = new java.util.TreeMap<>();
+			net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
+				if (!on[0] || s.getPlayerList().getPlayers().isEmpty() || list.isEmpty()) {
+					return;
+				}
+				ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+				n[5]++;
+				p.setHealth(p.getMaxHealth());
+				p.getFoodData().setFoodLevel(20);
+				if (p.position().distanceToSqr(arena) > 40 * 40) {
+					p.connection.teleport(arena.x, arena.y, arena.z, 0, 0);
+				}
+				if (n[5] < 80) {
+					return; // coming down
+				}
+				for (ViltrumiteEntity v : list) {
+					if (k == ViltrumKind.THRAGG || k == ViltrumKind.CONQUEST) {
+						int third = n[5] / 400 % 3; // all their phases
+						v.setHealth(v.getMaxHealth() * (third == 0 ? 0.9f : third == 1 ? 0.6f : 0.3f));
+					} else {
+						v.setHealth(v.getMaxHealth() * 0.9f);
+					}
+					double dy = v.getY() - p.getY(), up = v.getY() - arena.y;
+					double gap = Math.sqrt(p.distanceToSqr(v));
+					boolean level = Math.abs(dy) <= 1, reach = gap <= 3.5;
+					n[0]++;
+					n[1] += level ? 1 : 0;
+					n[2] += reach ? 1 : 0;
+					n[3] += up <= 1.05 ? 1 : 0;
+					n[4] += p.canInteractWithEntity(v, 0) ? 1 : 0;
+					sum[0] += Math.max(0, up);
+					sum[4] = Math.max(sum[4], gap);
+					double pUp = p.getY() - arena.y;
+					if (pUp <= 1.05) { // you on the ground, not thrown into the air
+						n[6]++;
+						n[7] += level ? 1 : 0;
+						n[8] += reach ? 1 : 0;
+					}
+					if (v.actForTest().equals("NONE")) {
+						n[9]++;
+						sum[1] += up;
+						sum[2] += pUp;
+						sum[3] += up > 1.05 ? 1 : 0;
+					}
+					int[] a = acts.computeIfAbsent(v.actForTest(), x -> new int[2]);
+					a[0]++;
+					a[1] += level ? 1 : 0;
+				}
+			});
+			aim = true;
+			ticks(30 + 1200);
+			aim = false;
+			on[0] = false;
+			StringBuilder b = new StringBuilder();
+			acts.forEach((a, c) -> b.append(' ').append(a).append(' ').append(100 * c[0] / n[0]).append('/').append(100 * c[1] / c[0]));
+			log(String.format(java.util.Locale.ROOT, "[HEIGHT] %s %s: at your height %d%%, within 3.5 %d%%, hittable %d%%, within 1 of the ground %d%%, average %.1f up, of %d ticks | YOU ON THE GROUND (%d%% of it): at your height %d%%, within 3.5 %d%% | between moves: it %.1f up, you %.1f up, it over 1 %d%% | furthest %.0f | act share/level:%s",
+					LABEL, k, 100 * n[1] / n[0], 100 * n[2] / n[0], 100 * n[4] / n[0], 100 * n[3] / n[0], sum[0] / n[0], n[0], 100 * n[6] / n[0], 100 * n[7] / Math.max(1, n[6]), 100 * n[8] / Math.max(1, n[6]),
+					sum[1] / Math.max(1, n[9]), sum[2] / Math.max(1, n[9]), (int) (100 * sum[3] / Math.max(1, n[9])), sum[4], b));
+			clearSpawned();
+			ticks(10);
+		}
+		server(p -> p.server.tickRateManager().setTickRate(20));
+		client(() -> MC.options.renderDistance().set(6));
+		ticks(20);
+	}
+
+	private static void films() {
+		boolean[] heal = { true };
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
+			if (heal[0]) {
+				s.getPlayerList().getPlayers().forEach(q -> q.setHealth(q.getMaxHealth()));
+			}
+		});
+		if (only != null && !only.contains("measure")) {
+			handOn();
+		}
+		for (ViltrumKind k : new ViltrumKind[] { ViltrumKind.REGULAR, ViltrumKind.THULA, ViltrumKind.CONQUEST }) {
+			for (boolean fp : new boolean[] { true, false }) {
+				server(p -> {
+					fighter(p);
+					p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(80); // four rows of hearts, not a wall of them
+					p.setHealth(80);
+					spawnFoes(p, k, 3);
+				});
+				client(() -> {
+					MC.options.hideGui = false;
+					MC.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+					MC.gui.getChat().clearMessages(true);
+				});
+				aim = true;
+				ticks(50);
+				film("height_" + k.id + (fp ? "_fp_" : "_tp_") + LABEL);
+				for (int i = 0; i < 30; i++) {
+					server(p -> {
+						p.setHealth(p.getMaxHealth());
+						p.getFoodData().setFoodLevel(20);
+						if (p.position().distanceToSqr(arena) > 40 * 40) {
+							p.connection.teleport(arena.x, arena.y, arena.z, 0, 0);
+						}
+						p.displayClientMessage(net.minecraft.network.chat.Component.literal(LABEL.toUpperCase(java.util.Locale.ROOT)).withStyle(net.minecraft.ChatFormatting.GOLD), true);
+					});
+					ticks(12);
+				}
+				filming = null;
+				aim = false;
+				clearSpawned();
+				ticks(10);
+			}
+		}
+		heal[0] = false;
+	}
