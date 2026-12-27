@@ -387,7 +387,7 @@ public final class GodThrone {
 				if (age == 1) {
 					HexEntity h = HexEntity.open(level, HexEntity.MARK, mark, 0, 6, IncursionDoomEntity.ERASE_AT, d);
 					if (h != null) {
-						h.tint(0xFFD94A);
+						h.tint(0xFFC03A);
 					}
 				}
 				if (age == IncursionDoomEntity.ERASE_AT) {

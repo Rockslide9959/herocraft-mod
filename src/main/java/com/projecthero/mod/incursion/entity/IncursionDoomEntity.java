@@ -1287,7 +1287,7 @@ public class IncursionDoomEntity extends Monster {
 	public void say(String key) {
 		for (Player p : level().players()) {
 			if (p.distanceToSqr(this) < 64 * 64) {
-				p.sendSystemMessage(Component.translatable("message.projecthero.idoom.name").withStyle(ChatFormatting.GREEN)
+				p.sendSystemMessage(Component.translatable(godhood() > 0 ? "message.projecthero.idoom.name.god" : "message.projecthero.idoom.name").withStyle(godhood() > 0 ? ChatFormatting.GOLD : ChatFormatting.GREEN)
 						.append(Component.translatable("message.projecthero.idoom." + key).withStyle(ChatFormatting.WHITE)));
 			}
 		}

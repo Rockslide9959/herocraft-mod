@@ -70,6 +70,11 @@ public final class IncursionClient {
 		EntityRendererRegistry.register(IncursionItems.WITCH_HEX, WitchHexRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.DOOM, IncursionDoomRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.SOUL, DamnedSoulRenderer::new);
+		BattleworldFx battleworld = new BattleworldFx();
+		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.battleworld.BattleworldScenes.all()) {
+			CinematicClient.register(c.id, battleworld);
+		}
+		BattleworldClient.initialize();
 		registerCaptain();
 		EntityRendererRegistry.register(IncursionItems.HELIODOR, HeliodorRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.BOLT, HeliodorBoltRenderer::new);

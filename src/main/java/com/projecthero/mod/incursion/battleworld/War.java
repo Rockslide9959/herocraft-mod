@@ -156,8 +156,7 @@ public final class War {
 		MutableComponent t = Component.translatable("message.projecthero.war." + key).withStyle(ChatFormatting.GOLD).append(" ").append(button("front", "/battleworld front", ChatFormatting.GREEN));
 		for (int l = 0; l < 4; l++) {
 			if (l != st.faction) {
-				t.append(" ").append(Component.literal("[").append(Battleworld.land(l)).append("]").withStyle(s -> s.withColor(ChatFormatting.AQUA)));
-				t.getSiblings().set(t.getSiblings().size() - 1, vote(l));
+				t.append(" ").append(vote(l));
 			}
 		}
 		Battleworld.tell(level.getServer(), t);

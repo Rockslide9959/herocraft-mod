@@ -98,6 +98,13 @@ public class WarSoldierEntity extends Monster {
 			s.xpReward = 60;
 			s.bar = new ServerBossEvent(Component.translatable("entity.projecthero.war_soldier.commander." + army), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
 		}
+		net.minecraft.world.item.Item held = role == SHOOTER ? army == 0 || army == 2 ? null : net.minecraft.world.item.Items.CROSSBOW
+				: army == 1 ? role == COMMANDER ? net.minecraft.world.item.Items.DIAMOND_AXE : net.minecraft.world.item.Items.IRON_AXE : army == 3 ? role == COMMANDER ? net.minecraft.world.item.Items.NETHERITE_SWORD : net.minecraft.world.item.Items.STONE_SWORD : null;
+		if (held != null) { // only to look at: what it does comes from its own strength
+			net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(held);
+			stack.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
+			s.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack);
+		}
 		s.setHealth(s.getMaxHealth());
 		s.moveTo(at.x, at.y, at.z, level.random.nextFloat() * 360, 0);
 		level.addFreshEntity(s);

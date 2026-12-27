@@ -287,6 +287,16 @@ public final class Hex {
 	}
 
 	/** A ring of light that runs outwards on the plane square to {@code n}. */
+	/** Cracks of light over somebody who can be hurt now. */
+	void shards(Vec3 at, float secs) {
+		for (int i = 0; i < 9; i++) {
+			double a = i * 2.4 + secs * .6, r = .75;
+			Vec3 p = at.add(Math.cos(a) * r, .4 + i * .28, Math.sin(a) * r);
+			bolt(p, p.add(Math.cos(a + 1.2) * .7, .35 * Math.sin(i * 3.1), Math.sin(a + 1.2) * .7), .03f, .3f, SCARLET, .9f, i + (int) (secs * 6), 5);
+		}
+		glow(at.add(0, 1.5, 0), 2.6f, SCARLET.mid(), .35f, .6f + .3f * Mth.sin(secs * 5));
+	}
+
 	public void shock(Vec3 c, Vec3 n, float r, float w, float[] col, float a) {
 		Vec3[] x = basis(n), p = new Vec3[57];
 		for (int i = 0; i <= 56; i++) {
