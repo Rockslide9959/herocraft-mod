@@ -61,6 +61,11 @@ final class StoryActs {
 		film = IncursionFilm.what.equals("storycastle");
 		at(20, () -> {
 			own();
+			if (film) {
+				mc.options.renderDistance().set(16);
+				mc.options.broadcastOptions();
+				mc.options.simulationDistance().set(8);
+			}
 			cmd("gamerule doMobSpawning false");
 			cmd("gamerule projectheroSpawnCallings false");
 			server(p -> gate = p.blockPosition());
@@ -165,7 +170,7 @@ final class StoryActs {
 
 	/** A fight that lasts too long is cut short, so that the story goes on. */
 	private static void hurry(ServerPlayer p, int secs) {
-		if (age > secs * 20 && age % 20 == 0) {
+		if (age > secs * 20 && age % (film ? 6 : 20) == 0) {
 			for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(60, 40, 60), StoryActs::foe)) {
 				if (!late) {
 					System.out.println("[HARNESS]   too long, cut short: " + m.getClass().getSimpleName() + " " + Math.round(m.getHealth()) + "/" + m.getMaxHealth());
@@ -425,7 +430,7 @@ final class StoryActs {
 				}
 				if (age > 40) {
 					fight(p, null);
-					hurry(p, film ? k == 0 ? 40 : k == 1 ? 70 : 90 : k == 2 ? 600 : 300);
+					hurry(p, film ? k == 0 ? 25 : k == 1 ? 40 : 30 : k == 2 ? 600 : 300);
 				}
 				if (age % 1200 == 0) {
 					l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(50), StoryActs::foe).forEach(m -> System.out.println("[HARNESS]   " + m.getClass().getSimpleName() + " after " + age / 20 + " s: " + Math.round(m.getHealth()) + "/" + m.getMaxHealth()));

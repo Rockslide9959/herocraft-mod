@@ -24,4 +24,4 @@ printf '%s\n%s\n' "$(cygpath -m "$(cd "$O" && pwd)")" "$1" > run/incfilm.flag
 cd run
 C="$(cygpath -w "$W/launch.cfg")"
 "$J/java" -Xmx3g ${QUIET_THREADS:+-XX:ActiveProcessorCount=$QUIET_THREADS} "-Dfabric.dli.config=${C// /@@0020}" -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient "@$W/run.txt" -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 net.fabricmc.devlaunchinjector.Main --username Builder --width 1280 --height 720 > "$W/log.txt" 2>&1 || echo "exit $?"
-grep -n "HARNESS\|Exception\|/ERROR\]\|Mixin apply" "$W/log.txt" | head -40
+grep -n "HARNESS\|Exception\|/ERROR\]\|Mixin apply" "$W/log.txt" | grep -v "No data fixer" | head -120
