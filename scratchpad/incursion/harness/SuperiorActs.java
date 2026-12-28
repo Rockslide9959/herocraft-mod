@@ -143,6 +143,7 @@ final class SuperiorActs {
 			}
 			s.setHealth(s.getMaxHealth() * (stage == 1 ? 1 : stage == 2 ? .6f : .33f));
 			s.teleportTo(roof.x, roof.y, roof.z + 1 - away);
+			s.setDeltaMovement(Vec3.ZERO);
 			s.setTarget(p);
 			s.begin(l, move, p);
 		}));
@@ -167,7 +168,7 @@ final class SuperiorActs {
 		move("m04_whip", SuperiorEntity.WHIP, 1, 34, 4, 0, 7, 3, 1);
 		move("m05_tie", SuperiorEntity.TIE, 2, 80, 8, 0, 9, 4, 2);
 		move("m06_slash", SuperiorEntity.SLASH, 1, 40, 3, 0, 5, 2, -1);
-		move("m07_grab", SuperiorEntity.GRAB, 1, 84, 3.6, 0, 5, 2, -1);
+		move("m07_grab", SuperiorEntity.GRAB, 1, 84, 2.6, 0, 5, 2, -1);
 		move("m08_zip_air_slam", SuperiorEntity.ZIP, 1, 110, 9, 9, 11, 8, 2);
 		move("m09_shots", SuperiorEntity.SHOTS, 2, 60, 9, 0, 9, 4, 2);
 		move("m10_bots", SuperiorEntity.BOTS, 3, 120, 7, 0, 7, 4, 3);

@@ -670,7 +670,7 @@ public class SuperiorEntity extends Monster {
 	}
 
 	private int pause() {
-		int base = mood() == ALLY ? 14 : stage() == 1 ? 11 : stage() == 2 ? 8 : 3;
+		int base = mood() == ALLY ? 14 : armed(last) ? 2 : stage() == 1 ? 11 : stage() == 2 ? 8 : 3;
 		return Math.max(2, base - Math.min(4, (fighters - 1) * 2));
 	}
 
@@ -720,14 +720,14 @@ public class SuperiorEntity extends Monster {
 			return;
 		}
 		if (!high && Math.abs(up) < 2.4 && arms() > 0 && !armed(last)) { // his feet, fists or webs were first: the arms next
-			int m = d < 6.5 ? random.nextFloat() < 0.8f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.6f ? SKEWER : -1;
+			int m = d < 6.5 ? random.nextFloat() < 0.65f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.35f ? SKEWER : -1;
 			if (m >= 0) {
 				moved = false;
 				begin(level, m, t);
 				return;
 			}
 		}
-		if (!moved && random.nextFloat() < (stage() == 1 ? 0.8f : stage() == 2 ? 0.65f : 0.7f) || d > 26 && !high) {
+		if (!moved && (armed(last) || random.nextFloat() < 0.8f) || d > 26 && !high) { // after the arms always up and away again
 			moved = true;
 			if (changesPlace(level, t, high)) {
 				return;
@@ -760,8 +760,8 @@ public class SuperiorEntity extends Monster {
 
 	/** On his webs to somewhere else around them, and from there on with something. False: nowhere to go. */
 	private boolean changesPlace(ServerLevel level, LivingEntity t, boolean high) {
-		Vec3 over = random.nextFloat() < 0.55f ? WebPaths.over(level, this, t.position(), random) : null;
-		if (!high && arms() > 0 && random.nextFloat() < 0.45f) { // down beside them, and the arms at once
+		Vec3 over = random.nextFloat() < 0.7f ? WebPaths.over(level, this, t.position(), random) : null;
+		if (!high && arms() > 0 && random.nextFloat() < 0.3f) { // down beside them, and the arms at once
 			Vec3 off = new Vec3(1, 0, 0).yRot(random.nextFloat() * Mth.TWO_PI).scale(2.7), at = floor(level, t.position().add(off).add(0, 1, 0));
 			if (Math.abs(at.y - t.getY()) < 2.5 && at.distanceToSqr(position()) > 20 && WebPaths.fits(level, this, at)) {
 				swingTo(level, at, armMove());
