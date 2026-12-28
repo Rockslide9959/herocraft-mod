@@ -343,10 +343,14 @@ public final class Spin {
 	 * him). False when the target can't be harmed (a squadmate, their pet, his own horse, PvP off) or nothing landed.
 	 */
 	public static boolean hit(ServerPlayer player, LivingEntity target, float amount, boolean ignoreArmour) {
+		return hitFlat(player, target, amount * damageMult(player), ignoreArmour);
+	}
+
+	/** {@link #hit} without the riding bonus: Ball Breaker is a flat 150 (user, v0.18.3), and it is always thrown from the saddle. */
+	public static boolean hitFlat(ServerPlayer player, LivingEntity target, float dmg, boolean ignoreArmour) {
 		if (target == null || target == player || !HeroTargets.canHarm(player, target)) {
 			return false;
 		}
-		float dmg = amount * damageMult(player);
 		DamageSource source = ignoreArmour ? player.damageSources().source(GOLDEN_SPIN, player) : player.damageSources().playerAttack(player);
 		float before = target.getHealth();
 		boolean landed = com.projecthero.mod.hero.power.AbilityHelpers.hurtBurst(player, target, source, dmg);
