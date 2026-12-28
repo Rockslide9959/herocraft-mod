@@ -1194,5 +1194,6 @@ public final class SentryMoves {
 			Sentry.save(p, n);
 		}
 		tickCalm(p, now);
+		SentryStrikes.tick(p); // v0.18.11: moveset 3
 	}
 }
