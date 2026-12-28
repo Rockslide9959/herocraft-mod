@@ -192,8 +192,9 @@ public class IronManV0153GameTests implements FabricGameTest {
 			// v0.17.7 (user, one armour system): nothing absorbed -- the hit lands untouched (integrity is worn in actuallyHurt)
 			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit lands untouched");
 			h.assertTrue(IronManEnergy.integrity(p, id) == max, id + ": nothing comes off before it lands");
-			h.assertTrue(IronManDamage.wearHull(p, hit, 10f) == 10f && Math.abs(IronManEnergy.integrity(p, id) - (max - 10f)) < 1e-3f,
-					id + ": 10 damage taken = 10 integrity, got " + (max - IronManEnergy.integrity(p, id)));
+			float lost = 10f * com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear();
+			h.assertTrue(Math.abs(IronManDamage.wearHull(p, hit, 10f) - lost) < 1e-3f && Math.abs(IronManEnergy.integrity(p, id) - (max - lost)) < 1e-3f,
+					id + ": 10 damage taken = " + lost + " integrity, got " + (max - IronManEnergy.integrity(p, id)));
 			float after = IronManEnergy.integrity(p, id);
 			IronManDamage.onDamageTaken(p, hit, 10f);
 			h.assertTrue(IronManEnergy.integrity(p, id) == after, id + ": onDamageTaken no longer wears integrity");

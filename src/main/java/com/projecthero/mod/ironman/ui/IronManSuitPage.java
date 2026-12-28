@@ -544,11 +544,12 @@ public final class IronManSuitPage {
 		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11: nanites instead of integrity
 			com.projecthero.mod.ironman.suit.EraFour.Def d = com.projecthero.mod.ironman.suit.EraFour.def(suit.id());
 			out.add(bullet(Component.translatable(P + "passive.nanites", fmt(d.nanites()))));
-			out.add(bullet(Component.translatable(P + "passive.shrug", Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG * 100), Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG_BARE * 100),
-					fmt(d.stoppedPerNanite()), at[0], at[1])));
+			out.add(bullet(Component.translatable(P + "passive.stops", at[0], at[1], IronManComicText.roman(suit.resistanceAmplifier() + 1),
+					com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1), fmt(d.stoppedPerNanite()))));
 		} else if (suit.mirrorsDamage()) {
 			out.add(bullet(Component.translatable(P + "passive.mirror", at[0], at[1],
-					roman(suit.resistanceAmplifier() + 1), fmt(suit.maxIntegrity()))));
+					IronManComicText.roman(suit.resistanceAmplifier() + 1), com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1),
+					fmt(Math.round(com.projecthero.mod.ironman.suit.SuitDefence.of(suit.id()).wear() * 100) / 10.0), fmt(suit.maxIntegrity()))));
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.shield", at[0], at[1], fmt(suit.maxIntegrity()))));
 		}

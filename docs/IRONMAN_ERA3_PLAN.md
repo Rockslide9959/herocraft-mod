@@ -85,8 +85,8 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 
 - Also on the wheel (10 in all): Wrist Lasers 8, Shoulder Rockets 10 x4, Shoulder Miniguns 3, Pressure Burst 16, Power Tap.
 - Every barrier used without a break empties the 2,200 reactor in about a minute (a test holds that between 45 and 75 s).
-- Passive, Guard Plating: hits from in front do 20% less.
-- Weakness: thin back. Hits from behind do 20% more. Slowest flyer of the five.
+- (Passive Guard Plating: removed 2026-12-28 with the new armour table, `SuitDefence`.)
+- Weakness: slowest flyer of the five.
 - **Sentry job, guards the base:** Stay radius 24 (others 20). Repulsor 18 every 1.5 s, rockets 10 x4 every 5 s. Raises a dome
   (radius 6, 8 s, 250 HP, every 40 s, 8% charge) when you are within 10 blocks and under half health, or 3 enemies are within 10.
 

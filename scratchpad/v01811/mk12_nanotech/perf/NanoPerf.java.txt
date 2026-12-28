@@ -1,5 +1,5 @@
 // TEMP-HARNESS (v0.18.11 Mk XII nanotech): what a suit-up costs a frame, next to the Mk VII call, and what a refused buffer does to the HUD's small player.
-//   bash scratchpad/v01811/mk12_nanotech/perf/run.sh <gradle_own.sh> <mode[,mode]>     modes: phases, why, perf, refuse, refuseall, bugs. Prints [PERF] lines, closes itself.
+//   bash scratchpad/v01811/mk12_nanotech/perf/run.sh <gradle_own.sh> <mode[,mode]>     modes: phases, why, pair (two players only, every long frame explained), real / realtwo (as somebody plays: their options, a real world, the hold-H choice, walking, fighting), perf, refuse, refuseall, bugs. Prints [PERF] lines, closes itself.
 // Compiles on the build before the fix too.
 package com.projecthero.mod.client;
 
@@ -52,6 +52,8 @@ public final class NanoPerf implements ClientModInitializer {
 	/** Read by the mixin: is the HUD being drawn, does its next growth over this many bytes fail? */
 	public static boolean hud;
 	public static int refuseOver = -1;
+	/** Mode real: the options stay as the person has them, the world is a real one ({@code -Dnanoworld=<save folder>}, else a new one with everything in it). */
+	static boolean real;
 	/** Ticks to go on the title screen after leaving the world, or 0. */
 	static int left;
 	public static long bigWorld, bigHud, grownWorld, grownHud;
@@ -88,11 +90,12 @@ public final class NanoPerf implements ClientModInitializer {
 		if (modes == null) {
 			return;
 		}
+		real = modes.startsWith("real");
 		int threads = Integer.getInteger("nanothreads", 0);
 		if (threads > 0) { // the whole game on so few processor threads (what the starting script sets does not reach it)
 			try {
 				Process q = new ProcessBuilder("powershell.exe", "-NoProfile", "-Command",
-						"$p=Get-Process -Id " + ProcessHandle.current().pid() + "; $p.ProcessorAffinity=[IntPtr]" + ((1 << threads) - 1 << 16 - threads) + "; $p.ProcessorAffinity").redirectErrorStream(true).start();
+						"$p=Get-Process -Id " + ProcessHandle.current().pid() + "; $p.ProcessorAffinity=[IntPtr]" + Integer.getInteger("nanomask", (1 << threads) - 1 << 16 - threads) + "; $p.ProcessorAffinity").redirectErrorStream(true).start();
 				say("limited to " + threads + " threads, mask " + new String(q.getInputStream().readAllBytes()).trim());
 			} catch (java.io.IOException e) {
 				say("not limited: " + e);
@@ -117,9 +120,10 @@ public final class NanoPerf implements ClientModInitializer {
 			lastAlloc = alloc;
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> tick(mc, modes));
+		HudRenderCallback.EVENT.register((g, d) -> g.drawCenteredString(Minecraft.getInstance().font, TITLE, g.guiWidth() / 2, 4, 0xFFFFFF55)); // nobody is to take it for their own game
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(600_000L);
+				Thread.sleep(real ? 1_100_000L : 600_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -279,7 +283,13 @@ public final class NanoPerf implements ClientModInitializer {
 		at(at0 - 5, () -> report("after refusals"));
 	}
 
+	private static final String TITLE = "TEST - Mark 12 lag, closes by itself";
+	private static int titled;
+
 	private static void tick(Minecraft mc, String modes) {
+		if (titled++ % 20 == 0) {
+			mc.getWindow().setTitle(TITLE); // the game sets its own again with every world
+		}
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			if (left > 0) {
@@ -292,6 +302,17 @@ public final class NanoPerf implements ClientModInitializer {
 			}
 			if (!made && mc.getOverlay() == null && mc.screen != null && ++waits > 60) {
 				made = true;
+				String save = System.getProperty("nanoworld", "");
+				if (real) {
+					if (!save.isEmpty()) {
+						mc.createWorldOpenFlows().openWorld(save, () -> say("the world did not open"));
+						return;
+					}
+					LevelSettings st = new LevelSettings("NPF_real", GameType.SURVIVAL, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+					mc.createWorldOpenFlows().createFreshLevel(st.levelName(), st, new WorldOptions(424242L, true, false),
+							reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
+					return;
+				}
 				GameRules rules = new GameRules();
 				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
 				rules.getRule(GameRules.RULE_KEEPINVENTORY).set(true, null);
@@ -307,12 +328,18 @@ public final class NanoPerf implements ClientModInitializer {
 		int t = ++ticks;
 		if (t == 20) {
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-			mc.options.framerateLimit().set(260);
-			mc.options.enableVsync().set(false);
-			mc.options.guiScale().set(2);
+			if (!real) {
+				mc.options.framerateLimit().set(260);
+				mc.options.enableVsync().set(false);
+				mc.options.guiScale().set(2);
+			} else if (Integer.getInteger("nanofps", 0) > 0) {
+				mc.options.framerateLimit().set(Integer.getInteger("nanofps"));
+			}
 			mc.options.hideGui = false;
 			server(p -> {
-				p.serverLevel().setDayTime(3500L);
+				if (!real || System.getProperty("nanoworld", "").isEmpty()) {
+					p.serverLevel().setDayTime(3500L);
+				}
 				TonyStark.grant(p);
 			});
 		}
@@ -324,6 +351,10 @@ public final class NanoPerf implements ClientModInitializer {
 					case "refuseall" -> refuse(mc, 0);
 					case "phases" -> NanoPhases.plan(mc, false);
 					case "why" -> NanoPhases.plan(mc, true);
+					case "pair" -> NanoPhases.pair(mc);
+					case "real" -> NanoPhases.real(mc, false);
+					case "realfirst" -> NanoPhases.first(mc);
+					case "realtwo" -> NanoPhases.real(mc, true);
 					case "bugs" -> NanoBugs.plan(mc);
 					default -> say("no mode " + m);
 				}

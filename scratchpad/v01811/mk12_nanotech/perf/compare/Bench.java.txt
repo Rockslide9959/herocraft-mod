@@ -1,0 +1,28 @@
+package com.projecthero.mod.client.ironman.nano;
+import com.mojang.blaze3d.vertex.*;
+import java.awt.image.BufferedImage; import java.io.File; import java.util.*; import javax.imageio.ImageIO;
+/** The Mk XII's suit-down at 70 frames a second without a window: what the render thread does for it (body and HUD figure), and the faces it makes. */
+final class Bench {
+	static int[] img(String f) throws Exception { BufferedImage b = ImageIO.read(new File("src/main/resources/assets/projecthero/textures/armor/" + f)); int[] o = new int[4096]; for (int i = 0; i < 4096; i++) o[i] = b.getRGB((i & 63) * b.getWidth() / 64, (i >> 6) * b.getHeight() / 64); return o; }
+	static NanoEye eye() { NanoEye e = new NanoEye(); e.world = true; e.size = 1f; for (int i = 0; i < 6; i++) { e.at[i].set(.4f, .3f, -3f); } return e; }
+	static void put(ByteBufferBuilder mem, NanoMesh m, NanoEye e) { BufferBuilder b = new BufferBuilder(mem, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY); m.draw(b, e.pose, 0xF000F0, 0, false); m.halos(b, e.pose, false); MeshData d = b.build(); if (d != null) d.close(); }
+	public static void main(String[] a) throws Exception {
+		NanoRig.load(); NanoPainter.load();
+		int[] suit = img("mark_12.png"), glow = img("mark_12_glowmask.png");
+		if (a[0].equals("rehearsed")) { Object t = NanoBody.class.getDeclaredMethod("rehearse", NanoLook.class, int[].class, int[].class); long f = System.nanoTime(); ((java.lang.reflect.Method) t).invoke(null, NanoLook.WRAITH, suit, glow); var w = NanoBody.class.getDeclaredField("worker"); w.setAccessible(true); var x = (java.util.concurrent.ThreadPoolExecutor) w.get(null); while (x.getCompletedTaskCount() < 1) Thread.sleep(5); System.out.printf("rehearsal %.0f ms%n", (System.nanoTime() - f) / 1e6); }
+		NanoPainter p = new NanoPainter(); p.look = NanoLook.WRAITH; p.suit = suit; p.glow = glow; NanoEye e = eye(); NanoMesh m = new NanoMesh(); ByteBufferBuilder mem = new ByteBufferBuilder(786432);
+		double[] at = { 1.55, 2.68, 3.6, 4.0 }; String[] name = { "armour off", "under-armour", "skeleton", "unit" };
+		for (int clip = 1; clip <= 3; clip++) {
+			List<double[]> all = new ArrayList<>(); long next = System.nanoTime();
+			for (int i = 0; i < 280; i++) {
+				double t = i / 70.0; long s0 = System.nanoTime(); p.begin(m, e, false, t, true, false, false); p.draw(); p.unit(0, false);
+				long s1 = System.nanoTime(); put(mem, m, e); put(mem, m, e); long s2 = System.nanoTime();
+				all.add(new double[] { t, (s1 - s0) / 1e6, (s2 - s1) / 1e6, m.quads });
+				next += 14_285_714L; long rest = next - System.nanoTime(); if (rest > 0) java.util.concurrent.locks.LockSupport.parkNanos(rest);
+			}
+			double from = 0; for (int k = 0; k < 4; k++) { double lo = from, hi = at[k]; from = hi; var l = all.stream().filter(x -> x[0] >= lo && x[0] < hi).toList(); double[] d = l.stream().mapToDouble(x -> x[2]).sorted().toArray();
+				System.out.printf(Locale.ROOT, "clip %d %-13s faces avg %6.0f most %6.0f | drawing twice ms avg %6.2f slowest5%% %6.2f worst %6.2f | working it out (other thread) avg %5.2f%n", clip, name[k], l.stream().mapToDouble(x -> x[3]).average().orElse(0), l.stream().mapToDouble(x -> x[3]).max().orElse(0), Arrays.stream(d).average().orElse(0), d[d.length * 95 / 100], d[d.length - 1], l.stream().mapToDouble(x -> x[1]).average().orElse(0)); }
+		}
+		System.exit(0);
+	}
+}

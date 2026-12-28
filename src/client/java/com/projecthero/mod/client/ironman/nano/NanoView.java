@@ -154,6 +154,9 @@ public final class NanoView {
 	/** Is the helmet not shut yet, or already gone (its display stays dark)? */
 	public static boolean visorOff(Player p) {
 		NanoShow c = NanoShow.of(p);
+		if (c.active() && EraPainter.draws(c.look())) {
+			return EraPainter.seconds(c.look(), time(p, c, partial()), !c.up()) < EraPainter.eyes(c.look()) + .05;
+		}
 		return c.active() && (!c.up() || time(p, c, partial()) < NanoRig.EYES + .08);
 	}
 
@@ -242,7 +245,7 @@ public final class NanoView {
 			Minecraft mc = Minecraft.getInstance();
 			CullingBufferSource inside = buffers instanceof CullingBufferSource s ? s : null;
 			eye.look(pose, getParentModel());
-			NanoBody body = BODIES.computeIfAbsent(p.getId(), NanoBody::new);
+			NanoBody body = body(p);
 			int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
 			double clear = 0;
 			NanoMesh mesh;
@@ -258,13 +261,19 @@ public final class NanoView {
 				if (mesh == null) {
 					return;
 				}
-				picture = body.atlas(suit.small);
+				picture = body.picture(mesh, suit.small);
+				if (picture == null) {
+					return;
+				}
 			} else {
 				// over a worn chestplate the unit sits on the metal
 				clear = c.has(NanoRig.BODY) && p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? 0.85 : 0;
 				mesh = body.unit(c.look(), eye, t, clear, slim);
 			}
 			mesh.draw(buffer(buffers, inside, RenderType.entityCutoutNoCull(picture)), eye.pose, light, overlay, inside != null);
+			if (mesh instanceof EraMesh) {
+				mesh.drawLight(buffer(buffers, inside, RenderType.eyes(picture)), eye.pose, inside != null);
+			}
 			if (mesh.halos > 0 && eye.world) {
 				mesh.halos(buffer(buffers, inside, RenderType.eyes(HALO)), eye.pose, inside != null);
 			}
@@ -301,8 +310,21 @@ public final class NanoView {
 			return own;
 		}
 		NanoShow c = NanoShow.of(p);
-		ResourceLocation to = BODIES.computeIfAbsent(p.getId(), NanoBody::new).skin.at(key(c), c.parts(), time(p, c, partial()), !c.up(), skin, IronManSkinSuits.slim(p));
+		if (EraPainter.draws(c.look())) {
+			NanoBody b = BODIES.get(p.getId());
+			return b == null || !b.ready(key(c)) ? own : b.skin.bare(key(c), c.parts(), skin); // (until the first moment is there, the wearer as they are)
+		}
+		ResourceLocation to = body(p).skin.at(key(c), c.parts(), time(p, c, partial()), !c.up(), skin, IronManSkinSuits.slim(p));
 		return to == null ? own : to;
+	}
+
+	private static NanoBody body(Player p) {
+		NanoBody b = BODIES.get(p.getId());
+		if (b == null) {
+			b = new NanoBody(p.getId());
+			BODIES.put(p.getId(), b);
+		}
+		return b;
 	}
 
 	private static void forget() {
@@ -315,7 +337,17 @@ public final class NanoView {
 
 	/** Reads the pictures a clip of this player will need, one a tick. */
 	private static void fetch(AbstractClientPlayer p, NanoLook look) {
-		NanoSkin.paint(IronManSkinSuits.slim(p));
+		if (EraPainter.draws(look)) {
+			if (!surface) {
+				surface = true;
+				Util.backgroundExecutor().execute(EraSurface::load);
+			}
+			if (EraSurface.get() == null) {
+				return;
+			}
+		} else {
+			NanoSkin.paint(IronManSkinSuits.slim(p));
+		}
 		ResourceLocation[] all = { look.texture, look.glow, IronManBattleDamage.firstPersonTexture(p, look.suit, look.texture), p.getSkin().texture() };
 		for (ResourceLocation id : all) {
 			if (!PIXELS.containsKey(id) && Util.getMillis() >= LATER.getOrDefault(id, 0L)) {
@@ -327,9 +359,37 @@ public final class NanoView {
 		if (warmed < 4) {
 			WARMED.put(look.suit, warmed + 1);
 			warm(p, look, warmed);
+			Picture suit = pixels(look.texture), glow = pixels(look.glow);
+			if (warmed == 3 && (EraPainter.draws(look) || !rehearsed) && suit != null && glow != null) {
+				rehearsed |= !EraPainter.draws(look);
+				NanoBody.rehearse(look, suit.small, glow.small, pixels(p.getSkin().texture()), IronManSkinSuits.slim(p));
+			}
+		} else if (practised < 24 && !EraPainter.draws(look)) { // (the Mk XII's own pixels and squares)
+			practise(p, practised++);
 		}
 	}
 
+	private static int practised;
+
+	/** What only the render thread can do ahead: the skin's own texture, once, and the helmet's squares, a few moments of them into no part of the screen. */
+	private static void practise(AbstractClientPlayer p, int i) {
+		if (i == 20) { // (its pixels have been rehearsed by then)
+			Picture own = pixels(p.getSkin().texture());
+			if (own != null) {
+				NanoSkin once = new NanoSkin(ProjectHeroMod.id("nano/practice"));
+				once.at(1, NanoShow.ALL, 2, true, own, IronManSkinSuits.slim(p));
+				once.release();
+			}
+		} else if (i < 12) {
+			Minecraft mc = Minecraft.getInstance();
+			GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+			g.enableScissor(0, 0, 0, 0);
+			squares(g, null, .03f + i * .05f, false);
+			g.disableScissor();
+		}
+	}
+
+	private static boolean rehearsed, surface;
 	/** Suit -> how many of its four pieces have been drawn for nobody. */
 	private static final Map<String, Integer> WARMED = new HashMap<>();
 
@@ -469,16 +529,44 @@ public final class NanoView {
 		boolean self = FirstPersonBody.renderingSelf(p);
 		boolean lying = p.isVisuallySwimming() || p.isFallFlying();
 		float tap, open, chin, look;
-		if (c.up()) {
+		if (c.up() && !EraPainter.draws(c.look())) {
 			tap = c.clip().from() > 0f ? 0f : bump(t, .0, NanoRig.TAP - .01, NanoRig.TAP + .08, NanoRig.TAP + .40);
 			open = bump(t, .50, 1.0, 3.45, 3.98);
 			chin = .20f * bump(t, .02, .26, .65, 1.05) - .10f * bump(t, 2.95, 3.3, 3.7, 3.98);
 			look = bump(t, .40, .85, 3.40, 3.75);
-		} else {
+		} else if (!EraPainter.draws(c.look())) {
 			tap = 0f;
 			open = bump(t, .05, .5, 3.35, 3.95);
 			chin = -.06f * bump(t, .05, .3, .5, .9) + .16f * bump(t, 2.75, 3.15, 3.7, 4.1);
 			look = bump(t, .1, .5, 3.0, 3.55);
+		} else { // each of the five stands its own way; a suit-down is the same backwards
+			double s = EraPainter.seconds(c.look(), t, !c.up()), all = EraPainter.length(c.look());
+			float mid = (float) Math.pow(Math.sin(Math.PI * NanoRig.cl(s / all)), .7);
+			tap = 0f;
+			look = bump(s / all, .04, .24, .74, .97);
+			switch (c.look().mark) {
+				case 16 -> {
+					open = 1.1f * mid;
+					chin = .26f * bump(s, .1, .5, 1.5, 2.1) - .22f * bump(s, 1.9, 2.5, 2.9, 3.4);
+				}
+				case 17 -> {
+					open = .8f * mid;
+					chin = .10f * bump(s, .02, .2, .4, .7);
+					tap = c.up() ? bump(s, 0, .24, .34, .72) : 0f;
+				}
+				case 18 -> {
+					open = .9f * mid;
+					chin = -.14f * mid;
+				}
+				case 19 -> {
+					open = .45f * mid;
+					chin = 0f;
+				}
+				default -> {
+					open = .6f * mid;
+					chin = -.08f * mid;
+				}
+			}
 		}
 		if (lying) {
 			open = look = 0f;
@@ -527,9 +615,56 @@ public final class NanoView {
 		}
 		float t = time(mc.player, c, delta.getGameTimeDeltaPartialTick(false));
 		boolean up = c.up();
+		if (EraPainter.draws(c.look())) {
+			g.drawManaged(() -> eraScales(g, c.look(), EraPainter.seconds(c.look(), t, !up)));
+			return;
+		}
 		if (up ? t < NanoRig.FACE - .35 || t > NanoRig.EYES + .42 : t > .75) {
 			return;
 		}
+		squares(g, c, t, up);
+	}
+
+	private static void squares(GuiGraphics g, @Nullable NanoShow c, float t, boolean up) {
+		g.drawManaged(() -> scales(g, c, t, up)); // all in one go: each square by itself is a draw call
+	}
+
+	/** When the helmet closes over the view (s), how long that takes, and when the view opens, for the Mk XVI to XX. */
+	private static final double[] SHUT = { 2.62, 1.80, 1.22, .88, .40 }, SHUTS = { .42, .32, .34, .28, .08 }, OPENS = { 3.18, 2.20, 1.68, 1.24, .60 };
+
+	/** The same for the Mk XVI to XX, each in its own metal, and backwards when it comes off. */
+	private static void eraScales(GuiGraphics g, NanoLook look, double t) {
+		int m = look.mark - 16, w = g.guiWidth(), h = g.guiHeight(), s = Math.max(6, Math.round(h / 20f)), cols = w / s + 2, rows = h / s + 2;
+		if (t < SHUT[m] - .02 || t > OPENS[m] + .32) {
+			return;
+		}
+		int metal = new int[] { 0x8A6A28, 0x2C2D32, 0xB4C0CC, 0x4A1024, 0x34353A }[m];
+		for (int j = 0; j < rows; j++) {
+			for (int i = 0; i < cols; i++) {
+				float x = i * s + ((j & 1) == 0 ? 0 : -s / 2f), y = j * s, dx = (x + s / 2f) / w * 2 - 1, dy = (y + s / 2f) / h * 2 - 1;
+				double d = m == 2 ? NanoRig.cl(.5 - dy * .5 + .1 * Math.sin(i * 1.7)) : Math.min(1, Math.sqrt(dx * dx + dy * dy) / 1.35), n = m == 4 ? 0 : NanoRig.hash(i, j, 7, 2); // liquid runs down from the top
+				boolean slit = Math.abs(dy + .06) < .17 && Math.abs(dx) > .10 && Math.abs(dx) < .74;
+				double at = SHUT[m] + (1 - d) * SHUTS[m] * .8 + n * .04, off = OPENS[m] + (slit ? 0 : .04 + d * .14) + n * .03;
+				double k = NanoRig.out((t - at) / .07) * (1 - NanoRig.sm((t - off) / .08)), fresh = Math.exp(-Math.max(0, t - at) * 14);
+				if (k <= .02) {
+					continue;
+				}
+				int half = (int) Math.ceil(s * k / 2), cx = Math.round(x + s / 2f), cy = Math.round(y + s / 2f);
+				double b = (.62 + .3 * n) * (m == 2 ? .7 + .3 * Math.sin(y * .05 - t * 9) : 1);
+				int c = 0;
+				for (int sh = 0; sh <= 16; sh += 8) {
+					double base = (metal >> sh & 255) * b, hot = (look.light >> sh & 255) * fresh * (m == 2 ? .2 : .6);
+					c |= (int) Math.min(255, base * (1 - fresh * .4) + hot) << sh;
+				}
+				g.fill(cx - half, cy - half, cx + half, cy + half, 0xF6000000 | (c & 0xFEFEFE) >> 1);
+				if (half > 1) {
+					g.fill(cx - half, cy - half, cx + half - 1, cy + half - 1, 0xF6000000 | c);
+				}
+			}
+		}
+	}
+
+	private static void scales(GuiGraphics g, @Nullable NanoShow c, float t, boolean up) {
 		int w = g.guiWidth(), h = g.guiHeight(), s = Math.max(6, Math.round(h / 20f)), cols = w / s + 2, rows = h / s + 2;
 		for (int j = 0; j < rows; j++) {
 			for (int i = 0; i < cols; i++) {

@@ -166,7 +166,7 @@ public final class IronManSuit {
 		this.flatFlightDrainPerSecond = b.flatFlightDrainPerSecond;
 		this.platformEnergyPerSecondOverride = b.platformEnergyPerSecondOverride;
 		this.platformIntegrityPerSecondOverride = b.platformIntegrityPerSecondOverride;
-		this.resistanceAmplifier = b.resistanceAmplifier;
+		this.resistanceAmplifier = SuitDefence.of(b.id).resistance() - 1;
 		this.repulsorTapEnergy = b.repulsorTapEnergy;
 		this.repulsorTapCooldownTicks = b.repulsorTapCooldownTicks;
 		this.chargedRepulsorDamage = b.chargedRepulsorDamage;
@@ -416,7 +416,6 @@ public final class IronManSuit {
 		private float flatFlightDrainPerSecond = DEFAULT_FLIGHT_DRAIN_PER_SECOND; // v0.15.3: every mark
 		private float platformEnergyPerSecondOverride = -1f;
 		private float platformIntegrityPerSecondOverride = -1f;
-		private int resistanceAmplifier = -1;
 		private float repulsorTapEnergy = 80.0f;
 		private int repulsorTapCooldownTicks = 8;
 		private float chargedRepulsorDamage = -1f;
@@ -535,9 +534,6 @@ public final class IronManSuit {
 			this.platformIntegrityPerSecondOverride = integrityPerSecond;
 			return this;
 		}
-		/** v0.11.13: while a full suit of this mark is worn and powered, apply a permanent
-		 *  {@code MobEffects.DAMAGE_RESISTANCE} at this level (1 = Resistance I). */
-		public Builder resistance(int level) { this.resistanceAmplifier = level - 1; return this; }
 		/** v0.14.27: a tap Repulsor -- damage, energy and cooldown. */
 		public Builder repulsorTap(float damage, float energy, int cooldownTicks) {
 			this.repulsorDamage = damage; this.repulsorTapEnergy = energy; this.repulsorTapCooldownTicks = cooldownTicks; return this;

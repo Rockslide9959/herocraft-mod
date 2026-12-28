@@ -13,9 +13,13 @@ import java.util.Arrays;
  * v0.18.11 Mk XII nanotech: one moment of the clip as finished flat pieces in the body parts' own space. {@link NanoPainter} works it out
  * off the render thread; drawing it only puts the parts' poses on it, so it can be drawn for as many frames and views as the moment lasts.
  */
-final class NanoMesh {
-	/** The middle of the white patch in {@link NanoBody}'s picture: pieces that carry their whole colour themselves. */
-	static final float WHITE_U = .75f, WHITE_V = .5f;
+class NanoMesh {
+	/** The middle of the white patch in {@link NanoBody}'s pictures (a corner no body part of a skin uses): pieces that carry their whole colour themselves. */
+	static final float WHITE_U = 60 / 64f, WHITE_V = .5f;
+
+	/** The picture of this moment (128 x 128 ABGR, laid out like a skin at two pixels to one), if it has one of its own: the armour breaking up. */
+	int[] pixels;
+	boolean painted;
 
 	/** How far the chest unit's light is up. */
 	float unitLight;
@@ -29,7 +33,21 @@ final class NanoMesh {
 
 	void clear() {
 		quads = halos = 0;
+		painted = false;
 		unitLight = 0f;
+	}
+
+	/** Gives this moment a picture of its own, clear but for the white patch. */
+	int[] paint() {
+		if (pixels == null) {
+			pixels = new int[128 * 128];
+		}
+		Arrays.fill(pixels, 0);
+		for (int y = 60; y < 68; y++) {
+			Arrays.fill(pixels, y * 128 + 116, y * 128 + 124, -1);
+		}
+		painted = true;
+		return pixels;
 	}
 
 	/** Four corners out of scratch arrays, one colour; hot 0..240 = at least this much block light (over 96: full brightness whichever way it faces). */
@@ -133,6 +151,36 @@ final class NanoMesh {
 			out.addVertex(qx, qy, qz, c, u1, v0, overlay, lit, nx, ny, nz);
 			out.addVertex(rx, ry, rz, c, u1, v1, overlay, lit, nx, ny, nz);
 			out.addVertex(sx, sy, sz, c, u0, v1, overlay, lit, nx, ny, nz);
+		}
+	}
+
+	/** Era IV: once more every piece cut out of the picture, with the light that is painted beside it (half a picture to the right). */
+	void drawLight(VertexConsumer add, Matrix4f[] pose, boolean lens) {
+		for (int i = 0; i < quads; i++) {
+			int p = part[i], o = i * 12;
+			float u0 = uv[i * 4] + .5f, v0 = uv[i * 4 + 1], u1 = uv[i * 4 + 2] + .5f, v1 = uv[i * 4 + 3];
+			if (u0 == u1 || lens && p == NanoRig.HEAD) {
+				continue;
+			}
+			Matrix4f m = pose[p];
+			if (lens) {
+				float a = (at[o] + at[o + 6]) * .5f, b = (at[o + 1] + at[o + 7]) * .5f, c = (at[o + 2] + at[o + 8]) * .5f;
+				float n0 = normal[i * 3], n1 = normal[i * 3 + 1], n2 = normal[i * 3 + 2], k = Mth.invSqrt(m.m00() * m.m00() + m.m01() * m.m01() + m.m02() * m.m02());
+				if (CullingBufferSource.hides(m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
+						m.m02() * a + m.m12() * b + m.m22() * c + m.m32(), (m.m00() * n0 + m.m10() * n1 + m.m20() * n2) * k,
+						(m.m01() * n0 + m.m11() * n1 + m.m21() * n2) * k, (m.m02() * n0 + m.m12() * n1 + m.m22() * n2) * k)) {
+					continue;
+				}
+			}
+			// this kind of drawing leaves out what is seen from behind: the corners go round the way that faces the eye, as the normal does
+			float ax = at[o + 3] - at[o], ay = at[o + 4] - at[o + 1], az = at[o + 5] - at[o + 2], bx = at[o + 6] - at[o], by = at[o + 7] - at[o + 1], bz = at[o + 8] - at[o + 2];
+			boolean turned = (ay * bz - az * by) * normal[i * 3] + (az * bx - ax * bz) * normal[i * 3 + 1] + (ax * by - ay * bx) * normal[i * 3 + 2] < 0;
+			for (int n = 0; n < 4; n++) {
+				int j = turned ? 4 - n & 3 : n, q = o + j * 3; // (both begin at the same corner, so the square is cut in two along the same line)
+				float a = at[q], b = at[q + 1], c = at[q + 2];
+				add.addVertex(m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
+						m.m02() * a + m.m12() * b + m.m22() * c + m.m32(), -1, j == 0 || j == 3 ? u0 : u1, j < 2 ? v0 : v1, 0, 0xF000F0, 0f, 1f, 0f);
+			}
 		}
 	}
 

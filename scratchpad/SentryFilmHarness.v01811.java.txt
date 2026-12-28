@@ -369,10 +369,58 @@ public final class SentryFilmHarness implements ClientModInitializer {
 		at(cursor, srv(letGo));
 		cursor += 5;
 		clip(mc, "won", 80, () -> { stand(mc, false, true, false); clear.run(); cam(mc, tp, null, null, new Vec3(1.4, 0.6, -4.0), 1.0); server(mc, take); }, 10, srv(p -> com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.WON)));
+		moveset3(mc);
 		at(cursor + 5, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		});
+	}
+
+	/** Open grass, the suit on or not, mobs {right, ahead}. */
+	private static void arena(Minecraft mc, boolean suit, float pitch, double... mobs) {
+		stand(mc, false, suit, false);
+		server(mc, p -> {
+			fill(p, -14, 0, -45, 14, 9, 8, net.minecraft.world.level.block.Blocks.AIR);
+			fill(p, -14, -1, -45, 14, -1, 8, net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+			dummies(p, mobs);
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, pitch);
+		});
+	}
+
+	private static Object[] join(Object[]... parts) {
+		List<Object> all = new ArrayList<>();
+		for (Object[] a : parts) {
+			all.addAll(java.util.Arrays.asList(a));
+		}
+		return all.toArray();
+	}
+
+	/** Moveset 3: "ms3_<move>" from beside him, "_fp" through his eyes, "_plain" without the suit. */
+	private static void moveset3(Minecraft mc) {
+		CameraType fp = CameraType.FIRST_PERSON, tp = CameraType.THIRD_PERSON_BACK;
+		int r = GLFW.GLFW_KEY_R, g = GLFW.GLFW_KEY_G, z = GLFW.GLFW_KEY_Z, x = GLFW.GLFW_KEY_X, c = GLFW.GLFW_KEY_C, sh = GLFW.GLFW_KEY_LEFT_SHIFT, sp = GLFW.GLFW_KEY_SPACE;
+		for (String v : new String[] { "", "_plain", "_fp" }) {
+			boolean suit = !v.equals("_plain"), own = v.equals("_fp");
+			CameraType t = own ? fp : tp;
+			java.util.function.BiConsumer<Vec3, Vec3> fixed = (from, to) -> cam(mc, t, own ? null : from, own ? null : to, null, 1);
+			java.util.function.Consumer<Vec3> with = rel -> cam(mc, t, null, null, own ? null : rel, 1.0);
+			clip(mc, "ms3_1_fury" + v, 66, () -> { arena(mc, suit, 6f, 0, 2.3); fixed.accept(new Vec3(4.4, 1.7, -1.2), new Vec3(-0.2, 1.1, -1.9)); }, tap(r, 4, 14, 24, 34, 44));
+			clip(mc, "ms3_2_chase" + v, 100, () -> { arena(mc, suit, 2f, 0, 2.3); with.accept(new Vec3(6.5, 2.0, 1.5)); }, tap(r, 4, 14, 24, 34, 44, 56));
+			clip(mc, "ms3_3_breaker" + v, 78, () -> { arena(mc, suit, 4f, 0, 2.6, -1, 5.5, 1.2, 6, 0, 8.5); fixed.accept(new Vec3(5.6, 2.2, 0.6), new Vec3(-0.3, 1.0, -3.2)); },
+					4, key(r, true), 44, key(r, false));
+			clip(mc, "ms3_4_drag" + v, 66, () -> { arena(mc, suit, 4f, 0, 5, 0.5, 11, -0.6, 14, 0.3, 18); with.accept(new Vec3(4.6, 1.6, -1.6)); }, tap(c, 4));
+			clip(mc, "ms3_5_comet" + v, 80, () -> { arena(mc, suit, 0f, 0, 12, 0.9, 14.5, -0.8, 16, 0.4, 19); with.accept(new Vec3(6.0, 1.8, 1.5)); },
+					4, key(sp, true), 6, key(sp, false), 8, key(sp, true), 10, key(sp, false), 26, srv(p -> { Vec3 at = p.position(); p.connection.teleport(at.x, base.getY() + 0.7, at.z, 180f, 0f); }),
+					44, key(x, true), 47, key(x, false));
+			clip(mc, "ms3_6_photon" + v, 66, () -> { arena(mc, suit, 1f, 0, 9, 1.2, 9.6); fixed.accept(new Vec3(4.2, 2.3, 1.6), new Vec3(-0.3, 1.1, -5)); }, tap(g, 4, 11, 18, 25, 32, 39, 46));
+			clip(mc, "ms3_7_lances" + v, 64, () -> { arena(mc, suit, 1f, 0, 10, 3, 11, -3, 11); fixed.accept(new Vec3(3.6, 2.6, 4.2), new Vec3(-0.2, 1.3, -4)); },
+					2, key(sh, true), 5, key(g, true), 7, key(g, false), 9, key(sh, false));
+			clip(mc, "ms3_8_storm" + v, 118, () -> { arena(mc, suit, 7f, 0, 11, 3, 13, -3, 12, 1, 15, -2, 9); fixed.accept(new Vec3(7.5, 4.2, 3.6), new Vec3(-0.4, 1.6, -7.5)); },
+					4, key(z, true), 13, key(z, false));
+			clip(mc, "ms3_9_cyclone" + v, 84, () -> { arena(mc, suit, 2f, 0, 2.3, 3.4, 0.4, -3.2, 1.2, 1, -3.4, -1.6, 4.2); fixed.accept(new Vec3(6.4, 3.4, 4.6), new Vec3(0, 0.9, -1)); },
+					4, key(c, true), 46, key(c, false));
+		}
+		clip(mc, "ms3_hud", 60, () -> { arena(mc, true, 2f, 0, 2.3); cam(mc, fp, null, null, null, 1); }, 4, (Runnable) () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true, 24, (Runnable) () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false, 28, key(r, true), 52, key(r, false));
 	}
 
 	private static void tick(Minecraft mc) {

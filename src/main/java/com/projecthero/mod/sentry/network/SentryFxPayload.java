@@ -71,6 +71,27 @@ public record SentryFxPayload(int kind, double x, double y, double z, float size
 	public static final int FIELD = 27;
 	/** v0.18.11: a big hit staggered the Void {@code owner}: gold cracks through the black. */
 	public static final int STAGGER = 28;
+	// moveset 3 (v0.18.11)
+	/** A blow lands: a small burst of light (size = its reach). */
+	public static final int IMPACT = 29;
+	/** Sun Breaker charging in {@code owner}'s fist (while his state says so) and its shockwave, from x/y/z toward tx/ty/tz (size = length). */
+	public static final int CHARGE = 30;
+	public static final int SHOCK = 31;
+	/** Sky Drag: a glowing scar on the ground from x/y/z to tx/ty/tz (size = its width). */
+	public static final int SCRAPE = 32;
+	/** Comet: the light {@code owner} pushes ahead of him and leaves behind him. */
+	public static final int RAM = 33;
+	/** Photon Blast number {@code size}, on its way from x/y/z to tx/ty/tz; and where it burst (tx = its number, size = radius). */
+	public static final int BLAST = 34;
+	public static final int BLAST_HIT = 35;
+	/** Light Lances: {@code size} of them forming behind {@code owner}; and one (number {@code size}) flying at {@code owner}, else to tx/ty/tz. */
+	public static final int LANCES = 36;
+	public static final int LANCE_FLY = 37;
+	/** Solar Storm: the area on the ground, and one beam down from tx/ty/tz to x/y/z. */
+	public static final int STORM_AREA = 38;
+	public static final int SUNBEAM = 39;
+	/** Golden Cyclone round {@code owner} (while he spins; size = radius). */
+	public static final int CYCLONE = 40;
 
 	public static final CustomPacketPayload.Type<SentryFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("sentry_fx"));
 

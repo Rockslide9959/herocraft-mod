@@ -72,12 +72,18 @@ public final class SentryConfig {
 
 	// ---------------------------------------------------------------- Sentry kit (moveset 2, 2026-11-18)
 	/**
-	 * R Golden Fury: a three-punch flying combo. A target out past arm's reach (up to {@link #FURY_LUNGE_RANGE}) is closed on with a
-	 * golden lunge; the 3rd punch is the Haymaker that launches it far (a launched creature that slams into a wall takes
+	 * R Golden Fury: a five-hit flying combo (v0.18.11: right, left, knee, uppercut, the Haymaker). A target out past arm's reach (up to {@link #FURY_LUNGE_RANGE}) is closed on with a
+	 * golden lunge; the last hit is the Haymaker that launches it far (a launched creature that slams into a wall takes
 	 * {@link #FURY_IMPACT_DAMAGE} more: "through the mountain").
 	 */
 	public static final float FURY_DAMAGE = 27f;
+	/** The knee and the uppercut. */
+	public static final float FURY_HEAVY_DAMAGE = 30f;
 	public static final float FURY_HAYMAKER_DAMAGE = 42f;
+	public static final double FURY_UPPERCUT_LIFT = 0.42;
+	/** How far each of the first four blows drives the target back (it stays within reach of the next), and from how far a lunge booms. */
+	public static final double FURY_STAGGER = 0.22;
+	public static final double FURY_BOOM_RANGE = 6.0;
 	public static final double FURY_REACH = 4.5;
 	public static final double FURY_LUNGE_RANGE = 9.0;
 	public static final double FURY_LAUNCH_SPEED = 3.0;
@@ -229,6 +235,116 @@ public final class SentryConfig {
 	public static final float MERGED_COOLDOWN = 0.75f;
 	/** The suit fades between the Sentry and the Void suit over this many ticks. */
 	public static final int FORM_FADE_TICKS = 50;
+
+	// ---------------------------------------------------------------- moveset 3 (v0.18.11): the new moves
+	/** A key with a tap and a hold: down this long is a hold (V, the heal: a little longer). */
+	public static final int HOLD_TICKS = 5;
+	public static final int HOLD_TICKS_HEAL = 8;
+	/** Most blocks one slam breaks (griefing rule). */
+	public static final int SLAM_CRATER_BLOCKS = 8;
+
+	/** R within {@link #CHASE_WINDOW} of a Haymaker that launched something, Chase: after it, and back into the ground with it. */
+	public static final int CHASE_WINDOW = 40;
+	public static final double CHASE_RANGE = 48.0;
+	public static final double CHASE_SPEED = 3.4;
+	public static final int CHASE_TICKS = 30;
+	public static final float CHASE_DAMAGE = 34f;
+	public static final double CHASE_SPIKE_SPEED = 2.6;
+	/** Where it hits the ground: this to it and to everyone within {@link #CHASE_GROUND_RADIUS}. */
+	public static final float CHASE_GROUND_DAMAGE = 15f;
+	public static final double CHASE_GROUND_RADIUS = 4.0;
+	public static final float CHASE_COST = 4f;
+	public static final float CHASE_VOID = 0.3f;
+
+	/** Hold R, Sun Breaker: full after {@link #BREAKER_FULL_TICKS}; the shockwave does a share of the punch to everyone behind the one it hits. */
+	public static final int BREAKER_FULL_TICKS = 30;
+	public static final int BREAKER_MAX_TICKS = 100;
+	public static final float BREAKER_MIN_DAMAGE = 34f;
+	public static final float BREAKER_DAMAGE = 80f;
+	public static final double BREAKER_REACH = 6.0;
+	public static final double BREAKER_WAVE = 12.0;
+	public static final double BREAKER_WAVE_DEGREES = 65.0;
+	public static final float BREAKER_WAVE_SHARE = 0.45f;
+	public static final float BREAKER_COST = 12f;
+	public static final float BREAKER_VOID = 0.8f;
+	public static final int BREAKER_COOLDOWN = 120;
+
+	/** Tap C, Sky Drag: hold of it, {@link #DRAG_TICKS} along the ground, a slam. Bosses are hammered down where they stand. */
+	public static final double DRAG_REACH = 8.0;
+	public static final double DRAG_SPEED = 1.1;
+	public static final int DRAG_TICKS = 20;
+	public static final int DRAG_INTERVAL = 4;
+	public static final float DRAG_TICK_DAMAGE = 5f;
+	/** Everyone dragged through, and everyone round the slam. */
+	public static final float DRAG_PATH_DAMAGE = 16f;
+	public static final float DRAG_SLAM_DAMAGE = 32f;
+	public static final double DRAG_SLAM_RADIUS = 4.5;
+	public static final float DRAG_BOSS_DAMAGE = 48f;
+	public static final float DRAG_COST = 14f;
+	public static final float DRAG_VOID = 0.7f;
+	public static final int DRAG_COOLDOWN = 160;
+
+	/** X while flying, Comet: about 30 blocks along his look, through everyone in the way. */
+	public static final int COMET_TICKS = 12;
+	public static final double COMET_SPEED = 2.6;
+	public static final float COMET_DAMAGE = 26f;
+	public static final float COMET_COST = 8f;
+	public static final float COMET_VOID = 0.4f;
+	public static final int COMET_COOLDOWN = 120;
+
+	/** Tap G, Photon Blasts. */
+	public static final float BLAST_DAMAGE = 14f;
+	public static final float BLAST_SPLASH_DAMAGE = 6f;
+	public static final double BLAST_RADIUS = 1.8;
+	public static final double BLAST_SPEED = 3.0;
+	public static final double BLAST_RANGE = 48.0;
+	public static final float BLAST_COST = 2f;
+	public static final float BLAST_VOID = 0.06f;
+	public static final int BLAST_COOLDOWN = 5;
+
+	/** Tap Shift+G, Light Lances: six of them, {@link #LANCE_FORM_TICKS} to form, then one every {@link #LANCE_GAP}; fewer enemies share them. */
+	public static final int LANCES = 6;
+	public static final int LANCE_FORM_TICKS = 10;
+	public static final int LANCE_GAP = 2;
+	public static final double LANCE_RANGE = 32.0;
+	public static final double LANCE_SPEED = 2.6;
+	public static final float LANCE_DAMAGE = 15f;
+	public static final float LANCE_COST = 16f;
+	public static final float LANCE_VOID = 0.8f;
+	public static final int LANCE_COOLDOWN = 160;
+
+	/** Hold Z, Solar Storm: 4 s of sunbeams on the area he looks at; nobody is hit more often than every {@link #STORM_REPEAT}. */
+	public static final int STORM_TICKS = 88;
+	public static final int STORM_DELAY = 8;
+	public static final int STORM_INTERVAL = 3;
+	public static final int STORM_REPEAT = 15;
+	public static final double STORM_RANGE = 36.0;
+	public static final double STORM_RADIUS = 6.0;
+	public static final double STORM_BEAM_RADIUS = 1.6;
+	/** How far the area follows his look, a tick. */
+	public static final double STORM_DRIFT = 0.6;
+	public static final float STORM_DAMAGE = 14f;
+	public static final float STORM_COST = 24f;
+	public static final float STORM_VOID = 1.2f;
+	public static final int STORM_COOLDOWN = 300;
+
+	/** Hold C, Golden Cyclone: spun round for as long as C is down ({@link #CYCLONE_MIN_TICKS} to {@link #CYCLONE_TICKS}), then thrown. */
+	public static final double CYCLONE_REACH = 6.0;
+	public static final double CYCLONE_RADIUS = 5.0;
+	/** Degrees a tick at full speed. */
+	public static final float CYCLONE_SPIN = 36f;
+	public static final int CYCLONE_MIN_TICKS = 16;
+	public static final int CYCLONE_TICKS = 40;
+	public static final int CYCLONE_INTERVAL = 6;
+	public static final float CYCLONE_DAMAGE = 10f;
+	public static final float CYCLONE_HELD_DAMAGE = 5f;
+	public static final float CYCLONE_THROW_DAMAGE = 26f;
+	public static final double CYCLONE_THROW_SPEED = 2.4;
+	/** Too big to swing: it takes the spin's hits, then this. */
+	public static final float CYCLONE_BOSS_DAMAGE = 26f;
+	public static final float CYCLONE_COST = 18f;
+	public static final float CYCLONE_VOID = 0.8f;
+	public static final int CYCLONE_COOLDOWN = 240;
 
 	// ---------------------------------------------------------------- v0.18.11: the comics
 	/** The Void tempts him: his own hits do this much more from 50 / 75 Void (never merged: that has {@link #MERGED_DAMAGE}). */

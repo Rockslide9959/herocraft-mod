@@ -1,8 +1,8 @@
 package com.projecthero.mod.client.ironman.nano;
 
 /**
- * v0.18.11 (user: "they need to look like how they look like in the movies and comics"): the chest units of the nanotech suits, which stay on the
- * breastplate as the suit's reactor. Flat, a thin frame round a big light. The Mk XVII's is the film's (Infinity War); the XVI's, XVIII's, XIX's and XX's follow
+ * v0.18.11 (user: "they need to look like how they look like in the movies and comics"): the chest units of the nanotech suits, each with its
+ * suit packed away in it; as the suit closes the unit sinks into the breastplate and the reactor painted there takes over. Flat, a thin frame round a big light. The Mk XVII's is the film's (Infinity War); the XVI's, XVIII's, XIX's and XX's follow
  * their suit's chest in the comics; the Mk XII has none there and is ours. Every unit is a pile of flat pieces ({@link Slab}); x to the wearer's
  * right, y up from the unit's middle, heights in px off the chest. The same file as in {@code scratchpad/v01811/nanotech_era/previews_v2}.
  */
@@ -22,18 +22,6 @@ final class NanoUnits {
 	}
 
 	private void put(double[][] p, double lo, double hi, double bev, float[] c, float[] e) { double[][] q = new double[p.length][]; for (int i = 0; i < p.length; i++) q[i] = new double[] { p[i][0], y + p[i][1] }; s.at(q, bs + lo - down * Math.min(1, lo + .3), bs + hi - down, bev, c, e); }
-	/** On the finished suit: a strip of plate over what the unit's outline leaves bare of the lamp painted on the suit's skin (nothing on two of them). */
-	static void cover(Slab s, int mark, double y, double clear) {
-		NanoUnits u = new NanoUnits(s, y, clear, 0, 1, 0, null);
-		switch (mark) {
-			case 12 -> u.strip(1.12, -2.46, -1.30, new float[] { .0103f, .0116f, .0212f });
-			case 16 -> u.strip(2.20, 1.40, 1.84, new float[] { .5647f, .0194f, .0075f });
-			case 17 -> u.strip(1.10, 1.30, 1.84, new float[] { .3467f, .0110f, .0065f });
-			case 19 -> u.strip(1.10, 1.30, 1.84, new float[] { .6445f, .0242f, .0742f });
-			default -> { }
-		}
-	}
-	private void strip(double x, double low, double high, float[] c) { put(new double[][] { { -x, high }, { x, high }, { x, low }, { -x, low } }, -.02, .012, 0, c, null); }
 
 	/** The same on both sides. */
 	private void both(double[][] p, double lo, double hi, double bev, float[] c, float[] e) { put(p, lo, hi, bev, c, e); double[][] m = new double[p.length][]; for (int i = 0; i < p.length; i++) m[i] = new double[] { -p[p.length - 1 - i][0], p[p.length - 1 - i][1] }; put(m, lo, hi, bev, c, e); }

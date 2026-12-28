@@ -124,9 +124,6 @@ public final class LentArmour {
 			return amount;
 		}
 		float f = radiation ? EraTwoMk8Moves.RADIATION_FACTOR : 1f;
-		if (EraOneMk7Moves.SUIT.equals(suit.id()) && s.reactorCharge() > 0f && EraOneMk7Moves.energyDamage(source, p)) {
-			f *= EraOneMk7Moves.ENERGY_ABSORB_FACTOR;
-		}
 		f *= EraThreeSentinel.incomingFactor(p, suit, source);
 		return amount * f;
 	}
@@ -140,7 +137,7 @@ public final class LentArmour {
 		float f = enchanted(p, s, source);
 		if (suit != null && s.reactorCharge() > 0f && !source.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
 			MobEffectInstance has = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
-			int own = has == null ? 0 : Math.min(4, has.getAmplifier() + 1), its = suit.resistanceAmplifier() + 1;
+			int own = has == null ? 0 : Math.min(4, has.getAmplifier() + 1), its = com.projecthero.mod.ironman.suit.SuitDefence.of(suit.id()).resistance();
 			if (its > own) {
 				f *= (5f - its) / (5f - own);
 			}

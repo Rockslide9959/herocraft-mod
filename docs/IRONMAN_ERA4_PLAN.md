@@ -26,9 +26,11 @@ One Nanites bar in place of integrity. The whole suit and its weapons are made o
 
 Early suits run out of nanites, later ones have to watch their energy (an empty reactor drops shields and blades).
 
-## Damage shrug
-AT LEAST 80% of every hit, however big, also hits that go through armour. Never worse than the Mk XIV (armour 27, toughness 5 a piece, Resistance II = 88% on hits of 24 and 40).
-A hit of 40 = 88%, a hit of 100 = 80%, an armour-piercing 40 = 80%. Below 30% nanites about 60%. At 0% none. /kill and the void ignore it.
+## Armour and Resistance (2026-12-28, replaces the 80% shrug)
+User: "remove its resistance and stuff and do what I say here. they all have diamond level armour ... mark 13, 14, 16, 17, 18 and 19 should have res 3 (60% damage shrug). Mark 20 should have res 4 (80% damage shrug)".
+Diamond armour (3/8/6/3, toughness 2 a piece, no knockback resistance) and Resistance III with the whole suit on, IV in the Mk XX. All suits: `ironman/suit/SuitDefence`, the one table.
+What is stopped costs nanites (one stops 2.2 / 2.6 / 2.6 / 3.5 / 4). Below 30% nanites, or while the Mk XVIII's Swarm is out: one level less; below 30% the legs and boots give no armour either. At 0%: nothing.
+One player's own level (an upgrade): `SuitDefence.change`.
 
 ## The five
 - XVI Extremis, the prototype. Wastes nanites on everything.
@@ -79,7 +81,7 @@ H exactly as now: tap = helmet, hold = fold into the chest; with no suit on, tap
 | Key | Move | Damage |
 |---|---|---|
 | G | Liquid Lash: whips up to 5 enemies | 28 |
-| Shift+G (S) | Swarm: the nanites attack up to 4 enemies for 5 s; shrug 60% until they return | 8 per 0.5 s |
+| Shift+G (S) | Swarm: the nanites attack up to 4 enemies for 5 s; one Resistance level less until they return | 8 per 0.5 s |
 | X | Slipstream: turn liquid, slide 16 blocks through enemies | 18 |
 | Shift+X | Splash Step: big leap with a shockwave | 24 |
 | C | Absorb: grab an enemy, get 60 nanites back | 30 |
@@ -118,11 +120,11 @@ The Mk XIV already wears the Bleeding Edge skin (PlanetMinecraft "Iron Man, Mode
 1. Nanite system and the XVI, playable in the modpack before the rest. 2. XVII to XX, one at a time, each copied when done. 3. Skins as picked by the user, balance, films.
 
 ## As built (v0.18.11)
-Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, the shrug in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
+Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, what a hit costs in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
 `ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManExtremisGameTests` (the system and the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
 Chosen while building, not asked:
-- Suit-up **and** suit-down seconds 4.0 / 3.2 / 2.6 / 2.0 / 1.5 (half that in a fight or falling); reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
-- The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit shrugs nothing.
+- Suit-up **and** suit-down seconds 3.5 / 2.5 / 2.0 / 1.5 / 1.0 (half that in a fight or falling); reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
+- The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit stops nothing.
 - Full Arsenal: up to 4 enemies, 16 volleys of 8. Shoulder Cannons: 30 on what they hit, 15 around it, no blocks broken.
 - Below 60% these don't form: the special weapons marked "big" in the code (Impaler and the like).
 - Lightning can't hurt the Mk XX: it gives 400 energy, 40 to the Godshield's store, and Judgement hits half as hard again.
@@ -142,9 +144,7 @@ Changed after the first measurement (XVI was empty after about 60 s, XVII after 
 one nanite stops 2.5 damage on the Mk XVI and 3 on the Mk XVII (the plan: 2).
 
 ### Suit-up
-The Mk XII's own (`docs/MK12_NANOTECH_DESIGN.md`: skeleton, under-armour as skin pixels, plates, helmet), played on a faster clock. Not a copy: `client/ironman/nano/NanoShow` turns an Era IV suit's
-clip (`EraFourUnit.Clip`) into the same clip with its speed, its `NanoLook` (own pictures, the colour of everything hot, own chest unit) and the parts it has nanites for. The Mk XII goes through it with speed 1,
-all parts and no colours of its own, so the painter's numbers, which the user approved, are untouched. Colours of the unit and of formed weapons: `ironman/nanite/NaniteLooks`.
+Each suit has its own, see "Five suit-ups" below. The Mk XII keeps its own (`docs/MK12_NANOTECH_DESIGN.md`).
 A suit under 30% grows only its helmet, chest and right arm; an empty one only the right arm, and its unit stays open to see on the chest. The eyes and lights take the colours of the suit's glow mask.
 Being hurt half-way does not speed it up (it does for the Mk XII): it is short enough.
 
@@ -159,6 +159,21 @@ Whole frame in ms, average / slowest 5%, one run a suit on 2026-12-28, lowest gr
 
 Formed weapons and shields cost nothing clear. Bare limbs cost the Mk XVIII about 1.5 ms, the other two nothing clear. Single frames of 20 to 50 ms came up everywhere, one of 354 ms while only wearing the Mk XVII; not explained.
 Suit coming off / going on, in another scene without mobs (don't compare with the table): XVI 2.7 / 3.3, XVII 3.0 / 4.3, XVIII 2.3 / 4.0 on average, slowest 5% at most 8.9.
+
+**The five suit-ups, old against new** (2026-12-28, `eracost`: one game, old and new in turn, three rounds each, lowest graphics, nothing else in the world), whole frame in ms, average / slowest 5% / slowest 1%:
+
+| Suit | Off, old | Off, new | On, old | On, new |
+|---|---|---|---|---|
+| XVI | 3.2 / 5.0 / 7.1 | 3.1 / 5.1 / 7.9 | 3.2 / 5.3 / 7.2 | 3.0 / 5.2 / 7.5 |
+| XVII | 2.9 / 4.5 / 5.7 | 3.0 / 5.3 / 7.6 | 3.2 / 5.3 / 7.3 | 3.2 / 5.7 / 9.1 |
+| XVIII | 2.9 / 4.6 / 5.5 | 3.2 / 6.1 / 8.9 | 3.2 / 5.5 / 8.7 | 3.3 / 5.8 / 8.0 |
+| XIX | 3.1 / 4.8 / 6.6 | 3.6 / 6.7 / 10.5 | 3.4 / 6.2 / 10.6 | 3.7 / 6.5 / 8.3 |
+| XX | 2.8 / 4.5 / 5.8 | 3.2 / 5.4 / 7.4 | 3.3 / 5.1 / 7.5 | 3.6 / 6.1 / 10.2 |
+
+On average the new ones cost from 0.2 ms less to 0.5 ms more a frame, but the slowest frames of a suit-down are up to 2 ms (5%) and 4 ms (1%) slower. Worst single frame: old 31 ms, new 28 ms.
+The first time a suit is used after a start (`erafirst`, one time each, 8 s after it went on): worst frame 12-31 ms off, 14-27 ms on; just wearing it before that 16-32 ms. In an earlier run, with only 1-2 s in the suit before the first suit-down, that was up to 72 ms.
+"Old" is the four-second Mk XII drawing played at each suit's length. Not measured: normal graphics, shaders, the user's modpack, two players at once.
+
 Not measured: the Mk XIX and XX (the run was stopped), swarms on their own, normal graphics, shaders, a second player.
 
 ## Skins (the user's choice)
@@ -167,10 +182,16 @@ Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, t
 
 ## Chest units (built 2026-12-28; the user: "yes build the new chest units")
 - Six units after the films and comics, one per suit, the Mk XII's too. Shapes: `client/ironman/nano/NanoUnits` (what each is based on: `scratchpad/v01811/nanotech_era/previews_v2/UNITS.md`).
-- One unit from start to end: it waits on the chest, opens as the suit grows, rides up on the breastplate and stays there as the reactor. While the suit grows or comes off `NanoPainter.unit` draws it; on the finished suit `NanoUnitLayer` (players, stands, standing suits, the HUD figure): pieces worked out once per suit.
-- The reactor painted on the skin lies under it; where the outline leaves some bare, `NanoUnits.cover` puts a strip of plate over it. The skin files are untouched (pets still show the painted one).
-- A standing Mk XII whose front is open, or that comes off plate by plate, shows the painted one: the breastplate is in two halves there.
-- It goes dark on a standing suit without power and flickers with a battered suit, like the painted lights. A worn suit with an empty reactor keeps it lit, as before.
+- **Never on a finished suit** (the user, the same day: "the nano chest units shjouldnt show up when the armour is equipped"). The unit shows while the suit is packed away in it and during the suit-up and suit-down. As the breastplate closes the unit sinks into it, and the reactor painted on the skin lights up in its place (`NanoPainter.unit` and `lights`); a suit-down does the same backwards. The finished suit shows only its painted reactor and glow mask, on players, stands, standing suits and the HUD figure.
+- Every one of the six skins has a reactor of its own there. The glow on the finished suit used to lie a hair behind the armour and was never seen (every Iron Man suit; put right on these six in `IronManSuitGlowLayer`). The Mk XVIII's was painted without light; `make_im_suits.js` (`lamp`) puts it in the glow mask, and the battle damage follows it.
+- One exception: a suit so low on nanites that it has no breastplate left still shows the unit, on the bare chest.
 
-## Five suit-ups (approved 2026-12-28, being built)
-As in `scratchpad/v01811/nanotech_era/previews_v2` (`EraPreview.java`): XVI veins, gold skin, red armour (3.5 s); XVII a tap and a dark wave, helmet last (2.5 s); XVIII liquid silver (2 s); XIX hexagons flip (1.5 s); XX a gold pulse, plates snap (1 s).
+## Five suit-ups (built 2026-12-28; the user: "every one of them should have a different suit up")
+- The unit rides up on the breastplate and sinks into it in the last moments, as the eyes light up; the suit-down starts with it coming out again (`EraPainter.sunk`). The painted reactor under it stays dark until then.
+As in the approved previews (`scratchpad/v01811/nanotech_era/previews_v2`, `EraPreview.java`): XVI veins, gold skin, red armour that swells out (3.5 s); XVII a tap and a dark wave, helmet last (2.5 s); XVIII liquid silver (2 s);
+XIX hexagons that turn over (1.5 s); XX a gold pulse, the plates slam on, their gold lights last (1 s). Taking one off is the same backwards.
+- `client/ironman/nano/EraSurface`: the body in quarter skin pixels and when each changes in which suit, worked out once per game in the background with the preview's own maths and random numbers. `EraPainter`: the drawing. `EraMesh`: the picture.
+- Almost everything is pixels of one picture (256 x 256, and as much again for the light on it) on the suit's two layers. Filled on the nanotech's own thread, handed to the graphics card in one go. Loose pieces only for a moment: the crest of the XVII's wave, the hexagons turning just now, the XX's 148 plates.
+- The clock is still the Mk XII's 0..4 s (`NanoShow`); `EraPainter.seconds` turns it into the suit's own and lets a suit-down run back. The lengths stand in `EraFour` (server) and `EraPainter.LONG`: change both.
+- The wearer's skin is swapped for a copy without the clothes layer on the parts the clip draws; the clip draws the clothes itself until they are covered.
+- Poses, the view from inside (`NanoView.eraScales`) and the sounds (`NanoSounds.eras`) are per suit. Each suit's clip is rehearsed once in the background when it is first worn or carried.

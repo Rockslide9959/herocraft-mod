@@ -45,11 +45,8 @@ public abstract class LivingEntityIronManHullMixin {
 				lent.wornHit(player, source, landed);
 				return;
 			}
-			if (Nanites.worn(player) != null) { // v0.18.11 Era IV: at least 80% of it never lands, and that costs nanites
-				float taken = Nanites.shrug(player, source, projecthero$beforeArmour, cir.getReturnValueF());
-				if (taken != cir.getReturnValueF()) {
-					cir.setReturnValue(taken);
-				}
+			if (Nanites.worn(player) != null) { // v0.18.11 Era IV: what it stopped costs nanites
+				Nanites.pay(player, source, projecthero$beforeArmour, cir.getReturnValueF());
 				return;
 			}
 			IronManDamage.wearHull(player, source, cir.getReturnValueF());

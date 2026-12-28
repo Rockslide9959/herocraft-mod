@@ -94,14 +94,24 @@ Before and after the redo of 2026-12-27, back to back in the same modpack and sc
 
 "Just wearing" is the same code in both, so about 1 ms of the difference is the computer, not the redo. Read each phase against the "wearing" line of its own column: the old under-armour cost up to 0.8 ms
 a frame on top, and 1.4 to 2.5 ms with two players at once; the new one costs nothing that can be measured. The background thread's work in that phase fell from 12-27% of a processor thread to 0-2%, and what goes
-to the graphics card from 2.3-4 MB to 1 MB a second. The heaviest phase left is the armour breaking up, about 0.3 ms.
+to the graphics card from 2.3-4 MB to 1 MB a second. The heaviest phase left was the armour breaking up; see the next paragraph.
+
+**The armour breaking up** (the suit-down still lagged in the user's own game). Every scale was a block of its own. Now the resting armour and nearly all running scales are pixels of one 128x128 picture on two layers
+(`NanoMesh.paint`, `NanoPainter.layers`, `NanoBody.picture`); only 1 scale in 14 is a loose block. `NanoBody.rehearse` runs that code in the background once per game start (about 0.7 s), before the first clip.
+Measured without a window (`scratchpad/v01811/mk12_nanotech/perf/compare/Bench.java.txt`, 70 frames a second, body and HUD figure): faces per drawing 5,115 on average and 10,293 at most before, 453 and 910 now;
+drawing per frame in the first suit-down 2.5-2.8 ms before (slowest 5% 5.7-6.2), 0.06-0.07 now (0.10-0.11); in the third 0.75-0.78 before, 0.05 now. `NanoSkin.rehearse` and `NanoView.practise` do the
+same for the under-armour's pixels and the helmet's squares.
+
+**In the user's kind of game it is not a clear win** (their mods, settings and a copy of their world, 2026-12-28; frame limit 70). The first suit-down after a start, four games per version, armour breaking up, old / new: typical frame
+15.0-17.5 / 15.0-16.0 ms; slowest 5% 19.7-24.3 / 21.5-29.1; worst frame 61, 60, 72, 64 / 74, 51, 50, 40; frames over 25 ms 3, 3, 4, 4 / 5, 5, 3, 2. Other programs used 0-4 processor threads, once 8.5 (the old version's 72).
+Later suit-downs (one long game each, before the under-armour's pixels were rehearsed): both typical 14 ms, no difference. Garbage collection ran in some of the new version's long frames; whether by chance is not known.
 
 **The first suit-up after a start** hitched for another reason: Java loads classes the first time they are used. The worn suit's own model did that in the very frame it took over (75 ms). Now `NanoView.warm` draws its four
 pieces into nothing while the unit still rests on the chest, one a tick, and `NanoPainter.load` / `NanoBody.load` practise in the background when the game starts. The worst frame at the hand-over is now 12-21 ms.
 One frame of about 40 ms stays at the first tap (the Iron Man display starting up), and one of about 30 ms when the plates first break up (the game enlarges its shared index buffer). Each happens once per game start.
 
 **On 4 processor threads** (both versions limited, one run each, an hour apart; average ms, old / new): just wearing 4.2 / 4.5, up under-armour 5.1 / 5.1, up armour 3.8 / 4.0, down armour off 4.0 / 4.2, down under-armour 5.8 / 3.6.
-So the gain is clear on the way down and small to none on the way up. Single frames of 50-190 ms came up in both versions, also while only wearing the suit (49 / 124), so these runs say nothing reliable about hitches.
+The two runs were an hour apart on a computer doing other things, so small differences mean nothing. Single frames of 50-190 ms came up in both versions, also while only wearing the suit (49 / 124), so these runs say nothing reliable about hitches.
 The worst for the new version was the skeleton with two players: 193 ms, slowest 5% 84 ms (old 10 and 6.7). Not repeated, so not explained.
 
 Measure with nothing else running: with other games and builds on the same computer the same frame was 510 ms. `why` prints what every slow frame was busy with, `THREADS=4` limits the whole game to so many processor threads.

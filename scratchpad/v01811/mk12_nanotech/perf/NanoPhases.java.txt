@@ -77,6 +77,36 @@ final class NanoPhases {
 		return c.up() ? "up " + (i + 1) + " " + UP[i] : "down " + (i + 1) + " " + DOWN[i];
 	}
 
+	private static long cpuWas, gameWas, gcWas;
+	private static volatile double others = -1;
+	private static boolean pairs;
+
+	/** How much of the computer everything but this game is using, in processor threads (looked at four times a second). */
+	private static void watchOthers() {
+		Thread t = new Thread(() -> {
+			long at = System.nanoTime(), mine = OS.getProcessCpuTime();
+			OS.getCpuLoad();
+			while (true) {
+				java.util.concurrent.locks.LockSupport.parkNanos(250_000_000L);
+				long now = System.nanoTime(), m = OS.getProcessCpuTime();
+				double all = OS.getCpuLoad() * Runtime.getRuntime().availableProcessors();
+				others = Math.max(0, all - (m - mine) / (double) (now - at));
+				at = now;
+				mine = m;
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static long gcMs() {
+		long gc = 0;
+		for (var b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+			gc += Math.max(0, b.getCollectionTime());
+		}
+		return gc;
+	}
+
 	private static int looked;
 	private static void frame() {
 		long now = System.nanoTime();
@@ -100,14 +130,22 @@ final class NanoPhases {
 				}
 			}
 			if (sampling) {
-				slow(key, last, now, took);
+				long cpu = THREADS.getCurrentThreadCpuTime(), game = OS.getProcessCpuTime();
+				slow(key, last, now, took, cpu - cpuWas, game - gameWas);
+				if (pairs && took > 22_000_000L) {
+					gcWas = gcMs();
+				}
 			}
+		}
+		if (sampling) {
+			cpuWas = THREADS.getCurrentThreadCpuTime();
+			gameWas = OS.getProcessCpuTime();
 		}
 		last = System.nanoTime();
 		lastAlloc = THREADS.getCurrentThreadAllocatedBytes();
 	}
 
-	private static void slow(String key, long from, long to, long took) {
+	private static void slow(String key, long from, long to, long took, long cpu, long game) {
 		Map<String, Integer> n = new HashMap<>();
 		Object[] s;
 		int all = 0;
@@ -130,7 +168,7 @@ final class NanoPhases {
 			n.merge(b.toString(), 1, Integer::sum);
 		}
 		if (took > 22_000_000L) {
-			StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "SLOW %.0f ms in %s, %d looks:", took / 1e6, key, all));
+			StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "SLOW %.0f ms in %s, frame's own cpu %.0f ms, whole game %.0f ms, others %.1f threads, gc since last slow one %d ms, %d looks:", took / 1e6, key, cpu / 1e6, game / 1e6, others, gcMs() - gcWas, all));
 			n.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(6).forEach(e -> b.append("\n[PERF]     ").append(e.getValue()).append("x ").append(e.getKey()));
 			System.out.println("[PERF] " + b);
 		}
@@ -198,7 +236,174 @@ final class NanoPhases {
 		mate.moveTo(p.getX() + 1.3, p.getY(), p.getZ(), p.getYRot(), 0f);
 	}
 
-	static void plan(Minecraft mc, boolean why) {
+	// ---------------------------------------------------------------- as somebody plays
+
+	private static volatile boolean walking, fighting, fed;
+	private static int beat;
+
+	/** Every client tick of mode real: the keys and the mouse. */
+	private static void play(Minecraft mc) {
+		if (mc.player == null) {
+			return;
+		}
+		beat++;
+		mc.options.keyUp.setDown(walking);
+		if (walking || fighting) {
+			mc.player.setYRot(mc.player.getYRot() + (walking ? 2.2f : .8f));
+			mc.options.keyJump.setDown(walking && mc.player.horizontalCollision);
+		}
+		if (fighting && beat % 12 == 0) {
+			net.minecraft.world.entity.Entity near = null;
+			for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+				if (e instanceof net.minecraft.world.entity.monster.Monster m && m.isAlive() && m.distanceTo(mc.player) < 3.2f) {
+					near = e;
+				}
+			}
+			if (near != null) {
+				mc.gameMode.attack(mc.player, near);
+				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+		}
+	}
+
+	/** The suit goes off as the wearer does it: H held, the mouse up to Nanotech, H let go. */
+	private static void choose(int t) {
+		NanoPerf.at(t, () -> key(true));
+		NanoPerf.at(t + 13, () -> {
+			for (int i = 0; i < 10; i++) {
+				com.projecthero.mod.client.ironman.IronManMk5CPicker.onMouseMoved(0, -20);
+			}
+		});
+		NanoPerf.at(t + 17, () -> key(false));
+	}
+
+	private static void key(boolean down) {
+		var k = com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.h");
+		net.minecraft.client.KeyMapping.set(k, down);
+		if (down) {
+			net.minecraft.client.KeyMapping.click(k);
+		}
+	}
+
+	private static void dress(ServerPlayer p) {
+		if (NanoUnit.has(p) || !com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_12")) {
+			p.removeAttached(ModAttachments.NANO_UNIT);
+			NanoPerf.bare(p);
+			NanoPerf.wear(p, "mark_12");
+		}
+		p.setHealth(p.getMaxHealth());
+	}
+
+	/** Worn a while, off by the hold-H choice, off a while, and on again. */
+	private static void live(String name, boolean walk, boolean fight, boolean two) {
+		NanoPerf.at(NanoPerf.now(), () -> {
+			walking = walk;
+			fighting = fight;
+			fed = true;
+			NanoPerf.server(p -> {
+				dress(p);
+				if (two) {
+					dress(mate);
+					mate.moveTo(p.getX() + 1.3, p.getY(), p.getZ() + 1.3, p.getYRot(), 0f);
+				}
+				if (fight) {
+					for (int i = 0; i < 4; i++) {
+						var z = net.minecraft.world.entity.EntityType.HUSK.create(p.serverLevel());
+						z.moveTo(p.getX() + (i % 2 * 4 - 2), p.getY() + .2, p.getZ() + (i / 2 * 4 - 2), 0f, 0f);
+						z.setTarget(p);
+						p.serverLevel().addFreshEntity(z);
+					}
+				}
+			});
+		});
+		NanoPerf.advance(30);
+		begin(name + " | wearing");
+		NanoPerf.advance(60);
+		end();
+		begin(name + " | going off");
+		choose(NanoPerf.now() + 2);
+		if (two) {
+			NanoPerf.at(NanoPerf.now() + 20, () -> NanoPerf.server(p -> NanoUnit.fold(mate)));
+		}
+		NanoPerf.advance(118);
+		end();
+		NanoPerf.at(NanoPerf.now(), () -> NanoPerf.server(p -> System.out.println("[PERF] " + name + ": in the unit " + NanoUnit.has(p) + ", health " + p.getHealth())));
+		begin(name + " | off");
+		NanoPerf.advance(40);
+		end();
+		begin(name + " | going on");
+		NanoPerf.at(NanoPerf.now() + 2, () -> NanoPerf.server(p -> both(p, two, true)));
+		NanoPerf.advance(92);
+		end();
+		NanoPerf.at(NanoPerf.now(), () -> {
+			walking = fighting = false;
+			NanoPerf.server(p -> p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p.getBoundingBox().inflate(40)).forEach(e -> e.discard()));
+		});
+		NanoPerf.advance(10);
+	}
+
+	private static void view(CameraType to) {
+		NanoPerf.at(NanoPerf.now(), () -> Minecraft.getInstance().options.setCameraType(to));
+	}
+
+	private static boolean onlyFirst;
+
+	/** Only the first suit-down after a start: one game gives one, so it takes several games. */
+	static void first(Minecraft mc) {
+		onlyFirst = true;
+		real(mc, false);
+	}
+
+	static void real(Minecraft mc, boolean two) {
+		pairs = true;
+		watchOthers();
+		listen(true);
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(NanoPhases::play);
+		ServerTickEvents.END_SERVER_TICK.register(s -> {
+			if (fed && s.getTickCount() % 10 == 0) { // nobody dies of it
+				s.getPlayerList().getPlayers().forEach(p -> p.setHealth(p.getMaxHealth()));
+			}
+		});
+		view(CameraType.FIRST_PERSON);
+		NanoPerf.advance(1000); // the land around has to be there
+		live("1 first person, the first", false, false, false);
+		if (onlyFirst) {
+			NanoPerf.at(NanoPerf.now(), NanoPhases::print);
+			NanoPerf.advance(5);
+			return;
+		}
+		live("2 first person", false, false, false);
+		live("2 first person", false, false, false);
+		live("4 first person, walking", true, false, false);
+		live("4 first person, walking", true, false, false);
+		live("5 first person, fighting", false, true, false);
+		live("5 first person, fighting", false, true, false);
+		view(CameraType.THIRD_PERSON_BACK);
+		live("3 third person", false, false, false);
+		live("3 third person", false, false, false);
+		live("6 third person, walking", true, false, false);
+		live("6 third person, walking", true, false, false);
+		live("7 third person, fighting", false, true, false);
+		live("7 third person, fighting", false, true, false);
+		if (two) {
+			NanoPerf.at(NanoPerf.now(), () -> NanoPerf.server(NanoPhases::mock));
+			NanoPerf.advance(100);
+			for (int i = 0; i < 4; i++) {
+				live("8 two players, third person", false, false, true);
+			}
+		}
+		NanoPerf.at(NanoPerf.now(), NanoPhases::print);
+		NanoPerf.advance(5);
+	}
+
+	/** Two players only: one round alone, one with the second player just arrived, then five that count. */
+	static void pair(Minecraft mc) {
+		pairs = true;
+		watchOthers();
+		plan(mc, true);
+	}
+
+	private static void listen(boolean why) {
 		render = Thread.currentThread();
 		HudRenderCallback.EVENT.register((g, d) -> frame());
 		ServerTickEvents.START_SERVER_TICK.register(s -> tickFrom = System.nanoTime());
@@ -215,14 +420,29 @@ final class NanoPhases {
 			Thread t = new Thread(() -> {
 				while (true) {
 					SAMPLES.add(new Object[] { System.nanoTime(), take != null ? render.getStackTrace() : new StackTraceElement[0] });
-					java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+					java.util.concurrent.locks.LockSupport.parkNanos(pairs ? 3_000_000L : 1_000_000L);
 				}
 			});
 			t.setDaemon(true);
 			t.start();
 		}
+	}
+
+	static void plan(Minecraft mc, boolean why) {
+		listen(why);
 		NanoPerf.at(NanoPerf.now(), () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		round("1 the first ever", false);
+		if (pairs) {
+			NanoPerf.at(NanoPerf.now(), () -> NanoPerf.server(NanoPhases::mock));
+			NanoPerf.advance(100);
+			round("3 two players, first", true);
+			for (int i = 0; i < 5; i++) {
+				round("4 two players", true);
+			}
+			NanoPerf.at(NanoPerf.now(), NanoPhases::print);
+			NanoPerf.advance(5);
+			return;
+		}
 		for (int i = 0; i < (why ? 1 : 3); i++) {
 			round("2 later, from outside", false);
 		}
@@ -253,8 +473,8 @@ final class NanoPhases {
 			Arrays.sort(f);
 			double sec = s[7] / 1e9;
 			System.out.println(String.format(Locale.ROOT,
-					"[PERF] %-46s %5d frames %5.1f s | ms typical %5.2f slowest5%% %5.2f worst %5.1f | render %4d KB/frame | worker %3.0f%% of a thread %5.0f KB/s | uploads %4.0f/s %6.0f KB/s | game cpu %4.1f threads | gc %d ms", k, n, sec,
-					f[n / 2] / 1e6, f[n * 95 / 100] / 1e6, f[n - 1] / 1e6, s[0] / n / 1024, s[1] / 1e7 / sec, s[2] / 1024. / sec, s[3] / sec, s[4] / 1024. / sec, s[5] / 1e9 / sec, s[6]));
+					"[PERF] %-46s %5d frames %5.1f s | ms typical %5.2f slowest5%% %5.2f worst %5.1f | slowest1%% %5.1f | render %4d KB/frame | worker %3.0f%% of a thread %5.0f KB/s | uploads %4.0f/s %6.0f KB/s | game cpu %4.1f threads | gc %d ms | over 25 ms: %d", k, n, sec,
+					f[n / 2] / 1e6, f[n * 95 / 100] / 1e6, f[n - 1] / 1e6, f[n * 99 / 100] / 1e6, s[0] / n / 1024, s[1] / 1e7 / sec, s[2] / 1024. / sec, s[3] / sec, s[4] / 1024. / sec, s[5] / 1e9 / sec, s[6], Arrays.stream(f).filter(x -> x > 25_000_000L).count()));
 		});
 		TICKED.forEach((k, t) -> {
 			if (t.length > 0) {

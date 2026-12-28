@@ -153,8 +153,6 @@ public final class EraOneMk1Moves {
 	public static final String OVERLOAD_ID = "e1mk1_reactor_overload";
 
 	// ------------------------------------------------------------------ passives
-	/** v0.17.7 (user): the heavy Mk I's knockback resistance (full suit; the other suits get 0.10 + 0.06 x tech). */
-	public static final double KNOCKBACK_RESISTANCE = 0.6;
 
 	private EraOneMk1Moves() {
 	}

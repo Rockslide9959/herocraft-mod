@@ -47,6 +47,8 @@ final class NanoSkin {
 
 	private final ResourceLocation id;
 	private DynamicTexture texture;
+	/** The texture's pixels (the rehearsal has only these). */
+	private NativeImage to;
 	private NanoView.Picture own;
 	private boolean slim;
 	private long clip;
@@ -160,11 +162,42 @@ final class NanoSkin {
 			int w = Math.max(128, skin.width());
 			texture = new DynamicTexture(w, w, false);
 			Minecraft.getInstance().getTextureManager().register(id, texture);
+			to = texture.getPixels();
 		}
+		run(of, built, t, now, down, skin, slimArms, paint, fresh);
+		if (x1 > x0) {
+			texture.bind();
+			to.upload(0, x0, y0, x0, y0, x1 - x0, y1 - y0, false, false); // only what has changed
+		}
+		return id;
+	}
+
+	/**
+	 * Runs through the under-armour's pixels, back and forth, into a picture nobody sees: the code is compiled then, and the first real clip
+	 * doesn't have to wait for it. Off the render thread; {@code go} says when to leave off.
+	 */
+	static void rehearse(NanoView.Picture skin, boolean slim, java.util.function.BooleanSupplier go) {
+		int[] paint = PAINT[slim ? 1 : 0];
+		if (paint == null || paint.length == 0 || SCRIPTS[1] == null) {
+			return;
+		}
+		int w = Math.max(128, skin.width());
+		NanoSkin s = new NanoSkin(null);
+		try (NativeImage nowhere = new NativeImage(w, w, false)) {
+			s.to = nowhere;
+			for (int n = 0; n < 6 && go.getAsBoolean(); n++) {
+				for (int i = 0; i <= 120; i++) {
+					s.run(n, NanoShow.ALL, i / RATE, i, n % 2 == 0, skin, slim, paint, i == 0);
+				}
+			}
+		}
+	}
+
+	private void run(long of, int built, double t, int now, boolean down, NanoView.Picture skin, boolean slimArms, int[] paint, boolean fresh) {
 		x0 = y0 = Integer.MAX_VALUE;
 		x1 = y1 = 0;
 		own = skin;
-		size = texture.getPixels().getWidth() / 128;
+		size = to.getWidth() / 128;
 		slim = slimArms;
 		parts = built;
 		step = now;
@@ -188,10 +221,37 @@ final class NanoSkin {
 			turn(s.what[next] & 0x3FFF, s.what[next] >> 14, paint);
 			next++;
 		}
-		if (x1 > x0) {
-			texture.bind();
-			texture.getPixels().upload(0, x0, y0, x0, y0, x1 - x0, y1 - y0, false, false); // only what has changed
+	}
+
+	/** Era IV: the wearer's skin without the clothes over it, on the parts the clip draws: it draws those itself. The same for the whole clip. */
+	ResourceLocation bare(long of, int built, NanoView.Picture skin) {
+		if (texture != null && own == skin && clip == of && parts == built) {
+			return id;
 		}
+		if (texture != null && own != null && Math.max(128, own.width()) != Math.max(128, skin.width())) {
+			release();
+		}
+		int w = Math.max(128, skin.width()), k = w / 64;
+		if (texture == null) {
+			texture = new DynamicTexture(w, w, false);
+			Minecraft.getInstance().getTextureManager().register(id, texture);
+			to = texture.getPixels(); // (at() goes on with the same texture when the Mk XII is worn next)
+		}
+		own = skin;
+		clip = of;
+		parts = built;
+		size = w / 128;
+		for (int y = 0; y < w; y++) {
+			for (int x = 0; x < w; x++) {
+				to.setPixelRGBA(x, y, skin.abgr(x * skin.width() / w, y * skin.width() / w));
+			}
+		}
+		for (Part p : NanoRig.PARTS) {
+			if ((built & 1 << p.id()) != 0) {
+				to.fillRect(p.ou() * k, p.ov() * k, 2 * (p.w() + p.d()) * k, (p.h() + p.d()) * k, 0);
+			}
+		}
+		texture.upload();
 		return id;
 	}
 
@@ -211,7 +271,6 @@ final class NanoSkin {
 			}
 			colour = kind == FRESH ? FRESH_COLOUR : kind == GLINT ? GLINT_COLOUR : kind == MESH ? mesh : colour;
 		}
-		NativeImage to = texture.getPixels();
 		x *= size;
 		y *= size;
 		for (int i = 0; i < size; i++) {
@@ -229,6 +288,7 @@ final class NanoSkin {
 		if (texture != null) {
 			Minecraft.getInstance().getTextureManager().release(id);
 			texture = null;
+			to = null;
 			own = null;
 		}
 	}

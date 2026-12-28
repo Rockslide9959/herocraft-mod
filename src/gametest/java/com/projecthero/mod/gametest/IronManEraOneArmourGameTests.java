@@ -36,8 +36,8 @@ import net.minecraft.world.level.GameType;
 
 /**
  * v0.17.7 (user, one armour system for every suit -- began as the Mk I / II / III "Era I armour"): no suit absorbs a share
- * of a hit. The wearer takes every hit after the suit's armour / toughness and its Resistance (I; II in the Mk IX; none in
- * the Hulkbuster) and integrity drops by exactly the final damage taken. The Hulkbuster keeps its shield: the suit soaks
+ * of a hit. The wearer takes every hit after the suit's armour / toughness and its Resistance ({@code SuitDefence}) and
+ * integrity drops by the suit's share of the final damage taken. The Hulkbuster keeps its shield: the suit soaks
  * every hit itself and the pilot takes none. Platform / Gantry repair in 4 minutes for every suit, standing-suit iron +100 / +900,
  * and integrity saved against an older max is rescaled proportionally.
  */
@@ -45,10 +45,11 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 	/** The user's table: id, h/c/l/b, toughness a piece, Resistance level (0 = none), max integrity. */
 	private static final String[] IDS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii",
 			"mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2" }; // v0.18.11: + the Mk XI Sentinel
-	private static final int[][] PLATE = { { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 4, 9, 7, 3 }, { 3, 8, 6, 3 },
-			{ 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 3, 8, 6, 3 }, { 5, 9, 8, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 5, 9, 8, 5 }, { 5, 10, 9, 6 } }; // v0.17.7 (user-approved balance): the Hulkbuster 3/8/6/3 t2, 1000
-	private static final float[] TOUGH = { 2f, 2f, 2f, 3f, 2.5f, 3f, 3.5f, 4f, 4.5f, 2f, 5f, 4f, 4.5f, 5f, 6f };
-	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2, 1, 1, 2, 2 };
+	/** v0.18.11 (user): diamond in every suit but the two Hulkbusters, and this Resistance. Written out here on purpose, not read from the table. */
+	private static final int[] DIAMOND = { 3, 8, 6, 3 };
+	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2, 2, 3, 3, 2 };
+	private static final String[] NANO = { "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" };
+	private static final int[] NANO_RESISTANCE = { 3, 3, 3, 3, 4 };
 	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1500f, 2000f, 1300f, 1600f, 1800f, 2600f }; // v0.17.7 (user): the Hulkbuster 1500
 
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
@@ -103,25 +104,98 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			h.assertTrue(s.mirrorsDamage() == !com.projecthero.mod.ironman.HulkbusterHealth.has(IDS[i]), IDS[i] + ": takes-what-you-take unless it is a Hulkbuster");
 			h.assertTrue(s.maxIntegrity() == POOLS[i] && IronManEnergy.maxIntegrity(IDS[i]) == POOLS[i],
 					IDS[i] + " max integrity " + POOLS[i] + ", got " + s.maxIntegrity());
-			for (int k = 0; k < 4; k++) {
-				IronManArmorItem a = s.armor(TYPES[k]);
-				h.assertTrue(a.getDefense() == PLATE[i][k] && a.getToughness() == TOUGH[i],
-						IDS[i] + " " + TYPES[k].getName() + ": " + PLATE[i][k] + " / t" + TOUGH[i] + ", got " + a.getDefense() + " / t" + a.getToughness());
-			}
-			int[] total = IronManComicText.armourTotals(s);
-			int plate = PLATE[i][0] + PLATE[i][1] + PLATE[i][2] + PLATE[i][3];
-			h.assertTrue(total[0] == plate && total[1] == Math.round(TOUGH[i] * 4f), IDS[i] + " totals " + total[0] + " / " + total[1]);
+			plate(h, s, IDS[i].equals("hulkbuster_2") ? new int[] { 5, 10, 9, 6 } : DIAMOND, IDS[i].equals("hulkbuster_2") ? 6f : 2f);
 			h.assertTrue(s.resistanceAmplifier() == RESISTANCE[i] - 1, IDS[i] + " Resistance level " + RESISTANCE[i]);
 			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == IronManEnergy.maxIntegrity(s.id()) / (IDS[i].equals("mark_8") || IDS[i].equals("hulkbuster_2") ? 600f : 240f), IDS[i] + " repairs in 4 minutes on a platform / at the Gantry, a Hulkbuster in 10");
 		}
-		for (String id : com.projecthero.mod.ironman.suit.EraFour.SUITS) { // the Mk XIV's armour, nanites for integrity, two minutes on a platform
+		h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.SUITS.equals(java.util.List.of(NANO)), "the five nanotech suits");
+		for (int i = 0; i < NANO.length; i++) { // nanites for integrity, two minutes on a platform
+			String id = NANO[i];
 			IronManSuit s = IronManSuits.byId(id);
-			int[] total = IronManComicText.armourTotals(s);
-			h.assertTrue(total[0] == 27 && total[1] == 20 && s.resistanceAmplifier() == 1, id + ": the Mk XIV's armour, " + total[0] + " / " + total[1]);
+			plate(h, s, DIAMOND, 2f);
+			h.assertTrue(s.resistanceAmplifier() == NANO_RESISTANCE[i] - 1, id + " Resistance level " + NANO_RESISTANCE[i]);
 			h.assertTrue(s.maxIntegrity() == com.projecthero.mod.ironman.suit.EraFour.def(id).nanites(), id + " nanites " + s.maxIntegrity());
 		}
-		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_4) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f,
-				"every suit's hull takes the whole (post-armour) hit");
+		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_1) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f, "the Mk I and the Hulkbuster wear one for one");
+		h.succeed();
+	}
+
+	private static void plate(GameTestHelper h, IronManSuit s, int[] plate, float tough) {
+		int sum = 0;
+		for (int k = 0; k < 4; k++) {
+			IronManArmorItem a = s.armor(TYPES[k]);
+			sum += plate[k];
+			h.assertTrue(a.getDefense() == plate[k] && a.getToughness() == tough, s.id() + " " + TYPES[k].getName() + ": " + plate[k] + " / t" + tough + ", got " + a.getDefense() + " / t" + a.getToughness());
+		}
+		int[] total = IronManComicText.armourTotals(s);
+		h.assertTrue(total[0] == sum && total[1] == Math.round(tough * 4f), s.id() + " totals " + total[0] + " / " + total[1]);
+	}
+
+	/** What the pieces really give (nobody ticks a mock player: its armour never counts by itself), and the worn effects. */
+	static void armour(ServerPlayer p) {
+		for (EquipmentSlot slot : SLOTS) {
+			p.getItemBySlot(slot).forEachModifier(slot, (what, by) -> p.getAttribute(what).addOrUpdateTransientModifier(by));
+		}
+		IronManPassives.tick(p);
+	}
+
+	private static float hit(ServerPlayer p, DamageSource source, float amount) {
+		p.setHealth(200f);
+		p.setAbsorptionAmount(0f);
+		p.invulnerableTime = 0;
+		p.hurt(source, amount);
+		return 200f - p.getHealth();
+	}
+
+	/**
+	 * v0.18.11 (user): a hit of 40 in every suit, for real. Diamond leaves 24 of it, then 20% a level comes off: 19.2, 14.4, 9.6 and 4.8. One that
+	 * goes through armour is only cut by the Resistance. Nothing else may take anything off, and nobody but a Hulkbuster stands firm.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aHitOfFortyLandsAsTheTableSays(GameTestHelper h) {
+		DamageSource plain = zombieHit(h), pierce = h.getLevel().damageSources().indirectMagic(plain.getEntity(), plain.getEntity());
+		for (int i = 0; i < IDS.length + NANO.length; i++) {
+			String id = i < IDS.length ? IDS[i] : NANO[i - IDS.length];
+			if (com.projecthero.mod.ironman.HulkbusterHealth.has(id)) {
+				continue; // takes it whole, below
+			}
+			float left = 1f - 0.2f * (i < IDS.length ? RESISTANCE[i] : NANO_RESISTANCE[i - IDS.length]);
+			ServerPlayer p = tony(h, id);
+			BlackPantherGameTests.noSpawnProtection(p);
+			p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
+			armour(p);
+			h.assertTrue(p.getAttributeValue(Attributes.ARMOR) == 20.0 && p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == 8.0, id + ": diamond, " + p.getAttributeValue(Attributes.ARMOR));
+			h.assertTrue(p.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0.0, id + ": no knockback resistance, " + p.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+			for (int turn = 0; turn < 2; turn++) { // from the front and from behind
+				p.setYRot(p.getYRot() + 180f);
+				float took = hit(p, plain, 40f);
+				h.assertTrue(Math.abs(took - 24f * left) < 0.02f, id + ": 40 leaves " + 24f * left + ", took " + took);
+			}
+			float before = IronManEnergy.integrity(p, id), took = hit(p, pierce, 40f), lost = before - IronManEnergy.integrity(p, id);
+			h.assertTrue(Math.abs(took - 40f * left) < 0.02f, id + ": through armour " + 40f * left + ", took " + took);
+			float cost = i < IDS.length ? took * IronManDamage.hullShare(IronManSuits.byId(id)) : (40f - took) / com.projecthero.mod.ironman.suit.EraFour.def(id).stoppedPerNanite();
+			h.assertTrue(Math.abs(lost - cost) < 0.05f, id + ": it cost the suit " + lost + ", not " + cost);
+			// a stronger Resistance from elsewhere counts instead, never on top
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 600, 3));
+			IronManPassives.tick(p);
+			took = hit(p, plain, 40f);
+			h.assertTrue(Math.abs(took - 4.8f) < 0.02f, id + ": with a Resistance IV potion, took " + took);
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	/** One player's own level (for upgrades), the same place for everyone else untouched. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anUpgradeCanRaiseOnePlayersLevel(GameTestHelper h) {
+		ServerPlayer a = tony(h, "mark_16"), b = tony(h, "mark_16");
+		java.util.UUID chosen = a.getUUID();
+		com.projecthero.mod.ironman.suit.SuitDefence.change((p, suit, level) -> p.getUUID().equals(chosen) && suit.equals("mark_16") ? level + 1 : level);
+		IronManPassives.tick(a);
+		IronManPassives.tick(b);
+		h.assertTrue(a.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() == 3 && b.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() == 2, "IV for the one, III for the other");
+		leave(h, a);
+		leave(h, b);
 		h.succeed();
 	}
 
@@ -174,7 +248,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ damage -> integrity
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void integrityDropsByExactlyTheDamageTaken(GameTestHelper h) {
+	public void integrityDropsByTheSuitsShareOfTheDamageTaken(GameTestHelper h) {
 		DamageSource hit = zombieHit(h);
 		for (int i = 0; i < IDS.length; i++) {
 			String id = IDS[i];
@@ -182,15 +256,15 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 				continue; // the shield, below
 			}
 			ServerPlayer p = tony(h, id);
-			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 5f, id + ": 5 taken = 5 lost");
-			h.assertTrue(IronManEnergy.integrity(p, id) == POOLS[i] - 5f, id + ": integrity " + (POOLS[i] - 5f) + ", got " + IronManEnergy.integrity(p, id));
+			float wear = com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear();
+			h.assertTrue(wear > 0.3f && wear <= 1f && near(IronManDamage.wearHull(p, hit, 5f), 5f * wear), id + ": 5 taken = " + 5f * wear + " lost");
+			h.assertTrue(near(IronManEnergy.integrity(p, id), POOLS[i] - 5f * wear), id + ": integrity " + IronManEnergy.integrity(p, id));
 			// ALLOW_DAMAGE lets a plain hit through untouched (nothing absorbed, nothing taken before it lands)
-			// (v0.18.11: the Mk XI Sentinel's Guard Plating changes a hit by its side: IronManSentinelGameTests)
-			h.assertTrue("mark_11".equals(id) || IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit is not cancelled / reduced");
-			h.assertTrue(IronManEnergy.integrity(p, id) == POOLS[i] - 5f, id + ": and nothing comes off before the hit lands");
+			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit is not cancelled / reduced");
+			h.assertTrue(near(IronManEnergy.integrity(p, id), POOLS[i] - 5f * wear), id + ": and nothing comes off before the hit lands");
 			h.assertTrue(IronManDamage.wearHull(p, p.damageSources().fall(), 5f) == 0f, id + ": falls do not wear it");
 			IronManEnergy.setIntegrity(p, id, 3f);
-			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 3f && IronManEnergy.integrity(p, id) == 0f, id + ": bottoms out at 0");
+			h.assertTrue(IronManDamage.wearHull(p, hit, 20f) == 3f && IronManEnergy.integrity(p, id) == 0f, id + ": bottoms out at 0");
 			h.assertTrue(IronManIntegrity.disabled(p, id), id + ": a 0-integrity suit is disabled");
 			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 0f && IronManEnergy.integrity(p, id) == 0f, id + ": stays at 0");
 			leave(h, p);
@@ -198,7 +272,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** A real hit through {@code hurt}: the health the wearer loses (after armour + Resistance) is exactly what the suit loses. */
+	/** A real hit through {@code hurt}: the suit loses its share of the health the wearer loses (after armour + Resistance). */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everySuitIsWornByThePostArmourHit(GameTestHelper h) {
 		DamageSource hit = zombieHit(h);
@@ -215,13 +289,12 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			p.invulnerableTime = 0;
 			IronManPassives.tick(p); // Resistance on
 			float before = IronManEnergy.integrity(p, id);
-			// (a hit the Mk XI's plating resized is dealt again, so the first call answers false)
 			h.assertTrue(p.hurt(hit, 20f) || p.getHealth() < 200f, id + ": the hit lands");
 			float healthLost = 200f - p.getHealth();
 			float hullLost = before - IronManEnergy.integrity(p, id);
 			// (a mock player's armour attributes refresh on its own tick, so only Resistance is guaranteed here)
 			h.assertTrue(healthLost > 0f && healthLost < 20f, id + ": Resistance cut the 20 down, took " + healthLost);
-			h.assertTrue(Math.abs(hullLost - healthLost) < 1e-3f, id + ": the suit lost " + hullLost + ", the wearer " + healthLost);
+			h.assertTrue(Math.abs(hullLost - healthLost * com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear()) < 1e-3f, id + ": the suit lost " + hullLost + ", the wearer " + healthLost);
 			leave(h, p);
 		}
 		h.succeed();

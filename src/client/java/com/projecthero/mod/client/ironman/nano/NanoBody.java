@@ -1,13 +1,18 @@
 package com.projecthero.mod.client.ironman.nano;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Cell;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Part;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
@@ -29,20 +34,34 @@ final class NanoBody {
 	static final double RATE = 60, SMALL_RATE = 30;
 
 	private static final NanoPainter PAINTER = new NanoPainter();
+	private static final EraPainter ERA_PAINTER = new EraPainter();
 	private static final NanoPainter IDLE_PAINTER = new NanoPainter();
 	private static ThreadPoolExecutor worker;
 	private static boolean told;
 
 	/** The world's view of the player and the small one in the HUD or a menu have a camera, and so pieces, of their own. */
 	private static final class Slot {
-		NanoMesh shown = new NanoMesh(), next = new NanoMesh();
+		NanoMesh shown, next;
+		/** Era IV: the pictures of the moments (null: a clip of the Mk XII's). */
+		final EraMesh.Pictures era;
+
+		Slot(@Nullable ResourceLocation era) {
+			this.era = era == null ? null : new EraMesh.Pictures(era);
+			shown = era == null ? new NanoMesh() : new EraMesh();
+			next = era == null ? new NanoMesh() : new EraMesh();
+		}
+
 		final NanoEye eye = new NanoEye();
 		boolean has, busy;
 		volatile boolean finished;
 		long asked = Long.MIN_VALUE;
+		/** The picture of the moment shown, and which of the two pictures it is on: the graphics card may still be drawing with the other. */
+		final DynamicTexture[] flow = new DynamicTexture[2];
+		boolean uploaded;
+		int turn;
 	}
 
-	private Slot world = new Slot(), menu = new Slot();
+	private Slot world = new Slot(null), menu = new Slot(null);
 	private final NanoMesh unit = new NanoMesh();
 	private long unitStep = Long.MIN_VALUE;
 	private boolean unitWorld;
@@ -70,6 +89,26 @@ final class NanoBody {
 		return clip == of && failed;
 	}
 
+	private void fresh(boolean era) {
+		for (Slot s : new Slot[] { world, menu }) {
+			if (s.era != null) {
+				s.era.release();
+			}
+			for (int i = 0; i < 2; i++) {
+				if (s.flow[i] != null) {
+					Minecraft.getInstance().getTextureManager().release(flowId(s, i));
+					s.flow[i] = null;
+				}
+			}
+		}
+		world = new Slot(era ? atlasId.withSuffix("_era_world") : null);
+		menu = new Slot(era ? atlasId.withSuffix("_era_small") : null);
+	}
+
+	private ResourceLocation flowId(Slot s, int i) {
+		return atlasId.withSuffix((s == world ? "_flow" : "_small") + i);
+	}
+
 	/** Puts the last finished moment up; false while there is none. */
 	private static boolean take(Slot s) {
 		if (s.busy && s.finished) {
@@ -78,6 +117,7 @@ final class NanoBody {
 			s.next = was;
 			s.busy = false;
 			s.has = true;
+			s.uploaded = false;
 		}
 		return s.has;
 	}
@@ -87,8 +127,7 @@ final class NanoBody {
 		if (clip != of) {
 			clip = of;
 			failed = false;
-			world = new Slot(); // the old ones may still be written to
-			menu = new Slot();
+			fresh(EraPainter.draws(look)); // the old ones may still be written to
 		}
 		if (failed) {
 			return null;
@@ -102,18 +141,20 @@ final class NanoBody {
 			s.busy = true;
 			s.finished = false;
 			s.eye.copy(eye);
-			worker().execute(new Job(this, look, parts, s, s.next, Math.min(step / rate, end), down, slim, far, lens, suit, glow, own, shown));
+			boolean picture = s == world || world.era == null || !world.has || world.asked < (long) (t * RATE) - 12; // the small figure borrows the large one's
+			worker().execute(new Job(this, look, parts, s, s.next, picture, Math.min(step / rate, end), down, slim, far, lens, suit, glow, own, shown));
 		}
 		return s.has ? s.shown : take(other) ? other.shown : null;
 	}
 
 	/** One moment to work out. (A class with a name, not a lambda: it is loaded when the game starts, not in the first frame of a clip.) */
-	private record Job(NanoBody of, NanoLook look, int parts, Slot s, NanoMesh to, double at, boolean down, boolean slim, boolean far, boolean lens, int[] suit, int[] glow, int @Nullable [] own, boolean[] shown)
+	private record Job(NanoBody of, NanoLook look, int parts, Slot s, NanoMesh to, boolean picture, double at, boolean down, boolean slim, boolean far, boolean lens, int[] suit, int[] glow, int @Nullable [] own, boolean[] shown)
 			implements Runnable {
 		@Override
 		public void run() {
 			try {
-				NanoPainter p = PAINTER;
+				boolean era = to instanceof EraMesh;
+				NanoPainter p = era ? ERA_PAINTER : PAINTER;
 				p.look = look;
 				p.built = parts;
 				p.suit = suit;
@@ -121,7 +162,11 @@ final class NanoBody {
 				p.skin = own;
 				p.shown = shown;
 				p.begin(to, s.eye, slim, at, down, far, lens);
-				p.draw();
+				if (era) {
+					ERA_PAINTER.draw(picture);
+				} else {
+					p.draw();
+				}
 				p.unit(0, false);
 			} catch (Throwable e) { // out of memory, or a bug: the suit still goes on, without the show
 				of.failed = true;
@@ -133,8 +178,60 @@ final class NanoBody {
 
 	/** Off the render thread when the game starts. */
 	static void load() {
-		new Job(new NanoBody(-1), NanoLook.WRAITH, NanoShow.ALL, new Slot(), new NanoMesh(), 0, false, false, false, false, new int[0], new int[0], null, new boolean[6]);
+		new Job(new NanoBody(-1), NanoLook.WRAITH, NanoShow.ALL, new Slot(null), new NanoMesh(), false, 0, false, false, false, false, new int[0], new int[0], null, new boolean[6]);
 		worker();
+	}
+
+	/**
+	 * Once a game, when the first nanotech suit is worn (Era IV: once for each, they are drawn in ways of their own): a whole clip each way is worked out and drawn into memory that is thrown away, on the
+	 * same thread. Java runs code it does not know yet many times slower, and that used to be the first suit-down.
+	 */
+	static void rehearse(NanoLook look, int[] suit, int[] glow, NanoView.@Nullable Picture own, boolean slim) {
+		worker().execute(() -> {
+			EraPainter era = EraPainter.draws(look) ? new EraPainter() : null;
+			NanoPainter p = era == null ? new NanoPainter() : era;
+			NanoMesh to = era == null ? new NanoMesh() : new EraMesh();
+			if (own != null && era == null) { // (the Era IV suits put nothing on the skin)
+				NanoSkin.rehearse(own, slim, () -> worker().getQueue().isEmpty());
+			}
+			NanoEye eye = new NanoEye();
+			eye.world = true;
+			eye.size = 1f;
+			for (int i = 0; i < 6; i++) {
+				eye.at[i].set(.4f, .3f, -3f);
+			}
+			p.look = look;
+			p.suit = suit;
+			p.glow = glow;
+			try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 20); NativeImage nowhere = new NativeImage(128, 128, false)) {
+				for (int i = 0; i < 240 && worker().getQueue().isEmpty(); i++) { // (a real clip goes first)
+					p.begin(to, eye, false, i % 120 / 30.0, i < 120, false, i % 2 == 0);
+					if (era != null) {
+						era.draw(true);
+					} else {
+						p.draw();
+					}
+					p.unit(0, false);
+					if (era == null && to.painted) {
+						copy(to.pixels, nowhere);
+					}
+					for (int n = 0; n < 4; n++) {
+						BufferBuilder b = new BufferBuilder(memory, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+						to.draw(b, eye.pose, 0xF000F0, OverlayTexture.NO_OVERLAY, false);
+						to.halos(b, eye.pose, false);
+						if (era != null) {
+							to.drawLight(b, eye.pose, false);
+						}
+						MeshData done = b.build();
+						if (done != null) {
+							done.close();
+						}
+					}
+				}
+			} catch (RuntimeException e) {
+				ProjectHeroMod.LOGGER.debug("The nanotech could not be rehearsed", e);
+			}
+		});
 	}
 
 	private static synchronized void tell(Throwable e) {
@@ -187,7 +284,40 @@ final class NanoBody {
 		return to;
 	}
 
-	ResourceLocation atlas(int[] suit) {
+	/** The picture this moment's pieces are cut from: its own while the armour breaks up, else the suit's. */
+	private static void copy(int[] from, NativeImage to) {
+		for (int i = 0; i < from.length; i++) {
+			to.setPixelRGBA(i & 127, i >> 7, from[i]);
+		}
+	}
+
+	@Nullable ResourceLocation picture(NanoMesh of, int[] suit) {
+		Slot s = of == world.shown ? world : menu;
+		if (s.era != null) {
+			if (((EraMesh) of).suit == null) { // painted without a picture: it borrows the large figure's
+				return world.era.filled() ? world.era.id() : s.era.filled() ? s.era.id() : null;
+			}
+			boolean first = !s.uploaded;
+			s.uploaded = true;
+			return s.era.show((EraMesh) of, first);
+		}
+		if (!of.painted) {
+			return atlas(suit);
+		}
+		if (!s.uploaded) {
+			s.uploaded = true;
+			s.turn ^= 1;
+			if (s.flow[s.turn] == null) {
+				s.flow[s.turn] = new DynamicTexture(128, 128, false);
+				Minecraft.getInstance().getTextureManager().register(flowId(s, s.turn), s.flow[s.turn]);
+			}
+			copy(of.pixels, s.flow[s.turn].getPixels());
+			s.flow[s.turn].upload();
+		}
+		return flowId(s, s.turn);
+	}
+
+	private ResourceLocation atlas(int[] suit) {
 		if (atlas == null) {
 			atlas = new DynamicTexture(128, 64, false);
 			Minecraft.getInstance().getTextureManager().register(atlasId, atlas);
@@ -219,8 +349,7 @@ final class NanoBody {
 		suitOf = null;
 		if (clip != Long.MIN_VALUE) {
 			clip = Long.MIN_VALUE;
-			world = new Slot();
-			menu = new Slot();
+			fresh(false);
 		}
 	}
 }

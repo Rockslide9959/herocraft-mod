@@ -101,6 +101,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(EraFourFilmHarness::tick);
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
 			frame();
+			if (inside) {
+				g.flush();
+				fine();
+			}
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				int w = font.width(label);
@@ -109,9 +113,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				g.drawString(font, label, 11, y + 3, 0xFFFFFF);
 			}
 		});
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.LAST.register(x -> {
+			if (!inside) { // without the hotbar
+				fine();
+			}
+		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(540_000L);
+				Thread.sleep(840_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -293,6 +302,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 	}
 
+	private static void fold(Minecraft mc, boolean on) {
+		server(mc, p -> System.out.println("[HARNESS] " + suit + (on ? " on " + com.projecthero.mod.ironman.nanite.EraFourUnit.unfold(p) : " off " + com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p))));
+	}
+
 	/** The six chest units: on the finished suit (player, stand, slim, wide), coming off, waiting (front, side, over a chestplate, inventory), growing back. */
 	private static int units(Minecraft mc, int t) {
 		for (String id : new String[] { "mark_17", "mark_16", "mark_18", "mark_19", "mark_20", "mark_12" }) {
@@ -351,6 +364,89 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			at(t + 230, () -> shot(mc, id + "_9_on_c"));
 			at(t + 290, () -> shot(mc, id + "_9_on_done"));
 			t += 294;
+		}
+		return t;
+	}
+
+	/** The user: no unit on a finished suit. The whole suit by day, the chest by day and at night, and every tick of the change-over, off and on. */
+	/** The next nanotech suit goes on while the last one is still changing (both use the wearer's body): both ways round, seen from outside, then from inside. */
+	private static int swap(Minecraft mc, int t) {
+		String[] all = { "mark_20", "mark_12", "mark_16", "mark_12", "mark_18", "mark_12", "mark_19", "mark_12", "mark_17" };
+		for (int i = 0; i < 2 * all.length; i++) {
+			String id = all[i % all.length];
+			boolean inside = i >= all.length;
+			String name = "swap_" + String.format(java.util.Locale.ROOT, "%02d_", i) + id;
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(inside ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				cam(b(0.5, 1.45, -2.75), b(0, 0.93, 0));
+				server(mc, p -> {
+					p.getInventory().clearContent();
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_UNIT);
+					wear(p);
+					// the game itself refuses while another suit is changing; it can only overlap in the last light. Here the clips overlap by force
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_CLIP);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP);
+					System.out.println("[HARNESS] " + name + " " + (id.equals("mark_12") ? com.projecthero.mod.ironman.nano.NanoUnit.fold(p) : com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p)));
+				});
+			});
+			at(t + 9, () -> shot(mc, name));
+			t += 12;
+		}
+		return t + 90;
+	}
+
+	private static int sink(Minecraft mc, int t) {
+		for (String id : new String[] { "mark_16", "mark_12", "mark_17", "mark_18", "mark_19", "mark_20" }) { // (an Era IV suit first, then the Mk XII: that order once crashed)
+			boolean wraith = id.equals("mark_12");
+			int len = wraith ? 80 : Math.round(com.projecthero.mod.ironman.suit.EraFour.def(id).suitUp() * 20);
+			Vec3 near = b(0.35, 1.45, -1.55), mid = b(0, 1.22, 0);
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					p.serverLevel().setDayTime(4000);
+					home(p);
+					p.getInventory().clearContent();
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+					wear(p);
+				});
+				cam(b(0.5, 1.45, -2.75), b(0, 0.93, 0));
+			});
+			at(t + 50, () -> shot(mc, id + "_a_whole"));
+			at(t + 51, () -> {
+				cam(near, mid);
+				server(mc, p -> p.serverLevel().setDayTime(18000));
+			});
+			at(t + 75, () -> shot(mc, id + "_b_night"));
+			at(t + 76, () -> server(mc, p -> p.serverLevel().setDayTime(4000)));
+			at(t + 100, () -> shot(mc, id + "_c_day"));
+			at(t + 102, () -> {
+				if (wraith) {
+					server(mc, p -> com.projecthero.mod.ironman.nano.NanoUnit.fold(p));
+				} else {
+					fold(mc, false);
+				}
+			});
+			for (int i = 0; i < (wraith ? len + 10 : len * 3 / 10 + 5); i++) {
+				String n = String.format(java.util.Locale.ROOT, "_d_off_%02d", i);
+				at(t + 102 + i, () -> shot(mc, id + n));
+			}
+			int up = t + 102 + len + 30;
+			at(up - 2, () -> shot(mc, id + "_e_waiting"));
+			at(up, () -> {
+				if (wraith) {
+					server(mc, p -> com.projecthero.mod.ironman.nano.NanoUnit.unfold(p));
+				} else {
+					fold(mc, true);
+				}
+			});
+			for (int i = wraith ? 0 : len * 11 / 20; i < len + 8; i++) {
+				String n = String.format(java.util.Locale.ROOT, "_f_on_%02d", i);
+				at(up + i, () -> shot(mc, id + n));
+			}
+			t = up + len + 20;
 		}
 		return t;
 	}
@@ -631,6 +727,127 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			}
 			lastFrame = now;
 		}
+	}
+
+	/** Set by the cost run: the suits go on and off the way they did before (the Mk XII's, on a faster clock). See harness.js. */
+	public static volatile boolean old;
+	private static boolean inside;
+	private static File slow;
+	private static long slowStep;
+	private static int slowN;
+
+	/** Time runs at a quarter of its speed: three pictures a tick, so sixty a second of the clip. */
+	private static void fine() {
+		Minecraft mc = Minecraft.getInstance();
+		if (slow == null || mc.level == null) {
+			return;
+		}
+		long step = (long) ((mc.level.getGameTime() + (double) mc.getTimer().getGameTimeDeltaPartialTick(false)) * 3);
+		if (step > slowStep) {
+			slowStep = step;
+			Screenshot.grab(slow, String.format("f%04d.png", slowN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	/** One suit on and off, filmed at sixty pictures a second of the clip. */
+	private static int era(Minecraft mc, int t, String name, boolean first, float share) {
+		int len = Math.round(com.projecthero.mod.ironman.suit.EraFour.def(suit).suitUp() * 20);
+		String id = suit;
+		at(t, () -> {
+			suit = id;
+			cmd(mc, "tick rate 20");
+			mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			inside = first;
+			lockPitch = first ? 12f : 0f;
+			cam(b(0.98, 1.5, -2.05), b(0, 0.94, 0));
+			server(mc, p -> {
+				home(p);
+				p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+				p.getInventory().clearContent();
+				wear(p);
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * share);
+			});
+		});
+		at(t + 60, () -> fold(mc, false)); // off first, so that it can go on
+		at(t + 60 + len + 12, () -> {
+			cmd(mc, "tick rate 5");
+			slowN = 0;
+			slow = new File(out, id + "_" + name);
+			slow.mkdirs();
+		});
+		at(t + 60 + len + 18, () -> fold(mc, true));
+		at(t + 60 + 2 * len + 32, () -> fold(mc, false));
+		at(t + 60 + 3 * len + 44, () -> {
+			slow = null;
+			cmd(mc, "tick rate 20");
+		});
+		return t + 60 + 3 * len + 50;
+	}
+
+	private static int eras(Minecraft mc, int t, boolean front, boolean rest) {
+		for (String id : ONLY.isEmpty() ? new String[] { "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" } : new String[] { ONLY }) {
+			suit = id;
+			if (front) {
+				t = era(mc, t, "front", false, 1f);
+			}
+			if (rest) {
+				t = era(mc, t, "inside", true, 1f);
+				t = era(mc, t, "low", false, .2f);
+			}
+		}
+		return t;
+	}
+
+	private static final String ONLY = System.getenv().getOrDefault("ERA_ONLY", "");
+
+	/** Frame times of every suit going on and off, the old way and the new one turn about, next to just wearing it. */
+	private static int eraCost(Minecraft mc, int t, int rounds) {
+		at(t, () -> {
+			costing = true;
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
+		});
+		for (int round = 0; round < rounds; round++) {
+			for (String id : new String[] { "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" }) {
+				int len = Math.round(com.projecthero.mod.ironman.suit.EraFour.def(id).suitUp() * 20);
+				boolean was = round % 2 == 1, first = round == 0;
+				String n = id + (first ? " FIRST" : was ? " old" : " new");
+				at(t, () -> {
+					suit = id;
+					old = was;
+					server(mc, p -> {
+						home(p);
+						p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+						wear(p);
+					});
+				});
+				t += first ? 160 : 0; // the first time as in a real game: a while after the suit went on
+				at(t + 40, () -> take(id + " worn"));
+				at(t + 60, () -> {
+					take(n + " off");
+					fold(mc, false);
+				});
+				at(t + 60 + len, () -> take(null));
+				at(t + 75 + len, () -> {
+					take(n + " on");
+					fold(mc, true);
+				});
+				at(t + 75 + 2 * len, () -> take(null));
+				t += 85 + 2 * len;
+			}
+		}
+		at(t, () -> {
+			costing = false;
+			COST.forEach((n, l) -> {
+				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
+				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %-20s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f slowest1%% %.2f worst %.1f", n, a.length,
+						java.util.Arrays.stream(a).average().orElse(0) / 1e6, a[a.length / 2] / 1e6, a[a.length * 95 / 100] / 1e6, a[a.length * 99 / 100] / 1e6, a[a.length - 1] / 1e6));
+			});
+		});
+		return t + 4;
 	}
 
 	private static int window(int t, int len, String name) {
@@ -1009,10 +1226,16 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "looks" -> looks(mc, k);
 					case "skins" -> skins(mc, k);
 					case "units" -> units(mc, k);
+					case "sink" -> sink(mc, k);
+					case "swap" -> swap(mc, k);
 					case "units2" -> unitsMore(mc, k);
 					case "units3" -> unitsDown(mc, k);
 					case "suitup" -> suitUps(mc, k);
 					case "cost" -> cost(mc, k);
+					case "eras" -> eras(mc, k, true, false);
+					case "eras2" -> eras(mc, k, false, true);
+					case "eracost" -> eraCost(mc, k, 7);
+					case "erafirst" -> eraCost(mc, k, 1);
 					case "moves" -> moves(mc, k);
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);

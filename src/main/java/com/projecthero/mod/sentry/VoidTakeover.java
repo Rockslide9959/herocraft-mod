@@ -204,6 +204,7 @@ public final class VoidTakeover {
 	/** Starts a takeover outright (the command, the tests). */
 	public static void begin(ServerPlayer p) {
 		long now = p.level().getGameTime();
+		SentryStrikes.stop(p);
 		SentryMoves.forget(p.getUUID());
 		SentryFlight.stop(p);
 		SentryState n = Sentry.state(p).copy();
