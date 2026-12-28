@@ -48,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11: <b>The Incursion</b>, part 1: the opening. Somebody builds the {@link MultiverseGateBlock Multiverse Gate} and presses it twice;
  * Doom comes through, says what he thinks of it and leaves for a world of his own ({@link GateTimes}, drawn by the client). From then on
- * the other Earth grows in the sky for four days that only pass while somebody is online (on the last one it hangs over everybody like the ground upside down,
- * and space is closed all the time: {@link ClosedSpace}), {@link HeliodorEntity Heliodor} waits where the
+ * the other Earth grows in the sky for four days that only pass while somebody is online (on the last one it hangs over everybody like the ground upside down),
+ * {@link HeliodorEntity Heliodor} waits where the
  * gate stood, and beating her gives the {@link LatverianShardItem Latverian Shard}. Latveria and the other Earth come in later parts, so
  * the countdown ends harmlessly for now. See {@code docs/INCURSION_REFERENCE.md}.
  */

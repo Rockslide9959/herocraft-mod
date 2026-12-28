@@ -108,7 +108,7 @@ public class IncursionHoldGameTests implements FabricGameTest {
 		for (int r = Incursion.DAY; r > 0; r -= 500) {
 			double y = HoldRules.halfWay(r, total);
 			h.assertTrue(y < last && y > 100, "it comes down with the planet: " + y);
-			h.assertTrue(y < OtherEarth.top(false) - 200 && y < OtherEarth.top(true) - 200, "the option comes long before the way over, on both Earths");
+			h.assertTrue(y < OtherEarth.top(false) - 200 && y < OtherEarth.top(true) - 200, "the option comes long before space begins, on both Earths");
 			last = y;
 		}
 		h.assertTrue(HoldRules.highForm(SaiyanForm.SSJ3) && HoldRules.highForm(SaiyanForm.SSB) && HoldRules.highForm(SaiyanForm.ULTRA_EGO), "high forms");

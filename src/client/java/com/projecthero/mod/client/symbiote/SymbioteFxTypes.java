@@ -16,7 +16,7 @@ import net.minecraft.resources.ResourceLocation;
  * layering and write colour only, so they land exactly on the suit. Extends {@link RenderType} only to reach the protected shards;
  * never instantiated.
  */
-final class SymbioteFxTypes extends RenderType {
+public final class SymbioteFxTypes extends RenderType {
 	private static final Function<ResourceLocation, RenderType> GLOW = Util.memoize(tex -> create("projecthero_symbiote_eye_glow",
 			DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, true,
 			CompositeState.builder()
@@ -32,8 +32,8 @@ final class SymbioteFxTypes extends RenderType {
 		super(name, format, mode, size, crumbling, sort, setup, clear);
 	}
 
-	/** Additive, full bright, layered like armour: the eye glow. */
-	static RenderType glow(ResourceLocation texture) {
+	/** Additive, full bright, layered like armour: the eye glow; since v0.18.11 also the lights of the nanotech Iron Man suits. */
+	public static RenderType glow(ResourceLocation texture) {
 		return GLOW.apply(texture);
 	}
 }

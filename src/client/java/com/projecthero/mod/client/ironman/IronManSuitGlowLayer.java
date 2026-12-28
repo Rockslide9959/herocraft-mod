@@ -111,7 +111,10 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		// v0.14.21 self-assembly: per bone, not per piece -- IronManAssemblyClient keeps a bone dark (skips it in this
 		// pass) until it has snapped home, and the eyes off while the faceplate is raised. The arc reactor (chest done)
 		// and the eyes (faceplate snapped / sealed) flash: extra additive passes.
-		RenderType glow = RenderType.eyes(mask);
+		// v0.18.11: a plain eyes pass lies a hair behind the armour and is never seen (SymbioteFxTypes). Put right on the nanotech suits, whose own
+		// reactor has to shine where their chest unit goes in; the older marks still wait for the user's word, it changes how they all look
+		String set = item.armorSetId();
+		RenderType glow = "mark_12".equals(set) || com.projecthero.mod.ironman.suit.EraFour.is(set) ? com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(mask) : RenderType.eyes(mask);
 		int passes = 1;
 		if (wearer instanceof Player p && armor.getCurrentSlot() != null) {
 			float flash = IronManAssemblyClient.flash(p, armor.getCurrentSlot(), partialTick);

@@ -57,8 +57,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11: who defends Latveria. <b>Before the Incursion</b> whoever enters is warned and then gets wave after wave: twelve Doombots in three
  * groups, their Captain, Heliodor, and Doom himself on the hill before his bridge. While the other Earth is on its way, <b>patrols</b> of three to
- * six bots hunt whoever is in the land instead. <b>Falling</b> here isn't dying: Doom throws you about 1500 blocks back the way you came
- * ({@link #thrown}) and his patrols are stronger against you for a day. Beating him gives his trophy, once per player, and a day of quiet.
+ * six bots hunt whoever is in the land instead. <b>A deadly blow</b> here throws you about 1500 blocks back the way you came
+ * ({@link #thrown}) and his patrols are stronger against you for a day; if that happened to you in the last ten minutes, you die as anywhere ({@link #spares}). Beating him gives his trophy, once per player, and a day of quiet.
  *
  * <p>The fight itself isn't saved: after a restart it begins again with the warning. What must last is: {@link #HUNTED}, {@link #TROPHY}, {@link #SEEN},
  * {@link #BACK} on the player and the quiet days in {@link IncursionState}.
@@ -78,6 +78,11 @@ public final class LatveriaDefence {
 	public static final AttachmentType<Boolean> SEEN = AttachmentRegistry.create(ProjectHeroMod.id("latveria_seen"), b -> b.persistent(Codec.BOOL).copyOnDeath().initializer(() -> false));
 	/** Where they came from through the shard's portal. */
 	public static final AttachmentType<GlobalPos> BACK = AttachmentRegistry.create(ProjectHeroMod.id("latveria_back"), b -> b.persistent(GlobalPos.CODEC).copyOnDeath());
+
+	/** When (overworld game time) he last threw them out instead of killing them. Nobody is told about it (user). */
+	public static final AttachmentType<Long> SPARED = AttachmentRegistry.create(ProjectHeroMod.id("latveria_spared"), b -> b.persistent(Codec.LONG).copyOnDeath());
+	/** For so long after that his blows kill. */
+	public static final int SPARES = 12000;
 
 	private record Later(long at, Runnable run) {
 	}
@@ -103,6 +108,13 @@ public final class LatveriaDefence {
 		ResourceLocation first = ProjectHeroMod.id("latveria_fall");
 		ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(first, Event.DEFAULT_PHASE); // before powers that refuse to die: they fall too
 		ServerLivingEntityEvents.ALLOW_DEATH.register(first, (e, source, amount) -> !(e instanceof ServerPlayer p && falls(p, source)));
+		ServerLivingEntityEvents.AFTER_DEATH.register((e, source) -> {
+			if (e instanceof ServerPlayer p && (ENTRY.containsKey(p.getUUID()) || WARNED.contains(p.getUUID()))) { // whoever comes back is warned again
+				ENTRY.remove(p.getUUID());
+				WARNED.remove(p.getUUID());
+				com.projecthero.mod.incursion.machines.Machines.fell(p); // it stays where they fell, as when they are thrown out
+			}
+		});
 		ServerEntityEvents.ENTITY_LOAD.register((e, level) -> {
 			if (e instanceof DoombotEntity && e.getTags().contains(TAG) && !BOTS.contains(e.getUUID())) {
 				later(level, 1, e::discard); // from before a restart
@@ -585,10 +597,21 @@ public final class LatveriaDefence {
 	// ================================================================ falling here
 
 	private static boolean falls(ServerPlayer p, DamageSource source) {
-		if (!IncursionConfig.get().latveriaDefends || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !Latveria.in(p) || Cinematics.playing(p) || step == Step.NONE && !patrols) {
+		if (!IncursionConfig.get().latveriaDefends || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !Latveria.in(p) || Cinematics.playing(p) || step == Step.NONE && !patrols || !spares(p)) {
 			return false;
 		}
 		thrown(p);
+		return true;
+	}
+
+	/** Does he throw {@code p} out instead of killing them? At most once in ten minutes, which begin now if he does. */
+	public static boolean spares(ServerPlayer p) {
+		long now = p.server.overworld().getGameTime();
+		Long last = p.getAttached(SPARED);
+		if (last != null && now >= last && now - last < SPARES) {
+			return false;
+		}
+		p.setAttached(SPARED, now);
 		return true;
 	}
 
