@@ -118,7 +118,7 @@ public class IronManLendGameTests implements FabricGameTest {
 		Pair t = pair(h, "mark_vii");
 		SentryLend.use(t.owner, t.friend);
 		untilWorn(h, t, () -> {
-			t.suit.setIntegrity(5f);
+			t.suit.setIntegrity(1f);
 			t.friend.invulnerableTime = 0;
 			float hp = t.friend.getHealth();
 			t.friend.hurt(h.getLevel().damageSources().generic(), 9f);
