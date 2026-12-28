@@ -9,7 +9,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * v0.18.11 Mk XII nanotech: where a wearer's body parts are in this frame, and from there, seen from each part, where the camera and the
+ * v0.18.11 nanotech: where a wearer's body parts are in this frame, and from there, seen from each part, where the camera and the
  * three lights are that the metal glints in. {@link NanoPainter} works in the parts' own space, so this is all it knows of the frame.
  */
 final class NanoEye {

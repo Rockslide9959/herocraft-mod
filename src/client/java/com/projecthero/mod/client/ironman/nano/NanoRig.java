@@ -1,6 +1,7 @@
 package com.projecthero.mod.client.ironman.nano;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * v0.18.11 nanotech: the player's body as the suits are laid over it, no drawing. Works in model pixels on the in-game boxes (player model:
