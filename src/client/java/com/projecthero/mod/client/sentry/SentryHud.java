@@ -96,6 +96,9 @@ public final class SentryHud {
 		if (com.projecthero.mod.flight.FlightBoost.on(p)) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.boost").getString(), GOLD_TEXT));
 		}
+		if (!dark && s.chaseUntil > now) { // v0.18.11: R goes after what the Haymaker launched
+			tags.add(new VanillaHud.Tag(VanillaHud.keyLabel(AbilitySlot.SLOT_1) + ": " + ability(SentryAbilityManager.CHASE).getString(), GOLD_TEXT));
+		}
 		if (s.senseUntil > now) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.sense").getString() + " " + clock(s.senseUntil - now), GOLD_TEXT));
 		}
@@ -147,14 +150,22 @@ public final class SentryHud {
 							Component.translatable("projecthero.sentry.ability." + SentryAbilityManager.LIGHT_STEP)));
 					continue;
 				}
-				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.sentry.ability." + ids[0]),
-						ids.length > 1 ? Component.translatable("projecthero.sentry.ability." + ids[1]) : null));
+				String held = dark ? null : SentryAbilityManager.holdMoveFor(slot, false), heldShift = dark ? null : SentryAbilityManager.holdMoveFor(slot, true);
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), ability(ids[0]), ids.length > 1 ? ability(ids[1]) : null,
+						held == null || heldShift != null ? null : Component.translatable("hud.projecthero.sentry.hold", ability(held))));
+				if (heldShift != null) { // (G has a hold with Shift too: a line of its own)
+					rows.add(MoveListOverlay.Row.of(Component.translatable("hud.projecthero.sentry.hold_key", MoveListOverlay.key(slot)).getString(), ability(held), ability(heldShift)));
+				}
 			}
 			// v0.17.5 rework: flight is double-tap Space (both forms)
 			rows.add(MoveListOverlay.inline(Component.translatable("hud.projecthero.sentry.key_space").getString(),
 					Component.translatable("projecthero.sentry.ability.flight")));
 		}
 		hud.moveList(rows);
+	}
+
+	private static Component ability(String id) {
+		return Component.translatable("projecthero.sentry.ability." + id);
 	}
 
 	private static void keys(VanillaHud.Stack hud, LocalPlayer p, SentryState s, boolean dark) {
@@ -169,20 +180,31 @@ public final class SentryHud {
 			}
 			String shown = ids[shift && ids.length > 1 ? 1 : 0];
 			String other = ids.length > 1 ? ids[shift ? 0 : 1] : null;
+			if (SentryAbilityManager.DASH.equals(shown) && s.flying) {
+				shown = SentryAbilityManager.COMET; // v0.18.11: X in the air
+			}
 			int cd = SentryAbilityManager.cooldownRemaining(p, shown);
 			float frac = Math.min(1f, cd / (float) Math.max(1, SentryAbilityManager.maxCooldown(shown)));
 			float otherFrac = other == null ? 0f
 					: Math.min(1f, SentryAbilityManager.cooldownRemaining(p, other) / (float) Math.max(1, SentryAbilityManager.maxCooldown(other)));
-			boolean usable = SentryAbilityManager.allowed(p, shown) && !(SentryAbilityManager.DASH.equals(shown) && s.flying); // a ground move
-			boolean active = (SentryAbilityManager.SOLAR_GAZE.equals(shown) && s.beamStart != 0L)
+			String held = dark ? null : SentryAbilityManager.holdMoveFor(slot, shift);
+			if (held != null) { // the thin bar: whichever of the key's other moves is further from ready
+				otherFrac = Math.max(otherFrac, Math.min(1f, SentryAbilityManager.cooldownRemaining(p, held) / (float) Math.max(1, SentryAbilityManager.maxCooldown(held))));
+			}
+			boolean usable = SentryAbilityManager.allowed(p, shown);
+			boolean active = (slot == AbilitySlot.SLOT_2 && !dark && (s.beamStart != 0L || s.gripTarget >= 0))
+					|| (slot == AbilitySlot.SLOT_1 && !dark && (s.chargeStart != 0L || s.chaseUntil > now))
+					|| (slot == AbilitySlot.SLOT_6 && s.heldId >= 0)
 					|| (SentryAbilityManager.GOLDEN_SENSE.equals(shown) && s.senseUntil > now)
 					|| (SentryAbilityManager.UMBRAL_SHROUD.equals(shown) && s.shroudUntil > now)
 					|| (SentryAbilityManager.SHADOW_MELD.equals(shown) && s.meldUntil > now)
 					|| (SentryAbilityManager.MOLECULAR_SHIELD.equals(shown) && s.shieldUntil > now)
 					|| (SentryAbilityManager.MILLION_SUNS.equals(shown) && s.sunsStart != 0L)
-					|| (SentryAbilityManager.DISASSEMBLE.equals(shown) && s.gripTarget >= 0)
 					|| (SentryAbilityManager.SHADOW_ECLIPSE.equals(shown) && s.nightfallUntil > now);
 			hud.slot(i, VanillaHud.keyLabel(slot), usable, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
+		}
+		if (s.chargeStart != 0L) {
+			hud.hold(0, com.projecthero.mod.sentry.SentryStrikes.charge(s, now)); // R: Sun Breaker filling
 		}
 		if (s.sunsStart != 0L) {
 			hud.hold(2, Mth.clamp((now - s.sunsStart) / (float) SentryConfig.SUNS_CHARGE_TICKS, 0f, 1f)); // Z: the charge rising

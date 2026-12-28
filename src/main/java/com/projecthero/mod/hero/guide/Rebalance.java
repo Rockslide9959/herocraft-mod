@@ -26,6 +26,7 @@ public final class Rebalance {
 	 */
 	public static final Set<String> IN_PROGRESS = Set.of(
 			"projecthero.guide.iron_man", // v0.18.7 (user): the Arc Reactor Mk1 costs iron blocks, a diamond, amethyst, lapis and copper
+			"projecthero.guide.sentry", // v0.18.11 (user): the new moveset
 			"projecthero.guide.shang_chi", // v0.18.11: new
 			"projecthero.guide.viltrumite", // v0.18.11: new
 			"projecthero.guide.thor", // v0.18.5 (user): limited flight without the hammer

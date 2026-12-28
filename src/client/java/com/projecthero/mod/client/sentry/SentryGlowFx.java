@@ -55,7 +55,7 @@ public final class SentryGlowFx extends RenderLayer<AbstractClientPlayer, Player
 		return SentryReform.reforming(p);
 	}
 
-	private static float hash(int i, int salt) {
+	static float hash(int i, int salt) {
 		long h = i * 0x9E3779B97F4A7C15L + salt * 0xC2B2AE3D27D4EB4FL;
 		h ^= h >>> 31;
 		h *= 0xBF58476D1CE4E5B9L;
@@ -70,7 +70,8 @@ public final class SentryGlowFx extends RenderLayer<AbstractClientPlayer, Player
 	// ---------------------------------------------------------------- in the world
 
 	static boolean draws(int kind) {
-		return kind == SentryFxPayload.LIGHT_STEP || kind == SentryFxPayload.REFORM || kind == SentryFxPayload.FIELD || kind == SentryFxPayload.STAGGER;
+		return kind == SentryFxPayload.LIGHT_STEP || kind == SentryFxPayload.REFORM || kind == SentryFxPayload.FIELD || kind == SentryFxPayload.STAGGER
+				|| SentryStrikeFx.draws(kind);
 	}
 
 	/** All of them, colour first and then the light in it (two buffers can't interleave). */
@@ -102,8 +103,7 @@ public final class SentryGlowFx extends RenderLayer<AbstractClientPlayer, Player
 					}
 					case SentryFxPayload.FIELD -> warning(vc, veil, at, p.size(), age, p.ticks());
 					case SentryFxPayload.STAGGER -> shatter(vc, veil, at, p.size(), age);
-					default -> {
-					}
+					default -> SentryStrikeFx.draw(vc, veil, level, p, age, partial, cam); // moveset 3
 				}
 			}
 		}
@@ -174,11 +174,11 @@ public final class SentryGlowFx extends RenderLayer<AbstractClientPlayer, Player
 		}
 	}
 
-	private static Vector3f side(Vector3f dir, Vector3f out) {
+	static Vector3f side(Vector3f dir, Vector3f out) {
 		return (Math.abs(dir.y) < 0.95f ? out.set(dir).cross(0, 1, 0) : out.set(dir).cross(1, 0, 0)).normalize();
 	}
 
-	private static void mote(VertexConsumer vc, boolean veil, Vector3f p, float size, float a) {
+	static void mote(VertexConsumer vc, boolean veil, Vector3f p, float size, float a) {
 		if (a <= 0.01f) {
 			return;
 		}
@@ -266,7 +266,7 @@ public final class SentryGlowFx extends RenderLayer<AbstractClientPlayer, Player
 	}
 
 	/** A flat soft disc lying on the ground. */
-	private static void patch(VertexConsumer vc, Vector3f c, float r, int rgb, float alpha) {
+	static void patch(VertexConsumer vc, Vector3f c, float r, int rgb, float alpha) {
 		if (alpha < 0.004f) {
 			return;
 		}

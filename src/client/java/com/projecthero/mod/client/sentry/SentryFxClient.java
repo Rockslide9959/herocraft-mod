@@ -45,7 +45,7 @@ public final class SentryFxClient {
 	}
 
 	private static final List<Fx> ACTIVE = new ArrayList<>();
-	private static final int MAX = 96;
+	private static final int MAX = 160;
 	/** The screen flash of A Million Suns (or the Void thrown out), real ms. */
 	private static long flashAt;
 	private static float flashStrength;
@@ -77,6 +77,9 @@ public final class SentryFxClient {
 			flashAt = net.minecraft.Util.getMillis();
 			flashStrength = p.kind() == SentryFxPayload.REFORM ? 0.8f : 0.3f;
 			flashColour = 0xFFDC90;
+		}
+		if (p.kind() == SentryFxPayload.BLAST_HIT) { // that bolt is done
+			ACTIVE.removeIf(f -> f.p.kind() == SentryFxPayload.BLAST && f.p.owner() == p.owner() && Math.round(f.p.size()) == Math.round(p.tx()));
 		}
 		if (ACTIVE.size() >= MAX) {
 			ACTIVE.remove(0);

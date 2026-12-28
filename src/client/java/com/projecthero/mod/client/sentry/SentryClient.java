@@ -114,6 +114,7 @@ public final class SentryClient {
 		ClientTickEvents.END_CLIENT_TICK.register(SentryClient::tickH);
 		ClientTickEvents.END_CLIENT_TICK.register(SentryFlightPose::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(SentrySuitUp::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(SentryClipPose::tick); // v0.18.11: moveset 3
 		com.projecthero.mod.client.fpbody.FirstPersonBody.register(com.projecthero.mod.sentry.SentrySuit::suitingUp); // v0.18.11: he watches his own arms
 		com.projecthero.mod.client.fpbody.FirstPersonBody.register(SentryGlowFx::ownBody);
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.sentry.network.SentryClocPayload.TYPE, (payload, context) -> SentryClocHud.receive(payload));
@@ -136,6 +137,7 @@ public final class SentryClient {
 			trialShown = 0L;
 			hTicks = -1;
 			SentryFlightPose.clear();
+			SentryClipPose.clear();
 		});
 		BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.sentry.block.SentryBlocks.BURNT_SHADOW, RenderType.translucent());
 		BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.sentry.block.SentryBlocks.SERUM_VAT, RenderType.cutout());
