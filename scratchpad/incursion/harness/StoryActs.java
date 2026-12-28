@@ -118,6 +118,15 @@ final class StoryActs {
 		}
 	}
 
+	static void door(ServerPlayer p) {
+		for (BlockPos b : BlockPos.betweenClosed(p.blockPosition().offset(-6, -2, -22), p.blockPosition().offset(6, 8, 3))) {
+			if (p.level().getBlockState(b).getBlock().getDescriptionId().contains("doom_door")) {
+				touch(p, b.immutable());
+				return;
+			}
+		}
+	}
+
 	private static void touch(ServerPlayer p, BlockPos b) {
 		p.level().getBlockState(b).useWithoutItem(p.level(), p, new BlockHitResult(Vec3.atCenterOf(b), Direction.SOUTH, b, false));
 	}

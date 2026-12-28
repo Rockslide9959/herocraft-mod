@@ -147,6 +147,7 @@ public final class IncursionFilm implements ClientModInitializer {
 	private static void plan() {
 		switch (what) {
 			case "story", "storygod", "storydoom" -> { StoryActs.plan(); return; }
+			case "duogod" -> { DuoActs.god(); return; }
 			case "duohost" -> { DuoActs.host(); return; }
 			case "otscenes" -> { OtherActs.scenes(); return; }
 			case "otmoves" -> { OtherActs.moves(); return; }
