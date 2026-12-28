@@ -113,7 +113,12 @@ public final class Hex {
 		for (int i = 0; i < overs; i++) {
 			put(vc, m, over, i * QUAD);
 		}
+		boolean tested = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST); // the type itself only leaves it as it is
+		com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
 		buffers.endBatch(type);
+		if (tested) {
+			com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+		}
 	}
 
 	private static void put(VertexConsumer vc, PoseStack.Pose m, float[] a, int o) {
