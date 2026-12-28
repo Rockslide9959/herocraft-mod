@@ -49,7 +49,7 @@ public final class WraithShift {
 	/** After a patch's turn has come: how long the suit still shows, glinting, and how long the red lasts on the clothes (moments). */
 	private static final int GLINT = 2, FADE = 5;
 	private static final int RED = 0xFF2A20;
-	private static final float[] SUIT_RED = { .28f, .58f }, LIGHT_RED = { .20f, .38f }, CLOTH_RED = { .40f, .24f, .11f };
+	private static final float[] SUIT_RED = { .28f, .58f }, LIGHT_RED = { .13f, .25f }, CLOTH_RED = { .40f, .24f, .11f };
 	/** Pictures made ahead per tick, and textures whose pictures are kept. */
 	private static final int PER_TICK = 2, KEPT = 48;
 	private static final int SUIT = 0, LIGHT = 1, SKIN = 2, SLIM_SKIN = 3;

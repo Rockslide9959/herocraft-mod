@@ -448,6 +448,22 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				go(p, b(0, 0, 0), 180f);
 			}));
 		}
+		// the Mk XVI to XX, on and off: they share classes with what the Mk XII once was
+		for (int mark = 16; mark <= 20; mark++) {
+			String era = "mark_" + mark;
+			take(mc, "era_" + mark, era, 190, () -> {
+				third(mc, 28, 2.75, 1.4, .98);
+				server(mc, p -> {
+					p.getInventory().clearContent();
+					p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.IDLE);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_UNIT);
+					wear(p, era);
+				});
+			}, () -> server(mc, p -> System.out.println("[HARNESS] " + era + " off " + com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p))));
+			if (only.isEmpty() || only.contains("era_" + mark)) {
+				at(at0 - 240 + 32 + 95, () -> server(mc, p -> System.out.println("[HARNESS] " + era + " on " + com.projecthero.mod.ironman.nanite.EraFourUnit.unfold(p))));
+			}
+		}
 		// another player, slim arms, sneaking and walking, a chestplate
 		take(mc, "other", "Another player: slim arms, a chestplate, sneaking", 170, () -> {
 			third(mc, 0, 1, 1, 1);
