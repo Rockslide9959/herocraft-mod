@@ -247,6 +247,9 @@ public final class SentryMoves {
 		if (t != null && !Sentry.areaVictim(p, t)) {
 			t = null;
 		}
+		if (t != null && p.distanceTo(t) > 2.4 && p.distanceTo(t) <= SentryConfig.FURY_REACH) {
+			SentryStrikes.lunge(p, t); // every blow steps in to arm's length
+		}
 		if (t != null && p.distanceTo(t) > SentryConfig.FURY_REACH) {
 			// out of reach: the golden lunge closes the gap
 			Vec3 to = t.position().subtract(p.position());

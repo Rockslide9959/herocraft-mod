@@ -115,8 +115,8 @@ public final class SentryStrikes {
 		/** Whom the Haymaker launched last (-1 nobody). */
 		int chase = -1;
 		boolean leftHand;
-		/** The one a punch is stepping in on (-1 nobody), and until when. */
-		int lunge = -1;
+		/** Where a punch is stepping in to (null nowhere), and until when. */
+		Vec3 lunge;
 		long lungeUntil;
 		long sheltered;
 		Act act;
@@ -150,29 +150,37 @@ public final class SentryStrikes {
 
 	/** A step in on {@code t} that stops at arm's length (a plain shove carried him right past it). */
 	static void lunge(ServerPlayer p, LivingEntity t) {
-		Run r = run(p);
-		r.lunge = t.getId();
-		r.lungeUntil = p.level().getGameTime() + 8;
-		stepIn(p, r, t);
-	}
-
-	private static void stepIn(ServerPlayer p, Run r, LivingEntity t) {
 		Vec3 to = t.position().subtract(p.position());
+		if (Math.abs(to.y) < 2.0) { // (lifted a little by the uppercut: he stays on his feet)
+			to = new Vec3(to.x, 0, to.z);
+		}
 		double left = to.length() - 1.9;
 		if (left <= 0.3) {
-			r.lunge = -1;
+			return;
+		}
+		Run r = run(p);
+		r.lunge = p.position().add(to.normalize().scale(left)); // where it stood: the blow may send it flying
+		r.lungeUntil = p.level().getGameTime() + 8;
+		stepIn(p, r);
+	}
+
+	private static void stepIn(ServerPlayer p, Run r) {
+		Vec3 to = r.lunge.subtract(p.position());
+		double left = to.length();
+		if (left <= 0.4) {
+			r.lunge = null;
 			AbilityHelpers.launchSelf(p, Vec3.ZERO);
 			return;
 		}
-		AbilityHelpers.launchSelf(p, to.normalize().scale(Math.min(2.4, left * 0.6)));
+		AbilityHelpers.launchSelf(p, to.normalize().scale(Math.min(2.4, left * 0.5)));
 	}
 
 	private static void tickLunge(ServerPlayer p, Run r, long now) {
-		if (r.act != null || now > r.lungeUntil || !(p.level().getEntity(r.lunge) instanceof LivingEntity t) || !t.isAlive()) {
-			r.lunge = -1;
+		if (r.act != null || now > r.lungeUntil) {
+			r.lunge = null;
 			return;
 		}
-		stepIn(p, r, t);
+		stepIn(p, r);
 	}
 
 	/** Everything of these moves ends now, and whoever he holds is free. */
@@ -1140,7 +1148,7 @@ public final class SentryStrikes {
 				breaker(p);
 			}
 		}
-		if (r.lunge >= 0) {
+		if (r.lunge != null) {
 			tickLunge(p, r, now);
 		}
 		if (!r.spikes.isEmpty()) {
