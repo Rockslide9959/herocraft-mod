@@ -433,6 +433,7 @@ public final class IronManUiLayout {
 			case 2 -> "screen.projecthero.suit_call.send_back";
 			case 3 -> "screen.projecthero.suit_call.in_sentry"; // v0.17.7 (user): Micro-Repeaters
 			case 5 -> "screen.projecthero.suit_call.abroad"; // v0.18.11 (user): the Mk XIII
+			case 7 -> "screen.projecthero.suit_call.in_chest"; // v0.18.11 (user)
 			default -> "screen.projecthero.suit_call.pending";
 		};
 	}
