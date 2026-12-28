@@ -138,6 +138,11 @@ final class MachineFx implements CinematicFx {
 		return n;
 	}
 
+	@Override
+	public boolean vacuum(Playing s, float tick) {
+		return space(s, clock(s, at(s, tick)));
+	}
+
 	private static boolean space(Playing s, float c) {
 		int n = shot(s, c);
 		return s.script == LINK_HOME && n == 2 || s.script == LINK_THERE && n == 1 || s.script == FALL && n == 2 || s.script == SAVED && n == 1;

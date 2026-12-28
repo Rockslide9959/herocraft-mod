@@ -89,7 +89,9 @@ final class MachineClient {
 		if (now.fallen() > 0) {
 			middle(g, mc, Component.translatable("hud.projecthero.machines.fallen", now.fallen()), 0xFFFF6A5A);
 		}
-		int w = 132, x = g.guiWidth() - w - 6, y = 52, secs = Math.max(0, now.left() / 20 - (int) Math.min(1, (net.minecraft.Util.getMillis() - since) / 1000));
+		// under the boss bars when the window is narrow
+		int w = 132, x = g.guiWidth() - w - 6, bars = com.projecthero.mod.client.gui.IronManVisorHud.bossBars(mc),
+				y = x - 4 < g.guiWidth() / 2 + 92 ? Math.max(52, 16 + bars * 19) : 52, secs = Math.max(0, now.left() / 20 - (int) Math.min(1, (net.minecraft.Util.getMillis() - since) / 1000));
 		g.fill(x - 4, y - 4, x + w + 4, y + 46, 0xA00B1016);
 		g.fill(x - 4, y - 4, x - 2, y + 46, 0xFF4FA8FF);
 		String time = String.format("%d:%02d", secs / 60, secs % 60);

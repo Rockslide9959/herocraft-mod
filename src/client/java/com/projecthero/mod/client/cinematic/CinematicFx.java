@@ -55,6 +55,11 @@ public interface CinematicFx {
 		return null;
 	}
 
+	/** v0.18.11: is the picture out in space now, where no weather, clouds or sunset may show? */
+	default boolean vacuum(CinematicClient.Playing s, float t) {
+		return false;
+	}
+
 	/** True while the owner should crouch. */
 	default boolean crouch(CinematicClient.Playing s, float t) {
 		return false;

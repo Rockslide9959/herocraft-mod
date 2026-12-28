@@ -244,6 +244,13 @@ public final class CinematicClient {
 		return mc.player == null ? null : PLAYING.get(mc.player.getId());
 	}
 
+	/** v0.18.11: is my own scene out in space right now? */
+	public static boolean vacuum() {
+		Playing s = PLAYING.isEmpty() ? null : mine();
+		CinematicFx fx = s == null ? null : s.fx();
+		return fx != null && fx.vacuum(s, s.time(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)));
+	}
+
 	/** The scene of the player with entity id {@code id}, or null. */
 	public static Playing of(int id) {
 		return PLAYING.get(id);

@@ -126,6 +126,11 @@ public final class BattleworldFx implements CinematicFx {
 		return s.script instanceof Cut c && tick < c.lead;
 	}
 
+	@Override
+	public boolean vacuum(Playing s, float tick) {
+		return space(s, at(s, tick));
+	}
+
 	private static boolean space(Playing s, float t) {
 		return s.script == CRASH && t >= 5.4f;
 	}

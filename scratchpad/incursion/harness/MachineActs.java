@@ -49,6 +49,7 @@ final class MachineActs {
 				st.total = st.remaining = 4 * 24000;
 				st.answer = answer;
 				st.setDirty();
+				p.setAttached(com.projecthero.mod.incursion.latveria.LatveriaDefence.SEEN, true); // the way in was filmed before
 				p.setGameMode(GameType.SURVIVAL);
 			});
 			heal = true;
@@ -169,7 +170,10 @@ final class MachineActs {
 		});
 		at(20, () -> me("incursionmachines start"));
 		at(200, () -> me("incursionmachines soon"));
-		at(590, () -> {
+		for (int i = 0; i < 59; i++) { // nobody is at home to guard that one
+			at(10, () -> server(p -> IncursionState.get(p.server).machines.breaking[0] = 0));
+		}
+		at(1, () -> {
 			own();
 			mc.options.hideGui = false;
 			film("s12_saved_home", 1, 10);
