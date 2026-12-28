@@ -50,6 +50,8 @@ public final class LatveriaCastle {
 	public static final AttachmentType<Boolean> SEEN = AttachmentRegistry.create(ProjectHeroMod.id("latveria_throne_seen"), b -> b.persistent(Codec.BOOL).copyOnDeath().initializer(() -> false));
 	private static final Vec3 COURT = new Vec3(120.5, 70, 166), SEAT = new Vec3(120.5, 72.4, 89.14), FLOOR = new Vec3(120.5, 70, 99.5), HALL = new Vec3(120.5, 70, 106.6);
 
+	/** Seconds on the roof above the hall. */
+	private static final java.util.Map<UUID, Integer> ROOF = new java.util.HashMap<>();
 	private static UUID heliodor, emerald, amethyst, doom;
 	private static boolean heliodorDown, fighting, scene;
 	private static int kneels, empty, froze;
@@ -65,6 +67,7 @@ public final class LatveriaCastle {
 		heliodor = emerald = amethyst = doom = null;
 		heliodorDown = fighting = scene = false;
 		kneels = empty = froze = 0;
+		ROOF.clear();
 	}
 
 	/** Everybody of his goes; how far the players got stays. */
@@ -289,6 +292,7 @@ public final class LatveriaCastle {
 			}
 			if (level.getGameTime() % 20 == 0) {
 				keep(level, d, 0);
+				fetch(level, here);
 				if (nearest(d, here).distanceToSqr(d) > 52 * 52) {
 					if (here.stream().anyMatch(p -> court(local(level, p.position())))) {
 						Vec3 at = Latveria.exact(level, 120.5, 70, 150);
@@ -306,7 +310,7 @@ public final class LatveriaCastle {
 		}
 		if (d == null) {
 			Vec3 seat = Latveria.exact(level, SEAT.x, SEAT.y, SEAT.z);
-			if (level.getGameTime() % 10 == 0 && level.isLoaded(net.minecraft.core.BlockPos.containing(seat)) && here.stream().anyMatch(p -> local(level, p.position()).z < 182)) {
+			if (level.getGameTime() % 10 == 0 && level.isPositionEntityTicking(net.minecraft.core.BlockPos.containing(seat)) /* sooner he can't be found again, and a second one would sit there */ && here.stream().anyMatch(p -> local(level, p.position()).z < 182)) {
 				d = IncursionDoomEntity.throne(level, seat, here.size(), LatveriaCastle::beaten);
 				doom = d == null ? null : d.getUUID();
 			}
@@ -339,6 +343,23 @@ public final class LatveriaCastle {
 	private static boolean sees(ServerPlayer p) {
 		String s = Cinematics.scene(p);
 		return LatveriaScenes.THRONE.id.equals(s) || LatveriaScenes.THRONE_SHORT.id.equals(s);
+	}
+
+	/** Nobody hides from him on his own roof. */
+	private static void fetch(ServerLevel level, List<ServerPlayer> here) {
+		for (ServerPlayer p : here) {
+			Vec3 c = local(level, p.position());
+			if (c.y < 100 || c.y > 130 || !hall(new Vec3(c.x, 70, c.z)) || c.y < 110 && !p.onGround()) {
+				ROOF.remove(p.getUUID());
+			} else if (ROOF.merge(p.getUUID(), 1, Integer::sum) > 5) {
+				ROOF.remove(p.getUUID());
+				Vec3 at = Latveria.exact(level, HALL.x, HALL.y, HALL.z);
+				HexEntity.open(level, HexEntity.DOOR, p.position(), p.getYRot(), 1.5f, 24, null);
+				p.stopRiding();
+				p.teleportTo(level, at.x, at.y, at.z, 180, 0);
+				p.resetFallDistance();
+			}
+		}
 	}
 
 	private static void rise(ServerLevel level, List<ServerPlayer> here, IncursionState st) {

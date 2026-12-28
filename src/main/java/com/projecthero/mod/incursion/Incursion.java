@@ -444,6 +444,13 @@ public final class Incursion {
 		end(server, "message.projecthero.battleworld.home");
 	}
 
+	/** Everybody's countdown, now: gone while Battleworld stands. */
+	public static void sync(MinecraftServer server) {
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			sync(p, IncursionState.get(server));
+		}
+	}
+
 	private static void sync(ServerPlayer p, IncursionState st) {
 		if (ServerPlayNetworking.canSend(p, IncursionPayload.TYPE)) {
 			boolean on = st.phase == IncursionState.Phase.COUNTDOWN && !com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(p.server);

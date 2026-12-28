@@ -343,6 +343,15 @@ public class WarSoldierEntity extends Monster {
 		}
 	}
 
+	/** Also when its land is unloaded: {@link #remove} isn't called then, and the bar would stay on the screen. */
+	@Override
+	public void stopSeenByPlayer(net.minecraft.server.level.ServerPlayer p) {
+		super.stopSeenByPlayer(p);
+		if (bar != null) {
+			bar.removePlayer(p);
+		}
+	}
+
 	@Override
 	public void remove(RemovalReason reason) {
 		if (bar != null) {

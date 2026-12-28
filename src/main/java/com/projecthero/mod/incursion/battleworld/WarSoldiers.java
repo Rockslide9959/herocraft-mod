@@ -37,10 +37,16 @@ public final class WarSoldiers {
 	private record Pit(UUID who, int wave) {
 	}
 
+	private record Held(int left, long when) {
+	}
+
 	private static final Map<UUID, Integer> NEXT_PATROL = new HashMap<>();
 	private static final UUID[] WITCHES = new UUID[4];
 	/** Cages whose guards are out, and when a camp's or vault's guard was last filled up (game time). */
 	private static final Map<String, Long> FILLED = new HashMap<>();
+	/** How many still hold a vault or a cage: for a while the fallen stay fallen, also when everybody was thrown back to the camp. */
+	private static final Map<String, Held> HELD = new HashMap<>();
+	private static final int STAY_FALLEN = 6000, WITCH_COMES = 2;
 	private static Pit pit;
 	private static int pitWait;
 
@@ -50,6 +56,7 @@ public final class WarSoldiers {
 	static void clear() {
 		NEXT_PATROL.clear();
 		FILLED.clear();
+		HELD.clear();
 		java.util.Arrays.fill(WITCHES, null);
 		pit = null;
 		pitWait = 0;
@@ -114,6 +121,9 @@ public final class WarSoldiers {
 			FILLED.remove(group);
 			return;
 		}
+		if (!ours && FILLED.containsKey(group) && !s.kind().equals("camp")) {
+			HELD.put(group, new Held(group(level, group, mid, s.r() + 30).size(), level.getGameTime()));
+		}
 		if (FILLED.containsKey(group) && (!ours || level.getGameTime() - FILLED.get(group) < 2400)) {
 			return;
 		}
@@ -121,6 +131,10 @@ public final class WarSoldiers {
 			return;
 		}
 		FILLED.put(group, level.getGameTime());
+		Held held = HELD.get(group);
+		if (held != null && level.getGameTime() - held.when < STAY_FALLEN) {
+			n = Math.min(n, held.left);
+		}
 		for (int i = group(level, group, mid, s.r() + 30).size(); i < n; i++) {
 			double a = i * Math.PI * 2 / n + 0.4, r = s.kind().equals("cage") ? 6 : s.kind().equals("vault") ? 11 : 26;
 			WarSoldierEntity e = WarSoldierEntity.create(level, mid.add(Math.cos(a) * r, 0, Math.sin(a) * r), army, i % 4 == 3 ? WarSoldierEntity.SHOOTER : WarSoldierEntity.FIGHTER, ours, group);
@@ -199,6 +213,10 @@ public final class WarSoldiers {
 		}
 		if (p == null) {
 			return;
+		}
+		String guard = "vault" + land;
+		if (!FILLED.containsKey(guard) || group(level, guard, mid, s.r() + 30).size() > WITCH_COMES) {
+			return; // she comes when her soldiers are nearly beaten
 		}
 		int which = witch(st, land);
 		Vec3 at = mid.add(0, 0, 8);

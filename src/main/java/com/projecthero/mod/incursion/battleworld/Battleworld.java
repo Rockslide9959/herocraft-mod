@@ -57,6 +57,7 @@ public final class Battleworld {
 		BattleworldItems.initialize();
 		BattleworldScenes.initialize();
 		ClosedWorld.initialize();
+		GodThrone.register();
 		CampNet.initialize();
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
 			if (level.isClientSide || !guarded(level, pos) || player.isCreative()) {
@@ -222,6 +223,7 @@ public final class Battleworld {
 			Cinematics.stop(p);
 			ClosedWorld.settle(p, st);
 		}
+		com.projecthero.mod.incursion.Incursion.sync(server);
 	}
 
 	/** Doom is beaten (or an operator says so): everybody goes home. */

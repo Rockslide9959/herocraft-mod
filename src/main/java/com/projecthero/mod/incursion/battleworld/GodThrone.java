@@ -46,15 +46,21 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class GodThrone {
 	private static final int NONE = 0, OPENING = 1, ENTER = 2, FIGHT = 3, WON = 4, FALLING = 5;
-	static final int MORTAL = 300, FIRST_LIGHT = 500, NEXT_LIGHT = 300;
+	static final int MORTAL = 300, FIRST_LIGHT = 300, NEXT_LIGHT = 300;
+	/** Everybody may get up again twice, this long after waking in the camp. */
+	static final int LIVES = 3, GET_UP = 60;
 	private static final int R = GodArena.R;
 	private static final BlockPos O = GodArena.O;
 	private static final Set<UUID> IN = new HashSet<>();
 	private static final Map<UUID, Long> ASKED = new HashMap<>();
+	/** How often who fell in this fight, and who lies or waits in the camp now, with the ticks since they woke. */
+	private static final Map<UUID, Integer> FELL = new HashMap<>(), DOWN = new HashMap<>();
 	/** What was changed on the arena, and what stood there. */
 	private static final Map<BlockPos, BlockState> CHANGED = new LinkedHashMap<>(), GONE = new LinkedHashMap<>(), WALLS = new LinkedHashMap<>();
 	/** Beat him: the trophy comes once per player. */
 	public static final AttachmentType<Boolean> BEAT = AttachmentRegistry.create(ProjectHeroMod.id("god_doom_beaten"), b -> b.persistent(com.mojang.serialization.Codec.BOOL).copyOnDeath().initializer(() -> false));
+	/** Keeps his arena, and him, while everybody lies in the camp. */
+	private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> TICKET = net.minecraft.server.level.TicketType.create("projecthero_god_throne", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 100);
 	private static int phase, step, wait, mortal, floorBack, goneBack, empty, floorKind = -1, since;
 	private static UUID god;
 	private static LoadEntity light;
@@ -71,6 +77,8 @@ public final class GodThrone {
 		floorKind = -1;
 		god = null;
 		IN.clear();
+		FELL.clear();
+		DOWN.clear();
 		ASKED.clear();
 		CHANGED.clear();
 		GONE.clear();
@@ -228,10 +236,91 @@ public final class GodThrone {
 		return (2 - step) / 3f;
 	}
 
+	static void register() {
+		var first = ProjectHeroMod.id("god_doom_fall");
+		var event = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH;
+		event.addPhaseOrdering(first, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE); // before powers that refuse to die: they fall too
+		event.register(first, (e, source, amount) -> !(e instanceof ServerPlayer p && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && falls(p)));
+	}
+
+	/** He would die before God Emperor Doom: he wakes in the camp instead, see {@link #fallen}. */
+	private static boolean falls(ServerPlayer p) {
+		if (phase != FIGHT || p.level() != ThroneWorld.level(p.server) || !IN.contains(p.getUUID()) || Cinematics.playing(p)) {
+			return false;
+		}
+		p.stopRiding();
+		p.setHealth(p.getMaxHealth());
+		p.clearFire();
+		if (DOWN.putIfAbsent(p.getUUID(), 0) == null) {
+			FELL.merge(p.getUUID(), 1, Integer::sum);
+			p.playNotifySound(SoundEvents.WITHER_HURT, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.6f);
+		}
+		return true;
+	}
+
+	/** Counts who falls, and brings them back while they have lives. True while somebody can still come back. */
+	private static boolean fallen(ServerLevel level) {
+		boolean more = false;
+		for (UUID u : List.copyOf(IN)) {
+			ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
+			if (p == null) {
+				continue;
+			}
+			if (p.isDeadOrDying()) {
+				if (p.level() == level && !DOWN.containsKey(u)) {
+					DOWN.put(u, 0);
+					FELL.merge(u, 1, Integer::sum);
+				}
+			} else if (DOWN.containsKey(u)) {
+				if (p.level() == level) {
+					back(p, BattleworldState.get(p.server));
+				}
+				int left = LIVES - FELL.getOrDefault(u, 0), t = DOWN.merge(u, 1, Integer::sum);
+				if (left <= 0) {
+					if (t == 1) {
+						p.sendSystemMessage(Component.translatable("message.projecthero.battleworld.god_out").withStyle(ChatFormatting.RED));
+					}
+				} else if (t > GET_UP) {
+					DOWN.remove(u);
+					ClosedWorld.moving(() -> GodArena.sendIn(level, p, 0, 1));
+					p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4));
+					p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+					p.sendSystemMessage(Component.translatable(left == 1 ? "message.projecthero.battleworld.god_last" : "message.projecthero.battleworld.god_lives", left).withStyle(ChatFormatting.GOLD));
+				}
+			}
+			more |= DOWN.containsKey(u) && FELL.getOrDefault(u, 0) < LIVES;
+		}
+		return more;
+	}
+
+	/** Nobody stands before him: he is a god again, whole as at the last source, and his arena too. */
+	private static void rests(ServerLevel level) {
+		restore(level, CHANGED);
+		restore(level, GONE);
+		floorBack = goneBack = 0;
+		floorKind = -1;
+		if (god != null && level.getEntity(god) instanceof IncursionDoomEntity d && d.isAlive()) {
+			if (mortal > 0) {
+				mortal = 0;
+				d.mortal(false, least());
+				wait = NEXT_LIGHT;
+			}
+			d.setHealth(Math.max(d.getHealth(), d.getMaxHealth() * (least() + 1 / 3f)));
+		}
+	}
+
 	private static void fight(ServerLevel level, BattleworldState st) {
+		if (since % 20 == 0) {
+			var c = new net.minecraft.world.level.ChunkPos(O);
+			level.getChunkSource().addRegionTicket(TICKET, c, 5, c);
+		}
+		boolean more = fallen(level);
 		List<ServerPlayer> here = level.players().stream().filter(p -> p.isAlive() && !p.isSpectator()).toList();
 		if (here.isEmpty()) {
-			if (++empty > 60) {
+			if (++empty == 1) {
+				rests(level);
+			}
+			if (empty > (more ? 1200 : 60)) {
 				lose(level, st);
 			}
 			return;

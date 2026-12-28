@@ -71,6 +71,60 @@ final class DuoActs {
 		server(p -> all(p).stream().filter(q -> q == p == host).forEach(q -> q.server.getCommands().performPrefixedCommand(q.createCommandSourceStack().withPermission(4), c)));
 	}
 
+	private static void fell(boolean host) {
+		server(p -> all(p).stream().filter(q -> q == p == host).forEach(q -> {
+			q.invulnerableTime = 0;
+			q.removeAllEffects();
+			q.hurt(q.damageSources().generic(), 4000);
+		}));
+	}
+
+	/** Both before God Emperor Doom, and their lives. */
+	static void god() {
+		at(20, () -> {
+			own();
+			cmd("gamerule doMobSpawning false");
+			cmd("gamerule projectheroSpawnCallings false");
+			var s = mc.getSingleplayerServer();
+			s.execute(() -> {
+				s.setUsesAuthentication(false);
+				System.out.println("[HARNESS] open to the network: " + s.publishServer(GameType.SURVIVAL, true, PORT));
+			});
+		});
+		at(2700, () -> told("both here"));
+		at(10, () -> server(p -> {
+			IncursionState st = IncursionState.get(p.server);
+			st.phase = IncursionState.Phase.COUNTDOWN;
+			st.total = st.remaining = 4 * 24000;
+			st.setDirty();
+			all(p).forEach(q -> q.setGameMode(GameType.SURVIVAL));
+		}));
+		at(20, () -> as(true, "battleworld crash"));
+		at(900, () -> told("in the camp"));
+		at(20, () -> server(p -> all(p).forEach(q -> q.teleportTo(q.serverLevel(), com.projecthero.mod.incursion.battleworld.Lands.originX(BattleworldState.get(p.server).epoch) + (q == p ? .5 : 2.5), 122, 129.5, 180, 0))));
+		at(200, () -> as(true, "battleworld sources"));
+		at(60, () -> server(StoryActs::door));
+		at(40, () -> server(StoryActs::door));
+		at(1000, () -> told("before the god"));
+		at(20, () -> fell(false));
+		at(20, () -> told("the guest fell"));
+		at(160, () -> told("the guest is back"));
+		at(20, () -> fell(false));
+		at(160, () -> told("back again"));
+		at(20, () -> fell(false));
+		at(200, () -> told("the guest is out"));
+		at(20, () -> fell(true));
+		at(20, () -> told("nobody stands"));
+		at(160, () -> told("the host is back"));
+		at(20, () -> fell(true));
+		at(160, () -> told("the host is back again"));
+		at(20, () -> fell(true));
+		at(200, () -> told("lost"));
+		at(20, () -> server(p -> com.projecthero.mod.incursion.battleworld.Battleworld.finish(p.server)));
+		at(200, () -> told("home again"));
+		at(100, () -> mc.stop());
+	}
+
 	static void host() {
 		at(20, () -> {
 			own();

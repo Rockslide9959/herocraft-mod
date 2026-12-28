@@ -170,10 +170,7 @@ final class MachineActs {
 		});
 		at(20, () -> me("incursionmachines start"));
 		at(200, () -> me("incursionmachines soon"));
-		for (int i = 0; i < 59; i++) { // nobody is at home to guard that one
-			at(10, () -> server(p -> IncursionState.get(p.server).machines.breaking[0] = 0));
-		}
-		at(1, () -> {
+		at(590, () -> {
 			own();
 			mc.options.hideGui = false;
 			film("s12_saved_home", 1, 10);
@@ -213,7 +210,10 @@ final class MachineActs {
 		scene("s10b_he_gets_up", 6.4, () -> server(p -> call(p.server, "rises", p.server, IncursionState.get(p.server), IncursionState.get(p.server).machines)));
 		at(1, () -> server(p -> IncursionState.get(p.server).machines.breaking[0] = 0));
 		at(40, () -> me("incursionmachines soon"));
-		at(590, () -> {
+		for (int i = 0; i < 59; i++) { // nobody is at home to guard that one
+			at(10, () -> server(p -> IncursionState.get(p.server).machines.breaking[0] = 0));
+		}
+		at(1, () -> {
 			own();
 			mc.options.hideGui = false;
 			film("s12_saved_there", 1, 10);

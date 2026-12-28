@@ -100,6 +100,10 @@ to the graphics card from 2.3-4 MB to 1 MB a second. The heaviest phase left is 
 pieces into nothing while the unit still rests on the chest, one a tick, and `NanoPainter.load` / `NanoBody.load` practise in the background when the game starts. The worst frame at the hand-over is now 12-21 ms.
 One frame of about 40 ms stays at the first tap (the Iron Man display starting up), and one of about 30 ms when the plates first break up (the game enlarges its shared index buffer). Each happens once per game start.
 
+**On 4 processor threads** (both versions limited, one run each, an hour apart; average ms, old / new): just wearing 4.2 / 4.5, up under-armour 5.1 / 5.1, up armour 3.8 / 4.0, down armour off 4.0 / 4.2, down under-armour 5.8 / 3.6.
+So the gain is clear on the way down and small to none on the way up. Single frames of 50-190 ms came up in both versions, also while only wearing the suit (49 / 124), so these runs say nothing reliable about hitches.
+The worst for the new version was the skeleton with two players: 193 ms, slowest 5% 84 ms (old 10 and 6.7). Not repeated, so not explained.
+
 Measure with nothing else running: with other games and builds on the same computer the same frame was 510 ms. `why` prints what every slow frame was busy with, `THREADS=4` limits the whole game to so many processor threads.
 
 The offline preview of the first version (`scratchpad/v01811/mk12_nanotech/`, own copies of the classes) still draws the old times and the old 3D undersuit.
