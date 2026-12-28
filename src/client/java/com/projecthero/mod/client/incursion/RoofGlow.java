@@ -61,14 +61,14 @@ final class RoofGlow {
 		Vec3[] c = { roof.add(-x, 0, n), roof.add(x, 0, n), roof.add(x, 0, s), roof.add(-x, 0, s) };
 		for (int i = 0; i < 4; i++) {
 			Vec3 p = c[i], q = c[(i + 1) % 4];
-			h.light(up(p, -1 - thick), up(q, -1 - thick), up(q, 0), up(p, 0), RED, 1, .6f * a, .6f * a, .6f * a, .6f * a);
-			h.light(up(p, 0), up(q, 0), up(q, 5), up(p, 5), RED, 1, .25f * a, .25f * a, 0, 0);
+			h.light(up(p, -1 - thick), up(q, -1 - thick), up(q, 0), up(p, 0), RED, 1, a, a, a, a);
+			h.light(up(p, 0), up(q, 0), up(q, 5), up(p, 5), RED, 1, .4f * a, .4f * a, 0, 0);
 		}
 		Vec3 b = roof.add(0, 0, -2), side = eye.subtract(b).multiply(1, 0, 1);
 		side = side.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-side.z, 0, side.x).normalize();
 		float wide = 1.1f + away * .005f;
-		beam(h, b, side, wide * 2.6f, RED, false, .4f * a);
-		beam(h, b, side, wide * .9f, HOT, true, .5f * a);
+		beam(h, b, side, wide * 2.6f, RED, false, .65f * a);
+		beam(h, b, side, wide * .9f, HOT, true, .8f * a);
 	}
 
 	private static void shapes(Hex h, Vec3 roof, Vec3 eye, float away, float secs, float a) {

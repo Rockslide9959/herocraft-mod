@@ -72,7 +72,7 @@ public class SuperiorEntity extends Monster {
 	public static final int KICK_GO = 12, KICK_END = 24, UPPER_AT = 10, UPPER_DOWN = 24, WHIP_AT = 15, COUNTER_FROM = 6, COUNTER_TO = 28, THROW_AT = 14, YANK_AT = 13, HURL_AT = 12, HURL_GO = 32, BLOSSOM_AT = 26, STAGE_TIME = 46, GRAB_AT = 16, HOLD_TIME = 60, GUARD_TIME = 44,
 			JAM_AT = 34, HIDES = 30;
 	/** What he takes at once while he isn't open before he gets out of it, and what he takes in one opening before he is up again. */
-	public static final float BURST = 40, OPENING = 95;
+	public static final float BURST = 40, OPENING = 60;
 	public static final double WHIP_REACH = 5.5, SLASH_REACH = 4.6, SKEWER_RADIUS = 1.5, GRAB_REACH = 5.4, JAM_RADIUS = 10, FLURRY_REACH = 5;
 	private static final int RED = 0xFF3A2A;
 	private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(SuperiorEntity.class, EntityDataSerializers.INT);
@@ -86,7 +86,7 @@ public class SuperiorEntity extends Monster {
 
 	private final BossThreat threat = new BossThreat(this).range(72).holdWhile(() -> action() != IDLE);
 	private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.projecthero.superior_spider_man"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_6);
-	private int age, rest = 20, openFor, fighters = 1, last = -1, dodged, sinceHit, down, struggles, chat, moves;
+	private int age, rest = 20, openFor, openAgain, fighters = 1, last = -1, dodged, sinceHit, down, struggles, chat, moves;
 	private Vec3 from = Vec3.ZERO, mark = Vec3.ZERO;
 	private int swing = 14, then = IDLE;
 	/** The curve he swings on, and whether it leads through things because there is no way round them. */
@@ -670,7 +670,7 @@ public class SuperiorEntity extends Monster {
 	}
 
 	private int pause() {
-		int base = mood() == ALLY ? 14 : stage() == 1 ? 11 : stage() == 2 ? 8 : 3;
+		int base = mood() == ALLY ? 14 : armed(last) ? 2 : stage() == 1 ? 11 : stage() == 2 ? 8 : 3;
 		return Math.max(2, base - Math.min(4, (fighters - 1) * 2));
 	}
 
@@ -720,14 +720,14 @@ public class SuperiorEntity extends Monster {
 			return;
 		}
 		if (!high && Math.abs(up) < 2.4 && arms() > 0 && !armed(last)) { // his feet, fists or webs were first: the arms next
-			int m = d < 6.5 ? random.nextFloat() < 0.8f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.6f ? SKEWER : -1;
+			int m = d < 6.5 ? random.nextFloat() < 0.65f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.35f ? SKEWER : -1;
 			if (m >= 0) {
 				moved = false;
 				begin(level, m, t);
 				return;
 			}
 		}
-		if (!moved && random.nextFloat() < (stage() == 1 ? 0.8f : stage() == 2 ? 0.65f : 0.7f) || d > 26 && !high) {
+		if (!moved && (armed(last) || random.nextFloat() < 0.8f) || d > 26 && !high) { // after the arms always up and away again
 			moved = true;
 			if (changesPlace(level, t, high)) {
 				return;
@@ -760,8 +760,8 @@ public class SuperiorEntity extends Monster {
 
 	/** On his webs to somewhere else around them, and from there on with something. False: nowhere to go. */
 	private boolean changesPlace(ServerLevel level, LivingEntity t, boolean high) {
-		Vec3 over = random.nextFloat() < 0.55f ? WebPaths.over(level, this, t.position(), random) : null;
-		if (!high && arms() > 0 && random.nextFloat() < 0.45f) { // down beside them, and the arms at once
+		Vec3 over = random.nextFloat() < 0.7f ? WebPaths.over(level, this, t.position(), random) : null;
+		if (!high && arms() > 0 && random.nextFloat() < 0.3f) { // down beside them, and the arms at once
 			Vec3 off = new Vec3(1, 0, 0).yRot(random.nextFloat() * Mth.TWO_PI).scale(2.7), at = floor(level, t.position().add(off).add(0, 1, 0));
 			if (Math.abs(at.y - t.getY()) < 2.5 && at.distanceToSqr(position()) > 20 && WebPaths.fits(level, this, at)) {
 				swingTo(level, at, armMove());
@@ -949,6 +949,11 @@ public class SuperiorEntity extends Monster {
 			done(20);
 			return;
 		}
+		if (tickCount < openAgain) { // they have just had their chance: he is up again at once
+			done(6);
+			return;
+		}
+		openAgain = tickCount + ticks + 140;
 		setNoGravity(false);
 		entityData.set(VICTIM, -1);
 		opened = 0;
@@ -1716,6 +1721,7 @@ public class SuperiorEntity extends Monster {
 				return false;
 			}
 			sound(SoundEvents.CHAIN_BREAK, 1.4f, 1);
+			openAgain = 0;
 			open(40);
 		}
 		Vec3 where = (source.getDirectEntity() == null ? by : source.getDirectEntity()).position();
@@ -1750,6 +1756,7 @@ public class SuperiorEntity extends Monster {
 			if (++dodged > DODGES + (known ? 2 : 0)) {
 				dodged = 0;
 				say("open");
+				openAgain = 0; // four times past him: that always counts
 				open(60);
 				open = true;
 			} else {
@@ -1831,6 +1838,7 @@ public class SuperiorEntity extends Monster {
 		DoomFx.forced(level, DoomFx.RED_BIG, position().add(0, 1.4, 0), 12, 0.4, 0.1);
 		say("arm" + Math.min(3, Integer.bitCount(lost())));
 		if (action() != HOLD) {
+			openAgain = 0;
 			open(34);
 		}
 	}
