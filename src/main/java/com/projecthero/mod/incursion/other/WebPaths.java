@@ -62,13 +62,13 @@ final class WebPaths {
 		return true;
 	}
 
-	/** Which way to bend the curve so nothing is in the way: down and to a side first, then ever higher over it. Null: there is no way. */
+	/** Which way to bend the curve so nothing is in the way: down and to a side if he comes from high up, else up and over, ever higher. Null: there is no way. */
 	static Vec3 bow(ServerLevel level, Entity e, Vec3 a, Vec3 b, RandomSource r) {
 		double d = a.distanceTo(b);
 		Vec3 mid = a.lerp(b, 0.5), way = b.subtract(a).multiply(1, 0, 1);
 		Vec3 side = (way.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : way.normalize()).yRot((float) Math.PI / 2).scale(d * (0.3 + r.nextDouble() * 0.25) * (r.nextBoolean() ? 1 : -1));
-		double dip = Math.min(9, d * 0.45);
-		Vec3[] tries = { mid.add(side).add(0, -dip, 0), mid.subtract(side).add(0, -dip, 0), mid.add(side).add(0, d * 0.2, 0), mid.subtract(side).add(0, d * 0.2, 0), mid.add(0, d * 0.4 + 2, 0), mid.add(0, d * 0.4 + 9, 0), mid.add(0, d * 0.5 + 20, 0) };
+		double dip = Math.min(9, d * 0.45), over = Math.min(13, d * 0.55 + 4);
+		Vec3[] tries = { mid.add(side).add(0, -dip, 0), mid.subtract(side).add(0, -dip, 0), mid.add(side).add(0, over, 0), mid.subtract(side).add(0, over, 0), mid.add(0, over, 0), mid.add(side).add(0, d * 0.2, 0), mid.subtract(side).add(0, d * 0.2, 0), mid.add(0, d * 0.4 + 9, 0), mid.add(0, d * 0.5 + 20, 0) };
 		for (Vec3 t : tries) {
 			if (clear(level, e, a, t, b)) {
 				return t;
@@ -127,6 +127,18 @@ final class WebPaths {
 			}
 		}
 		return best;
+	}
+
+	/** A place in the air to come down on {@code about} from, out of the swing. Null: no room. */
+	static Vec3 over(ServerLevel level, Entity e, Vec3 about, RandomSource r) {
+		for (int i = 0; i < 10; i++) {
+			double a = r.nextDouble() * Math.PI * 2, d = 6 + r.nextDouble() * 5;
+			Vec3 at = about.add(Math.cos(a) * d, 4 + r.nextDouble() * 4, Math.sin(a) * d);
+			if (at.distanceToSqr(e.position()) > 25 && fits(level, e, at) && sees(level, e, at.add(0, 1, 0), about.add(0, 1.2, 0))) {
+				return at;
+			}
+		}
+		return null;
 	}
 
 	private static Spot wall(ServerLevel level, Entity e, Vec3 from, Vec3 dir, double max) {

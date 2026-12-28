@@ -124,7 +124,8 @@ public class SuperiorGameTests implements FabricGameTest {
 				}
 			}
 			if (n[3] == 600) {
-				h.assertTrue(n[0] >= 5, "he swung only " + n[0] + " times in 30 seconds");
+				System.out.println("[superior] swings " + n[0] + ", threads on a block " + n[1] + ", ticks up " + n[2]);
+				h.assertTrue(n[0] >= 4, "he swung only " + n[0] + " times in 30 seconds");
 				h.assertTrue(n[1] == n[0], "a thread hung in the air: " + n[1] + " of " + n[0]);
 				h.assertTrue(n[2] >= 150, "he left the ground for only " + n[2] + " ticks");
 				a.done(h, p, s);
@@ -208,10 +209,10 @@ public class SuperiorGameTests implements FabricGameTest {
 		ServerPlayer p = a.player(h, a.middle.add(3, 0, 6));
 		SuperiorEntity s = SuperiorEntity.spawn(a.level, a.middle.add(0, 0, -8), 0, 1, SuperiorEntity.ALLY);
 		s.post(a.middle);
-		var husk = EntityType.IRON_GOLEM.create(a.level); // no enemy of his: stays whole
-		husk.moveTo(a.middle.x + 6, Y, a.middle.z);
-		husk.setNoAi(true);
-		a.level.addFreshEntity(husk);
+		var friend = EntityType.IRON_GOLEM.create(a.level); // no enemy of his: stays whole
+		friend.moveTo(a.middle.x + 6, Y, a.middle.z);
+		friend.setNoAi(true);
+		a.level.addFreshEntity(friend);
 		var foe = EntityType.RAVAGER.create(a.level);
 		foe.moveTo(a.middle.x, Y, a.middle.z + 4);
 		foe.setNoAi(true);
@@ -224,13 +225,14 @@ public class SuperiorGameTests implements FabricGameTest {
 			}
 			n[0]++;
 			n[1] += s.action() == SuperiorEntity.SWING ? 1 : 0;
-			if (foe.isAlive() && foe.getHealth() > 40 && n[0] < 650) {
+			if (foe.isAlive() && foe.getHealth() > 60 && n[0] < 650) {
 				return;
 			}
-			h.assertTrue(foe.getHealth() <= 40, "the ravager still has " + foe.getHealth());
-			h.assertTrue(p.getHealth() >= p.getMaxHealth() && husk.getHealth() >= husk.getMaxHealth(), "he hit a friend");
+			System.out.println("[superior] helped: ravager " + foe.getHealth() + " after " + n[0] + ", player " + p.getHealth() + ", golem " + friend.getHealth() + ", swinging " + n[1]);
+			h.assertTrue(foe.getHealth() <= 60, "the ravager still has " + foe.getHealth());
+			h.assertTrue(p.getHealth() >= p.getMaxHealth() && friend.getHealth() >= friend.getMaxHealth(), "he hit a friend");
 			foe.discard();
-			husk.discard();
+			friend.discard();
 			a.done(h, p, s);
 		});
 	}

@@ -152,10 +152,16 @@ public final class IncursionFilm implements ClientModInitializer {
 			case "otscenes" -> { OtherActs.scenes(); return; }
 			case "otmoves" -> { OtherActs.moves(); return; }
 			case "otgear" -> { OtherActs.gear(); return; }
+			case "spglow" -> { SuperiorActs.glow(); return; }
+			case "spmoves" -> { SuperiorActs.moves(); return; }
 			case "mclab" -> { MachineActs.lab(); return; }
 			case "mchome" -> { MachineActs.home(); return; }
 			case "mcthere" -> { MachineActs.there(); return; }
 			default -> { }
+		}
+		if (what.startsWith("spfight")) {
+			SuperiorActs.fight(what);
+			return;
 		}
 		if (what.startsWith("bw")) {
 			switch (what) {
@@ -351,6 +357,7 @@ public final class IncursionFilm implements ClientModInitializer {
 
 	/** Called as each frame's camera is set: what is on the screen now is the finished frame before it. */
 	public static void frame(float partial) {
+		SuperiorActs.view(partial);
 		if (rec == null || mc == null) {
 			return;
 		}

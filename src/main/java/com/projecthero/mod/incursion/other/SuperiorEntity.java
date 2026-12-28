@@ -127,7 +127,7 @@ public class SuperiorEntity extends Monster {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 2400).add(Attributes.MOVEMENT_SPEED, 0.36).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.ARMOR, 6)
+		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 1800).add(Attributes.MOVEMENT_SPEED, 0.36).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.ARMOR, 6)
 				.add(Attributes.STEP_HEIGHT, 1.2).add(Attributes.ATTACK_DAMAGE, 8);
 	}
 
@@ -420,9 +420,28 @@ public class SuperiorEntity extends Monster {
 
 	boolean strike(LivingEntity e, float damage) {
 		if (mood() == ALLY) {
-			return e.hurt(damageSources().mobAttack(this), damage * 0.4f);
+			return e.hurt(damageSources().mobAttack(this), damage * 0.55f);
 		}
-		return HeliodorEntity.strike(e, damageSources().mobAttack(this), damage * (e.getUUID().equals(traced) ? 1.2f : 1));
+		damage *= e.getUUID().equals(traced) ? 1.2f : 1;
+		if (!(e instanceof ServerPlayer p)) {
+			return HeliodorEntity.strike(e, damageSources().mobAttack(this), damage);
+		}
+		float had = life(p);
+		if (HeliodorEntity.strike(p, damageSources().mobAttack(this), damage)) {
+			return true;
+		}
+		float lost = had - life(p), least = Math.min(damage, p.getMaxHealth() * 0.4f) * 0.33f;
+		if (lost <= 0) {
+			return false;
+		}
+		if (lost < least && !p.isBlocking() && p.isAlive()) { // Superman, Sentry and Thor call the hit off and deal themselves a smaller one: that was a hit too
+			p.setHealth(Math.max(1, p.getHealth() - (least - lost)));
+		}
+		return true;
+	}
+
+	private static float life(ServerPlayer p) {
+		return com.projecthero.mod.ironman.HulkbusterShield.vitality(p) + p.getAbsorptionAmount();
 	}
 
 	private void fight(ServerLevel level, LivingEntity t) {
@@ -731,7 +750,22 @@ public class SuperiorEntity extends Monster {
 
 	/** On his webs to somewhere else around them, and from there on with something. False: nowhere to go. */
 	private boolean changesPlace(ServerLevel level, LivingEntity t, boolean high) {
-		WebPaths.Spot s = WebPaths.spot(level, this, t.position(), 5, high ? 26 : 13, high, random);
+		Vec3 over = random.nextFloat() < 0.55f ? WebPaths.over(level, this, t.position(), random) : null;
+		if (!high && arms() > 0 && random.nextFloat() < 0.45f) { // down beside them, and the arms at once
+			Vec3 off = new Vec3(1, 0, 0).yRot(random.nextFloat() * Mth.TWO_PI).scale(2.7), at = floor(level, t.position().add(off).add(0, 1, 0));
+			if (Math.abs(at.y - t.getY()) < 2.5 && at.distanceToSqr(position()) > 20 && WebPaths.fits(level, this, at)) {
+				swingTo(level, at, armMove());
+				shootsOnTheWay(t);
+				return true;
+			}
+		}
+		if (over != null && WebPaths.hook(level, this, position(), over) != null) { // out of the swing at them, without landing first
+			float r = random.nextFloat();
+			swingTo(level, over, r < 0.45f ? KICK : r < 0.8f ? SWOOP : ZIP);
+			shootsOnTheWay(t);
+			return true;
+		}
+		WebPaths.Spot s = WebPaths.spot(level, this, t.position(), 5, high ? 26 : 20, high, random);
 		if (s == null) {
 			return false;
 		}
@@ -739,12 +773,21 @@ public class SuperiorEntity extends Monster {
 		int next = s.wall() != null ? PERCH : r < 0.4f ? KICK : r < 0.6f ? SWOOP : high ? ZIP : r < 0.8f ? PERCH : IDLE;
 		swingTo(level, s.at(), next);
 		if (next == PERCH) {
-			perching = s.wall() != null ? 12 + random.nextInt(12) : 5 + random.nextInt(6);
+			perching = s.wall() != null ? 16 + random.nextInt(14) : 6 + random.nextInt(6);
 			mark = s.at();
 			wallAt = s.wall();
 		}
 		shootsOnTheWay(t);
 		return true;
+	}
+
+	private int armMove() {
+		int[] of = stage() == 1 ? new int[] { SLASH, GRAB, GUARD, WHIP, SLASH } : new int[] { SLASH, FLURRY, GRAB, WHIP, GUARD, FLURRY, SKEWER };
+		int m = of[random.nextInt(of.length)];
+		for (int i = 0; i < 8 && !may(m); i++) {
+			m = of[random.nextInt(of.length)];
+		}
+		return may(m) ? m : SLASH;
 	}
 
 	private Vec3 wallAt;
@@ -776,9 +819,9 @@ public class SuperiorEntity extends Monster {
 		swingTo(level, to, high ? ZIP : random.nextBoolean() ? KICK : IDLE);
 	}
 
-	private static final int[] NEAR1 = { STRIKE, UPPER, SLASH, WHIP, GUARD, HURL, COUNTER, STRIKE, GRAB }, FAR1 = { SHOTS, ZIP, SWOOP, KICK, YANK, NET, TIE, BOMB, SWOOP, SHOTS },
-			NEAR2 = { SLASH, FLURRY, GRAB, GUARD, WHIP, STRIKE, SKEWER, SLASH, UPPER }, FAR2 = { SKEWER, SWOOP, ZIP, TIE, HIDE, MINES, SHOTS, NET, YANK, KICK, BOTS },
-			NEAR3 = { FLURRY, SLASH, STRIKE, UPPER, GRAB, GUARD, JAM, WHIP }, FAR3 = { BLOSSOM, SWOOP, ZIP, KICK, BOMB, SKEWER, TIE, YANK, SHOTS, NET, BOTS },
+	private static final int[] NEAR1 = { STRIKE, UPPER, SLASH, WHIP, GUARD, HURL, COUNTER, SLASH, GRAB, SHOTS, NET }, FAR1 = { SHOTS, ZIP, SWOOP, KICK, YANK, NET, TIE, BOMB, SWOOP, SHOTS },
+			NEAR2 = { SLASH, FLURRY, GRAB, GUARD, WHIP, STRIKE, SKEWER, SLASH, UPPER, TIE, SHOTS }, FAR2 = { SKEWER, SWOOP, ZIP, TIE, HIDE, MINES, SHOTS, NET, YANK, KICK, BOTS },
+			NEAR3 = { FLURRY, SLASH, STRIKE, UPPER, GRAB, GUARD, JAM, WHIP, TIE, BOMB }, FAR3 = { BLOSSOM, SWOOP, ZIP, KICK, BOMB, SKEWER, TIE, YANK, SHOTS, NET, BOTS },
 			SKY = { ZIP, ZIP, SWOOP, YANK, SHOTS, ZIP, KICK, TIE, NET, BOMB }, WITH_US_NEAR = { STRIKE, SLASH, UPPER, FLURRY, SLASH }, WITH_US_FAR = { SHOTS, KICK, SWOOP, ZIP, YANK, BOMB, SWOOP };
 
 	private int pick(double d, double up, boolean high) {
@@ -994,7 +1037,7 @@ public class SuperiorEntity extends Monster {
 		mark = to;
 		then = next;
 		double d = from.distanceTo(to), pace = errand != null ? 1.5 : 1.25 + 0.15 * stage();
-		swing = Mth.clamp((int) (d / pace), 7, 40);
+		swing = Mth.clamp((int) (d / pace), errand != null ? 7 : 11, 40);
 		Vec3 b = errand != null ? null : WebPaths.bow(level, this, from, to, random), h = WebPaths.hook(level, this, from, to);
 		bow = b != null ? b : from.lerp(to, 0.5).add(0, Math.max(4, d * 0.45), 0);
 		entityData.set(ANCHOR, (h != null ? h : to.add(0, 0.1, 0)).toVector3f()); // a real place: over the way, else where he lands
@@ -1073,7 +1116,7 @@ public class SuperiorEntity extends Monster {
 			setNoGravity(false);
 			wallAt = null;
 			boolean high = aloft(level, t);
-			int[] of = high ? new int[] { ZIP, KICK, SWOOP, ZIP } : new int[] { KICK, SWOOP, SHOTS, BOMB, ZIP, KICK, TIE };
+			int[] of = high ? new int[] { ZIP, KICK, SWOOP, ZIP } : new int[] { SHOTS, BOMB, NET, TIE, YANK, KICK, SWOOP, ZIP };
 			int m = of[random.nextInt(of.length)];
 			for (int i = 0; i < 8 && !may(m); i++) {
 				m = of[random.nextInt(of.length)];

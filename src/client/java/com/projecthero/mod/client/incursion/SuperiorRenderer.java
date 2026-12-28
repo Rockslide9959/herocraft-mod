@@ -339,6 +339,12 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				}
 				return Hex.smooth(0, 5, t);
 			}
+			case KICK, SWOOP -> { // the high pair goes ahead of his feet
+				float w = a == KICK ? Hex.smooth(KICK_GO - 4, KICK_GO, t) * (1 - Hex.smooth(KICK_END - 5, KICK_END, t)) : Hex.smooth(SWOOP_GO - 4, SWOOP_GO + 1, t);
+				tips[0] = round(face, 16, 3, 1.3);
+				tips[1] = round(face, -16, 3, 1.3);
+				return w;
+			}
 			case AIR, SLAM -> { // two of them close round whoever he has
 				if (aim == null) {
 					return 0;

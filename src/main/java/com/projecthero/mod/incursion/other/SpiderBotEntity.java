@@ -53,7 +53,7 @@ public class SpiderBotEntity extends PathfinderMob {
 		if (b == null) {
 			return null;
 		}
-		b.entityData.set(KIND, friendly ? BLOWS : n % 3);
+		b.entityData.set(KIND, friendly ? BLOWS : n % 6 == 5 ? BLINDS : n % 2 == 0 ? WEBS : BLOWS);
 		b.owner = by.getUUID();
 		b.friendly = friendly;
 		double a = n * 1.047 + by.getYRot() * 0.0175;
@@ -150,7 +150,7 @@ public class SpiderBotEntity extends PathfinderMob {
 					}
 				}
 			} else {
-				t.addEffect(kind == WEBS ? new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 5) : new MobEffectInstance(MobEffects.BLINDNESS, 50));
+				t.addEffect(kind == WEBS ? new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 3) : new MobEffectInstance(MobEffects.BLINDNESS, 30));
 				DoomFx.sound(level, position(), kind == WEBS ? SoundEvents.COBWEB_PLACE : SoundEvents.FIREWORK_ROCKET_BLAST, 1, 1.4f);
 				DoomFx.forced(level, kind == WEBS ? ParticleTypes.CLOUD : ParticleTypes.SQUID_INK, t.position().add(0, kind == WEBS ? 0.2 : t.getEyeHeight(), 0), 14, 0.3, 0.03);
 			}
