@@ -69,6 +69,9 @@ final class StoryActs {
 		if (stage == 5 && IncursionFilm.what.equals("storygod")) {
 			stage = 8; // straight to the door
 		}
+		if (stage == 3 && IncursionFilm.what.equals("storydoom")) {
+			stage = 14; // straight to his castle
+		}
 		age = falls = 0;
 		late = false;
 	}
@@ -80,6 +83,12 @@ final class StoryActs {
 		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
 		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
 		p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+	}
+
+	private static void strong(ServerPlayer p, int n) {
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40000, Math.min(n - 1, 3)));
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 40000, 2));
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 40000, 1));
 	}
 
 	private static boolean foe(Mob m) {
@@ -231,9 +240,7 @@ final class StoryActs {
 					gear(p);
 					if (++tries > 1) { // about what a power is worth
 						System.out.println("[HARNESS]   try " + tries + ", stronger");
-						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40000, Math.min(tries - 1, 3)));
-						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 40000, 2));
-						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 40000, 1));
+						strong(p, tries);
 					}
 				}
 				if (age == 2) {
@@ -307,6 +314,15 @@ final class StoryActs {
 			}
 			case 15, 16, 17 -> { // the bridge, the court, the throne
 				int k = stage - 15;
+				if (IncursionFilm.what.equals("storydoom") && st.castle < 2) {
+					st.castle = 2;
+					strong(p, 4);
+				}
+				if (k == 2 && age % 100 == 0) {
+					for (com.projecthero.mod.incursion.entity.IncursionDoomEntity d : l.getEntitiesOfClass(com.projecthero.mod.incursion.entity.IncursionDoomEntity.class, p.getBoundingBox().inflate(70))) {
+						System.out.println("[HARNESS]   doom " + Math.round(d.getHealth()) + " action " + d.action() + " age " + d.actionAge() + " stage " + d.stage() + " " + d.blockPosition() + " me " + p.blockPosition() + " on " + p.getVehicle() + " target " + (d.getTarget() == null ? null : d.getTarget().getName().getString()) + " hp " + p.getHealth());
+					}
+				}
 				if (k < 2 && st.castle > k) {
 					next(p, k == 0 ? "past Heliodor" : "past the two witches");
 					last = null;
