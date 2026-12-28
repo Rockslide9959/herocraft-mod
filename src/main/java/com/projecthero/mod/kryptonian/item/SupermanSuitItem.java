@@ -22,13 +22,21 @@ import net.minecraft.world.level.Level;
  * cape ({@code SupermanCapeLayer}). Only a Kryptonian can wear it: see {@link SupermanSuit}.
  */
 public class SupermanSuitItem extends SuperheroArmorItem {
-	public SupermanSuitItem(Holder<ArmorMaterial> material, Type type, Properties properties) {
+	private final boolean black;
+
+	public SupermanSuitItem(Holder<ArmorMaterial> material, Type type, Properties properties, boolean black) {
 		super(material, type, properties);
+		this.black = black;
+	}
+
+	/** v0.18.11: a piece of the Black Superman Suit (only its look differs). */
+	public boolean black() {
+		return black;
 	}
 
 	@Override
 	public String armorSetId() {
-		return SupermanSuit.SET_ID;
+		return black ? SupermanSuit.BLACK_SET_ID : SupermanSuit.SET_ID;
 	}
 
 	/** Right-click to wear it: only a Kryptonian (anyone else is told why). */
@@ -54,10 +62,10 @@ public class SupermanSuitItem extends SuperheroArmorItem {
 		tooltip.add(Component.translatable("item.projecthero.superman_suit.tooltip").withStyle(ChatFormatting.GOLD));
 		tooltip.add(Component.translatable("item.projecthero.s_tier_suit.cosmetic").withStyle(ChatFormatting.AQUA)); // v0.18.7 S tier
 		if (getType() == Type.CHESTPLATE) {
-			tooltip.add(Component.translatable("item.projecthero.superman_suit_chestplate.tooltip").withStyle(ChatFormatting.GRAY));
+			tooltip.add(Component.translatable((black ? "item.projecthero.black_superman_suit_chestplate.tooltip" : "item.projecthero.superman_suit_chestplate.tooltip")).withStyle(ChatFormatting.GRAY));
 		} else if (getType() == Type.LEGGINGS) {
 			// v0.17.7: the boots are part of the leggings now
-			tooltip.add(Component.translatable("item.projecthero.superman_suit_leggings.tooltip").withStyle(ChatFormatting.GRAY));
+			tooltip.add(Component.translatable((black ? "item.projecthero.black_superman_suit_leggings.tooltip" : "item.projecthero.superman_suit_leggings.tooltip")).withStyle(ChatFormatting.GRAY));
 		}
 	}
 }

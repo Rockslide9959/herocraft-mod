@@ -8,6 +8,7 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 
 /**
  * v0.14.9: the Superman Suit's red cloth cape, drawn for anyone wearing the Superman chestplate (so every player sees
@@ -21,6 +22,8 @@ import net.minecraft.resources.ResourceLocation;
  */
 public class SupermanCapeLayer extends FlowingCapeLayer {
 	private static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/superman_cape.png");
+	/** v0.18.11: the Black Superman Suit's; the cape goes with the chestplate. Both capes carry the S of their suit's chest. */
+	private static final ResourceLocation BLACK_TEXTURE = ProjectHeroMod.id("textures/entity/superman_black_cape.png");
 
 	public SupermanCapeLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -38,7 +41,7 @@ public class SupermanCapeLayer extends FlowingCapeLayer {
 
 	@Override
 	protected ResourceLocation texture(AbstractClientPlayer player) {
-		return TEXTURE;
+		return SupermanSuit.isBlack(player.getItemBySlot(EquipmentSlot.CHEST)) ? BLACK_TEXTURE : TEXTURE;
 	}
 
 }

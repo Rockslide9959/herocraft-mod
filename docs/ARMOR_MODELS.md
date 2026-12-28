@@ -154,6 +154,7 @@ same clearance in; do **not** ship a bare vanilla-sized box.
 * `superman` (v0.14.9, the Kryptonian-only Superman Suit) is the supplied `superman.bbmodel` skin on Moon Knight's skin rig
   plus boot cubes, with the cape the skin painted on its second layer cleared (`scratchpad/gen_superman_suit.js`); the cape
   is a separate cloth layer instead. No head art, so its helmet renders nothing. See `docs/KRYPTONIAN_REFERENCE.md`.
+  `superman_black` (v0.18.11) is the same rig with the user's PlanetMinecraft skin, unmodified, and a black cape.
 * Every Iron Man mark (`mark_1` … `mark_vii`) has real art on that mark's own UV layout. `mark_1` and
   `mark_2` are the user's own clean hand-painted skins; since v0.14.21 Mark III / 4 / V / 6 / VII are a
   **user-approved clean repaint** in that same style (see the hash table below).

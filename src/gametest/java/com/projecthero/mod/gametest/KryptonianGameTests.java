@@ -531,6 +531,66 @@ public class KryptonianGameTests implements FabricGameTest {
 				.thenSucceed();
 	}
 
+	/** v0.18.11: dye turns a suit piece black and back; wear, enchantments and the name stay on it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void dyeTurnsTheSupermanSuitBlackAndBackAndKeepsEverything(GameTestHelper helper) {
+		var protection = helper.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+				.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+		SupermanSuitItem[][] pairs = { { SupermanSuit.CHESTPLATE, SupermanSuit.BLACK_CHESTPLATE }, { SupermanSuit.LEGGINGS, SupermanSuit.BLACK_LEGGINGS } };
+		for (SupermanSuitItem[] pair : pairs) {
+			ItemStack piece = new ItemStack(pair[0]);
+			piece.enchant(protection, 3);
+			piece.setDamageValue(57);
+			piece.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Kal"));
+			ItemStack black = dyed(helper, piece, net.minecraft.world.item.Items.BLACK_DYE);
+			helper.assertTrue(black.is(pair[1]) && black.getCount() == 1, "black dye makes " + pair[1] + ", got " + black);
+			helper.assertTrue(black.getComponentsPatch().equals(piece.getComponentsPatch()) && black.getDamageValue() == 57, "everything on it stays");
+			for (var dye : new net.minecraft.world.item.Item[] { net.minecraft.world.item.Items.RED_DYE, net.minecraft.world.item.Items.BLUE_DYE }) {
+				ItemStack back = dyed(helper, black, dye);
+				helper.assertTrue(ItemStack.matches(back, piece), dye + " gives the very same piece back, got " + back);
+			}
+			helper.assertTrue(dyed(helper, piece, net.minecraft.world.item.Items.RED_DYE).isEmpty(), "red dye does nothing to the red and blue suit");
+			helper.assertTrue(dyed(helper, black, net.minecraft.world.item.Items.BLACK_DYE).isEmpty(), "nor black dye to the black one");
+		}
+		helper.succeed();
+	}
+
+	private static ItemStack dyed(GameTestHelper helper, ItemStack piece, net.minecraft.world.item.Item dye) {
+		var grid = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(new ItemStack(dye), piece));
+		return helper.getLevel().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, helper.getLevel())
+				.map(r -> r.value().assemble(grid, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
+	}
+
+	/** v0.18.11: the Black Superman Suit, whole or mixed with the other one, does what the red and blue suit does. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theBlackSupermanSuitGivesTheSameBonuses(GameTestHelper helper) {
+		ServerPlayer p = hero(helper);
+		Kryptonian.setSolarGainForTests(p, 6f);
+		SupermanSuitItem[][] outfits = { { SupermanSuit.CHESTPLATE, SupermanSuit.LEGGINGS }, { SupermanSuit.BLACK_CHESTPLATE, SupermanSuit.BLACK_LEGGINGS },
+				{ SupermanSuit.BLACK_CHESTPLATE, SupermanSuit.LEGGINGS }, { SupermanSuit.CHESTPLATE, SupermanSuit.BLACK_LEGGINGS } };
+		for (SupermanSuitItem[] o : outfits) {
+			String why = o[0] + " + " + o[1];
+			p.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+			p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(o[0]));
+			helper.assertTrue(SupermanSuit.wearsCape(p) && SupermanSuit.isBlack(p.getItemBySlot(EquipmentSlot.CHEST)) == o[0].black(), why + ": its own cape");
+			helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 6f) < 1e-4f, why + ": one piece alone adds nothing");
+			p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(o[1]));
+			helper.assertTrue(SupermanSuit.fullSuitWorn(p) && Math.abs(Kryptonian.solarGainPerSecond(p) - 6f * 1.3f) < 1e-4f, why + ": the full suit, +30%");
+			for (EquipmentSlot slot : new EquipmentSlot[] { EquipmentSlot.CHEST, EquipmentSlot.LEGS }) {
+				p.getItemBySlot(slot).setDamageValue(10);
+			}
+			SupermanSuit.sunRepair(p);
+			helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() == 10 - SupermanSuit.SUN_REPAIR_AMOUNT
+					&& p.getItemBySlot(EquipmentSlot.LEGS).getDamageValue() == 10 - SupermanSuit.SUN_REPAIR_AMOUNT, why + ": the sun mends both");
+		}
+		Kryptonian.setSolarGainForTests(p, null);
+		Kryptonian.revoke(p);
+		Kryptonian.tick(p);
+		helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && p.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "without the power it slips off");
+		helper.assertFalse(p.inventoryMenu.getSlot(6).mayPlace(new ItemStack(SupermanSuit.BLACK_CHESTPLATE)), "and cannot go back on");
+		helper.succeed();
+	}
+
 	private static int count(GameTestHelper helper, BlockPos center, net.minecraft.world.level.block.Block block) {
 		int n = 0;
 		for (BlockPos p : BlockPos.betweenClosed(center.offset(-5, -5, -5), center.offset(5, 5, 5))) {
