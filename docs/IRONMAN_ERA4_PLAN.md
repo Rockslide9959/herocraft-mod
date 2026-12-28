@@ -165,8 +165,12 @@ Not measured: the Mk XIX and XX (the run was stopped), swarms on their own, norm
 The user picked skin A for all five ("All A"), then gave their own for two: the Mk XVII wears "Iron Man Model 37 - Bleeding Edge Armor", the Mk XX "Iron Man Model 63" (red, gold and grey with white lights; it is no longer the black and gold suit). XVI, XVIII and XIX keep A. Sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
 Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, the hot colour), `IronManFlightLook.thrustColour`, the shield styles in `IronManArmoury`. Icons: `im_suit_icons.js`; damage: `make_im_battle_damage.js`.
 
-## Waiting for the user (2026-12-28)
+## Chest units (built 2026-12-28; the user: "yes build the new chest units")
+- Six units after the films and comics, one per suit, the Mk XII's too. Shapes: `client/ironman/nano/NanoUnits` (what each is based on: `scratchpad/v01811/nanotech_era/previews_v2/UNITS.md`).
+- One unit from start to end: it waits on the chest, opens as the suit grows, rides up on the breastplate and stays there as the reactor. While the suit grows or comes off `NanoPainter.unit` draws it; on the finished suit `NanoUnitLayer` (players, stands, standing suits, the HUD figure): pieces worked out once per suit.
+- The reactor painted on the skin lies under it; where the outline leaves some bare, `NanoUnits.cover` puts a strip of plate over it. The skin files are untouched (pets still show the painted one).
+- A standing Mk XII whose front is open, or that comes off plate by plate, shows the painted one: the breastplate is in two halves there.
+- It goes dark on a standing suit without power and flickers with a battered suit, like the painted lights. A worn suit with an empty reactor keeps it lit, as before.
 
-- Five different suit-ups (one per suit) and six new chest units after the films and comics (the Mk XII's too): films and pictures only, nothing in the game. Geometry, films and what each unit is based on: `scratchpad/v01811/nanotech_era/previews_v2/` (`NanoUnits.java`, `EraPreview.java`, `UNITS.md`).
-- In both, the unit rides up onto the breastplate and stays there as the suit's reactor. In the game the skin's own painted reactor must be hidden under it (seen for a moment on the Mk XX as its plates slam shut).
-- New skins of the Mk VI, XVII and XX seen in the game: worn, from inside, slim and wide, helmet open, HUD figure, inventory; Mk VI also on a dog.
+## Five suit-ups (approved 2026-12-28, being built)
+As in `scratchpad/v01811/nanotech_era/previews_v2` (`EraPreview.java`): XVI veins, gold skin, red armour (3.5 s); XVII a tap and a dark wave, helmet last (2.5 s); XVIII liquid silver (2 s); XIX hexagons flip (1.5 s); XX a gold pulse, plates snap (1 s).

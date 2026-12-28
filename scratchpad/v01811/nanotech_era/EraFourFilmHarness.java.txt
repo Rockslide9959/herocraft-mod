@@ -293,6 +293,178 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 	}
 
+	/** The six chest units: on the finished suit (player, stand, slim, wide), coming off, waiting (front, side, over a chestplate, inventory), growing back. */
+	private static int units(Minecraft mc, int t) {
+		for (String id : new String[] { "mark_17", "mark_16", "mark_18", "mark_19", "mark_20", "mark_12" }) {
+			Vec3 near = b(0.35, 1.45, -1.55), mid = b(0, 1.22, 0), side = b(1.5, 1.35, -0.75);
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, p.getBoundingBox().inflate(40)).forEach(e -> e.discard());
+					home(p);
+					p.getInventory().clearContent();
+					wear(p);
+					var stand = EntityType.ARMOR_STAND.create(p.serverLevel());
+					Vec3 at = b(-1.2, 0, 0);
+					stand.moveTo(at.x, at.y, at.z, 180f, 0f);
+					for (int i = 0; i < 4; i++) {
+						stand.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+					}
+					p.serverLevel().addFreshEntity(stand);
+				});
+				cam(near, mid);
+			});
+			at(t + 30, () -> shot(mc, id + "_1_worn"));
+			at(t + 31, () -> cam(side, mid));
+			at(t + 35, () -> shot(mc, id + "_2_worn_side"));
+			at(t + 36, () -> cam(b(-0.4, 1.6, -2.6), b(-0.6, 1.05, 0)));
+			at(t + 40, () -> shot(mc, id + "_3_stand"));
+			at(t + 41, () -> {
+				server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 8.5, 180f, 0f));
+				others(mc, true);
+				cam(b(0.2, 1.6, -2.2), b(0, 1.15, 0));
+			});
+			at(t + 52, () -> shot(mc, id + "_4_slim_and_wide"));
+			at(t + 53, () -> {
+				others(mc, false);
+				server(mc, EraFourFilmHarness::home);
+				cam(near, mid);
+			});
+			at(t + 60, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+			at(t + 90, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+			at(t + 80, () -> shot(mc, id + "_5_off_a"));
+			at(t + 92, () -> shot(mc, id + "_5_off_b"));
+			at(t + 170, () -> shot(mc, id + "_6_waiting"));
+			at(t + 171, () -> cam(side, mid));
+			at(t + 175, () -> shot(mc, id + "_7_waiting_side"));
+			at(t + 176, () -> {
+				cam(near, mid);
+				server(mc, p -> p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE)));
+			});
+			at(t + 184, () -> shot(mc, id + "_8_over_iron"));
+			at(t + 185, () -> server(mc, p -> p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY)));
+			at(t + 190, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+			at(t + 192, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+			at(t + 206, () -> shot(mc, id + "_9_on_a"));
+			at(t + 218, () -> shot(mc, id + "_9_on_b"));
+			at(t + 230, () -> shot(mc, id + "_9_on_c"));
+			at(t + 290, () -> shot(mc, id + "_9_on_done"));
+			t += 294;
+		}
+		return t;
+	}
+
+	/** Looking down at the unit from inside: worn, coming off, waiting, growing. */
+	private static int unitsDown(Minecraft mc, int t) {
+		for (String id : new String[] { "mark_17", "mark_16", "mark_20" }) {
+			at(t, () -> {
+				suit = id;
+				lockPitch = 68f;
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+				server(mc, p -> {
+					Nanites.foldAll(p);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+					home(p);
+					p.getInventory().clearContent();
+					wear(p);
+				});
+			});
+			at(t + 40, () -> shot(mc, id + "_a_worn"));
+			at(t + 41, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+			for (int i = 0; i < 6; i++) {
+				int n = i;
+				at(t + 56 + i * 8, () -> shot(mc, id + "_b_off_" + (char) ('a' + n)));
+			}
+			at(t + 80, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+			at(t + 160, () -> shot(mc, id + "_c_waiting"));
+			at(t + 161, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+			at(t + 163, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+			for (int i = 0; i < 6; i++) {
+				int n = i;
+				at(t + 172 + i * 12, () -> shot(mc, id + "_d_on_" + (char) ('a' + n)));
+			}
+			t += 270;
+		}
+		at(t, () -> lockPitch = 0f);
+		return t + 1;
+	}
+
+	/** What the first round of unit pictures missed: worn close up, battered, without power, from inside; the Mk XII folded, growing back and cloaked. */
+	private static int unitsMore(Minecraft mc, int t) {
+		for (String id : new String[] { "mark_12", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" }) {
+			boolean wraith = id.equals("mark_12");
+			Vec3 near = b(0.2, 1.3, -1.15), mid = b(0, 1.22, 0);
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					home(p);
+					p.getInventory().clearContent();
+					wear(p);
+				});
+				cam(near, mid);
+			});
+			at(t + 40, () -> shot(mc, id + "_a_worn"));
+			at(t + 41, () -> server(mc, p -> IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) * 0.12f)));
+			at(t + 50, () -> shot(mc, id + "_b_battered"));
+			at(t + 51, () -> server(mc, p -> {
+				wear(p);
+				IronManEnergy.setEnergy(p, suit, 0f);
+			}));
+			at(t + 60, () -> shot(mc, id + "_c_no_power"));
+			at(t + 61, () -> server(mc, EraFourFilmHarness::wear));
+			at(t + 66, () -> {
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+				server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 70f));
+			});
+			at(t + 76, () -> shot(mc, id + "_d_inside_worn"));
+			if (wraith) {
+				at(t + 77, () -> {
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					server(mc, p -> {
+						home(p);
+						p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_MK5_CLOAKED, true);
+					});
+				});
+				at(t + 97, () -> shot(mc, id + "_e_cloaked"));
+				at(t + 98, () -> server(mc, p -> p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_MK5_CLOAKED, false)));
+				at(t + 118, () -> server(mc, p -> com.projecthero.mod.ironman.nano.NanoUnit.fold(p)));
+				at(t + 128, () -> shot(mc, id + "_f_off_a"));
+				at(t + 150, () -> shot(mc, id + "_f_off_b"));
+				at(t + 170, () -> shot(mc, id + "_f_off_c"));
+				at(t + 230, () -> shot(mc, id + "_g_waiting"));
+				at(t + 231, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				at(t + 240, () -> shot(mc, id + "_h_inside_waiting"));
+				at(t + 241, () -> {
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					server(mc, p -> com.projecthero.mod.ironman.nano.NanoUnit.unfold(p));
+				});
+				at(t + 255, () -> shot(mc, id + "_i_on_a"));
+				at(t + 285, () -> shot(mc, id + "_i_on_b"));
+				at(t + 310, () -> shot(mc, id + "_i_on_c"));
+				at(t + 335, () -> shot(mc, id + "_i_on_done"));
+				t += 340;
+			} else {
+				at(t + 77, () -> {
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					server(mc, EraFourFilmHarness::home);
+				});
+				at(t + 80, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+				for (int i = 0; i < 5; i++) {
+					int n = i;
+					at(t + 96 + i * 6, () -> shot(mc, id + "_f_off_" + (char) ('a' + n)));
+				}
+				at(t + 112, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+				at(t + 190, () -> shot(mc, id + "_g_waiting"));
+				at(t + 191, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				at(t + 200, () -> shot(mc, id + "_h_inside_waiting"));
+				t += 204;
+			}
+		}
+		return t;
+	}
+
 	/** Every new skin where it shows: worn (front, back, inside), on slim and wide players, helmet open, inventory, standing by itself, on a dog. */
 	private static int skins(Minecraft mc, int t) {
 		for (String id : new String[] { "mark_2", "mark_17", "mark_20" }) {
@@ -836,6 +1008,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				k = switch (part) {
 					case "looks" -> looks(mc, k);
 					case "skins" -> skins(mc, k);
+					case "units" -> units(mc, k);
+					case "units2" -> unitsMore(mc, k);
+					case "units3" -> unitsDown(mc, k);
 					case "suitup" -> suitUps(mc, k);
 					case "cost" -> cost(mc, k);
 					case "moves" -> moves(mc, k);

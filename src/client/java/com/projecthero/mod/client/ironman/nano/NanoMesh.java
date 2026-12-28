@@ -177,10 +177,10 @@ final class NanoMesh {
 		}
 	}
 
-	/** The soft light in front of the unit's reactor: one additive square of a round glow texture. */
+	/** The soft light in front of the unit: one additive square of a round glow texture. */
 	void unitGlow(VertexConsumer soft, Matrix4f body, double clear, int overlay) {
-		float s = (1.5f + unitLight * .9f) / 16f, y = (24f - 20.95f) / 16f, z = (float) (-3.4 - clear) / 16f;
-		int argb = (int) (Math.min(1f, unitLight * .55f) * 170) << 24 | unitHue;
+		float s = (2.1f + unitLight * 1.3f) / 16f, y = (24f - 20.4f) / 16f, z = (float) (-3.2 - clear) / 16f;
+		int argb = (int) (Math.min(1f, unitLight * .30f) * 170) << 24 | unitHue;
 		soft.addVertex(body, -s, y - s, z).setColor(argb).setUv(0f, 0f).setOverlay(overlay).setLight(0xF000F0).setNormal(0f, 1f, 0f);
 		soft.addVertex(body, s, y - s, z).setColor(argb).setUv(1f, 0f).setOverlay(overlay).setLight(0xF000F0).setNormal(0f, 1f, 0f);
 		soft.addVertex(body, s, y + s, z).setColor(argb).setUv(1f, 1f).setOverlay(overlay).setLight(0xF000F0).setNormal(0f, 1f, 0f);
