@@ -333,7 +333,7 @@ final class LatveriaActs {
 		at(5, () -> server(p -> {
 			p.setAttached(LatveriaDefence.SEEN, true);
 			ServerLevel l = LatveriaSite.home(p.server);
-			Vec3 at = inCastle(l, 120.5, 74, 160);
+			Vec3 at = inCastle(l, 120.5, 71, 171);
 			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
 		}));
 		at(300, () -> server(p -> {
