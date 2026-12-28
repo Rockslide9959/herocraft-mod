@@ -274,6 +274,15 @@ public final class Nanites {
 	}
 
 	/**
+	 * Would the worn nanotech suit stop its share of a hit like this right now? For enemies whose blows otherwise always do a least damage: they
+	 * ask before the hit, because it can cost the last nanites. False when the suit is empty or not whole.
+	 */
+	public static boolean shrugs(ServerPlayer p, DamageSource source) {
+		String suit = IronManDamage.absorbable(source) && TonyStark.hasPower(p) ? worn(p) : null;
+		return suit != null && stage(p, suit) != EMPTY && IronManArmor.wearingFullSuit(p, suit);
+	}
+
+	/**
 	 * A hit on the worn suit: {@code raw} before armour, {@code landed} after armour, Resistance and Protection. Returns what the wearer
 	 * takes and wears the nanites. {@code landed} unchanged for anything that isn't a nanotech suit's business (falls, drowning, the void,
 	 * {@code /kill}).

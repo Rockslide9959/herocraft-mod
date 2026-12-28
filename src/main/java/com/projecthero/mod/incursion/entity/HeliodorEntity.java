@@ -764,15 +764,22 @@ public class HeliodorEntity extends Monster {
 		return l;
 	}
 
-	/** Whatever they are made of, a third of it gets through; whatever they are not, never more than two fifths of them. */
+	/**
+	 * Whatever they are made of, a third of it gets through; whatever they are not, never more than two fifths of them. Only a nanotech suit
+	 * (Mk XVI to XX) keeps what it stops by itself (user, 2026-12-28).
+	 */
 	public static boolean strike(LivingEntity e, DamageSource source, float damage) {
 		damage = Math.min(damage, e.getMaxHealth() * 0.4f);
 		if (!(e instanceof ServerPlayer p)) {
 			return e.hurt(source, damage);
 		}
+		boolean suit = com.projecthero.mod.ironman.nanite.Nanites.shrugs(p, source); // before the hit: it may take the last nanites
 		float had = HulkbusterShield.vitality(p) + p.getAbsorptionAmount();
 		if (!p.hurt(source, damage)) {
 			return false;
+		}
+		if (suit) {
+			return true;
 		}
 		float lost = had - HulkbusterShield.vitality(p) - p.getAbsorptionAmount(), least = damage * 0.33f;
 		if (lost >= 0 && lost < least && !p.isBlocking() && p.isAlive()) {
