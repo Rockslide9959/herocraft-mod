@@ -2,7 +2,7 @@
 
 Status (2026-12-26): in the game since v0.18.11. The user approved the preview film ("I like the nanotechnology suit up build preview, build it
 please") with one change: "make the skeleton like Grey nanotech underarmour". It is the first suit in the mod to use nanotech, as another way
-to take the Mark 12 off and put it back on. Redone on 2026-12-27: 4 s each way in three phases, the under-armour as pixels on the skin (films: `docs/screenshots/v0.18.11/mk12_nanotech/`).
+to take the Mark 12 off and put it back on. Redone on 2026-12-27: 4 s each way in three phases, the under-armour as pixels on the skin (films: `docs/screenshots/v0.18.11/mk12_nanotech/redo/`).
 
 **What it folds into:** a chest unit. Slim, dark navy, eight-sided, four claws, a small red reactor light and a red light bar under it, 3.7 x 5.2
 model pixels and about 1 pixel thick, on the breastbone exactly where the suit's own reactor is. Everything can grow out from that one point.
