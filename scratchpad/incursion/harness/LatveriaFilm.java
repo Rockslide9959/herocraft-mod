@@ -135,4 +135,97 @@ final class LatveriaFilm {
 		}
 		at(40, () -> mc.stop());
 	}
+
+	/** One film: the camera glides through these points (tick, eye, look; the land's coordinates, eye y 0 = walking on the street). */
+	private static void fly(String name, int load, double[][] k) {
+		double[] a = k[0];
+		at(10, () -> server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			Vec3 e = eye(l, a[1], a[2], a[3]);
+			p.teleportTo(l, e.x, e.y - 1.62, e.z, 180, 0);
+		}));
+		at(load, () -> {
+			own();
+			film(name, 1.5, 10);
+		});
+		int len = (int) k[k.length - 1][0];
+		double[] walk = { Double.NaN };
+		for (int t = 0; t <= len; t++) {
+			int now = t;
+			at(1, () -> {
+				int i = 0;
+				while (i < k.length - 2 && k[i + 1][0] <= now) {
+					i++;
+				}
+				double q = (now - k[i][0]) / (k[i + 1][0] - k[i][0]);
+				double[] c = new double[7];
+				for (int d = 1; d < 7; d++) { // Catmull-Rom
+					double p0 = k[Math.max(0, i - 1)][d], p1 = k[i][d], p2 = k[i + 1][d], p3 = k[Math.min(k.length - 1, i + 2)][d];
+					c[d] = .5 * (2 * p1 + (p2 - p0) * q + (2 * p0 - 5 * p1 + 4 * p2 - p3) * q * q + (3 * p1 - p0 - 3 * p2 + p3) * q * q * q);
+				}
+				ServerLevel l = LatveriaSite.home(mc.getSingleplayerServer());
+				Vec3 e = eye(l, c[1], k[i][2] == 0 ? 0 : c[2], c[3]), look = Latveria.at(l, new Vec3(c[4], c[5], c[6]));
+				if (k[i][2] == 0) { // steps in the street come softly
+					walk[0] = Double.isNaN(walk[0]) ? e.y : walk[0] + (e.y - walk[0]) * .18;
+					e = new Vec3(e.x, walk[0], e.z);
+				}
+				Vec3 d = look.subtract(e);
+				mc.player.setDeltaMovement(Vec3.ZERO);
+				mc.player.setPos(e.x, e.y - 1.62, e.z);
+				float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+				mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot()));
+				mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));
+			});
+		}
+		at(4, IncursionFilm::stop);
+	}
+
+	private static Vec3 eye(ServerLevel l, double x, double y, double z) {
+		return Latveria.at(l, new Vec3(x, y, z)).add(0, y == 0 ? 1.7 : 0, 0);
+	}
+
+	/** The five films the user gets. */
+	static void films() {
+		at(20, () -> {
+			own();
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(16);
+			mc.options.simulationDistance().set(8);
+			mc.options.fov().set(75);
+			mc.options.broadcastOptions();
+			for (String c : new String[] { "gamerule doMobSpawning false", "gamerule projectheroSpawnCallings false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "time set 1800" }) {
+				cmd(c);
+			}
+			server(p -> p.setGameMode(GameType.SPECTATOR));
+		});
+		if (!what.endsWith("throne")) {
+			fly("a_flying_in", 900, new double[][] { { 0, 640, 215, 1010, 560, 140, 640 }, { 110, 560, 185, 850, 540, 150, 560 }, { 210, 440, 165, 720, 545, 185, 440 }, { 310, 425, 200, 560, 556, 205, 420 }, { 420, 520, 245, 545, 560, 205, 400 }, { 520, 660, 230, 560, 580, 195, 410 } });
+			fly("c_walk_through_doomstadt", 300, new double[][] { { 0, 452, 0, 792, 451, 97, 770 }, { 60, 451, 0, 776, 448, 98, 752 }, { 120, 447, 0, 760, 453, 99, 738 }, { 180, 453, 0, 742, 449, 100, 718 }, { 240, 449, 0, 722, 438, 102, 700 }, { 300, 438, 0, 704, 432, 104, 680 }, { 350, 432, 0, 689, 445, 112, 620 }, { 420, 431, 0, 686, 490, 160, 500 }, { 500, 430.5, 0, 683, 508, 180, 480 } });
+			at(5, () -> server(p -> {
+				ServerLevel l = LatveriaSite.home(p.server);
+				Vec3 b = Latveria.at(l, Latveria.places(l).balcony());
+				p.teleportTo(l, b.x, b.y + 6, b.z, 180, 0);
+			}));
+			at(200, () -> server(p -> {
+				ServerLevel l = (ServerLevel) p.level();
+				Vec3 b = Latveria.at(l, new Vec3(488.5, 187, 513.5));
+				var doom = com.projecthero.mod.incursion.IncursionItems.DOOM.create(l);
+				doom.setNoAi(true);
+				doom.moveTo(b.x, b.y, b.z, 25, 5);
+				doom.yBodyRot = doom.yHeadRot = 25;
+				l.addFreshEntity(doom);
+			}));
+			fly("d_from_dooms_balcony", 300, new double[][] { { 0, 499.5, 190, 495, 484, 184, 530 }, { 90, 497, 192.5, 498.5, 466, 150, 600 }, { 200, 494, 196, 502, 458, 128, 620 }, { 300, 484, 196, 520, 436, 95, 660 } });
+			at(5, () -> {
+				cmd("time set 18000");
+				cmd("weather thunder 100000");
+			});
+			fly("b_castle_at_night_in_the_rain", 300, new double[][] { { 0, 500, 128, 660, 552, 205, 420 }, { 130, 548, 150, 625, 556, 208, 420 }, { 260, 610, 172, 600, 560, 212, 410 } });
+			at(5, () -> cmd("weather clear 100000"));
+		}
+		at(5, () -> cmd("kill @e[type=projecthero:incursion_doom]"));
+		LatveriaActs.sit();
+		fly("e_throne_hall", 100, new double[][] { { 0, 620.5, 174, 392, 620.5, 184, 306 }, { 100, 616, 174.5, 366, 620.5, 183, 306 }, { 200, 620.5, 174, 340, 620.5, 179, 306 }, { 280, 620.5, 174.2, 324, 620.5, 176.5, 306 } });
+		at(40, () -> mc.stop());
+	}
 }

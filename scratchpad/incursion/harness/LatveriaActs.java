@@ -326,6 +326,20 @@ final class LatveriaActs {
 	}
 
 	/** The witches' tricks, the throne, scene 13 and what Doom stole. */
+	/** Doom on his throne, nobody to fight yet. */
+	static void sit() {
+		at(5, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
+			ServerLevel l = LatveriaSite.home(p.server);
+			Vec3 at = inCastle(l, 120.5, 74, 160);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(300, () -> server(p -> {
+			countdown(p);
+			com.projecthero.mod.incursion.latveria.LatveriaCastle.force(p.serverLevel(), 2);
+		}));
+	}
+
 	static void castle() {
 		prepare();
 		at(10, () -> server(p -> {
