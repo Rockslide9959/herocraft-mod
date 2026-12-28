@@ -23,7 +23,7 @@ const MIX = {
 	cobble: [['cobblestone', 50], ['stone', 14], ['andesite', 22], ['mossy_cobblestone', 14]],
 	footing: [['cobblestone', 40], ['stone_bricks', 24], ['andesite', 16], ['cobbled_deepslate', 20]],
 	townwall: [['stone_bricks', 40], ['cobblestone', 22], ['andesite', 16], ['cracked_stone_bricks', 14], ['tuff_bricks', 8]],
-	plaster: [['white_terracotta', 60], ['calcite', 25], ['smooth_sandstone', 15]], plaster2: [['calcite', 55], ['diorite', 25], ['white_terracotta', 20]], plaster3: [['light_gray_terracotta', 45], ['mud_bricks', 25], ['packed_mud', 30]], plaster4: [['smooth_sandstone', 50], ['white_terracotta', 30], ['sandstone', 20]],
+	plaster: [['white_terracotta', 92], ['smooth_sandstone', 8]], plaster2: [['calcite', 74], ['mushroom_stem', 26]], plaster3: [['packed_mud', 62], ['mud_bricks', 38]], plaster4: [['smooth_sandstone', 66], ['mushroom_stem', 34]],
 	brickwall: [['bricks', 64], ['mud_bricks', 22], ['granite', 14]],
 	roofdark: [['dark_oak_planks', 100]], hay: [['hay_block', 100]],
 };

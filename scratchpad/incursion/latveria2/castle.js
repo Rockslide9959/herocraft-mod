@@ -68,7 +68,7 @@ function front(u0, u1, v, ridge) {
 }
 /** The round balcony of picture 1 and its door. */
 function balcony(u, v) {
-	const cv = v + 19, y = 186, r = 10; for (let z = v + 9; z <= cv + r + 1; z++) for (let x = u - r - 1; x <= u + r + 1; x++) { const l = Math.hypot(x - u, Math.max(0, z - cv)), t = Math.hypot(x - u, z - v); if (l > r + .4 || t < 12.6) continue; set(x, y, z, l > r - .7 ? '@trim' : '@floor'); for (let q = y - 1; q > y - 14; q--) { const k = (y - q) * .85; if (l < r - k) set(x, q, z, l > r - k - 1.2 && q % 3 === 0 ? '@trim' : '@wall'); } if (l > r - .6) { set(x, y + 1, z, '@wall'); set(x, y + 2, z, 'polished_blackstone_brick_slab[type=bottom]'); } }
+	const cv = v + 19, y = 186, r = 10; for (let z = v + 9; z <= cv + r + 1; z++) for (let x = u - r - 1; x <= u + r + 1; x++) { const l = Math.hypot(x - u, Math.max(0, z - cv)), t = Math.hypot(x - u, z - v); if (l > r + .4 || t < 12.6) continue; set(x, y, z, l > r - .7 ? '@trim' : '@floor'); for (let q = y - 1; q > y - 14; q--) { const k = (y - q) * .85; if (l < r - k) set(x, q, z, l > r - k - 1.2 && q % 3 === 0 ? '@trim' : '@wall'); } if (l > r - .6) set(x, y + 1, z, Math.round(Math.atan2(z - cv, x - u) * r) % 5 ? 'polished_blackstone_brick_wall' : '@trim'); }
 	for (const a of [-1, 1]) { const x = u + a * r, z = cv + 1; box(x - 1, y - 2, z - 1, x + 1, y + 3, z + 1, '@wall'); box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, '@trim'); set(x, y + 5, z, 'soul_lantern[hanging=false]'); }
 	for (let z = v + 10; z <= v + 14; z++) for (let a = -3; a <= 3; a++) for (let q = 0; q < 8 - Math.abs(a) * .9; q++) { const rim = Math.abs(a) === 3 || q > 6.4 - Math.abs(a) * .9; if (get(u + a, y + 1 + q, z) > 1 || z < v + 13) set(u + a, y + 1 + q, z, rim ? '@trim' : 'air'); }
 }
