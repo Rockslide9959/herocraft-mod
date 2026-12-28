@@ -160,6 +160,7 @@ public final class IncursionClient {
 		size = turned = turnedWas = turnedAt = lift = liftWas = liftTo = shake = part = 0;
 		pace = 1;
 		OverheadEarth.drop();
+		EarthBeam.forget();
 	}
 
 	private static void tick(Minecraft mc) {
@@ -241,6 +242,28 @@ public final class IncursionClient {
 			l.away += Mth.sin(t * 3.7f) * shake;
 		}
 		return l;
+	}
+
+	/** The Earth over us, as the sky shows it just now; {@code foot}: where the machine stands. Null: none to be seen. */
+	static EarthBeam.Ball ball(float partial, Vec3 eye, Vec3 foot) {
+		Minecraft mc = Minecraft.getInstance();
+		boolean there = mc.level.dimension() == com.projecthero.mod.incursion.other.OtherEarth.DIMENSION;
+		float g = turned(partial), far = Math.max(48, mc.gameRenderer.getRenderDistance()) * 1.5f;
+		if (size <= 0) {
+			return null;
+		}
+		if (g > .06f && OverheadEarth.of(!there).ready()) {
+			OverheadEarth.Look l = there ? over(g, OtherClient.YAW, OtherClient.HEIGHT, wide(), partial, eye) : over(g, YAW, HEIGHT, size / DOME, partial, eye);
+			if (l.ground > .5f) {
+				return new EarthBeam.Ball(new Vec3(foot.x, eye.y + l.away - 3, foot.z), 0, true);
+			}
+			double sin = l.ball / (l.ball + l.away);
+			Vec3 n = new Vec3(Math.cos(l.yaw) * Math.cos(l.up), Math.sin(l.up), Math.sin(l.yaw) * Math.cos(l.up));
+			return new EarthBeam.Ball(eye.add(n.scale(far)), far * sin, false);
+		}
+		double yaw = there ? OtherClient.YAW : YAW, up = there ? OtherClient.HEIGHT : HEIGHT;
+		Vec3 n = new Vec3(Math.cos(yaw) * Math.cos(up), Math.sin(up), Math.sin(yaw) * Math.cos(up));
+		return new EarthBeam.Ball(eye.add(n.scale(far)), there ? far * wide() : far * Math.sin(Math.atan(size / DOME)), false);
 	}
 
 	/** What the crash begins with: they come together. {@code t}: seconds of the scene. False: not made yet. */
@@ -360,9 +383,10 @@ public final class IncursionClient {
 		float turn = .2f + time * 6e-6f, cs = Mth.cos(turn) * r, sn = Mth.sin(turn) * r;
 		for (int i = 0; i < 4; i++) {
 			float u = i == 0 || i == 1 ? -1 : 1, v = i == 0 || i == 3 ? 1 : -1, p = u * cs - v * sn, q = u * sn + v * cs;
-			b.addVertex(c.x + x.x * p + y.x * q, c.y + x.y * p + y.y * q, c.z + x.z * p + y.z * q).setUv((u + 1) / 2, (1 - v) / 2).setColor(235, 255, 240, al);
+			b.addVertex(c.x + x.x * p + y.x * q, c.y + x.y * p + y.y * q, c.z + x.z * p + y.z * q).setUv((u + 1) / 2, (1 - v) / 2).setColor(248, 255, 250, al);
 		}
 		draw(b);
+		air(n, c, x, y, r, seen, mc.level.getSunAngle(partial), night);
 		RenderSystem.enableCull();
 		RenderSystem.disableBlend();
 		RenderSystem.enableDepthTest();
@@ -371,6 +395,39 @@ public final class IncursionClient {
 		RenderSystem.applyModelViewMatrix();
 		RenderSystem.setShaderFogStart(fogStart);
 		RenderSystem.setShaderFogEnd(fogEnd);
+	}
+
+	/** What makes a ball of the picture: its dark side away from the sun, and the air round its edge. */
+	private static void air(Vector3f n, Vector3f c, Vector3f x, Vector3f y, float r, float seen, float sunAt, float night) {
+		Vector3f sun = new Vector3f(-Mth.sin(sunAt), Mth.cos(sunAt), .25f).normalize(), one = new Vector3f();
+		if (night > .5f) { // the sun is behind the ground: it lights the lower edge
+			sun.set(-Mth.sin(sunAt), Math.max(-.35f, Mth.cos(sunAt)), .25f).normalize();
+		}
+		RenderSystem.setShader(GameRenderer::getPositionColorShader);
+		int seg = 40, out = 12;
+		for (int pass = 0; pass < 2; pass++) {
+			if (pass == 1) {
+				RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+			}
+			BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+			for (int j = 0; j < out; j++) {
+				for (int i = 0; i < seg; i++) {
+					for (int k = 0; k < 4; k++) {
+						float q = (j + (k == 1 || k == 2 ? 1 : 0)) / (float) out, f = (float) Math.sqrt(q), a = (i + (k > 1 ? 1 : 0)) * Mth.TWO_PI / seg, p = Mth.cos(a) * f, s = Mth.sin(a) * f, z = (float) Math.sqrt(Math.max(0, 1 - f * f));
+						one.set(x).mul(p).add(y.x * s, y.y * s, y.z * s).sub(n.x * z, n.y * z, n.z * z);
+						float lit = one.dot(sun), day = Hex.smooth(-.35f, .45f, lit), rim = (1 - z) * (1 - z) * (1 - z);
+						b.addVertex(c.x + (x.x * p + y.x * s) * r, c.y + (x.y * p + y.y * s) * r, c.z + (x.z * p + y.z * s) * r);
+						if (pass == 0) {
+							b.setColor(4, 10, 26, (int) (255 * seen * (1 - day) * .62f));
+						} else {
+							b.setColor(96, 190, 255, (int) (255 * seen * rim * (.22f + .6f * day)));
+						}
+					}
+				}
+			}
+			draw(b);
+		}
+		RenderSystem.defaultBlendFunc();
 	}
 
 	private static void ring(BufferBuilder b, Vector3f c, Vector3f x, Vector3f y, float r, float a, float alpha) {
