@@ -765,6 +765,19 @@ public class IronManSentryEntity extends Entity {
 		return s;
 	}
 
+	/** v0.18.11 (user): put together beside the container at {@code box} its pieces came out of ({@code storage.StorageCall}). */
+	public static IronManSentryEntity outOfBox(ServerLevel level, ServerPlayer owner, String suitId, List<ItemStack> pieces, Vec3 at, float yaw, BlockPos box) {
+		ItemStack chest = pieces.stream().filter(st -> st.getItem() instanceof ArmorItem a && a.getType() == ArmorItem.Type.CHESTPLATE).findFirst().orElse(pieces.get(0));
+		float energy = IronManEnergy.stackEnergy(chest, suitId), integrity = IronManEnergy.stackIntegrity(chest, suitId);
+		IronManSentryEntity s = standInCrate(level, owner.getUUID(), suitId, pieces, at, yaw, integrity);
+		s.crated = false;
+		s.setEnergy(energy);
+		s.reactor = energy;
+		s.fromDock = box.immutable(); // (its orders over: to a platform, the nearer to here the better)
+		s.recordPosition(level);
+		return s;
+	}
+
 	/** Is there room for a suit to stand at {@code feet}? */
 	public static boolean roomAt(ServerLevel level, Vec3 feet) {
 		return level.noCollision(IronManEntityTypes.SENTRY.getDimensions().makeBoundingBox(feet).deflate(0.02));

@@ -420,7 +420,7 @@ public final class EraThreeLegion {
 	/** v0.18.11 (user: "Yes, C looking up"): fewer than three and more to be had = call them in; else gather; all gathered = dismissed. */
 	private static Next next(ServerPlayer p, List<IronManSentryEntity> squad) {
 		int waiting = LegionCalls.waiting(p), have = squad.size() + waiting;
-		int more = have >= SQUAD ? 0 : Math.min(SQUAD - have, LegionCalls.ready(p).size());
+		int more = have >= SQUAD ? 0 : Math.min(SQUAD - have, LegionCalls.ready(p).size() + LegionCalls.stored(p).size());
 		if (more > 0) {
 			return new Next(LegionCalls.Up.CALL, more);
 		}

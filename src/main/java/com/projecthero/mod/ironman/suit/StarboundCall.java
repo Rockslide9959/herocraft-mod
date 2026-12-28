@@ -44,7 +44,10 @@ public final class StarboundCall {
 	private static final int LOCATE_TICKS = 240, SEARCH_TICKS = 1200;
 
 	/** The Mk XIII somewhere else: a sentry ({@code sentry}), or racked at {@code pos}. {@code charge} / {@code integrity} below 0 = not known. */
-	private record Abroad(UUID sentry, ResourceKey<Level> level, BlockPos pos, float charge, float integrity) {
+	private record Abroad(UUID sentry, ResourceKey<Level> level, BlockPos pos, float charge, float integrity, com.projecthero.mod.ironman.storage.StoredSuits.Note stored) {
+		Abroad(UUID sentry, ResourceKey<Level> level, BlockPos pos, float charge, float integrity) {
+			this(sentry, level, pos, charge, integrity, null);
+		}
 	}
 
 	private record Job(Abroad suit, ResourceKey<Level> to, StarboundRoute route, float cost, int start, com.projecthero.mod.ironman.entity.SentryDuty duty) {
@@ -141,6 +144,13 @@ public final class StarboundCall {
 				if (e.pieceMask() == 15 && EraThree.STARBOUND.equals(e.suitId()) && (best == null || charge > best.charge())
 						&& !StarkSuitReturnQueue.get(level).hasPendingFor(level, e.blockPos())) {
 					best = new Abroad(null, level.dimension(), e.blockPos(), charge, e.suitIntegrity() / IronManEnergy.maxIntegrity(EraThree.STARBOUND));
+				}
+			}
+		}
+		for (ServerLevel level : best == null ? server.getAllLevels() : List.<ServerLevel>of()) { // v0.18.11 (user): last, one in a chest
+			for (com.projecthero.mod.ironman.storage.StoredSuits.Note n : level == p.level() || !StarboundRoute.open(level.dimension()) ? List.<com.projecthero.mod.ironman.storage.StoredSuits.Note>of() : com.projecthero.mod.ironman.storage.StorageCall.in(p, level)) {
+				if (n.whole() && EraThree.STARBOUND.equals(n.suitId()) && best == null) {
+					best = new Abroad(null, level.dimension(), n.at().pos(), n.charge(), n.integrity(), n);
 				}
 			}
 		}
@@ -298,6 +308,10 @@ public final class StarboundCall {
 			return;
 		}
 		JOBS.remove(p.getUUID());
+		if (j.suit().stored() != null) {
+			com.projecthero.mod.ironman.storage.StorageCall.start(p, j.suit().stored(), new OutOfBox(j.to(), j.route().legs(), j.cost(), j.duty())); // (a line has said why not)
+			return;
+		}
 		if (racked) {
 			s = LegionCalls.offRack(p, level, j.suit().pos(), EraThree.STARBOUND, j.cost());
 			if (s == null) {
@@ -313,6 +327,32 @@ public final class StarboundCall {
 		} else if (!refuses(p, s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.powered() ? s.integrity() : 0f, j.cost())) {
 			s.crossTo(p, j.cost(), new ArrayList<>(j.route().legs()));
 			s.afterwards(j.duty());
+		}
+	}
+
+	/** Out of a chest in its own dimension, and through to this one. */
+	private record OutOfBox(ResourceKey<Level> to, List<StarboundRoute.Leg> legs, float share, com.projecthero.mod.ironman.entity.SentryDuty duty)
+			implements com.projecthero.mod.ironman.storage.StorageCall.Job {
+		@Override
+		public boolean wanted(ServerPlayer p, ServerLevel box) {
+			return p.level().dimension() == to && TonyStark.hasPower(p) && (duty != null || !IronManArmor.wearingAnyIronMan(p));
+		}
+
+		@Override
+		public boolean go(ServerPlayer p, IronManSentryEntity s) {
+			s.crossTo(p, share, new ArrayList<>(legs));
+			s.afterwards(duty);
+			return true;
+		}
+
+		@Override
+		public float cost(ServerPlayer p, BlockPos from) {
+			return share;
+		}
+
+		@Override
+		public boolean toOwner() {
+			return duty == null;
 		}
 	}
 

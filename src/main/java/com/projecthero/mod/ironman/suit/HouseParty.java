@@ -76,7 +76,7 @@ public final class HouseParty {
 	private HouseParty() {
 	}
 
-	private record Guest(String suitId, IronManSentryEntity out, BlockPos rack, float charge) {
+	private record Guest(String suitId, IronManSentryEntity out, BlockPos rack, com.projecthero.mod.ironman.storage.StoredSuits.Note stored, float charge) {
 	}
 
 	/** Ticks until the next one, 0 = now (or while one is on). */
@@ -91,17 +91,25 @@ public final class HouseParty {
 		for (IronManSentryEntity s : SuitErrands.out(p)) {
 			float charge = Math.min(s.energy(), s.reactorCharge()) / Math.max(1f, IronManEnergy.capacity(s.suitId()));
 			if (SentrySend.kind(s.suitId()) && SuitErrands.free(s) && !s.isOpen() && !s.crated() && s.command() == null && s.powered() && !s.wrecked() && charge >= COST + 0.05f) {
-				out.add(new Guest(s.suitId(), s, null, charge));
+				out.add(new Guest(s.suitId(), s, null, null, charge));
 			}
 		}
 		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(level).platformsFor(p.getUUID(), level.dimension())) {
 			float charge = e.suitEnergy() / Math.max(1f, IronManEnergy.capacity(e.suitId()));
 			if (e.pieceMask() == 15 && e.ownedBy(p.getUUID()) && SentrySend.kind(e.suitId()) && e.suitIntegrity() > 0f && charge >= COST + 0.05f
 					&& !StarkSuitReturnQueue.get(level).hasPendingFor(level, e.blockPos())) {
-				out.add(new Guest(e.suitId(), null, e.blockPos().immutable(), charge));
+				out.add(new Guest(e.suitId(), null, e.blockPos().immutable(), null, charge));
 			}
 		}
 		out.sort(Comparator.comparingDouble(g -> -g.charge));
+		List<Guest> boxed = new ArrayList<>(); // v0.18.11 (user): and out of chests, after all the others
+		for (com.projecthero.mod.ironman.storage.StoredSuits.Note n : com.projecthero.mod.ironman.storage.StorageCall.here(p)) {
+			if (n.whole() && SentrySend.kind(n.suitId()) && n.integrity() > 0f && n.charge() >= COST + 0.05f) {
+				boxed.add(new Guest(n.suitId(), null, null, n, n.charge()));
+			}
+		}
+		boxed.sort(Comparator.comparingDouble(g -> -g.charge));
+		out.addAll(boxed);
 		return out.size() > MOST ? new ArrayList<>(out.subList(0, MOST)) : out;
 	}
 
@@ -136,6 +144,8 @@ public final class HouseParty {
 			SentryDuty duty = SentryDuty.party(p.position(), id, slot++, g.out);
 			if (g.out != null) {
 				g.out.giveDuty(duty, COST);
+			} else if (g.stored != null) {
+				com.projecthero.mod.ironman.storage.StorageCall.start(p, g.stored, com.projecthero.mod.ironman.storage.StorageCall.duty(duty));
 			} else {
 				SuitErrands.ask(p, g.suitId, g.rack, duty);
 			}
@@ -235,6 +245,7 @@ public final class HouseParty {
 			return;
 		}
 		SuitErrands.partyOver(owner);
+		com.projecthero.mod.ironman.storage.StorageCall.partyOver(server, owner);
 		if (p != null) {
 			waitFrom(p);
 		}

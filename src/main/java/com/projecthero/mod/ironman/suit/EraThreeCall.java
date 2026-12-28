@@ -103,7 +103,7 @@ public final class EraThreeCall {
 	}
 
 	public static boolean onItsWay(ServerPlayer p) {
-		return TRIPS.containsKey(p.getUUID()) || StarboundCall.coming(p);
+		return TRIPS.containsKey(p.getUUID()) || StarboundCall.coming(p) || com.projecthero.mod.ironman.storage.StorageCall.coming(p);
 	}
 
 	/** v0.18.11: is that one being fetched from land that is still loading? */

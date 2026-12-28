@@ -65,12 +65,20 @@ public class IronManSuitPartEntity extends Entity {
 
 	public static final int MODE_COURIER = 0;
 	public static final int MODE_HOME = 1;
+	/** v0.18.11 (user): out of a container ({@code storage.StorageCall}): it shoots out, then stands where the suit comes together. */
+	public static final int MODE_BOX = 2;
+	/** Ticks from the lid to its place. */
+	public static final int BOX_FLY = 11;
 	/** v0.14.28 send-home: each piece builds itself on the standing suit over this many ticks (boots first). */
 	public static final int HOME_BUILD_TICKS = 20;
 	/** v0.14.28 send-home: the finished suit stands this long before it takes off. */
 	public static final int HOME_HOLD_TICKS = 10;
 	/** v0.14.28 send-home: a platform out of reach -- the suit climbs this high, then goes on the return queue. */
 	public static final double HOME_SKY_CLIMB = 40.0;
+
+	// out of a container (server)
+	private BlockPos box;
+	private Vec3 boxFrom, boxTo;
 
 	// send-home state (server)
 	private BlockPos homeDock;
@@ -155,6 +163,50 @@ public class IronManSuitPartEntity extends Entity {
 		e.moveTo(at.x, at.y, at.z, yaw, 0f);
 		level.addFreshEntity(e);
 		return e;
+	}
+
+	/** v0.18.11: launch {@code piece} (the real stack; taken over) out of the container at {@code box}, to its place on a suit standing at {@code feet}. */
+	public static IronManSuitPartEntity outOfBox(ServerLevel level, ServerPlayer owner, ItemStack piece, BlockPos box, Vec3 from, Vec3 feet, float yaw) {
+		IronManSuitPartEntity e = new IronManSuitPartEntity(IronManEntityTypes.SUIT_PART, level);
+		e.ownerId = owner.getUUID();
+		e.setPiece(piece);
+		e.getEntityData().set(OWNER_ENTITY, owner.getId());
+		e.getEntityData().set(MODE, MODE_BOX);
+		e.box = box.immutable();
+		e.boxFrom = from;
+		e.boxTo = e.homeAt(feet);
+		e.moveTo(from.x, from.y, from.z, yaw, 0f);
+		level.addFreshEntity(e);
+		return e;
+	}
+
+	public boolean boxMode() {
+		return getEntityData().get(MODE) == MODE_BOX;
+	}
+
+	/** The real stack, and nothing of this entity is left. */
+	public ItemStack handOver() {
+		ItemStack stack = getEntityData().get(PIECE).copy();
+		getEntityData().set(PIECE, ItemStack.EMPTY);
+		discard();
+		return stack;
+	}
+
+	private void tickBox(ServerLevel level) {
+		if (box == null || boxFrom == null || !com.projecthero.mod.ironman.storage.StorageCall.holds(getUUID())) {
+			BlockPos to = box == null ? blockPosition() : box; // (its call is over, or the game was shut down on the way)
+			com.projecthero.mod.ironman.storage.StorageCall.giveBack(level, to, ownerId, handOver());
+			return;
+		}
+		life++;
+		float t = Math.min(1f, life / (float) BOX_FLY), e = 1 - (1 - t) * (1 - t);
+		Vec3 at = boxFrom.lerp(boxTo, e).add(0, 1.1 * 4 * e * (1 - e), 0);
+		setPos(at.x, at.y, at.z);
+		getEntityData().set(PROGRESS, t);
+		if (life == BOX_FLY) {
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.LOCK, 0.7f, 1.0f);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 6, 0.2, 0.12, 0.2, 0.05);
+		}
 	}
 
 	public boolean homeMode() {
@@ -259,9 +311,13 @@ public class IronManSuitPartEntity extends Entity {
 	public void tick() {
 		super.tick();
 		if (level().isClientSide()) {
-			if (!homeMode() || tickCount > homeTakeOffTick(4)) {
+			if (boxMode() ? progress() < 1f : !homeMode() || tickCount > homeTakeOffTick(4)) {
 				level().addParticle(ParticleTypes.END_ROD, getX(), getY(), getZ(), 0, 0, 0);
 			}
+			return;
+		}
+		if (boxMode()) {
+			tickBox((ServerLevel) level());
 			return;
 		}
 		if (homeMode()) {
@@ -536,6 +592,10 @@ public class IronManSuitPartEntity extends Entity {
 			homeSkyward = tag.getBoolean("HomeSky");
 			homeSpeed = tag.getDouble("HomeSpeed");
 		}
+		if (tag.getInt("Mode") == MODE_BOX) {
+			getEntityData().set(MODE, MODE_BOX);
+			box = BlockPos.of(tag.getLong("Box"));
+		}
 		if (tag.contains("Piece")) {
 			setPiece(ItemStack.parseOptional(registryAccess(), tag.getCompound("Piece")));
 		} else if (tag.contains("SuitId")) {
@@ -563,6 +623,10 @@ public class IronManSuitPartEntity extends Entity {
 		ItemStack stack = getEntityData().get(PIECE);
 		if (!stack.isEmpty()) {
 			tag.put("Piece", stack.save(registryAccess()));
+		}
+		if (boxMode() && box != null) {
+			tag.putInt("Mode", MODE_BOX);
+			tag.putLong("Box", box.asLong());
 		}
 		if (homeMode()) {
 			tag.putInt("Mode", MODE_HOME);

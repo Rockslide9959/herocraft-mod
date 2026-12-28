@@ -103,6 +103,22 @@ public class IronManSuitPartRenderer extends EntityRenderer<IronManSuitPartEntit
 			}
 			return;
 		}
+		if (entity.boxMode()) {
+			// v0.18.11 (user): out of a chest: small at the lid, it turns once and grows, and stands in its place on the suit
+			float p = smooth(entity.progress());
+			float size = net.minecraft.util.Mth.lerp(p, 0.35f, 1.0f);
+			pose.pushPose();
+			pose.mulPose(Axis.YP.rotationDegrees(-entity.getYRot() + (1f - p) * 360f));
+			pose.mulPose(Axis.XP.rotationDegrees((1f - p) * 70f));
+			pose.scale(size, size, size);
+			pose.translate(0.0, -com.projecthero.mod.ironman.suit.IronManSuitUpManager.slotHeight(worn), 0.0);
+			var boxed = Minecraft.getInstance().getEntityRenderDispatcher();
+			boxed.setRenderShadow(false);
+			boxed.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTicks, pose, buffers, packedLight);
+			boxed.setRenderShadow(true);
+			pose.popPose();
+			return;
+		}
 		float age = entity.tickCount + partialTicks;
 		float align = smooth((entity.progress() - 0.6f) / 0.4f);
 		float ownerYaw = 0f;
