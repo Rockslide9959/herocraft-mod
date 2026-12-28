@@ -342,6 +342,52 @@ final class LatveriaActs {
 		}));
 	}
 
+	/** Scene 13 with one hero, with four, and with the Hulk before them. */
+	static void throneView() {
+		prepare();
+		at(10, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
+			ServerLevel l = LatveriaSite.home(p.server);
+			p.setGameMode(GameType.CREATIVE);
+			Vec3 at = inCastle(l, 120.5, 71, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(900, () -> server(p -> System.out.println("[HARNESS] in the hall " + p.position())));
+		java.util.List<ServerPlayer> all = new java.util.ArrayList<>();
+		for (String take : new String[] { "one", "four", "hulk" }) {
+			at(10, () -> server(p -> {
+				if (take.equals("four")) {
+					for (String h : new String[] { "thor", "sentry", "viltrumite" }) {
+						all.add(FightActs.more(p, h));
+					}
+				}
+				if (take.equals("hulk")) {
+					p.setAttached(com.projecthero.mod.attachment.ModAttachments.HULK_STATE, new com.projecthero.mod.hulk.data.HulkState(true, true, 60, 0, 0, -100000));
+				}
+			}));
+			at(60, () -> film("s13_" + take, 1.5, 10));
+			at(4, () -> server(p -> {
+				java.util.List<ServerPlayer> who = new java.util.ArrayList<>(all);
+				who.add(0, p);
+				ServerLevel l = p.serverLevel();
+				LatveriaScenes.Cut cut = LatveriaScenes.THRONE;
+				for (int i = 0; i < who.size(); i++) {
+					double[] r = LatveriaScenes.row(i);
+					Vec3 at = Latveria.at(l, Latveria.places(l).hall()).add(r[0], 0, r[1]), body = at.add(cut.body(0, i));
+					ServerPlayer w = who.get(i);
+					w.teleportTo(l, body.x, body.y, body.z, 180, 0);
+					Cinematics.play(w, cut, at, 180, Latveria.at(l, Latveria.places(l).hallFrame()), i, null, null);
+				}
+			}));
+			at(330, IncursionFilm::stop);
+			at(10, () -> server(p -> {
+				Cinematics.stop(p);
+				all.forEach(Cinematics::stop);
+			}));
+		}
+		at(20, () -> mc.stop());
+	}
+
 	static void castle() {
 		prepare();
 		at(10, () -> server(p -> {

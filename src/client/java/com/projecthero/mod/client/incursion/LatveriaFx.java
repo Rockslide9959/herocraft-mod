@@ -156,7 +156,8 @@ public final class LatveriaFx implements CinematicFx {
 			int n = cut(t, from);
 			float c = t - from[n];
 			return cam(s, switch (n) {
-				case 0 -> keys(c, "s", k(0, TX, 71, 117.5, TX, 75.6, 88, 40), k(3.6, TX, 71.3, 110.5, TX, 74.7, 88, 36));
+				// over their heads: he and his throne stay in sight whoever stands there, one or eight, the Hulk too
+				case 0 -> keys(c, "s", k(0, TX + 1.4, 75.6, 121, TX, 74, 88, 50), k(3.6, TX + .9, 74.7, 114, TX, 73.2, 88, 48));
 				case 1 -> keys(c, "s", k(0, TX - 2.4, 71.5, 100.6, TX + .2, 71.6, 109, 50), k(1.6, TX - 1.9, 71.6, 99.8, TX + .2, 71.6, 107, 46));
 				case 2 -> keys(c, "s", k(0, TX + .8, 71.2, 101.4, TX, 73.6, 88.7, 44), k(2, TX - .9, 73.1, 94.9, TX, 73.85, 88.7, 40));
 				case 3 -> keys(c, "s", k(0, TX + 1.75, 73.12, 93.05, TX - .12, 73.7, 88.85, 36), k(2.7, TX + 1.6, 73.14, 92.65, TX - .12, 73.7, 88.85, 36));

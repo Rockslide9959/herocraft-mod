@@ -50,7 +50,7 @@ public final class Might {
 	/** What a hit written as {@code damage} does when {@code by} deals it; under 5 is what comes again and again. */
 	public static float of(Entity by, float damage) {
 		boolean tick = damage < 5;
-		return damage * (witch(by) ? tick ? WITCH_TICK : WITCH : doom(by) ? tick ? DOOM_TICK : DOOM : god(by) ? tick ? GOD_TICK : GOD : 1);
+		return damage * (witch(by) ? tick ? WITCH_TICK : WITCH : doom(by) ? tick ? DOOM_TICK : DOOM : god(by) ? (tick ? GOD_TICK : GOD) * (float) Math.max(0, com.projecthero.mod.incursion.IncursionConfig.get().godDamage) : 1);
 	}
 
 	/** {@code had}: how full the field was {@code ticks} ago. Returns what counts of {@code amount}, and how full it is then. */

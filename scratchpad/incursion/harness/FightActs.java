@@ -56,6 +56,7 @@ final class FightActs {
 		final String hero;
 		final ServerPlayer p;
 		int at, held, gap, falls;
+		boolean away;
 		float dealt, lost, last, least = 99;
 		Mob foe;
 
@@ -86,6 +87,10 @@ final class FightActs {
 			case "thor" -> new int[][] { { R, 2 }, { R, 2 }, { G, 2 }, { R, 2 }, { C, 2 }, { R, 2 }, { Z, 30 } };
 			default -> new int[][] { { R, 2 }, { R, 2 }, { G, 20 }, { R, 2 }, { C, 2 }, { R, 2 }, { Z, 30 } };
 		};
+	}
+
+	static ServerPlayer more(ServerPlayer p, String hero) {
+		return join(p.server, p.serverLevel(), p.position(), hero).p;
 	}
 
 	private static Bot join(MinecraftServer server, ServerLevel level, Vec3 at, String hero) {
@@ -201,6 +206,7 @@ final class FightActs {
 				report("in the throne world");
 			}
 			if (seen && FOES.isEmpty()) {
+				System.out.println("[HARNESS] took by move " + BY + " health " + IncursionConfig.get().godHealth + " damage " + IncursionConfig.get().godDamage);
 				report("OVER, back at " + BOTS.get(0).p.level().dimension().location() + " scene " + Cinematics.scene(BOTS.get(0).p));
 				done = true;
 				seen = false;
@@ -324,6 +330,9 @@ final class FightActs {
 		return best;
 	}
 
+	/** What each of his moves took off them, by its number. */
+	private static final java.util.TreeMap<Integer, Float> BY = new java.util.TreeMap<>();
+
 	private static void act(MinecraftServer server, Bot b) {
 		ServerPlayer p = b.p;
 		if (!p.isAlive() || p.isSpectator() || Cinematics.playing(p)) {
@@ -334,6 +343,9 @@ final class FightActs {
 		float h = p.getHealth() + p.getAbsorptionAmount();
 		if (h < b.last) {
 			b.lost += b.last - h;
+			if (throne && !FOES.isEmpty() && FOES.get(0) instanceof IncursionDoomEntity g) {
+				BY.merge(g.action(), b.last - h, Float::sum);
+			}
 			b.least = Math.min(b.least, h);
 		}
 		b.last = h;
@@ -349,6 +361,21 @@ final class FightActs {
 		}
 		boolean dodge = dodges(b);
 		Vec3 stay = dodge ? null : source(b);
+		if (throne && !FOES.isEmpty()) { // nearly down: away from him until it is better, as anybody would
+			b.away = b.away ? p.getHealth() < p.getMaxHealth() * .8f : p.getHealth() < p.getMaxHealth() * .4f;
+			Vec3 mid = Vec3.atBottomCenterOf(com.projecthero.mod.incursion.battleworld.GodArena.O), off = p.position().subtract(FOES.get(0).position()).multiply(1, 0, 1);
+			if (b.away && stay == null && !dodge) {
+				if (off.length() < 18) {
+					Vec3 to = p.position().add((off.lengthSqr() < .01 ? new Vec3(1, 0, 0) : off.normalize()).scale(.45)), r = to.subtract(mid).multiply(1, 0, 1);
+					if (r.length() > 19) { // along the edge
+						double w = Math.atan2(r.z, r.x) + .025 * (b.p.getId() % 2 == 0 ? 1 : -1);
+						to = mid.add(Math.cos(w) * 19, to.y - mid.y, Math.sin(w) * 19);
+					}
+					p.setPos(to.x, to.y, to.z);
+				}
+				return;
+			}
+		}
 		if (stay != null && p.distanceToSqr(stay) > 1.2) {
 			Vec3 go = stay.subtract(p.position()), to = p.position().add(go.normalize().scale(Math.min(.5, go.length())));
 			p.setPos(to.x, to.y, to.z);
@@ -603,6 +630,7 @@ final class FightActs {
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> follow());
 		at(10, () -> server(p -> {
 			defence = true;
+			done = false;
 			IncursionState st = IncursionState.get(p.server);
 			st.phase = IncursionState.Phase.COUNTDOWN;
 			st.total = st.remaining = 4 * 24000;
