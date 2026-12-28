@@ -13,6 +13,7 @@ import com.projecthero.mod.cinematic.Cinematics;
 import com.projecthero.mod.doctordoom.DoomFx;
 import com.projecthero.mod.doctordoom.ThroneWorld;
 import com.projecthero.mod.incursion.IncursionItems;
+import com.projecthero.mod.incursion.entity.HeliodorEntity;
 import com.projecthero.mod.incursion.entity.HexEntity;
 import com.projecthero.mod.incursion.entity.IncursionDoomEntity;
 import com.projecthero.mod.incursion.entity.LoadEntity;
@@ -40,13 +41,18 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11: the end of Battleworld. The castle's giant door opens for the three sources and leads to a throne among the stars, where God Emperor
- * Doom sits. He is a god: blows hardly scratch him. Three times one of the sources lights up; whoever touches it takes his godhood for fifteen
- * seconds, and each time a third of him can be beaten off. Winning gives everybody their world back; losing sends them to the camp and the sources
+ * Doom sits. He is a god: blows hardly scratch him. Again and again the three sources light up. Somebody has to stand at each of them until it is
+ * full, and a full one doesn't stay full for long, while somebody else keeps Doom busy: he goes for whoever charges one. With all three full he
+ * is mortal for fifteen seconds. Made for four (user, 2026-12-28); after each third of his health he is a god again. Winning gives everybody their world back; losing sends them to the camp and the sources
  * to their vaults.
  */
 public final class GodThrone {
 	private static final int NONE = 0, OPENING = 1, ENTER = 2, FIGHT = 3, WON = 4, FALLING = 5;
-	static final int MORTAL = 300, FIRST_LIGHT = 300, NEXT_LIGHT = 300;
+	public static final int MORTAL = 300, FIRST_LIGHT = 300, NEXT_LIGHT = 300;
+	/** Ticks somebody has to stand at a source, how long it stays full, and how long it then takes to run out. */
+	public static final int CHARGE = 120, STAYS = 160, RUNS_OUT = 120;
+	/** So long nobody has hit him: he looks round for whoever is at a source. */
+	private static final int BORED = 50;
 	/** Everybody may get up again twice, this long after waking in the camp. */
 	static final int LIVES = 3, GET_UP = 60;
 	private static final int R = GodArena.R;
@@ -63,16 +69,19 @@ public final class GodThrone {
 	private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> TICKET = net.minecraft.server.level.TicketType.create("projecthero_god_throne", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 100);
 	private static int phase, step, wait, mortal, floorBack, goneBack, empty, floorKind = -1, since;
 	private static UUID god;
-	private static LoadEntity light;
+	private static final LoadEntity[] LIGHTS = new LoadEntity[3];
+	/** 0 to 1, and for how long each has been full. */
+	private static final float[] CHARGED = new float[3];
+	private static final int[] FULL = new int[3];
+	private static final boolean[] GUARDED = new boolean[3];
+	private static int hunted;
 
 	private GodThrone() {
 	}
 
 	static void clear() {
-		if (light != null) {
-			light.discard();
-		}
-		light = null;
+		dark();
+		hunted = 0;
 		phase = step = wait = mortal = floorBack = goneBack = empty = since = 0;
 		floorKind = -1;
 		god = null;
@@ -83,6 +92,28 @@ public final class GodThrone {
 		CHANGED.clear();
 		GONE.clear();
 		WALLS.clear();
+	}
+
+	/** No source shines. */
+	private static void dark() {
+		for (int i = 0; i < 3; i++) {
+			if (LIGHTS[i] != null) {
+				LIGHTS[i].discard();
+			}
+			LIGHTS[i] = null;
+			CHARGED[i] = 0;
+			FULL[i] = 0;
+			GUARDED[i] = false;
+		}
+	}
+
+	/** How full the {@code i}th source is, or -1 while it doesn't shine. */
+	public static float charged(int i) {
+		return LIGHTS[i] == null ? -1 : CHARGED[i];
+	}
+
+	public static Vec3 spot(int i) {
+		return Vec3.atBottomCenterOf(O).add(GodArena.SPOTS[i][0], 0, GodArena.SPOTS[i][1]);
 	}
 
 	/** The door is open or the fight goes on: no wars, and the sources are where they are needed. */
@@ -297,6 +328,8 @@ public final class GodThrone {
 	private static void rests(ServerLevel level) {
 		restore(level, CHANGED);
 		restore(level, GONE);
+		dark();
+		wait = Math.max(wait, NEXT_LIGHT / 2);
 		floorBack = goneBack = 0;
 		floorKind = -1;
 		if (god != null && level.getEntity(god) instanceof IncursionDoomEntity d && d.isAlive()) {
@@ -366,34 +399,97 @@ public final class GodThrone {
 			}
 			return;
 		}
-		if (light == null) {
+		if (LIGHTS[0] == null) {
 			if (--wait <= 0) {
-				int[] s = GodArena.SPOTS[step];
-				light = LoadEntity.create(level, Vec3.atBottomCenterOf(O).add(s[0], 0.1, s[1]), Sources.landOf(st, step), null, 0);
-				if (light != null) {
-					light.setGlowingTag(true);
+				for (int i = 0; i < 3; i++) {
+					LIGHTS[i] = LoadEntity.create(level, spot(i).add(0, 0.1, 0), Sources.landOf(st, i), null, 0);
+					if (LIGHTS[i] != null) {
+						LIGHTS[i].setGlowingTag(true);
+					}
+					DoomFx.sound(level, spot(i), SoundEvents.BEACON_ACTIVATE, 3, 1.2f);
+				}
+				if (LIGHTS[0] == null || LIGHTS[1] == null || LIGHTS[2] == null) {
+					dark();
+					wait = 20;
+					return;
 				}
 				hint(here, "source_lit");
-				DoomFx.sound(level, light.position(), SoundEvents.BEACON_ACTIVATE, 3, 1.2f);
 			}
 			return;
 		}
-		if (light.tickCount % 10 == 0) {
-			DoomFx.column(level, DoomFx.GOLD_BIG, light.position(), 14, 0.8);
-		}
-		ServerPlayer p = here.stream().filter(q -> q.distanceToSqr(light) < 2.6 * 2.6).findFirst().orElse(null);
-		if (p != null) {
-			DoomFx.line(level, DoomFx.GOLD_BIG, light.position(), d.position().add(0, 1.4, 0), 0.5);
-			DoomFx.sound(level, light.position(), SoundEvents.WARDEN_SONIC_BOOM, 2, 1.4f);
-			light.discard();
-			light = null;
+		if (charge(level, d, here)) {
+			for (int i = 0; i < 3; i++) {
+				DoomFx.line(level, DoomFx.GOLD_BIG, spot(i).add(0, 1, 0), d.position().add(0, 1.4, 0), 0.5);
+				DoomFx.sound(level, spot(i), SoundEvents.WARDEN_SONIC_BOOM, 2, 1.4f);
+			}
+			dark();
 			mortal = MORTAL;
 			d.mortal(true, least());
-			d.setHealth(Math.max(d.getMaxHealth() * least() + 1, d.getHealth() - d.getMaxHealth() * 0.07f)); // it hurts him by itself, whoever holds it
+			d.setHealth(Math.max(d.getMaxHealth() * least() + 1, d.getHealth() - d.getMaxHealth() * 0.01f)); // it hurts him by itself
 			for (ServerPlayer q : here) {
 				Battleworld.title(q, Component.translatable("title.projecthero.battleworld.mortal").withStyle(ChatFormatting.GOLD), Component.translatable("title.projecthero.battleworld.mortal.sub"));
 			}
 		}
+	}
+
+	/** Whoever stands at a source fills it. True: all three are full. */
+	private static boolean charge(ServerLevel level, IncursionDoomEntity d, List<ServerPlayer> here) {
+		int full = 0;
+		ServerPlayer at = null;
+		ServerPlayer[] by = new ServerPlayer[3];
+		for (int i = 0; i < 3; i++) {
+			Vec3 s = spot(i);
+			by[i] = here.stream().filter(q -> q.position().subtract(s).horizontalDistance() < 2.8 && Math.abs(q.getY() - s.y) < 4 && !(q.getVehicle() instanceof com.projecthero.mod.incursion.entity.WitchHexEntity) && q.getVehicle() != d).findFirst().orElse(null);
+			if (CHARGED[i] >= 1) {
+				if (by[i] != null) {
+					FULL[i] = 0; // as long as somebody stays, it stays
+				} else if (++FULL[i] > STAYS) {
+					CHARGED[i] = 0.999f;
+					DoomFx.sound(level, s, SoundEvents.BEACON_DEACTIVATE, 2, 1);
+				}
+			} else if (by[i] != null) {
+				CHARGED[i] = Math.min(1, CHARGED[i] + 1f / CHARGE);
+				at = at == null || level.random.nextBoolean() ? by[i] : at;
+				if (CHARGED[i] >= 1) {
+					FULL[i] = 0;
+					DoomFx.sound(level, s, SoundEvents.BEACON_POWER_SELECT, 3, 1.3f);
+				} else if (level.getGameTime() % 10 == 0) {
+					DoomFx.sound(level, s, SoundEvents.NOTE_BLOCK_CHIME.value(), 1, 0.6f + CHARGED[i] * 1.2f);
+				}
+				if (!GUARDED[i] && CHARGED[i] > 0.25f) { // his dead come for whoever stands there
+					GUARDED[i] = true;
+					for (int k = 0; k < 2 + step; k++) {
+						double a = level.random.nextDouble() * Math.PI * 2;
+						Vec3 p = s.add(Math.cos(a) * 5, 0, Math.sin(a) * 5);
+						if (p.subtract(Vec3.atBottomCenterOf(O)).horizontalDistance() < R - 2 && !level.getBlockState(BlockPos.containing(p).below()).isAir()) {
+							d.dead(level, p);
+						}
+					}
+				}
+			} else {
+				CHARGED[i] = Math.max(0, CHARGED[i] - 1f / RUNS_OUT);
+				GUARDED[i] &= CHARGED[i] > 0;
+			}
+			full += CHARGED[i] >= 1 ? 1 : 0;
+			if (level.getGameTime() % 5 == 0) {
+				DoomFx.column(level, CHARGED[i] >= 1 ? DoomFx.GOLD_BIG : DoomFx.GOLD, s, 3 + (int) (CHARGED[i] * 12), 0.8);
+				DoomFx.ring(level, DoomFx.GOLD, s.add(0, 0.15, 0), 2.8, (int) (28 * CHARGED[i]) + 1);
+			}
+		}
+		if (full == 3) {
+			return true;
+		}
+		if (--hunted < 0 && at != null && d.quiet() > BORED && d.hunts(level, at)) {
+			hunted = 90;
+		}
+		if (level.getGameTime() % 5 == 0) {
+			for (ServerPlayer p : here) {
+				int mine = p == by[0] ? 0 : p == by[1] ? 1 : p == by[2] ? 2 : -1;
+				p.displayClientMessage(mine < 0 || CHARGED[mine] >= 1 ? Component.translatable("message.projecthero.battleworld.sources", full).withStyle(ChatFormatting.GOLD)
+						: Component.translatable("message.projecthero.battleworld.charging", Math.round(CHARGED[mine] * 100), full).withStyle(ChatFormatting.YELLOW), true);
+			}
+		}
+		return false;
 	}
 
 	private static void hint(List<ServerPlayer> here, String key) {
@@ -422,12 +518,19 @@ public final class GodThrone {
 		log.clear();
 	}
 
+	/** What he made does it, so it hurts as he does. */
+	private static void god(ServerLevel level, ServerPlayer p, float damage) {
+		if (god != null && level.getEntity(god) instanceof IncursionDoomEntity d) {
+			HeliodorEntity.strike(p, level.damageSources().indirectMagic(d, d), damage);
+		}
+	}
+
 	private static void floors(ServerLevel level, List<ServerPlayer> here) {
 		if (floorBack > 0) {
 			if (floorKind == 0 && floorBack % 10 == 0) {
 				for (ServerPlayer p : here) {
 					if (p.onGround() && level.getBlockState(p.getOnPos()).is(Blocks.MAGMA_BLOCK)) {
-						p.hurt(level.damageSources().hotFloor(), 4);
+						god(level, p, 3);
 						p.igniteForSeconds(2);
 					}
 				}
@@ -505,7 +608,7 @@ public final class GodThrone {
 					for (ServerPlayer p : here) {
 						p.playNotifySound(SoundEvents.MACE_SMASH_GROUND, net.minecraft.sounds.SoundSource.HOSTILE, 1.5f, 0.6f);
 						if (p.onGround() || p.getY() - Math.floor(p.getY()) < 0.05 && !level.getBlockState(p.blockPosition().below()).isAir()) {
-							p.hurt(level.damageSources().indirectMagic(d, d), Math.min(8, p.getMaxHealth() * 0.3f));
+							HeliodorEntity.strike(p, level.damageSources().indirectMagic(d, d), 8);
 							p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 3));
 						}
 					}
@@ -557,7 +660,7 @@ public final class GodThrone {
 			DoomFx.forced(level, ParticleTypes.EXPLOSION_EMITTER, sun, 4, 3, 0);
 			for (ServerPlayer p : here) {
 				if (level.clip(new ClipContext(sun, p.getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS) {
-					p.hurt(level.damageSources().indirectMagic(d, d), Math.min(24, p.getMaxHealth() * 0.55f));
+					HeliodorEntity.strike(p, level.damageSources().indirectMagic(d, d), 24);
 					p.igniteForSeconds(5);
 				}
 			}

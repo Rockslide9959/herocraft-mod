@@ -939,13 +939,17 @@ final class MachineFx implements CinematicFx {
 		}
 	}
 
-	private static Vec3 sky(Vec3 top) {
-		return top.add((there() ? MachineClient.OURS : HIS).scale(Math.max(48, Minecraft.getInstance().gameRenderer.getRenderDistance()) * 1.3));
+	/** The Earth over this scene. */
+	private static EarthBeam.Ball ball(Vec3 cam) {
+		float far = Math.max(48, Minecraft.getInstance().gameRenderer.getRenderDistance()) * 1.5f;
+		return new EarthBeam.Ball(cam.add((there() ? MachineClient.OURS : HIS).scale(far)), far * (there() ? IncursionClient.wide() : .178f), false);
 	}
 
 	/** Everything that shines round a machine under the open sky. */
 	private void round(Hex h, Playing s, float c, Vec3 o, Vec3 cam) {
-		Vec3 top = MachineClient.top(o), sky = sky(top);
+		EarthBeam.Ball ball = ball(cam);
+		Vec3 top = MachineClient.top(o), sky = ball.hit(cam);
+		float day = Minecraft.getInstance().level.getSkyDarken(1);
 		float on = glows(s, c);
 		int n = shot(s, c);
 		float[] mid = MachineClient.BLUE.mid(), hot = MachineClient.BLUE.hot();
@@ -958,9 +962,8 @@ final class MachineFx implements CinematicFx {
 				h.drawIn(o.add(0, 1.2, 0), 2.5f, 42, on, MachineClient.BLUE);
 			} else {
 				float g = clamp(u / .55f);
-				MachineClient.beam(h, top, sky, 1, g, .34f, 2.2f, c);
+				EarthBeam.draw(h, top, o, ball, cam, 1, g, c, day);
 				h.glow(top, 1.6f, mid, 1, 1);
-				h.glow(top.lerp(sky, .8), 9 * smooth(.7f, 1, g), mid, .5f, 1);
 				h.shock(o.add(0, .1, 0), UP, 11 * out(clamp(u / .7f)), .5f, mid, 1 - clamp(u / .7f));
 				h.dust(o, u, 6, 40, 1.4f, .7f, DUST);
 			}
@@ -969,7 +972,7 @@ final class MachineFx implements CinematicFx {
 		if (s.script == SAVED) {
 			if (c < 6.4f) {
 				float full = 1 + .9f * smooth(GO, GO + .15f, c), u = clamp((c - GO) / .5f);
-				MachineClient.beam(h, top, sky, Math.min(1.7f, full), 1, .34f * full, 2.2f, c);
+				EarthBeam.draw(h, top, o, ball, cam, Math.min(1.7f, full), 1, c, day);
 				h.glow(top, 2 * full, mid, 1, 1);
 				if (c > GO) {
 					h.shock(o.add(0, .1, 0), UP, 16 * out(u), .7f, mid, 1 - u);
@@ -1011,7 +1014,7 @@ final class MachineFx implements CinematicFx {
 				}
 			}
 		}
-		MachineClient.beam(h, top, sky, flick, 1, .34f, 2.2f, c);
+		EarthBeam.draw(h, top, o, ball, cam, flick, 1, c, day);
 		h.glow(top, 1.6f * flick, mid, 1, 1);
 		if (s.script == SENSES_WITCHES) {
 			for (int i = 0; i < 3; i++) {

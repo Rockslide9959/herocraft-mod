@@ -40,6 +40,7 @@ public final class HulkAnimatable implements GeoReplacedEntity {
 	private static final RawAnimation LEAP_CHARGE = RawAnimation.begin().thenPlayAndHold(P + "leap_charge");
 	/** v0.16.4 (user): sitting in his cave during a takeover -- on the ground, knees bent up, hands resting on them, breathing. */
 	private static final RawAnimation CAVE_SIT = RawAnimation.begin().thenLoop(P + "sit");
+	private static final RawAnimation HOLD_UP = RawAnimation.begin().thenLoop(P + "hold_up");
 	private static final RawAnimation LEAP = RawAnimation.begin().thenPlayAndHold(P + "leap");
 	private static final RawAnimation TRANSFORM = RawAnimation.begin().thenPlay(P + "transform");
 	/** v0.13.15: the unwilling change -- on his knees, clutching his head, then up into the roar. */
@@ -223,6 +224,9 @@ public final class HulkAnimatable implements GeoReplacedEntity {
 			if (g != null) {
 				return state.setAndContinue(g);
 			}
+		}
+		if (player.hasAttached(com.projecthero.mod.incursion.hold.Holding.HOLDS)) { // v0.18.11: under the other Earth
+			return state.setAndContinue(HOLD_UP);
 		}
 		// v0.16.4: the new kit's one-shots
 		int len = oneShotTicks(s.animId);

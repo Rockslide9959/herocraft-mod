@@ -48,7 +48,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11: <b>The Incursion</b>, part 1: the opening. Somebody builds the {@link MultiverseGateBlock Multiverse Gate} and presses it twice;
  * Doom comes through, says what he thinks of it and leaves for a world of his own ({@link GateTimes}, drawn by the client). From then on
- * the other Earth grows in the sky for four days that only pass while somebody is online, {@link HeliodorEntity Heliodor} waits where the
+ * the other Earth grows in the sky for four days that only pass while somebody is online (on the last one it hangs over everybody like the ground upside down,
+ * and space is closed all the time: {@link ClosedSpace}), {@link HeliodorEntity Heliodor} waits where the
  * gate stood, and beating her gives the {@link LatverianShardItem Latverian Shard}. Latveria and the other Earth come in later parts, so
  * the countdown ends harmlessly for now. See {@code docs/INCURSION_REFERENCE.md}.
  */
@@ -87,6 +88,7 @@ public final class Incursion {
 		com.projecthero.mod.incursion.battleworld.Battleworld.initialize();
 		com.projecthero.mod.incursion.other.OtherEarth.initialize();
 		com.projecthero.mod.incursion.machines.Machines.initialize();
+		com.projecthero.mod.incursion.hold.Holding.initialize();
 		PayloadTypeRegistry.playS2C().register(IncursionPayload.TYPE, IncursionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(BrokenMindPayload.TYPE, BrokenMindPayload.CODEC);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer(), IncursionState.get(server)));
@@ -116,6 +118,7 @@ public final class Incursion {
 			ARMED_GATES.put(pos.immutable(), new Armed(now, now));
 			p.displayClientMessage(Component.translatable("message.projecthero.incursion.warning").withStyle(ChatFormatting.GOLD), false);
 			p.displayClientMessage(Component.translatable("message.projecthero.incursion.warning2").withStyle(ChatFormatting.RED), false);
+			p.displayClientMessage(Component.translatable("message.projecthero.incursion.warning3").withStyle(ChatFormatting.RED), false);
 			DoomFx.sound(level, Vec3.atCenterOf(pos), SoundEvents.BEACON_ACTIVATE, 1f, 0.6f);
 			DoomFx.forced(level, ParticleTypes.ELECTRIC_SPARK, Vec3.atCenterOf(pos).add(0, 0.6, 0), 16, 0.3, 0.1);
 			return;
@@ -290,6 +293,8 @@ public final class Incursion {
 		st.phase = IncursionState.Phase.COUNTDOWN;
 		st.total = st.remaining = IncursionConfig.get().countdownTicks();
 		st.setDirty();
+		st.pace = 1;
+		st.lift = 0;
 		nextTremor = 0;
 		for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
 			sync(p, st);
@@ -324,6 +329,7 @@ public final class Incursion {
 		com.projecthero.mod.incursion.battleworld.Battleworld.serverTick(server);
 		com.projecthero.mod.incursion.other.OtherEarth.serverTick(server);
 		com.projecthero.mod.incursion.machines.Defence.strays(server);
+		com.projecthero.mod.incursion.hold.Holding.serverTick(server);
 		if (com.projecthero.mod.incursion.battleworld.Battleworld.crashing() || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
 			return; // the days don't count while there is no world for them
 		}
@@ -354,7 +360,9 @@ public final class Incursion {
 			return; // they hold it off
 		}
 		int before = st.day();
-		st.remaining--;
+		if (!st.pass()) {
+			return;
+		}
 		st.setDirty();
 		if (st.remaining <= 0) {
 			if (com.projecthero.mod.incursion.battleworld.Battleworld.crash(server)) {
@@ -389,7 +397,10 @@ public final class Incursion {
 			sync(p, st);
 			title(p, left == 1 ? Component.translatable("title.projecthero.incursion.last").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
 					: Component.translatable("title.projecthero.incursion.days", left).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-					Component.translatable("title.projecthero.incursion.sub"));
+					Component.translatable(left == 1 ? "title.projecthero.incursion.last.sub" : "title.projecthero.incursion.sub"));
+		}
+		if (left == 1 && st.days() > 1) {
+			tremor(server.overworld());
 		}
 	}
 
@@ -454,7 +465,7 @@ public final class Incursion {
 	private static void sync(ServerPlayer p, IncursionState st) {
 		if (ServerPlayNetworking.canSend(p, IncursionPayload.TYPE)) {
 			boolean on = st.phase == IncursionState.Phase.COUNTDOWN && !com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(p.server);
-			ServerPlayNetworking.send(p, new IncursionPayload(on ? st.remaining : 0, on ? st.total : 0));
+			ServerPlayNetworking.send(p, new IncursionPayload(on ? st.remaining : 0, on ? st.total : 0, st.machines.running() ? 0 : st.pace, st.lift));
 		}
 	}
 
@@ -587,5 +598,6 @@ public final class Incursion {
 		com.projecthero.mod.incursion.battleworld.Battleworld.clearStatics();
 		com.projecthero.mod.incursion.other.OtherEarth.clearStatics();
 		com.projecthero.mod.incursion.machines.Machines.clearStatics();
+		com.projecthero.mod.incursion.hold.Holding.clearStatics();
 	}
 }

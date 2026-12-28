@@ -43,6 +43,11 @@ public final class Hex {
 	private int lits, overs;
 	private long[] order = new long[4096];
 
+	/** How far {@code p} is from the camera. */
+	double away(Vec3 p) {
+		return p.distanceTo(eye);
+	}
+
 	Vec3 camRight() {
 		return camRight;
 	}

@@ -96,7 +96,11 @@ public class DoombotCaptainEntity extends DoombotEntity {
 		if (!called && getHealth() < getMaxHealth() * 0.5f) {
 			called = true;
 			for (int i = 0; i < 3; i++) {
-				LatveriaDefence.arrive(level, t.position(), 9, i == 0 ? BRUISER : BLASTER);
+				if (getTags().contains(com.projecthero.mod.incursion.machines.Bots.TAG)) {
+					com.projecthero.mod.incursion.machines.Bots.arrive(level, t.position(), 9, i == 0 ? BRUISER : BLASTER, false);
+				} else {
+					LatveriaDefence.arrive(level, t.position(), 9, i == 0 ? BRUISER : BLASTER);
+				}
 			}
 			DoomFx.sound(level, position(), SoundEvents.RAID_HORN.value(), 6, 1.4f);
 		}

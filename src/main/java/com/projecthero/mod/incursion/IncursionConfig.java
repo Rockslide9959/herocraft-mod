@@ -9,6 +9,8 @@ public final class IncursionConfig {
 					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter",
 					"superiorHelpsChance", "superiorHealth", "superiorHealthPerExtraFighter", "superiorAllyHealth")
 			.introduce(1, "v0.18.11 The Incursion")
+			.reset(2, "v0.18.11 the witches are as strong as Thragg, and Doom needs two", "heliodorHealth", "heliodorHealthPerExtraFighter", "pairHealth", "pairHealthPerExtraFighter",
+					"doomHealth", "doomHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter")
 			.build();
 
 	private static IncursionConfig instance = new IncursionConfig();
@@ -22,31 +24,33 @@ public final class IncursionConfig {
 	public int restDays = 3;
 	/** The ground shakes on the last day. */
 	public boolean tremors = true;
-	public double heliodorHealth = 500;
-	public double heliodorHealthPerExtraFighter = 250;
+	public double heliodorHealth = 2600;
+	public double heliodorHealthPerExtraFighter = 1300;
 
 	/** Latveria defends itself: waves for whoever enters, patrols while the other Earth is coming. Off: only the land is there. */
 	public boolean latveriaDefends = true;
 	public double captainHealth = 260;
 	public double captainHealthPerExtraFighter = 120;
 	/** Doctor Doom with his first two stages, as he fights outside his castle. */
-	public double doomHealth = 1200;
-	public double doomHealthPerExtraFighter = 500;
+	public double doomHealth = 6500;
+	/** From the third fighter on: he is made for two. */
+	public double doomHealthPerExtraFighter = 2600;
 
 	/** Emerald and Amethyst, each. */
-	public double pairHealth = 400;
-	public double pairHealthPerExtraFighter = 200;
+	public double pairHealth = 2600;
+	public double pairHealthPerExtraFighter = 1300;
 	/** Doom in his castle, with all four stages. */
-	public double castleDoomHealth = 2000;
-	public double castleDoomHealthPerExtraFighter = 800;
+	public double castleDoomHealth = 6500;
+	public double castleDoomHealthPerExtraFighter = 2600;
 
 	/** The countdown ends in Battleworld. Off: the other Earth drifts past and nothing happens. */
 	public boolean battleworld = true;
 	/** When Doom falls in Battleworld the old world comes back as it was. Off: it is lost for ever, and Battleworld stays home. */
 	public boolean oldWorldReturns = true;
-	/** God Emperor Doom on his throne in Battleworld. */
-	public double godHealth = 2400;
-	public double godHealthPerExtraFighter = 900;
+	/** God Emperor Doom on his throne in Battleworld: made for four. */
+	public double godHealth = 24000;
+	/** From the fifth fighter on. */
+	public double godHealthPerExtraFighter = 5000;
 
 	/** While it is on its way, the other Earth can be visited. Off: nobody gets there. */
 	public boolean otherEarth = true;

@@ -104,7 +104,7 @@ public class IncursionDoomEntity extends Monster {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 1200).add(Attributes.MOVEMENT_SPEED, 0.31).add(Attributes.FOLLOW_RANGE, 56)
+		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 6500).add(Attributes.MOVEMENT_SPEED, 0.31).add(Attributes.FOLLOW_RANGE, 56)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.ARMOR, 10).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.ATTACK_DAMAGE, 10);
 	}
 
@@ -133,6 +133,29 @@ public class IncursionDoomEntity extends Monster {
 		teleportTo(at.x, at.y, at.z);
 		setHealth(Math.max(1, getMaxHealth() * share));
 		done(20);
+	}
+
+	private long struckAt;
+
+	/** One of his dead gets up at {@code at}. */
+	public void dead(ServerLevel level, Vec3 at) {
+		DamnedSoulEntity.rise(level, at, this, false);
+	}
+
+	/** For how many ticks nobody has laid hands on him. */
+	public long quiet() {
+		return level().getGameTime() - struckAt;
+	}
+
+	/** He sees somebody at a source and nobody keeps him: he is there at once, and comes down on them. */
+	public boolean hunts(ServerLevel level, LivingEntity t) {
+		if (action() != IDLE && action() != OPEN) {
+			return false;
+		}
+		setTarget(t);
+		blink(level, t);
+		begin(level, SMASH, t);
+		return true;
 	}
 
 	/** What his godhood does to the arena: {@code GodThrone}. */
@@ -281,6 +304,7 @@ public class IncursionDoomEntity extends Monster {
 			return;
 		}
 		threat.tick();
+		mend(level);
 		LivingEntity t = getTarget();
 		if (t == null || !BossTargets.isVictim(this, t) && !t.getUUID().equals(held) || t.level() != level() || t.distanceToSqr(this) > 56 * 56) {
 			t = threat.strongest();
@@ -307,6 +331,32 @@ public class IncursionDoomEntity extends Monster {
 			return;
 		}
 		fight(level, t);
+	}
+
+	/** Who has hurt him, and when. */
+	private final java.util.Map<UUID, Long> busy = new java.util.HashMap<>();
+	/** How long somebody keeps him busy after a hit, and what he gets back every second while only one does. */
+	public static final int BUSY = 200;
+	public static final float MENDS = 0.002f;
+	private long told = -10000;
+	/** What each of them has done to his field, and when ({@link Might#field}). */
+	private final java.util.Map<UUID, double[]> field = new java.util.HashMap<>();
+
+	/** v0.18.11 (user): "it should take at least 2 S tiers to defeat dr doom". Against one alone he finds the time to mend his armour. */
+	private void mend(ServerLevel level) {
+		if (arena != null || tickCount % 20 != 0 || getHealth() >= getMaxHealth()) {
+			return;
+		}
+		busy.values().removeIf(at -> level.getGameTime() - at > BUSY);
+		if (busy.size() != 1 || action() == OPEN || action() == STAGE) {
+			return;
+		}
+		heal(getMaxHealth() * MENDS);
+		DoomFx.forced(level, DoomFx.GREEN, getX(), getY() + 1.1, getZ(), 10, 0.35, 0.6, 0.35, 0.01);
+		if (level.getGameTime() - told > 1200) {
+			told = level.getGameTime();
+			hint("mends");
+		}
 	}
 
 	private void fight(ServerLevel level, LivingEntity t) {
@@ -422,7 +472,7 @@ public class IncursionDoomEntity extends Monster {
 			begin(level, PULL, t);
 			return;
 		}
-		if (arena != null && ++sinceGod > 160) {
+		if (arena != null && ++sinceGod > 110) {
 			sinceGod = 0;
 			int[] order = { KNEEL, REWRITE, SUN, ERASE };
 			begin(level, order[godly++ % 4], t);
@@ -465,6 +515,7 @@ public class IncursionDoomEntity extends Monster {
 	}
 
 	private void done(int pause) {
+		pause = arena != null ? pause * 2 / 3 : pause; // a god takes no breath
 		entityData.set(VICTIM, -1);
 		act(IDLE, false);
 		rest = pause;
@@ -480,7 +531,7 @@ public class IncursionDoomEntity extends Monster {
 				begin(level, distanceTo(t) < 5 ? pick(new int[] { FISTS, GRAB, PULSE }) : pick(new int[] { HEXES, SMASH, BEAM }), t);
 				return;
 			}
-			ticks = ticks * 3 / 2 + 12;
+			ticks = arena != null ? ticks : ticks * 3 / 2 + 12;
 		}
 		stagger(ticks);
 	}
@@ -527,6 +578,15 @@ public class IncursionDoomEntity extends Monster {
 				HexEntity.open(level, HexEntity.MARK, mark, 0, (float) SMASH_RADIUS, LAND_AT, this).tint(VIOLET_RING);
 				sound(SoundEvents.RAVAGER_ROAR, 1.4f, 0.6f);
 				hint("smash");
+				if (arena != null) { // three at a time
+					for (LivingEntity e : several(t, 3)) {
+						HexEntity h = e == t ? null : HexEntity.open(level, HexEntity.MARK, floor(level, e.position()), 0, 3.6f, LAND_AT, this);
+						if (h != null) {
+							h.tint(VIOLET_RING);
+							cells.add(h.position());
+						}
+					}
+				}
 			}
 			case BEAM -> {
 				sound(SoundEvents.BEACON_POWER_SELECT, 1.6f, 0.6f);
@@ -541,7 +601,7 @@ public class IncursionDoomEntity extends Monster {
 				sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 2, 0.5f);
 				say("cellar");
 				hint("cellar");
-				for (LivingEntity e : several(t, fighters > 2 ? 2 : 1)) {
+				for (LivingEntity e : several(t, arena != null ? 3 : fighters > 2 ? 2 : 1)) {
 					HexEntity h = HexEntity.open(level, HexEntity.MARK, floor(level, e.position()), 0, 1.9f, CELLAR_AT, this);
 					if (h != null) {
 						h.tint(GREEN_RING);
@@ -820,7 +880,9 @@ public class IncursionDoomEntity extends Monster {
 		if (age >= HEX_FIRST && (age - HEX_FIRST) % HEX_EVERY == 0 && i < 5) {
 			List<LivingEntity> at = several(t, 4);
 			Vec3 f = facing();
-			HeliodorBoltEntity.shoot(level, this, position().add(0, 1.7, 0).add(f.scale(0.8)).add(new Vec3(-f.z, 0, f.x).scale(i % 2 == 0 ? 0.6 : -0.6)), at.get(i % at.size()), HeliodorBoltEntity.SCARLET_BOLT, 7);
+			for (int k = 0; k < (arena != null ? Math.min(3, at.size()) : 1); k++) { // a god throws one at each of them
+				HeliodorBoltEntity.shoot(level, this, position().add(0, 1.7, 0).add(f.scale(0.8)).add(new Vec3(-f.z, 0, f.x).scale(i % 2 == 0 ? 0.6 : -0.6)), at.get((i + k) % at.size()), HeliodorBoltEntity.SCARLET_BOLT, 5);
+			}
 			sound(SoundEvents.ILLUSIONER_CAST_SPELL, 1.1f, 1.2f);
 		}
 		if (age >= HEXES_END) {
@@ -853,6 +915,16 @@ public class IncursionDoomEntity extends Monster {
 				if (e.getY() - getY() < 2) {
 					blow(e, 15);
 					push(e, 1.2, 0.55);
+				}
+			}
+			for (Vec3 c : cells) {
+				DoomFx.forced(level, VIOLET, c.add(0, 0.4, 0), 40, 1.6, 0.1);
+				ground(level, c, 20);
+				for (LivingEntity e : victims(56)) {
+					if (e.position().subtract(c).horizontalDistance() < 3.6 && Math.abs(e.getY() - c.y) < 2 && e.distanceTo(this) > SMASH_RADIUS + 0.3) {
+						blow(e, 12);
+						push(e, 0.4, 0.7);
+					}
 				}
 			}
 		}
@@ -892,7 +964,7 @@ public class IncursionDoomEntity extends Monster {
 			for (LivingEntity e : victims(BEAM_RANGE)) {
 				AABB box = e.getBoundingBox().inflate(0.45);
 				if (box.contains(from) || box.clip(from, end).isPresent()) {
-					strike(e, damageSources().indirectMagic(this, this), 5);
+					strike(e, damageSources().indirectMagic(this, this), 4);
 				}
 			}
 			DoomFx.forced(level, DoomFx.GOLD, end, 6, 0.2, 0.05);
@@ -1071,11 +1143,24 @@ public class IncursionDoomEntity extends Monster {
 			sound(SoundEvents.GLASS_BREAK, 1.6f, 0.6f);
 			stagger(60);
 		}
+		if (by instanceof LivingEntity && !(by instanceof com.projecthero.mod.doctordoom.entity.DoombotEntity)) {
+			struckAt = level.getGameTime();
+		}
 		boolean open = action() == OPEN;
 		amount = Math.min(open ? amount * 1.5f : amount, most() * (open ? 2 : 1));
+		UUID who = by instanceof Player ? by.getUUID() : com.projecthero.mod.combat.HeroTargets.ownerOf(by);
+		float[] full = null;
+		if (who != null && godhood() != 1) {
+			double[] was = field.getOrDefault(who, new double[] { 0, level.getGameTime() });
+			full = Might.field((float) was[0], Math.max(0, level.getGameTime() - (long) was[1]), amount, open || arena != null);
+			amount = full[0];
+			if (full[1] >= Might.STORE && tickCount % 5 == 0) { // one sees that it holds
+				DoomFx.forced(level, arena != null ? DoomFx.GOLD : DoomFx.GREEN, getX(), getY() + 1.1, getZ(), 6, 0.45, 0.7, 0.45, 0);
+			}
+		}
 		if (arena != null) {
 			if (godhood() == 1) { // a god: it hardly scratches him
-				amount *= 0.1f;
+				amount *= 0.02f;
 				if (tickCount % 4 == 0) {
 					sound(SoundEvents.SHIELD_BLOCK, 0.7f, 1.6f);
 				}
@@ -1089,6 +1174,12 @@ public class IncursionDoomEntity extends Monster {
 		boolean hit = super.hurt(source, amount);
 		if (hit) {
 			threat.record(source, amount);
+			if (full != null) {
+				field.put(who, new double[] { full[1], level.getGameTime() });
+			}
+			if (who != null) {
+				busy.put(who, level.getGameTime());
+			}
 		}
 		return hit;
 	}
@@ -1117,7 +1208,7 @@ public class IncursionDoomEntity extends Monster {
 
 	/** One blow takes at most this much off him (twice that while his guard is down). */
 	public float most() {
-		return 30;
+		return arena != null ? getMaxHealth() * 0.01f : Math.max(30, getMaxHealth() * Might.DOOM_CAP);
 	}
 
 	/** Nobody kills Doom. */
@@ -1212,7 +1303,7 @@ public class IncursionDoomEntity extends Monster {
 		fighters = n;
 		AttributeInstance a = getAttribute(Attributes.MAX_HEALTH);
 		IncursionConfig c = IncursionConfig.get();
-		double want = arena != null ? c.godHealth + (n - 1) * c.godHealthPerExtraFighter : castle ? c.castleDoomHealth + (n - 1) * c.castleDoomHealthPerExtraFighter : c.doomHealth + (n - 1) * c.doomHealthPerExtraFighter;
+		double want = arena != null ? c.godHealth + Math.max(0, n - 4) * c.godHealthPerExtraFighter : castle ? c.castleDoomHealth + Math.max(0, n - 2) * c.castleDoomHealthPerExtraFighter : c.doomHealth + Math.max(0, n - 2) * c.doomHealthPerExtraFighter; // he is made for two
 		if (a != null && a.getBaseValue() != want) {
 			float share = getHealth() / getMaxHealth();
 			a.setBaseValue(Math.max(20, want));
