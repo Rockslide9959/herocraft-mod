@@ -97,7 +97,7 @@ public final class IronManSuitPage {
 	// ------------------------------------------------------------------ the page
 
 	private static String era(IronManSuit suit) {
-		return suit.eraOne() ? "era1" : com.projecthero.mod.ironman.suit.EraThree.is(suit.id()) ? "era3" : "era2";
+		return suit.eraOne() ? "era1" : com.projecthero.mod.ironman.suit.EraFour.is(suit.id()) ? "era4" : com.projecthero.mod.ironman.suit.EraThree.is(suit.id()) ? "era3" : "era2";
 	}
 
 	/** The era line and the short intro. */
@@ -307,7 +307,7 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk8Moves.OVERLOAD_ID),
 							stats(0f, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk8Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraTwoMk8Moves.OVERLOAD_ID);
-				} else if (com.projecthero.mod.ironman.suit.EraThree.is(suit.id())) {
+				} else if (com.projecthero.mod.ironman.suit.EraThree.is(suit.id()) || com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) {
 					// v0.18.11 Era III: C held 1 s = Reactor Overload
 					String overload = com.projecthero.mod.ironman.ability.era1.EraThreeCommon.overloadId(suit.id());
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable("hud.projecthero.ironman.comic." + overload),
@@ -468,7 +468,7 @@ public final class IronManSuitPage {
 		}
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id())
-						&& !m.id().matches("im([236789]|1[1-5])_(repulsor|wheel)")); // v0.17.7 unified kit: tap R / Shift+V read as taps
+						&& !m.id().matches("im([236789]|1[1-9]|20)_(repulsor|wheel)")); // v0.17.7 unified kit: tap R / Shift+V read as taps
 		// v0.17.7 (user) Mk VI: the no-cooldown weapons' fire-rate floor, the charge, the pierce
 		// (v0.17.7 Mk VI round: the Mk VI Repulsor has a real 0.3 s cooldown now, shown with the stats)
 		if (EraTwoMk6Moves.UNIBEAM_ID.equals(m.id())) { // v0.17.7 Mk VI round (user): overheats after 6 s, 5 s lockout
@@ -541,7 +541,12 @@ public final class IronManSuitPage {
 		// v0.17.7 (user, one armour system): every suit -- its plate + Resistance, the suit loses the damage you take; the
 		// Hulkbuster's shield takes the hits itself
 		int[] at = IronManComicText.armourTotals(suit);
-		if (suit.mirrorsDamage()) {
+		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11: nanites instead of integrity
+			com.projecthero.mod.ironman.suit.EraFour.Def d = com.projecthero.mod.ironman.suit.EraFour.def(suit.id());
+			out.add(bullet(Component.translatable(P + "passive.nanites", fmt(d.nanites()))));
+			out.add(bullet(Component.translatable(P + "passive.shrug", Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG * 100), Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG_BARE * 100),
+					fmt(d.stoppedPerNanite()), at[0], at[1])));
+		} else if (suit.mirrorsDamage()) {
 			out.add(bullet(Component.translatable(P + "passive.mirror", at[0], at[1],
 					roman(suit.resistanceAmplifier() + 1), fmt(suit.maxIntegrity()))));
 		} else {
@@ -566,6 +571,8 @@ public final class IronManSuitPage {
 				roman(IronManPassives.hasteAmplifier(suit) + 1))));
 		if (suit.eraOne()) {
 			out.add(bullet(Component.translatable(P + "passive.repair_gantry")));
+		} else if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) {
+			out.add(bullet(Component.translatable(P + "passive.regrow", Math.round(com.projecthero.mod.ironman.nanite.Nanites.REGROW_SECONDS / 60f), com.projecthero.mod.ironman.nanite.Nanites.PLATFORM_SECONDS / 60)));
 		} else if (suit.selfRepairPerSecond() > 0f) {
 			out.add(bullet(Component.translatable(P + "passive.repair_self", fmt(suit.selfRepairPerSecond()))));
 		} else {
@@ -599,6 +606,11 @@ public final class IronManSuitPage {
 		String hold = Component.translatable(P + "move.hold_for", h, seconds(IronManHKey.holdTicks(id, false))).getString();
 		line(out, "[" + h + "]", Component.translatable(P + "move.h_helmet"), "",
 				P + (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(id) ? "move.h_helmet_sealed.desc" : "move.h_helmet.desc"));
+		if (com.projecthero.mod.ironman.suit.EraFour.is(id)) { // v0.18.11: back into the chest unit, and out of it
+			line(out, hold, Component.translatable(P + "move.era4_unit"), free, P + "move.era4_unit.desc");
+			line(out, Component.translatable(P + "move.unsuited", h).getString(), Component.translatable(P + "move.era4_grow"), free, P + "move.era4_grow.desc");
+			return;
+		}
 		if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(id)) {
 			line(out, hold, Component.translatable(P + "move.mk5_suitcase"), "", P + "move.mk5_suitcase.desc");
 			line(out, hold, Component.translatable(P + "move.mk5_cloak"), Component.translatable(P + "move.mk5_cloak.breaks",
@@ -647,7 +659,7 @@ public final class IronManSuitPage {
 	/** What the helmet HUD shows in this suit. */
 	public static List<Component> hud(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
-		out.add(bullet(Component.translatable(P + "hud.integrity")));
+		out.add(bullet(Component.translatable(P + (com.projecthero.mod.ironman.suit.EraFour.is(suit.id()) ? "hud.nanites" : "hud.integrity"))));
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "hud.reactor")));
 		}

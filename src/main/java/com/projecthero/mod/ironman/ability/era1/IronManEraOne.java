@@ -81,7 +81,7 @@ public final class IronManEraOne {
 	 * v0.16.1 always-full shim. The Gantry-only rules (suit up / off only in a Stark Gantry, the Shift+C eject) stay Era I's.
 	 */
 	public static boolean hasReactor(String suitId) {
-		return isEraOne(suitId) || isEraTwo(suitId) || com.projecthero.mod.ironman.suit.EraThree.is(suitId); // v0.18.11: + Era III
+		return isEraOne(suitId) || isEraTwo(suitId) || com.projecthero.mod.ironman.suit.EraThree.is(suitId) || com.projecthero.mod.ironman.suit.EraFour.is(suitId); // v0.18.11: + Era III and IV
 	}
 
 	/** Called by each suit's moves class from its {@code init()}. */
@@ -109,6 +109,11 @@ public final class IronManEraOne {
 			EraThreeStarbound.init(); // v0.18.11: the Mk XIII Starbound
 			EraThreeLegion.init(); // v0.18.11: the Mk XIV Legion Command
 			EraThreeHulkbuster.init(); // v0.18.11: the Mk XV Hulkbuster V2
+			EraFourExtremis.init(); // v0.18.11: the Mk XVI Extremis
+			EraFourBleedingEdge.init();
+			EraFourEndoSym.init();
+			EraFourModelPrime.init();
+			EraFourGodkiller.init();
 			IronManArmoury.init(); // v0.17.7 (user): the unified kit shared by the Mk 2, 3, 6, 7, 8 and 9
 			ArmouryMelee.init(); // v0.17.7 (user): the unified kit's new close-combat moves
 		}
@@ -124,6 +129,8 @@ public final class IronManEraOne {
 		EraTwoMk9Moves.initialize(); // v0.17.7 (user): the Mk IX Inferno (Heat, stream, bombs, burning patches, the Nova)
 		EraTwoHulkbusterMoves.initialize(); // v0.17.7 (user-approved): the Hulkbuster (grab, charge, slam, beam, stomps)
 		EraThreeHulkbuster.initialize(); // v0.18.11: the Mk XV Hulkbuster V2 (running moves)
+		EraFourCommon.initialize(); // v0.18.11 Era IV: formed weapons, running moves
+		com.projecthero.mod.ironman.nanite.EraFourUnit.initialize();
 		EraThreeSentinel.initialize(); // v0.18.11: the Mk XI Sentinel (charge, leap, taunt, the Aegis Dome)
 		com.projecthero.mod.ironman.entity.PetBody.initialize(); // v0.18.11: whose an untameable animal is
 		com.projecthero.mod.ironman.entity.SentryLend.initialize(); // v0.18.11: suiting up a squad mate

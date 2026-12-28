@@ -39,13 +39,14 @@ import net.minecraft.world.phys.Vec3;
 public final class IncursionFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook, camRel;
 	public static volatile double camY = 1.2;
-	private static Minecraft mc;
+	static Minecraft mc;
 	private static File out, rec;
 	private static int recN, ticks, wait;
 	private static long last;
 	private static double sub = 1.5;
-	private static boolean created, heal;
-	private static String what = "";
+	private static boolean created;
+	static boolean heal;
+	static String what = "";
 	private static BlockPos base;
 
 	private record Step(int at, Runnable run) {
@@ -79,12 +80,12 @@ public final class IncursionFilm implements ClientModInitializer {
 	}
 
 	/** {@code then} ticks after the step before. */
-	private static void at(int then, Runnable r) {
+	static void at(int then, Runnable r) {
 		cursor += then;
 		STEPS.add(new Step(cursor, r));
 	}
 
-	private static void server(Consumer<ServerPlayer> fn) {
+	static void server(Consumer<ServerPlayer> fn) {
 		var s = mc.getSingleplayerServer();
 		s.execute(() -> {
 			try {
@@ -96,7 +97,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		});
 	}
 
-	private static void film(String name, double perTick, int rate) {
+	static void film(String name, double perTick, int rate) {
 		server(p -> p.server.tickRateManager().setTickRate(rate));
 		rec = new File(out, name);
 		rec.mkdirs();
@@ -106,17 +107,17 @@ public final class IncursionFilm implements ClientModInitializer {
 		System.out.println("[HARNESS] film " + name);
 	}
 
-	private static void stop() {
+	static void stop() {
 		rec = null;
 		server(p -> p.server.tickRateManager().setTickRate(20));
 	}
 
-	private static void shot(String name) {
+	static void shot(String name) {
 		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
 		});
 	}
 
-	private static void cmd(String c) {
+	static void cmd(String c) {
 		server(p -> p.server.getCommands().performPrefixedCommand(p.server.createCommandSourceStack(), c));
 	}
 
@@ -128,7 +129,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		camLook = b.add(lx, ly, -lz);
 	}
 
-	private static void own() {
+	static void own() {
 		camPos = camLook = null;
 		mc.options.setCameraType(CameraType.FIRST_PERSON);
 	}
@@ -143,6 +144,30 @@ public final class IncursionFilm implements ClientModInitializer {
 	}
 
 	private static void plan() {
+		if (what.contains("acts")) {
+			LatveriaActs.scenes();
+			return;
+		}
+		if (what.contains("moves")) {
+			LatveriaActs.fights();
+			return;
+		}
+		if (what.contains("castle")) {
+			LatveriaActs.castle();
+			return;
+		}
+		if (what.contains("siege")) {
+			LatveriaActs.siege();
+			return;
+		}
+		if (what.contains("waves")) {
+			LatveriaActs.waves();
+			return;
+		}
+		if (what.contains("land")) {
+			LatveriaFilm.land();
+			return;
+		}
 		at(20, () -> {
 			cmd("gamerule doMobSpawning false");
 			cmd("gamerule projectheroSpawnCallings false");
@@ -326,7 +351,7 @@ public final class IncursionFilm implements ClientModInitializer {
 				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
 				LevelSettings s = new LevelSettings("incfilm" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
 				m.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
-						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
+						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(what.matches(".*(land|acts|moves|waves).*") ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
 			}
 			return;
 		}

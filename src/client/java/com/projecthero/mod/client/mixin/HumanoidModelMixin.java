@@ -117,7 +117,8 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
 	private void projecthero$hulkbusterPodStand(LivingEntity entity, float limbSwing, float limbSwingAmount,
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
-		if (entity.getVehicle() instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity) {
+		if (entity.getVehicle() instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity || entity.getVehicle() instanceof com.projecthero.mod.incursion.entity.WitchHexEntity
+				|| entity.getVehicle() instanceof com.projecthero.mod.incursion.entity.IncursionDoomEntity) { // v0.18.11: frozen, or held by the throat
 			((HumanoidModel<?>) (Object) this).riding = false;
 		}
 	}

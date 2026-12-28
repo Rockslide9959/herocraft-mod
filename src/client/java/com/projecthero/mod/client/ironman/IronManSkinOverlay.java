@@ -26,6 +26,10 @@ public final class IronManSkinOverlay {
 		if (player.level() == null) {
 			return false;
 		}
+		if (com.projecthero.mod.client.ironman.nanite.NaniteView.bare(player, region == HAT ? com.projecthero.mod.client.ironman.nanite.NaniteView.HEAD : region == JACKET ? com.projecthero.mod.client.ironman.nanite.NaniteView.BODY
+				: region == SLEEVES ? com.projecthero.mod.client.ironman.nanite.NaniteView.LEFT_ARM : com.projecthero.mod.client.ironman.nanite.NaniteView.LEGS)) {
+			return true; // v0.18.11 Era IV: no nanites there
+		}
 		if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player)) {
 			return true; // v0.17.7 (user): the Mk V's Cloak -- no suit drawn, the whole skin (hat, jacket, sleeves, trousers) shows
 		}

@@ -702,6 +702,18 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			}
 		}
 
+		// v0.18.11 Era IV: a nanotech suit short of nanites has bare limbs, and it grows out of its chest unit part by part
+		if (getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem na && com.projecthero.mod.ironman.suit.EraFour.is(na.suitId())) {
+			hideNanites(this.head, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.HEAD);
+			hideNanites(this.body, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.BODY);
+			hideNanites(this.rightArm, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.RIGHT_ARM);
+			hideNanites(this.leftArm, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.LEFT_ARM);
+			hideNanites(this.rightLeg, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.LEGS);
+			hideNanites(this.leftLeg, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.LEGS);
+			hideNanites(this.rightBoot, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.BOOTS);
+			hideNanites(this.leftBoot, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.BOOTS);
+		}
+
 		// v0.17.7 (user: "no i still want the suit and armour i was just saying remove thors actual skin form the suit and keep the
 		// helmet"): Thor's Armour draws the whole suit in its slots (Thor himself is cleared out of the texture, so the wearer's own
 		// face and skin show), plus its winged helmet on the chestplate's pass -- there is no helmet item, so the armour value is
@@ -714,6 +726,12 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// the texture instead, see getRenderType below (MaxSteelNano / SymbioteDissolve).
 		// Symbiote: v0.13.19 no longer hides whole bones -- the suit materialises pixel by pixel instead, see
 		// getRenderType below and SymbioteDissolve.
+	}
+
+	private void hideNanites(@Nullable software.bernie.geckolib.cache.object.GeoBone bone, String suitId, int part) {
+		if (bone != null && !com.projecthero.mod.client.ironman.nanite.NaniteView.shows(getCurrentEntity(), getCurrentStack(), suitId, part)) {
+			setBoneVisible(bone, false);
+		}
 	}
 
 	/**

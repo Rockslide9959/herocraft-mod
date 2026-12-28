@@ -1,0 +1,145 @@
+# Iron Man Era IV: Nanotech, Mk XVI to Mk XX (approved 2026-12-27)
+
+## The user's words (these win)
+- "I want to add more iron man armours but the last 5 suits should all be nanotechnology, what should the last 5 suits be? I want them to jave issues tho in the beginning, the first few armours should be fully nanotech snd like run out of nanites faster bc of this and rhe next armours should use like energy shields instead of fully nanite shields so that it uses less nanites, build and idea and a system for this please"
+- "These suits should be S tier so make them have 80% damage shrug please"
+- "Yes, plan the moves", then, to the move list below: "Yes, build them"
+
+Everything else here is the coordinator's proposal that the user said yes to. Numbers are untested: tune them in test fights and list what changed.
+
+## The nanite system
+One Nanites bar in place of integrity. The whole suit and its weapons are made of it.
+- Forming something BORROWS nanites (a blade about 80, a shield about 150); they come back when it folds away. "Uses" in the tables = gone for good.
+- Hits destroy nanites. A nanite shield loses about 1 per damage blocked; what was in a shield that breaks is lost.
+- The suit patches its own holes while it has nanites to spare.
+- Below 60%: the biggest weapons won't form. Below 30%: arms and legs go bare (visible). 0%: only the chest unit and one repulsor hand are left.
+- Refill: slowly by itself out of combat, faster on a Suit Platform, at once with a Nanite Canister, crafted from the existing Nanite Sample (dropped in the Ultron event).
+- An empty suit is never lost: it stays in its unit and regrows.
+
+| Suit | Nanites | Shield | Empty after a hard fight of about | Shrug cost | Suit-up |
+|---|---|---|---|---|---|
+| XVI Extremis | 1000 | all nanites | 1.5 min | 1 nanite per 2 damage stopped | about 4 s |
+| XVII Bleeding Edge | 1200 | all nanites | 2.5 min | 1 per 2 | in between |
+| XVIII Endo-Sym | 1400 | half nanites, half energy | 4 min | 1 per 3 | in between |
+| XIX Model Prime | 1400 | energy | 6 min | 1 per 4 | in between |
+| XX Godkiller | 1600 | energy | 8 min | 1 per 4 | about 1.5 s |
+
+Early suits run out of nanites, later ones have to watch their energy (an empty reactor drops shields and blades).
+
+## Damage shrug
+AT LEAST 80% of every hit, however big, also hits that go through armour. Never worse than the Mk XIV (armour 27, toughness 5 a piece, Resistance II = 88% on hits of 24 and 40).
+A hit of 40 = 88%, a hit of 100 = 80%, an armour-piercing 40 = 80%. Below 30% nanites about 60%. At 0% none. /kill and the void ignore it.
+
+## The five
+- XVI Extremis, the prototype. Wastes nanites on everything.
+- XVII Bleeding Edge, the walking arsenal. Hits hardest but empties itself doing it.
+- XVIII Endo-Sym, liquid metal. Lost nanites drop to the ground and crawl back if you stay close. Badly protected while the swarm is out.
+- XIX Model Prime, the smart one. Energy shield and blades; nanites only make the suit. Reshapes itself for water, space, fire, stealth.
+- XX Godkiller, the final suit. Its shield stores what it blocks and fires it back; absorbs lightning. Huge power use, hardest to craft.
+
+All live in a chest unit like the Mk XII's (`NanoUnit`). Each needs the suit before it to craft. No Sentry Mode, so no C call, no Legion squad, no House Party, no sending to friends or pets.
+
+## Keys the same on all five
+R repulsor, hold R charged, Shift+R barrage of 10, Z arm rocket, Shift+Z Unibeam, V use weapon, Shift+hold V weapon wheel, hold C Reactor Overload.
+H exactly as now: tap = helmet, hold = fold into the chest; with no suit on, tap = grow back. No new H or N abilities.
+
+| Mk | R | Hold R | Shift+R | Z | Unibeam per 0.5 s |
+|---|---|---|---|---|---|
+| XIV now | 20 | 22 x2 | 13 x10 | 23 | 20 |
+| XVI | 22 | 24 x2 | 14 x10 | 25 | 22 |
+| XVII, XVIII | 24 | 26 x2 | 15 x10 | 27 | 24 |
+| XIX | 26 | 28 x2 | 16 x10 | 29 | 26 |
+| XX | 28 | 30 x2 | 17 x10 | 32 | 28 |
+
+(S) = special move.
+
+### XVI Extremis
+| Key | Move | Damage |
+|---|---|---|
+| G | Nano Blade: the arm becomes a blade | 30 |
+| Shift+G | Battering Ram: both arms join into a ram, big knockback, uses 20 | 40 |
+| X | Nano Boosters: 16-block dash | 20 |
+| Shift+X | Grapple Line: pulls you to a wall, or an enemy to you | 10 |
+| C (S) | Extremis Surge: heals 6 hearts, then faster and 25% stronger for 8 s, uses 200 | - |
+| Shift+C | Nanite Spikes out of the ground around you, uses 40 | 28 |
+| V | Nano Shield (stops 150), Foot Clamps (nothing can move you) | - |
+
+### XVII Bleeding Edge
+| Key | Move | Damage |
+|---|---|---|
+| G | Twin Hammers | 36 |
+| Shift+G (S) | Full Arsenal: every weapon fires for 4 s, uses 350 | about 130 in all |
+| X | Wing Blades: fly 18 blocks through enemies | 26 |
+| Shift+X | Booster Pack: double flight speed for 4 s | - |
+| C | Shoulder Cannons: two exploding shots | 30 each |
+| Shift+C | Impaler: long lance that breaks shields | 44 |
+| V | Nano Shield (stops 200), Razor Darts 6 x5, Chain Whip 24 | |
+
+### XVIII Endo-Sym
+| Key | Move | Damage |
+|---|---|---|
+| G | Liquid Lash: whips up to 5 enemies | 28 |
+| Shift+G (S) | Swarm: the nanites attack up to 4 enemies for 5 s; shrug 60% until they return | 8 per 0.5 s |
+| X | Slipstream: turn liquid, slide 16 blocks through enemies | 18 |
+| Shift+X | Splash Step: big leap with a shockwave | 24 |
+| C | Absorb: grab an enemy, get 60 nanites back | 30 |
+| Shift+C | Liquid Spikes all around you | 34 |
+| V | Hybrid Shield (stops 220), Liquid Copy (a decoy) | - |
+
+### XIX Model Prime
+| Key | Move | Damage |
+|---|---|---|
+| G | Energy Blades: three-hit combo | 20, 20, 34 |
+| Shift+G (S) | Prime Strike: changes with the form | about 60 |
+| X | Phase Dash: 14 blocks, two charges | 22 |
+| Shift+X | Skyhook: shoot up, then dive down | 36 |
+| C | Shield Throw: bounces between 5 enemies | 30 |
+| Shift+C | Light Cage: holds an enemy 3 s, then bursts | 32 |
+| V | Energy Shield (stops 300), Forms: Water, Space, Fire, Stealth | - |
+Changes form by itself where it needs to; the wheel picks one by hand.
+
+### XX Godkiller
+| Key | Move | Damage |
+|---|---|---|
+| G | Titan Fist: a giant energy fist | 48 |
+| Shift+G (S) | Godkiller Beam: fires back what the shield stored | 60 to 200 |
+| X | Warp Step: teleport 24 blocks | - |
+| Shift+X | Meteor Dive: crash down on a wide area | 50 |
+| C | Energy Greatsword: a sweep that sends a wave forward | 44 |
+| Shift+C | Judgement: five lightning strikes, stronger after absorbing lightning | 36 each |
+| V | Godshield (stops 400, stores half), Gravity Anchor (pins an enemy, only slows bosses) | - |
+
+Promised to the user: apart from the arm rocket, which already breaks blocks, none of these moves breaks blocks.
+
+## Looks
+The Mk XIV already wears the Bleeding Edge skin (PlanetMinecraft "Iron Man, Model 37"), so the XVII gets a different one. The user was told: "If you have skins you like for any of the five, send them, otherwise I'll look for some and show you first." They have sent none so far.
+
+## Order
+1. Nanite system and the XVI, playable in the modpack before the rest. 2. XVII to XX, one at a time, each copied when done. 3. Skins as picked by the user, balance, films.
+
+## As built (v0.18.11)
+Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, the shrug in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
+`ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManExtremisGameTests` (the system and the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
+Chosen while building, not asked:
+- Suit-up seconds 4.0 / 3.2 / 2.6 / 2.0 / 1.5; reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
+- The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit shrugs nothing.
+- Full Arsenal: up to 4 enemies, 16 volleys of 8. Shoulder Cannons: 30 on what they hit, 15 around it, no blocks broken.
+- Below 60% these don't form: the special weapons marked "big" in the code (Impaler and the like).
+- Lightning can't hurt the Mk XX: it gives 400 energy, 40 to the Godshield's store, and Judgement hits half as hard again.
+- The Workbench cost rises with every suit; each piece also needs Nanite Samples (1 to 3).
+Measured in the game (90 s each; a script stood in the fight using a move every second and never dodged; the wearer was healed, only the suit counts):
+
+| Suit | Plan | Three Viltrumite soldiers | Thragg |
+|---|---|---|---|
+| XVI | 1.5 min | 65 to 75 s | 65 to 70 s |
+| XVII | 2.5 min | 19% left after 90 s (about 1 min 50 s) | 75 to 90 s |
+| XVIII | 4 min | 76% left (about 6 min) | 60% left (about 4 min) |
+| XIX | 6 min | 87% left (about 11 min) | 70% left (about 5 min) |
+| XX | 8 min | 90% left (about 15 min) | 83% left (about 9 min) |
+
+(The minutes for XVIII to XX are worked out from the first 90 s, not played to the end.) The reactor of the Mk XX is empty after about 90 s of nonstop moves, long before its nanites: meant that way.
+Changed after the first measurement (XVI was empty after about 60 s, XVII after about 65 s): a nanite shield loses 1 nanite per 2 damage it stops (the plan: 1 per 1) and what is left in it comes back when it breaks;
+one nanite stops 2.5 damage on the Mk XVI and 3 on the Mk XVII (the plan: 2).
+
+## Skins (the user's choice)
+The user picked skin A for all five: "All A". A is what is in the game; sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.

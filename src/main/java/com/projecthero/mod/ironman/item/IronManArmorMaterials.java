@@ -68,6 +68,20 @@ public final class IronManArmorMaterials {
 		return ERA_THREE.get(suitId);
 	}
 
+	/** v0.18.11 Era IV: the same armour for every nanotech suit ({@code EraFour}). */
+	private static final Map<String, Holder<ArmorMaterial>> ERA_FOUR = new java.util.LinkedHashMap<>();
+	static {
+		int[] a = com.projecthero.mod.ironman.suit.EraFour.ARMOUR;
+		for (String id : com.projecthero.mod.ironman.suit.EraFour.SUITS) {
+			ERA_FOUR.put(id, register(id, hclb(a[0], a[1], a[2], a[3]), 15, SoundEvents.ARMOR_EQUIP_NETHERITE, com.projecthero.mod.ironman.suit.EraFour.TOUGHNESS, 0.175f, Items.NETHERITE_INGOT,
+					List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(com.projecthero.mod.ironman.suit.EraFour.look(id))))));
+		}
+	}
+
+	public static Holder<ArmorMaterial> eraFour(String suitId) {
+		return ERA_FOUR.get(suitId);
+	}
+
 	/** v0.16.1: defence per piece in the order the user writes it -- helmet / chestplate / leggings / boots. */
 	private static Map<ArmorItem.Type, Integer> hclb(int helmet, int chest, int legs, int boots) {
 		return Map.of(ArmorItem.Type.HELMET, helmet, ArmorItem.Type.CHESTPLATE, chest, ArmorItem.Type.LEGGINGS, legs,

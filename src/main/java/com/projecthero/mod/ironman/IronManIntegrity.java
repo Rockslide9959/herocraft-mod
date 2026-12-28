@@ -58,7 +58,8 @@ public final class IronManIntegrity {
 
 	/** True when the worn suit {@code suitId} has no integrity left -- it is offline until repaired. */
 	public static boolean disabled(ServerPlayer player, String suitId) {
-		return suitId != null && IronManEnergy.integrity(player, suitId) <= 0f;
+		// v0.18.11 Era IV: a nanotech suit with no nanites left is not broken, it regrows (nanite.Nanites)
+		return suitId != null && !com.projecthero.mod.ironman.suit.EraFour.is(suitId) && IronManEnergy.integrity(player, suitId) <= 0f;
 	}
 
 	/** A brief forced suit shutdown of {@code ticks} (never shortens one already running). */

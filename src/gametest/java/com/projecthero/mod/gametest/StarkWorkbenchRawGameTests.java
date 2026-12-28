@@ -180,8 +180,13 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
 	public void everyEraThreePieceFromRawMaterials(GameTestHelper h) {
-		h.assertTrue(IronManItems.MARK_ORDER.size() == 15, "fifteen Marks, all checked by these three tests");
 		everyPiece(h, 43, IronManItems.MARK_ORDER.subList(10, 15));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void everyEraFourPieceFromRawMaterials(GameTestHelper h) {
+		h.assertTrue(IronManItems.MARK_ORDER.size() == 20, "twenty Marks, all checked by these four tests");
+		everyPiece(h, 50, IronManItems.MARK_ORDER.subList(15, 20));
 	}
 
 	/** Four pieces in a row cost no more than a player making all four and keeping the leftovers; it fits the tray in one go. */

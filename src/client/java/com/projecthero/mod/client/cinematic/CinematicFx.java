@@ -27,6 +27,16 @@ public interface CinematicFx {
 		return null;
 	}
 
+	/** v0.18.11: how far {@link #view} is tipped to the side, radians. */
+	default float roll(CinematicClient.Playing s, float t) {
+		return 0f;
+	}
+
+	/** v0.18.11: is {@code e} not drawn while this plays (the owner themself, when the scene is seen through their eyes)? */
+	default boolean hides(CinematicClient.Playing s, net.minecraft.world.entity.Entity e, float t) {
+		return false;
+	}
+
 	/** v0.18.11: how much daylight the scene takes away, 0..1. */
 	default float dim(CinematicClient.Playing s, float t) {
 		return 0f;

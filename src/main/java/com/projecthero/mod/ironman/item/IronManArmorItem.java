@@ -44,7 +44,7 @@ public class IronManArmorItem extends SuperheroArmorItem {
 	/** The armour set id IS the suit id ({@code mark_iii}, ...) -- see {@link com.projecthero.mod.armor.SuperheroArmorVisuals}. */
 	@Override
 	public String armorSetId() {
-		return com.projecthero.mod.ironman.suit.EraThree.look(suitId); // v0.18.11: an Era III suit's look set (its own)
+		return com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? com.projecthero.mod.ironman.suit.EraFour.look(suitId) : com.projecthero.mod.ironman.suit.EraThree.look(suitId); // v0.18.11: an Era III suit's look set (its own)
 	}
 
 	/**

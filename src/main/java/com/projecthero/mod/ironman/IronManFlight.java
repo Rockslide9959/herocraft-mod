@@ -63,6 +63,10 @@ public final class IronManFlight {
 		if (suit != null && suit.altitudeCeiling() > 0.0 && player.getY() >= suit.altitudeCeiling()) {
 			return; // Mark 2's altitude ceiling -- systems frozen, no taking off from up here either
 		}
+		if (com.projecthero.mod.ironman.nanite.Nanites.empty(player, suitId)) {
+			com.projecthero.mod.ironman.nanite.Nanites.say(player, "empty"); // v0.18.11 Era IV: no boots left to fly on
+			return;
+		}
 		if (IronManEnergy.brownedOut(player, suitId)) {
 			// v0.16.7 (user) Era I: a browned-out reactor cannot lift the suit
 			player.displayClientMessage(net.minecraft.network.chat.Component
@@ -137,7 +141,8 @@ public final class IronManFlight {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 		if (suit == null || !IronManArmor.canOperate(player)
-				|| !IronManArmor.isPieceWorn(player, net.minecraft.world.entity.EquipmentSlot.FEET, suitId)) {
+				|| !IronManArmor.isPieceWorn(player, net.minecraft.world.entity.EquipmentSlot.FEET, suitId)
+				|| com.projecthero.mod.ironman.nanite.Nanites.empty(player, suitId)) {
 			setFlying(player, false);
 			return;
 		}

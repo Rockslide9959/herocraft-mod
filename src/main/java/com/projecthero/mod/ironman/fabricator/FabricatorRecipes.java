@@ -232,7 +232,24 @@ public final class FabricatorRecipes {
 			eraThreeSet("mark_12", 9, IronManItems.STEALTH_COATING); // Mk XII WRAITH
 			eraThreeSet("mark_14", 10, IronManItems.THERMAL_SHIELDING); // Mk XIII STARBOUND
 			eraThreeSet("mark_15", 11, IronManItems.AI_CORE); // Mk XIV LEGION COMMAND: an AI Core in every piece, a Nether Star in the chest
-			eraThreeSet("hulkbuster_2", 14, IronManItems.AI_CORE); // Mk XV HULKBUSTER V2: the dearest suit there is
+			eraThreeSet("hulkbuster_2", 14, IronManItems.AI_CORE); // Mk XV HULKBUSTER V2
+			eraFourSet("mark_16", 16, 1); // v0.18.11: Mk XVI EXTREMIS
+			eraFourSet("mark_17", 17, 1); // Mk XVII BLEEDING EDGE
+			eraFourSet("mark_18", 18, 2); // Mk XVIII ENDO-SYM
+			eraFourSet("mark_19", 19, 2); // Mk XIX MODEL PRIME
+			eraFourSet("mark_20", 22, 3); // Mk XX GODKILLER: the dearest suit there is
+		}
+	}
+
+	/** v0.18.11 Era IV: the Hulkbuster V2's kind of set (an AI Core a piece, a Nether Star in the chest) with Nanite Samples on top. */
+	private static void eraFourSet(String suitId, int costTier, int samples) {
+		int from = ALL.size();
+		eraThreeSet(suitId, costTier, IronManItems.AI_CORE);
+		for (int i = from; i < ALL.size(); i++) {
+			FabricationRecipe r = ALL.get(i);
+			List<FabricationRecipe.Input> inputs = new ArrayList<>(r.inputs());
+			inputs.add(in(com.projecthero.mod.ultron.contagion.item.ContagionItems.NANITE_SAMPLE, r.id().endsWith("_chestplate") ? samples * 2 : samples));
+			ALL.set(i, new FabricationRecipe(r.id(), List.copyOf(inputs), r.timeTicks(), r.result(), r.requiredTechLevel(), r.marksBuilt()));
 		}
 	}
 
@@ -281,7 +298,7 @@ public final class FabricatorRecipes {
 	}
 
 	/** v0.14.21: the build order of the Fabricator-built marks, cheapest first. */
-	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
+	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
 
 	/** "changes 18/19": true if this suit has Fabricator armour recipes (i.e. everything except the Mark 1). */
 	public static boolean hasArmorRecipes(String suitId) {

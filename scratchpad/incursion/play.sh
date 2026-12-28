@@ -4,7 +4,7 @@
 set -e
 here="$PWD"; W="${FILM_TMP:-$(cygpath -m "$TEMP")/incursion_film}/play"; J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; O="$2"
 rm -rf "$W"; mkdir -p "$W/main" run "$O"
-cp -r build/classes/java/main/. build/classes/java/client/. src/main/resources/. src/client/resources/. "$W/main/"
+if [ -d "${FILM_TMP:-/none}/frozen" ]; then cp -r "$FILM_TMP/frozen/." "$W/main/"; else cp -r build/classes/java/main/. build/classes/java/client/. src/main/resources/. src/client/resources/. "$W/main/"; fi # frozen: a build kept aside while the next one is being written
 L="${LAUNCH:-build/launch}" # launch.cfg and argFiles/runClient of a checkout that ran the client once
 node - "$W" "$L" <<'N'
 const fs = require('fs'), [W, L0] = process.argv.slice(2), win = s => s.replace(/\//g, '\\'), b = win(fs.realpathSync('.'));
@@ -16,7 +16,7 @@ fs.writeFileSync(W + '/run.txt', '-classpath\n"' + [win(W) + '\\main', ...cp].jo
 fs.writeFileSync(W + '/javac.txt', '-cp\n"' + [win(W) + '\\main', ...cp].join(';').replace(/\\/g, '\\\\') + '"\n');
 N
 H=scratchpad/incursion/harness
-"$J/javac" -J-Xmx700m -proc:none -nowarn -encoding UTF-8 -d "$W/main" "@$W/javac.txt" $H/IncursionFilm.java $H/mixin/*.java 2>&1 | { grep -v "^Note\|^warning" || true; } | tee "$W/errors.txt"
+"$J/javac" -J-Xmx700m -proc:none -nowarn -encoding UTF-8 -d "$W/main" "@$W/javac.txt" $H/*.java $H/mixin/*.java 2>&1 | { grep -v "^Note\|^warning" || true; } | tee "$W/errors.txt"
 grep -q "error:" "$W/errors.txt" && exit 3
 node scratchpad/low_graphics_options.js run/options.txt
 printf '%s\n%s\n' "$(cygpath -m "$(cd "$O" && pwd)")" "$1" > run/incfilm.flag

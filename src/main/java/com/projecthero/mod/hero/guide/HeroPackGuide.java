@@ -1750,7 +1750,7 @@ public final class HeroPackGuide {
 			// v0.16.1 comic rework: the nine-Mark linear progression
 			// v0.16.7 (user): Era I (the Gantry Age) first, then the later suits
 			for (String step : new String[]{"arc_reactor", "tony_stark", "mark_1", "fabricator", "mark_1_v2", "mark_iii",
-					"mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2"}) {
+					"mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20"}) {
 				if (com.projecthero.mod.ironman.suit.EraThree.hidden(step)) {
 					continue; // v0.18.11: Era III is held back from public builds
 				}
@@ -1785,7 +1785,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.iron_man.screens.body");
 			// v0.14.26: scanner, Mark III targeting, I-key spec sheet, auto-feed, the Stark cookers
 			for (String section : new String[]{"scanner", "targeting", "spec_sheet", "auto_feed", "furnaces",
-					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "era3", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "platform", "gantry", "combat", "jarvis",
+					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "era3", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "era4", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20", "platform", "gantry", "combat", "jarvis",
 					"sentry", "suit_orders", "suit_jobs", "house_party_protocol", "armour_rules", "micro_repeaters"}) {
 				if (com.projecthero.mod.ironman.suit.EraThree.hidden(section) || "era3".equals(section) && com.projecthero.mod.ironman.suit.EraThree.hidden()) {
 					continue; // v0.18.11
@@ -3461,12 +3461,11 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.viltrum_invasion." + section + ".body");
 			}
 		}));
-		// v0.18.7: Doctor Doom and the Doomsday Clock (doctorDoomChapterIndex), after the invasion so no index moves; filed under Events
+		// v0.18.7: Doctor Doom and his castle (doctorDoomChapterIndex), after the invasion so no index moves; filed under Events
 		out.add(chapter("projecthero.guide.doctor_doom", lines -> {
 			para(lines, "projecthero.guide.doctor_doom.body");
-			for (String section : new String[] { "trigger", "clock", "strikes", "incursions", "rifts", "anchors", "embassy", "platform", "finale", "setpieces", "phase1",
-					"phase2", "phase3",
-					"phase4", "phase5", "fair", "losing", "reward", "commands" }) {
+			// v0.18.11: his castle, the end of The Incursion; the Doomsday Clock is gone
+			for (String section : new String[] { "trigger", "bridge", "emerald", "amethyst", "sisters", "throne", "phase1", "phase2", "phase3", "phase4", "fair", "losing", "reward", "commands" }) {
 				blank(lines);
 				head(lines, "projecthero.guide.doctor_doom." + section);
 				para(lines, "projecthero.guide.doctor_doom." + section + ".body");
@@ -3932,7 +3931,7 @@ public final class HeroPackGuide {
 			events.add(new IndexEntry(all.get(row[0]).title(), 2, row[0]));
 		}
 		events.add(new IndexEntry(all.get(viltrumInvasionChapterIndex()).title(), 2, viltrumInvasionChapterIndex())); // v0.18.7
-		events.add(new IndexEntry(all.get(doctorDoomChapterIndex()).title(), 2, doctorDoomChapterIndex())); // v0.18.7 the Doomsday Clock
+		events.add(new IndexEntry(all.get(doctorDoomChapterIndex()).title(), 2, doctorDoomChapterIndex())); // Doctor Doom's castle
 		events.add(new IndexEntry(all.get(incursionChapterIndex()).title(), 2, incursionChapterIndex())); // v0.18.11
 		sub(events, "projecthero.guide.sub.bosses");
 		for (int ch : new int[] { CH_TITAN, CH_ABYSSAL_BEHEMOTH, CH_OATHBREAKER, CH_CARNAGE }) {

@@ -155,6 +155,16 @@ public final class IronManItems {
 	// v0.16.7 (user) Era II stage 1: the Mk IX Inferno (the Nether suit) -- one tech tier past the Mk VIII Space
 	public static final Item MARK_9_BLUEPRINT = blueprint("mark_9_blueprint", 4, "mark_9");
 	// "changes 17": Mark XLII / Mark L blueprints removed with those suits.
+	/** v0.18.11 Era IV: suit id -> blueprint. */
+	private static final Map<String, Item> ERA_FOUR_BLUEPRINTS = new LinkedHashMap<>();
+	static {
+		for (String id : com.projecthero.mod.ironman.suit.EraFour.SUITS) {
+			ERA_FOUR_BLUEPRINTS.put(id, blueprint(id + "_blueprint", com.projecthero.mod.ironman.suit.EraFour.def(id).tech(), id));
+		}
+	}
+	/** v0.18.11 Era IV: fills the worn nanotech suit up. */
+	public static final Item NANITE_CANISTER = register("nanite_canister", new NaniteCanisterItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
+
 	/** v0.18.11 Era III: suit id -> blueprint, one per {@link com.projecthero.mod.ironman.suit.EraThree#SUITS} entry. */
 	private static final Map<String, Item> ERA_THREE_BLUEPRINTS = new LinkedHashMap<>();
 	static {
@@ -177,9 +187,10 @@ public final class IronManItems {
 	 * future-era names: Mk VI Suitcase ({@code mark_2}), Mk VII Silver Centurion ({@code mark_6}), Mk VIII Space
 	 * ({@code mark_vii}), Hulkbuster I Bruiser ({@code mark_8}). Item / suit ids are unchanged.
 	 */
-	public static final List<String> MARK_ORDER = java.util.stream.Stream.concat(
+	public static final List<String> MARK_ORDER = java.util.stream.Stream.concat(java.util.stream.Stream.concat(
 			java.util.stream.Stream.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8"), // v0.16.7 (user): + the Mk IX Inferno after the Mk VIII Space
-			com.projecthero.mod.ironman.suit.EraThree.SUITS.stream()).toList(); // v0.18.11: then Era III, after the Hulkbuster
+			com.projecthero.mod.ironman.suit.EraThree.SUITS.stream()), // v0.18.11: then Era III, after the Hulkbuster
+			com.projecthero.mod.ironman.suit.EraFour.SUITS.stream()).toList(); // and Era IV, nanotech
 
 	/** v0.18.11: {@link #MARK_ORDER} without the marks this install holds back (the pickers and lists use this one). */
 	public static List<String> visibleMarks() {
@@ -209,7 +220,7 @@ public final class IronManItems {
 			case "mark_vii" -> MARK_VII_BLUEPRINT;
 			case "mark_8" -> MARK_8_BLUEPRINT;
 			case "mark_9" -> MARK_9_BLUEPRINT; // v0.16.7 (user) Era II
-			default -> ERA_THREE_BLUEPRINTS.get(suitId); // v0.18.11
+			default -> ERA_FOUR_BLUEPRINTS.getOrDefault(suitId, ERA_THREE_BLUEPRINTS.get(suitId)); // v0.18.11
 		};
 	}
 
@@ -251,6 +262,9 @@ public final class IronManItems {
 		}
 		for (String suitId : com.projecthero.mod.ironman.suit.EraThree.SUITS) { // v0.18.11
 			registerSuitArmor(suitId, IronManArmorMaterials.eraThree(suitId));
+		}
+		for (String suitId : com.projecthero.mod.ironman.suit.EraFour.SUITS) { // v0.18.11
+			registerSuitArmor(suitId, IronManArmorMaterials.eraFour(suitId));
 		}
 		// v0.17.7 (user): dispensers strap Iron Man armour on like any armour again (IronManHandEquip.DISPENSE; was: just drop it)
 		com.projecthero.mod.ironman.IronManHandEquip.initialize(armorPiecesByMark());
@@ -363,6 +377,8 @@ public final class IronManItems {
 			output.accept(ARC_REACTOR_MK3);
 			output.accept(AI_CORE);
 		}
+		ERA_FOUR_BLUEPRINTS.values().forEach(output::accept); // v0.18.11 Era IV
+		output.accept(NANITE_CANISTER);
 
 		for (Item item : List.of(COPPER_WIRING, METAL_PLATING, BASIC_CIRCUIT, MECHANICAL_PARTS,
 				TITANIUM_GOLD_ALLOY, TITANIUM_GOLD_PLATE, SERVO_MOTOR, MICRO_THRUSTER, REPULSOR, FLIGHT_STABILIZER,

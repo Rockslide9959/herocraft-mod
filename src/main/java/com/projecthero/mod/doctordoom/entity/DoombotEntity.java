@@ -206,6 +206,11 @@ public class DoombotEntity extends Monster {
 		steer(this, new Vec3(getX(), groundAt(level, getX(), getZ(), getY()) + 2.0, getZ()), 0.15, null);
 	}
 
+	/** v0.18.11: a stronger bot's own moves; true = this tick is taken. */
+	protected boolean special(ServerLevel level, LivingEntity t) {
+		return false;
+	}
+
 	protected LivingEntity findTarget(ServerLevel level) {
 		LivingEntity t = getTarget();
 		if (t != null && t.isAlive() && DoomCombat.mayHit(this, t) && t.distanceToSqr(this) < 48 * 48) {
@@ -234,6 +239,9 @@ public class DoombotEntity extends Monster {
 		if (t == null) {
 			idle(level);
 			entityData.set(ACTION, IDLE);
+			return;
+		}
+		if (special(level, t)) {
 			return;
 		}
 		if (role() == SENTINEL && tickCount % 10 == 0) {

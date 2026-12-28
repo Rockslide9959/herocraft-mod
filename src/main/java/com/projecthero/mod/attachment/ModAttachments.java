@@ -341,6 +341,21 @@ public final class ModAttachments {
 			AttachmentRegistry.create(ProjectHeroMod.id("nano_clip"),
 					builder -> builder.syncWith(com.projecthero.mod.ironman.nano.NanoClip.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 Era IV: the nanotech suit folded into the chest unit. Saved, and kept through death ({@code EraFourUnit.onDeath} empties it). */
+	public static final AttachmentType<java.util.List<net.minecraft.world.item.ItemStack>> ERA_FOUR_UNIT =
+			AttachmentRegistry.create(ProjectHeroMod.id("era_four_unit"),
+					builder -> builder.persistent(net.minecraft.world.item.ItemStack.CODEC.listOf()).copyOnDeath());
+
+	/** v0.18.11 Era IV: which suit is in the unit and its running suit-up / suit-down. Synced to every viewer, never persisted. */
+	public static final AttachmentType<com.projecthero.mod.ironman.nanite.EraFourUnit.Clip> ERA_FOUR_CLIP =
+			AttachmentRegistry.create(ProjectHeroMod.id("era_four_clip"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.nanite.EraFourUnit.Clip.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** v0.18.11 Era IV: the weapon a nanotech suit has formed. Synced to every viewer, never persisted. */
+	public static final AttachmentType<com.projecthero.mod.ironman.nanite.NaniteForm> NANITE_FORM =
+			AttachmentRegistry.create(ProjectHeroMod.id("nanite_form"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.nanite.NaniteForm.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	/** v0.18.11 Hulkbuster V2: a destroyed part being replaced on the worn suit, synced to every viewer, never persisted. */
 	public static final AttachmentType<com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap> HULKBUSTER_2_SWAP =
 			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_swap"),

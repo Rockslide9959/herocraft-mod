@@ -342,6 +342,35 @@ public final class IronManSuits {
 		}
 	}
 
+	// v0.18.11 Era IV (nanotech): built from their EraFour rows; "integrity" is the suit's nanites (nanite.Nanites)
+	static {
+		for (String id : EraFour.SUITS) {
+			EraFour.Def d = EraFour.def(id);
+			register(comicKit(IronManSuit.Builder.of(id), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
+					.tech(d.tech(), d.mark())
+					.maxIntegrity(d.nanites())
+					.resistance(EraFour.RESISTANCE)
+					.energy(d.energy(), 0f)
+					.energyRegen(d.regen())
+					.waterBreathing()
+					.targeting()
+					.coloredGlow()
+					.flight(1.7f, 0.14f)
+					.flightSpeeds(FlightSpeeds.ironMan(id))
+					.repulsorTap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(id).repulsor(), 0f, 10)
+					.unibeam(30.0f)
+					.missiles(0, 0f, 0f)
+					.strength(d.melee())
+					.fullBodyShield()
+					.altitudeCeiling(320.0)
+					.targetScanRange(80.0)
+					.suitUp(SuitUpType.MECHANICAL_REMOTE)
+					.summon(SummonType.FLYING_SET)
+					.blueprint(IronManItems.blueprintFor(id))
+					.build());
+		}
+	}
+
 	/** v0.16.1: R / G / X / Z / V = the comic kit's five keys, C = {@code slotC}. */
 	private static IronManSuit.Builder comicKit(IronManSuit.Builder b, String slotC) {
 		return b.abilities(com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_R, com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_G,

@@ -41,6 +41,11 @@ public final class DoctorDoom {
 		PayloadTypeRegistry.playS2C().register(DoomSkyPayload.TYPE, DoomSkyPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(DoomClockPayload.TYPE, DoomClockPayload.CODEC); // v0.18.8: the Clock HUD
 		BigBossKills.RECORDED.register(DoctorDoom::onBigBoss);
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> { // v0.18.11: one that ran in an older version ends, every block back
+			if (RETIRED) {
+				endAll(server);
+			}
+		});
 		// the Time Platform: right-click its gold block
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
 			if (world.isClientSide || !(player instanceof ServerPlayer sp)) {
@@ -60,6 +65,9 @@ public final class DoctorDoom {
 		});
 	}
 
+	/** v0.18.11: The Incursion has taken the Doomsday Clock's place. It never starts by itself or by command any more. */
+	public static final boolean RETIRED = true;
+
 	/** v0.18.7: Doctor Doom is held back from this release ({@code ReleaseGate.DOCTOR_DOOM}) and the gate is off. */
 	public static boolean held() {
 		return com.projecthero.mod.hero.ReleaseGate.hidesFeature(com.projecthero.mod.hero.ReleaseGate.DOCTOR_DOOM);
@@ -67,8 +75,8 @@ public final class DoctorDoom {
 
 	/** A squad's big-boss tally reached the threshold: schedule the clock. */
 	private static void onBigBoss(ServerPlayer player, String id) {
-		if (held()) {
-			return; // v0.18.7: held back from the public release -- the tally still counts, nothing is scheduled
+		if (RETIRED || held()) {
+			return; // v0.18.11: Doom comes with The Incursion now; the tally still counts for other things
 		}
 		MinecraftServer server = player.server;
 		if (!BigBossKills.reachedDoom(server, player.getUUID())) {
@@ -94,6 +102,14 @@ public final class DoctorDoom {
 		}
 		DoomWorldState ws = DoomWorldState.get(server);
 		ServerLevel ow = server.overworld();
+		if (RETIRED) {
+			if (ws.pendingAt >= 0) { // scheduled by an older version
+				ws.pendingAt = -1;
+				ws.pendingFor = null;
+				ws.setDirty();
+			}
+			return;
+		}
 		if (ws.pendingAt >= 0 && ow.getGameTime() >= ws.pendingAt && ow.getDifficulty() != Difficulty.PEACEFUL) {
 			if (DoomClockEvent.active(server) == null && !server.getPlayerList().getPlayers().isEmpty()) {
 				if (com.projecthero.mod.incursion.WorldEnding.incursion(server)) {
@@ -138,6 +154,10 @@ public final class DoctorDoom {
 		if (held()) {
 			c.getSource().sendFailure(Component.literal("Unknown raid (Doctor Doom isn't in this release)."));
 			return 0; // v0.18.7: held back from the public release (ReleaseGate)
+		}
+		if (RETIRED && !verb.equals("end")) {
+			c.getSource().sendFailure(Component.literal("The Doomsday Clock was replaced by The Incursion: /projecthero raid " + verb + " incursion"));
+			return 0;
 		}
 		switch (verb) {
 			case "start" -> {

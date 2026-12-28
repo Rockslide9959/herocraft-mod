@@ -1,0 +1,657 @@
+// TEMP-HARNESS (v0.18.11 Iron Man Era IV): one nanotech suit in the real game by the real keys.
+//   node scratchpad/v01811/nanotech_era/harness.js install <out dir> <suit> <parts, commas: looks,moves,empty,fight,boss>
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; node scratchpad/v01811/nanotech_era/harness.js remove
+// Closes itself; a watchdog halts the JVM after 9 minutes.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
+import com.projecthero.mod.ironman.ability.era1.EraFourGodkiller;
+import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.nanite.Nanites;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/era4.flag. */
+public final class EraFourFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	public static volatile boolean noCard = true;
+	public static volatile java.util.function.Supplier<Vec3[]> follow;
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final AbilitySlot R = AbilitySlot.SLOT_1, G = AbilitySlot.SLOT_2, X = AbilitySlot.SLOT_3, Z = AbilitySlot.SLOT_4, V = AbilitySlot.SLOT_5, C = AbilitySlot.SLOT_6;
+	private static float lockPitch = 0f;
+	private static String suit = "mark_16", parts = "", label = "";
+	private static boolean createdWorld, fighting;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, rec;
+	private static int recN, recEvery = 1;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static final List<Mob> MOBS = new ArrayList<>();
+	private static final List<LivingEntity> FOES = new ArrayList<>();
+	private static float hurtSum, lastHealth, rawSum;
+	private static int hits, deaths;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("era4.flag"))) {
+			return;
+		}
+		try {
+			String[] l = Files.readString(Path.of("era4.flag")).trim().split("\\R");
+			out = new File(l[0].trim(), l[1].trim());
+			suit = l[1].trim();
+			parts = l[2].trim();
+		} catch (Exception e) {
+			return;
+		}
+		out.mkdirs();
+		// the suit is measured, not the wearer: a hit that would kill is counted and healed
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((e, src, amount) -> {
+			if (!(e instanceof ServerPlayer p)) {
+				return true;
+			}
+			deaths++;
+			p.setHealth(p.getMaxHealth());
+			return false;
+		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((e, src, base, taken, blocked) -> {
+			if (fighting && e instanceof ServerPlayer) {
+				hits++;
+				rawSum += base;
+				hurtSum += taken;
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(EraFourFilmHarness::tick);
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			if (!label.isEmpty()) {
+				var font = Minecraft.getInstance().font;
+				int w = font.width(label);
+				int y = g.guiHeight() - 22; // bottom left: clear of the suit HUD
+				g.fill(6, y, 16 + w, y + 14, 0xB0000000);
+				g.drawString(font, label, 11, y + 3, 0xFFFFFF);
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "era4-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void cmd(Minecraft mc, String c) {
+		server(mc, p -> p.server.getCommands().performPrefixedCommand(p.server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static Vec3 b(double x, double y, double z) {
+		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+	}
+
+	private static void cam(Vec3 pos, Vec3 look) {
+		camPos = pos;
+		camLook = look;
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+		p.setYHeadRot(180f);
+		p.setYBodyRot(180f);
+	}
+
+	private static void wear(ServerPlayer p) {
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, suit);
+		full(p);
+	}
+
+	private static void full(ServerPlayer p) {
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		p.setHealth(p.getMaxHealth());
+		var c = TonyStark.state(p).copy();
+		c.abilityReadyAt.clear();
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, c);
+		Nanites.foldAll(p);
+	}
+
+	private static void mobs(Minecraft mc, boolean ai, double... xz) {
+		server(mc, p -> {
+			MOBS.forEach(m -> m.discard());
+			MOBS.clear();
+			for (int i = 0; i + 1 < xz.length; i += 2) {
+				Mob m = EntityType.HUSK.create(p.serverLevel());
+				Vec3 at = b(xz[i], 0, xz[i + 1]);
+				m.moveTo(at.x, at.y, at.z, 0f, 0f);
+				m.setBaby(false);
+				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
+				m.setHealth(400f);
+				m.setNoAi(!ai);
+				m.setPersistenceRequired();
+				p.serverLevel().addFreshEntity(m);
+				MOBS.add(m);
+			}
+		});
+	}
+
+	private static void key(Minecraft mc, AbilitySlot slot, boolean shift, boolean down) {
+		// the real thing: Minecraft's own keyboard callback (what GLFW calls for a physical key), never a server call
+		if (down && shift) {
+			press(mc, mc.options.keyShift, true);
+		}
+		press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[slot.ordinal()], down);
+		if (!down) {
+			press(mc, mc.options.keyShift, false);
+		}
+	}
+
+	private static void press(Minecraft mc, net.minecraft.client.KeyMapping k, boolean down) {
+		int code = net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(k).getValue();
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, 0, down ? 1 : 0, 0);
+	}
+
+	private static void record(String name, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static float nanites(ServerPlayer p) {
+		return IronManEnergy.integrity(p, suit);
+	}
+
+	private static void log(Minecraft mc, String what) {
+		server(mc, p -> {
+			StringBuilder sb = new StringBuilder();
+			for (Mob m : MOBS) {
+				sb.append(String.format(java.util.Locale.ROOT, " %.0f", 400f - m.getHealth()));
+			}
+			System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] %s nanites=%.0f borrowed=%.0f energy=%.0f hp=%.1f moved=%.1f hit%s", what, nanites(p), Nanites.borrowed(p),
+					IronManEnergy.energy(p, suit), p.getHealth(), p.position().distanceTo(b(0, 0, 0)), sb));
+		});
+	}
+
+	/** One move, part of the running film: enemies placed, home, full suit, the key held. Returns the next free tick. */
+	private static int move(Minecraft mc, int t, String text, String weapon, AbilitySlot slot, boolean shift, int hold, int len, Vec3 cam, Vec3 look, double... foes) {
+		at(t, () -> {
+			label = text;
+			mobs(mc, false, foes);
+			server(mc, p -> {
+				full(p);
+				home(p);
+				if (weapon != null) {
+					System.out.println("[HARNESS] pick " + weapon + " " + IronManArmoury.selectWeapon(p, weapon));
+				}
+			});
+			cam(cam, look);
+		});
+		at(t + 5, () -> {
+			System.out.println("[HARNESS] mark " + recN + " " + text);
+			key(mc, slot, shift, true);
+		});
+		at(t + 5 + hold, () -> key(mc, slot, shift, false));
+		at(t + 5 + hold + 4, () -> log(mc, text + " |early|"));
+		at(t + 5 + len, () -> log(mc, text + " |end|"));
+		return t + 8 + len;
+	}
+
+	private static int looks(Minecraft mc, int t) {
+		at(t, () -> cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0)));
+		at(t + 34, () -> shot(mc, "worn_front"));
+		at(t + 35, () -> cam(b(-1.4, 1.8, 2.9), b(0, 1.05, 0)));
+		at(t + 40, () -> shot(mc, "worn_back"));
+		at(t + 41, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		at(t + 50, () -> shot(mc, "first_person"));
+		at(t + 51, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
+		});
+		String[] n = { "thin_50", "bare_20", "empty_0" };
+		float[] f = { 0.5f, 0.2f, 0f };
+		for (int i = 0; i < 3; i++) {
+			int k = i;
+			at(t + 52 + i * 14, () -> server(mc, p -> IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * f[k])));
+			at(t + 64 + i * 14, () -> shot(mc, n[k]));
+		}
+		at(t + 95, () -> server(mc, EraFourFilmHarness::full));
+		// into the chest and out again, by the real H key: a hold folds, a tap grows it back
+		at(t + 98, () -> {
+			label = "Folding into the chest unit, and growing back";
+			record("suit_up", 1);
+		});
+		at(t + 104, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+		at(t + 134, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+		at(t + 200, () -> log(mc, "folded: worn=" + mc.player.getItemBySlot(EquipmentSlot.CHEST)));
+		at(t + 204, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+		at(t + 206, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+		at(t + 310, () -> {
+			rec = null;
+			label = "";
+			log(mc, "grown: worn=" + mc.player.getItemBySlot(EquipmentSlot.CHEST));
+		});
+		return t + 316;
+	}
+
+	private static int moves(Minecraft mc, int t) {
+		Vec3 side = b(4.6, 2.4, 1.2), look = b(0, 1.1, -2.2), back = b(2.2, 2.6, 4.0), far = b(0, 1.0, -5);
+		at(t, () -> record("moves", 1));
+		t += 2;
+		t = move(mc, t, "R  Repulsor", null, R, false, 2, 26, side, look, 0, -5);
+		t = move(mc, t, "Hold R  Charged Repulsor", null, R, false, 28, 48, side, look, 0, -5);
+		t = move(mc, t, "Shift + R  Barrage", null, R, true, 2, 50, side, look, 0, -5);
+		t = move(mc, t, "Z  Arm Rocket", null, Z, false, 2, 40, side, look, 0, -7);
+		t = move(mc, t, "Shift + Z  Unibeam", null, Z, true, 40, 60, side, look, 0, -6);
+		switch (suit) {
+			case "mark_16" -> {
+				t = move(mc, t, "G  Nano Blade", null, G, false, 2, 34, side, look, 0, -3);
+				t = move(mc, t, "Shift + G  Battering Ram", null, G, true, 2, 40, side, look, 0, -3);
+				t = move(mc, t, "X  Nano Boosters", null, X, false, 2, 34, back, far, 0, -4);
+				t = move(mc, t, "Shift + X  Grapple Line", null, X, true, 2, 44, side, look, 0, -8);
+				t = move(mc, t, "C  Extremis Surge", null, C, false, 2, 34, side, look, 0, -3);
+				t = move(mc, t, "Shift + C  Nanite Spikes", null, C, true, 2, 44, side, b(0, 1, 0), 0, -3, 2.5, -1, -2.5, 1);
+				t = move(mc, t, "V  Nano Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
+				t = move(mc, t, "V  Foot Clamps", ArmourySpec.W_CLAMPS, V, false, 2, 34, side, b(0, 0.6, 0));
+				t = move(mc, t, "(clamps off)", ArmourySpec.W_CLAMPS, V, false, 2, 16, side, b(0, 0.6, 0));
+			}
+			case "mark_17" -> {
+				t = move(mc, t, "G  Twin Hammers", null, G, false, 2, 40, side, look, 0, -3, 1.2, -3.4);
+				t = move(mc, t, "Shift + G  Full Arsenal", null, G, true, 2, 100, side, look, 0, -6, 2, -7, -2, -7);
+				t = move(mc, t, "X  Wing Blades", null, X, false, 2, 40, back, far, 0, -5);
+				t = move(mc, t, "C  Shoulder Cannons", null, C, false, 2, 50, side, look, 0, -7);
+				t = move(mc, t, "Shift + C  Impaler", null, C, true, 2, 40, side, look, 0, -5);
+				t = move(mc, t, "V  Nano Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
+				t = move(mc, t, "V  Razor Darts", ArmourySpec.W_RAZOR, V, false, 2, 30, side, look, 0, -6);
+				t = move(mc, t, "V  Chain Whip", ArmourySpec.W_WHIP, V, false, 2, 34, side, look, 0, -5);
+				t = flying(mc, t, "Shift + X  Booster Pack");
+			}
+			case "mark_18" -> {
+				t = move(mc, t, "G  Liquid Lash", null, G, false, 2, 34, side, look, 0, -4, 1.6, -4, -1.6, -4);
+				t = move(mc, t, "Shift + G  Swarm", null, G, true, 2, 120, side, look, 0, -5, 2, -6);
+				t = move(mc, t, "X  Slipstream", null, X, false, 2, 40, back, far, 0, -5);
+				t = move(mc, t, "Shift + X  Splash Step", null, X, true, 2, 40, back, far, 0, -7);
+				t = move(mc, t, "C  Absorb", null, C, false, 2, 40, side, look, 0, -3);
+				t = move(mc, t, "Shift + C  Liquid Spikes", null, C, true, 2, 50, side, b(0, 1, 0), 0, -3, 2.5, -1, -2.5, 1);
+				t = move(mc, t, "V  Hybrid Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
+				t = move(mc, t, "V  Liquid Copy", ArmourySpec.W_COPY, V, false, 2, 60, side, look, 0, -5);
+				int k = t;
+				at(k, () -> {
+					label = "Lost nanites crawl back";
+					System.out.println("[HARNESS] mark " + recN + " " + label);
+					server(mc, p -> p.hurt(p.damageSources().sonicBoom(MOBS.get(0)), 100f));
+				});
+				at(k + 4, () -> log(mc, "spilled |early|"));
+				at(k + 58, () -> log(mc, "spilled |end|"));
+				t += 62;
+			}
+			case "mark_19" -> {
+				t = move(mc, t, "G  Energy Blades", null, G, false, 2, 16, side, look, 0, -3);
+				at(t - 1, () -> key(mc, G, false, true));
+				at(t + 1, () -> key(mc, G, false, false));
+				at(t + 14, () -> key(mc, G, false, true));
+				at(t + 16, () -> key(mc, G, false, false));
+				at(t + 34, () -> log(mc, "blades x3 |end|"));
+				t += 38;
+				t = move(mc, t, "Shift + G  Prime Strike", null, G, true, 2, 44, side, look, 0, -4);
+				t = move(mc, t, "X  Phase Dash", null, X, false, 2, 34, back, far, 0, -5);
+				t = move(mc, t, "Shift + X  Skyhook", null, X, true, 2, 60, back, far, 0, -4);
+				t = move(mc, t, "C  Shield Throw", null, C, false, 2, 44, side, look, 0, -5, 2, -6, -2, -6);
+				t = move(mc, t, "Shift + C  Light Cage", null, C, true, 2, 80, side, look, 0, -5);
+				t = move(mc, t, "V  Energy Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
+				for (String[] f : new String[][] { { ArmourySpec.W_WATER, "Water" }, { ArmourySpec.W_SPACE, "Space" }, { ArmourySpec.W_FIRE, "Fire" }, { ArmourySpec.W_STEALTH, "Stealth" } }) {
+					t = move(mc, t, "V  " + f[1] + " Form", f[0], V, false, 2, 26, b(2.6, 1.8, -2.6), b(0, 1.0, 0));
+					t = move(mc, t, "Shift + G in " + f[1] + " Form", null, G, true, 2, 44, side, look, 0, -4);
+				}
+			}
+			case "mark_20" -> {
+				t = move(mc, t, "G  Titan Fist", null, G, false, 2, 40, side, look, 0, -4);
+				t = move(mc, t, "Shift + G  Godkiller Beam", null, G, true, 2, 66, side, look, 0, -7);
+				t = move(mc, t, "X  Warp Step", null, X, false, 2, 26, back, far, 0, -5);
+				t = move(mc, t, "Shift + X  Meteor Dive", null, X, true, 2, 60, back, far, 0, -6);
+				t = move(mc, t, "C  Energy Greatsword", null, C, false, 2, 44, side, look, 0, -4, 1.5, -7);
+				t = move(mc, t, "Shift + C  Judgement", null, C, true, 2, 70, side, look, 0, -5, 2, -6);
+				t = move(mc, t, "V  Godshield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
+				t = move(mc, t, "V  Gravity Anchor", ArmourySpec.W_ANCHOR, V, false, 2, 70, side, look, 0, -5);
+			}
+			default -> {
+			}
+		}
+		at(t, () -> {
+			rec = null;
+			label = "";
+		});
+		return t + 4;
+	}
+
+	private static int flying(Minecraft mc, int t, String text) {
+		at(t, () -> server(mc, p -> {
+			full(p);
+			p.connection.teleport(base.getX() + 0.5, base.getY() + 12, base.getZ() + 0.5, 180f, 0f);
+			com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+		}));
+		at(t + 4, () -> {
+			follow = () -> {
+				Vec3 q = Minecraft.getInstance().player.position();
+				return new Vec3[] { q.add(3.5, 1.5, 3), q.add(0, 1, -1) };
+			};
+			press(mc, mc.options.keyUp, true);
+		});
+		t = move(mc, t + 14, text, null, X, true, 2, 60, b(0, 12, 0), b(0, 12, -3));
+		at(t, () -> {
+			follow = null;
+			press(mc, mc.options.keyUp, false);
+		});
+		return t + 4;
+	}
+
+	/** Losing everything: a steady 40-damage hit every 6 ticks until nothing is left, then the empty suit's one hand, then a canister. */
+	private static int empty(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "Running out of nanites";
+			mobs(mc, false, 0, -4);
+			server(mc, p -> {
+				full(p);
+				home(p);
+			});
+			cam(b(2.0, 1.8, -2.8), b(0, 1.0, 0));
+			record("running_out", 1);
+		});
+		for (int i = 0; i < 24; i++) {
+			int k = i;
+			at(t + 10 + i * 6, () -> server(mc, p -> {
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * Math.max(0f, 1f - (k + 1) / 24f));
+				p.invulnerableTime = 0;
+				p.hurt(p.damageSources().mobAttack(MOBS.get(0)), 6f);
+				p.setHealth(p.getMaxHealth());
+			}));
+		}
+		at(t + 160, () -> {
+			label = "Empty: the chest unit and one repulsor hand";
+			key(mc, R, false, true);
+		});
+		at(t + 162, () -> key(mc, R, false, false));
+		at(t + 178, () -> log(mc, "one hand |end|"));
+		at(t + 180, () -> {
+			label = "A Nanite Canister fills it at once";
+			server(mc, p -> {
+				p.getInventory().setItem(p.getInventory().selected, new ItemStack(IronManItems.NANITE_CANISTER));
+			});
+		});
+		at(t + 190, () -> server(mc, p -> {
+			if (nanites(p) < IronManEnergy.maxIntegrity(suit) * 0.5f) { // the mouse button is not a key: use it the way the packet does
+				p.gameMode.useItem(p, p.level(), p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+		}));
+		at(t + 215, () -> {
+			log(mc, "canister |end|");
+			rec = null;
+			label = "";
+		});
+		return t + 220;
+	}
+
+	/** A real fight: real enemies with their brains on, the player turned to the nearest and every key tapped in turn. */
+	private static int fight(Minecraft mc, int t, String name, String id, int count, int seconds) {
+		at(t, () -> {
+			mobs(mc, false);
+			camPos = null;
+			fighting = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			label = name;
+			server(mc, p -> {
+				full(p);
+				home(p);
+				IronManArmoury.selectWeapon(p, ArmourySpec.W_SHIELD);
+				lastHealth = p.getHealth();
+				hurtSum = rawSum = 0f;
+				hits = deaths = 0;
+			});
+			spawn(mc, id, count);
+			record(name.replace(' ', '_'), 2);
+		});
+		AbilitySlot[] keys = { R, G, C, Z, X, R, G, V };
+		boolean[] shift = { false, false, false, false, false, true, true, false };
+		for (int i = 0; i < seconds; i++) {
+			int k = i % keys.length, sec = i;
+			at(t + 20 + i * 20, () -> key(mc, keys[k], shift[k], true));
+			at(t + 23 + i * 20, () -> key(mc, keys[k], shift[k], false));
+			at(t + 30 + i * 20, () -> server(mc, p -> {
+				if (sec % 5 == 4) {
+					System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] FIGHT %s %s s=%d nanites=%.0f (%.0f%%) energy=%.0f hits=%d raw=%.0f taken=%.0f deaths=%d foes=%d", suit, name, sec + 1, nanites(p),
+							100f * nanites(p) / IronManEnergy.maxIntegrity(suit), IronManEnergy.energy(p, suit), hits, rawSum, hurtSum, deaths, FOES.size()));
+				}
+				FOES.removeIf(e -> !e.isAlive() || e.isRemoved());
+				if (p.distanceToSqr(b(0, 0, 0)) > 30 * 30) {
+					home(p);
+				}
+			}));
+			if (i % 5 == 0) {
+				at(t + 31 + i * 20, () -> server(mc, p -> {
+					if (FOES.size() < count) {
+						spawnNow(p, id, count - FOES.size());
+					}
+				}));
+			}
+		}
+		at(t + 24 + seconds * 20, () -> {
+			rec = null;
+			fighting = false;
+			label = "";
+			server(mc, p -> {
+				FOES.forEach(e -> e.discard());
+				FOES.clear();
+			});
+		});
+		return t + 40 + seconds * 20;
+	}
+
+	private static void spawn(Minecraft mc, String id, int count) {
+		server(mc, p -> spawnNow(p, id, count));
+	}
+
+	private static void spawnNow(ServerPlayer p, String id, int count) {
+		for (int i = 0; i < count; i++) {
+			var e = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.parse(id)).create(p.serverLevel());
+			double a = p.getRandom().nextDouble() * 6.28;
+			e.moveTo(p.getX() + Math.cos(a) * 7, base.getY() + 0.1, p.getZ() + Math.sin(a) * 7, 0f, 0f);
+			if (e instanceof Mob m) {
+				m.finalizeSpawn(p.serverLevel(), p.serverLevel().getCurrentDifficultyAt(m.blockPosition()), net.minecraft.world.entity.MobSpawnType.COMMAND, null);
+				m.setTarget(p);
+				m.setPersistenceRequired();
+				FOES.add(m);
+			}
+			p.serverLevel().addFreshEntity(e);
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(EraFourFilmHarness::createWorld);
+			}
+			return;
+		}
+		var me = mc.player;
+		float yaw = 180f, pitch = lockPitch;
+		if (fighting) {
+			LivingEntity near = null;
+			for (var e : mc.level.entitiesForRendering()) {
+				if (e instanceof Mob m && m.isAlive() && m.distanceToSqr(me) < 900 && (near == null || m.distanceToSqr(me) < near.distanceToSqr(me))) {
+					near = m;
+				}
+			}
+			if (near != null) {
+				Vec3 d = near.getEyePosition().subtract(0, 0.4, 0).subtract(me.getEyePosition());
+				yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+				pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance()));
+			} else {
+				yaw = me.getYRot();
+			}
+			server(mc, p -> {
+				float h = p.getHealth();
+				if (h < p.getMaxHealth()) { // it is the suit that is measured, not the wearer
+					p.setHealth(p.getMaxHealth());
+				}
+				lastHealth = p.getHealth();
+			});
+		}
+		me.setYRot(yaw);
+		me.setXRot(pitch);
+		me.yRotO = yaw;
+		me.xRotO = pitch;
+		me.yHeadRot = me.yHeadRotO = yaw;
+		if (!fighting) {
+			me.yBodyRot = me.yBodyRotO = yaw;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(60);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.server.setDifficulty(Difficulty.NORMAL, true);
+				TonyStark.grant(p);
+				p.getInventory().clearContent();
+				base = p.blockPosition();
+				home(p);
+				wear(p);
+			});
+		}
+		if (t < 120) {
+			return;
+		}
+		if (t % 10 == 0) {
+			mc.getToasts().clear();
+			if (!fighting) {
+				mc.gui.getChat().clearMessages(false);
+			}
+		}
+		int s = t - 120;
+		if (s == 0) {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			int k = 2;
+			for (String part : parts.split(",")) {
+				k = switch (part) {
+					case "looks" -> looks(mc, k);
+					case "moves" -> moves(mc, k);
+					case "empty" -> empty(mc, k);
+					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
+					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
+					default -> k;
+				};
+			}
+			at(k + 10, () -> {
+				System.out.println("[HARNESS] done");
+				mc.stop();
+			});
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step failed: " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		File r = rec;
+		if (r != null && s % recEvery == 0) {
+			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("ERA4_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}

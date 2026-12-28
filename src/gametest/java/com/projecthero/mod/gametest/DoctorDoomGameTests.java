@@ -61,7 +61,7 @@ public class DoctorDoomGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void threeBigBossesScheduleTheClock(GameTestHelper helper) {
+	public void bigBossesNoLongerStartTheClock(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
@@ -70,7 +70,6 @@ public class DoctorDoomGameTests implements FabricGameTest {
 		ws.pendingAt = -1;
 		ws.cooldownUntilDay = -1;
 		BigBossKills.clear(level.getServer(), p.getUUID());
-		boolean clockRunning = DoomClockEvent.active(level.getServer()) != null;
 		BigBossKills.record(p, "titan");
 		BigBossKills.record(p, "titan"); // a duplicate: not a new boss
 		BigBossKills.record(p, "oathbreaker");
@@ -78,11 +77,8 @@ public class DoctorDoomGameTests implements FabricGameTest {
 		helper.assertTrue(ws.pendingAt < 0, "two bosses: nothing scheduled yet");
 		BigBossKills.record(p, "galactus");
 		helper.assertTrue(BigBossKills.reachedDoom(level.getServer(), p.getUUID()), "three distinct bosses reach Doom");
-		if (!clockRunning) {
-			long now = level.getServer().overworld().getGameTime();
-			helper.assertTrue(ws.pendingAt >= now + DoomTuning.START_DELAY_MIN - 1 && ws.pendingAt <= now + DoomTuning.START_DELAY_MAX + 1,
-					"the clock is scheduled 1-2 days out: " + (ws.pendingAt - now));
-		}
+		// v0.18.11: The Incursion took the Doomsday Clock's place
+		helper.assertTrue(ws.pendingAt < 0, "nothing is scheduled any more");
 		BigBossKills.clear(level.getServer(), p.getUUID());
 		ws.pendingAt = oldPending;
 		ws.cooldownUntilDay = oldCool;

@@ -303,6 +303,11 @@ public final class DirectionalFlight {
 			// a broken Hulkbuster leg's boot jet: x0.7, x0.45 with both; the Mk VIII above y 200: x1.2
 			k *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.flightFactor(player); // v0.18.11: 1 unless a Hulkbuster V2 has lost a leg
 			k *= com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player) * com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player);
+			if (com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge.boosting(ts, suit.id())) {
+				k *= 2.0; // v0.18.11: the Booster Pack
+			} else if (com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.form(ts, suit.id()) == com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.SPACE) {
+				k *= com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.SPACE_FLIGHT;
+			}
 			// v0.18.11 (user): mid-call on the boots alone: about half as fast, quicker with each gauntlet
 			float loose = com.projecthero.mod.ironman.suit.MicroRepeaterCall.unsteady(player);
 			DirectionalFlightModel.Tune whole = DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(),
