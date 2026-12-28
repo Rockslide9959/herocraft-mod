@@ -32,8 +32,8 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 - At the end the Earths collide (part 4). With `battleworld` off the other Earth drifts past instead, and the Gate rests for 3 days.
 - A scene that is cut short (restart, everybody leaves) counts as seen: the countdown starts.
 - Heliodor is not saved. She stands at the gate's place while a player is within 36 blocks, slips away when all are gone, and comes back
-  whole. One hit takes at most 24 health (48 while stunned).
-- `config/projecthero_incursion.json`: `enabled`, `countdownDays`, `restDays`, `tremors`, Heliodor's health.
+  whole. One hit takes at most 5% of her health (twice that while stunned).
+- `config/projecthero_incursion.json`: `enabled`, `countdownDays`, `restDays`, `tremors`, health of the witches and Doom (version 2 resets those eight numbers).
 - `/projecthero raid start|end|advancetimer|removetimer incursion`. `advancetimer` goes to the next day, or ends the scene.
 
 ## Shared cutscene additions (`cinematic/`)
@@ -131,10 +131,32 @@ old world before, during and after, with a restart in the middle).
 | `MachineState` | Everything that is saved: where each machine is, the half hour, Doom's side, health and breaking (in `IncursionState`) |
 | `Machines` | Taking, carrying (`CARRIES`), dropping, setting up, starting, the alarm, `/incursionmachines set/start/sense/sense_there/soon/end` |
 | `Thief` | The Superior Spider-Man after a "no": takes a machine from a back or an empty square and breaks it on his roof |
-| `Defence` | The 30 minutes: Doom and the witches, gates between the machines, fallen players, his help, losing and winning |
+| `Bots` | Waves of Doombots at both machines, from second 10: 4 to 12 at once, a Captain every fourth wave, every third bot goes for the machine |
+| `Defence` | The 30 minutes: visits of Doom and the witches (150 s there, 120 s gone; surviving counts), gates between the machines, fallen players, his help, losing and winning |
 | `MachineScenes`, client `MachineFx` | Previews 8 to 12 and "He gets back up". Each Earth sees its own half: `MachineFx.clock` turns a scene's second into the preview's |
 | client `MachineClient`, `MachineModel` | The machine standing and on a back, its beam, the timer |
 
 A loss takes the machines away until the next Incursion; the countdown never drops under 10 minutes then. A win ends the Incursion
 (`message.projecthero.machines.saved`) and, like beating Doom in his castle, sets `IncursionState.visits`: from then on sneaking and using a Multiverse
 Gate opens a way to his Earth while no Incursion runs, and a gate on his square leads back. While both machines run the countdown stands still.
+
+## How strong they are (user, 2026-12-28)
+
+"The witches should be as powerful as thragg and dr doom should be more powerful ... it should take at least 2 S tiers to defeat dr doom."
+Everything is in `entity/Might`; the numbers at the moves are multiplied there. God Emperor Doom, his souls and the war commanders are left as they were.
+
+| | Thragg | Each witch | Doom (outside, castle, machines) |
+|---|---|---|---|
+| Health | 2600, +50% per extra player | 2600, +1300 per extra player | 6500, +2600 from the third player on |
+| One hit takes at most | 5% | 5% (10% stunned) | 3.5% (7% open) |
+| Big hit, before armour | 38 | 29 to 50 | 32 to 54 |
+| Gets through the S tiers' defence | 20% | at least 22% | at least 25% |
+| Most of somebody's health per hit | - | 40% (20% for what ticks) | 40% (20% for what ticks) |
+
+- **Two attackers a target**: `Might.turn` (a third witch circles, places change every 8 s) and `Might.mayGoBig` (one big move a target).
+- **Snare** (witches): whoever stays more than 4.5 blocks above her for 3 s is dragged down; breaking her line of sight in the first 1.5 s stops it.
+- A witch who loses 6% of her health in a short time steps away in smoke and answers with bolts. Under half her health she pauses half as long.
+- **Doom's force field** (`Might.field`), for each attacker by itself: 120 damage at once, then 12 a second (24 while he is open); of the rest 8% counts. The S tiers do about
+  45 to 110 a second on paper, so without it two of them would need one to two minutes.
+- **He mends** 0.2% of his health a second while only one player has hurt him within the last 10 seconds (not while he is open).
+- Superman, Sentry and Thor cancel a hit and deal themselves a smaller one, so `hurt` returns false. `HeliodorEntity.strike` looks at the health instead.

@@ -125,7 +125,7 @@ public final class LatveriaDefence {
 		return step;
 	}
 
-	private static void later(ServerLevel level, int ticks, Runnable r) {
+	public static void later(ServerLevel level, int ticks, Runnable r) {
 		LATER.add(new Later(level.getServer().getTickCount() + ticks, r));
 	}
 
@@ -557,7 +557,7 @@ public final class LatveriaDefence {
 	}
 
 	/** Ground about {@code away} blocks from {@code from}, as level with it as there is any. */
-	private static Vec3 beside(ServerLevel level, Vec3 from, double away) {
+	public static Vec3 beside(ServerLevel level, Vec3 from, double away) {
 		Vec3 best = from;
 		double fault = Double.MAX_VALUE;
 		for (int i = 0; i < 12; i++) {
@@ -577,7 +577,7 @@ public final class LatveriaDefence {
 		return best;
 	}
 
-	private static float yaw(Vec3 from, Vec3 to) {
+	public static float yaw(Vec3 from, Vec3 to) {
 		return (float) Math.toDegrees(Math.atan2(from.x - to.x, to.z - from.z));
 	}
 
