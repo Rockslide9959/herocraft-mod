@@ -785,7 +785,7 @@ public final class SpinMoves {
 		boolean there = t.isAlive() && !t.isRemoved() && t.level() == p.level();
 		Vec3 c = there ? t.position().add(0, t.getBbHeight() * 0.55, 0) : strike.where;
 		if (there) {
-			Spin.hit(p, t, strike.damage, true);
+			Spin.hitFlat(p, t, strike.damage, true);
 			p.displayClientMessage(Component.translatable("message.projecthero.spin.breaker_exploded", Math.round(strike.damage))
 					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
 		}
