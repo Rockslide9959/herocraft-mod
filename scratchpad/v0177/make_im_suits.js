@@ -26,7 +26,7 @@
 //                                    (sha256 aa2d9e99...76af0)
 //   mark_2_neoclassic_original.png "Iron Man Model 9 - Neo Classic Armor" (Steve)
 //                                    https://www.planetminecraft.com/skin/iron-man-model-9-neo-classic-armor/  (file 19463764)
-//   mark6_renaissance_original.png is no longer used (the Mk VI wears the Neo Classic skin now); kept for history.
+//   mark6_renaissance_original.png: the Mk VI's skin again since v0.18.11 (user's pick).
 // v0.17.7 Mk VI / Mk VII round (user asked for it explicitly):
 //   mark_2_pentagon_original.png   "Iron Man Model 25 - Pentagon Armor" (Steve)
 //                                    https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/  (file 19463778,
@@ -129,7 +129,8 @@ const SUITS = [
 	{ src: 'mark1', set: 'mark_1', palms: false },
 	{ src: 'mark3', set: 'mark_iii', palms: true },
 	{ src: 'mark4_hydro', set: 'mark_4', palms: true, dome: true },
-	{ src: 'mark_2_pentagon', set: 'mark_2', palms: true }, // v0.17.7 Mk VI round: the Pentagon Armor skin (was mark_2_neoclassic)
+	// v0.18.11 (user: "use this skin for the mark 6 armour please"): the Renaissance skin (Model 16), was mark_2_pentagon
+	{ src: 'mark6_renaissance', set: 'mark_2', palms: true },
 	{ src: 'mark7_centurion', set: 'mark_6', palms: true },
 	{ src: 'mark_v_stealth', set: 'mark_v', palms: true, slim: true, glow: 'red' },
 	// v0.17.7 Mk VIII / Mk IX skins: their lights sit all over the suit (back thrusters, arm / leg / body sides), so the light test runs
@@ -145,14 +146,14 @@ const SUITS = [
 	// v0.18.11 Era IV; Mk XVI Extremis: "Iron Man Model 29 - Extremis Armor" (Steve), file 16089742,
 	// https://www.planetminecraft.com/skin/iron-man-model-29-extremis-armor/
 	{ src: 'mark_16_model29', set: 'mark_16', palms: true, geo: false },
-	// Mk XVII Bleeding Edge: "Iron Man (Marvel Comics)", https://www.planetminecraft.com/skin/iron-man-marvel-comics-5187587/  (file 15381195)
-	{ src: 'mark_17_bleeding_edge', set: 'mark_17', palms: true, anywhere: true, glow: 'cyan', geo: false },
+	// Mk XVII Bleeding Edge (user's pick): "Iron Man Model 37 - Bleeding Edge Armor", https://www.planetminecraft.com/skin/iron-man-model-37-bleeding-edge-armor/  (file 19157463)
+	{ src: 'mark_17_model37', set: 'mark_17', palms: true, anywhere: true, glow: 'cyan', geo: false },
 	// Mk XVIII Endo-Sym: "Iron Man Model 50 - Superior Armor", https://www.planetminecraft.com/skin/iron-man-model-50-superior-armor/  (file 19463793)
 	{ src: 'mark_18_model50', set: 'mark_18', palms: true, geo: false },
 	// Mk XIX Model Prime: "Iron Man Model 51 - Model Prime", https://www.planetminecraft.com/skin/iron-man-model-51-model-prime/  (file 16701901)
 	{ src: 'mark_19_model51', set: 'mark_19', palms: true, anywhere: true, glow: 'cyan', geo: false },
-	// Mk XX Godkiller: "God Killer Armor - Iron Man" (128x128, scaled down to 64), https://www.planetminecraft.com/skin/god-killer-armor-iron-man/  (file 16988315)
-	{ src: 'mark_20_godkiller', set: 'mark_20', palms: true, geo: false },
+	// Mk XX Godkiller (user's pick): "Iron Man Model 63", https://www.planetminecraft.com/skin/iron-man-model-63/  (file 14917818)
+	{ src: 'mark_20_model63', set: 'mark_20', palms: true, geo: false },
 	{ src: 'hulkbuster_2', set: 'hulkbuster_2', palms: true, anywhere: true, glow: 'hulkbuster', geo: false },
 ];
 const onlyArg = process.argv.indexOf('--only');

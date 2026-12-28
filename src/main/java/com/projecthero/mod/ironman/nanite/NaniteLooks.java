@@ -8,10 +8,10 @@ public final class NaniteLooks {
 	}
 
 	private static final Look EXTREMIS = new Look(0xC9A24A, 0x3A3436, 0xFFB050);
-	private static final Look BLEEDING_EDGE = new Look(0x9A1A16, 0x4A4A52, 0x7FE4FF);
+	private static final Look BLEEDING_EDGE = new Look(0x9F1B13, 0x4A4A52, 0x89CFFF);
 	private static final Look ENDO_SYM = new Look(0xC4D2E0, 0x343A44, 0xE8FBFF);
 	private static final Look MODEL_PRIME = new Look(0xE0AC50, 0x7A1430, 0x35E8FF);
-	private static final Look GODKILLER = new Look(0x3A3A40, 0x18181C, 0xFFD020);
+	private static final Look GODKILLER = new Look(0xDC1F23, 0x333439, 0xFAD058);
 
 	private NaniteLooks() {
 	}

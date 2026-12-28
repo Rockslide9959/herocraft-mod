@@ -4196,6 +4196,8 @@ User's lists for the "Mark 6" (Mk VI, `mark_2`, `ability/era1/EraTwoMk6Moves`) a
     Stay / Defense / Follow tick, the unsuited C / Sneak+C controls). Only the guns differ (`engageCenturion`): the Mk VI sentry fires
     `EraTwoMk6Moves.sentryRepulsor` (14, every 1.5 s) and a Mini Rocket volley (`sentryRockets`, 4 x 8 locked on, every 4 s at a
     target past 6 blocks).
+* Skin since v0.18.11 (the user's pick): "Iron Man Model 16 - Renaissance/Heroes Return Armor" (`im_skins/mark6_renaissance_original.png`);
+  icons, battle damage and pet armour were rebuilt from it. Before that, in v0.17.7:
 * Skin: PlanetMinecraft "Iron Man Model 25 - Pentagon Armor" (https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/,
   file 19463778). The page sits behind Cloudflare, so the PNG was fetched in a browser tab; original kept untouched as
   `scratchpad/v0177/im_skins/mark_2_pentagon_original.png` (Steve, 64x64). `make_im_suits.js` now builds `mark_2` from it

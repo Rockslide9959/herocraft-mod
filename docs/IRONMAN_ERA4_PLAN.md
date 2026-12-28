@@ -162,4 +162,5 @@ Suit coming off / going on, in another scene without mobs (don't compare with th
 Not measured: the Mk XIX and XX (the run was stopped), swarms on their own, normal graphics, shaders, a second player.
 
 ## Skins (the user's choice)
-The user picked skin A for all five: "All A". A is what is in the game; sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
+The user picked skin A for all five ("All A"), then gave their own for two: the Mk XVII wears "Iron Man Model 37 - Bleeding Edge Armor", the Mk XX "Iron Man Model 63" (red, gold and grey with white lights; it is no longer the black and gold suit). XVI, XVIII and XIX keep A. Sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
+Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, the hot colour), `IronManFlightLook.thrustColour`, the shield styles in `IronManArmoury`. Icons: `im_suit_icons.js`; damage: `make_im_battle_damage.js`.

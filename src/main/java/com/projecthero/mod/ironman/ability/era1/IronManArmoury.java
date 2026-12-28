@@ -141,13 +141,13 @@ public final class IronManArmoury {
 			new DustParticleOptions(new org.joml.Vector3f(1f, 0.55f, 0.16f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(0.8f, 0.4f, 0.12f), 2.2f), ArmourySpec.SHIELD_RADIUS);
 
-	public static final ForceBubble.Style SHIELD_STYLE_BLEEDING_EDGE = new ForceBubble.Style(0x8A2A22, 0x7FE4FF, 0xC8F4FF,
+	public static final ForceBubble.Style SHIELD_STYLE_BLEEDING_EDGE = new ForceBubble.Style(0x9F1B13, 0x89CFFF, 0xDFF6FF,
 			new DustParticleOptions(new org.joml.Vector3f(0.6f, 0.15f, 0.12f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
 	public static final ForceBubble.Style SHIELD_STYLE_ENDO_SYM = new ForceBubble.Style(0xB8C8D8, 0xF4FBFF, 0x9FE8FF,
 			new DustParticleOptions(new org.joml.Vector3f(0.78f, 0.84f, 0.9f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(0.9f, 0.96f, 1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
-	public static final ForceBubble.Style SHIELD_STYLE_GODKILLER = new ForceBubble.Style(0xFFC020, 0xFFF2A0, 0xFF6A20,
+	public static final ForceBubble.Style SHIELD_STYLE_GODKILLER = new ForceBubble.Style(0xFAD058, 0xFFF4E4, 0xEA2F34,
 			new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(1f, 0.6f, 0.1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
 
