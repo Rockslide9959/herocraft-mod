@@ -85,6 +85,8 @@ public abstract class PlayerRendererHandMixin {
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm); // v0.18.2
 		com.projecthero.mod.client.space.mars.fighters.GladiatorArmorRenderer.renderHand(pose, buffers, light, player, arm,
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm); // v0.18.2
+		com.projecthero.mod.client.ironman.UndersheathLayer.renderFirstPersonArm(pose, buffers, light, player, ((PlayerRenderer) (Object) this).getModel(),
+				arm == ((PlayerRenderer) (Object) this).getModel().rightArm, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)); // v0.18.11: the Extremis inner suit
 		ItemStack chest = com.projecthero.mod.client.ironman.IronManSentryClient.drawnPiece(player, EquipmentSlot.CHEST,
 				player.getItemBySlot(EquipmentSlot.CHEST)); // v0.18.11: a squad mate's suit round you
 		chest = com.projecthero.mod.client.ironman.IronManSentryClient.sleeve(player, arm == ((PlayerRenderer) (Object) this).getModel().rightArm,

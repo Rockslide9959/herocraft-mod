@@ -112,7 +112,6 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_JACKHAMMER, EraThreeHulkbuster.JACK_ENERGY, EraThreeHulkbuster.JACK_COOLDOWN_TICKS, EraThreeHulkbuster.JACK_DAMAGE, EraThreeHulkbuster::jackhammer);
 		put(ArmourySpec.W_CONTAINMENT, EraThreeHulkbuster.CAGE_ENERGY, EraThreeHulkbuster.CAGE_COOLDOWN_TICKS, EraThreeHulkbuster.CAGE_DAMAGE, EraThreeHulkbuster::containmentCage);
 		put(ArmourySpec.W_VERONICA, EraThreeHulkbuster.DROP_ENERGY, EraThreeHulkbuster.DROP_COOLDOWN_TICKS, EraThreeHulkbuster.DROP_DAMAGE, EraThreeHulkbuster::veronicaDrop);
-		put(ArmourySpec.W_CLAMPS, EraFourExtremis.CLAMPS_ENERGY, EraFourExtremis.CLAMPS_COOLDOWN_TICKS, 0f, EraFourExtremis::clamps);
 		put(ArmourySpec.W_RAZOR, EraFourBleedingEdge.DARTS_ENERGY, EraFourBleedingEdge.DARTS_COOLDOWN_TICKS, EraFourBleedingEdge.DART_DAMAGE, EraFourBleedingEdge::darts);
 		put(ArmourySpec.W_WHIP, EraFourBleedingEdge.WHIP_ENERGY, EraFourBleedingEdge.WHIP_COOLDOWN_TICKS, EraFourBleedingEdge.WHIP_DAMAGE, EraFourBleedingEdge::whip);
 		put(ArmourySpec.W_COPY, EraFourEndoSym.COPY_ENERGY, EraFourEndoSym.COPY_COOLDOWN_TICKS, 0f, EraFourEndoSym::copy);
@@ -121,6 +120,16 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_FIRE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.FIRE));
 		put(ArmourySpec.W_STEALTH, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.STEALTH));
 		put(ArmourySpec.W_ANCHOR, EraFourGodkiller.ANCHOR_ENERGY, EraFourGodkiller.ANCHOR_COOLDOWN_TICKS, 0f, EraFourGodkiller::anchor);
+		// the Mk XVI's: ExtremisArsenal takes both edges of V itself (IronManArmoury.use)
+		put(ArmourySpec.W_X_CLOAK, 0f, ExtremisArsenal.CLOAK_COOLDOWN_TICKS, 0f, p -> false);
+		put(ArmourySpec.W_X_GRIPS, 0f, 0, 0f, p -> false);
+		put(ArmourySpec.W_X_PULSE, ExtremisArsenal.PULSE_ENERGY, ExtremisArsenal.PULSE_COOLDOWN_TICKS, ExtremisArsenal.PULSE_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_STORM, ExtremisArsenal.STORM_ENERGY, ExtremisArsenal.STORM_COOLDOWN_TICKS, ExtremisArsenal.STORM_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_EMP, ExtremisArsenal.EMP_ENERGY, ExtremisArsenal.EMP_COOLDOWN_TICKS, ExtremisArsenal.EMP_MACHINE_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_LASERS, ExtremisArsenal.LASER_ENERGY, ExtremisArsenal.LASER_COOLDOWN_TICKS, ExtremisArsenal.LASER_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_THOUGHT, ExtremisArsenal.THOUGHT_ENERGY, ExtremisArsenal.THOUGHT_COOLDOWN_TICKS, 0f, p -> false);
+		put(ArmourySpec.W_X_SPLIT, com.projecthero.mod.ironman.extremis.ExtremisCall.SPLIT_ENERGY, com.projecthero.mod.ironman.extremis.ExtremisCall.SPLIT_COOLDOWN_TICKS, 0f, p -> false);
+		put(ArmourySpec.W_X_MIND, com.projecthero.mod.ironman.extremis.MindLink.ENERGY, com.projecthero.mod.ironman.extremis.MindLink.COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_AIRSTRIKE, STRIKE_ENERGY, STRIKE_COOLDOWN_TICKS, STRIKE_DAMAGE, EraThreeArsenal::airstrike);
 	}
 

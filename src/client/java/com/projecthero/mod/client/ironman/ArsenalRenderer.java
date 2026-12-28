@@ -45,8 +45,123 @@ public class ArsenalRenderer extends EntityRenderer<ArsenalEntity> {
 			case ArsenalEntity.BURST -> burst(a, pose, buffers, cam, age);
 			case ArsenalEntity.SWARM -> swarm(a, pose, buffers, at, cam, age, pt, light);
 			case ArsenalEntity.STRIKE -> strike(a, pose, buffers, cam, age, light);
+			case ArsenalEntity.SONIC -> sonic(a, pose, buffers, age);
+			case ArsenalEntity.SPRITES -> sprites(a, pose, buffers, cam, age);
+			case ArsenalEntity.NOVA -> nova(a, pose, buffers, cam, age);
+			case ArsenalEntity.MAGNET -> magnet(a, pose, buffers, at, cam, age, pt);
+			case ArsenalEntity.WAVE -> nova(a, pose, buffers, cam, age + com.projecthero.mod.ironman.ability.era1.EraFourExtremis.NOVA_CHARGE_TICKS);
+			case ArsenalEntity.PLATES -> plates(a, pose, buffers, at, age, pt, light);
 			default -> {
 			}
+		}
+	}
+
+	// ---- the Mk XVI Extremis
+
+	/** Rings of pressed air running away along its way, wider and fainter as they go. */
+	private void sonic(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, float age) {
+		Vec3 f = Vec3.directionFromRotation(a.getXRot(), a.getYRot()), up = Math.abs(f.y) > 0.9 ? X : Y, u = f.cross(up).normalize(), v = u.cross(f);
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		Matrix4f m = pose.last().pose();
+		double reach = 12.0 * a.size(), wide = 0.62;
+		for (int i = 0; i < 4; i++) {
+			double k = (age - i * 2.0) / (a.life() - 6.0);
+			if (k <= 0 || k >= 1) {
+				continue;
+			}
+			double d = reach * k, r = 0.25 * a.size() + d * wide;
+			float fade = (float) ((1 - k) * (1 - 0.15 * i));
+			SentryAgeDraw.ring(g, m, f.scale(d), u, v, r * 0.72, r * 0.94, 28, 0, 0xFFB046, 0f, 0xFFD890, 0.65f * fade);
+			SentryAgeDraw.ring(g, m, f.scale(d), u, v, r * 0.94, r, 28, 0, 0xFFF4DC, 0.9f * fade, 0xFFB046, 0f);
+		}
+	}
+
+	/** A thin golden haze with hundreds of tiny lights swarming in it. */
+	private void sprites(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		float k = Math.min(Mth.clamp(age / 10f, 0f, 1f), Mth.clamp((a.life() - age) / 15f, 0f, 1f));
+		double r = com.projecthero.mod.ironman.ability.era1.EraFourExtremis.SPRITES_RADIUS;
+		VertexConsumer q = buffers.getBuffer(RenderType.debugQuads());
+		Matrix4f m = pose.last().pose();
+		for (int i = 0; i < 26; i++) {
+			float r0 = SentryAgeDraw.rnd(a.getId(), i * 3), r1 = SentryAgeDraw.rnd(a.getId(), i * 3 + 1), r2 = SentryAgeDraw.rnd(a.getId(), i * 3 + 2);
+			double t = r0 * Math.PI * 2 + age * 0.012 * (r2 > 0.5f ? 1 : -1), d = Math.sqrt(r1) * r * 0.8;
+			SentryAgeDraw.puff(q, m, new Vec3(Math.cos(t) * d, 0.5 + r2 * 2.2, Math.sin(t) * d), cam, 1.3 + r0 * 0.8, r0 > 0.5f ? 0xC98A2C : 0x8A5A20, 0.3f * k);
+		}
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		for (int i = 0; i < 90; i++) {
+			float r0 = SentryAgeDraw.rnd(a.getId() + 7, i * 3), r1 = SentryAgeDraw.rnd(a.getId() + 7, i * 3 + 1), r2 = SentryAgeDraw.rnd(a.getId() + 7, i * 3 + 2);
+			double t = r0 * Math.PI * 2 + age * (0.05 + 0.08 * r2) * (i % 2 == 0 ? 1 : -1), d = Math.sqrt(r1) * r * 0.95;
+			Vec3 c = new Vec3(Math.cos(t) * d, 0.2 + r2 * 2.9 + 0.3 * Math.sin(age * 0.2 + i), Math.sin(t) * d);
+			SentryAgeDraw.puff(g, m, c, cam, 0.06 + 0.05 * r0, i % 4 == 0 ? 0xFFF2C8 : 0xFFA833, 0.9f * k);
+		}
+	}
+
+	/** It gathers on him, then a shell of light runs out in every direction. */
+	private void nova(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		int charge = com.projecthero.mod.ironman.ability.era1.EraFourExtremis.NOVA_CHARGE_TICKS;
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		Matrix4f m = pose.last().pose();
+		if (age < charge) {
+			float k = age / charge;
+			SentryAgeDraw.puff(g, m, Vec3.ZERO, cam, 2.4 - 1.2 * k, 0xFFC060, 0.7f * k);
+			SentryAgeDraw.ring(g, m, Vec3.ZERO, X, Z, 2.6 * (1 - k), 2.6 * (1 - k) + 0.25, 32, 0, 0xFFF4DC, 0.8f * k, 0xFFB046, 0f);
+			return;
+		}
+		float k = Mth.clamp((age - charge) / 12f, 0f, 1f), fade = 1 - k;
+		double r = a.size() * (1 - Math.pow(1 - k, 2.5));
+		SentryAgeDraw.ball(g, m, Vec3.ZERO, r, 10, 24, 0xCFEFFF, 0.28f * fade);
+		SentryAgeDraw.ball(g, m, Vec3.ZERO, r * 0.86, 8, 20, 0xFFB046, 0.16f * fade);
+		SentryAgeDraw.puff(g, m, Vec3.ZERO, cam, 1.0 + r * 0.5, 0xFFF4DC, 0.8f * fade * fade);
+		SentryAgeDraw.ring(g, m, new Vec3(0, -0.9, 0), X, Z, r * 0.8, r, 40, 0, 0xFFB046, 0f, 0xFFF4DC, 0.9f * fade);
+	}
+
+	private static final int PLATE_COUNT = 18, PLATE_OUT = 10;
+
+	/** His armour, taken apart: red and gold plates that fly out, circle him on three levels and come back at the end. */
+	private void plates(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 at, float age, float pt, int light) {
+		Entity o = a.level().getEntity(a.ownerEntityId());
+		Vec3 off = o == null ? Vec3.ZERO : o.getPosition(pt).subtract(at);
+		float k = Mth.clamp(Math.min(age / PLATE_OUT, (a.life() - age) / PLATE_OUT), 0f, 1f);
+		k = k * k * (3 - 2 * k);
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SentryAgeDraw.WHITE));
+		for (int i = 0; i < PLATE_COUNT; i++) {
+			int row = i % 3;
+			double turn = i * Math.PI * 2 / PLATE_COUNT + age * (row == 1 ? -0.34 : 0.28), r = (a.size() * (0.62 + 0.16 * row)) * k + 0.25;
+			double y = 0.45 + row * 0.62 + 0.12 * Math.sin(age * 0.2 + i);
+			pose.pushPose();
+			pose.translate(off.x + Math.cos(turn) * r, off.y + y, off.z + Math.sin(turn) * r);
+			pose.mulPose(Axis.YP.rotation((float) -turn));
+			pose.mulPose(Axis.ZP.rotationDegrees(row == 1 ? -18 : 14));
+			pose.mulPose(Axis.XP.rotationDegrees(age * (row == 1 ? 26 : -22) + i * 40));
+			float w = 0.12f + 0.05f * SentryAgeDraw.rnd(77, i), h = 0.17f + 0.08f * SentryAgeDraw.rnd(78, i);
+			boolean gold = i % 4 == 0;
+			SentryAgeDraw.box(vc, pose.last(), -0.03f, -h, -w, 0.02f, h, w, gold ? 0xD9A33A : 0xA81E1C, light);
+			SentryAgeDraw.box(vc, pose.last(), 0.02f, -h * 0.72f, -w * 0.72f, 0.04f, h * 0.72f, w * 0.72f, gold ? 0xF0C865 : 0xC83430, light);
+			SentryAgeDraw.box(vc, pose.last(), -0.035f, -h * 0.12f, -w * 1.02f, 0.045f, h * 0.12f, w * 1.02f, gold ? 0x8A2018 : 0xD9A33A, light);
+			pose.popPose();
+		}
+	}
+
+	/** Hoops running along the line between the two, towards him or away. */
+	private void magnet(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 at, Vec3 cam, float age, float pt) {
+		Entity e = a.level().getEntity(a.targetEntityId()), o = a.level().getEntity(a.ownerEntityId());
+		if (e == null || o == null) {
+			return;
+		}
+		Vec3 from = o.getPosition(pt).add(0, o.getBbHeight() * 0.65, 0).subtract(at), to = e.getPosition(pt).add(0, e.getBbHeight() * 0.5, 0).subtract(at), way = to.subtract(from);
+		double len = way.length();
+		if (len < 0.5) {
+			return;
+		}
+		Vec3 f = way.scale(1 / len), up = Math.abs(f.y) > 0.9 ? X : Y, u = f.cross(up).normalize(), v = u.cross(f);
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		Matrix4f m = pose.last().pose();
+		for (int i = 0; i < 7; i++) {
+			double k = (i / 7.0 + age * 0.09) % 1.0;
+			k = a.count() == 1 ? 1 - k : k;
+			double r = 0.25 + 0.45 * k;
+			float alpha = (float) (0.75 * Math.min(1, Math.min(k, 1 - k) * 6));
+			SentryAgeDraw.ring(g, m, from.add(way.scale(k)), u, v, r * 0.8, r, 18, age * 0.2, 0xFFB046, 0f, 0xBFE4FF, alpha);
 		}
 	}
 

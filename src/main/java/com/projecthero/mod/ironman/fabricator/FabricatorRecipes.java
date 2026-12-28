@@ -233,6 +233,8 @@ public final class FabricatorRecipes {
 			eraThreeSet("mark_14", 10, IronManItems.THERMAL_SHIELDING); // Mk XIII STARBOUND
 			eraThreeSet("mark_15", 11, IronManItems.AI_CORE); // Mk XIV LEGION COMMAND: an AI Core in every piece, a Nether Star in the chest
 			eraThreeSet("hulkbuster_2", 14, IronManItems.AI_CORE); // Mk XV HULKBUSTER V2
+			add(of("extremis_serum", stack(IronManItems.EXTREMIS_SERUM), 400, StarkWorkbench.EXTREMIS_TECH,
+					in(Items.NETHER_STAR, 1), in(Items.ENCHANTED_GOLDEN_APPLE, 1), in(com.projecthero.mod.ultron.contagion.item.ContagionItems.NANITE_SAMPLE, 6)));
 			eraFourSet("mark_16", 16, 1); // v0.18.11: Mk XVI EXTREMIS
 			eraFourSet("mark_17", 17, 1); // Mk XVII BLEEDING EDGE
 			eraFourSet("mark_18", 18, 2); // Mk XVIII ENDO-SYM

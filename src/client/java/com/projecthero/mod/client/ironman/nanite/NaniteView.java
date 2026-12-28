@@ -23,7 +23,7 @@ public final class NaniteView {
 
 	/** {@link Nanites#stage} of the suit as drawn on {@code wearer} (a stand: what its pieces are stamped with). */
 	public static int stage(@Nullable Entity wearer, @Nullable ItemStack stack, String suitId) {
-		if (!EraFour.is(suitId)) {
+		if (!EraFour.nano(suitId)) {
 			return Nanites.WHOLE;
 		}
 		if (wearer instanceof Player p) {
@@ -45,7 +45,7 @@ public final class NaniteView {
 	/** Is {@code part} of a worn nanotech suit missing, so the skin's own outer layer shows there? */
 	public static boolean bare(Player p, int part) {
 		String suit = IronManArmor.wornSuitId(p);
-		return EraFour.is(suit) && !shows(p, null, suit, part);
+		return EraFour.nano(suit) && !shows(p, null, suit, part);
 	}
 
 	/** Without a helmet there is no visor. */
@@ -55,6 +55,6 @@ public final class NaniteView {
 
 	/** The integrity share the battle damage is painted for: a nanotech suit closes its own holes while it has nanites to spare. */
 	public static float damageShare(String suitId, float share) {
-		return !EraFour.is(suitId) || share >= Nanites.LOW ? (EraFour.is(suitId) ? 1f : share) : share >= 0.45f ? 0.44f : 0.38f;
+		return !EraFour.nano(suitId) || share >= Nanites.LOW ? (EraFour.nano(suitId) ? 1f : share) : share >= 0.45f ? 0.44f : 0.38f;
 	}
 }

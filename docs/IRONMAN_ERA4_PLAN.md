@@ -1,5 +1,7 @@
 # Iron Man Era IV: Nanotech, Mk XVI to Mk XX (approved 2026-12-27)
 
+> **2026-12-28: the Mk XVI is no longer a nanotech suit.** It is real plates with integrity and has its own moves: `docs/EXTREMIS_PLAN.md`. What this page says about the Mk XVI is history; `EraFour.nano(id)` is the four suits that are made of nanites, `EraFour.is(id)` all five.
+
 ## The user's words (these win)
 - "I want to add more iron man armours but the last 5 suits should all be nanotechnology, what should the last 5 suits be? I want them to jave issues tho in the beginning, the first few armours should be fully nanotech snd like run out of nanites faster bc of this and rhe next armours should use like energy shields instead of fully nanite shields so that it uses less nanites, build and idea and a system for this please"
 - "These suits should be S tier so make them have 80% damage shrug please"
@@ -121,7 +123,7 @@ The Mk XIV already wears the Bleeding Edge skin (PlanetMinecraft "Iron Man, Mode
 
 ## As built (v0.18.11)
 Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, what a hit costs in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
-`ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManExtremisGameTests` (the system and the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
+`ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManNanitesGameTests` (the system, on the Mk XVII), `IronManExtremisGameTests` (the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
 Chosen while building, not asked:
 - Suit-up **and** suit-down seconds 3.5 / 2.5 / 2.0 / 1.5 / 1.0 (half that in a fight or falling); reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
 - The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit stops nothing.

@@ -44,13 +44,13 @@ import net.minecraft.world.level.GameType;
 public class IronManEraOneArmourGameTests implements FabricGameTest {
 	/** The user's table: id, h/c/l/b, toughness a piece, Resistance level (0 = none), max integrity. */
 	private static final String[] IDS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii",
-			"mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2" }; // v0.18.11: + the Mk XI Sentinel
+			"mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "mark_16" }; // v0.18.11: + the Mk XI Sentinel and on; the Mk XVI is real plates
 	/** v0.18.11 (user): diamond in every suit but the two Hulkbusters, and this Resistance. Written out here on purpose, not read from the table. */
 	private static final int[] DIAMOND = { 3, 8, 6, 3 };
-	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2, 2, 3, 3, 2 };
-	private static final String[] NANO = { "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" };
-	private static final int[] NANO_RESISTANCE = { 3, 3, 3, 3, 4 };
-	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1500f, 2000f, 1300f, 1600f, 1800f, 2600f }; // v0.17.7 (user): the Hulkbuster 1500
+	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2, 2, 3, 3, 2, 3 };
+	private static final String[] NANO = { "mark_17", "mark_18", "mark_19", "mark_20" };
+	private static final int[] NANO_RESISTANCE = { 3, 3, 3, 4 };
+	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1500f, 2000f, 1300f, 1600f, 1800f, 2600f, 2200f }; // v0.17.7 (user): the Hulkbuster 1500
 
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -97,7 +97,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everySuitHasTheApprovedArmourResistanceAndIntegrity(GameTestHelper h) {
-		h.assertTrue(IronManSuits.all().size() == IDS.length + com.projecthero.mod.ironman.suit.EraFour.SUITS.size(), "the table and the nanotech suits below cover every suit: " + IronManSuits.all().size());
+		h.assertTrue(IronManSuits.all().size() == IDS.length + NANO.length, "the table and the nanotech suits below cover every suit: " + IronManSuits.all().size());
 		for (int i = 0; i < IDS.length; i++) {
 			IronManSuit s = IronManSuits.byId(IDS[i]);
 			h.assertTrue(s != null, IDS[i] + " exists");
@@ -108,7 +108,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			h.assertTrue(s.resistanceAmplifier() == RESISTANCE[i] - 1, IDS[i] + " Resistance level " + RESISTANCE[i]);
 			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == IronManEnergy.maxIntegrity(s.id()) / (IDS[i].equals("mark_8") || IDS[i].equals("hulkbuster_2") ? 600f : 240f), IDS[i] + " repairs in 4 minutes on a platform / at the Gantry, a Hulkbuster in 10");
 		}
-		h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.SUITS.equals(java.util.List.of(NANO)), "the five nanotech suits");
+		h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.SUITS.stream().filter(com.projecthero.mod.ironman.suit.EraFour::nano).toList().equals(java.util.List.of(NANO)), "the four nanotech suits");
 		for (int i = 0; i < NANO.length; i++) { // nanites for integrity, two minutes on a platform
 			String id = NANO[i];
 			IronManSuit s = IronManSuits.byId(id);
@@ -381,10 +381,10 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		com.projecthero.mod.ironman.suit.PartyWear.mark(worn);
 		for (IronManSuit s : IronManSuits.all()) { // (user) four minutes, the two Hulkbusters ten; and ten for whatever was at a House Party
 			boolean big = s.id().equals("mark_8") || s.id().equals("hulkbuster_2");
-			float secs = big ? 600f : com.projecthero.mod.ironman.suit.EraFour.is(s.id()) ? 120f : 240f; // v0.18.11: nanites refill in two
+			float secs = big ? 600f : com.projecthero.mod.ironman.suit.EraFour.nano(s.id()) ? 120f : 240f; // v0.18.11: nanites refill in two
 			float whole = IronManEnergy.maxIntegrity(s.id());
 			h.assertTrue(Math.abs(IronManEnergy.platformIntegrityPerSecond(s) * secs - whole) < 0.01f, s.id() + " is whole after " + secs + " s");
-			h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.is(s.id()) /* never at a party */ || Math.abs(IronManEnergy.platformIntegrityPerSecond(s, worn) * 600f - whole) < 0.01f, s.id() + " after a party: 600 s, never longer");
+			h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.nano(s.id()) /* never at a party */ || Math.abs(IronManEnergy.platformIntegrityPerSecond(s, worn) * 600f - whole) < 0.01f, s.id() + " after a party: 600 s, never longer");
 		}
 		h.assertTrue(StandingSuitEntity.INGOT_REPAIR == 100f && StandingSuitEntity.BLOCK_REPAIR == 900f,
 				"standing suit: ingot +100, block +900, got " + StandingSuitEntity.INGOT_REPAIR + " / " + StandingSuitEntity.BLOCK_REPAIR);

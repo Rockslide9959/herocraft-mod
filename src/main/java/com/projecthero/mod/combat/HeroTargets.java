@@ -180,6 +180,10 @@ public final class HeroTargets {
 		if (master != null) {
 			return master; // v0.18.11: Vision's Mind Control
 		}
+		master = com.projecthero.mod.ironman.ability.era1.MachineHack.hacker(e);
+		if (master != null) {
+			return master; // v0.18.11: a machine the Mk XVI Extremis hacked
+		}
 		if (e instanceof OwnableEntity ownable) {
 			return ownable.getOwnerUUID();
 		}

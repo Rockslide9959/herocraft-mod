@@ -171,7 +171,8 @@ public final class IronManSuitCall {
 		if (EraThreeCall.key(player, true) || unsuitedC(player)) {
 			return;
 		}
-		if (player.isShiftKeyDown() || !com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) { // v0.18.11: home from whoever has it
+		if (player.isShiftKeyDown() || !com.projecthero.mod.ironman.entity.SentryLend.fetch(player) // v0.18.11: home from whoever has it
+				&& !com.projecthero.mod.ironman.storage.StorageCall.callAny(player)) { // v0.18.11 (user): and last out of a chest
 			EraThreeCall.explain(player);
 		}
 	}
@@ -181,7 +182,18 @@ public final class IronManSuitCall {
 		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
 			return repeaterOptions(player);
 		}
-		return EraThreeCall.options(player);
+		return withStored(player, EraThreeCall.options(player));
+	}
+
+	/** v0.18.11 (user): and the ones that lie in a chest, unless one of the kind is already listed. */
+	private static List<IronManSuitListPayload.Option> withStored(ServerPlayer player, List<IronManSuitListPayload.Option> list) {
+		List<IronManSuitListPayload.Option> out = new ArrayList<>(list);
+		for (IronManSuitListPayload.Option o : com.projecthero.mod.ironman.storage.StorageCall.options(player)) {
+			if (list.stream().noneMatch(x -> x.suitId().equals(o.suitId()))) {
+				out.add(o);
+			}
+		}
+		return out;
 	}
 
 	/** v0.18.11 (user): H held with no suit on -- the list. Nothing to list, or a suit already coming: a line that says so. */
@@ -227,7 +239,7 @@ public final class IronManSuitCall {
 				return true;
 			}
 		}
-		return EraThreeCall.anyParked(player) || SuitErrands.favourite(player) != null || StarboundCall.option(player) != null // v0.18.11: the Mk XIII, from another dimension
+		return EraThreeCall.anyParked(player) || SuitErrands.favourite(player) != null || com.projecthero.mod.ironman.storage.StorageCall.any(player) || StarboundCall.option(player) != null // v0.18.11: the Mk XIII, from another dimension
 				|| com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && !repeaterCandidates(player).isEmpty();
 	}
 
@@ -248,7 +260,8 @@ public final class IronManSuitCall {
 			return true; // v0.18.11
 		}
 		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-			return EraThreeCall.anyCanCome(player) || StarboundCall.canCome(player);
+			return EraThreeCall.anyCanCome(player) || StarboundCall.canCome(player) || com.projecthero.mod.ironman.storage.StorageCall.any(player)
+					&& player.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem);
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> near = MicroRepeaterCall.sentries(player);
 		if (!near.isEmpty()) {
@@ -736,6 +749,10 @@ public final class IronManSuitCall {
 			EraThreeCall.swap(player, suitId); // v0.18.11 (user): out of one suit and into another
 			return;
 		}
+		if (source == IronManSuitListPayload.SOURCE_STORED) {
+			com.projecthero.mod.ironman.storage.StorageCall.call(player, suitId); // v0.18.11 (user): out of a chest
+			return;
+		}
 		if (source == IronManSuitListPayload.SOURCE_ABROAD) {
 			StarboundCall.call(player); // v0.18.11 (user): the Mk XIII, through dimensions
 			return;
@@ -1112,7 +1129,7 @@ public final class IronManSuitCall {
 		if (PortableDeploy.deployFromC(player)) {
 			return true;
 		}
-		if (MicroRepeaterCall.locating(player)) {
+		if (MicroRepeaterCall.locating(player) || com.projecthero.mod.ironman.storage.StorageCall.coming(player)) {
 			return true; // a far sentry is being located
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = MicroRepeaterCall.sentries(player);
@@ -1158,7 +1175,7 @@ public final class IronManSuitCall {
 				out.add(o); // v0.18.11: the Hulkbuster V2, which Veronica brings whatever he wears
 			}
 		}
-		return out;
+		return withStored(player, out);
 	}
 
 	/** Could this candidate be called right now (a Micro-Repeaters suit, and -- off a rack / sentry -- enough power for the trip)? */
@@ -1236,7 +1253,7 @@ public final class IronManSuitCall {
 				|| StarkPlatformRegistry.get(level).nearestHolding(player.getUUID(), level.dimension(), suitId,
 						player.blockPosition()).isPresent();
 		if (!reachable) {
-			return false;
+			return com.projecthero.mod.ironman.storage.StorageCall.call(player, suitId); // v0.18.11 (user)
 		}
 		if (!com.projecthero.mod.ironman.gear.StarkGear.canCall(player, suitId)) { // v0.15.1
 			com.projecthero.mod.ironman.gear.StarkGear.refuseCall(player, suitId);

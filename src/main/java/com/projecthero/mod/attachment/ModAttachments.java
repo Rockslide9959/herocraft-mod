@@ -356,6 +356,10 @@ public final class ModAttachments {
 			AttachmentRegistry.create(ProjectHeroMod.id("nanite_form"),
 					builder -> builder.syncWith(com.projecthero.mod.ironman.nanite.NaniteForm.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 Mk XVI Extremis: who has hacked this machine ({@code MachineHack}). Synced, never persisted. */
+	public static final AttachmentType<java.util.UUID> MACHINE_HACKER = AttachmentRegistry.create(ProjectHeroMod.id("machine_hacker"),
+			builder -> builder.syncWith(net.minecraft.core.UUIDUtil.STREAM_CODEC.cast(), AttachmentSyncPredicate.all()));
+
 	/** v0.18.11 Hulkbuster V2: a destroyed part being replaced on the worn suit, synced to every viewer, never persisted. */
 	public static final AttachmentType<com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap> HULKBUSTER_2_SWAP =
 			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_swap"),

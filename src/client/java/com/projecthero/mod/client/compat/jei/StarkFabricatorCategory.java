@@ -82,7 +82,8 @@ final class StarkFabricatorCategory implements IRecipeCategory<FabricationRecipe
 		g.drawString(font, Component.translatable("jei.projecthero.stark_fabricator.time",
 				String.format(Locale.ROOT, "%.1f", recipe.timeTicks() / 20f)), 0, 58, 0xFF404040, false);
 		if (recipe.requiredTechLevel() > 0) {
-			g.drawString(font, Component.translatable("jei.projecthero.stark_fabricator.tech", recipe.requiredTechLevel()), 0, 68, 0xFF8A2020, false);
+			g.drawString(font, recipe.requiredTechLevel() == com.projecthero.mod.ironman.fabricator.StarkWorkbench.EXTREMIS_TECH
+					? Component.translatable("jei.projecthero.stark_fabricator.extremis") : Component.translatable("jei.projecthero.stark_fabricator.tech", recipe.requiredTechLevel()), 0, 68, 0xFF8A2020, false);
 		}
 	}
 }

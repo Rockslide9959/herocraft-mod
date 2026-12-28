@@ -5907,6 +5907,25 @@ opens from the I screen. Hulkbusters and the Mk I to V take no orders, and the p
 
 **Tests:** `IronManSuitOrdersGameTests`, `IronManLendGameTests` (the same hits on both).
 
+### Suits out of chests (v0.18.11, user: "able to fly to you from storage boxes like chests and things")
+
+Package `ironman/storage`. Kept apart from who calls, so that later things (Extremis) can use it: `StorageCall.here(p)` finds, `start(p, note, job)` flies.
+
+* **Knowing where** (`BoxWatch` -> `StoredSuits`, one saved file): nothing is ever searched. A container's Iron Man pieces are counted when a player
+  opens it and again when they close it. What came in is theirs; what is gone is nobody's. Pieces nobody is known to have put there are noted for the first
+  player with the power who opens it. Notes are not items: the container is asked again before anything leaves it. A hopper or another player
+  emptying it is noticed then.
+* **Which containers** (`SuitBox`): everything Fabric's item storage knows, both halves of a double chest as one. Not the Suit Platform or the Stark Workbench,
+  not ender chests, not loot chests nobody has opened. Locks (`LockCode`) and protected land (`mayInteract`) are respected; claim mods are not asked.
+* **The launch** (`StorageCall`): land loaded (12 s at most), room in front / beside / on top, a way out, charge, then the lid. A piece every 7 ticks
+  (`IronManSuitPartEntity.MODE_BOX`), about 2.5 s for a whole suit. Then it becomes an ordinary sentry (`IronManSentryEntity.outOfBox`) and its `Job` sends it off: in twelve
+  parts with the Micro-Repeaters, whole without (also a suit with pieces missing), Veronica for the Hulkbuster V2, a duty, the Legion's squad, the rescue, or through dimensions (Mk XIII).
+* **Never lost, never twice:** a piece is in the container, in a part or on the suit. A part whose call is over (log-out, death, another suit on, a server
+  stop, a crash) puts itself back (`giveBack`): container, else owner, else the ground beside it.
+* **Order:** parked, racked, pack, chest. Needs the chestplate. Cost as for any call from there. No charging or repairing in a chest. Squad suits go to a platform afterwards, not back.
+
+**Tests:** `IronManStorageCallGameTests`.
+
 ### Jobs for parked suits, cargo, the House Party (v0.18.11, user: "Build all of it please")
 
 A parked suit does ONE thing by itself: `entity/SentryDuty` (saved with the suit, nested `Before` for what it goes back to). A new order replaces
@@ -6034,3 +6053,8 @@ User: "they all have diamond level armour. Mark 1-8 should have resistance 1 (20
 * `wear`: integrity lost per damage taken (1 for the Mk I to III, down to 0.35 for the Mk XI), so a suit that lost armour lasts about as many hits as before.
 * `SuitDefence.change(...)`: raises or lowers one player's own level.
 * Tests: `IronManEraOneArmourGameTests.aHitOfFortyLandsAsTheTableSays` (every suit, both kinds of hit, integrity, potion).
+
+## Mk XVI Extremis, the serum, the inner suit and Mind Link (v0.18.11)
+Everything as built, with the numbers: `docs/EXTREMIS_PLAN.md`. Code: `ability/era1/{EraFourExtremis,ExtremisArsenal,MachineHack}`, `ironman/extremis/*`, `client/ironman/{UndersheathLayer,ExtremisSceneFx}`.
+N belongs to a Tony Stark with the virus: tap = inner suit, hold = the Mk XVI to him or back. Shift+N stays Stark Gear.
+The look of the inner suit and of the plates flying on is a stand-in until the user has approved one (`UndersheathLayer.Look`).

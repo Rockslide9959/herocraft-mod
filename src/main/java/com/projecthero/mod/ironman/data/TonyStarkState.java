@@ -124,6 +124,8 @@ public final class TonyStarkState {
 	 * 50%). Server-only (not synced). Saved (misc group).
 	 */
 	public final Map<String, Float> hullMax = new HashMap<>();
+	/** v0.18.11: the Extremis virus is in him ({@code extremis.Extremis}): part of the power, gone only with it. Saved (misc group) and synced. */
+	public boolean extremis;
 
 	// --- transient (not persisted): the in-progress suit-up / suit-down animation ---
 	/** "changes 17": absolute game-time a Mark 2 altitude-ceiling freeze ends, or 0. */
@@ -232,6 +234,7 @@ public final class TonyStarkState {
 		c.brownout.addAll(brownout); // v0.16.7
 		c.hullScaled.addAll(hullScaled); // v0.17.7
 		c.hullMax.putAll(hullMax); // v0.17.7
+		c.extremis = extremis; // v0.18.11
 		c.supersonicUntil = supersonicUntil;
 		c.ceilingFreezeUntil = ceilingFreezeUntil;
 		c.wasAboveCeiling = wasAboveCeiling;
@@ -322,13 +325,14 @@ public final class TonyStarkState {
 
 	/** Weapon state that fits nowhere else. Add new persisted fields to a group with room (or a new group). */
 	private record Misc(float flamethrowerHeat, Set<String> wristLaserSpent, Set<String> brownout, Set<String> hullScaled,
-			Map<String, Float> hullMax) {
+			Map<String, Float> hullMax, boolean extremis) {
 		static final Codec<Misc> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.FLOAT.optionalFieldOf("flamethrower_heat", 0.0f).forGetter(Misc::flamethrowerHeat),
 				STRING_SET.optionalFieldOf("wrist_laser_spent", new HashSet<>()).forGetter(Misc::wristLaserSpent),
 				STRING_SET.optionalFieldOf("brownout", new HashSet<>()).forGetter(Misc::brownout), // v0.16.7 Era I
 				STRING_SET.optionalFieldOf("hull_scaled", new HashSet<>()).forGetter(Misc::hullScaled), // v0.17.7 Era I armour
-				FLOAT_MAP.optionalFieldOf("hull_max", new HashMap<>()).forGetter(Misc::hullMax) // v0.17.7 one armour system
+				FLOAT_MAP.optionalFieldOf("hull_max", new HashMap<>()).forGetter(Misc::hullMax), // v0.17.7 one armour system
+				Codec.BOOL.optionalFieldOf("extremis", false).forGetter(Misc::extremis) // v0.18.11
 		).apply(i, Misc::new));
 	}
 
@@ -345,9 +349,9 @@ public final class TonyStarkState {
 			Cooldowns.CODEC.optionalFieldOf("cooldowns", new Cooldowns(new HashMap<>(), 0L, 0L, 0L, 0L))
 					.forGetter(s -> new Cooldowns(new HashMap<>(s.abilityReadyAt), s.timedFlightUntil, s.wristLaserUntil,
 							s.overloadUntil, s.phoenixReadyAt)),
-			Misc.CODEC.optionalFieldOf("misc", new Misc(0.0f, new HashSet<>(), new HashSet<>(), new HashSet<>(), new HashMap<>()))
+			Misc.CODEC.optionalFieldOf("misc", new Misc(0.0f, new HashSet<>(), new HashSet<>(), new HashSet<>(), new HashMap<>(), false))
 					.forGetter(s -> new Misc(s.flamethrowerHeat, new HashSet<>(s.wristLaserSpent), new HashSet<>(s.brownout),
-							new HashSet<>(s.hullScaled), new HashMap<>(s.hullMax)))
+							new HashSet<>(s.hullScaled), new HashMap<>(s.hullMax), s.extremis))
 	).apply(instance, (core, suit, cd, misc) -> {
 		TonyStarkState out = new TonyStarkState(core.hasPower(), core.techLevel(), core.builtSuits(),
 				core.activeSuit(), suit.energy(), suit.integrity(), cd.abilityReadyAt(), suit.mobHighlightOn(),
@@ -356,6 +360,7 @@ public final class TonyStarkState {
 		out.brownout.addAll(misc.brownout()); // v0.16.7
 		out.hullScaled.addAll(misc.hullScaled()); // v0.17.7
 		out.hullMax.putAll(misc.hullMax()); // v0.17.7
+		out.extremis = misc.extremis(); // v0.18.11
 		return out;
 	}));
 

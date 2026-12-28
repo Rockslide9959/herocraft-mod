@@ -186,6 +186,9 @@ public final class IronManSuitCallScreen extends Screen {
 			if (o.source() == IronManSuitListPayload.SOURCE_ABROAD) { // v0.18.11 (user): through dimensions
 				callable = o.energyFrac() < 0f || o.integrityFrac() > 0f && Math.round(o.energyFrac() * 100f) >= o.cost();
 			}
+			if (o.source() == IronManSuitListPayload.SOURCE_STORED) { // v0.18.11 (user): out of a chest
+				callable = o.integrityFrac() > 0f && o.energyFrac() >= storedCost(o.suitId(), o.distance()) - 1.0e-4f;
+			}
 			SuitStatusPayload.Row now = live(o.suitId());
 			if (now != null && o.source() != IronManSuitListPayload.SOURCE_INVENTORY && now.source() != o.source()) {
 				callable = false; // it has gone somewhere since
@@ -205,7 +208,7 @@ public final class IronManSuitCallScreen extends Screen {
 		// lists only what can be called
 		TonyStarkState state = state();
 		boolean eraThreeList = !repeatersOn() && options.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_SENTRY
-				|| o.source() == IronManSuitListPayload.SOURCE_ABROAD); // v0.18.11: the hold-C list
+				|| o.source() == IronManSuitListPayload.SOURCE_ABROAD || o.source() == IronManSuitListPayload.SOURCE_STORED); // v0.18.11: the hold-C list
 		if (state != null && !repeatersOn() && !eraThreeList) {
 			for (String id : state.builtSuits) {
 				IronManSuit suit = IronManSuits.byId(id);
@@ -255,6 +258,12 @@ public final class IronManSuitCallScreen extends Screen {
 	/** v0.17.7 (user): the share of {@code suitId}'s energy a Micro-Repeaters call from {@code distance} blocks takes. */
 	private static float repeaterCost(String suitId, int distance) {
 		return com.projecthero.mod.ironman.suit.MicroRepeaterCall.costFraction(IronManSuits.byId(suitId), distance);
+	}
+
+	/** v0.18.11 (user): the same for one out of a chest: in parts with the Micro-Repeaters, else whole. */
+	private float storedCost(String suitId, int distance) {
+		return repeatersOn() && com.projecthero.mod.ironman.suit.MicroRepeaterCall.callable(suitId) ? repeaterCost(suitId, distance)
+				: com.projecthero.mod.ironman.suit.EraThree.callCost(distance);
 	}
 
 	/** v0.17.7 (user): wearing the Subdermal Micro-Repeaters (they call only a Mk VI or later). */
@@ -770,8 +779,8 @@ public final class IronManSuitCallScreen extends Screen {
 			if (ry + IronManSuitCompare.ROW_H > p.bottom()) {
 				break;
 			}
-			g.drawString(font, IronManGui.fit(font, Component.translatable(stat == IronManSuitCompare.Stat.INTEGRITY && com.projecthero.mod.ironman.suit.EraFour.is(a.id())
-					&& (b == null || com.projecthero.mod.ironman.suit.EraFour.is(b.id())) ? "screen.projecthero.ironman_comic.nanites" : stat.key).getString(), IronManSuitCompare.LABEL_W - 2),
+			g.drawString(font, IronManGui.fit(font, Component.translatable(stat == IronManSuitCompare.Stat.INTEGRITY && com.projecthero.mod.ironman.suit.EraFour.nano(a.id())
+					&& (b == null || com.projecthero.mod.ironman.suit.EraFour.nano(b.id())) ? "screen.projecthero.ironman_comic.nanites" : stat.key).getString(), IronManSuitCompare.LABEL_W - 2),
 					x, ry, IronManGui.TEXT_DIM, false);
 			float va = IronManSuitCompare.value(a, stat, c.energyFrac, c.integrityFrac);
 			float vb = b == null ? -1f : IronManSuitCompare.value(b, stat, bSide.energyFrac, bSide.integrityFrac);
@@ -849,14 +858,15 @@ public final class IronManSuitCallScreen extends Screen {
 		// absorb-share row for reactor-less suits is gone with the absorb share)
 		if (suit != null) {
 			// v0.17.7 (user): a Micro-Repeaters card shows what the trip costs (orange) beside the charge it comes out of
-			String cost = c.source == IronManSuitListPayload.SOURCE_ABROAD ? "-" + c.cost + "%" : repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
+			String cost = c.source == IronManSuitListPayload.SOURCE_ABROAD ? "-" + c.cost + "%"
+					: c.source == IronManSuitListPayload.SOURCE_STORED ? "-" + Math.round(storedCost(c.suitId, c.distance) * 100f) + "%" : repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
 					? "-" + Math.round(repeaterCost(c.suitId, c.distance) * 100f) + "%"
 					: !repeatersOn() && c.source == IronManSuitListPayload.SOURCE_SENTRY && c.energyFrac >= 0f // v0.18.11 Era III
 							? "-" + Math.round(com.projecthero.mod.ironman.suit.EraThree.callCost(c.distance) * 100f) + "%" : null;
 			row(g, ix, y + 15, iw, Component.translatable("screen.projecthero.suit_platform.energy_short").getString(),
 					c.energyFrac, cap, c.energyFrac < IronManEnergy.LOW_POWER ? IronManGui.ORANGE : IronManGui.CYAN, labelCol, c.available, cost);
 		}
-		row(g, ix, y + 37, iw, Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(c.suitId) ? "screen.projecthero.suit_call.nanites" : "screen.projecthero.suit_call.integrity").getString(), c.integrityFrac, maxI,
+		row(g, ix, y + 37, iw, Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(c.suitId) ? "screen.projecthero.suit_call.nanites" : "screen.projecthero.suit_call.integrity").getString(), c.integrityFrac, maxI,
 				c.integrityFrac < 0.3f ? IronManGui.RED : IronManGui.GREEN, labelCol, c.available);
 
 		String where = c.available && repeatersOn() && repeaterCall(c.source)

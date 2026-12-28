@@ -72,7 +72,7 @@ public final class EraThreeCall {
 
 	/** v0.18.11: does a parked {@code suitId} come to {@code p} by this call: Mk VI and later, unless their Micro-Repeaters bring it in pieces. */
 	private static boolean comes(ServerPlayer p, String suitId) {
-		return EraThree.is(suitId) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId)
+		return EraThree.standing(suitId) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId)
 				&& !(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(suitId) && !IronManArmor.wearingAnyIronMan(p));
 	}
 
@@ -103,7 +103,7 @@ public final class EraThreeCall {
 	}
 
 	public static boolean onItsWay(ServerPlayer p) {
-		return TRIPS.containsKey(p.getUUID()) || StarboundCall.coming(p);
+		return TRIPS.containsKey(p.getUUID()) || StarboundCall.coming(p) || com.projecthero.mod.ironman.storage.StorageCall.coming(p);
 	}
 
 	/** v0.18.11: is that one being fetched from land that is still loading? */
@@ -358,7 +358,7 @@ public final class EraThreeCall {
 		if (s.integrity() <= 0f) {
 			return "wrecked";
 		}
-		if (!EraThree.is(s.suitId())) {
+		if (!EraThree.standing(s.suitId())) {
 			return s.powered() ? null : "low_charge"; // (these don't refill while parked, so a low one still comes, on what it has)
 		}
 		float share = s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId()));

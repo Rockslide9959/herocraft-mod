@@ -499,7 +499,7 @@ public final class SentryDuty {
 
 	// ------------------------------------------------------------------ saved with the suit
 
-	CompoundTag save() {
+	public CompoundTag save() {
 		CompoundTag t = new CompoundTag();
 		t.putString("Job", job.name());
 		t.putString("Name", name);
@@ -531,8 +531,15 @@ public final class SentryDuty {
 		return t;
 	}
 
+	/** The same order from the beginning: it flies there again. */
+	public SentryDuty again() {
+		there = false;
+		ticks = 0;
+		return this;
+	}
+
 	/** Null for one this version doesn't know. */
-	static SentryDuty load(CompoundTag t) {
+	public static SentryDuty load(CompoundTag t) {
 		for (Job j : Job.values()) {
 			if (j.name().equals(t.getString("Job"))) {
 				SentryDuty d = new SentryDuty(j, t.getString("Name"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z")), t.getFloat("Yaw"), t.getInt("Mode"));

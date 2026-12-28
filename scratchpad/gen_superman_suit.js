@@ -119,7 +119,7 @@ for (let r = 0; r < SHIELD.length; r++) {
 	}
 }
 fs.mkdirSync(path.join(A, 'textures/entity'), { recursive: true });
-fs.writeFileSync(path.join(A, 'textures/entity/superman_cape.png'), encode(W, H, cape));
+// v0.18.11: the cape in the game is made by gen_superman_capes.js (the S from his chest); this one is only in the preview now
 
 // ---- icons: cut from the cleaned skin (the helmet, which has no art on the skin, is drawn)
 function icon(parts) {

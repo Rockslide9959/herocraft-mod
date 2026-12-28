@@ -50,7 +50,7 @@ public final class EraFour {
 	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
 	static {
-		put(new Def(EXTREMIS, 16, 5, EXTREMIS, 1000f, 2400f, 3.5f, 10f, Shield.NANITE, 2.2f, 1.5f, 3.5f));
+		put(new Def(EXTREMIS, 16, 5, EXTREMIS, 2200f, 2400f, 3.5f, 10f, Shield.ENERGY, 1f, 0f, 3.5f)); // real plates: the first number is integrity, not nanites
 		put(new Def(BLEEDING_EDGE, 17, 5, BLEEDING_EDGE, 1200f, 2600f, 3.8f, 11f, Shield.NANITE, 2.6f, 0f, 2.5f));
 		put(new Def(ENDO_SYM, 18, 5, ENDO_SYM, 1400f, 2800f, 4.0f, 11f, Shield.HYBRID, 2.6f, 0f, 2.0f));
 		put(new Def(MODEL_PRIME, 19, 5, MODEL_PRIME, 1400f, 3000f, 4.4f, 12f, Shield.ENERGY, 3.5f, 0f, 1.5f));
@@ -73,6 +73,11 @@ public final class EraFour {
 
 	public static boolean is(String suitId) {
 		return suitId != null && DEFS.containsKey(suitId);
+	}
+
+	/** Is this suit made of nanites? Every Era IV suit but the Mk XVI Extremis, which is real plates with integrity (docs/EXTREMIS_PLAN.md). */
+	public static boolean nano(String suitId) {
+		return is(suitId) && !EXTREMIS.equals(suitId);
 	}
 
 	/** The armour set to draw (itself for everything that is not an Era IV suit). */

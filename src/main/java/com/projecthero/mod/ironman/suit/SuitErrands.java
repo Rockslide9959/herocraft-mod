@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.storage.StorageCall;
 import com.projecthero.mod.ironman.ability.era1.LegionCalls;
 import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
 import com.projecthero.mod.ironman.data.StarkSentryRegistry;
@@ -85,7 +86,7 @@ public final class SuitErrands {
 
 	/** How many of {@code owner}'s suits are still being woken up for the House Party. */
 	static int comingToParty(UUID owner) {
-		return (int) WAITING.getOrDefault(owner, List.of()).stream().filter(SuitErrands::toParty).count();
+		return StorageCall.toParty(owner) + (int) WAITING.getOrDefault(owner, List.of()).stream().filter(SuitErrands::toParty).count();
 	}
 
 	/** Those needn't come any more. */
@@ -127,7 +128,7 @@ public final class SuitErrands {
 		if (!TonyStark.hasPower(p) || !SentrySend.kind(suitId)) {
 			return false;
 		}
-		if (waiting(p, suitId) || EraThreeCall.onItsWay(p)) {
+		if (waiting(p, suitId) || EraThreeCall.onItsWay(p) || StorageCall.leaving(p, suitId)) {
 			return no(p, "busy", suitId);
 		}
 		ServerLevel level = p.serverLevel();
@@ -153,6 +154,9 @@ public final class SuitErrands {
 		StarkPlatformRegistry.Entry rack = rack(p, suitId);
 		if (rack != null) {
 			return ask(p, new Errand(suitId, null, level.dimension(), rack.blockPos().immutable(), duty, level.getGameTime()));
+		}
+		if (busy == null && StorageCall.has(p, suitId)) { // v0.18.11 (user): in a chest
+			return duty == null ? StorageCall.call(p, suitId) : StorageCall.send(p, suitId, StorageCall.duty(duty));
 		}
 		return no(p, busy != null ? "busy" : "not_here", suitId);
 	}
@@ -492,7 +496,7 @@ public final class SuitErrands {
 
 	// ------------------------------------------------------------------ words
 
-	private static void said(ServerPlayer p, SentryDuty duty, String suitId) {
+	public static void said(ServerPlayer p, SentryDuty duty, String suitId) {
 		if (duty != null && duty.job() == SentryDuty.Job.PARTY) {
 			return; // (it said so once for all of them)
 		}

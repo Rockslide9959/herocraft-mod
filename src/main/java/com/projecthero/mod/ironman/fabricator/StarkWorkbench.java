@@ -72,6 +72,13 @@ public final class StarkWorkbench {
 	private StarkWorkbench() {
 	}
 
+	/** v0.18.11: what the Extremis Serum asks for: above every suit's own tech level, reached by building the whole Mk XV. */
+	public static final int EXTREMIS_TECH = 6;
+
+	public static int techLevel(TonyStarkState s) {
+		return s == null ? 0 : owned(s, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER) ? Math.max(EXTREMIS_TECH, s.techLevel) : s.techLevel;
+	}
+
 	public static int buildButtonId(int suitIndex, int piece) {
 		return BUILD_BASE + suitIndex * 10 + piece;
 	}

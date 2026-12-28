@@ -150,7 +150,8 @@ public final class SuperSpeedTimeSlow {
 
 	/** Whether {@code p} may hold the slow: the Super Speed mutation, or (v0.17.1) the Speed Force Speedster's Flash Time. */
 	private static boolean mayCast(ServerPlayer p) {
-		return SuperSpeedHandlers.owns(p) || com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(p);
+		return SuperSpeedHandlers.owns(p) || com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(p)
+				|| com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.thinking(p); // v0.18.11: Speed of Thought
 	}
 
 	public static void start(ServerPlayer p) {

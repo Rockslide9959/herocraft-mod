@@ -103,6 +103,20 @@ public final class EraThree {
 		return suitId != null && DEFS.containsKey(suitId);
 	}
 
+	/** The Mk XVI Extremis stands guard like an Era III suit: the farthest reach of them all. */
+	private static final SentryDef EXTREMIS = new SentryDef(32.0, 22f, 30, 12f, 100);
+
+	/** A suit of real plates that stands on its own, runs on its own reactor there and comes when it is called: every Era III suit and the Mk XVI. */
+	public static boolean standing(String suitId) {
+		return is(suitId) || EraFour.EXTREMIS.equals(suitId);
+	}
+
+	/** Its numbers in Sentry Mode, or null when it isn't a {@link #standing} suit. */
+	public static SentryDef sentry(String suitId) {
+		Def d = def(suitId);
+		return d != null ? d.sentry() : EraFour.EXTREMIS.equals(suitId) ? EXTREMIS : null;
+	}
+
 	/** The armour set to draw for {@code setOrSuitId} (itself for everything that is not an Era III suit). */
 	public static String look(String setOrSuitId) {
 		Def d = def(setOrSuitId);

@@ -45,8 +45,8 @@ public final class SuitDefence {
 		diamond(EraThree.STARBOUND, 3, 1f); // XIII
 		diamond(EraThree.LEGION, 3, 0.6f); // XIV
 		ROWS.put(EraThree.HULKBUSTER, new Row(new int[] { 5, 10, 9, 6 }, 6f, 0.175f, 2, 1f)); // XV, the Hulkbuster V2: likewise
-		diamond(EraFour.EXTREMIS, 3, 1f); // XVI and on: nanites pay for what is stopped (EraFour.Def#stoppedPerNanite)
-		diamond(EraFour.BLEEDING_EDGE, 3, 1f);
+		diamond(EraFour.EXTREMIS, 3, 0.6f); // XVI: plates with integrity
+		diamond(EraFour.BLEEDING_EDGE, 3, 1f); // XVII and on: nanites pay for what is stopped (EraFour.Def#stoppedPerNanite)
 		diamond(EraFour.ENDO_SYM, 3, 1f);
 		diamond(EraFour.MODEL_PRIME, 3, 1f);
 		diamond(EraFour.GODKILLER, 4, 1f); // XX

@@ -228,6 +228,10 @@ public final class EraFourUnit {
 			empty(p).forEach(s -> IronManSuitUpManager.giveBack(p, s));
 			say(p, "power_lost", ChatFormatting.GRAY);
 		}
+		String in = suitIn(p);
+		if (in != null && !EraFour.nano(in) && p.isAlive()) { // a Mk XVI folded away before it became real plates
+			empty(p).forEach(s -> IronManSuitUpManager.giveBack(p, s));
+		}
 		Clip c = clip(p);
 		if (!c.running()) {
 			if (p.tickCount % 20 == 0) {

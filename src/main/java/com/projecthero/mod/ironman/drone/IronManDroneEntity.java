@@ -95,6 +95,7 @@ public class IronManDroneEntity extends Entity {
 	private static final EntityDataAccessor<Float> ENERGY = SynchedEntityData.defineId(IronManDroneEntity.class, EntityDataSerializers.FLOAT);
 	private static final EntityDataAccessor<Float> INTEGRITY = SynchedEntityData.defineId(IronManDroneEntity.class, EntityDataSerializers.FLOAT);
 	private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(IronManDroneEntity.class, EntityDataSerializers.BYTE);
+	private static final EntityDataAccessor<Boolean> MIND = SynchedEntityData.defineId(IronManDroneEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Byte> FIRING = SynchedEntityData.defineId(IronManDroneEntity.class, EntityDataSerializers.BYTE);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<ItemStack>[] SLOTS = new EntityDataAccessor[] { HEAD, CHEST, LEGS, FEET };
@@ -125,9 +126,20 @@ public class IronManDroneEntity extends Entity {
 	private float inForward;
 	private float inStrafe;
 	private int inFlags;
+	/** Presses since the last tick: two messages can arrive in one tick, and the later one must not swallow a shot. */
+	private int pressed;
+	private static final int PRESSES = IronManDroneInputPayload.FIRE | IronManDroneInputPayload.ROCKETS | IronManDroneInputPayload.UNIBEAM | IronManDroneInputPayload.END;
 	private int inputAge = 999;
 	private int fireCooldown;
 	private int firePose;
+
+	/** v0.18.11 Mind Link: this is one of his standing suits; what it goes back to afterwards, and the charge it had. */
+	private com.projecthero.mod.ironman.entity.SentryDuty after;
+	private float charge;
+	private int rocketCooldown, beamCooldown;
+	/** Mind Link's own two: three rockets (G) and a Unibeam (Z). */
+	public static final int MIND_ROCKETS = 3, MIND_ROCKETS_COOLDOWN = 100, MIND_BEAM_COOLDOWN = 200;
+	public static final float MIND_ROCKET_DAMAGE = 16f, MIND_BEAM_DAMAGE = 45f;
 
 	private int stateTicks;
 	private int stuckTicks;
@@ -203,7 +215,7 @@ public class IronManDroneEntity extends Entity {
 	}
 
 	public void setEnergy(float v) {
-		energy = IronManEnergy.FULL; // v0.16.1: no suit energy -- always full (old saves' values ignored)
+		energy = mind() ? charge : IronManEnergy.FULL; // v0.16.1: no suit energy -- always full (old saves' values ignored)
 		getEntityData().set(ENERGY, energy);
 	}
 
@@ -245,6 +257,43 @@ public class IronManDroneEntity extends Entity {
 		builder.define(INTEGRITY, 0f);
 		builder.define(STATE, (byte) PILOTED);
 		builder.define(FIRING, (byte) 0);
+		builder.define(MIND, false);
+	}
+
+	/** Either side: a Mind Link, not a Remote Pilot drone. */
+	public boolean mind() {
+		return getEntityData().get(MIND);
+	}
+
+	void becomeMind(com.projecthero.mod.ironman.entity.SentryDuty then, float reactor) {
+		getEntityData().set(MIND, true);
+		after = then;
+		charge = reactor;
+		setEnergy(reactor);
+	}
+
+	/** The mind has left it: the same suit stands here as a suit in Sentry Mode again and goes back to what it did (broken: it stays here). */
+	public com.projecthero.mod.ironman.entity.IronManSentryEntity standUp() {
+		if (level().isClientSide() || isRemoved()) {
+			return null;
+		}
+		ServerLevel level = (ServerLevel) level();
+		float left = integrity;
+		java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
+		for (ItemStack s : takeAll()) {
+			if (!s.isEmpty()) {
+				IronManEnergy.stampStack(s, charge, left);
+				pieces.add(s);
+			}
+		}
+		var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.standInCrate(level, ownerId, suitId(), pieces, position(), getYRot(), left);
+		s.setCrated(false);
+		if (left > 0f && after != null) {
+			s.giveDuty(after, 0f);
+		}
+		s.recordPosition(level);
+		finish();
+		return s;
 	}
 
 	// ------------------------------------------------------------------ input
@@ -254,6 +303,7 @@ public class IronManDroneEntity extends Entity {
 		inForward = finite(in.forward()) ? Mth.clamp(in.forward(), -1f, 1f) : 0f;
 		inStrafe = finite(in.strafe()) ? Mth.clamp(in.strafe(), -1f, 1f) : 0f;
 		inFlags = in.flags();
+		pressed |= inFlags & PRESSES;
 		inputAge = 0;
 		if (finite(in.yaw()) && finite(in.pitch())) {
 			setYRot(Mth.wrapDegrees(in.yaw()));
@@ -285,6 +335,10 @@ public class IronManDroneEntity extends Entity {
 		}
 		if (getY() < level.getMinBuildHeight() - 16) {
 			onBelowWorld();
+			return;
+		}
+		if (mind() && loadedFromDisk) {
+			standUp(); // no link outlives a restart
 			return;
 		}
 		ServerPlayer owner = ownerId == null ? null : level.getServer().getPlayerList().getPlayer(ownerId);
@@ -324,7 +378,8 @@ public class IronManDroneEntity extends Entity {
 		boolean live = inputAge <= 10; // input stream stalled -> hover
 		float fwd = live ? inForward : 0f;
 		float str = live ? inStrafe : 0f;
-		int flags = live ? inFlags : 0;
+		int flags = live ? inFlags | pressed : 0;
+		pressed = 0;
 		if ((flags & IronManDroneInputPayload.END) != 0) {
 			IronManDrones.endLink(owner, "message.projecthero.ironman.drone.ended");
 			return;
@@ -364,6 +419,9 @@ public class IronManDroneEntity extends Entity {
 		}
 		if ((flags & IronManDroneInputPayload.FIRE) != 0 && fireCooldown == 0) {
 			fireRepulsor(level, owner, suit);
+		}
+		if (mind()) {
+			mindWeapons(level, owner, flags);
 		}
 	}
 
@@ -408,12 +466,34 @@ public class IronManDroneEntity extends Entity {
 	void beginReturn() {
 		setState(RETURNING);
 		inFlags = 0;
+		pressed = 0;
 		inForward = 0f;
 		inStrafe = 0f;
 		IronManSounds.play(this, IronManSounds.THRUSTER, 0.8f, 1.1f);
 	}
 
 	// ------------------------------------------------------------------ repulsor
+
+	private void mindWeapons(ServerLevel level, ServerPlayer owner, int flags) {
+		rocketCooldown--;
+		beamCooldown--;
+		Vec3 look = Vec3.directionFromRotation(getXRot(), getYRot());
+		if ((flags & IronManDroneInputPayload.ROCKETS) != 0 && rocketCooldown <= 0) {
+			rocketCooldown = MIND_ROCKETS_COOLDOWN;
+			Vec3 right = Vec3.directionFromRotation(0f, getYRot() + 90f);
+			for (int i = 0; i < MIND_ROCKETS; i++) {
+				Vec3 from = position().add(0, 1.6, 0).add(right.scale(0.45 * (i - 1))).add(look.scale(0.5));
+				var m = com.projecthero.mod.ironman.ability.EraOneMk34Access.missile(owner, from, look.add(right.scale(0.03 * (i - 1))).normalize(), 1.6, MIND_ROCKET_DAMAGE, MIND_ROCKET_DAMAGE * 0.5f, 2f)
+						.withExactBlast().withoutTerrain().ignoringIframes();
+				com.projecthero.mod.ironman.ability.EraOneMk34Access.spawn(owner, m);
+			}
+			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 1.0f, 1.2f);
+		}
+		if ((flags & IronManDroneInputPayload.UNIBEAM) != 0 && beamCooldown <= 0) {
+			beamCooldown = MIND_BEAM_COOLDOWN;
+			shoot(level, owner, MIND_BEAM_DAMAGE, 2);
+		}
+	}
 
 	private void fireRepulsor(ServerLevel level, ServerPlayer owner, IronManSuit suit) {
 		float cost = suit == null ? 10f : suit.repulsorTapEnergy();
@@ -422,8 +502,10 @@ public class IronManDroneEntity extends Entity {
 		}
 		setEnergy(energy - cost);
 		fireCooldown = Math.max(6, suit == null ? 20 : suit.repulsorTapCooldownTicks());
-		float damage = suit == null ? 10f : suit.repulsorDamage();
+		shoot(level, owner, suit == null ? 10f : suit.repulsorDamage(), 0);
+	}
 
+	private void shoot(ServerLevel level, ServerPlayer owner, float damage, int kind) {
 		Vec3 look = Vec3.directionFromRotation(getXRot(), getYRot());
 		Vec3 right = Vec3.directionFromRotation(0f, getYRot() + 90f);
 		Vec3 eye = getEyePosition();
@@ -437,7 +519,7 @@ public class IronManDroneEntity extends Entity {
 		LivingEntity target = ehr != null && ehr.getEntity() instanceof LivingEntity le ? le : null;
 		Vec3 end = target != null ? target.position().add(0, target.getBbHeight() * 0.5, 0) : stop;
 
-		IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
+		IronManBeamPayload beam = new IronManBeamPayload(origin, end, kind);
 		for (ServerPlayer viewer : level.players()) {
 			if ((viewer.distanceToSqr(this) < 128 * 128 || viewer == owner) && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
 				ServerPlayNetworking.send(viewer, beam);
@@ -447,7 +529,13 @@ public class IronManDroneEntity extends Entity {
 		IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 1.05f);
 		IronManSounds.playAt(level, end.x, end.y, end.z, IronManSounds.ENERGY_IMPACT, 0.5f, 1.0f);
 		if (target != null) {
-			AbilityHelpers.hurt(owner, target, damage);
+			boolean was = com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing;
+			com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = true; // this suit's shot, not the armour he wears
+			try {
+				AbilityHelpers.hurt(owner, target, damage);
+			} finally {
+				com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = was;
+			}
 			AbilityHelpers.knockbackFrom(target, position(), 1.1);
 		}
 		firePose = FIRE_POSE_TICKS;
@@ -465,7 +553,10 @@ public class IronManDroneEntity extends Entity {
 		if (attacker != null && attacker.getUUID().equals(ownerId)) {
 			return false; // never your own suit
 		}
-		setIntegrity(integrity - amount * INTEGRITY_PER_DAMAGE);
+		if (mind() && com.projecthero.mod.firearm.Gunfire.active()) {
+			return false; // bulletproof, as when it stands guard
+		}
+		setIntegrity(integrity - amount * (mind() ? 1f : INTEGRITY_PER_DAMAGE)); // (a standing suit takes 1:1)
 		ServerLevel level = (ServerLevel) level();
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 8, 0.3, 0.5, 0.3, 0.08);
 		level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.25f, 1.8f);
@@ -473,6 +564,13 @@ public class IronManDroneEntity extends Entity {
 			ServerPlayer owner = ownerId == null ? null : level.getServer().getPlayerList().getPlayer(ownerId);
 			level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.0, getZ(), 20, 0.4, 0.6, 0.4, 0.03);
 			level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 0.7f, 1.2f);
+			if (mind()) {
+				if (owner != null) {
+					IronManDrones.endLink(owner, "message.projecthero.ironman.drone.destroyed");
+				}
+				standUp(); // (if nobody was linked)
+				return true;
+			}
 			dropPieces(owner, "message.projecthero.ironman.drone.destroyed");
 		}
 		return true;
@@ -579,6 +677,14 @@ public class IronManDroneEntity extends Entity {
 	 */
 	public void ownerGone() {
 		if (level().isClientSide() || isRemoved()) {
+			return;
+		}
+		if (mind()) {
+			ServerPlayer owner = ownerId == null ? null : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(ownerId);
+			if (owner != null) {
+				IronManDrones.closeLinkSilently(owner, this);
+			}
+			standUp();
 			return;
 		}
 		ServerLevel level = (ServerLevel) level();
@@ -698,6 +804,9 @@ public class IronManDroneEntity extends Entity {
 		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
 		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		home = tag.contains("Home") ? GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("Home")).result().orElse(null) : null;
+		if (tag.getBoolean("Mind")) {
+			becomeMind(tag.contains("After") ? com.projecthero.mod.ironman.entity.SentryDuty.load(tag.getCompound("After")) : null, tag.getFloat("Charge"));
+		}
 		// a link never survives a reload: the suit flies home to its owner (or back to its platform)
 		setState(RETURNING);
 		loadedFromDisk = true;
@@ -712,6 +821,13 @@ public class IronManDroneEntity extends Entity {
 		for (int i = 0; i < 4; i++) {
 			if (!stacks[i].isEmpty()) {
 				tag.put("Piece" + i, stacks[i].save(registryAccess()));
+			}
+		}
+		if (mind()) {
+			tag.putBoolean("Mind", true);
+			tag.putFloat("Charge", charge);
+			if (after != null) {
+				tag.put("After", after.save());
 			}
 		}
 		tag.putFloat("Energy", energy);

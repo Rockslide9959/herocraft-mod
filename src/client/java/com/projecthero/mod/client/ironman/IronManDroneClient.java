@@ -51,7 +51,9 @@ public final class IronManDroneClient {
 	/** Ticks to wait for the drone entity to arrive on the client after the link packet. */
 	private static int waitTicks;
 	private static boolean fireClicked;
-	private static boolean endClicked;
+	private static boolean endClicked, rocketsClicked, beamClicked;
+	/** The V that opened a Mind Link has been let go: from now on V closes it. */
+	private static boolean vReleased;
 	// physical key state captured at tick start
 	private static boolean kFwd, kBack, kLeft, kRight, kUp, kDown, kBoost, kFire;
 
@@ -100,7 +102,7 @@ public final class IronManDroneClient {
 			linked = true;
 			waitTicks = 60;
 			fireClicked = false;
-			endClicked = false;
+			endClicked = rocketsClicked = beamClicked = vReleased = false;
 		} else if (id < 0 || id == droneId) {
 			release();
 		}
@@ -171,10 +173,15 @@ public final class IronManDroneClient {
 			boolean clicked = drain(ModKeyBindings.ABILITY_SLOTS[i]);
 			if (i == 0) {
 				fireClicked |= clicked;
-			} else if (i == 5) {
+			} else if (i == 1) {
+				rocketsClicked |= clicked;
+			} else if (i == 3) {
+				beamClicked |= clicked;
+			} else if (i == 5 || i == 4 && d.mind() && vReleased) {
 				endClicked |= clicked;
 			}
 		}
+		vReleased |= !physical(mc, ModKeyBindings.ABILITY_SLOTS[4]);
 		mc.player.xxa = 0f;
 		mc.player.zza = 0f;
 		mc.player.setJumping(false);
@@ -219,8 +226,9 @@ public final class IronManDroneClient {
 		flags |= kBoost ? IronManDroneInputPayload.BOOST : 0;
 		flags |= kFire || fireClicked ? IronManDroneInputPayload.FIRE : 0;
 		flags |= endClicked ? IronManDroneInputPayload.END : 0;
-		fireClicked = false;
-		endClicked = false;
+		flags |= rocketsClicked ? IronManDroneInputPayload.ROCKETS : 0;
+		flags |= beamClicked ? IronManDroneInputPayload.UNIBEAM : 0;
+		fireClicked = endClicked = rocketsClicked = beamClicked = false;
 		mc.player.xxa = 0f;
 		mc.player.zza = 0f;
 		ClientPlayNetworking.send(new IronManDroneInputPayload(fwd, str, mc.player.getYRot(), mc.player.getXRot(), flags));
@@ -253,7 +261,7 @@ public final class IronManDroneClient {
 		IronManGui.panel(g, x, y, w, 46, IronManGui.PANEL_BG_SOFT, IronManGui.PANEL_BORDER, IronManGui.CYAN_DIM);
 
 		IronManSuit suit = d.suit();
-		String title = Component.translatable("hud.projecthero.drone.title").getString();
+		String title = Component.translatable(d.mind() ? "hud.projecthero.mind.title" : "hud.projecthero.drone.title").getString();
 		String name = suit != null ? Component.translatable(suit.nameKey()).getString() : d.suitId();
 		long ms = Util.getMillis();
 		boolean blink = (ms / 400) % 2 == 0;
@@ -289,9 +297,10 @@ public final class IronManDroneClient {
 			g.drawCenteredString(font, t, sw / 2, y + 52, IronManGui.ORANGE);
 		}
 
-		// controls hint above the hotbar, wrapped to fit
-		List<FormattedCharSequence> hint = font.split(Component.translatable("hud.projecthero.drone.hint"), Math.min(300, sw - 20));
-		int hy = sh - 62 - (hint.size() - 1) * 10;
+		// controls hint above the hotbar, wrapped to fit; for Mind Link under the panel, clear of J.A.R.V.I.S. and the messages
+		List<FormattedCharSequence> hint = font.split((d.mind() ? Component.translatable("hud.projecthero.mind.hint", ModKeyBindings.ABILITY_1.getTranslatedKeyMessage(), ModKeyBindings.ABILITY_SLOTS[1].getTranslatedKeyMessage(),
+				ModKeyBindings.ABILITY_SLOTS[3].getTranslatedKeyMessage(), ModKeyBindings.ABILITY_SLOTS[4].getTranslatedKeyMessage()) : Component.translatable("hud.projecthero.drone.hint")), Math.min(300, sw - 20));
+		int hy = d.mind() ? y + 65 : sh - 62 - (hint.size() - 1) * 10;
 		for (FormattedCharSequence line : hint) {
 			g.drawCenteredString(font, line, sw / 2, hy, IronManGui.alpha(IronManGui.TEXT_DIM, 0.85f));
 			hy += 10;

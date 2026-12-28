@@ -27,12 +27,15 @@ public final class EraFourCommon {
 
 	static void initialize() {
 		ServerTickEvents.END_SERVER_TICK.register(EraFourCommon::serverTick);
+		EraFourExtremis.initialize();
+		ExtremisArsenal.initialize();
 		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> !(e instanceof ServerPlayer p
 				&& EraFourGodkiller.drinksLightning(p, source)));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer p = handler.getPlayer();
 			Nanites.forget(p.getUUID());
 			EraFourExtremis.forget(p);
+			ExtremisArsenal.forget(p);
 			EraFourBleedingEdge.forget(p);
 			EraFourEndoSym.forget(p);
 			EraFourModelPrime.forget(p);
@@ -43,6 +46,7 @@ public final class EraFourCommon {
 	public static void clearSessionState() {
 		Nanites.clearSessionState();
 		EraFourExtremis.clear();
+		ExtremisArsenal.clear();
 		EraFourBleedingEdge.clear();
 		EraFourEndoSym.clear();
 		EraFourModelPrime.clear();
@@ -58,10 +62,11 @@ public final class EraFourCommon {
 	/** One tick for this player. Public for the gametests. */
 	public static void tick(ServerPlayer p) {
 		NaniteForm f = NaniteForm.of(p);
-		if (f.kind() != NaniteForm.NONE && (f.over(p.level().getGameTime()) || Nanites.worn(p) == null || !p.isAlive())) {
+		if (f.kind() != NaniteForm.NONE && (f.over(p.level().getGameTime()) || !EraFour.is(IronManArmor.wornSuitId(p)) || !p.isAlive())) {
 			unform(p);
 		}
 		EraFourExtremis.tick(p);
+		ExtremisArsenal.tick(p);
 		EraFourBleedingEdge.tick(p);
 		EraFourEndoSym.tick(p);
 		EraFourModelPrime.tick(p);
@@ -85,7 +90,6 @@ public final class EraFourCommon {
 	/** The body has no nanites left for what is formed: everything falls apart at once. */
 	public static void collapse(ServerPlayer p) {
 		unform(p);
-		EraFourExtremis.release(p);
 		EraFourBleedingEdge.release(p);
 		EraFourEndoSym.release(p);
 		EraFourModelPrime.release(p);
@@ -95,12 +99,7 @@ public final class EraFourCommon {
 
 	/** Bare arms and legs, or the Endo-Sym's swarm out of the suit: it protects one Resistance level less ({@code SuitDefence}). */
 	public static boolean weakened(ServerPlayer p, String suit) {
-		return EraFour.is(suit) && (EraFourEndoSym.swarming(p) || Nanites.stage(p, suit) == Nanites.STRIPPED);
-	}
-
-	/** What a hit dealt in this suit is worth right now. */
-	public static float outgoing(ServerPlayer p) {
-		return EraFourExtremis.surging(p) ? EraFourExtremis.SURGE_DAMAGE : 1f;
+		return EraFour.nano(suit) && (EraFourEndoSym.swarming(p) || Nanites.stage(p, suit) == Nanites.STRIPPED);
 	}
 
 	/** An empty suit has one repulsor hand left: only its plain blast works. */

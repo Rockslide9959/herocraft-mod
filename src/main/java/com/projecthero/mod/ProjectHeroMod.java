@@ -98,6 +98,7 @@ public class ProjectHeroMod implements ModInitializer {
 		IronManSuits.initialize();
 		IronManEntityTypes.initialize();
 		com.projecthero.mod.ironman.drone.IronManDrones.initialize(); // v0.14.29 agent E: Remote Pilot
+		com.projecthero.mod.ironman.extremis.Extremis.initialize(); // v0.18.11: the Extremis virus
 		com.projecthero.mod.ironman.gear.StarkGear.initialize(); // v0.15.1: Stark Glasses / Stark Gear slot
 		com.projecthero.mod.ironman.suit.MicroRepeaterCall.initialize(); // v0.17.7 (user): Subdermal Micro-Repeaters call safety
 		com.projecthero.mod.ironman.suit.IronManManualSuitUp.initialize(); // v0.15.11: hand-built suit-up safety hooks

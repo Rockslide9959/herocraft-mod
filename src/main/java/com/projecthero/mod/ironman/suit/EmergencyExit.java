@@ -187,7 +187,7 @@ public final class EmergencyExit {
 
 	public static boolean refuses(ServerPlayer player, String suitId, ItemStack piece) {
 		IronManSuit suit = IronManSuits.byId(suitId);
-		if (suit == null || suit.hulkbuster() || EraFour.is(suitId) || piece.isEmpty() || IronManEnergy.stackIntegrity(piece, suitId) > 0f) {
+		if (suit == null || suit.hulkbuster() || EraFour.nano(suitId) || piece.isEmpty() || IronManEnergy.stackIntegrity(piece, suitId) > 0f) {
 			return false;
 		}
 		say(player, "refused");

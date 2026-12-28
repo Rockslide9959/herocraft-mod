@@ -27,7 +27,7 @@ import net.minecraft.world.level.Level;
 public final class SuitStatus {
 	/** What a suit is doing. The menu's words are {@code screen.projecthero.suit_call.state.<name>}. Only ever add at the end. */
 	public enum State {
-		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING, DOWN_EMPTY, DOWN_DESTROYED, CARRYING, BROUGHT_HOME, AT_SORTER, BRINGING;
+		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING, DOWN_EMPTY, DOWN_DESTROYED, CARRYING, BROUGHT_HOME, AT_SORTER, BRINGING, STORED;
 
 		public static State of(int i) {
 			return i < 0 || i >= values().length ? BUSY : values()[i];
@@ -76,6 +76,11 @@ public final class SuitStatus {
 					share(IronManEnergy.integrity(p, on), IronManEnergy.maxIntegrity(on)), "", hold(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)),
 					PartyWear.on(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))));
 		}
+		for (com.projecthero.mod.ironman.storage.StoredSuits.Note n : com.projecthero.mod.ironman.storage.StorageCall.here(p)) { // v0.18.11 (user): what would come out of a chest
+			if (n.whole() && source.getOrDefault(n.suitId(), -1) == IronManSuitListPayload.SOURCE_STORED) {
+				out.putIfAbsent(n.suitId(), stored(p, n, IronManSuitListPayload.SOURCE_STORED));
+			}
+		}
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
 			ServerLevel level = p.server.getLevel(e.dimension());
 			IronManSentryEntity s = level != null && level.getEntity(e.sentry()) instanceof IronManSentryEntity x && !x.isRemoved() ? x : null;
@@ -88,7 +93,17 @@ public final class SuitStatus {
 						far(p, e.dimension(), e.blockPos()), -1, charge, whole, elsewhere(p, e.dimension()), List.of(), e.partyWorn()));
 			}
 		}
+		for (ServerLevel level : p.server.getAllLevels()) {
+			for (com.projecthero.mod.ironman.storage.StoredSuits.Note n : com.projecthero.mod.ironman.storage.StorageCall.in(p, level)) {
+				out.putIfAbsent(n.suitId(), stored(p, n, source.getOrDefault(n.suitId(), -1)));
+			}
+		}
 		return new ArrayList<>(out.values());
+	}
+
+	private static SuitStatusPayload.Row stored(ServerPlayer p, com.projecthero.mod.ironman.storage.StoredSuits.Note n, int source) {
+		return new SuitStatusPayload.Row(n.suitId(), State.STORED.ordinal(), source, far(p, n.at().dimension(), n.at().pos()), -1, share(n.charge(), 1f), share(n.integrity(), 1f),
+				elsewhere(p, n.at().dimension()), List.of(), false);
 	}
 
 	private static void add(Map<String, SuitStatusPayload.Row> out, SuitStatusPayload.Row r) {

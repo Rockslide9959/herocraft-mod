@@ -136,7 +136,7 @@ public final class IronManArmoury {
 
 	/** v0.18.11 Era IV: energy an energy shield loses per point it stops. */
 	static final float SHIELD_ENERGY_PER_DAMAGE = 0.8f;
-	/** v0.18.11: the prototype's shield is a shell of hot nanites. */
+	/** v0.18.11: the Extremis Repulsor Shield, a hot orange. */
 	public static final ForceBubble.Style SHIELD_STYLE_EXTREMIS = new ForceBubble.Style(0x9A5A2A, 0xFFB050, 0xFFE0A0,
 			new DustParticleOptions(new org.joml.Vector3f(1f, 0.55f, 0.16f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(0.8f, 0.4f, 0.12f), 2.2f), ArmourySpec.SHIELD_RADIUS);
@@ -223,7 +223,11 @@ public final class IronManArmoury {
 			} else {
 				EraOneMk3Moves.tap(spec.flashId(), (p, suit, m) -> repulsorFlash(p));
 			}
-			EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> armRocket(p, spec) != null);
+			if (EraFourExtremis.SUIT.equals(spec.suit())) {
+				IronManEraOne.register(spec.rocketId(), (p, suit, m, pressed) -> EraFourExtremis.zKey(p, suit, pressed)); // tap Arm Rocket, hold Smart Bombs
+			} else {
+				EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> armRocket(p, spec) != null);
+			}
 			IronManEraOne.register(spec.unibeamId(), (p, suit, m, pressed) -> unibeamKey(p, spec, pressed));
 			IronManEraOne.register(spec.weaponId(), (p, suit, m, pressed) -> weaponKey(p, spec, pressed));
 			IronManEraOne.register(spec.wheelId(), (p, suit, m, pressed) -> wheelKey(p, spec, pressed));
@@ -239,7 +243,7 @@ public final class IronManArmoury {
 	public static boolean selfManaged(String moveId) {
 		for (ArmourySpec.Spec spec : ArmourySpec.all()) {
 			if (moveId.equals(spec.repulsorId()) || moveId.equals(spec.unibeamId()) || moveId.equals(spec.weaponId())
-					|| moveId.equals(spec.wheelId())) {
+					|| moveId.equals(spec.wheelId()) || EraFourExtremis.SUIT.equals(spec.suit()) && moveId.equals(spec.rocketId())) {
 				return true;
 			}
 		}
@@ -913,6 +917,7 @@ public final class IronManArmoury {
 
 	/** Stop whatever the outgoing weapon left running (toggles and holds). */
 	private static void unequip(ServerPlayer p, ArmourySpec.Spec spec, S s, String w) {
+		ExtremisArsenal.unequip(p);
 		if (w == null) {
 			return;
 		}
@@ -924,6 +929,11 @@ public final class IronManArmoury {
 				}
 			}
 			case ArmourySpec.W_LASERS -> stopLasers(p, spec, s);
+			case ArmourySpec.W_SHIELD -> {
+				if (EraFour.EXTREMIS.equals(spec.suit())) {
+					dropShield(p, spec, s, true);
+				}
+			}
 			case ArmourySpec.W_MINIGUNS -> stopMinigun(p, spec, s);
 			case ArmourySpec.W_OIL -> EraOneMk3Moves.oilKey(p, false);
 			case ArmourySpec.W_TRACTOR -> EraOneMk4Moves.tractorThrow(p, 0.0);
@@ -962,6 +972,10 @@ public final class IronManArmoury {
 	}
 
 	private static void use(ServerPlayer p, ArmourySpec.Spec spec, S s, String w, boolean pressed) {
+		if (ExtremisArsenal.owns(w)) { // v0.18.11: the Mk XVI's own
+			ExtremisArsenal.key(p, w, pressed);
+			return;
+		}
 		IronManSuit suit = suit(spec);
 		switch (w) {
 			case ArmourySpec.W_MAGNETISM -> {
@@ -995,7 +1009,7 @@ public final class IronManArmoury {
 				}
 			}
 			case ArmourySpec.W_SHIELD -> {
-				if (pressed) {
+				if (pressed || s.shieldUp && EraFour.EXTREMIS.equals(spec.suit())) { // the Mk XVI holds it: letting go throws part of it back
 					shieldKey(p, spec, s);
 				}
 			}
@@ -1483,6 +1497,18 @@ public final class IronManArmoury {
 		}
 	}
 
+	/** v0.18.11: an EMP breaks a raised energy shield, as if it had run out. */
+	static void breakShield(ServerPlayer p) {
+		S s = peek(p);
+		ArmourySpec.Spec spec = s == null || !s.shieldUp ? null : ArmourySpec.of(s.suit);
+		if (spec != null) {
+			setShieldHp(p, spec, s, 0f);
+			dropShield(p, spec, s, true);
+			s.shieldBrokenUntil = p.level().getGameTime() + ArmourySpec.SHIELD_BROKEN_TICKS;
+			syncKey(p, spec.suit(), SHIELD_BROKEN_KEY, s.shieldBrokenUntil);
+		}
+	}
+
 	/** V with the shield equipped: raise it (refused while broken) or drop it. */
 	static void shieldKey(ServerPlayer p, ArmourySpec.Spec spec, S s) {
 		long now = p.level().getGameTime();
@@ -1517,6 +1543,9 @@ public final class IronManArmoury {
 			return;
 		}
 		s.shieldUp = false;
+		if (EraFour.EXTREMIS.equals(spec.suit())) {
+			ExtremisArsenal.shieldDown(p);
+		}
 		syncKey(p, spec.suit(), SHIELD_UP_KEY, null);
 		Nanites.giveBack(p, SHIELD_PART);
 		if (sound) {
@@ -1551,6 +1580,9 @@ public final class IronManArmoury {
 			}
 			IronManEnergy.setEnergy(p, spec.suit(), Math.max(0f, IronManEnergy.energy(p, spec.suit()) - stopped * (1f - nano.shield().nanites) * SHIELD_ENERGY_PER_DAMAGE));
 			IronManIntegrity.markCombat(p);
+		}
+		if (EraFour.EXTREMIS.equals(spec.suit())) {
+			ExtremisArsenal.shieldStopped(p, Math.min(amount, shieldHp(spec, s)));
 		}
 		setShieldHp(p, spec, s, shieldHp(spec, s) - amount);
 		ForceBubble.absorb(p, source, shieldStyle(spec.suit()), e -> false);

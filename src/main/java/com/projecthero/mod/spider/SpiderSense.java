@@ -128,7 +128,7 @@ public final class SpiderSense {
 						&& e.getMainHandItem().getItem() instanceof net.minecraft.world.item.CrossbowItem)
 				|| (e instanceof net.minecraft.world.entity.player.Player
 						&& e.getMainHandItem().getItem() instanceof com.projecthero.mod.firearm.item.FirearmItem);
-		if (!drawn || e == player) {
+		if (!drawn || e == player || com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.unfelt(e)) {
 			return false;
 		}
 		if (e instanceof Mob mob) {
@@ -166,6 +166,9 @@ public final class SpiderSense {
 		}
 		if (!eligible(source)) {
 			return true;
+		}
+		if (source.getEntity() instanceof LivingEntity from && com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.unfelt(from)) {
+			return true; // v0.18.11: out of the Mk XVI's cloak nothing warns him
 		}
 		// v0.16.2: a perfect dodge (Jump during the warning) beats everything below -- the hit never lands
 		if (SpiderPerfectDodge.tryPerfectDodge(player, source)) {

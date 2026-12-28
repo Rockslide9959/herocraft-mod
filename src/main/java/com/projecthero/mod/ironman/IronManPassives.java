@@ -129,8 +129,9 @@ public final class IronManPassives {
 		// v0.18.11 (user): the whole suit gives the Resistance SuitDefence says (this player's own level), as an infinite ambient effect:
 		// taken off the moment a piece comes off / the suit ejects, swapped when the level changes. A Resistance from elsewhere at
 		// least as strong is left alone (only our ambient / hidden / no-icon instance is ever removed or replaced): the higher counts.
-		int resistance = suit == null ? -1 : com.projecthero.mod.ironman.suit.SuitDefence.resistance(player, suit.id()) - 1;
-		boolean wantResistance = powered && resistance >= 0 && frac >= 1.0;
+		boolean inner = suit == null && com.projecthero.mod.ironman.extremis.Undersheath.on(player) && !IronManArmor.wearingAnyIronMan(player); // the Extremis inner suit
+		int resistance = inner ? com.projecthero.mod.ironman.extremis.Undersheath.RESISTANCE - 1 : suit == null ? -1 : com.projecthero.mod.ironman.suit.SuitDefence.resistance(player, suit.id()) - 1;
+		boolean wantResistance = resistance >= 0 && (inner || powered && frac >= 1.0);
 		// v0.18.11 Era IV: bare limbs protect nobody -- the legs' and feet's armour goes with them, an empty suit has none at all
 		int nanites = suit == null ? com.projecthero.mod.ironman.nanite.Nanites.WHOLE : com.projecthero.mod.ironman.nanite.Nanites.stage(player, suit.id());
 		com.projecthero.mod.ironman.suit.SuitDefence.Row row = com.projecthero.mod.ironman.suit.SuitDefence.of(suitId);

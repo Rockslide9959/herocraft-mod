@@ -127,6 +127,7 @@ public final class IronManComicMoves {
 		if (com.projecthero.mod.ironman.ability.era1.IronManEraOne.has(m.id())) {
 			boolean ok = com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, suit, m, pressed);
 			com.projecthero.mod.ironman.ability.era1.EraThreeWraith.moved(p, m, pressed, ok); // v0.18.11: an attack shows a cloaked Wraith
+			com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.moved(p, m, pressed, ok);
 			return ok;
 		}
 		float d = m.damage();

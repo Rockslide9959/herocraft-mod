@@ -1,0 +1,137 @@
+# Extremis (Tony Stark upgrade + Mk XVI), v0.18.11
+
+## The user's words (these win)
+- "in the comics the armour works when tony injects the extremis serum into his bloodstream which stores the inner lining of the suit and then the outer layer flies to him from wherever it is stored"
+- "How about when he uses extremis he presses N to put on the inner suit and then holds N to summon the crafted extremis armour and then extremis armour flies faster towards him and works better with the extremis armour is stronger with the virus than any other suit?"
+- "we also need a better extremis armour kit please, look at the image the extremis armour can do these things, keep the base iron man kit but incorporate these thigns too please" (reference/kit_*.png)
+- "I like this idea but also add more things to its weapon wheel please, give it 10 things to choose from but make them good please"
+- "make the inner layer look like this please and again Holding N calls the extremis armour to you"
+- "Show me previews of the inner lining coming out of the players bones and forming on the body and then going back inside the body and then also the outer layer flying onto the player please in all those little pieces like in the image please"
+- "Dont make it hard to render please, make the inner lining and stuff just get drawn onto the player or whatever instead of using heavy models that kill performance, still make it look really good please"
+- "So build the moveset and stuff so long and then generate me previews of the suitups so long so i can yes or no it at the same time please"
+N is assigned by the user here (allowed by the no-H/N rule). Shift+N stays the Stark Gear slot.
+Everything below was proposed by the coordinator and shown to the user, who said "I like this idea" and asked to build it. Numbers are open.
+
+## 1. The serum
+Stark Workbench, once the whole Mk XV is built: Nether Star, enchanted golden apple, Nanite Samples (Ultron event). Injected once: he collapses, a cocoon closes round him, he breaks out with glowing orange veins (about 10 s, untouchable, skippable). An upgrade of the Tony Stark power: saved, survives death, lost only with the power. Then: heals slowly out of fights.
+
+## 2. The inner suit (undersheath)
+Tap N: out of the skin / back in, about 1 s, usable in under a second in a fight. Look: matte gold all over the body as in reference/undersheath_*.png: it starts as small patches with jagged puzzle-like edges and grows together; finished it has fine seams and small studs (reference/plates_flying_on.png); the face stays free, the neck is covered up to the jaw. Light protection, R a weak repulsor, X a boosted jump. No flight. No armour slots, never an item.
+
+## 3. The Extremis armour (Mk XVI, id `mark_16`)
+- Real plates instead of nanites: integrity like other suits, looks unchanged (skin A). Same strength class as now. Mk XVII becomes the first nanotech suit (texts, lore).
+- Hold N: it flies to him from wherever it is stored (platform, standing, chest and other containers, inventory), inner suit first if it isn't out. Hold N again: the plates fly back where they came from (no room: nearest platform, else inventory), inner suit stays until tap N.
+- H stays as it is for every other suit.
+- Can be worn without the virus:
+| | without | with the virus |
+|---|---|---|
+| Resistance | III (60%) | IV (80%) |
+| Damage | normal | +25% |
+| Flies to him | normal | about 3x faster |
+| Heals him, repairs itself, also in a fight | no | yes |
+| Flight | fast | fastest of all his suits |
+Diamond armour values, as all suits now.
+
+## 4. Kit
+| Key | Move |
+|---|---|
+| R / hold R / Shift+R | Repulsor Blast, Charged, Barrage (base) |
+| G | Interface Blade: slash; on a machine (Doombots, drones, Ultron's bots...) it hacks it to fight for him for a while |
+| Shift+G | Sonic Blast: cone, hurts and stuns |
+| Z | Arm Rocket (base) |
+| Hold Z | Smart Bombs: six small ones, each finds its own target |
+| Shift+Z | Unibeam (base) |
+| C | Nanosprites: a choking cloud, enemies can't attack for a few seconds; doesn't kill |
+| Hold C | Reactor Overload (base) |
+| Shift+C | Full-Form Repulsor: from the whole body in every direction |
+| X | Hyper Burst: huge burst of speed |
+| Shift+X | Mach 3 Punch: pulls an enemy in with magnets, then one massive punch |
+| V / hold Shift+V | use the picked weapon / weapon wheel (as the nanotech suits) |
+
+Wheel, each with its own cooldown:
+1. Cloak: invisible, mobs can't sense him (Spider-Sense neither); first hit out of it hurts more
+2. Gravity Grips: walk on walls and ceilings until switched off (reuse the Spider-Man adhesion engine)
+3. Magnetic Pulse: tap throws away, hold pulls in; strongest on metal
+4. Repulsor Shield: held; letting go blasts back part of what it blocked
+5. Plate Storm: plates fly off, spin round him and cut everyone near, lock back on
+6. Armour Split (virus): the outer armour steps off and fights beside him for 15 s, he fights in the inner suit
+7. EMP Burst: shuts down machines, drones, Iron Man suits, breaks energy shields
+8. Laser Array: lasers from both wrists sweep the front
+9. Speed of Thought (virus): everything round him slowed for 4 s, he isn't
+10. Mind Link (virus): see through one of his standing suits and fight with it from far away; his body stays, a hit pulls him back
+Plate Storm and Armour Split leave only the inner suit's protection meanwhile.
+
+## 5. Weakness
+Power dampeners and EMPs cut the link: inner suit back in, no calling with N, no virus bonuses until it is over.
+
+## 6. Suit-ups: LOOK NOT APPROVED YET
+Previews first. The build uses plain stand-ins until the user says yes.
+
+---
+
+# As built
+
+## Part 1: the Mk XVI is plates (`EraFourExtremis`, `MachineHack`)
+- `EraFour.is` = the five Era IV suits, `EraFour.nano` = the four made of nanites. `EraThree.standing` / `EraThree.sentry` = every plate suit with the Era III Sentry Mode, the Mk XVI among them.
+- 2200 integrity, wear 0.6 per point the wearer takes, 2400 energy, Resistance III. No repair of its own (that is the virus). Old suits keep their share: 40% nanites = 40% integrity. One still folded in the chest unit is handed back.
+- Sentry Mode: reach 32, Repulsor Blast 22 every 1.5 s, four rockets of 12 every 5 s.
+
+| Key | Move | Numbers (my picks) |
+|---|---|---|
+| G | Interface Blade | 32, reach 5, 2 s, 14 energy. A machine it touches is hacked for 15 s, three at most: shots of 9 every 0.8 s, 24 blocks |
+| Shift+G | Sonic Blast | 30, cone 12 blocks / 35° each side, stun 2.5 s (boss, player: slowed 1 s), 9 s, 28 energy |
+| hold Z (0.5 s) | Smart Bombs | 6 x 13, 30 blocks, 10 s, 32 energy, no block damage |
+| X | Hyper Burst | 30 blocks at 3 a tick, 24 to everyone passed, 5 s, 18 energy |
+| Shift+X | Mach 3 Punch | 24 blocks, 55, 12 s, 34 energy; he flies to a boss |
+| C | Nanosprites | radius 5, 6 s; no attacks for 4 s (boss, player 1.5 s, once a cloud); 1 damage a second, never kills; 17 s, 30 energy |
+| Shift+C | Full-Form Repulsor | 44, radius 9, 0.5 s charge, 16 s, 45 energy |
+
+- Hacked: the machine's own mind is off (`setNoAi`) and `MachineHack` moves and fires it, the same for every kind (Ultron's bots, Doombots, Sentinels, spider bots, Stark drones). `HeroTargets.ownerOf` names the hacker, so nobody on his side shoots it. Bosses, structures, shield carriers and anything over 4 blocks tall can't be hacked. A tag gives it its mind back if it is unloaded meanwhile.
+- Move visuals: `ArsenalEntity` kinds SONIC, SPRITES, NOVA, MAGNET.
+
+## Part 2: the wheel (`ExtremisArsenal`)
+
+| Weapon | Numbers (my picks) |
+|---|---|
+| Cloak | on/off, 4 energy a second; nothing targets him, a boss sees him within 6 blocks, Spider-Sense feels nothing; the first hit out of it x1.6; any attack shows him; 10 s |
+| Gravity Grips | on/off, 1 energy a second; walls and ceilings by the Spider-Man adhesion engine (`SpiderClimb.Profile.GRIPS`) |
+| Magnetic Pulse | tap: 12 within 10 blocks, metal 22 within 16 and thrown further; hold: pulls for up to 1.5 s, not bosses; 8 s, 24 energy |
+| Repulsor Shield | 150; half of what it stopped (60 at most) goes back out of his front, 10 blocks, 45° each side |
+| Plate Storm | 8 s, radius 4, 8 every 0.5 s; meanwhile Resistance I and half the armour; 25 s, 40 energy |
+| EMP Burst | radius 14, 10, machines 40 and stunned 6 s; breaks shields, jams Iron Man suits, cuts another player's link to the virus; 22 s, 40 energy |
+| Laser Array | 60° each side, 18 blocks, 26 once each, 9 s, 28 energy; clashes with beams |
+| Speed of Thought | needs the virus: `SuperSpeedTimeSlow` for 4 s of his own time; 45 s, 60 energy |
+
+## Part 3: the serum (`ironman/extremis`)
+- `TonyStarkState.extremis`: saved with the power, survives death, gone with `TonyStark.revoke`. Set in the first tick of the scene, so nothing that ends it early costs him the serum.
+- Recipe: Nether Star, Enchanted Golden Apple, 6 Nanite Samples, laid in the Workbench by hand; `StarkWorkbench.EXTREMIS_TECH` = the whole Mk XV built.
+- Scene `extremis_injection`: 10 s, skippable. He kneels, a crust of slabs closes over him from the ground up, glows through its cracks, bursts; orange veins on his skin fade at the end. `ExtremisSceneFx`; the slabs are worked out once.
+- `Extremis.active` = has it, no dampener or cuffs, no EMP in the last 8 s (Mk XII Blackout, the EMP Burst, Ultron Prime's Network Override). Only then:
+  - 1 health every 2 s out of fights; in the Mk XVI 1 every second, in a fight every 2 s
+  - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125), 30 integrity a second, 8 in a fight
+
+## Part 4: N (`ExtremisCall`, `Undersheath`)
+- N reaches the server as both edges of slot 8; held 9 ticks (0.45 s) is a hold. Without the virus N does nothing new; Shift+N stays Stark Gear.
+- **Tap: the inner suit.** Out in 1.2 s, in in 1.0 s, 0.7 s in a fight. +10 armour, Resistance I, softens a fall. R: weak repulsor, 9 damage, 24 blocks, 0.8 s. X: boosted jump, 1.5 s. An attachment, never an item, no armour slot.
+- **Hold: the Mk XVI.** From where it stands, from a platform or out of his pack, with every called suit's own flight at 3x the pace. Out of a chest or barrel through `StorageCall`, and back into the same one (`BOXED`; after a restart on the way it stands beside it).
+- **Hold again:** it flies back where it stood (place, facing and mode); called off a platform it goes to one; no way back: into his pack. The inner suit stays.
+- **Armour Split** (wheel): the armour steps off and fights beside him for 15 s, then comes back on; hold N calls it back early; 45 s, 40 energy.
+- The look is a stand-in: `UndersheathLayer.Look` gets a progress 0..1, and `STAND_IN` fades a flat matte gold in. The approved look replaces that one object.
+
+## Part 5: Mind Link (`MindLink`, on the old Remote Pilot)
+- Wheel, needs the virus, 40 energy, 30 s. The standing suit he looks at, else the nearest one, up to 92 blocks (less on a server with a small view distance). No Hulkbusters, no suit that is fallen, broken, lent or on an errand.
+- The `IronManSentryEntity` becomes an `IronManDroneEntity` with `mind()` set, with the same four stacks; `standUp()` is the only way back and makes it the same suit again, which flies back to its spot, mode or saved order.
+- Kit: that suit's own Repulsor Blast (click or R), three rockets (G, 16 each, 5 s), Unibeam (Z, 45, 10 s). It takes damage 1:1, as when it stands guard.
+- His body stays in the armour it wears, with nothing extra. The link breaks on: V or C, any hit on him, death, another dimension, logging out, a dampener or EMP, too far away, or the suit breaking (then it stays where it broke). After a restart the suit stands there again.
+
+## Test fights (2026-12-28, measured in a game)
+A script stood in the fight, used a move every second and never dodged; the wearer was healed all the time, so this shows the suit, not whether a player survives.
+
+| Fight | Integrity left | Reactor left | Blows that would have killed the wearer |
+|---|---|---|---|
+| Three Viltrumite soldiers, 90 s, no virus | 96% (2118 of 2200) | 49% (1185 of 2400) | none |
+| Thragg, 90 s, no virus | 93% (2041) | 54% (1304) | 1 |
+| Thragg, 45 s, with the virus | 99% (2183, repairs itself) | 74% (1776) | 1 |
+
+So the plates hold far longer than the nanites of the Mk XVII; what ends a fight in this suit is the wearer's own health, or the reactor after about 3 minutes of moves without a break.
+The shield on the wheel is the same shared weapon the other suits have, so it is called Energy Shield there too (the plan: Repulsor Shield); what it stops comes back out as a blast only here.

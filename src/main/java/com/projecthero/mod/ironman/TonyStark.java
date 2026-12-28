@@ -96,6 +96,7 @@ public final class TonyStark {
 	public static void revoke(ServerPlayer player) {
 		TonyStarkState s = state(player).copy();
 		s.hasPower = false;
+		s.extremis = false; // v0.18.11: the virus goes with the power
 		s.activeSuit = "";
 		s.suitEnergy.clear();
 		s.suitIntegrity.clear();

@@ -121,6 +121,25 @@ public final class IronManHud {
 		under = underNow;
 	}
 
+	/** v0.18.11: with the Extremis virus and no suit on: what N does, and the inner suit's two keys. */
+	private static int extremisLines(GuiGraphics g, Font font, Player p, TonyStarkState state, long now, int x, int y, int w) {
+		if (!com.projecthero.mod.ironman.extremis.Extremis.active(p)) {
+			return IronManGui.chips(g, font, x, y, w, Component.translatable("message.projecthero.extremis.cut"), 0xFFFF7A5A);
+		}
+		Component n = ModKeyBindings.MAX_STEEL_TRANSFORM.getTranslatedKeyMessage();
+		boolean out = com.projecthero.mod.ironman.extremis.Undersheath.out(p);
+		if (out) {
+			String[] ids = { com.projecthero.mod.ironman.extremis.Undersheath.BLAST, com.projecthero.mod.ironman.extremis.Undersheath.JUMP };
+			Component[] keys = { ModKeyBindings.ABILITY_1.getTranslatedKeyMessage(), ModKeyBindings.ABILITY_3.getTranslatedKeyMessage() };
+			for (int i = 0; i < 2; i++) {
+				Long ready = state.abilityReadyAt.get(com.projecthero.mod.ironman.extremis.Extremis.SUIT + "/" + ids[i]);
+				y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis." + ids[i], keys[i]), ready != null && ready > now ? 0xFF7A8494 : 0xFFFFC850);
+			}
+		}
+		y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.tap_" + (out ? "in" : "out"), n), IronManGui.CYAN);
+		return IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.hold", n), IronManGui.CYAN);
+	}
+
 	private static void renderHud(GuiGraphics g, DeltaTracker delta) {
 		// v0.17.5 (user): a Secondary power with the keys (Power Armour, Falcon gear, the Symbiote suit over a Primary) owns the HUD
 		if (com.projecthero.mod.client.gui.VanillaHud.secondaryOwnsHud()) {
@@ -128,7 +147,7 @@ public final class IronManHud {
 		}
 		Minecraft client = Minecraft.getInstance();
 		Player player = client.player;
-		if (player == null || client.options.hideGui
+		if (player == null || client.options.hideGui || com.projecthero.mod.client.ironman.IronManDroneClient.piloting() // (the other suit's own panel)
 				|| com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.helmetDark(player)
 				|| com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.dark(player)) { // v0.18.11: no suit HUD before its eyes are lit
 			return;
@@ -150,6 +169,9 @@ public final class IronManHud {
 			int y = SquadLocatorBarHud.clear(g.guiWidth(), x, Math.max(IronManUiLayout.HUD_Y, HulkbusterUplinkHud.effectsBottom(player) + 3), w);
 			// v0.15.9: one of your suits standing as a sentry -- its mode, energy and integrity
 			y = com.projecthero.mod.client.ironman.IronManSentryClient.renderHud(g, font, x, y, w);
+			if (!wearingAnyIronMan(player) && com.projecthero.mod.ironman.extremis.Extremis.has(player)) {
+				y = extremisLines(g, font, player, state, now, x, y, w);
+			}
 			if (!wearingAnyIronMan(player) && com.projecthero.mod.client.ironman.IronManHClient.lentOut((net.minecraft.client.player.LocalPlayer) player)) {
 				// v0.18.11 (user): a squad mate or the dog has one of your suits -- both things H does about it
 				Component h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();
@@ -182,7 +204,7 @@ public final class IronManHud {
 		float integrity = state.suitIntegrity.getOrDefault(suitId, maxIntegrity);
 		float integrityFrac = IronManUiLayout.clamp01(integrity / maxIntegrity);
 		boolean overloaded = state.overloadUntil > now;
-		boolean nanotech = com.projecthero.mod.ironman.suit.EraFour.is(suitId); // v0.18.11: an empty nanotech suit is not disabled, it has one hand left
+		boolean nanotech = com.projecthero.mod.ironman.suit.EraFour.nano(suitId); // v0.18.11: an empty nanotech suit is not disabled, it has one hand left
 		boolean disabled = integrity <= 0.001f && !nanotech;
 		boolean offline = disabled || overloaded || state.brownout.contains(suitId); // v0.16.7: an Era I brownout too
 
@@ -268,7 +290,7 @@ public final class IronManHud {
 
 		List<IronManVisorHud.Row> rows = new ArrayList<>();
 		int iColour = IronManVisorHud.integrityColour(iFrac, retro);
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: what the body has, and lighter behind it what is out in a weapon or a shield
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suitId)) { // v0.18.11 Era IV: what the body has, and lighter behind it what is out in a weapon or a shield
 			float body = com.projecthero.mod.ironman.nanite.Nanites.freeShare(state, suitId);
 			int nColour = IronManVisorHud.integrityColour(body, false);
 			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.nanites"), pctText(body), body, nColour, label,
@@ -408,7 +430,7 @@ public final class IronManHud {
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;
-		notes.add(new VanillaHud.Tag(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "hud.projecthero.vanilla.ironman.nanites_exact" : "hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
+		notes.add(new VanillaHud.Tag(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? "hud.projecthero.vanilla.ironman.nanites_exact" : "hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
 				Math.round(maxIntegrity)).getString(), dim));
 		if (reactor) {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
@@ -885,6 +907,17 @@ public final class IronManHud {
 		} else if (mk8Weapon != null) {
 			other = mk8Weapon;
 		}
+		// v0.18.11 Mk XVI: Z held = the Smart Bombs; their cooldown is the lower bar, and the hold fills the cell
+		boolean bombs = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraFourExtremis.SUIT.equals(suitId);
+		if (bombs) {
+			other = com.projecthero.mod.ironman.ability.IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_ID);
+			if (Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown()) {
+				zHeldSince = zHeldSince < 0L ? now : zHeldSince;
+				hold(s, i, Math.min(1f, (now - zHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_HOLD_TICKS));
+			} else {
+				zHeldSince = -1L;
+			}
+		}
 		String cdKey = suitId + "/" + shown.cooldownKey();
 		Long readyAt = state.abilityReadyAt.get(cdKey);
 		long left = readyAt == null ? 0 : Math.max(0, readyAt - now);
@@ -1084,9 +1117,6 @@ public final class IronManHud {
 		} else {
 			// v0.18.11 Era III: a count on the C cell (the suits the Legion Command leads)
 			long led = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) : 0L;
-			if (com.projecthero.mod.ironman.suit.EraFour.is(suitId) && com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) == Long.MAX_VALUE && !offline) {
-				VanillaHudExtras.tint(s, i, 0x50FFA030); // the Extremis Surge is running
-			}
 			if (led > 0L && !offline) {
 				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e3." + suitId + ".6", led).getString());
 			}
@@ -1193,6 +1223,7 @@ public final class IronManHud {
 
 	/** v0.16.7 (user): the game time this client started holding plain C on a hold-C suit (Hulkbuster / Mk VII), or -1. */
 	private static long cHeldSince = -1L;
+	private static long zHeldSince = -1L;
 
 	private static boolean isActive(Player player, TonyStarkState state, String abilityId, long now) {
 		if (IronManAbilities.MOB_HIGHLIGHT_TOGGLE.equals(abilityId)) {

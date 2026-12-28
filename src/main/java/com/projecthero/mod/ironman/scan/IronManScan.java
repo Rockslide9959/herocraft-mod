@@ -188,7 +188,7 @@ public final class IronManScan {
 		}
 		float hull = sealed ? Math.min(integrity, attack) : integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
 		float toYou = sealed ? 0f : afterArmour;
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11 Era IV: what it stops costs nanites
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11 Era IV: what it stops costs nanites
 			hull = Math.min(integrity, (attack - toYou) / com.projecthero.mod.ironman.suit.EraFour.def(suit.id()).stoppedPerNanite());
 		}
 

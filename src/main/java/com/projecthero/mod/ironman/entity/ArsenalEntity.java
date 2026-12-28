@@ -9,6 +9,7 @@ import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves;
+import com.projecthero.mod.ironman.ability.era1.EraFourExtremis;
 import com.projecthero.mod.ironman.ability.era1.EraThreeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraThreeStarbound;
 
@@ -41,6 +42,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public class ArsenalEntity extends Entity {
 	public static final int SMOKE = 0, DART = 1, DECOY = 2, WELL = 3, FLARE = 4, METEOR = 5, SWARM = 6, STRIKE = 7, BURST = 8;
+	/** The Mk XVI Extremis: waves along a way (its look only), the Nanosprites' cloud, the Full-Form Repulsor, a magnet's pull on something. */
+	public static final int SONIC = 9, SPRITES = 10, NOVA = 11, MAGNET = 12, PLATES = 13, WAVE = 14;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
@@ -126,6 +129,24 @@ public class ArsenalEntity extends Entity {
 		return add(p, a);
 	}
 
+	/** v0.18.11 Extremis: only a look; the damage is the move's own. {@code size}: how big it gets. */
+	public static ArsenalEntity show(ServerPlayer p, int kind, Vec3 at, Vec3 way, int life, float size) {
+		ArsenalEntity a = make(p, kind, at, life);
+		if (way.lengthSqr() > 1.0e-6) {
+			a.face(way);
+		}
+		a.getEntityData().set(SIZE, size);
+		return add(p, a);
+	}
+
+	/** Lines of force between the wearer and {@code e}; {@code in}: it pulls. */
+	public static ArsenalEntity magnet(ServerPlayer p, LivingEntity e, boolean in, int life) {
+		ArsenalEntity a = make(p, MAGNET, p.position(), life);
+		a.getEntityData().set(TARGET, e.getId());
+		a.getEntityData().set(COUNT, in ? 1 : 0);
+		return add(p, a);
+	}
+
 	private void face(Vec3 d) {
 		setYRot((float) (net.minecraft.util.Mth.atan2(d.z, d.x) * net.minecraft.util.Mth.RAD_TO_DEG) - 90f);
 		setXRot((float) -(net.minecraft.util.Mth.atan2(d.y, d.horizontalDistance()) * net.minecraft.util.Mth.RAD_TO_DEG));
@@ -204,7 +225,23 @@ public class ArsenalEntity extends Entity {
 			case METEOR -> tickMeteor(level, p);
 			case SWARM -> tickSwarm(level, p);
 			case STRIKE -> tickStrike(level, p);
-			case BURST -> {
+			case SPRITES -> {
+				if (tickCount % 20 == 5) {
+					for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(position().add(0, 1.5, 0), EraFourExtremis.SPRITES_RADIUS * 2, 7,
+							EraFourExtremis.SPRITES_RADIUS * 2), e -> e.isAlive() && in(e, EraFourExtremis.SPRITES_RADIUS) && HeroTargets.isHostile(p, e))) {
+						EraFourExtremis.choke(p, e);
+					}
+					IronManSounds.play(this, SoundEvents.BEE_LOOP_AGGRESSIVE, 0.5f, 1.9f);
+				}
+			}
+			case PLATES -> {
+				setPos(p.getX(), p.getY(), p.getZ());
+				if (!EraFourExtremis.SUIT.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)) || !com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.platesOut(p)) {
+					discard();
+				}
+			}
+			case NOVA, MAGNET -> setPos(p.getX(), p.getY() + (kind() == NOVA ? 1.0 : 0.0), p.getZ());
+			case BURST, SONIC, WAVE -> {
 			}
 			default -> discard();
 		}
@@ -541,7 +578,7 @@ public class ArsenalEntity extends Entity {
 			case DART, DECOY -> 3;
 			case METEOR -> 12;
 			case STRIKE -> 60;
-			case SWARM -> 40;
+			case SWARM, MAGNET -> 40;
 			default -> 24;
 		};
 		return AABB.ofSize(position(), w, w, w);

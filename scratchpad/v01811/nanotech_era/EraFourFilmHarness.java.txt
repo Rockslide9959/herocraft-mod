@@ -56,6 +56,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static final AbilitySlot R = AbilitySlot.SLOT_1, G = AbilitySlot.SLOT_2, X = AbilitySlot.SLOT_3, Z = AbilitySlot.SLOT_4, V = AbilitySlot.SLOT_5, C = AbilitySlot.SLOT_6;
 	private static float lockPitch = 0f;
+	private static boolean aimMind;
 	private static String suit = "mark_16", parts = "", label = "";
 	private static boolean createdWorld, fighting;
 	private static int waitTicks, inWorldTicks;
@@ -99,6 +100,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(EraFourFilmHarness::tick);
+		var last = net.minecraft.resources.ResourceLocation.withDefaultNamespace("film_last");
+		ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, last);
+		ClientTickEvents.END_CLIENT_TICK.register(last, mc -> { // held keys are read from the real keyboard there, which a film has not got
+			if (stick != null && mc.player != null && com.projecthero.mod.client.ironman.IronManDroneClient.piloting()) {
+				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+						new com.projecthero.mod.network.IronManDroneInputPayload(stick[0], stick[1], mc.player.getYRot(), mc.player.getXRot(), (int) stick[2]));
+			}
+		});
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
 			frame();
 			if (inside) {
@@ -912,6 +921,309 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 4;
 	}
 
+	/** The Mk XVI's wheel: every weapon by V. */
+	private static int extremisWheel(Minecraft mc, int t, Vec3 side, Vec3 look) {
+		int c = t;
+		t = move(mc, t, "Wheel: Cloak", ArmourySpec.W_X_CLOAK, V, false, 2, 60, side, look, 0, -3);
+		at(c + 40, () -> {
+			label = "First hit out of the cloak: x1.6";
+			System.out.println("[HARNESS] mark " + recN + " " + label);
+			key(mc, G, false, true);
+		});
+		at(c + 42, () -> key(mc, G, false, false));
+		// a wall to walk up, with a ceiling
+		int g = t;
+		t = move(mc, t, "Wheel: Gravity Grips (walk into a wall)", ArmourySpec.W_X_GRIPS, V, false, 2, 130, b(6.5, 3.5, 1.5), b(0, 3, -2));
+		at(g + 1, () -> cmd(mc, String.format("fill %d %d %d %d %d %d stone_bricks", base.getX() - 2, base.getY(), base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() - 4)));
+		at(g + 1, () -> cmd(mc, String.format("fill %d %d %d %d %d %d stone_bricks", base.getX() - 2, base.getY() + 6, base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() + 1)));
+		at(g + 12, () -> press(mc, mc.options.keyUp, true));
+		for (int i : new int[] { 30, 60, 90, 120 }) {
+			at(g + i, () -> server(mc, p -> System.out.println("[HARNESS] grips y=" + (p.getY() - base.getY()) + " z=" + (p.getZ() - base.getZ()))));
+		}
+		at(g + 126, () -> press(mc, mc.options.keyUp, false));
+		at(g + 128, () -> key(mc, V, false, true)); // off again: he drops
+		at(g + 130, () -> key(mc, V, false, false));
+		at(t, () -> cmd(mc, String.format("fill %d %d %d %d %d %d air", base.getX() - 2, base.getY(), base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() + 1)));
+		t += 4;
+		int m = t;
+		t = move(mc, t, "Wheel: Magnetic Pulse (tap; the right one wears iron)", ArmourySpec.W_X_PULSE, V, false, 2, 40, b(8, 4, 4), b(0, 1, -5), -1.5, -4, 1.5, -4);
+		at(m + 2, () -> server(mc, p -> MOBS.get(1).setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE))));
+		at(t + 2, () -> server(mc, p -> MOBS.forEach(husk -> { // 400 health counts as a boss, and a boss can't be pulled
+			husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+			husk.setHealth(60f);
+		})));
+		t = move(mc, t, "Wheel: Magnetic Pulse (held)", ArmourySpec.W_X_PULSE, V, false, 34, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
+		int d = t;
+		t = move(mc, t, "Wheel: Repulsor Shield (held, takes 80, lets go)", ArmourySpec.W_SHIELD, V, false, 34, 56, side, look, 0, -4, 1.5, -5);
+		for (int i : new int[] { 16, 28 }) {
+			at(d + i, () -> server(mc, p -> {
+				p.invulnerableTime = 0;
+				p.hurt(p.damageSources().mobAttack(MOBS.get(0)), 40f);
+			}));
+		}
+		t = move(mc, t, "Wheel: Plate Storm", ArmourySpec.W_X_STORM, V, false, 2, 180, b(4.5, 3.2, 3), b(0, 1, 0), 0, -3, 2.6, 1.2, -2.6, 1);
+		int e = t;
+		t = move(mc, t, "Wheel: EMP Burst (Doombots stop)", ArmourySpec.W_X_EMP, V, false, 2, 60, b(8, 4.5, 4), b(0, 1.2, -4), 3, -6);
+		at(e, () -> server(mc, p -> {
+			for (int i = -1; i <= 1; i += 2) {
+				var bot = com.projecthero.mod.doctordoom.entity.DoomEntityTypes.DOOMBOT.create(p.serverLevel());
+				Vec3 at = b(i * 1.5, 0, -6);
+				bot.moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.serverLevel().addFreshEntity(bot);
+			}
+		}));
+		at(t - 1, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.doctordoom.entity.DoombotEntity.class, p.getBoundingBox().inflate(60)).forEach(x -> {
+			System.out.println("[HARNESS] bot hp " + x.getHealth() + "/" + x.getMaxHealth());
+			x.discard();
+		})));
+		return move(mc, t, "Wheel: Laser Array", ArmourySpec.W_X_LASERS, V, false, 2, 40, b(6, 4, 4), b(0, 1, -4), 0, -6, 5, -6, -5, -6);
+	}
+
+	/** The Extremis Serum by right-click and the whole injection; then Speed of Thought in the suit. */
+	/** The magnet alone, on ordinary mobs. */
+	private static int pull(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> wear(p)));
+		at(t + 12, () -> record("magnetic_pulse", 1));
+		t += 20;
+		for (boolean held : new boolean[] { false, true }) {
+			at(t + 2, () -> server(mc, p -> MOBS.forEach(m -> {
+				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+				m.setHealth(60f);
+				m.setNoAi(false); // one without can't be moved at all
+				m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+			})));
+			t = move(mc, t, held ? "Wheel: Magnetic Pulse (held)" : "Wheel: Magnetic Pulse (tap)", ArmourySpec.W_X_PULSE, V, false, held ? 34 : 2, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
+		}
+		at(t, () -> rec = null);
+		return t + 5;
+	}
+
+	/** The injection alone. */
+	private static int scene(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				home(p);
+				p.getInventory().clearContent();
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(IronManItems.EXTREMIS_SERUM));
+			});
+		});
+		at(t + 20, () -> record("serum_scene", 1));
+		at(t + 34, () -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1)));
+		at(t + 245, () -> rec = null);
+		return t + 250;
+	}
+
+	private static int serum(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				full(p);
+				home(p);
+				p.getInventory().clearContent();
+				p.getInventory().selected = 0;
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(IronManItems.EXTREMIS_SERUM));
+			});
+		});
+		at(t + 20, () -> record("serum", 1));
+		at(t + 34, () -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1)));
+		at(t + 60, () -> server(mc, p -> System.out.println("[HARNESS] virus " + com.projecthero.mod.ironman.extremis.Extremis.has(p) + " scene " + com.projecthero.mod.cinematic.Cinematics.scene(p))));
+		at(t + 250, () -> server(mc, p -> wear(p)));
+		t += 260;
+		int v = t;
+		t = move(mc, t, "Speed of Thought: everything slows, he doesn't", ArmourySpec.W_X_THOUGHT, V, false, 2, 110, b(8, 4.5, 4), b(0, 1.2, -4));
+		at(v, () -> mobs(mc, true, 3, -9, 0, -10, -3, -9));
+		for (int i = 0; i < 4; i++) {
+			int n = i;
+			at(v + 30 + i * 16, () -> key(mc, n % 2 == 0 ? G : R, false, true));
+			at(v + 32 + i * 16, () -> key(mc, n % 2 == 0 ? G : R, false, false));
+		}
+		at(t, () -> rec = null);
+		return t + 5;
+	}
+
+	private static float[] stick;
+
+	/** Mind Link: into a Mk IX that stands ahead, seen from outside, then through its eyes; a hit on his body ends it. */
+	private static int mind(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				p.getInventory().clearContent();
+				com.projecthero.mod.ironman.extremis.Extremis.give(p);
+				wear(p);
+				home(p);
+				List<ItemStack> all = new ArrayList<>();
+				for (var ty : TYPES) {
+					ItemStack s = new ItemStack(IronManItems.armor("mark_9", ty));
+					IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_9"), IronManEnergy.maxIntegrity("mark_9"));
+					all.add(s);
+				}
+				com.projecthero.mod.ironman.entity.IronManSentryEntity.standInCrate(p.serverLevel(), p.getUUID(), "mark_9", all, b(0, 0, -6), 180f, IronManEnergy.maxIntegrity("mark_9")).setCrated(false);
+			});
+		});
+		at(t + 30, () -> {
+			mobs(mc, false, 3, -24, 0, -26, -3, -24);
+			cam(b(5, 3.5, 4), b(0, 1.2, -4));
+			record("mind_link", 1);
+			label = "Mind Link, V: into the suit that stands there";
+		});
+		at(t + 45, () -> server(mc, p -> System.out.println("[HARNESS] pick " + IronManArmoury.selectWeapon(p, ArmourySpec.W_X_MIND))));
+		at(t + 50, () -> key(mc, V, false, true));
+		at(t + 53, () -> key(mc, V, false, false));
+		at(t + 60, () -> stick = new float[] { 0f, 0f, 1f });
+		at(t + 66, () -> stick = new float[] { 0f, 0f, 0f });
+		at(t + 80, () -> {
+			label = "Through its eyes: Repulsor, rockets (G), Unibeam (Z)";
+			aimMind = true;
+			camPos = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> System.out.println("[HARNESS] linked " + com.projecthero.mod.ironman.extremis.MindLink.linked(p)));
+		});
+		at(t + 95, () -> stick = new float[] { 1f, 0f, 0f });
+		at(t + 105, () -> stick = new float[] { 0f, 0f, 0f });
+		at(t + 112, () -> key(mc, R, false, true));
+		at(t + 114, () -> key(mc, R, false, false));
+		at(t + 135, () -> key(mc, G, false, true));
+		at(t + 137, () -> key(mc, G, false, false));
+		at(t + 165, () -> key(mc, Z, false, true));
+		at(t + 167, () -> key(mc, Z, false, false));
+		at(t + 190, () -> {
+			log(mc, "mind");
+			aimMind = false;
+		});
+		at(t + 195, () -> {
+			label = "His body is hit: he is pulled back, the suit flies to its spot";
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(5, 3.5, 4), b(0, 1.2, -4));
+		});
+		at(t + 210, () -> server(mc, p -> {
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), 4f);
+			System.out.println("[HARNESS] linked after the hit " + com.projecthero.mod.ironman.extremis.MindLink.linked(p));
+		}));
+		at(t + 300, () -> {
+			rec = null;
+			stick = null;
+			server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(80)).forEach(e -> {
+				System.out.println("[HARNESS] stands at " + e.position().subtract(b(0, 0, 0)) + " mode " + e.mode());
+				e.discard();
+			}));
+		});
+		return t + 310;
+	}
+
+	private static void holdN(Minecraft mc, int t, int ticks, String text, Vec3 cam, Vec3 look) {
+		at(t, () -> {
+			label = text;
+			cam(cam, look);
+			System.out.println("[HARNESS] mark " + recN + " " + text);
+			press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, true);
+		});
+		at(t + ticks, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, false));
+	}
+
+	/** N with the virus: the inner suit out, its R and X, the armour from where it stands, back there, the inner suit in; then Armour Split. */
+	private static int nkey(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				p.getInventory().clearContent();
+				com.projecthero.mod.ironman.extremis.Extremis.give(p);
+				wear(p);
+				Vec3 at = b(7, 0, -13);
+				p.connection.teleport(at.x, at.y, at.z, 0f, 0f);
+			});
+		});
+		at(t + 10, () -> server(mc, p -> System.out.println("[HARNESS] stands " + com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p))));
+		at(t + 70, () -> server(mc, EraFourFilmHarness::home));
+		at(t + 80, () -> {
+			cam(b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+			record("n_inner_suit_and_armour", 1);
+		});
+		holdN(mc, t + 95, 3, "Tap N: the inner suit comes out", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 145, () -> {
+			label = "Inner suit, R: a weak repulsor";
+			mobs(mc, false, 0, -7);
+			cam(b(5, 3, 2), b(0, 1.2, -3));
+		});
+		at(t + 155, () -> key(mc, R, false, true));
+		at(t + 157, () -> key(mc, R, false, false));
+		at(t + 185, () -> {
+			label = "Inner suit, X: a boosted jump";
+			key(mc, X, false, true);
+		});
+		at(t + 187, () -> key(mc, X, false, false));
+		at(t + 235, () -> {
+			mobs(mc, false);
+			server(mc, EraFourFilmHarness::home);
+		});
+		holdN(mc, t + 245, 14, "Hold N: the armour flies to him", b(6, 4, 6), b(2, 1.2, -5));
+		at(t + 262, () -> log(mc, "called"));
+		at(t + 385, () -> server(mc, p -> System.out.println("[HARNESS] worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))));
+		holdN(mc, t + 390, 14, "Hold N again: back where it stood", b(6, 4, 6), b(2, 1.2, -5));
+		at(t + 500, () -> server(mc, p -> System.out.println("[HARNESS] worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " inner " + com.projecthero.mod.ironman.extremis.Undersheath.out(p))));
+		holdN(mc, t + 505, 3, "Tap N: the inner suit goes back in", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 545, () -> {
+			rec = null;
+			server(mc, p -> {
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard());
+				wear(p);
+			});
+		});
+		t += 560;
+		int v = t;
+		at(t + 1, () -> record("n_armour_split", 1));
+		t = move(mc, t, "Armour Split: it fights beside him", ArmourySpec.W_X_SPLIT, V, false, 2, 330, b(9, 5, 5), b(0, 1.2, -4));
+		at(v, () -> mobs(mc, true, 3, -10, 0, -12, -3, -10));
+		for (int i = 0; i < 6; i++) {
+			int n = i;
+			at(v + 50 + i * 22, () -> key(mc, R, false, true));
+			at(v + 52 + i * 22, () -> key(mc, R, false, false));
+		}
+		holdN(mc, v + 200, 14, "Hold N: it comes back on", b(9, 5, 5), b(0, 1.2, -4));
+		at(t, () -> rec = null);
+		return t + 5;
+	}
+
+	/** A real Doombot is slashed and fights three husks (with their minds on) for him. */
+	private static int hacked(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "G on a machine: it is hacked";
+			mobs(mc, true, 5, -9, 0, -11, -5, -9);
+			server(mc, p -> {
+				full(p);
+				home(p);
+				var bot = com.projecthero.mod.doctordoom.entity.DoomEntityTypes.DOOMBOT.create(p.serverLevel());
+				Vec3 at = b(0, 0, -3);
+				bot.moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.serverLevel().addFreshEntity(bot);
+			});
+			cam(b(7, 4.5, 3), b(0, 1.2, -5));
+		});
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] mark " + recN + " " + label);
+			key(mc, G, false, true);
+		});
+		at(t + 8, () -> key(mc, G, false, false));
+		for (int i : new int[] { 40, 80, 139 }) {
+			at(t + i, () -> log(mc, "hacked bot " + i));
+		}
+		at(t + 140, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.doctordoom.entity.DoombotEntity.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard())));
+		return t + 144;
+	}
+
 	private static int moves(Minecraft mc, int t) {
 		Vec3 side = b(4.6, 2.4, 1.2), look = b(0, 1.1, -2.2), back = b(2.2, 2.6, 4.0), far = b(0, 1.0, -5);
 		at(t, () -> record("moves", 1));
@@ -923,15 +1235,15 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		t = move(mc, t, "Shift + Z  Unibeam", null, Z, true, 40, 60, side, look, 0, -6);
 		switch (suit) {
 			case "mark_16" -> {
-				t = move(mc, t, "G  Nano Blade", null, G, false, 2, 34, side, look, 0, -3);
-				t = move(mc, t, "Shift + G  Battering Ram", null, G, true, 2, 40, side, look, 0, -3);
-				t = move(mc, t, "X  Nano Boosters", null, X, false, 2, 34, back, far, 0, -4);
-				t = move(mc, t, "Shift + X  Grapple Line", null, X, true, 2, 44, side, look, 0, -8);
-				t = move(mc, t, "C  Extremis Surge", null, C, false, 2, 34, side, look, 0, -3);
-				t = move(mc, t, "Shift + C  Nanite Spikes", null, C, true, 2, 44, side, b(0, 1, 0), 0, -3, 2.5, -1, -2.5, 1);
-				t = move(mc, t, "V  Nano Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
-				t = move(mc, t, "V  Foot Clamps", ArmourySpec.W_CLAMPS, V, false, 2, 34, side, b(0, 0.6, 0));
-				t = move(mc, t, "(clamps off)", ArmourySpec.W_CLAMPS, V, false, 2, 16, side, b(0, 0.6, 0));
+				t = move(mc, t, "G  Interface Blade", null, G, false, 2, 30, side, look, 0, -3);
+				t = hacked(mc, t);
+				t = move(mc, t, "Shift + G  Sonic Blast", null, G, true, 2, 36, b(5.5, 3.2, 3), look, 0, -5, 2, -5, -2, -6);
+				t = move(mc, t, "Hold Z  Smart Bombs", null, Z, false, 16, 60, b(6.5, 4.0, 4), b(0, 1.4, -4), 0, -7, 3, -7, -3, -6);
+				t = move(mc, t, "X  Hyper Burst", null, X, false, 2, 34, b(9, 5, -4), b(0, 1, -10), 0, -4, 0.5, -9);
+				t = move(mc, t, "Shift + X  Mach 3 Punch", null, X, true, 2, 44, b(6, 2.6, -1), b(0, 1.1, -4.5), 0, -9);
+				t = move(mc, t, "C  Nanosprites", null, C, false, 2, 90, b(6.5, 4.0, 2), b(0, 1.1, -6), 0, -7, 2, -8, -2, -6);
+				t = move(mc, t, "Shift + C  Full-Form Repulsor", null, C, true, 2, 44, b(7, 4.2, 5), b(0, 1, 0), 0, -4, 4, 1, -4, 1, 0, 5);
+				t = extremisWheel(mc, t, side, look);
 			}
 			case "mark_17" -> {
 				t = move(mc, t, "G  Twin Hammers", null, G, false, 2, 40, side, look, 0, -3, 1.2, -3.4);
@@ -1092,6 +1404,12 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		boolean[] shift = { false, false, false, false, false, true, true, false };
 		for (int i = 0; i < seconds; i++) {
 			int k = i % keys.length, sec = i;
+			at(t + 18 + i * 20, () -> {
+				if (keys[k] == V && suit.equals("mark_16")) { // each time the next one of the wheel
+					var all = ArmourySpec.of(suit).weapons();
+					server(mc, p -> IronManArmoury.selectWeapon(p, all.get(sec / keys.length % all.size())));
+				}
+			});
 			at(t + 20 + i * 20, () -> key(mc, keys[k], shift[k], true));
 			at(t + 23 + i * 20, () -> key(mc, keys[k], shift[k], false));
 			at(t + 30 + i * 20, () -> server(mc, p -> {
@@ -1154,6 +1472,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 		var me = mc.player;
 		float yaw = 180f, pitch = lockPitch;
+		if (aimMind && com.projecthero.mod.client.ironman.IronManDroneClient.piloting() && mc.getCameraEntity() != null) { // from the suit he is in
+			Vec3 to = b(0, 1.0, -26).subtract(mc.getCameraEntity().getEyePosition());
+			yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+			pitch = (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance()));
+		}
 		if (fighting) {
 			LivingEntity near = null;
 			for (var e : mc.level.entitiesForRendering()) {
@@ -1239,6 +1562,12 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "moves" -> moves(mc, k);
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
+					case "pull" -> pull(mc, k);
+					case "scene" -> scene(mc, k);
+					case "serum" -> serum(mc, k);
+					case "nkey" -> nkey(mc, k);
+					case "mind" -> mind(mc, k);
+					case "boss2" -> fight(mc, k, "boss fight with the virus", "projecthero:thragg", 1, 45);
 					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
 					default -> k;
 				};
