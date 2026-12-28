@@ -192,12 +192,17 @@ final class FightActs {
 					t = 0;
 				}
 			}
+			if (t % 20 == 0 && t < 1600 && !FOES.isEmpty() && FOES.get(0) instanceof IncursionDoomEntity g) {
+				ServerPlayer q = BOTS.isEmpty() ? null : BOTS.get(BOTS.size() - 1).p;
+				System.out.println("[HARNESS] god " + t / 20 + " s: move " + g.action() + " age " + g.actionAge() + " godhood " + g.godhood() + " target " + (g.getTarget() == null ? "none" : g.getTarget().getScoreboardName() + " " + String.format("%.1f", g.distanceTo(g.getTarget()))) + " lit " + com.projecthero.mod.incursion.battleworld.GodThrone.charged(0) + " " + com.projecthero.mod.incursion.battleworld.GodThrone.charged(1) + " " + com.projecthero.mod.incursion.battleworld.GodThrone.charged(2) + (q == null ? "" : " last: safe " + q.getAbilities().invulnerable + " " + q.isInvulnerable() + " mode " + q.gameMode.getGameModeForPlayer() + " effects " + q.getActiveEffects().size()));
+			}
 			if (t % 400 == 0) {
 				report("in the throne world");
 			}
 			if (seen && FOES.isEmpty()) {
 				report("OVER, back at " + BOTS.get(0).p.level().dimension().location() + " scene " + Cinematics.scene(BOTS.get(0).p));
 				done = true;
+				seen = false;
 			}
 			seen |= !FOES.isEmpty();
 			return;
@@ -438,7 +443,15 @@ final class FightActs {
 			}));
 		}
 		at(60, () -> server(p -> {
-			p.teleportTo(com.projecthero.mod.doctordoom.ThroneWorld.level(p.server), com.projecthero.mod.incursion.battleworld.GodArena.O.getX(), 112, 24, 180, 35);
+			done = false;
+			try { // the way there is closed for whoever flies about
+				var m = Class.forName("com.projecthero.mod.incursion.battleworld.ClosedWorld").getDeclaredMethod("moving", Runnable.class);
+				m.setAccessible(true);
+				m.invoke(null, (Runnable) () -> p.teleportTo(com.projecthero.mod.doctordoom.ThroneWorld.level(p.server), com.projecthero.mod.incursion.battleworld.GodArena.O.getX(), 112, 24, 180, 35));
+			} catch (ReflectiveOperationException x) {
+				x.printStackTrace(System.out);
+			}
+			System.out.println("[HARNESS] camera in " + p.level().dimension().location());
 			report("begins");
 			watched = BOTS.get(BOTS.size() - 1).p.getUUID();
 		}));
