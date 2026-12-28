@@ -178,6 +178,30 @@ final class FightActs {
 	}
 
 	private static void tick(MinecraftServer server) {
+		if (throne) {
+			for (Bot b : List.copyOf(BOTS)) {
+				b.p.doTick();
+				act(server, b);
+			}
+			t++;
+			ServerLevel l = com.projecthero.mod.doctordoom.ThroneWorld.level(server);
+			if (FOES.isEmpty() || FOES.get(0).isRemoved()) {
+				FOES.clear();
+				FOES.addAll(l.getEntitiesOfClass(IncursionDoomEntity.class, new net.minecraft.world.phys.AABB(com.projecthero.mod.incursion.battleworld.GodArena.O).inflate(60)));
+				if (!FOES.isEmpty()) {
+					t = 0;
+				}
+			}
+			if (t % 400 == 0) {
+				report("in the throne world");
+			}
+			if (seen && FOES.isEmpty()) {
+				report("OVER, back at " + BOTS.get(0).p.level().dimension().location() + " scene " + Cinematics.scene(BOTS.get(0).p));
+				done = true;
+			}
+			seen |= !FOES.isEmpty();
+			return;
+		}
 		for (Bot b : List.copyOf(BOTS)) {
 			b.p.doTick();
 			act(server, b);
@@ -229,6 +253,70 @@ final class FightActs {
 	}
 
 	private static int crossed;
+	private static boolean throne;
+
+	/** What somebody who plays well does about his moves, three times of four. True: busy with that. */
+	private static boolean dodges(Bot b) {
+		ServerPlayer p = b.p;
+		ServerLevel l = p.serverLevel();
+		if (Math.floorMod((l.getGameTime() / 90) * 31 + b.p.getId() * 7L, 4) == 0) {
+			return false;
+		}
+		for (HexEntity h : l.getEntitiesOfClass(HexEntity.class, p.getBoundingBox().inflate(7), h -> h.kind() == HexEntity.MARK || h.kind() == HexEntity.ROT || h.kind() == HexEntity.CLOUD)) {
+			Vec3 d = p.position().subtract(h.position()).multiply(1, 0, 1);
+			if (d.length() < h.size() + .6) {
+				Vec3 to = p.position().add((d.lengthSqr() < .01 ? new Vec3(1, 0, 0) : d.normalize()).scale(.32));
+				p.setPos(to.x, to.y, to.z);
+				return true;
+			}
+		}
+		if (!throne) {
+			return false;
+		}
+		for (IncursionDoomEntity g : l.getEntitiesOfClass(IncursionDoomEntity.class, p.getBoundingBox().inflate(80))) {
+			double y = com.projecthero.mod.incursion.battleworld.GodArena.O.getY();
+			int a = g.actionAge();
+			if (g.action() == IncursionDoomEntity.KNEEL) {
+				int beat = Math.floorMod(a - IncursionDoomEntity.BEAT_1, IncursionDoomEntity.BEATS);
+				boolean air = beat > 14 || beat < 3;
+				p.setPos(p.getX(), air ? y + 1.1 : y, p.getZ());
+				p.setOnGround(!air);
+			} else if (g.action() == IncursionDoomEntity.SUN && a > 45 && a < IncursionDoomEntity.SUN_AT + 2) {
+				Vec3 sun = com.projecthero.mod.incursion.battleworld.GodThrone.sun(), mid = Vec3.atBottomCenterOf(com.projecthero.mod.incursion.battleworld.GodArena.O);
+				for (int i = 0; i < 72; i++) {
+					double w = i * Math.PI / 36;
+					Vec3 at = mid.add(Math.cos(w) * 16, 0, Math.sin(w) * 16);
+					if (l.clip(new net.minecraft.world.level.ClipContext(sun, at.add(0, 1.6, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+						Vec3 go = at.subtract(p.position());
+						double d = go.length();
+						Vec3 to = p.position().add(go.scale(Math.min(1, .5 / Math.max(.01, d))));
+						p.setPos(to.x, to.y, to.z);
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	/** The source this one looks after just now, or null: everybody but the last one, as long as they shine. */
+	private static Vec3 source(Bot b) {
+		if (!throne) {
+			return null;
+		}
+		int me = BOTS.indexOf(b), n = BOTS.size();
+		Vec3 best = null;
+		for (int i = 0; i < 3; i++) {
+			float c = com.projecthero.mod.incursion.battleworld.GodThrone.charged(i);
+			if (c < 0) {
+				return null;
+			}
+			if (n >= 4 ? me == i : i % n == me && (best == null || c < 1)) {
+				best = com.projecthero.mod.incursion.battleworld.GodThrone.spot(i);
+			}
+		}
+		return best;
+	}
 
 	private static void act(MinecraftServer server, Bot b) {
 		ServerPlayer p = b.p;
@@ -253,6 +341,12 @@ final class FightActs {
 				return;
 			}
 		}
+		boolean dodge = dodges(b);
+		Vec3 stay = dodge ? null : source(b);
+		if (stay != null && p.distanceToSqr(stay) > 1.2) {
+			Vec3 go = stay.subtract(p.position()), to = p.position().add(go.normalize().scale(Math.min(.5, go.length())));
+			p.setPos(to.x, to.y, to.z);
+		}
 		Mob f = foe(b);
 		if (f == null) {
 			if (p.isShiftKeyDown()) {
@@ -262,7 +356,7 @@ final class FightActs {
 		}
 		Vec3 to = f.position().subtract(p.position());
 		double d = to.length();
-		if (d > 2.4) {
+		if (d > 2.4 && !dodge && stay == null) {
 			Vec3 step = to.normalize().scale(Math.min(.5, d - 2.2));
 			p.setPos(p.getX() + step.x, p.getY() + step.y, p.getZ() + step.z);
 		}
@@ -303,6 +397,56 @@ final class FightActs {
 		}
 	}
 
+	private static boolean seen;
+
+	/** The god against {@code heroes}, through the door and all. */
+	static void god(String... heroes) {
+		prepare(20);
+		at(60, () -> server(p -> p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), "battleworld begin")));
+		at(40, () -> server(p -> {
+			Cinematics.stop(p);
+			p.setGameMode(GameType.SPECTATOR);
+		}));
+		at(100, () -> server(p -> {
+			now = new Bout("God Emperor Doom against " + String.join(", ", heroes), DOOM, 0);
+			ServerLevel l = p.serverLevel();
+			double x = com.projecthero.mod.incursion.battleworld.Lands.originX(com.projecthero.mod.incursion.battleworld.BattleworldState.get(p.server).epoch);
+			p.teleportTo(l, x, 130, 140, 180, 20);
+			for (int i = 0; i < heroes.length; i++) {
+				join(p.server, l, new Vec3(x + .5 + i * 1.5, 122, 129.5), heroes[i]);
+			}
+			throne = true;
+		}));
+		at(100, () -> server(p -> p.server.getCommands().performPrefixedCommand(BOTS.get(0).p.createCommandSourceStack().withPermission(4), "battleworld sources")));
+		at(60, () -> server(p -> StoryActs.door(BOTS.get(0).p)));
+		at(40, () -> server(p -> StoryActs.door(BOTS.get(0).p)));
+		at(900, () -> server(p -> {
+			p.teleportTo(com.projecthero.mod.doctordoom.ThroneWorld.level(p.server), com.projecthero.mod.incursion.battleworld.GodArena.O.getX(), 112, 24, 180, 35);
+			report("begins");
+			watched = BOTS.get(BOTS.size() - 1).p.getUUID();
+		}));
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+			if (recording) {
+				Vec3 o = Vec3.atBottomCenterOf(com.projecthero.mod.incursion.battleworld.GodArena.O);
+				mc.options.hideGui = true;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				camPos = o.add(15, 11, 25);
+				camLook = o.add(0, 1, -1);
+			}
+		});
+		at(40, () -> {
+			recording = true;
+			film("g1_four_against_the_god", .75, 14);
+		});
+		at(900, () -> {
+			stop();
+			server(p -> p.server.tickRateManager().setTickRate(100));
+		});
+		until(900);
+	}
+
+	private static boolean recording;
+
 	private static void prepare(int rate) {
 		at(20, () -> {
 			own();
@@ -318,7 +462,7 @@ final class FightActs {
 				for (Bot b : BOTS) {
 					if (b.p == e) {
 						b.falls++;
-						if (!defence) { // stands up at once, counted
+						if (!defence && !throne) { // stands up at once, counted
 							b.lost += b.last;
 							b.p.setHealth(b.p.getMaxHealth());
 							b.last = b.p.getHealth();

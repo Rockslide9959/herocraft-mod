@@ -279,12 +279,15 @@ public class IncursionGameTests implements FabricGameTest {
 		var by = h.getLevel().damageSources().playerAttack(p);
 		float before = d.getHealth();
 		d.hurt(by, 1.0e6f);
+		float shut = before - d.getHealth();
 		h.assertTrue(before - d.getHealth() <= d.most() + 0.01f && d.getHealth() < before, "one blow takes at most " + d.most());
 		d.begin(h.getLevel(), IncursionDoomEntity.OPEN, p);
 		d.invulnerableTime = 0;
 		before = d.getHealth();
-		d.hurt(by, 1.0e6f);
-		h.assertTrue(before - d.getHealth() > d.most() && before - d.getHealth() <= d.most() * 2 + 0.01f, "twice that while he is open, not " + (before - d.getHealth()));
+		ServerPlayer friend = fighter(h, d); // his field is worn down by each of them for themselves
+		d.hurt(h.getLevel().damageSources().playerAttack(friend), 1.0e6f);
+		friend.discard();
+		h.assertTrue(before - d.getHealth() > shut && before - d.getHealth() <= d.most() * 2 + 0.01f, "more than " + shut + " while he is open, not " + (before - d.getHealth()));
 		h.assertTrue(!d.getType().canSerialize(), "he is never written to disk");
 		d.discard();
 		p.discard();

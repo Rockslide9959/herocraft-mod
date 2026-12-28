@@ -143,7 +143,7 @@ Gate opens a way to his Earth while no Incursion runs, and a gate on his square 
 ## How strong they are (user, 2026-12-28)
 
 "The witches should be as powerful as thragg and dr doom should be more powerful ... it should take at least 2 S tiers to defeat dr doom."
-Everything is in `entity/Might`; the numbers at the moves are multiplied there. God Emperor Doom, his souls and the war commanders are left as they were.
+Everything is in `entity/Might`; the numbers at the moves are multiplied there. God Emperor Doom has his own numbers (below); his souls and the war commanders are left as they were.
 
 | | Thragg | Each witch | Doom (outside, castle, machines) |
 |---|---|---|---|
@@ -159,4 +159,16 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
 - **Doom's force field** (`Might.field`), for each attacker by itself: 120 damage at once, then 12 a second (24 while he is open); of the rest 8% counts. The S tiers do about
   45 to 110 a second on paper, so without it two of them would need one to two minutes.
 - **He mends** 0.2% of his health a second while only one player has hurt him within the last 10 seconds (not while he is open).
+### God Emperor Doom takes four (user, 2026-12-28)
+
+"god emporer doom needs like 4 players with powerful abilities to beat. this should be the most difficult event in the mod."
+
+- Health 24000, +5000 from the fifth player on (`godHealth`, `godHealthPerExtraFighter`). Everything he does goes through `Might`: 4.4 times what is written at the move (2.4 for
+  what ticks), at least 30% of it through an S tier's defence, never more than 40% of somebody's health in one hit. Mk XVI to XX keep their own shrug. Three lives each.
+- **Three jobs and a fourth** (`GodThrone.charge`): all three sources shine at once. Somebody stands at each for 6 seconds; a full one stays full for 8 seconds after they leave. All three
+  full: he is mortal for 15 seconds. Meanwhile somebody has to keep hitting him: after 2.5 seconds without a blow he appears at whoever fills a source (`hunts`), and at a quarter his dead rise there.
+- While he is a god a blow does 2%. While he is mortal his force field works as below, running off at 24 a second, and one blow takes at most 1% of him.
+- Attacks on several at once: three smash rings, two or three beams of hexes, three rings of rot, and the four moves on the whole arena. He pauses a third less than Doom.
+- Skin: `textures/entity/incursion/god_emperor.png`, chosen by the user, with a cape in its colours (`scratchpad/incursion/make_god_cape.js`). The Doom's Armour look IV for players is unchanged.
+
 - Superman, Sentry and Thor cancel a hit and deal themselves a smaller one, so `hurt` returns false. `HeliodorEntity.strike` looks at the health instead.

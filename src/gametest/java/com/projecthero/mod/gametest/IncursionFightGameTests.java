@@ -40,7 +40,8 @@ public class IncursionFightGameTests implements FabricGameTest {
 		h.assertTrue(c.heliodorHealth == ViltrumKind.THRAGG.health && c.pairHealth == ViltrumKind.THRAGG.health, "as much health as Thragg");
 		h.assertTrue(c.doomHealth > 2 * ViltrumKind.THRAGG.health && c.castleDoomHealth == c.doomHealth, "Doom clearly more");
 		h.assertTrue(old.heliodorHealth == c.heliodorHealth && old.pairHealth == c.pairHealth && old.doomHealth == c.doomHealth && old.castleDoomHealth == c.castleDoomHealth, "a file from before gets the new numbers");
-		h.assertTrue(old.godHealth == 2400 && old.restDays == 5, "and keeps everything else");
+		h.assertTrue(old.godHealth == c.godHealth && c.godHealth > 3 * c.castleDoomHealth, "God Emperor Doom far above him");
+		h.assertTrue(old.restDays == 5, "and keeps everything else");
 		h.succeed();
 	}
 
@@ -55,7 +56,7 @@ public class IncursionFightGameTests implements FabricGameTest {
 		for (String key : new String[] { "kryptonian", "sentry", "thor", "viltrumite" }) {
 			ServerPlayer p = player(h, new Vec3(4.5, 2, 2.5));
 			PowerGrants.grantHero(p, key);
-			for (int i = 0; i < 25; i++) {
+			for (int i = 0; i < 65; i++) { // nobody can hurt them in the first three seconds
 				p.tick();
 			}
 			p.setHealth(p.getMaxHealth());
@@ -107,6 +108,27 @@ public class IncursionFightGameTests implements FabricGameTest {
 		System.out.println("[incursion doom] one: " + secs[1] + " s, left " + left[1] + "; two: " + secs[2] + " s");
 		h.assertTrue(secs[2] >= 120 && secs[2] <= 600, "two who never miss take minutes, not " + secs[2] + " s");
 		h.assertTrue(secs[1] > 3 * secs[2], "one alone gets nowhere in that time: " + secs[1] + " s");
+		h.succeed();
+	}
+
+	/** How often he has to be made mortal for one third of him, with 100 damage a second each. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aGodTakesFour(GameTestHelper h) {
+		int[] windows = new int[5];
+		for (int n = 1; n <= 4; n++) {
+			double third = IncursionConfig.SPEC.fresh().godHealth / 3;
+			while (third > 0) {
+				windows[n]++;
+				float full = 0;
+				for (int t = 0; t < com.projecthero.mod.incursion.battleworld.GodThrone.MORTAL / 20; t++) {
+					float[] f = Might.field(full, 20, 100, true);
+					full = f[1];
+					third -= f[0] * n;
+				}
+			}
+		}
+		System.out.println("[incursion god] times mortal per third: " + java.util.Arrays.toString(windows));
+		h.assertTrue(windows[4] >= 3 && windows[4] <= 6 && windows[3] > windows[4] && windows[2] > 1.7 * windows[4], "made for four: " + java.util.Arrays.toString(windows));
 		h.succeed();
 	}
 

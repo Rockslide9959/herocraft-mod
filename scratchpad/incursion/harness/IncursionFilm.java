@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 public final class IncursionFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook, camRel;
 	public static volatile double camY = 1.2;
-	static Minecraft mc;
+	public static Minecraft mc;
 	private static File out, rec;
 	private static int recN, ticks, wait;
 	private static long last;
@@ -69,7 +69,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionFilm::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(what.equals("storydoom") ? 1_100_000L : (what.startsWith("story") || what.equals("hold") || what.startsWith("def") || what.equals("fights")) ? 3_000_000L : 900_000L);
+				Thread.sleep(what.equals("storydoom") ? 1_100_000L : (what.startsWith("story") || what.equals("hold") || what.startsWith("def") || what.equals("fights") || what.startsWith("god")) ? 3_000_000L : 900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -81,7 +81,7 @@ public final class IncursionFilm implements ClientModInitializer {
 	}
 
 	/** {@code then} ticks after the step before. */
-	static void at(int then, Runnable r) {
+	public static void at(int then, Runnable r) {
 		cursor += then;
 		STEPS.add(new Step(cursor, r));
 	}
@@ -113,12 +113,12 @@ public final class IncursionFilm implements ClientModInitializer {
 		server(p -> p.server.tickRateManager().setTickRate(20));
 	}
 
-	static void shot(String name) {
+	public static void shot(String name) {
 		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
 		});
 	}
 
-	static void cmd(String c) {
+	public static void cmd(String c) {
 		server(p -> p.server.getCommands().performPrefixedCommand(p.server.createCommandSourceStack(), c));
 	}
 
@@ -130,7 +130,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		camLook = b.add(lx, ly, -lz);
 	}
 
-	static void own() {
+	public static void own() {
 		camPos = camLook = null;
 		mc.options.setCameraType(CameraType.FIRST_PERSON);
 	}
@@ -151,6 +151,9 @@ public final class IncursionFilm implements ClientModInitializer {
 			case "skies" -> { SkyActs.plan(); return; }
 			case "beam" -> { BeamActs.plan(); return; }
 			case "fights" -> { FightActs.measure(); return; }
+			case "god4" -> { FightActs.god("kryptonian", "thor", "sentry", "viltrumite"); return; }
+			case "god3" -> { FightActs.god("kryptonian", "thor", "sentry"); return; }
+			case "godlook" -> { com.projecthero.mod.client.incursion.GodLook.plan(); return; }
 			case "fightfilm" -> { FightActs.pictures(); return; }
 			case "defsolo" -> { FightActs.defence("kryptonian"); return; }
 			case "defduo" -> { FightActs.defence("kryptonian", "thor"); return; }

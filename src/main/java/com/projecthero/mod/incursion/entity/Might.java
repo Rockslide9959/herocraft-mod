@@ -14,15 +14,15 @@ import net.minecraft.world.phys.Vec3;
  * v0.18.11 (user, 2026-12-28): "the witches should be as powerful as thragg and dr doom should be more powerful ... able to hurt S tiers". How much
  * harder they hit than the numbers written at their moves, how much of it armour can't stop, and how several witches share one target.
  *
- * <p>God Emperor Doom, his souls and the war's commanders are not in here: their numbers stay as they were.
+ * <p>God Emperor Doom hits harder still ("needs like 4 players ... the most difficult event in the mod"). His souls and the war's commanders are not in here.
  */
 public final class Might {
 	/** What one blow takes off a witch, and off Doom, at most: a share of their health. Twice that while they are open. */
 	public static final float WITCH_CAP = 0.05f, DOOM_CAP = 0.035f;
 	/** Big moves, and what hurts several times in a row. */
-	private static final float WITCH = 3.6f, WITCH_TICK = 2, DOOM = 3.6f, DOOM_TICK = 2;
+	private static final float WITCH = 3.6f, WITCH_TICK = 2, DOOM = 3.6f, DOOM_TICK = 2, GOD = 4.4f, GOD_TICK = 2.4f;
 	/** This share of a hit gets through whatever somebody is made of. An S tier lets a fifth of Thragg's 38 through: the same for hers, more for his. */
-	private static final float WITCH_THROUGH = 0.22f, DOOM_THROUGH = 0.25f, OTHERS = 0.33f;
+	private static final float WITCH_THROUGH = 0.22f, DOOM_THROUGH = 0.25f, GOD_THROUGH = 0.3f, OTHERS = 0.33f;
 	/**
 	 * Doom's force field, against each attacker by itself: what they do to him fills up to {@link #STORE}, which runs off at {@link #RUNS} a second.
 	 * Above that only {@link #OVER} of a hit gets through. The S tiers do 45 to 110 a second, so without it two of them had him down in two minutes.
@@ -43,10 +43,14 @@ public final class Might {
 		return by instanceof IncursionDoomEntity d && d.godhood() == 0;
 	}
 
+	private static boolean god(Entity by) {
+		return by instanceof IncursionDoomEntity d && d.godhood() > 0;
+	}
+
 	/** What a hit written as {@code damage} does when {@code by} deals it; under 5 is what comes again and again. */
 	public static float of(Entity by, float damage) {
 		boolean tick = damage < 5;
-		return damage * (witch(by) ? tick ? WITCH_TICK : WITCH : doom(by) ? tick ? DOOM_TICK : DOOM : 1);
+		return damage * (witch(by) ? tick ? WITCH_TICK : WITCH : doom(by) ? tick ? DOOM_TICK : DOOM : god(by) ? tick ? GOD_TICK : GOD : 1);
 	}
 
 	/** {@code had}: how full the field was {@code ticks} ago. Returns what counts of {@code amount}, and how full it is then. */
@@ -57,11 +61,11 @@ public final class Might {
 
 	/** Is {@code by} one of those above? */
 	static boolean strong(Entity by) {
-		return witch(by) || doom(by);
+		return witch(by) || by instanceof IncursionDoomEntity;
 	}
 
 	public static float through(Entity by) {
-		return witch(by) ? WITCH_THROUGH : doom(by) ? DOOM_THROUGH : OTHERS;
+		return witch(by) ? WITCH_THROUGH : doom(by) ? DOOM_THROUGH : god(by) ? GOD_THROUGH : OTHERS;
 	}
 
 	// ================================================================ taking turns

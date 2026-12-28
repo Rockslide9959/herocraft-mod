@@ -118,6 +118,7 @@ public final class Incursion {
 			ARMED_GATES.put(pos.immutable(), new Armed(now, now));
 			p.displayClientMessage(Component.translatable("message.projecthero.incursion.warning").withStyle(ChatFormatting.GOLD), false);
 			p.displayClientMessage(Component.translatable("message.projecthero.incursion.warning2").withStyle(ChatFormatting.RED), false);
+			p.displayClientMessage(Component.translatable("message.projecthero.incursion.warning3").withStyle(ChatFormatting.RED), false);
 			DoomFx.sound(level, Vec3.atCenterOf(pos), SoundEvents.BEACON_ACTIVATE, 1f, 0.6f);
 			DoomFx.forced(level, ParticleTypes.ELECTRIC_SPARK, Vec3.atCenterOf(pos).add(0, 0.6, 0), 16, 0.3, 0.1);
 			return;

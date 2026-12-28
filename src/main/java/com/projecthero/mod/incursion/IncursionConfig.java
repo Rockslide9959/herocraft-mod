@@ -10,7 +10,7 @@ public final class IncursionConfig {
 					"superiorHelpsChance", "superiorHealth", "superiorHealthPerExtraFighter", "superiorAllyHealth")
 			.introduce(1, "v0.18.11 The Incursion")
 			.reset(2, "v0.18.11 the witches are as strong as Thragg, and Doom needs two", "heliodorHealth", "heliodorHealthPerExtraFighter", "pairHealth", "pairHealthPerExtraFighter",
-					"doomHealth", "doomHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter")
+					"doomHealth", "doomHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter")
 			.build();
 
 	private static IncursionConfig instance = new IncursionConfig();
@@ -47,9 +47,10 @@ public final class IncursionConfig {
 	public boolean battleworld = true;
 	/** When Doom falls in Battleworld the old world comes back as it was. Off: it is lost for ever, and Battleworld stays home. */
 	public boolean oldWorldReturns = true;
-	/** God Emperor Doom on his throne in Battleworld. */
-	public double godHealth = 2400;
-	public double godHealthPerExtraFighter = 900;
+	/** God Emperor Doom on his throne in Battleworld: made for four. */
+	public double godHealth = 24000;
+	/** From the fifth fighter on. */
+	public double godHealthPerExtraFighter = 5000;
 
 	/** While it is on its way, the other Earth can be visited. Off: nobody gets there. */
 	public boolean otherEarth = true;
