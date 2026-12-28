@@ -2,7 +2,7 @@
 
 Status (2026-12-26): in the game since v0.18.11. The user approved the preview film ("I like the nanotechnology suit up build preview, build it
 please") with one change: "make the skeleton like Grey nanotech underarmour". It is the first suit in the mod to use nanotech, as another way
-to take the Mark 12 off and put it back on.
+to take the Mark 12 off and put it back on. Redone on 2026-12-27: 4 s each way in three phases, the under-armour as pixels on the skin (films: `docs/screenshots/v0.18.11/mk12_nanotech/`).
 
 **What it folds into:** a chest unit. Slim, dark navy, eight-sided, four claws, a small red reactor light and a red light bar under it, 3.7 x 5.2
 model pixels and about 1 pixel thick, on the breastbone exactly where the suit's own reactor is. Everything can grow out from that one point.
@@ -77,18 +77,28 @@ The `OutOfMemoryError` was lost, and the next thing the HUD drew used the dead b
 `scratchpad/v01811/mk12_nanotech/perf/run.sh` measures it in the finished jar with the modpack's mods (`perf`), refuses the HUD memory on purpose (`refuse`, `refuseall`: the old
 build closes with the user's crash report, this one plays on), and cuts clips short in every way (`bugs`). It can't be a gametest: those have no screen. `perf/compare` puts old and new pictures side by side.
 
-Both builds back to back in the same modpack, second round (everything loaded), whole frame in ms, typical / slowest 5%:
+Before and after the redo of 2026-12-27, back to back in the same modpack and scene (`phases`, table by `perf/table.js`), whole frame in ms, average / slowest 5% / worst:
 
-| | Old | New |
+| From outside, everything loaded | Old | New |
 |---|---|---|
-| Suit-up, third person | 11.7 / 19.4 | 6.3 / 9.6 |
-| Suit-down, third person | 10.8 / 33.3 | 6.6 / 10.3 |
-| Suit-up, first person | 10.2 / 17.6 | 6.3 / 9.7 |
-| Suit-down, first person | 9.8 / 35.3 | 8.2 / 11.9 |
-| Mk VII call, third person (for comparison) | 5.6 / 8.2 | 5.2 / 7.8 |
-| Just wearing the Mk XII, third person | 7.5 / 10.7 | 6.2 / 8.9 |
+| Just wearing the suit | 4.1 / 6.2 / 9.4 | 3.0 / 4.7 / 9.2 |
+| Up: tap | 4.1 / 6.2 / 11.5 | 3.1 / 4.7 / 7.8 |
+| Up: skeleton | 4.1 / 6.4 / 8.9 | 3.2 / 5.0 / 7.1 |
+| Up: under-armour | 4.6 / 6.7 / 9.8 | 2.9 / 4.5 / 27.5 |
+| Up: armour | 4.1 / 6.3 / 34.5 | 2.9 / 4.5 / 7.6 |
+| Down: armour off | 4.9 / 7.5 / 28.8 | 3.3 / 5.0 / 10.8 |
+| Down: under-armour | 4.9 / 7.3 / 9.0 | 2.6 / 4.0 / 7.8 |
+| Down: skeleton | 4.3 / 6.8 / 14.6 | 2.8 / 4.4 / 7.5 |
 
-The very first suit-up after a start still has one or two long frames (about 50 ms) at its beginning; so did the old one and the Mk VII call.
+"Just wearing" is the same code in both, so about 1 ms of the difference is the computer, not the redo. Read each phase against the "wearing" line of its own column: the old under-armour cost up to 0.8 ms
+a frame on top, and 1.4 to 2.5 ms with two players at once; the new one costs nothing that can be measured. The background thread's work in that phase fell from 12-27% of a processor thread to 0-2%, and what goes
+to the graphics card from 2.3-4 MB to 1 MB a second. The heaviest phase left is the armour breaking up, about 0.3 ms.
+
+**The first suit-up after a start** hitched for another reason: Java loads classes the first time they are used. The worn suit's own model did that in the very frame it took over (75 ms). Now `NanoView.warm` draws its four
+pieces into nothing while the unit still rests on the chest, one a tick, and `NanoPainter.load` / `NanoBody.load` practise in the background when the game starts. The worst frame at the hand-over is now 12-21 ms.
+One frame of about 40 ms stays at the first tap (the Iron Man display starting up), and one of about 30 ms when the plates first break up (the game enlarges its shared index buffer). Each happens once per game start.
+
+Measure with nothing else running: with other games and builds on the same computer the same frame was 510 ms. `why` prints what every slow frame was busy with, `THREADS=4` limits the whole game to so many processor threads.
 
 The offline preview of the first version (`scratchpad/v01811/mk12_nanotech/`, own copies of the classes) still draws the old times and the old 3D undersuit.
 

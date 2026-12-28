@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [dir, to, only] = process.argv.slice(2), FF = process.env.FFMPEG || 'ffmpeg', SLOW = +process.env.SLOW || 1, A = 'src/main/resources/assets/projecthero/';
 fs.mkdirSync(to, { recursive: true });
 const ff = a => { const r = cp.spawnSync(FF, ['-nostdin', '-y', '-v', 'error', ...a], { encoding: 'utf8' }); if (r.status) console.log(r.stderr.slice(0, 900)); };
-for (const take of fs.readdirSync(dir).filter(d => fs.statSync(path.join(dir, d)).isDirectory() && (!only || only.split(',').includes(d)))) {
+for (const take of fs.readdirSync(dir).filter(d => d !== 'screenshots' && fs.statSync(path.join(dir, d)).isDirectory() && (!only || only.split(',').includes(d)))) {
 	const d = path.join(dir, take); if (fs.existsSync(path.join(d, 'screenshots'))) for (const f of fs.readdirSync(path.join(d, 'screenshots'))) fs.renameSync(path.join(d, 'screenshots', f), path.join(d, f)); // where the game puts them
 	const frames = fs.readdirSync(d).filter(f => f.endsWith('.png')).sort();
 	if (!frames.length) continue;
@@ -22,7 +22,7 @@ for (const take of fs.readdirSync(dir).filter(d => fs.statSync(path.join(dir, d)
 		}
 	}
 	const out = path.join(to, take + (SLOW > 1 ? '_slow' : '') + '.mp4');
-	ff([...inp, ...(n ? ['-filter_complex', fl + mix.join('') + `amix=inputs=${n}:normalize=0,alimiter=limit=.9,apad[a]`, '-map', '0:v', '-map', '[a]', '-shortest'] : []), '-r', '60', '-c:v', 'h264_mf', '-b:v', '7M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
+	ff([...inp, ...(n ? ['-filter_complex', fl + mix.join('') + `amix=inputs=${n}:normalize=0,alimiter=limit=.9,apad[a]`, '-map', '0:v', '-map', '[a]', '-t', String((last + 1) / 60)] : []), '-r', '60', '-c:v', 'h264_mf', '-b:v', '7M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
 	ff(['-i', out, '-vf', `fps=${16 / ((last + 1) / 60 * SLOW)},scale=480:-2,tile=4x4`, '-frames:v', '1', path.join(to, take + (SLOW > 1 ? '_slow' : '') + '_sheet.jpg')]);
 	console.log(take, frames.length + '/' + (last + 1), 'frames', n, 'sounds');
 }
