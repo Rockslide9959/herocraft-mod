@@ -225,12 +225,14 @@ public class IncursionGameTests implements FabricGameTest {
 		ItemStack s = new ItemStack(IncursionItems.SHARD);
 		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s);
 		s.use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
-		var gates = h.getLevel().getEntitiesOfClass(HexEntity.class, p.getBoundingBox().inflate(6), e -> e.kind() == HexEntity.GATE);
-		h.assertTrue(gates.size() == 1, "one portal, not " + gates.size());
-		h.assertTrue(p.position().distanceTo(at) < 0.1 && p.getMainHandItem().is(IncursionItems.SHARD), "it takes nobody by itself, and it is kept");
-		gates.forEach(Entity::discard);
-		p.discard();
-		h.succeed();
+		h.runAfterDelay(10, () -> { // the ground before them may only just have loaded
+			var gates = h.getLevel().getEntitiesOfClass(HexEntity.class, p.getBoundingBox().inflate(6), e -> e.kind() == HexEntity.GATE);
+			h.assertTrue(gates.size() == 1, "one portal, not " + gates.size());
+			h.assertTrue(p.position().distanceTo(at) < 0.1 && p.getMainHandItem().is(IncursionItems.SHARD), "it takes nobody by itself, and it is kept");
+			gates.forEach(Entity::discard);
+			p.discard();
+			h.succeed();
+		});
 	}
 
 	// ================================================================ part 2: Latveria

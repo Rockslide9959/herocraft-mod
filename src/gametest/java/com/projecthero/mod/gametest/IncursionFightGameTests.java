@@ -62,7 +62,7 @@ public class IncursionFightGameTests implements FabricGameTest {
 			p.setHealth(p.getMaxHealth());
 			float most = p.getMaxHealth(), hers = hit(p, w, 9), his = hit(p, d, 15);
 			all.append(String.format(java.util.Locale.ROOT, "%s %.0f: witch %.1f, doom %.1f; ", key, most, hers, his));
-			boolean ok = hers >= 6 && his > hers && his <= most * 0.41f;
+			boolean ok = hers >= 6 && his >= hers && his <= most * 0.41f;
 			p.discard();
 			h.assertTrue(ok, "a big hit is felt and never ends it: " + all);
 		}

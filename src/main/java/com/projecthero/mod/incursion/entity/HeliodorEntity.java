@@ -836,7 +836,8 @@ public class HeliodorEntity extends Monster {
 		Entity by = source.getEntity();
 		boolean again = damage < 5; // it comes several times: a smaller share of them each time
 		float raw = Might.of(by, damage), most = e.getMaxHealth() * (again && Might.strong(by) ? 0.2f : 0.4f), least = Math.min(most, (Might.strong(by) ? raw : Math.min(raw, most)) * Might.through(by));
-		damage = Math.min(raw, most);
+		boolean hard = e instanceof net.minecraft.world.entity.player.Player && source.scalesWithDifficulty() && e.level().getDifficulty() == net.minecraft.world.Difficulty.HARD;
+		damage = Math.min(raw, hard ? most / 1.5f : most); // the game makes it half as much again on Hard: never more than {@code most} all the same
 		if (!(e instanceof ServerPlayer p)) {
 			return e.hurt(source, damage);
 		}
