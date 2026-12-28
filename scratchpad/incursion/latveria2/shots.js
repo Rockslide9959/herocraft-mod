@@ -2,6 +2,23 @@
 const night = { night: 1, region: [430, 80, 250, 700, 319, 700], moon: [-.1, .55, -.8] }, townlight = { region: [290, 70, 520, 620, 170, 820] };
 const inside = { region: [430, 140, 280, 680, 319, 515] };
 module.exports = {
+	// a walk at a player's height: road, town, round hill, bridge, gate, court
+	w01: { eye: [541,'1.7',972], look: [520,100,900], fov: 75 },
+	w02: { eye: [470,'1.7',850], look: [425,98,790], fov: 75 },
+	w03: { eye: [414,'1.7',806], look: [414,97,780], fov: 75 },
+	w04: { eye: [421,'1.7',766], look: [427,97,740], fov: 75 },
+	w05: { eye: [434,'1.7',722], look: [441,99,690], fov: 75 },
+	w06: { eye: [441,'1.7',672], look: [405,97,650], fov: 75 },
+	w07: { eye: [400,'1.7',690], look: [360,93,665], fov: 75 },
+	w08: { eye: [480,'1.7',640], look: [520,98,600], fov: 75 },
+	w09: { eye: [620.5,'1.7',640], look: [620.5,176,600], fov: 75 },
+	w10: { eye: [620.5,169.7,585], look: [620.5,180,500], fov: 75 },
+	w11: { eye: [620.5,169.7,520], look: [620.5,176,460], fov: 75 },
+	w12: { eye: [620.5,169.7,494], look: [590,178,420], fov: 75 },
+	w13: { eye: [600,169.7,440], look: [560,180,470], fov: 75 },
+	w14: { eye: [655,169.7,420], look: [600,176,470], fov: 75 },
+	w15: { eye: [620.5,169.7,434], look: [620.5,182,398], fov: 75 },
+	w16: { eye: [540,189,480], look: [520,186,440], fov: 75 },
 	h3_near: { throne: 1, eye: [620.5, 174.5, 324], look: [620.5, 178.5, 304], fov: 60, ...inside },
 	h1_throne: { throne: 1, eye: [620.5, 173.8, 347], look: [620.5, 180.5, 304], fov: 54, ...inside },
 	h2_hall: { throne: 1, eye: [620.5, 174, 394], look: [620.5, 186, 306], fov: 72, ...inside },
@@ -10,7 +27,7 @@ module.exports = {
 	h5_chapel: { eye: [475, 171, 448], look: [475, 178, 400], fov: 82, ...inside },
 	h6_armoury: { eye: [574, 172, 433], look: [560, 170, 408], fov: 88, ...inside },
 	h7_treasury: { eye: [563, 171, 400], look: [563, 169, 378], fov: 88, ...inside },
-	h8_dungeon: { eye: [517, 153, 457], look: [550, 152, 456], fov: 80, ...inside },
+	h8_dungeon: { eye: [534, 153, 457], look: [550, 152, 456], fov: 80, ...inside },
 	h9_tower: { eye: [500, 189.5, 478], look: [490, 188, 494], fov: 90, ...inside },
 	i1_maps: { eye: [526, 188, 414], look: [540, 186, 400], fov: 90, ...inside },
 	i2_study: { eye: [511, 172, 344], look: [494, 171, 318], fov: 88, ...inside },

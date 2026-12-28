@@ -22,7 +22,7 @@ function cone(u, v, r, y, h, m = '@slate') {
 function dormers(u, v, r, y) { for (const f of Object.keys(DIR)) { const [x, z] = side(Math.round(u), Math.round(v), f, 0, Math.round(r)); set(x, y, z, 'yellow_stained_glass'); set(x, y + 1, z, 'yellow_stained_glass'); const [p, q] = side(x, z, f, 0, -1); set(p, y, q, 'shroomlight'); set(p, y + 1, q, '@slate'); for (const a of [-1, 1]) { const [k, l] = side(x, z, f, a, 0); set(k, y, l, '@trim'); set(k, y + 1, l, st(a < 0 ? LEFT[f] : OPP[LEFT[f]])); } const [k, l] = side(x, z, f, 0, 1); void k; void l; set(x, y + 2, z, '@slate'); } }
 /** A round tower from the rock to y1 (its last wall course), then crown and roof. o: roof (height), crown (battlements), mat, roofmat, win (first window, step), hollow, lit, taper. */
 function tower(u, v, r, y1, o = {}) {
-	if (u === 549 && v === 512) (C.spires = C.spires || []).push([u, v, r, y1]);
+	(C.spires = C.spires || []).push([u, v, r, y1]);
 	const m = o.mat || '@wall', y0 = o.y0 || C.LOW + 20, th = o.thick || (r > 7 ? 2.4 : 1.9); let low = 400; for (let a = -r - 1; a <= r + 1; a++) for (let b = -r - 1; b <= r + 1; b++) if (Math.hypot(a, b) < r + 1.3) low = Math.min(low, groundAt(Math.round(u + a), Math.round(v + b))); low = Math.max(y0, low - 1);
 	const full = o.full ?? Math.min(y1, C.HI), fill = o.fill ?? 0; round(u, v, r, low, y1, m, r - th); if (fill) round(u, v, r - th, low, fill, m); for (let k = 0; k < 9; k++) round(u, v, r + (9 - k) * .24, low, (o.flare ?? low + 12) + k, k < 6 ? '@base' : m, r - 1); void full;
 	for (const b of o.bands || []) { round(u, v, r + 1, b, b, '@trim', r - 1); }
@@ -34,7 +34,7 @@ function tower(u, v, r, y1, o = {}) {
 	return low;
 }
 /** A small turret hanging on a corner. */
-function turret(u, v, r, y, h, roof, m = '@wall') { for (let i = 0; i < r * 2 + 1; i++) round(u, v, Math.max(.4, r * Math.pow((i + 1) / (r * 2 + 1), .7)), y - r * 2 - 1 + i, y - r * 2 - 1 + i, i % 2 ? '@trim' : m); round(u, v, r, y, y + h, m); round(u, v, r + .8, y, y, '@trim'); const c = [Math.round(u), Math.round(v)]; for (const f of Object.keys(DIR)) { const [x, z] = side(...c, f, 0, Math.round(r)); if (get(x + DIR[f][0], y + 3, z + DIR[f][1]) < 2) { for (let q = 2; q < h - 1; q++) { set(x, y + q, z, 'yellow_stained_glass'); const [p, l] = side(...c, f, 0, Math.round(r) - 1); set(p, y + q, l, 'shroomlight'); } } } cone(u, v, r + 1.2, y + h + 1, roof); }
+function turret(u, v, r, y, h, roof, m = '@wall') { (C.spires = C.spires || []).push([u, v, r, y + h]); for (let i = 0; i < r * 2 + 1; i++) round(u, v, Math.max(.4, r * Math.pow((i + 1) / (r * 2 + 1), .7)), y - r * 2 - 1 + i, y - r * 2 - 1 + i, i % 2 ? '@trim' : m); round(u, v, r, y, y + h, m); round(u, v, r + .8, y, y, '@trim'); const c = [Math.round(u), Math.round(v)]; for (const f of Object.keys(DIR)) { const [x, z] = side(...c, f, 0, Math.round(r)); if (get(x + DIR[f][0], y + 3, z + DIR[f][1]) < 2) { for (let q = 2; q < h - 1; q++) { set(x, y + q, z, 'yellow_stained_glass'); const [p, l] = side(...c, f, 0, Math.round(r) - 1); set(p, y + q, l, 'shroomlight'); } } } cone(u, v, r + 1.2, y + h + 1, roof); }
 /** A pinnacle on a buttress. */
 function pinnacle(u, y, v, h = 4) { for (let i = 0; i < h - 2; i++) set(u, y + i, v, '@trim'); set(u, y + h - 2, v, 'polished_blackstone_brick_wall'); set(u, y + h - 1, v, 'lightning_rod[facing=up]'); }
 /** Steep roof with the ridge along axis; H(i) = how high i blocks in from the eaves. gable: walls to the ridge at both ends. */
