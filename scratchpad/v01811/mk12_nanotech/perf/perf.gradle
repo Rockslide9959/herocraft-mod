@@ -6,6 +6,7 @@ allprojects { p -> p.afterEvaluate {
 		mods.setFrom(p.findProperty('nanojar') ? p.files(p.findProperty('nanojar')) : p.tasks.named('remapJar'), p.fileTree(p.file('run/pack/mods')) { include '*.jar' })
 		runDir.set(dir)
 		jvmArgs.addAll('-Xmx3G', '-Dnanoperf=' + p.findProperty('nanoperf'), '-Dnanothreads=' + (p.findProperty('nanothreads') ?: '0'))
+		if (p.findProperty('nanomask')) jvmArgs.add('-Dnanomask=' + p.findProperty('nanomask'))
 		programArgs.addAll('--width', '854', '--height', '480')
 	}
 } }

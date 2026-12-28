@@ -1,5 +1,5 @@
 // TEMP-HARNESS (v0.18.11 Mk XII nanotech): what a suit-up costs a frame, next to the Mk VII call, and what a refused buffer does to the HUD's small player.
-//   bash scratchpad/v01811/mk12_nanotech/perf/run.sh <gradle_own.sh> <mode[,mode]>     modes: phases, why, perf, refuse, refuseall, bugs. Prints [PERF] lines, closes itself.
+//   bash scratchpad/v01811/mk12_nanotech/perf/run.sh <gradle_own.sh> <mode[,mode]>     modes: phases, why, pair (two players only, every long frame explained), perf, refuse, refuseall, bugs. Prints [PERF] lines, closes itself.
 // Compiles on the build before the fix too.
 package com.projecthero.mod.client;
 
@@ -92,7 +92,7 @@ public final class NanoPerf implements ClientModInitializer {
 		if (threads > 0) { // the whole game on so few processor threads (what the starting script sets does not reach it)
 			try {
 				Process q = new ProcessBuilder("powershell.exe", "-NoProfile", "-Command",
-						"$p=Get-Process -Id " + ProcessHandle.current().pid() + "; $p.ProcessorAffinity=[IntPtr]" + ((1 << threads) - 1 << 16 - threads) + "; $p.ProcessorAffinity").redirectErrorStream(true).start();
+						"$p=Get-Process -Id " + ProcessHandle.current().pid() + "; $p.ProcessorAffinity=[IntPtr]" + Integer.getInteger("nanomask", (1 << threads) - 1 << 16 - threads) + "; $p.ProcessorAffinity").redirectErrorStream(true).start();
 				say("limited to " + threads + " threads, mask " + new String(q.getInputStream().readAllBytes()).trim());
 			} catch (java.io.IOException e) {
 				say("not limited: " + e);
@@ -324,6 +324,7 @@ public final class NanoPerf implements ClientModInitializer {
 					case "refuseall" -> refuse(mc, 0);
 					case "phases" -> NanoPhases.plan(mc, false);
 					case "why" -> NanoPhases.plan(mc, true);
+					case "pair" -> NanoPhases.pair(mc);
 					case "bugs" -> NanoBugs.plan(mc);
 					default -> say("no mode " + m);
 				}
