@@ -94,30 +94,18 @@ public class IncursionGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void sixDaysReachOldSettings(GameTestHelper h) {
-		h.assertTrue(IncursionConfig.SPEC.fresh().countdownDays == 6, "six days");
-		h.assertTrue(IncursionConfig.SPEC.fromJson("{\"configVersion\":1,\"countdownDays\":4,\"restDays\":5}").countdownDays == 6, "a file with the old four gets six");
-		h.assertTrue(IncursionConfig.SPEC.fromJson("{\"configVersion\":1,\"countdownDays\":4,\"restDays\":5}").restDays == 5, "and keeps the rest");
-		for (int own : new int[] { 1, 3, 5, 10 }) {
-			h.assertTrue(IncursionConfig.SPEC.fromJson("{\"configVersion\":1,\"countdownDays\":" + own + "}").countdownDays == own, "a number somebody chose stays: " + own);
-		}
-		h.assertTrue(IncursionConfig.SPEC.fromJson("{\"configVersion\":2,\"countdownDays\":4}").countdownDays == 4, "four, chosen from now on, stays too");
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void theDaysCountToSix(GameTestHelper h) {
+	public void theDaysCount(GameTestHelper h) {
 		IncursionState s = new IncursionState();
 		s.phase = IncursionState.Phase.COUNTDOWN;
-		s.total = s.remaining = 6 * Incursion.DAY;
-		h.assertTrue(s.days() == 6 && s.day() == 1, "day 1 of 6");
-		for (int day = 2; day <= 6; day++) {
+		s.total = s.remaining = 4 * Incursion.DAY;
+		h.assertTrue(s.days() == 4 && s.day() == 1, "day 1 of 4");
+		for (int day = 2; day <= 4; day++) {
 			s.remaining = s.total - (day - 1) * Incursion.DAY;
 			h.assertTrue(s.day() == day, "day " + day + ", not " + s.day());
 		}
 		s.remaining = 1;
-		h.assertTrue(s.day() == 6, "the last tick is still day 6");
-		CompoundTag old = new CompoundTag(); // one that was running before there were six
+		h.assertTrue(s.day() == 4, "the last tick is still day 4");
+		CompoundTag old = new CompoundTag(); // one saved before the pace was
 		old.putString("Phase", "COUNTDOWN");
 		old.putInt("Total", 4 * Incursion.DAY);
 		old.putInt("Remaining", Incursion.DAY);

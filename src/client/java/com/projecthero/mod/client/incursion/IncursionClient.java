@@ -119,7 +119,7 @@ public final class IncursionClient {
 
 	/** How many days the countdown has. */
 	static int days() {
-		return total <= 0 ? 6 : Math.max(1, Math.round(total / 24000f));
+		return total <= 0 ? 4 : Math.max(1, Math.round(total / 24000f));
 	}
 
 	private static void accept(IncursionPayload p) {

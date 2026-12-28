@@ -36,7 +36,7 @@ public class IncursionHoldGameTests implements FabricGameTest {
 		int remaining = st.remaining, total = st.total;
 		try {
 			st.phase = IncursionState.Phase.COUNTDOWN;
-			st.total = 6 * Incursion.DAY;
+			st.total = 4 * Incursion.DAY;
 			st.remaining = Incursion.DAY / 2;
 			st.pace = 1;
 			test.accept(st);
@@ -103,7 +103,7 @@ public class IncursionHoldGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void halfWayStaysUnderTheWayOver(GameTestHelper h) {
-		int total = 6 * Incursion.DAY;
+		int total = 4 * Incursion.DAY;
 		double last = 1e9;
 		for (int r = Incursion.DAY; r > 0; r -= 500) {
 			double y = HoldRules.halfWay(r, total);

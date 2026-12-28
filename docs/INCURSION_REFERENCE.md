@@ -19,8 +19,8 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 | `scratchpad/incursion/*.js` | Make the textures and models |
 
 ## Rules
-- The countdown is 6 days of 24000 ticks (`countdownDays`; config version 2 turns an old 4 into 6 and leaves other numbers alone; a running Incursion keeps its own length). It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
-- Days 1 to 5: an orb that grows. The last day: `OverheadEarth`, the ground of the other Earth over the whole sky. The orb takes 45 s to open up (`IncursionClient.TURN`), then it sinks from 130 to 42 of its own blocks. If there is only one day, its second half. From the other Earth ours looks the same. The crash scene begins with it (`IncursionClient.meets`).
+- The countdown is 4 days of 24000 ticks (`countdownDays`). It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
+- Days 1 to 3: an orb that grows. The last day: `OverheadEarth`, the ground of the other Earth over the whole sky. The orb takes 45 s to open up (`IncursionClient.TURN`), then it sinks from 130 to 42 of its own blocks. If there is only one day, its second half. From the other Earth ours looks the same. The crash scene begins with it (`IncursionClient.meets`).
 - `OverheadEarth` is three meshes and a painted map per Earth, made once in the background, drawn at `AFTER_SETUP` (after the sky, before the first block) and scaled in front of the far plane. No chunks.
 - **Holding it up** (`incursion/hold`, client `HoldClient`), only on the last day, on both Earths:
   - Who and where: `HoldRules`. Kryptonian, Thor, Sentry, Viltrumite, Saiyan from Super Saiyan 3 up (no apes, no Kaioken alone), Silver Surfer, Shazam, Adam Warlock, Vision and Doctor Fate, flying, from half way up (Y 632 when the day begins, 152 at the end). The Hulk only in the last 5 minutes, in a leap 12 blocks over the ground or standing at Y 100 or higher. Not Iron Man's suits. The use key begins it; sneaking keeps the key's normal use.

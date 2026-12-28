@@ -64,17 +64,17 @@ final class SkyActs {
 			});
 		}));
 		IncursionFilm.at(20, () -> IncursionFilm.mc.options.hideGui = true);
-		for (int d : new int[] { 1, 3, 5 }) {
+		for (int d : new int[] { 1, 2, 3 }) {
 			IncursionFilm.at(10, () -> {
-				day(d, d == 5 ? 23000 : 12000, 3000);
+				day(d, d == 3 ? 23000 : 12000, 3000);
 				behind(5, .6, 5.2, 60);
 			});
 			IncursionFilm.at(340, () -> IncursionFilm.shot("a_day" + d));
 		}
-		IncursionFilm.at(5, () -> day(5, 23990, 3000));
+		IncursionFilm.at(5, () -> day(3, 23990, 3000));
 		IncursionFilm.at(60, () -> rate("orb"));
 		IncursionFilm.at(5, () -> {
-			day(5, 23980, 3000);
+			day(3, 23980, 3000);
 			IncursionFilm.film("b_the_change", 2, 16);
 		});
 		IncursionFilm.at(980, IncursionFilm::stop);
@@ -84,12 +84,12 @@ final class SkyActs {
 		for (int in : new int[] { 1300, 9000, 16000, 23500 }) {
 			int k = ++n;
 			for (int time : new int[] { 5000, 12800, 18000 }) {
-				IncursionFilm.at(5, () -> day(6, in, time));
+				IncursionFilm.at(5, () -> day(4, in, time));
 				IncursionFilm.at(45, () -> IncursionFilm.shot("c_last_" + k + "_" + time));
 			}
 		}
 		IncursionFilm.at(5, () -> {
-			day(6, 12000, 5000);
+			day(4, 12000, 5000);
 			IncursionFilm.cmd("weather rain");
 		});
 		IncursionFilm.at(160, () -> IncursionFilm.shot("d_rain"));
@@ -121,7 +121,7 @@ final class SkyActs {
 		IncursionFilm.at(700, () -> where("landed at home"));
 		IncursionFilm.at(5, () -> IncursionFilm.server(p -> p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() + .5, 60, -40)));
 		IncursionFilm.at(20, () -> {
-			day(6, 20000, 5000);
+			day(4, 20000, 5000);
 			behind(5, .5, 9, 60);
 		});
 		IncursionFilm.at(60, () -> IncursionFilm.film("i_won_it_leaves", 1.5, 16));
@@ -136,7 +136,7 @@ final class SkyActs {
 		IncursionFilm.at(20, () -> IncursionFilm.cmd("projecthero raid advancetimer incursion"));
 		IncursionFilm.at(30, () -> {
 			IncursionFilm.server(p -> com.projecthero.mod.cinematic.Cinematics.stop(p));
-			day(6, 23900, 5000);
+			day(4, 23900, 5000);
 			IncursionFilm.own();
 		});
 		IncursionFilm.at(60, () -> IncursionFilm.film("j_the_crash", 1, 14));
