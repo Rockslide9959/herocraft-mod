@@ -385,6 +385,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
 					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_UNIT);
 					wear(p);
+					// the game itself refuses while another suit is changing; it can only overlap in the last light. Here the clips overlap by force
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_CLIP);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP);
 					System.out.println("[HARNESS] " + name + " " + (id.equals("mark_12") ? com.projecthero.mod.ironman.nano.NanoUnit.fold(p) : com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p)));
 				});
 			});
