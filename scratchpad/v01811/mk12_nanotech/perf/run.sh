@@ -7,6 +7,7 @@ sed -e 's/essential_screenshots = true/essential_screenshots = false/' -e 's/scr
 node scratchpad/low_graphics_options.js $R/run/options.txt
 rm -rf $R/run/resourcepacks/hd; sed -i "/^resourcePacks/d" $R/run/options.txt # left by pack_film.sh
 # REAL=1 (modes real, realtwo): the instance's own options but 5% volume, its memory, a large window; WORLD=<save>: a copy of that save, removed afterwards; FPS=<n>: another frame limit
+[ -e run/perf/STOPPED ] && { echo "a test game was closed by hand (run/perf/STOPPED): not started"; exit 7; }
 ARGS=()
 if [ -n "$REAL" ]; then
   sed -e 's/^soundCategory_master:.*/soundCategory_master:0.05/' -e 's/^pauseOnLostFocus:.*/pauseOnLostFocus:false/' "$M/options.txt" > $R/run/options.txt
@@ -19,3 +20,5 @@ fi
 bash "$1/quiet_game.sh" "$2" bash "$1/gradle_own.sh" "$2" bash scratchpad/v01811/mk12_nanotech/when_free.sh 6 ./gradlew -I $D/perf.gradle packPerf "-Pnanoperf=$4" "-Pnanothreads=${THREADS:-0}" "-Pnanojar=$3" ${MASK:+"-Pnanomask=$MASK"} "${ARGS[@]}" --console=plain > "$5.log" 2>&1
 grep -aE "HARNESS|PERF\]|error:|Mixin apply|InvalidInjection|BUILD|OutOfMemory|has been freed|Crash|doll|nanotech could" "$5.log" | sed 's/^.*\[PERF\]/[PERF]/' | cut -c1-520 > "$5"
 rm -rf $R/run/saves/NPF_*
+# the game ran but never said it was done: somebody closed it by hand. That means stop, also for the rounds after it
+if grep -q "joined the game" "$5.log" && ! grep -q '\[PERF\] done' "$5.log"; then echo "CLOSED BY HAND $(date +%H:%M:%S)" | tee -a "$5"; touch run/perf/STOPPED; exit 7; fi

@@ -120,6 +120,7 @@ public final class NanoPerf implements ClientModInitializer {
 			lastAlloc = alloc;
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> tick(mc, modes));
+		HudRenderCallback.EVENT.register((g, d) -> g.drawCenteredString(Minecraft.getInstance().font, TITLE, g.guiWidth() / 2, 4, 0xFFFFFF55)); // nobody is to take it for their own game
 		Thread wd = new Thread(() -> {
 			try {
 				Thread.sleep(real ? 1_100_000L : 600_000L);
@@ -282,7 +283,13 @@ public final class NanoPerf implements ClientModInitializer {
 		at(at0 - 5, () -> report("after refusals"));
 	}
 
+	private static final String TITLE = "TEST - Mark 12 lag, closes by itself";
+	private static int titled;
+
 	private static void tick(Minecraft mc, String modes) {
+		if (titled++ % 20 == 0) {
+			mc.getWindow().setTitle(TITLE); // the game sets its own again with every world
+		}
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			if (left > 0) {
