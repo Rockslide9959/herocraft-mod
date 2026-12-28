@@ -1,5 +1,6 @@
 package com.projecthero.mod.gametest;
 
+import com.projecthero.mod.incursion.ClosedSpace;
 import com.projecthero.mod.incursion.GateTimes;
 import com.projecthero.mod.incursion.Incursion;
 import com.projecthero.mod.incursion.IncursionConfig;
@@ -21,7 +22,13 @@ import com.projecthero.mod.incursion.latveria.LatveriaDefence;
 import com.projecthero.mod.incursion.latveria.LatveriaPlan;
 import com.projecthero.mod.incursion.latveria.LatveriaScenes;
 
+import com.projecthero.mod.incursion.other.OtherEarth;
+import com.projecthero.mod.server.DimensionLocks;
+import com.projecthero.mod.space.SpaceDimensions;
+
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,7 +39,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -81,6 +90,80 @@ public class IncursionGameTests implements FabricGameTest {
 		h.assertTrue(a.day() == 2, "one day and a tick in: day 2, not " + a.day());
 		IncursionState b = IncursionState.load(a.save(new CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess());
 		h.assertTrue(b.phase == a.phase && b.remaining == a.remaining && b.total == a.total && b.gate.equals(a.gate) && b.facing == a.facing && b.witchBeaten, "everything comes back after a restart");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theDaysCount(GameTestHelper h) {
+		IncursionState s = new IncursionState();
+		s.phase = IncursionState.Phase.COUNTDOWN;
+		s.total = s.remaining = 4 * Incursion.DAY;
+		h.assertTrue(s.days() == 4 && s.day() == 1, "day 1 of 4");
+		for (int day = 2; day <= 4; day++) {
+			s.remaining = s.total - (day - 1) * Incursion.DAY;
+			h.assertTrue(s.day() == day, "day " + day + ", not " + s.day());
+		}
+		s.remaining = 1;
+		h.assertTrue(s.day() == 4, "the last tick is still day 4");
+		CompoundTag old = new CompoundTag(); // one saved before the pace was
+		old.putString("Phase", "COUNTDOWN");
+		old.putInt("Total", 4 * Incursion.DAY);
+		old.putInt("Remaining", Incursion.DAY);
+		IncursionState was = IncursionState.load(old, h.getLevel().registryAccess());
+		h.assertTrue(was.days() == 4 && was.day() == 4 && was.pace == 1, "a running one keeps its own days and its pace");
+		s.remaining = 1000;
+		s.pace = 0.5f;
+		for (int i = 0; i < 100; i++) {
+			s.pass();
+		}
+		h.assertTrue(s.remaining == 950, "held up half: 50 of 100 ticks are gone, not " + (1000 - s.remaining));
+		h.assertTrue(IncursionState.load(s.save(new CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess()).pace == 0.5f, "the pace is saved");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void nobodyGoesToSpaceDuringAnIncursion(GameTestHelper h) {
+		var server = h.getLevel().getServer();
+		IncursionState st = IncursionState.get(server);
+		if (st.running()) {
+			h.succeed();
+			return;
+		}
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		List<ResourceKey<Level>> all = List.of(SpaceDimensions.SPACE, SpaceDimensions.MOON, SpaceDimensions.MARS, SpaceDimensions.ICY_MOON, SpaceDimensions.VILTRUM);
+		for (var dim : all) {
+			h.assertTrue(DimensionLocks.refusal(p, dim) == null, "open before: " + dim.location());
+		}
+		try { // all within this tick: no other test sees it
+			st.phase = IncursionState.Phase.COUNTDOWN;
+			ClosedSpace.watch(p);
+			for (var dim : all) {
+				h.assertTrue(DimensionLocks.refusal(p, dim) != null && DimensionLocks.blocks(server, p, dim), "closed: " + dim.location());
+			}
+			h.assertTrue(DimensionLocks.refusal(p, Level.NETHER) == null && DimensionLocks.refusal(p, OtherEarth.DIMENSION) == null, "everything else stays open");
+			double cap = DimensionLocks.spaceCap(Level.OVERWORLD);
+			p.moveTo(p.getX(), cap + 40, p.getZ());
+			h.assertTrue(DimensionLocks.capHeight(p) && p.getY() <= cap + 0.01, "without another Earth to go to the sky ends at the cap, " + p.getY());
+			h.assertTrue(p.level().dimension() == h.getLevel().dimension(), "and they are still here");
+		} finally {
+			st.phase = IncursionState.Phase.NONE;
+		}
+		for (var dim : all) {
+			h.assertTrue(DimensionLocks.refusal(p, dim) == null, "open again: " + dim.location());
+		}
+		server.getPlayerList().remove(p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void whoIsOutThereMayStay(GameTestHelper h) {
+		ResourceKey<Level> trials = com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS;
+		h.assertTrue(ClosedSpace.out(SpaceDimensions.MOON, null) && ClosedSpace.out(SpaceDimensions.SPACE, true), "on the Moon: from planet to planet is fine");
+		h.assertTrue(ClosedSpace.out(trials, true), "taken to the Trials from Mars: the way back to Mars is open");
+		h.assertFalse(ClosedSpace.out(trials, false), "somebody who wasn't in space can't use a side dimension to get there");
+		h.assertFalse(ClosedSpace.out(Level.OVERWORLD, true), "once home, locked out");
+		h.assertFalse(ClosedSpace.out(OtherEarth.DIMENSION, true), "on the other Earth too");
 		h.succeed();
 	}
 
@@ -142,12 +225,14 @@ public class IncursionGameTests implements FabricGameTest {
 		ItemStack s = new ItemStack(IncursionItems.SHARD);
 		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s);
 		s.use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
-		var gates = h.getLevel().getEntitiesOfClass(HexEntity.class, p.getBoundingBox().inflate(6), e -> e.kind() == HexEntity.GATE);
-		h.assertTrue(gates.size() == 1, "one portal, not " + gates.size());
-		h.assertTrue(p.position().distanceTo(at) < 0.1 && p.getMainHandItem().is(IncursionItems.SHARD), "it takes nobody by itself, and it is kept");
-		gates.forEach(Entity::discard);
-		p.discard();
-		h.succeed();
+		h.runAfterDelay(10, () -> { // the ground before them may only just have loaded
+			var gates = h.getLevel().getEntitiesOfClass(HexEntity.class, p.getBoundingBox().inflate(6), e -> e.kind() == HexEntity.GATE);
+			h.assertTrue(gates.size() == 1, "one portal, not " + gates.size());
+			h.assertTrue(p.position().distanceTo(at) < 0.1 && p.getMainHandItem().is(IncursionItems.SHARD), "it takes nobody by itself, and it is kept");
+			gates.forEach(Entity::discard);
+			p.discard();
+			h.succeed();
+		});
 	}
 
 	// ================================================================ part 2: Latveria
@@ -196,12 +281,15 @@ public class IncursionGameTests implements FabricGameTest {
 		var by = h.getLevel().damageSources().playerAttack(p);
 		float before = d.getHealth();
 		d.hurt(by, 1.0e6f);
+		float shut = before - d.getHealth();
 		h.assertTrue(before - d.getHealth() <= d.most() + 0.01f && d.getHealth() < before, "one blow takes at most " + d.most());
 		d.begin(h.getLevel(), IncursionDoomEntity.OPEN, p);
 		d.invulnerableTime = 0;
 		before = d.getHealth();
-		d.hurt(by, 1.0e6f);
-		h.assertTrue(before - d.getHealth() > d.most() && before - d.getHealth() <= d.most() * 2 + 0.01f, "twice that while he is open, not " + (before - d.getHealth()));
+		ServerPlayer friend = fighter(h, d); // his field is worn down by each of them for themselves
+		d.hurt(h.getLevel().damageSources().playerAttack(friend), 1.0e6f);
+		friend.discard();
+		h.assertTrue(before - d.getHealth() > shut && before - d.getHealth() <= d.most() * 2 + 0.01f, "more than " + shut + " while he is open, not " + (before - d.getHealth()));
 		h.assertTrue(!d.getType().canSerialize(), "he is never written to disk");
 		d.discard();
 		p.discard();

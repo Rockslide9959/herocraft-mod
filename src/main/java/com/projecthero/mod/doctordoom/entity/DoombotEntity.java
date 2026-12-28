@@ -211,6 +211,13 @@ public class DoombotEntity extends Monster {
 		return false;
 	}
 
+	/** v0.18.11: something else to do than hunting players: {@code t} is whoever it would hunt, or null. True = this tick is taken. */
+	public interface Job {
+		boolean tick(ServerLevel level, DoombotEntity bot, LivingEntity t);
+	}
+
+	public Job job;
+
 	protected LivingEntity findTarget(ServerLevel level) {
 		LivingEntity t = getTarget();
 		if (t != null && t.isAlive() && DoomCombat.mayHit(this, t) && t.distanceToSqr(this) < 48 * 48) {
@@ -236,6 +243,9 @@ public class DoombotEntity extends Monster {
 			return;
 		}
 		LivingEntity t = findTarget(level);
+		if (job != null && action() == IDLE && job.tick(level, this, t)) {
+			return;
+		}
 		if (t == null) {
 			idle(level);
 			entityData.set(ACTION, IDLE);

@@ -789,13 +789,13 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 	public void theBurnoutAfterProminenceLocksEverything(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.0);
-		Zombie z = zombie(helper, 4.5, 3.5, 300);
+		Zombie z = zombie(helper, 4.5, 3.5, 900);
 		HellflameMoves.prominenceBurn(p);
 		int n = HellflameMoves.prominenceForTest(p, true);
 		helper.assertTrue(n == 1, "the detonation hit");
-		// v0.17.7 City tier: the blast is 23 now (was 45), so on a 300-health target x1.3 stays under the 10% boss cap
-		float hit = taken(z, 300);
-		helper.assertTrue(hit >= HellflameConfig.PROM_BLAST_DAMAGE * 0.9f && hit <= 300 * HellflameConfig.BOSS_MAX_FRACTION_PER_HIT + EPS,
+		// v0.18.11: the blast is 45 again; on a 900-health boss x1.3 stays under the 10% boss cap
+		float hit = taken(z, 900);
+		helper.assertTrue(hit >= HellflameConfig.PROM_BLAST_DAMAGE * 0.9f && hit <= 900 * HellflameConfig.BOSS_MAX_FRACTION_PER_HIT + EPS,
 				"the blast lands whole and never past the 10% boss cap, took " + hit);
 		helper.assertTrue(HellflameMoves.burntOut(p) && Hellflame.burntOut(p), "burnt out");
 		helper.assertTrue(HellflameMoves.coolDown(p) == -1 && Quirks.overloaded(p), "Heat Vent is refused while burnt out");

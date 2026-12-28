@@ -102,7 +102,7 @@ public final class GeokinesisHandlers {
 
 	// ---- R ----
 	public static final float ROCK_DAMAGE = 12.0f;
-	public static final float BOULDER_DAMAGE = 15.0f; // v0.17.7 City (was 26)
+	public static final float BOULDER_DAMAGE = 26.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	/** A lifted boulder is thrown by itself after this long. */
 	public static final int BOULDER_MAX_HOLD = 8 * 20;
 	// ---- G ----
@@ -129,7 +129,7 @@ public final class GeokinesisHandlers {
 	public static final float QUAKE_DAMAGE = 14.0f;
 	public static final double QUAKE_RADIUS = 10.0;
 	public static final int QUAKE_SLOW_TICKS = 4 * 20;
-	public static final float SPIKE_DAMAGE = 15.0f; // v0.17.7 City (was 18)
+	public static final float SPIKE_DAMAGE = 18.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double SPIKE_LENGTH = 12.0;
 	// ---- V ----
 	public static final int WALL_WIDTH = 5;
@@ -168,7 +168,7 @@ public final class GeokinesisHandlers {
 	public static final float COST_FISSURE = 40.0f;
 	public static final double FISSURE_LENGTH = 20.0;
 	public static final int FISSURE_DEPTH = 3;
-	public static final float FISSURE_DAMAGE = 15.0f; // v0.17.7 City (was 16)
+	public static final float FISSURE_DAMAGE = 16.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final int FISSURE_TICKS = 5 * 20;
 	public static final int FISSURE_CD = 14 * 20;
 	/** Hold V -- Stone Dome: a radius-4 dome of the local stone closes round you for 8 s. */

@@ -806,7 +806,7 @@ public final class TeleportationHandlers {
 		set(p, "ambush", 0);
 		AMBUSH_REENTRANT.set(true);
 		try {
-			victim.hurt(source, Math.max(amount, com.projecthero.mod.hero.power.MutationDamage.cap(amount * AMBUSH_MULTIPLIER))); // v0.17.7: never past the cap
+			victim.hurt(source, amount * AMBUSH_MULTIPLIER);
 		} finally {
 			AMBUSH_REENTRANT.set(false);
 		}

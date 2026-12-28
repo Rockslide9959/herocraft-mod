@@ -211,7 +211,7 @@ public class AmethystEntity extends HaazarethEntity {
 	/** What a soul brought back to her. */
 	void fed(ServerLevel level) {
 		if (!down() && action() != HEADLESS) {
-			heal(getMaxHealth() * 0.04f);
+			heal(getMaxHealth() * 0.02f);
 			DoomFx.forced(level, BLUE, position().add(0, 1.2, 0), 12, 0.4, 0.05);
 			sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.4f, 0.7f);
 		}

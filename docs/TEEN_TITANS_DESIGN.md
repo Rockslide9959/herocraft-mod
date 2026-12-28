@@ -288,6 +288,9 @@ sea form (`BeastBoyForms.aquatic`: dolphin, shark, octopus, whale); the helper i
 
 ## Beast Boy: v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it and `BeastBoyConfig.MAX_HIT` is gone; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 The user placed Beast Boy in the **City** tier (melee 11-14, abilities 11-15, ultimate 25-30 a hit). Numbers only (`BeastBoyConfig`);
 keys, cooldowns, stamina and animations unchanged. The form bites / punches count as melee, the big forms (T-Rex, elephant, whale) at
 the top of the range.

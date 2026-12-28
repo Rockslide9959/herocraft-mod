@@ -75,6 +75,7 @@ public final class HeliodorRenderer extends HumanoidMobRenderer<HeliodorEntity, 
 		return switch (e.action()) {
 			case HeliodorEntity.BOLTS -> Hex.inOut(t, 2, HeliodorEntity.BOLT_FIRST, HeliodorEntity.BOLTS_END - 8, HeliodorEntity.BOLTS_END);
 			case HeliodorEntity.MIND -> Hex.inOut(t, 0, 12, HeliodorEntity.SCREAM + 8, HeliodorEntity.MIND_END);
+			case HeliodorEntity.SNARE -> Hex.inOut(t, 0, 10, HeliodorEntity.SNARE_END - 10, HeliodorEntity.SNARE_END);
 			case HeliodorEntity.HALL -> .7f;
 			case HeliodorEntity.SLASH -> .5f;
 			default -> 0;
@@ -95,7 +96,7 @@ public final class HeliodorRenderer extends HumanoidMobRenderer<HeliodorEntity, 
 			hex.begin(e.getPosition(partial), entityRenderDispatcher.camera.getPosition(), entityRenderDispatcher.camera.getLeftVector(), entityRenderDispatcher.camera.getUpVector(), (e.tickCount + partial) / 20f);
 			float a = Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot) * Mth.DEG_TO_RAD;
 			for (int s = -1; s <= 1; s += 2) {
-				net.minecraft.world.phys.Vec3 p = e.getPosition(partial).add(-Mth.sin(a) * .55 + s * Mth.cos(a) * .42, e.action() == HeliodorEntity.MIND ? 1.95 : 1.4, Mth.cos(a) * .55 + s * Mth.sin(a) * .42);
+				net.minecraft.world.phys.Vec3 p = e.getPosition(partial).add(-Mth.sin(a) * .55 + s * Mth.cos(a) * .42, e.action() == HeliodorEntity.MIND || e.action() == HeliodorEntity.SNARE && since(e, partial) < HeliodorEntity.SNARE_AT ? 1.95 : 1.4, Mth.cos(a) * .55 + s * Mth.sin(a) * .42);
 				hex.flame(p, .15f, k, .4f, 16, 3, 8, 20 + s, Hex.SCARLET);
 			}
 			hex.flush(stack, buffers);
@@ -153,6 +154,7 @@ public final class HeliodorRenderer extends HumanoidMobRenderer<HeliodorEntity, 
 				WIND = ScenePose.REST.arms(v(.7, .7, -.5), v(-.3, -.8, .4)).legs(v(.1, -1, -.25), v(-.1, -1, .25)).body(-.35, -.05, 0),
 				CUT = ScenePose.REST.arms(v(-.7, -.4, .8), v(-.5, -.8, -.2)).legs(v(.1, -1, .4), v(-.1, -1, -.35)).body(.4, .22, 0),
 				SCREAM = ScenePose.REST.arms(v(.75, .75, .2), v(-.75, .75, .2)).body(0, -.12, 0).head(.25, 0, 0),
+				PULL = ScenePose.REST.arms(v(.25, -.85, .6), v(-.25, -.85, .6)).legs(v(.14, -1, .25), v(-.14, -1, -.2)).body(0, .35, 0).head(-.25, 0, 0),
 				HURT = ScenePose.REST.arms(v(.3, -.9, .5), v(-.2, -.4, .8)).legs(v(.12, -1, .3), v(-.12, -1, -.2)).body(0, .5, .1).head(-.4, 0, .15);
 
 		public Model(ModelPart root) {
@@ -168,6 +170,8 @@ public final class HeliodorRenderer extends HumanoidMobRenderer<HeliodorEntity, 
 						: ScenePose.mix(ScenePose.mix(WIND, CUT, Hex.clamp((t - HeliodorEntity.SLASH_HIT + 2) / 4)), CALM, Hex.smooth(HeliodorEntity.SLASH_HIT + 5, HeliodorEntity.SLASH_END, t));
 				case HeliodorEntity.BOLTS -> ScenePose.mix(CALM, CAST, Hex.inOut(t, 0, 12, HeliodorEntity.BOLTS_END - 8, HeliodorEntity.BOLTS_END));
 				case HeliodorEntity.MIND -> ScenePose.mix(CALM, SCREAM, Hex.inOut(t, 0, 14, HeliodorEntity.MIND_END - 10, HeliodorEntity.MIND_END));
+				case HeliodorEntity.SNARE -> t < HeliodorEntity.SNARE_AT ? ScenePose.mix(CALM, SCREAM, Hex.out(Hex.clamp(t / 14))) // the thread goes up, then she tears it down
+						: ScenePose.mix(ScenePose.mix(SCREAM, PULL, Hex.out(Hex.clamp((t - HeliodorEntity.SNARE_AT) / 5))), CALM, Hex.smooth(HeliodorEntity.SNARE_END - 12, HeliodorEntity.SNARE_END, t));
 				case HeliodorEntity.DAGGER -> ScenePose.mix(CUT, CALM, Hex.smooth(HeliodorEntity.STAB + 4, HeliodorEntity.DAGGER_END, t));
 				case HeliodorEntity.STUN, HeliodorEntity.FLEE -> HURT;
 				default -> CALM;

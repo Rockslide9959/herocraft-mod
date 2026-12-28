@@ -87,7 +87,7 @@ public final class SymbioteAbilityManager {
 	private static final float LEAP_RAM_DAMAGE = 15.0f;
 
 	private static final double TENDRIL_STRIKE_RANGE = 30.0;
-	private static final float TENDRIL_STRIKE_DAMAGE = 12.0f; // v0.17.7 City tier: was 15 (a 1 s spam move, under the Slam)
+	private static final float TENDRIL_STRIKE_DAMAGE = 15.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 12.0
 	private static final double SWEEP_RANGE = 9.0;
 	private static final double SWEEP_CONE_DOT = 0.35;
 	private static final float SWEEP_DAMAGE = 11.0f; // v0.17.7 City tier: was 8 (+0-2 random)
@@ -1429,7 +1429,7 @@ public final class SymbioteAbilityManager {
 
 	/** Strikes count as "in a row" while each lands within 4 s of the last (the cooldown is 1.5 s). */
 	private static final int STRIKE_CHAIN_WINDOW = 80;
-	public static final float SLAM_DAMAGE = 15.0f; // v0.17.7 City tier: was 22
+	public static final float SLAM_DAMAGE = 22.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	private static final float SLAM_SPLASH_DAMAGE = 11.0f; // v0.17.7 City tier: was 6
 	private static final double SLAM_SPLASH_RADIUS = 2.5;
 	/** playerId -> {strikes in a row that found something, game time of the last}. */
@@ -1440,8 +1440,8 @@ public final class SymbioteAbilityManager {
 	private static final int SPEAR_FULL_CHARGE = 20;
 	private static final int SPEAR_MAX_HOLD = 60;
 	public static final double SPEAR_RANGE = 10.0;
-	public static final float SPEAR_MIN_DAMAGE = 11.0f; // v0.17.7 City tier: was 14
-	public static final float SPEAR_MAX_DAMAGE = 15.0f; // v0.17.7 City tier: was 26
+	public static final float SPEAR_MIN_DAMAGE = 14.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 11.0
+	public static final float SPEAR_MAX_DAMAGE = 26.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	private static final int SPEAR_PIN_TICKS = 20;
 	/** playerId -> game time the Spear's charge began. */
 	private static final Map<Integer, Long> SPEAR = new ConcurrentHashMap<>();
@@ -1462,10 +1462,10 @@ public final class SymbioteAbilityManager {
 	private static final int CD_DIVE = 120;             // 6 s
 	private static final double DIVE_MIN_HEIGHT = 2.5;
 	private static final double DIVE_RADIUS = 4.5;
-	public static final float DIVE_BASE_DAMAGE = 11.0f; // v0.17.7 City tier: was 12
-	private static final float DIVE_MAX_BONUS = 4.0f; // v0.17.7 City tier: was 12 (max 15, was 24)
-	/** v0.17.7 City tier: the Dive Bomb adds this a block fallen (was 0.8). */
-	private static final float DIVE_PER_BLOCK = 0.4f;
+	public static final float DIVE_BASE_DAMAGE = 12.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 11.0
+	private static final float DIVE_MAX_BONUS = 12.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 4.0
+	/** The Dive Bomb adds this a block fallen. */
+	private static final float DIVE_PER_BLOCK = 0.8f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 0.4
 	private static final int DIVE_MAX_TICKS = 80;
 	/** playerId -> {start y, start tick}. */
 	private static final Map<Integer, double[]> DIVE = new ConcurrentHashMap<>();
@@ -1494,7 +1494,7 @@ public final class SymbioteAbilityManager {
 
 	private static final int CD_MAW = 100;              // 5 s
 	private static final double MAW_RANGE = 5.0;
-	public static final float MAW_DAMAGE = 15.0f; // v0.17.7 City tier: was 18
+	public static final float MAW_DAMAGE = 18.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final float MAW_BIOMASS = 12.0f;
 
 	private static final int CD_DEVOUR = 400;           // 20 s
@@ -1502,7 +1502,7 @@ public final class SymbioteAbilityManager {
 	public static final float DEVOUR_THRESHOLD = 0.25f;
 	public static final float DEVOUR_BIOMASS = 40.0f;
 	private static final float DEVOUR_HOST_HEAL = 6.0f;
-	public static final float HEAVY_BITE_DAMAGE = 15.0f; // v0.17.7 City tier: was 30
+	public static final float HEAVY_BITE_DAMAGE = 30.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	private static final float HEAVY_BITE_BIOMASS = 20.0f;
 	/** Ticks the tongue takes to drag the prey into the maw. */
 	public static final int DEVOUR_PULL_TICKS = 14;

@@ -75,9 +75,9 @@ public class UndeadBulletGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void bulletNumbers(GameTestHelper helper) {
-		// v0.17.7 City tier: was 7 / 12 / 20
-		helper.assertTrue(UndeadBulletConfig.FINGER_DAMAGE == 11f && UndeadBulletConfig.HAND_DAMAGE == 13f && UndeadBulletConfig.ARM_DAMAGE == 15f,
-				"Finger 11, Hand 13, Arm 15");
+		// v0.18.11: the Arm is 20 again; Finger and Hand keep the raised 11 / 13
+		helper.assertTrue(UndeadBulletConfig.FINGER_DAMAGE == 11f && UndeadBulletConfig.HAND_DAMAGE == 13f && UndeadBulletConfig.ARM_DAMAGE == 20f,
+				"Finger 11, Hand 13, Arm 20");
 		helper.assertTrue(UndeadBulletConfig.RANGE == 60.0, "60 block range");
 		helper.assertTrue(UndeadBulletConfig.ARM_HOLD == 20, "hold R one second for the arm");
 		for (String id : new String[] { UndeadAbilities.PARTS_BULLET, UndeadAbilities.PARTS_BULLET_HAND, UndeadAbilities.PUNCH }) {
@@ -169,7 +169,7 @@ public class UndeadBulletGameTests implements FabricGameTest {
 		UndeadAbilities.startPunch(p);
 		UndeadAbilities.throwPunch(p);
 		fly(helper, p, UndeadPartEntity.STYLE_PUNCH);
-		helper.assertTrue(Math.abs(z.getHealth() - (200f - 39f)) < 0.01f, "the arm: 15 (" + z.getHealth() + ")");
+		helper.assertTrue(Math.abs(z.getHealth() - (200f - 44f)) < 0.01f, "the arm: 20 (" + z.getHealth() + ")");
 		helper.succeed();
 	}
 

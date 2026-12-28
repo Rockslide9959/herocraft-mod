@@ -129,7 +129,7 @@ public final class ComboMoves {
 			FallingBlockEntity rock = FallingBlockEntity.fall(level, BlockPos.containing(at), Blocks.COBBLESTONE.defaultBlockState());
 			rock.setPos(at.x, at.y, at.z);
 			rock.dropItem = false;
-			rock.setHurtsEntities(3.0f, 15); // v0.17.7 City: max 15 a boulder (was 22)
+			rock.setHurtsEntities(3.0f, 22); // v0.18.11 (user: old strengths back): the tiers had 15
 			rock.setDeltaMovement(look.add(side).normalize().scale(1.6).add(0, 0.25, 0));
 			rock.hurtMarked = true;
 		}
@@ -150,7 +150,7 @@ public final class ComboMoves {
 			AbilityHelpers.burst(level, at.add(0, 1, 0), ParticleTypes.ELECTRIC_SPARK, 6, 0.4);
 		}
 		for (LivingEntity e : hit) {
-			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, 15.0f); // v0.17.7 City (was 18)
+			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, 18.0f); // v0.18.11 (user: old strengths back): the tiers had 15
 			AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, 60, 3);
 		}
 		SafeTeleport.blink(p, flat, 14.0);
@@ -181,7 +181,7 @@ public final class ComboMoves {
 		MutationVisuals.play(p, "summon_ground");
 		Vec3 c = p.position();
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, c, 8.0)) {
-			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, AbilityHelpers.freeze(p), 15.0f); // v0.17.7 City (was 16)
+			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, AbilityHelpers.freeze(p), 16.0f); // v0.18.11 (user: old strengths back): the tiers had 15
 			AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, 120, 5);
 			e.setTicksFrozen(Math.max(e.getTicksFrozen(), 300));
 		}
@@ -204,7 +204,7 @@ public final class ComboMoves {
 			AbilityHelpers.burst(level, at, ParticleTypes.FLAME, 10, 0.5);
 		}
 		for (LivingEntity e : hit) {
-			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, AbilityHelpers.fire(p), 15.0f); // v0.17.7 City (was 16)
+			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, AbilityHelpers.fire(p), 16.0f); // v0.18.11 (user: old strengths back): the tiers had 15
 			e.igniteForSeconds(6);
 		}
 		AbilityHelpers.launchSelf(p, look.scale(2.6));

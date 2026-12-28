@@ -535,11 +535,11 @@ public class SpiderManGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	// ---------------- v0.17.7 City tier ----------------
+	// ---------------- v0.18.11 old strengths back ----------------
 
-	/** Every damaging move's number sits in City's ranges, a real Uppercut-sized hit lands as one, and a webbed bonus stops at 30. */
+	/** The abilities keep their raised numbers, Web Blossom is 40 again, and the webbed bonus lands on top of it in full (no limit of 30). */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void cityTierDamageAndCap(GameTestHelper helper) {
+	public void webBlossomLandsInFullWithTheWebbedBonus(GameTestHelper helper) {
 		var m = com.projecthero.mod.spider.SpiderManConfig.moves();
 		float[] abilities = {m.webBomb.damage, m.impactWeb.damage, m.zipKick.damage, m.uppercut.damage, m.spiderCounter.damage,
 				m.webWhip.damage, m.grabHurl.damage, m.swingThrow.damage};
@@ -547,7 +547,7 @@ public class SpiderManGameTests implements FabricGameTest {
 			helper.assertTrue(d >= 11f && d <= 15f, "a Spider-Man ability inside City's 11-15, got " + d);
 		}
 		helper.assertTrue(m.webStrike.damage >= 11f && m.webStrikeFinisher <= 14f, "Web Strike combo inside City's melee 11-14");
-		helper.assertTrue(m.webBlossom.damage >= 25f && m.webBlossom.damage <= 30f, "Web Blossom (ultimate) inside 25-30, got " + m.webBlossom.damage);
+		helper.assertTrue(m.webBlossom.damage == 40f, "Web Blossom is 40 again, got " + m.webBlossom.damage);
 
 		ServerPlayer player = survivalMockPlayer(helper);
 		ExperimentalPowers.grant(player, adhesion());
@@ -563,14 +563,14 @@ public class SpiderManGameTests implements FabricGameTest {
 		com.projecthero.mod.hero.power.AbilityHelpers.hurt(player, z, m.uppercut.damage);
 		float lost = before - z.getHealth();
 		helper.assertTrue(lost >= 11f * 0.9f && lost <= 15f, "an Uppercut-sized hit lands inside City's range, lost " + lost);
-		// standing in a cobweb: +40%, but never past MAX_HIT
+		// standing in a cobweb: +40%, all of it (40 -> 56, less the zombie's 2 armour)
 		helper.setBlock(new BlockPos(1, 2, 3), net.minecraft.world.level.block.Blocks.COBWEB);
 		z.invulnerableTime = 0;
 		float b2 = z.getHealth();
 		com.projecthero.mod.hero.power.AbilityHelpers.hurt(player, z, m.webBlossom.damage);
 		float lost2 = b2 - z.getHealth();
-		helper.assertTrue(lost2 > m.webBlossom.damage * 0.95f && lost2 <= com.projecthero.mod.spider.SpiderManConfig.MAX_HIT + 0.01f,
-				"webbed x1.4 is capped at 30, lost " + lost2);
+		helper.assertTrue(lost2 > 50f && lost2 <= 56.01f,
+				"the webbed x1.4 lands in full, lost " + lost2);
 		helper.succeed();
 	}
 

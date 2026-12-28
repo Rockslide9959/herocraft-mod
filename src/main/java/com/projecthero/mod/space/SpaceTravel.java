@@ -101,8 +101,14 @@ public final class SpaceTravel {
 			vel = Vec3.ZERO; // a teleport, not a speed
 		}
 		SpaceOxygen.tick(p);
+		if (com.projecthero.mod.incursion.ClosedSpace.watch(p)) {
+			return; // v0.18.11: an Incursion, and they had no business out there
+		}
 		if (com.projecthero.mod.space.rocket.Rockets.inFlight(p)) {
 			return; // v0.18.2: the rocket takes its crew across itself
+		}
+		if (p.isAlive() && com.projecthero.mod.incursion.other.OtherEarth.over(p, pos, vel, now, now - LAST_MOVE.getOrDefault(p.getUUID(), Long.MIN_VALUE / 2) < COOLDOWN)) {
+			return; // v0.18.11: during an Incursion the way up leads to the other Earth, and from there back home
 		}
 		if (com.projecthero.mod.server.DimensionLocks.capHeight(p)) {
 			return; // v0.18.2 (user): space is locked -- nobody climbs past the cap

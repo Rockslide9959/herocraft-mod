@@ -43,6 +43,11 @@ public final class Hex {
 	private int lits, overs;
 	private long[] order = new long[4096];
 
+	/** How far {@code p} is from the camera. */
+	double away(Vec3 p) {
+		return p.distanceTo(eye);
+	}
+
 	Vec3 camRight() {
 		return camRight;
 	}
@@ -94,6 +99,25 @@ public final class Hex {
 			if (buffers instanceof MultiBufferSource.BufferSource b) {
 				b.endBatch(SaiyanAuraRenderType.GLOW);
 			}
+		}
+	}
+
+	/** The same shapes seen through whatever stands in front of them. */
+	void through(PoseStack stack, MultiBufferSource.BufferSource buffers) {
+		PoseStack.Pose m = stack.last();
+		var type = com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType.STAGE;
+		VertexConsumer vc = buffers.getBuffer(type);
+		for (int i = 0; i < lits; i++) {
+			put(vc, m, lit, i * QUAD);
+		}
+		for (int i = 0; i < overs; i++) {
+			put(vc, m, over, i * QUAD);
+		}
+		boolean tested = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST); // the type itself only leaves it as it is
+		com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+		buffers.endBatch(type);
+		if (tested) {
+			com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
 		}
 	}
 

@@ -258,7 +258,7 @@ public final class ZeroGravityConfig {
 	/** ...hangs at most this long (Shift+C again drops it sooner), then falls on her aim: 15 in radius 4 (x the band). */
 	public static final int BOMB_HOLD_TICKS = 100;
 	public static final double BOMB_AIM_RANGE = 28.0;
-	public static final float BOMB_DAMAGE = 15f;
+	public static final float BOMB_DAMAGE = 20f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double BOMB_RADIUS = 4.0;
 	public static final int BOMB_COOLDOWN = 400;
 	/** Its Nausea sting, x the touch's ({@code perFloat}): the whole slab's weight in one go. */
