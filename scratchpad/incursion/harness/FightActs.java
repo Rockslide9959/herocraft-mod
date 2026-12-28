@@ -417,10 +417,27 @@ final class FightActs {
 			}
 			throne = true;
 		}));
+		at(160, () -> server(p -> { // whoever joins wakes in the camp first
+			double x = com.projecthero.mod.incursion.battleworld.Lands.originX(com.projecthero.mod.incursion.battleworld.BattleworldState.get(p.server).epoch);
+			for (int i = 0; i < BOTS.size(); i++) {
+				ServerPlayer q = BOTS.get(i).p;
+				Cinematics.stop(q);
+				q.setGameMode(GameType.SURVIVAL);
+				q.teleportTo(p.serverLevel(), x + .5 + i * 1.5, 122, 129.5, 180, 0);
+			}
+		}));
 		at(100, () -> server(p -> p.server.getCommands().performPrefixedCommand(BOTS.get(0).p.createCommandSourceStack().withPermission(4), "battleworld sources")));
 		at(60, () -> server(p -> StoryActs.door(BOTS.get(0).p)));
 		at(40, () -> server(p -> StoryActs.door(BOTS.get(0).p)));
-		at(900, () -> server(p -> {
+		for (int i = 0; i < 3; i++) { // they don't watch the scenes
+			at(150, () -> server(p -> {
+				for (Bot b : BOTS) {
+					System.out.println("[HARNESS] " + b.p.level().dimension().location() + " " + b.p.blockPosition() + " scene " + Cinematics.scene(b.p));
+					Cinematics.stop(b.p);
+				}
+			}));
+		}
+		at(60, () -> server(p -> {
 			p.teleportTo(com.projecthero.mod.doctordoom.ThroneWorld.level(p.server), com.projecthero.mod.incursion.battleworld.GodArena.O.getX(), 112, 24, 180, 35);
 			report("begins");
 			watched = BOTS.get(BOTS.size() - 1).p.getUUID();

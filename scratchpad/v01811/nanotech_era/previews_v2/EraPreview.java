@@ -15,7 +15,7 @@ import javax.imageio.ImageIO;
  *   java -cp out EraPreview film  <tex dir> <skin> <16..20> <out.rgb|->       (plan prints the captions' times)
  *   java -cp out EraPreview side  <tex dir> <skin> <16..20> <out.rgb|->       one of the five side by side
  */
-final class EraPreview extends NanoFilm {
+class EraPreview extends NanoFilm {
 	static final int S = 4;
 	static final int HEAD = NanoRig.HEAD, BODY = NanoRig.BODY, RARM = NanoRig.RARM, LARM = NanoRig.LARM, RLEG = NanoRig.RLEG;
 	static final int R = NanoRig.R, F = NanoRig.F, L = NanoRig.L, B = NanoRig.B, T = NanoRig.T, D = NanoRig.D;
@@ -170,7 +170,15 @@ final class EraPreview extends NanoFilm {
 	}
 
 	// ---------------------------------------------------------------- the chest unit, in the suit's colours
+	/** The unit as the films and comics have it (NanoUnits). It waits lit, opens, and as the breastplate grows it rides up on it and closes: it is the suit's reactor. */
 	void chestUnit() {
+		double[] in = switch (mark) { case 16 -> new double[] { 1.75, .45 }; case 17 -> new double[] { .42, .22 }; case 18 -> new double[] { .22, .3 }; case 19 -> new double[] { .14, .2 }; default -> new double[] { .40, .10 }; };
+		double up = sm((t - in[0]) / in[1]), wake = mark == 17 ? .26 : .02, k = sm((t - wake) / .12);
+		unit2(mark, .24 + .38 * up - (mark == 17 && !off ? .1 * Math.exp(-sq((t - .24) / .03)) : 0), k * (1 - up), .82 + .18 * k + .6 * Math.exp(-sq((t - wake - .08) / .06)), 0);
+	}
+	void unit2(int m, double clear, double open, double lit, double sink) { NanoUnits.draw((p, lo, hi, bev, c, e) -> { metal = e == null ? .30f : .04f; shine = 26; float a = e == null ? 0 : 1; if (e == null) e = c; slab(p, lo, hi, bev, a > 0 ? .1f : c[0], a > 0 ? .1f : c[1], a > 0 ? .1f : c[2], a * e[0], a * e[1], a * e[2]); }, m, 20.4, clear, open, lit, sink, HOT); }
+	/** Version 1, only for the comparison sheet. */
+	void chestUnitOld() {
 		double[] in = switch (mark) { case 16 -> new double[] { 1.75, .45 }; case 17 -> new double[] { .42, .22 }; case 18 -> new double[] { .22, .3 }; case 19 -> new double[] { .14, .2 }; default -> new double[] { .40, .10 }; };
 		double sink = sm((t - in[0]) / in[1]); if (sink >= 1) return; double wake = mark == 17 ? .26 : .02, open = sm((t - wake) / .12) * (mark == 17 ? 1 : .5), lit = .12 + .88 * sm((t - wake) / .1) + .8 * Math.exp(-sq((t - wake - .08) / .06)), y = 20.4, dn = sink * 1.35, bs = .22 - dn * .35; float l = (float) lit, a = HOT[0], b = HOT[1], c = HOT[2]; metal = .30f; shine = 26; if (off && t < .02) { l = .12f; }
 		if (mark == 17 && !off) bs -= .1 * Math.exp(-sq((t - .24) / .03));
@@ -191,6 +199,9 @@ final class EraPreview extends NanoFilm {
 		M[LARM] = turn(new double[] { -ox, -1, oz - breath }, 0); M[RLEG] = turn(new double[] { .055, -1, .03 }, 0); M[NanoRig.LLEG] = turn(new double[] { -.055, -1, -.05 }, 0); M[HEAD] = euler(-chin + breath * .5, 0); M[BODY] = euler(0, 0);
 	}
 
+	/** For stills (UnitSheet): begin, draw something, end. */
+	void begin(double time, double[] cam) { t = time; off = false; clock = 0; Arrays.fill(z, 0); Arrays.fill(col, 0); Arrays.fill(emi, 0); stand(); camera(new double[] { cam[0], cam[1], cam[2] }, cam[3], cam[4], cam[5], cam[6]); shadows(); }
+	byte[] end() { down = true; byte[] b = finish(); down = false; return b; }
 	byte[] draw(double time, boolean away, double clk, double[] cam) {
 		t = time; off = away; clock = clk; Arrays.fill(z, 0); Arrays.fill(col, 0); Arrays.fill(emi, 0); stand(); camera(new double[] { cam[0], cam[1], cam[2] }, cam[3], cam[4], cam[5], cam[6]); shadows();
 		switch (mark) { case 16 -> extremis(); case 17 -> bleedingEdge(); case 18 -> endoSym(); case 19 -> modelPrime(); default -> godkiller(); } chestUnit(); down = true; return finish(); // "down": without the Mk XII's cloak at the end
@@ -208,11 +219,14 @@ final class EraPreview extends NanoFilm {
 	}
 	static double[] view(boolean side) { double d = Math.toRadians(1); return new double[] { 0, 16.3, 0, 30 * d, 8 * d, side ? 78 : 70, 30 * d }; }
 
+	static int[][] LOOKS = { { 0xC9A24A, 0x3A3436, 0xFFB050 }, { 0x9F1B13, 0x4A4A52, 0x89CFFF }, { 0xC4D2E0, 0x343A44, 0xE8FBFF }, { 0xE0AC50, 0x7A1430, 0x35E8FF }, { 0xDC1F23, 0x333439, 0xFAD058 } };
+	static void look(int m) { float[][] cs = new float[3][3]; for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) cs[i][k] = lin(LOOKS[m - 16][i] >> (16 - 8 * k) & 255); PLATE = cs[0]; DARK = cs[1]; HOT = cs[2]; }
+
 	public static void main(String[] a) throws Exception {
 		mark = Integer.parseInt(a[3]); DUR = DURS[mark - 16]; boolean side = a[0].equals("side");
 		if (a[0].equals("plan")) { double at = 0; String last = ""; for (Shot s : shots(false)) { if (!s.text.equals(last)) System.out.println(at + "|" + s.text); last = s.text; at += s.len; } System.out.println(at + "|"); return; }
 		suit = ImageIO.read(new File(a[1], "mark_" + mark + ".png")); glow = ImageIO.read(new File(a[1], "mark_" + mark + "_glowmask.png")); skin = ImageIO.read(new File(a[2]));
-		int[][] looks = { { 0xC9A24A, 0x3A3436, 0xFFB050 }, { 0x9F1B13, 0x4A4A52, 0x89CFFF }, { 0xC4D2E0, 0x343A44, 0xE8FBFF }, { 0xE0AC50, 0x7A1430, 0x35E8FF }, { 0xDC1F23, 0x333439, 0xFAD058 } }; float[][] cs = new float[3][3]; for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) cs[i][k] = lin(looks[mark - 16][i] >> (16 - 8 * k) & 255); PLATE = cs[0]; DARK = cs[1]; HOT = cs[2];
+		look(mark);
 		surface(); if (mark == 16) veins(); if (mark == 19) hexes(); times(); PLATE_OF = new int[PX.size()]; for (NanoRig.Plate p : NanoRig.PLATES) for (int i = p.u0() * S; i < p.u1() * S; i++) for (int j = p.v0() * S; j < p.v1() * S; j++) PLATE_OF[AT[p.part()][p.f()][i][j]] = p.id();
 		System.err.println("mark " + mark + ": last pixel at " + PX.stream().mapToDouble(c -> c.when).max().getAsDouble() + " of " + DUR + ", " + HEXES.size() + " hexagons, veins " + PX.stream().filter(c -> c.isVein).count() + " far " + VEIN_FAR);
 		int th = Integer.getInteger("threads", 6); ExecutorService ex = Executors.newFixedThreadPool(th); ThreadLocal<EraPreview> f = ThreadLocal.withInitial(EraPreview::new); double[] cam = view(side);
