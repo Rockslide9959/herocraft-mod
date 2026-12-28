@@ -227,6 +227,32 @@ public final class IronManDrones {
 		return drone;
 	}
 
+	/** v0.18.11 Mind Link: {@code suit} (standing, {@code player}'s own, checked by {@code MindLink}) is his body until the link breaks; then it goes on with {@code after}. */
+	public static IronManDroneEntity mindLink(ServerPlayer player, com.projecthero.mod.ironman.entity.IronManSentryEntity suit, com.projecthero.mod.ironman.entity.SentryDuty after) {
+		ServerLevel level = player.serverLevel();
+		String id = suit.suitId();
+		float energy = suit.reactorCharge(), integrity = suit.integrity();
+		Vec3 at = suit.position();
+		float yaw = suit.getYRot();
+		ItemStack[] pieces = { ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY };
+		for (ItemStack s : suit.packIntoCrate()) {
+			for (int i = 0; i < 4; i++) {
+				if (s.getItem() instanceof ArmorItem a && a.getType() == IronManDroneEntity.TYPES[i]) {
+					pieces[i] = s;
+				}
+			}
+		}
+		IronManDroneEntity drone = IronManDroneEntity.create(level, player, id, pieces, IronManEnergy.FULL, integrity, null, at, yaw);
+		drone.becomeMind(after, energy);
+		level.addFreshEntity(drone);
+		DRONES.put(player.getUUID(), drone);
+		sendLink(player, drone.getId(), true);
+		IronManSounds.play(drone, IronManSounds.POWER_UP, 1.0f, 1.2f);
+		IronManSounds.play(player, IronManSounds.POWER_UP, 0.6f, 1.6f);
+		player.displayClientMessage(Component.translatable("message.projecthero.ironman.mind.linked", Component.translatable(drone.suit().nameKey())).withStyle(ChatFormatting.GOLD), true);
+		return drone;
+	}
+
 	private static void fail(ServerPlayer player, String key, IronManSuit suit) {
 		player.displayClientMessage(Component.translatable(key, Component.translatable(suit.nameKey()))
 				.withStyle(ChatFormatting.RED), true);
@@ -293,11 +319,16 @@ public final class IronManDrones {
 		if (d == null) {
 			return;
 		}
-		d.beginReturn();
+		boolean mind = d.mind();
+		if (mind) {
+			d.standUp();
+		} else {
+			d.beginReturn();
+		}
 		sendLink(player, d.getId(), false);
 		if (messageKey != null) {
 			IronManSuit suit = d.suit();
-			player.displayClientMessage(Component.translatable(messageKey,
+			player.displayClientMessage(Component.translatable(mind ? messageKey.replace(".drone.", ".mind.") : messageKey,
 					suit != null ? Component.translatable(suit.nameKey()) : Component.literal(d.suitId()))
 					.withStyle(ChatFormatting.GOLD), true);
 		}

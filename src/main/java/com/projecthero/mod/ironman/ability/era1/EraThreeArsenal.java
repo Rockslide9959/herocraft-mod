@@ -129,6 +129,7 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_X_LASERS, ExtremisArsenal.LASER_ENERGY, ExtremisArsenal.LASER_COOLDOWN_TICKS, ExtremisArsenal.LASER_DAMAGE, p -> false);
 		put(ArmourySpec.W_X_THOUGHT, ExtremisArsenal.THOUGHT_ENERGY, ExtremisArsenal.THOUGHT_COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_X_SPLIT, com.projecthero.mod.ironman.extremis.ExtremisCall.SPLIT_ENERGY, com.projecthero.mod.ironman.extremis.ExtremisCall.SPLIT_COOLDOWN_TICKS, 0f, p -> false);
+		put(ArmourySpec.W_X_MIND, com.projecthero.mod.ironman.extremis.MindLink.ENERGY, com.projecthero.mod.ironman.extremis.MindLink.COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_AIRSTRIKE, STRIKE_ENERGY, STRIKE_COOLDOWN_TICKS, STRIKE_DAMAGE, EraThreeArsenal::airstrike);
 	}
 

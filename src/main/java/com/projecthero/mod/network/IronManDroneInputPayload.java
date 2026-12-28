@@ -26,6 +26,8 @@ public record IronManDroneInputPayload(float forward, float strafe, float yaw, f
 	public static final int FIRE = 8;
 	/** C pressed: close the link. */
 	public static final int END = 16;
+	/** Mind Link: G and Z. */
+	public static final int ROCKETS = 32, UNIBEAM = 64;
 
 	public static final CustomPacketPayload.Type<IronManDroneInputPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "iron_man_drone_input"));

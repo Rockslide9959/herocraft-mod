@@ -109,3 +109,17 @@ Previews first. The build uses plain stand-ins until the user says yes.
 - `Extremis.active` = has it, no dampener or cuffs, no EMP in the last 8 s (Mk XII Blackout, the EMP Burst, Ultron Prime's Network Override). Only then:
   - 1 health every 2 s out of fights; in the Mk XVI 1 every second, in a fight every 2 s
   - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125), 30 integrity a second, 8 in a fight
+
+## Part 4: N (`ExtremisCall`, `Undersheath`)
+- N reaches the server as both edges of slot 8; held 9 ticks (0.45 s) is a hold. Without the virus N does nothing new; Shift+N stays Stark Gear.
+- **Tap: the inner suit.** Out in 1.2 s, in in 1.0 s, 0.7 s in a fight. +10 armour, Resistance I, softens a fall. R: weak repulsor, 9 damage, 24 blocks, 0.8 s. X: boosted jump, 1.5 s. An attachment, never an item, no armour slot.
+- **Hold: the Mk XVI.** From where it stands, from a platform or out of his pack, with every called suit's own flight at 3x the pace. Chests and other storage: session suit-calls' code, once it is on master.
+- **Hold again:** it flies back where it stood (place, facing and mode); called off a platform it goes to one; no way back: into his pack. The inner suit stays.
+- **Armour Split** (wheel): the armour steps off and fights beside him for 15 s, then comes back on; hold N calls it back early; 45 s, 40 energy.
+- The look is a stand-in: `UndersheathLayer.Look` gets a progress 0..1, and `STAND_IN` fades a flat matte gold in. The approved look replaces that one object.
+
+## Part 5: Mind Link (`MindLink`, on the old Remote Pilot)
+- Wheel, needs the virus, 40 energy, 30 s. The standing suit he looks at, else the nearest one, up to 92 blocks (less on a server with a small view distance). No Hulkbusters, no suit that is fallen, broken, lent or on an errand.
+- The `IronManSentryEntity` becomes an `IronManDroneEntity` with `mind()` set, with the same four stacks; `standUp()` is the only way back and makes it the same suit again, which flies back to its spot, mode or saved order.
+- Kit: that suit's own Repulsor Blast (click or R), three rockets (G, 16 each, 5 s), Unibeam (Z, 45, 10 s). It takes damage 1:1, as when it stands guard.
+- His body stays in the armour it wears, with nothing extra. The link breaks on: V or C, any hit on him, death, another dimension, logging out, a dampener or EMP, too far away, or the suit breaking (then it stays where it broke). After a restart the suit stands there again.

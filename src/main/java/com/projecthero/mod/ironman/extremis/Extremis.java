@@ -103,6 +103,7 @@ public final class Extremis {
 	public static void tick(ServerPlayer p) {
 		Undersheath.tick(p);
 		ExtremisCall.tick(p);
+		MindLink.tick(p);
 		if (p.tickCount % 20 != 0 || !p.isAlive() || !active(p)) {
 			return;
 		}

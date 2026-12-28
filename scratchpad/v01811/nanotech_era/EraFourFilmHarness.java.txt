@@ -99,6 +99,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(EraFourFilmHarness::tick);
+		var last = net.minecraft.resources.ResourceLocation.withDefaultNamespace("film_last");
+		ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, last);
+		ClientTickEvents.END_CLIENT_TICK.register(last, mc -> { // held keys are read from the real keyboard there, which a film has not got
+			if (stick != null && mc.player != null && com.projecthero.mod.client.ironman.IronManDroneClient.piloting()) {
+				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+						new com.projecthero.mod.network.IronManDroneInputPayload(stick[0], stick[1], mc.player.getYRot(), mc.player.getXRot(), (int) stick[2]));
+			}
+		});
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
 			frame();
 			if (inside) {
@@ -998,6 +1006,76 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 5;
 	}
 
+	private static float[] stick;
+
+	/** Mind Link: into a Mk IX that stands ahead, seen from outside, then through its eyes; a hit on his body ends it. */
+	private static int mind(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				p.getInventory().clearContent();
+				com.projecthero.mod.ironman.extremis.Extremis.give(p);
+				wear(p);
+				home(p);
+				List<ItemStack> all = new ArrayList<>();
+				for (var ty : TYPES) {
+					ItemStack s = new ItemStack(IronManItems.armor("mark_9", ty));
+					IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_9"), IronManEnergy.maxIntegrity("mark_9"));
+					all.add(s);
+				}
+				com.projecthero.mod.ironman.entity.IronManSentryEntity.standInCrate(p.serverLevel(), p.getUUID(), "mark_9", all, b(0, 0, -6), 180f, IronManEnergy.maxIntegrity("mark_9")).setCrated(false);
+			});
+		});
+		at(t + 30, () -> {
+			mobs(mc, false, 3, -24, 0, -26, -3, -24);
+			cam(b(5, 3.5, 4), b(0, 1.2, -4));
+			record("mind_link", 1);
+			label = "Mind Link, V: into the suit that stands there";
+		});
+		at(t + 45, () -> server(mc, p -> System.out.println("[HARNESS] pick " + IronManArmoury.selectWeapon(p, ArmourySpec.W_X_MIND))));
+		at(t + 50, () -> key(mc, V, false, true));
+		at(t + 53, () -> key(mc, V, false, false));
+		at(t + 60, () -> stick = new float[] { 0f, 0f, 1f });
+		at(t + 72, () -> stick = new float[] { 0f, 0f, 0f });
+		at(t + 80, () -> {
+			label = "Through its eyes: Repulsor, rockets (G), Unibeam (Z)";
+			camPos = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> System.out.println("[HARNESS] linked " + com.projecthero.mod.ironman.extremis.MindLink.linked(p)));
+		});
+		at(t + 95, () -> stick = new float[] { 1f, 0f, 0f });
+		at(t + 105, () -> stick = new float[] { 0f, 0f, 0f });
+		at(t + 112, () -> key(mc, R, false, true));
+		at(t + 114, () -> key(mc, R, false, false));
+		at(t + 135, () -> key(mc, G, false, true));
+		at(t + 137, () -> key(mc, G, false, false));
+		at(t + 165, () -> key(mc, Z, false, true));
+		at(t + 167, () -> key(mc, Z, false, false));
+		at(t + 190, () -> log(mc, "mind"));
+		at(t + 195, () -> {
+			label = "His body is hit: he is pulled back, the suit flies to its spot";
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(5, 3.5, 4), b(0, 1.2, -4));
+		});
+		at(t + 210, () -> server(mc, p -> {
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), 4f);
+			System.out.println("[HARNESS] linked after the hit " + com.projecthero.mod.ironman.extremis.MindLink.linked(p));
+		}));
+		at(t + 300, () -> {
+			rec = null;
+			stick = null;
+			server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(80)).forEach(e -> {
+				System.out.println("[HARNESS] stands at " + e.position().subtract(b(0, 0, 0)) + " mode " + e.mode());
+				e.discard();
+			}));
+		});
+		return t + 310;
+	}
+
 	private static void holdN(Minecraft mc, int t, int ticks, String text, Vec3 cam, Vec3 look) {
 		at(t, () -> {
 			label = text;
@@ -1436,6 +1514,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
 					case "serum" -> serum(mc, k);
 					case "nkey" -> nkey(mc, k);
+					case "mind" -> mind(mc, k);
 					case "boss2" -> fight(mc, k, "boss fight with the virus", "projecthero:thragg", 1, 45);
 					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
 					default -> k;
