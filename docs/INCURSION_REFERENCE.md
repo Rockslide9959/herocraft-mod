@@ -105,7 +105,7 @@ edge under the light.
 | `SuperiorEntity` | His fight (three stages) and his help. Never saved; `IncursionState` keeps answer, health left and time down |
 | `WebPaths` | Where he can swing: a free curve, something real to fix the web to, a wall or roof to land on. No state |
 | `SuperiorWebEntity`, `SpiderBotEntity` | Web shot, bomb, net, mine and the web that ties; the three kinds of robots |
-| client `RoofGlow` | The glowing roof and its beam: drawn, no blocks, so older Earths have it too. On while `OtherEarth.GUIDED` (synced) is set: until he has answered |
+| client `RoofGlow` | The glowing roof and its beam: drawn, no blocks, so older Earths have it too. Houses round the arrival square hide the roof, so `hidden()` draws its edge and beam through them (`Hex.through`, no depth test) from 30 blocks on. On while `OtherEarth.GUIDED` (synced) is set: until he has answered |
 | `WebTrap`, `WebBarPayload` | The bar to break free. Part 6 uses it for the theft: `WebTrap.wrap(player, whatHappensWhenLost)` |
 | `SuperiorSuitItem`, `SuperiorArmsItem`, `SuperiorGear` | What players get, and what it does by itself |
 | `OtherScenes`, client `SuperiorFx` | Scenes 6a and 6b, in the previews' numbers |
@@ -113,7 +113,7 @@ edge under the light.
 | client `Strands`, `OtherClient` | Webs and solid one-colour shapes; suit, arms on players, web bar, the sign, the Earths in the sky |
 
 - The answer is thrown once per Incursion (`superiorHelpsChance`), when the first player reaches the roof of the laboratory.
-- Arriving says only where to go ("Go to the glowing rooftop"), never whose Earth it is, and only until he has answered.
+- Arriving says only where to go ("Go to the glowing rooftop"), never whose Earth it is, and only until he has answered. It comes 50 ticks after arriving (before that the loading screen hides it), and they are turned towards the roof.
 - **How he moves.** Between two attacks he nearly always swings to another place (`changesPlace`): a wall (`PERCH`, the arms hold and climb it),
   a roof, or straight into `KICK`, `SWOOP` (through somebody) or `ZIP`. The thread always ends on a block or on the sign. The other hand may shoot.
 - **Flyers** (`aloft`: nothing within 3.2 blocks under them): `ZIP` up along a web, `AIR` (three blows), `SLAM` (their flight is switched off once, they
@@ -137,7 +137,7 @@ edge under the light.
 stages 3 and 4), `siege` (the castle played).
 
 His fight: `spmoves` (each move), `spglow` (the roof from everywhere), `spfight:<kryptonian|sentry|thor>[:fly][:film]` (a scripted hero with that power fights him; the
-log says how long he lasted and what he did). S tiers call a hit off and deal themselves a smaller one, so `Entity.hurt` says "missed": `SuperiorEntity.strike` looks at their health instead.
+log says how long he lasted and what he did). S tiers call a hit off and deal themselves a smaller one, so `Entity.hurt` says "missed": `SuperiorEntity.strike` looks at their health instead (they lose at least 22% of the hit, others 33%).
 
 Battleworld: `bwscenes` (scenes, every place, the camp's screens), `bwwar`, `bwgod`, `bwsave` (compares every block, chest and animal of the
 old world before, during and after, with a restart in the middle).
