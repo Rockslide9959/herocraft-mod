@@ -67,7 +67,7 @@ import net.minecraft.world.phys.Vec3;
 public final class MicroRepeaterCall {
 	/** Mk VI ({@code mark_2}), Mk VII Centurion ({@code mark_6}), Mk VIII Space ({@code mark_vii}), Mk IX Inferno ({@code mark_9}). */
 	public static final Set<String> SUITS = java.util.stream.Stream.concat(java.util.stream.Stream.of("mark_2", "mark_6", "mark_vii", "mark_9"),
-			EraThree.SUITS.stream()).collect(java.util.stream.Collectors.toUnmodifiableSet()); // v0.18.11: + Era III
+			java.util.stream.Stream.concat(EraThree.SUITS.stream(), java.util.stream.Stream.of(EraFour.EXTREMIS))).collect(java.util.stream.Collectors.toUnmodifiableSet()); // v0.18.11: + Era III
 	/** How far in front of the pad's centre the suit stands once it has stepped off (blocks). */
 	public static final double STEP_DISTANCE = 1.1;
 	/**

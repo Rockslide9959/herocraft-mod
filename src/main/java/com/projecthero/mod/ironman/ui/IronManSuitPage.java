@@ -231,6 +231,11 @@ public final class IronManSuitPage {
 				line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(ch.nameKey()),
 						stats(ch.damage() * 2f, ch.cooldownTicks(), IronManComicKit.energyCost(ch.id()), 0f, false), ch.descKey());
 			}
+			if (slot == 4 && com.projecthero.mod.ironman.ability.era1.EraFourExtremis.SUIT.equals(suit.id())) {
+				IronManComicKit.Move bombs = IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_ID); // v0.18.11: Z held
+				line(out, Component.translatable(P + "move.hold_for", label, seconds(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_HOLD_TICKS)).getString(), Component.translatable(bombs.nameKey()),
+						stats(bombs.damage(), bombs.cooldownTicks(), IronManComicKit.energyCost(bombs.id()), 0f, false), bombs.descKey());
+			}
 			if (key.shift() != null) {
 				move(out, suit, "[Shift+" + label + "]", key.shift());
 			}
@@ -544,11 +549,12 @@ public final class IronManSuitPage {
 		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11: nanites instead of integrity
 			com.projecthero.mod.ironman.suit.EraFour.Def d = com.projecthero.mod.ironman.suit.EraFour.def(suit.id());
 			out.add(bullet(Component.translatable(P + "passive.nanites", fmt(d.nanites()))));
-			out.add(bullet(Component.translatable(P + "passive.shrug", Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG * 100), Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG_BARE * 100),
-					fmt(d.stoppedPerNanite()), at[0], at[1])));
+			out.add(bullet(Component.translatable(P + "passive.stops", at[0], at[1], IronManComicText.roman(suit.resistanceAmplifier() + 1),
+					com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1), fmt(d.stoppedPerNanite()))));
 		} else if (suit.mirrorsDamage()) {
 			out.add(bullet(Component.translatable(P + "passive.mirror", at[0], at[1],
-					roman(suit.resistanceAmplifier() + 1), fmt(suit.maxIntegrity()))));
+					IronManComicText.roman(suit.resistanceAmplifier() + 1), com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1),
+					fmt(Math.round(com.projecthero.mod.ironman.suit.SuitDefence.of(suit.id()).wear() * 100) / 10.0), fmt(suit.maxIntegrity()))));
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.shield", at[0], at[1], fmt(suit.maxIntegrity()))));
 		}

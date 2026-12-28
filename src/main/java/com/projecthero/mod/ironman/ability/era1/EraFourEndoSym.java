@@ -47,7 +47,7 @@ public final class EraFourEndoSym {
 	public static final int LASH_TARGETS = 5, LASH_TICKS = 12, LASH_COOLDOWN_TICKS = 60;
 	public static final double LASH_RANGE = 10.0;
 
-	public static final float SWARM_DAMAGE = 8f, SWARM_NANITES = 450f, SWARM_ENERGY = 60f, SWARM_SHRUG = 0.6f;
+	public static final float SWARM_DAMAGE = 8f, SWARM_NANITES = 450f, SWARM_ENERGY = 60f;
 	public static final int SWARM_TICKS = 100, SWARM_EVERY = 10, SWARM_TARGETS = 4, SWARM_COOLDOWN_TICKS = 700;
 	public static final double SWARM_RANGE = 24.0;
 

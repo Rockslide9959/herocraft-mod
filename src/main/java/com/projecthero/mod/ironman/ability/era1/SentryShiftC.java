@@ -26,10 +26,11 @@ public final class SentryShiftC {
 	/** The suits whose hold is Sentry Mode through this class (the Mk VII has its own). */
 	public static final Set<String> SUITS = plusEraThree(EraTwoMk8Moves.SUIT, "mark_9", EraTwoHulkbusterMoves.SUIT); // v0.17.7: + the Hulkbuster (its old hold-C sentry); v0.18.11: + every Era III suit
 
-	/** {@code ids} and every Era III suit. */
+	/** {@code ids}, every Era III suit and the Mk XVI Extremis. */
 	static Set<String> plusEraThree(String... ids) {
 		Set<String> out = new java.util.LinkedHashSet<>(java.util.List.of(ids));
 		out.addAll(com.projecthero.mod.ironman.suit.EraThree.SUITS);
+		out.add(com.projecthero.mod.ironman.suit.EraFour.EXTREMIS);
 		return java.util.Collections.unmodifiableSet(out);
 	}
 

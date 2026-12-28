@@ -8,7 +8,7 @@ import com.projecthero.mod.hero.ReleaseGate;
 
 /**
  * v0.18.11 Iron Man ERA III, the SENTRY AGE (plan + every move: {@code docs/IRONMAN_ERA3_PLAN.md}). This class is the one place
- * that says which Era III suits exist, what they look like and every suit-level number (armour, integrity, energy, flight side,
+ * that says which Era III suits exist, what they look like and every suit-level number (integrity, energy, flight side,
  * Sentry Mode, the C call). The moves' own numbers are named constants in each suit's moves class ({@code ability.era1.EraThree*}).
  *
  * <p>To add the next suit: one {@link #put} line here, its flight line in {@code FlightSpeeds}, its {@code ArmourySpec} row, its kit
@@ -39,25 +39,24 @@ public final class EraThree {
 	}
 
 	/**
-	 * One suit. {@code armour} = helmet / chest / legs / boots; {@code resistance} = the full-suit Resistance level (2 = II);
-	 * {@code melee} = the bare punch bonus.
+	 * One suit (its protection is {@link SuitDefence}'s). {@code melee} = the bare punch bonus.
 	 */
-	public record Def(String id, int mark, int tech, String look, int[] armour, float toughness, int resistance, float integrity,
+	public record Def(String id, int mark, int tech, String look, float integrity,
 			float energy, float regen, float melee, SentryDef sentry) {
 	}
 
 	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
 	static {
-		put(new Def(SENTINEL, 11, 5, SENTINEL, new int[] { 5, 9, 8, 4 }, 5.0f, 2, 2000f, 2200f, 3.0f, 9f,
+		put(new Def(SENTINEL, 11, 5, SENTINEL, 2000f, 2200f, 3.0f, 9f,
 				new SentryDef(24.0, 18f, 30, 10f, 100)));
-		put(new Def(WRAITH, 12, 5, WRAITH, new int[] { 4, 9, 7, 4 }, 4.0f, 1, 1300f, 1900f, 3.0f, 9f,
+		put(new Def(WRAITH, 12, 5, WRAITH, 1300f, 1900f, 3.0f, 9f,
 				new SentryDef(20.0, 15f, 30, 0f, 0)));
-		put(new Def(STARBOUND, 13, 5, STARBOUND, new int[] { 4, 9, 7, 4 }, 4.5f, 1, 1600f, 2100f, 3.0f, 9f,
+		put(new Def(STARBOUND, 13, 5, STARBOUND, 1600f, 2100f, 3.0f, 9f,
 				new SentryDef(48.0, 22f, 40, 0f, 0)));
-		put(new Def(LEGION, 14, 5, LEGION, new int[] { 5, 9, 8, 5 }, 5.0f, 2, 1800f, 2400f, 3.5f, 9f,
+		put(new Def(LEGION, 14, 5, LEGION, 1800f, 2400f, 3.5f, 9f,
 				new SentryDef(24.0, 20f, 30, 0f, 0)));
-		put(new Def(HULKBUSTER, 15, 5, HULKBUSTER, new int[] { 5, 10, 9, 6 }, 6.0f, 2, 2600f, 2800f, 3.0f, 26f,
+		put(new Def(HULKBUSTER, 15, 5, HULKBUSTER, 2600f, 2800f, 3.0f, 26f,
 				new SentryDef(20.0, 24f, 40, 0f, 0)));
 	}
 
@@ -102,6 +101,20 @@ public final class EraThree {
 
 	public static boolean is(String suitId) {
 		return suitId != null && DEFS.containsKey(suitId);
+	}
+
+	/** The Mk XVI Extremis stands guard like an Era III suit: the farthest reach of them all. */
+	private static final SentryDef EXTREMIS = new SentryDef(32.0, 22f, 30, 12f, 100);
+
+	/** A suit of real plates that stands on its own, runs on its own reactor there and comes when it is called: every Era III suit and the Mk XVI. */
+	public static boolean standing(String suitId) {
+		return is(suitId) || EraFour.EXTREMIS.equals(suitId);
+	}
+
+	/** Its numbers in Sentry Mode, or null when it isn't a {@link #standing} suit. */
+	public static SentryDef sentry(String suitId) {
+		Def d = def(suitId);
+		return d != null ? d.sentry() : EraFour.EXTREMIS.equals(suitId) ? EXTREMIS : null;
 	}
 
 	/** The armour set to draw for {@code setOrSuitId} (itself for everything that is not an Era III suit). */

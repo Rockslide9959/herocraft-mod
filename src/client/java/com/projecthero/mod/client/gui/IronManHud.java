@@ -885,6 +885,17 @@ public final class IronManHud {
 		} else if (mk8Weapon != null) {
 			other = mk8Weapon;
 		}
+		// v0.18.11 Mk XVI: Z held = the Smart Bombs; their cooldown is the lower bar, and the hold fills the cell
+		boolean bombs = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraFourExtremis.SUIT.equals(suitId);
+		if (bombs) {
+			other = com.projecthero.mod.ironman.ability.IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_ID);
+			if (Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown()) {
+				zHeldSince = zHeldSince < 0L ? now : zHeldSince;
+				hold(s, i, Math.min(1f, (now - zHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_HOLD_TICKS));
+			} else {
+				zHeldSince = -1L;
+			}
+		}
 		String cdKey = suitId + "/" + shown.cooldownKey();
 		Long readyAt = state.abilityReadyAt.get(cdKey);
 		long left = readyAt == null ? 0 : Math.max(0, readyAt - now);
@@ -1084,9 +1095,6 @@ public final class IronManHud {
 		} else {
 			// v0.18.11 Era III: a count on the C cell (the suits the Legion Command leads)
 			long led = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) : 0L;
-			if (com.projecthero.mod.ironman.suit.EraFour.is(suitId) && com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) == Long.MAX_VALUE && !offline) {
-				VanillaHudExtras.tint(s, i, 0x50FFA030); // the Extremis Surge is running
-			}
 			if (led > 0L && !offline) {
 				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e3." + suitId + ".6", led).getString());
 			}
@@ -1193,6 +1201,7 @@ public final class IronManHud {
 
 	/** v0.16.7 (user): the game time this client started holding plain C on a hold-C suit (Hulkbuster / Mk VII), or -1. */
 	private static long cHeldSince = -1L;
+	private static long zHeldSince = -1L;
 
 	private static boolean isActive(Player player, TonyStarkState state, String abilityId, long now) {
 		if (IronManAbilities.MOB_HIGHLIGHT_TOGGLE.equals(abilityId)) {

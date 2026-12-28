@@ -500,7 +500,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 					new ItemStack(com.projecthero.mod.ironman.item.IronManItems.AI_CORE)),
 					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.parts"));
 		}
-		// v0.18.11 Era IV: one info page per nanotech suit, one for the canister
+		// v0.18.11 Era IV: one info page per suit, one for the canister
 		for (String id : com.projecthero.mod.ironman.suit.EraFour.SUITS) {
 			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
 			for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
@@ -509,7 +509,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				}
 			}
 			registration.addItemStackInfo(pieces, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_" + id),
-					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era4"));
+					net.minecraft.network.chat.Component.translatable(
+							com.projecthero.mod.ironman.suit.EraFour.nano(id) ? "projecthero.jei.ironman_era4" : "projecthero.jei.ironman_era3.call"));
 		}
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.NANITE_CANISTER),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.nanite_canister"));
@@ -542,7 +543,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			registration.addItemStackInfo(pieces, suit.mirrorsDamage()
 					? net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_armour",
 							net.minecraft.network.chat.Component.translatable(suit.nameKey()), at[0], at[1],
-							suit.resistanceAmplifier() >= 0 ? (suit.resistanceAmplifier() == 1 ? "II" : "I") : "-", integrity)
+							com.projecthero.mod.ironman.ui.IronManComicText.roman(suit.resistanceAmplifier() + 1),
+							com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1), integrity)
 					: net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_armour_shield",
 							net.minecraft.network.chat.Component.translatable(suit.nameKey()), at[0], at[1], integrity));
 		}

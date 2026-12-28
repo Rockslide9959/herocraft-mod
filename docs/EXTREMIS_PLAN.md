@@ -66,3 +66,25 @@ Power dampeners and EMPs cut the link: inner suit back in, no calling with N, no
 
 ## 6. Suit-ups: LOOK NOT APPROVED YET
 Previews first. The build uses plain stand-ins until the user says yes.
+
+---
+
+# As built
+
+## Part 1: the Mk XVI is plates (`EraFourExtremis`, `MachineHack`)
+- `EraFour.is` = the five Era IV suits, `EraFour.nano` = the four made of nanites. `EraThree.standing` / `EraThree.sentry` = every plate suit with the Era III Sentry Mode, the Mk XVI among them.
+- 2200 integrity, wear 0.6 per point the wearer takes, 2400 energy, Resistance III. No repair of its own (that is the virus). Old suits keep their share: 40% nanites = 40% integrity. One still folded in the chest unit is handed back.
+- Sentry Mode: reach 32, Repulsor Blast 22 every 1.5 s, four rockets of 12 every 5 s.
+
+| Key | Move | Numbers (my picks) |
+|---|---|---|
+| G | Interface Blade | 32, reach 5, 2 s, 14 energy. A machine it touches is hacked for 15 s, three at most: shots of 9 every 0.8 s, 24 blocks |
+| Shift+G | Sonic Blast | 30, cone 12 blocks / 35° each side, stun 2.5 s (boss, player: slowed 1 s), 9 s, 28 energy |
+| hold Z (0.5 s) | Smart Bombs | 6 x 13, 30 blocks, 10 s, 32 energy, no block damage |
+| X | Hyper Burst | 30 blocks at 3 a tick, 24 to everyone passed, 5 s, 18 energy |
+| Shift+X | Mach 3 Punch | 24 blocks, 55, 12 s, 34 energy; he flies to a boss |
+| C | Nanosprites | radius 5, 6 s; no attacks for 4 s (boss, player 1.5 s, once a cloud); 1 damage a second, never kills; 17 s, 30 energy |
+| Shift+C | Full-Form Repulsor | 44, radius 9, 0.5 s charge, 16 s, 45 energy |
+
+- Hacked: the machine's own mind is off (`setNoAi`) and `MachineHack` moves and fires it, the same for every kind (Ultron's bots, Doombots, Sentinels, spider bots, Stark drones). `HeroTargets.ownerOf` names the hacker, so nobody on his side shoots it. Bosses, structures, shield carriers and anything over 4 blocks tall can't be hacked. A tag gives it its mind back if it is unloaded meanwhile.
+- Move visuals: `ArsenalEntity` kinds SONIC, SPRITES, NOVA, MAGNET.

@@ -27,8 +27,8 @@ public final class IronManComicText {
 		return v == Math.floor(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
 	}
 
-	private static String roman(int n) {
-		return n == 1 ? "I" : n == 2 ? "II" : n == 3 ? "III" : String.valueOf(n);
+	public static String roman(int n) {
+		return n == 1 ? "I" : n == 2 ? "II" : n == 3 ? "III" : n == 4 ? "IV" : n <= 0 ? "-" : String.valueOf(n);
 	}
 
 	/** v0.17.7: "total / t toughness-total  (helmet/chest/legs/boots)", e.g. "20 / t8  (3/8/6/3)". */
@@ -72,10 +72,11 @@ public final class IronManComicText {
 		// v0.17.7 (user, one armour system): no suit absorbs a share any more -- it loses the damage you take; the Hulkbuster's
 		// shield takes every hit itself
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"),
-				Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suit.id()) ? "screen.projecthero.ironman_comic.shrug" : suit.mirrorsDamage() ? "screen.projecthero.ironman_comic.mirror"
+				Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suit.id()) ? "screen.projecthero.ironman_comic.nanite_cost" : suit.mirrorsDamage() ? "screen.projecthero.ironman_comic.mirror"
 						: "screen.projecthero.ironman_comic.shield").getString()));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.resistance"), suit.mirrorsDamage() && suit.resistanceAmplifier() >= 0
-				? Component.translatable("screen.projecthero.ironman_comic.resistance_value", roman(suit.resistanceAmplifier() + 1)).getString()
+				? Component.translatable("screen.projecthero.ironman_comic.resistance_value", roman(suit.resistanceAmplifier() + 1),
+						com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1)).getString()
 				: Component.translatable("screen.projecthero.ironman_comic.resistance_none").getString()));
 		if (suit.hasReactor()) {
 			// v0.16.7 (user) Era I / Era II: the reactor is back -- capacity and regen

@@ -52,7 +52,7 @@ public class IronManV01430GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** v0.14.31: gunfire does nothing to an Iron Man wearer; every mark totals 70% knockback resistance. */
+	/** v0.14.31: gunfire does nothing to an Iron Man wearer; only the Hulkbusters resist knockback. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void ironManArmourIsBulletproofAndResistsKnockback(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
@@ -74,7 +74,7 @@ public class IronManV01430GameTests implements FabricGameTest {
 			for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
 				kb += ((ArmorItem) IronManItems.armor(suit.id(), t)).getMaterial().value().knockbackResistance();
 			}
-			float want = "mark_8".equals(suit.id()) ? 1.0f : 0.7f; // v0.16.1: the Hulkbuster is fully knockback immune
+			float want = "mark_8".equals(suit.id()) ? 1.0f : "hulkbuster_2".equals(suit.id()) ? 0.7f : 0f; // v0.18.11 (user): diamond, none; // v0.16.1: the Hulkbuster is fully knockback immune
 			h.assertTrue(Math.abs(kb - want) < 1.0e-4f, suit.id() + " full-suit knockback resistance must be " + want + ", got " + kb);
 		}
 		h.assertTrue(com.projecthero.mod.ironman.ability.IronManAbilities.REPULSOR_RANGE == 50.0, "repulsors reach 50 blocks");

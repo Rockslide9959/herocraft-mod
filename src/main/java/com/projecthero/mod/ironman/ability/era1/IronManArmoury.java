@@ -136,7 +136,7 @@ public final class IronManArmoury {
 
 	/** v0.18.11 Era IV: energy an energy shield loses per point it stops. */
 	static final float SHIELD_ENERGY_PER_DAMAGE = 0.8f;
-	/** v0.18.11: the prototype's shield is a shell of hot nanites. */
+	/** v0.18.11: the Extremis Repulsor Shield, a hot orange. */
 	public static final ForceBubble.Style SHIELD_STYLE_EXTREMIS = new ForceBubble.Style(0x9A5A2A, 0xFFB050, 0xFFE0A0,
 			new DustParticleOptions(new org.joml.Vector3f(1f, 0.55f, 0.16f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(0.8f, 0.4f, 0.12f), 2.2f), ArmourySpec.SHIELD_RADIUS);
@@ -223,7 +223,11 @@ public final class IronManArmoury {
 			} else {
 				EraOneMk3Moves.tap(spec.flashId(), (p, suit, m) -> repulsorFlash(p));
 			}
-			EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> armRocket(p, spec) != null);
+			if (EraFourExtremis.SUIT.equals(spec.suit())) {
+				IronManEraOne.register(spec.rocketId(), (p, suit, m, pressed) -> EraFourExtremis.zKey(p, suit, pressed)); // tap Arm Rocket, hold Smart Bombs
+			} else {
+				EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> armRocket(p, spec) != null);
+			}
 			IronManEraOne.register(spec.unibeamId(), (p, suit, m, pressed) -> unibeamKey(p, spec, pressed));
 			IronManEraOne.register(spec.weaponId(), (p, suit, m, pressed) -> weaponKey(p, spec, pressed));
 			IronManEraOne.register(spec.wheelId(), (p, suit, m, pressed) -> wheelKey(p, spec, pressed));
@@ -239,7 +243,7 @@ public final class IronManArmoury {
 	public static boolean selfManaged(String moveId) {
 		for (ArmourySpec.Spec spec : ArmourySpec.all()) {
 			if (moveId.equals(spec.repulsorId()) || moveId.equals(spec.unibeamId()) || moveId.equals(spec.weaponId())
-					|| moveId.equals(spec.wheelId())) {
+					|| moveId.equals(spec.wheelId()) || EraFourExtremis.SUIT.equals(spec.suit()) && moveId.equals(spec.rocketId())) {
 				return true;
 			}
 		}

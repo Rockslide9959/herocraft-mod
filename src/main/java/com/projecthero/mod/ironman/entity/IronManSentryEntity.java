@@ -4305,7 +4305,7 @@ public class IronManSentryEntity extends Entity {
 		if (taken <= 0f || integrity <= 0f || lendStage != LEND_WORN || !com.projecthero.mod.ironman.IronManDamage.absorbable(source)) {
 			return 0f;
 		}
-		float lost = Math.min(integrity, taken);
+		float lost = Math.min(integrity, taken * com.projecthero.mod.ironman.IronManDamage.hullShare(suit()));
 		setIntegrity(integrity - lost);
 		struck(friend, integrity <= 0f);
 		return lost;

@@ -78,11 +78,9 @@ public final class IronManPassives {
 		com.projecthero.mod.combat.MeleeBonus.reconcile(player);
 		set(player, Attributes.ATTACK_KNOCKBACK, ATK_KB, 0.3 * markScale * frac,
 				AttributeModifier.Operation.ADD_VALUE, frac >= 0.75 && markScale >= 3);
-		// v0.17.7 (user): the heavy Mk I shrugs off knockback (EraOneMk1Moves.KNOCKBACK_RESISTANCE)
-		double kbRes = suit != null && "mark_1".equals(suit.id()) ? com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.KNOCKBACK_RESISTANCE
-				: 0.10 + 0.06 * markScale;
-		set(player, Attributes.KNOCKBACK_RESISTANCE, KB_RES, kbRes,
-				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0);
+		// v0.18.11 (user): diamond armour, so only the two Hulkbusters stand firm
+		set(player, Attributes.KNOCKBACK_RESISTANCE, KB_RES, 0.10 + 0.06 * markScale,
+				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0 && suit != null && com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id()));
 		set(player, Attributes.BLOCK_INTERACTION_RANGE, REACH, 1.0,
 				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0);
 		set(player, Attributes.BLOCK_BREAK_SPEED, MINE, 0.5 + 0.4 * markScale,
@@ -128,23 +126,19 @@ public final class IronManPassives {
 			player.hurtMarked = true;
 		}
 
-		// v0.11.13: a full, powered suit with a resistanceAmplifier (Mark 2) grants a standing Resistance
-		// effect -- refreshed every tick like the helmet's Night Vision, so it disappears on its own the
-		// instant the suit comes off/depowers instead of lingering.
-		int resistance = suit == null ? -1 : suit.resistanceAmplifier();
-		// v0.17.7 (user, one armour system for every suit): Resistance I with the FULL suit on (Resistance II in the Mk IX, none
-		// in the Hulkbuster) as an infinite ambient effect; taken off the moment a piece comes off / the suit ejects, and swapped
-		// when the level changes (Mk IX -> Mk I). A Resistance potion from elsewhere at least as strong is left alone (only our
-		// ambient / hidden / no-icon instance is ever removed or replaced).
+		// v0.18.11 (user): the whole suit gives the Resistance SuitDefence says (this player's own level), as an infinite ambient effect:
+		// taken off the moment a piece comes off / the suit ejects, swapped when the level changes. A Resistance from elsewhere at
+		// least as strong is left alone (only our ambient / hidden / no-icon instance is ever removed or replaced): the higher counts.
+		int resistance = suit == null ? -1 : com.projecthero.mod.ironman.suit.SuitDefence.resistance(player, suit.id()) - 1;
 		boolean wantResistance = powered && resistance >= 0 && frac >= 1.0;
 		// v0.18.11 Era IV: bare limbs protect nobody -- the legs' and feet's armour goes with them, an empty suit has none at all
 		int nanites = suit == null ? com.projecthero.mod.ironman.nanite.Nanites.WHOLE : com.projecthero.mod.ironman.nanite.Nanites.stage(player, suit.id());
-		int[] plates = com.projecthero.mod.ironman.suit.EraFour.ARMOUR;
+		com.projecthero.mod.ironman.suit.SuitDefence.Row row = com.projecthero.mod.ironman.suit.SuitDefence.of(suitId);
+		int[] plates = row.armour();
 		set(player, Attributes.ARMOR, NANITE_ARMOUR, nanites == com.projecthero.mod.ironman.nanite.Nanites.EMPTY ? -(plates[0] + plates[1] + plates[2] + plates[3]) : -(plates[2] + plates[3]),
 				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0 && nanites >= com.projecthero.mod.ironman.nanite.Nanites.STRIPPED);
-		set(player, Attributes.ARMOR_TOUGHNESS, NANITE_TOUGHNESS, -com.projecthero.mod.ironman.suit.EraFour.TOUGHNESS * (nanites == com.projecthero.mod.ironman.nanite.Nanites.EMPTY ? 4 : 2),
+		set(player, Attributes.ARMOR_TOUGHNESS, NANITE_TOUGHNESS, -row.toughness() * (nanites == com.projecthero.mod.ironman.nanite.Nanites.EMPTY ? 4 : 2),
 				AttributeModifier.Operation.ADD_VALUE, frac >= 1.0 && nanites >= com.projecthero.mod.ironman.nanite.Nanites.STRIPPED);
-		wantResistance &= nanites < com.projecthero.mod.ironman.nanite.Nanites.STRIPPED;
 		MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
 		boolean ours = res != null && res.isAmbient() && !res.isVisible() && !res.showIcon()
 				&& (res.isInfiniteDuration() || res.getDuration() <= RESISTANCE_REFRESH_TICKS);

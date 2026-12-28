@@ -1579,9 +1579,9 @@ public class HeroPackGameTests implements FabricGameTest {
 	public void mark2IsDiamondLevelArmor(GameTestHelper helper) {
 		net.minecraft.world.item.ArmorMaterial material = com.projecthero.mod.ironman.item.IronManArmorMaterials.MARK_2.value();
 		int total = material.defense().values().stream().mapToInt(Integer::intValue).sum();
-		helper.assertTrue(total == 24, "the Mk VI (mark_2) is 4/9/7/4 = 24 (v0.17.7 user), was " + total);
-		helper.assertTrue(material.toughness() == 3.0f,
-				"the Mk VI (mark_2) toughness should be 3 (v0.17.7 user), was " + material.toughness());
+		helper.assertTrue(total == 20, "the Mk VI (mark_2) is diamond, 20 (v0.18.11 user), was " + total);
+		helper.assertTrue(material.toughness() == 2.0f,
+				"the Mk VI (mark_2) toughness should be 2 (v0.18.11 user), was " + material.toughness());
 		helper.succeed();
 	}
 

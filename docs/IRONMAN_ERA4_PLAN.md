@@ -1,5 +1,7 @@
 # Iron Man Era IV: Nanotech, Mk XVI to Mk XX (approved 2026-12-27)
 
+> **2026-12-28: the Mk XVI is no longer a nanotech suit.** It is real plates with integrity and has its own moves: `docs/EXTREMIS_PLAN.md`. What this page says about the Mk XVI is history; `EraFour.nano(id)` is the four suits that are made of nanites, `EraFour.is(id)` all five.
+
 ## The user's words (these win)
 - "I want to add more iron man armours but the last 5 suits should all be nanotechnology, what should the last 5 suits be? I want them to jave issues tho in the beginning, the first few armours should be fully nanotech snd like run out of nanites faster bc of this and rhe next armours should use like energy shields instead of fully nanite shields so that it uses less nanites, build and idea and a system for this please"
 - "These suits should be S tier so make them have 80% damage shrug please"
@@ -26,9 +28,11 @@ One Nanites bar in place of integrity. The whole suit and its weapons are made o
 
 Early suits run out of nanites, later ones have to watch their energy (an empty reactor drops shields and blades).
 
-## Damage shrug
-AT LEAST 80% of every hit, however big, also hits that go through armour. Never worse than the Mk XIV (armour 27, toughness 5 a piece, Resistance II = 88% on hits of 24 and 40).
-A hit of 40 = 88%, a hit of 100 = 80%, an armour-piercing 40 = 80%. Below 30% nanites about 60%. At 0% none. /kill and the void ignore it.
+## Armour and Resistance (2026-12-28, replaces the 80% shrug)
+User: "remove its resistance and stuff and do what I say here. they all have diamond level armour ... mark 13, 14, 16, 17, 18 and 19 should have res 3 (60% damage shrug). Mark 20 should have res 4 (80% damage shrug)".
+Diamond armour (3/8/6/3, toughness 2 a piece, no knockback resistance) and Resistance III with the whole suit on, IV in the Mk XX. All suits: `ironman/suit/SuitDefence`, the one table.
+What is stopped costs nanites (one stops 2.2 / 2.6 / 2.6 / 3.5 / 4). Below 30% nanites, or while the Mk XVIII's Swarm is out: one level less; below 30% the legs and boots give no armour either. At 0%: nothing.
+One player's own level (an upgrade): `SuitDefence.change`.
 
 ## The five
 - XVI Extremis, the prototype. Wastes nanites on everything.
@@ -79,7 +83,7 @@ H exactly as now: tap = helmet, hold = fold into the chest; with no suit on, tap
 | Key | Move | Damage |
 |---|---|---|
 | G | Liquid Lash: whips up to 5 enemies | 28 |
-| Shift+G (S) | Swarm: the nanites attack up to 4 enemies for 5 s; shrug 60% until they return | 8 per 0.5 s |
+| Shift+G (S) | Swarm: the nanites attack up to 4 enemies for 5 s; one Resistance level less until they return | 8 per 0.5 s |
 | X | Slipstream: turn liquid, slide 16 blocks through enemies | 18 |
 | Shift+X | Splash Step: big leap with a shockwave | 24 |
 | C | Absorb: grab an enemy, get 60 nanites back | 30 |
@@ -118,11 +122,11 @@ The Mk XIV already wears the Bleeding Edge skin (PlanetMinecraft "Iron Man, Mode
 1. Nanite system and the XVI, playable in the modpack before the rest. 2. XVII to XX, one at a time, each copied when done. 3. Skins as picked by the user, balance, films.
 
 ## As built (v0.18.11)
-Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, the shrug in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
-`ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManExtremisGameTests` (the system and the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
+Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, what a hit costs in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
+`ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManNanitesGameTests` (the system, on the Mk XVII), `IronManExtremisGameTests` (the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
 Chosen while building, not asked:
 - Suit-up **and** suit-down seconds 3.5 / 2.5 / 2.0 / 1.5 / 1.0 (half that in a fight or falling); reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
-- The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit shrugs nothing.
+- The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit stops nothing.
 - Full Arsenal: up to 4 enemies, 16 volleys of 8. Shoulder Cannons: 30 on what they hit, 15 around it, no blocks broken.
 - Below 60% these don't form: the special weapons marked "big" in the code (Impaler and the like).
 - Lightning can't hurt the Mk XX: it gives 400 energy, 40 to the Godshield's store, and Judgement hits half as hard again.

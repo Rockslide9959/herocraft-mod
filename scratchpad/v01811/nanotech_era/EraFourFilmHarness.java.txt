@@ -912,6 +912,33 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 4;
 	}
 
+	/** A real Doombot is slashed and fights three husks (with their minds on) for him. */
+	private static int hacked(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "G on a machine: it is hacked";
+			mobs(mc, true, 5, -9, 0, -11, -5, -9);
+			server(mc, p -> {
+				full(p);
+				home(p);
+				var bot = com.projecthero.mod.doctordoom.entity.DoomEntityTypes.DOOMBOT.create(p.serverLevel());
+				Vec3 at = b(0, 0, -3);
+				bot.moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.serverLevel().addFreshEntity(bot);
+			});
+			cam(b(7, 4.5, 3), b(0, 1.2, -5));
+		});
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] mark " + recN + " " + label);
+			key(mc, G, false, true);
+		});
+		at(t + 8, () -> key(mc, G, false, false));
+		for (int i : new int[] { 40, 80, 139 }) {
+			at(t + i, () -> log(mc, "hacked bot " + i));
+		}
+		at(t + 140, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.doctordoom.entity.DoombotEntity.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard())));
+		return t + 144;
+	}
+
 	private static int moves(Minecraft mc, int t) {
 		Vec3 side = b(4.6, 2.4, 1.2), look = b(0, 1.1, -2.2), back = b(2.2, 2.6, 4.0), far = b(0, 1.0, -5);
 		at(t, () -> record("moves", 1));
@@ -923,15 +950,15 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		t = move(mc, t, "Shift + Z  Unibeam", null, Z, true, 40, 60, side, look, 0, -6);
 		switch (suit) {
 			case "mark_16" -> {
-				t = move(mc, t, "G  Nano Blade", null, G, false, 2, 34, side, look, 0, -3);
-				t = move(mc, t, "Shift + G  Battering Ram", null, G, true, 2, 40, side, look, 0, -3);
-				t = move(mc, t, "X  Nano Boosters", null, X, false, 2, 34, back, far, 0, -4);
-				t = move(mc, t, "Shift + X  Grapple Line", null, X, true, 2, 44, side, look, 0, -8);
-				t = move(mc, t, "C  Extremis Surge", null, C, false, 2, 34, side, look, 0, -3);
-				t = move(mc, t, "Shift + C  Nanite Spikes", null, C, true, 2, 44, side, b(0, 1, 0), 0, -3, 2.5, -1, -2.5, 1);
-				t = move(mc, t, "V  Nano Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
-				t = move(mc, t, "V  Foot Clamps", ArmourySpec.W_CLAMPS, V, false, 2, 34, side, b(0, 0.6, 0));
-				t = move(mc, t, "(clamps off)", ArmourySpec.W_CLAMPS, V, false, 2, 16, side, b(0, 0.6, 0));
+				t = move(mc, t, "G  Interface Blade", null, G, false, 2, 30, side, look, 0, -3);
+				t = hacked(mc, t);
+				t = move(mc, t, "Shift + G  Sonic Blast", null, G, true, 2, 36, b(5.5, 3.2, 3), look, 0, -5, 2, -5, -2, -6);
+				t = move(mc, t, "Hold Z  Smart Bombs", null, Z, false, 16, 60, b(6.5, 4.0, 4), b(0, 1.4, -4), 0, -7, 3, -7, -3, -6);
+				t = move(mc, t, "X  Hyper Burst", null, X, false, 2, 34, b(9, 5, -4), b(0, 1, -10), 0, -4, 0.5, -9);
+				t = move(mc, t, "Shift + X  Mach 3 Punch", null, X, true, 2, 44, b(6, 2.6, -1), b(0, 1.1, -4.5), 0, -9);
+				t = move(mc, t, "C  Nanosprites", null, C, false, 2, 90, b(6.5, 4.0, 2), b(0, 1.1, -6), 0, -7, 2, -8, -2, -6);
+				t = move(mc, t, "Shift + C  Full-Form Repulsor", null, C, true, 2, 44, b(7, 4.2, 5), b(0, 1, 0), 0, -4, 4, 1, -4, 1, 0, 5);
+				t = move(mc, t, "V  Repulsor Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
 			}
 			case "mark_17" -> {
 				t = move(mc, t, "G  Twin Hammers", null, G, false, 2, 40, side, look, 0, -3, 1.2, -3.4);

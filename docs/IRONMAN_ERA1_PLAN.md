@@ -48,6 +48,8 @@ copper). Keep it simple: if the recipe already uses those, just rename.
   took (`IronManDamage.wearHull`, via `LivingEntityIronManHullMixin`). The Hulkbuster keeps its shield (the suit soaks every
   hit, the pilot none). Platform / Gantry repair 10/s for every suit; standing-suit iron +100 / +900. The user's table:
 
+  (2026-12-28: armour, toughness and Resistance now come from `SuitDefence`; the table below is the older one.)
+
   | Suit (id) | Armour h/c/l/b | Toughness | Resistance | Integrity |
   |---|---|---|---|---|
   | Mk I (`mark_1`) | 3/8/6/3 | 2 | I | 600 |
