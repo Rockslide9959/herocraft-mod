@@ -93,9 +93,9 @@ public final class EraFourCommon {
 		IronManArmoury.collapseShield(p);
 	}
 
-	/** While a move weakens the suit (the Endo-Sym's swarm is out), the most it may shrug off; 1 = nothing does. */
-	public static float shrugCap(ServerPlayer p) {
-		return EraFourEndoSym.swarming(p) ? EraFourEndoSym.SWARM_SHRUG : 1f;
+	/** Bare arms and legs, or the Endo-Sym's swarm out of the suit: it protects one Resistance level less ({@code SuitDefence}). */
+	public static boolean weakened(ServerPlayer p, String suit) {
+		return EraFour.is(suit) && (EraFourEndoSym.swarming(p) || Nanites.stage(p, suit) == Nanites.STRIPPED);
 	}
 
 	/** What a hit dealt in this suit is worth right now. */

@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Era III: the Mk XI SENTINEL's own moves (docs/IRONMAN_ERA3_PLAN.md). The protector: G Bulwark Bash / Guardian's Challenge,
- * X Shield Charge / Guardian Leap, C tap Aegis Dome. Passive Guard Plating: hits from the front do less, hits from behind more. R, Z
+ * X Shield Charge / Guardian Leap, C tap Aegis Dome. R, Z
  * and V are the shared kit ({@link ArmourySpec}). Every number is a constant here.
  */
 public final class EraThreeSentinel {
@@ -88,9 +88,6 @@ public final class EraThreeSentinel {
 	public static final float DOME_ENERGY = 220f; // was 60
 	public static final int DOME_COOLDOWN_TICKS = 900;
 
-	/** Guard Plating. */
-	public static final float FRONT_FACTOR = 0.8f;
-	public static final float BACK_FACTOR = 1.2f;
 
 	// Sentry Mode: its own small dome
 	public static final float SENTRY_DOME_RADIUS = 6f;
@@ -403,21 +400,12 @@ public final class EraThreeSentinel {
 
 	// ================================================================== taking hits
 
-	/** Guard Plating (front x0.8, behind x1.2) and the Challenge's x0.7. */
+	/** Guardian's Challenge: x0.7 while it runs. */
 	public static float incomingFactor(ServerPlayer p, IronManSuit suit, DamageSource source) {
 		if (suit == null || !SUIT.equals(suit.id())) {
 			return 1f;
 		}
-		float f = challenging(p) ? CHALLENGE_FACTOR : 1f;
-		Vec3 at = source.getSourcePosition();
-		if (at != null) {
-			Vec3 to = at.subtract(p.position()).multiply(1, 0, 1);
-			if (to.lengthSqr() > 1.0e-4) {
-				double dot = to.normalize().dot(EraOneMk1Moves.flatLook(p));
-				f *= dot > 0.25 ? FRONT_FACTOR : dot < -0.25 ? BACK_FACTOR : 1f;
-			}
-		}
-		return f;
+		return challenging(p) ? CHALLENGE_FACTOR : 1f;
 	}
 
 	// ================================================================== tick

@@ -542,7 +542,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			registration.addItemStackInfo(pieces, suit.mirrorsDamage()
 					? net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_armour",
 							net.minecraft.network.chat.Component.translatable(suit.nameKey()), at[0], at[1],
-							suit.resistanceAmplifier() >= 0 ? (suit.resistanceAmplifier() == 1 ? "II" : "I") : "-", integrity)
+							com.projecthero.mod.ironman.ui.IronManComicText.roman(suit.resistanceAmplifier() + 1),
+							com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1), integrity)
 					: net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_armour_shield",
 							net.minecraft.network.chat.Component.translatable(suit.nameKey()), at[0], at[1], integrity));
 		}

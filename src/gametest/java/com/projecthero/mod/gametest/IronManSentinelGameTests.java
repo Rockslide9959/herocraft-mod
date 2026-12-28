@@ -187,9 +187,9 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		h.assertTrue(near(lost(a), 16) && near(lost(b), 16), "16 to each: " + lost(a) + " / " + lost(b));
 		h.assertTrue(a.getTarget() == p && b.getTarget() == p, "both come for the wearer");
 		float after = EraThreeSentinel.incomingFactor(p, IronManSuits.byId(SUIT), src);
-		h.assertTrue(near(before * 100, 80) && near(after * 100, 56), "front x0.8, then x0.7 on top: " + before + " / " + after);
+		h.assertTrue(before == 1f && near(after * 100, 70), "x0.7 while it runs: " + before + " / " + after);
 		p.setYRot(180f);
-		h.assertTrue(near(EraThreeSentinel.incomingFactor(p, IronManSuits.byId(SUIT), src) * 100, 84), "from behind x1.2 (x0.7)");
+		h.assertTrue(near(EraThreeSentinel.incomingFactor(p, IronManSuits.byId(SUIT), src) * 100, 70), "from behind the same");
 		leave(h, p);
 		h.succeed();
 	}
@@ -428,9 +428,9 @@ public class IronManSentinelGameTests implements FabricGameTest {
 				.thenSucceed();
 	}
 
-	/** The plating through the real damage hook: the same blow costs less from the front than from behind. */
+	/** v0.18.11 (user): the front plating is gone, the same blow costs the same from every side. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void guardPlatingWorksThroughTheDamageHook(GameTestHelper h) {
+	public void everySideTakesTheSame(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		Mob a = mob(h, p.position().add(0, 0, 3));
 		var src = p.damageSources().mobAttack(a);
@@ -443,7 +443,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 			p.hurt(src, 40f);
 			took[i] = p.getMaxHealth() - p.getHealth();
 		}
-		h.assertTrue(took[0] < took[1], "front " + took[0] + " < behind " + took[1]);
+		h.assertTrue(Math.abs(took[0] - took[1]) < 0.01f, "front " + took[0] + ", behind " + took[1]);
 		leave(h, p);
 		h.succeed();
 	}

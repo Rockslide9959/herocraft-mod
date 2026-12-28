@@ -131,28 +131,20 @@ public class IronManExtremisGameTests implements FabricGameTest {
 		return n;
 	}
 
-	// ------------------------------------------------------------------ the shrug
+	// ------------------------------------------------------------------ hits
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyHitIsShruggedOffByFourFifths(GameTestHelper h) {
+	public void whatItStopsCostsNanites(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		Mob m = mob(h, p.position().add(0, 0, 3));
-		DamageSource plain = p.damageSources().mobAttack(m), pierce = p.damageSources().sonicBoom(m);
-		for (float raw : new float[] { 24f, 40f, 100f }) {
+		IronManEraOneArmourGameTests.armour(p);
+		float[] raws = { 24f, 40f, 100f }, lands = { 4.224f, 9.6f, 33.6f };
+		for (int i = 0; i < raws.length; i++) {
 			nanites(p, MAX);
-			float took = hit(p, plain, raw);
-			h.assertTrue(took > 0f && took <= raw * 0.2f + 0.01f, raw + ": took " + took);
-			h.assertTrue(near(MAX - left(p), (raw - took) / EraFour.def(EraFour.EXTREMIS).stoppedPerNanite()), raw + " cost " + (MAX - left(p)) + " nanites");
+			float took = hit(p, p.damageSources().mobAttack(m), raws[i]);
+			h.assertTrue(Math.abs(took - lands[i]) < 0.05f, raws[i] + ": took " + took);
+			h.assertTrue(near(MAX - left(p), (raws[i] - took) / EraFour.def(EraFour.EXTREMIS).stoppedPerNanite()), raws[i] + " cost " + (MAX - left(p)) + " nanites");
 		}
-		nanites(p, MAX);
-		p.getAttribute(Attributes.ARMOR).setBaseValue(27.0);
-		p.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(20.0);
-		com.projecthero.mod.ironman.IronManPassives.tick(p); // Resistance II
-		float worn = hit(p, plain, 40f);
-		h.assertTrue(Math.abs(worn - 4.8f) < 0.3f, "the armour does better than 80% on a 40: 88%, took " + worn);
-		nanites(p, MAX);
-		float took = hit(p, pierce, 40f);
-		h.assertTrue(Math.abs(took - 8f) < 0.05f, "a hit through armour: 80%, took " + took);
 		done(h, p);
 	}
 
@@ -162,10 +154,14 @@ public class IronManExtremisGameTests implements FabricGameTest {
 		Mob m = mob(h, p.position().add(0, 0, 3));
 		DamageSource pierce = p.damageSources().sonicBoom(m);
 		nanites(p, MAX * 0.29f);
+		IronManEraOneArmourGameTests.armour(p);
 		h.assertTrue(Nanites.stage(p, SUIT) == Nanites.STRIPPED, "bare under 30%");
+		h.assertTrue(p.getAttributeValue(Attributes.ARMOR) == 11.0, "the legs' and feet's armour is gone: " + p.getAttributeValue(Attributes.ARMOR));
 		float took = hit(p, pierce, 40f);
-		h.assertTrue(Math.abs(took - 16f) < 0.05f, "bare: 60%, took " + took);
+		h.assertTrue(Math.abs(took - 24f) < 0.05f, "bare: Resistance II, took " + took);
 		nanites(p, 0f);
+		IronManEraOneArmourGameTests.armour(p);
+		h.assertTrue(p.getAttributeValue(Attributes.ARMOR) == 0.0 && p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) == null, "empty: neither");
 		took = hit(p, pierce, 40f);
 		h.assertTrue(Math.abs(took - 40f) < 0.05f, "empty: nothing, took " + took);
 		h.assertTrue(worn(p) == 4, "an empty suit stays on");
@@ -177,6 +173,7 @@ public class IronManExtremisGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h);
 		Mob m = mob(h, p.position().add(0, 0, 3));
 		nanites(p, 5f);
+		IronManEraOneArmourGameTests.armour(p);
 		hit(p, p.damageSources().mobAttack(m), 100f);
 		h.assertTrue(left(p) == 0f && worn(p) == 4, "down to nothing, never below, still worn: " + left(p));
 		done(h, p);
