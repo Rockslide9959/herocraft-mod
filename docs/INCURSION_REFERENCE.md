@@ -143,6 +143,7 @@ stages 3 and 4), `siege` (the castle played).
 
 His fight: `spmoves` (each move), `spglow` (the roof from everywhere), `spfight:<kryptonian|sentry|thor>[:fly][:film]` (a scripted hero with that power fights him; the
 log says how long he lasted and what he did). S tiers call a hit off and deal themselves a smaller one, so `Entity.hurt` says "missed": `SuperiorEntity.strike` looks at their health instead (they lose at least 22% of the hit, others 33%).
+- Measured with 2400 health and one scripted hero: Superman 3:29 (no deaths), Sentry 4:05 (5 deaths). With 1800 health Superman needed 2:20. Thor and two players are not measured.
 Measure at 20 ticks a second only: at 60 the scripted hero hits far less often and a fight of two minutes looks like four.
 An opening lets 60 damage through and comes at most every 7 seconds, except after four dodges, a lost arm and a broken hold (`openAgain`); between them about 4 a second get through (`BURST`).
 
@@ -208,6 +209,7 @@ Numbers from each event's config or reference; "heaviest hit" is before anybody'
 | Doomsday | three lives of 3000 / 3750 / 5250 | 26 leap, 60 breaking a grab | about 20% | 1 and up |
 | Galactus | 4000 / 5000 / 7000 and his weak points | 20 | about 20% | 1 and up |
 | Thragg | 2600 / 3900 / 6500 | 38 | about 20% | 1 and up |
+| Superior Spider-Man | 2400 / 3500 / 5700 | 40% of somebody's health at most | at least 22% | 1 |
 | One witch | 2600 / 3900 / 6500 | 50 | at least 22% | 1, falling two to four times |
 | Doom | 6500 / 6500 / 11700, a force field against each attacker | 50 | at least 25% | 2 |
 | God Emperor Doom | 24000, only hurt for 15 seconds at a time | 66 | at least 30% | 4 |

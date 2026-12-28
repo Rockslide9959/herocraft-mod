@@ -262,8 +262,11 @@ final class EraPainter extends NanoPainter {
 
 	/** The finished suit at this cell, its lamps as far up as this part's are; {@code e}: light on top; {@code dim}: how dark it still is. */
 	private void suit(int i, float er, float eg, float eb, float dim) {
-		double on = lamp[at.part[i]];
+		double on = lampAt(i);
 		int in = at.in[i], over = at.over[i], a = suitIn[i], b = suitOver[i];
+		if (reactor(i)) { // dark until the unit goes in: a corner of it can stick out from under the unit
+			dim *= .3f + .7f * (float) on;
+		}
 		if (dim < .995f) {
 			a = dim(a, dim);
 			b = b == 0 ? 0 : dim(b, dim);
@@ -278,6 +281,21 @@ final class EraPainter extends NanoPainter {
 		} else if (b != 0 && (glowOver[i] != 0 || lit)) {
 			glow(over, glowOver[i], on, er, eg, eb);
 		}
+	}
+
+	/** Is this cell of the lamp painted where the unit sits? */
+	private boolean reactor(int i) {
+		return at.part[i] == BODY && at.face[i] == NanoRig.F && at.u[i] >= 1 && at.u[i] < 7 && at.v[i] >= 1 && at.v[i] < 5 && (suitOver[i] != 0 ? glowOver[i] : glowIn[i]) != 0;
+	}
+
+	private double lampAt(int i) {
+		return reactor(i) ? NanoRig.sm((sunk() - .35) / .5) : lamp[at.part[i]];
+	}
+
+	/** 0..1: how far the unit has gone into the finished breastplate, in the last moments as the eyes light up. */
+	private double sunk() {
+		double from = EYES[m] - .1 * LONG[m] / 2;
+		return built(BODY) ? NanoRig.sm((t - from) / (LONG[m] - .03 - from)) : 0;
 	}
 
 	private void glow(int spot, int g, double on, float er, float eg, float eb) {
@@ -446,7 +464,7 @@ final class EraPainter extends NanoPainter {
 			}
 			int lamps = ou ? glowOver[i] : glowIn[i];
 			if (lamps != 0) {
-				glow(ou ? at.over[i] : at.in[i], lamps, lamp[part] * (1 - k), 0, 0, 0);
+				glow(ou ? at.over[i] : at.in[i], lamps, lampAt(i) * (1 - k), 0, 0, 0);
 			}
 		}
 	}
@@ -606,7 +624,7 @@ final class EraPainter extends NanoPainter {
 
 	// ---------------------------------------------------------------- the chest unit
 
-	/** It waits lit, opens, and as the breastplate comes it rides up on it and closes: it is the suit's reactor. */
+	/** It waits lit, opens, and as the breastplate comes it rides up on it and closes; at the very end it sinks in and the suit's own reactor lights up. */
 	@Override
 	void unit(double clear, boolean idle) {
 		if (idle) {
@@ -626,6 +644,6 @@ final class EraPainter extends NanoPainter {
 			q = (t - .24) / .03;
 			high -= .10 * Math.exp(-q * q); // the tap
 		}
-		unit(high, open, lit, up > .95);
+		unit(high, open, lit, sunk());
 	}
 }

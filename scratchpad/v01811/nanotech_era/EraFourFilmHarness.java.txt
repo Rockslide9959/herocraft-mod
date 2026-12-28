@@ -302,6 +302,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 	}
 
+	private static void fold(Minecraft mc, boolean on) {
+		server(mc, p -> System.out.println("[HARNESS] " + suit + (on ? " on " + com.projecthero.mod.ironman.nanite.EraFourUnit.unfold(p) : " off " + com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p))));
+	}
+
 	/** The six chest units: on the finished suit (player, stand, slim, wide), coming off, waiting (front, side, over a chestplate, inventory), growing back. */
 	private static int units(Minecraft mc, int t) {
 		for (String id : new String[] { "mark_17", "mark_16", "mark_18", "mark_19", "mark_20", "mark_12" }) {
@@ -360,6 +364,61 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			at(t + 230, () -> shot(mc, id + "_9_on_c"));
 			at(t + 290, () -> shot(mc, id + "_9_on_done"));
 			t += 294;
+		}
+		return t;
+	}
+
+	/** The user: no unit on a finished suit. The whole suit by day, the chest by day and at night, and every tick of the change-over, off and on. */
+	private static int sink(Minecraft mc, int t) {
+		for (String id : new String[] { "mark_12", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" }) {
+			boolean wraith = id.equals("mark_12");
+			int len = wraith ? 80 : Math.round(com.projecthero.mod.ironman.suit.EraFour.def(id).suitUp() * 20);
+			Vec3 near = b(0.35, 1.45, -1.55), mid = b(0, 1.22, 0);
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					p.serverLevel().setDayTime(4000);
+					home(p);
+					p.getInventory().clearContent();
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+					wear(p);
+				});
+				cam(b(0.5, 1.45, -2.75), b(0, 0.93, 0));
+			});
+			at(t + 50, () -> shot(mc, id + "_a_whole"));
+			at(t + 51, () -> {
+				cam(near, mid);
+				server(mc, p -> p.serverLevel().setDayTime(18000));
+			});
+			at(t + 75, () -> shot(mc, id + "_b_night"));
+			at(t + 76, () -> server(mc, p -> p.serverLevel().setDayTime(4000)));
+			at(t + 100, () -> shot(mc, id + "_c_day"));
+			at(t + 102, () -> {
+				if (wraith) {
+					server(mc, p -> com.projecthero.mod.ironman.nano.NanoUnit.fold(p));
+				} else {
+					fold(mc, false);
+				}
+			});
+			for (int i = 0; i < len * 3 / 10 + 5; i++) {
+				String n = String.format(java.util.Locale.ROOT, "_d_off_%02d", i);
+				at(t + 102 + i, () -> shot(mc, id + n));
+			}
+			int up = t + 102 + len + 30;
+			at(up - 2, () -> shot(mc, id + "_e_waiting"));
+			at(up, () -> {
+				if (wraith) {
+					server(mc, p -> com.projecthero.mod.ironman.nano.NanoUnit.unfold(p));
+				} else {
+					fold(mc, true);
+				}
+			});
+			for (int i = len * 11 / 20; i < len + 8; i++) {
+				String n = String.format(java.util.Locale.ROOT, "_f_on_%02d", i);
+				at(up + i, () -> shot(mc, id + n));
+			}
+			t = up + len + 20;
 		}
 		return t;
 	}
@@ -1143,6 +1202,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "looks" -> looks(mc, k);
 					case "skins" -> skins(mc, k);
 					case "units" -> units(mc, k);
+					case "sink" -> sink(mc, k);
 					case "units2" -> unitsMore(mc, k);
 					case "units3" -> unitsDown(mc, k);
 					case "suitup" -> suitUps(mc, k);

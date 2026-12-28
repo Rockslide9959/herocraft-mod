@@ -355,7 +355,11 @@ class NanoPainter {
 			double k = t - NanoRig.EYES;
 			return k < 0 ? 0 : k < .04 ? 1.1 : k < .08 ? .15 : k < .12 ? .8 : k < .15 ? .35 : 1 + .8 * Math.exp(-(k - .15) * 14);
 		}
-		return part == NanoRig.BODY ? .35 + .65 * NanoRig.sm((t - NanoRig.PLATE0 - .17) / .33) : NanoRig.sm((t - (part >= NanoRig.RLEG ? 3.50 : 3.32)) / .15);
+		if (part == NanoRig.BODY) { // lights up as the unit goes in
+			double k = (t - NanoRig.PLATE0 - UNIT_IN) / UNIT_SINKS;
+			return .15 + .85 * NanoRig.sm((k - .35) / .65) + .7 * Math.exp(-Math.pow((k - 1) / .3, 2));
+		}
+		return NanoRig.sm((t - (part >= NanoRig.RLEG ? 3.50 : 3.32)) / .15);
 	}
 
 	/** Is this texel one of the suit's lights? Its glow comes back in {@link #lr} .. {@link #lb}. */
@@ -979,36 +983,42 @@ class NanoPainter {
 
 	/** The unit on the breastbone, {@code clear} px further out (over a chestplate). {@code idle}: no clip, it only waits. */
 	void unit(double clear, boolean idle) {
-		double open = 0, lit, up = 0;
+		double open = 0, lit, in = 0;
 		if (idle) {
 			lit = .82 + .05 * Math.sin(t * 2.2);
 		} else if (!down) {
 			double k = NanoRig.sm((t - NanoRig.WAKE) / .16);
-			up = NanoRig.sm((t - NanoRig.PLATE0 - .08) / .28);
-			open = k * (1 - up);
+			in = NanoRig.sm((t - NanoRig.PLATE0 - UNIT_IN) / UNIT_SINKS);
+			open = k * (1 - in);
 			lit = .82 + .18 * k + .6 * Math.exp(-Math.pow((t - NanoRig.WAKE - .08) / .06, 2)) + .2 * Math.exp(-Math.pow((t - NanoRig.FRAME_END) / .12, 2));
 		} else {
 			double shut = NanoRig.sm((t - NanoRig.D_SHUT) / .16);
-			up = 1 - NanoRig.sm((t - .5) / .4);
-			open = (1 - up) * (1 - shut);
+			in = 1 - NanoRig.sm((t - .5) / .4);
+			open = (1 - in) * (1 - shut);
 			lit = 1 - .18 * NanoRig.sm((t - NanoRig.D_SHUT - .1) / .30) + .6 * Math.exp(-Math.pow((t - NanoRig.D_SHUT - .02) / .06, 2));
 		}
 		if (!idle && !built(NanoRig.BODY)) { // too few nanites for a breastplate: the unit stays where it is
-			up = 0;
+			in = 0;
 			open *= down ? NanoRig.sm(t / .3) : 1 - NanoRig.sm((t - NanoRig.PLATE0) / .3);
 		}
 		if (!down && !idle) {
 			clear -= .10 * Math.exp(-Math.pow((t - NanoRig.TAP) / .035, 2));
 		}
-		unit(REST + (WORN - REST) * up + clear, open, lit, up > .95);
+		unit(REST + clear, open, lit, in);
 	}
 
-	/** How far off the skin it lies on the chest, and on the finished suit as its reactor. */
+	/** How far off the skin it lies on the chest, and on the breastplate while the last of an Era IV suit closes. */
 	static final double REST = .22, WORN = .27;
+	/** Suit-up: when it begins to sink into the breastplate (after {@link NanoRig#PLATE0}), and how long that takes. */
+	private static final double UNIT_IN = .16, UNIT_SINKS = .34;
 	private static final float[] RED = { 1f, .035f, .03f };
 
-	void unit(double height, double open, double lit, boolean home) {
-		out.unitLight = (float) lit;
+	/** {@code in} 0..1: gone into the breastplate, where the suit's own painted reactor takes over (user: no unit on a finished suit). */
+	void unit(double height, double open, double lit, double in) {
+		out.unitLight = (float) (lit * (1 - in));
+		if (in >= 1) {
+			return;
+		}
 		haloGain = 0f; // it has a soft light of its own
 		boolean was = lamp;
 		lamp = true; // these colours are right already
@@ -1021,28 +1031,8 @@ class NanoPainter {
 				slab(pts, lo, hi, bev, .1f, .1f, .1f, e[0], e[1], e[2]);
 			}
 		};
-		if (home) {
-			NanoUnits.cover(piece, look.mark, 20.4, height);
-		}
-		NanoUnits.draw(piece, look.mark, 20.4, height, open, lit, 0, look.hot == null ? RED : look.hot);
+		NanoUnits.draw(piece, look.mark, 20.4, height, open, lit, in, look.hot == null ? RED : look.hot);
 		lamp = was;
-	}
-
-	/** The unit as a finished suit's reactor, for whoever looks at it from anywhere: worked out once. {@code lit} 0: the suit has no power. */
-	static NanoMesh worn(NanoLook look, double lit) {
-		NanoPainter p = new NanoPainter();
-		NanoMesh to = new NanoMesh();
-		NanoEye eye = new NanoEye();
-		for (int i = 0; i < 6; i++) {
-			eye.at[i].set(1.5f, -1f, -8f);
-			eye.sun[i].set(-.45f, -.75f, -.62f).normalize();
-			eye.fill[i].set(.7f, -.25f, -.35f).normalize();
-			eye.back[i].set(.25f, -.5f, .85f).normalize();
-		}
-		p.look = look;
-		p.begin(to, eye, false, 0, false, false, false);
-		p.unit(WORN, 0, lit, true);
-		return to;
 	}
 
 	/** A flat piece with up to twelve corners between two heights off the chest, its front face a little smaller. */

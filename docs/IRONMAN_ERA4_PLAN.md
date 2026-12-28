@@ -180,12 +180,12 @@ Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, t
 
 ## Chest units (built 2026-12-28; the user: "yes build the new chest units")
 - Six units after the films and comics, one per suit, the Mk XII's too. Shapes: `client/ironman/nano/NanoUnits` (what each is based on: `scratchpad/v01811/nanotech_era/previews_v2/UNITS.md`).
-- One unit from start to end: it waits on the chest, opens as the suit grows, rides up on the breastplate and stays there as the reactor. While the suit grows or comes off `NanoPainter.unit` draws it; on the finished suit `NanoUnitLayer` (players, stands, standing suits, the HUD figure): pieces worked out once per suit.
-- The reactor painted on the skin lies under it; where the outline leaves some bare, `NanoUnits.cover` puts a strip of plate over it. The skin files are untouched (pets still show the painted one).
-- A standing Mk XII whose front is open, or that comes off plate by plate, shows the painted one: the breastplate is in two halves there.
-- It goes dark on a standing suit without power and flickers with a battered suit, like the painted lights. A worn suit with an empty reactor keeps it lit, as before.
+- **Never on a finished suit** (the user, the same day: "the nano chest units shjouldnt show up when the armour is equipped"). The unit shows while the suit is packed away in it and during the suit-up and suit-down. As the breastplate closes the unit sinks into it, and the reactor painted on the skin lights up in its place (`NanoPainter.unit` and `lights`); a suit-down does the same backwards. The finished suit shows only its painted reactor and glow mask, on players, stands, standing suits and the HUD figure.
+- Every one of the six skins has a reactor of its own there. The Mk XVIII's was painted without light; `make_im_suits.js` (`lamp`) puts it in the glow mask, and the battle damage follows it.
+- One exception: a suit so low on nanites that it has no breastplate left still shows the unit, on the bare chest.
 
 ## Five suit-ups (built 2026-12-28; the user: "every one of them should have a different suit up")
+- The unit rides up on the breastplate and sinks into it in the last moments, as the eyes light up; the suit-down starts with it coming out again (`EraPainter.sunk`). The painted reactor under it stays dark until then.
 As in the approved previews (`scratchpad/v01811/nanotech_era/previews_v2`, `EraPreview.java`): XVI veins, gold skin, red armour that swells out (3.5 s); XVII a tap and a dark wave, helmet last (2.5 s); XVIII liquid silver (2 s);
 XIX hexagons that turn over (1.5 s); XX a gold pulse, the plates slam on, their gold lights last (1 s). Taking one off is the same backwards.
 - `client/ironman/nano/EraSurface`: the body in quarter skin pixels and when each changes in which suit, worked out once per game in the background with the preview's own maths and random numbers. `EraPainter`: the drawing. `EraMesh`: the picture.
