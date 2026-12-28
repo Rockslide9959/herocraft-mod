@@ -5,8 +5,10 @@ allprojects { p -> p.afterEvaluate {
 	p.tasks.register('packPerf', type) {
 		mods.setFrom(p.findProperty('nanojar') ? p.files(p.findProperty('nanojar')) : p.tasks.named('remapJar'), p.fileTree(p.file('run/pack/mods')) { include '*.jar' })
 		runDir.set(dir)
-		jvmArgs.addAll('-Xmx3G', '-Dnanoperf=' + p.findProperty('nanoperf'), '-Dnanothreads=' + (p.findProperty('nanothreads') ?: '0'))
+		jvmArgs.addAll('-Xmx' + (p.findProperty('nanoheap') ?: '3G'), '-Dnanoperf=' + p.findProperty('nanoperf'), '-Dnanothreads=' + (p.findProperty('nanothreads') ?: '0'))
 		if (p.findProperty('nanomask')) jvmArgs.add('-Dnanomask=' + p.findProperty('nanomask'))
-		programArgs.addAll('--width', '854', '--height', '480')
+		if (p.findProperty('nanoworld')) jvmArgs.add('-Dnanoworld=' + p.findProperty('nanoworld'))
+		if (p.findProperty('nanofps')) jvmArgs.add('-Dnanofps=' + p.findProperty('nanofps'))
+		programArgs.addAll('--width', p.findProperty('nanowide') ?: '854', '--height', p.findProperty('nanohigh') ?: '480')
 	}
 } }
