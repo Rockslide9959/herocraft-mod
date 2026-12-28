@@ -112,6 +112,7 @@ public final class LatveriaDefence {
 			if (e instanceof ServerPlayer p && (ENTRY.containsKey(p.getUUID()) || WARNED.contains(p.getUUID()))) { // whoever comes back is warned again
 				ENTRY.remove(p.getUUID());
 				WARNED.remove(p.getUUID());
+				com.projecthero.mod.incursion.machines.Machines.fell(p); // it stays where they fell, as when they are thrown out
 			}
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((e, level) -> {
