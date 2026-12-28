@@ -852,7 +852,15 @@ public class HeliodorEntity extends Monster {
 			return true;
 		}
 		if (lost >= 0 && lost < least && !p.isBlocking() && p.isAlive()) {
-			p.setHealth(Math.max(1, p.getHealth() - (least - lost)));
+			float left = p.getHealth() - (least - lost);
+			if (left > 0 || had > p.getMaxHealth() * 0.25f) {
+				p.setHealth(Math.max(1, left)); // the last bit of a hit doesn't kill who still stood well
+			} else { // but nobody lives on at two hearts for ever
+				p.setHealth(0.01f);
+				p.setAbsorptionAmount(0);
+				p.invulnerableTime = 0;
+				p.hurt(source, Math.max(1, damage));
+			}
 		}
 		return true;
 	}

@@ -57,13 +57,13 @@ final class BeamActs {
 				IncursionState st = IncursionState.get(p.server);
 				st.phase = IncursionState.Phase.COUNTDOWN;
 				st.total = 4 * 24000;
-				st.remaining = st.total - 40000;
+				st.remaining = st.total - 39950; // told to the players at the next full 200
 				st.answer = OtherEarth.YES;
 				st.setDirty();
 				p.setGameMode(GameType.CREATIVE);
 			});
 		});
-		at(60, () -> me("incursionmachines set"));
+		at(160, () -> me("incursionmachines set"));
 		at(40, () -> server(p -> {
 			foot = Vec3.atBottomCenterOf(IncursionState.get(p.server).machines.at[0]);
 			p.teleportTo(p.serverLevel(), foot.x, foot.y, foot.z + 5, 180, -20);
@@ -86,7 +86,7 @@ final class BeamActs {
 		});
 		at(100, () -> shot("b5_screen"));
 		at(4, () -> left(4, 12000)); // the ground overhead
-		at(500, () -> { });
+		at(1100, () -> { });
 		views("b6_last_day");
 		at(4, () -> me("incursionmachines end"));
 		at(40, () -> left(2, 0));
