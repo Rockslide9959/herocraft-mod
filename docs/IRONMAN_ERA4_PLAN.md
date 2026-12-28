@@ -157,6 +157,21 @@ Whole frame in ms, average / slowest 5%, one run a suit on 2026-12-28, lowest gr
 
 Formed weapons and shields cost nothing clear. Bare limbs cost the Mk XVIII about 1.5 ms, the other two nothing clear. Single frames of 20 to 50 ms came up everywhere, one of 354 ms while only wearing the Mk XVII; not explained.
 Suit coming off / going on, in another scene without mobs (don't compare with the table): XVI 2.7 / 3.3, XVII 3.0 / 4.3, XVIII 2.3 / 4.0 on average, slowest 5% at most 8.9.
+
+**The five suit-ups, old against new** (2026-12-28, `eracost`: one game, old and new in turn, three rounds each, lowest graphics, nothing else in the world), whole frame in ms, average / slowest 5% / slowest 1%:
+
+| Suit | Off, old | Off, new | On, old | On, new |
+|---|---|---|---|---|
+| XVI | 3.2 / 5.0 / 7.1 | 3.1 / 5.1 / 7.9 | 3.2 / 5.3 / 7.2 | 3.0 / 5.2 / 7.5 |
+| XVII | 2.9 / 4.5 / 5.7 | 3.0 / 5.3 / 7.6 | 3.2 / 5.3 / 7.3 | 3.2 / 5.7 / 9.1 |
+| XVIII | 2.9 / 4.6 / 5.5 | 3.2 / 6.1 / 8.9 | 3.2 / 5.5 / 8.7 | 3.3 / 5.8 / 8.0 |
+| XIX | 3.1 / 4.8 / 6.6 | 3.6 / 6.7 / 10.5 | 3.4 / 6.2 / 10.6 | 3.7 / 6.5 / 8.3 |
+| XX | 2.8 / 4.5 / 5.8 | 3.2 / 5.4 / 7.4 | 3.3 / 5.1 / 7.5 | 3.6 / 6.1 / 10.2 |
+
+On average the new ones cost from 0.2 ms less to 0.5 ms more a frame, but the slowest frames of a suit-down are up to 2 ms (5%) and 4 ms (1%) slower. Worst single frame: old 31 ms, new 28 ms.
+The first time a suit is used after a start (`erafirst`, one time each, 8 s after it went on): worst frame 12-31 ms off, 14-27 ms on; just wearing it before that 16-32 ms. In an earlier run, with only 1-2 s in the suit before the first suit-down, that was up to 72 ms.
+"Old" is the four-second Mk XII drawing played at each suit's length. Not measured: normal graphics, shaders, the user's modpack, two players at once.
+
 Not measured: the Mk XIX and XX (the run was stopped), swarms on their own, normal graphics, shaders, a second player.
 
 ## Skins (the user's choice)
