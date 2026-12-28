@@ -148,5 +148,18 @@ all parts and no colours of its own, so the painter's numbers, which the user ap
 A suit under 30% grows only its helmet, chest and right arm; an empty one only the right arm, and its unit stays open to see on the chest. The eyes and lights take the colours of the suit's glow mask.
 Being hurt half-way does not speed it up (it does for the Mk XII): it is short enough.
 
+### What it costs a frame
+Whole frame in ms, average / slowest 5%, one run a suit on 2026-12-28, lowest graphics (`cost` in the film harness). All these are the same scene, so read them against "wearing" of the same row.
+
+| Suit | Wearing | G | Shift+G | C | Shift+C | V shield | Bare limbs |
+|---|---|---|---|---|---|---|---|
+| XVI | 8.2 / 12.4 | 7.8 / 11.5 | 8.2 / 13.1 | 7.7 / 11.4 | 7.8 / 12.7 | 7.9 / 13.9 | 8.4 / 14.5 |
+| XVII | 9.8 / 13.2 | 9.1 / 13.7 | 8.0 / 11.6 | 8.0 / 13.0 | 8.4 / 13.3 | 8.0 / 12.1 | 9.0 / 13.7 |
+| XVIII | 7.1 / 10.3 | 7.1 / 9.9 | 7.1 / 9.9 | 7.2 / 9.8 | 7.3 / 10.0 | 7.8 / 10.9 | 8.6 / 11.8 |
+
+Formed weapons and shields cost nothing clear. Bare limbs cost the Mk XVIII about 1.5 ms, the other two nothing clear. Single frames of 20 to 50 ms came up everywhere, one of 354 ms while only wearing the Mk XVII; not explained.
+Suit coming off / going on, in another scene without mobs (don't compare with the table): XVI 2.7 / 3.3, XVII 3.0 / 4.3, XVIII 2.3 / 4.0 on average, slowest 5% at most 8.9.
+Not measured: the Mk XIX and XX (the run was stopped), swarms on their own, normal graphics, shaders, a second player.
+
 ## Skins (the user's choice)
 The user picked skin A for all five: "All A". A is what is in the game; sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
