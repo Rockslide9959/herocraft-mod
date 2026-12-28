@@ -815,9 +815,9 @@
   "entity.projecthero.spider_bot": "Spider-Bot",
   "message.projecthero.machines.too_slow": "The machines went quiet again: both must be started within 10 seconds of each other.",
   "message.projecthero.machines.new_one": "A new machine stands in Doom's lab under his castle.",
-  "message.projecthero.machines.carry": "%s blocks to the spawn of your world. The other machine belongs on the other Earth.",
+  "message.projecthero.machines.carry": "To your world's spawn: %s blocks. Or bring it to the other Earth.",
   "message.projecthero.machines.carry_there": "Bring it to the square in the middle of the other Earth's city.",
-  "message.projecthero.machines.carry_home": "%s blocks to the spawn of your world: set it up there.",
+  "message.projecthero.machines.carry_home": "To your world's spawn: %s blocks",
   "message.projecthero.machines.carry_far": "Bring it to your world's spawn, or to the square on the other Earth.",
   "message.projecthero.machines.fell": "%s dropped a machine! Pick it up within 5 minutes, or it goes back to the lab.",
   "message.projecthero.machines.jump": "The machine is too heavy to jump that far with. %s lost it; it lies where they were.",
@@ -899,5 +899,6 @@
   "projecthero.guide.incursion.won_head": "When the time is up",
   "projecthero.guide.incursion.won_text": "Both Earths are saved. Everybody who helped gets experience and the Superior Signal, which calls the Superior Spider-Man to fight for you for 3 minutes. If you also beat Doom, you get what his castle gives too. If a machine breaks, the machines are gone for this Incursion, and only Doom in his castle is left.",
   "projecthero.guide.incursion.visits_head": "Visiting the other Earth",
-  "projecthero.guide.incursion.visits_text": "After your first win you can visit the other Earth whenever there is no Incursion: sneak and right-click a Multiverse Gate with an empty hand. A gate on the square brings you home."
+  "projecthero.guide.incursion.visits_text": "After your first win you can visit the other Earth whenever there is no Incursion: sneak and right-click a Multiverse Gate with an empty hand. A gate on the square brings you home.",
+  "message.projecthero.battleworld.home": "Doom has fallen, and your world is back just as you left it."
 }

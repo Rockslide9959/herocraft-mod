@@ -82,7 +82,7 @@ final class DuoActs {
 				System.out.println("[HARNESS] open to the network: " + s.publishServer(GameType.SURVIVAL, true, PORT));
 			});
 		});
-		at(1500, () -> told("both here"));
+		at(2700, () -> told("both here"));
 		// ---- the first day
 		at(10, () -> server(p -> {
 			IncursionState st = IncursionState.get(p.server);
@@ -125,7 +125,7 @@ final class DuoActs {
 		at(20, () -> as(true, "battleworld crash"));
 		at(260, () -> told("the crash"));
 		at(500, () -> told("in the camp"));
-		at(20, () -> as(true, "battleworld war banners"));
+		at(20, () -> server(p -> p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), "battleworld war banners " + com.projecthero.mod.incursion.battleworld.Lands.NAMES[(BattleworldState.get(p.server).faction + 1) % 4])));
 		at(20, () -> {
 			as(true, "battleworld front");
 			as(false, "battleworld front");
