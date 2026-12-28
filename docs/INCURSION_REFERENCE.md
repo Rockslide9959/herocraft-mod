@@ -19,7 +19,11 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 | `scratchpad/incursion/*.js` | Make the textures and models |
 
 ## Rules
-- The countdown is 4 days of 24000 ticks. It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
+- The countdown is 6 days of 24000 ticks (`countdownDays`; config version 2 turns an old 4 into 6 and leaves other numbers alone; a running Incursion keeps its own length). It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
+- Days 1 to 5: an orb that grows. The last day: `OverheadEarth`, the ground of the other Earth over the whole sky. The orb takes 45 s to open up (`IncursionClient.TURN`), then it sinks from 130 to 42 of its own blocks. If there is only one day, its second half. From the other Earth ours looks the same. The crash scene begins with it (`IncursionClient.meets`).
+- `OverheadEarth` is three meshes and a painted map per Earth, made once in the background, drawn at `AFTER_SETUP` (after the sky, before the first block) and scaled in front of the far plane. No chunks.
+- For whoever holds it up later: `IncursionState.pace` (1 as usual, 0.5 half as fast) and `lift` (0 to 1, pushed back up), then `Incursion.sync(server)`; on the client `IncursionClient.shakeSky`.
+- **Space is closed** from the opening until it is over (`ClosedSpace`, asked by `DimensionLocks`). `ClosedSpace.OUT` remembers who is out there; they may stay and come back. Past the top of our sky (Y 2988) one falls out of the other Earth's, and past Y 900 there one falls out of ours (`OtherEarth.over`); the landing never hurts.
 - At the end the Earths collide (part 4). With `battleworld` off the other Earth drifts past instead, and the Gate rests for 3 days.
 - A scene that is cut short (restart, everybody leaves) counts as seen: the countdown starts.
 - Heliodor is not saved. She stands at the gate's place while a player is within 36 blocks, slips away when all are gone, and comes back

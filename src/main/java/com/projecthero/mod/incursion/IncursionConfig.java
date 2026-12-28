@@ -9,6 +9,12 @@ public final class IncursionConfig {
 					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter",
 					"superiorHelpsChance", "superiorHealth", "superiorHealthPerExtraFighter", "superiorAllyHealth")
 			.introduce(1, "v0.18.11 The Incursion")
+			.custom(2, "v0.18.11 the other Earth needs six days (was 4; any other number stays)", (file, defaults) -> {
+				com.google.gson.JsonElement days = file.get("countdownDays");
+				if (days != null && days.isJsonPrimitive() && days.getAsJsonPrimitive().isNumber() && days.getAsDouble() == 4) {
+					VersionedConfig.resetKey(file, defaults, "countdownDays");
+				}
+			})
 			.build();
 
 	private static IncursionConfig instance = new IncursionConfig();
@@ -17,7 +23,7 @@ public final class IncursionConfig {
 	/** The Multiverse Gate can start the Incursion. Off: the machine only says that it is switched off here. */
 	public boolean enabled = true;
 	/** Minecraft days (20 real minutes each) until the other Earth arrives. */
-	public int countdownDays = 4;
+	public int countdownDays = 6;
 	/** Days before the next one can be started. */
 	public int restDays = 3;
 	/** The ground shakes on the last day. */

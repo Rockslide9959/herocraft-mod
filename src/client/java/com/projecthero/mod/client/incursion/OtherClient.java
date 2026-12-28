@@ -168,6 +168,10 @@ final class OtherClient {
 
 	// ================================================================ the world
 
+	/** Where our Earth hangs over his City. */
+	private static final Vec3 OURS = MachineClient.OURS;
+	static final double YAW = Math.atan2(OURS.z, OURS.x), HEIGHT = Math.asin(OURS.y);
+
 	private static CompletableFuture<OtherPlan> plan;
 	private static int planned = Integer.MIN_VALUE;
 
@@ -197,8 +201,8 @@ final class OtherClient {
 			return;
 		}
 		// our own Earth over his City
-		Vec3 c = new Vec3(.045, .74, -.67).normalize().scale(far * 1.5);
-		BattleworldFx.earths(b -> BlockEarth.of(false).draw(b, c.toVector3f(), far * 1.5f * .21f, .3f, 2.2f + time * .02f, null, .5f, null, null, new float[] { .06f, .09f, .17f }, .42f, 1));
+		Vec3 c = OURS.scale(far * 1.5);
+		if (IncursionClient.orb()) BattleworldFx.earths(b -> BlockEarth.of(false).draw(b, c.toVector3f(), far * 1.5f * IncursionClient.wide(), .3f, 2.2f + time * .02f, null, .5f, null, null, new float[] { .06f, .09f, .17f }, .42f, 1));
 		CinematicClient.Playing scene = CinematicClient.mine();
 		Vec3 roof = null;
 		if (scene != null && OtherScenes.all().contains(scene.script)) {

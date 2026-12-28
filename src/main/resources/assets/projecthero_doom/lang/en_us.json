@@ -369,7 +369,7 @@
   "projecthero.guide.incursion.hall": "Hall of Faces",
   "projecthero.guide.incursion.hall.desc": "When she is hurt, six of her walk round you. The real one glints gold. Hit her and your blows count double while she is stunned.",
   "projecthero.guide.incursion.countdown_head": "The countdown",
-  "projecthero.guide.incursion.countdown_text": "You have 4 days, about 1 hour and 20 minutes. Sleeping doesn't skip it. It stops while nobody is on the server and is saved when you leave. On the last day the ground shakes. Beat Doom in his castle (see Doctor Doom: his castle) or set up his two machines (see below) before it runs out, and the Incursion stops. If you don't, the Earths collide and you wake up in Battleworld. After an Incursion the Gate rests for 3 days.",
+  "projecthero.guide.incursion.countdown_text": "You have 6 days, about 2 hours. Sleeping doesn't skip it. It stops while nobody is on the server and is saved when you leave. The other Earth grows every day. When the last day begins it opens up over you, and you look up at its land, sea and city like ground hanging upside down. It sinks closer until the end, and the ground shakes. Beat Doom in his castle (see Doctor Doom: his castle) or set up his two machines (see below) before it runs out, and the Incursion stops. If you don't, the Earths collide and you wake up in Battleworld. After an Incursion the Gate rests for 3 days.",
   "projecthero.guide.incursion.shard_head": "The Latverian Shard",
   "projecthero.guide.incursion.shard_text": "Heliodor drops it when she flees. Use it and a green portal to the road into Latveria opens for everybody near. In Latveria it opens the way back to where you came from. It is never used up.",
   "projecthero.guide.incursion.rules_head": "Good to know",
@@ -788,7 +788,7 @@
   "message.projecthero.superior_arms.on": "The arms fold themselves onto your back.",
   "message.projecthero.superior_arms.off": "You take the arms off.",
   "projecthero.guide.incursion.other_head": "The other Earth",
-  "projecthero.guide.incursion.other_text": "While the other Earth is coming closer you can visit it: fly up into space and into it, or sneak and use the Latverian Shard. It is a big city where it always rains. Look for the laboratory, the tower with the bright roof, and take the lift. Up there you meet the Superior Spider-Man, and he gives his answer: he helps you, or he thinks his Earth is worth more than yours. It is the same answer for everybody until the Incursion is over. Nothing in his city can be broken, and falling there costs nothing: you wake up at home with all your items.",
+  "projecthero.guide.incursion.other_text": "While the other Earth is coming closer you can visit it: fly up to the top of the sky (about 3000 blocks) and you fall out of its sky without getting hurt, or sneak and use the Latverian Shard. Fly up there to come home the same way. It is a big city where it always rains. Look for the laboratory, the tower with the bright roof, and take the lift. Up there you meet the Superior Spider-Man, and he gives his answer: he helps you, or he thinks his Earth is worth more than yours. It is the same answer for everybody until the Incursion is over. Nothing in his city can be broken, and falling there costs nothing: you wake up at home with all your items.",
   "projecthero.guide.incursion.ally_head": "If he helps",
   "projecthero.guide.incursion.ally_text": "He tells you where Doom's lab is. In a fight he webs enemies so they stand still, pulls you out when you are nearly down, and his Spider-Bots mark enemies and blow up on them. If he goes down he gets up after a minute. He is rude to everybody. When Doom is beaten he gives his arms and his suit to everyone who met him.",
   "projecthero.guide.incursion.superior_head": "If he refuses",
@@ -903,5 +903,9 @@
   "message.projecthero.battleworld.home": "Doom has fallen, and your world is back just as you left it.",
   "message.projecthero.battleworld.god_lives": "You get up again. You have %s lives left.",
   "message.projecthero.battleworld.god_last": "You get up again. This is your last life.",
-  "message.projecthero.battleworld.god_out": "You have no lives left in this fight."
+  "message.projecthero.battleworld.god_out": "You have no lives left in this fight.",
+  "message.projecthero.incursion.no_space": "Space is closed while the other Earth is coming.",
+  "title.projecthero.incursion.last.sub": "Look up",
+  "projecthero.guide.incursion.no_space_head": "Space is closed",
+  "projecthero.guide.incursion.no_space_text": "While the other Earth is coming, nobody gets into space: not by flying, rocket, gate, teleport or suit call. The way up leads to the other Earth instead. If you are already in space, you can stay there and travel between the planets. You can also come home, but then you can't go back until the Incursion is over."
 }

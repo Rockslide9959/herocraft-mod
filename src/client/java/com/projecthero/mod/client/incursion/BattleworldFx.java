@@ -504,7 +504,17 @@ public final class BattleworldFx implements CinematicFx {
 		RenderSystem.enableCull();
 	}
 
-	/** The other Earth fills half the sky and begins to burn. */
+	private static boolean fallsBack;
+
+	/** The crash begins with what hung over them all day: it comes down and burns. Drawn before the world. */
+	static void overhead(WorldRenderContext ctx, Playing s, float partial) {
+		float t = at(s, s.time(partial));
+		if (t < 5.4f) {
+			fallsBack = !IncursionClient.meets(ctx, Math.max(0, t), partial);
+		}
+	}
+
+	/** The other Earth fills half the sky and begins to burn (while the ground isn't made yet). */
 	private static void looming(Playing s, float t) {
 		Minecraft mc = Minecraft.getInstance();
 		float far = Math.max(32, mc.gameRenderer.getRenderDistance()), sc = far * .0068f, red = smooth(0, 5, t);
@@ -636,7 +646,9 @@ public final class BattleworldFx implements CinematicFx {
 		Vec3 cam = ctx.camera().getPosition();
 		if (s.mine() && s.script == CRASH && t < 11.4f) {
 			if (t < 5.4f) {
-				looming(s, t);
+				if (fallsBack) {
+					looming(s, t);
+				}
 			} else {
 				meeting(cam, out(s), t);
 			}

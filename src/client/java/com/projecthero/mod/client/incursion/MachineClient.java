@@ -206,7 +206,7 @@ final class MachineClient {
 			glows(hex, at, on, 1);
 			if (e.work() == MachineEntity.RUNS) {
 				boolean there = e.level().dimension() == OtherEarth.DIMENSION;
-				Vec3 a = top(at), b = a.add((there ? OURS : IncursionClient.earthAt()).scale(Math.max(48, Minecraft.getInstance().gameRenderer.getRenderDistance()) * 1.3));
+				Vec3 a = top(at), b = a.add((there ? OURS.lerp(new Vec3(0, 1, 0), IncursionClient.turned(partial)).normalize() : IncursionClient.earthAt()).scale(Math.max(48, Minecraft.getInstance().gameRenderer.getRenderDistance()) * 1.3));
 				beam(hex, a, b, on, 1, .34f, 2.2f, t);
 			}
 			hex.flush(stack, buffers);
