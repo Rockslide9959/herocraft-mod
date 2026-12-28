@@ -13,6 +13,8 @@ import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryDuty;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
+import com.projecthero.mod.ironman.storage.StorageCall;
+import com.projecthero.mod.ironman.storage.StoredSuits;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuitCall;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
@@ -21,11 +23,14 @@ import com.projecthero.mod.network.IronManSuitListPayload;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 (user: "he presses N to put on the inner suit and then holds N to summon the crafted extremis armour"): N with the virus in him.
@@ -44,8 +49,8 @@ public final class ExtremisCall {
 	private static final int FORGET_TICKS = 2400;
 
 	/** Where it stood ({@code spot}), or that he had it on him, when he last called it. */
-	private record From(boolean carried, GlobalPos spot, float yaw, int mode, long at) {
-		static final Codec<From> CODEC = RecordCodecBuilder.create(i -> i.group(Codec.BOOL.fieldOf("carried").forGetter(From::carried),
+	private record From(boolean carried, boolean box, GlobalPos spot, float yaw, int mode, long at) {
+		static final Codec<From> CODEC = RecordCodecBuilder.create(i -> i.group(Codec.BOOL.fieldOf("carried").forGetter(From::carried), Codec.BOOL.optionalFieldOf("box", false).forGetter(From::box),
 				GlobalPos.CODEC.fieldOf("spot").forGetter(From::spot), Codec.FLOAT.fieldOf("yaw").forGetter(From::yaw), Codec.INT.fieldOf("mode").forGetter(From::mode),
 				Codec.LONG.fieldOf("at").forGetter(From::at)).apply(i, From::new));
 	}
@@ -58,6 +63,8 @@ public final class ExtremisCall {
 	/** Ids and numbers only; cleared in {@code ServerStateReset}. */
 	private static final Map<UUID, Long> DOWN = new HashMap<>();
 	private static final Map<UUID, Split> SPLITS = new HashMap<>();
+	/** Suits on their way back into a container, and which. */
+	private static final Map<UUID, GlobalPos> BOXED = new HashMap<>();
 
 	private ExtremisCall() {
 	}
@@ -68,6 +75,7 @@ public final class ExtremisCall {
 	public static void clearSessionState() {
 		DOWN.clear();
 		SPLITS.clear();
+		BOXED.clear();
 	}
 
 	static void forget(ServerPlayer p) {
@@ -87,6 +95,7 @@ public final class ExtremisCall {
 	}
 
 	static void tick(ServerPlayer p) {
+		intoBoxes(p);
 		long now = p.level().getGameTime();
 		Long down = DOWN.get(p.getUUID());
 		if (down != null && now - down >= HOLD_TICKS) {
@@ -148,19 +157,23 @@ public final class ExtremisCall {
 			p.removeAttached(FROM); // (off a platform it remembers its own way home)
 			for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
 				if (e.suitId().equals(SUIT) && e.dimension() == p.level().dimension() && e.dock().isEmpty()) {
-					p.setAttached(FROM, new From(false, GlobalPos.of(e.dimension(), e.pos()), 0f, IronManSentryEntity.REGULAR, p.level().getGameTime()));
+					p.setAttached(FROM, new From(false, false, GlobalPos.of(e.dimension(), e.pos()), 0f, IronManSentryEntity.REGULAR, p.level().getGameTime()));
 				}
 			}
 		}
+		StoredSuits.Note chest = stands != null ? null : StorageCall.here(p).stream().filter(n -> n.whole() && SUIT.equals(n.suitId())).findFirst().orElse(null);
 		SuitErrands.send(p, SUIT, null);
+		if (chest != null && StorageCall.leaving(p, SUIT)) {
+			p.setAttached(FROM, new From(false, true, chest.at(), 0f, IronManSentryEntity.REGULAR, p.level().getGameTime()));
+		}
 	}
 
 	private static void remember(ServerPlayer p, boolean carried, GlobalPos at, IronManSentryEntity s) {
-		p.setAttached(FROM, new From(carried, at, s.getYRot(), s.mode(), p.level().getGameTime()));
+		p.setAttached(FROM, new From(carried, false, at, s.getYRot(), s.mode(), p.level().getGameTime()));
 	}
 
 	private static void remember(ServerPlayer p, boolean carried, GlobalPos at, int mode) {
-		p.setAttached(FROM, new From(carried, at == null ? GlobalPos.of(p.level().dimension(), p.blockPosition()) : at, 0f, mode, p.level().getGameTime()));
+		p.setAttached(FROM, new From(carried, false, at == null ? GlobalPos.of(p.level().dimension(), p.blockPosition()) : at, 0f, mode, p.level().getGameTime()));
 	}
 
 	private static List<? extends IronManSentryEntity> sentries(ServerPlayer p) {
@@ -191,12 +204,48 @@ public final class ExtremisCall {
 		From f = p.getAttached(FROM);
 		p.removeAttached(FROM);
 		boolean whole = IronManArmor.wearingFullSuit(p, SUIT);
-		if (whole && f != null && !f.carried() && f.spot().dimension() == p.level().dimension()) {
+		BlockPos beside = whole && f != null && f.box() && f.spot().dimension() == p.level().dimension() ? beside(p.serverLevel(), f.spot().pos()) : null;
+		if (beside != null) {
+			IronManSentryEntity s = IronManSentryEntity.sendOff(p, SentryDuty.back(beside, 0f, IronManSentryEntity.REGULAR), false);
+			BOXED.put(s.getUUID(), f.spot());
+		} else if (whole && f != null && !f.carried() && !f.box() && f.spot().dimension() == p.level().dimension()) {
 			IronManSentryEntity.sendOff(p, SentryDuty.back(f.spot().pos(), f.yaw(), f.mode()), false);
 		} else if (whole && (f == null || !f.carried()) && IronManSentryEntity.hasDock((ServerLevel) p.level(), p, SUIT)) {
 			IronManSentryEntity.sendOff(p, null, false);
 		} else {
 			IronManSuitUpManager.beginSuitDown(p, SUIT);
+		}
+	}
+
+	/** Room to stand beside a container, else on it; null = none. (Its land not loaded: beside it, it will find out.) */
+	private static BlockPos beside(ServerLevel level, BlockPos box) {
+		if (!level.isLoaded(box)) {
+			return box.above();
+		}
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			if (IronManSentryEntity.roomAt(level, Vec3.atBottomCenterOf(box.relative(d))) && !level.getBlockState(box.relative(d).below()).getCollisionShape(level, box.relative(d).below()).isEmpty()) {
+				return box.relative(d);
+			}
+		}
+		return IronManSentryEntity.roomAt(level, Vec3.atBottomCenterOf(box.above())) ? box.above() : null;
+	}
+
+	/** Those that are back beside their chest go into it. (After a restart one simply stands beside it.) */
+	private static void intoBoxes(ServerPlayer p) {
+		if (BOXED.isEmpty()) {
+			return;
+		}
+		for (Map.Entry<UUID, GlobalPos> e : List.copyOf(BOXED.entrySet())) {
+			if (!(p.serverLevel().getEntity(e.getKey()) instanceof IronManSentryEntity s) || !s.isOwner(p) || s.duty() != null) {
+				continue;
+			}
+			BOXED.remove(e.getKey());
+			BlockPos box = e.getValue().pos();
+			if (s.phase() == IronManSentryEntity.PHASE_IDLE && e.getValue().dimension() == s.level().dimension() && s.blockPosition().distSqr(box) <= 9) {
+				for (ItemStack st : s.packIntoCrate()) {
+					StorageCall.giveBack(p.serverLevel(), box, p.getUUID(), st);
+				}
+			}
 		}
 	}
 

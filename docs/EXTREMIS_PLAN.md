@@ -113,7 +113,7 @@ Previews first. The build uses plain stand-ins until the user says yes.
 ## Part 4: N (`ExtremisCall`, `Undersheath`)
 - N reaches the server as both edges of slot 8; held 9 ticks (0.45 s) is a hold. Without the virus N does nothing new; Shift+N stays Stark Gear.
 - **Tap: the inner suit.** Out in 1.2 s, in in 1.0 s, 0.7 s in a fight. +10 armour, Resistance I, softens a fall. R: weak repulsor, 9 damage, 24 blocks, 0.8 s. X: boosted jump, 1.5 s. An attachment, never an item, no armour slot.
-- **Hold: the Mk XVI.** From where it stands, from a platform or out of his pack, with every called suit's own flight at 3x the pace. Chests and other storage: session suit-calls' code, once it is on master.
+- **Hold: the Mk XVI.** From where it stands, from a platform or out of his pack, with every called suit's own flight at 3x the pace. Out of a chest or barrel through `StorageCall`, and back into the same one (`BOXED`; after a restart on the way it stands beside it).
 - **Hold again:** it flies back where it stood (place, facing and mode); called off a platform it goes to one; no way back: into his pack. The inner suit stays.
 - **Armour Split** (wheel): the armour steps off and fights beside him for 15 s, then comes back on; hold N calls it back early; 45 s, 40 energy.
 - The look is a stand-in: `UndersheathLayer.Look` gets a progress 0..1, and `STAND_IN` fades a flat matte gold in. The approved look replaces that one object.

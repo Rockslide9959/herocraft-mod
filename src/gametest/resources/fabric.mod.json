@@ -341,6 +341,7 @@
       "com.projecthero.mod.gametest.IronManPartyFallGameTests",
       "com.projecthero.mod.gametest.IronManSorterFetchGameTests",
       "com.projecthero.mod.gametest.IronManLegionCallGameTests",
+      "com.projecthero.mod.gametest.IronManStorageCallGameTests",
       "com.projecthero.mod.gametest.IronManStarboundCallGameTests",
       "com.projecthero.mod.gametest.IronManSendKeyGameTests",
       "com.projecthero.mod.gametest.IronManLentFlightGameTests",

@@ -258,4 +258,38 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 		h.assertTrue(s.equals(Undersheath.State.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow()), "the same again");
 		h.succeed();
 	}
+
+	/** Out of a chest, and into the same chest again. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void itComesOutOfAChestAndGoesBackIntoIt(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		BlockPos at = h.absolutePos(new BlockPos(6, 2, 6));
+		h.getLevel().setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+		for (ArmorItem.Type t : TYPES) {
+			ItemStack s = new ItemStack(IronManItems.armor(SUIT, t));
+			IronManEnergy.stampStack(s, IronManEnergy.capacity(SUIT), IronManEnergy.maxIntegrity(SUIT));
+			com.projecthero.mod.ironman.storage.StorageCall.giveBack(h.getLevel(), at, p.getUUID(), s);
+		}
+		h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.has(p, SUIT), "it lies in the chest");
+		ExtremisCall.hold(p);
+		h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.leaving(p, SUIT), "hold N gets it out");
+		int[] step = { 0 };
+		h.onEachTick(() -> {
+			if (p.isRemoved()) {
+				return;
+			}
+			p.setOnGround(true);
+			Extremis.tick(p);
+			if (step[0] == 0 && IronManArmor.wearingFullSuit(p, SUIT) && !com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(p)) {
+				step[0] = 1;
+				ExtremisCall.hold(p);
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(step[0] == 1, "worn first");
+			h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.has(p, SUIT) && !IronManArmor.wearingAnyIronMan(p), "back in its chest");
+			h.assertTrue(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class), s -> s.isOwner(p) && !s.isRemoved()).isEmpty(), "and nowhere else");
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
 }

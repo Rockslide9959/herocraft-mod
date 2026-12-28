@@ -37,6 +37,9 @@ public record IronManSuitListPayload(List<Option> options) implements CustomPack
 	/** v0.18.11 (user): a suit is worn -- this parked one flies here and they change over. */
 	public static final int SOURCE_SWAP = 6;
 
+	/** v0.18.11 (user): in a chest or any other container. */
+	public static final int SOURCE_STORED = 7;
+
 	public static final CustomPacketPayload.Type<IronManSuitListPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "iron_man_suit_list"));
 

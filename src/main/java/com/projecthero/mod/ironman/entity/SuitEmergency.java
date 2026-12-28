@@ -103,8 +103,40 @@ public final class SuitEmergency {
 			CALLS.put(p.getUUID(), call);
 			began(p, rack.suitId());
 			lift(p, call);
+			return;
+		}
+		for (com.projecthero.mod.ironman.storage.StoredSuits.Note n : com.projecthero.mod.ironman.storage.StorageCall.here(p)) { // v0.18.11 (user): none stands or hangs anywhere: one out of a chest
+			if (n.whole() && SentrySend.kind(n.suitId()) && SuitOrders.of(p).emergency(n.suitId()) && n.integrity() > 0f
+					&& n.charge() >= OUT_OF_BOX.cost(p, n.at().pos()) && com.projecthero.mod.ironman.storage.StorageCall.start(p, n, OUT_OF_BOX)) {
+				began(p, n.suitId());
+				return;
+			}
 		}
 	}
+
+	private static final com.projecthero.mod.ironman.storage.StorageCall.Job OUT_OF_BOX = new com.projecthero.mod.ironman.storage.StorageCall.Job() {
+		@Override
+		public boolean wanted(ServerPlayer p, ServerLevel box) {
+			return p.level() == box && com.projecthero.mod.ironman.TonyStark.hasPower(p) && !com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p);
+		}
+
+		@Override
+		public boolean go(ServerPlayer p, IronManSentryEntity s) {
+			s.callTo(p, cost(p, s.blockPosition()));
+			s.forEmergency(p);
+			return true;
+		}
+
+		@Override
+		public float cost(ServerPlayer p, BlockPos from) {
+			return EraThree.callCost(Math.sqrt(from.distSqr(p.blockPosition())));
+		}
+
+		@Override
+		public boolean toOwner() {
+			return true;
+		}
+	};
 
 	private static void began(ServerPlayer p, String suitId) {
 		SuitOrders.change(p, o -> o.emergencyAt(p.level().getGameTime() + COOLDOWN_TICKS));

@@ -312,6 +312,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 	public void lostNanitesCrawlBack(GameTestHelper h) {
 		ServerPlayer p = suited(h, ENDO);
 		Mob m = mob(h, p.position().add(0, 0, 4));
+		IronManEraOneArmourGameTests.armour(p);
 		hit(p, p.damageSources().sonicBoom(m), 100f);
 		float after = left(p);
 		h.assertTrue(near(EraFourEndoSym.onTheGround(p), (max(ENDO) - after) * EraFourEndoSym.SPILL_SHARE), "some lie on the ground: " + EraFourEndoSym.onTheGround(p));

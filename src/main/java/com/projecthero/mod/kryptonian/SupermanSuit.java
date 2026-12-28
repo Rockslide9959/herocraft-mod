@@ -57,11 +57,15 @@ import net.minecraft.world.phys.AABB;
  */
 public final class SupermanSuit {
 	public static final String SET_ID = "superman";
+	/** v0.18.11 (user): the Black Superman Suit, the same suit in another look: its own two items, everything else shared. */
+	public static final String BLACK_SET_ID = "superman_black";
 
 	public static Holder<ArmorMaterial> MATERIAL;
 	public static SupermanSuitItem CHESTPLATE;
 	/** v0.17.7: the leggings, which also draw the boots (there is no boots item any more). */
 	public static SupermanSuitItem LEGGINGS;
+	public static SupermanSuitItem BLACK_CHESTPLATE;
+	public static SupermanSuitItem BLACK_LEGGINGS;
 
 	/** v0.17.7: the removed boots item's id -- {@code LegacyItemIds} loads any saved stack of it as {@link #LEGGINGS}. */
 	public static final String LEGACY_BOOTS_ID = "superman_suit_boots";
@@ -91,18 +95,28 @@ public final class SupermanSuit {
 						List.of(new ArmorMaterial.Layer(ProjectHeroMod.id("thor"))),
 						0.0f,
 						0.0f));
-		CHESTPLATE = piece("superman_suit_chestplate", ArmorItem.Type.CHESTPLATE);
-		LEGGINGS = piece("superman_suit_leggings", ArmorItem.Type.LEGGINGS);
+		CHESTPLATE = piece("superman_suit_chestplate", ArmorItem.Type.CHESTPLATE, false);
+		LEGGINGS = piece("superman_suit_leggings", ArmorItem.Type.LEGGINGS, false);
+		BLACK_CHESTPLATE = piece("black_superman_suit_chestplate", ArmorItem.Type.CHESTPLATE, true);
+		BLACK_LEGGINGS = piece("black_superman_suit_leggings", ArmorItem.Type.LEGGINGS, true);
+		Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, ProjectHeroMod.id("superman_suit_dye"),
+				com.projecthero.mod.kryptonian.item.SupermanSuitDyeRecipe.SERIALIZER);
 		SuperheroArmorVisuals.register(SET_ID, new ArmorVisualDefinition(
 				ProjectHeroMod.id("geo/superman.geo.json"),
 				ProjectHeroMod.id("textures/armor/superman.png"),
 				SuperheroArmorVisuals.SHARED_ANIMATION));
+		// the user's pick, pixel for pixel: "DCEU Superman Black Suit Henry Cavill" by JosephTheOne,
+		// https://www.planetminecraft.com/skin/dceu-superman-black-suit/ (scratchpad/gen_superman_capes.js)
+		SuperheroArmorVisuals.register(BLACK_SET_ID, new ArmorVisualDefinition(
+				ProjectHeroMod.id("geo/superman.geo.json"),
+				ProjectHeroMod.id("textures/armor/superman_black.png"),
+				SuperheroArmorVisuals.SHARED_ANIMATION));
 	}
 
-	private static SupermanSuitItem piece(String path, ArmorItem.Type type) {
+	private static SupermanSuitItem piece(String path, ArmorItem.Type type, boolean black) {
 		SupermanSuitItem item = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id(path),
 				new SupermanSuitItem(MATERIAL, type, new Item.Properties().rarity(Rarity.EPIC).fireResistant()
-						.durability(type.getDurability(37))));
+						.durability(type.getDurability(37)), black));
 		DispenserBlock.registerBehavior(item, DISPENSE); // replaces vanilla's armour behaviour (registered by ArmorItem)
 		return item;
 	}
@@ -118,7 +132,12 @@ public final class SupermanSuit {
 		return stack.getItem() instanceof SupermanSuitItem;
 	}
 
-	/** Wearing the Superman chestplate -- the cape shows. */
+	/** Whether {@code stack} is a piece of the Black Superman Suit. */
+	public static boolean isBlack(ItemStack stack) {
+		return stack.getItem() instanceof SupermanSuitItem piece && piece.black();
+	}
+
+	/** Wearing either Superman chestplate -- the cape shows, red or black with the chestplate ({@link #isBlack}). */
 	public static boolean wearsCape(Player player) {
 		return player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof SupermanSuitItem;
 	}

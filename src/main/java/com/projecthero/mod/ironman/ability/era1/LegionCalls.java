@@ -90,7 +90,7 @@ public final class LegionCalls {
 
 	/** Suits still on their racks whose land is loading. */
 	static int waiting(ServerPlayer p) {
-		return CALLS.getOrDefault(p.getUUID(), List.of()).size();
+		return CALLS.getOrDefault(p.getUUID(), List.of()).size() + com.projecthero.mod.ironman.storage.StorageCall.joining(p.getUUID());
 	}
 
 	/** The waiting ones get the new order too ({@code order}: by slot); with {@code null} they stay on their racks. */
@@ -124,8 +124,45 @@ public final class LegionCalls {
 			ticket(level, c.pos());
 			n++;
 		}
+		for (com.projecthero.mod.ironman.storage.StoredSuits.Note s : stored(p)) { // v0.18.11 (user): then out of chests
+			if (n < room && com.projecthero.mod.ironman.storage.StorageCall.start(p, s, new Joins(order.apply(freeSlot(p, calls))))) {
+				n++;
+			}
+		}
 		tick(p); // (a platform nearby: at once)
 		return n;
+	}
+
+	/** A suit out of a chest, for the squad. */
+	private record Joins(EraThreeLegion.Command order) implements com.projecthero.mod.ironman.storage.StorageCall.Job {
+		@Override
+		public boolean wanted(ServerPlayer p, ServerLevel box) {
+			return p.level() == box && EraThree.LEGION.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		}
+
+		@Override
+		public boolean go(ServerPlayer p, IronManSentryEntity s) {
+			s.setEnergy(Math.max(0f, s.reactorCharge() - IronManEnergy.capacity(s.suitId()) * EraThree.callCost(s.position().distanceTo(p.position()))));
+			s.setCommand(order);
+			s.joinSquad();
+			return true;
+		}
+
+		@Override
+		public boolean joins() {
+			return true;
+		}
+
+		@Override
+		public float cost(ServerPlayer p, BlockPos from) {
+			return EraThree.callCost(Math.sqrt(from.distSqr(p.blockPosition()))) + LOW;
+		}
+	}
+
+	/** Their whole suits in chests that could join now, the best charged first. */
+	static List<com.projecthero.mod.ironman.storage.StoredSuits.Note> stored(ServerPlayer p) {
+		return com.projecthero.mod.ironman.storage.StorageCall.here(p).stream().filter(n -> n.whole() && EraThreeLegion.mayJoin(n.suitId()) && n.integrity() >= FIT
+				&& n.charge() >= EraThree.callCost(Math.sqrt(n.at().pos().distSqr(p.blockPosition()))) + LOW).sorted(Comparator.comparingDouble(n -> -n.charge())).toList();
 	}
 
 	/** v0.18.11 (user): their whole racked suits in this dimension with the charge to get to them. */

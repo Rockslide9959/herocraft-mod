@@ -55,6 +55,7 @@ public final class SentryLend {
 		SuitSwap.initialize(); // v0.18.11 (user)
 		SuitEmergency.initialize();
 		com.projecthero.mod.ironman.suit.SuitErrands.initialize();
+		com.projecthero.mod.ironman.storage.StorageCall.initialize(); // v0.18.11 (user): suits out of containers
 		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			// one click arrives twice, first with the point it hit: only the second counts, or the suit would be called straight back
 			if (hit != null || world.isClientSide || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer owner)

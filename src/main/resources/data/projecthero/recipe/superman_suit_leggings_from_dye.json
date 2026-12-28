@@ -1,0 +1,21 @@
+{
+  "type": "projecthero:superman_suit_dye",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "projecthero:black_superman_suit_leggings"
+    },
+    [
+      {
+        "item": "minecraft:red_dye"
+      },
+      {
+        "item": "minecraft:blue_dye"
+      }
+    ]
+  ],
+  "result": {
+    "id": "projecthero:superman_suit_leggings",
+    "count": 1
+  }
+}
