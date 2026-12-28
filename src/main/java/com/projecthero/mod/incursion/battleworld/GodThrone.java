@@ -1,0 +1,538 @@
+package com.projecthero.mod.incursion.battleworld;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.cinematic.Cinematics;
+import com.projecthero.mod.doctordoom.DoomFx;
+import com.projecthero.mod.doctordoom.ThroneWorld;
+import com.projecthero.mod.incursion.IncursionItems;
+import com.projecthero.mod.incursion.entity.HexEntity;
+import com.projecthero.mod.incursion.entity.IncursionDoomEntity;
+import com.projecthero.mod.incursion.entity.LoadEntity;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11: the end of Battleworld. The castle's giant door opens for the three sources and leads to a throne among the stars, where God Emperor
+ * Doom sits. He is a god: blows hardly scratch him. Three times one of the sources lights up; whoever touches it takes his godhood for fifteen
+ * seconds, and each time a third of him can be beaten off. Winning gives everybody their world back; losing sends them to the camp and the sources
+ * to their vaults.
+ */
+public final class GodThrone {
+	private static final int NONE = 0, OPENING = 1, ENTER = 2, FIGHT = 3, WON = 4, FALLING = 5;
+	static final int MORTAL = 300, FIRST_LIGHT = 500, NEXT_LIGHT = 300;
+	private static final int R = GodArena.R;
+	private static final BlockPos O = GodArena.O;
+	private static final Set<UUID> IN = new HashSet<>();
+	private static final Map<UUID, Long> ASKED = new HashMap<>();
+	/** What was changed on the arena, and what stood there. */
+	private static final Map<BlockPos, BlockState> CHANGED = new LinkedHashMap<>(), GONE = new LinkedHashMap<>(), WALLS = new LinkedHashMap<>();
+	/** Beat him: the trophy comes once per player. */
+	public static final AttachmentType<Boolean> BEAT = AttachmentRegistry.create(ProjectHeroMod.id("god_doom_beaten"), b -> b.persistent(com.mojang.serialization.Codec.BOOL).copyOnDeath().initializer(() -> false));
+	private static int phase, step, wait, mortal, floorBack, goneBack, empty, floorKind = -1, since;
+	private static UUID god;
+	private static LoadEntity light;
+
+	private GodThrone() {
+	}
+
+	static void clear() {
+		if (light != null) {
+			light.discard();
+		}
+		light = null;
+		phase = step = wait = mortal = floorBack = goneBack = empty = since = 0;
+		floorKind = -1;
+		god = null;
+		IN.clear();
+		ASKED.clear();
+		CHANGED.clear();
+		GONE.clear();
+		WALLS.clear();
+	}
+
+	/** The door is open or the fight goes on: no wars, and the sources are where they are needed. */
+	public static boolean running() {
+		return phase != NONE;
+	}
+
+	// ================================================================ the door
+
+	static void door(ServerPlayer p, BattleworldState st) {
+		ServerLevel level = p.serverLevel();
+		if (phase == FIGHT) { // late, but welcome
+			ServerLevel throne = ThroneWorld.level(p.server);
+			if (throne != null && IN.add(p.getUUID())) {
+				ClosedWorld.moving(() -> GodArena.sendIn(throne, p, 0, 1));
+			}
+			return;
+		}
+		if (phase != NONE) {
+			return;
+		}
+		if (War.running()) {
+			WarSoldiers.say(p, "door_war", ChatFormatting.RED);
+			return;
+		}
+		int n = Sources.near(level, p.position(), 40);
+		if (n < 3) {
+			p.displayClientMessage(Component.translatable("message.projecthero.battleworld.door_needs", n).withStyle(ChatFormatting.GOLD), true);
+			DoomFx.sound(level, p.position(), SoundEvents.NETHERITE_BLOCK_HIT, 1, 0.5f);
+			return;
+		}
+		long now = level.getGameTime();
+		Long asked = ASKED.get(p.getUUID());
+		if (asked == null || now - asked > 400 || now - asked < 12) {
+			if (asked == null || now - asked > 400) {
+				p.sendSystemMessage(Component.translatable("message.projecthero.battleworld.door_warning").withStyle(ChatFormatting.RED));
+				p.sendSystemMessage(Component.translatable("message.projecthero.battleworld.door_warning2").withStyle(ChatFormatting.GOLD));
+				ASKED.put(p.getUUID(), now);
+			}
+			return;
+		}
+		ASKED.clear();
+		IN.clear();
+		Vec3 focus = new Vec3(Lands.originX(st.epoch), 0, 0);
+		int i = 0;
+		for (ServerPlayer q : List.copyOf(level.players())) {
+			if (q.isAlive() && !q.isSpectator() && q.distanceToSqr(p) < 48 * 48) {
+				q.stopRiding();
+				Vec3 at = focus.add(0.5 + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 1.6, 122, 139.5 + i / 5);
+				q.teleportTo(level, at.x, at.y, at.z, 180, 0);
+				Cinematics.play(q, BattleworldScenes.DOOR, at, 180, focus, i++, null, null);
+				IN.add(q.getUUID());
+			}
+		}
+		phase = OPENING;
+		since = 0;
+	}
+
+	// ================================================================ every tick
+
+	static void tick(MinecraftServer server, BattleworldState st) {
+		ServerLevel throne = ThroneWorld.level(server);
+		if (throne == null) {
+			return;
+		}
+		if (phase == NONE) {
+			for (ServerPlayer p : List.copyOf(throne.players())) { // a restart, or a door that closed behind them
+				if (p.isAlive() && !Cinematics.playing(p)) {
+					back(p, st);
+				}
+			}
+			return;
+		}
+		since++;
+		if (phase == OPENING) {
+			if (!watching(server, BattleworldScenes.DOOR)) {
+				enter(server, throne);
+			}
+			return;
+		}
+		if (phase == ENTER) {
+			if (!watching(server, BattleworldScenes.GOD)) {
+				start(throne);
+			}
+			return;
+		}
+		if (phase == WON) {
+			if (!watching(server, BattleworldScenes.RETURN)) {
+				fall(server, st);
+			}
+			return;
+		}
+		if (phase == FALLING) {
+			if (!watching(server, BattleworldScenes.FALLS)) {
+				Battleworld.finish(server);
+			}
+			return;
+		}
+		fight(throne, st);
+	}
+
+	private static boolean watching(MinecraftServer server, com.projecthero.mod.incursion.latveria.LatveriaScenes.Cut c) {
+		return server.getPlayerList().getPlayers().stream().anyMatch(p -> c.id.equals(Cinematics.scene(p)));
+	}
+
+	/** Through the door, to where he sits. */
+	private static void enter(MinecraftServer server, ServerLevel throne) {
+		GodArena.build(server);
+		List<ServerPlayer> in = IN.stream().map(u -> server.getPlayerList().getPlayer(u)).filter(p -> p != null && p.isAlive()).toList();
+		if (in.isEmpty()) {
+			lose(throne, BattleworldState.get(server));
+			return;
+		}
+		phase = ENTER;
+		int[] i = { 0 };
+		for (ServerPlayer p : in) {
+			ClosedWorld.moving(() -> GodArena.sendIn(throne, p, i[0]++, in.size()));
+			Cinematics.play(p, BattleworldScenes.GOD, p.position(), 180, Vec3.atLowerCornerOf(O), i[0], null, null);
+		}
+	}
+
+	private static void start(ServerLevel throne) {
+		int n = (int) throne.players().stream().filter(p -> p.isAlive() && !p.isSpectator()).count();
+		IncursionDoomEntity d = IncursionDoomEntity.god(throne, Vec3.atBottomCenterOf(O).add(0, 0, -10), n, GodThrone::beaten, GodThrone::move);
+		god = d == null ? null : d.getUUID();
+		phase = FIGHT;
+		step = 0;
+		mortal = 0;
+		wait = FIRST_LIGHT;
+		since = 0;
+		ProjectHeroMod.LOGGER.info("[ProjectHero] God Emperor Doom against {}", n);
+	}
+
+	/** He is gone, and his world comes apart before their eyes. */
+	private static void fall(MinecraftServer server, BattleworldState st) {
+		phase = FALLING;
+		ServerLevel to = ClosedWorld.level(server);
+		if (to == null) {
+			return;
+		}
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+			if (p.isAlive() && ClosedWorld.open(p.level().dimension())) {
+				Vec3 at = Battleworld.wake(to, st, p);
+				ClosedWorld.cross(p, to, at, 180);
+				Cinematics.play(p, BattleworldScenes.FALLS, at, 180, new Vec3(Lands.originX(st.epoch), 0, 0), 0, null, null);
+			}
+		}
+	}
+
+	private static float least() {
+		return (2 - step) / 3f;
+	}
+
+	private static void fight(ServerLevel level, BattleworldState st) {
+		List<ServerPlayer> here = level.players().stream().filter(p -> p.isAlive() && !p.isSpectator()).toList();
+		if (here.isEmpty()) {
+			if (++empty > 60) {
+				lose(level, st);
+			}
+			return;
+		}
+		empty = 0;
+		if (!(god != null && level.getEntity(god) instanceof IncursionDoomEntity d) || !d.isAlive()) {
+			if (since > 40) {
+				lose(level, st);
+			}
+			return;
+		}
+		if (d.getY() < O.getY() - 4 || d.position().subtract(Vec3.atCenterOf(O)).horizontalDistance() > R - 1) {
+			d.teleportTo(O.getX() + 0.5, O.getY(), O.getZ() + 0.5);
+		}
+		for (ServerPlayer p : here) {
+			IN.add(p.getUUID());
+			if (p.getY() < O.getY() - 14) { // nobody is lost for a wrong step
+				p.stopRiding();
+				p.teleportTo(level, O.getX() + 0.5, O.getY() + 2, O.getZ() + 0.5, p.getYRot(), 0);
+				p.resetFallDistance();
+				p.setHealth(Math.max(1, p.getHealth() - p.getMaxHealth() * 0.3f));
+				p.playNotifySound(SoundEvents.ENDERMAN_TELEPORT, net.minecraft.sounds.SoundSource.PLAYERS, 1, 0.5f);
+			}
+		}
+		floors(level, here);
+		if (mortal > 0) {
+			float left = d.getHealth() / d.getMaxHealth();
+			if (step < 2 && left <= least() + 0.004f) {
+				mortal = 0;
+				step++;
+				d.mortal(false, least());
+				d.say("god" + step);
+				DoomFx.shake(level, d.position(), 1, 24, 60);
+				wait = NEXT_LIGHT;
+			} else if (--mortal == 0) {
+				d.mortal(false, least());
+				wait = NEXT_LIGHT;
+				hint(here, "god_again");
+			} else if (mortal % 20 == 0 && mortal <= 100) {
+				for (ServerPlayer p : here) {
+					p.displayClientMessage(Component.translatable("message.projecthero.battleworld.mortal", mortal / 20).withStyle(ChatFormatting.GOLD), true);
+				}
+			}
+			return;
+		}
+		if (light == null) {
+			if (--wait <= 0) {
+				int[] s = GodArena.SPOTS[step];
+				light = LoadEntity.create(level, Vec3.atBottomCenterOf(O).add(s[0], 0.1, s[1]), Sources.landOf(st, step), null, 0);
+				if (light != null) {
+					light.setGlowingTag(true);
+				}
+				hint(here, "source_lit");
+				DoomFx.sound(level, light.position(), SoundEvents.BEACON_ACTIVATE, 3, 1.2f);
+			}
+			return;
+		}
+		if (light.tickCount % 10 == 0) {
+			DoomFx.column(level, DoomFx.GOLD_BIG, light.position(), 14, 0.8);
+		}
+		ServerPlayer p = here.stream().filter(q -> q.distanceToSqr(light) < 2.6 * 2.6).findFirst().orElse(null);
+		if (p != null) {
+			DoomFx.line(level, DoomFx.GOLD_BIG, light.position(), d.position().add(0, 1.4, 0), 0.5);
+			DoomFx.sound(level, light.position(), SoundEvents.WARDEN_SONIC_BOOM, 2, 1.4f);
+			light.discard();
+			light = null;
+			mortal = MORTAL;
+			d.mortal(true, least());
+			d.setHealth(Math.max(d.getMaxHealth() * least() + 1, d.getHealth() - d.getMaxHealth() * 0.07f)); // it hurts him by itself, whoever holds it
+			for (ServerPlayer q : here) {
+				Battleworld.title(q, Component.translatable("title.projecthero.battleworld.mortal").withStyle(ChatFormatting.GOLD), Component.translatable("title.projecthero.battleworld.mortal.sub"));
+			}
+		}
+	}
+
+	private static void hint(List<ServerPlayer> here, String key) {
+		for (ServerPlayer p : here) {
+			p.displayClientMessage(Component.translatable("message.projecthero.battleworld." + key).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+		}
+	}
+
+	// ================================================================ what a god does to his arena
+
+	private static boolean stays(BlockPos pos) {
+		return GodArena.stays(pos.getX() - O.getX(), pos.getZ() - O.getZ());
+	}
+
+	private static void change(ServerLevel level, Map<BlockPos, BlockState> log, BlockPos pos, BlockState to) {
+		BlockState is = level.getBlockState(pos);
+		if (is == to || log.containsKey(pos) || CHANGED.containsKey(pos) || GONE.containsKey(pos)) {
+			return;
+		}
+		log.put(pos.immutable(), is);
+		level.setBlock(pos, to, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+	}
+
+	private static void restore(ServerLevel level, Map<BlockPos, BlockState> log) {
+		log.forEach((pos, s) -> level.setBlock(pos, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+		log.clear();
+	}
+
+	private static void floors(ServerLevel level, List<ServerPlayer> here) {
+		if (floorBack > 0) {
+			if (floorKind == 0 && floorBack % 10 == 0) {
+				for (ServerPlayer p : here) {
+					if (p.onGround() && level.getBlockState(p.getOnPos()).is(Blocks.MAGMA_BLOCK)) {
+						p.hurt(level.damageSources().hotFloor(), 4);
+						p.igniteForSeconds(2);
+					}
+				}
+			}
+			if (--floorBack == 0) {
+				restore(level, CHANGED);
+				floorKind = -1;
+			}
+		}
+		if (goneBack > 0 && --goneBack == 0) {
+			restore(level, GONE);
+		}
+	}
+
+	private static void move(ServerLevel level, IncursionDoomEntity d, int move, int age, Vec3 mark) {
+		Vec3 mid = Vec3.atBottomCenterOf(O);
+		List<ServerPlayer> here = level.players().stream().filter(p -> p.isAlive() && !p.isSpectator() && !p.isCreative()).toList();
+		switch (move) {
+			case IncursionDoomEntity.REWRITE -> {
+				if (age == 1) {
+					floorKind = floorBack > 0 ? floorKind : level.random.nextInt(3);
+				}
+				if (age % 4 == 0 && age < IncursionDoomEntity.REWRITE_AT) {
+					var dust = floorKind == 0 ? ParticleTypes.LAVA : floorKind == 1 ? ParticleTypes.SNOWFLAKE : DoomFx.GOLD_BIG;
+					for (int i = 0; i < 40; i++) {
+						double a = level.random.nextDouble() * Math.PI * 2, r = Math.sqrt(level.random.nextDouble()) * R;
+						BlockPos at = BlockPos.containing(mid.add(Math.cos(a) * r, -0.5, Math.sin(a) * r));
+						if (!stays(at)) {
+							DoomFx.forced(level, dust, Vec3.atCenterOf(at).add(0, 0.7, 0), 1, 0.2, 0);
+						}
+					}
+				}
+				if (age == IncursionDoomEntity.REWRITE_AT && floorBack == 0) {
+					BlockState to = (floorKind == 0 ? Blocks.MAGMA_BLOCK : floorKind == 1 ? Blocks.BLUE_ICE : Blocks.AIR).defaultBlockState();
+					GodArena.plan().forEach((pos, s) -> {
+						if (pos.getY() < O.getY() && pos.getY() > O.getY() - 5 && pos.distToCenterSqr(O.getX(), pos.getY(), O.getZ()) < (R + 1) * (R + 1) && !stays(pos) && (floorKind == 2 || pos.getY() == O.getY() - 1)) {
+							change(level, CHANGED, pos, to);
+						}
+					});
+					floorBack = floorKind == 1 ? 320 : 240;
+					DoomFx.shake(level, mid, 0.8f, 20, 60);
+					DoomFx.sound(level, mid, SoundEvents.END_PORTAL_SPAWN, 2, 0.7f);
+				}
+			}
+			case IncursionDoomEntity.ERASE -> {
+				if (age == 1) {
+					HexEntity h = HexEntity.open(level, HexEntity.MARK, mark, 0, 6, IncursionDoomEntity.ERASE_AT, d);
+					if (h != null) {
+						h.tint(0xFFC03A);
+					}
+				}
+				if (age == IncursionDoomEntity.ERASE_AT) {
+					for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(mark).offset(-6, -3, -6), BlockPos.containing(mark).offset(6, 0, 6))) {
+						if (Vec3.atCenterOf(pos).subtract(mark).horizontalDistance() < 6 && pos.getY() < O.getY() && Vec3.atCenterOf(pos).subtract(mid).horizontalDistance() > 7 && !level.getBlockState(pos).isAir()) {
+							change(level, GONE, pos, Blocks.AIR.defaultBlockState());
+						}
+					}
+					goneBack = 200;
+					DoomFx.sound(level, mark, SoundEvents.GLASS_BREAK, 3, 0.4f);
+					DoomFx.forced(level, ParticleTypes.END_ROD, mark, 60, 3, 0.1);
+				}
+			}
+			case IncursionDoomEntity.KNEEL -> {
+				int b = age - IncursionDoomEntity.BEAT_1;
+				if (b >= -20 && Math.floorMod(b, IncursionDoomEntity.BEATS) == 10 && b < 40) {
+					for (ServerPlayer p : here) {
+						p.playNotifySound(SoundEvents.NOTE_BLOCK_BASEDRUM.value(), net.minecraft.sounds.SoundSource.HOSTILE, 2, 1);
+					}
+				}
+				if (b >= 0 && b % IncursionDoomEntity.BEATS == 0 && b <= 2 * IncursionDoomEntity.BEATS) {
+					DoomFx.shake(level, mid, 0.5f, 8, 60);
+					for (double r = 4; r < R; r += 5) {
+						DoomFx.ring(level, DoomFx.GOLD, mid.add(0, 0.2, 0), r, (int) (r * 5));
+					}
+					for (ServerPlayer p : here) {
+						p.playNotifySound(SoundEvents.MACE_SMASH_GROUND, net.minecraft.sounds.SoundSource.HOSTILE, 1.5f, 0.6f);
+						if (p.onGround() || p.getY() - Math.floor(p.getY()) < 0.05 && !level.getBlockState(p.blockPosition().below()).isAir()) {
+							p.hurt(level.damageSources().indirectMagic(d, d), Math.min(8, p.getMaxHealth() * 0.3f));
+							p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 3));
+						}
+					}
+				}
+			}
+			default -> sun(level, d, age, mid, here);
+		}
+	}
+
+	/** Where Doom's sun stands. */
+	public static Vec3 sun() {
+		return Vec3.atBottomCenterOf(O).add(0, 15, 0);
+	}
+
+	private static void sun(ServerLevel level, IncursionDoomEntity d, int age, Vec3 mid, List<ServerPlayer> here) {
+		if (age == IncursionDoomEntity.WALLS_AT) {
+			double turn = level.random.nextDouble() * Math.PI;
+			for (int i = 0; i < 5; i++) { // pieces of worlds that he throws about: stand behind one
+				double a = turn + i * Math.PI * 2 / 5, r = 13;
+				Vec3 c = mid.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+				for (int w = -2; w <= 2; w++) {
+					for (int t = 0; t < 2; t++) {
+						BlockPos at = BlockPos.containing(c.add(-Math.sin(a) * w + Math.cos(a) * t, 0, Math.cos(a) * w + Math.sin(a) * t));
+						for (int y = 0; y < 5 - Math.abs(w) / 2; y++) {
+							BlockPos p = at.above(y);
+							if (level.getBlockState(p).isAir() && !WALLS.containsKey(p)) {
+								WALLS.put(p, Blocks.AIR.defaultBlockState());
+								level.setBlock(p, (y % 2 == 0 ? Blocks.DEEPSLATE_BRICKS : Blocks.CRACKED_DEEPSLATE_BRICKS).defaultBlockState(), 3);
+							}
+						}
+					}
+				}
+				DoomFx.sound(level, c, SoundEvents.DEEPSLATE_PLACE, 2, 0.5f);
+				for (ServerPlayer p : here) { // nobody is walled in
+					if (WALLS.containsKey(p.blockPosition()) || WALLS.containsKey(p.blockPosition().above())) {
+						Vec3 out = p.position().subtract(mid).multiply(1, 0, 1).normalize();
+						p.teleportTo(level, p.getX() + out.x * 2.4, p.getY() + 0.1, p.getZ() + out.z * 2.4, p.getYRot(), p.getXRot());
+					}
+				}
+			}
+		}
+		Vec3 sun = sun();
+		if (age < IncursionDoomEntity.SUN_AT && age % 3 == 0) {
+			DoomFx.forced(level, DoomFx.GOLD_BIG, sun, 12, 0.6 + age * 0.02, 0.02);
+		}
+		if (age == IncursionDoomEntity.SUN_AT) {
+			DoomFx.shake(level, mid, 1.4f, 26, 80);
+			DoomFx.sound(level, sun, SoundEvents.GENERIC_EXPLODE.value(), 4, 0.5f);
+			DoomFx.forced(level, ParticleTypes.EXPLOSION_EMITTER, sun, 4, 3, 0);
+			for (ServerPlayer p : here) {
+				if (level.clip(new ClipContext(sun, p.getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS) {
+					p.hurt(level.damageSources().indirectMagic(d, d), Math.min(24, p.getMaxHealth() * 0.55f));
+					p.igniteForSeconds(5);
+				}
+			}
+		}
+		if (age == IncursionDoomEntity.SUN_END - 2) {
+			restore(level, WALLS);
+		}
+	}
+
+	// ================================================================ how it ends
+
+	private static void beaten(ServerLevel level, IncursionDoomEntity d) {
+		restore(level, CHANGED);
+		restore(level, GONE);
+		restore(level, WALLS);
+		MinecraftServer server = level.getServer();
+		for (UUID u : IN) {
+			ServerPlayer p = server.getPlayerList().getPlayer(u);
+			if (p == null) {
+				continue;
+			}
+			p.giveExperiencePoints(3000);
+			WarSoldiers.pay(p, 40);
+			if (!Boolean.TRUE.equals(p.getAttached(BEAT))) {
+				p.setAttached(BEAT, true);
+				ItemStack t = new ItemStack(IncursionItems.TROPHY_ITEM);
+				if (!p.getInventory().add(t)) {
+					p.drop(t, false);
+				}
+			}
+		}
+		phase = WON;
+		d.discard();
+		int i = 0;
+		for (ServerPlayer p : List.copyOf(level.players())) {
+			if (p.isAlive()) {
+				p.stopRiding();
+				p.teleportTo(level, O.getX() + .5 + (i % 2 == 0 ? -1 : 1) * (1.5 + i / 2 * 1.8), O.getY(), O.getZ() - .8, 180, 0);
+				Cinematics.play(p, BattleworldScenes.RETURN, p.position(), 180, Vec3.atLowerCornerOf(O), i++, null, null);
+			}
+		}
+	}
+
+	private static void lose(ServerLevel level, BattleworldState st) {
+		restore(level, CHANGED);
+		restore(level, GONE);
+		restore(level, WALLS);
+		if (god != null && level.getEntity(god) instanceof IncursionDoomEntity d) {
+			d.vanish();
+		}
+		level.getEntitiesOfClass(HexEntity.class, new net.minecraft.world.phys.AABB(O).inflate(60)).forEach(Entity::discard);
+		clear();
+		for (int l = 0; l < 4; l++) {
+			st.sources[l] = BattleworldState.VAULT;
+			st.witches[l] = false;
+		}
+		st.setDirty();
+		Battleworld.tell(level.getServer(), Component.translatable("message.projecthero.battleworld.god_won").withStyle(ChatFormatting.RED));
+	}
+
+	private static void back(ServerPlayer p, BattleworldState st) {
+		ServerLevel to = ClosedWorld.level(p.server);
+		if (to != null) {
+			ClosedWorld.cross(p, to, Battleworld.camp(to, st, p), 180);
+		}
+	}
+}

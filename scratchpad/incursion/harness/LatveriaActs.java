@@ -329,6 +329,7 @@ final class LatveriaActs {
 	static void castle() {
 		prepare();
 		at(10, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
 			ServerLevel l = LatveriaSite.home(p.server);
 			p.setGameMode(GameType.CREATIVE);
 			base = inCastle(l, 0, 0, 0);
@@ -342,10 +343,10 @@ final class LatveriaActs {
 		int[][] em = { { com.projecthero.mod.incursion.entity.EmeraldEntity.STASIS, 110, 8 }, { com.projecthero.mod.incursion.entity.EmeraldEntity.CHAINS, 110, 8 }, { com.projecthero.mod.incursion.entity.EmeraldEntity.TURNED, 110, 7 }, { com.projecthero.mod.incursion.entity.EmeraldEntity.VAULT, 110, 5 } },
 				am = { { com.projecthero.mod.incursion.entity.AmethystEntity.DEAD, 120, 8 }, { com.projecthero.mod.incursion.entity.AmethystEntity.HANDS, 100, 7 }, { com.projecthero.mod.incursion.entity.AmethystEntity.MIST, 100, 7 }, { com.projecthero.mod.incursion.entity.AmethystEntity.HEADLESS, 120, 6 } };
 		String[] en = { "stasis", "chains", "turned", "vault" }, an = { "dead", "hands", "mist", "headless" };
-		for (int i = 0; i < 4; i++) {
+		for (int i = what.matches("castle(hall|look)") ? 4 : 0; i < 4; i++) {
 			witch("f" + (i + 1) + "_emerald_" + en[i], true, em[i][0], em[i][1], em[i][2]);
 		}
-		for (int i = 0; i < 4; i++) {
+		for (int i = what.matches("castle(hall|look)") ? 4 : 0; i < 4; i++) {
 			witch("g" + (i + 1) + "_amethyst_" + an[i], false, am[i][0], am[i][1], am[i][2]);
 		}
 		at(6, () -> server(p -> {
@@ -371,6 +372,30 @@ final class LatveriaActs {
 		});
 		at(4, () -> server(p -> p.setGameMode(GameType.SURVIVAL)));
 		at(330, IncursionFilm::stop);
+		if (what.endsWith("look")) { // how well is he seen by whoever fights him?
+			for (int away : new int[] { 15, 5 }) {
+				at(6, () -> {
+					own();
+					server(p -> {
+						Vec3 me = inCastle(p.serverLevel(), 120.5, 70, 121), him = inCastle(p.serverLevel(), 120.5, 70, 121 - away);
+						p.teleportTo(p.serverLevel(), me.x, me.y, me.z, 180, 0);
+						if (com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(p.serverLevel()) instanceof IncursionDoomEntity d) {
+							d.teleportTo(him.x, him.y, him.z);
+							d.setNoAi(true);
+						}
+					});
+				});
+				at(6, () -> film("look_" + away + "_blocks", 1, 10));
+				at(8, () -> server(p -> {
+					if (com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(p.serverLevel()) instanceof IncursionDoomEntity d) {
+						d.setNoAi(false);
+					}
+				}));
+				at(70, IncursionFilm::stop);
+			}
+			at(20, () -> mc.stop());
+			return;
+		}
 		double[] hallCam = { 129, 76, 118, 120.5, 71.2, 106 }, near = { 126.5, 72.6, 111, 120.5, 71.3, 108.5 };
 		stolen("h1_stolen_hexes", IncursionDoomEntity.HEXES, 80, 8, .45f, hallCam);
 		stolen("h2_stolen_smash", IncursionDoomEntity.SMASH, 70, 8, .45f, hallCam);

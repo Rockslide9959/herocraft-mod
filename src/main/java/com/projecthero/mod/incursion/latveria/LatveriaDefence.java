@@ -594,6 +594,7 @@ public final class LatveriaDefence {
 	/** Out of the land, 1500 blocks back the way they came, on two hearts, with everything they own. From the castle's fights only to where the road enters. */
 	public static void thrown(ServerPlayer p) {
 		ServerLevel level = p.serverLevel();
+		com.projecthero.mod.incursion.machines.Machines.fell(p);
 		p.stopRiding();
 		p.setHealth(Math.min(4, p.getMaxHealth()));
 		for (MobEffectInstance e : List.copyOf(p.getActiveEffects())) {
@@ -739,6 +740,7 @@ public final class LatveriaDefence {
 		gate.into(e -> {
 			if (e instanceof ServerPlayer who) {
 				who.stopRiding();
+				com.projecthero.mod.incursion.other.OtherEarth.crosses(who);
 				if (back) {
 					Vec3 b = firm(to, spot);
 					who.teleportTo(to, b.x, was == null ? b.y : spot.getY(), b.z, who.getYRot(), 0);

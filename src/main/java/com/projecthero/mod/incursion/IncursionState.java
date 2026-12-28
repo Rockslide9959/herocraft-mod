@@ -40,6 +40,17 @@ public final class IncursionState extends SavedData {
 	/** Who stands in the way in Doom's castle ({@code LatveriaCastle}), and how much of him is left (0..1, 0 = he hasn't fought yet). */
 	public int castle;
 	public float doomLeft;
+	/** The Superior Spider-Man's answer ({@code OtherEarth}): 0 nobody has found him yet, 1 he helps, 2 he refuses. */
+	public int answer;
+	/** Ticks with somebody online that he stays down after he was beaten, and how much of him was left when the last one left him (0..1). */
+	public int superiorDown;
+	public float superiorLeft;
+	/** The two machines ({@code machines.Machines}). */
+	public final com.projecthero.mod.incursion.machines.MachineState machines = new com.projecthero.mod.incursion.machines.MachineState();
+	/** Doom was beaten once: his Earth can be visited through the Gate. */
+	public boolean visits;
+	/** Who has met him in this Incursion. */
+	public final java.util.Set<java.util.UUID> met = new java.util.HashSet<>();
 
 	public static IncursionState get(MinecraftServer server) {
 		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "projecthero_incursion");
@@ -78,6 +89,14 @@ public final class IncursionState extends SavedData {
 		s.started = tag.getInt("Started");
 		s.castle = Math.max(0, Math.min(2, tag.getInt("Castle")));
 		s.doomLeft = tag.getFloat("DoomLeft");
+		s.answer = Math.max(0, Math.min(2, tag.getInt("Answer")));
+		s.superiorDown = tag.getInt("SuperiorDown");
+		s.superiorLeft = tag.getFloat("SuperiorLeft");
+		s.visits = tag.getBoolean("Visits");
+		s.machines.load(tag.getCompound("Machines"));
+		for (net.minecraft.nbt.Tag t : tag.getList("Met", net.minecraft.nbt.Tag.TAG_INT_ARRAY)) {
+			s.met.add(net.minecraft.nbt.NbtUtils.loadUUID(t));
+		}
 		return s;
 	}
 
@@ -96,6 +115,14 @@ public final class IncursionState extends SavedData {
 		tag.putInt("Started", started);
 		tag.putInt("Castle", castle);
 		tag.putFloat("DoomLeft", doomLeft);
+		tag.putInt("Answer", answer);
+		tag.putInt("SuperiorDown", superiorDown);
+		tag.putFloat("SuperiorLeft", superiorLeft);
+		tag.putBoolean("Visits", visits);
+		tag.put("Machines", machines.save());
+		net.minecraft.nbt.ListTag all = new net.minecraft.nbt.ListTag();
+		met.forEach(id -> all.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
+		tag.put("Met", all);
 		return tag;
 	}
 }

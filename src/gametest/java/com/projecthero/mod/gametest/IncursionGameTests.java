@@ -5,6 +5,13 @@ import com.projecthero.mod.incursion.Incursion;
 import com.projecthero.mod.incursion.IncursionConfig;
 import com.projecthero.mod.incursion.IncursionItems;
 import com.projecthero.mod.incursion.IncursionState;
+import com.projecthero.mod.incursion.battleworld.BattleworldItems;
+import com.projecthero.mod.incursion.battleworld.BattleworldScenes;
+import com.projecthero.mod.incursion.battleworld.BattleworldState;
+import com.projecthero.mod.incursion.battleworld.ClosedWorld;
+import com.projecthero.mod.incursion.battleworld.Lands;
+import com.projecthero.mod.incursion.battleworld.Market;
+import com.projecthero.mod.incursion.battleworld.RuneItem;
 import com.projecthero.mod.incursion.entity.DoombotCaptainEntity;
 import com.projecthero.mod.incursion.entity.HeliodorEntity;
 import com.projecthero.mod.incursion.entity.HexEntity;
@@ -29,7 +36,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 The Incursion, parts 1 and 2: the machine, the countdown's numbers and saving, the scene's times, Heliodor and her shard; Latveria and Doom outside his castle. */
+/** v0.18.11 The Incursion, parts 1 to 4: the machine, the countdown's numbers and saving, the scene's times, Heliodor and her shard; Latveria and Doom outside his castle. */
 public class IncursionGameTests implements FabricGameTest {
 	private static HeliodorEntity witch(GameTestHelper h) {
 		HeliodorEntity e = IncursionItems.HELIODOR.create(h.getLevel());
@@ -311,10 +318,204 @@ public class IncursionGameTests implements FabricGameTest {
 	/** Nothing the event puts in the world may stay behind by itself. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void nothingIsSaved(GameTestHelper h) {
-		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX, IncursionItems.EMERALD, IncursionItems.AMETHYST, IncursionItems.WITCH_HEX }) {
+		for (var t : new net.minecraft.world.entity.EntityType<?>[] { IncursionItems.HELIODOR, IncursionItems.BOLT, IncursionItems.DOOM, IncursionItems.CAPTAIN, IncursionItems.SOUL, IncursionItems.HEX, IncursionItems.EMERALD, IncursionItems.AMETHYST, IncursionItems.WITCH_HEX, BattleworldItems.SOLDIER, BattleworldItems.LOAD }) {
 			Entity e = t.create(h.getLevel());
 			h.assertTrue(!t.canSerialize() && e != null, t + " is not saved");
 		}
+		h.succeed();
+	}
+
+	// ---------------------------------------------------------------- Battleworld (the world itself is never closed here: every other test lives in it)
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void battleworldsScenesRunForwards(GameTestHelper h) {
+		for (LatveriaScenes.Cut c : BattleworldScenes.all()) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+			h.assertTrue(Math.abs(c.at(c.length) - c.to) < 0.06 && Math.abs(c.at(c.lead) - c.from) < 0.001, c.id + " shows all of itself");
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void battleworldIsSaved(GameTestHelper h) {
+		var r = h.getLevel().registryAccess();
+		BattleworldState a = new BattleworldState();
+		a.closed = true;
+		a.epoch = 3;
+		a.faction = 2;
+		a.dayTime = 18123;
+		a.supplies = 1;
+		a.nextWar = 777;
+		a.weakened = 0;
+		a.sources[0] = BattleworldState.CARRIED;
+		a.sources[1] = BattleworldState.CAMP;
+		a.witches[0] = a.witches[1] = true;
+		a.upgrades[2] = 2;
+		a.sold.put(10, 4);
+		a.away.add(new java.util.UUID(1, 2));
+		BattleworldState b = BattleworldState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.closed && b.epoch == 3 && b.faction == 2 && b.dayTime == 18123 && b.supplies == 1 && b.nextWar == 777 && b.weakened == 0 && b.upgrades[2] == 2 && b.sold.get(10) == 4 && b.away.size() == 1, "everything comes back after a restart");
+		h.assertTrue(b.sources[1] == BattleworldState.CAMP && b.sources[0] == BattleworldState.VAULT && !b.witches[0], "a source in the camp stays there, one on the way goes home");
+		h.succeed();
+	}
+
+	/** The old world is only shut while everybody is in Battleworld. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theOldWorldIsOpen(GameTestHelper h) {
+		h.assertTrue(!ClosedWorld.closed(h.getLevel().getServer()) && !ClosedWorld.frozen(h.getLevel()), "nothing stands still without Doom");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theFourLandsStand(GameTestHelper h) {
+		for (int l = 0; l < 4; l++) {
+			for (Lands.Site s : new Lands.Site[] { Lands.CAMPS[l], Lands.FIELDS[l], Lands.VAULTS[l], Lands.PITS[l] }) {
+				h.assertTrue(s.land() == l && Lands.guarded(s.x(), s.z()), s.kind() + " of " + Lands.NAMES[l] + " is guarded");
+				h.assertTrue(Lands.column(s.x(), s.z()).equals(Lands.column(s.x(), s.z())) && Lands.column(s.x(), s.z()).land() == l, s.kind() + " lies in " + Lands.NAMES[l]);
+			}
+		}
+		for (int e = 1; e < 40; e++) {
+			h.assertTrue(Lands.epoch(Lands.originX(e)) == e && Lands.epoch(Lands.originX(e) + 1200) == e, "every Battleworld lies somewhere else");
+		}
+		h.succeed();
+	}
+
+	/** Only Doom Marks buy, and nothing that gives a power, a boss's reward or an operator's block. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMarketIsHonest(GameTestHelper h) {
+		for (Market.Good g : Market.GOODS) {
+			ItemStack s = g.item().get();
+			var id = BuiltInRegistries.ITEM.getKey(s.getItem());
+			h.assertTrue(g.price() > 0 && !s.isEmpty(), id + " has a price");
+			h.assertTrue(id.getNamespace().equals("minecraft") || s.getItem() instanceof RuneItem, id + " is not for sale");
+			h.assertTrue(!(s.getItem() instanceof net.minecraft.world.item.SpawnEggItem) && !(s.getItem() instanceof net.minecraft.world.item.GameMasterBlockItem), id + " is not for sale");
+		}
+		h.succeed();
+	}
+
+	/** While no source shines on him, blows hardly touch the god; and he never falls below his next third. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theGodIsNearlyUntouchable(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		IncursionDoomEntity d = IncursionDoomEntity.god(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 1, (l, x) -> {
+		}, (l, god, move, age, mark) -> {
+		});
+		d.setNoAi(true);
+		float full = d.getHealth();
+		d.hurt(h.getLevel().damageSources().playerAttack(p), 1.0e6f);
+		h.assertTrue(d.isAlive() && full - d.getHealth() < full * 0.02f, "one blow does next to nothing: " + (full - d.getHealth()));
+		d.discard();
+		p.discard();
+		h.succeed();
+	}
+
+	// ---------------------------------------------------------------- the other Earth
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisScenesRunForwards(GameTestHelper h) {
+		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.other.OtherScenes.all()) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+		}
+		h.succeed();
+	}
+
+	/** His laboratory has a lift that goes up to a deck you can stand on. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisCityHasALaboratory(GameTestHelper h) {
+		com.projecthero.mod.incursion.other.OtherPlan a = com.projecthero.mod.incursion.other.OtherPlan.of(1), b = com.projecthero.mod.incursion.other.OtherPlan.of(1);
+		h.assertTrue(a.roof.equals(b.roof) && a.liftLow.equals(b.liftLow), "the same number is the same city");
+		h.assertTrue(a.liftHigh.getY() > a.liftLow.getY() + 10, "the lift goes up");
+		h.assertTrue(com.projecthero.mod.incursion.other.OtherPlan.numberAt(a.roof.getX()) == 1, "the roof belongs to its city");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisAnswerIsKept(GameTestHelper h) {
+		var r = h.getLevel().registryAccess();
+		IncursionState a = new IncursionState();
+		a.answer = 2;
+		a.superiorDown = 900;
+		a.superiorLeft = 0.5f;
+		a.met.add(new java.util.UUID(3, 4));
+		IncursionState b = IncursionState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.answer == 2 && b.superiorDown == 900 && Math.abs(b.superiorLeft - 0.5f) < 0.01 && b.met.size() == 1, "his answer survives a restart");
+		h.succeed();
+	}
+
+	/** Blows from one side miss at first, then one gets through; and no blow takes more than its share. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void heCanBeHitByOnePlayer(GameTestHelper h) {
+		var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 4));
+		var s = com.projecthero.mod.incursion.other.SuperiorEntity.spawn(h.getLevel(), at, 0, 1, com.projecthero.mod.incursion.other.SuperiorEntity.FOE);
+		var p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+		float[] took = { 0 };
+		h.onEachTick(() -> {
+			if (h.getTick() % 10 == 0 && took[0] <= 0) { // only this blow counts, and he stays here: other tests run next door
+				s.teleportTo(at.x, at.y, at.z);
+				s.setHealth(s.getMaxHealth());
+				p.moveTo(s.getX(), s.getY(), s.getZ() + 2);
+				s.invulnerableTime = 0;
+				s.hurt(h.getLevel().damageSources().playerAttack(p), 500);
+				took[0] = s.getMaxHealth() - s.getHealth();
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(took[0] > 0, "nothing got through yet");
+			h.assertTrue(took[0] < s.getMaxHealth() * 0.1, "one blow takes at most a set share, took " + took[0]);
+			s.discard();
+		});
+	}
+
+	// ---------------------------------------------------------------- the machines
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMachinesAreSaved(GameTestHelper h) {
+		var r = h.getLevel().registryAccess();
+		IncursionState a = new IncursionState();
+		a.visits = true;
+		a.machines.where[0] = com.projecthero.mod.incursion.machines.MachineState.HOME;
+		a.machines.where[1] = com.projecthero.mod.incursion.machines.MachineState.THERE;
+		a.machines.left = 12345;
+		a.machines.doom = 1;
+		a.machines.breaking[1] = 77;
+		a.machines.health[0] = 0.25f;
+		IncursionState b = IncursionState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.visits && b.machines.left == 12345 && b.machines.doom == 1 && b.machines.breaking[1] == 77 && Math.abs(b.machines.health[0] - 0.25f) < 0.01, "the half hour survives a restart");
+		h.assertTrue(b.machines.on(0) == 0, "a machine that was set up still stands");
+		a.machines.left = 0;
+		a.machines.where[1] = com.projecthero.mod.incursion.machines.MachineState.CARRIED;
+		b = IncursionState.load(a.save(new CompoundTag(), r), r);
+		h.assertTrue(b.machines.where[1] == com.projecthero.mod.incursion.machines.MachineState.LAB, "one that was carried is back in the laboratory");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMachinesScenesRunForwards(GameTestHelper h) {
+		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.machines.MachineScenes.all()) {
+			for (int t = 1; t <= c.length; t++) {
+				h.assertTrue(c.at(t) >= c.at(t - 1), c.id + " goes back at tick " + t);
+			}
+			h.assertTrue(Math.abs(c.at(c.length) - c.to) < 0.06, c.id + " doesn't reach its end");
+		}
+		h.succeed();
+	}
+
+	/** Nobody visits before the first win; and never while there is nothing to visit through. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void visitsComeWithAWin(GameTestHelper h) {
+		var server = h.getLevel().getServer();
+		IncursionState st = IncursionState.get(server);
+		boolean was = st.visits;
+		st.visits = false;
+		h.assertFalse(com.projecthero.mod.incursion.other.OtherEarth.visiting(server), "no visits before a win");
+		st.visits = true;
+		h.assertTrue(com.projecthero.mod.incursion.other.OtherEarth.visiting(server) == (st.phase == IncursionState.Phase.NONE && com.projecthero.mod.incursion.other.OtherEarth.level(server) != null), "visits while nothing else runs"); // a test server has no other Earth
+		st.visits = was;
 		h.succeed();
 	}
 }

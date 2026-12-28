@@ -31,6 +31,10 @@ public abstract class SpaceOverworldSkyMixin {
 	@Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
 	private void projecthero$spaceSkyFull(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, Camera camera, boolean isFoggy,
 			Runnable skyFogSetup, CallbackInfo ci) {
+		if (com.projecthero.mod.client.cinematic.CinematicClient.vacuum()) { // v0.18.11: a scene out in space draws its own stars
+			ci.cancel();
+			return;
+		}
 		if (projecthero$overworldHigh(camera, SpaceMath.SKY_START_Y) && SpaceMath.fullSpaceSky(camera.getPosition().y)) {
 			SpaceClient.renderOverworld(frustumMatrix, projectionMatrix, partialTick, camera, true);
 			ci.cancel();
@@ -49,7 +53,16 @@ public abstract class SpaceOverworldSkyMixin {
 	private void projecthero$noCloudsUpHigh(PoseStack poseStack, Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, double camX,
 			double camY, double camZ, CallbackInfo ci) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level != null && mc.level.dimension() == Level.OVERWORLD && camY > 1000) {
+		if (mc.level != null && mc.level.dimension() == Level.OVERWORLD && camY > 1000 || com.projecthero.mod.client.cinematic.CinematicClient.vacuum()) {
+			ci.cancel();
+		}
+	}
+
+	/** v0.18.11: no rain or snow in a scene that is out in space. */
+	@Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true)
+	private void projecthero$noWeatherInSpace(net.minecraft.client.renderer.LightTexture lightTexture, float partialTick, double camX, double camY, double camZ,
+			CallbackInfo ci) {
+		if (com.projecthero.mod.client.cinematic.CinematicClient.vacuum()) {
 			ci.cancel();
 		}
 	}

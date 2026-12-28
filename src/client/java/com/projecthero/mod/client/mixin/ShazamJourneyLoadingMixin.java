@@ -32,6 +32,9 @@ public abstract class ShazamJourneyLoadingMixin {
 		if (cover == 0) {
 			cover = com.projecthero.mod.client.blackpanther.plane.AncestralPlaneClient.loadingCover(); // v0.17.7: the Ancestral Plane
 		}
+		if (cover == 0) {
+			cover = com.projecthero.mod.client.incursion.BattleworldFx.loadingCover(); // v0.18.11: into Battleworld and home again
+		}
 		if (cover != 0) {
 			g.fill(0, 0, g.guiWidth(), g.guiHeight(), cover);
 			ci.cancel();

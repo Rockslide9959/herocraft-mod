@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "look=0": {
+      "model": "projecthero:block/doom_door_0"
+    },
+    "look=1": {
+      "model": "projecthero:block/doom_door_1"
+    },
+    "look=2": {
+      "model": "projecthero:block/doom_door_2"
+    },
+    "look=3": {
+      "model": "projecthero:block/doom_door_3"
+    },
+    "look=4": {
+      "model": "projecthero:block/doom_door_4"
+    }
+  }
+}

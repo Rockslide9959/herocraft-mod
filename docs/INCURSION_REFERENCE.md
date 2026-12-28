@@ -1,8 +1,8 @@
-# The Incursion (v0.18.11, parts 1 to 3)
+# The Incursion (v0.18.11, parts 1 to 6)
 
-Doctor Doom's big event, built in seven parts. In the game: the Multiverse Gate and its opening (1), Latveria and its defenders (2), and
-Doom's castle with the three witches (3), which took the Doomsday Clock's place. Still to come: the crash and Battleworld (4), the other
-Earth (5), the lab, machines and defence (6), played through and balanced (7).
+Doctor Doom's big event, built in seven parts. In the game: the Multiverse Gate and its opening (1), Latveria and its defenders (2),
+Doom's castle with the three witches (3), the crash, Battleworld and the way back (4), and the other Earth (5). Still to come: the lab,
+machines and defence (6), played through and balanced (7).
 
 ## Where things are
 | File | What |
@@ -20,7 +20,7 @@ Earth (5), the lab, machines and defence (6), played through and balanced (7).
 
 ## Rules
 - The countdown is 4 days of 24000 ticks. It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
-- Until part 4, at the end nothing bad happens: the Earth drifts past, and the Gate rests for 3 days.
+- At the end the Earths collide (part 4). With `battleworld` off the other Earth drifts past instead, and the Gate rests for 3 days.
 - A scene that is cut short (restart, everybody leaves) counts as seen: the countdown starts.
 - Heliodor is not saved. She stands at the gate's place while a player is within 36 blocks, slips away when all are gone, and comes back
   whole. One hit takes at most 24 health (48 while stunned).
@@ -63,6 +63,67 @@ the server starts and puts its blocks back. The classes stay because the Embassy
 Doom's light is added to what is behind it, so thin green on snow turns white. Warning rings and lines go through `Hex.sign`, which lays a dark
 edge under the light.
 
+## Battleworld (`incursion/battleworld/`)
+| File | What |
+|---|---|
+| `ClosedWorld` | Closing and opening the old world, where everybody was (`HOME`), the two rules in `settle` that bring players over and back, who may cross |
+| `Battleworld` | The crash, waking, falling asleep places, guarded places, the way home |
+| `BattleworldState` | Saved: closed or not, epoch, land, supplies, war clock, sources, upgrades, stocks |
+| `Lands`, `LandsPainter`, `BattleworldGenerator` | The ground of the four lands; all places are fixed numbers from the middle |
+| `War`, `WarSoldiers` | The four battles; guards, patrols, vaults, cages, pits |
+| `Sources`, `LoadEntity` | The three power sources and the crates. Carried things, never items |
+| `Market`, `RuneItem`, `CampNet` | Goods, runes, the camp's screen and the operators' commands |
+| `GodThrone`, `GodArena` | The door, God Emperor Doom's fight (his body is `IncursionDoomEntity.god`) in the `doom_throne` dimension |
+| `BattleworldScenes`, client `BattleworldFx`, `BlockEarth` | Scenes 15 to 18 |
+
+- **The old world is never deleted or copied.** Its levels stop: no entities, block entities, block ticks, crops, fire or spawns
+  (`ClosedWorldLevelMixin`, `ClosedWorldChunksMixin`). Only its clock runs on, because the mod's timers read it; the time of day is put back.
+- Every Battleworld gets a new number (`epoch`) and lies 4096 blocks further out, so the last one's buildings never show up again and nothing has to be deleted.
+- Players are moved by state, not by event: closed and no `HOME` of this epoch = over there; open and a `HOME` = back. That covers offline
+  players, new players and a restart at any moment.
+- Animals, suits and items don't cross by themselves (`ClosedWorldEntityMixin`); pets within 24 blocks come along with their owner.
+- Other raids and world events wait (`EventManager`). Everything in Battleworld with a clock only runs while somebody is online.
+- `/battleworld crash|begin|finish|sources|war <kind> <land>` for operators; `front` and `vote` are what the chat buttons send.
+- Settings: `battleworld`, `oldWorldReturns` (off = the loss is permanent), `godHealth`, `godHealthPerExtraFighter`.
+
+## The other Earth (`incursion/other/`)
+| File | What |
+|---|---|
+| `OtherEarth` | Coming and going, guarded city, his answer, throwing players out, rewards at the end, `/otherearth` |
+| `OtherPlan`, `OtherPainter`, `OtherGenerator` | The city, made with the City's public planner and painter; nothing in `city/` is changed. A new Incursion = a new city further out |
+| `SuperiorEntity` | His fight (three stages) and his help. Never saved; `IncursionState` keeps answer, health left and time down |
+| `SuperiorWebEntity`, `SpiderBotEntity` | Web shot, bomb, net and mine; the three kinds of robots |
+| `WebTrap`, `WebBarPayload` | The bar to break free. Part 6 uses it for the theft: `WebTrap.wrap(player, whatHappensWhenLost)` |
+| `SuperiorSuitItem`, `SuperiorArmsItem`, `SuperiorGear` | What players get, and what it does by itself |
+| `OtherScenes`, client `SuperiorFx` | Scenes 6a and 6b, in the previews' numbers |
+| client `BentPose`, `SuperiorFigure`, `SuperiorRenderer` | Bending elbows and knees, the four arms, one pose per move |
+| client `Strands`, `OtherClient` | Webs and solid one-colour shapes; suit, arms on players, web bar, the sign, the Earths in the sky |
+
+- The answer is thrown once per Incursion (`superiorHelpsChance`), when the first player reaches the roof of the laboratory.
+- He dodges four blows in a row, then is open for 3 s. Two sides at once, wide blasts and his own attacks get through. One blow takes at most
+  26 health, 48 while he is open. The attack he has seen most is dodged more easily until it changes.
+- A blow that would kill a visitor while he is hostile throws them home with everything they carry; back in after 60 s.
+- Beaten = down for 20 minutes, then he gets up. Gifts once per player, ever (`superior_rewarded`).
+- Settings: `otherEarth`, `superiorHelpsChance`, `superiorHealth`, `superiorHealthPerExtraFighter`, `superiorAllyHealth`.
+
 ## Test runs
 `scratchpad/incursion/play.sh "<modes>" <out>`: `acts` (scenes), `moves` (Doom outside), `waves` (the defence played), `castle` (witches, scene 13,
 stages 3 and 4), `siege` (the castle played).
+
+Battleworld: `bwscenes` (scenes, every place, the camp's screens), `bwwar`, `bwgod`, `bwsave` (compares every block, chest and animal of the
+old world before, during and after, with a restart in the middle).
+
+## The laboratory and the two machines (`incursion/machines/`, part 6)
+| File | What |
+|---|---|
+| `latveria/LatveriaLab` | The hall under the castle, built with it; its red alarm lights |
+| `MachineState` | Everything that is saved: where each machine is, the half hour, Doom's side, health and breaking (in `IncursionState`) |
+| `Machines` | Taking, carrying (`CARRIES`), dropping, setting up, starting, the alarm, `/incursionmachines set/start/sense/sense_there/soon/end` |
+| `Thief` | The Superior Spider-Man after a "no": takes a machine from a back or an empty square and breaks it on his roof |
+| `Defence` | The 30 minutes: Doom and the witches, gates between the machines, fallen players, his help, losing and winning |
+| `MachineScenes`, client `MachineFx` | Previews 8 to 12 and "He gets back up". Each Earth sees its own half: `MachineFx.clock` turns a scene's second into the preview's |
+| client `MachineClient`, `MachineModel` | The machine standing and on a back, its beam, the timer |
+
+A loss takes the machines away until the next Incursion; the countdown never drops under 10 minutes then. A win ends the Incursion
+(`message.projecthero.machines.saved`) and, like beating Doom in his castle, sets `IncursionState.visits`: from then on sneaking and using a Multiverse
+Gate opens a way to his Earth while no Incursion runs, and a gate on his square leads back. While both machines run the countdown stands still.

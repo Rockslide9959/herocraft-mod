@@ -693,7 +693,9 @@ public class HeliodorEntity extends Monster {
 		}
 		if (guard) {
 			ExperienceOrb.award(level, position(), 150);
-			com.projecthero.mod.incursion.latveria.LatveriaDefence.down(this);
+			if (!com.projecthero.mod.incursion.machines.Defence.fled(level, this) && !com.projecthero.mod.incursion.battleworld.WarSoldiers.fled(level, this)) {
+				com.projecthero.mod.incursion.latveria.LatveriaDefence.down(this);
+			}
 			slipAway();
 			return;
 		}
@@ -763,7 +765,7 @@ public class HeliodorEntity extends Monster {
 	}
 
 	/** Whatever they are made of, a third of it gets through; whatever they are not, never more than two fifths of them. */
-	static boolean strike(LivingEntity e, DamageSource source, float damage) {
+	public static boolean strike(LivingEntity e, DamageSource source, float damage) {
 		damage = Math.min(damage, e.getMaxHealth() * 0.4f);
 		if (!(e instanceof ServerPlayer p)) {
 			return e.hurt(source, damage);

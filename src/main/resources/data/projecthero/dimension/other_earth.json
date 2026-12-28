@@ -1,0 +1,10 @@
+{
+  "type": "projecthero:other_earth",
+  "generator": {
+    "type": "projecthero:other_earth",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:other_earth"
+    }
+  }
+}

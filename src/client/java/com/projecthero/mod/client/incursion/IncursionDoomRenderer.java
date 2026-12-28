@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11: Doom in the Incursion: the user's skin, a moving cape, burning eyes and fists, and the sign and the picture of every move. */
 public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDoomEntity, IncursionDoomRenderer.Model> {
-	private static final float SIZE = 1.2f;
+	private static final float SIZE = 1.2f, GOD_SIZE = 1.45f;
 	private static final Vec3 UP = new Vec3(0, 1, 0);
 	private static final ResourceLocation UNMASKED = com.projecthero.mod.ProjectHeroMod.id("textures/entity/incursion/doom_unmasked.png"), CRACKED = com.projecthero.mod.ProjectHeroMod.id("textures/entity/incursion/doom_unmasked_glow.png");
 	private final Hex hex = new Hex();
@@ -45,7 +45,7 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 
 	public IncursionDoomRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx, new Model(ctx.bakeLayer(ModelLayers.PLAYER)), 0.6f);
-		addLayer(new CapeLayer<>(this, GateScene.DOOM_CAPE));
+		addLayer(new CapeLayer<>(this, e -> e.godhood() > 0 ? BattleworldFx.GOD_CAPE : GateScene.DOOM_CAPE));
 		addLayer(new net.minecraft.client.renderer.entity.layers.EyesLayer<IncursionDoomEntity, Model>(this) {
 			@Override
 			public RenderType renderType() {
@@ -54,7 +54,7 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 
 			@Override
 			public void render(PoseStack stack, MultiBufferSource buffers, int light, IncursionDoomEntity e, float swing, float amount, float partial, float age, float headYaw, float headPitch) {
-				if (e.stage() == 4) {
+				if (e.stage() == 4 && e.godhood() == 0) {
 					super.render(stack, buffers, light, e, swing, amount, partial, age, headYaw, headPitch);
 				}
 			}
@@ -63,12 +63,13 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 
 	@Override
 	public ResourceLocation getTextureLocation(IncursionDoomEntity e) {
-		return e.stage() == 4 ? UNMASKED : GateScene.DOOM;
+		return e.godhood() > 0 ? BattleworldFx.GOD_SKIN : e.stage() == 4 ? UNMASKED : GateScene.DOOM;
 	}
 
 	@Override
 	protected void scale(IncursionDoomEntity e, PoseStack stack, float partial) {
-		stack.scale(SIZE * .9375f, SIZE * .9375f, SIZE * .9375f);
+		float s = SIZE * .9375f * (e.godhood() > 0 ? GOD_SIZE : 1);
+		stack.scale(s, s, s);
 	}
 
 	/** His cracks and threads reach farther than he does. */
@@ -122,6 +123,10 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 			CLENCH = ScenePose.REST.arms(v(.3, .75, .8), v(-.4, -.9, .1)).legs(v(.14, -1, .1), v(-.12, -1, -.2)).body(-.05, -.05, 0).head(.02, 0, 0), CRUSH = CLENCH.arms(v(.1, .1, 1), v(-.4, -.9, .1)).body(.1, .12, 0),
 			CALLS = ScenePose.REST.arms(v(.12, 1, .15), v(-.45, -.9, .2)).legs(v(.14, -1, .1), v(-.14, -1, -.1)).body(0, -.12, 0).head(.35, 0, 0);
 
+	private static final ScenePose REWRITES = ScenePose.REST.arms(v(.95, .1, .45), v(-.95, .1, .45)).legs(v(.12, -1, .1), v(-.12, -1, -.1)).body(0, .12, 0).head(-.25, 0, 0),
+			STOMPS = ScenePose.REST.arms(v(.5, -.8, .7), v(-.5, -.8, .7)).legs(v(.18, -1, .1), v(-.18, -1, -.1)).body(0, .2, 0).head(-.2, 0, 0),
+			HOLDS_SUN = ScenePose.REST.arms(v(.45, 1, .1), v(-.45, 1, .1)).legs(v(.14, -1, .1), v(-.14, -1, -.2)).body(0, -.2, 0).head(.5, 0, 0);
+
 	private static ScenePose resting(IncursionDoomEntity e, float age) {
 		return switch (e.actionBefore) {
 			case FISTS -> e.leftBefore ? HIT_L : HIT_R;
@@ -166,6 +171,13 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 				ScenePose p = ScenePose.mix(from, low, smooth(0, 6, t));
 				yield p.body(p.twist(), p.bend() + .05f * Mth.sin(age * .35f), p.side());
 			}
+			case REWRITE -> GateScene.steps(t, "ssos", new float[] { 0, 14, REWRITE_AT - 6, REWRITE_AT, REWRITE_END }, new ScenePose[] { IDLE_POSE, HOLDS_SUN, HOLDS_SUN, REWRITES, IDLE_POSE });
+			case ERASE -> GateScene.steps(t, "ssos", new float[] { 0, 10, ERASE_AT - 4, ERASE_AT, ERASE_END }, new ScenePose[] { IDLE_POSE, CLENCH, CLENCH, CRUSH, IDLE_POSE });
+			case KNEEL -> {
+				float u = (t - BEAT_1 + BEATS) / BEATS, f = u - Mth.floor(u); // his hands fall on every beat
+				yield t > BEAT_1 + 2 * BEATS + 4 ? ScenePose.mix(STOMPS, IDLE_POSE, smooth(BEAT_1 + 2 * BEATS + 4, KNEEL_END, t)) : ScenePose.mix(ScenePose.mix(STOMPS, RAISED.arms(v(.35, 1, .15), v(-.35, 1, .15)), smooth(.2f, .75f, f)), STOMPS, smooth(.88f, 1, f));
+			}
+			case SUN -> GateScene.steps(t, "ssos", new float[] { 0, 14, SUN_AT - 6, SUN_AT, SUN_END }, new ScenePose[] { IDLE_POSE, HOLDS_SUN, HOLDS_SUN, STOMPS, IDLE_POSE });
 			case STAGE -> ScenePose.mix(ScenePose.mix(SLUMP, SPREAD, out(clamp((t - 14) / 8))), IDLE_POSE, smooth(STAGE_TIME - 10, STAGE_TIME, t));
 			default -> IDLE_POSE.body(0, -.02 + Mth.sin(age * .075f) * .012, 0);
 		};
@@ -178,8 +190,14 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 		float[] d = side > 0 ? p.ra() : p.la();
 		double l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), cs = Math.cos(p.bend()), sn = Math.sin(p.bend());
 		double up = d[1] / l * .72, go = d[2] / l * .72, sy = .62; // the shoulder above the hip
-		double y = (sy + up) * cs - go * sn, z = (sy + up) * sn + go * cs, x = side * .36 + d[0] / l * .72, kneel = Math.min(1, Math.max(-p.rl()[1], -p.ll()[1]));
-		return e.getPosition(partial).add(r.scale(x)).add(f.scale(z)).add(0, .8 * kneel + y, 0);
+		double g = e.godhood() > 0 ? GOD_SIZE : 1, y = ((sy + up) * cs - go * sn) * g + (g - 1) * .8, z = (sy + up) * sn + go * cs, x = side * .36 + d[0] / l * .72, kneel = Math.min(1, Math.max(-p.rl()[1], -p.ll()[1]));
+		return e.getPosition(partial).add(r.scale(x * g)).add(f.scale(z * g)).add(0, .8 * kneel + y, 0);
+	}
+
+	/** Never a black shape: in his dark hall he would be only eyes and hands. */
+	@Override
+	protected int getBlockLightLevel(IncursionDoomEntity e, net.minecraft.core.BlockPos pos) {
+		return Math.max(11, super.getBlockLightLevel(e, pos));
 	}
 
 	// ================================================================ his magic
@@ -295,6 +313,48 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 				r = inOut(t, 0, 8, CALL_END - 8, CALL_END);
 				big = .2f;
 			}
+			case REWRITE, ERASE -> {
+				r = l = smooth(0, 10, t);
+				big = .26f;
+				h.drawIn(at.add(0, 3, 0), 2.4f, Math.round(40 * inOut(t, 0, 8, REWRITE_AT - 8, REWRITE_AT)), 1, Hex.GOLD);
+				float u = t - (a == REWRITE ? REWRITE_AT : ERASE_AT);
+				if (u > 0) {
+					h.shock(at.add(0, .15, 0), UP, .05f + 26 * out(clamp(u / 14)), 1, Hex.GOLD.mid(), 1 - clamp(u / 14));
+				}
+			}
+			case KNEEL -> {
+				r = l = 1;
+				big = .24f;
+				float u = t - BEAT_1 + BEATS, f = u % BEATS / BEATS; // a ring closes on him: jump when it is there
+				if (u > 0 && u < 3 * BEATS) {
+					h.shock(at.add(0, .2, 0), UP, .6f + 26 * (1 - f), .35f, Hex.GOLD.hot(), .3f + .7f * f);
+				}
+				float w = t - BEAT_1 - BEATS * Mth.floor((t - BEAT_1) / BEATS);
+				if (t > BEAT_1 && t < BEAT_1 + 2 * BEATS + 12) {
+					h.shock(at.add(0, .15, 0), UP, .05f + 30 * out(clamp(w / 11)), 1.1f, Hex.GOLD.mid(), 1 - clamp(w / 11));
+				}
+			}
+			case SUN -> {
+				r = l = 1;
+				big = .24f;
+				Vec3 s = com.projecthero.mod.incursion.battleworld.GodThrone.sun();
+				float k = smooth(4, SUN_AT - 10, t), u = t - SUN_AT, q = .4f + 3.4f * k * (.96f + .04f * Mth.sin(secs * 13));
+				if (u < 0) {
+					h.glow(s, q * 5, Hex.GOLD.mid(), .5f, k);
+					h.glow(s, q * 2.6f, Hex.GOLD.hot(), 1, 1);
+					h.glow(s, q * 1.5f, new float[] { 1.5f, 1.45f, 1.2f }, 1.5f, 1);
+					h.drawIn(s, 7, Math.round(60 * k), 1, Hex.GOLD);
+					for (int i = 0; i < 3; i++) {
+						double z = secs * (.7 + i * .3) + i * 2;
+						h.shock(s, new Vec3(Math.cos(z), .8, Math.sin(z)).normalize(), q * (1.5f + .25f * i), .12f, Hex.GOLD.hot(), .8f * k);
+					}
+					h.bolt(right, s, .05f, .5f, Hex.GOLD, k, 1, 9);
+					h.bolt(left, s, .05f, .5f, Hex.GOLD, k, 2, 9);
+				} else {
+					h.glow(s, 30 * (1 - .5f * clamp(u / 14)), Hex.GOLD.hot(), 1.4f, 1 - clamp(u / 14));
+					h.shock(s, UP, .05f + 44 * out(clamp(u / 14)), 3, Hex.GOLD.hot(), 1 - clamp(u / 14));
+				}
+			}
 			case OPEN -> r = l = .05f;
 			case STAGE -> {
 				float k = smooth(16, 24, t) * (1 - smooth(STAGE_TIME - 8, STAGE_TIME, t));
@@ -309,6 +369,15 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 				if (e.stage() > 1) {
 					r = l = e.stage() == 4 ? .8f : .45f;
 				}
+			}
+		}
+		if (e.godhood() > 0) {
+			ink = Hex.GOLD;
+			r = Math.max(r, .6f);
+			l = Math.max(l, .6f);
+			h.glow(at.add(0, 1.9, 0).subtract(Vec3.directionFromRotation(0, e.yBodyRot).scale(.9)), 3.2f, Hex.GOLD.mid(), e.godhood() == 2 ? .12f : .4f, 1);
+			if (e.godhood() == 2) { // the light has left him: now he can be hurt
+				h.shards(at, secs);
 			}
 		}
 		h.flame(right, big, r, .45f, 34, 4, 14, 1, ink);
@@ -346,8 +415,9 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 			return; // his face is down
 		}
 		double low = .8 * Math.min(1, Math.max(-p.rl()[1], -p.ll()[1])) - .8;
+		double big = e.godhood() > 0 ? GOD_SIZE : 1;
 		for (int s = -1; s <= 1; s += 2) {
-			Vec3 q = at.add(0, 2.0 + low - p.bend() * .1, 0).add(f.scale(.34 + p.bend() * .95)).add(r.scale(s * .105));
+			Vec3 q = at.add(0, (2.0 + low - p.bend() * .1) * big, 0).add(f.scale((.34 + p.bend() * .95) * big)).add(r.scale(s * .105 * big));
 			h.glow(q, .1f, Hex.GREEN.hot(), 1, .8f * k);
 			h.glow(q, .26f, Hex.GREEN.mid(), .4f, .5f * k);
 		}
@@ -447,9 +517,13 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 	/** A cloth cape for anybody who has a player's shape. */
 	public static final class CapeLayer<T extends LivingEntity, M extends PlayerModel<T>> extends RenderLayer<T, M> {
 		private final Map<Entity, CapeCloth> cloths = new WeakHashMap<>();
-		private final ResourceLocation texture;
+		private final java.util.function.Function<T, ResourceLocation> texture;
 
 		public CapeLayer(RenderLayerParent<T, M> parent, ResourceLocation texture) {
+			this(parent, e -> texture);
+		}
+
+		CapeLayer(RenderLayerParent<T, M> parent, java.util.function.Function<T, ResourceLocation> texture) {
 			super(parent);
 			this.texture = texture;
 		}
@@ -459,7 +533,7 @@ public final class IncursionDoomRenderer extends HumanoidMobRenderer<IncursionDo
 			if (!e.isInvisible()) {
 				CapeCloth c = cloths.computeIfAbsent(e, x -> new CapeCloth());
 				c.look.reset().billow = .15f;
-				c.render(e, getParentModel(), stack, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), light, partial, CapeFabrics.DOCTOR_DOOM);
+				c.render(e, getParentModel(), stack, buffers.getBuffer(RenderType.entityCutoutNoCull(texture.apply(e))), light, partial, CapeFabrics.DOCTOR_DOOM);
 			}
 		}
 	}

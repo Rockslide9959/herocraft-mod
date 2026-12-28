@@ -16,6 +16,9 @@ public final class WorldEnding {
 
 	/** The lang key of the other one that is running, or null. */
 	public static String other(MinecraftServer server) {
+		if (com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
+			return "message.projecthero.incursion.running";
+		}
 		if (DoomClockEvent.active(server) != null) {
 			return "message.projecthero.incursion.busy.doom";
 		}
@@ -30,6 +33,6 @@ public final class WorldEnding {
 
 	/** The Incursion holds the stage: the others wait. */
 	public static boolean incursion(MinecraftServer server) {
-		return IncursionState.get(server).running();
+		return IncursionState.get(server).running() || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server);
 	}
 }

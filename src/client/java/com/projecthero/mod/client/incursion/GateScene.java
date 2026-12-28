@@ -317,7 +317,7 @@ public final class GateScene implements CinematicFx {
 		p.apply(m, air);
 	}
 
-	private static ScenePose gait(float ph, float a, float arms) {
+	static ScenePose gait(float ph, float a, float arms) {
 		double s = Math.sin(ph) * a, q = Math.sin(ph) * arms;
 		return ScenePose.REST.legs(v(.05, -Math.cos(s), Math.sin(s)), v(-.05, -Math.cos(s), -Math.sin(s))).arms(v(.14, -Math.cos(q), -Math.sin(q)), v(-.14, -Math.cos(q), Math.sin(q)))
 				.body(-Math.sin(ph) * .07, .03, Math.cos(ph) * .015).head(-.05, 0, 0);

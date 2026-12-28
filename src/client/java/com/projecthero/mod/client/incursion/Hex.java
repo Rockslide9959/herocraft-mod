@@ -43,6 +43,14 @@ public final class Hex {
 	private int lits, overs;
 	private long[] order = new long[4096];
 
+	Vec3 camRight() {
+		return camRight;
+	}
+
+	Vec3 camUp() {
+		return camUp;
+	}
+
 	public void begin(Vec3 camera, Vector3f left, Vector3f up, float seconds) {
 		begin(camera, camera, left, up, seconds);
 	}
@@ -287,6 +295,16 @@ public final class Hex {
 	}
 
 	/** A ring of light that runs outwards on the plane square to {@code n}. */
+	/** Cracks of light over somebody who can be hurt now. */
+	void shards(Vec3 at, float secs) {
+		for (int i = 0; i < 9; i++) {
+			double a = i * 2.4 + secs * .6, r = .75;
+			Vec3 p = at.add(Math.cos(a) * r, .4 + i * .28, Math.sin(a) * r);
+			bolt(p, p.add(Math.cos(a + 1.2) * .7, .35 * Math.sin(i * 3.1), Math.sin(a + 1.2) * .7), .03f, .3f, SCARLET, .9f, i + (int) (secs * 6), 5);
+		}
+		glow(at.add(0, 1.5, 0), 2.6f, SCARLET.mid(), .35f, .6f + .3f * Mth.sin(secs * 5));
+	}
+
 	public void shock(Vec3 c, Vec3 n, float r, float w, float[] col, float a) {
 		Vec3[] x = basis(n), p = new Vec3[57];
 		for (int i = 0; i <= 56; i++) {
@@ -605,10 +623,28 @@ public final class Hex {
 		if (r < .04f) {
 			return;
 		}
-		float[][] pal = green ? PAL_GREEN : PAL_YELLOW;
+		portal(c, n, right, v, r, green ? PAL_GREEN : PAL_YELLOW, green ? GREEN : YELLOW, spin, wob, rot, from);
+	}
+
+	/** One in the colour of a witch. */
+	public void portal(Vec3 c, Vec3 n, Vec3 right, Vec3 v, float r, Ink ink, float spin, float wob) {
+		float[][] pal = PAL_GREEN;
+		if (ink != GREEN) {
+			pal = new float[PAL_GREEN.length][];
+			for (int i = 0; i < pal.length; i++) {
+				float[] p = PAL_GREEN[i];
+				pal[i] = ink == BLUE ? new float[] { p[0] * .8f, p[0] * .5f + p[1] * .28f, p[1] } : new float[] { p[1], p[0] * .5f + p[1] * .06f, p[2] * .5f + p[1] * .07f };
+			}
+		}
+		portal(c, n, right, v, r, pal, ink, spin, wob, 0, 0);
+	}
+
+	private void portal(Vec3 c, Vec3 n, Vec3 right, Vec3 v, float r, float[][] pal, Ink ink, float spin, float wob, float rot, float from) {
+		if (r < .04f) {
+			return;
+		}
 		int cells = Mth.clamp(Math.round(r * 23), 14, 60);
 		float s = 2.4f * r / cells;
-		Ink ink = green ? GREEN : YELLOW;
 		for (int j = 0; j < cells; j++) {
 			for (int i = 0; i < cells; i++) {
 				float x = (i + .5f - cells / 2f) * s, y = (j + .5f - cells / 2f) * s, d = Mth.sqrt(x * x + y * y) / r;

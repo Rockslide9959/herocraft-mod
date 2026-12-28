@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "source=0": {
+      "model": "projecthero:block/source_pedestal"
+    },
+    "source=1": {
+      "model": "projecthero:block/source_pedestal_1"
+    },
+    "source=2": {
+      "model": "projecthero:block/source_pedestal_2"
+    },
+    "source=3": {
+      "model": "projecthero:block/source_pedestal_3"
+    },
+    "source=4": {
+      "model": "projecthero:block/source_pedestal_4"
+    }
+  }
+}

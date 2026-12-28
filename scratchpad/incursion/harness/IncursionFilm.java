@@ -53,7 +53,8 @@ public final class IncursionFilm implements ClientModInitializer {
 	}
 
 	private static final List<Step> STEPS = new ArrayList<>();
-	private static int cursor, clock, start = -1;
+	private static int cursor, clock, start = -1, held;
+	private static Object scene;
 
 	@Override
 	public void onInitializeClient() {
@@ -144,6 +145,25 @@ public final class IncursionFilm implements ClientModInitializer {
 	}
 
 	private static void plan() {
+		switch (what) {
+			case "duohost" -> { DuoActs.host(); return; }
+			case "otscenes" -> { OtherActs.scenes(); return; }
+			case "otmoves" -> { OtherActs.moves(); return; }
+			case "otgear" -> { OtherActs.gear(); return; }
+			case "mclab" -> { MachineActs.lab(); return; }
+			case "mchome" -> { MachineActs.home(); return; }
+			case "mcthere" -> { MachineActs.there(); return; }
+			default -> { }
+		}
+		if (what.startsWith("bw")) {
+			switch (what) {
+				case "bwwar", "bwduel" -> BattleworldActs.wars();
+				case "bwgod" -> BattleworldActs.god();
+				case "bwsave" -> BattleworldActs.save();
+				default -> BattleworldActs.scenes();
+			}
+			return;
+		}
 		if (what.contains("acts")) {
 			LatveriaActs.scenes();
 			return;
@@ -344,6 +364,10 @@ public final class IncursionFilm implements ClientModInitializer {
 	private static void tick(Minecraft m) {
 		mc = m;
 		ticks++;
+		if (what.equals("duoguest")) {
+			DuoActs.guest(m);
+			return;
+		}
 		if (!created) {
 			if (m.screen instanceof TitleScreen && ++wait > 10) {
 				created = true;
@@ -351,7 +375,7 @@ public final class IncursionFilm implements ClientModInitializer {
 				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
 				LevelSettings s = new LevelSettings("incfilm" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
 				m.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
-						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(what.matches(".*(land|acts|moves|waves).*") ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
+						reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(what.matches(".*(land|acts|moves|waves|bwsave).*") ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), m.screen);
 			}
 			return;
 		}
@@ -362,6 +386,18 @@ public final class IncursionFilm implements ClientModInitializer {
 			start = 0;
 			m.options.pauseOnLostFocus = false;
 			plan();
+		}
+		if (rec == null) {
+			scene = null;
+			held = 0;
+		} else {
+			Object now = com.projecthero.mod.client.cinematic.CinematicClient.mine();
+			if (scene == null) {
+				scene = now;
+			}
+			if (now != null && now == scene && !STEPS.isEmpty() && STEPS.get(0).at <= clock + 1 && held++ < 900) {
+				return; // a slow computer: the filmed scene is played to its end first
+			}
 		}
 		clock++;
 		if (clock > 60) {

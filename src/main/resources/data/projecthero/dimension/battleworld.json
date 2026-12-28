@@ -1,0 +1,10 @@
+{
+  "type": "projecthero:battleworld",
+  "generator": {
+    "type": "projecthero:battleworld",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:battleworld"
+    }
+  }
+}

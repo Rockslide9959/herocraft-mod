@@ -70,6 +70,13 @@ public final class IncursionClient {
 		EntityRendererRegistry.register(IncursionItems.WITCH_HEX, WitchHexRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.DOOM, IncursionDoomRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.SOUL, DamnedSoulRenderer::new);
+		BattleworldFx battleworld = new BattleworldFx();
+		for (LatveriaScenes.Cut c : com.projecthero.mod.incursion.battleworld.BattleworldScenes.all()) {
+			CinematicClient.register(c.id, battleworld);
+		}
+		BattleworldClient.initialize();
+		OtherClient.initialize();
+		MachineClient.initialize();
 		registerCaptain();
 		EntityRendererRegistry.register(IncursionItems.HELIODOR, HeliodorRenderer::new);
 		EntityRendererRegistry.register(IncursionItems.BOLT, HeliodorBoltRenderer::new);
@@ -92,6 +99,11 @@ public final class IncursionClient {
 	/** Which way the other Earth hangs. */
 	static Vec3 earthAt() {
 		return new Vec3(Math.cos(YAW) * Math.cos(HEIGHT), Math.sin(HEIGHT), Math.sin(YAW) * Math.cos(HEIGHT));
+	}
+
+	/** The other Earth is on its way. */
+	static boolean coming() {
+		return total > 0;
 	}
 
 	/** How many days the countdown has. */
@@ -245,7 +257,7 @@ public final class IncursionClient {
 				g.fill(w - i - 1, i + 1, w - i, h - i - 1, c);
 			}
 		}
-		if (total <= 0) {
+		if (total <= 0 || MachineClient.running()) {
 			return;
 		}
 		int days = Math.max(1, Math.round(total / 24000f)), day = Math.min(days, days - (remaining - 1) / 24000), secs = remaining / 20;

@@ -159,6 +159,17 @@ public final class CinematicClient {
 		return true;
 	}
 
+	/** v0.18.11: how many people are in the same scene as {@code s}. */
+	public static int sharing(Playing s) {
+		int n = 0;
+		for (Playing o : PLAYING.values()) {
+			if (o.script == s.script && o.focus.equals(s.focus)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
 	/** v0.18.11: the field of view this player's scene wants, or 0. */
 	public static double fov(float partial) {
 		Playing m = mine();
@@ -231,6 +242,13 @@ public final class CinematicClient {
 	public static Playing mine() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.player == null ? null : PLAYING.get(mc.player.getId());
+	}
+
+	/** v0.18.11: is my own scene out in space right now? */
+	public static boolean vacuum() {
+		Playing s = PLAYING.isEmpty() ? null : mine();
+		CinematicFx fx = s == null ? null : s.fx();
+		return fx != null && fx.vacuum(s, s.time(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)));
 	}
 
 	/** The scene of the player with entity id {@code id}, or null. */

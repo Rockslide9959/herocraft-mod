@@ -84,6 +84,9 @@ public final class Incursion {
 	public static void initialize() {
 		GateTimes.initialize();
 		IncursionItems.initialize();
+		com.projecthero.mod.incursion.battleworld.Battleworld.initialize();
+		com.projecthero.mod.incursion.other.OtherEarth.initialize();
+		com.projecthero.mod.incursion.machines.Machines.initialize();
 		PayloadTypeRegistry.playS2C().register(IncursionPayload.TYPE, IncursionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(BrokenMindPayload.TYPE, BrokenMindPayload.CODEC);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer(), IncursionState.get(server)));
@@ -94,6 +97,10 @@ public final class Incursion {
 	public static void press(ServerPlayer p, BlockPos pos, BlockState state) {
 		ServerLevel level = p.serverLevel();
 		if (state.getValue(MultiverseGateBlock.ACTIVE)) {
+			return;
+		}
+		if (p.isShiftKeyDown() && com.projecthero.mod.incursion.other.OtherEarth.visiting(p.server)) {
+			com.projecthero.mod.incursion.other.OtherEarth.openWay(p);
 			return;
 		}
 		Component no = refusal(level, pos, state.getValue(HorizontalDirectionalBlock.FACING), true);
@@ -314,6 +321,12 @@ public final class Incursion {
 
 	public static void serverTick(MinecraftServer server) {
 		IncursionState st = IncursionState.get(server);
+		com.projecthero.mod.incursion.battleworld.Battleworld.serverTick(server);
+		com.projecthero.mod.incursion.other.OtherEarth.serverTick(server);
+		com.projecthero.mod.incursion.machines.Defence.strays(server);
+		if (com.projecthero.mod.incursion.battleworld.Battleworld.crashing() || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
+			return; // the days don't count while there is no world for them
+		}
 		com.projecthero.mod.incursion.latveria.LatveriaDefence.serverTick(server);
 		boolean online = !server.getPlayerList().getPlayers().isEmpty();
 		if (!online || !server.tickRateManager().runsNormally()) {
@@ -336,10 +349,17 @@ public final class Incursion {
 			sceneTick(level, st);
 			return;
 		}
+		com.projecthero.mod.incursion.machines.Machines.serverTick(server);
+		if (st.machines.running() || st.phase != IncursionState.Phase.COUNTDOWN) {
+			return; // they hold it off
+		}
 		int before = st.day();
 		st.remaining--;
 		st.setDirty();
 		if (st.remaining <= 0) {
+			if (com.projecthero.mod.incursion.battleworld.Battleworld.crash(server)) {
+				return;
+			}
 			end(server, "message.projecthero.incursion.passed");
 			return;
 		}
@@ -399,6 +419,9 @@ public final class Incursion {
 			h.slipAway();
 		}
 		witch = null;
+		com.projecthero.mod.incursion.machines.Machines.ended(server);
+		boolean won = key.equals("message.projecthero.machines.saved") || key.equals("message.projecthero.incursion.stopped");
+		com.projecthero.mod.incursion.other.OtherEarth.leave(server);
 		st.phase = IncursionState.Phase.NONE;
 		st.remaining = st.total = 0;
 		st.castle = 0;
@@ -408,12 +431,22 @@ public final class Incursion {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			sync(p, st);
 			p.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.GREEN));
+			if (won && !st.visits) {
+				p.sendSystemMessage(Component.translatable("message.projecthero.other_earth.visits").withStyle(ChatFormatting.AQUA));
+			}
 		}
+		st.visits |= won;
+		st.setDirty();
+	}
+
+	/** Battleworld is over: the other Earth went with it. */
+	public static void home(MinecraftServer server) {
+		end(server, "message.projecthero.battleworld.home");
 	}
 
 	private static void sync(ServerPlayer p, IncursionState st) {
 		if (ServerPlayNetworking.canSend(p, IncursionPayload.TYPE)) {
-			boolean on = st.phase == IncursionState.Phase.COUNTDOWN;
+			boolean on = st.phase == IncursionState.Phase.COUNTDOWN && !com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(p.server);
 			ServerPlayNetworking.send(p, new IncursionPayload(on ? st.remaining : 0, on ? st.total : 0));
 		}
 	}
@@ -544,5 +577,8 @@ public final class Incursion {
 		witch = null;
 		nextTremor = 0;
 		com.projecthero.mod.incursion.latveria.Latveria.clearStatics();
+		com.projecthero.mod.incursion.battleworld.Battleworld.clearStatics();
+		com.projecthero.mod.incursion.other.OtherEarth.clearStatics();
+		com.projecthero.mod.incursion.machines.Machines.clearStatics();
 	}
 }

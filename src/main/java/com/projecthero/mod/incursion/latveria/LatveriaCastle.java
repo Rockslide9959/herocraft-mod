@@ -367,6 +367,7 @@ public final class LatveriaCastle {
 		clear();
 		IncursionState st = IncursionState.get(level.getServer());
 		st.quiet = LatveriaDefence.DAY;
+		com.projecthero.mod.incursion.other.OtherEarth.saved(level.getServer());
 		Incursion.end(level.getServer(), "message.projecthero.incursion.stopped");
 		boolean there = LatveriaDefence.ready(level);
 		for (int i = 0; i < in.size(); i++) {
