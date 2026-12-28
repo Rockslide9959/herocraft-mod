@@ -57,6 +57,42 @@ final class LatveriaFilm {
 		at(5, () -> cmd("time set 18000"));
 		look("14_night", 200, 548, 150, 625, 556, 212, 420);
 		look("15_street_night", 200, 425.5, 0, 752, 446, 114, 680);
+		look("16_hall_night", 150, 620.5, 174, 394, 620.5, 186, 306);
+		at(5, () -> {
+			cmd("time set 2500");
+			cmd("weather rain 100000");
+		});
+		look("17_snowfall_market", 200, 441, 0, 672, 405, 97, 650);
+		look("18_snowfall_bridge", 200, 620.5, 169.7, 585, 620.5, 180, 500);
+		at(5, () -> cmd("weather clear 100000"));
+		look("19_road", 200, 541, 0, 972, 520, 100, 900);
+		look("20_gate", 200, 414, 0, 806, 414, 97, 780);
+		look("21_lane", 100, 398, 0, 737, 414, 93, 726);
+		look("22_wall", 100, 480, 0, 640, 520, 98, 600);
+		look("23_hill", 200, 620.5, 0, 640, 620.5, 176, 600);
+		look("24_castle_gate", 100, 620.5, 169.7, 520, 620.5, 176, 460);
+		look("25_court", 100, 655, 169.7, 420, 600, 176, 470);
+		look("26_hall_front", 100, 620.5, 169.7, 434, 620.5, 182, 398);
+		look("27_chapel", 100, 475, 171, 448, 475, 178, 400);
+		look("28_armoury", 60, 574, 172, 433, 560, 170, 408);
+		look("29_treasury", 60, 563, 171, 398, 563, 169, 378);
+		look("30_study", 60, 511, 172, 344, 494, 171, 318);
+		look("31_dungeon", 60, 534, 153, 457, 550, 152, 456);
+		for (int w = 0; w < 2; w++) { // the picture's speed at a render distance of 12, by day and in snowfall
+			String when = w == 0 ? "clear" : "snowfall";
+			at(5, () -> {
+				mc.options.renderDistance().set(12);
+				mc.options.framerateLimit().set(260);
+				mc.options.enableVsync().set(false);
+				cmd(when.equals("clear") ? "weather clear 100000" : "weather rain 100000");
+			});
+			rate(when + " ordinary country", 520, 140, 2400, 520, 100, 2300);
+			rate(when + " market", 441, 0, 672, 405, 97, 650);
+			rate(when + " over the town", 330, 190, 830, 440, 90, 660);
+			rate(when + " castle from the air", 512, 180, 640, 566, 206, 440);
+			rate(when + " court", 632, 170, 478, 600, 196, 400);
+			rate(when + " throne hall", 620.5, 174, 394, 620.5, 186, 306);
+		}
 		at(5, () -> server(p -> {
 			ServerLevel l = LatveriaSite.home(p.server);
 			BlockPos hall = BlockPos.containing(Latveria.at(l, Latveria.places(l).hall())).below(), road = BlockPos.containing(Latveria.at(l, new Vec3(425.5, 0, 752))).below();
@@ -67,6 +103,63 @@ final class LatveriaFilm {
 			System.out.println("[HARNESS] people " + l.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, p.getBoundingBox().inflate(200)).size());
 		}));
 		at(30, () -> mc.stop());
+	}
+
+	private static void rate(String name, double x, double y, double z, double lx, double ly, double lz) {
+		look("fps_" + name.replace(' ', '_'), 300, x, y, z, lx, ly, lz);
+		at(1, () -> frames = 0);
+		for (int i = 0; i < 80; i++) {
+			at(1, () -> frames += mc.getFps());
+		}
+		at(1, () -> System.out.println("[HARNESS] picture at 12: " + name + " " + frames / 80 + " a second"));
+	}
+
+	/** From the market through the east gate, round the hill, over the bridge and up to the throne, at a walker's height, faster on the long road. */
+	private static void toTheThrone() {
+		double[][] way = { { 432, 690, .45 }, { 440, 676, .45 }, { 448, 665, .5 }, { 463, 666, .5 }, { 477, 673, .5 }, { 498, 680, .55 }, { 519, 691, .7 }, { 534, 694, 1 }, { 550, 693, 1.6 }, { 579, 714, 2 }, { 613, 721, 2.2 }, { 645, 714, 2.2 }, { 671, 693, 2.2 }, { 687, 660, 2.2 }, { 683, 625, 2.2 }, { 664, 599, 2.2 }, { 637, 587, 2.2 },
+				{ 602, 593, 2.2 }, { 580, 619, 2.2 }, { 580, 649, 2.2 }, { 599, 669, 2.2 }, { 632, 668, 2 }, { 647, 652, 1.4 }, { 636, 642, .8 }, { 621, 634, .8 }, { 620.5, 610, .9 }, { 620.5, 505, .9 }, { 620.5, 470, .6 }, { 620.5, 440, .5 }, { 620.5, 400, .5 }, { 620.5, 350, .5 }, { 620.5, 325, .3 } };
+		java.util.List<double[]> p = new java.util.ArrayList<>();
+		for (int i = 0; i < way.length - 1; i++) {
+			double d = Math.hypot(way[i + 1][0] - way[i][0], way[i + 1][1] - way[i][1]);
+			for (double q = 0; q < d; q += way[i][2]) {
+				p.add(new double[] { way[i][0] + (way[i + 1][0] - way[i][0]) * q / d, way[i][1] + (way[i + 1][1] - way[i][1]) * q / d });
+			}
+		}
+		for (int k = 0; k < 6; k++) { // round corners
+			for (int i = 5; i < p.size() - 5; i++) {
+				p.set(i, new double[] { (p.get(i - 5)[0] + p.get(i)[0] + p.get(i + 5)[0]) / 3, (p.get(i - 5)[1] + p.get(i)[1] + p.get(i + 5)[1]) / 3 });
+			}
+		}
+		at(10, () -> server(q -> {
+			ServerLevel l = LatveriaSite.home(q.server);
+			Vec3 e = eye(l, 432, 0, 690);
+			q.teleportTo(l, e.x, e.y - 1.62, e.z, 180, 0);
+		}));
+		at(300, () -> {
+			own();
+			film("f_walk_up_to_the_throne", 1.5, 10);
+		});
+		double[] c = { Double.NaN, 0, 0 };
+		for (int t = 0; t < p.size(); t++) {
+			int now = t;
+			at(1, () -> {
+				ServerLevel l = LatveriaSite.home(mc.getSingleplayerServer());
+				double[] a = p.get(now), b = p.get(Math.min(p.size() - 1, now + 22));
+				Vec3 e = a[1] < 439 && a[0] > 600 ? Latveria.at(l, new Vec3(a[0], 172.7, a[1])) : eye(l, a[0], 0, a[1]), f = now + 22 < p.size() ? new Vec3(b[0] - a[0], 0, b[1] - a[1]) : new Vec3(0, 0, -1);
+				float yaw = (float) Math.toDegrees(Math.atan2(-f.x, f.z)), pitch = a[1] < 400 && a[0] > 600 ? -6 : -4;
+				if (Double.isNaN(c[0])) {
+					c[0] = e.y;
+					c[1] = yaw;
+				}
+				c[0] += (e.y - c[0]) * .16;
+				c[1] += net.minecraft.util.Mth.wrapDegrees(yaw - c[1]) * .12;
+				mc.player.setDeltaMovement(Vec3.ZERO);
+				mc.player.setPos(e.x, c[0] - 1.62, e.z);
+				mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees((float) c[1] - mc.player.getYRot()));
+				mc.player.setXRot(pitch);
+			});
+		}
+		at(4, IncursionFilm::stop);
 	}
 
 	private static long worst, sum, frames, lastFrame, slow;
@@ -225,6 +318,9 @@ final class LatveriaFilm {
 		}
 		at(5, () -> cmd("kill @e[type=projecthero:incursion_doom]"));
 		LatveriaActs.sit();
+		if (!what.endsWith("throne")) {
+			toTheThrone();
+		}
 		fly("e_throne_hall", 100, new double[][] { { 0, 620.5, 174, 392, 620.5, 184, 306 }, { 100, 616, 174.5, 366, 620.5, 183, 306 }, { 200, 620.5, 174, 340, 620.5, 179, 306 }, { 280, 620.5, 174.2, 324, 620.5, 176.5, 306 } });
 		at(40, () -> mc.stop());
 	}
