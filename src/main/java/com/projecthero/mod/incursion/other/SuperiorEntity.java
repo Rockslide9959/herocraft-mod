@@ -717,6 +717,14 @@ public class SuperiorEntity extends Monster {
 			comesClose(level, t, high);
 			return;
 		}
+		if (!high && Math.abs(up) < 2.4 && arms() > 0 && !armed(last)) { // his feet, fists or webs were first: the arms next
+			int m = d < 6.5 ? random.nextFloat() < 0.8f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.6f ? SKEWER : -1;
+			if (m >= 0) {
+				moved = false;
+				begin(level, m, t);
+				return;
+			}
+		}
 		if (!moved && random.nextFloat() < (stage() == 1 ? 0.8f : stage() == 2 ? 0.65f : 0.7f) || d > 26 && !high) {
 			moved = true;
 			if (changesPlace(level, t, high)) {
@@ -779,6 +787,10 @@ public class SuperiorEntity extends Monster {
 		}
 		shootsOnTheWay(t);
 		return true;
+	}
+
+	private static boolean armed(int m) {
+		return m == SLASH || m == SKEWER || m == GRAB || m == HOLD || m == GUARD || m == WHIP || m == FLURRY || m == JAM;
 	}
 
 	private int armMove() {
@@ -872,7 +884,8 @@ public class SuperiorEntity extends Monster {
 
 	private static int waits(int m) {
 		return switch (m) {
-			case FLURRY, BLOSSOM, SKEWER -> 220;
+			case FLURRY, SKEWER -> 150;
+			case BLOSSOM -> 220;
 			case JAM, HIDE, COUNTER, MINES -> 320;
 			case BOTS -> 400;
 			case AIR -> 90;
