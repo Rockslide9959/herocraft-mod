@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.IronManSuitTicker;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.EraFourCommon;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
+import com.projecthero.mod.ironman.nano.NanoClip;
 import com.projecthero.mod.ironman.nano.NanoUnit;
 import com.projecthero.mod.ironman.suit.EraFour;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
@@ -42,36 +43,39 @@ import net.minecraft.world.level.GameRules;
  * <p>Folded away an empty suit regrows as fast as a worn one out of a fight.
  */
 public final class EraFourUnit {
-	/** Folding back takes this share of the suit-up. */
-	private static final float FOLD_SHARE = 0.6f;
 	/** In a fight or falling it goes this many times as fast. */
 	private static final float RUSH = 2.0f;
+	/** What is left to see once the suit is on or off (the light fading), as a share of the clip. */
+	private static final float TAIL = NanoClip.UP_END / NanoClip.UP_DONE - 1f;
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
-	/** What every viewer is told: the suit in the unit ("" = none), and what is running: +1 growing, -1 flowing back, 0 nothing. */
-	public record Clip(String suit, int dir, long start, int ticks) {
-		public static final Clip IDLE = new Clip("", 0, 0L, 0);
+	/**
+	 * What every viewer is told: whose suit ({@code suit}, "" = none), and what is running: +1 growing, -1 flowing back, 0 nothing (the suit is
+	 * in the unit). {@code done} = the armour has changed places, only light is left. Drawn by the client's {@code NanoView}, as the Mk XII's.
+	 */
+	public record Clip(String suit, int dir, long start, int ticks, boolean done) {
+		public static final Clip IDLE = new Clip("", 0, 0L, 0, true);
 		public static final StreamCodec<RegistryFriendlyByteBuf, Clip> STREAM_CODEC = StreamCodec.of((buf, c) -> {
 			buf.writeUtf(c.suit);
-			buf.writeByte(c.dir);
+			buf.writeByte(c.dir + 1 | (c.done ? 4 : 0));
 			if (c.dir != 0) {
 				buf.writeVarLong(c.start);
 				buf.writeVarInt(c.ticks);
 			}
 		}, buf -> {
 			String suit = buf.readUtf();
-			int dir = buf.readByte();
-			return dir == 0 ? new Clip(suit, 0, 0L, 0) : new Clip(suit, dir, buf.readVarLong(), buf.readVarInt());
+			int b = buf.readByte(), dir = (b & 3) - 1;
+			return dir == 0 ? new Clip(suit, 0, 0L, 0, true) : new Clip(suit, dir, buf.readVarLong(), buf.readVarInt(), (b & 4) != 0);
 		});
 
-		/** How much of the suit is on the body, 0..1 ({@code now} = game time + partial tick). */
-		public float grown(double now) {
-			float t = dir == 0 || ticks <= 0 ? 1f : (float) Math.max(0.0, Math.min(1.0, (now - start) / ticks));
-			return dir < 0 ? 1f - t : t;
+		/** Is the suit going on or coming off right now (not just its last light)? */
+		public boolean running() {
+			return dir != 0 && !done;
 		}
 
-		public boolean running() {
-			return dir != 0;
+		/** Is the suit in the unit? */
+		public boolean folded() {
+			return !suit.isEmpty() && dir <= 0 && done;
 		}
 	}
 
@@ -125,7 +129,7 @@ public final class EraFourUnit {
 
 	private static Clip idle(ServerPlayer p) {
 		String in = suitIn(p);
-		return in == null ? Clip.IDLE : new Clip(in, 0, 0L, 0);
+		return in == null ? Clip.IDLE : new Clip(in, 0, 0L, 0, true);
 	}
 
 	private static void say(ServerPlayer p, String key, ChatFormatting colour) {
@@ -156,14 +160,13 @@ public final class EraFourUnit {
 		EraFourCommon.collapse(p);
 		IronManSuitTicker.shutDownAllSystems(p, TonyStark.state(p), IronManSuits.byId(suit));
 		p.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
-		show(p, new Clip("", -1, p.level().getGameTime(), ticks(p, suit, FOLD_SHARE)));
-		IronManSounds.play(p, IronManSounds.CASE_UNFOLD, 0.8f, 1.3f);
+		show(p, new Clip(suit, -1, p.level().getGameTime(), ticks(p, suit), false));
 		return true;
 	}
 
-	/** How long the suit takes, right now. */
-	public static int ticks(ServerPlayer p, String suit, float share) {
-		return Math.max(4, Math.round(EraFour.def(suit).suitUp() * 20f * share / (NanoUnit.fighting(p) ? RUSH : 1f)));
+	/** How long the suit takes, either way, right now. */
+	public static int ticks(ServerPlayer p, String suit) {
+		return Math.max(4, Math.round(EraFour.def(suit).suitUp() * 20f / (NanoUnit.fighting(p) ? RUSH : 1f)));
 	}
 
 	/** It has all flowed back: the four worn pieces change over, all in this tick. */
@@ -204,7 +207,7 @@ public final class EraFourUnit {
 		if (suit == null || !ready(p)) {
 			return false;
 		}
-		int ticks = ticks(p, suit, 1f);
+		int ticks = ticks(p, suit);
 		List<ItemStack> out = empty(p);
 		IronManEnergy.loadFromStack(p, suit, out.get(0));
 		for (ItemStack s : out) {
@@ -213,8 +216,7 @@ public final class EraFourUnit {
 			}
 		}
 		p.containerMenu.broadcastChanges();
-		show(p, new Clip("", 1, p.level().getGameTime(), ticks));
-		IronManSounds.play(p, IronManSounds.CASE_UNFOLD, 0.8f, 1.6f);
+		show(p, new Clip(suit, 1, p.level().getGameTime(), ticks, false));
 		return true;
 	}
 
@@ -231,7 +233,10 @@ public final class EraFourUnit {
 			if (p.tickCount % 20 == 0) {
 				regrow(p);
 			}
-			show(p, idle(p));
+			if (c.dir() == 0 || !p.isAlive() || p.level().getGameTime() >= c.start() + Math.ceil(c.ticks() * (1f + TAIL))
+					|| c.dir() > 0 != (Nanites.worn(p) != null)) {
+				show(p, idle(p));
+			}
 			return;
 		}
 		String suit = Nanites.worn(p);
@@ -245,10 +250,11 @@ public final class EraFourUnit {
 		if (c.dir() > 0) {
 			say(p, "online", ChatFormatting.AQUA);
 			IronManSounds.play(p, IronManSounds.HUD_ON, 0.8f, 1.1f);
-		} else {
-			stow(p);
+		} else if (!stow(p)) {
+			show(p, idle(p));
+			return;
 		}
-		show(p, idle(p));
+		show(p, new Clip(suit, c.dir(), c.start(), c.ticks(), true));
 	}
 
 	/** One second in the unit. The stacks are swapped as a whole (an attachment's list is never changed in place). */

@@ -65,6 +65,8 @@ Client, `client/ironman/nano/`:
 * `NanoView`: the render layer, the pose, the view from inside (your own body with both hands raised, then the helmet closing over the
   screen), the unit. The worn armour's own model is hidden until 4.0 s and then takes over.
 * `NanoSounds`: the preview's sound timetable, played from the clip's clock.
+* `NanoShow`, `NanoLook`: the clip as it is drawn: whose suit, how fast, in which colours, which parts. The Era IV suits play this same clip through them
+  (`docs/IRONMAN_ERA4_PLAN.md`); the Mk XII is speed 1 with the painter's own numbers. Changing a time in `NanoRig` changes all six suits.
 
 ### Why it closed the game, and what it costs now (2026-12-26)
 

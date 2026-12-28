@@ -39,6 +39,8 @@ final class NanoSkin {
 
 	/** For every pixel of the first layer, the one at the same spot of the second. */
 	private static final int[] SECOND = new int[128 * 128];
+	/** For every pixel of either layer, the part of the body it is on. */
+	private static final byte[] PART = new byte[128 * 128];
 	private static final Script[][] SCRIPTS = new Script[2][];
 	/** The two pictures (ABGR), wide and slim arms; null until they are read. */
 	private static final int[][] PAINT = new int[2][];
@@ -48,7 +50,7 @@ final class NanoSkin {
 	private NanoView.Picture own;
 	private boolean slim;
 	private long clip;
-	private int next, step;
+	private int parts = NanoShow.ALL, next, step;
 	/** Texture pixels to a pixel of the paint, and the part of the picture that has changed. */
 	private int size, x0, y0, x1, y1;
 
@@ -83,6 +85,7 @@ final class NanoSkin {
 						}
 						int base = (p.texV(f, false) * 2 + j) * 128 + (p.bu() + off) * 2 + i, outer = (p.texV(f, true) * 2 + j) * 128 + (p.ou() + off) * 2 + i;
 						SECOND[base] = outer;
+						PART[base] = PART[outer] = (byte) p.id();
 						if (down) {
 							all[n++] = event(Math.max(NanoRig.D_UNDER, c.tBack - PANELS), base, MESH);
 							all[n++] = event(c.tBack, base, FRESH);
@@ -140,13 +143,13 @@ final class NanoSkin {
 	// ---------------------------------------------------------------- one wearer
 
 	/** The wearer's skin at this moment of the clip {@code of}; null if it cannot be made (then their own is drawn). */
-	@Nullable ResourceLocation at(long of, double t, boolean down, NanoView.Picture skin, boolean slimArms) {
+	@Nullable ResourceLocation at(long of, int built, double t, boolean down, NanoView.Picture skin, boolean slimArms) {
 		int[] paint = paint(slimArms);
 		if (paint == null || SCRIPTS[1] == null) {
 			return null;
 		}
 		int now = (int) (t * RATE);
-		boolean fresh = texture == null || own != skin || slim != slimArms || clip != of || now < step - 10;
+		boolean fresh = texture == null || own != skin || slim != slimArms || clip != of || parts != built || now < step - 10;
 		if (!fresh && now <= step) { // the world's clock may be set back a little: wait for it
 			return id;
 		}
@@ -163,6 +166,7 @@ final class NanoSkin {
 		own = skin;
 		size = texture.getPixels().getWidth() / 128;
 		slim = slimArms;
+		parts = built;
 		step = now;
 		if (fresh) {
 			clip = of;
@@ -193,6 +197,9 @@ final class NanoSkin {
 
 	private void turn(int pixel, int kind, int[] paint) {
 		int x = pixel & 127, y = pixel >> 7, colour = 0;
+		if (kind != OWN && (parts & 1 << PART[pixel]) == 0) {
+			return; // no nanites for this part
+		}
 		if (kind != OWN && kind != CLEAR) {
 			colour = paint[pixel];
 			if (colour >>> 24 < 128) {

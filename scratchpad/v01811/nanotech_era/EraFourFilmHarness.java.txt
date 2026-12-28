@@ -100,10 +100,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(EraFourFilmHarness::tick);
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			frame();
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				int w = font.width(label);
-				int y = g.guiHeight() - 22; // bottom left: clear of the suit HUD
+				int y = g.guiHeight() - 58; // left, over the hotbar and hearts
 				g.fill(6, y, 16 + w, y + 14, 0xB0000000);
 				g.drawString(font, label, 11, y + 3, 0xFFFFFF);
 			}
@@ -285,22 +286,134 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			at(t + 64 + i * 14, () -> shot(mc, n[k]));
 		}
 		at(t + 95, () -> server(mc, EraFourFilmHarness::full));
-		// into the chest and out again, by the real H key: a hold folds, a tap grows it back
-		at(t + 98, () -> {
-			label = "Folding into the chest unit, and growing back";
-			record("suit_up", 1);
+		return t + 100;
+	}
+
+	/** Into the chest unit and out again, by the real H key (a hold folds, a tap grows it back). Returns the next free tick. */
+	private static int upAndDown(Minecraft mc, int t, String name, String text, boolean first, float share) {
+		at(t, () -> {
+			server(mc, p -> {
+				full(p);
+				home(p);
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * share);
+			});
+			mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
 		});
-		at(t + 104, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
-		at(t + 134, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
-		at(t + 200, () -> log(mc, "folded: worn=" + mc.player.getItemBySlot(EquipmentSlot.CHEST)));
-		at(t + 204, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
-		at(t + 206, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
-		at(t + 310, () -> {
+		at(t + 10, () -> {
+			label = text;
+			if (name != null) {
+				record(name, 1);
+			}
+		});
+		at(t + 14, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+		at(t + 44, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+		at(t + 34, () -> take("coming off"));
+		at(t + 122, () -> {
+			take(null);
+			log(mc, "folded: worn=" + mc.player.getItemBySlot(EquipmentSlot.CHEST));
+		});
+		at(t + 130, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+		at(t + 132, () -> {
+			press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false);
+			take("going on");
+		});
+		at(t + 224, () -> {
+			take(null);
 			rec = null;
 			label = "";
 			log(mc, "grown: worn=" + mc.player.getItemBySlot(EquipmentSlot.CHEST));
 		});
-		return t + 316;
+		return t + 228;
+	}
+
+	private static int suitUps(Minecraft mc, int t) {
+		t = upAndDown(mc, t, "suit_up", "Into the chest unit, and growing back", false, 1f);
+		t = upAndDown(mc, t, "suit_up_inside", "The same, seen from inside", true, 1f);
+		return upAndDown(mc, t, "suit_up_low", "With 20% nanites: no arms or legs to spare", false, .2f);
+	}
+
+	/** Frame times (ns) by what was going on; null: not measuring. */
+	private static final java.util.Map<String, List<Long>> COST = new java.util.LinkedHashMap<>();
+	private static boolean costing;
+	private static String what;
+	private static long lastFrame;
+
+	private static void take(String name) {
+		what = costing ? name : null;
+		lastFrame = 0;
+	}
+
+	private static void frame() {
+		long now = System.nanoTime();
+		if (what != null) {
+			if (lastFrame != 0) {
+				COST.computeIfAbsent(what, k -> new ArrayList<>()).add(now - lastFrame);
+			}
+			lastFrame = now;
+		}
+	}
+
+	private static int window(int t, int len, String name) {
+		at(t, () -> take(name));
+		at(t + len, () -> take(null));
+		return t + len + 1;
+	}
+
+	/** What everything made of nanites costs a frame, next to just wearing the suit. No pictures are taken meanwhile. */
+	private static int cost(Minecraft mc, int t) {
+		at(t, () -> {
+			costing = true;
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
+		});
+		t = upAndDown(mc, t + 5, null, "", false, 1f); // the first of all: what loads, loads now
+		at(t, COST::clear);
+		for (int round = 0; round < 3; round++) {
+			at(t, () -> {
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					full(p);
+					home(p);
+				});
+				mobs(mc, false, 0, -4);
+				cam(b(3.6, 2.2, 1.2), b(0, 1.1, -1.4));
+			});
+			t = window(t + 15, 60, "wearing");
+			AbilitySlot[] k = { G, G, C, C, V };
+			boolean[] sh = { false, true, false, true, false };
+			for (int i = 0; i < k.length; i++) {
+				int n = i;
+				at(t, () -> server(mc, p -> {
+					full(p);
+					home(p);
+					IronManArmoury.selectWeapon(p, ArmourySpec.W_SHIELD);
+				}));
+				at(t + 6, () -> {
+					key(mc, k[n], sh[n], true);
+					take((sh[n] ? "Shift+" : "") + (k[n] == G ? "G" : k[n] == C ? "C" : "V shield"));
+				});
+				at(t + 8, () -> key(mc, k[n], sh[n], false));
+				at(t + 50, () -> take(null));
+				t += 58;
+			}
+			at(t, () -> server(mc, p -> {
+				full(p);
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * .2f);
+			}));
+			t = window(t + 10, 60, "bare limbs");
+			t = upAndDown(mc, t, null, "", false, 1f);
+		}
+		at(t, () -> {
+			costing = false;
+			COST.forEach((n, l) -> {
+				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
+				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %s %-14s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f worst %.1f", suit, n, a.length,
+						java.util.Arrays.stream(a).average().orElse(0) / 1e6, a[a.length / 2] / 1e6, a[a.length * 95 / 100] / 1e6, a[a.length - 1] / 1e6));
+			});
+		});
+		return t + 4;
 	}
 
 	private static int moves(Minecraft mc, int t) {
@@ -615,6 +728,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			for (String part : parts.split(",")) {
 				k = switch (part) {
 					case "looks" -> looks(mc, k);
+					case "suitup" -> suitUps(mc, k);
+					case "cost" -> cost(mc, k);
 					case "moves" -> moves(mc, k);
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);

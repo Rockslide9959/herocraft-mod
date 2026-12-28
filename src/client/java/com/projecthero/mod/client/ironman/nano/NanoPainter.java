@@ -30,6 +30,11 @@ final class NanoPainter {
 
 	/** The suit's own colours: ARGB of the 64 x 64 texture and of its glow mask. */
 	int[] suit, glow;
+	/** Whose clip it is, and the parts of the body there are nanites for (bit n: part n). */
+	NanoLook look = NanoLook.WRAITH;
+	int built = NanoShow.ALL;
+	/** Is this piece one of the suit's own lights: its colour is right already? */
+	private boolean lamp;
 	/** The wearer's own skin (null while it is not there yet) and which of its outer layers show. */
 	int[] skin;
 	boolean[] shown = new boolean[6];
@@ -82,6 +87,9 @@ final class NanoPainter {
 	void begin(NanoMesh mesh, NanoEye from, boolean slimArms, double time, boolean goingDown, boolean distant, boolean inside) {
 		out = mesh;
 		mesh.clear();
+		mesh.haloHue = look.light;
+		mesh.unitHue = look.hot == null ? 0xFF3020 : look.light;
+		lamp = false;
 		eye = from;
 		slim = slimArms;
 		t = time;
@@ -213,10 +221,21 @@ final class NanoPainter {
 		if (!face(a, b, c, d)) {
 			return;
 		}
+		float heat = heat(er, eg, eb);
+		if (look.hot != null && !lamp && er > 0f) { // the clip is worked out in the Mk XII's red
+			float white = Math.min(eg, eb);
+			er = look.hot[0] * heat + white;
+			eg = look.hot[1] * heat + white;
+			eb = look.hot[2] * heat + white;
+		}
 		float sp = shimmer(), hot = Math.min(1f, Math.max(er, Math.max(eg, eb)) * 1.6f), keep = 1f - hot;
-		glow(a, c, share(er, area));
+		glow(a, c, share(heat, area));
 		int argb = 0xFF000000 | enc((r + sp) * keep + er) << 16 | enc((g + sp * 1.02f) * keep + eg) << 8 | enc((bl + sp * 1.1f) * keep + eb);
 		out.quad(part, X, Y, Z, a, b, c, d, nx, ny, nz, argb, hot > 0.02f ? (int) (240 * hot) : 0, tu0, tv0, tu1, tv1);
+	}
+
+	private float heat(float er, float eg, float eb) {
+		return lamp && look.hot != null ? Math.max(er, Math.max(eg, eb)) : er;
 	}
 
 	/** How strong a glow a piece with this light and size gives: its light times its size in skin pixels. */
@@ -267,9 +286,10 @@ final class NanoPainter {
 		point(p, f, u1 - bev, w1 - bev, h2, 6);
 		point(p, f, u0 + bev, w1 - bev, h3, 7);
 		float gain = haloGain;
-		if (solid && gain > 0f && er > .04f && face(4, 5, 6, 7)) { // one glow for the whole block, the sides that are left out included
-			float tall = (float) ((h0 + h1 + h2 + h3) / 4 - lo), all = share(er, area);
-			all += 2 * share(er * .5f, (float) (u1 - u0) * tall / 128f) + 2 * share(er * .5f, (float) (w1 - w0) * tall / 128f);
+		float heat = heat(er, eg, eb);
+		if (solid && gain > 0f && heat > .04f && face(4, 5, 6, 7)) { // one glow for the whole block, the sides that are left out included
+			float tall = (float) ((h0 + h1 + h2 + h3) / 4 - lo), all = share(heat, area);
+			all += 2 * share(heat * .5f, (float) (u1 - u0) * tall / 128f) + 2 * share(heat * .5f, (float) (w1 - w0) * tall / 128f);
 			glow(4, 6, all);
 			haloGain = 0f;
 		}
@@ -329,9 +349,21 @@ final class NanoPainter {
 
 	/** Is this texel one of the suit's lights? Its glow comes back in {@link #lr} .. {@link #lb}. */
 	private boolean lamp(Part p, int f, int i, int j, boolean outer) {
-		if (px(glow, p.texU(f, outer) + i, p.texV(f, outer) + j) >>> 24 < 100) {
+		int light = px(glow, p.texU(f, outer) + i, p.texV(f, outer) + j);
+		if (light >>> 24 < 100) {
 			return false;
 		}
+		if (look.hot != null) { // these suits' masks carry the colour of the light
+			lr = lin(light >> 16) * 1.25f;
+			lg = lin(light >> 8) * 1.25f;
+			lb = lin(light) * 1.25f;
+			wr = lin(light >> 16) * WORN_R;
+			wg = lin(light >> 8) * WORN_R;
+			wb = lin(light) * WORN_R;
+			return true;
+		}
+		wr = WORN_R;
+		wg = wb = WORN_G;
 		int c = texel(p, f, i, j, outer);
 		lr = lin(c >> 16) * 1.25f + .1f;
 		lg = lin(c >> 8) * .25f;
@@ -339,7 +371,7 @@ final class NanoPainter {
 		return true;
 	}
 
-	private float lr, lg, lb;
+	private float lr, lg, lb, wr, wg, wb;
 	private static final float WORN_R = .42f, WORN_G = .09f;
 
 	/** 1 where the worn suit's own model takes over (or just gave way), so its paler lights do not jump. */
@@ -360,6 +392,10 @@ final class NanoPainter {
 			i = face == NanoRig.L ? i : (int) (i * .75);
 		}
 		return px(skin, x + i, p.texV(face, true) + Mth.clamp((int) v, 0, p.fh(face) - 1)) >>> 24 > 25 ? p.outer() : 0;
+	}
+
+	private boolean built(int part) {
+		return (built & 1 << part) != 0;
 	}
 
 	/** The whole clip but the chest unit. */
@@ -427,7 +463,7 @@ final class NanoPainter {
 		}
 		double reach = down ? NanoRig.lineReach(t) : 0;
 		for (Bit a : BITS) {
-			if (away[a.part][a.f] || (down ? a.sb >= reach : t < a.tb)) {
+			if (away[a.part][a.f] || !built(a.part) || (down ? a.sb >= reach : t < a.tb)) {
 				continue;
 			}
 			double shown = 1 - NanoRig.sm((NanoRig.grown(a.cell, t, down) - .15) / .6);
@@ -580,7 +616,7 @@ final class NanoPainter {
 		shine = 22;
 		for (Plate p : NanoRig.PLATES) {
 			double g = NanoRig.grown(p, t);
-			if (g <= 0) {
+			if (g <= 0 || !built(p.part())) {
 				continue;
 			}
 			Part q = parts[p.part()];
@@ -625,15 +661,21 @@ final class NanoPainter {
 						gg *= .08f;
 						b *= .08f;
 						float k = (float) lights(p.part()), w = worn();
-						er = Mth.lerp(w, lr * k, WORN_R);
-						eg = Mth.lerp(w, lg * k, WORN_G);
-						eb = Mth.lerp(w, lb * k, WORN_G);
+						er = Mth.lerp(w, lr * k, wr);
+						eg = Mth.lerp(w, lg * k, wg);
+						eb = Mth.lerp(w, lb * k, wb);
 					}
 					double edge = NanoRig.cl(1 - (g - p.along((u0 + u1) / 2, (w0 + w1) / 2)) / .5) * (g < p.len() ? 1 : Math.exp(-(t - p.t() - p.grow()) * 20));
 					if (edge > .01) {
-						er += (float) (edge * .56);
-						eg += (float) (edge * .02);
-						eb += (float) (edge * .008);
+						if (lamp && look.hot != null) {
+							er += (float) (edge * .56) * look.hot[0];
+							eg += (float) (edge * .56) * look.hot[1];
+							eb += (float) (edge * .56) * look.hot[2];
+						} else {
+							er += (float) (edge * .56);
+							eg += (float) (edge * .02);
+							eb += (float) (edge * .008);
+						}
 						float dk = 1 - .85f * (float) edge;
 						r *= dk;
 						gg *= dk;
@@ -641,8 +683,10 @@ final class NanoPainter {
 					}
 					metal = lamp ? 0 : .12f * (float) (1 - set);
 					haloGain = SUIT_HALO * (lamp ? 1 - worn() : 1f); // the worn suit has no such light
+					this.lamp = lamp;
 					block(q, f, cu + (u0 - cu) * m, cv + (w0 - cv) * m, cu + (u1 - cu) * m, cv + (w1 - cv) * m, lo, h0, h1, h2, h3, 0, !still || ou,
 							sides(q, p, g, i, j, ou, u0 > i, u1 < i + 1, w0 > j, w1 < j + 1), r, gg, b, er, eg, eb);
+					this.lamp = false;
 				}
 			}
 			if (seam > .02 && g >= p.len() * .999 && !far) { // the joints glow while the plate seats
@@ -691,6 +735,9 @@ final class NanoPainter {
 	private void breaking() {
 		shine = 22;
 		for (Part p : parts) { // texels that have not stirred yet lie still, whole
+			if (!built(p.id())) {
+				continue;
+			}
 			for (int f = 0; f < 6; f++) {
 				int[][] at = NanoRig.AT[p.id()][f];
 				for (int i = 0; i < p.fw(f); i++) {
@@ -704,6 +751,9 @@ final class NanoPainter {
 			}
 		}
 		for (Cell c : NanoRig.CELLS) {
+			if (!built(c.part)) {
+				continue;
+			}
 			byte lies = still[c.part][c.f][c.iu >> 1][c.iv >> 1];
 			if (lies == 1 || lies == 2 || (far || lies != 0) && ((c.iu | c.iv) & 1) != 0) {
 				continue;
@@ -724,14 +774,16 @@ final class NanoPainter {
 			double fin = ou ? p.outer() : .05;
 			float r = lin(x >> 16), g = lin(x >> 8), b = lin(x), er = 0, eg = 0, eb = 0;
 			haloGain = SUIT_HALO * (1 - worn());
+			lamp = false;
 			if (lamp(p, c.f, (int) c.u, (int) c.v, ou)) {
+				lamp = true;
 				r *= .13f;
 				g *= .08f;
 				b *= .08f;
 				float k = (float) lights(c.part), m = worn();
-				er = Mth.lerp(m, lr * k, WORN_R * k);
-				eg = Mth.lerp(m, lg * k, WORN_G * k);
-				eb = Mth.lerp(m, lb * k, WORN_G * k);
+				er = Mth.lerp(m, lr * k, wr * k);
+				eg = Mth.lerp(m, lg * k, wg * k);
+				eb = Mth.lerp(m, lb * k, wb * k);
 			}
 			if (t < tb) {
 				if (away[c.part][c.f]) {
@@ -742,8 +794,10 @@ final class NanoPainter {
 				metal = .045f * (float) pre;
 				double h = fin + .10 * pre;
 				block(p, c.f, cu - q, cv - q, cu + q, cv + q, 0, h, h, h, h, .05 * pre, ou || pre > 0, ALL, r, g, b, er, eg, eb);
+				lamp = false;
 				continue;
 			}
+			lamp = false;
 			// first over the scales to the strand, then down the strand
 			double lift = NanoRig.sm((t - tb) / .10), gone = run / total, left = run, u = cu, w = cv, dirU = 0, dirV = 1;
 			Cell at = c;
@@ -831,6 +885,10 @@ final class NanoPainter {
 			open = 1 - shut;
 			lit = 1 - .78 * NanoRig.sm((t - NanoRig.D_SHUT - .1) / .30) + .9 * Math.exp(-Math.pow((t - NanoRig.D_SHUT - .02) / .06, 2));
 		}
+		if (!idle && !built(NanoRig.BODY)) { // too few nanites for a breastplate: the unit stays where it is
+			sink = 0;
+			open *= down ? NanoRig.sm(t / .3) : 1 - NanoRig.sm((t - NanoRig.PLATE0) / .3);
+		}
 		out.unitLight = sink >= 1 ? 0f : (float) (lit * (1 - sink));
 		if (sink >= 1) {
 			return;
@@ -850,12 +908,14 @@ final class NanoPainter {
 				double o = .34 * open;
 				slab(new double[][] { { sx * (.55 + o), y + sy * (2.62 + o) }, { sx * (1.12 + o), y + sy * (2.62 + o) }, { sx * (1.86 + o), y + sy * (1.80 + o) },
 						{ sx * (1.86 + o), y + sy * (.30 + o) }, { sx * (1.32 + o), y + sy * (.30 + o) }, { sx * (1.32 + o), y + sy * (1.35 + o) },
-						{ sx * (.55 + o), y + sy * (2.05 + o) } }, bs + .12 * open, bs + .42 + .16 * open - dn * .6, .10, .036f, .046f, .076f, 0, 0, 0);
+						{ sx * (.55 + o), y + sy * (2.05 + o) } }, bs + .12 * open, bs + .42 + .16 * open - dn * .6, .10, look.plate == null ? .036f : look.plate[0], look.plate == null ? .046f : look.plate[1],
+						look.plate == null ? .076f : look.plate[2], 0, 0, 0);
 			}
 		}
-		slab(oct(0, y, 1.38, 2.18, .72), bs, bs + .62 - dn * .8, .14, d1, d1, d1 * 1.35f, 0, 0, 0);
+		slab(oct(0, y, 1.38, 2.18, .72), bs, bs + .62 - dn * .8, .14, look.dark == null ? d1 : look.dark[0], look.dark == null ? d1 : look.dark[1],
+				look.dark == null ? d1 * 1.35f : look.dark[2], 0, 0, 0);
 		slab(new double[][] { { -.55, y + 2.0 }, { .55, y + 2.0 }, { .98, y + 1.55 }, { .98, y - .9 }, { .5, y - 1.98 }, { -.5, y - 1.98 }, { -.98, y - .9 }, { -.98, y + 1.55 } },
-				bs + .5 - dn * .6, bs + .82 - dn, .10, d2, d2 * 1.05f, d2 * 1.5f, 0, 0, 0);
+				bs + .5 - dn * .6, bs + .82 - dn, .10, look.dark == null ? d2 : look.dark[0] * 1.8f, look.dark == null ? d2 * 1.05f : look.dark[1] * 1.8f, look.dark == null ? d2 * 1.5f : look.dark[2] * 1.8f, 0, 0, 0);
 		slab(oct(0, y + .55, .80, .80, .33), bs + .7 - dn * .9, bs + .97 - dn * 1.08, .05, .13f, .135f, .15f, .05f * l, 0, 0);
 		metal = .04f;
 		slab(oct(0, y + .55, .60, .60, .25), bs + .8 - dn, bs + 1.03 - dn * 1.12, .06, .10f, .01f, .01f, 1.05f * l, .055f * l, .045f * l);
