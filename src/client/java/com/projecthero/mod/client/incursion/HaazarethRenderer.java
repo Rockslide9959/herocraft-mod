@@ -134,7 +134,7 @@ public final class HaazarethRenderer<T extends HaazarethEntity> extends Humanoid
 
 	private void hands(T e, Vec3 at, float partial, float k) {
 		float a = Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot) * Mth.DEG_TO_RAD;
-		boolean high = e.action() > HaazarethEntity.BOLTS && e.action() < HaazarethEntity.STUN;
+		boolean high = e.action() > HaazarethEntity.BOLTS && e.action() < HaazarethEntity.STUN && (e.action() != HaazarethEntity.SNARE || since(e, partial) < HaazarethEntity.SNARE_AT);
 		for (int s = -1; s <= 1; s += 2) {
 			Vec3 p = at.add(-Mth.sin(a) * .5 + s * Mth.cos(a) * .45, high ? 1.8 : 1.4, Mth.cos(a) * .5 + s * Mth.sin(a) * .45);
 			hex.flame(p, .15f, k, .4f, 16, 3, 8, 20 + s, ink);
@@ -179,6 +179,7 @@ public final class HaazarethRenderer<T extends HaazarethEntity> extends Humanoid
 				CUT = ScenePose.REST.arms(v(-.7, -.4, .8), v(-.5, -.8, -.2)).legs(v(.1, -1, .4), v(-.1, -1, -.35)).body(.4, .22, 0),
 				HIGH = ScenePose.REST.arms(v(.7, .8, .3), v(-.7, .8, .3)).body(0, -.1, 0).head(.2, 0, 0), WIDE = ScenePose.REST.arms(v(1, .15, .45), v(-1, .15, .45)).body(0, .04, 0),
 				LIFT = ScenePose.REST.arms(v(.4, -.35, .9), v(-.4, -.35, .9)).body(0, .22, 0).head(-.1, 0, 0),
+				PULL = ScenePose.REST.arms(v(.25, -.85, .6), v(-.25, -.85, .6)).legs(v(.14, -1, .25), v(-.14, -1, -.2)).body(0, .35, 0).head(-.25, 0, 0),
 				HURT = ScenePose.REST.arms(v(.3, -.9, .5), v(-.2, -.4, .8)).legs(v(.12, -1, .3), v(-.12, -1, -.2)).body(0, .5, .1).head(-.4, 0, .15),
 				DOWN = ScenePose.REST.arms(v(.2, -1, .4), v(-.2, -1, .45)).legs(v(.16, -.15, -1), v(-.14, -.15, -1)).body(0, .5, 0).head(-.5, 0, 0),
 				BLIND = ScenePose.REST.arms(v(.35, .05, 1), v(-.35, .15, 1)).body(0, .25, 0);
@@ -199,6 +200,9 @@ public final class HaazarethRenderer<T extends HaazarethEntity> extends Humanoid
 						: ScenePose.mix(ScenePose.mix(WIND, CUT, Hex.clamp((t - HaazarethEntity.SLASH_HIT + 2) / 4)), CALM, Hex.smooth(HaazarethEntity.SLASH_HIT + 5, HaazarethEntity.SLASH_END, t));
 			} else if (a == HaazarethEntity.BOLTS) {
 				p = ScenePose.mix(CALM, CAST, Hex.inOut(t, 0, 12, HaazarethEntity.BOLTS_END - 8, HaazarethEntity.BOLTS_END));
+			} else if (a == HaazarethEntity.SNARE) { // the thread goes up, then she tears it down
+				p = t < HaazarethEntity.SNARE_AT ? ScenePose.mix(CALM, HIGH, Hex.out(Hex.clamp(t / 14)))
+						: ScenePose.mix(ScenePose.mix(HIGH, PULL, Hex.out(Hex.clamp((t - HaazarethEntity.SNARE_AT) / 5))), CALM, Hex.smooth(HaazarethEntity.SNARE_END - 12, HaazarethEntity.SNARE_END, t));
 			} else if (a == HaazarethEntity.STUN) {
 				p = HURT;
 			} else if (a == HaazarethEntity.KNEEL) {

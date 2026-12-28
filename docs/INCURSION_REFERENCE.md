@@ -19,12 +19,21 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 | `scratchpad/incursion/*.js` | Make the textures and models |
 
 ## Rules
-- The countdown is 4 days of 24000 ticks. It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
+- The countdown is 4 days of 24000 ticks (`countdownDays`). It ignores sleep and the time of day, stops while nobody is online or the game is frozen.
+- Days 1 to 3: an orb that grows. The last day: `OverheadEarth`, the ground of the other Earth over the whole sky. The orb takes 45 s to open up (`IncursionClient.TURN`), then it sinks from 130 to 42 of its own blocks. If there is only one day, its second half. From the other Earth ours looks the same. The crash scene begins with it (`IncursionClient.meets`).
+- `OverheadEarth` is three meshes and a painted map per Earth, made once in the background, drawn at `AFTER_SETUP` (after the sky, before the first block) and scaled in front of the far plane. No chunks.
+- **Holding it up** (`incursion/hold`, client `HoldClient`), only on the last day, on both Earths:
+  - Who and where: `HoldRules`. Kryptonian, Thor, Sentry, Viltrumite, Saiyan from Super Saiyan 3 up (no apes, no Kaioken alone), Silver Surfer, Shazam, Adam Warlock, Vision and Doctor Fate, flying, from half way up (Y 632 when the day begins, 152 at the end). The Hulk only in the last 5 minutes, in a leap 12 blocks over the ground or standing at Y 100 or higher. Not Iron Man's suits. The use key begins it; sneaking keeps the key's normal use.
+  - `HoldChart` makes the notes from a seed, the same on both sides. A step every 2 minutes: faster, double notes, long notes, cracks over the lanes, then faster and thicker. `Hold` counts strength (100): a hit gives 2.2 and less with every step, a miss costs 7 and more, and the weight grows until even perfect play ends (about 15 minutes).
+  - The timing is judged on the player's computer; the server only checks that an answer is possible, counts each note once and takes 8 s of silence as a miss.
+  - `Holding` sets `IncursionState.pace` (one 0.5, two or more 0.25) and `lift` (only to look at). No boss, bot or patrol may choose a holder (`BossTargets`, `LatveriaDefence`). A hit costs 8 strength but never ends it.
+  - It ends when they are thrown down, let go, die, log out, lose the power or leave the place, or when the machines start or the Incursion ends. The landing never hurts. Then 3 minutes of rest (saved), except after letting go within 15 s or when the Incursion ended it.
+- **Space is closed** from the opening until it is over (`ClosedSpace`, asked by `DimensionLocks`). `ClosedSpace.OUT` remembers who is out there; they may stay and come back. Past the top of our sky (Y 2988) one falls out of the other Earth's, and past Y 900 there one falls out of ours (`OtherEarth.over`); the landing never hurts.
 - At the end the Earths collide (part 4). With `battleworld` off the other Earth drifts past instead, and the Gate rests for 3 days.
 - A scene that is cut short (restart, everybody leaves) counts as seen: the countdown starts.
 - Heliodor is not saved. She stands at the gate's place while a player is within 36 blocks, slips away when all are gone, and comes back
-  whole. One hit takes at most 24 health (48 while stunned).
-- `config/projecthero_incursion.json`: `enabled`, `countdownDays`, `restDays`, `tremors`, Heliodor's health.
+  whole. One hit takes at most 5% of her health (twice that while stunned).
+- `config/projecthero_incursion.json`: `enabled`, `countdownDays`, `restDays`, `tremors`, health of the witches and Doom (version 2 resets those eight numbers).
 - `/projecthero raid start|end|advancetimer|removetimer incursion`. `advancetimer` goes to the next day, or ends the scene.
 
 ## Shared cutscene additions (`cinematic/`)
@@ -140,10 +149,44 @@ old world before, during and after, with a restart in the middle).
 | `MachineState` | Everything that is saved: where each machine is, the half hour, Doom's side, health and breaking (in `IncursionState`) |
 | `Machines` | Taking, carrying (`CARRIES`), dropping, setting up, starting, the alarm, `/incursionmachines set/start/sense/sense_there/soon/end` |
 | `Thief` | The Superior Spider-Man after a "no": takes a machine from a back or an empty square and breaks it on his roof |
-| `Defence` | The 30 minutes: Doom and the witches, gates between the machines, fallen players, his help, losing and winning |
+| `Bots` | Waves of Doombots at both machines, from second 10: 4 to 12 at once, a Captain every fourth wave, every third bot goes for the machine |
+| `Defence` | The 30 minutes: visits of Doom and the witches (150 s there, 120 s gone; surviving counts), gates between the machines, fallen players, his help, losing and winning |
 | `MachineScenes`, client `MachineFx` | Previews 8 to 12 and "He gets back up". Each Earth sees its own half: `MachineFx.clock` turns a scene's second into the preview's |
 | client `MachineClient`, `MachineModel` | The machine standing and on a back, its beam, the timer |
 
 A loss takes the machines away until the next Incursion; the countdown never drops under 10 minutes then. A win ends the Incursion
 (`message.projecthero.machines.saved`) and, like beating Doom in his castle, sets `IncursionState.visits`: from then on sneaking and using a Multiverse
 Gate opens a way to his Earth while no Incursion runs, and a gate on his square leads back. While both machines run the countdown stands still.
+
+## How strong they are (user, 2026-12-28)
+
+"The witches should be as powerful as thragg and dr doom should be more powerful ... it should take at least 2 S tiers to defeat dr doom."
+Everything is in `entity/Might`; the numbers at the moves are multiplied there. God Emperor Doom has his own numbers (below); his souls and the war commanders are left as they were.
+
+| | Thragg | Each witch | Doom (outside, castle, machines) |
+|---|---|---|---|
+| Health | 2600, +50% per extra player | 2600, +1300 per extra player | 6500, +2600 from the third player on |
+| One hit takes at most | 5% | 5% (10% stunned) | 3.5% (7% open) |
+| Big hit, before armour | 38 | 29 to 50 | 32 to 54 |
+| Gets through the S tiers' defence | 20% | at least 22% | at least 25% |
+| Most of somebody's health per hit | - | 40% (20% for what ticks) | 40% (20% for what ticks) |
+
+- **Two attackers a target**: `Might.turn` (a third witch circles, places change every 8 s) and `Might.mayGoBig` (one big move a target).
+- **Snare** (witches): whoever stays more than 4.5 blocks above her for 3 s is dragged down; breaking her line of sight in the first 1.5 s stops it.
+- A witch who loses 6% of her health in a short time steps away in smoke and answers with bolts. Under half her health she pauses half as long.
+- **Doom's force field** (`Might.field`), for each attacker by itself: 120 damage at once, then 12 a second (24 while he is open); of the rest 8% counts. The S tiers do about
+  45 to 110 a second on paper, so without it two of them would need one to two minutes.
+- **He mends** 0.2% of his health a second while only one player has hurt him within the last 10 seconds (not while he is open).
+### God Emperor Doom takes four (user, 2026-12-28)
+
+"god emporer doom needs like 4 players with powerful abilities to beat. this should be the most difficult event in the mod."
+
+- Health 24000, +5000 from the fifth player on (`godHealth`, `godHealthPerExtraFighter`). Everything he does goes through `Might`: 4.4 times what is written at the move (2.4 for
+  what ticks), at least 30% of it through an S tier's defence, never more than 40% of somebody's health in one hit. Mk XVI to XX keep their own shrug. Three lives each.
+- **Three jobs and a fourth** (`GodThrone.charge`): all three sources shine at once. Somebody stands at each for 6 seconds; a full one stays full for 8 seconds after they leave. All three
+  full: he is mortal for 15 seconds. Meanwhile somebody has to keep hitting him: after 2.5 seconds without a blow he appears at whoever fills a source (`hunts`), and at a quarter his dead rise there.
+- While he is a god a blow does 2%. While he is mortal his force field works as below, running off at 24 a second, and one blow takes at most 1% of him.
+- Attacks on several at once: three smash rings, two or three beams of hexes, three rings of rot, and the four moves on the whole arena. He pauses a third less than Doom.
+- Skin: `textures/entity/incursion/god_emperor.png`, chosen by the user, with a cape in its colours (`scratchpad/incursion/make_god_cape.js`). The Doom's Armour look IV for players is unchanged.
+
+- Superman, Sentry and Thor cancel a hit and deal themselves a smaller one, so `hurt` returns false. `HeliodorEntity.strike` looks at the health instead.

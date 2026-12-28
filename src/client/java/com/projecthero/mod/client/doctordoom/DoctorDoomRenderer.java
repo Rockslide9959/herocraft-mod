@@ -39,8 +39,8 @@ public final class DoctorDoomRenderer extends HumanoidMobRenderer<DoctorDoomEnti
 	static final ResourceLocation CRACKED_GLOW = ProjectHeroMod.id("textures/entity/doctor_doom/doctor_doom_cracked_glow.png");
 	public static final ResourceLocation WHITE = ProjectHeroMod.id("textures/entity/doctor_doom/white.png");
 	// v0.18.8 looks (scratchpad/doctor_doom/make_doom_textures_v0188.js)
-	static final ResourceLocation GOD = ProjectHeroMod.id("textures/entity/doctor_doom/doctor_doom_god.png");
-	static final ResourceLocation GOD_GLOW = ProjectHeroMod.id("textures/entity/doctor_doom/doctor_doom_god_glow.png");
+	static final ResourceLocation GOD = ProjectHeroMod.id("textures/entity/incursion/god_emperor.png");
+	static final ResourceLocation GOD_GLOW = ProjectHeroMod.id("textures/entity/incursion/god_emperor_glow.png");
 	static final ResourceLocation SORCERY_GLOW = ProjectHeroMod.id("textures/entity/doctor_doom/doctor_doom_sorcery_glow.png");
 	static final ResourceLocation RIFT_GLOW = ProjectHeroMod.id("textures/entity/doctor_doom/doctor_doom_rift_glow.png");
 	static final ResourceLocation D2099 = ProjectHeroMod.id("textures/entity/doctor_doom/doom_2099.png");

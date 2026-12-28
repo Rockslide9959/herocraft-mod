@@ -16,7 +16,7 @@ public final class IncursionGuide {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.translatable(k + "tier").withStyle(ChatFormatting.GOLD));
 		lines.add(Component.translatable(k + "body").withStyle(ChatFormatting.GRAY));
-		for (String s : new String[] { "gate", "scene", "countdown", "heliodor" }) {
+		for (String s : new String[] { "gate", "scene", "countdown", "no_space", "hold", "hold_game", "heliodor" }) {
 			section(lines, k + s);
 		}
 		for (String s : new String[] { "face", "dagger", "mind", "hall" }) {

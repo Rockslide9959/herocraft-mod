@@ -42,15 +42,16 @@ import net.minecraft.world.phys.Vec3;
  * ({@link #restore}) unless her sister falls soon after. The castle ({@code LatveriaCastle}) keeps count. Never saved.
  */
 public abstract class HaazarethEntity extends Monster {
-	public static final int IDLE = 0, SLASH = 1, BOLTS = 2, STUN = 13, KNEEL = 14, RISE = 15;
-	public static final int SLASH_HIT = 11, SLASH_END = 24, BOLT_FIRST = 20, BOLT_EVERY = 8, BOLTS_END = 48, RISE_TIME = 36;
+	public static final int IDLE = 0, SLASH = 1, BOLTS = 2, SNARE = 12, STUN = 13, KNEEL = 14, RISE = 15;
+	public static final int SLASH_HIT = 11, SLASH_END = 24, BOLT_FIRST = 16, BOLT_EVERY = 5, BOLTS_END = 48, RISE_TIME = 36, SNARE_AT = 30, SNARE_END = 56, THROWS = 5;
 	private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(HaazarethEntity.class, EntityDataSerializers.INT);
 
 	protected final BossThreat threat = new BossThreat(this).range(48).holdWhile(() -> action() != IDLE);
 	private final ServerBossEvent bar;
 	protected Vec3 home, mark = Vec3.ZERO;
 	protected int age, sinceTrick, rest = 30;
-	private int trick, stunFor, fighters = 1, restored;
+	private int trick, stunFor, fighters = 1, restored, high;
+	private float bruised;
 	private boolean met;
 
 	/** Client: when the present action began. */
@@ -66,7 +67,7 @@ public abstract class HaazarethEntity extends Monster {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 400).add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.FOLLOW_RANGE, 48)
+		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 2600).add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.FOLLOW_RANGE, 48)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 0.8).add(Attributes.ARMOR, 6).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.ATTACK_DAMAGE, 8);
 	}
 
@@ -190,6 +191,8 @@ public abstract class HaazarethEntity extends Monster {
 			say("greet");
 		}
 		sinceTrick++;
+		bruised = Math.max(0, bruised - getMaxHealth() * 0.0006f);
+		high = Might.above(this, t) ? high + 1 : 0;
 		switch (action()) {
 			case SLASH -> {
 				getNavigation().stop();
@@ -204,7 +207,7 @@ public abstract class HaazarethEntity extends Monster {
 			case BOLTS -> {
 				getNavigation().stop();
 				turn(t.position(), 10);
-				if (age >= BOLT_FIRST && (age - BOLT_FIRST) % BOLT_EVERY == 0 && age < BOLT_FIRST + BOLT_EVERY * 3) {
+				if (age >= BOLT_FIRST && (age - BOLT_FIRST) % BOLT_EVERY == 0 && age < BOLT_FIRST + BOLT_EVERY * THROWS) {
 					bolt(level, t);
 				}
 				if (age >= BOLTS_END) {
@@ -220,6 +223,7 @@ public abstract class HaazarethEntity extends Monster {
 					done(10);
 				}
 			}
+			case SNARE -> snare(level, t);
 			case IDLE -> choose(level, t);
 			default -> trick(level, action(), t);
 		}
@@ -228,6 +232,13 @@ public abstract class HaazarethEntity extends Monster {
 	private void choose(ServerLevel level, LivingEntity t) {
 		turn(t.position(), 12);
 		double d = distanceTo(t);
+		if (!Might.turn(this, t)) { // two others fight them already
+			if (tickCount % 10 == 0) {
+				Might.circle(this, t);
+			}
+			rest = Math.max(rest, 10);
+			return;
+		}
 		if (tickCount % 5 == 0) {
 			if (d > 10) {
 				getNavigation().moveTo(t, 1.15);
@@ -240,7 +251,10 @@ public abstract class HaazarethEntity extends Monster {
 		if (rest-- > 0) {
 			return;
 		}
-		if (sinceTrick > 150) {
+		boolean big = Might.mayGoBig(this, t);
+		if (big && high > 60 && d < 44 && hasLineOfSight(t)) {
+			begin(level, SNARE, t);
+		} else if (big && sinceTrick > (hurried() ? 70 : 115)) {
 			begin(level, tricks()[trick++ % tricks().length], t);
 		} else if (d < 3.1 && Math.abs(t.getY() - getY()) < 2.2) {
 			begin(level, SLASH, t);
@@ -256,6 +270,14 @@ public abstract class HaazarethEntity extends Monster {
 		switch (move) {
 			case SLASH -> sound(SoundEvents.TRIDENT_THROW.value(), 0.7f, 1.6f);
 			case BOLTS -> sound(SoundEvents.EVOKER_PREPARE_ATTACK, 0.8f, 1.1f);
+			case SNARE -> {
+				high = 0;
+				sinceTrick = 0;
+				sound(SoundEvents.EVOKER_PREPARE_ATTACK, 1.6f, 0.7f);
+				if (t instanceof ServerPlayer p) {
+					p.displayClientMessage(Component.translatable("message.projecthero.witch.hint.snare").withStyle(ink(), ChatFormatting.BOLD), true);
+				}
+			}
 			default -> {
 				sinceTrick = 0;
 				starts(level, move, t);
@@ -263,9 +285,38 @@ public abstract class HaazarethEntity extends Monster {
 		}
 	}
 
+	/** Under half her health she gives nobody time to breathe. */
+	private boolean hurried() {
+		return getHealth() < getMaxHealth() * 0.5f;
+	}
+
 	protected void done(int pause) {
 		act(IDLE);
-		rest = pause;
+		rest = hurried() ? pause / 2 : pause;
+	}
+
+	/** Down from the sky with whoever keeps out of her reach. */
+	private void snare(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		turn(t.position(), 20);
+		if (age % 2 == 0) {
+			DoomFx.line(level, dust(), position().add(0, 1.7, 0), t.position().add(0, 1, 0), age < SNARE_AT ? 1.6 : 0.8);
+		}
+		if (age < SNARE_AT) {
+			if (age > 8 && !hasLineOfSight(t)) {
+				done(20);
+			}
+			return;
+		}
+		if (age == SNARE_AT) {
+			sound(SoundEvents.CHAIN_PLACE, 1.6f, 0.6f);
+		}
+		if (Might.drag(t, position().add(Vec3.directionFromRotation(0, getYRot()).scale(1.8)).add(0, 0.3, 0))) {
+			HeliodorEntity.strike(t, damageSources().indirectMagic(this, this), 8);
+			begin(level, SLASH, t);
+		} else if (age >= SNARE_END) {
+			done(16);
+		}
 	}
 
 	/** Leaves her open for {@code ticks}. */
@@ -287,7 +338,7 @@ public abstract class HaazarethEntity extends Monster {
 	}
 
 	protected void bolt(ServerLevel level, LivingEntity t) {
-		HeliodorBoltEntity.shoot(level, this, position().add(0, 1.5, 0).add(Vec3.directionFromRotation(0, getYRot()).scale(0.7)), t, colour(), 6);
+		HeliodorBoltEntity.shoot(level, this, position().add(0, 1.5, 0).add(Vec3.directionFromRotation(0, getYRot()).scale(0.7)), t, colour(), 5);
 		sound(SoundEvents.ILLUSIONER_CAST_SPELL, 0.9f, 1.1f);
 	}
 
@@ -306,11 +357,28 @@ public abstract class HaazarethEntity extends Monster {
 			return false;
 		}
 		boolean open = action() == STUN;
-		boolean hit = super.hurt(source, Math.min(open ? amount * 1.5f : amount, 24 * (open ? 2 : 1)));
+		amount = Math.min(open ? amount * 1.5f : amount, most() * (open ? 2 : 1));
+		boolean hit = super.hurt(source, amount);
 		if (hit) {
 			threat.record(source, amount);
+			bruised += amount;
+			if (action() == IDLE && bruised > getMaxHealth() * 0.06f && getTarget() instanceof LivingEntity t && level() instanceof ServerLevel level) { // she doesn't stand there and take it
+				bruised = 0;
+				if (Might.spot(this, t, 9) instanceof Vec3 to) {
+					smoke(level, position());
+					teleportTo(to.x, to.y, to.z);
+					smoke(level, to);
+					sound(SoundEvents.ENDERMAN_TELEPORT, 1, 1.2f);
+					begin(level, BOLTS, t);
+				}
+			}
 		}
 		return hit;
+	}
+
+	/** One blow takes at most this much off her (twice that while she is stunned). */
+	public float most() {
+		return Math.max(24, getMaxHealth() * Might.WITCH_CAP);
 	}
 
 	@Override

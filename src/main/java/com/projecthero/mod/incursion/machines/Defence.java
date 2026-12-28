@@ -54,13 +54,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11: thirty minutes with both machines running. After one minute Doom feels it: he comes to one of them and the three witches to the other. A
- * gate joins the two. They hunt whoever is within {@link #REACH} of a machine; where nobody stands guard the machine goes in {@link #BREAKS} ticks,
- * and with one of them both. Whoever falls is back after ten seconds, and five later every time. Beaten attackers stay on their knees until the end.
+ * v0.18.11: thirty minutes with both machines running. Doombots come from the start ({@link Bots}). After one minute Doom feels it: he comes to one
+ * machine and the three witches to the other, for {@link #VISIT} ticks at a time, and draws back for {@link #PAUSE} (nobody has to beat them: what
+ * counts is that both machines still run at the end). A gate joins the two. They hunt whoever is within {@link #REACH} of a machine; where nobody
+ * stands guard the machine goes in {@link #BREAKS} ticks, and with one of them both. Whoever falls is back after ten seconds, later fifteen.
+ * Beaten attackers stay on their knees until the end.
  */
 public final class Defence {
-	public static final int LENGTH = 36000, SENSED = 1200, BREAKS = 400, GATE_WAIT = 300, BACK = 200, BACK_MORE = 100, AT_LEAST = 12000;
+	public static final int LENGTH = 36000, SENSED = 1200, BREAKS = 400, GATE_WAIT = 300, BACK = 200, BACK_MORE = 50, BACK_MOST = 300, AT_LEAST = 12000;
 	public static final double REACH = 300;
+	/** How long Doom and the witches stay, and how long they are gone. */
+	public static final int VISIT = 3000, PAUSE = 2400;
 	/** How long the Superior Spider-Man holds his side alone, and how long he then needs to get up. */
 	public static final int HOLDS = 9600, GASPS = 1200;
 	/** What they were before they fell: only as long as they wait to come back. */
@@ -76,12 +80,13 @@ public final class Defence {
 	private static final int[] UNSEEN = new int[4];
 	private static final Set<UUID> PART = new HashSet<>();
 	private static int alone, gasps, ending, coming;
-	private static boolean shown;
+	private static boolean shown, visiting, guarded;
 
 	private Defence() {
 	}
 
 	static void initialize() {
+		Bots.initialize();
 		ResourceLocation first = ProjectHeroMod.id("machines_fall");
 		ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(first, ProjectHeroMod.id("other_earth_fall"));
 		ServerLivingEntityEvents.ALLOW_DEATH.register(first, (e, source, amount) -> !(e instanceof ServerPlayer p && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && falls(p)));
@@ -97,7 +102,8 @@ public final class Defence {
 		PART.clear();
 		java.util.Arrays.fill(UNSEEN, 0);
 		alone = gasps = ending = coming = 0;
-		shown = false;
+		shown = visiting = guarded = false;
+		Bots.clear();
 	}
 
 	/** Both are running. */
@@ -237,22 +243,67 @@ public final class Defence {
 		if (m.ran == SENSED) {
 			senses(server, m);
 		}
-		if (m.doom < 0) {
+		bots(server, m);
+		if (!m.running() || m.doom < 0) {
 			return;
 		}
 		if (coming > 0) {
 			coming--;
 			return;
 		}
-		boolean guard = guard(server, st, m);
+		boolean was = visiting;
+		visiting = visit(m);
+		if (was && !visiting) {
+			draws(server, m);
+		} else if (!was && visiting && m.ran > SENSED + VISIT) {
+			Machines.tell(server, "again", ChatFormatting.RED);
+		}
+		boolean guard = guarded = guard(server, st, m);
 		for (int side = 0; side < 2; side++) {
-			if (!m.beaten[side]) {
-				side(server, m, side, side == 1 && guard);
-				if (!m.running()) {
-					return;
-				}
+			side(server, m, side, side == 1 && guard);
+			if (!m.running()) {
+				return;
 			}
 		}
+	}
+
+	/** Are Doom and the witches there just now? */
+	static boolean visit(MachineState m) {
+		return m.doom >= 0 && (m.ran - SENSED) % (VISIT + PAUSE) < VISIT;
+	}
+
+	/** They draw back for a while; what they have lost stays lost. */
+	private static void draws(MinecraftServer server, MachineState m) {
+		if (m.beaten[0] && m.beaten[1]) {
+			return;
+		}
+		for (int k = 0; k < 4; k++) {
+			if (m.health[k] > 0) {
+				leaves(server, k);
+			}
+		}
+		Machines.tell(server, "draw_back", ChatFormatting.GREEN);
+	}
+
+	private static void bots(MinecraftServer server, MachineState m) {
+		for (int side = 0; side < 2; side++) {
+			List<ServerPlayer> here = near(server, m, side, REACH).stream().filter(p -> !Cinematics.playing(p)).toList();
+			Vec3 at = foot(m, side);
+			ServerLevel level = Machines.level(server, side);
+			if (level.isPositionEntityTicking(BlockPos.containing(at))) {
+				Bots.tick(level, side, at, here, 1 - m.left / (float) LENGTH, side == 1 && guarded);
+			}
+			m.breaking[side] = Math.max(0, m.breaking[side]) + (m.beaten[side] ? 0 : Bots.harm(side));
+			if (m.breaking[side] >= BREAKS) {
+				lost(server, m, side);
+				return;
+			}
+		}
+	}
+
+	/** Somebody fell on this side and will be back. */
+	private static boolean awaited(MinecraftServer server, int side) {
+		return FALLEN.keySet().stream().anyMatch(id -> SIDE.getOrDefault(id, -1) == side && server.getPlayerList().getPlayer(id) != null);
 	}
 
 	/** Doom has felt it. */
@@ -271,7 +322,13 @@ public final class Defence {
 		Vec3 at = foot(m, side);
 		List<ServerPlayer> here = near(server, m, side, REACH);
 		boolean loaded = level.isPositionEntityTicking(BlockPos.containing(at));
+		if (here.isEmpty() && m.beaten[side]) {
+			return;
+		}
 		if (here.isEmpty() && !guard) {
+			if (awaited(server, side) && server.getTickCount() % 2 == 0) {
+				return; // whoever fell is on the way back: half as fast
+			}
 			if (m.breaking[side]++ % 100 == 0) {
 				Machines.tell(server, side == 0 ? "breaks_home" : "breaks_there", ChatFormatting.RED, (BREAKS - m.breaking[side]) / 20 + 1);
 			}
@@ -284,14 +341,13 @@ public final class Defence {
 			}
 			return;
 		}
-		if (m.breaking[side] > 0) {
-			m.breaking[side] = 0;
+		if (m.breaking[side] > 0 && !Bots.at(side) && --m.breaking[side] == 0) { // it mends itself while nobody is at it
 			if (loaded) {
 				DoomFx.sound(level, at, SoundEvents.BEACON_ACTIVATE, 1, 1.5f);
 			}
 		}
 		List<ServerPlayer> fighters = here.stream().filter(p -> !Cinematics.playing(p)).toList();
-		if (fighters.isEmpty()) {
+		if (fighters.isEmpty() || !visiting || m.beaten[side]) {
 			return;
 		}
 		if (m.doom == side) {
@@ -541,7 +597,7 @@ public final class Defence {
 		if (side < 0 || p.position().distanceToSqr(foot(m, side)) > REACH * REACH) {
 			return false;
 		}
-		int times = TIMES.merge(p.getUUID(), 1, Integer::sum), wait = BACK + (times - 1) * BACK_MORE;
+		int times = TIMES.merge(p.getUUID(), 1, Integer::sum), wait = Math.min(BACK_MOST, BACK + (times - 1) * BACK_MORE);
 		com.projecthero.mod.incursion.other.WebTrap.free(p);
 		p.stopRiding();
 		p.setHealth(p.getMaxHealth());
@@ -657,22 +713,27 @@ public final class Defence {
 		}
 	}
 
+	private static void leaves(MinecraftServer server, int k) {
+		for (int side = 0; side < 2 && FOES[k] != null; side++) {
+			ServerLevel l = Machines.level(server, side);
+			Entity e = l == null ? null : l.getEntity(FOES[k]);
+			if (e instanceof IncursionDoomEntity d) {
+				d.vanish();
+			} else if (e instanceof HeliodorEntity h) {
+				h.slipAway();
+			} else if (e instanceof HaazarethEntity w) {
+				w.slipAway();
+			}
+		}
+		FOES[k] = null;
+	}
+
 	/** Doom, the witches and the gates go. */
 	private static void away(MinecraftServer server) {
 		for (int k = 0; k < 4; k++) {
-			for (int side = 0; side < 2 && FOES[k] != null; side++) {
-				ServerLevel l = Machines.level(server, side);
-				Entity e = l == null ? null : l.getEntity(FOES[k]);
-				if (e instanceof IncursionDoomEntity d) {
-					d.vanish();
-				} else if (e instanceof HeliodorEntity h) {
-					h.slipAway();
-				} else if (e instanceof HaazarethEntity w) {
-					w.slipAway();
-				}
-			}
-			FOES[k] = null;
+			leaves(server, k);
 		}
+		Bots.away(server);
 		for (int i = 0; i < 2; i++) {
 			if (GATES[i] != null) {
 				GATES[i].discard();
@@ -709,11 +770,11 @@ public final class Defence {
 			return;
 		}
 		shown = on;
-		int beaten = (m.beaten[0] ? 1 : 0) | (m.beaten[1] ? 2 : 0) | (m.doom + 1) << 2;
+		int beaten = (m.beaten[0] ? 1 : 0) | (m.beaten[1] ? 2 : 0) | (m.doom + 1) << 2 | (visiting ? 16 : 0);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(p, MachinePayload.TYPE)) {
 				int side = p.level() == server.overworld() ? 0 : OtherEarth.here(p) ? 1 : -1;
-				ServerPlayNetworking.send(p, new MachinePayload(on ? m.left : 0, side, m.breaking[0] * 100 / BREAKS, m.breaking[1] * 100 / BREAKS, beaten, (FALLEN.getOrDefault(p.getUUID(), 0) + 19) / 20));
+				ServerPlayNetworking.send(p, new MachinePayload(on ? m.left : 0, side, m.breaking[0] * 100 / BREAKS, m.breaking[1] * 100 / BREAKS, beaten | (side < 0 ? 0 : Math.min(31, Bots.alive(side)) << 5), (FALLEN.getOrDefault(p.getUUID(), 0) + 19) / 20));
 			}
 		}
 	}

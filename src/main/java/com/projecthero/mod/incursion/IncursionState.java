@@ -31,6 +31,12 @@ public final class IncursionState extends SavedData {
 	public boolean shortScene;
 	/** Ticks with somebody online until the other Earth arrives, and how many there were at first. */
 	public int remaining, total;
+	/** How fast the days pass: 1 as usual, 0.5 half as fast, 0 they stand still. For whoever holds the other Earth up. */
+	public float pace = 1;
+	/** What of a tick has passed at that pace (never saved: less than a tick). */
+	private float part;
+	/** How far the other Earth is pushed back up on the last day, 0 to 1; only to look at. */
+	public float lift;
 	public boolean witchBeaten;
 	/** Ticks with somebody online before the next one can be started. */
 	public int rest;
@@ -60,6 +66,17 @@ public final class IncursionState extends SavedData {
 		return phase != Phase.NONE;
 	}
 
+	/** One tick with somebody online: whether one of the countdown is gone. */
+	public boolean pass() {
+		part += Math.max(0, Math.min(1, pace));
+		if (part < 0.9999f) {
+			return false;
+		}
+		part = Math.max(0, part - 1);
+		remaining--;
+		return true;
+	}
+
 	/** 1 on the first day. */
 	public int day() {
 		return phase == Phase.NONE ? 0 : 1 + Math.max(0, total - Math.max(1, remaining)) / Incursion.DAY;
@@ -83,6 +100,8 @@ public final class IncursionState extends SavedData {
 		s.shortScene = tag.getBoolean("ShortScene");
 		s.remaining = tag.getInt("Remaining");
 		s.total = tag.getInt("Total");
+		s.pace = tag.contains("Pace") ? tag.getFloat("Pace") : 1;
+		s.lift = tag.getFloat("Lift");
 		s.witchBeaten = tag.getBoolean("WitchBeaten");
 		s.rest = tag.getInt("Rest");
 		s.quiet = tag.getInt("LatveriaQuiet");
@@ -109,6 +128,8 @@ public final class IncursionState extends SavedData {
 		tag.putBoolean("ShortScene", shortScene);
 		tag.putInt("Remaining", remaining);
 		tag.putInt("Total", total);
+		tag.putFloat("Pace", pace);
+		tag.putFloat("Lift", lift);
 		tag.putBoolean("WitchBeaten", witchBeaten);
 		tag.putInt("Rest", rest);
 		tag.putInt("LatveriaQuiet", quiet);

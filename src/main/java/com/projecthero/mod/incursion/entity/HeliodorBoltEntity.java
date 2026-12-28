@@ -33,7 +33,7 @@ public class HeliodorBoltEntity extends Entity {
 	}
 
 	static void shoot(ServerLevel level, LivingEntity by, Vec3 from, LivingEntity at) {
-		shoot(level, by, from, at, SCARLET_BOLT, 6);
+		shoot(level, by, from, at, SCARLET_BOLT, 5);
 	}
 
 	static void shoot(ServerLevel level, LivingEntity by, Vec3 from, LivingEntity at, int colour, float damage) {

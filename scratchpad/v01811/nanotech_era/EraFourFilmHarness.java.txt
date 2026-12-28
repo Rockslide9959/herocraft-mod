@@ -267,6 +267,113 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 8 + len;
 	}
 
+	/** Two other players (client side) in the same suit: one slim, one wide. */
+	private static final List<net.minecraft.client.player.RemotePlayer> OTHERS = new ArrayList<>();
+
+	private static void others(Minecraft mc, boolean on) {
+		OTHERS.forEach(o -> mc.level.removeEntity(o.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+		OTHERS.clear();
+		for (int j = 0; on && j < 2; j++) {
+			var id = new java.util.UUID(0L, 0L);
+			for (long n = 1; Math.floorMod(id.hashCode(), 18) != (j == 0 ? 0 : 13); n++) { // 0-8 the slim default skins, 9-17 the wide ones
+				id = new java.util.UUID(7L + j, n);
+			}
+			var o = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(id, j == 0 ? "Slim" : "Wide"));
+			o.setId(900000 + j);
+			Vec3 at = b(j == 0 ? 0.7 : -0.7, 0, 0);
+			o.setPos(at.x, at.y, at.z);
+			o.setOldPosAndRot();
+			o.setYRot(180f);
+			o.yRotO = o.yBodyRot = o.yBodyRotO = o.yHeadRot = o.yHeadRotO = 180f;
+			for (EquipmentSlot e : SLOTS) {
+				o.setItemSlot(e, mc.player.getItemBySlot(e).copy());
+			}
+			mc.level.addEntity(o);
+			OTHERS.add(o);
+		}
+	}
+
+	/** Every new skin where it shows: worn (front, back, inside), on slim and wide players, helmet open, inventory, standing by itself, on a dog. */
+	private static int skins(Minecraft mc, int t) {
+		for (String id : new String[] { "mark_2", "mark_17", "mark_20" }) {
+			Vec3 near = b(1.3, 1.7, -2.9), mid = b(0, 1.05, 0);
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, p.getBoundingBox().inflate(40)).forEach(e -> e.discard());
+					p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(40)).forEach(e -> e.discard());
+					home(p);
+					p.getInventory().clearContent();
+					wear(p);
+				});
+				cam(near, mid);
+			});
+			at(t + 40, () -> shot(mc, id + "_front"));
+			at(t + 41, () -> cam(b(-1.4, 1.8, 2.9), mid));
+			at(t + 45, () -> shot(mc, id + "_back"));
+			at(t + 46, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+			at(t + 56, () -> shot(mc, id + "_inside"));
+			at(t + 57, () -> {
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 8.5, 180f, 0f));
+				others(mc, true);
+				cam(b(0.4, 1.7, -3.1), mid);
+			});
+			at(t + 68, () -> shot(mc, id + "_slim_and_wide"));
+			at(t + 69, () -> {
+				others(mc, false);
+				server(mc, EraFourFilmHarness::home);
+				cam(near, mid);
+			});
+			at(t + 74, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+			at(t + 76, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+			at(t + 112, () -> shot(mc, id + "_helmet_open"));
+			at(t + 114, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, true));
+			at(t + 116, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, false));
+			at(t + 150, () -> {
+				server(mc, p -> {
+					for (int i = 0; i < 4; i++) {
+						p.getInventory().setItem(i, new ItemStack(IronManItems.armor(suit, TYPES[i])));
+					}
+				});
+			});
+			at(t + 156, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+			at(t + 168, () -> shot(mc, id + "_inventory"));
+			at(t + 169, () -> {
+				mc.setScreen(null);
+				server(mc, p -> {
+					p.getInventory().clearContent();
+					var w = EntityType.WOLF.create(p.serverLevel());
+					Vec3 at = b(1.6, 0, -1.2);
+					w.moveTo(at.x, at.y, at.z, 180f, 0f);
+					w.tame(p);
+					w.setOrderedToSit(true);
+					w.setPersistenceRequired();
+					p.serverLevel().addFreshEntity(w);
+					wear(p);
+					List<ItemStack> four = new ArrayList<>();
+					for (int i = 0; i < 4; i++) {
+						four.add(new ItemStack(IronManItems.armor(suit, TYPES[i])));
+					}
+					var stand = com.projecthero.mod.ironman.entity.IronManSentryEntity.standAgain(p, suit, four, b(-1.6, 0, -1.2), 180f, IronManEnergy.maxIntegrity(suit));
+					System.out.println("[HARNESS] standing " + stand);
+					try {
+						var m = com.projecthero.mod.ironman.entity.IronManSentryEntity.class.getDeclaredMethod("deploy", ServerPlayer.class, boolean.class, LivingEntity.class);
+						m.setAccessible(true);
+						System.out.println("[HARNESS] dog " + m.invoke(null, p, false, w));
+					} catch (Throwable e) {
+						e.printStackTrace();
+					}
+				});
+				cam(b(0.6, 2.0, -5.2), b(0, 0.8, -1.2));
+			});
+			at(t + 380, () -> shot(mc, id + "_standing_and_dog"));
+			t += 384;
+		}
+		return t;
+	}
+
 	private static int looks(Minecraft mc, int t) {
 		at(t, () -> cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0)));
 		at(t + 34, () -> shot(mc, "worn_front"));
@@ -728,6 +835,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			for (String part : parts.split(",")) {
 				k = switch (part) {
 					case "looks" -> looks(mc, k);
+					case "skins" -> skins(mc, k);
 					case "suitup" -> suitUps(mc, k);
 					case "cost" -> cost(mc, k);
 					case "moves" -> moves(mc, k);
