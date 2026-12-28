@@ -514,6 +514,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.NANITE_CANISTER),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.nanite_canister"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.EXTREMIS_SERUM),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.extremis_serum"));
 		// v0.17.7 (user-approved): the Hulkbuster's own moveset and its six parts / Veronica pods
 		java.util.List<ItemStack> buster = new java.util.ArrayList<>();
 		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {

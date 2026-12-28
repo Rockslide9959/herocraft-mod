@@ -88,3 +88,24 @@ Previews first. The build uses plain stand-ins until the user says yes.
 
 - Hacked: the machine's own mind is off (`setNoAi`) and `MachineHack` moves and fires it, the same for every kind (Ultron's bots, Doombots, Sentinels, spider bots, Stark drones). `HeroTargets.ownerOf` names the hacker, so nobody on his side shoots it. Bosses, structures, shield carriers and anything over 4 blocks tall can't be hacked. A tag gives it its mind back if it is unloaded meanwhile.
 - Move visuals: `ArsenalEntity` kinds SONIC, SPRITES, NOVA, MAGNET.
+
+## Part 2: the wheel (`ExtremisArsenal`)
+
+| Weapon | Numbers (my picks) |
+|---|---|
+| Cloak | on/off, 4 energy a second; nothing targets him, a boss sees him within 6 blocks, Spider-Sense feels nothing; the first hit out of it x1.6; any attack shows him; 10 s |
+| Gravity Grips | on/off, 1 energy a second; walls and ceilings by the Spider-Man adhesion engine (`SpiderClimb.Profile.GRIPS`) |
+| Magnetic Pulse | tap: 12 within 10 blocks, metal 22 within 16 and thrown further; hold: pulls for up to 1.5 s, not bosses; 8 s, 24 energy |
+| Repulsor Shield | 150; half of what it stopped (60 at most) goes back out of his front, 10 blocks, 45° each side |
+| Plate Storm | 8 s, radius 4, 8 every 0.5 s; meanwhile Resistance I and half the armour; 25 s, 40 energy |
+| EMP Burst | radius 14, 10, machines 40 and stunned 6 s; breaks shields, jams Iron Man suits, cuts another player's link to the virus; 22 s, 40 energy |
+| Laser Array | 60° each side, 18 blocks, 26 once each, 9 s, 28 energy; clashes with beams |
+| Speed of Thought | needs the virus: `SuperSpeedTimeSlow` for 4 s of his own time; 45 s, 60 energy |
+
+## Part 3: the serum (`ironman/extremis`)
+- `TonyStarkState.extremis`: saved with the power, survives death, gone with `TonyStark.revoke`. Set in the first tick of the scene, so nothing that ends it early costs him the serum.
+- Recipe: Nether Star, Enchanted Golden Apple, 6 Nanite Samples, laid in the Workbench by hand; `StarkWorkbench.EXTREMIS_TECH` = the whole Mk XV built.
+- Scene `extremis_injection`: 10 s, skippable. He kneels, a crust of slabs closes over him from the ground up, glows through its cracks, bursts; orange veins on his skin fade at the end. `ExtremisSceneFx`; the slabs are worked out once.
+- `Extremis.active` = has it, no dampener or cuffs, no EMP in the last 8 s (Mk XII Blackout, the EMP Burst, Ultron Prime's Network Override). Only then:
+  - 1 health every 2 s out of fights; in the Mk XVI 1 every second, in a fight every 2 s
+  - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125), 30 integrity a second, 8 in a fight

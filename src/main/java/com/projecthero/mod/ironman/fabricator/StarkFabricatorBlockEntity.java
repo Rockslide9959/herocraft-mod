@@ -247,7 +247,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			return Component.translatable("screen.projecthero.stark_workbench.why.running");
 		}
 		PartBook book = PartBook.of(level);
-		StarkWorkbench.Decision what = StarkWorkbench.decide(book, this, TonyStark.techLevel(player), selectedPiece, pieceOnly);
+		StarkWorkbench.Decision what = StarkWorkbench.decide(book, this, StarkWorkbench.techLevel(TonyStark.state(player)), selectedPiece, pieceOnly);
 		if (what.why() != null) {
 			return Component.translatable("screen.projecthero.stark_workbench.why." + what.why());
 		}

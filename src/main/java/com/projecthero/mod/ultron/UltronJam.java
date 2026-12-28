@@ -49,6 +49,9 @@ public final class UltronJam {
 	 */
 	public static void jam(ServerPlayer player, int mask, int ticks, boolean override) {
 		long until = player.serverLevel().getGameTime() + ticks;
+		if (override) {
+			com.projecthero.mod.ironman.extremis.Extremis.emp(player); // v0.18.11: the Network Override is an EMP to the virus
+		}
 		long[] slots = JAMMED.computeIfAbsent(player.getUUID(), u -> new long[8]);
 		for (int s = 1; s <= 8; s++) {
 			if ((mask & bit(s)) != 0) {

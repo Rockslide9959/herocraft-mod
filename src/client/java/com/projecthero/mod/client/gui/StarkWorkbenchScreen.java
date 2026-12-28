@@ -1102,7 +1102,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 	private int techLevel() {
 		TonyStarkState s = stark();
-		return s == null ? 0 : s.techLevel;
+		return StarkWorkbench.techLevel(s);
 	}
 
 	/**

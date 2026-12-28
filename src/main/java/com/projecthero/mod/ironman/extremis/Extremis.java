@@ -1,0 +1,114 @@
+package com.projecthero.mod.ironman.extremis;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.dampener.PowersOff;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManIntegrity;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.era1.ExtremisArsenal;
+import com.projecthero.mod.ironman.data.TonyStarkState;
+import com.projecthero.mod.ironman.suit.EraFour;
+import com.projecthero.mod.ironman.suit.SuitDefence;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * v0.18.11 the Extremis virus (docs/EXTREMIS_PLAN.md): an upgrade of the Tony Stark power, saved with it ({@link TonyStarkState#extremis}),
+ * kept through death and lost only with the power. It heals him slowly out of fights, and makes the Mk XVI Extremis the best suit there is:
+ * Resistance IV, a quarter more damage, the fastest flight, and it heals him and repairs itself even in a fight. A Power Dampener or an EMP
+ * cuts the link ({@link #active}): no bonuses until it is over.
+ */
+public final class Extremis {
+	public static final String SUIT = EraFour.EXTREMIS;
+	public static final int RESISTANCE = 4;
+	public static final float DAMAGE = 1.25f;
+	/** The Mk XVI's flight with the virus: 32 / 86 / 125 blocks a second, more than the Mk VIII's boost. */
+	public static final double FLIGHT = 1.6;
+	/** Out of fights: health every {@link #HEAL_EVERY} ticks. In the suit twice as much, and half of that in a fight. */
+	public static final float HEAL = 1f;
+	public static final int HEAL_EVERY = 40;
+	/** The suit's integrity a second, in a fight and out of one. */
+	public static final float REPAIR_FIGHT = 8f, REPAIR_CALM = 30f;
+	/** An EMP cuts the link this long. */
+	public static final int CUT_TICKS = 160;
+
+	/** Until when an EMP cuts his link: a cooldown entry, so it is saved and the client knows it. */
+	private static final String CUT = "extremis_cut";
+
+	private Extremis() {
+	}
+
+	public static void initialize() {
+		ExtremisScene.initialize();
+		SuitDefence.change((p, suit, level) -> SUIT.equals(suit) && active(p) && !ExtremisArsenal.platesOut(p) ? Math.max(level, RESISTANCE) : level);
+		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Extremis::tick));
+	}
+
+	/** Either side: is the virus in him? */
+	public static boolean has(Player p) {
+		TonyStarkState s = p == null ? null : p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
+		return s != null && s.hasPower && s.extremis;
+	}
+
+	/** Either side: is it in him and working (no dampener, no EMP)? */
+	public static boolean active(Player p) {
+		return has(p) && !PowersOff.off(p) && !cut(p);
+	}
+
+	public static boolean cut(Player p) {
+		TonyStarkState s = p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
+		Long until = s == null ? null : s.abilityReadyAt.get(SUIT + "/" + CUT);
+		return until != null && until > p.level().getGameTime();
+	}
+
+	/** An EMP hit him. */
+	public static void emp(ServerPlayer p) {
+		if (has(p)) {
+			TonyStark.triggerCooldown(p, SUIT, CUT, CUT_TICKS);
+			say(p, "cut");
+		}
+	}
+
+	static void say(ServerPlayer p, String key) {
+		p.displayClientMessage(Component.translatable("message.projecthero.extremis." + key).withStyle(ChatFormatting.GOLD), true);
+	}
+
+	/** The virus goes in, for good. */
+	public static void give(ServerPlayer p) {
+		TonyStarkState s = TonyStark.state(p).copy();
+		s.extremis = true;
+		p.setAttached(ModAttachments.TONY_STARK_STATE, s);
+	}
+
+	/** {@code IronManDamage}, outgoing. */
+	public static float outgoing(ServerPlayer p) {
+		return SUIT.equals(IronManArmor.wornSuitId(p)) && active(p) ? DAMAGE : 1f;
+	}
+
+	/** Client: how much faster this suit flies. */
+	public static double flight(Player p, String suitId) {
+		return SUIT.equals(suitId) && active(p) ? FLIGHT : 1.0;
+	}
+
+	/** One tick for this player. Public for the gametests. */
+	public static void tick(ServerPlayer p) {
+		if (p.tickCount % 20 != 0 || !p.isAlive() || !active(p)) {
+			return;
+		}
+		boolean calm = IronManIntegrity.outOfCombat(p), suited = SUIT.equals(IronManArmor.wornSuitId(p));
+		if (p.getHealth() < p.getMaxHealth() && (calm || suited) && (p.tickCount % HEAL_EVERY == 0 || calm && suited)) {
+			p.heal(HEAL);
+		}
+		if (suited) {
+			float now = IronManEnergy.integrity(p, SUIT), max = IronManEnergy.maxIntegrity(SUIT);
+			if (now < max) {
+				IronManEnergy.setIntegrity(p, SUIT, Math.min(max, now + (calm ? REPAIR_CALM : REPAIR_FIGHT)));
+			}
+		}
+	}
+}

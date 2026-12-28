@@ -381,10 +381,10 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		com.projecthero.mod.ironman.suit.PartyWear.mark(worn);
 		for (IronManSuit s : IronManSuits.all()) { // (user) four minutes, the two Hulkbusters ten; and ten for whatever was at a House Party
 			boolean big = s.id().equals("mark_8") || s.id().equals("hulkbuster_2");
-			float secs = big ? 600f : com.projecthero.mod.ironman.suit.EraFour.is(s.id()) ? 120f : 240f; // v0.18.11: nanites refill in two
+			float secs = big ? 600f : com.projecthero.mod.ironman.suit.EraFour.nano(s.id()) ? 120f : 240f; // v0.18.11: nanites refill in two
 			float whole = IronManEnergy.maxIntegrity(s.id());
 			h.assertTrue(Math.abs(IronManEnergy.platformIntegrityPerSecond(s) * secs - whole) < 0.01f, s.id() + " is whole after " + secs + " s");
-			h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.is(s.id()) /* never at a party */ || Math.abs(IronManEnergy.platformIntegrityPerSecond(s, worn) * 600f - whole) < 0.01f, s.id() + " after a party: 600 s, never longer");
+			h.assertTrue(com.projecthero.mod.ironman.suit.EraFour.nano(s.id()) /* never at a party */ || Math.abs(IronManEnergy.platformIntegrityPerSecond(s, worn) * 600f - whole) < 0.01f, s.id() + " after a party: 600 s, never longer");
 		}
 		h.assertTrue(StandingSuitEntity.INGOT_REPAIR == 100f && StandingSuitEntity.BLOCK_REPAIR == 900f,
 				"standing suit: ingot +100, block +900, got " + StandingSuitEntity.INGOT_REPAIR + " / " + StandingSuitEntity.BLOCK_REPAIR);

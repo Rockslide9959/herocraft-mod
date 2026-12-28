@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.beamclash.BeamClash;
 import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.power.p04.SuperSpeedTimeSlow;
 import com.projecthero.mod.ironman.IronManAbilityFx;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
@@ -18,6 +19,7 @@ import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.entity.ArsenalEntity;
+import com.projecthero.mod.ironman.extremis.Extremis;
 import com.projecthero.mod.ironman.suit.SuitDefence;
 import com.projecthero.mod.ultron.entity.UltronDroneEntity;
 
@@ -42,7 +44,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Mk XVI Extremis: its weapon wheel (docs/EXTREMIS_PLAN.md, "The wheel"). Cloak, Gravity Grips, Magnetic Pulse, Repulsor Shield,
- * Plate Storm, EMP Burst and Laser Array. Every weapon has its own cooldown and price; {@link IronManArmoury} picks them and hands V over
+ * Plate Storm, EMP Burst, Laser Array and, with the virus, Speed of Thought. Every weapon has its own cooldown and price; {@link IronManArmoury} picks them and hands V over
  * ({@link #key}), and this class pays. What has to outlive a tick sits in {@link S}: numbers and ids only.
  */
 public final class ExtremisArsenal {
@@ -75,6 +77,10 @@ public final class ExtremisArsenal {
 	public static final double LASER_RANGE = 18.0, LASER_ARC = 60.0;
 	public static final float LASER_DAMAGE = 26f, LASER_ENERGY = 28f, LASER_CLASH = 20f;
 
+	/** Speed of Thought (needs the virus): everything around him slows down, he doesn't. Ticks on his own clock. */
+	public static final int THOUGHT_TICKS = 80, THOUGHT_COOLDOWN_TICKS = 900;
+	public static final float THOUGHT_ENERGY = 60f;
+
 	/** What the inner suit alone gives while the plates are elsewhere: Resistance I and half the armour. */
 	public static final int INNER_RESISTANCE = 1;
 	private static final AttributeModifier BARE_ARMOUR = new AttributeModifier(ProjectHeroMod.id("extremis_plates_out"), -0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -91,6 +97,7 @@ public final class ExtremisArsenal {
 		float stopped;
 		int storm;
 		int lasers;
+		boolean thinking;
 		final Set<Integer> cut = new HashSet<>();
 	}
 
@@ -116,7 +123,7 @@ public final class ExtremisArsenal {
 	}
 
 	private static void toggled(ServerPlayer p, S s) {
-		EraThreeCommon.flag(p, SUIT, CELL_V, s.cloak || s.grips || s.storm > 0 ? Long.MAX_VALUE : null);
+		EraThreeCommon.flag(p, SUIT, CELL_V, s.cloak || s.grips || s.storm > 0 || s.thinking ? Long.MAX_VALUE : null);
 		EraThreeCommon.flag(p, SUIT, CELL_GRIPS, s.grips ? Long.MAX_VALUE : null);
 		EraThreeCommon.flag(p, SUIT, CELL_PLATES, s.storm > 0 ? Long.MAX_VALUE : null);
 	}
@@ -124,7 +131,7 @@ public final class ExtremisArsenal {
 	/** {@code IronManComicMoves}: these ids are this class's, both edges of V. */
 	static boolean owns(String weapon) {
 		return switch (weapon == null ? "" : weapon) {
-			case ArmourySpec.W_X_CLOAK, ArmourySpec.W_X_GRIPS, ArmourySpec.W_X_PULSE, ArmourySpec.W_X_STORM, ArmourySpec.W_X_EMP, ArmourySpec.W_X_LASERS -> true;
+			case ArmourySpec.W_X_CLOAK, ArmourySpec.W_X_GRIPS, ArmourySpec.W_X_PULSE, ArmourySpec.W_X_STORM, ArmourySpec.W_X_EMP, ArmourySpec.W_X_LASERS, ArmourySpec.W_X_THOUGHT -> true;
 			default -> false;
 		};
 	}
@@ -167,6 +174,13 @@ public final class ExtremisArsenal {
 						EraOneMk34Access.sound(p, IronManSounds.LASER_START, 1.0f, 1.0f);
 						return true;
 					});
+				}
+			}
+			case ArmourySpec.W_X_THOUGHT -> {
+				if (pressed && !Extremis.active(p)) {
+					EraFourExtremis.say(p, "needs_virus");
+				} else if (pressed) {
+					paid(p, weapon, THOUGHT_COOLDOWN_TICKS, THOUGHT_ENERGY, () -> think(p, s));
 				}
 			}
 			default -> {
@@ -485,6 +499,36 @@ public final class ExtremisArsenal {
 		}
 	}
 
+	// ================================================================== 9. Speed of Thought
+
+	/** The speedsters' slow, for four of his own seconds. */
+	private static boolean think(ServerPlayer p, S s) {
+		s.thinking = true;
+		SuperSpeedTimeSlow.start(p, THOUGHT_TICKS);
+		s.thinking = SuperSpeedTimeSlow.isCasting(p);
+		if (s.thinking) {
+			toggled(p, s);
+			EraOneMk34Access.sound(p, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.8f);
+		}
+		return s.thinking;
+	}
+
+	/** {@code SuperSpeedTimeSlow}: may he hold the slow? */
+	public static boolean thinking(ServerPlayer p) {
+		S s = peek(p);
+		return s != null && s.thinking && Extremis.active(p);
+	}
+
+	private static void stopThinking(ServerPlayer p, S s) {
+		if (s.thinking) {
+			s.thinking = false;
+			if (SuperSpeedTimeSlow.isCasting(p)) {
+				SuperSpeedTimeSlow.end(p, false);
+			}
+			toggled(p, s);
+		}
+	}
+
 	// ================================================================== every tick
 
 	static void tick(ServerPlayer p) {
@@ -534,9 +578,13 @@ public final class ExtremisArsenal {
 		if (s.lasers > 0) {
 			laserTick(p, s);
 		}
+		if (s.thinking && (!SuperSpeedTimeSlow.isCasting(p) || !Extremis.active(p))) {
+			stopThinking(p, s);
+		}
 	}
 
 	private static void off(ServerPlayer p, S s) {
+		stopThinking(p, s);
 		cloakOff(p, s, false);
 		s.grips = false;
 		s.pulling = s.lasers = s.storm = 0;
@@ -559,6 +607,9 @@ public final class ExtremisArsenal {
 		S s = PLAYERS.remove(p.getUUID());
 		if (s != null) {
 			bare(p, false);
+			if (s.thinking && SuperSpeedTimeSlow.isCasting(p)) {
+				SuperSpeedTimeSlow.end(p, false);
+			}
 		}
 	}
 }

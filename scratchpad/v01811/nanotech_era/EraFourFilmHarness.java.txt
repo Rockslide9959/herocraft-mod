@@ -966,6 +966,38 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return move(mc, t, "Wheel: Laser Array", ArmourySpec.W_X_LASERS, V, false, 2, 40, b(6, 4, 4), b(0, 1, -4), 0, -6, 5, -6, -5, -6);
 	}
 
+	/** The Extremis Serum by right-click and the whole injection; then Speed of Thought in the suit. */
+	private static int serum(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				full(p);
+				home(p);
+				p.getInventory().clearContent();
+				p.getInventory().selected = 0;
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(IronManItems.EXTREMIS_SERUM));
+			});
+		});
+		at(t + 20, () -> record("serum", 1));
+		at(t + 34, () -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1)));
+		at(t + 60, () -> server(mc, p -> System.out.println("[HARNESS] virus " + com.projecthero.mod.ironman.extremis.Extremis.has(p) + " scene " + com.projecthero.mod.cinematic.Cinematics.scene(p))));
+		at(t + 250, () -> server(mc, p -> wear(p)));
+		t += 260;
+		int v = t;
+		t = move(mc, t, "Speed of Thought: everything slows, he doesn't", ArmourySpec.W_X_THOUGHT, V, false, 2, 110, b(8, 4.5, 4), b(0, 1.2, -4));
+		at(v, () -> mobs(mc, true, 3, -9, 0, -10, -3, -9));
+		for (int i = 0; i < 4; i++) {
+			int n = i;
+			at(v + 30 + i * 16, () -> key(mc, n % 2 == 0 ? G : R, false, true));
+			at(v + 32 + i * 16, () -> key(mc, n % 2 == 0 ? G : R, false, false));
+		}
+		at(t, () -> rec = null);
+		return t + 5;
+	}
+
 	/** A real Doombot is slashed and fights three husks (with their minds on) for him. */
 	private static int hacked(Minecraft mc, int t) {
 		at(t, () -> {
@@ -1326,6 +1358,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "moves" -> moves(mc, k);
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
+					case "serum" -> serum(mc, k);
+					case "boss2" -> fight(mc, k, "boss fight with the virus", "projecthero:thragg", 1, 45);
 					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
 					default -> k;
 				};
