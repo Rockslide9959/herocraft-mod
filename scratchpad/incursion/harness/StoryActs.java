@@ -41,8 +41,24 @@ final class StoryActs {
 	private static Vec3 last;
 	private static boolean dead, late, away;
 	private static int tries;
+	/** "storycastle": the castle's part alone, filmed from behind him: he runs over the bridge, through the court and into the hall. */
+	private static boolean film;
+	private static volatile Vec3 push = Vec3.ZERO;
+	private static Vec3 lastSpot = Vec3.ZERO;
+
+	private static void run() {
+		Vec3 v = push;
+		if (v.lengthSqr() < 1e-4 || mc.player == null || com.projecthero.mod.client.cinematic.CinematicClient.active()) {
+			return;
+		}
+		boolean stuck = mc.player.horizontalCollision && mc.player.onGround();
+		mc.player.setDeltaMovement(v.x, stuck ? .42 : mc.player.getDeltaMovement().y, v.z);
+		mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-v.x, v.z)) - mc.player.getYRot()) * .35f);
+		mc.player.setXRot(mc.player.getXRot() + (10 - mc.player.getXRot()) * .2f);
+	}
 
 	static void plan() {
+		film = IncursionFilm.what.equals("storycastle");
 		at(20, () -> {
 			own();
 			cmd("gamerule doMobSpawning false");
@@ -50,8 +66,16 @@ final class StoryActs {
 			server(p -> gate = p.blockPosition());
 		});
 		for (int i = 0; i < 30000; i++) {
-			at(2, () -> {
+			at(1, () -> {
+				if (film) {
+					run();
+				}
+			});
+			at(1, () -> {
 				clock += 2;
+				if (film) {
+					run();
+				}
 				if (mc.player.isDeadOrDying()) {
 					mc.player.respawn();
 				}
@@ -69,7 +93,7 @@ final class StoryActs {
 		if (stage == 5 && IncursionFilm.what.equals("storygod")) {
 			stage = 8; // straight to the door
 		}
-		if (stage == 3 && IncursionFilm.what.equals("storydoom")) {
+		if (stage == 3 && (film || IncursionFilm.what.equals("storydoom"))) {
 			stage = 14; // straight to his castle
 		}
 		age = falls = 0;
@@ -107,6 +131,14 @@ final class StoryActs {
 		}
 		Vec3 d = goal.subtract(p.position());
 		double far = d.horizontalDistance(), stop = to != null ? 0.4 : 2.2;
+		if (film) {
+			push = far > 2.4 ? new Vec3(d.x / far * .3, 0, d.z / far * .3) : new Vec3(d.x / far * .01 + .001, 0, d.z / far * .01);
+			if (m != null && p.distanceToSqr(m) < 3.6 * 3.6 && p.getAttackStrengthScale(0) >= 1) {
+				p.attack(m);
+				p.swing(InteractionHand.MAIN_HAND, true);
+			}
+			return;
+		}
 		p.lookAt(EntityAnchorArgument.Anchor.EYES, goal.add(0, 1.2, 0));
 		if (far > stop) {
 			double s = Math.min(far - stop + .1, .56);
@@ -316,6 +348,12 @@ final class StoryActs {
 				}
 				if (Latveria.in(p) && age > 300) {
 					last = null;
+					if (film) {
+						st.castle = 0;
+						strong(p, 3);
+						Vec3 hill = Latveria.at(l, Latveria.places(l).hill());
+						p.teleportTo(l, hill.x, hill.y, hill.z + 6, 180, 0);
+					}
 					next(p, "in Latveria");
 				} else if (age > 3000) {
 					next(p, "THE SHARD LEADS NOWHERE");
@@ -323,6 +361,15 @@ final class StoryActs {
 			}
 			case 15, 16, 17 -> { // the bridge, the court, the throne
 				int k = stage - 15;
+				if (film && age < 300 && k == 0) { // the land comes first
+					return;
+				}
+				if (film && age == 300 && k == 0) {
+					mc.execute(() -> {
+						mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+						IncursionFilm.film("g_castle_story", .75, 14);
+					});
+				}
 				if (IncursionFilm.what.equals("storydoom") && st.castle < 2) {
 					st.castle = 2;
 					strong(p, 4);
@@ -332,24 +379,46 @@ final class StoryActs {
 						System.out.println("[HARNESS]   doom " + Math.round(d.getHealth()) + " action " + d.action() + " age " + d.actionAge() + " stage " + d.stage() + " " + d.blockPosition() + " me " + p.blockPosition() + " on " + p.getVehicle() + " target " + (d.getTarget() == null ? null : d.getTarget().getName().getString()) + " hp " + p.getHealth());
 					}
 				}
+				push = Vec3.ZERO;
 				if (k < 2 && st.castle > k) {
 					next(p, k == 0 ? "past Heliodor" : "past the two witches");
 					last = null;
 					return;
 				}
 				if (k == 2 && st.phase == IncursionState.Phase.NONE) {
+					if (film) {
+						if (!late) {
+							late = true;
+							age = 0;
+							System.out.println("[HARNESS] beaten, step " + com.projecthero.mod.incursion.latveria.LatveriaDefence.step() + " at " + p.blockPosition());
+						}
+						if (age < 160) {
+							return;
+						}
+						mc.execute(IncursionFilm::stop);
+					}
 					next(p, "Doom is beaten: rest " + st.rest + " visits " + st.visits + " levels " + p.experienceLevel);
 					return;
 				}
 				com.projecthero.mod.incursion.latveria.LatveriaPlaces q = Latveria.places(l);
 				Vec3 at = Latveria.at(l, k == 0 ? q.hill() : k == 1 ? q.court() : q.hall().add(0, 0, 15));
-				if (age == 2 || p.position().distanceTo(at) > 90) {
+				if (film) {
+					Vec3 here = Latveria.local(l, p.position()), goal = k == 0 ? q.hill() : k == 1 ? q.court() : q.hall().add(0, 0, 15);
+					if (k > 0 && here.z > goal.z + 2) { // runs there himself; steers for the middle
+						push = new Vec3(net.minecraft.util.Mth.clamp((goal.x - here.x) * .1, -.25, .25), 0, -.5);
+						if (age % 100 == 0) {
+							System.out.println("[HARNESS]   runs, at " + here + (here.distanceTo(lastSpot) < 1 ? " STUCK" : ""));
+							lastSpot = here;
+						}
+						return;
+					}
+				} else if (age == 2 || p.position().distanceTo(at) > 90) {
 					p.teleportTo(l, at.x, at.y, at.z, 180, 0);
 					last = at;
 				}
 				if (age > 40) {
 					fight(p, null);
-					hurry(p, k == 2 ? 600 : 300);
+					hurry(p, film ? k == 0 ? 40 : k == 1 ? 70 : 90 : k == 2 ? 600 : 300);
 				}
 				if (age % 1200 == 0) {
 					l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(50), StoryActs::foe).forEach(m -> System.out.println("[HARNESS]   " + m.getClass().getSimpleName() + " after " + age / 20 + " s: " + Math.round(m.getHealth()) + "/" + m.getMaxHealth()));
