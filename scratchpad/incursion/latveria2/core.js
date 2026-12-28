@@ -14,6 +14,7 @@ const MIX = {
 	wallpale: [['tuff_bricks', 40], ['deepslate_bricks', 22], ['polished_tuff', 14], ['tuff', 14], ['cobbled_deepslate', 10]],
 	base: [['cobbled_deepslate', 44], ['deepslate', 24], ['blackstone', 16], ['tuff', 16]],
 	trim: [['tuff_bricks', 48], ['polished_tuff', 34], ['chiseled_tuff_bricks', 4], ['polished_andesite', 14]], dark: [['polished_blackstone_bricks', 62], ['cracked_polished_blackstone_bricks', 18], ['polished_blackstone', 20]],
+	dark2: [['polished_deepslate', 44], ['deepslate_tiles', 30], ['deepslate_bricks', 26]],
 	slate: [['deepslate_tiles', 66], ['cracked_deepslate_tiles', 22], ['deepslate_bricks', 12]],
 	copper: [['dark_prismarine', 46], ['waxed_weathered_cut_copper', 30], ['waxed_oxidized_cut_copper', 14], ['deepslate_tiles', 10]],
 	floor: [['polished_deepslate', 60], ['deepslate_tiles', 40]],

@@ -1,6 +1,20 @@
 'use strict';
 const night = { night: 1, region: [430, 80, 250, 700, 319, 700], moon: [-.1, .55, -.8] }, townlight = { region: [290, 70, 520, 620, 170, 820] };
+const inside = { region: [430, 140, 280, 680, 319, 515] };
 module.exports = {
+	h1_throne: { eye: [620.5, 173.5, 352], look: [620.5, 183, 304], fov: 78, ...inside },
+	h2_hall: { eye: [628, 194, 396], look: [612, 182, 320], fov: 88, ...inside },
+	h3_great: { eye: [512, 175, 470], look: [560, 174, 450], fov: 88, ...inside },
+	h4_library: { eye: [571, 187, 358], look: [545, 174, 330], fov: 88, ...inside },
+	h5_chapel: { eye: [475, 171, 448], look: [475, 178, 400], fov: 82, ...inside },
+	h6_armoury: { eye: [574, 172, 433], look: [560, 170, 408], fov: 88, ...inside },
+	h7_treasury: { eye: [563, 171, 400], look: [563, 169, 378], fov: 88, ...inside },
+	h8_dungeon: { eye: [517, 153, 457], look: [550, 152, 456], fov: 80, ...inside },
+	h9_tower: { eye: [500, 189.5, 478], look: [490, 188, 494], fov: 90, ...inside },
+	i1_maps: { eye: [526, 188, 414], look: [540, 186, 400], fov: 90, ...inside },
+	i2_study: { eye: [511, 172, 344], look: [494, 171, 318], fov: 88, ...inside },
+	i3_terrace: { eye: [550, 249.6, 419], look: [536, 262, 404], fov: 88 },
+
 	a1_aerial: { eye: [250, 300, 960], look: [500, 130, 560], fov: 62 },
 	a2_far: { eye: [60, 380, 1300], look: [540, 110, 560], fov: 55 },
 	b1_from_town: { eye: [430.5, '1.7', 686], look: [505, 176, 480], fov: 80 },

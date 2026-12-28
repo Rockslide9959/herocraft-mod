@@ -14,7 +14,7 @@ function lancet(u, y, v, f, w, h, o = {}) {
 /** A needle roof: flared eaves, hollow, with a tip. */
 function cone(u, v, r, y, h, m = '@slate') {
 	const q = i => { const t = i / h; return r * Math.pow(1 - t, 1.1) + 1.1 * Math.pow(1 - t, 9); };
-	for (let i = 0; i <= h; i++) { const a = q(i), b = i < h ? q(i + 1) : 0; round(u, v, Math.max(a, .1), y + i, y + i, m, a > 2.4 ? Math.max(0, Math.min(a - 1.5, b - .7)) : -1); }
+	for (let i = 0; i <= h; i++) { const a = q(i), b = i < h ? q(i + 1) : 0; round(u, v, Math.max(a, .1), y + i, y + i, m, a > 2.4 && (i || a > 4) ? Math.max(0, i ? Math.min(a - 1.5, b - .7) : a - 3.4) : -1); }
 	const cu = Math.round(u), cv = Math.round(v), n = Math.max(2, Math.round(h * .09)); for (let i = 1; i <= n; i++) set(cu, y + h + i, cv, i === 1 ? 'polished_blackstone_wall' : i === n ? 'lightning_rod[facing=up]' : 'chain[axis=y]'); if (h > 24) { set(cu, y + h + 1, cv, 'waxed_oxidized_copper'); }
 	const R = Math.ceil(r + 2); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const l = Math.hypot(a, b); if (l > q(0) - .5 && l <= q(0) + .36 && get(Math.round(u + a), y - 1, Math.round(v + b)) < 2) { const f = Math.abs(a) > Math.abs(b) ? a > 0 ? 'west' : 'east' : b > 0 ? 'north' : 'south'; put(Math.round(u + a), y - 1, Math.round(v + b), st(f, 'top')); } }
 }

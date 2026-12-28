@@ -17,6 +17,7 @@ exports.build = () => {
 	// ---- the gate: two unequal towers, a high pointed arch, Doom's face carved over it
 	shell(603, 486, 638, 503, Y, 194, '@wall', { clear: false }); box(605, Y, 488, 636, 193, 501, '@wall'); box(603, 194, 486, 638, 195, 503, '@wall'); for (let u = 602; u <= 639; u++) for (const v of [485, 504]) { set(u, 195, v, '@wall'); set(u, 194, v, st(v < 490 ? 'south' : 'north', 'top')); if (u % 4 < 2) { set(u, 196, v, '@wall'); set(u, 197, v, 'deepslate_tile_slab[type=bottom]'); } else set(u, 196, v, 'deepslate_tile_slab[type=bottom]'); }
 	tower(601, 498, 9, 212, { roof: 36, win: 140, step: 13, belt: 203, bands: [180, 199], dormers: 1 }); tower(640, 498, 8, 200, { crown: 1, roof: 19, win: 140, step: 13, bands: [180, 192] }); turret(609.5, 503, 2, 206, 6, 11);
+	for (let v = 486; v <= 503; v++) for (let u = 604; u <= 637; u++) { set(u, G, v, Math.abs(u - A) < 7 ? '@pave2' : '@wall'); for (let y = G - 1; y > G - 4; y--) put(u, y, v, '@wall'); foot(u, G - 4, v); }
 	arch(A, 486, 504, 6, 15); crest(A, 505);
 	for (let v = 478; v < 486; v++) for (const u of [605, 636]) { box(u - 1, Y, v, u + 1, 186 - (485 - v), v, '@wall'); set(u, 187 - (485 - v), v, bst('south')); }
 	// ---- the throne hall
@@ -46,6 +47,10 @@ exports.build = () => {
 	tower(492, 484, 13, 208, { roof: 40, win: 172, step: 12, bands: [184, 201], belt: 200, dormers: 1, thick: 2.4, rooms: 1, dark: 0 }); balcony(492, 484);
 	bridge(); for (let v = 505; v < 612; v++) for (let u = A - 9; u <= A + 9; u++) guard[col(u, v)] = 1; for (let v = 270; v < 545; v++) for (let u = 436; u < 684; u++) if (L.crag(u, v) < 34) guard[col(u, v)] = 1;
 	hearth();
+	// tall glass and blind arches on the court's bare walls
+	lancet(575, 180, 457, 'east', 7, 20, { thick: 2, glass: stained }); for (const v of [443, 471]) lancet(575, 178, v, 'east', 1, 12, { thick: 2 });
+	// weather: lighter and older stone in patches, so no wall is one colour
+	const W0 = S('@wall'), P0 = S('@wallpale'), O0 = S('@wallold'); for (let v = 270; v < 625; v++) for (let u = 430; u < 690; u++) for (let y = 100; y < 319; y++) { if (get(u, y, v) !== W0) continue; const n = noise((u + v) * .11 + 5, y * .085) * .65 + noise((u - v) * .19, y * .2 + 30) * .35; if (n > .62) set(u, y, v, P0); else if (n < .33) set(u, y, v, O0); }
 };
 const G_ = {}; exports.G = G_;
 const stained = (a, q, t) => q > t - 3 ? 'lime_stained_glass' : (q % 7 === 3 && Math.abs(a) === 1) ? 'yellow_stained_glass' : (q + Math.abs(a) * 2) % 9 === 0 ? 'orange_stained_glass' : (q >> 2) + a & 1 ? 'green_stained_glass' : 'lime_stained_glass', church = (a, q) => (q + a * a) % 5 === 0 ? 'purple_stained_glass' : (q + a) % 3 === 0 ? 'yellow_stained_glass' : 'blue_stained_glass';
