@@ -154,6 +154,7 @@ public class OldStrengthV01811GameTests implements FabricGameTest {
 		Symbiote.state(p).transformStartTick -= 10_000L;
 		Symbiote.tick(p);
 		helper.assertTrue(Symbiote.isActive(p), "suited");
+		com.projecthero.mod.symbiote.SymbiotePassives.reconcile(p); // in play this runs every 2 s
 		p.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(35.0);
 		float swing = (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
 		helper.assertTrue(swing > 40f, "35 and the suit's bonus: " + swing);
