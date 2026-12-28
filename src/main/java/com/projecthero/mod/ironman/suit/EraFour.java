@@ -21,17 +21,21 @@ public final class EraFour {
 
 	/** What the suit's V shield is made of, and so what a blow on it costs. */
 	public enum Shield {
-		/** Borrows its whole strength in nanites; every point it stops is one nanite gone. */
-		NANITE(1f),
+		/** Borrows its whole strength in nanites; every 2 points it stops are one nanite gone, the rest comes back (measured: at 1 a point it ate half the suit). */
+		NANITE(1f, 0.5f),
 		/** Half nanites, half energy. */
-		HYBRID(0.5f),
+		HYBRID(0.5f, 0.5f),
 		/** Energy only. */
-		ENERGY(0f);
+		ENERGY(0f, 0f);
 
+		/** The share of its strength that is borrowed in nanites. */
 		public final float nanites;
+		/** Nanites destroyed for every point it stops. */
+		public final float perPoint;
 
-		Shield(float nanites) {
+		Shield(float nanites, float perPoint) {
 			this.nanites = nanites;
+			this.perPoint = perPoint;
 		}
 	}
 
@@ -46,8 +50,8 @@ public final class EraFour {
 	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
 	static {
-		put(new Def(EXTREMIS, 16, 5, EXTREMIS, 1000f, 2400f, 3.5f, 10f, Shield.NANITE, 2f, 1.5f, 4.0f));
-		put(new Def(BLEEDING_EDGE, 17, 5, BLEEDING_EDGE, 1200f, 2600f, 3.8f, 11f, Shield.NANITE, 2f, 0f, 3.2f));
+		put(new Def(EXTREMIS, 16, 5, EXTREMIS, 1000f, 2400f, 3.5f, 10f, Shield.NANITE, 2.5f, 1.5f, 4.0f));
+		put(new Def(BLEEDING_EDGE, 17, 5, BLEEDING_EDGE, 1200f, 2600f, 3.8f, 11f, Shield.NANITE, 3f, 0f, 3.2f));
 		put(new Def(ENDO_SYM, 18, 5, ENDO_SYM, 1400f, 2800f, 4.0f, 11f, Shield.HYBRID, 3f, 0f, 2.6f));
 		put(new Def(MODEL_PRIME, 19, 5, MODEL_PRIME, 1400f, 3000f, 4.4f, 12f, Shield.ENERGY, 4f, 0f, 2.0f));
 		put(new Def(GODKILLER, 20, 5, GODKILLER, 1600f, 3600f, 4.8f, 13f, Shield.ENERGY, 4f, 0f, 1.5f));

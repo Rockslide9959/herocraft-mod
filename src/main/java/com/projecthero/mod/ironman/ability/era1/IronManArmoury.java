@@ -1543,9 +1543,9 @@ public final class IronManArmoury {
 		EraFour.Def nano = EraFour.def(spec.suit());
 		if (nano != null) { // v0.18.11 Era IV: what it stops costs nanites, energy or both
 			float stopped = Math.min(amount, shieldHp(spec, s));
-			Nanites.loseFrom(p, SHIELD_PART, stopped * nano.shield().nanites);
+			Nanites.loseFrom(p, SHIELD_PART, stopped * nano.shield().perPoint);
 			if (EraFour.ENDO_SYM.equals(spec.suit())) {
-				EraFourEndoSym.spilled(p, stopped * nano.shield().nanites);
+				EraFourEndoSym.spilled(p, stopped * nano.shield().perPoint);
 			} else if (EraFour.GODKILLER.equals(spec.suit())) {
 				EraFourGodkiller.stopped(p, stopped);
 			}

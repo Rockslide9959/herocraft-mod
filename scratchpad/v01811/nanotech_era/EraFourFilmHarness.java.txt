@@ -448,7 +448,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			});
 		});
 		at(t + 190, () -> server(mc, p -> {
-			if (nanites(p) < 1f) { // the mouse button is not a key: use it the way the packet does
+			if (nanites(p) < IronManEnergy.maxIntegrity(suit) * 0.5f) { // the mouse button is not a key: use it the way the packet does
 				p.gameMode.useItem(p, p.level(), p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
 			}
 		}));

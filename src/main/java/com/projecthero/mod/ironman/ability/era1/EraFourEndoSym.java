@@ -175,19 +175,21 @@ public final class EraFourEndoSym {
 		if (!Nanites.can(p, LASH_NANITES, false)) {
 			return false;
 		}
-		EraFourCommon.form(p, NaniteForm.LASH, LASH_NANITES, LASH_TICKS, Vec3.ZERO);
 		int n = 0;
+		Vec3 reach = null;
 		for (LivingEntity e : EraOneMk34Access.frontTargets(p, LASH_RANGE, 16)) {
 			if (n >= LASH_TARGETS || !p.hasLineOfSight(e)) {
 				continue;
 			}
 			Vec3 from = n % 2 == 0 ? EraOneMk34Access.palm(p) : EraOneMk34Access.leftPalm(p), c = EraOneMk34Access.centre(e);
 			EraOneMk34Access.line(p.serverLevel(), from, c, LIQUID, 4);
+			reach = reach == null ? c : reach;
 			if (EraOneMk34Access.hit(p, e, LASH_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 0.4, 0.15);
 			}
 			n++;
 		}
+		EraFourCommon.form(p, NaniteForm.LASH, LASH_NANITES, LASH_TICKS, reach != null ? reach : p.getEyePosition().add(p.getLookAngle().scale(LASH_RANGE)));
 		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_FLARE, 10);
 		EraOneMk34Access.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, 0.7f);
 		EraOneMk34Access.sound(p, SoundEvents.SLIME_ATTACK, 0.8f, 0.8f);
@@ -354,7 +356,7 @@ public final class EraFourEndoSym {
 		}
 		Vec3 f = EraOneMk1Moves.flatLook(p);
 		IronManHoloDecoyEntity image = IronManHoloDecoyEntity.spawnWalking(p.serverLevel(), p, p.position().add(f.scale(1.2)), COPY_TICKS,
-				IronManHoloDecoyEntity.STYLE_ERA3, f, 0.06);
+				IronManHoloDecoyEntity.STYLE_ENDO_SYM, f, 0.06);
 		if (image == null) {
 			return false;
 		}

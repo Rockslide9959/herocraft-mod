@@ -36,6 +36,8 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	private static final float PX = 1f / 16f;
 	private static final int FULL = LightTexture.FULL_BRIGHT;
 	private static final int SPIKES = 22;
+	/** Thrown shields in flight: owner -> { start tick, where this flight began, where it goes }. Emptied as soon as none is out. */
+	private static final java.util.Map<java.util.UUID, Object[]> DISC_AT = new java.util.HashMap<>();
 
 	/** Plate, darker plate, light. */
 	private record Look(int plate, int dark, int glow) {
@@ -66,7 +68,11 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			Vec3 cam = ctx.camera().getPosition();
 			for (AbstractClientPlayer p : mc.level.players()) {
 				NaniteForm f = NaniteForm.of(p);
-				if (f.kind() == NaniteForm.GRAPPLE || f.kind() == NaniteForm.SPIKES || f.kind() == NaniteForm.ANCHOR) {
+				if (f.kind() != NaniteForm.DISC) {
+					DISC_AT.remove(p.getUUID());
+				}
+				if (f.kind() == NaniteForm.GRAPPLE || f.kind() == NaniteForm.SPIKES || f.kind() == NaniteForm.ANCHOR || f.kind() == NaniteForm.LASH
+						|| f.kind() == NaniteForm.CAGE || f.kind() == NaniteForm.DISC) {
 					world(p, f, ctx.matrixStack().last().pose(), ctx.consumers(), cam, partial);
 				}
 			}
@@ -305,6 +311,88 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 
 	// ------------------------------------------------------------------ in the world
 
+	/** Where {@code p}'s right ({@code s} 1) or left (-1) hand is, about. */
+	private static Vec3 hand(AbstractClientPlayer p, float partial, int s) {
+		boolean own = p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+		Vec3 look = p.getViewVector(partial), side = look.cross(new Vec3(0, 1, 0));
+		side = (side.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : side.normalize()).scale(s);
+		return own ? p.getEyePosition(partial).add(look.scale(0.6)).add(side.scale(0.35)).add(0, -0.3, 0)
+				: p.getPosition(partial).add(0, 1.2, 0).add(side.scale(0.4)).add(look.scale(0.5));
+	}
+
+	private static void hoop(VertexConsumer q, Matrix4f m, Vec3 c, Vec3 u, Vec3 v, double r, double half, int rgb) {
+		for (int i = 0; i < 16; i++) {
+			double a = Math.PI * i / 8, b = Math.PI * (i + 1) / 8;
+			beam(q, m, c.add(u.scale(Math.cos(a) * r)).add(v.scale(Math.sin(a) * r)), c.add(u.scale(Math.cos(b) * r)).add(v.scale(Math.sin(b) * r)), half, rgb);
+		}
+	}
+
+	/** Two whips of liquid metal from the hands to {@code at}, waving. */
+	private static void lash(AbstractClientPlayer p, NaniteForm f, Matrix4f m, VertexConsumer q, Vec3 cam, float partial, float grown, Look l) {
+		double age = p.level().getGameTime() - f.start() + partial;
+		for (int s = -1; s <= 1; s += 2) {
+			Vec3 a = hand(p, partial, s), d = f.at().subtract(a), side = d.cross(new Vec3(0, 1, 0));
+			side = side.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : side.normalize();
+			Vec3 last = a;
+			for (int i = 1; i <= 12; i++) {
+				double t = i / 12.0, w = Math.sin(t * Math.PI);
+				Vec3 at = a.add(d.scale(t * grown)).add(side.scale(s * w * (0.7 + 0.25 * Math.sin(t * 9 - age * 0.9)))).add(0, w * 0.35 * Math.cos(t * 7 - age * 0.8), 0);
+				beam(q, m, last.subtract(cam), at.subtract(cam), 0.13 - 0.09 * t, i % 3 == 0 ? l.glow : l.plate);
+				last = at;
+			}
+		}
+	}
+
+	/** Bars and hoops of hard light round whatever is caught at {@code at}. */
+	private static void cage(AbstractClientPlayer p, NaniteForm f, Matrix4f m, VertexConsumer q, Vec3 cam, float partial, float grown, Look l) {
+		double r = 0.9, h = 2.2;
+		net.minecraft.world.entity.LivingEntity in = null;
+		for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(f.at(), f.at()).inflate(1.0), e -> e != p)) {
+			if (in == null || e.distanceToSqr(f.at()) < in.distanceToSqr(f.at())) {
+				in = e;
+			}
+		}
+		Vec3 foot = f.at();
+		if (in != null) {
+			r = in.getBbWidth() * 0.6 + 0.5;
+			h = in.getBbHeight() + 0.3;
+			foot = in.getPosition(partial);
+		}
+		foot = foot.subtract(cam).add(0, 0.05, 0);
+		double turn = (p.level().getGameTime() - f.start() + partial) * 0.03;
+		Vec3 x = new Vec3(1, 0, 0), z = new Vec3(0, 0, 1);
+		for (int i = 0; i < 8; i++) {
+			double a = Math.PI / 4 * i + turn;
+			Vec3 b = foot.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+			beam(q, m, b, b.add(0, h * grown, 0), 0.045, l.glow);
+		}
+		for (double y : new double[] { 0, 0.5, 1 }) {
+			hoop(q, m, foot.add(0, h * y * grown, 0), x, z, r, 0.05, y == 0.5 ? 0xFFFFFF : l.glow);
+		}
+	}
+
+	/** The thrown energy shield, spinning from where it was to where it goes. */
+	private static void disc(AbstractClientPlayer p, NaniteForm f, Matrix4f m, VertexConsumer q, Vec3 cam, float partial, Look l) {
+		Object[] o = DISC_AT.get(p.getUUID());
+		if (o == null || (Long) o[0] != f.start()) {
+			DISC_AT.put(p.getUUID(), o = new Object[] { f.start(), o == null ? hand(p, partial, 1) : o[2], f.at() });
+		}
+		double age = p.level().getGameTime() - f.start() + partial, t = Mth.clamp(age / 3.5, 0, 1), spin = age * 1.1;
+		Vec3 from = (Vec3) o[1], c = from.add(f.at().subtract(from).scale(t)).subtract(cam);
+		Vec3 u = new Vec3(Math.cos(spin), 0.2, Math.sin(spin)).normalize(), v = u.cross(new Vec3(0, 1, 0)).normalize();
+		double r = 0.55 * Math.min(1, (f.ticks() - age) / 2);
+		if (r <= 0) {
+			return;
+		}
+		hoop(q, m, c, u, v, r, 0.06, l.glow);
+		hoop(q, m, c, u, v, r * 0.55, 0.05, 0xFFFFFF);
+		for (int i = 0; i < 4; i++) {
+			double a = Math.PI / 4 * i;
+			Vec3 d = u.scale(Math.cos(a) * r).add(v.scale(Math.sin(a) * r));
+			beam(q, m, c.subtract(d), c.add(d), 0.04, l.glow);
+		}
+	}
+
 	private static void world(AbstractClientPlayer p, NaniteForm f, Matrix4f m, MultiBufferSource buffers, Vec3 cam, float partial) {
 		float grown = f.grown(p.level().getGameTime() + partial);
 		if (grown <= 0f) {
@@ -312,6 +400,18 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		}
 		Look l = look(IronManArmor.wornSuitId(p));
 		VertexConsumer q = buffers.getBuffer(RenderType.debugQuads());
+		if (f.kind() == NaniteForm.LASH) {
+			lash(p, f, m, q, cam, partial, grown, l);
+			return;
+		}
+		if (f.kind() == NaniteForm.CAGE) {
+			cage(p, f, m, q, cam, partial, grown, l);
+			return;
+		}
+		if (f.kind() == NaniteForm.DISC) {
+			disc(p, f, m, q, cam, partial, l);
+			return;
+		}
 		if (f.kind() == NaniteForm.GRAPPLE) {
 			boolean own = p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson();
 			Vec3 look = p.getViewVector(partial), side = look.cross(new Vec3(0, 1, 0));

@@ -142,7 +142,7 @@ public class IronManExtremisGameTests implements FabricGameTest {
 			nanites(p, MAX);
 			float took = hit(p, plain, raw);
 			h.assertTrue(took > 0f && took <= raw * 0.2f + 0.01f, raw + ": took " + took);
-			h.assertTrue(near(MAX - left(p), (raw - took) / 2f), raw + " cost " + (MAX - left(p)) + " nanites");
+			h.assertTrue(near(MAX - left(p), (raw - took) / EraFour.def(EraFour.EXTREMIS).stoppedPerNanite()), raw + " cost " + (MAX - left(p)) + " nanites");
 		}
 		nanites(p, MAX);
 		p.getAttribute(Attributes.ARMOR).setBaseValue(27.0);
@@ -381,9 +381,9 @@ public class IronManExtremisGameTests implements FabricGameTest {
 		h.assertTrue(near(Nanites.borrowed(p), 150f), "150 are out in it: " + Nanites.borrowed(p));
 		float took = hit(p, p.damageSources().mobAttack(m), 40f);
 		h.assertTrue(took == 0f, "it stops the hit: " + took);
-		h.assertTrue(near(left(p), MAX - 40f), "one nanite a damage: " + left(p));
+		h.assertTrue(near(left(p), MAX - 20f), "one nanite for 2 damage: " + left(p));
 		hit(p, p.damageSources().mobAttack(m), 150f);
-		h.assertTrue(Nanites.borrowed(p) == 0f && left(p) <= MAX - 150f + 0.6f, "broken: what was in it is lost: " + left(p));
+		h.assertTrue(Nanites.borrowed(p) == 0f && near(left(p), MAX - 75f), "broken: half of it is lost, the rest comes back: " + left(p));
 		done(h, p);
 	}
 

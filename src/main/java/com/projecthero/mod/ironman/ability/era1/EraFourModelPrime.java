@@ -411,13 +411,17 @@ public final class EraFourModelPrime {
 		return true;
 	}
 
+	/** How long one flight of the thrown shield shows: a bounce comes every 4 ticks, the last one stays a moment longer. */
+	private static final int DISC_TICKS = 8;
+
 	private static void bounce(ServerPlayer p, Vec3 from, LivingEntity e, java.util.Set<Integer> hit) {
 		if (!e.isAlive() || !p.isAlive()) {
 			return;
 		}
 		Vec3 c = EraOneMk34Access.centre(e);
 		hit.add(e.getId());
-		EraOneMk34Access.line(p.serverLevel(), from, c, LIGHT, 4);
+		EraFourCommon.form(p, NaniteForm.DISC, 0f, DISC_TICKS, c); // the shield itself, on its way
+		EraOneMk34Access.line(p.serverLevel(), from, c, LIGHT, 2);
 		EraOneMk34Access.ring(p.serverLevel(), c, 0.7, LIGHT, 14);
 		EraOneMk34Access.hit(p, e, THROW_DAMAGE);
 		EraOneMk34Access.soundAt(p.serverLevel(), c, SoundEvents.SHIELD_BLOCK, 0.9f, 1.3f);
@@ -439,6 +443,7 @@ public final class EraFourModelPrime {
 		}
 		s.cage = CAGE_TICKS;
 		s.caged = t.getId();
+		EraFourCommon.form(p, NaniteForm.CAGE, 0f, CAGE_TICKS, t.position());
 		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_SINGULARITY, 14);
 		EraOneMk34Access.sound(p, IronManSounds.SHIELD_UP, 1.0f, 1.4f);
 		return true;
@@ -447,9 +452,16 @@ public final class EraFourModelPrime {
 	private static void cageTick(ServerPlayer p, S s) {
 		if (!(p.serverLevel().getEntity(s.caged) instanceof LivingEntity e) || !e.isAlive()) {
 			s.cage = 0;
+			if (NaniteForm.of(p).kind() == NaniteForm.CAGE) {
+				EraFourCommon.unform(p);
+			}
 			return;
 		}
 		EraFourCommon.hold(e);
+		NaniteForm f = NaniteForm.of(p);
+		if (f.kind() == NaniteForm.CAGE && f.at().distanceToSqr(e.position()) > 0.01) { // a boss only gets slower: the cage goes with it
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANITE_FORM, new NaniteForm(f.kind(), f.start(), f.ticks(), e.position()));
+		}
 		if (s.cage % 4 == 0) { // four posts and two hoops of light
 			double r = e.getBbWidth() * 0.6 + 0.5;
 			for (int i = 0; i < 4; i++) {
