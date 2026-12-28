@@ -223,6 +223,19 @@ public final class VersionedConfig<T> {
 	}
 
 	/**
+	 * For a {@code custom} step: puts each key whose number in the file is still {@code old.get(key)} back to today's default. A
+	 * number the server's owner set to anything else is left alone.
+	 */
+	public static void resetIfStill(JsonObject file, JsonObject defaults, Map<String, Double> old) {
+		old.forEach((key, value) -> {
+			JsonElement e = at(file, key);
+			if (e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() && Math.abs(e.getAsDouble() - value) < 1.0e-4) {
+				resetKey(file, defaults, key);
+			}
+		});
+	}
+
+	/**
 	 * Copies the default at {@code key} ({@code "a.b.c"}, a whole section {@code "a"}, or {@code "*"} for everything) over
 	 * the file's value. Public so a {@link Builder#custom} step can reuse it.
 	 */

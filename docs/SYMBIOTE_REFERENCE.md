@@ -1085,6 +1085,9 @@ films (`.mp4` + `_sheet.png`) `cocoon_transformation_realtime`, `cocoon_slowmo` 
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it (Monster health +100%) and the melee limit with its mixin is gone; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 The user placed the Symbiote (Normal host, the Secondary kit) in the **City** tier (`PowerRank.CITY`: melee 11-14, abilities 11-15,
 ultimate 25-30 a hit). Numbers only; keys, cooldowns and animations unchanged. Black Suit Spider-Man, Agent Venom, Carnage, pets and
 hostile hosts were not touched.

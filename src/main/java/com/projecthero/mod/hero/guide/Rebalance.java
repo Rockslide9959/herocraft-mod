@@ -66,6 +66,18 @@ public final class Rebalance {
 			"projecthero.guide.blue_beetle",
 			"projecthero.guide.beast_boy",
 			"projecthero.guide.doctor_fate", // v0.18.3 (user): helmet 60% damage cut + diamond-level suit armour
+			// v0.18.11 (user): the hits v0.17.7 had weakened are back to their old strength
+			"projecthero.guide.punisher",
+			"projecthero.guide.power_armour",
+			"projecthero.guide.spider_man",
+			"projecthero.guide.symbiote",
+			"projecthero.guide.falcon",
+			"projecthero.guide.mutation",
+			"projecthero.guide.quirk.dark_shadow",
+			"projecthero.guide.quirk.engine",
+			"projecthero.guide.quirk.explosion",
+			"projecthero.guide.quirk.overhaul",
+			"projecthero.guide.quirk.zero_gravity",
 			"projecthero.guide.omnitrix", // v0.18.5 (user): Way Big's hitbox as big as his player model
 			"projecthero.guide.quirk.hellflame", // v0.18.5 (user): more move Heat, no flight Heat, slower vent after a 3 s wait
 			"projecthero.guide.green_lantern", // v0.18.11 (user): construct cooldowns, the 6-point construct limit, attack constructs x3 cost

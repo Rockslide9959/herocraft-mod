@@ -121,7 +121,7 @@ public final class ExplosionConfig {
 	public static final double PIERCE_RANGE = 48.0;
 	/** Damage from a bare charge to a full one. */
 	public static final float PIERCE_MIN_DAMAGE = 11f;
-	public static final float PIERCE_MAX_DAMAGE = 15f;
+	public static final float PIERCE_MAX_DAMAGE = 22f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double PIERCE_RADIUS = 0.7;
 	public static final float PIERCE_SWEAT = 10f;
 	public static final float PIERCE_STRAIN = 14f;
@@ -233,7 +233,7 @@ public final class ExplosionConfig {
 	public static final float HOWITZER_VORTEX_DAMAGE = 3f;
 	public static final double HOWITZER_VORTEX_RADIUS = 3.0;
 	public static final double HOWITZER_ARRIVE = 2.5;
-	public static final float HOWITZER_DAMAGE = 15f;
+	public static final float HOWITZER_DAMAGE = 30f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double HOWITZER_RADIUS = 6.0;
 	public static final double HOWITZER_KNOCKBACK = 2.5;
 	public static final float HOWITZER_SPIN_DEGREES = 60f;
@@ -242,7 +242,7 @@ public final class ExplosionConfig {
 	public static final float GAUNTLET_MIN_SWEAT = 50f;
 	public static final int GAUNTLET_CHARGE = 14;
 	public static final double GAUNTLET_RANGE = 40.0;
-	public static final float GAUNTLET_DAMAGE = 15f;
+	public static final float GAUNTLET_DAMAGE = 28f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double GAUNTLET_STEP = 3.0;
 	public static final double GAUNTLET_RADIUS = 3.0;
 	public static final double GAUNTLET_KNOCKBACK = 2.0;
@@ -262,7 +262,7 @@ public final class ExplosionConfig {
 	public static final float ULT_TARGET_DAMAGE = 25f;
 	public static final double ULT_TARGET_RADIUS = 3.0;
 	/** The finishing blast. */
-	public static final float ULT_FINAL_DAMAGE = 30f;
+	public static final float ULT_FINAL_DAMAGE = 40f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 30
 	public static final double ULT_FINAL_RADIUS = 8.0;
 
 	// ---------------------------------------------------------------- passives / survival

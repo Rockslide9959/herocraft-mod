@@ -36,8 +36,6 @@ public final class SpinConfig {
 	// ---------------------------------------------------------------- riding
 	/** On a horse every Spin move hits 30% harder... */
 	public static final float RIDING_DAMAGE_MULT = 1.3f;
-	/** v0.17.7 City tier: no single Spin hit goes past this after the riding bonus (boss caps still apply on top). */
-	public static final float MAX_HIT = 30f;
 	/** ...and the Golden Rectangle closes twice as fast. */
 	public static final int RIDING_CHARGE_DIVISOR = 2;
 
@@ -165,8 +163,8 @@ public final class SpinConfig {
 	public static final int QUAKE_BALL_TICKS = 10;
 
 	// ---------------------------------------------------------------- hold Z: Golden Spin
-	public static final float GOLDEN_DAMAGE = 12f; // v0.17.7 City tier: was 35 (a non-Perfect release throws a plain Steel Ball instead)
-	/** Perfect Spin: double -- 24 through armour. */
+	public static final float GOLDEN_DAMAGE = 35f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 12 -- a non-Perfect release throws a plain Steel Ball
+	/** Perfect Spin: double -- 70 through armour. */
 	public static final float GOLDEN_PERFECT_DAMAGE = 2f * GOLDEN_DAMAGE;
 	public static final float GOLDEN_COST = 50f;
 	public static final int GOLDEN_COOLDOWN = 12 * 20;

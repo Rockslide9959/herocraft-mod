@@ -13,12 +13,6 @@ import com.projecthero.mod.config.VersionedConfig;
 public final class SpiderManConfig {
 	private static SpiderManConfig instance = new SpiderManConfig();
 
-	/**
-	 * v0.17.7 City tier: no single Spider-Man hit (a move or a punch, after the webbed x1.4 / cocoon x1.6 bonus, the
-	 * Perfect Dodge counter and the stealth ambush bonus) goes past this. Boss caps still apply on top.
-	 */
-	public static final float MAX_HIT = 30.0f;
-
 	public Integer configVersion;
 
 	public Webs webs = new Webs();
@@ -159,7 +153,7 @@ public final class SpiderManConfig {
 		public int webCocoonTicks = 600;
 		/** Cocooned enemies take this much more damage from Spider-Man and his squad. */
 		public float cocoonDamageMultiplier = 1.6f;
-		public Move webBlossom = new Move(400, 75.0f, 28.0f); // v0.17.7 City tier ultimate: was 40
+		public Move webBlossom = new Move(400, 75.0f, 40.0f); // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 28
 		public int blossomChargeTicks = 40;
 		// passive traversal
 		public Move zipBoost = new Move(16, 3.0f, 0.0f);
@@ -234,6 +228,10 @@ public final class SpiderManConfig {
 			// v0.17.7: City tier damage pass -- every damaging move takes its new number
 			.reset(13, "v0.17.7 City tier damage", "moves.webBomb", "moves.impactWeb", "moves.webStrike", "moves.webStrikeFinisher",
 					"moves.uppercut", "moves.webWhip", "moves.grabHurl", "moves.swingThrow", "moves.webBlossom")
+			// v0.18.11 (user: "the powers that were nerfed into power tiers should go back to their old strengths please"): only a
+			// Web Blossom still at the tiers' 28 moves back to 40; a number someone set themselves stays
+			.custom(14, "v0.18.11 Web Blossom back to 40", (file, defaults) -> VersionedConfig.resetIfStill(file, defaults,
+					java.util.Map.of("moves.webBlossom.damage", 28.0)))
 			.build();
 
 	public static void load() {

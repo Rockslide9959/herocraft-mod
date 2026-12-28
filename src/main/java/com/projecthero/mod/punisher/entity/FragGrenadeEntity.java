@@ -124,12 +124,16 @@ public class FragGrenadeEntity extends ThrowableItemProjectile {
 		hasImpulse = false;
 	}
 
-	private static final net.minecraft.world.level.ExplosionDamageCalculator NO_ENTITY_DAMAGE = new net.minecraft.world.level.ExplosionDamageCalculator() {
-		@Override
-		public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity) {
-			return false;
-		}
-	};
+	/** v0.18.11 (user: old strengths back): the blast itself hurts enemies again (about 23 right next to it), never the thrower or someone they can't harm. */
+	private net.minecraft.world.level.ExplosionDamageCalculator enemiesOnly(LivingEntity owner) {
+		return new net.minecraft.world.level.ExplosionDamageCalculator() {
+			@Override
+			public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity) {
+				return entity instanceof LivingEntity e && e != owner && com.projecthero.mod.combat.HeroTargets.canHarm(owner, e)
+						&& !(e instanceof net.minecraft.world.entity.player.Player p && !canHurtPlayer(p, owner));
+			}
+		};
+	}
 
 	private void explode() {
 		if (level().isClientSide() || !isAlive()) {
@@ -137,15 +141,14 @@ public class FragGrenadeEntity extends ThrowableItemProjectile {
 		}
 		ServerLevel level = (ServerLevel) level();
 		boolean grief = com.projecthero.mod.hero.power.AbilityHelpers.canGrief();
-		// v0.17.7: the vanilla blast only breaks blocks now -- it used to hit for ~23 (the thrower too) on top of the grenade's own damage
-		level.explode(this, null, NO_ENTITY_DAMAGE, getX(), getY() + 0.2, getZ(), grief ? PunisherConfig.GRENADE_BLOCK_POWER : 0f, false,
+		LivingEntity owner = getOwner() instanceof LivingEntity le ? le : null;
+		level.explode(this, null, enemiesOnly(owner), getX(), getY() + 0.2, getZ(), grief ? PunisherConfig.GRENADE_BLOCK_POWER : 0f, false,
 				grief ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE);
 		level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.2, getZ(), 1, 0, 0, 0, 0);
 		level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 0.2, getZ(), 12, 0.6, 0.4, 0.6, 0.02);
 		level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(),
 				SoundSource.PLAYERS, 1.4f, 1.1f);
 
-		LivingEntity owner = getOwner() instanceof LivingEntity le ? le : null;
 		double r = PunisherConfig.GRENADE_RADIUS;
 		var src = owner instanceof net.minecraft.server.level.ServerPlayer sp
 				? level.damageSources().playerAttack(sp)

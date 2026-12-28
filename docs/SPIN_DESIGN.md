@@ -96,6 +96,9 @@ the strike, faint golden afterimages, fades at the end).
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it (Golden Spin 70) and `SpinConfig.MAX_HIT` is gone; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 The Spin is a City-tier power (melee 11-14, abilities 11-15, ultimate 25-30). All numbers in `SpinConfig`; every move hit goes
 through `Spin.hit`, which applies the riding x1.3 and then `SpinConfig.MAX_HIT` (30). Boss caps still apply on top.
 
@@ -126,7 +129,7 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
 | Shift+R | Wrecking Ball | thrown like R; where it lands its studs pop off, orbit, then pelt the target's left side; the target loses its left side (mobs veer right, stumble, can't target leftward; players get a blurred, wobbling screen) | `WRECK_BALL_DAMAGE` 12, `WRECK_STUDS` 6 x `WRECK_STUD_DAMAGE` 3, orbit 0.8 s, `WRECK_DISORIENT_TICKS` 5 s, 30 Spin, 6 s |
 | G | Spin Touch | slowed (Slowness III 3 s); mobs drop their held item, players never do | `TOUCH_DAMAGE` 11, 20 Spin, 1 s |
 | Shift+G | Spin Quake | cone 8 long, 35 deg each side: hit, thrown up, spun 2 s | `QUAKE_DAMAGE` 14, launch 0.9, 25 Spin, 3 s |
-| hold Z | Golden Spin | the Golden Rectangle; Perfect = 24 through armour on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 24, 50 Spin, 12 s |
+| hold Z | Golden Spin | the Golden Rectangle; Perfect = 70 through armour (v0.18.11, was 24) on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 70, 50 Spin, 12 s |
 | hold Shift+Z | ULTIMATE Ball Breaker | **reworked in v0.18.3, see below**: a thrown golden ball; on a hit a tiny Ball Breaker explodes on the target | `BREAKER_DAMAGE` 150 flat, 100 Spin, 3 min, horseback only |
 | X | Spin Step | low skating dash, 1.4 b/t for 8 ticks (~11 blocks), no fall damage; the horse skates when riding | 10 Spin, 1 s |
 | Shift+X | Valkyrie | unchanged | |

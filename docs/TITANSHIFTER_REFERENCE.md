@@ -1,5 +1,10 @@
 # Titan Shifter — reference (v0.12.32)
 
+> **v0.18.11 (user: old strengths back):** health, armour, plates (35%), the Armoured Titan's x1.1 and every move are back at their
+> numbers from before v0.17.7 wherever those were higher; Titan Arm 16, Crystal Blade 14, Steam 14 and Fastball 12 keep today's.
+> Config v9 moves only numbers still at a v0.17.7 / v0.18.7 value. See [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md).
+> The two tables below are history.
+
 > **v0.18.7 -- low end of A tier (user: "buff titans damage to be on the lower spectrum of A tier like cyborgs powers"):** every
 > move damage default matched by role to Cyborg's kit (below Shazam's 17-20 / 40). Config v8 resets the damage keys only; health,
 > armour, cooldowns, charges and shifting are untouched. The Emergency Titan is still 0.6 of everything, players still take x0.6,

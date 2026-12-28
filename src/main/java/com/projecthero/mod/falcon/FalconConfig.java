@@ -142,9 +142,9 @@ public final class FalconConfig {
 	public static final double DIVE_SPEED = 2.4;
 	public static final int DIVE_MAX_TICKS = 60;
 	public static final float DIVE_MIN_DAMAGE = 11f; // v0.17.7 City tier: was 6
-	public static final float DIVE_MAX_DAMAGE = 15f; // v0.17.7 City tier: was 18
+	public static final float DIVE_MAX_DAMAGE = 18f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	/** Extra damage a block of drop. */
-	public static final float DIVE_DAMAGE_PER_BLOCK = 0.25f; // v0.17.7 City tier: was 0.6 (the max from 16 blocks, was 20)
+	public static final float DIVE_DAMAGE_PER_BLOCK = 0.35f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 0.25 -- 18 from 20 blocks, as before; short drops keep the 11 they start at
 	public static final double DIVE_RADIUS = 4.0;
 	public static final float DIVE_COST = 10f;
 	public static final int DIVE_COOLDOWN = 160;

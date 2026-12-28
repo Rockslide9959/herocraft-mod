@@ -6,6 +6,11 @@
 > gone. The `MAX_HIT` caps that read `PowerRank.X.ultimateMax` are now plain constants with the same values (Street 20, City 30,
 > Planet 40, Cosmic 60; Power Armour 10 / 10 / 20), so no damage changed. Everything below is kept as history.
 
+> **v0.18.11: undone.** The user: "the powers that were nerfed into power tiers should go back to their old strengths please". Every
+> number the pass lowered is back (Punisher, Power Armour, Miraculous, Spider-Man, Spin, Max Steel, Undead, Titan Shifter, Quirks,
+> Symbiote, Falcon, Beast Boy, Mutations), and the `MAX_HIT` limits of those powers are gone. What it raised keeps the higher number.
+> Untouched: Black Panther, Super Soldier, Vibranium Shield, Thor, Shazam. Full list: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md).
+
 The user's balance framework. Damage in health points (2 = one heart). Code: `hero/PowerRank.java` (ranges, colours,
 badge, `ofGuideKey` placement). The Guidebook chapter builder (`HeroPackGuide.chapter`) inserts the tier line under a
 placed power's "Primary Power" line, so the Guidebook and the I menu both show it. The Overview chapter has a
