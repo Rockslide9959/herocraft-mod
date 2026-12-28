@@ -137,7 +137,7 @@ public final class IronManSuitCall {
 	/**
 	 * v0.18.11 (user: it was C): H tapped with no Iron Man suit on, the whole of it and in this order ({@code IronManHKey}):
 	 * <ol>
-	 *   <li>a Mk XII folded into your chest unit grows back on ({@code NanoUnit});</li>
+	 *   <li>a Mk XII dissolved into your clothes comes back on ({@code NanoUnit});</li>
 	 *   <li>falling, a parked Era III suit that can still reach you;</li>
 	 *   <li>a suit of yours that a squad mate or your dog has (the one sent last): off them and onto you ({@code SentryLend.takeBack});</li>
 	 *   <li>Micro-Repeaters worn: they own the call ({@link #repeaterKey});</li>

@@ -221,7 +221,7 @@ public final class NanoPerf implements ClientModInitializer {
 			wear(p, "mark_12");
 			NanoUnit.fold(p);
 			NanoClip c = NanoClip.of(p);
-			p.setAttached(ModAttachments.NANO_CLIP, new NanoClip(false, c.kind(), c.start() - Math.round(NanoClip.DOWN_DONE * 20) - 4, 0L, 0f, false));
+			p.setAttached(ModAttachments.NANO_CLIP, new NanoClip(false, c.kind(), c.start() - Math.round(NanoUnit.SHIFT * 20) - 4, 0L, 0f, false));
 			NanoUnit.tick(p);
 		}
 		p.setAttached(ModAttachments.NANO_CLIP, NanoClip.idle(true));
@@ -250,8 +250,8 @@ public final class NanoPerf implements ClientModInitializer {
 			boolean first = v == 1;
 			String w = first ? " 1st" : " 3rd";
 			at(at0, () -> mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_FRONT));
-			clip("nano up" + w, NanoPerf::folded, NanoUnit::unfold, 25, 92, true);
-			clip("nano down" + w, p -> { }, NanoUnit::fold, 5, 56, true);
+			clip("nano up" + w, NanoPerf::folded, NanoUnit::unfold, 25, 38, true);
+			clip("nano down" + w, p -> { }, NanoUnit::fold, 5, 38, true);
 			clip("Mk VII call" + w, p -> {
 				if (NanoUnit.has(p)) {
 					NanoUnit.unfold(p);
@@ -273,8 +273,8 @@ public final class NanoPerf implements ClientModInitializer {
 		at(at0, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		at(at0 + 5, () -> server(p -> { folded(p); }));
 		at(at0 + 30, () -> server(NanoUnit::unfold));
-		at(at0 + 64, () -> refuseOver = bytes);
-		at(at0 + 74, () -> {
+		at(at0 + 40, () -> refuseOver = bytes);
+		at(at0 + 50, () -> {
 			refuseOver = -1;
 			say("still running after refusals over " + bytes);
 		});

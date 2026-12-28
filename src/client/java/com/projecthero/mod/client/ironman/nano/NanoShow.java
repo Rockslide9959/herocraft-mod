@@ -9,20 +9,21 @@ import com.projecthero.mod.ironman.suit.EraFour;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.11: a player's nanotech as it is drawn: the clip, whose suit it is, how fast it runs and which parts there are nanites for. The Mk XII
- * runs its own clip at its own speed (1). An Era IV suit plays the same clip on a faster clock ({@link EraFourUnit}).
+ * v0.18.11: a player's nanotech as it is drawn: the clip, whose suit it is, how fast it runs and which parts there are nanites for. All five
+ * Era IV suits play a clip of the same length, each on a clock of its own ({@link EraFourUnit}). The Mk XII is not one of them: {@link WraithShift}.
  *
  * @param parts bit n: part n of {@code NanoRig.PARTS} is built
  */
 record NanoShow(NanoClip clip, NanoLook look, float speed, int parts) {
 	static final int ALL = 63;
+	/** No nanotech of Era IV on this player. */
+	private static final NanoShow NOTHING = new NanoShow(NanoClip.IDLE, null, 1f, 0);
 	private static final int[] PART = { NaniteView.HEAD, NaniteView.BODY, NaniteView.RIGHT_ARM, NaniteView.LEFT_ARM, NaniteView.LEGS, NaniteView.LEGS };
 
 	static NanoShow of(Player p) {
-		NanoClip c = NanoClip.of(p);
-		EraFourUnit.Clip e;
-		if (c.active() || c.unit() || (e = EraFourUnit.clip(p)).suit().isEmpty() && !EraFour.is(IronManArmor.wornSuitId(p))) {
-			return new NanoShow(c, NanoLook.WRAITH, 1f, ALL);
+		EraFourUnit.Clip e = EraFourUnit.clip(p);
+		if (e.suit().isEmpty() && !EraFour.is(IronManArmor.wornSuitId(p))) {
+			return NOTHING;
 		}
 		String suit = e.suit().isEmpty() ? IronManArmor.wornSuitId(p) : e.suit();
 		int parts = 0;
@@ -38,7 +39,12 @@ record NanoShow(NanoClip clip, NanoLook look, float speed, int parts) {
 	}
 
 	float time(double now) {
-		return speed == 1f ? clip.time(now) : (float) (Math.max(0.0, now - clip.start()) / 20.0 * speed);
+		return (float) (Math.max(0.0, now - clip.start()) / 20.0 * speed);
+	}
+
+	/** Is it a nanotech suit of Era IV at all? */
+	boolean any() {
+		return look != null;
 	}
 
 	boolean active() {

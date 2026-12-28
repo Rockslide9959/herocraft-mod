@@ -29,20 +29,23 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.GameRules;
 
 /**
- * v0.18.11 (user: "I like the nanotechnology suit up build preview, build it please"): the Mk XII's third hold-H choice. The suit folds
- * into a small unit on the chest and a tap of H grows it back.
+ * v0.18.11: the Mk XII's third hold-H choice, Tony's first and simplest nanotech. The suit dissolves into the clothes you are wearing, with
+ * nothing to be seen of it, and a tap of H brings it back (user, 2026-12-28: "so that it doesnt go back into a chest housing unit, make it so
+ * that maybe it dissipates into clothes"). What it looks like is {@code client.ironman.nano.WraithShift}.
  *
- * <p><b>Where the suit is.</b> Always in exactly one place. The unit holds the four real stacks ({@link ModAttachments#NANO_UNIT}: saved
- * with the player, kept through death), their charge and integrity stamped on. Going on, all four are worn from the first tick; coming
- * off they stay worn until the clip's last moment ({@link NanoClip#DOWN_DONE}) and then change over in a single tick. A log-out, a death
- * or a trip to another dimension half-way therefore finds the whole suit on the player.
+ * <p><b>Where the suit is.</b> Always in exactly one place. Packed, the four real stacks are kept in {@link ModAttachments#NANO_UNIT} (saved
+ * with the player, kept through death), their charge and integrity stamped on. Going on, all four are worn from the first tick; coming off
+ * they stay worn until the clip's last moment ({@link #SHIFT}) and then change over in a single tick. A log-out, a death or a trip to another
+ * dimension half-way therefore finds the whole suit on the player.
  *
- * <p><b>Rules.</b> The unit calls only what is in it, never a suit in Sentry Mode, and holds one suit. Charge and integrity stand still
- * in there. <b>Death</b> is as for a worn suit: with keepInventory it stays on, without it the four pieces drop where you died.
- * <b>Losing the power</b>: the pieces go to the inventory (or the feet).
+ * <p><b>Rules.</b> A tap calls only the packed suit, never one in Sentry Mode, and there is room for one. Charge and integrity stand still
+ * meanwhile. <b>Death</b> is as for a worn suit: with keepInventory it stays, without it the four pieces drop where you died. <b>Losing the
+ * power</b>: the pieces go to the inventory (or the feet).
  */
 public final class NanoUnit {
 	public static final String SUIT = EraThree.WRAITH;
+	/** Seconds the suit takes to go on, and to dissolve; what is left of the clip after that is only there for the armour to have arrived everywhere. */
+	public static final float SHIFT = 1.5f, SHIFT_END = 1.7f;
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	/** Hurt, or having hit something, this recently is a fight. */
 	private static final int FIGHT_TICKS = 100;
@@ -67,17 +70,17 @@ public final class NanoUnit {
 
 	// ------------------------------------------------------------------ state
 
-	/** Is a suit folded into this player's unit? (Server side; clients read {@link NanoClip#unit}.) */
+	/** Is a suit packed away in this player's clothes? (Server side; clients read {@link NanoClip#unit}.) */
 	public static boolean has(ServerPlayer p) {
 		return !pieces(p).isEmpty();
 	}
 
-	/** The stacks in the unit. Never change them. */
+	/** The packed stacks. Never change them. */
 	public static List<ItemStack> pieces(ServerPlayer p) {
 		return p.getAttachedOrElse(ModAttachments.NANO_UNIT, List.of());
 	}
 
-	/** Is the suit growing on or flowing back right now? */
+	/** Is the suit going on or dissolving right now? */
 	public static boolean running(ServerPlayer p) {
 		return NanoClip.of(p).running();
 	}
@@ -99,7 +102,7 @@ public final class NanoUnit {
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.nanotech." + key).withStyle(colour), true);
 	}
 
-	// ------------------------------------------------------------------ into the unit
+	// ------------------------------------------------------------------ into the clothes
 
 	/** The hold-H choice Nanotech. False when it can't (with a line saying why). */
 	public static boolean fold(ServerPlayer p) {
@@ -131,7 +134,7 @@ public final class NanoUnit {
 		return true;
 	}
 
-	/** The clip has run back into the unit: the four worn pieces change over, all in this tick. */
+	/** It has dissolved: the four worn pieces change over, all in this tick. */
 	private static boolean stow(ServerPlayer p) {
 		if (!IronManArmor.wearingFullSuit(p, SUIT) || has(p) || IronManEnergy.integrity(p, SUIT) <= 0f) {
 			return false;
@@ -154,20 +157,22 @@ public final class NanoUnit {
 		return true;
 	}
 
-	// ------------------------------------------------------------------ out of it
+	// ------------------------------------------------------------------ and back
 
-	/** Could a tap of H grow the suit back now? */
+	/** Could a tap of H bring the suit back now? */
 	public static boolean ready(ServerPlayer p) {
 		return has(p) && p.isAlive() && !p.isSpectator() && TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p)
 				&& !IronManSuitUpManager.inTransition(p) && !EraThreeCall.coming(p) && !EraThreeCall.onItsWay(p) && !MicroRepeaterCall.locating(p);
 	}
 
-	/** H tapped: out of the unit and onto the player. Other armour goes to the inventory. */
+	/** H tapped: back onto the player. Other armour goes to the inventory. */
 	public static boolean unfold(ServerPlayer p) {
 		if (!ready(p)) {
 			return false;
 		}
 		List<ItemStack> out = empty(p);
+		long now = p.level().getGameTime();
+		show(p, new NanoClip(false, NanoClip.UP, now, fighting(p) ? now : 0L, 0f, false)); // (first: nobody sees the whole suit before it forms)
 		IronManEnergy.loadFromStack(p, SUIT, out.get(0));
 		for (ItemStack s : out) {
 			if (!IronManSuitUpManager.wearClosed(p, s)) {
@@ -175,13 +180,10 @@ public final class NanoUnit {
 			}
 		}
 		p.containerMenu.broadcastChanges();
-		long now = p.level().getGameTime();
-		boolean fight = fighting(p);
-		show(p, new NanoClip(false, NanoClip.UP, now, fight ? now : 0L, fight ? NanoClip.COMBAT_FROM : 0f, false));
 		return true;
 	}
 
-	/** In a fight, hunted or falling: no time for the long version. */
+	/** In a fight, hunted or falling: it has to go faster. */
 	public static boolean fighting(ServerPlayer p) {
 		if (p.fallDistance > FALLING && !p.isInWater()
 				|| p.getLastHurtByMob() != null && p.tickCount - p.getLastHurtByMobTimestamp() < FIGHT_TICKS
@@ -217,7 +219,7 @@ public final class NanoUnit {
 			return;
 		}
 		float t = c.time(p.level().getGameTime());
-		if (c.running() && t >= c.doneAt()) {
+		if (c.running() && t >= SHIFT) {
 			if (c.up()) {
 				say(p, "online", ChatFormatting.AQUA);
 			} else if (!stow(p)) {
@@ -225,7 +227,7 @@ public final class NanoUnit {
 				return;
 			}
 			show(p, c.finished(has(p)));
-		} else if (c.done() && (t >= c.end() || c.up() != IronManArmor.wearingFullSuit(p, SUIT))) {
+		} else if (c.done() && (t >= SHIFT_END || c.up() != IronManArmor.wearingFullSuit(p, SUIT))) {
 			show(p, NanoClip.idle(has(p)));
 		}
 	}

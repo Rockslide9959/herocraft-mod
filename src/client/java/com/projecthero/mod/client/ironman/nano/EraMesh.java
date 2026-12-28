@@ -46,7 +46,6 @@ final class EraMesh extends NanoMesh {
 		ready.clear();
 		ready.put(cells).flip();
 		suit = under;
-		painted = true;
 	}
 
 	@Override

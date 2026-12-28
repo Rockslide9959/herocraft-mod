@@ -10,44 +10,26 @@ import org.joml.Matrix4f;
 import java.util.Arrays;
 
 /**
- * v0.18.11 Mk XII nanotech: one moment of the clip as finished flat pieces in the body parts' own space. {@link NanoPainter} works it out
+ * v0.18.11 Era IV nanotech: one moment of the clip as finished flat pieces in the body parts' own space. {@link NanoPainter} works it out
  * off the render thread; drawing it only puts the parts' poses on it, so it can be drawn for as many frames and views as the moment lasts.
  */
 class NanoMesh {
-	/** The middle of the white patch in {@link NanoBody}'s pictures (a corner no body part of a skin uses): pieces that carry their whole colour themselves. */
+	/** The middle of the white patch (any spot of a picture that is all white): pieces that carry their whole colour themselves. */
 	static final float WHITE_U = 60 / 64f, WHITE_V = .5f;
-
-	/** The picture of this moment (128 x 128 ABGR, laid out like a skin at two pixels to one), if it has one of its own: the armour breaking up. */
-	int[] pixels;
-	boolean painted;
 
 	/** How far the chest unit's light is up. */
 	float unitLight;
-	/** The colour of its light and of the glow round hot pieces. */
-	int unitHue, haloHue;
-	int quads, halos;
-	private float[] at = new float[12 * 256], normal = new float[3 * 256], uv = new float[4 * 256], halo = new float[4 * 256];
+	/** The colour of its light. */
+	int unitHue;
+	int quads;
+	private float[] at = new float[12 * 256], normal = new float[3 * 256], uv = new float[4 * 256];
 	private int[] argb = new int[256];
-	private byte[] part = new byte[256], haloPart = new byte[256];
+	private byte[] part = new byte[256];
 	private short[] hot = new short[256];
 
 	void clear() {
-		quads = halos = 0;
-		painted = false;
+		quads = 0;
 		unitLight = 0f;
-	}
-
-	/** Gives this moment a picture of its own, clear but for the white patch. */
-	int[] paint() {
-		if (pixels == null) {
-			pixels = new int[128 * 128];
-		}
-		Arrays.fill(pixels, 0);
-		for (int y = 60; y < 68; y++) {
-			Arrays.fill(pixels, y * 128 + 116, y * 128 + 124, -1);
-		}
-		painted = true;
-		return pixels;
 	}
 
 	/** Four corners out of scratch arrays, one colour; hot 0..240 = at least this much block light (over 96: full brightness whichever way it faces). */
@@ -85,19 +67,6 @@ class NanoMesh {
 		argb[i] = colour;
 		part[i] = (byte) p;
 		hot[i] = (short) light;
-	}
-
-	void light(int p, float x, float y, float z, float strength) {
-		int i = halos++;
-		if (i == haloPart.length) {
-			halo = Arrays.copyOf(halo, i * 8);
-			haloPart = Arrays.copyOf(haloPart, i * 2);
-		}
-		halo[i * 4] = x;
-		halo[i * 4 + 1] = y;
-		halo[i * 4 + 2] = z;
-		halo[i * 4 + 3] = strength;
-		haloPart[i] = (byte) p;
 	}
 
 	/** @param lens the view from inside: leave out what would sit over the wearer's own eyes */
@@ -181,47 +150,6 @@ class NanoMesh {
 				add.addVertex(m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
 						m.m02() * a + m.m12() * b + m.m22() * c + m.m32(), -1, j == 0 || j == 3 ? u0 : u1, j < 2 ? v0 : v1, 0, 0xF000F0, 0f, 1f, 0f);
 			}
-		}
-	}
-
-	private static final float HALO = 2.5f / 16f;
-
-	private static void corner(VertexConsumer add, float x, float y, float z, int colour, float u, float v) {
-		add.addVertex(x, y, z, colour, u, v, 0, 0xF000F0, 0f, 1f, 0f);
-	}
-
-	/** The glow: one round light facing the camera in front of each hot piece, added to what is behind it. */
-	void halos(VertexConsumer add, Matrix4f[] pose, boolean lens) {
-		int red = haloHue >> 16 & 255, green = haloHue >> 8 & 255, blue = haloHue & 255;
-		for (int i = 0; i < halos; i++) {
-			int p = haloPart[i];
-			if (lens && p == NanoRig.HEAD) {
-				continue;
-			}
-			Matrix4f m = pose[p];
-			float a = halo[i * 4], b = halo[i * 4 + 1], c = halo[i * 4 + 2], s = Math.min(1f, halo[i * 4 + 3] * .9f);
-			float x = m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), y = m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
-					z = m.m02() * a + m.m12() * b + m.m22() * c + m.m32();
-			float flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
-			float rx = -z * flat * HALO, rz = x * flat * HALO; // to the side
-			float ux = -x * y * flat * len * HALO, uy = len / flat * HALO, uz = -z * y * flat * len * HALO; // up the screen
-			int colour = 0xFF000000 | (int) (red * s) << 16 | (int) (green * s + .5f) << 8 | (int) (blue * s + .5f);
-			if (lens) { // in nine pieces: only what is too near the eye goes, not the whole glow
-				for (int n = 0; n < 9; n++) {
-					float u = n % 3 / 3f, v = n / 3 / 3f, a0 = u * 2 - 1, b0 = v * 2 - 1, a1 = a0 + 2 / 3f, b1 = b0 + 2 / 3f, am = a0 + 1 / 3f, bm = b0 + 1 / 3f;
-					if (!CullingBufferSource.hides(x + rx * am + ux * bm, y + uy * bm, z + rz * am + uz * bm, 0f, 1f, 0f)) {
-						corner(add, x + rx * a0 + ux * b0, y + uy * b0, z + rz * a0 + uz * b0, colour, u, 1 - v);
-						corner(add, x + rx * a1 + ux * b0, y + uy * b0, z + rz * a1 + uz * b0, colour, u + 1 / 3f, 1 - v);
-						corner(add, x + rx * a1 + ux * b1, y + uy * b1, z + rz * a1 + uz * b1, colour, u + 1 / 3f, 2 / 3f - v);
-						corner(add, x + rx * a0 + ux * b1, y + uy * b1, z + rz * a0 + uz * b1, colour, u, 2 / 3f - v);
-					}
-				}
-				continue;
-			}
-			add.addVertex(x - rx - ux, y - uy, z - rz - uz, colour, 0f, 1f, 0, 0xF000F0, 0f, 1f, 0f);
-			add.addVertex(x + rx - ux, y - uy, z + rz - uz, colour, 1f, 1f, 0, 0xF000F0, 0f, 1f, 0f);
-			add.addVertex(x + rx + ux, y + uy, z + rz + uz, colour, 1f, 0f, 0, 0xF000F0, 0f, 1f, 0f);
-			add.addVertex(x - rx + ux, y + uy, z - rz + uz, colour, 0f, 0f, 0, 0xF000F0, 0f, 1f, 0f);
 		}
 	}
 

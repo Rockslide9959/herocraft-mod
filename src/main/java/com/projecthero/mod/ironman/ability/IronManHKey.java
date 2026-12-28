@@ -47,7 +47,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Mk III</td><td>helmet</td><td>1.5 s: folds into its case</td><td>the same</td></tr>
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>Mk IV (sealed helmet)</td><td>power selector</td><td>3 s: emergency eject</td><td>the same</td></tr>
- *   <tr><td>No suit on, a Mk XII in the chest unit</td><td>it grows out of the unit ({@link com.projecthero.mod.ironman.nano.NanoUnit})</td><td>as the next row</td><td>as the next row</td></tr>
+ *   <tr><td>No suit on, a Mk XII dissolved into the clothes</td><td>it comes back ({@link com.projecthero.mod.ironman.nano.NanoUnit})</td><td>as the next row</td><td>as the next row</td></tr>
  *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: list of parked suits</td><td><b>tap</b>: power selector; hold: as below</td></tr>
  *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: the list</td><td><b>tap</b>, in a suit or not:
  *       off them, back to Sentry Mode; hold: as above</td></tr>

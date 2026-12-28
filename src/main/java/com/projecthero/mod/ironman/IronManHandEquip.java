@@ -85,7 +85,7 @@ public final class IronManHandEquip {
 			return true;
 		}
 		if (com.projecthero.mod.ironman.nano.NanoClip.of(player).running() || com.projecthero.mod.ironman.nanite.EraFourUnit.running(player)) {
-			return true; // v0.18.11: the Mk XII growing out of its chest unit or back into it
+			return true; // v0.18.11: the Mk XII dissolving into the clothes or coming back
 		}
 		return player instanceof ServerPlayer sp && (com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(sp)
 				// v0.17.7 (user): the Mk III attache unfold, and its fold animation while the Shift+C hold runs

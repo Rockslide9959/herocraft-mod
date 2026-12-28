@@ -46,11 +46,7 @@ final class EraPainter extends NanoPainter {
 		whiteV = EraMesh.WHITE_DOWN;
 	}
 
-	static boolean draws(NanoLook look) {
-		return look.mark >= 16 && look.mark <= 20;
-	}
-
-	/** A clip of these suits in its own seconds, 0 the bare wearer: {@code t} is on the Mk XII's clock (4 s), and a suit-down runs back. */
+	/** A clip of these suits in its own seconds, 0 the bare wearer: {@code t} is on the clip's common clock (4 s), and a suit-down runs back. */
 	static double seconds(NanoLook look, double t, boolean down) {
 		double k = NanoRig.cl(t / com.projecthero.mod.ironman.nano.NanoClip.UP_DONE);
 		return LONG[look.mark - 16] * (down ? 1 - k : k);
@@ -71,8 +67,6 @@ final class EraPainter extends NanoPainter {
 		m = look.mark - 16;
 		when = at.when[m];
 		t = seconds(look, t, down);
-		haloGain = 0f; // the picture brings its own light
-		super.lamp = true; // and all colours are right already
 		prepare();
 		for (int i = 0; i < 6; i++) {
 			low[i] = .05;
@@ -102,7 +96,6 @@ final class EraPainter extends NanoPainter {
 			}
 			((EraMesh) out).done(under);
 		}
-		out.painted = true;
 		layers();
 		switch (m) {
 			case 1 -> crest();
@@ -625,19 +618,14 @@ final class EraPainter extends NanoPainter {
 	// ---------------------------------------------------------------- the chest unit
 
 	/** It waits lit, opens, and as the breastplate comes it rides up on it and closes; at the very end it sinks in and the suit's own reactor lights up. */
-	@Override
-	void unit(double clear, boolean idle) {
-		if (idle) {
-			super.unit(clear, true);
-			return;
-		}
+	void unit() {
 		double up = NanoRig.sm((t - RIDE[m]) / RIDES[m]), wake = m == 1 ? .26 : .02, k = NanoRig.sm((t - wake) / .12), q = (t - wake - .08) / .06;
 		double open = k * (1 - up), lit = .82 + .18 * k + .6 * Math.exp(-q * q);
 		if (!built(BODY)) { // too few nanites for a breastplate: the unit stays where it is
 			open = k * (1 - NanoRig.sm((t - LONG[m] * .7) / .2));
 			up = 0;
 		}
-		double high = REST + (WORN - REST) * up + clear;
+		double high = REST + (WORN - REST) * up;
 		if (m == 0) {
 			high += up * Math.max(0, top[BODY] - parts[BODY].outer()); // with the chest that swells under it
 		} else if (m == 1 && !down) {

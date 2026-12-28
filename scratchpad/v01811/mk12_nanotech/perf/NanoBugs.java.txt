@@ -58,7 +58,7 @@ final class NanoBugs {
 			var g = java.util.Arrays.stream(net.minecraft.client.renderer.texture.TextureManager.class.getDeclaredFields()).filter(x -> x.getType() == Map.class).findFirst().orElseThrow(); // its name differs in the finished jar
 			g.setAccessible(true);
 			for (Object id : ((Map<?, ?>) g.get(mc.getTextureManager())).keySet()) {
-				if (id.toString().startsWith("projecthero:nano/")) {
+				if (id.toString().startsWith("projecthero:nano/") || id.toString().startsWith("projecthero:dynamic/wraith/")) {
 					pictures++;
 				}
 			}
@@ -77,29 +77,29 @@ final class NanoBugs {
 
 	static void plan(Minecraft mc) {
 		NanoPerf.at(NanoPerf.now(), () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-		one(mc, "up, nothing", true, 92, () -> { });
-		one(mc, "down, nothing", false, 86, () -> { });
+		one(mc, "up, nothing", true, 44, () -> { });
+		one(mc, "down, nothing", false, 44, () -> { });
 		one(mc, "up, turned back at once", true, 8, srv(NanoUnit::fold));
-		one(mc, "up, inventory open", true, 40, () -> mc.setScreen(new InventoryScreen(mc.player)));
-		one(mc, "down, inventory open", false, 14, () -> mc.setScreen(new InventoryScreen(mc.player)));
-		one(mc, "up, first person", true, 30, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-		one(mc, "down, first person", false, 20, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-		one(mc, "up, other chestplate", true, 45, srv(p -> p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor("mark_vii", ArmorItem.Type.CHESTPLATE)))));
-		one(mc, "down, helmet gone", false, 20, srv(p -> p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY)));
-		one(mc, "up, spectator and back", true, 45, srv(p -> {
+		one(mc, "up, inventory open", true, 14, () -> mc.setScreen(new InventoryScreen(mc.player)));
+		one(mc, "down, inventory open", false, 10, () -> mc.setScreen(new InventoryScreen(mc.player)));
+		one(mc, "up, first person", true, 12, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		one(mc, "down, first person", false, 10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		one(mc, "up, other chestplate", true, 14, srv(p -> p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor("mark_vii", ArmorItem.Type.CHESTPLATE)))));
+		one(mc, "down, helmet gone", false, 10, srv(p -> p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY)));
+		one(mc, "up, spectator and back", true, 14, srv(p -> {
 			p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 			p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 		}));
-		one(mc, "up, hurt", true, 30, srv(p -> p.hurt(p.damageSources().generic(), 1f)));
-		one(mc, "up, invisible", true, 45, srv(p -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 30))));
-		one(mc, "up, nether", true, 45, srv(p -> go(p, Level.NETHER)));
-		one(mc, "down, back to the overworld", false, 20, srv(p -> go(p, Level.OVERWORLD)));
-		one(mc, "up, resource packs reloaded", true, 30, mc::reloadResourcePacks);
+		one(mc, "up, hurt", true, 12, srv(p -> p.hurt(p.damageSources().generic(), 1f)));
+		one(mc, "up, invisible", true, 14, srv(p -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 30))));
+		one(mc, "up, nether", true, 14, srv(p -> go(p, Level.NETHER)));
+		one(mc, "down, back to the overworld", false, 10, srv(p -> go(p, Level.OVERWORLD)));
+		one(mc, "up, resource packs reloaded", true, 12, mc::reloadResourcePacks);
 		NanoPerf.advance(200);
-		one(mc, "down, resource packs reloaded", false, 14, mc::reloadResourcePacks);
+		one(mc, "down, resource packs reloaded", false, 10, mc::reloadResourcePacks);
 		NanoPerf.advance(200);
 		for (boolean up : new boolean[] { true, false }) {
-			one(mc, "dies, up " + up, up, 24, srv(p -> p.kill()));
+			one(mc, "dies, up " + up, up, 12, srv(p -> p.kill()));
 			NanoPerf.at(NanoPerf.now(), () -> mc.player.respawn());
 			NanoPerf.advance(40);
 			NanoPerf.at(NanoPerf.now(), () -> state(mc, "respawned"));
@@ -107,13 +107,13 @@ final class NanoBugs {
 		for (int i = 0; i < 6; i++) { // again and again: nothing may pile up
 			int k = i;
 			NanoPerf.at(NanoPerf.now(), () -> System.gc());
-			one(mc, "again " + i, k % 2 == 0, k % 2 == 0 ? 92 : 86, () -> { });
+			one(mc, "again " + i, k % 2 == 0, 44, () -> { });
 		}
 		// last: log out in the middle of it
 		int t = NanoPerf.now();
 		NanoPerf.at(t, () -> NanoPerf.server(NanoPerf::folded));
 		NanoPerf.at(t + 12, () -> NanoPerf.server(NanoUnit::unfold));
-		NanoPerf.at(t + 50, () -> {
+		NanoPerf.at(t + 24, () -> {
 			System.out.println("[PERF] BUGS leaving the world half-way");
 			mc.level.disconnect();
 			mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen());

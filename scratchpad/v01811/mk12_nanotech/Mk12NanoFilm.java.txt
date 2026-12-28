@@ -276,7 +276,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			wear(p, "mark_12");
 			NanoUnit.fold(p);
 			NanoClip c = NanoClip.of(p);
-			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, new NanoClip(false, c.kind(), c.start() - Math.round(NanoClip.DOWN_DONE * 20) - 4, 0L, 0f, false));
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, new NanoClip(false, c.kind(), c.start() - Math.round(NanoUnit.SHIFT * 20) - 4, 0L, 0f, false));
 			NanoUnit.tick(p);
 		}
 		p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.idle(true));
@@ -348,21 +348,18 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			wear(p, "mark_12");
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.IDLE);
 		});
-		Runnable unit = () -> server(mc, Mk12NanoFilm::ready);
-		take(mc, "up_front", "Mk XII nanotech suit-up", 100, () -> { third(mc, 28, 2.75, 1.4, .98); unit.run(); }, up);
-		take(mc, "up_side", "", 112, () -> { third(mc, 80, 1.75, 1.6, 1.3); unit.run(); }, up);
-		take(mc, "under_close", "Under-armour, close", 70, () -> { third(mc, 26, 1.75, 1.45, 1.12); unit.run(); }, up);
-		take(mc, "under_down", "Under-armour going, close", 90, () -> { third(mc, 26, 1.75, 1.45, 1.12); worn.run(); }, down);
-		take(mc, "up_pixels_back", "", 106, () -> { third(mc, 206, 2.45, 1.35, .78); unit.run(); }, up);
-		take(mc, "up_back", "From behind", 112, () -> { third(mc, 205, 2.75, 1.55, .98); unit.run(); }, up);
-		take(mc, "up_close", "Close up", 112, () -> { third(mc, 24, 1.65, 1.6, 1.38); unit.run(); }, up);
-		take(mc, "up_first", "First person", 112, () -> { first(mc, 8); unit.run(); }, up);
-		take(mc, "down_front", "Suit-down", 100, () -> { third(mc, 28, 2.75, 1.4, .98); worn.run(); }, down);
-		take(mc, "down_back", "Suit-down from behind", 100, () -> { third(mc, 205, 2.75, 1.55, .98); worn.run(); }, down);
-		take(mc, "down_first", "Suit-down, first person", 96, () -> { first(mc, 8); worn.run(); }, down);
-		take(mc, "combat", "In a fight: 1.7 s", 60, () -> {
+		Runnable packed = () -> server(mc, Mk12NanoFilm::ready);
+		take(mc, "up_front", "Mk XII nanotech: back on", 46, () -> { third(mc, 28, 2.75, 1.4, .98); packed.run(); }, up);
+		take(mc, "up_back", "Back on, from behind", 46, () -> { third(mc, 205, 2.75, 1.55, .98); packed.run(); }, up);
+		take(mc, "up_close", "Back on, close", 46, () -> { third(mc, 24, 1.65, 1.6, 1.38); packed.run(); }, up);
+		take(mc, "up_first", "Back on, first person", 46, () -> { first(mc, 8); packed.run(); }, up);
+		take(mc, "down_front", "Mk XII nanotech: into the clothes", 46, () -> { third(mc, 28, 2.75, 1.4, .98); worn.run(); }, down);
+		take(mc, "down_back", "Into the clothes, from behind", 46, () -> { third(mc, 205, 2.75, 1.55, .98); worn.run(); }, down);
+		take(mc, "down_first", "Into the clothes, first person", 46, () -> { first(mc, 8); worn.run(); }, down);
+		take(mc, "down_close", "Into the clothes, close", 46, () -> { third(mc, 24, 1.65, 1.6, 1.38); worn.run(); }, down);
+		take(mc, "combat", "In a fight: 0.7 s", 34, () -> {
 			third(mc, 40, 3.2, 1.6, 1.0);
-			unit.run();
+			packed.run();
 			server(mc, p -> {
 				var z = EntityType.HUSK.create(p.serverLevel());
 				Vec3 v = b(-1.2, 0, -5.5);
@@ -374,9 +371,9 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			p.setLastHurtByMob(p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p.getBoundingBox().inflate(9)).get(0));
 			NanoUnit.unfold(p);
 		}));
-		take(mc, "combat_first", "In a fight, first person", 60, () -> {
+		take(mc, "combat_first", "In a fight, first person", 34, () -> {
 			first(mc, 5);
-			unit.run();
+			packed.run();
 			server(mc, p -> p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p.getBoundingBox().inflate(16)).forEach(net.minecraft.world.entity.Entity::discard));
 		}, () -> server(mc, p -> {
 			p.fallDistance = 5f;
@@ -413,12 +410,12 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				mc.resizeDisplay();
 			});
 		}
-		take(mc, "chestplate", "Over an iron chestplate", 124, () -> {
+		take(mc, "chestplate", "An iron chestplate goes to the inventory", 46, () -> {
 			third(mc, 24, 2.3, 1.6, 1.2);
-			unit.run();
+			packed.run();
 			server(mc, p -> p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)));
 		}, up);
-		take(mc, "cloaked", "Folding away out of the cloak", 90, () -> {
+		take(mc, "cloaked", "Out of the cloak and off", 46, () -> {
 			third(mc, 28, 3.2, 1.5, 1.0);
 			worn.run();
 			server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(p, com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK));
@@ -426,9 +423,9 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			p.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 			System.out.println("[HARNESS] cloaked " + com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(p) + ", folds " + NanoUnit.fold(p));
 		}));
-		take(mc, "ride", "On a horse, hit midway", 124, () -> {
+		take(mc, "ride", "On a horse, hit midway", 46, () -> {
 			third(mc, 40, 4.6, 2.4, 1.6);
-			unit.run();
+			packed.run();
 			server(mc, p -> {
 				var h = EntityType.HORSE.create(p.serverLevel());
 				Vec3 v = b(0, 0, 0);
@@ -441,7 +438,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			});
 		}, up);
 		if (only.isEmpty() || only.contains("ride")) {
-			at(at0 - 174 + 32 + 45, () -> server(mc, p -> p.hurt(p.damageSources().magic(), 3f)));
+			at(at0 - 96 + 32 + 15, () -> server(mc, p -> p.hurt(p.damageSources().magic(), 3f)));
 			at(at0 - 20, () -> server(mc, p -> {
 				var h = p.getVehicle();
 				p.stopRiding();
@@ -451,7 +448,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 				go(p, b(0, 0, 0), 180f);
 			}));
 		}
-		// another player, slim arms, sneaking and walking, a chestplate over the unit
+		// another player, slim arms, sneaking and walking, a chestplate
 		take(mc, "other", "Another player: slim arms, a chestplate, sneaking", 170, () -> {
 			third(mc, 0, 1, 1, 1);
 			cam(b(0, 1.7, 0.5), b(0, 1.0, -4));
@@ -540,7 +537,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			}
 		}));
 		String[] lights = only.contains("quick") ? new String[] { "day" } : new String[] { "day", "night", "torch", "shade" };
-		double[] moments = { -1, .85, 1.28, 1.60, 2.38, 2.90, 3.50, 10 };
+		double[] moments = { -1, .15, .45, .75, 1.05, 1.35, 1.45, 10 };
 		int t = t0 + 40;
 		for (int l = 0; l < lights.length; l++) {
 			int li = l;

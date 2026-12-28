@@ -3,7 +3,7 @@ package com.projecthero.mod.client.ironman.nano;
 /**
  * v0.18.11 (user: "they need to look like how they look like in the movies and comics"): the chest units of the nanotech suits, each with its
  * suit packed away in it; as the suit closes the unit sinks into the breastplate and the reactor painted there takes over. Flat, a thin frame round a big light. The Mk XVII's is the film's (Infinity War); the XVI's, XVIII's, XIX's and XX's follow
- * their suit's chest in the comics; the Mk XII has none there and is ours. Every unit is a pile of flat pieces ({@link Slab}); x to the wearer's
+ * their suit's chest in the comics. Every unit is a pile of flat pieces ({@link Slab}); x to the wearer's
  * right, y up from the unit's middle, heights in px off the chest. The same file as in {@code scratchpad/v01811/nanotech_era/previews_v2}.
  */
 final class NanoUnits {
@@ -18,7 +18,7 @@ final class NanoUnits {
 		// two lights follow the picture and the comic instead of the suit's glow: the film unit's mint, the Endo-Sym's sky blue
 		if (mark == 17) hot = new float[] { .24f, .80f, .82f }; if (mark == 18) hot = new float[] { .22f, .66f, 1f };
 		NanoUnits u = new NanoUnits(s, y, clear, open, lit, sink, hot);
-		switch (mark) { case 12 -> u.wraith(); case 16 -> u.extremis(); case 17 -> u.bleedingEdge(); case 18 -> u.endoSym(); case 19 -> u.modelPrime(); default -> u.godkiller(); }
+		switch (mark) { case 16 -> u.extremis(); case 17 -> u.bleedingEdge(); case 18 -> u.endoSym(); case 19 -> u.modelPrime(); default -> u.godkiller(); }
 	}
 
 	private void put(double[][] p, double lo, double hi, double bev, float[] c, float[] e) { double[][] q = new double[p.length][]; for (int i = 0; i < p.length; i++) q[i] = new double[] { p[i][0], y + p[i][1] }; s.at(q, bs + lo - down * Math.min(1, lo + .3), bs + hi - down, bev, c, e); }
@@ -87,13 +87,4 @@ final class NanoUnits {
 		for (int a = -1; a <= 1; a += 2) { double x = a * (2.98 + o), z = .82 + o * .4; put(round(x, z, .72, 8), .02, .34, .06, GOLD, light(.55, 0)); put(round(x, z, .42, 8), .32, .37, .02, BLACK, null); }
 	}
 
-	/** Mk XII: no such unit in the films or comics; ours. The film unit's outline without its horns, black, and only a red V and a slit lit. */
-	private void wraith() {
-		float[] blue = { .030f, .038f, .062f };
-		put(new double[][] { { -1.35, 1.95 }, { 1.35, 1.95 }, { 2.08, 1.30 }, { .34, -2.45 }, { -.34, -2.45 }, { -2.08, 1.30 } }, 0, .30, .10, BLACK, null);
-		both(shift(new double[][] { { .30, 1.98 }, { 1.42, 1.98 }, { 2.22, 1.28 }, { 1.72, .92 }, { 1.18, 1.44 }, { .30, 1.44 } }, o, o), .20, .46, .08, blue, null);
-		both(bar(1.50, 1.02, .20, -1.95, .36), .26, .42, .04, STEEL, light(.62, .02));
-		put(new double[][] { { -.62, 1.00 }, { .62, 1.00 }, { .74, .72 }, { 0, -.92 }, { -.74, .72 } }, .26, .44, .05, STEEL, light(.85, .12));
-		put(new double[][] { { -.30, .70 }, { .30, .70 }, { 0, -.36 } }, .42, .50, .03, STEEL, light(1.0, .45));
-	}
 }

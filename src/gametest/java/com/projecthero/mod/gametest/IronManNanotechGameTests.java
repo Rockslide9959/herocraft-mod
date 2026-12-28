@@ -33,13 +33,13 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.AABB;
 
 /**
- * v0.18.11 Mk XII nanotech: into the chest unit, out of it, saving, death, power loss -- and at every step exactly four suit pieces in the
+ * v0.18.11 Mk XII nanotech: into the clothes, and back, saving, death, power loss -- and at every step exactly four suit pieces in the
  * world. The clip is moved on by dating its start back, so nothing here waits on the server's clock.
  */
 public class IronManNanotechGameTests implements FabricGameTest {
 	private static final String SUIT = EraThree.WRAITH;
 
-	/** Every piece of the suit there is: worn, carried, in the unit, lying about. */
+	/** Every piece of the suit there is: worn, carried, packed, lying about. */
 	private static int pieces(GameTestHelper h, ServerPlayer p) {
 		int n = NanoUnit.pieces(p).size();
 		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
@@ -65,14 +65,14 @@ public class IronManNanotechGameTests implements FabricGameTest {
 
 	private static void folded(GameTestHelper h, ServerPlayer p) {
 		h.assertTrue(NanoUnit.fold(p), "Nanotech picked");
-		skip(p, NanoClip.DOWN_DONE + 0.1);
-		h.assertTrue(NanoUnit.has(p), "in the unit");
+		skip(p, NanoUnit.SHIFT + 0.1);
+		h.assertTrue(NanoUnit.has(p), "packed");
 		skip(p, 1);
-		h.assertTrue(!NanoClip.of(p).active() && NanoClip.of(p).unit(), "only the unit is left to see");
+		h.assertTrue(!NanoClip.of(p).active() && NanoClip.of(p).unit(), "and the clip is over");
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void foldsIntoTheUnitAndGrowsBackTheSameSuit(GameTestHelper h) {
+	public void dissolvesAndComesBackTheSameSuit(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
 		p.getItemBySlot(EquipmentSlot.CHEST).set(DataComponents.CUSTOM_NAME, Component.literal("Ghost"));
 		IronManEnergy.setIntegrity(p, SUIT, 777f);
@@ -80,25 +80,25 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "cloaked");
 		h.assertTrue(NanoUnit.fold(p) && !EraOneMk5Cloak.cloaked(p), "folding ends the cloak");
 		h.assertFalse(NanoUnit.fold(p), "not twice at once");
-		skip(p, 1.5);
-		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p), "still worn while it runs off");
+		skip(p, 0.7);
+		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p), "still worn while it dissolves");
 		h.assertTrue(pieces(h, p) == 4, "four pieces: " + pieces(h, p));
-		skip(p, NanoClip.DOWN_DONE - 1.5 - 0.1);
+		skip(p, NanoUnit.SHIFT - 0.7 - 0.1);
 		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p), "to the last moment");
 		skip(p, 0.2);
-		h.assertTrue(NanoUnit.has(p) && !IronManArmor.wearingAnyIronMan(p) && TonyStark.activeSuitId(p).isEmpty(), "into the unit, all at once");
+		h.assertTrue(NanoUnit.has(p) && !IronManArmor.wearingAnyIronMan(p) && TonyStark.activeSuitId(p).isEmpty(), "gone, all at once");
 		h.assertTrue(pieces(h, p) == 4, "four pieces: " + pieces(h, p));
 		skip(p, 1);
 		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
 		tapH(p, false);
 		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p), "tap H: worn from the first moment");
 		h.assertTrue(p.getInventory().contains(new ItemStack(Items.DIAMOND_CHESTPLATE)), "the other chestplate is in the inventory");
-		h.assertTrue(NanoClip.of(p).up() && NanoClip.of(p).running() && NanoClip.of(p).from() == 0f, "the long version, in peace");
+		h.assertTrue(NanoClip.of(p).up() && NanoClip.of(p).running() && NanoClip.of(p).from() == 0f, "the whole way, in peace");
 		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), 777) && near(IronManEnergy.energy(p, SUIT), 321),
 				"integrity and energy kept: " + IronManEnergy.integrity(p, SUIT) + " / " + IronManEnergy.energy(p, SUIT));
 		h.assertTrue("Ghost".equals(p.getItemBySlot(EquipmentSlot.CHEST).getHoverName().getString()), "and the piece's own data");
 		h.assertTrue(pieces(h, p) == 4, "four pieces: " + pieces(h, p));
-		skip(p, NanoClip.UP_DONE + 0.05);
+		skip(p, NanoUnit.SHIFT + 0.05);
 		h.assertTrue(NanoClip.of(p).done(), "online");
 		skip(p, 2);
 		h.assertTrue(NanoClip.of(p).equals(NanoClip.IDLE), "and over");
@@ -114,8 +114,8 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		wear(p, SUIT);
 		folded(h, p);
 		wear(p, SUIT);
-		h.assertFalse(NanoUnit.fold(p), "one suit to a unit");
-		h.assertFalse(NanoUnit.unfold(p), "and none grows over a worn suit");
+		h.assertFalse(NanoUnit.fold(p), "one suit at a time");
+		h.assertFalse(NanoUnit.unfold(p), "and none comes back over a worn suit");
 		h.assertTrue(NanoUnit.has(p), "it stays where it is");
 		wear(p, EraThree.SENTINEL);
 		h.assertFalse(NanoUnit.fold(p), "the Mk XII only");
@@ -127,7 +127,7 @@ public class IronManNanotechGameTests implements FabricGameTest {
 	public void aFoldCutShortLeavesTheSuitOn(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
 		h.assertTrue(NanoUnit.fold(p), "folding");
-		skip(p, 1);
+		skip(p, 0.5);
 		ItemStack helmet = p.getItemBySlot(EquipmentSlot.HEAD).copy();
 		p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
 		p.getInventory().add(helmet);
@@ -145,12 +145,11 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		p.setLastHurtByMob(EraThreeTestKit.mob(h, p.position().add(2, 0, 3)));
 		tapH(p, false);
 		NanoClip c = NanoClip.of(p);
-		h.assertTrue(c.up() && c.from() == NanoClip.COMBAT_FROM && c.rush() != 0L, "the combat version");
-		double secs = (NanoClip.UP_DONE - NanoClip.COMBAT_FROM) / NanoClip.RUSH;
-		h.assertTrue(secs > 1.6 && secs < 2.0 && Math.abs(c.time(c.start() + secs * 20) - NanoClip.UP_DONE) < 0.05, "1.7 s: " + secs);
-		h.assertTrue(NanoClip.UP_DONE == 4f && NanoClip.DOWN_DONE == 4f && NanoClip.UP_END - NanoClip.UP_DONE < 0.3f && NanoClip.DOWN_END - NanoClip.DOWN_DONE < 0.3f,
-				"in peace four seconds each way, with no long tail");
-		skip(p, 1);
+		h.assertTrue(c.up() && c.from() == 0f && c.rush() != 0L, "the combat version");
+		double secs = NanoUnit.SHIFT / NanoClip.RUSH;
+		h.assertTrue(secs > 0.5 && secs < 0.9 && Math.abs(c.time(c.start() + secs * 20) - NanoUnit.SHIFT) < 0.05, "0.7 s: " + secs);
+		h.assertTrue(NanoUnit.SHIFT == 1.5f && NanoUnit.SHIFT_END - NanoUnit.SHIFT < 0.3f, "in peace a second and a half each way, with no long tail");
+		skip(p, 0.3);
 		float before = p.getHealth();
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().generic(), 6f);
@@ -169,7 +168,7 @@ public class IronManNanotechGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theUnitIsSavedWithThePlayer(GameTestHelper h) {
+	public void thePackedSuitIsSavedWithThePlayer(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
 		IronManEnergy.setIntegrity(p, SUIT, 650f);
 		folded(h, p);
@@ -177,10 +176,10 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		leave(h, p);
 		ServerPlayer again = EraThreeTestKit.tony(h);
 		again.load(tag);
-		h.assertTrue(NanoUnit.has(again), "still in the unit after a relog");
+		h.assertTrue(NanoUnit.has(again), "still packed after a relog");
 		NanoUnit.tick(again);
-		h.assertTrue(NanoClip.of(again).unit(), "and seen on the chest");
-		h.assertTrue(NanoUnit.unfold(again) && IronManArmor.wearingFullSuit(again, SUIT), "it grows back");
+		h.assertTrue(NanoClip.of(again).unit(), "and every viewer is told");
+		h.assertTrue(NanoUnit.unfold(again) && IronManArmor.wearingFullSuit(again, SUIT), "it comes back");
 		h.assertTrue(near(IronManEnergy.integrity(again, SUIT), 650), "as damaged as it was: " + IronManEnergy.integrity(again, SUIT));
 		// logging out half-way: the clip is not saved, the suit is simply worn
 		tag = again.saveWithoutId(new CompoundTag());
@@ -200,7 +199,7 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, SUIT);
 		folded(h, p);
 		p.kill();
-		h.assertTrue(NanoUnit.has(p), "keepInventory: the unit stays on");
+		h.assertTrue(NanoUnit.has(p), "keepInventory: it stays");
 		ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
 		h.assertTrue(NanoUnit.pieces(back).size() == 4, "through the respawn");
 		leave(h, back);
@@ -225,21 +224,21 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		TonyStark.revoke(p);
 		NanoUnit.tick(p);
 		h.assertTrue(!NanoUnit.has(p) && pieces(h, p) == 4, "four pieces in the inventory: " + pieces(h, p));
-		h.assertFalse(NanoClip.of(p).unit(), "no unit on the chest");
+		h.assertFalse(NanoClip.of(p).unit(), "nothing is packed");
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theUnitNeverCallsAStandingSuit(GameTestHelper h) {
+	public void aTapNeverCallsAStandingSuit(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
 		var stands = park(h, p);
-		h.assertFalse(NanoUnit.unfold(p), "nothing in the unit");
+		h.assertFalse(NanoUnit.unfold(p), "nothing packed");
 		wear(p, SUIT);
 		folded(h, p);
 		tapH(p, false);
 		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p) && stands.isAlive() && !stands.isRemoved(),
-				"the one in the unit comes, the one in Sentry Mode stays standing");
+				"the packed one comes, the one in Sentry Mode stays standing");
 		stands.discard();
 		leave(h, p);
 		h.succeed();

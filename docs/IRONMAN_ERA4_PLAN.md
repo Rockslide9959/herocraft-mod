@@ -37,7 +37,7 @@ A hit of 40 = 88%, a hit of 100 = 80%, an armour-piercing 40 = 80%. Below 30% na
 - XIX Model Prime, the smart one. Energy shield and blades; nanites only make the suit. Reshapes itself for water, space, fire, stealth.
 - XX Godkiller, the final suit. Its shield stores what it blocks and fires it back; absorbs lightning. Huge power use, hardest to craft.
 
-All live in a chest unit like the Mk XII's (`NanoUnit`). Each needs the suit before it to craft. No Sentry Mode, so no C call, no Legion squad, no House Party, no sending to friends or pets.
+All live in a chest unit (`EraFourUnit`). Each needs the suit before it to craft. No Sentry Mode, so no C call, no Legion squad, no House Party, no sending to friends or pets.
 
 ## Keys the same on all five
 R repulsor, hold R charged, Shift+R barrage of 10, Z arm rocket, Shift+Z Unibeam, V use weapon, Shift+hold V weapon wheel, hold C Reactor Overload.
@@ -179,7 +179,7 @@ The user picked skin A for all five ("All A"), then gave their own for two: the 
 Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, the hot colour), `IronManFlightLook.thrustColour`, the shield styles in `IronManArmoury`. Icons: `im_suit_icons.js`; damage: `make_im_battle_damage.js`.
 
 ## Chest units (built 2026-12-28; the user: "yes build the new chest units")
-- Six units after the films and comics, one per suit, the Mk XII's too. Shapes: `client/ironman/nano/NanoUnits` (what each is based on: `scratchpad/v01811/nanotech_era/previews_v2/UNITS.md`).
+- Five units after the films and comics, one per suit (the Mk XII had a sixth until it lost its unit the same day). Shapes: `client/ironman/nano/NanoUnits` (what each is based on: `scratchpad/v01811/nanotech_era/previews_v2/UNITS.md`).
 - **Never on a finished suit** (the user, the same day: "the nano chest units shjouldnt show up when the armour is equipped"). The unit shows while the suit is packed away in it and during the suit-up and suit-down. As the breastplate closes the unit sinks into it, and the reactor painted on the skin lights up in its place (`NanoPainter.unit` and `lights`); a suit-down does the same backwards. The finished suit shows only its painted reactor and glow mask, on players, stands, standing suits and the HUD figure.
 - Every one of the six skins has a reactor of its own there. The glow on the finished suit used to lie a hair behind the armour and was never seen (every Iron Man suit; put right on these six in `IronManSuitGlowLayer`). The Mk XVIII's was painted without light; `make_im_suits.js` (`lamp`) puts it in the glow mask, and the battle damage follows it.
 - One exception: a suit so low on nanites that it has no breastplate left still shows the unit, on the bare chest.
@@ -190,6 +190,6 @@ As in the approved previews (`scratchpad/v01811/nanotech_era/previews_v2`, `EraP
 XIX hexagons that turn over (1.5 s); XX a gold pulse, the plates slam on, their gold lights last (1 s). Taking one off is the same backwards.
 - `client/ironman/nano/EraSurface`: the body in quarter skin pixels and when each changes in which suit, worked out once per game in the background with the preview's own maths and random numbers. `EraPainter`: the drawing. `EraMesh`: the picture.
 - Almost everything is pixels of one picture (256 x 256, and as much again for the light on it) on the suit's two layers. Filled on the nanotech's own thread, handed to the graphics card in one go. Loose pieces only for a moment: the crest of the XVII's wave, the hexagons turning just now, the XX's 148 plates.
-- The clock is still the Mk XII's 0..4 s (`NanoShow`); `EraPainter.seconds` turns it into the suit's own and lets a suit-down run back. The lengths stand in `EraFour` (server) and `EraPainter.LONG`: change both.
+- The clock is one of 0..4 s for all five (`NanoShow`, `NanoClip.UP_DONE`; it was the old Mk XII's); `EraPainter.seconds` turns it into the suit's own and lets a suit-down run back. The lengths stand in `EraFour` (server) and `EraPainter.LONG`: change both.
 - The wearer's skin is swapped for a copy without the clothes layer on the parts the clip draws; the clip draws the clothes itself until they are covered.
 - Poses, the view from inside (`NanoView.eraScales`) and the sounds (`NanoSounds.eras`) are per suit. Each suit's clip is rehearsed once in the background when it is first worn or carried.
