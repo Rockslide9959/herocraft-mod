@@ -770,8 +770,8 @@ public final class IronManSuitCallScreen extends Screen {
 			if (ry + IronManSuitCompare.ROW_H > p.bottom()) {
 				break;
 			}
-			g.drawString(font, IronManGui.fit(font, Component.translatable(stat == IronManSuitCompare.Stat.INTEGRITY && com.projecthero.mod.ironman.suit.EraFour.is(a.id())
-					&& (b == null || com.projecthero.mod.ironman.suit.EraFour.is(b.id())) ? "screen.projecthero.ironman_comic.nanites" : stat.key).getString(), IronManSuitCompare.LABEL_W - 2),
+			g.drawString(font, IronManGui.fit(font, Component.translatable(stat == IronManSuitCompare.Stat.INTEGRITY && com.projecthero.mod.ironman.suit.EraFour.nano(a.id())
+					&& (b == null || com.projecthero.mod.ironman.suit.EraFour.nano(b.id())) ? "screen.projecthero.ironman_comic.nanites" : stat.key).getString(), IronManSuitCompare.LABEL_W - 2),
 					x, ry, IronManGui.TEXT_DIM, false);
 			float va = IronManSuitCompare.value(a, stat, c.energyFrac, c.integrityFrac);
 			float vb = b == null ? -1f : IronManSuitCompare.value(b, stat, bSide.energyFrac, bSide.integrityFrac);
@@ -856,7 +856,7 @@ public final class IronManSuitCallScreen extends Screen {
 			row(g, ix, y + 15, iw, Component.translatable("screen.projecthero.suit_platform.energy_short").getString(),
 					c.energyFrac, cap, c.energyFrac < IronManEnergy.LOW_POWER ? IronManGui.ORANGE : IronManGui.CYAN, labelCol, c.available, cost);
 		}
-		row(g, ix, y + 37, iw, Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(c.suitId) ? "screen.projecthero.suit_call.nanites" : "screen.projecthero.suit_call.integrity").getString(), c.integrityFrac, maxI,
+		row(g, ix, y + 37, iw, Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(c.suitId) ? "screen.projecthero.suit_call.nanites" : "screen.projecthero.suit_call.integrity").getString(), c.integrityFrac, maxI,
 				c.integrityFrac < 0.3f ? IronManGui.RED : IronManGui.GREEN, labelCol, c.available);
 
 		String where = c.available && repeatersOn() && repeaterCall(c.source)

@@ -115,7 +115,7 @@ public final class Nanites {
 
 	/** How much of the suit is there; {@link #WHOLE} for a suit that isn't nanotech. */
 	public static int stage(TonyStarkState s, String suitId) {
-		return s == null || !EraFour.is(suitId) ? WHOLE : stage(share(s, suitId), freeShare(s, suitId));
+		return s == null || !EraFour.nano(suitId) ? WHOLE : stage(share(s, suitId), freeShare(s, suitId));
 	}
 
 	private static float clamp(float f) {
@@ -127,7 +127,7 @@ public final class Nanites {
 	/** The worn nanotech suit's id, or null. */
 	public static String worn(ServerPlayer p) {
 		String id = IronManArmor.wornSuitId(p);
-		return EraFour.is(id) && IronManArmor.hasChestplate(p, id) ? id : null;
+		return EraFour.nano(id) && IronManArmor.hasChestplate(p, id) ? id : null;
 	}
 
 	private static Out out(ServerPlayer p, String suit) {
@@ -160,7 +160,7 @@ public final class Nanites {
 
 	/** Worn and with nothing left. */
 	public static boolean empty(ServerPlayer p, String suit) {
-		return EraFour.is(suit) && IronManEnergy.integrity(p, suit) <= 0f;
+		return EraFour.nano(suit) && IronManEnergy.integrity(p, suit) <= 0f;
 	}
 
 	/**
@@ -316,7 +316,7 @@ public final class Nanites {
 
 	/** From {@code IronManSuitTicker} for the worn suit. */
 	public static void tick(ServerPlayer p, String suit) {
-		if (!EraFour.is(suit)) {
+		if (!EraFour.nano(suit)) {
 			OUT.remove(p.getUUID());
 			return;
 		}

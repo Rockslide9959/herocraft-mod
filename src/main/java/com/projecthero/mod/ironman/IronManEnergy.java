@@ -424,7 +424,7 @@ public final class IronManEnergy {
 
 	/** How long a full repair of {@code suitId} takes; {@code chest}: its chestplate, which says whether it is worn out (may be empty). */
 	public static int repairSeconds(String suitId, net.minecraft.world.item.ItemStack chest) {
-		return com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? com.projecthero.mod.ironman.nanite.Nanites.PLATFORM_SECONDS : com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(suitId) || com.projecthero.mod.ironman.suit.PartyWear.on(chest) ? LONG_REPAIR_SECONDS : REPAIR_SECONDS;
+		return com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? com.projecthero.mod.ironman.nanite.Nanites.PLATFORM_SECONDS : com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(suitId) || com.projecthero.mod.ironman.suit.PartyWear.on(chest) ? LONG_REPAIR_SECONDS : REPAIR_SECONDS;
 	}
 
 	/** Integrity per second a docked suit repairs. The one place that says so. */

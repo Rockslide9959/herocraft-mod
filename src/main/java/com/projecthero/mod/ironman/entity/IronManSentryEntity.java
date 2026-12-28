@@ -546,7 +546,7 @@ public class IronManSentryEntity extends Entity {
 	private static IronManSentryEntity deploy(ServerPlayer player, boolean announce, LivingEntity straightTo) {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		if (suit == null || !TonyStark.hasPower(player) || com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: a nanotech suit has no Sentry Mode
+		if (suit == null || !TonyStark.hasPower(player) || com.projecthero.mod.ironman.suit.EraFour.nano(suitId)) { // v0.18.11 Era IV: a nanotech suit has no Sentry Mode
 			return null;
 		}
 		if (!IronManArmor.wearingFullSuit(player, suitId)) {
@@ -1000,7 +1000,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: an Era III (Sentry Age) suit -- real charge, its own guns and job, the C call. */
 	public boolean eraThree() {
-		return com.projecthero.mod.ironman.suit.EraThree.is(suitId());
+		return com.projecthero.mod.ironman.suit.EraThree.standing(suitId());
 	}
 
 	@Override
@@ -5760,13 +5760,13 @@ public class IronManSentryEntity extends Entity {
 
 	/** Stay's reach from where the suit stands. */
 	private double stayRange() {
-		com.projecthero.mod.ironman.suit.EraThree.Def d = com.projecthero.mod.ironman.suit.EraThree.def(suitId());
-		return d == null ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE : d.sentry().stayRange();
+		com.projecthero.mod.ironman.suit.EraThree.SentryDef d = com.projecthero.mod.ironman.suit.EraThree.sentry(suitId());
+		return d == null ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE : d.stayRange();
 	}
 
 	/** v0.18.11 Era III: shoulder rockets at a target past the Mk VI's rocket range, else a Repulsor Blast (numbers: {@code EraThree}). */
 	private void engageEraThree(ServerLevel level, ServerPlayer owner, LivingEntity t, Vec3 origin, Vec3 end, Vec3 shoulders, Vec3 right) {
-		com.projecthero.mod.ironman.suit.EraThree.SentryDef d = com.projecthero.mod.ironman.suit.EraThree.def(suitId()).sentry();
+		com.projecthero.mod.ironman.suit.EraThree.SentryDef d = com.projecthero.mod.ironman.suit.EraThree.sentry(suitId());
 		if (d.rocketTicks() > 0 && boltCooldown <= 0 && !tight && distanceTo(t) > com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_MIN_RANGE) {
 			com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRockets(owner, shoulders, right, t, d.rocket());
 			boltCooldown = d.rocketTicks();

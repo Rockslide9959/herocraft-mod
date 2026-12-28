@@ -541,7 +541,7 @@ public final class IronManSuitPage {
 		// v0.17.7 (user, one armour system): every suit -- its plate + Resistance, the suit loses the damage you take; the
 		// Hulkbuster's shield takes the hits itself
 		int[] at = IronManComicText.armourTotals(suit);
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11: nanites instead of integrity
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11: nanites instead of integrity
 			com.projecthero.mod.ironman.suit.EraFour.Def d = com.projecthero.mod.ironman.suit.EraFour.def(suit.id());
 			out.add(bullet(Component.translatable(P + "passive.nanites", fmt(d.nanites()))));
 			out.add(bullet(Component.translatable(P + "passive.shrug", Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG * 100), Math.round(com.projecthero.mod.ironman.nanite.Nanites.SHRUG_BARE * 100),
@@ -571,7 +571,7 @@ public final class IronManSuitPage {
 				roman(IronManPassives.hasteAmplifier(suit) + 1))));
 		if (suit.eraOne()) {
 			out.add(bullet(Component.translatable(P + "passive.repair_gantry")));
-		} else if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) {
+		} else if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) {
 			out.add(bullet(Component.translatable(P + "passive.regrow", Math.round(com.projecthero.mod.ironman.nanite.Nanites.REGROW_SECONDS / 60f), com.projecthero.mod.ironman.nanite.Nanites.PLATFORM_SECONDS / 60)));
 		} else if (suit.selfRepairPerSecond() > 0f) {
 			out.add(bullet(Component.translatable(P + "passive.repair_self", fmt(suit.selfRepairPerSecond()))));
@@ -606,7 +606,7 @@ public final class IronManSuitPage {
 		String hold = Component.translatable(P + "move.hold_for", h, seconds(IronManHKey.holdTicks(id, false))).getString();
 		line(out, "[" + h + "]", Component.translatable(P + "move.h_helmet"), "",
 				P + (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(id) ? "move.h_helmet_sealed.desc" : "move.h_helmet.desc"));
-		if (com.projecthero.mod.ironman.suit.EraFour.is(id)) { // v0.18.11: back into the chest unit, and out of it
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(id)) { // v0.18.11: back into the chest unit, and out of it
 			line(out, hold, Component.translatable(P + "move.era4_unit"), free, P + "move.era4_unit.desc");
 			line(out, Component.translatable(P + "move.unsuited", h).getString(), Component.translatable(P + "move.era4_grow"), free, P + "move.era4_grow.desc");
 			return;
@@ -642,7 +642,7 @@ public final class IronManSuitPage {
 					Component.translatable(P + "move.send"), free, P + "move.send.desc");
 		}
 		String unsuited = Component.translatable(P + "move.unsuited", h).getString();
-		if (com.projecthero.mod.ironman.suit.EraThree.is(id)) {
+		if (com.projecthero.mod.ironman.suit.EraThree.standing(id)) {
 			line(out, unsuited, Component.translatable(P + "move.era3_call"), Component.translatable(P + "move.era3_call_cost").getString(),
 					P + "move.era3_call.desc");
 		} else if (EraOneMk7Moves.ownsShiftC(id) && !com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(id) || EraTwoMk6Moves.ownsShiftC(id)) {
@@ -659,7 +659,7 @@ public final class IronManSuitPage {
 	/** What the helmet HUD shows in this suit. */
 	public static List<Component> hud(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
-		out.add(bullet(Component.translatable(P + (com.projecthero.mod.ironman.suit.EraFour.is(suit.id()) ? "hud.nanites" : "hud.integrity"))));
+		out.add(bullet(Component.translatable(P + (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id()) ? "hud.nanites" : "hud.integrity"))));
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "hud.reactor")));
 		}

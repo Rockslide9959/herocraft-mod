@@ -147,7 +147,7 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 			// v0.16.1 comic rework: integrity first; the second row is the reactor (v0.17.7: no absorb share any more)
 			float integPct = Math.max(0f, Math.min(100f, menu.suitIntegrityPercentExact()));
 			float maxI = suitId == null ? IronManEnergy.MAX_INTEGRITY : IronManEnergy.maxIntegrity(suitId);
-			meter(g, 57, Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "screen.projecthero.suit_call.nanites" : "screen.projecthero.suit_call.integrity").getString(), integPct / 100f,
+			meter(g, 57, Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? "screen.projecthero.suit_call.nanites" : "screen.projecthero.suit_call.integrity").getString(), integPct / 100f,
 					IronManUiLayout.exact(integPct / 100f * maxI, maxI), integPct < 30f ? IronManGui.RED : IronManGui.GREEN);
 			if (suit != null) {
 				// v0.16.7 (user) Era I / Era II: the reactor is back -- the second row is its charge (every suit has one)

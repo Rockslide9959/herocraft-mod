@@ -187,7 +187,7 @@ public final class IronManScan {
 		float hull = sealed ? Math.min(integrity, attack) : integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
 		// v0.17.7: no suit absorbs a share -- you take the hit and the suit loses the same amount (the Hulkbuster's shield takes it all)
 		float toYou = sealed ? 0f : suit.mirrorsDamage() ? afterArmour : Math.max(0f, afterArmour - hull);
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11 Era IV: the shrug, and what it costs in nanites
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11 Era IV: the shrug, and what it costs in nanites
 			toYou = Math.min(afterArmour, attack * (1f - com.projecthero.mod.ironman.nanite.Nanites.shrugShare(com.projecthero.mod.ironman.nanite.Nanites.stage(player, suit.id()), 1f)));
 			hull = Math.min(integrity, (attack - toYou) / com.projecthero.mod.ironman.suit.EraFour.def(suit.id()).stoppedPerNanite());
 		}

@@ -703,7 +703,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		}
 
 		// v0.18.11 Era IV: a nanotech suit short of nanites has bare limbs, and it grows out of its chest unit part by part
-		if (getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem na && com.projecthero.mod.ironman.suit.EraFour.is(na.suitId())) {
+		if (getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem na && com.projecthero.mod.ironman.suit.EraFour.nano(na.suitId())) {
 			hideNanites(this.head, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.HEAD);
 			hideNanites(this.body, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.BODY);
 			hideNanites(this.rightArm, na.suitId(), com.projecthero.mod.client.ironman.nanite.NaniteView.RIGHT_ARM);

@@ -143,7 +143,7 @@ public final class IronManHKey {
 	public static String moveKey(String suitId) {
 		return "hud.projecthero.ironman.h.move." + (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) ? "mk4"
 				: HulkbusterParts.SUIT_ID.equals(suitId) ? "climb" : EraOneMk5Cloak.ownsShiftC(suitId) ? "mk5" : WRAITH.equals(suitId) ? "mk12"
-				: com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "nano" : EraTwoMk6Moves.ownsShiftC(suitId) ? "mk6" : com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId) ? "fold"
+				: com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? "nano" : EraTwoMk6Moves.ownsShiftC(suitId) ? "mk6" : com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId) ? "fold"
 				: IronManEraOne.isEraOne(suitId) ? "eject" : "sentry");
 	}
 
@@ -271,7 +271,7 @@ public final class IronManHKey {
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(p);
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: back into its chest unit
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suitId)) { // v0.18.11 Era IV: back into its chest unit
 			press.done = true;
 			com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p);
 			return;

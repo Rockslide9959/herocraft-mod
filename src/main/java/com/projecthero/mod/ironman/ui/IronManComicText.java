@@ -68,11 +68,11 @@ public final class IronManComicText {
 		List<Row> out = new ArrayList<>();
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.name"), Component.translatable(suit.displayKey()).getString()));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.armour"), armour(suit)));
-		out.add(new Row(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(suit.id()) ? "screen.projecthero.ironman_comic.nanites" : "screen.projecthero.ironman_comic.integrity"), fmt(suit.maxIntegrity())));
+		out.add(new Row(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suit.id()) ? "screen.projecthero.ironman_comic.nanites" : "screen.projecthero.ironman_comic.integrity"), fmt(suit.maxIntegrity())));
 		// v0.17.7 (user, one armour system): no suit absorbs a share any more -- it loses the damage you take; the Hulkbuster's
 		// shield takes every hit itself
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"),
-				Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(suit.id()) ? "screen.projecthero.ironman_comic.shrug" : suit.mirrorsDamage() ? "screen.projecthero.ironman_comic.mirror"
+				Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suit.id()) ? "screen.projecthero.ironman_comic.shrug" : suit.mirrorsDamage() ? "screen.projecthero.ironman_comic.mirror"
 						: "screen.projecthero.ironman_comic.shield").getString()));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.resistance"), suit.mirrorsDamage() && suit.resistanceAmplifier() >= 0
 				? Component.translatable("screen.projecthero.ironman_comic.resistance_value", roman(suit.resistanceAmplifier() + 1)).getString()

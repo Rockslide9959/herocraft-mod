@@ -182,7 +182,7 @@ public final class IronManHud {
 		float integrity = state.suitIntegrity.getOrDefault(suitId, maxIntegrity);
 		float integrityFrac = IronManUiLayout.clamp01(integrity / maxIntegrity);
 		boolean overloaded = state.overloadUntil > now;
-		boolean nanotech = com.projecthero.mod.ironman.suit.EraFour.is(suitId); // v0.18.11: an empty nanotech suit is not disabled, it has one hand left
+		boolean nanotech = com.projecthero.mod.ironman.suit.EraFour.nano(suitId); // v0.18.11: an empty nanotech suit is not disabled, it has one hand left
 		boolean disabled = integrity <= 0.001f && !nanotech;
 		boolean offline = disabled || overloaded || state.brownout.contains(suitId); // v0.16.7: an Era I brownout too
 
@@ -268,7 +268,7 @@ public final class IronManHud {
 
 		List<IronManVisorHud.Row> rows = new ArrayList<>();
 		int iColour = IronManVisorHud.integrityColour(iFrac, retro);
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: what the body has, and lighter behind it what is out in a weapon or a shield
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suitId)) { // v0.18.11 Era IV: what the body has, and lighter behind it what is out in a weapon or a shield
 			float body = com.projecthero.mod.ironman.nanite.Nanites.freeShare(state, suitId);
 			int nColour = IronManVisorHud.integrityColour(body, false);
 			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.nanites"), pctText(body), body, nColour, label,
@@ -408,7 +408,7 @@ public final class IronManHud {
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;
-		notes.add(new VanillaHud.Tag(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "hud.projecthero.vanilla.ironman.nanites_exact" : "hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
+		notes.add(new VanillaHud.Tag(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? "hud.projecthero.vanilla.ironman.nanites_exact" : "hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
 				Math.round(maxIntegrity)).getString(), dim));
 		if (reactor) {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
