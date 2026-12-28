@@ -96,6 +96,8 @@ public final class IncursionClient {
 		}));
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(IncursionClient::reset));
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionClient::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(LatveriaAir::tick);
+		WorldRenderEvents.AFTER_ENTITIES.register(LatveriaAir::render);
 		HoldClient.initialize();
 		WorldRenderEvents.AFTER_SETUP.register(IncursionClient::sky); // after the sky, before the first block
 		HudRenderCallback.EVENT.register(IncursionClient::hud);

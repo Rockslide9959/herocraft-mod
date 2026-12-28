@@ -151,6 +151,12 @@ public class FogRendererMixin {
 			RenderSystem.setShaderFogEnd(farPlaneDistance);
 			return;
 		}
+		// v0.18.11: the mist in Latveria's valleys; what is near stays clear
+		float mist = com.projecthero.mod.client.incursion.LatveriaAir.mist(camera);
+		if (mist > 0.0f && fogMode == FogRenderer.FogMode.FOG_TERRAIN && camera.getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE) {
+			RenderSystem.setShaderFogStart(Mth.lerp(mist, RenderSystem.getShaderFogStart(), Math.min(200.0f, farPlaneDistance * 0.64f)));
+			return;
+		}
 		float s = RaidSkyTint.strength();
 		if (s <= 0.0f) {
 			return;
