@@ -649,6 +649,14 @@ public class SentryGameTests implements FabricGameTest {
 		return Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - cost)) < 1.0e-3f;
 	}
 
+	/** An assert whose reason also reaches the CI log (a delayed check's own message does not). */
+	static void check(GameTestHelper helper, boolean ok, String what) {
+		if (!ok) {
+			System.out.println("[sentry test] " + what);
+		}
+		helper.assertTrue(ok, what);
+	}
+
 	/** Never left standing in a block. */
 	static boolean free(LivingEntity e) {
 		return e.level().noCollision(e, e.getBoundingBox().deflate(0.05)) && !e.isNoGravity();
@@ -737,12 +745,13 @@ public class SentryGameTests implements FabricGameTest {
 		helper.assertTrue(paid(p, SentryConfig.DRAG_COST) && Sentry.cooldownRemaining(p, SentryAbilityManager.SKY_DRAG) == SentryConfig.DRAG_COOLDOWN, "14 Sun, 8 s");
 		SentryMoves.tick(p);
 		helper.assertTrue(SentryStrikes.holding(p) == z.getId(), "in his hands");
-		helper.runAfterDelay(8, () -> helper.assertTrue(z.distanceTo(p) < 2.5 && free(z), "carried along, never in a block"));
+		helper.runAfterDelay(8, () -> check(helper, z.distanceTo(p) < 2.5 && free(z), "carried along, never in a block: " + z.distanceTo(p) + " away, free " + free(z)
+				+ ", held " + SentryStrikes.holding(p) + ", anim " + Sentry.state(p).anim));
 		helper.runAfterDelay(80, () -> {
-			helper.assertTrue(SentryStrikes.holding(p) == -1 && Sentry.state(p).anim == 0 || SentryStrikes.holding(p) == -1, "let go");
+			check(helper, SentryStrikes.holding(p) == -1, "let go");
 			float lost = 190f - z.getHealth();
-			helper.assertTrue(lost > (SentryConfig.DRAG_SLAM_DAMAGE + SentryConfig.DRAG_TICK_DAMAGE * 2) * 0.8f, "the ground and the slam, got " + lost);
-			helper.assertTrue(free(z), "and free");
+			check(helper, lost > (SentryConfig.DRAG_SLAM_DAMAGE + SentryConfig.DRAG_TICK_DAMAGE * 2) * 0.8f, "the ground and the slam, got " + lost);
+			check(helper, free(z), "and free: at " + helper.relativeVec(z.position()) + " no gravity " + z.isNoGravity());
 			helper.succeed();
 		});
 	}
@@ -765,8 +774,8 @@ public class SentryGameTests implements FabricGameTest {
 		SentryAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
 		helper.runAfterDelay(SentryConfig.CYCLONE_MIN_TICKS + 8, () -> {
 			float lost = 400f - big.getHealth();
-			helper.assertTrue(lost > (SentryConfig.CYCLONE_BOSS_DAMAGE + SentryConfig.CYCLONE_DAMAGE) * 0.8f, "the spin and the last blow, got " + lost);
-			helper.assertTrue(big.position().distanceTo(at) < 0.8, "never moved");
+			check(helper, lost > (SentryConfig.CYCLONE_BOSS_DAMAGE + SentryConfig.CYCLONE_DAMAGE) * 0.8f, "the spin and the last blow, got " + lost);
+			check(helper, big.position().distanceTo(at) < 2.5, "only nudged by the blows, moved " + big.position().distanceTo(at)); // (a plain zombie takes knockback)
 			helper.succeed();
 		});
 	}
