@@ -106,7 +106,7 @@ public class IronManSuitPartRenderer extends EntityRenderer<IronManSuitPartEntit
 		if (entity.boxMode()) {
 			// v0.18.11 (user): out of a chest: small at the lid, it turns once and grows, and stands in its place on the suit
 			float p = smooth(entity.progress());
-			float size = net.minecraft.util.Mth.lerp(p, 0.35f, 1.0f);
+			float size = net.minecraft.util.Mth.lerp(p, 0.35f, entity.boxSize());
 			pose.pushPose();
 			pose.mulPose(Axis.YP.rotationDegrees(-entity.getYRot() + (1f - p) * 360f));
 			pose.mulPose(Axis.XP.rotationDegrees((1f - p) * 70f));

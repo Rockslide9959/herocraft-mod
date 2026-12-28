@@ -174,10 +174,15 @@ public class IronManSuitPartEntity extends Entity {
 		e.getEntityData().set(MODE, MODE_BOX);
 		e.box = box.immutable();
 		e.boxFrom = from;
-		e.boxTo = e.homeAt(feet);
+		e.boxTo = feet.add(e.homeAt(feet).subtract(feet).scale(e.boxSize()));
 		e.moveTo(from.x, from.y, from.z, yaw, 0f);
 		level.addFreshEntity(e);
 		return e;
+	}
+
+	/** The Hulkbuster V2's pieces stand together as big as it is. */
+	public float boxSize() {
+		return com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId()) ? 2f : 1f;
 	}
 
 	public boolean boxMode() {
@@ -311,7 +316,11 @@ public class IronManSuitPartEntity extends Entity {
 	public void tick() {
 		super.tick();
 		if (level().isClientSide()) {
-			if (boxMode() ? progress() < 1f : !homeMode() || tickCount > homeTakeOffTick(4)) {
+			if (boxMode()) { // (no white trail: it would hide the pieces)
+				if (progress() < 1f && tickCount % 2 == 0) {
+					level().addParticle(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 0, 0, 0);
+				}
+			} else if (!homeMode() || tickCount > homeTakeOffTick(4)) {
 				level().addParticle(ParticleTypes.END_ROD, getX(), getY(), getZ(), 0, 0, 0);
 			}
 			return;

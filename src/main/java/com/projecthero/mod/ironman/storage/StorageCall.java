@@ -450,7 +450,7 @@ public final class StorageCall {
 				IronManSuitPartEntity e = IronManSuitPartEntity.outOfBox(level, p, piece, box, l.mouth, l.spot, l.yaw);
 				HELD.add(e.getUUID());
 				l.parts.add(e.getUUID());
-				level.sendParticles(ParticleTypes.CLOUD, l.mouth.x, l.mouth.y, l.mouth.z, 5, 0.12, 0.08, 0.12, 0.03);
+				level.sendParticles(ParticleTypes.CLOUD, l.mouth.x, l.mouth.y, l.mouth.z, 2, 0.12, 0.08, 0.12, 0.03);
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, l.mouth.x, l.mouth.y, l.mouth.z, 6, 0.12, 0.08, 0.12, 0.1);
 				IronManSuitUpSounds.playAt(level, l.mouth.x, l.mouth.y, l.mouth.z, IronManSuitUpSounds.THRUSTER, 0.6f, 1.2f + l.next * 0.1f);
 			}

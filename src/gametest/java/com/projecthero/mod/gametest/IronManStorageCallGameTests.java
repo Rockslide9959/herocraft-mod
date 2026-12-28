@@ -228,11 +228,19 @@ public class IronManStorageCallGameTests implements FabricGameTest {
 		h.assertFalse(StorageCall.call(q, SUIT), "not to somebody else");
 		h.assertTrue("gone".equals(StorageCall.takeLastSaid(q)) && !StorageCall.callAny(q), "nor by H");
 		BaseContainerBlockEntity be = (BaseContainerBlockEntity) b.level().getBlockEntity(b.pos());
+		List<ItemStack> kept = new java.util.ArrayList<>();
+		for (int i = 0; i < 4; i++) {
+			kept.add(be.getItem(i).copy());
+		}
 		be.applyComponents(net.minecraft.core.component.DataComponentMap.EMPTY, net.minecraft.core.component.DataComponentPatch.builder()
-				.set(DataComponents.LOCK, new LockCode("key")).build());
+				.set(DataComponents.LOCK, new LockCode("key")).build()); // (that empties it, too)
+		for (int i = 0; i < 4; i++) {
+			be.setItem(i, kept.get(i));
+		}
 		StorageCall.call(p, SUIT);
 		h.runAfterDelay(20, () -> {
-			h.assertTrue("locked".equals(StorageCall.takeLastSaid(p)) && b.inside() == 4 && !StorageCall.coming(p), "locked");
+			String said = StorageCall.takeLastSaid(p);
+			h.assertTrue("locked".equals(said) && b.inside() == 4 && !StorageCall.coming(p), "locked: " + said + " " + b.inside());
 			b.end();
 			Box c = Box.of(h, p, Blocks.CHEST, 36);
 			c.put(p, SUIT, 0.001f, EraThreeTestKit.TYPES);
