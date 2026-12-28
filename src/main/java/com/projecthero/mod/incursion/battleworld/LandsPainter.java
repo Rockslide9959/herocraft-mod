@@ -104,7 +104,7 @@ final class LandsPainter {
 	// ================================================================ the ground
 
 	private void ground() {
-		LatveriaPlan plan = LatveriaPlan.get();
+		LatveriaPlan plan = LatveriaPlan.first();
 		for (int x = x0; x < x0 + 16; x++) {
 			for (int z = z0; z < z0 + 16; z++) {
 				Lands.Column c = Lands.column(x, z);

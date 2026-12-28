@@ -1,8 +1,12 @@
 package com.projecthero.mod.incursion.latveria;
 
+import com.projecthero.mod.ProjectHeroMod;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -26,10 +30,10 @@ public final class LatveriaPainter {
 	public static boolean paint(WorldGenLevel level, ChunkAccess chunk, LatveriaSite.Place place) {
 		ChunkPos cp = chunk.getPos();
 		int cu = cp.x - (place.x() >> 4), cv = cp.z - (place.z() >> 4);
-		if (cu < 0 || cv < 0 || cu >= LatveriaPlan.CHUNKS || cv >= LatveriaPlan.CHUNKS) {
+		LatveriaPlan plan = place.plan();
+		if (cu < 0 || cv < 0 || cu >= plan.chunks || cv >= plan.chunks) {
 			return false;
 		}
-		LatveriaPlan plan = LatveriaPlan.get();
 		int least = plan.leastBlend(cu, cv);
 		if (least == 255) {
 			return false;
@@ -40,7 +44,7 @@ public final class LatveriaPainter {
 			int u = (cu << 4) + (i & 15), v = (cv << 4) + (i >> 4), b = plan.blend(u, v), h = plan.height(u, v);
 			old[i] = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i & 15, i >> 4);
 			ground[i] = b == 0 ? h : (int) Math.round(h + (old[i] - h) * (b / 255.0));
-			low = Math.min(low, plan.guarded(u, v) ? LatveriaPlan.LOWEST : Math.min(ground[i] - 10, old[i] + 1));
+			low = Math.min(low, plan.guarded(u, v) ? plan.lowest : Math.min(ground[i] - 10, old[i] + 1));
 			high = Math.max(high, Math.max(ground[i], chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, i & 15, i >> 4) + 1));
 		}
 		low = Math.max(low, level.getMinBuildHeight() + 6);
@@ -53,11 +57,11 @@ public final class LatveriaPainter {
 			}
 			boolean ours = b < 255 * LatveriaPlan.hash(u, 91, v);
 			BlockState was = b == 0 ? null : chunk.getBlockState(new BlockPos(i & 15, old[i], i >> 4));
-			int from = plan.guarded(u, v) ? LatveriaPlan.LOWEST : Math.min(g - 10, old[i] + 1);
+			int from = plan.guarded(u, v) ? plan.lowest : Math.min(g - 10, old[i] + 1);
 			for (int y = Math.max(low, from); y <= high; y++) {
 				BlockState s;
 				if (y > g) {
-					s = b > 0 && y < 63 ? null : LatveriaPlan.AIR; // the old land's water stays
+					s = b > 0 && y < 63 ? null : plan.over(u, y, v, g); // the old land's water stays
 				} else if (y == g && b > 0 && !ours && was.isSolid()) {
 					s = was;
 				} else {
@@ -84,6 +88,7 @@ public final class LatveriaPainter {
 				chunk.setBlockState(p, s, false);
 			}
 		}
+		chests(level, cp, plan, cu, cv);
 		biome(level, chunk, plan, cu, cv);
 		people(level, cp, plan, cu, cv);
 		return least < LatveriaPlan.OURS;
@@ -98,9 +103,18 @@ public final class LatveriaPainter {
 				: chunk.getNoiseBiome(x, y, z), level.getLevel().getChunkSource().randomState().sampler());
 	}
 
-	/** Somebody lives in every other house. */
+	private static void chests(WorldGenLevel level, ChunkPos cp, LatveriaPlan plan, int cu, int cv) {
+		for (int[] c : plan.chests) {
+			if (c[0] >> 4 == cu && c[2] >> 4 == cv) {
+				RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), new BlockPos(cp.getMinBlockX() + (c[0] & 15), c[1], cp.getMinBlockZ() + (c[2] & 15)),
+						ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("chests/latveria_" + plan.kinds[c[3]])));
+			}
+		}
+	}
+
+	/** Somebody lives in every other house of the old village, and in every sixth of Doomstadt: enough to fill its streets, few enough to cost nothing. */
 	private static void people(WorldGenLevel level, ChunkPos cp, LatveriaPlan plan, int cu, int cv) {
-		for (int i = 0; i < plan.homes.length; i += 2) {
+		for (int i = 0; i < plan.homes.length; i += plan.homes.length > 100 ? 6 : 2) {
 			int[] h = plan.homes[i];
 			if (h[0] >> 4 != cu || h[2] >> 4 != cv) {
 				continue;

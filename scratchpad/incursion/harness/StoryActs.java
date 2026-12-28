@@ -341,7 +341,8 @@ final class StoryActs {
 					next(p, "Doom is beaten: rest " + st.rest + " visits " + st.visits + " levels " + p.experienceLevel);
 					return;
 				}
-				Vec3 at = k == 0 ? Latveria.at(l, Latveria.HILL) : k == 1 ? Latveria.exact(l, 120.5, 70, 160) : Latveria.exact(l, 120.5, 70, 122);
+				com.projecthero.mod.incursion.latveria.LatveriaPlaces q = Latveria.places(l);
+				Vec3 at = Latveria.at(l, k == 0 ? q.hill() : k == 1 ? q.court() : q.hall().add(0, 0, 15));
 				if (age == 2 || p.position().distanceTo(at) > 90) {
 					p.teleportTo(l, at.x, at.y, at.z, 180, 0);
 					last = at;

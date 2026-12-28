@@ -43,15 +43,20 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 ## Latveria (`incursion/latveria/`)
 | File | What |
 |---|---|
-| `LatveriaSite` | Where it lies: once per world, 6000 to 10000 blocks out, in land nobody has generated yet; saved. The shard and its door |
-| `LatveriaPlan` | Reads `data/projecthero/latveria.bin` (made by `scratchpad/incursion/latveria/make_latveria.js`) |
-| `Latveria` | Builds the land as its chunks load, protects the castle, regrows the rest; `at`, `exact`, `HILL` |
+| `LatveriaSite` | Where it lies: once per world, 6000 to 10000 blocks out, in land nobody has generated yet; saved. `of` is the one the story is about, `all` also the small first one of older worlds |
+| `LatveriaPlan` | `get()`: today's land, 1104 blocks across, from `latveria2.bin` (made by `scratchpad/incursion/latveria2/make.js`). `first()`: the old 816 one from `latveria.bin`, for the rest of old lands and for Battleworld's castle |
+| `LatveriaPlaces` | The one table of named places (hill, court, hall, seat, laboratory, balcony, the boxes and frames). Today's comes from `latveria2/places.js` through the file |
+| `Latveria` | Builds the land as its chunks load, protects the castle, regrows the rest; `places(level)`, `at(level, place)`, `local(level, point)` |
 | `LatveriaDefence` | Outside the countdown: warning, 3 groups of Doombots, Captain, Heliodor, Doom (stages 1 and 2). In it: patrols. Falling, the way home, rewards |
 | `LatveriaCastle` | In the countdown: Heliodor at the bridge, Emerald and Amethyst in the court, Doom in the hall (all 4 stages) |
 | `LatveriaScenes` | The timing of scenes 2 to 5, 13 and 14; the client half is `client/incursion/LatveriaFx` |
 | `ThroneBlock`, `FormBlock` | The throne (drawn by `ThroneRenderer` from `throne.bin`, `scratchpad/incursion/latveria/make_throne.js`) and its solid shape |
 
-- Coordinates: `Latveria.exact(level, x, y, z)` are the castle's own. Hall x 104 to 136, z 84 to 136, floor y 70; court about [120, 70, 150]; bridge z 176 to 239.
+- Coordinates are the land's own: `Latveria.at(level, Latveria.places(level).court())`. A y of 0 means "on the ground there". The scenes' preview numbers get a frame added (`hallFrame`, `hillFrame`, `labFrame`).
+- Changing the land: edit the scripts in `scratchpad/incursion/latveria2/` (`land` terrain, `castle`, `rooms`, `town`, `outer`, `places`), then `node make.js --check --write`. `--check` walks from the road to every place, house and chest and looks for floating blocks. `bash pic.sh h1,t3` draws views from `shots.js` with the game's own textures. The ground's materials, trees and `hash` exist twice, in `core.js`/`trees.js` and in `LatveriaPlan`: change both.
+- Stone mixes (`@wall` and so on) are one entry in the file; which block stands where comes from `hash(u, y, v)`.
+- Older worlds: the small first Latveria stays as a place without fights or repairs if anybody ever saw it, else it is forgotten. The new one is chosen once, in untouched ground. A running Incursion ends in the old one (`finishing`).
+- Mist, birds and the hall's light: `client/incursion/LatveriaAir`. Loot: `loot_table/chests/latveria_*.json`.
 - `IncursionState.castle` (HELIODOR, PAIR, THRONE) and `doomLeft` are saved, the fighters are not. Everybody out: he sits down again and gets 10% back.
 - A witch who kneels alone for 45 s is raised by Doom once with half her health. Both down at once ends it.
 - When Emerald holds somebody in crystal, Amethyst answers with the dead. Whoever enters the hall too early is put out.

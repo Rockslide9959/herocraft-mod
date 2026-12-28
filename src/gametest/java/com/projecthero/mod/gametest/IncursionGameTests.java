@@ -17,10 +17,11 @@ import com.projecthero.mod.incursion.entity.DoombotCaptainEntity;
 import com.projecthero.mod.incursion.entity.HeliodorEntity;
 import com.projecthero.mod.incursion.entity.HexEntity;
 import com.projecthero.mod.incursion.entity.IncursionDoomEntity;
-import com.projecthero.mod.incursion.latveria.Latveria;
 import com.projecthero.mod.incursion.latveria.LatveriaDefence;
+import com.projecthero.mod.incursion.latveria.LatveriaPlaces;
 import com.projecthero.mod.incursion.latveria.LatveriaPlan;
 import com.projecthero.mod.incursion.latveria.LatveriaScenes;
+import com.projecthero.mod.incursion.latveria.LatveriaSite;
 
 import com.projecthero.mod.incursion.other.OtherEarth;
 import com.projecthero.mod.server.DimensionLocks;
@@ -252,14 +253,86 @@ public class IncursionGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void latveriaIsWhole(GameTestHelper h) {
-		LatveriaPlan plan = LatveriaPlan.get();
-		h.assertTrue(plan.complete(), "every block of the land is known");
-		int first = plan.height((int) LatveriaPlan.u(Latveria.HILL.x), (int) LatveriaPlan.v(Latveria.HILL.z));
-		for (int x = -4; x <= 4; x++) {
-			for (int z = -4; z <= 4; z++) {
-				h.assertTrue(plan.height((int) LatveriaPlan.u(Latveria.HILL.x + x), (int) LatveriaPlan.v(Latveria.HILL.z + z)) == first, "the hill he fights on is flat");
+		for (LatveriaPlan plan : new LatveriaPlan[] { LatveriaPlan.get(), LatveriaPlan.first() }) {
+			h.assertTrue(plan.complete(), "every block of the land is known");
+			LatveriaPlaces q = plan.places;
+			int u = (int) q.hill().x, v = (int) q.hill().z, floor = floor(plan, q.hill());
+			for (int x = -4; x <= 4; x++) {
+				for (int z = -4; z <= 4; z++) {
+					h.assertTrue(solid(plan.at(u + x, floor, v + z)) && !solid(plan.at(u + x, floor + 1, v + z)), "the hill he fights on is flat");
+				}
 			}
+			q.stands().forEach((name, at) -> { // room for somebody, and ground under them
+				int a = (int) Math.floor(at.x), b = (int) Math.floor(at.z), y = floor(plan, at);
+				h.assertTrue(solid(plan.at(a, y, b)), name + " has a floor: " + plan.at(a, y, b));
+				h.assertTrue(!solid(plan.at(a, y + 1, b)) && !solid(plan.at(a, y + 2, b)), name + " has room: " + plan.at(a, y + 1, b) + " " + plan.at(a, y + 2, b));
+			});
+			h.assertTrue(q.hallBox().contains(q.hall()) && q.hallBox().contains(q.floor()) && q.hallBox().contains(q.seat()) && q.courtBox().contains(q.court()) && q.courtBox().contains(q.emerald()) && q.courtBox().contains(q.amethyst())
+					&& q.near().contains(q.court()) && q.near().contains(q.hall()) && !q.hallBox().contains(q.court()), "the fights' places lie in their rooms");
 		}
+		h.succeed();
+	}
+
+	private static int floor(LatveriaPlan plan, Vec3 at) {
+		return at.y == 0 ? plan.height((int) Math.floor(at.x), (int) Math.floor(at.z)) : (int) Math.floor(at.y) - 1;
+	}
+
+	private static boolean solid(net.minecraft.world.level.block.state.BlockState s) {
+		return s != null && s.blocksMotion();
+	}
+
+	/** Around the hill, in the court and in the hall there is space for the fights, also above; the laboratory's door is open to the road. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void latveriaHasRoomForItsFights(GameTestHelper h) {
+		LatveriaPlan plan = LatveriaPlan.get();
+		LatveriaPlaces q = plan.places;
+		record Room(String name, Vec3 at, int wide, int deep, int high) {
+		}
+		for (Room r : new Room[] { new Room("hill", q.hill(), 16, 14, 60), new Room("court", q.court(), 18, 18, 50), new Room("hall", q.hall(), 12, 10, 26) }) {
+			int free = 0, all = 0;
+			for (int x = -r.wide; x <= r.wide; x++) {
+				for (int z = -r.deep; z <= r.deep; z++) {
+					for (int y = 0; y < r.high; y += 2) {
+						all++;
+						free += solid(plan.at((int) r.at.x + x, (int) r.at.y + y, (int) r.at.z + z)) ? 0 : 1;
+					}
+				}
+			}
+			h.assertTrue(free > all * 0.95, r.name + " is open: " + free + " of " + all);
+		}
+		for (int z = 0; z < 8; z++) {
+			int u = (int) q.labDoor().x, v = (int) q.labDoor().z + z;
+			boolean way = false;
+			for (int y = -2; y <= 2; y++) {
+				way |= solid(plan.at(u, (int) q.labDoor().y + y - 1, v)) && !solid(plan.at(u, (int) q.labDoor().y + y, v)) && !solid(plan.at(u, (int) q.labDoor().y + y + 1, v));
+			}
+			h.assertTrue(way, "one can walk out of the laboratory, " + z + " blocks before its door");
+		}
+		h.succeed();
+	}
+
+	/** What is written in the plan block by block and what is asked of it one by one is the same, and every chest stands where it says. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void latveriaKeepsItsWord(GameTestHelper h) {
+		LatveriaPlan plan = LatveriaPlan.get();
+		int wrong = plan.disagreements(new int[][] { { 38, 20 }, { 33, 29 }, { 27, 41 }, { 20, 30 }, { 39, 31 }, { 31, 25 } });
+		h.assertTrue(wrong == 0, wrong + " blocks are asked for otherwise than they are laid");
+		h.succeed();
+	}
+
+	/** A world from before Doomstadt: one new land in untouched ground, far from the old one, and the old one is kept only if somebody saw it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void olderWorldsGetTheNewLand(GameTestHelper h) {
+		net.minecraft.server.level.ServerLevel level = h.getLevel();
+		BlockPos here = h.absolutePos(BlockPos.ZERO);
+		level.getChunkSource().save(true);
+		LatveriaSite.Place[] seen = LatveriaSite.after(level, here.getX() - 400, here.getZ() - 400), unseen = LatveriaSite.after(level, 400000, 400000);
+		for (LatveriaSite.Place[] p : new LatveriaSite.Place[][] { seen, unseen }) {
+			h.assertTrue(p[0] != null && !p[0].first(), "it has today's Latveria");
+			h.assertTrue(p[0].middle().distSqr(here) > 3000.0 * 3000, "far from where people are: " + p[0]);
+		}
+		h.assertTrue(seen[1] != null && seen[1].first() && seen[1].holds(here.getX(), here.getZ()), "the old one stays where somebody has been: " + seen[1]);
+		h.assertTrue(unseen[1] == null, "and is forgotten where nobody has");
 		h.succeed();
 	}
 

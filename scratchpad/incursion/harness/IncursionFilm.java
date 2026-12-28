@@ -196,6 +196,10 @@ public final class IncursionFilm implements ClientModInitializer {
 			LatveriaActs.waves();
 			return;
 		}
+		if (what.equals("landspeed")) {
+			LatveriaFilm.speed();
+			return;
+		}
 		if (what.contains("land")) {
 			LatveriaFilm.land();
 			return;

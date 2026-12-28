@@ -2,6 +2,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), C = require('./core.js'), { N, HI, LOW, grid, hgt, top, blend, guard, pal, members } = C, { P } = require('./places.js'), Tr = require('./trees.js');
 exports.write = G => {
+	const shut = p => p[0] >= 466 && p[0] <= 478 && p[2] >= 698 && p[2] <= 705; G.homes = G.homes.filter(p => !shut(p)); G.chests = G.chests.filter(p => !shut(p)); // a house whose door the neighbours have built over: nobody lives there
+	for (const c of G.chests) C.set(c[0], c[1], c[2], `chest[facing=${c[3]},type=single]`);
 	const used = new Uint8Array(pal.length); for (let i = 0; i < grid.length; i++) used[grid[i]] = 1; const map = new Int32Array(pal.length).fill(-1), list = []; for (let i = 1; i < pal.length; i++) if (used[i]) { map[i] = list.length; list.push(pal[i]); }
 	const b = [], i32 = v => { const q = Buffer.alloc(4); q.writeInt32BE(v); b.push(q); }, i16 = v => { const q = Buffer.alloc(2); q.writeInt16BE(v); b.push(q); }, str = s => { const q = Buffer.from(s); i16(q.length); b.push(q); };
 	i32(0x4C415432); i32(N); i32(LOW); i32(list.length); for (const s of list) { const m = members(s); i16(m.length); for (const [n, w] of m) { str(n); i16(w); } }

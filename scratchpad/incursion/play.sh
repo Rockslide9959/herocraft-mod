@@ -9,7 +9,7 @@ L="${LAUNCH:-build/launch}" # launch.cfg and argFiles/runClient of a checkout th
 node - "$W" "$L" <<'N'
 const fs = require('fs'), [W, L0] = process.argv.slice(2), win = s => s.replace(/\//g, '\\'), b = win(fs.realpathSync('.'));
 const mj = JSON.parse(fs.readFileSync(W + '/main/fabric.mod.json', 'utf8').replace('${version}', '0.18.11')); mj.entrypoints.client.push('com.projecthero.mod.client.IncursionFilm'); fs.writeFileSync(W + '/main/fabric.mod.json', JSON.stringify(mj));
-const mx = W + '/main/projecthero.client.mixins.json', m = JSON.parse(fs.readFileSync(mx, 'utf8')), L = m.mixins || m.client; L.push('IncursionFilmCamMixin', 'IncursionFilmWindowMixin'); fs.writeFileSync(mx, JSON.stringify(m));
+const mx = W + '/main/projecthero.client.mixins.json', m = JSON.parse(fs.readFileSync(mx, 'utf8')), L = m.mixins || m.client; L.push('IncursionFilmCamMixin', 'IncursionFilmWindowMixin', 'IncursionFilmTimeMixin'); fs.writeFileSync(mx, JSON.stringify(m));
 const cfg = fs.readFileSync(L0 + '/launch.cfg', 'utf8'); fs.writeFileSync(W + '/launch.cfg', cfg.replace(/(fabric\.classPathGroups=)[^\r\n]*/, (x, p) => p + win(W) + '\\main'));
 const a = fs.readFileSync(L0 + '/runClient', 'utf8').replace(/" "/g, ' ').split(/\r?\n/), i = a.indexOf('-classpath'), cp = a[i + 1].replace(/^"|"$/g, '').replace(/\\\\/g, '\\').split(';').filter(p => !p.startsWith(b + '\\build'));
 fs.writeFileSync(W + '/run.txt', '-classpath\n"' + [win(W) + '\\main', ...cp].join(';').replace(/\\/g, '\\\\') + '"\n');

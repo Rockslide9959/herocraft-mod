@@ -25,6 +25,7 @@ public final class IncursionGuide {
 		}
 		section(lines, k + "shard");
 		section(lines, k + "latveria");
+		section(lines, k + "places");
 		section(lines, k + "waves");
 		section(lines, k + "doom");
 		for (String s : new String[] { "fists", "catch", "grab", "pulse", "cloud", "rot", "away", "souls" }) {

@@ -75,6 +75,7 @@ final class ThroneRenderer implements BlockEntityRenderer<ThroneBlock.Entity> {
 		if (throne.getLevel() == null) {
 			return;
 		}
+		LatveriaAir.throne(throne.getBlockPos(), throne.getLevel().getGameTime());
 		Quads q = read();
 		BlockPos pos = throne.getBlockPos();
 		stack.pushPose();
