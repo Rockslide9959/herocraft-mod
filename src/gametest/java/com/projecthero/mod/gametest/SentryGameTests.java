@@ -747,10 +747,17 @@ public class SentryGameTests implements FabricGameTest {
 		helper.assertTrue(SentryStrikes.holding(p) == z.getId(), "in his hands");
 		helper.runAfterDelay(8, () -> check(helper, z.distanceTo(p) < 2.5 && free(z), "carried along, never in a block: " + z.distanceTo(p) + " away, free " + free(z)
 				+ ", held " + SentryStrikes.holding(p) + ", anim " + Sentry.state(p).anim));
+		StringBuilder log = new StringBuilder();
+		for (int i = 0; i < 30; i += 2) {
+			int at = i;
+			helper.runAfterDelay(Math.max(1, i), () -> log.append(at).append(": hp ").append(z.getHealth()).append(" held ").append(SentryStrikes.holding(p)).append(" anim ")
+					.append(Sentry.state(p).anim).append(" he ").append(helper.relativeVec(p.position())).append(" yaw ").append(p.getYRot()).append(" time ")
+					.append(p.level().getGameTime()).append(" | "));
+		}
 		helper.runAfterDelay(80, () -> {
 			check(helper, SentryStrikes.holding(p) == -1, "let go");
 			float lost = 190f - z.getHealth();
-			check(helper, lost > (SentryConfig.DRAG_SLAM_DAMAGE + SentryConfig.DRAG_TICK_DAMAGE * 2) * 0.8f, "the ground and the slam, got " + lost);
+			check(helper, lost > (SentryConfig.DRAG_SLAM_DAMAGE + SentryConfig.DRAG_TICK_DAMAGE * 2) * 0.8f, "the ground and the slam, got " + lost + ": " + log);
 			check(helper, free(z), "and free: at " + helper.relativeVec(z.position()) + " no gravity " + z.isNoGravity());
 			helper.succeed();
 		});
@@ -775,7 +782,8 @@ public class SentryGameTests implements FabricGameTest {
 		helper.runAfterDelay(SentryConfig.CYCLONE_MIN_TICKS + 8, () -> {
 			float lost = 400f - big.getHealth();
 			check(helper, lost > (SentryConfig.CYCLONE_BOSS_DAMAGE + SentryConfig.CYCLONE_DAMAGE) * 0.8f, "the spin and the last blow, got " + lost);
-			check(helper, big.position().distanceTo(at) < 0.8, "never moved, but it went " + big.position().distanceTo(at));
+			double off = big.position().subtract(at).horizontalDistance(); // (down is the slam's own crater)
+			check(helper, off < 0.8, "never moved, but it went " + off);
 			helper.succeed();
 		});
 	}
