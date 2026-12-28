@@ -238,15 +238,15 @@ public class IronManExtremisGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everySuitHasItsOwnSpeed(GameTestHelper h) {
 		ServerPlayer p = suited(h);
-		float[] secs = { 4.0f, 3.2f, 2.6f, 2.0f, 1.5f };
+		float[] secs = { 3.5f, 2.5f, 2.0f, 1.5f, 1.0f };
 		String[] suits = { "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" };
 		for (int i = 0; i < 5; i++) {
 			h.assertTrue(EraFourUnit.ticks(p, suits[i]) == Math.round(secs[i] * 20), suits[i] + " takes " + EraFourUnit.ticks(p, suits[i]));
 		}
 		h.assertTrue(EraFourUnit.fold(p), "folding");
 		EraFourUnit.Clip c = EraFourUnit.clip(p);
-		h.assertTrue(c.running() && !c.folded() && c.dir() < 0 && c.ticks() == 80 && c.suit().equals("mark_16"), "the viewers' clip: " + c);
-		p.setAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_CLIP, new EraFourUnit.Clip(c.suit(), c.dir(), c.start() - 80, c.ticks(), false));
+		h.assertTrue(c.running() && !c.folded() && c.dir() < 0 && c.ticks() == 70 && c.suit().equals("mark_16"), "the viewers' clip: " + c);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_CLIP, new EraFourUnit.Clip(c.suit(), c.dir(), c.start() - 70, c.ticks(), false));
 		EraFourUnit.tick(p);
 		c = EraFourUnit.clip(p);
 		h.assertTrue(EraFourUnit.has(p) && !c.running() && c.folded() && c.dir() < 0, "in the unit, its light still fading: " + c);
@@ -255,7 +255,7 @@ public class IronManExtremisGameTests implements FabricGameTest {
 		c = EraFourUnit.clip(p);
 		h.assertTrue(c.dir() == 0 && c.folded() && c.suit().equals("mark_16"), "only the unit: " + c);
 		p.fallDistance = 6f;
-		h.assertTrue(EraFourUnit.ticks(p, "mark_16") == 40, "falling: twice as fast");
+		h.assertTrue(EraFourUnit.ticks(p, "mark_16") == 35, "falling: twice as fast");
 		p.fallDistance = 0f;
 		done(h, p);
 	}
