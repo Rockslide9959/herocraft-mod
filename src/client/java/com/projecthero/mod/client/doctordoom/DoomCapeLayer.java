@@ -24,7 +24,7 @@ public final class DoomCapeLayer extends RenderLayer<DoctorDoomEntity, DoctorDoo
 	static final ResourceLocation CAPE = ProjectHeroMod.id("textures/entity/doctor_doom/cape.png");
 	// v0.18.8: the cape in each look (scratchpad/doctor_doom/make_doom_textures_v0188.js)
 	static final ResourceLocation CAPE_RIFT = ProjectHeroMod.id("textures/entity/doctor_doom/cape_rift.png");
-	static final ResourceLocation CAPE_GOD = ProjectHeroMod.id("textures/entity/doctor_doom/cape_god.png");
+	static final ResourceLocation CAPE_GOD = ProjectHeroMod.id("textures/entity/incursion/god_emperor_cape.png");
 	static final ResourceLocation CAPE_2099 = ProjectHeroMod.id("textures/entity/doctor_doom/cape_2099.png");
 	static final ResourceLocation CAPE_SORCERER = ProjectHeroMod.id("textures/entity/doctor_doom/cape_sorcerer.png");
 	private final CapeCloth cloth = new CapeCloth();

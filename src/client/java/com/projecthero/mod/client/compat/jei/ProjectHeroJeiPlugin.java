@@ -446,7 +446,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(centurion, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_6"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_6.modules"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_6.sentry"));
-		// v0.17.7 Mk VI round (user): the Mk VI's moveset, its Sentry Mode / Suitcase picker and its Pentagon Armor look
+		// v0.17.7 Mk VI round (user): the Mk VI's moveset, its Sentry Mode / Suitcase picker and its Renaissance Armor look
 		java.util.List<ItemStack> mk6 = new java.util.ArrayList<>();
 		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
 			if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {

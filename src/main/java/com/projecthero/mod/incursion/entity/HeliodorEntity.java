@@ -59,10 +59,12 @@ import net.minecraft.world.phys.Vec3;
  * <p>Her copies are this same entity with {@link #copy()} set: one hit and they burst. Never saved: {@link Incursion} brings her back.
  */
 public class HeliodorEntity extends Monster {
-	public static final int IDLE = 0, SLASH = 1, BOLTS = 2, FACE = 3, DAGGER = 4, MIND = 5, HALL = 6, STUN = 7, FLEE = 8;
+	public static final int IDLE = 0, SLASH = 1, BOLTS = 2, FACE = 3, DAGGER = 4, MIND = 5, HALL = 6, STUN = 7, FLEE = 8,
+			/** Whoever fights her from the air: a thread of light first, then down they come. Out of her sight it breaks. */
+			SNARE = 9;
 	/** When each thing in a move happens, in ticks. */
-	public static final int SLASH_HIT = 11, SLASH_END = 24, BOLT_FIRST = 20, BOLT_EVERY = 7, BOLTS_END = 48, FACE_TIME = 260, GLINT = 14, STAB = 36, DAGGER_END = 46,
-			SCREAM = 34, MIND_END = 52, HALL_TIME = 260, FLEE_TIME = 50, SCREAM_LASTS = 60;
+	public static final int SLASH_HIT = 11, SLASH_END = 24, BOLT_FIRST = 16, BOLT_EVERY = 5, BOLTS_END = 48, FACE_TIME = 260, GLINT = 14, STAB = 36, DAGGER_END = 46,
+			SCREAM = 34, MIND_END = 52, HALL_TIME = 260, FLEE_TIME = 50, SCREAM_LASTS = 60, SNARE_AT = 30, SNARE_END = 56, THROWS = 5;
 	public static final double SCREAM_RANGE = 22;
 	public static final DustParticleOptions SCARLET = new DustParticleOptions(new Vector3f(0.95f, 0.06f, 0.1f), 1.3f);
 	public static final DustParticleOptions SCARLET_BIG = new DustParticleOptions(new Vector3f(0.8f, 0.03f, 0.08f), 2.6f);
@@ -80,7 +82,8 @@ public class HeliodorEntity extends Monster {
 	private UUID original;
 	private Vec3 home;
 	private float homeYaw;
-	private int age, trick, sinceTrick, sinceHall, stunFor, fighters = 1, slot, rest;
+	private int age, trick, sinceTrick, sinceHall, stunFor, fighters = 1, slot, rest, high;
+	private float bruised;
 	private boolean met, hallUsed, doubled;
 	/** She defends Latveria: no shard, and the countdown knows nothing of her. */
 	public boolean guard;
@@ -97,7 +100,7 @@ public class HeliodorEntity extends Monster {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 500).add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.FOLLOW_RANGE, 48)
+		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 2600).add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.FOLLOW_RANGE, 48)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 0.8).add(Attributes.ARMOR, 6).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.ATTACK_DAMAGE, 9);
 	}
 
@@ -252,6 +255,8 @@ public class HeliodorEntity extends Monster {
 	private void fight(ServerLevel level, LivingEntity t) {
 		sinceTrick++;
 		sinceHall++;
+		bruised = Math.max(0, bruised - getMaxHealth() * 0.0006f);
+		high = Might.above(this, t) ? high + 1 : 0;
 		resetFallDistance();
 		switch (action()) {
 			case SLASH -> {
@@ -277,6 +282,7 @@ public class HeliodorEntity extends Monster {
 			case DAGGER -> dagger(level, t);
 			case MIND -> mind(level, t);
 			case HALL -> hall(level, t);
+			case SNARE -> snare(level, t);
 			case STUN -> {
 				getNavigation().stop();
 				if (age % 10 == 0) {
@@ -296,6 +302,13 @@ public class HeliodorEntity extends Monster {
 	private void choose(ServerLevel level, LivingEntity t) {
 		turn(t.position(), 12);
 		double d = distanceTo(t);
+		if (!Might.turn(this, t)) { // two others fight them already
+			if (tickCount % 10 == 0) {
+				Might.circle(this, t);
+			}
+			rest = Math.max(rest, 10);
+			return;
+		}
 		if (tickCount % 5 == 0) {
 			if (d > 9) {
 				getNavigation().moveTo(t, 1.15);
@@ -308,10 +321,13 @@ public class HeliodorEntity extends Monster {
 		if (rest-- > 0) {
 			return;
 		}
-		if (getHealth() < getMaxHealth() * 0.55f && (!hallUsed || sinceHall > 900)) {
+		boolean big = Might.mayGoBig(this, t);
+		if (big && high > 60 && d < 44 && hasLineOfSight(t)) {
+			begin(level, SNARE, t);
+		} else if (big && getHealth() < getMaxHealth() * 0.6f && (!hallUsed || sinceHall > 700)) {
 			hallUsed = true;
 			begin(level, HALL, t);
-		} else if (sinceTrick > 130) {
+		} else if (big && sinceTrick > (hurried() ? 60 : 100)) {
 			begin(level, TRICKS[trick++ % TRICKS.length], t);
 		} else if (d < 3.1 && Math.abs(t.getY() - getY()) < 2.2) {
 			begin(level, SLASH, t);
@@ -320,16 +336,21 @@ public class HeliodorEntity extends Monster {
 		}
 	}
 
+	/** Under half her health she gives nobody time to breathe. */
+	private boolean hurried() {
+		return getHealth() < getMaxHealth() * 0.5f;
+	}
+
 	private void done(int pause) {
 		act(IDLE);
-		rest = pause;
+		rest = hurried() ? pause / 2 : pause;
 	}
 
 	/** Starts a move at once (also the tests). */
 	public void begin(ServerLevel level, int move, LivingEntity t) {
 		getNavigation().stop();
 		act(move);
-		if (move == FACE || move == DAGGER || move == MIND) {
+		if (move == FACE || move == DAGGER || move == MIND || move == SNARE) {
 			sinceTrick = 0;
 		}
 		switch (move) {
@@ -347,6 +368,13 @@ public class HeliodorEntity extends Monster {
 			case MIND -> {
 				say("mind");
 				sound(SoundEvents.WARDEN_SONIC_CHARGE, 1.6f, 1.2f);
+			}
+			case SNARE -> {
+				high = 0;
+				sound(SoundEvents.EVOKER_PREPARE_ATTACK, 1.6f, 0.7f);
+				if (t instanceof ServerPlayer p) {
+					p.displayClientMessage(Component.translatable("message.projecthero.witch.hint.snare").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
+				}
 			}
 			case HALL -> {
 				sinceHall = 0;
@@ -379,7 +407,7 @@ public class HeliodorEntity extends Monster {
 		if (age < BOLT_FIRST && age % 4 == 0) {
 			DoomFx.forced(level, SCARLET, position().add(0, 1.9, 0), 4, 0.35, 0);
 		}
-		if (age >= BOLT_FIRST && (age - BOLT_FIRST) % BOLT_EVERY == 0 && age < BOLT_FIRST + BOLT_EVERY * 3) {
+		if (age >= BOLT_FIRST && (age - BOLT_FIRST) % BOLT_EVERY == 0 && age < BOLT_FIRST + BOLT_EVERY * THROWS) {
 			throwBolt(level, t);
 		}
 		if (age >= BOLTS_END) {
@@ -390,6 +418,30 @@ public class HeliodorEntity extends Monster {
 	private void throwBolt(ServerLevel level, LivingEntity t) {
 		HeliodorBoltEntity.shoot(level, this, position().add(0, 1.5, 0).add(Vec3.directionFromRotation(0, getYRot()).scale(0.7)), t);
 		sound(SoundEvents.ILLUSIONER_CAST_SPELL, 0.9f, 1.3f);
+	}
+
+	/** Down from the sky with whoever keeps out of her reach. */
+	private void snare(ServerLevel level, LivingEntity t) {
+		getNavigation().stop();
+		turn(t.position(), 20);
+		if (age % 2 == 0) {
+			DoomFx.line(level, SCARLET, position().add(0, 1.7, 0), t.position().add(0, 1, 0), age < SNARE_AT ? 1.4 : 0.6);
+		}
+		if (age < SNARE_AT) {
+			if (age > 8 && !hasLineOfSight(t)) {
+				done(20);
+			}
+			return;
+		}
+		if (age == SNARE_AT) {
+			sound(SoundEvents.CHAIN_PLACE, 1.6f, 0.6f);
+		}
+		if (Might.drag(t, position().add(Vec3.directionFromRotation(0, getYRot()).scale(1.8)).add(0, 0.3, 0))) {
+			blow(t, damageSources().indirectMagic(this, this), 8);
+			begin(level, SLASH, t);
+		} else if (age >= SNARE_END) {
+			done(16);
+		}
 	}
 
 	// ---------------------------------------------------------------- Golden Dagger
@@ -642,6 +694,17 @@ public class HeliodorEntity extends Monster {
 		boolean hit = super.hurt(source, amount);
 		if (hit) {
 			threat.record(source, amount);
+			bruised += amount;
+			if (action() == IDLE && bruised > getMaxHealth() * 0.06f && getTarget() instanceof LivingEntity t && isAlive()) { // she doesn't stand there and take it
+				bruised = 0;
+				if (Might.spot(this, t, 9) instanceof Vec3 to) {
+					smoke(level, position());
+					teleportTo(to.x, to.y, to.z);
+					smoke(level, to);
+					sound(SoundEvents.ENDERMAN_TELEPORT, 1, 1.2f);
+					begin(level, BOLTS, t);
+				}
+			}
 			if (found && isAlive() && action() != FLEE) {
 				boolean all = action() == HALL;
 				clear(level);
@@ -655,7 +718,7 @@ public class HeliodorEntity extends Monster {
 
 	/** One blow takes at most this much off her (twice that while she is stunned). */
 	public float most() {
-		return 24;
+		return Math.max(24, getMaxHealth() * Might.WITCH_CAP);
 	}
 
 	/** Leaves her open for {@code ticks}. {@code twice}: hits count double. */
@@ -764,19 +827,40 @@ public class HeliodorEntity extends Monster {
 		return l;
 	}
 
-	/** Whatever they are made of, a third of it gets through; whatever they are not, never more than two fifths of them. */
+	/**
+	 * {@code damage} is as written at the move: {@link Might} makes the witches' and Doom's heavier. Whatever they are made of, a third of it gets through
+	 * (more of theirs); whatever they are not, never more than two fifths of them. Only a nanotech suit
+	 * (Mk XVI to XX) keeps what it stops by itself (user, 2026-12-28).
+	 */
 	public static boolean strike(LivingEntity e, DamageSource source, float damage) {
-		damage = Math.min(damage, e.getMaxHealth() * 0.4f);
+		Entity by = source.getEntity();
+		boolean again = damage < 5; // it comes several times: a smaller share of them each time
+		float raw = Might.of(by, damage), most = e.getMaxHealth() * (again && Might.strong(by) ? 0.2f : 0.4f), least = Math.min(most, (Might.strong(by) ? raw : Math.min(raw, most)) * Might.through(by));
+		boolean hard = e instanceof net.minecraft.world.entity.player.Player && source.scalesWithDifficulty() && e.level().getDifficulty() == net.minecraft.world.Difficulty.HARD;
+		damage = Math.min(raw, hard ? most / 1.5f : most); // the game makes it half as much again on Hard: never more than {@code most} all the same
 		if (!(e instanceof ServerPlayer p)) {
 			return e.hurt(source, damage);
 		}
+		boolean suit = com.projecthero.mod.ironman.nanite.Nanites.shrugs(p, source); // before the hit: it may take the last nanites
 		float had = HulkbusterShield.vitality(p) + p.getAbsorptionAmount();
-		if (!p.hurt(source, damage)) {
+		boolean hit = p.hurt(source, damage);
+		float lost = had - HulkbusterShield.vitality(p) - p.getAbsorptionAmount();
+		if (!hit && lost <= 0) { // Superman, Sentry and Thor call the hit off and deal themselves a smaller one: that was a hit too
 			return false;
 		}
-		float lost = had - HulkbusterShield.vitality(p) - p.getAbsorptionAmount(), least = damage * 0.33f;
+		if (suit) {
+			return true;
+		}
 		if (lost >= 0 && lost < least && !p.isBlocking() && p.isAlive()) {
-			p.setHealth(Math.max(1, p.getHealth() - (least - lost)));
+			float left = p.getHealth() - (least - lost);
+			if (left > 0 || had > p.getMaxHealth() * 0.25f) {
+				p.setHealth(Math.max(1, left)); // the last bit of a hit doesn't kill who still stood well
+			} else { // but nobody lives on at two hearts for ever
+				p.setHealth(0.01f);
+				p.setAbsorptionAmount(0);
+				p.invulnerableTime = 0;
+				p.hurt(source, Math.max(1, damage));
+			}
 		}
 		return true;
 	}

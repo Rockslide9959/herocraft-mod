@@ -158,7 +158,7 @@ public class EmeraldEntity extends HaazarethEntity {
 			}
 			case VAULT -> {
 				if (age % 20 == 0) {
-					heal(getMaxHealth() * 0.01f);
+					heal(getMaxHealth() * 0.006f);
 				}
 				if (age >= VAULT_TIME) { // nobody found it: the walls burst outwards
 					sound(SoundEvents.GLASS_BREAK, 2, 0.5f);

@@ -499,10 +499,12 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 		}
 	}
 
-	/** Hard skin and suits still feel him: at least a third of the blow gets through whatever they are made of (a shield stops all of it). */
+	/** Hard skin and suits still feel him: at least a third of the blow gets through whatever they are made of (a shield stops all of it, and a nanotech suit keeps its share). */
 	protected void blow(ServerPlayer p, float damage) {
+		var source = damageSources().mobAttack(this);
+		boolean suit = com.projecthero.mod.ironman.nanite.Nanites.shrugs(p, source); // before the hit: it may take the last nanites
 		float had = com.projecthero.mod.ironman.HulkbusterShield.vitality(p) + p.getAbsorptionAmount();
-		if (!p.hurt(damageSources().mobAttack(this), damage) || !fighters.contains(p.getUUID())) {
+		if (!p.hurt(source, damage) || suit || !fighters.contains(p.getUUID())) {
 			return;
 		}
 		float lost = had - com.projecthero.mod.ironman.HulkbusterShield.vitality(p) - p.getAbsorptionAmount(), least = damage * 0.35f;

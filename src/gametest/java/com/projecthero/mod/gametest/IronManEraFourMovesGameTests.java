@@ -141,6 +141,48 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		done(h, p);
 	}
 
+	/** Heliodor, the other witches and every Doom strike like this. */
+	private static float struck(ServerPlayer p, Mob by, float amount) {
+		p.setHealth(200f);
+		p.setAbsorptionAmount(0f);
+		p.invulnerableTime = 0;
+		com.projecthero.mod.incursion.entity.HeliodorEntity.strike(p, p.damageSources().mobAttack(by), amount);
+		return 200f - p.getHealth();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void heliodorsBlowsRespectTheNanotechSuits(GameTestHelper h) {
+		Mob m = null;
+		ServerPlayer p = null;
+		for (String suit : EraFour.SUITS) {
+			if (p != null) {
+				h.getLevel().getServer().getPlayerList().remove(p);
+			}
+			p = suited(h, suit);
+			m = m == null ? mob(h, p.position().add(0, 0, 3)) : m;
+			float took = struck(p, m, 40f);
+			h.assertTrue(took > 0f && took <= 8.01f, suit + ": 80% of it stays out, took " + took);
+			nanites(p, 1f); // the last one goes with this hit: what the suit was before it counts
+			float alone = hit(p, p.damageSources().mobAttack(m), 40f);
+			nanites(p, 1f);
+			took = struck(p, m, 40f);
+			h.assertTrue(left(p) == 0f && Math.abs(took - alone) < 0.05f, suit + ": nothing extra on the last nanite, took " + took + ", not " + alone);
+		}
+		// the same blow on somebody in ordinary armour, as tough as it gets: a third gets through
+		h.getLevel().getServer().getPlayerList().remove(p);
+		p = suited(h, EDGE);
+		net.minecraft.world.item.Item[] plain = { net.minecraft.world.item.Items.NETHERITE_HELMET, net.minecraft.world.item.Items.NETHERITE_CHESTPLATE,
+				net.minecraft.world.item.Items.NETHERITE_LEGGINGS, net.minecraft.world.item.Items.NETHERITE_BOOTS };
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(plain[i]));
+		}
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 200, 3));
+		h.assertTrue(hit(p, p.damageSources().mobAttack(m), 40f) < 13f, "the armour alone would stop more");
+		float took = struck(p, m, 40f);
+		h.assertTrue(Math.abs(took - 40f * 0.33f) < 0.05f, "a third gets through ordinary armour, took " + took);
+		done(h, p);
+	}
+
 	// ------------------------------------------------------------------ Mk XVII
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)

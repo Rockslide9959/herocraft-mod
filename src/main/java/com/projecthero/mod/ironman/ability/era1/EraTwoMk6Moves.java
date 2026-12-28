@@ -74,8 +74,8 @@ import net.minecraft.world.phys.Vec3;
  *   Flight     15 b/s cruise, 35 sprinting (the Mk IV's underwater numbers), quicker pick-up; double-tap sprint while sprint-flying =
  *              the shared flight boost
  * </pre>
- * Suit look (v0.17.7 Mk VI round, user asked for it explicitly): the PlanetMinecraft skin "Iron Man Model 25 - Pentagon Armor",
- * https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/ (built by scratchpad/v0177/make_im_suits.js into
+ * Suit look (v0.17.7 Mk VI round, user asked for it explicitly): the PlanetMinecraft skin "Iron Man Model 16 - Renaissance/Heroes Return Armor",
+ * https://www.planetminecraft.com/skin/iron-man-model-16-renaissance-heroes-return-armor/ (built by scratchpad/v0177/make_im_suits.js into
  * textures/armor/mark_2.png; borrowed skins ship publicly).
  * Every number the user sets is a named constant here ({@link IronManComicKit} and {@link IronManSuits} read them). Running state is
  * this class's own map ({@link #clearSessionState} from {@code ServerStateReset}, per player on logout); it holds UUIDs and numbers
