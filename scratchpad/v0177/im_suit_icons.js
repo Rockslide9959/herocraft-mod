@@ -38,6 +38,11 @@ const SUITS = [
 	{ item: 'mark_14', tex: 'mark_14', label: 'MK XIII' },
 	{ item: 'mark_15', tex: 'mark_15', label: 'MK XIV' },
 	{ item: 'hulkbuster_2', tex: 'hulkbuster_2', label: 'MK XV' },
+	{ item: 'mark_16', tex: 'mark_16', label: 'MK XVI' }, // v0.18.11 Era IV: cut from their own skins (were the Mk VI's icons with a number)
+	{ item: 'mark_17', tex: 'mark_17', label: 'MK XVII' },
+	{ item: 'mark_18', tex: 'mark_18', label: 'MK XVIII' },
+	{ item: 'mark_19', tex: 'mark_19', label: 'MK XIX' },
+	{ item: 'mark_20', tex: 'mark_20', label: 'MK XX' },
 ].filter(s => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(s.item));
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
 
