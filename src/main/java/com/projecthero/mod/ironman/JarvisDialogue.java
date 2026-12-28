@@ -183,7 +183,7 @@ public final class JarvisDialogue {
 		if (!line.urgent && now - seen.lastSpokenAt < GLOBAL_GAP_TICKS) {
 			return false;
 		}
-		String id = crude ? line.crudeId : line.id;
+		String id = crude ? line.crudeId : line == Line.INTEGRITY_35 && com.projecthero.mod.ironman.suit.EraFour.is(seen.suitId) ? "nanites_35" : line.id;
 		seen.lineReadyAt.put(line, now + line.cooldownTicks);
 		seen.lastSpokenAt = now;
 		seen.lastLine = id;

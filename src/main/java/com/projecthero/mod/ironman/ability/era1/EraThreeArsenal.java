@@ -112,6 +112,15 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_JACKHAMMER, EraThreeHulkbuster.JACK_ENERGY, EraThreeHulkbuster.JACK_COOLDOWN_TICKS, EraThreeHulkbuster.JACK_DAMAGE, EraThreeHulkbuster::jackhammer);
 		put(ArmourySpec.W_CONTAINMENT, EraThreeHulkbuster.CAGE_ENERGY, EraThreeHulkbuster.CAGE_COOLDOWN_TICKS, EraThreeHulkbuster.CAGE_DAMAGE, EraThreeHulkbuster::containmentCage);
 		put(ArmourySpec.W_VERONICA, EraThreeHulkbuster.DROP_ENERGY, EraThreeHulkbuster.DROP_COOLDOWN_TICKS, EraThreeHulkbuster.DROP_DAMAGE, EraThreeHulkbuster::veronicaDrop);
+		put(ArmourySpec.W_CLAMPS, EraFourExtremis.CLAMPS_ENERGY, EraFourExtremis.CLAMPS_COOLDOWN_TICKS, 0f, EraFourExtremis::clamps);
+		put(ArmourySpec.W_RAZOR, EraFourBleedingEdge.DARTS_ENERGY, EraFourBleedingEdge.DARTS_COOLDOWN_TICKS, EraFourBleedingEdge.DART_DAMAGE, EraFourBleedingEdge::darts);
+		put(ArmourySpec.W_WHIP, EraFourBleedingEdge.WHIP_ENERGY, EraFourBleedingEdge.WHIP_COOLDOWN_TICKS, EraFourBleedingEdge.WHIP_DAMAGE, EraFourBleedingEdge::whip);
+		put(ArmourySpec.W_COPY, EraFourEndoSym.COPY_ENERGY, EraFourEndoSym.COPY_COOLDOWN_TICKS, 0f, EraFourEndoSym::copy);
+		put(ArmourySpec.W_WATER, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.WATER));
+		put(ArmourySpec.W_SPACE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.SPACE));
+		put(ArmourySpec.W_FIRE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.FIRE));
+		put(ArmourySpec.W_STEALTH, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.STEALTH));
+		put(ArmourySpec.W_ANCHOR, EraFourGodkiller.ANCHOR_ENERGY, EraFourGodkiller.ANCHOR_COOLDOWN_TICKS, 0f, EraFourGodkiller::anchor);
 		put(ArmourySpec.W_AIRSTRIKE, STRIKE_ENERGY, STRIKE_COOLDOWN_TICKS, STRIKE_DAMAGE, EraThreeArsenal::airstrike);
 	}
 

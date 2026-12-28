@@ -1,0 +1,10 @@
+// Era IV item icons and models. node icons4.js <root> <number> ; badge like im_era3/assets.js
+const fs=require('fs'),path=require('path'),R=process.argv[2],P=require(R+'/scratchpad/pnglib.js');const T=R+'/src/main/resources/assets/projecthero/textures/item/',M=R+'/src/main/resources/assets/projecthero/models/item/';
+const DIG={'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['110','001','010','100','111'],'6':['111','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']};
+const model=n=>fs.writeFileSync(M+n+'.json',JSON.stringify({parent:'minecraft:item/generated',textures:{layer0:'projecthero:item/'+n}},null,2)+'\n');
+for(const num of process.argv.slice(3)){for(const p of ['helmet','chestplate','leggings','boots']){const {W:w,H:h,px}=P.read(T+'iron_man_mark_2_'+p+'.png');const put=(x,y,c)=>{if(x>=0&&y>=0&&x<w&&y<h)px.set([...c,255],(y*w+x)*4)};const tw=num.length*4-1,x0=w-tw,y0=h-5;
+for(let y=-1;y<=5;y++)for(let x=-1;x<=tw;x++)put(x0+x,y0+y,[18,20,30]);[...num].forEach((c,n)=>DIG[c].forEach((r,y)=>[...r].forEach((b,x)=>{if(b==='1')put(x0+n*4+x,y0+y,[255,190,96])})));
+const n='iron_man_mark_'+num+'_'+p;P.write(T+n+'.png',w,h,px);model(n);}model('mark_'+num+'_blueprint');}
+// the canister: a glass tube of orange-silver nanites between two steel caps
+const rows=['................','.....kkkkkk.....','....kssssssk....','....kSddddSk....','.....kGGGGk.....','.....gnNnng.....','.....gNnoNg.....','.....gnonng.....','.....gNnnNg.....','.....gnNong.....','.....gonNng.....','.....kGGGGk.....','....kSddddSk....','....kssssssk....','.....kkkkkk.....','................'];
+const pal={k:[28,32,42],s:[178,188,202],S:[214,222,232],d:[96,106,124],G:[70,78,94],g:[150,214,236],n:[104,112,130],N:[196,204,218],o:[255,160,60]};const o=Buffer.alloc(1024);rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(pal[c])o.set([...pal[c],255],(y*16+x)*4)}));P.write(T+'nanite_canister.png',16,16,o);model('nanite_canister');

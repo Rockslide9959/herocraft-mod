@@ -78,7 +78,7 @@ public final class IronManDamage {
 	public static boolean suitUpImmune(ServerPlayer player) {
 		return TonyStark.hasPower(player) && com.projecthero.mod.ironman.suit.IronManSuitUpManager.assembling(player)
 				&& !com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player)
-				&& !com.projecthero.mod.ironman.nano.NanoUnit.running(player); // v0.18.11: the Mk XII is worn from its first tick and takes the hits
+				&& !com.projecthero.mod.ironman.nanite.EraFourUnit.running(player) && !com.projecthero.mod.ironman.nano.NanoUnit.running(player); // v0.18.11: the Mk XII is worn from its first tick and takes the hits
 	}
 
 	/** Fabric {@code ALLOW_DAMAGE}: false cancels the hit. Public for the gametests (mock players never fire it). */
@@ -277,7 +277,7 @@ public final class IronManDamage {
 	 * gametests (mock players never fire the damage events).
 	 */
 	public static boolean fireProof(ServerPlayer player, IronManSuit suit, DamageSource source) {
-		return suit != null && suit.fireImmune() && source.is(DamageTypeTags.IS_FIRE)
+		return suit != null && (suit.fireImmune() || com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.fireProof(player)) && source.is(DamageTypeTags.IS_FIRE)
 				&& IronManArmor.wearingFullSuit(player, suit.id());
 	}
 
@@ -301,6 +301,7 @@ public final class IronManDamage {
 		}
 		mult *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(attacker); // v0.18.11: 1 unless it is a Hulkbuster V2 with parts gone
 		mult *= IronManComicState.outgoingMultiplier(attacker, target);
+		mult *= com.projecthero.mod.ironman.ability.era1.EraFourCommon.outgoing(attacker); // v0.18.11: the Extremis Surge
 		return mult;
 	}
 

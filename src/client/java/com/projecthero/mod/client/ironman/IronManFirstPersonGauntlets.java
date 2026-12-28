@@ -124,6 +124,13 @@ public final class IronManFirstPersonGauntlets {
 		texture = IronManBattleDamage.firstPersonTexture(player, setId, texture); // v0.15.15 battle damage
 		pose.pushPose();
 		vanillaArm.translateAndRotate(pose);
+		if (player instanceof net.minecraft.client.player.AbstractClientPlayer cp && !faint) { // v0.18.11 Era IV: the weapon formed on it
+			com.projecthero.mod.client.ironman.nanite.NaniteFormLayer.firstPerson(pose, buffers, light, cp, right, partialTick);
+		}
+		if (com.projecthero.mod.client.ironman.nanite.NaniteView.bare(player, right ? com.projecthero.mod.client.ironman.nanite.NaniteView.RIGHT_ARM : com.projecthero.mod.client.ironman.nanite.NaniteView.LEFT_ARM)) {
+			pose.popPose();
+			return; // no nanites left for this arm
+		}
 		// v0.14.21 self-assembly: the gauntlet flies in to the hand on the same timetable as the third-person bone
 		if (!IronManAssemblyClient.applyFirstPerson(pose, player, right, partialTick)) {
 			pose.popPose();

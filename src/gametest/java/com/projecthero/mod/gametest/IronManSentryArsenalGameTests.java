@@ -92,7 +92,8 @@ public class IronManSentryArsenalGameTests implements FabricGameTest {
 			h.assertFalse(w.contains(ArmourySpec.W_PRESSOR) && ArmourySpec.of(suit).pressorDamage() <= 0f, suit + " Pressure Burst hits");
 		}
 		for (EraThreeArsenal.Weapon w : EraThreeArsenal.all()) {
-			h.assertTrue(SUITS.stream().filter(s -> ArmourySpec.of(s).has(w.id())).count() == 1, w.id() + " belongs to one suit");
+			h.assertTrue(SUITS.stream().filter(s -> ArmourySpec.of(s).has(w.id())).count() == 1
+					|| com.projecthero.mod.ironman.suit.EraFour.SUITS.stream().anyMatch(s -> ArmourySpec.of(s).has(w.id())), w.id() + " belongs to one Sentry Age suit, or to the nanotech ones");
 			h.assertTrue(ArmourySpec.isWeapon(w.id()), w.id() + " can be picked");
 		}
 		h.succeed();

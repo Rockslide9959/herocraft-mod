@@ -500,6 +500,19 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 					new ItemStack(com.projecthero.mod.ironman.item.IronManItems.AI_CORE)),
 					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.parts"));
 		}
+		// v0.18.11 Era IV: one info page per nanotech suit, one for the canister
+		for (String id : com.projecthero.mod.ironman.suit.EraFour.SUITS) {
+			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
+			for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+				if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+					pieces.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor(id, t)));
+				}
+			}
+			registration.addItemStackInfo(pieces, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_" + id),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era4"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.NANITE_CANISTER),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.nanite_canister"));
 		// v0.17.7 (user-approved): the Hulkbuster's own moveset and its six parts / Veronica pods
 		java.util.List<ItemStack> buster = new java.util.ArrayList<>();
 		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {

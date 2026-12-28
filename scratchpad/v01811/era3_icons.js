@@ -2,7 +2,10 @@
 // Roman numerals (shown number, not the id: mark_14 = XIII, mark_15 = XIV). node scratchpad/v01811/era3_icons.js [preview.png]
 const P = require('../pnglib.js'), T = 'src/main/resources/assets/projecthero/textures/item/';
 const S = { mark_11: ['XI', [47, 144, 212], [163, 255, 255]], mark_12: ['XII', [30, 32, 46], [255, 52, 58]],
-	mark_14: ['XIII', [240, 243, 247], [255, 176, 84]], mark_15: ['XIV', [200, 40, 34], [242, 207, 138]] };
+	mark_14: ['XIII', [240, 243, 247], [255, 176, 84]], mark_15: ['XIV', [200, 40, 34], [242, 207, 138]],
+	mark_16: ['XVI', [170, 26, 18], [255, 168, 72]], mark_17: ['XVII', [110, 8, 8], [127, 228, 255]], mark_18: ['XVIII', [184, 200, 216], [244, 251, 255]],
+	mark_19: ['XIX', [190, 28, 60], [53, 232, 255]], mark_20: ['XX', [24, 24, 26], [255, 208, 32]] };
+for (const id of process.argv[3] ? Object.keys(S).filter(k => !process.argv[3].split(',').includes(k)) : []) delete S[id];
 const G = { X: ['101', '101', '010', '101', '101'], I: ['1', '1', '1', '1', '1'], V: ['101', '101', '101', '101', '010'] };
 for (const [id, [num, a, b]] of Object.entries(S)) {
 	const s = P.read(T + 'mark_9_blueprint.png'), px = s.px;
@@ -11,9 +14,9 @@ for (const [id, [num, a, b]] of Object.entries(S)) {
 	for (let y = 9; y < 14; y++) for (let x = 2; x < 14; x++) put(x, y, paper);
 	// widths: letters 3 or 1 wide, one pixel apart; right-aligned to x 13
 	const w = [...num].reduce((n, c) => n + G[c][0].length + 1, -1);
-	let x = 14 - w;
+	let x = Math.max(2, 14 - w); // (XVIII fills the sheet)
 	for (const c of num) { G[c].forEach((r, y) => [...r].forEach((v, i) => { if (v === '1') put(x + i, 9 + y, [238, 245, 255]); })); x += G[c][0].length + 1; }
-	put(2, 10, a); put(3, 10, a); put(2, 11, a); put(3, 11, b); put(2, 12, a); put(3, 12, a);
+	if (w < 10) { put(2, 10, a); put(3, 10, a); put(2, 11, a); put(3, 11, b); put(2, 12, a); put(3, 12, a); }
 	P.write(T + id + '_blueprint.png', 16, 16, px);
 }
 if (process.argv[2]) {

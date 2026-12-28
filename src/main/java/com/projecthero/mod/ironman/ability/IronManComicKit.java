@@ -7,6 +7,11 @@ import java.util.Map;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
+import com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge;
+import com.projecthero.mod.ironman.ability.era1.EraFourEndoSym;
+import com.projecthero.mod.ironman.ability.era1.EraFourExtremis;
+import com.projecthero.mod.ironman.ability.era1.EraFourGodkiller;
+import com.projecthero.mod.ironman.ability.era1.EraFourModelPrime;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster;
 import com.projecthero.mod.ironman.ability.era1.EraThreeLegion;
@@ -212,7 +217,10 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_gravity_well", Items.HEART_OF_THE_SEA), java.util.Map.entry("imw_solar_flare", Items.SUNFLOWER),
 				java.util.Map.entry("imw_meteor_shot", Items.FIRE_CHARGE), java.util.Map.entry("imw_drone_swarm", Items.HONEYCOMB),
 				java.util.Map.entry("imw_airstrike", Items.TNT), java.util.Map.entry("imw_jackhammer_arm", Items.IRON_PICKAXE),
-				java.util.Map.entry("imw_containment_cage", Items.TRIAL_SPAWNER), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
+				java.util.Map.entry("imw_containment_cage", Items.TRIAL_SPAWNER), java.util.Map.entry("imw_foot_clamps", Items.HEAVY_CORE),
+				java.util.Map.entry("imw_razor_darts", Items.ARROW), java.util.Map.entry("imw_chain_whip", Items.CHAIN), java.util.Map.entry("imw_liquid_copy", Items.ARMOR_STAND),
+				java.util.Map.entry("imw_form_water", Items.PRISMARINE_CRYSTALS), java.util.Map.entry("imw_form_space", Items.END_STONE), java.util.Map.entry("imw_form_fire", Items.MAGMA_CREAM),
+				java.util.Map.entry("imw_form_stealth", Items.PHANTOM_MEMBRANE), java.util.Map.entry("imw_gravity_anchor", Items.ANVIL), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
 			en(tap(w.id(), w.cooldown(), w.damage(), icons.get(w.id())), w.energy());
 		}
@@ -434,6 +442,57 @@ public final class IronManComicKit {
 						en(tap(EraThreeHulkbuster.FAULT_ID, EraThreeHulkbuster.FAULT_COOLDOWN_TICKS, EraThreeHulkbuster.FAULT_DAMAGE, Items.CRACKED_STONE_BRICKS), EraThreeHulkbuster.FAULT_ENERGY)),
 				armouryZ("hulkbuster_2"), armouryV("hulkbuster_2"),
 				reg(new Move(EraThreeHulkbuster.C_ID, Input.HOLD, 0, 0f, Items.NETHERITE_BLOCK, EraThreeHulkbuster.C_ID)));
+
+		// ERA IV, NANOTECH. MK XVI EXTREMIS (mark_16): G Nano Blade / Battering Ram, X Nano Boosters / Grapple Line, C tap Extremis Surge /
+		// hold Reactor Overload
+		en(tap(EraFourExtremis.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_16", armouryR("mark_16"),
+				key(en(tap(EraFourExtremis.BLADE_ID, EraFourExtremis.BLADE_COOLDOWN_TICKS, EraFourExtremis.BLADE_DAMAGE, Items.NETHERITE_SWORD), EraFourExtremis.BLADE_ENERGY),
+						en(tap(EraFourExtremis.RAM_ID, EraFourExtremis.RAM_COOLDOWN_TICKS, EraFourExtremis.RAM_DAMAGE, Items.GOAT_HORN), EraFourExtremis.RAM_ENERGY)),
+				key(en(tap(EraFourExtremis.BOOST_ID, EraFourExtremis.BOOST_COOLDOWN_TICKS, EraFourExtremis.BOOST_DAMAGE, Items.FIREWORK_ROCKET), EraFourExtremis.BOOST_ENERGY),
+						en(tap(EraFourExtremis.GRAPPLE_ID, EraFourExtremis.GRAPPLE_COOLDOWN_TICKS, EraFourExtremis.GRAPPLE_DAMAGE, Items.FISHING_ROD), EraFourExtremis.GRAPPLE_ENERGY)),
+				armouryZ("mark_16"), armouryV("mark_16"),
+				reg(new Move(EraFourExtremis.C_ID, Input.HOLD, 0, 0f, Items.BLAZE_POWDER, EraFourExtremis.C_ID)));
+
+		// MK XVII BLEEDING EDGE: G Twin Hammers / Full Arsenal, X Wing Blades / Booster Pack, C tap Shoulder Cannons
+		en(tap(EraFourBleedingEdge.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_17", armouryR("mark_17"),
+				key(en(tap(EraFourBleedingEdge.HAMMERS_ID, EraFourBleedingEdge.HAMMERS_COOLDOWN_TICKS, EraFourBleedingEdge.HAMMERS_DAMAGE, Items.MACE), EraFourBleedingEdge.HAMMERS_ENERGY),
+						en(tap(EraFourBleedingEdge.ARSENAL_ID, EraFourBleedingEdge.ARSENAL_COOLDOWN_TICKS, EraFourBleedingEdge.ARSENAL_DAMAGE, Items.CROSSBOW), EraFourBleedingEdge.ARSENAL_ENERGY)),
+				key(en(tap(EraFourBleedingEdge.WINGS_ID, EraFourBleedingEdge.WINGS_COOLDOWN_TICKS, EraFourBleedingEdge.WINGS_DAMAGE, Items.ELYTRA), EraFourBleedingEdge.WINGS_ENERGY),
+						en(tap(EraFourBleedingEdge.BOOSTER_ID, EraFourBleedingEdge.BOOSTER_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), EraFourBleedingEdge.BOOSTER_ENERGY)),
+				armouryZ("mark_17"), armouryV("mark_17"),
+				reg(new Move(EraFourBleedingEdge.C_ID, Input.HOLD, 0, 0f, Items.FIRE_CHARGE, EraFourBleedingEdge.C_ID)));
+
+		// MK XVIII ENDO-SYM: G Liquid Lash / Swarm, X Slipstream / Splash Step, C tap Absorb
+		en(tap(EraFourEndoSym.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_18", armouryR("mark_18"),
+				key(en(tap(EraFourEndoSym.LASH_ID, EraFourEndoSym.LASH_COOLDOWN_TICKS, EraFourEndoSym.LASH_DAMAGE, Items.LEAD), EraFourEndoSym.LASH_ENERGY),
+						en(tap(EraFourEndoSym.SWARM_ID, EraFourEndoSym.SWARM_COOLDOWN_TICKS, EraFourEndoSym.SWARM_DAMAGE, Items.HONEYCOMB), EraFourEndoSym.SWARM_ENERGY)),
+				key(en(tap(EraFourEndoSym.SLIP_ID, EraFourEndoSym.SLIP_COOLDOWN_TICKS, EraFourEndoSym.SLIP_DAMAGE, Items.ICE), EraFourEndoSym.SLIP_ENERGY),
+						en(tap(EraFourEndoSym.SPLASH_ID, EraFourEndoSym.SPLASH_COOLDOWN_TICKS, EraFourEndoSym.SPLASH_DAMAGE, Items.SLIME_BALL), EraFourEndoSym.SPLASH_ENERGY)),
+				armouryZ("mark_18"), armouryV("mark_18"),
+				reg(new Move(EraFourEndoSym.C_ID, Input.HOLD, 0, 0f, Items.SPONGE, EraFourEndoSym.C_ID)));
+
+		// MK XIX MODEL PRIME: G Energy Blades / Prime Strike, X Phase Dash / Skyhook, C tap Shield Throw
+		en(tap(EraFourModelPrime.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_19", armouryR("mark_19"),
+				key(en(tap(EraFourModelPrime.BLADES_ID, EraFourModelPrime.BLADES_COOLDOWN_TICKS, EraFourModelPrime.BLADES_LAST, Items.DIAMOND_SWORD), EraFourModelPrime.BLADES_ENERGY),
+						en(tap(EraFourModelPrime.STRIKE_ID, EraFourModelPrime.STRIKE_COOLDOWN_TICKS, EraFourModelPrime.STRIKE_DAMAGE, Items.NETHER_STAR), EraFourModelPrime.STRIKE_ENERGY)),
+				key(en(tap(EraFourModelPrime.DASH_ID, EraFourModelPrime.DASH_COOLDOWN_TICKS, EraFourModelPrime.DASH_DAMAGE, Items.ENDER_PEARL), EraFourModelPrime.DASH_ENERGY),
+						en(tap(EraFourModelPrime.HOOK_ID, EraFourModelPrime.HOOK_COOLDOWN_TICKS, EraFourModelPrime.HOOK_DAMAGE, Items.FEATHER), EraFourModelPrime.HOOK_ENERGY)),
+				armouryZ("mark_19"), armouryV("mark_19"),
+				reg(new Move(EraFourModelPrime.C_ID, Input.HOLD, 0, 0f, Items.SHIELD, EraFourModelPrime.C_ID)));
+
+		// MK XX GODKILLER: G Titan Fist / Godkiller Beam, X Warp Step / Meteor Dive, C tap Energy Greatsword
+		en(tap(EraFourGodkiller.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_20", armouryR("mark_20"),
+				key(en(tap(EraFourGodkiller.FIST_ID, EraFourGodkiller.FIST_COOLDOWN_TICKS, EraFourGodkiller.FIST_DAMAGE, Items.GOLD_BLOCK), EraFourGodkiller.FIST_ENERGY),
+						en(tap(EraFourGodkiller.BEAM_ID, EraFourGodkiller.BEAM_COOLDOWN_TICKS, EraFourGodkiller.BEAM_MOST, Items.BEACON), EraFourGodkiller.BEAM_ENERGY)),
+				key(en(tap(EraFourGodkiller.WARP_ID, EraFourGodkiller.WARP_COOLDOWN_TICKS, 0f, Items.ENDER_EYE), EraFourGodkiller.WARP_ENERGY),
+						en(tap(EraFourGodkiller.DIVE_ID, EraFourGodkiller.DIVE_COOLDOWN_TICKS, EraFourGodkiller.DIVE_DAMAGE, Items.MAGMA_BLOCK), EraFourGodkiller.DIVE_ENERGY)),
+				armouryZ("mark_20"), armouryV("mark_20"),
+				reg(new Move(EraFourGodkiller.C_ID, Input.HOLD, 0, 0f, Items.GOLDEN_SWORD, EraFourGodkiller.C_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

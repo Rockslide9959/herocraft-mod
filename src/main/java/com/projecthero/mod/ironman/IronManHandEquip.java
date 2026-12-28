@@ -84,7 +84,7 @@ public final class IronManHandEquip {
 		if (s != null && !s.transitionSuit.isEmpty()) {
 			return true;
 		}
-		if (com.projecthero.mod.ironman.nano.NanoClip.of(player).running()) {
+		if (com.projecthero.mod.ironman.nano.NanoClip.of(player).running() || com.projecthero.mod.ironman.nanite.EraFourUnit.running(player)) {
 			return true; // v0.18.11: the Mk XII growing out of its chest unit or back into it
 		}
 		return player instanceof ServerPlayer sp && (com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(sp)

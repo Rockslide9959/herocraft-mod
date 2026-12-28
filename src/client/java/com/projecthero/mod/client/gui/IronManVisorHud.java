@@ -44,7 +44,18 @@ public final class IronManVisorHud {
 	static int blockRight, blockBottom;
 
 	/** One "[bar] Label (value)" row of the top-left block. */
-	public record Row(Component label, String value, float frac, int colour, int labelColour, int valueColour) {
+	public record Row(Component label, String value, float frac, int colour, int labelColour, int valueColour, float behind) {
+		public Row(Component label, String value, float frac, int colour, int labelColour, int valueColour) {
+			this(label, value, frac, colour, labelColour, valueColour, 0f);
+		}
+	}
+
+	/** v0.18.11: the part of a bar that is there but in use ({@link Row#behind}, a share of the whole bar), lighter, after the bar itself. */
+	private static void behind(GuiGraphics g, Row r, int x, int y, int barW) {
+		int from = x + Math.round(barW * r.frac()), to = x + Math.round(barW * Math.min(1f, r.behind()));
+		if (r.behind() > r.frac() && to > from) {
+			g.fill(from, y + 1, to, y + 4, 0xB0E8F6FF);
+		}
 	}
 
 	/** The integrity colour: cyan, amber from 60%, red under 30% (Mark I: amber, red under 30%). */
@@ -314,6 +325,7 @@ public final class IronManVisorHud {
 				// a narrow screen: the bar on its own line, "Label (value)" under it
 				g.flush();
 				VanillaHud.bar(g, infoX, y + 1, barW, r.frac(), r.colour());
+				behind(g, r, infoX, y + 1, barW);
 				String v = r.value() == null || r.value().isEmpty() ? "" : " (" + r.value() + ")";
 				String l = IronManGui.fit(font, r.label().getString(), Math.max(10, infoW - font.width(v)));
 				g.drawString(font, l, infoX, y + 8, r.labelColour(), true);
@@ -321,6 +333,7 @@ public final class IronManVisorHud {
 			} else {
 				VanillaHud.meterAfter(g, font, infoX, y, barW, infoX + infoW, r.label(), r.value(), r.frac(), r.colour(), r.labelColour(),
 						r.valueColour());
+				behind(g, r, infoX, y + 1, barW);
 			}
 			y += rowH;
 			if (row < under.size()) {

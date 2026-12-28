@@ -93,6 +93,10 @@ public final class IronManComicRouter {
 					.withStyle(ChatFormatting.RED), true);
 			return;
 		}
+		if (com.projecthero.mod.ironman.nanite.Nanites.empty(player, suit.id()) && !com.projecthero.mod.ironman.ability.era1.EraFourCommon.worksWhenEmpty(m.id())) {
+			com.projecthero.mod.ironman.nanite.Nanites.say(player, "empty"); // v0.18.11 Era IV: one repulsor hand is all that is left
+			return;
+		}
 		String partBlock = partBlock(player, suit, m);
 		if (partBlock != null) {
 			// v0.16.7 (user) Veronica: a broken Hulkbuster part takes its moves offline
@@ -131,7 +135,7 @@ public final class IronManComicRouter {
 		if (m == null || IronManIntegrity.disabled(player, suit.id()) && !IronManComicMoves.worksWhileDisabled(m)) {
 			return false;
 		}
-		if (partBlock(player, suit, m) != null) {
+		if (partBlock(player, suit, m) != null || com.projecthero.mod.ironman.nanite.Nanites.empty(player, suit.id()) && !com.projecthero.mod.ironman.ability.era1.EraFourCommon.worksWhenEmpty(m.id())) {
 			return false; // v0.16.7 (user): a broken Hulkbuster part
 		}
 		if (m.cooldownTicks() > 0 && !com.projecthero.mod.ironman.ability.era1.IronManArmoury.selfManaged(m.id()) && !TonyStark.abilityReady(player, suit.id(), m.cooldownKey())) {

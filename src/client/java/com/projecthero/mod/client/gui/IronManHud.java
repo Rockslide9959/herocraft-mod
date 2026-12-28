@@ -182,7 +182,8 @@ public final class IronManHud {
 		float integrity = state.suitIntegrity.getOrDefault(suitId, maxIntegrity);
 		float integrityFrac = IronManUiLayout.clamp01(integrity / maxIntegrity);
 		boolean overloaded = state.overloadUntil > now;
-		boolean disabled = integrity <= 0.001f;
+		boolean nanotech = com.projecthero.mod.ironman.suit.EraFour.is(suitId); // v0.18.11: an empty nanotech suit is not disabled, it has one hand left
+		boolean disabled = integrity <= 0.001f && !nanotech;
 		boolean offline = disabled || overloaded || state.brownout.contains(suitId); // v0.16.7: an Era I brownout too
 
 		// v0.11.12, explicit user request: Mark 1's HUD is deliberately stripped down to ENERGY, INTEGRITY, the
@@ -203,7 +204,7 @@ public final class IronManHud {
 			return;
 		}
 		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)
-				&& !com.projecthero.mod.client.ironman.nano.NanoView.visorOff(player)
+				&& !com.projecthero.mod.client.ironman.nano.NanoView.visorOff(player) && !com.projecthero.mod.client.ironman.nanite.NaniteView.visorOff(player)
 				&& com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.sealed(player); // v0.18.11: a folding helmet lights up once it is shut
 		if (visorClosed && disabled) {
 			// v0.16.1: a disabled suit -- the visor is dark, only the failure readout flickers through
@@ -221,7 +222,7 @@ public final class IronManHud {
 			} else {
 				IronManVisorHud.visorArcs(g, offline, now);
 			}
-			com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g, integrityFrac, minimalHud); // v0.14.29 agent F
+			com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g, com.projecthero.mod.client.ironman.nanite.NaniteView.damageShare(suitId, integrityFrac), minimalHud); // v0.14.29 agent F
 			if (!minimalHud) {
 				IronManVisorHud.reticle(g, offline, now);
 			}
@@ -267,8 +268,15 @@ public final class IronManHud {
 
 		List<IronManVisorHud.Row> rows = new ArrayList<>();
 		int iColour = IronManVisorHud.integrityColour(iFrac, retro);
+		if (com.projecthero.mod.ironman.suit.EraFour.is(suitId)) { // v0.18.11 Era IV: what the body has, and lighter behind it what is out in a weapon or a shield
+			float body = com.projecthero.mod.ironman.nanite.Nanites.freeShare(state, suitId);
+			int nColour = IronManVisorHud.integrityColour(body, false);
+			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.nanites"), pctText(body), body, nColour, label,
+					body < com.projecthero.mod.ironman.nanite.Nanites.BARE && !blink ? 0xFFFF9090 : nColour, iFrac));
+		} else {
 		rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.integrity"), pctText(iFrac), iFrac, iColour,
 				label, critical && !blink ? 0xFFFF9090 : iColour));
+		}
 		if (reactor) {
 			int eColour = brownout ? ((now / 6) % 2 == 0 ? IronManGui.RED : 0xFF601010) : low ? IronManGui.ORANGE
 					: retro ? IronManGui.AMBER : IronManGui.GOLD;
@@ -400,7 +408,7 @@ public final class IronManHud {
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;
-		notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
+		notes.add(new VanillaHud.Tag(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? "hud.projecthero.vanilla.ironman.nanites_exact" : "hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
 				Math.round(maxIntegrity)).getString(), dim));
 		if (reactor) {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
@@ -935,7 +943,7 @@ public final class IronManHud {
 		// v0.17.7 (user) Mk IX: the R box lit (an orange wash) while the Inferno Stream burns; the Shift+Z box lit with a NOVA tag once
 		// the Heat bar is half full (or White-Hot); every box washed red through the overheat lockout
 		// v0.18.11 Era III: a cell lit by its suit (the Wraith's cloak), or showing a count
-		long e3Lit = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, o + 1) : 0L;
+		long e3Lit = com.projecthero.mod.ironman.suit.EraThree.is(suitId) || com.projecthero.mod.ironman.suit.EraFour.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, o + 1) : 0L;
 		boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId);
 		boolean mk9WhiteHot = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.whiteHotUntil(state) > now;
 		boolean mk9Over = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.overheatUntil(state) > now;
@@ -1076,6 +1084,9 @@ public final class IronManHud {
 		} else {
 			// v0.18.11 Era III: a count on the C cell (the suits the Legion Command leads)
 			long led = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) : 0L;
+			if (com.projecthero.mod.ironman.suit.EraFour.is(suitId) && com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) == Long.MAX_VALUE && !offline) {
+				VanillaHudExtras.tint(s, i, 0x50FFA030); // the Extremis Surge is running
+			}
 			if (led > 0L && !offline) {
 				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e3." + suitId + ".6", led).getString());
 			}
@@ -1097,7 +1108,7 @@ public final class IronManHud {
 			boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Zero-G Field, hold = Reactor Overload
 			boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId); // v0.17.7 (user): hold = Reactor Overload
 			boolean hbm = com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.SUIT.equals(suitId); // v0.17.7: tap = Mega-Beam, hold = Reactor Overload
-			boolean era3 = com.projecthero.mod.ironman.suit.EraThree.is(suitId); // v0.18.11: tap = the suit's signature move, hold = Reactor Overload
+			boolean era3 = com.projecthero.mod.ironman.suit.EraThree.is(suitId) || com.projecthero.mod.ironman.suit.EraFour.is(suitId); // v0.18.11: tap = the suit's signature move, hold = Reactor Overload
 			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8 || mk9 || hbm || era3) {
 				String oKey = suitId + "/" + (era3 ? overloadId(suitId) : hbm ? com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID : mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID
 						: mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID
@@ -1130,7 +1141,7 @@ public final class IronManHud {
 			}
 		}
 		// v0.17.7 (user): the Mk I's C row names both halves (tap Smoke Screen, hold Reactor Overload)
-		Component plain = com.projecthero.mod.ironman.suit.EraThree.is(suitId) // v0.18.11 Era III
+		Component plain = com.projecthero.mod.ironman.suit.EraThree.is(suitId) || com.projecthero.mod.ironman.suit.EraFour.is(suitId) // v0.18.11 Era III and IV
 				? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 						Component.translatable("hud.projecthero.ironman.comic." + overloadId(suitId)))
 				: "mark_1".equals(suitId)
