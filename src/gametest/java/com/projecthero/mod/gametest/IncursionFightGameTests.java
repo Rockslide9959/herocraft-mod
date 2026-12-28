@@ -40,7 +40,7 @@ public class IncursionFightGameTests implements FabricGameTest {
 		h.assertTrue(c.heliodorHealth == ViltrumKind.THRAGG.health && c.pairHealth == ViltrumKind.THRAGG.health, "as much health as Thragg");
 		h.assertTrue(c.doomHealth > 2 * ViltrumKind.THRAGG.health && c.castleDoomHealth == c.doomHealth, "Doom clearly more");
 		h.assertTrue(old.heliodorHealth == c.heliodorHealth && old.pairHealth == c.pairHealth && old.doomHealth == c.doomHealth && old.castleDoomHealth == c.castleDoomHealth, "a file from before gets the new numbers");
-		h.assertTrue(old.godHealth == c.godHealth && c.godHealth > 3 * c.castleDoomHealth, "God Emperor Doom far above him");
+		h.assertTrue(old.godHealth == c.godHealth && old.godDamage == c.godDamage && c.godHealth > 2 * ViltrumKind.THRAGG.health, "God Emperor Doom, who is hurt only while he is mortal");
 		h.assertTrue(old.restDays == 5, "and keeps everything else");
 		h.succeed();
 	}
@@ -128,7 +128,8 @@ public class IncursionFightGameTests implements FabricGameTest {
 			}
 		}
 		System.out.println("[incursion god] times mortal per third: " + java.util.Arrays.toString(windows));
-		h.assertTrue(windows[4] >= 3 && windows[4] <= 6 && windows[3] > windows[4] && windows[2] > 1.7 * windows[4], "made for four: " + java.util.Arrays.toString(windows));
+		h.assertTrue(windows[4] >= 1 && windows[4] <= 3 && windows[2] > windows[4] && windows[1] >= 2 * windows[4], "made for four: " + java.util.Arrays.toString(windows));
+		h.assertTrue(com.projecthero.mod.incursion.battleworld.GodThrone.sources(0) == 3 && com.projecthero.mod.incursion.battleworld.GodThrone.sources(1) == 2 && com.projecthero.mod.incursion.battleworld.GodThrone.sources(4) == 1, "one source fewer for whoever is out");
 		h.succeed();
 	}
 
