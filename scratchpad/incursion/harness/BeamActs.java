@@ -32,6 +32,8 @@ final class BeamActs {
 		view(n + "_beside", 6, 1.7, 9, -3, 9, -5);
 		view(n + "_up", 2.5, 1.6, 2.5, -1, 12, -6);
 		view(n + "_far", 60, 6, 85, 0, 32, 0);
+		double y = Math.toRadians(150), u = Math.toRadians(38), c = Math.cos(y), s = Math.sin(y); // with the planet behind it
+		view(n + "_planet", -c * 13 + s * 5, 2, -s * 13 - c * 5, c * 14, 14 * Math.tan(u) * .75, s * 14);
 	}
 
 	private static void left(int day, int in) {
@@ -85,8 +87,15 @@ final class BeamActs {
 			mc.options.hideGui = false;
 		});
 		at(100, () -> shot("b5_screen"));
-		at(4, () -> left(4, 12000)); // the ground overhead
-		at(1100, () -> { });
+		at(4, () -> me("incursionmachines end"));
+		at(20, () -> left(4, 11950)); // the ground overhead
+		at(1100, () -> me("incursionmachines set"));
+		at(40, () -> server(p -> {
+			foot = Vec3.atBottomCenterOf(IncursionState.get(p.server).machines.at[0]);
+			p.teleportTo(p.serverLevel(), foot.x, foot.y, foot.z + 5, 180, -20);
+		}));
+		at(40, () -> me("incursionmachines start"));
+		at(240, () -> { });
 		views("b6_last_day");
 		at(4, () -> me("incursionmachines end"));
 		at(40, () -> left(2, 0));

@@ -20,7 +20,7 @@ public final class Might {
 	/** What one blow takes off a witch, and off Doom, at most: a share of their health. Twice that while they are open. */
 	public static final float WITCH_CAP = 0.05f, DOOM_CAP = 0.035f;
 	/** Big moves, and what hurts several times in a row. */
-	private static final float WITCH = 3.6f, WITCH_TICK = 2, DOOM = 3.6f, DOOM_TICK = 2, GOD = 4.4f, GOD_TICK = 2.4f;
+	private static final float WITCH = 3.6f, WITCH_TICK = 2, DOOM = 3.3f, DOOM_TICK = 2, GOD = 4.4f, GOD_TICK = 2.4f;
 	/** This share of a hit gets through whatever somebody is made of. An S tier lets a fifth of Thragg's 38 through: the same for hers, more for his. */
 	private static final float WITCH_THROUGH = 0.22f, DOOM_THROUGH = 0.25f, GOD_THROUGH = 0.3f, OTHERS = 0.33f;
 	/**
