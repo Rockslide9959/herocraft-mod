@@ -79,6 +79,7 @@ edge under the light.
 - **The old world is never deleted or copied.** Its levels stop: no entities, block entities, block ticks, crops, fire or spawns
   (`ClosedWorldLevelMixin`, `ClosedWorldChunksMixin`). Only its clock runs on, because the mod's timers read it; the time of day is put back.
 - Every Battleworld gets a new number (`epoch`) and lies 4096 blocks further out, so the last one's buildings never show up again and nothing has to be deleted.
+- Alone it must be winnable: a vault's witch comes when two or fewer of its soldiers stand, beaten guards stay beaten for 5 minutes (`WarSoldiers.HELD`), and before God Emperor Doom everybody has three lives (`GodThrone.LIVES`). A deadly blow there never shows the death screen: `GodThrone.falls` runs before powers that refuse to die. While nobody stands he heals to the top of his last third.
 - Players are moved by state, not by event: closed and no `HOME` of this epoch = over there; open and a `HOME` = back. That covers offline
   players, new players and a restart at any moment.
 - Animals, suits and items don't cross by themselves (`ClosedWorldEntityMixin`); pets within 24 blocks come along with their owner.

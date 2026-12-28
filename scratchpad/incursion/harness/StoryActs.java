@@ -40,6 +40,7 @@ final class StoryActs {
 	private static BlockPos gate;
 	private static Vec3 last;
 	private static boolean dead, late, away;
+	private static int tries;
 
 	static void plan() {
 		at(20, () -> {
@@ -65,6 +66,9 @@ final class StoryActs {
 	private static void next(ServerPlayer p, String what) {
 		System.out.println("[HARNESS] stage " + stage + " done after " + age / 20 + " s, falls " + falls + ": " + what + " | " + p.level().dimension().location() + " " + p.blockPosition() + " hp " + p.getHealth() + " scene " + Cinematics.scene(p));
 		stage++;
+		if (stage == 5 && IncursionFilm.what.equals("storygod")) {
+			stage = 8; // straight to the door
+		}
 		age = falls = 0;
 		late = false;
 	}
@@ -223,6 +227,15 @@ final class StoryActs {
 				}
 			}
 			case 8 -> {
+				if (age == 60) {
+					gear(p);
+					if (++tries > 1) { // about what a power is worth
+						System.out.println("[HARNESS]   try " + tries + ", stronger");
+						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40000, Math.min(tries - 1, 3)));
+						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 40000, 2));
+						p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 40000, 1));
+					}
+				}
 				if (age == 2) {
 					for (LoadEntity e : l.getEntitiesOfClass(LoadEntity.class, p.getBoundingBox().inflate(8))) {
 						e.discard();

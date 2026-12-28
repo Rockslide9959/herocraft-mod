@@ -59,6 +59,8 @@ public final class GodThrone {
 	private static final Map<BlockPos, BlockState> CHANGED = new LinkedHashMap<>(), GONE = new LinkedHashMap<>(), WALLS = new LinkedHashMap<>();
 	/** Beat him: the trophy comes once per player. */
 	public static final AttachmentType<Boolean> BEAT = AttachmentRegistry.create(ProjectHeroMod.id("god_doom_beaten"), b -> b.persistent(com.mojang.serialization.Codec.BOOL).copyOnDeath().initializer(() -> false));
+	/** Keeps his arena, and him, while everybody lies in the camp. */
+	private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> TICKET = net.minecraft.server.level.TicketType.create("projecthero_god_throne", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 100);
 	private static int phase, step, wait, mortal, floorBack, goneBack, empty, floorKind = -1, since;
 	private static UUID god;
 	private static LoadEntity light;
@@ -308,6 +310,10 @@ public final class GodThrone {
 	}
 
 	private static void fight(ServerLevel level, BattleworldState st) {
+		if (since % 20 == 0) {
+			var c = new net.minecraft.world.level.ChunkPos(O);
+			level.getChunkSource().addRegionTicket(TICKET, c, 5, c);
+		}
 		boolean more = fallen(level);
 		List<ServerPlayer> here = level.players().stream().filter(p -> p.isAlive() && !p.isSpectator()).toList();
 		if (here.isEmpty()) {
