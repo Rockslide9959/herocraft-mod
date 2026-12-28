@@ -384,6 +384,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.server.ServerRules.initialize(); // v0.18.2 (user): per-dimension world borders + dimension locks
 		// v0.16.2 City part A: the City structure type + City Map trade (part B's CityBlocks registers the job-site blocks)
 		com.projecthero.mod.city.CityWorldgen.initialize();
+		com.projecthero.mod.incursion.latveria.Latveria.initialize(); // v0.18.11: The Incursion -- after the Cities, which choose their places first
 		CraterAmbience.initialize();
 		com.projecthero.mod.hammer.MjolnirSeer.initialize();
 		com.projecthero.mod.thoracquire.ThorAcquire.initialize(); // v0.17.7: Valor, the Trial of Asgard, the lift, the Star Forge, the Living Branch

@@ -93,7 +93,7 @@ public abstract class CinematicScript {
 	}
 
 	/** 0..1: how far the letterbox bars are in. */
-	public final float bars(float t) {
+	public float bars(float t) {
 		return (float) Math.min(smooth(t / BARS), smooth((length - t) / BARS));
 	}
 

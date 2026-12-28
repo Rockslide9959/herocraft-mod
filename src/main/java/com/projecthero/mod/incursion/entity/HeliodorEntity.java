@@ -82,6 +82,8 @@ public class HeliodorEntity extends Monster {
 	private float homeYaw;
 	private int age, trick, sinceTrick, sinceHall, stunFor, fighters = 1, slot, rest;
 	private boolean met, hallUsed, doubled;
+	/** She defends Latveria: no shard, and the countdown knows nothing of her. */
+	public boolean guard;
 	private Vec3 mark = Vec3.ZERO;
 
 	/** Client: when the present action began. */
@@ -687,6 +689,12 @@ public class HeliodorEntity extends Monster {
 			DoomFx.forced(level, ParticleTypes.LARGE_SMOKE, getX(), getY() + 0.5, getZ(), 1 + age / 12, 0.4, 0.6, 0.4, 0.01);
 		}
 		if (age < FLEE_TIME) {
+			return;
+		}
+		if (guard) {
+			ExperienceOrb.award(level, position(), 150);
+			com.projecthero.mod.incursion.latveria.LatveriaDefence.down(this);
+			slipAway();
 			return;
 		}
 		ItemEntity shard = new ItemEntity(level, getX(), getY() + 1, getZ(), new ItemStack(IncursionItems.SHARD));

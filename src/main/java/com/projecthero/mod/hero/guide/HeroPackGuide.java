@@ -3461,12 +3461,11 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.viltrum_invasion." + section + ".body");
 			}
 		}));
-		// v0.18.7: Doctor Doom and the Doomsday Clock (doctorDoomChapterIndex), after the invasion so no index moves; filed under Events
+		// v0.18.7: Doctor Doom and his castle (doctorDoomChapterIndex), after the invasion so no index moves; filed under Events
 		out.add(chapter("projecthero.guide.doctor_doom", lines -> {
 			para(lines, "projecthero.guide.doctor_doom.body");
-			for (String section : new String[] { "trigger", "clock", "strikes", "incursions", "rifts", "anchors", "embassy", "platform", "finale", "setpieces", "phase1",
-					"phase2", "phase3",
-					"phase4", "phase5", "fair", "losing", "reward", "commands" }) {
+			// v0.18.11: his castle, the end of The Incursion; the Doomsday Clock is gone
+			for (String section : new String[] { "trigger", "bridge", "emerald", "amethyst", "sisters", "throne", "phase1", "phase2", "phase3", "phase4", "fair", "losing", "reward", "commands" }) {
 				blank(lines);
 				head(lines, "projecthero.guide.doctor_doom." + section);
 				para(lines, "projecthero.guide.doctor_doom." + section + ".body");
@@ -3932,7 +3931,7 @@ public final class HeroPackGuide {
 			events.add(new IndexEntry(all.get(row[0]).title(), 2, row[0]));
 		}
 		events.add(new IndexEntry(all.get(viltrumInvasionChapterIndex()).title(), 2, viltrumInvasionChapterIndex())); // v0.18.7
-		events.add(new IndexEntry(all.get(doctorDoomChapterIndex()).title(), 2, doctorDoomChapterIndex())); // v0.18.7 the Doomsday Clock
+		events.add(new IndexEntry(all.get(doctorDoomChapterIndex()).title(), 2, doctorDoomChapterIndex())); // Doctor Doom's castle
 		events.add(new IndexEntry(all.get(incursionChapterIndex()).title(), 2, incursionChapterIndex())); // v0.18.11
 		sub(events, "projecthero.guide.sub.bosses");
 		for (int ch : new int[] { CH_TITAN, CH_ABYSSAL_BEHEMOTH, CH_OATHBREAKER, CH_CARNAGE }) {

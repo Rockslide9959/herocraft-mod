@@ -14,6 +14,7 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.cinematic.Cinematics;
 import com.projecthero.mod.doctordoom.DoomFx;
 import com.projecthero.mod.incursion.entity.HeliodorEntity;
+import com.projecthero.mod.incursion.latveria.LatveriaScenes;
 import com.projecthero.mod.incursion.network.BrokenMindPayload;
 import com.projecthero.mod.incursion.network.IncursionPayload;
 
@@ -206,6 +207,8 @@ public final class Incursion {
 		st.sceneStart = level.getGameTime();
 		st.shortScene = brief;
 		st.witchBeaten = false;
+		st.castle = 0;
+		st.doomLeft = 0;
 		st.started++;
 		st.setDirty();
 		BlockState s = level.getBlockState(pos);
@@ -287,16 +290,37 @@ public final class Incursion {
 					Component.translatable("title.projecthero.incursion.sub"));
 			p.sendSystemMessage(Component.translatable("message.projecthero.incursion.countdown").withStyle(ChatFormatting.GREEN));
 		}
-		summonWitch(level, st);
+		if (!skyScene(level, st)) {
+			summonWitch(level, st);
+		}
+	}
+
+	/** Scene 2: whoever saw the whole opening looks up. She comes when they look down again ({@link #watchWitch}). */
+	private static boolean skyScene(ServerLevel level, IncursionState st) {
+		boolean any = false;
+		if (!st.shortScene) {
+			int i = 0;
+			for (ServerPlayer p : List.copyOf(level.players())) {
+				if (p.isAlive() && !p.isSpectator() && p.distanceToSqr(Vec3.atCenterOf(st.gate)) < SCENE_RANGE * SCENE_RANGE) {
+					p.stopRiding();
+					any |= Cinematics.play(p, LatveriaScenes.SKY, p.position(), 60, spot(st.gate, st.facing, 0, 0), i++, null, null);
+				}
+			}
+		}
+		return any;
 	}
 
 	// ================================================================ the days
 
 	public static void serverTick(MinecraftServer server) {
 		IncursionState st = IncursionState.get(server);
+		com.projecthero.mod.incursion.latveria.LatveriaDefence.serverTick(server);
 		boolean online = !server.getPlayerList().getPlayers().isEmpty();
 		if (!online || !server.tickRateManager().runsNormally()) {
 			return;
+		}
+		if (st.quiet > 0 && --st.quiet % 100 == 0) {
+			st.setDirty();
 		}
 		if (st.phase == IncursionState.Phase.NONE) {
 			if (st.rest > 0) {
@@ -377,6 +401,8 @@ public final class Incursion {
 		witch = null;
 		st.phase = IncursionState.Phase.NONE;
 		st.remaining = st.total = 0;
+		st.castle = 0;
+		st.doomLeft = 0;
 		st.rest = IncursionConfig.get().restTicks();
 		st.setDirty();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -517,5 +543,6 @@ public final class Incursion {
 		live = false;
 		witch = null;
 		nextTremor = 0;
+		com.projecthero.mod.incursion.latveria.Latveria.clearStatics();
 	}
 }

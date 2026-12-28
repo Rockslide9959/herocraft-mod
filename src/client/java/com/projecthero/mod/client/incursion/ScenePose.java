@@ -48,12 +48,12 @@ public record ScenePose(float[] ra, float[] la, float[] rl, float[] ll, float[] 
 				Mth.lerp(u, a.twist, b.twist), Mth.lerp(u, a.bend, b.bend), Mth.lerp(u, a.side, b.side));
 	}
 
-	private static Matrix3f limb(float[] d) {
+	static Matrix3f limb(float[] d) {
 		float l = Mth.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 		return new Matrix3f().rotationX((float) Math.atan2(-d[2] / l, -d[1] / l)).rotateZ((float) Math.asin(Mth.clamp(d[0] / l, -1, 1)));
 	}
 
-	private static void turn(ModelPart p, Matrix3f m) {
+	static void turn(ModelPart p, Matrix3f m) {
 		Vector3f e = m.getEulerAnglesZYX(new Vector3f());
 		p.xRot = e.x;
 		p.yRot = e.y;

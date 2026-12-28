@@ -24,6 +24,15 @@ public final class IncursionGuide {
 			lines.add(Component.translatable(k + s + ".desc").withStyle(ChatFormatting.GRAY));
 		}
 		section(lines, k + "shard");
+		section(lines, k + "latveria");
+		section(lines, k + "waves");
+		section(lines, k + "doom");
+		for (String s : new String[] { "fists", "catch", "grab", "pulse", "cloud", "rot", "away", "souls" }) {
+			lines.add(Component.translatable(k + s).withStyle(ChatFormatting.WHITE));
+			lines.add(Component.translatable(k + s + ".desc").withStyle(ChatFormatting.GRAY));
+		}
+		section(lines, k + "thrown");
+		section(lines, k + "patrol");
 		section(lines, k + "rules");
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.incursion"), lines);
 	}

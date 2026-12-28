@@ -96,7 +96,7 @@ public final class GateScene implements CinematicFx {
 	// ================================================================ numbers that change
 
 	/** Eased steps between keys {time, values...}; the way to a key: 'o' slows down, 'i' speeds up, 'b' swings over, 'l' even, 's' both. */
-	private static double[] keys(float t, String ease, double[]... k) {
+	static double[] keys(float t, String ease, double[]... k) {
 		if (t <= k[0][0]) {
 			return k[0];
 		}
@@ -120,8 +120,21 @@ public final class GateScene implements CinematicFx {
 		return k[k.length - 1];
 	}
 
-	private static double[] k(double... v) {
+	static double[] k(double... v) {
 		return v;
+	}
+
+	/** The pose at {@code t} between {@code does[i]} at {@code when[i]}; the ways between them as in {@link #keys}. */
+	static ScenePose steps(float t, String ease, float[] when, ScenePose[] does) {
+		if (t <= when[0]) {
+			return does[0];
+		}
+		for (int i = 1; i < when.length; i++) {
+			if (t < when[i]) {
+				return ScenePose.mix(does[i - 1], does[i], (float) keys((t - when[i - 1]) / (when[i] - when[i - 1]), ease.substring(Math.min(i, ease.length()) - 1), k(0, 0), k(1, 1))[1]);
+			}
+		}
+		return does[when.length - 1];
 	}
 
 	private static float spin(float t) {
@@ -453,7 +466,7 @@ public final class GateScene implements CinematicFx {
 		on(a, b, 46.6f, mc, w.at(witchAt(b)), SoundEvents.ILLUSIONER_PREPARE_MIRROR, 1.4f, .7f);
 	}
 
-	private static void on(float a, float b, float when, Minecraft mc, Vec3 at, SoundEvent e, float volume, float pitch) {
+	static void on(float a, float b, float when, Minecraft mc, Vec3 at, SoundEvent e, float volume, float pitch) {
 		if (a < when && b >= when && mc.level != null) {
 			mc.level.playLocalSound(at.x, at.y, at.z, e, SoundSource.HOSTILE, volume * 1.6f, pitch, false);
 		}
@@ -741,12 +754,17 @@ public final class GateScene implements CinematicFx {
 	}
 
 	private static void line(GuiGraphics g, int w, int h, float t, float from, float to, int n) {
+		line(g, w, h, t, from, to, "subtitle.projecthero.incursion." + n);
+	}
+
+	/** What Doom says. */
+	static void line(GuiGraphics g, int w, int h, float t, float from, float to, String key) {
 		int a = (int) (255 * inOut(t, from, from + .15f, to - .2f, to));
 		if (a < 8) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		List<FormattedCharSequence> rows = mc.font.split(Component.translatable("subtitle.projecthero.incursion." + n), Math.min(w - 40, 320));
+		List<FormattedCharSequence> rows = mc.font.split(Component.translatable(key), Math.min(w - 40, 320));
 		int y = Math.round(h * .88f) - 8 - rows.size() * 11;
 		Component name = Component.translatable("subtitle.projecthero.incursion.name").withStyle(ChatFormatting.BOLD);
 		g.drawString(mc.font, name, (w - mc.font.width(name)) / 2, y - 13, a << 24 | 0x4CE37A, true);

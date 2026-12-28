@@ -167,6 +167,12 @@ public final class CinematicClient {
 		return v == null ? 0 : v[6];
 	}
 
+	/** v0.18.11: how far this player's scene tips the picture, radians. */
+	public static float roll(float partial) {
+		Playing m = mine();
+		return m == null || m.fx() == null ? 0 : m.fx().roll(m, m.time(partial));
+	}
+
 	/** v0.18.11: how much daylight the scenes near by take away, 0..1. */
 	public static float dim(float partial) {
 		float most = 0;
@@ -252,6 +258,11 @@ public final class CinematicClient {
 	public static boolean blocksView(net.minecraft.world.entity.Entity e, double x, double y, double z) {
 		if (other != null && other.hides(e)) {
 			return true;
+		}
+		for (Playing o : PLAYING.values()) {
+			if (o.fx() != null && o.fx().hides(o, e, o.time(0))) {
+				return true;
+			}
 		}
 		Playing s = mine();
 		Minecraft mc = Minecraft.getInstance();
