@@ -138,6 +138,8 @@ stages 3 and 4), `siege` (the castle played).
 
 His fight: `spmoves` (each move), `spglow` (the roof from everywhere), `spfight:<kryptonian|sentry|thor>[:fly][:film]` (a scripted hero with that power fights him; the
 log says how long he lasted and what he did). S tiers call a hit off and deal themselves a smaller one, so `Entity.hurt` says "missed": `SuperiorEntity.strike` looks at their health instead (they lose at least 22% of the hit, others 33%).
+Measure at 20 ticks a second only: at 60 the scripted hero hits far less often and a fight of two minutes looks like four.
+An opening lets 60 damage through and comes at most every 7 seconds, except after four dodges, a lost arm and a broken hold (`openAgain`); between them about 4 a second get through (`BURST`).
 
 Battleworld: `bwscenes` (scenes, every place, the camp's screens), `bwwar`, `bwgod`, `bwsave` (compares every block, chest and animal of the
 old world before, during and after, with a restart in the middle).

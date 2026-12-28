@@ -314,7 +314,8 @@ final class SuperiorActs {
 		}
 		cam = cam.lerp(want, .05);
 		aimAt = aimAt.lerp(to, .12);
-		camPos = cam;
+		var wall = mc.level.clip(new net.minecraft.world.level.ClipContext(aimAt, cam, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)); // not inside a wall
+		camPos = wall.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? cam : wall.getLocation().lerp(aimAt, .12);
 		camLook = aimAt;
 	}
 
@@ -342,7 +343,7 @@ final class SuperiorActs {
 				was = p.getHealth();
 				SuperiorEntity s = him(p);
 				System.out.println("[HARNESS] hero " + hero + " max " + p.getMaxHealth() + " mayfly " + p.getAbilities().mayfly + " him " + (s == null ? "none" : s.getHealth() + "/" + s.getMaxHealth()));
-				p.server.tickRateManager().setTickRate(films ? 14 : 60);
+				p.server.tickRateManager().setTickRate(films ? 14 : 20);
 				began = st;
 				on = true;
 			});
@@ -359,7 +360,7 @@ final class SuperiorActs {
 			at(5, () -> mc.stop());
 			return;
 		}
-		for (int i = 0; i < 240; i++) {
+		for (int i = 0; i < 150; i++) {
 			at(50, () -> {
 				if (over > 0) {
 					report();
