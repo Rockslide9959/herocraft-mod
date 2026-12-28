@@ -15,7 +15,7 @@ import net.minecraft.util.Mth;
  * <p>Runs off the render thread and touches nothing of the game. What cannot be seen is left out: the sides of blocks that face away or
  * stand against their neighbour. Plates that lie still are drawn in as few large pieces as it takes, out of {@link NanoBody}'s picture.
  */
-final class NanoPainter {
+class NanoPainter {
 	/** Gunmetal grey, the darkest and the lightest scale (linear). */
 	private static final float GREY0 = 0.038f, GREY1 = 0.105f;
 	private static final float LIFT = 2.1f; // the game shades flat faces darker than the approved preview
@@ -34,26 +34,28 @@ final class NanoPainter {
 	NanoLook look = NanoLook.WRAITH;
 	int built = NanoShow.ALL;
 	/** Is this piece one of the suit's own lights: its colour is right already? */
-	private boolean lamp;
+	boolean lamp;
 	/** The wearer's own skin (null while it is not there yet) and which of its outer layers show. */
 	int[] skin;
 	boolean[] shown = new boolean[6];
-	private double t;
-	private boolean down, slim, far, near;
-	private NanoEye eye;
-	private NanoMesh out;
+	double t;
+	boolean down, slim, far, near;
+	NanoEye eye;
+	NanoMesh out;
 	private int part;
 	/** Does this piece lie flat on a face that is turned away right now (and only drawn in case the camera comes round)? */
 	private boolean turned;
-	private final Part[] parts = new Part[6];
-	private final boolean[][] away = new boolean[6][6];
+	final Part[] parts = new Part[6];
+	final boolean[][] away = new boolean[6][6];
 	/** The eye over each face: along u, along v, how far off it (px of that face). */
 	private final double[][] eyeU = new double[6][6], eyeV = new double[6][6], eyeH = new double[6][6];
-	private final float[] X = new float[32], Y = new float[32], Z = new float[32];
-	private float metal, shine;
-	private float tu0, tv0, tu1, tv1;
+	final float[] X = new float[32], Y = new float[32], Z = new float[32];
+	float metal, shine;
+	float tu0, tv0, tu1, tv1;
+	/** Where the picture is white. */
+	float whiteU = NanoMesh.WHITE_U, whiteV = NanoMesh.WHITE_V;
 	/** The soft red light round everything hot: how much of it the pieces give now. */
-	private float haloGain;
+	float haloGain;
 	/** The picture the armour breaks up in (null: this moment has none), and how many of its scales fly as pieces of their own. */
 	private int[] flow;
 	private static final double FLYING = .07;
@@ -143,7 +145,7 @@ final class NanoPainter {
 	// ---------------------------------------------------------------- points and quads
 
 	/** The point h px over a face, as scratch point {@code i}. */
-	private void point(Part p, int f, double u, double w, double h, int i) {
+	void point(Part p, int f, double u, double w, double h, int i) {
 		double a = 1 - 2 * u / p.fw(f), b = 1 - 2 * w / p.fh(f), x, y, z;
 		switch (f) {
 			case NanoRig.R -> { x = 1; y = b; z = a; }
@@ -180,9 +182,9 @@ final class NanoPainter {
 		return LIN[c & 255];
 	}
 
-	private void untextured() {
-		tu0 = tu1 = NanoMesh.WHITE_U;
-		tv0 = tv1 = NanoMesh.WHITE_V;
+	void untextured() {
+		tu0 = tu1 = whiteU;
+		tv0 = tv1 = whiteV;
 	}
 
 	private float ex, ey, ez, nx, ny, nz, area;
@@ -226,7 +228,7 @@ final class NanoPainter {
 	}
 
 	/** A flat piece between four scratch points; e = its own light. */
-	private void quad(int a, int b, int c, int d, float r, float g, float bl, float er, float eg, float eb) {
+	void quad(int a, int b, int c, int d, float r, float g, float bl, float er, float eg, float eb) {
 		if (!face(a, b, c, d)) {
 			return;
 		}
@@ -265,7 +267,7 @@ final class NanoPainter {
 	}
 
 	/** The sides of a block: towards -v, +u, +v, -u. */
-	private static final int UP = 1, RIGHT = 2, LOW = 4, LEFT = 8, ALL = 15, LOOSE = 31; // LOOSE: all of a scale that flies by itself, not a hair of its far sides
+	static final int UP = 1, RIGHT = 2, LOW = 4, LEFT = 8, ALL = 15, LOOSE = 31; // LOOSE: all of a scale that flies by itself, not a hair of its far sides
 
 	/** Leaves out the sides that face away from the eye (all of them stay when the whole face is seen from behind). */
 	private int seen(Part p, int f, int sides, double u0, double w0, double u1, double w1, double lean) {
@@ -288,7 +290,7 @@ final class NanoPainter {
 	}
 
 	/** A block on a face: u0..u1, w0..w1 between a floor and a top height per corner (00, 10, 11, 01), its top inset for a bevel. */
-	private void block(Part p, int f, double u0, double w0, double u1, double w1, double lo, double h0, double h1, double h2, double h3, double bev,
+	void block(Part p, int f, double u0, double w0, double u1, double w1, double lo, double h0, double h1, double h2, double h3, double bev,
 			boolean solid, int sides, float r, float g, float b, float er, float eg, float eb) {
 		point(p, f, u0 + bev, w0 + bev, h0, 4);
 		point(p, f, u1 - bev, w0 + bev, h1, 5);
@@ -403,7 +405,7 @@ final class NanoPainter {
 		return px(skin, x + i, p.texV(face, true) + Mth.clamp((int) v, 0, p.fh(face) - 1)) >>> 24 > 25 ? p.outer() : 0;
 	}
 
-	private boolean built(int part) {
+	boolean built(int part) {
 		return (built & 1 << part) != 0;
 	}
 
@@ -806,7 +808,7 @@ final class NanoPainter {
 		return false;
 	}
 
-	private static int abgr(float r, float g, float b) {
+	static int abgr(float r, float g, float b) {
 		return 0xFF000000 | enc(b) << 16 | enc(g) << 8 | enc(r);
 	}
 
@@ -1002,10 +1004,10 @@ final class NanoPainter {
 	}
 
 	/** How far off the skin it lies on the chest, and on the finished suit as its reactor. */
-	private static final double REST = .22, WORN = .27;
+	static final double REST = .22, WORN = .27;
 	private static final float[] RED = { 1f, .035f, .03f };
 
-	private void unit(double height, double open, double lit, boolean home) {
+	void unit(double height, double open, double lit, boolean home) {
 		out.unitLight = (float) lit;
 		haloGain = 0f; // it has a soft light of its own
 		boolean was = lamp;

@@ -41,7 +41,7 @@ public final class EraFour {
 
 	/**
 	 * One suit. {@code nanites} takes integrity's place (same saved pool); {@code stoppedPerNanite}: how much damage one nanite shrugs off;
-	 * {@code leak}: nanites a second it wastes in a fight; {@code suitUp}: seconds.
+	 * {@code leak}: nanites a second it wastes in a fight; {@code suitUp}: seconds, on and off (each plays the user's approved suit-up, client {@code EraPainter}, which has the same numbers).
 	 */
 	public record Def(String id, int mark, int tech, String look, float nanites, float energy, float regen, float melee, Shield shield,
 			float stoppedPerNanite, float leak, float suitUp) {
@@ -50,11 +50,11 @@ public final class EraFour {
 	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
 	static {
-		put(new Def(EXTREMIS, 16, 5, EXTREMIS, 1000f, 2400f, 3.5f, 10f, Shield.NANITE, 2.5f, 1.5f, 4.0f));
-		put(new Def(BLEEDING_EDGE, 17, 5, BLEEDING_EDGE, 1200f, 2600f, 3.8f, 11f, Shield.NANITE, 3f, 0f, 3.2f));
-		put(new Def(ENDO_SYM, 18, 5, ENDO_SYM, 1400f, 2800f, 4.0f, 11f, Shield.HYBRID, 3f, 0f, 2.6f));
-		put(new Def(MODEL_PRIME, 19, 5, MODEL_PRIME, 1400f, 3000f, 4.4f, 12f, Shield.ENERGY, 4f, 0f, 2.0f));
-		put(new Def(GODKILLER, 20, 5, GODKILLER, 1600f, 3600f, 4.8f, 13f, Shield.ENERGY, 4f, 0f, 1.5f));
+		put(new Def(EXTREMIS, 16, 5, EXTREMIS, 1000f, 2400f, 3.5f, 10f, Shield.NANITE, 2.5f, 1.5f, 3.5f));
+		put(new Def(BLEEDING_EDGE, 17, 5, BLEEDING_EDGE, 1200f, 2600f, 3.8f, 11f, Shield.NANITE, 3f, 0f, 2.5f));
+		put(new Def(ENDO_SYM, 18, 5, ENDO_SYM, 1400f, 2800f, 4.0f, 11f, Shield.HYBRID, 3f, 0f, 2.0f));
+		put(new Def(MODEL_PRIME, 19, 5, MODEL_PRIME, 1400f, 3000f, 4.4f, 12f, Shield.ENERGY, 4f, 0f, 1.5f));
+		put(new Def(GODKILLER, 20, 5, GODKILLER, 1600f, 3600f, 4.8f, 13f, Shield.ENERGY, 4f, 0f, 1.0f));
 	}
 
 	/** The Era IV suit ids in build order. */

@@ -195,6 +195,38 @@ final class NanoSkin {
 		return id;
 	}
 
+	/** Era IV: the wearer's skin without the clothes over it, on the parts the clip draws: it draws those itself. The same for the whole clip. */
+	ResourceLocation bare(long of, int built, NanoView.Picture skin) {
+		if (texture != null && own == skin && clip == of && parts == built) {
+			return id;
+		}
+		if (texture != null && own != null && Math.max(128, own.width()) != Math.max(128, skin.width())) {
+			release();
+		}
+		int w = Math.max(128, skin.width()), k = w / 64;
+		if (texture == null) {
+			texture = new DynamicTexture(w, w, false);
+			Minecraft.getInstance().getTextureManager().register(id, texture);
+		}
+		own = skin;
+		clip = of;
+		parts = built;
+		size = w / 128;
+		NativeImage to = texture.getPixels();
+		for (int y = 0; y < w; y++) {
+			for (int x = 0; x < w; x++) {
+				to.setPixelRGBA(x, y, skin.abgr(x * skin.width() / w, y * skin.width() / w));
+			}
+		}
+		for (Part p : NanoRig.PARTS) {
+			if ((built & 1 << p.id()) != 0) {
+				to.fillRect(p.ou() * k, p.ov() * k, 2 * (p.w() + p.d()) * k, (p.h() + p.d()) * k, 0);
+			}
+		}
+		texture.upload();
+		return id;
+	}
+
 	private void turn(int pixel, int kind, int[] paint) {
 		int x = pixel & 127, y = pixel >> 7, colour = 0;
 		if (kind != OWN && (parts & 1 << PART[pixel]) == 0) {

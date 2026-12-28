@@ -13,7 +13,7 @@ import java.util.Arrays;
  * v0.18.11 Mk XII nanotech: one moment of the clip as finished flat pieces in the body parts' own space. {@link NanoPainter} works it out
  * off the render thread; drawing it only puts the parts' poses on it, so it can be drawn for as many frames and views as the moment lasts.
  */
-final class NanoMesh {
+class NanoMesh {
 	/** The middle of the white patch in {@link NanoBody}'s pictures (a corner no body part of a skin uses): pieces that carry their whole colour themselves. */
 	static final float WHITE_U = 60 / 64f, WHITE_V = .5f;
 
@@ -151,6 +151,32 @@ final class NanoMesh {
 			out.addVertex(qx, qy, qz, c, u1, v0, overlay, lit, nx, ny, nz);
 			out.addVertex(rx, ry, rz, c, u1, v1, overlay, lit, nx, ny, nz);
 			out.addVertex(sx, sy, sz, c, u0, v1, overlay, lit, nx, ny, nz);
+		}
+	}
+
+	/** Era IV: once more every piece cut out of the picture, with the light that is painted beside it (half a picture to the right). */
+	void drawLight(VertexConsumer add, Matrix4f[] pose, boolean lens) {
+		for (int i = 0; i < quads; i++) {
+			int p = part[i], o = i * 12;
+			float u0 = uv[i * 4] + .5f, v0 = uv[i * 4 + 1], u1 = uv[i * 4 + 2] + .5f, v1 = uv[i * 4 + 3];
+			if (u0 == u1 || lens && p == NanoRig.HEAD) {
+				continue;
+			}
+			Matrix4f m = pose[p];
+			if (lens) {
+				float a = (at[o] + at[o + 6]) * .5f, b = (at[o + 1] + at[o + 7]) * .5f, c = (at[o + 2] + at[o + 8]) * .5f;
+				float n0 = normal[i * 3], n1 = normal[i * 3 + 1], n2 = normal[i * 3 + 2], k = Mth.invSqrt(m.m00() * m.m00() + m.m01() * m.m01() + m.m02() * m.m02());
+				if (CullingBufferSource.hides(m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
+						m.m02() * a + m.m12() * b + m.m22() * c + m.m32(), (m.m00() * n0 + m.m10() * n1 + m.m20() * n2) * k,
+						(m.m01() * n0 + m.m11() * n1 + m.m21() * n2) * k, (m.m02() * n0 + m.m12() * n1 + m.m22() * n2) * k)) {
+					continue;
+				}
+			}
+			for (int j = 0; j < 4; j++, o += 3) {
+				float a = at[o], b = at[o + 1], c = at[o + 2];
+				add.addVertex(m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
+						m.m02() * a + m.m12() * b + m.m22() * c + m.m32(), -1, j == 0 || j == 3 ? u0 : u1, j < 2 ? v0 : v1, 0, 0xF000F0, 0f, 1f, 0f);
+			}
 		}
 	}
 
