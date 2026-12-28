@@ -379,6 +379,29 @@ public class IncursionGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** Thrown out once, then ten minutes in which he kills; it lasts through a log-out and a death. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void heSparesThemOnceInTenMinutes(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		long now = p.server.overworld().getGameTime();
+		h.assertTrue(LatveriaDefence.SPARES == 10 * 60 * 20, "ten minutes");
+		h.assertTrue(LatveriaDefence.spares(p), "the first time he throws them out");
+		h.assertFalse(LatveriaDefence.spares(p), "the second blow kills");
+		CompoundTag saved = p.saveWithoutId(new CompoundTag());
+		ServerPlayer again = h.makeMockServerPlayerInLevel();
+		h.assertTrue(again.getAttached(LatveriaDefence.SPARED) == null, "everybody has their own time");
+		again.load(saved);
+		h.assertFalse(LatveriaDefence.spares(again), "logging out changes nothing");
+		again.setAttached(LatveriaDefence.SPARED, now - LatveriaDefence.SPARES + 100);
+		h.assertFalse(LatveriaDefence.spares(again), "not yet, and a death doesn't start it anew");
+		h.assertTrue(again.getAttached(LatveriaDefence.SPARED) == now - LatveriaDefence.SPARES + 100, "still the old time");
+		again.setAttached(LatveriaDefence.SPARED, now - LatveriaDefence.SPARES);
+		h.assertTrue(LatveriaDefence.spares(again) && !LatveriaDefence.spares(again), "ten minutes later once more, and only once");
+		again.discard();
+		p.discard();
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theTrophyComesOnce(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();

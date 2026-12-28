@@ -61,7 +61,7 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 - `IncursionState.castle` (HELIODOR, PAIR, THRONE) and `doomLeft` are saved, the fighters are not. Everybody out: he sits down again and gets 10% back.
 - A witch who kneels alone for 45 s is raised by Doom once with half her health. Both down at once ends it.
 - When Emerald holds somebody in crystal, Amethyst answers with the dead. Whoever enters the hall too early is put out.
-- Falling: no death. Outside about 1500 blocks back, in the castle's zone during the countdown only to the road. 2 hearts, everything kept.
+- A deadly blow (`LatveriaDefence.falls`): thrown out, outside about 1500 blocks back, in the castle's zone during the countdown only to the road; 2 hearts, everything kept. **At most once in 10 minutes for each player** (`SPARED`, `spares`; user, 2026-12-28); otherwise a normal death by the world's rules, and powers that refuse death may do so. The user wants no hint of this anywhere in the game: no text, bar or Guidebook line.
 - Beating Doom in the castle ends the Incursion (`message.projecthero.incursion.stopped`), plays scene 14 and gives shard, tally, experience and, once, the trophy.
 
 ## Doom (`IncursionDoomEntity`)

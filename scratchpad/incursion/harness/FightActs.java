@@ -55,7 +55,7 @@ final class FightActs {
 	private static final class Bot {
 		final String hero;
 		final ServerPlayer p;
-		int at, held, gap, falls;
+		int at, held, gap, falls, out;
 		boolean away;
 		float dealt, lost, last, least = 99;
 		Mob foe;
@@ -167,6 +167,8 @@ final class FightActs {
 		t = 0;
 	}
 
+	private static int empty, rests;
+
 	private static boolean beaten(Mob m) {
 		return !m.isAlive() || m.isRemoved() || m instanceof HaazarethEntity w && w.down() || m.getHealth() <= 1.01f;
 	}
@@ -235,11 +237,28 @@ final class FightActs {
 			return;
 		}
 		t++;
+		if (now.kind == DOOM) {
+			for (Bot b : BOTS) {
+				if (b.out > 0 && --b.out == 0) {
+					Entity f = FOES.get(0);
+					b.p.teleportTo((ServerLevel) f.level(), f.getX() + 8, f.getY() + 1, f.getZ() + 8, 180, 0);
+					b.p.setGameMode(GameType.SURVIVAL);
+				}
+			}
+			empty = BOTS.stream().allMatch(b -> b.out > 0) ? empty + 1 : 0;
+			if (empty == 220) { // all gone: he sits down
+				Mob f = FOES.get(0);
+				f.setHealth(Math.min(f.getMaxHealth(), f.getHealth() + f.getMaxHealth() * .1f));
+				rests++;
+			}
+		}
 		boolean over = FOES.stream().allMatch(FightActs::beaten);
 		if (t % 400 == 0 || over) {
 			report(over ? "BEATEN after" : "at");
 		}
 		if (over || t >= now.secs * 20) {
+			System.out.println("[HARNESS] he sat down " + rests + " times, damage " + IncursionConfig.get().doomDamage);
+			rests = empty = 0;
 			report("END");
 			leave(server);
 			now = null;
@@ -361,6 +380,17 @@ final class FightActs {
 		}
 		boolean dodge = dodges(b);
 		Vec3 stay = dodge ? null : source(b);
+		if (!throne && now != null && now.kind == DOOM && !FOES.isEmpty()) { // nearly down: away until it is better
+			b.away = b.away ? p.getHealth() < p.getMaxHealth() * .8f : p.getHealth() < p.getMaxHealth() * .4f;
+			if (b.away && !dodge) {
+				Vec3 off = p.position().subtract(FOES.get(0).position()).multiply(1, 0, 1);
+				if (off.length() < 22) {
+					Vec3 q = p.position().add((off.lengthSqr() < .01 ? new Vec3(1, 0, 0) : off.normalize()).scale(.45));
+					p.setPos(q.x, q.y, q.z);
+				}
+				return;
+			}
+		}
 		if (throne && !FOES.isEmpty()) { // nearly down: away from him until it is better, as anybody would
 			b.away = b.away ? p.getHealth() < p.getMaxHealth() * .8f : p.getHealth() < p.getMaxHealth() * .4f;
 			Vec3 mid = Vec3.atBottomCenterOf(com.projecthero.mod.incursion.battleworld.GodArena.O), off = p.position().subtract(FOES.get(0).position()).multiply(1, 0, 1);
@@ -520,6 +550,14 @@ final class FightActs {
 				for (Bot b : BOTS) {
 					if (b.p == e) {
 						b.falls++;
+						if (!defence && !throne && now != null && now.kind == DOOM) { // the road, or the way back from their bed
+							b.lost += b.last;
+							b.out = 20 * (b.falls == 1 ? 45 : 100);
+							b.p.setHealth(b.p.getMaxHealth());
+							b.p.setGameMode(GameType.SPECTATOR);
+							b.last = b.p.getHealth();
+							return false;
+						}
 						if (!defence && !throne) { // stands up at once, counted
 							b.lost += b.last;
 							b.p.setHealth(b.p.getMaxHealth());
@@ -571,6 +609,16 @@ final class FightActs {
 		TODO.add(new Bout("three against Doom", DOOM, 900, "viltrumite", "kryptonian", "thor"));
 		prepare(100);
 		until(850);
+	}
+
+	/** Two and three against Doom, who come back after a fall as slowly as people do. */
+	static void doom() {
+		TODO.add(new Bout("Superman alone against Doom", DOOM, 600, "kryptonian"));
+		TODO.add(new Bout("Superman and Thor against Doom", DOOM, 1200, "kryptonian", "thor"));
+		TODO.add(new Bout("Sentry and Hulk against Doom", DOOM, 1200, "sentry", "hulk"));
+		TODO.add(new Bout("Viltrumite and Superman against Doom", DOOM, 1200, "viltrumite", "kryptonian"));
+		prepare(100);
+		until(900);
 	}
 
 	/** Behind the watched hero, towards what they fight. */

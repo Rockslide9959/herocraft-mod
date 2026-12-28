@@ -147,11 +147,13 @@ public final class IncursionFilm implements ClientModInitializer {
 	private static void plan() {
 		switch (what) {
 			case "story", "storygod", "storydoom", "storycastle" -> { StoryActs.plan(); return; }
+			case "twice" -> { LatveriaActs.twice(); return; }
 			case "throneview" -> { LatveriaActs.throneView(); return; }
 			case "hold", "holdquick" -> { HoldActs.plan(); return; }
 			case "skies" -> { SkyActs.plan(); return; }
 			case "trip" -> { SkyActs.trip(); return; }
 			case "beam" -> { BeamActs.plan(); return; }
+			case "doomtwo" -> { FightActs.doom(); return; }
 			case "fights" -> { FightActs.measure(); return; }
 			case "god4" -> { FightActs.god("kryptonian", "thor", "sentry", "viltrumite"); return; }
 			case "god3" -> { FightActs.god("kryptonian", "thor", "sentry"); return; }

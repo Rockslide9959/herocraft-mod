@@ -6,7 +6,7 @@ import com.projecthero.mod.config.VersionedConfig;
 public final class IncursionConfig {
 	public static final VersionedConfig<IncursionConfig> SPEC = VersionedConfig.builder(IncursionConfig.class, "projecthero_incursion.json", IncursionConfig::new)
 			.balance("countdownDays", "restDays", "heliodorHealth", "heliodorHealthPerExtraFighter", "captainHealth", "captainHealthPerExtraFighter", "doomHealth", "doomHealthPerExtraFighter",
-					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter", "godDamage",
+					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter", "godDamage", "doomDamage",
 					"superiorHelpsChance", "superiorHealth", "superiorHealthPerExtraFighter", "superiorAllyHealth")
 			.introduce(1, "v0.18.11 The Incursion")
 			.reset(2, "v0.18.11 the witches are as strong as Thragg, and Doom needs two", "heliodorHealth", "heliodorHealthPerExtraFighter", "pairHealth", "pairHealthPerExtraFighter",
@@ -54,6 +54,8 @@ public final class IncursionConfig {
 	public double godHealthPerExtraFighter = 5000;
 	/** How hard he hits, as a share of what was measured with four strong heroes. */
 	public double godDamage = 1;
+	/** The same for Doom himself, in Latveria and at the machines. */
+	public double doomDamage = 1;
 
 	/** While it is on its way, the other Earth can be visited. Off: nobody gets there. */
 	public boolean otherEarth = true;

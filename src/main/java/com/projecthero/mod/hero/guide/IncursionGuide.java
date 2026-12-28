@@ -32,7 +32,6 @@ public final class IncursionGuide {
 			lines.add(Component.translatable(k + s).withStyle(ChatFormatting.WHITE));
 			lines.add(Component.translatable(k + s + ".desc").withStyle(ChatFormatting.GRAY));
 		}
-		section(lines, k + "thrown");
 		section(lines, k + "patrol");
 		for (String s : new String[] { "other", "ally", "superior" }) {
 			section(lines, k + s);

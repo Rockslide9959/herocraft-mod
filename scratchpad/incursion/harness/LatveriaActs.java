@@ -388,6 +388,90 @@ final class LatveriaActs {
 		at(20, () -> mc.stop());
 	}
 
+	/** One blow of his that would kill whoever stands there. */
+	private static void deadly(String what) {
+		server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			var d = com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(l);
+			System.out.println("[HARNESS] " + what + ": before " + p.position() + " doom " + (d != null) + " step " + LatveriaDefence.step() + " spared " + p.getAttached(LatveriaDefence.SPARED));
+			p.invulnerableTime = 0;
+			p.hurt(d != null ? l.damageSources().mobAttack(d) : l.damageSources().generic(), 5000);
+			System.out.println("[HARNESS] " + what + ": alive " + p.isAlive() + " scene " + Cinematics.scene(p) + " spared " + p.getAttached(LatveriaDefence.SPARED) + " machine " + com.projecthero.mod.incursion.machines.Machines.carried(p));
+		});
+	}
+
+	private static void stands(String what) {
+		server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			Vec3 at = inCastle(l, 120.5, 71, 100);
+			var m = com.projecthero.mod.incursion.IncursionState.get(p.server).machines;
+			System.out.println("[HARNESS] " + what + ": alive " + p.isAlive() + " at " + p.position() + " in the land " + Latveria.in(p) + " hp " + p.getHealth() + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " lying in the hall " + l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(40)).size() + " machine " + m.where[0] + " " + m.at[0] + " scene " + Cinematics.scene(p) + " screen " + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()) + " his health " + com.projecthero.mod.incursion.IncursionState.get(p.server).doomLeft);
+		});
+	}
+
+	private static void intoTheHall() {
+		server(p -> {
+			Cinematics.stop(p);
+			ServerLevel l = LatveriaSite.home(p.server);
+			p.setGameMode(GameType.SURVIVAL);
+			Vec3 at = inCastle(l, 120.5, 71, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		});
+	}
+
+	/** Thrown out once, killed the second time, thrown out again after ten minutes. */
+	static void twice() {
+		prepare();
+		at(10, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
+			p.setAttached(com.projecthero.mod.incursion.latveria.LatveriaCastle.SEEN, true);
+			ServerLevel l = LatveriaSite.home(p.server);
+			com.projecthero.mod.incursion.latveria.LatveriaCastle.force(l, com.projecthero.mod.incursion.latveria.LatveriaCastle.THRONE);
+			p.setGameMode(GameType.CREATIVE);
+			p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+			Vec3 at = inCastle(l, 120.5, 71, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(900, () -> intoTheHall());
+		at(300, () -> server(p -> Cinematics.stop(p)));
+		at(60, () -> deadly("first blow"));
+		at(40, () -> film("k1_thrown_out", 1.5, 10));
+		at(260, IncursionFilm::stop);
+		at(60, () -> stands("after the first"));
+		at(20, () -> intoTheHall());
+		at(300, () -> server(p -> {
+			Cinematics.stop(p);
+			try {
+				var c = com.projecthero.mod.incursion.machines.Machines.class.getDeclaredField("CARRIER");
+				c.setAccessible(true);
+				((java.util.UUID[]) c.get(null))[0] = p.getUUID();
+				com.projecthero.mod.incursion.IncursionState.get(p.server).machines.where[0] = (byte) com.projecthero.mod.incursion.machines.MachineState.CARRIED;
+				p.setAttached(com.projecthero.mod.incursion.machines.Machines.CARRIES, 1);
+			} catch (Throwable x) {
+				x.printStackTrace(System.out);
+			}
+		}));
+		at(60, () -> deadly("second blow"));
+		at(30, () -> {
+			shot("k2_killed");
+			stands("dead");
+		});
+		at(60, () -> mc.player.respawn());
+		at(80, () -> {
+			mc.setScreen(null);
+			stands("after the second");
+		});
+		at(260, () -> stands("a while later"));
+		at(5, () -> intoTheHall());
+		at(300, () -> server(p -> {
+			Cinematics.stop(p);
+			p.setAttached(LatveriaDefence.SPARED, p.server.overworld().getGameTime() - LatveriaDefence.SPARES);
+		}));
+		at(60, () -> deadly("ten minutes later"));
+		at(300, () -> stands("after the third"));
+		at(20, () -> mc.stop());
+	}
+
 	static void castle() {
 		prepare();
 		at(10, () -> server(p -> {
