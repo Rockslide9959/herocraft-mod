@@ -180,6 +180,7 @@ final class FightActs {
 	private static void tick(MinecraftServer server) {
 		if (throne) {
 			for (Bot b : List.copyOf(BOTS)) {
+				b.p.hasChangedDimension(); // a real game answers after every change of worlds; until then nothing hurts them
 				b.p.doTick();
 				act(server, b);
 			}
@@ -460,7 +461,7 @@ final class FightActs {
 				Vec3 o = Vec3.atBottomCenterOf(com.projecthero.mod.incursion.battleworld.GodArena.O);
 				mc.options.hideGui = true;
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-				camPos = o.add(15, 11, 25);
+				camPos = o.add(3, 13, 17);
 				camLook = o.add(0, 1, -1);
 			}
 		});
