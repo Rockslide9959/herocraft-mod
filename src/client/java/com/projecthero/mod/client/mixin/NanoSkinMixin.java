@@ -19,6 +19,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class NanoSkinMixin {
 	@ModifyVariable(method = "getRenderType", at = @At(value = "STORE", ordinal = 0), ordinal = 0)
 	private ResourceLocation projecthero$nanoSkin(ResourceLocation skin, LivingEntity entity, boolean bodyVisible, boolean translucent, boolean glowing) {
-		return entity instanceof AbstractClientPlayer player ? NanoView.skin(player, skin) : skin;
+		return entity instanceof AbstractClientPlayer player ? com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.skin(player, NanoView.skin(player, skin)) : skin; // + his clothes flat under the Extremis inner suit
 	}
 }

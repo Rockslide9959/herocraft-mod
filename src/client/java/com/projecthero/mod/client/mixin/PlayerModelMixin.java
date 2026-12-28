@@ -72,6 +72,12 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		}
 		projecthero$headCovered = !model.hat.visible;
 		model.hat.visible &= hat;
+		if (com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.pressed(player)) { // v0.18.11: his clothes lie flat under the Extremis inner suit; his hair stays until the helmet is there
+			model.jacket.visible = model.leftSleeve.visible = model.rightSleeve.visible = model.leftPants.visible = model.rightPants.visible = false;
+			if (com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.active(player) || com.projecthero.mod.client.ironman.extremis.UndersheathView.previewing()) {
+				return;
+			}
+		}
 		// Max Steel's suit-up / suit-down is a pixel-by-pixel reveal -- the player's own skin (second
 		// layer included) must stay visible underneath while the suit forms, so do not suppress it
 		// until the reveal has settled.

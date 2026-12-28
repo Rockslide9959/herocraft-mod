@@ -135,7 +135,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void theInnerSuitShootsAndJumps(GameTestHelper h) {
+	public void theInnerSuitShootsAndDashes(GameTestHelper h) {
 		ServerPlayer p = tony(h, true);
 		Zombie z = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(3, 2, 6));
 		Undersheath.set(p, true);
@@ -146,8 +146,8 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 			AbilityRouter.handleInput(p, 1, false);
 			h.assertTrue(z.getHealth() < was, "a weak repulsor");
 			AbilityRouter.handleInput(p, 3, true);
-			h.assertTrue(p.getDeltaMovement().y > 0.9, "a boosted jump: " + p.getDeltaMovement());
-			h.assertTrue(TonyStark.abilityCooldownRemaining(p, SUIT, Undersheath.JUMP) > 0, "with its own cooldown");
+			h.assertTrue(p.getDeltaMovement().horizontalDistance() > 1.5, "a repulsor dash: " + p.getDeltaMovement());
+			h.assertTrue(TonyStark.abilityCooldownRemaining(p, SUIT, Undersheath.DASH_KEY) > 0, "with its own cooldown");
 			done(h, p);
 		});
 	}

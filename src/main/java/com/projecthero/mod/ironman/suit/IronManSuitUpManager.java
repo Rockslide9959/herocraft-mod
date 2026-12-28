@@ -98,6 +98,9 @@ public final class IronManSuitUpManager {
 		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId) && hasAllFourPieces(player, suitId) && quickEquip(player, suitId)) {
 			return true; // v0.18.11: the Hulkbuster V2 always goes on its own way
 		}
+		if (com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId) && quickEquip(player, suitId)) {
+			return true; // v0.18.11: and so does the Mk XVI
+		}
 		// v0.16.7 (user): an Era I suit goes on only in a Stark Gantry (its arms fit it with receivePart directly)
 		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId) || EmergencyExit.refuses(player, suitId)) {
 			return false; // v0.18.11: nor a suit at 0 integrity
@@ -196,6 +199,7 @@ public final class IronManSuitUpManager {
 				IronManEnergy.loadFromStack(player, suitId, src);
 			}
 		}
+		boolean plates = com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId); // v0.18.11 (user): the Mk XVI goes on in its 77 pieces, with no spark and no flash
 		if (giant) {
 			com.projecthero.mod.ironman.HulkbusterInnerSuit.stashUnseen(player); // v0.18.11: whatever they wear stays on underneath
 		}
@@ -203,7 +207,7 @@ public final class IronManSuitUpManager {
 		for (int bit = 0; bit < 4; bit++) {
 			if (at[bit] >= 0) {
 				ItemStack piece = player.getInventory().getItem(at[bit]).split(1);
-				if (!(giant ? wearClosed(player, piece) : receivePart(player, piece, false))) {
+				if (!(giant || plates ? wearClosed(player, piece) : receivePart(player, piece, false))) {
 					giveBack(player, piece);
 				}
 			}
@@ -211,6 +215,11 @@ public final class IronManSuitUpManager {
 		if (giant && com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startUp(player)) {
 			player.containerMenu.broadcastChanges();
 			return true; // v0.18.11: the pieces are worn, now they are seen flying in and closing round the pilot
+		}
+		if (plates) {
+			com.projecthero.mod.ironman.extremis.ExtremisPlates.on(player, null);
+			player.containerMenu.broadcastChanges();
+			return true;
 		}
 		net.minecraft.server.level.ServerLevel level = player.serverLevel();
 		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
@@ -298,6 +307,17 @@ public final class IronManSuitUpManager {
 		// reverse build
 		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId) && mask == 0xF) {
 			com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startDown(player); // v0.18.11: its suit-up in reverse; the pieces are stored at the end
+			return true;
+		}
+		if (com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) { // v0.18.11: its suit-up backwards; a few loose pieces simply come off
+			if (mask != 0xF || !com.projecthero.mod.ironman.extremis.ExtremisPlates.intoPack(player)) {
+				for (EquipmentSlot slot : SLOT_BY_BIT) {
+					storeWorn(player, suitId, slot);
+				}
+				if (!IronManArmor.wearingAnyIronMan(player)) {
+					TonyStark.setActiveSuit(player, "");
+				}
+			}
 			return true;
 		}
 		int removal = IronManSuitRemoval.kindFor(suitId);
@@ -734,7 +754,9 @@ public final class IronManSuitUpManager {
 		ServerLevel level = (ServerLevel) player.level();
 		double y = player.getY() + slotHeight(slot);
 		// v0.14.27: short-lived sparks only -- the old end rods drifted down the finished suit for seconds
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), up ? 18 : 10, 0.35, 0.15, 0.35, 0.12);
+		if (!IronManArmor.isPieceWorn(player, slot, com.projecthero.mod.ironman.extremis.Extremis.SUIT)) { // v0.18.11 (user): nothing glints on the Mk XVI
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), up ? 18 : 10, 0.35, 0.15, 0.35, 0.12);
+		}
 		if (up && (MicroRepeaterCall.active(player) || com.projecthero.mod.ironman.gantry.StarkGantry.running(player))) {
 			return; // the arms / the flying parts play their own, on the tick the plates land
 		}
@@ -758,7 +780,7 @@ public final class IronManSuitUpManager {
 		// v0.16.7 (user) Era II fold polish: the seal sparks are for everyone ELSE -- at eye height they burst as big white
 		// crosses right over the wearer's own first-person view
 		for (ServerPlayer viewer : level.players()) {
-			if (viewer != player) {
+			if (viewer != player && !com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
 				level.sendParticles(viewer, ParticleTypes.ELECTRIC_SPARK, false, player.getX(), player.getY() + 1.6, player.getZ(),
 						8, 0.2, 0.1, 0.2, 0.05);
 			}
@@ -770,7 +792,7 @@ public final class IronManSuitUpManager {
 	public static boolean inTransition(ServerPlayer player) {
 		return !TonyStark.state(player).transitionSuit.isEmpty() || MicroRepeaterCall.active(player) // v0.18.11: + a called suit on its way
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
-				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.running(player)
+				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.running(player) || com.projecthero.mod.ironman.extremis.ExtremisPlates.running(player)
 				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player); // in the Hulkbuster I's workshop pod
 	}
 
@@ -781,7 +803,7 @@ public final class IronManSuitUpManager {
 	public static boolean assembling(ServerPlayer player) {
 		TonyStarkState s = TonyStark.state(player);
 		return !s.transitionSuit.isEmpty() && s.transitionUp || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
-				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.running(player)
+				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.running(player) || com.projecthero.mod.ironman.extremis.ExtremisPlates.running(player)
 				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player);
 	}
 

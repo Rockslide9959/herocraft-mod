@@ -23,6 +23,20 @@ public class StarkGearMenu extends AbstractContainerMenu {
 
 	private final Player player;
 
+	/** v0.18.11 Client only: another page of the screen is open, no slot is there to see or click. */
+	public boolean hidden;
+
+	private class Place extends Slot {
+		Place(Container c, int slot, int x, int y) {
+			super(c, slot, x, y);
+		}
+
+		@Override
+		public boolean isActive() {
+			return !hidden;
+		}
+	}
+
 	/** Client (and the menu-type factory). */
 	public StarkGearMenu(int syncId, Inventory playerInv) {
 		this(syncId, playerInv, playerInv.player.level().isClientSide ? new SimpleContainer(1) : new GearContainer(playerInv.player));
@@ -33,7 +47,7 @@ public class StarkGearMenu extends AbstractContainerMenu {
 		this.player = playerInv.player;
 		// v0.17.7: one slot per body slot (StarkGearLayout.BODY_SLOTS; today only the implant)
 		StarkGearLayout.BodySlot implant = StarkGearLayout.BODY_SLOTS[0];
-		addSlot(new Slot(gear, 0, implant.x(), implant.y()) {
+		addSlot(new Place(gear, 0, implant.x(), implant.y()) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
 				return StarkGear.isGear(stack); // v0.17.7: the Micro-Repeaters
@@ -46,11 +60,11 @@ public class StarkGearMenu extends AbstractContainerMenu {
 		});
 		for (int row = 0; row < 3; row++) {
 			for (int col = 0; col < 9; col++) {
-				addSlot(new Slot(playerInv, col + row * 9 + 9, StarkGearLayout.INV_X + col * 18, StarkGearLayout.INV_Y + row * 18));
+				addSlot(new Place(playerInv, col + row * 9 + 9, StarkGearLayout.INV_X + col * 18, StarkGearLayout.INV_Y + row * 18));
 			}
 		}
 		for (int col = 0; col < 9; col++) {
-			addSlot(new Slot(playerInv, col, StarkGearLayout.INV_X + col * 18, StarkGearLayout.HOTBAR_Y));
+			addSlot(new Place(playerInv, col, StarkGearLayout.INV_X + col * 18, StarkGearLayout.HOTBAR_Y));
 		}
 	}
 

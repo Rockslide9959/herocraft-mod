@@ -201,18 +201,36 @@ public final class ExtremisCall {
 		}
 		Undersheath.set(p, true);
 		From f = p.getAttached(FROM);
+		if (f != null && f.carried() || !IronManArmor.wearingFullSuit(p, SUIT)) {
+			p.removeAttached(FROM);
+			IronManSuitUpManager.beginSuitDown(p, SUIT);
+			return;
+		}
+		boolean here = f != null && f.spot().dimension() == p.level().dimension();
+		BlockPos to = here ? f.spot().pos() : IronManSentryEntity.dock(p.serverLevel(), p, SUIT);
+		if (to == null) {
+			p.removeAttached(FROM);
+			IronManSuitUpManager.beginSuitDown(p, SUIT);
+		} else {
+			ExtremisPlates.home(p, Vec3.atCenterOf(to).subtract(p.position()));
+		}
+	}
+
+	/** All 77 pieces are off him: at {@code at} it is one suit again and goes where it came from. */
+	static void depart(ServerPlayer p, Vec3 at) {
+		From f = p.getAttached(FROM);
 		p.removeAttached(FROM);
 		boolean whole = IronManArmor.wearingFullSuit(p, SUIT);
 		BlockPos beside = whole && f != null && f.box() && f.spot().dimension() == p.level().dimension() ? beside(p.serverLevel(), f.spot().pos()) : null;
 		if (beside != null) {
-			IronManSentryEntity s = IronManSentryEntity.sendOff(p, SentryDuty.back(beside, 0f, IronManSentryEntity.REGULAR), false);
+			IronManSentryEntity s = IronManSentryEntity.sendApart(p, at, SentryDuty.back(beside, 0f, IronManSentryEntity.REGULAR));
 			BOXED.put(s.getUUID(), f.spot());
 		} else if (whole && f != null && !f.carried() && !f.box() && f.spot().dimension() == p.level().dimension()) {
-			IronManSentryEntity.sendOff(p, SentryDuty.back(f.spot().pos(), f.yaw(), f.mode()), false);
-		} else if (whole && (f == null || !f.carried()) && IronManSentryEntity.hasDock((ServerLevel) p.level(), p, SUIT)) {
-			IronManSentryEntity.sendOff(p, null, false);
+			IronManSentryEntity.sendApart(p, at, SentryDuty.back(f.spot().pos(), f.yaw(), f.mode()));
+		} else if (whole && (f == null || !f.carried()) && IronManSentryEntity.dock(p.serverLevel(), p, SUIT) != null) {
+			IronManSentryEntity.sendApart(p, at, null);
 		} else {
-			IronManSuitUpManager.beginSuitDown(p, SUIT);
+			ExtremisPlates.stow(p);
 		}
 	}
 

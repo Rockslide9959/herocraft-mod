@@ -842,6 +842,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// on a player, a Sentry Mode suit, or anything else wearing a stamped stack
 		if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem bdi) {
 			texture = com.projecthero.mod.client.ironman.IronManBattleDamage.texture(getCurrentEntity(), getCurrentStack(), bdi, texture);
+			if (getCurrentEntity() instanceof Player plated) {
+				texture = com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.armour(plated, bdi.armorSetId(), texture); // v0.18.11: the pieces that have shut
+			}
 		}
 		// v0.17.7 polish: each piece of Thor's Armour builds on texel by texel on the suit clock (and comes off the same way)
 		if (getCurrentEntity() instanceof Player th && animatable instanceof com.projecthero.mod.thorarmor.ThorArmorItem

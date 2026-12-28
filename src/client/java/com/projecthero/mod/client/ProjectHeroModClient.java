@@ -376,7 +376,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.IronManArmouryClient.init(); // v0.17.7 (user): the unified kit's Energy Shield bubble
 		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.initialize(); // v0.18.11: the Hulkbuster V2 suit-up
 		com.projecthero.mod.client.ironman.ExtremisSceneFx.initialize(); // v0.18.11: the Extremis injection
-		com.projecthero.mod.client.ironman.UndersheathLayer.initialize(); // v0.18.11: its inner suit
+		com.projecthero.mod.client.ironman.extremis.UndersheathView.initialize(); // v0.18.11: its inner suit
 		com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.initialize(); // v0.18.11: the Hulkbuster I suit-up and take-off
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
@@ -1803,6 +1803,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		boolean jumpDown = client.options.keyJump.isDown();
 		boolean pressed = jumpDown && !jumpWasDown;
 		jumpWasDown = jumpDown;
+		if (com.projecthero.mod.client.ironman.extremis.AirJump.tick(player, pressed)) { // v0.18.11: Space again in the air, in the Extremis inner suit
+			ticksSinceJumpPress = Integer.MAX_VALUE;
+			return;
+		}
 
 		if (!pressed) {
 			return;

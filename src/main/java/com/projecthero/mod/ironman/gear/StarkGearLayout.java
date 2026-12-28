@@ -52,6 +52,32 @@ public final class StarkGearLayout {
 	public static final BodySlot[] BODY_SLOTS = {
 			new BodySlot("implant", "screen.projecthero.stark_gear.slot", BODY_X + BODY_W - 22, PANEL_Y + PANEL_H - 24, -0.36f, 0.78f) };
 
+	// ------------------------------------------------------------------ v0.18.11 (user): the Extremis tab
+
+	public static final int TAB_LEFT_X = 6, TAB_LEFT_W = 100, TAB_RIGHT_X = 110, TAB_RIGHT_W = W - 6 - TAB_RIGHT_X;
+	public static final int SWATCH = 18, SWATCH_STEP = 22, BAR_X = 58, BAR_W = TAB_RIGHT_W - 2 * PAD - BAR_X, BAR_STEP = 13;
+	public static final int TAB_SWATCH_Y = PANEL_Y + 16, TAB_BARS_Y = TAB_SWATCH_Y + SWATCH + 6, TAB_HEX_Y = TAB_BARS_Y + 3 * BAR_STEP, TAB_LIST_Y = TAB_HEX_Y + 23;
+	/** What the gold (-1: the pictures as they were painted) looks like as one colour. */
+	public static final int GOLD_SHOWN = 0xB69255;
+
+	public record Colour(String id, int rgb) {
+	}
+
+	public static final Colour[] COLOURS = { new Colour("gold", -1), new Colour("silver", 0xA9B2BC), new Colour("red", 0xA3231F), new Colour("black", 0x24262B),
+			new Colour("blue", 0x2F62B8), new Colour("purple", 0x7440A8), new Colour("green", 0x3B8A46), new Colour("white", 0xEDEFF2) };
+	/** What the virus gives him: {@code <id>.name} and {@code <id>}. The abilities' names start with their key. */
+	public static final String[] PASSIVES = { "heal", "plating", "fall", "armour", "weakness" }, ABILITIES = { "tap", "hold", "jump", "dash", "repulsor", "wheel", "party" };
+
+	/** The name of one of {@link #COLOURS}, else "own". */
+	public static String colourName(int rgb) {
+		for (Colour c : COLOURS) {
+			if (c.rgb() == rgb) {
+				return c.id();
+			}
+		}
+		return "own";
+	}
+
 	private StarkGearLayout() {
 	}
 

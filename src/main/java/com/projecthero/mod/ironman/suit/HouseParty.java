@@ -16,6 +16,7 @@ import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryDuty;
 import com.projecthero.mod.ironman.entity.SentryFall;
 import com.projecthero.mod.ironman.entity.SentrySend;
+import com.projecthero.mod.ironman.extremis.Extremis;
 import com.projecthero.mod.ironman.gear.StarkGear;
 
 import net.minecraft.ChatFormatting;
@@ -27,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
 
@@ -74,6 +76,16 @@ public final class HouseParty {
 	}
 
 	private HouseParty() {
+	}
+
+	/** Either side: the button is there. With the Extremis virus he needs no gear for it (user); a party that is on goes on while his link is cut. */
+	public static boolean mayHold(Player p) {
+		return StarkGear.hasParty(p) || Extremis.has(p);
+	}
+
+	/** Either side: he could begin one, the wait aside. */
+	public static boolean mayStart(Player p) {
+		return StarkGear.hasParty(p) || Extremis.active(p);
 	}
 
 	private record Guest(String suitId, IronManSentryEntity out, BlockPos rack, com.projecthero.mod.ironman.storage.StoredSuits.Note stored, float charge) {
@@ -124,7 +136,13 @@ public final class HouseParty {
 
 	/** Everybody comes. Returns how many. */
 	public static int start(ServerPlayer p) {
-		if (running(p) || !TonyStark.hasPower(p) || !StarkGear.hasParty(p) || !p.isAlive()) {
+		if (running(p) || !TonyStark.hasPower(p) || !p.isAlive()) {
+			return 0;
+		}
+		if (!mayStart(p)) {
+			if (Extremis.has(p)) {
+				p.displayClientMessage(Component.translatable("message.projecthero.extremis.cut").withStyle(ChatFormatting.GOLD), true);
+			}
 			return 0;
 		}
 		long wait = wait(p);
@@ -216,7 +234,7 @@ public final class HouseParty {
 		if (party == null) {
 			return;
 		}
-		if (!p.isAlive() || p.level().dimension() != party.level || !StarkGear.hasParty(p) || !TonyStark.hasPower(p)) {
+		if (!p.isAlive() || p.level().dimension() != party.level || !mayHold(p) || !TonyStark.hasPower(p)) {
 			end(p.server, p.getUUID(), p, false);
 			return;
 		}

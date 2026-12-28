@@ -78,7 +78,7 @@ public final class IronManDamage {
 	public static boolean suitUpImmune(ServerPlayer player) {
 		return TonyStark.hasPower(player) && com.projecthero.mod.ironman.suit.IronManSuitUpManager.assembling(player)
 				&& !com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player)
-				&& !com.projecthero.mod.ironman.nanite.EraFourUnit.running(player) && !com.projecthero.mod.ironman.nano.NanoUnit.running(player); // v0.18.11: the Mk XII is worn from its first tick and takes the hits
+				&& !com.projecthero.mod.ironman.extremis.ExtremisPlates.running(player) && !com.projecthero.mod.ironman.nanite.EraFourUnit.running(player) && !com.projecthero.mod.ironman.nano.NanoUnit.running(player); // v0.18.11: the Mk XII is worn from its first tick and takes the hits
 	}
 
 	/** Fabric {@code ALLOW_DAMAGE}: false cancels the hit. Public for the gametests (mock players never fire it). */

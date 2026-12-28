@@ -129,12 +129,15 @@ public final class IronManHud {
 		Component n = ModKeyBindings.MAX_STEEL_TRANSFORM.getTranslatedKeyMessage();
 		boolean out = com.projecthero.mod.ironman.extremis.Undersheath.out(p);
 		if (out) {
-			String[] ids = { com.projecthero.mod.ironman.extremis.Undersheath.BLAST, com.projecthero.mod.ironman.extremis.Undersheath.JUMP };
+			String[] ids = { com.projecthero.mod.ironman.extremis.Undersheath.BLAST, com.projecthero.mod.ironman.extremis.Undersheath.DASH_KEY };
 			Component[] keys = { ModKeyBindings.ABILITY_1.getTranslatedKeyMessage(), ModKeyBindings.ABILITY_3.getTranslatedKeyMessage() };
 			for (int i = 0; i < 2; i++) {
 				Long ready = state.abilityReadyAt.get(com.projecthero.mod.ironman.extremis.Extremis.SUIT + "/" + ids[i]);
 				y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis." + ids[i], keys[i]), ready != null && ready > now ? 0xFF7A8494 : 0xFFFFC850);
 			}
+		}
+		if (out) {
+			y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.air_jump", Minecraft.getInstance().options.keyJump.getTranslatedKeyMessage()), 0xFFFFC850);
 		}
 		y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.tap_" + (out ? "in" : "out"), n), IronManGui.CYAN);
 		return IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.hold", n), IronManGui.CYAN);
@@ -226,7 +229,7 @@ public final class IronManHud {
 			return;
 		}
 		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)
-				&& !com.projecthero.mod.client.ironman.nano.NanoView.visorOff(player) && !com.projecthero.mod.client.ironman.nanite.NaniteView.visorOff(player)
+				&& !com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.visorOff(player) && !com.projecthero.mod.client.ironman.nano.NanoView.visorOff(player) && !com.projecthero.mod.client.ironman.nanite.NaniteView.visorOff(player)
 				&& com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.sealed(player); // v0.18.11: a folding helmet lights up once it is shut
 		if (visorClosed && disabled) {
 			// v0.16.1: a disabled suit -- the visor is dark, only the failure readout flickers through

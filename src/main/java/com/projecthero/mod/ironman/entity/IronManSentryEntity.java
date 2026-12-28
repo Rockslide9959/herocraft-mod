@@ -1154,9 +1154,9 @@ public class IronManSentryEntity extends Entity {
 		return !IronManFlight.isFlying(p) && !p.isPassenger() && !p.isSpectator() && !IronManSuitUpManager.inTransition(p);
 	}
 
-	/** Is there a platform of theirs with room for {@code suitId}? */
-	public static boolean hasDock(ServerLevel level, ServerPlayer p, String suitId) {
-		return SentrySendHome.dock(level, p.getUUID(), suitId, null, p.blockPosition(), new java.util.UUID(0L, 0L)) != null;
+	/** The nearest platform of theirs with room for {@code suitId}, or null. */
+	public static BlockPos dock(ServerLevel level, ServerPlayer p, String suitId) {
+		return SentrySendHome.dock(level, p.getUUID(), suitId, null, p.blockPosition(), new java.util.UUID(0L, 0L));
 	}
 
 	/** The whole worn suit off {@code player}: to {@code to} (null: home to a platform), or with {@code fight} to stay and fight beside them. */
@@ -1164,6 +1164,39 @@ public class IronManSentryEntity extends Entity {
 		IronManSentryEntity s = slipOff(player, true);
 		s.sendTo = to;
 		s.fightOn = fight;
+		return s;
+	}
+
+	/** v0.18.11 Extremis: the worn suit has left {@code player} in pieces; here it is again at {@code at}, on its way ({@code to}; null = its platform). */
+	public static IronManSentryEntity sendApart(ServerPlayer player, Vec3 at, SentryDuty to) {
+		String suitId = IronManArmor.wornSuitId(player);
+		ServerLevel level = player.serverLevel();
+		float energy = IronManEnergy.energy(player, suitId), integrity = IronManEnergy.integrity(player, suitId);
+		List<ItemStack> pieces = new java.util.ArrayList<>();
+		for (EquipmentSlot slot : SLOTS) {
+			ItemStack piece = player.getItemBySlot(slot).copy();
+			IronManEnergy.stampStack(piece, energy, integrity);
+			pieces.add(piece);
+			player.setItemSlot(slot, ItemStack.EMPTY);
+		}
+		IronManSentryEntity s = standInCrate(level, player.getUUID(), suitId, pieces, at, player.getYRot(), integrity);
+		s.crated = false;
+		s.setEnergy(energy);
+		s.reactor = energy;
+		s.setIntegrity(integrity);
+		s.setMode(REGULAR);
+		TonyStark.setActiveSuit(player, "");
+		player.inventoryMenu.broadcastChanges();
+		s.recordPosition(level);
+		if (!s.powered()) {
+			return s; // it stays there
+		}
+		BlockPos dock = to != null ? null : SentrySendHome.dock(level, s.ownerId, suitId, s, s.blockPosition(), s.getUUID());
+		if (to != null) {
+			s.giveDuty(to, 0f);
+		} else if (dock != null) {
+			s.flyHome(dock);
+		}
 		return s;
 	}
 
@@ -4805,6 +4838,15 @@ public class IronManSentryEntity extends Entity {
 			calledIn = false; // v0.18.11: they put another suit on -- it lands and stands as a sentry
 			setOpen(false);
 		}
+		if (calledIn && !swap && com.projecthero.mod.ironman.extremis.ExtremisPlates.near(this, owner)) { // v0.18.11 (user): the Mk XVI comes apart and flies onto them
+			setMode(calledMode);
+			Vec3 from = position().subtract(owner.position());
+			equipOnto(owner);
+			SuitSwap.letGo(owner, true);
+			discard();
+			com.projecthero.mod.ironman.extremis.ExtremisPlates.on(owner, from);
+			return;
+		}
 		if (calledIn && !swap && !hulkbuster() && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner)) && clearTo(owner.position())) {
 			flight = null;
 			beginCatch(owner);
@@ -6325,8 +6367,8 @@ public class IronManSentryEntity extends Entity {
 		if (hulkbuster()) {
 			IronManSounds.play(owner, IronManSounds.POWER_UP, 0.9f, 1.0f);
 			((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 10, 0.3, 0.5, 0.3, 0.05);
-		} else {
-			IronManSuitUpSounds.reactor(owner, 0.9f, 1.0f);
+		} else if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(sid) || distanceTo(owner) < 2) {
+			IronManSuitUpSounds.reactor(owner, 0.9f, 1.0f); // (the Mk XVI's lights up once its plates are shut)
 		}
 		// the suit stays drawn, shut around its owner, for a few ticks while the worn pieces come into view (a freshly
 		// equipped piece is hidden for ~3 ticks on the client), then it is gone; the real stacks are already on them

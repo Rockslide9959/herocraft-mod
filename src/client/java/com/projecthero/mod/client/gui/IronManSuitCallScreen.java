@@ -132,11 +132,11 @@ public final class IronManSuitCallScreen extends Screen {
 		warnings = addRenderableWidget(new IronManGui.StarkButton(IronManUiLayout.GRID_MARGIN, height - 22, bw, 16, Component.empty(),
 				() -> order(SuitOrderPayload.WARNINGS, "", orders().quiet() ? 1 : 0)));
 		Rect p = IronManSuitCompare.panel(width, height);
-		party = com.projecthero.mod.ironman.gear.StarkGear.hasParty(minecraft.player) ? addRenderableWidget(new IronManGui.StarkButton(
+		party = com.projecthero.mod.ironman.suit.HouseParty.mayHold(minecraft.player) ? addRenderableWidget(new IronManGui.StarkButton(
 				width - IronManUiLayout.GRID_MARGIN - bw, height - 22, bw, 16, Component.empty(), () -> {
 					order(SuitOrderPayload.PARTY, "", 0);
 					onClose();
-				})) : null; // v0.18.11 (user): only with the House Party Protocol on
+				})) : null; // v0.18.11 (user): only with the House Party Protocol on, or the Extremis virus
 		int x = p.x() + IronManSuitCompare.PAD, w = IronManSuitCompare.innerWidth(), y = p.bottom() - IronManSuitCompare.PAD - 30, half = (w - 2) / 2;
 		String had = nameBox == null ? "" : nameBox.getValue();
 		nameBox = addRenderableWidget(new EditBox(font, x, y, w, 14, order("name")));
@@ -150,11 +150,12 @@ public final class IronManSuitCallScreen extends Screen {
 	private IronManGui.StarkButton party, routeAdd;
 
 	/** The House Party button's words: go, or how long until it can. */
-	private Component partyLabel() {
+	static Component partyLabel() {
+		net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
 		if (partySize >= 0) { // it is on: how many still stand
 			return Component.translatable("screen.projecthero.suit_call.party_end", partySize);
 		}
-		long wait = minecraft.level == null ? 0 : orders().partyAt() - minecraft.level.getGameTime();
+		long wait = minecraft.level == null || minecraft.player == null ? 0 : SuitOrders.of(minecraft.player).partyAt() - minecraft.level.getGameTime();
 		return wait <= 0 ? Component.translatable("screen.projecthero.suit_call.party") : Component.translatable("screen.projecthero.suit_call.party_wait", (wait + 1199) / 1200);
 	}
 

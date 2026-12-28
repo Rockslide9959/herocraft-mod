@@ -116,6 +116,11 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		String set = item.armorSetId();
 		RenderType glow = "mark_12".equals(set) || com.projecthero.mod.ironman.suit.EraFour.is(set) ? com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(mask) : RenderType.eyes(mask);
 		int passes = 1;
+		float lamp = wearer instanceof Player plated && com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(set) && armor.getCurrentSlot() != null
+				? com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.lamp(plated, armor.getCurrentSlot()) : 1f; // v0.18.11: its lights come on once its plates are shut
+		if (lamp <= 0f) {
+			return;
+		}
 		if (wearer instanceof Player p && armor.getCurrentSlot() != null) {
 			float flash = IronManAssemblyClient.flash(p, armor.getCurrentSlot(), partialTick);
 			passes += flash > 0.66f ? 3 : flash > 0.33f ? 2 : flash > 0f ? 1 : 0;
@@ -125,7 +130,7 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		}
 		IronManAssemblyClient.glowPass = true;
 		// v0.16.1: an Iron Legion suit Ultron has hijacked glows Ultron red
-		int tint = com.projecthero.mod.client.ultron.contagion.HijackedMarkRenderer.legion ? 0xFFFF2414 : 0xFFFFFFFF;
+		int tint = com.projecthero.mod.client.ultron.contagion.HijackedMarkRenderer.legion ? 0xFFFF2414 : 0xFF000000 | Math.round(lamp * 255) * 0x010101;
 		// v0.16.7 (user) Era II fold polish: the Mk IX's lights are ORANGE. The flash passes are additive, so stacking its
 		// orange mask three more times saturated it to yellow-white -- its extra passes add red / a little green only.
 		int flashTint = ORANGE_GLOW.contains(item.armorSetId()) && tint == 0xFFFFFFFF ? 0xFFFF5000 : tint;

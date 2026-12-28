@@ -50,6 +50,100 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 		this.inventoryLabelY = 10000; // the inventory needs no label here
 	}
 
+	// ---------------------------------------------------------------- v0.18.11 (user): the Extremis page
+
+	private ExtremisTab tab;
+	private static boolean lastExtremis;
+
+	@Override
+	protected void init() {
+		super.init();
+		tab = null;
+		if (minecraft != null && minecraft.player != null && com.projecthero.mod.ironman.extremis.Extremis.has(minecraft.player)) {
+			tab = new ExtremisTab(font, leftPos, topPos, minecraft.player, this::onClose);
+			addRenderableWidget(tab.gold);
+			addRenderableWidget(tab.party);
+			addRenderableWidget(tab.hex);
+		}
+		page(lastExtremis);
+	}
+
+	private void page(boolean extremis) {
+		menu.hidden = extremis && tab != null;
+		if (tab != null) {
+			lastExtremis = extremis;
+			tab.show(extremis);
+			setFocused(null);
+		}
+	}
+
+	private boolean extremis() {
+		return tab != null && menu.hidden;
+	}
+
+	/** The page names in the title bar: x and width of the second one; the first begins at {@code titleLabelX}. */
+	private int pageAt(double mx, double my) {
+		if (tab == null || my < topPos + 2 || my >= topPos + 14) {
+			return -1;
+		}
+		int a = leftPos + titleLabelX - 3, b = a + font.width(title) + 8;
+		return mx >= a && mx < b - 1 ? 0 : mx >= b && mx < b + font.width(EXTREMIS) + 6 ? 1 : -1;
+	}
+
+	private static final Component EXTREMIS = Component.translatable("screen.projecthero.stark_gear.extremis");
+
+	private void pages(GuiGraphics g, int mx, int my) {
+		int over = pageAt(mx, my), px = leftPos + titleLabelX - 3;
+		for (int i = 0; i < 2; i++) {
+			Component name = i == 0 ? title : EXTREMIS;
+			int w = font.width(name) + 6;
+			boolean on = i == 1 == extremis();
+			g.fill(px, topPos + 2, px + w, topPos + 14, on ? 0xFF0F3A56 : 0xC0081420);
+			g.renderOutline(px, topPos + 2, w, 12, IronManGui.alpha(IronManGui.CYAN, on ? 1f : i == over ? 0.8f : 0.35f));
+			g.drawString(font, name, px + 3, topPos + 4, on ? IronManGui.CYAN : i == over ? 0xFFFFFFFF : IronManGui.TEXT_DIM, false);
+			px += w + 2;
+		}
+	}
+
+	@Override
+	protected void containerTick() {
+		super.containerTick();
+		if (tab != null) {
+			tab.tick();
+		}
+	}
+
+	@Override
+	public boolean keyPressed(int key, int scan, int modifiers) {
+		if (extremis() && tab.hex.isFocused() && key != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+			tab.hex.keyPressed(key, scan, modifiers); // the inventory key is a letter here
+			return true;
+		}
+		return super.keyPressed(key, scan, modifiers);
+	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		return extremis() && tab.dragged(mx) || super.mouseDragged(mx, my, button, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(double mx, double my, int button) {
+		if (extremis()) {
+			tab.released();
+		}
+		return super.mouseReleased(mx, my, button);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+		if (extremis()) {
+			tab.scrolled(sy);
+			return true;
+		}
+		return super.mouseScrolled(mx, my, sx, sy);
+	}
+
 	private float seconds() {
 		return (Util.getMillis() - openedAt) / 1000f;
 	}
@@ -75,6 +169,13 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 		float s = seconds();
 		IronManGui.panel(g, x, y, imageWidth, imageHeight, IronManGui.PANEL_BG, IronManGui.PANEL_BORDER, IronManGui.CYAN_DIM);
 		g.fill(x + 6, y + 14, x + imageWidth - 6, y + 15, IronManGui.alpha(IronManGui.CYAN_DIM, 0.6f));
+		if (tab != null) {
+			pages(g, mouseX, mouseY);
+		}
+		if (extremis()) {
+			tab.render(g, mouseX, mouseY, s, minecraft.player);
+			return;
+		}
 
 		// side panels (sliding in) and the body panel (holographic)
 		int a = Math.round(255 * slideIn());
@@ -158,7 +259,7 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 	}
 
 	/** The player model turning at {@code yaw}, feet on {@code floorY} (the vanilla follow-mouse render, with our own angle). */
-	private static void renderTurning(GuiGraphics g, int bx, int by, int bw, int bh, int floorY, float scale, float yaw, Player p) {
+	static void renderTurning(GuiGraphics g, int bx, int by, int bw, int bh, int floorY, float scale, float yaw, Player p) {
 		float bodyRot = p.yBodyRot, bodyRotO = p.yBodyRotO, yRot = p.getYRot(), yRotO = p.yRotO, xRot = p.getXRot(), xRotO = p.xRotO;
 		float head = p.yHeadRot, headO = p.yHeadRotO;
 		p.yBodyRot = yaw;
@@ -193,7 +294,12 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 	@Override
 	protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
 		// v0.18.7: the title leaves room for the limb-style toggle on the right of the bar
-		g.drawString(font, IronManGui.fit(font, title, imageWidth - 16 - LIMBS_MAX_W), titleLabelX, titleLabelY, IronManGui.CYAN, false);
+		if (extremis()) {
+			return;
+		}
+		if (tab == null) {
+			g.drawString(font, IronManGui.fit(font, title, imageWidth - 16 - LIMBS_MAX_W), titleLabelX, titleLabelY, IronManGui.CYAN, false);
+		}
 		int pad = StarkGearLayout.PAD;
 		// body slot labels
 		for (int i = 0; i < StarkGearLayout.BODY_SLOTS.length; i++) {
@@ -289,6 +395,17 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		int page = button == 0 ? pageAt(mx, my) : -1;
+		if (page >= 0) {
+			if (page == 1 != extremis() && menu.getCarried().isEmpty()) {
+				page(page == 1);
+				minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+			}
+			return true;
+		}
+		if (extremis()) {
+			return button == 0 && tab.clicked(mx, my) || super.mouseClicked(mx, my, button);
+		}
 		if (button == 0 && overLimbs(mx, my)) {
 			com.projecthero.mod.client.ironman.RepeaterPoseSettings.setBent(!com.projecthero.mod.client.ironman.RepeaterPoseSettings.bent());
 			if (minecraft != null) {
@@ -303,6 +420,9 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
+		if (extremis()) {
+			return;
+		}
 		int[] lb = limbsBox();
 		boolean hot = overLimbs(mouseX, mouseY);
 		g.fill(lb[0], lb[1], lb[0] + lb[2], lb[1] + lb[3], IronManGui.alpha(0xFF0A2A40, hot ? 0.95f : 0.8f));

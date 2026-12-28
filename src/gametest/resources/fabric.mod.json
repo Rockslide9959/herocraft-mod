@@ -313,6 +313,7 @@
       "com.projecthero.mod.gametest.IronManSentinelGameTests",
       "com.projecthero.mod.gametest.IronManExtremisGameTests",
       "com.projecthero.mod.gametest.IronManExtremisSerumGameTests",
+      "com.projecthero.mod.gametest.IronManExtremisTabGameTests",
       "com.projecthero.mod.gametest.IronManExtremisCallGameTests",
       "com.projecthero.mod.gametest.IronManMindLinkGameTests",
       "com.projecthero.mod.gametest.IronManExtremisWheelGameTests",

@@ -675,7 +675,9 @@ public final class MicroRepeaterCall {
 			if (run.wearer != null) {
 				com.projecthero.mod.ironman.entity.SentryLend.comesOff(run.wearer, player, st.suitId(), run.flight);
 			}
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
+			if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(st.suitId())) { // v0.18.11 (user): nothing glints on the Mk XVI
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
+			}
 		}
 		if (run.flight != null && !st.allOn()) {
 			if (st.situation() == MicroRepeaterSchedule.FALLING && situation(player) == MicroRepeaterSchedule.FALLING) {
@@ -779,7 +781,7 @@ public final class MicroRepeaterCall {
 		IronManSuitUpSounds.reactor(player, 0.7f, 1.0f);
 		ServerLevel level = player.serverLevel();
 		for (ServerPlayer viewer : level.players()) {
-			if (viewer != player) {
+			if (viewer != player && !com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
 				level.sendParticles(viewer, ParticleTypes.ELECTRIC_SPARK, false, player.getX(), player.getY() + 1.6, player.getZ(), 8, 0.2, 0.1,
 						0.2, 0.05);
 			}
@@ -846,15 +848,17 @@ public final class MicroRepeaterCall {
 			State st = state(player);
 			ServerLevel level = player.serverLevel();
 			player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st.withLanded(p, age, fast));
-			clank(level, player, partHeight(p) * player.getScale());
+			clank(level, player, partHeight(p) * player.getScale(), st.suitId());
 		}
 	}
 
-	/** The latch: a clank, a jolt of sparks at the body part. */
-	public static void clank(ServerLevel level, net.minecraft.world.entity.Entity who, double up) {
+	/** The latch: a clank, a jolt of sparks at the body part (not on the Mk XVI: nothing glints there, user). */
+	public static void clank(ServerLevel level, net.minecraft.world.entity.Entity who, double up, String suitId) {
 		double y = who.getY() + up;
 		IronManSuitUpSounds.playAt(level, who.getX(), y, who.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, who.getX(), y, who.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
+		if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, who.getX(), y, who.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
+		}
 	}
 
 	/** The flight of this player's call, or null (the harness and gametests read it). */

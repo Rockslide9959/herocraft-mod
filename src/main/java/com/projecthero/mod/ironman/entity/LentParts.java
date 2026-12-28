@@ -170,7 +170,7 @@ public final class LentParts implements SuitFlight.Host {
 	@Override
 	public void landed(Part p, boolean fast) {
 		put(state.withLanded(p, age(), fast));
-		MicroRepeaterCall.clank((ServerLevel) suit.level(), to, up(p));
+		MicroRepeaterCall.clank((ServerLevel) suit.level(), to, up(p), suit.suitId());
 	}
 
 	// ------------------------------------------------------------------ whoever it comes off

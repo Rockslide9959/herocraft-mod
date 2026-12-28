@@ -122,6 +122,7 @@ public final class IronManFirstPersonGauntlets {
 		float reveal = IronManSuitReveal.progress(player, EquipmentSlot.CHEST, partialTick);
 		texture = IronManSuitReveal.texture(player, setId, EquipmentSlot.CHEST, texture, partialTick);
 		texture = IronManBattleDamage.firstPersonTexture(player, setId, texture); // v0.15.15 battle damage
+		texture = com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.armour(player, setId, texture);
 		pose.pushPose();
 		vanillaArm.translateAndRotate(pose);
 		if (player instanceof net.minecraft.client.player.AbstractClientPlayer cp && !faint) { // v0.18.11 Era IV: the weapon formed on it
@@ -162,7 +163,7 @@ public final class IronManFirstPersonGauntlets {
 			return; // camo: no glowing palm to give the hand away
 		}
 		// v0.15.15: no palm glow while the plates retract (powered down); the texture above already carries the retract
-		if (!"mark_1".equals(setId) && reveal >= 1f && !IronManGantryBuild.retracting(player)) {
+		if (!"mark_1".equals(setId) && reveal >= 1f && !com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.active(player) && !IronManGantryBuild.retracting(player)) {
 			VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(PALM_GLOW));
 			int full = LightTexture.FULL_BRIGHT;
 			float[] palm = palm(setId); // {inner face x, fist end y} of this design, right arm

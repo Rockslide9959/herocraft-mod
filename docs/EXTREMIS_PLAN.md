@@ -9,6 +9,10 @@
 - "Show me previews of the inner lining coming out of the players bones and forming on the body and then going back inside the body and then also the outer layer flying onto the player please in all those little pieces like in the image please"
 - "Dont make it hard to render please, make the inner lining and stuff just get drawn onto the player or whatever instead of using heavy models that kill performance, still make it look really good please"
 - "So build the moveset and stuff so long and then generate me previews of the suitups so long so i can yes or no it at the same time please"
+- "by the way I dont like the glint you put on suitups sometimes so remove that if you were going to incorporate it"
+- "I really really like this, when extremis is in the players system add an extremis tab to the stark Shift+N menu where you can change the colour of the inner lining please, also give the inner lining a double jump"
+- "Also make it so that player can start the house party protocol with the extremis upgrade"
+**No glint**: no light sweep, shine, sparkle, snap flash or enchantment shimmer on the inner suit or the plates. Eyes, reactor and orange veins may light up plainly.
 N is assigned by the user here (allowed by the no-H/N rule). Shift+N stays the Stark Gear slot.
 Everything below was proposed by the coordinator and shown to the user, who said "I like this idea" and asked to build it. Numbers are open.
 
@@ -16,7 +20,7 @@ Everything below was proposed by the coordinator and shown to the user, who said
 Stark Workbench, once the whole Mk XV is built: Nether Star, enchanted golden apple, Nanite Samples (Ultron event). Injected once: he collapses, a cocoon closes round him, he breaks out with glowing orange veins (about 10 s, untouchable, skippable). An upgrade of the Tony Stark power: saved, survives death, lost only with the power. Then: heals slowly out of fights.
 
 ## 2. The inner suit (undersheath)
-Tap N: out of the skin / back in, about 1 s, usable in under a second in a fight. Look: matte gold all over the body as in reference/undersheath_*.png: it starts as small patches with jagged puzzle-like edges and grows together; finished it has fine seams and small studs (reference/plates_flying_on.png); the face stays free, the neck is covered up to the jaw. Light protection, R a weak repulsor, X a boosted jump. No flight. No armour slots, never an item.
+Tap N: out of the skin / back in, about 1 s, usable in under a second in a fight. Look: matte gold all over the body as in reference/undersheath_*.png: it starts as small patches with jagged puzzle-like edges and grows together; finished it has fine seams and small studs (reference/plates_flying_on.png); the face stays free, the neck is covered up to the jaw. Light protection, R a weak repulsor, X a repulsor dash, Space in the air a double jump. Its colour is picked on the Extremis page (Shift+N). No flight. No armour slots, never an item.
 
 ## 3. The Extremis armour (Mk XVI, id `mark_16`)
 - Real plates instead of nanites: integrity like other suits, looks unchanged (skin A). Same strength class as now. Mk XVII becomes the first nanotech suit (texts, lore).
@@ -64,8 +68,8 @@ Plate Storm and Armour Split leave only the inner suit's protection meanwhile.
 ## 5. Weakness
 Power dampeners and EMPs cut the link: inner suit back in, no calling with N, no virus bonuses until it is over.
 
-## 6. Suit-ups: LOOK NOT APPROVED YET
-Previews first. The build uses plain stand-ins until the user says yes.
+## 6. Suit-ups: LOOK APPROVED (2026-12-28)
+The user: "I really really like this". Built from the approved previews (`claude/extremis-previews-abaa81`), without any glint.
 
 ---
 
@@ -112,11 +116,14 @@ Previews first. The build uses plain stand-ins until the user says yes.
 
 ## Part 4: N (`ExtremisCall`, `Undersheath`)
 - N reaches the server as both edges of slot 8; held 9 ticks (0.45 s) is a hold. Without the virus N does nothing new; Shift+N stays Stark Gear.
-- **Tap: the inner suit.** Out in 1.2 s, in in 1.0 s, 0.7 s in a fight. +10 armour, Resistance I, softens a fall. R: weak repulsor, 9 damage, 24 blocks, 0.8 s. X: boosted jump, 1.5 s. An attachment, never an item, no armour slot.
+- **Tap: the inner suit.** Out in 1.2 s, in in 1.0 s, 0.7 s in a fight. +10 armour, Resistance I, softens a fall. R: weak repulsor, 9 damage, 24 blocks, 0.8 s. X: repulsor dash, about 8 blocks, 2 s. Space in the air: one more jump (about 2 blocks), once until he stands, swims or climbs; nothing from before it counts as a fall; not with an elytra on. An attachment, never an item, no armour slot.
 - **Hold: the Mk XVI.** From where it stands, from a platform or out of his pack, with every called suit's own flight at 3x the pace. Out of a chest or barrel through `StorageCall`, and back into the same one (`BOXED`; after a restart on the way it stands beside it).
 - **Hold again:** it flies back where it stood (place, facing and mode); called off a platform it goes to one; no way back: into his pack. The inner suit stays.
 - **Armour Split** (wheel): the armour steps off and fights beside him for 15 s, then comes back on; hold N calls it back early; 45 s, 40 energy.
-- The look is a stand-in: `UndersheathLayer.Look` gets a progress 0..1, and `STAND_IN` fades a flat matte gold in. The approved look replaces that one object.
+- **The look** (client `ironman/extremis`): `SheathPictures` = the 48 painted pictures of the inner suit, slim arms cut from the wide ones, repainted once per colour (one a tick, dropped after 5 minutes unused); `UndersheathView` draws one more of his own model with the right picture; `PressedSkins` = his skin with jacket, sleeves and trousers painted flat, so nothing sticks through.
+- **The plates** (`ExtremisPlates` on the server, `PlatePieces` + `ExtremisSuitUp` on the client): 77 pieces, 3 s on, 1.7 s off (half as long again without the virus). The four items are worn from the first to the last tick; the pieces that have shut are pixels of one 64x64 picture, the flying ones are meshes built once. Armour Split and suit swaps keep their old way.
+- **The Extremis page** (`ExtremisTab` in `StarkGearScreen`): 8 ready colours, three bars, a hex number, back to gold, the list of what the virus gives, and the House Party button. `Undersheath.COLOUR`: saved, copied on death, synced; checked by the server.
+- **House Party** (`HouseParty.mayStart` / `mayHold`): the virus counts as the gear. A cut link blocks the start only. The Mk XVI comes like every other suit when nobody wears it.
 
 ## Part 5: Mind Link (`MindLink`, on the old Remote Pilot)
 - Wheel, needs the virus, 40 energy, 30 s. The standing suit he looks at, else the nearest one, up to 92 blocks (less on a server with a small view distance). No Hulkbusters, no suit that is fallen, broken, lent or on an errand.
