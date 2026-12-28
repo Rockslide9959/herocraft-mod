@@ -271,66 +271,22 @@ public final class OtherEarth {
 		p.resetFallDistance();
 	}
 
-	/** Fell out of one sky into the other: the landing doesn't hurt. Saved, because one can log out on the way down. */
+	/** Fell out of its sky, or was thrown off it while holding it up: the landing doesn't hurt. Saved, because one can log out on the way down. */
 	public static final AttachmentType<Boolean> FALLING = AttachmentRegistry.create(ProjectHeroMod.id("other_earth_falling"), b -> b.persistent(com.mojang.serialization.Codec.BOOL));
-	/** How high over the ground they come out when they climbed over: under the thin air. */
-	private static final double OUT_OF_SKY = 1500;
 
-	/**
-	 * While space is closed (user: "you only go to the other planet"): past the top of our sky one falls out of the other one, and the other way
-	 * round. True: they were moved, or are about to be.
-	 */
-	public static boolean over(ServerPlayer p, Vec3 pos, Vec3 vel, long now, boolean cooling) {
+	/** Every tick: no fall distance for them until they stand, swim or fly. */
+	public static void falling(ServerPlayer p) {
 		if (Boolean.TRUE.equals(p.getAttached(FALLING))) {
 			p.resetFallDistance();
-			if (p.onGround() || p.isInWater() || p.getAbilities().flying && !com.projecthero.mod.incursion.hold.Holding.falls(p) && !com.projecthero.mod.incursion.hold.Holding.holds(p)) {
+			if (p.onGround() || p.isInWater() || SpaceDimensions.isSpaceRelated(p.level().dimension()) || p.getAbilities().flying && !com.projecthero.mod.incursion.hold.Holding.falls(p) && !com.projecthero.mod.incursion.hold.Holding.holds(p)) {
 				p.removeAttached(FALLING);
 			}
 		}
-		boolean there = here(p);
-		if (p.isSpectator() || !there && p.level().dimension() != Level.OVERWORLD || pos.y < top(there) || !com.projecthero.mod.incursion.ClosedSpace.closed(p.server) || !open(p.server)) {
-			return false;
-		}
-		if (cooling) {
-			return true;
-		}
-		if (there) {
-			Vec3 to = under(p);
-			crosses(p);
-			SpaceTravel.seamless(p, p.server.overworld(), new Vec3(to.x, OUT_OF_SKY, to.z), down(vel), now);
-			p.removeAttached(BACK);
-		} else {
-			if (shutOut(p)) {
-				return false;
-			}
-			crosses(p);
-			p.setAttached(BACK, GlobalPos.of(Level.OVERWORLD, p.serverLevel().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, p.blockPosition())));
-			BlockPos s = plan(p.server).square;
-			SpaceTravel.seamless(p, level(p.server), new Vec3(s.getX() + 0.5 + p.getRandom().nextInt(41) - 20, CEILING - 40, s.getZ() + 0.5 + p.getRandom().nextInt(41) - 20), down(vel), now);
-		}
-		if (here(p) != there) {
-			p.setAttached(FALLING, true);
-		}
-		return true;
 	}
 
-	/** Where the sky ends, on the other Earth and on ours (a little under where space is capped). */
+	/** Where the sky ends, on the other Earth and on ours; above it one is in space. */
 	public static double top(boolean there) {
 		return there ? CEILING : com.projecthero.mod.server.DimensionLocks.spaceCap(Level.OVERWORLD) - 4;
-	}
-
-	private static Vec3 down(Vec3 vel) {
-		return new Vec3(0, -Math.min(2, Math.max(0.6, vel.length())), 0);
-	}
-
-	/** Over which place at home they come out: where they left, else where they once left for space, else the spawn. */
-	static Vec3 under(ServerPlayer p) {
-		GlobalPos was = p.getAttached(BACK);
-		if (was != null && was.dimension() == Level.OVERWORLD) {
-			return Vec3.atBottomCenterOf(was.pos());
-		}
-		SpaceTravel.Entry e = p.getAttached(SpaceTravel.ENTRY);
-		return e != null ? new Vec3(e.x(), 0, e.z()) : Vec3.atBottomCenterOf(p.server.overworld().getSharedSpawnPos());
 	}
 
 	/** Through space: into its air, or out of its sky. True: they were moved. */

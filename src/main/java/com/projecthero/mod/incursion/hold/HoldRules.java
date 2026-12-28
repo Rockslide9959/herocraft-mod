@@ -85,7 +85,7 @@ public final class HoldRules {
 		return HIGH + (LOW - HIGH) * sunk(remaining, total);
 	}
 
-	/** Half way between the two. Always far under where the way over begins ({@code OtherEarth.top}). */
+	/** Half way between the two. Always far under where space begins ({@code OtherEarth.top}). */
 	public static double halfWay(double remaining, int total) {
 		return SEA + (planet(remaining, total) - SEA) / 2;
 	}

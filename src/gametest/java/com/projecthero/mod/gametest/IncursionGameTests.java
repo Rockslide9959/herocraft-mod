@@ -1,6 +1,5 @@
 package com.projecthero.mod.gametest;
 
-import com.projecthero.mod.incursion.ClosedSpace;
 import com.projecthero.mod.incursion.GateTimes;
 import com.projecthero.mod.incursion.Incursion;
 import com.projecthero.mod.incursion.IncursionConfig;
@@ -123,7 +122,7 @@ public class IncursionGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void nobodyGoesToSpaceDuringAnIncursion(GameTestHelper h) {
+	public void spaceStaysOpenDuringAnIncursion(GameTestHelper h) {
 		var server = h.getLevel().getServer();
 		IncursionState st = IncursionState.get(server);
 		if (st.running()) {
@@ -132,39 +131,18 @@ public class IncursionGameTests implements FabricGameTest {
 		}
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
-		List<ResourceKey<Level>> all = List.of(SpaceDimensions.SPACE, SpaceDimensions.MOON, SpaceDimensions.MARS, SpaceDimensions.ICY_MOON, SpaceDimensions.VILTRUM);
-		for (var dim : all) {
-			h.assertTrue(DimensionLocks.refusal(p, dim) == null, "open before: " + dim.location());
-		}
 		try { // all within this tick: no other test sees it
 			st.phase = IncursionState.Phase.COUNTDOWN;
-			ClosedSpace.watch(p);
-			for (var dim : all) {
-				h.assertTrue(DimensionLocks.refusal(p, dim) != null && DimensionLocks.blocks(server, p, dim), "closed: " + dim.location());
+			for (ResourceKey<Level> dim : List.of(SpaceDimensions.SPACE, SpaceDimensions.MOON, SpaceDimensions.MARS, SpaceDimensions.ICY_MOON, SpaceDimensions.VILTRUM, OtherEarth.DIMENSION)) {
+				h.assertTrue(DimensionLocks.refusal(p, dim) == null && !DimensionLocks.blocks(server, p, dim), "open: " + dim.location());
 			}
-			h.assertTrue(DimensionLocks.refusal(p, Level.NETHER) == null && DimensionLocks.refusal(p, OtherEarth.DIMENSION) == null, "everything else stays open");
-			double cap = DimensionLocks.spaceCap(Level.OVERWORLD);
-			p.moveTo(p.getX(), cap + 40, p.getZ());
-			h.assertTrue(DimensionLocks.capHeight(p) && p.getY() <= cap + 0.01, "without another Earth to go to the sky ends at the cap, " + p.getY());
-			h.assertTrue(p.level().dimension() == h.getLevel().dimension(), "and they are still here");
+			double up = DimensionLocks.spaceCap(Level.OVERWORLD) + 40;
+			p.moveTo(p.getX(), up, p.getZ());
+			h.assertFalse(DimensionLocks.capHeight(p) || p.getY() < up, "nothing stops them on the way up, " + p.getY());
 		} finally {
 			st.phase = IncursionState.Phase.NONE;
+			server.getPlayerList().remove(p);
 		}
-		for (var dim : all) {
-			h.assertTrue(DimensionLocks.refusal(p, dim) == null, "open again: " + dim.location());
-		}
-		server.getPlayerList().remove(p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void whoIsOutThereMayStay(GameTestHelper h) {
-		ResourceKey<Level> trials = com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS;
-		h.assertTrue(ClosedSpace.out(SpaceDimensions.MOON, null) && ClosedSpace.out(SpaceDimensions.SPACE, true), "on the Moon: from planet to planet is fine");
-		h.assertTrue(ClosedSpace.out(trials, true), "taken to the Trials from Mars: the way back to Mars is open");
-		h.assertFalse(ClosedSpace.out(trials, false), "somebody who wasn't in space can't use a side dimension to get there");
-		h.assertFalse(ClosedSpace.out(Level.OVERWORLD, true), "once home, locked out");
-		h.assertFalse(ClosedSpace.out(OtherEarth.DIMENSION, true), "on the other Earth too");
 		h.succeed();
 	}
 

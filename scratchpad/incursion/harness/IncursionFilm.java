@@ -150,6 +150,7 @@ public final class IncursionFilm implements ClientModInitializer {
 			case "throneview" -> { LatveriaActs.throneView(); return; }
 			case "hold", "holdquick" -> { HoldActs.plan(); return; }
 			case "skies" -> { SkyActs.plan(); return; }
+			case "trip" -> { SkyActs.trip(); return; }
 			case "beam" -> { BeamActs.plan(); return; }
 			case "fights" -> { FightActs.measure(); return; }
 			case "god4" -> { FightActs.god("kryptonian", "thor", "sentry", "viltrumite"); return; }
@@ -177,7 +178,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		if (what.startsWith("bw")) {
 			switch (what) {
 				case "bwwar", "bwduel" -> BattleworldActs.wars();
-				case "bwgod" -> BattleworldActs.god();
+				case "bwgod", "bwend" -> BattleworldActs.god();
 				case "bwsave" -> BattleworldActs.save();
 				default -> BattleworldActs.scenes();
 			}
