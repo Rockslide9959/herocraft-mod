@@ -16,20 +16,27 @@ import net.minecraft.world.entity.player.Player;
  * boom is used while flying ... makes player fly 50% faster ... Remove the players calm ability and replace it with a different ability"):
  *
  * <pre>
- *   Sentry                                               The Void (merged)
- *   H        the suit of light on / off (v0.18.11)        H        the Void suit on / off
+ *   Sentry (v0.18.11: moveset 3, a tap and a hold)       The Void (merged)
+ *   H        the suit of light on / off                   H        the Void suit on / off
  *   Hold H   Let It Out (the trial)                       Hold H   Return to the Sentry (below 90 Void)
- *   R        Golden Fury (combo, 3rd = Haymaker)          R        Tendril Lash (combo, 3rd = Impale)
+ *   R        Golden Fury (five hits, last = Haymaker)     R        Tendril Lash (combo, 3rd = Impale)
+ *            after a Haymaker that launched: Chase
+ *   Hold R   Sun Breaker (let go: the punch)
  *   Shift+R  Solar Flare (AoE burst)                      Shift+R  Erase
- *   G        Solar Gaze (hold: eye beams)                 G        Shadow Pool
- *   Shift+G  Disassemble (hold: tear apart; let go: throw)Shift+G  Swallow (the void sphere)
+ *   G        Photon Blasts                                G        Shadow Pool
+ *   Hold G   Solar Gaze (eye beams)
+ *   Shift+G  Light Lances                                 Shift+G  Swallow (the void sphere)
+ *   Hold Shift+G  Disassemble (let go early: throw)
  *   Z        Sunfall (leap / dive slam)                   Z        Nightmare
+ *   Hold Z   Solar Storm
  *   Shift+Z  A Million Suns (4 s wind-up)                 Shift+Z  Shadow Eclipse
- *   C        Golden Guardian                              C        Blot Out
+ *   C        Sky Drag                                     C        Blot Out
+ *   Hold C   Golden Cyclone (let go: the throw)
  *   Shift+C  Skyward Hurl                                 Shift+C  Shadow Clones
- *   X        Sonic Boom (dash)                            X        Shadow Step (blink)
- *   Shift+X  Light Step (a blink, v0.18.11)
+ *   X        Sonic Boom (ground) / Comet (flying)         X        Shadow Step (blink)
+ *   Shift+X  Light Step
  *   V        Molecular Shield                             V        Umbral Shroud
+ *   Hold V   Golden Guardian (the heal)
  *   Shift+V  Golden Sense                                 Shift+V  Shadow Meld
  *   2x Space  Flight (both forms)
  * </pre>
@@ -52,6 +59,15 @@ public final class SentryAbilityManager {
 	public static final String DASH = "sonic_dash";
 	public static final String LIGHT_STEP = "light_step";
 	public static final String LET_IT_OUT = "let_it_out";
+	// moveset 3 (v0.18.11): SentryStrikes
+	public static final String CHASE = "chase";
+	public static final String SUN_BREAKER = "sun_breaker";
+	public static final String SKY_DRAG = "sky_drag";
+	public static final String COMET = "comet";
+	public static final String PHOTON_BLASTS = "photon_blasts";
+	public static final String LIGHT_LANCES = "light_lances";
+	public static final String SOLAR_STORM = "solar_storm";
+	public static final String GOLDEN_CYCLONE = "golden_cyclone";
 	/** Not a key: the cooldown of {@link SentryReform}. */
 	public static final String REFORM = "reform";
 
@@ -98,6 +114,7 @@ public final class SentryAbilityManager {
 		}
 		boolean shift = player.isShiftKeyDown();
 		if (!pressed) {
+			SentryStrikes.release(player, slot);
 			SentryMoves.release(player, slot);
 			return;
 		}
@@ -108,9 +125,19 @@ public final class SentryAbilityManager {
 			}
 			return;
 		}
-		String id = sentryMoveFor(slot, shift);
-		if (id == null) {
+		if (!SentryStrikes.press(player, slot, shift)) {
+			perform(player, sentryMoveFor(slot, shift), slot);
+		}
+	}
+
+	/** A Sentry key has been decided (a tap, a hold, or a key with only one move): {@code id} goes off, or misfires. */
+	static void perform(ServerPlayer player, String id, AbilitySlot slot) {
+		SentryState s = Sentry.state(player);
+		if (id == null || s.voidForm || s.inTakeover()) {
 			return;
+		}
+		if (GOLDEN_FURY.equals(id) && SentryStrikes.chased(player) != null) {
+			id = CHASE;
 		}
 		// above 75 Void the hand isn't always his: an attack key misfires into a Void move
 		if (s.voidLevel >= SentryConfig.VOID_MISFIRE && isAttack(id) && player.getRandom().nextFloat() < SentryConfig.MISFIRE_CHANCE) {
@@ -141,15 +168,27 @@ public final class SentryAbilityManager {
 		}
 	}
 
-	/** The Sentry move a key sends. */
+	/** The Sentry move a key sends (tapped). */
 	public static String sentryMoveFor(AbilitySlot slot, boolean shift) {
 		return switch (slot) {
 			case SLOT_1 -> shift ? SOLAR_FLARE : GOLDEN_FURY;
-			case SLOT_2 -> shift ? DISASSEMBLE : SOLAR_GAZE;
-			case SLOT_3 -> shift ? LIGHT_STEP : DASH; // X: the dash, on the ground; flight is double-tap Space
+			case SLOT_2 -> shift ? LIGHT_LANCES : PHOTON_BLASTS;
+			case SLOT_3 -> shift ? LIGHT_STEP : DASH; // X: the dash on the ground, Comet in the air; flight is double-tap Space
 			case SLOT_4 -> shift ? MILLION_SUNS : SUNFALL;
 			case SLOT_5 -> shift ? GOLDEN_SENSE : MOLECULAR_SHIELD;
-			case SLOT_6 -> shift ? SKYWARD_HURL : GOLDEN_GUARDIAN;
+			case SLOT_6 -> shift ? SKYWARD_HURL : SKY_DRAG;
+			default -> null;
+		};
+	}
+
+	/** What the key does held (v0.18.11), or null: such a key acts at once, the others on the release. */
+	public static String holdMoveFor(AbilitySlot slot, boolean shift) {
+		return switch (slot) {
+			case SLOT_1 -> shift ? null : SUN_BREAKER;
+			case SLOT_2 -> shift ? DISASSEMBLE : SOLAR_GAZE;
+			case SLOT_4 -> shift ? null : SOLAR_STORM;
+			case SLOT_5 -> shift ? null : GOLDEN_GUARDIAN;
+			case SLOT_6 -> shift ? null : GOLDEN_CYCLONE;
 			default -> null;
 		};
 	}
@@ -169,14 +208,15 @@ public final class SentryAbilityManager {
 
 	static boolean isAttack(String id) {
 		return GOLDEN_FURY.equals(id) || SOLAR_FLARE.equals(id) || SOLAR_GAZE.equals(id) || DISASSEMBLE.equals(id) || SKYWARD_HURL.equals(id)
-				|| SUNFALL.equals(id) || MILLION_SUNS.equals(id);
+				|| SUNFALL.equals(id) || MILLION_SUNS.equals(id) || CHASE.equals(id) || SUN_BREAKER.equals(id) || SKY_DRAG.equals(id)
+				|| PHOTON_BLASTS.equals(id) || LIGHT_LANCES.equals(id) || SOLAR_STORM.equals(id) || GOLDEN_CYCLONE.equals(id);
 	}
 
 	/** What a misfiring Sentry key does instead. */
 	static String misfireOf(String id) {
 		return switch (id) {
-			case SOLAR_GAZE, DISASSEMBLE, SKYWARD_HURL -> SHADOW_POOL;
-			case SUNFALL, MILLION_SUNS -> NIGHTMARE;
+			case SOLAR_GAZE, DISASSEMBLE, SKYWARD_HURL, LIGHT_LANCES, SKY_DRAG, GOLDEN_CYCLONE -> SHADOW_POOL;
+			case SUNFALL, MILLION_SUNS, SOLAR_STORM -> NIGHTMARE;
 			default -> TENDRIL_LASH;
 		};
 	}
@@ -206,6 +246,14 @@ public final class SentryAbilityManager {
 			case GOLDEN_SENSE -> SentryConfig.SENSE_COST;
 			case DASH -> SentryConfig.DASH_COST;
 			case LIGHT_STEP -> SentryConfig.LIGHT_STEP_COST;
+			case CHASE -> SentryConfig.CHASE_COST;
+			case SUN_BREAKER -> SentryConfig.BREAKER_COST;
+			case SKY_DRAG -> SentryConfig.DRAG_COST;
+			case COMET -> SentryConfig.COMET_COST;
+			case PHOTON_BLASTS -> SentryConfig.BLAST_COST;
+			case LIGHT_LANCES -> SentryConfig.LANCE_COST;
+			case SOLAR_STORM -> SentryConfig.STORM_COST;
+			case GOLDEN_CYCLONE -> SentryConfig.CYCLONE_COST;
 			default -> 0f;
 		};
 	}
@@ -243,6 +291,13 @@ public final class SentryAbilityManager {
 			case GOLDEN_SENSE -> SentryConfig.SENSE_COOLDOWN;
 			case DASH -> SentryConfig.DASH_COOLDOWN;
 			case LIGHT_STEP -> SentryConfig.LIGHT_STEP_COOLDOWN;
+			case SUN_BREAKER -> SentryConfig.BREAKER_COOLDOWN;
+			case SKY_DRAG -> SentryConfig.DRAG_COOLDOWN;
+			case COMET -> SentryConfig.COMET_COOLDOWN;
+			case PHOTON_BLASTS -> SentryConfig.BLAST_COOLDOWN;
+			case LIGHT_LANCES -> SentryConfig.LANCE_COOLDOWN;
+			case SOLAR_STORM -> SentryConfig.STORM_COOLDOWN;
+			case GOLDEN_CYCLONE -> SentryConfig.CYCLONE_COOLDOWN;
 			case REFORM -> SentryConfig.REFORM_COOLDOWN;
 			case TENDRIL_LASH -> SentryConfig.LASH_COOLDOWN;
 			case ERASE -> SentryConfig.ERASE_COOLDOWN;

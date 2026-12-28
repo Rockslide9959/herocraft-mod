@@ -59,10 +59,12 @@ public final class SentryFlight {
 		return DASH_UNTIL.containsKey(p.getUUID());
 	}
 
-	/** X (regular Sentry): the dash, on the ground. In flight X is empty: the boost is the shared double press of Sprint. */
+	/** X (regular Sentry): the dash on the ground, Comet in the air (v0.18.11). The boost is the shared double press of Sprint. */
 	static void press(ServerPlayer p) {
 		if (!Sentry.selfFlying(p)) {
 			dash(p);
+		} else if (Sentry.cooldownRemaining(p, SentryAbilityManager.COMET) <= 0 && SentryStrikes.comet(p)) {
+			Sentry.startCooldown(p, SentryAbilityManager.COMET, SentryConfig.COMET_COOLDOWN);
 		}
 	}
 
@@ -191,7 +193,7 @@ public final class SentryFlight {
 			return;
 		}
 		Long start = STARTED.computeIfAbsent(p.getUUID(), k -> now);
-		if (com.projecthero.mod.flight.FlightLanding.landed(p, start) && dashEnd == null) {
+		if (com.projecthero.mod.flight.FlightLanding.landed(p, start) && dashEnd == null && !SentryStrikes.moving(p)) {
 			stop(p);
 			return;
 		}

@@ -148,7 +148,8 @@ public abstract class PlayerRendererMixin {
 	@Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("TAIL"))
 	private void projecthero$flashWhirl(AbstractClientPlayer player, PoseStack poseStack, float ageInTicks,
 			float rotationYaw, float partialTicks, float scale, CallbackInfo ci) {
-		float spin = com.projecthero.mod.client.flash.FlashSuitReveal.spin(player, partialTicks);
+		float spin = com.projecthero.mod.client.flash.FlashSuitReveal.spin(player, partialTicks)
+				+ com.projecthero.mod.client.sentry.SentryClipPose.spin(player, partialTicks); // v0.18.11: Golden Cyclone
 		if (spin != 0.0f) {
 			poseStack.mulPose(Axis.YP.rotationDegrees(-spin));
 		}

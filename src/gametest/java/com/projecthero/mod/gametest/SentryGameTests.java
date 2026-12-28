@@ -10,6 +10,7 @@ import com.projecthero.mod.sentry.LetItOut;
 import com.projecthero.mod.sentry.SentryDamage;
 import com.projecthero.mod.sentry.SentryFlight;
 import com.projecthero.mod.sentry.SentryMoves;
+import com.projecthero.mod.sentry.SentryStrikes;
 import com.projecthero.mod.sentry.SentrySuit;
 import com.projecthero.mod.sentry.VoidMoves;
 import com.projecthero.mod.sentry.block.SentryBlocks;
@@ -84,6 +85,18 @@ public class SentryGameTests implements FabricGameTest {
 
 	static void look(ServerPlayer p, LivingEntity at) {
 		p.lookAt(EntityAnchorArgument.Anchor.EYES, at.position().add(0, at.getBbHeight() * 0.55, 0));
+	}
+
+	/** A key pressed and let go at once. */
+	static void tap(ServerPlayer p, AbilitySlot slot) {
+		SentryAbilityManager.handle(p, slot, true);
+		SentryAbilityManager.handle(p, slot, false);
+	}
+
+	/** A key pressed and kept down long enough to count as held (still down). */
+	static void hold(ServerPlayer p, AbilitySlot slot) {
+		SentryAbilityManager.handle(p, slot, true);
+		SentryStrikes.decide(p);
 	}
 
 	static boolean near(float got, float expected) {
@@ -217,7 +230,7 @@ public class SentryGameTests implements FabricGameTest {
 		// healing others lowers it
 		before = Sentry.state(p).voidLevel;
 		Sentry.setSun(p, 100f);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
+		hold(p, AbilitySlot.SLOT_5); // v0.18.11: hold V
 		helper.assertTrue(Sentry.state(p).voidLevel <= before + SentryConfig.GUARDIAN_VOID + 1.0e-3f, "Golden Guardian: -8 Void at least");
 		helper.succeed();
 	}
@@ -286,12 +299,19 @@ public class SentryGameTests implements FabricGameTest {
 		helper.assertTrue(SentryAbilityManager.DASH.equals(SentryAbilityManager.sentryMoveFor(AbilitySlot.SLOT_3, false)), "X: the dash (movement)");
 		helper.assertTrue(SentryAbilityManager.SHADOW_STEP.equals(SentryAbilityManager.voidMoveFor(AbilitySlot.SLOT_3, true)), "merged X: Shadow Step");
 		// round 3: the user's layout
-		String[][] sentry = { { "SLOT_1", "golden_fury", "solar_flare" }, { "SLOT_2", "solar_gaze", "disassemble" }, { "SLOT_4", "sunfall", "million_suns" },
-				{ "SLOT_6", "golden_guardian", "skyward_hurl" }, { "SLOT_5", "molecular_shield", "golden_sense" } };
+		String[][] sentry = { { "SLOT_1", "golden_fury", "solar_flare" }, { "SLOT_2", "photon_blasts", "light_lances" }, { "SLOT_4", "sunfall", "million_suns" },
+				{ "SLOT_6", "sky_drag", "skyward_hurl" }, { "SLOT_5", "molecular_shield", "golden_sense" } };
 		for (String[] row : sentry) {
 			AbilitySlot slot = AbilitySlot.valueOf(row[0]);
 			helper.assertTrue(row[1].equals(SentryAbilityManager.sentryMoveFor(slot, false)) && row[2].equals(SentryAbilityManager.sentryMoveFor(slot, true)),
 					"Sentry " + slot + ": " + row[1] + " / Shift " + row[2]);
+		}
+		String[][] held = { { "SLOT_1", "sun_breaker", null }, { "SLOT_2", "solar_gaze", "disassemble" }, { "SLOT_3", null, null },
+				{ "SLOT_4", "solar_storm", null }, { "SLOT_5", "golden_guardian", null }, { "SLOT_6", "golden_cyclone", null } };
+		for (String[] row : held) {
+			AbilitySlot slot = AbilitySlot.valueOf(row[0]);
+			helper.assertTrue(java.util.Objects.equals(row[1], SentryAbilityManager.holdMoveFor(slot, false))
+					&& java.util.Objects.equals(row[2], SentryAbilityManager.holdMoveFor(slot, true)), "held " + slot + ": " + row[1] + " / Shift " + row[2]);
 		}
 		String[][] dark = { { "SLOT_1", "tendril_lash", "erase" }, { "SLOT_2", "shadow_pool", "void_sphere" }, { "SLOT_4", "nightmare", "shadow_eclipse" },
 				{ "SLOT_6", "blot_out", "shadow_clones" }, { "SLOT_5", "umbral_shroud", "shadow_meld" } };
@@ -327,19 +347,23 @@ public class SentryGameTests implements FabricGameTest {
 		ServerPlayer p = sentry(helper, 1.5, 2);
 		Zombie z = zombie(helper, 3.5, 2, 250);
 		look(p, z);
-		float[] got = new float[3];
-		for (int i = 0; i < 3; i++) {
+		float[] got = new float[5];
+		for (int i = 0; i < 5; i++) {
+			z.setHealth(190f);
+			z.moveTo(p.getX() + 2, p.getY(), p.getZ());
 			edit(p, s -> s.abilityReadyAt.clear());
 			look(p, z);
 			float hp = z.getHealth();
-			SentryAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+			tap(p, AbilitySlot.SLOT_1);
 			got[i] = hp - z.getHealth();
 		}
 		helper.assertTrue(near(got[0], SentryConfig.FURY_DAMAGE), "first punch ~22, got " + got[0]);
-		helper.assertTrue(near(got[2], SentryConfig.FURY_HAYMAKER_DAMAGE), "the Haymaker ~34, got " + got[2]);
+		helper.assertTrue(near(got[2], SentryConfig.FURY_HEAVY_DAMAGE) && near(got[3], SentryConfig.FURY_HEAVY_DAMAGE), "the knee and the uppercut ~30, got " + got[2] + ", " + got[3]);
+		helper.assertTrue(near(got[4], SentryConfig.FURY_HAYMAKER_DAMAGE), "the Haymaker ~42, got " + got[4]);
 		helper.assertTrue(z.getDeltaMovement().horizontalDistance() >= SentryConfig.FURY_LAUNCH_SPEED * 0.9, "launched far: " + z.getDeltaMovement());
 		helper.assertTrue(SentryMoves.launched(p) == z.getId(), "tracked as launched (the wall-slam check)");
-		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - 3 * SentryConfig.FURY_COST)) < 1.0e-3f, "2 Sun a punch");
+		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - 5 * SentryConfig.FURY_COST)) < 1.0e-3f, "2 Sun a hit");
+		helper.assertTrue(SentryStrikes.canChase(p), "and now R is Chase");
 		helper.succeed();
 	}
 
@@ -348,7 +372,7 @@ public class SentryGameTests implements FabricGameTest {
 		ServerPlayer p = sentry(helper, 1.5, 1.5);
 		Zombie z = zombie(helper, 1.5, 8.0, 500);
 		look(p, z);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		tap(p, AbilitySlot.SLOT_1);
 		helper.assertTrue(z.getHealth() < 500f, "a creature 6.5 away is still punched (the lunge)");
 		helper.assertTrue(p.getDeltaMovement().z > 0.5, "he is thrown at it: " + p.getDeltaMovement());
 		helper.succeed();
@@ -359,7 +383,7 @@ public class SentryGameTests implements FabricGameTest {
 		ServerPlayer p = sentry(helper, 1, 2);
 		Zombie z = zombie(helper, 6, 2, 500);
 		look(p, z);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true); // round 3: G
+		hold(p, AbilitySlot.SLOT_2); // v0.18.11: hold G
 		helper.assertTrue(Sentry.state(p).beamStart != 0L, "the gaze is on");
 		SentryMoves.tick(p);
 		helper.assertTrue(near(500f - z.getHealth(), SentryConfig.GAZE_DAMAGE), "first burn ~4, got " + (500f - z.getHealth()));
@@ -433,7 +457,7 @@ public class SentryGameTests implements FabricGameTest {
 		Zombie z = zombie(helper, 4, 2, 500);
 		look(p, z);
 		p.setShiftKeyDown(true); // round 3: Shift+G
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+		hold(p, AbilitySlot.SLOT_2);
 		p.setShiftKeyDown(false);
 		helper.assertTrue(Sentry.state(p).gripTarget == z.getId(), "held");
 		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - SentryConfig.UNMAKE_COST)) < 1.0e-3f, "10 Sun");
@@ -457,7 +481,7 @@ public class SentryGameTests implements FabricGameTest {
 		Zombie z = zombie(helper, 4, 2, 250);
 		look(p, z);
 		p.setShiftKeyDown(true); // round 3: Shift+G
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+		hold(p, AbilitySlot.SLOT_2);
 		p.setShiftKeyDown(false);
 		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
 		helper.assertTrue(near(250f - z.getHealth(), SentryConfig.UNMAKE_THROW_DAMAGE), "thrown ~12, got " + (250f - z.getHealth()));
@@ -494,7 +518,7 @@ public class SentryGameTests implements FabricGameTest {
 	public void sunfallLeapsThenSlamsInTwoRings(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 0.5, 0.5);
 		p.setOnGround(true);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_4, true);
+		tap(p, AbilitySlot.SLOT_4);
 		helper.assertTrue(SentryMoves.sunfallPhase(p) == 0, "from the ground: the leap first");
 		helper.assertTrue(Math.abs(p.getDeltaMovement().y - SentryConfig.SUNFALL_LEAP) < 1.0e-3, "up at the leap speed: " + p.getDeltaMovement().y);
 		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - SentryConfig.SUNFALL_COST)) < 1.0e-3f, "12 Sun");
@@ -513,7 +537,7 @@ public class SentryGameTests implements FabricGameTest {
 		edit(p, s -> s.voidLevel = 30f);
 		p.setHealth(20f);
 		Zombie z = zombie(helper, 5, 2, 200);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
+		hold(p, AbilitySlot.SLOT_5); // v0.18.11: hold V
 		helper.assertTrue(p.getHealth() >= 20f + SentryConfig.GUARDIAN_HEAL - 0.01f, "healed 8: " + p.getHealth());
 		helper.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)
 				&& p.hasEffect(net.minecraft.world.effect.MobEffects.ABSORPTION), "Regeneration and Absorption");
@@ -526,7 +550,7 @@ public class SentryGameTests implements FabricGameTest {
 	public void molecularShieldTurnsShotsToLightAndDeflects(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 3, 3);
 		Sentry.setSun(p, 50f);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_5, true); // round 3: V
+		tap(p, AbilitySlot.SLOT_5); // round 3: V
 		helper.assertTrue(SentryMoves.shielded(p), "the aura is up");
 		float sun = Sentry.state(p).sun;
 		helper.assertTrue(Math.abs(sun - (50f - SentryConfig.MSHIELD_COST)) < 1.0e-3f, "15 Sun");
@@ -595,16 +619,255 @@ public class SentryGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void xWhileFlyingDoesNothing(GameTestHelper helper) {
+	public void xWhileFlyingIsComet(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 2, 2);
 		SentryFlight.toggle(p);
 		helper.assertTrue(Sentry.selfFlying(p), "flying");
 		float sun = Sentry.state(p).sun;
 		SentryAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
 		helper.assertFalse(SentryFlight.dashing(p) || com.projecthero.mod.flight.FlightBoost.on(p), "X in the air: no dash, no boost");
-		helper.assertTrue(Sentry.state(p).sun == sun && Sentry.cooldownRemaining(p, SentryAbilityManager.DASH) == 0, "and nothing spent");
-		SentryFlight.stop(p);
+		helper.assertTrue(Math.abs(sun - SentryConfig.COMET_COST - Sentry.state(p).sun) < 1.0e-3f && Sentry.cooldownRemaining(p, SentryAbilityManager.DASH) == 0
+				&& Sentry.cooldownRemaining(p, SentryAbilityManager.COMET) == SentryConfig.COMET_COOLDOWN, "v0.18.11: Comet, its own cost and cooldown");
+		Zombie a = zombie(helper, 2, 3.4, 190), b = zombie(helper, 2.8, 3.2, 190);
+		SentryMoves.tick(p);
+		helper.assertTrue(near(190f - a.getHealth(), SentryConfig.COMET_DAMAGE) && near(190f - b.getHealth(), SentryConfig.COMET_DAMAGE),
+				"straight through them all: " + a.getHealth() + ", " + b.getHealth());
+		SentryMoves.tick(p);
+		helper.assertTrue(near(190f - a.getHealth(), SentryConfig.COMET_DAMAGE), "each only once");
+		helper.assertTrue(SentryDamage.factor(p, p.damageSources().flyIntoWall()) == 0f && SentryDamage.factor(p, p.damageSources().inWall()) == 0f,
+				"no wall hurts him on the way");
+		helper.runAfterDelay(SentryConfig.COMET_TICKS + 6, () -> {
+			helper.assertTrue(Sentry.state(p).anim == 0, "it ends by itself");
+			SentryFlight.stop(p);
+			helper.succeed();
+		});
+	}
+
+	// ---------------------------------------------------------------- moveset 3 (v0.18.11)
+
+	static boolean paid(ServerPlayer p, float cost) {
+		return Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - cost)) < 1.0e-3f;
+	}
+
+	/** Never left standing in a block. */
+	static boolean free(LivingEntity e) {
+		return e.level().noCollision(e, e.getBoundingBox().deflate(0.05)) && !e.isNoGravity();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aTapAndAHoldShareAKey(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 2);
+		Zombie z = zombie(helper, 5, 2, 190);
+		look(p, z);
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true); // the key repeating
+		helper.assertTrue(paid(p, 0f) && Sentry.state(p).beamStart == 0L, "G down: nothing yet");
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
+		helper.assertTrue(paid(p, SentryConfig.BLAST_COST), "let go: one blast");
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_5, true); // V before G came up: G was a tap (it cools down), V waits
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
+		helper.assertTrue(SentryMoves.shielded(p), "the second key isn't lost");
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
+		helper.runAfterDelay(SentryConfig.HOLD_TICKS + 2, () -> {
+			helper.assertTrue(Sentry.state(p).beamStart != 0L, "kept down: Solar Gaze, by itself");
+			SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
+			helper.assertTrue(Sentry.state(p).beamStart == 0L, "until let go");
+			// the merged Void's keys act on the press, as ever
+			Sentry.setVoidForm(p, true);
+			edit(p, s -> s.abilityReadyAt.clear());
+			z.setHealth(190f);
+			z.moveTo(p.getX() + 2, p.getY(), p.getZ());
+			look(p, z);
+			SentryAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+			helper.assertTrue(z.getHealth() < 190f, "Tendril Lash at once");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void chaseSmashesTheLaunchedOneDown(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1.5, 2);
+		Zombie z = zombie(helper, 3.5, 2, 190);
+		for (int i = 0; i < 5; i++) {
+			edit(p, s -> s.abilityReadyAt.clear());
+			z.moveTo(p.getX() + 2, p.getY(), p.getZ());
+			look(p, z);
+			tap(p, AbilitySlot.SLOT_1);
+		}
+		z.setHealth(190f);
+		z.moveTo(p.getX() + 1.5, p.getY() + 2.5, p.getZ()); // it flies
+		float sun = Sentry.state(p).sun;
+		tap(p, AbilitySlot.SLOT_1); // Golden Fury itself still cools down: Chase doesn't wait for it
+		helper.assertTrue(Math.abs(sun - SentryConfig.CHASE_COST - Sentry.state(p).sun) < 1.0e-3f, "Chase paid: " + (sun - Sentry.state(p).sun));
+		helper.assertFalse(SentryStrikes.canChase(p), "once per Haymaker");
+		p.moveTo(z.getX() - 1, z.getY() + 0.4, z.getZ()); // (mock players don't fly: put him there)
+		SentryMoves.tick(p);
+		helper.assertTrue(near(190f - z.getHealth(), SentryConfig.CHASE_DAMAGE), "the smash ~34, got " + (190f - z.getHealth()));
+		helper.assertTrue(z.getDeltaMovement().y < -1, "straight down: " + z.getDeltaMovement());
+		helper.succeedWhen(() -> helper.assertTrue(near(190f - z.getHealth(), SentryConfig.CHASE_DAMAGE + SentryConfig.CHASE_GROUND_DAMAGE),
+				"and the ground, got " + (190f - z.getHealth())));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sunBreakerChargesAndHitsWhoeverIsBehind(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 3);
+		Zombie z = zombie(helper, 3, 3, 400), behind = zombie(helper, 6, 3, 400);
+		look(p, z);
+		hold(p, AbilitySlot.SLOT_1);
+		helper.assertTrue(Sentry.state(p).chargeStart != 0L && paid(p, 0f), "charging, nothing paid yet");
+		edit(p, s -> s.chargeStart = p.level().getGameTime() - SentryConfig.BREAKER_FULL_TICKS);
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_1, false);
+		helper.assertTrue(near(400f - z.getHealth(), SentryConfig.BREAKER_DAMAGE), "full: ~80, got " + (400f - z.getHealth()));
+		helper.assertTrue(near(400f - behind.getHealth(), SentryConfig.BREAKER_DAMAGE * SentryConfig.BREAKER_WAVE_SHARE), "the shockwave, got " + (400f - behind.getHealth()));
+		helper.assertTrue(paid(p, SentryConfig.BREAKER_COST) && Sentry.state(p).voidLevel > 0f, "Sun and Void");
+		helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.SUN_BREAKER) == SentryConfig.BREAKER_COOLDOWN, "6 s cooldown");
+		z.setHealth(400f);
+		SentryStrikes.sunBreaker(p, 0f);
+		helper.assertTrue(near(400f - z.getHealth(), SentryConfig.BREAKER_MIN_DAMAGE), "let go at once: ~34, got " + (400f - z.getHealth()));
 		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void skyDragCarriesThenSlams(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1.5, 2);
+		Zombie z = zombie(helper, 3.2, 2, 190);
+		look(p, z);
+		tap(p, AbilitySlot.SLOT_6);
+		helper.assertTrue(paid(p, SentryConfig.DRAG_COST) && Sentry.cooldownRemaining(p, SentryAbilityManager.SKY_DRAG) == SentryConfig.DRAG_COOLDOWN, "14 Sun, 8 s");
+		SentryMoves.tick(p);
+		helper.assertTrue(SentryStrikes.holding(p) == z.getId(), "in his hands");
+		helper.runAfterDelay(8, () -> helper.assertTrue(z.distanceTo(p) < 2.5 && free(z), "carried along, never in a block"));
+		helper.runAfterDelay(80, () -> {
+			helper.assertTrue(SentryStrikes.holding(p) == -1 && Sentry.state(p).anim == 0 || SentryStrikes.holding(p) == -1, "let go");
+			float lost = 190f - z.getHealth();
+			helper.assertTrue(lost > (SentryConfig.DRAG_SLAM_DAMAGE + SentryConfig.DRAG_TICK_DAMAGE * 2) * 0.8f, "the ground and the slam, got " + lost);
+			helper.assertTrue(free(z), "and free");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void bossesAreHitNotCarried(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1.5, 2);
+		Zombie big = zombie(helper, 3.2, 2, 400);
+		Vec3 at = big.position();
+		look(p, big);
+		tap(p, AbilitySlot.SLOT_6);
+		SentryMoves.tick(p);
+		helper.assertTrue(SentryStrikes.holding(p) == -1, "not dragged");
+		helper.assertTrue(near(400f - big.getHealth(), SentryConfig.DRAG_BOSS_DAMAGE), "hammered down: ~48, got " + (400f - big.getHealth()));
+		helper.assertTrue(big.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "and slowed");
+		big.setHealth(400f);
+		look(p, big);
+		hold(p, AbilitySlot.SLOT_6);
+		helper.assertTrue(SentryStrikes.holding(p) == -1 && Sentry.state(p).anim != 0, "Golden Cyclone beside it, not with it");
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
+		helper.runAfterDelay(SentryConfig.CYCLONE_MIN_TICKS + 8, () -> {
+			float lost = 400f - big.getHealth();
+			helper.assertTrue(lost > (SentryConfig.CYCLONE_BOSS_DAMAGE + SentryConfig.CYCLONE_DAMAGE) * 0.8f, "the spin and the last blow, got " + lost);
+			helper.assertTrue(big.position().distanceTo(at) < 0.8, "never moved");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void goldenCycloneSpinsAndThrows(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 4, 4);
+		Zombie z = zombie(helper, 5.5, 4, 190), near = zombie(helper, 4, 1.5, 190);
+		look(p, z);
+		hold(p, AbilitySlot.SLOT_6);
+		helper.assertTrue(SentryStrikes.holding(p) == z.getId() && paid(p, SentryConfig.CYCLONE_COST), "grabbed, 18 Sun");
+		helper.runAfterDelay(10, () -> helper.assertTrue(SentryStrikes.holding(p) == z.getId() && free(z), "round and round while C is down"));
+		helper.runAfterDelay(20, () -> SentryAbilityManager.handle(p, AbilitySlot.SLOT_6, false));
+		helper.runAfterDelay(24, () -> {
+			helper.assertTrue(SentryStrikes.holding(p) == -1, "thrown when it comes up");
+			helper.assertTrue(190f - near.getHealth() > SentryConfig.CYCLONE_DAMAGE * 0.8f, "everyone round him was hit, got " + (190f - near.getHealth()));
+			helper.assertTrue(190f - z.getHealth() > (SentryConfig.CYCLONE_THROW_DAMAGE + SentryConfig.CYCLONE_HELD_DAMAGE) * 0.8f, "and the throw, got " + (190f - z.getHealth()));
+			helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.GOLDEN_CYCLONE) > 0, "it cools down");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void whoeverHeHoldsIsAlwaysLetGo(GameTestHelper helper) {
+		for (int way = 0; way < 3; way++) {
+			ServerPlayer p = sentry(helper, 4, 4);
+			Zombie z = zombie(helper, 5.5, 4, 190);
+			look(p, z);
+			hold(p, AbilitySlot.SLOT_6);
+			helper.assertTrue(SentryStrikes.holding(p) == z.getId(), "held");
+			SentryMoves.tick(p);
+			switch (way) {
+				case 0 -> p.kill();
+				case 1 -> Sentry.setVoidForm(p, true);
+				default -> Sentry.clearTransient(p); // log-out, dimension change
+			}
+			if (way == 0) {
+				SentryMoves.tick(p);
+			}
+			helper.assertTrue(SentryStrikes.holding(p) == -1 && Sentry.state(p).anim == 0, "way " + way + ": let go");
+			Vec3 at = z.position();
+			SentryMoves.tick(p);
+			helper.assertTrue(z.position().equals(at) && free(z), "way " + way + ": and left alone, not in a block");
+			z.discard();
+			p.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void photonBlastsFlyAndBurst(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 3);
+		Zombie z = zombie(helper, 6, 3, 190), beside = zombie(helper, 6, 4.4, 190);
+		look(p, z);
+		tap(p, AbilitySlot.SLOT_2);
+		helper.assertTrue(paid(p, SentryConfig.BLAST_COST) && Sentry.state(p).voidLevel > 0f, "2 Sun and a little Void");
+		helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.PHOTON_BLASTS) == SentryConfig.BLAST_COOLDOWN, "quick");
+		helper.runAfterDelay(6, () -> {
+			helper.assertTrue(near(190f - z.getHealth(), SentryConfig.BLAST_DAMAGE), "~14, got " + (190f - z.getHealth()));
+			helper.assertTrue(near(190f - beside.getHealth(), SentryConfig.BLAST_SPLASH_DAMAGE), "the burst ~6, got " + (190f - beside.getHealth()));
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void lightLancesShareTheEnemies(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 3);
+		p.setShiftKeyDown(true);
+		p.moveTo(p.getX(), p.getY(), p.getZ(), 90f, 0f); // at the wall: nobody there
+		tap(p, AbilitySlot.SLOT_2);
+		helper.assertTrue(paid(p, 0f) && Sentry.cooldownRemaining(p, SentryAbilityManager.LIGHT_LANCES) == 0, "nobody in front: nothing spent");
+		Zombie a = zombie(helper, 6, 2, 190), b = zombie(helper, 6, 4.5, 190);
+		look(p, a);
+		tap(p, AbilitySlot.SLOT_2);
+		p.setShiftKeyDown(false);
+		helper.assertTrue(paid(p, SentryConfig.LANCE_COST) && SentryStrikes.lances(p) == SentryConfig.LANCES, "six of them");
+		helper.runAfterDelay(45, () -> {
+			helper.assertTrue(SentryStrikes.lances(p) == 0, "all gone");
+			for (Zombie z : new Zombie[] { a, b }) {
+				helper.assertTrue(near(190f - z.getHealth(), 3 * SentryConfig.LANCE_DAMAGE), "three each, got " + (190f - z.getHealth()));
+			}
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void solarStormRainsForFourSeconds(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 3);
+		Zombie z = zombie(helper, 5, 3, 190);
+		z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+		look(p, z);
+		hold(p, AbilitySlot.SLOT_4);
+		helper.assertTrue(paid(p, SentryConfig.STORM_COST) && SentryStrikes.stormAt(p) != null, "24 Sun, it gathers");
+		helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.SOLAR_STORM) == SentryConfig.STORM_COOLDOWN, "15 s cooldown");
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_4, false); // it doesn't need the key
+		helper.runAfterDelay(SentryConfig.STORM_TICKS + 5, () -> {
+			helper.assertTrue(SentryStrikes.stormAt(p) == null, "over");
+			float lost = 190f - z.getHealth();
+			helper.assertTrue(lost > SentryConfig.STORM_DAMAGE * 3 && lost < SentryConfig.STORM_DAMAGE * 9, "four to six beams, got " + lost);
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

@@ -61,6 +61,16 @@ public final class SentryState {
 	public long shroudUntil;
 	public long meldUntil;
 
+	/** Moveset 3 (v0.18.11): the body clip playing (a {@code SentryAnim}, 0 none) and since when. */
+	public int anim;
+	public long animAt;
+	/** Sun Breaker charging since (0 = off). */
+	public long chargeStart;
+	/** The creature in his hands: Sky Drag, Golden Cyclone (-1 none). */
+	public int heldId = -1;
+	/** R is Chase until. */
+	public long chaseUntil;
+
 	/** v0.18.11: a killing blow burst him into light: he rebuilds until (0 = never). */
 	public long reformUntil;
 
@@ -94,6 +104,18 @@ public final class SentryState {
 	public static final int POSE_SHROUD = 18, POSE_MELD = 19;
 
 	public SentryState() {
+	}
+
+	/** Any of moveset 3's running fields is set. */
+	public boolean strikesRunning() {
+		return anim != 0 || chargeStart != 0L || heldId >= 0 || chaseUntil != 0L;
+	}
+
+	public void clearStrikes() {
+		anim = 0;
+		chargeStart = 0L;
+		heldId = -1;
+		chaseUntil = 0L;
 	}
 
 	public boolean inTakeover() {
@@ -138,6 +160,11 @@ public final class SentryState {
 		n.staggerReadyAt = staggerReadyAt;
 		n.takeoverSeen = takeoverSeen;
 		n.reformUntil = reformUntil;
+		n.anim = anim;
+		n.animAt = animAt;
+		n.chargeStart = chargeStart;
+		n.heldId = heldId;
+		n.chaseUntil = chaseUntil;
 		return n;
 	}
 
@@ -181,6 +208,11 @@ public final class SentryState {
 		t.putLong("stagger_ready", staggerReadyAt);
 		t.putLong("takeover_seen", takeoverSeen);
 		t.putLong("reform_until", reformUntil);
+		t.putInt("anim", anim);
+		t.putLong("anim_at", animAt);
+		t.putLong("charge_start", chargeStart);
+		t.putInt("held_id", heldId);
+		t.putLong("chase_until", chaseUntil);
 		return t;
 	}
 
@@ -227,6 +259,11 @@ public final class SentryState {
 		s.staggerReadyAt = t.getLong("stagger_ready");
 		s.takeoverSeen = t.getLong("takeover_seen");
 		s.reformUntil = t.getLong("reform_until");
+		s.anim = t.getInt("anim");
+		s.animAt = t.getLong("anim_at");
+		s.chargeStart = t.getLong("charge_start");
+		s.heldId = t.contains("held_id") ? t.getInt("held_id") : -1;
+		s.chaseUntil = t.getLong("chase_until");
 		return s;
 	}
 

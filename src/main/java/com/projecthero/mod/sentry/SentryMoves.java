@@ -51,7 +51,7 @@ import net.minecraft.world.phys.Vec3;
  * mountains, light from his eyes, molecular disassembly, hurling a foe into the sky, a sonic-boom slam from the air, "a million exploding
  * suns", healing light and the golden aura that turns attacks to light.
  * <ul>
- *   <li><b>R Golden Fury</b>: a three-punch combo; out of reach (up to 9) he lunges in; the 3rd is the Haymaker that launches it far
+ *   <li><b>R Golden Fury</b>: a five-hit combo; out of reach (up to 9) he lunges in; the last is the Haymaker that launches it far
  *   (a launched creature slamming into a wall takes more).</li>
  *   <li><b>Shift+R Solar Flare</b> (round 3): a burst of sunlight all round him -- thrown back, dazzled, the undead burn.</li>
  *   <li><b>Hold G Solar Gaze</b> (round 3: G, Heat Vision's numbers, no time limit, an exact ray): twin eye beams (beam clash).</li>
@@ -59,17 +59,17 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Shift+C Skyward Hurl</b>: grab what is in reach and throw it straight up into the sky (bosses are slammed instead).</li>
  *   <li><b>Z Sunfall</b>: leap up (from the ground), then a fist-first dive and a sonic-boom slam: the inner hit, then the outer ring.</li>
  *   <li><b>Shift+Z A Million Suns</b>: a 4 s wind-up rising into the air (damage taken halved), then the explosion of light.</li>
- *   <li><b>C Golden Guardian</b>: heals allies, clears bad effects, Regeneration + Absorption; the undead around burn.</li>
+ *   <li><b>Hold V Golden Guardian</b> (v0.18.11; was C): heals allies, clears bad effects, Regeneration + Absorption; the undead around burn.</li>
  *   <li><b>V Molecular Shield</b>: a golden aura -- enemy projectiles turn to light (and Sun), hits taken are cut, melee is
  *   deflected back.</li>
  *   <li><b>Shift+V Golden Sense</b> (round 3, replacing Calm): every creature within 40 glows through walls; Night Vision.</li>
  *   <li><b>The landing</b> (round 3): a fast flight touchdown is the shared superhero landing with a golden impact ({@link #landing}).</li>
  * </ul>
- * Every move checks its cooldown and pays its Sun here; the running ones are carried by {@link #tick}. Session maps are keyed by player
+ * The moves of moveset 3 (v0.18.11) and the tap / hold keys: {@link SentryStrikes}. Every move checks its cooldown and pays its Sun here; the running ones are carried by {@link #tick}. Session maps are keyed by player
  * id only (never a world or an entity) and cleared on server stop ({@link #clearSessionState}).
  */
 public final class SentryMoves {
-	/** Golden Fury's combo: the step (0..2) and when the last punch landed. */
+	/** Golden Fury's combo: the step (0..4) and when the last punch landed. */
 	private static final Map<UUID, int[]> COMBO = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> COMBO_AT = new ConcurrentHashMap<>();
 	/** Which key holds the Solar Gaze / Disassemble (released = the move ends). */
@@ -96,6 +96,7 @@ public final class SentryMoves {
 		SUNFALL.clear();
 		LAUNCH.clear();
 		CALMED.clear();
+		SentryStrikes.clearSessionState();
 	}
 
 	static void forget(UUID id) {
@@ -106,6 +107,7 @@ public final class SentryMoves {
 		SUNFALL.remove(id);
 		LAUNCH.remove(id);
 		CALMED.remove(id);
+		SentryStrikes.forget(id);
 	}
 
 	/** Leaping / diving right now (no fall damage). */
@@ -150,11 +152,18 @@ public final class SentryMoves {
 					case SentryAbilityManager.MILLION_SUNS -> startSuns(p);
 					case SentryAbilityManager.GOLDEN_GUARDIAN -> goldenGuardian(p);
 					case SentryAbilityManager.MOLECULAR_SHIELD -> molecularShield(p);
+					case SentryAbilityManager.CHASE -> SentryStrikes.chase(p);
+					case SentryAbilityManager.SUN_BREAKER -> SentryStrikes.startBreaker(p);
+					case SentryAbilityManager.SKY_DRAG -> SentryStrikes.skyDrag(p);
+					case SentryAbilityManager.PHOTON_BLASTS -> SentryStrikes.photonBlast(p);
+					case SentryAbilityManager.LIGHT_LANCES -> SentryStrikes.lightLances(p);
+					case SentryAbilityManager.SOLAR_STORM -> SentryStrikes.solarStorm(p);
+					case SentryAbilityManager.GOLDEN_CYCLONE -> SentryStrikes.cyclone(p);
 					default -> false;
 				};
 				// the held moves start their cooldown when they end
 				if (fired && !SentryAbilityManager.SOLAR_GAZE.equals(id) && !SentryAbilityManager.DISASSEMBLE.equals(id)
-						&& !SentryAbilityManager.MILLION_SUNS.equals(id)) {
+						&& !SentryAbilityManager.MILLION_SUNS.equals(id) && !SentryAbilityManager.SUN_BREAKER.equals(id) && !SentryAbilityManager.CHASE.equals(id)) {
 					Sentry.startCooldown(p, id, SentryAbilityManager.maxCooldown(id));
 				}
 			}
@@ -190,6 +199,18 @@ public final class SentryMoves {
 		return e.getMaxHealth() < 300f && e.getBbHeight() < 4.0f && !(e instanceof Player pl && pl.getAbilities().invulnerable);
 	}
 
+	/** Something else has the launched creature now (Chase). */
+	static void endLaunch(ServerPlayer p) {
+		LAUNCH.remove(p.getUUID());
+	}
+
+	/** {@code t} has just been thrown (Golden Cyclone): the comet trail, and a wall hurts it once more. */
+	static void trackLaunch(ServerPlayer p, LivingEntity t) {
+		long now = p.level().getGameTime();
+		LAUNCH.put(p.getUUID(), new Launch(t.getId(), now, now + SentryConfig.FURY_LAUNCH_TICKS, true));
+		SentryFx.send(p.serverLevel(), SentryFxPayload.COMET, centre(t), 0.6f, SentryConfig.FURY_LAUNCH_TICKS, null, t.getId());
+	}
+
 	private static Vec3 centre(LivingEntity e) {
 		return e.position().add(0, e.getBbHeight() * 0.5, 0);
 	}
@@ -205,7 +226,7 @@ public final class SentryMoves {
 
 	// ---------------------------------------------------------------- R: Golden Fury
 
-	/** One punch of the combo (a miss still swings). True if it swung. */
+	/** One blow of the combo: right, left, knee, uppercut, the Haymaker (a miss still swings). True if it swung. */
 	static boolean goldenFury(ServerPlayer p) {
 		if (!Sentry.spendSun(p, SentryConfig.FURY_COST)) {
 			return false;
@@ -218,8 +239,9 @@ public final class SentryMoves {
 			step[0] = 0;
 		}
 		COMBO_AT.put(id, now);
-		boolean haymaker = step[0] == 2;
-		step[0] = (step[0] + 1) % 3;
+		int blow = step[0];
+		boolean haymaker = blow == 4;
+		step[0] = (blow + 1) % 5;
 		ServerLevel level = p.serverLevel();
 		LivingEntity t = target(p, SentryConfig.FURY_LUNGE_RANGE);
 		if (t != null && !Sentry.areaVictim(p, t)) {
@@ -233,13 +255,10 @@ public final class SentryMoves {
 			SentryFx.send(level, SentryFxPayload.BOOM, p.position().add(0, 1.0, 0), 1.5f, 8, p.position().add(to), p.getId());
 			level.sendParticles(Sentry.dust(Sentry.GOLD, 1.5f), p.getX(), p.getY() + 1.0, p.getZ(), 12, 0.3, 0.5, 0.3, 0.0);
 		}
-		p.swing(haymaker || step[0] == 1 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, true);
-		if (haymaker) {
-			Sentry.pose(p, SentryState.POSE_HAYMAKER, 8);
-		}
+		SentryStrikes.anim(p, SentryAnim.PUNCH_R + blow);
 		Vec3 at = t != null ? centre(t) : p.getEyePosition().add(p.getLookAngle().scale(2.5));
 		if (t != null) {
-			boolean landed = Sentry.hit(p, t, haymaker ? SentryConfig.FURY_HAYMAKER_DAMAGE : SentryConfig.FURY_DAMAGE, false);
+			boolean landed = Sentry.hit(p, t, haymaker ? SentryConfig.FURY_HAYMAKER_DAMAGE : blow >= 2 ? SentryConfig.FURY_HEAVY_DAMAGE : SentryConfig.FURY_DAMAGE, false);
 			if (haymaker && t.isAlive() && liftable(t)) {
 				Vec3 look = p.getLookAngle();
 				Vec3 flat = new Vec3(look.x, 0, look.z);
@@ -248,15 +267,20 @@ public final class SentryMoves {
 				t.hurtMarked = true;
 				LAUNCH.put(id, new Launch(t.getId(), now, now + SentryConfig.FURY_LAUNCH_TICKS, true));
 				SentryFx.send(level, SentryFxPayload.COMET, at, 0.6f, SentryConfig.FURY_LAUNCH_TICKS, at, t.getId());
+				SentryStrikes.launched(p, t);
 			} else if (haymaker && !t.isAlive() && landed) {
 				disintegrate(level, t);
 			} else {
-				AbilityHelpers.knockbackFrom(t, p.position(), haymaker ? 1.6 : 0.6);
+				AbilityHelpers.knockbackFrom(t, p.position(), haymaker ? 1.6 : 0.35);
+				if (blow == 3 && t.isAlive() && liftable(t)) {
+					AbilityHelpers.push(t, new Vec3(0, SentryConfig.FURY_UPPERCUT_LIFT, 0));
+				}
 			}
+			SentryStrikes.burst(level, at, haymaker ? 1.7f : blow >= 2 ? 1.1f : 0.85f);
 		}
 		level.sendParticles(Sentry.dust(Sentry.GOLD, 1.5f), at.x, at.y, at.z, 10, 0.25, 0.25, 0.25, 0.0);
 		level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.2);
-		Sentry.sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 0.9f, haymaker ? 0.6f : 0.85f);
+		Sentry.sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 0.9f, haymaker ? 0.6f : blow >= 2 ? 0.72f : 0.85f);
 		if (haymaker) {
 			SentryFx.send(level, SentryFxPayload.BOOM, at, 2.5f, 12, at.add(p.getLookAngle()), p.getId());
 			level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);

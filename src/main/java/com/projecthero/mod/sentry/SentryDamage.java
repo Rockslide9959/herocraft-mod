@@ -51,6 +51,9 @@ public final class SentryDamage {
 		if (source.is(DamageTypeTags.IS_FALL)) {
 			return 0f;
 		}
+		if (SentryStrikes.shelters(victim, source)) {
+			return 0f; // v0.18.11: the walls his own Chase, Sky Drag and Comet take him past
+		}
 		float f = 1f - (Sentry.voidForm(victim) ? SentryConfig.VOID_RESIST : SentryConfig.SENTRY_RESIST);
 		if (SentryMoves.chargingSuns(victim)) {
 			f *= 1f - SentryConfig.SUNS_CHARGE_RESIST; // moveset 2: the light gathering around him

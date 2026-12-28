@@ -517,6 +517,7 @@ public final class Sentry {
 			VoidTakeover.end(player, VoidTakeover.End.REVOKED);
 		}
 		SentryFlight.stop(player);
+		SentryStrikes.stop(player);
 		save(player, new SentryState());
 		reconcile(player);
 		forget(player.getUUID());
@@ -529,6 +530,7 @@ public final class Sentry {
 			return;
 		}
 		SentryFlight.stop(player);
+		SentryStrikes.stop(player);
 		SentryMoves.forget(player.getUUID());
 		VoidMoves.forget(player.getUUID());
 		if (s.beamStart != 0L || s.sunsStart != 0L || s.shieldUntil != 0L || s.nightfallUntil != 0L || s.gripTarget >= 0 || s.calming
@@ -561,11 +563,12 @@ public final class Sentry {
 		}
 	}
 
-	static void setVoidForm(ServerPlayer player, boolean on) {
-		SentryState n = state(player).copy();
-		if (n.voidForm == on) {
+	public static void setVoidForm(ServerPlayer player, boolean on) {
+		if (state(player).voidForm == on) {
 			return;
 		}
+		SentryStrikes.stop(player);
+		SentryState n = state(player).copy();
 		n.voidForm = on;
 		// v0.18.11: merging brings the Void suit by itself; returning takes that one away again (nothing to fade if he had let it go)
 		n.formChangedAt = !on && !n.suitOn && !com.projecthero.mod.sentry.item.SentrySuitItem.topWorn(player) ? 0L : now(player);

@@ -509,10 +509,12 @@ public final class HeroPackGuide {
 			{ "Shift+V", "intangibility" } };
 
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
-	public static final String[][] SENTRY_CONTROLS = { { "H", "suit" }, { "Hold H", "let_it_out" }, { "R", "golden_fury" }, { "Shift+R", "solar_flare" },
-			{ "Hold G", "solar_gaze" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" }, { "Shift+Z", "million_suns" }, { "C", "golden_guardian" },
-			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "Shift+X", "light_step" }, { "V", "molecular_shield" },
-			{ "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // round 3 (2026-11-18)
+	public static final String[][] SENTRY_CONTROLS = { { "H", "suit" }, { "Hold H", "let_it_out" }, { "R", "golden_fury" },
+			{ "R after the Haymaker", "chase" }, { "Hold R", "sun_breaker" }, { "Shift+R", "solar_flare" }, { "G", "photon_blasts" },
+			{ "Hold G", "solar_gaze" }, { "Shift+G", "light_lances" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" },
+			{ "Hold Z", "solar_storm" }, { "Shift+Z", "million_suns" }, { "C", "sky_drag" }, { "Hold C", "golden_cyclone" },
+			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "X while flying", "comet" }, { "Shift+X", "light_step" },
+			{ "V", "molecular_shield" }, { "Hold V", "golden_guardian" }, { "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // moveset 3 (v0.18.11)
 	/** v0.17.5 the Void's rows (merged; round 3). */
 	public static final String[][] VOID_CONTROLS = { { "H", "void_suit" }, { "Hold H", "return" }, { "R", "tendril_lash" }, { "Shift+R", "erase" }, { "G", "shadow_pool" },
 			{ "Shift+G", "void_sphere" }, { "Z", "nightmare" }, { "Shift+Z", "shadow_eclipse" }, { "C", "blot_out" }, { "Shift+C", "shadow_clones" },
