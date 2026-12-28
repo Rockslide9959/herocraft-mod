@@ -202,9 +202,14 @@ final class BattleworldActs {
 
 	// ---------------------------------------------------------------- the god
 
+	private static BlockPos put = BlockPos.ZERO;
+
 	static void god() {
 		prepare();
-		at(60, () -> server(p -> p.level().setBlockAndUpdate(p.blockPosition().offset(2, 0, 0), Blocks.GOLD_BLOCK.defaultBlockState())));
+		at(160, () -> server(p -> { // somebody who has only just come is sent to the world's beginning later, not back here
+			put = p.blockPosition().offset(2, 0, 0);
+			p.level().setBlockAndUpdate(put, Blocks.GOLD_BLOCK.defaultBlockState());
+		}));
 		at(5, () -> me("battleworld begin"));
 		at(40, () -> server(p -> Cinematics.stop(p)));
 		at(60, () -> server(p -> {
@@ -304,7 +309,7 @@ final class BattleworldActs {
 		if (ending && ClosedWorld.open(p.level().dimension()) == false && !gone) {
 			gone = true;
 			mc.execute(IncursionFilm::stop);
-			System.out.println("[HARNESS] home, the gold block is there: " + p.level().getBlockState(p.blockPosition().offset(2, 0, 0)).is(Blocks.GOLD_BLOCK) + " marks " + com.projecthero.mod.incursion.battleworld.Market.marks(p));
+			System.out.println("[HARNESS] home, the gold block is there: " + p.level().getBlockState(put).is(Blocks.GOLD_BLOCK) + " at " + put.toShortString() + ", player at " + p.blockPosition().toShortString() + " marks " + com.projecthero.mod.incursion.battleworld.Market.marks(p));
 			mc.execute(() -> shot("home"));
 			return;
 		}

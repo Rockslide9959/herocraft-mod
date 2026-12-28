@@ -221,8 +221,24 @@ final class FightActs {
 			act(server, b);
 		}
 		if (defence) {
+			MachineState m = IncursionState.get(server).machines;
+			ran |= m.running();
+			if (ran && !m.running()) {
+				report("DEFENCE OVER, lost " + m.lost);
+				done = true;
+				defence = ran = false;
+				return;
+			}
+			if (m.running() && t % 100 == 0) {
+				StringBuilder s = new StringBuilder("[HARNESS] guard " + t / 20 + " s breaking " + m.breaking[0] + "/" + m.breaking[1]);
+				for (Bot b : BOTS) {
+					int i = b.p.level() == server.overworld() ? 0 : 1;
+					Mob f = foe(b);
+					s.append(" | ").append(b.hero).append(" side ").append(i).append(" ").append(b.p.level().dimension().location().getPath()).append(b.p.isAlive() ? "" : " dead").append(b.p.isSpectator() ? " spectator" : "").append(Cinematics.playing(b.p) ? " scene" : "").append(" from it ").append(m.at[i] == null ? -1 : (int) Math.sqrt(b.p.distanceToSqr(Vec3.atBottomCenterOf(m.at[i])))).append(" foe ").append(f == null ? "none" : f.getName().getString() + " " + (int) f.distanceTo(b.p));
+				}
+				System.out.println(s);
+			}
 			if (++t % 600 == 0) {
-				MachineState m = IncursionState.get(server).machines;
 				report("left " + m.left / 20 + " breaking " + m.breaking[0] + "/" + m.breaking[1] + " beaten " + m.beaten[0] + "/" + m.beaten[1] + " doom " + m.doom + " health " + java.util.Arrays.toString(m.health) + " running " + m.running() + " phase " + IncursionState.get(server).phase);
 			}
 			return;
@@ -288,6 +304,7 @@ final class FightActs {
 	}
 
 	private static int crossed;
+	private static boolean ran;
 	private static boolean throne;
 
 	/** What somebody who plays well does about his moves, three times of four. True: busy with that. */
