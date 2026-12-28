@@ -121,7 +121,7 @@ The Mk XIV already wears the Bleeding Edge skin (PlanetMinecraft "Iron Man, Mode
 Code: `ironman/suit/EraFour` (numbers per suit), `ironman/nanite/Nanites` (the pool, borrowing, the shrug in one place), `nanite/EraFourUnit` (chest unit), `nanite/NaniteForm` (what is formed, synced),
 `ironman/ability/era1/EraFour*` (one class a suit, `EraFourCommon` for what they share); client `ironman/nanite/*`. Tests: `IronManExtremisGameTests` (the system and the Mk XVI), `IronManEraFourMovesGameTests` (Mk XVII to XX).
 Chosen while building, not asked:
-- Suit-up seconds 4.0 / 3.2 / 2.6 / 2.0 / 1.5; reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
+- Suit-up **and** suit-down seconds 4.0 / 3.2 / 2.6 / 2.0 / 1.5 (half that in a fight or falling); reactor 2400 / 2600 / 2800 / 3000 / 3600; melee 10 / 11 / 11 / 12 / 13; armour of the Mk XIV on all five.
 - The Mk XVI wastes 1.5 nanites a second in a fight. A nanite never "stops" more than there are nanites: an empty suit shrugs nothing.
 - Full Arsenal: up to 4 enemies, 16 volleys of 8. Shoulder Cannons: 30 on what they hit, 15 around it, no blocks broken.
 - Below 60% these don't form: the special weapons marked "big" in the code (Impaler and the like).
@@ -140,6 +140,13 @@ Measured in the game (90 s each; a script stood in the fight using a move every 
 (The minutes for XVIII to XX are worked out from the first 90 s, not played to the end.) The reactor of the Mk XX is empty after about 90 s of nonstop moves, long before its nanites: meant that way.
 Changed after the first measurement (XVI was empty after about 60 s, XVII after about 65 s): a nanite shield loses 1 nanite per 2 damage it stops (the plan: 1 per 1) and what is left in it comes back when it breaks;
 one nanite stops 2.5 damage on the Mk XVI and 3 on the Mk XVII (the plan: 2).
+
+### Suit-up
+The Mk XII's own (`docs/MK12_NANOTECH_DESIGN.md`: skeleton, under-armour as skin pixels, plates, helmet), played on a faster clock. Not a copy: `client/ironman/nano/NanoShow` turns an Era IV suit's
+clip (`EraFourUnit.Clip`) into the same clip with its speed, its `NanoLook` (own pictures, the colour of everything hot, own chest unit) and the parts it has nanites for. The Mk XII goes through it with speed 1,
+all parts and no colours of its own, so the painter's numbers, which the user approved, are untouched. Colours of the unit and of formed weapons: `ironman/nanite/NaniteLooks`.
+A suit under 30% grows only its helmet, chest and right arm; an empty one only the right arm, and its unit stays open to see on the chest. The eyes and lights take the colours of the suit's glow mask.
+Being hurt half-way does not speed it up (it does for the Mk XII): it is short enough.
 
 ## Skins (the user's choice)
 The user picked skin A for all five: "All A". A is what is in the game; sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.

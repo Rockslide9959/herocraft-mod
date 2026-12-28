@@ -1,7 +1,6 @@
 package com.projecthero.mod.client.ironman.nano;
 
 import com.projecthero.mod.ironman.IronManSuitUpSounds;
-import com.projecthero.mod.ironman.nano.NanoClip;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -17,7 +16,7 @@ import java.util.List;
  * everyone near hears them from the synced clip, so a sped-up suit-up stays in step.
  */
 final class NanoSounds {
-	private record Cue(double at, SoundEvent sound, float volume, float pitch) {
+	private record Cue(double at, SoundEvent sound, float volume, float pitch, int plate) {
 	}
 
 	private static final List<Cue> UP = new ArrayList<>(), DOWN = new ArrayList<>();
@@ -26,11 +25,11 @@ final class NanoSounds {
 	}
 
 	private static void up(double at, SoundEvent s, double volume, double pitch) {
-		UP.add(new Cue(at, s, (float) volume, (float) pitch));
+		UP.add(new Cue(at, s, (float) volume, (float) pitch, 0));
 	}
 
 	private static void down(double at, SoundEvent s, double volume, double pitch) {
-		DOWN.add(new Cue(at, s, (float) volume, (float) pitch));
+		DOWN.add(new Cue(at, s, (float) volume, (float) pitch, 0));
 	}
 
 	static void load() {
@@ -61,7 +60,7 @@ final class NanoSounds {
 		int n = 0;
 		for (double at : seats) {
 			if (at - last > .06) {
-				up(at, IronManSuitUpSounds.NANO_PLATE, n % 4 == 0 ? .42 : .30, new double[] { 1, 1.12, .9, 1.05 }[n % 4]);
+				UP.add(new Cue(at, IronManSuitUpSounds.NANO_PLATE, n % 4 == 0 ? .42f : .30f, new float[] { 1f, 1.12f, .9f, 1.05f }[n % 4], n));
 				n++;
 				last = at;
 			}
@@ -83,10 +82,11 @@ final class NanoSounds {
 	}
 
 	/** Every cue the clip has passed since the last tick. */
-	static void play(AbstractClientPlayer p, NanoClip clip, float from, float to) {
-		float pitch = clip.rush() != 0L ? 1.12f : 1f;
+	static void play(AbstractClientPlayer p, NanoShow clip, float from, float to) {
+		float pitch = clip.clip().rush() != 0L ? 1.12f : 1f + .06f * (clip.speed() - 1f);
+		int each = (int) Math.ceil(clip.speed()); // a faster suit: not all of the plates' clicks in one breath
 		for (Cue c : clip.up() ? UP : DOWN) {
-			if (c.at >= from && c.at < to) {
+			if (c.at >= from && c.at < to && c.plate % each == 0) {
 				Minecraft.getInstance().getSoundManager().play(new EntityBoundSoundInstance(c.sound, SoundSource.PLAYERS, c.volume, c.pitch * pitch, p,
 						p.getRandom().nextLong()));
 			}

@@ -7,6 +7,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.nanite.NaniteForm;
+import com.projecthero.mod.ironman.nanite.NaniteLooks;
+import com.projecthero.mod.ironman.nanite.NaniteLooks.Look;
 import com.projecthero.mod.ironman.suit.EraFour;
 
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
@@ -39,16 +41,6 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	/** Thrown shields in flight: owner -> { start tick, where this flight began, where it goes }. Emptied as soon as none is out. */
 	private static final java.util.Map<java.util.UUID, Object[]> DISC_AT = new java.util.HashMap<>();
 
-	/** Plate, darker plate, light. */
-	private record Look(int plate, int dark, int glow) {
-	}
-
-	private static final Look EXTREMIS = new Look(0xC9A24A, 0x3A3436, 0xFFB050);
-	private static final Look BLEEDING_EDGE = new Look(0x9A1A16, 0x4A4A52, 0x7FE4FF);
-	private static final Look ENDO_SYM = new Look(0xC4D2E0, 0x343A44, 0xE8FBFF);
-	private static final Look MODEL_PRIME = new Look(0xE0AC50, 0x7A1430, 0x35E8FF);
-	private static final Look GODKILLER = new Look(0x3A3A40, 0x18181C, 0xFFD020);
-
 	private NaniteFormLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
 	}
@@ -80,13 +72,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	}
 
 	private static Look look(String suit) {
-		return switch (suit == null ? "" : suit) {
-			case EraFour.BLEEDING_EDGE -> BLEEDING_EDGE;
-			case EraFour.ENDO_SYM -> ENDO_SYM;
-			case EraFour.MODEL_PRIME -> MODEL_PRIME;
-			case EraFour.GODKILLER -> GODKILLER;
-			default -> EXTREMIS;
-		};
+		return NaniteLooks.of(suit);
 	}
 
 	/** Weapons that form on both arms. */
@@ -101,12 +87,6 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> model = getParentModel();
-		if (NaniteView.unit(p) && model.body.visible) {
-			pose.pushPose();
-			model.body.translateAndRotate(pose);
-			unit(pose, buffers, light, look(IronManArmor.wornSuitId(p)), age);
-			pose.popPose();
-		}
 		NaniteForm f = NaniteForm.of(p);
 		if (f.kind() == NaniteForm.NONE) {
 			return;
@@ -167,80 +147,80 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 		switch (kind) {
 			case NaniteForm.BLADE -> {
-				box(pose, vc, -3.6f, 5f, -2.6f, 1.6f, 9.5f, 2.6f, l.dark, light);
+				box(pose, vc, -3.6f, 5f, -2.6f, 1.6f, 9.5f, 2.6f, l.dark(), light);
 				float len = 24f * k;
 				for (int i = 0; i < 4; i++) { // four lengths, each narrower
 					float a = 9.5f + len * i / 4f, b = 9.5f + len * (i + 1) / 4f, half = 2.4f - i * 0.6f;
-					box(pose, vc, -1.35f, a, -half, -0.65f, b, half, l.plate, light);
-					box(pose, vc, -1.2f, a, -half - 0.35f, -0.8f, b, -half, l.glow, FULL);
+					box(pose, vc, -1.35f, a, -half, -0.65f, b, half, l.plate(), light);
+					box(pose, vc, -1.2f, a, -half - 0.35f, -0.8f, b, -half, l.glow(), FULL);
 				}
 			}
 			case NaniteForm.RAM -> {
 				float w = 3.4f + 2.6f * k, end = 10f + 9f * k;
-				box(pose, vc, -1f - w * 0.8f, 3f, -w * 0.8f, -1f + w * 0.8f, 8f, w * 0.8f, l.dark, light);
-				box(pose, vc, -1f - w, 8f, -w, -1f + w, end, w, l.plate, light);
-				box(pose, vc, -1f - w * 0.7f, end, -w * 0.7f, -1f + w * 0.7f, end + 1.6f, w * 0.7f, l.dark, light);
+				box(pose, vc, -1f - w * 0.8f, 3f, -w * 0.8f, -1f + w * 0.8f, 8f, w * 0.8f, l.dark(), light);
+				box(pose, vc, -1f - w, 8f, -w, -1f + w, end, w, l.plate(), light);
+				box(pose, vc, -1f - w * 0.7f, end, -w * 0.7f, -1f + w * 0.7f, end + 1.6f, w * 0.7f, l.dark(), light);
 				for (int s = -1; s <= 1; s += 2) {
-					box(pose, vc, -1f + s * (w + 0.1f) - 0.2f, 9f, -0.7f, -1f + s * (w + 0.1f) + 0.2f, end - 1f, 0.7f, l.glow, FULL);
+					box(pose, vc, -1f + s * (w + 0.1f) - 0.2f, 9f, -0.7f, -1f + s * (w + 0.1f) + 0.2f, end - 1f, 0.7f, l.glow(), FULL);
 				}
 			}
 			case NaniteForm.GRAPPLE -> {
-				box(pose, vc, -3.4f, 5.5f, -2.4f, 1.4f, 9f, 2.4f, l.dark, light);
-				box(pose, vc, -1.9f, 9f, -0.9f, -0.1f, 10.8f, 0.9f, l.glow, FULL);
+				box(pose, vc, -3.4f, 5.5f, -2.4f, 1.4f, 9f, 2.4f, l.dark(), light);
+				box(pose, vc, -1.9f, 9f, -0.9f, -0.1f, 10.8f, 0.9f, l.glow(), FULL);
 			}
 			case NaniteForm.HAMMERS -> {
 				float w = 2.6f + 2.4f * k;
-				box(pose, vc, -2.2f, 8f, -1.2f, 0.2f, 13f, 1.2f, l.dark, light);
-				box(pose, vc, -1f - w * 0.75f, 12f, -w, -1f + w * 0.75f, 12f + 7f * k, w, l.plate, light);
-				box(pose, vc, -1f - w * 0.85f, 14f, -w * 1.12f, -1f + w * 0.85f, 14f + 3f * k, w * 1.12f, l.dark, light);
-				box(pose, vc, -1f - w * 0.9f, 15f, -0.6f, -1f + w * 0.9f, 15f + k, 0.6f, l.glow, FULL);
+				box(pose, vc, -2.2f, 8f, -1.2f, 0.2f, 13f, 1.2f, l.dark(), light);
+				box(pose, vc, -1f - w * 0.75f, 12f, -w, -1f + w * 0.75f, 12f + 7f * k, w, l.plate(), light);
+				box(pose, vc, -1f - w * 0.85f, 14f, -w * 1.12f, -1f + w * 0.85f, 14f + 3f * k, w * 1.12f, l.dark(), light);
+				box(pose, vc, -1f - w * 0.9f, 15f, -0.6f, -1f + w * 0.9f, 15f + k, 0.6f, l.glow(), FULL);
 			}
 			case NaniteForm.ARSENAL -> {
-				box(pose, vc, -3.8f, 4f, -2.8f, 1.8f, 10.4f, 2.8f, l.dark, light);
+				box(pose, vc, -3.8f, 4f, -2.8f, 1.8f, 10.4f, 2.8f, l.dark(), light);
 				for (int i = 0; i < 4; i++) {
 					float x = -2.7f + (i % 2) * 2.4f, z = -1.9f + (i / 2) * 2.4f;
-					box(pose, vc, x, 10.4f, z, x + 1.4f, 10.4f + 4f * k, z + 1.4f, l.plate, light);
-					box(pose, vc, x + 0.3f, 10.4f + 4f * k, z + 0.3f, x + 1.1f, 10.6f + 4f * k, z + 1.1f, l.glow, FULL);
+					box(pose, vc, x, 10.4f, z, x + 1.4f, 10.4f + 4f * k, z + 1.4f, l.plate(), light);
+					box(pose, vc, x + 0.3f, 10.4f + 4f * k, z + 0.3f, x + 1.1f, 10.6f + 4f * k, z + 1.1f, l.glow(), FULL);
 				}
 			}
 			case NaniteForm.LANCE -> {
-				box(pose, vc, -3.8f, 6f, -2.8f, 1.8f, 11f, 2.8f, l.dark, light);
+				box(pose, vc, -3.8f, 6f, -2.8f, 1.8f, 11f, 2.8f, l.dark(), light);
 				float len = 34f * k;
 				for (int i = 0; i < 5; i++) {
 					float a = 11f + len * i / 5f, b = 11f + len * (i + 1) / 5f, h = 2.1f - i * 0.42f;
-					box(pose, vc, -1f - h, a, -h, -1f + h, b, h, i % 2 == 0 ? l.plate : l.dark, light);
+					box(pose, vc, -1f - h, a, -h, -1f + h, b, h, i % 2 == 0 ? l.plate() : l.dark(), light);
 				}
-				box(pose, vc, -1.3f, 11f + len, -0.3f, -0.7f, 13f + len, 0.3f, l.glow, FULL);
+				box(pose, vc, -1.3f, 11f + len, -0.3f, -0.7f, 13f + len, 0.3f, l.glow(), FULL);
 			}
 			case NaniteForm.WHIP, NaniteForm.LASH -> {
 				int links = kind == NaniteForm.WHIP ? 14 : 10;
 				for (int i = 0; i < links; i++) { // it curls towards its tip
 					float t = i / (float) links, a = 10f + i * 3.4f * k, bend = Mth.sin(t * 5f) * 3.2f * k, h = (kind == NaniteForm.WHIP ? 0.95f : 1.5f) * (1.1f - t * 0.7f);
-					box(pose, vc, -1f - h + bend, a, -h, -1f + h + bend, a + 2.9f, h, i % 3 == 2 ? l.glow : i % 2 == 0 ? l.plate : l.dark, i % 3 == 2 ? FULL : light);
+					box(pose, vc, -1f - h + bend, a, -h, -1f + h + bend, a + 2.9f, h, i % 3 == 2 ? l.glow() : i % 2 == 0 ? l.plate() : l.dark(), i % 3 == 2 ? FULL : light);
 				}
 			}
 			case NaniteForm.ENERGY_BLADES -> {
-				box(pose, vc, -3.4f, 6f, -2.5f, 1.4f, 9.6f, 2.5f, l.dark, light);
-				box(pose, vc, -1.4f, 9.6f, -1.7f, -0.6f, 9.6f + 17f * k, 1.7f, l.glow, FULL);
-				box(pose, vc, -1.25f, 9.6f + 17f * k, -0.8f, -0.75f, 9.6f + 20f * k, 0.8f, l.glow, FULL);
+				box(pose, vc, -3.4f, 6f, -2.5f, 1.4f, 9.6f, 2.5f, l.dark(), light);
+				box(pose, vc, -1.4f, 9.6f, -1.7f, -0.6f, 9.6f + 17f * k, 1.7f, l.glow(), FULL);
+				box(pose, vc, -1.25f, 9.6f + 17f * k, -0.8f, -0.75f, 9.6f + 20f * k, 0.8f, l.glow(), FULL);
 				box(pose, vc, -1.15f, 10f, -1.0f, -0.85f, 9.6f + 18f * k, 1.0f, 0xFFFFFF, FULL);
 			}
 			case NaniteForm.FIST -> {
 				float w = 3f + 6f * k, top = 6f, end = top + 5f + 13f * k;
-				box(pose, vc, -1f - w * 0.7f, top - 2f, -w * 0.7f, -1f + w * 0.7f, top + 4f, w * 0.7f, l.dark, light);
-				box(pose, vc, -1f - w, top + 4f, -w, -1f + w, end, w, l.plate, light);
+				box(pose, vc, -1f - w * 0.7f, top - 2f, -w * 0.7f, -1f + w * 0.7f, top + 4f, w * 0.7f, l.dark(), light);
+				box(pose, vc, -1f - w, top + 4f, -w, -1f + w, end, w, l.plate(), light);
 				for (int i = 0; i < 4; i++) { // the knuckles
 					float z = -w + w * 0.5f * i;
-					box(pose, vc, -1f - w * 0.95f, end, z + 0.25f, -1f + w * 0.55f, end + 2.6f * k, z + w * 0.5f - 0.25f, l.dark, light);
-					box(pose, vc, -1f - w * 0.5f, end + 2.6f * k, z + w * 0.17f, -1f, end + 2.9f * k, z + w * 0.33f, l.glow, FULL);
+					box(pose, vc, -1f - w * 0.95f, end, z + 0.25f, -1f + w * 0.55f, end + 2.6f * k, z + w * 0.5f - 0.25f, l.dark(), light);
+					box(pose, vc, -1f - w * 0.5f, end + 2.6f * k, z + w * 0.17f, -1f, end + 2.9f * k, z + w * 0.33f, l.glow(), FULL);
 				}
-				box(pose, vc, -1f - w - 0.15f, top + 6f, -w * 0.4f, -1f + w + 0.15f, end - 2f, w * 0.4f, l.glow, FULL);
+				box(pose, vc, -1f - w - 0.15f, top + 6f, -w * 0.4f, -1f + w + 0.15f, end - 2f, w * 0.4f, l.glow(), FULL);
 			}
 			case NaniteForm.GREATSWORD -> {
-				box(pose, vc, -1.7f, 8f, -1f, -0.3f, 14f, 1f, l.dark, light);
-				box(pose, vc, -2f, 13f, -5f, 0f, 14.6f, 5f, l.plate, light);
-				box(pose, vc, -1.5f, 14.6f, -2.6f, -0.5f, 14.6f + 32f * k, 2.6f, l.glow, FULL);
-				box(pose, vc, -1.3f, 14.6f + 32f * k, -1.4f, -0.7f, 14.6f + 37f * k, 1.4f, l.glow, FULL);
+				box(pose, vc, -1.7f, 8f, -1f, -0.3f, 14f, 1f, l.dark(), light);
+				box(pose, vc, -2f, 13f, -5f, 0f, 14.6f, 5f, l.plate(), light);
+				box(pose, vc, -1.5f, 14.6f, -2.6f, -0.5f, 14.6f + 32f * k, 2.6f, l.glow(), FULL);
+				box(pose, vc, -1.3f, 14.6f + 32f * k, -1.4f, -0.7f, 14.6f + 37f * k, 1.4f, l.glow(), FULL);
 				box(pose, vc, -1.6f, 14.6f, -0.8f, -0.4f, 14.6f + 30f * k, 0.8f, 0xFFFFF0, FULL);
 			}
 			default -> {
@@ -258,18 +238,18 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			if (kind == NaniteForm.WINGS) {
 				for (int i = 0; i < 4; i++) { // four feathers a side, each a thin blade
 					float y = 1f + i * 2.4f, out = (18f - i * 3f) * k;
-					side(pose, vc, s, 2f, y, 2.6f + i * 0.2f, 2f + out, y + 1.9f, 3.1f + i * 0.2f, i % 2 == 0 ? l.plate : l.dark, light);
-					side(pose, vc, s, 2f, y + 1.9f, 2.65f + i * 0.2f, 2f + out, y + 2.2f, 3.05f + i * 0.2f, l.glow, FULL);
+					side(pose, vc, s, 2f, y, 2.6f + i * 0.2f, 2f + out, y + 1.9f, 3.1f + i * 0.2f, i % 2 == 0 ? l.plate() : l.dark(), light);
+					side(pose, vc, s, 2f, y + 1.9f, 2.65f + i * 0.2f, 2f + out, y + 2.2f, 3.05f + i * 0.2f, l.glow(), FULL);
 				}
 			} else if (kind == NaniteForm.GOD_BEAM) {
 				float r = 3f + 5f * k;
-				box(pose, vc, -r, 3.5f + s * r - 0.6f, -4.6f, r, 3.5f + s * r + 0.6f, -3.6f, l.plate, light);
-				box(pose, vc, s * r - 0.6f, 3.5f - r, -4.6f, s * r + 0.6f, 3.5f + r, -3.6f, l.plate, light);
-				box(pose, vc, s * r * 0.7f - 0.4f, 3.5f - r * 0.7f, -5f, s * r * 0.7f + 0.4f, 3.5f + r * 0.7f, -4.4f, l.glow, FULL);
+				box(pose, vc, -r, 3.5f + s * r - 0.6f, -4.6f, r, 3.5f + s * r + 0.6f, -3.6f, l.plate(), light);
+				box(pose, vc, s * r - 0.6f, 3.5f - r, -4.6f, s * r + 0.6f, 3.5f + r, -3.6f, l.plate(), light);
+				box(pose, vc, s * r * 0.7f - 0.4f, 3.5f - r * 0.7f, -5f, s * r * 0.7f + 0.4f, 3.5f + r * 0.7f, -4.4f, l.glow(), FULL);
 			} else {
-				side(pose, vc, s, 3.4f, -4.6f * k, -2f, 7f, 0.2f, 3f, l.dark, light);
-				side(pose, vc, s, 4f, -4f * k, -2f - 6f * k, 6.4f, -1.2f * k, -2f, l.plate, light);
-				side(pose, vc, s, 4.5f, -3.4f * k, -2.3f - 6f * k, 5.9f, -1.8f * k, -2f - 6f * k, l.glow, FULL);
+				side(pose, vc, s, 3.4f, -4.6f * k, -2f, 7f, 0.2f, 3f, l.dark(), light);
+				side(pose, vc, s, 4f, -4f * k, -2f - 6f * k, 6.4f, -1.2f * k, -2f, l.plate(), light);
+				side(pose, vc, s, 4.5f, -3.4f * k, -2.3f - 6f * k, 5.9f, -1.8f * k, -2f - 6f * k, l.glow(), FULL);
 			}
 		}
 	}
@@ -284,7 +264,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 		for (int i = 0; i < 4; i++) {
 			float r = 2.3f + (i + 1) * 0.8f * k, y = 6f + i * 1.5f, sway = Mth.sin(age * 0.9f + i) * 0.6f * k;
-			box(pose, vc, -r + sway, y, -r, r + sway, y + 1.5f, r + 1.5f * i * k, i == 3 ? l.dark : l.plate, light);
+			box(pose, vc, -r + sway, y, -r, r + sway, y + 1.5f, r + 1.5f * i * k, i == 3 ? l.dark() : l.plate(), light);
 		}
 	}
 
@@ -292,21 +272,13 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	private static void clamp(PoseStack pose, MultiBufferSource buffers, int light, Look l, float k) {
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 		float r = 2.4f + 1.4f * k;
-		box(pose, vc, -r, 10.4f, -r, r, 12f, r, l.dark, light);
-		box(pose, vc, -2.6f, 7.5f, -2.6f, 2.6f, 10.4f, 2.6f, l.plate, light);
+		box(pose, vc, -r, 10.4f, -r, r, 12f, r, l.dark(), light);
+		box(pose, vc, -2.6f, 7.5f, -2.6f, 2.6f, 10.4f, 2.6f, l.plate(), light);
 		for (int s = -1; s <= 1; s += 2) {
-			box(pose, vc, s * r - 0.5f, 9.6f, -0.8f, s * r + 0.5f, 12f, 0.8f, l.plate, light);
-			box(pose, vc, -0.8f, 9.6f, s * r - 0.5f, 0.8f, 12f, s * r + 0.5f, l.plate, light);
+			box(pose, vc, s * r - 0.5f, 9.6f, -0.8f, s * r + 0.5f, 12f, 0.8f, l.plate(), light);
+			box(pose, vc, -0.8f, 9.6f, s * r - 0.5f, 0.8f, 12f, s * r + 0.5f, l.plate(), light);
 		}
-		box(pose, vc, -2.7f, 8.6f, -2.7f, 2.7f, 9.1f, 2.7f, l.glow, FULL);
-	}
-
-	/** The chest unit: a flat housing with a bright core, on the sternum. */
-	private static void unit(PoseStack pose, MultiBufferSource buffers, int light, Look l, float age) {
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
-		box(pose, vc, -1.9f, 1.7f, -2.9f, 1.9f, 4.9f, -2.2f, l.dark, light);
-		box(pose, vc, -1.4f, 1.3f, -2.8f, 1.4f, 5.3f, -2.2f, l.plate, light);
-		box(pose, vc, -0.9f, 2.4f, -3.1f, 0.9f, 4.2f, -2.8f, Mth.sin(age * 0.12f) > 0 ? l.glow : 0xFFD890, FULL);
+		box(pose, vc, -2.7f, 8.6f, -2.7f, 2.7f, 9.1f, 2.7f, l.glow(), FULL);
 	}
 
 	// ------------------------------------------------------------------ in the world
@@ -337,7 +309,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			for (int i = 1; i <= 12; i++) {
 				double t = i / 12.0, w = Math.sin(t * Math.PI);
 				Vec3 at = a.add(d.scale(t * grown)).add(side.scale(s * w * (0.7 + 0.25 * Math.sin(t * 9 - age * 0.9)))).add(0, w * 0.35 * Math.cos(t * 7 - age * 0.8), 0);
-				beam(q, m, last.subtract(cam), at.subtract(cam), 0.13 - 0.09 * t, i % 3 == 0 ? l.glow : l.plate);
+				beam(q, m, last.subtract(cam), at.subtract(cam), 0.13 - 0.09 * t, i % 3 == 0 ? l.glow() : l.plate());
 				last = at;
 			}
 		}
@@ -364,10 +336,10 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		for (int i = 0; i < 8; i++) {
 			double a = Math.PI / 4 * i + turn;
 			Vec3 b = foot.add(Math.cos(a) * r, 0, Math.sin(a) * r);
-			beam(q, m, b, b.add(0, h * grown, 0), 0.045, l.glow);
+			beam(q, m, b, b.add(0, h * grown, 0), 0.045, l.glow());
 		}
 		for (double y : new double[] { 0, 0.5, 1 }) {
-			hoop(q, m, foot.add(0, h * y * grown, 0), x, z, r, 0.05, y == 0.5 ? 0xFFFFFF : l.glow);
+			hoop(q, m, foot.add(0, h * y * grown, 0), x, z, r, 0.05, y == 0.5 ? 0xFFFFFF : l.glow());
 		}
 	}
 
@@ -384,12 +356,12 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		if (r <= 0) {
 			return;
 		}
-		hoop(q, m, c, u, v, r, 0.06, l.glow);
+		hoop(q, m, c, u, v, r, 0.06, l.glow());
 		hoop(q, m, c, u, v, r * 0.55, 0.05, 0xFFFFFF);
 		for (int i = 0; i < 4; i++) {
 			double a = Math.PI / 4 * i;
 			Vec3 d = u.scale(Math.cos(a) * r).add(v.scale(Math.sin(a) * r));
-			beam(q, m, c.subtract(d), c.add(d), 0.04, l.glow);
+			beam(q, m, c.subtract(d), c.add(d), 0.04, l.glow());
 		}
 	}
 
@@ -419,11 +391,11 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			Vec3 hand = own ? p.getEyePosition(partial).add(look.scale(0.6)).add(side.scale(0.35)).add(0, -0.3, 0)
 					: p.getPosition(partial).add(0, 1.2, 0).add(side.scale(0.4)).add(look.scale(0.5));
 			Vec3 a = hand.subtract(cam), b = hand.add(f.at().subtract(hand).scale(grown)).subtract(cam);
-			beam(q, m, a, b, 0.045, l.dark);
-			beam(q, m, a, b, 0.02, l.glow);
+			beam(q, m, a, b, 0.045, l.dark());
+			beam(q, m, a, b, 0.02, l.glow());
 			for (int i = 0; i < 3; i++) { // the hook
 				double t = i * Math.PI * 2 / 3;
-				beam(q, m, b, b.add(Math.cos(t) * 0.25, Math.sin(t) * 0.25, 0).subtract(look.scale(0.3)), 0.05, l.plate);
+				beam(q, m, b, b.add(Math.cos(t) * 0.25, Math.sin(t) * 0.25, 0).subtract(look.scale(0.3)), 0.05, l.plate());
 			}
 			return;
 		}
@@ -432,13 +404,13 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			double r = com.projecthero.mod.ironman.ability.era1.EraFourGodkiller.ANCHOR_RADIUS * grown;
 			for (int i = 0; i < 24; i++) {
 				double a = Math.PI * i / 12, b = Math.PI * (i + 1) / 12;
-				beam(q, m, at.add(Math.cos(a) * r, 0, Math.sin(a) * r), at.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.06, l.glow);
+				beam(q, m, at.add(Math.cos(a) * r, 0, Math.sin(a) * r), at.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.06, l.glow());
 				if (i % 4 == 0) {
-					beam(q, m, at.add(0, 1.6 * grown, 0), at.add(Math.cos(a) * r, 0, Math.sin(a) * r), 0.05, l.plate);
+					beam(q, m, at.add(0, 1.6 * grown, 0), at.add(Math.cos(a) * r, 0, Math.sin(a) * r), 0.05, l.plate());
 				}
 			}
-			beam(q, m, at, at.add(0, 2.2 * grown, 0), 0.22, l.dark);
-			beam(q, m, at.add(0, 1.5 * grown, 0), at.add(0, 2.0 * grown, 0), 0.3, l.glow);
+			beam(q, m, at, at.add(0, 2.2 * grown, 0), 0.22, l.dark());
+			beam(q, m, at.add(0, 1.5 * grown, 0), at.add(0, 2.0 * grown, 0), 0.3, l.glow());
 			return;
 		}
 		for (int i = 0; i < SPIKES; i++) {
@@ -446,7 +418,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			Vec3 foot = f.at().add(Math.cos(t) * r, 0, Math.sin(t) * r).subtract(cam), tip = foot.add(Math.cos(t) * 0.5 * grown, h, Math.sin(t) * 0.5 * grown);
 			Vec3[] c = { foot.add(-w, 0, -w), foot.add(w, 0, -w), foot.add(w, 0, w), foot.add(-w, 0, w) };
 			for (int s = 0; s < 4; s++) {
-				tri(q, m, c[s], c[(s + 1) % 4], tip, s % 2 == 0 ? l.plate : l.dark, l.glow);
+				tri(q, m, c[s], c[(s + 1) % 4], tip, s % 2 == 0 ? l.plate() : l.dark(), l.glow());
 			}
 		}
 	}
