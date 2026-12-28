@@ -14,8 +14,12 @@ import java.util.Arrays;
  * off the render thread; drawing it only puts the parts' poses on it, so it can be drawn for as many frames and views as the moment lasts.
  */
 final class NanoMesh {
-	/** The middle of the white patch in {@link NanoBody}'s picture: pieces that carry their whole colour themselves. */
-	static final float WHITE_U = .75f, WHITE_V = .5f;
+	/** The middle of the white patch in {@link NanoBody}'s pictures (a corner no body part of a skin uses): pieces that carry their whole colour themselves. */
+	static final float WHITE_U = 60 / 64f, WHITE_V = .5f;
+
+	/** The picture of this moment (128 x 128 ABGR, laid out like a skin at two pixels to one), if it has one of its own: the armour breaking up. */
+	int[] pixels;
+	boolean painted;
 
 	/** How far the chest unit's light is up. */
 	float unitLight;
@@ -29,7 +33,21 @@ final class NanoMesh {
 
 	void clear() {
 		quads = halos = 0;
+		painted = false;
 		unitLight = 0f;
+	}
+
+	/** Gives this moment a picture of its own, clear but for the white patch. */
+	int[] paint() {
+		if (pixels == null) {
+			pixels = new int[128 * 128];
+		}
+		Arrays.fill(pixels, 0);
+		for (int y = 60; y < 68; y++) {
+			Arrays.fill(pixels, y * 128 + 116, y * 128 + 124, -1);
+		}
+		painted = true;
+		return pixels;
 	}
 
 	/** Four corners out of scratch arrays, one colour; hot 0..240 = at least this much block light (over 96: full brightness whichever way it faces). */

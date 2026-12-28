@@ -1,13 +1,18 @@
 package com.projecthero.mod.client.ironman.nano;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Cell;
 import com.projecthero.mod.client.ironman.nano.NanoRig.Part;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +45,10 @@ final class NanoBody {
 		boolean has, busy;
 		volatile boolean finished;
 		long asked = Long.MIN_VALUE;
+		/** The picture of the moment shown, and which of the two pictures it is on: the graphics card may still be drawing with the other. */
+		final DynamicTexture[] flow = new DynamicTexture[2];
+		boolean uploaded;
+		int turn;
 	}
 
 	private Slot world = new Slot(), menu = new Slot();
@@ -70,6 +79,23 @@ final class NanoBody {
 		return clip == of && failed;
 	}
 
+	private void fresh() {
+		for (Slot s : new Slot[] { world, menu }) {
+			for (int i = 0; i < 2; i++) {
+				if (s.flow[i] != null) {
+					Minecraft.getInstance().getTextureManager().release(flowId(s, i));
+					s.flow[i] = null;
+				}
+			}
+		}
+		world = new Slot();
+		menu = new Slot();
+	}
+
+	private ResourceLocation flowId(Slot s, int i) {
+		return atlasId.withSuffix((s == world ? "_flow" : "_small") + i);
+	}
+
 	/** Puts the last finished moment up; false while there is none. */
 	private static boolean take(Slot s) {
 		if (s.busy && s.finished) {
@@ -78,6 +104,7 @@ final class NanoBody {
 			s.next = was;
 			s.busy = false;
 			s.has = true;
+			s.uploaded = false;
 		}
 		return s.has;
 	}
@@ -87,8 +114,7 @@ final class NanoBody {
 		if (clip != of) {
 			clip = of;
 			failed = false;
-			world = new Slot(); // the old ones may still be written to
-			menu = new Slot();
+			fresh(); // the old ones may still be written to
 		}
 		if (failed) {
 			return null;
@@ -135,6 +161,44 @@ final class NanoBody {
 	static void load() {
 		new Job(new NanoBody(-1), NanoLook.WRAITH, NanoShow.ALL, new Slot(), new NanoMesh(), 0, false, false, false, false, new int[0], new int[0], null, new boolean[6]);
 		worker();
+	}
+
+	/**
+	 * Once a game, when the first nanotech suit is worn: a whole clip each way is worked out and drawn into memory that is thrown away, on the
+	 * same thread. Java runs code it does not know yet many times slower, and that used to be the first suit-down.
+	 */
+	static void rehearse(NanoLook look, int[] suit, int[] glow) {
+		worker().execute(() -> {
+			NanoPainter p = new NanoPainter();
+			NanoMesh to = new NanoMesh();
+			NanoEye eye = new NanoEye();
+			eye.world = true;
+			eye.size = 1f;
+			for (int i = 0; i < 6; i++) {
+				eye.at[i].set(.4f, .3f, -3f);
+			}
+			p.look = look;
+			p.suit = suit;
+			p.glow = glow;
+			try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 20)) {
+				for (int i = 0; i < 240 && worker().getQueue().isEmpty(); i++) { // (a real clip goes first)
+					p.begin(to, eye, false, i % 120 / 30.0, i < 120, false, i % 2 == 0);
+					p.draw();
+					p.unit(0, false);
+					for (int n = 0; n < 4; n++) {
+						BufferBuilder b = new BufferBuilder(memory, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+						to.draw(b, eye.pose, 0xF000F0, OverlayTexture.NO_OVERLAY, false);
+						to.halos(b, eye.pose, false);
+						MeshData done = b.build();
+						if (done != null) {
+							done.close();
+						}
+					}
+				}
+			} catch (RuntimeException e) {
+				ProjectHeroMod.LOGGER.debug("The nanotech could not be rehearsed", e);
+			}
+		});
 	}
 
 	private static synchronized void tell(Throwable e) {
@@ -187,7 +251,29 @@ final class NanoBody {
 		return to;
 	}
 
-	ResourceLocation atlas(int[] suit) {
+	/** The picture this moment's pieces are cut from: its own while the armour breaks up, else the suit's. */
+	ResourceLocation picture(NanoMesh of, int[] suit) {
+		if (!of.painted) {
+			return atlas(suit);
+		}
+		Slot s = of == world.shown ? world : menu;
+		if (!s.uploaded) {
+			s.uploaded = true;
+			s.turn ^= 1;
+			if (s.flow[s.turn] == null) {
+				s.flow[s.turn] = new DynamicTexture(128, 128, false);
+				Minecraft.getInstance().getTextureManager().register(flowId(s, s.turn), s.flow[s.turn]);
+			}
+			NativeImage image = s.flow[s.turn].getPixels();
+			for (int i = 0; i < of.pixels.length; i++) {
+				image.setPixelRGBA(i & 127, i >> 7, of.pixels[i]);
+			}
+			s.flow[s.turn].upload();
+		}
+		return flowId(s, s.turn);
+	}
+
+	private ResourceLocation atlas(int[] suit) {
 		if (atlas == null) {
 			atlas = new DynamicTexture(128, 64, false);
 			Minecraft.getInstance().getTextureManager().register(atlasId, atlas);
@@ -219,8 +305,7 @@ final class NanoBody {
 		suitOf = null;
 		if (clip != Long.MIN_VALUE) {
 			clip = Long.MIN_VALUE;
-			world = new Slot();
-			menu = new Slot();
+			fresh();
 		}
 	}
 }

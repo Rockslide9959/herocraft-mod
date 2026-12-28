@@ -3,7 +3,7 @@
 const fs = require('fs'), read = f => {
 	const m = new Map();
 	for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
-		const q = l.match(/^\[PERF\] (\d .*?)\s+(\d+) frames\s+([\d.]+) s \| ms typical\s+([\d.]+) slowest5%\s+([\d.]+) worst\s+([\d.]+) \| render\s+(\d+) KB\/frame \| worker\s+(\d+)% of a thread\s+(\d+) KB\/s \| uploads\s+(\d+)\/s\s+(\d+) KB\/s/);
+		const q = l.match(/^\[PERF\] (\d .*?)\s+(\d+) frames\s+([\d.]+) s \| ms typical\s+([\d.]+) slowest5%\s+([\d.]+) worst\s+([\d.]+)(?: \| slowest1%\s+[\d.]+)? \| render\s+(\d+) KB\/frame \| worker\s+(\d+)% of a thread\s+(\d+) KB\/s \| uploads\s+(\d+)\/s\s+(\d+) KB\/s/);
 		if (q) m.set(q[1].replace('wearing | no clip', 'wearing').trim(), { n: +q[2], avg: q[3] * 1000 / q[2], typ: +q[4], p95: +q[5], max: +q[6], kb: +q[7], work: +q[8], up: +q[11] });
 	}
 	return m;

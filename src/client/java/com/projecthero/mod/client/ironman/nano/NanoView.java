@@ -258,7 +258,7 @@ public final class NanoView {
 				if (mesh == null) {
 					return;
 				}
-				picture = body.atlas(suit.small);
+				picture = body.picture(mesh, suit.small);
 			} else {
 				// over a worn chestplate the unit sits on the metal
 				clear = c.has(NanoRig.BODY) && p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? 0.85 : 0;
@@ -327,9 +327,15 @@ public final class NanoView {
 		if (warmed < 4) {
 			WARMED.put(look.suit, warmed + 1);
 			warm(p, look, warmed);
+			Picture suit = pixels(look.texture), glow = pixels(look.glow);
+			if (warmed == 3 && !rehearsed && suit != null && glow != null) {
+				rehearsed = true;
+				NanoBody.rehearse(look, suit.small, glow.small);
+			}
 		}
 	}
 
+	private static boolean rehearsed;
 	/** Suit -> how many of its four pieces have been drawn for nobody. */
 	private static final Map<String, Integer> WARMED = new HashMap<>();
 
@@ -530,6 +536,10 @@ public final class NanoView {
 		if (up ? t < NanoRig.FACE - .35 || t > NanoRig.EYES + .42 : t > .75) {
 			return;
 		}
+		g.drawManaged(() -> scales(g, c, t, up)); // all in one go: each square by itself is a draw call
+	}
+
+	private static void scales(GuiGraphics g, NanoShow c, float t, boolean up) {
 		int w = g.guiWidth(), h = g.guiHeight(), s = Math.max(6, Math.round(h / 20f)), cols = w / s + 2, rows = h / s + 2;
 		for (int j = 0; j < rows; j++) {
 			for (int i = 0; i < cols; i++) {

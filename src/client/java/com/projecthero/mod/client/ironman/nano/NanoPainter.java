@@ -54,6 +54,14 @@ final class NanoPainter {
 	private float tu0, tv0, tu1, tv1;
 	/** The soft red light round everything hot: how much of it the pieces give now. */
 	private float haloGain;
+	/** The picture the armour breaks up in (null: this moment has none), and how many of its scales fly as pieces of their own. */
+	private int[] flow;
+	private static final double FLYING = .07;
+	/** Where a running scale is in the picture (it lies on top), and what it catches of the light at most: the blocks glinted. */
+	private final boolean[] ran = new boolean[128 * 128];
+	/** The blocks had dark sides between them. */
+	private static final float DIM = .72f;
+	private static final float SHEEN = .02f;
 	private static final float SUIT_HALO = .45f; // the plates have many hot pieces side by side
 	/** Texels of the finished suit that lie still, per part and face: 1 the skin-tight layer, 2 the outer one, 3 the outer one but drawn on its own. */
 	private final byte[][][][] still = new byte[6][6][][];
@@ -90,6 +98,7 @@ final class NanoPainter {
 		mesh.haloHue = look.light;
 		mesh.unitHue = look.unit;
 		lamp = false;
+		flow = null;
 		eye = from;
 		slim = slimArms;
 		t = time;
@@ -514,6 +523,9 @@ final class NanoPainter {
 	private void stillPlates() {
 		metal = 0f;
 		haloGain = 0f;
+		if (flow != null) {
+			layers();
+		}
 		int most = near ? 2 : 99; // from inside, pieces too near the eye are left out one by one
 		for (Part p : parts) {
 			for (int f = 0; f < 6; f++) {
@@ -523,6 +535,9 @@ final class NanoPainter {
 				}
 				int w = g.length, h = g[0].length;
 				edges(p, f, g, w, h);
+				if (flow != null) {
+					continue; // they are in the picture
+				}
 				for (int j = 0; j < h; j++) {
 					for (int i = 0; i < w; i++) {
 						byte k = g[i][j];
@@ -561,6 +576,13 @@ final class NanoPainter {
 	}
 
 	private void texels(Part p, int f, float u0, float v0, float u1, float v1) {
+		if (flow != null) { // only the outer layer has sides
+			tu0 = (p.texU(f, true) + u0) / 64f;
+			tu1 = (p.texU(f, true) + u1) / 64f;
+			tv0 = (p.texV(f, true) + v0) / 64f;
+			tv1 = (p.texV(f, true) + v1) / 64f;
+			return;
+		}
 		int u = p.texU(f, false), v = p.texV(f, false);
 		tu0 = (u + u0) / 128f;
 		tu1 = (u + u1) / 128f;
@@ -731,9 +753,72 @@ final class NanoPainter {
 		return g - in >= 1e-3; // the growing edge has reached it
 	}
 
-	/** Suit-down: the plates break into scales, face first and from the ends of the body inwards, and the scales run home along the strands. */
+	/** One scale of the breaking armour, half a texel wide, as a pixel of the outer or the skin-tight layer. */
+	private void pixel(Part p, int f, double u, double v, boolean outer, int abgr) {
+		int i = Mth.clamp((int) (u * 2), 0, p.fw(f) * 2 - 1), j = Mth.clamp((int) (v * 2), 0, p.fh(f) * 2 - 1);
+		flow[(p.texV(f, outer) * 2 + j) * 128 + p.texU(f, outer) * 2 + i] = abgr;
+	}
+
+	/** The two layers the picture is on: whole faces, or from inside small tiles (those too near the eye are left out one by one). */
+	private void layers() {
+		metal = 0f;
+		haloGain = 0f;
+		for (Part p : parts) {
+			for (int f = 0; f < 6; f++) {
+				if (away[p.id()][f] || !built(p.id())) {
+					continue;
+				}
+				int w = p.fw(f), h = p.fh(f), du = near ? 2 : w, dv = near ? 2 : h;
+				for (int layer = 0; layer < 2; layer++) {
+					double top = layer == 1 ? p.outer() : .05;
+					int u0 = p.texU(f, layer == 1), v0 = p.texV(f, layer == 1);
+					for (int j = 0; j < h; j += dv) {
+						for (int i = 0; i < w; i += du) {
+							int a = Math.min(w, i + du), b = Math.min(h, j + dv);
+							if (!any(u0 + i, v0 + j, u0 + a, v0 + b)) {
+								continue;
+							}
+							point(p, f, i, j, top, 0);
+							point(p, f, a, j, top, 1);
+							point(p, f, a, b, top, 2);
+							point(p, f, i, b, top, 3);
+							tu0 = (u0 + i) / 64f;
+							tu1 = (u0 + a) / 64f;
+							tv0 = (v0 + j) / 64f;
+							tv1 = (v0 + b) / 64f;
+							quad(0, 1, 2, 3, 1f, 1f, 1f, 0, 0, 0);
+						}
+					}
+				}
+			}
+		}
+		untextured();
+	}
+
+	private boolean any(int u0, int v0, int u1, int v1) {
+		for (int y = v0 * 2; y < v1 * 2; y++) {
+			for (int x = u0 * 2; x < u1 * 2; x++) {
+				if (flow[y * 128 + x] != 0) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static int abgr(float r, float g, float b) {
+		return 0xFF000000 | enc(b) << 16 | enc(g) << 8 | enc(r);
+	}
+
+	/**
+	 * Suit-down: the armour breaks into scales, face first and from the ends of the body inwards, and they run home along the strands. They are pixels of one small picture on two layers round the body
+	 * (user, 2026-12-28: the suit-down still slowed the game; as a block each they were some twenty thousand faces a frame); only one in fourteen
+	 * flies as a piece of its own, and the suit's lights keep their blocks.
+	 */
 	private void breaking() {
 		shine = 22;
+		flow = out.paint();
+		java.util.Arrays.fill(ran, false);
 		for (Part p : parts) { // texels that have not stirred yet lie still, whole
 			if (!built(p.id())) {
 				continue;
@@ -745,6 +830,12 @@ final class NanoPainter {
 						if (rests(at[i * 2][j * 2]) && rests(at[i * 2 + 1][j * 2]) && rests(at[i * 2][j * 2 + 1]) && rests(at[i * 2 + 1][j * 2 + 1])) {
 							boolean ou = texel(p, f, i, j, true) >>> 24 > 128, lamp = lamp(p, f, i, j, ou);
 							still[p.id()][f][i][j] = (byte) (ou ? lamp ? 3 : 2 : lamp ? 4 : 1);
+							if (!lamp) {
+								int c = 0xFF000000 | NanoBody.abgr(texel(p, f, i, j, ou));
+								for (int k = 0; k < 4; k++) {
+									pixel(p, f, i + (k & 1) * .5, j + (k >> 1) * .5, ou, c);
+								}
+							}
 						}
 					}
 				}
@@ -755,10 +846,10 @@ final class NanoPainter {
 				continue;
 			}
 			byte lies = still[c.part][c.f][c.iu >> 1][c.iv >> 1];
-			if (lies == 1 || lies == 2 || (far || lies != 0) && ((c.iu | c.iv) & 1) != 0) {
+			if (lies == 1 || lies == 2 || lies != 0 && ((c.iu | c.iv) & 1) != 0) {
 				continue;
 			}
-			boolean whole = far || lies != 0; // the texel in one piece
+			boolean whole = lies != 0; // the texel in one piece
 			Part p = parts[c.part];
 			double tb = NanoRig.breakTime(c), q = whole ? .5 : .25, cu = whole ? c.u + .25 : c.u, cv = whole ? c.v + .25 : c.v;
 			double run = 0, total = c.s + c.d;
@@ -791,6 +882,13 @@ final class NanoPainter {
 				}
 				double pre = NanoRig.cl(1 - (tb - t) / .16);
 				pre *= pre;
+				if (!lamp) {
+					int spot = (p.texV(c.f, ou) * 2 + c.iv) * 128 + p.texU(c.f, ou) * 2 + c.iu;
+					if (!ran[spot]) { // the scales that run past lie on top
+						flow[spot] = abgr(r, g, b);
+					}
+					continue;
+				}
 				metal = .045f * (float) pre;
 				double h = fin + .10 * pre;
 				block(p, c.f, cu - q, cv - q, cu + q, cv + q, 0, h, h, h, h, .05 * pre, ou || pre > 0, ALL, r, g, b, er, eg, eb);
@@ -854,6 +952,16 @@ final class NanoPainter {
 			double size = q * (1 - .15 * lift) * (onLine ? .62 : 1) * (1 - .35 * gone);
 			double base = to.outer() + (.05 + .10 * NanoRig.hash(c.id, 3, 1, 9)) * lift * (onLine ? 1 : .8), h = base + .08;
 			float k = (float) lift, gy = LIFT * .8f * (GREY0 + (GREY1 - GREY0) * (float) c.n);
+			if (far || NanoRig.hash(c.id, 11, 5, 3) > FLYING) {
+				double full = (1 - .15 * lift) * (onLine ? .62 : 1) * (1 - .35 * gone);
+				if (NanoRig.hash(c.id, 7, 3, 6) > Math.max(.3, full * full)) {
+					continue; // smaller scales leave gaps: here there are fewer of them
+				}
+				float light = k * SHEEN * (float) NanoRig.hash(c.id, 5, 2, 8);
+				pixel(to, f, u, w, true, abgr(r * (1 - k) + k * gy * DIM * .95f + light, g * (1 - k) + k * gy * DIM + light, b * (1 - k) + k * gy * DIM * 1.12f + light));
+				ran[(to.texV(f, true) * 2 + Mth.clamp((int) (w * 2), 0, to.fh(f) * 2 - 1)) * 128 + to.texU(f, true) * 2 + Mth.clamp((int) (u * 2), 0, to.fw(f) * 2 - 1)] = true;
+				continue;
+			}
 			metal = .14f;
 			block(to, f, u - size, w - size, u + size, w + size, Math.max(0, base - .08), h, h, h, h, .05, true, LOOSE, r * (1 - k) + k * gy * .95f, g * (1 - k) + k * gy,
 					b * (1 - k) + k * gy * 1.12f, 0, 0, 0);
@@ -862,7 +970,7 @@ final class NanoPainter {
 
 	/** Suit-down: does this scale still lie as it did in the finished suit? */
 	private boolean rests(int cell) {
-		return t <= NanoRig.breakTime(NanoRig.CELLS.get(cell)) - .16;
+		return t <= NanoRig.breakTime(NanoRig.CELLS.get(cell));
 	}
 
 	// ---------------------------------------------------------------- the chest unit
