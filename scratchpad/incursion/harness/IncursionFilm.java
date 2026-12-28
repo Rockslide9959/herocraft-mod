@@ -69,7 +69,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionFilm::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(what.equals("storydoom") ? 1_100_000L : (what.startsWith("story") || what.equals("hold")) ? 3_000_000L : 900_000L);
+				Thread.sleep(what.equals("storydoom") ? 1_100_000L : (what.startsWith("story") || what.equals("hold") || what.startsWith("def") || what.equals("fights")) ? 3_000_000L : 900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -149,6 +149,11 @@ public final class IncursionFilm implements ClientModInitializer {
 			case "story", "storygod", "storydoom" -> { StoryActs.plan(); return; }
 			case "hold", "holdquick" -> { HoldActs.plan(); return; }
 			case "skies" -> { SkyActs.plan(); return; }
+			case "beam" -> { BeamActs.plan(); return; }
+			case "fights" -> { FightActs.measure(); return; }
+			case "fightfilm" -> { FightActs.pictures(); return; }
+			case "defsolo" -> { FightActs.defence("kryptonian"); return; }
+			case "defduo" -> { FightActs.defence("kryptonian", "thor"); return; }
 			case "duogod" -> { DuoActs.god(); return; }
 			case "duohost" -> { DuoActs.host(); return; }
 			case "otscenes" -> { OtherActs.scenes(); return; }
