@@ -39,7 +39,7 @@ final class StoryActs {
 	private static long began;
 	private static BlockPos gate;
 	private static Vec3 last;
-	private static boolean dead, late;
+	private static boolean dead, late, away;
 
 	static void plan() {
 		at(20, () -> {
@@ -252,12 +252,19 @@ final class StoryActs {
 				LoadEntity light = l.getEntitiesOfClass(LoadEntity.class, new AABB(GodArena.O).inflate(60)).stream().findFirst().orElse(null);
 				if (!bw.closed) {
 					next(p, "the world is back");
+				} else if (p.level().dimension().location().getPath().equals("battleworld") && com.projecthero.mod.incursion.battleworld.GodThrone.running()) {
+					if (!away) {
+						away = true;
+						falls++;
+						System.out.println("[HARNESS]   fell before the god after " + age / 20 + " s");
+					}
 				} else if (p.level().dimension().location().getPath().equals("battleworld")) { // thrown out: in again
 					stage = 8;
 					age = 58;
 				} else {
+					away = false;
 					fight(p, light == null ? null : light.position());
-					if (age % 1200 == 0) {
+					if (age % 600 == 0) {
 						l.getEntitiesOfClass(Mob.class, new AABB(GodArena.O).inflate(60), StoryActs::foe).forEach(m -> System.out.println("[HARNESS]   the god after " + age / 20 + " s: " + Math.round(m.getHealth()) + "/" + m.getMaxHealth()));
 					}
 					hurry(p, 900);

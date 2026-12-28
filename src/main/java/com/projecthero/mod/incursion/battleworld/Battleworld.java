@@ -57,6 +57,7 @@ public final class Battleworld {
 		BattleworldItems.initialize();
 		BattleworldScenes.initialize();
 		ClosedWorld.initialize();
+		GodThrone.register();
 		CampNet.initialize();
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
 			if (level.isClientSide || !guarded(level, pos) || player.isCreative()) {

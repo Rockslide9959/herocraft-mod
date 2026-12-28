@@ -697,7 +697,7 @@
   "projecthero.guide.incursion.sources_head": "The three power sources",
   "projecthero.guide.incursion.sources_text": "Each of the other three lands keeps one in its vault, guarded by soldiers. When only two are left, a witch who came back joins them. Beat her and take it. Soldiers you beat stay down for 5 minutes, so you can come back for the rest. Whoever carries one shines through walls and can't teleport. You can keep it safe on a pedestal in your camp. If the carrier falls it lies there for 2 minutes; if they leave the game it goes back to its vault.",
   "projecthero.guide.incursion.god_head": "God Emperor Doom",
-  "projecthero.guide.incursion.god_text": "Bring all three to the door of his castle and right-click it. The door warns you, because behind it everything ends. Blows hardly hurt him. Three times one of the sources lights up: touch it, and he is mortal for 15 seconds. After each third of his health he is a god again. If you fall you wake in the camp. If all of you fall, the sources go back to their vaults.",
+  "projecthero.guide.incursion.god_text": "Bring all three to the door of his castle and right-click it. The door warns you, because behind it everything ends. Blows hardly hurt him. Three times one of the sources lights up: touch it, and he is mortal for 15 seconds. After each third of his health he is a god again. Each of you has three lives: if you fall, you wake in the camp and return a moment later. While nobody is left standing he heals back to his last third. When all lives are gone, the sources go back to their vaults.",
   "projecthero.guide.incursion.god.rewrite": "Rewrite",
   "projecthero.guide.incursion.god.rewrite.desc": "He changes the floor. Three islands stay: get to one.",
   "projecthero.guide.incursion.god.erase": "Erase",
@@ -900,5 +900,8 @@
   "projecthero.guide.incursion.won_text": "Both Earths are saved. Everybody who helped gets experience and the Superior Signal, which calls the Superior Spider-Man to fight for you for 3 minutes. If you also beat Doom, you get what his castle gives too. If a machine breaks, the machines are gone for this Incursion, and only Doom in his castle is left.",
   "projecthero.guide.incursion.visits_head": "Visiting the other Earth",
   "projecthero.guide.incursion.visits_text": "After your first win you can visit the other Earth whenever there is no Incursion: sneak and right-click a Multiverse Gate with an empty hand. A gate on the square brings you home.",
-  "message.projecthero.battleworld.home": "Doom has fallen, and your world is back just as you left it."
+  "message.projecthero.battleworld.home": "Doom has fallen, and your world is back just as you left it.",
+  "message.projecthero.battleworld.god_lives": "You get up again. You have %s lives left.",
+  "message.projecthero.battleworld.god_last": "You get up again. This is your last life.",
+  "message.projecthero.battleworld.god_out": "You have no lives left in this fight."
 }
