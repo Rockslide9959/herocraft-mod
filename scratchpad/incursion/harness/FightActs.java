@@ -217,12 +217,31 @@ final class FightActs {
 			return;
 		}
 		for (Bot b : List.copyOf(BOTS)) {
+			if (defence) {
+				b.p.hasChangedDimension(); // see above: without it whoever joined on the other Earth can't be hurt
+			}
 			b.p.doTick();
 			act(server, b);
 		}
 		if (defence) {
+			MachineState m = IncursionState.get(server).machines;
+			ran |= m.running();
+			if (ran && !m.running()) {
+				report("DEFENCE OVER, lost " + m.lost);
+				done = true;
+				defence = ran = false;
+				return;
+			}
+			if (m.running() && t % 100 == 0) {
+				StringBuilder s = new StringBuilder("[HARNESS] guard " + t / 20 + " s breaking " + m.breaking[0] + "/" + m.breaking[1]);
+				for (Bot b : BOTS) {
+					int i = b.p.level() == server.overworld() ? 0 : 1;
+					Mob f = foe(b);
+					s.append(" | ").append(b.hero).append(" side ").append(i).append(" ").append(b.p.level().dimension().location().getPath()).append(b.p.isAlive() ? "" : " dead").append(b.p.isSpectator() ? " spectator" : "").append(Cinematics.playing(b.p) ? " scene" : "").append(" from it ").append(m.at[i] == null ? -1 : (int) Math.sqrt(b.p.distanceToSqr(Vec3.atBottomCenterOf(m.at[i])))).append(" foe ").append(f == null ? "none" : f.getName().getString() + " " + (int) f.distanceTo(b.p));
+				}
+				System.out.println(s);
+			}
 			if (++t % 600 == 0) {
-				MachineState m = IncursionState.get(server).machines;
 				report("left " + m.left / 20 + " breaking " + m.breaking[0] + "/" + m.breaking[1] + " beaten " + m.beaten[0] + "/" + m.beaten[1] + " doom " + m.doom + " health " + java.util.Arrays.toString(m.health) + " running " + m.running() + " phase " + IncursionState.get(server).phase);
 			}
 			return;
@@ -288,6 +307,7 @@ final class FightActs {
 	}
 
 	private static int crossed;
+	private static boolean ran;
 	private static boolean throne;
 
 	/** What somebody who plays well does about his moves, three times of four. True: busy with that. */
@@ -382,6 +402,11 @@ final class FightActs {
 				System.out.println("[HARNESS] goes to side " + (1 - s) + " at " + t / 20);
 				return;
 			}
+		}
+		if (defence && gate(p.level() == server.overworld() ? 0 : 1) instanceof Entity g && g.distanceTo(p) < 5) { // nobody walks through it by mistake
+			Vec3 off = p.position().subtract(g.position()).multiply(1, 0, 1);
+			off = g.position().add((off.lengthSqr() < .01 ? new Vec3(1, 0, 0) : off.normalize()).scale(5.1));
+			p.setPos(off.x, p.getY(), off.z);
 		}
 		boolean dodge = dodges(b);
 		Vec3 stay = dodge ? null : source(b);

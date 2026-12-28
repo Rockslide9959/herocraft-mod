@@ -61,7 +61,7 @@ import net.minecraft.world.phys.Vec3;
  * Beaten attackers stay on their knees until the end.
  */
 public final class Defence {
-	public static final int LENGTH = 36000, SENSED = 1200, BREAKS = 400, GATE_WAIT = 300, BACK = 200, BACK_MORE = 50, BACK_MOST = 300, AT_LEAST = 12000;
+	public static final int LENGTH = 36000, SENSED = 1200, BREAKS = 800, GATE_WAIT = 300, BACK = 200, BACK_MORE = 50, BACK_MOST = 300, AT_LEAST = 12000;
 	public static final double REACH = 300;
 	/** How long Doom and the witches stay, and how long they are gone. */
 	public static final int VISIT = 3000, PAUSE = 2400;
@@ -326,8 +326,8 @@ public final class Defence {
 			return;
 		}
 		if (here.isEmpty() && !guard) {
-			if (awaited(server, side) && server.getTickCount() % 2 == 0) {
-				return; // whoever fell is on the way back: half as fast
+			if (awaited(server, side)) {
+				return; // whoever fell is on the way back: only the Doombots tear at it meanwhile
 			}
 			if (m.breaking[side]++ % 100 == 0) {
 				Machines.tell(server, side == 0 ? "breaks_home" : "breaks_there", ChatFormatting.RED, (BREAKS - m.breaking[side]) / 20 + 1);
