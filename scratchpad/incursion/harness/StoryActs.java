@@ -42,7 +42,7 @@ final class StoryActs {
 	private static boolean dead, late, away;
 	private static int tries;
 	/** "storycastle": the castle's part alone, filmed from behind him: he runs over the bridge, through the court and into the hall. */
-	private static boolean film;
+	private static boolean film, rolling;
 	private static volatile Vec3 push = Vec3.ZERO;
 	private static Vec3 lastSpot = Vec3.ZERO;
 
@@ -228,7 +228,7 @@ final class StoryActs {
 			}
 			case 2, 13 -> {
 				fight(p, null);
-				hurry(p, 240);
+				hurry(p, film ? 8 : 240);
 				if (st.witchBeaten) {
 					next(p, "Heliodor fled");
 				}
@@ -351,6 +351,7 @@ final class StoryActs {
 					if (film) {
 						st.castle = 0;
 						strong(p, 3);
+						IncursionFilm.heal = true;
 						Vec3 hill = Latveria.at(l, Latveria.places(l).hill());
 						p.teleportTo(l, hill.x, hill.y, hill.z + 6, 180, 0);
 					}
@@ -361,10 +362,11 @@ final class StoryActs {
 			}
 			case 15, 16, 17 -> { // the bridge, the court, the throne
 				int k = stage - 15;
-				if (film && age < 300 && k == 0) { // the land comes first
+				if (film && age < 160 && k == 0) { // the land comes first
 					return;
 				}
-				if (film && age == 300 && k == 0) {
+				if (film && !rolling) {
+					rolling = true;
 					mc.execute(() -> {
 						mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
 						IncursionFilm.film("g_castle_story", .75, 14);
@@ -404,6 +406,11 @@ final class StoryActs {
 				Vec3 at = Latveria.at(l, k == 0 ? q.hill() : k == 1 ? q.court() : q.hall().add(0, 0, 15));
 				if (film) {
 					Vec3 here = Latveria.local(l, p.position()), goal = k == 0 ? q.hill() : k == 1 ? q.court() : q.hall().add(0, 0, 15);
+					if (here.distanceTo(goal) > 260) { // thrown out: back again
+						p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+						last = null;
+						return;
+					}
 					if (k > 0 && here.z > goal.z + 2) { // runs there himself; steers for the middle
 						push = new Vec3(net.minecraft.util.Mth.clamp((goal.x - here.x) * .1, -.25, .25), 0, -.5);
 						if (age % 100 == 0) {
