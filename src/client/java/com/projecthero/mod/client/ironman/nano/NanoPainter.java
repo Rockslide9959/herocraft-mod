@@ -56,10 +56,12 @@ final class NanoPainter {
 	private float haloGain;
 	/** The picture the armour breaks up in (null: this moment has none), and how many of its scales fly as pieces of their own. */
 	private int[] flow;
-	private static final double FLYING = .05;
+	private static final double FLYING = .07;
 	/** Where a running scale is in the picture (it lies on top), and what it catches of the light at most: the blocks glinted. */
 	private final boolean[] ran = new boolean[128 * 128];
-	private static final float SHEEN = .05f;
+	/** The blocks had dark sides between them. */
+	private static final float DIM = .72f;
+	private static final float SHEEN = .02f;
 	private static final float SUIT_HALO = .45f; // the plates have many hot pieces side by side
 	/** Texels of the finished suit that lie still, per part and face: 1 the skin-tight layer, 2 the outer one, 3 the outer one but drawn on its own. */
 	private final byte[][][][] still = new byte[6][6][][];
@@ -810,7 +812,7 @@ final class NanoPainter {
 
 	/**
 	 * Suit-down: the armour breaks into scales, face first and from the ends of the body inwards, and they run home along the strands. They are pixels of one small picture on two layers round the body
-	 * (user, 2026-12-28: the suit-down still slowed the game; as a block each they were some twenty thousand faces a frame); only one in twenty
+	 * (user, 2026-12-28: the suit-down still slowed the game; as a block each they were some twenty thousand faces a frame); only one in fourteen
 	 * flies as a piece of its own, and the suit's lights keep their blocks.
 	 */
 	private void breaking() {
@@ -881,10 +883,9 @@ final class NanoPainter {
 				double pre = NanoRig.cl(1 - (tb - t) / .16);
 				pre *= pre;
 				if (!lamp) {
-					float up = .02f * (float) pre;
 					int spot = (p.texV(c.f, ou) * 2 + c.iv) * 128 + p.texU(c.f, ou) * 2 + c.iu;
 					if (!ran[spot]) { // the scales that run past lie on top
-						flow[spot] = abgr(r + up, g + up, b + up);
+						flow[spot] = abgr(r, g, b);
 					}
 					continue;
 				}
@@ -952,8 +953,12 @@ final class NanoPainter {
 			double base = to.outer() + (.05 + .10 * NanoRig.hash(c.id, 3, 1, 9)) * lift * (onLine ? 1 : .8), h = base + .08;
 			float k = (float) lift, gy = LIFT * .8f * (GREY0 + (GREY1 - GREY0) * (float) c.n);
 			if (far || NanoRig.hash(c.id, 11, 5, 3) > FLYING) {
+				double full = (1 - .15 * lift) * (onLine ? .62 : 1) * (1 - .35 * gone);
+				if (NanoRig.hash(c.id, 7, 3, 6) > Math.max(.3, full * full)) {
+					continue; // smaller scales leave gaps: here there are fewer of them
+				}
 				float light = k * SHEEN * (float) NanoRig.hash(c.id, 5, 2, 8);
-				pixel(to, f, u, w, true, abgr(r * (1 - k) + k * gy * .95f + light, g * (1 - k) + k * gy + light, b * (1 - k) + k * gy * 1.12f + light));
+				pixel(to, f, u, w, true, abgr(r * (1 - k) + k * gy * DIM * .95f + light, g * (1 - k) + k * gy * DIM + light, b * (1 - k) + k * gy * DIM * 1.12f + light));
 				ran[(to.texV(f, true) * 2 + Mth.clamp((int) (w * 2), 0, to.fh(f) * 2 - 1)) * 128 + to.texU(f, true) * 2 + Mth.clamp((int) (u * 2), 0, to.fw(f) * 2 - 1)] = true;
 				continue;
 			}
@@ -965,7 +970,7 @@ final class NanoPainter {
 
 	/** Suit-down: does this scale still lie as it did in the finished suit? */
 	private boolean rests(int cell) {
-		return t <= NanoRig.breakTime(NanoRig.CELLS.get(cell)) - .16;
+		return t <= NanoRig.breakTime(NanoRig.CELLS.get(cell));
 	}
 
 	// ---------------------------------------------------------------- the chest unit
