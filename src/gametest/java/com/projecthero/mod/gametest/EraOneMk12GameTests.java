@@ -824,7 +824,6 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.assertFalse(IronManDamage.fireProof(p, IronManSuits.MARK_1, p.damageSources().generic()), "an ordinary hit is not stopped");
 		p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
 		h.assertFalse(IronManDamage.fireProof(p, IronManSuits.MARK_1, p.damageSources().lava()), "only with the whole suit on");
-		h.assertTrue(EraOneMk1Moves.KNOCKBACK_RESISTANCE >= 0.5, "high knockback resistance");
 		h.assertTrue(IronManSuits.MARK_1.walkSpeedBonus() == -0.10 && IronManSuits.MARK_1.strengthBonus() == 6f, "walks 10% slower, melee 6 (v0.17.7 user)");
 		leave(h, p);
 		h.succeed();

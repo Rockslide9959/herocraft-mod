@@ -91,8 +91,8 @@ public final class EraOneMk7Moves {
 	public static final String SUIT = "mark_6";
 
 	// ------------------------------------------------------------------ passives
-	/** Energy Absorption: energy-type hits are cut to this share; what is blocked fills the Absorb bar (max {@link #ABSORB_MAX}). */
-	public static final float ENERGY_ABSORB_FACTOR = 0.5f;
+	/** Energy Absorption: this share of an energy-type hit fills the Absorb bar (max {@link #ABSORB_MAX}); v0.18.11 (user): the hit itself is not cut. */
+	public static final float ENERGY_ABSORB_SHARE = 0.5f;
 	public static final float ABSORB_MAX = 50f;
 	/** Radar Stealth: hostile mobs further than this lose their target on you. */
 	public static final double RADAR_RANGE = 16.0;
@@ -483,8 +483,8 @@ public final class EraOneMk7Moves {
 	}
 
 	/**
-	 * The share of a hit on the Silver Centurion's wearer that gets through its passives / module (1 = all): Energy Absorption x0.5 on
-	 * energy damage and the raised Energy Shield x0.2 on a frontal hit. Everything blocked fills the Absorb bar. Called by
+	 * The share of a hit on the Silver Centurion's wearer that gets through its raised Energy Shield (1 = all, x0.2 on a frontal hit). Everything
+	 * blocked, and half of any energy damage, fills the Absorb bar. Called by
 	 * {@code IronManDamage} with the hit after the other suit factors; public for the gametests (mock players never fire the event).
 	 */
 	public static float incomingFactor(ServerPlayer p, IronManSuit suit, DamageSource source, float amount) {
@@ -492,10 +492,7 @@ public final class EraOneMk7Moves {
 				|| IronManIntegrity.disabled(p, SUIT) || IronManEnergy.brownedOut(p, SUIT)) {
 			return 1f;
 		}
-		float f = 1f;
-		if (energyDamage(source, p)) {
-			f *= ENERGY_ABSORB_FACTOR;
-		}
+		float f = 1f, soaked = energyDamage(source, p) ? ENERGY_ABSORB_SHARE : 0f; // v0.18.11 (user): it fills the bar, it no longer halves the hit
 		C7 s = peek(p);
 		if (s != null && s.blocking && frontal(p, source)) {
 			f *= SHIELD_BLOCK_FACTOR;
@@ -505,8 +502,8 @@ public final class EraOneMk7Moves {
 			}
 			IronManSounds.play(p, IronManSounds.SHIELD_DEFLECT, 0.7f, 1.2f);
 		}
-		if (f < 1f) {
-			addAbsorb(p, amount * (1f - f));
+		if (soaked > 0f || f < 1f) {
+			addAbsorb(p, amount * Math.max(soaked, 1f - f));
 		}
 		return f;
 	}

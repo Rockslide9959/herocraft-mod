@@ -18,8 +18,8 @@ import net.minecraft.world.entity.LivingEntity;
  * Iron Man suit damage rules + suit integrity.
  *
  * <p><b>v0.17.7 (user): one armour system for every suit</b> ({@link IronManSuit#mirrorsDamage()}). The suit absorbs
- * nothing: the wearer takes every hit normally, after the suit's armour / toughness and its Resistance (I; II in the Mk IX),
- * and integrity drops by exactly the final damage the wearer took ({@link #wearHull}). At 0 integrity the suit is disabled
+ * nothing: the wearer takes every hit normally, after the suit's armour / toughness and its Resistance ({@code SuitDefence}),
+ * and integrity drops by the final damage the wearer took times the suit's wear ({@link #wearHull}). At 0 integrity the suit is disabled
  * ({@link IronManIntegrity}) until repaired. Ultron's hits still wear the hull 10% harder ({@code UltronCombat.drainSuit}).
  * The exceptions are the two Hulkbusters: {@link HulkbusterShield} gives the suit every hit and the pilot takes none. (The
  * v0.16.1 per-suit absorb shares -- Mk I 20% ... Hulkbuster 60% -- are gone.)
@@ -176,12 +176,12 @@ public final class IronManDamage {
 		com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.onIncoming(player, source, amount);
 		// v0.16.1: the comic Energy Shields / Hydraulic Brace (a share of the hit is stopped outright)
 		float factor = IronManComicState.incomingFactor(player, suit, source);
-		// v0.17.7 (user) Mk VII Silver Centurion: Energy Absorption (energy hits x0.5) and the raised Energy Shield (frontal x0.2);
+		// v0.17.7 (user) Mk VII Silver Centurion: Energy Absorption (energy hits fill its bar, v0.18.11: no longer halved) and the raised Energy Shield (frontal x0.2);
 		// what they block fills its Absorb bar
 		factor *= com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.incomingFactor(player, suit, source, scaled * factor);
 		// v0.17.7 (user) Mk VIII Radiation Shielding: hellfire, Galactus, heat vision and boss beams x0.5
 		factor *= com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.incomingFactor(player, suit, source);
-		// v0.18.11 Mk XI Sentinel: Guard Plating (front x0.8, behind x1.2) and Guardian's Challenge (x0.7)
+		// v0.18.11 Mk XI Sentinel: Guardian's Challenge (x0.7)
 		factor *= com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.incomingFactor(player, suit, source);
 		// v0.16.7 (user): a working Hulkbuster takes the whole hit itself, like a Titan Shifter's Titan (HulkbusterShield); v0.18.11: the V2 too
 		if (HulkbusterShield.take(player, suit, source, scaled * factor)) {
@@ -221,7 +221,7 @@ public final class IronManDamage {
 
 	/**
 	 * v0.17.7 (user, one armour system): every suit but the Hulkbuster ({@link IronManSuit#mirrorsDamage()}) absorbs nothing -- the
-	 * wearer takes the hit normally and the suit's integrity drops by exactly the damage the wearer took. {@code taken} is
+	 * wearer takes the hit normally and the suit's integrity drops by what the wearer took times its wear. {@code taken} is
 	 * the FINAL damage, after armour and Resistance / Protection ({@code LivingEntityIronManHullMixin} calls this at the
 	 * return of {@code getDamageAfterMagicAbsorb}, inside {@code actuallyHurt}); absorption hearts count as damage taken.
 	 * Never below 0; at 0 the usual disabled-suit rules. Falls, starvation, drowning, suffocation, the border and /kill
@@ -241,7 +241,7 @@ public final class IronManDamage {
 		if (integrity <= 0f) {
 			return 0f;
 		}
-		float lost = Math.min(integrity, taken);
+		float lost = Math.min(integrity, taken * hullShare(suit));
 		IronManEnergy.setIntegrity(player, suitId, integrity - lost);
 		IronManIntegrity.markCombat(player);
 		if (integrity - lost <= 0f) {
@@ -251,12 +251,12 @@ public final class IronManDamage {
 	}
 
 	/**
-	 * The share of a hit (after armour) that comes off the worn suit's integrity: 1 for every suit since v0.17.7 -- the
-	 * {@link IronManSuit#mirrorsDamage()} suits lose what you take, the Hulkbuster's shield soaks the whole hit. For
+	 * The share of a hit (after armour) that comes off the worn suit's integrity ({@code SuitDefence}): the
+	 * {@link IronManSuit#mirrorsDamage()} suits lose that much of what you take, the Hulkbuster's shield soaks the whole hit. For
 	 * predictions (the JARVIS scan) and Ultron's harder drain.
 	 */
 	public static float hullShare(IronManSuit suit) {
-		return suit == null ? 0f : 1f;
+		return suit == null ? 0f : com.projecthero.mod.ironman.suit.SuitDefence.of(suit.id()).wear();
 	}
 
 	/** What the suit's integrity may soak: everything but the "no armour helps" environmental sources. */

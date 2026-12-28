@@ -195,12 +195,13 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void integrityRulesMatchTheMarkFour(GameTestHelper h) {
-		// v0.17.7 (user, one armour system): every mark loses exactly what the wearer takes
+		// v0.17.7 (user, one armour system): every mark loses its share of what the wearer takes
 		for (String id : new String[] { "mark_4", M6, M7 }) {
 			ServerPlayer p = suited(h, id);
 			float before = IronManEnergy.integrity(p, id);
-			h.assertTrue(IronManDamage.wearHull(p, p.damageSources().generic(), 10f) == 10f, id + ": 10 taken = 10 lost");
-			h.assertTrue(Math.abs(before - IronManEnergy.integrity(p, id) - 10f) < 1e-3f, id + ": integrity takes the whole 10");
+			float lost = 10f * com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear();
+			h.assertTrue(Math.abs(IronManDamage.wearHull(p, p.damageSources().generic(), 10f) - lost) < 1e-3f, id + ": 10 taken = " + lost + " lost");
+			h.assertTrue(Math.abs(before - IronManEnergy.integrity(p, id) - lost) < 1e-3f, id + ": and integrity shows it");
 			leave(h, p);
 		}
 		h.succeed();
