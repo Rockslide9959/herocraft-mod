@@ -163,6 +163,9 @@ old world before, during and after, with a restart in the middle).
 | `MachineScenes`, client `MachineFx` | Previews 8 to 12 and "He gets back up". Each Earth sees its own half: `MachineFx.clock` turns a scene's second into the preview's |
 | client `MachineClient`, `MachineModel` | The machine standing and on a back, its beam, the timer |
 
+**How fast a machine breaks** (2026-12-28): 40 seconds with nobody there (`Defence.BREAKS` 800). While whoever fell is on the way back, only the Doombots tear at it (8 a second at most). Measured over the
+30 minutes with scripted heroes: Superman and Thor hold both, at worst 37% broken, 55 falls together; Superman alone with the Superior Spider-Man's help holds them too, at worst 84%, 33 falls.
+
 A loss takes the machines away until the next Incursion; the countdown never drops under 10 minutes then. A win ends the Incursion
 (`message.projecthero.machines.saved`) and, like beating Doom in his castle, sets `IncursionState.visits`: from then on sneaking and using a Multiverse
 Gate opens a way to his Earth while no Incursion runs, and a gate on his square leads back. While both machines run the countdown stands still.

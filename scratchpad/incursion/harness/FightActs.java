@@ -217,6 +217,9 @@ final class FightActs {
 			return;
 		}
 		for (Bot b : List.copyOf(BOTS)) {
+			if (defence) {
+				b.p.hasChangedDimension(); // see above: without it whoever joined on the other Earth can't be hurt
+			}
 			b.p.doTick();
 			act(server, b);
 		}
@@ -399,6 +402,11 @@ final class FightActs {
 				System.out.println("[HARNESS] goes to side " + (1 - s) + " at " + t / 20);
 				return;
 			}
+		}
+		if (defence && gate(p.level() == server.overworld() ? 0 : 1) instanceof Entity g && g.distanceTo(p) < 5) { // nobody walks through it by mistake
+			Vec3 off = p.position().subtract(g.position()).multiply(1, 0, 1);
+			off = g.position().add((off.lengthSqr() < .01 ? new Vec3(1, 0, 0) : off.normalize()).scale(5.1));
+			p.setPos(off.x, p.getY(), off.z);
 		}
 		boolean dodge = dodges(b);
 		Vec3 stay = dodge ? null : source(b);
