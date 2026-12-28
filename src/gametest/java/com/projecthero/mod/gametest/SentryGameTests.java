@@ -738,6 +738,12 @@ public class SentryGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void skyDragCarriesThenSlams(GameTestHelper helper) {
+		// a floor right under him: a mock player never falls, and the drag only grinds along the ground
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 5; z++) {
+				helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.STONE);
+			}
+		}
 		ServerPlayer p = sentry(helper, 1.5, 2);
 		Zombie z = zombie(helper, 3.2, 2, 190);
 		look(p, z);
