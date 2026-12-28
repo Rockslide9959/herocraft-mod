@@ -222,6 +222,7 @@ public final class Battleworld {
 			Cinematics.stop(p);
 			ClosedWorld.settle(p, st);
 		}
+		com.projecthero.mod.incursion.Incursion.sync(server);
 	}
 
 	/** Doom is beaten (or an operator says so): everybody goes home. */

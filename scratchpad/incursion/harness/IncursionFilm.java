@@ -69,7 +69,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionFilm::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(900_000L);
+				Thread.sleep(what.equals("story") ? 3_000_000L : 900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}

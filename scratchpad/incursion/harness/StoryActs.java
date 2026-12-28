@@ -142,6 +142,9 @@ final class StoryActs {
 				return;
 			}
 		} else {
+			if (dead) {
+				gear(p);
+			}
 			dead = false;
 		}
 		last = p.position();
