@@ -33,9 +33,11 @@ import net.minecraft.world.phys.Vec3;
 public class SpiderBotEntity extends PathfinderMob {
 	public static final int WEBS = 0, BLINDS = 1, BLOWS = 2, LIFE = 360;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(SpiderBotEntity.class, EntityDataSerializers.INT);
+	/** It hovers up to somebody in the air. */
+	private static final EntityDataAccessor<Boolean> HOVERS = SynchedEntityData.defineId(SpiderBotEntity.class, EntityDataSerializers.BOOLEAN);
 	private UUID owner;
 	private boolean friendly;
-	private int flying;
+	private int flying, fuel = 90;
 
 	public SpiderBotEntity(EntityType<? extends SpiderBotEntity> type, Level level) {
 		super(type, level);
@@ -68,7 +70,16 @@ public class SpiderBotEntity extends PathfinderMob {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
 		super.defineSynchedData(b);
-		b.define(KIND, WEBS);
+		b.define(KIND, WEBS).define(HOVERS, false);
+	}
+
+	public boolean hovers() {
+		return entityData.get(HOVERS);
+	}
+
+	/** One of {@code who}'s. */
+	boolean of(Entity who) {
+		return who.getUUID().equals(owner);
 	}
 
 	private boolean prey(LivingEntity e) {
@@ -85,11 +96,12 @@ public class SpiderBotEntity extends PathfinderMob {
 		if (!(level() instanceof ServerLevel level)) {
 			return;
 		}
-		if (tickCount > LIFE || owner() == null) {
+		if (tickCount > LIFE || !(owner() instanceof LivingEntity o1) || o1 instanceof SuperiorEntity s1 && (s1.mood() == SuperiorEntity.BEATEN || s1.mood() == SuperiorEntity.DOWNED)) {
 			DoomFx.forced(level, ParticleTypes.SMOKE, position(), 6, 0.2, 0.02);
 			discard();
 			return;
 		}
+		resetFallDistance();
 		if (flying > 0) {
 			SuperiorEntity s = level.getEntitiesOfClass(SuperiorEntity.class, getBoundingBox().inflate(0.7).expandTowards(getDeltaMovement()), e -> !friendly).stream().findFirst().orElse(null);
 			if (s != null) {
@@ -103,13 +115,26 @@ public class SpiderBotEntity extends PathfinderMob {
 			return;
 		}
 		if (tickCount % 5 == 0 || getTarget() == null) {
-			setTarget(level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(24, 8, 24), this::prey).stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null));
+			setTarget(level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(24, 20, 24), this::prey).stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null));
 		}
 		LivingEntity t = getTarget();
+		boolean up = t != null && tickCount > 14 && fuel > 0 && !t.onGround() && t.getY() - getY() > (hovers() ? -1 : 2.5);
+		if (up != hovers()) {
+			entityData.set(HOVERS, up);
+			setNoGravity(up);
+		}
 		if (t == null) {
 			return;
 		}
-		if (tickCount % 4 == 0) {
+		if (up) {
+			fuel--;
+			getNavigation().stop();
+			Vec3 way = t.position().add(0, t.getBbHeight() * 0.4, 0).subtract(position());
+			setDeltaMovement(getDeltaMovement().scale(0.7).add(way.normalize().scale(0.17)));
+			if (fuel % 3 == 0) {
+				DoomFx.forced(level, ParticleTypes.SMALL_FLAME, position(), 1, 0.05, 0.01);
+			}
+		} else if (tickCount % 4 == 0) {
 			getNavigation().moveTo(t, 1.1);
 		}
 		if (tickCount > 14 && distanceToSqr(t) < 1.9 + t.getBbWidth()) {
@@ -119,7 +144,7 @@ public class SpiderBotEntity extends PathfinderMob {
 				LivingEntity o = (LivingEntity) owner();
 				for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(2.2), this::prey)) {
 					if (o instanceof SuperiorEntity s) {
-						s.strike(e, 6);
+						s.strike(e, 11);
 					} else {
 						e.hurt(o instanceof Player p ? damageSources().playerAttack(p) : damageSources().generic(), 9);
 					}
@@ -147,6 +172,8 @@ public class SpiderBotEntity extends PathfinderMob {
 		if (source.getEntity() instanceof LivingEntity by && by != owner() && !(by instanceof SuperiorEntity)) {
 			Vec3 v = source.getDirectEntity() == by ? by.getLookAngle() : source.getDirectEntity() == null ? by.getLookAngle() : source.getDirectEntity().getDeltaMovement().normalize();
 			getNavigation().stop();
+			entityData.set(HOVERS, false);
+			setNoGravity(false);
 			flying = 40;
 			setDeltaMovement(v.scale(1.5).add(0, 0.22, 0));
 			hurtMarked = true;

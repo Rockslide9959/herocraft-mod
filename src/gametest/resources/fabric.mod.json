@@ -492,6 +492,7 @@
       "com.projecthero.mod.gametest.DoomsdayGameTests",
       "com.projecthero.mod.gametest.DoctorDoomGameTests",
       "com.projecthero.mod.gametest.IncursionGameTests",
+      "com.projecthero.mod.gametest.SuperiorGameTests",
       "com.projecthero.mod.gametest.DoctorDoomRevampGameTests",
       "com.projecthero.mod.gametest.DoomArmourGameTests",
       "com.projecthero.mod.gametest.PowerDampenerGameTests",

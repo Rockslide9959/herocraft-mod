@@ -9,6 +9,7 @@ public final class IncursionConfig {
 					"pairHealth", "pairHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter",
 					"superiorHelpsChance", "superiorHealth", "superiorHealthPerExtraFighter", "superiorAllyHealth")
 			.introduce(1, "v0.18.11 The Incursion")
+			.reset(3, "v0.18.11 the Superior Spider-Man's new fight: health 900 -> 2400, 400 -> 1000 for each further player", "superiorHealth", "superiorHealthPerExtraFighter")
 			.build();
 
 	private static IncursionConfig instance = new IncursionConfig();
@@ -52,8 +53,8 @@ public final class IncursionConfig {
 	public boolean otherEarth = true;
 	/** How likely the Superior Spider-Man sides with the players, 0 to 1; thrown once per Incursion. */
 	public double superiorHelpsChance = 0.5;
-	public double superiorHealth = 900;
-	public double superiorHealthPerExtraFighter = 400;
+	public double superiorHealth = 2400;
+	public double superiorHealthPerExtraFighter = 1000;
 	/** On the players' side. */
 	public double superiorAllyHealth = 200;
 

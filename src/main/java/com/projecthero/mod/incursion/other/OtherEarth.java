@@ -61,6 +61,9 @@ public final class OtherEarth {
 	public static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION, ProjectHeroMod.id("other_earth"));
 	/** Where each of them goes when they leave. */
 	public static final AttachmentType<GlobalPos> BACK = AttachmentRegistry.create(ProjectHeroMod.id("other_earth_back"), b -> b.persistent(GlobalPos.CODEC).copyOnDeath());
+	/** The roof glows for them: they are here, and he hasn't answered yet. */
+	public static final AttachmentType<Boolean> GUIDED = AttachmentRegistry.create(ProjectHeroMod.id("other_earth_guided"),
+			b -> b.initializer(() -> false).syncWith(net.minecraft.network.codec.ByteBufCodecs.BOOL, net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate.targetOnly()));
 	/** His Earth as seen from space: its middle, and how big it is. */
 	public static final Vec3 IN_SPACE = new Vec3(0, 1400, 0);
 	public static final double RADIUS = 260;
@@ -311,6 +314,9 @@ public final class OtherEarth {
 		return true;
 	}
 
+	/** What somebody is told who arrives: under an empty title, and in the chat. Only where to go. */
+	public static final String[] ARRIVAL = { "title.projecthero.other_earth.sub", "message.projecthero.other_earth.look" };
+
 	private static void title(ServerPlayer p, Component title, Component sub) {
 		p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
 		p.connection.send(new ClientboundSetSubtitleTextPacket(sub));
@@ -359,9 +365,13 @@ public final class OtherEarth {
 			}
 			edge(p, plan(server));
 			lift(p, plan(server));
-			if (TOLD.add(p.getUUID())) {
-				title(p, Component.translatable("title.projecthero.other_earth").withStyle(ChatFormatting.RED), Component.translatable("title.projecthero.other_earth.sub"));
-				p.sendSystemMessage(Component.translatable("message.projecthero.other_earth.look").withStyle(ChatFormatting.GRAY));
+			boolean guide = guides(server);
+			if (p.getAttachedOrElse(GUIDED, false) != guide) {
+				p.setAttached(GUIDED, guide);
+			}
+			if (guide && TOLD.add(p.getUUID())) {
+				title(p, Component.empty(), Component.translatable(ARRIVAL[0]).withStyle(ChatFormatting.RED));
+				p.sendSystemMessage(Component.translatable(ARRIVAL[1]).withStyle(ChatFormatting.GRAY));
 			}
 		}
 		if (visit && server.getTickCount() % 400 == 0) { // the way back stands open
@@ -379,6 +389,11 @@ public final class OtherEarth {
 		if (open && server.getTickCount() % 10 == 0) {
 			watch(level, st, plan(server));
 		}
+	}
+
+	/** There is somebody on that roof they haven't heard yet: it glows until he has given his answer. */
+	public static boolean guides(MinecraftServer server) {
+		return open(server) && IncursionState.get(server).answer == 0;
 	}
 
 	private static void edge(ServerPlayer p, OtherPlan plan) {

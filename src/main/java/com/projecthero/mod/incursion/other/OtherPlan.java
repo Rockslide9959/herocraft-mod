@@ -109,6 +109,11 @@ public final class OtherPlan {
 		return new Vec3(roof.getX() + 0.5 + x, roof.getY() + y, roof.getZ() + 0.5 + z);
 	}
 
+	/** The foot of the sign over his deck, where he hangs before he answers: the only thing up there a web holds on to. */
+	public Vec3 sign() {
+		return onRoof(-3.5, 10, -4);
+	}
+
 	/** The laboratory, the deck and the square stand; the rest of the City may be fought over. */
 	public boolean guarded(BlockPos p) {
 		int x = p.getX() - roof.getX(), z = p.getZ() - roof.getZ();
