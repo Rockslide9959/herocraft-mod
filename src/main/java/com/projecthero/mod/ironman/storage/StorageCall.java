@@ -22,7 +22,7 @@ import com.projecthero.mod.ironman.gear.StarkGear;
 import com.projecthero.mod.ironman.suit.EraThree;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
-import com.projecthero.mod.ironman.suit.IronManSuitUpSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
 import com.projecthero.mod.ironman.suit.StarboundCall;
