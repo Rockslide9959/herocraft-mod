@@ -732,7 +732,7 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 		}
 		for (ServerPlayer sp : aboard) {
 			for (var dim : List.of(to.dimension(), SpaceDimensions.SPACE)) {
-				if (com.projecthero.mod.server.DimensionLocks.blocks(getServer(), sp, dim)) {
+				if (com.projecthero.mod.server.DimensionLocks.lockedUntil(getServer(), dim) != null && !com.projecthero.mod.server.DimensionLocks.bypasses(sp)) {
 					return com.projecthero.mod.server.DimensionLocks.message(getServer(), dim);
 				}
 			}

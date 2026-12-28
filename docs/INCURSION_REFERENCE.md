@@ -28,7 +28,8 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
   - The timing is judged on the player's computer; the server only checks that an answer is possible, counts each note once and takes 8 s of silence as a miss.
   - `Holding` sets `IncursionState.pace` (one 0.5, two or more 0.25) and `lift` (only to look at). No boss, bot or patrol may choose a holder (`BossTargets`, `LatveriaDefence`). A hit costs 8 strength but never ends it.
   - It ends when they are thrown down, let go, die, log out, lose the power or leave the place, or when the machines start or the Incursion ends. The landing never hurts. Then 3 minutes of rest (saved), except after letting go within 15 s or when the Incursion ended it.
-- **Space is closed** from the opening until it is over (`ClosedSpace`, asked by `DimensionLocks`). `ClosedSpace.OUT` remembers who is out there; they may stay and come back. Past the top of our sky (Y 2988) one falls out of the other Earth's, and past Y 900 there one falls out of ours (`OtherEarth.over`); the landing never hurts.
+- The money of Battleworld is called **Doom Tokens** (user, 2026-12-28; before: Doom Marks). The item id `doom_mark`, saved fields and guide keys keep the old word.
+- **Space stays open** all the time (user, 2026-12-28; it was closed for a few hours of development). The other Earth hangs at `OtherEarth.IN_SPACE`; one flies into it and out of it again (`OtherEarth.travel`), or takes the Shard's gate. A fall out of its sky never hurts (`OtherEarth.FALLING`). Whoever is in space when the Earths meet sees the crash and wakes in Battleworld like everybody else; `ClosedWorld.HOME` brings them back to the same place in space.
 - At the end the Earths collide (part 4). With `battleworld` off the other Earth drifts past instead, and the Gate rests for 3 days.
 - A scene that is cut short (restart, everybody leaves) counts as seen: the countdown starts.
 - Heliodor is not saved. She stands at the gate's place while a player is within 36 blocks, slips away when all are gone, and comes back
@@ -60,7 +61,7 @@ defence of both Earths (6). Part 7 played it through alone (harness modes `story
 - `IncursionState.castle` (HELIODOR, PAIR, THRONE) and `doomLeft` are saved, the fighters are not. Everybody out: he sits down again and gets 10% back.
 - A witch who kneels alone for 45 s is raised by Doom once with half her health. Both down at once ends it.
 - When Emerald holds somebody in crystal, Amethyst answers with the dead. Whoever enters the hall too early is put out.
-- Falling: no death. Outside about 1500 blocks back, in the castle's zone during the countdown only to the road. 2 hearts, everything kept.
+- A deadly blow (`LatveriaDefence.falls`): thrown out, outside about 1500 blocks back, in the castle's zone during the countdown only to the road; 2 hearts, everything kept. **At most once in 10 minutes for each player** (`SPARED`, `spares`; user, 2026-12-28); otherwise a normal death by the world's rules, and powers that refuse death may do so. The user wants no hint of this anywhere in the game: no text, bar or Guidebook line.
 - Beating Doom in the castle ends the Incursion (`message.projecthero.incursion.stopped`), plays scene 14 and gives shard, tally, experience and, once, the trophy.
 
 ## Doom (`IncursionDoomEntity`)

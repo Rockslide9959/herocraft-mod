@@ -40,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.18.11 The Incursion, part 3: Doom's castle while the other Earth is on its way. Heliodor holds the way to the bridge; Emerald and Amethyst
  * fight together in the courtyard, and Doom restores one who falls long before her sister; then he receives the players on his throne and fights
  * with all four stages. Beating him stops the Incursion. How far they got ({@link IncursionState#castle}) and how much of him is left are saved;
- * the fighters themselves aren't. Falling here throws you to the edge of the land, not 1500 blocks away.
+ * the fighters themselves aren't. Whoever is thrown out here lands at the edge of the land, not 1500 blocks away.
  */
 public final class LatveriaCastle {
 	/** {@link IncursionState#castle}: who stands in the way. */

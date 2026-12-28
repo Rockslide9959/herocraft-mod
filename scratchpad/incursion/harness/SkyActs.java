@@ -107,18 +107,6 @@ final class SkyActs {
 			IncursionFilm.server(p -> p.connection.teleport(p.getX(), p.getY(), p.getZ(), 60, -90));
 		});
 		IncursionFilm.at(30, () -> IncursionFilm.shot("f_straight_up"));
-		IncursionFilm.at(5, () -> IncursionFilm.server(p -> {
-			p.getAbilities().mayfly = p.getAbilities().flying = false;
-			p.connection.teleport(p.getX(), 2989.5, p.getZ(), 60, -60);
-		}));
-		IncursionFilm.at(4, () -> where("just after the top of the sky"));
-		IncursionFilm.at(60, () -> IncursionFilm.shot("g_falling_there"));
-		IncursionFilm.at(500, () -> where("landed there"));
-		IncursionFilm.at(5, () -> IncursionFilm.server(p -> p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0, -70)));
-		IncursionFilm.at(40, () -> IncursionFilm.shot("h_ours_from_there"));
-		IncursionFilm.at(5, () -> IncursionFilm.server(p -> p.connection.teleport(p.getX(), OtherEarth.CEILING + 2, p.getZ(), 0, 10)));
-		IncursionFilm.at(4, () -> where("just after the top of theirs"));
-		IncursionFilm.at(700, () -> where("landed at home"));
 		IncursionFilm.at(5, () -> IncursionFilm.server(p -> p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() + .5, 60, -40)));
 		IncursionFilm.at(20, () -> {
 			day(4, 20000, 5000);
@@ -141,6 +129,94 @@ final class SkyActs {
 		});
 		IncursionFilm.at(60, () -> IncursionFilm.film("j_the_crash", 1, 14));
 		IncursionFilm.at(230, IncursionFilm::stop);
+		IncursionFilm.at(20, () -> {
+			System.out.println("[HARNESS] done");
+			IncursionFilm.mc.stop();
+		});
+	}
+
+	private static void fly(double x, double y, double z, float yaw, float pitch) {
+		IncursionFilm.server(p -> {
+			p.connection.teleport(x, y, z, yaw, pitch);
+			com.projecthero.mod.kryptonian.KryptonianFlight.start(p);
+		});
+		IncursionFilm.mc.options.keyUp.setDown(true);
+	}
+
+	/** Up to space during an Incursion, over to the other Earth, out again and home; then the Earths meet while they are in space. */
+	static void trip() {
+		IncursionFilm.at(20, () -> {
+			for (String c : new String[] { "gamerule doMobSpawning false", "gamerule projectheroSpawnCallings false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "time set 5000", "kill @e[type=!player]" }) {
+				IncursionFilm.cmd(c);
+			}
+			IncursionFilm.server(p -> {
+				base = p.blockPosition();
+				p.setGameMode(GameType.SURVIVAL);
+				Incursion.start(p.serverLevel(), base.offset(0, 0, 30), Direction.SOUTH);
+			});
+		});
+		IncursionFilm.at(20, () -> IncursionFilm.cmd("projecthero raid advancetimer incursion"));
+		IncursionFilm.at(30, () -> {
+			IncursionFilm.server(p -> {
+				com.projecthero.mod.cinematic.Cinematics.stop(p);
+				IncursionState.get(p.server).witchBeaten = true;
+				var k = new com.projecthero.mod.kryptonian.data.KryptonianState();
+				k.hasPower = true;
+				k.solar = 100;
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.KRYPTONIAN_STATE, k);
+			});
+			day(4, 9000, 5000);
+		});
+		IncursionFilm.at(200, () -> {
+			IncursionFilm.mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			IncursionFilm.server(p -> {
+				IncursionState st = IncursionState.get(p.server);
+				for (double y : new double[] { 200, com.projecthero.mod.incursion.hold.HoldRules.halfWay(st.remaining, st.total) + 5, 2500, 2980 }) {
+					p.setPos(p.getX(), y, p.getZ());
+					System.out.println("[HARNESS] holding at " + Math.round(y) + ": " + com.projecthero.mod.incursion.hold.HoldRules.offer(p, st.remaining, st.total));
+				}
+			});
+			fly(base.getX() + .5, 2900, base.getZ() + .5, 0, -88);
+		});
+		IncursionFilm.at(10, () -> IncursionFilm.film("t1_up_to_space", 1.5, 12));
+		IncursionFilm.at(160, () -> where("flew up"));
+		IncursionFilm.at(2, IncursionFilm::stop);
+		IncursionFilm.at(5, () -> fly(OtherEarth.IN_SPACE.x, OtherEarth.IN_SPACE.y, OtherEarth.IN_SPACE.z + OtherEarth.RADIUS + 160, 180, 0));
+		IncursionFilm.at(8, () -> IncursionFilm.film("t2_into_it", 1.5, 12));
+		IncursionFilm.at(180, () -> {
+			where("flew into it");
+			IncursionFilm.mc.options.keyUp.setDown(false);
+			IncursionFilm.server(p -> com.projecthero.mod.kryptonian.KryptonianFlight.stop(p, true));
+		});
+		IncursionFilm.at(60, IncursionFilm::stop);
+		IncursionFilm.at(700, () -> where("landed there"));
+		IncursionFilm.at(5, () -> IncursionFilm.server(p -> IncursionFilm.mc.execute(() -> fly(p.getX(), OtherEarth.CEILING - 60, p.getZ(), 0, -88))));
+		IncursionFilm.at(160, () -> where("flew out of its sky"));
+		IncursionFilm.at(5, () -> fly(300, 60, 300, 0, 88));
+		IncursionFilm.at(160, () -> {
+			where("flew home");
+			IncursionFilm.mc.options.keyUp.setDown(false);
+		});
+		IncursionFilm.at(10, () -> IncursionFilm.server(p -> p.teleportTo(p.server.getLevel(SpaceDimensions.SPACE), 300, 500, 300, 0, 0)));
+		IncursionFilm.at(60, () -> {
+			where("before the crash");
+			IncursionFilm.server(p -> {
+				IncursionState.get(p.server).remaining = 40;
+				Incursion.sync(p.server);
+			});
+			IncursionFilm.film("t3_crash_from_space", 1, 10);
+		});
+		IncursionFilm.at(420, IncursionFilm::stop);
+		IncursionFilm.at(600, () -> where("after the crash"));
+		IncursionFilm.at(5, () -> IncursionFilm.server(p -> {
+			com.projecthero.mod.cinematic.Cinematics.stop(p);
+			com.projecthero.mod.incursion.battleworld.Battleworld.finish(p.server);
+		}));
+		IncursionFilm.at(300, () -> {
+			IncursionFilm.server(p -> com.projecthero.mod.cinematic.Cinematics.stop(p));
+			where("the old world is back");
+		});
+		IncursionFilm.at(60, () -> where("and a little later"));
 		IncursionFilm.at(20, () -> {
 			System.out.println("[HARNESS] done");
 			IncursionFilm.mc.stop();
