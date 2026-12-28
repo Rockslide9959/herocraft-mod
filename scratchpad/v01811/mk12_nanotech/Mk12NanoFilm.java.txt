@@ -65,6 +65,9 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		if (System.getProperty("nanoperf") != null) {
+			return; // a perf run of the same jar
+		}
 		Path flag = Path.of("mk12nano.flag");
 		String given = System.getProperty("mk12film");
 		if (given == null && !Files.exists(flag)) {
@@ -273,7 +276,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			wear(p, "mark_12");
 			NanoUnit.fold(p);
 			NanoClip c = NanoClip.of(p);
-			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, new NanoClip(false, c.kind(), c.start() - 58, 0L, 0f, false));
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, new NanoClip(false, c.kind(), c.start() - Math.round(NanoClip.DOWN_DONE * 20) - 4, 0L, 0f, false));
 			NanoUnit.tick(p);
 		}
 		p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.idle(true));
@@ -346,17 +349,18 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP, NanoClip.IDLE);
 		});
 		Runnable unit = () -> server(mc, Mk12NanoFilm::ready);
-		take(mc, "up_front", "Mk XII nanotech suit-up", 120, () -> { third(mc, 28, 2.75, 1.4, .98); unit.run(); }, up);
+		take(mc, "up_front", "Mk XII nanotech suit-up", 100, () -> { third(mc, 28, 2.75, 1.4, .98); unit.run(); }, up);
 		take(mc, "up_side", "", 112, () -> { third(mc, 80, 1.75, 1.6, 1.3); unit.run(); }, up);
-		take(mc, "up_pixels", "", 106, () -> { third(mc, 26, 2.45, 1.25, .78); unit.run(); }, up);
+		take(mc, "under_close", "Under-armour, close", 70, () -> { third(mc, 26, 1.75, 1.45, 1.12); unit.run(); }, up);
+		take(mc, "under_down", "Under-armour going, close", 90, () -> { third(mc, 26, 1.75, 1.45, 1.12); worn.run(); }, down);
 		take(mc, "up_pixels_back", "", 106, () -> { third(mc, 206, 2.45, 1.35, .78); unit.run(); }, up);
 		take(mc, "up_back", "From behind", 112, () -> { third(mc, 205, 2.75, 1.55, .98); unit.run(); }, up);
 		take(mc, "up_close", "Close up", 112, () -> { third(mc, 24, 1.65, 1.6, 1.38); unit.run(); }, up);
 		take(mc, "up_first", "First person", 112, () -> { first(mc, 8); unit.run(); }, up);
-		take(mc, "down_front", "Suit-down", 72, () -> { third(mc, 28, 2.75, 1.4, .98); worn.run(); }, down);
-		take(mc, "down_back", "Suit-down from behind", 72, () -> { third(mc, 205, 2.75, 1.55, .98); worn.run(); }, down);
-		take(mc, "down_first", "Suit-down, first person", 66, () -> { first(mc, 8); worn.run(); }, down);
-		take(mc, "combat", "In a fight: 1.8 s", 60, () -> {
+		take(mc, "down_front", "Suit-down", 100, () -> { third(mc, 28, 2.75, 1.4, .98); worn.run(); }, down);
+		take(mc, "down_back", "Suit-down from behind", 100, () -> { third(mc, 205, 2.75, 1.55, .98); worn.run(); }, down);
+		take(mc, "down_first", "Suit-down, first person", 96, () -> { first(mc, 8); worn.run(); }, down);
+		take(mc, "combat", "In a fight: 1.7 s", 60, () -> {
 			third(mc, 40, 3.2, 1.6, 1.0);
 			unit.run();
 			server(mc, p -> {
@@ -536,7 +540,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 			}
 		}));
 		String[] lights = only.contains("quick") ? new String[] { "day" } : new String[] { "day", "night", "torch", "shade" };
-		double[] moments = { -1, 1.05, 1.50, 1.80, 2.40, 3.02, 3.80, 10 };
+		double[] moments = { -1, .85, 1.28, 1.60, 2.38, 2.90, 3.50, 10 };
 		int t = t0 + 40;
 		for (int l = 0; l < lights.length; l++) {
 			int li = l;

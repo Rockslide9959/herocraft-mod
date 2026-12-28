@@ -9,9 +9,9 @@ import com.projecthero.mod.armor.SuperheroArmorItem;
 import com.projecthero.mod.client.fpbody.CullingBufferSource;
 import com.projecthero.mod.client.fpbody.FirstPersonBody;
 import com.projecthero.mod.client.ironman.IronManBattleDamage;
-import com.projecthero.mod.client.ironman.IronManMk5CloakClient;
 import com.projecthero.mod.client.ironman.IronManSkinSuits;
 import com.projecthero.mod.ironman.SuitCloak;
+import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.nano.NanoClip;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -24,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -31,15 +32,20 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
+
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.renderer.GeoArmorRenderer;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -51,7 +57,7 @@ import java.util.Map;
  */
 public final class NanoView {
 	/** From here on the worn suit's own model draws: every plate is home and the eyes have caught. */
-	private static final float WORN_FROM = 5.0f;
+	static final float WORN_FROM = NanoClip.UP_DONE;
 	private static final double FAR = 24.0;
 	private static final ResourceLocation WHITE = ProjectHeroMod.id("textures/entity/mutation/white.png");
 	private static final ResourceLocation SOFT = ProjectHeroMod.id("textures/misc/repulsor_palm_glow.png");
@@ -60,8 +66,10 @@ public final class NanoView {
 
 	/** Player id -> the clip's start and the time already heard. */
 	private static final Map<Integer, float[]> HEARD = new HashMap<>();
+	/** Player id -> the clip ({@link #key}) and how far its clock has come. */
+	private static final Map<Integer, double[]> CLOCK = new HashMap<>();
 	private static final ResourceLocation HALO = ProjectHeroMod.id("textures/misc/nano_halo.png");
-	private static final Map<ResourceLocation, int[]> PIXELS = new HashMap<>();
+	private static final Map<ResourceLocation, Picture> PIXELS = new HashMap<>();
 	/** Pictures that were not there yet, and when to look again (ms). */
 	private static final Map<ResourceLocation, Long> LATER = new HashMap<>();
 	/** Player id -> what is kept of their clip. */
@@ -73,7 +81,10 @@ public final class NanoView {
 	public static void initialize() {
 		Util.backgroundExecutor().execute(() -> {
 			NanoRig.load();
-			NanoUndersuit.load();
+			NanoSkin.load();
+			NanoPainter.load();
+			NanoBody.load();
+			NanoSounds.load();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(NanoView::tick);
 		HudRenderCallback.EVENT.register(NanoView::visor);
@@ -86,6 +97,7 @@ public final class NanoView {
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
 			c.execute(() -> {
 				HEARD.clear();
+				CLOCK.clear();
 				forget();
 			});
 		});
@@ -96,8 +108,20 @@ public final class NanoView {
 		return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 	}
 
+	/** The clip's clock. The server sets the world's clock right once a second: where that is a step back, the clip waits instead of jumping back. */
 	private static float time(Player p, NanoClip c, float partial) {
-		return c.time(p.level().getGameTime() + (double) partial);
+		float t = c.time(p.level().getGameTime() + (double) partial);
+		if (!c.active()) {
+			return t;
+		}
+		double[] was = CLOCK.computeIfAbsent(p.getId(), k -> new double[2]);
+		if (was[0] != key(c)) {
+			was[0] = key(c);
+		} else if (t < was[1] && t > was[1] - .5) {
+			return (float) was[1];
+		}
+		was[1] = t;
+		return t;
 	}
 
 	/** Is the suit growing on or running off right now (first person watches it from the wearer's own body)? */
@@ -132,7 +156,7 @@ public final class NanoView {
 	/** Is the helmet not shut yet, or already gone (its display stays dark)? */
 	public static boolean visorOff(Player p) {
 		NanoClip c = NanoClip.of(p);
-		return c.active() && (!c.up() || time(p, c, partial()) < NanoRig.EYES + .1);
+		return c.active() && (!c.up() || time(p, c, partial()) < NanoRig.EYES + .08);
 	}
 
 	/** Does the unit sit where Tony's own reactor would show? */
@@ -147,6 +171,7 @@ public final class NanoView {
 	private static void tick(Minecraft mc) {
 		if (mc.level == null) {
 			HEARD.clear();
+			CLOCK.clear();
 			if (!BODIES.isEmpty()) {
 				forget();
 			}
@@ -159,6 +184,7 @@ public final class NanoView {
 			NanoClip c = NanoClip.of(p);
 			if (!c.active()) {
 				HEARD.remove(p.getId());
+				CLOCK.remove(p.getId());
 				NanoBody b = c.unit() ? BODIES.get(p.getId()) : BODIES.remove(p.getId());
 				if (b != null) {
 					b.rest();
@@ -175,12 +201,8 @@ public final class NanoView {
 				HEARD.put(p.getId(), was);
 			}
 			if (now > was[1]) {
-				NanoSounds.load();
 				if (!p.isInvisible() && now < c.end() + 1f && (p == mc.player || !SuitCloak.hides(p))) { // a cloaked suit gives nothing away to others
 					NanoSounds.play(p, c, was[1], now);
-					if (c.up() && was[1] < NanoRig.CLOAK0 && now >= NanoRig.CLOAK0) {
-						IronManMk5CloakClient.ripple(p); // the suit tries its cloak once
-					}
 				}
 				was[1] = now;
 			}
@@ -194,6 +216,7 @@ public final class NanoView {
 		});
 		if (HEARD.size() > 64) {
 			HEARD.keySet().removeIf(id -> mc.level.getEntity(id) == null);
+			CLOCK.keySet().removeIf(id -> mc.level.getEntity(id) == null);
 		}
 	}
 
@@ -229,15 +252,15 @@ public final class NanoView {
 			if (clip) {
 				// small in the HUD, or far away: larger scales, no sides. In a menu the player is large
 				boolean far = eye.world ? p != mc.player && p.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > FAR * FAR : mc.screen == null;
-				int[] suit = pixels(IronManBattleDamage.firstPersonTexture(p, "mark_12", SUIT)), glow = pixels(GLOW);
+				Picture suit = pixels(IronManBattleDamage.firstPersonTexture(p, "mark_12", SUIT)), glow = pixels(GLOW), own = pixels(p.getSkin().texture());
 				if (suit == null || glow == null) {
 					return;
 				}
-				mesh = body.now(key(c), eye, t, c.up() ? WORN_FROM : c.end(), !c.up(), slim, far, inside != null, suit, glow, pixels(p.getSkin().texture()), shown(p));
+				mesh = body.now(key(c), eye, t, c.up() ? WORN_FROM : c.end(), !c.up(), slim, far, inside != null, suit.small, glow.small, own == null ? null : own.small, shown(p));
 				if (mesh == null) {
 					return;
 				}
-				picture = body.atlas(suit);
+				picture = body.atlas(suit.small);
 			} else {
 				// over a worn chestplate the unit sits on the metal
 				clear = p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? 0.85 : 0;
@@ -270,16 +293,18 @@ public final class NanoView {
 
 	// ---------------------------------------------------------------- the wearer's skin
 
-	/** The skin the game is about to draw this player with: {@code own}, or its picture with holes while the clip runs. */
+	/** The skin the game is about to draw this player with: {@code own}, or its copy with the under-armour on it while the clip runs. */
 	public static ResourceLocation skin(AbstractClientPlayer p, ResourceLocation own) {
 		if (!skinShows(p)) {
 			return own;
 		}
-		int[] skin = pixels(own);
+		Picture skin = pixels(own);
 		if (skin == null) {
 			return own;
 		}
-		return BODIES.computeIfAbsent(p.getId(), NanoBody::new).skin(skin, IronManSkinSuits.slim(p));
+		NanoClip c = NanoClip.of(p);
+		ResourceLocation to = BODIES.computeIfAbsent(p.getId(), NanoBody::new).skin.at(key(c), time(p, c, partial()), !c.up(), skin, IronManSkinSuits.slim(p));
+		return to == null ? own : to;
 	}
 
 	private static void forget() {
@@ -287,10 +312,12 @@ public final class NanoView {
 		BODIES.clear();
 		PIXELS.clear();
 		LATER.clear();
+		NanoSkin.forget();
 	}
 
 	/** Reads the pictures a clip of this player will need, one a tick. */
 	private static void fetch(AbstractClientPlayer p) {
+		NanoSkin.paint(IronManSkinSuits.slim(p));
 		ResourceLocation[] all = { SUIT, GLOW, IronManBattleDamage.firstPersonTexture(p, "mark_12", SUIT), p.getSkin().texture() };
 		for (ResourceLocation id : all) {
 			if (!PIXELS.containsKey(id) && Util.getMillis() >= LATER.getOrDefault(id, 0L)) {
@@ -298,11 +325,91 @@ public final class NanoView {
 				return;
 			}
 		}
+		if (warmed < 4) {
+			warm(p, warmed++);
+		}
 	}
 
-	/** A texture's colours as 64 x 64 ARGB, read back from the graphics card (skins and battered suits have no file); null while it isn't there yet. */
-	private static int @Nullable [] pixels(ResourceLocation id) {
-		int[] known = PIXELS.get(id);
+	/** How many of the worn suit's four pieces have been drawn for nobody. */
+	private static int warmed;
+
+	/** Draws a piece of the worn suit into nothing, before any clip: its model is loaded then, and not in the moment it takes over from the nanotech. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void warm(AbstractClientPlayer p, int i) {
+		try {
+			ArmorItem.Type type = ArmorItem.Type.values()[i];
+			ItemStack stack = new ItemStack(IronManItems.armor("mark_12", type));
+			HumanoidModel<AbstractClientPlayer> body = new HumanoidModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_INNER_ARMOR));
+			if (GeoRenderProvider.of(stack).getGeoArmorRenderer(p, stack, type.getSlot(), body) instanceof GeoArmorRenderer<?> suit) {
+				MultiBufferSource nowhere = kind -> new Nothing();
+				suit.prepForRender(p, stack, type.getSlot(), body, nowhere, 0f, 0f, 0f, 0f, 0f);
+				body.copyPropertiesTo((HumanoidModel) suit);
+				suit.renderToBuffer(new PoseStack(), nowhere.getBuffer(RenderType.armorCutoutNoCull(SUIT)), 0xF000F0, OverlayTexture.NO_OVERLAY, -1);
+			}
+			Minecraft.getInstance().getTextureManager().getTexture(HALO);
+			Minecraft.getInstance().getTextureManager().getTexture(SOFT);
+		} catch (RuntimeException e) { // then it loads when it is first worn, as ever
+			ProjectHeroMod.LOGGER.debug("The Mk XII could not be drawn ahead", e);
+		}
+	}
+
+	/** Takes everything and draws nothing. */
+	private static final class Nothing implements VertexConsumer {
+		@Override
+		public VertexConsumer addVertex(float x, float y, float z) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setColor(int r, int g, int b, int a) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv(float u, float v) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv1(int u, int v) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv2(int u, int v) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setNormal(float x, float y, float z) {
+			return this;
+		}
+	}
+
+	/** A texture's colours: 64 x 64 ARGB, and as fine as it is (ABGR, {@code width} squared, at most 512). */
+	static final class Picture {
+		final int[] small;
+		private final int[] full;
+		private final int width;
+
+		private Picture(int[] small, int[] full, int width) {
+			this.small = small;
+			this.full = full;
+			this.width = width;
+		}
+
+		int width() {
+			return width;
+		}
+
+		int abgr(int x, int y) {
+			return full[y * width + x];
+		}
+	}
+
+	/** A texture read back from the graphics card (skins and battered suits have no file); null while it isn't there yet. */
+	private static @Nullable Picture pixels(ResourceLocation id) {
+		Picture known = PIXELS.get(id);
 		if (known != null) {
 			return known;
 		}
@@ -320,19 +427,24 @@ public final class NanoView {
 		if (w < 64 || h < 64 || w > 1024 || h > 1024) {
 			return null;
 		}
-		int[] out = new int[64 * 64];
+		int fine = w >= 512 ? 512 : w >= 256 ? 256 : w >= 128 ? 128 : 64;
+		int[] small = new int[64 * 64], full = new int[fine * fine];
 		boolean any = false;
 		try (NativeImage image = new NativeImage(NativeImage.Format.RGBA, w, h, false)) {
 			image.downloadTexture(0, false);
-			for (int i = 0; i < out.length; i++) {
-				int c = image.getPixelRGBA((i & 63) * w / 64, (i >> 6) * h / 64); // ABGR
-				out[i] = c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF;
-				any |= c != 0;
+			for (int i = 0; i < full.length; i++) {
+				full[i] = image.getPixelRGBA(i % fine * w / fine, i / fine * h / fine);
+				any |= full[i] != 0;
 			}
 		}
 		if (!any) {
 			return null;
 		}
+		int k = fine / 64;
+		for (int i = 0; i < small.length; i++) {
+			small[i] = NanoBody.abgr(full[(i >> 6) * k * fine + (i & 63) * k]); // and so ARGB
+		}
+		Picture out = new Picture(small, full, fine);
 		LATER.remove(id);
 		PIXELS.put(id, out);
 		return out;
@@ -358,15 +470,15 @@ public final class NanoView {
 		boolean lying = p.isVisuallySwimming() || p.isFallFlying();
 		float tap, open, chin, look;
 		if (c.up()) {
-			tap = c.from() > 0f ? 0f : bump(t, .02, NanoRig.TAP - .02, NanoRig.TAP + .12, NanoRig.TAP + .5);
-			open = bump(t, .75, 1.35, 3.9, 4.9);
-			chin = .20f * bump(t, .05, .35, .85, 1.3) - .10f * bump(t, 3.3, 3.8, 4.3, 4.8);
-			look = bump(t, .55, 1.1, 3.85, 4.3);
+			tap = c.from() > 0f ? 0f : bump(t, .0, NanoRig.TAP - .01, NanoRig.TAP + .08, NanoRig.TAP + .40);
+			open = bump(t, .50, 1.0, 3.45, 3.98);
+			chin = .20f * bump(t, .02, .26, .65, 1.05) - .10f * bump(t, 2.95, 3.3, 3.7, 3.98);
+			look = bump(t, .40, .85, 3.40, 3.75);
 		} else {
 			tap = 0f;
-			open = bump(t, .05, .5, 2.25, 2.9);
-			chin = -.06f * bump(t, .05, .3, .5, .9) + .16f * bump(t, 1.6, 2.0, 2.6, 3.1);
-			look = bump(t, .1, .5, 1.95, 2.5);
+			open = bump(t, .05, .5, 3.35, 3.95);
+			chin = -.06f * bump(t, .05, .3, .5, .9) + .16f * bump(t, 2.75, 3.15, 3.7, 4.1);
+			look = bump(t, .1, .5, 3.0, 3.55);
 		}
 		if (lying) {
 			open = look = 0f;
@@ -415,7 +527,7 @@ public final class NanoView {
 		}
 		float t = time(mc.player, c, delta.getGameTimeDeltaPartialTick(false));
 		boolean up = c.up();
-		if (up ? t < NanoRig.FACE - .45 || t > NanoRig.EYES + .75 : t > .75) {
+		if (up ? t < NanoRig.FACE - .35 || t > NanoRig.EYES + .42 : t > .75) {
 			return;
 		}
 		int w = g.guiWidth(), h = g.guiHeight(), s = Math.max(6, Math.round(h / 20f)), cols = w / s + 2, rows = h / s + 2;
@@ -425,8 +537,8 @@ public final class NanoView {
 				double d = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 1.35), n = NanoRig.hash(i, j, 7, 2), k, fresh;
 				boolean slit = Math.abs(dy + .06) < .17 && Math.abs(dx) > .10 && Math.abs(dx) < .74;
 				if (up) {
-					double at = NanoRig.FACE - .42 + (1 - d) * .5 + n * .06, off = NanoRig.EYES + (slit ? 0 : .12 + d * .34) + n * .05;
-					k = NanoRig.out((t - at) / .12) * (1 - NanoRig.sm((t - off) / .12));
+					double at = NanoRig.FACE - .32 + (1 - d) * .40 + n * .05, off = NanoRig.EYES + (slit ? 0 : .06 + d * .18) + n * .04;
+					k = NanoRig.out((t - at) / .09) * (1 - NanoRig.sm((t - off) / .09));
 					fresh = Math.exp(-Math.max(0, t - at) * 12);
 				} else {
 					double at = (1 - d) * .06, off = .10 + (1 - d) * .06 + d * .34 + n * .06;

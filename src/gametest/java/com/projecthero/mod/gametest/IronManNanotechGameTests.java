@@ -83,7 +83,9 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		skip(p, 1.5);
 		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p), "still worn while it runs off");
 		h.assertTrue(pieces(h, p) == 4, "four pieces: " + pieces(h, p));
-		skip(p, 1.3);
+		skip(p, NanoClip.DOWN_DONE - 1.5 - 0.1);
+		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && !NanoUnit.has(p), "to the last moment");
+		skip(p, 0.2);
 		h.assertTrue(NanoUnit.has(p) && !IronManArmor.wearingAnyIronMan(p) && TonyStark.activeSuitId(p).isEmpty(), "into the unit, all at once");
 		h.assertTrue(pieces(h, p) == 4, "four pieces: " + pieces(h, p));
 		skip(p, 1);
@@ -145,7 +147,9 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		NanoClip c = NanoClip.of(p);
 		h.assertTrue(c.up() && c.from() == NanoClip.COMBAT_FROM && c.rush() != 0L, "the combat version");
 		double secs = (NanoClip.UP_DONE - NanoClip.COMBAT_FROM) / NanoClip.RUSH;
-		h.assertTrue(secs > 1.6 && secs < 2.0 && Math.abs(c.time(c.start() + secs * 20) - NanoClip.UP_DONE) < 0.05, "1.8 s: " + secs);
+		h.assertTrue(secs > 1.6 && secs < 2.0 && Math.abs(c.time(c.start() + secs * 20) - NanoClip.UP_DONE) < 0.05, "1.7 s: " + secs);
+		h.assertTrue(NanoClip.UP_DONE == 4f && NanoClip.DOWN_DONE == 4f && NanoClip.UP_END - NanoClip.UP_DONE < 0.3f && NanoClip.DOWN_END - NanoClip.DOWN_DONE < 0.3f,
+				"in peace four seconds each way, with no long tail");
 		skip(p, 1);
 		float before = p.getHealth();
 		p.invulnerableTime = 0;

@@ -15,13 +15,13 @@ import net.minecraft.world.entity.player.Player;
  */
 public record NanoClip(boolean unit, int kind, long start, long rush, float from, boolean done) {
 	public static final int NONE = 0, UP = 1, DOWN = 2;
-	/** Suit-up: the suit is online (its eyes light up) / the last ripple has run out. */
-	public static final float UP_DONE = 4.5f, UP_END = 5.75f;
+	/** Suit-up: the suit is online, its eyes lit (user, 2026-12-27: about 4 s each way) / the light in the visor has faded. */
+	public static final float UP_DONE = 4.0f, UP_END = 4.2f;
 	/** Suit-down: everything is back in the unit / its light has faded. */
-	public static final float DOWN_DONE = 2.7f, DOWN_END = 3.3f;
+	public static final float DOWN_DONE = 4.0f, DOWN_END = 4.2f;
 	public static final float RUSH = 2.2f;
-	/** A combat suit-up starts here: the unit is already awake. 1.8 s from here to {@link #UP_DONE}. */
-	public static final float COMBAT_FROM = 0.52f;
+	/** A combat suit-up starts here: the unit is already awake. 1.7 s from here to {@link #UP_DONE}, with the same three phases. */
+	public static final float COMBAT_FROM = 0.30f;
 
 	public static final NanoClip IDLE = new NanoClip(false, NONE, 0L, 0L, 0f, true);
 

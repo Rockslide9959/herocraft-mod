@@ -2,37 +2,40 @@
 
 Status (2026-12-26): in the game since v0.18.11. The user approved the preview film ("I like the nanotechnology suit up build preview, build it
 please") with one change: "make the skeleton like Grey nanotech underarmour". It is the first suit in the mod to use nanotech, as another way
-to take the Mark 12 off and put it back on.
+to take the Mark 12 off and put it back on. Redone on 2026-12-27: 4 s each way in three phases, the under-armour as pixels on the skin (films: `docs/screenshots/v0.18.11/mk12_nanotech/redo/`).
 
 **What it folds into:** a chest unit. Slim, dark navy, eight-sided, four claws, a small red reactor light and a red light bar under it, 3.7 x 5.2
 model pixels and about 1 pixel thick, on the breastbone exactly where the suit's own reactor is. Everything can grow out from that one point.
 The glow is the Mark 12's own red, not the films' blue. Everything hot (line tips, growing edges, seams) has a soft red halo in the game too (`NanoMesh.halos`).
 
-## Suit-up (4.06 s from the tap to the eyes)
+## Suit-up (4.0 s from the tap to lit eyes)
+
+Redone on 2026-12-27. The user: "it should take around 4 seconds to fully suit up and have 3 phases, the skeleton, the underarmour and then the armour on top ... maybe remake that part
+[the under-armour] to be just pixels like a skin instead of the underarmour model so that it loads better ... it should take 4 seconds to unequip aswell". They saw the film and approved it: "Yes, looks right".
 
 | Time (s) | What happens |
 |---|---|
-| 0.00-0.38 | The right hand comes up and taps the unit; the wearer looks down at it |
-| 0.40-0.56 | The unit wakes: its claws slide apart, the light flares |
-| 0.58-1.56 | **Skeleton.** Thin grey lines lying flat on the skin and clothes (about half a skin pixel wide, no height: the user rejected the thick 3D strands on 2026-12-26), with a short bright red tip where they still crawl: collar bones, over the shoulders, spine with ribs, arms to four fingers, legs to the toes, jaw, temples, brow, nape, crown. Every end is reached at about the same moment |
-| 1.52-2.4 | **Under-armour**, an engineered undersuit (user approved 2026-12-26: "Yes, the new underarmour looks right"). Drawn in square pixels, 2 to a skin pixel (user 2026-12-26: "make it more pixelated but keep it looking basically the same"; `NanoUndersuit.GRID`): stepped edges, flat shades, heights in steps of 1/8. Dark mesh (a light and dark check) grows out of the lines as small scales and takes them in, lies down and draws tight to the body (waist, elbows, wrists, knees, ankles, neck). Ribbed bands on the joints; gunmetal panels with dark seams slide out and lock on top (collar and chest frame, shoulders, forearms, thighs, kneecaps, shins, boots with soles, back, segmented spine, knuckles and fingers); round actuators on shoulders, elbows, hips, knees and ears; eight dim red strips; a cowl with brow, nose ridge, cheeks, jaw, breather and open eyes. No line lies over it, and the panels stay close to the body so the outline is still a player's. The plates press the panels flat as they close |
-| 2.42-3.78 | **Plates.** The Mark 12's own texture in 148 plates. Each grows from one edge, its growing edge lifted 0.7 pixel with a glowing rim, then presses down; the joints light up once. The unit sinks into the chest (2.54-2.96) while the middle strip closes over it, and becomes the suit's reactor. Chest, back, arms and thighs, shins, hands, boots |
-| 3.44-4.42 | **Helmet**, last: up from the nape, over the crown, round the sides; the face closes from its edges to the middle |
-| 4.44 | The eyes flicker, then light |
-| 4.74-5.49 | One ripple of the cloak runs from the boots to the head |
+| 0.00-0.35 | The right hand taps the unit; its claws slide apart, the light flares |
+| 0.35-1.30 | **Skeleton.** Thin grey lines lying flat on the skin and clothes (about half a skin pixel wide, no height: the user rejected thick 3D strands), with a short bright red tip where they still crawl. Every end is reached at about the same moment |
+| 1.32-2.42 | **Under-armour**, nothing but pixels on the wearer's skin, 2 to a skin pixel: a pale pixel, then dark mesh, then the gunmetal panels, out from the lines. Finished at about 2.35. The eyes stay the wearer's own |
+| 2.42-3.73 | **Armour.** The Mark 12's own texture in 148 plates, each growing from one edge with a glowing rim, then pressed down. The unit sinks into the chest and becomes the suit's reactor. Helmet last: nape, crown, sides, then the face closes |
+| 3.75-4.00 | The eyes flicker, then light. The worn armour's own model takes over at 4.0 |
 
-The wearer is never frozen; only the arm pose is played.
+The cloak ripple at the end is gone (it made a long tail). The wearer is never frozen; only the arm pose is played.
 
-## Suit-down (2.7 s)
+## Suit-down (4.0 s)
 
-Not the suit-up backwards. The eyes go out (0.12). From the face, the hands and the feet towards the chest, the plates break into scales
-(0.16-1.1), and the scales run along the surface to the nearest line and along the lines into the chest, a thin loose swarm. The unit rises out of the breastplate
-at 0.5. The under-armour pulls back into the lines (to 1.85), the lines draw back (1.72-2.46), the claws shut and the light dims
-(2.46-2.7).
+| Time (s) | What happens |
+|---|---|
+| 0.00-1.55 | **Armour off.** The eyes go out; from the face, hands and feet towards the chest the plates break into scales that run along the lines into the chest. The unit rises out of the breastplate at 0.5 |
+| 1.55-1.80 | The under-armour on its own |
+| 1.80-2.68 | **Under-armour** goes, pixel by pixel, back into the lines |
+| 2.68-3.58 | **Skeleton**, whole for a moment, then drawn in |
+| 3.58-4.00 | The claws shut, the light dims; at 4.0 the four pieces change over into the unit |
 
 ## Quick version (combat)
 
-The same clip from 0.52 s (no tap) at 2.2x speed: 1.8 s. It plays when the wearer was hurt or hit something in the last 5 s, is being hunted,
+The same clip from 0.30 s (no tap) at 2.2x speed: 1.7 s, the same three phases. Suit-down: 1.8 s. It plays when the wearer was hurt or hit something in the last 5 s, is being hunted,
 or falls more than 3 blocks. Being hurt during a slow one speeds the rest of it up; nothing interrupts it.
 
 ## How it is built
@@ -41,22 +44,26 @@ Server, `ironman/nano/`:
 
 * `NanoUnit`: folding, growing back, death, power loss. The unit is a saved attachment on the player (`NANO_UNIT`: the four pieces with all
   their data, energy and integrity stamped on them). The suit is in exactly one place at any time. Growing: all four pieces are worn from the
-  first tick. Folding: they stay worn until 2.7 s, then all four move into the unit in one tick. A fold that is cut short leaves the suit on.
+  first tick. Folding: they stay worn until 4.0 s, then all four move into the unit in one tick. A fold that is cut short leaves the suit on.
 * `NanoClip`: the synced attachment every viewer draws and hears from (kind, start, moment of danger). No static state on the server.
 
 Client, `client/ironman/nano/`:
 
-* `NanoUndersuit`: the undersuit's pieces as outlines on the body's faces, and their timing. One file for the game and the preview (`scratchpad/v01811/mk12_nanotech/`), only the package line differs: change both.
-* `NanoSkinMixin` and `NanoBody.skin`: the game draws the wearer's own body as ever, so its light, hit flash and shadow are vanilla's. Its skin is a copy with holes where the nanotech covers it, because the undersuit is tighter than the body; only repainted when the holes change. (Drawing the skin ourselves gave the grey smudge on the face.) The hook sits in `LivingEntityRenderer.getRenderType`: with the user's modpack one at the return of `PlayerRenderer.getTextureLocation` was never reached.
-* `NanoRig`: the movement as data and maths, from the preview. `FRAME_LINES` (the skeleton as text), `CELLS` (6528 scales; one shortest-path
-  run from the lines gives each its place, parent and time), `PLATES` (148 rectangles of the suit's texels). Built once, off the render thread.
+* `NanoSkin`: the under-armour. `textures/entity/nano/underarmour.png` (and `_slim`) is laid out like a 128 x 128 skin: the first layer holds the finished under-armour, the second
+  layer's place the bare mesh that comes first, clear pixels stay the wearer's own. It may be edited by hand; `scratchpad/v01811/mk12_nanotech/paint/paint.sh` painted it from the outlines of the 3D undersuit it replaced.
+  When each pixel changes is worked out once per game as a list in the order of time, so a moment only touches the pixels that change in it. Only the changed part goes to the graphics card, at most 30 times a second.
+  Skins up to 512 x 512 keep their own detail.
+* `NanoSkinMixin`: the game draws the wearer's body as ever, with that copy of the skin, so light, hit flash and shadow are vanilla's. The hook sits in
+  `LivingEntityRenderer.getRenderType`: with the user's modpack one at the return of `PlayerRenderer.getTextureLocation` was never reached.
+* `NanoRig`: the movement as data and maths. `FRAME_LINES` (the skeleton as text), `CELLS` (6528 half pixels of the body; one shortest-path
+  run from the lines gives each its place, parent and time), `PLATES` (148 rectangles of the suit's texels). All times are at its top. Built once, off the render thread.
 * `NanoPainter`: works a moment out as pieces on the player's model parts, so they follow every pose. It runs on its own thread
-  ("Project Hero nanotech", gone 10 s after the last clip). Faces turned away or walled in are left out, still plates and mesh are merged; past 24 blocks scales are twice as big.
+  ("Project Hero nanotech", gone 10 s after the last clip). Faces turned away or walled in are left out, still plates are merged; past 24 blocks scales are twice as big.
 * `NanoMesh`: a finished moment. The render thread only puts it in place. `NanoEye`: the part poses and the camera it was worked out for.
-* `NanoBody`: what is kept per player while a clip runs: up to 60 moments a second for the world, 30 for the HUD figure, and two small pictures. If a moment
+* `NanoBody`: what is kept per player while a clip runs: up to 60 moments a second for the world, 30 for the HUD figure, their skin and a small picture of the suit. If a moment
   is late, the one before it stays up. If it cannot be drawn at all, the suit goes on without the show. Let go when the clip ends, on log-out and on a resource reload.
 * `NanoView`: the render layer, the pose, the view from inside (your own body with both hands raised, then the helmet closing over the
-  screen), the unit. The worn armour's own model is hidden until 5.0 s and then takes over.
+  screen), the unit. The worn armour's own model is hidden until 4.0 s and then takes over.
 * `NanoSounds`: the preview's sound timetable, played from the clip's clock.
 
 ### Why it closed the game, and what it costs now (2026-12-26)
@@ -70,20 +77,30 @@ The `OutOfMemoryError` was lost, and the next thing the HUD drew used the dead b
 `scratchpad/v01811/mk12_nanotech/perf/run.sh` measures it in the finished jar with the modpack's mods (`perf`), refuses the HUD memory on purpose (`refuse`, `refuseall`: the old
 build closes with the user's crash report, this one plays on), and cuts clips short in every way (`bugs`). It can't be a gametest: those have no screen. `perf/compare` puts old and new pictures side by side.
 
-Both builds back to back in the same modpack, second round (everything loaded), whole frame in ms, typical / slowest 5%:
+Before and after the redo of 2026-12-27, back to back in the same modpack and scene (`phases`, table by `perf/table.js`), whole frame in ms, average / slowest 5% / worst:
 
-| | Old | New |
+| From outside, everything loaded | Old | New |
 |---|---|---|
-| Suit-up, third person | 11.7 / 19.4 | 6.3 / 9.6 |
-| Suit-down, third person | 10.8 / 33.3 | 6.6 / 10.3 |
-| Suit-up, first person | 10.2 / 17.6 | 6.3 / 9.7 |
-| Suit-down, first person | 9.8 / 35.3 | 8.2 / 11.9 |
-| Mk VII call, third person (for comparison) | 5.6 / 8.2 | 5.2 / 7.8 |
-| Just wearing the Mk XII, third person | 7.5 / 10.7 | 6.2 / 8.9 |
+| Just wearing the suit | 4.1 / 6.2 / 9.4 | 3.0 / 4.7 / 9.2 |
+| Up: tap | 4.1 / 6.2 / 11.5 | 3.1 / 4.7 / 7.8 |
+| Up: skeleton | 4.1 / 6.4 / 8.9 | 3.2 / 5.0 / 7.1 |
+| Up: under-armour | 4.6 / 6.7 / 9.8 | 2.9 / 4.5 / 27.5 |
+| Up: armour | 4.1 / 6.3 / 34.5 | 2.9 / 4.5 / 7.6 |
+| Down: armour off | 4.9 / 7.5 / 28.8 | 3.3 / 5.0 / 10.8 |
+| Down: under-armour | 4.9 / 7.3 / 9.0 | 2.6 / 4.0 / 7.8 |
+| Down: skeleton | 4.3 / 6.8 / 14.6 | 2.8 / 4.4 / 7.5 |
 
-The very first suit-up after a start still has one or two long frames (about 50 ms) at its beginning; so did the old one and the Mk VII call.
+"Just wearing" is the same code in both, so about 1 ms of the difference is the computer, not the redo. Read each phase against the "wearing" line of its own column: the old under-armour cost up to 0.8 ms
+a frame on top, and 1.4 to 2.5 ms with two players at once; the new one costs nothing that can be measured. The background thread's work in that phase fell from 12-27% of a processor thread to 0-2%, and what goes
+to the graphics card from 2.3-4 MB to 1 MB a second. The heaviest phase left is the armour breaking up, about 0.3 ms.
 
-The offline preview (`scratchpad/v01811/mk12_nanotech/`) still works for trying out changes to the movement.
+**The first suit-up after a start** hitched for another reason: Java loads classes the first time they are used. The worn suit's own model did that in the very frame it took over (75 ms). Now `NanoView.warm` draws its four
+pieces into nothing while the unit still rests on the chest, one a tick, and `NanoPainter.load` / `NanoBody.load` practise in the background when the game starts. The worst frame at the hand-over is now 12-21 ms.
+One frame of about 40 ms stays at the first tap (the Iron Man display starting up), and one of about 30 ms when the plates first break up (the game enlarges its shared index buffer). Each happens once per game start.
+
+Measure with nothing else running: with other games and builds on the same computer the same frame was 510 ms. `why` prints what every slow frame was busy with, `THREADS=4` limits the whole game to so many processor threads.
+
+The offline preview of the first version (`scratchpad/v01811/mk12_nanotech/`, own copies of the classes) still draws the old times and the old 3D undersuit.
 
 ## Rules in game
 
@@ -98,7 +115,7 @@ The offline preview (`scratchpad/v01811/mk12_nanotech/`) still works for trying 
   the suit grows or folds is dying in a worn suit.
 * **Log-out, dimension change:** the unit is saved. Half-way through, the suit is simply worn.
 * **Losing the Tony Stark power:** the unit gives the four pieces back.
-* **Cloak:** folding ends a cloak first; the ripple at the end is only for show.
+* **Cloak:** folding ends a cloak first.
 
 ## Sounds
 

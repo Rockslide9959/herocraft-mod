@@ -17,10 +17,13 @@ final class NanoRig {
 	static final int R = 0, F = 1, L = 2, B = 3, T = 4, D = 5;
 	static final int HEAD = 0, BODY = 1, RARM = 2, LARM = 3, RLEG = 4, LLEG = 5;
 
-	// ---- times of the suit-up (s) ----
-	static final double TAP = .38, WAKE = .40, FRAME0 = .58, FRAME = .98, FRAME_END = FRAME0 + FRAME, UNDER0 = 1.52, PLATE0 = 2.42, FACE = 4.10, EYES = 4.44, CLOAK0 = 4.74, CLOAK = .75, UP_END = 5.75;
-	// ---- times of the suit-down (s) ----
-	static final double D_EYES = .12, D_BREAK = .28, D_BREAK_SPAN = .72, D_LINES = 1.72, D_LINES_LEN = .74, D_SHUT = 2.46, DOWN_END = 3.3;
+	// ---- times of the suit-up (s): the tap, the skeleton, the under-armour, the armour with the helmet last (user, 2026-12-27: about 4 s, three phases) ----
+	static final double TAP = .27, WAKE = .28, FRAME0 = .35, FRAME = .90, FRAME_END = FRAME0 + FRAME, UNDER0 = 1.32, PLATE0 = 2.42;
+	/** The plates' timetable was drawn up for a slower suit-up: how much quicker it runs. */
+	static final double PACE = .66;
+	static final double FACE = PLATE0 + 1.68 * PACE, EYES = 3.75;
+	// ---- times of the suit-down (s): the armour, the under-armour, the skeleton, into the unit ----
+	static final double D_EYES = .12, D_BREAK = .28, D_BREAK_SPAN = .72, D_UNDER = 1.80, D_UNDER_END = 2.68, D_LINES = 2.78, D_LINES_LEN = .80, D_SHUT = 3.58;
 
 	/** name, texture origin of base and outer layer, size, box centre, pivot, how far the wearer's own outer layer stands off */
 	record Part(int id, int bu, int bv, int ou, int ov, int w, int h, int d, double cx, double cy, double cz, double px, double py, double pz, double outer) {
@@ -167,7 +170,6 @@ final class NanoRig {
 	static final List<Cell> CELLS = new ArrayList<>();
 	static final int[][][][] AT = new int[6][6][][];
 	static double D_MAX;
-	static final double FILL = .92; // how long the under-armour takes from the lines to the last gap
 
 	private static void buildCells() {
 		for (Part p : PARTS) for (int f = 0; f < 6; f++) {
@@ -182,7 +184,7 @@ final class NanoRig {
 		for (int i = 0; i < STEPS.size(); i++) { Step s = STEPS.get(i); int[][] g = AT[s.part][s.f]; int a = Math.min(g.length - 1, Math.max(0, (int) (s.u * SUB))), b = Math.min(g[0].length - 1, Math.max(0, (int) (s.v * SUB))); s.cell = g[a][b]; Cell c = CELLS.get(s.cell); if (c.d > 0 || STEPS.get(c.step).s > s.s) { c.d = 0; c.step = i; c.s = s.s; q.add(new double[] { 0, c.id }); } }
 		while (!q.isEmpty()) { double[] e = q.poll(); Cell c = CELLS.get((int) e[1]); if (e[0] > c.d + 1e-9) continue; for (int k : near.get(c.id)) { Cell o = CELLS.get(k); double nd = c.d + dist(at(c), at(o)) * (.62 + .76 * o.n); if (nd < o.d - 1e-9) { o.d = nd; o.parent = c.id; o.step = c.step; o.s = c.s; q.add(new double[] { nd, k }); } } }
 		for (Cell c : CELLS) if (c.d < 1e8) D_MAX = Math.max(D_MAX, c.d);
-		for (Cell c : CELLS) { if (c.d > 1e8) { c.d = D_MAX; c.step = 0; } c.tUnder = UNDER0 + .26 * c.s / S_MAX + FILL * Math.pow(c.d / D_MAX, .9) * .40; }
+		for (Cell c : CELLS) { if (c.d > 1e8) { c.d = D_MAX; c.step = 0; } c.tUnder = UNDER0 + .22 * c.s / S_MAX + .55 * Math.pow(c.d / D_MAX, .8); }
 	}
 	static double[] at(Cell c) { return pos(PARTS[c.part], c.f, c.u, c.v, 0); }
 
@@ -194,7 +196,7 @@ final class NanoRig {
 		double end() { return t + grow + settle; }
 	}
 	static final List<Plate> PLATES = new ArrayList<>();
-	private static void plate(int part, int f, int u0, int v0, int u1, int v1, int dir, double t, double grow) { PLATES.add(new Plate(PLATES.size(), part, f, u0, v0, u1, v1, dir, t, grow, .24)); }
+	private static void plate(int part, int f, int u0, int v0, int u1, int v1, int dir, double t, double grow) { PLATES.add(new Plate(PLATES.size(), part, f, u0, v0, u1, v1, dir, PLATE0 + (t - PLATE0) * PACE, grow * PACE, .24 * PACE)); }
 	/** both sides of the body at once: (part, face) on the wearer's right, mirrored on the left */
 	private static void pair(int part, int f, int u0, int v0, int u1, int v1, int dir, double t, double grow) {
 		plate(part, f, u0, v0, u1, v1, dir, t, grow); Part p = PARTS[part]; int w = p.fw(f), op = part >= RARM ? part + 1 : part, of = f == R ? L : f == L ? R : f; plate(op, of, w - u1, v0, w - u0, v1, dir < 2 ? 1 - dir : dir, t + .035, grow);
@@ -223,7 +225,7 @@ final class NanoRig {
 		pair(HEAD, B, 4, 5, 8, 8, 3, hm, .17); pair(HEAD, B, 4, 2, 8, 5, 3, hm + .1, .17); pair(HEAD, B, 4, 0, 8, 2, 3, hm + .2, .14);
 		pair(HEAD, R, 0, 4, 4, 8, 0, hm + .14, .18); pair(HEAD, R, 0, 0, 4, 4, 0, hm + .2, .18); pair(HEAD, R, 4, 5, 8, 8, 0, hm + .26, .18); pair(HEAD, R, 4, 2, 8, 5, 0, hm + .31, .18); pair(HEAD, R, 4, 0, 8, 2, 0, hm + .3, .16);
 		pair(HEAD, T, 0, 0, 4, 3, 2, hm + .20, .16); pair(HEAD, T, 0, 3, 4, 6, 2, hm + .27, .16); pair(HEAD, T, 0, 6, 4, 8, 2, hm + .34, .14);
-		pair(HEAD, F, 0, 0, 4, 2, 2, FACE - .42, .2); pair(HEAD, F, 0, 6, 4, 8, 3, FACE - .38, .2); pair(HEAD, F, 0, 2, 2, 6, 0, FACE - .36, .2); pair(HEAD, F, 2, 2, 4, 6, 0, FACE - .16, .2);
+		double face = t + 1.68; pair(HEAD, F, 0, 0, 4, 2, 2, face - .42, .2); pair(HEAD, F, 0, 6, 4, 8, 3, face - .38, .2); pair(HEAD, F, 0, 2, 2, 6, 0, face - .36, .2); pair(HEAD, F, 2, 2, 4, 6, 0, face - .16, .2);
 		for (Plate p : PLATES) for (int i = p.u0 * SUB; i < p.u1 * SUB; i++) for (int j = p.v0 * SUB; j < p.v1 * SUB; j++) { Cell c = CELLS.get(AT[p.part][p.f][i][j]); if (c.plate >= 0) throw new IllegalStateException("two plates on a texel: " + p + " / " + PLATES.get(c.plate)); c.plate = p.id; c.along = p.along(c.u, c.v); }
 		for (Cell c : CELLS) if (c.plate < 0) throw new IllegalStateException("no plate: part " + c.part + " face " + c.f + " " + c.u + "," + c.v);
 	}
@@ -246,8 +248,14 @@ final class NanoRig {
 	}
 	/** Distance the scale has run along scales and lines towards the unit. */
 	static double run(Cell c, double t) { double tb = breakTime(c) + .10, total = c.s + c.d + .5, k = cl((t - tb) / (.42 + .62 * c.s / S_MAX)); return total * (.35 * k + .65 * k * k); }
-	static double retreat(Cell c) { return c.tBack; }
-	private static double back(Cell c) { return c.tBreak + .34 + .30 * (1 - c.d / D_MAX); }
+	/** The furthest from a line go first, and the chest last. */
+	private static double back(Cell c) { return D_UNDER_END - .16 * c.s / S_MAX - .56 * Math.pow(c.d / D_MAX, .6); }
+	/** 0..1: how much of the under-armour there is at this spot. */
+	static double grown(Cell c, double t, boolean down) { return down ? 1 - sm((t - c.tBack) / .10) : cl((t - c.tUnder) / .10); }
+	/** Does a plate lie over this spot? */
+	static boolean plated(Cell c, double t, boolean down) { return down ? t < c.tBreak : NanoRig.grown(PLATES.get(c.plate), t) >= c.along + .24; }
+	/** Is this spot an eye opening (the wearer looks out until the faceplate shuts)? */
+	static boolean eye(Cell c) { return c.part == HEAD && c.f == F && (c.iv >> 1) == 4 && ((c.iu >> 1) == 1 || (c.iu >> 1) == 2 || (c.iu >> 1) == 5 || (c.iu >> 1) == 6); }
 	/** How far out (s) the lines still reach. */
 	static double lineReach(double t) { double k = cl((t - D_LINES) / D_LINES_LEN); return S_MAX * (1 - Math.pow(k, 1.25)); }
 

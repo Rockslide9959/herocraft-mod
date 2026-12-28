@@ -15,10 +15,8 @@ import java.util.Arrays;
  */
 final class NanoMesh {
 	/** The middle of the white patch in {@link NanoBody}'s picture: pieces that carry their whole colour themselves. */
-	static final float WHITE_U = 200f / 256f, WHITE_V = 72f / 128f;
+	static final float WHITE_U = .75f, WHITE_V = .5f;
 
-	/** Bit per scale of {@code NanoRig.CELLS}: the wearer's skin does not show there. */
-	final long[] covered = new long[NanoRig.CELLS.size() + 63 >> 6];
 	/** How far the chest unit's light is up. */
 	float unitLight;
 	int quads, halos;
@@ -30,7 +28,6 @@ final class NanoMesh {
 	void clear() {
 		quads = halos = 0;
 		unitLight = 0f;
-		Arrays.fill(covered, 0L);
 	}
 
 	/** Four corners out of scratch arrays, one colour; hot 0..240 = at least this much block light (over 96: full brightness whichever way it faces). */
