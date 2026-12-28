@@ -432,9 +432,14 @@ public final class GodThrone {
 		}
 	}
 
-	/** Whoever stands at a source fills it. True: all three are full. */
+	/** How many full sources it takes: three, and one fewer for everybody who has no lives left, so those who still stand can go on. */
+	public static int sources(int out) {
+		return Math.max(1, 3 - out);
+	}
+
+	/** Whoever stands at a source fills it. True: enough of them are full. */
 	private static boolean charge(ServerLevel level, IncursionDoomEntity d, List<ServerPlayer> here) {
-		int full = 0;
+		int full = 0, need = sources((int) FELL.values().stream().filter(n -> n >= LIVES).count());
 		ServerPlayer at = null;
 		ServerPlayer[] by = new ServerPlayer[3];
 		for (int i = 0; i < 3; i++) {
@@ -476,7 +481,7 @@ public final class GodThrone {
 				DoomFx.ring(level, DoomFx.GOLD, s.add(0, 0.15, 0), 2.8, (int) (28 * CHARGED[i]) + 1);
 			}
 		}
-		if (full == 3) {
+		if (full >= need) {
 			return true;
 		}
 		if (--hunted < 0 && at != null && d.quiet() > BORED && d.hunts(level, at)) {
@@ -485,8 +490,8 @@ public final class GodThrone {
 		if (level.getGameTime() % 5 == 0) {
 			for (ServerPlayer p : here) {
 				int mine = p == by[0] ? 0 : p == by[1] ? 1 : p == by[2] ? 2 : -1;
-				p.displayClientMessage(mine < 0 || CHARGED[mine] >= 1 ? Component.translatable("message.projecthero.battleworld.sources", full).withStyle(ChatFormatting.GOLD)
-						: Component.translatable("message.projecthero.battleworld.charging", Math.round(CHARGED[mine] * 100), full).withStyle(ChatFormatting.YELLOW), true);
+				p.displayClientMessage(mine < 0 || CHARGED[mine] >= 1 ? Component.translatable("message.projecthero.battleworld.sources", full, need).withStyle(ChatFormatting.GOLD)
+						: Component.translatable("message.projecthero.battleworld.charging", Math.round(CHARGED[mine] * 100), full, need).withStyle(ChatFormatting.YELLOW), true);
 			}
 		}
 		return false;

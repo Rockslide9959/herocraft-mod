@@ -176,7 +176,7 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
 |---|---|---|---|
 | Health | 2600, +50% per extra player | 2600, +1300 per extra player | 6500, +2600 from the third player on |
 | One hit takes at most | 5% | 5% (10% stunned) | 3.5% (7% open) |
-| Big hit, before armour | 38 | 29 to 50 | 30 to 50 |
+| Big hit, before armour | 38 | 29 to 50 | 22 to 38 (`doomDamage` 0.75) |
 | Gets through the S tiers' defence | 20% | at least 22% | at least 25% |
 | Most of somebody's health per hit | - | 40% (20% for what ticks) | 40% (20% for what ticks) |
 
@@ -187,15 +187,18 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
   45 to 110 a second on paper, so without it two of them would need one to two minutes.
 - **He mends** 0.2% of his health a second while only one player has hurt him within the last 2 minutes (not while he is open), so a friend who fell has time to walk back.
 - **Measured** (scripted heroes with their real powers who dodge only part of it): a witch falls to one S tier in 55 to 90 seconds, who falls none to three times. One alone against Doom: 81 to 95% of him
-  left after 3 minutes, up to 13 falls. Two: 4.5 to 6 minutes and 17 to 31 falls together. Three: 5 minutes. (Doom hit a tenth harder then: 3.6 times, now 3.3.)
+  left after 3 minutes, up to 13 falls. (Doom hit harder then.)
+- **Two against Doom since a deadly blow really kills** (heroes who back off when low and are gone 45 to 100 s after a fall), at `doomDamage` 1: Superman and Thor 869 s, Sentry and Hulk 1084 s with
+  8 falls, Viltrumite and Superman not in 1200 s; Superman alone does nothing to him. At 0.75: 578 s, not in 1200 s (12 falls, a third of him left), 708 s; Superman alone takes a quarter of him in 600 s.
 ### God Emperor Doom takes four (user, 2026-12-28)
 
 "god emporer doom needs like 4 players with powerful abilities to beat. this should be the most difficult event in the mod."
 
-- Health 24000, +5000 from the fifth player on (`godHealth`, `godHealthPerExtraFighter`). Everything he does goes through `Might`: 4.4 times what is written at the move (2.4 for
-  what ticks), at least 30% of it through an S tier's defence, never more than 40% of somebody's health in one hit. Mk XVI to XX keep their own shrug. Three lives each.
+- Health 6000, +1500 from the fifth player on (`godHealth`, `godHealthPerExtraFighter`). Everything he does goes through `Might`: 4.4 times what is written at the move (2.4 for
+  what ticks), times `godDamage` 0.35, at least 30% of it through an S tier's defence, never more than 40% of somebody's health in one hit. Mk XVI to XX keep their own shrug. Three lives each.
 - **Three jobs and a fourth** (`GodThrone.charge`): all three sources shine at once. Somebody stands at each for 6 seconds; a full one stays full for 8 seconds after they leave. All three
-  full: he is mortal for 15 seconds. Meanwhile somebody has to keep hitting him: after 2.5 seconds without a blow he appears at whoever fills a source (`hunts`), and at a quarter his dead rise there.
+  full: he is mortal for 15 seconds. For each fighter without lives it takes one source fewer (`GodThrone.sources`). Meanwhile somebody has to keep hitting him: after 2.5 seconds without a blow he appears at whoever fills a source (`hunts`), and at a quarter his dead rise there.
+- **Measured** with Superman, Thor, Sentry and a Viltrumite: 24000 at full strength lost in 99 s, 9000 at 0.65 lost in 306 s with 7900 left, 6000 at 0.35 won in 434 s with 8 falls and one of them out.
 - While he is a god a blow does 2%. While he is mortal his force field works as below, running off at 24 a second, and one blow takes at most 1% of him.
 - Attacks on several at once: three smash rings, two or three beams of hexes, three rings of rot, and the four moves on the whole arena. He pauses a third less than Doom.
 - Skin: `textures/entity/incursion/god_emperor.png`, chosen by the user, with a cape in its colours (`scratchpad/incursion/make_god_cape.js`). The Doom's Armour look IV for players is unchanged.
@@ -212,7 +215,7 @@ Numbers from each event's config or reference; "heaviest hit" is before anybody'
 | Thragg | 2600 / 3900 / 6500 | 38 | about 20% | 1 and up |
 | Superior Spider-Man | 2400 / 3500 / 5700 | 40% of somebody's health at most | at least 22% | 1 |
 | One witch | 2600 / 3900 / 6500 | 50 | at least 22% | 1, falling two to four times |
-| Doom | 6500 / 6500 / 11700, a force field against each attacker | 50 | at least 25% | 2 |
-| God Emperor Doom | 24000, only hurt for 15 seconds at a time | 66 | at least 30% | 4 |
+| Doom | 6500 / 6500 / 11700, a force field against each attacker | 38 | at least 25% | 2 |
+| God Emperor Doom | 6000, only hurt for 15 seconds at a time | 23, without a pause | at least 30% | 4 |
 
 - Superman, Sentry and Thor cancel a hit and deal themselves a smaller one, so `hurt` returns false. `HeliodorEntity.strike` looks at the health instead.

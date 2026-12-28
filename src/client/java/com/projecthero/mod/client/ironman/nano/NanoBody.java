@@ -212,7 +212,7 @@ final class NanoBody {
 						p.draw();
 					}
 					p.unit(0, false);
-					if (era == null) {
+					if (era == null && to.painted) {
 						copy(to.pixels, nowhere);
 					}
 					for (int n = 0; n < 4; n++) {

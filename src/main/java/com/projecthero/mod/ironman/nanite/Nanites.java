@@ -34,9 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  * Borrowed amounts live here while they last (never saved: a log-out folds every weapon away) and are synced for the HUD and the look.
  *
- * <p><b>The shrug</b> (user: "S tier ... 80% damage shrug"): {@link #shrug} is the one place, called from {@code
- * LivingEntityIronManHullMixin} with the hit before armour and after everything. At least 80% of every hit is stopped, 60% with the limbs
- * bare, nothing when empty; armour and Resistance count when they do better. What was stopped costs nanites.
+ * <p><b>Hits</b>: {@link #pay} is the one place, called from {@code LivingEntityIronManHullMixin} with the hit before armour and after
+ * everything. The armour and Resistance ({@code SuitDefence}) did the stopping; what they stopped costs nanites.
  *
  * <p><b>Empty</b> is not broken: the suit stays on as its chest unit and one repulsor hand, and regrows.
  */
@@ -46,8 +45,6 @@ public final class Nanites {
 	/** Under this share arms and legs are bare. */
 	public static final float BARE = 0.3f;
 
-	public static final float SHRUG = 0.8f;
-	public static final float SHRUG_BARE = 0.6f;
 
 	/** Out of a fight a suit regrows from nothing in this many seconds; a platform needs {@link #PLATFORM_SECONDS}. */
 	public static final float REGROW_SECONDS = 300f;
@@ -266,12 +263,7 @@ public final class Nanites {
 		p.setAttached(ModAttachments.TONY_STARK_STATE, c);
 	}
 
-	// ------------------------------------------------------------------ the shrug
-
-	/** The least of a hit the suit stops at this stage; {@code cap}: a move that weakens it for a while (1 = none does). */
-	public static float shrugShare(int stage, float cap) {
-		return Math.min(cap, stage == EMPTY ? 0f : stage == STRIPPED ? SHRUG_BARE : SHRUG);
-	}
+	// ------------------------------------------------------------------ hits
 
 	/**
 	 * Would the worn nanotech suit stop its share of a hit like this right now? For enemies whose blows otherwise always do a least damage: they
@@ -283,33 +275,33 @@ public final class Nanites {
 	}
 
 	/**
-	 * A hit on the worn suit: {@code raw} before armour, {@code landed} after armour, Resistance and Protection. Returns what the wearer
-	 * takes and wears the nanites. {@code landed} unchanged for anything that isn't a nanotech suit's business (falls, drowning, the void,
+	 * A hit on the worn suit: {@code raw} before armour, {@code landed} after armour, Resistance and Protection. What was stopped
+	 * costs nanites. Not for anything that isn't a nanotech suit's business (falls, drowning, the void,
 	 * {@code /kill}).
 	 */
-	public static float shrug(ServerPlayer p, DamageSource source, float raw, float landed) {
+	public static void pay(ServerPlayer p, DamageSource source, float raw, float landed) {
 		if (raw <= 0f || landed < 0f || !IronManDamage.absorbable(source) || !TonyStark.hasPower(p)) {
-			return landed;
+			return;
 		}
 		String suit = worn(p);
 		if (suit == null) {
-			return landed;
+			return;
 		}
 		IronManIntegrity.markCombat(p);
 		int stage = stage(p, suit);
 		if (stage == EMPTY || !IronManArmor.wearingFullSuit(p, suit)) {
-			return landed;
+			return;
 		}
-		raw = Math.max(raw, landed);
-		float taken = Math.min(landed, raw * (1f - shrugShare(stage, com.projecthero.mod.ironman.ability.era1.EraFourCommon.shrugCap(p))));
-		float gone = (raw - taken) / EraFour.def(suit).stoppedPerNanite();
+		float gone = (raw - landed) / EraFour.def(suit).stoppedPerNanite();
+		if (gone <= 0f) {
+			return;
+		}
 		take(p, suit, gone);
 		if (EraFour.ENDO_SYM.equals(suit)) {
 			com.projecthero.mod.ironman.ability.era1.EraFourEndoSym.spilled(p, gone); // liquid metal: some of it crawls back
 		}
 		Vec3 c = p.position().add(0, 1.1, 0);
 		p.serverLevel().sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, Math.min(10, 2 + (int) (raw / 8)), 0.25, 0.4, 0.25, 0.15);
-		return taken;
 	}
 
 	// ------------------------------------------------------------------ every tick

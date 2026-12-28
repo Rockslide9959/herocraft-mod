@@ -143,9 +143,10 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		ServerPlayer p = tony(h);
 		for (int i = 0; i < ORDER.length; i++) {
 			wear(p, ORDER[i]);
-			h.assertTrue(IronManDamage.wearHull(p, generic(h), 20f) == 20f, ORDER[i] + ": 20 taken = 20 lost");
+			float lost = 20f * com.projecthero.mod.ironman.suit.SuitDefence.of(ORDER[i]).wear();
+			h.assertTrue(Math.abs(IronManDamage.wearHull(p, generic(h), 20f) - lost) < 1.0e-3f, ORDER[i] + ": 20 taken = " + lost + " lost");
 			float integ = IronManEnergy.integrity(p, ORDER[i]);
-			h.assertTrue(Math.abs(integ - (INTEGRITY[i] - 20f)) < 1.0e-3f, ORDER[i] + ": integrity loses 20 1:1, got " + integ);
+			h.assertTrue(Math.abs(integ - (INTEGRITY[i] - lost)) < 1.0e-3f, ORDER[i] + ": integrity, got " + integ);
 		}
 		// a hit bigger than what is left: the suit loses what it has
 		wear(p, "mark_6");

@@ -175,6 +175,8 @@ public final class IronManScan {
 		DamageSource source = target instanceof Player p ? player.damageSources().playerAttack(p) : player.damageSources().mobAttack(target);
 		float afterArmour = attack <= 0f ? 0f : CombatRules.getDamageAfterAbsorb(player, attack, source, player.getArmorValue(),
 				(float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+		net.minecraft.world.effect.MobEffectInstance resists = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE); // v0.18.11: the suit's own, or a stronger one
+		afterArmour *= 1f - com.projecthero.mod.ironman.suit.SuitDefence.percent(resists == null ? 0 : resists.getAmplifier() + 1) / 100f;
 		float integrity = IronManEnergy.integrity(player, suit.id());
 		boolean sealed = HulkbusterShield.sealed(player); // v0.18.11: a Hulkbuster takes it whole, whoever is inside nothing
 		if (sealed) { // (a boss's special moves are far harder than its plain strength says: once one has landed, that is the number)
@@ -185,10 +187,8 @@ public final class IronManScan {
 			}
 		}
 		float hull = sealed ? Math.min(integrity, attack) : integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
-		// v0.17.7: no suit absorbs a share -- you take the hit and the suit loses the same amount (the Hulkbuster's shield takes it all)
-		float toYou = sealed ? 0f : suit.mirrorsDamage() ? afterArmour : Math.max(0f, afterArmour - hull);
-		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11 Era IV: the shrug, and what it costs in nanites
-			toYou = Math.min(afterArmour, attack * (1f - com.projecthero.mod.ironman.nanite.Nanites.shrugShare(com.projecthero.mod.ironman.nanite.Nanites.stage(player, suit.id()), 1f)));
+		float toYou = sealed ? 0f : afterArmour;
+		if (com.projecthero.mod.ironman.suit.EraFour.is(suit.id())) { // v0.18.11 Era IV: what it stops costs nanites
 			hull = Math.min(integrity, (attack - toYou) / com.projecthero.mod.ironman.suit.EraFour.def(suit.id()).stoppedPerNanite());
 		}
 

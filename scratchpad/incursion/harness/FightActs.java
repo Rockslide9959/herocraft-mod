@@ -245,6 +245,10 @@ final class FightActs {
 					b.p.setGameMode(GameType.SURVIVAL);
 				}
 			}
+			if (t % 40 == 0 && t < 3000 && FOES.get(0) instanceof IncursionDoomEntity g) {
+				Bot q = BOTS.get(0);
+				System.out.println(String.format("[HARNESS] look %d s: move %d age %d stage %d hp %.0f at %s target %s | %s away %s hp %.0f at %s dist %.1f sees %s safe %d", t / 20, g.action(), g.actionAge(), g.stage(), g.getHealth(), g.blockPosition().toShortString(), g.getTarget() == null ? "none" : g.getTarget().getScoreboardName(), q.hero, q.away, q.p.getHealth(), q.p.blockPosition().toShortString(), g.distanceTo(q.p), g.hasLineOfSight(q.p), q.p.invulnerableTime));
+			}
 			empty = BOTS.stream().allMatch(b -> b.out > 0) ? empty + 1 : 0;
 			if (empty == 220) { // all gone: he sits down
 				Mob f = FOES.get(0);
@@ -354,6 +358,7 @@ final class FightActs {
 
 	private static void act(MinecraftServer server, Bot b) {
 		ServerPlayer p = b.p;
+		p.serverLevel().getChunkSource().move(p); // the land round them runs only if the game knows where they are
 		if (!p.isAlive() || p.isSpectator() || Cinematics.playing(p)) {
 			b.last = p.getHealth();
 			return;
@@ -609,6 +614,13 @@ final class FightActs {
 		TODO.add(new Bout("three against Doom", DOOM, 900, "viltrumite", "kryptonian", "thor"));
 		prepare(100);
 		until(850);
+	}
+
+	static void doomLook() {
+		TODO.add(new Bout("Superman alone against Doom", DOOM, 150, "kryptonian"));
+		TODO.add(new Bout("Thor alone against Doom", DOOM, 150, "thor"));
+		prepare(60);
+		until(200);
 	}
 
 	/** Two and three against Doom, who come back after a fall as slowly as people do. */

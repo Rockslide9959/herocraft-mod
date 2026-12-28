@@ -42,7 +42,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_1 = register(comicKit(IronManSuit.Builder.of("mark_1"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
 			.maxIntegrity(600f) // v0.17.7 (user, one armour system): 600 (was 700; 4000 for a while in 0.17.7 testing)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit; no absorb -- integrity drops by exactly the damage you take
 			.energy(600f, 0f)
 			.energyRegen(1.0f)
 			.noAutoFeed()
@@ -70,7 +69,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_1_V2 = register(comicKit(IronManSuit.Builder.of("mark_1_v2"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
 			.maxIntegrity(700f) // v0.17.7 (user, one armour system): Era I Mk II Golden Avenger, 700 (was 850)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit
 			.energy(800f, 0f)
 			.energyRegen(1.5f)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
@@ -94,7 +92,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_2 = register(comicKit(IronManSuit.Builder.of("mark_2"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.16.7 (user): C = a kit key (Highlight); hold Shift+C folds
 			.tech(0, 2)
 			.maxIntegrity(1100f) // v0.17.7 (user, one armour system): Mk VI 1100 (was 1000, absorbed 30%)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit
 			.energy(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_CAPACITY, 0f) // v0.16.7 (user) Era II: an Arc Reactor Mk2
 			// v0.17.7 (user) Mk VI moveset: faster regen (was 2.5) to feed the no-cooldown weapons
 			.energyRegen(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_REGEN_PER_SECOND)
@@ -125,7 +122,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_III = register(comicKit(IronManSuit.Builder.of("mark_iii"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(1, 3)
 			.maxIntegrity(900f) // v0.17.7 (user, one armour system): 900 (was 1400)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit
 			.energy(1200f, 0f)
 			.energyRegen(2.0f)
 			.waterBreathing()
@@ -149,7 +145,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_4 = register(comicKit(IronManSuit.Builder.of("mark_4"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 4)
 			.maxIntegrity(1000f) // v0.17.7 (user, one armour system): Era I Mk IV Hydro 1000 (was 1600, absorbed 40%)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit
 			.energy(1200f, 0f)
 			.energyRegen(2.0f)
 			.waterBreathing()
@@ -173,7 +168,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_V = register(comicKit(IronManSuit.Builder.of("mark_v"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(2, 5)
 			.maxIntegrity(800f) // v0.17.7 (user, one armour system): Era I Mk V Stealth 800 (was 500, absorbed 15%)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit
 			.energy(1000f, 0f)
 			.energyRegen(2.5f)
 			.waterBreathing()
@@ -201,7 +195,6 @@ public final class IronManSuits {
 			.energyRegen(2.5f)
 			.selfRepair(8.0f)
 			.waterBreathing()
-			.resistance(1) // Resistance I with the full suit (v0.17.7: was the chestplate alone)
 			.targeting()
 			.coloredGlow()
 			.flight(1.7f, 0.14f)
@@ -223,7 +216,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_VII = register(comicKit(IronManSuit.Builder.of("mark_vii"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.16.7 (user): C = Zero-G Field
 			.tech(3, 7)
 			.maxIntegrity(1400f) // v0.17.7 (user, one armour system): Mk VIII Space 1400 (was 2600, absorbed 50%)
-			.resistance(1) // v0.17.7 (user): Resistance I with the full suit
 			.energy(1600f, 0f) // v0.16.7 (user) Era II reactor
 			.energyRegen(2.5f)
 			.selfRepair(15.0f)
@@ -255,7 +247,6 @@ public final class IronManSuits {
 	public static final IronManSuit MARK_9 = register(comicKit(IronManSuit.Builder.of("mark_9"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.17.7 (user): C = hold Reactor Overload
 			.tech(4, 9)
 			.maxIntegrity(1500f) // v0.17.7 (user, one armour system): Mk IX Inferno 1500 (was 3200, absorbed 55%); keeps its fire immunity
-			.resistance(2) // v0.17.7 (user): Resistance II with the full suit -- the only suit with II
 			.energy(1700f, 0f) // v0.16.7 (user) Era II reactor
 			.energyRegen(2.5f)
 			.selfRepair(12.0f)
@@ -319,7 +310,6 @@ public final class IronManSuits {
 			register(own
 					.tech(d.tech(), d.mark())
 					.maxIntegrity(d.integrity())
-					.resistance(d.resistance())
 					.energy(d.energy(), 0f)
 					.energyRegen(d.regen())
 					.selfRepair(EraThree.HULKBUSTER.equals(id) ? 0f : 12.0f) // a Hulkbuster never mends itself (user)
@@ -349,7 +339,6 @@ public final class IronManSuits {
 			register(comicKit(IronManSuit.Builder.of(id), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 					.tech(d.tech(), d.mark())
 					.maxIntegrity(d.nanites())
-					.resistance(EraFour.RESISTANCE)
 					.energy(d.energy(), 0f)
 					.energyRegen(d.regen())
 					.waterBreathing()

@@ -201,8 +201,8 @@ public class IronManCenturionGameTests implements FabricGameTest {
 	public void energyAbsorptionFillsTheBarAndRedirectFiresIt(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		float f = EraOneMk7Moves.incomingFactor(p, IronManSuits.MARK_6, p.damageSources().inFire(), 40f);
-		h.assertTrue(near(f, 0.5f), "fire is halved: " + f);
-		h.assertTrue(near(EraOneMk7Moves.absorb(p), 20f), "the blocked 20 filled the bar: " + EraOneMk7Moves.absorb(p));
+		h.assertTrue(f == 1f, "fire lands whole (v0.18.11): " + f);
+		h.assertTrue(near(EraOneMk7Moves.absorb(p), 20f), "half of the 40 filled the bar: " + EraOneMk7Moves.absorb(p));
 		h.assertTrue(near(EraOneMk7Moves.absorbSynced(TonyStark.state(p)), 20f), "synced for the HUD");
 		Mob z = mob(h, p, EntityType.ZOMBIE, 2, 0);
 		float plain = EraOneMk7Moves.incomingFactor(p, IronManSuits.MARK_6, p.damageSources().mobAttack(z), 10f);
