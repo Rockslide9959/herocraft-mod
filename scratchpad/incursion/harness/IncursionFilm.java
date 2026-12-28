@@ -146,7 +146,7 @@ public final class IncursionFilm implements ClientModInitializer {
 
 	private static void plan() {
 		switch (what) {
-			case "story", "storygod", "storydoom" -> { StoryActs.plan(); return; }
+			case "story", "storygod", "storydoom", "storycastle" -> { StoryActs.plan(); return; }
 			case "hold", "holdquick" -> { HoldActs.plan(); return; }
 			case "skies" -> { SkyActs.plan(); return; }
 			case "beam" -> { BeamActs.plan(); return; }
@@ -200,6 +200,14 @@ public final class IncursionFilm implements ClientModInitializer {
 		}
 		if (what.contains("waves")) {
 			LatveriaActs.waves();
+			return;
+		}
+		if (what.startsWith("landfilm")) {
+			LatveriaFilm.films();
+			return;
+		}
+		if (what.equals("landspeed")) {
+			LatveriaFilm.speed();
 			return;
 		}
 		if (what.contains("land")) {

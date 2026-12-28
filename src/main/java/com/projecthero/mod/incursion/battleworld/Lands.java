@@ -124,7 +124,7 @@ public final class Lands {
 	/** The castle, its rock and its bridge stand here as in Latveria. */
 	static boolean castle(int x, int z) {
 		int u = (int) LatveriaPlan.u(x + CX), v = (int) LatveriaPlan.v(z + CZ);
-		return z < 112 && Math.abs(x) < 110 && z > -110 && LatveriaPlan.in(u, v) && LatveriaPlan.get().guarded(u, v) && (Math.hypot(x, z) < CHASM_IN || Math.abs(x) < 9);
+		return z < 112 && Math.abs(x) < 110 && z > -110 && LatveriaPlan.first().in(u, v) && LatveriaPlan.first().guarded(u, v) && (Math.hypot(x, z) < CHASM_IN || Math.abs(x) < 9);
 	}
 
 	/** Whose land it is, without cracks and castle. */
@@ -149,7 +149,7 @@ public final class Lands {
 		}
 		int bottom = (int) (6 + 60 * Math.pow(r / RADIUS, 6) + noise(x * .06 + 3, z * .06) * 12);
 		if (castle(x, z)) {
-			return new Column(CASTLE, LatveriaPlan.get().height((int) LatveriaPlan.u(x + CX), (int) LatveriaPlan.v(z + CZ)), bottom, false, false);
+			return new Column(CASTLE, LatveriaPlan.first().height((int) LatveriaPlan.u(x + CX), (int) LatveriaPlan.v(z + CZ)), bottom, false, false);
 		}
 		int land = quarter(x + w, z + w);
 		double hill = Math.hypot(x / 1.25, z - DOOR_Z), ledge = Math.hypot(x, z - LEDGE_Z);

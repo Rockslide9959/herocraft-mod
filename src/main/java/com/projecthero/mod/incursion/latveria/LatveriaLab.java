@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
  * made before it. Coordinates here are the preview's; {@link #place} turns them into the world's.
  */
 public final class LatveriaLab {
-	private static final int W = 64, H = 40, D = 90, X = 88, Y = 10, Z = 122, F = 10;
+	private static final int W = 64, H = 40, D = 90, F = 10;
 	/** Where the machines stand, and where the robots stand in the walls (x is 32 minus or plus {@link #BAY_X}). */
 	public static final Vec3[] MACHINES = { new Vec3(28.5, F + 1.5, 26.5), new Vec3(36.5, F + 1.5, 26.5) };
 	public static final int[] BAYS = { 20, 27, 34, 41, 48, 55 };
@@ -193,31 +193,43 @@ public final class LatveriaLab {
 		return alarm ? red : calm;
 	}
 
-	private static final int U = (int) LatveriaPlan.u(X), V = (int) LatveriaPlan.v(Z), LOW = Y + LatveriaPlan.UP;
-
-	/** Is there something of it over or under this place of the land? */
-	static boolean covers(int u, int v) {
-		return u >= U + 18 && u <= U + 46 && v >= V + 12 && v <= V + 87;
+	private static int u(LatveriaPlan plan) {
+		return (int) plan.places.labFrame().x;
 	}
 
-	static boolean near(int cu, int cv) {
-		return cu >= U + 18 >> 4 && cu <= U + 46 >> 4 && cv >= V + 12 >> 4 && cv <= V + 87 >> 4;
+	private static int v(LatveriaPlan plan) {
+		return (int) plan.places.labFrame().z;
+	}
+
+	private static int low(LatveriaPlan plan) {
+		return (int) plan.places.labFrame().y;
+	}
+
+	/** Is there something of it over or under this place of the land? */
+	static boolean covers(LatveriaPlan plan, int u, int v) {
+		int x = u - u(plan), z = v - v(plan);
+		return x >= 18 && x <= 46 && z >= 12 && z <= 87;
+	}
+
+	static boolean near(LatveriaPlan plan, int cu, int cv) {
+		int u = u(plan), v = v(plan);
+		return cu >= u + 18 >> 4 && cu <= u + 46 >> 4 && cv >= v + 12 >> 4 && cv <= v + 87 >> 4;
 	}
 
 	/** What belongs at a place of the land, or null: nothing of the laboratory. */
-	static BlockState at(int u, int y, int v) {
-		int x = u - U, h = y - LOW, z = v - V;
+	static BlockState at(LatveriaPlan plan, int u, int y, int v) {
+		int x = u - u(plan), h = y - low(plan), z = v - v(plan);
 		return x < 0 || h < 0 || z < 0 || x >= W || h >= H || z >= D ? null : cells()[(z * H + h) * W + x];
 	}
 
 	/** The highest of it. */
-	static int top() {
-		return LOW + F + 14;
+	static int top(LatveriaPlan plan) {
+		return low(plan) + F + 14;
 	}
 
 	/** A place in the preview's coordinates. */
 	public static Vec3 place(ServerLevel level, Vec3 p) {
-		return Latveria.exact(level, X + p.x, Y + p.y, Z + p.z);
+		return Latveria.at(level, Latveria.places(level).labFrame().add(p));
 	}
 
 	/** Is this in the hall or on its steps? */

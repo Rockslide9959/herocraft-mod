@@ -49,7 +49,7 @@ final class NanoPainter {
 	private final boolean[][] away = new boolean[6][6];
 	/** The eye over each face: along u, along v, how far off it (px of that face). */
 	private final double[][] eyeU = new double[6][6], eyeV = new double[6][6], eyeH = new double[6][6];
-	private final float[] X = new float[24], Y = new float[24], Z = new float[24];
+	private final float[] X = new float[32], Y = new float[32], Z = new float[32];
 	private float metal, shine;
 	private float tu0, tv0, tu1, tv1;
 	/** The soft red light round everything hot: how much of it the pieces give now. */
@@ -88,7 +88,7 @@ final class NanoPainter {
 		out = mesh;
 		mesh.clear();
 		mesh.haloHue = look.light;
-		mesh.unitHue = look.hot == null ? 0xFF3020 : look.light;
+		mesh.unitHue = look.unit;
 		lamp = false;
 		eye = from;
 		slim = slimArms;
@@ -869,67 +869,73 @@ final class NanoPainter {
 
 	/** The unit on the breastbone, {@code clear} px further out (over a chestplate). {@code idle}: no clip, it only waits. */
 	void unit(double clear, boolean idle) {
-		double open, lit, sink;
+		double open = 0, lit, up = 0;
 		if (idle) {
-			open = 0;
-			sink = 0;
-			lit = .22 + .06 * Math.sin(t * 2.2);
+			lit = .82 + .05 * Math.sin(t * 2.2);
 		} else if (!down) {
 			double k = NanoRig.sm((t - NanoRig.WAKE) / .16);
-			open = k;
-			lit = .22 + .78 * k + .9 * Math.exp(-Math.pow((t - NanoRig.WAKE - .08) / .06, 2)) + .25 * Math.exp(-Math.pow((t - NanoRig.FRAME_END) / .12, 2));
-			sink = NanoRig.sm((t - NanoRig.PLATE0 - .08) / .28);
+			up = NanoRig.sm((t - NanoRig.PLATE0 - .08) / .28);
+			open = k * (1 - up);
+			lit = .82 + .18 * k + .6 * Math.exp(-Math.pow((t - NanoRig.WAKE - .08) / .06, 2)) + .2 * Math.exp(-Math.pow((t - NanoRig.FRAME_END) / .12, 2));
 		} else {
-			sink = 1 - NanoRig.sm((t - .5) / .4);
 			double shut = NanoRig.sm((t - NanoRig.D_SHUT) / .16);
-			open = 1 - shut;
-			lit = 1 - .78 * NanoRig.sm((t - NanoRig.D_SHUT - .1) / .30) + .9 * Math.exp(-Math.pow((t - NanoRig.D_SHUT - .02) / .06, 2));
+			up = 1 - NanoRig.sm((t - .5) / .4);
+			open = (1 - up) * (1 - shut);
+			lit = 1 - .18 * NanoRig.sm((t - NanoRig.D_SHUT - .1) / .30) + .6 * Math.exp(-Math.pow((t - NanoRig.D_SHUT - .02) / .06, 2));
 		}
 		if (!idle && !built(NanoRig.BODY)) { // too few nanites for a breastplate: the unit stays where it is
-			sink = 0;
+			up = 0;
 			open *= down ? NanoRig.sm(t / .3) : 1 - NanoRig.sm((t - NanoRig.PLATE0) / .3);
 		}
-		out.unitLight = sink >= 1 ? 0f : (float) (lit * (1 - sink));
-		if (sink >= 1) {
-			return;
-		}
-		double y = 20.4, dn = sink * 1.35, bs = .22 + clear - dn * .35;
 		if (!down && !idle) {
-			bs -= .10 * Math.exp(-Math.pow((t - NanoRig.TAP) / .035, 2));
+			clear -= .10 * Math.exp(-Math.pow((t - NanoRig.TAP) / .035, 2));
 		}
-		metal = .30f;
+		unit(REST + (WORN - REST) * up + clear, open, lit, up > .95);
+	}
+
+	/** How far off the skin it lies on the chest, and on the finished suit as its reactor. */
+	private static final double REST = .22, WORN = .27;
+	private static final float[] RED = { 1f, .035f, .03f };
+
+	private void unit(double height, double open, double lit, boolean home) {
+		out.unitLight = (float) lit;
+		haloGain = 0f; // it has a soft light of its own
+		boolean was = lamp;
+		lamp = true; // these colours are right already
 		shine = 26;
-		float l = (float) lit, d1 = .017f, d2 = .034f;
-		if (open > .02) {
-			slab(oct(0, y, 1.62, 2.42, .85), bs, bs + .16 - dn * .2, .02, .1f, .02f, .02f, (float) (.9 * open), (float) (.07 * open), (float) (.05 * open));
-		}
-		for (int sx = -1; sx <= 1; sx += 2) {
-			for (int sy = -1; sy <= 1; sy += 2) {
-				double o = .34 * open;
-				slab(new double[][] { { sx * (.55 + o), y + sy * (2.62 + o) }, { sx * (1.12 + o), y + sy * (2.62 + o) }, { sx * (1.86 + o), y + sy * (1.80 + o) },
-						{ sx * (1.86 + o), y + sy * (.30 + o) }, { sx * (1.32 + o), y + sy * (.30 + o) }, { sx * (1.32 + o), y + sy * (1.35 + o) },
-						{ sx * (.55 + o), y + sy * (2.05 + o) } }, bs + .12 * open, bs + .42 + .16 * open - dn * .6, .10, look.plate == null ? .036f : look.plate[0], look.plate == null ? .046f : look.plate[1],
-						look.plate == null ? .076f : look.plate[2], 0, 0, 0);
+		NanoUnits.Slab piece = (pts, lo, hi, bev, c, e) -> {
+			metal = e == null ? .30f : .04f;
+			if (e == null) {
+				slab(pts, lo, hi, bev, c[0], c[1], c[2], 0, 0, 0);
+			} else {
+				slab(pts, lo, hi, bev, .1f, .1f, .1f, e[0], e[1], e[2]);
 			}
+		};
+		if (home) {
+			NanoUnits.cover(piece, look.mark, 20.4, height);
 		}
-		slab(oct(0, y, 1.38, 2.18, .72), bs, bs + .62 - dn * .8, .14, look.dark == null ? d1 : look.dark[0], look.dark == null ? d1 : look.dark[1],
-				look.dark == null ? d1 * 1.35f : look.dark[2], 0, 0, 0);
-		slab(new double[][] { { -.55, y + 2.0 }, { .55, y + 2.0 }, { .98, y + 1.55 }, { .98, y - .9 }, { .5, y - 1.98 }, { -.5, y - 1.98 }, { -.98, y - .9 }, { -.98, y + 1.55 } },
-				bs + .5 - dn * .6, bs + .82 - dn, .10, look.dark == null ? d2 : look.dark[0] * 1.8f, look.dark == null ? d2 * 1.05f : look.dark[1] * 1.8f, look.dark == null ? d2 * 1.5f : look.dark[2] * 1.8f, 0, 0, 0);
-		slab(oct(0, y + .55, .80, .80, .33), bs + .7 - dn * .9, bs + .97 - dn * 1.08, .05, .13f, .135f, .15f, .05f * l, 0, 0);
-		metal = .04f;
-		slab(oct(0, y + .55, .60, .60, .25), bs + .8 - dn, bs + 1.03 - dn * 1.12, .06, .10f, .01f, .01f, 1.05f * l, .055f * l, .045f * l);
-		slab(oct(0, y + .55, .26, .26, .11), bs + .9 - dn, bs + 1.09 - dn * 1.15, .04, .2f, .1f, .1f, 1.3f * l, .42f * l, .32f * l);
-		slab(new double[][] { { -.34, y - 1.02 }, { .34, y - 1.02 }, { .22, y - 1.52 }, { -.22, y - 1.52 } }, bs + .7 - dn * .9, bs + .93 - dn * 1.05, .05, .10f, .01f, .01f,
-				.95f * l, .05f * l, .04f * l);
+		NanoUnits.draw(piece, look.mark, 20.4, height, open, lit, 0, look.hot == null ? RED : look.hot);
+		lamp = was;
 	}
 
-	private static double[][] oct(double cx, double cy, double rx, double ry, double cut) {
-		return new double[][] { { cx - rx + cut, cy + ry }, { cx + rx - cut, cy + ry }, { cx + rx, cy + ry - cut }, { cx + rx, cy - ry + cut }, { cx + rx - cut, cy - ry },
-				{ cx - rx + cut, cy - ry }, { cx - rx, cy - ry + cut }, { cx - rx, cy + ry - cut } };
+	/** The unit as a finished suit's reactor, for whoever looks at it from anywhere: worked out once. {@code lit} 0: the suit has no power. */
+	static NanoMesh worn(NanoLook look, double lit) {
+		NanoPainter p = new NanoPainter();
+		NanoMesh to = new NanoMesh();
+		NanoEye eye = new NanoEye();
+		for (int i = 0; i < 6; i++) {
+			eye.at[i].set(1.5f, -1f, -8f);
+			eye.sun[i].set(-.45f, -.75f, -.62f).normalize();
+			eye.fill[i].set(.7f, -.25f, -.35f).normalize();
+			eye.back[i].set(.25f, -.5f, .85f).normalize();
+		}
+		p.look = look;
+		p.begin(to, eye, false, 0, false, false, false);
+		p.unit(WORN, 0, lit, true);
+		return to;
 	}
 
-	/** A flat piece with up to eight corners between two heights off the chest, its front face a little smaller. */
+	/** A flat piece with up to twelve corners between two heights off the chest, its front face a little smaller. */
 	private void slab(double[][] pts, double lo, double hi, double bev, float r, float g, float b, float er, float eg, float eb) {
 		int n = pts.length;
 		double cx = 0, cy = 0;
@@ -941,16 +947,16 @@ final class NanoPainter {
 		for (int i = 0; i < n; i++) {
 			double dx = pts[i][0] - cx, dy = pts[i][1] - cy, k = 1 - bev / Math.hypot(dx, dy);
 			local(body, pts[i][0], pts[i][1], -2 - lo, i);
-			local(body, cx + dx * k, cy + dy * k, -2 - hi, 8 + i);
+			local(body, cx + dx * k, cy + dy * k, -2 - hi, 12 + i);
 		}
-		local(body, cx, cy, -2 - hi, 16);
+		local(body, cx, cy, -2 - hi, 24);
 		for (int i = 0; i < n; i++) {
 			int j = (i + 1) % n;
-			quad(i, j, 8 + j, 8 + i, r * .8f, g * .8f, b * .8f, er * .3f, eg * .3f, eb * .3f);
-			X[17] = (X[8 + i] + X[8 + j]) / 2;
-			Y[17] = (Y[8 + i] + Y[8 + j]) / 2;
-			Z[17] = (Z[8 + i] + Z[8 + j]) / 2;
-			quad(16, 8 + i, 17, 8 + j, r, g, b, er, eg, eb);
+			quad(i, j, 12 + j, 12 + i, r * .8f, g * .8f, b * .8f, er * .3f, eg * .3f, eb * .3f);
+			X[25] = (X[12 + i] + X[12 + j]) / 2;
+			Y[25] = (Y[12 + i] + Y[12 + j]) / 2;
+			Z[25] = (Z[12 + i] + Z[12 + j]) / 2;
+			quad(24, 12 + i, 25, 12 + j, r, g, b, er, eg, eb);
 		}
 	}
 }
