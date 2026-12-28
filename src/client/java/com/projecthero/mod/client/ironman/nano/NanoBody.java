@@ -167,8 +167,11 @@ final class NanoBody {
 	 * Once a game, when the first nanotech suit is worn: a whole clip each way is worked out and drawn into memory that is thrown away, on the
 	 * same thread. Java runs code it does not know yet many times slower, and that used to be the first suit-down.
 	 */
-	static void rehearse(NanoLook look, int[] suit, int[] glow) {
+	static void rehearse(NanoLook look, int[] suit, int[] glow, NanoView.@Nullable Picture own, boolean slim) {
 		worker().execute(() -> {
+			if (own != null) {
+				NanoSkin.rehearse(own, slim, () -> worker().getQueue().isEmpty());
+			}
 			NanoPainter p = new NanoPainter();
 			NanoMesh to = new NanoMesh();
 			NanoEye eye = new NanoEye();
@@ -180,11 +183,12 @@ final class NanoBody {
 			p.look = look;
 			p.suit = suit;
 			p.glow = glow;
-			try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 20)) {
+			try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 20); NativeImage nowhere = new NativeImage(128, 128, false)) {
 				for (int i = 0; i < 240 && worker().getQueue().isEmpty(); i++) { // (a real clip goes first)
 					p.begin(to, eye, false, i % 120 / 30.0, i < 120, false, i % 2 == 0);
 					p.draw();
 					p.unit(0, false);
+					copy(to.pixels, nowhere);
 					for (int n = 0; n < 4; n++) {
 						BufferBuilder b = new BufferBuilder(memory, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
 						to.draw(b, eye.pose, 0xF000F0, OverlayTexture.NO_OVERLAY, false);
@@ -252,6 +256,12 @@ final class NanoBody {
 	}
 
 	/** The picture this moment's pieces are cut from: its own while the armour breaks up, else the suit's. */
+	private static void copy(int[] from, NativeImage to) {
+		for (int i = 0; i < from.length; i++) {
+			to.setPixelRGBA(i & 127, i >> 7, from[i]);
+		}
+	}
+
 	ResourceLocation picture(NanoMesh of, int[] suit) {
 		if (!of.painted) {
 			return atlas(suit);
@@ -264,10 +274,7 @@ final class NanoBody {
 				s.flow[s.turn] = new DynamicTexture(128, 128, false);
 				Minecraft.getInstance().getTextureManager().register(flowId(s, s.turn), s.flow[s.turn]);
 			}
-			NativeImage image = s.flow[s.turn].getPixels();
-			for (int i = 0; i < of.pixels.length; i++) {
-				image.setPixelRGBA(i & 127, i >> 7, of.pixels[i]);
-			}
+			copy(of.pixels, s.flow[s.turn].getPixels());
 			s.flow[s.turn].upload();
 		}
 		return flowId(s, s.turn);

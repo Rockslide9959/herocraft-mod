@@ -242,7 +242,7 @@ public final class NanoView {
 			Minecraft mc = Minecraft.getInstance();
 			CullingBufferSource inside = buffers instanceof CullingBufferSource s ? s : null;
 			eye.look(pose, getParentModel());
-			NanoBody body = BODIES.computeIfAbsent(p.getId(), NanoBody::new);
+			NanoBody body = body(p);
 			int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
 			double clear = 0;
 			NanoMesh mesh;
@@ -301,8 +301,17 @@ public final class NanoView {
 			return own;
 		}
 		NanoShow c = NanoShow.of(p);
-		ResourceLocation to = BODIES.computeIfAbsent(p.getId(), NanoBody::new).skin.at(key(c), c.parts(), time(p, c, partial()), !c.up(), skin, IronManSkinSuits.slim(p));
+		ResourceLocation to = body(p).skin.at(key(c), c.parts(), time(p, c, partial()), !c.up(), skin, IronManSkinSuits.slim(p));
 		return to == null ? own : to;
+	}
+
+	private static NanoBody body(Player p) {
+		NanoBody b = BODIES.get(p.getId());
+		if (b == null) {
+			b = new NanoBody(p.getId());
+			BODIES.put(p.getId(), b);
+		}
+		return b;
 	}
 
 	private static void forget() {
@@ -330,8 +339,30 @@ public final class NanoView {
 			Picture suit = pixels(look.texture), glow = pixels(look.glow);
 			if (warmed == 3 && !rehearsed && suit != null && glow != null) {
 				rehearsed = true;
-				NanoBody.rehearse(look, suit.small, glow.small);
+				NanoBody.rehearse(look, suit.small, glow.small, pixels(p.getSkin().texture()), IronManSkinSuits.slim(p));
 			}
+		} else if (practised < 24) {
+			practise(p, practised++);
+		}
+	}
+
+	private static int practised;
+
+	/** What only the render thread can do ahead: the skin's own texture, once, and the helmet's squares, a few moments of them into no part of the screen. */
+	private static void practise(AbstractClientPlayer p, int i) {
+		if (i == 20) { // (its pixels have been rehearsed by then)
+			Picture own = pixels(p.getSkin().texture());
+			if (own != null) {
+				NanoSkin once = new NanoSkin(ProjectHeroMod.id("nano/practice"));
+				once.at(1, NanoShow.ALL, 2, true, own, IronManSkinSuits.slim(p));
+				once.release();
+			}
+		} else if (i < 12) {
+			Minecraft mc = Minecraft.getInstance();
+			GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+			g.enableScissor(0, 0, 0, 0);
+			squares(g, null, .03f + i * .05f, false);
+			g.disableScissor();
 		}
 	}
 
@@ -536,10 +567,14 @@ public final class NanoView {
 		if (up ? t < NanoRig.FACE - .35 || t > NanoRig.EYES + .42 : t > .75) {
 			return;
 		}
+		squares(g, c, t, up);
+	}
+
+	private static void squares(GuiGraphics g, @Nullable NanoShow c, float t, boolean up) {
 		g.drawManaged(() -> scales(g, c, t, up)); // all in one go: each square by itself is a draw call
 	}
 
-	private static void scales(GuiGraphics g, NanoShow c, float t, boolean up) {
+	private static void scales(GuiGraphics g, @Nullable NanoShow c, float t, boolean up) {
 		int w = g.guiWidth(), h = g.guiHeight(), s = Math.max(6, Math.round(h / 20f)), cols = w / s + 2, rows = h / s + 2;
 		for (int j = 0; j < rows; j++) {
 			for (int i = 0; i < cols; i++) {
