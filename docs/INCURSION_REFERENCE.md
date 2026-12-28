@@ -1,8 +1,8 @@
-# The Incursion (v0.18.11, parts 1 to 6)
+# The Incursion (v0.18.11)
 
 Doctor Doom's big event, built in seven parts. In the game: the Multiverse Gate and its opening (1), Latveria and its defenders (2),
-Doom's castle with the three witches (3), the crash, Battleworld and the way back (4), and the other Earth (5). Still to come: the lab,
-machines and defence (6), played through and balanced (7).
+Doom's castle with the three witches (3), the crash, Battleworld and the way back (4), the other Earth (5), the lab, the machines and the
+defence of both Earths (6). Part 7 played it through alone (harness modes `story`, `storygod`, `storydoom`) and with two clients (`duohost`, `duoguest`).
 
 ## Where things are
 | File | What |
