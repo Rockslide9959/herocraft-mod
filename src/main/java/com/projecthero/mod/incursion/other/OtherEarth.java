@@ -278,7 +278,7 @@ public final class OtherEarth {
 	public static boolean over(ServerPlayer p, Vec3 pos, Vec3 vel, long now, boolean cooling) {
 		if (Boolean.TRUE.equals(p.getAttached(FALLING))) {
 			p.resetFallDistance();
-			if (p.onGround() || p.isInWater() || p.getAbilities().flying) {
+			if (p.onGround() || p.isInWater() || p.getAbilities().flying && !com.projecthero.mod.incursion.hold.Holding.falls(p) && !com.projecthero.mod.incursion.hold.Holding.holds(p)) {
 				p.removeAttached(FALLING);
 			}
 		}

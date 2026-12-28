@@ -88,6 +88,7 @@ public final class Incursion {
 		com.projecthero.mod.incursion.battleworld.Battleworld.initialize();
 		com.projecthero.mod.incursion.other.OtherEarth.initialize();
 		com.projecthero.mod.incursion.machines.Machines.initialize();
+		com.projecthero.mod.incursion.hold.Holding.initialize();
 		PayloadTypeRegistry.playS2C().register(IncursionPayload.TYPE, IncursionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(BrokenMindPayload.TYPE, BrokenMindPayload.CODEC);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer(), IncursionState.get(server)));
@@ -327,6 +328,7 @@ public final class Incursion {
 		com.projecthero.mod.incursion.battleworld.Battleworld.serverTick(server);
 		com.projecthero.mod.incursion.other.OtherEarth.serverTick(server);
 		com.projecthero.mod.incursion.machines.Defence.strays(server);
+		com.projecthero.mod.incursion.hold.Holding.serverTick(server);
 		if (com.projecthero.mod.incursion.battleworld.Battleworld.crashing() || com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(server)) {
 			return; // the days don't count while there is no world for them
 		}
@@ -595,5 +597,6 @@ public final class Incursion {
 		com.projecthero.mod.incursion.battleworld.Battleworld.clearStatics();
 		com.projecthero.mod.incursion.other.OtherEarth.clearStatics();
 		com.projecthero.mod.incursion.machines.Machines.clearStatics();
+		com.projecthero.mod.incursion.hold.Holding.clearStatics();
 	}
 }

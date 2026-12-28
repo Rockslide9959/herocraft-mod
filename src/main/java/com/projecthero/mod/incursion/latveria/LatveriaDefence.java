@@ -188,7 +188,7 @@ public final class LatveriaDefence {
 	private static List<ServerPlayer> inside(ServerLevel level) {
 		List<ServerPlayer> l = new ArrayList<>();
 		for (ServerPlayer p : level.players()) {
-			if (p.isAlive() && !p.isSpectator() && !p.isCreative() && !Cinematics.playing(p) && Latveria.in(p)) {
+			if (p.isAlive() && !p.isSpectator() && !p.isCreative() && !Cinematics.playing(p) && !com.projecthero.mod.incursion.hold.Holding.holds(p) && Latveria.in(p)) {
 				l.add(p);
 			}
 		}

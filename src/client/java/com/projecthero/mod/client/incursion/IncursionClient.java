@@ -43,7 +43,7 @@ public final class IncursionClient {
 	/** How many ticks of the last day the orb takes to become the ground overhead, and to become an orb again when it is over. */
 	private static final int TURN = 900, BACK = 170;
 	/** The other Earth over us at the beginning and at the end of the last day, in blocks of its own. */
-	private static final float HIGH = 130, LOW = 42;
+	private static final float HIGH = 130, LOW = 42, REACHED = 21;
 	/** Where it hangs, and which way it leaves: seconds it takes to drift past. */
 	private static final double YAW = Math.toRadians(150), HEIGHT = Math.toRadians(38);
 	private static final int LEAVING = 240;
@@ -96,6 +96,7 @@ public final class IncursionClient {
 		}));
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(IncursionClient::reset));
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionClient::tick);
+		HoldClient.initialize();
 		WorldRenderEvents.AFTER_SETUP.register(IncursionClient::sky); // after the sky, before the first block
 		HudRenderCallback.EVENT.register(IncursionClient::hud);
 	}
@@ -137,7 +138,15 @@ public final class IncursionClient {
 
 	/** How long the ground hangs overhead: the last day, or half of the time if there is only one. */
 	private static int lastDay() {
-		return total <= 24000 ? total / 2 : 24000;
+		return com.projecthero.mod.incursion.hold.HoldRules.lastDay(total);
+	}
+
+	static int remaining() {
+		return remaining;
+	}
+
+	static int total() {
+		return MachineClient.running() ? 0 : total;
 	}
 
 	/** The ground above shakes for a moment, for whoever pushes against it. */
@@ -211,12 +220,14 @@ public final class IncursionClient {
 	/**
 	 * The other Earth as ground overhead, or on its way there. {@code g} 0: exactly where and how big the orb was.
 	 */
-	private static OverheadEarth.Look over(float g, double yaw, double up, float wide, float partial, Vec3 eye, double sky) {
+	private static OverheadEarth.Look over(float g, double yaw, double up, float wide, float partial, Vec3 eye) {
 		OverheadEarth.Look l = new OverheadEarth.Look();
 		float e = g * g * (3 - 2 * g), a = (float) Math.atan(wide), from = OverheadEarth.BALL * (1 / Mth.sin(a) - 1);
 		l.ball = OverheadEarth.BALL * (float) Math.pow(60, Hex.smooth(0, 1, g));
 		float u = 1 - Mth.clamp((remaining - partial * pace) / (float) Math.max(1, lastDay()), 0, 1), near = Mth.lerp((float) Math.pow(u, 1.2), HIGH, LOW) + 70 * Mth.lerp(partial, liftWas, lift);
-		l.away = (float) Math.exp(Mth.lerp(e, Math.log(from), Math.log(near))) * (float) Math.max(.14, 1 - e * Mth.clamp((eye.y - 64) / sky, 0, 1)); // it comes nearer as we climb
+		near *= (float) Math.max(.14, 1 - com.projecthero.mod.incursion.hold.HoldRules.climbed(eye.y, remaining, total)); // it comes nearer as we climb
+		near = Mth.lerp(HoldClient.under(partial), near, REACHED + 9 * Mth.lerp(partial, liftWas, lift)); // or somebody has it in their hands
+		l.away = (float) Math.exp(Mth.lerp(e, Math.log(from), Math.log(near)));
 		l.up = Mth.lerp(Hex.smooth(0, .75f, g), up, Math.PI / 2);
 		l.yaw = yaw;
 		l.ground = Hex.smooth(.72f, 1, g);
@@ -236,7 +247,7 @@ public final class IncursionClient {
 	static boolean meets(WorldRenderContext ctx, float t, float partial) {
 		Minecraft mc = Minecraft.getInstance();
 		Vec3 eye = ctx.camera().getPosition();
-		OverheadEarth.Look l = over(1, YAW, Math.PI / 2, 1, partial, eye, 1e9);
+		OverheadEarth.Look l = over(1, YAW, Math.PI / 2, 1, partial, eye);
 		float k = Hex.smooth(0, 5.4f, t);
 		l.away = Mth.lerp(k * k, LOW, 19);
 		l.shiftX += Mth.sin(t * 31) * .25f * k;
@@ -269,8 +280,8 @@ public final class IncursionClient {
 		boolean there = mc.level.dimension() == com.projecthero.mod.incursion.other.OtherEarth.DIMENSION;
 		float g = turned(partial), day = mc.level.getSkyDarken(partial);
 		if (scene == null && g > 0 && (there || mc.level.dimension() == Level.OVERWORLD)) { // ours over his, or his over ours
-			OverheadEarth.Look l = there ? over(g, OtherClient.YAW, OtherClient.HEIGHT, wide(), partial, ctx.camera().getPosition(), com.projecthero.mod.incursion.other.OtherEarth.CEILING)
-					: over(g, YAW, HEIGHT, (leaving >= 0 ? leftAt : size) / DOME, partial, ctx.camera().getPosition(), 3000);
+			OverheadEarth.Look l = there ? over(g, OtherClient.YAW, OtherClient.HEIGHT, wide(), partial, ctx.camera().getPosition())
+					: over(g, YAW, HEIGHT, (leaving >= 0 ? leftAt : size) / DOME, partial, ctx.camera().getPosition());
 			l.alpha = Hex.smooth(0, .05f, g);
 			if (g > .06f && OverheadEarth.of(!there).ready()) {
 				l.alpha = 1;
@@ -410,5 +421,12 @@ public final class IncursionClient {
 		int full = (int) (BAR * remaining / total);
 		g.fill(x, y + 11, x + (int) BAR, y + 12, 0x80000000);
 		g.fill(x, y + 11, x + full, y + 12, green);
+		if (pace < .99f && pace > 0) {
+			int line = y + 15;
+			for (var part : mc.font.split(Component.translatable(pace > .4f ? "hud.projecthero.incursion.half" : "hud.projecthero.incursion.quarter"), (int) BAR)) {
+				g.drawString(mc.font, part, x, line, 0xFF7FE8FF, true);
+				line += 9;
+			}
+		}
 	}
 }
