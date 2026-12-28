@@ -1,6 +1,6 @@
 #!/bin/bash
 # Films The Incursion: the harness on top of this checkout's build, then the game itself (it closes by itself).
-#   bash <notes>/quiet_game.sh incursion bash scratchpad/incursion/duo.sh "" <out dir>   (two real players) "<scene|short|fight|sky|quick>" <out dir>
+#   bash <notes>/quiet_game.sh incursion bash scratchpad/incursion/play.sh "<scene|short|fight|sky|quick>" <out dir>
 set -e
 here="$PWD"; W="${FILM_TMP:-$(cygpath -m "$TEMP")/incursion_film}/play"; J="/c/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot/bin"; O="$2"
 rm -rf "$W"; mkdir -p "$W/main" run "$O"
@@ -20,7 +20,7 @@ H="${HARNESS:-scratchpad/incursion/harness}"
 grep -q "error:" "$W/errors.txt" && exit 3
 node scratchpad/low_graphics_options.js run/options.txt
 printf '%s\n%s\n' "$(cygpath -m "$(cd "$O" && pwd)")" "$1" > run/incfilm.flag
-printf '%s\n%s\n' "$(cygpath -m "$(cd "$O" && pwd)")" duohost > run/incfilm.flag
+printf '%s\n%s\n' "$(cygpath -m "$(cd "$O" && pwd)")" "${DUO:-duohost}" > run/incfilm.flag
 R2="$W/run2"; mkdir -p "$R2"; cp run/options.txt "$R2/"; printf '%s\n%s\n' "$(cygpath -m "$(cd "$O" && pwd)")" duoguest > "$R2/incfilm.flag"
 C="$(cygpath -w "$W/launch.cfg")"
 start() { "$J/java" -Xmx$3 ${QUIET_THREADS:+-XX:ActiveProcessorCount=$QUIET_THREADS} "-Dfabric.dli.config=${C// /@@0020}" -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient "@$W/run.txt" -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 net.fabricmc.devlaunchinjector.Main --username $1 --width 854 --height 480 > "$W/$2" 2>&1 || echo "$1 exit $?"; }

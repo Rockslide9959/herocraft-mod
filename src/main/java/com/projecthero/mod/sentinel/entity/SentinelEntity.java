@@ -440,7 +440,8 @@ public class SentinelEntity extends SentinelRobot {
 			} else {
 				Vec3 slam = position().add(look.scale(getBbWidth() * 0.5 + 1.2));
 				int ground = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(slam.x), (int) Math.floor(slam.z));
-				moveHeld(held, new Vec3(slam.x, Math.max(ground, getY() - 1), slam.z));
+				double floor = ground > getY() + 3 ? getY() : Math.max(ground, getY() - 1); // under a roof: not onto the roof
+				moveHeld(held, new Vec3(slam.x, floor, slam.z));
 				held.setDeltaMovement(look.x * 0.3, 0.35, look.z * 0.3);
 			}
 			held.hurtMarked = true;

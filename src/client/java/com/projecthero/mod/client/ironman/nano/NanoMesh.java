@@ -19,6 +19,8 @@ final class NanoMesh {
 
 	/** How far the chest unit's light is up. */
 	float unitLight;
+	/** The colour of its light and of the glow round hot pieces. */
+	int unitHue, haloHue;
 	int quads, halos;
 	private float[] at = new float[12 * 256], normal = new float[3 * 256], uv = new float[4 * 256], halo = new float[4 * 256];
 	private int[] argb = new int[256];
@@ -142,6 +144,7 @@ final class NanoMesh {
 
 	/** The glow: one round light facing the camera in front of each hot piece, added to what is behind it. */
 	void halos(VertexConsumer add, Matrix4f[] pose, boolean lens) {
+		int red = haloHue >> 16 & 255, green = haloHue >> 8 & 255, blue = haloHue & 255;
 		for (int i = 0; i < halos; i++) {
 			int p = haloPart[i];
 			if (lens && p == NanoRig.HEAD) {
@@ -154,7 +157,7 @@ final class NanoMesh {
 			float flat = Mth.invSqrt(x * x + z * z + 1e-6f), len = Mth.invSqrt(x * x + y * y + z * z + 1e-6f);
 			float rx = -z * flat * HALO, rz = x * flat * HALO; // to the side
 			float ux = -x * y * flat * len * HALO, uy = len / flat * HALO, uz = -z * y * flat * len * HALO; // up the screen
-			int colour = 0xFF000000 | (int) (255 * s) << 16 | (int) (0x2A * s + .5f) << 8 | (int) (0x20 * s + .5f);
+			int colour = 0xFF000000 | (int) (red * s) << 16 | (int) (green * s + .5f) << 8 | (int) (blue * s + .5f);
 			if (lens) { // in nine pieces: only what is too near the eye goes, not the whole glow
 				for (int n = 0; n < 9; n++) {
 					float u = n % 3 / 3f, v = n / 3 / 3f, a0 = u * 2 - 1, b0 = v * 2 - 1, a1 = a0 + 2 / 3f, b1 = b0 + 2 / 3f, am = a0 + 1 / 3f, bm = b0 + 1 / 3f;
@@ -177,7 +180,7 @@ final class NanoMesh {
 	/** The soft light in front of the unit's reactor: one additive square of a round glow texture. */
 	void unitGlow(VertexConsumer soft, Matrix4f body, double clear, int overlay) {
 		float s = (1.5f + unitLight * .9f) / 16f, y = (24f - 20.95f) / 16f, z = (float) (-3.4 - clear) / 16f;
-		int argb = (int) (Math.min(1f, unitLight * .55f) * 170) << 24 | 0xFF3020;
+		int argb = (int) (Math.min(1f, unitLight * .55f) * 170) << 24 | unitHue;
 		soft.addVertex(body, -s, y - s, z).setColor(argb).setUv(0f, 0f).setOverlay(overlay).setLight(0xF000F0).setNormal(0f, 1f, 0f);
 		soft.addVertex(body, s, y - s, z).setColor(argb).setUv(1f, 0f).setOverlay(overlay).setLight(0xF000F0).setNormal(0f, 1f, 0f);
 		soft.addVertex(body, s, y + s, z).setColor(argb).setUv(1f, 1f).setOverlay(overlay).setLight(0xF000F0).setNormal(0f, 1f, 0f);

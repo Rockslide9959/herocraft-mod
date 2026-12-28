@@ -430,6 +430,13 @@ public abstract class HaazarethEntity extends Monster {
 		}
 	}
 
+	/** Also when its land is unloaded: {@link #remove} isn't called then, and the bar would stay on the screen. */
+	@Override
+	public void stopSeenByPlayer(net.minecraft.server.level.ServerPlayer p) {
+		super.stopSeenByPlayer(p);
+		bar.removePlayer(p);
+	}
+
 	@Override
 	public void remove(RemovalReason reason) {
 		bar.removeAllPlayers();
