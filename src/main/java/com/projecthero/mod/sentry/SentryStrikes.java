@@ -115,6 +115,9 @@ public final class SentryStrikes {
 		/** Whom the Haymaker launched last (-1 nobody). */
 		int chase = -1;
 		boolean leftHand;
+		/** The one a punch is stepping in on (-1 nobody), and until when. */
+		int lunge = -1;
+		long lungeUntil;
 		long sheltered;
 		Act act;
 		final List<Spike> spikes = new ArrayList<>();
@@ -143,6 +146,33 @@ public final class SentryStrikes {
 
 	private static Run run(ServerPlayer p) {
 		return RUNS.computeIfAbsent(p.getUUID(), k -> new Run());
+	}
+
+	/** A step in on {@code t} that stops at arm's length (a plain shove carried him right past it). */
+	static void lunge(ServerPlayer p, LivingEntity t) {
+		Run r = run(p);
+		r.lunge = t.getId();
+		r.lungeUntil = p.level().getGameTime() + 8;
+		stepIn(p, r, t);
+	}
+
+	private static void stepIn(ServerPlayer p, Run r, LivingEntity t) {
+		Vec3 to = t.position().subtract(p.position());
+		double left = to.length() - 1.9;
+		if (left <= 0.3) {
+			r.lunge = -1;
+			AbilityHelpers.launchSelf(p, Vec3.ZERO);
+			return;
+		}
+		AbilityHelpers.launchSelf(p, to.normalize().scale(Math.min(2.4, left * 0.6)));
+	}
+
+	private static void tickLunge(ServerPlayer p, Run r, long now) {
+		if (r.act != null || now > r.lungeUntil || !(p.level().getEntity(r.lunge) instanceof LivingEntity t) || !t.isAlive()) {
+			r.lunge = -1;
+			return;
+		}
+		stepIn(p, r, t);
 	}
 
 	/** Everything of these moves ends now, and whoever he holds is free. */
@@ -340,7 +370,6 @@ public final class SentryStrikes {
 		SentryFx.send(level, SentryFxPayload.CRATER, at.add(0, 0.05, 0), (float) radius * 0.8f, 26);
 		SentryFx.send(level, SentryFxPayload.RING, at.add(0, 0.1, 0), (float) radius, 12);
 		burst(level, at.add(0, 0.5, 0), 1.6f);
-		level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 0.3, at.z, 2, 0.6, 0.1, 0.6, 0.0);
 		KryptonianCombat.shake(level, at, 0.6f, 12, 20);
 		KryptonianCombat.crater(p, at.add(0, -0.5, 0), 1.6, SentryConfig.SLAM_CRATER_BLOCKS);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.1f, 1.0f);
@@ -572,8 +601,8 @@ public final class SentryStrikes {
 		int hit = 0;
 		if (t != null) {
 			Vec3 to = centre(t).subtract(p.position().add(0, 0.9, 0));
-			if (to.length() > 2.5) { // a last step into it
-				AbilityHelpers.launchSelf(p, to.normalize().scale(Math.min(1.8, (to.length() - 1.6) * 0.6)));
+			if (to.length() > 2.5) { // a last step to where it stood (it is about to fly)
+				AbilityHelpers.launchSelf(p, to.normalize().scale(Math.min(1.0, (to.length() - 1.9) * 0.35)));
 			}
 			look = to.lengthSqr() < 0.01 ? look : to.normalize();
 			from = centre(t);
@@ -604,7 +633,6 @@ public final class SentryStrikes {
 		}
 		SentryFx.send(level, SentryFxPayload.SHOCK, from, (float) length, 16, from.add(look), p.getId());
 		burst(level, from, 1.4f + 1.4f * f);
-		level.sendParticles(ParticleTypes.EXPLOSION, from.x, from.y, from.z, 1 + (int) (2 * f), 0.3, 0.3, 0.3, 0);
 		KryptonianCombat.shake(level, from, 0.3f + 0.5f * f, 12, 20);
 		Sentry.sound(p, SoundEvents.GENERIC_EXPLODE, 1.0f, 1.3f - 0.4f * f);
 		Sentry.sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.4f + 0.4f * f, 1.5f);
@@ -1111,6 +1139,9 @@ public final class SentryStrikes {
 			if (age >= SentryConfig.BREAKER_MAX_TICKS) {
 				breaker(p);
 			}
+		}
+		if (r.lunge >= 0) {
+			tickLunge(p, r, now);
 		}
 		if (!r.spikes.isEmpty()) {
 			tickSpikes(p, r, now);

@@ -251,8 +251,10 @@ public final class SentryMoves {
 			// out of reach: the golden lunge closes the gap
 			Vec3 to = t.position().subtract(p.position());
 			double len = to.length();
-			AbilityHelpers.launchSelf(p, to.scale(1.0 / len).scale(Math.min(2.4, (len - 1.6) * 0.6)).add(0, 0.1, 0));
-			SentryFx.send(level, SentryFxPayload.BOOM, p.position().add(0, 1.0, 0), 1.5f, 8, p.position().add(to), p.getId());
+			SentryStrikes.lunge(p, t);
+			if (len > SentryConfig.FURY_BOOM_RANGE) {
+				SentryFx.send(level, SentryFxPayload.BOOM, p.position().add(0, 1.0, 0), 1.0f, 8, p.position().add(to), p.getId());
+			}
 			level.sendParticles(Sentry.dust(Sentry.GOLD, 1.5f), p.getX(), p.getY() + 1.0, p.getZ(), 12, 0.3, 0.5, 0.3, 0.0);
 		}
 		SentryStrikes.anim(p, SentryAnim.PUNCH_R + blow);
@@ -271,9 +273,14 @@ public final class SentryMoves {
 			} else if (haymaker && !t.isAlive() && landed) {
 				disintegrate(level, t);
 			} else {
-				AbilityHelpers.knockbackFrom(t, p.position(), haymaker ? 1.6 : 0.35);
-				if (blow == 3 && t.isAlive() && liftable(t)) {
-					AbilityHelpers.push(t, new Vec3(0, SentryConfig.FURY_UPPERCUT_LIFT, 0));
+				if (haymaker) {
+					AbilityHelpers.knockbackFrom(t, p.position(), 1.6);
+				} else if (t.isAlive() && liftable(t)) {
+					// v0.18.11: the first four keep it in front of his fists (a hit's own knockback would carry it out of the combo)
+					Vec3 away = new Vec3(t.getX() - p.getX(), 0, t.getZ() - p.getZ());
+					away = away.lengthSqr() < 1.0e-4 ? Vec3.ZERO : away.normalize().scale(SentryConfig.FURY_STAGGER);
+					t.setDeltaMovement(away.x, blow == 3 ? SentryConfig.FURY_UPPERCUT_LIFT : 0.0, away.z);
+					t.hurtMarked = true;
 				}
 			}
 			SentryStrikes.burst(level, at, haymaker ? 1.7f : blow >= 2 ? 1.1f : 0.85f);
@@ -283,7 +290,6 @@ public final class SentryMoves {
 		Sentry.sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 0.9f, haymaker ? 0.6f : blow >= 2 ? 0.72f : 0.85f);
 		if (haymaker) {
 			SentryFx.send(level, SentryFxPayload.BOOM, at, 2.5f, 12, at.add(p.getLookAngle()), p.getId());
-			level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
 			Sentry.sound(p, SoundEvents.GENERIC_EXPLODE, 0.6f, 1.5f);
 		}
 		return true;

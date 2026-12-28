@@ -81,6 +81,9 @@ public final class SentryConfig {
 	public static final float FURY_HEAVY_DAMAGE = 30f;
 	public static final float FURY_HAYMAKER_DAMAGE = 42f;
 	public static final double FURY_UPPERCUT_LIFT = 0.42;
+	/** How far each of the first four blows drives the target back (it stays within reach of the next), and from how far a lunge booms. */
+	public static final double FURY_STAGGER = 0.22;
+	public static final double FURY_BOOM_RANGE = 6.0;
 	public static final double FURY_REACH = 4.5;
 	public static final double FURY_LUNGE_RANGE = 9.0;
 	public static final double FURY_LAUNCH_SPEED = 3.0;
