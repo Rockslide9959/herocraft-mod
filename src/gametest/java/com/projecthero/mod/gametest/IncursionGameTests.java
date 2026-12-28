@@ -521,7 +521,7 @@ public class IncursionGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** Only Doom Marks buy, and nothing that gives a power, a boss's reward or an operator's block. */
+	/** Only Doom Tokens buy, and nothing that gives a power, a boss's reward or an operator's block. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theMarketIsHonest(GameTestHelper h) {
 		for (Market.Good g : Market.GOODS) {

@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11: Battleworld's wars. One every three days (an hour with somebody online): the horn sounds five minutes before, the players say where
  * and whether they come, and then it goes on for ten minutes at most. Four kinds, never the same twice in a row: {@link #BANNERS}, {@link #DEFEND},
- * {@link #RAID}, {@link #DUEL}. Winning brings food and Doom Marks and halves the watch at that land's vault; nobody showing up loses it.
+ * {@link #RAID}, {@link #DUEL}. Winning brings food and Doom Tokens and halves the watch at that land's vault; nobody showing up loses it.
  * Only the calendar is saved: a war that a restart interrupts is called again five minutes later.
  */
 public final class War {
