@@ -354,7 +354,7 @@ public final class Nanites {
 			IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.6f, now == STRIPPED ? 1.0f : 1.4f);
 			say(p, now == STRIPPED ? "bare" : "low");
 		} else if (was == EMPTY) {
-			say(p, "regrowing");
+			say(p, now == WHOLE ? "filled" : "regrowing"); // whole at once: a canister
 		}
 	}
 

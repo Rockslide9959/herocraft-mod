@@ -127,7 +127,19 @@ Chosen while building, not asked:
 - Below 60% these don't form: the special weapons marked "big" in the code (Impaler and the like).
 - Lightning can't hurt the Mk XX: it gives 400 energy, 40 to the Godshield's store, and Judgement hits half as hard again.
 - The Workbench cost rises with every suit; each piece also needs Nanite Samples (1 to 3).
-Not measured in the game yet: the time until empty.
+Measured in the game (90 s each; a script stood in the fight using a move every second and never dodged; the wearer was healed, only the suit counts):
+
+| Suit | Plan | Three Viltrumite soldiers | Thragg |
+|---|---|---|---|
+| XVI | 1.5 min | 65 to 75 s | 65 to 70 s |
+| XVII | 2.5 min | 19% left after 90 s (about 1 min 50 s) | 75 to 90 s |
+| XVIII | 4 min | 76% left (about 6 min) | 60% left (about 4 min) |
+| XIX | 6 min | 87% left (about 11 min) | 70% left (about 5 min) |
+| XX | 8 min | 90% left (about 15 min) | 83% left (about 9 min) |
+
+(The minutes for XVIII to XX are worked out from the first 90 s, not played to the end.) The reactor of the Mk XX is empty after about 90 s of nonstop moves, long before its nanites: meant that way.
+Changed after the first measurement (XVI was empty after about 60 s, XVII after about 65 s): a nanite shield loses 1 nanite per 2 damage it stops (the plan: 1 per 1) and what is left in it comes back when it breaks;
+one nanite stops 2.5 damage on the Mk XVI and 3 on the Mk XVII (the plan: 2).
 
 ## Skins (the user's choice)
 The user picked skin A for all five: "All A". A is what is in the game; sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
