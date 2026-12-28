@@ -97,6 +97,20 @@ public final class Hex {
 		}
 	}
 
+	/** The same shapes seen through whatever stands in front of them. */
+	void through(PoseStack stack, MultiBufferSource.BufferSource buffers) {
+		PoseStack.Pose m = stack.last();
+		var type = com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType.STAGE;
+		VertexConsumer vc = buffers.getBuffer(type);
+		for (int i = 0; i < lits; i++) {
+			put(vc, m, lit, i * QUAD);
+		}
+		for (int i = 0; i < overs; i++) {
+			put(vc, m, over, i * QUAD);
+		}
+		buffers.endBatch(type);
+	}
+
 	private static void put(VertexConsumer vc, PoseStack.Pose m, float[] a, int o) {
 		for (int v = 0; v < 4; v++, o += 7) {
 			vc.addVertex(m, a[o], a[o + 1], a[o + 2]).setColor(a[o + 3], a[o + 4], a[o + 5], a[o + 6]);

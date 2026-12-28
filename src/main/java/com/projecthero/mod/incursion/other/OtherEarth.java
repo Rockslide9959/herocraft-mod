@@ -3,7 +3,6 @@ package com.projecthero.mod.incursion.other;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -81,7 +80,9 @@ public final class OtherEarth {
 	private static final Map<UUID, Integer> OUT = new HashMap<>();
 	/** On the lift since; who has just used it stands on it without being taken back. */
 	private static final Map<UUID, Integer> LIFTS = new HashMap<>();
-	private static final Set<UUID> TOLD = new HashSet<>();
+	private static final int TELL_AFTER = 50;
+	/** When they were first seen here; they are told a moment later, once their screen is there. */
+	private static final Map<UUID, Integer> TOLD = new HashMap<>();
 	private static int alone;
 
 	private OtherEarth() {
@@ -248,8 +249,9 @@ public final class OtherEarth {
 	public static void arrive(ServerPlayer p) {
 		ServerLevel level = level(p.server);
 		BlockPos s = plan(p.server).square;
+		Vec3 to = plan(p.server).onRoof(0, 0, 0).subtract(s.getCenter()); // they look at the light over the houses
 		leaves(p);
-		p.teleportTo(level, s.getX() + 0.5 + level.random.nextInt(5) - 2, s.getY(), s.getZ() + 0.5 + level.random.nextInt(5) - 2, 180, 0);
+		p.teleportTo(level, s.getX() + 0.5 + level.random.nextInt(5) - 2, s.getY(), s.getZ() + 0.5 + level.random.nextInt(5) - 2, (float) Math.toDegrees(Math.atan2(-to.x, to.z)), -14);
 		p.resetFallDistance();
 	}
 
@@ -369,7 +371,9 @@ public final class OtherEarth {
 			if (p.getAttachedOrElse(GUIDED, false) != guide) {
 				p.setAttached(GUIDED, guide);
 			}
-			if (guide && TOLD.add(p.getUUID())) {
+			int since = guide ? TOLD.computeIfAbsent(p.getUUID(), id -> server.getTickCount()) : -1; // -1: told already
+			if (since >= 0 && server.getTickCount() - since >= TELL_AFTER) {
+				TOLD.put(p.getUUID(), -1);
 				title(p, Component.empty(), Component.translatable(ARRIVAL[0]).withStyle(ChatFormatting.RED));
 				p.sendSystemMessage(Component.translatable(ARRIVAL[1]).withStyle(ChatFormatting.GRAY));
 			}

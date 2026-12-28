@@ -426,15 +426,17 @@ public class SuperiorEntity extends Monster {
 		if (!(e instanceof ServerPlayer p)) {
 			return HeliodorEntity.strike(e, damageSources().mobAttack(this), damage);
 		}
+		// as the witches' blows (HeliodorEntity.strike), but Superman, Sentry and Thor feel less of his
+		var source = damageSources().mobAttack(this);
+		damage = Math.min(damage, p.getMaxHealth() * 0.4f);
+		boolean suit = com.projecthero.mod.ironman.nanite.Nanites.shrugs(p, source); // before the hit: it may take the last nanites
 		float had = life(p);
-		if (HeliodorEntity.strike(p, damageSources().mobAttack(this), damage)) {
-			return true;
-		}
-		float lost = had - life(p), least = Math.min(damage, p.getMaxHealth() * 0.4f) * 0.33f;
-		if (lost <= 0) {
+		boolean hit = p.hurt(source, damage);
+		float lost = had - life(p), least = damage * (hit ? 0.33f : 0.22f);
+		if (!hit && lost <= 0) {
 			return false;
 		}
-		if (lost < least && !p.isBlocking() && p.isAlive()) { // Superman, Sentry and Thor call the hit off and deal themselves a smaller one: that was a hit too
+		if (!suit && lost >= 0 && lost < least && !p.isBlocking() && p.isAlive()) { // those three call the hit off and deal themselves a smaller one: that was a hit too
 			p.setHealth(Math.max(1, p.getHealth() - (least - lost)));
 		}
 		return true;

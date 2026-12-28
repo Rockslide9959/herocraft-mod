@@ -76,8 +76,10 @@ final class SuperiorActs {
 
 	static void glow() {
 		go(8);
-		at(45, () -> shot("r1_arrival_text"));
-		at(140, () -> {
+		at(105, () -> shot("r1_arrival_text"));
+		at(20, () -> shot("r1b_arrival_text"));
+		at(20, () -> shot("r1c_arrival_text"));
+		at(60, () -> {
 			System.out.println("[HARNESS] square " + plan.square + " roof " + plan.roof + " away " + Math.sqrt(plan.square.distSqr(plan.roof)));
 			face(roof.add(0, 25, 0));
 		});

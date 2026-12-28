@@ -38,15 +38,37 @@ final class RoofGlow {
 		stack.translate((roof.x - eye.x) * k, (roof.y - eye.y) * k, (roof.z - eye.z) * k);
 		stack.scale((float) k, (float) k, (float) k);
 		Hex h = HEX;
-		h.begin(roof, eye, ctx.camera().getLeftVector(), ctx.camera().getUpVector(), secs);
-		shapes(h, roof, eye, (float) away, secs, shown);
 		float from = RenderSystem.getShaderFogStart(), to = RenderSystem.getShaderFogEnd();
 		RenderSystem.setShaderFogStart(1e6f);
 		RenderSystem.setShaderFogEnd(2e6f);
+		float behind = Hex.smooth(30, 60, (float) away) * shown;
+		if (behind > 0) { // the houses round the square are higher than the roof: it shows through them
+			h.begin(roof, eye, ctx.camera().getLeftVector(), ctx.camera().getUpVector(), secs);
+			hidden(h, roof, eye, (float) away, behind * (.82f + .18f * (float) Math.sin(secs * 2.2)));
+			h.through(stack, buffers);
+		}
+		h.begin(roof, eye, ctx.camera().getLeftVector(), ctx.camera().getUpVector(), secs);
+		shapes(h, roof, eye, (float) away, secs, shown);
 		h.flush(stack, buffers);
 		RenderSystem.setShaderFogStart(from);
 		RenderSystem.setShaderFogEnd(to);
 		stack.popPose();
+	}
+
+	/** What can be seen of it behind houses: the edge of the roof and the beam. */
+	private static void hidden(Hex h, Vec3 roof, Vec3 eye, float away, float a) {
+		double x = OtherPlan.DECK_X + .56, n = -OtherPlan.DECK_N - .56, s = OtherPlan.DECK_S + .56, thick = .5 + Math.min(1.4, away / 200);
+		Vec3[] c = { roof.add(-x, 0, n), roof.add(x, 0, n), roof.add(x, 0, s), roof.add(-x, 0, s) };
+		for (int i = 0; i < 4; i++) {
+			Vec3 p = c[i], q = c[(i + 1) % 4];
+			h.light(up(p, -1 - thick), up(q, -1 - thick), up(q, 0), up(p, 0), RED, 1, .6f * a, .6f * a, .6f * a, .6f * a);
+			h.light(up(p, 0), up(q, 0), up(q, 5), up(p, 5), RED, 1, .25f * a, .25f * a, 0, 0);
+		}
+		Vec3 b = roof.add(0, 0, -2), side = eye.subtract(b).multiply(1, 0, 1);
+		side = side.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-side.z, 0, side.x).normalize();
+		float wide = 1.1f + away * .005f;
+		beam(h, b, side, wide * 2.6f, RED, false, .4f * a);
+		beam(h, b, side, wide * .9f, HOT, true, .5f * a);
 	}
 
 	private static void shapes(Hex h, Vec3 roof, Vec3 eye, float away, float secs, float a) {
