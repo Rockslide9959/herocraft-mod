@@ -42,6 +42,8 @@ module.exports = {
 	a2_far: { eye: [60, 380, 1300], look: [540, 110, 560], fov: 55 },
 	b1_from_town: { eye: [430.5, '1.7', 686], look: [505, 176, 480], fov: 80 },
 	c1_balcony: { eye: [495, 197, 500], look: [462, 138, 600], fov: 80 },
+	c2_terrace: { eye: [499, 191.5, 512], look: [489, 186, 494], fov: 88 },
+	c3_terrace: { eye: [492, 192, 497], look: [490, 180, 520], fov: 88 },
 	c2_rail: { eye: [489, 188.7, 512], look: [448, 122, 640], fov: 84 },
 	o1_farms: { eye: [500, 150, 930], look: [500, 90, 840], fov: 75 },
 	o2_border: { eye: [545, '2', 1030], look: [542, 95, 1002], fov: 80 },

@@ -102,4 +102,9 @@ function furnish() {
 	for (let u = 522; u < 562; u += 9) for (const [v, f] of [[455, 'south'], [459, 'north']]) { if (solid(u, 154, f === 'south' ? v - 1 : v + 1)) p(u, 154, v, `wall_torch[facing=${f}]`); }
 	for (let u = 516; u < 566; u += 6) for (const v of [450, 457, 464]) if (free(u, 154, v)) set(u, 154, v, 'light[level=8,waterlogged=false]');
 }
-exports.build = G => { court(); rooms(); furnish(); approach(); town(G); roads(); };
+/** His balcony: a star of copper in the floor, two fires, cloths beside the door. */
+function terrace() {
+	const u = 492, c = 503, y = 186; for (let z = c - 9; z <= c + 11; z++) for (let x = u - 11; x <= u + 11; x++) { const a = x - u, b = z - c, l = Math.hypot(a, b), n = name(x, y, z); if (!n || !solid(x, y, z) || /@trim|@parapet/.test(n) || Math.hypot(a, z - 484) < 13) continue; const m = Math.min(Math.abs(a), Math.abs(b)), d = Math.abs(Math.abs(a) - Math.abs(b)), star = l < 8 && (m < 1.6 - l * .2 + .01 || l < 5.6 && d < 1.2 - l * .18); set(x, y, z, star ? 'waxed_oxidized_cut_copper' : l > 7.6 && l < 8.8 ? 'polished_blackstone_bricks' : l < 1.5 ? 'gold_block' : l < 7.6 ? '@paving' : '@pave2'); }
+	for (const e of [-1, 1]) { const x = u + e * 7, z = 500; if (!free(x, y + 1, z)) continue; set(x, y + 1, z, 'chiseled_polished_blackstone'); set(x, y + 2, z, 'polished_blackstone'); set(x, y + 3, z, 'soul_campfire[lit=true]'); for (const f of ['south', 'north', 'east', 'west']) { const [a, b] = DIR[f]; if (free(x + a, y + 1, z + b)) set(x + a, y + 1, z + b, stairs('polished_blackstone_stairs', OPP[f])); } hang(u + e * 6, y + 9, 503, 'south', 5, 8); }
+}
+exports.build = G => { court(); rooms(); furnish(); terrace(); approach(); town(G); roads(); };

@@ -116,13 +116,15 @@ final class LatveriaFilm {
 
 	/** From the market through the east gate, round the hill, over the bridge and up to the throne, at a walker's height, faster on the long road. */
 	private static void toTheThrone() {
-		double[][] way = { { 432, 690, .45 }, { 440, 676, .45 }, { 448, 665, .5 }, { 463, 666, .5 }, { 477, 673, .5 }, { 498, 680, .55 }, { 519, 691, .7 }, { 534, 694, 1 }, { 550, 693, 1.6 }, { 579, 714, 2 }, { 613, 721, 2.2 }, { 645, 714, 2.2 }, { 671, 693, 2.2 }, { 687, 660, 2.2 }, { 683, 625, 2.2 }, { 664, 599, 2.2 }, { 637, 587, 2.2 },
-				{ 602, 593, 2.2 }, { 580, 619, 2.2 }, { 580, 649, 2.2 }, { 599, 669, 2.2 }, { 632, 668, 2 }, { 647, 652, 1.4 }, { 636, 642, .8 }, { 621, 634, .8 }, { 620.5, 610, .9 }, { 620.5, 505, .9 }, { 620.5, 470, .6 }, { 620.5, 440, .5 }, { 620.5, 400, .5 }, { 620.5, 350, .5 }, { 620.5, 325, .3 } };
+		// the streets' and the road's own middle line (path.js), then straight over the bridge
+		String line = "436,682 440,680 444,677 448,675 452,672 456,670 460,667 465,667 470,668 474,671 478,674 482,676 486,678 491,679 495,680 500,681 504,683 509,685 513,688 517,690 522,691 526,693 531,694 536,694 540,693 545,693 549,693 552,696 556,699 559,702 563,705 567,708 571,710 575,712 579,714 583,716 587,717 592,719 596,720 601,720 605,721 609,721 614,721 618,721 622,720 626,720 631,719 635,718 639,716 643,715 646,713 650,711 654,709 657,707 660,704 663,702 667,698 670,695 673,691 676,687 679,683 681,679 683,674 684,670 686,665 686,661 687,656 687,652 688,647 687,643 687,638 686,634 685,629 683,625 682,621 680,618 678,614 675,610 673,607 670,604 667,601 664,599 660,596 657,594 654,592 650,590 646,589 643,588 639,587 635,587 631,586 626,586 621,587 616,587 612,589 607,590 603,592 599,595 596,597 592,600 589,603 586,607 584,610 582,614 580,618 579,622 578,626 578,630 578,634 578,638 578,641 579,645 580,649 582,652 583,655 585,658 588,661 590,663 593,666 595,667 600,670 604,672 609,673 613,673 618,673 622,673 626,671 630,670 634,667 637,665 639,662 642,659 643,656 645,652 646,649 646,647 641,646 636,646 632,644 628,641 624,638 621,636 621,625 620,612 620,505 620,440 620,400 620,350 620,325";
+		String[] of = line.split(" ");
 		java.util.List<double[]> p = new java.util.ArrayList<>();
-		for (int i = 0; i < way.length - 1; i++) {
-			double d = Math.hypot(way[i + 1][0] - way[i][0], way[i + 1][1] - way[i][1]);
-			for (double q = 0; q < d; q += way[i][2]) {
-				p.add(new double[] { way[i][0] + (way[i + 1][0] - way[i][0]) * q / d, way[i][1] + (way[i + 1][1] - way[i][1]) * q / d });
+		for (int i = 0; i < of.length - 1; i++) {
+			double u = Integer.parseInt(of[i].split(",")[0]) + .5, v = Integer.parseInt(of[i].split(",")[1]) + .5, x = Integer.parseInt(of[i + 1].split(",")[0]) + .5 - u, z = Integer.parseInt(of[i + 1].split(",")[1]) + .5 - v, d = Math.hypot(x, z);
+			boolean road = u > 540 && v > 650 || u > 575 && v > 575 && Math.abs(u - 620.5) > 28;
+			for (double q = 0; q < d; q += road ? 1.7 : u < 540 ? .5 : v > 440 ? .8 : .5) {
+				p.add(new double[] { u + x * q / d, v + z * q / d });
 			}
 		}
 		for (int k = 0; k < 6; k++) { // round corners
@@ -132,7 +134,7 @@ final class LatveriaFilm {
 		}
 		at(10, () -> server(q -> {
 			ServerLevel l = LatveriaSite.home(q.server);
-			Vec3 e = eye(l, 432, 0, 690);
+			Vec3 e = eye(l, 436.5, 0, 682.5);
 			q.teleportTo(l, e.x, e.y - 1.62, e.z, 180, 0);
 		}));
 		at(300, () -> {
@@ -145,7 +147,7 @@ final class LatveriaFilm {
 			at(1, () -> {
 				ServerLevel l = LatveriaSite.home(mc.getSingleplayerServer());
 				double[] a = p.get(now), b = p.get(Math.min(p.size() - 1, now + 22));
-				Vec3 e = a[1] < 439 && a[0] > 600 ? Latveria.at(l, new Vec3(a[0], 172.7, a[1])) : eye(l, a[0], 0, a[1]), f = now + 22 < p.size() ? new Vec3(b[0] - a[0], 0, b[1] - a[1]) : new Vec3(0, 0, -1);
+				Vec3 e = a[1] < 632 && Math.abs(a[0] - 620.5) < 3 && now > p.size() / 2 ? Latveria.at(l, new Vec3(a[0], a[1] < 404 ? 172.7 : 169.7, a[1])) : eye(l, a[0], 0, a[1]), f = now + 22 < p.size() ? new Vec3(b[0] - a[0], 0, b[1] - a[1]) : new Vec3(0, 0, -1);
 				float yaw = (float) Math.toDegrees(Math.atan2(-f.x, f.z)), pitch = a[1] < 400 && a[0] > 600 ? -6 : -4;
 				if (Double.isNaN(c[0])) {
 					c[0] = e.y;
@@ -292,8 +294,22 @@ final class LatveriaFilm {
 			server(p -> p.setGameMode(GameType.SPECTATOR));
 		});
 		if (!what.endsWith("throne")) {
-			fly("a_flying_in", 900, new double[][] { { 0, 640, 215, 1010, 560, 140, 640 }, { 110, 560, 185, 850, 540, 150, 560 }, { 210, 440, 165, 720, 545, 185, 440 }, { 310, 425, 200, 560, 556, 205, 420 }, { 420, 520, 245, 545, 560, 205, 400 }, { 520, 660, 230, 560, 580, 195, 410 } });
-			fly("c_walk_through_doomstadt", 300, new double[][] { { 0, 412, 0, 802, 416, 98, 780 }, { 60, 416, 0, 784, 421, 99, 762 }, { 130, 421, 0, 764, 432, 106, 730 }, { 200, 427, 0, 746, 442, 114, 690 }, { 270, 433, 0, 726, 450, 118, 670 }, { 330, 438, 0, 707, 452, 120, 640 }, { 380, 440, 0, 692, 470, 140, 580 }, { 440, 436, 0, 688, 500, 170, 500 }, { 520, 432, 0, 687, 515, 190, 470 } });
+			at(5, () -> {
+				mc.options.renderDistance().set(24);
+				mc.options.broadcastOptions();
+			});
+			fly("a_flying_in", 1500, new double[][] { { 0, 640, 215, 1010, 560, 140, 640 }, { 110, 570, 185, 860, 530, 135, 600 }, { 200, 500, 165, 760, 530, 165, 480 }, { 290, 465, 185, 640, 550, 195, 420 }, { 400, 520, 245, 545, 560, 205, 400 }, { 500, 660, 230, 560, 580, 195, 410 }, { 600, 740, 200, 470, 590, 190, 400 } });
+			at(5, () -> {
+				mc.options.renderDistance().set(16);
+				mc.options.broadcastOptions();
+			});
+			if (what.endsWith("fly")) {
+				at(40, () -> mc.stop());
+				return;
+			}
+			if (!what.endsWith("two")) { // two: only the flight, the balcony, the hall and the way up
+				fly("c_walk_through_doomstadt", 300, new double[][] { { 0, 412, 0, 802, 416, 98, 780 }, { 60, 416, 0, 784, 421, 99, 762 }, { 130, 421, 0, 764, 432, 106, 730 }, { 200, 427, 0, 746, 442, 114, 690 }, { 270, 433, 0, 726, 450, 118, 670 }, { 330, 438, 0, 707, 452, 120, 640 }, { 380, 440, 0, 692, 470, 140, 580 }, { 440, 436, 0, 688, 500, 170, 500 }, { 520, 432, 0, 687, 515, 190, 470 } });
+			}
 			at(5, () -> server(p -> {
 				ServerLevel l = LatveriaSite.home(p.server);
 				Vec3 b = Latveria.at(l, Latveria.places(l).balcony());
@@ -308,16 +324,24 @@ final class LatveriaFilm {
 				doom.yBodyRot = doom.yHeadRot = 25;
 				l.addFreshEntity(doom);
 			}));
-			fly("d_from_dooms_balcony", 300, new double[][] { { 0, 499.5, 190, 495, 484, 184, 530 }, { 90, 497, 192.5, 498.5, 466, 150, 600 }, { 200, 494, 196, 502, 458, 128, 620 }, { 300, 484, 196, 520, 436, 95, 660 } });
+			fly("d_from_dooms_balcony", 300, new double[][] { { 0, 492, 190.4, 499.5, 489, 188, 512 }, { 100, 491, 190.2, 505, 484, 176, 540 }, { 200, 490.5, 190.2, 509.5, 464, 128, 620 }, { 290, 486, 193, 517, 452, 112, 640 }, { 380, 476, 192, 530, 436, 95, 660 } });
+			if (!what.endsWith("two")) {
 			at(5, () -> {
 				cmd("time set 18000");
 				cmd("weather thunder 100000");
 			});
 			fly("b_castle_at_night_in_the_rain", 300, new double[][] { { 0, 500, 128, 660, 552, 205, 420 }, { 130, 548, 150, 625, 556, 208, 420 }, { 260, 610, 172, 600, 560, 212, 410 } });
 			at(5, () -> cmd("weather clear 100000"));
+			}
 		}
 		at(5, () -> cmd("kill @e[type=projecthero:incursion_doom]"));
+		at(5, () -> cmd("time set 1800"));
+		at(5, () -> server(p -> p.setGameMode(GameType.CREATIVE)));
 		LatveriaActs.sit();
+		at(80, () -> server(p -> {
+			System.out.println("[HARNESS] he sits " + (com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(p.serverLevel()) != null));
+			p.setGameMode(GameType.SPECTATOR);
+		}));
 		if (!what.endsWith("throne")) {
 			toTheThrone();
 		}
