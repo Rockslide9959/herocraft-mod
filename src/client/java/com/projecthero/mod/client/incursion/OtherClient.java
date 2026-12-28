@@ -205,11 +205,15 @@ final class OtherClient {
 		if (IncursionClient.orb()) BattleworldFx.earths(b -> BlockEarth.of(false).draw(b, c.toVector3f(), far * 1.5f * IncursionClient.wide(), .3f, 2.2f + time * .02f, null, .5f, null, null, new float[] { .06f, .09f, .17f }, .42f, 1));
 		CinematicClient.Playing scene = CinematicClient.mine();
 		Vec3 roof = null;
-		if (scene != null && OtherScenes.all().contains(scene.script)) {
+		OtherPlan here = plan(eye.x);
+		boolean scenes = scene != null && OtherScenes.all().contains(scene.script);
+		if (here != null) {
+			RoofGlow.draw(ctx, mc.renderBuffers().bufferSource(), here.onRoof(0, 0, 0), !scenes && mc.player != null && mc.player.getAttachedOrElse(OtherEarth.GUIDED, false), time, far);
+		}
+		if (scenes) {
 			roof = scene.focus;
 		} else {
-			OtherPlan p = plan(eye.x);
-			roof = p == null ? null : p.onRoof(0, 0, 0);
+			roof = here == null ? null : here.onRoof(0, 0, 0);
 		}
 		if (roof != null && roof.distanceToSqr(eye) < 160 * 160) {
 			PoseStack stack = ctx.matrixStack();
@@ -253,6 +257,11 @@ final class OtherClient {
 		}
 
 		@Override
+		public boolean shouldRender(SuperiorWebEntity e, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
+			return e.kind() == SuperiorWebEntity.ROPE || super.shouldRender(e, f, x, y, z);
+		}
+
+		@Override
 		public ResourceLocation getTextureLocation(SuperiorWebEntity e) {
 			return SuperiorFigure.SKIN;
 		}
@@ -269,6 +278,29 @@ final class OtherClient {
 				case SuperiorWebEntity.SHOT -> {
 					s.bar(new Vector3f(d).mul(-.15f), new Vector3f(d).mul(.15f), .09f, .09f, Strands.WEB, bright);
 					s.bar(new Vector3f(d).mul(-1.1f), new Vector3f(d).mul(-.15f), .008f, .05f, Strands.WEB, bright);
+				}
+				case SuperiorWebEntity.TIE -> { // two weights with a rope between them, turning
+					Vector3f q = new Vector3f(x).mul(Mth.cos(t * .9f)).add(new Vector3f(y).mul(Mth.sin(t * .9f))).mul(.5f), o = new Vector3f(q).negate();
+					s.bar(o, q, .02f, .02f, Strands.WEB, bright);
+					s.bar(new Vector3f(q).mul(.8f), new Vector3f(q).mul(1.15f), .13f, .13f, Strands.WEB, bright);
+					s.bar(new Vector3f(o).mul(.8f), new Vector3f(o).mul(1.15f), .13f, .13f, Strands.WEB, bright);
+				}
+				case SuperiorWebEntity.ROPE -> {
+					Entity who = e.level().getEntity(e.tied());
+					if (who != null) {
+						Vector3f c = who.getPosition(partial).add(0, who.getBbHeight() * .5, 0).subtract(e.getPosition(partial)).toVector3f();
+						for (int i = 0; i < 4; i++) {
+							double a = i * 1.571 + .4;
+							s.bar(new Vector3f((float) Math.cos(a) * .35f, (float) Math.sin(a) * .45f, (float) Math.cos(a) * .2f), new Vector3f(c).add(0, (i - 1.5f) * .3f, 0), .02f, .03f, Strands.WEB, bright);
+						}
+						for (int i = 0; i < 5; i++) { // round them
+							float h = -.55f + i * .27f, w = .36f, q = i % 2 == 0 ? .07f : -.07f;
+							Vector3f[] p = { new Vector3f(-w, h - q, -w), new Vector3f(w, h + q, -w), new Vector3f(w, h - q, w), new Vector3f(-w, h + q, w) };
+							for (int j = 0; j < 4; j++) {
+								s.bar(new Vector3f(p[j]).add(c), new Vector3f(p[(j + 1) % 4]).add(c), .02f, .02f, Strands.WEB, bright);
+							}
+						}
+					}
 				}
 				case SuperiorWebEntity.BOMB -> {
 					for (int i = 0; i < 3; i++) {
@@ -305,7 +337,9 @@ final class OtherClient {
 			stack.pushPose();
 			float t = e.tickCount + partial, face = Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot), walk = e.walkAnimation.position(partial) * 2.4f, sp = Math.min(1, e.walkAnimation.speed(partial) * 2);
 			Vector3f f = Vec3.directionFromRotation(0, face).toVector3f(), r = new Vector3f(-f.z, 0, f.x), o = new Vector3f(0, .2f, 0);
-			if (!e.onGround()) { // thrown or struck: head over heels
+			if (e.hovers()) {
+				stack.translate(0, Mth.sin(t * .5f) * .06f, 0);
+			} else if (!e.onGround()) { // thrown or struck: head over heels
 				stack.translate(0, .2, 0);
 				stack.mulPose(com.mojang.math.Axis.of(r).rotationDegrees(-t * 34));
 				stack.translate(0, -.2, 0);
@@ -318,6 +352,14 @@ final class OtherClient {
 			boolean blink = e.kind() == SpiderBotEntity.BLOWS && (int) (t / 3) % 2 == 0;
 			s.box(o, r, f, -.06f, -.02f, -.01f, .03f, .16f, .175f, eye, blink ? light : Strands.BRIGHT);
 			s.box(o, r, f, .02f, .06f, -.01f, .03f, .16f, .175f, eye, blink ? light : Strands.BRIGHT);
+			if (e.hovers()) { // two small jets under it, its legs pulled in
+				for (int i = -1; i <= 1; i += 2) {
+					s.bar(at(o, r, f, i * .09f, -.05f, -.1f), at(o, r, f, i * .09f, -.13f, -.1f), .05f, .06f, dark, light);
+					s.bar(at(o, r, f, i * .09f, -.13f, -.1f), at(o, r, f, i * .09f, -.3f - .08f * Hex.hash((int) t, i, 2), -.1f), .045f, .01f, 0xFF7A3A, Strands.BRIGHT);
+				}
+				sp = .35f;
+				walk = t * .8f;
+			}
 			for (int i = 0; i < 8; i++) {
 				int side = i < 4 ? -1 : 1, n = i % 4;
 				float along = .1f - n * .1f, swing = Mth.sin(walk + n * 1.9f + (side > 0 ? 3.1f : 0)) * .09f * sp, up = Math.max(0, Mth.cos(walk + n * 1.9f + (side > 0 ? 3.1f : 0))) * .06f * sp;

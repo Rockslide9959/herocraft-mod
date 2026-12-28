@@ -32,6 +32,10 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 	private static final BentPose CLINGS = BentPose.of(v(.8, .5, .5), v(-.75, .2, .7), v(.8, -.1, .7), v(-.85, -.35, .5)).low(v(.3, .8, .5), v(-.2, .5, .9), v(.2, -.9, .3), v(-.3, -.9, .2)).body(0, .55, 0).head(.7, 0, 0);
 	private static final BentPose SWINGS = BentPose.of(v(.2, 1, .35), v(-.8, -.2, .3), v(.2, -.6, .8), v(-.2, -.8, .5)).low(v(.05, 1, .3), v(-.4, -.3, .9), v(.1, -.8, -.6), v(-.1, -.6, -.8)).whole(-.35, 0, 0, 0).head(.3, 0, 0);
 
+	private static final BentPose DIVES = BentPose.of(v(.3, .95, .3), v(-.55, .5, .5), v(.13, .08, 1), v(-.13, -.12, 1)).low(v(.1, 1, .2), v(-.2, .3, .9), v(.06, .05, 1), v(-.08, -.5, .85)).whole(-.6, 0, 0, 0).head(.5, 0, 0);
+	private static final BentPose FLIES = BentPose.of(v(.18, 1, .25), v(-.25, .9, .4), v(.12, -1, -.1), v(-.14, -.75, .45)).low(v(.05, 1, .15), v(-.05, 1, .3), v(.1, -.9, -.4), v(-.12, -.8, -.6)).whole(1.05, 0, 0, 0).head(-.75, 0, 0);
+	private static final BentPose HOVERS = BentPose.of(v(.5, -.6, .55), v(-.5, -.5, .65), v(.3, -.55, .75), v(-.3, -.95, .1)).low(v(-.1, .1, 1), v(.15, .25, 1), v(.15, -.9, -.4), v(-.2, -.75, -.65)).body(0, .3, 0).head(.15, 0, 0);
+
 	private final SuperiorFigure fig = new SuperiorFigure();
 	private final Hex hex = new Hex();
 
@@ -74,7 +78,6 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 	}
 
 	private static BentPose act(SuperiorEntity e, int a, float t, float secs, BentPose base) {
-		boolean arms = e.stage() >= 2;
 		switch (a) {
 			case STRIKE -> {
 				BentPose r = arms(READY, v(.12, -.05, 1), v(-.05, .02, 1), v(-.5, -.8, .2), v(.1, .3, .9)).body(.5, .3, 0), l = arms(READY, v(.5, -.8, .2), v(-.1, .3, .9), v(-.12, -.05, 1), v(.05, .05, 1)).body(-.55, .3, 0);
@@ -91,6 +94,9 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				return BentPose.steps(t, new float[] { 0, 6, 10, 17, 21, 24, 31 }, base, low, up, up, down, arms(CROUCH, v(.2, -.8, .7), null, v(-.2, -.8, .7), null), READY);
 			}
 			case WHIP -> {
+				if (e.variant()) { // the arms do it
+					return BentPose.mix(base, BURST.copy().body(.5 * Mth.sin(Hex.smooth(6, 20, t) * Mth.PI), .3, 0), Hex.smooth(0, 7, t) * (1 - Hex.smooth(21, 25, t)));
+				}
 				BentPose out = arms(READY, v(1, -.05, .2), v(1, 0, .1), v(-.6, -.4, .5), null).body(0, .25, 0).copy();
 				out.turn = -Mth.TWO_PI * Hex.smooth(9, 20, t);
 				BentPose wind = arms(READY, v(-.3, -.1, 1), v(-.9, .1, .4), v(-.7, -.4, -.3), null).body(-.8, .25, 0);
@@ -104,7 +110,7 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				BentPose r = arms(READY, v(.12, .02, 1), v(0, .06, 1), v(-.5, -.8, .3), null).body(.25, .2, 0), l = arms(READY, v(.5, -.8, .3), null, v(-.12, .02, 1), v(0, .06, 1)).body(-.25, .2, 0);
 				return BentPose.steps(t, new float[] { 0, 8, 12, 15, 18, 21, 26, 30 }, base, r, r, l, l, r, r, READY);
 			}
-			case BOMB, NET, MINES -> {
+			case BOMB, NET, TIE, MINES -> {
 				BentPose back = arms(READY, v(.5, .5, -.7), v(.1, .9, .3), v(-.5, .5, -.7), v(-.1, .9, .3)).body(0, -.2, 0), fwd = arms(READY, v(.2, a == MINES ? -.7 : -.05, 1), v(0, a == MINES ? -.6 : .05, 1), v(-.2, a == MINES ? -.7 : -.05, 1), v(0, a == MINES ? -.6 : .05, 1)).body(0, .5, 0);
 				return BentPose.steps(t, new float[] { 0, 9, 13, 19, 26 }, base, back, fwd, fwd, READY);
 			}
@@ -126,10 +132,40 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				return CLINGS;
 			}
 			case SWING -> {
-				return SWINGS;
+				float u = Math.min(1, t / 12), kick = Mth.sin(t * .22f);
+				BentPose q = SWINGS.copy().whole(Mth.lerp(u, .25, -.5), .12 * kick, 0, 0);
+				if (e.variant()) { // the free hand shoots
+					q.la = v(-.12, .05, 1);
+					q.fl = v(0, .1, 1);
+				}
+				return BentPose.mix(LEAP, q, Hex.smooth(0, 4, t));
+			}
+			case PERCH -> {
+				return BentPose.mix(SWINGS, onWall(e) ? CLINGS : CROUCH, Hex.smooth(0, 4, t));
+			}
+			case SWOOP -> {
+				BentPose aim = arms(CROUCH, v(.25, .9, .5), v(.05, 1, .3), v(-.6, -.3, .6), null);
+				return t < SWOOP_GO ? BentPose.steps(t, new float[] { 0, 5, SWOOP_GO }, base, aim, DIVES) : DIVES;
+			}
+			case ZIP -> {
+				BentPose shot = arms(HOVERS, v(.1, .05, 1), v(0, .06, 1), v(-.55, -.5, .4), null);
+				return BentPose.steps(t, new float[] { 0, 6, ZIP_GO, ZIP_GO + 3 }, base, shot, shot, FLIES);
+			}
+			case AIR -> {
+				BentPose r = arms(HOVERS, v(.1, .1, 1), v(-.05, .1, 1), v(-.5, -.5, .5), null).body(.55, .15, 0), l = arms(HOVERS, v(.5, -.5, .5), null, v(-.1, .1, 1), v(.05, .1, 1)).body(-.55, .15, 0);
+				BentPose heel = BentPose.of(v(.75, .3, -.4), v(-.75, .3, -.3), v(.1, .55, 1), v(-.15, -.9, .1)).low(null, null, v(.05, .7, 1), v(-.1, -.7, -.7)).whole(-.45, 0, 0, 0).head(.35, 0, 0);
+				return BentPose.steps(t, new float[] { 0, HITS_UP[0], HITS_UP[0] + 2, HITS_UP[1], HITS_UP[1] + 2, HITS_UP[2], AIR_END }, HOVERS, r, r, l, l, heel, HOVERS);
+			}
+			case SLAM -> {
+				BentPose over = arms(HOVERS, v(.2, 1, -.25), v(-.05, 1, .1), v(-.2, 1, -.25), v(.05, 1, .1)).body(0, -.3, 0), down = arms(HOVERS, v(.2, -.6, .9), v(0, -.7, .8), v(-.2, -.6, .9), v(0, -.7, .8)).body(0, .75, 0);
+				return BentPose.steps(t, new float[] { 0, 6, SLAM_AT, SLAM_AT + 7 }, base, over, down, HOVERS);
+			}
+			case FLURRY -> {
+				BentPose brace = BURST.copy().body(0, t > FLURRY_FROM ? .5 : -.05, 0), end = arms(READY, v(.3, -.3, .9), v(-.05, .1, 1), v(-.3, -.3, .9), v(.05, .1, 1)).body(0, .7, 0);
+				return BentPose.steps(t, new float[] { 0, 8, FLURRY_FROM - 4, FLURRY_FROM, FLURRY_TO, FLURRY_LAST - 3, FLURRY_LAST, FLURRY_END }, base, BURST, BURST, brace, brace, BURST, end, READY);
 			}
 			case DODGE -> {
-				BentPose p = arms(CROUCH, v(.9, .4, .2), null, v(-.9, .4, .2), null).copy();
+				BentPose p = arms(CROUCH, v(.9, .4, .2), null, v(-.9, .4, .2), null);
 				float u = Hex.clamp(t / 8);
 				if (e.variant()) {
 					p.pitch = -Mth.TWO_PI * Hex.smooth(0, 1, u);
@@ -175,11 +211,16 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 		return q;
 	}
 
+	/** Clinging to one, not crouched on a roof. */
+	private static boolean onWall(SuperiorEntity e) {
+		return e.anchor().subtract(e.position()).horizontalDistance() > .15;
+	}
+
 	private static float opening(SuperiorEntity e, int a, float t, int i, float out) {
 		if ((e.lost() & 1 << i) != 0) {
 			return 0;
 		}
-		if (a == STAGE) { // one after the other, the low pair first
+		if (a == STAGE && e.stage() == 1) { // one after the other, the low pair first
 			float at = 19 + new int[] { 2, 3, 0, 1 }[i] * 3.5f;
 			return 1 - (float) Math.pow(1 - Hex.clamp((t - at) / 7), 3);
 		}
@@ -192,7 +233,7 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 		int a = e.action();
 		float t = e.tickCount + partial - e.actionSeen, secs = (e.tickCount + partial) / 20, face = Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot), out = Mth.lerp(partial, e.outO, e.out), seen = Mth.lerp(partial, e.seenO, e.seenNow);
 		BentPose p = act(e, a, t, secs, base(e, partial, secs));
-		boolean air = a == HIDE || a == SWING || a == BLOSSOM || a == DODGE || a == KICK && t > KICK_GO || !e.onGround() && a != OPEN && a != KNEEL && a != UPPER;
+		boolean air = a == HIDE || a == SWING || a == SWOOP || a == ZIP || a == AIR || a == SLAM || a == PERCH && onWall(e) || a == BLOSSOM || a == DODGE || a == KICK && t > KICK_GO || !e.onGround() && a != OPEN && a != KNEEL && a != UPPER;
 		fig.lamps = null;
 		fig.solve(p, face, 1, air);
 		Vec3 at = e.getPosition(partial);
@@ -263,6 +304,57 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				}
 				return Hex.smooth(3, 8, t);
 			}
+			case FLURRY -> { // one after the other and back again, each from its own corner
+				float w = Hex.smooth(3, FLURRY_FROM - 4, t) * (1 - Hex.smooth(FLURRY_END - 6, FLURRY_END, t)), pull = Hex.smooth(FLURRY_TO, FLURRY_LAST - 3, t), out = Hex.smooth(FLURRY_LAST - 3, FLURRY_LAST, t);
+				for (int i = 0; i < 4; i++) {
+					int s = i % 2 == 0 ? 1 : -1;
+					float beat = t < FLURRY_FROM - 2 || pull > 0 ? 0 : .5f - .5f * Mth.cos((t - FLURRY_FROM + 2) / 8 * Mth.TWO_PI + new int[] { 0, 2, 1, 3 }[i] * Mth.HALF_PI);
+					Vector3f back = round(face, s * (i < 2 ? 40 : 58), 1.5, i < 2 ? 2.7 : 1.1), hit = round(face, s * (i < 2 ? 9 : 14), 4.6, i < 2 ? 1.5 : .8);
+					tips[i] = back.lerp(hit, Math.max(beat * beat, out));
+				}
+				return w;
+			}
+			case WHIP -> {
+				if (!e.variant()) {
+					return 0;
+				}
+				float u = Hex.smooth(9, 20, t); // half the way round each
+				tips[0] = round(face, Mth.lerp(u, 100, -90), 5, Mth.lerp(u, 1.3, .6));
+				tips[1] = round(face, Mth.lerp(u, -80, -270), 5, Mth.lerp(u, 1.3, .6));
+				return Hex.smooth(1, 8, t) * (1 - Hex.smooth(20, 25, t));
+			}
+			case PERCH -> {
+				Vec3 in = e.anchor().subtract(at), n = in.multiply(1, 0, 1);
+				if (n.lengthSqr() < .02) {
+					for (int i = 0; i < 4; i++) {
+						tips[i] = round(face, (i % 2 == 0 ? 1 : -1) * (i < 2 ? 65 : 125), 1.7, .06);
+					}
+					return .9f * Hex.smooth(1, 6, t);
+				}
+				Vec3 side = new Vec3(-n.z, 0, n.x).normalize(), o = n.add(0, 1.1, 0); // his arms hold the wall behind him, and climb hand over hand
+				int turned = side.dot(new Vec3(round(face, 90, 1, 0))) >= 0 ? 1 : -1;
+				for (int i = 0; i < 4; i++) {
+					float step = Mth.sin(t * .55f + (i == 0 || i == 3 ? 0 : Mth.PI));
+					tips[i] = o.add(side.scale((i % 2 == 0 ? 1 : -1) * turned * (i < 2 ? 1.05 : 1.25))).add(n.normalize().scale(-.12 * Math.max(0, step))).add(0, (i < 2 ? 1 : -.85) + .22 * step, 0).toVector3f();
+				}
+				return Hex.smooth(0, 5, t);
+			}
+			case KICK, SWOOP -> { // the high pair goes ahead of his feet
+				float w = a == KICK ? Hex.smooth(KICK_GO - 4, KICK_GO, t) * (1 - Hex.smooth(KICK_END - 5, KICK_END, t)) : Hex.smooth(SWOOP_GO - 4, SWOOP_GO + 1, t);
+				tips[0] = round(face, 16, 3, 1.3);
+				tips[1] = round(face, -16, 3, 1.3);
+				return w;
+			}
+			case AIR, SLAM -> { // two of them close round whoever he has
+				if (aim == null) {
+					return 0;
+				}
+				float w = a == SLAM ? 1 - Hex.smooth(SLAM_AT, SLAM_AT + 4, t) : Hex.smooth(HITS_UP[1], HITS_UP[2], t);
+				for (int i = 2; i < 4; i++) {
+					tips[i] = round(face, i % 2 == 0 ? 90 : -90, .4, 0).add(aim.toVector3f());
+				}
+				return aim.length() < 4.5 ? w : 0;
+			}
 			case GRAB, HOLD -> {
 				float w = a == HOLD ? 1 : Hex.smooth(GRAB_AT - 5, GRAB_AT, t) * (1 - Hex.smooth(GRAB_AT + 4, GRAB_AT + 8, t)), back = a == HOLD ? 0 : Hex.smooth(2, GRAB_AT - 6, t) * (1 - Hex.smooth(GRAB_AT - 6, GRAB_AT - 2, t));
 				Vector3f to = a == HOLD && aim != null ? aim.toVector3f() : round(face, 0, 4.4, 1.1);
@@ -273,10 +365,20 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				return Math.max(w, back * .15f);
 			}
 			case GUARD -> {
-				for (int i = 0; i < 4 && !e.variant(); i++) {
-					tips[i] = round(face, i % 2 == 0 ? -28 : 28, 1.35, i < 2 ? .45 : 2.1);
+				for (int i = 2; i < 4; i++) { // the low pair crossed before him, the high one strikes by turns
+					tips[i] = round(face, i % 2 == 0 ? -26 : 26, 1.35, 1.75);
 				}
-				return e.variant() ? 0 : Hex.smooth(0, 7, t);
+				for (int i = 0; i < 2; i++) {
+					float hit = 0;
+					for (int k = 0; k < BLOCKS.length; k++) {
+						if (k % 2 == i || k == BLOCKS.length - 1) {
+							hit = Math.max(hit, Hex.smooth(BLOCKS[k] - 4, BLOCKS[k], t) * (1 - Hex.smooth(BLOCKS[k] + 2, BLOCKS[k] + 7, t)));
+						}
+					}
+					int s = i == 0 ? 1 : -1;
+					tips[i] = round(face, s * 48, 1.6, 2.9).lerp(round(face, s * 7, 4.1, 1.2), hit);
+				}
+				return Hex.smooth(0, 7, t) * (1 - Hex.smooth(GUARD_TIME - 5, GUARD_TIME, t));
 			}
 			case BOTS -> {
 				tips[0] = round(face, 70, 1.8, 3.4);
@@ -303,6 +405,22 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 		switch (a) {
 			case SWING -> s.thread(fig.rh, anchor, Math.min(1, t / 3), .018f, 0, light);
 			case HIDE -> s.thread(fig.rh, new Vector3f(fig.rh).add(0, 5, 0), 1, .014f, 0, light);
+			case SWOOP -> {
+				if (t > 2) {
+					s.thread(fig.rh, anchor, Hex.clamp((t - 2) / 5), .018f, 0, light);
+				}
+			}
+			case ZIP -> {
+				if (aim != null && t > 4) {
+					s.thread(fig.rh, aim.toVector3f(), Hex.clamp((t - 4) / 5), .024f, t < ZIP_GO ? .03f : 0, light);
+				}
+			}
+			case SLAM -> {
+				if (aim != null && t < SLAM_AT + 5) {
+					s.thread(fig.rh, aim.toVector3f(), Hex.clamp(t / 3), .024f, .03f, light);
+					s.thread(fig.lh, aim.toVector3f(), Hex.clamp(t / 3), .024f, .03f, light);
+				}
+			}
 			case KICK -> {
 				if (t > 4 && t < KICK_GO + 2) {
 					s.thread(fig.rh, anchor, Hex.clamp((t - 4) / 4), .02f, .02f, light);
@@ -320,7 +438,7 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 				}
 			}
 			case WHIP -> {
-				if (t > 8 && t < 23) { // from the hand outwards, with the weight behind it
+				if (!e.variant() && t > 8 && t < 23) { // from the hand outwards, with the weight behind it
 					Vector3f d = new Vector3f(fig.rh.x, 0, fig.rh.z).normalize(), last = fig.rh;
 					float r = (float) WHIP_REACH * Hex.smooth(8, 13, t) * (1 - Hex.smooth(20, 23, t));
 					for (int i = 1; i <= 10; i++) {
@@ -330,12 +448,6 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 						last = p;
 					}
 					s.bar(last, new Vector3f(last).add(0, .2f, 0), .16f, .16f, Strands.WEB, light);
-				}
-			}
-			case GUARD -> {
-				if (e.variant()) {
-					float k = Hex.smooth(0, 7, t) * (1 - Hex.smooth(GUARD_TIME - 4, GUARD_TIME, t));
-					s.web(round(face, 0, 1.1, 1.1), round(face, 90, 1, 0), new Vector3f(0, 1, 0), 1.7f * k, .2f, .022f, light);
 				}
 			}
 			default -> {
@@ -369,7 +481,7 @@ final class SuperiorRenderer extends EntityRenderer<SuperiorEntity> {
 			float u = Hex.clamp((t - JAM_AT) / 7);
 			h.shock(at.add(0, .3, 0), new Vec3(0, 1, 0), (float) JAM_RADIUS * Hex.out(u) + .1f, .5f, Hex.GOLD.mid(), 1 - u);
 		}
-		if (a == SLASH || a == SKEWER || a == GRAB && t > GRAB_AT - 5) { // a red gleam on the points
+		if (a == SLASH || a == SKEWER || a == FLURRY && t < FLURRY_END - 6 || a == WHIP && e.variant() && t < 22 || a == GRAB && t > GRAB_AT - 5) { // a red gleam on the points
 			for (int i = 0; i < 4; i++) {
 				if ((e.lost() & 1 << i) == 0) {
 					h.glow(at.add(SuperiorFigure.v(fig.points[i])), .2f, RED, .9f, .8f);

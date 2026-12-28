@@ -364,8 +364,8 @@ public final class HoldClient {
 			colour = 0xFFC8C8C8;
 		}
 		if (line != null) {
-			var parts = mc.font.split(line, Math.min(220, w - 40));
-			int wide = 0, y = h / 2 + 26;
+			var parts = mc.font.split(line, Math.min(176, w - 40));
+			int wide = 0, y = h / 2 - 28 - parts.size() * 10; // over the crosshair, clear of the countdown and the power's bars
 			for (var p : parts) {
 				wide = Math.max(wide, mc.font.width(p));
 			}
@@ -378,8 +378,11 @@ public final class HoldClient {
 	}
 
 	private static void game(GuiGraphics g, Minecraft mc, int w, int h, float partial) {
-		int now = now(partial), level = HoldChart.level(now), high = Math.min(HEIGHT, h - 96), wide = LANE * HoldChart.LANES;
-		int x = Math.min(w - wide - 40, w * 2 / 3 - wide / 2 + 10), y = (h - high) / 2 - 8, line = y + high - 20;
+		int now = now(partial), level = HoldChart.level(now), wide = LANE * HoldChart.LANES;
+		// left of the hero: the countdown and the power's bars are on the right, the hearts below (the Hulk has many rows of them)
+		int rows = Mth.ceil((mc.player.getMaxHealth() + mc.player.getAbsorptionAmount()) / 20), hearts = h - 39 - (rows - 1) * Math.max(3, 12 - rows) - 12;
+		int high = Mth.clamp(hearts - 26 - 30, 70, HEIGHT), y = Math.max(28, (hearts - 26 + 28 - high) / 2);
+		int x = Math.max(28, w / 2 - 48 - wide), line = y + high - 20;
 		List<Integer> beats = chart.beats();
 		float since = beat > 0 ? now - beats.get(beat - 1) : 1000, pulse = (float) Math.exp(-Math.max(0, since) / 130);
 		g.fill(x - 3, y - 3, x + wide + 3, y + high + 3, 0xB0080B12);
