@@ -186,11 +186,14 @@ final class NanoBody {
 	 * Once a game, when the first nanotech suit is worn (Era IV: once for each, they are drawn in ways of their own): a whole clip each way is worked out and drawn into memory that is thrown away, on the
 	 * same thread. Java runs code it does not know yet many times slower, and that used to be the first suit-down.
 	 */
-	static void rehearse(NanoLook look, int[] suit, int[] glow) {
+	static void rehearse(NanoLook look, int[] suit, int[] glow, NanoView.@Nullable Picture own, boolean slim) {
 		worker().execute(() -> {
 			EraPainter era = EraPainter.draws(look) ? new EraPainter() : null;
 			NanoPainter p = era == null ? new NanoPainter() : era;
 			NanoMesh to = era == null ? new NanoMesh() : new EraMesh();
+			if (own != null && era == null) { // (the Era IV suits put nothing on the skin)
+				NanoSkin.rehearse(own, slim, () -> worker().getQueue().isEmpty());
+			}
 			NanoEye eye = new NanoEye();
 			eye.world = true;
 			eye.size = 1f;
@@ -200,7 +203,7 @@ final class NanoBody {
 			p.look = look;
 			p.suit = suit;
 			p.glow = glow;
-			try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 20)) {
+			try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 20); NativeImage nowhere = new NativeImage(128, 128, false)) {
 				for (int i = 0; i < 240 && worker().getQueue().isEmpty(); i++) { // (a real clip goes first)
 					p.begin(to, eye, false, i % 120 / 30.0, i < 120, false, i % 2 == 0);
 					if (era != null) {
@@ -209,6 +212,9 @@ final class NanoBody {
 						p.draw();
 					}
 					p.unit(0, false);
+					if (era == null) {
+						copy(to.pixels, nowhere);
+					}
 					for (int n = 0; n < 4; n++) {
 						BufferBuilder b = new BufferBuilder(memory, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
 						to.draw(b, eye.pose, 0xF000F0, OverlayTexture.NO_OVERLAY, false);
@@ -279,6 +285,12 @@ final class NanoBody {
 	}
 
 	/** The picture this moment's pieces are cut from: its own while the armour breaks up, else the suit's. */
+	private static void copy(int[] from, NativeImage to) {
+		for (int i = 0; i < from.length; i++) {
+			to.setPixelRGBA(i & 127, i >> 7, from[i]);
+		}
+	}
+
 	@Nullable ResourceLocation picture(NanoMesh of, int[] suit) {
 		Slot s = of == world.shown ? world : menu;
 		if (s.era != null) {
@@ -299,10 +311,7 @@ final class NanoBody {
 				s.flow[s.turn] = new DynamicTexture(128, 128, false);
 				Minecraft.getInstance().getTextureManager().register(flowId(s, s.turn), s.flow[s.turn]);
 			}
-			NativeImage image = s.flow[s.turn].getPixels();
-			for (int i = 0; i < of.pixels.length; i++) {
-				image.setPixelRGBA(i & 127, i >> 7, of.pixels[i]);
-			}
+			copy(of.pixels, s.flow[s.turn].getPixels());
 			s.flow[s.turn].upload();
 		}
 		return flowId(s, s.turn);

@@ -353,6 +353,7 @@ public final class NanoPerf implements ClientModInitializer {
 					case "why" -> NanoPhases.plan(mc, true);
 					case "pair" -> NanoPhases.pair(mc);
 					case "real" -> NanoPhases.real(mc, false);
+					case "realfirst" -> NanoPhases.first(mc);
 					case "realtwo" -> NanoPhases.real(mc, true);
 					case "bugs" -> NanoBugs.plan(mc);
 					default -> say("no mode " + m);

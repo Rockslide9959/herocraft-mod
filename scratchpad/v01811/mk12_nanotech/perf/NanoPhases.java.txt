@@ -346,6 +346,14 @@ final class NanoPhases {
 		NanoPerf.at(NanoPerf.now(), () -> Minecraft.getInstance().options.setCameraType(to));
 	}
 
+	private static boolean onlyFirst;
+
+	/** Only the first suit-down after a start: one game gives one, so it takes several games. */
+	static void first(Minecraft mc) {
+		onlyFirst = true;
+		real(mc, false);
+	}
+
 	static void real(Minecraft mc, boolean two) {
 		pairs = true;
 		watchOthers();
@@ -359,6 +367,11 @@ final class NanoPhases {
 		view(CameraType.FIRST_PERSON);
 		NanoPerf.advance(1000); // the land around has to be there
 		live("1 first person, the first", false, false, false);
+		if (onlyFirst) {
+			NanoPerf.at(NanoPerf.now(), NanoPhases::print);
+			NanoPerf.advance(5);
+			return;
+		}
 		live("2 first person", false, false, false);
 		live("2 first person", false, false, false);
 		live("4 first person, walking", true, false, false);

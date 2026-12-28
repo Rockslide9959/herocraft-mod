@@ -99,8 +99,12 @@ to the graphics card from 2.3-4 MB to 1 MB a second. The heaviest phase left was
 **The armour breaking up** (the suit-down still lagged in the user's own game). Every scale was a block of its own. Now the resting armour and nearly all running scales are pixels of one 128x128 picture on two layers
 (`NanoMesh.paint`, `NanoPainter.layers`, `NanoBody.picture`); only 1 scale in 14 is a loose block. `NanoBody.rehearse` runs that code in the background once per game start (about 0.7 s), before the first clip.
 Measured without a window (`scratchpad/v01811/mk12_nanotech/perf/compare/Bench.java.txt`, 70 frames a second, body and HUD figure): faces per drawing 5,115 on average and 10,293 at most before, 453 and 910 now;
-drawing per frame in the first suit-down 2.5-2.8 ms before (slowest 5% 5.7-6.2), 0.06-0.07 now (0.10-0.11); in the third 0.75-0.78 before, 0.05 now. In the user's kind of game only the old version was measured: its first
-suit-down was about 9 ms a frame slower than just wearing the suit, of which this drawing explains about 2.5. The new version has not been measured there. Frames of 80-117 ms that wait for the graphics driver also came up, some while only wearing the suit; not explained.
+drawing per frame in the first suit-down 2.5-2.8 ms before (slowest 5% 5.7-6.2), 0.06-0.07 now (0.10-0.11); in the third 0.75-0.78 before, 0.05 now. `NanoSkin.rehearse` and `NanoView.practise` do the
+same for the under-armour's pixels and the helmet's squares.
+
+**In the user's kind of game it is not a clear win** (their mods, settings and a copy of their world, 2026-12-28; frame limit 70). The first suit-down after a start, four games per version, armour breaking up, old / new: typical frame
+15.0-17.5 / 15.0-16.0 ms; slowest 5% 19.7-24.3 / 21.5-29.1; worst frame 61, 60, 72, 64 / 74, 51, 50, 40; frames over 25 ms 3, 3, 4, 4 / 5, 5, 3, 2. Other programs used 0-4 processor threads, once 8.5 (the old version's 72).
+Later suit-downs (one long game each, before the under-armour's pixels were rehearsed): both typical 14 ms, no difference. Garbage collection ran in some of the new version's long frames; whether by chance is not known.
 
 **The first suit-up after a start** hitched for another reason: Java loads classes the first time they are used. The worn suit's own model did that in the very frame it took over (75 ms). Now `NanoView.warm` draws its four
 pieces into nothing while the unit still rests on the chest, one a tick, and `NanoPainter.load` / `NanoBody.load` practise in the background when the game starts. The worst frame at the hand-over is now 12-21 ms.
