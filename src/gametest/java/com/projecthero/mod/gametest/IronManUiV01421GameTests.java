@@ -355,11 +355,12 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		helper.assertTrue(w(t("screen.projecthero.suit_call.integrity")) + 6 + w("100,00%") <= iw, "INTEGRITY + % fit");
 		helper.assertTrue(w(f("screen.projecthero.suit_call.on_platform", 999)) <= iw - 6, "platform distance line fits");
 		helper.assertTrue(w(f("screen.projecthero.suit_call.send_back", 999)) <= iw - 6, "send-back line fits (v0.14.27)");
+		helper.assertTrue(w(f("screen.projecthero.suit_call.in_chest", 999)) <= iw - 6, "in-a-chest line fits (v0.18.11)");
 		for (String k : new String[] { "screen.projecthero.suit_call.in_inventory", "screen.projecthero.suit_call.pending",
 				"screen.projecthero.suit_call.unreachable" }) {
 			helper.assertTrue(w(t(k)) <= iw - 6, "location line fits: " + k);
 		}
-		helper.assertTrue("screen.projecthero.suit_call.pending".equals(IronManUiLayout.locationKey(99)),
+		helper.assertTrue("screen.projecthero.suit_call.pending".equals(IronManUiLayout.locationKey(8)),
 				"an unknown (newer) source reads as on its way");
 		helper.assertTrue(w(t("screen.projecthero.suit_call.hint")) <= W - 12, "hint fits at 320");
 		helper.succeed();

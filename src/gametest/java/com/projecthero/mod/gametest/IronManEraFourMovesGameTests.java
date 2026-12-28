@@ -256,7 +256,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		done(h, p);
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160, batch = "era4_theswarmbites") // (it hunts 24 blocks out: the tests next to it too)
 	public void theSwarmBitesAndLeavesYouOpen(GameTestHelper h) {
 		ServerPlayer p = suited(h, ENDO);
 		Mob m = mob(h, p.position().add(0, 0, 4));
@@ -538,7 +538,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100, batch = "era4_themeteordive") // (9 blocks wide: the tests next to it too)
 	public void theMeteorDiveLandsHard(GameTestHelper h) {
 		ServerPlayer p = suited(h, GOD); // (a mock player always stands on the ground, so it lands at once)
 		Mob m = mob(h, p.position().add(0, 0, 2));
