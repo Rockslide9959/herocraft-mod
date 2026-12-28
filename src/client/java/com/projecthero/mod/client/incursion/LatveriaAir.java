@@ -57,7 +57,7 @@ public final class LatveriaAir {
 
 	/** 0 to 1: how much of the valley's mist is round the camera; thinner high up. */
 	public static float mist(Camera camera) {
-		return mist * (1 - .6f * (float) Mth.clamp((camera.getPosition().y - 150) / 80, 0, 1));
+		return mist * (1 - .7f * (float) Mth.clamp((camera.getPosition().y - 130) / 60, 0, 1));
 	}
 
 	static void render(WorldRenderContext ctx) {

@@ -27,7 +27,7 @@ public record LatveriaPlaces(Vec3 road, Vec3 hill, Vec3 strike, Vec3 court, Vec3
 	/** The first Latveria: the castle's own coordinates, moved to the land's. */
 	static LatveriaPlaces first() {
 		Vec3 o = new Vec3(-LatveriaPlan.X0, LatveriaPlan.UP, -LatveriaPlan.Z0);
-		return new LatveriaPlaces(ground(118.5, 474.5), ground(124.5, 251.5), ground(124.5, 244.2), o.add(120.5, 70, 166), o.add(113, 70, 146), o.add(128, 70, 146), o.add(120.5, 70, 150), o.add(SEAT), o.add(120.5, 70, 106.6),
+		return new LatveriaPlaces(ground(118.5, 474.5), ground(124.5, 251.5), ground(124.5, 244.2), o.add(120.5, 70, 166), o.add(113, 70, 146), o.add(127, 70, 146), o.add(120.5, 70, 150), o.add(SEAT), o.add(120.5, 70, 106.6),
 				o.add(120.5, 70, 99.5), o.add(120.5, 70, 166), ground(124.5, 330.5), o.add(120.5, 24, 207.5), o, o, o.add(88, 10, 122), new AABB(60, 50, 56, 180, 320, 285).move(o), new AABB(80, 64, 100, 160, 320, 182).move(o),
 				new AABB(104, 66, 82, 137, 110, 134.5).move(o), 182 + o.z, 126 + o.z, 52, 100 + o.y, 130 + o.y, List.of(new Load(404, 456, 11)));
 	}
