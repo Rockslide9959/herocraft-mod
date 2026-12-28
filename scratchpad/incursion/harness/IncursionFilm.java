@@ -69,7 +69,7 @@ public final class IncursionFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(IncursionFilm::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(what.equals("storydoom") ? 1_100_000L : what.startsWith("story") ? 3_000_000L : 900_000L);
+				Thread.sleep(what.equals("storydoom") ? 1_100_000L : (what.startsWith("story") || what.equals("hold")) ? 3_000_000L : 900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -147,6 +147,7 @@ public final class IncursionFilm implements ClientModInitializer {
 	private static void plan() {
 		switch (what) {
 			case "story", "storygod", "storydoom" -> { StoryActs.plan(); return; }
+			case "hold", "holdquick" -> { HoldActs.plan(); return; }
 			case "skies" -> { SkyActs.plan(); return; }
 			case "duogod" -> { DuoActs.god(); return; }
 			case "duohost" -> { DuoActs.host(); return; }
@@ -352,6 +353,7 @@ public final class IncursionFilm implements ClientModInitializer {
 
 	/** Called as each frame's camera is set: what is on the screen now is the finished frame before it. */
 	public static void frame(float partial) {
+		com.projecthero.mod.client.incursion.HoldBot.frame(partial);
 		if (rec == null || mc == null) {
 			return;
 		}
