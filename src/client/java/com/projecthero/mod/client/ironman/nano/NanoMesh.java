@@ -172,8 +172,12 @@ class NanoMesh {
 					continue;
 				}
 			}
-			for (int j = 0; j < 4; j++, o += 3) {
-				float a = at[o], b = at[o + 1], c = at[o + 2];
+			// this kind of drawing leaves out what is seen from behind: the corners go round the way that faces the eye, as the normal does
+			float ax = at[o + 3] - at[o], ay = at[o + 4] - at[o + 1], az = at[o + 5] - at[o + 2], bx = at[o + 6] - at[o], by = at[o + 7] - at[o + 1], bz = at[o + 8] - at[o + 2];
+			boolean turned = (ay * bz - az * by) * normal[i * 3] + (az * bx - ax * bz) * normal[i * 3 + 1] + (ax * by - ay * bx) * normal[i * 3 + 2] < 0;
+			for (int n = 0; n < 4; n++) {
+				int j = turned ? 4 - n & 3 : n, q = o + j * 3; // (both begin at the same corner, so the square is cut in two along the same line)
+				float a = at[q], b = at[q + 1], c = at[q + 2];
 				add.addVertex(m.m00() * a + m.m10() * b + m.m20() * c + m.m30(), m.m01() * a + m.m11() * b + m.m21() * c + m.m31(),
 						m.m02() * a + m.m12() * b + m.m22() * c + m.m32(), -1, j == 0 || j == 3 ? u0 : u1, j < 2 ? v0 : v1, 0, 0xF000F0, 0f, 1f, 0f);
 			}
