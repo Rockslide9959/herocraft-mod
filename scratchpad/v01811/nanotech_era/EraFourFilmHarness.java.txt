@@ -722,10 +722,6 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 	}
 
-	private static void fold(Minecraft mc, boolean on) {
-		server(mc, p -> System.out.println("[HARNESS] " + suit + (on ? " on " + com.projecthero.mod.ironman.nanite.EraFourUnit.unfold(p) : " off " + com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p))));
-	}
-
 	/** One suit on and off, filmed at sixty pictures a second of the clip. */
 	private static int era(Minecraft mc, int t, String name, boolean first, float share) {
 		int len = Math.round(com.projecthero.mod.ironman.suit.EraFour.def(suit).suitUp() * 20);
