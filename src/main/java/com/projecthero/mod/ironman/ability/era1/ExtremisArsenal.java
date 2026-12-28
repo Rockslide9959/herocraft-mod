@@ -187,7 +187,7 @@ public final class ExtremisArsenal {
 				if (pressed && !Extremis.active(p)) {
 					EraFourExtremis.say(p, "needs_virus");
 				} else if (pressed) {
-					paid(p, weapon, com.projecthero.mod.ironman.extremis.MindLink.COOLDOWN_TICKS, com.projecthero.mod.ironman.extremis.MindLink.ENERGY, () -> com.projecthero.mod.ironman.extremis.MindLink.start(p));
+					payForMind(p, () -> com.projecthero.mod.ironman.extremis.MindLink.start(p));
 				}
 			}
 			case ArmourySpec.W_X_SPLIT -> {
@@ -205,6 +205,11 @@ public final class ExtremisArsenal {
 
 	private static boolean canPay(ServerPlayer p, float energy) {
 		return IronManEraOne.canPayAmount(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(SUIT), energy);
+	}
+
+	/** Mind Link; also when a suit he reached for from far away has turned up. */
+	public static void payForMind(ServerPlayer p, java.util.function.BooleanSupplier move) {
+		paid(p, ArmourySpec.W_X_MIND, com.projecthero.mod.ironman.extremis.MindLink.COOLDOWN_TICKS, com.projecthero.mod.ironman.extremis.MindLink.ENERGY, move);
 	}
 
 	private static void paid(ServerPlayer p, String key, int cooldown, float energy, java.util.function.BooleanSupplier move) {

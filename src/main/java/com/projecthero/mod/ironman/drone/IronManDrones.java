@@ -70,7 +70,18 @@ public final class IronManDrones {
 	/** Owner -> their deployed drone (linked or flying home). One per player. */
 	private static final Map<UUID, IronManDroneEntity> DRONES = new ConcurrentHashMap<>();
 
+	/** v0.18.11 Mind Link: how far the suit may go from its pilot ({@link RemoteEyes} loads and sends the land round it, so the view distance does not matter). */
+	public static final double MIND_RANGE = 256.0;
+
 	private IronManDrones() {
+	}
+
+	static IronManDroneEntity raw(UUID player) {
+		return DRONES.isEmpty() ? null : DRONES.get(player);
+	}
+
+	static java.util.Collection<IronManDroneEntity> all() {
+		return DRONES.values();
 	}
 
 	public static void initialize() {
@@ -92,6 +103,7 @@ public final class IronManDrones {
 	/** {@code ServerStateReset}: drop every reference (the entities themselves are saved with their chunks). */
 	public static void clearSessionState() {
 		DRONES.clear();
+		RemoteEyes.clear();
 	}
 
 	// ------------------------------------------------------------------ queries
@@ -130,7 +142,9 @@ public final class IronManDrones {
 
 	static void forget(IronManDroneEntity d) {
 		if (d.ownerId() != null) {
-			DRONES.remove(d.ownerId(), d);
+			if (DRONES.remove(d.ownerId(), d)) {
+				RemoteEyes.release(d.ownerId());
+			}
 		}
 	}
 
@@ -246,6 +260,7 @@ public final class IronManDrones {
 		drone.becomeMind(after, energy);
 		level.addFreshEntity(drone);
 		DRONES.put(player.getUUID(), drone);
+		RemoteEyes.tick(player);
 		sendLink(player, drone.getId(), true);
 		IronManSounds.play(drone, IronManSounds.POWER_UP, 1.0f, 1.2f);
 		IronManSounds.play(player, IronManSounds.POWER_UP, 0.6f, 1.6f);
@@ -326,6 +341,7 @@ public final class IronManDrones {
 		} else {
 			d.beginReturn();
 		}
+		RemoteEyes.release(player.getUUID());
 		sendLink(player, d.getId(), false);
 		if (messageKey != null) {
 			IronManSuit suit = d.suit();
@@ -337,19 +353,23 @@ public final class IronManDrones {
 
 	/** The drone is about to vanish (destroyed / out of power): just put the pilot's camera back. */
 	static void closeLinkSilently(ServerPlayer player, IronManDroneEntity d) {
+		RemoteEyes.release(player.getUUID());
 		sendLink(player, d.getId(), false);
 	}
 
 	private static void sendLink(ServerPlayer player, int id, boolean active) {
 		if (ServerPlayNetworking.canSend(player, IronManDroneLinkPayload.TYPE)) {
+			IronManDroneEntity d = DRONES.get(player.getUUID());
 			ServerPlayNetworking.send(player, new IronManDroneLinkPayload(id, active,
-					(int) Math.round(effectiveRange(player.serverLevel()))));
+					(int) Math.round(d != null && d.mind() ? MIND_RANGE : effectiveRange(player.serverLevel()))));
 		}
 	}
 
 	/** Owner logging out: the suit goes back to its platform (or drops) right now -- nothing waits for them. */
 	public static void onDisconnect(ServerPlayer player) {
 		IronManDroneEntity d = DRONES.remove(player.getUUID());
+		RemoteEyes.release(player.getUUID());
+		com.projecthero.mod.ironman.extremis.MindLink.forget(player);
 		if (d != null && !d.isRemoved()) {
 			d.ownerGone();
 		}

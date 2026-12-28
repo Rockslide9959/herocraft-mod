@@ -140,7 +140,7 @@ public final class SentryLend {
 		}
 	}
 
-	static void ticket(ServerLevel level, BlockPos pos) {
+	public static void ticket(ServerLevel level, BlockPos pos) {
 		ChunkPos cp = new ChunkPos(pos);
 		level.getChunkSource().addRegionTicket(MicroRepeaterCall.SENTRY_TICKET, cp, 2, cp);
 		level.resetEmptyTime(); // (the game stops everything in a dimension with nobody in it after 15 seconds)

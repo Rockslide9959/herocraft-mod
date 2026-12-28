@@ -1049,6 +1049,177 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 
 	private static float[] stick;
 
+	private static void far(Minecraft mc, String what) {
+		var body = mc.player.position();
+		int seen = 0;
+		for (var e : mc.level.entitiesForRendering()) {
+			seen += e instanceof Mob ? 1 : 0;
+		}
+		var eye = mc.getCameraEntity();
+		int ground = base.getY() - 1;
+		System.out.println("[HARNESS] SEES " + what + " camera " + eye.position() + " chunk here " + mc.level.getChunkSource().hasChunk(eye.chunkPosition().x, eye.chunkPosition().z) + " ground "
+				+ mc.level.getBlockState(BlockPos.containing(eye.getX(), ground, eye.getZ())) + " drawn " + mc.levelRenderer.isSectionCompiled(BlockPos.containing(eye.getX(), ground, eye.getZ())) + " sections " + mc.levelRenderer.getSectionStatistics()
+				+ " husk y " + (mc.level.entitiesForRendering().iterator().hasNext() ? java.util.stream.StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false).filter(e -> e instanceof Mob).map(e -> String.valueOf(e.getY() - base.getY())).toList() : ""));
+		int mobs = seen, chunks = mc.level.getChunkSource().getLoadedChunksCount();
+		server(mc, p -> {
+			var d = com.projecthero.mod.ironman.drone.IronManDrones.linkedDrone(p);
+			System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] FAR %s | linked=%s far=%.0f held=%s body moved=%.3f (client %.3f) client mobs=%d chunks=%d tick=%.2f ms view=%d server chunks=%d hp=%.0f", what, d != null,
+					d == null ? 0 : d.distanceTo(p), com.projecthero.mod.ironman.drone.RemoteEyes.held(p), p.position().distanceTo(b(0, 0, 0)), body.distanceTo(b(0, 0, 0)), mobs, chunks,
+					p.server.getAverageTickTimeNanos() / 1e6, p.server.getPlayerList().getViewDistance(), p.serverLevel().getChunkSource().getLoadedChunksCount(), p.getHealth()));
+			StringBuilder sb = new StringBuilder();
+			for (Mob m : MOBS) {
+				sb.append(String.format(java.util.Locale.ROOT, " %.0f%s", m.getMaxHealth() - m.getHealth(), m.isRemoved() ? "(gone " + m.getRemovalReason() + ")" : ""));
+			}
+			System.out.println("[HARNESS] FAR hits" + sb);
+		});
+	}
+
+	/** 230 blocks away: flown there, a fight, pulled back by a hit; then straight into a suit that stands there. */
+	private static int mindFar(Minecraft mc, int t) {
+		int t0 = t;
+		at(t, () -> mc.options.renderDistance().set(6));
+		mind(mc, t); // (the suit, the wheel, V)
+		for (int k = t0 + 80; k <= t0 + 320; k++) {
+			AT.remove(k);
+		}
+		at(t + 70, () -> far(mc, "near"));
+		at(t + 80, () -> {
+			record("mind_link_far", 1);
+			label = "Mind Link: the suit flies off, his body stays";
+			camPos = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> p.setXRot(0f));
+			mc.player.setYRot(180f);
+			mc.player.setXRot(-3f);
+			stick = new float[] { 1f, 0f, com.projecthero.mod.network.IronManDroneInputPayload.BOOST };
+		});
+		int[] at = { 0 };
+		for (int i = 0; i < 40; i++) {
+			at(t + 84 + i * 10, () -> {
+				if (at[0] == 0) {
+					server(mc, p -> {
+						var d = com.projecthero.mod.ironman.drone.IronManDrones.linkedDrone(p);
+						if (d != null && d.distanceTo(p) > 205) {
+							at[0] = 1;
+						}
+					});
+				}
+				if (at[0] == 1) {
+					at[0] = 2;
+					stick = new float[] { 0f, 0f, 0f };
+					System.out.println("[HARNESS] there after " + (recN) + " pictures");
+				}
+			});
+		}
+		t += 380;
+		at(t, () -> far(mc, "arrived"));
+		at(t + 1, () -> server(mc, p -> {
+			MOBS.clear();
+			var d = com.projecthero.mod.ironman.drone.IronManDrones.linkedDrone(p);
+			for (int i = 0; i < 5; i++) {
+				Mob m = EntityType.HUSK.create(p.serverLevel());
+				m.moveTo(d.getX() + i * 3 - 6, base.getY(), d.getZ() - 14 - i % 2 * 3, 0f, 0f);
+				m.setBaby(false);
+				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+				m.setHealth(60f);
+				p.serverLevel().addFreshEntity(m); // (nothing keeps them but the suit being there)
+				MOBS.add(m);
+			}
+		}));
+		at(t + 4, () -> {
+			label = "Over 200 blocks away: Repulsor, rockets (G), Unibeam (Z)";
+			aimMind = true;
+		});
+		tapFar(mc, t + 20, R);
+		tapFar(mc, t + 50, G);
+		tapFar(mc, t + 90, Z);
+		tapFar(mc, t + 125, R);
+		at(t + 45, () -> far(mc, "repulsor"));
+		at(t + 85, () -> far(mc, "rockets"));
+		at(t + 150, () -> {
+			far(mc, "unibeam");
+			aimMind = false;
+			label = "His body is hit: he is back at once";
+		});
+		at(t + 165, () -> server(mc, p -> {
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), 4f);
+			MOBS.forEach(m -> m.discard());
+		}));
+		for (int i : new int[] { 1, 5, 15 }) {
+			at(t + 165 + i, () -> far(mc, "back " + i));
+		}
+		at(t + 175, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(5, 3.5, 4), b(0, 1.2, -4));
+		});
+		at(t + 230, () -> {
+			far(mc, "back 65");
+			rec = null;
+		});
+		// its suit is on the way home; one that stands far off, asleep
+		at(t + 235, () -> server(mc, p -> {
+			List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = new ArrayList<>();
+			p.serverLevel().getAllEntities().forEach(e -> {
+				if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+					System.out.println("[HARNESS] on its way home at " + e.position().subtract(b(0, 0, 0)));
+					out.add(s);
+				}
+			});
+			out.forEach(s -> s.discard());
+			MOBS.clear();
+			List<ItemStack> all = new ArrayList<>();
+			for (var ty : TYPES) {
+				ItemStack s = new ItemStack(IronManItems.armor("mark_9", ty));
+				IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_9"), IronManEnergy.maxIntegrity("mark_9"));
+				all.add(s);
+			}
+			Vec3 to = b(20, 0, -225);
+			p.serverLevel().getChunk(BlockPos.containing(to));
+			com.projecthero.mod.ironman.entity.IronManSentryEntity.standInCrate(p.serverLevel(), p.getUUID(), "mark_9", all, to, 180f, IronManEnergy.maxIntegrity("mark_9")).setCrated(false);
+			p.serverLevel().getAllEntities().forEach(e -> {
+				if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+					s.recordPosition(p.serverLevel());
+				}
+			});
+			full(p);
+		}));
+		t += 700;
+		at(t, () -> {
+			server(mc, p -> {
+				full(p);
+				int[] n = { 0 };
+				p.serverLevel().getAllEntities().forEach(e -> n[0] += e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity ? 1 : 0);
+				System.out.println("[HARNESS] suits known: " + com.projecthero.mod.ironman.data.StarkSentryRegistry.get(p.server).ownedBy(p.getUUID()) + " loaded: " + n[0] + " pick " + IronManArmoury.selectWeapon(p, ArmourySpec.W_X_MIND));
+			});
+			record("mind_link_reach", 1);
+			label = "V: his suit stands 225 blocks away, where nothing is loaded";
+		});
+		at(t + 20, () -> key(mc, V, false, true));
+		at(t + 22, () -> key(mc, V, false, false));
+		for (int i : new int[] { 3, 10, 20, 40, 60, 80 }) {
+			at(t + 22 + i, () -> far(mc, "reach " + i));
+		}
+		at(t + 40, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		at(t + 100, () -> {
+			label = "V again: back in his own body";
+			key(mc, V, false, true);
+		});
+		at(t + 102, () -> key(mc, V, false, false));
+		at(t + 160, () -> {
+			far(mc, "V");
+			rec = null;
+			stick = null;
+			label = "";
+		});
+		return t + 170;
+	}
+
+	private static void tapFar(Minecraft mc, int t, AbilitySlot k) {
+		at(t, () -> key(mc, k, false, true));
+		at(t + 2, () -> key(mc, k, false, false));
+	}
+
 	/** Mind Link: into a Mk IX that stands ahead, seen from outside, then through its eyes; a hit on his body ends it. */
 	private static int mind(Minecraft mc, int t) {
 		at(t, () -> {
@@ -1473,7 +1644,15 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		var me = mc.player;
 		float yaw = 180f, pitch = lockPitch;
 		if (aimMind && com.projecthero.mod.client.ironman.IronManDroneClient.piloting() && mc.getCameraEntity() != null) { // from the suit he is in
-			Vec3 to = b(0, 1.0, -26).subtract(mc.getCameraEntity().getEyePosition());
+			Vec3 eye = mc.getCameraEntity().getEyePosition(), aim = b(0, 1.0, -26);
+			double best = 1.0e9;
+			for (var e : mc.level.entitiesForRendering()) { // far away: whatever stands there
+				if (e instanceof Mob m && m.isAlive() && eye.distanceTo(b(0, 0, 0)) > 100 && m.getBoundingBox().getCenter().distanceToSqr(eye) < best) {
+					aim = m.getBoundingBox().getCenter();
+					best = aim.distanceToSqr(eye);
+				}
+			}
+			Vec3 to = aim.subtract(eye);
 			yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
 			pitch = (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance()));
 		}
@@ -1570,6 +1749,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "xlook" -> xlook(mc, k);
 					case "xcost" -> xcost(mc, k);
 					case "mind" -> mind(mc, k);
+					case "mindfar" -> mindFar(mc, k);
 					case "boss2" -> fight(mc, k, "boss fight with the virus", "projecthero:thragg", 1, 45);
 					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
 					default -> k;

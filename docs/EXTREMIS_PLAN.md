@@ -127,9 +127,10 @@ The user: "I really really like this". Built from the approved previews (`claude
 - **House Party** (`HouseParty.mayStart` / `mayHold`): the virus counts as the gear. A cut link blocks the start only. The Mk XVI comes like every other suit when nobody wears it.
 
 ## Part 5: Mind Link (`MindLink`, on the old Remote Pilot)
-- Wheel, needs the virus, 40 energy, 30 s. The standing suit he looks at, else the nearest one, up to 92 blocks (less on a server with a small view distance). No Hulkbusters, no suit that is fallen, broken, lent or on an errand.
+- Wheel, needs the virus, 40 energy, 30 s. The standing suit he looks at, else the nearest one, up to 252 blocks. One whose land is not loaded is loaded first ("Reaching for your suit...", up to 8 s, nothing paid if it is not there). No Hulkbusters, no suit that is fallen, broken, lent or on an errand.
 - The `IronManSentryEntity` becomes an `IronManDroneEntity` with `mind()` set, with the same four stacks; `standUp()` is the only way back and makes it the same suit again, which flies back to its spot, mode or saved order.
 - Kit: that suit's own Repulsor Blast (click or R), three rockets (G, 16 each, 5 s), Unibeam (Z, 45, 10 s). It takes damage 1:1, as when it stands guard.
+- **Range 256 blocks** (`RemoteEyes`), whatever the view distance: one ticket per pilot keeps 6 chunks round the suit loaded (creatures live within 4), and he is sent that land, its creatures, sounds, sparks and explosions as if he stood there. Monsters near the suit don't vanish; new ones don't appear far from his body. The suit waits at the edge of land that is still loading. The ticket goes with the link, in every way it can end; only then a short one (10 s) lets the suit set off for its spot. His own client holds his body still while the land under it is not there.
 - His body stays in the armour it wears, with nothing extra. The link breaks on: V or C, any hit on him, death, another dimension, logging out, a dampener or EMP, too far away, or the suit breaking (then it stays where it broke). After a restart the suit stands there again.
 
 ## Test fights (2026-12-28, measured in a game)

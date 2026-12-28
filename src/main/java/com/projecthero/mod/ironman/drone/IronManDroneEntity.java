@@ -290,6 +290,7 @@ public class IronManDroneEntity extends Entity {
 		s.setCrated(false);
 		if (left > 0f && after != null) {
 			s.giveDuty(after, 0f);
+			com.projecthero.mod.ironman.entity.SentryLend.ticket(level, blockPosition()); // time to set off; after that it loads its own way
 		}
 		s.recordPosition(level);
 		finish();
@@ -370,7 +371,7 @@ public class IronManDroneEntity extends Entity {
 		noPhysics = false;
 		setNoGravity(true);
 		double dist = distanceTo(owner);
-		if (dist > IronManDrones.effectiveRange(level)) {
+		if (dist > (mind() ? IronManDrones.MIND_RANGE : IronManDrones.effectiveRange(level))) {
 			IronManDrones.endLink(owner, "message.projecthero.ironman.drone.signal_lost");
 			return;
 		}
@@ -405,6 +406,9 @@ public class IronManDroneEntity extends Entity {
 		}
 		want = want.scale(speed);
 		Vec3 vel = getDeltaMovement().lerp(want, thrusting ? 0.22 : 0.15);
+		if (mind() && vel.horizontalDistanceSqr() > 1.0e-4 && !level.isPositionEntityTicking(BlockPos.containing(position().add(vel.multiply(1, 0, 1).normalize().scale(24))))) {
+			vel = new Vec3(0, vel.y, 0); // the land ahead is still being loaded: it waits for it
+		}
 		setDeltaMovement(vel);
 		move(MoverType.SELF, vel);
 		if (thrusting && tickCount % 3 == 0) {
@@ -761,6 +765,12 @@ public class IronManDroneEntity extends Entity {
 	}
 
 	// ------------------------------------------------------------------ client
+
+	/** (Its pilot's client may not have the land it flies into yet.) */
+	@Override
+	public boolean isAlwaysTicking() {
+		return com.projecthero.mod.entity.GiantTracking.alwaysTicking(this, super.isAlwaysTicking());
+	}
 
 	private void clientFx() {
 		Vec3 moved = position().subtract(xo, yo, zo);

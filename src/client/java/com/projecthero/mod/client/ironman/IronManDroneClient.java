@@ -57,7 +57,37 @@ public final class IronManDroneClient {
 	// physical key state captured at tick start
 	private static boolean kFwd, kBack, kLeft, kRight, kUp, kDown, kBoost, kFire;
 
+	/** Where his body stands: this client may not have the land under it while he is far away, and would let it fall. Held until that land is back. */
+	private static net.minecraft.world.phys.Vec3 body;
+	private static int bodyWait;
+
 	private IronManDroneClient() {
+	}
+
+	private static boolean landBack(Minecraft mc) {
+		int cx = mc.player.chunkPosition().x, cz = mc.player.chunkPosition().z;
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) {
+				if (!mc.level.getChunkSource().hasChunk(cx + x, cz + z)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private static void holdBody(Minecraft mc) {
+		if (body == null) {
+			return;
+		}
+		if (mc.player == null || mc.level == null || !linked && (landBack(mc) || --bodyWait <= 0)) {
+			body = null;
+			return;
+		}
+		mc.player.setPos(body);
+		mc.player.setOldPosAndRot();
+		mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		mc.player.resetFallDistance();
 	}
 
 	public static void initialize() {
@@ -93,6 +123,11 @@ public final class IronManDroneClient {
 	public static boolean piloting() {
 		Minecraft mc = Minecraft.getInstance();
 		return linked && mc.getCameraEntity() instanceof IronManDroneEntity d && d.getId() == droneId;
+	}
+
+	/** The suit this client looks out of by Mind Link, or null. */
+	public static IronManDroneEntity eyes() {
+		return linked && Minecraft.getInstance().getCameraEntity() instanceof IronManDroneEntity d && d.getId() == droneId && d.mind() ? d : null;
 	}
 
 	private static void onLink(int id, boolean active, int range) {
@@ -132,6 +167,9 @@ public final class IronManDroneClient {
 	// ------------------------------------------------------------------ input
 
 	private static void startTick(Minecraft mc) {
+		if (body != null && mc.player != null && mc.player.position().distanceToSqr(body) > 1.0e-6) {
+			body = mc.player.position(); // the server put it somewhere else
+		}
 		if (!linked) {
 			return;
 		}
@@ -152,6 +190,8 @@ public final class IronManDroneClient {
 		}
 		if (mc.getCameraEntity() != d) {
 			mc.setCameraEntity(d);
+			body = d.mind() ? mc.player.position() : null;
+			bodyWait = 200;
 			mc.gameRenderer.setRenderHand(false);
 		}
 		boolean free = mc.screen == null;
@@ -215,6 +255,7 @@ public final class IronManDroneClient {
 	}
 
 	private static void endTick(Minecraft mc) {
+		holdBody(mc);
 		if (!linked || mc.player == null || !piloting()) {
 			return;
 		}

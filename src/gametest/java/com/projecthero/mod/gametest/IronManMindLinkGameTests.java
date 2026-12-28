@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
 import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
 import com.projecthero.mod.ironman.drone.IronManDroneEntity;
 import com.projecthero.mod.ironman.drone.IronManDrones;
+import com.projecthero.mod.ironman.drone.RemoteEyes;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.extremis.Extremis;
 import com.projecthero.mod.ironman.extremis.MindLink;
@@ -83,6 +84,19 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 		return p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class), s -> s.isOwner(p) && !s.isRemoved());
 	}
 
+	/** The strongest ticket on this chunk. */
+	private static String ticket(GameTestHelper h, net.minecraft.world.level.ChunkPos at) {
+		try {
+			var f = net.minecraft.server.level.ServerChunkCache.class.getDeclaredField("distanceManager");
+			f.setAccessible(true);
+			var m = net.minecraft.server.level.DistanceManager.class.getDeclaredMethod("getTicketDebugString", long.class);
+			m.setAccessible(true);
+			return String.valueOf(m.invoke(f.get(h.getLevel().getChunkSource()), at.toLong()));
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	private static void done(GameTestHelper h, ServerPlayer p) {
 		IronManDroneEntity d = IronManDrones.droneOf(p);
 		if (d != null) {
@@ -97,6 +111,7 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 
 	private static void outAgain(GameTestHelper h, ServerPlayer p, String how) {
 		h.assertTrue(IronManDrones.droneOf(p) == null && !MindLink.linked(p), how + ": the link is over");
+		h.assertTrue(RemoteEyes.held(p) == null, how + ": its land is let go");
 		h.assertTrue(standing(p).size() == 1 && standing(p).get(0).pieceCount() == 4 && standing(p).get(0).suitId().equals(OTHER), how + ": the suit is there, whole and once: " + standing(p).size());
 	}
 
@@ -199,6 +214,100 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 		IronManDrones.onDisconnect(p);
 		outAgain(h, p, "logging out");
 		done(h, p);
+	}
+
+	/** Far past every view distance: its land is loaded, sent and alive, and all of that ends with the link. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void farAwayItKeepsItsLand(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		stands(h, p, OTHER, 5, 5);
+		h.assertTrue(MindLink.start(p), "linked");
+		IronManDroneEntity d = IronManDrones.linkedDrone(p);
+		Vec3 far = p.position().add(-20, 40, -240);
+		net.minecraft.world.level.ChunkPos there = new net.minecraft.world.level.ChunkPos(BlockPos.containing(far));
+		h.getLevel().getChunk(there.x, there.z);
+		d.moveTo(far.x, far.y, far.z, 0f, 0f);
+		RemoteEyes.tick(p);
+		h.onEachTick(() -> {
+			if (!p.isRemoved()) {
+				p.connection.chunkSender.onChunkBatchReceivedByClient(64f); // a mock player never says that its chunks have arrived
+			}
+		});
+		h.assertTrue(there.equals(RemoteEyes.held(p)), "its land is held");
+		net.minecraft.world.entity.Mob[] mob = new net.minecraft.world.entity.Mob[1];
+		h.runAfterDelay(100, () -> {
+			h.assertTrue(IronManDrones.linkedDrone(p) == d && !d.isRemoved(), "still in it, 240 blocks off");
+			h.assertTrue(h.getLevel().isPositionEntityTicking(BlockPos.containing(far)) && h.getLevel().isPositionEntityTicking(BlockPos.containing(far.add(48, 0, 48))), "the land round it lives");
+			h.assertTrue(p.getChunkTrackingView().contains(there) && !p.getChunkTrackingView().contains(p.chunkPosition()), "he is sent the land round the suit");
+			mob[0] = net.minecraft.world.entity.EntityType.ZOMBIE.create(h.getLevel());
+			mob[0].moveTo(far.x, far.y, far.z + 6, 0f, 0f);
+			mob[0].setNoGravity(true);
+			h.getLevel().addFreshEntity(mob[0]);
+			h.assertTrue(RemoteEyes.nearer(mob[0], 1.0e6) < 100, "for monsters near the suit he is there");
+			mob[0].checkDespawn();
+			h.assertTrue(!mob[0].isRemoved(), "so they stay");
+			h.assertTrue(ticket(h, there).contains("projecthero_mind_link"), "by its own ticket");
+		});
+		h.runAfterDelay(110, () -> {
+			h.assertTrue(((com.projecthero.mod.entity.GiantTracking.Map) h.getLevel().getChunkSource().chunkMap).projecthero$tracked(mob[0].getId()).projecthero$sees(p), "and he is sent them");
+			h.assertTrue(((com.projecthero.mod.entity.GiantTracking.Map) h.getLevel().getChunkSource().chunkMap).projecthero$tracked(d.getId()).projecthero$sees(p), "and the suit");
+			IronManDrones.endLink(p, null);
+			outAgain(h, p, "V");
+			h.assertTrue(RemoteEyes.held(p) == null, "its land is let go");
+			h.assertTrue(!ticket(h, there).contains("projecthero_mind_link"), "the ticket is gone");
+			h.assertTrue(RemoteEyes.nearer(mob[0], 1.0e6) == 1.0e6, "the ordinary rule for monsters again");
+			mob[0].discard();
+			standing(p).forEach(s -> s.discard());
+		});
+		h.runAfterDelay(115, () -> {
+			h.assertTrue(p.getChunkTrackingView().contains(p.chunkPosition()), "he is sent his own land again");
+			done(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void past256BlocksItBreaks(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		stands(h, p, OTHER, 5, 5);
+		h.assertTrue(MindLink.start(p), "linked");
+		IronManDroneEntity d = IronManDrones.linkedDrone(p);
+		d.setPos(p.position().add(0, 250, 0));
+		d.tick();
+		h.assertTrue(MindLink.linked(p), "250 blocks: it holds");
+		d.setPos(p.position().add(0, 258, 0));
+		d.tick();
+		outAgain(h, p, "too far");
+		h.assertTrue(RemoteEyes.held(p) == null, "its land is let go");
+		done(h, p);
+	}
+
+	/** It stands where nothing is loaded: he reaches for it, and is in it once its land is there. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void heReachesOneThatIsNotLoaded(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		BlockPos far = BlockPos.containing(p.position().add(30, 0, -230));
+		h.getLevel().getChunk(far);
+		h.getLevel().setBlockAndUpdate(far.below(), Blocks.STONE.defaultBlockState());
+		IronManSentryEntity s = stands(h, p, OTHER, 5, 5);
+		s.setNoGravity(true);
+		s.moveTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5);
+		s.recordPosition(h.getLevel());
+		java.util.UUID id = s.getUUID();
+		int[] asked = { -1 };
+		h.onEachTick(() -> {
+			if (asked[0] < 0 && h.getLevel().getEntity(id) == null) {
+				asked[0] = (int) h.getTick();
+				h.assertTrue(!MindLink.start(p) && MindLink.reaching(p), "he reaches for it");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(asked[0] >= 0, "its land goes to sleep first");
+			h.assertTrue(MindLink.linked(p) && IronManDrones.linkedDrone(p).distanceTo(p) > 200, "in it");
+			h.assertTrue(TonyStark.abilityCooldownRemaining(p, SUIT, ArmourySpec.W_X_MIND) > 0, "and it is paid now");
+			IronManDrones.linkedDrone(p).discard();
+			RemoteEyes.tick(p);
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
