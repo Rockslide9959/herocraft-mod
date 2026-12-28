@@ -10,7 +10,39 @@ the takeover body, suit icons, preview sheet). Lang: `node scratchpad/lang_sentr
 `scratchpad/SentryMovesHarness.v0175.java.txt` -> `docs/screenshots/v0175/sentry_moves/` (`node scratchpad/sentry/films_moves.js`), lang
 `node scratchpad/sentry/lang_sentry_moveset2_v0175.js`.
 
-## v0.18.11 revamp (2026-12-25, user) -- wins over everything below
+## Moveset 3 (v0.18.11, 2026-12-28, user) -- wins over everything below
+
+The user: "I also want to edit the Sentrys moveset, its not very good right now, he needs more melee moves and also energy moves and aoe moves please"; the list
+below was approved ("Yes, build it"). Nothing was removed. The merged Void and the takeover are untouched. Code: `SentryStrikes` (all new moves and the tap / hold keys),
+`SentryAnim`; client `SentryClips` (the body's keys), `SentryClipPose` (blending, the lean, the held one), `SentryFp` (first person), `SentryStrikeFx` (the light). Films:
+`SentryFilmHarness`, clips `ms3_*` -> `docs/screenshots/v0.18.11/sentry_moves/`.
+
+| Key | Move (id) | Damage | Sun / Void / cooldown |
+|---|---|---|---|
+| R | Golden Fury (`golden_fury`), five hits | 27, 27, knee 30, uppercut 30, Haymaker 42 (wall 15) | 2 a hit / as before / 8 ticks |
+| R within 40 ticks of a launching Haymaker | **Chase** (`chase`) | 34, then 15 to it and within 4 where it lands | 4 / 0.3 / none |
+| Hold R | **Sun Breaker** (`sun_breaker`) | 34 to 80 (full after 30 ticks, goes by itself after 100); shockwave 12 long, 65 degrees, 45% | 12 / 0.8 / 120 |
+| Shift+R | Solar Flare | unchanged | |
+| G | **Photon Blasts** (`photon_blasts`) | 14, burst 6 within 1.8; 3 blocks a tick, 48 far | 2 / 0.06 / 5 |
+| Hold G | Solar Gaze | unchanged | |
+| Shift+G | **Light Lances** (`light_lances`) | 6 x 15, 32 far, enemies in front share them | 16 / 0.8 / 160 |
+| Hold Shift+G | Disassemble | unchanged | |
+| Z / Shift+Z | Sunfall / A Million Suns | unchanged | |
+| Hold Z | **Solar Storm** (`solar_storm`) | 14 a beam, each enemy at most every 15 ticks, 80 ticks, radius 6, 36 far, follows his look 0.6 a tick | 24 / 1.2 / 300 |
+| C | **Sky Drag** (`sky_drag`) | 5 every 4 ticks for 20 ticks at 1.1 a tick, 16 to whoever is in the way, slam 32 + 16 within 4.5 | 14 / 0.7 / 160 |
+| Hold C | **Golden Cyclone** (`golden_cyclone`) | 10 every 6 ticks within 5 (5 to the held one), 16 to 40 ticks, throw 26 (wall 15) | 18 / 0.8 / 240 |
+| Shift+C | Skyward Hurl | unchanged | |
+| X on the ground / flying | Sonic Boom / **Comet** (`comet`) | 26 each, 12 ticks at 2.6 | 8 / 0.4 / 120 |
+| V / Hold V / Shift+V | Molecular Shield / Golden Guardian (was C) / Golden Sense | unchanged | |
+
+- **Tap and hold**: a key with both waits: a tap goes off on the release, a hold after `HOLD_TICKS` 5 (V: 8). Shift counts as it was on the press. Another key pressed meanwhile fires the first as a tap. A misfire (75+ Void) is rolled once the move is known.
+- **Holding somebody**: they are placed tick by tick on `holdSpot` (both sides work it out), or on his own spot when they wouldn't fit there. Nothing about them is changed, so any end (death, log-out, dimension, sleep, powers off, a takeover) leaves them free.
+- **Bosses**, creatures too heavy or wide, and players when `abilityHardCrowdControlOnPlayers` is off are never carried: Sky Drag hammers them down (48, slowed 60 ticks), Golden Cyclone spins beside them and ends in 26.
+- `SentryDamage`: walls and crowding do him no damage during these moves and 10 ticks after. `SentryFlight` doesn't end by touching the ground during them.
+- No beam clash: the storm's beams come from the sky, the blasts and lances are shots. Solar Gaze still clashes.
+- `SentryState.anim / animAt / chargeStart / heldId / chaseUntil` are synced; everything else is session state in `SentryStrikes.RUNS`.
+
+## v0.18.11 revamp (2026-12-25, user) -- wins over everything below it
 
 The user: stronger, a suit on H built out of light, better flight animations, more of his comic powers, the Void stronger and unkillable ("the only
 way to beat the void is to make him lose control of the players body"). Films: `scratchpad/SentryFilmHarness.v01811.java.txt` (+ `SentryFilmCamMixin`),
