@@ -309,6 +309,15 @@ public final class SentryStrikes {
 		SentryFx.send(level, SentryFxPayload.IMPACT, at, size, 9);
 	}
 
+	/** A blow that never shoves something too heavy to be thrown: a boss stays where it stands. */
+	private static void firmHit(ServerPlayer p, LivingEntity e, float damage) {
+		Vec3 was = e.getDeltaMovement();
+		Sentry.hit(p, e, damage, false);
+		if (e.isAlive() && !light(e)) {
+			e.setDeltaMovement(was);
+		}
+	}
+
 	private static boolean light(LivingEntity e) {
 		return e.isAlive() && SentryMoves.liftable(e) && !KryptonianCombat.isBoss(e);
 	}
@@ -704,7 +713,7 @@ public final class SentryStrikes {
 	private static void bossSlam(ServerPlayer p, Run r, LivingEntity t) {
 		anim(p, SentryAnim.SLAM);
 		end(p, r, Vec3.ZERO);
-		Sentry.hit(p, t, SentryConfig.DRAG_BOSS_DAMAGE, false);
+		firmHit(p, t, SentryConfig.DRAG_BOSS_DAMAGE);
 		AbilityHelpers.applyControl(t, MobEffects.MOVEMENT_SLOWDOWN, SentryConfig.HURL_BOSS_SLOW_TICKS, 2);
 		ground(p, t.position(), SentryConfig.DRAG_SLAM_RADIUS, SentryConfig.DRAG_PATH_DAMAGE, t);
 	}
@@ -800,7 +809,7 @@ public final class SentryStrikes {
 			double rr = SentryConfig.CYCLONE_RADIUS;
 			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(rr, 1.0, rr),
 					x -> !(a.held && x == t) && Sentry.areaVictim(p, x) && x.distanceToSqr(p) <= (rr + x.getBbWidth() * 0.5) * (rr + x.getBbWidth() * 0.5))) {
-				Sentry.hit(p, e, SentryConfig.CYCLONE_DAMAGE, false);
+				firmHit(p, e, SentryConfig.CYCLONE_DAMAGE);
 				burst(level, centre(e), 0.7f);
 				if (light(e)) { // carried round with the spin
 					Vec3 out = e.position().subtract(p.position()).multiply(1, 0, 1);
@@ -820,7 +829,7 @@ public final class SentryStrikes {
 		}
 		anim(p, SentryAnim.THROW);
 		end(p, r, null);
-		Sentry.hit(p, t, had ? SentryConfig.CYCLONE_THROW_DAMAGE : SentryConfig.CYCLONE_BOSS_DAMAGE, false);
+		firmHit(p, t, had ? SentryConfig.CYCLONE_THROW_DAMAGE : SentryConfig.CYCLONE_BOSS_DAMAGE);
 		burst(p.serverLevel(), centre(t), 1.4f);
 		if (had && t.isAlive()) {
 			t.setDeltaMovement(p.getLookAngle().scale(SentryConfig.CYCLONE_THROW_SPEED).add(0, 0.3, 0));

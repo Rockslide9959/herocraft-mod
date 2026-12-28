@@ -775,7 +775,7 @@ public class SentryGameTests implements FabricGameTest {
 		helper.runAfterDelay(SentryConfig.CYCLONE_MIN_TICKS + 8, () -> {
 			float lost = 400f - big.getHealth();
 			check(helper, lost > (SentryConfig.CYCLONE_BOSS_DAMAGE + SentryConfig.CYCLONE_DAMAGE) * 0.8f, "the spin and the last blow, got " + lost);
-			check(helper, big.position().distanceTo(at) < 2.5, "only nudged by the blows, moved " + big.position().distanceTo(at)); // (a plain zombie takes knockback)
+			check(helper, big.position().distanceTo(at) < 0.8, "never moved, but it went " + big.position().distanceTo(at));
 			helper.succeed();
 		});
 	}
