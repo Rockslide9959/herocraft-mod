@@ -19,7 +19,7 @@ below was approved ("Yes, build it"). Nothing was removed. The merged Void and t
 
 | Key | Move (id) | Damage | Sun / Void / cooldown |
 |---|---|---|---|
-| R | Golden Fury (`golden_fury`), five hits | 27, 27, knee 30, uppercut 30, Haymaker 42 (wall 15) | 2 a hit / as before / 8 ticks |
+| R | Golden Fury (`golden_fury`), five hits | 27, 27, knee 30, uppercut 30, Haymaker 42 (wall 15) | 2 a hit / none / 8 ticks |
 | R within 40 ticks of a launching Haymaker | **Chase** (`chase`) | 34, then 15 to it and within 4 where it lands | 4 / 0.3 / none |
 | Hold R | **Sun Breaker** (`sun_breaker`) | 34 to 80 (full after 30 ticks, goes by itself after 100); shockwave 12 long, 65 degrees, 45% | 12 / 0.8 / 120 |
 | Shift+R | Solar Flare | unchanged | |
