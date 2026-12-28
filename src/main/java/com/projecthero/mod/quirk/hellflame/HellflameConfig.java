@@ -136,7 +136,7 @@ public final class HellflameConfig {
 	public static final double JET_DASH_SPEED = 2.0;
 	public static final int JET_DASH_TICKS = 7;
 	public static final double JET_REACH = 2.0;
-	public static final float JET_DAMAGE = 15f;
+	public static final float JET_DAMAGE = 16f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double JET_KNOCKBACK = 1.4;
 	public static final int JET_BURN_SECONDS = 5;
 	public static final float JET_HEAT = 12f;
@@ -197,7 +197,7 @@ public final class HellflameConfig {
 	public static final double VANISH_RANGE = 16.0;
 	public static final int VANISH_DECOY_TICKS = 40;
 	public static final int VANISH_STRIKE_DELAY = 3;
-	public static final float VANISH_DAMAGE = 15f;
+	public static final float VANISH_DAMAGE = 16f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double VANISH_KNOCKBACK = 1.4;
 	public static final int VANISH_BURN_SECONDS = 5;
 	public static final float VANISH_HEAT = 20f;
@@ -253,7 +253,7 @@ public final class HellflameConfig {
 	/** Heat Vent dumps up to this much Heat. */
 	public static final float COOL_MAX_VENT = 60f;
 	public static final float COOL_BASE_DAMAGE = 6f;
-	public static final float COOL_DAMAGE_PER_HEAT = 0.15f;
+	public static final float COOL_DAMAGE_PER_HEAT = 0.16f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 0.15 -- 22 at full Heat again
 	/** Radius 3, growing to 4 with a full vent. */
 	public static final double COOL_BASE_RADIUS = 3.0;
 	public static final double COOL_RADIUS_PER_HEAT = 1.0 / 60.0;
@@ -283,8 +283,8 @@ public final class HellflameConfig {
 	public static final double PROM_SPEED = 2.0;
 	public static final int PROM_MAX_TICKS = 20;
 	public static final double PROM_HIT_RADIUS = 2.6;
-	public static final float PROM_PASS_DAMAGE = 15f;
-	public static final float PROM_BLAST_DAMAGE = 23f;
+	public static final float PROM_PASS_DAMAGE = 20f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
+	public static final float PROM_BLAST_DAMAGE = 45f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 23
 	public static final double PROM_BLAST_RADIUS = 8.0;
 
 	// ---------------------------------------------------------------- survival: the Forge Hand

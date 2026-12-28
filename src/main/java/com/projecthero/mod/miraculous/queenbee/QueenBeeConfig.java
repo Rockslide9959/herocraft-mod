@@ -95,7 +95,7 @@ public final class QueenBeeConfig {
 	public static final double DIVE_SPEED = 2.2;
 	/** Never lands: given up after this long. */
 	public static final int DIVE_MAX_TICKS = 80;
-	public static final float DIVE_DAMAGE = 15f; // v0.17.7 City tier (was 17)
+	public static final float DIVE_DAMAGE = 17f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double DIVE_RADIUS = 4.0;
 	public static final double DIVE_LIFT = 0.6;
 	public static final double DIVE_KNOCKBACK = 0.6;
@@ -104,7 +104,7 @@ public final class QueenBeeConfig {
 	public static final int VENOM_ARMED_TICKS = 10 * 20;
 	/** Paralysed: rooted and unable to act this long. */
 	public static final int VENOM_PARALYSE_TICKS = 10 * 20;
-	public static final float VENOM_DAMAGE = 28f; // v0.17.7 City tier (was 40)
+	public static final float VENOM_DAMAGE = 40f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 28
 	/** A boss is only slowed (Slowness III) this long. */
 	public static final int VENOM_BOSS_SLOW_TICKS = 3 * 20;
 	/** Shift+Z again while armed: a touch this far in front of her. */

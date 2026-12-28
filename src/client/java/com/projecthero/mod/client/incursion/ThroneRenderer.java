@@ -75,6 +75,7 @@ final class ThroneRenderer implements BlockEntityRenderer<ThroneBlock.Entity> {
 		if (throne.getLevel() == null) {
 			return;
 		}
+		LatveriaAir.throne(throne.getBlockPos(), throne.getLevel().getGameTime());
 		Quads q = read();
 		BlockPos pos = throne.getBlockPos();
 		stack.pushPose();
@@ -94,7 +95,7 @@ final class ThroneRenderer implements BlockEntityRenderer<ThroneBlock.Entity> {
 				if (!glass) { // the light in front of it: what it stands in is dark
 					p.set(pos.getX() + Math.floor(0.5 + mx + a[20] * 0.6), pos.getY() + Math.floor(0.4 + my + a[21] * 0.6 + 0.05), pos.getZ() + Math.floor(0.7 + mz + a[22] * 0.6));
 					int l = LevelRenderer.getLightColor(throne.getLevel(), p);
-					light = LightTexture.pack(Math.max(LightTexture.block(l), 7), LightTexture.sky(l));
+					light = LightTexture.pack(Math.max(LightTexture.block(l), 11), LightTexture.sky(l));
 				}
 				for (int k = 0; k < 4; k++) {
 					c.addVertex(pose, a[k * 5], a[k * 5 + 1], a[k * 5 + 2]).setColor(a[23], a[24], a[25], 1).setUv(a[k * 5 + 3], a[k * 5 + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)

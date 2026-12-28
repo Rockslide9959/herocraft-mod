@@ -280,8 +280,7 @@ public final class SpiderPerfectDodge {
 		REENTRANT.set(true);
 		try {
 			target.invulnerableTime = 0;
-			// v0.17.7 City tier: the doubled hit never totals past SpiderManConfig.MAX_HIT
-			float bonus = Math.min(taken * (COUNTER_MULTIPLIER - 1.0f), Math.max(0.0f, SpiderManConfig.MAX_HIT - taken));
+			float bonus = taken * (COUNTER_MULTIPLIER - 1.0f);
 			if (bonus > 0.0f) {
 				AbilityHelpers.hurt(player, target, bonus);
 			}

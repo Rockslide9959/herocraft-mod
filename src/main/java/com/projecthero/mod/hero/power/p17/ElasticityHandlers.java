@@ -106,8 +106,8 @@ public final class ElasticityHandlers {
 	// ---- R: Stretch Punch / Gatling Barrage ----
 	/** R and Z coil for up to 1.5 s. */
 	public static final int COIL_MAX_TICKS = 30;
-	public static final float PUNCH_DAMAGE = 11.0f; // v0.17.7 City: 11-15 by coil (was 12-24)
-	public static final float PUNCH_DAMAGE_COILED = 15.0f;
+	public static final float PUNCH_DAMAGE = 12.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 11.0
+	public static final float PUNCH_DAMAGE_COILED = 24.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double PUNCH_RANGE = 18.0;
 	public static final double PUNCH_RANGE_COILED = 22.0;
 	public static final float GATLING_DAMAGE = 12.8f; // v0.16.5 (user): 12.8 a punch
@@ -120,8 +120,8 @@ public final class ElasticityHandlers {
 	public static final double GRAB_RANGE = 20.0;
 	public static final int GRAB_HOLD_TICKS = 6 * 20;
 	private static final double GRAB_HOLD_DISTANCE = 2.5;
-	public static final float HURL_DAMAGE = 11.0f; // v0.17.7 City: 11, 15 into a wall / creature (was 10 + 6)
-	public static final float HURL_IMPACT_BONUS = 4.0f;
+	public static final float HURL_DAMAGE = 11.0f; // 11, 16 into a wall / creature
+	public static final float HURL_IMPACT_BONUS = 5.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 4.0 -- 16 into a wall again
 	private static final int HURL_FLIGHT_TICKS = 30;
 	public static final double WRAP_RANGE = 6.0;
 	public static final int WRAP_TICKS = 4 * 20;
@@ -141,19 +141,19 @@ public final class ElasticityHandlers {
 
 	// ---- Z: Giant Hammer Fist / Spring Stomp ----
 	public static final double HAMMER_RANGE = 12.0;
-	public static final float HAMMER_DAMAGE_MIN = 12.0f; // v0.17.7 City: 12-15 by coil (was 20-34)
-	public static final float HAMMER_DAMAGE_MAX = 15.0f;
+	public static final float HAMMER_DAMAGE_MIN = 20.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 12.0
+	public static final float HAMMER_DAMAGE_MAX = 34.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double HAMMER_RADIUS = 4.5;
 	public static final int HAMMER_CD = 8 * 20;
-	public static final float STOMP_DAMAGE = 15.0f; // v0.17.7 City (was 20)
+	public static final float STOMP_DAMAGE = 20.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double STOMP_RADIUS = 5.0;
 	public static final int STOMP_CD = 6 * 20;
 	/** Ticks of the stilt rise (a ~8-block launch) before the slam. */
 	private static final int STOMP_RISE_TICKS = 13;
 
 	// ---- V: Rubber Shield / Parachute ----
-	/** The balloon takes 50% less damage (v0.17.7 City: was 60%; mutations together never take more than half off). */
-	public static final float SHIELD_DAMAGE_FACTOR = 0.5f;
+	/** The balloon takes 60% less damage. */
+	public static final float SHIELD_DAMAGE_FACTOR = 0.4f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 0.5
 
 	// ---- C: Long Reach / Shape Shift ----
 	public static final double LONG_REACH = 12.0;

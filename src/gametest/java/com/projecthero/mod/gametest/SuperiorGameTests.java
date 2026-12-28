@@ -98,7 +98,7 @@ public class SuperiorGameTests implements FabricGameTest {
 	}
 
 	/** He changes place on his webs within seconds and doesn't stay on the ground. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1000)
 	public void heSwings(GameTestHelper h) {
 		Arena a = new Arena(h, 0);
 		ServerPlayer p = a.player(h, a.middle.add(0, 0, 6));
@@ -123,11 +123,11 @@ public class SuperiorGameTests implements FabricGameTest {
 					}
 				}
 			}
-			if (n[3] == 600) {
+			if (n[3] == 900) {
 				System.out.println("[superior] swings " + n[0] + ", threads on a block " + n[1] + ", ticks up " + n[2]);
-				h.assertTrue(n[0] >= 4, "he swung only " + n[0] + " times in 30 seconds");
+				h.assertTrue(n[0] >= 7, "he swung only " + n[0] + " times in 45 seconds");
 				h.assertTrue(n[1] == n[0], "a thread hung in the air: " + n[1] + " of " + n[0]);
-				h.assertTrue(n[2] >= 150, "he left the ground for only " + n[2] + " ticks");
+				h.assertTrue(n[2] >= 225, "he left the ground for only " + n[2] + " ticks");
 				a.done(h, p, s);
 			}
 		});

@@ -47,14 +47,6 @@ public final class HeroConfig {
 	/** Multiplier on how much world-changing a large ultimate is allowed to do. */
 	public double largeAbilityDestruction = 1.0;
 
-	// ---- v0.17.7 City tier (mutations) ----
-	/** No single mutation hit (abilities, or melee lifted by mutation bonuses) goes past this. City's ultimate max. */
-	public double mutationMaxHit = 30.0;
-	/** The most damage reduction all owned mutations' passive / mode rules may add up to together (0.5 = half off). */
-	public double mutationMaxDamageReduction = 0.5;
-	/** The most extra max health all owned mutations may add together (16 = 8 hearts). */
-	public double mutationMaxBonusHealth = 16.0;
-
 	// ---- names ----
 	/**
 	 * v0.18.11 (user: "wearing any super suit changes your name to that hero"): if false, everyone always goes by their own name

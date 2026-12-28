@@ -168,9 +168,9 @@ public final class LatveriaFx implements CinematicFx {
 			int n = cut(t, 0, 3, 5.4f);
 			float c = t - new float[] { 0, 3, 5.4f }[n];
 			return cam(s, switch (n) {
-				case 0 -> keys(c, "s", k(0, 112, 92, 396, 172, 58, 230, 62), k(3, 146, 66, 366, 196, 70, 230, 56));
-				case 1 -> keys(c, "s", k(0, 207.4, 70.7, 321.5, 203.4, 74, 300, 54), k(2.4, 206.4, 71.3, 318.4, 202, 79, 290, 58));
-				default -> keys(c, "s", k(0, 197, 82, 276, 200, 97, 238, 52), k(2.6, 199.4, 92, 264, 200.5, 101.5, 238, 42));
+				case 0 -> keys(c, "s", k(0, 46, 70, 368, 132, 102, 108, 62), k(3, 96, 82, 308, 150, 108, 108, 56));
+				case 1 -> keys(c, "s", k(0, 207.4, 70.7, 321.5, 203.4, 74, 300, 54), k(2.4, 206.4, 71.3, 318.4, 202, 88, 268, 58));
+				default -> keys(c, "s", k(0, 201, 78, 220, 204.5, 88, 168, 58), k(2.6, 203, 88, 208, 204.5, 97, 168, 46));
 			}, shake(t, new float[] { 6.6f, .35f, 1.2f }));
 		}
 		if (s.script == COMES) {
@@ -694,17 +694,17 @@ public final class LatveriaFx implements CinematicFx {
 			return;
 		}
 		float k = smooth(5.6f, 6.8f, t);
-		for (double x : new double[] { 195.5, 204.5 }) { // the eyes of the mask over his gate
-			Vec3 p = w(s, x, 102.6, 239.4);
+		for (double x : new double[] { 196, 213 }) { // green fire on both sides of the window over his gate
+			Vec3 p = w(s, x, 97, 173.5);
 			float f = k * (.8f + .2f * Mth.sin(t * 23 + (float) x));
 			h.glow(p, 5.5f * f, Hex.GREEN.mid(), .55f, f);
 			h.glow(p, 2.2f * f, Hex.GREEN.hot(), 1, f);
 			h.flame(p.add(0, .4, .3), 1.1f, .8f * k, 4, 40, 5, 26, (int) x, Hex.GREEN);
 		}
-		h.flakesUp((i, a, b, z) -> w(s, 200 + (a - .5) * 26, 92 + b * 18, 240 + z * 5), Math.round(130 * k), 3, .16f, new Vec3(.8, .9, .8), 5.4f, 99, Hex.GREEN);
+		h.flakesUp((i, a, b, z) -> w(s, 204.5 + (a - .5) * 26, 84 + b * 20, 175 + z * 5), Math.round(130 * k), 3, .16f, new Vec3(.8, .9, .8), 5.4f, 99, Hex.GREEN);
 		for (int i = 0; i < 3; i++) {
 			if (hash(Mth.floor(t * 11), i, 3) < .3f * k) {
-				h.bolt(w(s, 170 + i * 30, 175, 200), w(s, 176 + i * 24, 118, 214), .16f, 5, Hex.GREEN, 1, i, 14);
+				h.bolt(w(s, 174 + i * 30, 190, 130), w(s, 180 + i * 24, 125, 150), .16f, 5, Hex.GREEN, 1, i, 14);
 			}
 		}
 	}

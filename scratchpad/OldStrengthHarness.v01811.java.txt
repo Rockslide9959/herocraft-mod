@@ -1,0 +1,206 @@
+// v0.18.11 old strengths picture harness (self-driving, self-closing, 4 min limit). TEMP: kept as scratchpad/OldStrengthHarness.v01811.java.txt.
+// To use: copy to src/client/java/com/projecthero/mod/client/OldStrengthHarness.java, add it to the client entrypoints in fabric.mod.json,
+// write run/old_strength.flag = "<out dir>", node scratchpad/low_graphics_options.js run/options.txt, ./gradlew runClient. Remove from src after.
+// Five restored moves, fired through their real code at a Target Dummy, one picture each; the log has what the dummy took.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.firearm.item.FirearmItems;
+import com.projecthero.mod.maxsteel.MaxSteel;
+import com.projecthero.mod.maxsteel.MaxSteelBlast;
+import com.projecthero.mod.maxsteel.MaxSteelTransform;
+import com.projecthero.mod.punisher.Punisher;
+import com.projecthero.mod.punisher.ability.PunisherWeaponAbilities;
+import com.projecthero.mod.spider.SpiderAbilities;
+import com.projecthero.mod.spider.SpiderMan;
+import com.projecthero.mod.targetdummy.TargetDummyEntity;
+import com.projecthero.mod.targetdummy.TargetDummyMod;
+import com.projecthero.mod.titanshifter.TitanAbilities;
+import com.projecthero.mod.titanshifter.TitanShifter;
+import com.projecthero.mod.titanshifter.TitanType;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). */
+public final class OldStrengthHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+
+	/** One move: how far the dummy stands, when to get ready / fire / look, and what each does. */
+	private record Act(String id, double gap, int fire, int look, Consumer<ServerPlayer> ready, Consumer<ServerPlayer> move) {
+	}
+
+	private static final List<Act> ACTS = List.of(
+			new Act("punisher_pistol", 5, 30, 4, p -> {
+				Punisher.grant(p);
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FirearmItems.PUNISHER_PISTOL));
+			}, p -> {
+				p.setShiftKeyDown(true);
+				PunisherWeaponAbilities.handle(p, true);
+				p.setShiftKeyDown(false);
+			}),
+			new Act("max_steel_charged_blast", 7, 110, 8, p -> {
+				MaxSteel.bond(p);
+				MaxSteelTransform.beginSuitUp(p, false);
+			}, p -> MaxSteelBlast.charged(p, 1f)),
+			new Act("spider_man_web_blossom", 5, 40, com.projecthero.mod.spider.SpiderManConfig.moves().blossomChargeTicks + 10, p -> {
+				com.projecthero.mod.hero.ExperimentalPowers.grant(p, com.projecthero.mod.hero.Powers.byKey(SpiderMan.SPIDER_ADHESION_KEY));
+				SpiderMan.evolveFromAdhesion(p);
+			}, p -> System.out.println("[HARNESS] blossom " + SpiderAbilities.beginWebBlossom(p))),
+			new Act("titan_punch", 6, 130, 14, p -> {
+				TitanShifter.grant(p, TitanType.GENERIC_TITAN);
+				TitanShifter.transform(p);
+			}, TitanAbilities::punch),
+			new Act("titan_heavy_smash", 6, 130, 24, p -> {
+				if (!TitanShifter.inTitan(p)) {
+					TitanShifter.setCharges(p, 2);
+					TitanShifter.transform(p);
+				}
+			}, TitanAbilities::heavySmash));
+
+	private static File out;
+	private static int wait, t = -80, n, at;
+	private static boolean world;
+	private static TargetDummyEntity dummy;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = MC.gameDirectory.toPath().resolve("old_strength.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		out.mkdirs();
+		Thread guard = new Thread(() -> {
+			try {
+				Thread.sleep(240_000);
+			} catch (InterruptedException ignored) {
+				return;
+			}
+			System.out.println("[HARNESS] time limit");
+			Runtime.getRuntime().halt(3);
+		});
+		guard.setDaemon(true);
+		guard.start();
+		ClientTickEvents.END_CLIENT_TICK.register(OldStrengthHarness::tick);
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = MC.getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!world && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+				world = true;
+				mc.execute(OldStrengthHarness::createWorld);
+			}
+			return;
+		}
+		if (++t == -40) {
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			server(p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.server.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				p.setGameMode(GameType.SURVIVAL);
+			});
+		}
+		if (t < 0) {
+			return;
+		}
+		if (n >= ACTS.size()) {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		}
+		Act a = ACTS.get(n);
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		boolean titan = a.id().startsWith("titan");
+		if (at == 0) {
+			server(p -> {
+				p.getInventory().clearContent();
+				p.removeAllEffects();
+				if (!a.id().equals("titan_heavy_smash")) {
+					double x = n * 40 + 0.5;
+					p.teleportTo(p.serverLevel(), x, p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, (int) x, 0), 0.5, 0f, 0f);
+				}
+				a.ready().accept(p);
+			});
+			mc.options.setCameraType(titan ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
+		}
+		mc.player.setYRot(0f);
+		mc.player.setXRot(titan ? 45f : 6f);
+		if (at == a.fire() - 10) {
+			server(p -> {
+				if (dummy != null) {
+					dummy.discard();
+				}
+				int x = (int) Math.floor(p.getX()), z = (int) Math.floor(p.getZ() + a.gap());
+				dummy = TargetDummyMod.TARGET_DUMMY.create(p.serverLevel());
+				dummy.moveTo(x + 0.5, p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5, 180f, 0f);
+				p.serverLevel().addFreshEntity(dummy);
+			});
+		}
+		if (at == a.fire()) {
+			server(a.move());
+		}
+		if (at == a.fire() + a.look()) {
+			Screenshot.grab(out, a.id() + ".png", mc.getMainRenderTarget(), m -> { });
+			server(p -> System.out.println("[HARNESS] " + a.id() + ": hits=" + dummy.hits() + " biggest=" + dummy.biggestHit() + " total=" + dummy.totalDamage()
+					+ " raw=" + dummy.totalRaw()));
+		}
+		if (++at > a.fire() + a.look() + 30) {
+			at = 0;
+			n++;
+		}
+	}
+
+	private static void createWorld() {
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("OLDSTRENGTH_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		MC.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				MC.screen);
+	}
+}

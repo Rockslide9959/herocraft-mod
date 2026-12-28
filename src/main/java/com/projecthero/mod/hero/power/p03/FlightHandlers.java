@@ -84,8 +84,8 @@ public final class FlightHandlers {
 	public static final double PUNCH_RANGE = 8.0;
 	public static final float PUNCH_DAMAGE = 14.0f;
 	public static final double PUNCH_KNOCKBACK = 3.0;
-	public static final float DIVE_DAMAGE_MIN = 11.0f; // v0.17.7 City: 11-15 by height (was 12-30)
-	public static final float DIVE_DAMAGE_MAX = 15.0f;
+	public static final float DIVE_DAMAGE_MIN = 12.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 11.0
+	public static final float DIVE_DAMAGE_MAX = 30.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	/** The full 15 lands from this high up. */
 	public static final double DIVE_FULL_HEIGHT = 30.0;
 	public static final double DIVE_RADIUS = 4.0;
@@ -106,7 +106,7 @@ public final class FlightHandlers {
 
 	// ---- Z: Sonic Boom / Takeoff Blast ----
 	public static final double BOOM_RANGE = 10.0;
-	public static final float BOOM_DAMAGE = 15.0f; // v0.17.7 City (was 16)
+	public static final float BOOM_DAMAGE = 16.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	/** cos of the cone's half-angle (~40 degrees). */
 	public static final double BOOM_CONE = 0.76;
 	public static final double TAKEOFF_HEIGHT = 20.0;

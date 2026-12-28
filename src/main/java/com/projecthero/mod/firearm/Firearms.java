@@ -59,7 +59,7 @@ public final class Firearms {
 
 		register(FirearmData.builder(SHOTGUN, AmmoKind.SHOTGUN)
 				.magazine(6)
-				.damage(1.6f, 2.4f) // v0.17.7 Street: was 3 / 4.5 a pellet (about 10 a pull up close)
+				.damage(3.0f, 4.5f) // v0.18.11 (user: old strengths back): the v0.17.7 tiers had 1.6 / 2.4 a pellet
 				.pellets(6)
 				.fireInterval(20)            // ~1 shot/sec
 				.automatic(false)
@@ -70,7 +70,7 @@ public final class Firearms {
 				.recoil(0.0f, 0.0f, 2.4f, 1.0f)
 				.adsSpreadFactor(0.7f)
 				.range(24.0)
-				.falloff(5.0, 20.0, 0.12f)   // strong 0-5, weak by 12, negligible 20+ (v0.17.7: after range(), which used to reset it)
+				// v0.18.11 (user: old strengths back): full damage all the way out, as before v0.17.7 (its falloff never applied until the tiers)
 				.knockback(0.6)
 				.zoom(new float[0], 1.0f, false)
 				.sounds(GunSounds.SHOTGUN_FIRE, GunSounds.SHELL_IN, GunSounds.DRY, GunSounds.PUMP)
@@ -79,7 +79,7 @@ public final class Firearms {
 
 		register(FirearmData.builder(SNIPER, AmmoKind.SNIPER)
 				.magazine(8)
-				.damage(10f, 15f) // v0.17.7 Street: was 28 / 40
+				.damage(28f, 40f) // v0.18.11 (user: old strengths back): the v0.17.7 tiers had 10 / 15
 				.fireInterval(60)            // 3 s between shots
 				.automatic(false)
 				.cycle(24)                   // bolt cycle

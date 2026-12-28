@@ -83,17 +83,17 @@ public final class SuperStrengthHandlers {
 
 	/** Charged Punch: 1 s hold, your melee damage +15, 2 s cooldown after it lands. */
 	public static final int CHARGED_HOLD_TICKS = 20;
-	public static final float CHARGED_BONUS = 4f; // v0.17.7 City: fist 11 + 4 = 15 (was +15)
+	public static final float CHARGED_BONUS = 15f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 4
 	public static final int CHARGED_CD_TICKS = 40;
 	/** Haymaker: jab, cross, then the launching haymaker; each follow-up must land within 1.5 s. */
-	private static final float[] HAYMAKER_DAMAGE = { 11f, 12f, 14f }; // v0.17.7 City melee (was 10 / 12 / 22)
+	private static final float[] HAYMAKER_DAMAGE = { 11f, 12f, 22f }; // v0.18.11 (user: old strengths back): the tiers had 14 for the last
 	private static final int COMBO_WINDOW = 30;
 	private static final int COMBO_GAP = 8;
 	private static final int HAYMAKER_CD = 102;
 	/** A combo abandoned after one or two hits costs a short cooldown, so it never out-damages finishing it. */
 	private static final int COMBO_DROP_CD = 50;
 	/** G: Ground Slam on the ground. */
-	public static final float SLAM_DAMAGE = 13f; // v0.17.7 City (was 20)
+	public static final float SLAM_DAMAGE = 20f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 13
 	private static final int SLAM_CD = 136;
 	/** Z: Bull Rush is a 5 s hold-to-charge, then 8 s of ploughing forward; 34 s cooldown. */
 	public static final int RUSH_CHARGE = 100;
@@ -514,13 +514,13 @@ public final class SuperStrengthHandlers {
 			if (dist < 6) {
 				dmg = SLAM_DAMAGE;
 			} else if (dist < 10) {
-				dmg = 14f; // v0.17.7 City: 13 / 14 / 15 by height (was 20-34)
+				dmg = 22f; // v0.18.11 (user: old strengths back): 20-34 by height (the tiers had 13-15)
 			} else if (dist < 20) {
-				dmg = 15f;
+				dmg = 26f;
 			} else if (dist < 30) {
-				dmg = 15f;
+				dmg = 30f;
 			} else {
-				dmg = 15f;
+				dmg = 34f;
 			}
 			res(p, "diving", 0);
 			res(p, "dive_from_y", 0);
@@ -718,7 +718,7 @@ public final class SuperStrengthHandlers {
 		ServerPlayer p = ctx.player();
 		ServerLevel level = ctx.level();
 		double radius = 2.5 + tier * 0.6;
-		float dmg = (11f + tier * 0.8f) * effort(p); // v0.17.7 City: 11..15 (was 7..22)
+		float dmg = (11f + tier * 2.2f) * effort(p); // v0.18.11 (user: old strengths back): 11..22 (the tiers had 11..15)
 		p.resetFallDistance();
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, p.position(), radius)) {
 			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, dmg);
@@ -851,7 +851,7 @@ public final class SuperStrengthHandlers {
 			res(p, "grab_ticks", 0);
 			if (level.getEntity(chunkId) instanceof ThrownChunkEntity chunk && chunk.isAlive()) {
 				float m = effort(p);
-				chunk.launch(p.getLookAngle().scale(2.2).add(0, 0.12, 0), 14f * m, 11f * m, 2.5); // v0.17.7 City (was 19 / 8)
+				chunk.launch(p.getLookAngle().scale(2.2).add(0, 0.12, 0), 19f * m, 11f * m, 2.5); // v0.18.11 (user: old strengths back): the tiers had 14
 				BatchA.play(p, KEY, "throw_right", 14);
 				AbilityHelpers.sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1.0f, 0.6f);
 			}
@@ -1060,7 +1060,7 @@ public final class SuperStrengthHandlers {
 		float m = effort(p);
 		chunk.hold(overhead(p, 0.4));
 		// v0.14.5: a much harder throw -- about twice the old range
-		chunk.launch(p.getLookAngle().scale(RIP_THROW_SPEED).add(0, 0.25, 0), 15f * m, 12f * m, 3.2); // v0.17.7 City (was 26 / 14)
+		chunk.launch(p.getLookAngle().scale(RIP_THROW_SPEED).add(0, 0.25, 0), 26f * m, 14f * m, 3.2); // v0.18.11 (user: old strengths back): the tiers had 15 / 12
 		BatchA.play(p, KEY, "throw_right", 14);
 		AbilityHelpers.sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1.2f, 0.5f);
 		level.playSound(null, p.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.5f, 1.3f);
@@ -1140,7 +1140,7 @@ public final class SuperStrengthHandlers {
 		// Plough straight through -- hitting an enemy does NOT stop the rush.
 		float m = maxEffortActive(p) ? 1.25f : 1.0f;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, p.position().add(flat.scale(1.3)), 2.0)) {
-			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, 26f * m); // v0.17.7 City ultimate 26 (x1.25 capped 30; was 24)
+			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, 26f * m); // v0.17.7 City ultimate 26 (was 24)
 			AbilityHelpers.knockbackFrom(e, p.position(), 4.2);
 			AbilityHelpers.push(e, new Vec3(0, 0.45, 0));
 		}

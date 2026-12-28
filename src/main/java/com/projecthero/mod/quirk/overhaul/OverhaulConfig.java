@@ -89,7 +89,7 @@ public final class OverhaulConfig {
 	public static final float DISASSEMBLE_GAIN = 5f;
 	/** v0.17.1: 1 s (it gains Matter now, so the cooldown is what paces it). */
 	public static final int DISASSEMBLE_COOLDOWN = 20;
-	public static final float DISASSEMBLE_DAMAGE = 15f;
+	public static final float DISASSEMBLE_DAMAGE = 18f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double DISASSEMBLE_KNOCKBACK = 0.6;
 	/** A body Disassemble kills bursts: shards to everything this close... */
 	public static final double DISASSEMBLE_BURST_RADIUS = 3.5;
@@ -127,7 +127,7 @@ public final class OverhaulConfig {
 	/** A 7x7 forest: cells this far either side of the centre. */
 	public static final int THORN_HALF = 3;
 	public static final float THORN_HEIGHT = 6f;
-	public static final float THORN_DAMAGE = 15f;
+	public static final float THORN_DAMAGE = 16f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	public static final double THORN_LIFT = 0.85;
 	/** It stands this long as cover (what walks in is pushed out, arrows break on it). */
 	public static final int THORN_STAND_TICKS = 80;

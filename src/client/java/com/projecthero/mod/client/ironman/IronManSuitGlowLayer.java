@@ -60,6 +60,14 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		return GLOWMASKS.computeIfAbsent(setId, s -> ProjectHeroMod.id("textures/armor/" + s + "_glowmask.png"));
 	}
 
+	/** Is the Gantry (or a case) still putting this piece on or taking it off? */
+	public static boolean building(Entity wearer, @Nullable net.minecraft.world.entity.EquipmentSlot slot, String set, float partialTick) {
+		return !Float.isNaN(IronManGantryBuild.standMk5Frame) || IronManGantryBuild.standForm != null || wearer instanceof Player gp && slot != null
+				&& (IronManGantryBuild.incomplete(gp, slot, set, partialTick) || IronManGantryBuild.mk5Incomplete(gp, slot, set, partialTick)
+						|| IronManPortableClient.incomplete(gp, slot, set, partialTick)
+						|| IronManGantryBuild.retracting(gp)); // v0.15.15: powered down while it retracts
+	}
+
 	@Override
 	public void render(PoseStack poseStack, SuperheroArmorItem animatable, BakedGeoModel bakedModel,
 			@Nullable RenderType renderType, MultiBufferSource bufferSource, @Nullable VertexConsumer buffer,
@@ -88,11 +96,7 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 			return;
 		}
 		// v0.15.5: a piece the gantry is still building on / taking off, stays dark
-		if (!Float.isNaN(IronManGantryBuild.standMk5Frame) || IronManGantryBuild.standForm != null || wearer instanceof Player gp && armor.getCurrentSlot() != null
-				&& (IronManGantryBuild.incomplete(gp, armor.getCurrentSlot(), item.armorSetId(), partialTick)
-						|| IronManGantryBuild.mk5Incomplete(gp, armor.getCurrentSlot(), item.armorSetId(), partialTick)
-						|| IronManPortableClient.incomplete(gp, armor.getCurrentSlot(), item.armorSetId(), partialTick)
-						|| IronManGantryBuild.retracting(gp))) { // v0.15.15: powered down while it retracts
+		if (building(wearer, armor.getCurrentSlot(), item.armorSetId(), partialTick)) {
 			return;
 		}
 		// v0.15.9: a powered-down Sentry Mode suit (no energy / no integrity) stands dark

@@ -570,7 +570,8 @@
       "com.projecthero.mod.gametest.HeroNamesGameTests",
       "com.projecthero.mod.gametest.SandwormGameTests",
       "com.projecthero.mod.gametest.FlightSpeedsGameTests",
-      "com.projecthero.mod.gametest.SoundFilesGameTests"
+      "com.projecthero.mod.gametest.SoundFilesGameTests",
+      "com.projecthero.mod.gametest.OldStrengthV01811GameTests"
     ]
   },
   "mixins": ["projecthero-gametest.mixins.json"],

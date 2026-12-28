@@ -73,7 +73,7 @@ public final class PlantManipulationHandlers {
 	public static final float COST_LASH = 12.0f;
 	public static final double LASH_RANGE = 14.0;
 	public static final float LASH_DAMAGE = 12.0f;
-	public static final float LASH_BOSS_BONUS = 3.0f; // v0.17.7 City: 15 on a boss (was +4)
+	public static final float LASH_BOSS_BONUS = 4.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 3.0
 	public static final int LASH_CD = 3 * 20;
 
 	// ---- G: Root Snare / Spore Cloud / hold: Thorn Sentry ----
@@ -101,7 +101,7 @@ public final class PlantManipulationHandlers {
 	public static final float COST_OVERGROWTH = 60.0f;
 	public static final int OVERGROWTH_GATHER = 30;
 	public static final double OVERGROWTH_RADIUS = 12.0;
-	public static final float OVERGROWTH_DAMAGE = 25.0f; // v0.17.7 City ultimate: 25, 30 on living ground (was 30 / 36)
+	public static final float OVERGROWTH_DAMAGE = 30.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 25.0 -- 36 on living ground
 	public static final float COST_TREANT = 50.0f;
 	public static final int TREANT_CD = 60 * 20;
 	public static final double TREANT_HEALTH = 80.0;

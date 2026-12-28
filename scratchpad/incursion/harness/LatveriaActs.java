@@ -51,7 +51,7 @@ final class LatveriaActs {
 	private static void toHill() {
 		at(10, () -> server(p -> {
 			ServerLevel l = LatveriaSite.home(p.server);
-			hill = Latveria.at(l, Latveria.HILL);
+			hill = Latveria.at(l, Latveria.places(l).hill());
 			p.teleportTo(l, hill.x, hill.y, hill.z, 180, 0);
 		}));
 	}
@@ -63,7 +63,7 @@ final class LatveriaActs {
 		at(170, IncursionFilm::stop);
 		at(10, () -> server(p -> {
 			ServerLevel l = LatveriaSite.home(p.server);
-			hill = Latveria.at(l, Latveria.HILL);
+			hill = Latveria.at(l, Latveria.places(l).hill());
 			p.setGameMode(GameType.SPECTATOR);
 			p.teleportTo(l, hill.x, hill.y + 12, hill.z, 180, 0);
 		}));
@@ -143,7 +143,7 @@ final class LatveriaActs {
 		at(10, () -> server(p -> {
 			ServerLevel l = LatveriaSite.home(p.server);
 			p.setGameMode(GameType.CREATIVE);
-			hill = Latveria.at(l, Latveria.HILL);
+			hill = Latveria.at(l, Latveria.places(l).hill());
 			p.teleportTo(l, hill.x, hill.y, hill.z, 180, 0);
 		}));
 		at(900, () -> {
@@ -151,7 +151,7 @@ final class LatveriaActs {
 			server(p -> {
 				com.projecthero.mod.incursion.IncursionConfig.get().latveriaDefends = false;
 				p.setGameMode(GameType.SURVIVAL);
-				hill = Latveria.at((ServerLevel) p.level(), Latveria.HILL);
+				hill = Latveria.at((ServerLevel) p.level(), Latveria.places((ServerLevel) p.level()).hill());
 			});
 		});
 		double[] side = { 5.2, 1.9, -.4, 0, 1.1, -1.8 }, wide = { 8, 5.5, 4.5, 0, .6, -1.5 }, high = { 9, 8, 6, 0, 0, -1 };
@@ -247,7 +247,7 @@ final class LatveriaActs {
 	// ================================================================ the castle
 
 	private static Vec3 inCastle(ServerLevel l, double x, double y, double z) {
-		return Latveria.exact(l, x, y, z);
+		return Latveria.at(l, Latveria.places(l).hallFrame().add(x, y, z));
 	}
 
 	private static com.projecthero.mod.incursion.IncursionState countdown(ServerPlayer p) {
@@ -266,7 +266,7 @@ final class LatveriaActs {
 		camLook = base.add(lx, ly, lz);
 	}
 
-	private static Vec3 base = Vec3.ZERO;
+	private static Vec3 base = Vec3.ZERO, court = Vec3.ZERO;
 
 	private static void witch(String name, boolean green, int trick, int len, double away) {
 		at(6, () -> server(p -> {
@@ -275,17 +275,19 @@ final class LatveriaActs {
 			for (Entity e : l.getEntities(p, p.getBoundingBox().inflate(80), x -> x instanceof com.projecthero.mod.incursion.entity.WitchHexEntity || x instanceof com.projecthero.mod.incursion.entity.DamnedSoulEntity || x instanceof com.projecthero.mod.incursion.entity.HaazarethEntity)) {
 				e.discard();
 			}
-			Vec3 at = inCastle(l, 120.5, 70, 156);
+			Vec3 at = court = Latveria.at(l, Latveria.places(l).court());
 			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
 			com.projecthero.mod.incursion.entity.HaazarethEntity w = (green ? IncursionItems.EMERALD : IncursionItems.AMETHYST).create(l);
-			w.setHome(inCastle(l, 120.5, 70, 156 - away), 0, 1);
+			w.setHome(at.add(0, 0, -away), 0, 1);
 			l.addFreshEntity(w);
 		}));
 		at(10, () -> {
 			own();
 		});
 		at(40, () -> {
-			watch(120.5 + 6, 74, 160, 120.5, 71, 152);
+			watch(0, 0, 0, 0, 0, 0);
+			camPos = court.add(6, 4, 4);
+			camLook = court.add(0, 1, -4);
 			film(name, 1, 14);
 		});
 		at(4, () -> server(p -> {
@@ -326,6 +328,20 @@ final class LatveriaActs {
 	}
 
 	/** The witches' tricks, the throne, scene 13 and what Doom stole. */
+	/** Doom on his throne, nobody to fight yet. */
+	static void sit() {
+		at(5, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
+			ServerLevel l = LatveriaSite.home(p.server);
+			Vec3 at = inCastle(l, 120.5, 71, 171);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(300, () -> server(p -> {
+			countdown(p);
+			com.projecthero.mod.incursion.latveria.LatveriaCastle.force(p.serverLevel(), 2);
+		}));
+	}
+
 	static void castle() {
 		prepare();
 		at(10, () -> server(p -> {
@@ -417,7 +433,7 @@ final class LatveriaActs {
 			ServerLevel l = LatveriaSite.home(p.server);
 			p.setGameMode(GameType.CREATIVE);
 			base = inCastle(l, 0, 0, 0);
-			hill = Latveria.at(l, Latveria.HILL);
+			hill = Latveria.at(l, Latveria.places(l).hill());
 			p.teleportTo(l, hill.x, hill.y, hill.z, 180, 0);
 			countdown(p).castle = 0;
 			p.setAttached(LatveriaDefence.SEEN, true);

@@ -71,8 +71,6 @@ public final class LatveriaDefence {
 	public static final int GROUPS = 3, GROUP = 4, DAY = 24000;
 	private static final String TAG = "projecthero.latveria_bot";
 	private static final TicketType<ChunkPos> TICKET = TicketType.create("projecthero_latveria", Comparator.comparingLong(ChunkPos::toLong), 100);
-	/** Where he comes down, in the castle's coordinates, and where the first of the players stands then. */
-	static final Vec3 STRIKE = new Vec3(124.5, 0, 244.2);
 
 	/** Ticks (while online) his patrols are stronger against this player. */
 	public static final AttachmentType<Integer> HUNTED = AttachmentRegistry.create(ProjectHeroMod.id("latveria_hunted"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
@@ -243,7 +241,7 @@ public final class LatveriaDefence {
 		List<ServerPlayer> show = new ArrayList<>();
 		for (ServerPlayer p : fresh) {
 			WARNED.add(p.getUUID());
-			if (canSee && !p.getAttachedOrElse(SEEN, false)) {
+			if (canSee && !LatveriaSite.of(level).first() /* its scene shows today's castle */ && !p.getAttachedOrElse(SEEN, false)) {
 				show.add(p);
 			} else {
 				title(p, Component.translatable("title.projecthero.latveria").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD), Component.translatable("title.projecthero.latveria.sub"));
@@ -256,7 +254,7 @@ public final class LatveriaDefence {
 			Vec3 was = p.position();
 			float yaw = p.getYRot();
 			p.setAttached(SEEN, true);
-			stage(level, p, LatveriaScenes.FIRST, Latveria.HILL, i, true, who -> who.teleportTo(level, was.x, was.y, was.z, yaw, 0));
+			stage(level, p, LatveriaScenes.FIRST, Latveria.places(level).hill(), i, true, who -> who.teleportTo(level, was.x, was.y, was.z, yaw, 0));
 		}
 	}
 
@@ -267,7 +265,7 @@ public final class LatveriaDefence {
 		Vec3 body = at.add(scene.body(0, i));
 		p.stopRiding();
 		p.teleportTo(level, body.x, body.y, body.z, 180, 0);
-		Cinematics.play(p, scene, at, 180, Latveria.exact(level, 0, 0, 0), i, null, new Cinematics.Director() {
+		Cinematics.play(p, scene, at, 180, Latveria.at(level, Latveria.places(level).hillFrame()), i, null, new Cinematics.Director() {
 			@Override
 			public void finish(ServerPlayer who) {
 				then.accept(who);
@@ -284,16 +282,19 @@ public final class LatveriaDefence {
 
 	/** Keeps the castle and the hill loaded; true once all of it that a scene shows is there. */
 	static boolean ready(ServerLevel level) {
-		ChunkPos c = new ChunkPos(BlockPos.containing(Latveria.exact(level, 116, 70, 200)));
-		level.getChunkSource().addRegionTicket(TICKET, c, 11, c);
-		for (int x = -8; x <= 8; x++) {
-			for (int z = -9; z <= 8; z++) {
-				if (level.getChunkSource().getChunkNow(c.x + x, c.z + z) == null) {
-					return false;
+		LatveriaSite.Place p = LatveriaSite.of(level);
+		boolean all = true;
+		for (LatveriaPlaces.Load l : p.plan().places.load()) {
+			ChunkPos c = new ChunkPos(p.x() + l.u() >> 4, p.z() + l.v() >> 4);
+			level.getChunkSource().addRegionTicket(TICKET, c, l.radius(), c);
+			int r = l.radius() - 2;
+			for (int x = -r; all && x <= r; x++) {
+				for (int z = -r; all && z <= r; z++) {
+					all = level.getChunkSource().getChunkNow(c.x + x, c.z + z) != null;
 				}
 			}
 		}
-		return true;
+		return all;
 	}
 
 	// ================================================================ before the Incursion: the waves
@@ -397,7 +398,7 @@ public final class LatveriaDefence {
 				since = 0;
 				for (int i = 0; i < in.size(); i++) {
 					int n = i;
-					stage(level, in.get(i), LatveriaScenes.COMES, Latveria.HILL, n, true, who -> {
+					stage(level, in.get(i), LatveriaScenes.COMES, Latveria.places(level).hill(), n, true, who -> {
 					});
 				}
 				later(level, LatveriaScenes.COMES.length + 1, () -> comes(level));
@@ -430,7 +431,7 @@ public final class LatveriaDefence {
 		if (step != Step.DOOM || !coming || boss != null) {
 			return;
 		}
-		stand(level, Latveria.at(level, STRIKE), 0);
+		stand(level, Latveria.at(level, Latveria.places(level).strike()), 0);
 	}
 
 	private static boolean remember(IncursionDoomEntity d) {
@@ -452,7 +453,7 @@ public final class LatveriaDefence {
 		List<ServerPlayer> in = new ArrayList<>(level.players().stream().filter(p -> p.isAlive() && !p.isSpectator() && !Cinematics.playing(p) && p.distanceToSqr(doom) < 72 * 72).toList());
 		in.sort(Comparator.comparingDouble(p -> p.distanceToSqr(doom)));
 		doom.discard();
-		boolean there = level.getChunkSource().getChunkNow(BlockPos.containing(Latveria.at(level, STRIKE)).getX() >> 4, BlockPos.containing(Latveria.at(level, STRIKE)).getZ() >> 4) != null;
+		boolean there = level.getChunkSource().getChunkNow(BlockPos.containing(Latveria.at(level, Latveria.places(level).strike())).getX() >> 4, BlockPos.containing(Latveria.at(level, Latveria.places(level).strike())).getZ() >> 4) != null;
 		IncursionState st = IncursionState.get(level.getServer());
 		st.quiet = DAY;
 		st.setDirty();
@@ -460,7 +461,7 @@ public final class LatveriaDefence {
 			ServerPlayer p = in.get(i);
 			p.setAttached(HUNTED, 0);
 			if (there) {
-				stage(level, p, LatveriaScenes.FALLS, STRIKE, i, false, LatveriaDefence::reward);
+				stage(level, p, LatveriaScenes.FALLS, Latveria.places(level).strike(), i, false, LatveriaDefence::reward);
 			} else {
 				reward(p);
 			}
@@ -607,7 +608,7 @@ public final class LatveriaDefence {
 		if (!castle) {
 			p.setAttached(HUNTED, DAY);
 		}
-		GlobalPos to = castle ? GlobalPos.of(level.dimension(), BlockPos.containing(Latveria.at(level, Latveria.ROAD))) : landing(level, p);
+		GlobalPos to = castle ? GlobalPos.of(level.dimension(), BlockPos.containing(Latveria.at(level, Latveria.places(level).road()))) : landing(level, p);
 		ServerLevel there = level.getServer().getLevel(to.dimension());
 		ChunkPos c = new ChunkPos(to.pos());
 		there.getChunkSource().addRegionTicket(TICKET, c, 4, c);
@@ -727,7 +728,7 @@ public final class LatveriaDefence {
 		if (Math.abs(ground.y - p.getY()) > 3) {
 			ground = new Vec3(at.x, p.getY(), at.z);
 		}
-		Vec3 road = Latveria.at(home, Latveria.ROAD);
+		Vec3 road = Latveria.at(home, Latveria.places(home).road());
 		GlobalPos was = p.getAttached(BACK);
 		ServerLevel to = back ? was == null || p.server.getLevel(was.dimension()) == null ? p.server.overworld() : p.server.getLevel(was.dimension()) : home;
 		BlockPos spot = back ? was == null ? to.getSharedSpawnPos() : was.pos() : BlockPos.containing(road);

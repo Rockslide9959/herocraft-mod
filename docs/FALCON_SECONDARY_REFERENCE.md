@@ -85,6 +85,9 @@ Armour comes first and the kit resumes with its Thrust, and old saves migrate (o
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 The user placed the Falcon (the gear's Secondary kit) in the **City** tier (melee 11-14, abilities 11-15, ultimate 25-30 a hit).
 Numbers only (`FalconConfig`); keys, cooldowns and animations unchanged. Bosses still take at most 8% of their max health a hit.
 

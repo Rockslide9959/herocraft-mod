@@ -92,6 +92,9 @@ final class SuperiorActs {
 		for (int i = 0; i < 150; i++) { // up over the houses and once round
 			int n = i;
 			at(1, () -> {
+				if (n == 20) {
+					server(p -> p.teleportTo(p.serverLevel(), (roof.x + plan.square.getX()) / 2, roof.y + 40, (roof.z + plan.square.getZ()) / 2, 0, 0));
+				}
 				float u = Mth.clamp(n / 60f, 0, 1), w = u * u * (3 - 2 * u), a = Math.max(0, n - 40) * .02f;
 				Vec3 sq = Vec3.atBottomCenterOf(plan.square).add(0, 1.6, 0), off = sq.subtract(roof).multiply(1, 0, 1).yRot(a);
 				look(roof.add(off).add(0, sq.y - roof.y + (roof.y + 26 - sq.y) * w, 0), roof.add(0, 14, 0));
@@ -140,6 +143,7 @@ final class SuperiorActs {
 			}
 			s.setHealth(s.getMaxHealth() * (stage == 1 ? 1 : stage == 2 ? .6f : .33f));
 			s.teleportTo(roof.x, roof.y, roof.z + 1 - away);
+			s.setDeltaMovement(Vec3.ZERO);
 			s.setTarget(p);
 			s.begin(l, move, p);
 		}));
@@ -164,7 +168,7 @@ final class SuperiorActs {
 		move("m04_whip", SuperiorEntity.WHIP, 1, 34, 4, 0, 7, 3, 1);
 		move("m05_tie", SuperiorEntity.TIE, 2, 80, 8, 0, 9, 4, 2);
 		move("m06_slash", SuperiorEntity.SLASH, 1, 40, 3, 0, 5, 2, -1);
-		move("m07_grab", SuperiorEntity.GRAB, 1, 84, 3.6, 0, 5, 2, -1);
+		move("m07_grab", SuperiorEntity.GRAB, 1, 84, 2.6, 0, 5, 2, -1);
 		move("m08_zip_air_slam", SuperiorEntity.ZIP, 1, 110, 9, 9, 11, 8, 2);
 		move("m09_shots", SuperiorEntity.SHOTS, 2, 60, 9, 0, 9, 4, 2);
 		move("m10_bots", SuperiorEntity.BOTS, 3, 120, 7, 0, 7, 4, 3);
@@ -311,7 +315,8 @@ final class SuperiorActs {
 		}
 		cam = cam.lerp(want, .05);
 		aimAt = aimAt.lerp(to, .12);
-		camPos = cam;
+		var wall = mc.level.clip(new net.minecraft.world.level.ClipContext(aimAt, cam, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)); // not inside a wall
+		camPos = wall.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? cam : wall.getLocation().lerp(aimAt, .12);
 		camLook = aimAt;
 	}
 
@@ -339,7 +344,7 @@ final class SuperiorActs {
 				was = p.getHealth();
 				SuperiorEntity s = him(p);
 				System.out.println("[HARNESS] hero " + hero + " max " + p.getMaxHealth() + " mayfly " + p.getAbilities().mayfly + " him " + (s == null ? "none" : s.getHealth() + "/" + s.getMaxHealth()));
-				p.server.tickRateManager().setTickRate(films ? 14 : 60);
+				p.server.tickRateManager().setTickRate(films ? 14 : 20);
 				began = st;
 				on = true;
 			});
@@ -352,11 +357,9 @@ final class SuperiorActs {
 		if (films) {
 			at(5, () -> IncursionFilm.film("fight_" + hero + (fly ? "_air" : ""), 1, 14));
 			at(1300, IncursionFilm::stop);
-			at(5, SuperiorActs::report);
-			at(5, () -> mc.stop());
-			return;
+			at(5, () -> server(p -> p.server.tickRateManager().setTickRate(20))); // and on to the end, to see how long it takes
 		}
-		for (int i = 0; i < 240; i++) {
+		for (int i = 0; i < 150; i++) {
 			at(50, () -> {
 				if (over > 0) {
 					report();

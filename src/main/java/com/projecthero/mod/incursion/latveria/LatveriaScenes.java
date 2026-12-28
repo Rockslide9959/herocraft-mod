@@ -49,7 +49,7 @@ public final class LatveriaScenes {
 			float t = Math.max(from, at(tick));
 			int i = (int) extra;
 			if (this == FIRST) {
-				return new Vec3(0, 0, -2.6 * Mth.clamp((t - 3) / 1.5, 0, 1));
+				return new Vec3(0, 0, t < 3 ? -88 /* on the bridge, unseen: so that the castle behind it is there for the flight */ : -2.6 * Mth.clamp((t - 3) / 1.5, 0, 1));
 			}
 			if (this == COMES) {
 				double u = Mth.clamp((t - 8.5 - i * .1) / 1.6, 0, 1);

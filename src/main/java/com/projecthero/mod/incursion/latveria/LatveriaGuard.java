@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 
@@ -17,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,6 +35,8 @@ public final class LatveriaGuard {
 	static final int HEAL_AFTER = 600, HEAL_AT_ONCE = 60;
 	/** Per level, places that aren't as they should be, and since when. */
 	private static final Map<Level, Long2LongLinkedOpenHashMap> BROKEN = new WeakHashMap<>();
+	/** Per level, chunks that have come in and still have to be looked over. */
+	private static final Map<Level, LongLinkedOpenHashSet> LOOK = new WeakHashMap<>();
 	/** Our own writing (repairs, and Doom's magic that puts back what it takes). */
 	private static int writing;
 
@@ -62,7 +66,7 @@ public final class LatveriaGuard {
 				|| is.is(Blocks.COBBLESTONE) || is.is(Blocks.GRAVEL)) {
 			return false;
 		}
-		BlockState want = LatveriaPlan.get().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z());
+		BlockState want = p.plan().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z());
 		return want != null && want.is(is.getBlock());
 	}
 
@@ -88,12 +92,13 @@ public final class LatveriaGuard {
 		if (p == null || !p.holds(pos.getX(), pos.getZ()) || level.getBlockEntity(pos) != null) {
 			return false;
 		}
-		BlockState want = LatveriaPlan.get().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z());
+		BlockState want = p.plan().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z());
 		return want != null && want.is(is.getBlock());
 	}
 
 	static void clear() {
 		BROKEN.clear();
+		LOOK.clear();
 		writing = 0;
 	}
 
@@ -110,7 +115,7 @@ public final class LatveriaGuard {
 	/** Part of the castle, its rock, its bridge or the laboratory. */
 	public static boolean guarded(Level level, BlockPos pos) {
 		LatveriaSite.Place p = LatveriaSite.of(level);
-		return p != null && p.holds(pos.getX(), pos.getZ()) && pos.getY() >= LatveriaPlan.LOWEST && LatveriaPlan.get().guarded(pos.getX() - p.x(), pos.getZ() - p.z());
+		return p != null && p.holds(pos.getX(), pos.getZ()) && pos.getY() >= p.plan().lowest && p.plan().guarded(pos.getX() - p.x(), pos.getZ() - p.z());
 	}
 
 	/** {@code Level.setBlock}: may this change happen? A door may open and snow may fall; the stone stays. */
@@ -128,7 +133,7 @@ public final class LatveriaGuard {
 		if (writing > 0 || p == null || !p.holds(pos.getX(), pos.getZ()) || !level.getServer().isSameThread()) {
 			return;
 		}
-		BlockState want = LatveriaPlan.get().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z());
+		BlockState want = p.plan().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z());
 		if (wrong(want, to, guarded(level, pos))) {
 			broken(level).putIfAbsent(pos.asLong(), level.getGameTime());
 		}
@@ -140,7 +145,7 @@ public final class LatveriaGuard {
 
 	/** Chests and other blocks that hold things aren't given back, and what a player built in the open stays. */
 	private static boolean wrong(BlockState want, BlockState is, boolean guarded) {
-		if (want == null || LatveriaPainter.same(want, is) || want.is(Blocks.BARREL) || want.is(Blocks.FURNACE) || want.is(Blocks.SMOKER)) {
+		if (want == null || LatveriaPainter.same(want, is) || want.is(Blocks.CHEST) || want.is(Blocks.SNOW) || want.is(Blocks.BARREL) || want.is(Blocks.FURNACE) || want.is(Blocks.SMOKER)) {
 			return false;
 		}
 		return guarded || !want.isAir() && gap(is);
@@ -150,14 +155,40 @@ public final class LatveriaGuard {
 		return s.isAir() || s.canBeReplaced() || s.is(BlockTags.FIRE);
 	}
 
-	/** A chunk of the land came in: see what is missing. */
-	static void look(ServerLevel level, LevelChunk chunk) {
+	/** A chunk of the land came in. Where nobody has ever been nothing can be missing; the others are looked over one each tick. */
+	static void loaded(ServerLevel level, LevelChunk chunk) {
 		LatveriaSite.Place p = LatveriaSite.of(level);
 		if (p == null || !p.near(chunk.getPos().x, chunk.getPos().z, 0)) {
 			return;
 		}
-		LatveriaPlan plan = LatveriaPlan.get();
-		int cu = chunk.getPos().x - (p.x() >> 4), cv = chunk.getPos().z - (p.z() >> 4), low = LatveriaPlan.LOWEST, high = 0;
+		int cu = chunk.getPos().x - (p.x() >> 4), cv = chunk.getPos().z - (p.z() >> 4);
+		if (chunk.getInhabitedTime() > 0 || p.first() || LatveriaLab.near(p.plan(), cu, cv)) {
+			LOOK.computeIfAbsent(level, l -> new LongLinkedOpenHashSet()).add(chunk.getPos().toLong());
+		}
+	}
+
+	/** Looks over the next chunk that waits for it. False: none does. */
+	private static boolean lookNext(ServerLevel level) {
+		LongLinkedOpenHashSet wait = LOOK.get(level);
+		if (wait == null || wait.isEmpty()) {
+			return false;
+		}
+		ChunkPos c = new ChunkPos(wait.removeFirstLong());
+		LevelChunk chunk = level.getChunkSource().getChunkNow(c.x, c.z);
+		if (chunk != null) {
+			look(level, chunk);
+		}
+		return true;
+	}
+
+	/** See what is missing in a chunk. */
+	private static void look(ServerLevel level, LevelChunk chunk) {
+		LatveriaSite.Place p = LatveriaSite.of(level);
+		if (p == null || !p.near(chunk.getPos().x, chunk.getPos().z, 0)) {
+			return;
+		}
+		LatveriaPlan plan = p.plan();
+		int cu = chunk.getPos().x - (p.x() >> 4), cv = chunk.getPos().z - (p.z() >> 4), low = plan.lowest, high = 0;
 		for (int i = 0; i < 256; i++) {
 			high = Math.max(high, plan.height((cu << 4) + (i & 15), (cv << 4) + (i >> 4)));
 		}
@@ -177,7 +208,7 @@ public final class LatveriaGuard {
 					if (y > h && !g) {
 						continue;
 					}
-					want = y > h ? LatveriaPlan.AIR : plan.ground(u, y, v, h);
+					want = y > h ? plan.over(u, y, v, h) : plan.ground(u, y, v, h);
 				}
 				at.set(chunk.getPos().getMinBlockX() + (i & 15), y, chunk.getPos().getMinBlockZ() + (i >> 4));
 				if (wrong(want, chunk.getBlockState(at), g)) {
@@ -188,6 +219,9 @@ public final class LatveriaGuard {
 	}
 
 	static void tick(ServerLevel level) {
+		if (!LOOK.isEmpty()) {
+			lookNext(level);
+		}
 		Long2LongLinkedOpenHashMap map = BROKEN.get(level);
 		if (map == null || map.isEmpty() || level.getGameTime() % 10 != 0) {
 			return;
@@ -211,7 +245,7 @@ public final class LatveriaGuard {
 					it.remove(); // looked over again when it loads
 					continue;
 				}
-				BlockState want = LatveriaPlan.get().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z()), is = level.getBlockState(pos);
+				BlockState want = p.plan().at(pos.getX() - p.x(), pos.getY(), pos.getZ() - p.z()), is = level.getBlockState(pos);
 				if (!wrong(want, is, guarded(level, pos))) {
 					it.remove();
 					continue;
@@ -231,6 +265,9 @@ public final class LatveriaGuard {
 
 	/** Tests: everything mends now. */
 	public static int healNow(ServerLevel level) {
+		while (lookNext(level)) {
+			// all of them now
+		}
 		Long2LongLinkedOpenHashMap map = BROKEN.get(level);
 		int all = 0;
 		for (int i = 0; map != null && !map.isEmpty() && i < 1000; i++) {
