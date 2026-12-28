@@ -300,7 +300,7 @@ public final class IronManDroneClient {
 		// controls hint above the hotbar, wrapped to fit
 		List<FormattedCharSequence> hint = font.split((d.mind() ? Component.translatable("hud.projecthero.mind.hint", ModKeyBindings.ABILITY_1.getTranslatedKeyMessage(), ModKeyBindings.ABILITY_SLOTS[1].getTranslatedKeyMessage(),
 				ModKeyBindings.ABILITY_SLOTS[3].getTranslatedKeyMessage(), ModKeyBindings.ABILITY_SLOTS[4].getTranslatedKeyMessage()) : Component.translatable("hud.projecthero.drone.hint")), Math.min(300, sw - 20));
-		int hy = sh - 62 - (hint.size() - 1) * 10;
+		int hy = sh - (d.mind() ? 82 : 62) - (hint.size() - 1) * 10;
 		for (FormattedCharSequence line : hint) {
 			g.drawCenteredString(font, line, sw / 2, hy, IronManGui.alpha(IronManGui.TEXT_DIM, 0.85f));
 			hy += 10;

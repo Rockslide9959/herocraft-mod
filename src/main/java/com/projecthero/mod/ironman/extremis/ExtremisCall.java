@@ -16,10 +16,8 @@ import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.storage.StorageCall;
 import com.projecthero.mod.ironman.storage.StoredSuits;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
-import com.projecthero.mod.ironman.suit.IronManSuitCall;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.SuitErrands;
-import com.projecthero.mod.network.IronManSuitListPayload;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -142,7 +140,7 @@ public final class ExtremisCall {
 	private static void call(ServerPlayer p) {
 		if (carried(p)) {
 			remember(p, true, null, 0);
-			IronManSuitCall.execute(p, SUIT, IronManSuitListPayload.SOURCE_INVENTORY);
+			IronManSuitUpManager.beginSuitUp(p, SUIT); // straight on, not built by hand
 			return;
 		}
 		IronManSentryEntity stands = null;
@@ -152,6 +150,7 @@ public final class ExtremisCall {
 			}
 		}
 		if (stands != null) {
+			BOXED.remove(stands.getUUID());
 			remember(p, false, GlobalPos.of(p.level().dimension(), stands.blockPosition()), stands);
 		} else {
 			p.removeAttached(FROM); // (off a platform it remembers its own way home)
@@ -236,12 +235,12 @@ public final class ExtremisCall {
 			return;
 		}
 		for (Map.Entry<UUID, GlobalPos> e : List.copyOf(BOXED.entrySet())) {
-			if (!(p.serverLevel().getEntity(e.getKey()) instanceof IronManSentryEntity s) || !s.isOwner(p) || s.duty() != null) {
-				continue;
+			if (!(p.serverLevel().getEntity(e.getKey()) instanceof IronManSentryEntity s) || !s.isOwner(p) || s.duty() != null || s.phase() != IronManSentryEntity.PHASE_IDLE) {
+				continue; // (still stepping off him, or on its way)
 			}
-			BOXED.remove(e.getKey());
 			BlockPos box = e.getValue().pos();
-			if (s.phase() == IronManSentryEntity.PHASE_IDLE && e.getValue().dimension() == s.level().dimension() && s.blockPosition().distSqr(box) <= 9) {
+			if (e.getValue().dimension() == s.level().dimension() && s.blockPosition().distSqr(box) <= 9) {
+				BOXED.remove(e.getKey());
 				for (ItemStack st : s.packIntoCrate()) {
 					StorageCall.giveBack(p.serverLevel(), box, p.getUUID(), st);
 				}

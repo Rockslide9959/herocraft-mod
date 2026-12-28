@@ -202,7 +202,9 @@ public class IronManExtremisSerumGameTests implements FabricGameTest {
 			tap(p, AbilitySlot.SLOT_5, false);
 			h.assertTrue(SuperSpeedTimeSlow.isCasting(p) && ExtremisArsenal.thinking(p), "everything slows");
 			h.assertTrue(SuperSpeedTimeSlow.ticksLeft(p) <= ExtremisArsenal.THOUGHT_TICKS, "for four seconds");
-			p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+			for (EquipmentSlot s : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
 			com.projecthero.mod.ironman.ability.era1.EraFourCommon.tick(p);
 			h.assertFalse(SuperSpeedTimeSlow.isCasting(p), "over with the suit");
 		} finally {

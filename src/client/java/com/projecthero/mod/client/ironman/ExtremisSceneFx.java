@@ -174,8 +174,12 @@ public final class ExtremisSceneFx implements CinematicFx {
 		m.body.xRot = Mth.lerp(down, m.body.xRot, 0.55f) + 0.2f * hurt;
 		m.rightLeg.xRot = Mth.lerp(down, m.rightLeg.xRot, 1.45f);
 		m.leftLeg.xRot = Mth.lerp(down, m.leftLeg.xRot, 1.45f);
-		m.rightLeg.z += 5f * down;
-		m.leftLeg.z += 5f * down;
+		float tuck = 5f - 8f * CinematicScript.ramp(t, ExtremisScene.CRUST - 4, ExtremisScene.CRUST + 10); // under him before the crust shuts
+		m.rightLeg.z += tuck * down;
+		m.leftLeg.z += tuck * down;
+		if (t >= ExtremisScene.SHUT && t < ExtremisScene.BURST) { // nobody sees them in there, and nothing may stick out (shown again every frame)
+			m.rightLeg.visible = m.leftLeg.visible = m.rightPants.visible = m.leftPants.visible = false;
+		}
 		m.head.xRot = 0.35f * hurt + 0.75f * down - 0.45f * open + shake;
 		m.head.yRot = shake;
 		m.head.zRot = 0f;

@@ -212,7 +212,7 @@ public class IronManDroneEntity extends Entity {
 	}
 
 	public void setEnergy(float v) {
-		energy = IronManEnergy.FULL; // v0.16.1: no suit energy -- always full (old saves' values ignored)
+		energy = mind() ? charge : IronManEnergy.FULL; // v0.16.1: no suit energy -- always full (old saves' values ignored)
 		getEntityData().set(ENERGY, energy);
 	}
 
@@ -266,6 +266,7 @@ public class IronManDroneEntity extends Entity {
 		getEntityData().set(MIND, true);
 		after = then;
 		charge = reactor;
+		setEnergy(reactor);
 	}
 
 	/** The mind has left it: the same suit stands here as a suit in Sentry Mode again and goes back to what it did (broken: it stays here). */

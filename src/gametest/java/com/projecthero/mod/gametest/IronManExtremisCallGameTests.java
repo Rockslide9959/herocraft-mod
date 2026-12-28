@@ -216,7 +216,8 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(step[0] && !IronManArmor.wearingAnyIronMan(p) && pieces(p) == 4 && suits(p).isEmpty(), "on, and back in the pack");
+			h.assertTrue(step[0], "on first: " + IronManArmor.wornSuitId(p) + " moving " + com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(p));
+			h.assertTrue(!IronManArmor.wearingAnyIronMan(p) && pieces(p) == 4 && suits(p).isEmpty(), "back in the pack: " + pieces(p) + " standing " + suits(p).size());
 			h.getLevel().getServer().getPlayerList().remove(p);
 		});
 	}
@@ -286,7 +287,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(step[0] == 1, "worn first");
+			h.assertTrue(step[0] == 1, "worn first: " + IronManArmor.wornSuitId(p) + " standing " + suits(p).size() + (suits(p).isEmpty() ? "" : " phase " + suits(p).get(0).phase() + " at " + suits(p).get(0).position().distanceTo(p.position())));
 			h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.has(p, SUIT) && !IronManArmor.wearingAnyIronMan(p), "back in its chest");
 			h.assertTrue(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class), s -> s.isOwner(p) && !s.isRemoved()).isEmpty(), "and nowhere else");
 			h.getLevel().getServer().getPlayerList().remove(p);

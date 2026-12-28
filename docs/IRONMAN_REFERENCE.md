@@ -6053,3 +6053,8 @@ User: "they all have diamond level armour. Mark 1-8 should have resistance 1 (20
 * `wear`: integrity lost per damage taken (1 for the Mk I to III, down to 0.35 for the Mk XI), so a suit that lost armour lasts about as many hits as before.
 * `SuitDefence.change(...)`: raises or lowers one player's own level.
 * Tests: `IronManEraOneArmourGameTests.aHitOfFortyLandsAsTheTableSays` (every suit, both kinds of hit, integrity, potion).
+
+## Mk XVI Extremis, the serum, the inner suit and Mind Link (v0.18.11)
+Everything as built, with the numbers: `docs/EXTREMIS_PLAN.md`. Code: `ability/era1/{EraFourExtremis,ExtremisArsenal,MachineHack}`, `ironman/extremis/*`, `client/ironman/{UndersheathLayer,ExtremisSceneFx}`.
+N belongs to a Tony Stark with the virus: tap = inner suit, hold = the Mk XVI to him or back. Shift+N stays Stark Gear.
+The look of the inner suit and of the plates flying on is a stand-in until the user has approved one (`UndersheathLayer.Look`).

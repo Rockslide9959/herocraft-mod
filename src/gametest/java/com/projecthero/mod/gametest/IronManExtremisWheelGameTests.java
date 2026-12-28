@@ -79,6 +79,20 @@ public class IronManExtremisWheelGameTests implements FabricGameTest {
 		return z;
 	}
 
+	/** An ordinary one: {@link #HP} counts as a boss, and those can't be thrown or pulled. */
+	private static Mob light(Mob m) {
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+		m.setHealth(60f);
+		return m;
+	}
+
+	/** The whole suit off. */
+	private static void bare(ServerPlayer p) {
+		for (EquipmentSlot s : SLOTS) {
+			p.setItemSlot(s, ItemStack.EMPTY);
+		}
+	}
+
 	private static void done(GameTestHelper h, ServerPlayer p) {
 		if (!p.isRemoved()) {
 			h.getLevel().getServer().getPlayerList().remove(p);
@@ -128,18 +142,19 @@ public class IronManExtremisWheelGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theCloakHidesUntilTheFirstHit(GameTestHelper h) {
 		ServerPlayer p = suited(h);
-		Mob m = mob(h, p.position().add(0, 0, 3));
+		Mob m = light(mob(h, p.position().add(0, 0, 3)));
 		pick(p, ArmourySpec.W_X_CLOAK);
 		tap(p, AbilitySlot.SLOT_5, false);
-		h.assertTrue(p.isInvisible() && com.projecthero.mod.ironman.SuitCloak.hides(p), "hidden");
+		h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY) && com.projecthero.mod.ironman.SuitCloak.hides(p), "hidden");
 		m.setTarget(p);
 		h.assertTrue(m.getTarget() == null && ExtremisArsenal.unfelt(p), "nothing senses him");
 		float cut = EraFourExtremis.BLADE_DAMAGE * ExtremisArsenal.CLOAK_STRIKE;
 		tap(p, AbilitySlot.SLOT_2, false);
-		h.assertTrue(Math.abs(lost(m) - cut) < 1.5f || near(lost(m), EraFourExtremis.BLADE_DAMAGE), "harder: " + lost(m)); // (a mock world may skip the damage hook)
+		float took = 60f - m.getHealth();
+		h.assertTrue(Math.abs(took - cut) < 1.5f || near(took, EraFourExtremis.BLADE_DAMAGE), "harder: " + took); // (a mock world may skip the damage hook)
 		h.assertFalse(ExtremisArsenal.cloakHidden(p), "and he is seen");
 		ticks(p, 1);
-		h.assertFalse(p.isInvisible(), "all of him");
+		h.assertFalse(p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "all of him");
 		tap(p, AbilitySlot.SLOT_5, false);
 		h.assertFalse(ExtremisArsenal.cloakHidden(p), "it needs a moment");
 		done(h, p);
@@ -153,7 +168,7 @@ public class IronManExtremisWheelGameTests implements FabricGameTest {
 		tap(p, AbilitySlot.SLOT_5, false);
 		pick(p, ArmourySpec.W_X_EMP);
 		h.assertTrue(com.projecthero.mod.spider.SpiderClimb.profile(p) == com.projecthero.mod.spider.SpiderClimb.Profile.GRIPS, "on, also with another weapon picked");
-		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		bare(p);
 		h.assertTrue(com.projecthero.mod.spider.SpiderClimb.profile(p) == null, "not without the suit");
 		done(h, p);
 	}
@@ -161,11 +176,11 @@ public class IronManExtremisWheelGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theMagnetThrowsMetalFurther(GameTestHelper h) {
 		ServerPlayer p = suited(h);
-		Mob soft = mob(h, p.position().add(-1, 0, 4)), hard = mob(h, p.position().add(1, 0, 4));
+		Mob soft = light(mob(h, p.position().add(-1, 0, 4))), hard = light(mob(h, p.position().add(1, 0, 4)));
 		hard.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
 		pick(p, ArmourySpec.W_X_PULSE);
 		tap(p, AbilitySlot.SLOT_5, false);
-		h.assertTrue(near(lost(soft), ExtremisArsenal.PULSE_DAMAGE) && lost(hard) > lost(soft), "hurt: " + lost(soft) + " " + lost(hard));
+		h.assertTrue(near(60f - soft.getHealth(), ExtremisArsenal.PULSE_DAMAGE) && hard.getHealth() < soft.getHealth(), "hurt: " + soft.getHealth() + " " + hard.getHealth());
 		h.assertTrue(soft.getDeltaMovement().z > 0.5 && hard.getDeltaMovement().z > soft.getDeltaMovement().z * 1.3, "thrown: " + soft.getDeltaMovement() + hard.getDeltaMovement());
 		done(h, p);
 	}
@@ -173,14 +188,14 @@ public class IronManExtremisWheelGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void heldTheMagnetPulls(GameTestHelper h) {
 		ServerPlayer p = suited(h);
-		Mob m = mob(h, p.position().add(0, 0, 5.5));
+		Mob m = light(mob(h, p.position().add(0, 0, 5.5)));
 		pick(p, ArmourySpec.W_X_PULSE);
 		AbilityRouter.handleInput(p, AbilitySlot.SLOT_5.number(), true);
 		h.runAfterDelay(ExtremisArsenal.PULSE_HOLD_TICKS + 3, () -> {
 			ticks(p, 2);
 			h.assertTrue(m.getDeltaMovement().z < -0.1, "towards him: " + m.getDeltaMovement());
 			AbilityRouter.handleInput(p, AbilitySlot.SLOT_5.number(), false);
-			h.assertTrue(lost(m) == 0f, "and no throw afterwards");
+			h.assertTrue(m.getHealth() == 60f, "and no throw afterwards");
 			done(h, p);
 		});
 	}
@@ -250,9 +265,9 @@ public class IronManExtremisWheelGameTests implements FabricGameTest {
 		tap(p, AbilitySlot.SLOT_5, false);
 		pick(p, ArmourySpec.W_X_STORM);
 		tap(p, AbilitySlot.SLOT_5, false);
-		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		bare(p);
 		ticks(p, 1);
-		h.assertTrue(!ExtremisArsenal.cloakHidden(p) && !ExtremisArsenal.platesOut(p) && !p.isInvisible(), "nothing left on");
+		h.assertTrue(!ExtremisArsenal.cloakHidden(p) && !ExtremisArsenal.platesOut(p) && !p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "nothing left on");
 		done(h, p);
 	}
 }

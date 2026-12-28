@@ -944,9 +944,13 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(g + 130, () -> key(mc, V, false, false));
 		at(t, () -> cmd(mc, String.format("fill %d %d %d %d %d %d air", base.getX() - 2, base.getY(), base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() + 1)));
 		t += 4;
-		int m = t;
+		int e = t;
 		t = move(mc, t, "Wheel: Magnetic Pulse (tap; the right one wears iron)", ArmourySpec.W_X_PULSE, V, false, 2, 40, b(8, 4, 4), b(0, 1, -5), -1.5, -4, 1.5, -4);
-		at(m + 2, () -> server(mc, p -> MOBS.get(1).setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE))));
+		at(e + 2, () -> server(mc, p -> MOBS.get(1).setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE))));
+		at(t + 2, () -> server(mc, p -> MOBS.forEach(e -> { // 400 health counts as a boss, and a boss can't be pulled
+			e.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+			e.setHealth(60f);
+		})));
 		t = move(mc, t, "Wheel: Magnetic Pulse (held)", ArmourySpec.W_X_PULSE, V, false, 34, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
 		int d = t;
 		t = move(mc, t, "Wheel: Repulsor Shield (held, takes 80, lets go)", ArmourySpec.W_SHIELD, V, false, 34, 56, side, look, 0, -4, 1.5, -5);
@@ -975,6 +979,40 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	}
 
 	/** The Extremis Serum by right-click and the whole injection; then Speed of Thought in the suit. */
+	/** The magnet alone, on ordinary mobs. */
+	private static int pull(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> wear(p)));
+		at(t + 12, () -> record("magnetic_pulse", 1));
+		t += 20;
+		for (boolean held : new boolean[] { false, true }) {
+			at(t + 2, () -> server(mc, p -> MOBS.forEach(m -> {
+				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+				m.setHealth(60f);
+			})));
+			t = move(mc, t, held ? "Wheel: Magnetic Pulse (held)" : "Wheel: Magnetic Pulse (tap)", ArmourySpec.W_X_PULSE, V, false, held ? 34 : 2, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
+		}
+		at(t, () -> rec = null);
+		return t + 5;
+	}
+
+	/** The injection alone. */
+	private static int scene(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				home(p);
+				p.getInventory().clearContent();
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(IronManItems.EXTREMIS_SERUM));
+			});
+		});
+		at(t + 20, () -> record("serum_scene", 1));
+		at(t + 34, () -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1)));
+		at(t + 245, () -> rec = null);
+		return t + 250;
+	}
+
 	private static int serum(Minecraft mc, int t) {
 		at(t, () -> {
 			label = "";
@@ -1039,9 +1077,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 50, () -> key(mc, V, false, true));
 		at(t + 53, () -> key(mc, V, false, false));
 		at(t + 60, () -> stick = new float[] { 0f, 0f, 1f });
-		at(t + 72, () -> stick = new float[] { 0f, 0f, 0f });
+		at(t + 66, () -> stick = new float[] { 0f, 0f, 0f });
 		at(t + 80, () -> {
 			label = "Through its eyes: Repulsor, rockets (G), Unibeam (Z)";
+			lockPitch = 9f;
 			camPos = null;
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> System.out.println("[HARNESS] linked " + com.projecthero.mod.ironman.extremis.MindLink.linked(p)));
@@ -1054,7 +1093,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 137, () -> key(mc, G, false, false));
 		at(t + 165, () -> key(mc, Z, false, true));
 		at(t + 167, () -> key(mc, Z, false, false));
-		at(t + 190, () -> log(mc, "mind"));
+		at(t + 190, () -> {
+			log(mc, "mind");
+			lockPitch = 0f;
+		});
 		at(t + 195, () -> {
 			label = "His body is hit: he is pulled back, the suit flies to its spot";
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -1512,6 +1554,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "moves" -> moves(mc, k);
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
+					case "pull" -> pull(mc, k);
+					case "scene" -> scene(mc, k);
 					case "serum" -> serum(mc, k);
 					case "nkey" -> nkey(mc, k);
 					case "mind" -> mind(mc, k);

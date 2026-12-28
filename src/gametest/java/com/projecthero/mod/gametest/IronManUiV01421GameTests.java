@@ -359,7 +359,7 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 				"screen.projecthero.suit_call.unreachable" }) {
 			helper.assertTrue(w(t(k)) <= iw - 6, "location line fits: " + k);
 		}
-		helper.assertTrue("screen.projecthero.suit_call.pending".equals(IronManUiLayout.locationKey(7)),
+		helper.assertTrue("screen.projecthero.suit_call.pending".equals(IronManUiLayout.locationKey(99)),
 				"an unknown (newer) source reads as on its way");
 		helper.assertTrue(w(t("screen.projecthero.suit_call.hint")) <= W - 12, "hint fits at 320");
 		helper.succeed();
