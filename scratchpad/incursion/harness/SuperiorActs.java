@@ -185,6 +185,7 @@ final class SuperiorActs {
 			k(1, false, 2), k(1, false, 2), k(6, false, 2), k(2, true, 2), k(1, true, 2), k(2, false, 50), k(6, true, 2), k(4, false, 30) };
 	private static final Key[] SENTRY = { k(1, false, 2), k(1, false, 2), k(1, false, 2), k(1, false, 2), k(2, false, 40), k(1, true, 2), k(1, false, 2), k(1, false, 2), k(4, false, 2),
 			k(1, false, 2), k(1, false, 2), k(2, true, 40), k(6, false, 2), k(1, false, 2), k(1, false, 2), k(4, true, 30) };
+	private static final Key[] THOR = { k(2, false, 2), k(6, false, 2), k(4, false, 2), k(1, true, 2), k(2, true, 2), k(2, false, 2), k(6, false, 30), k(5, false, 2) };
 	private static volatile boolean on, film;
 	private static boolean fly;
 	private static Key[] keys = SUPERMAN;
@@ -319,15 +320,20 @@ final class SuperiorActs {
 		String hero = w[1];
 		fly = what.contains(":fly");
 		boolean films = what.contains(":film");
-		keys = hero.equals("kryptonian") ? SUPERMAN : SENTRY;
+		keys = hero.equals("kryptonian") ? SUPERMAN : hero.equals("thor") ? THOR : SENTRY;
 		go(films ? 10 : 6);
 		at(5, SuperiorActs::robot);
 		at(200, () -> {
 			me("otherearth no");
 			server(p -> p.teleportTo(p.serverLevel(), roof.x, roof.y, roof.z + 6, 180, 0));
 			me("projecthero power grant " + hero);
+			heal = true; // until the count begins
+			if (hero.equals("thor")) {
+				server(p -> p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.projecthero.mod.item.ModItems.MJOLNIR)));
+			}
 		});
 		at(160, () -> {
+			heal = false;
 			server(p -> {
 				p.setHealth(p.getMaxHealth());
 				was = p.getHealth();
