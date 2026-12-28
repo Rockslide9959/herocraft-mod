@@ -72,7 +72,6 @@ public final class Rebalance {
 			"projecthero.guide.spider_man",
 			"projecthero.guide.symbiote",
 			"projecthero.guide.falcon",
-			"projecthero.guide.mutation",
 			"projecthero.guide.quirk.dark_shadow",
 			"projecthero.guide.quirk.engine",
 			"projecthero.guide.quirk.explosion",
