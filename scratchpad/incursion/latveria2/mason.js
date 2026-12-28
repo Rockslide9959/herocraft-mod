@@ -22,6 +22,7 @@ function cone(u, v, r, y, h, m = '@slate') {
 function dormers(u, v, r, y) { for (const f of Object.keys(DIR)) { const [x, z] = side(Math.round(u), Math.round(v), f, 0, Math.round(r)); set(x, y, z, 'yellow_stained_glass'); set(x, y + 1, z, 'yellow_stained_glass'); const [p, q] = side(x, z, f, 0, -1); set(p, y, q, 'shroomlight'); set(p, y + 1, q, '@slate'); for (const a of [-1, 1]) { const [k, l] = side(x, z, f, a, 0); set(k, y, l, '@trim'); set(k, y + 1, l, st(a < 0 ? LEFT[f] : OPP[LEFT[f]])); } const [k, l] = side(x, z, f, 0, 1); void k; void l; set(x, y + 2, z, '@slate'); } }
 /** A round tower from the rock to y1 (its last wall course), then crown and roof. o: roof (height), crown (battlements), mat, roofmat, win (first window, step), hollow, lit, taper. */
 function tower(u, v, r, y1, o = {}) {
+	if (u === 549 && v === 512) (C.spires = C.spires || []).push([u, v, r, y1]);
 	const m = o.mat || '@wall', y0 = o.y0 || C.LOW + 20, th = o.thick || (r > 7 ? 2.4 : 1.9); let low = 400; for (let a = -r - 1; a <= r + 1; a++) for (let b = -r - 1; b <= r + 1; b++) if (Math.hypot(a, b) < r + 1.3) low = Math.min(low, groundAt(Math.round(u + a), Math.round(v + b))); low = Math.max(y0, low - 1);
 	const full = o.full ?? Math.min(y1, C.HI), fill = o.fill ?? 0; round(u, v, r, low, y1, m, r - th); if (fill) round(u, v, r - th, low, fill, m); for (let k = 0; k < 9; k++) round(u, v, r + (9 - k) * .24, low, (o.flare ?? low + 12) + k, k < 6 ? '@base' : m, r - 1); void full;
 	for (const b of o.bands || []) { round(u, v, r + 1, b, b, '@trim', r - 1); }

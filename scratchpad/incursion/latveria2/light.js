@@ -9,5 +9,7 @@ exports.build = () => {
 		if (!warm.has(get(u, y, v)) || warm.has(get(u, y - 1, v)) && (warm.has(get(u, y - 2, v)) || !warm.has(get(u, y + 1, v)) ? (y & 3) : 1) || hash(u >> 2, y >> 2, v >> 2) > share) continue;
 		for (const f of Object.keys(DIR)) { const x = u + DIR[f][0], z = v + DIR[f][1]; if (get(x, y, z) === AIR && covered(x, y, z)) { set(x, y, z, LIGHT); n++; break; } }
 	}
+	// the tall coloured glass along the throne hall glows by itself, as in picture 3
+	for (const s of [-1, 1]) for (let v = 306; v < 398; v++) for (let y = 181; y < 206; y += 4) { const g = pal[get(620 + s * 33, y, v)] || '', x = 620 + s * 30; if (/stained_glass/.test(g) && get(x, y, v) < 2) { set(x, y, v, 'light[level=14,waterlogged=false]'); n++; } }
 	console.log('lamps behind windows', n);
 };

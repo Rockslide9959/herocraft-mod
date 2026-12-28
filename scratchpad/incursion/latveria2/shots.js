@@ -2,8 +2,9 @@
 const night = { night: 1, region: [430, 80, 250, 700, 319, 700], moon: [-.1, .55, -.8] }, townlight = { region: [290, 70, 520, 620, 170, 820] };
 const inside = { region: [430, 140, 280, 680, 319, 515] };
 module.exports = {
-	h1_throne: { eye: [620.5, 173.5, 352], look: [620.5, 183, 304], fov: 78, ...inside },
-	h2_hall: { eye: [628, 194, 396], look: [612, 182, 320], fov: 88, ...inside },
+	h3_near: { throne: 1, eye: [620.5, 174.5, 324], look: [620.5, 178.5, 304], fov: 60, ...inside },
+	h1_throne: { throne: 1, eye: [620.5, 173.8, 347], look: [620.5, 180.5, 304], fov: 54, ...inside },
+	h2_hall: { throne: 1, eye: [620.5, 174, 394], look: [620.5, 186, 306], fov: 72, ...inside },
 	h3_great: { eye: [512, 175, 470], look: [560, 174, 450], fov: 88, ...inside },
 	h4_library: { eye: [571, 187, 358], look: [545, 174, 330], fov: 88, ...inside },
 	h5_chapel: { eye: [475, 171, 448], look: [475, 178, 400], fov: 82, ...inside },
