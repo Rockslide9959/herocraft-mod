@@ -235,12 +235,12 @@ final class NanoSkin {
 		if (texture == null) {
 			texture = new DynamicTexture(w, w, false);
 			Minecraft.getInstance().getTextureManager().register(id, texture);
+			to = texture.getPixels(); // (at() goes on with the same texture when the Mk XII is worn next)
 		}
 		own = skin;
 		clip = of;
 		parts = built;
 		size = w / 128;
-		NativeImage to = texture.getPixels();
 		for (int y = 0; y < w; y++) {
 			for (int x = 0; x < w; x++) {
 				to.setPixelRGBA(x, y, skin.abgr(x * skin.width() / w, y * skin.width() / w));
