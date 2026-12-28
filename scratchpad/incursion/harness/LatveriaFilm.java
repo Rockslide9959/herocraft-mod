@@ -49,17 +49,17 @@ final class LatveriaFilm {
 		look("6_library", 100, 571, 187, 358, 545, 174, 330);
 		look("7_balcony", 300, 495, 197, 500, 462, 138, 600);
 		look("8_market", 300, 432.5, 93.6, 687, 452, 112, 600);
-		look("9_street", 100, 453.5, 0, 741, 448, 98, 712);
+		look("9_street", 100, 425.5, 0, 752, 446, 114, 680);
 		look("10_town_air", 200, 330, 190, 830, 440, 90, 660);
 		look("11_road", 300, 540.5, 0, 960, 520, 100, 900);
 		look("12_edge", 400, 560, 170, 1090, 540, 110, 960);
 		look("13_lab_door", 300, 620.5, 88, 536, 620.5, 84, 515);
 		at(5, () -> cmd("time set 18000"));
 		look("14_night", 200, 548, 150, 625, 556, 212, 420);
-		look("15_street_night", 200, 453.5, 0, 741, 448, 98, 712);
+		look("15_street_night", 200, 425.5, 0, 752, 446, 114, 680);
 		at(5, () -> server(p -> {
 			ServerLevel l = LatveriaSite.home(p.server);
-			BlockPos hall = BlockPos.containing(Latveria.at(l, Latveria.places(l).hall())).below(), road = BlockPos.containing(Latveria.at(l, new Vec3(453.5, 0, 741))).below();
+			BlockPos hall = BlockPos.containing(Latveria.at(l, Latveria.places(l).hall())).below(), road = BlockPos.containing(Latveria.at(l, new Vec3(425.5, 0, 752))).below();
 			boolean stays = !l.setBlock(hall, Blocks.DIRT.defaultBlockState(), 3);
 			System.out.println("[HARNESS] street " + l.getBlockState(road) + ", castle keeps " + stays + " " + l.getBlockState(hall) + ", wrong before anything happened " + LatveriaGuard.healNow(l));
 			l.explode(null, road.getX(), road.getY() + 1, road.getZ(), 6, net.minecraft.world.level.Level.ExplosionInteraction.TNT);
@@ -200,7 +200,7 @@ final class LatveriaFilm {
 		});
 		if (!what.endsWith("throne")) {
 			fly("a_flying_in", 900, new double[][] { { 0, 640, 215, 1010, 560, 140, 640 }, { 110, 560, 185, 850, 540, 150, 560 }, { 210, 440, 165, 720, 545, 185, 440 }, { 310, 425, 200, 560, 556, 205, 420 }, { 420, 520, 245, 545, 560, 205, 400 }, { 520, 660, 230, 560, 580, 195, 410 } });
-			fly("c_walk_through_doomstadt", 300, new double[][] { { 0, 452, 0, 792, 451, 97, 770 }, { 60, 451, 0, 776, 448, 98, 752 }, { 120, 447, 0, 760, 453, 99, 738 }, { 180, 453, 0, 742, 449, 100, 718 }, { 240, 449, 0, 722, 438, 102, 700 }, { 300, 438, 0, 704, 432, 104, 680 }, { 350, 432, 0, 689, 445, 112, 620 }, { 420, 431, 0, 686, 490, 160, 500 }, { 500, 430.5, 0, 683, 508, 180, 480 } });
+			fly("c_walk_through_doomstadt", 300, new double[][] { { 0, 412, 0, 802, 416, 98, 780 }, { 60, 416, 0, 784, 421, 99, 762 }, { 130, 421, 0, 764, 432, 106, 730 }, { 200, 427, 0, 746, 442, 114, 690 }, { 270, 433, 0, 726, 450, 118, 670 }, { 330, 438, 0, 707, 452, 120, 640 }, { 380, 440, 0, 692, 470, 140, 580 }, { 440, 436, 0, 688, 500, 170, 500 }, { 520, 432, 0, 687, 515, 190, 470 } });
 			at(5, () -> server(p -> {
 				ServerLevel l = LatveriaSite.home(p.server);
 				Vec3 b = Latveria.at(l, Latveria.places(l).balcony());
@@ -208,7 +208,7 @@ final class LatveriaFilm {
 			}));
 			at(200, () -> server(p -> {
 				ServerLevel l = (ServerLevel) p.level();
-				Vec3 b = Latveria.at(l, new Vec3(488.5, 187, 513.5));
+				Vec3 b = Latveria.at(l, new Vec3(488.5, 187, 512.5));
 				var doom = com.projecthero.mod.incursion.IncursionItems.DOOM.create(l);
 				doom.setNoAi(true);
 				doom.moveTo(b.x, b.y, b.z, 25, 5);

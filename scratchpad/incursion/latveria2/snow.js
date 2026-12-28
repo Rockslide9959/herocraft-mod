@@ -1,8 +1,18 @@
-// Snow on roofs, walls and ledges of everything that is built: on a full block a few layers, on a roof's stairs it fills the step.
+// Snow on roofs, walls and ledges of everything that is built. On a roof it lies thick, in big soft patches: the eaves, the ridge and the ground round a chimney stay bare. On flat stone it is a few layers.
 'use strict';
-const C = require('./core.js'), { N, grid, col, HI, LOW, pal, S, set, noise, hash, T, top } = C;
+const C = require('./core.js'), { grid, col, HI, LOW, pal, S, set, get, noise, hash, T, top, DIR } = C;
 exports.build = () => {
-	const R = [[430, 270, 690, 625], [290, 535, 720, 1000]], OPEN = /lantern|torch|campfire|rod|chain|bars|fence|_wall$|wall\[|snow|water|leaves|glass|banner|slab\[type=top|door|sign|bed|carpet|candle|statue|pane|light|head|flower|bush|crop|farmland|hay|bell|button|lever|^air$|_pane|trapdoor|ladder/;
-	for (const [u0, v0, u1, v1] of R) for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) { const o = col(u, v) * HI; let y = HI - 1; while (y >= 0 && grid[o + y] < 2) y--; if (y < 0) continue; const h = C.groundAt(u, v) - LOW; if (y <= h || y > HI - 4) continue; const n = pal[grid[o + y]], q = noise(u * .06 + 9, v * .06) * .6 + noise(u * .21, v * .21 + 4) * .4; if (OPEN.test(n)) continue; const Y = y + LOW; if (/copper|cloth/.test(n) && q < .62) continue;
-		if (/stairs\[.*half=bottom/.test(n)) { if (q > .5 && C.get(u, Y - 1, v) > 1) set(u, Y, v, `snow[layers=${3 + Math.min(4, (q - .5) * 16 | 0)}]`); } else if (/slab/.test(n)) continue; else if (/stairs/.test(n) || !/\[/.test(n)) { const walk = top[col(u, v)] === T.STREET || /floor|pav/.test(n); if (q > (walk ? .6 : .46) && grid[o + y + 1] === 0) set(u, Y + 1, v, `snow[layers=${1 + Math.min(3, (q - .46) * 12 + hash(u, 1, v) | 0)}]`); } }
+	const R = [[430, 270, 690, 625], [290, 535, 720, 1000]], OPEN = /lantern|torch|campfire|rod|chain|bars|fence|_wall$|wall\[|snow|water|leaves|glass|banner|slab|door|sign|bed|carpet|candle|statue|pane|light|head|flower|bush|crop|farmland|hay|bell|button|lever|^air$|trapdoor|ladder|bricks$|wool/;
+	const ROOF = /^@slate|^@copper|^deepslate_tile_stairs|^(dark_oak|spruce)_(planks|stairs)|^polished_blackstone_brick|^mud_brick|^cobbled_deepslate/, SNOW = S('snow_block');
+	const patch = (u, y, v) => noise(u * .075 + y * .03 + 3, v * .075 - y * .03) * .66 + noise(u * .2 + 11, v * .2 + y * .08) * .34, side = Object.values(DIR), open = (u, y, v) => { const g = get(u, y, v); return g ? g === 1 : y > C.groundAt(u, v); };
+	const put = []; for (const [u0, v0, u1, v1] of R) for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) {
+		const o = col(u, v) * HI; let y = HI - 1; while (y >= 0 && grid[o + y] < 2) y--; if (y < 0) continue; const h = C.groundAt(u, v) - LOW; if (y <= h || y > HI - 4) continue; const n = pal[grid[o + y]]; if (OPEN.test(n)) continue; const Y = y + LOW;
+		if (ROOF.test(n) && !/half=top/.test(n)) {
+			const steep = !/stairs/.test(n), least = steep ? .55 : .5, eaves = open(u, Y - 1, v) && open(u, Y - 2, v), warm = [-2, 0, 2].some(a => [-2, 0, 2].some(b => (a || b) && /brick_wall|campfire/.test(C.name(u + a, Y + 3, v + b) || ''))); if (eaves || warm) continue;
+			for (let k = 0; k < 7; k++) { const q = Y - k, m = pal[get(u, q, v)]; if (!m || !ROOF.test(m) || k && !side.some(([a, b]) => open(u + a, q, v + b))) break; if (patch(u, q, v) > least + (/copper/.test(m) ? .14 : 0)) put.push([u, q, v]); }
+			continue;
+		}
+		if (/stairs/.test(n)) continue; if (/copper|cloth/.test(n)) continue; const q = noise(u * .06 + 9, v * .06) * .6 + noise(u * .21, v * .21 + 4) * .4, walk = top[col(u, v)] === T.STREET || /floor|pav/.test(n); if (q > (walk ? .6 : .46) && grid[o + y + 1] === 0) set(u, Y + 1, v, `snow[layers=${1 + Math.min(3, (q - .46) * 12 + hash(u, 1, v) | 0)}]`);
+	}
+	for (const [u, y, v] of put) set(u, y, v, SNOW);
 };

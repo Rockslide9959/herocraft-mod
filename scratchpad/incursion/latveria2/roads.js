@@ -3,7 +3,7 @@
 const C = require('./core.js'), L = require('./land.js'), { T, col, hgt, top, inn, set, hash } = C, { A } = require('./places.js');
 exports.build = G => {
 	G.st = L.dress();
-	G.main = L.road([[545, 1090], [542, 1010], [540, 975], [552, 930], [548, 880], [512, 840], [474, 815], [452, 792]], 2.6);
+	G.main = L.road([[545, 1090], [542, 1010], [540, 975], [552, 930], [548, 880], [512, 842], [470, 822], [432, 812], [414, 791]], 2.6);
 	// up the hill: as far out as the hill is high there
 	const P = [], low = 86, a0 = 2.5, turns = 1.36; for (let i = 0; i <= 160; i++) { const t = i / 160, h = C.lerp(low, L.HT, Math.min(1, t * 1.02)), r = L.spurR(h, 84) + 2.2 * (1 - t), a = a0 - turns * 6.283 * t; P.push([L.SPUR[0] + Math.cos(a) * r, L.SPUR[1] + Math.sin(a) * r, h]); } G.up = L.road(P, 2.6, T.ROAD, { shoulder: 4 });
 	for (let v = 606; v < 676; v++) for (let u = A - 34; u < A + 36; u++) if (L.spur(u, v) < 26.4) { hgt[col(u, v)] = L.HT * 8; top[col(u, v)] = T.YARD; }

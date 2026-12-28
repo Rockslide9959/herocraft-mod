@@ -10,7 +10,7 @@ exports.build = () => {
 	const W = [[611, 497], [560, 501], [522, 501], [492, 492], [462, 478], [451, 436], [449, 392], [455, 334], [474, 298], [520, 286], [572, 285], [660, 292], [667, 340], [668, 400], [664, 474], [640, 497]], top_ = [180, 180, 178, 178, 176, 178, 182, 180, 182, 184, 184, 180, 178, 180, 182];
 	for (let i = 0; i < W.length - 1; i++) rampart(W[i], W[i + 1], top_[i], { out: -1 });
 	tower(462, 478, 7, 190, { roof: 27, win: 150, belt: 184, bands: [178] }); tower(450, 414, 5, 187, { crown: 1, win: 150, bands: [176] }); tower(454, 344, 6, 206, { roof: 27, win: 158, belt: 200, bands: [180, 194] });
-	tower(474, 299, 10, 232, { roof: 43, win: 166, belt: 223, bands: [186, 206, 219], dormers: 1, roofmat: '@slate' }); turret(485, 307, 2.6, 214, 9, 14); tower(521, 287, 6, 214, { crown: 1, roof: 15, win: 164, bands: [190] }); tower(570, 286, 5, 236, { roof: 26, win: 168, belt: 229, bands: [200, 222] });
+	tower(474, 299, 9, 218, { roof: 38, win: 166, belt: 209, bands: [186, 205], dormers: 1, roofmat: '@slate' }); turret(484, 306, 2.4, 202, 9, 14); tower(521, 287, 6, 214, { crown: 1, roof: 15, win: 164, bands: [190] }); tower(570, 286, 5, 236, { roof: 26, win: 168, belt: 229, bands: [200, 222] });
 	tower(662, 294, 8, 212, { crown: 1, roof: 20, win: 150, bands: [184, 204] }); tower(669, 356, 5, 196, { roof: 21, win: 150, belt: 190 }); tower(668, 420, 4, 188, { crown: 1, win: 150 }); tower(663, 478, 8, 202, { roof: 33, win: 146, belt: 194, bands: [180, 190], dormers: 1 });
 	// towers that climb out of the cliff below the balcony's left (picture 1)
 	tower(529, 509, 6, 180, { roof: 28, win: 122, belt: 173, bands: [150, 168] }); tower(549, 512, 4, 158, { roof: 19, win: 118, belt: 152, bands: [148] }); tower(574, 508, 5, 190, { crown: 1, win: 130, bands: [168] }); tower(474, 497, 4, 160, { roof: 18, win: 124, belt: 154 });
@@ -28,14 +28,14 @@ exports.build = () => {
 	for (let v = 316; v < 392; v += 15) { dormer(u0 + 7, eave + 9, v, 'west', 6, 4); dormer(u1 - 7, eave + 9, v, 'east', 6, 4); }
 	for (const u of [592, 599, 606, 634, 641, 648]) buttress(u, v0, 'north', 171, 204, { deep: 3, pin: 6 });
 	// its front: a rose window over the door, slim windows beside it, stepped gable
-	front(u0, u1, v1, ridge); tower(586, 401, 6, 238, { roof: 33, win: 176, belt: 230, bands: [198, 212, 227], y0: 160 }); tower(655, 401, 5, 224, { roof: 25, win: 176, belt: 217, bands: [198, 212], y0: 160 }); tower(585, 300, 4, 228, { roof: 20, win: 176, belt: 222, bands: [212], y0: 160 }); tower(655, 300, 5, 216, { crown: 1, roof: 13, win: 176, bands: [198], y0: 160 });
+	front(u0, u1, v1, ridge); tower(586, 401, 5, 234, { roof: 30, win: 176, belt: 226, bands: [198, 212, 223], y0: 160 }); tower(655, 401, 5, 224, { roof: 25, win: 176, belt: 217, bands: [198, 212], y0: 160 }); tower(585, 300, 4, 228, { roof: 20, win: 176, belt: 222, bands: [212], y0: 160 }); tower(655, 300, 5, 216, { crown: 1, roof: 13, win: 176, bands: [198], y0: 160 });
 	// ---- the needle: a square keep, corner turrets, a drum, the highest spire of the land
-	const ku = 536, kv = 404; shell(ku - 16, kv - 16, ku + 16, kv + 16, Y, 246, '@wall', { clear: false, thick: 3, courses: [184, 200, 216, 232] }); for (let v = kv - 13; v <= kv + 13; v++) for (let u = ku - 13; u <= ku + 13; u++) for (let y = Y; y < 246; y++) set(u, y, v, 'air');
-	for (const f of ['north', 'south', 'east', 'west']) { for (const a of [-15, -6, 5, 14]) { const [x, z] = side(ku, kv, f, a, 16); buttress(x, z, f, Y, a === -6 || a === 5 ? 226 : 240, { deep: a === -6 || a === 5 ? 2 : 3, pin: 0 }); } for (const [i, y] of [187, 203, 219, 234].entries()) for (const a of i === 3 ? [-10, 0, 10] : [-10, 10, 0]) { const [x, z] = side(ku, kv, f, a, 16); lancet(x, y, z, f, a ? 1 : 3, i === 3 ? 8 : 10, { thick: 3 }); } }
-	box(ku - 17, 247, kv - 17, ku + 17, 247, kv + 17, '@trim'); box(ku - 16, 246, kv - 16, ku + 16, 246, kv + 16, '@floor'); for (let i = -18; i <= 18; i++) for (const [u, v, f] of [[ku + i, kv - 18, 'south'], [ku + i, kv + 18, 'north'], [ku - 18, kv + i, 'east'], [ku + 18, kv + i, 'west']]) { put(u, 247, v, '@wall'); put(u, 246, v, st(f, 'top')); set(u, 248, v, '@wall'); if ((i + 40) % 4 < 2) { set(u, 249, v, '@wall'); set(u, 250, v, 'deepslate_tile_slab[type=bottom]'); } }
-	for (const [a, b, h, q] of [[-16, -16, 10, 22], [16, -16, 14, 24], [-16, 16, 17, 27], [16, 16, 11, 22]]) turret(ku + a, kv + b, 3.6, 246, h, q);
-	round(ku, kv, 11, 248, 272, '@wall', 8.6); round(ku, kv, 12, 254, 254, '@trim', 10); round(ku, kv, 12.4, 271, 272, '@wall', 10); round(ku, kv, 12, 270, 270, '@trim', 10); for (const f of ['north', 'south', 'east', 'west']) for (const a of [-5, 0, 5]) { const [x, z] = side(ku, kv, f, a, a ? 10 : 11); lancet(x, 257, z, f, 1, 10, { thick: 2, lit: 1 }); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .39; const x = Math.round(ku + Math.cos(a) * 12.4), z = Math.round(kv + Math.sin(a) * 12.4); box(x, 248, z, x, 268, z, '@trim'); pinnacle(x, 273, z, 6); }
-	cone(ku, kv, 12.6, 273, 42); M.dormers(ku, kv, 10.4, 277); for (const y of [288, 299]) round(ku, kv, 12.6 * Math.pow(1 - (y - 273) / 42, 1.1) + .7, y, y, '@copper', 12.6 * Math.pow(1 - (y - 273) / 42, 1.1) - .6);
+	const ku = 536, kv = 404; shell(ku - 13, kv - 13, ku + 13, kv + 13, Y, 246, '@wall', { clear: false, thick: 3, courses: [184, 200, 216, 232] }); for (let v = kv - 10; v <= kv + 10; v++) for (let u = ku - 10; u <= ku + 10; u++) for (let y = Y; y < 246; y++) set(u, y, v, 'air');
+	for (const f of ['north', 'south', 'east', 'west']) { for (const a of [-12, -5, 4, 11]) { const [x, z] = side(ku, kv, f, a, 13); buttress(x, z, f, Y, a === -5 || a === 4 ? 226 : 240, { deep: a === -5 || a === 4 ? 2 : 3, pin: 0 }); } for (const [i, y] of [187, 203, 219, 234].entries()) for (const a of [-8, 0, 8]) { const [x, z] = side(ku, kv, f, a, 13); lancet(x, y, z, f, a ? 1 : 3, i === 3 ? 8 : 10, { thick: 3 }); } }
+	box(ku - 14, 247, kv - 14, ku + 14, 247, kv + 14, '@trim'); box(ku - 13, 246, kv - 13, ku + 13, 246, kv + 13, '@floor'); for (let i = -15; i <= 15; i++) for (const [u, v, f] of [[ku + i, kv - 15, 'south'], [ku + i, kv + 15, 'north'], [ku - 15, kv + i, 'east'], [ku + 15, kv + i, 'west']]) { put(u, 247, v, '@wall'); put(u, 246, v, st(f, 'top')); set(u, 248, v, '@wall'); if ((i + 40) % 4 < 2) { set(u, 249, v, '@wall'); set(u, 250, v, 'deepslate_tile_slab[type=bottom]'); } }
+	for (const [a, b, h, q] of [[-13, -13, 7, 19], [13, -13, 11, 21], [-13, 13, 14, 24], [13, 13, 8, 19]]) turret(ku + a, kv + b, 2.8, 246, h, q);
+	round(ku, kv, 8, 248, 272, '@wall', 5.6); round(ku, kv, 9, 254, 254, '@trim', 7); round(ku, kv, 9.4, 271, 272, '@wall', 7); round(ku, kv, 9, 270, 270, '@trim', 7); for (const f of ['north', 'south', 'east', 'west']) for (const a of [-3, 0, 3]) { const [x, z] = side(ku, kv, f, a, a ? 7 : 8); lancet(x, 257, z, f, 1, 10, { thick: 2, lit: 1 }); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .39; const x = Math.round(ku + Math.cos(a) * 9.4), z = Math.round(kv + Math.sin(a) * 9.4); box(x, 248, z, x, 268, z, '@trim'); pinnacle(x, 273, z, 6); }
+	cone(ku, kv, 9.4, 273, 42); M.dormers(ku, kv, 7.4, 277); for (const y of [288, 299]) round(ku, kv, 9.4 * Math.pow(1 - (y - 273) / 42, 1.1) + .7, y, y, '@copper', 9.4 * Math.pow(1 - (y - 273) / 42, 1.1) - .6);
 	// ---- the west: great hall, chapel, library, chambers, the wing along the court
 	shell(508, 438, 575, 476, Y, 196, '@wall', { courses: [180] }); gable(508, 438, 575, 476, 197, 'u', 1.35, { wall: '@wall' }); for (let u = 518; u < 572; u += 10) { buttress(u, 476, 'south', Y, 193, { pin: 5 }); buttress(u, 438, 'north', Y, 193, { pin: 5 }); } for (let u = 523; u < 572; u += 10) { lancet(u, 177, 476, 'south', 3, 14, {}); lancet(u, 177, 438, 'north', 3, 14, {}); if (u % 20 < 10) dormer(u, 203, 473, 'south', 5, 4); }
 	lancet(508, 178, 457, 'west', 5, 16, {}); round(508, 457, 0, 170, 170, '@wall'); turret(508, 438, 3, 190, 9, 17); tower(575, 477, 5, 208, { roof: 24, win: 176, belt: 201, bands: [196], y0: 160 });
@@ -49,9 +49,20 @@ exports.build = () => {
 	hearth();
 	// tall glass and blind arches on the court's bare walls
 	lancet(575, 180, 457, 'east', 7, 20, { thick: 2, glass: stained }); for (const v of [443, 471]) lancet(575, 178, v, 'east', 1, 12, { thick: 2 });
+	cliff();
 	// weather: lighter and older stone in patches, so no wall is one colour
 	const W0 = S('@wall'), P0 = S('@wallpale'), O0 = S('@wallold'); for (let v = 270; v < 625; v++) for (let u = 430; u < 690; u++) for (let y = 100; y < 319; y++) { if (get(u, y, v) !== W0) continue; const n = noise((u + v) * .11 + 5, y * .085) * .65 + noise((u - v) * .19, y * .2 + 30) * .35; if (n > .62) set(u, y, v, P0); else if (n < .33) set(u, y, v, O0); }
 };
+/** The rock shows: below the walls whatever stands on the cliff is stone grown over by it, paler than the castle, with dark clefts and ledges. */
+function cliff() {
+	const built = new Set(['@wall', '@base', '@trim', '@wallold', '@wallpale'].map(S)), own = [[529, 509, 9], [549, 512, 7], [574, 508, 8], [474, 497, 7], [A, 504, 30]];
+	for (let v = 262; v < 545; v++) for (let u = 420; u < 700; u++) {
+		const e = L.crag(u, v); if (e < -26 || e > 42) continue; const mine = own.some(([a, b, r]) => Math.hypot(u - a, v - b) < r), edge = 146 + noise(u * .09, v * .09) * 18, g = C.groundAt(u, v);
+		if (!mine) for (let y = 70; y < edge; y++) if (built.has(get(u, y, v))) set(u, y, v, dark(u, y, v) ? '@cleft' : '@cliff');
+		let low = g; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) low = Math.min(low, C.groundAt(u + a, v + b)); if (g - low > 1) for (let y = Math.max(72, low); y < Math.min(g, 166); y++) if (!get(u, y, v) && !dark(u, y, v)) set(u, y, v, '@cliff');
+	}
+}
+const dark = (u, y, v) => noise((u + v) * .11, y * .035 + (u - v) * .06) * .7 + noise(u * .3 + y * .05, v * .3) * .3 < .37;
 const G_ = {}; exports.G = G_;
 const stained = (a, q, t) => q > t - 3 ? 'lime_stained_glass' : (q % 7 === 3 && Math.abs(a) === 1) ? 'yellow_stained_glass' : (q + Math.abs(a) * 2) % 9 === 0 ? 'orange_stained_glass' : (q >> 2) + a & 1 ? 'green_stained_glass' : 'lime_stained_glass', church = (a, q) => (q + a * a) % 5 === 0 ? 'purple_stained_glass' : (q + a) % 3 === 0 ? 'yellow_stained_glass' : 'blue_stained_glass';
 exports.stained = stained;
@@ -73,8 +84,8 @@ function front(u0, u1, v, ridge) {
 }
 /** The round balcony of picture 1 and its door. */
 function balcony(u, v) {
-	const cv = v + 19, y = 186, r = 10; for (let z = v + 9; z <= cv + r + 1; z++) for (let x = u - r - 1; x <= u + r + 1; x++) { const l = Math.hypot(x - u, Math.max(0, z - cv)), t = Math.hypot(x - u, z - v); if (l > r + .4 || t < 12.6) continue; set(x, y, z, l > r - .7 ? '@trim' : '@floor'); for (let q = y - 1; q > y - 14; q--) { const k = (y - q) * .85; if (l < r - k) set(x, q, z, l > r - k - 1.2 && q % 3 === 0 ? '@trim' : '@wall'); } if (l > r - .6) set(x, y + 1, z, Math.round(Math.atan2(z - cv, x - u) * r) % 5 ? 'polished_blackstone_brick_wall' : '@trim'); }
-	for (const a of [-1, 1]) { const x = u + a * r, z = cv + 1; box(x - 1, y - 2, z - 1, x + 1, y + 3, z + 1, '@wall'); box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, '@trim'); set(x, y + 5, z, 'soul_lantern[hanging=false]'); }
+	const cv = v + 19, y = 186, r = 12; for (let z = v + 9; z <= cv + r + 1; z++) for (let x = u - r - 1; x <= u + r + 1; x++) { const l = Math.hypot(x - u, Math.max(0, z - cv)), t = Math.hypot(x - u, z - v); if (l > r + .4 || t < 12.6) continue; set(x, y, z, l > r - .7 ? '@trim' : '@floor'); for (let q = y - 1; q > y - 14; q--) { const k = (y - q) * .85; if (l < r - k) set(x, q, z, l > r - k - 1.2 && q % 3 === 0 ? '@trim' : '@wall'); } if (l > r - .9) set(x, y + 1, z, '@parapet'); }
+	for (const a of [-1, 1]) { const x = u + a * r, z = cv + 1; box(x - 1, y - 2, z - 1, x + 1, y + 3, z + 1, '@wall'); box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, '@parapet'); set(x, y + 5, z, 'soul_lantern[hanging=false]'); }
 	for (let z = v + 10; z <= v + 14; z++) for (let a = -3; a <= 3; a++) for (let q = 0; q < 8 - Math.abs(a) * .9; q++) { const rim = Math.abs(a) === 3 || q > 6.4 - Math.abs(a) * .9; if (get(u + a, y + 1 + q, z) > 1 || z < v + 13) set(u + a, y + 1 + q, z, rim ? '@trim' : 'air'); }
 }
 /** The bridge: slim piers, pointed arches, a parapet with lamps, a gatehouse at the far end. */

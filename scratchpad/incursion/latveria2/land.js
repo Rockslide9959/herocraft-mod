@@ -18,10 +18,10 @@ function land() {
 		const wu = u + (noise(u * .02, v * .02 + 40) - .5) * 40, wv = v + (noise(u * .02 + 70, v * .02) - .5) * 40, [dv] = segDist(VALLEY, wu, wv), tn = town(u, v);
 		const m = smooth(-10, 95, dv), north = smooth(620, 330, v), rg = ridge(wu * .0085 + 3, wv * .0085 + 11);
 		let low = 84 + fbm(u * .02, v * .02) * 9 + smooth(0, 60, dv) * 10; if (tn > -40) low = lerp(low, 84 + 8 * Math.exp(-(((u - 415) / 62) ** 2) - (((v - 655) / 62) ** 2)), smooth(-40, -4, tn));
-		const ec = crag(u, v); let h = low + m * lerp(.5, 1, smooth(25, 170, ec)) * (.1 + .9 * far) * (26 + (142 + 26 * north) * Math.pow(rg, 1.25) + 26 * fbm(u * .03, v * .03 + 7) + 7 * (noise(u * .16, v * .16) - .5));
-		if (h > 262) h = 262 + (h - 262) * .45;
+		const ec = crag(u, v); let h = low + m * lerp(.14, 1.02, smooth(40, 270, ec)) * (.1 + .9 * far) * (26 + (142 + 26 * north) * Math.pow(rg, 1.25) + 26 * fbm(u * .03, v * .03 + 7) + 7 * (noise(u * .16, v * .16) - .5));
+		if (h > 205) h = 205 + (h - 205) * .42;
 		// the castle's rock: sheer, with ledges and needles beside it
-		const e = ec; if (e < 40) { const f = clamp(e / 30), fall = Math.pow(f, .55), jag = (noise(u * .13 + 20, v * .13) - .42) * 34 * smooth(1, 9, e) * (1 - smooth(20, 40, e)) + (noise(u * .3, v * .3) - .5) * 7 * smooth(0, 5, e); const s = e <= 0 ? HT : lerp(HT, low - 2, fall) + jag; h = Math.max(e <= 0 ? HT : h, s); if (e <= 0) h = HT; }
+		const e = ec; if (e < 40) { const f = clamp(e / 22), fall = Math.pow(f, .4), jag = (noise(u * .13 + 20, v * .13) - .46) * 30 * smooth(1, 9, e) * (1 - smooth(20, 40, e)) + (noise(u * .3, v * .3) - .5) * 7 * smooth(0, 5, e); const s = e <= 0 ? HT : lerp(HT, low - 2, fall) + jag; h = Math.max(e <= 0 ? HT : h, s); if (e <= 0) h = HT; }
 		const sp = spur(u, v); if (sp < 90) h = Math.max(h, spurH(sp + (sp > 30 ? (noise(u * .11, v * .11) - .5) * 5 : 0), low)); if (sp < 27) h = HT;
 		// the gorge under the bridge stays open
 		if (v > 523 && v < 556 && u > 520 && u < 740) h = Math.min(h, 84 + smooth(700, 740, u) * 40 + Math.max(0, 527 - v) * 5 + Math.max(0, v - 551) * 6);
