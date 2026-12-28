@@ -945,12 +945,12 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(g + 130, () -> key(mc, V, false, false));
 		at(t, () -> cmd(mc, String.format("fill %d %d %d %d %d %d air", base.getX() - 2, base.getY(), base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() + 1)));
 		t += 4;
-		int e = t;
+		int m = t;
 		t = move(mc, t, "Wheel: Magnetic Pulse (tap; the right one wears iron)", ArmourySpec.W_X_PULSE, V, false, 2, 40, b(8, 4, 4), b(0, 1, -5), -1.5, -4, 1.5, -4);
-		at(e + 2, () -> server(mc, p -> MOBS.get(1).setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE))));
-		at(t + 2, () -> server(mc, p -> MOBS.forEach(e -> { // 400 health counts as a boss, and a boss can't be pulled
-			e.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
-			e.setHealth(60f);
+		at(m + 2, () -> server(mc, p -> MOBS.get(1).setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE))));
+		at(t + 2, () -> server(mc, p -> MOBS.forEach(husk -> { // 400 health counts as a boss, and a boss can't be pulled
+			husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+			husk.setHealth(60f);
 		})));
 		t = move(mc, t, "Wheel: Magnetic Pulse (held)", ArmourySpec.W_X_PULSE, V, false, 34, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
 		int d = t;
