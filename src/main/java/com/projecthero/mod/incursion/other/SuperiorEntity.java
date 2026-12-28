@@ -127,7 +127,7 @@ public class SuperiorEntity extends Monster {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 1800).add(Attributes.MOVEMENT_SPEED, 0.36).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.ARMOR, 6)
+		return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 2400).add(Attributes.MOVEMENT_SPEED, 0.36).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.ARMOR, 6)
 				.add(Attributes.STEP_HEIGHT, 1.2).add(Attributes.ATTACK_DAMAGE, 8);
 	}
 
@@ -720,7 +720,7 @@ public class SuperiorEntity extends Monster {
 			return;
 		}
 		if (!high && Math.abs(up) < 2.4 && arms() > 0 && !armed(last)) { // his feet, fists or webs were first: the arms next
-			int m = d < 6.5 ? random.nextFloat() < 0.65f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.35f ? SKEWER : -1;
+			int m = d < 6.5 ? random.nextFloat() < 0.8f ? armMove() : -1 : d < 16 && may(SKEWER) && random.nextFloat() < 0.35f ? SKEWER : -1;
 			if (m >= 0) {
 				moved = false;
 				begin(level, m, t);

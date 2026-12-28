@@ -357,9 +357,7 @@ final class SuperiorActs {
 		if (films) {
 			at(5, () -> IncursionFilm.film("fight_" + hero + (fly ? "_air" : ""), 1, 14));
 			at(1300, IncursionFilm::stop);
-			at(5, SuperiorActs::report);
-			at(5, () -> mc.stop());
-			return;
+			at(5, () -> server(p -> p.server.tickRateManager().setTickRate(20))); // and on to the end, to see how long it takes
 		}
 		for (int i = 0; i < 150; i++) {
 			at(50, () -> {
