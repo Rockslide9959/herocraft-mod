@@ -103,7 +103,9 @@ edge under the light.
 | `OtherEarth` | Coming and going, guarded city, his answer, throwing players out, rewards at the end, `/otherearth` |
 | `OtherPlan`, `OtherPainter`, `OtherGenerator` | The city, made with the City's public planner and painter; nothing in `city/` is changed. A new Incursion = a new city further out |
 | `SuperiorEntity` | His fight (three stages) and his help. Never saved; `IncursionState` keeps answer, health left and time down |
-| `SuperiorWebEntity`, `SpiderBotEntity` | Web shot, bomb, net and mine; the three kinds of robots |
+| `WebPaths` | Where he can swing: a free curve, something real to fix the web to, a wall or roof to land on. No state |
+| `SuperiorWebEntity`, `SpiderBotEntity` | Web shot, bomb, net, mine and the web that ties; the three kinds of robots |
+| client `RoofGlow` | The glowing roof and its beam: drawn, no blocks, so older Earths have it too. Houses round the arrival square hide the roof, so `hidden()` draws its edge and beam through them (`Hex.through`, no depth test) from 30 blocks on. On while `OtherEarth.GUIDED` (synced) is set: until he has answered |
 | `WebTrap`, `WebBarPayload` | The bar to break free. Part 6 uses it for the theft: `WebTrap.wrap(player, whatHappensWhenLost)` |
 | `SuperiorSuitItem`, `SuperiorArmsItem`, `SuperiorGear` | What players get, and what it does by itself |
 | `OtherScenes`, client `SuperiorFx` | Scenes 6a and 6b, in the previews' numbers |
@@ -111,8 +113,21 @@ edge under the light.
 | client `Strands`, `OtherClient` | Webs and solid one-colour shapes; suit, arms on players, web bar, the sign, the Earths in the sky |
 
 - The answer is thrown once per Incursion (`superiorHelpsChance`), when the first player reaches the roof of the laboratory.
-- He dodges four blows in a row, then is open for 3 s. Two sides at once, wide blasts and his own attacks get through. One blow takes at most
+- Arriving says only where to go ("Go to the glowing rooftop"), never whose Earth it is, and only until he has answered. It comes 50 ticks after arriving (before that the loading screen hides it), and they are turned towards the roof.
+- **How he moves.** Between two attacks he nearly always swings to another place (`changesPlace`): a wall (`PERCH`, the arms hold and climb it),
+  a roof, or straight into `KICK`, `SWOOP` (through somebody) or `ZIP`. The thread always ends on a block or on the sign. The other hand may shoot.
+- **Flyers** (`aloft`: nothing within 3.2 blocks under them): `ZIP` up along a web, `AIR` (three blows), `SLAM` (their flight is switched off once, they
+  can take off again at once; 14 more damage if they hit the ground). At most one `AIR` in 4.5 s. A shield or a wall stops the web, 30 damage knock him off.
+- **Webs** never come more than twice in a row, and what takes the ground from under somebody's feet has a shared pause (`controlAt`).
+- **Arms** come out when the fight begins and are gone out of fights. Stage 2 adds `JAM`, `SKEWER`, `HIDE`, mines; stage 3 is faster, adds `BLOSSOM`, and arms break off.
+- **Spider-Bots** from the third second of the fight on, 1 + stage at a time, at most 2 + 2 x stage + further players, never over 8; gone when he is beaten.
+- He dodges four blows in a row, then is open for 3 s. Two sides at once, wide blasts and his own attacks get through, but after 40 health (more
+  with more players) without an opening he twists away for a moment, and an opening ends after 95. One blow takes at most
   26 health, 48 while he is open. The attack he has seen most is dodged more easily until it changes.
+- Why he hardly swung, webbed or fought in the air before (until 2026-12-28): he swung only if his target was more than 15 blocks away or 4.5 above him
+  and he stood on the ground with nothing else to do; against a flyer that swing ended on the ground *below* them, so he went up and down without
+  ever attacking; every dodge cut off what he was doing, so against somebody quick he did nothing but dodge; and beams and blasts all got through with
+  no limit, so his 900 health were gone before the webs, arms and robots of the later stages had a turn.
 - A blow that would kill a visitor while he is hostile throws them home with everything they carry; back in after 60 s.
 - Beaten = down for 20 minutes, then he gets up. Gifts once per player, ever (`superior_rewarded`).
 - Settings: `otherEarth`, `superiorHelpsChance`, `superiorHealth`, `superiorHealthPerExtraFighter`, `superiorAllyHealth`.
@@ -120,6 +135,9 @@ edge under the light.
 ## Test runs
 `scratchpad/incursion/play.sh "<modes>" <out>`: `acts` (scenes), `moves` (Doom outside), `waves` (the defence played), `castle` (witches, scene 13,
 stages 3 and 4), `siege` (the castle played).
+
+His fight: `spmoves` (each move), `spglow` (the roof from everywhere), `spfight:<kryptonian|sentry|thor>[:fly][:film]` (a scripted hero with that power fights him; the
+log says how long he lasted and what he did). S tiers call a hit off and deal themselves a smaller one, so `Entity.hurt` says "missed": `SuperiorEntity.strike` looks at their health instead (they lose at least 22% of the hit, others 33%).
 
 Battleworld: `bwscenes` (scenes, every place, the camp's screens), `bwwar`, `bwgod`, `bwsave` (compares every block, chest and animal of the
 old world before, during and after, with a restart in the middle).
