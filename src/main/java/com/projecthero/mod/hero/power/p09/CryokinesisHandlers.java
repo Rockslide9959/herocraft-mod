@@ -121,7 +121,7 @@ public final class CryokinesisHandlers {
 	private static final int FALL_GRACE_TICKS = 3 * 20;
 
 	// ---- Z: Glacier Spikes / Absolute Zero ----
-	public static final float SPIKES_DAMAGE = 15.0f; // v0.17.7 City (was 16)
+	public static final float SPIKES_DAMAGE = 16.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final int SPIKES_FROST = 2;
 	public static final int SPIKES_LENGTH = 12;
 	public static final double ZERO_RADIUS = 8.0;
@@ -137,12 +137,12 @@ public final class CryokinesisHandlers {
 	// ---- C: Ice Blade / Shatter ----
 	public static final float BLADE_DAMAGE = 11.0f; // v0.17.7 City: a 12 bare-handed swing (was +8)
 	public static final double SHATTER_RADIUS = 10.0;
-	public static final float SHATTER_DAMAGE = 15.0f; // v0.17.7 City: 15, 30 on the frozen (was 20 / 40)
+	public static final float SHATTER_DAMAGE = 20.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0 -- 40 on the frozen
 
 	// ---- v0.16.6 hold moves (HoldTap: hold the key 0.6 s), see CryoHoldMoves ----
 	/** R held: Ice Javelin -- pierces up to 4, 15 damage + 3 Frost each. */
 	public static final float COST_JAVELIN = 25.0f;
-	public static final float JAVELIN_DAMAGE = 15.0f; // v0.17.7 City (was 18)
+	public static final float JAVELIN_DAMAGE = 18.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final int JAVELIN_FROST = 3;
 	public static final int JAVELIN_PIERCE = 4;
 	public static final int JAVELIN_CD = 6 * 20;

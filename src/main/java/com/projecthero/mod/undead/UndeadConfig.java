@@ -137,7 +137,7 @@ public final class UndeadConfig {
 	public static final float CRESCENT_DAMAGE = 11f;
 	public static final double CRESCENT_REACH = 4.5;
 	public static final int CRESCENT_COOLDOWN = 35;
-	public static final float GREAT_CRESCENT_DAMAGE = 15f; // v0.17.7 City tier: was 18 (old G, no key since the v0.17.3 kit)
+	public static final float GREAT_CRESCENT_DAMAGE = 18f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15 -- no key since the v0.17.3 kit
 	public static final double GREAT_CRESCENT_RANGE = 18.0;
 	public static final int GREAT_CRESCENT_COOLDOWN = 300;
 
@@ -196,7 +196,7 @@ public final class UndeadConfig {
 	public static final int VORTEX_PIERCE = 3;
 	public static final int VORTEX_COOLDOWN = 80;
 	/** The head hits hardest of the thrown parts (tester: "the head throw makes sense for more damage"); the Head Launch too. */
-	public static final float HEAD_BULLET_DAMAGE = 15f; // v0.17.7 City tier: was 18 (no key since the v0.17.3 kit)
+	public static final float HEAD_BULLET_DAMAGE = 18f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15 -- no key since the v0.17.3 kit
 	public static final double HEAD_SPEED = 1.5;
 	public static final int HEAD_BULLET_COOLDOWN = 160;
 
@@ -260,7 +260,7 @@ public final class UndeadConfig {
 	public static final int VULCAN_SHOTS = 10;
 	public static final float VULCAN_DAMAGE = 4f;
 	public static final int VULCAN_COOLDOWN = 60;
-	public static final float DEAD_BLADE_DAMAGE = 15f; // v0.17.7 City tier: was 22 (Victor, off)
+	public static final float DEAD_BLADE_DAMAGE = 22f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15 -- Victor, off
 	public static final double DEAD_BLADE_REACH = 5.5;
 	public static final int DEAD_BLADE_COOLDOWN = 80;
 	public static final double DEAD_ROAD_RANGE = 32.0;

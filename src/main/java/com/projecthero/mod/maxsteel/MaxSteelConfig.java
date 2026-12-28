@@ -82,8 +82,8 @@ public final class MaxSteelConfig {
 
 	// ---------------- Ability 1: Turbo Blast ----------------
 
-	/** v0.14.2: 10 -> 15 per tap. v0.17.7 City tier: 15 -> 12 (it has a 0.45 s recharge). */
-	public static final float BLAST_DAMAGE = 12f;
+	/** v0.14.2: 10 -> 15 per tap. Has a 0.45 s recharge. */
+	public static final float BLAST_DAMAGE = 15f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 12
 	public static final float BLAST_COST = 4f;
 	public static final int BLAST_COOLDOWN_TICKS = 9; // 0.45 s
 	/** v0.14.2: a 2 s charge in three stages (see {@link #BLAST_STAGES}); held this long it is fully charged. */
@@ -93,8 +93,8 @@ public final class MaxSteelConfig {
 	/** Charge stages -- each one crossed plays a rising cue and grows the orb in the hand (fractions of a full charge). */
 	public static final float[] BLAST_STAGES = { 0.34f, 0.67f, 1.0f };
 	/** v0.14.2: 22 -> 34 at a full charge (damage climbs from {@link #BLAST_DAMAGE} with the charge). */
-	/** v0.17.7 City tier: 34 -> 22 (the charge lifts it past the ability range; the burst is half: 11). */
-	public static final float CHARGED_BLAST_MAX_DAMAGE = 22f;
+	/** The burst is half: 17. */
+	public static final float CHARGED_BLAST_MAX_DAMAGE = 34f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 22
 	public static final float CHARGED_BLAST_MAX_COST = 16f;
 	/** v0.14.2: 2.5 -> 3.5; a full charge detonates for half its damage on everything around the hit. */
 	public static final double CHARGED_BLAST_BURST_RADIUS = 3.5;
@@ -191,9 +191,9 @@ public final class MaxSteelConfig {
 	public static final int CANNON_OVERHOLD_TICKS = 30;
 	public static final float CANNON_MIN_COST = 18f;
 	public static final float CANNON_FULL_COST = 60f;
-	/** v0.17.7 City tier: 16-45 -> 15-28 (its biggest hit: a full 3 s charge). */
-	public static final float CANNON_MIN_DAMAGE = 15f;
-	public static final float CANNON_FULL_DAMAGE = 28f;
+	/** 16 at a tap, 45 (its biggest hit) at a full 3 s charge. */
+	public static final float CANNON_MIN_DAMAGE = 16f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
+	public static final float CANNON_FULL_DAMAGE = 45f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 28
 	/** Fraction of the beam damage dealt to everything caught in the detonation at its end. */
 	public static final float CANNON_AOE_FRACTION = 0.45f;
 	/** v0.17.7 City tier: the detonation never hits for less than this (the ability floor). */

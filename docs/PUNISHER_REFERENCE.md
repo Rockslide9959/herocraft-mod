@@ -2,7 +2,8 @@
 
 > **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
 
-> **v0.17.7 Street-tier balance pass:** damage / toughness numbers below are superseded where they differ -- see docs/POWER_TIERS_REFERENCE.md.
+> **v0.18.11 (user: old strengths back):** the v0.17.7 Street-tier numbers are undone wherever they were lower, and the per-hit limit
+> is gone. Where a number below differs, [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md) wins.
 
 Hero-Tier power, peer of Thor / Tony Stark / Spider-Man / Max Steel. The Punisher is **not**
 superhuman: everything comes from firearms, explosives, tactical gear and training. Built across

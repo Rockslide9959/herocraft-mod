@@ -335,8 +335,8 @@ public class IncursionDoomEntity extends Monster {
 
 	/** Who has hurt him, and when. */
 	private final java.util.Map<UUID, Long> busy = new java.util.HashMap<>();
-	/** How long somebody keeps him busy after a hit, and what he gets back every second while only one does. */
-	public static final int BUSY = 200;
+	/** How long somebody keeps him busy after a hit (whoever falls has two minutes to come back), and what he gets back every second while only one does. */
+	public static final int BUSY = 2400;
 	public static final float MENDS = 0.002f;
 	private long told = -10000;
 	/** What each of them has done to his field, and when ({@link Might#field}). */

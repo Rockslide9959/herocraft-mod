@@ -454,7 +454,7 @@ public final class LaserVisionHandlers {
 	private static void firePiercingBlast(AbilityContext ctx) {
 		ServerPlayer p = ctx.player();
 		ServerLevel level = ctx.level();
-		float dmg = 15f; // v0.17.7 City (was 29)
+		float dmg = 29f; // v0.18.11 (user: old strengths back): the tiers had 15
 		int pierce = 4;
 		Vec3 start = p.getEyePosition();
 		Vec3 dir = p.getLookAngle();
@@ -656,7 +656,7 @@ public final class LaserVisionHandlers {
 				ClipContext.Fluid.NONE, p));
 		Vec3 end = bhr.getType() == HitResult.Type.BLOCK ? bhr.getLocation() : start.add(dir.scale(RANGE));
 		LaserBeams.send(level, p, start, end, LaserBeamPayload.KIND_SWEEP, 2);
-		float dmg = 13f; // v0.17.7 City (was 14.4)
+		float dmg = 14.4f; // v0.18.11 (user: old strengths back): the tiers had 13
 		double len = start.distanceTo(end);
 		for (double d = 0.5; d <= len; d += 1.0) {
 			for (LivingEntity e : AbilityHelpers.enemiesAround(p, start.add(dir.scale(d)), 1.0)) {

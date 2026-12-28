@@ -186,7 +186,7 @@ public final class SizeHandlers {
 		PowerToggles.modifier(p, Attributes.ATTACK_DAMAGE, ATK, atk, AttributeModifier.Operation.ADD_VALUE);
 		PowerToggles.modifier(p, Attributes.ENTITY_INTERACTION_RANGE, REACH, reach, AttributeModifier.Operation.ADD_VALUE);
 		PowerToggles.modifier(p, Attributes.STEP_HEIGHT, STEP, step, AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(p, Attributes.MAX_HEALTH, HP, Math.min(hp, com.projecthero.mod.hero.HeroConfig.get().mutationMaxBonusHealth), AttributeModifier.Operation.ADD_VALUE); // v0.17.7 City: +16 at most
+		PowerToggles.modifier(p, Attributes.MAX_HEALTH, HP, hp, AttributeModifier.Operation.ADD_VALUE);
 		PowerToggles.modifier(p, Attributes.JUMP_STRENGTH, JUMP, jump, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 		if (f == Form.TINY) {
 			p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, 1, false, false, false));

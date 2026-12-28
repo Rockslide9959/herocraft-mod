@@ -139,7 +139,7 @@ public final class WaterHandlers {
 	/** Hold R -- Water Dragon. */
 	public static final float COST_DRAGON = 25.0f;
 	public static final double DRAGON_RANGE = 30.0;
-	public static final float DRAGON_DAMAGE = 15.0f; // v0.17.7 City (was 20)
+	public static final float DRAGON_DAMAGE = 20.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final int DRAGON_CD = 8 * 20;
 	/** Hold G -- Whirlpool (8 across). */
 	public static final float COST_WHIRLPOOL = 35.0f;

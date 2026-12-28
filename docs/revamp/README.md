@@ -29,10 +29,10 @@ R, G, X, Z, V, C are the six ability keys as before. New:
 | Strength + Flight | Meteor Slam | rocket up, crash down: 26 in a 6-block crater | 40 s |
 | Durability + Size | Colossus Stomp | 24 in a ring that grows with your size | 40 s |
 | Geokinesis + Strength | Boulder Barrage | three boulders hurled forward | 30 s |
-| Speed + Electrokinesis | Thunder Sprint | 14-block lightning dash, 15 + heavy slow on the path (v0.17.7: was 18) | 30 s |
+| Speed + Electrokinesis | Thunder Sprint | 14-block lightning dash, 18 + heavy slow on the path | 30 s |
 | Water + Electrokinesis | Storm Surge | electrified tidal ring, 25 + slow (v0.17.7: was 22) | 35 s |
-| Cryokinesis + Water | Glacier Flood | 15 + freeze + root within 8 blocks (v0.17.7: was 16) | 35 s |
-| Pyrokinesis + Flight | Comet Dash | burn 16 blocks forward, 15 + ignite (v0.17.7: was 16) | 30 s |
+| Cryokinesis + Water | Glacier Flood | 16 + freeze + root within 8 blocks | 35 s |
+| Pyrokinesis + Flight | Comet Dash | burn 16 blocks forward, 16 + ignite | 30 s |
 | Wind + Pyrokinesis | Fire Tornado | burning vortex at your aim, pulls enemies in for 6 s | 45 s |
 | Energy Absorption + Laser | Solar Lance | 40-block, 30-damage beam | 40 s |
 | Shadow + Teleportation | Umbral Leap | vanish up to 28 blocks, blind + hit near the landing | 25 s |
@@ -47,6 +47,9 @@ R, G, X, Z, V, C are the six ability keys as before. New:
 - `hero/power/ComboMoves` — the Sneak+N combos.
 
 ## v0.17.7 City tier
+
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it and the shared limits below (30 a hit, 50% reduction, +16 health) are gone; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](../OLD_STRENGTHS_V01811.md). The tables below are history.
 
 The user placed Mutation in the **City** tier (`PowerRank`, `docs/POWER_TIERS_REFERENCE.md`): melee 11-14, abilities 11-15,
 ultimates 25-30, toughness about netherite (40-50% off a hit), at most +16 max health. Only the 13 enabled mutations

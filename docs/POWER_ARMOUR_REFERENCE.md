@@ -1,6 +1,7 @@
 # Power Armour (v0.17.5) — reference
 
-> **v0.17.7 Street-tier balance pass:** damage / toughness numbers below are superseded where they differ -- see docs/POWER_TIERS_REFERENCE.md.
+> **v0.18.11 (user: old strengths back):** the v0.17.7 Street-tier numbers are undone wherever they were lower, and the per-hit limit
+> is gone. Where a number below differs, [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md) wins.
 
 Design: `docs/POWER_ARMOUR_DESIGN.md` (approved 2026-11-16). A **Secondary power** you only have while sealed in a suit.
 

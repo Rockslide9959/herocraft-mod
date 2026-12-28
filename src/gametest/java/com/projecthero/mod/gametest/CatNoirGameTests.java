@@ -391,21 +391,21 @@ public class CatNoirGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.17.7 City tier: a baton hit lands in the City ability range, and nothing a move deals goes past MAX_HIT (30). */
+	/** v0.18.11 (user: old strengths back): the Miraculous limit of 30 a hit is gone, a big hit lands in full. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void batonHitsSitInTheCityTier(GameTestHelper helper) {
+	public void batonHitsLandInFull(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = cat(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 100);
+		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 200);
 		pump(helper, p);
 		helper.assertTrue(com.projecthero.mod.miraculous.catnoir.CatNoirCombat.strike(p, z, p.position(), CatNoirConfig.EXTEND_DAMAGE, 0.0, 0.0), "the hit lands");
-		float taken = 100f - z.getHealth();
+		float taken = 200f - z.getHealth();
 		helper.assertTrue(taken >= 11f - EPS && taken <= 15f + EPS, "Baton Extend sits in 11-15, took " + taken);
 		z.invulnerableTime = 0;
 		float before = z.getHealth();
-		com.projecthero.mod.miraculous.catnoir.CatNoirCombat.strike(p, z, p.position(), 500f, 0.0, 0.0);
+		com.projecthero.mod.miraculous.catnoir.CatNoirCombat.strike(p, z, p.position(), 80f, 0.0, 0.0);
 		float big = before - z.getHealth();
-		helper.assertTrue(Math.abs(big - com.projecthero.mod.miraculous.MiraculousConfig.MAX_HIT) < EPS, "a 500 hit is capped at 30, took " + big);
+		helper.assertTrue(Math.abs(big - 80f) < EPS, "an 80 hit lands in full, took " + big);
 		helper.assertTrue(1.0 + com.projecthero.mod.miraculous.MiraculousConfig.MELEE_BONUS >= 11.0
 				&& 1.0 + com.projecthero.mod.miraculous.MiraculousConfig.MELEE_BONUS <= 14.0, "a bare fist hits 11-14");
 		helper.succeed();

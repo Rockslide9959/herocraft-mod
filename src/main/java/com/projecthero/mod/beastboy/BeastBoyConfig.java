@@ -58,15 +58,15 @@ public final class BeastBoyConfig {
 	// ---- The Beast (Shift+Z)
 	public static final float BEAST_COST = 100f;
 	public static final int BEAST_TICKS = 600, BEAST_COOLDOWN = 3600;
-	public static final float BEAST_SWIPE = 19f, BEAST_SLAM = 18f;
+	public static final float BEAST_SWIPE = 20f, BEAST_SLAM = 18f;
 	public static final int BEAST_SWIPE_COOLDOWN = 14, BEAST_LEAP_COOLDOWN = 40, BEAST_ROAR_COOLDOWN = 160;
 
 	// ---- the sustained forms' own moves (damage, cooldown in ticks)
-	public static final float TREX_BITE = 14f, TREX_TAIL = 13f;
+	public static final float TREX_BITE = 18f, TREX_TAIL = 13f;
 	public static final int TREX_BITE_CD = 24, TREX_TAIL_CD = 40, TREX_ROAR_CD = 160;
 	public static final float GORILLA_PUNCH = 12f, GORILLA_THROW = 11f;
 	public static final int GORILLA_PUNCH_CD = 16, GORILLA_THROW_CD = 40, GORILLA_BEAT_CD = 400, CHEST_BEAT_TICKS = 200;
-	public static final float RHINO_CHARGE = 15f, RHINO_RANGE = 8f;
+	public static final float RHINO_CHARGE = 16f, RHINO_RANGE = 8f;
 	public static final int RHINO_CHARGE_CD = 40;
 	public static final float ELEPHANT_TRUNK = 11f, ELEPHANT_STOMP = 15f;
 	public static final int ELEPHANT_TRUNK_CD = 30, ELEPHANT_STOMP_CD = 40, ELEPHANT_SPRAY_CD = 60;
@@ -89,11 +89,8 @@ public final class BeastBoyConfig {
 	/** Melee reach of the forms' bites and punches. */
 	public static final float REACH = 4f;
 
-	// ---- v0.17.7 City tier (melee 11-14, abilities 11-15, ultimate 25-30 a hit; the big forms at the top). Was: Ram 10, Pounce 8,
-	// Snake 5, Roar 6, T-Rex Bite 18 / Tail 12, Gorilla Throw 6, Rhino 16, Trunk 8, Elephant Stomp 14, Wolf 8, Hawk 5, Whale 10,
-	// The Beast swipe 20 / slam 12 (x1.4 locked chain: 28 / 16.8 -> 26.6 / 25.2). Left clicks: see the melee bonuses below.
-	/** No Beast Boy move hit goes over this, whatever the Morph Chain (and Titans Together) put on it. */
-	public static final float MAX_HIT = 30f; // v0.17.7: was PowerRank.CITY.ultimateMax (tiers removed; the user rebalances powers one by one)
+	// ---- v0.17.7 raised most of these; v0.18.11 (user: old strengths back) put The Beast's swipe 20, the T-Rex bite 18 and the
+	// Rhino charge 16 back, and a Morph Chain hit has no limit of 30 any more.
 	/** Extra left-click melee in a form (vanilla fist 1 + this). Was T-Rex 8, Beast 10, big bodies 5, Wolf / Shark / Cheetah / Ptero 2. */
 	public static final double MELEE_TREX = 13.0, MELEE_BEAST = 13.0, MELEE_BIG = 11.0, MELEE_SMALL = 10.0;
 

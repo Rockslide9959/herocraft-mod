@@ -155,7 +155,7 @@ public final class ModArmorMaterials {
 					ArmorItem.Type.HELMET, 3),
 			15,
 			SoundEvents.ARMOR_EQUIP_DIAMOND,
-			2.0f, // v0.17.7 Street tier: was 3 (diamond-level, the guide's "about diamond")
+			3.0f, // v0.18.11 (user: old strengths back): diamond-level, the v0.17.7 tiers had 2
 			0.0f,
 			() -> Ingredient.of(Items.DIAMOND));
 

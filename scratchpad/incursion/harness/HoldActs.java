@@ -119,6 +119,13 @@ final class HoldActs {
 			for (var t : new Object[] { 0 }) {
 				com.projecthero.mod.incursion.hold.HoldTest.fresh(p);
 			}
+			try { // and what the client counts
+				var f = Class.forName("com.projecthero.mod.client.incursion.HoldClient").getDeclaredField("rest");
+				f.setAccessible(true);
+				f.setInt(null, 0);
+			} catch (ReflectiveOperationException x) {
+				x.printStackTrace(System.out);
+			}
 		}));
 		IncursionFilm.at(30, () -> {
 			IncursionFilm.film("d_hulk", 1, 12);

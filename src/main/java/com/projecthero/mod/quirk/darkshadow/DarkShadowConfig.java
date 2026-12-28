@@ -45,6 +45,10 @@ public final class DarkShadowConfig {
 					"moves.fangDamage", "moves.grabSlamDamage", "moves.grabSplashDamage", "moves.novaDamage", "moves.ankhArmorMin",
 					"moves.ankhArmorMax", "moves.ankhToughness", "moves.ankhDamage", "moves.tossDamage", "moves.tossSplashDamage",
 					"moves.rampageDamage3", "moves.diveDamage")
+			// v0.18.11 (user: "the powers that were nerfed into power tiers should go back to their old strengths please"): only
+			// numbers still at the tiers' 8.5 / 8.5 / 8 / 8.5 go back; a number someone set themselves stays
+			.custom(4, "v0.18.11 Dark Shadow hits from before the tiers", (file, defaults) -> VersionedConfig.resetIfStill(file, defaults,
+					java.util.Map.of("moves.grabSlamDamage", 8.5, "moves.novaDamage", 8.5, "moves.tossDamage", 8.0, "moves.rampageDamage3", 8.5)))
 			.build();
 
 	private static DarkShadowConfig instance = new DarkShadowConfig();
@@ -167,7 +171,7 @@ public final class DarkShadowConfig {
 		public double grabHoldDistance = 2.4;
 		public double grabLift = 2.5;
 		public float grabDamage = 2f;
-		public float grabSlamDamage = 8.5f;
+		public float grabSlamDamage = 9f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 8.5
 		public double grabSplashRadius = 2.5;
 		public float grabSplashDamage = 6.5f;
 		public int grabCooldown = 80;
@@ -198,7 +202,7 @@ public final class DarkShadowConfig {
 		public int scoutCooldown = 200;
 		public double novaRadiusMin = 4.0;
 		public double novaRadiusMax = 8.0;
-		public float novaDamage = 8.5f;
+		public float novaDamage = 10f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 8.5
 		public double novaKnockback = 1.3;
 		public int novaCooldown = 300;
 		// V: Black Ankh (mode) / Shift+V: Recall
@@ -228,7 +232,7 @@ public final class DarkShadowConfig {
 		// G held past the grab: Shadow Toss
 		public int tossMaxCarry = 100;
 		public double tossSpeed = 1.7;
-		public float tossDamage = 8f;
+		public float tossDamage = 12f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 8
 		public double tossSplashRadius = 2.5;
 		public float tossSplashDamage = 6.5f;
 		/** The thrown body lands (or hits a wall) within this long, or is let go. */
@@ -236,7 +240,7 @@ public final class DarkShadowConfig {
 		// C: Abyssal Rampage -- three sweeping claw arcs in front
 		public float rampageDamage1 = 7f;
 		public float rampageDamage2 = 7f;
-		public float rampageDamage3 = 8.5f;
+		public float rampageDamage3 = 11f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 8.5
 		public double rampageReach = 5.0;
 		/** The arcs' contact ticks (matching the creature's rampage clip). */
 		public int rampageHit1 = 3;

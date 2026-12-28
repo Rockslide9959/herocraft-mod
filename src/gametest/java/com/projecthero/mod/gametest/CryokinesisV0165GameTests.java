@@ -329,7 +329,7 @@ public class CryokinesisV0165GameTests implements FabricGameTest {
 		helper.assertTrue(helper.getLevel().getEntitiesOfClass(IceSpikeEntity.class, new AABB(p.blockPosition()).inflate(14)).size() >= 6,
 				"a line of spikes (over the floor)");
 		helper.runAfterDelay(20, () -> {
-			assertNear(helper, 100 - CryokinesisHandlers.SPIKES_DAMAGE, g.getHealth(), "15 damage, once per volley");
+			assertNear(helper, 100 - CryokinesisHandlers.SPIKES_DAMAGE, g.getHealth(), "16 damage, once per volley");
 			helper.assertTrue(FrostStacks.stacks(g) == 2, "and 2 Frost, got " + FrostStacks.stacks(g));
 			helper.succeed();
 		});
@@ -449,9 +449,9 @@ public class CryokinesisV0165GameTests implements FabricGameTest {
 		FrostStacks.freezeNow(p, frozen);
 		FrostStacks.add(p, frosted, 1);
 		shiftPress(p, 6);
-		assertNear(helper, 100 - 2 * CryokinesisHandlers.SHATTER_DAMAGE, frozen.getHealth(), "double (30) against the frozen");
+		assertNear(helper, 100 - 2 * CryokinesisHandlers.SHATTER_DAMAGE, frozen.getHealth(), "double (40) against the frozen");
 		helper.assertFalse(FrostStacks.frozen(frozen), "and it bursts out of its ice");
-		assertNear(helper, 100 - CryokinesisHandlers.SHATTER_DAMAGE, frosted.getHealth(), "15 against the frosted");
+		assertNear(helper, 100 - CryokinesisHandlers.SHATTER_DAMAGE, frosted.getHealth(), "20 against the frosted");
 		assertNear(helper, 100, clean.getHealth(), "nothing for one with no ice on it");
 		assertNear(helper, 80, CryokinesisHandlers.cold(p), "20 Cold");
 		helper.succeed();

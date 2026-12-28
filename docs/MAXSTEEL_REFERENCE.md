@@ -42,6 +42,9 @@ placeholder in `MaxSteelConfig` (v0.17.7 revamp block); the user sets damage.
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 Max Steel's numbers moved into the City tier (melee 11-14, abilities 11-15, top hits up to 30). `MaxSteelConfig.MAX_HIT` 30:
 `MaxSteelDamage` re-applies any hit from a suited Max Steel above 30 at 30 (a held weapon on top of the fist bonuses, a crit), and the
 Cannon clamps its own beam. Max Steel has no Shift+Z ultimate; a full Turbo Cannon charge is its top hit.

@@ -132,7 +132,7 @@ public final class WindHandlers {
 	// ---- v0.16.6 hold moves (HoldTap: hold the key 0.6 s). Each has its own cooldown (ticks, from the cast). ----
 	/** R hold: Cyclone Blade -- one huge spinning blade of air, 3 blocks across. */
 	public static final float COST_CYCLONE = 25.0f;
-	public static final float CYCLONE_DAMAGE = 15.0f; // v0.17.7 City (was 22)
+	public static final float CYCLONE_DAMAGE = 22.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double CYCLONE_RANGE = 40.0;
 	public static final double CYCLONE_SPEED = 1.4;
 	/** Half its width: everything within 1.5 blocks of its path is cut. */
@@ -169,7 +169,7 @@ public final class WindHandlers {
 	public static final double DOWNBURST_RANGE = 24.0;
 	/** 6 blocks across. */
 	public static final double DOWNBURST_RADIUS = 3.0;
-	public static final float DOWNBURST_DAMAGE = 15.0f; // v0.17.7 City (was 18)
+	public static final float DOWNBURST_DAMAGE = 18.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final int DOWNBURST_COOLDOWN = 8 * 20;
 	private static final String[] HOLD_COOLDOWNS = { "cyclone", "suffocate", "skystep", "twin", "eye", "downburst" };
 

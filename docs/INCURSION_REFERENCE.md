@@ -167,7 +167,7 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
 |---|---|---|---|
 | Health | 2600, +50% per extra player | 2600, +1300 per extra player | 6500, +2600 from the third player on |
 | One hit takes at most | 5% | 5% (10% stunned) | 3.5% (7% open) |
-| Big hit, before armour | 38 | 29 to 50 | 32 to 54 |
+| Big hit, before armour | 38 | 29 to 50 | 30 to 50 |
 | Gets through the S tiers' defence | 20% | at least 22% | at least 25% |
 | Most of somebody's health per hit | - | 40% (20% for what ticks) | 40% (20% for what ticks) |
 
@@ -176,7 +176,9 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
 - A witch who loses 6% of her health in a short time steps away in smoke and answers with bolts. Under half her health she pauses half as long.
 - **Doom's force field** (`Might.field`), for each attacker by itself: 120 damage at once, then 12 a second (24 while he is open); of the rest 8% counts. The S tiers do about
   45 to 110 a second on paper, so without it two of them would need one to two minutes.
-- **He mends** 0.2% of his health a second while only one player has hurt him within the last 10 seconds (not while he is open).
+- **He mends** 0.2% of his health a second while only one player has hurt him within the last 2 minutes (not while he is open), so a friend who fell has time to walk back.
+- **Measured** (scripted heroes with their real powers who dodge only part of it): a witch falls to one S tier in 55 to 90 seconds, who falls none to three times. One alone against Doom: 81 to 95% of him
+  left after 3 minutes, up to 13 falls. Two: 4.5 to 6 minutes and 17 to 31 falls together. Three: 5 minutes. (Doom hit a tenth harder then: 3.6 times, now 3.3.)
 ### God Emperor Doom takes four (user, 2026-12-28)
 
 "god emporer doom needs like 4 players with powerful abilities to beat. this should be the most difficult event in the mod."
@@ -188,5 +190,19 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
 - While he is a god a blow does 2%. While he is mortal his force field works as below, running off at 24 a second, and one blow takes at most 1% of him.
 - Attacks on several at once: three smash rings, two or three beams of hexes, three rings of rot, and the four moves on the whole arena. He pauses a third less than Doom.
 - Skin: `textures/entity/incursion/god_emperor.png`, chosen by the user, with a cape in its colours (`scratchpad/incursion/make_god_cape.js`). The Doom's Armour look IV for players is unchanged.
+
+### Against the mod's other big fights
+
+Numbers from each event's config or reference; "heaviest hit" is before anybody's defence. Meant to stay the hardest event (user): raise this one when another overtakes it.
+
+| Fight | Health for one / two / four players | Heaviest hits | Through an S tier's defence | Made for |
+|---|---|---|---|---|
+| Darkseid | 3000 / 3600 / 4800 | 40 (Omega Annihilation) | what the power lets through, about 20% | 1 and up |
+| Doomsday | three lives of 3000 / 3750 / 5250 | 26 leap, 60 breaking a grab | about 20% | 1 and up |
+| Galactus | 4000 / 5000 / 7000 and his weak points | 20 | about 20% | 1 and up |
+| Thragg | 2600 / 3900 / 6500 | 38 | about 20% | 1 and up |
+| One witch | 2600 / 3900 / 6500 | 50 | at least 22% | 1, falling two to four times |
+| Doom | 6500 / 6500 / 11700, a force field against each attacker | 50 | at least 25% | 2 |
+| God Emperor Doom | 24000, only hurt for 15 seconds at a time | 66 | at least 30% | 4 |
 
 - Superman, Sentry and Thor cancel a hit and deal themselves a smaller one, so `hurt` returns false. `HeliodorEntity.strike` looks at the health instead.
