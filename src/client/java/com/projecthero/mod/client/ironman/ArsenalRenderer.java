@@ -49,6 +49,8 @@ public class ArsenalRenderer extends EntityRenderer<ArsenalEntity> {
 			case ArsenalEntity.SPRITES -> sprites(a, pose, buffers, cam, age);
 			case ArsenalEntity.NOVA -> nova(a, pose, buffers, cam, age);
 			case ArsenalEntity.MAGNET -> magnet(a, pose, buffers, at, cam, age, pt);
+			case ArsenalEntity.WAVE -> nova(a, pose, buffers, cam, age + com.projecthero.mod.ironman.ability.era1.EraFourExtremis.NOVA_CHARGE_TICKS);
+			case ArsenalEntity.PLATES -> plates(a, pose, buffers, at, age, pt, light);
 			default -> {
 			}
 		}
@@ -111,6 +113,33 @@ public class ArsenalRenderer extends EntityRenderer<ArsenalEntity> {
 		SentryAgeDraw.ball(g, m, Vec3.ZERO, r * 0.86, 8, 20, 0xFFB046, 0.16f * fade);
 		SentryAgeDraw.puff(g, m, Vec3.ZERO, cam, 1.0 + r * 0.5, 0xFFF4DC, 0.8f * fade * fade);
 		SentryAgeDraw.ring(g, m, new Vec3(0, -0.9, 0), X, Z, r * 0.8, r, 40, 0, 0xFFB046, 0f, 0xFFF4DC, 0.9f * fade);
+	}
+
+	private static final int PLATE_COUNT = 18, PLATE_OUT = 10;
+
+	/** His armour, taken apart: red and gold plates that fly out, circle him on three levels and come back at the end. */
+	private void plates(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 at, float age, float pt, int light) {
+		Entity o = a.level().getEntity(a.ownerEntityId());
+		Vec3 off = o == null ? Vec3.ZERO : o.getPosition(pt).subtract(at);
+		float k = Mth.clamp(Math.min(age / PLATE_OUT, (a.life() - age) / PLATE_OUT), 0f, 1f);
+		k = k * k * (3 - 2 * k);
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SentryAgeDraw.WHITE));
+		for (int i = 0; i < PLATE_COUNT; i++) {
+			int row = i % 3;
+			double turn = i * Math.PI * 2 / PLATE_COUNT + age * (row == 1 ? -0.34 : 0.28), r = (a.size() * (0.62 + 0.16 * row)) * k + 0.25;
+			double y = 0.45 + row * 0.62 + 0.12 * Math.sin(age * 0.2 + i);
+			pose.pushPose();
+			pose.translate(off.x + Math.cos(turn) * r, off.y + y, off.z + Math.sin(turn) * r);
+			pose.mulPose(Axis.YP.rotation((float) -turn));
+			pose.mulPose(Axis.ZP.rotationDegrees(row == 1 ? -18 : 14));
+			pose.mulPose(Axis.XP.rotationDegrees(age * (row == 1 ? 26 : -22) + i * 40));
+			float w = 0.12f + 0.05f * SentryAgeDraw.rnd(77, i), h = 0.17f + 0.08f * SentryAgeDraw.rnd(78, i);
+			boolean gold = i % 4 == 0;
+			SentryAgeDraw.box(vc, pose.last(), -0.03f, -h, -w, 0.02f, h, w, gold ? 0xD9A33A : 0xA81E1C, light);
+			SentryAgeDraw.box(vc, pose.last(), 0.02f, -h * 0.72f, -w * 0.72f, 0.04f, h * 0.72f, w * 0.72f, gold ? 0xF0C865 : 0xC83430, light);
+			SentryAgeDraw.box(vc, pose.last(), -0.035f, -h * 0.12f, -w * 1.02f, 0.045f, h * 0.12f, w * 1.02f, gold ? 0x8A2018 : 0xD9A33A, light);
+			pose.popPose();
+		}
 	}
 
 	/** Hoops running along the line between the two, towards him or away. */

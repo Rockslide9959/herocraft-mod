@@ -54,13 +54,17 @@ public final class ArmourySpec {
 	public static final String W_CONTAINMENT = "imw_containment_cage";
 	/** v0.18.11 Era IV. */
 	public static final String W_RAZOR = "imw_razor_darts", W_WHIP = "imw_chain_whip", W_COPY = "imw_liquid_copy",
-			W_WATER = "imw_form_water", W_SPACE = "imw_form_space", W_FIRE = "imw_form_fire", W_STEALTH = "imw_form_stealth", W_ANCHOR = "imw_gravity_anchor";
+			W_WATER = "imw_form_water", W_SPACE = "imw_form_space", W_FIRE = "imw_form_fire", W_STEALTH = "imw_form_stealth", W_ANCHOR = "imw_gravity_anchor",
+			// the Mk XVI Extremis's own (ExtremisArsenal)
+			W_X_CLOAK = "imw_ex_cloak", W_X_GRIPS = "imw_ex_grips", W_X_PULSE = "imw_ex_pulse", W_X_STORM = "imw_ex_storm", W_X_EMP = "imw_ex_emp",
+			W_X_LASERS = "imw_ex_lasers";
 	public static final String W_VERONICA = "imw_veronica_drop";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
 			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS, W_BARRIER_WALL, W_BARRIER_DISC, W_BARRIER_CAGE, W_GUARDIAN_LINK,
 			W_SMOKE, W_DARTS, W_DECOY_DRONE, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_SWARM, W_AIRSTRIKE, W_JACKHAMMER, W_CONTAINMENT, W_VERONICA,
-			W_RAZOR, W_WHIP, W_COPY, W_WATER, W_SPACE, W_FIRE, W_STEALTH, W_ANCHOR);
+			W_RAZOR, W_WHIP, W_COPY, W_WATER, W_SPACE, W_FIRE, W_STEALTH, W_ANCHOR,
+			W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_X_STORM, W_X_EMP, W_X_LASERS);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -299,8 +303,8 @@ public final class ArmourySpec {
 				24f, s(3), 24f,
 				25f, s(6), 18f,
 				UnibeamKind.VENTED, 22f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_SHIELD, W_LASERS),
-				150f, 12f, 0f, 0f));
+				List.of(W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_SHIELD, W_X_STORM, W_X_EMP, W_X_LASERS),
+				150f, 0f, 0f, 0f));
 		// MARK 17 BLEEDING EDGE: a nanite shield of 200
 		put(new Spec("mark_17", "im17",
 				24f, 10, 12f,

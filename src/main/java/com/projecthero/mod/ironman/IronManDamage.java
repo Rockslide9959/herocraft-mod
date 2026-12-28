@@ -91,7 +91,8 @@ public final class IronManDamage {
 		if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity && TonyStark.hasPower(attacker)) {
 			IronManComicState.onOwnerAttack(attacker);
 			scaled = amount * outgoingMultiplier(attacker, entity)
-					* com.projecthero.mod.ironman.ability.era1.EraThreeWraith.outgoing(attacker, entity, source); // v0.18.11: the first hit out of the cloak
+					* com.projecthero.mod.ironman.ability.era1.EraThreeWraith.outgoing(attacker, entity, source) // v0.18.11: the first hit out of the cloak
+					* com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.outgoing(attacker, source);
 		}
 		if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity) {
 			scaled *= com.projecthero.mod.ironman.ability.era1.EraThreeMarks.factor(attacker, entity); // v0.18.11: Ghost Net / Star Mark, the squad's hits too

@@ -36,9 +36,10 @@ public final class SuitCloak {
 			return true;
 		}
 		if (p instanceof ServerPlayer sp) {
-			return EraThreeWraith.cloakHidden(sp) || EraOneMk5Stealth.camoHidden(sp);
+			return EraThreeWraith.cloakHidden(sp) || com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.cloakHidden(sp) || EraOneMk5Stealth.camoHidden(sp);
 		}
-		return p.isInvisible() && EraOneMk5Cloak.has(IronManArmor.wornSuitId(p)); // clients are only told that they are invisible
+		String worn = IronManArmor.wornSuitId(p);
+		return p.isInvisible() && (EraOneMk5Cloak.has(worn) || com.projecthero.mod.ironman.suit.EraFour.EXTREMIS.equals(worn)); // clients are only told that they are invisible
 	}
 
 	/** Server: plays {@code event} to a cloaked wearer alone. False: they are not cloaked, so it is for everybody. */

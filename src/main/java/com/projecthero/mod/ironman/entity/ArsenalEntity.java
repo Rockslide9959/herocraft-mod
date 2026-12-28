@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
 public class ArsenalEntity extends Entity {
 	public static final int SMOKE = 0, DART = 1, DECOY = 2, WELL = 3, FLARE = 4, METEOR = 5, SWARM = 6, STRIKE = 7, BURST = 8;
 	/** The Mk XVI Extremis: waves along a way (its look only), the Nanosprites' cloud, the Full-Form Repulsor, a magnet's pull on something. */
-	public static final int SONIC = 9, SPRITES = 10, NOVA = 11, MAGNET = 12;
+	public static final int SONIC = 9, SPRITES = 10, NOVA = 11, MAGNET = 12, PLATES = 13, WAVE = 14;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
@@ -234,8 +234,14 @@ public class ArsenalEntity extends Entity {
 					IronManSounds.play(this, SoundEvents.BEE_LOOP_AGGRESSIVE, 0.5f, 1.9f);
 				}
 			}
+			case PLATES -> {
+				setPos(p.getX(), p.getY(), p.getZ());
+				if (!EraFourExtremis.SUIT.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)) || !com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.platesOut(p)) {
+					discard();
+				}
+			}
 			case NOVA, MAGNET -> setPos(p.getX(), p.getY() + (kind() == NOVA ? 1.0 : 0.0), p.getZ());
-			case BURST, SONIC -> {
+			case BURST, SONIC, WAVE -> {
 			}
 			default -> discard();
 		}

@@ -217,7 +217,7 @@ public final class EraThreeWraith {
 	}
 
 	/** A Blackout caught this player: a worn Iron Man suit loses its flight and moves for a moment. */
-	private static void jam(ServerPlayer victim) {
+	static void jam(ServerPlayer victim) {
 		String suitId = IronManArmor.wornSuitId(victim);
 		if (suitId == null || !TonyStark.hasPower(victim)) {
 			return;

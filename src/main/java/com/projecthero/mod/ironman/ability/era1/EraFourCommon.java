@@ -28,12 +28,14 @@ public final class EraFourCommon {
 	static void initialize() {
 		ServerTickEvents.END_SERVER_TICK.register(EraFourCommon::serverTick);
 		EraFourExtremis.initialize();
+		ExtremisArsenal.initialize();
 		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> !(e instanceof ServerPlayer p
 				&& EraFourGodkiller.drinksLightning(p, source)));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer p = handler.getPlayer();
 			Nanites.forget(p.getUUID());
 			EraFourExtremis.forget(p);
+			ExtremisArsenal.forget(p);
 			EraFourBleedingEdge.forget(p);
 			EraFourEndoSym.forget(p);
 			EraFourModelPrime.forget(p);
@@ -44,6 +46,7 @@ public final class EraFourCommon {
 	public static void clearSessionState() {
 		Nanites.clearSessionState();
 		EraFourExtremis.clear();
+		ExtremisArsenal.clear();
 		EraFourBleedingEdge.clear();
 		EraFourEndoSym.clear();
 		EraFourModelPrime.clear();
@@ -63,6 +66,7 @@ public final class EraFourCommon {
 			unform(p);
 		}
 		EraFourExtremis.tick(p);
+		ExtremisArsenal.tick(p);
 		EraFourBleedingEdge.tick(p);
 		EraFourEndoSym.tick(p);
 		EraFourModelPrime.tick(p);

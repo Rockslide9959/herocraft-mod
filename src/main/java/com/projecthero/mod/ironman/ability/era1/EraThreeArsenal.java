@@ -120,6 +120,13 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_FIRE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.FIRE));
 		put(ArmourySpec.W_STEALTH, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.STEALTH));
 		put(ArmourySpec.W_ANCHOR, EraFourGodkiller.ANCHOR_ENERGY, EraFourGodkiller.ANCHOR_COOLDOWN_TICKS, 0f, EraFourGodkiller::anchor);
+		// the Mk XVI's: ExtremisArsenal takes both edges of V itself (IronManArmoury.use)
+		put(ArmourySpec.W_X_CLOAK, 0f, ExtremisArsenal.CLOAK_COOLDOWN_TICKS, 0f, p -> false);
+		put(ArmourySpec.W_X_GRIPS, 0f, 0, 0f, p -> false);
+		put(ArmourySpec.W_X_PULSE, ExtremisArsenal.PULSE_ENERGY, ExtremisArsenal.PULSE_COOLDOWN_TICKS, ExtremisArsenal.PULSE_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_STORM, ExtremisArsenal.STORM_ENERGY, ExtremisArsenal.STORM_COOLDOWN_TICKS, ExtremisArsenal.STORM_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_EMP, ExtremisArsenal.EMP_ENERGY, ExtremisArsenal.EMP_COOLDOWN_TICKS, ExtremisArsenal.EMP_MACHINE_DAMAGE, p -> false);
+		put(ArmourySpec.W_X_LASERS, ExtremisArsenal.LASER_ENERGY, ExtremisArsenal.LASER_COOLDOWN_TICKS, ExtremisArsenal.LASER_DAMAGE, p -> false);
 		put(ArmourySpec.W_AIRSTRIKE, STRIKE_ENERGY, STRIKE_COOLDOWN_TICKS, STRIKE_DAMAGE, EraThreeArsenal::airstrike);
 	}
 

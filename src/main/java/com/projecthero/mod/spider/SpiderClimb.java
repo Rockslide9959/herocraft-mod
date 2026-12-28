@@ -62,6 +62,8 @@ public final class SpiderClimb {
 	public record Profile(double climbSpeed, boolean ceilings, int graceTicks, double stickyRadius) {
 		public static final Profile SPIDER_MAN = new Profile(0.235, true, 8, 0.34);
 		public static final Profile ADHESION = new Profile(0.145, true, 5, 0.22);
+		/** v0.18.11: the Mk XVI Extremis's Gravity Grips. */
+		public static final Profile GRIPS = new Profile(0.2, true, 6, 0.26);
 	}
 
 	/** v0.16.2: ticks a zip-armed grab survives the ground it was fired from. */
@@ -100,6 +102,9 @@ public final class SpiderClimb {
 		}
 		if (SpiderMan.hasPower(player)) {
 			return Profile.SPIDER_MAN;
+		}
+		if (com.projecthero.mod.ironman.ability.era1.ExtremisArsenal.gripping(player)) {
+			return Profile.GRIPS;
 		}
 		ExperimentalState st = player.getAttachedOrElse(ModAttachments.EXPERIMENTAL_STATE, null);
 		if (st == null || !st.ownedPowers.contains(SpiderMan.SPIDER_ADHESION_KEY)) {
@@ -295,7 +300,7 @@ public final class SpiderClimb {
 		// at all), or a one-off grab intent set by another ability such as a sneak + Web Zip. With no
 		// mode on and no intent, brushing a wall while running or jumping past a building does nothing.
 		// The old double-tap-jump grab gesture is gone -- it fought with Spider-Man's own double jump.
-		boolean autoStick = wallCrawlEnabled(player) || profile == Profile.ADHESION;
+		boolean autoStick = wallCrawlEnabled(player) || profile == Profile.ADHESION || profile == Profile.GRIPS;
 		if (!local.grabIntent() && !autoStick) {
 			local.reset();
 			return null;

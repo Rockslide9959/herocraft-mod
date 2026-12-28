@@ -912,6 +912,60 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 4;
 	}
 
+	/** The Mk XVI's wheel: every weapon by V. */
+	private static int extremisWheel(Minecraft mc, int t, Vec3 side, Vec3 look) {
+		int c = t;
+		t = move(mc, t, "Wheel: Cloak", ArmourySpec.W_X_CLOAK, V, false, 2, 60, side, look, 0, -3);
+		at(c + 40, () -> {
+			label = "First hit out of the cloak: x1.6";
+			System.out.println("[HARNESS] mark " + recN + " " + label);
+			key(mc, G, false, true);
+		});
+		at(c + 42, () -> key(mc, G, false, false));
+		// a wall to walk up, with a ceiling
+		int g = t;
+		t = move(mc, t, "Wheel: Gravity Grips (walk into a wall)", ArmourySpec.W_X_GRIPS, V, false, 2, 130, b(6.5, 3.5, 1.5), b(0, 3, -2));
+		at(g + 1, () -> cmd(mc, String.format("fill %d %d %d %d %d %d stone_bricks", base.getX() - 2, base.getY(), base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() - 4)));
+		at(g + 1, () -> cmd(mc, String.format("fill %d %d %d %d %d %d stone_bricks", base.getX() - 2, base.getY() + 6, base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() + 1)));
+		at(g + 12, () -> press(mc, mc.options.keyUp, true));
+		for (int i : new int[] { 30, 60, 90, 120 }) {
+			at(g + i, () -> server(mc, p -> System.out.println("[HARNESS] grips y=" + (p.getY() - base.getY()) + " z=" + (p.getZ() - base.getZ()))));
+		}
+		at(g + 126, () -> press(mc, mc.options.keyUp, false));
+		at(g + 128, () -> key(mc, V, false, true)); // off again: he drops
+		at(g + 130, () -> key(mc, V, false, false));
+		at(t, () -> cmd(mc, String.format("fill %d %d %d %d %d %d air", base.getX() - 2, base.getY(), base.getZ() - 4, base.getX() + 2, base.getY() + 6, base.getZ() + 1)));
+		t += 4;
+		int m = t;
+		t = move(mc, t, "Wheel: Magnetic Pulse (tap; the right one wears iron)", ArmourySpec.W_X_PULSE, V, false, 2, 40, b(8, 4, 4), b(0, 1, -5), -1.5, -4, 1.5, -4);
+		at(m + 2, () -> server(mc, p -> MOBS.get(1).setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE))));
+		t = move(mc, t, "Wheel: Magnetic Pulse (held)", ArmourySpec.W_X_PULSE, V, false, 34, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
+		int d = t;
+		t = move(mc, t, "Wheel: Repulsor Shield (held, takes 80, lets go)", ArmourySpec.W_SHIELD, V, false, 34, 56, side, look, 0, -4, 1.5, -5);
+		for (int i : new int[] { 16, 28 }) {
+			at(d + i, () -> server(mc, p -> {
+				p.invulnerableTime = 0;
+				p.hurt(p.damageSources().mobAttack(MOBS.get(0)), 40f);
+			}));
+		}
+		t = move(mc, t, "Wheel: Plate Storm", ArmourySpec.W_X_STORM, V, false, 2, 180, b(4.5, 3.2, 3), b(0, 1, 0), 0, -3, 2.6, 1.2, -2.6, 1);
+		int e = t;
+		t = move(mc, t, "Wheel: EMP Burst (Doombots stop)", ArmourySpec.W_X_EMP, V, false, 2, 60, b(8, 4.5, 4), b(0, 1.2, -4), 3, -6);
+		at(e, () -> server(mc, p -> {
+			for (int i = -1; i <= 1; i += 2) {
+				var bot = com.projecthero.mod.doctordoom.entity.DoomEntityTypes.DOOMBOT.create(p.serverLevel());
+				Vec3 at = b(i * 1.5, 0, -6);
+				bot.moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.serverLevel().addFreshEntity(bot);
+			}
+		}));
+		at(t - 1, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.doctordoom.entity.DoombotEntity.class, p.getBoundingBox().inflate(60)).forEach(x -> {
+			System.out.println("[HARNESS] bot hp " + x.getHealth() + "/" + x.getMaxHealth());
+			x.discard();
+		})));
+		return move(mc, t, "Wheel: Laser Array", ArmourySpec.W_X_LASERS, V, false, 2, 40, b(6, 4, 4), b(0, 1, -4), 0, -6, 5, -6, -5, -6);
+	}
+
 	/** A real Doombot is slashed and fights three husks (with their minds on) for him. */
 	private static int hacked(Minecraft mc, int t) {
 		at(t, () -> {
@@ -958,7 +1012,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				t = move(mc, t, "Shift + X  Mach 3 Punch", null, X, true, 2, 44, b(6, 2.6, -1), b(0, 1.1, -4.5), 0, -9);
 				t = move(mc, t, "C  Nanosprites", null, C, false, 2, 90, b(6.5, 4.0, 2), b(0, 1.1, -6), 0, -7, 2, -8, -2, -6);
 				t = move(mc, t, "Shift + C  Full-Form Repulsor", null, C, true, 2, 44, b(7, 4.2, 5), b(0, 1, 0), 0, -4, 4, 1, -4, 1, 0, 5);
-				t = move(mc, t, "V  Repulsor Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
+				t = extremisWheel(mc, t, side, look);
 			}
 			case "mark_17" -> {
 				t = move(mc, t, "G  Twin Hammers", null, G, false, 2, 40, side, look, 0, -3, 1.2, -3.4);
@@ -1119,6 +1173,12 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		boolean[] shift = { false, false, false, false, false, true, true, false };
 		for (int i = 0; i < seconds; i++) {
 			int k = i % keys.length, sec = i;
+			at(t + 18 + i * 20, () -> {
+				if (keys[k] == V && suit.equals("mark_16")) { // each time the next one of the wheel
+					var all = ArmourySpec.of(suit).weapons();
+					server(mc, p -> IronManArmoury.selectWeapon(p, all.get(sec / keys.length % all.size())));
+				}
+			});
 			at(t + 20 + i * 20, () -> key(mc, keys[k], shift[k], true));
 			at(t + 23 + i * 20, () -> key(mc, keys[k], shift[k], false));
 			at(t + 30 + i * 20, () -> server(mc, p -> {
