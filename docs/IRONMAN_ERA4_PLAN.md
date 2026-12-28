@@ -164,3 +164,9 @@ Not measured: the Mk XIX and XX (the run was stopped), swarms on their own, norm
 ## Skins (the user's choice)
 The user picked skin A for all five ("All A"), then gave their own for two: the Mk XVII wears "Iron Man Model 37 - Bleeding Edge Armor", the Mk XX "Iron Man Model 63" (red, gold and grey with white lights; it is no longer the black and gold suit). XVI, XVIII and XIX keep A. Sources are in `scratchpad/v0177/make_im_suits.js`. Don't swap them.
 Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, the hot colour), `IronManFlightLook.thrustColour`, the shield styles in `IronManArmoury`. Icons: `im_suit_icons.js`; damage: `make_im_battle_damage.js`.
+
+## Waiting for the user (2026-12-28)
+
+- Five different suit-ups (one per suit) and six new chest units after the films and comics (the Mk XII's too): films and pictures only, nothing in the game. Geometry, films and what each unit is based on: `scratchpad/v01811/nanotech_era/previews_v2/` (`NanoUnits.java`, `EraPreview.java`, `UNITS.md`).
+- In both, the unit rides up onto the breastplate and stays there as the suit's reactor. In the game the skin's own painted reactor must be hidden under it (seen for a moment on the Mk XX as its plates slam shut).
+- New skins of the Mk VI, XVII and XX seen in the game: worn, from inside, slim and wide, helmet open, HUD figure, inventory; Mk VI also on a dog.
