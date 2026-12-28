@@ -92,6 +92,9 @@ final class SuperiorActs {
 		for (int i = 0; i < 150; i++) { // up over the houses and once round
 			int n = i;
 			at(1, () -> {
+				if (n == 20) {
+					server(p -> p.teleportTo(p.serverLevel(), (roof.x + plan.square.getX()) / 2, roof.y + 40, (roof.z + plan.square.getZ()) / 2, 0, 0));
+				}
 				float u = Mth.clamp(n / 60f, 0, 1), w = u * u * (3 - 2 * u), a = Math.max(0, n - 40) * .02f;
 				Vec3 sq = Vec3.atBottomCenterOf(plan.square).add(0, 1.6, 0), off = sq.subtract(roof).multiply(1, 0, 1).yRot(a);
 				look(roof.add(off).add(0, sq.y - roof.y + (roof.y + 26 - sq.y) * w, 0), roof.add(0, 14, 0));
