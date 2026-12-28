@@ -12,7 +12,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 
 /**
- * v0.18.11: what the camp's market sells, and only for Doom Marks: food, blocks, tools and single abilities for somebody without a power. Nothing that
+ * v0.18.11: what the camp's market sells, and only for Doom Tokens: food, blocks, tools and single abilities for somebody without a power. Nothing that
  * gives a power, a suit or a boss's reward, no spawn eggs, nothing of an operator's. Rare goods run out and are filled up after every war.
  */
 public final class Market {

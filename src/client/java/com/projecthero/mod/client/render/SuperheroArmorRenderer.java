@@ -48,8 +48,6 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		super(new SuperheroArmorModel());
 		// v0.14.21 round two: Iron Man eyes / arc reactor / palm repulsors glow (no-op for every other set)
 		addRenderLayer(new com.projecthero.mod.client.ironman.IronManSuitGlowLayer(this));
-		// v0.18.11: a nanotech suit's chest unit is its reactor (no-op for every other set)
-		addRenderLayer(new com.projecthero.mod.client.ironman.nano.NanoUnitLayer(this));
 		// v0.17.5: the Symbiote suit's sweeping sheen, pulsing veins and eye glow (no-op for every other set)
 		addRenderLayer(new com.projecthero.mod.client.symbiote.SymbioteSuitFx.Layer(this));
 		// v0.18.11: the light pouring out of a Power Ring while a Lantern suit forms (no-op for every other set)
@@ -69,7 +67,6 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
 		String name = bone.getName();
 		if (bone.getParent() == null) {
-			com.projecthero.mod.client.ironman.nano.NanoUnitLayer.bone(poseStack, animatable, bone, isReRender);
 			com.projecthero.mod.client.ironman.IronManPlates.base(poseStack.last().pose()); // v0.18.11: what a carried plate moves in
 		}
 		// v0.17.5: a suit's own back pack (Max Steel's flight pack with its wings, the strength power pack) mounts on the outer face of a

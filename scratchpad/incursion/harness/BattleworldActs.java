@@ -226,7 +226,7 @@ final class BattleworldActs {
 		});
 		int[][] moves = { { IncursionDoomEntity.REWRITE, 130 }, { IncursionDoomEntity.ERASE, 110 }, { IncursionDoomEntity.KNEEL, 130 }, { IncursionDoomEntity.SUN, 170 } };
 		String[] names = { "god_rewrite", "god_erase", "god_kneel", "god_sun" };
-		for (int i = 0; i < 4; i++) {
+		for (int i = what.equals("bwend") ? 4 : 0; i < 4; i++) {
 			int[] m = moves[i];
 			String name = names[i];
 			at(30, () -> server(p -> {
@@ -320,6 +320,10 @@ final class BattleworldActs {
 			if (e instanceof com.projecthero.mod.incursion.entity.LoadEntity l && l.isAlive()) {
 				p.teleportTo(p.serverLevel(), l.getX(), l.getY(), l.getZ(), 180, 0);
 			}
+		}
+		if (n > 20) { // made for four now: the last blow is what is filmed here
+			d.mortal(true, 0);
+			d.setHealth(1);
 		}
 		d.invulnerableTime = 0;
 		d.hurt(p.damageSources().playerAttack(p), 60);

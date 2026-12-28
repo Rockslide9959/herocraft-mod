@@ -16,7 +16,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 
-/** v0.18.11: the items of Battleworld (Doom Marks and the three runes) and what walks and is carried there. */
+/** v0.18.11: the items of Battleworld (Doom Tokens and the three runes) and what walks and is carried there. */
 public final class BattleworldItems {
 	public static final EntityType<WarSoldierEntity> SOLDIER = entity("war_soldier", EntityType.Builder.<WarSoldierEntity>of(WarSoldierEntity::new, MobCategory.MONSTER)
 			.sized(0.6f, 1.9f).eyeHeight(1.65f).noSave().clientTrackingRange(8).build("war_soldier"));

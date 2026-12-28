@@ -1,4 +1,4 @@
-// v0.18.11 Battleworld: textures, models and blockstates of the camp, the vaults and the castle's door; Doom Marks and runes. node scratchpad/incursion/make_battleworld_assets.js
+// v0.18.11 Battleworld: textures, models and blockstates of the camp, the vaults and the castle's door; Doom Tokens and runes. node scratchpad/incursion/make_battleworld_assets.js
 const fs = require('fs'), path = require('path'), P = require('./pnglib.js');
 const A = path.join(__dirname, '../../src/main/resources/assets/projecthero/');
 const h = (x, y, s) => { let v = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1440662683)) | 0; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };

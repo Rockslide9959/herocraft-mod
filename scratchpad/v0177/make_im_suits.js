@@ -149,7 +149,7 @@ const SUITS = [
 	// Mk XVII Bleeding Edge (user's pick): "Iron Man Model 37 - Bleeding Edge Armor", https://www.planetminecraft.com/skin/iron-man-model-37-bleeding-edge-armor/  (file 19157463)
 	{ src: 'mark_17_model37', set: 'mark_17', palms: true, anywhere: true, glow: 'cyan', geo: false },
 	// Mk XVIII Endo-Sym: "Iron Man Model 50 - Superior Armor", https://www.planetminecraft.com/skin/iron-man-model-50-superior-armor/  (file 19463793)
-	{ src: 'mark_18_model50', set: 'mark_18', palms: true, geo: false },
+	{ src: 'mark_18_model50', set: 'mark_18', palms: true, geo: false, lamp: [[23, 22], [24, 22], [23, 23], [24, 23]] } /* its reactor: too blue for bright() */,
 	// Mk XIX Model Prime: "Iron Man Model 51 - Model Prime", https://www.planetminecraft.com/skin/iron-man-model-51-model-prime/  (file 16701901)
 	{ src: 'mark_19_model51', set: 'mark_19', palms: true, anywhere: true, glow: 'cyan', geo: false },
 	// Mk XX Godkiller (user's pick): "Iron Man Model 63", https://www.planetminecraft.com/skin/iron-man-model-63/  (file 14917818)
@@ -519,6 +519,7 @@ for (const s of SUITS) {
 	const { g, n } = glowmask(t, s.palms, s.recolour ? 'amber' : s.glow, lights, !!s.anywhere);
 	if (s.set === 'mark_1') mk1Lights = new Set(Object.keys(litTexels(g)));
 	t.save(path.join(RES, 'textures/armor', s.set + '.png'));
+	for (const [x, y] of s.lamp || []) g.set(x, y, t.get(x, y));
 	g.save(path.join(RES, 'textures/armor', s.set + '_glowmask.png'));
 	if (s.geo !== false) {
 	const geoFile = path.join(RES, 'geo', s.set + '.geo.json');

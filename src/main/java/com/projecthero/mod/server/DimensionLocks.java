@@ -35,7 +35,6 @@ import net.minecraft.world.phys.Vec3;
  * on the far side ({@code ServerRulesPortalMixin}), and rockets refuse to launch ({@code RocketEntity.launch}, no fuel used).</li>
  * <li>A locked Nether can't be lit ({@code ServerRulesPortalLightMixin}); a locked End's frames take no eyes
  * ({@code ServerRulesEnderEyeMixin}); a locked space caps the height at the way up ({@link #capHeight}).</li>
- * <li>v0.18.11: an Incursion shuts space in the same way for whoever isn't there yet ({@code incursion.ClosedSpace}); nobody is sent home for it.</li>
  * <li>Operators with {@code /herolock bypass} on walk straight through.</li>
  * <li>Players already inside a dimension when it's locked (or who log in there) are sent to their Overworld spawn.</li>
  * <li>A timed lock opens by itself and tells everyone "<i>Dimension</i> is now open!".</li>
@@ -102,7 +101,7 @@ public final class DimensionLocks {
 
 	/** Whether {@code dim} is shut for {@code p} (null = no player, e.g. a dispenser or spreading fire). */
 	public static boolean blocks(MinecraftServer server, ServerPlayer p, ResourceKey<Level> dim) {
-		return bypass == 0 && (p == null || !bypasses(p)) && (locked(server, dim) || com.projecthero.mod.incursion.ClosedSpace.shut(server, p, dim));
+		return bypass == 0 && (p == null || !bypasses(p)) && locked(server, dim);
 	}
 
 	/** When {@code dim} opens (epoch millis, {@link ServerRulesData#FOREVER}), or null when it's open now. */
@@ -117,14 +116,17 @@ public final class DimensionLocks {
 
 	/** "The End is locked" / "The End is locked. Opens in 2 days 3 h", or null when {@code p} may go to {@code to}. */
 	public static Component refusal(ServerPlayer p, ResourceKey<Level> to) {
-		return to == p.level().dimension() || !blocks(p.server, p, to) ? null : message(p.server, to);
+		if (bypass > 0 || to == p.level().dimension() || bypasses(p)) {
+			return null;
+		}
+		return message(p.server, to);
 	}
 
 	/** The "is locked" line for {@code dim}, or null when it's open. */
 	public static Component message(MinecraftServer server, ResourceKey<Level> dim) {
 		Long until = lockedUntil(server, dim);
 		if (until == null) {
-			return com.projecthero.mod.incursion.ClosedSpace.shut(server, null, dim) ? com.projecthero.mod.incursion.ClosedSpace.message() : null;
+			return null;
 		}
 		return until == ServerRulesData.FOREVER ? Component.translatable("projecthero.server.lock.locked", ServerRulesText.dim(dim))
 				: Component.translatable("projecthero.server.lock.opens_in", ServerRulesText.dim(dim), ServerRulesText.duration(until - clock.getAsLong()));
@@ -265,7 +267,7 @@ public final class DimensionLocks {
 	}
 
 	/** Their bed or anchor if it's in the Overworld, else the world spawn. */
-	public static void sendHome(ServerPlayer p) {
+	static void sendHome(ServerPlayer p) {
 		ServerLevel ow = p.server.overworld();
 		Vec3 at = null;
 		float yaw = p.getYRot();

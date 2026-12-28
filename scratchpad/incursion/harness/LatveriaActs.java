@@ -342,6 +342,136 @@ final class LatveriaActs {
 		}));
 	}
 
+	/** Scene 13 with one hero, with four, and with the Hulk before them. */
+	static void throneView() {
+		prepare();
+		at(10, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
+			ServerLevel l = LatveriaSite.home(p.server);
+			p.setGameMode(GameType.CREATIVE);
+			Vec3 at = inCastle(l, 120.5, 71, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(900, () -> server(p -> System.out.println("[HARNESS] in the hall " + p.position())));
+		java.util.List<ServerPlayer> all = new java.util.ArrayList<>();
+		for (String take : new String[] { "one", "four", "hulk" }) {
+			at(10, () -> server(p -> {
+				if (take.equals("four")) {
+					for (String h : new String[] { "thor", "sentry", "viltrumite" }) {
+						all.add(FightActs.more(p, h));
+					}
+				}
+				if (take.equals("hulk")) {
+					p.setAttached(com.projecthero.mod.attachment.ModAttachments.HULK_STATE, new com.projecthero.mod.hulk.data.HulkState(true, true, 60, 0, 0, -100000));
+				}
+			}));
+			at(60, () -> film("s13_" + take, 1.5, 10));
+			at(4, () -> server(p -> {
+				java.util.List<ServerPlayer> who = new java.util.ArrayList<>(all);
+				who.add(0, p);
+				ServerLevel l = p.serverLevel();
+				LatveriaScenes.Cut cut = LatveriaScenes.THRONE;
+				for (int i = 0; i < who.size(); i++) {
+					double[] r = LatveriaScenes.row(i);
+					Vec3 at = Latveria.at(l, Latveria.places(l).hall()).add(r[0], 0, r[1]), body = at.add(cut.body(0, i));
+					ServerPlayer w = who.get(i);
+					w.teleportTo(l, body.x, body.y, body.z, 180, 0);
+					Cinematics.play(w, cut, at, 180, Latveria.at(l, Latveria.places(l).hallFrame()), i, null, null);
+				}
+			}));
+			at(330, IncursionFilm::stop);
+			at(10, () -> server(p -> {
+				Cinematics.stop(p);
+				all.forEach(Cinematics::stop);
+			}));
+		}
+		at(20, () -> mc.stop());
+	}
+
+	/** One blow of his that would kill whoever stands there. */
+	private static void deadly(String what) {
+		server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			var d = com.projecthero.mod.incursion.latveria.LatveriaCastle.doom(l);
+			System.out.println("[HARNESS] " + what + ": before " + p.position() + " doom " + (d != null) + " step " + LatveriaDefence.step() + " spared " + p.getAttached(LatveriaDefence.SPARED));
+			p.invulnerableTime = 0;
+			p.hurt(d != null ? l.damageSources().mobAttack(d) : l.damageSources().generic(), 5000);
+			System.out.println("[HARNESS] " + what + ": alive " + p.isAlive() + " scene " + Cinematics.scene(p) + " spared " + p.getAttached(LatveriaDefence.SPARED) + " machine " + com.projecthero.mod.incursion.machines.Machines.carried(p));
+		});
+	}
+
+	private static void stands(String what) {
+		server(p -> {
+			ServerLevel l = LatveriaSite.home(p.server);
+			Vec3 at = inCastle(l, 120.5, 71, 100);
+			var m = com.projecthero.mod.incursion.IncursionState.get(p.server).machines;
+			System.out.println("[HARNESS] " + what + ": alive " + p.isAlive() + " at " + p.position() + " in the land " + Latveria.in(p) + " hp " + p.getHealth() + " diamonds " + p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) + " lying in the hall " + l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(40)).size() + " machine " + m.where[0] + " " + m.at[0] + " scene " + Cinematics.scene(p) + " screen " + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()) + " his health " + com.projecthero.mod.incursion.IncursionState.get(p.server).doomLeft);
+		});
+	}
+
+	private static void intoTheHall() {
+		server(p -> {
+			Cinematics.stop(p);
+			ServerLevel l = LatveriaSite.home(p.server);
+			p.setGameMode(GameType.SURVIVAL);
+			Vec3 at = inCastle(l, 120.5, 71, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		});
+	}
+
+	/** Thrown out once, killed the second time, thrown out again after ten minutes. */
+	static void twice() {
+		prepare();
+		at(10, () -> server(p -> {
+			p.setAttached(LatveriaDefence.SEEN, true);
+			p.setAttached(com.projecthero.mod.incursion.latveria.LatveriaCastle.SEEN, true);
+			ServerLevel l = LatveriaSite.home(p.server);
+			com.projecthero.mod.incursion.latveria.LatveriaCastle.force(l, com.projecthero.mod.incursion.latveria.LatveriaCastle.THRONE);
+			p.setGameMode(GameType.CREATIVE);
+			p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+			Vec3 at = inCastle(l, 120.5, 71, 112);
+			p.teleportTo(l, at.x, at.y, at.z, 180, 0);
+		}));
+		at(900, () -> intoTheHall());
+		at(300, () -> server(p -> Cinematics.stop(p)));
+		at(60, () -> deadly("first blow"));
+		at(40, () -> film("k1_thrown_out", 1.5, 10));
+		at(260, IncursionFilm::stop);
+		at(60, () -> stands("after the first"));
+		at(20, () -> intoTheHall());
+		at(300, () -> server(p -> {
+			Cinematics.stop(p);
+			try {
+				var c = com.projecthero.mod.incursion.machines.Machines.class.getDeclaredField("CARRIER");
+				c.setAccessible(true);
+				((java.util.UUID[]) c.get(null))[0] = p.getUUID();
+				com.projecthero.mod.incursion.IncursionState.get(p.server).machines.where[0] = (byte) com.projecthero.mod.incursion.machines.MachineState.CARRIED;
+				p.setAttached(com.projecthero.mod.incursion.machines.Machines.CARRIES, 1);
+			} catch (Throwable x) {
+				x.printStackTrace(System.out);
+			}
+		}));
+		at(60, () -> deadly("second blow"));
+		at(30, () -> {
+			shot("k2_killed");
+			stands("dead");
+		});
+		at(60, () -> mc.player.respawn());
+		at(80, () -> {
+			mc.setScreen(null);
+			stands("after the second");
+		});
+		at(260, () -> stands("a while later"));
+		at(5, () -> intoTheHall());
+		at(300, () -> server(p -> {
+			Cinematics.stop(p);
+			p.setAttached(LatveriaDefence.SPARED, p.server.overworld().getGameTime() - LatveriaDefence.SPARES);
+		}));
+		at(60, () -> deadly("ten minutes later"));
+		at(300, () -> stands("after the third"));
+		at(20, () -> mc.stop());
+	}
+
 	static void castle() {
 		prepare();
 		at(10, () -> server(p -> {
