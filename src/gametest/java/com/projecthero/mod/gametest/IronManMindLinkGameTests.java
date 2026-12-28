@@ -118,6 +118,31 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 		done(h, p);
 	}
 
+	/** Its weapons, each pressed for one message only, with another one right behind it in the same tick. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void everyPressIsAShot(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		stands(h, p, OTHER, 4, 1);
+		var husk = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.HUSK, new BlockPos(4, 2, 6));
+		husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
+		husk.setHealth(400f);
+		h.assertTrue(MindLink.start(p), "in it");
+		int[] flags = { com.projecthero.mod.network.IronManDroneInputPayload.FIRE, com.projecthero.mod.network.IronManDroneInputPayload.ROCKETS, com.projecthero.mod.network.IronManDroneInputPayload.UNIBEAM };
+		float[] last = { 400f };
+		for (int i = 0; i < 3; i++) {
+			int n = i;
+			h.runAfterDelay(5 + 25 * i, () -> {
+				Vec3 to = husk.position().add(0, 1, 0).subtract(IronManDrones.linkedDrone(p).getEyePosition());
+				float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance()));
+				last[0] = husk.getHealth();
+				IronManDrones.onInput(p, new com.projecthero.mod.network.IronManDroneInputPayload(0f, 0f, yaw, pitch, flags[n]));
+				IronManDrones.onInput(p, new com.projecthero.mod.network.IronManDroneInputPayload(0f, 0f, yaw, pitch, 0));
+			});
+			h.runAfterDelay(27 + 25 * i, () -> h.assertTrue(husk.getHealth() < last[0] - 5f, "shot " + n + " hits: " + last[0] + " " + husk.getHealth()));
+		}
+		h.runAfterDelay(85, () -> done(h, p));
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theOneHeLooksAtComesFirst(GameTestHelper h) {
 		ServerPlayer p = tony(h, true);

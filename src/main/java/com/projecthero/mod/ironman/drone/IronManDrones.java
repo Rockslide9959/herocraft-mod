@@ -304,7 +304,8 @@ public final class IronManDrones {
 
 	// ------------------------------------------------------------------ link
 
-	private static void onInput(ServerPlayer player, IronManDroneInputPayload in) {
+	/** (public for the gametests) */
+	public static void onInput(ServerPlayer player, IronManDroneInputPayload in) {
 		IronManDroneEntity d = linkedDrone(player);
 		if (d != null) {
 			d.acceptInput(in);

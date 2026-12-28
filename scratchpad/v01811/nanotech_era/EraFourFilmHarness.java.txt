@@ -56,6 +56,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static final AbilitySlot R = AbilitySlot.SLOT_1, G = AbilitySlot.SLOT_2, X = AbilitySlot.SLOT_3, Z = AbilitySlot.SLOT_4, V = AbilitySlot.SLOT_5, C = AbilitySlot.SLOT_6;
 	private static float lockPitch = 0f;
+	private static boolean aimMind;
 	private static String suit = "mark_16", parts = "", label = "";
 	private static boolean createdWorld, fighting;
 	private static int waitTicks, inWorldTicks;
@@ -988,6 +989,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			at(t + 2, () -> server(mc, p -> MOBS.forEach(m -> {
 				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
 				m.setHealth(60f);
+				m.setNoAi(false); // one without can't be moved at all
+				m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
 			})));
 			t = move(mc, t, held ? "Wheel: Magnetic Pulse (held)" : "Wheel: Magnetic Pulse (tap)", ArmourySpec.W_X_PULSE, V, false, held ? 34 : 2, 50, b(8, 4, 4), b(0, 1, -5), 0, -9, 4, -7, -4, -7);
 		}
@@ -1080,7 +1083,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 66, () -> stick = new float[] { 0f, 0f, 0f });
 		at(t + 80, () -> {
 			label = "Through its eyes: Repulsor, rockets (G), Unibeam (Z)";
-			lockPitch = 9f;
+			aimMind = true;
 			camPos = null;
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> System.out.println("[HARNESS] linked " + com.projecthero.mod.ironman.extremis.MindLink.linked(p)));
@@ -1095,7 +1098,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 167, () -> key(mc, Z, false, false));
 		at(t + 190, () -> {
 			log(mc, "mind");
-			lockPitch = 0f;
+			aimMind = false;
 		});
 		at(t + 195, () -> {
 			label = "His body is hit: he is pulled back, the suit flies to its spot";
@@ -1469,6 +1472,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 		var me = mc.player;
 		float yaw = 180f, pitch = lockPitch;
+		if (aimMind && com.projecthero.mod.client.ironman.IronManDroneClient.piloting() && mc.getCameraEntity() != null) { // from the suit he is in
+			Vec3 to = b(0, 1.0, -26).subtract(mc.getCameraEntity().getEyePosition());
+			yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+			pitch = (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance()));
+		}
 		if (fighting) {
 			LivingEntity near = null;
 			for (var e : mc.level.entitiesForRendering()) {

@@ -123,3 +123,15 @@ Previews first. The build uses plain stand-ins until the user says yes.
 - The `IronManSentryEntity` becomes an `IronManDroneEntity` with `mind()` set, with the same four stacks; `standUp()` is the only way back and makes it the same suit again, which flies back to its spot, mode or saved order.
 - Kit: that suit's own Repulsor Blast (click or R), three rockets (G, 16 each, 5 s), Unibeam (Z, 45, 10 s). It takes damage 1:1, as when it stands guard.
 - His body stays in the armour it wears, with nothing extra. The link breaks on: V or C, any hit on him, death, another dimension, logging out, a dampener or EMP, too far away, or the suit breaking (then it stays where it broke). After a restart the suit stands there again.
+
+## Test fights (2026-12-28, measured in a game)
+A script stood in the fight, used a move every second and never dodged; the wearer was healed all the time, so this shows the suit, not whether a player survives.
+
+| Fight | Integrity left | Reactor left | Blows that would have killed the wearer |
+|---|---|---|---|
+| Three Viltrumite soldiers, 90 s, no virus | 96% (2118 of 2200) | 49% (1185 of 2400) | none |
+| Thragg, 90 s, no virus | 93% (2041) | 54% (1304) | 1 |
+| Thragg, 45 s, with the virus | 99% (2183, repairs itself) | 74% (1776) | 1 |
+
+So the plates hold far longer than the nanites of the Mk XVII; what ends a fight in this suit is the wearer's own health, or the reactor after about 3 minutes of moves without a break.
+The shield on the wheel is the same shared weapon the other suits have, so it is called Energy Shield there too (the plan: Repulsor Shield); what it stops comes back out as a blast only here.

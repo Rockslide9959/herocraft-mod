@@ -126,6 +126,9 @@ public class IronManDroneEntity extends Entity {
 	private float inForward;
 	private float inStrafe;
 	private int inFlags;
+	/** Presses since the last tick: two messages can arrive in one tick, and the later one must not swallow a shot. */
+	private int pressed;
+	private static final int PRESSES = IronManDroneInputPayload.FIRE | IronManDroneInputPayload.ROCKETS | IronManDroneInputPayload.UNIBEAM | IronManDroneInputPayload.END;
 	private int inputAge = 999;
 	private int fireCooldown;
 	private int firePose;
@@ -300,6 +303,7 @@ public class IronManDroneEntity extends Entity {
 		inForward = finite(in.forward()) ? Mth.clamp(in.forward(), -1f, 1f) : 0f;
 		inStrafe = finite(in.strafe()) ? Mth.clamp(in.strafe(), -1f, 1f) : 0f;
 		inFlags = in.flags();
+		pressed |= inFlags & PRESSES;
 		inputAge = 0;
 		if (finite(in.yaw()) && finite(in.pitch())) {
 			setYRot(Mth.wrapDegrees(in.yaw()));
@@ -374,7 +378,8 @@ public class IronManDroneEntity extends Entity {
 		boolean live = inputAge <= 10; // input stream stalled -> hover
 		float fwd = live ? inForward : 0f;
 		float str = live ? inStrafe : 0f;
-		int flags = live ? inFlags : 0;
+		int flags = live ? inFlags | pressed : 0;
+		pressed = 0;
 		if ((flags & IronManDroneInputPayload.END) != 0) {
 			IronManDrones.endLink(owner, "message.projecthero.ironman.drone.ended");
 			return;
@@ -461,6 +466,7 @@ public class IronManDroneEntity extends Entity {
 	void beginReturn() {
 		setState(RETURNING);
 		inFlags = 0;
+		pressed = 0;
 		inForward = 0f;
 		inStrafe = 0f;
 		IronManSounds.play(this, IronManSounds.THRUSTER, 0.8f, 1.1f);
