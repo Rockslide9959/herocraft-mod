@@ -41,8 +41,8 @@ public final class Undersheath {
 	public static final float BLAST_DAMAGE = 9f;
 	public static final double BLAST_RANGE = 24;
 	public static final int BLAST_COOLDOWN = 16, DASH_COOLDOWN = 40;
-	/** Blocks a tick: about 8 blocks far; and the jump in the air, about 2 blocks up. */
-	public static final double DASH = 1.7, DASH_LIFT = 0.16, AIR_JUMP = 0.56;
+	/** Blocks a tick: about 7 blocks far from the ground and in the air (less drag there); and the jump in the air, about 2 blocks up. */
+	public static final double DASH = 1.75, DASH_AIR = 1.1, DASH_LIFT = 0.16, AIR_JUMP = 0.56;
 	/** Cooldown keys, stored with the Mk XVI's. */
 	public static final String BLAST = "sheath_blast", DASH_KEY = "sheath_dash";
 
@@ -206,7 +206,10 @@ public final class Undersheath {
 			TonyStark.triggerCooldown(p, Extremis.SUIT, key, DASH_COOLDOWN);
 			Vec3 look = p.getLookAngle(), flat = Vec3.directionFromRotation(0f, p.getYRot());
 			double up = Mth.clamp(look.y, -0.3, 0.35); // along the ground, a little up or down with his eyes
-			EraOneMk34Access.launch(p, new Vec3(flat.x * DASH, up * DASH + (p.onGround() ? DASH_LIFT : 0.05), flat.z * DASH));
+			boolean stands = p.onGround();
+			double pace = stands ? DASH : DASH_AIR;
+			p.setDeltaMovement(flat.x * pace, up * pace + (stands ? DASH_LIFT : 0.05), flat.z * pace);
+			p.hurtMarked = true; // (told once; and a fall stays a fall: only the double jump ends one)
 			p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX() - flat.x * 0.4, p.getY() + 0.9, p.getZ() - flat.z * 0.4, 8, 0.12, 0.3, 0.12, 0.03);
 			IronManSounds.play(p, IronManSounds.THRUSTER, 0.6f, 1.5f);
 		}

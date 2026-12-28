@@ -484,7 +484,7 @@ public final class IronManHud {
 		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarOn(player)) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.e2mk8.solar_tag").getString(), IronManGui.GOLD));
 		}
-		if (!visorClosed) {
+		if (!visorClosed && !com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.active(player)) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.chip.visor_open").getString(), IronManGui.TEXT_DIM));
 		}
 		if (hasAbility(suit, IronManAbilities.MOB_HIGHLIGHT_TOGGLE)) {

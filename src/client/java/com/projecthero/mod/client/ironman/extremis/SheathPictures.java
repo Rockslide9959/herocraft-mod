@@ -156,7 +156,7 @@ public final class SheathPictures {
 	static int[] table(int colour) {
 		float[] mid = { colour >> 16 & 255, colour >> 8 & 255, colour & 255 };
 		float l = light((int) mid[0], (int) mid[1], (int) mid[2]) / 255f;
-		float to = l < .20f ? 255f : l > .76f ? 0f : -1f, k = l < .20f ? (.20f - l) / (1 - l) : l > .76f ? (l - .76f) / l : 0f;
+		float to = l < .20f ? 255f : l > .88f ? 0f : -1f, k = l < .20f ? (.20f - l) / (1 - l) : l > .88f ? (l - .88f) / l : 0f;
 		for (int i = 0; i < 3 && to >= 0; i++) {
 			mid[i] += (to - mid[i]) * k;
 		}

@@ -21782,7 +21782,7 @@
   "screen.projecthero.stark_gear.extremis.jump.name": "%s in the air: double jump",
   "screen.projecthero.stark_gear.extremis.jump": "Inner suit only. Once until you land.",
   "screen.projecthero.stark_gear.extremis.dash.name": "%s: Repulsor Dash",
-  "screen.projecthero.stark_gear.extremis.dash": "Inner suit only. About 8 blocks, every 2 seconds.",
+  "screen.projecthero.stark_gear.extremis.dash": "Inner suit only. About 7 blocks, every 2 seconds.",
   "screen.projecthero.stark_gear.extremis.repulsor.name": "%s: Repulsor",
   "screen.projecthero.stark_gear.extremis.repulsor": "Inner suit only. 9 damage, 24 blocks.",
   "screen.projecthero.stark_gear.extremis.wheel.name": "Hold Shift + %s in the Mk XVI: weapon wheel",

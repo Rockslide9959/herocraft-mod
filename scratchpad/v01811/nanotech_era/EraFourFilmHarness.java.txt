@@ -1161,7 +1161,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 155, () -> key(mc, R, false, true));
 		at(t + 157, () -> key(mc, R, false, false));
 		at(t + 185, () -> {
-			label = "Inner suit, X: a boosted jump";
+			label = "Inner suit, X: a repulsor dash";
 			key(mc, X, false, true);
 		});
 		at(t + 187, () -> key(mc, X, false, false));
@@ -1566,6 +1566,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "scene" -> scene(mc, k);
 					case "serum" -> serum(mc, k);
 					case "nkey" -> nkey(mc, k);
+					case "xable" -> xable(mc, k);
+					case "xlook" -> xlook(mc, k);
+					case "xcost" -> xcost(mc, k);
 					case "mind" -> mind(mc, k);
 					case "boss2" -> fight(mc, k, "boss fight with the virus", "projecthero:thragg", 1, 45);
 					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
@@ -1593,6 +1596,317 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
 			});
 		}
+	}
+
+	// ------------------------------------------------------------------ v0.18.11 the approved Extremis look, its page and the inner suit's moves
+
+	private static void dress(ServerPlayer p, String id) {
+		for (int i = 0; i < 4; i++) {
+			ItemStack s = id == null ? ItemStack.EMPTY : new ItemStack(IronManItems.armor(id, TYPES[i]));
+			if (id != null) {
+				IronManEnergy.stampStack(s, IronManEnergy.capacity(id), IronManEnergy.maxIntegrity(id));
+			}
+			p.setItemSlot(SLOTS[i], s);
+		}
+		TonyStark.setActiveSuit(p, id == null ? "" : id);
+		if (id != null) {
+			IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id));
+			IronManEnergy.setEnergy(p, id, IronManEnergy.capacity(id));
+		}
+	}
+
+	private static int stand(Minecraft mc, int t, String id, double x, double z) {
+		at(t, () -> server(mc, p -> {
+			dress(p, id);
+			Vec3 at = b(x, 0, z);
+			p.connection.teleport(at.x, at.y, at.z, 0f, 0f);
+		}));
+		at(t + 12, () -> server(mc, p -> {
+			var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+			System.out.println("[HARNESS] stands " + id + " " + (s != null));
+			if (s != null) {
+				s.finishEjectForTests();
+			}
+		}));
+		return t + 30;
+	}
+
+	private static void tapKey(Minecraft mc, int t, net.minecraft.client.KeyMapping k, int ticks) {
+		at(t, () -> press(mc, k, true));
+		at(t + ticks, () -> press(mc, k, false));
+	}
+
+	private static void label(int t, String text, Vec3 cam, Vec3 look) {
+		at(t, () -> {
+			label = text;
+			cam(cam, look);
+			System.out.println("[HARNESS] mark " + recN + " " + text);
+		});
+	}
+
+	/** On the open screen, from its own top left corner. */
+	private static void click(Minecraft mc, int t, double x, double y) {
+		at(t, () -> {
+			if (mc.screen != null) {
+				double sx = (mc.screen.width - 312) / 2 + x, sy = (mc.screen.height - 230) / 2 + y;
+				System.out.println("[HARNESS] click " + mc.screen.getClass().getSimpleName() + " " + mc.screen.mouseClicked(sx, sy, 0));
+				mc.screen.mouseReleased(sx, sy, 0);
+			} else {
+				System.out.println("[HARNESS] click: no screen");
+			}
+		});
+	}
+
+	private static void openGear(Minecraft mc, int t) {
+		at(t, com.projecthero.mod.client.ironman.StarkGearClient::requestOpen); // (Shift + N looks at the real keyboard, which a film has not got)
+	}
+
+	private static int xable(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(0, 6, 10), b(0, 0, -5));
+		});
+		t = stand(mc, t + 2, "mark_9", -16, -44);
+		t = stand(mc, t, "mark_11", 14, -46);
+		t = stand(mc, t, "mark_14", -4, -48);
+		t = stand(mc, t, "mark_16", 10, -34);
+		at(t, () -> {
+			camPos = null;
+			server(mc, p -> {
+				dress(p, null);
+				home(p);
+				p.getInventory().clearContent();
+				p.setHealth(p.getMaxHealth());
+				p.getFoodData().setFoodLevel(10); // (food alone heals nobody here)
+				p.getInventory().selected = 0;
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(IronManItems.EXTREMIS_SERUM));
+			});
+		});
+		at(t + 20, () -> record("abilities", 1));
+		at(t + 26, () -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1)));
+		t += 250;
+		var n = com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM;
+		label(t, "Tap N: the inner suit", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		tapKey(mc, t + 8, n, 3);
+		label(t + 55, "Space again in the air: double jump", b(6, 1.6, -1.5), b(0, 2.2, 0));
+		tapKey(mc, t + 65, mc.options.keyJump, 3);
+		tapKey(mc, t + 72, mc.options.keyJump, 3);
+		for (int i : new int[] { 66, 70, 74, 80, 90 }) {
+			at(t + i, () -> System.out.println("[HARNESS] height " + (mc.player.getY() - base.getY()) + " fall " + mc.player.fallDistance));
+		}
+		label(t + 100, "Out of a fight the virus heals him", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 101, () -> server(mc, p -> p.setHealth(12f)));
+		at(t + 240, () -> log(mc, "healed from 12"));
+		t += 140;
+		label(t + 105, "X: Repulsor Dash", b(10, 3.5, -4), b(0, 1.0, -4));
+		at(t + 113, () -> key(mc, X, false, true));
+		at(t + 115, () -> key(mc, X, false, false));
+		at(t + 148, () -> {
+			log(mc, "dash");
+			server(mc, EraFourFilmHarness::home);
+			mobs(mc, false, 0, -7);
+		});
+		label(t + 150, "R: a small repulsor", b(5, 3, 2), b(0, 1.2, -3));
+		at(t + 160, () -> key(mc, R, false, true));
+		at(t + 162, () -> key(mc, R, false, false));
+		at(t + 185, () -> mobs(mc, false));
+		at(t + 195, () -> label = "Shift + N: the Extremis page");
+		t += 200;
+		openGear(mc, t);
+		click(mc, t + 14, 8 - 3 + 58 + 8 + 12, 8);
+		int k = t + 40;
+		for (int c : new int[] { 4, 2, 3, 6, 7, 5 }) {
+			click(mc, k, 115 + c * 22 + 9, 41);
+			at(k + 10, () -> shot(mc, "page_" + c));
+			k += 22;
+		}
+		for (int i = 0; i < 40; i++) {
+			int j = i;
+			at(k + i, () -> { // along the hue bar
+				double sx = (mc.screen.width - 312) / 2 + 115 + 58 + j * 3.0, sy = (mc.screen.height - 230) / 2 + 60;
+				if (j == 0) {
+					mc.screen.mouseClicked(sx, sy, 0);
+				} else if (j < 39) {
+					mc.screen.mouseDragged(sx, sy, 0, 3, 0);
+				} else {
+					mc.screen.mouseReleased(sx, sy, 0);
+				}
+			});
+		}
+		k += 50;
+		for (int i = 0; i < 24; i++) {
+			at(k + i * 4, () -> mc.screen.mouseScrolled(mc.screen.width / 2.0 + 60, mc.screen.height / 2.0 + 60, 0, -0.6));
+		}
+		at(k + 48, () -> shot(mc, "page_list"));
+		at(k + 100, () -> shot(mc, "page_end"));
+		click(mc, k + 105, 115 + 4 * 22 + 9, 41);
+		at(k + 120, () -> mc.player.closeContainer());
+		t = k + 122;
+		label(t, "Everyone sees it, and it is kept", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 20, () -> cam(b(-1.6, 1.7, 3.2), b(0, 1.0, 0)));
+		at(t + 45, () -> server(mc, p -> System.out.println("[HARNESS] colour " + Integer.toHexString(com.projecthero.mod.ironman.extremis.Undersheath.colour(p)))));
+		label(t + 45, "Hold N: the armour flies to him", b(4, 2.6, -4.5), b(1, 1.2, -1));
+		tapKey(mc, t + 50, n, 14);
+		label(t + 110, "Hold N: the armour flies to him", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 200, () -> {
+			server(mc, p -> System.out.println("[HARNESS] worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)));
+			label = "House Party without the House Party gear";
+			mobs(mc, true, 5, -14, 0, -15, -5, -14);
+		});
+		t += 205;
+		openGear(mc, t);
+		at(t + 20, () -> shot(mc, "page_suited"));
+		click(mc, t + 26, 56, 212);
+		at(t + 28, () -> cam(b(7, 5, 6), b(0, 1.5, -6)));
+		at(t + 60, () -> server(mc, p -> System.out.println("[HARNESS] party " + com.projecthero.mod.ironman.suit.HouseParty.standing(p))));
+		at(t + 230, () -> {
+			server(mc, p -> System.out.println("[HARNESS] party " + com.projecthero.mod.ironman.suit.HouseParty.standing(p)));
+			rec = null;
+			mobs(mc, false);
+			server(mc, p -> {
+				com.projecthero.mod.ironman.suit.HouseParty.press(p);
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(120)).forEach(e -> e.discard());
+			});
+		});
+		return t + 240;
+	}
+
+	/** The look, close: front, back and through his own eyes; then slim and wide arms in every colour, and both half in the armour. */
+	private static int xlook(Minecraft mc, int t) {
+		var n = com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM;
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				com.projecthero.mod.ironman.extremis.Extremis.give(p);
+				com.projecthero.mod.ironman.extremis.Undersheath.paint(p, -1);
+				p.removeAttached(com.projecthero.mod.ironman.extremis.Undersheath.STATE);
+				dress(p, null);
+				p.getInventory().clearContent();
+				for (var ty : TYPES) {
+					ItemStack s = new ItemStack(IronManItems.armor("mark_16", ty));
+					IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_16"), IronManEnergy.maxIntegrity("mark_16"));
+					p.getInventory().add(s);
+				}
+				home(p);
+			});
+		});
+		t += 80; // (its pictures are painted meanwhile)
+		at(t - 5, () -> record("suitups", 1));
+		for (int v = 0; v < 3; v++) {
+			boolean eyes = v == 2;
+			Vec3 from = v == 0 ? b(0.9, 1.5, -3.1) : b(-1.1, 1.8, 3.1);
+			String where = v == 0 ? "" : v == 1 ? " (from behind)" : " (through his eyes)";
+			at(t, () -> {
+				mc.options.setCameraType(eyes ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				if (eyes) {
+					lockPitch = 25f;
+				}
+			});
+			label(t, "Tap N" + where, from, b(0, 1.0, 0));
+			tapKey(mc, t + 5, n, 3);
+			label(t + 45, "Hold N: the armour" + where, from, b(0, 1.0, 0));
+			tapKey(mc, t + 48, n, 13);
+			label(t + 140, "Hold N again" + where, from, b(0, 1.0, 0));
+			tapKey(mc, t + 142, n, 13);
+			label(t + 205, "Tap N: back in" + where, from, b(0, 1.0, 0));
+			tapKey(mc, t + 207, n, 3);
+			t += 240;
+		}
+		at(t, () -> {
+			rec = null;
+			label = "";
+			lockPitch = 0f;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 8.5, 180f, 0f));
+			others(mc, true);
+			cam(b(0.2, 1.5, -2.6), b(0, 1.0, 0));
+		});
+		var colours = com.projecthero.mod.ironman.gear.StarkGearLayout.COLOURS;
+		for (int i = 0; i < colours.length; i++) {
+			int c = colours[i].rgb();
+			String name = colours[i].id();
+			at(t + 4 + i * 8, () -> OTHERS.forEach(o -> {
+				o.setAttached(com.projecthero.mod.ironman.extremis.Undersheath.STATE, new com.projecthero.mod.ironman.extremis.Undersheath.State(true, mc.level.getGameTime() - 100, 24));
+				o.setAttached(com.projecthero.mod.ironman.extremis.Undersheath.COLOUR, c);
+			}));
+			at(t + 10 + i * 8, () -> shot(mc, "colour_" + name));
+		}
+		t += 14 + colours.length * 8;
+		at(t, () -> OTHERS.forEach(o -> {
+			o.setAttached(com.projecthero.mod.ironman.extremis.Undersheath.COLOUR, -1);
+			for (int i = 0; i < 4; i++) {
+				o.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_16", TYPES[i])));
+			}
+			o.setAttached(com.projecthero.mod.ironman.extremis.ExtremisPlates.CLIP, new com.projecthero.mod.ironman.extremis.ExtremisPlates.Clip(1, mc.level.getGameTime(), 60, 5, 3, 5, 0));
+		}));
+		for (int i : new int[] { 14, 24, 34, 44, 52, 58, 64 }) {
+			at(t + i, () -> shot(mc, "both_" + i));
+		}
+		at(t + 70, () -> others(mc, false));
+		return t + 75;
+	}
+
+	/** Frame time: twelve players with nothing on, in the inner suit, and with the 77 pieces flying; in turns, so that nothing else decides it. */
+	private static int xcost(Minecraft mc, int t) {
+		at(t, () -> {
+			costing = true;
+			label = "";
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 12.5, 180f, 0f));
+			cam(b(0, 2.6, -6.5), b(0, 1.0, 0));
+			for (int j = 0; j < 12; j++) {
+				var o = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(new java.util.UUID(99L, j), "P" + j));
+				o.setId(910000 + j);
+				Vec3 at = b(j % 6 * 1.2 - 3, 0, j / 6 * 1.5);
+				o.setPos(at.x, at.y, at.z);
+				o.setOldPosAndRot();
+				o.setYRot(180f);
+				o.yRotO = o.yBodyRot = o.yBodyRotO = o.yHeadRot = o.yHeadRotO = 180f;
+				mc.level.addEntity(o);
+				OTHERS.add(o);
+			}
+		});
+		t += 20;
+		String[] what = { "bare", "inner suit", "armour on", "plates flying" };
+		for (int round = 0; round < 7; round++) {
+			for (int w = 0; w < 4; w++) {
+				int k = w, r = round;
+				at(t, () -> OTHERS.forEach(o -> {
+					if (k == 1) {
+						o.setAttached(com.projecthero.mod.ironman.extremis.Undersheath.STATE, new com.projecthero.mod.ironman.extremis.Undersheath.State(true, mc.level.getGameTime() - 100, 24));
+					} else {
+						o.removeAttached(com.projecthero.mod.ironman.extremis.Undersheath.STATE);
+					}
+					for (int i = 0; i < 4; i++) {
+						o.setItemSlot(SLOTS[i], k >= 2 ? new ItemStack(IronManItems.armor("mark_16", TYPES[i])) : ItemStack.EMPTY);
+					}
+					if (k == 3) {
+						o.setAttached(com.projecthero.mod.ironman.extremis.ExtremisPlates.CLIP, new com.projecthero.mod.ironman.extremis.ExtremisPlates.Clip(1, mc.level.getGameTime(), 60, 5, 3, 5, 0));
+					} else {
+						o.removeAttached(com.projecthero.mod.ironman.extremis.ExtremisPlates.CLIP);
+					}
+				}));
+				at(t + 8, () -> take(r == 0 ? null : "12 x " + what[k]));
+				at(t + 58, () -> take(null));
+				t += 62;
+			}
+		}
+		at(t, () -> {
+			costing = false;
+			others(mc, false);
+			COST.forEach((name, l) -> {
+				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
+				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %-20s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f slowest1%% %.2f worst %.1f", name, a.length,
+						java.util.Arrays.stream(a).average().orElse(0) / 1e6, a[a.length / 2] / 1e6, a[a.length * 95 / 100] / 1e6, a[a.length * 99 / 100] / 1e6, a[a.length - 1] / 1e6));
+			});
+		});
+		return t + 4;
 	}
 
 	private static void createWorld() {
