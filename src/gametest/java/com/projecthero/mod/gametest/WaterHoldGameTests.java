@@ -227,8 +227,8 @@ public class WaterHoldGameTests implements FabricGameTest {
 			Vec3 m = g.position().add(0, g.getBbHeight() * 0.5, 0);
 			d.setPos(m.x, m.y, m.z);
 			int n = d.strike(helper.getLevel(), p, g);
-			assertNear(helper, 85.0f, g.getHealth(), "it rams for 15 (v0.17.7 City)");
-			assertNear(helper, 92.5f, near.getHealth(), "and the splash hits what is beside it for half");
+			assertNear(helper, 80.0f, g.getHealth(), "it rams for 20");
+			assertNear(helper, 90.0f, near.getHealth(), "and the splash hits what is beside it for half");
 			helper.assertTrue(n == 2, "two hit, got " + n);
 			Vec3 v = g.getDeltaMovement();
 			helper.assertTrue(Math.sqrt(v.x * v.x + v.z * v.z) > 1.0 && v.y > 0.4, "a big knockback, v=" + v);

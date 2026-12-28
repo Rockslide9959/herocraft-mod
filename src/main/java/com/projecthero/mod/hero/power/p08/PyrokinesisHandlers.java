@@ -127,12 +127,12 @@ public final class PyrokinesisHandlers {
 
 	// ---- Z: Meteor / Inferno ----
 	public static final int METEOR_CHARGE_TICKS = 40;
-	public static final float METEOR_DAMAGE_MIN = 11.0f; // v0.17.7 City: 11-15 by charge (was 16-30)
-	public static final float METEOR_DAMAGE_MAX = 15.0f;
+	public static final float METEOR_DAMAGE_MIN = 16.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 11.0
+	public static final float METEOR_DAMAGE_MAX = 30.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double METEOR_RADIUS = 5.0;
 	public static final float HEAT_METEOR = 25.0f;
 	public static final int METEOR_CD = 3 * 20;
-	public static final float INFERNO_DAMAGE_MAX = 15.0f; // v0.17.7 City (was 30)
+	public static final float INFERNO_DAMAGE_MAX = 30.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double INFERNO_RADIUS = 8.0;
 	public static final float INFERNO_MIN_HEAT = 10.0f;
 
@@ -157,20 +157,20 @@ public final class PyrokinesisHandlers {
 
 	// ---- v0.16.6 hold moves (HoldTap: hold the key 0.6 s; a tap is the old move) ----
 	/** Hold R: Blue Flame -- a short wind-up, then a blue-white fireball that ignores Fire Resistance. */
-	public static final float BLUE_DAMAGE = 15.0f; // v0.17.7 City (was 24)
+	public static final float BLUE_DAMAGE = 24.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final float HEAT_BLUE = 20.0f;
 	public static final int BLUE_BURN_TICKS = 8 * 20;
 	public static final int BLUE_WINDUP = 10;
 	public static final int BLUE_CD = 6 * 20;
 	private static final double BLUE_SPEED = 2.1;
 	/** Hold G: Flame Serpent -- coils off the arm, then hunts the nearest enemy within 25 blocks. */
-	public static final float SERPENT_DAMAGE = 15.0f; // v0.17.7 City (was 18)
+	public static final float SERPENT_DAMAGE = 18.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double SERPENT_RANGE = 25.0;
 	public static final float HEAT_SERPENT = 25.0f;
 	public static final int SERPENT_CD = 10 * 20;
 	public static final int SERPENT_BURN_TICKS = 8 * 20;
 	/** Hold X: Phoenix Dive -- rise wrapped in a firebird, then dive along the aim into a blast. */
-	public static final float PHOENIX_DAMAGE = 15.0f; // v0.17.7 City (was 20)
+	public static final float PHOENIX_DAMAGE = 20.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	/** 8 blocks across. */
 	public static final double PHOENIX_RADIUS = 4.0;
 	public static final float HEAT_PHOENIX = 25.0f;
@@ -302,7 +302,7 @@ public final class PyrokinesisHandlers {
 		return base * heatMult(p);
 	}
 
-	/** Inferno damage for {@code heat}: up to 15 at full Heat. */
+	/** Inferno damage for {@code heat}: up to 30 at full Heat. */
 	public static float infernoDamage(float heat) {
 		return INFERNO_DAMAGE_MAX * Math.max(0.0f, Math.min(1.0f, heat / MAX_HEAT));
 	}

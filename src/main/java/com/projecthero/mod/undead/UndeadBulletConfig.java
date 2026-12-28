@@ -14,7 +14,7 @@ public final class UndeadBulletConfig {
 	/** "Parts Bullet: Hand ... 12 damage, no cooldown, 60 block range" (Shift+R): the whole hand flies and regrows. */
 	public static final float HAND_DAMAGE = 13f; // v0.17.7 City tier: was 12
 	/** "Parts Bullet: Arm ... 20 damage, no cooldown, 60 block range" (hold R for a second). */
-	public static final float ARM_DAMAGE = 15f; // v0.17.7 City tier: was 20
+	public static final float ARM_DAMAGE = 20f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15
 	/** Every R bullet flies dead straight (no gravity, so it lands on the crosshair) and is gone after this many blocks. */
 	public static final double RANGE = 60.0;
 	public static final double FINGER_SPEED = 3.2;

@@ -116,8 +116,7 @@ public final class PunisherMark {
 		if (m == null || m.target != victim || victim.level().getGameTime() >= m.until) {
 			return amount;
 		}
-		// v0.17.7: the bonus never lifts a hit past the Street tier's 20 (a hit already over it is left alone)
-		return Math.max(amount, Math.min(amount * (1f + PunisherConfig.MARK_DAMAGE_BONUS), PunisherConfig.MAX_HIT));
+		return amount * (1f + PunisherConfig.MARK_DAMAGE_BONUS); // v0.18.11 (user: old strengths back): no 20 limit any more
 	}
 
 	private static boolean live(Mark m) {

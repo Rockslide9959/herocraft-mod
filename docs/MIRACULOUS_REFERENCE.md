@@ -113,6 +113,9 @@ a changed amount is cancelled and re-issued once). `/kill` and the void are neve
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it and the limit of 30 a hit is gone; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 Every Miraculous holder is **City** tier (melee 11-14, abilities 11-15, ultimate 25-30; `hero/PowerRank`). Numbers live in each
 kit's own Config; `MiraculousConfig.MAX_HIT` (30) is applied in every kit's hit helper (`CatNoirCombat.strike`,
 `RenaRougeCombat.strike`, `CarapaceCombat.strike`, `PegasusCombat.strike`, `QueenBeeMoves.hit` + Venom, `RyukoMoves.hit`,

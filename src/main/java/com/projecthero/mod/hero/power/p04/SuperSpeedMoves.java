@@ -101,21 +101,21 @@ public final class SuperSpeedMoves {
 	public static final int LIGHTNING_CD = 12 * 20;
 	public static final int LIGHTNING_CHARGE_TICKS = 20;
 	public static final double LIGHTNING_RANGE = 48.0;
-	public static final float LIGHTNING_DAMAGE = 15.0f; // v0.17.7 City (was 24)
+	public static final float LIGHTNING_DAMAGE = 24.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final int LIGHTNING_CHAINS = 3;
 	public static final double LIGHTNING_CHAIN_RADIUS = 6.0;
-	public static final float LIGHTNING_CHAIN_DAMAGE = 11.0f; // v0.17.7 City (was 12)
+	public static final float LIGHTNING_CHAIN_DAMAGE = 12.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 11.0
 
 	/**
 	 * v0.17.7 City tier: the mutation's own numbers. The constants above stay what the Speed Force Speedster borrows (its own
 	 * damage scale sits on them; XLR8 has his own), so only the Super Speed mutation moves to City's ranges.
 	 */
 	public static final float CITY_PUNCH = 11.0f; // Rapid Assault, each of the 4 (was 5)
-	public static final float CITY_BLITZ = 15.0f; // was 20
+	public static final float CITY_BLITZ = 20.0f; // v0.18.11 (user: old strengths back): the tiers had 15
 	public static final float CITY_BLITZ_AOE = 11.0f; // was 10
-	public static final float CITY_MACH = 15.0f; // was 20
+	public static final float CITY_MACH = 20.0f; // v0.18.11 (user: old strengths back): the tiers had 15
 	public static final float CITY_MACH_SHOCKWAVE = 11.0f; // was 6
-	public static final float CITY_SWEEP = 14.0f; // was 15
+	public static final float CITY_SWEEP = 15.0f; // v0.18.11 (user: old strengths back): the tiers had 14
 
 	/** Moves borrowed by the Speed Force Speedster or XLR8 keep their numbers (and are not capped as a mutation). */
 	public static boolean borrowed(net.minecraft.world.entity.player.Player p) {

@@ -1217,6 +1217,9 @@ page. Tests: `WardrobeV0165GameTests`.
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it and `SpiderManConfig.MAX_HIT` is gone (config v14); the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 Spider-Man is a City-tier power (melee 11-14, abilities 11-15, ultimate 25-30). Numbers live in `SpiderManConfig.Moves`
 (config v13 resets the changed moves) and `SpiderPassives`; the black suit's in `SymbioteBlackSuitAbilities`.
 

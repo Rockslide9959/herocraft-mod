@@ -310,8 +310,8 @@ public class FalconGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void diveBombDamageScalesWithTheDrop(GameTestHelper helper) {
 		helper.assertTrue(FalconAbilities.diveDamage(0) == FalconConfig.DIVE_MIN_DAMAGE, "11 from no height");
-		helper.assertTrue(Math.abs(FalconAbilities.diveDamage(10) - 13.5f) < 0.01f, "13.5 from 10 blocks");
-		helper.assertTrue(FalconAbilities.diveDamage(60) == FalconConfig.DIVE_MAX_DAMAGE, "capped at 15");
+		helper.assertTrue(Math.abs(FalconAbilities.diveDamage(10) - 14.5f) < 0.01f, "14.5 from 10 blocks");
+		helper.assertTrue(FalconAbilities.diveDamage(60) == FalconConfig.DIVE_MAX_DAMAGE, "capped at 18");
 		ServerPlayer p = falcon(helper, 2.5, 2.0, 2.5);
 		FalconAbilities.diveBomb(p);
 		helper.assertTrue(Falcon.cooldownRemaining(p, FalconAbilities.DIVE) == 0 && Falcon.thrust(p) == FalconConfig.THRUST_MAX,

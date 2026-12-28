@@ -164,8 +164,7 @@ public final class SpiderStealth {
 		REENTRANT.set(true);
 		try {
 			target.invulnerableTime = 0;
-			// v0.17.7 City tier: the ambush never totals past SpiderManConfig.MAX_HIT
-			float bonus = Math.min(taken * AMBUSH_BONUS, Math.max(0.0f, SpiderManConfig.MAX_HIT - taken));
+			float bonus = taken * AMBUSH_BONUS;
 			if (bonus > 0.0f) {
 				AbilityHelpers.hurt(p, target, bonus);
 			}

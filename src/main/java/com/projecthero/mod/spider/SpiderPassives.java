@@ -44,8 +44,8 @@ public final class SpiderPassives {
 
 	/** v0.17.7 City tier: the bare-fist bonus (vanilla 1 + 11 = a 12 punch; was +9 -> 10). */
 	public static final double ATTACK_BONUS = 11.0;
-	/** v0.17.7 City tier: a sprinting hit adds this on top (12 + 2 = 14; was +3 -> 13). */
-	public static final float SPRINT_PUNCH_BONUS = 2.0f;
+	/** v0.17.7 City tier: a sprinting hit adds this on top (12 + 3 = 15). */
+	public static final float SPRINT_PUNCH_BONUS = 3.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 2.0
 
 	public static void initialize() {
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpiderPassives::onAllowDamage);
@@ -81,10 +81,6 @@ public final class SpiderPassives {
 		float multiplier = deep ? SpiderManConfig.moves().cocoonDamageMultiplier : SpiderWebs.isWebImpaired(victim) ? 1.4f : 1.0f;
 		float addend = spider && (source.is(DamageTypes.PLAYER_ATTACK) && attacker.isSprinting()) /* v0.14.11: with or without an item in hand */ ? SPRINT_PUNCH_BONUS : 0.0f;
 		float boosted = amount * multiplier + addend;
-		if (spider) {
-			// v0.17.7 City tier: the webbed / cocoon bonus never lifts one of his hits past the cap (a hit already over it stays as it was)
-			boosted = Math.min(boosted, Math.max(amount, SpiderManConfig.MAX_HIT));
-		}
 		if (boosted <= amount + 0.001f) {
 			return true;
 		}
@@ -100,8 +96,8 @@ public final class SpiderPassives {
 	/** Put the modifiers in the state the player's current power says they should be in. */
 	public static void reconcile(ServerPlayer player) {
 		if (SpiderMan.hasPower(player)) {
-			// v0.17.7 City tier: unarmed hit is a flat 12 damage (vanilla base 1.0 + 11.0; was 10). Sprint punch adds +2
-			// more -> 14 (was 13; see onSpiderOutgoingDamage).
+			// v0.17.7 City tier: unarmed hit is a flat 12 damage (vanilla base 1.0 + 11.0; was 10). Sprint punch adds +3
+			// more -> 15 (see onSpiderOutgoingDamage).
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ATTACK, ATTACK_BONUS,
 					AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, SPEED, 0.18,

@@ -7,6 +7,9 @@ then the 8% boss cap).
 
 ## v0.17.7 City tier
 
+> **v0.18.11 (user: old strengths back):** what this pass lowered is back at its value from before it; the raised numbers stay.
+> Current numbers: [OLD_STRENGTHS_V01811.md](OLD_STRENGTHS_V01811.md). The tables below are history.
+
 Undead moved into the City tier (melee 11-14, abilities 11-15, ultimate 25-30). `UndeadConfig.MAX_HIT` 30 is applied in `strike` after
 Victor's multiplier, and `UndeadDamage` re-applies any other hit from an Undead above 30 at 30 (a shoulder-sword punch with
 sharpness and a crit). The Unluck Meteor (Shift+Z) is the ultimate.

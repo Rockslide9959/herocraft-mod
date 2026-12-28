@@ -254,8 +254,6 @@
 		"BeastBoySwimTurnMixin",
 		"ShazamCourageMixin",
 		"LivingEntityShazamHitMixin",
-		"PlayerSymbioteMeleeCapMixin",
-		"LivingEntityMutationHitMixin",
 		"VisionProjectilePassMixin",
 		"TrialsSetBlockMixin",
 		"BattleworldCropsMixin",

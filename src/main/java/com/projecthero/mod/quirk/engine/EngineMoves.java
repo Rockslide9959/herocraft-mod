@@ -1131,25 +1131,25 @@ public final class EngineMoves {
 	}
 
 	private static void finisherStep(ServerPlayer p, Session s, long k) {
-		double bonus = EngineConfig.FINISHER_DAMAGE_PER_SPEED * bps(s);
+		double speed = bps(s);
 		ServerLevel level = p.serverLevel();
 		if (s.finisherStep == 0) {
 			s.finisherStep = 1;
-			frontHits(p, EngineConfig.KICK_REACH, 0.35, (float) (EngineConfig.FINISHER_KICK_DAMAGE + bonus * 0.5), 0.3, 0.1);
+			frontHits(p, EngineConfig.KICK_REACH, 0.35, (float) (EngineConfig.FINISHER_KICK_DAMAGE + EngineConfig.FINISHER_KICK_PER_SPEED * speed), 0.3, 0.1);
 			Vec3 at = p.position().add(0, 0.9, 0).add(flatLook(p).scale(1.3));
 			level.sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0, 0, 0, 0);
 			sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1.0f, 1.1f);
 			EngineCombat.exhaust(level, p, 4, 3);
 		} else if (s.finisherStep == 1 && k >= EngineConfig.FINISHER_SPIN_AT) {
 			s.finisherStep = 2;
-			spinHit(p, (float) (EngineConfig.FINISHER_SPIN_DAMAGE + bonus * 0.5));
+			spinHit(p, (float) (EngineConfig.FINISHER_SPIN_DAMAGE + EngineConfig.FINISHER_SPIN_PER_SPEED * speed));
 		} else if (s.finisherStep == 2 && k >= EngineConfig.FINISHER_LAUNCH_AT) {
 			s.finisherStep = 3;
 			s.finisherAt = -1L;
 			LivingEntity t = EngineCombat.aimed(p, EngineConfig.FINISHER_REACH, 40.0, EngineCombat::isTarget);
 			reciproFlare(p, 12);
 			sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f, 0.8f);
-			if (t != null && EngineCombat.strike(p, t, p.position(), (float) (EngineConfig.FINISHER_LAUNCH_DAMAGE + bonus), 0.0, 0.0)) {
+			if (t != null && EngineCombat.strike(p, t, p.position(), (float) (EngineConfig.FINISHER_LAUNCH_DAMAGE + EngineConfig.FINISHER_LAUNCH_PER_SPEED * speed), 0.0, 0.0)) {
 				if (!EngineCombat.isBoss(t)) {
 					t.setDeltaMovement(flatLook(p).scale(EngineConfig.FINISHER_LAUNCH).add(0, EngineConfig.FINISHER_LIFT, 0));
 					t.hurtMarked = true;

@@ -682,7 +682,7 @@ public class SpinGameTests implements FabricGameTest {
 			b.invulnerableTime = 0;
 			look(p, b);
 			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.GOLDEN_SPIN), "released on the close");
-			helper.assertTrue(near(ratio(b1[0], b, SpinConfig.GOLDEN_PERFECT_DAMAGE)), "Perfect: 24 straight through diamond, lost " + (b1[0] - b.getHealth()));
+			helper.assertTrue(near(ratio(b1[0], b, SpinConfig.GOLDEN_PERFECT_DAMAGE)), "Perfect: 70 straight through diamond, lost " + (b1[0] - b.getHealth()));
 			helper.succeed();
 		});
 	}
@@ -839,16 +839,16 @@ public class SpinGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void ultimateNumbersSitInCityTier(GameTestHelper helper) {
-		// v0.18.3 (user): Ball Breaker is a flat 150 now (lowered from 500), far past the City tier on purpose
+	public void ultimateNumbers(GameTestHelper helper) {
+		// v0.18.3 (user): Ball Breaker is a flat 150 now (lowered from 500)
 		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 150f, "Ball Breaker explodes for 150, got " + SpinConfig.BREAKER_DAMAGE);
-		helper.assertTrue(SpinConfig.GOLDEN_PERFECT_DAMAGE <= SpinConfig.MAX_HIT, "the other big hit stays inside the cap");
+		helper.assertTrue(SpinConfig.GOLDEN_PERFECT_DAMAGE == 70f, "a Perfect Golden Spin is 70 again (v0.18.11)");
 		helper.succeed();
 	}
 
-	/** v0.17.7 City tier: a Steel Ball hit sits in City's ability range, and no buff lifts a Spin hit past 30. */
+	/** A Steel Ball hits for its 12, and (v0.18.11) the riding x1.3 lands in full on a big hit: no limit of 30. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void cityTierBallHitAndCap(GameTestHelper helper) {
+	public void ballHitAndRidingBonusLandInFull(GameTestHelper helper) {
 		helper.assertTrue(SpinConfig.BALL_DAMAGE >= 11f && SpinConfig.BALL_DAMAGE <= 15f, "Steel Ball inside City's 11-15, got " + SpinConfig.BALL_DAMAGE);
 		ServerPlayer p = spin(helper);
 		Zombie z = zombie(helper, 1.5, 4.5, 100);
@@ -860,8 +860,8 @@ public class SpinGameTests implements FabricGameTest {
 		p.startRiding(h, true);
 		z.invulnerableTime = 0;
 		float b2 = z.getHealth();
-		helper.assertTrue(Spin.hit(p, z, SpinConfig.MAX_HIT, true), "a riding cap-sized hit lands");
-		helper.assertTrue(b2 - z.getHealth() <= SpinConfig.MAX_HIT + 0.01f, "riding x1.3 is capped at 30, lost " + (b2 - z.getHealth()));
+		helper.assertTrue(Spin.hit(p, z, 40f, true), "a big hit from the saddle lands");
+		helper.assertTrue(Math.abs(b2 - z.getHealth() - 52f) < 0.05f, "40 x1.3 through armour = 52, lost " + (b2 - z.getHealth()));
 		helper.succeed();
 	}
 

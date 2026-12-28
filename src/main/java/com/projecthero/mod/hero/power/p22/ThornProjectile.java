@@ -89,7 +89,7 @@ public class ThornProjectile extends ThrowableProjectile {
 			if (getOwner() instanceof ServerPlayer sp) {
 				com.projecthero.mod.hero.power.MutationDamage.hurt(sp, le, damage);
 			} else {
-				le.hurt(damageSources().thrown(this, getOwner()), com.projecthero.mod.hero.power.MutationDamage.cap(damage));
+				le.hurt(damageSources().thrown(this, getOwner()), damage);
 			}
 			AbilityHelpers.applyControl(le, MobEffects.POISON, 50, 0);
 			if (level() instanceof ServerLevel sl) {

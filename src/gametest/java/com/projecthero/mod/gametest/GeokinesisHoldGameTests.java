@@ -277,7 +277,7 @@ public class GeokinesisHoldGameTests implements FabricGameTest {
 							"the crack is open 3 deep along your look");
 				}
 				helper.assertTrue(level.getBlockState(p.blockPosition().below()).is(Blocks.STONE), "never under you");
-				helper.assertTrue(Math.abs(g.getHealth() - (100 - GeokinesisHandlers.FISSURE_DAMAGE)) < 0.05f, "15 damage, golem at " + g.getHealth());
+				helper.assertTrue(Math.abs(g.getHealth() - (100 - GeokinesisHandlers.FISSURE_DAMAGE)) < 0.05f, "16 damage, golem at " + g.getHealth());
 				double floor = helper.absoluteVec(new Vec3(0, 2 - GeokinesisHandlers.FISSURE_DEPTH, 0)).y;
 				helper.assertTrue(g.getY() < floor + 0.5, "it dropped 3 blocks in, at " + g.getY());
 				helper.runAfterDelay(GeokinesisHandlers.FISSURE_TICKS, () -> {

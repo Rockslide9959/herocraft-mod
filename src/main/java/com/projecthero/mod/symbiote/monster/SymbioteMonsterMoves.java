@@ -31,12 +31,12 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.5 Symbiote Monster form: the monster's moves (the normal kit is locked out while transformed).
  *
  * <pre>
- *   R  Claw Swipe      4.5-block 120-degree cone, 15 damage, knockback                                    1 s
+ *   R  Claw Swipe      4.5-block 120-degree cone, 24 damage, knockback                                    1 s
  *   G  Ground Pound    6-block radius, 25 damage, launched up                                              6 s
  *   X  Leap Smash      a pounce up to ~14 blocks along the aim; landing: 4 blocks, 25 damage              5 s
  *   Z  Roar            10-block cone, 11 damage, Slowness III + Weakness II 4 s, pushed back                10 s
  *   C  Devour          a non-boss, non-player mob within 5 blocks is seized, dragged to the jaws and eaten
- *                      (any health): +30 Biomass, +6 HP; a boss takes a 30-damage bite                     8 s
+ *                      (any health): +30 Biomass, +6 HP; a boss takes a 35-damage bite                     8 s
  *   V  Tendril Pull    everything in an 8-block cone yanked toward you (11 damage)                          8 s
  *   Shift+Z            end the form early (the melt)
  * </pre>
@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * Static maps hold entity ids and numbers only; cleared per player ({@link #clear}) and on server stop ({@link #clearAll}).
  */
 public final class SymbioteMonsterMoves {
-	public static final float SWIPE_DAMAGE = 15.0f; // v0.17.7 City tier (Shift+Z form): was 24 -- the 1 s spam move sits at the ability top
+	public static final float SWIPE_DAMAGE = 24.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 15.0
 	public static final double SWIPE_RANGE = 4.5;
 	public static final double SWIPE_COS = 0.5; // 120 degrees
 	public static final int SWIPE_COOLDOWN = 20;
@@ -73,7 +73,7 @@ public final class SymbioteMonsterMoves {
 	public static final double DEVOUR_RANGE = 5.0;
 	public static final float DEVOUR_BIOMASS = 30.0f;
 	public static final float DEVOUR_HEAL = 6.0f;
-	public static final float DEVOUR_BOSS_DAMAGE = 30.0f; // v0.17.7 City tier ultimate: was 35
+	public static final float DEVOUR_BOSS_DAMAGE = 35.0f; // v0.18.11 (user: old strengths back): the v0.17.7 tiers had it at 30.0
 	public static final int DEVOUR_COOLDOWN = 160;
 	public static final int DEVOUR_SEIZE_TICK = 6;
 	public static final int DEVOUR_EAT_TICK = 18;
