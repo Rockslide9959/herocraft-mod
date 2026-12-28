@@ -357,28 +357,29 @@ final class NanoPainter {
 		if (light >>> 24 < 100) {
 			return false;
 		}
+		int own = texel(p, f, i, j, outer); // on the finished suit the light lies on top of the texel, in daylight about 0.7 of itself
+		wr = lin(worn(own >> 16, light >> 16));
+		wg = lin(worn(own >> 8, light >> 8));
+		wb = lin(worn(own, light));
 		if (look.hot != null) { // these suits' masks carry the colour of the light
 			lr = lin(light >> 16) * 1.25f;
 			lg = lin(light >> 8) * 1.25f;
 			lb = lin(light) * 1.25f;
-			wr = lin(light >> 16) * WORN_R;
-			wg = lin(light >> 8) * WORN_R;
-			wb = lin(light) * WORN_R;
 			return true;
 		}
-		wr = WORN_R;
-		wg = wb = WORN_G;
-		int c = texel(p, f, i, j, outer);
-		lr = lin(c >> 16) * 1.25f + .1f;
-		lg = lin(c >> 8) * .25f;
-		lb = lin(c) * .25f;
+		lr = lin(own >> 16) * 1.25f + .1f;
+		lg = lin(own >> 8) * .25f;
+		lb = lin(own) * .25f;
 		return true;
 	}
 
 	private float lr, lg, lb, wr, wg, wb;
-	private static final float WORN_R = .42f, WORN_G = .09f;
 
-	/** 1 where the worn suit's own model takes over (or just gave way), so its paler lights do not jump. */
+	private static int worn(int texel, int light) {
+		return Math.min(255, (int) ((texel & 255) * .7f) + (light & 255));
+	}
+
+	/** 1 where the worn suit's own model takes over (or just gave way), so its lights do not jump. */
 	private float worn() {
 		return (float) (down ? 1 - NanoRig.sm(t / .15) : NanoRig.sm((t - NanoView.WORN_FROM + .16) / .16));
 	}

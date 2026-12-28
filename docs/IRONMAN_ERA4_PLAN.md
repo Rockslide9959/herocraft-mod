@@ -168,7 +168,7 @@ Colours that follow a skin by hand: `NaniteLooks` (chest unit, formed weapons, t
 ## Chest units (built 2026-12-28; the user: "yes build the new chest units")
 - Six units after the films and comics, one per suit, the Mk XII's too. Shapes: `client/ironman/nano/NanoUnits` (what each is based on: `scratchpad/v01811/nanotech_era/previews_v2/UNITS.md`).
 - **Never on a finished suit** (the user, the same day: "the nano chest units shjouldnt show up when the armour is equipped"). The unit shows while the suit is packed away in it and during the suit-up and suit-down. As the breastplate closes the unit sinks into it, and the reactor painted on the skin lights up in its place (`NanoPainter.unit` and `lights`); a suit-down does the same backwards. The finished suit shows only its painted reactor and glow mask, on players, stands, standing suits and the HUD figure.
-- Every one of the six skins has a reactor of its own there. The Mk XVIII's was painted without light; `make_im_suits.js` (`lamp`) puts it in the glow mask, and the battle damage follows it.
+- Every one of the six skins has a reactor of its own there. The glow on the finished suit used to lie a hair behind the armour and was never seen (every Iron Man suit; put right on these six in `IronManSuitGlowLayer`). The Mk XVIII's was painted without light; `make_im_suits.js` (`lamp`) puts it in the glow mask, and the battle damage follows it.
 - One exception: a suit so low on nanites that it has no breastplate left still shows the unit, on the bare chest.
 
 ## Five suit-ups (approved 2026-12-28, being built)
