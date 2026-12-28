@@ -171,4 +171,18 @@ Everything is in `entity/Might`; the numbers at the moves are multiplied there. 
 - Attacks on several at once: three smash rings, two or three beams of hexes, three rings of rot, and the four moves on the whole arena. He pauses a third less than Doom.
 - Skin: `textures/entity/incursion/god_emperor.png`, chosen by the user, with a cape in its colours (`scratchpad/incursion/make_god_cape.js`). The Doom's Armour look IV for players is unchanged.
 
+### Against the mod's other big fights
+
+Numbers from each event's config or reference; "heaviest hit" is before anybody's defence. Meant to stay the hardest event (user): raise this one when another overtakes it.
+
+| Fight | Health for one / two / four players | Heaviest hits | Through an S tier's defence | Made for |
+|---|---|---|---|---|
+| Darkseid | 3000 / 3600 / 4800 | 40 (Omega Annihilation) | what the power lets through, about 20% | 1 and up |
+| Doomsday | three lives of 3000 / 3750 / 5250 | 26 leap, 60 breaking a grab | about 20% | 1 and up |
+| Galactus | 4000 / 5000 / 7000 and his weak points | 20 | about 20% | 1 and up |
+| Thragg | 2600 / 3900 / 6500 | 38 | about 20% | 1 and up |
+| One witch | 2600 / 3900 / 6500 | 50 | at least 22% | 1, falling two to four times |
+| Doom | 6500 / 6500 / 11700, a force field against each attacker | 54 | at least 25% | 2 |
+| God Emperor Doom | 24000, only hurt for 15 seconds at a time | 66 | at least 30% | 4 |
+
 - Superman, Sentry and Thor cancel a hit and deal themselves a smaller one, so `hurt` returns false. `HeliodorEntity.strike` looks at the health instead.
