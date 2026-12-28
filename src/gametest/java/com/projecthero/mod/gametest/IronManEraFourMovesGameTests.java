@@ -122,25 +122,6 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ all of them
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyNanotechSuitStopsFourFifths(GameTestHelper h) {
-		Mob[] m = new Mob[1];
-		ServerPlayer p = null;
-		for (String suit : EraFour.SUITS) {
-			if (p != null) {
-				h.getLevel().getServer().getPlayerList().remove(p);
-			}
-			p = suited(h, suit);
-			m[0] = m[0] == null ? mob(h, p.position().add(0, 0, 3)) : m[0];
-			float took = hit(p, p.damageSources().sonicBoom(m[0]), 40f);
-			h.assertTrue(Math.abs(took - 8f) < 0.05f, suit + ": 80% of a hit through armour, took " + took);
-			h.assertTrue(near(max(suit) - left(p), 32f / EraFour.def(suit).stoppedPerNanite()), suit + " paid " + (max(suit) - left(p)));
-			took = hit(p, p.damageSources().mobAttack(m[0]), 100f);
-			h.assertTrue(took <= 20.01f, suit + ": 80% of a 100, took " + took);
-		}
-		done(h, p);
-	}
-
 	/** Heliodor, the other witches and every Doom strike like this. */
 	private static float struck(ServerPlayer p, Mob by, float amount) {
 		p.setHealth(200f);
@@ -160,8 +141,9 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 			}
 			p = suited(h, suit);
 			m = m == null ? mob(h, p.position().add(0, 0, 3)) : m;
-			float took = struck(p, m, 40f);
-			h.assertTrue(took > 0f && took <= 8.01f, suit + ": 80% of it stays out, took " + took);
+			IronManEraOneArmourGameTests.armour(p);
+			float took = struck(p, m, 40f), due = suit.equals(EraFour.GODKILLER) ? 4.8f : 9.6f;
+			h.assertTrue(Math.abs(took - due) < 0.05f, suit + ": its armour and Resistance count, took " + took);
 			nanites(p, 1f); // the last one goes with this hit: what the suit was before it counts
 			float alone = hit(p, p.damageSources().mobAttack(m), 40f);
 			nanites(p, 1f);
@@ -276,12 +258,12 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, ENDO);
 		Mob m = mob(h, p.position().add(0, 0, 4));
 		tap(p, AbilitySlot.SLOT_2, true);
-		h.assertTrue(EraFourEndoSym.swarming(p) && EraFourCommon.shrugCap(p) == 0.6f, "it is out");
-		float took = hit(p, p.damageSources().sonicBoom(m), 40f);
-		h.assertTrue(Math.abs(took - 16f) < 0.05f, "60% while it is out, took " + took);
+		h.assertTrue(EraFourEndoSym.swarming(p), "it is out");
+		h.assertTrue(com.projecthero.mod.ironman.suit.SuitDefence.resistance(p, ENDO) == 2, "one level less while it is out");
 		h.runAfterDelay(110, () -> {
 			h.assertTrue(near(lost(m), 80f), "ten bites of 8: " + lost(m));
 			h.assertTrue(!EraFourEndoSym.swarming(p) && Nanites.borrowed(p) == 0f, "and home again");
+			h.assertTrue(com.projecthero.mod.ironman.suit.SuitDefence.resistance(p, ENDO) == 3, "Resistance III again");
 			done(h, p);
 		});
 	}
@@ -327,6 +309,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 	public void lostNanitesCrawlBack(GameTestHelper h) {
 		ServerPlayer p = suited(h, ENDO);
 		Mob m = mob(h, p.position().add(0, 0, 4));
+		IronManEraOneArmourGameTests.armour(p);
 		hit(p, p.damageSources().sonicBoom(m), 100f);
 		float after = left(p);
 		h.assertTrue(near(EraFourEndoSym.onTheGround(p), (max(ENDO) - after) * EraFourEndoSym.SPILL_SHARE), "some lie on the ground: " + EraFourEndoSym.onTheGround(p));

@@ -96,9 +96,10 @@ public class IronManLendGameTests implements FabricGameTest {
 			t.friend.hurt(hit, 12f);
 			float took = hp - t.friend.getHealth(); // v0.18.11 (user): through its armour, like its owner
 			h.assertTrue(took > 0f && took < 8f, "its armour takes the most of it (" + took + " of 12)");
-			h.assertTrue(Math.abs(before - took - t.suit.integrity()) < 0.01f, "and its integrity loses what they took");
+			float lost = took * IronManDamage.hullShare(t.suit.suit());
+			h.assertTrue(Math.abs(before - lost - t.suit.integrity()) < 0.01f, "and its integrity loses what they took");
 			t.friend.hurt(hit, 12f);
-			h.assertTrue(Math.abs(before - took - t.suit.integrity()) < 0.01f, "the same hit again at once costs nothing more");
+			h.assertTrue(Math.abs(before - lost - t.suit.integrity()) < 0.01f, "the same hit again at once costs nothing more");
 			h.assertTrue(IronManDamage.onAllowDamage(t.friend, h.getLevel().damageSources().drown(), 2f), "it is no diving suit");
 			h.assertTrue(SentryLend.use(t.owner, t.friend), "called back");
 			h.assertTrue(t.suit.isOpen() && SentryLend.wornBy(t.friend) == null, "it opens");
@@ -117,7 +118,7 @@ public class IronManLendGameTests implements FabricGameTest {
 		Pair t = pair(h, "mark_vii");
 		SentryLend.use(t.owner, t.friend);
 		untilWorn(h, t, () -> {
-			t.suit.setIntegrity(5f);
+			t.suit.setIntegrity(1f);
 			t.friend.invulnerableTime = 0;
 			float hp = t.friend.getHealth();
 			t.friend.hurt(h.getLevel().damageSources().generic(), 9f);

@@ -153,6 +153,7 @@ public final class IncursionFilm implements ClientModInitializer {
 			case "skies" -> { SkyActs.plan(); return; }
 			case "trip" -> { SkyActs.trip(); return; }
 			case "beam" -> { BeamActs.plan(); return; }
+			case "doomlook" -> { FightActs.doomLook(); return; }
 			case "doomtwo" -> { FightActs.doom(); return; }
 			case "fights" -> { FightActs.measure(); return; }
 			case "god4" -> { FightActs.god("kryptonian", "thor", "sentry", "viltrumite"); return; }

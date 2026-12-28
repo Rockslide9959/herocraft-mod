@@ -1,0 +1,7 @@
+Black Superman Suit (the user's pick, v0.18.11, 2026-12-28)
+
+dceu_superman_black_suit.png  "DCEU Superman Black Suit Henry Cavill" by JosephTheOne
+  https://www.planetminecraft.com/skin/dceu-superman-black-suit/
+
+64x64, wide arms, no head art. Never modified; scratchpad/gen_superman_capes.js copies it to textures/armor/superman_black.png and
+takes the item icons and the cape's S from it.

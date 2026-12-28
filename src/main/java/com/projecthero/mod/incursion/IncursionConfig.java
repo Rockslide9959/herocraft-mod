@@ -12,6 +12,7 @@ public final class IncursionConfig {
 			.reset(2, "v0.18.11 the witches are as strong as Thragg, and Doom needs two", "heliodorHealth", "heliodorHealthPerExtraFighter", "pairHealth", "pairHealthPerExtraFighter",
 					"doomHealth", "doomHealthPerExtraFighter", "castleDoomHealth", "castleDoomHealthPerExtraFighter", "godHealth", "godHealthPerExtraFighter")
 			.reset(4, "v0.18.11 the Superior Spider-Man's new fight: health 900 -> 2400, 400 -> 1100 for each further player", "superiorHealth", "superiorHealthPerExtraFighter")
+			.reset(5, "v0.18.11 God Emperor Doom measured with four strong heroes: health 24000 -> 6000, 5000 -> 1500 for each player after the fourth, his blows at 0.35; Doom's at 0.75, since who falls to him is gone for a while", "godHealth", "godHealthPerExtraFighter", "godDamage", "doomDamage")
 			.build();
 
 	private static IncursionConfig instance = new IncursionConfig();
@@ -49,13 +50,13 @@ public final class IncursionConfig {
 	/** When Doom falls in Battleworld the old world comes back as it was. Off: it is lost for ever, and Battleworld stays home. */
 	public boolean oldWorldReturns = true;
 	/** God Emperor Doom on his throne in Battleworld: made for four. */
-	public double godHealth = 24000;
+	public double godHealth = 6000;
 	/** From the fifth fighter on. */
-	public double godHealthPerExtraFighter = 5000;
-	/** How hard he hits, as a share of what was measured with four strong heroes. */
-	public double godDamage = 1;
+	public double godHealthPerExtraFighter = 1500;
+	/** How hard he hits, as a share of the numbers in {@code Might}. */
+	public double godDamage = 0.35;
 	/** The same for Doom himself, in Latveria and at the machines. */
-	public double doomDamage = 1;
+	public double doomDamage = 0.75;
 
 	/** While it is on its way, the other Earth can be visited. Off: nobody gets there. */
 	public boolean otherEarth = true;

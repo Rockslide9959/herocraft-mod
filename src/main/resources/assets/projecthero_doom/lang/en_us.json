@@ -420,7 +420,7 @@
   "projecthero.guide.incursion.waves_head": "Its defenders",
   "projecthero.guide.incursion.waves_text": "While no other Earth is on its way, Latveria throws visitors out. You get one warning. Then come twelve Doombots in three groups, their Captain, Heliodor and Doom himself, on the hill before his bridge. He is as strong there as in his castle, so bring a friend. Everybody in the land is brought there. Leave the land for ten seconds and it all begins again. The Captain jumps onto the red ring under you: step out, and hit him while he is stuck, it counts double.",
   "projecthero.guide.incursion.doom_head": "Doctor Doom",
-  "projecthero.guide.incursion.doom_text": "He fights on foot and up close, and changes his target. One hit takes at most 30 of his health. After every move he is open for a moment (white sparks over his head): your hits count for more then. At half health he adds his magic. Stay far away and he pulls you in. Beaten, he kneels and leaves. You get his broken mask, once per player, and Latveria leaves everybody alone for a day.",
+  "projecthero.guide.incursion.doom_text": "He fights on foot and up close, and changes his target. One hit takes only a small part of his health. After every move he is open for a moment (white sparks over his head): your hits count for more then. At half health he adds his magic. Stay far away and he pulls you in. Beaten, he kneels and leaves. You get his broken mask, once per player, and Latveria leaves everybody alone for a day.",
   "projecthero.guide.incursion.fists": "Iron Fists",
   "projecthero.guide.incursion.fists.desc": "Three heavy blows. The fist that comes next glows. Hit him after the third.",
   "projecthero.guide.incursion.catch": "Two-Finger Catch",
@@ -697,7 +697,7 @@
   "projecthero.guide.incursion.sources_head": "The three power sources",
   "projecthero.guide.incursion.sources_text": "Each of the other three lands keeps one in its vault, guarded by soldiers. When only two are left, a witch who came back joins them. Beat her and take it. Soldiers you beat stay down for 5 minutes, so you can come back for the rest. Whoever carries one shines through walls and can't teleport. You can keep it safe on a pedestal in your camp. If the carrier falls it lies there for 2 minutes; if they leave the game it goes back to its vault.",
   "projecthero.guide.incursion.god_head": "God Emperor Doom",
-  "projecthero.guide.incursion.god_text": "Come with about four strong heroes: he is the hardest fight in the mod. Bring all three sources to the door of his castle and right-click it. The door warns you, because behind it everything ends. He has 24000 health, and blows hardly hurt him. Again and again the three sources light up. Stand at one for 6 seconds to fill it. It stays full for 8 seconds after you leave. When all three are full at once, he is mortal for 15 seconds. Somebody must keep hitting him meanwhile, or he drops on whoever fills a source, and his dead rise there. After each third of his health he is a god again. Each of you has three lives: if you fall, you wake in the camp and return a moment later. While nobody is left standing he heals back to his last third. When all lives are gone, the sources go back to their vaults and you can try again.",
+  "projecthero.guide.incursion.god_text": "Come with about four strong heroes: he is the hardest fight in the mod. Bring all three sources to the door of his castle and right-click it. The door warns you, because behind it everything ends. He has 6000 health, but blows hardly hurt him. Again and again the three sources light up. Stand at one for 6 seconds to fill it. It stays full for 8 seconds after you leave. When all three are full at once, he is mortal for 15 seconds. For each of you who has no lives left, it takes one source fewer. Somebody must keep hitting him meanwhile, or he drops on whoever fills a source, and his dead rise there. After each third of his health he is a god again. Each of you has three lives: if you fall, you wake in the camp and return a moment later. While nobody is left standing he heals back to his last third. When all lives are gone, the sources go back to their vaults and you can try again.",
   "projecthero.guide.incursion.god.rewrite": "Rewrite",
   "projecthero.guide.incursion.god.rewrite.desc": "He changes the floor. Three islands stay: get to one.",
   "projecthero.guide.incursion.god.erase": "Erase",
@@ -950,6 +950,6 @@
   "hud.projecthero.machines.soon": "%s will be back",
   "hud.projecthero.machines.bots": "%s Doombots",
   "message.projecthero.incursion.warning3": "This is the hardest event there is. Doom takes at least two strong heroes, and God Emperor Doom about four. Gather your friends first.",
-  "message.projecthero.battleworld.sources": "%s of 3 sources full",
-  "message.projecthero.battleworld.charging": "Stay here: %s%%. %s of 3 sources full"
+  "message.projecthero.battleworld.sources": "%s of %s sources full",
+  "message.projecthero.battleworld.charging": "Stay here: %s%%. %s of %s sources full"
 }

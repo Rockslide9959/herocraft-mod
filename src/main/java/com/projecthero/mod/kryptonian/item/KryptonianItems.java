@@ -105,5 +105,7 @@ public final class KryptonianItems {
 		output.accept(METEOR_CORE_ITEM);
 		output.accept(com.projecthero.mod.kryptonian.SupermanSuit.CHESTPLATE);
 		output.accept(com.projecthero.mod.kryptonian.SupermanSuit.LEGGINGS); // v0.17.7: draws the boots too (no boots item)
+		output.accept(com.projecthero.mod.kryptonian.SupermanSuit.BLACK_CHESTPLATE);
+		output.accept(com.projecthero.mod.kryptonian.SupermanSuit.BLACK_LEGGINGS);
 	}
 }

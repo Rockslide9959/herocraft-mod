@@ -1,0 +1,16 @@
+{
+  "type": "projecthero:superman_suit_dye",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "projecthero:superman_suit_chestplate"
+    },
+    {
+      "item": "minecraft:black_dye"
+    }
+  ],
+  "result": {
+    "id": "projecthero:black_superman_suit_chestplate",
+    "count": 1
+  }
+}

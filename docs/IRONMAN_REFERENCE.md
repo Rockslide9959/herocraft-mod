@@ -6041,3 +6041,15 @@ between packets and, while it "flies", clears `onGround()` again, and a client t
   `LONG_REPAIR_SECONDS` 600 for the two Hulkbusters and for a suit that was at a House Party (`PartyWear`, a mark on its chestplate that a full repair takes
   off; iron and charging are unchanged). A Hulkbuster's broken parts work again once it is whole. Land that isn't loaded repairs nothing, as before.
   The platform's screen shows "Repaired in 2:10".
+
+## v0.18.11: one armour table for every suit (`ironman/suit/SuitDefence`)
+
+User: "they all have diamond level armour. Mark 1-8 should have resistance 1 (20% damage shrug), mark 9 should have res 2 (40%). Mark 11 and 12 should have res 2 (40%). mark 13, 14, 16, 17, 18 and 19 should have res 3 (60%). Mark 20 should have res 4 (80%)" (the shown numbers).
+
+* `SuitDefence` holds armour, toughness, knockback resistance, Resistance level and `wear` per suit id. Materials, `IronManSuit.resistanceAmplifier`, `IronManPassives`, `LentArmour`, the pages, JEI and the scan read it. Older numbers further up in this file are out of date.
+* Every suit but the Hulkbusters (`mark_8`, `hulkbuster_2`, unchanged): 3/8/6/3, toughness 2, no knockback resistance. The Resistance is the vanilla effect, so with a potion or beacon the higher one counts.
+* Gone: the 80% floor of the Mk XVI to XX, the Mk XI Guard Plating, the halving in the Mk VII Energy Absorption (half of an energy hit still fills the Absorb bar), all knockback resistance outside the Hulkbusters (also the Mk I's 60%).
+* Kept: fire / fall / bullet / cold immunities, the Mk VIII radiation shielding, shields, braces, the Mk XI Challenge, Vibranium Plating and enchantments.
+* `wear`: integrity lost per damage taken (1 for the Mk I to III, down to 0.35 for the Mk XI), so a suit that lost armour lasts about as many hits as before.
+* `SuitDefence.change(...)`: raises or lowers one player's own level.
+* Tests: `IronManEraOneArmourGameTests.aHitOfFortyLandsAsTheTableSays` (every suit, both kinds of hit, integrity, potion).

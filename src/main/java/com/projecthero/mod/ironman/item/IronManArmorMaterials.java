@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.ironman.suit.SuitDefence;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -18,8 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 
 /**
- * One {@link ArmorMaterial} per Iron Man mark. Defense / toughness / knockback-resistance climb with
- * the technology tier; these are the "physical protection the armor still provides even at zero suit
+ * One {@link ArmorMaterial} per Iron Man mark, with the protection {@link SuitDefence} says; these are the "physical protection the armor still provides even at zero suit
  * energy" (spec section 28). Repulsors, flight, Unibeam, HUD etc. are all gated separately behind the
  * Tony Stark power + suit energy and are NOT part of the material.
  *
@@ -28,38 +28,25 @@ import net.minecraft.world.item.crafting.Ingredient;
  * Placeholder textures ship now; drop real ones in at those paths with no code change.
  */
 public final class IronManArmorMaterials {
-	// v0.16.1 comic rework (explicit user stats, helmet / chest / legs / boots, toughness): every suit at least diamond.
-	// Each piece carries 0.175 knockback resistance (70% for a full suit, v0.14.31); the Hulkbuster 0.25 (fully immune).
-	// Totals above vanilla's 30-point armour cap are simply capped by vanilla (Hulkbuster 28 + Vibranium fits).
-	public static final Holder<ArmorMaterial> MARK_1 = register("mark_1", hclb(3, 8, 6, 3),
-			8, SoundEvents.ARMOR_EQUIP_IRON, 2.0f, 0.175f, Items.IRON_INGOT);
-	public static final Holder<ArmorMaterial> MARK_1_V2 = register("mark_1_v2", hclb(3, 8, 6, 3),
-			10, SoundEvents.ARMOR_EQUIP_GOLD, 2.0f, 0.175f, Items.GOLD_INGOT);
-	public static final Holder<ArmorMaterial> MARK_2 = register("mark_2", hclb(4, 9, 7, 4), // v0.17.7 (user): 4/9/7/4, toughness 3 (was 3/8/6/3, 2.5)
-			10, SoundEvents.ARMOR_EQUIP_IRON, 3.0f, 0.175f, Items.IRON_INGOT);
-	public static final Holder<ArmorMaterial> MARK_III = register("mark_iii", hclb(3, 8, 6, 3),
-			12, SoundEvents.ARMOR_EQUIP_IRON, 2.0f, 0.175f); // v0.17.7 (user): diamond, like the Mk I / Mk II (toughness was 3)
-	public static final Holder<ArmorMaterial> MARK_4 = register("mark_4", hclb(4, 9, 7, 3),
-			14, SoundEvents.ARMOR_EQUIP_IRON, 3.0f, 0.175f, Items.IRON_INGOT);
-	public static final Holder<ArmorMaterial> MARK_V = register("mark_v", hclb(3, 8, 6, 3),
-			12, SoundEvents.ARMOR_EQUIP_LEATHER, 2.5f, 0.175f); // the quiet one; v0.17.7 (user): toughness 2.5 (was 3)
-	public static final Holder<ArmorMaterial> MARK_6 = register("mark_6", hclb(4, 9, 7, 4),
-			15, SoundEvents.ARMOR_EQUIP_IRON, 3.5f, 0.175f, Items.IRON_INGOT);
-	public static final Holder<ArmorMaterial> MARK_VII = register("mark_vii", hclb(4, 9, 7, 4),
-			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 4.0f, 0.175f);
+	// v0.18.11 (user): armour, toughness and knockback of every suit come from SuitDefence, the one table
+	public static final Holder<ArmorMaterial> MARK_1 = register("mark_1", 8, SoundEvents.ARMOR_EQUIP_IRON, Items.IRON_INGOT);
+	public static final Holder<ArmorMaterial> MARK_1_V2 = register("mark_1_v2", 10, SoundEvents.ARMOR_EQUIP_GOLD, Items.GOLD_INGOT);
+	public static final Holder<ArmorMaterial> MARK_2 = register("mark_2", 10, SoundEvents.ARMOR_EQUIP_IRON, Items.IRON_INGOT);
+	public static final Holder<ArmorMaterial> MARK_III = register("mark_iii", 12, SoundEvents.ARMOR_EQUIP_IRON, Items.NETHERITE_INGOT);
+	public static final Holder<ArmorMaterial> MARK_4 = register("mark_4", 14, SoundEvents.ARMOR_EQUIP_IRON, Items.IRON_INGOT);
+	public static final Holder<ArmorMaterial> MARK_V = register("mark_v", 12, SoundEvents.ARMOR_EQUIP_LEATHER, Items.NETHERITE_INGOT);
+	public static final Holder<ArmorMaterial> MARK_6 = register("mark_6", 15, SoundEvents.ARMOR_EQUIP_IRON, Items.IRON_INGOT);
+	public static final Holder<ArmorMaterial> MARK_VII = register("mark_vii", 15, SoundEvents.ARMOR_EQUIP_NETHERITE, Items.NETHERITE_INGOT);
 	// v0.16.7 (user) Era II stage 1: the Mk IX Inferno (the Nether suit) -- between the Mk VIII Space and the Hulkbuster
-	public static final Holder<ArmorMaterial> MARK_9 = register("mark_9", hclb(4, 9, 7, 4),
-			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 4.5f, 0.175f);
-	public static final Holder<ArmorMaterial> MARK_8 = register("mark_8", hclb(3, 8, 6, 3), // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk): 3/8/6/3 t2 (was 5/10/8/5 t5)
-			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 2.0f, 0.25f);
+	public static final Holder<ArmorMaterial> MARK_9 = register("mark_9", 15, SoundEvents.ARMOR_EQUIP_NETHERITE, Items.NETHERITE_INGOT);
+	public static final Holder<ArmorMaterial> MARK_8 = register("mark_8", 15, SoundEvents.ARMOR_EQUIP_NETHERITE, Items.NETHERITE_INGOT);
 
-	/** v0.18.11 Era III: one material per suit, numbers from {@code EraThree}; the vanilla layer is the look's. */
+	/** v0.18.11 Era III: one material per suit, the vanilla layer is the look's. */
 	private static final Map<String, Holder<ArmorMaterial>> ERA_THREE = new java.util.LinkedHashMap<>();
 	static {
 		for (String id : com.projecthero.mod.ironman.suit.EraThree.SUITS) {
 			var d = com.projecthero.mod.ironman.suit.EraThree.def(id);
-			ERA_THREE.put(id, register(id, hclb(d.armour()[0], d.armour()[1], d.armour()[2], d.armour()[3]), 15,
-					SoundEvents.ARMOR_EQUIP_NETHERITE, d.toughness(), 0.175f, Items.NETHERITE_INGOT,
+			ERA_THREE.put(id, register(id, 15, SoundEvents.ARMOR_EQUIP_NETHERITE, Items.NETHERITE_INGOT,
 					List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(d.look())))));
 		}
 	}
@@ -68,12 +55,11 @@ public final class IronManArmorMaterials {
 		return ERA_THREE.get(suitId);
 	}
 
-	/** v0.18.11 Era IV: the same armour for every nanotech suit ({@code EraFour}). */
+	/** v0.18.11 Era IV: the nanotech suits. */
 	private static final Map<String, Holder<ArmorMaterial>> ERA_FOUR = new java.util.LinkedHashMap<>();
 	static {
-		int[] a = com.projecthero.mod.ironman.suit.EraFour.ARMOUR;
 		for (String id : com.projecthero.mod.ironman.suit.EraFour.SUITS) {
-			ERA_FOUR.put(id, register(id, hclb(a[0], a[1], a[2], a[3]), 15, SoundEvents.ARMOR_EQUIP_NETHERITE, com.projecthero.mod.ironman.suit.EraFour.TOUGHNESS, 0.175f, Items.NETHERITE_INGOT,
+			ERA_FOUR.put(id, register(id, 15, SoundEvents.ARMOR_EQUIP_NETHERITE, Items.NETHERITE_INGOT,
 					List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(com.projecthero.mod.ironman.suit.EraFour.look(id))))));
 		}
 	}
@@ -105,15 +91,16 @@ public final class IronManArmorMaterials {
 	public static void initialize() {
 	}
 
-	private static Holder<ArmorMaterial> register(String name, Map<ArmorItem.Type, Integer> defense, int enchantmentValue,
-			Holder<SoundEvent> equipSound, float toughness, float knockbackResistance) {
-		return register(name, defense, enchantmentValue, equipSound, toughness, knockbackResistance, Items.NETHERITE_INGOT);
+	/** A suit: its protection is {@link SuitDefence}'s. */
+	private static Holder<ArmorMaterial> register(String suit, int enchantmentValue, Holder<SoundEvent> equipSound, net.minecraft.world.item.Item repairItem) {
+		return register(suit, enchantmentValue, equipSound, repairItem, List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(suit))));
 	}
 
-	private static Holder<ArmorMaterial> register(String name, Map<ArmorItem.Type, Integer> defense, int enchantmentValue,
-			Holder<SoundEvent> equipSound, float toughness, float knockbackResistance, net.minecraft.world.item.Item repairItem) {
-		return register(name, defense, enchantmentValue, equipSound, toughness, knockbackResistance, repairItem,
-				List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(name))));
+	private static Holder<ArmorMaterial> register(String suit, int enchantmentValue, Holder<SoundEvent> equipSound, net.minecraft.world.item.Item repairItem,
+			List<ArmorMaterial.Layer> layers) {
+		SuitDefence.Row row = SuitDefence.of(suit);
+		int[] a = row.armour();
+		return register(suit, hclb(a[0], a[1], a[2], a[3]), enchantmentValue, equipSound, row.toughness(), row.knockback(), repairItem, layers);
 	}
 
 	/** A material that draws no armour layer on the player at all (see {@link #REPULSOR_BOOTS}). */

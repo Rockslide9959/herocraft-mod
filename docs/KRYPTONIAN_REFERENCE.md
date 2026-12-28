@@ -188,10 +188,24 @@ legs slot if free, else into the inventory / drops it. `piecesWorn` only counts 
   both leg layers (uv 0,32 / 0,48: back face, the column either side, the top face's back row). The generator clears
   those pixels, so the blue base layer shows through. What is left on layer 2: the arm bands and the red boot cuffs.
 - **The real cape** (`textures/entity/superman_cape.png`, 64x48, the removed cape's red 168,17,53 and gold 251,171,52;
-  left half outside with the shield, stamped mirrored because the cape's u runs from the wearer's right; right half the
+  left half outside with the shield (v0.18.11: the chest's S, see below), stamped mirrored because the cape's u runs from the wearer's right; right half the
   lining). Since v0.18.11 it is simulated cloth (`CapeFabrics.SUPERMAN`: broad, light and lively, 1.25 blocks), with a collar strip
   over the shoulders. It answers his real movement in every state (walking, flying any way, boosting, stopping, falling), with no
   flight code of its own. See `docs/CAPE_PHYSICS_REFERENCE.md`. Shows whenever the Superman chestplate is worn (not when invisible).
+
+### v0.18.11: the Black Superman Suit, and the chest S on both capes
+
+- **Black Superman Suit** (user's pick): `black_superman_suit_chestplate` / `_leggings`, the same `SupermanSuitItem` with `black() == true`
+  (set id `superman_black`). Only the look differs. Every rule asks for the class, so the wear rule, the sun, the full-suit bonus, the
+  hero name and dispensers need nothing extra, and the two suits mix freely. The cape goes with the chestplate (`SupermanSuit.isBlack`).
+- **Skin:** "DCEU Superman Black Suit Henry Cavill" by JosephTheOne, https://www.planetminecraft.com/skin/dceu-superman-black-suit/, kept
+  unmodified in `docs/reference/kryptonian/`. No head art and no painted cape, so it is used pixel for pixel on `superman.geo.json`.
+- **Getting it:** suit piece + black dye; back with red or blue dye. `SupermanSuitDyeRecipe` (JSON type `projecthero:superman_suit_dye`,
+  the fields of a shapeless recipe) keeps every component: wear, enchantments, name.
+- **The S on the capes** is read off that suit's own chest (both skin layers) by `scratchpad/gen_superman_capes.js`, 2 texels a pixel,
+  stamped mirrored so it reads right from behind. The red cape has one texel of darker cloth round it, or the red edge melts into the
+  cape; the black cape has the dark silver of the chest and black between. Rerun the script after changing a suit texture.
+- Test pictures and film: `scratchpad/superman_black/` (harness), `docs/screenshots/v0.18.11/superman_black/`.
 
 ## Wiring checklist used
 

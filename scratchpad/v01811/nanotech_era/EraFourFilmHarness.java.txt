@@ -369,8 +369,36 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	}
 
 	/** The user: no unit on a finished suit. The whole suit by day, the chest by day and at night, and every tick of the change-over, off and on. */
+	/** The next nanotech suit goes on while the last one is still changing (both use the wearer's body): both ways round, seen from outside, then from inside. */
+	private static int swap(Minecraft mc, int t) {
+		String[] all = { "mark_20", "mark_12", "mark_16", "mark_12", "mark_18", "mark_12", "mark_19", "mark_12", "mark_17" };
+		for (int i = 0; i < 2 * all.length; i++) {
+			String id = all[i % all.length];
+			boolean inside = i >= all.length;
+			String name = "swap_" + String.format(java.util.Locale.ROOT, "%02d_", i) + id;
+			at(t, () -> {
+				suit = id;
+				mc.options.setCameraType(inside ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				cam(b(0.5, 1.45, -2.75), b(0, 0.93, 0));
+				server(mc, p -> {
+					p.getInventory().clearContent();
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_UNIT);
+					wear(p);
+					// the game itself refuses while another suit is changing; it can only overlap in the last light. Here the clips overlap by force
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_CLIP);
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.NANO_CLIP);
+					System.out.println("[HARNESS] " + name + " " + (id.equals("mark_12") ? com.projecthero.mod.ironman.nano.NanoUnit.fold(p) : com.projecthero.mod.ironman.nanite.EraFourUnit.fold(p)));
+				});
+			});
+			at(t + 9, () -> shot(mc, name));
+			t += 12;
+		}
+		return t + 90;
+	}
+
 	private static int sink(Minecraft mc, int t) {
-		for (String id : new String[] { "mark_12", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20" }) {
+		for (String id : new String[] { "mark_16", "mark_12", "mark_17", "mark_18", "mark_19", "mark_20" }) { // (an Era IV suit first, then the Mk XII: that order once crashed)
 			boolean wraith = id.equals("mark_12");
 			int len = wraith ? 80 : Math.round(com.projecthero.mod.ironman.suit.EraFour.def(id).suitUp() * 20);
 			Vec3 near = b(0.35, 1.45, -1.55), mid = b(0, 1.22, 0);
@@ -1199,6 +1227,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "skins" -> skins(mc, k);
 					case "units" -> units(mc, k);
 					case "sink" -> sink(mc, k);
+					case "swap" -> swap(mc, k);
 					case "units2" -> unitsMore(mc, k);
 					case "units3" -> unitsDown(mc, k);
 					case "suitup" -> suitUps(mc, k);
