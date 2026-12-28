@@ -143,6 +143,7 @@ public final class ServerStateReset {
 		// v0.16.1 Iron Man comic rework: running comic moves / areas / follow-ups, held keys, the combat clock
 		com.projecthero.mod.ironman.ability.IronManComicState.clearSessionState();
 		com.projecthero.mod.ironman.ability.era1.IronManArmoury.clearSessionState(); // v0.17.7 unified Iron Man kit (UUID map: charge, vent, shield, tap)
+		com.projecthero.mod.ironman.extremis.ExtremisCall.clearSessionState(); // v0.18.11: N held down, and split armours (ids only)
 		com.projecthero.mod.ironman.ability.era1.LegionCalls.clearSessionState(); // v0.18.11: racked suits on call for a Mk XIV (ids only)
 		com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.clearSessionState(); // v0.18.11 Era III: charge, leap, challenge, the C hold (ids only)
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.clearSessionState(); // v0.18.11: mobs a parked Hulkbuster V2 holds (ids only)

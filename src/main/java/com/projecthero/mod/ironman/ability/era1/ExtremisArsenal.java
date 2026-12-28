@@ -131,7 +131,7 @@ public final class ExtremisArsenal {
 	/** {@code IronManComicMoves}: these ids are this class's, both edges of V. */
 	static boolean owns(String weapon) {
 		return switch (weapon == null ? "" : weapon) {
-			case ArmourySpec.W_X_CLOAK, ArmourySpec.W_X_GRIPS, ArmourySpec.W_X_PULSE, ArmourySpec.W_X_STORM, ArmourySpec.W_X_EMP, ArmourySpec.W_X_LASERS, ArmourySpec.W_X_THOUGHT -> true;
+			case ArmourySpec.W_X_CLOAK, ArmourySpec.W_X_GRIPS, ArmourySpec.W_X_PULSE, ArmourySpec.W_X_STORM, ArmourySpec.W_X_EMP, ArmourySpec.W_X_LASERS, ArmourySpec.W_X_THOUGHT, ArmourySpec.W_X_SPLIT -> true;
 			default -> false;
 		};
 	}
@@ -181,6 +181,14 @@ public final class ExtremisArsenal {
 					EraFourExtremis.say(p, "needs_virus");
 				} else if (pressed) {
 					paid(p, weapon, THOUGHT_COOLDOWN_TICKS, THOUGHT_ENERGY, () -> think(p, s));
+				}
+			}
+			case ArmourySpec.W_X_SPLIT -> {
+				if (pressed && !Extremis.active(p)) {
+					EraFourExtremis.say(p, "needs_virus");
+				} else if (pressed) {
+					paid(p, weapon, com.projecthero.mod.ironman.extremis.ExtremisCall.SPLIT_COOLDOWN_TICKS, com.projecthero.mod.ironman.extremis.ExtremisCall.SPLIT_ENERGY,
+							() -> com.projecthero.mod.ironman.extremis.ExtremisCall.split(p));
 				}
 			}
 			default -> {

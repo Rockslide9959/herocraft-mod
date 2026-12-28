@@ -121,6 +121,25 @@ public final class IronManHud {
 		under = underNow;
 	}
 
+	/** v0.18.11: with the Extremis virus and no suit on: what N does, and the inner suit's two keys. */
+	private static int extremisLines(GuiGraphics g, Font font, Player p, TonyStarkState state, long now, int x, int y, int w) {
+		if (!com.projecthero.mod.ironman.extremis.Extremis.active(p)) {
+			return IronManGui.chips(g, font, x, y, w, Component.translatable("message.projecthero.extremis.cut"), 0xFFFF7A5A);
+		}
+		Component n = ModKeyBindings.MAX_STEEL_TRANSFORM.getTranslatedKeyMessage();
+		boolean out = com.projecthero.mod.ironman.extremis.Undersheath.out(p);
+		if (out) {
+			String[] ids = { com.projecthero.mod.ironman.extremis.Undersheath.BLAST, com.projecthero.mod.ironman.extremis.Undersheath.JUMP };
+			Component[] keys = { ModKeyBindings.ABILITY_1.getTranslatedKeyMessage(), ModKeyBindings.ABILITY_3.getTranslatedKeyMessage() };
+			for (int i = 0; i < 2; i++) {
+				Long ready = state.abilityReadyAt.get(com.projecthero.mod.ironman.extremis.Extremis.SUIT + "/" + ids[i]);
+				y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis." + ids[i], keys[i]), ready != null && ready > now ? 0xFF7A8494 : 0xFFFFC850);
+			}
+		}
+		y = IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.tap_" + (out ? "in" : "out"), n), IronManGui.CYAN);
+		return IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.extremis.hold", n), IronManGui.CYAN);
+	}
+
 	private static void renderHud(GuiGraphics g, DeltaTracker delta) {
 		// v0.17.5 (user): a Secondary power with the keys (Power Armour, Falcon gear, the Symbiote suit over a Primary) owns the HUD
 		if (com.projecthero.mod.client.gui.VanillaHud.secondaryOwnsHud()) {
@@ -150,6 +169,9 @@ public final class IronManHud {
 			int y = SquadLocatorBarHud.clear(g.guiWidth(), x, Math.max(IronManUiLayout.HUD_Y, HulkbusterUplinkHud.effectsBottom(player) + 3), w);
 			// v0.15.9: one of your suits standing as a sentry -- its mode, energy and integrity
 			y = com.projecthero.mod.client.ironman.IronManSentryClient.renderHud(g, font, x, y, w);
+			if (!wearingAnyIronMan(player) && com.projecthero.mod.ironman.extremis.Extremis.has(player)) {
+				y = extremisLines(g, font, player, state, now, x, y, w);
+			}
 			if (!wearingAnyIronMan(player) && com.projecthero.mod.client.ironman.IronManHClient.lentOut((net.minecraft.client.player.LocalPlayer) player)) {
 				// v0.18.11 (user): a squad mate or the dog has one of your suits -- both things H does about it
 				Component h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();

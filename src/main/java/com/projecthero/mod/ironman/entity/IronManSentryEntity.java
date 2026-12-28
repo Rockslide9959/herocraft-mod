@@ -1020,6 +1020,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: fly over to {@code owner} and open for them (an Era III suit's call; any suit off a squad mate or a dog). */
 	public void callTo(ServerPlayer owner, float cost) {
+		quick = com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId()) && com.projecthero.mod.ironman.extremis.Extremis.active(owner); // the virus calls it
 		charge(-IronManEnergy.capacity(suitId()) * cost);
 		forgetHome(); // (called back on its way home)
 		fromDock = null; // theirs now
@@ -1129,6 +1130,30 @@ public class IronManSentryEntity extends Entity {
 		return s;
 	}
 
+	/** v0.18.11 Extremis: called by the virus, three times as fast. */
+	private boolean quick;
+	/** Extremis: where it goes once it is off its wearer, or that it stays and fights beside them. */
+	private SentryDuty sendTo;
+	private boolean fightOn;
+
+	/** Could the worn suit step off {@code p} now? */
+	public static boolean canLeave(ServerPlayer p) {
+		return !IronManFlight.isFlying(p) && !p.isPassenger() && !p.isSpectator() && !IronManSuitUpManager.inTransition(p);
+	}
+
+	/** Is there a platform of theirs with room for {@code suitId}? */
+	public static boolean hasDock(ServerLevel level, ServerPlayer p, String suitId) {
+		return SentrySendHome.dock(level, p.getUUID(), suitId, null, p.blockPosition(), new java.util.UUID(0L, 0L)) != null;
+	}
+
+	/** The whole worn suit off {@code player}: to {@code to} (null: home to a platform), or with {@code fight} to stay and fight beside them. */
+	public static IronManSentryEntity sendOff(ServerPlayer player, SentryDuty to, boolean fight) {
+		IronManSentryEntity s = slipOff(player, true);
+		s.sendTo = to;
+		s.fightOn = fight;
+		return s;
+	}
+
 	private void tickSlip(ServerLevel level, ServerPlayer owner) {
 		setDeltaMovement(Vec3.ZERO);
 		if (owner != null && owner.distanceToSqr(this) < 64 && phaseTicks < SHED_TICKS && flyOn != null) {
@@ -1149,6 +1174,20 @@ public class IronManSentryEntity extends Entity {
 		if (!powered()) { // it stays where it came off
 			setNoGravity(false);
 			setPhase(PHASE_IDLE);
+			return;
+		}
+		if (sendTo != null || fightOn) { // v0.18.11 Extremis
+			SentryDuty next = sendTo;
+			sendTo = null;
+			setNoGravity(false);
+			setPhase(PHASE_IDLE);
+			if (next != null) {
+				giveDuty(next, 0f);
+			} else {
+				setMode(FOLLOW);
+				recordPosition(level);
+			}
+			fightOn = false;
 			return;
 		}
 		BlockPos dock = SentrySendHome.dock(level, ownerId, suitId(), this, blockPosition(), getUUID());
@@ -1850,7 +1889,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** How fast its trips are, of the usual speed: slower with a load, or on the drones' cables. */
 	float pace() {
-		return fallen() ? SentryFall.DRONE_PACE : load() != null ? SentryFall.CARRY_PACE : 1f;
+		return fallen() ? SentryFall.DRONE_PACE : load() != null ? SentryFall.CARRY_PACE : calledIn && quick ? com.projecthero.mod.ironman.extremis.ExtremisCall.PACE : 1f;
 	}
 
 	/** One tick of the way to {@code who} (or, null, to a place), coming down at {@code spot}: only ever through open air. True once there. */
@@ -4812,6 +4851,7 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		Vec3 spot = dist >= 24 ? null : calledIn ? beside(owner) : landingSpot(level, owner);
+		flight.pace = pace();
 		boolean there = flight.tickWhole(owner, spot);
 		Vec3 to = flight.feet(), v = to.subtract(position());
 		flying = true;

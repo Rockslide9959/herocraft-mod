@@ -41,3 +41,9 @@ for(const[x,y,w,h,n]of faces){const B=[x*2,y*2,(x+w)*2,(y+h)*2];for(let i=0;i<n;
 for(const[x,y,w,h]of[[32,8,8,8],[48,8,8,8],[56,8,8,8]]){const B=[x*2,y*2,(x+w)*2,(y+h)*2];for(let i=0;i<2;i++)vein(B[0]+3+i*8,B[3]-1,0,-1,13,B)}
 {const B=[80,16,96,32];vein(80,31,.25,-1,11,[80,16,85,32]);vein(95,31,-.25,-1,11,[91,16,96,32])}
 png(W,W,v,R+'textures/entity/iron_man/extremis_veins.png');
+// the inner suit's stand-in: plain matte gold on the clothes layer of a 128x128 skin; the face and the top of the head stay free
+{const g=Buffer.alloc(W*W*4);const fill=(x,y,w,h)=>{for(let b=y*2;b<(y+h)*2;b++)for(let a=x*2;a<(x+w)*2;a++){const e=a===x*2||b===y*2,n=((a*7+b*13)%5)-2;g.set([(e?146:178)+n,(e?106:134)+n,(e?44:62)+n,255],(b*W+a)*4)}};
+const whole=([x,y],w,h,d)=>{fill(x+d,y,w,d);fill(x+d+w,y,w,d);fill(x,y+d,d,h);fill(x+d,y+d,w,h);fill(x+d+w,y+d,d,h);fill(x+2*d+w,y+d,w,h)};
+whole([16,32],8,12,4);whole([40,32],4,12,4);whole([48,48],4,12,4);whole([0,32],4,12,4);whole([0,48],4,12,4);
+fill(48,0,8,8);fill(32,14,8,2);fill(48,14,8,2);fill(56,12,8,4);fill(40,15,8,1); // under the chin, jaw, neck
+png(W,W,g,R+'textures/entity/iron_man/undersheath.png');}

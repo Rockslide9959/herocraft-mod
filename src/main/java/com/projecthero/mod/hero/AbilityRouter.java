@@ -140,6 +140,11 @@ public final class AbilityRouter {
 				com.projecthero.mod.supersoldier.SuperSoldierAbilityManager.handleN(player, pressed);
 				return;
 			}
+			// v0.18.11 (user): N with the Extremis virus -- tap: the inner suit; hold: its armour to him or back (Shift+N is the Stark Gear, client-side)
+			if (slot == AbilitySlot.SLOT_8 && com.projecthero.mod.ironman.extremis.Extremis.has(player) && ExperimentalPowers.getActive(player) == null) {
+				com.projecthero.mod.ironman.extremis.ExtremisCall.key(player, pressed);
+				return;
+			}
 			// Sneak + N fires a power combo when the player owns a matching pair of mutations (v0.13.22)
 			if (slot == AbilitySlot.SLOT_8 && player.isShiftKeyDown()
 					&& com.projecthero.mod.hero.power.ComboMoves.available(player) != null) {
@@ -214,6 +219,10 @@ public final class AbilityRouter {
 			return;
 		}
 
+		// v0.18.11 (user): the Extremis inner suit with no armour over it: R and X
+		if (ExperimentalPowers.getActive(player) == null && com.projecthero.mod.ironman.extremis.Undersheath.key(player, slot, pressed)) {
+			return;
+		}
 		// Iron Man takes the slots ahead of any experimental power whenever the player has the Tony
 		// Stark power AND is wearing an Iron Man suit -- so each Mark's ability set is (Tony Stark +
 		// active suit). Server-authoritative: every downstream ability re-checks power + suit + energy.

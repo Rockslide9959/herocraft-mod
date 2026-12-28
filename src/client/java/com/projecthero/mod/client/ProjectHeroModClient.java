@@ -376,6 +376,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.IronManArmouryClient.init(); // v0.17.7 (user): the unified kit's Energy Shield bubble
 		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.initialize(); // v0.18.11: the Hulkbuster V2 suit-up
 		com.projecthero.mod.client.ironman.ExtremisSceneFx.initialize(); // v0.18.11: the Extremis injection
+		com.projecthero.mod.client.ironman.UndersheathLayer.initialize(); // v0.18.11: its inner suit
 		com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.initialize(); // v0.18.11: the Hulkbuster I suit-up and take-off
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
@@ -1461,6 +1462,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		}
 	}
 
+	private static boolean extremisNHeld;
+
 	private static void handleMaxSteelTransform(Minecraft client) {
 		boolean down = ModKeyBindings.MAX_STEEL_TRANSFORM.isDown();
 		com.projecthero.mod.client.wolverine.WolverineNKey.tick(down); // v0.18.2: Wolverine's tap / hold
@@ -1489,6 +1492,20 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				ClientPlayNetworking.send(new AbilityInputPayload(8, false));
 			}
 			maxSteelTransformWasDown = down;
+			return;
+		}
+		// v0.18.11 (user): N with the Extremis virus: tap the inner suit, hold its armour (the server times it); Shift+N stays the Stark Gear
+		if (extremisNHeld && !down) {
+			extremisNHeld = false;
+			if (client.getConnection() != null) {
+				ClientPlayNetworking.send(new AbilityInputPayload(8, false));
+			}
+		}
+		if (down && !maxSteelTransformWasDown && client.player != null && client.screen == null && !Screen.hasShiftDown() && !mutationSelected(client)
+				&& com.projecthero.mod.ironman.extremis.Extremis.has(client.player)) {
+			extremisNHeld = true;
+			ClientPlayNetworking.send(new AbilityInputPayload(8, true));
+			maxSteelTransformWasDown = true;
 			return;
 		}
 		// v0.17.3 (tester): Black Panther's Shift+N takes the mask off / on (the server reads Shift); v0.17.7: the claws are always out

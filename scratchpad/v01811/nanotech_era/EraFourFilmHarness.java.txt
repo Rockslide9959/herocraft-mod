@@ -998,6 +998,82 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 5;
 	}
 
+	private static void holdN(Minecraft mc, int t, int ticks, String text, Vec3 cam, Vec3 look) {
+		at(t, () -> {
+			label = text;
+			cam(cam, look);
+			System.out.println("[HARNESS] mark " + recN + " " + text);
+			press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, true);
+		});
+		at(t + ticks, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, false));
+	}
+
+	/** N with the virus: the inner suit out, its R and X, the armour from where it stands, back there, the inner suit in; then Armour Split. */
+	private static int nkey(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			camPos = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				p.getInventory().clearContent();
+				com.projecthero.mod.ironman.extremis.Extremis.give(p);
+				wear(p);
+				Vec3 at = b(7, 0, -13);
+				p.connection.teleport(at.x, at.y, at.z, 0f, 0f);
+			});
+		});
+		at(t + 10, () -> server(mc, p -> System.out.println("[HARNESS] stands " + com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p))));
+		at(t + 70, () -> server(mc, EraFourFilmHarness::home));
+		at(t + 80, () -> {
+			cam(b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+			record("n_inner_suit_and_armour", 1);
+		});
+		holdN(mc, t + 95, 3, "Tap N: the inner suit comes out", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 145, () -> {
+			label = "Inner suit, R: a weak repulsor";
+			mobs(mc, false, 0, -7);
+			cam(b(5, 3, 2), b(0, 1.2, -3));
+		});
+		at(t + 155, () -> key(mc, R, false, true));
+		at(t + 157, () -> key(mc, R, false, false));
+		at(t + 185, () -> {
+			label = "Inner suit, X: a boosted jump";
+			key(mc, X, false, true);
+		});
+		at(t + 187, () -> key(mc, X, false, false));
+		at(t + 235, () -> {
+			mobs(mc, false);
+			server(mc, EraFourFilmHarness::home);
+		});
+		holdN(mc, t + 245, 14, "Hold N: the armour flies to him", b(6, 4, 6), b(2, 1.2, -5));
+		at(t + 262, () -> log(mc, "called"));
+		at(t + 385, () -> server(mc, p -> System.out.println("[HARNESS] worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))));
+		holdN(mc, t + 390, 14, "Hold N again: back where it stood", b(6, 4, 6), b(2, 1.2, -5));
+		at(t + 500, () -> server(mc, p -> System.out.println("[HARNESS] worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " inner " + com.projecthero.mod.ironman.extremis.Undersheath.out(p))));
+		holdN(mc, t + 505, 3, "Tap N: the inner suit goes back in", b(1.3, 1.7, -3.4), b(0, 1.0, 0));
+		at(t + 545, () -> {
+			rec = null;
+			server(mc, p -> {
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard());
+				wear(p);
+			});
+		});
+		t += 560;
+		int v = t;
+		at(t + 1, () -> record("n_armour_split", 1));
+		t = move(mc, t, "Armour Split: it fights beside him", ArmourySpec.W_X_SPLIT, V, false, 2, 330, b(9, 5, 5), b(0, 1.2, -4));
+		at(v, () -> mobs(mc, true, 3, -10, 0, -12, -3, -10));
+		for (int i = 0; i < 6; i++) {
+			int n = i;
+			at(v + 50 + i * 22, () -> key(mc, R, false, true));
+			at(v + 52 + i * 22, () -> key(mc, R, false, false));
+		}
+		holdN(mc, v + 200, 14, "Hold N: it comes back on", b(9, 5, 5), b(0, 1.2, -4));
+		at(t, () -> rec = null);
+		return t + 5;
+	}
+
 	/** A real Doombot is slashed and fights three husks (with their minds on) for him. */
 	private static int hacked(Minecraft mc, int t) {
 		at(t, () -> {
@@ -1359,6 +1435,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
 					case "serum" -> serum(mc, k);
+					case "nkey" -> nkey(mc, k);
 					case "boss2" -> fight(mc, k, "boss fight with the virus", "projecthero:thragg", 1, 45);
 					case "boss" -> fight(mc, k, "boss fight", "projecthero:thragg", 1, 90);
 					default -> k;

@@ -254,7 +254,8 @@ public final class EraFourExtremis {
 		for (int i = 0; i < BOMBS; i++) {
 			LivingEntity t = targets.get(i % targets.size());
 			Vec3 from = EraOneMk34Access.shoulder(p, i).add(0, 0.2, 0);
-			Vec3 dir = EraOneMk34Access.centre(t).subtract(from).normalize().scale(0.6).add(right.scale((i % 2 == 0 ? 1 : -1) * (0.25 + 0.15 * (i / 2)))).add(0, 0.55, 0).normalize();
+			double fan = Math.min(1, Math.max(0.25, from.distanceTo(t.position()) / 14)); // somebody close: no wide swing, or they fly past
+			Vec3 dir = EraOneMk34Access.centre(t).subtract(from).normalize().scale(0.6).add(right.scale((i % 2 == 0 ? 1 : -1) * (0.25 + 0.15 * (i / 2)) * fan)).add(0, 0.55 * fan, 0).normalize();
 			IronManMissileEntity m = EraOneMk34Access.missile(p, from, dir, BOMBS_SPEED, BOMB_DAMAGE, BOMB_DAMAGE * 0.5f, BOMB_RADIUS).withExactBlast().withoutTerrain()
 					.ignoringIframes().withTarget(t);
 			m.setDeltaMovement(dir.scale(BOMBS_SPEED));

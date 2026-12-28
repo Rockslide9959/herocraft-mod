@@ -178,7 +178,7 @@ public class IronManExtremisGameTests implements FabricGameTest {
 		h.getLevel().addFreshEntity(bot);
 		Mob foe = mob(h, p.position().add(2, 0, 5));
 		Mob cow = EntityType.COW.create(h.getLevel());
-		cow.moveTo(p.getX() - 2, p.getY(), p.getZ() + 3, 0f, 0f);
+		cow.moveTo(p.getX() - 3, p.getY(), p.getZ(), 0f, 0f); // beside him, out of his own blade
 		cow.setNoAi(true);
 		h.getLevel().addFreshEntity(cow);
 		float full = bot.getHealth(), calm = cow.getHealth();
