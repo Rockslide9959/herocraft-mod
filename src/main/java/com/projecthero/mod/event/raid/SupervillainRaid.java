@@ -14,6 +14,8 @@ import com.projecthero.mod.event.boss.BossPowers;
 import com.projecthero.mod.event.entity.EmpoweredZombie;
 import com.projecthero.mod.event.entity.RaidEntityTypes;
 import com.projecthero.mod.event.entity.SupervillainVariant;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -104,6 +106,17 @@ public class SupervillainRaid extends EventInstance {
 
 	public SupervillainRaid(UUID id) {
 		super(id);
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		if (phase == Phase.BOSS_ACTIVE) {
+			g.mark(SoftMark.at(SoftMark.Icon.DEFEND, center().above(2), displayName()).beyond(64));
+			boss(level, g, bossId);
+		} else {
+			wave(level, g, phase == Phase.ACTIVE ? enemiesRemaining(level) : 0);
+		}
 	}
 
 	@Override

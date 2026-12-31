@@ -28,6 +28,8 @@ import com.projecthero.mod.event.EventState;
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
 import com.projecthero.mod.syndicate.entity.SyndicateThug;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -124,6 +126,16 @@ public final class CityAttack extends EventInstance {
 
 	AttackGoal goal() {
 		return stage == Stage.PLAN && current >= 0 && current < goals.size() ? goals.get(current) : null;
+	}
+
+	/** v0.18.11: where it is worst right now, for the City Map. */
+	public BlockPos hotSpot(ServerLevel level) {
+		AttackGoal g = goal();
+		if (g != null && g.state == AttackGoal.State.RUNNING && g.type != AttackGoal.Type.RAMPAGE) {
+			return g.at;
+		}
+		CityVillain v = villain(level);
+		return v == null ? center() : v.blockPosition();
 	}
 
 	public int stopped() {
@@ -434,7 +446,8 @@ public final class CityAttack extends EventInstance {
 		}
 		g.left = Math.max(0, g.left - step);
 		boolean safe = switch (g.type) {
-			case BANK, HOSTAGES -> squadGone(level, g);
+			case BANK -> squadGone(level, g);
+			case HOSTAGES -> squadGone(level, g) || !g.things.isEmpty() && g.untied.containsAll(g.things);
 			case BOMBS -> bombs(level, g);
 			case RAMPAGE -> g.taken >= g.need;
 		};
@@ -473,6 +486,7 @@ public final class CityAttack extends EventInstance {
 		for (ServerPlayer p : near(level)) {
 			p.sendSystemMessage(Component.translatable("event.projecthero.attack.goal." + g.type.key() + ".start", kind.title(), CityStreets.address(level, g.at), CrimeVillages.hint(p.getX(), p.getZ(), g.at.getX(), g.at.getZ()))
 					.withStyle(ChatFormatting.RED));
+			p.sendSystemMessage(Component.translatable("event.projecthero.attack.goal." + g.type.key() + ".how", kind.title()).withStyle(ChatFormatting.YELLOW));
 			p.playNotifySound(SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.HOSTILE, 1, 0.6f);
 		}
 		if (v != null && !kind.flies) {
@@ -813,6 +827,115 @@ public final class CityAttack extends EventInstance {
 		tell(level, line.copy().withStyle(ChatFormatting.LIGHT_PURPLE));
 	}
 
+	// ---------------------------------------------------------------- showing the way (v0.18.11, user)
+
+	@Override
+	protected List<ServerPlayer> guided(ServerLevel level) {
+		return near(level);
+	}
+
+	/** Every bomb, hostage and captor of the step that is on, and always the villain. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		AttackGoal a = goal();
+		boolean on = a != null && a.state == AttackGoal.State.RUNNING;
+		if (on) {
+			switch (a.type) {
+				case BANK -> {
+					int left = captors(level, a, g);
+					g.mark(SoftMark.at(SoftMark.Icon.PLACE, a.at, Component.translatable("event.projecthero.attack.mark.safe")).beyond(20));
+					g.step(Component.translatable("event.projecthero.attack.step.bank", left));
+				}
+				case HOSTAGES -> {
+					for (Villager v : hostagesOf(level, a)) {
+						if (!a.untied.contains(v.getUUID())) {
+							g.mark(SoftMark.on(SoftMark.Icon.CAPTIVE, v, Component.translatable("event.projecthero.attack.mark.hostage")));
+						}
+					}
+					int left = captors(level, a, g);
+					g.step(Component.translatable("event.projecthero.attack.step.hostages", a.untied.size(), hostagesOf(level, a).size(), left));
+				}
+				case BOMBS -> {
+					List<TimeBombEntity> all = bombsOf(level, a);
+					int done = 0;
+					for (TimeBombEntity b : all) {
+						if (b.safe()) {
+							done++;
+						} else {
+							g.on(SoftMark.Icon.BOMB, b, Component.translatable("event.projecthero.crime.mark.bomb"));
+						}
+					}
+					g.step(Component.translatable("event.projecthero.attack.step.bombs", done, all.size(), CrimeConfig.city().defuseSeconds));
+				}
+				case RAMPAGE -> g.step(Component.translatable("event.projecthero.attack.step.rampage", kind.title(), (int) Math.min(100, Math.round(a.taken * 100 / Math.max(1, a.need)))));
+			}
+		} else if (stage == Stage.ARRIVAL || stage == Stage.PLAN) {
+			g.step(Component.translatable("event.projecthero.attack.step.wait", kind.title()));
+		} else if (stage == Stage.SHOWDOWN) {
+			g.step(Component.translatable("event.projecthero.attack.step.last", kind.title()));
+		}
+		CityVillain v = villain(level);
+		if (v != null && v.isAlive() && stage != Stage.BEATEN && stage != Stage.LEAVING) {
+			g.on(SoftMark.Icon.VILLAIN, v, kind.title());
+		}
+	}
+
+	/** Marks those of the step's squad who are still up; how many. */
+	private static int captors(ServerLevel level, AttackGoal a, Guide g) {
+		int n = 0;
+		for (UUID id : a.squad) {
+			if (level.getEntity(id) instanceof Mob m && m.isAlive() && !Arrests.arrested(m)) {
+				g.on(SoftMark.Icon.CROOK, m, m.getDisplayName());
+				n++;
+			}
+		}
+		return n;
+	}
+
+	private static List<Villager> hostagesOf(ServerLevel level, AttackGoal a) {
+		return a.things.stream().map(level::getEntity).filter(Villager.class::isInstance).map(Villager.class::cast).filter(Villager::isAlive).toList();
+	}
+
+	/** Seconds of holding use to cut a hostage loose. */
+	public static final float UNTIE_SECONDS = 1.5f;
+
+	/** A player holds use on somebody: a hostage of this step is cut loose after {@link #UNTIE_SECONDS}. False if it is none. */
+	boolean untie(ServerLevel level, ServerPlayer p, Villager v) {
+		AttackGoal a = goal();
+		if (a == null || a.type != AttackGoal.Type.HOSTAGES || a.state != AttackGoal.State.RUNNING || !a.things.contains(v.getUUID())) {
+			return false;
+		}
+		if (a.untied.contains(v.getUUID())) {
+			return true;
+		}
+		long now = level.getGameTime();
+		float[] cut = a.cutting.computeIfAbsent(v.getUUID(), k -> new float[1]);
+		long last = a.lastCut.getOrDefault(v.getUUID(), Long.MIN_VALUE / 2);
+		if (now == last) {
+			return true;
+		}
+		if (now - last > 12) {
+			cut[0] = 0; // let go: from the start
+		}
+		a.lastCut.put(v.getUUID(), now);
+		cut[0] += Math.min(6, now - last) / (UNTIE_SECONDS * 20);
+		int bars = Math.round(Math.min(1, cut[0]) * 12);
+		p.displayClientMessage(Component.translatable("event.projecthero.attack.untying").append(" ").append(Component.literal("|".repeat(bars)).withStyle(ChatFormatting.GREEN))
+				.append(Component.literal("|".repeat(12 - bars)).withStyle(ChatFormatting.DARK_GRAY)), true);
+		if (cut[0] < 1) {
+			if (now % 3 == 0) {
+				sound(level, v.blockPosition(), SoundEvents.SHEEP_SHEAR, 0.4f, 1.4f);
+			}
+			return true;
+		}
+		a.untied.add(v.getUUID());
+		helped.merge(p.getUUID(), 20f, Float::sum);
+		level.sendParticles(ParticleTypes.HEART, v.getX(), v.getY() + 2, v.getZ(), 5, 0.4, 0.3, 0.4, 0);
+		sound(level, v.blockPosition(), SoundEvents.LEASH_KNOT_BREAK, 1, 1);
+		sound(level, v.blockPosition(), SoundEvents.VILLAGER_YES, 1, 1);
+		return true;
+	}
+
 	private void tell(ServerLevel level, Component c) {
 		near(level).forEach(p -> p.sendSystemMessage(c));
 	}
@@ -836,13 +959,6 @@ public final class CityAttack extends EventInstance {
 			};
 			name = Component.translatable("event.projecthero.attack.bar.plan", current + 1, goals.size(), what, g.left / 20);
 			fill = g.left / (float) Math.max(1, g.total);
-			if (run % 20 == 0) {
-				for (ServerPlayer p : near(level)) {
-					if (p.distanceToSqr(g.at.getX(), p.getY(), g.at.getZ()) > 14 * 14) {
-						p.displayClientMessage(Component.translatable("event.projecthero.attack.where", what, CrimeVillages.hint(p.getX(), p.getZ(), g.at.getX(), g.at.getZ())).withStyle(ChatFormatting.RED), true);
-					}
-				}
-			}
 		} else if (stage == Stage.SHOWDOWN) {
 			int left = Math.max(0, config().showdownSeconds - ticks / 20);
 			name = Component.translatable("event.projecthero.attack.bar.last", kind.title(), left / 60, String.format(java.util.Locale.ROOT, "%02d", left % 60));

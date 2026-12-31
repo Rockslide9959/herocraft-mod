@@ -333,6 +333,7 @@ public final class CityJobs {
 		}
 		drop(p.server, s);
 		p.removeAttached(SAVED);
+		com.projecthero.mod.waypoint.SoftMarks.done(p, "job");
 		ServerPlayNetworking.send(p, JobPayloads.OnShift.OVER);
 		p.sendSystemMessage(Component.translatable("job.projecthero.ended." + why, s.job.title(), s.done, s.earned).withStyle(ChatFormatting.GOLD));
 		int crates = why.equals("died") ? 0 : Math.min(4, s.done / FOR_THE_CRATE);
@@ -413,6 +414,11 @@ public final class CityJobs {
 		}
 		if (server.getTickCount() % 10 == 0) {
 			ServerPlayNetworking.send(p, sheet(level, s));
+			com.projecthero.mod.waypoint.Guide g = new com.projecthero.mod.waypoint.Guide();
+			if (s.task != null && level.dimension() == s.dimension) {
+				s.task.guide(level, g);
+			}
+			com.projecthero.mod.waypoint.SoftMarks.show(List.of(p), level, "job", g.marks(), Component.empty(), 40); // (the shift has its own lines on the screen)
 		}
 		if (server.getTickCount() % 20 == 0) { // (a player is written away before anybody hears that they left)
 			p.setAttached(SAVED, s.save());

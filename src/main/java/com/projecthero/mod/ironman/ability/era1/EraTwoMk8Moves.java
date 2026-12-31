@@ -99,9 +99,8 @@ public final class EraTwoMk8Moves {
 	/** Above this height every flight speed is x{@link #HIGH_ALTITUDE_MULTIPLIER}. */
 	public static final double HIGH_ALTITUDE_Y = 200.0;
 	public static final double HIGH_ALTITUDE_MULTIPLIER = 1.2;
-	/** Solar Cells: reactor regen x this in sunlight (sky visible, daytime, not raining); x {@link #SOLAR_NIGHT_MULTIPLIER} at night. */
+	/** Solar Cells: reactor regen x this in sunlight (sky visible, daytime, not raining; v0.18.11: never slower than any other suit). */
 	public static final float SOLAR_DAY_MULTIPLIER = 2f;
-	public static final float SOLAR_NIGHT_MULTIPLIER = 0.5f;
 	/** Radiation Shielding: hellfire, Galactus, heat vision and boss beams are cut to this share. */
 	public static final float RADIATION_FACTOR = 0.5f;
 	public static final float MELEE = 7f;
@@ -520,21 +519,9 @@ public final class EraTwoMk8Moves {
 		return level.canSeeSky(BlockPos.containing(p.getEyePosition()));
 	}
 
-	/** Night in a dimension with a sky (the Solar Cells charge slower). */
-	public static boolean atNight(Player p) {
-		if (sunOverride != null) {
-			return !sunOverride;
-		}
-		Level level = p.level();
-		return level.dimensionType().hasSkyLight() && !level.dimensionType().hasFixedTime() && !level.isDay();
-	}
-
-	/** Solar Cells: the reactor regen multiplier ({@link #SOLAR_DAY_MULTIPLIER} in sunlight, {@link #SOLAR_NIGHT_MULTIPLIER} at night). */
+	/** Solar Cells: the reactor regen multiplier ({@link #SOLAR_DAY_MULTIPLIER} in sunlight). */
 	public static float solarMultiplier(Player p) {
-		if (!wearing(p)) {
-			return 1f;
-		}
-		return inSunlight(p) ? SOLAR_DAY_MULTIPLIER : atNight(p) ? SOLAR_NIGHT_MULTIPLIER : 1f;
+		return wearing(p) && inSunlight(p) ? SOLAR_DAY_MULTIPLIER : 1f;
 	}
 
 	/** HUD (either side): are the Solar Cells charging at the sunlight rate? */
