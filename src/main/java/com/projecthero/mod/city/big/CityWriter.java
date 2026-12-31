@@ -1,5 +1,8 @@
 package com.projecthero.mod.city.big;
 
+import com.projecthero.mod.city.cars.CarKind;
+import com.projecthero.mod.city.cars.CityCars;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -77,6 +80,13 @@ final class CityWriter {
 	static final String FOUNDER_TAG = "projecthero_city_founder";
 
 	private static void people(ChunkCanvas c, WorldGenLevel level) {
+		for (ChunkCanvas.Car a : c.cars) {
+			if (a.x() >> 4 == c.chunkX && a.z() >> 4 == c.chunkZ) {
+				long r = Rng.mix(a.x() * 31L + a.z() * 17L + a.y()) & Long.MAX_VALUE;
+				level.addFreshEntity(CityCars.create(level.getLevel(), new BlockPos(a.x(), a.y(), a.z()), a.turn() * 90f,
+						a.kind() != null ? a.kind() : CarKind.street((int) (r % 100)), (int) (r / 100 % 1000)));
+			}
+		}
 		for (ChunkCanvas.WorldSpot s : c.spots) {
 			if (s.mark() == Model.Mark.VILLAGER && Citizens.active()) {
 				continue; // the people of the City come by themselves: see Citizens

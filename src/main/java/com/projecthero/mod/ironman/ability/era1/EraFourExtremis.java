@@ -418,13 +418,13 @@ public final class EraFourExtremis {
 		if (s == null) {
 			return;
 		}
-		if (!p.isAlive() || !SUIT.equals(IronManArmor.wornSuitId(p))) {
+		if (!p.isAlive() || !SUIT.equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p))) {
 			PLAYERS.remove(p.getUUID()); // (what he hacked stays his: the link is in the machine, not in the suit)
 			return;
 		}
 		if (s.zDown >= 0L && p.level().getGameTime() - s.zDown >= BOMBS_HOLD_TICKS) {
 			s.zDown = -1L;
-			pay(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(SUIT), BOMBS_ID, BOMBS_COOLDOWN_TICKS, BOMBS_ENERGY, () -> bombs(p));
+			if (com.projecthero.mod.ironman.suit.SuitParts.can(p, SUIT, BOMBS_ID)) pay(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(SUIT), BOMBS_ID, BOMBS_COOLDOWN_TICKS, BOMBS_ENERGY, () -> bombs(p));
 		}
 		if (s.nova > 0 && s.nova++ == NOVA_CHARGE_TICKS) {
 			s.nova = 0;

@@ -218,9 +218,28 @@ public final class AttackHarness {
 					}
 				}
 				clip(g.type.key());
+				if (g.type == AttackGoal.Type.HOSTAGES) { // cut loose, like a player who holds use
+					for (UUID id : g.things) {
+						if (!g.untied.contains(id) && level.getEntity(id) instanceof Villager h) {
+							foe = h;
+							break;
+						}
+					}
+				}
+				if (g.type == AttackGoal.Type.BOMBS && foe instanceof Mob && t % 12 == 0 && !wait) {
+					hit(p, foe, 40);
+				}
 				if (foe != null) {
-					look(level, p, foe, foe == v ? 10 : 4.5);
-					if (!wait && t % 12 == 0) {
+					look(level, p, foe, foe == v ? 10 : foe instanceof Mob ? 4 : 3);
+					if (!wait && foe instanceof TimeBombEntity b) {
+						if (t % 4 == 0) {
+							b.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+						}
+					} else if (!wait && foe instanceof Villager h) {
+						if (t % 4 == 0) {
+							a.untie(level, p, h);
+						}
+					} else if (!wait && t % 12 == 0) {
 						hit(p, foe, 9);
 					}
 				}
@@ -293,7 +312,8 @@ public final class AttackHarness {
 			}
 		}
 		if (cam != null) {
-			p.teleportTo(level, cam.x, cam.y - 1.62, cam.z, 0, 0);
+			Vec3 d = see.subtract(cam);
+			p.teleportTo(level, cam.x, cam.y - 1.62, cam.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
 		}
 	}
 

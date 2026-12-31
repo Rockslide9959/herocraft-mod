@@ -216,7 +216,7 @@ public final class IronManEraOne {
 		if (suit == null || !hasReactor(suit.id())) {
 			return true;
 		}
-		if (!suit.id().equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(player))
+		if (!suit.id().equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(player))
 				|| com.projecthero.mod.ironman.IronManIntegrity.disabled(player, suit.id())) {
 			return false;
 		}

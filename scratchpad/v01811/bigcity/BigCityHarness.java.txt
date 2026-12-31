@@ -173,6 +173,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			return;
 		}
 		if (++ticks == 1) {
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.options.hideGui = true;
 			mc.options.framerateLimit().set(260);
 			mc.options.pauseOnLostFocus = false;
@@ -358,6 +359,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "board" -> com.projecthero.mod.city.jobs.WorkHarness.board();
 			case "outfits" -> com.projecthero.mod.city.jobs.WorkHarness.outfits();
 			case "ways" -> WayHarness.run();
+			case "raids" -> WayHarness.raids();
 			case "attack" -> com.projecthero.mod.city.attack.AttackHarness.run(j[1], j[2]);
 			case "attackold" -> com.projecthero.mod.city.attack.AttackHarness.old(j[1]);
 			case "attackwarn" -> com.projecthero.mod.city.attack.AttackHarness.warn();

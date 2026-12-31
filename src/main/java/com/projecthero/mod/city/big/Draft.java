@@ -73,6 +73,8 @@ class Draft extends Kit {
 	final Lot lot;
 	final Style st = new Style();
 	private final Set<Long> kept = new HashSet<>();
+	/** The steps of {@link #stairs}. */
+	private final Set<Long> flights = new HashSet<>();
 	/** Which sides have open air next to them, by side number. */
 	final boolean[] openSide = {true, false, true, false};
 
@@ -227,6 +229,7 @@ class Draft extends Kit {
 		if (door != null) {
 			door(x, y, z, door, out, hingeRight);
 		}
+		ways.add(new Way(x, y, z, out));
 		for (int k = -1; k <= 1; k++) {
 			keep(x + out.getStepX() * k, y, z + out.getStepZ() * k);
 			keep(x + out.getStepX() * k, y + 1, z + out.getStepZ() * k);
@@ -282,11 +285,13 @@ class Draft extends Kit {
 			}
 			for (int i = 1; i <= k; i++) {
 				set(a, y + i, z + dz * (l - k - 1 + i), stair(stair, go, false));
+				flights.add(BlockPos.asLong(a, y + i, z + dz * (l - k - 1 + i)));
 			}
 			set(a, y + k, z + dz * l, landing);
 			set(b, y + k, z + dz * l, landing);
 			for (int j = 1; j <= h - k; j++) {
 				set(b, y + k + j, z + dz * (l - j), stair(stair, go.getOpposite(), false));
+				flights.add(BlockPos.asLong(b, y + k + j, z + dz * (l - j)));
 			}
 			for (int i = 0; i <= l; i++) {
 				keep(a, y + 1, z + dz * i);
@@ -371,6 +376,100 @@ class Draft extends Kit {
 	void finish() {
 		brighten();
 		reach();
+		// (last, so that a City that stands already only loses what is in the way)
+		if (CityLook.since(CityLook.DOORS)) {
+			for (Way w : ways) {
+				clearWay(w, w.out);
+				clearWay(w, w.out.getOpposite());
+			}
+			for (Way w : ways) {
+				openCorner(w, w.out);
+				openCorner(w, w.out.getOpposite());
+			}
+		}
+	}
+
+	private record Way(int x, int y, int z, Direction out) {
+	}
+
+	private final List<Way> ways = new ArrayList<>();
+
+	/** Rooms are often furnished before their door is cut: whatever ended up right in front of or behind it goes. */
+	private void clearWay(Way w, Direction f) {
+		int x = w.x + f.getStepX();
+		int z = w.z + f.getStepZ();
+		if (steps(x, w.y, z) || opensInto(x, w.y, z) && opensInto(x, w.y + 1, z)) {
+			return;
+		}
+		if (!opensInto(x, w.y + 1, z) && !opensInto(x, w.y + 2, z) && !opensInto(x + f.getStepX(), w.y + 1, z + f.getStepZ())) {
+			return; // a wall runs off from here: the door is in the wrong place, and a hole in the wall won't mend that
+		}
+		for (int y = w.y; y <= w.y + 1; y++) {
+			if (!opensInto(x, y, z)) {
+				take(x, y, z);
+			}
+		}
+	}
+
+	/** Opens a way on into the room where the door leads into a corner between shelves. */
+	private void openCorner(Way w, Direction f) {
+		int x = w.x + f.getStepX();
+		int z = w.z + f.getStepZ();
+		for (int k = 0; k < 3; k++, x += f.getStepX(), z += f.getStepZ()) {
+			if (!opensInto(x, w.y, z) || !opensInto(x, w.y + 1, z) || pocket(x, w.y, z, w) >= 4) {
+				return;
+			}
+			int nx = x + f.getStepX();
+			int nz = z + f.getStepZ();
+			if (!opensInto(nx, w.y + 2, nz) || steps(nx, w.y, nz)) {
+				return;
+			}
+			for (int y = w.y; y <= w.y + 1; y++) {
+				if (!opensInto(nx, y, nz)) {
+					take(nx, y, nz);
+				}
+			}
+		}
+	}
+
+	/** How many cells one gets to from here without going back through the door, up to 4. */
+	private int pocket(int x, int y, int z, Way w) {
+		List<BlockPos> found = new ArrayList<>(List.of(new BlockPos(x, y, z)));
+		for (int k = 0; k < found.size() && found.size() < 4; k++) {
+			for (Direction f : Direction.Plane.HORIZONTAL) {
+				BlockPos n = found.get(k).relative(f);
+				if ((n.getX() != w.x || n.getZ() != w.z) && !found.contains(n) && (steps(n.getX(), y, n.getZ()) || opensInto(n.getX(), y, n.getZ()) && opensInto(n.getX(), y + 1, n.getZ()))) {
+					found.add(n);
+				}
+			}
+		}
+		return found.size();
+	}
+
+	private boolean opensInto(int x, int y, int z) {
+		BlockState s = get(x, y, z);
+		return s == null ? y > 0 : s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()
+				|| s.getBlock() instanceof net.minecraft.world.level.block.CarpetBlock;
+	}
+
+	/** Part of a real staircase, not a chair. */
+	private boolean steps(int x, int y, int z) {
+		BlockState s = get(x, y, z);
+		return s != null && s.getBlock() instanceof net.minecraft.world.level.block.StairBlock && flights.contains(BlockPos.asLong(x, y, z));
+	}
+
+	/** Removes a piece of furniture whole, with what stood on it. */
+	private void take(int x, int y, int z) {
+		BlockState s = get(x, y, z);
+		if (s != null && s.getBlock() instanceof net.minecraft.world.level.block.BedBlock) {
+			Direction d = net.minecraft.world.level.block.BedBlock.getConnectedDirection(s);
+			set(x + d.getStepX(), y, z + d.getStepZ(), AIR);
+		}
+		set(x, y, z, AIR);
+		BlockState on = get(x, y + 1, z);
+		if (on != null && !on.isAir() && !on.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && !solid(x, y + 2, z)) {
+			set(x, y + 1, z, AIR);
+		}
 	}
 
 	private boolean passable(int x, int y, int z) {

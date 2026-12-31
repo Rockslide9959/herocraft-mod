@@ -51,8 +51,7 @@ public class ArsenalRenderer extends EntityRenderer<ArsenalEntity> {
 			case ArsenalEntity.MAGNET -> magnet(a, pose, buffers, at, cam, age, pt);
 			case ArsenalEntity.WAVE -> nova(a, pose, buffers, cam, age + com.projecthero.mod.ironman.ability.era1.EraFourExtremis.NOVA_CHARGE_TICKS);
 			case ArsenalEntity.PLATES -> plates(a, pose, buffers, at, age, pt, light);
-			default -> {
-			}
+			default -> EraFourWorldRenderer.render(a, pose, buffers, at, cam, age, pt, light);
 		}
 	}
 

@@ -13,14 +13,15 @@ public final class Models {
 		}
 	};
 
-	private record Key(String type, int w, int d, int floors, long seed, int open) {
+	private record Key(String type, int w, int d, int floors, long seed, int open, int look) {
 	}
 
 	private Models() {
 	}
 
 	public static Model of(Lot l) {
-		Object key = l.type().startsWith("old/") ? l.type() : new Key(l.type(), l.w(), l.d(), l.floors(), l.seed(), l.open());
+		int look = CityLook.current();
+		Object key = l.type().startsWith("old/") ? l.type() + "@" + look : new Key(l.type(), l.w(), l.d(), l.floors(), l.seed(), l.open(), look);
 		synchronized (CACHE) {
 			Model m = CACHE.get(key);
 			if (m != null) {

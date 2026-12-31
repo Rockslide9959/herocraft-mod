@@ -910,15 +910,15 @@ public final class IronManHud {
 		} else if (mk8Weapon != null) {
 			other = mk8Weapon;
 		}
-		// v0.18.11 Mk XVI: Z held = the Smart Bombs; their cooldown is the lower bar, and the hold fills the cell
-		boolean bombs = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraFourExtremis.SUIT.equals(suitId);
-		if (bombs) {
-			other = com.projecthero.mod.ironman.ability.IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_ID);
-			if (Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown()) {
-				zHeldSince = zHeldSince < 0L ? now : zHeldSince;
-				hold(s, i, Math.min(1f, (now - zHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_HOLD_TICKS));
+		// v0.18.11 Mk XVI to XX: G or Z held is a move of its own; its cooldown is the lower bar, and the hold fills the cell
+		String heldId = shift ? null : com.projecthero.mod.ironman.ability.era1.EraFourHold.heldMove(suitId, o + 1);
+		if (heldId != null) {
+			other = com.projecthero.mod.ironman.ability.IronManComicKit.byId(heldId);
+			if (Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[o].isDown()) {
+				HELD_SINCE[o] = HELD_SINCE[o] < 0L ? now : HELD_SINCE[o];
+				hold(s, i, Math.min(1f, (now - HELD_SINCE[o]) / (float) com.projecthero.mod.ironman.ability.era1.EraFourHold.holdTicks(suitId, o + 1)));
 			} else {
-				zHeldSince = -1L;
+				HELD_SINCE[o] = -1L;
 			}
 		}
 		String cdKey = suitId + "/" + shown.cooldownKey();
@@ -1226,7 +1226,7 @@ public final class IronManHud {
 
 	/** v0.16.7 (user): the game time this client started holding plain C on a hold-C suit (Hulkbuster / Mk VII), or -1. */
 	private static long cHeldSince = -1L;
-	private static long zHeldSince = -1L;
+	private static final long[] HELD_SINCE = { -1L, -1L, -1L, -1L, -1L, -1L, -1L };
 
 	private static boolean isActive(Player player, TonyStarkState state, String abilityId, long now) {
 		if (IronManAbilities.MOB_HIGHLIGHT_TOGGLE.equals(abilityId)) {

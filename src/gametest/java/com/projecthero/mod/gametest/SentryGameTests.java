@@ -469,7 +469,7 @@ public class SentryGameTests implements FabricGameTest {
 			helper.assertTrue(SentryStrikes.twinSpot(p.position(), spot, side, 0f).distanceTo(p.position()) < 1.0e-6, "they start in him");
 			helper.assertTrue(SentryStrikes.twinSpot(p.position(), spot, side, SentryConfig.TWIN_HIT_TICKS).distanceTo(spot) < 1.0e-6, "and end on the spot");
 		}
-		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS - 4, () -> helper.assertTrue(z.getHealth() == 500f, "a clear warning first"));
+		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS - 4, () -> helper.assertTrue(z.getLastHurtByMob() != p, "a clear warning first"));
 		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS + 3, () -> {
 			helper.assertTrue(near(500f - z.getHealth(), 2 * SentryConfig.TWIN_DAMAGE), "both hit, 48: lost " + (500f - z.getHealth()));
 			helper.assertTrue(SentryStrikes.twinAt(p) == null, "it is over");
@@ -490,7 +490,8 @@ public class SentryGameTests implements FabricGameTest {
 		helper.runAfterDelay(6, () -> z.moveTo(z.getX(), z.getY(), z.getZ() + SentryConfig.TWIN_RADIUS + 0.6));
 		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS + 3, () -> {
 			helper.assertTrue(spot != null && SentryStrikes.twinAt(p) == null, "it went off");
-			helper.assertTrue(z.getHealth() == 500f, "out of the ring: untouched, health " + z.getHealth());
+			// (who hit it, not its health: other tests' blasts can reach it)
+			helper.assertTrue(z.getLastHurtByMob() != p, "out of the ring: he never touched it");
 			helper.succeed();
 		});
 	}
@@ -499,19 +500,22 @@ public class SentryGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void lightAndShadowNeverTakesMoreThanHalfAPlayer(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 1, 2);
-		ServerPlayer foe = helper.makeMockServerPlayerInLevel();
-		foe.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-		Vec3 at = helper.absoluteVec(new Vec3(4, 2, 2));
-		foe.moveTo(at.x, at.y, at.z, 0f, 0f);
+		ServerPlayer foe = mock(helper, 4, 2);
 		foe.setHealth(foe.getMaxHealth());
 		look(p, foe);
+		net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
+		boolean pvp = server.isPvpAllowed();
+		server.setPvpAllowed(true); // (off on the test server; on only while it is needed)
 		p.setShiftKeyDown(true);
 		hold(p, AbilitySlot.SLOT_2);
 		p.setShiftKeyDown(false);
+		server.setPvpAllowed(pvp);
 		helper.assertTrue(SentryStrikes.twinAt(p) != null, "it starts");
+		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS - 2, () -> server.setPvpAllowed(true));
 		helper.assertTrue(2 * SentryConfig.TWIN_DAMAGE < SentryConfig.BREAKER_DAMAGE, "less than a full Sun Breaker");
 		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS + 3, () -> {
-			// (Hard makes a player's own hits no bigger, so the ratio holds on every difficulty)
+			server.setPvpAllowed(pvp);
+			helper.assertTrue(foe.getLastHurtByMob() == p && foe.getHealth() < foe.getMaxHealth() * 0.9f, "it did hit: " + foe.getHealth());
 			helper.assertTrue(foe.isAlive() && foe.getHealth() >= foe.getMaxHealth() * (0.98f - SentryConfig.TWIN_PLAYER_SHARE), "alive with half: " + foe.getHealth());
 			foe.discard();
 			helper.succeed();
