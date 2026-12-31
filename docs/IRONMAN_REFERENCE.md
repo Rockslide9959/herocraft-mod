@@ -5396,7 +5396,7 @@ There is no time limit and no cooldown. The way back, for any Mark, off a friend
 you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
   catch a fall goes first). `recall` -> `standReady` -> `EraThreeCall.bring`, or `partsToOwner` with Micro-Repeaters. Too little charge or shut in
-  (`EraThreeCall.refuses`): a line says so and it stays on them. Hold H lists it with the others.
+  (`EraThreeCall.refuses`): a line says so and it stays on them. The Armour menu (N) lists it with the others.
 - **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
   true, a second quick tap of Shift + H opens the power selector out of a suit, and a stacked Symbiote waits for the key.
@@ -5661,14 +5661,28 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |
-| No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
+| No suit on, something to call or put on | with the Extremis inner suit out the Mk XVI; else the suit parked last comes, or a carried one goes on | 0.5 s: power selector | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
 | No suit on, nothing to call | power selector | power selector | power selector |
 | In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters). Nobody there: a line, it stays on |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
 
+**N is all the other suits** (v0.18.11, user 2026-12-31: "H is the suit on your body, N is all your other suits"):
+
+| Situation | Tap N | Hold N | Shift + N |
+|---|---|---|---|
+| No suit on, with Extremis | inner suit out / in | Armour menu | Stark Gear |
+| No suit on, without | Armour menu (on the press) | the same | Stark Gear |
+| In a suit | Armour menu (on the press) | the same | Stark Gear |
+
+* The Armour menu (`SuitMenuOrders.open` -> `SuitStatus.rows` -> `IronManSuitCallScreen`) lists every suit of theirs and works from the rows alone. `SuitSummon` is the one
+  place that says whether a suit can come or go home, why not (`screen.projecthero.suit_call.why.*`), and does it. A new way for a suit to travel goes in there.
+* **Send all home** (Extremis only): every suit that is out, not the worn one nor carried ones; names the ones without a free Suit Platform in the chat.
+* Armour Split: tap H calls the armour back early. A cut link: H is the usual order again, N still opens the menu when held.
+* A selected mutation keeps N and Shift + N. Tests: `IronManHNKeysGameTests`.
+
 **From any distance** (user: "make the mark 6 to 9 come from any distance too please"): every suit from the Mk VI on comes by the one call,
-`EraThreeCall`: the suit parked last by `StarkSentryRegistry`, its land loaded, the whole way by `SuitFlight`, then `SentryFlyOn`. Hold H lists
-them all with distances. In another dimension it says so. A Mk VI-IX pays the same charge for the trip but is only refused when it is dark or
+`EraThreeCall`: the suit parked last by `StarkSentryRegistry`, its land loaded, the whole way by `SuitFlight`, then `SentryFlyOn`. The Armour
+menu (N) lists them all with distances. In another dimension it says so. A Mk VI-IX pays the same charge for the trip but is only refused when it is dark or
 at 0 integrity, because it does not refill while parked. Micro-Repeaters still bring what they can in pieces.
 
 **Who gets H when several things want it** (first match wins):
@@ -5868,7 +5882,7 @@ second Legion) with the most charge and integrity, from any distance in the dime
 
 ### Mk XIII Starbound: called through dimensions (v0.18.11, user)
 
-Hold H with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
+Press N with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
 (`SOURCE_ABROAD` -> `suit/StarboundCall`). Parked or whole on a Suit Platform. With only this one to call, a tap on H opens the list, so the price
 is always seen first. One in this dimension goes before it. Every other Mark still can't cross.
 

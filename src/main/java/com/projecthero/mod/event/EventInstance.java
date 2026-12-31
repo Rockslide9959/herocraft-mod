@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
+import com.projecthero.mod.waypoint.SoftMarks;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -163,7 +167,74 @@ public abstract class EventInstance {
 		ageTicks += interval;
 		warnStragglers(level, cfg);
 		onTick(level);
+		showGuide(level, interval);
 		return !state.finished();
+	}
+
+	// ---------------- showing the way (v0.18.11, user) ----------------
+
+	/** More of this event's mobs than this and nobody needs help finding one. */
+	protected static final int LAST_ONES = 4;
+
+	private String guideKey() {
+		return "event:" + id;
+	}
+
+	private void showGuide(ServerLevel level, int interval) {
+		if (state != EventState.RUNNING) {
+			return;
+		}
+		Guide g = new Guide();
+		guide(level, g);
+		ServerLevel where = guideLevel(level);
+		// (shown again every step, so it goes away by itself when the event stops or pauses)
+		SoftMarks.show(guided(level), where, guideKey(), g.marks(), g.step(), Math.max(60, interval * 4));
+	}
+
+	/**
+	 * What the players have to find, and what to do now. By default the way back to the middle for whoever is far off, and the last few
+	 * mobs. An event that sends its players somewhere marks that place here.
+	 */
+	protected void guide(ServerLevel level, Guide g) {
+		g.mark(SoftMark.at(SoftMark.Icon.PLACE, center().above(2), displayName()).beyond(48));
+		lastOnes(level, g);
+	}
+
+	/** The last few of this event's mobs, so that nobody has to search every bush for them. */
+	protected final void lastOnes(ServerLevel level, Guide g) {
+		List<Mob> left = liveOwnedMobs(level);
+		if (left.size() <= LAST_ONES) {
+			for (Mob m : left) {
+				if (!m.isInvisible()) {
+					g.on(m.getMaxHealth() >= 150 ? SoftMark.Icon.VILLAIN : SoftMark.Icon.CROOK, m, m.getDisplayName());
+				}
+			}
+		}
+	}
+
+	/** The boss, unless they have made themselves invisible. */
+	protected final void boss(ServerLevel level, Guide g, UUID id) {
+		if (id != null && level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity b && b.isAlive() && !b.isInvisible()) {
+			g.on(SoftMark.Icon.VILLAIN, b, b.getDisplayName());
+			g.step(net.minecraft.network.chat.Component.translatable("event.projecthero.step.boss", b.getDisplayName()));
+		}
+	}
+
+	/** "Beat the wave: 5 left", or "get ready" while there is nobody. */
+	protected final void wave(ServerLevel level, Guide g, int left) {
+		g.step(left > 0 ? net.minecraft.network.chat.Component.translatable("event.projecthero.step.wave", left) : net.minecraft.network.chat.Component.translatable("event.projecthero.step.ready"));
+		g.mark(SoftMark.at(SoftMark.Icon.DEFEND, center().above(2), displayName()).beyond(48));
+		lastOnes(level, g);
+	}
+
+	/** Who is shown the way. */
+	protected List<ServerPlayer> guided(ServerLevel level) {
+		return participants.present();
+	}
+
+	/** The dimension the marks are in. */
+	protected ServerLevel guideLevel(ServerLevel level) {
+		return level;
 	}
 
 	/**
@@ -214,6 +285,7 @@ public abstract class EventInstance {
 			return;
 		}
 		setState(EventState.COMPLETED);
+		SoftMarks.done(guideKey());
 		onFinished(level, true);
 		cleanupOwnedMobs(level);
 	}
@@ -223,6 +295,7 @@ public abstract class EventInstance {
 			return;
 		}
 		setState(EventState.FAILED);
+		SoftMarks.done(guideKey());
 		broadcast(level, reason);
 		onFinished(level, false);
 		cleanupOwnedMobs(level);
@@ -231,6 +304,7 @@ public abstract class EventInstance {
 	/** Force-stop without success or failure bookkeeping -- used by the debug commands. */
 	public final void abort(ServerLevel level) {
 		setState(EventState.FAILED);
+		SoftMarks.done(guideKey());
 		onAborted(level);
 		cleanupOwnedMobs(level);
 	}

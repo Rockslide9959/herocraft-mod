@@ -1516,6 +1516,10 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.comma_menu.armour");
 			blank(lines);
 			para(lines, "projecthero.guide.comma_menu.title");
+			for (String s : new String[] {"waypoints", "map", "markers"}) { // v0.18.11 (user)
+				blank(lines);
+				para(lines, "projecthero.guide.comma_menu." + s);
+			}
 			// v0.18.11 (user): a super suit changes your name
 			blank(lines);
 			head(lines, "projecthero.guide.hero_names");

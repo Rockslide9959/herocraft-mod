@@ -13,6 +13,8 @@ import com.projecthero.mod.event.EventManager;
 import com.projecthero.mod.event.EventState;
 import com.projecthero.mod.syndicate.entity.KingpinEntity;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -108,6 +110,19 @@ public class SyndicateBust extends EventInstance {
 		}
 		level.setBlock(stash, state.setValue(SyndicateStashBlock.ACTIVE, true), 3);
 		return true;
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		if (phase == Phase.SPOTTED) {
+			g.at(SoftMark.Icon.BASE, center().above(), displayName());
+			g.step(Component.translatable("event.projecthero.step.syndicate"));
+		} else if (phase == Phase.BOSS) {
+			boss(level, g, bossId);
+		} else {
+			wave(level, g, phase == Phase.WAVE ? ownedAlive(level) : 0);
+		}
 	}
 
 	@Override

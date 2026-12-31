@@ -21,6 +21,7 @@ import com.projecthero.mod.event.boss.BigBossKills;
 import com.projecthero.mod.squad.Squad;
 import com.projecthero.mod.squad.SquadKnockdown;
 import com.projecthero.mod.squad.SquadManager;
+import com.projecthero.mod.waypoint.Guide;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -131,6 +132,11 @@ public final class DoomClockEvent extends EventInstance {
 
 	public static void register() {
 		com.projecthero.mod.event.EventTypes.register(TYPE_ID, DoomClockEvent::new);
+	}
+
+	/** It has its own arrow and list on the screen (and an Embassy that is a secret at first). */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
 	}
 
 	@Override

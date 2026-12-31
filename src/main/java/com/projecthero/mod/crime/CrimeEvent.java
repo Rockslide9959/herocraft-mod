@@ -12,6 +12,8 @@ import com.projecthero.mod.event.EventBossBar;
 import com.projecthero.mod.event.EventConfig;
 import com.projecthero.mod.event.EventInstance;
 import com.projecthero.mod.event.EventState;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -78,7 +80,6 @@ public abstract class CrimeEvent extends EventInstance {
 	protected final Map<UUID, CrimeAI.Role> roles = new LinkedHashMap<>();
 	private final Map<UUID, Float> contribution = new HashMap<>();
 	private transient EventBossBar bar;
-	private transient int sinceHint;
 	/** v0.18.11: the end was told to the {@link Crimes.CrimeListener}s, or there is none to tell of. */
 	private transient boolean told;
 	/** Every crook this crime ever had. */
@@ -528,6 +529,29 @@ public abstract class CrimeEvent extends EventInstance {
 		}
 	}
 
+	// ---------------------------------------------------------------- showing the way (v0.18.11, user)
+
+	@Override
+	protected List<ServerPlayer> guided(ServerLevel level) {
+		return nearby(level);
+	}
+
+	/** Every crook that is left. A crime with more to find than its crooks marks that as well. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		crooks(level).forEach(m -> crook(g, m));
+		g.step(step("beat", crooks(level).size()));
+	}
+
+	protected static void crook(Guide g, Mob m) {
+		g.on(SoftMark.Icon.CROOK, m, Component.translatable("event.projecthero.crime.mark.crook"));
+	}
+
+	/** One short line of what to do now. */
+	protected static Component step(String what, Object... args) {
+		return Component.translatable("event.projecthero.crime.step." + what, args);
+	}
+
 	// ---------------------------------------------------------------- alerts
 
 	/** Players within the alert radius of the crime right now. */
@@ -560,6 +584,7 @@ public abstract class CrimeEvent extends EventInstance {
 			p.sendSystemMessage(Component.translatable("event.projecthero.crime.alert", title(level),
 					Component.translatable("event.projecthero.crime." + crimeType().id() + ".desc"),
 					CrimeVillages.hint(p.getX(), p.getZ(), at.x, at.z)).withStyle(ChatFormatting.RED));
+			p.sendSystemMessage(Component.translatable("event.projecthero.crime." + crimeType().id() + ".how").withStyle(ChatFormatting.YELLOW));
 			playToward(p, at, SoundEvents.VILLAGER_HURT, 1.4f);
 			playToward(p, at, SoundEvents.VILLAGER_NO, 1.2f);
 		}
@@ -586,16 +611,6 @@ public abstract class CrimeEvent extends EventInstance {
 		Component name = title(level).copy().append(Component.literal(" - ").withStyle(ChatFormatting.GRAY)).append(status(level));
 		bar.update(level, BlockPos.containing(at), CrimeConfig.trigger().alertRadius, name.copy().withStyle(ChatFormatting.RED),
 				progress(level));
-		sinceHint += Math.max(1, EventConfig.framework().tickIntervalTicks);
-		if (sinceHint >= 20) {
-			sinceHint = 0;
-			for (ServerPlayer p : nearby(level)) {
-				if (p.distanceToSqr(at.x, p.getY(), at.z) > 12 * 12) {
-					p.displayClientMessage(Component.translatable("event.projecthero.crime.in_progress", title(level),
-							CrimeVillages.hint(p.getX(), p.getZ(), at.x, at.z)).withStyle(ChatFormatting.RED), true);
-				}
-			}
-		}
 	}
 
 	// ---------------------------------------------------------------- save
