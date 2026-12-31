@@ -124,6 +124,7 @@ public final class IronManFirstPersonGauntlets {
 		texture = IronManBattleDamage.firstPersonTexture(player, setId, texture); // v0.15.15 battle damage
 		texture = com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.armour(player, setId, texture);
 		pose.pushPose();
+		com.projecthero.mod.client.ironman.nanite.NanitePose.firstPerson(pose, player, partialTick);
 		vanillaArm.translateAndRotate(pose);
 		if (player instanceof net.minecraft.client.player.AbstractClientPlayer cp && !faint) { // v0.18.11 Era IV: the weapon formed on it
 			com.projecthero.mod.client.ironman.nanite.NaniteFormLayer.firstPerson(pose, buffers, light, cp, right, partialTick);
