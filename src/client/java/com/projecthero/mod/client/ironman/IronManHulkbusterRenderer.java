@@ -28,6 +28,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 		pilotWide = new net.minecraft.client.model.PlayerModel<>(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER), false);
 		pilotSlim = new net.minecraft.client.model.PlayerModel<>(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM), true);
 		addRenderLayer(new HulkbusterPartRender.Layer<>(this, this)); // v0.16.7 (user): each part at its own damage
+		addRenderLayer(new com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.HulkbusterLayer<>(this, () -> currentEntity)); // v0.18.11: Ben 10's Upgrade in it
 	}
 
 	private final net.minecraft.client.model.PlayerModel<AbstractClientPlayer> pilotWide, pilotSlim;

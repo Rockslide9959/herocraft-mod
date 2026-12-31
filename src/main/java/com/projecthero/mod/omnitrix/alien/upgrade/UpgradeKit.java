@@ -120,6 +120,8 @@ import net.minecraft.world.phys.Vec3;
  * hand on the end of the grapple (45 blocks: the arm travels out, grabs, then reels him in). Shift+G Circuit Lash pulls nothing:
  * a sweep that hits everything in the cone and knocks it back slightly. C Merge has no time limit and a 4 s cooldown (from
  * going in and again from coming out).
+ *
+ * <p>v0.18.11 (user: "Let upgrade upgrade the Iron Man armour please"): C on an Iron Man suit, worn or empty -- {@link UpgradeSuits}.
  */
 public final class UpgradeKit extends AlienKit {
 	public static final String ID = "upgrade";
@@ -347,7 +349,7 @@ public final class UpgradeKit extends AlienKit {
 	}
 
 	/** Several kit timers in one state save (0 or less removes one). */
-	private void putTimers(ServerPlayer p, Object... nameValue) {
+	void putTimers(ServerPlayer p, Object... nameValue) {
 		OmnitrixState n = com.projecthero.mod.omnitrix.Omnitrix.state(p).copy();
 		for (int i = 0; i + 1 < nameValue.length; i += 2) {
 			String k = key((String) nameValue[i]);
@@ -362,7 +364,7 @@ public final class UpgradeKit extends AlienKit {
 	}
 
 	/** The move just used ends at {@code end} (and hit {@code target}, or nothing): the client's beam / tendril goes there. */
-	private void fxTarget(ServerPlayer p, Vec3 end, @Nullable Entity target) {
+	void fxTarget(ServerPlayer p, Vec3 end, @Nullable Entity target) {
 		putTimers(p, T_FX_X, encode(end.x), T_FX_Y, encode(end.y), T_FX_Z, encode(end.z), T_FX_ENT, target == null ? 0L : target.getId() + 1L);
 	}
 
@@ -371,7 +373,9 @@ public final class UpgradeKit extends AlienKit {
 		// v0.17.2 revamp: GOLEM is any machine he can pilot (golems, Sentinels, Ultron's robots...); ALLY is Ally Upgrade
 		FURNACE, DISPENSER, PISTON, GOLEM, MINECART, BOAT, ALLY,
 		// v0.17.2 (user: "give all the things that upgrade can upgrade upgraded models"): more tech blocks he can become
-		NOTE_BLOCK, JUKEBOX, OBSERVER, HOPPER;
+		NOTE_BLOCK, JUKEBOX, OBSERVER, HOPPER,
+		// v0.18.11 (user: "Let upgrade upgrade the Iron Man armour please"): a suit somebody wears, one a pet wears, an empty one (UpgradeSuits)
+		SUIT, PET_SUIT, STANDING;
 
 		/** v0.17.2: a block he lifts into himself and walks around as (put back when he unmerges). */
 		public boolean block() {
@@ -390,7 +394,7 @@ public final class UpgradeKit extends AlienKit {
 	/** player -> the merge in progress. */
 	private static final Map<UUID, Merge> MERGES = new ConcurrentHashMap<>();
 	/** v0.17.2 revamp: Ally Upgrade -- the one he is merged onto -> him. */
-	private static final Map<UUID, UUID> ALLY_HOSTS = new ConcurrentHashMap<>();
+	static final Map<UUID, UUID> ALLY_HOSTS = new ConcurrentHashMap<>();
 	/** v0.17.2: player -> the game tick his kit last ran (the once-a-tick guard in {@link #tick}). */
 	private static final Map<Integer, Long> LAST_TICK = new ConcurrentHashMap<>();
 
@@ -408,6 +412,8 @@ public final class UpgradeKit extends AlienKit {
 		UpgradeKit kit = new UpgradeKit();
 		Aliens.register(kit);
 		ServerTickEvents.END_SERVER_TICK.register(UpgradeEmp::tick);
+		ServerTickEvents.END_SERVER_TICK.register(UpgradeSuits::serverTick);
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> !UpgradeSuits.spares(e, source));
 		// v0.17.2 revamp: Tech Takeover's holds, their payload, the guns' fire rate, Ally Upgrade's beam, the boosted arrows
 		UpgradeTakeover.register();
 		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(UpgradeTakeoverPayload.TYPE, UpgradeTakeoverPayload.CODEC);
@@ -442,11 +448,17 @@ public final class UpgradeKit extends AlienKit {
 					kit.endMerge(p, false);
 				}
 			}
+			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+				if (UpgradeSuits.suitKind(UpgradeSuits.kindOf(p))) {
+					kit.endMerge(p, false); // v0.18.11: the suit is set down before anything is saved
+				}
+			}
 		});
 	}
 
 	public static void clearSessionState() {
 		UpgradeMachines.clearSessionState();
+		UpgradeSuits.clearSessionState();
 		MERGES.clear();
 		ALLY_HOSTS.clear();
 		LAST_TICK.clear();
@@ -480,7 +492,38 @@ public final class UpgradeKit extends AlienKit {
 				AlienMove.tap(OVERCLOCK, AbilitySlot.SLOT_5, 600), AlienMove.shift(REPAIR, AbilitySlot.SLOT_5, 600),
 				AlienMove.tap(MERGE, AbilitySlot.SLOT_6, MERGE_COOLDOWN), AlienMove.shift(TAKEOVER, AbilitySlot.SLOT_6, TAKEOVER_COOLDOWN),
 				AlienMove.vanilla(JOLT, "Attack", 0), AlienMove.vanilla(INTERFACE, "Use on an iron door / trapdoor (empty hand)", 10),
-				AlienMove.vanilla(GEYSER, "Any attack key in the Liquid Form", GEYSER_COOLDOWN));
+				AlienMove.vanilla(GEYSER, "Any attack key in the Liquid Form", GEYSER_COOLDOWN),
+				// v0.18.11: inside somebody's Iron Man suit, and as an empty one
+				AlienMove.vanilla(UpgradeSuits.BLASTER, "R in a worn suit", UpgradeSuits.BLASTER_COOLDOWN),
+				AlienMove.vanilla(UpgradeSuits.PULSE, "G in a worn suit", UpgradeSuits.PULSE_COOLDOWN),
+				AlienMove.vanilla(UpgradeSuits.SUIT_EMP, "Z in a worn suit", UpgradeSuits.EMP_COOLDOWN),
+				AlienMove.vanilla(UpgradeSuits.REPULSOR, "R in an empty suit", 10),
+				AlienMove.vanilla(UpgradeSuits.MISSILES, "G in an empty suit", UpgradeSuits.MISSILE_COOLDOWN),
+				AlienMove.vanilla(UpgradeSuits.UNIBEAM, "Z in an empty suit", UpgradeSuits.UNIBEAM_COOLDOWN),
+				AlienMove.vanilla(UpgradeSuits.FLY, "X in an empty suit", 0));
+	}
+
+	/** v0.18.11: in an Iron Man suit the keys are the suit's. */
+	@Override
+	public AlienMove liveMoveOn(Player p, AbilitySlot slot, boolean shift, boolean hold) {
+		MergeKind k = UpgradeSuits.kindOf(p);
+		if (!UpgradeSuits.suitKind(k)) {
+			return super.liveMoveOn(p, slot, shift, hold);
+		}
+		if (shift || hold) {
+			return null;
+		}
+		boolean own = k == MergeKind.STANDING;
+		String id = switch (slot) {
+			case SLOT_1 -> own ? UpgradeSuits.REPULSOR : UpgradeSuits.BLASTER;
+			case SLOT_2 -> own ? UpgradeSuits.MISSILES : UpgradeSuits.PULSE;
+			case SLOT_3 -> own ? UpgradeSuits.FLY : null;
+			case SLOT_4 -> own ? UpgradeSuits.UNIBEAM : UpgradeSuits.SUIT_EMP;
+			case SLOT_6 -> MERGE;
+			default -> null;
+		};
+		AlienMove m = id == null ? null : move(id);
+		return m == null ? null : AlienMove.tap(id, slot, m.cooldown());
 	}
 
 	// ---------------------------------------------------------------- lifecycle
@@ -513,7 +556,7 @@ public final class UpgradeKit extends AlienKit {
 	public boolean keyActive(Player p, AbilitySlot slot) {
 		return switch (slot) {
 			case SLOT_1 -> flag(p, F_BEAM);
-			case SLOT_3 -> flag(p, F_SLIDE);
+			case SLOT_3 -> flag(p, F_SLIDE) || UpgradeSuits.piloting(p) && p.getAbilities().flying;
 			case SLOT_5 -> flag(p, F_OVERCLOCK);
 			case SLOT_6 -> flag(p, F_MERGED);
 			default -> false;
@@ -575,6 +618,13 @@ public final class UpgradeKit extends AlienKit {
 
 	@Override
 	public void press(ServerPlayer p, AbilitySlot slot, boolean shift) {
+		Merge suit = MERGES.get(p.getUUID());
+		if (suit != null && UpgradeSuits.suitKind(suit.kind())) { // v0.18.11: in an Iron Man suit the keys are the suit's
+			if (!shift) {
+				UpgradeSuits.press(this, p, suit, slot);
+			}
+			return;
+		}
 		// v0.17.2 revamp: in the Liquid Form any attack key (R, G, Z and their Shift versions) is the Geyser when a foe is over
 		// the puddle; otherwise the move rises him and runs as usual
 		if ((slot == AbilitySlot.SLOT_1 || slot == AbilitySlot.SLOT_2 || slot == AbilitySlot.SLOT_4) && geyser(p)) {
@@ -1305,6 +1355,9 @@ public final class UpgradeKit extends AlienKit {
 
 	/** C: merge with what you look at (6 blocks). False (and why) if there is nothing to merge with. */
 	public boolean merge(ServerPlayer p, boolean announce) {
+		if (UpgradeSuits.tryMerge(this, p, announce)) { // v0.18.11: an Iron Man suit, worn or empty
+			return MERGES.containsKey(p.getUUID());
+		}
 		ServerLevel l = level(p);
 		LivingEntity living = lookTarget(p, 6);
 		Entity vehicle = null;
@@ -1493,12 +1546,12 @@ public final class UpgradeKit extends AlienKit {
 		return true;
 	}
 
-	private void begin(ServerPlayer p, Merge m, Vec3 at, long variant) {
+	void begin(ServerPlayer p, Merge m, Vec3 at, long variant) {
 		MERGES.put(p.getUUID(), m);
 		anim(p, ANIM_MERGE);
 		setFlag(p, F_MERGED, true);
 		setTimer(p, "machine_cd", 0); // a new machine is ready to fire at once
-		if (!m.kind().stored()) {
+		if (!m.kind().stored() && m.kind() != MergeKind.STANDING) {
 			// v0.17.2: a machine he became is seen (it is him); inside a golem / on an ally he is hidden
 			p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false, false));
 		}
@@ -1512,8 +1565,13 @@ public final class UpgradeKit extends AlienKit {
 		putTimers(p, T_MERGE_KIND, m.kind().ordinal() + 1L, T_MERGE_ENT, ent, T_MERGE_X, bp == null ? 0L : encode(bp.getX()),
 				T_MERGE_Y, bp == null ? 0L : encode(bp.getY()), T_MERGE_Z, bp == null ? 0L : encode(bp.getZ()), T_MERGE_AT, p.level().getGameTime(),
 				T_MERGE_VARIANT, variant);
-		l.sendParticles(SPARK, at.x, at.y, at.z, 24, 0.5, 0.5, 0.5, 0.0);
-		l.sendParticles(METAL, at.x, at.y, at.z, 16, 0.4, 0.4, 0.4, 0.0);
+		if (UpgradeSuits.suitKind(m.kind())) {
+			UpgradeSuits.burst(p, SPARK, at, 24, 0.5, 0.5, 0.0);
+			UpgradeSuits.burst(p, METAL, at, 16, 0.4, 0.4, 0.0);
+		} else {
+			l.sendParticles(SPARK, at.x, at.y, at.z, 24, 0.5, 0.5, 0.5, 0.0);
+			l.sendParticles(METAL, at.x, at.y, at.z, 16, 0.4, 0.4, 0.4, 0.0);
+		}
 		OmnitrixSounds.play(l, at, SND_MERGE, 1.1f, 1.0f);
 		p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.upgrade.merged." + m.kind().name().toLowerCase(java.util.Locale.ROOT))
 				.withStyle(ChatFormatting.GREEN), true);
@@ -1527,12 +1585,17 @@ public final class UpgradeKit extends AlienKit {
 		if (m == null && !was) {
 			return;
 		}
+		float suitCharge = UpgradeSuits.charge(p);
 		cooldown(p, MERGE, -1);
 		// v0.17.2: the client sees the target go and peels the coat back off it
 		putTimers(p, T_MERGE_KIND, 0L, T_MERGE_ENT, 0L, T_MERGE_X, 0L, T_MERGE_Y, 0L, T_MERGE_Z, 0L, T_MERGE_AT, 0L, T_MERGE_VARIANT, 0L);
 		// v0.17.2 (user: "if the player detransforms while merged the block places wherever the player is, same for if the player
 		// unmerges, merging should never destroy the tech"): what he carried comes back out where he stands, exactly as it was
 		UpgradeMachines.release(p, level(p));
+		if (m != null && UpgradeSuits.suitKind(m.kind())) {
+			UpgradeSuits.end(this, p, m, suitCharge);
+			UpgradeSuits.burst(p, METAL, p.position().add(0, 1, 0), 18, 0.4, 0.6, 0.0);
+		}
 		if (m != null && m.pos() != null && !m.kind().stored()) {
 			Vec3 c = Vec3.atCenterOf(m.pos());
 			level(p).sendParticles(METAL, c.x, c.y, c.z, 18, 0.45, 0.45, 0.45, 0.0);
@@ -1594,10 +1657,15 @@ public final class UpgradeKit extends AlienKit {
 			UpgradeMachines.tick(p, l, m.kind(), now);
 			return;
 		}
-		if (now % 20 == 0) {
+		if (now % 20 == 0 && m.kind() != MergeKind.STANDING) {
 			p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false, false));
 		}
 		switch (m.kind()) {
+			case SUIT, PET_SUIT, STANDING -> {
+				if (!UpgradeSuits.tick(this, p, m, l, now)) {
+					endMerge(p, true);
+				}
+			}
 			case ALLY -> {
 				// v0.17.2 revamp: Ally Upgrade holds while they live, stay in reach and he stays on (Sneak gets him off)
 				ServerPlayer ally = m.ally() == null || p.getServer() == null ? null : p.getServer().getPlayerList().getPlayer(m.ally());
@@ -1711,6 +1779,9 @@ public final class UpgradeKit extends AlienKit {
 
 	@Override
 	public boolean onAttack(ServerPlayer p, Entity target) {
+		if (UpgradeSuits.inside(p)) {
+			return true; // v0.18.11: he has no fists in there
+		}
 		// v0.17.2 revamp: a punch from the puddle is the Geyser
 		if (flag(p, F_SLIDE) && geyser(p)) {
 			return true;
@@ -1788,6 +1859,9 @@ public final class UpgradeKit extends AlienKit {
 			return false;
 		}
 		Merge m = MERGES.get(p.getUUID());
+		if (m != null && (m.kind() == MergeKind.SUIT || m.kind() == MergeKind.PET_SUIT)) {
+			return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY); // v0.18.11: whoever wears the suit takes it
+		}
 		// v0.17.2 revamp (Electric Shock): a lightning / electric hit while merged throws him out, stunned 1 s; then it lands
 		// as usual (x1.5, incomingDamage)
 		if (m != null && com.projecthero.mod.ultron.UltronCombat.isElectric(source)) {
@@ -1817,7 +1891,7 @@ public final class UpgradeKit extends AlienKit {
 	@Override
 	public float incomingDamage(ServerPlayer p, DamageSource source, float amount) {
 		Merge m = MERGES.get(p.getUUID());
-		float a = m != null && m.kind() != MergeKind.GOLEM ? amount * 0.5f : amount;
+		float a = m != null && m.kind() == MergeKind.STANDING ? amount * UpgradeSuits.PILOT_TAKES : m != null && m.kind() != MergeKind.GOLEM ? amount * 0.5f : amount;
 		// v0.17.2 revamp (Electric Shock): lightning and electric attacks hit living circuitry half as hard again
 		return com.projecthero.mod.ultron.UltronCombat.isElectric(source) ? a * SHOCK_MULT : a;
 	}
@@ -1852,6 +1926,10 @@ public final class UpgradeKit extends AlienKit {
 	 */
 	@Nullable
 	public static Vec3 allySeat(Entity vehicle, Entity passenger) {
+		Vec3 in = UpgradeSuits.seat(vehicle, passenger);
+		if (in != null) {
+			return in;
+		}
 		if (!(passenger instanceof Player up) || !(vehicle instanceof Player host) || !(AlienKit.activeKit(up) instanceof UpgradeKit)
 				|| (com.projecthero.mod.omnitrix.Omnitrix.state(up).kitFlags & F_MERGED) == 0) {
 			return null;

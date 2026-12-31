@@ -52,6 +52,8 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		addRenderLayer(new com.projecthero.mod.client.symbiote.SymbioteSuitFx.Layer(this));
 		// v0.18.11: the light pouring out of a Power Ring while a Lantern suit forms (no-op for every other set)
 		addRenderLayer(new com.projecthero.mod.client.greenlantern.GreenLanternSuitLight(this));
+		// v0.18.11: Ben 10's Upgrade in an Iron Man suit (no-op for every other set)
+		addRenderLayer(new com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.ArmourLayer(this));
 	}
 
 	/**

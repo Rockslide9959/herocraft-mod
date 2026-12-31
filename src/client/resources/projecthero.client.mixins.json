@@ -102,6 +102,7 @@
 		"OmnitrixAlienScreenEffectMixin",
 		"GhostfreakFadeLayersMixin",
 		"GhostfreakNameTagMixin",
+		"UpgradeSuitDismountHintMixin",
 		"GhostfreakPossessedInputMixin",
 		"GhostfreakPossessedMouseMixin",
 		"NovaFirstPersonParticleMixin",

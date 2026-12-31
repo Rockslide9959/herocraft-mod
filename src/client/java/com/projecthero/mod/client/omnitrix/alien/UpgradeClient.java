@@ -196,11 +196,27 @@ public class UpgradeClient implements AlienClientKit {
 
 	private static UpgradeMachineBody machineBody;
 
+	/** v0.18.11: the Charge he spends in Iron Man suits, while he is in one and until it is full again. */
+	@Override
+	public int hudHeight() {
+		return UpgradeSuitClient.showsCharge(net.minecraft.client.Minecraft.getInstance().player) ? 10 : 0;
+	}
+
+	@Override
+	public void hud(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.player.LocalPlayer p, int x, int y, int w, float partial) {
+		if (UpgradeSuitClient.showsCharge(p)) {
+			UpgradeSuitClient.chargeHud(g, p, x, y);
+		}
+	}
+
 	/**
 	 * v0.17.2 (user: "When the player takes over a machine they should become the machine"): the kit {@code p} is drawn with -- the
 	 * upgraded machine's body while he carries one, else this. From {@code AlienClients.shownKit}.
 	 */
 	public AlienClientKit shownAs(net.minecraft.world.entity.player.Player p) {
+		if (com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.piloting(p)) {
+			return UpgradeSuitClient.pilot(); // v0.18.11: an empty Iron Man suit he climbed into
+		}
 		if (this instanceof UpgradeMachineBody || UpgradeMachineBody.kindOf(p) == null) {
 			return this;
 		}
@@ -611,7 +627,7 @@ public class UpgradeClient implements AlienClientKit {
 		if ((Omnitrix.state(p).kitFlags & UpgradeKit.F_SLIDE) != 0) {
 			return; // the puddle has its own glints and drips (UpgradeFx)
 		}
-		if (r.nextInt(8) == 0) {
+		if (r.nextInt(8) == 0 && !UpgradeFx.firstPersonView(p) && !com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.suitKind(com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.kindOf(p))) { // (v0.18.11: in a suit they would drip past his eyes)
 			p.level().addParticle(DRIP, p.getX() + (r.nextDouble() - 0.5) * 0.5, p.getY() + r.nextDouble() * p.getBbHeight() * 0.8,
 					p.getZ() + (r.nextDouble() - 0.5) * 0.5, 0, -0.05, 0);
 		}
