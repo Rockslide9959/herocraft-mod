@@ -306,7 +306,7 @@ public class SentryGameTests implements FabricGameTest {
 			helper.assertTrue(row[1].equals(SentryAbilityManager.sentryMoveFor(slot, false)) && row[2].equals(SentryAbilityManager.sentryMoveFor(slot, true)),
 					"Sentry " + slot + ": " + row[1] + " / Shift " + row[2]);
 		}
-		String[][] held = { { "SLOT_1", "sun_breaker", null }, { "SLOT_2", "solar_gaze", "disassemble" }, { "SLOT_3", null, null },
+		String[][] held = { { "SLOT_1", "sun_breaker", null }, { "SLOT_2", "solar_gaze", "light_and_shadow" }, { "SLOT_3", null, null },
 				{ "SLOT_4", "solar_storm", null }, { "SLOT_5", "golden_guardian", null }, { "SLOT_6", "golden_cyclone", null } };
 		for (String[] row : held) {
 			AbilitySlot slot = AbilitySlot.valueOf(row[0]);
@@ -451,43 +451,71 @@ public class SentryGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.11 Light and Shadow (Hold Shift+G, instead of Disassemble): nothing until they meet, both halves then, only inside the ring. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void disassembleUnravelsThenComesApart(GameTestHelper helper) {
+	public void lightAndShadowMeetOnTheMarkedSpot(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 1, 2);
 		Zombie z = zombie(helper, 4, 2, 500);
+		z.setNoAi(true);
 		look(p, z);
-		p.setShiftKeyDown(true); // round 3: Shift+G
+		p.setShiftKeyDown(true);
 		hold(p, AbilitySlot.SLOT_2);
 		p.setShiftKeyDown(false);
-		helper.assertTrue(Sentry.state(p).gripTarget == z.getId(), "held");
-		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - SentryConfig.UNMAKE_COST)) < 1.0e-3f, "10 Sun");
-		helper.runAfterDelay(SentryConfig.UNMAKE_TEAR_TICKS / 2, () -> {
-			helper.assertTrue(z.getHealth() < 500f && Sentry.state(p).gripTarget == z.getId(), "unravelling while held");
-		});
-		helper.runAfterDelay(SentryConfig.UNMAKE_TEAR_TICKS + 4, () -> {
-			float lost = 500f - z.getHealth();
-			float ticks = SentryConfig.UNMAKE_TEAR_TICKS / (float) SentryConfig.UNMAKE_TICK_INTERVAL * SentryConfig.UNMAKE_TICK_DAMAGE;
-			helper.assertTrue(lost >= SentryConfig.UNMAKE_TEAR_DAMAGE * 0.8f && lost <= (SentryConfig.UNMAKE_TEAR_DAMAGE + ticks) * 1.3f,
-					"came apart (~50 + the unravelling), lost " + lost);
-			helper.assertTrue(Sentry.state(p).gripTarget < 0, "it ends");
-			helper.assertTrue(Sentry.state(p).voidLevel >= SentryConfig.UNMAKE_TEAR_VOID * 0.99f, "+1.7 Void");
+		Vec3 spot = SentryStrikes.twinAt(p);
+		helper.assertTrue(spot != null && spot.subtract(z.position()).horizontalDistance() < 0.1, "marked under it: " + spot);
+		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - SentryConfig.TWIN_COST)) < 1.0e-3f, "14 Sun");
+		helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.LIGHT_AND_SHADOW) == SentryConfig.TWIN_COOLDOWN, "the cooldown starts");
+		for (int side = -1; side <= 1; side += 2) {
+			helper.assertTrue(SentryStrikes.twinSpot(p.position(), spot, side, 0f).distanceTo(p.position()) < 1.0e-6, "they start in him");
+			helper.assertTrue(SentryStrikes.twinSpot(p.position(), spot, side, SentryConfig.TWIN_HIT_TICKS).distanceTo(spot) < 1.0e-6, "and end on the spot");
+		}
+		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS - 4, () -> helper.assertTrue(z.getHealth() == 500f, "a clear warning first"));
+		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS + 3, () -> {
+			helper.assertTrue(near(500f - z.getHealth(), 2 * SentryConfig.TWIN_DAMAGE), "both hit, 48: lost " + (500f - z.getHealth()));
+			helper.assertTrue(SentryStrikes.twinAt(p) == null, "it is over");
 			helper.succeed();
 		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void disassembleLetGoEarlyThrows(GameTestHelper helper) {
-		ServerPlayer p = sentry(helper, 1, 2);
-		Zombie z = zombie(helper, 4, 2, 250);
+	public void lightAndShadowCanBeWalkedOutOf(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 1);
+		Zombie z = zombie(helper, 3, 1, 500);
+		z.setNoAi(true);
 		look(p, z);
-		p.setShiftKeyDown(true); // round 3: Shift+G
+		p.setShiftKeyDown(true);
 		hold(p, AbilitySlot.SLOT_2);
 		p.setShiftKeyDown(false);
-		SentryAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
-		helper.assertTrue(near(250f - z.getHealth(), SentryConfig.UNMAKE_THROW_DAMAGE), "thrown ~12, got " + (250f - z.getHealth()));
-		helper.assertTrue(z.getDeltaMovement().length() > 1.5, "flying: " + z.getDeltaMovement());
-		helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.DISASSEMBLE) == SentryConfig.UNMAKE_COOLDOWN, "the cooldown starts");
-		helper.succeed();
+		Vec3 spot = SentryStrikes.twinAt(p);
+		helper.runAfterDelay(6, () -> z.moveTo(z.getX(), z.getY(), z.getZ() + SentryConfig.TWIN_RADIUS + 0.6));
+		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS + 3, () -> {
+			helper.assertTrue(spot != null && SentryStrikes.twinAt(p) == null, "it went off");
+			helper.assertTrue(z.getHealth() == 500f, "out of the ring: untouched, health " + z.getHealth());
+			helper.succeed();
+		});
+	}
+
+	/** No instant kill: a player in the ring keeps at least about half their full health; and it stays under his biggest hits. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void lightAndShadowNeverTakesMoreThanHalfAPlayer(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 1, 2);
+		ServerPlayer foe = helper.makeMockServerPlayerInLevel();
+		foe.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		Vec3 at = helper.absoluteVec(new Vec3(4, 2, 2));
+		foe.moveTo(at.x, at.y, at.z, 0f, 0f);
+		foe.setHealth(foe.getMaxHealth());
+		look(p, foe);
+		p.setShiftKeyDown(true);
+		hold(p, AbilitySlot.SLOT_2);
+		p.setShiftKeyDown(false);
+		helper.assertTrue(SentryStrikes.twinAt(p) != null, "it starts");
+		helper.assertTrue(2 * SentryConfig.TWIN_DAMAGE < SentryConfig.BREAKER_DAMAGE, "less than a full Sun Breaker");
+		helper.runAfterDelay(SentryConfig.TWIN_HIT_TICKS + 3, () -> {
+			// (Hard makes a player's own hits no bigger, so the ratio holds on every difficulty)
+			helper.assertTrue(foe.isAlive() && foe.getHealth() >= foe.getMaxHealth() * (0.98f - SentryConfig.TWIN_PLAYER_SHARE), "alive with half: " + foe.getHealth());
+			foe.discard();
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

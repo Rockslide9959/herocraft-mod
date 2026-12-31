@@ -44,18 +44,23 @@ final class SoftBlocks {
 				&& s.getDestroySpeed(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO) >= 0;
 	}
 
-	/** A shut door, trapdoor or gate a hand could open. */
+	/** A shut door, trapdoor or gate, iron ones too: it is opened, never broken. */
 	static boolean opens(BlockState s) {
-		return s.is(TAG) && handy(s) && !s.getValue(BlockStateProperties.OPEN);
+		return handy(s) && !s.getValue(BlockStateProperties.OPEN);
 	}
 
 	private static boolean handy(BlockState s) {
-		return s.hasProperty(BlockStateProperties.OPEN) && handy(s.getBlock());
+		return s.hasProperty(BlockStateProperties.OPEN) && (s.getBlock() instanceof DoorBlock || s.getBlock() instanceof FenceGateBlock || s.getBlock() instanceof TrapDoorBlock);
 	}
 
-	private static boolean handy(Block b) {
-		return b instanceof DoorBlock d ? d.type().canOpenByHand()
-				: b instanceof FenceGateBlock || b instanceof TrapDoorBlock && b != net.minecraft.world.level.block.Blocks.IRON_TRAPDOOR;
+	/** Iron: no hand opens it, so only for who may build (a map's adventure mode keeps its locks). */
+	private static boolean locked(BlockState s) {
+		return s.getBlock() instanceof DoorBlock d ? !d.type().canOpenByHand() : s.is(net.minecraft.world.level.block.Blocks.IRON_TRAPDOOR);
+	}
+
+	/** May {@code player}'s suit open this one? What anybody may open by hand, always. */
+	static boolean mayOpen(ServerLevel level, ServerPlayer player, BlockPos at, BlockState s) {
+		return level.mayInteract(player, at) && (!locked(s) || player.mayBuild());
 	}
 
 	/** Water or lava next to it would come in through the hole. */
@@ -105,7 +110,7 @@ final class SoftBlocks {
 			return true;
 		}
 		if (opens(s)) {
-			if (!mayTouch(level, player, at, s)) {
+			if (!mayOpen(level, player, at, s)) {
 				return false;
 			}
 			FlightDoors.open(level, at.immutable(), s, through);

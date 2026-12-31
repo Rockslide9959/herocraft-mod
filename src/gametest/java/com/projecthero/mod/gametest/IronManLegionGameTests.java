@@ -80,20 +80,22 @@ public class IronManLegionGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200, batch = "legion")
-	public void sentToHoldThenBackToItsPost(GameTestHelper h) {
+	public void sentToHoldThenOnGuardThere(GameTestHelper h) {
 		ServerPlayer p = suited(h, "mark_2");
 		Vec3 o = p.position(), home = o.add(2, 0, 0);
 		IronManSentryEntity s = post(h, p, "mark_2", home);
+		Vec3[] there = { null };
 		wear(p, SUIT);
 		look(p, 0f, 20f); // the ground about 4.5 blocks ahead
 		h.runAfterDelay(5, () -> h.assertTrue(EraThreeCommon.cKeyForTests(p, 2) && s.command() != null && s.command().kind() == EraThreeLegion.Kind.HOLD, "sent"));
 		h.runAfterDelay(80, () -> {
 			h.assertTrue(s.position().distanceTo(s.command().at()) < 1.3 && s.position().distanceTo(home) > 2.5, "there: " + s.position().subtract(o));
+			there[0] = s.position();
 			s.setCommand(null);
-			h.assertTrue(s.returning(), "heading back");
+			h.assertTrue(!s.returning(), "not back to its old spot");
 		});
 		h.runAfterDelay(170, () -> {
-			h.assertTrue(!s.returning() && s.position().distanceTo(home) < 1.3, "home: " + s.position().subtract(home));
+			h.assertTrue(s.duty() == null && !s.isNoGravity() && s.position().distanceTo(there[0]) < 2.5, "on guard there: " + s.position().subtract(there[0]) + ", " + s.duty());
 			done(h, p, s);
 			h.succeed();
 		});
@@ -198,7 +200,7 @@ public class IronManLegionGameTests implements FabricGameTest {
 			m.discard();
 		});
 		h.runAfterDelay(120, () -> {
-			h.assertTrue(w.command() == null && !w.returning() && w.position().distanceTo(o.add(-2, 0, 0)) < 1.5, "and stands at its post again");
+			h.assertTrue(w.command() == null && !w.returning() && w.duty() == null && w.position().distanceTo(o) < 7, "and stands guard there: " + w.position().subtract(o));
 			done(h, p, w, legion);
 			h.succeed();
 		});

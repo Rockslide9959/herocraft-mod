@@ -639,7 +639,7 @@ public final class GladiatorAbilities {
 		PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ROAR_ATTACK_ID, c.roarAttackBonus, AttributeModifier.Operation.ADD_VALUE);
 		PowerToggles.modifier(player, Attributes.KNOCKBACK_RESISTANCE, ROAR_KNOCKBACK_ID, c.roarKnockbackResistance,
 				AttributeModifier.Operation.ADD_VALUE);
-		Hulk.setRage(player, Hulk.rage(player) + c.roarRage);
+		Hulk.addRage(player, c.roarRage);
 		java.util.List<PathfinderMob> scared = new java.util.ArrayList<>();
 		for (LivingEntity e : HulkCombat.targets(player, player.getBoundingBox().inflate(c.roarRadius, 4.0, c.roarRadius))) {
 			if (e.distanceToSqr(player) > c.roarRadius * c.roarRadius) {

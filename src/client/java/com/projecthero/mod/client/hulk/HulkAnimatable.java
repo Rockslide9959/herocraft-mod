@@ -95,6 +95,9 @@ public final class HulkAnimatable implements GeoReplacedEntity {
 	private static final RawAnimation LEAP_LAUNCH = RawAnimation.begin().thenPlay(P + "leap_launch");
 	private static final RawAnimation LEAP_LAND = RawAnimation.begin().thenPlay(P + "leap_land");
 	private static final RawAnimation DEATH_FALL = RawAnimation.begin().thenPlayAndHold(P + "death_fall");
+	private static final RawAnimation KNOCKDOWN = RawAnimation.begin().thenPlay(P + "knockdown")
+			.thenLoop(P + "knockdown_hold"); // v0.18.11
+	private static final RawAnimation KNOCKDOWN_RISE = RawAnimation.begin().thenPlayAndHold(P + "knockdown_rise");
 	private static final RawAnimation RAMPAGE_ROAR = RawAnimation.begin().thenPlay(P + "rampage_roar");
 
 	/** Ticks each one-shot owns the body after it starts (a touch longer than the clip, so it finishes). */
@@ -202,6 +205,9 @@ public final class HulkAnimatable implements GeoReplacedEntity {
 		// v0.16.4: dying as the Hulk -- he drops onto his back and lies there (held) through the slow change back
 		if (HulkPose.deathFall(player, s)) {
 			return state.setAndContinue(DEATH_FALL);
+		}
+		if (s.down()) { // v0.18.11 (user): down on one knee, then he pushes himself up
+			return state.setAndContinue(s.rules.downUntil - now <= com.projecthero.mod.hulk.HulkKnockdown.RISE_TICKS ? KNOCKDOWN_RISE : KNOCKDOWN);
 		}
 		if (s.hulk && now - s.formChangedAt < com.projecthero.mod.hulk.Hulk.changeTicks(s)) {
 			// v0.16.4: one of six changes, picked by the server (Combat.transformStyle)

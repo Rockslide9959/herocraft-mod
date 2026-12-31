@@ -294,7 +294,7 @@ public final class SpiderMoves {
 		return player.getAttachedOrCreate(ModAttachments.SPIDER_MOVE_STATE);
 	}
 
-	private static void save(ServerPlayer player, SpiderMoveState s) {
+	static void save(ServerPlayer player, SpiderMoveState s) {
 		player.setAttached(ModAttachments.SPIDER_MOVE_STATE, s);
 	}
 

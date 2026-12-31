@@ -427,7 +427,7 @@ public final class StorageCall {
 					continue;
 				}
 				room = true;
-				if (!big && p.level() == level && (l.job.toOwner() && inParts(p, n) ? SuitFlight.sealedIn(p, feet, feet) : SuitFlight.sealedInWhole(p, feet))) {
+				if (!big && p.level() == level && l.job.toOwner() && inParts(p, n) && SuitFlight.sealedIn(p, feet, feet)) { // (a whole suit always gets out in the end)
 					continue;
 				}
 				l.spot = feet;
