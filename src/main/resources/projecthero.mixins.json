@@ -120,6 +120,7 @@
 		"LivingEntityIronManHullMixin",
 		"HulkbusterPilotMixin",
 		"ServerPlayerHulkbusterDeathMixin",
+		"ServerPlayerSuitLeftMixin",
 		"PlayerSaiyanToughnessMixin",
 		"PlayerLuffyMixin",
 		"PlayerEndoSymDropMixin",

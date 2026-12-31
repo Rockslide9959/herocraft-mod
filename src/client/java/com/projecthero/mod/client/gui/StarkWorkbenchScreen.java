@@ -19,6 +19,7 @@ import com.projecthero.mod.ironman.fabricator.PartBook;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
 import com.projecthero.mod.ironman.item.BlueprintItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -209,7 +210,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		ToIntFunction<Item> supply = StarkWorkbench.supply(book, be, inv);
 		targets = StarkWorkbench.targets(book, be, browseSuit, browsePiece);
 		plan = FabricationPlan.of(book, targets, supply);
-		choiceTicks = FabricationPlan.ticks(book, targets, supply);
+		choiceTicks = SuitBuildTimes.shownTicks(book.choice(browseSuit, browsePiece));
 		firstMissing = targets.isEmpty() ? Map.of() : FabricationPlan.of(book, targets.subList(0, 1), supply).missing(supply);
 		firstPieceReady = !targets.isEmpty() && firstMissing.isEmpty();
 		List<Need> missing = new ArrayList<>();
@@ -466,9 +467,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 		// what is going on, and how long it takes
 		boolean waits = running && !v.waiting().isEmpty();
-		boolean paused = running && !waits && !v.advancing();
-		String time = waits || paused ? "" : running ? Component.translatable(T + "time_left", seconds(menu.ticksLeft())).getString()
-				: targets.isEmpty() || done || act == Act.GRID ? "" : Component.translatable(T + "time", seconds(choiceTicks)).getString();
+		String time = waits ? "" : running ? Component.translatable(T + "time_left", SuitBuildTimes.text(menu.ticksLeft())).getString()
+				: targets.isEmpty() || done || act == Act.GRID ? "" : Component.translatable(T + "time", SuitBuildTimes.text(choiceTicks)).getString();
 		int tw = (int) Math.ceil(font.width(time) * SMALL);
 		if (tw > 0) {
 			words(g, time, x + r.right() - 6 - tw, y + r.y() + 6, tw + 1, SMALL, IronManGui.TEXT_DIM, 1);
@@ -476,9 +476,9 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		int colour;
 		Component say;
 		if (running) {
-			colour = waits || paused ? IronManGui.ORANGE : IronManGui.GOLD;
-			say = paused ? Component.translatable(T + "paused") : jobLine(v);
-			if (v.piece() > 0 && !paused && (v.whole() || !showingJob())) {
+			colour = waits ? IronManGui.ORANGE : IronManGui.GOLD;
+			say = jobLine(v);
+			if (v.piece() > 0 && (v.whole() || !showingJob())) {
 				Component which = showingJob() ? pieceName(v.piece()) : Component.literal(suitName(v.suit()).getString() + " " + pieceName(v.piece()).getString());
 				say = Component.translatable(T + "job_of", which, say);
 			}
@@ -542,7 +542,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			Rect gr = IronManUiLayout.fabGoal();
 			chip(g, goal, x + gr.x(), y + gr.y(), gr.w(), now);
 		}
-		VanillaBars.bar(g, x + r.x() + 2, y + IronManUiLayout.FAB_LINE_BAR_Y, r.w() - 4, running ? menu.jobFraction() : 0f, waits || paused ? IronManGui.ORANGE : IronManGui.CYAN);
+		VanillaBars.bar(g, x + r.x() + 2, y + IronManUiLayout.FAB_LINE_BAR_Y, r.w() - 4, running ? menu.jobFraction() : 0f, waits ? IronManGui.ORANGE : IronManGui.CYAN);
 		Chip under = chipAt(mx, my);
 		if (under != null) {
 			pendingTip = chipTip(under);
@@ -1154,10 +1154,6 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		}
 	}
 
-	private static String seconds(int ticks) {
-		return String.valueOf(Math.max(1, Math.round(ticks / 20f)));
-	}
-
 	private void renderButtons(GuiGraphics g, int x, int y, int mx, int my) {
 		Rect b = IronManUiLayout.fabBuild();
 		boolean active = act != Act.NONE;
@@ -1184,8 +1180,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		if (in(b, mx, my, x, y)) {
 			pendingTip = switch (act) {
 				case CANCEL -> List.of(Component.translatable(T + "cancel_tip"));
-				case PIECE -> List.of(Component.translatable(T + "fabricate_tip", pieceName(browsePiece), suitName(browseSuit), seconds(choiceTicks)));
-				case GRID -> List.of(Component.translatable(T + "fabricate_grid_tip", actRecipe.result().getHoverName(), seconds(actRecipe.timeTicks())));
+				case PIECE -> List.of(Component.translatable(T + "fabricate_tip", pieceName(browsePiece), suitName(browseSuit), SuitBuildTimes.text(choiceTicks)));
+				case GRID -> List.of(Component.translatable(T + "fabricate_grid_tip", actRecipe.result().getHoverName(), SuitBuildTimes.text(actRecipe.timeTicks())));
 				default -> whyTip();
 			};
 		}
@@ -1467,7 +1463,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 				out.add(Component.translatable("screen.projecthero.stark_workbench.makes_parts").withStyle(ChatFormatting.GOLD));
 				plan.steps().forEach(s -> out.add(partLine(s.item(), s.makes())));
 			}
-			out.add(Component.translatable("screen.projecthero.stark_fabricator.cost", seconds(choiceTicks)).withStyle(ChatFormatting.DARK_GRAY));
+			out.add(Component.translatable("screen.projecthero.stark_fabricator.cost", SuitBuildTimes.text(choiceTicks)).withStyle(ChatFormatting.DARK_GRAY));
 			out.add(Component.empty());
 		}
 		if (suit != null) {

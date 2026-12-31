@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentrySend;
 import com.projecthero.mod.ironman.entity.SentrySendHome;
 import com.projecthero.mod.ironman.endosym.EndoSymSuit;
+import com.projecthero.mod.ironman.extremis.EveryMark;
 import com.projecthero.mod.ironman.extremis.Extremis;
 import com.projecthero.mod.ironman.extremis.ExtremisCall;
 import com.projecthero.mod.ironman.gear.StarkGear;
@@ -45,7 +46,8 @@ public final class SuitSummon {
 		if (st == State.WORN) {
 			return "worn";
 		}
-		if (st == State.COMING || EraThreeCall.coming(p) || SuitErrands.waiting(p, id)) {
+		boolean virus = EveryMark.byVirus(p, id) && !worn; // v0.18.11 (user): every suit
+		if (st == State.COMING || EraThreeCall.coming(p) || EveryMark.coming(p) || SuitErrands.waiting(p, id)) {
 			return "coming";
 		}
 		switch (st) {
@@ -56,7 +58,7 @@ public final class SuitSummon {
 				return "unpack";
 			}
 			case IN_ORBIT -> {
-				return "uplink";
+				return !virus ? worn && EveryMark.byVirus(p, id) ? "take_off" : "uplink" : r.integrity() == 0 ? "wrecked" : null;
 			}
 			case BROKEN, DOWN_EMPTY, DOWN_DESTROYED -> {
 				return "wrecked";
@@ -65,7 +67,7 @@ public final class SuitSummon {
 				return worn ? "take_off" : null;
 			}
 			case IN_PACK -> {
-				return worn ? "take_off" : r.source() == IronManSuitListPayload.SOURCE_INVENTORY ? null : IronManSuits.byId(id).eraOne() ? "gantry" : "incomplete";
+				return worn ? "take_off" : r.source() == IronManSuitListPayload.SOURCE_INVENTORY || virus && IronManSuitCall.fullyInInventory(p, id) ? null : IronManSuits.byId(id).eraOne() ? "gantry" : "incomplete";
 			}
 			default -> {
 			}
@@ -79,12 +81,14 @@ public final class SuitSummon {
 		if (r.integrity() == 0) {
 			return "wrecked";
 		}
-		boolean virus = Extremis.active(p) && SentrySend.kind(id) && !worn;
+		if (st == State.GOING_HOME && EveryMark.ownWay(id)) {
+			return "busy";
+		}
 		if (r.source() < 0 && !virus) {
-			if (worn && SentrySend.kind(id)) {
+			if (worn && (SentrySend.kind(id) || EveryMark.byVirus(p, id))) {
 				return "take_off";
 			}
-			return Extremis.active(p) ? "cant_fly" : Extremis.has(p) ? "blocked"
+			return Extremis.has(p) ? "blocked"
 					: !MicroRepeaterCall.callable(id) ? "extremis" : !StarkGear.hasRepeaters(p) ? "repeaters" : tooLow(p, r) ? "low_charge" : "busy";
 		}
 		if (r.source() < 0 && (st == State.BUSY || st == State.PARTY || st == State.LENT)) {
@@ -102,7 +106,7 @@ public final class SuitSummon {
 	}
 
 	private static boolean inParts(ServerPlayer p, String suitId) {
-		return StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(suitId) && !IronManArmor.wearingAnyIronMan(p);
+		return MicroRepeaterCall.may(p, suitId) && !IronManArmor.wearingAnyIronMan(p);
 	}
 
 	/** Percent of its charge the way here takes; -1 = none, or not known. */
@@ -112,7 +116,7 @@ public final class SuitSummon {
 			return o == null ? -1 : o.cost();
 		}
 		State st = State.of(r.state());
-		if (EndoSymSuit.SUIT.equals(r.suitId()) && EndoSymSuit.home(p) != null || r.distance() < 0 || !r.where().isEmpty() || st == State.WORN || st.onHim()) {
+		if (EndoSymSuit.SUIT.equals(r.suitId()) && EndoSymSuit.home(p) != null || r.distance() < 0 || !r.where().isEmpty() || st == State.WORN || st == State.IN_ORBIT || st.onHim()) {
 			return -1;
 		}
 		return Math.round(100f * (inParts(p, r.suitId()) ? MicroRepeaterCall.costFraction(IronManSuits.byId(r.suitId()), r.distance()) : EraThree.callCost(r.distance())));
@@ -129,6 +133,12 @@ public final class SuitSummon {
 			}
 		} else if (Extremis.SUIT.equals(id) && Extremis.active(p) && !IronManArmor.wearingAnyIronMan(p)) {
 			ExtremisCall.summon(p);
+		} else if (State.of(r.state()) == State.IN_ORBIT) {
+			EveryMark.fromOrbit(p, id);
+		} else if (State.of(r.state()) == State.IN_PACK && r.source() < 0) {
+			IronManSuitUpManager.beginSuitUp(p, id); // a Mk I to V out of the pack, straight on
+		} else if (r.source() != IronManSuitListPayload.SOURCE_INVENTORY && EveryMark.ownWay(id) && EveryMark.byVirus(p, id) && !IronManArmor.wearingAnyIronMan(p)) {
+			SuitErrands.send(p, id, null);
 		} else if (r.source() >= 0) {
 			IronManSuitCall.execute(p, id, r.source());
 		} else {
@@ -142,9 +152,13 @@ public final class SuitSummon {
 		if (EndoSymSuit.SUIT.equals(id) && (EndoSymSuit.home(p) != null || State.of(r.state()) == State.WORN)) {
 			return NOTHING; // it needs no platform
 		}
+		boolean virus = EveryMark.byVirus(p, id);
 		switch (State.of(r.state())) {
+			case IN_ORBIT, IN_UNIT -> {
+				return !virus ? NOTHING : IronManSentryEntity.dock(p.serverLevel(), p, id) == null ? "no_platform" : null;
+			}
 			case WORN -> {
-				if (!SentrySend.kind(id)) {
+				if (!SentrySend.kind(id) && !virus) {
 					return NOTHING;
 				}
 				if (!IronManArmor.wearingFullSuit(p, id)) {
@@ -163,7 +177,7 @@ public final class SuitSummon {
 				}
 			}
 			case IN_PACK -> {
-				if (IronManArmor.wearingAnyIronMan(p) || com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(id)) {
+				if (IronManArmor.wearingAnyIronMan(p) || com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(id) && !(virus && IronManSuitCall.fullyInInventory(p, id))) {
 					return NOTHING;
 				}
 				return IronManSentryEntity.dock(p.serverLevel(), p, id) == null ? "no_platform" : null;
@@ -181,15 +195,19 @@ public final class SuitSummon {
 		String id = r.suitId();
 		return switch (State.of(r.state())) {
 			case WORN -> {
-				if (Extremis.SUIT.equals(id) && Extremis.active(p)) {
-					ExtremisCall.back(p);
-				} else {
-					IronManSentryEntity.sendOff(p, null, false);
+				if (EveryMark.byVirus(p, id)) {
+					yield EveryMark.sendWorn(p, id);
 				}
+				IronManSentryEntity.sendOff(p, null, false);
 				yield true;
 			}
-			case IN_PACK -> IronManSuitCall.sendBack(p, id) > 0;
-			default -> SentrySendHome.send(p, id);
+			case IN_ORBIT -> EveryMark.sendFromOrbit(p, id);
+			case IN_UNIT -> EveryMark.sendUnit(p, id);
+			case IN_PACK -> com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(id) ? EveryMark.sendFromPack(p, id) : IronManSuitCall.sendBack(p, id) > 0;
+			default -> {
+				Boolean stood = EveryMark.byVirus(p, id) ? EveryMark.sendStanding(p, id) : null;
+				yield stood != null ? stood : SentrySendHome.send(p, id);
+			}
 		};
 	}
 
@@ -199,7 +217,7 @@ public final class SuitSummon {
 		List<String> noPlatform = new ArrayList<>(), other = new ArrayList<>();
 		for (Row r : SuitStatus.rows(p)) {
 			State st = State.of(r.state());
-			if (st == State.WORN || st.onHim()) {
+			if (st == State.WORN || st == State.IN_ORBIT || st.onHim()) { // (orbit is where a Hulkbuster waits)
 				continue;
 			}
 			String why = cantSendHome(p, r); // (again: the last one may have taken the platform)

@@ -7,6 +7,7 @@ import com.projecthero.mod.ironman.fabricator.FabricatorRecipes;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -146,7 +147,7 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 			}
 			b.menu().clickMenuButton(b.tony(), StarkWorkbench.buildButtonId(index, piece));
 			helper.assertTrue(b.be().running() && b.be().selectedPiece() == piece, "piece " + piece + " started");
-			tick(helper, b, recipe.timeTicks());
+			tick(helper, b, SuitBuildTimes.pieceTicks(recipe));
 			ArmorItem.Type type = StarkWorkbench.pieceType(piece);
 			ItemStack out = b.be().getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT);
 			helper.assertTrue(out.is(IronManItems.armor(suitId, type)) && out.getCount() == 1,
@@ -179,7 +180,7 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void aJobPausesWhileNoTonyStarkIsNear(GameTestHelper helper) {
+	public void aJobGoesOnWhileNobodyIsNear(GameTestHelper helper) {
 		Bench b = bench(helper, 26);
 		alloyInGrid(b.be());
 		helper.assertTrue(b.be().tryStart(b.tony()) == null, "started");
@@ -187,10 +188,11 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		int at = b.be().progress();
 		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 15);
 		tick(helper, b, 20);
-		helper.assertTrue(b.be().running() && b.be().progress() == at && !b.be().advancing(), "paused, keeping its progress");
+		helper.assertTrue(b.be().running() && b.be().progress() == at + 20 && b.be().advancing(), "it keeps working");
+		b.be().cancel();
+		helper.assertTrue(b.be().tryStart(b.tony()) != null && !b.be().running(), "but nobody starts one from afar");
 		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 1.5);
-		tick(helper, b, 5);
-		helper.assertTrue(b.be().progress() == at + 5 && b.be().advancing(), "and carries on when Tony Stark comes back");
+		helper.assertTrue(b.be().tryStart(b.tony()) == null && b.be().running(), "back at the desk it starts");
 		helper.succeed();
 	}
 

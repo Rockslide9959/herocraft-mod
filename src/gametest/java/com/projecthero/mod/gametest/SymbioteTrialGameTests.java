@@ -126,7 +126,7 @@ public class SymbioteTrialGameTests implements FabricGameTest {
 			helper.assertTrue(Symbiote.hasSymbiote(p), "bonded");
 			helper.assertTrue(seen[1] > 0 && seen[2] > 0 && seen[3] > 0 && seen[4] > 0 && seen[5] == 0, "through every part");
 			helper.assertFalse(SymbioteTrial.inTrial(p), "and out of the trial");
-			helper.assertTrue(p.position().distanceTo(home) < 2, "back in the body");
+			helper.assertTrue(p.position().distanceTo(home) < 2.5, "back in the body (it dropped to the floor, two blocks down)");
 			helper.assertTrue(b.isRemoved(), "the Symbiote is in them");
 			p.discard();
 		});

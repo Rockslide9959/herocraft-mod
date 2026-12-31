@@ -14,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
  *
  * @param id                 stable id, also the lang key suffix
  * @param inputs             required input stacks (item + count); matched against the material tray
- * @param timeTicks          fabrication time (spec section 11: higher tier = longer)
+ * @param timeTicks          fabrication time (spec section 11: higher tier = longer); for a suit piece only its
+ *                           weight against its parts, the real time is {@link SuitBuildTimes}
  * @param result             the produced stack
  * @param requiredTechLevel  minimum {@link com.projecthero.mod.ironman.TonyStark} tech level; also the
  *                           minimum blueprint tier that must sit in the blueprint slot
