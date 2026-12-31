@@ -110,7 +110,8 @@ public class IronManHNKeysGameTests implements FabricGameTest {
 			tapN(p);
 			h.assertTrue(Undersheath.out(p) && ExtremisCall.ownsH(p), "out: the armour first");
 			tapH(p, false);
-			h.assertTrue(best.calledIn() && !last.calledIn(), "the Mk XVI comes, not the one parked last");
+			var call = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p); // (it comes in its parts)
+			h.assertTrue(call != null && call.suitId().equals(XVI) && !last.calledIn(), "the Mk XVI comes, not the one parked last");
 			end(h, p, best, last);
 			h.succeed();
 		});

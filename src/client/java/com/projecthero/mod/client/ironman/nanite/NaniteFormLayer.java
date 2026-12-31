@@ -77,7 +77,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 
 	/** Weapons that form on both arms. */
 	private static boolean twoArms(int kind) {
-		return kind == NaniteForm.HAMMERS || kind == NaniteForm.ENERGY_BLADES || kind == NaniteForm.LASH || kind == NaniteForm.ARSENAL;
+		return NaniteArsenalShapes.twoArms(kind) || kind == NaniteForm.HAMMERS || kind == NaniteForm.ENERGY_BLADES || kind == NaniteForm.LASH || kind == NaniteForm.ARSENAL;
 	}
 
 	@Override
@@ -111,17 +111,21 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		}
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
+		double old = p.level().getGameTime() - f.start() + partial;
 		back(pose, buffers, light, f.kind(), l, grown);
+		NaniteArsenalShapes.back(pose, buffers, light, f.kind(), l, grown, old);
 		pose.popPose();
 		pose.pushPose();
 		model.rightArm.translateAndRotate(pose);
 		arm(pose, buffers, light, f.kind(), l, grown);
+		NaniteArsenalShapes.arm(pose, buffers, light, f.kind(), l, grown, old, 1);
 		pose.popPose();
 		if (twoArms(f.kind())) {
 			pose.pushPose();
 			model.leftArm.translateAndRotate(pose);
 			pose.translate(2 * PX, 0, 0); // (the left arm's middle is x +1, the right one's -1)
 			arm(pose, buffers, light, f.kind(), l, grown);
+			NaniteArsenalShapes.arm(pose, buffers, light, f.kind(), l, grown, old, -1);
 			pose.popPose();
 		}
 	}
@@ -138,6 +142,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 			pose.pushPose();
 			pose.translate(right ? 0 : 2 * PX, 0, 0);
 			arm(pose, buffers, light, f.kind(), look(suit), grown);
+			NaniteArsenalShapes.arm(pose, buffers, light, f.kind(), look(suit), grown, p.level().getGameTime() - f.start() + partial, right ? 1 : -1);
 			pose.popPose();
 		}
 	}
@@ -255,7 +260,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	}
 
 	/** A box given for the left side ({@code s} 1), or its mirror image. */
-	private static void side(PoseStack pose, VertexConsumer vc, int s, float x0, float y0, float z0, float x1, float y1, float z1, int rgb, int light) {
+	static void side(PoseStack pose, VertexConsumer vc, int s, float x0, float y0, float z0, float x1, float y1, float z1, int rgb, int light) {
 		box(pose, vc, s > 0 ? x0 : -x1, y0, z0, s > 0 ? x1 : -x0, y1, z1, rgb, light);
 	}
 
@@ -284,7 +289,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	// ------------------------------------------------------------------ in the world
 
 	/** Where {@code p}'s right ({@code s} 1) or left (-1) hand is, about. */
-	private static Vec3 hand(AbstractClientPlayer p, float partial, int s) {
+	static Vec3 hand(AbstractClientPlayer p, float partial, int s) {
 		boolean own = p == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson();
 		Vec3 look = p.getViewVector(partial), side = look.cross(new Vec3(0, 1, 0));
 		side = (side.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : side.normalize()).scale(s);
@@ -292,7 +297,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 				: p.getPosition(partial).add(0, 1.2, 0).add(side.scale(0.4)).add(look.scale(0.5));
 	}
 
-	private static void hoop(VertexConsumer q, Matrix4f m, Vec3 c, Vec3 u, Vec3 v, double r, double half, int rgb) {
+	static void hoop(VertexConsumer q, Matrix4f m, Vec3 c, Vec3 u, Vec3 v, double r, double half, int rgb) {
 		for (int i = 0; i < 16; i++) {
 			double a = Math.PI * i / 8, b = Math.PI * (i + 1) / 8;
 			beam(q, m, c.add(u.scale(Math.cos(a) * r)).add(v.scale(Math.sin(a) * r)), c.add(u.scale(Math.cos(b) * r)).add(v.scale(Math.sin(b) * r)), half, rgb);
@@ -440,7 +445,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	}
 
 	/** A thin cross of two strips from {@code a} to {@code b}. */
-	private static void beam(VertexConsumer q, Matrix4f m, Vec3 a, Vec3 b, double half, int rgb) {
+	static void beam(VertexConsumer q, Matrix4f m, Vec3 a, Vec3 b, double half, int rgb) {
 		Vec3 d = b.subtract(a);
 		if (d.lengthSqr() < 1.0e-6) {
 			return;
@@ -460,7 +465,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		}
 	}
 
-	private static void box(PoseStack pose, VertexConsumer vc, float x0, float y0, float z0, float x1, float y1, float z1, int rgb, int light) {
+	static void box(PoseStack pose, VertexConsumer vc, float x0, float y0, float z0, float x1, float y1, float z1, int rgb, int light) {
 		PoseStack.Pose p = pose.last();
 		face(vc, p, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, rgb, light, 0, 0, -1, 0.85f);
 		face(vc, p, x0, y0, z1, x0, y1, z1, x1, y1, z1, x1, y0, z1, rgb, light, 0, 0, 1, 0.85f);

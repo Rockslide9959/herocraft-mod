@@ -120,6 +120,13 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_FIRE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.FIRE));
 		put(ArmourySpec.W_STEALTH, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.STEALTH));
 		put(ArmourySpec.W_ANCHOR, EraFourGodkiller.ANCHOR_ENERGY, EraFourGodkiller.ANCHOR_COOLDOWN_TICKS, 0f, EraFourGodkiller::anchor);
+		put(ArmourySpec.W_BE_CANNON, BleedingEdgeArsenal.CANNON_ENERGY, BleedingEdgeArsenal.CANNON_COOLDOWN_TICKS, BleedingEdgeArsenal.CANNON_MOST, p -> false); // both edges of V: EraFourHold
+		put(ArmourySpec.W_BE_GATLING, 0f, BleedingEdgeArsenal.GATLING_COOLDOWN_TICKS, BleedingEdgeArsenal.GATLING_DAMAGE, p -> false);
+		put(ArmourySpec.W_BE_SWORD, BleedingEdgeArsenal.SWORD_ENERGY, BleedingEdgeArsenal.SWORD_COOLDOWN_TICKS, BleedingEdgeArsenal.SWORD_DAMAGE, BleedingEdgeArsenal::sword);
+		put(ArmourySpec.W_BE_TASER, BleedingEdgeArsenal.TASER_ENERGY, BleedingEdgeArsenal.TASER_COOLDOWN_TICKS, BleedingEdgeArsenal.TASER_DAMAGE, BleedingEdgeArsenal::taser);
+		put(ArmourySpec.W_BE_SAWS, BleedingEdgeArsenal.SAWS_ENERGY, BleedingEdgeArsenal.SAWS_COOLDOWN_TICKS, BleedingEdgeArsenal.SAW_DAMAGE, BleedingEdgeArsenal::saws);
+		put(ArmourySpec.W_BE_RAIL, BleedingEdgeArsenal.RAIL_ENERGY, BleedingEdgeArsenal.RAIL_COOLDOWN_TICKS, BleedingEdgeArsenal.RAIL_DAMAGE, BleedingEdgeArsenal::rail);
+		put(ArmourySpec.W_BE_SONIC, BleedingEdgeArsenal.SONIC_ENERGY, BleedingEdgeArsenal.SONIC_COOLDOWN_TICKS, BleedingEdgeArsenal.SONIC_DAMAGE, BleedingEdgeArsenal::sonic);
 		// the Mk XVI's: ExtremisArsenal takes both edges of V itself (IronManArmoury.use)
 		put(ArmourySpec.W_X_CLOAK, 0f, ExtremisArsenal.CLOAK_COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_X_GRIPS, 0f, 0, 0f, p -> false);

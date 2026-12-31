@@ -116,8 +116,8 @@ public final class IronManMk5CPicker {
 		if (p == null || mc.screen != null || !p.isAlive()) {
 			return null;
 		}
-		String suit = IronManArmor.wornSuitId(p);
-		return hasPicker(suit) && IronManArmor.hasChestplate(p, suit) ? suit : null;
+		String suit = com.projecthero.mod.ironman.suit.SuitParts.suitId(p);
+		return hasPicker(suit) && (com.projecthero.mod.ironman.suit.SuitParts.covers(suit) || IronManArmor.hasChestplate(p, suit)) ? suit : null;
 	}
 
 	private static void tick(Minecraft mc) {

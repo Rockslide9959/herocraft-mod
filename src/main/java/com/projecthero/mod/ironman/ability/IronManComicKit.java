@@ -7,6 +7,7 @@ import java.util.Map;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
+import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge;
 import com.projecthero.mod.ironman.ability.era1.EraFourEndoSym;
 import com.projecthero.mod.ironman.ability.era1.EraFourExtremis;
@@ -168,10 +169,13 @@ public final class IronManComicKit {
 		return key(r, shift);
 	}
 
+	/** Suits whose Z does something else when it is held. */
+	private static final java.util.Set<String> HOLDS_Z = java.util.Set.of("mark_16", "mark_17");
+
 	/** Z: the Arm Rocket / Shift+Z the Unibeam (a held, vented one from the Mk 6 up). */
 	private static Key armouryZ(String suitId) {
 		var sp = spec(suitId);
-		Move rocket = EraFourExtremis.SUIT.equals(suitId) ? en(hold(sp.rocketId(), sp.rocketCooldown(), sp.rocket(), Items.FIREWORK_ROCKET), sp.rocketEnergy()) // held: Smart Bombs
+		Move rocket = HOLDS_Z.contains(suitId) ? en(hold(sp.rocketId(), sp.rocketCooldown(), sp.rocket(), Items.FIREWORK_ROCKET), sp.rocketEnergy()) // held: a move of its own (EraFourHold)
 				: en(tap(sp.rocketId(), sp.rocketCooldown(), sp.rocket(), Items.FIREWORK_ROCKET), sp.rocketEnergy());
 		Move uni = sp.unibeam() == com.projecthero.mod.ironman.ability.era1.ArmourySpec.UnibeamKind.VENTED
 				? enPerSecond(en(hold(sp.unibeamId(), sp.unibeamCooldown(), sp.unibeamDamage(), Items.BEACON), sp.unibeamEnergy()), sp.unibeamPerSecond())
@@ -222,11 +226,13 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_razor_darts", Items.ARROW), java.util.Map.entry("imw_chain_whip", Items.CHAIN), java.util.Map.entry("imw_liquid_copy", Items.ARMOR_STAND),
 				java.util.Map.entry("imw_form_water", Items.PRISMARINE_CRYSTALS), java.util.Map.entry("imw_form_space", Items.END_STONE), java.util.Map.entry("imw_form_fire", Items.MAGMA_CREAM),
 				java.util.Map.entry("imw_form_stealth", Items.PHANTOM_MEMBRANE), java.util.Map.entry("imw_gravity_anchor", Items.ANVIL),
+				java.util.Map.entry("imw_be_cannon", Items.DISPENSER), java.util.Map.entry("imw_be_gatling", Items.CROSSBOW), java.util.Map.entry("imw_be_sword", Items.DIAMOND_SWORD), java.util.Map.entry("imw_be_taser", Items.LIGHTNING_ROD), java.util.Map.entry("imw_be_saws", Items.STONECUTTER), java.util.Map.entry("imw_be_rail", Items.END_ROD), java.util.Map.entry("imw_be_sonic", Items.NOTE_BLOCK),
 				java.util.Map.entry("imw_ex_cloak", Items.GLASS), java.util.Map.entry("imw_ex_grips", Items.LEATHER_BOOTS), java.util.Map.entry("imw_ex_pulse", Items.LODESTONE),
 				java.util.Map.entry("imw_ex_storm", Items.GOLDEN_CHESTPLATE), java.util.Map.entry("imw_ex_emp", Items.REDSTONE_TORCH), java.util.Map.entry("imw_ex_lasers", Items.REDSTONE), java.util.Map.entry("imw_ex_thought", Items.CLOCK), java.util.Map.entry("imw_ex_split", Items.ARMOR_STAND), java.util.Map.entry("imw_ex_mind", Items.ENDER_EYE), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
 			en(tap(w.id(), w.cooldown(), w.damage(), icons.get(w.id())), w.energy());
 		}
+		enPerSecond(byId(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BE_GATLING), com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal.GATLING_ENERGY_PER_SECOND);
 	}
 
 	// ------------------------------------------------------------------ the nine kits
@@ -460,8 +466,10 @@ public final class IronManComicKit {
 
 		// MK XVII BLEEDING EDGE: G Twin Hammers / Full Arsenal, X Wing Blades / Booster Pack, C tap Shoulder Cannons
 		en(tap(EraFourBleedingEdge.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		en(tap(BleedingEdgeArsenal.GLOVES_ID, BleedingEdgeArsenal.GLOVES_COOLDOWN_TICKS, BleedingEdgeArsenal.GLOVE_LAST, Items.PISTON), BleedingEdgeArsenal.GLOVES_ENERGY);
+		en(tap(BleedingEdgeArsenal.RACK_ID, BleedingEdgeArsenal.RACK_COOLDOWN_TICKS, BleedingEdgeArsenal.RACK_DAMAGE, Items.FIREWORK_STAR), BleedingEdgeArsenal.RACK_ENERGY);
 		kit6("mark_17", armouryR("mark_17"),
-				key(en(tap(EraFourBleedingEdge.HAMMERS_ID, EraFourBleedingEdge.HAMMERS_COOLDOWN_TICKS, EraFourBleedingEdge.HAMMERS_DAMAGE, Items.MACE), EraFourBleedingEdge.HAMMERS_ENERGY),
+				key(en(hold(EraFourBleedingEdge.HAMMERS_ID, EraFourBleedingEdge.HAMMERS_COOLDOWN_TICKS, EraFourBleedingEdge.HAMMERS_DAMAGE, Items.MACE), EraFourBleedingEdge.HAMMERS_ENERGY),
 						en(tap(EraFourBleedingEdge.ARSENAL_ID, EraFourBleedingEdge.ARSENAL_COOLDOWN_TICKS, EraFourBleedingEdge.ARSENAL_DAMAGE, Items.CROSSBOW), EraFourBleedingEdge.ARSENAL_ENERGY)),
 				key(en(tap(EraFourBleedingEdge.WINGS_ID, EraFourBleedingEdge.WINGS_COOLDOWN_TICKS, EraFourBleedingEdge.WINGS_DAMAGE, Items.ELYTRA), EraFourBleedingEdge.WINGS_ENERGY),
 						en(tap(EraFourBleedingEdge.BOOSTER_ID, EraFourBleedingEdge.BOOSTER_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), EraFourBleedingEdge.BOOSTER_ENERGY)),
