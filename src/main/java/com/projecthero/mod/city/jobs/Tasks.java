@@ -13,12 +13,14 @@ import com.projecthero.mod.city.big.CityOffice;
 import com.projecthero.mod.city.big.CityStreets;
 import com.projecthero.mod.crime.ArsonCrime;
 import com.projecthero.mod.crime.CrimeAI;
+import com.projecthero.mod.crime.CrimeConfig;
 import com.projecthero.mod.crime.CrimeEvent;
 import com.projecthero.mod.crime.CrimeType;
 import com.projecthero.mod.crime.CrimeVillages;
 import com.projecthero.mod.crime.Crimes;
 import com.projecthero.mod.dampener.Arrests;
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -135,6 +137,12 @@ final class Tasks {
 
 	/** A crime in the street: one that is going on already, or one that starts now. */
 	static final class Call extends Task {
+		/** The crime shows the way itself; from too far away for that, this does. */
+		@Override
+		void guide(ServerLevel level, com.projecthero.mod.waypoint.Guide g) {
+			g.mark(SoftMark.at(SoftMark.Icon.CROOK, place, Component.translatable(type.nameKey())).beyond(CrimeConfig.trigger().alertRadius));
+		}
+
 		private UUID crime;
 		private CrimeType type;
 		private Boolean stopped;
@@ -228,6 +236,11 @@ final class Tasks {
 
 	/** A fire in the street. It never touches anything that can burn, and only a player puts it out. */
 	static final class Fire extends Task {
+		@Override
+		SoftMark.Icon icon() {
+			return SoftMark.Icon.FIRE;
+		}
+
 		private static final int LIMIT = 5 * MINUTE;
 		private final List<BlockPos> burning = new ArrayList<>();
 		private int all;
@@ -524,6 +537,11 @@ final class Tasks {
 
 	/** A parcel to somebody's door. */
 	static final class Delivery extends Task {
+		@Override
+		SoftMark.Icon icon() {
+			return SoftMark.Icon.PARCEL;
+		}
+
 		private String who = "";
 		private double far;
 		private int par;
@@ -713,6 +731,14 @@ final class Tasks {
 			}
 		}
 
+		/** v0.18.11 (user): within 30 blocks the injured glow yellow, through walls, for the paramedic alone; further off there is a marker. */
+		@Override
+		void guide(ServerLevel level, com.projecthero.mod.waypoint.Guide g) {
+			for (Villager v : hurt) {
+				g.mark(SoftMark.on(SoftMark.Icon.INJURED, v, tr("patients.mark")).colour(0xFFE600).glow(30));
+			}
+		}
+
 		@Override
 		int pay() {
 			return 3 + 2 * all;
@@ -733,6 +759,20 @@ final class Tasks {
 
 	/** Who it is about: one of those on the Crime Board's posters if there are any, or somebody from out of town. */
 	private abstract static class Hunt extends Task {
+		@Override
+		void guide(ServerLevel level, com.projecthero.mod.waypoint.Guide g) {
+			if (target != null && level.getEntity(target) instanceof Mob m) {
+				g.on(SoftMark.Icon.CROOK, m, who());
+			} else {
+				super.guide(level, g);
+			}
+		}
+
+		@Override
+		SoftMark.Icon icon() {
+			return SoftMark.Icon.CLUE;
+		}
+
 		CityLedger.Wanted wanted;
 		int name;
 		final List<UUID> spawned = new ArrayList<>();

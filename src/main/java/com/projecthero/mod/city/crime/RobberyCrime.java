@@ -16,6 +16,8 @@ import com.projecthero.mod.crime.CrimeType;
 import com.projecthero.mod.crime.CrimeVillages;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
 import com.projecthero.mod.syndicate.entity.SyndicateSkin;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -138,6 +140,18 @@ public class RobberyCrime extends CityCrime {
 				gunman(level, p, SyndicateGunman.Kind.PISTOL);
 			}
 		}
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		for (Mob m : takers(level)) {
+			g.on(SoftMark.Icon.CROOK, m, Component.translatable("event.projecthero.crime.mark.robber"));
+		}
+		if (!running) {
+			g.mark(SoftMark.at(crimeType() == CrimeType.TRAIN_HEIST ? SoftMark.Icon.TRAIN : SoftMark.Icon.PLACE, center(), displayName()).beyond(24));
+		}
+		g.step(step(running ? "robbery.run" : "robbery", takers.size()));
 	}
 
 	private List<Mob> takers(ServerLevel level) {

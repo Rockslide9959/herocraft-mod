@@ -236,7 +236,7 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 		if (mouseX >= leftPos + 136 && mouseX < leftPos + 170 && mouseY >= topPos + 29 && mouseY < topPos + 51) {
 			// v0.16.7: wrapped (the tip is longer now -- TooltipWrap rule)
 			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.regen_tip",
-					IronManEnergy.REPAIR_SECONDS / 60, IronManEnergy.LONG_REPAIR_SECONDS / 60), 180), mouseX, mouseY);
+					IronManEnergy.REPAIR_SECONDS / 60, IronManEnergy.PLATFORM_CHARGE_SECONDS / 60), 180), mouseX, mouseY);
 		}
 	}
 }

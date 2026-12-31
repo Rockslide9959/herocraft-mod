@@ -191,6 +191,7 @@ final class ExtremisTab {
 		Component n = ModKeyBindings.MAX_STEEL_TRANSFORM.getTranslatedKeyMessage();
 		return switch (id) {
 			case "tap", "hold" -> n;
+			case "call" -> ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();
 			case "jump" -> o.keyJump.getTranslatedKeyMessage();
 			case "dash" -> ModKeyBindings.ABILITY_3.getTranslatedKeyMessage();
 			case "repulsor" -> ModKeyBindings.ABILITY_1.getTranslatedKeyMessage();

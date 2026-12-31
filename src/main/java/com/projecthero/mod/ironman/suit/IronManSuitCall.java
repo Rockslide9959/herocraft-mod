@@ -196,31 +196,6 @@ public final class IronManSuitCall {
 		return out;
 	}
 
-	/** v0.18.11 (user): H held with no suit on -- the list. Nothing to list, or a suit already coming: a line that says so. */
-	public static void openHList(ServerPlayer player) {
-		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player)) {
-			return;
-		}
-		if (MicroRepeaterCall.active(player) || MicroRepeaterCall.locating(player) || EraThreeCall.onItsWay(player)
-				|| IronManSuitUpManager.inTransition(player)) {
-			EraThreeCall.sayOnItsWay(player);
-			return;
-		}
-		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-			openRepeaterMenu(player);
-			return;
-		}
-		List<IronManSuitListPayload.Option> options = hOptions(player);
-		SuitStatus.send(player, true); // v0.18.11
-		if (options.isEmpty() && (com.projecthero.mod.ironman.nano.NanoUnit.has(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.has(player))) {
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.nanotech." + (com.projecthero.mod.ironman.nano.NanoUnit.has(player) ? "tap" : "tap_era4")).withStyle(ChatFormatting.AQUA), true);
-		} else if (options.isEmpty()) {
-			EraThreeCall.explain(player);
-		} else if (ServerPlayNetworking.canSend(player, IronManSuitListPayload.TYPE)) {
-			ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
-		}
-	}
-
 	/**
 	 * v0.18.11 (user): would H with no suit on do anything (else it stays the power selector)? A parked suit in this dimension that can come,
 	 * a call on its way, a later-than-Era-I piece in the pack, or -- with the Micro-Repeaters -- anything they could call.
@@ -1109,7 +1084,7 @@ public final class IronManSuitCall {
 	 * v0.17.7 (user): H tapped (v0.18.11; it was C) with no suit on and the Micro-Repeaters worn. False (the key does its usual thing)
 	 * without them.
 	 * <ul>
-	 *   <li>holding H: the picker, always ({@link #openHList}) -- even with a suit out in Sentry Mode, so another one can be called;</li>
+	 *   <li>the picker is on N ({@link SuitMenuOrders#open}), always -- even with a suit out in Sentry Mode, so another one can be called;</li>
 	 *   <li>a tap: the Hulkbuster Uplink first (unchanged), then the suit you last stepped out of into Sentry Mode comes straight
 	 *       back as twelve parts; else a suit carried in the pack goes on (unchanged); else -- every suit on its platform -- the
 	 *       picker.</li>

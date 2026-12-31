@@ -2,7 +2,6 @@ package com.projecthero.mod.client.city;
 
 import java.util.List;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 
 import com.projecthero.mod.city.jobs.CityJob;
 import com.projecthero.mod.city.jobs.JobPayloads;
@@ -10,24 +9,22 @@ import com.projecthero.mod.city.jobs.JobPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 City v2 part 5: a shift on the left of the screen (what to do, where, how long yet), and signs in the street that only the player at work sees. */
+/** v0.18.11 City v2 part 5: a shift on the left of the screen (what to do, where, how long yet). The way there is a soft waypoint. */
 public final class CityShiftHud {
 	private static final int W = 138;
 	private static JobPayloads.OnShift now;
 	private static long heard;
+	private static int bottom;
 
 	private CityShiftHud() {
 	}
@@ -39,7 +36,6 @@ public final class CityShiftHud {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> now = null));
 		HudRenderCallback.EVENT.register(CityShiftHud::hud);
-		WorldRenderEvents.LAST.register(CityShiftHud::signs); // (after water, glass and clouds)
 	}
 
 	private static JobPayloads.OnShift shift() {
@@ -70,6 +66,7 @@ public final class CityShiftHud {
 		int h = 28 + what.size() * 10 + where.size() * 10 + (m == null ? 0 : 11);
 		int x = 4;
 		int y = Math.max(4, g.guiHeight() * 2 / 5 - h / 2);
+		bottom = y + h;
 		g.fill(x, y, x + W, y + h, 0x90101216);
 		g.fill(x, y, x + 2, y + h, job.colour);
 		String time = JobBoardScreen.time(s.seconds());
@@ -109,38 +106,8 @@ public final class CityShiftHud {
 		g.pose().popPose();
 	}
 
-	/** The signs keep their size on the screen from afar and never go further out than the fog. */
-	private static void signs(WorldRenderContext ctx) {
-		Minecraft mc = Minecraft.getInstance();
-		JobPayloads.OnShift s = shift();
-		if (s == null || mc.options.hideGui || ctx.matrixStack() == null) {
-			return;
-		}
-		Vec3 cam = ctx.camera().getPosition();
-		PoseStack pose = ctx.matrixStack();
-		var buffers = mc.renderBuffers().bufferSource();
-		for (JobPayloads.Mark m : s.marks()) {
-			Vec3 at = Vec3.atBottomCenterOf(m.pos()).add(0, 2.5, 0);
-			double far = at.distanceTo(cam);
-			if (far < 1.5) {
-				continue;
-			}
-			Vec3 to = far > 48 ? cam.add(at.subtract(cam).scale(48 / far)) : at;
-			float k = 0.022f * (float) Math.max(1, Math.min(far, 48) / 9);
-			Component dist = Component.translatable("job.projecthero.hud.blocks", (int) far);
-			pose.pushPose();
-			pose.translate(to.x - cam.x, to.y - cam.y, to.z - cam.z);
-			pose.mulPose(ctx.camera().rotation());
-			pose.scale(k, -k, k);
-			line(mc.font, m.label(), 0, 0xFFFFE27A, pose, buffers);
-			line(mc.font, dist, 10, 0xFFFFFFFF, pose, buffers);
-			pose.popPose();
-		}
-		buffers.endBatch();
-	}
-
-	private static void line(Font font, Component c, float y, int colour, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers) {
-		// (through walls: these show the way)
-		font.drawInBatch(c, -font.width(c) / 2f, y, colour, false, pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0x90000000, LightTexture.FULL_BRIGHT);
+	/** Under the shift's lines, or 0 without one: the next thing on the left goes there. */
+	public static int bottom(GuiGraphics g) {
+		return shift() == null ? 0 : bottom;
 	}
 }

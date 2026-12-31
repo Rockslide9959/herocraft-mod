@@ -1,0 +1,408 @@
+// TEMP-HARNESS copy (v0.18.11 the Hulk knocked down, back up, and beaten with anti-gamma). Flag: run/hulkfilm.flag = "<absolute out dir>" (second line: a regex of the clips).
+//   node scratchpad/ghostrider_harness_v01811.js install|remove HulkDefeatHarness HulkDefeatCamMixin
+//   node scratchpad/superman_film_v01811.js <out dir> <dest dir>
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hulk.Hulk;
+import com.projecthero.mod.hulk.antigamma.AntiGammaItems;
+import com.projecthero.mod.hulk.data.HulkState;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/hulkfilm.flag = "<out dir>". */
+public final class HulkDefeatHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	/** Second line of the flag: film only the clips whose name matches. */
+	private static String only;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 1;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("hulkfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			only = lines.length > 1 && !lines[1].isBlank() ? lines[1].trim() : null;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(HulkDefeatHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(800_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "hulkfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	private static int cursor, cursorNow;
+	private static void fill(ServerPlayer p, int x0, int y0, int z0, int x1, int y1, int z1, net.minecraft.world.level.block.Block b) {
+		for (BlockPos q : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) {
+			p.serverLevel().setBlock(q, b.defaultBlockState(), 2 | 16);
+		}
+	}
+
+	private static void keys(Minecraft mc, boolean w, boolean s, boolean a, boolean sprint) {
+		mc.options.keyUp.setDown(w);
+		mc.options.keyDown.setDown(s);
+		mc.options.keyLeft.setDown(a);
+		mc.options.keySprint.setDown(sprint);
+	}
+
+	/** Rolls {@code name} for {@code len} ticks; {@code steps}: tick, Runnable. The camera and stage are set 25 ticks before. */
+	private static void clip(Minecraft mc, String name, int len, Runnable stage, Object... steps) {
+		if (only != null && !name.matches(only)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			keys(mc, false, false, false, false);
+			mc.options.fov().set(70);
+			stage.run();
+		});
+		at(s + 25, () -> record(name, s + 25, 1));
+		for (int i = 0; i + 1 < steps.length; i += 2) {
+			at(s + 27 + (Integer) steps[i], (Runnable) steps[i + 1]);
+		}
+		at(s + 27 + len, () -> {
+			rec = null;
+			keys(mc, false, false, false, false);
+		});
+		cursor = s + 29 + len;
+	}
+
+	private static void cam(Minecraft mc, CameraType type, Vec3 pos, Vec3 look, Vec3 rel, double y) {
+		mc.options.setCameraType(type);
+		mc.options.hideGui = type != CameraType.FIRST_PERSON;
+		camPos = pos == null ? null : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5).add(pos);
+		camLook = look == null ? null : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5).add(look);
+		camRel = rel;
+		camY = y;
+	}
+
+	private static Runnable srv(Consumer<ServerPlayer> fn) {
+		return () -> server(Minecraft.getInstance(), fn);
+	}
+
+	private static ServerPlayer other;
+
+	private static ServerPlayer fake(ServerPlayer near) {
+		ServerLevel level = near.serverLevel();
+		var profile = new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("harness-other".getBytes()), "Player2");
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer f = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+		var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		level.getServer().getPlayerList().placeNewPlayer(conn, f, cookie);
+		f.setGameMode(GameType.SURVIVAL);
+		return f;
+	}
+
+	private static void field(ServerPlayer p) {
+		fill(p, -14, 0, -18, 14, 12, 8, net.minecraft.world.level.block.Blocks.AIR);
+		fill(p, -14, -1, -18, 14, -1, 8, net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+		for (var e : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(40))) {
+			e.discard();
+		}
+	}
+
+	private static void hulkNow(ServerPlayer h, float rage) {
+		Hulk.revoke(h);
+		Hulk.grant(h);
+		Hulk.tryTransform(h);
+		Hulk.setRage(h, rage);
+		HulkState n = Hulk.state(h).copy();
+		n.rules.nextRampageAt = h.level().getGameTime() + 100000;
+		n.lastCombatAt = h.level().getGameTime() + 60;
+		h.setAttached(com.projecthero.mod.attachment.ModAttachments.HULK_STATE, n);
+		h.setHealth(h.getMaxHealth());
+	}
+
+	/** Local player the Hulk ({@code mine}) or the other one; the two face each other {@code gap} apart along z. */
+	private static void cast(ServerPlayer p, boolean mine, float rage, double gap) {
+		if (other == null || other.isRemoved()) {
+			other = fake(p);
+		}
+		field(p);
+		for (ServerPlayer q : new ServerPlayer[] { p, other }) {
+			Hulk.revoke(q);
+			q.getInventory().clearContent();
+			q.removeAllEffects();
+			q.setHealth(q.getMaxHealth());
+			q.getFoodData().setFoodLevel(20);
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+		other.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 - gap, 0f, 0f);
+		other.setYHeadRot(0f);
+		hulkNow(mine ? p : other, rage);
+	}
+
+	private static void aim(ServerPlayer from, ServerPlayer to) {
+		Vec3 d = to.position().add(0, to.getBbHeight() * 0.55, 0).subtract(from.getEyePosition());
+		from.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+		from.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		from.setYHeadRot(from.getYRot());
+	}
+
+	private static void blow(ServerPlayer hulk, ServerPlayer from, float amount) {
+		hulk.invulnerableTime = 0;
+		hulk.hurt(from.damageSources().playerAttack(from), amount);
+		System.out.println("[HARNESS] blow hp=" + hulk.getHealth() + " down=" + Hulk.state(hulk).down() + " dying=" + Hulk.dying(hulk) + " level=" + Hulk.state(hulk).rules.gammaLevel);
+	}
+
+	private static void gui(Minecraft mc, CameraType type, Vec3 pos, Vec3 look) {
+		cam(mc, type, pos, look, null, 1);
+		mc.options.hideGui = false;
+	}
+
+	private static void plan(Minecraft mc) {
+		CameraType tp = CameraType.THIRD_PERSON_BACK, fp = CameraType.FIRST_PERSON;
+		for (boolean f : new boolean[] { false, true }) {
+			clip(mc, "knockdown_comeback" + (f ? "_fp" : ""), 170, () -> {
+				server(mc, p -> cast(p, true, 60, 7));
+				gui(mc, f ? fp : tp, f ? null : new Vec3(6.5, 2.6, -6.5), new Vec3(0, 2.2, 0));
+			}, 10, srv(p -> blow(p, other, 600)), 20, srv(p -> blow(p, other, 5000)),
+					80, srv(p -> System.out.println("[HARNESS] mid down=" + Hulk.state(p).down())),
+					145, srv(p -> System.out.println("[HARNESS] up hp=" + p.getHealth() + " down=" + Hulk.state(p).down())));
+		}
+		// the same fight from both sides: 20 bolts, then the blow that beats him
+		for (boolean mine : new boolean[] { true, false }) {
+			Object[] st = new Object[2 * 23];
+			for (int i = 0; i < 20; i++) {
+				st[i * 2] = 6 + i * 10;
+				st[i * 2 + 1] = srv(p -> {
+					ServerPlayer h = mine ? p : other, foe = mine ? other : p;
+					if (mine) {
+						aim(foe, h);
+					}
+					AntiGammaItems.BLASTER.use(foe.serverLevel(), foe, net.minecraft.world.InteractionHand.MAIN_HAND);
+					foe.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+				});
+			}
+			st[40] = 214;
+			st[41] = srv(p -> blow(mine ? p : other, mine ? other : p, 300));
+			st[42] = 224;
+			st[43] = srv(p -> blow(mine ? p : other, mine ? other : p, 100000));
+			st[44] = 380;
+			st[45] = srv(p -> System.out.println("[HARNESS] end hulk=" + Hulk.isHulk(mine ? p : other) + " spent=" + Hulk.spent(mine ? p : other)));
+			clip(mc, "anti_gamma_defeat" + (mine ? "" : "_shooter"), 400, () -> {
+				server(mc, p -> {
+					cast(p, mine, 100, 9);
+					ServerPlayer foe = mine ? other : p;
+					foe.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(AntiGammaItems.BLASTER));
+					foe.getInventory().add(new ItemStack(AntiGammaItems.ROUNDS, 40));
+					if (!mine) {
+						p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, -6f);
+					}
+				});
+				gui(mc, mine ? tp : fp, mine ? new Vec3(9, 3.4, -9) : null, new Vec3(0, 2.4, -3));
+			}, st);
+		}
+		clip(mc, "launcher", 90, () -> {
+			server(mc, p -> {
+				cast(p, false, 30, 11);
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(AntiGammaItems.LAUNCHER));
+				p.getInventory().add(new ItemStack(AntiGammaItems.GRENADE, 20));
+				p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, -4f);
+			});
+			gui(mc, fp, null, null);
+		}, 8, use(), 40, use(), 72, use());
+		clip(mc, "hold", 30, () -> {
+			server(mc, p -> {
+				cast(p, false, 0, 14);
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(AntiGammaItems.BLASTER));
+				p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(AntiGammaItems.ROUNDS, 32));
+			});
+			cam(mc, tp, new Vec3(-1.8, 1.7, -2.2), new Vec3(0, 1.1, 0), null, 1);
+		}, 15, srv(p -> {
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(AntiGammaItems.LAUNCHER));
+			p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(AntiGammaItems.GRENADE, 16));
+		}));
+		float[] rages = { 0, 30, 60, 80, 100, 200 };
+		Object[] hs = new Object[rages.length * 2];
+		for (int i = 0; i < rages.length; i++) {
+			float r = rages[i];
+			hs[i * 2] = i * 10;
+			hs[i * 2 + 1] = srv(p -> Hulk.setRage(p, r));
+		}
+		clip(mc, "hud", 60, () -> {
+			server(mc, p -> cast(p, true, 0, 12));
+			gui(mc, fp, null, null);
+		}, hs);
+		clip(mc, "bag", 20, () -> server(mc, p -> {
+			cast(p, false, 0, 14);
+			p.getInventory().add(new ItemStack(AntiGammaItems.BLASTER));
+			p.getInventory().add(new ItemStack(AntiGammaItems.LAUNCHER));
+			p.getInventory().add(new ItemStack(AntiGammaItems.ROUNDS, 64));
+			p.getInventory().add(new ItemStack(AntiGammaItems.GRENADE, 16));
+			mc.execute(() -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		}), 18, (Runnable) () -> mc.setScreen(null));
+		at(cursor + 5, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static Runnable use() {
+		return srv(p -> p.getMainHandItem().use(p.serverLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND));
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(HulkDefeatHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.gamma().set(1.0);
+			mc.resizeDisplay();
+			server(mc, HulkDefeatHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		cursorNow = s;
+		server(mc, p -> { // the second player has no client, so nothing ticks him
+			if (other != null && !other.isRemoved()) {
+				other.doTick();
+			}
+		});
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("HULKFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

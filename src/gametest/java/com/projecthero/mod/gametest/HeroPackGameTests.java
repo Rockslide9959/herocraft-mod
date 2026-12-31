@@ -1794,13 +1794,10 @@ public class HeroPackGameTests implements FabricGameTest {
 
 		// v0.16.1: no suit energy -- a platform only repairs
 		for (var suit : new com.projecthero.mod.ironman.suit.IronManSuit[] { m1, m2, m7 }) {
-			// v0.16.7: an Era I suit (the Mk I) charges +50/s on a platform in a Stark Gantry's range
-			// v0.16.7 (user): an Era II suit (Mk VI, Mk VIII) charges +25/s on any rack
-			float energy = suit.eraOne() ? com.projecthero.mod.ironman.IronManEnergy.GANTRY_CHARGE_PER_SECOND
-					: suit.hasReactor() ? com.projecthero.mod.ironman.IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND : 0f;
-			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.platformEnergyPerSecond(suit) == energy
-					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(suit.id()) / 240f,
-					"platform charge / a full repair in 4 minutes (v0.18.11) for " + suit.id());
+			// v0.18.11 (user): every reactor fills in 4 minutes, every hull is whole in 10
+			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.platformEnergyPerSecond(suit) == suit.energyCapacity() / 240f
+					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(suit.id()) / 600f,
+					"platform charge in 4 / a full repair in 10 minutes (v0.18.11) for " + suit.id());
 		}
 		helper.succeed();
 	}

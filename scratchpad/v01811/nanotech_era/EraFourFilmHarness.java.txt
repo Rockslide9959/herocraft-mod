@@ -1357,6 +1357,17 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + ticks, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, false));
 	}
 
+	/** H with the inner suit out: the armour comes. */
+	private static void callH(Minecraft mc, int t, String text, Vec3 cam, Vec3 look) {
+		label(t, text, cam, look);
+		at(t, () -> server(mc, p -> System.out.println("[HARNESS] H: " + com.projecthero.mod.ironman.extremis.ExtremisCall.tapH(p))));
+	}
+
+	private static void sendBack(Minecraft mc, int t, String text, Vec3 cam, Vec3 look) {
+		label(t, text, cam, look);
+		at(t, () -> server(mc, p -> System.out.println("[HARNESS] home: " + com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, "mark_16", false))));
+	}
+
 	/** The camera goes with him, this far off. */
 	private static Vec3 beside;
 
@@ -1377,7 +1388,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			beside = null;
 			mobs(mc, false);
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-			server(mc, EraFourFilmHarness::bare);
+			server(mc, p -> {
+				bare(p);
+				com.projecthero.mod.ironman.extremis.Undersheath.set(p, true);
+			});
 		});
 		stand(mc, t + 5, "mark_16", x, z);
 		at(t + 70, () -> server(mc, EraFourFilmHarness::home));
@@ -1402,12 +1416,12 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			cam(b(2.6, 1.9, -26.6), b(0, 1.0, -30));
 			record("call_30_blocks", 1);
 		});
-		holdN(mc, t + 10, 12, "Hold N, 30 blocks away: the armour comes apart where it stands", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
+		callH(mc, t + 10, "H, 30 blocks away: the armour comes apart where it stands", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
 		label(t + 62, "All its pieces fly over and shut on him", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
 		for (int k = 20; k < 200; k += 20) {
 			state(mc, t + k);
 		}
-		holdN(mc, t + 200, 12, "Hold N again: off him, piece by piece", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
+		sendBack(mc, t + 200, "Send home, in the Armour menu: off him, piece by piece", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
 		label(t + 252, "and together again where it stood", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
 		for (int k = 220; k < 360; k += 20) {
 			state(mc, t + k);
@@ -1419,7 +1433,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			cam(b(15, 5, -15), b(0, 2.0, -15));
 			record("call_from_the_side", 1);
 		});
-		holdN(mc, t + 10, 12, "The whole way over", b(15, 5, -15), b(0, 2.0, -15));
+		callH(mc, t + 10, "The whole way over", b(15, 5, -15), b(0, 2.0, -15));
 		at(t + 210, () -> rec = null);
 		t = parked(mc, t + 215, 0, -420);
 		at(t, () -> {
@@ -1427,7 +1441,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			record("call_far_away_walking", 1);
 		});
 		at(t + 5, () -> press(mc, mc.options.keyLeft, true));
-		holdN(mc, t + 10, 12, "420 blocks away, and he keeps walking", null, null);
+		callH(mc, t + 10, "420 blocks away, and he keeps walking", null, null);
 		for (int k = 20; k < 320; k += 40) {
 			state(mc, t + k);
 		}
@@ -1449,7 +1463,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				p.connection.teleport(a.x, a.y, a.z, 180f, 0f);
 			});
 		});
-		holdN(mc, t + 14, 12, "Falling from 95 blocks: one boot and one gauntlet, and he flies", null, null);
+		callH(mc, t + 14, "Falling from 95 blocks: one boot and one gauntlet, and he flies", null, null);
 		for (int k = 20; k < 260; k += 10) {
 			state(mc, t + k);
 		}
@@ -1471,7 +1485,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			cam(b(10, 4.5, -5.5), b(0, 1.2, -3));
 			record("call_through_a_gap_and_leaves", 1);
 		});
-		holdN(mc, t + 25, 12, "Shut in: one hole of one block, with leaves in it", b(10, 4.5, -5.5), b(0, 1.2, -3));
+		callH(mc, t + 25, "Shut in: one hole of one block, with leaves in it", b(10, 4.5, -5.5), b(0, 1.2, -3));
 		for (int k = 40; k < 260; k += 20) {
 			state(mc, t + k);
 		}
@@ -1490,7 +1504,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			});
 			record("call_first_person", 1);
 		});
-		holdN(mc, t + 10, 12, "Through his own eyes", null, null);
+		callH(mc, t + 10, "Through his own eyes", null, null);
 		at(t + 220, () -> {
 			rec = null;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);

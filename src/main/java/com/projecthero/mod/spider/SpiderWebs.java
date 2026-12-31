@@ -98,7 +98,37 @@ public final class SpiderWebs {
 		return until != null && entity.level().getGameTime() < until;
 	}
 
+	/** v0.18.11: player -> {Web Shots that hit them, game time the count is forgotten}. */
+	private static final Map<java.util.UUID, long[]> PLAYER_WEBS = new ConcurrentHashMap<>();
+
 	private SpiderWebs() {
+	}
+
+	/**
+	 * v0.18.11 (user: "every 4th web players get webbed"): counts a Web Shot that hit {@code victim}, whoever fired it; true on every
+	 * {@code playerWebHits}th. Webs that hit while they are webbed up or just got free don't count.
+	 */
+	public static boolean addPlayerWeb(Player victim, long now) {
+		if (SpiderWrap.isWrapped(victim) || SpiderWrap.immune(victim)) {
+			PLAYER_WEBS.remove(victim.getUUID());
+			return false;
+		}
+		SpiderManConfig.Moves m = SpiderManConfig.moves();
+		long[] e = PLAYER_WEBS.get(victim.getUUID());
+		long n = e != null && e[1] > now ? e[0] + 1 : 1;
+		if (n >= Math.max(1, m.playerWebHits)) {
+			PLAYER_WEBS.remove(victim.getUUID());
+			return true;
+		}
+		PLAYER_WEBS.put(victim.getUUID(), new long[] { n, now + m.playerWebMemoryTicks });
+		return false;
+	}
+
+	/** v0.18.11: its cocoon came off early -- nothing may go on holding it. */
+	static void forgetCocoon(Entity e) {
+		COCOONED.remove(e.getId());
+		DEEP_COCOON.remove(e.getId());
+		GUNKED.remove(e.getId());
 	}
 
 	// ---------------- nets ----------------
@@ -212,7 +242,10 @@ public final class SpiderWebs {
 		if (target instanceof Player) {
 			// PvP restraint is halved and never total, exactly as AbilityHelpers.applyControl does for
 			// every other hard crowd-control ability in the mod.
-			ticks = Math.max(10, ticks / 2);
+			ticks = Math.min(SpiderManConfig.moves().playerCocoonTicks, Math.max(10, ticks / 2));
+			if (SpiderWrap.isWrapped(target) || SpiderWrap.immune(target)) {
+				return 0; // v0.18.11: never made longer, and a moment's peace after getting free
+			}
 		}
 		long until = target.level().getGameTime() + ticks;
 		COCOONED.merge(target.getId(), until, Math::max);
@@ -386,6 +419,7 @@ public final class SpiderWebs {
 		COCOONED.clear();
 		WEB_STICK.clear();
 		DEEP_COCOON.clear();
+		PLAYER_WEBS.clear();
 	}
 
 	/** Expire cocoon / stickiness markers even when nothing else is running -- see {@code ServerStateReset}. */
@@ -395,6 +429,9 @@ public final class SpiderWebs {
 		}
 		if (!WEB_STICK.isEmpty()) {
 			WEB_STICK.values().removeIf(e -> e[1] <= now);
+		}
+		if (!PLAYER_WEBS.isEmpty()) {
+			PLAYER_WEBS.values().removeIf(e -> e[1] <= now);
 		}
 		if (!DEEP_COCOON.isEmpty()) {
 			DEEP_COCOON.values().removeIf(expiry -> expiry <= now);

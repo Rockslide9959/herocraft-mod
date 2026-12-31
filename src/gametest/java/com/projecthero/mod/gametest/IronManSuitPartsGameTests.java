@@ -117,7 +117,7 @@ public class IronManSuitPartsGameTests implements FabricGameTest {
 				stood[0] = s.position().add(0, 1, 0);
 				BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
 				p.moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0f, 0f);
-				ExtremisCall.hold(p);
+				h.assertTrue(ExtremisCall.summon(p), "it comes");
 			}
 			var f = step[0] ? MicroRepeaterCall.flight(p) : null;
 			if (f == null) {
@@ -157,7 +157,7 @@ public class IronManSuitPartsGameTests implements FabricGameTest {
 				p.fallDistance = 8f;
 				p.setPos(p.getX(), floor + 4.5, p.getZ());
 				MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.FALLING);
-				ExtremisCall.hold(p);
+				h.assertTrue(ExtremisCall.summon(p), "it comes");
 			}
 			if (step[0] && !step[1]) {
 				p.setOnGround(false);
