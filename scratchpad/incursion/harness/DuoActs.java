@@ -25,6 +25,7 @@ final class DuoActs {
 	private static final int PORT = 25599;
 	private static int wait, shots;
 	private static boolean joined, was;
+	private static int view;
 
 	static void guest(Minecraft m) {
 		wait++;
@@ -33,6 +34,13 @@ final class DuoActs {
 			m.options.pauseOnLostFocus = false;
 			if (m.player != null && m.player.isDeadOrDying()) {
 				m.player.respawn();
+			}
+			if (what.equals("duoguest") && m.player != null) { // Shang-Chi's rings from far away (RingActs.duo)
+				boolean far = Math.abs(m.player.getXRot() + 14) < .01f, near = Math.abs(m.player.getXRot() + 34) < .01f;
+				if (view != (far ? 2 : near ? 1 : 0)) {
+					view = far ? 2 : near ? 1 : 0;
+					record(far ? "g_guest_far" : near ? "f_guest_near" : null);
+				}
 			}
 			if (wait % 100 == 0) {
 				shot(String.format("guest_%03d", shots++));

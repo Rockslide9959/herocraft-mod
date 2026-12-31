@@ -159,13 +159,13 @@ public final class HulkbusterBuildRenderer {
 	}
 
 	/** From the pilot's feet into the clip's own space: its units, its way round, mirrored. */
-	private static Matrix4f place(PoseStack pose, HulkbusterBuildView.Watch w) {
+	static Matrix4f place(PoseStack pose, HulkbusterBuildView.Watch w) {
 		pose.mulPose(new Quaternionf().rotationY((180f - w.build.yaw()) * Mth.DEG_TO_RAD));
 		pose.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
 		return new Matrix4f(pose.last().pose());
 	}
 
-	private static float daylight(net.minecraft.world.level.Level level, Vec3 at) {
+	static float daylight(net.minecraft.world.level.Level level, Vec3 at) {
 		return Mth.clamp(level.getMaxLocalRawBrightness(net.minecraft.core.BlockPos.containing(at)) / 15f, 0.22f, 1f);
 	}
 

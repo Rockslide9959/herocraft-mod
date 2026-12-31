@@ -83,9 +83,20 @@ public final class ExtremisPlates {
 		p.setAttached(CLIP, new Clip(dir, p.level().getGameTime(), ticks, (float) v.x, (float) v.y, (float) v.z, then));
 	}
 
+	/** The whole suit he wears, if it is one that comes in plates (the Mk XVI, and by the virus the Mk I to V); else null. */
+	private static String worn(Player p) {
+		String id = IronManArmor.wornSuitId(p);
+		return id != null && com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.plates(id) && IronManArmor.wearingFullSuit(p, id) ? id : null;
+	}
+
+	/** Does {@code suitId} go on and come off {@code p} like this? */
+	public static boolean fits(Player p, String suitId) {
+		return Extremis.SUIT.equals(suitId) || com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.plates(suitId) && Extremis.active(p);
+	}
+
 	/** All four are on him, just now: from {@code from} (blocks from his middle; null = it was on him). */
 	public static void on(ServerPlayer p, Vec3 from) {
-		if (IronManArmor.wearingFullSuit(p, Extremis.SUIT)) {
+		if (worn(p) != null) {
 			show(p, 1, ticks(p, ON_TICKS), from, NOWHERE);
 		}
 	}
@@ -101,14 +112,15 @@ public final class ExtremisPlates {
 	}
 
 	private static boolean off(ServerPlayer p, Vec3 to, int then) {
-		if (!IronManArmor.wearingFullSuit(p, Extremis.SUIT) || running(p)) {
+		String id = worn(p);
+		if (id == null || running(p)) {
 			return false;
 		}
 		if (IronManFlight.isFlying(p)) {
 			IronManFlight.setFlying(p, false);
 		}
 		com.projecthero.mod.ironman.IronManSuitTicker.shutDownAllSystems(p, com.projecthero.mod.ironman.TonyStark.state(p),
-				com.projecthero.mod.ironman.suit.IronManSuits.byId(Extremis.SUIT));
+				com.projecthero.mod.ironman.suit.IronManSuits.byId(id));
 		show(p, -1, ticks(p, OFF_TICKS), to, then);
 		return true;
 	}
@@ -120,7 +132,7 @@ public final class ExtremisPlates {
 			return;
 		}
 		long left = c.start + c.ticks - p.level().getGameTime();
-		boolean worn = p.isAlive() && IronManArmor.wearingFullSuit(p, Extremis.SUIT);
+		boolean worn = p.isAlive() && worn(p) != null;
 		if (left <= -TAIL || left > c.ticks || left > 0 && !worn) { // over, or cut short: whatever is worn stays worn
 			p.removeAttached(CLIP);
 		} else if (left <= 0 && c.dir < 0 && c.then != NOWHERE) {
@@ -134,8 +146,11 @@ public final class ExtremisPlates {
 	}
 
 	static void stow(ServerPlayer p) {
+		String id = IronManArmor.wornSuitId(p);
 		for (EquipmentSlot s : SLOTS) {
-			IronManSuitUpManager.storeWorn(p, Extremis.SUIT, s);
+			if (id != null) {
+				IronManSuitUpManager.storeWorn(p, id, s);
+			}
 		}
 		com.projecthero.mod.ironman.TonyStark.setActiveSuit(p, "");
 		p.inventoryMenu.broadcastChanges();

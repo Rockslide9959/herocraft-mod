@@ -180,6 +180,17 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("standing_suit"));
 
+	/** v0.18.11 Extremis: a nanotech suit's chest unit, or the Hulkbuster V2's pieces, on their way ({@code SuitCarrierEntity}). Holds the real stacks; saved. */
+	public static final EntityType<com.projecthero.mod.ironman.extremis.SuitCarrierEntity> SUIT_CARRIER = register("suit_carrier",
+			EntityType.Builder.<com.projecthero.mod.ironman.extremis.SuitCarrierEntity>of(
+					com.projecthero.mod.ironman.extremis.SuitCarrierEntity::new, MobCategory.MISC)
+					.sized(0.4f, 0.4f)
+					.fireImmune()
+					.noSummon()
+					.clientTrackingRange(10)
+					.updateInterval(1)
+					.build("suit_carrier"));
+
 	/**
 	 * v0.17.7 (user): the Mk IV's glass dome while it is off the head -- falling off forwards at the eject, lying in front of the
 	 * standing suit, rising back onto the head after the climb in. Only drawn (never an item); not saved (the stand lays it again).
