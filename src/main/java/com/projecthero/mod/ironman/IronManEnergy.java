@@ -59,8 +59,11 @@ public final class IronManEnergy {
 	public static final float BROWNOUT_RECOVER = 0.10f;
 	/** v0.16.7: below this fraction the HUD warns LOW POWER. */
 	public static final float LOW_POWER = 0.20f;
-	/** v0.16.7 (user): what a Stark Gantry charges an Era I suit per second (racked in range, or worn on its floor). */
-	public static final float GANTRY_CHARGE_PER_SECOND = 50f;
+	/**
+	 * v0.18.11 (user): how many seconds a reactor takes from 0 to 100%, the same for every Mark whatever its capacity: on a Suit Platform or a
+	 * Stark Gantry, worn (and standing in Stay or Defense), and standing powered down (1% every 3 seconds).
+	 */
+	public static final int PLATFORM_CHARGE_SECONDS = 240, WORN_CHARGE_SECONDS = 360, POWERED_DOWN_CHARGE_SECONDS = 300;
 	/** v0.16.7 (user): the Mk III's flight drain per second (sprint flight: double). */
 	public static final float ERA_ONE_FLIGHT_PER_SECOND = 2f; // v0.16.7 (user): was 6 -- reactors must last long missions
 	public static final float ERA_ONE_SPRINT_FLIGHT_PER_SECOND = 4f; // v0.16.7 (user): was 12
@@ -217,22 +220,31 @@ public final class IronManEnergy {
 		return true;
 	}
 
-	/**
-	 * v0.16.1: platforms only repair -- 0. v0.16.7 (user): an Era I suit racked in range of a complete Stark Gantry charges
-	 * {@link #GANTRY_CHARGE_PER_SECOND}; the platform decides whether it is in range.
-	 */
+	/** Energy per second on a Suit Platform or a Stark Gantry (an Era I suit's platform needs a Gantry in range; the platform checks). */
 	public static float platformEnergyPerSecond(IronManSuit suit) {
-		return suit == null ? 0f : suit.eraOne() ? GANTRY_CHARGE_PER_SECOND : suit.hasReactor() ? ERA_TWO_PLATFORM_CHARGE_PER_SECOND : 0f;
+		return suit == null || !suit.hasReactor() ? 0f : suit.energyCapacity() / PLATFORM_CHARGE_SECONDS;
 	}
 
 	/**
-	 * v0.16.7 (user) Era II: what any Suit Platform charges a racked Era II suit per second (they are not Gantry-bound;
-	 * in range of a complete Stark Gantry it is the full {@link #GANTRY_CHARGE_PER_SECOND}).
+	 * v0.18.11 (user): energy per second of a suit standing by itself: in Stay or Defense as when it is worn, powered down faster. Before
+	 * whatever the suit spends.
 	 */
-	public static final float ERA_TWO_PLATFORM_CHARGE_PER_SECOND = 25f;
+	public static float standingEnergyPerSecond(String suitId, boolean poweredDown) {
+		return real(suitId) ? capacity(suitId) / (poweredDown ? POWERED_DOWN_CHARGE_SECONDS : WORN_CHARGE_SECONDS) : 0f;
+	}
 
 	/**
-	 * v0.16.7 (user): one tick of a worn Era I suit's reactor -- once a second its own regen (+50/s and a platform's repair instead
+	 * Energy per second of the worn suit, Helium-3 cells included (they make the reactor bigger, not slower). The Mk VIII's Solar Cells and
+	 * the Starbound's panels double it in sunlight; nothing makes it slower than {@link #WORN_CHARGE_SECONDS}.
+	 */
+	public static float wornEnergyPerSecond(ServerPlayer player, String suitId) {
+		return !real(suitId) ? 0f : capacity(player, suitId) / WORN_CHARGE_SECONDS
+				* (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId) ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f)
+				* com.projecthero.mod.ironman.ability.era1.EraThreeCommon.regenFactor(player, suitId);
+	}
+
+	/**
+	 * v0.16.7 (user): one tick of a worn Era I suit's reactor -- once a second its own regen (a platform's charge and repair instead
 	 * while the wearer stands on a complete Stark Gantry floor), and the flying suits' (Mk III / IV / V) flight drain every tick. No-op for the
 	 * later suits.
 	 */
@@ -262,18 +274,15 @@ public final class IronManEnergy {
 
 	/**
 	 * v0.16.7: one second of a worn Era I suit's reactor -- its own regen, or (standing on a complete Stark Gantry floor)
-	 * +{@link #GANTRY_CHARGE_PER_SECOND} and a {@link #platformIntegrityPerSecond} repair. Public for the gametests.
+	 * a platform's charge and a {@link #platformIntegrityPerSecond} repair. Public for the gametests.
 	 */
 	public static void rechargeStep(ServerPlayer player, IronManSuit suit) {
 		if (suit == null || !suit.hasReactor()) {
 			return;
 		}
 		boolean gantry = com.projecthero.mod.ironman.ability.era1.EraOneGantry.onGantryFloor(player);
-		// v0.17.7 (user): the Mk VIII's Solar Cells -- x2 in sunlight, x0.5 at night (1 for every other suit)
-		addEnergy(player, suit.id(), gantry ? GANTRY_CHARGE_PER_SECOND
-				: suit.energyRegenPerSecond() * (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suit.id())
-						? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f)
-						* com.projecthero.mod.ironman.ability.era1.EraThreeCommon.regenFactor(player, suit.id())); // v0.18.11
+		float worn = wornEnergyPerSecond(player, suit.id());
+		addEnergy(player, suit.id(), gantry ? Math.max(worn, capacity(player, suit.id()) / PLATFORM_CHARGE_SECONDS) : worn);
 		if (gantry) {
 			float max = suit.maxIntegrity();
 			float cur = integrity(player, suit.id());
@@ -415,16 +424,14 @@ public final class IronManEnergy {
 	}
 
 	/**
-	 * v0.18.11 (user: "making the armours take a full 4 minutes to repair from 0% to 100% is good"): how long a Suit Platform, or the
-	 * Gantry floor, takes over a wreck (was a flat 10 integrity a second).
+	 * v0.18.11 (user: "should take a full 10 minutes to fully repair an armour from 0-100% integrity"): how long a Suit Platform, or the
+	 * Gantry floor, takes over a wreck. Every Mark, the Hulkbusters and suits back from a House Party ({@code PartyWear}) included.
 	 */
-	public static final int REPAIR_SECONDS = 240;
-	/** v0.18.11 (user: "a full 10 minutes ... Only Hulkbusters"), and any suit worn out from a House Party ({@code PartyWear}). */
-	public static final int LONG_REPAIR_SECONDS = 600;
+	public static final int REPAIR_SECONDS = 600;
 
-	/** How long a full repair of {@code suitId} takes; {@code chest}: its chestplate, which says whether it is worn out (may be empty). */
+	/** How long a full repair of {@code suitId} takes; {@code chest}: its chestplate (may be empty). One time for all of them today. */
 	public static int repairSeconds(String suitId, net.minecraft.world.item.ItemStack chest) {
-		return com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? com.projecthero.mod.ironman.nanite.Nanites.PLATFORM_SECONDS : com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(suitId) || com.projecthero.mod.ironman.suit.PartyWear.on(chest) ? LONG_REPAIR_SECONDS : REPAIR_SECONDS;
+		return REPAIR_SECONDS;
 	}
 
 	/** Integrity per second a docked suit repairs. The one place that says so. */

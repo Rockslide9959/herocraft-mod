@@ -27,6 +27,8 @@ import com.projecthero.mod.ultron.entity.UltronRobot;
 import com.projecthero.mod.ultron.entity.UltronSentinelDroneEntity;
 import com.projecthero.mod.ultron.entity.UltronSentryEntity;
 import com.projecthero.mod.ultron.entity.UltronSniperEntity;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -119,6 +121,20 @@ public class UltronUprising extends EventInstance {
 	}
 
 	// ---------------------------------------------------------------- identity
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		if (phase == Phase.PYLONS) {
+			List<UltronPylonEntity> left = livePylons(level);
+			left.forEach(p -> g.on(SoftMark.Icon.BOMB, p, p.getDisplayName()));
+			g.step(Component.translatable("event.projecthero.step.pylons", left.size()));
+		} else if (phase == Phase.PRIME || phase == Phase.SENTRY) {
+			boss(level, g, bossId);
+		} else if (phase != Phase.SENTRY_RISE && phase != Phase.PURGED) {
+			wave(level, g, phase == Phase.WAVE ? ownedAlive(level) + owed() : 0);
+		}
+	}
 
 	@Override
 	public String typeId() {

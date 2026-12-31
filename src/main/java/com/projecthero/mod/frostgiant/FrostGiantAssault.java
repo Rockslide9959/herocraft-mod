@@ -30,6 +30,8 @@ import com.projecthero.mod.frostgiant.entity.RuneBrazierEntity;
 import com.projecthero.mod.frostgiant.entity.YmirArmEntity;
 import com.projecthero.mod.frostgiant.item.FrostGear;
 import com.projecthero.mod.hero.power.TempBlocks;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
@@ -145,6 +147,26 @@ public class FrostGiantAssault extends EventInstance {
 	}
 
 	// ---------------------------------------------------------------- identity
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		if (phase == Phase.BOSS) {
+			boss(level, g, bossId);
+		} else {
+			wave(level, g, phase == Phase.WAVE ? ownedAlive(level) + owed() : 0);
+		}
+		int out = 0;
+		for (RuneBrazierEntity b : liveBraziers(level)) {
+			if (!b.isLit()) {
+				out++;
+				g.on(SoftMark.Icon.FIRE, b, Component.translatable("event.projecthero.step.brazier.mark"));
+			}
+		}
+		if (out > 0) {
+			g.step(Component.translatable("event.projecthero.step.brazier", out));
+		}
+	}
 
 	@Override
 	public String typeId() {

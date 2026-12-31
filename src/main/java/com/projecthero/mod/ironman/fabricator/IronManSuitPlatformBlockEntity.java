@@ -200,14 +200,14 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			com.projecthero.mod.ironman.suit.PartyWear.clear(pieces.get(1));
 			setChanged();
 		}
-		float repaired = Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit, pieces.get(1)) / 20f)); // v0.18.11: 4 or 10 minutes
+		float repaired = Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit, pieces.get(1)) / 20f)); // v0.18.11: 10 minutes
 		if (suit.eraOne()) {
-			// v0.16.7 (user) Era I: repaired -- and charged +50/s -- only within range of a complete Stark Gantry; on any
+			// v0.16.7 (user) Era I: repaired -- and charged -- only within range of a complete Stark Gantry; on any
 			// other rack the reactor just trickles its own regen and the hull stays as it is (the screen says why)
 			boolean gantry = gantryInRange();
 			float energy = suitEnergy();
 			float cap = suit.energyCapacity();
-			float newEnergy = Math.min(cap, energy + (gantry ? IronManEnergy.GANTRY_CHARGE_PER_SECOND : suit.energyRegenPerSecond()) / 20f);
+			float newEnergy = Math.min(cap, energy + (gantry ? IronManEnergy.platformEnergyPerSecond(suit) : suit.energyRegenPerSecond()) / 20f);
 			float newInteg = gantry ? repaired : integ;
 			if (newEnergy != energy || newInteg != integ) {
 				stampAllPieces(newEnergy, newInteg);
@@ -215,11 +215,10 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			return;
 		}
 		if (suit.hasReactor()) {
-			// v0.16.7 (user) Era II: any rack repairs (as before) and charges the reactor +25/s -- +50/s next to a Stark Gantry
+			// Era II and later: any rack repairs and charges, with or without a Stark Gantry (v0.18.11: the same 4 minutes)
 			float energy = suitEnergy();
 			float cap = suit.energyCapacity();
-			float rate = gantryInRange() ? IronManEnergy.GANTRY_CHARGE_PER_SECOND : IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND;
-			float newEnergy = Math.min(cap, energy + rate / 20f);
+			float newEnergy = Math.min(cap, energy + IronManEnergy.platformEnergyPerSecond(suit) / 20f);
 			float newInteg = repaired;
 			if (newEnergy != energy || newInteg != integ) {
 				stampAllPieces(newEnergy, newInteg);

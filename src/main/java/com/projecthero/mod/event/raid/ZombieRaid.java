@@ -15,6 +15,8 @@ import com.projecthero.mod.event.WaveDefinition;
 import com.projecthero.mod.event.boss.BossPowers;
 import com.projecthero.mod.event.entity.EmpoweredZombie;
 import com.projecthero.mod.event.entity.RaidEntityTypes;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -101,6 +103,15 @@ public class ZombieRaid extends EventInstance {
 
 	public ZombieRaid(UUID id) {
 		super(id);
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		wave(level, g, phase == Phase.PREPARING ? 0 : enemiesRemaining(level));
+		if (ownedAlive(level) > LAST_ONES) {
+			boss(level, g, bossId);
+		}
 	}
 
 	@Override

@@ -46,9 +46,8 @@ public final class Nanites {
 	public static final float BARE = 0.3f;
 
 
-	/** Out of a fight a suit regrows from nothing in this many seconds; a platform needs {@link #PLATFORM_SECONDS}. */
-	public static final float REGROW_SECONDS = 300f;
-	public static final int PLATFORM_SECONDS = 120;
+	/** Out of a fight a suit regrows from nothing in this many seconds: as long as any suit's repair takes on a platform, only without one. */
+	public static final float REGROW_SECONDS = IronManEnergy.REPAIR_SECONDS;
 
 	/** 0 whole, 1 low, 2 bare limbs, 3 empty. */
 	public static final int WHOLE = 0, THIN = 1, STRIPPED = 2, EMPTY = 3;

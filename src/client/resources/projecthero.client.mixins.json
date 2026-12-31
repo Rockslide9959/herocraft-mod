@@ -50,6 +50,8 @@
 		"IronManStepInputMixin",
 		"IronManCatchTumbleMixin",
 		"IronManFlyOnMixin",
+		"SoftMarkGlowMixin",
+		"SoftMarkGlowColorMixin",
 		"SquadKnockdownGlowMixin",
 		"SquadReviveInputMixin",
 		"SquadKnockdownGlowColorMixin",

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -73,6 +75,19 @@ public class ArsonCrime extends CrimeEvent {
 	@Override
 	protected int timeLimitTicks() {
 		return CrimeConfig.arson().timeLimitSeconds * 20;
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		Mob m = arsonist(level);
+		if (m != null) {
+			g.on(SoftMark.Icon.CROOK, m, Component.translatable("event.projecthero.crime.mark.firebug"));
+		}
+		for (BlockPos f : fires) {
+			g.at(SoftMark.Icon.FIRE, f, Component.translatable("event.projecthero.crime.mark.fire"));
+		}
+		g.step(m != null ? step("arson") : step("arson.fires", fires.size()));
 	}
 
 	private Mob arsonist(ServerLevel level) {

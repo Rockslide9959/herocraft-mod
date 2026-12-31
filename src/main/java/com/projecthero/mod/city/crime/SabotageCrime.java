@@ -13,6 +13,8 @@ import com.projecthero.mod.crime.CrimeType;
 import com.projecthero.mod.crime.CrimeVillages;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
 import com.projecthero.mod.syndicate.entity.SyndicateSkin;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -33,6 +35,22 @@ public class SabotageCrime extends CityCrime {
 
 	public SabotageCrime(UUID id) {
 		super(id, CrimeType.SABOTAGE);
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		List<TimeBombEntity> all = bombs(level);
+		int done = 0;
+		for (TimeBombEntity b : all) {
+			if (b.safe()) {
+				done++;
+			} else {
+				g.on(SoftMark.Icon.BOMB, b, Component.translatable("event.projecthero.crime.mark.bomb"));
+			}
+		}
+		crooks(level).forEach(m -> crook(g, m));
+		g.step(step("sabotage", done, all.size(), config().defuseSeconds));
 	}
 
 	public List<TimeBombEntity> bombs(ServerLevel level) {

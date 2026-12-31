@@ -25,6 +25,8 @@ import com.projecthero.mod.event.EventSavedData;
 import com.projecthero.mod.event.EventSpawns;
 import com.projecthero.mod.event.EventState;
 import com.projecthero.mod.event.raid.ZombieRaidNetworking;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -229,6 +231,25 @@ public class DarkseidRaid extends EventInstance {
 	}
 
 	// ================================================================ identity / lookup
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		if (stage == Stage.MOTHER_BOX_PHASE) {
+			int left = 0;
+			for (Box b : boxes) {
+				if (!b.disabled) {
+					left++;
+					g.mark(SoftMark.at(SoftMark.Icon.BOMB, b.pos.add(0, 1.5, 0), Component.translatable("entity.projecthero.mother_box")));
+				}
+			}
+			g.step(Component.translatable("event.projecthero.step.mother_boxes", left));
+		} else if (stage.isFight()) {
+			boss(level, g, darkseidId);
+		} else if (stage.isWave() || stage == Stage.PREPARATION) {
+			wave(level, g, stage.isWave() && !waveCleared ? enemiesAlive(level) + enemiesQueued() : 0);
+		}
+	}
 
 	@Override
 	public String typeId() {
