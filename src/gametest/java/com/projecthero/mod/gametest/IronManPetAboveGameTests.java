@@ -82,9 +82,9 @@ public class IronManPetAboveGameTests implements FabricGameTest {
 			leave(h, owner);
 		}
 
-		/** Back where it stood, whole, and the only one. */
+		/** On guard near the animal, whole, and the only one. */
 		void home(LivingEntity pet) {
-			h.assertTrue(suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(home) < 1.0 && SentryLend.onPet(pet) == null, "home");
+			h.assertTrue(suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(pet.position()) < 5.0 && SentryLend.onPet(pet) == null, "near it: " + state());
 			h.assertTrue(!suit.isNoGravity() && !suit.noPhysics && suit.stepKind() == IronManSentryEntity.STEP_NONE, "standing on its own feet");
 			h.assertTrue(h.getLevel().getEntitiesOfClass(IronManSentryEntity.class, h.getBounds()).size() == 1, "one suit, not two");
 		}

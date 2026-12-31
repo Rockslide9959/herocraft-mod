@@ -569,6 +569,13 @@ public final class SpiderCombat {
 		if (zip != null) {
 			tickZip(player, zip);
 		}
+		boolean zipping = ZIPS.containsKey(id);
+		SpiderMoveState ms = SpiderMoves.state(player);
+		if (ms.has(SpiderMoveState.FLAG_ZIPPING) != zipping) {
+			SpiderMoveState c = ms.copy();
+			c.set(SpiderMoveState.FLAG_ZIPPING, zipping);
+			SpiderMoves.save(player, c);
+		}
 		Throw t = THROWS.get(id);
 		if (t != null) {
 			tickThrow(player, t);

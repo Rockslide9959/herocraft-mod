@@ -94,6 +94,7 @@ public final class BigCities {
 			CityPlan p = sites == null ? null : sites.cityNear(chunk.getPos().x, chunk.getPos().z, 0);
 			if (p != null) {
 				BigCityLayout.chunkLoaded(p, level, chunk);
+				CityRenewal.chunkLoaded(p, level, chunk);
 			}
 		});
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
@@ -104,6 +105,7 @@ public final class BigCities {
 			}
 		});
 		BigCityPlacer.initialize();
+		CityRenewal.initialize();
 		Citizens.initialize();
 		CityOffice.initialize();
 		com.projecthero.mod.city.jobs.CityJobs.initialize();
@@ -164,6 +166,7 @@ public final class BigCities {
 		CitySites.clearAll();
 		AREAS.clear();
 		Drawings.clear();
+		CityRenewal.clear();
 		Models.clear();
 		BigCityPlacer.clear();
 		Citizens.clear();

@@ -328,6 +328,25 @@ public final class WebStructures {
 		return raycastStrand(player, range, 0.3);
 	}
 
+	/**
+	 * v0.18.11 Point Zip: the strand on (or near) his aim. A line far away is thinner than the crosshair, so the tolerance grows with
+	 * the distance: 0.3 blocks up close to 0.9 from 40 blocks on.
+	 */
+	public static StrandHit zipStrand(Player player, double range) {
+		StrandHit hit = raycastStrand(player, range);
+		if (hit != null) {
+			return hit;
+		}
+		hit = raycastStrand(player, range, 0.9);
+		if (hit == null) {
+			return null;
+		}
+		Vec3 eye = player.getEyePosition();
+		Vec3 look = player.getLookAngle();
+		double off = eye.add(look.scale(hit.point().subtract(eye).dot(look))).distanceTo(hit.point());
+		return off <= Math.min(0.9, 0.3 + hit.distance() * 0.015) ? hit : null;
+	}
+
 	/** v0.16.2: the same, with a custom aim tolerance {@code radius} (Web Pin is generous: a strand near the aim counts). */
 	public static StrandHit raycastStrand(Player player, double range, double radius) {
 		Vec3 eye = player.getEyePosition();

@@ -55,7 +55,6 @@ import net.minecraft.world.phys.Vec3;
  *   (a launched creature slamming into a wall takes more).</li>
  *   <li><b>Shift+R Solar Flare</b> (round 3): a burst of sunlight all round him -- thrown back, dazzled, the undead burn.</li>
  *   <li><b>Hold G Solar Gaze</b> (round 3: G, Heat Vision's numbers, no time limit, an exact ray): twin eye beams (beam clash).</li>
- *   <li><b>Hold Shift+G Disassemble</b>: lift a creature (bosses pinned), it unravels; held 2 s it comes apart into light. Let go: thrown.</li>
  *   <li><b>Shift+C Skyward Hurl</b>: grab what is in reach and throw it straight up into the sky (bosses are slammed instead).</li>
  *   <li><b>Z Sunfall</b>: leap up (from the ground), then a fist-first dive and a sonic-boom slam: the inner hit, then the outer ring.</li>
  *   <li><b>Shift+Z A Million Suns</b>: a 4 s wind-up rising into the air (damage taken halved), then the explosion of light.</li>
@@ -72,9 +71,8 @@ public final class SentryMoves {
 	/** Golden Fury's combo: the step (0..4) and when the last punch landed. */
 	private static final Map<UUID, int[]> COMBO = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> COMBO_AT = new ConcurrentHashMap<>();
-	/** Which key holds the Solar Gaze / Disassemble (released = the move ends). */
+	/** Which key holds the Solar Gaze (released = the move ends). */
 	private static final Map<UUID, AbilitySlot> BEAM_KEY = new ConcurrentHashMap<>();
-	private static final Map<UUID, Boolean> GRIP_HELD = new ConcurrentHashMap<>();
 	/** Sunfall: {start, phase (0 leap, 1 dive)}. */
 	private static final Map<UUID, long[]> SUNFALL = new ConcurrentHashMap<>();
 	/** A creature he launched (the Haymaker, Skyward Hurl): its entity id, until when, and whether a wall hurts it. */
@@ -92,7 +90,6 @@ public final class SentryMoves {
 		COMBO.clear();
 		COMBO_AT.clear();
 		BEAM_KEY.clear();
-		GRIP_HELD.clear();
 		SUNFALL.clear();
 		LAUNCH.clear();
 		CALMED.clear();
@@ -103,7 +100,6 @@ public final class SentryMoves {
 		COMBO.remove(id);
 		COMBO_AT.remove(id);
 		BEAM_KEY.remove(id);
-		GRIP_HELD.remove(id);
 		SUNFALL.remove(id);
 		LAUNCH.remove(id);
 		CALMED.remove(id);
@@ -146,7 +142,7 @@ public final class SentryMoves {
 					case SentryAbilityManager.GOLDEN_SENSE -> goldenSense(p);
 					case SentryAbilityManager.LIGHT_STEP -> lightStep(p);
 					case SentryAbilityManager.SOLAR_GAZE -> startGaze(p, slot);
-					case SentryAbilityManager.DISASSEMBLE -> startDisassemble(p);
+					case SentryAbilityManager.LIGHT_AND_SHADOW -> SentryStrikes.lightAndShadow(p);
 					case SentryAbilityManager.SKYWARD_HURL -> skywardHurl(p);
 					case SentryAbilityManager.SUNFALL -> sunfall(p);
 					case SentryAbilityManager.MILLION_SUNS -> startSuns(p);
@@ -162,7 +158,7 @@ public final class SentryMoves {
 					default -> false;
 				};
 				// the held moves start their cooldown when they end
-				if (fired && !SentryAbilityManager.SOLAR_GAZE.equals(id) && !SentryAbilityManager.DISASSEMBLE.equals(id)
+				if (fired && !SentryAbilityManager.SOLAR_GAZE.equals(id)
 						&& !SentryAbilityManager.MILLION_SUNS.equals(id) && !SentryAbilityManager.SUN_BREAKER.equals(id) && !SentryAbilityManager.CHASE.equals(id)) {
 					Sentry.startCooldown(p, id, SentryAbilityManager.maxCooldown(id));
 				}
@@ -170,14 +166,11 @@ public final class SentryMoves {
 		}
 	}
 
-	/** A key came up: held moves end (the gaze, Disassemble throws). */
+	/** A key came up: held moves end (the gaze). */
 	static void release(ServerPlayer p, AbilitySlot slot) {
 		UUID id = p.getUUID();
 		if (BEAM_KEY.get(id) == slot) {
 			stopGaze(p);
-		}
-		if (slot == AbilitySlot.SLOT_2 && GRIP_HELD.remove(id) != null) {
-			throwHeld(p);
 		}
 	}
 
@@ -215,7 +208,7 @@ public final class SentryMoves {
 		return e.position().add(0, e.getBbHeight() * 0.5, 0);
 	}
 
-	/** A creature comes apart into golden light (a kill by Disassemble or the Haymaker). */
+	/** A creature comes apart into golden light (a kill by Light and Shadow or the Haymaker). */
 	static void disintegrate(ServerLevel level, LivingEntity e) {
 		Vec3 c = centre(e);
 		SentryFx.send(level, SentryFxPayload.DISINTEGRATE, c, e.getBbHeight(), 30, new Vec3(e.getBbWidth(), 0, 0), -1);
@@ -579,119 +572,6 @@ public final class SentryMoves {
 			}
 		}
 		return best == null ? null : new EntityHitResult(best, bestAt);
-	}
-
-	// ---------------------------------------------------------------- Shift+G: Disassemble (round 3: Shift+G; was G)
-
-	static boolean startDisassemble(ServerPlayer p) {
-		LivingEntity t = target(p, SentryConfig.UNMAKE_RANGE);
-		if (t == null || !Sentry.areaVictim(p, t)) {
-			Sentry.say(p, "message.projecthero.sentry.no_target", ChatFormatting.GRAY);
-			return false;
-		}
-		if (!Sentry.spendSun(p, SentryConfig.UNMAKE_COST)) {
-			return false;
-		}
-		SentryState n = Sentry.state(p).copy();
-		n.gripTarget = t.getId();
-		n.gripStart = Math.max(1L, p.level().getGameTime());
-		Sentry.save(p, n);
-		GRIP_HELD.put(p.getUUID(), true);
-		Sentry.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.4f);
-		return true;
-	}
-
-	private static LivingEntity held(ServerPlayer p, SentryState s) {
-		if (s.gripTarget < 0) {
-			return null;
-		}
-		Entity e = p.level().getEntity(s.gripTarget);
-		return e instanceof LivingEntity le && le.isAlive() ? le : null;
-	}
-
-	private static void endDisassemble(ServerPlayer p) {
-		GRIP_HELD.remove(p.getUUID());
-		SentryState s = Sentry.state(p);
-		if (s.gripTarget < 0) {
-			return;
-		}
-		SentryState n = s.copy();
-		n.gripTarget = -1;
-		n.gripStart = 0L;
-		Sentry.save(p, n);
-		Sentry.startCooldown(p, SentryAbilityManager.DISASSEMBLE, SentryConfig.UNMAKE_COOLDOWN);
-	}
-
-	private static void tickDisassemble(ServerPlayer p, SentryState s, long now) {
-		LivingEntity t = held(p, s);
-		if (t == null) {
-			endDisassemble(p);
-			return;
-		}
-		long age = now - s.gripStart;
-		ServerLevel level = p.serverLevel();
-		if (liftable(t)) {
-			Vec3 hold = p.getEyePosition().add(p.getLookAngle().scale(4.0)).subtract(0, t.getBbHeight() * 0.5, 0);
-			t.setDeltaMovement(hold.subtract(t.position()).scale(0.35));
-			t.hurtMarked = true;
-			t.resetFallDistance();
-		} else {
-			t.setDeltaMovement(t.getDeltaMovement().multiply(0.2, 1.0, 0.2)); // pinned where it stands
-			t.hurtMarked = true;
-		}
-		Vec3 c = centre(t);
-		float k = Math.min(1f, age / (float) SentryConfig.UNMAKE_TEAR_TICKS);
-		if (age % 2 == 0) {
-			// the golden field, and motes flaking off as the molecules come loose
-			level.sendParticles(Sentry.dust(Sentry.GOLD, 1.3f), c.x, c.y, c.z, 4 + (int) (6 * k), t.getBbWidth() * 0.6, t.getBbHeight() * 0.5, t.getBbWidth() * 0.6, 0.0);
-			level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 1 + (int) (3 * k), t.getBbWidth() * 0.5, t.getBbHeight() * 0.4, t.getBbWidth() * 0.5, 0.02 + 0.04 * k);
-		}
-		if (age > 0 && age % SentryConfig.UNMAKE_TICK_INTERVAL == 0) {
-			Sentry.hit(p, t, SentryConfig.UNMAKE_TICK_DAMAGE, false); // (a burst hit: lands through the hit window)
-			Sentry.sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 0.6f, 0.8f + k);
-		}
-		if (!t.isAlive()) {
-			disintegrate(level, t);
-			endDisassemble(p);
-			return;
-		}
-		if (GRIP_HELD.containsKey(p.getUUID()) && age >= SentryConfig.UNMAKE_TEAR_TICKS) {
-			tear(p, t);
-			endDisassemble(p);
-			return;
-		}
-		if (age >= SentryConfig.UNMAKE_MAX_TICKS) {
-			endDisassemble(p);
-		}
-	}
-
-	/** Held long enough: the molecules come apart. */
-	static void tear(ServerPlayer p, LivingEntity t) {
-		ServerLevel level = p.serverLevel();
-		Vec3 c = centre(t);
-		Sentry.hit(p, t, SentryConfig.UNMAKE_TEAR_DAMAGE, false);
-		Sentry.addVoid(p, SentryConfig.UNMAKE_TEAR_VOID);
-		if (!t.isAlive()) {
-			disintegrate(level, t);
-		}
-		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 30, 0.4, 0.5, 0.4, 0.12);
-		level.sendParticles(Sentry.dust(Sentry.GOLD, 2.0f), c.x, c.y, c.z, 30, 0.5, 0.6, 0.5, 0.0);
-		Sentry.sound(p, SoundEvents.AMETHYST_BLOCK_BREAK, 1.2f, 0.6f);
-	}
-
-	/** G let go before it came apart: thrown along his look. */
-	static void throwHeld(ServerPlayer p) {
-		SentryState s = Sentry.state(p);
-		LivingEntity t = held(p, s);
-		if (t != null && p.level().getGameTime() - s.gripStart < SentryConfig.UNMAKE_TEAR_TICKS) {
-			Sentry.hit(p, t, SentryConfig.UNMAKE_THROW_DAMAGE, false);
-			if (liftable(t)) {
-				t.setDeltaMovement(p.getLookAngle().scale(SentryConfig.UNMAKE_THROW_SPEED).add(0, 0.3, 0));
-				t.hurtMarked = true;
-			}
-			Sentry.sound(p, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0f, 0.8f);
-		}
-		endDisassemble(p);
 	}
 
 	// ---------------------------------------------------------------- Shift+C: Skyward Hurl (round 3: Shift+C; was Shift+G)
@@ -1182,10 +1062,6 @@ public final class SentryMoves {
 		long now = p.level().getGameTime();
 		if (s.beamStart != 0L) {
 			tickGaze(p, s, now);
-		}
-		s = Sentry.state(p);
-		if (s.gripTarget >= 0) {
-			tickDisassemble(p, s, now);
 		}
 		s = Sentry.state(p);
 		if (s.sunsStart != 0L) {

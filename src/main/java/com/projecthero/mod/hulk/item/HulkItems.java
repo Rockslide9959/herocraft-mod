@@ -35,6 +35,7 @@ public final class HulkItems {
 		BlockItem item = new BlockItem(GAMMA_REACTOR, new Item.Properties().rarity(Rarity.RARE));
 		GAMMA_REACTOR_ITEM = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("gamma_reactor"), item);
 		item.registerBlocks(Item.BY_BLOCK, item);
+		com.projecthero.mod.hulk.antigamma.AntiGammaItems.initialize(); // v0.18.11
 	}
 
 	/** Appended to the {@code projecthero:superheroes} creative tab (creative only -- in survival the serum is loot). */
@@ -42,5 +43,6 @@ public final class HulkItems {
 		output.accept(GAMMA_SERUM);
 		output.accept(GAMMA_REACTOR_ITEM);
 		com.projecthero.mod.hulk.gladiator.GladiatorItems.addToCreativeTab(output); // v0.15.3
+		com.projecthero.mod.hulk.antigamma.AntiGammaItems.addToCreativeTab(output); // v0.18.11
 	}
 }

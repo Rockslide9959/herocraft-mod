@@ -9,7 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * v0.18.11 (user) Server &rarr; client: what every Iron Man suit of the player's is doing, sent twice a second while their Call Armour menu is
+ * v0.18.11 (user) Server &rarr; client: what every Iron Man suit of the player's is doing, sent twice a second while their Armour menu is
  * open ({@code ironman.suit.SuitStatus}).
  */
 public record SuitStatusPayload(List<Row> rows, int party) implements CustomPacketPayload {
@@ -17,9 +17,21 @@ public record SuitStatusPayload(List<Row> rows, int party) implements CustomPack
 	 * One suit. {@code state}: a {@code SuitStatus.State}; {@code source}: what a click on it sends ({@link IronManSuitListPayload}'s sources), -1 =
 	 * it can't be called; {@code distance} in blocks, -1 = another dimension ({@code where} names it); {@code eta} in seconds, -1 = not on its way
 	 * anywhere; charge and integrity 0..100, -1 = not known; {@code cargo}: how many of its nine slots are full;
-	 * {@code partyWorn}: it was at a House Party and takes long to repair.
+	 * {@code partyWorn}: it was at a House Party and takes long to repair. {@code why}: what keeps it from being called ("" = it can; the end of
+	 * {@code screen.projecthero.suit_call.why.*}); {@code home}: the same for sending it home, {@code SuitSummon.NOTHING} = no such button;
+	 * {@code cost}: percent of its charge the way here takes, -1 = none; {@code way}: how the Mk XIII comes from
+	 * another dimension ({@link IronManSuitListPayload#SOURCE_ABROAD}).
 	 */
-	public record Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, java.util.List<Held> cargo, boolean partyWorn) {
+	public record Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, java.util.List<Held> cargo, boolean partyWorn,
+			String why, String home, int cost, int way) {
+		public Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, java.util.List<Held> cargo, boolean partyWorn) {
+			this(suitId, state, source, distance, eta, charge, integrity, where, cargo, partyWorn, "", "", -1, 0);
+		}
+
+		public Row with(String why, String home, int cost, int way) {
+			return new Row(suitId, state, source, distance, eta, charge, integrity, where, cargo, partyWorn, why, home, cost, way);
+		}
+
 		private static final StreamCodec<RegistryFriendlyByteBuf, Row> CODEC = StreamCodec.of((buf, r) -> {
 			buf.writeUtf(r.suitId);
 			buf.writeVarInt(r.state);
@@ -35,7 +47,12 @@ public record SuitStatusPayload(List<Row> rows, int party) implements CustomPack
 				buf.writeByte(h.count);
 			});
 			buf.writeBoolean(r.partyWorn);
-		}, buf -> new Row(buf.readUtf(), buf.readVarInt(), buf.readByte(), buf.readInt(), buf.readShort(), buf.readByte(), buf.readByte(), buf.readUtf(), held(buf), buf.readBoolean()));
+			buf.writeUtf(r.why);
+			buf.writeUtf(r.home);
+			buf.writeByte(r.cost);
+			buf.writeByte(r.way);
+		}, buf -> new Row(buf.readUtf(), buf.readVarInt(), buf.readByte(), buf.readInt(), buf.readShort(), buf.readByte(), buf.readByte(), buf.readUtf(), held(buf), buf.readBoolean(),
+				buf.readUtf(), buf.readUtf(), buf.readByte(), buf.readByte()));
 
 		private static java.util.List<Held> held(RegistryFriendlyByteBuf buf) {
 			java.util.ArrayList<Held> out = new java.util.ArrayList<>();

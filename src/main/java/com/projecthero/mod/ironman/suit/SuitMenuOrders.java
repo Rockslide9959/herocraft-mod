@@ -2,16 +2,19 @@ package com.projecthero.mod.ironman.suit;
 
 import java.util.List;
 
-import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.SuitOrders;
 import com.projecthero.mod.network.IronManSuitListPayload;
 import com.projecthero.mod.network.SuitOrderPayload;
+import com.projecthero.mod.network.SuitStatusPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 
-/** v0.18.11 (user): what the Call Armour menu's buttons do. Everything the client says is checked here. */
+/** v0.18.11 (user): what the Armour menu's buttons do. Everything the client says is checked here. */
 public final class SuitMenuOrders {
 	private SuitMenuOrders() {
 	}
@@ -55,6 +58,16 @@ public final class SuitMenuOrders {
 					}
 				}
 			}
+			case SuitOrderPayload.CALL, SuitOrderPayload.SEND_HOME -> {
+				if (suit && p.isAlive() && !p.isSpectator()) {
+					one(p, o.suitId(), o.action() == SuitOrderPayload.CALL);
+				}
+			}
+			case SuitOrderPayload.SEND_ALL_HOME -> {
+				if (p.isAlive() && !p.isSpectator()) {
+					sendAllHome(p);
+				}
+			}
 			case SuitOrderPayload.PARTY -> HouseParty.press(p);
 			case SuitOrderPayload.WARNINGS -> SuitOrders.change(p, s -> s.quiet(!on));
 			default -> {
@@ -62,15 +75,76 @@ public final class SuitMenuOrders {
 		}
 	}
 
-	/** From the I screen: with a suit on, a click in the menu changes into another one. */
-	private static void open(ServerPlayer p) {
-		if (!IronManArmor.wearingAnyIronMan(p)) {
-			IronManSuitCall.openHList(p);
+	/** N: every suit of theirs and what it can do now; with a suit on, a click changes into another one. */
+	public static void open(ServerPlayer p) {
+		if (!TonyStark.hasPower(p) || !p.isAlive() || p.isSpectator()) {
 			return;
 		}
-		if (!IronManSuitUpManager.inTransition(p) && ServerPlayNetworking.canSend(p, IronManSuitListPayload.TYPE)) {
+		OPENED.merge(p.getUUID(), 1, Integer::sum);
+		if (ServerPlayNetworking.canSend(p, IronManSuitListPayload.TYPE)) {
 			SuitStatus.send(p, true);
 			ServerPlayNetworking.send(p, new IronManSuitListPayload(List.of()));
+		}
+	}
+
+	/** How often it opened, per player (gametests: a mock player gets no packets). */
+	private static final java.util.Map<java.util.UUID, Integer> OPENED = new java.util.concurrent.ConcurrentHashMap<>();
+
+	public static int takeOpened(ServerPlayer p) {
+		Integer n = OPENED.remove(p.getUUID());
+		return n == null ? 0 : n;
+	}
+
+	/** {@code ServerStateReset}. */
+	public static void clearSessionState() {
+		OPENED.clear();
+	}
+
+	/** One suit comes, or goes home; else a line with its name and what the card said. True when it goes. */
+	public static boolean one(ServerPlayer p, String suitId, boolean comes) {
+		SuitStatusPayload.Row r = SuitStatus.row(p, suitId);
+		String why = r == null ? "unknown" : comes ? r.why() : r.home();
+		if (SuitSummon.NOTHING.equals(why)) {
+			return false; // (no button)
+		}
+		if (!why.isEmpty()) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu.cant", EraThreeCall.name(suitId),
+					Component.translatable("screen.projecthero.suit_call.why." + why)).withStyle(ChatFormatting.RED), true);
+			return false;
+		}
+		if (comes) {
+			SuitSummon.call(p, r);
+			return true;
+		}
+		boolean went = SuitSummon.sendHome(p, r);
+		SuitStatus.send(p, true);
+		return went;
+	}
+
+	/** How many went, and the ones without a free platform by name; in the chat too, which has the room for many. */
+	public static SuitSummon.Sent sendAllHome(ServerPlayer p) {
+		SuitSummon.Sent sent = SuitSummon.sendAllHome(p);
+		int stay = sent.noPlatform().size() + sent.other().size();
+		p.displayClientMessage((sent.other().isEmpty() && stay > 0 ? Component.translatable("message.projecthero.ironman.menu.sent_some", sent.went(), names(sent.noPlatform()))
+				: Component.translatable("message.projecthero.ironman.menu." + (stay > 0 ? "sent_other" : sent.went() > 0 ? "sent_all" : "sent_none"), sent.went(), stay))
+				.withStyle(stay > 0 ? ChatFormatting.GOLD : ChatFormatting.AQUA), true);
+		tell(p, "no_platform", sent.noPlatform());
+		tell(p, "stayed", sent.other());
+		SuitStatus.send(p, true);
+		return sent;
+	}
+
+	private static Component names(List<String> suits) {
+		MutableComponent names = Component.empty();
+		for (int i = 0; i < suits.size(); i++) {
+			names.append(i == 0 ? "" : ", ").append(EraThreeCall.name(suits.get(i)));
+		}
+		return names;
+	}
+
+	private static void tell(ServerPlayer p, String key, List<String> suits) {
+		if (!suits.isEmpty()) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu." + key, names(suits)).withStyle(ChatFormatting.GOLD), false);
 		}
 	}
 }

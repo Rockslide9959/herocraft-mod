@@ -271,8 +271,19 @@ public class Kit {
 	void finish() {
 	}
 
+	private final java.util.LinkedHashMap<Integer, BlockState> borrowed = new java.util.LinkedHashMap<>();
+
+	/** What stands in this cell now comes back when the drawing is done. */
+	void borrow(int x, int y, int z) {
+		if (x >= 0 && z >= 0 && x < w && z < d && y >= -below && y <= above) {
+			int i = Model.index(x, y + below, z, w, d);
+			borrowed.putIfAbsent(i, cells[i]);
+		}
+	}
+
 	public Model build() {
 		finish();
+		borrowed.forEach((i, s) -> cells[i] = s);
 		int top = below + above;
 		int layer = w * d;
 		boolean empty = true;

@@ -473,6 +473,5 @@ public final class GammaOverload {
 		player.displayClientMessage(Component.translatable("message.projecthero.gamma_reactor.survived")
 				.withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), false);
 		Hulk.transform(player, true);
-		Hulk.setRage(player, HulkConfig.MANUAL_TRANSFORM_RAGE - 1.0f);
 	}
 }
