@@ -75,6 +75,12 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		return NaniteLooks.of(suit);
 	}
 
+	/** The Mk XIX in its Hulkbuster form. */
+	private static boolean buster(AbstractClientPlayer p) {
+		return com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.form(p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, null), IronManArmor.wornSuitId(p))
+				== com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.BUSTER;
+	}
+
 	/** Weapons that form on both arms. */
 	private static boolean twoArms(int kind) {
 		return NaniteArsenalShapes.twoArms(kind) || kind == NaniteForm.HAMMERS || kind == NaniteForm.ENERGY_BLADES || kind == NaniteForm.LASH || kind == NaniteForm.ARSENAL;
@@ -88,6 +94,9 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 		}
 		PlayerModel<AbstractClientPlayer> model = getParentModel();
 		NaniteForm f = NaniteForm.of(p);
+		if (buster(p)) {
+			NaniteArsenalShapes.buster(pose, buffers, light, model, look(IronManArmor.wornSuitId(p)));
+		}
 		if (f.kind() == NaniteForm.NONE) {
 			return;
 		}
@@ -134,6 +143,12 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	public static void firstPerson(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, boolean right, float partial) {
 		NaniteForm f = NaniteForm.of(p);
 		String suit = IronManArmor.wornSuitId(p);
+		if (EraFour.MODEL_PRIME.equals(suit) && buster(p)) {
+			pose.pushPose();
+			pose.translate(right ? 0 : 2 * PX, 0, 0);
+			NaniteArsenalShapes.busterArm(pose, buffers, light, look(suit), right ? 1 : -1);
+			pose.popPose();
+		}
 		if (!right && !twoArms(f.kind()) || f.kind() == NaniteForm.NONE || !EraFour.is(suit)) {
 			return;
 		}

@@ -1828,6 +1828,15 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				all.add(new Shot("V  Mind Shock", ArmourySpec.W_ES_MIND, V, 2, 34, group));
 				all.add(new Shot("V  Red Anger", ArmourySpec.W_ES_ANGER, V, 2, 50, group));
 			}
+			case "mark_19" -> {
+				all.add(new Shot("Hold G  Hulkbuster Fists", null, G, 12, 50, near));
+				all.add(new Shot("Hold Z  Gun Arm", null, Z, 12, 60, group));
+				all.add(new Shot("V  Pulse Bolts", ArmourySpec.W_MP_PULSE, V, 2, 34, line));
+				all.add(new Shot("V  Energy Lance", ArmourySpec.W_MP_LANCE, V, 2, 32, near));
+				all.add(new Shot("V  Light Bow", ArmourySpec.W_MP_BOW, V, 26, 44, line));
+				all.add(new Shot("V  Tri-Beam", ArmourySpec.W_MP_TRI, V, 44, 54, group));
+				all.add(new Shot("V  Hulkbuster Form", ArmourySpec.W_MP_BUSTER, V, 2, 50, near));
+			}
 			default -> {
 			}
 		}

@@ -48,6 +48,8 @@ public class ArsenalEntity extends Entity {
 	public static final int BOLT = 20, CRESCENT = 21, SAW = 22, ARC = 23, RAIL = 24, POP = 25;
 	/** The Mk XVIII's: a sticking blob, the Living Blade, Smother, a flying spike, Metal Rain, a tendril, Mind Shock, and a wearer whose lights changed colour. */
 	public static final int BLOB = 26, LIVING_BLADE = 27, SMOTHER = 28, SPIKE = 29, RAIN = 30, TENDRIL = 31, WAVES = 32, AURA = 33;
+	/** The Mk XIX's: a bolt that grows on its way, and an arrow of light. */
+	public static final int PULSE = 34, ARROW = 35;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
