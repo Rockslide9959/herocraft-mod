@@ -191,7 +191,7 @@ public final class HulkbusterPlates {
 			chest.remove(ModDataComponents.HULKBUSTER_PODS);
 		}
 		if (s.gone(TORSO)) {
-			IronManEnergy.addEnergy(p, SUIT, -HulkbusterParts.CHEST_REGEN_PER_SECOND);
+			IronManEnergy.addEnergy(p, SUIT, -IronManEnergy.wornEnergyPerSecond(p, SUIT)); // as the Hulkbuster I's
 		}
 		HulkbusterHealth.follow(chest, IronManEnergy.integrity(p, SUIT)); // repaired in full: every part is back
 	}

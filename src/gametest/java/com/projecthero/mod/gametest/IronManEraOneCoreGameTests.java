@@ -128,14 +128,13 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 				&& "mark_2".equals(IronManItems.prerequisiteSuit("mark_6")), "blueprint prerequisites follow the order");
 		float[] integ = { 600, 700, 900, 1000, 800 }; // v0.17.7 (user, one armour system): no absorb share on any suit
 		float[] cap = { 600, 800, 1200, 1200, 1000 };
-		float[] regen = { 1.0f, 1.5f, 2.0f, 2.0f, 2.5f };
 		float[] melee = { 6, 6, 7, 6, 6 }; // v0.17.7 (user): melee N (MeleeBonus)
 		String[] names = { "Mk I Cave-Forged", "Mk II Golden Avenger", "Mk III Classic", "Mk IV Hydro", "Mk V Stealth" };
 		for (int i = 0; i < ERA_ONE.length; i++) {
 			IronManSuit s = IronManSuits.byId(ERA_ONE[i]);
 			h.assertTrue(s.eraOne() && IronManEraOne.isEraOne(ERA_ONE[i]), ERA_ONE[i] + " is Era I");
 			h.assertTrue(s.maxIntegrity() == integ[i] && s.mirrorsDamage(), ERA_ONE[i] + " integrity / takes what you take");
-			h.assertTrue(s.energyCapacity() == cap[i] && s.energyRegenPerSecond() == regen[i], ERA_ONE[i] + " reactor " + s.energyCapacity());
+			h.assertTrue(s.energyCapacity() == cap[i] && s.energyRegenPerSecond() == cap[i] / 360f, ERA_ONE[i] + " reactor " + s.energyCapacity());
 			h.assertTrue(s.strengthBonus() == melee[i], ERA_ONE[i] + " melee +" + melee[i]);
 			h.assertTrue(s.progressionIndex() == i, ERA_ONE[i] + " progression " + i);
 			h.assertTrue(IronManComicKit.SLOT_C.equals(s.abilityInSlot(6)), ERA_ONE[i] + ": C is a kit key");
@@ -320,14 +319,14 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		IronManEnergy.setEnergy(p, "mark_1", 100f);
 		IronManEnergy.setIntegrity(p, "mark_1", 300f);
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_1);
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 101f) < 1e-3f, "Mk I regen 1/s");
+		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 100f - 600f / 360f) < 1e-3f, "worn: full in 6 minutes");
 		h.assertTrue(IronManEnergy.integrity(p, "mark_1") == 300f, "no repair away from a Gantry");
 		IronManGantryV0154GameTests.floor(h, CENTRE);
 		IronManGantryV0154GameTests.standOn(h, p, CENTRE);
 		h.assertTrue(EraOneGantry.onGantryFloor(p), "standing on the Gantry floor");
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_1);
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 151f) < 1e-3f, "+50/s on the Gantry floor, got " + IronManEnergy.energy(p, "mark_1"));
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_1") - 300f - IronManEnergy.maxIntegrity("mark_1") / 240f) < 1e-2f, "and it repairs there, a wreck in 4 minutes (v0.18.11)");
+		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 100f - 600f / 360f - 600f / 240f) < 1e-3f, "full in 4 minutes on the Gantry floor, got " + IronManEnergy.energy(p, "mark_1"));
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_1") - 300f - IronManEnergy.maxIntegrity("mark_1") / 600f) < 1e-2f, "and it repairs there, a wreck in 10 minutes (v0.18.11)");
 		// stacks keep an Era I suit's energy; a dry stack loads browned out
 		ItemStack chest = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.CHESTPLATE));
 		IronManEnergy.stampStack(chest, 222f, 400f);
@@ -354,15 +353,15 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertFalse(be.gantryInRange(), "no Gantry here");
 		be.regenTick(IronManSuits.MARK_III);
 		h.assertTrue(be.suitIntegrity() == 500f, "no repair without a Gantry, got " + be.suitIntegrity());
-		h.assertTrue(Math.abs(be.suitEnergy() - (100f + 2.0f / 20f)) < 1e-3f, "only the suit's own slow regen, got " + be.suitEnergy());
-		// a complete Gantry within 20 blocks: repairs (v0.18.11: a wreck in 4 minutes) and charges +50/s
+		h.assertTrue(Math.abs(be.suitEnergy() - (100f + 1200f / 360f / 20f)) < 1e-3f, "only the suit's own regen, got " + be.suitEnergy());
+		// a complete Gantry within 20 blocks: repairs (v0.18.11: a wreck in 10 minutes) and charges in 4
 		IronManGantryV0154GameTests.floor(h, CENTRE);
 		be.recheckGantry();
 		h.assertTrue(be.gantryInRange() && EraOneGantry.platformInRange(h.getLevel(), be.getBlockPos()), "Gantry in range");
 		float e0 = be.suitEnergy();
 		be.regenTick(IronManSuits.MARK_III);
-		h.assertTrue(Math.abs(be.suitIntegrity() - 500f - IronManEnergy.maxIntegrity("mark_iii") / 4800f) < 1e-3f, "one tick of a four-minute repair, got " + be.suitIntegrity());
-		h.assertTrue(Math.abs(be.suitEnergy() - (e0 + 2.5f)) < 1e-3f, "+50/s charge, got " + be.suitEnergy());
+		h.assertTrue(Math.abs(be.suitIntegrity() - 500f - IronManEnergy.maxIntegrity("mark_iii") / 12000f) < 1e-3f, "one tick of a ten-minute repair, got " + be.suitIntegrity());
+		h.assertTrue(Math.abs(be.suitEnergy() - (e0 + 1200f / 240f / 20f)) < 1e-3f, "one tick of a four-minute charge, got " + be.suitEnergy());
 		leave(h, p);
 		h.succeed();
 	}
