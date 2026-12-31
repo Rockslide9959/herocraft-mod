@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -49,6 +51,18 @@ public class GetawayCrime extends CrimeEvent {
 	@Override
 	protected int timeLimitTicks() {
 		return CrimeConfig.getaway().timeLimitSeconds * 20;
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		Mob r = runner(level);
+		if (r == null) {
+			super.guide(level, g);
+			return;
+		}
+		g.on(SoftMark.Icon.VILLAIN, r, Component.translatable("event.projecthero.crime.mark.runner"));
+		g.step(step(running ? "getaway.run" : "getaway"));
 	}
 
 	private Mob runner(ServerLevel level) {

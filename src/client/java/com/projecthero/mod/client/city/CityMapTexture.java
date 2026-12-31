@@ -15,8 +15,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.MapColor;
 
 /** v0.18.11 City v2 part 4: the maps the server has sent, each a texture until the player leaves the world. */
-final class CityMapTexture {
-	record Sheet(ResourceLocation id, int size) {
+public final class CityMapTexture {
+	public record Sheet(ResourceLocation id, int size) {
 	}
 
 	private static final Map<Long, Sheet> SHEETS = new HashMap<>();
@@ -24,7 +24,7 @@ final class CityMapTexture {
 	private CityMapTexture() {
 	}
 
-	static Sheet of(long city) {
+	public static Sheet of(long city) {
 		return SHEETS.get(city);
 	}
 

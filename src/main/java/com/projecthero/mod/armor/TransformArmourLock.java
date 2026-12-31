@@ -344,12 +344,22 @@ public final class TransformArmourLock {
 		return false;
 	}
 
+	/**
+	 * Takes the marker off a stack that has it. Never touches one without it: every empty slot is the one shared {@link ItemStack#EMPTY}, and
+	 * removing from that in every tick, on the server's and the client's thread, corrupts it and crashes the game.
+	 */
+	private static void unmark(ItemStack st) {
+		if (!st.isEmpty() && st.has(STOWED_FROM)) {
+			st.remove(STOWED_FROM);
+		}
+	}
+
 	/** While a refill window is open: every marked piece in the inventory whose slot is empty goes back on. At the end, markers are cleared. */
 	private static void tickRestore(ServerPlayer p) {
 		Integer left = RESTORE.get(p.getUUID());
 		if (left == null) {
 			for (EquipmentSlot slot : SLOTS) { // put on by hand: keep the item clean
-				p.getItemBySlot(slot).remove(STOWED_FROM);
+				unmark(p.getItemBySlot(slot));
 			}
 			return;
 		}
@@ -398,7 +408,7 @@ public final class TransformArmourLock {
 	public static void clearMarkers(ServerPlayer p) {
 		var inv = p.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
-			inv.getItem(i).remove(STOWED_FROM);
+			unmark(inv.getItem(i));
 		}
 	}
 

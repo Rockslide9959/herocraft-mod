@@ -379,7 +379,7 @@ public final class IronManSuitCallScreen extends Screen {
 	}
 
 	private static Component partyWorn() {
-		return Component.translatable("screen.projecthero.suit_platform.party_worn", IronManEnergy.LONG_REPAIR_SECONDS / 60);
+		return Component.translatable("screen.projecthero.suit_platform.party_worn", IronManEnergy.REPAIR_SECONDS / 60);
 	}
 
 	/** What a suit is doing, short enough for its card. */
