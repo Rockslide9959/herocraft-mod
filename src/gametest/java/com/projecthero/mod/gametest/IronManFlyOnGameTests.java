@@ -104,6 +104,11 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 		});
 	}
 
+	/** On the spot, but not still: for somebody who stands quite still it lands in front with its back open, and they walk in (IronManFrontEntryGameTests). */
+	private static double[] shuffle(int t) {
+		return new double[] { Math.sin(t * 0.6) * 0.12, 0, 0, 0 };
+	}
+
 	/** Running round a ring. */
 	private static double[] ring(int t) {
 		double a = t * 0.2;
@@ -112,7 +117,7 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void fromInFrontOntoSomebodyStanding(GameTestHelper h) {
-		called(h, EraThree.SENTINEL, 2.6, true, t -> new double[] { 0, 0, 0, 0 });
+		called(h, EraThree.SENTINEL, 2.6, true, IronManFlyOnGameTests::shuffle);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
@@ -168,11 +173,12 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 		EraThreeTestKit.tapH(p, false);
 		Walker walk = new Walker(h, p);
 		boolean[] walled = { false, false };
+		int[] n = { 0 };
 		h.onEachTick(() -> {
 			if (p.isRemoved() || IronManArmor.wearingFullSuit(p, EraThree.SENTINEL)) {
 				return;
 			}
-			walk.step(mid, 0f);
+			walk.step(mid.add(shuffle(n[0]++)[0], 0, 0), 0f);
 			h.assertTrue(worn(p) + s.pieceCount() == 4, "four pieces");
 			if (!walled[0] && s.stepKind() == IronManSentryEntity.STEP_FLY_ON) {
 				walled[0] = true;
@@ -193,15 +199,33 @@ public class IronManFlyOnGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void loggingOutWhileItClosesKeepsTheSuitWhole(GameTestHelper h) {
+		logsOut(h, false);
+	}
+
+	/** The same half way into its open back. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void loggingOutWhileWalkingInKeepsTheSuitWhole(GameTestHelper h) {
+		logsOut(h, true);
+	}
+
+	private static void logsOut(GameTestHelper h, boolean still) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
 		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 4.0));
 		s.moveTo(mid.x, mid.y, mid.z + 2.6, 0f, 0f);
 		p.moveTo(mid.x, mid.y, mid.z, 0f, 0f);
 		EraThreeTestKit.tapH(p, false);
+		int[] n = { 0 };
 		h.onEachTick(() -> {
-			if (!p.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_ROUND) {
+			if (p.isRemoved()) {
+				return;
+			}
+			int kind = s.stepKind();
+			if (still ? kind != IronManSentryEntity.STEP_NONE && kind != IronManSentryEntity.STEP_FLY_ON : kind == IronManSentryEntity.STEP_ROUND) {
+				h.assertTrue(!still || kind != IronManSentryEntity.STEP_ROUND, "they walk in");
 				leave(h, p);
+			} else if (!still) {
+				p.moveTo(mid.x + shuffle(n[0]++)[0], mid.y, mid.z, 0f, 0f);
 			}
 		});
 		h.succeedWhen(() -> {

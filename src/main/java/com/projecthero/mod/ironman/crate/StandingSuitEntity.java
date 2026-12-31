@@ -435,7 +435,7 @@ public class StandingSuitEntity extends Entity {
 	/** Iron onto the standing suit: +{@link #INGOT_REPAIR} per ingot, +{@link #BLOCK_REPAIR} per block, capped; one item a click. */
 	public boolean repair(ServerPlayer p, ItemStack iron) {
 		String id = suitId();
-		if (id == null) {
+		if (id == null || com.projecthero.mod.ironman.HulkbusterHealth.refusesRepairs(p)) {
 			return false;
 		}
 		if (!mayRepair(p)) {

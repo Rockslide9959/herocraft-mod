@@ -314,11 +314,17 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
 
-	/** v0.18.11: a tap of H would bring one of this player's suits in right now (the HUD's "CALL ARMOUR" hint); only their own client reads it. */
+	/** v0.18.11: a tap of H would bring one of this player's suits in right now (the key in the HUD's suit panel); only their own client reads it. */
 	public static final AttachmentType<Boolean> IRON_MAN_H_CALLS = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_h_calls"),
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
+
+	/** v0.18.11: and which suit that would be ("" = more than one, or not known); only their own client reads it. */
+	public static final AttachmentType<String> IRON_MAN_H_SUIT = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_h_suit"),
+			builder -> builder.initializer(() -> "")
+					.syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.targetOnly()));
 
 	/** v0.18.11 (user): a squad mate or their dog has one of this player's suits, so Shift + H sends it back to Sentry Mode; only their own client reads it. */
 	public static final AttachmentType<Boolean> IRON_MAN_LENT_OUT = AttachmentRegistry.create(
@@ -1358,7 +1364,7 @@ public final class ModAttachments {
 
 	/**
 	 * v0.15.1: the Stark Gear slot -- the Stark Glasses worn on the face (empty = none). Persistent, kept through death
-	 * (without keepInventory {@code StarkGear} drops it on death first, like inventory) and synced to everyone (they see
+	 * (without keepInventory it comes back in the inventory, {@code KeptOnDeath}) and synced to everyone (they see
 	 * the glasses). Always replaced, never mutated in place outside {@code StarkGearMenu}'s slot.
 	 */
 	public static final AttachmentType<net.minecraft.world.item.ItemStack> STARK_GEAR = AttachmentRegistry.create(
@@ -1367,6 +1373,16 @@ public final class ModAttachments {
 					.copyOnDeath()
 					.initializer(() -> net.minecraft.world.item.ItemStack.EMPTY)
 					.syncWith(net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** v0.18.11 (user): Stark things worn at death, on their way back into the inventory ({@code ironman.gear.KeptOnDeath}). Never synced. */
+	public static final AttachmentType<java.util.List<net.minecraft.world.item.ItemStack>> KEPT_ON_DEATH = AttachmentRegistry.create(
+			ProjectHeroMod.id("kept_on_death"),
+			builder -> builder.persistent(net.minecraft.world.item.ItemStack.CODEC.listOf()).copyOnDeath());
+
+	/** v0.18.11 (user): where the suit was left that somebody died in, told after the respawn ({@code ironman.suit.SuitAfterDeath}). Never synced. */
+	public static final AttachmentType<java.util.List<net.minecraft.network.chat.Component>> LEFT_SUIT_NOTE = AttachmentRegistry.create(
+			ProjectHeroMod.id("left_suit_note"),
+			builder -> builder.persistent(net.minecraft.network.chat.ComponentSerialization.CODEC.listOf()).copyOnDeath());
 
 	/**
 	 * v0.17.7 (user): a Subdermal Micro-Repeaters suit call under way (null = none) -- the twelve parts' timetable, synced to

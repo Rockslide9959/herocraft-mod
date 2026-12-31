@@ -102,7 +102,8 @@ public final class EraFourExtremis {
 	}
 
 	static void init() {
-		EraOneMk3Moves.tap(BLADE_ID, (p, suit, m) -> blade(p));
+		EraFourHold.key(SUIT, 2, BLADE_ID, EraFourExtremis::blade, ExtremisPlateArsenal.RUSH_ID, ExtremisPlateArsenal::rush);
+		ExtremisPlateArsenal.init();
 		EraOneMk3Moves.tap(SONIC_ID, (p, suit, m) -> sonic(p));
 		EraOneMk3Moves.tap(BURST_ID, (p, suit, m) -> burst(p));
 		EraOneMk3Moves.tap(PUNCH_ID, (p, suit, m) -> punch(p));

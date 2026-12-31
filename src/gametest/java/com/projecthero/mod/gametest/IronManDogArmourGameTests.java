@@ -137,8 +137,9 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 		});
 	}
 
-	private static void home(Trio t, String what) {
-		t.h.assertTrue(t.suit.phase() == IronManSentryEntity.PHASE_IDLE && !t.suit.isRemoved() && t.suit.position().distanceTo(t.home) < 1.0, what);
+	/** On guard near where the dog was. */
+	private static void rested(Trio t, String what) {
+		EraThreeTestKit.rested(t.h, t.suit, t.h.absoluteVec(new Vec3(4.5, 2, 5.5)), what);
 		four(t);
 	}
 
@@ -160,7 +161,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 				h.assertTrue(on(t), "three hours on, still worn");
 				h.assertTrue(click(t, t.dog), "called back");
 				h.succeedWhen(() -> {
-					home(t, "back where it stood");
+					rested(t, "on guard near the dog");
 					h.assertTrue(SentryLend.onPet(t.dog) == null && t.dog.isOrderedToSit() && ItemStack.isSameItem(t.dog.getBodyArmorItem(), own), "the dog as it was");
 					t.end();
 				});
@@ -193,7 +194,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 		untilOn(t, () -> {
 			t.dog.kill();
 			h.succeedWhen(() -> {
-				home(t, "home again");
+				rested(t, "on guard near there");
 				t.end();
 			});
 		});
@@ -235,7 +236,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 				four(u);
 				click(u, t.dog);
 				h.succeedWhen(() -> {
-					home(u, "and it still knows where it stood");
+					rested(u, "and stands guard near it");
 					u.end();
 				});
 			});
@@ -255,7 +256,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 				four(t);
 				leave(h, t.owner);
 				h.succeedWhen(() -> {
-					home(t, "the suit stayed here and went home");
+					rested(t, "the suit stayed here and stands guard");
 					if (there != null) {
 						there.discard();
 					}

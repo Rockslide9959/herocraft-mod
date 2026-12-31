@@ -50,7 +50,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2, 2, 3, 3, 2, 3 };
 	private static final String[] NANO = { "mark_17", "mark_18", "mark_19", "mark_20" };
 	private static final int[] NANO_RESISTANCE = { 3, 3, 3, 4 };
-	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1500f, 2000f, 1300f, 1600f, 1800f, 2600f, 2200f }; // v0.17.7 (user): the Hulkbuster 1500
+	private static final float[] POOLS = { 900f, 1000f, 1100f, 1200f, 1000f, 1250f, 1350f, 1450f, 1500f, 1500f, 2000f, 1500f, 1600f, 1800f, 2600f, 2200f }; // v0.17.7 (user): the Hulkbuster 1500
 
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -116,7 +116,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			h.assertTrue(s.resistanceAmplifier() == NANO_RESISTANCE[i] - 1, id + " Resistance level " + NANO_RESISTANCE[i]);
 			h.assertTrue(s.maxIntegrity() == com.projecthero.mod.ironman.suit.EraFour.def(id).nanites(), id + " nanites " + s.maxIntegrity());
 		}
-		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_1) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f, "the Mk I and the Hulkbuster wear one for one");
+		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_1) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f, "every suit wears one for one");
 		h.succeed();
 	}
 
@@ -173,7 +173,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			}
 			float before = IronManEnergy.integrity(p, id), took = hit(p, pierce, 40f), lost = before - IronManEnergy.integrity(p, id);
 			h.assertTrue(Math.abs(took - 40f * left) < 0.02f, id + ": through armour " + 40f * left + ", took " + took);
-			float cost = i < IDS.length ? took * IronManDamage.hullShare(IronManSuits.byId(id)) : (40f - took) / com.projecthero.mod.ironman.suit.EraFour.def(id).stoppedPerNanite();
+			float cost = i < IDS.length ? 40f : 40f / com.projecthero.mod.ironman.suit.EraFour.def(id).stoppedPerNanite();
 			h.assertTrue(Math.abs(lost - cost) < 0.05f, id + ": it cost the suit " + lost + ", not " + cost);
 			// a stronger Resistance from elsewhere counts instead, never on top
 			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 600, 3));
@@ -256,8 +256,8 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 				continue; // the shield, below
 			}
 			ServerPlayer p = tony(h, id);
-			float wear = com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear();
-			h.assertTrue(wear > 0.3f && wear <= 1f && near(IronManDamage.wearHull(p, hit, 5f), 5f * wear), id + ": 5 taken = " + 5f * wear + " lost");
+			float wear = 1f; // v0.18.11 (user): the full hit, on every Mark
+			h.assertTrue(near(IronManDamage.wearHull(p, hit, 5f), 5f * wear), id + ": 5 taken = " + 5f * wear + " lost");
 			h.assertTrue(near(IronManEnergy.integrity(p, id), POOLS[i] - 5f * wear), id + ": integrity " + IronManEnergy.integrity(p, id));
 			// ALLOW_DAMAGE lets a plain hit through untouched (nothing absorbed, nothing taken before it lands)
 			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit is not cancelled / reduced");
@@ -272,9 +272,9 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** A real hit through {@code hurt}: the suit loses its share of the health the wearer loses (after armour + Resistance). */
+	/** v0.18.11 (user): a real hit through {@code hurt}: the wearer takes what armour + Resistance leave, the suit all 20. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everySuitIsWornByThePostArmourHit(GameTestHelper h) {
+	public void everySuitTakesTheFullHit(GameTestHelper h) {
 		DamageSource hit = zombieHit(h);
 		for (int i = 0; i < IDS.length; i++) {
 			String id = IDS[i];
@@ -294,7 +294,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			float hullLost = before - IronManEnergy.integrity(p, id);
 			// (a mock player's armour attributes refresh on its own tick, so only Resistance is guaranteed here)
 			h.assertTrue(healthLost > 0f && healthLost < 20f, id + ": Resistance cut the 20 down, took " + healthLost);
-			h.assertTrue(Math.abs(hullLost - healthLost * com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear()) < 1e-3f, id + ": the suit lost " + hullLost + ", the wearer " + healthLost);
+			h.assertTrue(Math.abs(hullLost - 20f) < 1e-3f, id + ": the suit lost " + hullLost + ", the wearer " + healthLost);
 			leave(h, p);
 		}
 		h.succeed();
@@ -325,19 +325,19 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		ItemStack chest = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.CHESTPLATE));
 		chest.set(ModDataComponents.SUIT_INTEGRITY, 4000f);
 		chest.set(ModDataComponents.SUIT_INTEGRITY_MAX, 4000f);
-		h.assertTrue(near(IronManEnergy.stackIntegrity(chest, "mark_1"), 600f), "4000 / 4000 -> 600 / 600, got " + IronManEnergy.stackIntegrity(chest, "mark_1"));
+		h.assertTrue(near(IronManEnergy.stackIntegrity(chest, "mark_1"), 900f), "4000 / 4000 -> 900 / 900, got " + IronManEnergy.stackIntegrity(chest, "mark_1"));
 		chest.set(ModDataComponents.SUIT_INTEGRITY, 2000f);
-		h.assertTrue(near(IronManEnergy.stackIntegrity(chest, "mark_1"), 300f), "2000 / 4000 -> 300 / 600");
+		h.assertTrue(near(IronManEnergy.stackIntegrity(chest, "mark_1"), 450f), "2000 / 4000 -> 450 / 900");
 		// a 0.17.6 stamp (no max recorded = the 0.17.6 pool)
 		ItemStack m1 = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.HELMET));
 		m1.set(ModDataComponents.SUIT_INTEGRITY, 350f);
-		h.assertTrue(near(IronManEnergy.stackIntegrity(m1, "mark_1"), 300f), "350 / 700 -> 300 / 600");
+		h.assertTrue(near(IronManEnergy.stackIntegrity(m1, "mark_1"), 450f), "350 / 700 -> 450 / 900");
 		ItemStack hb = new ItemStack(IronManItems.armor("mark_8", ArmorItem.Type.CHESTPLATE));
 		hb.set(ModDataComponents.SUIT_INTEGRITY, 4500f);
 		h.assertTrue(near(IronManEnergy.stackIntegrity(hb, "mark_8"), 1500f), "Hulkbuster 4500 / 4500 -> 1500 / 1500");
 		ItemStack mv = new ItemStack(IronManItems.armor("mark_v", ArmorItem.Type.CHESTPLATE));
 		mv.set(ModDataComponents.SUIT_INTEGRITY, 250f);
-		h.assertTrue(near(IronManEnergy.stackIntegrity(mv, "mark_v"), 400f), "Mk V 250 / 500 -> 400 / 800 (a bigger pool scales up)");
+		h.assertTrue(near(IronManEnergy.stackIntegrity(mv, "mark_v"), 500f), "Mk V 250 / 500 -> 500 / 1000 (a bigger pool scales up)");
 		// stamped now: kept as is
 		IronManEnergy.stampStack(chest, 100f, 350f);
 		h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_1") == 350f, "a new stamp is on today's scale");
@@ -359,13 +359,13 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		s.suitIntegrity.put("mark_iii", 2500f);
 		s.hullMax.put("mark_iii", 5000f);
 		p.setAttached(ModAttachments.TONY_STARK_STATE, s);
-		h.assertTrue(IronManEnergy.integrity(p, "mark_1") <= 600f, "never read above today's max, even before the migration");
+		h.assertTrue(IronManEnergy.integrity(p, "mark_1") <= 900f, "never read above today's max, even before the migration");
 		IronManEnergy.migrateHull(p);
-		h.assertTrue(near(IronManEnergy.integrity(p, "mark_1"), 600f), "testing Mk I 4000 / 4000 -> 600, got " + IronManEnergy.integrity(p, "mark_1"));
-		h.assertTrue(near(IronManEnergy.integrity(p, "mark_6"), 650f), "0.17.6 Centurion 1100 / 2200 -> 650 / 1300, got " + IronManEnergy.integrity(p, "mark_6"));
-		h.assertTrue(near(IronManEnergy.integrity(p, "mark_iii"), 450f), "Mk III 2500 / 5000 -> 450 / 900, got " + IronManEnergy.integrity(p, "mark_iii"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_1"), 900f), "testing Mk I 4000 / 4000 -> 900, got " + IronManEnergy.integrity(p, "mark_1"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_6"), 675f), "0.17.6 Centurion 1100 / 2200 -> 675 / 1350, got " + IronManEnergy.integrity(p, "mark_6"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_iii"), 550f), "Mk III 2500 / 5000 -> 550 / 1100, got " + IronManEnergy.integrity(p, "mark_iii"));
 		IronManEnergy.migrateHull(p);
-		h.assertTrue(near(IronManEnergy.integrity(p, "mark_6"), 650f) && near(IronManEnergy.integrity(p, "mark_iii"), 450f), "only once");
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_6"), 675f) && near(IronManEnergy.integrity(p, "mark_iii"), 550f), "only once");
 		IronManEnergy.setIntegrity(p, "mark_iii", 300f);
 		IronManEnergy.migrateHull(p);
 		h.assertTrue(IronManEnergy.integrity(p, "mark_iii") == 300f, "a value written now is never scaled");

@@ -10,6 +10,10 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.projecthero.mod.ProjectHeroMod;
 
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryRevive;
+import com.projecthero.mod.ironman.suit.EraThreeCall;
+
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -185,6 +189,8 @@ public final class SquadKnockdown {
 		/** v0.18.2: every squadmate holding right-click on them -> the server tick of their last hold packet (oldest first). */
 		final Map<UUID, Integer> revivers = new java.util.LinkedHashMap<>();
 		int progress;
+		/** v0.18.11 (user): an Iron Man suit kneels by them: one more reviver. */
+		boolean suit;
 		int noReviverTicks;
 		int noReviverGrace = NO_REVIVER_GRACE_TICKS;
 
@@ -290,6 +296,7 @@ public final class SquadKnockdown {
 	/** {@code ServerStateReset}: the live tables hold boss bars that hold players. */
 	public static void clearSessionState() {
 		KNOCKED_PLAYERS.clear();
+		SentryRevive.clearSessionState();
 		RECENT.clear();
 		SHIELD_UNTIL.clear();
 	}
@@ -440,7 +447,7 @@ public final class SquadKnockdown {
 		if (com.projecthero.mod.galactus.orbit.GalactusOrbit.totemWillSave(p, source)) {
 			return false; // vanilla fires the held totem right after this hook
 		}
-		return hasStandingSquadmate(p); // nobody to pick you up = a death
+		return hasStandingSquadmate(p) || SentryRevive.wouldHelp(p); // nobody to pick you up (v0.18.11: no Iron Man suit either) = a death
 	}
 
 	/**
@@ -613,7 +620,7 @@ public final class SquadKnockdown {
 		if (r != null) {
 			sendHud(r, SquadKnockdownHudPayload.none());
 		}
-		if (k.revivers.isEmpty()) {
+		if (k.revivers.isEmpty() && !k.suit) {
 			k.progress = 0;
 		}
 	}
@@ -621,7 +628,7 @@ public final class SquadKnockdown {
 	/** The give-up hold finished (client), re-checked here: still knocked and nobody mid-revive. */
 	public static boolean giveUp(ServerPlayer p) {
 		Knock k = KNOCKED_PLAYERS.get(p.getUUID());
-		if (k == null || (!k.revivers.isEmpty() && k.progress > 0)) {
+		if (k == null || ((!k.revivers.isEmpty() || k.suit) && k.progress > 0)) {
 			return false;
 		}
 		bleedOut(p);
@@ -689,6 +696,7 @@ public final class SquadKnockdown {
 	/** Lift the knockdown (revive, death, logout): table, attachment, jump lock, bar, HUDs. */
 	private static void end(ServerPlayer p, Knock k) {
 		KNOCKED_PLAYERS.remove(k.id);
+		SentryRevive.over(p);
 		p.setAttached(KNOCKED, false);
 		AttributeInstance jump = p.getAttribute(Attributes.JUMP_STRENGTH);
 		if (jump != null) {
@@ -761,6 +769,8 @@ public final class SquadKnockdown {
 		}
 		p.fallDistance = 0.0f;
 
+		IronManSentryEntity suit = SentryRevive.helper(p); // v0.18.11 (user): on its way, or kneeling already
+		k.suit = SentryRevive.holds(suit);
 		java.util.List<ServerPlayer> revivers = new ArrayList<>();
 		for (Map.Entry<UUID, Integer> e : new ArrayList<>(k.revivers.entrySet())) {
 			ServerPlayer r = server.getPlayerList().getPlayer(e.getKey());
@@ -771,15 +781,25 @@ public final class SquadKnockdown {
 			}
 		}
 		ServerPlayer reviver = revivers.isEmpty() ? null : revivers.get(0);
-		if (reviver != null) {
-			k.progress += reviveStep(revivers.size());
+		if (reviver == null && !k.suit) {
+			k.progress = 0;
+		}
+		if (reviver != null || k.suit) {
+			k.progress += reviveStep(revivers.size() + (k.suit ? 1 : 0));
 			k.noReviverTicks = 0;
 			if (k.progress >= REVIVE_UNITS) {
 				revive(p, reviver);
+				if (k.suit) {
+					SentryRevive.paid(suit, p);
+					if (reviver == null) {
+						tellSquad(p, Component.translatable("projecthero.knockdown.revived", EraThreeCall.name(suit.suitId()), p.getDisplayName())
+								.withStyle(ChatFormatting.GREEN), false);
+					}
+				}
 				return;
 			}
 		} else {
-			if (hasStandingSquadmate(p)) {
+			if (suit != null || hasStandingSquadmate(p)) {
 				k.noReviverTicks = 0;
 			} else if (++k.noReviverTicks >= k.noReviverGrace) {
 				bleedOut(p); // the whole squad is down (or gone): nobody is coming
@@ -794,7 +814,7 @@ public final class SquadKnockdown {
 
 		// the countdown bar under the knocked player's crosshair drains with this, and turns white while a revive pauses it
 		sendHud(p, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_KNOCKED, k.ticksLeft, k.total, k.progress, REVIVE_UNITS,
-				reviver == null ? "" : reviver.getDisplayName().getString()));
+				reviver != null ? reviver.getDisplayName().getString() : suit != null ? EraThreeCall.name(suit.suitId()).getString() : ""));
 		for (ServerPlayer r : revivers) {
 			// every reviver sees the one shared bar
 			sendHud(r, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_REVIVING, k.ticksLeft, k.total, k.progress,

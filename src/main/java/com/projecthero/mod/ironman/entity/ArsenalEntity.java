@@ -46,6 +46,12 @@ public class ArsenalEntity extends Entity {
 	public static final int SONIC = 9, SPRITES = 10, NOVA = 11, MAGNET = 12, PLATES = 13, WAVE = 14;
 	/** The Mk XVII to XX's, kind 20 and up: {@link EraFourWorld}. */
 	public static final int BOLT = 20, CRESCENT = 21, SAW = 22, ARC = 23, RAIL = 24, POP = 25;
+	/** The Mk XVIII's: a sticking blob, the Living Blade, Smother, a flying spike, Metal Rain, a tendril, Mind Shock, and a wearer whose lights changed colour. */
+	public static final int BLOB = 26, LIVING_BLADE = 27, SMOTHER = 28, SPIKE = 29, RAIN = 30, TENDRIL = 31, WAVES = 32, AURA = 33;
+	/** The Mk XIX's: a bolt that grows on its way, and an arrow of light. */
+	public static final int PULSE = 34, ARROW = 35;
+	/** The Mk XX's: a giant's leg, a beam from orbit, two giant hands, a thrown lance, crushing gravity, a shock ring and a falling meteor. */
+	public static final int LEG = 36, COLUMN = 37, HANDS = 38, STAR_LANCE = 39, CRUSH = 40, SHOCK_RING = 41, FALLING = 42;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
@@ -154,6 +160,11 @@ public class ArsenalEntity extends Entity {
 		getEntityData().set(COUNT, count);
 		getEntityData().set(TARGET, target);
 		getEntityData().set(SIZE, size);
+	}
+
+	/** It is gone in {@code ticks}. */
+	void lifeLeft(int ticks) {
+		getEntityData().set(LIFE, tickCount + ticks);
 	}
 
 	void face(Vec3 d) {
@@ -596,6 +607,7 @@ public class ArsenalEntity extends Entity {
 			case STRIKE -> 60;
 			case SWARM, MAGNET -> 40;
 			case RAIL -> 110;
+			case LEG, COLUMN, FALLING -> 90;
 			default -> 24;
 		};
 		return AABB.ofSize(position(), w, w, w);

@@ -33,7 +33,8 @@ Tap N: out of the skin / back in, about 1 s, usable in under a second in a fight
 | Resistance | III (60%) | IV (80%) |
 | Damage | normal | +25% |
 | Flies to him | normal | about 3x faster |
-| Heals him, repairs itself, also in a fight | no | yes |
+| Heals him, also in a fight | no | yes |
+| Repairs itself: 1% every 3.5 s, up to 60% | no | yes |
 | Flight | fast | fastest of all his suits |
 Diamond armour values, as all suits now.
 
@@ -84,6 +85,7 @@ The user: "I really really like this". Built from the approved previews (`claude
 | Key | Move | Numbers (my picks) |
 |---|---|---|
 | G | Interface Blade | 32, reach 5, 2 s, 14 energy. A machine it touches is hacked for 15 s, three at most: shots of 9 every 0.8 s, 24 blocks |
+| hold G | Vibro Rush | seven cuts of 6 and one of 18 that throws, 8 s, 26 energy; hacks nothing. A tap goes off when the key is let go (`EraFourHold`) |
 | Shift+G | Sonic Blast | 30, cone 12 blocks / 35° each side, stun 2.5 s (boss, player: slowed 1 s), 9 s, 28 energy |
 | hold Z (0.5 s) | Smart Bombs | 6 x 13, 30 blocks, 10 s, 32 energy, no block damage |
 | X | Hyper Burst | 30 blocks at 3 a tick, 24 to everyone passed, 5 s, 18 energy |
@@ -105,6 +107,8 @@ The user: "I really really like this". Built from the approved previews (`claude
 | Plate Storm | 8 s, radius 4, 8 every 0.5 s; meanwhile Resistance I and half the armour; 25 s, 40 energy |
 | EMP Burst | radius 14, 10, machines 40 and stunned 6 s; breaks shields, jams Iron Man suits, cuts another player's link to the virus; 22 s, 40 energy |
 | Laser Array | 60° each side, 18 blocks, 26 once each, 9 s, 28 energy; clashes with beams |
+| Satellite Strike | marks the spot he looks at (64 blocks), 55 within 4 blocks after 1.5 s; 28 s, 60 energy |
+| Deflector Dish | held for up to 4 s, 10 energy a second, 9 s: shots from the front fly where he looks, beams and blasts from afar go back as bolts of 30 at most; a blow over 60 closes it; no help against punches |
 | Speed of Thought | needs the virus: `SuperSpeedTimeSlow` for 4 s of his own time; 45 s, 60 energy |
 
 ## Part 3: the serum (`ironman/extremis`)
@@ -113,7 +117,8 @@ The user: "I really really like this". Built from the approved previews (`claude
 - Scene `extremis_injection`: 10 s, skippable. He kneels, a crust of slabs closes over him from the ground up, glows through its cracks, bursts; orange veins on his skin fade at the end. `ExtremisSceneFx`; the slabs are worked out once.
 - `Extremis.active` = has it, no dampener or cuffs, no EMP in the last 8 s (Mk XII Blackout, the EMP Burst, Ultron Prime's Network Override). Only then:
   - 1 health every 2 s out of fights; in the Mk XVI 1 every second, in a fight every 2 s
-  - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125), 30 integrity a second, 8 in a fight
+  - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125)
+  - it mends itself while worn: 1% of its integrity every 3.5 s, in a fight or not, only below 60% and never past it (the user's numbers, 2026-12-31; it was 30 a second, 8 in a fight). The rest is the Suit Platform's or iron's work
 
 ## Part 4: N (`ExtremisCall`, `Undersheath`)
 - N reaches the server as both edges of slot 8; held 9 ticks (0.45 s) is a hold. Without the virus N does nothing new; Shift+N stays Stark Gear.
@@ -136,11 +141,11 @@ The user: "I really really like this". Built from the approved previews (`claude
 - His body stays in the armour it wears, with nothing extra. The link breaks on: V or C, any hit on him, death, another dimension, logging out, a dampener or EMP, too far away, or the suit breaking (then it stays where it broke). After a restart the suit stands there again.
 
 ## Part 6: it comes and goes in pieces (2026-12-31, the user: "it needs to break up into all its pieces first and then travel to the player")
-- H in the inner suit calls it, Send home in the Armour menu (N) sends it back. A called Mk XVI is a suit flight of twelve parts (`MicroRepeaterCall`, `SuitFlight`), with or without Micro-Repeaters on: `MicroRepeaterCall.may`. `MicroRepeaterSchedule.plates(suitId)` = quicker timings; `SuitFlight.plates(true)` = it stays where it stands until every part is off, hangs there 5 ticks, then leaves one part after another at 1.5 times the pace. A fall skips the waiting.
+- H in the inner suit calls it, Send home in the Armour menu (N) sends it back. A called Mk XVI is a suit flight of twelve parts (`MicroRepeaterCall`, `SuitFlight`), with or without Micro-Repeaters on: `MicroRepeaterCall.may`. `MicroRepeaterSchedule.plates(suitId)` = quicker timings; `SuitFlight.plates` = 1.5 times the pace, and no part waits for another (the user, later that day: "make the pieces fly to the player as soon as it breaks off", "as soon as a piece gets to the player make that piece attach itself unless its the faceplate"): the first comes off at once, also off a platform, each sets off a tick after it comes off, and goes straight on when it arrives, in any order, several at a time (`MicroRepeaterCall.anyPart`). Only the faceplate waits, until the helmet is shut. What is left of the suit stays where it stands.
 - **Drawn plate by plate** (client `PlateFlight`): each of the 77 plates of `PlatePieces` belongs to one of the twelve parts, comes off in its own moment, flies behind its part on the very same way (up to 3.2 ticks late, at most 0.26 beside it) and shuts on the moving body. Every plate is drawn once a frame, in the world, and each stretch starts from where the last one left it; the standing suit's exact pose comes from the armour's own renderer. No sparks, no glint. Its lights go out in the first 6 ticks and come on when a piece of armour is whole. A small light behind the parts only beyond about 26 blocks.
 - **Back the same way**: `IronManSentryEntity.homeInParts`. The land there is loaded first (up to 10 s, the armour stays on so long). Out of his pack, and where there is no room to stand, it keeps the clip of `ExtremisPlates`.
 - **Half a suit works** (`SuitParts`, one table, for every suit that comes in parts): gauntlet = repulsors, blade, rockets; both = Sonic Blast; chest = its own weapons; helmet = Speed of Thought, Mind Link; both boots = Hyper Burst; the whole suit = Full-Form Repulsor, Cloak, Plate Storm, Split. A press says what is missing.
-- **In mid-air**: one boot and one gauntlet, and he flies by himself (a real fall only); unsteady until all four are on. Order in a fall: boot, gauntlet, boot, gauntlet.
+- **In mid-air**: one boot and one gauntlet, and he flies by himself (`MicroRepeaterCall.falls`: coming down with nothing within 3 blocks under him, or 6 blocks down already; once a call), in Creative too on Creative's own flight (`IronManFlight.caught`), unless he is flying already; unsteady until all four are on. For every suit called in parts. Order in a fall: boot, gauntlet, boot, gauntlet.
 - **Through the land**: parts fit a gap of one block, look for a way round, and only then break what is in `#projecthero:suit_can_break` (never without `mobGriefing`, the terrain setting and the right to build there). Shut in: they wait. The very last resort glides straight through in plain sight (`SuitFlight.glide`), no more turning up somewhere else.
 - **Regeneration I** at all times, hidden (no particles, no icon), also with the link cut; off only while his powers are off.
 
