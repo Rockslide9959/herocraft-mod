@@ -78,6 +78,9 @@ public final class IronManAbilityPose {
 
 	public static void apply(Player player, HumanoidModel<?> m, float ageInTicks) {
 		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.gait(player, m, ageInTicks); // v0.18.11: the Hulkbuster V2 walks its own way
+		if (com.projecthero.mod.client.ironman.nanite.NanitePose.apply(player, m, ageInTicks)) {
+			return; // v0.18.11 Era IV: the weapon on his arms has its own stance
+		}
 		Play p = current(player);
 		if (p == null) {
 			IronManMk2Pose.skating(player, m, ageInTicks); // v0.17.7 (user): the Mk II's skating stride (no move playing)
