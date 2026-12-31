@@ -2,6 +2,9 @@ package com.projecthero.mod.city.jobs;
 
 import java.util.List;
 
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -39,6 +42,17 @@ abstract class Task {
 	abstract Component text();
 
 	abstract void marks(ServerLevel level, List<JobPayloads.Mark> out);
+
+	/** v0.18.11: the same as soft waypoints on the player's screen. */
+	void guide(ServerLevel level, Guide g) {
+		List<JobPayloads.Mark> all = new java.util.ArrayList<>();
+		marks(level, all);
+		all.forEach(m -> g.at(icon(), m.pos(), m.label()));
+	}
+
+	SoftMark.Icon icon() {
+		return SoftMark.Icon.PLACE;
+	}
 
 	/** Emeralds for a player of the first rank. */
 	abstract int pay();

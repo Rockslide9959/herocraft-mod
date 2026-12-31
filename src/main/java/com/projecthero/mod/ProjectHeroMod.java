@@ -249,6 +249,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.gear.GearMod.initialize(); // v0.17.5: gear tiers I-IV -- gadgets, Hero Alloy / Vibranium / Celestial gear
 		com.projecthero.mod.targetdummy.TargetDummyMod.initialize(); // v0.17.5 (user): the Target Dummy (infinite HP, damage stats)
 		com.projecthero.mod.hero.HeroNames.initialize(); // v0.18.11 (user): a super suit changes your name to that hero
+		com.projecthero.mod.waypoint.WaypointMod.initialize(); // v0.18.11 (user): the comma menu's waypoints, and the markers the game shows
 		com.projecthero.mod.cosmetic.CosmeticsMod.initialize(); // v0.18.8 (user): comma menu Armour look + Title picker (synced attachments)
 		com.projecthero.mod.backpack.BackpackMod.initialize(); // v0.17.5 (user): backpacks -- five tiers, worn on the back, Open Backpack key
 		com.projecthero.mod.powerarmour.PowerArmourMod.initialize(); // v0.17.5 (user): Power Armour, a Secondary power (frames, cores, modules)

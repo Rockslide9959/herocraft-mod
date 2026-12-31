@@ -22,6 +22,8 @@ import com.projecthero.mod.crime.CrimeVillages;
 import com.projecthero.mod.crime.Crimes;
 import com.projecthero.mod.dampener.Arrests;
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
+import com.projecthero.mod.waypoint.SoftMark;
+import com.projecthero.mod.waypoint.SoftMarks;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
 import com.projecthero.mod.syndicate.entity.SyndicateSkin;
 import com.projecthero.mod.syndicate.entity.SyndicateThug;
@@ -215,7 +217,60 @@ public final class Lairs extends SavedData {
 			any |= !data.all.isEmpty();
 			for (Lair l : List.copyOf(data.all)) {
 				data.run(level, l);
+				if (server.getTickCount() % 20 == 5) {
+					showTheWay(level, l);
+				}
 			}
+		}
+	}
+
+	/** How far off a base that has been found is still marked, and one that is only half found out. */
+	private static final double MARKED = 160, SENSED = 220;
+
+	/**
+	 * v0.18.11 (user): a base whose address is known has a marker for whoever is in that part of the City; with one clue missing there
+	 * is only a circle on the radar. Inside, its boss and its prisoners are marked.
+	 */
+	private static void showTheWay(ServerLevel level, Lair l) {
+		String source = "lair:" + l.id;
+		boolean rough = l.clues.size() == CLUES - 1;
+		if (l.state != Lair.State.OPEN || !l.known() && !rough && l.crew.isEmpty()) {
+			return; // (what was shown goes out by itself)
+		}
+		Component name = l.known() ? Component.translatable("event.projecthero.lair.kind." + l.kind().key()) : Component.translatable("city.projecthero.map.base");
+		List<ServerPlayer> in = new ArrayList<>();
+		List<ServerPlayer> out = new ArrayList<>();
+		for (ServerPlayer p : level.players()) {
+			if (l.inside(p.position())) {
+				in.add(p);
+			} else if (!p.isSpectator() && Math.sqrt(l.site.near().distToCenterSqr(p.position())) < (l.known() ? MARKED : SENSED)) {
+				out.add(p);
+			}
+		}
+		if (!out.isEmpty() && (l.known() || rough)) {
+			BlockPos door = l.doorstep();
+			SoftMark m = l.known() ? SoftMark.at(SoftMark.Icon.BASE, door, name) : SoftMark.secret(SoftMark.Icon.BASE, l.site.near(), 60, name);
+			boolean near = l.known() && out.stream().anyMatch(p -> door.distToCenterSqr(p.position()) < 24 * 24);
+			SoftMarks.show(out, level, source, List.of(m), near ? Component.translatable("event.projecthero.lair.step.enter", name) : Component.empty(), 50);
+		}
+		if (!in.isEmpty() && l.manned) {
+			List<SoftMark> marks = new ArrayList<>();
+			int guards = 0;
+			for (UUID id : l.crew) {
+				if (level.getEntity(id) instanceof LivingEntity e && e.isAlive()) {
+					if (id.equals(l.boss)) {
+						marks.add(0, SoftMark.on(SoftMark.Icon.VILLAIN, e, e.getDisplayName()));
+					} else {
+						guards++;
+					}
+				}
+			}
+			for (UUID id : l.captives) {
+				if (level.getEntity(id) instanceof LivingEntity e && e.isAlive()) {
+					marks.add(SoftMark.on(SoftMark.Icon.CAPTIVE, e, Component.translatable("event.projecthero.lair.mark.prisoner")));
+				}
+			}
+			SoftMarks.show(in, level, source, marks, Component.translatable("event.projecthero.lair.step." + (l.captives.isEmpty() ? "boss" : "boss_prisoners"), Component.translatable("entity.projecthero.lair_boss." + l.kind().boss.key()), guards), 50);
 		}
 	}
 
@@ -573,6 +628,7 @@ public final class Lairs extends SavedData {
 	/** The boss is down. */
 	private void beaten(ServerLevel level, Lair l) {
 		l.state = Lair.State.BEATEN;
+		SoftMarks.done("lair:" + l.id);
 		l.beatenAt = level.getGameTime();
 		l.boss = null;
 		setDirty();

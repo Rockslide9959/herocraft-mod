@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -65,6 +67,13 @@ public class BreakInCrime extends CrimeEvent {
 	@Override
 	public CrimeType crimeType() {
 		return CrimeType.BREAK_IN;
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		super.guide(level, g);
+		g.step(step("break_in", crooks(level).size()));
 	}
 
 	public BlockPos target() {
