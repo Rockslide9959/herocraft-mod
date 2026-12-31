@@ -2598,7 +2598,7 @@ public class IronManSentryEntity extends Entity {
 			onBelowWorld();
 			return;
 		}
-		if (com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.holds(this)) return; // v0.18.11: Ben 10's Upgrade is in it
+		if (com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.holds(this)) { tickBody(level); return; } // v0.18.11: Ben 10's Upgrade is in it
 		phaseTicks++;
 		if (fireCooldown > 0) {
 			fireCooldown--;

@@ -97,6 +97,7 @@ public class OmnitrixUpgradeSuitGameTests implements FabricGameTest {
 		h.assertTrue(left > 80f && left < 86f, "and costs 15 of the Charge: " + left);
 		swap(host, true);
 		h.assertTrue(UpgradeKit.merge(up) == null && !up.isPassenger() && UpgradeSuits.damage(host) == 1f, "Sneak and the key send him out");
+		h.assertTrue(Math.abs(up.getY() - host.getY()) < 0.6 && up.position().distanceTo(host.position()) > 0.8, "beside whoever wears it, not on their head: " + up.position().subtract(host.position()));
 		leave(h, up);
 		leave(h, host);
 		h.succeed();
