@@ -484,6 +484,7 @@ public final class StreetsHarness {
 	}
 
 	static void cars() {
+		step(1, ROW::clear);
 		road();
 		var kinds = com.projecthero.mod.city.cars.CarKind.values();
 		int[] paints = {3, 2, 5, 0, 0, 0, 0, 0};
