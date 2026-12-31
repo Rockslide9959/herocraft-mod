@@ -275,7 +275,7 @@ public final class DirectionalFlight {
 						com.projecthero.mod.ironman.entity.LentFlight.cruise(s), false, false, 1.0);
 			}
 			IronManSuit suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece
-					? IronManSuits.byId(piece.suitId()) : null;
+					? IronManSuits.byId(piece.suitId()) : com.projecthero.mod.ironman.suit.SuitParts.jetSuit(player);
 			TonyStarkState ts = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
 			boolean supersonic = ts != null && ts.supersonicUntil > player.level().getGameTime();
 			// v0.14.26: boots alone can lift you but not sprint-fly -- sprint flight needs the chestplate too
@@ -304,6 +304,7 @@ public final class DirectionalFlight {
 			k *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.flightFactor(player); // v0.18.11: 1 unless a Hulkbuster V2 has lost a leg
 			k *= com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player) * com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player);
 			k *= com.projecthero.mod.ironman.extremis.Extremis.flight(player, suit.id()); // v0.18.11: the Mk XVI with the virus
+			k *= com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.flight(player); // v0.18.11: 1 unless Ben 10's Upgrade is in the suit
 			if (com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge.boosting(ts, suit.id())) {
 				k *= 2.0; // v0.18.11: the Booster Pack
 			} else if (com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.form(ts, suit.id()) == com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.SPACE) {
@@ -378,7 +379,7 @@ public final class DirectionalFlight {
 			return;
 		}
 		IronManSuit suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece
-				? IronManSuits.byId(piece.suitId()) : null;
+				? IronManSuits.byId(piece.suitId()) : com.projecthero.mod.ironman.suit.SuitParts.jetSuit(player);
 		if (suit == null || suit.hoverFloor() <= 0.0) {
 			return;
 		}

@@ -329,12 +329,13 @@ public enum FlightSpeeds {
 			case "jetray" -> JETRAY;
 			case "big_chill" -> BIG_CHILL;
 			case "ghostfreak" -> GHOSTFREAK;
+			case "upgrade" -> com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilotFlight(p); // v0.18.11: as an empty Iron Man suit
 			default -> null;
 		};
 	}
 
 	private static FlightSpeeds ironManFlight(Player p) {
-		IronManSuit suit = p.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? IronManSuits.byId(piece.suitId()) : null;
+		IronManSuit suit = p.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? IronManSuits.byId(piece.suitId()) : com.projecthero.mod.ironman.suit.SuitParts.jetSuit(p);
 		if (suit == null || !suit.sprintFlight() || !(p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem)) {
 			return null; // boots alone never sprint-fly
 		}

@@ -245,6 +245,9 @@ public final class EraThreeCall {
 	/** Falling: the first suit that can be there in time dives after them; with none, the usual call, and a line that says so. */
 	private static void callFalling(ServerPlayer p, List<Parked> out) {
 		for (Parked s : out) {
+			if (s.sentry() != null && MicroRepeaterCall.plates(p, s.sentry())) {
+				return; // (its boots and gauntlets come first, faster than any whole suit)
+			}
 			if (canCatch(p, s)) {
 				s.sentry().callTo(p, EraThree.callCost(s.distance()));
 				say(p, ChatFormatting.GOLD, "catching", name(s.suitId()));
@@ -368,7 +371,7 @@ public final class EraThreeCall {
 	/** Can't this suit come off whoever has it and to {@code p} (then a line has said why)? */
 	public static boolean refuses(ServerPlayer p, IronManSentryEntity s) {
 		double distance = s.position().distanceTo(p.position());
-		boolean parts = com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(s.suitId());
+		boolean parts = MicroRepeaterCall.may(p, s.suitId()) && MicroRepeaterCall.callable(s.suitId());
 		String why = refusal(s, distance);
 		if (parts && s.integrity() > 0f) {
 			if (MicroRepeaterCall.refuseLowPower(p, s.suit(), s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())), distance)) {
@@ -415,6 +418,9 @@ public final class EraThreeCall {
 			if (why != null) {
 				sayRefusal(p, why, s.suitId(), s.distance());
 				return;
+			}
+			if (MicroRepeaterCall.plates(p, s.sentry())) {
+				return; // v0.18.11 (user): the Mk XVI comes apart where it stands
 			}
 			if (heavy(s.suitId())) {
 				ticket(p.serverLevel(), s.pos());
