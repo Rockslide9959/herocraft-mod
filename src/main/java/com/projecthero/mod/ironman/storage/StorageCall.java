@@ -133,9 +133,9 @@ public final class StorageCall {
 
 	// ------------------------------------------------------------------ which there are
 
-	/** Era I goes on in a Stark Gantry, Hulkbuster I waits in orbit; everything from the Mk VI on may come. */
-	public static boolean mayCome(String suitId) {
-		return SentrySend.kind(suitId) || EraThree.HULKBUSTER.equals(suitId);
+	/** Era I goes on in a Stark Gantry, Hulkbuster I waits in orbit; everything from the Mk VI on may come. With Extremis: every suit. */
+	public static boolean mayCome(ServerPlayer p, String suitId) {
+		return SentrySend.kind(suitId) || EraThree.HULKBUSTER.equals(suitId) || com.projecthero.mod.ironman.extremis.EveryMark.byVirus(p, suitId);
 	}
 
 	private static boolean leaving(StoredSuits.Note n) {
@@ -145,7 +145,7 @@ public final class StorageCall {
 	/** {@code p}'s suits in containers of {@code level}: whole ones first, then the one put away last. Notes only, nothing is loaded. */
 	public static List<StoredSuits.Note> in(ServerPlayer p, ServerLevel level) {
 		return StoredSuits.get(p.server).of(p.getUUID()).stream().filter(n -> n.at().dimension() == level.dimension() && (n.mask() & CHEST) != 0
-				&& mayCome(n.suitId()) && !leaving(n)).sorted(Comparator.comparing(n -> !n.whole())).toList();
+				&& mayCome(p, n.suitId()) && !leaving(n)).sorted(Comparator.comparing(n -> !n.whole())).toList();
 	}
 
 	/** As {@link #in}, where they are, with a look into those whose land is loaded: what is gone from there is forgotten. */
@@ -215,6 +215,9 @@ public final class StorageCall {
 		public boolean go(ServerPlayer p, IronManSentryEntity s) {
 			if (s.pieceCount() == 4 && MicroRepeaterCall.may(p, s.suitId())) {
 				return MicroRepeaterCall.callSentry(p, s);
+			}
+			if (s.pieceCount() == 4 && com.projecthero.mod.ironman.extremis.EveryMark.byVirus(p, s.suitId()) && com.projecthero.mod.ironman.extremis.EveryMark.ownWay(s.suitId())) {
+				return com.projecthero.mod.ironman.extremis.EveryMark.setOff(p, s, cost(p, s.blockPosition()));
 			}
 			EraThreeCall.bring(p, s);
 			return s.calledIn() || EraThreeCall.onItsWay(p, s.getUUID());

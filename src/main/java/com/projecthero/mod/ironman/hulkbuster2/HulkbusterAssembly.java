@@ -53,6 +53,8 @@ public final class HulkbusterAssembly {
 		boolean lentFlight;
 		/** Coming off for its Uplink: at the end the pieces go up to orbit, not into the inventory. */
 		boolean toOrbit;
+		/** v0.18.11 Extremis: or on to this platform. */
+		BlockPos home;
 
 		Run(ResourceKey<Level> dimension, Vec3 at) {
 			this.dimension = dimension;
@@ -120,7 +122,12 @@ public final class HulkbusterAssembly {
 		return level.noCollision(p, box(at));
 	}
 
-	private static float headroom(ServerPlayer p, ServerLevel level, Vec3 at) {
+	/** Does the shut suit fit at {@code at}, whoever is near? */
+	public static boolean fitsAt(ServerLevel level, Vec3 at) {
+		return level.noCollision(box(at));
+	}
+
+	public static float headroomAt(ServerLevel level, Vec3 at) {
 		for (int y = 4; y < 24; y++) {
 			if (!level.getBlockState(BlockPos.containing(at.x, at.y + y, at.z)).getCollisionShape(level, BlockPos.containing(at.x, at.y + y, at.z)).isEmpty()) {
 				return y - (float) (at.y - Math.floor(at.y));
@@ -207,6 +214,12 @@ public final class HulkbusterAssembly {
 		RUNS.get(p.getUUID()).toOrbit = true;
 	}
 
+	/** v0.18.11 Extremis: take it off, and its pieces go on to the platform at {@code dock}. Cut short, it simply stays worn. */
+	public static void startDownHome(ServerPlayer p, BlockPos dock) {
+		startDown(p);
+		RUNS.get(p.getUUID()).home = dock;
+	}
+
 	private static void start(ServerPlayer p, int kind, Vec3 at) {
 		ServerLevel level = p.serverLevel();
 		if (IronManFlight.isFlying(p)) {
@@ -229,7 +242,7 @@ public final class HulkbusterAssembly {
 		p.resetFallDistance();
 		p.stopUsingItem();
 		RUNS.put(p.getUUID(), new Run(level.dimension(), at));
-		p.setAttached(ModAttachments.HULKBUSTER_2_BUILD, new HulkbusterBuild(kind, level.getGameTime(), 0L, yaw, air, headroom(p, level, at)));
+		p.setAttached(ModAttachments.HULKBUSTER_2_BUILD, new HulkbusterBuild(kind, level.getGameTime(), 0L, yaw, air, headroomAt(level, at)));
 	}
 
 	/** Somebody is after this player: a hit in the last seconds, or a mob that has picked them. */
@@ -329,6 +342,8 @@ public final class HulkbusterAssembly {
 		}
 		if (r.toOrbit) {
 			HulkbusterUplink.stow(p);
+		} else if (r.home != null) {
+			com.projecthero.mod.ironman.extremis.EveryMark.heavyHome(p, r.home);
 		} else {
 			for (EquipmentSlot slot : SLOTS) {
 				IronManSuitUpManager.storeWorn(p, SUIT, slot);

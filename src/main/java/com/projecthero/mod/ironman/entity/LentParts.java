@@ -56,9 +56,12 @@ public final class LentParts implements SuitFlight.Host {
 
 	/** The suit sets off for {@code to}, off {@code wearer} or (null) from where it stands. Null when it is shut in there: then it goes whole. */
 	static LentParts begin(IronManSentryEntity suit, Entity to, LivingEntity wearer) {
+		return begin(suit, to, wearer, wearer == null ? suit.position() : wearer.position(), wearer == null ? suit.getYRot() : wearer.yBodyRot);
+	}
+
+	/** {@code feet}, {@code yaw}: where and how it stands before it comes apart. */
+	static LentParts begin(IronManSentryEntity suit, Entity to, LivingEntity wearer, Vec3 feet, float yaw) {
 		ServerLevel level = (ServerLevel) suit.level();
-		Vec3 feet = wearer == null ? suit.position() : wearer.position();
-		float yaw = wearer == null ? suit.getYRot() : wearer.yBodyRot;
 		long seed = level.random.nextLong();
 		if (SuitFlight.sealedIn(to, feet, feet, suit.owner(level))) {
 			return null;

@@ -121,6 +121,19 @@ public final class EraFourUnit {
 		return out;
 	}
 
+	/** v0.18.11 Extremis: a suit that came flying in its unit; {@link #unfold} lets it out. */
+	public static void put(ServerPlayer p, List<ItemStack> pieces) {
+		p.setAttached(ModAttachments.ERA_FOUR_UNIT, List.copyOf(pieces));
+		show(p, idle(p));
+	}
+
+	/** v0.18.11 Extremis: the unit leaves with the suit in it. */
+	public static List<ItemStack> take(ServerPlayer p) {
+		List<ItemStack> out = empty(p);
+		show(p, Clip.IDLE);
+		return out;
+	}
+
 	private static void show(ServerPlayer p, Clip c) {
 		if (!c.equals(clip(p))) {
 			p.setAttached(ModAttachments.ERA_FOUR_CLIP, c);

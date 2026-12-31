@@ -136,6 +136,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.gantry.StarkGantry.clearSessionState(); // v0.15.4: where each suit last came from
 		com.projecthero.mod.ironman.drone.IronManDrones.clearSessionState(); // v0.14.29 agent E: Remote Pilot links
 		com.projecthero.mod.ironman.suit.SuitMenuOrders.clearSessionState(); // v0.18.11: Armour menus opened (ids only)
+		com.projecthero.mod.ironman.extremis.EveryMark.clearSessionState(); // v0.18.11: suits called and sent home (ids and places)
 		com.projecthero.mod.ironman.extremis.MindLink.clearSessionState(); // v0.18.11: suits reached for
 		com.projecthero.mod.event.boss.BossThreat.clearSessionState(); // v0.18.11
 		com.projecthero.mod.ironman.entity.IronManSentryEntity.clearSessionState(); // v0.15.9: Sentry Mode step-in immunity

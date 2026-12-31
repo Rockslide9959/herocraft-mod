@@ -1456,6 +1456,64 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return t + 330;
 	}
 
+	/** Every other kind of suit: called off its Suit Platform and sent home to it again. */
+	private static int every(Minecraft mc, int t) {
+		t = every(mc, t, "mark_iii", "call_mk3", "The Mk III", 1.0, 70, 230, 260);
+		t = every(mc, t, "mark_17", "call_mk17", "The Mk XVII", 1.0, 42, 190, 200);
+		return every(mc, t, "hulkbuster_2", "call_hulkbuster_v2", "The Hulkbuster V2", 2.4, 230, 620, 620);
+	}
+
+	private static int every2(Minecraft mc, int t) {
+		return every(mc, t, "mark_8", "call_hulkbuster_1", "The Hulkbuster I", 2.2, 90, 520, 420);
+	}
+
+	/** {@code big}: how far back the camera stands; {@code there}: ticks until the picture goes over to where it is going. */
+	private static int every(Minecraft mc, int t, String id, String film, String name, double big, int there, int comes, int goes) {
+		Vec3 rackCam = b(3.4 * big, 1.4 + 1.0 * big, -14 + 4.4 * big), rackLook = b(0, 0.6 + 0.9 * big, -14);
+		Vec3 hisCam = b(2.4 * big, 1.0 + 0.9 * big, -3.6 * big), hisLook = b(0, 0.2 + 0.8 * big, 0);
+		at(t, () -> {
+			label = "";
+			beside = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				bare(p);
+				home(p);
+				var pos = net.minecraft.core.BlockPos.containing(b(0, 0, -14));
+				p.serverLevel().removeBlock(pos, false);
+				p.serverLevel().setBlockAndUpdate(pos, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState()
+						.setValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING, net.minecraft.core.Direction.SOUTH));
+				var be = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(pos);
+				be.bindTo(p.getUUID());
+				for (var type : TYPES) {
+					ItemStack s = new ItemStack(IronManItems.armor(id, type));
+					IronManEnergy.stampStack(s, IronManEnergy.capacity(id), IronManEnergy.maxIntegrity(id));
+					be.store(s);
+				}
+			});
+		});
+		at(t + 40, () -> {
+			cam(rackCam, rackLook);
+			label = name + ": called from the Armour menu";
+			record(film, 1);
+		});
+		at(t + 50, () -> server(mc, p -> System.out.println("[HARNESS] EVERY " + id + " call " + com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, id, true))));
+		label(t + 50 + there, name + ": onto the body", hisCam, hisLook);
+		for (int k = 60; k < 50 + comes + goes; k += 20) {
+			at(t + k, () -> server(mc, p -> System.out.println("[HARNESS] EVERY " + id + " " + com.projecthero.mod.ironman.suit.SuitStatus.row(p, id))));
+		}
+		int s = t + 50 + comes;
+		at(s, () -> server(mc, p -> System.out.println("[HARNESS] EVERY " + id + " worn " + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id) + ", home "
+				+ com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, id, false))));
+		label(s, name + ": sent home", hisCam, hisLook);
+		label(s + there, name + ": together again on its Suit Platform", rackCam, rackLook);
+		at(s + goes, () -> {
+			rec = null;
+			label = "";
+		});
+		return s + goes + 10;
+	}
+
 	private static int plates2(Minecraft mc, int t) {
 		t = parked(mc, t, 9, -14);
 		at(t, () -> {
@@ -2058,6 +2116,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "nkey" -> nkey(mc, k);
 					case "plates" -> plates(mc, k);
 					case "plates2" -> plates2(mc, k);
+					case "every" -> every(mc, k);
+					case "every2" -> every2(mc, k);
 					case "xable" -> xable(mc, k);
 					case "xlook" -> xlook(mc, k);
 					case "xcost" -> xcost(mc, k);

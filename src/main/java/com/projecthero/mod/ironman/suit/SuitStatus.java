@@ -133,6 +133,12 @@ public final class SuitStatus {
 						share(s.energy(), IronManEnergy.capacity(s.suitId())), share(s.integrity(), s.maxIntegrity()), "", List.of(), false));
 			}
 		}
+		for (com.projecthero.mod.ironman.extremis.SuitSpots.Spot s : com.projecthero.mod.ironman.extremis.SuitSpots.get(p.server).of(p.getUUID())) { // v0.18.11: on their way by the virus, or standing far off
+			State st = !s.carried() ? State.PARKED : s.dock().isPresent() ? State.GOING_HOME : State.COMING;
+			SuitStatusPayload.Row row = new SuitStatusPayload.Row(s.suitId(), st.ordinal(), -1, far(p, s.at().dimension(), s.at().pos()), -1, s.charge(), s.integrity(),
+					elsewhere(p, s.at().dimension()), List.of(), false);
+			out.putIfAbsent(s.suitId(), row);
+		}
 		for (String id : com.projecthero.mod.ironman.TonyStark.state(p).builtSuits) { // built once, and nowhere to be found
 			if (IronManSuits.byId(id) != null) {
 				out.putIfAbsent(id, new SuitStatusPayload.Row(id, State.UNKNOWN.ordinal(), -1, -1, -1, -1, -1, "", List.of(), false));

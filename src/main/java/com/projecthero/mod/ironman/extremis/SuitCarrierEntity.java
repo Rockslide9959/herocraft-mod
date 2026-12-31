@@ -91,7 +91,7 @@ public class SuitCarrierEntity extends Entity {
 	private boolean emptied;
 	private SoloFlight flight;
 	private Marker aim;
-	private int flown;
+	private int flown, lingers;
 
 	public SuitCarrierEntity(EntityType<? extends SuitCarrierEntity> type, Level level) {
 		super(type, level);
@@ -185,7 +185,7 @@ public class SuitCarrierEntity extends Entity {
 		return switch (phase()) {
 			case LEAVE -> (float) Math.max(0, Math.min(1, 1 - t / FOLD_TICKS));
 			case JOIN -> (float) Math.max(0, Math.min(1, t / GROW_TICKS));
-			case DONE -> dock != null || level().isClientSide() ? 1f : 0f;
+			case DONE -> 1f;
 			default -> 0f;
 		};
 	}
@@ -242,7 +242,7 @@ public class SuitCarrierEntity extends Entity {
 			return;
 		}
 		if (phase() == DONE) {
-			if (age() >= DONE_TICKS || !emptied) {
+			if (--lingers <= 0) {
 				finishOff(level);
 			}
 			return;
@@ -446,10 +446,10 @@ public class SuitCarrierEntity extends Entity {
 	private void rack(ServerLevel level) {
 		if (level.getBlockEntity(dock) instanceof IronManSuitPlatformBlockEntity && SentrySendHome.takes(level, dock, owner, suitId())) {
 			List<ItemStack> pieces = takeAll();
-			pieces.forEach(EveryMark::unlink);
 			IronManPlatformReturn.depositNow(level.getServer(), owner, GlobalPos.of(level.dimension(), dock), pieces);
 			IronManSounds.playAt(level, getX(), getY(), getZ(), IronManSounds.CLAMP, 0.9f, 0.8f);
-			phase(DONE);
+			entityData.set(PHASE, DONE); // (not its clock: the last picture stays)
+			lingers = DONE_TICKS;
 		} else {
 			arrive(level);
 		}
@@ -498,6 +498,11 @@ public class SuitCarrierEntity extends Entity {
 	@Override
 	public boolean canUsePortal(boolean allowPassengers) {
 		return false;
+	}
+
+	@Override
+	public boolean isInvulnerable() {
+		return true;
 	}
 
 	@Override

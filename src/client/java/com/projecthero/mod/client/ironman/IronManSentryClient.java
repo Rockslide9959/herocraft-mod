@@ -95,6 +95,7 @@ public final class IronManSentryClient {
 		FallenSuits.initialize();
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
+		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CARRIER, com.projecthero.mod.client.ironman.extremis.SuitCarrierRenderer::new); // v0.18.11 Extremis
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
 		EntityRendererRegistry.register(IronManEntityTypes.DEPTH_CHARGE, DepthChargeRenderer::new); // v0.18.11 (user): Mk IV Sneak+C
 		EntityRendererRegistry.register(IronManEntityTypes.SHOCK_TRAP, ShockTrapRenderer::new); // v0.18.11 (user): Mk V Sneak+C
