@@ -427,7 +427,7 @@ public class IronManSentryArsenalGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "arsenal", timeoutTicks = 120)
-	public void aParkedSuitFliesTheAirstrikeAndGoesHome(GameTestHelper h) {
+	public void aParkedSuitFliesTheAirstrikeAndRestsNearIt(GameTestHelper h) {
 		ServerPlayer p = suited(h, "mark_2");
 		Vec3 was = p.position();
 		IronManSentryEntity six = park(h, p);
@@ -443,10 +443,9 @@ public class IronManSentryArsenalGameTests implements FabricGameTest {
 		h.assertTrue(strike != null && strike.count() == 1 && six.striking() && six.busy(), "the Mk VI takes the run");
 		h.runAfterDelay(EraThreeArsenal.STRIKE_WARN_TICKS + EraThreeArsenal.STRIKE_RUN_TICKS + 2, () -> {
 			h.assertTrue(near(lost(m), EraThreeArsenal.STRIKE_DAMAGE * EraThreeArsenal.STRIKE_MAX_HITS), "two blasts, no more: " + lost(m));
-			h.runAfterDelay(34, () -> {
-				h.assertTrue(!six.striking() && six.position().distanceTo(post) < 0.6 && !six.noPhysics, "back on its spot: " + six.position().distanceTo(post));
+			h.succeedWhen(() -> {
+				h.assertTrue(!six.striking() && !six.busy() && !six.noPhysics && !six.isNoGravity() && six.position().distanceTo(post) < 40, "down again near the end of its run: " + six.position().subtract(post));
 				end(h, p, m, six);
-				h.succeed();
 			});
 		});
 	}

@@ -5271,6 +5271,7 @@ Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`
 
 User: "change how the player enters and exits the suit in sentry mode please and how the suit opens and closes around the player
 aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VIII, IX, XI-XV); the Hulkbuster keeps its climb.
+* **How it moves now:** "The approved step-in and step-out films" at the end of this file. The older numbers here (14 plates, the lit frame) are history.
 * **Plates** (`SentryPlates`, 14 of them, one clock): faceplate, helmet, chest, belly, upper arms, forearms, thighs, shins, boots.
   Open in 14 ticks (faceplate lifts first), shut in 25 (arms, legs, chest, belly, helmet up from behind with the face showing, a
   pause, faceplate last). Drawn by `SentryFrontPlates`: the suit's own boxes cut into a standing back shell and hinged front plates,
@@ -5281,7 +5282,7 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   the nearer of front and back, the other if that one has a wall or a drop, and only then `turnToRoom`. Synced as `back()`. The back opens
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
-  Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
+  Out is the front (the back with an enemy in front of them), and a rescue, a mid-air catch and a lent suit always open at the front.
 * **Called with H, sent to a friend, or Defense's rescue** (user: "the suit should fly to the player and open up in front or behind and then
   fly onto them tracking their movements and then close on them, it shouldnt slow the player down"): nobody is walked, held, turned or slowed.
   `entity/SentryFlyOn` is the one sum for all three, run by the server and by every client from the wearer's own place: within 5.5 blocks with
@@ -5348,7 +5349,7 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 * Boots: 6 ticks above the ground, or after 16 ticks with none near -> normal flight. Holding sneak: it drops and lands (the fall landing).
   No charge: lands on its feet, no fall damage as ever in a suit.
 * Client: drawn from the owner's own drawn place (`catchOffset`), both turned over by `IronManCatchTumbleMixin`; no roll in first person.
-* The faceplate has its own clock in a catch (`SentryPlates.stepCatch`): it starts to drop as the helmet closes and is home two ticks before
+* The faceplate has its own clock in a catch (`SentryPlates.at(.., catching)`): it starts to drop as the helmet closes and is home two ticks before
   the suit is worn. On the ordinary clock it had barely started, and the worn helmet jumped shut in one tick. The catch is no longer for it.
 * `SentryCatch.divePlace`: the suit rides along with its owner's fall but never sinks below where it set out from. Before, a drop of about 150
   blocks pushed a standing suit into the ground on the first tick; it gave up, tried again and so on until the player died.
@@ -6147,3 +6148,20 @@ All of it in `ironman/entity`: `IronManSentryEntity`, `SentryBody`, `SentryGuard
   spot by its owner (`openNear`, `hop`), once a call; the same home, back to its post and after a lend. Whole suits are never refused as shut in; loose parts still are.
 * **Charge**: every suit with modes stands on its real reactor (the Mk VI to IX were always full before). Empty to full in 360 s in Stay and Defense, 300 s powered down, nothing
   in the air. A shot costs 0.3%, a second of flight 0.1%. No mode costs anything by itself.
+
+### The approved step-in and step-out films (v0.18.11, user: "Use all the new iron man preview suitup animations in game")
+
+For every suit made of plates with Sentry Mode. Nanotech suits and both Hulkbusters keep their own. No glint, no flash.
+* `SentryPlates`: 15 plates, both sides of the body on one clock. `at(plate, from, opening, clock, back, lead, catching)` is the whole motion: a soft start, a small bounce at each
+  end, from wherever the plate was. Opening 14 ticks, shutting 25 (boots, arms and legs, chest, belly, then the faceplate; opened at the back, the doors behind the ears last); `lastShut` = when the eyes come on.
+* `SentryMoves`: the six films as tables of key poses, suit and wearer apart: `BEHIND`, `WALK_IN`, `AIR`, `OUT_FRONT`, `OUT_BACK`, `STRIDE`; and from game ticks to the film's seconds.
+* `SentryFrontPlates` draws them: arms in three leaves under a lifting shoulder cap, the chest a folding door of two leaves a side, the belly three strips a side, two leaves a leg, the
+  boot's front folding down, the shoulder cap tipping outwards. The helmet opens only on the side they come through (front: the faceplate, up on the brow; back: two doors behind the ears), never at the top (user). `SentryCuts` has every cut and hinge: a hinge lies on the edge the plate shares with the shell, and `join` closes the sliver between the suit's two skins (user: no gaps); a gametest checks it. A plate off its seat has an edge and a dark inner side. `drag` pushes open plates round with the suit's speed.
+* **In.** Called: from behind it comes in already opening and takes you in your stride (`BEHIND`; also always when you are in the air and there is room). It comes down in front, back
+  open, only if you have stood still for 12 ticks: then you walk in (`letWalkIn`), and in third person you turn round once it has shut. Step away and it comes after you instead.
+  Falling: the catch (`AIR`), with its three moves as before.
+* **Out** (`deploy`): moving faster than 0.08 blocks a tick, `stride`: you are never held, it takes one more step and stands guard there (`SentryFlyOn.stride`). Standing: out of the front,
+  mask first, the suit shutting from the feet up. With an enemy within 12 blocks in front of you, in sight, and room behind: out of the back, and the suit raises its palm.
+* Your own arms are left alone while you hit or use something, and nothing turns or slows you in first person.
+
+**Films:** `docs/screenshots/v0.18.11/suit_steps/`. **Tests:** `IronManFrontEntryGameTests`, `IronManMidAirCatchGameTests`.

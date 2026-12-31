@@ -219,35 +219,31 @@ public final class SuitFlight {
 		return this;
 	}
 
-	/** v0.18.11 (user): it comes apart where it stands, all of it, before the first part leaves. */
+	/** v0.18.11 (user): what is left of it stays where it stands while it comes apart. */
 	private boolean stays;
-	/** The tick the last part let go at, and how many had let go before each. */
-	private int undoneAt = -1, offs;
-	private final int[] rank = new int[MicroRepeaterSchedule.COUNT];
-	/** The parts wait this long for each other once all are off; then they leave one after another. */
-	private static final int HANG_TICKS = 5;
+	/** It is a suit in plates: each part sets off as it comes off, and goes straight on as it arrives. */
+	private boolean plates;
 
-	/** The Mk XVI's plates: quicker on the way, and ({@code stay}) all off the suit before any leaves. */
-	public SuitFlight plates(boolean stay) {
+	/** The Mk XVI's plates: quicker on the way, and no part waits for another, neither to leave nor to go on. {@code rush}: a fall. */
+	public SuitFlight plates(boolean rush) {
 		pace = PLATE_PACE;
-		stays = stay;
+		plates = true;
+		stays = !rush;
+		if (!rush && !leaving.isEmpty()) {
+			List<MicroRepeaterSchedule.Leaving> all = List.copyOf(leaving);
+			leaving.clear();
+			for (MicroRepeaterSchedule.Leaving l : all) {
+				leaving.add(new MicroRepeaterSchedule.Leaving(l.part(), (int) Math.round((l.at() - all.get(0).at()) * MicroRepeaterSchedule.PLATE_LEAVE)));
+			}
+		}
 		return this;
 	}
 
 	private static final float PLATE_PACE = 1.5f;
 
-	/** Beside its place on the suit, waiting for the rest to come off. */
-	private Vec3 hang(FlightBody b) {
-		Part p = MicroRepeaterSchedule.PARTS[b.index];
-		Vec3 on = wearer != null ? place(wearer, p) : spot(p, yaw, 1), out = new Vec3(on.x - core.x, 0, on.z - core.z);
-		double far = out.length();
-		Vec3 at = hull.add(on).add(far < 0.05 ? Vec3.ZERO : out.scale(0.7 / far)).add(0, 0.12 + 0.07 * Math.sin((ticks + b.index * 7) * 0.22) + (on.y - core.y) * 0.25, 0);
-		Vec3 d = at.subtract(b.pos);
-		return d.length() > 0.22 ? d.normalize().scale(0.22) : d.scale(0.5);
-	}
-
+	/** Clear of the suit, and on its way. */
 	private boolean leaves(FlightBody b) {
-		return stays ? undoneAt >= 0 && ticks >= undoneAt + HANG_TICKS + rank[b.index] : b.age > 9 + b.index % 4;
+		return plates ? b.age > 1 : b.age > 9 + b.index % 4;
 	}
 
 	/** Is {@code p} on its last stretch, onto its place? */
@@ -268,10 +264,6 @@ public final class SuitFlight {
 		}
 		Vec3 out = at.subtract(centre);
 		b.pos = at;
-		rank[b.index] = offs++;
-		if (leaving.isEmpty()) {
-			undoneAt = ticks;
-		}
 		b.vel = (out.lengthSqr() < 1e-3 ? new Vec3(0, 0.12, 0) : out.normalize().scale(0.16 / b.mass).add(0, 0.08, 0)).add(hullVel);
 		b.to(FlightBody.BURST);
 	}
@@ -305,7 +297,7 @@ public final class SuitFlight {
 	}
 
 	private static Vec3 room(FlightAir air, Vec3 feet) {
-		for (double up : new double[] { 0, 0.25, 0.55 }) {
+		for (double up : new double[] { 0, 0.25, 0.55, -0.07, -0.25 }) { // (down: its head against a ceiling, a hair short of room)
 			Vec3 c = FlightSize.SUIT.centre(feet).add(0, up, 0);
 			if (air.free(c)) {
 				return c;
@@ -577,11 +569,14 @@ public final class SuitFlight {
 			}
 		}
 		// whose turn is it?
-		Part next = host.next(p -> {
-			FlightBody b = bodies[p.ordinal()];
-			return b.state == FlightBody.ORBIT || b.fast && b.direct && b.state == FlightBody.FOLLOW;
-		});
-		if (next != null) {
+		for (int i = 0; i < bodies.length; i++) { // (more than one at a time only for a suit in plates)
+			Part next = host.next(p -> {
+				FlightBody b = bodies[p.ordinal()];
+				return b.state == FlightBody.ORBIT || b.fast && b.direct && b.state == FlightBody.FOLLOW;
+			});
+			if (next == null) {
+				break;
+			}
 			bodies[next.ordinal()].to(FlightBody.DOCK);
 		}
 		for (FlightBody b : bodies) {
@@ -677,7 +672,7 @@ public final class SuitFlight {
 				if (leaves(b)) {
 					b.to(FlightBody.FOLLOW);
 				}
-				want = stays ? hang(b) : b.vel.scale(0.9);
+				want = b.vel.scale(0.9);
 				push = 0.05;
 			}
 			case FlightBody.DOCK -> {
@@ -685,7 +680,7 @@ public final class SuitFlight {
 					b.to(FlightBody.FOLLOW); // something got between them: come round again
 				}
 				want = dock(b, player, me);
-				push = b.fast ? 1.4 : 0.42;
+				push = b.fast ? 1.4 : 0.42 * pace;
 			}
 			default -> {
 				if (whole) {
@@ -699,7 +694,7 @@ public final class SuitFlight {
 					b.to(FlightBody.FOLLOW);
 				}
 				want = b.state == FlightBody.ORBIT ? orbit(b, me) : b.direct ? homing(b, me, toMe) : follow(b, me);
-				push = b.fast ? 1.6 : b.state == FlightBody.ORBIT ? 0.2 : 0.17 + 0.12 * b.vel.length();
+				push = b.fast ? 1.6 : b.state == FlightBody.ORBIT ? 0.2 : (0.17 + 0.12 * b.vel.length()) * (plates ? 1.8 : 1);
 			}
 		}
 		if (b.rail > 0) {
@@ -1385,14 +1380,15 @@ public final class SuitFlight {
 		if (!b.turned && !b.fast) {
 			if (b.age <= 1) {
 				Vec3 on = new Vec3(stop.x - b.pos.x, 0, stop.z - b.pos.z);
-				b.turn = MicroRepeaterPaths.turn(p, seed, on.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : on.normalize(), yaw(player), stop.y - player.getY());
+				on = on.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : on.normalize();
+				b.turn = plates ? round(p, on, yaw(player)) : MicroRepeaterPaths.turn(p, seed, on, yaw(player), stop.y - player.getY());
 			}
 			Vec3 via = b.turn == null ? null : stop.add(b.turn);
 			if (via == null || b.age > 16 || b.pos.distanceTo(via) < 0.7 || !air.sweep(b.pos, via) || !air.sweep(via, stop)) {
 				b.turned = true;
 			} else {
 				Vec3 d = via.subtract(playerVel).subtract(b.pos);
-				return d.normalize().scale(Math.min(0.8, 0.25 + 0.3 * d.length())).add(playerVel);
+				return d.normalize().scale(Math.min(0.8 * pace, 0.25 + 0.3 * d.length())).add(playerVel);
 			}
 		}
 		Vec3 d = stop.subtract(playerVel).subtract(b.pos); // (see come)
@@ -1401,8 +1397,15 @@ public final class SuitFlight {
 			return playerVel;
 		}
 		// the last stretch: quick, but not a bullet -- and never slower than the player runs away
-		double speed = Math.min(b.fast ? 4 : 1.0, (b.fast ? 0.6 : 0.3) + (b.fast ? 0.6 : 0.22) * len);
+		double speed = Math.min(b.fast ? 4 : pace, (b.fast ? 0.6 : 0.3) + (b.fast ? 0.6 : 0.22) * len);
 		return d.scale(Math.min(speed, len) / len).add(playerVel);
+	}
+
+	/** A suit in plates: straight on, but for its back, which goes round them when it comes from in front. */
+	private static Vec3 round(Part p, Vec3 on, float yaw) {
+		double r = Math.toRadians(yaw);
+		Vec3 front = new Vec3(-Math.sin(r), 0, Math.cos(r)), side = new Vec3(front.z, 0, -front.x);
+		return p != Part.BACK || on.dot(front) > -0.3 ? null : front.scale(-0.7).add(side.scale(on.dot(side) > 0 ? -1.1 : 1.1));
 	}
 
 	/** Where the part goes on, kept where its body has room (a player against a wall is still inside their own box). */

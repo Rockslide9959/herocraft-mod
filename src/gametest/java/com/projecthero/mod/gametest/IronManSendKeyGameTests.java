@@ -188,7 +188,7 @@ public class IronManSendKeyGameTests implements FabricGameTest {
 					tapH(p, true);
 				}
 				h.assertTrue(s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy(), "back in Sentry Mode");
-				h.assertTrue(s.position().distanceTo(p.position()) < 4.0, "next to its owner: " + s.position().distanceTo(p.position()));
+				EraThreeTestKit.rested(h, s, pet ? w.position() : t.friend().position(), "near whoever had it");
 				end(h, t);
 			});
 		});

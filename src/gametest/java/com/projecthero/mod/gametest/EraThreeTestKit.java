@@ -37,6 +37,12 @@ final class EraThreeTestKit {
 	private static final java.util.Map<GameTestHelper, java.util.List<Later>> LATER = new java.util.WeakHashMap<>();
 
 	/** {@code runAfterDelay} that may be called from another delayed step (vanilla's breaks there); the test calls {@link #pump} every tick. */
+	/** v0.18.11 (user): a suit that has ended a job stands guard near where it ended ({@code where}), on its feet and whole; it doesn't go back to its old spot. */
+	static void rested(GameTestHelper h, IronManSentryEntity s, net.minecraft.world.phys.Vec3 where, String what) {
+		h.assertTrue(!s.isRemoved() && s.phase() == IronManSentryEntity.PHASE_IDLE && s.pieceCount() == 4 && !s.isNoGravity() && !s.noPhysics
+				&& s.position().distanceTo(where) < 6.0, what + ": phase " + s.phase() + ", " + s.pieceCount() + " pieces, " + s.position().subtract(where) + " off");
+	}
+
 	static void later(GameTestHelper h, int ticks, Runnable run) {
 		LATER.computeIfAbsent(h, k -> new java.util.ArrayList<>()).add(new Later(h.getTick() + ticks, run));
 	}
