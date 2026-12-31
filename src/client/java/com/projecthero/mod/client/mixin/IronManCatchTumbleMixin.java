@@ -19,7 +19,7 @@ public abstract class IronManCatchTumbleMixin {
 			at = @At("TAIL"))
 	private void projecthero$catchTumble(AbstractClientPlayer player, PoseStack poseStack, float ageInTicks, float rotationYaw,
 			float partialTicks, float scale, CallbackInfo ci) {
-		float pitch = IronManSentryClient.catchPitch(player, partialTicks);
+		float pitch = IronManSentryClient.catchPitch(player, partialTicks) + IronManSentryClient.stepLean(player, partialTicks);
 		if (pitch != 0f) {
 			poseStack.translate(0.0f, 0.95f, 0.0f);
 			poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));

@@ -57,21 +57,27 @@ public final class ArmourySpec {
 			W_WATER = "imw_form_water", W_SPACE = "imw_form_space", W_FIRE = "imw_form_fire", W_STEALTH = "imw_form_stealth", W_ANCHOR = "imw_gravity_anchor",
 			// the Mk XVI Extremis's own (ExtremisArsenal)
 			W_X_CLOAK = "imw_ex_cloak", W_X_GRIPS = "imw_ex_grips", W_X_PULSE = "imw_ex_pulse", W_X_STORM = "imw_ex_storm", W_X_EMP = "imw_ex_emp",
-			W_X_LASERS = "imw_ex_lasers", W_X_THOUGHT = "imw_ex_thought", W_X_SPLIT = "imw_ex_split", W_X_MIND = "imw_ex_mind";
+			W_X_LASERS = "imw_ex_lasers", W_X_THOUGHT = "imw_ex_thought", W_X_SPLIT = "imw_ex_split", W_X_MIND = "imw_ex_mind", W_X_SATELLITE = "imw_ex_satellite", W_X_DISH = "imw_ex_dish";
 	/** v0.18.11 (user: "more weapons in the weapon wheel"): the Mk XVII's arms ({@link BleedingEdgeArsenal}). */
 	public static final String W_BE_CANNON = "imw_be_cannon", W_BE_GATLING = "imw_be_gatling", W_BE_SWORD = "imw_be_sword", W_BE_TASER = "imw_be_taser", W_BE_SAWS = "imw_be_saws", W_BE_RAIL = "imw_be_rail", W_BE_SONIC = "imw_be_sonic";
 	/** The Mk XVIII's living metal ({@link EndoSymMoves}, {@link EndoSymArsenal}). */
 	public static final String W_ES_SHELL = "imw_es_shell", W_ES_DOUBLE = "imw_es_double", W_ES_BUSTER = "imw_es_buster", W_ES_CANNONS = "imw_es_cannons", W_ES_LASH = "imw_es_lash",
 			W_ES_GRAB = "imw_es_grab", W_ES_BLADE = "imw_es_blade", W_ES_SMOTHER = "imw_es_smother", W_ES_HAMMER = "imw_es_hammer";
+	/** The Mk XIX's fifth form and its plates and light ({@link ModelPrimeArsenal}). */
+	public static final String W_MP_BUSTER = "imw_mp_buster", W_MP_PULSE = "imw_mp_pulse", W_MP_LANCE = "imw_mp_lance", W_MP_BOW = "imw_mp_bow", W_MP_TRI = "imw_mp_tribeam";
+	/** The Mk XX's ({@link GodkillerArsenal}). */
+	public static final String W_GK_ORBITAL = "imw_gk_orbital", W_GK_HANDS = "imw_gk_hands", W_GK_LANCE = "imw_gk_lance", W_GK_CRUSH = "imw_gk_crush", W_GK_LIGHTNING = "imw_gk_lightning", W_GK_RING = "imw_gk_ring", W_GK_METEORS = "imw_gk_meteors", W_GK_OVERDRIVE = "imw_gk_overdrive";
 	public static final String W_VERONICA = "imw_veronica_drop";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
 			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS, W_BARRIER_WALL, W_BARRIER_DISC, W_BARRIER_CAGE, W_GUARDIAN_LINK,
 			W_SMOKE, W_DARTS, W_DECOY_DRONE, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_SWARM, W_AIRSTRIKE, W_JACKHAMMER, W_CONTAINMENT, W_VERONICA,
 			W_RAZOR, W_WHIP, W_WATER, W_SPACE, W_FIRE, W_STEALTH, W_ANCHOR,
-			W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_X_STORM, W_X_EMP, W_X_LASERS, W_X_THOUGHT, W_X_SPLIT, W_X_MIND,
+			W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_X_STORM, W_X_EMP, W_X_LASERS, W_X_THOUGHT, W_X_SPLIT, W_X_MIND, W_X_SATELLITE, W_X_DISH,
 			W_BE_CANNON, W_BE_GATLING, W_BE_SWORD, W_BE_TASER, W_BE_SAWS, W_BE_RAIL, W_BE_SONIC,
-			W_ES_SHELL, W_ES_DOUBLE, W_ES_BUSTER, W_ES_CANNONS, W_ES_LASH, W_ES_BLADE, W_ES_GRAB, W_ES_SMOTHER, W_ES_HAMMER);
+			W_ES_SHELL, W_ES_DOUBLE, W_ES_BUSTER, W_ES_CANNONS, W_ES_LASH, W_ES_BLADE, W_ES_GRAB, W_ES_SMOTHER, W_ES_HAMMER,
+			W_MP_BUSTER, W_MP_PULSE, W_MP_LANCE, W_MP_BOW, W_MP_TRI,
+			W_GK_ORBITAL, W_GK_HANDS, W_GK_LANCE, W_GK_CRUSH, W_GK_LIGHTNING, W_GK_RING, W_GK_METEORS, W_GK_OVERDRIVE);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -310,7 +316,7 @@ public final class ArmourySpec {
 				24f, s(3), 24f,
 				25f, s(6), 18f,
 				UnibeamKind.VENTED, 22f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_SHIELD, W_X_STORM, W_X_SPLIT, W_X_EMP, W_X_LASERS, W_X_THOUGHT, W_X_MIND),
+				List.of(W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_SHIELD, W_X_STORM, W_X_SPLIT, W_X_EMP, W_X_LASERS, W_X_THOUGHT, W_X_MIND, W_X_SATELLITE, W_X_DISH),
 				150f, 0f, 0f, 0f));
 		// MARK 17 BLEEDING EDGE: a nanite shield of 200
 		put(new Spec("mark_17", "im17",
@@ -337,7 +343,7 @@ public final class ArmourySpec {
 				28f, s(3), 26f,
 				29f, s(6), 20f,
 				UnibeamKind.VENTED, 26f, 0, VENT_RELEASE_COOLDOWN_TICKS, 20f, 14f,
-				List.of(W_SHIELD, W_WATER, W_SPACE, W_FIRE, W_STEALTH),
+				List.of(W_SHIELD, W_WATER, W_SPACE, W_FIRE, W_STEALTH, W_MP_BUSTER, W_MP_PULSE, W_MP_LANCE, W_MP_BOW, W_MP_TRI),
 				300f, 0f, 0f, 0f));
 		// MARK 20 GODKILLER: the strongest of everything, and the hungriest
 		put(new Spec("mark_20", "im20",
@@ -346,7 +352,7 @@ public final class ArmourySpec {
 				30f, s(3), 36f,
 				32f, s(6), 30f,
 				UnibeamKind.VENTED, 28f, 0, VENT_RELEASE_COOLDOWN_TICKS, 30f, 24f,
-				List.of(W_SHIELD, W_ANCHOR),
+				List.of(W_SHIELD, W_ANCHOR, W_GK_ORBITAL, W_GK_HANDS, W_GK_LANCE, W_GK_CRUSH, W_GK_LIGHTNING, W_GK_RING, W_GK_METEORS, W_GK_OVERDRIVE),
 				400f, 0f, 0f, 0f));
 	}
 

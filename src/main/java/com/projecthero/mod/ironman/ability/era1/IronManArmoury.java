@@ -244,6 +244,8 @@ public final class IronManArmoury {
 			case EraFour.ENDO_SYM -> {
 				// its own Z: EndoSymMoves
 			}
+			case EraFour.MODEL_PRIME -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, ModelPrimeArsenal.GUN_ID, ModelPrimeArsenal::gun);
+			case EraFour.GODKILLER -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, GodkillerArsenal.REACTORS_ID, GodkillerArsenal::reactors);
 			default -> EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> rocket.test(p));
 		}
 	}

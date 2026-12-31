@@ -23,8 +23,10 @@ public final class SentryFlyOn {
 	/** ...and on to them. */
 	public static final int GLIDE_TICKS = 10;
 	public static final int ON_TICKS = COME_TICKS + GLIDE_TICKS;
-	/** It starts to open this long into it. */
-	public static final int OPEN_AT = 2;
+	/** It starts to open this long into it: from behind, already as it comes in... */
+	private static final int OPEN_AT = 2;
+	/** ...in front of them, once it is down. */
+	private static final int FRONT_OPEN_AT = 8;
 	/** Slipping off: open first, then away. */
 	public static final int OFF_OPEN = 9, OFF_TICKS = 18;
 	/** It starts from this near. */
@@ -43,6 +45,9 @@ public final class SentryFlyOn {
 	private double room, roomO;
 	private double up, upO;
 	private boolean blocked;
+	/** Getting out on the move: it slows down by itself behind them, they go on. */
+	private boolean stride;
+	private Vec3 last, stands, pace = Vec3.ZERO, slide = Vec3.ZERO, slideO = Vec3.ZERO;
 
 	private SentryFlyOn(Vec3 from, float yawFrom, float look, boolean front, boolean off) {
 		this.from = from;
@@ -63,6 +68,17 @@ public final class SentryFlyOn {
 		return new SentryFlyOn(Vec3.ZERO, look, look, front, true);
 	}
 
+	/** Off somebody who is walking or running: it goes one step more with them and stands still where that ends. */
+	public static SentryFlyOn stride(float look, boolean front) {
+		SentryFlyOn on = off(look, front);
+		on.stride = true;
+		return on;
+	}
+
+	public int openAt() {
+		return front ? FRONT_OPEN_AT : OPEN_AT;
+	}
+
 	/** Already round them (first seen while it closes). */
 	public SentryFlyOn there() {
 		age = ON_TICKS + 1;
@@ -72,6 +88,10 @@ public final class SentryFlyOn {
 	/** One tick on; the wearer is at {@code who}, their body along {@code look}. */
 	public void tick(Level level, Vec3 who, float look) {
 		age++;
+		if (stride) {
+			coast(who, look);
+			return;
+		}
 		sideO = side;
 		side = Mth.approachDegrees(side, look, TURN);
 		roomO = room;
@@ -81,6 +101,28 @@ public final class SentryFlyOn {
 		double lift = lift(level, who.add(flat(1f)));
 		blocked = Double.isNaN(lift);
 		up = blocked ? up : Math.max(lift, up - 0.15);
+	}
+
+	/** The suit's own way after it has let go: their speed, running out, but always clear of them by the end. */
+	private void coast(Vec3 who, float look) {
+		slideO = slide;
+		sideO = side;
+		if (age <= OFF_OPEN) {
+			side = Mth.approachDegrees(side, look, TURN);
+			Vec3 by = last == null ? Vec3.ZERO : who.subtract(last).multiply(1, 0, 1);
+			pace = by.lengthSqr() > 1.0 ? Vec3.ZERO : by;
+			stands = who;
+		} else {
+			float k = SentryCatch.ease((age - OFF_OPEN) / (float) (OFF_TICKS - OFF_OPEN));
+			stands = stands.add(pace.scale(1f - k));
+			Vec3 out = Vec3.directionFromRotation(0f, side).scale(front ? 1.0 : -1.0);
+			double short_ = 0.95 * k - stands.subtract(who).dot(out);
+			if (short_ > 0.0) {
+				stands = stands.add(out.scale(short_)); // they stopped: it backs off them itself
+			}
+		}
+		last = who;
+		slide = stands.subtract(who);
 	}
 
 	private float time(float partial) {
@@ -99,6 +141,9 @@ public final class SentryFlyOn {
 
 	/** Where it is, seen from the wearer (world space). */
 	public Vec3 offset(float partial) {
+		if (stride) {
+			return slideO.lerp(slide, partial);
+		}
 		return flat(partial).add(0, Mth.lerp(partial, upO, up), 0);
 	}
 
@@ -111,6 +156,9 @@ public final class SentryFlyOn {
 
 	/** How far ahead of them (behind: below 0) once it is level with them. */
 	public double ahead(float partial) {
+		if (stride) {
+			return offset(partial).dot(Vec3.directionFromRotation(0f, Mth.rotLerp(partial, sideO, side)));
+		}
 		return Mth.lerp(partial, roomO, room) * (1.0 - on(partial)) * (front ? 1.0 : -1.0);
 	}
 

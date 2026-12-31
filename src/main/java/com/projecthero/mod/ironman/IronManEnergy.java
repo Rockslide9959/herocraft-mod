@@ -61,9 +61,10 @@ public final class IronManEnergy {
 	public static final float LOW_POWER = 0.20f;
 	/**
 	 * v0.18.11 (user): how many seconds a reactor takes from 0 to 100%, the same for every Mark whatever its capacity: on a Suit Platform or a
-	 * Stark Gantry, worn (and standing in Stay or Defense), and standing powered down (1% every 3 seconds).
+	 * Stark Gantry, and standing powered down (1% every 3 seconds). Worn, or standing in Stay or Defense, each suit has its own slower rate
+	 * ({@link IronManSuit#energyRegenPerSecond}).
 	 */
-	public static final int PLATFORM_CHARGE_SECONDS = 240, WORN_CHARGE_SECONDS = 360, POWERED_DOWN_CHARGE_SECONDS = 300;
+	public static final int PLATFORM_CHARGE_SECONDS = 240, POWERED_DOWN_CHARGE_SECONDS = 300;
 	/** v0.16.7 (user): the Mk III's flight drain per second (sprint flight: double). */
 	public static final float ERA_ONE_FLIGHT_PER_SECOND = 2f; // v0.16.7 (user): was 6 -- reactors must last long missions
 	public static final float ERA_ONE_SPRINT_FLIGHT_PER_SECOND = 4f; // v0.16.7 (user): was 12
@@ -235,15 +236,15 @@ public final class IronManEnergy {
 	 * whatever the suit spends.
 	 */
 	public static float standingEnergyPerSecond(String suitId, boolean poweredDown) {
-		return real(suitId) ? capacity(suitId) / (poweredDown ? POWERED_DOWN_CHARGE_SECONDS : WORN_CHARGE_SECONDS) : 0f;
+		return !real(suitId) ? 0f : poweredDown ? capacity(suitId) / POWERED_DOWN_CHARGE_SECONDS : IronManSuits.byId(suitId).energyRegenPerSecond();
 	}
 
 	/**
-	 * Energy per second of the worn suit, Helium-3 cells included (they make the reactor bigger, not slower). The Mk VIII's Solar Cells and
-	 * the Starbound's panels double it in sunlight; nothing makes it slower than {@link #WORN_CHARGE_SECONDS}.
+	 * Energy per second of the worn suit: its own rate (user, 2026-12-31: the old numbers again). The Mk VIII's Solar Cells double it in
+	 * sunlight and halve it at night, the Starbound's panels double it in sunlight and halve it under a roof.
 	 */
 	public static float wornEnergyPerSecond(ServerPlayer player, String suitId) {
-		return !real(suitId) ? 0f : capacity(player, suitId) / WORN_CHARGE_SECONDS
+		return !real(suitId) ? 0f : IronManSuits.byId(suitId).energyRegenPerSecond()
 				* (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId) ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f)
 				* com.projecthero.mod.ironman.ability.era1.EraThreeCommon.regenFactor(player, suitId);
 	}

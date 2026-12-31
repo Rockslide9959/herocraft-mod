@@ -90,12 +90,14 @@ public final class IronManMark8Call {
 	}
 
 	/**
-	 * Send-home on the worn full Mark 8: step out of it (it stands as a sentry) and it flies to {@code dock}. False if it
-	 * can't deploy right now (flying, mid suit-up) -- the caller then sends it home the ordinary way.
+	 * Send-home on a whole worn suit (v0.18.11, user: every suit, not only the Mark 8): it opens, they leave it and it flies to {@code dock}
+	 * by itself; in the air it lets go of them as they fly. False if it can't (riding, mid suit-up, an Era IV suit, the Hulkbuster V2): the
+	 * caller then sends the pieces.
 	 */
 	public static boolean sendHome(ServerPlayer player, IronManSuit suit, BlockPos dock) {
-		if (suit == null || !IronManMark8.SUIT_ID.equals(suit.id())
-				|| com.projecthero.mod.ironman.IronManFlight.isFlying(player) || player.isPassenger()) {
+		boolean air = com.projecthero.mod.ironman.IronManFlight.isFlying(player);
+		if (suit == null || EraFour.is(suit.id()) || com.projecthero.mod.ironman.HulkbusterInnerSuit.outer(suit.id()) || player.isPassenger()
+				|| air && suit.hulkbuster()) {
 			return false;
 		}
 		IronManSentryEntity s = IronManSentryEntity.sendHome(player, dock);

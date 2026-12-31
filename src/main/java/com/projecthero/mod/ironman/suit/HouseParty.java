@@ -201,7 +201,7 @@ public final class HouseParty {
 	}
 
 	private static boolean stands(IronManSentryEntity s, Party party) {
-		return !s.fallen() && s.duty() != null && s.duty().job() == SentryDuty.Job.PARTY && s.duty().partyId() == party.id;
+		return !s.fallen() && s.duty() != null && s.duty().partyOf(party.id);
 	}
 
 	/** How many of theirs still fight (or are on their way there); -1 = no party. */

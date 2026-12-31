@@ -6,6 +6,7 @@ import com.projecthero.mod.client.gui.IronManGui;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.entity.IronManEntityTypes;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryMoves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.ui.IronManUiLayout;
 
@@ -77,6 +78,8 @@ public final class IronManSentryClient {
 	/** v0.18.11 Mk XII Wraith: the parked, cloaked suit as its owner sees it -- see-through, a violet cast (SuperheroArmorRenderer). */
 	public static boolean ghost;
 	public static boolean dark;
+	/** v0.18.11: set with it while a suit stands open for somebody: only its eyes are off. Render thread. */
+	public static boolean eyesOut;
 	/** Set with {@link #dark} for a suit fallen at a House Party: its eyes, reactor and thrusters are painted out as well. Render thread. */
 	public static boolean dead;
 	/** Set while a sentry is being drawn: its eyes / reactor flash (0..1) during the mode-switch flourish. Render thread. */
@@ -315,6 +318,9 @@ public final class IronManSentryClient {
 			if (s.stepKind() == IronManSentryEntity.STEP_WRAP && !"mark_8".equals(s.suitId())) {
 				CLOSED.put(s.stepperId(), clock);
 				WRAPPED.put(s.getId(), s.stepperId());
+				if (s.back() && s.outMove() < 0 && mc.player != null && s.stepperId() == mc.player.getId()) {
+					walkedIn = clock;
+				}
 			}
 			if (mc.level.getEntity(s.stepperId()) instanceof LivingEntity le) {
 				// v0.16.7 (user): climbing out of a Hulkbuster's back they face away from it
@@ -476,7 +482,7 @@ public final class IronManSentryClient {
 			s = on;
 		}
 		if (s == null || s.stepKind() != (on != null ? IronManSentryEntity.STEP_ROUND : IronManSentryEntity.STEP_CATCH) || s.isOpen()
-				|| s.plate(right ? com.projecthero.mod.ironman.entity.SentryPlates.R_FOREARM : com.projecthero.mod.ironman.entity.SentryPlates.L_FOREARM, partialTick) > 0.12f) {
+				|| s.plate(right ? com.projecthero.mod.ironman.entity.SentryPlates.FOREARM : com.projecthero.mod.ironman.entity.SentryPlates.FOREARM, partialTick) > 0.12f) {
 			return own;
 		}
 		return s.stack(1);
@@ -493,6 +499,50 @@ public final class IronManSentryClient {
 			return 0f;
 		}
 		return com.projecthero.mod.ironman.entity.SentryCatch.pitch(s.stepKind() == IronManSentryEntity.STEP_CATCH, s.stepAge(partialTick), s.catchTicks(), s.catchRushed(), s.catchMove());
+	}
+
+	/** v0.18.11: how far forward {@code player} is thrown (degrees) as a suit takes them from behind, or as they step in or out of one. Not in their own eyes. */
+	public static float stepLean(Player player, float partialTick) {
+		Minecraft mc = Minecraft.getInstance();
+		if (player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() || player.isVisuallySwimming() || player.isFallFlying()) {
+			return 0f;
+		}
+		IronManSentryEntity on = SentryFlyOnClient.suit(player), s = on == null ? stepping(player) : on;
+		if (s == null || "mark_8".equals(s.suitId()) || HulkbusterClimbPose.climbing(s.stepKind())) {
+			return 0f;
+		}
+		float age = s.stepAge(partialTick);
+		return switch (s.stepKind()) {
+			case IronManSentryEntity.STEP_FLY_ON -> (s.back() ? -1f : 1f) * lean(SentryMoves.BEHIND, SentryMoves.comeOn(false, age));
+			case IronManSentryEntity.STEP_ROUND -> (s.back() ? -1f : 1f) * lean(SentryMoves.BEHIND, SentryMoves.round(age));
+			case IronManSentryEntity.STEP_IN -> s.back() ? lean(SentryMoves.WALK_IN, SentryMoves.walkIn(age, IronManSentryEntity.STEP_TICKS + 3f)) : 0f;
+			case IronManSentryEntity.STEP_WRAP -> s.outMove() >= 0 ? lean(s.outMove(), s.outTime(partialTick)) : lean(SentryMoves.WALK_IN, SentryMoves.wrap(age));
+			case IronManSentryEntity.STEP_OUT, IronManSentryEntity.STEP_SLIP_OFF -> s.outMove() >= 0 ? lean(s.outMove(), s.outTime(partialTick)) : 0f;
+			default -> 0f;
+		};
+	}
+
+	private static float lean(int move, float time) {
+		return SentryMoves.wearer(move, SentryMoves.LEAN, 0, time);
+	}
+
+	/** The wearer's arms as in the approved films, {@code w} of them over their own, and as much of the nod. */
+	private static void filmArms(HumanoidModel<?> model, int move, float time, float w) {
+		if (w <= 0f) {
+			return;
+		}
+		model.rightArm.xRot = Mth.lerp(w, model.rightArm.xRot, -SentryMoves.wearer(move, SentryMoves.R_ARM, 0, time) * Mth.DEG_TO_RAD);
+		model.rightArm.zRot = Mth.lerp(w, model.rightArm.zRot, SentryMoves.wearer(move, SentryMoves.R_ARM, 1, time) * Mth.DEG_TO_RAD);
+		model.leftArm.xRot = Mth.lerp(w, model.leftArm.xRot, -SentryMoves.wearer(move, SentryMoves.L_ARM, 0, time) * Mth.DEG_TO_RAD);
+		model.leftArm.zRot = Mth.lerp(w, model.leftArm.zRot, -SentryMoves.wearer(move, SentryMoves.L_ARM, 1, time) * Mth.DEG_TO_RAD);
+		model.rightArm.yRot *= 1f - w;
+		model.leftArm.yRot *= 1f - w;
+		model.head.xRot -= w * SentryMoves.wearer(move, SentryMoves.HEAD, 0, time) * Mth.DEG_TO_RAD;
+		model.hat.copyFrom(model.head);
+	}
+
+	private static float ramp(float a, float b, float t) {
+		return com.projecthero.mod.ironman.entity.SentryCatch.ease((t - a) / (b - a));
 	}
 
 	/** v0.18.11: player entity id -> the client tick a suit was last closing round them (cleared with the world). */
@@ -522,6 +572,39 @@ public final class IronManSentryClient {
 	}
 
 	private static long viewAt;
+	/** The client tick the local player's suit last shut round them after they walked into its back; then how far they have turned round since. */
+	private static long walkedIn = Long.MIN_VALUE / 2;
+	private static float turned = -1f, turnedTo;
+
+	/** v0.18.11 (user, from the film): in it by the back, they turn round. Only seen from outside: their own eyes are never turned; any key or the mouse ends it. */
+	private static void turnRound(Minecraft mc, float dt) {
+		if (turned < 0f) {
+			if (clock - walkedIn > 8 || stepping(mc.player) != null || !com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(mc.player)) {
+				return;
+			}
+			walkedIn = Long.MIN_VALUE / 2;
+			if (mc.options.getCameraType().isFirstPerson()) {
+				return;
+			}
+			turned = 0f;
+			turnedTo = mc.player.getYRot();
+		}
+		var in = mc.player.input;
+		if (mc.screen != null || in.jumping || in.shiftKeyDown || in.leftImpulse != 0f || in.forwardImpulse != 0f || Math.abs(mc.player.getYRot() - turnedTo) > 0.5f) {
+			turned = -1f;
+			return;
+		}
+		float was = 180f * com.projecthero.mod.ironman.entity.SentryCatch.ease(turned);
+		turned += dt / 1.1f;
+		float by = 180f * com.projecthero.mod.ironman.entity.SentryCatch.ease(turned) - was;
+		mc.player.setYRot(mc.player.getYRot() + by);
+		mc.player.yRotO += by;
+		mc.player.yHeadRot = mc.player.getYRot();
+		turnedTo = mc.player.getYRot();
+		if (turned >= 1f) {
+			turned = -1f;
+		}
+	}
 
 	/** v0.18.11, every frame: the local player's own view eases round to the suit's facing while they turn to step back in. */
 	private static void turnView() {
@@ -532,6 +615,7 @@ public final class IronManSentryClient {
 		if (mc.player == null || mc.isPaused()) {
 			return;
 		}
+		turnRound(mc, dt);
 		IronManSentryEntity s = stepping(mc.player);
 		if (s == null || "mark_8".equals(s.suitId()) || s.stepKind() == IronManSentryEntity.STEP_OUT) {
 			return;
@@ -654,6 +738,27 @@ public final class IronManSentryClient {
 	 * arm swing, so the closing shell meets the arms where they are.
 	 */
 	public static void applyStepPose(Player player, HumanoidModel<?> model) {
+		IronManSentryEntity on = SentryFlyOnClient.suit(player);
+		if (on != null && !"mark_8".equals(on.suitId())) {
+			// v0.18.11 (user, from the film): their arms go wide as it takes them, and down as the faceplate shuts; their legs run on
+			float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), age = on.stepAge(pt);
+			float own = player.getAttackAnim(pt) > 0f || player.isUsingItem() ? 0.3f : 1f; // (busy hands stay busy)
+			switch (on.stepKind()) {
+				case IronManSentryEntity.STEP_FLY_ON -> {
+					float t = SentryMoves.comeOn(false, age);
+					filmArms(model, SentryMoves.BEHIND, t, own * ramp(0.95f, 1.35f, t));
+				}
+				case IronManSentryEntity.STEP_ROUND -> {
+					float t = SentryMoves.round(age);
+					filmArms(model, SentryMoves.BEHIND, t, own * (1f - ramp(2.95f, 3.3f, t)));
+				}
+				default -> {
+					float t = SentryMoves.stride(age);
+					filmArms(model, SentryMoves.STRIDE, t, own * ramp(0.92f, 1.2f, t) * (1f - ramp(1.6f, 2.1f, t)));
+				}
+			}
+			return;
+		}
 		IronManSentryEntity caught = catching(player);
 		if (caught != null) {
 			// v0.18.11 mid-air catch: arms and legs thrown wide by the fall, then into the suit's sleeves
@@ -661,18 +766,18 @@ public final class IronManSentryClient {
 			boolean closing = caught.stepKind() == IronManSentryEntity.STEP_CATCH;
 			float in = closing ? Mth.clamp(caught.stepAge(pt) / 4f, 0f, 1f) : 0f;
 			float w = closing ? 1f : Mth.clamp(caught.stepAge(pt) / 6f, 0f, 1f);
-			float flail = Mth.sin((player.tickCount + pt) * 0.9f) * 0.22f;
-			model.rightArm.xRot = Mth.lerp(w, model.rightArm.xRot, Mth.lerp(in, -0.5f + flail, caught.pose(IronManSentryEntity.P_RARM_X, pt) * Mth.DEG_TO_RAD));
-			model.leftArm.xRot = Mth.lerp(w, model.leftArm.xRot, Mth.lerp(in, -0.5f - flail, caught.pose(IronManSentryEntity.P_LARM_X, pt) * Mth.DEG_TO_RAD));
+			float t = SentryMoves.air(closing, caught.stepAge(pt), caught.catchTicks(), com.projecthero.mod.ironman.entity.SentryCatch.closeTicks(caught.catchRushed()));
+			model.rightArm.xRot = Mth.lerp(w, model.rightArm.xRot, Mth.lerp(in, air(SentryMoves.R_ARM, 0, -1f, t), caught.pose(IronManSentryEntity.P_RARM_X, pt) * Mth.DEG_TO_RAD));
+			model.leftArm.xRot = Mth.lerp(w, model.leftArm.xRot, Mth.lerp(in, air(SentryMoves.L_ARM, 0, -1f, t), caught.pose(IronManSentryEntity.P_LARM_X, pt) * Mth.DEG_TO_RAD));
 			model.rightArm.yRot = model.leftArm.yRot = 0f;
-			model.rightArm.zRot = Mth.lerp(w, model.rightArm.zRot, Mth.lerp(in, 1.5f, caught.pose(IronManSentryEntity.P_RARM_Z, pt) * Mth.DEG_TO_RAD));
-			model.leftArm.zRot = Mth.lerp(w, model.leftArm.zRot, Mth.lerp(in, -1.5f, caught.pose(IronManSentryEntity.P_LARM_Z, pt) * Mth.DEG_TO_RAD));
-			model.rightLeg.xRot = Mth.lerp(w, model.rightLeg.xRot, (1f - in) * (0.25f + flail));
-			model.leftLeg.xRot = Mth.lerp(w, model.leftLeg.xRot, (1f - in) * (0.25f - flail));
-			model.rightLeg.zRot = w * (1f - in) * 0.25f;
-			model.leftLeg.zRot = -w * (1f - in) * 0.25f;
-			model.head.xRot = Mth.lerp(w, model.head.xRot, (1f - in) * -0.5f);
-			model.head.yRot *= 1f - w;
+			model.rightArm.zRot = Mth.lerp(w, model.rightArm.zRot, Mth.lerp(in, air(SentryMoves.R_ARM, 1, 1f, t), caught.pose(IronManSentryEntity.P_RARM_Z, pt) * Mth.DEG_TO_RAD));
+			model.leftArm.zRot = Mth.lerp(w, model.leftArm.zRot, Mth.lerp(in, air(SentryMoves.L_ARM, 1, -1f, t), caught.pose(IronManSentryEntity.P_LARM_Z, pt) * Mth.DEG_TO_RAD));
+			model.rightLeg.xRot = Mth.lerp(w, model.rightLeg.xRot, Mth.lerp(in, air(SentryMoves.R_LEG, 0, -1f, t), caught.pose(IronManSentryEntity.P_RLEG_X, pt) * Mth.DEG_TO_RAD));
+			model.leftLeg.xRot = Mth.lerp(w, model.leftLeg.xRot, Mth.lerp(in, air(SentryMoves.L_LEG, 0, -1f, t), caught.pose(IronManSentryEntity.P_LLEG_X, pt) * Mth.DEG_TO_RAD));
+			model.rightLeg.zRot = w * Mth.lerp(in, air(SentryMoves.R_LEG, 1, 1f, t), (1f + caught.pose(IronManSentryEntity.P_RLEG_Z, pt)) * Mth.DEG_TO_RAD);
+			model.leftLeg.zRot = w * Mth.lerp(in, air(SentryMoves.L_LEG, 1, -1f, t), (-1f + caught.pose(IronManSentryEntity.P_LLEG_Z, pt)) * Mth.DEG_TO_RAD);
+			model.head.xRot = Mth.lerp(w, model.head.xRot, Mth.lerp(in, air(SentryMoves.HEAD, 0, -1f, t), caught.pose(IronManSentryEntity.P_HEAD_X, pt) * Mth.DEG_TO_RAD));
+			model.head.yRot = Mth.lerp(w, model.head.yRot, (1f - in) * air(SentryMoves.HEAD, 1, 1f, t));
 			model.hat.copyFrom(model.head);
 			return;
 		}
@@ -689,7 +794,13 @@ public final class IronManSentryClient {
 		if (!"mark_8".equals(s.suitId())) {
 			// v0.18.11: their arms are IN the suit's arms -- exactly its pose -- for as long as they are in the sleeves
 			float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-			float k = inSleeves(s, pt);
+			boolean out = s.stepKind() == IronManSentryEntity.STEP_OUT && s.outMove() >= 0, in = s.stepKind() == IronManSentryEntity.STEP_IN && s.back();
+			float k = out || in ? 0f : inSleeves(s, pt);
+			if (out) {
+				filmArms(model, s.outMove(), s.outTime(pt), 1f - Mth.clamp((s.stepAge(pt) - 8f) / 12f, 0f, 1f));
+			} else if (in) {
+				filmArms(model, SentryMoves.WALK_IN, SentryMoves.walkIn(s.stepAge(pt), IronManSentryEntity.STEP_TICKS + 3f), Mth.clamp(s.stepAge(pt) / 5f, 0f, 1f));
+			}
 			model.rightArm.xRot = Mth.lerp(k, model.rightArm.xRot, s.pose(IronManSentryEntity.P_RARM_X, pt) * Mth.DEG_TO_RAD);
 			model.leftArm.xRot = Mth.lerp(k, model.leftArm.xRot, s.pose(IronManSentryEntity.P_LARM_X, pt) * Mth.DEG_TO_RAD);
 			model.rightArm.yRot *= 1f - k;
@@ -739,6 +850,10 @@ public final class IronManSentryClient {
 			model.head.yRot = 0f;
 			model.hat.copyFrom(model.head);
 		}
+	}
+
+	private static float air(int channel, int part, float sign, float time) {
+		return sign * SentryMoves.wearer(SentryMoves.AIR, channel, part, time) * Mth.DEG_TO_RAD;
 	}
 
 	/** v0.18.11: out of a closed suit's level helmet, their head eases to where they look over 7 ticks, from {@code hold} ticks after it let go. */
@@ -796,77 +911,14 @@ public final class IronManSentryClient {
 		return cached;
 	}
 
-	/**
-	 * The owner's status block while one of their suits stands as a sentry (drawn by {@code IronManHud} when no helmet is
-	 * worn): a chip with the mode (v0.15.15: "auto" when it went Defensive on its own), then the suit's energy (with the
-	 * mode's drain a second) and integrity Gauges. Returns the next y.
-	 */
-	public static int renderHud(GuiGraphics g, Font font, int x, int y, int w) {
-		IronManSentryEntity s = mine();
-		if (s == null) {
-			return y;
-		}
-		IronManSuit suit = s.suit();
-		float cap = suit == null ? 0f : suit.energyCapacity();
-		float maxInt = IronManEnergy.maxIntegrity(s.suitId());
-		float ef = cap <= 0f ? 0f : IronManUiLayout.clamp01(s.shownCharge() / cap);
-		float inf = maxInt <= 0f ? 0f : IronManUiLayout.clamp01(s.integrity() / maxInt);
-		String head = Component.translatable(s.autoDefending() ? "hud.projecthero.ironman.sentry_auto" : "hud.projecthero.ironman.sentry",
-				s.modeLabel()).getString();
-		if (s.off() || s.broken()) { // v0.18.11 (user): switched off
-			head = Component.translatable("hud.projecthero.ironman.sentry_" + (s.broken() ? "broken" : "off")).getString();
-		} else if (!s.powered()) {
-			head = Component.translatable(s.downKind() == com.projecthero.mod.ironman.entity.SentryFall.DESTROYED ? "hud.projecthero.ironman.sentry_destroyed"
-					: s.fallen() ? "hud.projecthero.ironman.sentry_empty" : "hud.projecthero.ironman.sentry_offline").getString();
-		}
-		boolean worn = (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
-				&& s.level().getEntity(s.stepperId()) instanceof LivingEntity;
-		if (worn) { // v0.18.11: a squad mate or a dog has it -- who, and which suit
-			String suitName = suitName(s).getString(), who = s.level().getEntity(s.stepperId()).getDisplayName().getString();
-			int room = w - 14 - font.width(": " + suitName);
-			head = IronManGui.fit(font, who, Math.max(24, room)) + ": " + suitName;
-			ef = s.lentCharge() / 100f;
-		}
-		if (s.waitingOutside()) { // v0.18.11: on its way to somebody or somewhere, and there is no way in
-			head = Component.translatable("hud.projecthero.ironman.sentry_waiting").getString();
-		}
+	/** v0.18.11: {@link SentryPanel} shows {@code s} this frame ({@link #lentHud} leaves it out then). */
+	static void onPanel(IronManSentryEntity s) {
 		panelOf = s.getId();
 		panelAt = s.level().getGameTime();
-		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() || s.waitingOutside() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
-		y += 12;
-		// v0.18.11: the bars in one plate under it, nothing touching
-		int rows = s.realCharge() || worn ? 2 : 1;
-		g.fill(x, y, x + w, y + rows * (IronManUiLayout.GAUGE_ROW_H + 1) + 2, 0xB0081018);
-		y += 2;
-		if (s.realCharge() || worn) { // v0.18.11: a parked suit runs on its real reactor
-			IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
-					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);
-			y += IronManUiLayout.GAUGE_ROW_H + 1;
-		}
-		// v0.16.1 comic rework: no suit energy -- a sentry runs for as long as it has integrity, so only that is shown
-		IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
-				IronManGui.TEXT_DIM, Math.round(inf * 100f) + "%", IronManGui.TEXT, inf, inf > 0.25f ? IronManGui.GREEN : IronManGui.RED);
-		y += IronManUiLayout.GAUGE_ROW_H + 2;
-		if (com.projecthero.mod.ironman.HulkbusterHealth.has(s.suitId())) { // v0.18.11: which parts of a parked Hulkbuster work
-			com.projecthero.mod.client.gui.HulkbusterHealthHud.loose(g, s.stack(1), s.integrity(), x + (w - com.projecthero.mod.client.gui.HulkbusterHealthHud.W) / 2, y + 2, s.level().getGameTime());
-			y += com.projecthero.mod.client.gui.HulkbusterHealthHud.H + 4;
-		}
-		if (s.canCloak() && s.powered() && !worn && !s.isOpen() && !s.busy()) { // v0.18.11 (user): the standing Mk XII's cloak, and X for it
-			Component line = Component.translatable("hud.projecthero.ironman.sentry_cloak." + (s.cloakOn() ? "on" : "off") + (xIsFree() ? "" : ".look"),
-					com.projecthero.mod.client.ModKeyBindings.ABILITY_3.getTranslatedKeyMessage());
-			java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(line, w - 8);
-			g.fill(x, y, x + w, y + lines.size() * 10 + 2, 0xB0081018);
-			for (net.minecraft.util.FormattedCharSequence l : lines) {
-				g.drawString(font, l, x + 4, y + 1, s.cloakOn() ? 0xFFC9B4FF : IronManGui.TEXT_DIM, true);
-				y += 10;
-			}
-			y += 2;
-		}
-		return y;
 	}
 
 	/** Does no other power have X right now ({@code AbilityRouter}'s order)? Else the suit has to be looked at. */
-	private static boolean xIsFree() {
+	static boolean xIsFree() {
 		net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
 		return p != null && !com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(p) && !com.projecthero.mod.falcon.Falcon.ownsKeys(p)
 				&& !com.projecthero.mod.antman.AntMan.ownsKeys(p) && !com.projecthero.mod.symbiote.Symbiote.isActive(p);

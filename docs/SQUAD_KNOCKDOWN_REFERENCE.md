@@ -28,6 +28,12 @@ mixins `SquadKnockdownPlayerMixin` (crawl pose + `canBeSeenAsEnemy`), `SquadKnoc
 | Logout | **Logout = bleed out** (like most games), so nobody dodges it by leaving. Exceptions: the single-player/LAN **host** closing the world, and a **server stopping**: the knockdown is saved (`squad_knocked_saved` attachment) and resumes on the next join, with 30 s (instead of 5 s) for a squadmate to show up before the "nobody left" rule. |
 | Reset | All static tables (`KNOCKED_PLAYERS`, `RECENT`, `SHIELD_UNTIL`, and the boss bars that hold players) cleared by `ServerStateReset` on server stop. |
 
+## Iron Man suits (v0.18.11, user)
+
+A suit that can help (`ironman/entity/SentryRevive`, rules in `IRONMAN_REFERENCE.md`) counts like a standing squadmate: the blow knocks down instead of killing, also with no squad, and
+the "nobody left" timer stays at 0 while it is on its way. Kneeling it is one more reviver (`Knock.suit`). If none can come any more and nobody stands, the usual 5 s run.
+The knocked player reads "<suit> is coming to help" under the bar. /kill, the void, death saves and the Totem are as before.
+
 ## /revive (v0.18.2)
 
 `/revive [players]` (permission level 2, cheats): every named player who is knocked stands up through `SquadKnockdown.revive`, exactly as after a squadmate's revive (health, buffs, protection, chain counter). No argument = yourself. A player who isn't knocked gets a message; the dead are left dead.

@@ -91,7 +91,7 @@ public final class SuitSummon {
 			return Extremis.has(p) ? "blocked"
 					: !MicroRepeaterCall.callable(id) ? "extremis" : !StarkGear.hasRepeaters(p) ? "repeaters" : tooLow(p, r) ? "low_charge" : "busy";
 		}
-		if (r.source() < 0 && (st == State.BUSY || st == State.PARTY || st == State.LENT)) {
+		if (r.source() < 0 && (st == State.BUSY || st == State.PARTY || st == State.REVIVING || st == State.LENT)) {
 			return "busy";
 		}
 		return tooLow(p, r) ? "low_charge" : null;

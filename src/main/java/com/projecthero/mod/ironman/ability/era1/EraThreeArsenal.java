@@ -135,6 +135,21 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_ES_BLADE, EndoSymArsenal.BLADE_ENERGY, EndoSymArsenal.BLADE_COOLDOWN_TICKS, EndoSymArsenal.BLADE_DAMAGE, EndoSymArsenal::blade);
 		put(ArmourySpec.W_ES_SMOTHER, EndoSymArsenal.SMOTHER_ENERGY, EndoSymArsenal.SMOTHER_COOLDOWN_TICKS, EndoSymArsenal.SMOTHER_DAMAGE, EndoSymArsenal::smother);
 		put(ArmourySpec.W_ES_HAMMER, EndoSymArsenal.HAMMER_ENERGY, EndoSymArsenal.HAMMER_COOLDOWN_TICKS, EndoSymArsenal.HAMMER_DAMAGE, EndoSymArsenal::hammer);
+		put(ArmourySpec.W_MP_BUSTER, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.BUSTER));
+		put(ArmourySpec.W_MP_PULSE, ModelPrimeArsenal.PULSE_ENERGY, ModelPrimeArsenal.PULSE_COOLDOWN_TICKS, ModelPrimeArsenal.PULSE_DAMAGE, ModelPrimeArsenal::pulse);
+		put(ArmourySpec.W_MP_LANCE, ModelPrimeArsenal.LANCE_ENERGY, ModelPrimeArsenal.LANCE_COOLDOWN_TICKS, ModelPrimeArsenal.LANCE_DAMAGE, ModelPrimeArsenal::lance);
+		put(ArmourySpec.W_MP_BOW, ModelPrimeArsenal.BOW_ENERGY, ModelPrimeArsenal.BOW_COOLDOWN_TICKS, ModelPrimeArsenal.BOW_MOST, p -> false); // both edges of V: EraFourHold
+		put(ArmourySpec.W_MP_TRI, 0f, ModelPrimeArsenal.TRI_COOLDOWN_TICKS, ModelPrimeArsenal.TRI_DAMAGE, p -> false);
+		put(ArmourySpec.W_GK_ORBITAL, GodkillerArsenal.ORBITAL_ENERGY, GodkillerArsenal.ORBITAL_COOLDOWN_TICKS, GodkillerArsenal.ORBITAL_DAMAGE, GodkillerArsenal::orbital);
+		put(ArmourySpec.W_GK_HANDS, GodkillerArsenal.HANDS_ENERGY, GodkillerArsenal.HANDS_COOLDOWN_TICKS, GodkillerArsenal.HANDS_DAMAGE, GodkillerArsenal::hands);
+		put(ArmourySpec.W_GK_LANCE, GodkillerArsenal.LANCE_ENERGY, GodkillerArsenal.LANCE_COOLDOWN_TICKS, GodkillerArsenal.LANCE_DAMAGE, GodkillerArsenal::lance);
+		put(ArmourySpec.W_GK_CRUSH, GodkillerArsenal.CRUSH_ENERGY, GodkillerArsenal.CRUSH_COOLDOWN_TICKS, GodkillerArsenal.CRUSH_DAMAGE, GodkillerArsenal::crush);
+		put(ArmourySpec.W_GK_LIGHTNING, GodkillerArsenal.LIGHTNING_ENERGY, GodkillerArsenal.LIGHTNING_COOLDOWN_TICKS, GodkillerArsenal.LIGHTNING_DAMAGE, GodkillerArsenal::lightning);
+		put(ArmourySpec.W_GK_RING, GodkillerArsenal.RING_ENERGY, GodkillerArsenal.RING_COOLDOWN_TICKS, GodkillerArsenal.RING_DAMAGE, GodkillerArsenal::ring);
+		put(ArmourySpec.W_GK_METEORS, GodkillerArsenal.METEORS_ENERGY, GodkillerArsenal.METEORS_COOLDOWN_TICKS, GodkillerArsenal.METEOR_DAMAGE, GodkillerArsenal::meteors);
+		put(ArmourySpec.W_GK_OVERDRIVE, GodkillerArsenal.OVERDRIVE_ENERGY, GodkillerArsenal.OVERDRIVE_COOLDOWN_TICKS, 0f, GodkillerArsenal::overdrive);
+		put(ArmourySpec.W_X_SATELLITE, ExtremisPlateArsenal.SAT_ENERGY, ExtremisPlateArsenal.SAT_COOLDOWN_TICKS, ExtremisPlateArsenal.SAT_DAMAGE, ExtremisPlateArsenal::satellite);
+		put(ArmourySpec.W_X_DISH, 0f, ExtremisPlateArsenal.DISH_COOLDOWN_TICKS, 0f, p -> false); // held: EraFourHold
 		// the Mk XVI's: ExtremisArsenal takes both edges of V itself (IronManArmoury.use)
 		put(ArmourySpec.W_X_CLOAK, 0f, ExtremisArsenal.CLOAK_COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_X_GRIPS, 0f, 0, 0f, p -> false);

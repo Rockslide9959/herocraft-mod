@@ -137,7 +137,7 @@ public class IronManPartyFallGameTests implements FabricGameTest {
 		h.onEachTick(() -> {
 			if (sc.all && ++ticks[0] == 1400) {
 				h.assertTrue(HouseParty.standing(sc.p) == 2, "70 seconds on: " + sc.where());
-				h.assertTrue(theirs(sc.p).get(0).reactorCharge() < charge[0], "waiting costs a little");
+				h.assertTrue(theirs(sc.p).get(0).reactorCharge() > charge[0], "waiting, it charges like a worn one (user); fighting is what costs");
 				h.assertTrue(theirs(sc.p).stream().allMatch(s -> PartyWear.on(s.stack(1))), "marked");
 				HouseParty.press(sc.p);
 				h.assertTrue(!HouseParty.running(sc.p) && HouseParty.wait(sc.p) > HouseParty.COOLDOWN - 40, "over, and the wait begins now");

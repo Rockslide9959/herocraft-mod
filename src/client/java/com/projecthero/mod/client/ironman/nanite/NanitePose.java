@@ -3,6 +3,8 @@ package com.projecthero.mod.client.ironman.nanite;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.HipBend;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
+import com.projecthero.mod.ironman.ability.era1.ExtremisPlateArsenal;
+import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.nanite.NaniteForm;
 
@@ -55,6 +57,39 @@ public final class NanitePose {
 				stand(m, w);
 			}
 			case NaniteForm.RAIL -> aimed(m, w, x, y, true);
+			case NaniteForm.BLADE -> {
+				if (f.ticks() <= com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BLADE_TICKS) {
+					return false; // one slash: the punch's own pose
+				}
+				float n = (age - 4f) / ExtremisPlateArsenal.RUSH_EVERY + 1f, k = Mth.clamp(n - Mth.floor(n), 0f, 1f); // high to low, low to high
+				boolean down = (int) Math.floor(n) % 2 == 0;
+				float c = down ? k : 1 - k;
+				set(m.rightArm, w, Mth.lerp(c, x - 0.7f, x + 0.6f), Mth.lerp(c, 0.55f, -0.65f), 0f);
+				set(m.leftArm, w, 0.4f, 0f, -0.4f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, Mth.lerp(c, 0.35f, -0.35f));
+				HipBend.pitch(m, w, 0.18f);
+				stand(m, w);
+			}
+			case NaniteForm.DISH -> aimed(m, w, x, y, true);
+			case NaniteForm.BUSTER_FISTS -> slam(m, w, age, age < 13f ? ModelPrimeArsenal.FISTS_AT : ModelPrimeArsenal.FISTS_AGAIN_AT);
+			case NaniteForm.GUN_ARM -> {
+				float kick = age < 6 ? 0f : Math.max(0f, 1 - (age - 6) % ModelPrimeArsenal.GUN_EVERY / 3f) * 0.12f;
+				aimed(m, w, x - kick, y, true);
+			}
+			case NaniteForm.BOW -> { // the bow on the right arm, the left hand draws
+				float pull = Mth.clamp(age / ModelPrimeArsenal.BOW_FULL_TICKS, 0f, 1f);
+				set(m.rightArm, w, x, y - 0.1f, 0f);
+				set(m.leftArm, w, x + 0.15f, y + Mth.lerp(pull, 0.45f, 1.15f), 0f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, -0.25f - 0.2f * pull);
+				stand(m, w);
+			}
+			case NaniteForm.TRI_BEAM -> { // both palms and the chest on the aim
+				float shake = Mth.sin(ageInTicks * 2.6f) * 0.02f;
+				set(m.rightArm, w, x + shake, y - 0.12f, 0.12f);
+				set(m.leftArm, w, x - shake, y + 0.12f, -0.12f);
+				HipBend.pitch(m, w, -0.1f);
+				stand(m, w);
+			}
 			case NaniteForm.CLAWS -> { // left and right in turn, each from high outside to low inside
 				float n = (age - 4f) / EndoSymArsenal.CLAWS_EVERY + 1f;
 				boolean right = (int) Math.floor(n) % 2 == 0;

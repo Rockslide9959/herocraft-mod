@@ -28,6 +28,8 @@ public final class HulkbusterDisplay {
 	public static final float RACK_SCALE = 0.54f;
 	/** The body's height at scale 1 (blocks). */
 	public static final float HEIGHT = 3.0f;
+	/** The middle of its head above the ground, and the head's width (blocks), from hulkbuster_body.geo.json. */
+	private static final float HEAD_UP = 42f / 16f, HEAD_WIDE = 13.1f / 16f;
 
 	private static IronManSentryEntity stand;
 	/**
@@ -160,6 +162,33 @@ public final class HulkbusterDisplay {
 		float cx = (x0 + x1) / 2f;
 		float cy = (y0 + y1) / 2f;
 		com.projecthero.mod.client.gui.HudDoll.draw(g, x0, y0, x1, y1, own -> body(mc, own, cx, cy, scale, yawDeg));
+	}
+
+	/** v0.18.11: its head from the front, eyes lit, filling a {@code size} square ({@link SuitFace}). */
+	static void face(GuiGraphics g, int size) {
+		Minecraft mc = Minecraft.getInstance();
+		IronManSentryEntity s = stand(mc.level);
+		if (s == null) {
+			return;
+		}
+		dressed(s, ItemStack.EMPTY, com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID), true, () -> {
+			float scale = size / HEAD_WIDE;
+			PoseStack pose = g.pose();
+			pose.pushPose();
+			try {
+				pose.translate(size / 2f, size / 2f, 50f);
+				pose.scale(scale, scale, -scale);
+				pose.translate(0f, HEAD_UP, 0f);
+				pose.mulPose(new Quaternionf().rotateZ((float) Math.PI));
+				Lighting.setupForEntityInInventory();
+				MultiBufferSource.BufferSource buffers = g.bufferSource();
+				render(mc.level, pose, buffers, LightTexture.FULL_BRIGHT, 1.0f, 180f);
+				buffers.endBatch();
+			} finally {
+				pose.popPose();
+				Lighting.setupFor3DItems();
+			}
+		});
 	}
 
 	private static void body(Minecraft mc, GuiGraphics g, float cx, float cy, float scale, float yawDeg) {

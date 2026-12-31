@@ -148,7 +148,7 @@ public final class SuitEmergency {
 
 	/** May a suit come to {@code p} by itself right now? */
 	public static boolean allowed(ServerPlayer p) {
-		return p.isAlive() && TonyStark.hasPower(p) && !p.getAbilities().invulnerable && !p.isSpectator() && !p.isPassenger() && !IronManArmor.wearingAnyIronMan(p)
+		return p.isAlive() && !com.projecthero.mod.squad.SquadKnockdown.isKnocked(p) && TonyStark.hasPower(p) && !p.getAbilities().invulnerable && !p.isSpectator() && !p.isPassenger() && !IronManArmor.wearingAnyIronMan(p)
 				&& SentryLend.sentTo(p) == null && TransformArmourLock.activeSource(p) == null && !com.projecthero.mod.dampener.PowersOff.grounded(p)
 				&& Trials.teamOf(p) == null && !EraThreeCall.coming(p);
 	}

@@ -106,9 +106,9 @@ public final class EraThreeCommon {
 		return state == null ? 0L : state.abilityReadyAt.getOrDefault(suit + "/e3_lit_" + cell, 0L);
 	}
 
-	/** A worn Era III suit's reactor regen: the Starbound in the sun (x2). */
+	/** A worn Era III suit's reactor regen: the Starbound in the sun (x2) or under a roof (x0.5). */
 	public static float regenFactor(ServerPlayer p, String suitId) {
-		return EraThreeStarbound.SUIT.equals(suitId) ? EraThreeStarbound.regenFactor(p) : 1f;
+		return EraThreeStarbound.SUIT.equals(suitId) ? EraThreeStarbound.regenFactor(p) : EraFourGodkiller.SUIT.equals(suitId) ? GodkillerArsenal.regen(p) : 1f;
 	}
 
 	static boolean wearing(ServerPlayer p, String suit) {

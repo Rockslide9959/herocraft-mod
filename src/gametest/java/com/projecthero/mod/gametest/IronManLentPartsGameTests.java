@@ -58,6 +58,11 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 					: suit().stepKind() == IronManSentryEntity.STEP_PET && suit().stepperId() == dog.getId();
 		}
 
+		/** Where whoever gets it stands. */
+		Vec3 wearerAt() {
+			return h.absoluteVec(dog == null ? new Vec3(4.5, 2, 5.5) : new Vec3(4.5, 2, 6.5));
+		}
+
 		boolean idle() {
 			return !suit().isRemoved() && suit().phase() == IronManSentryEntity.PHASE_IDLE && suit().stepKind() == IronManSentryEntity.STEP_NONE;
 		}
@@ -164,7 +169,8 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 						dog ? "it climbs off the dog" : "it leaves them in parts");
 				h.assertTrue(dog || SentryLend.sentTo(c.friend()) == null && c.friend().getAttached(ModAttachments.LENT_SUIT) == null, "they are out of it");
 				h.succeedWhen(() -> {
-					h.assertTrue(c.idle() && c.suit().position().distanceTo(c.home) < 0.6 && c.suit().canLend(), "whole again where it stood");
+					EraThreeTestKit.rested(h, c.suit(), c.wearerAt(), "whole again, on guard near them");
+					h.assertTrue(c.idle() && c.suit().canLend(), "ready for the next one");
 					clean(c);
 					c.end();
 				});
@@ -221,13 +227,14 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 		toItsOwner(h, true);
 	}
 
-	/** Four parts are on when {@code what} happens; the suit has to end up whole, at home, and free. */
+	/** Four parts are on when {@code what} happens; the suit has to end up whole, on guard near them, and free. */
 	private static void cutShort(GameTestHelper h, boolean dog, java.util.function.Consumer<Case> what) {
 		Case c = start(h, EraThree.SENTINEL, dog);
 		once(h, () -> c.suit().partsForTests() >= 4, () -> {
 			what.accept(c);
 			h.succeedWhen(() -> {
-				h.assertTrue(c.idle() && c.suit().position().distanceTo(c.home) < 1.0 && c.suit().pieceCount() == 4, "whole, and home");
+				EraThreeTestKit.rested(h, c.suit(), c.wearerAt(), "whole, on guard near there");
+				h.assertTrue(c.idle(), "and free");
 				h.assertTrue(c.suit().partsForTests() == -1, "nothing in the air");
 				c.end();
 			});

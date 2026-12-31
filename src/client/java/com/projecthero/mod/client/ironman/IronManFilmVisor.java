@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.ironman;
 
+import com.projecthero.mod.client.gui.HudFlyIn;
 import com.projecthero.mod.ironman.suit.AttacheFilm;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
 import com.projecthero.mod.ironman.suit.PortableForm;
@@ -107,8 +108,9 @@ public final class IronManFilmVisor {
 			g.fill(in - 1, 0, in, ht, 0xFF5A606C);
 			g.fill(w - in, 0, w - in + 1, ht, 0xFF5A606C);
 		}
-		// the faceplate comes down over the eyes
-		if (h.plate() > 0.01f && h.wake() < 2f) {
+		// the faceplate comes down over the eyes, and stays black until the HUD's own start-up (HudFlyIn) opens the view
+		boolean held = h.wake() >= 2f && h.wake() < 9f && HudFlyIn.waiting(p);
+		if (h.plate() > 0.01f && (h.wake() < 2f || held)) {
 			int y = Math.round((ht + 6) * h.plate());
 			g.fill(0, 0, w, y, 0xFF07080B);
 			g.fill(0, y - 5, w, y - 2, 0xFF30343D);
@@ -119,7 +121,7 @@ public final class IronManFilmVisor {
 				int cx = w / 2 + s * w / 5;
 				g.fill(cx - sw / 2, sy, cx + sw / 2, sy + 10, 0x5059CDEB);
 			}
-		} else if (h.wake() >= 2f && h.wake() < 9f) {
+		} else if (h.wake() >= 2f && h.wake() < 9f && !HudFlyIn.covers()) {
 			// the display wakes: a bright line opens out from the middle, then the lines fade
 			float t = (h.wake() - 2f) / 7f;
 			int half = Math.round(ht * 0.5f * Mth.clamp(t * 2.2f, 0f, 1f));

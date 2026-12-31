@@ -41,7 +41,9 @@ public final class SentryDuty {
 		/** With its owner until the party is over. */
 		PARTY,
 		/** The party is over: it takes one that went down there home. */
-		CARRY
+		CARRY,
+		/** To somebody who is knocked down, to get them up again ({@link SentryRevive}). */
+		REVIVE
 	}
 
 	static final int NO_WAY = 200, LOAD = 192, REST = 40;
@@ -140,9 +142,37 @@ public final class SentryDuty {
 		return d;
 	}
 
+	/** To {@code p}, who is down; then what it did before. */
+	static SentryDuty revive(ServerPlayer p, IronManSentryEntity s) {
+		SentryDuty d = new SentryDuty(Job.REVIVE, "", p.position(), 0f, IronManSentryEntity.REGULAR);
+		d.whom = p.getUUID();
+		d.before = s.duty() != null && s.duty().job == Job.PARTY ? s.duty() : wasDoing(s);
+		d.until = d.before.until;
+		return d;
+	}
+
+	/** Is it on its way to {@code downed}, or with them? */
+	boolean revives(java.util.UUID downed) {
+		return job == Job.REVIVE && downed.equals(whom);
+	}
+
+	/** Its palm is on somebody's chest. */
+	boolean kneels() {
+		return job == Job.REVIVE && step == REACH && stepTicks >= SentryRevive.KNEEL_TICKS;
+	}
+
 	/** At the party or on its business: empty or destroyed it falls. */
 	boolean heavyDuty() {
-		return job == Job.PARTY || job == Job.CARRY;
+		return job == Job.PARTY || job == Job.CARRY || partyRevive();
+	}
+
+	private boolean partyRevive() {
+		return job == Job.REVIVE && before != null && before.job == Job.PARTY;
+	}
+
+	/** Is it at the party {@code id}, fighting or seeing to somebody there? */
+	public boolean partyOf(long id) {
+		return (job == Job.PARTY || partyRevive()) && until == id;
 	}
 
 	/** The party this one is at (or was). */
@@ -188,7 +218,7 @@ public final class SentryDuty {
 
 	/** Is this how it stands from now on, so that a suit gone to charge comes back to it? */
 	boolean lasting() {
-		return job != Job.FETCH && !heavyDuty();
+		return job != Job.FETCH && job != Job.REVIVE && !heavyDuty();
 	}
 
 	/** Has it still a way to go (or its hands full)? On its rounds it is at anybody's service. */
@@ -216,6 +246,7 @@ public final class SentryDuty {
 			case FETCH -> fetch.tick(s, level);
 			case PARTY -> party(s, level, owner);
 			case CARRY -> carrying(s, level, owner);
+			case REVIVE -> reviving(s, level);
 		};
 	}
 
@@ -400,6 +431,62 @@ public final class SentryDuty {
 		return true;
 	}
 
+	// ------------------------------------------------------------------ somebody who is down
+
+	/** How far they were from the place it kneels at when that was chosen. */
+	private double spotReach;
+
+	private boolean reviving(IronManSentryEntity s, ServerLevel level) {
+		stepTicks++;
+		ServerPlayer p = level.getPlayerByUUID(whom) instanceof ServerPlayer x && x.isAlive() ? x : null;
+		if (p == null || !com.projecthero.mod.squad.SquadKnockdown.isKnocked(p) || !SentryRevive.mine(s, p)) {
+			s.kneeling(false);
+			done(s, level, null); // they are up, or gone
+			return true;
+		}
+		if (step == REACH) {
+			if (!SentryRevive.reaches(s.position(), p, spotReach)) { // (they crawled off)
+				s.kneeling(false);
+				spotReach = 0;
+				step(GO);
+				return true;
+			}
+			s.standStill();
+			if (!SentryRevive.stands(level, s, s.position())) {
+				s.hang();
+			}
+			s.turnTo(facing(s.position(), p.position()));
+			SentryRevive.hum(s, stepTicks);
+			return true;
+		}
+		if (spotReach == 0 || ticks % 10 == 0 && !SentryRevive.reaches(spot, p, spotReach)) {
+			Vec3 at = SentryRevive.spot(level, s, p);
+			if (at == null) {
+				return lostWay(s, level, p);
+			}
+			spot = at;
+			spotReach = SentryRevive.reachFrom(spot, p);
+		}
+		int got = fly(s, level);
+		if (got < 0) {
+			return lostWay(s, level, p);
+		}
+		if (got > 0 && SentryRevive.reaches(spot, p, spotReach)) {
+			s.standAt(spot, facing(spot, p.position()), IronManSentryEntity.REGULAR);
+			s.kneeling(true);
+			step(REACH);
+		}
+		return true;
+	}
+
+	/** Another one may try. */
+	private boolean lostWay(IronManSentryEntity s, ServerLevel level, ServerPlayer p) {
+		s.reviveAgainAt(level.getGameTime() + SentryRevive.NO_WAY);
+		SentryRevive.over(p);
+		done(s, level, null);
+		return true;
+	}
+
 	// ------------------------------------------------------------------ a fallen one home
 
 	private void step(int to) {
@@ -549,6 +636,10 @@ public final class SentryDuty {
 			t.putUUID("Whom", whom);
 			t.putInt("Step", step == REACH ? GO : step == RISE || step == SET ? HAUL : step);
 		}
+		if (job == Job.REVIVE && whom != null) {
+			t.putUUID("Whom", whom);
+			t.putLong("Until", until);
+		}
 		if (fetch != null) {
 			fetch.save(t);
 		}
@@ -583,6 +674,12 @@ public final class SentryDuty {
 					}
 					d.whom = t.getUUID("Whom");
 					d.step = net.minecraft.util.Mth.clamp(t.getInt("Step"), GO, FREE);
+				}
+				if (j == Job.REVIVE) {
+					if (!t.hasUUID("Whom")) {
+						return null;
+					}
+					d.whom = t.getUUID("Whom");
 				}
 				d.before = t.contains("Before") ? load(t.getCompound("Before")) : null;
 				return d;

@@ -23,7 +23,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * v0.18.11 the Extremis virus (docs/EXTREMIS_PLAN.md): an upgrade of the Tony Stark power, saved with it ({@link TonyStarkState#extremis}),
  * kept through death and lost only with the power. It heals him slowly out of fights, and makes the Mk XVI Extremis the best suit there is:
- * Resistance IV, a quarter more damage, the fastest flight, and it heals him and repairs itself even in a fight. A Power Dampener or an EMP
+ * Resistance IV, a quarter more damage, the fastest flight, and it heals him even in a fight and slowly mends itself up to 60%. A Power Dampener or an EMP
  * cuts the link ({@link #active}): no bonuses until it is over.
  */
 public final class Extremis {
@@ -35,8 +35,9 @@ public final class Extremis {
 	/** Out of fights: health every {@link #HEAL_EVERY} ticks. In the suit twice as much, and half of that in a fight. */
 	public static final float HEAL = 1f;
 	public static final int HEAL_EVERY = 40;
-	/** The suit's integrity a second, in a fight and out of one. */
-	public static final float REPAIR_FIGHT = 8f, REPAIR_CALM = 30f;
+	/** The worn suit mends itself (user, v0.18.11): this share of its whole integrity every {@link #REPAIR_EVERY} ticks (3.5 s), in a fight or not, and never past {@link #REPAIR_UP_TO}. */
+	public static final float REPAIR = 0.01f, REPAIR_UP_TO = 0.6f;
+	public static final int REPAIR_EVERY = 70;
 	/** How long each helping of Regeneration I lasts; it is renewed at half. */
 	public static final int REGEN_TICKS = 300;
 	/** An EMP cuts the link this long. */
@@ -143,18 +144,18 @@ public final class Extremis {
 		if (p.tickCount % 20 == 0 && p.isAlive() && has(p) && !PowersOff.off(p)) {
 			regenerate(p);
 		}
+		if (p.tickCount % REPAIR_EVERY == 0 && p.isAlive() && SUIT.equals(IronManArmor.wornSuitId(p)) && active(p)) {
+			float now = IronManEnergy.integrity(p, SUIT), max = IronManEnergy.maxIntegrity(SUIT), upTo = max * REPAIR_UP_TO;
+			if (now < upTo) {
+				IronManEnergy.setIntegrity(p, SUIT, Math.min(upTo, now + max * REPAIR));
+			}
+		}
 		if (p.tickCount % 20 != 0 || !p.isAlive() || !active(p)) {
 			return;
 		}
 		boolean calm = IronManIntegrity.outOfCombat(p), suited = SUIT.equals(IronManArmor.wornSuitId(p));
 		if (p.getHealth() < p.getMaxHealth() && (calm || suited) && (p.tickCount % HEAL_EVERY == 0 || calm && suited)) {
 			p.heal(HEAL);
-		}
-		if (suited) {
-			float now = IronManEnergy.integrity(p, SUIT), max = IronManEnergy.maxIntegrity(SUIT);
-			if (now < max) {
-				IronManEnergy.setIntegrity(p, SUIT, Math.min(max, now + (calm ? REPAIR_CALM : REPAIR_FIGHT)));
-			}
 		}
 	}
 }

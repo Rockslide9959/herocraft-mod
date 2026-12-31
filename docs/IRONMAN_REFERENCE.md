@@ -281,12 +281,32 @@ drains `damage × 18`.
 ## 12. Iron Man HUD
 
 `IronManHud` (client) — shown only with the Tony Stark power **and** a valid Iron Man helmet worn.
-Removing the helmet drops the readout (unarmoured you get the CALL ARMOUR chip + the Phoenix timer).
+Removing the helmet drops the readout; without one the small suit panel (`SentryPanel`, below) shows instead.
+
+**v0.18.11 -- the HUD flies in** (user: "when suiting up into an iron man suit can you make the HUD fly onto the screen like piece by piece").
+`HudFlyIn`: one wrapper round the drawing below, not a second HUD. `HudFlyIn.piece(g, kind, i, box, atOnce, draw)` moves, turns, shrinks and
+fades what `draw` draws (four see-through copies trail it) and just runs it when nothing plays. **A new part of the HUD goes through `piece`** (its
+kinds and start times are the `Piece` enum), and sets the draw colour's alpha to `HudFlyIn.alpha()` if it sets the colour itself.
+- Order (seconds): eyes light 0, the view opens .45, curved lines .7, rim .75, reticle 1.0, heading 1.45, figure 1.75, bars 2.0, parts / notes 2.3,
+  pills 2.4, keys 2.45 + .1 each, target card 2.6, meters 2.7; over at 3.5. The black round the eyes only in first person. Mark I in amber.
+- When: `sense` arms it while no helmet is on, a suit-up has the helmet dark, or another Mark's helmet comes on; `tick` starts it when the helmet
+  is shut, sealed and lit (at most 80 ticks later). Never on H, a relog, a respawn or a change of dimension (40 ticks of grace for a new body), nor
+  for the suit left on under a Hulkbuster that comes off. In a Gantry or attache film `IronManFilmVisor` holds its dark plate until it takes over.
+- Warnings (integrity under 35%, brownout, overheated, overload, the altitude line) are there at once; 0 integrity stops it.
+
+**v0.18.11 -- the suit panel** (`SentryPanel`; user: "maybe just acronyms and percentages", then picked "One line" of three): top right,
+as wide as what is in it, 13 high, no bars: the suit's face, `DEF` (or the wearer's name), `I 100%`, `P 100%`, `H` while H does something, on a
+dark plate over a thin line: cyan its mode, orange defending itself or no way in, red not powered, green worn. Values amber under 60%, red under
+30%. P only for a suit that runs on it while it stands (the Sentry Age and later) or one somebody wears. A second small line only for NO WAY IN,
+OUT OF POWER (CHARGING), BROKEN: NEEDS IRON, DESTROYED, POWERED DOWN, the Mk XII's cloak and Shift+H for a lent suit; a parked Hulkbuster's little body only with a part broken.
+No suit standing but one H can bring: its face and H (`IRON_MAN_H_SUIT`, `IronManSuitCall.nextSuit`; a plain helmet when H opens the list).
+- `SuitFace`: the real helmet from the front, drawn once into a picture (`HudDoll.picture`), cut out, averaged to the exact screen pixels, kept.
 
 **v0.17.7 -- concept "A · JARVIS visor (movie look)"** (the user's pick; current layout). Code: `IronManHud` (data, rows,
 pills, key column) + `IronManVisorHud` (drawing) + `IronManUiLayout.VISOR_*` (numbers).
 
-* **Visor** (faceplate closed, Mark II and up; `IronManVisorHud.visorArcs`): curved dark edges top and bottom (2 px at the
+* **Visor** (faceplate closed, Mark II and up; `IronManVisorHud.visorArcs`): curved dark edges top and bottom, since v0.18.11 one
+  even dark up to the rim (25% in the middle, 75% in the corners; Cyborg keeps the old fade) (2 px at the
   middle, ~1/7 of the screen in the corners, so the hotbar stays clear) with a faint cyan rim, thin cyan side arcs bowing in
   at mid-height. Rims blink red while the suit is offline. Mark I keeps its heavier amber eye-slit band (`retroVisor`).
 * **Telemetry strip** (`telemetry`): ALT, heading (`HDG 274° W`) and SPD laid along a shallow arc across the top centre,
@@ -5271,6 +5291,7 @@ Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`
 
 User: "change how the player enters and exits the suit in sentry mode please and how the suit opens and closes around the player
 aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VIII, IX, XI-XV); the Hulkbuster keeps its climb.
+* **How it moves now:** "The approved step-in and step-out films" at the end of this file. The older numbers here (14 plates, the lit frame) are history.
 * **Plates** (`SentryPlates`, 14 of them, one clock): faceplate, helmet, chest, belly, upper arms, forearms, thighs, shins, boots.
   Open in 14 ticks (faceplate lifts first), shut in 25 (arms, legs, chest, belly, helmet up from behind with the face showing, a
   pause, faceplate last). Drawn by `SentryFrontPlates`: the suit's own boxes cut into a standing back shell and hinged front plates,
@@ -5281,7 +5302,7 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   the nearer of front and back, the other if that one has a wall or a drop, and only then `turnToRoom`. Synced as `back()`. The back opens
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
-  Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
+  Out is the front (the back with an enemy in front of them), and a rescue, a mid-air catch and a lent suit always open at the front.
 * **Called with H, sent to a friend, or Defense's rescue** (user: "the suit should fly to the player and open up in front or behind and then
   fly onto them tracking their movements and then close on them, it shouldnt slow the player down"): nobody is walked, held, turned or slowed.
   `entity/SentryFlyOn` is the one sum for all three, run by the server and by every client from the wearer's own place: within 5.5 blocks with
@@ -5348,7 +5369,7 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 * Boots: 6 ticks above the ground, or after 16 ticks with none near -> normal flight. Holding sneak: it drops and lands (the fall landing).
   No charge: lands on its feet, no fall damage as ever in a suit.
 * Client: drawn from the owner's own drawn place (`catchOffset`), both turned over by `IronManCatchTumbleMixin`; no roll in first person.
-* The faceplate has its own clock in a catch (`SentryPlates.stepCatch`): it starts to drop as the helmet closes and is home two ticks before
+* The faceplate has its own clock in a catch (`SentryPlates.at(.., catching)`): it starts to drop as the helmet closes and is home two ticks before
   the suit is worn. On the ordinary clock it had barely started, and the worn helmet jumped shut in one tick. The catch is no longer for it.
 * `SentryCatch.divePlace`: the suit rides along with its owner's fall but never sinks below where it set out from. Before, a drop of about 150
   blocks pushed a standing suit into the ground on the first tick; it gave up, tried again and so on until the player died.
@@ -5402,8 +5423,8 @@ you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
   true, a second quick tap of Shift + H opens the power selector out of a suit, and a stacked Symbiote waits for the key.
-- The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
-- CALL ARMOUR shows only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
+- The suit panel shows H and, under it, Shift+H SENTRY MODE while a suit is out.
+- H stands in the panel only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
   `IRON_MAN_H_CALLS`), with or without Micro-Repeaters: not for a carried suit, one too low on charge or one already on its way.
 - The squad locator bar keeps out of the suit HUD: under the heading strip and boss bars, right of the suit block, shorter or moved aside on a
   narrow screen (`SquadLocatorBarHud.place`, which reads `IronManHud.topEdge`). The sentry panel starts under the effect icons and that bar.
@@ -6081,7 +6102,7 @@ User: "make the player take the reduced damage ... and then have the armour take
 
 * **Mitigation** (`SuitDefence`: armour, toughness, Resistance) is the wearer's. **Integrity** loses the hit as it was before all of it: `LivingEntityIronManHullMixin` keeps the amount that goes into `getDamageAfterArmorAbsorb` and hands it to `IronManDamage.wearHull`, `Nanites.pay` or a sent suit's `wornHit`, once per hit, after invulnerability frames, blocking and everything that cancels a hit. What an Energy Shield, a brace or the radiation shielding stops outright is no part of it. Falls, drowning, hunger, the void and `/kill` cost no integrity.
 * `SuitDefence.Row.wear` is gone and `IronManDamage.hullShare` is 1 for every suit. Nanotech pays full hit / `stoppedPerNanite`. The Hulkbusters are unchanged (they always took the whole hit).
-* **Times** (`IronManEnergy`), the same for every Mark: Suit Platform / Gantry 4 min (`PLATFORM_CHARGE_SECONDS`), worn and standing in Stay / Defense 6 min (`WORN_CHARGE_SECONDS`), powered down 1% every 3 s (`POWERED_DOWN_CHARGE_SECONDS`), a full repair 10 min (`REPAIR_SECONDS`), nanotech regrowth too. A standing suit asks `standingEnergyPerSecond(suitId, poweredDown)`. The Mk VIII and Starbound still charge x2 in sunlight; nothing is slower than 6 minutes. An Era I rack without a Gantry near it charges at the worn rate and repairs nothing. A Hulkbuster with a broken chest does not recharge.
+* **Times** (`IronManEnergy`), the same for every Mark: Suit Platform / Gantry 4 min (`PLATFORM_CHARGE_SECONDS`), powered down 1% every 3 s (`POWERED_DOWN_CHARGE_SECONDS`), a full repair 10 min (`REPAIR_SECONDS`), nanotech regrowth too. A standing suit asks `standingEnergyPerSecond(suitId, poweredDown)`. **Worn, and standing in Stay / Defense, each suit has its own flat rate** (user, later the same day: "lower the worn energy recharge to the old numbers again"; for a few hours it was 6 minutes for all): Mk I 1 a second, II 1.5, III and IV 2, V 2.5, VI 6, VII to X 2.5, XI to XIII and XV 3, XIV 3.5, XVI 3.5, XVII 3.8, XVIII 4, XIX 4.4, XX 4.8 (`energyRegen`, `EraThree` / `EraFour` `Def.regen`). Worn, the Mk VIII is x2 in sunlight and x0.5 at night, the Starbound x2 in sunlight and x0.5 under a roof. A worn suit on the Gantry floor still gets the platform's 4 minutes. An Era I rack without a Gantry near it charges at the worn rate and repairs nothing. A Hulkbuster with a broken chest does not recharge.
 * **No suit repairs in a Hulkbuster** (`HulkbusterHealth.refusesRepairs`, any piece worn): Suit Repair Kit, iron on standing and crated suits. Veronica's parts still work.
 * **Death without keepInventory** (`gear/KeptOnDeath`, attachment `kept_on_death`): Stark Gear, a suit folded into a chest unit (`NanoUnit`, `EraFourUnit`) and the suit under a Hulkbuster go back into the inventory on respawn, or to the player's feet if it is full (those never despawn). Before, they dropped where the player died. With keepInventory they stay where they are. Worn armour drops as ever.
 * **Enemies through blocks** (`IronManAbilities.keepHighlightOn`, every tick of a running suit with its helmet on): the automatic highlight was limited to a saved mark number of 3 and up, which left out the shown Mk I, II and VI; and a blackout switched it off for good on every Mark. Still private to the wearer (`IronManHighlight`).
@@ -6145,5 +6166,27 @@ All of it in `ironman/entity`: `IronManSentryEntity`, `SentryBody`, `SentryGuard
   and in the air, and `FlightDoors` shuts them behind it. The planner counts such a door as 6 blocks of detour (`FlightGrid.HINGE`), so a real opening nearby still wins. Glass panes,
   leaves, webs and plants as for the Micro-Repeater parts. When it has really looked and found no way (5 to 10 s), it hops: gone in a puff of its thrusters, back on the nearest free
   spot by its owner (`openNear`, `hop`), once a call; the same home, back to its post and after a lend. Whole suits are never refused as shut in; loose parts still are.
+* **Getting people up** (`SentryRevive`, job `SentryDuty.Job.REVIVE`): `SquadKnockdown.wouldKnock` also says yes if a suit can help: the owner's own in Stay or Defense within
+  32 blocks, or any suit at a running House Party within 64 for its owner and their squadmates. Needs: 25% charge, powered, not broken, closed, no Hulkbuster, 5 minutes since its last time
+  (a time on its chestplate, so racking it changes nothing), and an owner whose powers are not off. Nearest first, one for each who is down. It drops what it does (not a carry or a
+  fetch), flies to a spot beside them (doors as ever; no way = it hops; no room = just outside the gap, up to 6 blocks), kneels, and counts as one reviver: 600 units at 6 a tick.
+  It pays the 25% when they are up, and goes back to the party, its post, or rests there. If it breaks, another one goes. Tests: `IronManSuitReviveGameTests`.
 * **Charge**: every suit with modes stands on its real reactor (the Mk VI to IX were always full before). Empty to full in 360 s in Stay and Defense, 300 s powered down, nothing
   in the air. A shot costs 0.3%, a second of flight 0.1%. No mode costs anything by itself.
+
+### The approved step-in and step-out films (v0.18.11, user: "Use all the new iron man preview suitup animations in game")
+
+For every suit made of plates with Sentry Mode. Nanotech suits and both Hulkbusters keep their own. No glint, no flash.
+* `SentryPlates`: 15 plates, both sides of the body on one clock. `at(plate, from, opening, clock, back, lead, catching)` is the whole motion: a soft start, a small bounce at each
+  end, from wherever the plate was. Opening 14 ticks, shutting 25 (boots, arms and legs, chest, belly, then the faceplate; opened at the back, the doors behind the ears last); `lastShut` = when the eyes come on.
+* `SentryMoves`: the six films as tables of key poses, suit and wearer apart: `BEHIND`, `WALK_IN`, `AIR`, `OUT_FRONT`, `OUT_BACK`, `STRIDE`; and from game ticks to the film's seconds.
+* `SentryFrontPlates` draws them: arms in three leaves under a lifting shoulder cap, the chest a folding door of two leaves a side, the belly three strips a side, two leaves a leg, the
+  boot's front folding down, the shoulder cap tipping outwards. The helmet opens only on the side they come through (front: the faceplate, up on the brow; back: two doors behind the ears), never at the top (user). `SentryCuts` has every cut and hinge: a hinge lies on the edge the plate shares with the shell, and `join` closes the sliver between the suit's two skins (user: no gaps); a gametest checks it. A plate off its seat has an edge and a dark inner side. `drag` pushes open plates round with the suit's speed.
+* **In.** Called: from behind it comes in already opening and takes you in your stride (`BEHIND`; also always when you are in the air and there is room). It comes down in front, back
+  open, only if you have stood still for 12 ticks: then you walk in (`letWalkIn`), and in third person you turn round once it has shut. Step away and it comes after you instead.
+  Falling: the catch (`AIR`), with its three moves as before.
+* **Out** (`deploy`): moving faster than 0.08 blocks a tick, `stride`: you are never held, it takes one more step and stands guard there (`SentryFlyOn.stride`). Standing: out of the front,
+  mask first, the suit shutting from the feet up. With an enemy within 12 blocks in front of you, in sight, and room behind: out of the back, and the suit raises its palm.
+* Your own arms are left alone while you hit or use something, and nothing turns or slows you in first person.
+
+**Films:** `docs/screenshots/v0.18.11/suit_steps/`. **Tests:** `IronManFrontEntryGameTests`, `IronManMidAirCatchGameTests`.

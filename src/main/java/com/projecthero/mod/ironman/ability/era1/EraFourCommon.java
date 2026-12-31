@@ -29,6 +29,7 @@ public final class EraFourCommon {
 		ServerTickEvents.END_SERVER_TICK.register(EraFourCommon::serverTick);
 		EraFourExtremis.initialize();
 		ExtremisArsenal.initialize();
+		ExtremisPlateArsenal.initialize();
 		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> !(e instanceof ServerPlayer p
 				&& EraFourGodkiller.drinksLightning(p, source)));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -37,12 +38,14 @@ public final class EraFourCommon {
 			EraFourHold.forget(p);
 			EraFourExtremis.forget(p);
 			ExtremisArsenal.forget(p);
+			ExtremisPlateArsenal.forget(p);
 			EraFourBleedingEdge.forget(p);
 			EraFourEndoSym.forget(p);
 			EndoSymArsenal.forget(p);
 			EndoSymMoves.forget(p);
 			EraFourModelPrime.forget(p);
 			EraFourGodkiller.forget(p);
+			GodkillerArsenal.forget(p);
 		});
 	}
 
@@ -51,12 +54,14 @@ public final class EraFourCommon {
 		EraFourHold.clear();
 		EraFourExtremis.clear();
 		ExtremisArsenal.clear();
+		ExtremisPlateArsenal.clear();
 		EraFourBleedingEdge.clear();
 		EraFourEndoSym.clear();
 		EndoSymArsenal.clear();
 		EndoSymMoves.clear();
 		EraFourModelPrime.clear();
 		EraFourGodkiller.clear();
+		GodkillerArsenal.clear();
 	}
 
 	private static void serverTick(MinecraftServer server) {
@@ -80,6 +85,7 @@ public final class EraFourCommon {
 		EndoSymMoves.tick(p);
 		EraFourModelPrime.tick(p);
 		EraFourGodkiller.tick(p);
+		GodkillerArsenal.tick(p);
 	}
 
 	/** Forms {@code kind} out of {@code nanites} for {@code ticks} (0 = until {@link #unform}). Check {@link Nanites#can} first. */
@@ -106,6 +112,7 @@ public final class EraFourCommon {
 		EndoSymMoves.release(p);
 		EraFourModelPrime.release(p);
 		EraFourGodkiller.release(p);
+		GodkillerArsenal.release(p);
 		IronManArmoury.collapseShield(p);
 	}
 

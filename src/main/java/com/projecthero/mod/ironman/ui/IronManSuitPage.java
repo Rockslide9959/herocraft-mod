@@ -560,7 +560,7 @@ public final class IronManSuitPage {
 			out.add(bullet(Component.translatable(P + "passive.shield", at[0], at[1], fmt(suit.maxIntegrity()))));
 		}
 		if (suit.hasReactor()) {
-			out.add(bullet(Component.translatable(P + "passive.reactor", fmt(suit.energyCapacity()), com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS / 60, com.projecthero.mod.ironman.IronManEnergy.PLATFORM_CHARGE_SECONDS / 60)));
+			out.add(bullet(Component.translatable(P + "passive.reactor", fmt(suit.energyCapacity()), fmt(suit.energyRegenPerSecond()), com.projecthero.mod.ironman.IronManEnergy.PLATFORM_CHARGE_SECONDS / 60)));
 		}
 		if (suit.manualFlight()) {
 			out.add(bullet(suit.sprintFlight() && suit.flightSprintBps() > suit.flightNormalBps()

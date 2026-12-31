@@ -29,7 +29,54 @@ final class NaniteArsenalShapes {
 	}
 
 	static boolean twoArms(int kind) {
-		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.CLAWS || kind == NaniteForm.TASERS || kind == NaniteForm.GRAB || kind == NaniteForm.TWIN_CANNONS;
+		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.CLAWS || kind == NaniteForm.TASERS || kind == NaniteForm.GRAB || kind == NaniteForm.TWIN_CANNONS || kind == NaniteForm.BUSTER_FISTS || kind == NaniteForm.PULSE_HANDS || kind == NaniteForm.TRI_BEAM;
+	}
+
+	/** The Hulkbuster form: thick plates over the whole suit, on every part of the body. */
+	static void buster(PoseStack pose, MultiBufferSource buffers, int light, net.minecraft.client.model.PlayerModel<?> model, Look l) {
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		pose.pushPose();
+		model.body.translateAndRotate(pose);
+		box(pose, vc, -5.6f, -0.6f, -4.2f, 5.6f, 7.4f, 4.4f, l.plate(), light);
+		box(pose, vc, -4.8f, 7.4f, -3.4f, 4.8f, 11.6f, 3.4f, l.dark(), light);
+		box(pose, vc, -5.8f, 1.2f, -4.4f, -2.6f, 5.8f, -4.1f, l.dark(), light);
+		box(pose, vc, 2.6f, 1.2f, -4.4f, 5.8f, 5.8f, -4.1f, l.dark(), light);
+		box(pose, vc, -1.5f, 2f, -4.6f, 1.5f, 5f, -4.1f, l.glow(), FULL);
+		for (int s = -1; s <= 1; s += 2) { // the big shoulders and the jets behind them
+			side(pose, vc, s, 4.6f, -2.6f, -3.8f, 9.8f, 2.6f, 3.8f, l.plate(), light);
+			side(pose, vc, s, 5.2f, -3.2f, -2.6f, 9.2f, -2.6f, 2.6f, l.dark(), light);
+			side(pose, vc, s, 9.8f, -1f, -1.2f, 10f, 1.4f, 1.2f, l.glow(), FULL);
+			side(pose, vc, s, 1.4f, 0.4f, 4.4f, 4.6f, 6.6f, 6.4f, l.dark(), light);
+			side(pose, vc, s, 2f, 6.6f, 4.8f, 4f, 7f, 6f, l.glow(), FULL);
+		}
+		pose.popPose();
+		for (int s = -1; s <= 1; s += 2) {
+			pose.pushPose();
+			(s > 0 ? model.rightLeg : model.leftLeg).translateAndRotate(pose);
+			box(pose, vc, -3f, 0.5f, -3f, 3f, 5.4f, 3f, l.dark(), light);
+			box(pose, vc, -3.5f, 5.4f, -3.5f, 3.5f, 10.6f, 3.3f, l.plate(), light);
+			box(pose, vc, -3.8f, 10.2f, -4.4f, 3.8f, 12.1f, 3.6f, l.plate(), light);
+			box(pose, vc, -1f, 6.4f, -3.7f, 1f, 8.4f, -3.4f, l.glow(), FULL);
+			pose.popPose();
+			pose.pushPose();
+			(s > 0 ? model.rightArm : model.leftArm).translateAndRotate(pose);
+			pose.translate(s > 0 ? 0 : 2 * PX, 0, 0);
+			busterArm(pose, buffers, light, l, s);
+			pose.popPose();
+		}
+	}
+
+	/** Arm space. */
+	static void busterArm(PoseStack pose, MultiBufferSource buffers, int light, Look l, int s) {
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		box(pose, vc, -3.8f, 1.6f, -2.9f, 1.8f, 5f, 2.9f, l.dark(), light);
+		box(pose, vc, -4.8f, 5f, -3.8f, 2.8f, 10.4f, 3.8f, l.plate(), light);
+		box(pose, vc, -5f, 6.6f, -1f, 3f, 7.6f, 1f, l.glow(), FULL);
+		box(pose, vc, -4.2f, 10.4f, -3.2f, 2.2f, 13.6f, 3.2f, l.dark(), light);
+		for (int i = 0; i < 4; i++) {
+			box(pose, vc, -4.3f, 13f, -3f + i * 1.55f, 1.4f, 14.4f, -1.75f + i * 1.55f, l.plate(), light);
+		}
+		box(pose, vc, s * 2.6f - 1.8f, 10.8f, -4.6f, s * 2.6f - 0.2f, 13.6f, -3.2f, l.plate(), light);
 	}
 
 	/** A round bar along the arm: three boxes turned against each other. */
@@ -214,6 +261,106 @@ final class NaniteArsenalShapes {
 				tube(pose, vc, end - 1.4f - kick, end + 0.8f - kick, 3.8f * k, l.plate(), light, 0);
 				tube(pose, vc, end + 0.7f - kick, end + 1f - kick, 2.4f * k, 0xFF4A34, FULL, 0);
 			}
+			case NaniteForm.BUSTER_FISTS -> {
+				float w = 3f + 5f * k, end = 10f + 11f * k;
+				box(pose, vc, -1f - w * 0.7f, 1f, -w * 0.7f, -1f + w * 0.7f, 6f, w * 0.7f, l.dark(), light);
+				box(pose, vc, -1f - w * 0.85f, 5f, -w * 0.85f, -1f + w * 0.85f, 11f, w * 0.85f, l.plate(), light);
+				for (int i = -1; i <= 1; i += 2) { // pistons down both sides
+					box(pose, vc, -1f + i * w * 0.95f - 0.7f, 3f, -0.9f, -1f + i * w * 0.95f + 0.7f, 12f, 0.9f, 0xB8BEC8, light);
+				}
+				box(pose, vc, -1f - w, 11f, -w, -1f + w, end, w, l.dark(), light);
+				for (int i = 0; i < 4; i++) {
+					float z = -w + w * 0.5f * i;
+					box(pose, vc, -1f - w * 0.95f, end - 0.5f, z + 0.25f, -1f + w * 0.6f, end + 2.6f * k, z + w * 0.5f - 0.25f, l.plate(), light);
+				}
+				box(pose, vc, -1f - w - 0.15f, 12.5f, -w * 0.35f, -1f + w + 0.15f, end - 2f, w * 0.35f, l.glow(), FULL);
+				box(pose, vc, -1f - w * 0.35f, 12.5f, -w - 0.15f, -1f + w * 0.35f, end - 2f, w + 0.15f, l.glow(), FULL);
+			}
+			case NaniteForm.GUN_ARM -> { // square and heavy, with a slide that jumps back at every shot
+				float end = 10f + 12f * k, kick = age < 6 ? 0f : (float) Math.max(0.0, 1.0 - (age - 6) % com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal.GUN_EVERY / 2.5) * 2.4f;
+				box(pose, vc, -4.4f, 2.5f, -3.4f, 2.4f, 10f, 3.4f, l.plate(), light);
+				box(pose, vc, -4.6f, 4f, -1.2f, 2.6f, 8.4f, 1.2f, l.glow(), FULL);
+				box(pose, vc, -3.6f, 10f, -2.6f, 1.6f, end - 3f, 2.6f, l.dark(), light);
+				box(pose, vc, -4.1f, 11f - kick, 0.4f, 2.1f, end - 2f - kick, 3.4f, l.plate(), light);
+				box(pose, vc, -2.6f, end - 3f, -1.6f, 0.6f, end + 1.5f, 1.6f, l.dark(), light);
+				box(pose, vc, -1.9f, end + 1.5f, -0.9f, -0.1f, end + 1.8f, 0.9f, l.glow(), FULL);
+			}
+			case NaniteForm.PULSE_HANDS -> {
+				tube(pose, vc, 4f, 9.4f, 3f, l.dark(), light, 0);
+				for (int i = 0; i < 3; i++) { // three open rings before the palm, small to large
+					float r = (1.8f + i * 1.1f) * k, y = 10.6f + i * 2.2f * k;
+					for (int j = 0; j < 8; j++) {
+						float a = j * Mth.PI / 4 + (float) age * 0.15f * (i % 2 == 0 ? 1 : -1), x = -1f + r * Mth.cos(a), z = r * Mth.sin(a);
+						box(pose, vc, x - 0.45f, y, z - 0.45f, x + 0.45f, y + 0.6f, z + 0.45f, l.glow(), FULL);
+					}
+				}
+			}
+			case NaniteForm.LIGHT_LANCE -> {
+				box(pose, vc, -3.6f, 5f, -2.6f, 1.6f, 10f, 2.6f, l.plate(), light);
+				for (int i = 0; i < 4; i++) { // the guard: four plates that spread like petals
+					pose.pushPose();
+					pose.translate(-PX, 10f * PX, 0);
+					pose.mulPose(Axis.YP.rotationDegrees(90f * i));
+					pose.mulPose(Axis.XP.rotationDegrees(50f * k));
+					box(pose, vc, -1.4f, 0f, 1.2f, 1.4f, 6f * k, 1.9f, l.plate(), light);
+					pose.popPose();
+				}
+				float len = 36f * k;
+				for (int i = 0; i < 4; i++) {
+					float h = 1.5f - i * 0.36f;
+					box(pose, vc, -1f - h, 10f + len * i / 4f, -h, -1f + h, 10f + len * (i + 1) / 4f, h, l.glow(), FULL);
+				}
+				box(pose, vc, -1.22f, 10f, -0.22f, -0.78f, 13f + len, 0.22f, 0xFFFFFF, FULL);
+			}
+			case NaniteForm.BOW -> { // it stands across the fist; the string goes back with the draw
+				float pull = Mth.clamp((float) age / com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal.BOW_FULL_TICKS, 0f, 1f) * 7f * k;
+				box(pose, vc, -3.3f, 6f, -2.4f, 1.3f, 9.6f, 2.4f, l.dark(), light);
+				box(pose, vc, -1.8f, 9.6f, -2f, -0.2f, 13.4f, 2f, l.plate(), light);
+				for (int i = -1; i <= 1; i += 2) {
+					float ly = 12.5f, lz = i * 2f;
+					for (int j = 0; j < 5; j++) {
+						float z0 = i * (2f + j * 3f * k), z1 = i * (2f + (j + 1) * 3f * k), y = 12.8f - j * j * 0.45f * k - pull * 0.08f * j;
+						box(pose, vc, -1.6f, y - 1f, Math.min(z0, z1), -0.4f, y + 0.6f, Math.max(z0, z1), j == 0 ? l.plate() : l.glow(), j == 0 ? light : FULL);
+						ly = y;
+						lz = z1;
+					}
+					for (int j = 0; j < 6; j++) { // half the string
+						float t = j / 6f, y = Mth.lerp(t, ly, 5.6f - pull), z = Mth.lerp(t, lz, 0f), y1 = Mth.lerp((j + 1) / 6f, ly, 5.6f - pull), z1 = Mth.lerp((j + 1) / 6f, lz, 0f);
+						box(pose, vc, -1.12f, Math.min(y, y1) - 0.12f, Math.min(z, z1), -0.88f, Math.max(y, y1) + 0.12f, Math.max(z, z1), 0xFFFFFF, FULL);
+					}
+				}
+				box(pose, vc, -1.25f, 5.6f - pull, -0.25f, -0.75f, 16f, 0.25f, 0xFFFFFF, FULL); // the arrow
+				box(pose, vc, -1.6f, 16f, -0.6f, -0.4f, 17.4f, 0.6f, l.glow(), FULL);
+			}
+			case NaniteForm.STAR_LANCE -> { // held back over the shoulder, ready to throw
+				box(pose, vc, -3.4f, 5f, -2.5f, 1.4f, 9.6f, 2.5f, l.plate(), light);
+				for (int i = 0; i < 9; i++) {
+					float z = (-22f + i * 5f) * k, h = i == 8 ? 0.6f : i == 7 ? 1.3f : i == 6 ? 2f : 0.8f;
+					box(pose, vc, -1f - h, 11f - h, z, -1f + h, 11f + h, z + 5f * k, l.glow(), FULL);
+					box(pose, vc, -1f - h * 0.45f, 11f - h * 0.45f, z - 0.1f, -1f + h * 0.45f, 11f + h * 0.45f, z + 5.1f * k, 0xFFFFFF, FULL);
+				}
+			}
+			case NaniteForm.DISH -> { // eight plates round the fist that open like a flower, and a pin of light in the middle
+				tube(pose, vc, 4f, 9.6f, 2.8f, l.plate(), light, 0);
+				for (int i = 0; i < 8; i++) {
+					pose.pushPose();
+					pose.translate(-PX, 9.6f * PX, 0);
+					pose.mulPose(Axis.YP.rotationDegrees(45f * i));
+					pose.mulPose(Axis.XP.rotationDegrees(12f + 56f * k));
+					box(pose, vc, -1.9f, 0f, 1.6f, 1.9f, 5.2f, 2.2f, i % 2 == 0 ? l.plate() : l.dark(), light);
+					box(pose, vc, -2.5f, 5.2f, 1.6f, 2.5f, 9f, 2.2f, i % 2 == 0 ? l.plate() : l.dark(), light);
+					box(pose, vc, -2.6f, 8.8f, 1.5f, 2.6f, 9.4f, 2.3f, l.glow(), FULL);
+					pose.popPose();
+				}
+				box(pose, vc, -1.5f, 10f, -0.5f, -0.5f, 10f + 5f * k, 0.5f, l.dark(), light);
+				box(pose, vc, -2f, 10f + 5f * k, -1f, 0f, 12f + 5f * k, 1f, l.glow(), FULL);
+			}
+			case NaniteForm.TRI_BEAM -> {
+				float beat = 0.3f * Mth.sin((float) age * 1.4f);
+				tube(pose, vc, 5f, 9.8f, 2.9f, l.plate(), light, 0);
+				tube(pose, vc, 9.8f, 10.8f, 3.4f * k, l.dark(), light, 0);
+				tube(pose, vc, 10.8f, 11.2f, (2.4f + beat) * k, l.glow(), FULL, 0);
+			}
 			default -> {
 			}
 		}
@@ -221,10 +368,29 @@ final class NaniteArsenalShapes {
 
 	/** Body space: neck y 0, waist y 12, front z -2. */
 	static void back(PoseStack pose, MultiBufferSource buffers, int light, int kind, Look l, float k, double age) {
-		if (kind != NaniteForm.RACKS) {
+		if (kind != NaniteForm.RACKS && kind != NaniteForm.REACTORS) {
 			return;
 		}
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		if (kind == NaniteForm.REACTORS) { // a wheel of eight reactors behind his shoulders; the one that fires jumps forward
+			int now = (int) Math.floor((age - com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_CHARGE) / com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_EVERY);
+			float r = 17f * k, lit = Mth.clamp((float) age / com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_CHARGE, 0f, 1f);
+			for (int i = 0; i < 8; i++) {
+				double a = Math.PI * 2 * i / 8;
+				float x = (float) (-Math.sin(a) * r), y = (float) (2.4 - Math.cos(a) * r), z = i == now ? 2.4f : 5.4f, w = 2.7f * k;
+				box(pose, vc, x - w, y - w * 0.6f, z, x + w, y + w * 0.6f, z + 1.6f, l.plate(), light);
+				box(pose, vc, x - w * 0.6f, y - w, z + 0.05f, x + w * 0.6f, y + w, z + 1.55f, l.plate(), light);
+				float g = w * 0.62f * (0.4f + 0.6f * lit);
+				box(pose, vc, x - g, y - g, z - 0.25f, x + g, y + g, z + 1.9f, i < now ? 0x5A4A20 : l.glow(), i < now ? light : FULL);
+				if (i >= now) {
+					box(pose, vc, x - g * 0.5f, y - g * 0.5f, z - 0.4f, x + g * 0.5f, y + g * 0.5f, z + 2.05f, 0xFFFFFF, FULL);
+				}
+				float mx = x * 0.55f, my = 2.4f + (y - 2.4f) * 0.55f; // its arm
+				box(pose, vc, Math.min(mx, x * 0.8f) - 0.5f, Math.min(my, 2.4f + (y - 2.4f) * 0.8f) - 0.5f, 5.6f, Math.max(mx, x * 0.8f) + 0.5f, Math.max(my, 2.4f + (y - 2.4f) * 0.8f) + 0.5f, 6.6f, l.dark(), light);
+			}
+			box(pose, vc, -3f, -0.6f, 2.4f, 3f, 5.4f, 6.4f, l.dark(), light);
+			return;
+		}
 		int gone = Mth.clamp((int) ((age - 6) / 2) + 1, 0, 10);
 		for (int s = -1; s <= 1; s += 2) {
 			side(pose, vc, s, 3.6f, -2f * k, 2f, 5.6f, 5f, 3.8f, l.dark(), light); // the post on his back

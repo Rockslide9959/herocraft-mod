@@ -1861,10 +1861,39 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				all.add(new Shot("V  Rail Lance", ArmourySpec.W_BE_RAIL, V, 2, 36, line));
 				all.add(new Shot("V  Sonic Cannon", ArmourySpec.W_BE_SONIC, V, 2, 34, group));
 			}
+			case "mark_19" -> {
+				all.add(new Shot("Hold G  Hulkbuster Fists", null, G, 12, 50, near));
+				all.add(new Shot("Hold Z  Gun Arm", null, Z, 12, 60, group));
+				all.add(new Shot("V  Pulse Bolts", ArmourySpec.W_MP_PULSE, V, 2, 34, line));
+				all.add(new Shot("V  Energy Lance", ArmourySpec.W_MP_LANCE, V, 2, 32, near));
+				all.add(new Shot("V  Light Bow", ArmourySpec.W_MP_BOW, V, 26, 44, line));
+				all.add(new Shot("V  Tri-Beam", ArmourySpec.W_MP_TRI, V, 44, 54, group));
+				all.add(new Shot("V  Hulkbuster Form", ArmourySpec.W_MP_BUSTER, V, 2, 50, near));
+			}
+			case "mark_20" -> {
+				all.add(new Shot("Hold G  Celestial Stomp", null, G, 12, 46, group));
+				all.add(new Shot("Hold Z  Eight Reactors", null, Z, 12, 56, group));
+				all.add(new Shot("V  Orbital Cannon", ArmourySpec.W_GK_ORBITAL, V, 2, 70, group));
+				all.add(new Shot("V  Giant Hands", ArmourySpec.W_GK_HANDS, V, 2, 60, near));
+				all.add(new Shot("V  Star Lance", ArmourySpec.W_GK_LANCE, V, 2, 40, line));
+				all.add(new Shot("V  Gravity Crush", ArmourySpec.W_GK_CRUSH, V, 2, 56, group));
+				all.add(new Shot("V  Chain Lightning", ArmourySpec.W_GK_LIGHTNING, V, 2, 34, group));
+				all.add(new Shot("V  Shock Ring", ArmourySpec.W_GK_RING, V, 2, 34, group));
+				all.add(new Shot("V  Meteor Rain", ArmourySpec.W_GK_METEORS, V, 2, 96, group));
+				all.add(new Shot("V  Reactor Overdrive", ArmourySpec.W_GK_OVERDRIVE, V, 2, 50, group));
+			}
+			case "mark_16" -> {
+				all.add(new Shot("Hold G  Vibro Rush", null, G, 12, 46, near));
+				all.add(new Shot("V  Satellite Strike", ArmourySpec.W_X_SATELLITE, V, 2, 60, group));
+				all.add(new Shot("V  Deflector Dish", ArmourySpec.W_X_DISH, V, 50, 66, group));
+			}
 			default -> {
 			}
 		}
 		for (Shot s : all) {
+			for (int n = 24; s.text.endsWith("Giant Hands") && n < 56; n += 13) {
+				at(t + n, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+			}
 			t = move(mc, t, s.text, s.weapon, s.slot, false, s.hold, s.len, cam, look, s.foes);
 		}
 		at(t, () -> {

@@ -1,6 +1,7 @@
 package com.projecthero.mod.gametest;
 
 import java.util.List;
+import java.util.Map;
 
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.HulkbusterHealth;
@@ -57,15 +58,21 @@ public class IronManCoreRulesGameTests implements FabricGameTest {
 		return Math.abs(a - b) < 0.01f;
 	}
 
+	/** Mk I to XX, energy a second worn (user, 2026-12-31: "lower the worn energy recharge to the old numbers again"). */
+	private static final Map<String, Float> WORN = Map.ofEntries(Map.entry("mark_1", 1f), Map.entry("mark_1_v2", 1.5f), Map.entry("mark_iii", 2f), Map.entry("mark_4", 2f),
+			Map.entry("mark_v", 2.5f), Map.entry("mark_2", 6f), Map.entry("mark_6", 2.5f), Map.entry("mark_vii", 2.5f), Map.entry("mark_9", 2.5f), Map.entry("mark_8", 2.5f),
+			Map.entry("mark_11", 3f), Map.entry("mark_12", 3f), Map.entry("mark_14", 3f), Map.entry("mark_15", 3.5f), Map.entry("hulkbuster_2", 3f),
+			Map.entry("mark_16", 3.5f), Map.entry("mark_17", 3.8f), Map.entry("mark_18", 4f), Map.entry("mark_19", 4.4f), Map.entry("mark_20", 4.8f));
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyMarkChargesAndRepairsInTheSameTime(GameTestHelper h) {
 		for (IronManSuit s : IronManSuits.all()) {
 			float cap = IronManEnergy.capacity(s.id());
 			h.assertTrue(cap > 0f, s.id() + " has a reactor");
 			h.assertTrue(near(IronManEnergy.platformEnergyPerSecond(s), cap / 240f), s.id() + ": 4 minutes on a platform");
-			h.assertTrue(near(IronManEnergy.standingEnergyPerSecond(s.id(), false), cap / 360f), s.id() + ": 6 minutes standing");
+			h.assertTrue(near(IronManEnergy.standingEnergyPerSecond(s.id(), false), WORN.get(s.id())), s.id() + ": standing as when it is worn");
 			h.assertTrue(near(IronManEnergy.standingEnergyPerSecond(s.id(), true), cap / 300f), s.id() + ": 1% in 3 seconds powered down");
-			h.assertTrue(near(s.energyRegenPerSecond(), cap / 360f), s.id() + ": 6 minutes worn");
+			h.assertTrue(near(s.energyRegenPerSecond(), WORN.get(s.id())), s.id() + " worn: " + s.energyRegenPerSecond());
 			h.assertTrue(near(IronManEnergy.platformIntegrityPerSecond(s), IronManEnergy.maxIntegrity(s.id()) / 600f), s.id() + ": 10 minutes for a full repair");
 		}
 		h.succeed();
