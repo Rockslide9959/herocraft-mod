@@ -25,6 +25,8 @@ public final class ShangAnim {
 	public static final int SLAM = 37, BURST = 38, LAUNCH = 39, HAMMER = 40, RINGS_OFF = 41, RINGS_ON = 42, FETCH = 43, DRILL = 44, PUSH = 45;
 	/** The Temple Master high over the last piece: both hands round the ball that {@code MasterCourt} draws between them. */
 	public static final int BALL_HOLD = 46;
+	/** Holding up the other Earth: low, both arms thrown up, and there they stay; his strength gone: down on one knee. */
+	public static final int SKY_HOLD = 47, SKY_FALL = 48;
 
 	private ShangAnim() {
 	}
@@ -38,7 +40,7 @@ public final class ShangAnim {
 			case WHIP -> 20;
 			case THROW -> 20;
 			case GRAB -> 30;
-			case PALM_HOLD, BALL_HOLD, SHIELD, STEPS, FLURRY, GUARD, KNEEL, SPIN, BEAMS, VOLLEY, DRILL -> 20000;
+			case PALM_HOLD, BALL_HOLD, SKY_HOLD, SHIELD, STEPS, FLURRY, GUARD, KNEEL, SPIN, BEAMS, VOLLEY, DRILL -> 20000;
 			case RING_KICK -> 18;
 			case SLAM -> 18;
 			case BURST -> 14;
@@ -60,6 +62,7 @@ public final class ShangAnim {
 			case HOOK -> 10;
 			case STOMP -> 16;
 			case CALL -> 14;
+			case SKY_FALL -> 44;
 			case LAND -> 10;
 			default -> 0;
 		};

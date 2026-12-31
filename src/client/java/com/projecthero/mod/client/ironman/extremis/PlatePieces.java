@@ -58,14 +58,28 @@ public final class PlatePieces {
 	public static final int QUAD = 19;
 	/** By the time they land. */
 	public static List<Piece> all = List.of();
-	/** The armour's skin and which of its pixels are lights. */
-	static int[] suit = new int[4096];
-	static boolean[] lamp = new boolean[4096];
-	/** The plates with their lights out; and nothing but the lights. */
-	public static ResourceLocation texture, lights;
-	/** The same two for {@link Piece#shut}: laid out as the armour's own skin. */
-	public static ResourceLocation whole, wholeLights;
 	private static boolean tried;
+
+	/** One suit's colours on the plates: every suit made the same way (the Mk I to V, the Mk XVI) comes apart along the same lines. */
+	public static final class Paint {
+		/** The armour's skin and which of its pixels are lights. */
+		final int[] suit = new int[4096];
+		final boolean[] lamp = new boolean[4096];
+		/** The plates with their lights out. */
+		public ResourceLocation texture;
+		/** For {@link Piece#shut}, laid out as the armour's own skin: the armour with its lights out, and nothing but the lights. */
+		public ResourceLocation whole, wholeLights;
+		/** Does it have lights that go out and come on? */
+		public boolean lit;
+		/** The Mk IV: a glass dome over the helmet, which goes with {@link #crown}. */
+		public boolean dome;
+	}
+
+	private static final java.util.Map<String, Paint> PAINTS = new java.util.HashMap<>();
+	/** The top of the helmet, and the glass dome as it sits on that piece. */
+	public static int crown;
+	public static float[] glass = new float[0];
+	public static final int GLASS = 5;
 
 	private PlatePieces() {
 	}
@@ -90,24 +104,75 @@ public final class PlatePieces {
 		}
 	}
 
-	private static void read() throws java.io.IOException {
-		try (NativeImage s = image("textures/armor/mark_16.png"); NativeImage g = image("textures/armor/mark_16_glowmask.png")) {
-			for (int i = 0; i < 4096; i++) {
-				suit[i] = s.getPixelRGBA(i % 64, i / 64);
-				lamp[i] = g.getPixelRGBA(i % 64, i / 64) >>> 24 >= 100;
+	/** {@code suitId}'s colours, made once; null when its skin can't be read. */
+	public static Paint of(String suitId) {
+		if (suitId == null || !ready()) {
+			return null;
+		}
+		if (!PAINTS.containsKey(suitId)) {
+			Paint p = null;
+			try {
+				p = paint(suitId);
+			} catch (Exception e) {
+				ProjectHeroMod.LOGGER.warn("[ProjectHero] no plates for {}: {}", suitId, e.toString());
+			}
+			PAINTS.put(suitId, p);
+		}
+		return PAINTS.get(suitId);
+	}
+
+	/** The middle colour of a stretch of the skin, made darker: what the edges and the insides of its plates look like. */
+	private static int shade(int[] suit, int x0, int y0, int x1, int y1, float by) {
+		int r = 0, g = 0, b = 0, n = 1;
+		for (int y = y0; y < y1; y++) {
+			for (int x = x0; x < x1; x++) {
+				int c = suit[y * 64 + x];
+				if (c >>> 24 >= 128) {
+					r += c & 255;
+					g += c >> 8 & 255;
+					b += c >> 16 & 255;
+					n++;
+				}
 			}
 		}
-		NativeImage both = new NativeImage(64, 64, true), lit = new NativeImage(64, 64, true), worn = new NativeImage(64, 64, true), shine = new NativeImage(64, 64, true);
+		return Math.round(r * by / n) << 16 | Math.round(g * by / n) << 8 | Math.round(b * by / n);
+	}
+
+	private static ResourceLocation keep(String name, NativeImage image) {
+		ResourceLocation id = ProjectHeroMod.id("dynamic/plates/" + name);
+		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+		return id;
+	}
+
+	private static Paint paint(String suitId) throws java.io.IOException {
+		Paint paint = new Paint();
+		int[] suit = paint.suit;
+		boolean[] lamp = paint.lamp;
+		paint.lit = com.projecthero.mod.ironman.suit.EraFour.is(suitId); // (the lights of the older marks are part of the picture)
+		paint.dome = com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(suitId);
+		try (NativeImage s = image("textures/armor/" + suitId + ".png")) {
+			for (int i = 0; i < 4096; i++) {
+				suit[i] = s.getPixelRGBA(i % 64, i / 64);
+			}
+		}
+		if (paint.lit) {
+			try (NativeImage g = image("textures/armor/" + suitId + "_glowmask.png")) {
+				for (int i = 0; i < 4096; i++) {
+					lamp[i] = g.getPixelRGBA(i % 64, i / 64) >>> 24 >= 100;
+				}
+			}
+		}
+		int[] dark = com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId) ? DARK
+				: new int[] { shade(suit, 16, 16, 40, 32, .35f), shade(suit, 16, 16, 40, 32, .62f), shade(suit, 8, 8, 16, 16, .7f) };
+		NativeImage both = new NativeImage(64, 64, true), worn = new NativeImage(64, 64, true), shine = new NativeImage(64, 64, true);
 		for (int i = 0; i < 4096; i++) {
 			worn.setPixelRGBA(i % 64, i / 64, suit[i] >>> 24 != 0 && lamp[i] ? dim(suit[i]) : suit[i]);
 			if (lamp[i]) {
 				shine.setPixelRGBA(i % 64, i / 64, suit[i] | 0xFF000000);
 			}
 		}
-		whole = ProjectHeroMod.id("dynamic/extremis_whole");
-		Minecraft.getInstance().getTextureManager().register(whole, new DynamicTexture(worn));
-		wholeLights = ProjectHeroMod.id("dynamic/extremis_whole_lights");
-		Minecraft.getInstance().getTextureManager().register(wholeLights, new DynamicTexture(shine));
+		paint.whole = keep(suitId + "_whole", worn);
+		paint.wholeLights = keep(suitId + "_lights", shine);
 		for (int[] p : SKIN) {
 			int w = 2 * (p[4] + p[6]), h = p[5] + p[6];
 			for (int y = 0; y < h; y++) {
@@ -115,23 +180,21 @@ public final class PlatePieces {
 					int a = (p[1] + y) * 64 + p[0] + x, b = (p[3] + y) * 64 + p[2] + x, c = suit[b] >>> 24 >= 128 ? b : a;
 					if (suit[c] >>> 24 >= 128) {
 						both.setPixelRGBA(p[0] + x, p[1] + y, lamp[c] ? dim(suit[c]) : suit[c] | 0xFF000000);
-						if (lamp[c]) {
-							lit.setPixelRGBA(p[0] + x, p[1] + y, suit[c] | 0xFF000000);
-						}
 					}
 				}
 			}
 		}
-		for (int k = 0; k < DARK.length; k++) {
-			int c = DARK[k];
+		for (int k = 0; k < dark.length; k++) {
+			int c = dark[k];
 			for (int i = 0; i < 4; i++) {
 				both.setPixelRGBA(k * 2 + i % 2, i / 2, 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16);
 			}
 		}
-		texture = ProjectHeroMod.id("dynamic/extremis_plates");
-		Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(both));
-		lights = ProjectHeroMod.id("dynamic/extremis_lights");
-		Minecraft.getInstance().getTextureManager().register(lights, new DynamicTexture(lit));
+		paint.texture = keep(suitId, both);
+		return paint;
+	}
+
+	private static void read() throws java.io.IOException {
 		List<Piece> out = new ArrayList<>();
 		try (InputStream in = Minecraft.getInstance().getResourceManager().open(ProjectHeroMod.id("extremis/pieces.json"))) {
 			for (JsonElement e : JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonArray()) {
@@ -140,6 +203,29 @@ public final class PlatePieces {
 		}
 		out.sort(Comparator.comparingDouble(p -> p.land));
 		all = List.copyOf(out);
+		for (int k = 0; k < all.size(); k++) {
+			Piece p = all.get(k), best = all.get(crown);
+			if (p.part == HEAD && (best.part != HEAD || p.at[1] < best.at[1])) {
+				crown = k;
+			}
+		}
+		glass = new float[GLASS * QUAD];
+		for (int f = 0; f < GLASS; f++) {
+			glass(all.get(crown), f);
+		}
+	}
+
+	/** One side of the Mk IV's dome (the {@code glass_dome} of {@code mark_4.geo.json}), or its top. */
+	private static void glass(Piece p, int face) {
+		float[] lo = { -5, -9, -5 }, size = { 10, 9.6f, 10 };
+		float[][] c = new float[4][], out = { { 1, 0, 0 }, { 0, 0, -1 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 1, 0 } };
+		for (int i = 0; i < 4; i++) {
+			float u = i == 1 || i == 2 ? 1 : 0, v = i >= 2 ? 1 : 0;
+			float x = switch (face) { case 0 -> 0; case 2 -> 1; case 3 -> 1 - u; default -> u; }, y = face == 4 ? 0 : v, z = switch (face) { case 0 -> 1 - u; case 1 -> 0; case 2 -> u; case 3 -> 1; default -> 1 - v; };
+			c[i] = new float[] { -(lo[0] + x * size[0] - p.at[0]), -(lo[1] + y * size[1] - p.at[1]), lo[2] + z * size[2] - p.at[2] };
+		}
+		float v0 = face == 4 ? 24 : 16;
+		quad(glass, face, c, out[face], 56 / 64f, v0 / 64f, 1f, (v0 + 8) / 64f);
 	}
 
 	/** A light that is still out. */

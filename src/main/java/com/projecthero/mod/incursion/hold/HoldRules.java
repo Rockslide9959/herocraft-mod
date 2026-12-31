@@ -15,6 +15,8 @@ import com.projecthero.mod.power.ThorPowers;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.sentry.Sentry;
+import com.projecthero.mod.shangchi.RingSky;
+import com.projecthero.mod.shangchi.ShangChi;
 import com.projecthero.mod.shazam.Shazam;
 import com.projecthero.mod.silversurfer.SilverSurfer;
 import com.projecthero.mod.viltrumitepower.ViltrumitePower;
@@ -23,10 +25,11 @@ import com.projecthero.mod.vision.Vision;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * v0.18.11 (user): who may hold up the other Earth, and where. Strong powers that can fly do it from half way between the two Earths, the Hulk
- * only when it is "really really close". The client asks the same questions for what it writes on the screen.
+ * only when it is "really really close", and Shang-Chi from the ground: it is his Ten Rings that go up there ({@link RingSky}). The client asks the same questions for what it writes on the screen.
  */
 public final class HoldRules {
 	/** A power that is strong enough. {@code ready}: right now, in the air (or as the Hulk). */
@@ -46,6 +49,11 @@ public final class HoldRules {
 			new Strong("vision", Vision::hasPower, Vision::isFlying),
 			new Strong("doctor_fate", DoctorFate::hasPower, DoctorFate::isFlying));
 	public static final Strong HULK = new Strong("hulk", Hulk::isHulk, p -> Hulk.isHulk(p) && !Hulk.changing(p));
+
+	/** Not from up there: he stands on the ground under the open sky, looks up, and all ten rings are on his arms. */
+	public static final Strong RINGS = new Strong("shang_chi", ShangChi::ringed, RingSky::ready);
+	/** How far up he looks (degrees); else the use key is for what lies before him. */
+	private static final float LOOKS_UP = -40;
 
 	/** How long before the end the Hulk can reach it, and how high he must be over the ground, or stand at all. */
 	public static final int HULK_TIME = 5 * 60 * 20, HULK_LEAP = 12, HULK_STANDS = 100;
@@ -101,7 +109,31 @@ public final class HoldRules {
 				return s;
 			}
 		}
-		return HULK.has.test(p) ? HULK : null;
+		return HULK.has.test(p) ? HULK : RINGS.has.test(p) ? RINGS : null;
+	}
+
+	/** The power {@code p} would hold it up with where they are, or null. Doesn't ask for their rest. */
+	public static Strong able(Player p, int remaining, int total) {
+		if (offer(p, remaining, total) != Offer.YES) {
+			return null;
+		}
+		if (high(p, remaining, total)) {
+			for (Strong s : FLYERS) {
+				if (s.ready.test(p)) {
+					return s;
+				}
+			}
+		}
+		return HULK.ready.test(p) ? HULK : RINGS;
+	}
+
+	private static boolean high(Player p, int remaining, int total) {
+		return p.getY() >= halfWay(remaining, total) && p.getY() < OtherEarth.top(p.level().dimension() == OtherEarth.DIMENSION);
+	}
+
+	private static boolean underSky(Player p) {
+		return p.onGround() && p.getXRot() <= LOOKS_UP + (p.level().isClientSide ? 0 : 5) // (the server hears of it a little later)
+				&& p.level().getHeight(Heightmap.Types.MOTION_BLOCKING, p.getBlockX(), p.getBlockZ()) <= p.getEyeY();
 	}
 
 	/** What {@code p} could do where they are. Doesn't ask for their rest. */
@@ -110,7 +142,7 @@ public final class HoldRules {
 				|| p.level().dimension() != Level.OVERWORLD && p.level().dimension() != OtherEarth.DIMENSION || PowersOff.off(p)) {
 			return Offer.NONE;
 		}
-		if (p.getY() >= halfWay(remaining, total) && p.getY() < OtherEarth.top(p.level().dimension() == OtherEarth.DIMENSION)) {
+		if (high(p, remaining, total)) {
 			for (Strong s : FLYERS) {
 				if (s.ready.test(p)) {
 					return Offer.YES;
@@ -119,6 +151,9 @@ public final class HoldRules {
 		}
 		if (HULK.ready.test(p) && (p.onGround() ? p.getY() >= HULK_STANDS : leaping(p))) {
 			return remaining <= HULK_TIME ? Offer.YES : Offer.TOO_FAR;
+		}
+		if (RINGS.ready.test(p) && underSky(p)) {
+			return Offer.YES;
 		}
 		return Offer.NONE;
 	}

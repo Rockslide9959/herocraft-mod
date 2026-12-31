@@ -39,6 +39,7 @@ public final class ShangClient {
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE,
 				(m, c) -> c.client().execute(() -> RingFire.impact(new net.minecraft.world.phys.Vec3(m.x(), m.y(), m.z()), RingInk.of(m.colour()), net.minecraft.util.Mth.clamp(m.power(), 0, 1.6f))));
 		MasterStage.initialize();
+		SkyRings.initialize();
 		HudRenderCallback.EVENT.register(ShangHud::render);
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			ShangClock.tick();
@@ -50,6 +51,7 @@ public final class ShangClient {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			RingFlight.clear();
+			SkyRings.clear();
 			MasterStage.clear();
 			ShangPose.clear();
 			ShangMoveClient.clear();

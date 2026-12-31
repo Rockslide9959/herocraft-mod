@@ -117,6 +117,7 @@ public class SupplyItem extends Item {
 	private Component refusalAtStart(ServerPlayer player) {
 		return switch (kind) {
 			case ENERGY_CELL -> EnergyCellTargets.first(player) == null ? noMeter() : saiyanCellRefusal(player);
+			case SUIT_REPAIR_KIT -> com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingOuter(player) ? com.projecthero.mod.ironman.HulkbusterHealth.noRepairs() : null;
 			case MED_KIT -> needsMedKit(player) ? null : Component.translatable("item.projecthero.med_kit.refused").withStyle(ChatFormatting.RED);
 			default -> null;
 		};
@@ -147,6 +148,9 @@ public class SupplyItem extends Item {
 						: Component.translatable("item.projecthero.cooldown_stim.refused").withStyle(ChatFormatting.RED);
 			}
 			case SUIT_REPAIR_KIT -> {
+				if (com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingOuter(player)) {
+					return com.projecthero.mod.ironman.HulkbusterHealth.noRepairs();
+				}
 				return SuitRepairTargets.apply(player, REPAIR_FRACTION) ? null
 						: Component.translatable("item.projecthero.suit_repair_kit.refused").withStyle(ChatFormatting.RED);
 			}

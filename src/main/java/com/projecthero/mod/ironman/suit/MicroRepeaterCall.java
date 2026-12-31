@@ -283,9 +283,14 @@ public final class MicroRepeaterCall {
 		return suitId != null && SUITS.contains(suitId) && !EraThree.HULKBUSTER.equals(suitId); // (too big: Veronica brings that one)
 	}
 
-	/** Does {@code suitId} come to {@code p} in parts: by the Micro-Repeaters, or the Mk XVI by the virus? */
+	/** Is {@code suitId} one that can travel in parts at all: what the Micro-Repeaters call, and by the virus the Mk I to V as well? */
+	public static boolean travels(String suitId) {
+		return callable(suitId) || MicroRepeaterSchedule.plates(suitId);
+	}
+
+	/** Does {@code suitId} come to {@code p} in parts: by the Micro-Repeaters, or the Mk XVI and the Mk I to V by the virus? */
 	public static boolean may(net.minecraft.world.entity.player.Player p, String suitId) {
-		return StarkGear.hasRepeaters(p) || MicroRepeaterSchedule.plates(suitId) && com.projecthero.mod.ironman.extremis.Extremis.active(p);
+		return callable(suitId) && StarkGear.hasRepeaters(p) || MicroRepeaterSchedule.plates(suitId) && com.projecthero.mod.ironman.extremis.Extremis.active(p);
 	}
 
 	/**
@@ -317,7 +322,7 @@ public final class MicroRepeaterCall {
 	 * from the pack, go the ordinary way).
 	 */
 	public static boolean applies(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be) {
-		if (suit == null || be == null || !may(player, suit.id()) || StarkGear.plainCallForTests(player) || !callable(suit.id())
+		if (suit == null || be == null || !may(player, suit.id()) || StarkGear.plainCallForTests(player) || !travels(suit.id())
 				|| active(player)
 				|| !suit.id().equals(be.storedSuitId()) || be.intaking()) {
 			return false;
@@ -332,7 +337,7 @@ public final class MicroRepeaterCall {
 
 	/** Can this sentry suit be called back as twelve parts right now (owned, Mk VI+, whole, standing idle)? */
 	public static boolean sentryCallable(ServerPlayer player, IronManSentryEntity s) {
-		return s != null && !s.isRemoved() && s.isOwner(player) && callable(s.suitId()) && s.pieceCount() == 4 && !s.crated()
+		return s != null && !s.isRemoved() && s.isOwner(player) && travels(s.suitId()) && s.pieceCount() == 4 && !s.crated()
 				&& !s.wrecked() && (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || s.homebound()) && s.level() == player.level();
 	}
 
@@ -601,6 +606,22 @@ public final class MicroRepeaterCall {
 		return true;
 	}
 
+	/** v0.18.11 Extremis: a Mk I to V left standing somewhere ({@code crate.StandingSuitEntity}), called by the virus. As {@link #callSentry}. */
+	public static boolean callStanding(ServerPlayer player, com.projecthero.mod.ironman.crate.StandingSuitEntity s) {
+		IronManSuit suit = IronManSuits.byId(s.suitId());
+		if (suit == null || !may(player, suit.id()) || active(player) || IronManSuitUpManager.inTransition(player) || IronManArmor.wearingAnyIronMan(player)
+				|| !s.free(player)) {
+			return false;
+		}
+		float energyFrac = s.energy() / Math.max(1f, suit.energyCapacity()), integrity = s.integrity(), yaw = s.getYRot();
+		Vec3 feet = s.position();
+		if (refuseLowPower(player, suit, energyFrac, feet.distanceTo(player.position())) || refuseSealed(player, suit, feet, feet)) {
+			return false;
+		}
+		begin(player, suit, new ArrayList<>(s.takeAll()), energyFrac, integrity, feet, MicroRepeaterSchedule.KIND_SENTRY, Optional.empty(), feet, feet, yaw);
+		return true;
+	}
+
 	/** Refuse when the suit stands somewhere closed all round: it could never set off (its door has to be open). */
 	private static boolean refuseSealed(ServerPlayer player, IronManSuit suit, Vec3 stand, Vec3 over) {
 		if (!SuitFlight.sealedIn(player, stand, over)) {
@@ -696,7 +717,7 @@ public final class MicroRepeaterCall {
 			if (run.wearer != null) {
 				com.projecthero.mod.ironman.entity.SentryLend.comesOff(run.wearer, player, st.suitId(), run.flight);
 			}
-			if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(st.suitId())) { // v0.18.11 (user): nothing glints on the Mk XVI
+			if (!MicroRepeaterSchedule.plates(st.suitId())) { // v0.18.11 (user): nothing glints on a suit in plates
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 			}
 		}
@@ -802,7 +823,7 @@ public final class MicroRepeaterCall {
 		IronManSuitUpSounds.reactor(player, 0.7f, 1.0f);
 		ServerLevel level = player.serverLevel();
 		for (ServerPlayer viewer : level.players()) {
-			if (viewer != player && !com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
+			if (viewer != player && !MicroRepeaterSchedule.plates(suitId)) {
 				level.sendParticles(viewer, ParticleTypes.ELECTRIC_SPARK, false, player.getX(), player.getY() + 1.6, player.getZ(), 8, 0.2, 0.1,
 						0.2, 0.05);
 			}
@@ -880,7 +901,7 @@ public final class MicroRepeaterCall {
 	public static void clank(ServerLevel level, net.minecraft.world.entity.Entity who, double up, String suitId) {
 		double y = who.getY() + up;
 		IronManSuitUpSounds.playAt(level, who.getX(), y, who.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
-		if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
+		if (!MicroRepeaterSchedule.plates(suitId)) {
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, who.getX(), y, who.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
 		}
 	}
@@ -928,6 +949,10 @@ public final class MicroRepeaterCall {
 			s.transitionTicks = Math.min(s.transitionTicks, 1);
 		}
 		List<ItemStack> homeless = sendHome(player, left);
+		if (homeless.size() == 4 && com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(st.suitId())) {
+			com.projecthero.mod.ironman.extremis.EveryMark.stand(player, homeless, at, st.facingYaw());
+			homeless = List.of();
+		}
 		if (homeless.size() == 4 && IronManSentryEntity.standAgain(player, st.suitId(), homeless, at, st.facingYaw(),
 				IronManEnergy.integrity(player, st.suitId())) != null) {
 			homeless = List.of();

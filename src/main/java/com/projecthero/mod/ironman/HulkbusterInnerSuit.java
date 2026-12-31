@@ -12,7 +12,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
@@ -40,7 +39,7 @@ import net.minecraft.world.level.GameRules;
  * the pack, like the armour enforcement would.
  *
  * <p><b>Death</b> ({@link #onDeath}): with keepInventory the stash is kept (the attachment is copied to the respawned
- * player, who still wears the Hulkbuster); without it the stash drops where they died, like worn armour. <b>Logout /
+ * player, who still wears the Hulkbuster); without it the stash is back in their inventory after the respawn. <b>Logout /
  * server stop / dimension change</b>: the attachment is persistent and the Hulkbuster stays on, so nothing changes; the
  * next tick after it comes off restores it. While a Hulkbuster build is running ({@code HulkbusterPodEntity}) the
  * restore waits.
@@ -219,7 +218,7 @@ public final class HulkbusterInnerSuit {
 		return true;
 	}
 
-	/** Death: keepInventory keeps the stash (copied to the respawned player); otherwise it drops here like worn armour. */
+	/** Death: keepInventory keeps the stash (copied to the respawned player); otherwise it is back in the inventory after the respawn. */
 	public static void onDeath(ServerPlayer p) {
 		if (!has(p)) {
 			return;
@@ -230,9 +229,7 @@ public final class HulkbusterInnerSuit {
 		for (int i = 0; i < 4; i++) {
 			ItemStack st = stashed(p, i);
 			if (!st.isEmpty()) {
-				ItemEntity drop = new ItemEntity(p.level(), p.getX(), p.getEyeY() - 0.3, p.getZ(), st);
-				drop.setPickUpDelay(40);
-				p.level().addFreshEntity(drop);
+				com.projecthero.mod.ironman.gear.KeptOnDeath.keep(p, st); // v0.18.11 (user)
 			}
 		}
 		p.removeAttached(ModAttachments.HULKBUSTER_INNER_SUIT);

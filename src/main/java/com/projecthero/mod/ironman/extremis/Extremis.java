@@ -55,7 +55,10 @@ public final class Extremis {
 		ExtremisPlates.initialize();
 		ExtremisPayload.initialize();
 		SuitDefence.change((p, suit, level) -> SUIT.equals(suit) && active(p) && !ExtremisArsenal.platesOut(p) ? Math.max(level, RESISTANCE) : level);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ExtremisCall.forget(handler.getPlayer()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			ExtremisCall.forget(handler.getPlayer());
+			EveryMark.forget(handler.getPlayer());
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Extremis::tick));
 	}
 
@@ -118,6 +121,7 @@ public final class Extremis {
 		Undersheath.tick(p);
 		ExtremisPlates.tick(p);
 		ExtremisCall.tick(p);
+		EveryMark.tick(p);
 		MindLink.tick(p);
 		if (p.tickCount % 20 == 0 && p.isAlive() && has(p) && !PowersOff.off(p)) {
 			regenerate(p);

@@ -17,6 +17,7 @@ import com.projecthero.mod.ironman.data.SuitOrders;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryDuty;
 import com.projecthero.mod.ironman.entity.SentrySend;
+import com.projecthero.mod.ironman.extremis.EveryMark;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -125,10 +126,11 @@ public final class SuitErrands {
 
 	/** The menu's order: {@code suitId} (the one parked last, else one off a platform, in this dimension) sets off on {@code duty}. False = a line said why not. */
 	public static boolean send(ServerPlayer p, String suitId, SentryDuty duty) {
-		if (!TonyStark.hasPower(p) || !SentrySend.kind(suitId)) {
+		boolean virus = duty == null && EveryMark.byVirus(p, suitId); // v0.18.11 (user): with Extremis every suit comes
+		if (!TonyStark.hasPower(p) || !SentrySend.kind(suitId) && !virus) {
 			return false;
 		}
-		if (waiting(p, suitId) || EraThreeCall.onItsWay(p) || StorageCall.leaving(p, suitId)) {
+		if (virus && EveryMark.coming(p) || waiting(p, suitId) || EraThreeCall.onItsWay(p) || StorageCall.leaving(p, suitId)) {
 			return no(p, "busy", suitId);
 		}
 		ServerLevel level = p.serverLevel();
@@ -150,6 +152,10 @@ public final class SuitErrands {
 			if (e.suitId().equals(suitId) && e.dimension() == level.dimension() && e.dock().isEmpty() && level.getEntity(e.sentry()) == null) {
 				return ask(p, new Errand(suitId, e.sentry(), level.dimension(), e.pos(), duty, level.getGameTime()));
 			}
+		}
+		Boolean stood = virus ? EveryMark.callStanding(p, suitId) : null;
+		if (stood != null) {
+			return stood;
 		}
 		StarkPlatformRegistry.Entry rack = rack(p, suitId);
 		if (rack != null) {
@@ -244,6 +250,9 @@ public final class SuitErrands {
 		if (!s.powered() && !s.canWake() || s.reactorCharge() < IronManEnergy.capacity(s.suitId()) * cost) {
 			return no(p, "low_charge", s.suitId());
 		}
+		if (duty == null && EveryMark.ownWay(s.suitId()) && EveryMark.byVirus(p, s.suitId())) {
+			return EveryMark.setOff(p, s, cost);
+		}
 		if (duty == null) {
 			if (!MicroRepeaterCall.plates(p, s)) {
 				s.callTo(p, cost);
@@ -269,11 +278,21 @@ public final class SuitErrands {
 		if (duty == null && MicroRepeaterSchedule.plates(suitId) && MicroRepeaterCall.applies(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId), be)) {
 			return MicroRepeaterCall.start(p, IronManSuits.byId(suitId), be); // v0.18.11 (user): steps off its platform and comes apart there
 		}
+		boolean own = duty == null && EveryMark.ownWay(suitId) && EveryMark.byVirus(p, suitId);
+		Boolean off = own ? EveryMark.offRack(p, level, pos, be, suitId, cost) : null;
+		if (off != null) {
+			return off;
+		}
 		IronManSentryEntity s = LegionCalls.offRack(p, level, pos, suitId, cost);
 		if (s == null) {
 			return no(p, "no_room", suitId);
 		}
-		if (duty == null) {
+		if (own) {
+			if (!EveryMark.setOff(p, s, 0f)) {
+				s.flyHome(pos);
+				return false;
+			}
+		} else if (duty == null) {
 			s.callTo(p, 0f);
 		} else {
 			s.giveDuty(duty, 0f);

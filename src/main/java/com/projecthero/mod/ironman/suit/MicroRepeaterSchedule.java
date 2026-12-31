@@ -100,9 +100,9 @@ public final class MicroRepeaterSchedule {
 	/** v0.18.11: the Mk XVI, which comes in its 77 plates and by the virus: quicker one after another, and quicker shut. */
 	public static final int PLATE_GAP = 4, PLATE_LATCH = 2, PLATE_UNFOLD = 10;
 
-	/** Does {@code suitId} come in its own plates instead of the twelve folded parts? */
+	/** Does {@code suitId} come in its own plates instead of the twelve folded parts: the Mk XVI, and the Mk I to V, which only the virus calls. */
 	public static boolean plates(String suitId) {
-		return com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId);
+		return com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId) || com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(suitId);
 	}
 
 	/**

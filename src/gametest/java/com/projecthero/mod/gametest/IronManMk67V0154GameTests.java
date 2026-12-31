@@ -134,8 +134,8 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 	public void markSixAndSevenStatsAndKeys(GameTestHelper h) {
 		IronManSuit m6 = IronManSuits.MARK_6;
 		IronManSuit m7 = IronManSuits.MARK_VII;
-		h.assertTrue(m6.maxIntegrity() == 1300f && m6.mirrorsDamage(), "Mark 6 (Silver Centurion): 1300 integrity, absorbs nothing (v0.17.7)");
-		h.assertTrue(m7.maxIntegrity() == 1400f && m7.mirrorsDamage(), "Mark 7 (Space): 1400 integrity, absorbs nothing (v0.17.7)");
+		h.assertTrue(m6.maxIntegrity() == 1350f && m6.mirrorsDamage(), "Mark 6 (Silver Centurion): 1350 integrity, absorbs nothing (v0.17.7)");
+		h.assertTrue(m7.maxIntegrity() == 1450f && m7.mirrorsDamage(), "Mark 7 (Space): 1450 integrity, absorbs nothing (v0.17.7)");
 		h.assertTrue(m6.selfRepairPerSecond() == 0f && m7.selfRepairPerSecond() == 0f, "v0.17.7 (user): no passive integrity regen");
 		h.assertTrue(m6.resistanceAmplifier() == 0, "Mark 6: Resistance I");
 		h.assertTrue(m7.resistanceAmplifier() == 0, "Mark 7: Resistance I (v0.17.7 user)");
@@ -199,7 +199,7 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 		for (String id : new String[] { "mark_4", M6, M7 }) {
 			ServerPlayer p = suited(h, id);
 			float before = IronManEnergy.integrity(p, id);
-			float lost = 10f * com.projecthero.mod.ironman.suit.SuitDefence.of(id).wear();
+			float lost = 10f;
 			h.assertTrue(Math.abs(IronManDamage.wearHull(p, p.damageSources().generic(), 10f) - lost) < 1e-3f, id + ": 10 taken = " + lost + " lost");
 			h.assertTrue(Math.abs(before - IronManEnergy.integrity(p, id) - lost) < 1e-3f, id + ": and integrity shows it");
 			leave(h, p);

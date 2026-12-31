@@ -57,7 +57,7 @@ public final class PlateFlight {
 
 	/** Is this suit drawn plate by plate? */
 	static boolean is(String suitId) {
-		return MicroRepeaterSchedule.plates(suitId) && PlatePieces.ready();
+		return MicroRepeaterSchedule.plates(suitId) && PlatePieces.of(suitId) != null;
 	}
 
 	// ------------------------------------------------------------------ which plate goes with which part
@@ -133,7 +133,7 @@ public final class PlateFlight {
 	}
 
 	private static final Map<Integer, Body> PLAYERS = new HashMap<>();
-	/** Mk XVIs drawn on nobody (a parked one, one on a platform) in the last moments. */
+	/** Suits that come apart in plates, drawn on nobody (a parked one, one on a platform) in the last moments. */
 	private static final List<Body> STANDS = new ArrayList<>();
 	/** How one stands when nothing else is known. */
 	private static Body usual;
@@ -154,7 +154,7 @@ public final class PlateFlight {
 		return b;
 	}
 
-	/** From the armour's renderer: an Mk XVI drawn on something that isn't a player. */
+	/** From the armour's renderer: one of those drawn on something that isn't a player. */
 	public static void stands(PoseStack pose, Entity on, HumanoidModel<?> model) {
 		if (!inWorld || on instanceof Player || model == null) {
 			return;
@@ -281,7 +281,7 @@ public final class PlateFlight {
 		final Vec3[] last, left;
 		final Quaternionf[] lastRot, leftRot;
 		final float[] docked = new float[COUNT];
-		float opened = -1f;
+		float opened = -1f, began = -1f;
 		int seen;
 
 		Swarm(long start, int n) {
@@ -332,6 +332,10 @@ public final class PlateFlight {
 	static void draw(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 cam, int id, Entity who, MicroRepeaterClient.Live l, SuitFlightClient.Flight f,
 			Entity giver, boolean stood, Vec3 feet, float yaw, Predicate<Part> worn, float partial) {
 		sort();
+		PlatePieces.Paint paint = PlatePieces.of(l != null ? l.suit().id() : f.newest().suitId());
+		if (paint == null) {
+			return;
+		}
 		List<PlatePieces.Piece> all = PlatePieces.all;
 		MicroRepeaterCall.State st = l == null ? null : l.state();
 		long start = st == null ? 0L : st.start();
@@ -461,7 +465,7 @@ public final class PlateFlight {
 			at[k] = new At(pos, rot);
 		}
 		boolean hollow = giver == null && s.opened >= 0f; // (an empty suit standing open: the insides of its plates are to be seen)
-		VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(PlatePieces.texture));
+		VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(paint.texture));
 		for (int k = 0; k < all.size(); k++) {
 			PlatePieces.Piece piece = all.get(k);
 			if (at[k] != null && !shutOn[k]) {
@@ -471,22 +475,37 @@ public final class PlateFlight {
 				mesh(out, pose.last(), cam, piece.mesh, 1, 2, piece.faces, at[k], size[k], wide[k], light[partOf[k]], 255, false);
 			}
 		}
-		out = buffers.getBuffer(RenderType.armorCutoutNoCull(PlatePieces.whole));
+		out = buffers.getBuffer(RenderType.armorCutoutNoCull(paint.whole));
 		boolean lamps = false;
 		for (int k = 0; k < all.size(); k++) {
 			if (at[k] != null && shutOn[k]) {
 				mesh(out, pose.last(), cam, all.get(k).shut, 0, 1, all.get(k).shutQuads, at[k], size[k], wide[k], light[partOf[k]], 255, false);
-				lamps |= glow[k] > 2;
+				lamps |= paint.lit && glow[k] > 2;
 			}
 		}
 		if (lamps) { // its lights go out as it opens, and come on once a piece of armour is whole
-			out = buffers.getBuffer(com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(PlatePieces.wholeLights));
+			out = buffers.getBuffer(com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(paint.wholeLights));
 			for (int k = 0; k < all.size(); k++) {
 				if (at[k] != null && shutOn[k] && glow[k] > 2) {
 					mesh(out, pose.last(), cam, all.get(k).shut, 0, 1, all.get(k).shutQuads, at[k], size[k], wide[k], LightTexture.FULL_BRIGHT, glow[k], true);
 				}
 			}
 		}
+		int top = PlatePieces.crown;
+		if (paint.dome && at[top] != null) {
+			boolean lay = giver == null && st != null && (st.kind() == MicroRepeaterSchedule.KIND_SENTRY || st.kind() == MicroRepeaterSchedule.KIND_LENT);
+			glass(buffers, pose.last(), cam, paint, s, at[top], size[top], wide[top], light[partOf[top]], lay, yaw, now);
+		}
+	}
+
+	/** The Mk IV's glass goes with the top of its helmet. One that stood about had it lying in front: it lifts on before anything leaves. */
+	private static void glass(MultiBufferSource buffers, PoseStack.Pose ps, Vec3 cam, PlatePieces.Paint paint, Swarm s, At at, float size, float wide, int light, boolean lay, float yaw, float now) {
+		if (s.began < 0f) {
+			s.began = now;
+		}
+		float off = lay ? 1f - sm((now - s.began) / 9f) : 0f;
+		At here = off <= 0f ? at : new At(at.pos().add(Vec3.directionFromRotation(0f, yaw).scale(0.9 * off)).subtract(0, 1.45 * off, 0), at.rot());
+		mesh(buffers.getBuffer(RenderType.entityTranslucent(paint.whole)), ps, cam, PlatePieces.glass, 0, 1, PlatePieces.GLASS, here, size, wide, light, 255, false);
 	}
 
 	private static Vector3f axis(PlatePieces.Piece k) {

@@ -144,6 +144,13 @@ The user: "I really really like this". Built from the approved previews (`claude
 - **Through the land**: parts fit a gap of one block, look for a way round, and only then break what is in `#projecthero:suit_can_break` (never without `mobGriefing`, the terrain setting and the right to build there). Shut in: they wait. The very last resort glides straight through in plain sight (`SuitFlight.glide`), no more turning up somewhere else.
 - **Regeneration I** at all times, hidden (no particles, no icon), also with the link cut; off only while his powers are off.
 
+## Part 7: every suit (2026-12-31, the user: "every single one") (`EveryMark`)
+- **Mk I to V**: the plates way of part 6 (`MicroRepeaterCall`), from a platform, a standing suit (`StandingSuitEntity`), a chest; out of the pack straight on. No Gantry.
+- **Hulkbuster I**: its own pods without the Uplink: up into an orbit slot (`HulkbusterOrbit.open`), then built round him. **Hulkbuster V2** and **Mk XVII to XX**: `SuitCarrierEntity` holds the real stacks: it comes apart (V2: the approved suit-down; nano: into its chest unit), flies, and is built on him or on the platform. Saved, so a stopped server loses nothing.
+- `SuitSpots` (saved) notes where standing and carried suits are, for calls from land that isn't loaded.
+- **Send home** goes to a free platform, the worn suit too; with none it stays where it is. The Mk XVI falls back to where it came from. Shut in: a Mk I to V stays on, with a line saying so.
+- Limits: charge for the trip, only the Mk XIII from another dimension, nothing while the link is cut.
+
 ## Test fights (2026-12-28, measured in a game)
 A script stood in the fight, used a move every second and never dodged; the wearer was healed all the time, so this shows the suit, not whether a player survives.
 
