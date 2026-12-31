@@ -231,10 +231,11 @@ public final class IronManSuitPage {
 				line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(ch.nameKey()),
 						stats(ch.damage() * 2f, ch.cooldownTicks(), IronManComicKit.energyCost(ch.id()), 0f, false), ch.descKey());
 			}
-			if (slot == 4 && com.projecthero.mod.ironman.ability.era1.EraFourExtremis.SUIT.equals(suit.id())) {
-				IronManComicKit.Move bombs = IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_ID); // v0.18.11: Z held
-				line(out, Component.translatable(P + "move.hold_for", label, seconds(com.projecthero.mod.ironman.ability.era1.EraFourExtremis.BOMBS_HOLD_TICKS)).getString(), Component.translatable(bombs.nameKey()),
-						stats(bombs.damage(), bombs.cooldownTicks(), IronManComicKit.energyCost(bombs.id()), 0f, false), bombs.descKey());
+			String heldId = com.projecthero.mod.ironman.ability.era1.EraFourHold.heldMove(suit.id(), slot);
+			if (heldId != null) { // v0.18.11 Era IV: G or Z held
+				IronManComicKit.Move held = IronManComicKit.byId(heldId);
+				line(out, Component.translatable(P + "move.hold_for", label, seconds(com.projecthero.mod.ironman.ability.era1.EraFourHold.holdTicks(suit.id(), slot))).getString(), Component.translatable(held.nameKey()),
+						stats(held.damage(), held.cooldownTicks(), IronManComicKit.energyCost(heldId), 0f, false), held.descKey());
 			}
 			if (key.shift() != null) {
 				move(out, suit, "[Shift+" + label + "]", key.shift());

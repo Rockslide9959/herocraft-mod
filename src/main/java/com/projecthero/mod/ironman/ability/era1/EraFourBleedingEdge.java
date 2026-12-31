@@ -83,7 +83,8 @@ public final class EraFourBleedingEdge {
 	}
 
 	static void init() {
-		EraOneMk3Moves.tap(HAMMERS_ID, (p, suit, m) -> hammers(p));
+		EraFourHold.key(SUIT, 2, HAMMERS_ID, EraFourBleedingEdge::hammers, BleedingEdgeArsenal.GLOVES_ID, BleedingEdgeArsenal::gloves);
+		BleedingEdgeArsenal.init();
 		EraOneMk3Moves.tap(ARSENAL_ID, (p, suit, m) -> arsenal(p));
 		EraOneMk3Moves.tap(WINGS_ID, (p, suit, m) -> wings(p));
 		EraOneMk3Moves.tap(BOOSTER_ID, (p, suit, m) -> booster(p));
@@ -115,11 +116,17 @@ public final class EraFourBleedingEdge {
 		return s.hammers > 0 || s.impaler > 0 || s.arsenal > 0;
 	}
 
+	/** Nothing slow is going on, here or in {@link BleedingEdgeArsenal}. */
+	static boolean free(ServerPlayer p) {
+		S s = PLAYERS.get(p.getUUID());
+		return (s == null || !busy(s)) && EraFourHold.free(p);
+	}
+
 	// ================================================================== G
 
 	private static boolean hammers(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s) || !Nanites.can(p, HAMMERS_NANITES, false)) {
+		if (!free(p) || !Nanites.can(p, HAMMERS_NANITES, false)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.HAMMERS, HAMMERS_NANITES, HAMMERS_TICKS, Vec3.ZERO);
@@ -145,7 +152,7 @@ public final class EraFourBleedingEdge {
 
 	private static boolean arsenal(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s) || !Nanites.can(p, ARSENAL_USES, true)) {
+		if (!free(p) || !Nanites.can(p, ARSENAL_USES, true)) {
 			return false;
 		}
 		Nanites.use(p, ARSENAL_USES);
@@ -179,7 +186,7 @@ public final class EraFourBleedingEdge {
 	// ================================================================== X
 
 	private static boolean wings(ServerPlayer p) {
-		if (busy(state(p)) || !Nanites.can(p, WINGS_NANITES, false)) {
+		if (!free(p) || !Nanites.can(p, WINGS_NANITES, false)) {
 			return false;
 		}
 		int ticks = (int) Math.ceil(WINGS_BLOCKS / WINGS_SPEED);
@@ -224,7 +231,7 @@ public final class EraFourBleedingEdge {
 	// ================================================================== C and Sneak+C
 
 	private static boolean cannons(ServerPlayer p) {
-		if (busy(state(p)) || !Nanites.can(p, CANNONS_NANITES, false)) {
+		if (!free(p) || !Nanites.can(p, CANNONS_NANITES, false)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.CANNONS, CANNONS_NANITES, CANNONS_TICKS, Vec3.ZERO);
@@ -252,7 +259,7 @@ public final class EraFourBleedingEdge {
 
 	private static boolean impaler(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s) || !Nanites.can(p, IMPALER_NANITES, true)) {
+		if (!free(p) || !Nanites.can(p, IMPALER_NANITES, true)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.LANCE, IMPALER_NANITES, IMPALER_TICKS, Vec3.ZERO);
@@ -324,7 +331,7 @@ public final class EraFourBleedingEdge {
 	}
 
 	static boolean whip(ServerPlayer p) {
-		if (busy(state(p)) || !Nanites.can(p, WHIP_NANITES, false)) {
+		if (!free(p) || !Nanites.can(p, WHIP_NANITES, false)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.WHIP, WHIP_NANITES, WHIP_TICKS, Vec3.ZERO);
