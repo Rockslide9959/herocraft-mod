@@ -35,7 +35,7 @@ they make. The server only says what a ring is doing and since when; every clien
 | `client/shangchi/RingFire` | The energy: molten strands or lightning, the ball, hits, the light on the ground |
 | `client/shangchi/RingColourScreen` | The N menu |
 | `client/shangchi/RingWorld` | Draws the rings that are out, their trails, the palm's shock |
-| `shangchi/RingSky`, `client/shangchi/SkyRings` | Holding up the other Earth: the rings go up and come home; the giant circles |
+| `shangchi/RingSky`, `client/shangchi/SkyRings` | Holding up the other Earth: the rings go up and come home; the huge paths they race along |
 | `client/shangchi/DragonBody`, `DragonMesh` | The Great Protector: its line, and its body |
 | `client/shangchi/ShangClips`, `ShangPose` | The kung fu: key poses for hands and feet, straight limbs pointed there |
 | `client/shangchi/ShangFp` | First person arms, kicks and the rings on them |
@@ -115,8 +115,9 @@ iron chestplate the rings sit on the bare forearm. The hole is a true rounded re
 ring opens only while it passes over the hand. Never scale the rings to fit armour, and never ask the local player: whoever draws a new kind of
 sleeve calls `RingFit.note` while drawing it. In first person the armour doesn't count, because the game doesn't draw it there.
 
-**No ring is ever wider than one block** (user), growing included. The one exception is the user's own (2026-12-31): the gigantic circles
-against the other Earth, which are their own meshes in `SkyRings`; the ten real rings wait unseen up there. `RingPaths.fit` is the one limit, and everything that draws a ring goes
+**No ring is ever wider than one block** (user), growing included, and also in the sky against the other
+Earth (user, 2026-12-31: "his rings dont grow to be huge they just spin really fast in huge circles"): `SkyRings` draws ten bright heads racing
+along huge paths, the trail of light makes the circle. `RingPaths.fit` is the one limit, and everything that draws a ring goes
 through it. Big things are energy loops with small rings racing along them. `RingWorld.widest` keeps the widest one drawn, for the film
 harness to print.
 

@@ -93,7 +93,7 @@ final class RingShapes {
 				Vec3 at = storm(p, tr, right, age, f, partial), d = storm(p, tr, right, age, Math.min(1.05, f + 0.05), partial).subtract(at);
 				out.at(at, d.lengthSqr() < 1.0e-8 ? flat : d.normalize(), idx < 2 ? 0.32f : 0.24f).wobble(time * 0.5 + idx * 2, 0.5);
 			}
-			case RingShape.SKY -> { // round his fists, up into the sky, and there they grow into circles of their own (SkyRings)
+			case RingShape.SKY -> { // round his fists, up into the sky, and from there they race off along paths of their own (SkyRings)
 				double low = com.projecthero.mod.shangchi.RingSky.THROW, k = Mth.clamp((age - low) / (com.projecthero.mod.shangchi.RingSky.GROW - low), 0, 1), a = idx * Math.PI * 2 / n + (idx % 2 == 0 ? 1 : -1) * age * 0.12 * (1 - k);
 				Vec3 near = feet.add(Math.cos(a) * 1.15, 0.9 + 0.12 * (idx / 2), Math.sin(a) * 1.15), far = RingPaths.sky(sh.a(), idx);
 				out.at(near.lerp(far, k * (0.35 + 0.65 * k)), UP, k >= 1 ? 0 : 0.36f).wobble(time * 0.8 + idx, 0.2 * (1 - k));

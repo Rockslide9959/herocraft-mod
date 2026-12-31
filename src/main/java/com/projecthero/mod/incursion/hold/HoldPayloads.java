@@ -45,16 +45,18 @@ public final class HoldPayloads {
 	 * @param since the game time he began at
 	 * @param push  how hard it pushes back, 0 to 1
 	 */
-	public record Sky(UUID who, boolean up, Vec3 at, int colour, long since, float push) implements CustomPacketPayload {
+	public record Sky(UUID who, boolean up, Vec3 at, float yaw, int colour, long since, float push, float losing) implements CustomPacketPayload {
 		public static final Type<Sky> TYPE = new Type<>(ProjectHeroMod.id("incursion_hold_rings"));
 		static final StreamCodec<RegistryFriendlyByteBuf, Sky> CODEC = StreamCodec.of((b, s) -> {
 			b.writeUUID(s.who);
 			b.writeBoolean(s.up);
 			b.writeVec3(s.at);
+			b.writeFloat(s.yaw);
 			b.writeInt(s.colour);
 			b.writeVarLong(s.since);
 			b.writeFloat(s.push);
-		}, b -> new Sky(b.readUUID(), b.readBoolean(), b.readVec3(), b.readInt(), b.readVarLong(), b.readFloat()));
+			b.writeFloat(s.losing);
+		}, b -> new Sky(b.readUUID(), b.readBoolean(), b.readVec3(), b.readFloat(), b.readInt(), b.readVarLong(), b.readFloat(), b.readFloat()));
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {

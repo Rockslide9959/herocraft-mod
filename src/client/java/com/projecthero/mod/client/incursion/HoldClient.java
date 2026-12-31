@@ -107,7 +107,7 @@ public final class HoldClient {
 				longs[i] = null;
 				flash[i] = 0;
 			}
-			useDown = true; // the press that began it
+			useDown = mc.options.keyUse.isDown(); // the press that began it, unless it was let go before the server answered
 			at = mc.player.position();
 			camera = mc.options.getCameraType();
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);

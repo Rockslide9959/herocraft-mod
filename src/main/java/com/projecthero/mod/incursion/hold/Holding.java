@@ -73,6 +73,7 @@ public final class Holding {
 		final Strong power;
 		final ResourceKey<Level> dim;
 		final Vec3 at;
+		final float yaw;
 		final long began = System.nanoTime();
 		int ticks, hurt = -100;
 		float sent = Hold.FULL;
@@ -85,6 +86,7 @@ public final class Holding {
 			this.power = power;
 			dim = p.level().dimension();
 			at = p.position();
+			yaw = p.getYRot();
 		}
 
 		/** The most and the least time that can have passed on the player's computer. */
@@ -255,8 +257,12 @@ public final class Holding {
 			shake(p.server, 5);
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.WARDEN_SONIC_BOOM, 3, 0.6f);
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.GENERIC_EXPLODE.value(), 3, 0.5f);
-			DoomFx.forced(p.serverLevel(), ParticleTypes.EXPLOSION, p.position().add(0, 2.4, 0), 8, 1.4, 0);
-			DoomFx.forced(p.serverLevel(), ParticleTypes.CLOUD, p.position().add(0, 2, 0), 50, 1.2, 0.35);
+			if (r.power == HoldRules.RINGS) { // it comes down on him from high up
+				DoomFx.forced(p.serverLevel(), ParticleTypes.CLOUD, p.position().add(0, 0.1, 0), 24, 1.1, 0.12);
+			} else {
+				DoomFx.forced(p.serverLevel(), ParticleTypes.EXPLOSION, p.position().add(0, 2.4, 0), 8, 1.4, 0);
+				DoomFx.forced(p.serverLevel(), ParticleTypes.CLOUD, p.position().add(0, 2, 0), 50, 1.2, 0.35);
+			}
 		}
 		if (p.hasDisconnected()) {
 			return;
@@ -270,7 +276,7 @@ public final class Holding {
 	private static void sky(ServerPlayer p, Run r, boolean up) {
 		r.push = r.push();
 		r.told = r.ticks;
-		HoldPayloads.Sky m = new HoldPayloads.Sky(p.getUUID(), up, r.at, RingSky.colour(p), p.server.overworld().getGameTime() - r.ticks, r.push);
+		HoldPayloads.Sky m = new HoldPayloads.Sky(p.getUUID(), up, r.at, r.yaw, RingSky.colour(p), p.server.overworld().getGameTime() - r.ticks, r.push, 1 - r.hold.strength() / Hold.FULL);
 		for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
 			if (o.level().dimension() == r.dim) {
 				send(o, m);
@@ -362,7 +368,7 @@ public final class Holding {
 			if (r.ticks - r.told >= 40 || r.ticks - r.told >= 10 && Math.abs(r.push() - r.push) > 0.02f) {
 				sky(p, r, true);
 			}
-			RingSky.tick(p, r.ticks, r.push);
+			RingSky.tick(p, r.yaw, r.ticks, r.push);
 		} else if (r.ticks % 60 == 0) {
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.DEEPSLATE_BREAK, 1.4f, 0.4f);
 			DoomFx.forced(p.serverLevel(), ParticleTypes.CAMPFIRE_COSY_SMOKE, p.position().add(0, 2.6, 0), 3, 0.8, 0.01);

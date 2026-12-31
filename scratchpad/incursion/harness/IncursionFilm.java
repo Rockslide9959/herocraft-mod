@@ -108,6 +108,17 @@ public final class IncursionFilm implements ClientModInitializer {
 		System.out.println("[HARNESS] film " + name);
 	}
 
+	/** The same without a server of its own (the guest); null: enough. */
+	static void record(String name) {
+		rec = name == null ? null : new File(out, name);
+		if (rec != null) {
+			rec.mkdirs();
+			recN = 0;
+			sub = 1;
+			last = -1;
+		}
+	}
+
 	static void stop() {
 		rec = null;
 		server(p -> p.server.tickRateManager().setTickRate(20));

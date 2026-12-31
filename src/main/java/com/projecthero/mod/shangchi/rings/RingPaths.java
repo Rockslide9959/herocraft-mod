@@ -44,7 +44,7 @@ public final class RingPaths {
 		return feet.add(Math.cos(a) * 1.5, 1.75 + Math.sin(age * 0.11 + idx * 2.1) * 0.18, Math.sin(a) * 1.5);
 	}
 
-	/** One of the ten in the sky, before they grow and after they shrank: a small circle round {@code a}. */
+	/** One of the ten in the sky, before they race off and after they come together again: a small circle round {@code a}. */
 	public static Vec3 sky(Vec3 a, int idx) {
 		double t = Math.PI * 2 * idx / RingsState.COUNT;
 		return a.add(Math.cos(t) * 2.6, 0, Math.sin(t) * 2.6);

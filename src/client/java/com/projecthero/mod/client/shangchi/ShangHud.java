@@ -129,7 +129,7 @@ public final class ShangHud {
 				if (ringed) {
 					rows.add(MoveListOverlay.Row.of(Component.translatable("projecthero.shang_chi.right_click").getString(), move(ShangAbilityManager.FETCH), null,
 							com.projecthero.mod.incursion.hold.HoldRules.overhead(com.projecthero.mod.client.incursion.IncursionClient.remaining(), com.projecthero.mod.client.incursion.IncursionClient.total())
-									? Component.translatable("projecthero.shang_chi.look_up", move(ShangAbilityManager.SKY)) : null));
+									? Component.translatable("projecthero.shang_chi.look_up") : null));
 				}
 			}
 			MoveListOverlay.draw(g, st.x0 - 2, st.x0 + st.width, top - 4, rows);

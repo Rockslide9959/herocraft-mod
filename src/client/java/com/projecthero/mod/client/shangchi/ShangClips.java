@@ -84,6 +84,11 @@ final class ShangClips {
 	private ShangClips() {
 	}
 
+	private static float smooth(float k) {
+		k = Mth.clamp(k, 0, 1);
+		return k * k * (3 - 2 * k);
+	}
+
 	private static Key f(float t) {
 		return new Key(t, FIST.clone());
 	}
@@ -234,15 +239,23 @@ final class ShangClips {
 						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet().v, out);
 				return true;
 			}
-			case ShangAnim.SKY_HOLD -> { // down low with them, both arms thrown up, and there they stay; they shake and he sinks the harder it pushes back
-				float low = Mth.clamp(t / 6, 0, 1), up = Mth.clamp((t - 8) / 3.4f, 0, 1), over = up >= 1 ? (float) Math.exp(-(t - 11.4f) * 0.35f) : 0, s = up * (0.1f + 0.75f * strain), a = (float) time;
-				low = low * low * (3 - 2 * low);
-				up = up * up * (3 - 2 * up);
-				float rx = s * Mth.sin(a * 2.7f), ry = s * Mth.sin(a * 3.3f + 1), lx = s * Mth.sin(a * 2.9f + 2), ly = s * Mth.sin(a * 3.1f + 4), sway = Mth.sin(a * 0.12f);
-				copy(e(0).r(Mth.lerp(up, -7.4f * low - 6 * (1 - low), -7.2f) + rx, Mth.lerp(up, 10.5f + 2 * low, -9.2f) + ry * 0.4f, Mth.lerp(up, -1 - 2.4f * low, -0.8f + 0.5f * sway) + ry)
-						.l(Mth.lerp(up, 7.4f * low + 6 * (1 - low), 7.2f) + lx, Mth.lerp(up, 10.5f + 2 * low, -9.2f) + ly * 0.4f, Mth.lerp(up, -1 - 2.4f * low, -0.8f - 0.5f * sway) + ly)
-						.turn(0, Mth.lerp(up, 26 * low, -5 - 4 * over + 6 * strain), s * 0.8f * Mth.sin(a * 1.3f)).hip(0, Mth.lerp(up, 6 * low, 2.6f + 1.6f * strain - 1.2f * over), 0)
-						.rf(-2 - 4.6f * low, 24, 1.2f * low).lf(2 + 4.6f * low, 24, -1.2f * low).feet().v, out);
+			case ShangAnim.SKY_HOLD -> { // two flowing sweeps, the throw, and then slow arm forms for as long as he holds it: they rise, shake and he sinks the harder it pushes back
+				float low = smooth(t / 8), fling = smooth((t - 18) / 5), form = smooth((t - 32) / 16), a = (float) t * 0.085f, c = Mth.TWO_PI * t / 22, still = 1 - fling;
+				float s = form * (0.05f + 0.55f * strain), n = (float) time, calm = 1 - 0.55f * strain, high = -4.5f * strain;
+				// the sweeps: great circles before him, one arm half a round behind the other
+				float rx = -3.4f - 5 * Mth.sin(c), ry = 5 - 6 * Mth.cos(c), lx = 3.4f - 5 * Mth.sin(c), ly = 5 + 6 * Mth.cos(c);
+				// the forms: one hand rises and pushes while the other sinks and draws back
+				float fr = Mth.sin(a), gr = Mth.cos(a), fx = Mth.sin(a * 0.5f);
+				float qx = -4.4f - 2.6f * gr * calm, qy = -0.6f + high - 5.4f * fr * calm, qz = -8.6f - 1.8f * fr * calm;
+				float kx = 4.4f - 2.6f * gr * calm, ky = -0.6f + high + 5.4f * fr * calm, kz = -8.6f + 1.8f * fr * calm;
+				float ux = 3.6f, uy = -6.4f, uz = -7.4f; // the throw: both up and forward
+				copy(e(0).r(Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, -5, rx), -ux), qx) + s * Mth.sin(n * 2.7f), Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, 9, ry), uy), qy) + s * 0.6f * Mth.sin(n * 3.3f + 1),
+								Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, -2, -7.4f), uz), qz) + s * 0.6f * Mth.sin(n * 2.9f + 3))
+						.l(Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, 5, lx), ux), kx) + s * Mth.sin(n * 2.9f + 2), Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, 9, ly), uy), ky) + s * 0.6f * Mth.sin(n * 3.1f + 4),
+								Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, -2, -7.4f), uz), kz) + s * 0.6f * Mth.sin(n * 2.6f + 5))
+						.turn(24 * Mth.sin(c) * still * low + 15 * gr * form * calm, Mth.lerp(form, Mth.lerp(fling, 12 * low, -9), 5 + 5 * strain), s * 0.8f * Mth.sin(n * 1.3f))
+						.hip(1.4f * Mth.sin(c) * still * low + 1.3f * gr * form, Mth.lerp(form, Mth.lerp(fling, 5 * low, 1.6f), 3.8f + 1.4f * strain + 0.5f * fx), Mth.lerp(form, -1.4f * fling, -0.8f * fr))
+						.rf(-2 - 3.6f * low, 24, 4.6f * low).lf(2 + 3 * low, 24, -4.6f * low).feet().v, out);
 				return true;
 			}
 			case ShangAnim.FLURRY -> { // three ticks a blow, right, left, right
