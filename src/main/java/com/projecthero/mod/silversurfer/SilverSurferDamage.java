@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
  * What the Power Cosmic does to damage (v0.17.1).
  * <ul>
  *   <li>The Surfer takes no fall, fire / lava, drowning or suffocation damage, and nothing at all while phased.</li>
- *   <li>The Cosmic Barrier soaks every hit from the front until its 40 points run out (projectiles are reflected by
+ *   <li>The Cosmic Barrier soaks every hit from the front until its 40 points run out (counted after his 80% cut, so about 200 damage as it comes in) (projectiles are reflected by
  *       {@link SilverSurferAbilities} before they arrive).</li>
  *   <li>A silver statue (Transmutation) can't hurt anyone, and the next hit on it shatters it for
  *       {@link SilverSurferConfig#SHATTER_BONUS} more.</li>
@@ -70,7 +70,7 @@ public final class SilverSurferDamage {
 			}
 			return false;
 		}
-		// v0.17.1 (user): the Power Cosmic turns aside 90% of every hit that still reaches him (re-issued below; a hit
+		// v0.17.1 (user; 80% since v0.18.11, was 90%): the Power Cosmic turns aside 80% of every hit that still reaches him (re-issued below; a hit
 		// inside his hit-invulnerability window is dropped, as vanilla would, so the re-issue never bypasses it)
 		if (player.invulnerableTime > 10) {
 			return false;
