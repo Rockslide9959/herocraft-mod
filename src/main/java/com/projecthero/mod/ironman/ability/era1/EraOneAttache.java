@@ -387,15 +387,15 @@ public final class EraOneAttache {
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.SLIDE, 0.6f, 1.1f);
 		}
 		for (int i = 3; i >= 0; i--) {
-			if (c.at(9.1f + 0.26f * i)) {
+			if (c.at(AttacheFilm.LEGS_FROM + AttacheFilm.LEG_TAKES + AttacheFilm.LEG_STEP * i)) {
 				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.6f, 1.0f + 0.05f * i);
 			}
 		}
-		if (c.at(9.4f) || c.at(5.9f)) {
+		if (c.at(6.5f) || c.at(5.9f)) {
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.7f, 1.0f); // the frame draws back
 		}
 		for (int i = 5; i >= 0; i--) {
-			if (c.at(7.42f + 0.17f * i)) {
+			if (c.at(AttacheFilm.ARMS_FROM + AttacheFilm.ARM_TAKES + AttacheFilm.ARM_STEP * i)) {
 				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.6f, 1.1f + 0.04f * i);
 			}
 		}
@@ -638,22 +638,22 @@ public final class EraOneAttache {
 			IronManSuitUpSounds.reactor(p, 0.9f, 1.0f);
 		}
 		for (int i = 0; i < 6; i++) {
-			if (c.at(7.42f + 0.17f * i)) { // down the arms
+			if (c.at(AttacheFilm.ARMS_FROM + AttacheFilm.ARM_TAKES + AttacheFilm.ARM_STEP * i)) { // down the arms
 				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.7f, 1.0f + 0.05f * i);
 			}
 		}
-		if (c.at(5.15f) || c.at(8.65f)) { // the inner frame
+		if (c.at(5.15f) || c.at(5.7f)) { // the inner frame
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.8f, 1.0f);
 		}
 		for (int i = 0; i < 4; i++) {
-			if (c.at(9.1f + 0.26f * i)) { // down the legs
+			if (c.at(AttacheFilm.LEGS_FROM + AttacheFilm.LEG_TAKES + AttacheFilm.LEG_STEP * i)) { // down the legs
 				IronManSuitUpSounds.playOn(p, 0.7 - 0.12 * i, 0, IronManSuitUpSounds.LOCK, 0.8f, 1.1f - 0.05f * i);
 			}
 		}
-		if (c.at(10.35f)) { // from behind the neck
+		if (c.at(AttacheFilm.HEAD_FROM)) { // from behind the neck
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.HELMET_CLOSE, 0.9f, 1.0f);
 		}
-		if (c.at(10.95f)) {
+		if (c.at(AttacheFilm.HEAD_FROM + 0.6f)) {
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.8f, 1.1f);
 		}
 		if (c.at(AttacheFilm.FACE_SHUT)) {

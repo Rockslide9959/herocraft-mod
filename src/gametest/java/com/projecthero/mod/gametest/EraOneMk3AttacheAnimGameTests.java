@@ -131,7 +131,11 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 				&& PortableForms.MK3_ATTACHE_FOLD.beats().total() == EraOneAttache.FOLD_TICKS, "the same length as the logic");
 		// v0.18.11 (user: "Use all the new iron man preview suitup animations in game"): about 8 s; the case opens round his feet with
 		// the boots, the chest and the gauntlets in it, then the arms, the legs, the helmet and the faceplate last
-		h.assertTrue(AttacheFilm.UP_TOTAL >= 140 && AttacheFilm.UP_TOTAL <= 164, "7 to 8 s on");
+		h.assertTrue(AttacheFilm.UP_TOTAL >= 120 && AttacheFilm.UP_TOTAL <= 140, "6 to 7 s on");
+		// (user: "have legs start like half a second after the arms"): both at work at once
+		int arms = AttacheFilm.tick(true, AttacheFilm.ARMS_FROM), legs = AttacheFilm.tick(true, AttacheFilm.LEGS_FROM);
+		int armsDone = AttacheFilm.tick(true, AttacheFilm.ARMS_FROM + 5f * AttacheFilm.ARM_STEP + AttacheFilm.ARM_TAKES);
+		h.assertTrue(Math.abs(legs - arms - 10) <= 1 && armsDone - legs >= 6, "the legs start 10 ticks after the arms, " + (legs - arms) + ", and run beside them, " + (armsDone - legs));
 		PortableForm u = PortableForms.MK3_ATTACHE_UNFOLD;
 		h.assertTrue(u.pieceOnAt(3) == u.pieceOnAt(1) && u.pieceOnAt(1) < u.pieceOnAt(2) && u.pieceOnAt(2) < u.pieceOnAt(0),
 				"boots and chest, legs, helmet last");

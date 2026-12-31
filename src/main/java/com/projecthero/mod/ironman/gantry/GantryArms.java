@@ -104,7 +104,7 @@ public final class GantryArms {
 				pole = nlerp(pole, new Vec3(Math.signum(x) * 0.3, 1, -0.55).normalize(), m.inFront());
 			}
 			if (a == GantryTimeline.ARM_BACK) { // with the faceplate or the dome over his head: the elbow goes up and over with them
-				pole = nlerp(pole, OVER_HEAD, SuitFilm.ss(10.9f, 11.9f, m.t));
+				pole = nlerp(pole, OVER_HEAD, SuitFilm.ss(GantryFilm.HEAD_FROM - 0.7f, GantryFilm.HEAD_FROM + 0.3f, m.t));
 			}
 			Pose p = folded(inward(a), shoulder, pole);
 			if (up > 0f) {

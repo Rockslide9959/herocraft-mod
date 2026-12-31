@@ -675,7 +675,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void timetablesAreOrderedAndNothingJumps(GameTestHelper h) {
 		GantryTimeline.Plan full = GantryTimeline.FULL, off = GantryTimeline.FULL_OFF;
-		h.assertTrue(full.total() >= 340 && full.total() <= 360 && off.total() >= 110 && off.total() <= 130, "about 17.5 s on, 6 s off: " + full.total() + ", " + off.total());
+		h.assertTrue(full.total() >= 295 && full.total() <= 320 && off.total() >= 95 && off.total() <= 120, "about 15.5 s on, 5.5 s off: " + full.total() + ", " + off.total());
 		h.assertTrue(full.equipTick(3) < full.equipTick(2) && full.equipTick(2) < full.equipTick(1) && full.equipTick(1) < full.equipTick(0),
 				"on from the ground up");
 		h.assertTrue(off.removeTick(0) < off.removeTick(1) && off.removeTick(1) < off.removeTick(2) && off.removeTick(2) < off.removeTick(3),
@@ -686,7 +686,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 				boolean dome = (k & 1) != 0, up = (k & 2) != 0;
 				GantryTimeline.Plan p = GantryTimeline.plan(mask, dome, up);
 				String name = "plan " + mask + (dome ? " domed" : "") + (up ? " on" : " off");
-				h.assertTrue(p.total() > 40 && p.total() <= 400, name + " total " + p.total());
+				h.assertTrue(p.total() > 25 && p.total() <= 400, name + " total " + p.total());
 				for (int idx = 0; idx < 4; idx++) {
 					int stack = up ? p.equipTick(idx) : p.removeTick(idx);
 					h.assertTrue(p.has(idx) ? stack > 0 && stack < p.total() : stack < 0, name + ": piece " + idx + " at " + stack);
@@ -786,6 +786,56 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 			}
 		}
 		h.succeed();
+	}
+
+	/**
+	 * v0.18.11 (user: "there should never be a point where the arms are standing still cos then its just an inefficient suitup"): from up to
+	 * folding away an arm never waits with empty jaws, and only holds still for the moment it presses a piece home; at least three of
+	 * them are up through the whole of the work, and none goes through another.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void noArmStandsStill(GameTestHelper h) {
+		for (int k = 0; k < 8; k++) {
+			GantryTimeline.Plan plan = GantryTimeline.plan(15, (k & 1) != 0, (k & 2) != 0);
+			double round = (k & 4) != 0 ? 0.34 : GantryTimeline.SIDEWAYS;
+			int[] still = new int[GantryTimeline.ARMS], idle = new int[GantryTimeline.ARMS];
+			GantryArms.Arm[] was = null;
+			for (int t = 0; t <= plan.total(); t++) {
+				float s = plan.film(t);
+				GantryFilm.Moment m = new GantryFilm.Moment(plan, s, false, round);
+				GantryArms.Arm[] arms = GantryArms.arms(m);
+				int up = 0;
+				for (int a = 0; a < arms.length; a++) {
+					boolean out = GantryFilm.arm(a, s, plan) > 0.999f;
+					up += out ? 1 : 0;
+					boolean stands = out && was != null && arms[a].wrist().distanceTo(was[a].wrist()) < 0.01;
+					still[a] = stands ? still[a] + 1 : 0;
+					idle[a] = stands && m.tip(a).hold() == null ? idle[a] + 1 : 0;
+					h.assertTrue(idle[a] <= 3 && still[a] <= 8, "arm " + a + " stands still for " + still[a] + " ticks at " + t + (idle[a] > 0 ? " with nothing in its jaws" : ""));
+					for (int b = 0; b < a; b++) {
+						if (out && GantryFilm.arm(b, s, plan) > 0.999f) {
+							h.assertTrue(between(arms[a], arms[b]) > 0.15, "arms " + a + " and " + b + " touch at " + t);
+						}
+					}
+				}
+				h.assertTrue(s < 1.2f || s > 10f || up >= 3, "only " + up + " arms at work at " + t);
+				was = arms;
+			}
+		}
+		h.succeed();
+	}
+
+	/** The least distance between two arms (blocks, middle to middle). */
+	private static double between(GantryArms.Arm a, GantryArms.Arm b) {
+		Vec3[] p = { a.foot(), a.shoulder(), a.elbow(), a.wrist() }, q = { b.foot(), b.shoulder(), b.elbow(), b.wrist() };
+		double least = Double.MAX_VALUE;
+		for (int i = 0; i < 36; i++) {
+			Vec3 v = GantryArms.lerpV(p[i / 12], p[i / 12 + 1], i % 12 / 11.0);
+			for (int j = 0; j < 36; j++) {
+				least = Math.min(least, v.distanceTo(GantryArms.lerpV(q[j / 12], q[j / 12 + 1], j % 12 / 11.0)));
+			}
+		}
+		return least;
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

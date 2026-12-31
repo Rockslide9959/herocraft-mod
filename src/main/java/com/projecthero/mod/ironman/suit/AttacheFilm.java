@@ -18,7 +18,7 @@ import com.projecthero.mod.ironman.gantry.SuitFilm.Place;
  * <h2>Up ({@link #UP_TOTAL} ticks)</h2>
  * the case drops flat in front of him; he stamps on its edge and it flips upright; it opens round his feet and the boots shut; he
  * bends and pushes his hands into the gauntlets; he stands up with the chest between them and it goes on; its wings flip over the
- * shoulders onto his back; the belly closes downward; the reactor lights; plates run down the arms, then down the legs; the helmet
+ * shoulders onto his back; the belly closes downward; the reactor lights; plates run down the arms and, half a second behind them, down the legs; the helmet
  * closes from behind the neck, plate by plate, and the faceplate drops.
  *
  * <h2>Down ({@link #DOWN_TOTAL} ticks)</h2>
@@ -29,15 +29,20 @@ public final class AttacheFilm {
 	}
 
 	/** Film seconds: the case leaves the hand, the last thing lights up, and (down) the case has shut. */
-	public static final float START = -0.7f, END = 11.9f, CLOSED = 1.42f;
-	public static final int UP_TOTAL = 146;
+	public static final float START = -0.7f, END = 10.49f, CLOSED = 1.42f;
+	public static final int UP_TOTAL = 130;
 	/** Down: the film runs back to {@link #CLOSED} in this many ticks; the rest is picking the case up. */
-	public static final int DOWN_FILM = 74, DOWN_TOTAL = DOWN_FILM + 20;
+	public static final int DOWN_FILM = 64, DOWN_TOTAL = DOWN_FILM + 20;
 
 	/** The helmet starts to close from behind the neck, the faceplate is shut; the case starts to open. */
-	public static final float HEAD_FROM = 10.35f, FACE_SHUT = HEAD_FROM + 13f * (END - START) / UP_TOTAL, OPENS = 1.5f;
+	public static final float HEAD_FROM = 8.95f, FACE_SHUT = HEAD_FROM + 13f * (END - START) / UP_TOTAL, OPENS = 1.5f;
 	/** His hands are in the gauntlets; the chest is on. */
 	private static final float HANDS = 3.1f, CHEST_ON = 4.9f;
+	/**
+	 * The plates start down the arms, and down the legs half a second after them (user: "have legs start like half a second after the
+	 * arms"); how long after the one before each plate starts, and how long it takes.
+	 */
+	public static final float ARMS_FROM = 6.45f, LEGS_FROM = ARMS_FROM + 0.5f * 20f * (END - START) / UP_TOTAL, ARM_STEP = 0.26f, ARM_TAKES = 0.32f, LEG_STEP = 0.31f, LEG_TAKES = 0.4f;
 
 	// ---------------- the clock
 
@@ -134,14 +139,14 @@ public final class AttacheFilm {
 			l.add(new Part("bootF" + k, boot, s, SLIDE, 1.75f + d, 2.3f + d, OPENS, false, s * -0.1f, s * 3.9f, 0, 4, -2, 0).from(s, -1, -6));
 			l.add(new Part("bootB" + k, boot, s, SLIDE, 1.75f + d, 2.3f + d, OPENS, false, s * -0.1f, s * 3.9f, 0, 4, 0, 2).from(5 * s, -1, 3));
 			for (int i = 0; i < 4; i++) {
-				float t = 8.75f + i * 0.26f + d;
-				l.add(new Part("leg" + i + k, leg, s, SLIDE, t, t + 0.35f, t, true, s * -0.1f, s * 3.9f, 10 - 2 * i, 12 - 2 * i, -2, 2).from(0, i == 0 ? 0.2f : 2.2f, 0));
+				float t = LEGS_FROM + i * LEG_STEP + d;
+				l.add(new Part("leg" + i + k, leg, s, SLIDE, t, t + LEG_TAKES, t, true, s * -0.1f, s * 3.9f, 10 - 2 * i, 12 - 2 * i, -2, 2).from(0, i == 0 ? 0.2f : 2.2f, 0));
 			}
 			l.add(new Part("hand" + k, arm, s, HAND, OPENS, HANDS, OPENS, false, 4 * s, 8 * s, 12, 14.5f, -2, 2));
 			float band = 7.1f / 6f;
 			for (int i = 0; i < 6; i++) {
-				float t = 7.15f + i * 0.17f + d;
-				l.add(new Part("arm" + i + k, arm, s, SLIDE, t, t + 0.27f, t, true, 4 * s, 8 * s, 21.6f - (i + 1) * band, 21.6f - i * band, -2, 2).from(0, band, 0));
+				float t = ARMS_FROM + i * ARM_STEP + d;
+				l.add(new Part("arm" + i + k, arm, s, SLIDE, t, t + ARM_TAKES, t, true, 4 * s, 8 * s, 21.6f - (i + 1) * band, 21.6f - i * band, -2, 2).from(0, band, 0));
 			}
 			l.add(new Part("shoulder" + k, arm, s, HINGE, 5.35f + d, 5.75f + d, 5.35f + d, false, 4 * s, 8 * s, 21.6f, 24, -2, 2).about(3.5f * s, 24, 0, 0, 0, -120 * s));
 			l.add(new Part("chest" + k, SuitFilm.BODY, s, CORE, OPENS, CHEST_ON, OPENS, false, 0, 4 * s, 18, 24, -2, 0));
@@ -181,7 +186,7 @@ public final class AttacheFilm {
 
 	/** How far (0..1) his arms are out for the plates to run down them. */
 	public static float armsOut(float s) {
-		return bump(4.3f, 5f, 9.75f, 10.25f, s);
+		return bump(4.3f, 5f, HEAD_FROM - 0.55f, HEAD_FROM - 0.05f, s);
 	}
 
 	/** An arm's turn in the wearer's frame, his bend left out. {@code own}: in his own first person he holds them up in front of him instead. */
@@ -211,7 +216,7 @@ public final class AttacheFilm {
 			k[side > 0 ? IronManSuitPoses.RAZ : IronManSuitPoses.LAZ] = e.z;
 		}
 		k[IronManSuitPoses.RLX] = (float) Math.toRadians(-42f * bump(0.35f, 0.7f, 1.05f, 1.45f, s)); // the stamp
-		k[IronManSuitPoses.HX] = (float) Math.toRadians(22f * bump(-0.6f, 0.2f, 1.5f, 2f, s) - 8.6f * bump(10.6f, 11.13f, 11.13f, FACE_SHUT, s) + 9.2f * bump(11.13f, FACE_SHUT, FACE_SHUT, 11.82f, s)
+		k[IronManSuitPoses.HX] = (float) Math.toRadians(22f * bump(-0.6f, 0.2f, 1.5f, 2f, s) - 8.6f * bump(HEAD_FROM + 0.25f, HEAD_FROM + 0.78f, HEAD_FROM + 0.78f, FACE_SHUT, s) + 9.2f * bump(HEAD_FROM + 0.78f, FACE_SHUT, FACE_SHUT, FACE_SHUT + 0.36f, s)
 				+ 14f * bump(0f, 0.3f, 0.6f, 1f, pick)) + 0.55f * bend;
 		return k;
 	}
@@ -330,20 +335,21 @@ public final class AttacheFilm {
 
 	/** Are the lights of the piece {@code bit} (0 HEAD .. 3 FEET) still off? */
 	public static boolean dark(int bit, float s) {
-		return s < (bit == 0 ? FACE_SHUT + 0.15f : bit == 1 ? 6.65f : bit == 2 ? 9.95f : 2.4f);
+		return s < (bit == 0 ? FACE_SHUT + 0.15f : bit == 1 ? 6.65f : bit == 2 ? LEGS_FROM + 3f * LEG_STEP + LEG_TAKES : 2.4f);
 	}
 
 	/** Until when the skin's outer layer shows: the hat, the jacket, the sleeves, the trousers. */
-	public static final float HAT_OFF = 10.8f, JACKET_OFF = 4.75f, SLEEVES_OFF = 5.1f, PANTS_OFF = 8.6f;
+	public static final float HAT_OFF = HEAD_FROM + 0.45f, JACKET_OFF = 4.75f, SLEEVES_OFF = 5.1f, PANTS_OFF = 5.6f;
 
 	/** How far (0..1) band {@code row} (0 = top) of the silver inner frame on {@code part} is there. */
 	public static float frameOut(int part, int row, float s) {
 		boolean arm = part == SuitFilm.R_ARM || part == SuitFilm.L_ARM, body = part == SuitFilm.BODY;
-		float from = body ? 4.75f : arm ? 5.1f : 8.6f, step = (body ? 1.05f : arm ? 1f : 0.9f) / (arm ? 4 : 3);
+		float from = body ? 4.75f : arm ? 5.1f : 5.6f, step = (body ? 1.05f : arm ? 1f : 0.9f) / (arm ? 4 : 3);
 		return ss(from + step * row, from + step * (row + 1.2f), s);
 	}
 
-	private static final float[] FRONT = { 4.9f, 5.8f, 6.2f }, BACK = { 5.65f, 6f, 6.4f }, ARM = { 5.8f, 7.8f, 8.3f, 3.1f }, LEG = { 9.4f, 9.95f, 2.4f };
+	private static final float[] FRONT = { 4.9f, 5.8f, 6.2f }, BACK = { 5.65f, 6f, 6.4f }, ARM = { 5.8f, ARMS_FROM + 2f * ARM_STEP + ARM_TAKES, ARMS_FROM + 5f * ARM_STEP + ARM_TAKES, 3.1f },
+			LEG = { LEGS_FROM + LEG_STEP + LEG_TAKES, LEGS_FROM + 3f * LEG_STEP + LEG_TAKES, 2.4f };
 
 	/** How far (0..1) the plates have closed over that band. */
 	public static float covered(int part, int row, boolean back, float s) {
@@ -392,11 +398,11 @@ public final class AttacheFilm {
 		// each just ahead of its first piece, so the real one is worn by then on every screen
 		window(w, up, 1.3f, 2.45f, GantryTimeline.R_BOOT, GantryTimeline.L_BOOT);
 		window(w, up, 1.3f, 6.5f, GantryTimeline.TORSO_TOP, GantryTimeline.TORSO_BOTTOM, GantryTimeline.JACKET);
-		window(w, up, 1.3f, 8.45f, GantryTimeline.R_ARM, GantryTimeline.L_ARM, GantryTimeline.R_SLEEVE, GantryTimeline.L_SLEEVE, GantryTimeline.R_GAUNTLET,
+		window(w, up, 1.3f, ARMS_FROM + 5f * ARM_STEP + ARM_TAKES, GantryTimeline.R_ARM, GantryTimeline.L_ARM, GantryTimeline.R_SLEEVE, GantryTimeline.L_SLEEVE, GantryTimeline.R_GAUNTLET,
 				GantryTimeline.L_GAUNTLET);
-		window(w, up, 8.45f, 10.1f, GantryTimeline.THIGH_TOP, GantryTimeline.THIGH_BOTTOM);
-		window(w, up, 10.1f, 11.15f, GantryTimeline.HELMET);
-		window(w, up, 11.1f, FACE_SHUT, GantryTimeline.FACEPLATE);
+		window(w, up, LEGS_FROM - 0.3f, LEGS_FROM + 3f * LEG_STEP + LEG_TAKES + 0.15f, GantryTimeline.THIGH_TOP, GantryTimeline.THIGH_BOTTOM);
+		window(w, up, HEAD_FROM - 0.25f, HEAD_FROM + 0.8f, GantryTimeline.HELMET);
+		window(w, up, HEAD_FROM + 0.75f, FACE_SHUT, GantryTimeline.FACEPLATE);
 		return w;
 	}
 

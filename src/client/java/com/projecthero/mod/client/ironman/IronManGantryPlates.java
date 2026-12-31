@@ -105,9 +105,9 @@ public final class IronManGantryPlates {
 		float s = film(be, partialTick);
 		return switch (slot) {
 			case HEAD -> plan.has(GantryTimeline.HEAD) && (plan.up() ? s < GantryTimeline.FACE_SHUT : s < (plan.dome() ? GantryFilm.DOME_HOME : GantryTimeline.FACE_SHUT));
-			case CHEST -> plan.has(GantryTimeline.CHEST) && s < 12.35f;
-			case LEGS -> plan.has(GantryTimeline.LEGS) && s < 5.62f;
-			case FEET -> plan.has(GantryTimeline.FEET) && s < 2.47f;
+			case CHEST -> plan.has(GantryTimeline.CHEST) && s < GantryFilm.REACTOR;
+			case LEGS -> plan.has(GantryTimeline.LEGS) && s < GantryFilm.LEGS_ON;
+			case FEET -> plan.has(GantryTimeline.FEET) && s < GantryFilm.BOOTS_ON;
 			default -> false;
 		};
 	}
@@ -117,10 +117,10 @@ public final class IronManGantryPlates {
 		Plan plan = be.plan();
 		float s = film(be, partialTick);
 		return switch (region) {
-			case IronManSkinOverlay.HAT -> plan.has(GantryTimeline.HEAD) && s < 13.8f;
-			case IronManSkinOverlay.JACKET -> plan.has(GantryTimeline.CHEST) && s < 9.4f;
-			case IronManSkinOverlay.SLEEVES -> plan.has(GantryTimeline.CHEST) && s < 8.1f;
-			default -> plan.has(GantryTimeline.LEGS) && s < 3.4f;
+			case IronManSkinOverlay.HAT -> plan.has(GantryTimeline.HEAD) && s < GantryFilm.HEAD_FROM + 1.5f;
+			case IronManSkinOverlay.JACKET -> plan.has(GantryTimeline.CHEST) && s < GantryFilm.JACKET_OFF;
+			case IronManSkinOverlay.SLEEVES -> plan.has(GantryTimeline.CHEST) && s < GantryFilm.SLEEVES_OFF;
+			default -> plan.has(GantryTimeline.LEGS) && s < GantryFilm.PANTS_OFF;
 		};
 	}
 

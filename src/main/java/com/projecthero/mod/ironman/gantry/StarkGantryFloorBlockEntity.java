@@ -812,7 +812,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		BlockPos[] ring = hatches();
 		for (int i = 0; i < ring.length; i++) {
 			// the film's opening (the end of a taking-off) and its closing (the start of one)
-			float opens = -0.62f + 0.09f * i, shuts = 15.15f + 0.06f * (7 - i) + late;
+			float opens = -0.62f + 0.09f * i, shuts = GantryFilm.SHUTS + 0.06f * (7 - i) + late;
 			boolean opening = up ? first && plan.at(t, opens) : plan.at(t, shuts + 0.6f);
 			boolean closing = up ? plan.at(t, shuts + 0.6f) : !swapping() && plan.at(t, opens);
 			if (opening) { // a panel unlocks and lifts, then slides
@@ -825,31 +825,25 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				tile(sl, ring[i], IronManSuitUpSounds.FLOOR_SHUT, 0.6f, 0.8f + 0.03f * i);
 			}
 		}
-		if (up && first && t == 1 || !up && !swapping() && plan.at(t, 0.05f) || plan.at(t, (up ? 16.1f : 16.8f) + late)) {
+		if (up && first && t == 1 || !up && !swapping() && plan.at(t, 0.05f) || plan.at(t, GantryFilm.PACK + (up ? 1.2f : 1.9f) + late)) {
 			tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.75f);
 		}
-		if (plan.at(t, up ? -0.1f : 0.7f) || plan.at(t, (up ? 14.7f : 15.2f) + late)) { // the trays
+		if (plan.at(t, up ? -0.1f : 0.7f) || plan.at(t, GantryFilm.PACK + (up ? 0f : 0.5f) + late)) { // the trays
 			tile(sl, ring[4], IronManSuitUpSounds.ARM_SERVO, 0.4f, 0.65f);
 		}
-		if (plan.at(t, up ? 0.65f : 1.3f) || plan.at(t, (up ? 14.75f : 15.4f) + late)) { // the arms come up out of the floor, or go down
-			tile(sl, ring[2], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f);
-			tile(sl, ring[6], IronManSuitUpSounds.ARM_SERVO, 0.6f, 1.0f);
-		}
-		if (plan.has(GantryTimeline.CHEST)) {
-			if (plan.at(t, up ? 5.25f : 5.95f)) {
-				tile(sl, ring[4], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.85f);
+		for (int a = 0; a < GantryTimeline.ARMS; a++) { // an arm comes up out of the floor, or goes down
+			for (float[] s : GantryFilm.shifts(a, plan)) {
+				if (plan.at(t, s[0] + (up ? 0f : GantryFilm.RISE)) || plan.at(t, s[1] + (up ? 0f : GantryFilm.RISE))) {
+					tile(sl, ring[a == GantryTimeline.ARM_RIGHT ? 2 : a == GantryTimeline.ARM_LEFT ? 6 : a == GantryTimeline.ARM_BACK ? 4 : 0], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.85f + 0.05f * a);
+				}
 			}
 		}
-		if (plan.has(GantryTimeline.FEET) && plan.at(t, up ? 1f : 1.6f)) { // the boots' sledges
+		if (plan.has(GantryTimeline.FEET) && plan.at(t, GantryFilm.BOOTS - (up ? 0.55f : 0f))) { // the boots' sledges
 			tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.5f, 1.2f);
 		}
 		if (t == plan.total() - 1) {
 			tile(sl, worldPosition, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 0.8f);
 		}
-	}
-
-	private ServerPlayer player() {
-		return level.getServer().getPlayerList().getPlayer(playerId);
 	}
 
 	/**
@@ -865,7 +859,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 		}
 		plateSounds(player, plan, t);
-		if (plan.has(GantryTimeline.CHEST) && plan.at(t, 12.35f)) {
+		if (plan.has(GantryTimeline.CHEST) && plan.at(t, GantryFilm.REACTOR)) {
 			IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
 		}
 	}
@@ -874,7 +868,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	private static void plateSounds(ServerPlayer player, GantryTimeline.Plan plan, int t) {
 		boolean up = plan.up();
 		for (GantryFilm.Part p : GantryFilm.PARTS) {
-			if (!GantryFilm.in(p, plan) || p.name.equals("backL") || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
+			if (!GantryFilm.in(p, plan) || p.lead() != p && p.t1 == p.lead().t1 || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
 				continue;
 			}
 			double high = p.c.y / GantryFilm.B, side = p.c.x / GantryFilm.B;
@@ -973,7 +967,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 		}
 		plateSounds(player, plan, t);
-		if (plan.has(GantryTimeline.CHEST) && plan.at(t, 12.35f)) {
+		if (plan.has(GantryTimeline.CHEST) && plan.at(t, GantryFilm.REACTOR)) {
 			IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
 		}
 	}

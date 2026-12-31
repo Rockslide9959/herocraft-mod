@@ -11,7 +11,7 @@ import com.projecthero.mod.ironman.suit.IronManSuitPoses;
  *
  * <p>v0.18.11 (user: "Use all the new iron man preview suitup animations in game please"): the sequence is the approved preview film
  * ({@link GantryFilm}), and a {@link Plan} says which moment of it ({@link Plan#film}, seconds) a tick shows. Putting on runs it at
- * the preview's own pace; pieces the suit has not got are cut out of it. Taking off runs the same film backwards, in about
+ * the preview's own pace; pieces the suit has not got are cut out of it. Taking off runs the same film backwards, in under
  * six seconds, the helmet at its own pace. In a swap the lift stays up and the floor open between the two suits.
  *
  * <p>A piece's real stack is on the body from just before its first plate leaves the trays ({@link Plan#equipTick} /
@@ -100,9 +100,9 @@ public final class GantryTimeline {
 	/** Film seconds in a tick, putting a suit on and taking it off. */
 	public static final float ON_PACE = 0.05f, OFF_PACE = 0.17f;
 	/** The moments of the film a piece's real stack goes onto the body (0 HEAD, 1 CHEST, 2 LEGS, 3 FEET). */
-	private static final float[] FITTED = { 12.7f, 7.4f, 2.75f, 1f };
+	private static final float[] FITTED = { GantryFilm.HEAD_FROM + 0.4f, 4.45f, 2.5f, 0.78f };
 	/** The faceplate is home. */
-	public static final float FACE_SHUT = 14.35f;
+	public static final float FACE_SHUT = GantryFilm.HEAD_FROM + 2.05f;
 
 	/** Which moment of the film each tick of one sequence shows. */
 	public static final class Plan {
@@ -118,17 +118,13 @@ public final class GantryTimeline {
 			boolean lows = (mask & (1 << LEGS | 1 << FEET)) != 0, chests = (mask & 1 << CHEST) != 0, heads = (mask & 1) != 0;
 			List<float[]> l = new ArrayList<>();
 			float at = GantryFilm.START, end = GantryFilm.END + (this.dome ? GantryFilm.DOME_TIME : 0f);
-			// cut only where the arms are at rest on both sides of the cut
-			if (!lows && chests) {
-				l.add(new float[] { at, 1.4f });
-				at = 5.15f;
-			}
+			// cut only where the arms are down on both sides of the cut (his arms and his legs are done at the same time)
 			if (!chests) {
-				l.add(new float[] { at, (mask & 1 << LEGS) != 0 ? 6.55f : lows ? 3.35f : 1.4f });
-				at = heads ? 11.85f : 14.7f;
+				l.add(new float[] { at, (mask & 1 << LEGS) != 0 ? 6.6f : lows ? 2.7f : 0.75f });
+				at = heads ? GantryFilm.HEAD_FROM - 0.6f : GantryFilm.PACK;
 			} else if (!heads) {
-				l.add(new float[] { at, 13.25f });
-				at = 14.7f;
+				l.add(new float[] { at, 10.8f });
+				at = GantryFilm.PACK;
 			}
 			l.add(new float[] { at, end });
 			if (!up) { // the helmet comes off at its own old pace
@@ -214,7 +210,7 @@ public final class GantryTimeline {
 
 		/** The tick a skip jumps to: the suit is all on (or all on its trays) and the gantry packs itself away. */
 		public int packsUp() {
-			return tickAt(up ? 14.7f + (dome ? GantryFilm.DOME_TIME : 0f) : GantryFilm.SWAP);
+			return tickAt(up ? GantryFilm.PACK + (dome ? GantryFilm.DOME_TIME : 0f) : GantryFilm.SWAP);
 		}
 
 		/** Where a swap goes over from this suit to the next one ({@link GantryFilm#HAND_OVER}). */
@@ -302,7 +298,7 @@ public final class GantryTimeline {
 		k[IronManSuitPoses.LAY] = -k[IronManSuitPoses.RAY];
 		k[IronManSuitPoses.LAZ] = -k[IronManSuitPoses.RAZ];
 		if (plan.has(CHEST)) { // down at the reactor as it lights
-			k[IronManSuitPoses.HX] = 0.09f * SuitFilm.ss(12.15f, 12.45f, s) * (1f - SuitFilm.ss(12.7f, 13.05f, s));
+			k[IronManSuitPoses.HX] = 0.09f * SuitFilm.ss(GantryFilm.REACTOR - 0.2f, GantryFilm.REACTOR + 0.1f, s) * (1f - SuitFilm.ss(GantryFilm.REACTOR + 0.35f, GantryFilm.REACTOR + 0.7f, s));
 		}
 		return k;
 	}
