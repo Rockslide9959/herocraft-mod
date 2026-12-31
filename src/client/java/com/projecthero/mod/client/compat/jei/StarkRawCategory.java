@@ -7,6 +7,7 @@ import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.fabricator.FabricationPlan;
 import com.projecthero.mod.ironman.fabricator.FabricationRecipe;
 import com.projecthero.mod.ironman.fabricator.PartBook;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
 import com.projecthero.mod.ironman.item.IronManItems;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -63,7 +64,7 @@ final class StarkRawCategory implements IRecipeCategory<StarkRawCategory.Raw> {
 				List<ItemStack> materials = new ArrayList<>();
 				plan.raw().forEach((item, n) -> materials.add(new ItemStack(item, n)));
 				out.add(new Raw(suit, piece, new ItemStack(IronManItems.blueprintFor(suit)), materials, r.result().copy(),
-						FabricationPlan.ticks(book, List.of(r), item -> 0)));
+						SuitBuildTimes.shownTicks(r)));
 			}
 		}
 		return out;
@@ -109,7 +110,7 @@ final class StarkRawCategory implements IRecipeCategory<StarkRawCategory.Raw> {
 		arrow.draw(g, 98, 19);
 		var font = Minecraft.getInstance().font;
 		int y = 60;
-		for (var line : font.split(Component.translatable("jei.projecthero.stark_workbench_raw.how", Math.round(recipe.ticks() / 20f)), WIDTH)) {
+		for (var line : font.split(Component.translatable("jei.projecthero.stark_workbench_raw.how", SuitBuildTimes.text(recipe.ticks())), WIDTH)) {
 			g.drawString(font, line, 0, y, 0xFF404040, false);
 			y += 10;
 		}

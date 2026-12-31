@@ -13,6 +13,8 @@ import com.projecthero.mod.ironman.fabricator.PartBook;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
+import com.projecthero.mod.ironman.fabricator.WorkbenchCredits;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -42,9 +44,6 @@ import net.minecraft.world.phys.AABB;
  * hoppers and a machine from an older save.
  */
 public class StarkWorkbenchRawGameTests implements FabricGameTest {
-	/** The part-making may never feel like waiting (ticks): 25 s for the dearest piece there is. */
-	private static final int MOST_PART_TICKS = 25 * 20;
-
 	private record Bench(GameTestHelper h, StarkFabricatorBlockEntity be, BlockPos abs, ServerPlayer tony, StarkFabricatorMenu menu, PartBook book) {
 		void tick(int n) {
 			for (int i = 0; i < n; i++) {
@@ -143,14 +142,13 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 				}
 				FabricationPlan plan = FabricationPlan.of(b.book(), List.of(r), i -> 0);
 				h.assertTrue(plan.raw().equals(cost), what + ": the shopping list " + plan.raw() + " is what it costs by hand " + cost);
-				int partTicks = plan.steps().stream().mapToInt(FabricationPlan.Step::ticks).sum();
-				h.assertTrue(partTicks <= MOST_PART_TICKS, what + ": " + partTicks + " ticks of part-making");
+				int time = SuitBuildTimes.pieceTicks(suit, piece);
 				b.tray(cost); // (asserts that it fits)
 				b.be().setSelectedPiece(piece);
 				Component why = b.be().tryStart(b.tony());
 				h.assertTrue(why == null, what + " starts from raw materials: " + (why == null ? "" : why.getString()));
-				int took = b.work(partTicks + r.timeTicks() + 5);
-				h.assertTrue(!b.be().running() && took == partTicks + r.timeTicks(), what + " is finished in the time it said, " + took);
+				int took = b.work(time + 5);
+				h.assertTrue(!b.be().running() && took == time, what + " is finished in its time, " + time + ", took " + took);
 				ArmorItem.Type type = StarkWorkbench.pieceType(piece);
 				h.assertTrue(b.inside(StarkFabricatorBlockEntity.OUTPUTS).equals(Map.of(IronManItems.armor(suit, type), 1)), what + " comes out, once");
 				h.assertTrue(b.inside(StarkFabricatorBlockEntity.TRAY).isEmpty(), what + " used exactly what was put in, left "
@@ -187,6 +185,172 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 	public void everyEraFourPieceFromRawMaterials(GameTestHelper h) {
 		h.assertTrue(IronManItems.MARK_ORDER.size() == 20, "twenty Marks, all checked by these four tests");
 		everyPiece(h, 50, IronManItems.MARK_ORDER.subList(15, 20));
+	}
+
+	/** The user's times: minutes for a whole suit by the Mark number players see, and a piece's share of them. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyMarkHasItsBuildTime(GameTestHelper h) {
+		int[] minutes = { 2, 2, 2, 2, 2, 3, 3, 3, 3, 10, 5, 5, 5, 5, 15, 6, 6, 6, 6, 20 };
+		String[] numbers = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX" };
+		PartBook book = PartBook.of(h.getLevel());
+		h.assertTrue(IronManItems.MARK_ORDER.size() == 20, "twenty Marks");
+		for (int i = 0; i < 20; i++) {
+			String suit = IronManItems.MARK_ORDER.get(i);
+			String shown = Component.translatable("projecthero.ironman.suit." + suit + ".name").getString();
+			h.assertTrue(shown.equals(i == 9 ? "HB I" : "Mk " + numbers[i]), suit + " is shown as Mk " + numbers[i] + ", not " + shown);
+			int whole = minutes[i] * 60 * 20;
+			h.assertTrue(SuitBuildTimes.suitTicks(suit) == whole && whole <= Short.MAX_VALUE, shown + " takes " + minutes[i] + " minutes (and fits the menu's shorts)");
+			int sum = 0;
+			for (int piece = 1; piece <= 4; piece++) {
+				FabricationRecipe r = book.piece(suit, piece);
+				int time = SuitBuildTimes.pieceTicks(suit, piece);
+				h.assertTrue(time == whole * new int[] { 20, 35, 25, 20 }[piece - 1] / 100 && time == SuitBuildTimes.pieceTicks(r), shown + " piece " + piece + ": its share, " + time);
+				sum += time;
+				// from nothing, with some parts there, with every part there: always the same, and every step gets a turn
+				for (int have : new int[] { 0, 1, 999 }) {
+					List<FabricationPlan.Step> line = FabricationPlan.line(book, List.of(r), item -> book.isPart(item) ? have : 0);
+					h.assertTrue(line.stream().mapToInt(FabricationPlan.Step::ticks).sum() == time, shown + " piece " + piece + " with " + have + " of each part takes as long");
+					h.assertTrue(line.stream().allMatch(s -> s.ticks() >= 10), shown + " piece " + piece + ": no step is over in a blink");
+				}
+			}
+			h.assertTrue(sum == whole, shown + ": the four pieces add up to the suit");
+			h.assertTrue(FabricationPlan.ticks(book, book.choice(suit, StarkWorkbench.WHOLE_SUIT), item -> 0) == whole, shown + ": and so does the whole suit's line");
+		}
+		h.succeed();
+	}
+
+	/** A whole suit takes its two minutes to the tick, the time left counts down evenly, and parts in stock don't shorten it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMachineKeepsTheTimeWithAndWithoutStock(GameTestHelper h) {
+		Bench b = bench(h, 57);
+		List<FabricationRecipe> all = b.book().choice("mark_iii", StarkWorkbench.WHOLE_SUIT);
+		int whole = SuitBuildTimes.suitTicks("mark_iii");
+		b.tray(FabricationPlan.of(b.book(), all, i -> 0).raw());
+		b.blueprint("mark_iii");
+		b.be().setSelectedPiece(StarkWorkbench.WHOLE_SUIT);
+		h.assertTrue(b.be().tryStart(b.tony()) == null, "starts");
+		for (int t = 0; t < whole; t++) {
+			h.assertTrue(b.be().running() && b.menu().ticksLeft() == whole - t, "after " + t + " ticks " + (whole - t) + " are left, not " + b.menu().ticksLeft());
+			b.tick(1);
+		}
+		h.assertTrue(!b.be().running() && b.inside(StarkFabricatorBlockEntity.OUTPUTS).size() == 4, "done to the tick");
+		// a piece whose parts all lie ready: only the armour is left to do, and it takes the piece's whole time
+		b.be().clearContent();
+		FabricationRecipe helmet = b.book().piece("mark_iii", 1);
+		Map<Item, Integer> parts = new HashMap<>();
+		helmet.inputs().forEach(in -> parts.merge(in.item(), in.count(), Integer::sum));
+		b.tray(parts);
+		b.blueprint("mark_iii");
+		b.be().setSelectedPiece(1);
+		h.assertTrue(b.be().tryStart(b.tony(), true) == null && b.be().view().building(), "straight to the armour");
+		h.assertTrue(b.be().maxProgress() == SuitBuildTimes.pieceTicks("mark_iii", 1) && b.menu().ticksLeft() == b.be().maxProgress(), "for the whole piece's time");
+		h.succeed();
+	}
+
+	/** A world saved in the middle of a job with the old, quick times: the running step ends as it was and nothing is lost. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aJobSavedWithTheOldTimesIsFinished(GameTestHelper h) {
+		Bench b = bench(h, 58);
+		FabricationRecipe helmet = b.book().piece("mark_iii", 1);
+		Map<Item, Integer> left = new HashMap<>();
+		b.tray(handCost(b.book(), helmet, left));
+		b.blueprint("mark_iii");
+		b.be().setSelectedPiece(1);
+		h.assertTrue(b.be().tryStart(b.tony()) == null, "starts");
+		b.tick(40);
+		var registries = h.getLevel().registryAccess();
+		CompoundTag saved = b.be().saveWithoutMetadata(registries);
+		saved.putInt("Progress", 10);
+		saved.putInt("MaxProgress", 22);
+		saved.getCompound("Job").remove("PieceDone");
+		saved.getCompound("Job").putInt("Total", 300);
+		b.be().clearContent();
+		b.be().loadWithComponents(saved, registries);
+		int most = b.menu().ticksLeft();
+		h.assertTrue(most == SuitBuildTimes.pieceTicks("mark_iii", 1) - 10, "what is left is the new time, " + most);
+		h.assertTrue(b.work(most + 5) == most && !b.be().running(), "and it is finished in it");
+		h.assertTrue(b.inside(StarkFabricatorBlockEntity.OUTPUTS).equals(Map.of(IronManItems.armor("mark_iii", ArmorItem.Type.HELMET), 1))
+				&& b.inside(StarkFabricatorBlockEntity.TRAY).isEmpty() && b.inside(StarkFabricatorBlockEntity.SHELF).equals(left), "one helmet, nothing lost");
+		h.succeed();
+	}
+
+	/** A bench with everything for the Mk III helmet, started by its Tony Stark. */
+	private static Bench helmetStarted(GameTestHelper h, int id) {
+		Bench b = bench(h, id);
+		b.tray(FabricationPlan.of(b.book(), List.of(b.book().piece("mark_iii", 1)), i -> 0).raw());
+		b.blueprint("mark_iii");
+		b.be().setSelectedPiece(1);
+		h.assertTrue(b.be().tryStart(b.tony()) == null, "starts");
+		b.tick(30);
+		return b;
+	}
+
+	private static void reload(Bench b, java.util.function.Consumer<CompoundTag> change) {
+		var registries = b.h().getLevel().registryAccess();
+		CompoundTag saved = b.be().saveWithoutMetadata(registries);
+		change.accept(saved);
+		b.be().clearContent();
+		b.be().loadWithComponents(saved, registries);
+	}
+
+	/** Nobody near, saved and loaded in the middle: it takes as long as ever, and whoever started it has built the piece, not who stands there. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void itGoesOnWithNobodyNearAndCreditsTheStarter(GameTestHelper h) {
+		Bench b = helmetStarted(h, 59);
+		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 40);
+		ServerPlayer pepper = h.makeMockServerPlayerInLevel();
+		pepper.moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 1.5);
+		TonyStark.grant(pepper);
+		b.tick(100);
+		reload(b, tag -> { });
+		int time = SuitBuildTimes.pieceTicks("mark_iii", 1);
+		h.assertTrue(b.menu().ticksLeft() == time - 130, "130 ticks are done, before and after the reload");
+		h.assertTrue(b.work(time) == time - 130 && !b.be().running(), "and it ends on time");
+		h.assertTrue(StarkWorkbench.pieceBuilt(StarkWorkbench.state(b.tony()), "mark_iii", 1), "the starter has built it, from afar");
+		h.assertFalse(StarkWorkbench.pieceBuilt(StarkWorkbench.state(pepper), "mark_iii", 1), "the one standing there has not");
+		h.succeed();
+	}
+
+	/** The starter is offline: the piece is kept for them, survives a save, and counts (blueprint included) once they join. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anOfflineStarterGetsTheCreditOnJoining(GameTestHelper h) {
+		Bench b = helmetStarted(h, 60);
+		java.util.UUID away = java.util.UUID.randomUUID();
+		reload(b, tag -> tag.putUUID("Starter", away));
+		b.work(2000);
+		var server = h.getLevel().getServer();
+		h.assertTrue(!b.be().running() && WorkbenchCredits.get(server).owed(away).equals(List.of("mark_iii/helmet")), "kept for them: " + WorkbenchCredits.get(server).owed(away));
+		h.assertFalse(StarkWorkbench.pieceBuilt(StarkWorkbench.state(b.tony()), "mark_iii", 1), "nobody else gets it");
+		CompoundTag saved = WorkbenchCredits.get(server).save(new CompoundTag(), h.getLevel().registryAccess());
+		h.assertTrue(saved.toString().contains("mark_iii/helmet"), "it is saved with the world");
+		ServerPlayer back = h.makeMockServerPlayerInLevel();
+		TonyStark.grant(back);
+		for (int piece = 2; piece <= 4; piece++) {
+			TonyStark.recordSuitPiece(back, "mark_iii", StarkWorkbench.pieceType(piece));
+		}
+		h.assertFalse(StarkWorkbench.unlocked(StarkWorkbench.state(back), "mark_4"), "one piece short of the next suit");
+		java.util.UUID own = back.getUUID();
+		back.setUUID(away);
+		WorkbenchCredits.deliver(back);
+		back.setUUID(own);
+		h.assertTrue(StarkWorkbench.owned(StarkWorkbench.state(back), "mark_iii") && StarkWorkbench.unlocked(StarkWorkbench.state(back), "mark_4"),
+				"the helmet makes the suit whole and unlocks the next one");
+		h.assertTrue(WorkbenchCredits.get(server).owed(away).isEmpty(), "handed over once");
+		h.succeed();
+	}
+
+	/** A job without a name and nobody near: whoever takes the piece out has built it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aPieceWithoutABuilderIsForWhoeverTakesIt(GameTestHelper h) {
+		Bench b = helmetStarted(h, 61);
+		reload(b, tag -> tag.remove("Starter"));
+		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 40);
+		b.work(2000);
+		h.assertFalse(StarkWorkbench.pieceBuilt(StarkWorkbench.state(b.tony()), "mark_iii", 1), "nobody yet");
+		reload(b, tag -> { });
+		b.menu().quickMoveStack(b.tony(), StarkFabricatorMenu.OUTPUT);
+		h.assertTrue(StarkWorkbench.pieceBuilt(StarkWorkbench.state(b.tony()), "mark_iii", 1), "taken out, and built");
+		h.succeed();
 	}
 
 	/** Four pieces in a row cost no more than a player making all four and keeping the leftovers; it fits the tray in one go. */

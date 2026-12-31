@@ -10,6 +10,7 @@ import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlock;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
 import com.projecthero.mod.ironman.fabricator.WorkbenchPart;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
@@ -289,7 +290,7 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		}
 		helper.assertTrue(be.view().building(), "with every part there already it goes straight to building the helmet");
 		helper.assertTrue(be.jobSuit().equals(suitId), "the hologram job is the suit");
-		for (int t = 0; t < recipe.timeTicks() + 2; t++) {
+		for (int t = 0; t < SuitBuildTimes.pieceTicks(recipe) + 2; t++) {
 			StarkFabricatorBlockEntity.serverTick(helper.getLevel(), abs, helper.getLevel().getBlockState(abs), be);
 		}
 		ItemStack out = be.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT);
