@@ -462,6 +462,9 @@ public final class StreetsHarness {
 				for (int z = -20; z <= 90; z++) {
 					BlockState b = Math.abs(x) > 9 ? Blocks.SMOOTH_STONE.defaultBlockState() : x == 0 && Math.floorMod(z, 6) < 3 ? Blocks.WHITE_CONCRETE.defaultBlockState() : Blocks.GRAY_CONCRETE.defaultBlockState();
 					w.setBlock(new BlockPos(plan.cx + x, PAD, plan.cz + z), b, 2);
+					for (int y = 1; y < 6; y++) {
+						w.setBlock(new BlockPos(plan.cx + x, PAD - y, plan.cz + z), Blocks.STONE.defaultBlockState(), 2);
+					}
 					if (Math.abs(x) > 9) {
 						w.setBlock(new BlockPos(plan.cx + x, PAD + 1, plan.cz + z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 2);
 					}
@@ -636,14 +639,14 @@ public final class StreetsHarness {
 			put(w, com.projecthero.mod.city.cars.CarKind.TAXI, 0, 0, 5, 90);
 			for (int i = -1; i <= 1; i++) {
 				var h = net.minecraft.world.entity.EntityType.HUSK.create(w);
-				Vec3 at = pad(i * 1.5, 0, 34);
+				Vec3 at = pad(i * 1.5, 0, 17);
 				h.moveTo(at.x, at.y, at.z, 180, 0);
 				h.setNoAi(true);
 				w.addFreshEntity(h);
 			}
 			for (int y = 1; y < 6; y++) {
 				for (int x = -9; x <= 9; x++) {
-					w.setBlock(new BlockPos(plan.cx + x, PAD + y, plan.cz + 44), Blocks.BRICKS.defaultBlockState(), 2);
+					w.setBlock(new BlockPos(plan.cx + x, PAD + y, plan.cz + 26), Blocks.BRICKS.defaultBlockState(), 2);
 				}
 			}
 		}));
