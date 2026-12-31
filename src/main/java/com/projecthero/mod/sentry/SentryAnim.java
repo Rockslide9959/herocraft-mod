@@ -13,6 +13,8 @@ public final class SentryAnim {
 	public static final int LANCES = 16;
 	public static final int STORM = 17;
 	public static final int CYCLONE = 18, THROW = 19;
+	/** Light and Shadow: his two doubles thrown out to the sides, then brought together. */
+	public static final int TWIN = 20;
 
 	private static final int HELD = 1 << 20;
 
@@ -32,6 +34,7 @@ public final class SentryAnim {
 			case LANCES -> 30;
 			case STORM -> 26;
 			case THROW -> 16;
+			case TWIN -> 38;
 			case CHASE, BREAKER_CHARGE, REACH, DRAG, COMET, CYCLONE -> HELD;
 			default -> 0;
 		};

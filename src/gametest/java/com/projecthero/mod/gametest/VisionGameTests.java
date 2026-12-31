@@ -145,6 +145,26 @@ public class VisionGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.11 (user): the beam and Intangibility cost half: how long a full bar really lasts, drained tick by tick. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aFullBarLastsTwiceAsLong(GameTestHelper helper) {
+		ServerPlayer p = vision(helper, 1.5, 1.5);
+		float[][] costs = { { VisionConfig.BEAM_START_COST, VisionConfig.BEAM_COST_PER_SECOND, 15f, 18f },
+				{ VisionConfig.PHASE_START_COST, VisionConfig.PHASE_DRAIN_PER_SECOND, 22f, 26f } };
+		for (float[] c : costs) {
+			Vision.setEnergy(p, VisionConfig.ENERGY_MAX);
+			helper.assertTrue(Vision.spend(p, c[0]), "it starts");
+			int ticks = 0;
+			while (ticks < 2000 && Vision.drain(p, c[1])) {
+				ticks++;
+			}
+			helper.assertTrue(ticks / 20f >= c[2] && ticks / 20f <= c[3], "a full bar lasts " + ticks / 20f + " s, wanted " + c[2] + " to " + c[3]);
+		}
+		Vision.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void mindStoneBarRegenerates(GameTestHelper helper) {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
@@ -159,7 +179,7 @@ public class VisionGameTests implements FabricGameTest {
 		Vision.tickBar(p, Vision.state(p));
 		helper.assertTrue(close(Vision.energy(p), before), "no regeneration while something drains it");
 		Vision.tickToggles(p);
-		helper.assertTrue(close(Vision.energy(p), before - VisionConfig.PHASE_DRAIN_PER_SECOND / 20f), "Intangibility drains 8 a second");
+		helper.assertTrue(close(Vision.energy(p), before - VisionConfig.PHASE_DRAIN_PER_SECOND / 20f), "Intangibility drains 4 a second");
 		edit(p, s -> s.intangible = false);
 		Vision.revoke(p);
 		p.discard();

@@ -3,12 +3,14 @@ package com.projecthero.mod.client.spider;
 import java.util.UUID;
 
 import com.projecthero.mod.network.SpiderActionPayload;
+import com.projecthero.mod.spider.SpiderClimb;
 import com.projecthero.mod.spider.SpiderMan;
 import com.projecthero.mod.spider.SpiderManConfig;
 import com.projecthero.mod.spider.SpiderMoves;
 import com.projecthero.mod.spider.SpiderSwing;
 import com.projecthero.mod.spider.data.SpiderMoveState;
 import com.projecthero.mod.spider.web.WebGeometry;
+import com.projecthero.mod.spider.web.WebLanding;
 import com.projecthero.mod.spider.web.WebStructureEntity;
 import com.projecthero.mod.spider.web.WebStructures;
 
@@ -48,6 +50,7 @@ import net.minecraft.world.phys.Vec3;
  *       chests, buttons, villagers and an off-hand block all work as normal.</li>
  *   <li><b>Left-click in Weave Mode</b> = one radial strand (the click never reaches vanilla).</li>
  *   <li><b>Left-click one of his own webs</b> (nearer than any block he aims at) = cut it.</li>
+ *   <li>v0.18.11: coming down on (or jumping up to) one of his lines, he is guided onto it ({@link WebLanding}).</li>
  *   <li>Standing on one of his tightropes he is <b>balanced</b>: drifting off the line is gently corrected.</li>
  *   <li>A web he may NOT use (a stranger's) sticks him fast while he touches it (the server does the same for mobs).</li>
  * </ul>
@@ -58,6 +61,11 @@ public final class SpiderTraversalClient {
 	/** v0.16.3: ticks a swing line has been on with right-click up and no hang (see handleRightClickSwing). */
 	private static int orphanTicks;
 	private static final int ORPHAN_GRACE_TICKS = 6;
+	/** v0.18.11: the line he is gliding onto, the ticks left of it, and how long no line may catch him (he sneaked or let go of one). */
+	private static WebLanding.Catch landing;
+	private static int landingLeft;
+	private static int landingBlocked;
+	private static final int DROP_TICKS = 10;
 
 	private SpiderTraversalClient() {
 	}
@@ -65,6 +73,8 @@ public final class SpiderTraversalClient {
 	public static void reset() {
 		useWasDown = false;
 		rightClickSwing = false;
+		landing = null;
+		landingBlocked = 0;
 		WebStructures.clearClient();
 		SpiderCobwebsClient.clear();
 	}
@@ -146,9 +156,11 @@ public final class SpiderTraversalClient {
 		if (!spider || player.isSpectator()) {
 			useWasDown = false;
 			rightClickSwing = false;
+			landing = null;
 			return;
 		}
 		handleRightClickSwing(client, player);
+		landOnLine(player);
 		balanceOnRope(player);
 	}
 
@@ -197,6 +209,37 @@ public final class SpiderTraversalClient {
 	private static boolean interactableInReach(Minecraft client, LocalPlayer player) {
 		HitResult hit = client.hitResult;
 		return hit != null && (hit.getType() == HitResult.Type.ENTITY || hit.getType() == HitResult.Type.BLOCK);
+	}
+
+	/** v0.18.11: falling onto one of his lines, or at the top of a jump just under it, he glides the last bit onto it. */
+	private static void landOnLine(LocalPlayer player) {
+		SpiderMoveState st = SpiderMoves.state(player);
+		if (player.isShiftKeyDown() || st.has(SpiderMoveState.FLAG_HANGING)) {
+			landingBlocked = DROP_TICKS; // let go on purpose: it must not take him straight back
+			landing = null;
+			return;
+		}
+		if (landingBlocked > 0) {
+			landingBlocked--;
+		}
+		if (landingBlocked > 0 || player.onGround() || player.getAbilities().flying || player.isFallFlying() || player.isPassenger()
+				|| player.isInWater() || player.isInLava() || SpiderSwing.isSwinging(player) || SpiderClimb.attached(player)
+				|| SpiderWebWingsClient.localGliding() || SpiderWallRunClient.active() || st.has(SpiderMoveState.FLAG_ZIPPING)) {
+			landing = null;
+			return;
+		}
+		if (landing == null) {
+			landing = WebLanding.find(player, player.input.jumping);
+			landingLeft = WebLanding.GLIDE_TICKS;
+			if (landing == null) {
+				return;
+			}
+			SpiderAirMomentumClient.reset(); // the glide carries his speed from here
+		} else if (--landingLeft <= 0) {
+			landing = null; // on it (or something was in the way): normal movement again
+			return;
+		}
+		player.setDeltaMovement(WebLanding.glide(landing, player.position(), player.getDeltaMovement(), landingLeft));
 	}
 
 	/** On his tightrope the line keeps him centred: sideways drift is damped and pulled back over the rope. */

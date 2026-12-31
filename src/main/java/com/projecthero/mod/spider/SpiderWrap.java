@@ -45,7 +45,9 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Mobs:</b> their AI step is skipped outright ({@code MobWrapMixin}: no goals, no brain, no navigation, no
  *       ranged attack, no special attack), a creeper's swell is held at rest and its explosion cancelled
  *       ({@code CreeperWrapMixin}), and any damage they would still deal (an arrow already in flight) is cancelled.</li>
- *   <li><b>Players:</b> attacking, using items and using blocks are refused, and they are held in place.</li>
+ *   <li><b>Players:</b> attacking, using items and using blocks are refused, and they are held in place. v0.18.11: never for
+ *       good -- {@code playerCocoonTicks} at most, whichever move spun it, then {@code playerCocoonImmuneTicks} of nothing being
+ *       able to web them up again.</li>
  * </ul>
  *
  * The server keeps only the pins (where each cocooned entity hangs) of the entities loaded right now, rebuilt from the
@@ -61,6 +63,9 @@ public final class SpiderWrap {
 	/** entity id -> where it hangs (server, loaded entities only). */
 	private static final Map<Integer, Pin> PINS = new ConcurrentHashMap<>();
 
+	/** v0.18.11: player -> game time until which no cocoon may take them (they just got out of one). */
+	private static final Map<java.util.UUID, Long> IMMUNE = new ConcurrentHashMap<>();
+
 	private SpiderWrap() {
 	}
 
@@ -68,6 +73,9 @@ public final class SpiderWrap {
 		ServerEntityEvents.ENTITY_LOAD.register((e, level) -> {
 			if (e instanceof LivingEntity && isWrapped(e)) {
 				PINS.put(e.getId(), new Pin(level.dimension(), e.position(), level.getGameTime()));
+				if (e instanceof Player p) {
+					limit(p); // v0.18.11: one saved by an older version could be for good
+				}
 			}
 		});
 		ServerEntityEvents.ENTITY_UNLOAD.register((e, level) -> PINS.remove(e.getId()));
@@ -85,6 +93,38 @@ public final class SpiderWrap {
 
 	public static void clearSessionState() {
 		PINS.clear();
+		IMMUNE.clear();
+	}
+
+	/** v0.18.11: {@code e} is a player who just got out of a cocoon: nothing webs them up again yet. */
+	public static boolean immune(Entity e) {
+		Long until = e instanceof Player ? IMMUNE.get(e.getUUID()) : null;
+		if (until == null) {
+			return false;
+		}
+		if (e.level().getGameTime() >= until) {
+			IMMUNE.remove(e.getUUID());
+			return false;
+		}
+		return true;
+	}
+
+	/** v0.18.11: webs a player up for as long as a player can be; false when they already are, or may not be yet. */
+	public static boolean wrapPlayer(Player p) {
+		if (isWrapped(p) || immune(p)) {
+			return false;
+		}
+		wrap(p);
+		return isWrapped(p);
+	}
+
+	/** v0.18.11: no cocoon holds a player for good -- at most {@code playerCocoonTicks} from now. */
+	private static void limit(Player p) {
+		long most = p.level().getGameTime() + SpiderManConfig.moves().playerCocoonTicks;
+		long until = p.getAttachedOrElse(ModAttachments.SPIDER_WRAP_UNTIL, 0L);
+		if (until <= 0L || until > most) {
+			p.setAttached(ModAttachments.SPIDER_WRAP_UNTIL, most);
+		}
 	}
 
 	/** Cocooned (either side: the attachment is synced to everyone). */
@@ -98,8 +138,14 @@ public final class SpiderWrap {
 			return;
 		}
 		boolean fresh = !isWrapped(e);
+		if (e instanceof Player && (!fresh || immune(e))) {
+			return; // v0.18.11: a player's cocoon never starts over, and not right after the last one
+		}
 		e.setAttached(ModAttachments.SPIDER_WRAPPED, true);
 		e.removeAttached(ModAttachments.SPIDER_WRAP_UNTIL); // the tightrope / weave cocoon is for good
+		if (e instanceof Player p) {
+			limit(p);
+		}
 		PINS.putIfAbsent(e.getId(), new Pin(level.dimension(), e.position(), level.getGameTime()));
 		hold(e, PINS.get(e.getId()).at());
 		if (fresh) {
@@ -115,6 +161,12 @@ public final class SpiderWrap {
 	 * cocoon that is already permanent stays permanent. The deadline is saved with the entity.
 	 */
 	public static void wrapFor(LivingEntity e, int ticks) {
+		if (e instanceof Player p) { // v0.18.11: at most playerCocoonTicks, never made longer, not while immune
+			if (wrapPlayer(p) && ticks < SpiderManConfig.moves().playerCocoonTicks) {
+				p.setAttached(ModAttachments.SPIDER_WRAP_UNTIL, p.level().getGameTime() + ticks);
+			}
+			return;
+		}
 		boolean permanent = isWrapped(e) && e.getAttachedOrElse(ModAttachments.SPIDER_WRAP_UNTIL, 0L) <= 0L;
 		if (permanent) {
 			return;
@@ -129,6 +181,9 @@ public final class SpiderWrap {
 	/** v0.16.2 (user): the full cocoon, stuck to the wall {@code e} was slammed into -- for good, until cut free or pulled. */
 	public static void wrapOnWall(LivingEntity e) {
 		wrap(e);
+		if (e instanceof Player) {
+			return; // v0.18.11: a player's is always timed
+		}
 		e.setAttached(ModAttachments.SPIDER_WRAP_UNTIL, WALL_PINNED);
 	}
 
@@ -140,6 +195,13 @@ public final class SpiderWrap {
 		}
 		e.removeAttached(ModAttachments.SPIDER_WRAPPED);
 		e.removeAttached(ModAttachments.SPIDER_WRAP_UNTIL);
+		SpiderWebs.forgetCocoon(e);
+		if (e instanceof Player p && p.isAlive()) {
+			// v0.18.11: free is free -- the web's own slowness goes too, and nothing webs them up again for a moment
+			IMMUNE.put(p.getUUID(), p.level().getGameTime() + SpiderManConfig.moves().playerCocoonImmuneTicks);
+			p.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+			p.removeEffect(net.minecraft.world.effect.MobEffects.JUMP);
+		}
 		if (effects && e.level() instanceof ServerLevel level) {
 			Vec3 c = e.position().add(0, e.getBbHeight() * 0.5, 0);
 			level.sendParticles(ParticleTypes.ITEM_COBWEB, c.x, c.y, c.z, 14, e.getBbWidth() * 0.4, e.getBbHeight() * 0.4,

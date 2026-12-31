@@ -148,6 +148,11 @@ public final class SentryFxClient {
 		}
 		Vec3 cam = context.camera().getPosition();
 		SentryGlowFx.render(level, ACTIVE, now, partial, cam, buffers); // v0.18.11: the soft-light effects
+		for (Fx f : ACTIVE) {
+			if (f.p.kind() == SentryFxPayload.TWIN) {
+				ShadeFigures.twins(pose, buffers, cam, f.p, Math.max(0f, now - f.start));
+			}
+		}
 		ShadeFigures.render(pose, buffers, cam, level.getGameTime(), partial); // round 3: the clones and nightmare figures
 		if (light.isEmpty() && dark.isEmpty()) {
 			return;

@@ -511,7 +511,7 @@ public final class HeroPackGuide {
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
 	public static final String[][] SENTRY_CONTROLS = { { "H", "suit" }, { "Hold H", "let_it_out" }, { "R", "golden_fury" },
 			{ "R after the Haymaker", "chase" }, { "Hold R", "sun_breaker" }, { "Shift+R", "solar_flare" }, { "G", "photon_blasts" },
-			{ "Hold G", "solar_gaze" }, { "Shift+G", "light_lances" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" },
+			{ "Hold G", "solar_gaze" }, { "Shift+G", "light_lances" }, { "Hold Shift+G", "light_and_shadow" }, { "Z", "sunfall" },
 			{ "Hold Z", "solar_storm" }, { "Shift+Z", "million_suns" }, { "C", "sky_drag" }, { "Hold C", "golden_cyclone" },
 			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "X while flying", "comet" }, { "Shift+X", "light_step" },
 			{ "V", "molecular_shield" }, { "Hold V", "golden_guardian" }, { "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // moveset 3 (v0.18.11)
@@ -1176,6 +1176,7 @@ public final class HeroPackGuide {
 		blank(lines);
 		head(lines, "projecthero.guide.spider_man.webs");
 		para(lines, "projecthero.guide.spider_man.webs.body");
+		para(lines, "projecthero.guide.spider_man.webs.players"); // v0.18.11: every 4th web webs a player up
 		para(lines, "projecthero.guide.spider_man.webs.struggle"); // v0.16.4: players struggle out of a cocoon
 		blank(lines);
 	}
