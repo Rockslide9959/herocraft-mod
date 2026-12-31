@@ -572,6 +572,12 @@ public final class NanoView {
 				case 18 -> { // the arms open a little for the metal to run round them, and the head comes up as the face shuts
 					open = .9f * mid;
 					chin = -.14f * mid;
+					if (self && body(p).armsUnder(s)) { // the metal right at the lens is cut away: no bare skin in the gap
+						model.rightArm.visible = model.leftArm.visible = false;
+						if (model instanceof net.minecraft.client.model.PlayerModel<?> skin) {
+							skin.rightSleeve.visible = skin.leftSleeve.visible = false;
+						}
+					}
 				}
 				case 19 -> {
 					open = .45f * mid;

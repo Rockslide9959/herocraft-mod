@@ -2493,7 +2493,13 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					wear(p);
 				});
 			});
-			at(t + 50, () -> record(first ? "suit_eyes" : "suit", 1));
+			at(t + 50, () -> {
+				cmd(mc, "tick rate 5");
+				slowN = 0;
+				slowStep = 0;
+				slow = new File(out, first ? "suit_eyes" : "suit");
+				slow.mkdirs();
+			});
 			at(t + 55, () -> {
 				label = "Flows off and stands beside you";
 				esOff(mc);
@@ -2503,7 +2509,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				esCall(mc);
 			});
 			at(t + 265, () -> server(mc, p -> es(p, "after on")));
-			at(t + 270, () -> rec = null);
+			at(t + 270, () -> {
+				slow = null;
+				cmd(mc, "tick rate 20");
+			});
 			t += 276;
 		}
 		at(t, () -> {
@@ -2531,14 +2540,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				home(p);
 				wear(p);
 			});
-			cam(b(9, 4.5, -7), b(0, 1.4, -8));
+			cam(b(13, 4.6, -12), b(0, 1.2, -12));
 		});
 		at(t + 20, () -> esOff(mc));
 		String[] wall = { "oak_door[half=lower,facing=south]", "glass_pane", "oak_leaves[persistent=true]", "stone_slab" };
 		at(t + 110, () -> {
 			for (int i = 0; i < 4; i++) { // four walls across the whole way, each with one weak spot
 				int z = base.getZ() - 5 - 4 * i, x = base.getX(), y = base.getY();
-				cmd(mc, "fill " + (x - 7) + " " + y + " " + z + " " + (x + 7) + " " + (y + 9) + " " + z + " stone_bricks");
+				cmd(mc, "fill " + (x - 7) + " " + y + " " + z + " " + (x + 7) + " " + (y + 9) + " " + z + " glass");
 				cmd(mc, "setblock " + x + " " + y + " " + z + " air");
 				cmd(mc, "setblock " + x + " " + (y + 1) + " " + z + " air");
 				cmd(mc, "setblock " + x + " " + y + " " + z + " " + wall[i]);
@@ -2552,7 +2561,16 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				Vec3 far = b(0, 0, -24);
 				p.connection.teleport(far.x, far.y, far.z, 0f, 0f);
 			});
-			record("through", 1);
+			cam(b(13, 4.6, -12), b(0, 1.2, -12));
+			inside = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		at(t + 124, () -> {
+			cmd(mc, "tick rate 5");
+			slowN = 0;
+			slowStep = 0;
+			slow = new File(out, "through_slow");
+			slow.mkdirs();
 		});
 		at(t + 130, () -> {
 			label = "Door, panes, leaves, half block";
@@ -2561,6 +2579,10 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		for (int i = 0; i < 12; i++) {
 			at(t + 140 + i * 10, () -> server(mc, p -> es(p, "through")));
 		}
+		at(t + 230, () -> {
+			slow = null;
+			cmd(mc, "tick rate 20");
+		});
 		at(t + 280, () -> {
 			rec = null;
 			cmd(mc, "fill " + (base.getX() - 7) + " " + base.getY() + " " + (base.getZ() - 17) + " " + (base.getX() + 7) + " " + (base.getY() + 9) + " " + (base.getZ() - 5) + " air");

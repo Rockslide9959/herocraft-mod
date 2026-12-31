@@ -180,6 +180,12 @@ final class NanoBody {
 		}
 	}
 
+	/** The Mk XVIII: is there metal all round both arms, {@code s} of its seconds in? */
+	boolean armsUnder(double s) {
+		EndoFlow p = path;
+		return p != null && s * p.pace > p.arms;
+	}
+
 	private EndoFlow path() {
 		var c = endo;
 		if (path == null || !path.fits(c.touch(), c.seed())) {

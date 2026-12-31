@@ -217,7 +217,7 @@ public class EndoSymEntity extends Entity {
 		int age = tickCount - since;
 		Vec3 here = position();
 		if (touch == null || here.distanceTo(end) > 5) {
-			touch = EndoSymClip.nearest(p, here);
+			touch = SentryCatch.falling(p) ? EndoSymClip.BACK : EndoSymClip.nearest(p, here); // (from the back it is at the hands and boots soonest)
 		}
 		Vec3 go = p.getKnownMovement();
 		end = EndoSymClip.at(p, touch).add(go);
