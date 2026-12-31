@@ -116,7 +116,12 @@ public final class IronManHud {
 	private static void drawHud(GuiGraphics g, DeltaTracker delta) {
 		edgeNow = null;
 		underNow = -1;
-		renderHud(g, delta);
+		HudFlyIn.begin(); // v0.18.11: only this HUD's parts fly in after a suit-up
+		try {
+			renderHud(g, delta);
+		} finally {
+			HudFlyIn.end();
+		}
 		edge = edgeNow;
 		under = underNow;
 	}
@@ -166,27 +171,10 @@ public final class IronManHud {
 
 		ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
 		if (!(helmet.getItem() instanceof IronManArmorItem helmetPiece)) {
-			// no helmet: a Tony Stark player who isn't suited up can always try to call the armour (the server
-			// decides whether anything is actually reachable).
-			// v0.18.11: under the effect icons, and under the squad's locator bar on a narrow screen
-			int y = SquadLocatorBarHud.clear(g.guiWidth(), x, Math.max(IronManUiLayout.HUD_Y, HulkbusterUplinkHud.effectsBottom(player) + 3), w);
-			// v0.15.9: one of your suits standing as a sentry -- its mode, energy and integrity
-			y = com.projecthero.mod.client.ironman.IronManSentryClient.renderHud(g, font, x, y, w);
+			// no helmet: one of the wearer's suits standing somewhere, and what H would do now (v0.18.11: the small panel)
+			int y = com.projecthero.mod.client.ironman.SentryPanel.render(g, font, (net.minecraft.client.player.LocalPlayer) player);
 			if (!wearingAnyIronMan(player) && com.projecthero.mod.ironman.extremis.Extremis.has(player)) {
-				y = extremisLines(g, font, player, state, now, x, y, w);
-			}
-			if (!wearingAnyIronMan(player) && com.projecthero.mod.client.ironman.IronManHClient.lentOut((net.minecraft.client.player.LocalPlayer) player)) {
-				// v0.18.11 (user): a squad mate or the dog has one of your suits -- both things H does about it
-				Component h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();
-				// a small screen with a lot above it: these two stand further right, off the crosshair
-				boolean low = y + 26 > g.guiHeight() / 2 - 12 && x < g.guiWidth() / 2 + 24;
-				for (String line : new String[] { "hud.projecthero.ironman.lent_call", "hud.projecthero.ironman.lent_home" }) {
-					y = IronManGui.chips(g, font, low ? g.guiWidth() / 2 + 24 : x, y, low ? x + w - g.guiWidth() / 2 - 24 : w, Component.translatable(line, h), IronManGui.CYAN);
-				}
-			} else if (com.projecthero.mod.client.ironman.IronManHClient.wouldCall((net.minecraft.client.player.LocalPlayer) player)) {
-				// v0.18.11: only while a tap of H would bring a suit in (the server works it out: IronManSuitCall.wouldCall), Micro-Repeaters or not
-				IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.ironman.call_armor",
-						ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage()), IronManGui.CYAN);
+				extremisLines(g, font, player, state, now, x, SquadLocatorBarHud.clear(g.guiWidth(), x, y, w), w);
 			}
 			return;
 		}
@@ -195,7 +183,10 @@ public final class IronManHud {
 		if (suit == null) {
 			return;
 		}
-		HulkbusterUplinkHud.render(g, font, player); // v0.17.7 (user): the Hulkbuster Uplink line, top right (not inside the Hulkbuster)
+		if (HudFlyIn.waiting((net.minecraft.client.player.LocalPlayer) player)) {
+			return; // v0.18.11: a suit-up is not done yet; the HUD flies in once the helmet lights up
+		}
+		HudFlyIn.piece(g, HudFlyIn.Piece.SIDE, 0, g.guiWidth() - 100, 6, 96, 24, false, () -> HulkbusterUplinkHud.render(g, font, player)); // v0.17.7 (user): the Hulkbuster Uplink line, top right (not inside the Hulkbuster)
 		if (com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity.visorDark(player)) {
 			// v0.15.15, explicit user request: on a Stark Gantry the HUD goes off the moment the arms lift the faceplate
 			// away (and comes on once it is fitted) -- the display lives in the faceplate, not the helmet
@@ -224,7 +215,11 @@ public final class IronManHud {
 			if (font.width(chip) > w - 8) {
 				chip = font.plainSubstrByWidth(chip, w - 8); // never sprawl past the chip
 			}
-			IronManGui.chip(g, font, x, SquadLocatorBarHud.clear(g.guiWidth(), x, IronManUiLayout.HUD_Y, w), w, chip, IronManGui.CYAN);
+			String words = chip;
+			int cy = SquadLocatorBarHud.clear(g.guiWidth(), x, IronManUiLayout.HUD_Y, w);
+			HudFlyIn.lids(g, IronManGui.CYAN);
+			HudFlyIn.lines(g, IronManGui.CYAN);
+			HudFlyIn.piece(g, HudFlyIn.Piece.SIDE, 1, x, cy, w, 11, false, () -> IronManGui.chip(g, font, x, cy, w, words, IronManGui.CYAN));
 			column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
 			return;
 		}
@@ -233,6 +228,7 @@ public final class IronManHud {
 				&& com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.sealed(player); // v0.18.11: a folding helmet lights up once it is shut
 		if (visorClosed && disabled) {
 			// v0.16.1: a disabled suit -- the visor is dark, only the failure readout flickers through
+			HudFlyIn.stop();
 			darkVisor(g, font, now, minimalHud);
 			com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g, 0f, minimalHud);
 			return;
@@ -242,14 +238,19 @@ public final class IronManHud {
 		// the top-left block and the keys stay (it used to blank the whole HUD behind a "visor up" chip).
 		int bossBars = IronManVisorHud.bossBars(client);
 		if (visorClosed) {
+			int light = minimalHud ? IronManGui.AMBER : IronManGui.CYAN;
+			HudFlyIn.lids(g, light); // v0.18.11: after a suit-up the eyes light and the view opens first
 			if (minimalHud) {
-				retroVisor(g); // Mark I keeps its heavier amber eye-slit band
+				HudFlyIn.fade(g, 0.75f, 0.6f, () -> retroVisor(g)); // Mark I keeps its heavier amber eye-slit band
 			} else {
-				IronManVisorHud.visorArcs(g, offline, now);
+				IronManVisorHud.visorArcs(g, offline, now, true);
 			}
-			com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g, com.projecthero.mod.client.ironman.nanite.NaniteView.damageShare(suitId, integrityFrac), minimalHud); // v0.14.29 agent F
+			HudFlyIn.lines(g, light);
+			HudFlyIn.fade(g, 0.75f, 0.6f, () -> com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g,
+					com.projecthero.mod.client.ironman.nanite.NaniteView.damageShare(suitId, integrityFrac), minimalHud)); // v0.14.29 agent F
 			if (!minimalHud) {
-				IronManVisorHud.reticle(g, offline, now);
+				HudFlyIn.piece(g, HudFlyIn.Piece.RETICLE, 0, g.guiWidth() / 2f - 20, g.guiHeight() / 2f - 20, 40, 40, false,
+						() -> IronManVisorHud.reticle(g, offline, now));
 			}
 		}
 
@@ -257,7 +258,7 @@ public final class IronManHud {
 		// (and the telemetry strip, which shares the top edge with it)
 		topLeft(g, font, client, player, state, suit, suitId, now, minimalHud, offline, visorClosed, integrity, maxIntegrity, bossBars);
 		if (visorClosed) {
-			boostTag(g, font, player, state, suit, now);
+			HudFlyIn.fade(g, 2.4f, 0.3f, () -> boostTag(g, font, player, state, suit, now));
 		}
 
 		// ---- the target scanner (Mark II+, visor closed): v0.16.7 (user) holographic reticle + threat card
@@ -266,7 +267,8 @@ public final class IronManHud {
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player); // v0.18.11
 		// v0.16.7 (user): a Hulkbuster with its head broken has no targeting HUD
 		if (!minimalHud && visorClosed && !hbBlind && !MoveListOverlay.held()) { // the Left-Alt move list takes the space while held
-			com.projecthero.mod.client.ironman.IronManTargetScanner.renderPanel(g, font, player, suit, delta.getGameTimeDeltaPartialTick(false));
+			HudFlyIn.piece(g, HudFlyIn.Piece.CARD, 0, g.guiWidth() / 2f + 24, g.guiHeight() / 2f - 40, 150, 80, false,
+					() -> com.projecthero.mod.client.ironman.IronManTargetScanner.renderPanel(g, font, player, suit, delta.getGameTimeDeltaPartialTick(false)));
 		}
 
 		column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
@@ -536,7 +538,10 @@ public final class IronManHud {
 		int arcHalf = 0;
 		if (visorClosed && !retro && !moved) {
 			int keepLeft = infoX + oneLine + 6; // v0.17.7: no name line any more -- keep the strip clear of the bars
-			arcHalf = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft);
+			int[] half = new int[1];
+			HudFlyIn.piece(g, HudFlyIn.Piece.COMPASS, 0, sw / 2f - 60, IronManUiLayout.visorArcTop(bossBars, g.guiHeight()), 120, 18, false,
+					() -> half[0] = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft));
+			arcHalf = half[0];
 		}
 		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
 		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
@@ -657,7 +662,8 @@ public final class IronManHud {
 		}
 		int barW = Math.max(COLUMN_BAR_MIN, Math.min(COLUMN_BAR_MAX, s.width - textW - 4));
 		for (IronManVisorHud.Row r : meters) {
-			s.meterAfter(barW, r.label(), r.value(), r.frac(), r.colour(), r.labelColour(), r.valueColour());
+			HudFlyIn.piece(g, HudFlyIn.Piece.METER, 0, s.x0, s.top() - 14, s.width, 9, r.colour() == IronManGui.RED,
+					() -> s.meterAfter(barW, r.label(), r.value(), r.frac(), r.colour(), r.labelColour(), r.valueColour()));
 		}
 
 		// ---- warnings (wrapped to the column width; nothing may run off the side)
@@ -802,54 +808,66 @@ public final class IronManHud {
 		boolean shiftHeld = player.isShiftKeyDown();
 		List<MoveListOverlay.Row> rows = new ArrayList<>();
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
-			com.projecthero.mod.hero.AbilitySlot slot = VanillaHud.ORDER[i];
-			int o = slot.ordinal();
-			String key = VanillaHud.keyLabel(slot);
-			String abilityId = suit.abilityInSlot(o + 1);
-			if (abilityId == null) {
-				VanillaHudExtras.iconSlot(s, i, key, false, false, 0f, 0, 0f, false);
-				continue;
-			}
-			// v0.16.1: the comic kit -- the slot shows the move Shift would fire while Shift is held, else the tap move
-			if (com.projecthero.mod.ironman.ability.IronManComicKit.isKitSlot(abilityId)) {
-				MoveListOverlay.Row row = comicSlot(s, font, player, state, suitId, i, slot, now, offline);
-				if (row != null) {
-					rows.add(row);
+			int n = i;
+			MoveListOverlay.Row[] row = new MoveListOverlay.Row[1];
+			HudFlyIn.piece(s.g, HudFlyIn.Piece.KEY, i, VanillaHudExtras.cellX(s, i) - 2, s.stripY(), VanillaHud.SLOT, VanillaHud.HEIGHT, false, () -> {
+				if (HudFlyIn.on()) {
+					VanillaHud.stripCell(s.g, s.stripX(), s.stripY(), VanillaHud.ORDER.length, n);
 				}
-				continue;
+				row[0] = key(s, font, player, state, suit, suitId, now, offline, shiftHeld, n);
+			});
+			if (row[0] != null) {
+				rows.add(row[0]);
 			}
-			boolean wheel = IronManAbilities.WEAPON_WHEEL_SLOT.equals(abilityId);
-			// v0.14.27: the Mark III G key shows the weapon picked on its wheel (and that weapon's cooldown)
-			boolean mk3Arsenal = com.projecthero.mod.ironman.ability.IronManMark3.ARSENAL.equals(abilityId)
-					|| com.projecthero.mod.ironman.ability.IronManMark6.WEAPON.equals(abilityId); // v0.15.4: the Mark 6 / 7 G key too
-			String effectiveId = wheel ? state.weaponWheelChoice
-					: com.projecthero.mod.ironman.ability.IronManMark6.WEAPON.equals(abilityId) ? com.projecthero.mod.ironman.ability.IronManMark6.selectedWeapon(state, suitId)
-					: mk3Arsenal ? com.projecthero.mod.ironman.ability.IronManMark3.selectedWeapon(state, suitId) : abilityId;
-			// v0.15.4: the Mark 6 / 7 V key reads the shield's cooldown, X the flares'
-			String cdKey = suitId + "/" + com.projecthero.mod.ironman.ability.IronManMark6.hudCooldownId(effectiveId);
-			Long readyAt = state.abilityReadyAt.get(cdKey);
-			long left = readyAt == null ? 0 : Math.max(0, readyAt - now);
-			boolean active = isActive(player, state, abilityId, now)
-					|| (com.projecthero.mod.ironman.ability.IronManMark3.WHEEL.equals(abilityId)
-							&& com.projecthero.mod.ironman.ability.IronManMark3.shieldOn(state, suitId)); // v0.14.29: Mark 4 shield
-
-			VanillaHudExtras.icon(s, i, icon(effectiveId, suit));
-			VanillaHudExtras.iconSlot(s, i, key, !offline, shiftHeld, left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f,
-					IronManUiLayout.ceilSecs(left), 0f, active && !offline);
-			if (offline && left <= 0) {
-				VanillaHudExtras.tint(s, i, 0x70500000);
-			}
-			if (wheel || mk3Arsenal) {
-				// a small gold corner notch marks the weapon-wheel key
-				goldNotch(s, i);
-			}
-			rows.add(MoveListOverlay.inline(MoveListOverlay.key(slot), Component.translatable(nameKey(suit, abilityId, effectiveId))));
 		}
 		if (com.projecthero.mod.ironman.ability.IronManComicKit.kit(suitId) != null) { // v0.18.11: H, a line in the list and no box
 			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), com.projecthero.mod.client.ironman.IronManHClient.moveLine(suitId),
 					com.projecthero.mod.client.ironman.IronManHClient.moveLineShift(suitId)));
 		}
 		return rows;
+	}
+
+	/** Key {@code i} of the strip; returns its line in the move list, or null. */
+	private static MoveListOverlay.Row key(VanillaHud.Stack s, Font font, Player player, TonyStarkState state, IronManSuit suit, String suitId,
+			long now, boolean offline, boolean shiftHeld, int i) {
+		com.projecthero.mod.hero.AbilitySlot slot = VanillaHud.ORDER[i];
+		int o = slot.ordinal();
+		String key = VanillaHud.keyLabel(slot);
+		String abilityId = suit.abilityInSlot(o + 1);
+		if (abilityId == null) {
+			VanillaHudExtras.iconSlot(s, i, key, false, false, 0f, 0, 0f, false);
+			return null;
+		}
+		// v0.16.1: the comic kit -- the slot shows the move Shift would fire while Shift is held, else the tap move
+		if (com.projecthero.mod.ironman.ability.IronManComicKit.isKitSlot(abilityId)) {
+			return comicSlot(s, font, player, state, suitId, i, slot, now, offline);
+		}
+		boolean wheel = IronManAbilities.WEAPON_WHEEL_SLOT.equals(abilityId);
+		// v0.14.27: the Mark III G key shows the weapon picked on its wheel (and that weapon's cooldown)
+		boolean mk3Arsenal = com.projecthero.mod.ironman.ability.IronManMark3.ARSENAL.equals(abilityId)
+				|| com.projecthero.mod.ironman.ability.IronManMark6.WEAPON.equals(abilityId); // v0.15.4: the Mark 6 / 7 G key too
+		String effectiveId = wheel ? state.weaponWheelChoice
+				: com.projecthero.mod.ironman.ability.IronManMark6.WEAPON.equals(abilityId) ? com.projecthero.mod.ironman.ability.IronManMark6.selectedWeapon(state, suitId)
+				: mk3Arsenal ? com.projecthero.mod.ironman.ability.IronManMark3.selectedWeapon(state, suitId) : abilityId;
+		// v0.15.4: the Mark 6 / 7 V key reads the shield's cooldown, X the flares'
+		String cdKey = suitId + "/" + com.projecthero.mod.ironman.ability.IronManMark6.hudCooldownId(effectiveId);
+		Long readyAt = state.abilityReadyAt.get(cdKey);
+		long left = readyAt == null ? 0 : Math.max(0, readyAt - now);
+		boolean active = isActive(player, state, abilityId, now)
+				|| (com.projecthero.mod.ironman.ability.IronManMark3.WHEEL.equals(abilityId)
+						&& com.projecthero.mod.ironman.ability.IronManMark3.shieldOn(state, suitId)); // v0.14.29: Mark 4 shield
+
+		VanillaHudExtras.icon(s, i, icon(effectiveId, suit));
+		VanillaHudExtras.iconSlot(s, i, key, !offline, shiftHeld, left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f,
+				IronManUiLayout.ceilSecs(left), 0f, active && !offline);
+		if (offline && left <= 0) {
+			VanillaHudExtras.tint(s, i, 0x70500000);
+		}
+		if (wheel || mk3Arsenal) {
+			// a small gold corner notch marks the weapon-wheel key
+			goldNotch(s, i);
+		}
+		return MoveListOverlay.inline(MoveListOverlay.key(slot), Component.translatable(nameKey(suit, abilityId, effectiveId)));
 	}
 
 	/** The weapon-wheel key's gold notch, in the top-right corner of its cell. */

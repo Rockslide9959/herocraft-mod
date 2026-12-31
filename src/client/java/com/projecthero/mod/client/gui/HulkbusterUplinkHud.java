@@ -108,7 +108,7 @@ public final class HulkbusterUplinkHud {
 	}
 
 	/** Where vanilla's status-effect icons end in the top-right corner (gui px from the top). */
-	static int effectsBottom(Player player) {
+	public static int effectsBottom(Player player) {
 		boolean good = false, bad = false;
 		for (MobEffectInstance e : player.getActiveEffects()) {
 			if (!e.showIcon()) {

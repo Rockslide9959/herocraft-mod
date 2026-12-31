@@ -314,11 +314,17 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
 
-	/** v0.18.11: a tap of H would bring one of this player's suits in right now (the HUD's "CALL ARMOUR" hint); only their own client reads it. */
+	/** v0.18.11: a tap of H would bring one of this player's suits in right now (the key in the HUD's suit panel); only their own client reads it. */
 	public static final AttachmentType<Boolean> IRON_MAN_H_CALLS = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_h_calls"),
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
+
+	/** v0.18.11: and which suit that would be ("" = more than one, or not known); only their own client reads it. */
+	public static final AttachmentType<String> IRON_MAN_H_SUIT = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_h_suit"),
+			builder -> builder.initializer(() -> "")
+					.syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.targetOnly()));
 
 	/** v0.18.11 (user): a squad mate or their dog has one of this player's suits, so Shift + H sends it back to Sentry Mode; only their own client reads it. */
 	public static final AttachmentType<Boolean> IRON_MAN_LENT_OUT = AttachmentRegistry.create(

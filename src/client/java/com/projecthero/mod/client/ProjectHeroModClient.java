@@ -296,6 +296,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			}
 		});
 		IronManBeamClient.register();
+		com.projecthero.mod.client.gui.HudFlyIn.initialize(); // v0.18.11 (user): the HUD flies in when a suit-up ends
 		com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.initialize(); // v0.18.11: Mk X to XV fold the whole helmet away on H
 		com.projecthero.mod.client.ironman.nano.NanoView.initialize(); // v0.18.11 (user): the Mk XII's nanotech suit-up
 		com.projecthero.mod.client.ironman.nanite.NaniteFormLayer.initialize(); // v0.18.11 Era IV: formed weapons, the chest unit

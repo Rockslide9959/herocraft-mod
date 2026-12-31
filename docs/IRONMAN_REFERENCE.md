@@ -278,12 +278,32 @@ drains `damage × 18`.
 ## 12. Iron Man HUD
 
 `IronManHud` (client) — shown only with the Tony Stark power **and** a valid Iron Man helmet worn.
-Removing the helmet drops the readout (unarmoured you get the CALL ARMOUR chip + the Phoenix timer).
+Removing the helmet drops the readout; without one the small suit panel (`SentryPanel`, below) shows instead.
+
+**v0.18.11 -- the HUD flies in** (user: "when suiting up into an iron man suit can you make the HUD fly onto the screen like piece by piece").
+`HudFlyIn`: one wrapper round the drawing below, not a second HUD. `HudFlyIn.piece(g, kind, i, box, atOnce, draw)` moves, turns, shrinks and
+fades what `draw` draws (four see-through copies trail it) and just runs it when nothing plays. **A new part of the HUD goes through `piece`** (its
+kinds and start times are the `Piece` enum), and sets the draw colour's alpha to `HudFlyIn.alpha()` if it sets the colour itself.
+- Order (seconds): eyes light 0, the view opens .45, curved lines .7, rim .75, reticle 1.0, heading 1.45, figure 1.75, bars 2.0, parts / notes 2.3,
+  pills 2.4, keys 2.45 + .1 each, target card 2.6, meters 2.7; over at 3.5. The black round the eyes only in first person. Mark I in amber.
+- When: `sense` arms it while no helmet is on, a suit-up has the helmet dark, or another Mark's helmet comes on; `tick` starts it when the helmet
+  is shut, sealed and lit (at most 80 ticks later). Never on H, a relog, a respawn or a change of dimension (40 ticks of grace for a new body), nor
+  for the suit left on under a Hulkbuster that comes off. In a Gantry or attache film `IronManFilmVisor` holds its dark plate until it takes over.
+- Warnings (integrity under 35%, brownout, overheated, overload, the altitude line) are there at once; 0 integrity stops it.
+
+**v0.18.11 -- the suit panel** (`SentryPanel`; user: "maybe just acronyms and percentages", then picked "One line" of three): top right,
+as wide as what is in it, 13 high, no bars: the suit's face, `DEF` (or the wearer's name), `I 100%`, `P 100%`, `H` while H does something, on a
+dark plate over a thin line: cyan its mode, orange defending itself or no way in, red not powered, green worn. Values amber under 60%, red under
+30%. P only for a suit that runs on it while it stands (the Sentry Age and later) or one somebody wears. A second small line only for NO WAY IN,
+OUT OF POWER, DESTROYED, POWERED DOWN, the Mk XII's cloak and Shift+H for a lent suit; a parked Hulkbuster's little body only with a part broken.
+No suit standing but one H can bring: its face and H (`IRON_MAN_H_SUIT`, `IronManSuitCall.nextSuit`; a plain helmet when H opens the list).
+- `SuitFace`: the real helmet from the front, drawn once into a picture (`HudDoll.picture`), cut out, averaged to the exact screen pixels, kept.
 
 **v0.17.7 -- concept "A · JARVIS visor (movie look)"** (the user's pick; current layout). Code: `IronManHud` (data, rows,
 pills, key column) + `IronManVisorHud` (drawing) + `IronManUiLayout.VISOR_*` (numbers).
 
-* **Visor** (faceplate closed, Mark II and up; `IronManVisorHud.visorArcs`): curved dark edges top and bottom (2 px at the
+* **Visor** (faceplate closed, Mark II and up; `IronManVisorHud.visorArcs`): curved dark edges top and bottom, since v0.18.11 one
+  even dark up to the rim (25% in the middle, 75% in the corners; Cyborg keeps the old fade) (2 px at the
   middle, ~1/7 of the screen in the corners, so the hotbar stays clear) with a faint cyan rim, thin cyan side arcs bowing in
   at mid-height. Rims blink red while the suit is offline. Mark I keeps its heavier amber eye-slit band (`retroVisor`).
 * **Telemetry strip** (`telemetry`): ALT, heading (`HDG 274° W`) and SPD laid along a shallow arc across the top centre,
@@ -5400,8 +5420,8 @@ you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
   true, a second quick tap of Shift + H opens the power selector out of a suit, and a stacked Symbiote waits for the key.
-- The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
-- CALL ARMOUR shows only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
+- The suit panel shows H and, under it, Shift+H SENTRY MODE while a suit is out.
+- H stands in the panel only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
   `IRON_MAN_H_CALLS`), with or without Micro-Repeaters: not for a carried suit, one too low on charge or one already on its way.
 - The squad locator bar keeps out of the suit HUD: under the heading strip and boss bars, right of the suit block, shorter or moved aside on a
   narrow screen (`SquadLocatorBarHud.place`, which reads `IronManHud.topEdge`). The sentry panel starts under the effect icons and that bar.

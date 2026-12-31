@@ -790,75 +790,14 @@ public final class IronManSentryClient {
 		return cached;
 	}
 
-	/**
-	 * The owner's status block while one of their suits stands as a sentry (drawn by {@code IronManHud} when no helmet is
-	 * worn): a chip with the mode (v0.15.15: "auto" when it went Defensive on its own), then the suit's energy (with the
-	 * mode's drain a second) and integrity Gauges. Returns the next y.
-	 */
-	public static int renderHud(GuiGraphics g, Font font, int x, int y, int w) {
-		IronManSentryEntity s = mine();
-		if (s == null) {
-			return y;
-		}
-		IronManSuit suit = s.suit();
-		float cap = suit == null ? 0f : suit.energyCapacity();
-		float maxInt = IronManEnergy.maxIntegrity(s.suitId());
-		float ef = cap <= 0f ? 0f : IronManUiLayout.clamp01(s.energy() / cap);
-		float inf = maxInt <= 0f ? 0f : IronManUiLayout.clamp01(s.integrity() / maxInt);
-		String head = Component.translatable(s.autoDefending() ? "hud.projecthero.ironman.sentry_auto" : "hud.projecthero.ironman.sentry",
-				s.modeLabel()).getString();
-		if (!s.powered()) {
-			head = Component.translatable(s.downKind() == com.projecthero.mod.ironman.entity.SentryFall.DESTROYED ? "hud.projecthero.ironman.sentry_destroyed"
-					: s.fallen() ? "hud.projecthero.ironman.sentry_empty" : "hud.projecthero.ironman.sentry_offline").getString();
-		}
-		boolean worn = (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
-				&& s.level().getEntity(s.stepperId()) instanceof LivingEntity;
-		if (worn) { // v0.18.11: a squad mate or a dog has it -- who, and which suit
-			String suitName = suitName(s).getString(), who = s.level().getEntity(s.stepperId()).getDisplayName().getString();
-			int room = w - 14 - font.width(": " + suitName);
-			head = IronManGui.fit(font, who, Math.max(24, room)) + ": " + suitName;
-			ef = s.lentCharge() / 100f;
-		}
-		if (s.waitingOutside()) { // v0.18.11: on its way to somebody or somewhere, and there is no way in
-			head = Component.translatable("hud.projecthero.ironman.sentry_waiting").getString();
-		}
+	/** v0.18.11: {@link SentryPanel} shows {@code s} this frame ({@link #lentHud} leaves it out then). */
+	static void onPanel(IronManSentryEntity s) {
 		panelOf = s.getId();
 		panelAt = s.level().getGameTime();
-		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() || s.waitingOutside() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
-		y += 12;
-		// v0.18.11: the bars in one plate under it, nothing touching
-		int rows = s.eraThree() || worn ? 2 : 1;
-		g.fill(x, y, x + w, y + rows * (IronManUiLayout.GAUGE_ROW_H + 1) + 2, 0xB0081018);
-		y += 2;
-		if (s.eraThree() || worn) { // v0.18.11 Era III: a parked suit runs on its real reactor
-			IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
-					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);
-			y += IronManUiLayout.GAUGE_ROW_H + 1;
-		}
-		// v0.16.1 comic rework: no suit energy -- a sentry runs for as long as it has integrity, so only that is shown
-		IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
-				IronManGui.TEXT_DIM, Math.round(inf * 100f) + "%", IronManGui.TEXT, inf, inf > 0.25f ? IronManGui.GREEN : IronManGui.RED);
-		y += IronManUiLayout.GAUGE_ROW_H + 2;
-		if (com.projecthero.mod.ironman.HulkbusterHealth.has(s.suitId())) { // v0.18.11: which parts of a parked Hulkbuster work
-			com.projecthero.mod.client.gui.HulkbusterHealthHud.loose(g, s.stack(1), s.integrity(), x + (w - com.projecthero.mod.client.gui.HulkbusterHealthHud.W) / 2, y + 2, s.level().getGameTime());
-			y += com.projecthero.mod.client.gui.HulkbusterHealthHud.H + 4;
-		}
-		if (s.canCloak() && s.powered() && !worn && !s.isOpen() && !s.busy()) { // v0.18.11 (user): the standing Mk XII's cloak, and X for it
-			Component line = Component.translatable("hud.projecthero.ironman.sentry_cloak." + (s.cloakOn() ? "on" : "off") + (xIsFree() ? "" : ".look"),
-					com.projecthero.mod.client.ModKeyBindings.ABILITY_3.getTranslatedKeyMessage());
-			java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(line, w - 8);
-			g.fill(x, y, x + w, y + lines.size() * 10 + 2, 0xB0081018);
-			for (net.minecraft.util.FormattedCharSequence l : lines) {
-				g.drawString(font, l, x + 4, y + 1, s.cloakOn() ? 0xFFC9B4FF : IronManGui.TEXT_DIM, true);
-				y += 10;
-			}
-			y += 2;
-		}
-		return y;
 	}
 
 	/** Does no other power have X right now ({@code AbilityRouter}'s order)? Else the suit has to be looked at. */
-	private static boolean xIsFree() {
+	static boolean xIsFree() {
 		net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
 		return p != null && !com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(p) && !com.projecthero.mod.falcon.Falcon.ownsKeys(p)
 				&& !com.projecthero.mod.antman.AntMan.ownsKeys(p) && !com.projecthero.mod.symbiote.Symbiote.isActive(p);
