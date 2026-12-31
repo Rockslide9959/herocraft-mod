@@ -20,6 +20,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 public final class StreetsHarness {
@@ -591,6 +592,8 @@ public final class StreetsHarness {
 		});
 	}
 
+	static boolean turned;
+
 	static void driveTick(int n) {
 		var mc = Minecraft.getInstance();
 		var p = mc.player;
@@ -607,10 +610,16 @@ public final class StreetsHarness {
 			o.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
 		}
 		key(o.keyJump, n >= 50 && n < 56);
-		key(o.keyUp, n > 62 && n < 190 || n > 235 && n < 275);
-		key(o.keyDown, n > 200 && n < 232);
-		key(o.keyRight, n > 70 && n < 78 || n > 104 && n < 110 || n > 205 && n < 230);
-		key(o.keyLeft, n > 84 && n < 92 || n > 116 && n < 122 || n > 238 && n < 262);
+		Vec3 q = c == null ? Vec3.ZERO : c.position().subtract(pad(0, 0, 0));
+		double to = q.z < 8 ? -4 : q.z < 26 ? 4 : q.z < 60 ? 3 : -3; // in and out, over the step, into the husk, and round before the wall
+		double off = Mth.wrapDegrees(c == null ? 0 : Mth.clamp((q.x - to) * 9, -28, 28) - c.getYRot());
+		if (c != null && q.z > 66) {
+			turned = true;
+		}
+		key(o.keyUp, c != null && n > 62 && !turned);
+		key(o.keyDown, c != null && turned && c.speed() > 0.02 || c != null && turned && q.z > 50);
+		key(o.keyRight, !turned && off > 4);
+		key(o.keyLeft, !turned && off < -4);
 		key(o.keyShift, n > 300 && n < 305);
 		if (n % 15 == 0) {
 			log("drive " + n + " " + (c == null ? "on foot " + p.position() : c.position().subtract(pad(0, 0, 0)) + " speed " + c.speed() + " yaw " + c.getYRot() + " wear " + c.wear() + " fps " + mc.getFps()));
@@ -645,7 +654,7 @@ public final class StreetsHarness {
 			com.projecthero.mod.hulk.Hulk.setRage(p, 100);
 			com.projecthero.mod.hulk.Hulk.tryTransform(p);
 		}));
-		step(200, () -> server(p -> p.teleportTo(p.serverLevel(), pad(0, 0, 0).x, pad(0, 0, 0).y, pad(0, 0, 0).z, 0, 12)));
+		step(200, () -> server(p -> p.teleportTo(p.serverLevel(), pad(0, 0, 0).x, pad(0, 0, 0).y, pad(0, 0, 0).z, 0, 32)));
 		step(1, () -> {
 			filmDir = new java.io.File(OUT, "film_throw");
 			Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
@@ -668,6 +677,12 @@ public final class StreetsHarness {
 					grab(filmDir, String.format("f%05d", n));
 				});
 			}
-			step(5, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+			step(5, () -> {
+				Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+				server(p -> {
+					log("eyes " + p.getEyeHeight());
+					com.projecthero.mod.hulk.Hulk.revoke(p);
+				});
+			});
 	}
 }

@@ -105,7 +105,7 @@ public final class CarModel {
 			b.tiles(side > 0 ? W - 0.01 : -W - 0.03, low - 0.02, d0, side > 0 ? W + 0.03 : -W + 0.01, low + 0.08, q.axle - r, 84, 0, 40, 16); // sill
 		}
 		// up to the belt line: bonnet, sides, boot
-		p.box(-W, 0.84, q.foot, W, q.bonnet, h - 0.04, 0, 18);
+		p.box(-W, Math.min(0.84, q.bonnet - 0.06), q.foot, W, q.bonnet, h - 0.04, 0, 18);
 		p.box(-W + 0.1, q.bonnet, q.foot + 0.05, W - 0.1, q.bonnet + 0.05, h - 0.35, 0, 18);
 		double bootTop = k == CarKind.SPORTS ? 0.94 : 0.96;
 		if (k != CarKind.PICKUP && !k.van()) {

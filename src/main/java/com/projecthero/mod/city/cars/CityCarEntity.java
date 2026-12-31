@@ -1,6 +1,7 @@
 package com.projecthero.mod.city.cars;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -71,6 +72,7 @@ public class CityCarEntity extends Mob {
 	private UUID thrower;
 	private final Set<Integer> struck = new HashSet<>();
 	private Vec3 rest = Vec3.ZERO;
+	private double highest = Double.NaN;
 	private int calm;
 	private int scraped;
 	private int hint;
@@ -208,6 +210,7 @@ public class CityCarEntity extends Mob {
 			alone = 0;
 			ram(server);
 		}
+		drop(server);
 		if (home != null && home.distToCenterSqr(position()) > 25) {
 			CarPark.get(server).left(this, home);
 			home = null;
@@ -217,6 +220,23 @@ public class CityCarEntity extends Mob {
 				server.sendParticles(ParticleTypes.POOF, getX(), getY() + 0.8, getZ(), 40, 1, 0.5, 1, 0.03);
 				discard();
 			}
+		}
+	}
+
+	/** Driven off a roof: the car takes the worst of it. (One without a driver is {@link #fly flung} instead.) */
+	private void drop(ServerLevel server) {
+		boolean down = onGround() || isInWater() || !server.noBlockCollision(this, getBoundingBox().move(0, -0.1, 0));
+		if (!down) {
+			highest = Double.isNaN(highest) ? getY() : Math.max(highest, getY());
+			return;
+		}
+		double fell = highest - getY(); // (NaN: did not fall)
+		highest = Double.NaN;
+		if (fell > 6 && isVehicle() && !isInWater()) {
+			for (Entity e : List.copyOf(getPassengers())) {
+				e.hurt(damageSources().fall(), (float) ((fell - 6) * 0.4));
+			}
+			crash(server, Math.min(1.2, (fell - 6) * 0.05 + 0.1));
 		}
 	}
 
@@ -552,6 +572,24 @@ public class CityCarEntity extends Mob {
 			e.setYHeadRot(e.getYHeadRot() + turn);
 		}
 		e.setYBodyRot(getYRot());
+	}
+
+	@Override
+	protected void addPassenger(Entity e) {
+		super.addPassenger(e);
+		if (e instanceof Player) { // looks where the car goes
+			e.setYRot(getYRot());
+			e.yRotO = getYRot();
+			e.setYHeadRot(getYRot());
+			e.setXRot(8);
+			e.xRotO = 8;
+		}
+	}
+
+	/** The hunger bar stays. */
+	@Override
+	public boolean showVehicleHealth() {
+		return false;
 	}
 
 	@Override
