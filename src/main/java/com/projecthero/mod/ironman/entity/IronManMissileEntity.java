@@ -172,6 +172,14 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 		return this;
 	}
 
+	/** v0.18.11: one of a swarm. A small flash instead of a big cloud, so ten of them do not hide the fight. */
+	public IronManMissileEntity withSmallFlash() {
+		this.smallFlash = true;
+		return this;
+	}
+
+	private boolean smallFlash;
+
 	/** v0.17.7 (user) Mk VI Mini Rockets: never break blocks, even with an exact blast. */
 	public IronManMissileEntity withoutTerrain() {
 		this.noTerrain = true;
@@ -437,6 +445,13 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 		}
 		if (!noTerrain) {
 			breakBlocksExactly(level, owner);
+		}
+		if (smallFlash) {
+			level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
+			level.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 8, 0.2, 0.2, 0.2, 0.08);
+			com.projecthero.mod.ironman.IronManSounds.playAt(level, getX(), getY(), getZ(), com.projecthero.mod.ironman.IronManSounds.MISSILE_IMPACT, 0.6f, 1.2f);
+			discard();
+			return;
 		}
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		level.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 24, 0.6, 0.4, 0.6, 0.08);
