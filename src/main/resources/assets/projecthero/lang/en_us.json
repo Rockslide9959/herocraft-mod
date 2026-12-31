@@ -11081,7 +11081,7 @@
   "projecthero.guide.silver_surfer.board": "The board",
   "projecthero.guide.silver_surfer.board.body": "Double-tap jump in the air and the board flies up under your feet. W flies where you look, S backs up, Space / Sneak climb and dive. Cruise at 20 blocks/s, hold Sprint for 110, and press Sprint twice to boost to 150. Shift+X breaks straight into Light-Speed at 150 for 3 seconds. Touching the ground drops the board away.",
   "projecthero.guide.silver_surfer.passives": "Passives",
-  "projecthero.guide.silver_surfer.passives.body": "The Power Cosmic turns aside 90% of every other hit. No fall, fire, lava, drowning or suffocation damage, +14 melee damage, no hunger drain, Regeneration II, and you breathe anywhere. Diamond-level armour built into your body (20 armour, 8 toughness). You cannot wear armour: anything you put on goes back into your inventory.",
+  "projecthero.guide.silver_surfer.passives.body": "The Power Cosmic turns aside 80% of every other hit. No fall, fire, lava, drowning or suffocation damage, +14 melee damage, no hunger drain, Regeneration I all the time, and you breathe anywhere. Diamond-level armour built into your body (20 armour, 8 toughness). You cannot wear armour: anything you put on goes back into your inventory.",
   "projecthero.guide.silver_surfer.controls": "Moves",
 
   "projecthero.guide.silver_surfer.controls.swap": "Since v0.18.8 the strong moves and the ultimate are on Z (tap Nova, hold Gravity Well, Shift+Z Meteor Storm) and the defence is on C (hold Barrier, Shift+C Phase). Hold G for Board Orbit. Molecular Phase lets you surf straight through solid ground: up with Space, and down with Shift once you've let go of the Shift you started it with.",
