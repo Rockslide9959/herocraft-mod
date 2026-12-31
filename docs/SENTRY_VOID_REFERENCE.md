@@ -26,7 +26,7 @@ below was approved ("Yes, build it"). Nothing was removed. The merged Void and t
 | G | **Photon Blasts** (`photon_blasts`) | 14, burst 6 within 1.8; 3 blocks a tick, 48 far | 2 / 0.06 / 5 |
 | Hold G | Solar Gaze | unchanged | |
 | Shift+G | **Light Lances** (`light_lances`) | 6 x 15, 32 far, enemies in front share them | 16 / 0.8 / 160 |
-| Hold Shift+G | Disassemble | unchanged | |
+| Hold Shift+G | **Light and Shadow** (replaced Disassemble 2026-12-31, see below) | new | |
 | Z / Shift+Z | Sunfall / A Million Suns | unchanged | |
 | Hold Z | **Solar Storm** (`solar_storm`) | 14 a beam, each enemy at most every 15 ticks, 80 ticks, radius 6, 36 far, follows his look 0.6 a tick | 24 / 1.2 / 300 |
 | C | **Sky Drag** (`sky_drag`) | 5 every 4 ticks for 20 ticks at 1.1 a tick, 16 to whoever is in the way, slam 32 + 16 within 4.5 | 14 / 0.7 / 160 |
@@ -95,7 +95,15 @@ Where a table further down disagrees, this section wins (the moveset-2 tables ar
 | R | Golden Fury | unchanged |
 | Shift+R | **Solar Flare** (`solar_flare`, new) | r 8: 24 at the centre -> 12 at the edge, undead x1.5 + 4 s fire, knockback 1.6 (x0.6 at the edge) + 0.3 up, mobs Blindness 3 s, everything Glowing 3 s; 18 Sun; +0.6 Void; 200-tick cd; pose POSE_FLARE; fx FLARE (rays, rings, a warm flash within 20) |
 | Hold G | **Solar Gaze** | Heat Vision parity (`KryptonianConfig.HEAT_*`): 4 every 5 ticks (16/s), 32 blocks, 5 s fire, sets a block alight every second when it hits no creature (griefing rule); **no time cap** (ends on key-up or no Sun: 5 Sun/s, +0.17 Void/s); an **exact ray** (`SentryMoves.gazeHit`: nearest hit-box on the look line, ends at the entry point -- v0.17.5 fix: it used to end at the entity position, its feet, so the beam looked like it latched on; client draws the same); the 75-Void aim drift is off while it runs; orange after 40 ticks (looks only); 60-tick cd when it ends |
-| Hold Shift+G | Disassemble | unchanged numbers |
+| Hold Shift+G | **Light and Shadow** | see below |
+
+**Light and Shadow** (`light_and_shadow`, 2026-12-31; user: "Either nerf or replace the unmake ability with a new ability"). Disassemble
+locked on, held its target helpless for 2 s and did about 82 with no way out; made fair (dodgeable, no hold) nothing of it was left, so it
+was replaced. `SentryStrikes.lightAndShadow / tickTwin`, numbers `SentryConfig.TWIN_*`: a fixed spot within 20 (under the aimed creature,
+else the ground he looks at), ring radius 3.5; two doubles (`ShadeFigures.twins`, path `SentryStrikes.twinSpot`) leap out, dive at 20
+ticks, meet at 24: 24 light + 24 dark to everything in the ring (a player: one hit, half their full health at most), light ones thrown up, heavy ones
+not moved. 14 Sun, +1 Void, 140-tick cooldown. Effects `TWIN` (41) and `TWIN_HIT` (42), clip `SentryAnim.TWIN`. Everything below that
+still says Disassemble is history.
 | Z / Shift+Z | Sunfall / A Million Suns | unchanged |
 | C | Golden Guardian | unchanged |
 | Shift+C | Skyward Hurl | unchanged numbers |
@@ -227,7 +235,7 @@ the top row beats past 90. Both bars line up (the wider label decides). Screensh
 | Kill (player) | | +0.7 (+2) | 2 (6) |
 | Solar Gaze (moveset 2) | -5/s | +0.17/s | |
 | A Million Suns | -60 | +8 | 25 |
-| Disassemble coming apart | (10 to start) | +1.7 | |
+| Light and Shadow | -14 | +1 | |
 | Golden Guardian | -20 | -8, -1 per other helped | |
 | Molecular Shield | -15, +2 per projectile turned to light | | |
 | Void moves (moveset 2) | | Lash +0.3 a swing, Erase +2, Pool +1, Swallow +1.7, Nightmare +1.7, Eclipse +3, Blot Out +1, Clones +2, Step +0.35 | |

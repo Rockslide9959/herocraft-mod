@@ -38,7 +38,7 @@ public record SentryFxPayload(int kind, double x, double y, double z, float size
 	/** A helper reaching the Void: a gold thread from them to it. */
 	public static final int REACH = 11;
 	// moveset 2 (2026-11-18)
-	/** Disassemble / a Golden Fury kill: the creature comes apart into golden motes (size = its height, tx = its width). */
+	/** Light and Shadow / a Golden Fury kill: the creature comes apart into golden motes (size = its height, tx = its width). */
 	public static final int DISINTEGRATE = 12;
 	/** Shadow Pool: a pool of shadow spreading on the ground (size = full radius, ticks = how long). */
 	public static final int POOL = 13;
@@ -92,6 +92,9 @@ public record SentryFxPayload(int kind, double x, double y, double z, float size
 	public static final int SUNBEAM = 39;
 	/** Golden Cyclone round {@code owner} (while he spins; size = radius). */
 	public static final int CYCLONE = 40;
+	/** Light and Shadow: the two doubles from {@code owner} at x/y/z to the marked spot tx/ty/tz (size = its radius); and where they met. */
+	public static final int TWIN = 41;
+	public static final int TWIN_HIT = 42;
 
 	public static final CustomPacketPayload.Type<SentryFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("sentry_fx"));
 

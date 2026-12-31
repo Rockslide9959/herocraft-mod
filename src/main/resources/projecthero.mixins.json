@@ -186,6 +186,7 @@
 		"OmnitrixGhostfreakFadeMixin",
 		"GreyMatterKnockbackMixin",
 		"GreyMatterMechSeatMixin",
+		"MetroSeatMixin",
 		"GreyMatterAnvilMixin",
 		"GreyMatterEnchantMixin",
 		"OmnitrixAlienLivingMixin",

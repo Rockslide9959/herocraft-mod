@@ -1,0 +1,11 @@
+{
+"entity.projecthero.city_car": "Car",
+"death.attack.projecthero.city_car": "%1$s was hit by a car",
+"death.attack.projecthero.city_car.player": "%1$s was hit by a car from %2$s",
+"city.projecthero.car.keys": "Move keys: drive. Jump: horn. Sneak: get out",
+"city.projecthero.car.keys_police": "Move keys: drive. Jump: siren. Sneak: get out",
+"city.projecthero.car.full": "This car is full",
+"city.projecthero.car.too_big": "You are too big for this car",
+"subtitles.projecthero.city.car.horn": "Car honks",
+"subtitles.projecthero.city.car.engine": "Car engine"
+}

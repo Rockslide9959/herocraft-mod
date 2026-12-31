@@ -204,6 +204,10 @@ final class CityProps {
 		}
 		int y = top(p, u, v);
 		Direction f = r.alongX() ? side > 0 ? Direction.EAST : Direction.WEST : side > 0 ? Direction.NORTH : Direction.SOUTH;
+		if (CityLook.since(CityLook.CARS)) {
+			c.car(u, y + 1, v, f.get2DDataValue(), null, 2);
+			return;
+		}
 		Kit k = new Kit(7, 7, 0, 4, rng);
 		Works.car(k, 3, 3, f, Works.paint(rng));
 		Model m = k.build();

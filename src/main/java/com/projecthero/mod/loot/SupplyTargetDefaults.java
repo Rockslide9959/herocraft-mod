@@ -55,8 +55,8 @@ final class SupplyTargetDefaults {
 				p -> com.projecthero.mod.stand.StandConfig.STAMINA_MAX));
 		// Hulk: rage only means anything in Hulk form (Banner's is forced to 0)
 		E("hulk", com.projecthero.mod.hulk.Hulk::isHulk, EnergyCellTargets.meter(
-				com.projecthero.mod.hulk.Hulk::rage, com.projecthero.mod.hulk.Hulk::setRage,
-				p -> com.projecthero.mod.hulk.HulkConfig.RAGE_MAX));
+				com.projecthero.mod.hulk.Hulk::rage, com.projecthero.mod.hulk.Hulk::supplyRage,
+				p -> com.projecthero.mod.hulk.HulkConfig.RAGE_FULL));
 		E("moon_knight", com.projecthero.mod.moonknight.MoonKnight::hasPower, EnergyCellTargets.meter(
 				com.projecthero.mod.moonknight.MoonKnight::vengeance, com.projecthero.mod.moonknight.MoonKnight::setVengeance,
 				p -> com.projecthero.mod.moonknight.MoonKnightConfig.VENGEANCE_MAX));

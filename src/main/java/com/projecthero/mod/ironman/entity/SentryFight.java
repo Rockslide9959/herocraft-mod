@@ -180,7 +180,7 @@ final class SentryFight {
 	}
 
 	private static boolean innocent(ServerPlayer owner, Entity e, LivingEntity t) {
-		return e != t && !e.isSpectator() && e.isAlive() && (e instanceof IronManSentryEntity down && !down.fallen()
+		return e != t && !(e instanceof SentryBody) && !e.isSpectator() && e.isAlive() && (e instanceof IronManSentryEntity down && !down.fallen()
 				|| e instanceof LivingEntity && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand) && !HeroTargets.isHostile(owner, e));
 	}
 }

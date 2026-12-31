@@ -49,6 +49,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Tap C, Sky Drag</b>: grab, drag through the ground and whoever is in the way, slam. <b>Hold C, Golden Cyclone</b>: grab, spin, throw.</li>
  *   <li><b>X while flying, Comet</b>: straight through a whole group.</li>
  *   <li><b>Tap G, Photon Blasts</b>; <b>tap Shift+G, Light Lances</b>; <b>hold Z, Solar Storm</b>.</li>
+ *   <li><b>Hold Shift+G, Light and Shadow</b>: a double of light and one of shadow leap off him and crash together on a marked spot.</li>
  * </ul>
  * A key with a tap and a hold waits {@link SentryConfig#HOLD_TICKS} at most: let go sooner and the tap goes off at once, on the release.
  *
@@ -126,6 +127,9 @@ public final class SentryStrikes {
 		long storm;
 		Vec3 stormAt;
 		final Map<Integer, Long> stormHit = new HashMap<>();
+		/** Light and Shadow: since when (0 not running) and the marked spot. */
+		long twin;
+		Vec3 twinAt;
 		net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world;
 	}
 
@@ -251,7 +255,7 @@ public final class SentryStrikes {
 			return false;
 		}
 		SentryState s = Sentry.state(p);
-		if (s.sunsStart != 0L || s.letOutTrialStart != 0L || s.beamStart != 0L && slot == AbilitySlot.SLOT_2 || s.gripTarget >= 0 && slot == AbilitySlot.SLOT_2) {
+		if (s.sunsStart != 0L || s.letOutTrialStart != 0L || s.beamStart != 0L && slot == AbilitySlot.SLOT_2) {
 			return true;
 		}
 		r = run(p);
@@ -1109,6 +1113,100 @@ public final class SentryStrikes {
 		}
 	}
 
+	// ---------------------------------------------------------------- Hold Shift+G: Light and Shadow
+
+	static boolean lightAndShadow(ServerPlayer p) {
+		Run r = run(p);
+		LivingEntity t = aimed(p, SentryConfig.TWIN_RANGE, 12);
+		Vec3 at;
+		if (t != null) {
+			at = floor(p, t.position().add(0, 0.2, 0), 4); // (one flying high: the ring hangs under its feet)
+		} else {
+			Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+			BlockHitResult bh = p.level().clip(new ClipContext(eye, eye.add(look.scale(SentryConfig.TWIN_RANGE)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+			if (bh.getType() == HitResult.Type.MISS) {
+				noTarget(p);
+				return false;
+			}
+			at = floor(p, bh.getLocation().subtract(look.scale(0.3)), 6);
+		}
+		if (r.twin != 0L || !pay(p, SentryConfig.TWIN_COST, SentryConfig.TWIN_VOID)) {
+			return false;
+		}
+		r.twin = Math.max(1L, p.level().getGameTime());
+		r.twinAt = at;
+		anim(p, SentryAnim.TWIN);
+		SentryFx.send(p.serverLevel(), SentryFxPayload.TWIN, p.position(), (float) SentryConfig.TWIN_RADIUS, SentryConfig.TWIN_HIT_TICKS, at, p.getId());
+		Sentry.sound(p, SoundEvents.BEACON_POWER_SELECT, 1.0f, 1.5f);
+		Sentry.sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f, 0.8f);
+		return true;
+	}
+
+	/** The marked spot, or null (tests). */
+	public static Vec3 twinAt(Player p) {
+		Run r = RUNS.get(p.getUUID());
+		return r == null || r.twin == 0L ? null : r.twinAt;
+	}
+
+	/**
+	 * Where the double of light ({@code side} 1) or of shadow (-1) has its feet, {@code age} ticks in: out of him in an arc to its own side
+	 * of the spot, a moment in the air there, then down onto it. The clients draw them there; the server only needs the end.
+	 */
+	public static Vec3 twinSpot(Vec3 from, Vec3 spot, int side, float age) {
+		Vec3 way = new Vec3(spot.x - from.x, 0, spot.z - from.z);
+		way = way.lengthSqr() < 0.04 ? new Vec3(0, 0, 1) : way.normalize();
+		Vec3 stand = spot.add(new Vec3(-way.z, 0, way.x).scale(side * 6.0)).add(0, 3.4, 0);
+		if (age <= SentryConfig.TWIN_OUT_TICKS) {
+			double k = Math.max(0f, age) / SentryConfig.TWIN_OUT_TICKS;
+			k = 1 - (1 - k) * (1 - k);
+			Vec3 over = from.lerp(stand, 0.5).add(new Vec3(-way.z, 0, way.x).scale(side * 3.0)).add(0, 2.5, 0);
+			return from.lerp(over, k).lerp(over.lerp(stand, k), k);
+		}
+		if (age <= SentryConfig.TWIN_DIVE_TICKS) {
+			double k = (age - SentryConfig.TWIN_OUT_TICKS) / (double) (SentryConfig.TWIN_DIVE_TICKS - SentryConfig.TWIN_OUT_TICKS);
+			return stand.add(stand.subtract(spot).multiply(1, 0.4, 1).scale(0.12 * k * k)); // drawing back for it
+		}
+		double k = Math.min(1.0, (age - SentryConfig.TWIN_DIVE_TICKS) / (double) (SentryConfig.TWIN_HIT_TICKS - SentryConfig.TWIN_DIVE_TICKS));
+		return stand.add(stand.subtract(spot).multiply(1, 0.4, 1).scale(0.12)).lerp(spot, k * k);
+	}
+
+	private static void tickTwin(ServerPlayer p, Run r, long now) {
+		long age = now - r.twin;
+		ServerLevel level = p.serverLevel();
+		Vec3 at = r.twinAt;
+		if (age == SentryConfig.TWIN_DIVE_TICKS) {
+			level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.6f, 0.6f);
+		}
+		if (age < SentryConfig.TWIN_HIT_TICKS) {
+			return;
+		}
+		r.twin = 0L;
+		double radius = SentryConfig.TWIN_RADIUS;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius, 3, radius),
+				x -> Sentry.areaVictim(p, x) && x.position().subtract(at).horizontalDistanceSqr() <= radius * radius)) {
+			Vec3 was = e.getDeltaMovement();
+			if (e instanceof Player) { // (a player's hit window would swallow the second blow)
+				Sentry.hit(p, e, Math.min(2f * SentryConfig.TWIN_DAMAGE, e.getMaxHealth() * SentryConfig.TWIN_PLAYER_SHARE / Sentry.temptation(p)), false);
+			} else {
+				Sentry.hit(p, e, SentryConfig.TWIN_DAMAGE, false);
+				Sentry.hit(p, e, SentryConfig.TWIN_DAMAGE, true);
+			}
+			if (!e.isAlive()) {
+				SentryMoves.disintegrate(level, e);
+			} else if (light(e)) {
+				AbilityHelpers.knockbackFrom(e, at, 0.5);
+				AbilityHelpers.push(e, new Vec3(0, 0.55, 0));
+			} else {
+				e.setDeltaMovement(was);
+			}
+		}
+		SentryFx.send(level, SentryFxPayload.TWIN_HIT, at, (float) radius, 18, at, p.getId());
+		KryptonianCombat.shake(level, at, 0.6f, 12, 20);
+		KryptonianCombat.crater(p, at.add(0, -0.5, 0), 1.6, SentryConfig.SLAM_CRATER_BLOCKS);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.2f, 0.8f);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.5f, 1.5f);
+	}
+
 	// ---------------------------------------------------------------- tick
 
 	static void tick(ServerPlayer p) {
@@ -1162,6 +1260,9 @@ public final class SentryStrikes {
 		}
 		if (r.storm != 0L) {
 			tickStorm(p, r, now);
+		}
+		if (r.twin != 0L) {
+			tickTwin(p, r, now);
 		}
 		a = r.act;
 		if (a != null) {

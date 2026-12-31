@@ -36,6 +36,7 @@ public final class IronManEntityRenderers {
 		com.projecthero.mod.client.ironman.IronManManualSuitUpLayer.initialize();
 		// v0.17.7 (user) Mk II: the Image Reproducer's gold holograms and the Jet Skates on the boots
 		EntityRendererRegistry.register(IronManEntityTypes.HOLO_DECOY, com.projecthero.mod.client.ironman.IronManHoloDecoyRenderer::new);
+		EntityRendererRegistry.register(IronManEntityTypes.SENTRY_BODY, net.minecraft.client.renderer.entity.NoopRenderer::new); // v0.18.11: never sent to a client
 		com.projecthero.mod.client.ironman.IronManMk2SkatesLayer.initialize();
 		com.projecthero.mod.client.ironman.ShoulderMinigunLayer.initialize(); // v0.17.7 (user): the Mk 7 Shoulder Miniguns
 	}

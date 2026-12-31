@@ -51,6 +51,8 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	private final int minY, height, maxY;
 	/** The other way of looking: soft blocks and doors a hand can open are ways too, at a price ({@link SoftBlocks}). */
 	final boolean dig;
+	/** v0.18.11 (user: "always able to get through doors"): a whole suit opens every door, trapdoor and gate on its way, in any look. */
+	boolean hinges;
 	/** Where the player stands: the ground there is never dug away. */
 	BlockPos stand;
 	final FlightSize size;
@@ -68,6 +70,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		this.height = level.getHeight();
 		this.maxY = level.getMaxBuildHeight();
 		this.dig = dig;
+		this.hinges = size.tall();
 	}
 
 	/** Copies of chunks taken a moment ago, shared by the searches of one flight (one of these for each way of looking). */
@@ -163,7 +166,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	/** What is there -- to a look that may open doors, with those open. */
 	private BlockState state(Chunk c, int x, int y, int z) {
 		BlockState s = real(c, x, y, z);
-		return dig && (special(s) & SWING) != 0 ? s.setValue(BlockStateProperties.OPEN, true) : s;
+		return (dig || hinges) && (special(s) & SWING) != 0 ? s.setValue(BlockStateProperties.OPEN, true) : s;
 	}
 
 	// ------------------------------------------------------------------ what a block is to a flying part
@@ -250,10 +253,10 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	@Override
 	public int info(int x, int y, int z) {
 		int v = asItIs(x, y, z);
-		if (!dig || (v & KIND) == UNKNOWN || y < minY || y >= maxY) {
+		if (!dig && !hinges || (v & KIND) == UNKNOWN || y < minY || y >= maxY) {
 			return v;
 		}
-		return (v & KIND) == SOLID ? broken(x, y, z) : opened(x, y, z, v);
+		return (v & KIND) != SOLID ? opened(x, y, z, v) : dig ? broken(x, y, z) : v;
 	}
 
 	/** What breaking a block costs a look that may, and opening a door ({@link PathSearch#DIG_COST} each). */
@@ -263,7 +266,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	private int opened(int x, int y, int z, int v) {
 		Chunk c = chunk(x, z);
 		boolean door = (special(real(c, x, y, z)) & SWING) != 0 || size.tall() && (special(real(c, x, y + 1, z)) & SWING) != 0;
-		return door ? FlightGrid.open(SWUNG, BREAK | v & ANCHOR_MASK) : v;
+		return door ? FlightGrid.open(SWUNG, BREAK | (hinges ? HINGE : 0) | v & ANCHOR_MASK) : v;
 	}
 
 	/** A solid cell: could it be broken? */

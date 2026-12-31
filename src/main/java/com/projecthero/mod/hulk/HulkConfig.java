@@ -18,6 +18,54 @@ public final class HulkConfig {
 	public Gladiator gladiator = new Gladiator();
 	/** v0.16.4 (user): World Breaker -- the 100%-rage form, its Burnout and cooldown. */
 	public WorldBreaker worldBreaker = new WorldBreaker();
+	/** v0.18.11 (user): what happens when his health runs out ({@link HulkKnockdown}). */
+	public Defeat defeat = new Defeat();
+	/** v0.18.11 (user): suppression and the weapons that cause it ({@link AntiGamma}). */
+	public AntiGammaRules antiGamma = new AntiGammaRules();
+
+	/** v0.18.11 (user): "Add a revival/incapacitated state, 60 second cooldown on revival; can only be defeated through anti-gamma". */
+	public static final class Defeat {
+		/** How long he is down before he gets back up (5 s). */
+		public int downTicks = 5 * 20;
+		/** The share of his health he gets up with. */
+		public float reviveHealth = 0.5f;
+		/** The revival's cooldown, counted from the moment he gets up (60 s). */
+		public int reviveCooldownTicks = 60 * 20;
+		/**
+		 * Knocked down again inside that cooldown, without anti-gamma (user, 2026-12-31: back to Banner): "wait" = he stays down until the cooldown lets him rise,
+		 * "rise" = up again after {@link #downTicks} as always, "defeat" = that one beats him (back to Banner).
+		 */
+		public String secondKnockdown = "defeat";
+	}
+
+	/** v0.18.11 (user): anti-gamma doses. {@link #dosePerLevel} points are one suppression level, 4 levels at most. */
+	public static final class AntiGammaRules {
+		public float dosePerLevel = 100.0f;
+		/** The levels hold this long after the last anti-gamma hit (10 s)... */
+		public int lingerTicks = 10 * 20;
+		/** ...then one goes every this many ticks (10 s). */
+		public int fadeTicks = 10 * 20;
+		// ---- dose per hit ----
+		public float blasterDose = 20.0f;
+		public float launcherDose = 60.0f;
+		public float grenadeDose = 50.0f;
+		public float pistolDose = 8.0f;
+		public float rifleDose = 6.0f;
+		/** Per pellet (six in a shell). */
+		public float shotgunDose = 4.0f;
+		public float sniperDose = 40.0f;
+		public float hulkbusterDose = 15.0f;
+		/** A Hulkbuster's hits use up at most one round per this many ticks. */
+		public int hulkbusterGapTicks = 10;
+		// ---- the weapons themselves ----
+		public float blasterDamage = 6.0f;
+		public double blasterRange = 48.0;
+		public int blasterCooldownTicks = 10;
+		public float grenadeDamage = 10.0f;
+		public double grenadeRadius = 4.0;
+		public int grenadeCooldownTicks = 20;
+		public int launcherCooldownTicks = 30;
+	}
 
 	/**
 	 * v0.15.3: damage, reach and cooldown of the twelve Gladiator Hulk moves (tap / Shift+key on R G Z X C V). A little
@@ -394,7 +442,7 @@ public final class HulkConfig {
 		public int durationTicks = 30 * 20;
 		/** His height while it runs (blocks; the SCALE attribute is this over 1.8). */
 		public double heightBlocks = 10.0;
-		/** Every hit he deals is multiplied by this -- on top of the 100%-rage +50%. */
+		/** Every hit he deals is multiplied by this -- on top of his rage tier (x2.5 at 100). */
 		public float damageMultiplier = 2.0f;
 		/** Blocks broken per move, crater sizes, the Super Punch block cap, smash radii. */
 		public double destructionMultiplier = 2.0;
@@ -458,13 +506,21 @@ public final class HulkConfig {
 		return instance.worldBreaker;
 	}
 
+	public static Defeat defeat() {
+		return instance.defeat;
+	}
+
+	public static AntiGammaRules antiGamma() {
+		return instance.antiGamma;
+	}
+
 	/**
 	 * v0.14.21: loaded through the shared {@link com.projecthero.mod.config.VersionedConfig} (see {@code docs/CONFIGS.md}).
 	 * The steps are the migrations this file already had, unchanged.
 	 */
 	public static final com.projecthero.mod.config.VersionedConfig<HulkConfig> SPEC = com.projecthero.mod.config.VersionedConfig
 			.builder(HulkConfig.class, "projecthero_hulk.json", HulkConfig::new)
-			.balance("abilities", "control", "gladiator", "worldBreaker")
+			.balance("abilities", "control", "gladiator", "worldBreaker", "defeat", "antiGamma")
 			.introduce(1, "v0.13.12 first file")
 			// v0.13.14 rebuilt the kit (new keys, new damage and cooldowns): a 0.13.13 file must not keep the old numbers
 			.reset(2, "v0.13.14 Hulk kit rebuilt", "abilities")
@@ -503,6 +559,8 @@ public final class HulkConfig {
 			.reset(11, "v0.16.4 V throw max 200 -> 300 blocks", "abilities.throwFarBlocks", "abilities.longThrowRampBlocks")
 			// v0.16.4 (user): the rampage warning gives 6 s to type the arrows (was 10)
 			.reset(12, "v0.16.4 rampage warning 10 s -> 6 s", "control.warningTicks")
+			// v0.18.11 (user): knockdown + revival, anti-gamma (both sections fill in from the defaults; the rage table is not in this file)
+			.introduce(13, "v0.18.11 defeat + antiGamma sections")
 			.build();
 
 	public static void load() {
@@ -511,15 +569,13 @@ public final class HulkConfig {
 	}
 
 	// ---------------- rage ----------------
-	public static final float RAGE_MAX = 100.0f;
-	/**
-	 * H transforms by hand from this much rage; at {@link #RAGE_MAX} the change is forced. v0.15.18: 75 -> 50 (below it,
-	 * holding H for {@link #STRAIN_HOLD_TICKS} forces the willing change anyway, at a cost).
-	 */
-	public static final float MANUAL_TRANSFORM_RAGE = 50.0f;
+	/** v0.18.11 (user): "Rage 0-100, can be increased to a max of 200 rage". */
+	public static final float RAGE_MAX = 200.0f;
+	/** Full rage: the last tier, his full size and World Breaker. Above it only his regeneration still climbs. */
+	public static final float RAGE_FULL = 100.0f;
 	/** v0.15.18: Banner starts to pour off green gamma (and the HUD bar throbs) from here -- the warning that 100 is near. */
 	public static final float BANNER_GLOW_RAGE = 75.0f;
-	/** v0.15.18: hold H this long below {@link #MANUAL_TRANSFORM_RAGE} and Banner strains the Hulk out anyway (willing). */
+	/** v0.15.18: hold H this long and Banner strains the Hulk out anyway (willing). */
 	public static final int STRAIN_HOLD_TICKS = 50;
 	/**
 	 * v0.15.18 (playtest): forcing the change needs a full hunger bar, empties it (food and saturation) and the Hulk comes
@@ -529,42 +585,69 @@ public final class HulkConfig {
 	/** v0.15.18: the Hulk's rage only burns down to this floor out of combat -- running low never changes him back. */
 	public static final float HULK_RAGE_FLOOR = 15.0f;
 	/**
-	 * v0.15.18: rage tiers -- the angrier the Hulk, the stronger. Calm (below {@link #RAGE_TIER_ANGRY}): base stats; Angry:
-	 * +{@link #ANGRY_DAMAGE_BONUS} melee damage and +{@link #ANGRY_SPEED_BONUS} speed; Enraged (from
-	 * {@link #RAGE_TIER_ENRAGED}): +{@link #ENRAGED_DAMAGE_BONUS} / +{@link #ENRAGED_SPEED_BONUS} and the gamma glow.
+	 * v0.18.11 (user): the rage table. Tier n starts at {@code TIER_FROM[n]} rage; the three rows are the share of a hit he shrugs
+	 * off, the health he regenerates a second and what his hits are multiplied by.
 	 */
-	public static final float RAGE_TIER_ANGRY = 40.0f;
-	public static final float RAGE_TIER_ENRAGED = 80.0f;
 	public static final int TIER_CALM = 0;
-	public static final int TIER_ANGRY = 1;
-	public static final int TIER_ENRAGED = 2;
-	/** Multiplies his total attack damage (+15%). */
-	public static final double ANGRY_DAMAGE_BONUS = 0.15;
-	/** Added to the base-speed multiplier (+20%; v0.16.4 was +10%). */
+	public static final int TIER_ANNOYED = 1;
+	public static final int TIER_ANGRY = 2;
+	public static final int TIER_ENRAGED = 3;
+	public static final int TIER_FULL = 4;
+	/** The user's list says 60% for 50-74 like the row before it; they confirmed 70% on 2026-12-31. */
+	private static final float SHRUG_50_74 = 0.70f;
+	private static final float[] TIER_FROM = { 0.0f, 25.0f, 50.0f, 75.0f, RAGE_FULL };
+	private static final float[] TIER_SHRUG = { 0.50f, 0.60f, SHRUG_50_74, 0.80f, 0.90f };
+	private static final float[] TIER_REGEN = { 5.0f, 10.0f, 15.0f, 20.0f, 25.0f };
+	private static final float[] TIER_DAMAGE = { 1.0f, 1.25f, 1.5f, 2.0f, 2.5f };
+	/** Regeneration a second at {@link #RAGE_MAX}; it climbs evenly from the last tier's to this. */
+	public static final float REGEN_MAX_PER_SECOND = 50.0f;
+	/** Added to the base-speed multiplier from {@link #TIER_ANGRY} and from {@link #TIER_ENRAGED}. */
 	public static final double ANGRY_SPEED_BONUS = 0.20;
-	public static final double ENRAGED_DAMAGE_BONUS = 0.35;
 	public static final double ENRAGED_SPEED_BONUS = 0.40;
-	/** v0.15.18: changing back is only exhausting after this long as the Hulk in one go... */
+	/** v0.15.18: changing back is only exhausting after this long as the Hulk in one go. */
 	public static final int LONG_FORM_TICKS = 10 * 60 * 20;
-	/** ...or from this much rage. Otherwise (and after Calm Down) there is no exhaustion. */
-	public static final float EXHAUST_RAGE = RAGE_TIER_ENRAGED;
 
-	/** v0.15.18: the rage tier ({@link #TIER_CALM}, {@link #TIER_ANGRY}, {@link #TIER_ENRAGED}) for this much rage. */
+	/** v0.18.11: the rage tier, {@link #TIER_CALM} .. {@link #TIER_FULL}, for this much rage. */
 	public static int rageTier(float rage) {
-		return rage >= RAGE_TIER_ENRAGED ? TIER_ENRAGED : rage >= RAGE_TIER_ANGRY ? TIER_ANGRY : TIER_CALM;
+		int tier = TIER_CALM;
+		while (tier < TIER_FULL && rage >= TIER_FROM[tier + 1]) {
+			tier++;
+		}
+		return tier;
 	}
-	/**
-	 * v0.13.17: rage per point of damage TAKEN, both forms -- 5 damage = 5% (was 2.5 as Banner, 1.5 as the Hulk). Banner
-	 * gets nothing for the damage he deals himself.
-	 */
-	public static final float RAGE_PER_DAMAGE_TAKEN = 1.0f;
-	public static final float HULK_RAGE_PER_DAMAGE_TAKEN = 1.0f;
-	/** v0.13.17: the Hulk gains this much rage every time he hits something (a punch, or each thing an ability hits). */
-	public static final float HULK_RAGE_PER_HIT = 2.0f;
+
+	/** The rage a tier starts at. */
+	public static float tierFrom(int tier) {
+		return TIER_FROM[tier];
+	}
+
+	/** v0.18.11: the share of a hit he shrugs off at this much rage (0.5 .. 0.9), before any suppression. */
+	public static float shrug(float rage) {
+		return TIER_SHRUG[rageTier(rage)];
+	}
+
+	/** v0.18.11: health a second at this much rage (5 .. 25 by tier, then evenly up to 50 at 200), before any suppression. */
+	public static float regenPerSecond(float rage) {
+		if (rage <= RAGE_FULL) {
+			return TIER_REGEN[rageTier(rage)];
+		}
+		float f = Math.min(1.0f, (rage - RAGE_FULL) / (RAGE_MAX - RAGE_FULL));
+		return TIER_REGEN[TIER_FULL] + (REGEN_MAX_PER_SECOND - TIER_REGEN[TIER_FULL]) * f;
+	}
+
+	/** v0.18.11: what every hit he deals is multiplied by at this much rage. */
+	public static float damageMultiplier(float rage) {
+		return TIER_DAMAGE[rageTier(rage)];
+	}
+
+	/** v0.18.11 (user): "rage increases by 0.5 per damage received" -- the damage that got through his shrug. */
+	public static final float HULK_RAGE_PER_DAMAGE_TAKEN = 0.5f;
+	/** v0.18.11 (user): "every 100 damage increases hulks rage by 10". */
+	public static final float HULK_RAGE_PER_DAMAGE_DEALT = 0.1f;
 	/** v0.13.17: out of combat (no hit taken or dealt) this long, the Hulk's rage burns off at {@link #HULK_DRAIN_PER_SECOND}. */
 	public static final int HULK_OUT_OF_COMBAT_TICKS = 5 * 20;
-	/** Rage the Hulk burns every second once out of combat (v0.13.17: was 1.0 a second, all the time). */
-	public static final float HULK_DRAIN_PER_SECOND = 0.75f;
+	/** Rage the Hulk burns every second once out of combat (v0.18.11 user: 2). */
+	public static final float HULK_DRAIN_PER_SECOND = 2.0f;
 	/**
 	 * Banner calms down when left alone: rage bleeds off this fast once {@link #CALM_DELAY_TICKS} pass without being
 	 * HURT (v0.13.17: 2 a second after 5 s; was 0.5 after 15 s of no fighting at all).
@@ -593,49 +676,32 @@ public final class HulkConfig {
 	/** Health healed on top of the carried-over health percentage when the Hulk comes out. */
 	public static final float TRANSFORM_HEAL = 20.0f;
 	/**
-	 * After an exhausting change back (v0.15.18: only after {@link #LONG_FORM_TICKS} as the Hulk, or from
-	 * {@link #EXHAUST_RAGE} rage): Weakness + Slowness for this long, and no rage can build.
+	 * After an exhausting change back (v0.15.18: only after {@link #LONG_FORM_TICKS} as the Hulk): Weakness + Slowness for this long, and no rage can build.
 	 */
 	public static final int EXHAUSTED_TICKS = 8 * 20;
 
 	// ---------------- Hulk stats (fixed-id transient attribute modifiers) ----------------
 	/** Scale bonus: 1 + 0.8 = 1.8x (a 3.24-block Hulk). */
 	public static final double SCALE_BONUS = 0.8;
-	/** v0.13.14: punches land 20 (1 base + 19). v0.16.4 (user nerf): 15 at 0 rage (1 base + 14), 25 at 100 rage. */
+	/** Punches land 15 at 0 rage (1 base + 14), times his rage tier ({@link #damageMultiplier}). */
 	public static final double ATTACK_BONUS = 14.0;
 	/** v0.13.14: punches throw things much further. */
 	public static final double ATTACK_KNOCKBACK_BONUS = 1.5;
 	/** v0.13.14: +50% movement -- a 1.8x body at normal speed looked like it was wading. v0.16.4 (user: "the hulk is still
 	 * slow, make him faster"): +120%, so a 3.5-6 block body covers ground like one. */
 	public static final double SPEED_BONUS = 1.2;
-	/** v0.13.14: diamond-level protection built in (a full diamond set: 20 armour, 8 toughness). */
-	public static final double ARMOR_BONUS = 20.0;
-	/**
-	 * v0.16.4 (user): "at 0% rage he has 2 bars of hp and at 100% he gets 3 bars" -- 1 bar = 10 hearts = 20 HP, so the bonus on
-	 * the 20 base runs from {@link #HEALTH_BONUS_MIN} (50 HP) at 0 rage to {@link #HEALTH_BONUS} (70 HP) at 100
-	 * ({@link #healthBonusForRage}). World Breaker (rage pinned at 100) keeps 60.
-	 */
-	public static final double HEALTH_BONUS = 50.0; // v0.17.7 (user): +50 at full rage (was 40)
-	public static final double HEALTH_BONUS_MIN = 30.0; // v0.17.7 (user): +30 at no rage (was 20)
+	/** v0.18.11 (user): 500 health (20 of his own + 480), whatever his rage. */
+	public static final double HEALTH_BONUS = 480.0;
 	public static final double KNOCKBACK_RESISTANCE = 0.9;
-	public static final double ARMOR_TOUGHNESS_BONUS = 8.0;
 	/** A bigger stride: steps straight up a full block. v0.16.4 (user): "give hulk a 4 blocks step assist" -- 0.6 base + 3.4 =
 	 * he walks straight up 4 blocks, at every size. */
 	public static final double STEP_HEIGHT_BONUS = 3.4;
 	/** Longer arms for a bigger body. */
 	public static final double REACH_BONUS = 1.5;
-	/** v0.13.14: fast regeneration -- {@link #REGEN_AMOUNT} HP every {@link #REGEN_INTERVAL_TICKS} (3 HP a second). */
+	/** His regeneration ({@link #regenPerSecond}) lands in small steps this many ticks apart. */
 	public static final int REGEN_INTERVAL_TICKS = 5;
-	public static final float REGEN_AMOUNT = 0.75f;
-	/** v0.17.7 (user): Resistance while transformed (0 = Resistance I). */
-	public static final int TRANSFORMED_RESISTANCE_LEVEL = 0;
-	/** v0.17.7 (user): Resistance while Enraged ({@link #RAGE_TIER_ENRAGED}+): 1 = Resistance II. */
-	public static final int ENRAGED_RESISTANCE_LEVEL = 1;
 	/** v0.13.14: armour worn when he changes takes this much durability and falls off. */
 	public static final int ARMOUR_TEAR_DAMAGE = 50;
-	/** v0.13.14: lava and explosions only do this fraction of their damage to the Hulk (fire, arrows and falls: none). */
-	public static final float LAVA_FACTOR = 0.25f;
-	public static final float EXPLOSION_FACTOR = 0.5f;
 
 	// ---------------- v0.16.4 (user): the Hulk rules revamp (docs/HULK_V0164_REVAMP_CONTRACT.md) ----------------
 	/** Hold H this long as Banner and the Hulk comes out (the willing change). No rage or hunger needed. */
@@ -644,20 +710,12 @@ public final class HulkConfig {
 	public static final int DETRANSFORM_LOCK_TICKS = 3 * 60 * 20;
 	/** After a WILLING Hulk changes back, hold H is locked out this long (dying as Banner still forces the change). */
 	public static final int WILLING_COOLDOWN_TICKS = 60 * 20;
-	/** Rage the Hulk comes out with when Banner dies (the willing change starts at 0). */
-	public static final float DEATH_CHANGE_RAGE = 50.0f;
 	/** The vanilla player's height: the Hulk's scale is his height over this. */
 	public static final double PLAYER_HEIGHT = 1.8;
 	/** The Hulk's height at 0 rage... */
 	public static final double MIN_HULK_HEIGHT = 3.5;
 	/** ...and at 100 rage (eased in between). */
 	public static final double MAX_HULK_HEIGHT = 6.0;
-	/**
-	 * Every hit the Hulk deals is worth up to this much more at 100 rage, scaled down linearly to +0% at 0. v0.16.4 (user nerf:
-	 * "at 0% rage he deals 15 damage, at 100% rage he deals 25"): +50% -> +66.7% (15 x 5/3 = 25), and every move's base damage
-	 * x{@link #DAMAGE_NERF} (the old 20-damage punch is 15 now).
-	 */
-	public static final float RAGE_DAMAGE_BONUS_MAX = 2.0f / 3.0f;
 	/** v0.16.4 (user nerf): every Hulk move's base damage was multiplied by this (new 15-damage punch / old 20). */
 	public static final float DAMAGE_NERF = 0.75f;
 	/** Most the body's scale moves in a tick when rage changes (the growth through the change itself has its own clock). */
@@ -685,27 +743,12 @@ public final class HulkConfig {
 
 	/** v0.16.4: the Hulk's height for this much rage (3.5 blocks at 0 to 6 at 100). */
 	public static double heightForRage(float rage) {
-		double f = Math.max(0.0, Math.min(1.0, rage / RAGE_MAX));
+		double f = Math.max(0.0, Math.min(1.0, rage / RAGE_FULL));
 		return MIN_HULK_HEIGHT + (MAX_HULK_HEIGHT - MIN_HULK_HEIGHT) * f;
 	}
 
 	/** v0.16.4: the SCALE attribute value for this much rage (height / 1.8). */
 	public static double scaleForRage(float rage) {
 		return heightForRage(rage) / PLAYER_HEIGHT;
-	}
-
-	/**
-	 * v0.16.4 (user): the max-health bonus for this much rage: 20 at 0 (40 HP) to 40 at 100 (60 HP), in whole HP so the
-	 * attribute isn't rewritten for every fraction of rage.
-	 */
-	public static double healthBonusForRage(float rage) {
-		double f = Math.max(0.0, Math.min(1.0, rage / RAGE_MAX));
-		return Math.round(HEALTH_BONUS_MIN + (HEALTH_BONUS - HEALTH_BONUS_MIN) * f);
-	}
-
-	/** v0.16.4: what every hit the Hulk deals is multiplied by at this much rage (1.0 at 0 up to 1.667 at 100). */
-	public static float damageMultiplier(float rage) {
-		float f = Math.max(0.0f, Math.min(1.0f, rage / RAGE_MAX));
-		return 1.0f + RAGE_DAMAGE_BONUS_MAX * f;
 	}
 }
