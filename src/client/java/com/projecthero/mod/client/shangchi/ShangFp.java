@@ -208,6 +208,12 @@ public final class ShangFp {
 				palm.y -= 0.08f;
 				elbow.x = s * 0.5f;
 			}
+			if (clip == ShangAnim.SKY_HOLD) { // both arms up in sight, shaking the more the harder it pushes back
+				float up = Mth.clamp((age - 8) / 4, 0, 1), k = 0.003f + 0.022f * SkyRings.push(p), a2 = (float) now;
+				up = up * up * (3 - 2 * up);
+				palm.lerp(new Vector3f(s * 0.44f + k * Mth.sin(a2 * 2.7f + a * 2), 0.16f + k * Mth.sin(a2 * 3.3f + a * 3), -0.86f), up);
+				elbow.lerp(new Vector3f(s * 0.60f, -0.44f, -0.62f), up);
+			}
 			float out = clip != 0 ? 0 : RingFlight.reach(p, right);
 			if (clip == ShangAnim.RINGS_OFF || clip == ShangAnim.RINGS_ON) { // both forearms in sight, till they are gone or home
 				float end = ShangAnim.length(clip);

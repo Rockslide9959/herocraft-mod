@@ -418,6 +418,9 @@ public final class Rings {
 				if (sh == null) {
 					yield chest;
 				}
+				if (sh.kind() == RingShape.SKY) {
+					yield RingPaths.sky(sh.a(), r.idx());
+				}
 				yield RingShape.chain(sh.kind()) ? chest.lerp(sh.a(), (r.idx() + 0.5) / Math.max(1, sh.n()))
 						: sh.kind() == RingShape.CAGE || sh.kind() == RingShape.GIANT || sh.kind() == RingShape.SAW || sh.kind() == RingShape.STORM
 								|| sh.kind() == RingShape.LODGE ? sh.a() : chest;
@@ -609,6 +612,11 @@ public final class Rings {
 
 	/** {@code kind} ends and its rings come home (a no-op when it isn't out). */
 	public static void end(ServerPlayer p, int kind) {
+		end(p, kind, 0);
+	}
+
+	/** The first of them sets out in {@code delay} ticks. */
+	public static void end(ServerPlayer p, int kind, int delay) {
 		RingsState old = peek(p);
 		if (old.shape(kind) == null) {
 			return;
@@ -622,7 +630,7 @@ public final class Rings {
 			boolean mine = r.mode() == Ring.SHAPE && r.shape() == kind
 					|| r.mode() == Ring.PLACED && (kind == RingShape.BRIDGE || kind == RingShape.LADDER || kind == RingShape.LAUNCHER);
 			if (mine) {
-				s.rings[i] = wayHome(p, i, where(p, old, i), k++ / 2);
+				s.rings[i] = wayHome(p, i, where(p, old, i), delay + k++ / 2);
 			}
 		}
 		set(p, s);

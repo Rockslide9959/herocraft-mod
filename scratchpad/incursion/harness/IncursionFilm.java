@@ -150,6 +150,8 @@ public final class IncursionFilm implements ClientModInitializer {
 			case "twice" -> { LatveriaActs.twice(); return; }
 			case "throneview" -> { LatveriaActs.throneView(); return; }
 			case "hold", "holdquick" -> { HoldActs.plan(); return; }
+			case "duorings" -> { RingActs.duo(); return; }
+			case "rings", "ringsquick" -> { RingActs.plan(); return; }
 			case "skies" -> { SkyActs.plan(); return; }
 			case "trip" -> { SkyActs.trip(); return; }
 			case "beam" -> { BeamActs.plan(); return; }

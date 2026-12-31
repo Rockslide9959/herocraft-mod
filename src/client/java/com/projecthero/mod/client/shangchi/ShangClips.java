@@ -78,6 +78,9 @@ final class ShangClips {
 
 	private static final Map<Integer, List<Key>> CLIPS = new HashMap<>();
 
+	/** How hard he is pushed back while he holds up the other Earth, 0 to 1. */
+	static float strain;
+
 	private ShangClips() {
 	}
 
@@ -169,6 +172,10 @@ final class ShangClips {
 				e(16).feet()));
 		CLIPS.put(ShangAnim.CALL, List.of(f(0), f(3.4f).r(1.6f, 0.4f, -7).l(-1.6f, 1.4f, -7.6f).turn(0, 4, 0).hip(0, 2, 0), f(6).r(-7.6f, 7.4f, -4.4f).l(7.6f, 7.4f, -4.4f).turn(0, -5, 0)
 				.hip(0, 1.4f, 0), f(9).r(-7.4f, 7.6f, -4).l(7.4f, 7.6f, -4).turn(0, -4, 0).hip(0, 1.4f, 0), f(14)));
+		CLIPS.put(ShangAnim.SKY_FALL, List.of(e(0).r(-7, -9, -1).l(7, -9, -1).turn(0, -6, 0).hip(0, 3, 0).rf(-6.4f, 24, 1).lf(6.4f, 24, -1).feet(),
+				e(4).r(-10, 1, 3).l(10, 1, 3).turn(0, -20, 0).hip(0, 3.4f, 2).rf(-6, 24, 2).lf(5, 24, -2).feet(),
+				e(10).r(-3.4f, 12.6f, -5.4f).l(5.4f, 9, -1).turn(8, 36, 0).hip(0, 6.6f, 1).rf(-3.2f, 24, 6.2f).lf(2.8f, 24, -4.6f).feet(),
+				e(33).r(-3.4f, 12, -5.2f).l(5.4f, 9, -1).turn(8, 31, 0).hip(0, 6.6f, 1).rf(-3.2f, 24, 6.2f).lf(2.8f, 24, -4.6f).feet(), e(44).feet()));
 		// ---- without the rings
 		CLIPS.put(ShangAnim.SWEEP, List.of(f(0).feet(), f(3).r(-4, 12, -5).l(4, 8, 4).turn(20, 30, 0).hip(0, 6.6f, 1).spin(30).rf(-6, 22.6f, 1).lf(1.4f, 24, -1).feet(),
 				f(5).r(-3, 15, -5.6f).l(6, 7, 3).turn(10, 34, 0).hip(0, 7.4f, 1).spin(130).rf(-9.6f, 23, -3.4f).lf(1.4f, 24, -1).feet(),
@@ -225,6 +232,17 @@ final class ShangClips {
 				float in = Mth.clamp(t / 5, 0, 1), a = (float) time * 0.13f;
 				copy(f(0).r(-3 + 1.4f * Mth.cos(a), 8.2f + 1.2f * Mth.sin(a), -4.6f).l(1 - 1.4f * Mth.cos(a), 5.2f - 1.2f * Mth.sin(a), -6.4f).turn(14 + 4 * Mth.sin(a), 8, 0)
 						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet().v, out);
+				return true;
+			}
+			case ShangAnim.SKY_HOLD -> { // down low with them, both arms thrown up, and there they stay; they shake and he sinks the harder it pushes back
+				float low = Mth.clamp(t / 6, 0, 1), up = Mth.clamp((t - 8) / 3.4f, 0, 1), over = up >= 1 ? (float) Math.exp(-(t - 11.4f) * 0.35f) : 0, s = up * (0.1f + 0.75f * strain), a = (float) time;
+				low = low * low * (3 - 2 * low);
+				up = up * up * (3 - 2 * up);
+				float rx = s * Mth.sin(a * 2.7f), ry = s * Mth.sin(a * 3.3f + 1), lx = s * Mth.sin(a * 2.9f + 2), ly = s * Mth.sin(a * 3.1f + 4), sway = Mth.sin(a * 0.12f);
+				copy(e(0).r(Mth.lerp(up, -7.4f * low - 6 * (1 - low), -7.2f) + rx, Mth.lerp(up, 10.5f + 2 * low, -9.2f) + ry * 0.4f, Mth.lerp(up, -1 - 2.4f * low, -0.8f + 0.5f * sway) + ry)
+						.l(Mth.lerp(up, 7.4f * low + 6 * (1 - low), 7.2f) + lx, Mth.lerp(up, 10.5f + 2 * low, -9.2f) + ly * 0.4f, Mth.lerp(up, -1 - 2.4f * low, -0.8f - 0.5f * sway) + ly)
+						.turn(0, Mth.lerp(up, 26 * low, -5 - 4 * over + 6 * strain), s * 0.8f * Mth.sin(a * 1.3f)).hip(0, Mth.lerp(up, 6 * low, 2.6f + 1.6f * strain - 1.2f * over), 0)
+						.rf(-2 - 4.6f * low, 24, 1.2f * low).lf(2 + 4.6f * low, 24, -1.2f * low).feet().v, out);
 				return true;
 			}
 			case ShangAnim.FLURRY -> { // three ticks a blow, right, left, right

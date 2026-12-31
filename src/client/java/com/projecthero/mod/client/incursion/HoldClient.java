@@ -13,6 +13,7 @@ import com.projecthero.mod.incursion.hold.HoldChart.Note;
 import com.projecthero.mod.incursion.hold.HoldPayloads;
 import com.projecthero.mod.incursion.hold.HoldRules;
 import com.projecthero.mod.incursion.hold.Holding;
+import com.projecthero.mod.shangchi.RingSky;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -54,7 +55,7 @@ public final class HoldClient {
 	private static final boolean[] down = new boolean[HoldChart.LANES];
 	private static final Note[] longs = new Note[HoldChart.LANES];
 	private static final float[] flash = new float[HoldChart.LANES];
-	private static boolean useDown = true, useWas;
+	private static boolean useDown = true, useWas, /** Shang-Chi: not in his hands, his rings are up there */ rings;
 	private static String say = "";
 	private static CameraType camera;
 	private static Vec3 at;
@@ -110,7 +111,8 @@ public final class HoldClient {
 			at = mc.player.position();
 			camera = mc.options.getCameraType();
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-			mc.player.setXRot(-24);
+			rings = RingSky.up(mc.player);
+			mc.player.setXRot(rings ? -33 : -24);
 			mc.player.setDeltaMovement(Vec3.ZERO);
 			return;
 		}
@@ -259,7 +261,7 @@ public final class HoldClient {
 		if (thrown > 0) {
 			p.setDeltaMovement(0, -Math.min(2.6, .6 + (Holding.THROWN - thrown) * .12), 0);
 			p.move(net.minecraft.world.entity.MoverType.SELF, p.getDeltaMovement());
-			if (p.onGround()) {
+			if (p.onGround() && !rings) { // (he is down on one knee)
 				thrown = 0;
 			}
 			return true;
@@ -285,7 +287,7 @@ public final class HoldClient {
 		}
 		sayAge++;
 		offer = chart != null || thrown > 0 || CinematicClient.active() ? HoldRules.Offer.NONE : HoldRules.offer(mc.player, IncursionClient.remaining(), IncursionClient.total());
-		boolean near = chart != null || mc.level.players().stream().anyMatch(o -> o.hasAttached(Holding.HOLDS) && o.distanceToSqr(mc.player) < 72 * 72);
+		boolean near = chart != null && !RingSky.up(mc.player) || mc.level.players().stream().anyMatch(o -> o.hasAttached(Holding.HOLDS) && !RingSky.up(o) && o.distanceToSqr(mc.player) < 72 * 72);
 		underWas = under;
 		under = Mth.clamp(under + (near ? .025f : -.035f), 0, 1);
 		if (chart == null) {
@@ -507,7 +509,7 @@ public final class HoldClient {
 
 	/** Both arms straight up under it, legs straight; they tremble a little under the weight. */
 	public static void pose(LivingEntity e, HumanoidModel<?> m, float age) {
-		if (!(e instanceof net.minecraft.world.entity.player.Player) || !e.hasAttached(Holding.HOLDS)) {
+		if (!(e instanceof net.minecraft.world.entity.player.Player p) || !e.hasAttached(Holding.HOLDS) || RingSky.up(p)) {
 			return;
 		}
 		int level = e.getAttachedOrElse(Holding.HOLDS, 1);
