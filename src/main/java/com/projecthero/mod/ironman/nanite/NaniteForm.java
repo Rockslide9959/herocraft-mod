@@ -22,6 +22,8 @@ public record NaniteForm(int kind, long start, int ticks, Vec3 at) {
 	public static final int CLAWS = 32, VOLLEY = 33, GRAB = 34, SPIKE_ARM = 35, BIG_HAMMER = 36, SCATTER = 37;
 	/** The Mk XIX's. */
 	public static final int BUSTER_FISTS = 38, GUN_ARM = 39, PULSE_HANDS = 40, LIGHT_LANCE = 41, BOW = 42, TRI_BEAM = 43;
+	/** The Mk XX's. */
+	public static final int REACTORS = 44, STAR_LANCE = 45;
 	public static final int GROW_TICKS = 4;
 	public static final NaniteForm IDLE = new NaniteForm(NONE, 0L, 0, Vec3.ZERO);
 

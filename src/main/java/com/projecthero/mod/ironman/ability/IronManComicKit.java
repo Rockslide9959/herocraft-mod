@@ -10,6 +10,7 @@ import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
+import com.projecthero.mod.ironman.ability.era1.GodkillerArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge;
 import com.projecthero.mod.ironman.ability.era1.EraFourEndoSym;
 import com.projecthero.mod.ironman.ability.era1.EraFourExtremis;
@@ -172,7 +173,7 @@ public final class IronManComicKit {
 	}
 
 	/** Suits whose Z does something else when it is held. */
-	private static final java.util.Set<String> HOLDS_Z = java.util.Set.of("mark_16", "mark_17", "mark_18", "mark_19");
+	private static final java.util.Set<String> HOLDS_Z = java.util.Set.of("mark_16", "mark_17", "mark_18", "mark_19", "mark_20");
 
 	/** Z: the Arm Rocket / Shift+Z the Unibeam (a held, vented one from the Mk 6 up). */
 	private static Key armouryZ(String suitId) {
@@ -231,6 +232,7 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_be_cannon", Items.DISPENSER), java.util.Map.entry("imw_be_gatling", Items.CROSSBOW), java.util.Map.entry("imw_be_sword", Items.DIAMOND_SWORD), java.util.Map.entry("imw_be_taser", Items.LIGHTNING_ROD), java.util.Map.entry("imw_be_saws", Items.STONECUTTER), java.util.Map.entry("imw_be_rail", Items.END_ROD), java.util.Map.entry("imw_be_sonic", Items.NOTE_BLOCK),
 				java.util.Map.entry("imw_es_grab", Items.LEAD), java.util.Map.entry("imw_es_spike", Items.POINTED_DRIPSTONE), java.util.Map.entry("imw_es_blade", Items.IRON_SWORD), java.util.Map.entry("imw_es_smother", Items.SLIME_BLOCK), java.util.Map.entry("imw_es_hammer", Items.MACE), java.util.Map.entry("imw_es_rain", Items.IRON_NUGGET), java.util.Map.entry("imw_es_mind", Items.ENDER_EYE), java.util.Map.entry("imw_es_anger", Items.REDSTONE),
 				java.util.Map.entry("imw_mp_buster", Items.NETHERITE_CHESTPLATE), java.util.Map.entry("imw_mp_pulse", Items.GLOWSTONE_DUST), java.util.Map.entry("imw_mp_lance", Items.TRIDENT), java.util.Map.entry("imw_mp_bow", Items.BOW), java.util.Map.entry("imw_mp_tribeam", Items.BEACON),
+				java.util.Map.entry("imw_gk_orbital", Items.END_CRYSTAL), java.util.Map.entry("imw_gk_hands", Items.GOLDEN_HELMET), java.util.Map.entry("imw_gk_lance", Items.GOLDEN_SWORD), java.util.Map.entry("imw_gk_crush", Items.ENDER_PEARL), java.util.Map.entry("imw_gk_lightning", Items.LIGHTNING_ROD), java.util.Map.entry("imw_gk_ring", Items.BELL), java.util.Map.entry("imw_gk_meteors", Items.MAGMA_BLOCK), java.util.Map.entry("imw_gk_overdrive", Items.NETHER_STAR),
 				java.util.Map.entry("imw_ex_cloak", Items.GLASS), java.util.Map.entry("imw_ex_grips", Items.LEATHER_BOOTS), java.util.Map.entry("imw_ex_pulse", Items.LODESTONE),
 				java.util.Map.entry("imw_ex_storm", Items.GOLDEN_CHESTPLATE), java.util.Map.entry("imw_ex_emp", Items.REDSTONE_TORCH), java.util.Map.entry("imw_ex_lasers", Items.REDSTONE), java.util.Map.entry("imw_ex_thought", Items.CLOCK), java.util.Map.entry("imw_ex_split", Items.ARMOR_STAND), java.util.Map.entry("imw_ex_mind", Items.ENDER_EYE), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
@@ -508,8 +510,10 @@ public final class IronManComicKit {
 
 		// MK XX GODKILLER: G Titan Fist / Godkiller Beam, X Warp Step / Meteor Dive, C tap Energy Greatsword
 		en(tap(EraFourGodkiller.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		en(tap(GodkillerArsenal.STOMP_ID, GodkillerArsenal.STOMP_COOLDOWN_TICKS, GodkillerArsenal.STOMP_DAMAGE, Items.GOLDEN_BOOTS), GodkillerArsenal.STOMP_ENERGY);
+		en(tap(GodkillerArsenal.REACTORS_ID, GodkillerArsenal.REACTORS_COOLDOWN_TICKS, GodkillerArsenal.REACTOR_DAMAGE, Items.SEA_LANTERN), GodkillerArsenal.REACTORS_ENERGY);
 		kit6("mark_20", armouryR("mark_20"),
-				key(en(tap(EraFourGodkiller.FIST_ID, EraFourGodkiller.FIST_COOLDOWN_TICKS, EraFourGodkiller.FIST_DAMAGE, Items.GOLD_BLOCK), EraFourGodkiller.FIST_ENERGY),
+				key(en(hold(EraFourGodkiller.FIST_ID, EraFourGodkiller.FIST_COOLDOWN_TICKS, EraFourGodkiller.FIST_DAMAGE, Items.GOLD_BLOCK), EraFourGodkiller.FIST_ENERGY),
 						en(tap(EraFourGodkiller.BEAM_ID, EraFourGodkiller.BEAM_COOLDOWN_TICKS, EraFourGodkiller.BEAM_MOST, Items.BEACON), EraFourGodkiller.BEAM_ENERGY)),
 				key(en(tap(EraFourGodkiller.WARP_ID, EraFourGodkiller.WARP_COOLDOWN_TICKS, 0f, Items.ENDER_EYE), EraFourGodkiller.WARP_ENERGY),
 						en(tap(EraFourGodkiller.DIVE_ID, EraFourGodkiller.DIVE_COOLDOWN_TICKS, EraFourGodkiller.DIVE_DAMAGE, Items.MAGMA_BLOCK), EraFourGodkiller.DIVE_ENERGY)),
