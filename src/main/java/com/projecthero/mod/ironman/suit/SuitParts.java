@@ -61,7 +61,7 @@ public final class SuitParts {
 
 	/** Is this one of the suits that arrive in parts? */
 	public static boolean covers(String suitId) {
-		return MicroRepeaterCall.callable(suitId);
+		return MicroRepeaterCall.travels(suitId);
 	}
 
 	/** The suit whose parts are on: the worn one, or the one arriving once its first part is on. */

@@ -169,8 +169,11 @@ notes below differ (nine inputs, one output, inputs consumed on completion), tha
 * **Access:** right-click without the Tony Stark power → **"You don't understand Stark technology."**
   and the interface does not open. `StarkFabricatorMenu.stillValid()` re-checks the power every tick,
   so it refuses a non-Tony-Stark player even if the screen were forced open.
-* **Automation guard:** the Fabricator only makes fabrication progress while a player **with the Tony
-  Stark power is within 6 blocks** — this blocks hopper/other automation by a non-Stark player.
+* **Automation guard:** only a player **with the Tony Stark power within 6 blocks** can start a job, which blocks
+  hopper/other automation by a non-Stark player. v0.18.11 (user: "Yes, keep crafting"): a started job goes on with nobody near while
+  its chunk ticks; it loads no chunks and never catches up. Credit (`TonyStark.recordSuitPiece`) goes to who pressed Fabricate
+  (saved `Starter`), away too; offline: `WorkbenchCredits` (overworld saved data) hands it over at the next join. A job without a
+  name: the nearest Tony Stark in range, else whoever takes the piece out (`Unclaimed`). A chat line tells a starter who is not in range.
 * **Energy (v0.17.2: removed).** The Workbench has no charge any more — no buffer, no cost, no gauge, and
   a Reactor Core / Arc Reactor is never inserted as fuel (an old save's `Energy` tag is ignored). The
   §3a / "changes 22" pacing notes below are history.
@@ -180,7 +183,7 @@ notes below differ (nine inputs, one output, inputs consumed on completion), tha
   stops it). `StarkFabricatorBlockEntity.tryStart` validates server-side (Tony Stark power, within 6
   blocks, nothing running, `StarkWorkbench.blocker` = recipe complete + blueprint + output room). Inputs
   are consumed on **completion** only, so Cancel, or a job whose inputs / blueprint / piece change
-  mid-build (it cancels itself), loses nothing. With no Tony Stark in range it pauses, keeping progress.
+  mid-build (it cancels itself), loses nothing.
 * **Fabrication time:** every recipe has a `timeTicks`; higher-tier = longer (servo motor 40t,
   repulsor 80t, helmet ~160t, chestplate ~240t). Progress, length and the selected piece sync via 3
   `ContainerData` ints; the desk's hologram job (suit, job item, progress, advancing, completion counter)
@@ -5832,7 +5835,12 @@ be crafted by hand; every part recipe still works by hand.
   material it waits, names it, and looks again every 5 ticks; a full output or shelf waits too. Cancel, breaking the desk or taking the blueprint out
   gives back the step in progress and keeps the made parts. The job is saved with the block. A job from an older save is dropped: it had
   taken nothing.
-* **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
+* **Pace** (user's times, `fabricator/SuitBuildTimes`, the only place they are written): a whole suit, parts and armour together, takes 2 min
+  (Mk I-V), 3 (VI-IX), 10 (X), 5 (XI-XIV), 15 (XV), 6 (XVI-XIX), 20 (XX). One piece takes 20 / 35 / 25 / 20 % of that (helmet, chestplate,
+  leggings, boots). Parts in stock don't shorten it: every step gets its share of what is left of the piece's time by its usual length
+  (`next`), and the armour, always last, gets the remainder, so it adds up to the tick. `FabricationRecipe.timeTicks` of an armour piece is only
+  its weight now. A part on its own, a gadget and the Extremis serum keep their times (a part in a job used to take 1 to 1.7 s, `partTicks`). A
+  new suit needs a line in the table. A job saved with the old times ends its running step as it was; the rest of the piece gets the new time.
 * **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
 * **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
 * **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and

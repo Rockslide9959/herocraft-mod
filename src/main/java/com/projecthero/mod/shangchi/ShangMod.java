@@ -39,7 +39,7 @@ public final class ShangMod {
 				com.projecthero.mod.shangchi.rings.RingHeaps.put(p);
 				return;
 			}
-			if (!ShangAbilityManager.hasContext(p) || !p.isAlive() || p.isSpectator()) {
+			if (!ShangAbilityManager.hasContext(p) || !p.isAlive() || p.isSpectator() || RingSky.up(p)) {
 				return;
 			}
 			if (payload.action() == ShangActionPayload.WHEEL_OPENED) {

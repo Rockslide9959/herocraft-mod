@@ -40,7 +40,7 @@ public final class PartBook {
 			"iron_leggings", "iron_boots");
 	/** Build time of a part that has no Workbench recipe of its own (ticks, by the {@link FabricationRecipe} scale). */
 	private static final int BASIC_TICKS = 20;
-	/** The Mk I's build time per piece: the usual base times at the lowest tier. */
+	/** The Mk I's armour step per piece, weighed against its parts (how long it really takes: {@link SuitBuildTimes}). */
 	private static final int[] MARK_1_TICKS = { 128, 192, 160, 160 };
 
 	private final Map<Item, FabricationRecipe> parts = new LinkedHashMap<>();

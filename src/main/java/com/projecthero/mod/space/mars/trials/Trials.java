@@ -173,6 +173,7 @@ public final class Trials {
 	/** In another scene: not now. */
 	static boolean busy(ServerPlayer p) {
 		return com.projecthero.mod.space.rocket.Rockets.inFlight(p) || com.projecthero.mod.shazam.journey.ShazamJourney.inJourney(p)
+				|| com.projecthero.mod.symbiote.trial.SymbioteTrial.inTrial(p) // v0.18.11
 				|| com.projecthero.mod.hulk.HulkMind.inSession(p) || com.projecthero.mod.blackpanther.plane.AncestralPlane.inPlane(p);
 	}
 

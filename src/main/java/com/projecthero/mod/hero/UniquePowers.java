@@ -63,7 +63,7 @@ public final class UniquePowers {
 	/**
 	 * v0.18.7 (user: "there should be multiple symbiote holders even with unique powers turned on"): Hero-Tier keys the
 	 * rule never restricts. They are not tracked at all -- never refused, never recorded, never listed -- so every
-	 * acquisition path (touching a free Symbiote, the bond minigame, vials, the Black Suit, Agent Venom, operator grants)
+	 * acquisition path (touching a free Symbiote, the mind trial, vials, the Black Suit, Agent Venom, operator grants)
 	 * lets any number of players hold one at once without each needing its own check removed.
 	 */
 	public static final Set<String> EXEMPT = Set.of("symbiote");

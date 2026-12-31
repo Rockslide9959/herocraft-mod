@@ -91,6 +91,14 @@ public final class HulkbusterBuildView {
 			startTurn = b.up() ? 0f : Mth.wrapDegrees(p.yBodyRot - b.yaw());
 		}
 
+		/** With nobody in it ({@link HulkbusterCarried}). */
+		Watch(HulkbusterBuild b, long now, Vec3 at) {
+			build = b;
+			clock = now;
+			this.at = at;
+			heard = b.up() ? -1f : HulkbusterClip.get().length + 1f;
+		}
+
 		float time(float partial) {
 			return build.clipTime(clock + partial);
 		}
@@ -141,6 +149,8 @@ public final class HulkbusterBuildView {
 	private static void clear() {
 		WATCHES.clear();
 		HulkbusterCracks.clear();
+		HulkbusterCarried.clear();
+		com.projecthero.mod.client.ironman.extremis.SuitCarrierRenderer.clear();
 		HulkbusterBuildRenderer.clear();
 		HulkbusterSteps.clear();
 		HulkbusterSwapView.clear();
@@ -207,6 +217,7 @@ public final class HulkbusterBuildView {
 			return;
 		}
 		HulkbusterCracks.tick(mc.level);
+		HulkbusterCarried.tick(mc.level);
 		for (AbstractClientPlayer p : mc.level.players()) {
 			Watch w = of(p);
 			if (w == null) {

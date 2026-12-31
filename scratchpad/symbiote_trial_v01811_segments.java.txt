@@ -1,0 +1,227 @@
+		segment("body", SymbioteTrialHarness::body);
+		segment("trial", SymbioteTrialHarness::trial);
+		segment("lost", SymbioteTrialHarness::lost);
+//====BODY
+	private static ServerPlayer mate;
+
+	/** A second player on the integrated server, the way the gametests make one. */
+	private static ServerPlayer mate(ServerPlayer p, Vec3 at) {
+		if (mate == null || mate.isRemoved()) {
+			var profile = new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("mate7".getBytes()), "Mate");
+			var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+			mate = new ServerPlayer(p.server, p.serverLevel(), profile, cookie.clientInformation());
+			var c = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+			new io.netty.channel.embedded.EmbeddedChannel(c);
+			p.server.getPlayerList().placeNewPlayer(c, mate, cookie);
+		}
+		mate.setGameMode(GameType.SURVIVAL);
+		mate.getAbilities().invulnerable = false;
+		try {
+			var f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			f.setAccessible(true);
+			f.setInt(mate, 0);
+			f.setInt(p, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		mate.teleportTo(p.server.overworld(), at.x, at.y, at.z, 180f, 0f);
+		mate.setHealth(mate.getMaxHealth());
+		return mate;
+	}
+
+	private static Vec3 spot(double x, double z) {
+		return Vec3.atBottomCenterOf(pad).add(x, 0, z);
+	}
+
+	/** The body left behind, seen by somebody else. */
+	private static void body() {
+		server(p -> survive(p, spot(8, 8), 0f));
+		server(p -> p.setGameMode(GameType.CREATIVE));
+		server(p -> {
+			mate(p, spot(0, 0));
+			look(p, spot(1.7, -1.9).add(0, 1.5, 0), spot(0, 0).add(0, 0.8, 0));
+		});
+		ticks(40);
+		server(p -> log("start " + com.projecthero.mod.symbiote.trial.SymbioteTrial.startFree(mate)));
+		every = 2;
+		film("body");
+		ticks(160);
+		server(p -> look(p, spot(-2.0, 1.4).add(0, 1.8, 0), spot(0, 0).add(0, 0.8, 0)));
+		ticks(60);
+		filming = null;
+		ticks(170);
+		shot("body_late");
+		server(p -> {
+			com.projecthero.mod.symbiote.trial.SymbioteTrial.finish(mate, true);
+			com.projecthero.mod.symbiote.Symbiote.remove(mate);
+			mate(p, spot(60, 60));
+		});
+	}
+
+	private static void sweep() {
+		server(p -> {
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				if (!(e instanceof net.minecraft.world.entity.player.Player)) {
+					spawned.add(e);
+				}
+			}
+			mate(p, spot(60, 60));
+		});
+	}
+
+	private static void survive(ServerPlayer p, Vec3 at, float yaw) {
+		if (com.projecthero.mod.calling.SpawnCallings.pending(p) != null) {
+			com.projecthero.mod.calling.SpawnCallings.refuse(p); // a new player's offer swirls dust round them
+		}
+		p.setGameMode(GameType.SURVIVAL);
+		p.getAbilities().flying = false;
+		p.onUpdateAbilities();
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(at.x, at.y, at.z, yaw, 0f);
+	}
+
+	private static com.projecthero.mod.symbiote.trial.TrialState state() {
+		return MC.player == null ? null : MC.player.getAttached(com.projecthero.mod.symbiote.trial.SymbioteTrial.STATE);
+	}
+
+	/** All of it, played by a plain bot: walks and jumps, hits, steps back. */
+	private static void trial() {
+		server(p -> survive(p, spot(0, 0), 0f));
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		ticks(20);
+		com.projecthero.mod.symbiote.entity.SymbioteEntity[] blob = new com.projecthero.mod.symbiote.entity.SymbioteEntity[1];
+		server(p -> blob[0] = com.projecthero.mod.symbiote.entity.SymbioteEntity.spawn(p.serverLevel(), p.getX(), p.getY(), p.getZ() + 2));
+		ticks(10);
+		every = 2;
+		film("trial");
+		server(p -> com.projecthero.mod.symbiote.trial.SymbioteTrial.touch(p, blob[0]));
+		int[] last = { -1 };
+		long[] hit = { 0 };
+		bot = () -> {
+			var s = state();
+			if (s == null) {
+				return;
+			}
+			if (last[0] != s.part()) {
+				last[0] = s.part();
+				log("part " + s.part() + " will " + s.will());
+			}
+			play(s, hit);
+		};
+		until("trial over", 20 * 240, () -> last[0] >= 0 && state() == null);
+		bot = null;
+		client(SymbioteTrialHarness::noKeys);
+		ticks(60);
+		filming = null;
+		log("bonded " + ask(p -> com.projecthero.mod.symbiote.Symbiote.hasSymbiote(p)));
+		server(p -> {
+			com.projecthero.mod.symbiote.Symbiote.remove(p);
+			p.removeAllEffects();
+		});
+		sweep();
+	}
+
+	private static void noKeys() {
+		MC.options.keyUp.setDown(false);
+		MC.options.keyDown.setDown(false);
+		MC.options.keyJump.setDown(false);
+		MC.options.keySprint.setDown(false);
+	}
+
+	private static void face(Vec3 to, float most) {
+		Vec3 d = to.subtract(MC.player.getEyePosition());
+		float y = net.minecraft.util.Mth.approachDegrees(MC.player.getYRot(), yaw(d), most);
+		MC.player.setYRot(y);
+		MC.player.setXRot(net.minecraft.util.Mth.approach(MC.player.getXRot(), net.minecraft.util.Mth.clamp(pitch(d), -60, 60), most * 0.6f));
+	}
+
+	private static void play(com.projecthero.mod.symbiote.trial.TrialState s, long[] hit) {
+		var P = com.projecthero.mod.symbiote.trial.TrialCourse.PADS;
+		var me = MC.player;
+		long now = MC.level.getGameTime();
+		noKeys();
+		double x = me.getX() - s.origin().getX() - 0.5, z = me.getZ() - s.origin().getZ();
+		if (s.part() == 1) {
+			int i = 0;
+			while (i < P.length - 1 && z > P[i].z1() + 0.99) {
+				i++;
+			}
+			var a = P[i];
+			var b = P[Math.min(P.length - 1, i + 1)];
+			double tx = i == P.length - 1 ? 0 : (Math.max(a.x0(), b.x0()) + Math.min(a.x1(), b.x1())) / 2.0;
+			face(new Vec3(s.origin().getX() + 0.5 + tx, me.getEyeY() - 0.8, me.getZ() + 5), 7);
+			// looks back at the tide once, from the front
+			long t = now - s.partAt();
+			MC.options.setCameraType(t > 110 && t < 165 ? CameraType.THIRD_PERSON_FRONT : CameraType.FIRST_PERSON);
+			if (t < 45) {
+				return;
+			}
+			MC.options.keyUp.setDown(true);
+			MC.options.keySprint.setDown(true);
+			boolean hole = b.z0() - a.z1() > 1;
+			if (me.onGround() && z < a.z1() + 1.2 && (hole && z > a.z1() + 0.5 || !hole && b.y() > a.y() && z > a.z1() - 0.2)) {
+				MC.options.keyJump.setDown(true);
+			}
+		} else if (s.part() == 2) {
+			for (Entity e : MC.level.entitiesForRendering()) {
+				if (e instanceof com.projecthero.mod.symbiote.trial.ShadowSelfEntity d) {
+					face(d.position().add(0, 1.2, 0), 14);
+					double gap = d.distanceTo(me);
+					boolean danger = d.doing() == 1 || d.doing() == 2;
+					MC.options.keyDown.setDown(danger && gap < 3.4);
+					MC.options.keyUp.setDown(!danger && gap > 2.4 && d.doing() != 3 && d.doing() != 4);
+					if (!danger && gap < 3 && d.doing() != 6 && d.doing() != 7 && now - hit[0] > 11) {
+						hit[0] = now;
+						MC.gameMode.attack(me, d);
+						me.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+					}
+				}
+			}
+		} else if (s.part() == 3) {
+			Vec3 mid = com.projecthero.mod.symbiote.trial.TrialCourse.at(s.origin(), 0, 0, com.projecthero.mod.symbiote.trial.TrialCourse.LIGHT_Z);
+			double far = me.position().subtract(mid).horizontalDistance();
+			long t = now - s.partAt();
+			MC.options.setCameraType(t > 200 && t < 270 ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
+			com.projecthero.mod.symbiote.trial.GripEntity g = null;
+			for (Entity e : MC.level.entitiesForRendering()) {
+				if (e instanceof com.projecthero.mod.symbiote.trial.GripEntity k && k.holds() && (g == null || k.distanceTo(me) < g.distanceTo(me))) {
+					g = k;
+				}
+			}
+			if (far > 1.9) {
+				face(mid.add(0, 1.2, 0), 16);
+				MC.options.keyUp.setDown(true);
+			} else if (g != null) {
+				face(g.position().add(0, 0.35, 0), 14);
+				if (now - hit[0] > 13) {
+					hit[0] = now;
+					MC.gameMode.attack(me, g);
+					me.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+				}
+			}
+		} else {
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		}
+	}
+
+	/** Lost, and what that looks like: the dark closes, awake again, the Symbiote still there. */
+	private static void lost() {
+		server(p -> survive(p, spot(0, 0), 0f));
+		client(() -> MC.options.hideGui = false);
+		ticks(10);
+		server(p -> {
+			com.projecthero.mod.symbiote.trial.SymbioteTrial.makeWait(p, 0);
+			var b = com.projecthero.mod.symbiote.entity.SymbioteEntity.spawn(p.serverLevel(), p.getX(), p.getY(), p.getZ() + 2);
+			com.projecthero.mod.symbiote.trial.SymbioteTrial.touch(p, b);
+		});
+		ticks(80);
+		every = 2;
+		film("lost");
+		ticks(20);
+		server(p -> com.projecthero.mod.symbiote.trial.SymbioteTrial.skipTo(p, 5));
+		ticks(120);
+		filming = null;
+	}

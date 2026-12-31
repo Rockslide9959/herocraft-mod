@@ -40,11 +40,24 @@ public final class SymbioteEntityTypes {
 					.disableSummon()
 					.build());
 
+	/** v0.18.11, the mind trial: the body left kneeling, the dark copy of the player, and the tendrils that pull. Never saved. */
+	public static final EntityType<com.projecthero.mod.symbiote.trial.TrialBodyEntity> TRIAL_BODY = register("symbiote_trial_body",
+			FabricEntityTypeBuilder.<com.projecthero.mod.symbiote.trial.TrialBodyEntity>create(MobCategory.MISC, com.projecthero.mod.symbiote.trial.TrialBodyEntity::new)
+					.dimensions(EntityDimensions.fixed(0.6f, 1.8f)).trackRangeBlocks(160).trackedUpdateRate(2).disableSaving().disableSummon().fireImmune().build());
+	public static final EntityType<com.projecthero.mod.symbiote.trial.ShadowSelfEntity> SHADOW_SELF = register("symbiote_shadow_self",
+			FabricEntityTypeBuilder.<com.projecthero.mod.symbiote.trial.ShadowSelfEntity>create(MobCategory.MISC, com.projecthero.mod.symbiote.trial.ShadowSelfEntity::new)
+					.dimensions(EntityDimensions.fixed(0.8f, 1.9f)).trackRangeBlocks(64).trackedUpdateRate(1).disableSaving().disableSummon().fireImmune().build());
+	public static final EntityType<com.projecthero.mod.symbiote.trial.GripEntity> GRIP = register("symbiote_grip",
+			FabricEntityTypeBuilder.<com.projecthero.mod.symbiote.trial.GripEntity>create(MobCategory.MISC, com.projecthero.mod.symbiote.trial.GripEntity::new)
+					.dimensions(EntityDimensions.fixed(0.75f, 0.75f)).trackRangeBlocks(64).trackedUpdateRate(1).disableSaving().disableSummon().fireImmune().build());
+
 	private SymbioteEntityTypes() {
 	}
 
 	public static void initialize() {
-		// Referencing this class loads it and registers SYMBIOTE, SPIKE and TENDRIL.
+		// Referencing this class loads it and registers every type above.
+		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(TRIAL_BODY, com.projecthero.mod.symbiote.trial.TrialBodyEntity.createAttributes());
+		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(SHADOW_SELF, com.projecthero.mod.symbiote.trial.ShadowSelfEntity.createAttributes());
 	}
 
 	private static <T extends net.minecraft.world.entity.Entity> EntityType<T> register(String path, EntityType<T> type) {

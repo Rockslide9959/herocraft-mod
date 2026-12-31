@@ -49,6 +49,8 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class PowersOff {
 	public static final int DAMPENED = 1, CUFFED = 2;
+	/** v0.18.11: inside a Symbiote's mind trial, where everybody has only their own two hands. */
+	public static final int MIND = 4;
 
 	/** Why this player's powers are off (the bits above), for every client. Not saved: worked out again every tick. */
 	public static final AttachmentType<Integer> STATE = AttachmentRegistry.create(ProjectHeroMod.id("powers_off"),
@@ -125,7 +127,8 @@ public final class PowersOff {
 	static void tick(MinecraftServer server) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			int now = p.isSpectator() || !p.isAlive() ? 0
-					: (DampenerFields.covers(p.level(), p.getX(), p.getY() + p.getBbHeight() * 0.5, p.getZ()) ? DAMPENED : 0) | (Cuffs.cuffed(p) ? CUFFED : 0);
+					: (DampenerFields.covers(p.level(), p.getX(), p.getY() + p.getBbHeight() * 0.5, p.getZ()) ? DAMPENED : 0) | (Cuffs.cuffed(p) ? CUFFED : 0)
+							| (com.projecthero.mod.symbiote.trial.SymbioteTrial.inTrial(p) ? MIND : 0);
 			set(p, now);
 			if (now != 0) {
 				hold(p);
@@ -305,7 +308,7 @@ public final class PowersOff {
 		}
 		int why = WHY.getOrDefault(player.getUUID(), 0);
 		String path = id.getPath();
-		if ((why & CUFFED) != 0) {
+		if ((why & (CUFFED | MIND)) != 0) {
 			return !path.startsWith("squad_") && !path.startsWith("mars_trials_") && !path.startsWith("cuff_") && !path.startsWith("select_title")
 					&& !path.startsWith("set_armour_look") && !path.contains("version");
 		}

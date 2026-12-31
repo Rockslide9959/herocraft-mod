@@ -126,6 +126,15 @@ public final class HulkbusterOrbit extends SavedData {
 		return s;
 	}
 
+	/** v0.18.11 Extremis: a slot for a suit that is still down here (it never had an Uplink): it goes up into this one. */
+	public Slot open(UUID owner, String suit) {
+		Slot s = new Slot(UUID.randomUUID(), owner, suit);
+		s.called = true;
+		slots.put(s.id, s);
+		setDirty();
+		return s;
+	}
+
 	/** The suit these pieces are of (the Hulkbuster I if they say nothing). */
 	public static String suitOf(List<ItemStack> pieces) {
 		for (ItemStack p : pieces) {

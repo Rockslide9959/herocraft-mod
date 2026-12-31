@@ -34,7 +34,7 @@ public final class LentParts implements SuitFlight.Host {
 	private static final Map<LivingEntity, Giving> GIVING = new ConcurrentHashMap<>();
 	/** Whose timetable may go in this many ticks: by then every screen draws the suit itself. */
 	private static final Map<Entity, int[]> DONE = new ConcurrentHashMap<>();
-	private static final int LINGER = 6;
+	static final int LINGER = 6;
 
 	private final IronManSentryEntity suit;
 	private final Entity to;
@@ -51,14 +51,17 @@ public final class LentParts implements SuitFlight.Host {
 
 	/** Does what {@code owner} sends or calls back go in parts? */
 	static boolean apply(ServerPlayer owner, IronManSentryEntity suit) {
-		return owner != null && MicroRepeaterCall.may(owner, suit.suitId()) && MicroRepeaterCall.callable(suit.suitId());
+		return owner != null && MicroRepeaterCall.may(owner, suit.suitId());
 	}
 
 	/** The suit sets off for {@code to}, off {@code wearer} or (null) from where it stands. Null when it is shut in there: then it goes whole. */
 	static LentParts begin(IronManSentryEntity suit, Entity to, LivingEntity wearer) {
+		return begin(suit, to, wearer, wearer == null ? suit.position() : wearer.position(), wearer == null ? suit.getYRot() : wearer.yBodyRot);
+	}
+
+	/** {@code feet}, {@code yaw}: where and how it stands before it comes apart. */
+	static LentParts begin(IronManSentryEntity suit, Entity to, LivingEntity wearer, Vec3 feet, float yaw) {
 		ServerLevel level = (ServerLevel) suit.level();
-		Vec3 feet = wearer == null ? suit.position() : wearer.position();
-		float yaw = wearer == null ? suit.getYRot() : wearer.yBodyRot;
 		long seed = level.random.nextLong();
 		if (SuitFlight.sealedIn(to, feet, feet, suit.owner(level))) {
 			return null;

@@ -25,18 +25,17 @@ import net.minecraft.world.item.Item;
  * make one) is cut by treating the part that closes it as a raw material.
  */
 public final class FabricationPlan {
-	/** Make {@code recipe} {@code runs} times; {@code build} = it is one of the finished pieces asked for, not a part. */
-	public record Step(FabricationRecipe recipe, int runs, boolean build) {
+	/**
+	 * Make {@code recipe} {@code runs} times, in {@code ticks}; {@code build} = it is one of the finished pieces asked for, not
+	 * a part. In {@link #steps()} the ticks are the usual ones, in {@link #line} what the step gets of its suit piece's time.
+	 */
+	public record Step(FabricationRecipe recipe, int runs, boolean build, int ticks) {
 		public Item item() {
 			return recipe.result().getItem();
 		}
 
 		public int makes() {
 			return recipe.result().getCount() * runs;
-		}
-
-		public int ticks() {
-			return build ? recipe.timeTicks() : partTicks(recipe, runs);
 		}
 	}
 
@@ -48,7 +47,8 @@ public final class FabricationPlan {
 	}
 
 	/**
-	 * How long one step of part-making takes (ticks). The recipes' own times would add up to minutes, so they only shade it:
+	 * How long one step of part-making usually takes (ticks): exactly that for a part on its own, while a suit piece spreads its
+	 * {@link SuitBuildTimes} over its steps in these proportions. The recipes' own times would add up to minutes, so they only shade it:
 	 * about 0.8 s for a bundle of wiring, 1.4 s for a reactor, a little more for a big batch.
 	 */
 	public static int partTicks(FabricationRecipe recipe, int runs) {
@@ -87,7 +87,7 @@ public final class FabricationPlan {
 			}
 			FabricationRecipe recipe = book.part(item);
 			int runs = (make + recipe.result().getCount() - 1) / recipe.result().getCount();
-			down.add(new Step(recipe, runs, false));
+			down.add(new Step(recipe, runs, false, partTicks(recipe, runs)));
 			for (FabricationRecipe.Input in : recipe.inputs()) {
 				need.merge(in.item(), in.count() * runs, Integer::sum);
 			}
@@ -158,15 +158,23 @@ public final class FabricationPlan {
 
 	/**
 	 * Everything the machine does to build {@code targets} one after another, in order: the parts of the first piece, that
-	 * piece, the parts of the second... each piece handing its leftovers to the next.
+	 * piece, the parts of the second... each piece handing its leftovers to the next. A suit piece's steps add up to its
+	 * {@link SuitBuildTimes}, whatever was in stock.
 	 */
 	public static List<Step> line(PartBook book, List<FabricationRecipe> targets, ToIntFunction<Item> stock) {
 		List<Step> out = new ArrayList<>();
 		Map<Item, Integer> shelf = new HashMap<>();
 		ToIntFunction<Item> view = item -> shelf.computeIfAbsent(item, stock::applyAsInt);
 		for (FabricationRecipe target : targets) {
-			for (Step step : of(book, List.of(target), view).steps()) {
-				out.add(step);
+			List<Step> parts = of(book, List.of(target), view).steps();
+			int left = SuitBuildTimes.pieceTicks(target);
+			boolean timed = left > 0;
+			int rest = target.timeTicks() + parts.stream().mapToInt(Step::ticks).sum();
+			for (Step step : parts) {
+				rest -= step.ticks();
+				int ticks = timed ? SuitBuildTimes.next(left, step.ticks(), rest) : step.ticks();
+				left -= ticks;
+				out.add(new Step(step.recipe(), step.runs(), false, ticks));
 				for (FabricationRecipe.Input in : step.recipe().inputs()) {
 					shelf.put(in.item(), view.applyAsInt(in.item()) - in.count() * step.runs());
 				}
@@ -175,7 +183,7 @@ public final class FabricationPlan {
 			for (FabricationRecipe.Input in : target.inputs()) {
 				shelf.put(in.item(), view.applyAsInt(in.item()) - in.count());
 			}
-			out.add(new Step(target, 1, true));
+			out.add(new Step(target, 1, true, timed ? Math.max(1, left) : target.timeTicks()));
 		}
 		return out;
 	}

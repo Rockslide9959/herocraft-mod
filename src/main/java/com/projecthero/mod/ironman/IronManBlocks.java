@@ -74,6 +74,7 @@ public final class IronManBlocks {
 	}
 
 	public static void initialize() {
+		com.projecthero.mod.ironman.fabricator.WorkbenchCredits.register(); // v0.18.11: pieces finished while their builder was offline
 		Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("stark_fabricator"), STARK_FABRICATOR_BE);
 		Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("iron_man_suit_platform"), SUIT_PLATFORM_BE);
 		Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("stark_gantry_floor"), GANTRY_FLOOR_BE); // v0.15.4

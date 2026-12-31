@@ -1127,41 +1127,14 @@ a percentage doubled a Primary's own health); its 50% damage cut stays.
 
 Tests: `SymbioteMonsterGameTests` (+16 health). The other Symbiote tests read the constants.
 
-## v0.17.7 -- the bonding struggle, and wild Symbiotes despawn
+## v0.17.7 -- the bonding struggle (since removed), and wild Symbiotes despawn
 
 User: "Change the bonding UI and bonding minigame, make it harder to beat" and "Also make symbiote entities disappear after a
 while please, a lot spawn sometimes".
 
-### The bonding struggle (`SymbioteBondGame`, `SymbioteBondGameScreen`)
+### The bonding struggle
 
-Was: three single presses, stop a sweeping marker in a wide zone (half-widths 0.17 / 0.15 / 0.135). Now three **phases**, each with
-its own **Bond meter** you fill by striking (Space / Enter / click) while the marker is in the zone:
-
-| | Contact | Resistance | Merge |
-|---|---|---|---|
-| Marker | steady sweep, 44 ticks there-and-back | 46 ticks, speed swings (+0.08 / +0.03 wobbles), nearly stalls | 40 ticks, bigger wobbles (+0.09 / +0.04), stalls and surges |
-| Zone half-width (empty meter) | 0.14, fixed | 0.12, drifts +-0.12 (90 t) | 0.11, drifts +-0.18 (70 t) |
-| Zone squeeze as the meter fills | none | -15% at full | -25% at full |
-| Meter start | 40% | 35% | 30% |
-| Drain per tick (`DRAIN * (0.6 + 0.8 * meter)`) | 0.0030 | 0.0038 | 0.0045 |
-| Hit / perfect (core = inner 40% of the zone) | +20% / +28% | +16% / +23% | +15% / +21% |
-| Miss | -15%, a strike | -18%, a strike | -20%, a strike |
-
-- **Lose** on 3 strikes (whole game), an empty meter (it pulls free), or 45 s in one phase. 20-tick grace (no drain) at each phase
-  start, 24-tick gap between phases. After every strike the marker **flinches** for 6 ticks and ignores input (mashing only buys strikes).
-- Tuned with a seeded bot (a scratch copy of the maths): a flawless player ~15 s; 35 ms timing error wins ~99% in ~19 s;
-  50 ms ~70% in ~21 s; 75 ms ~11%. Retry cooldown 5 -> **8 s**; nothing is used up on a loss (unchanged).
-- **Server authority:** the whole game is `SymbioteBondGame.simulate(seed, presses, time)`, a pure function (StrictMath) the screen
-  draws every frame and the server replays (`verifyWin`): every press valid and outside the lockout, the win on the very last
-  press, no give-up marker, and the run had time to happen on the server clock (+-40 ticks). Payload ids unchanged
-  (`symbiote_bond_result` is still a VAR_INT list, limit raised 8 -> 65); the client appends `GAVE_UP` (-1) when it lost or let go.
-  **Esc is free only before the first strike and in the first 40 ticks** (server allows 80); later, an empty answer is a failure.
-- **UI:** house-style panel (violet gradient, dim accent frame, highlight line, divider -- like the colour screen), a phase strip
-  (Contact / Resistance / Merge: done / breathing / dim / red on the lost one), the phase's tip (wrapped, max two lines), the track
-  with the breathing zone and its bright perfect core, a motion trail, a dimmed jolting marker during the flinch, floating
-  PERFECT / HIT / MISS under the track, the Bond meter as a Slab bar with quarter ticks (red pulsing frame under 25%), strike pips, a
-  red pulse on the screen edges when the meter is nearly empty, a panel shake on a miss, and the verdict with its reason
-  (pulled free / three misses / too slow / you let go). All text from lang, all wrapped to the panel.
+Removed in v0.18.11 (too hard, user): see "the mind trial" at the end of this file.
 
 ### Wild Symbiotes despawn (`SymbioteEntity`, `SymbioteHost`, `HeroConfig`)
 
@@ -1181,23 +1154,15 @@ another... The population only ever grew (zombie / skeleton hosts burning at daw
 - **Crowd cap:** a dying host or a wild pet Symbiote tearing free goes through `SymbioteEntity.spawnReleased`, which frees nothing when
   `freeSymbioteMaxNearby` (3) wild Symbiotes already roam within 32 blocks (`CROWD_RANGE`; lab ones do not count). Nearby players get
   "The Symbiote shrivels away with its host". Meteorites and labs still always give theirs.
-- No new static state (the bond-game maps are UUID-keyed and were already cleared in `ServerStateReset`).
 
-Tests: `SymbioteBondStruggleGameTests` -- a flawless bot wins every seed in 6-40 s with 9+ strikes, the meter drains (and drains
-harder when fuller), idling loses in 5-15 s, mashing at the lockout rate loses, forged results are rejected (other seed, one short,
-presses after the win, give-up marker, a press inside the lockout, too early, too late), an instant win claim fails and sets the
-retry cooldown, a real win after real time bonds and consumes the entity, Esc is free only at the start; the despawn clock (5 min,
-reset by a player, saved), persistent kinds never tick, the crowd cap and a host dying in a crowd frees nothing.
-`SymbioteGameTests.symbioteHostBuffsAndKeepsTheMob` now asserts a host is NOT persistence-required;
-`HulkGameTests.theBondingMarkerMovesSmoothly` samples at 0.1-tick steps (the marker's speed now varies).
+Tests: `SymbioteGameTests.symbioteHostBuffsAndKeepsTheMob` asserts a host is NOT persistence-required.
 
 ## v0.18.7 -- any number of hosts, even with unique powers on
 
 User: "there should be multiple symbiote holders even with unique powers turned on".
 
 - `UniquePowers.EXEMPT = Set.of("symbiote")`: `isTracked("symbiote")` is false, so `blockingHolder` / `refuse` never
-  block it. One place covers every path: touching a free Symbiote and the bond minigame (`SymbioteBonding`,
-  `SymbioteBondGame`), vials, `Symbiote.grant` (the Black Suit, Agent Venom and every other host variant go through
+  block it. One place covers every path: touching a free Symbiote and the bond (`SymbioteBonding`), vials, `Symbiote.grant` (the Black Suit, Agent Venom and every other host variant go through
   it), `/projecthero power grant symbiote` and secondary Symbiote bonding.
 - The `refuse(player, "symbiote")` calls stay in place: they still enforce the Omnitrix lock.
 - `reconcile` drops any `symbiote` entry from `UniquePowersData` (claims saved before 0.18.7 included), so the
@@ -1211,3 +1176,26 @@ User: "there should be multiple symbiote holders even with unique powers turned 
   the Symbiote as never limited.
 - Gametest: `UniquePowersV0161GameTests.ruleOnAllowsManySymbioteHosts` (rule on, three hosts by free Symbiote, vial
   and grant, past a stale saved claim; a second Hulk is still refused).
+
+## v0.18.11 -- the mind trial
+
+User: "redo the symbiote bonding, the current minigame is too difficult, maybe it can be a mindscape trial
+or something". (A takeover of the body after a loss was planned and dropped by the user the same day.) The marker game, its screen, its two packets and its tests are gone.
+
+### The trial (`symbiote/trial`, client `client/symbiote/trial`)
+
+- **Start:** touching a free Symbiote or using a filled vial (`SymbioteTrial.touch`). All the
+  old checks (`UniquePowers.refuse`, Spider-Man, Punisher, primaries) run first, and a win goes through `SymbioteBonding.bondNow` as before.
+- **The place:** dimension `projecthero:symbiote_mind`, one slot per player (2000 blocks apart), built from `TrialCourse`. The body stays
+  behind as a `TrialBodyEntity`: kneeling, goo creeping over it, cannot be hurt or moved.
+- **Will-power** 100. Falls cost 8, the tide 14, the dark copy's swipe 8 and leap 9; the light fails while tendrils hold you out of it.
+  Each part starts at a checkpoint. No powers in there (`PowersOff.MIND`), bare hands, everybody the same.
+  1. *Run*: holes of two blocks at most, the tide is slower than a walk and waits 4 s. 11 white sparks (`TrialCourse.SPARKS`): +5 will, the tide 4 blocks back.
+  2. *Face it*: `ShadowSelfEntity`, 14 hits; it winds up before each blow and is open after a miss, when a hit counts double.
+  3. *Hold on*: 26 s in the light; `GripEntity` tendrils pull, two hits tear one off, and each torn one is worth 0.7 s.
+- **Out:** a win bonds. Will at nothing: awake in the body, 5 s of nausea, nothing used up, 8 s wait (`WAIT_TICKS`); a try within 5 minutes
+  (`REMEMBER_TICKS`) begins with the last part reached. Leaving the game, `/kill` or being teleported out counts as broken off: same wait, same
+  part next time, and a player who logged out inside is brought home at the next login (`TrialReturn`).
+- **Operators:** `/projecthero power tune symbiote trial start|win|lose [player]`.
+
+Tests: `SymbioteTrialGameTests`. Film client: `scratchpad/symbiote_trial_harness_v01811.js`.

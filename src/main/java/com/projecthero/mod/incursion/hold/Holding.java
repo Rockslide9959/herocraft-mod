@@ -16,6 +16,7 @@ import com.projecthero.mod.incursion.battleworld.Battleworld;
 import com.projecthero.mod.incursion.battleworld.ClosedWorld;
 import com.projecthero.mod.incursion.hold.HoldRules.Strong;
 import com.projecthero.mod.incursion.other.OtherEarth;
+import com.projecthero.mod.shangchi.RingSky;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -72,20 +73,30 @@ public final class Holding {
 		final Strong power;
 		final ResourceKey<Level> dim;
 		final Vec3 at;
+		final float yaw;
 		final long began = System.nanoTime();
 		int ticks, hurt = -100;
 		float sent = Hold.FULL;
+		/** Shang-Chi's rings: how hard it pushed back when everybody was last told, and when that was. */
+		float push;
+		int told;
 
 		Run(Hold hold, Strong power, ServerPlayer p) {
 			this.hold = hold;
 			this.power = power;
 			dim = p.level().dimension();
 			at = p.position();
+			yaw = p.getYRot();
 		}
 
 		/** The most and the least time that can have passed on the player's computer. */
 		int most() {
 			return Math.max(ticks * 50, (int) ((System.nanoTime() - began) / 1_000_000));
+		}
+
+		/** How hard it pushes back: more with every step, and the weaker they are. */
+		float push() {
+			return Math.clamp(HoldChart.level(ticks * 50) * 0.13f + 0.55f * (1 - hold.strength() / Hold.FULL), 0, 1);
 		}
 
 		int least() {
@@ -175,7 +186,11 @@ public final class Holding {
 			p.displayClientMessage(Component.translatable("message.projecthero.hold.rest", String.format("%d:%02d", (rest + 19) / 20 / 60, (rest + 19) / 20 % 60)).withStyle(ChatFormatting.RED), true);
 			return false;
 		}
-		Run r = new Run(new Hold(p.getRandom().nextLong()), HoldRules.strong(p), p);
+		Strong power = HoldRules.able(p, st.remaining, st.total);
+		if (power == HoldRules.RINGS && !RingSky.start(p)) {
+			return false;
+		}
+		Run r = new Run(new Hold(p.getRandom().nextLong()), power, p);
 		ALL.put(p.getUUID(), r);
 		p.setAttached(HOLDS, 1);
 		AttributeInstance g = p.getAttribute(Attributes.GRAVITY);
@@ -184,6 +199,9 @@ public final class Holding {
 		}
 		p.setDeltaMovement(Vec3.ZERO);
 		send(p, HoldPayloads.ON, r);
+		if (power == HoldRules.RINGS) {
+			sky(p, r, true);
+		}
 		pace(p.server);
 		for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
 			o.sendSystemMessage(Component.translatable("message.projecthero.hold.begins", p.getDisplayName()).withStyle(ChatFormatting.GREEN));
@@ -226,6 +244,10 @@ public final class Holding {
 		}
 		pace(p.server);
 		boolean thrown = why == End.THROWN;
+		if (r.power == HoldRules.RINGS) {
+			RingSky.end(p, thrown);
+			sky(p, r, false);
+		}
 		if (p.isAlive()) {
 			p.setAttached(OtherEarth.FALLING, true); // the landing doesn't hurt
 			p.resetFallDistance();
@@ -235,15 +257,31 @@ public final class Holding {
 			shake(p.server, 5);
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.WARDEN_SONIC_BOOM, 3, 0.6f);
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.GENERIC_EXPLODE.value(), 3, 0.5f);
-			DoomFx.forced(p.serverLevel(), ParticleTypes.EXPLOSION, p.position().add(0, 2.4, 0), 8, 1.4, 0);
-			DoomFx.forced(p.serverLevel(), ParticleTypes.CLOUD, p.position().add(0, 2, 0), 50, 1.2, 0.35);
+			if (r.power == HoldRules.RINGS) { // it comes down on him from high up
+				DoomFx.forced(p.serverLevel(), ParticleTypes.CLOUD, p.position().add(0, 0.1, 0), 24, 1.1, 0.12);
+			} else {
+				DoomFx.forced(p.serverLevel(), ParticleTypes.EXPLOSION, p.position().add(0, 2.4, 0), 8, 1.4, 0);
+				DoomFx.forced(p.serverLevel(), ParticleTypes.CLOUD, p.position().add(0, 2, 0), 50, 1.2, 0.35);
+			}
 		}
 		if (p.hasDisconnected()) {
 			return;
 		}
 		send(p, thrown ? HoldPayloads.THROWN : HoldPayloads.OFF, r);
 		int secs = r.ticks / 20;
-		p.sendSystemMessage(Component.translatable(thrown ? "message.projecthero.hold.thrown" : "message.projecthero.hold.over", String.format("%d:%02d", secs / 60, secs % 60)).withStyle(thrown ? ChatFormatting.RED : ChatFormatting.GRAY));
+		p.sendSystemMessage(Component.translatable(thrown ? r.power == HoldRules.RINGS ? "message.projecthero.hold.rings_down" : "message.projecthero.hold.thrown" : "message.projecthero.hold.over", String.format("%d:%02d", secs / 60, secs % 60)).withStyle(thrown ? ChatFormatting.RED : ChatFormatting.GRAY));
+	}
+
+	/** To everybody in the world he stands in: they see his rings from far away, where they don't know him any more. */
+	private static void sky(ServerPlayer p, Run r, boolean up) {
+		r.push = r.push();
+		r.told = r.ticks;
+		HoldPayloads.Sky m = new HoldPayloads.Sky(p.getUUID(), up, r.at, r.yaw, RingSky.colour(p), p.server.overworld().getGameTime() - r.ticks, r.push, 1 - r.hold.strength() / Hold.FULL);
+		for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
+			if (o.level().dimension() == r.dim) {
+				send(o, m);
+			}
+		}
 	}
 
 	private static void send(ServerPlayer p, int state, Run r) {
@@ -293,7 +331,7 @@ public final class Holding {
 				ALL.remove(id);
 			} else if (!possible) {
 				end(p, End.OVER);
-			} else if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.level().dimension() != r.dim || p.position().distanceToSqr(r.at) > 64 || !r.power.has().test(p) || PowersOff.off(p) || Cinematics.playing(p)) {
+			} else if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.level().dimension() != r.dim || p.position().distanceToSqr(r.at) > 64 || !r.power.has().test(p) || r.power == HoldRules.RINGS && !RingSky.up(p) || PowersOff.off(p) || Cinematics.playing(p)) {
 				end(p, End.LOST);
 			} else {
 				tick(p, r);
@@ -326,7 +364,12 @@ public final class Holding {
 			shake(p.server, 1.5f);
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.WARDEN_ROAR, 1.2f, 0.5f);
 		}
-		if (r.ticks % 60 == 0) {
+		if (r.power == HoldRules.RINGS) {
+			if (r.ticks - r.told >= 40 || r.ticks - r.told >= 10 && Math.abs(r.push() - r.push) > 0.02f) {
+				sky(p, r, true);
+			}
+			RingSky.tick(p, r.yaw, r.ticks, r.push);
+		} else if (r.ticks % 60 == 0) {
 			DoomFx.sound(p.serverLevel(), p.position(), SoundEvents.DEEPSLATE_BREAK, 1.4f, 0.4f);
 			DoomFx.forced(p.serverLevel(), ParticleTypes.CAMPFIRE_COSY_SMOKE, p.position().add(0, 2.6, 0), 3, 0.8, 0.01);
 		}
