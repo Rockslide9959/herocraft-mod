@@ -41,6 +41,8 @@ import com.projecthero.mod.galactus.orbit.OrbitRules;
 import com.projecthero.mod.galactus.orbit.StageDevourer;
 import com.projecthero.mod.galactus.orbit.StageFeast;
 import com.projecthero.mod.galactus.orbit.StageIslands;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
@@ -166,6 +168,36 @@ public class GalactusEvent extends EventInstance {
 	}
 
 	// ---------------------------------------------------------------- identity
+
+	/** From the ascent on everything happens up in the orbit. */
+	@Override
+	protected ServerLevel guideLevel(ServerLevel level) {
+		ServerLevel orbit = orbitPhase() ? com.projecthero.mod.galactus.orbit.GalactusOrbit.level(level.getServer()) : null;
+		return orbit == null ? level : orbit;
+	}
+
+	@Override
+	protected List<ServerPlayer> guided(ServerLevel level) {
+		return orbitPhase() ? orbitFighters(guideLevel(level)) : super.guided(level);
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		ServerLevel orbit = guideLevel(level);
+		switch (phase) {
+			case HERALD -> boss(level, g, surferId);
+			case STAGE1 -> g.step(Component.translatable("event.projecthero.step.galactus1"));
+			case STAGE2 -> {
+				List<ElementConverterEntity> left = stage2.live(orbit);
+				left.forEach(c -> g.on(SoftMark.Icon.BOMB, c, c.getDisplayName()));
+				g.step(Component.translatable("event.projecthero.step.galactus2", left.size()));
+			}
+			case STAGE3 -> g.step(Component.translatable("event.projecthero.step.galactus3"));
+			default -> {
+			}
+		}
+	}
 
 	@Override
 	public String typeId() {
