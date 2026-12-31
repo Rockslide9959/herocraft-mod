@@ -413,6 +413,7 @@ public final class UpgradeKit extends AlienKit {
 		Aliens.register(kit);
 		ServerTickEvents.END_SERVER_TICK.register(UpgradeEmp::tick);
 		ServerTickEvents.END_SERVER_TICK.register(UpgradeSuits::serverTick);
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> !UpgradeSuits.spares(e, source));
 		// v0.17.2 revamp: Tech Takeover's holds, their payload, the guns' fire rate, Ally Upgrade's beam, the boosted arrows
 		UpgradeTakeover.register();
 		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(UpgradeTakeoverPayload.TYPE, UpgradeTakeoverPayload.CODEC);

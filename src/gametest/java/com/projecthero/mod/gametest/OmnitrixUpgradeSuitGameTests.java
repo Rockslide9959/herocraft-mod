@@ -172,6 +172,7 @@ public class OmnitrixUpgradeSuitGameTests implements FabricGameTest {
 			h.assertTrue(UpgradeKit.merge(up) == null && !suit.away() && suit.pieceCount() == 4 && suit.integrity() == hull, "whole, and its owner's again");
 			h.assertTrue(suit.position().distanceTo(there) < 1.5 && suit.isOwner(owner), "standing where he left it");
 			h.assertFalse(up.getAbilities().mayfly, "he can't fly without it");
+			h.assertFalse(up.hurt(h.getLevel().damageSources().playerAttack(owner), 3f), "the suit, on guard again, can't shoot him in the back");
 			suit.discard();
 			leave(h, up);
 			leave(h, owner);

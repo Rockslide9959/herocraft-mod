@@ -102,6 +102,12 @@ public final class UpgradeSuits {
 	private static final Map<UUID, Held> HELD = new ConcurrentHashMap<>();
 	private static final Map<UUID, Ask> ASKS = new ConcurrentHashMap<>();
 	private static final List<Return> RETURNS = new ArrayList<>();
+	/** Whoever has just handed a suit back -> its owner, for {@link #SPARED_TICKS}. */
+	private static final Map<UUID, Spared> SPARED = new ConcurrentHashMap<>();
+	private static final int SPARED_TICKS = 100;
+
+	private record Spared(UUID owner, long until) {
+	}
 
 	private UpgradeSuits() {
 	}
@@ -110,6 +116,20 @@ public final class UpgradeSuits {
 		HELD.clear();
 		ASKS.clear();
 		RETURNS.clear();
+		SPARED.clear();
+	}
+
+	/** A suit is on guard again the moment he is out, and may shoot past him: its fire (its owner's, to the game) leaves him alone for 5 s. */
+	static boolean spares(LivingEntity hurt, net.minecraft.world.damagesource.DamageSource source) {
+		Spared s = SPARED.isEmpty() ? null : SPARED.get(hurt.getUUID());
+		if (s == null) {
+			return false;
+		}
+		if (hurt.getServer() == null || hurt.getServer().overworld().getGameTime() >= s.until()) {
+			SPARED.remove(hurt.getUUID(), s);
+			return false;
+		}
+		return source.getEntity() != null && s.owner().equals(source.getEntity() instanceof IronManSentryEntity suit ? suit.ownerId() : source.getEntity().getUUID());
 	}
 
 	// ---------------------------------------------------------------- both sides
@@ -675,6 +695,9 @@ public final class UpgradeSuits {
 	}
 
 	private static void leaveStanding(ServerPlayer p, Held h) {
+		if (h.owner() != null && !h.owner().equals(p.getUUID())) {
+			SPARED.put(p.getUUID(), new Spared(h.owner(), p.getServer().overworld().getGameTime() + SPARED_TICKS));
+		}
 		if (h.suit().isRemoved() || ownerTook(h)) {
 			return;
 		}
