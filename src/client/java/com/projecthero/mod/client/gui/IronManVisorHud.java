@@ -80,8 +80,21 @@ public final class IronManVisorHud {
 
 	// ------------------------------------------------------------------ the visor frame
 
-	/** The curved visor edges (faceplate closed, Mark II and up). */
+	/** The curved visor edges as Cyborg has them. */
 	public static void visorArcs(GuiGraphics g, boolean offline, long now) {
+		visorArcs(g, offline, now, false);
+	}
+
+	/**
+	 * The curved visor edges (faceplate closed, Mark II and up). {@code solid}, v0.18.11 (user: "i do like the dakrer corners of these concept
+	 * hud so maybe put that into the original existing hud"): the band is one even dark right up to the rim, darker towards the corners.
+	 * While the HUD flies in the rim grows out from the middle ({@link HudFlyIn#rim}).
+	 */
+	public static void visorArcs(GuiGraphics g, boolean offline, long now, boolean solid) {
+		float grown = HudFlyIn.rim();
+		if (grown <= 0f) {
+			return;
+		}
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
 		float cx = sw / 2f;
@@ -92,12 +105,21 @@ public final class IronManVisorHud {
 		int botC = 1, botE = Math.max(12, sh / 8);
 		for (int x = 0; x < sw; x += 2) {
 			float t = Math.abs((x + 1 - cx) / cx);
+			if (t > grown * 1.02f) {
+				continue;
+			}
 			float k = (float) Math.pow(Math.min(1f, t), 2.4);
 			int dTop = Math.round(topC + (topE - topC) * k);
 			int dBot = Math.round(botC + (botE - botC) * k);
 			int edgeA = Math.round(0x40 + 0x80 * k); // darker toward the corners
-			g.fillGradient(x, 0, x + 2, dTop, (edgeA << 24) | 0x020A12, 0x28020A12);
-			g.fillGradient(x, sh - dBot, x + 2, sh, 0x28020A12, (edgeA << 24) | 0x020A12);
+			if (solid) {
+				int band = Math.round(255 * (0.25f + 0.5f * k)) << 24 | 0x020A12;
+				g.fill(x, 0, x + 2, dTop, band);
+				g.fill(x, sh - dBot, x + 2, sh, band);
+			} else {
+				g.fillGradient(x, 0, x + 2, dTop, (edgeA << 24) | 0x020A12, 0x28020A12);
+				g.fillGradient(x, sh - dBot, x + 2, sh, 0x28020A12, (edgeA << 24) | 0x020A12);
+			}
 			float rimA = 0.20f + 0.50f * k;
 			g.fill(x, dTop, x + 2, dTop + 1, IronManGui.alpha(rim, rimA));
 			g.fill(x, sh - dBot - 1, x + 2, sh - dBot, IronManGui.alpha(rim, rimA * 0.8f));
@@ -106,6 +128,9 @@ public final class IronManVisorHud {
 		int bow = Math.max(4, sw / 80);
 		for (int y = 0; y < sh; y += 2) {
 			float t = (y + 1 - cy) / cy;
+			if (Math.abs(t) > grown) {
+				continue;
+			}
 			int x = 3 + Math.round(bow * (1f - t * t));
 			int c = IronManGui.alpha(rim, (blinkRed ? 0.6f : 0.42f) * (1f - t * t * t * t));
 			g.fill(x, y, x + 1, y + 2, c);
@@ -292,13 +317,17 @@ public final class IronManVisorHud {
 		if (name != null) {
 			g.fill(infoX - 3, y0, infoX + Math.min(infoW, Math.max(nameLineW, 40)) + 3, rowsTop, bg);
 		}
-		g.fill(infoX - 3, rowsTop, infoX + infoW + 3, y0 + blockH, bg);
-		g.fill(infoX - 3, y0, infoX + 37, y0 + 1, IronManGui.alpha(accent, 0.75f));
-		g.fill(infoX - 3, y0 + 1, infoX - 2, y0 + 8, IronManGui.alpha(accent, 0.75f));
+		boolean flying = HudFlyIn.on(); // v0.18.11: then every part brings its own slice of the wash
+		if (!flying) {
+			g.fill(infoX - 3, rowsTop, infoX + infoW + 3, y0 + blockH, bg);
+			corner(g, infoX, y0, accent);
+		}
 
 		// ---- the paper doll
-		paperDollFrame(g, x0, y0, dollW, dollH, accent, accentDim, now);
-		paperDoll(g, player, hulkbuster, x0 + 1, y0 + 1, x0 + dollW - 1, y0 + dollH - 4);
+		HudFlyIn.piece(g, HudFlyIn.Piece.DOLL, 0, x0, y0, dollW, dollH, false, () -> {
+			paperDollFrame(g, x0, y0, dollW, dollH, accent, accentDim, now);
+			paperDoll(g, player, hulkbuster, x0 + 1, y0 + 1, x0 + dollW - 1, y0 + dollH - 4);
+		});
 
 		// ---- name line: the mark bold, the comic name dim after it
 		int ny = y0 + 3;
@@ -318,49 +347,85 @@ public final class IronManVisorHud {
 			g.drawString(font, IronManGui.fit(font, sub, subRoom), infoX + nw + 4, ny, IronManGui.TEXT_DIM, true);
 		}
 
-		// ---- the rows
-		int y = rowsTop + 2, row = 0;
-		for (Row r : rows) {
-			if (stacked) {
-				// a narrow screen: the bar on its own line, "Label (value)" under it
-				g.flush();
-				VanillaHud.bar(g, infoX, y + 1, barW, r.frac(), r.colour());
-				behind(g, r, infoX, y + 1, barW);
-				String v = r.value() == null || r.value().isEmpty() ? "" : " (" + r.value() + ")";
-				String l = IronManGui.fit(font, r.label().getString(), Math.max(10, infoW - font.width(v)));
-				g.drawString(font, l, infoX, y + 8, r.labelColour(), true);
-				g.drawString(font, IronManGui.fit(font, v, Math.max(0, infoW - font.width(l))), infoX + font.width(l), y + 8, r.valueColour(), true);
-			} else {
-				VanillaHud.meterAfter(g, font, infoX, y, barW, infoX + infoW, r.label(), r.value(), r.frac(), r.colour(), r.labelColour(),
-						r.valueColour());
-				behind(g, r, infoX, y + 1, barW);
-			}
-			y += rowH;
-			if (row < under.size()) {
-				g.drawString(font, IronManGui.fit(font, under.get(row).text(), infoW), infoX, y - 1, r.labelColour(), true);
-				y += 9;
-			}
-			row++;
+		// ---- the rows (v0.18.11: each one a part of the fly-in; a warning is there at once)
+		int y = rowsTop + 2, wash = y0;
+		int barLen = barW, wide = infoW, end = y0 + blockH;
+		for (int row = 0; row < rows.size(); row++) {
+			Row r = rows.get(row);
+			String exact = row < under.size() ? under.get(row).text() : null;
+			int at = y, from = wash, next = y + rowH + (exact == null ? 0 : 9);
+			boolean first = row == 0;
+			int to = row == rows.size() - 1 && !parts && noteLines.isEmpty() ? end : next;
+			boolean warning = first && r.frac() < 0.35f || r.valueColour() == IronManGui.RED;
+			HudFlyIn.piece(g, HudFlyIn.Piece.ROW, row, infoX, at, wide, rowH, warning, () -> {
+				if (flying) {
+					g.fill(infoX - 3, from, infoX + wide + 3, to, bg);
+					if (first) {
+						corner(g, infoX, y0, accent);
+					}
+				}
+				row(g, font, r, stacked, infoX, at, barLen, wide);
+				if (exact != null) {
+					g.drawString(font, IronManGui.fit(font, exact, wide), infoX, at + rowH - 1, r.labelColour(), true);
+				}
+			});
+			y = next;
+			wash = to;
 		}
 
 		// ---- which of the Hulkbuster's six parts work, and what Veronica has left
 		if (parts) {
-			int py = y + partsGap + 1;
-			HulkbusterHealthHud.worn(g, player, infoX - 1, py);
-			hulkbusterPods(g, font, player, infoX + HulkbusterHealthHud.W + 4, py + HulkbusterHealthHud.H / 2 - 4, infoW - HulkbusterHealthHud.W - 4, now);
+			int py = y + partsGap + 1, from = wash, to = noteLines.isEmpty() ? end : y + partsH;
+			HudFlyIn.piece(g, HudFlyIn.Piece.PARTS, 0, infoX, py, wide, HulkbusterHealthHud.H, false, () -> {
+				if (flying) {
+					g.fill(infoX - 3, from, infoX + wide + 3, to, bg);
+				}
+				HulkbusterHealthHud.worn(g, player, infoX - 1, py);
+				hulkbusterPods(g, font, player, infoX + HulkbusterHealthHud.W + 4, py + HulkbusterHealthHud.H / 2 - 4, wide - HulkbusterHealthHud.W - 4, now);
+			});
 			y += partsH;
+			wash = to;
 		}
 
 		// ---- dim notes (hull / power exact, absorb, regen)
-		for (FormattedCharSequence l : noteLines) {
-			g.drawString(font, l, infoX, y, IronManGui.TEXT_DIM, true);
-			y += 9;
+		if (!noteLines.isEmpty()) {
+			int at = y, from = wash;
+			HudFlyIn.piece(g, HudFlyIn.Piece.NOTES, 0, infoX, at, wide, noteLines.size() * 9, false, () -> {
+				if (flying) {
+					g.fill(infoX - 3, from, infoX + wide + 3, end, bg);
+				}
+				for (int i = 0; i < noteLines.size(); i++) {
+					g.drawString(font, noteLines.get(i), infoX, at + 9 * i, IronManGui.TEXT_DIM, true);
+				}
+			});
 		}
 
 		// ---- the status pills under the whole block
 		int py = y0 + blockH + 4;
 		int pillsW = Math.max(dollW + IronManUiLayout.VISOR_GAP + infoW, 80);
 		return pills(g, font, x0, py, pillsW, pills);
+	}
+
+	/** One row: "[bar] Label (value)", or on a narrow screen the bar on its own line and the words under it. */
+	private static void row(GuiGraphics g, Font font, Row r, boolean stacked, int x, int y, int barW, int w) {
+		if (!stacked) {
+			VanillaHud.meterAfter(g, font, x, y, barW, x + w, r.label(), r.value(), r.frac(), r.colour(), r.labelColour(), r.valueColour());
+			behind(g, r, x, y + 1, barW);
+			return;
+		}
+		g.flush();
+		VanillaHud.bar(g, x, y + 1, barW, r.frac(), r.colour());
+		behind(g, r, x, y + 1, barW);
+		String v = r.value() == null || r.value().isEmpty() ? "" : " (" + r.value() + ")";
+		String l = IronManGui.fit(font, r.label().getString(), Math.max(10, w - font.width(v)));
+		g.drawString(font, l, x, y + 8, r.labelColour(), true);
+		g.drawString(font, IronManGui.fit(font, v, Math.max(0, w - font.width(l))), x + font.width(l), y + 8, r.valueColour(), true);
+	}
+
+	/** The bright corner at the top left of the words. */
+	private static void corner(GuiGraphics g, int infoX, int y0, int accent) {
+		g.fill(infoX - 3, y0, infoX + 37, y0 + 1, IronManGui.alpha(accent, 0.75f));
+		g.fill(infoX - 3, y0 + 1, infoX - 2, y0 + 8, IronManGui.alpha(accent, 0.75f));
 	}
 
 	/** The widest "Label (value)" of {@code rows}. */
@@ -518,10 +583,13 @@ public final class IronManVisorHud {
 		for (int i = 0; i < rects.size(); i++) {
 			Rect r = rects.get(i);
 			int c = tags.get(i).colour();
-			g.fill(r.x(), r.y(), r.x() + r.w(), r.y() + 11, 0x9A020A12);
-			g.fill(r.x(), r.y(), r.x() + 1, r.y() + 11, IronManGui.alpha(c, 0.95f));
-			g.fill(r.x() + 1, r.y() + 10, r.x() + r.w(), r.y() + 11, IronManGui.alpha(c, 0.25f));
-			g.drawString(font, texts[i], r.x() + 5, r.y() + 2, c, true);
+			String text = texts[i];
+			HudFlyIn.piece(g, HudFlyIn.Piece.PILL, i, r.x(), r.y(), r.w(), 11, c == IronManGui.RED || c == 0xFFFF9090, () -> {
+				g.fill(r.x(), r.y(), r.x() + r.w(), r.y() + 11, 0x9A020A12);
+				g.fill(r.x(), r.y(), r.x() + 1, r.y() + 11, IronManGui.alpha(c, 0.95f));
+				g.fill(r.x() + 1, r.y() + 10, r.x() + r.w(), r.y() + 11, IronManGui.alpha(c, 0.25f));
+				g.drawString(font, text, r.x() + 5, r.y() + 2, c, true);
+			});
 			bottom = Math.max(bottom, r.y() + 11);
 		}
 		return bottom;

@@ -2641,6 +2641,9 @@ public class IronManSentryEntity extends Entity {
 		if (!broken() || phase != PHASE_IDLE && (fall == null || !fall.rests()) || !isOwner(p) && (owner == null || !com.projecthero.mod.squad.Squads.areAllies(owner, p))) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.HulkbusterHealth.refusesRepairs(p)) {
+			return true; // (user) no repairs out of a Hulkbuster; it has said so
+		}
 		float max = IronManEnergy.maxIntegrity(suitId());
 		setIntegrity(Math.min(max, iron.is(net.minecraft.world.item.Items.IRON_BLOCK) ? com.projecthero.mod.ironman.crate.StandingSuitEntity.BLOCK_REPAIR
 				: com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR));

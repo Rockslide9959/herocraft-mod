@@ -242,6 +242,8 @@ public final class IronManArmoury {
 		switch (spec.suit()) {
 			case EraFour.BLEEDING_EDGE -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, BleedingEdgeArsenal.RACK_ID, BleedingEdgeArsenal::rack);
 			case EraFour.ENDO_SYM -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, EndoSymArsenal.VOLLEY_ID, EndoSymArsenal::volley);
+			case EraFour.MODEL_PRIME -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, ModelPrimeArsenal.GUN_ID, ModelPrimeArsenal::gun);
+			case EraFour.GODKILLER -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, GodkillerArsenal.REACTORS_ID, GodkillerArsenal::reactors);
 			default -> EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> rocket.test(p));
 		}
 	}

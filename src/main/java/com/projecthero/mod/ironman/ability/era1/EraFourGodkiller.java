@@ -96,7 +96,7 @@ public final class EraFourGodkiller {
 	}
 
 	static void init() {
-		EraOneMk3Moves.tap(FIST_ID, (p, suit, m) -> fist(p));
+		EraFourHold.key(SUIT, 2, FIST_ID, EraFourGodkiller::fist, GodkillerArsenal.STOMP_ID, GodkillerArsenal::stomp);
 		EraOneMk3Moves.tap(BEAM_ID, (p, suit, m) -> beam(p));
 		EraOneMk3Moves.tap(WARP_ID, (p, suit, m) -> warp(p));
 		EraOneMk3Moves.tap(DIVE_ID, (p, suit, m) -> dive(p));
@@ -125,6 +125,12 @@ public final class EraFourGodkiller {
 
 	private static boolean busy(S s) {
 		return s.fist > 0 || s.sword > 0 || s.beam > 0 || s.dive > 0;
+	}
+
+	/** Nothing slow is going on, here or in {@link GodkillerArsenal}. */
+	static boolean free(ServerPlayer p) {
+		S s = PLAYERS.get(p.getUUID());
+		return (s == null || !busy(s)) && EraFourHold.free(p);
 	}
 
 	// ================================================================== what it stores
@@ -168,7 +174,7 @@ public final class EraFourGodkiller {
 
 	private static boolean fist(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s) || !Nanites.can(p, FIST_NANITES, false)) {
+		if (!free(p) || !Nanites.can(p, FIST_NANITES, false)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.FIST, FIST_NANITES, FIST_TICKS, Vec3.ZERO);
@@ -199,7 +205,7 @@ public final class EraFourGodkiller {
 
 	private static boolean beam(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s) || !Nanites.can(p, BEAM_NANITES, true)) {
+		if (!free(p) || !Nanites.can(p, BEAM_NANITES, true)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.GOD_BEAM, BEAM_NANITES, BEAM_CHARGE + BEAM_PULSES * BEAM_EVERY + NaniteForm.GROW_TICKS, Vec3.ZERO);
@@ -265,7 +271,7 @@ public final class EraFourGodkiller {
 
 	private static boolean dive(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s)) {
+		if (!free(p)) {
 			return false;
 		}
 		s.dive = 1;
@@ -309,7 +315,7 @@ public final class EraFourGodkiller {
 
 	private static boolean sword(ServerPlayer p) {
 		S s = state(p);
-		if (busy(s) || !Nanites.can(p, SWORD_NANITES, false)) {
+		if (!free(p) || !Nanites.can(p, SWORD_NANITES, false)) {
 			return false;
 		}
 		EraFourCommon.form(p, NaniteForm.GREATSWORD, SWORD_NANITES, SWORD_TICKS, Vec3.ZERO);

@@ -5,6 +5,7 @@ import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourHold;
+import com.projecthero.mod.ironman.ability.era1.GodkillerArsenal;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -146,6 +147,98 @@ public final class EraFourWorld {
 		ArsenalEntity.add(p, a);
 	}
 
+	/** A bolt that does {@code grow} times its damage at the end of its way, and looks it. */
+	public static void pulse(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, float grow, int rgb) {
+		Shot s = new Shot();
+		s.speed = 2.0;
+		s.range = range;
+		s.damage = damage;
+		s.grow = grow;
+		shot(p, ArsenalEntity.PULSE, from, dir, s, rgb, 0.16f);
+	}
+
+	/** An arrow of light; a fully drawn one ({@code through}) goes on through everyone, with half the force each time. */
+	public static void arrow(ServerPlayer p, Vec3 from, Vec3 dir, double speed, double range, float damage, boolean through, float size, int rgb) {
+		Shot s = new Shot();
+		s.speed = speed;
+		s.range = range;
+		s.damage = damage;
+		s.pierce = through;
+		shot(p, ArsenalEntity.ARROW, from, dir, s, rgb, size);
+	}
+
+	private static ArsenalEntity still(ServerPlayer p, int kind, Vec3 at, int life, int rgb, double size) {
+		ArsenalEntity a = ArsenalEntity.make(p, kind, at, life);
+		a.look(rgb, -1, (float) size);
+		return ArsenalEntity.add(p, a);
+	}
+
+	/** How long the leg stands, and the beam from orbit burns, after they came down. */
+	public static final int LEG_STANDS = 14, COLUMN_BURNS = 16;
+
+	/** A giant's leg of light: it is on the ground after {@code fall} ticks (only a look). */
+	public static void leg(ServerPlayer p, Vec3 at, Vec3 way, int fall, int rgb) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.LEG, at, fall + LEG_STANDS);
+		a.face(way);
+		a.look(rgb, -1, fall);
+		ArsenalEntity.add(p, a);
+	}
+
+	/** A mark on the ground, and after {@code wait} ticks a beam out of the sky (only a look; it always burns {@link #COLUMN_BURNS}). */
+	public static void column(ServerPlayer p, Vec3 at, int wait, double radius, int rgb) {
+		still(p, ArsenalEntity.COLUMN, at, wait + COLUMN_BURNS, rgb, radius);
+	}
+
+	/** Two giant hands in front of the wearer (only a look). */
+	public static void hands(ServerPlayer p, int life, int rgb) {
+		on(p, ArsenalEntity.HANDS, p, life, rgb, 1f);
+	}
+
+	/** A great lance of light, through everyone in its way. */
+	public static void starLance(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, int rgb) {
+		Shot s = new Shot();
+		s.speed = 2.2;
+		s.range = range;
+		s.damage = damage;
+		s.width = 0.8;
+		s.pierce = true;
+		shot(p, ArsenalEntity.STAR_LANCE, from, dir, s, rgb, 2.6f);
+	}
+
+	/** A dark ball that presses the ground under it (only a look). */
+	public static void crush(ServerPlayer p, Vec3 at, int life, double radius) {
+		still(p, ArsenalEntity.CRUSH, at, life, 0x7A4BFF, radius);
+	}
+
+	/** A ring that runs out over the ground and hits everyone once. */
+	public static void shockRing(ServerPlayer p, Vec3 at, double radius, int ticks, float damage, int rgb) {
+		ArsenalEntity a = still(p, ArsenalEntity.SHOCK_RING, at, ticks, rgb, radius);
+		a.shot = new Shot();
+		a.shot.damage = damage;
+	}
+
+	/** A burning rock out of the sky onto {@code to}: {@code damage} in the middle, {@code splash} round it. It breaks nothing. */
+	public static void meteor(ServerPlayer p, Vec3 to, float damage, float splash, double radius) {
+		Shot s = new Shot();
+		s.speed = 1.6;
+		s.range = 28;
+		s.width = 0.6;
+		s.damage = damage;
+		s.splash = splash;
+		s.radius = radius;
+		Vec3 up = new Vec3(p.getRandom().nextDouble() - 0.5, 2.2, p.getRandom().nextDouble() - 0.5).normalize();
+		BlockHitResult roof = wall(p.serverLevel(), to.add(0, 0.5, 0), to.add(up.scale(24)), p); // under a roof it starts below it
+		Vec3 from = roof.getType() == HitResult.Type.MISS ? to.add(up.scale(24)) : roof.getLocation().subtract(up.scale(0.8));
+		shot(p, ArsenalEntity.FALLING, from, to.subtract(from), s, 0xFF8A30, 0.7f);
+	}
+
+	/** Golden lightning between two (only a look). */
+	public static void lightning(ServerPlayer p, Entity from, Entity to, int life) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.ARC, from.position(), life);
+		a.look(from.getId(), to.getId(), 2f);
+		ArsenalEntity.add(p, a);
+	}
+
 	/** Lightning along a wire from one to the other (only a look). */
 	public static void arc(ServerPlayer p, Entity from, Entity to, int life, boolean wire) {
 		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.ARC, from.position(), life);
@@ -170,7 +263,7 @@ public final class EraFourWorld {
 
 	static void tick(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
 		switch (a.kind()) {
-			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT, ArsenalEntity.SPIKE -> fly(a, level, p);
+			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT, ArsenalEntity.SPIKE, ArsenalEntity.PULSE, ArsenalEntity.ARROW, ArsenalEntity.STAR_LANCE, ArsenalEntity.FALLING -> fly(a, level, p);
 			case ArsenalEntity.BLOB -> {
 				if (a.homing == null) {
 					fly(a, level, p);
@@ -179,6 +272,21 @@ public final class EraFourWorld {
 				}
 			}
 			case ArsenalEntity.LIVING_BLADE -> livingBlade(a, level, p);
+			case ArsenalEntity.HANDS -> {
+				if (!GodkillerArsenal.handsOut(p)) {
+					a.discard();
+				} else {
+					a.setPos(p.getX(), p.getY(), p.getZ());
+				}
+			}
+			case ArsenalEntity.SHOCK_RING -> {
+				double r = a.size() * Math.min(1.0, (a.tickCount + 1.0) / a.life());
+				for (LivingEntity e : a.shot == null ? java.util.List.<LivingEntity>of() : EraOneMk34Access.around(p, a.position().add(0, 0.8, 0), r)) {
+					if (Math.abs(e.getY() - a.getY()) < 3 && a.hits.putIfAbsent(e.getId(), 1) == null && EraOneMk34Access.hit(p, e, a.shot.damage)) {
+						EraOneMk34Access.shove(e, a.position(), 1.1, 0.4);
+					}
+				}
+			}
 			case ArsenalEntity.SMOTHER, ArsenalEntity.TENDRIL, ArsenalEntity.AURA -> {
 				Entity e = level.getEntity(a.targetEntityId());
 				if (e == null || !e.isAlive() || a.kind() == ArsenalEntity.AURA && !EraFourHold.boosted(p) || a.kind() == ArsenalEntity.SMOTHER && !EndoSymArsenal.smothering(p)) {
@@ -195,7 +303,7 @@ public final class EraFourWorld {
 					a.setPos(from.getX(), from.getY(), from.getZ());
 				}
 			}
-			case ArsenalEntity.RAIL, ArsenalEntity.POP, ArsenalEntity.RAIN, ArsenalEntity.WAVES -> {
+			case ArsenalEntity.RAIL, ArsenalEntity.POP, ArsenalEntity.RAIN, ArsenalEntity.WAVES, ArsenalEntity.LEG, ArsenalEntity.COLUMN, ArsenalEntity.CRUSH -> {
 			}
 			default -> a.discard();
 		}
@@ -224,6 +332,10 @@ public final class EraFourWorld {
 			}
 			EraOneMk34Access.hit(p, e, damage);
 			EraOneMk34Access.shove(e, from, 0.4, 0.1);
+			if (a.kind() == ArsenalEntity.ARROW) { // half for whoever stands behind
+				damage *= 0.5f;
+				s.damage *= 0.5f;
+			}
 			if (!s.pierce) {
 				direct = e;
 				to = EraOneMk34Access.centre(e);

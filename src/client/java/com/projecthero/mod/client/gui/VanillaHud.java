@@ -74,6 +74,16 @@ public final class VanillaHud {
 		g.blitSprite(HOTBAR, 182, 22, 181, 0, x + w, y, 1, HEIGHT);
 	}
 
+	/** Slot {@code i}'s own share of {@link #strip}. */
+	static void stripCell(GuiGraphics g, int x, int y, int slots, int i) {
+		int a = i == 0 ? 0 : 1 + i * SLOT, b = 1 + (i + 1) * SLOT;
+		HudFlyIn.blend();
+		g.blitSprite(HOTBAR, 182, 22, a, 0, x + a, y, b - a, HEIGHT);
+		if (i == slots - 1) {
+			g.blitSprite(HOTBAR, 182, 22, 181, 0, x + b, y, 1, HEIGHT);
+		}
+	}
+
 	/**
 	 * Slot {@code i} of a strip at (x, y). {@code label}: the key, centred where an item would sit ({@code usable} false: dark grey,
 	 * {@code shifted}: yellow). {@code cooldown} / {@code other}: 0..1 left of the shown move's and the other move's cooldowns,
@@ -108,6 +118,7 @@ public final class VanillaHud {
 			g.pose().popPose();
 		}
 		if (active) {
+			HudFlyIn.blend();
 			g.blitSprite(SELECTION, x - 1 + i * SLOT, y - 1, 24, 23);
 		}
 	}
@@ -204,6 +215,7 @@ public final class VanillaHud {
 	 */
 	static void piece(GuiGraphics g, ResourceLocation sprite, int x, int y, int w, int from, int to, boolean hairline) {
 		int v = hairline ? 1 : 0, h = hairline ? 3 : 5;
+		HudFlyIn.blend();
 		for (int i = from; i < to;) {
 			boolean end = i >= w - 2;
 			int u = end ? 182 - (w - i) : i < 180 ? i : 2 + (i - 180) % 178;
@@ -332,7 +344,9 @@ public final class VanillaHud {
 				return this;
 			}
 			stripY = bottom - HEIGHT;
-			strip(g, x0, stripY, slots);
+			if (!HudFlyIn.on()) { // v0.18.11: while the HUD flies in, each key brings its own share of the strip
+				strip(g, x0, stripY, slots);
+			}
 			top = stripY;
 			last = 1;
 			return this;

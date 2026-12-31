@@ -254,6 +254,32 @@ public final class IronManSuitCall {
 				|| s.getItem() instanceof com.projecthero.mod.ironman.item.SuitCrateItem); // (what is carried goes on first, or a line says where)
 	}
 
+	/** v0.18.11: which suit a tap of H would bring, in {@link #tapH}'s order; "" when the list opens instead or it can't be told. */
+	public static String nextSuit(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.nano.NanoUnit.ready(player)) {
+			return com.projecthero.mod.ironman.nano.NanoUnit.SUIT;
+		}
+		String in = com.projecthero.mod.ironman.nanite.EraFourUnit.ready(player) ? com.projecthero.mod.ironman.nanite.EraFourUnit.suitIn(player) : null;
+		if (in == null && !EraThreeCall.anyParked(player)) {
+			in = SuitErrands.favourite(player);
+		}
+		if (in != null) {
+			return in;
+		}
+		if (com.projecthero.mod.ironman.extremis.ExtremisCall.comes(player)) {
+			return com.projecthero.mod.ironman.extremis.Extremis.SUIT;
+		}
+		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			List<com.projecthero.mod.ironman.entity.IronManSentryEntity> near = MicroRepeaterCall.sentries(player);
+			if (!near.isEmpty()) {
+				return near.get(0).suitId();
+			}
+		}
+		List<IronManSuitListPayload.Option> list = hOptions(player);
+		return list.size() == 1 || !list.isEmpty() && EraThreeCall.anyParked(player) && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)
+				? list.get(0).suitId() : "";
+	}
+
 	// ---------------- v0.14.27: send carried pieces back to a platform ----------------
 
 	/** The inventory (not worn) pieces of {@code suitId}, by type, with their inventory slot index. */

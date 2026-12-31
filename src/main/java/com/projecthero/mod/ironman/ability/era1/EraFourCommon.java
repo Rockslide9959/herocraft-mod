@@ -42,6 +42,7 @@ public final class EraFourCommon {
 			EndoSymArsenal.forget(p);
 			EraFourModelPrime.forget(p);
 			EraFourGodkiller.forget(p);
+			GodkillerArsenal.forget(p);
 		});
 	}
 
@@ -55,6 +56,7 @@ public final class EraFourCommon {
 		EndoSymArsenal.clear();
 		EraFourModelPrime.clear();
 		EraFourGodkiller.clear();
+		GodkillerArsenal.clear();
 	}
 
 	private static void serverTick(MinecraftServer server) {
@@ -77,6 +79,7 @@ public final class EraFourCommon {
 		EndoSymArsenal.tick(p);
 		EraFourModelPrime.tick(p);
 		EraFourGodkiller.tick(p);
+		GodkillerArsenal.tick(p);
 	}
 
 	/** Forms {@code kind} out of {@code nanites} for {@code ticks} (0 = until {@link #unform}). Check {@link Nanites#can} first. */
@@ -102,6 +105,7 @@ public final class EraFourCommon {
 		EndoSymArsenal.release(p);
 		EraFourModelPrime.release(p);
 		EraFourGodkiller.release(p);
+		GodkillerArsenal.release(p);
 		IronManArmoury.collapseShield(p);
 	}
 
