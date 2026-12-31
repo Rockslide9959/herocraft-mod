@@ -42,7 +42,11 @@ public final class EraFourModelPrime {
 	public static final String OVERLOAD_ID = "e4mk19_reactor_overload";
 	public static final String CAGE_ID = "e4mk19_light_cage";
 
-	public static final int PRIME = 0, WATER = 1, SPACE = 2, FIRE = 3, STEALTH = 4;
+	public static final int PRIME = 0, WATER = 1, SPACE = 2, FIRE = 3, STEALTH = 4, BUSTER = 5;
+	/** v0.18.11: the Hulkbuster form is slower and punches much harder. */
+	public static final double BUSTER_SPEED = -0.25, BUSTER_PUNCH = 0.8;
+	public static final float BUSTER_ENERGY_PER_SECOND = 8f;
+	private static final net.minecraft.resources.ResourceLocation BUSTER_MODIFIER = com.projecthero.mod.ProjectHeroMod.id("iron_man_prime_buster");
 	/** The synced form: {@link EraThreeCommon#lit} of this cell (no key has it). */
 	private static final int FORM_CELL = 9;
 	/** Above this height the Space form comes by itself. */
@@ -94,7 +98,8 @@ public final class EraFourModelPrime {
 	}
 
 	static void init() {
-		EraOneMk3Moves.tap(BLADES_ID, (p, suit, m) -> blades(p));
+		EraFourHold.key(SUIT, 2, BLADES_ID, EraFourModelPrime::blades, ModelPrimeArsenal.FISTS_ID, ModelPrimeArsenal::fists);
+		ModelPrimeArsenal.init();
 		EraOneMk3Moves.tap(STRIKE_ID, (p, suit, m) -> strike(p));
 		EraOneMk3Moves.tap(DASH_ID, (p, suit, m) -> dash(p));
 		EraOneMk3Moves.tap(HOOK_ID, (p, suit, m) -> hook(p));
@@ -155,11 +160,28 @@ public final class EraFourModelPrime {
 		return p.isUnderWater() ? WATER : p.getY() > SPACE_HEIGHT && !p.onGround() ? SPACE : PRIME;
 	}
 
+	/** Heavy: slower on foot, and every punch far harder. */
+	private static void heavy(ServerPlayer p, boolean on) {
+		var op = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+		var walk = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		var punch = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+		if (walk == null || punch == null || !on && !walk.hasModifier(BUSTER_MODIFIER)) {
+			return;
+		}
+		walk.removeModifier(BUSTER_MODIFIER);
+		punch.removeModifier(BUSTER_MODIFIER);
+		if (on) {
+			walk.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(BUSTER_MODIFIER, BUSTER_SPEED, op));
+			punch.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(BUSTER_MODIFIER, BUSTER_PUNCH, op));
+		}
+	}
+
 	private static void apply(ServerPlayer p, int form) {
 		int was = form(p);
 		if (was == form) {
 			return;
 		}
+		heavy(p, form == BUSTER);
 		EraThreeCommon.flag(p, SUIT, FORM_CELL, form == PRIME ? null : (long) form);
 		Vec3 c = EraOneMk34Access.chest(p);
 		p.serverLevel().sendParticles(LIGHT, c.x, c.y, c.z, 24, 0.4, 0.7, 0.4, 0);
@@ -186,6 +208,11 @@ public final class EraFourModelPrime {
 				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 260, 0, true, false, false));
 			}
 			case FIRE -> p.clearFire();
+			case BUSTER -> {
+				if (!IronManEnergy.drainRunning(p, SUIT, BUSTER_ENERGY_PER_SECOND)) {
+					s.byHand = PRIME;
+				}
+			}
 			case STEALTH -> {
 				if (!IronManEnergy.drainRunning(p, SUIT, STEALTH_ENERGY_PER_SECOND)) {
 					s.byHand = PRIME;
@@ -203,7 +230,7 @@ public final class EraFourModelPrime {
 	}
 
 	/** Any blow gives a stealthy suit away. */
-	private static void reveal(ServerPlayer p) {
+	static void reveal(ServerPlayer p) {
 		S s = state(p);
 		if (s.byHand == STEALTH) {
 			s.byHand = PRIME;
@@ -216,7 +243,7 @@ public final class EraFourModelPrime {
 	private static boolean blades(ServerPlayer p) {
 		S s = state(p);
 		long now = p.level().getGameTime();
-		if (s.restUntil > now || !Nanites.can(p, BLADES_NANITES, false)) {
+		if (s.restUntil > now || !EraFourHold.free(p) || !Nanites.can(p, BLADES_NANITES, false)) {
 			return false;
 		}
 		if (now > s.comboUntil) {
@@ -270,6 +297,11 @@ public final class EraFourModelPrime {
 				EraOneMk34Access.pose(p, IronManAbilityFx.MK1_FIRE_NOVA, 16);
 				level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.8, p.getZ(), 120, 0.6, 0.4, 0.6, 0.35);
 				burst(p, p.position(), STRIKE_RADIUS + 1.0, 100);
+			}
+			case BUSTER -> { // both fists into the ground
+				EraOneMk34Access.pose(p, IronManAbilityFx.MK2_POUND_SLAM, IronManAbilityFx.MK2_SLAM_TICKS);
+				EraOneMk34Access.groundRing(level, p.position(), STRIKE_RADIUS, 50);
+				burst(p, p.position(), STRIKE_RADIUS, 0);
 			}
 			case STEALTH -> { // from behind
 				if (t == null) {
@@ -496,6 +528,9 @@ public final class EraFourModelPrime {
 
 	static void tick(ServerPlayer p) {
 		boolean on = p.isAlive() && EraFourCommon.wearing(p, SUIT);
+		if (!on) {
+			heavy(p, false);
+		}
 		S s = PLAYERS.get(p.getUUID());
 		if (!on) {
 			if (s != null) {

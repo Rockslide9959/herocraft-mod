@@ -146,6 +146,26 @@ public final class EraFourWorld {
 		ArsenalEntity.add(p, a);
 	}
 
+	/** A bolt that does {@code grow} times its damage at the end of its way, and looks it. */
+	public static void pulse(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, float grow, int rgb) {
+		Shot s = new Shot();
+		s.speed = 2.0;
+		s.range = range;
+		s.damage = damage;
+		s.grow = grow;
+		shot(p, ArsenalEntity.PULSE, from, dir, s, rgb, 0.16f);
+	}
+
+	/** An arrow of light; a fully drawn one ({@code through}) goes on through everyone, with half the force each time. */
+	public static void arrow(ServerPlayer p, Vec3 from, Vec3 dir, double speed, double range, float damage, boolean through, float size, int rgb) {
+		Shot s = new Shot();
+		s.speed = speed;
+		s.range = range;
+		s.damage = damage;
+		s.pierce = through;
+		shot(p, ArsenalEntity.ARROW, from, dir, s, rgb, size);
+	}
+
 	/** Lightning along a wire from one to the other (only a look). */
 	public static void arc(ServerPlayer p, Entity from, Entity to, int life, boolean wire) {
 		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.ARC, from.position(), life);
@@ -170,7 +190,7 @@ public final class EraFourWorld {
 
 	static void tick(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
 		switch (a.kind()) {
-			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT, ArsenalEntity.SPIKE -> fly(a, level, p);
+			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT, ArsenalEntity.SPIKE, ArsenalEntity.PULSE, ArsenalEntity.ARROW -> fly(a, level, p);
 			case ArsenalEntity.BLOB -> {
 				if (a.homing == null) {
 					fly(a, level, p);
@@ -224,6 +244,10 @@ public final class EraFourWorld {
 			}
 			EraOneMk34Access.hit(p, e, damage);
 			EraOneMk34Access.shove(e, from, 0.4, 0.1);
+			if (a.kind() == ArsenalEntity.ARROW) { // half for whoever stands behind
+				damage *= 0.5f;
+				s.damage *= 0.5f;
+			}
 			if (!s.pierce) {
 				direct = e;
 				to = EraOneMk34Access.centre(e);
