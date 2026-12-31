@@ -5,9 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.darkseid.BeamDraw;
-import com.projecthero.mod.client.eyebeam.EyeBeamFx;
 import com.projecthero.mod.client.darkseid.EnergyTrailRenderer;
-import com.projecthero.mod.sentinel.entity.MasterMoldEntity;
 import com.projecthero.mod.sentinel.entity.SentinelDroneEntity;
 import com.projecthero.mod.sentinel.entity.SentinelEntity;
 import com.projecthero.mod.sentinel.entity.SentinelEntityTypes;
@@ -41,8 +39,8 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
  * {@code scratchpad/gen_sentinel_v0151.js} -- except the Sentinel, which since v0.15.3 is the user's Blockbench skin-rig
  * model ({@code scratchpad/gen_v0153_sentinel.js}); their eyes, emitters, thrusters and Master Mold's fabrication core
  * glow in the dark through their {@code _glowmask} textures. GeckoLib applies the SCALE attribute itself (Sentinel 1.75, Master
- * Mold 5.5), so nothing here rescales. The bolts use the Darkseid Raid's shared ribbon renderer; Master Mold's Purge Beam
- * is drawn from its synced beam state with the same two-pass glow/core geometry as the Omega Sweep.
+ * Mold 5.5), so nothing here rescales. The bolts use the Darkseid Raid's shared ribbon renderer; Master Mold
+ * has its own {@link MasterMoldRenderer} (v0.18.11).
  */
 public final class SentinelRenderers {
 	private SentinelRenderers() {
@@ -237,66 +235,5 @@ public final class SentinelRenderers {
 		Vec3 a = entity.shotFrom();
 		Vec3 b = entity.shotTo();
 		return frustum.isVisible(new AABB(a, b).inflate(0.5));
-	}
-
-	// ---------------------------------------------------------------- Master Mold
-
-	static final class MasterMoldRenderer extends GeoEntityRenderer<MasterMoldEntity> {
-		MasterMoldRenderer(EntityRendererProvider.Context context) {
-			super(context, new Model<>("master_mold") {
-				@Override
-				boolean headFree(MasterMoldEntity animatable) {
-					return !animatable.isDeadOrDying() && !animatable.isBusy();
-				}
-			});
-			this.shadowRadius = 2.6f;
-			addRenderLayer(new AutoGlowingGeoLayer<>(this));
-		}
-
-		@Override
-		protected float getDeathMaxRotation(MasterMoldEntity animatable) {
-			return 0.0f;
-		}
-
-		@Override
-		public void render(MasterMoldEntity entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light) {
-			super.render(entity, yaw, partialTick, poseStack, buffers, light);
-			byte beam = entity.beamState();
-			if (beam != 0 && !entity.isDeadOrDying()) {
-				renderBeam(entity, beam, partialTick, poseStack, buffers);
-			}
-		}
-
-		private void renderBeam(MasterMoldEntity entity, byte beam, float partialTick, PoseStack poseStack, MultiBufferSource buffers) {
-			Vec3 base = new Vec3(Mth.lerp(partialTick, entity.xo, entity.getX()), Mth.lerp(partialTick, entity.yo, entity.getY()),
-					Mth.lerp(partialTick, entity.zo, entity.getZ()));
-			Vec3 cam = entityRenderDispatcher.camera.getPosition().subtract(base);
-			PoseStack.Pose pose = poseStack.last();
-			Vec3 start = entity.beamOrigin().subtract(entity.position());
-			Vec3 end = entity.beamTarget().subtract(base);
-			if (beam == 2) {
-				// v0.18.11: the shared eye-beam look; the first state stays a thin aiming line
-				Vec3 eye = start.add(base), to = end.add(base);
-				EyeBeamFx.from(entity, 0, entity, EyeBeamFx.PURGE, new Vec3[] { eye }, null, EyeBeamFx.faceAt(to, to.subtract(eye).normalize()), 6f, 1f);
-				return;
-			}
-			float flicker = 0.85f + 0.15f * Mth.sin((entity.tickCount + partialTick) * 1.9f);
-			// all glow first, then all core -- interleaving the two buffers crashes (see BeamDraw#beam)
-			BeamDraw.beam(buffers.getBuffer(RenderType.debugQuads()), true, pose, start, end, cam, 0.05f, 0xFF3060, flicker * 0.6f);
-			BeamDraw.beam(buffers.getBuffer(RenderType.lightning()), false, pose, start, end, cam, 0.05f, 0xFF8090, flicker);
-		}
-
-		/** Don't cull the beam just because the body's box is off-screen. */
-		@Override
-		public boolean shouldRender(MasterMoldEntity entity, Frustum frustum, double camX, double camY, double camZ) {
-			if (super.shouldRender(entity, frustum, camX, camY, camZ)) {
-				return true;
-			}
-			if (entity.beamState() == 0) {
-				return false;
-			}
-			Vec3 tip = entity.beamTarget();
-			return frustum.isVisible(entity.getBoundingBox().minmax(new AABB(tip, tip)).inflate(1.0));
-		}
 	}
 }
