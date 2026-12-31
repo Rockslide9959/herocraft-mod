@@ -47,6 +47,7 @@ public class IronManQuickCallGameTests implements FabricGameTest {
 		final boolean floor;
 		final IronManSuitPlatformBlockEntity be;
 		int age = -1, flying = -1, suited = -1;
+		boolean ordered;
 
 		Sky(GameTestHelper h, GameType mode, int up, int away, boolean floor) {
 			this.h = h;
@@ -89,7 +90,21 @@ public class IronManQuickCallGameTests implements FabricGameTest {
 			}
 		}
 
+		/** The order goes out as soon as the far chunks really run (forcing them takes a few ticks); until then the player hangs where they are. */
 		void call() {
+			ordered = true;
+		}
+
+		private boolean running() {
+			for (int z = 0; z <= rack.getZ() - feet.getZ() + 16; z += 16) {
+				if (!h.getLevel().isPositionEntityTicking(feet.offset(0, 0, Math.min(z, rack.getZ() - feet.getZ())))) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private void order() {
 			String row = String.valueOf(com.projecthero.mod.ironman.suit.SuitStatus.row(p, SUIT));
 			boolean asked = SuitMenuOrders.one(p, SUIT, true);
 			h.assertTrue(asked && MicroRepeaterCall.active(p), "it sets off: " + asked + ", " + row + ", player at " + p.position() + ", platform at " + rack + ", "
@@ -99,8 +114,17 @@ public class IronManQuickCallGameTests implements FabricGameTest {
 
 		/** One tick of a player without a client: they fall unless something carries them. */
 		void tick() {
-			if (age < 0 || p.isRemoved()) {
+			if (p.isRemoved()) {
 				return;
+			}
+			if (age < 0) {
+				p.setPos(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+				p.setDeltaMovement(Vec3.ZERO);
+				p.fallDistance = 0f;
+				if (!ordered || !running()) {
+					return;
+				}
+				order();
 			}
 			age++;
 			if (!floor && !IronManFlight.isFlying(p)) {
@@ -213,7 +237,7 @@ public class IronManQuickCallGameTests implements FabricGameTest {
 			if (s.p.isRemoved()) {
 				return;
 			}
-			double up = jump[s.age % jump.length]; // jumping all the while
+			double up = jump[Math.max(0, s.age) % jump.length]; // jumping all the while
 			s.p.setPos(s.p.getX(), y + up, s.p.getZ());
 			s.p.setOnGround(up == 0);
 			h.assertTrue(s.flying < 0, "a jump never starts it");
