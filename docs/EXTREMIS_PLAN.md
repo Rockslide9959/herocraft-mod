@@ -33,7 +33,8 @@ Tap N: out of the skin / back in, about 1 s, usable in under a second in a fight
 | Resistance | III (60%) | IV (80%) |
 | Damage | normal | +25% |
 | Flies to him | normal | about 3x faster |
-| Heals him, repairs itself, also in a fight | no | yes |
+| Heals him, also in a fight | no | yes |
+| Repairs itself: 1% every 3.5 s, up to 60% | no | yes |
 | Flight | fast | fastest of all his suits |
 Diamond armour values, as all suits now.
 
@@ -113,7 +114,8 @@ The user: "I really really like this". Built from the approved previews (`claude
 - Scene `extremis_injection`: 10 s, skippable. He kneels, a crust of slabs closes over him from the ground up, glows through its cracks, bursts; orange veins on his skin fade at the end. `ExtremisSceneFx`; the slabs are worked out once.
 - `Extremis.active` = has it, no dampener or cuffs, no EMP in the last 8 s (Mk XII Blackout, the EMP Burst, Ultron Prime's Network Override). Only then:
   - 1 health every 2 s out of fights; in the Mk XVI 1 every second, in a fight every 2 s
-  - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125), 30 integrity a second, 8 in a fight
+  - the Mk XVI: Resistance IV (not while its plates are out), damage x1.25, flight x1.6 (32 / 86 / 125)
+  - it mends itself while worn: 1% of its integrity every 3.5 s, in a fight or not, only below 60% and never past it (the user's numbers, 2026-12-31; it was 30 a second, 8 in a fight). The rest is the Suit Platform's or iron's work
 
 ## Part 4: N (`ExtremisCall`, `Undersheath`)
 - N reaches the server as both edges of slot 8; held 9 ticks (0.45 s) is a hold. Without the virus N does nothing new; Shift+N stays Stark Gear.

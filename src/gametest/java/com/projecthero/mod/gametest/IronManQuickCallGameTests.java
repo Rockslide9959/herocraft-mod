@@ -90,7 +90,10 @@ public class IronManQuickCallGameTests implements FabricGameTest {
 		}
 
 		void call() {
-			h.assertTrue(SuitMenuOrders.one(p, SUIT, true) && MicroRepeaterCall.active(p), "it sets off");
+			String row = String.valueOf(com.projecthero.mod.ironman.suit.SuitStatus.row(p, SUIT));
+			boolean asked = SuitMenuOrders.one(p, SUIT, true);
+			h.assertTrue(asked && MicroRepeaterCall.active(p), "it sets off: " + asked + ", " + row + ", player at " + p.position() + ", platform at " + rack + ", "
+					+ (h.getLevel().getBlockEntity(rack) == be) + ", link " + Extremis.active(p));
 			age = 0;
 		}
 
