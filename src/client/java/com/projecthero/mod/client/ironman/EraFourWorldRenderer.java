@@ -28,6 +28,8 @@ final class EraFourWorldRenderer {
 			case ArsenalEntity.ARC -> arc(a, pose, buffers, at, cam, age, pt);
 			case ArsenalEntity.RAIL -> rail(a, pose, buffers, cam, age);
 			case ArsenalEntity.POP -> pop(a, pose, buffers, cam, age);
+			case ArsenalEntity.PULSE -> pulse(a, pose, buffers, cam, age);
+			case ArsenalEntity.ARROW -> arrow(a, pose, buffers, cam, age);
 			case ArsenalEntity.BLOB -> blob(a, pose, buffers, age, light);
 			case ArsenalEntity.LIVING_BLADE -> livingBlade(a, pose, buffers, cam, age, light);
 			case ArsenalEntity.SPIKE -> spike(a, pose, buffers, cam, age, light);
@@ -73,6 +75,35 @@ final class EraFourWorldRenderer {
 			BeamDraw.segment(g, last, at, at.add(0, 0.3, 0), cam, 0.03f, 0f, a.count(), (float) (1 - t) * fade, 0f);
 		}
 		SentryAgeDraw.ring(g, last.pose(), new Vec3(0, 0.05, 0), X, Z, 0.4, 1.1 + 0.1 * Math.sin(age * 0.4), 24, 0, a.count(), 0.4f * fade, a.count(), 0f);
+	}
+
+	// ---- light
+
+	private static void pulse(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		Vec3 f = way(a), u = across(f), v = u.cross(f);
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		PoseStack.Pose last = pose.last();
+		float k = Mth.clamp(age / a.life(), 0f, 1f);
+		double r = a.size() * (1 + 3.2 * k);
+		SentryAgeDraw.puff(g, last.pose(), Vec3.ZERO, cam, r * 2, a.count(), 0.6f);
+		SentryAgeDraw.ball(g, last.pose(), Vec3.ZERO, r * 0.6, 6, 12, 0xFFFFFF, 0.9f);
+		for (int i = 0; i < 3; i++) { // rings behind it, wider and wider
+			SentryAgeDraw.ring(g, last.pose(), f.scale(-0.35 * (i + 1) - r * 0.4 * i), u, v, r * (0.9 + 0.35 * i), r * (1.1 + 0.35 * i), 18, 0, a.count(), 0.8f - i * 0.2f, 0xFFFFFF, 0.4f);
+		}
+	}
+
+	private static void arrow(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		Vec3 f = way(a), u = across(f), v = u.cross(f);
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		PoseStack.Pose last = pose.last();
+		double s = a.size();
+		BeamDraw.segment(g, last, f.scale(-s), f.scale(s * 0.6), cam, 0.05f, 0.05f, 0xFFFFFF, 1f, 1f);
+		BeamDraw.segment(g, last, f.scale(-s - Math.min(5, age * 2)), f.scale(s * 0.6), cam, 0f, 0.14f, a.count(), 0f, 0.8f);
+		for (int i = 0; i < 4; i++) { // head and feathers
+			Vec3 w = i < 2 ? u.scale(i * 2 - 1) : v.scale(i * 2 - 5);
+			SentryAgeDraw.quad(g, last.pose(), f.scale(s * 0.95), f.scale(s * 0.55).add(w.scale(0.16)), f.scale(s * 0.62), f.scale(s * 0.62), a.count(), 0.95f);
+			SentryAgeDraw.quad(g, last.pose(), f.scale(-s), f.scale(-s * 1.15).add(w.scale(0.14)), f.scale(-s * 0.85).add(w.scale(0.14)), f.scale(-s * 0.7), a.count(), 0.8f);
+		}
 	}
 
 	// ---- liquid metal

@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourHold;
+import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
 import com.projecthero.mod.ironman.item.IronManItems;
@@ -37,6 +38,7 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static final String EDGE = EraFour.BLEEDING_EDGE;
 	private static final String ENDO = EraFour.ENDO_SYM;
+	private static final String PRIME = EraFour.MODEL_PRIME;
 	private static final int G = 2, Z = 4, V = 5;
 	private static final float HP = 400f;
 
@@ -273,5 +275,64 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 			h.assertTrue(EndoSymArsenal.loss(p) == EndoSymArsenal.ANGER_LOSS, "and loses more");
 			v(h, p, ArmourySpec.W_ES_SPIKE);
 		}, 30, 35.1, 35.1);
+	}
+
+	// ------------------------------------------------------------------ Mk XIX
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+	public void hulkbusterFists(GameTestHelper h) {
+		check(h, PRIME, ModelPrimeArsenal.FISTS_ID, 3, p -> EraFourHold.holdForTests(p, G, 10), 55, 58, 58);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void gunArm(GameTestHelper h) {
+		check(h, PRIME, ModelPrimeArsenal.GUN_ID, 4, p -> EraFourHold.holdForTests(p, Z, 10), 65, 54, 72);
+	}
+
+	/** Two bolts that have flown 3 or 4 of 48 blocks. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void pulseBolts(GameTestHelper h) {
+		check(h, PRIME, ArmourySpec.W_MP_PULSE, 3.5, p -> v(h, p, ArmourySpec.W_MP_PULSE), 35, 16, 21);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void energyLance(GameTestHelper h) {
+		check(h, PRIME, ArmourySpec.W_MP_LANCE, 4, p -> v(h, p, ArmourySpec.W_MP_LANCE), 35, 40, 40);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+	public void lightBowDrawn(GameTestHelper h) {
+		Mob[] behind = new Mob[1];
+		h.runAfterDelay(50, () -> h.assertTrue(Math.abs(lost(behind[0]) - 19f) < 0.6f, "half for the one behind: " + lost(behind[0])));
+		check(h, PRIME, ArmourySpec.W_MP_BOW, 4, p -> {
+			behind[0] = mob(h, p, 0, 6);
+			IronManArmoury.selectWeapon(p, ArmourySpec.W_MP_BOW);
+			AbilityRouter.handleInput(p, V, true);
+			h.runAfterDelay(28, () -> AbilityRouter.handleInput(p, V, false));
+		}, 55, 38, 38);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+	public void triBeam(GameTestHelper h) {
+		check(h, PRIME, ArmourySpec.W_MP_TRI, 4, p -> {
+			IronManArmoury.selectWeapon(p, ArmourySpec.W_MP_TRI);
+			AbilityRouter.handleInput(p, V, true);
+			h.runAfterDelay(26, () -> AbilityRouter.handleInput(p, V, false));
+		}, 45, 15, 45);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void theHulkbusterFormPunchesHarder(GameTestHelper h) {
+		ServerPlayer p = suited(h, PRIME);
+		double punch = p.getAttributeValue(Attributes.ATTACK_DAMAGE), walk = p.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		v(h, p, ArmourySpec.W_MP_BUSTER);
+		h.assertTrue(p.getAttributeValue(Attributes.ATTACK_DAMAGE) > punch * 1.7, "harder: " + punch + " " + p.getAttributeValue(Attributes.ATTACK_DAMAGE));
+		h.assertTrue(p.getAttributeValue(Attributes.MOVEMENT_SPEED) < walk * 0.8, "slower");
+		h.runAfterDelay(12, () -> {
+			v(h, p, ArmourySpec.W_MP_BUSTER);
+			h.assertTrue(p.getAttributeValue(Attributes.MOVEMENT_SPEED) > walk * 0.95, "and back");
+			h.getLevel().getServer().getPlayerList().remove(p);
+			h.succeed();
+		});
 	}
 }

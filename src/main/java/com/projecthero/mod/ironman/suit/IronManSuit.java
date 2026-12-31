@@ -61,6 +61,7 @@ public final class IronManSuit {
 	private final float flamethrowerHeatMultiplier; // scales the flamethrower heat gauge ceiling (1.5 = 50% bigger bar)
 	private final boolean coloredEntityGlow;     // the highlight toggle outlines ALL entities, coloured by type (hostile red / passive blue / player yellow)
 	// "changes 18"
+	private final float energyRegenPerSecond;    // worn Arc Reactor trickle (flat energy/second, per mark)
 	private final float flightDrainMultiplier;   // scales the tiered base flight energy cost (hover/walk/sprint/supersonic) for this mark
 	private final float flatFlightDrainPerSecond; // v0.14.30: > 0 replaces the tiered cost with one flat energy/sec for every kind of flight
 	// v0.11.12: per-mark Suit Platform regen override (-1 = use the generic 0.1%-of-pool/sec formula).
@@ -160,6 +161,7 @@ public final class IronManSuit {
 		this.ceilingFreeze = b.ceilingFreeze;
 		this.flamethrowerHeatMultiplier = b.flamethrowerHeatMultiplier;
 		this.coloredEntityGlow = b.coloredEntityGlow;
+		this.energyRegenPerSecond = b.energyRegenPerSecond;
 		this.flightDrainMultiplier = b.flightDrainMultiplier;
 		this.flatFlightDrainPerSecond = b.flatFlightDrainPerSecond;
 		this.platformEnergyPerSecondOverride = b.platformEnergyPerSecondOverride;
@@ -266,8 +268,7 @@ public final class IronManSuit {
 	public boolean ceilingFreeze() { return ceilingFreeze; }
 	public float flamethrowerHeatMultiplier() { return flamethrowerHeatMultiplier; }
 	public boolean coloredEntityGlow() { return coloredEntityGlow; }
-	/** v0.18.11 (user): worn, every reactor fills in the same time ({@code IronManEnergy.WORN_CHARGE_SECONDS}). */
-	public float energyRegenPerSecond() { return energyCapacity() / com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS; }
+	public float energyRegenPerSecond() { return energyRegenPerSecond; }
 	public float flightDrainMultiplier() { return flightDrainMultiplier; }
 	public float flatFlightDrainPerSecond() { return flatFlightDrainPerSecond; }
 	public float platformEnergyPerSecondOverride() { return platformEnergyPerSecondOverride; }
@@ -410,6 +411,7 @@ public final class IronManSuit {
 		private boolean ceilingFreeze = false;
 		private float flamethrowerHeatMultiplier = 1.0f;
 		private boolean coloredEntityGlow = false;
+		private float energyRegenPerSecond = 1.5f;
 		private float flightDrainMultiplier = 1.0f;
 		private float flatFlightDrainPerSecond = DEFAULT_FLIGHT_DRAIN_PER_SECOND; // v0.15.3: every mark
 		private float platformEnergyPerSecondOverride = -1f;
@@ -518,6 +520,8 @@ public final class IronManSuit {
 		/** "changes 17": the highlight toggle outlines every nearby entity, coloured by type
 		 *  (hostile = red, passive = blue, player = yellow) -- Mark 6 &amp; Mark 7. */
 		public Builder coloredGlow() { this.coloredEntityGlow = true; return this; }
+		/** "changes 18": worn Arc Reactor recharge for this mark, in energy per second. */
+		public Builder energyRegen(float perSecond) { this.energyRegenPerSecond = perSecond; return this; }
 		/** "changes 18": worn self-repair of integrity for this mark, in points per second (0 = platform only). */
 		/** "changes 18": scales the tiered base flight energy cost (hover 10/s, walk 20/s, sprint 30/s, supersonic 45/s). */
 		public Builder flightDrain(float multiplier) { this.flightDrainMultiplier = multiplier; return this; }

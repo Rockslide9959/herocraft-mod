@@ -129,6 +129,18 @@ Added for 0.18.11 (user: "they need more attacking moves and also more weapons i
 | C | Shield Throw: bounces between 5 enemies | 30 |
 | Shift+C | Light Cage: holds an enemy 3 s, then bursts | 32 |
 | V | Energy Shield (stops 300), Forms: Water, Space, Fire, Stealth | - |
+
+Added for 0.18.11 (user: "they need more attacking moves and also more weapons in the weapon wheel"; `ModelPrimeArsenal`, the held keys in `EraFourHold`). None breaks blocks:
+
+| Key | Move | Damage | Cooldown | Energy | Nanites lent |
+|---|---|---|---|---|---|
+| Hold G | Hulkbuster Fists: two slams, circle of 5 blocks in front | 22, 36 | 8.5 s | 26 | 180 |
+| Hold Z | Gun Arm: eight heavy pulse shots | 9 each, 4 next to it | 9.5 s | 24 | 100 |
+| V | Hulkbuster Form: punches 80% harder, 25% slower on foot | - | 0.5 s | 8 a second | - |
+| V | Pulse Bolts: two, stronger the further they fly | 8 to 24 each | 4.5 s | 14 | 40 |
+| V | Energy Lance: a line of 7 blocks, through raised shields | 40 | 6 s | 18 | 80 |
+| V | Light Bow: hold to draw (1 s), a full shot goes through a line, half the force each time | 12 to 38 | 3.5 s | 14 | 40 |
+| V | Tri-Beam: held, 3 s at most, each hand can take its own enemy | 2.5 x3, four times a second | 11 s | 16 a second | - |
 Changes form by itself where it needs to; the wheel picks one by hand.
 
 ### XX Godkiller

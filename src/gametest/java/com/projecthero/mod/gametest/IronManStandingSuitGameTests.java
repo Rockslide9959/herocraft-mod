@@ -169,7 +169,7 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void sixMinutesAwakeFiveMinutesOff(GameTestHelper h) {
+	public void asWornAwakeFiveMinutesOff(GameTestHelper h) {
 		for (String suit : new String[] { SUIT, SEVEN }) {
 			ServerPlayer p = suited(h, suit);
 			float cap = IronManEnergy.capacity(suit);
@@ -180,7 +180,7 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 				s.setMode(mode);
 				float was = s.reactorCharge();
 				s.idleTicksForTests(200);
-				float share = (s.reactorCharge() - was) / cap * com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS;
+				float share = (s.reactorCharge() - was) / IronManEnergy.standingEnergyPerSecond(suit, false);
 				// (on Defense it may be shooting at another test's monsters, which costs it)
 				boolean fights = mode == IronManSentryEntity.DEFENSIVE && !com.projecthero.mod.combat.HeroTargets.hostiles(h.getLevel(), p,
 						com.projecthero.mod.combat.HeroTargets.around(s.position(), 48)).isEmpty();

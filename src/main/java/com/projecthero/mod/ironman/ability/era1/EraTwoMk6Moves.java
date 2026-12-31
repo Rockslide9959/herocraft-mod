@@ -87,8 +87,9 @@ public final class EraTwoMk6Moves {
 	// ------------------------------------------------------------------ passives
 	/** Flight pick-up (the suit's flight acceleration; the Mk III's is 0.08): quicker take-off, tighter turns. */
 	public static final float FLIGHT_ACCELERATION = 0.11f;
-	/** Reactor. */
+	/** Reactor: 1400, +6 a second (the old Mk VI regen was 2.5) to feed the no-cooldown weapons. */
 	public static final float ENERGY_CAPACITY = 1400f;
+	public static final float ENERGY_REGEN_PER_SECOND = 6f;
 	/** Melee 8 (MeleeBonus, IronManSuits). */
 	public static final float MELEE = 8f;
 

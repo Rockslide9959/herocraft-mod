@@ -3,6 +3,7 @@ package com.projecthero.mod.client.ironman.nanite;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.HipBend;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
+import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.nanite.NaniteForm;
 
@@ -55,6 +56,25 @@ public final class NanitePose {
 				stand(m, w);
 			}
 			case NaniteForm.RAIL -> aimed(m, w, x, y, true);
+			case NaniteForm.BUSTER_FISTS -> slam(m, w, age, age < 13f ? ModelPrimeArsenal.FISTS_AT : ModelPrimeArsenal.FISTS_AGAIN_AT);
+			case NaniteForm.GUN_ARM -> {
+				float kick = age < 6 ? 0f : Math.max(0f, 1 - (age - 6) % ModelPrimeArsenal.GUN_EVERY / 3f) * 0.12f;
+				aimed(m, w, x - kick, y, true);
+			}
+			case NaniteForm.BOW -> { // the bow on the right arm, the left hand draws
+				float pull = Mth.clamp(age / ModelPrimeArsenal.BOW_FULL_TICKS, 0f, 1f);
+				set(m.rightArm, w, x, y - 0.1f, 0f);
+				set(m.leftArm, w, x + 0.15f, y + Mth.lerp(pull, 0.45f, 1.15f), 0f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, -0.25f - 0.2f * pull);
+				stand(m, w);
+			}
+			case NaniteForm.TRI_BEAM -> { // both palms and the chest on the aim
+				float shake = Mth.sin(ageInTicks * 2.6f) * 0.02f;
+				set(m.rightArm, w, x + shake, y - 0.12f, 0.12f);
+				set(m.leftArm, w, x - shake, y + 0.12f, -0.12f);
+				HipBend.pitch(m, w, -0.1f);
+				stand(m, w);
+			}
 			case NaniteForm.CLAWS -> { // left and right in turn, each from high outside to low inside
 				float n = (age - 4f) / EndoSymArsenal.CLAWS_EVERY + 1f;
 				boolean right = (int) Math.floor(n) % 2 == 0;

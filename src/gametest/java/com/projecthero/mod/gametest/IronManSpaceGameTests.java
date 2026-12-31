@@ -184,13 +184,13 @@ public class IronManSpaceGameTests implements FabricGameTest {
 		IronManEnergy.rechargeStep(p, MK8);
 		float sunny = IronManEnergy.energy(p, SUIT) - 500f;
 		EraTwoMk8Moves.sunOverrideForTests(false);
-		h.assertTrue(EraTwoMk8Moves.solarMultiplier(p) == 1f && !EraTwoMk8Moves.solarOn(p), "never slower than another suit at night");
+		h.assertTrue(EraTwoMk8Moves.solarMultiplier(p) == 0.5f && !EraTwoMk8Moves.solarOn(p), "x0.5 at night");
 		IronManEnergy.setEnergy(p, SUIT, 500f);
 		IronManEnergy.rechargeStep(p, MK8);
 		float night = IronManEnergy.energy(p, SUIT) - 500f;
 		EraTwoMk8Moves.sunOverrideForTests(null);
 		h.assertTrue(near(sunny, MK8.energyRegenPerSecond() * 2f), "one second of sun: +" + sunny);
-		h.assertTrue(near(night, MK8.energyRegenPerSecond()), "one second of night: +" + night);
+		h.assertTrue(near(night, MK8.energyRegenPerSecond() * 0.5f), "one second of night: +" + night);
 		// another suit is never touched by the solar cells
 		h.assertTrue(near(EraTwoMk8Moves.solarMultiplier(h.makeMockServerPlayerInLevel()), 1f), "no suit, no solar cells");
 		leave(h, p);
