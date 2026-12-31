@@ -77,7 +77,7 @@ public final class EraThreeCall {
 	}
 
 	/** Has {@code p} a suit parked in this dimension that this call could bring, however far? */
-	static boolean anyParked(ServerPlayer p) {
+	public static boolean anyParked(ServerPlayer p) {
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
 			if (comes(p, e.suitId()) && e.dimension() == p.level().dimension()) {
 				return true;
