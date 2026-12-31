@@ -814,7 +814,8 @@ public final class IronManSuitCallScreen extends Screen {
 			String home = IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.home").getString(), b.w() - 4);
 			g.drawString(font, home, b.x() + (b.w() - font.width(home)) / 2, b.y() + 2, !c.canGoHome() ? IronManGui.TEXT_MUTED : on ? IronManGui.CYAN : IronManGui.TEXT, false);
 			if (on) {
-				hits.add(new Hit(b, Component.translatable(c.canGoHome() ? "screen.projecthero.suit_call.order.home.hint" : "screen.projecthero.suit_call.why_long." + c.live.home()), () -> sendHome(c)));
+				hits.add(new Hit(b, Component.translatable(c.canGoHome() ? c.worn() && com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(c.suitId()) && com.projecthero.mod.ironman.extremis.Extremis.has(minecraft.player)
+						? "screen.projecthero.suit_call.order.home_back.hint" : "screen.projecthero.suit_call.order.home.hint" : "screen.projecthero.suit_call.why_long." + c.live.home()), () -> sendHome(c)));
 			}
 		}
 	}

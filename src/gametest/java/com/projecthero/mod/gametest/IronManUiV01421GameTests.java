@@ -358,7 +358,7 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		}
 		// v0.18.11: the bottom line, beside the Send home button when there can be one
 		String k = "screen.projecthero.suit_call.";
-		for (String why : new String[] { "take_off", "incomplete", "low_charge", "cant_fly", "blocked", "wrecked", "extremis", "busy" }) {
+		for (String why : new String[] { "take_off", "incomplete", "low_charge", "cant_fly", "blocked", "wrecked", "extremis", "busy", "gantry" }) {
 			helper.assertTrue(w(t(k + "why." + why)) <= IronManUiLayout.CARD_WORDS_W, "why not, beside the button: " + why);
 		}
 		for (String why : new String[] { "worn", "coming", "unknown", "unpack", "uplink", "wrecked", "take_off", "gantry", "incomplete", "low_charge", "other_dimension", "cant_fly",

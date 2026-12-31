@@ -121,11 +121,12 @@ public final class SuitMenuOrders {
 		return went;
 	}
 
-	/** How many went; the ones without a free platform by name in the chat, which has the room for it. */
+	/** How many went, and the ones without a free platform by name; in the chat too, which has the room for many. */
 	public static SuitSummon.Sent sendAllHome(ServerPlayer p) {
 		SuitSummon.Sent sent = SuitSummon.sendAllHome(p);
 		int stay = sent.noPlatform().size() + sent.other().size();
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu." + (stay > 0 ? "sent_some" : sent.went() > 0 ? "sent_all" : "sent_none"), sent.went(), stay)
+		p.displayClientMessage((sent.other().isEmpty() && stay > 0 ? Component.translatable("message.projecthero.ironman.menu.sent_some", sent.went(), names(sent.noPlatform()))
+				: Component.translatable("message.projecthero.ironman.menu." + (stay > 0 ? "sent_other" : sent.went() > 0 ? "sent_all" : "sent_none"), sent.went(), stay))
 				.withStyle(stay > 0 ? ChatFormatting.GOLD : ChatFormatting.AQUA), true);
 		tell(p, "no_platform", sent.noPlatform());
 		tell(p, "stayed", sent.other());
@@ -133,13 +134,17 @@ public final class SuitMenuOrders {
 		return sent;
 	}
 
+	private static Component names(List<String> suits) {
+		MutableComponent names = Component.empty();
+		for (int i = 0; i < suits.size(); i++) {
+			names.append(i == 0 ? "" : ", ").append(EraThreeCall.name(suits.get(i)));
+		}
+		return names;
+	}
+
 	private static void tell(ServerPlayer p, String key, List<String> suits) {
 		if (!suits.isEmpty()) {
-			MutableComponent names = Component.empty();
-			for (int i = 0; i < suits.size(); i++) {
-				names.append(i == 0 ? "" : ", ").append(EraThreeCall.name(suits.get(i)));
-			}
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu." + key, names).withStyle(ChatFormatting.GOLD), false);
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu." + key, names(suits)).withStyle(ChatFormatting.GOLD), false);
 		}
 	}
 }
