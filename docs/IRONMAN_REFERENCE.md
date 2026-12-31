@@ -169,8 +169,11 @@ notes below differ (nine inputs, one output, inputs consumed on completion), tha
 * **Access:** right-click without the Tony Stark power → **"You don't understand Stark technology."**
   and the interface does not open. `StarkFabricatorMenu.stillValid()` re-checks the power every tick,
   so it refuses a non-Tony-Stark player even if the screen were forced open.
-* **Automation guard:** the Fabricator only makes fabrication progress while a player **with the Tony
-  Stark power is within 6 blocks** — this blocks hopper/other automation by a non-Stark player.
+* **Automation guard:** only a player **with the Tony Stark power within 6 blocks** can start a job, which blocks
+  hopper/other automation by a non-Stark player. v0.18.11 (user: "Yes, keep crafting"): a started job goes on with nobody near while
+  its chunk ticks; it loads no chunks and never catches up. Credit (`TonyStark.recordSuitPiece`) goes to who pressed Fabricate
+  (saved `Starter`), away too; offline: `WorkbenchCredits` (overworld saved data) hands it over at the next join. A job without a
+  name: the nearest Tony Stark in range, else whoever takes the piece out (`Unclaimed`). A chat line tells a starter who is not in range.
 * **Energy (v0.17.2: removed).** The Workbench has no charge any more — no buffer, no cost, no gauge, and
   a Reactor Core / Arc Reactor is never inserted as fuel (an old save's `Energy` tag is ignored). The
   §3a / "changes 22" pacing notes below are history.
@@ -180,7 +183,7 @@ notes below differ (nine inputs, one output, inputs consumed on completion), tha
   stops it). `StarkFabricatorBlockEntity.tryStart` validates server-side (Tony Stark power, within 6
   blocks, nothing running, `StarkWorkbench.blocker` = recipe complete + blueprint + output room). Inputs
   are consumed on **completion** only, so Cancel, or a job whose inputs / blueprint / piece change
-  mid-build (it cancels itself), loses nothing. With no Tony Stark in range it pauses, keeping progress.
+  mid-build (it cancels itself), loses nothing.
 * **Fabrication time:** every recipe has a `timeTicks`; higher-tier = longer (servo motor 40t,
   repulsor 80t, helmet ~160t, chestplate ~240t). Progress, length and the selected piece sync via 3
   `ContainerData` ints; the desk's hologram job (suit, job item, progress, advancing, completion counter)

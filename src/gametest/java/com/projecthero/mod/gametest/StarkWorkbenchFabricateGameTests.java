@@ -180,7 +180,7 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void aJobPausesWhileNoTonyStarkIsNear(GameTestHelper helper) {
+	public void aJobGoesOnWhileNobodyIsNear(GameTestHelper helper) {
 		Bench b = bench(helper, 26);
 		alloyInGrid(b.be());
 		helper.assertTrue(b.be().tryStart(b.tony()) == null, "started");
@@ -188,10 +188,11 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		int at = b.be().progress();
 		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 15);
 		tick(helper, b, 20);
-		helper.assertTrue(b.be().running() && b.be().progress() == at && !b.be().advancing(), "paused, keeping its progress");
+		helper.assertTrue(b.be().running() && b.be().progress() == at + 20 && b.be().advancing(), "it keeps working");
+		b.be().cancel();
+		helper.assertTrue(b.be().tryStart(b.tony()) != null && !b.be().running(), "but nobody starts one from afar");
 		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 1.5);
-		tick(helper, b, 5);
-		helper.assertTrue(b.be().progress() == at + 5 && b.be().advancing(), "and carries on when Tony Stark comes back");
+		helper.assertTrue(b.be().tryStart(b.tony()) == null && b.be().running(), "back at the desk it starts");
 		helper.succeed();
 	}
 

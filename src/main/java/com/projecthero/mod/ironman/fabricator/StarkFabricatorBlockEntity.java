@@ -58,9 +58,10 @@ import net.minecraft.world.phys.AABB;
  * taken out of the slots. When the step ends, {@code taken} is dropped for its product in the same tick; Cancel, breaking
  * the block and a job that can't go on put {@code taken} back ({@link #giveBack}). It is saved with the block entity.
  *
- * <p>Operating restriction (spec section 6): it only makes progress while a player with the Tony Stark power is within
- * {@value #OPERATOR_RADIUS} blocks (it pauses, keeping its progress, while nobody is), and only such a player in range
- * can start it. That is what stops a player without the power from driving it with hoppers or other automation.
+ * <p>Who runs it: only a player with the Tony Stark power within {@value #OPERATOR_RADIUS} blocks can start a job (that is
+ * what stops hoppers or other automation from driving it). Once started it goes on with nobody near (user, v0.18.11), as
+ * long as the area is loaded; it never keeps an area loaded and never catches up on the time it was not. The credit for the
+ * finished pieces is the {@link #starter}'s, wherever they are ({@link WorkbenchCredits}).
  *
  * <p>The client draws the holograms ({@code StarkWorkbenchRenderer}) and the screen's progress from a small synced
  * {@link View} (never the inventory). The block entity lives on the main half of the two-block desk (or the one block of an
@@ -121,11 +122,13 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	private int waitCount;
 	private int waitMore;
 	private int waitCheck;
-	/** Who pressed Fabricate (credited with the piece when they are still in range at the end). */
+	/** Who pressed Fabricate: credited with the finished pieces, near or away, online or not. */
 	private UUID starter;
+	/** Finished pieces (item ids) nobody could be credited with: whoever with the power takes one out gets it. */
+	private final List<String> unclaimed = new ArrayList<>();
 	/** "changes 18": what the operator picked (0 = none, 1 = helmet, 2 = chest, 3 = legs, 4 = boots, 5 = the whole suit). */
 	private int selectedPiece;
-	/** Did the job make progress this tick (an operator in range)? */
+	/** Did the job make progress this tick? */
 	private boolean advancing;
 
 	// ---- v0.16.7 (user): the hologram job, synced to every client in range (not the inventory)
@@ -572,7 +575,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		return view().product();
 	}
 
-	/** Is the job advancing right now (synced: an operator is in range)? */
+	/** Is the job advancing right now (synced), not waiting for something? */
 	public boolean advancing() {
 		return level != null && level.isClientSide() ? clientView.advancing() : advancing;
 	}
@@ -694,13 +697,6 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			cancel(); // its blueprint was taken out: stop, giving back what the step had taken
 			return;
 		}
-		ServerPlayer operator = operator(level, pos);
-		if (operator == null) {
-			if (wasAdvancing) {
-				holoDirty = true; // paused: tell the clients so the hologram stops running the bar on
-			}
-			return;
-		}
 		if (maxProgress <= 0) { // waiting: look again now and then
 			if (--waitCheck > 0) {
 				return;
@@ -723,12 +719,12 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		}
 		progress = Math.min(maxProgress, progress + 1);
 		if (progress >= maxProgress) {
-			finishStep(level, pos, operator);
+			finishStep(level, pos);
 		}
 		setChanged();
 	}
 
-	private void finishStep(Level level, BlockPos pos, ServerPlayer operator) {
+	private void finishStep(Level level, BlockPos pos) {
 		int[] where = building ? OUTPUTS : SHELF;
 		int room = room(product, where) + (building ? 0 : room(product, TRAY));
 		if (room < product.getCount()) { // somebody filled it up meanwhile: hold the finished thing until there is room
@@ -761,7 +757,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		// mark lands, TonyStark.recordSuitPiece promotes the mark into builtSuits -- which is what
 		// unlocks the next mark's blueprint in the Blank Blueprint picker (linear progression).
 		if (out.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem armour) {
-			TonyStark.recordSuitPiece(operator, armour.suitId(), armour.getType());
+			credit(armour);
 		}
 		completions++;
 		doneItem = BuiltInRegistries.ITEM.getKey(out.getItem()).toString();
@@ -773,27 +769,50 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			made.clear();
 			nextStep(book);
 		} else {
+			tellStarter(out);
 			clearJob();
 		}
 		level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.2f);
 		level.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.45f, 1.6f);
 	}
 
-	/** The player driving the job: whoever pressed Fabricate if they are still in range, else any Tony Stark in range. */
-	private ServerPlayer operator(Level level, BlockPos pos) {
-		AABB box = new AABB(pos).inflate(OPERATOR_RADIUS);
-		ServerPlayer any = null;
-		for (Player player : level.getEntitiesOfClass(Player.class, box)) {
-			if (player instanceof ServerPlayer sp && TonyStark.hasPower(sp)) {
-				if (sp.getUUID().equals(starter)) {
-					return sp;
-				}
-				if (any == null) {
-					any = sp;
-				}
+	/** The piece counts as built by whoever pressed Fabricate; without a name (an old save) by the nearest Tony Stark, else by who takes it out. */
+	private void credit(com.projecthero.mod.ironman.item.IronManArmorItem armour) {
+		if (starter != null) {
+			WorkbenchCredits.give(level.getServer(), starter, armour.suitId(), armour.getType());
+			return;
+		}
+		ServerPlayer nearest = null;
+		for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(OPERATOR_RADIUS), TonyStark::hasPower)) {
+			if (nearest == null || player.distanceToSqr(worldPosition.getCenter()) < nearest.distanceToSqr(worldPosition.getCenter())) {
+				nearest = player;
 			}
 		}
-		return any;
+		if (nearest != null) {
+			TonyStark.recordSuitPiece(nearest, armour.suitId(), armour.getType());
+		} else {
+			unclaimed.add(id(armour));
+		}
+	}
+
+	/** {@code player} takes {@code stack} out of an output slot: a piece without a builder is theirs. */
+	void takenOut(Player player, ItemStack stack) {
+		if (player instanceof ServerPlayer sp && TonyStark.hasPower(sp) && stack.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem armour
+				&& unclaimed.remove(id(armour))) {
+			TonyStark.recordSuitPiece(sp, armour.suitId(), armour.getType());
+			setChanged();
+		}
+	}
+
+	/** The job is over: a chat line for whoever started it if they are online but not here to see it. */
+	private void tellStarter(ItemStack last) {
+		ServerPlayer player = starter == null ? null : level.getServer().getPlayerList().getPlayer(starter);
+		if (player == null || player.level() == level && new AABB(worldPosition).inflate(OPERATOR_RADIUS).contains(player.position())) {
+			return;
+		}
+		var suit = wholeSuit ? com.projecthero.mod.ironman.suit.IronManSuits.byId(activeSuit) : null;
+		player.displayClientMessage(Component.translatable("message.projecthero.stark_workbench.ready_away",
+				suit == null ? last.getHoverName() : Component.translatable(suit.nameKey())).withStyle(net.minecraft.ChatFormatting.AQUA), false);
 	}
 
 	private static Item itemById(String id) {
@@ -874,6 +893,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	public void clearContent() {
 		items.clear();
 		taken.clear();
+		unclaimed.clear();
 		clearJob();
 	}
 
@@ -933,6 +953,8 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	 */
 	private void loadJob(CompoundTag tag, HolderLookup.Provider registries) {
 		clearJob();
+		unclaimed.clear();
+		tag.getList("Unclaimed", Tag.TAG_STRING).forEach(t -> unclaimed.add(t.getAsString()));
 		if (!tag.contains("Job")) {
 			return;
 		}
@@ -1024,6 +1046,11 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		ContainerHelper.saveAllItems(tag, items, registries);
 		tag.putInt("Progress", progress);
 		tag.putInt("MaxProgress", maxProgress);
+		if (!unclaimed.isEmpty()) {
+			ListTag list = new ListTag();
+			unclaimed.forEach(s -> list.add(StringTag.valueOf(s)));
+			tag.put("Unclaimed", list);
+		}
 		if (!activeRecipeId.isEmpty()) {
 			CompoundTag j = new CompoundTag();
 			j.putString("Target", activeRecipeId);

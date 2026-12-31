@@ -35,7 +35,7 @@ import net.minecraft.world.item.ItemStack;
  * owned / buildable / locked state of a suit and its four pieces (from the synced {@link TonyStarkState}, so the client
  * screen and the server agree), the normalised stat bars, and the Fabricate button (v0.17.2; was Build): load the selected
  * piece's blueprint and materials from the player's inventory into the machine, then start the job
- * ({@link StarkFabricatorBlockEntity#tryStart}), which only advances while a Tony Stark is near. {@link #decide} is the
+ * ({@link StarkFabricatorBlockEntity#tryStart}), which then goes on by itself, near or away. {@link #decide} is the
  * one rule for "why can Fabricate not run", shared by the greyed button (client) and the server.
  */
 public final class StarkWorkbench {

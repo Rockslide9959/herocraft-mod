@@ -467,8 +467,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 		// what is going on, and how long it takes
 		boolean waits = running && !v.waiting().isEmpty();
-		boolean paused = running && !waits && !v.advancing();
-		String time = waits || paused ? "" : running ? Component.translatable(T + "time_left", SuitBuildTimes.text(menu.ticksLeft())).getString()
+		String time = waits ? "" : running ? Component.translatable(T + "time_left", SuitBuildTimes.text(menu.ticksLeft())).getString()
 				: targets.isEmpty() || done || act == Act.GRID ? "" : Component.translatable(T + "time", SuitBuildTimes.text(choiceTicks)).getString();
 		int tw = (int) Math.ceil(font.width(time) * SMALL);
 		if (tw > 0) {
@@ -477,9 +476,9 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		int colour;
 		Component say;
 		if (running) {
-			colour = waits || paused ? IronManGui.ORANGE : IronManGui.GOLD;
-			say = paused ? Component.translatable(T + "paused") : jobLine(v);
-			if (v.piece() > 0 && !paused && (v.whole() || !showingJob())) {
+			colour = waits ? IronManGui.ORANGE : IronManGui.GOLD;
+			say = jobLine(v);
+			if (v.piece() > 0 && (v.whole() || !showingJob())) {
 				Component which = showingJob() ? pieceName(v.piece()) : Component.literal(suitName(v.suit()).getString() + " " + pieceName(v.piece()).getString());
 				say = Component.translatable(T + "job_of", which, say);
 			}
@@ -543,7 +542,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			Rect gr = IronManUiLayout.fabGoal();
 			chip(g, goal, x + gr.x(), y + gr.y(), gr.w(), now);
 		}
-		VanillaBars.bar(g, x + r.x() + 2, y + IronManUiLayout.FAB_LINE_BAR_Y, r.w() - 4, running ? menu.jobFraction() : 0f, waits || paused ? IronManGui.ORANGE : IronManGui.CYAN);
+		VanillaBars.bar(g, x + r.x() + 2, y + IronManUiLayout.FAB_LINE_BAR_Y, r.w() - 4, running ? menu.jobFraction() : 0f, waits ? IronManGui.ORANGE : IronManGui.CYAN);
 		Chip under = chipAt(mx, my);
 		if (under != null) {
 			pendingTip = chipTip(under);

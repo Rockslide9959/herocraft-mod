@@ -736,6 +736,25 @@ public final class EasySuitHarness {
 			shot(j[2] + "_6_done");
 			close();
 		}
+		// walks away in the middle: it goes on, and a chat line says it is ready
+		empty();
+		give("mark_iii", 1, 1);
+		open();
+		pick("mark_iii");
+		click(IronManUiLayout.fabTab(0));
+		click(IronManUiLayout.fabBuild());
+		hold(20);
+		close();
+		run(() -> Minecraft.getInstance().options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.FULL));
+		run(() -> server(p -> p.teleportTo(p.serverLevel(), o.getX() + 0.5, o.getY(), o.getZ() + 22.5, 180f, 0f)));
+		hold(40);
+		run(() -> server(p -> System.out.println("[TIMES] away, running " + be(p).running() + " " + be(p).progress())));
+		hold(480);
+		run(() -> server(p -> System.out.println("[TIMES] away at the end, running " + be(p).running())));
+		shot("away_ready_line");
+		run(() -> Minecraft.getInstance().options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.HIDDEN));
+		run(() -> look(0.3, -0.35, 1.7));
+		hold(20);
 		empty();
 		give("hulkbuster_2", 2, 1);
 		open();
