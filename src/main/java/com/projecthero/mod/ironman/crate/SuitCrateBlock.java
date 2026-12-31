@@ -144,6 +144,9 @@ public class SuitCrateBlock extends BaseEntityBlock {
 			tell(player, "message.projecthero.ironman.era1.crate_empty", ChatFormatting.GOLD);
 			return false;
 		}
+		if (com.projecthero.mod.ironman.HulkbusterHealth.refusesRepairs(player)) {
+			return false;
+		}
 		if (CrateSuitUp.busy(be)) {
 			tell(player, "message.projecthero.ironman.era1.crate_busy", ChatFormatting.GOLD);
 			return false;

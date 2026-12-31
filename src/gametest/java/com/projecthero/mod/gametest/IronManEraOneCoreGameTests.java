@@ -126,7 +126,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 				"mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20")), "the Fabricator build order follows it");
 		h.assertTrue("mark_v".equals(IronManItems.prerequisiteSuit("mark_2")) && "mark_4".equals(IronManItems.prerequisiteSuit("mark_v"))
 				&& "mark_2".equals(IronManItems.prerequisiteSuit("mark_6")), "blueprint prerequisites follow the order");
-		float[] integ = { 600, 700, 900, 1000, 800 }; // v0.17.7 (user, one armour system): no absorb share on any suit
+		float[] integ = { 900, 1000, 1100, 1200, 1000 }; // v0.17.7 (user, one armour system): no absorb share on any suit
 		float[] cap = { 600, 800, 1200, 1200, 1000 };
 		float[] melee = { 6, 6, 7, 6, 6 }; // v0.17.7 (user): melee N (MeleeBonus)
 		String[] names = { "Mk I Cave-Forged", "Mk II Golden Avenger", "Mk III Classic", "Mk IV Hydro", "Mk V Stealth" };

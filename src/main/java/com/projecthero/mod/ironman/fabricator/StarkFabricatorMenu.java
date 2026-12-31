@@ -79,6 +79,7 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 			boolean shelf = slot >= StarkFabricatorBlockEntity.SHELF[0];
 			boolean tray = contains(StarkFabricatorBlockEntity.TRAY, slot);
 			boolean blueprint = slot == StarkFabricatorBlockEntity.BLUEPRINT_SLOT;
+			boolean output = contains(StarkFabricatorBlockEntity.OUTPUTS, slot);
 			addSlot(new Slot(container, slot, at[i][0], at[i][1]) {
 				@Override
 				public boolean mayPlace(ItemStack stack) {
@@ -88,6 +89,14 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 				@Override
 				public boolean isActive() {
 					return shelf ? shelfShown : !tray || !shelfShown;
+				}
+
+				@Override
+				public void onTake(Player player, ItemStack stack) {
+					if (output && StarkFabricatorMenu.this.container instanceof StarkFabricatorBlockEntity be) {
+						be.takenOut(player, stack);
+					}
+					super.onTake(player, stack);
 				}
 			});
 		}
@@ -242,6 +251,7 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 			if (!moveItemStackTo(stack, invStart, invEnd, true)) {
 				return ItemStack.EMPTY;
 			}
+			slot.onTake(player, result.copy());
 		} else {
 			// player inventory -> fabricator (blueprint to blueprint slot, else inputs)
 			if (stack.getItem() instanceof BlueprintItem) {

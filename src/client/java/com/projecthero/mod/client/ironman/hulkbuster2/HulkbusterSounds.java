@@ -62,6 +62,10 @@ final class HulkbusterSounds {
 	}
 
 	static void play(AbstractClientPlayer p, HulkbusterBuildView.Watch w, HulkbusterClip.Cue cue, boolean up) {
+		play(p.clientLevel, p.position(), w, cue, up);
+	}
+
+	static void play(net.minecraft.client.multiplayer.ClientLevel level, Vec3 feet, HulkbusterBuildView.Watch w, HulkbusterClip.Cue cue, boolean up) {
 		Voice v = voice(cue.slot());
 		SoundEvent s = v == null ? null : up ? v.on() : v.off();
 		if (s == null) {
@@ -71,14 +75,14 @@ final class HulkbusterSounds {
 		float[] j = c.joint(w.near(cue.at()), cue.bone());
 		boolean sky = j == null || j[1] > 80f; // what is still far up is heard from above, not from out of earshot
 		Vec3 at = sky ? new Vec3(0, 8, 0) : HulkbusterBuildView.fromFeet(j, w.build.yaw());
-		float pitch = v.pitch() * (w.build.rush() != 0L ? 1.12f : 1f) * (0.97f + p.getRandom().nextFloat() * 0.06f);
-		sound(p, at, s, v.volume() * cue.volume() * (up ? 1f : 0.75f), pitch);
+		float pitch = v.pitch() * (w.build.rush() != 0L ? 1.12f : 1f) * (0.97f + level.random.nextFloat() * 0.06f);
+		sound(level, feet, at, s, v.volume() * cue.volume() * (up ? 1f : 0.75f), pitch);
 		if (up && "helmet_part".equals(cue.slot()) && c.cues.stream().noneMatch(o -> o.slot().equals(cue.slot()) && o.at() < cue.at())) {
-			sound(p, at, IronManSuitUpSounds.HB_HELMET, 0.9f, pitch); // the whole helmet; its last clunk is the faceplate's
+			sound(level, feet, at, IronManSuitUpSounds.HB_HELMET, 0.9f, pitch); // the whole helmet; its last clunk is the faceplate's
 		} else if (up && "power_up".equals(cue.slot())) {
-			sound(p, at, IronManSuitUpSounds.REACTOR_HUM, 0.7f, 0.8f);
+			sound(level, feet, at, IronManSuitUpSounds.REACTOR_HUM, 0.7f, 0.8f);
 		} else if (up && "stamp".equals(cue.slot())) {
-			sound(p, at, IronManSounds.POD_LAND, 0.9f, 0.6f);
+			sound(level, feet, at, IronManSounds.POD_LAND, 0.9f, 0.6f);
 		}
 	}
 
@@ -87,11 +91,11 @@ final class HulkbusterSounds {
 		Voice v = voice(slot);
 		SoundEvent s = v == null ? null : on ? v.on() : v.off();
 		if (s != null) {
-			sound(p, at.subtract(p.position()), s, v.volume(), v.pitch());
+			sound(p.clientLevel, p.position(), at.subtract(p.position()), s, v.volume(), v.pitch());
 		}
 	}
 
-	private static void sound(AbstractClientPlayer p, Vec3 at, SoundEvent s, float volume, float pitch) {
-		p.clientLevel.playLocalSound(p.getX() + at.x, p.getY() + at.y, p.getZ() + at.z, s, SoundSource.PLAYERS, volume, pitch, false);
+	private static void sound(net.minecraft.client.multiplayer.ClientLevel level, Vec3 feet, Vec3 at, SoundEvent s, float volume, float pitch) {
+		level.playLocalSound(feet.x + at.x, feet.y + at.y, feet.z + at.z, s, SoundSource.PLAYERS, volume, pitch, false);
 	}
 }

@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.cinematic.CinematicClient;
+import com.projecthero.mod.client.shangchi.SkyRings;
 import com.projecthero.mod.incursion.GateTimes;
 import com.projecthero.mod.incursion.IncursionItems;
 import com.projecthero.mod.incursion.latveria.LatveriaScenes;
@@ -143,11 +144,11 @@ public final class IncursionClient {
 		return com.projecthero.mod.incursion.hold.HoldRules.lastDay(total);
 	}
 
-	static int remaining() {
+	public static int remaining() {
 		return remaining;
 	}
 
-	static int total() {
+	public static int total() {
 		return MachineClient.running() ? 0 : total;
 	}
 
@@ -311,6 +312,7 @@ public final class IncursionClient {
 			if (g > .06f && OverheadEarth.of(!there).ready()) {
 				l.alpha = 1;
 				OverheadEarth.of(!there).draw(ctx, l, day, fog(), mc.level.getRainLevel(partial), mc.level.getGameTime() + partial);
+				SkyRings.draw(ctx, l.away, day, mc.level.getRainLevel(partial), partial); // Shang-Chi's, against it
 				return;
 			}
 			pending = l;
@@ -322,6 +324,9 @@ public final class IncursionClient {
 		if (pending != null) {
 			OverheadEarth.of(!there).draw(ctx, pending, day, fog(), mc.level.getRainLevel(partial), mc.level.getGameTime() + partial);
 			pending = null;
+		}
+		if (scene == null) {
+			SkyRings.draw(ctx, 150, day, mc.level.getRainLevel(partial), partial); // the last of them, when it has gone meanwhile
 		}
 	}
 

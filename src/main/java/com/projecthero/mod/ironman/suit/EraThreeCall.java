@@ -371,7 +371,7 @@ public final class EraThreeCall {
 	/** Can't this suit come off whoever has it and to {@code p} (then a line has said why)? */
 	public static boolean refuses(ServerPlayer p, IronManSentryEntity s) {
 		double distance = s.position().distanceTo(p.position());
-		boolean parts = MicroRepeaterCall.may(p, s.suitId()) && MicroRepeaterCall.callable(s.suitId());
+		boolean parts = MicroRepeaterCall.may(p, s.suitId());
 		String why = refusal(s, distance);
 		if (parts && s.integrity() > 0f) {
 			if (MicroRepeaterCall.refuseLowPower(p, s.suit(), s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())), distance)) {

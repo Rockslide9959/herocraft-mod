@@ -66,10 +66,24 @@ public class StarkAttacheItem extends Item {
 		if (level.isClientSide()) {
 			return InteractionResultHolder.success(stack);
 		}
+		if (player instanceof ServerPlayer sp && AttacheRepair.use(sp, stack)) { // v0.18.11: broken: iron first
+			return InteractionResultHolder.success(stack);
+		}
 		if (player instanceof ServerPlayer sp && EraOneAttache.beginUnfold(sp, hand)) {
 			return InteractionResultHolder.success(stack);
 		}
 		return InteractionResultHolder.fail(stack);
+	}
+
+	/** v0.18.11 (user): Iron Ingots on the cursor, clicked on the case, mend the suit in it. */
+	@Override
+	public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, net.minecraft.world.inventory.Slot slot, net.minecraft.world.inventory.ClickAction action,
+			Player player, net.minecraft.world.entity.SlotAccess access) {
+		if (!slot.allowModification(player) || !AttacheRepair.click(player, stack, other, action == net.minecraft.world.inventory.ClickAction.SECONDARY)) {
+			return false;
+		}
+		slot.setChanged();
+		return true;
 	}
 
 	@Override
@@ -83,6 +97,10 @@ public class StarkAttacheItem extends Item {
 			int integ = Math.round(100f * IronManEnergy.stackIntegrity(ref, suitId) / Math.max(1f, suit.maxIntegrity()));
 			int en = Math.round(100f * IronManEnergy.stackEnergy(ref, suitId) / Math.max(1f, suit.energyCapacity()));
 			tooltip.add(Component.translatable("item.projecthero.suit_crate.status", integ, en).withStyle(ChatFormatting.DARK_AQUA));
+			if (AttacheRepair.room(stack) > 0) {
+				boolean broken = AttacheRepair.broken(stack);
+				tooltip.add(Component.translatable("item.projecthero.stark_attache." + (broken ? "broken" : "iron")).withStyle(broken ? ChatFormatting.RED : ChatFormatting.GRAY));
+			}
 		} else {
 			tooltip.add(Component.translatable("item.projecthero.stark_attache.empty").withStyle(ChatFormatting.GRAY));
 		}

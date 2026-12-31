@@ -1,5 +1,7 @@
 package com.projecthero.mod.incursion.hold;
 
+import java.util.UUID;
+
 import com.projecthero.mod.ProjectHeroMod;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -7,6 +9,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11: what travels while somebody holds up the other Earth. */
 public final class HoldPayloads {
@@ -28,6 +31,32 @@ public final class HoldPayloads {
 	public record Shake(float much) implements CustomPacketPayload {
 		public static final Type<Shake> TYPE = new Type<>(ProjectHeroMod.id("incursion_hold_shake"));
 		static final StreamCodec<RegistryFriendlyByteBuf, Shake> CODEC = StreamCodec.composite(ByteBufCodecs.FLOAT, Shake::much, Shake::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * To everybody in his world, however far off: Shang-Chi's rings are up against the other Earth, or come down again.
+	 *
+	 * @param at    where he stands
+	 * @param since the game time he began at
+	 * @param push  how hard it pushes back, 0 to 1
+	 */
+	public record Sky(UUID who, boolean up, Vec3 at, float yaw, int colour, long since, float push, float losing) implements CustomPacketPayload {
+		public static final Type<Sky> TYPE = new Type<>(ProjectHeroMod.id("incursion_hold_rings"));
+		static final StreamCodec<RegistryFriendlyByteBuf, Sky> CODEC = StreamCodec.of((b, s) -> {
+			b.writeUUID(s.who);
+			b.writeBoolean(s.up);
+			b.writeVec3(s.at);
+			b.writeFloat(s.yaw);
+			b.writeInt(s.colour);
+			b.writeVarLong(s.since);
+			b.writeFloat(s.push);
+			b.writeFloat(s.losing);
+		}, b -> new Sky(b.readUUID(), b.readBoolean(), b.readVec3(), b.readFloat(), b.readInt(), b.readVarLong(), b.readFloat(), b.readFloat()));
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -63,6 +92,7 @@ public final class HoldPayloads {
 	static void register() {
 		PayloadTypeRegistry.playS2C().register(State.TYPE, State.CODEC);
 		PayloadTypeRegistry.playS2C().register(Shake.TYPE, Shake.CODEC);
+		PayloadTypeRegistry.playS2C().register(Sky.TYPE, Sky.CODEC);
 		PayloadTypeRegistry.playC2S().register(Act.TYPE, Act.CODEC);
 		PayloadTypeRegistry.playC2S().register(Answer.TYPE, Answer.CODEC);
 	}

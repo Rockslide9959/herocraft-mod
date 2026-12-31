@@ -89,10 +89,13 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, suit);
 		Mob m = mob(h, p, 0, z);
 		float before = IronManEnergy.energy(p, suit), cost = IronManComicKit.energyCost(move);
+		float[] low = { before }; // (it fills up again while the test waits)
+		h.onEachTick(() -> low[0] = Math.min(low[0], IronManEnergy.energy(p, suit)));
 		fire.accept(p);
+		low[0] = Math.min(low[0], IronManEnergy.energy(p, suit));
 		h.runAfterDelay(wait, () -> {
 			h.assertTrue(lost(m) >= least - 0.6 && lost(m) <= most + 0.6, move + " did " + lost(m) + ", not " + least + " to " + most);
-			h.assertTrue(cost == 0f || IronManEnergy.energy(p, suit) < before - cost * 0.4f, move + " cost no energy");
+			h.assertTrue(cost == 0f || low[0] < before - cost * 0.4f, move + " cost no energy");
 			h.assertFalse(TonyStark.abilityReady(p, suit, move), move + " has no cooldown");
 			h.assertTrue(Nanites.borrowed(p) == 0f, move + " keeps nanites: " + Nanites.borrowed(p));
 			for (int x = 0; x < 8; x++) {

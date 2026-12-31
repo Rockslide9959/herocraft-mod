@@ -121,6 +121,19 @@ public final class EraFourUnit {
 		return out;
 	}
 
+	/** v0.18.11 Extremis: a suit that came flying in its unit; {@link #unfold} lets it out. */
+	public static void put(ServerPlayer p, List<ItemStack> pieces) {
+		p.setAttached(ModAttachments.ERA_FOUR_UNIT, List.copyOf(pieces));
+		show(p, idle(p));
+	}
+
+	/** v0.18.11 Extremis: the unit leaves with the suit in it. */
+	public static List<ItemStack> take(ServerPlayer p) {
+		List<ItemStack> out = empty(p);
+		show(p, Clip.IDLE);
+		return out;
+	}
+
 	private static void show(ServerPlayer p, Clip c) {
 		if (!c.equals(clip(p))) {
 			p.setAttached(ModAttachments.ERA_FOUR_CLIP, c);
@@ -189,7 +202,9 @@ public final class EraFourUnit {
 		p.setAttached(ModAttachments.ERA_FOUR_UNIT, List.copyOf(in));
 		TonyStark.setActiveSuit(p, "");
 		p.containerMenu.broadcastChanges();
-		say(p, "folded_era4", ChatFormatting.AQUA);
+		if (!com.projecthero.mod.ironman.extremis.EveryMark.homeward(p)) {
+			say(p, "folded_era4", ChatFormatting.AQUA);
+		}
 		return true;
 	}
 
@@ -221,6 +236,16 @@ public final class EraFourUnit {
 	}
 
 	// ------------------------------------------------------------------ every tick
+
+	/** v0.18.11: a suit that lay where its wearer died goes back on their chest as its unit. False when there is one there already. */
+	public static boolean takeIn(ServerPlayer p, List<ItemStack> suit) {
+		if (has(p) || NanoUnit.has(p) || running(p) || !TonyStark.hasPower(p)) {
+			return false;
+		}
+		p.setAttached(ModAttachments.ERA_FOUR_UNIT, suit.stream().map(ItemStack::copy).toList());
+		show(p, idle(p));
+		return true;
+	}
 
 	/** From {@code IronManSuitTicker}, for every player. */
 	public static void tick(ServerPlayer p) {
@@ -285,14 +310,14 @@ public final class EraFourUnit {
 
 	// ------------------------------------------------------------------ death
 
-	/** As for worn armour: keepInventory keeps it in, else the pieces drop here (a Curse of Vanishing takes its piece). Public for the gametests. */
+	/** keepInventory keeps it in, else the pieces come back in the inventory (v0.18.11, user) (a Curse of Vanishing takes its piece). Public for the gametests. */
 	public static void onDeath(ServerPlayer p) {
 		if (!has(p) || p.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
 			return;
 		}
 		for (ItemStack s : empty(p)) {
 			if (!EnchantmentHelper.has(s, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-				p.drop(s, true, false);
+				com.projecthero.mod.ironman.gear.KeptOnDeath.keep(p, s);
 			}
 		}
 	}

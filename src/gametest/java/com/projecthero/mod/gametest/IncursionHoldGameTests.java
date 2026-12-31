@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.event.boss.BossTargets;
+import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hulk.data.HulkState;
 import com.projecthero.mod.incursion.Incursion;
 import com.projecthero.mod.incursion.IncursionState;
@@ -16,13 +17,23 @@ import com.projecthero.mod.incursion.hold.Holding;
 import com.projecthero.mod.incursion.other.OtherEarth;
 import com.projecthero.mod.kryptonian.data.KryptonianState;
 import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.shangchi.RingSky;
+import com.projecthero.mod.shangchi.ShangAbilityManager;
+import com.projecthero.mod.shangchi.ShangAnim;
+import com.projecthero.mod.shangchi.ShangChi;
+import com.projecthero.mod.shangchi.rings.Ring;
+import com.projecthero.mod.shangchi.rings.RingShape;
+import com.projecthero.mod.shangchi.rings.Rings;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /** v0.18.11: holding up the other Earth: who, where, how fast the days pass, every step of difficulty and every way it ends. */
 public class IncursionHoldGameTests implements FabricGameTest {
@@ -191,6 +202,93 @@ public class IncursionHoldGameTests implements FabricGameTest {
 			d.server.getPlayerList().remove(d);
 			Holding.serverTick(h.getLevel().getServer());
 			h.assertTrue(Holding.count() == 0 && st.pace == 1, "gone from the server: the days pass as always");
+		});
+	}
+
+	/** Shang-Chi with his rings, on the ground under the open sky, looking up. */
+	private static ServerPlayer rings(GameTestHelper h) {
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		h.assertTrue(ShangChi.grant(p) && ShangChi.giveRings(p), "the rings are his");
+		BlockPos at = h.absolutePos(new BlockPos(4, 2, 4));
+		p.moveTo(at.getX() + .5, h.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()), at.getZ() + .5, 0, -60);
+		p.setOnGround(true);
+		return p;
+	}
+
+	private static int inTheSky(ServerPlayer p) {
+		int n = 0;
+		for (int i = 0; i < 10; i++) {
+			Ring r = Rings.peek(p).ring(i);
+			n += r.mode() == Ring.SHAPE && r.shape() == RingShape.SKY ? 1 : 0;
+		}
+		return n;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "incursion_hold")
+	public void theTenRingsHoldItUpFromTheGround(GameTestHelper h) {
+		lastDay(h, st -> {
+			ServerPlayer p = rings(h);
+			p.setXRot(0);
+			h.assertFalse(Holding.begin(p), "not without looking up");
+			p.setXRot(-60);
+			BlockPos roof = p.blockPosition().above(4);
+			h.getLevel().setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState());
+			h.assertFalse(Holding.begin(p), "not under a roof");
+			h.getLevel().setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
+			p.setOnGround(false);
+			h.assertFalse(Holding.begin(p), "not in the air");
+			p.setOnGround(true);
+			st.remaining = Incursion.DAY + 1;
+			h.assertFalse(Holding.begin(p), "not before the last day");
+			st.remaining = Incursion.DAY / 2;
+			Rings.take(p, 1, 0).forEach(i -> Rings.shoot(p, i, 0, 40, 0, () -> p.getEyePosition().add(0, 9, 0), null));
+			h.assertTrue(Rings.onArms(p) == 9 && !Holding.begin(p), "not while a ring is out");
+			Rings.reset(p);
+
+			h.assertTrue(Holding.begin(p) && st.pace == .5f, "he holds it, and the days pass half as fast");
+			h.assertTrue(p.hasAttached(Holding.HOLDS) && inTheSky(p) == 10 && Rings.onArms(p) == 0, "all ten are up there: " + inTheSky(p));
+			h.assertTrue(ShangChi.peek(p).anim == ShangAnim.SKY_HOLD, "with his arms up");
+			for (AbilitySlot s : AbilitySlot.values()) {
+				ShangAbilityManager.handle(p, s, true);
+				ShangAbilityManager.handle(p, s, false);
+			}
+			for (int i = 0; i < 30; i++) {
+				Holding.serverTick(p.server);
+				ShangChi.tick(p);
+			}
+			h.assertTrue(Holding.holds(p) && inTheSky(p) == 10 && ShangChi.peek(p).anim == ShangAnim.SKY_HOLD, "no move of his works meanwhile");
+
+			h.assertTrue(thrown(p), "without strength it is over");
+			h.assertTrue(Holding.rest(p) == Holding.RESTS && ShangChi.peek(p).anim == ShangAnim.SKY_FALL, "he goes down on one knee and has to rest");
+			h.assertTrue(inTheSky(p) == 0 && !RingSky.up(p), "nothing is left up there");
+			for (int i = 0; i < 10; i++) {
+				h.assertTrue(Rings.peek(p).ring(i).mode() == Ring.BACK, "ring " + i + " is on its way home");
+			}
+			p.server.getPlayerList().remove(p);
+
+			ServerPlayer q = rings(h);
+			h.assertTrue(Holding.begin(q), "another one");
+			Rings.reset(q); // whatever took them
+			Holding.serverTick(q.server);
+			h.assertFalse(Holding.holds(q), "without rings up there nothing holds it");
+			q.server.getPlayerList().remove(q);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theTenRingsComeHomeFromTheSky(GameTestHelper h) {
+		ServerPlayer p = rings(h);
+		h.assertTrue(RingSky.start(p), "up they go");
+		h.onEachTick(() -> ShangChi.tick(p));
+		h.runAfterDelay(40, () -> {
+			h.assertTrue(inTheSky(p) == 10, "all ten stay up there");
+			RingSky.end(p, false);
+			h.assertTrue(Rings.onArms(p) == 0, "they don't jump home");
+			h.succeedWhen(() -> {
+				h.assertTrue(Rings.onArms(p) == 10 && Rings.peek(p).shapes().isEmpty(), "all ten are on his arms again: " + Rings.onArms(p));
+				p.server.getPlayerList().remove(p);
+			});
 		});
 	}
 

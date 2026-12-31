@@ -89,6 +89,11 @@ public final class NanoUnit {
 		return out;
 	}
 
+	/** v0.18.11 Extremis: the unit leaves with the suit in it. */
+	public static List<ItemStack> take(ServerPlayer p) {
+		return empty(p);
+	}
+
 	private static void show(ServerPlayer p, NanoClip clip) {
 		if (!clip.equals(NanoClip.of(p))) {
 			p.setAttached(ModAttachments.NANO_CLIP, clip);
@@ -232,14 +237,14 @@ public final class NanoUnit {
 
 	// ------------------------------------------------------------------ death
 
-	/** As for worn armour: keepInventory keeps it on, else the pieces drop here (a Curse of Vanishing takes its piece). Public for the gametests. */
+	/** keepInventory keeps it on, else the pieces come back in the inventory (v0.18.11, user) (a Curse of Vanishing takes its piece). Public for the gametests. */
 	public static void onDeath(ServerPlayer p) {
 		if (!has(p) || p.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
 			return;
 		}
 		for (ItemStack s : empty(p)) {
 			if (!EnchantmentHelper.has(s, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-				p.drop(s, true, false);
+				com.projecthero.mod.ironman.gear.KeptOnDeath.keep(p, s);
 			}
 		}
 	}
