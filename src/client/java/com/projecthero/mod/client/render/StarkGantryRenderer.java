@@ -8,7 +8,7 @@ import com.projecthero.mod.client.ironman.IronManInnerFrame;
 import com.projecthero.mod.client.ironman.IronManPlates;
 import com.projecthero.mod.ironman.gantry.GantryArms;
 import com.projecthero.mod.ironman.gantry.GantryArms.Arm;
-import com.projecthero.mod.ironman.gantry.GantryArms.Work;
+import com.projecthero.mod.ironman.gantry.GantryFilm;
 import com.projecthero.mod.ironman.gantry.GantryTimeline;
 import com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock;
 import com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity;
@@ -121,8 +121,8 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			return;
 		}
 		GantryTimeline.Plan plan = be.plan();
-		float time = level.getGameTime() + partialTick;
-		float f = be.frameAt(partialTick);
+		boolean own = level.getEntity(be.playerEntity()) instanceof Player pl && IronManGantryPlates.armsRound(pl) != GantryTimeline.SIDEWAYS;
+		GantryFilm.Moment film = IronManGantryPlates.moment(be, partialTick, own ? 0.34 : GantryTimeline.SIDEWAYS);
 		BlockPos pos = be.getBlockPos();
 		int light = LevelRenderer.getLightColor(level, pos.above());
 		Direction facing = be.facing();
@@ -139,10 +139,9 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			open = true;
 			BlockPos h = ring[i];
 			drawPanel(pose, blocks, sp, h.getX() - pos.getX(), h.getZ() - pos.getZ(), h.getX() - pos.getX(), h.getZ() - pos.getZ(),
-					GantryTimeline.panel(i, f, plan), LevelRenderer.getLightColor(level, h.above()));
+					GantryFilm.panel(i, film.t, plan, be.held()), LevelRenderer.getLightColor(level, h.above()));
 		}
-		float lift = GantryTimeline.lift(f, plan);
-		drawLift(pose, blocks, sp, lift, light);
+		drawLift(pose, blocks, sp, film.lift * GantryTimeline.LIFT, light);
 
 		// ---- the arms and the parts (the wearer's frame) ----
 		float theta = 180f - facing.toYRot();
@@ -151,35 +150,22 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		pose.translate(0.5, 1.0, 0.5);
 		pose.mulPose(Axis.YP.rotationDegrees(theta));
 		if (open) {
-			float trays = GantryTimeline.trays(f, plan, be.swapping(), be.swappedIn());
 			drawPit(pose, blocks, sp, light);
-			drawTrays(pose, blocks, sp, plan, trays, light);
-			drawStowed(be, level, partialTick, pose, buffers, trays, light);
+			drawTrays(pose, blocks, sp, film, light);
+			drawStowed(be, level, partialTick, pose, buffers, film, light);
 		}
-		boolean own = level.getEntity(be.playerEntity()) instanceof Player pl && IronManGantryPlates.armsRound(pl) != GantryTimeline.OUT_Y;
-		Work w = new Work(plan, f, own ? 0.34 : GantryTimeline.OUT_Y);
 		bakeArmParts();
-		List<Vec3> sparks = new ArrayList<>();
-		if (GantryTimeline.rise(f, plan) > 0f) {
-			VertexConsumer arms = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM_TEXTURE));
-			for (Arm a : GantryArms.arms(w, sparks)) {
-				if (a.shoulder().y > GantryArms.SHOULDER_DOWN + 0.001) {
-					drawMast(pose, arms, light, a.foot(), a.shoulder());
-					drawArm(pose, arms, light, a);
-				}
+		VertexConsumer arms = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM_TEXTURE));
+		for (Arm a : GantryArms.arms(film)) {
+			if (a.shoulder().y > GantryArms.SHOULDER_DOWN + 0.001) {
+				drawMast(pose, arms, light, a.foot(), a.shoulder());
+				drawArm(pose, arms, light, a);
 			}
 		}
 		if (open && plan.has(GantryTimeline.CHEST)) {
-			drawRings(pose, buffers, light, w);
+			drawRing(pose, buffers, light, film);
 		}
-		for (Vec3 s : sparks) {
-			if (level.random.nextFloat() < 0.35f) {
-				Vec3 at = origin.add(rotY(s, theta));
-				level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, (level.random.nextFloat() - 0.5f) * 0.12f,
-						level.random.nextFloat() * 0.08f, (level.random.nextFloat() - 0.5f) * 0.12f);
-			}
-		}
-		if (GantryTimeline.hatch(f, plan) > 0.95f && level.getGameTime() >= be.pitMist + 5 || be.pitMist > level.getGameTime()) {
+		if (GantryFilm.trays(film.t, plan) > 0.95f && level.getGameTime() >= be.pitMist + 5 || be.pitMist > level.getGameTime()) {
 			be.pitMist = level.getGameTime();
 			// a little mist out of the machinery
 			int[] at = GantryTimeline.RING[level.random.nextInt(GantryTimeline.RING.length)];
@@ -276,49 +262,53 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		}
 	}
 
-	/** The two arm rings: a square steel collar round each arm with a lit inner edge. */
-	private static void drawRings(PoseStack pose, MultiBufferSource buffers, int light, Work w) {
-		float[] r = GantryTimeline.ring(w.t(), w.plan());
-		if (r == null) {
+	/** The ring that runs up round his chest and down again: two hoops turning against each other, on four rods. */
+	private static void drawRing(PoseStack pose, MultiBufferSource buffers, int light, GantryFilm.Moment film) {
+		float up = GantryFilm.ring(film.t), trays = GantryFilm.trays(film.t, film.plan), floor = -film.lift * GantryTimeline.LIFT * GantryFilm.B;
+		float y = Mth.lerp(up, floor - 14f, 16.5f) - 9f * (1f - trays), bottom = floor - 16f;
+		if (y < bottom + 0.5f) {
 			return;
 		}
-		for (int s = -1; s <= 1; s += 2) {
-			Vec3 c = w.ring(s);
-			double[] a = GantryTimeline.armPoint(s > 0, 0, w.round()), b = GantryTimeline.armPoint(s > 0, 10, w.round());
-			Vec3 along = new Vec3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-			pose.pushPose();
-			align(pose, c, c.add(GantryArms.nlerp(new Vec3(0, -1, 0), along, r[0])));
-			VertexConsumer vc = IronManInnerFrame.steel(buffers);
-			float in = 0.205f, out = 0.275f, h = 0.075f;
-			PoseStack.Pose p = pose.last();
-			collar(p, vc, light, in, out, h, 56, 16, 64, 20);
-			// four clamp blocks at the corners
-			for (int i = 0; i < 4; i++) {
-				float x = (i & 1) == 0 ? -out : out, y = (i & 2) == 0 ? -out : out;
-				IronManInnerFrame.box(p, vc, light, x - 0.045f, y - 0.045f, -0.11f, x + 0.045f, y + 0.045f, 0.11f, 56, 20, 60, 24);
-			}
-			boolean at = r[0] > 0.98f;
-			VertexConsumer lampVc = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM_TEXTURE));
-			// the status lamps' lit texels, round the inside
-			for (int i = 0; i < 4; i++) {
+		float turn = Mth.clamp(film.t - 6.8f, 0f, 1.6f) * 170f;
+		pose.pushPose();
+		pose.translate(0, film.lift * GantryTimeline.LIFT, 0);
+		pose.scale(1f / GantryFilm.B, 1f / GantryFilm.B, 1f / GantryFilm.B);
+		VertexConsumer steel = IronManInnerFrame.steel(buffers);
+		for (int hoop = 0; hoop < 2; hoop++) {
+			for (int i = 0; i < 16; i++) {
+				if (i % 8 == 0) {
+					continue;
+				}
 				pose.pushPose();
-				pose.mulPose(Axis.ZP.rotationDegrees(90f * i));
-				pose.translate(0, -in - 0.004, 0);
-				pose.mulPose(Axis.YP.rotationDegrees(90f));
-				pose.translate(0, 0, -in);
-				pose.scale(0.7f, 0.5f, in * 2f / (6f / 16f));
-				lamp.render(pose, lampVc, at ? LightTexture.FULL_BRIGHT : light, OverlayTexture.NO_OVERLAY);
+				segment(pose, i, hoop, turn, y);
+				IronManInnerFrame.box(pose.last(), steel, light, -0.55f, -0.5f, -2.35f, 0.55f, 0.5f, 2.35f, 56, hoop == 0 ? 16 : 20, 64, hoop == 0 ? 20 : 24);
 				pose.popPose();
 			}
-			pose.popPose();
 		}
+		if (up > 0.02f) {
+			for (int i = 0; i < 4; i++) {
+				float x = (i & 1) == 0 ? -8.6f : 8.6f, z = (i & 2) == 0 ? -8.6f : 8.6f;
+				IronManInnerFrame.box(pose.last(), steel, light, x - 0.5f, bottom, z - 0.5f, x + 0.5f, y, z + 0.5f, 56, 16, 60, 20);
+			}
+		}
+		VertexConsumer lit = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+		Sprites sp = new Sprites();
+		tint = BLUE;
+		for (int hoop = 0; hoop < 2; hoop++) {
+			for (int i = 0; i < 16; i += 8) {
+				pose.pushPose();
+				segment(pose, i, hoop, turn, y);
+				box(pose, lit, -0.55f, -0.6f, -2.35f, 0.55f, 0.6f, 2.35f, sp.plain, 0f, 0f, 1f, 1f, sp.plain, LightTexture.FULL_BRIGHT);
+				pose.popPose();
+			}
+		}
+		tint = -1;
+		pose.popPose();
 	}
 
-	private static void collar(PoseStack.Pose p, VertexConsumer vc, int light, float in, float out, float h, int u0, int v0, int u1, int v1) {
-		IronManInnerFrame.box(p, vc, light, -out, in, -h, out, out, h, u0, v0, u1, v1);
-		IronManInnerFrame.box(p, vc, light, -out, -out, -h, out, -in, h, u0, v0, u1, v1);
-		IronManInnerFrame.box(p, vc, light, -out, -in, -h, -in, in, h, u0, v0, u1, v1);
-		IronManInnerFrame.box(p, vc, light, in, -in, -h, out, in, h, u0, v0, u1, v1);
+	private static void segment(PoseStack pose, int i, int hoop, float turn, float y) {
+		pose.mulPose(Axis.YP.rotationDegrees(i * 22.5f + (hoop == 0 ? turn : -turn)));
+		pose.translate(11.6f, y + hoop * 1.5f, 0f);
 	}
 
 	// ---------------- the floor parts (block-atlas quads) ----------------
@@ -424,29 +414,62 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		tint = -1;
 	}
 
-	/** The small lifts the suit's parts stand on; {@code up} 0 = under the pit's floor. */
-	private static void drawTrays(PoseStack pose, VertexConsumer vc, Sprites sp, GantryTimeline.Plan plan, float up, int light) {
-		float floor = (float) MAST_FOOT, y = GantryTimeline.TRAY - (1f - up) * 0.1f;
-		if (y < floor + 0.02f) {
-			return;
-		}
-		for (double[] d : GantryTimeline.TRAYS) {
-			if (!plan.has((int) d[4])) {
+	private static final int HAZARD = 0xFFC49628, BLACK = 0xFF282A32;
+
+	/** The striped trays the suit's parts lie on, each on its own ram, and the two sledges that push the boots onto his feet. */
+	private static void drawTrays(PoseStack pose, VertexConsumer vc, Sprites sp, GantryFilm.Moment film, int light) {
+		GantryTimeline.Plan plan = film.plan;
+		float floor = -film.lift * GantryTimeline.LIFT * GantryFilm.B, bottom = floor - 15.9f;
+		pose.pushPose();
+		pose.translate(0, film.lift * GantryTimeline.LIFT, 0);
+		pose.scale(1f / GantryFilm.B, 1f / GantryFilm.B, 1f / GantryFilm.B);
+		for (GantryFilm.Part p : GantryFilm.PARTS) {
+			if (p.arm < 0 || !GantryFilm.in(p, plan)) {
 				continue;
 			}
-			for (int s = 1; s >= (d[3] > 0 ? -1 : 1); s -= 2) {
-				float x = (float) d[0] * s, z = (float) d[1], r = (float) d[2];
-				box(pose, vc, x - r, y - 0.03f, z - r * 0.8f, x + r, y, z + r * 0.8f, sp.pit, 0f, 0f, 1f, 0.12f, sp.side, light);
-				box(pose, vc, x - 0.06f, floor, z - 0.06f, x + 0.06f, y - 0.03f, z + 0.06f, sp.side, 0.3f, 0f, 0.5f, 0.2f, sp.side, light);
+			org.joml.Vector3f c = GantryFilm.tray(p, film.t, plan, film.lift);
+			float half = p.name.equals("backR") ? 4.6f : Math.max(p.h.x + 0.8f, 2.6f), mid = p.name.equals("backR") ? c.x - 2f : c.x;
+			tray(pose, vc, sp, mid, c.y - p.h.y - 0.5f, c.z, half, Math.max(p.h.z + 0.9f, 2.2f), bottom, light);
+		}
+		if (plan.has(GantryTimeline.FEET)) {
+			float up = GantryFilm.sledge(film.t), in = 13.4f * GantryFilm.ram(film.t);
+			float y = Mth.lerp(up, floor + GantryFilm.TRAY - 8f * (1f - GantryFilm.trays(film.t, plan)), -0.6f);
+			for (int z = -1; z <= 1; z += 2) {
+				tray(pose, vc, sp, 0f, y, z * 15f, 5f, 2.8f, bottom, light);
+				if (up > 0.02f) {
+					for (int x = -2; x <= 2; x += 4) {
+						float head = z * (15f - in + 3.2f), foot = z * 17f;
+						tint = STEEL;
+						box(pose, vc, x - 1.7f, y + 1.1f, head - 1.1f, x + 1.7f, y + 3.7f, head + 1.1f, sp.bottom, 0f, 0f, 0.4f, 0.4f, sp.bottom, light);
+						box(pose, vc, x - 0.45f, y + 1.95f, Math.min(head, foot), x + 0.45f, y + 2.85f, Math.max(head, foot), sp.bottom, 0.1f, 0.1f, 0.4f, 0.4f, sp.bottom, light);
+						tint = -1;
+					}
+				}
 			}
 		}
+		pose.popPose();
+	}
+
+	/** One tray in yellow and black stripes, its top at {@code y}. */
+	private static void tray(PoseStack pose, VertexConsumer vc, Sprites sp, float x, float y, float z, float hx, float hz, float bottom, int light) {
+		if (y < bottom + 0.3f) {
+			return;
+		}
+		int n = Math.max(3, Math.round(hx * 2 / 1.6f)) | 1;
+		for (int i = 0; i < n; i++) {
+			tint = (i & 1) == 0 ? HAZARD : BLACK;
+			box(pose, vc, x - hx + 2 * hx * i / n, y - 0.35f, z - hz, x - hx + 2 * hx * (i + 1) / n, y + 0.35f, z + hz, sp.plain, 0f, 0f, 1f, 1f, sp.plain, light);
+		}
+		tint = STEEL;
+		box(pose, vc, x - 0.7f, bottom, z - 0.7f, x + 0.7f, y - 0.35f, z + 0.7f, sp.bottom, 0.1f, 0.1f, 0.4f, 0.4f, sp.bottom, light);
+		tint = -1;
 	}
 
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
 	/** The pieces whose real stacks are in the floor, standing in parts on their trays. */
-	private static void drawStowed(StarkGantryFloorBlockEntity be, Level level, float partialTick, PoseStack pose, MultiBufferSource buffers, float up, int light) {
-		if (up <= 0.02f) {
+	private static void drawStowed(StarkGantryFloorBlockEntity be, Level level, float partialTick, PoseStack pose, MultiBufferSource buffers, GantryFilm.Moment film, int light) {
+		if (GantryFilm.trays(film.t, film.plan) <= 0f) {
 			return;
 		}
 		ArmorStand stand = be.pitStand instanceof ArmorStand old && old.level() == level ? old : null;
@@ -470,11 +493,11 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		}
 		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 		pose.pushPose();
-		pose.translate(0, GantryTimeline.LIFT - (1f - up) * 0.9f, 0);
+		pose.translate(0, film.lift * GantryTimeline.LIFT, 0);
 		pose.mulPose(Axis.YP.rotationDegrees(180f)); // a stand looks +Z
 		pose.scale(GantryTimeline.BODY, GantryTimeline.BODY, GantryTimeline.BODY);
 		dispatcher.setRenderShadow(false);
-		IronManPlates.stand = IronManGantryPlates.standing(be, partialTick);
+		IronManPlates.stand = IronManGantryPlates.standing(film);
 		try {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, light);
 		} finally {

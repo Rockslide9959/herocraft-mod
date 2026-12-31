@@ -290,19 +290,13 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 			server(mc, p -> System.out.println("[HARNESS] up done full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id) + " hand=" + p.getMainHandItem()));
 		});
 		int u = t + 14 + up + 14;
-		if (id.equals("mark_iii")) {
-			at(u, () -> slot(mc, AbilitySlot.SLOT_6.number(), true, true));
-			at(u + 24, () -> { });
-		} else {
-			at(u + 20, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneAttache.beginFold(p)));
-		}
+		at(u + 20, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneAttache.beginFold(p)));
 		boolean[] on = { false };
 		for (int i = 0; i < 60; i++) {
 			at(u + i, () -> {
 				if (!on[0] && com.projecthero.mod.client.ironman.IronManPortableClient.active(mc.player)) {
 					on[0] = true;
 					record(id + "_down_" + v, down + 12);
-					slot(mc, AbilitySlot.SLOT_6.number(), false, false);
 				}
 			});
 		}
@@ -318,7 +312,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : (j.length > 2 ? j[2] : "front,side,fp").split(",")) {
-				t = j[0].equals("case") ? attache(mc, t, j[1], v) : j[0].equals("walk") ? walk(mc, t, j[1], v) : j[0].equals("ghost") ? ghost(mc, t, j[1], v)
+				t = j[0].equals("skip") ? skip(mc, t, j[1], v) : j[0].equals("case") ? attache(mc, t, j[1], v) : j[0].equals("walk") ? walk(mc, t, j[1], v) : j[0].equals("ghost") ? ghost(mc, t, j[1], v)
 						: j[0].equals("sentry") ? sentry(mc, t, j[1], v) : j[0].equals("cut") ? cut(mc, t, j[1]) : j[0].equals("mr") ? repeaters(mc, t, j[1], v) : j[0].equals("hb") ? limb(mc, t, Integer.parseInt(j[1]), v)
 						: gantry(mc, t, j[1], v);
 			}
@@ -392,6 +386,33 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 			server(mc, p -> System.out.println("[HARNESS] sentry done full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id)));
 		});
 		return t + 220;
+	}
+
+	/** The suitcase suit-up skipped by a second click ("click") or by H ("h") three seconds in. */
+	private static int skip(Minecraft mc, int t, String id, String v) {
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+				com.projecthero.mod.ironman.ability.era1.EraOneAttache.fold(p);
+			});
+			view(mc, "front");
+		});
+		at(t + 10, () -> record(id + "_skip_" + v, 1000));
+		at(t + 14, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+		at(t + 74, () -> {
+			if (v.equals("h")) {
+				System.out.println("[HARNESS] H taken=" + com.projecthero.mod.client.ironman.IronManHClient.press(mc));
+			} else {
+				mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+		});
+		at(t + 80, () -> server(mc, p -> System.out.println("[HARNESS] skip " + v + " full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id) + " running="
+				+ com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(p) + " open=" + com.projecthero.mod.ironman.IronManFaceplate.isOpen(p) + " hand=" + p.getMainHandItem())));
+		at(t + 95, () -> rec = null);
+		return t + 100;
 	}
 
 	/** The suitcase cut short while its plates are landing: what is still heard right after. */
@@ -627,7 +648,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		int end;
 		if (two.length > 1) {
 			at(u, () -> send(mc, com.projecthero.mod.network.StarkGantryActionPayload.SWAP, plat[1]));
-			end = u + down.out() + com.projecthero.mod.ironman.gantry.GantryTimeline.plan(new int[] { 0, 1, 2, 3 }, two[1], true).total() - 40 + 14;
+			end = u + down.handOver() + com.projecthero.mod.ironman.gantry.GantryTimeline.plan(new int[] { 0, 1, 2, 3 }, two[1], true).total() + 14;
 			at(end, () -> server(mc, p -> System.out.println("[HARNESS] swap done full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, two[1]))));
 		} else {
 			at(u, () -> send(mc, com.projecthero.mod.network.StarkGantryActionPayload.UNEQUIP, BlockPos.ZERO));

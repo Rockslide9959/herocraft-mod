@@ -165,6 +165,9 @@ public final class IronManPlates {
 	private static final Plate PLATE = new Plate();
 	private static Choreo choreo;
 	private static int part = -1;
+	/** v0.18.11: the suit-up film this bone is in ({@link SuitFilmPlates}), and whether the steel behind its pieces is drawn yet. */
+	private static com.projecthero.mod.ironman.gantry.SuitFilm.Frame film;
+	private static boolean backed;
 	private static float minX, maxX, minY, maxY, minZ, maxZ;
 
 	/** Is the bone being drawn split into plates? */
@@ -181,11 +184,14 @@ public final class IronManPlates {
 		part = partOf(bone.getName());
 		if (part >= 0) {
 			choreo = c;
+			film = c instanceof SuitFilmPlates.Solid s ? s.frame() : null;
+			backed = false;
 		}
 	}
 
 	public static void end() {
 		choreo = null;
+		film = null;
 		part = -1;
 	}
 
@@ -268,6 +274,18 @@ public final class IronManPlates {
 		}
 		boolean dome = part == HEAD && maxX - minX > 9.5f / 16f;
 		int pt = dome ? DOME : part;
+		if (film != null) {
+			if (!backed && !glow && !dome) {
+				backed = true;
+				SuitFilmPlates.backs(film, part, quad, BASE, pose, buffer, light, overlay, colour);
+				if (part == HEAD) {
+					SuitFilmPlates.backs(film, com.projecthero.mod.ironman.gantry.SuitFilm.FACE, quad, BASE, pose, buffer, light, overlay, colour);
+				}
+			}
+			// a closed helmet's front is its faceplate
+			return SuitFilmPlates.quad(film, pt == HEAD && face == FRONT ? com.projecthero.mod.ironman.gantry.SuitFilm.FACE : pt, quad, nx, ny, nz, BASE, pose, buffer, light,
+					overlay, colour);
+		}
 		int rows = dome ? 1 : rows(pt, face), cols = dome ? 1 : cols(pt, face);
 		boolean any = false;
 		for (int pass = 0; pass < 2; pass++) {
@@ -434,7 +452,7 @@ public final class IronManPlates {
 	}
 
 	/** {@code colour} times {@code rgb}, alpha kept (cut-out texels stay cut out). */
-	private static int tint(int colour, int rgb) {
+	static int tint(int colour, int rgb) {
 		int r = ((colour >> 16) & 0xFF) * ((rgb >> 16) & 0xFF) / 255, g = ((colour >> 8) & 0xFF) * ((rgb >> 8) & 0xFF) / 255;
 		int b = (colour & 0xFF) * (rgb & 0xFF) / 255;
 		return colour & 0xFF000000 | r << 16 | g << 8 | b;

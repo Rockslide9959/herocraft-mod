@@ -61,14 +61,13 @@ public final class PortableForms {
 	// never see a "portable" Mk III.
 	//
 	// v0.18.11 (user: "the suitcase suitups and suitdowns can be changed please and made better according to the video"): each way
-	// has its own timetable now (AttacheFilm): the case opens on the floor and the suit is pulled up out of it, and it is taken off
-	// in its own order. The armour is not built texel by texel any more -- the client opens and closes it in plates
-	// (client IronManPlates) over a silver inner frame.
+	// is a film now (AttacheFilm): solid pieces of the suit out of the case that opens round his feet, and the same film backwards. The
+	// armour is not built texel by texel any more -- the client draws it in the film's pieces over a silver inner frame.
 
 	/** Unfold (right-click the case): {@link AttacheFilm}, the up timetable. */
 	public static final PortableForm MK3_ATTACHE_UNFOLD = registerVisual(new PortableForm("mark_iii",
 			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.FLOOR, AttacheFilm.upBeats(),
-			AttacheFilm.upStages(), PortableForm.Direction.CHEST_OUT, "mk3_attache_unfold", AttacheFilm.upPoses()));
+			AttacheFilm.stages(true), PortableForm.Direction.CHEST_OUT, "mk3_attache_unfold", AttacheFilm.poses(true)));
 
 	/**
 	 * Fold (Shift+C held for the fold hold, then it runs by itself): {@link AttacheFilm}, the down timetable. The framework plays a
@@ -76,7 +75,7 @@ public final class PortableForms {
 	 */
 	public static final PortableForm MK3_ATTACHE_FOLD = registerVisual(new PortableForm("mark_iii",
 			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.FLOOR, AttacheFilm.downBeats(),
-			AttacheFilm.downStages(), PortableForm.Direction.CHEST_OUT, "mk3_attache_fold", AttacheFilm.downPoses()));
+			AttacheFilm.stages(false), PortableForm.Direction.CHEST_OUT, "mk3_attache_fold", AttacheFilm.poses(false)));
 	// ---- end Mk III attache ----
 
 	private PortableForms() {

@@ -812,6 +812,22 @@ window, so it can never hide a piece equipped some other way later.
     but nothing round its upper edge, so it hung half a pixel over the head as loose dashes. `scratchpad/v01811/lay_crown.js` moves that paint
     onto the head's own top (suit, lights and battle damage); both texture generators run it.
   * **Sounds:** each fires on one exact tick, within a tick of its movement (measured); the panels' clunk is 0.6, as the old floor.
+* **v0.18.11, 2026-12-31 -- the solid-piece films** (user: "Use all the new iron man preview suitup animations in game please"). This is
+  what runs now; it replaces the timetables, arms' work, rings and plate choreography described above (the block, menu, swap, saving,
+  the walk-off and every way of stopping are as they were).
+  * **Shared engine:** `gantry.SuitFilm` (common code). A suit is cut into boxes (`Piece`), each with a `Place`: hidden, home, moving in
+    its limb's space, or loose in the wearer's frame (x right, y up from the floor, z back, pixels). The boxes share out all of a part, so a
+    finished suit is exactly the plain armour. Client: `SuitFilmPlates` cuts the armour's own quads along the boxes (any Mark, any
+    texture) and puts dark steel behind a piece that is off the body; a closed helmet's front is the faceplate piece.
+  * **Gantry:** `GantryFilm` = the film in seconds (-0.75 .. 16, the Hydro's dome 1.7 more): panels, lift, trays, sledges that push the boots
+    on, ring, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (about 17 s), off
+    backwards at 0.075. A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
+    A swap hands over at `GantryFilm.HAND_OVER` with the lift up (`held`).
+  * **Suitcase** (Mk III, V, VI, each in its own colours): `suit.AttacheFilm` = -0.7 .. 12.75 s in 156 ticks; off is the same film backwards in 92
+    ticks and 20 more to pick the case up. Right-click again (a held button does not count) or H: `EraOneAttache.skip`.
+  * **First person:** he holds his arms in front of him instead of out to the sides (`IronManGantryPlates.armsRound`); pose, pieces and
+    arms all take that same number, so they stay together.
+  * No sparks, light sweep or flash: eyes and reactor just light up (user rule).
 * **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
   * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
     own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the

@@ -24,6 +24,8 @@ public final class GantryArms {
 	public static final double MAST_FOOT = -15.0 / 16.0, SHOULDER_DOWN = -0.8;
 	/** The masts: the side ones, the rear one (its shoulder at his neck), the low front one at his right. */
 	public static final double SIDE_X = 1.2, SIDE_Z = 0.15, SIDE_UP = 1.5, BACK_X = 0.05, BACK_Z = 1.32, BACK_UP = 2.04, FRONT_X = 0.58, FRONT_Z = -1.2, FRONT_UP = 0.52;
+	/** How much longer an arm's links can run out. */
+	private static final double STRETCH = 1.6;
 	/** Half the thickness of an arm's links as drawn (corner to middle). */
 	public static final double THICK = 0.12;
 
@@ -58,12 +60,12 @@ public final class GantryArms {
 
 	// ---------------- the gantry's four arms ----------------
 
-	/** The elbow's side: a side arm's straight out from him, the rear arm's up over it, the front arm's away in front of him. */
+	/** The elbow's side: a side arm's straight out from him, the rear arm's out to his right (it moves in the plane behind and over him, so it never points along it), the front arm's away in front of him. */
 	public static Vec3 pole(int arm) {
 		return switch (arm) {
 			case GantryTimeline.ARM_RIGHT -> new Vec3(1, 0.15, 0.35).normalize();
 			case GantryTimeline.ARM_LEFT -> new Vec3(-1, 0.15, 0.35).normalize();
-			case GantryTimeline.ARM_BACK -> new Vec3(0.25, 1, 0.35).normalize();
+			case GantryTimeline.ARM_BACK -> new Vec3(1, 0.25, 0).normalize();
 			default -> new Vec3(0.7, 0.2, -0.7).normalize();
 		};
 	}
@@ -96,6 +98,9 @@ public final class GantryArms {
 			double top = a == GantryTimeline.ARM_BACK ? BACK_UP : front ? FRONT_UP : SIDE_UP;
 			float up = GantryFilm.arm(a, m.t, m.plan);
 			Vec3 foot = new Vec3(x, MAST_FOOT, z), shoulder = new Vec3(x, Mth.lerp(up, SHOULDER_DOWN, top), z), pole = pole(a);
+			if (x * x > 1) { // his arms held out in front of him (his own view): the elbow goes over them
+				pole = nlerp(pole, new Vec3(Math.signum(x) * 0.3, 1, -0.55).normalize(), m.inFront());
+			}
 			Pose p = folded(inward(a), shoulder, pole);
 			if (up > 0f) {
 				GantryFilm.Tip tip = m.tip(a);
@@ -109,6 +114,7 @@ public final class GantryArms {
 	}
 
 	private static Arm arm(Vec3 foot, Vec3 shoulder, Pose p, double link) {
+		link = Math.max(link, Math.min(link * STRETCH, shoulder.distanceTo(p.wrist()) * 0.52)); // the links run out for a far tray
 		Vec3[] b = bend(shoulder, p.wrist(), p.pole(), link, link);
 		return new Arm(foot, shoulder, b[0], b[1], p);
 	}

@@ -66,7 +66,7 @@ import net.minecraft.world.phys.Vec3;
  *       empty slots sync. Held still, abilities and armour slots locked; death, logout or a dimension change stops it with the
  *       suit still on ({@link #abortFold}).</li>
  *   <li><b>Unfold</b> -- each piece leaves the case for its slot just before its first plate shows ({@link PortableForm#pieceOnAt}:
- *       boots 14, chest 50, legs 54, helmet 60), so a piece is always in exactly one place -- the case or the body; a cancel takes
+ *       boots and chest as the case opens, then the legs, then the helmet), so a piece is always in exactly one place -- the case or the body; a cancel takes
  *       the worn ones back off into the case (or, if the case has gone, a fresh case), so nothing is ever lost or duplicated. The
  *       player is held still and the suit's abilities are locked while it runs.</li>
  * </ul>
@@ -98,11 +98,14 @@ public final class EraOneAttache {
 		final String suitId;
 		int pending;
 		int worn;
+		/** The last right-click with the case (a button held down keeps clicking: that is not a second press). */
+		long clicked;
 
 		Unfold(InteractionHand hand, int slot, long start, String suitId, int pending) {
 			this.hand = hand;
 			this.slot = slot;
 			this.start = start;
+			this.clicked = start;
 			this.suitId = suitId;
 			this.pending = pending;
 		}
@@ -345,9 +348,6 @@ public final class EraOneAttache {
 			// until the emptied slots and the held case have synced
 			startClock(player, PortableForms.MK3_ATTACHE_FOLD, false, animated, FOLD_TICKS + FOLD_END_HOLD);
 		}
-		ServerLevel level = player.serverLevel();
-		Vec3 at = player.position();
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.9, at.z, 10, 0.25, 0.3, 0.25, 0.08);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 1.0f);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK, 0.8f, 1.0f);
 		IronManSounds.play(player, IronManSounds.SUIT_STORED, 0.9f, 1.0f);
@@ -383,51 +383,71 @@ public final class EraOneAttache {
 
 	/** One tick of the suit-down ({@code age} 0 .. FOLD_TICKS): sounds and sparks in step with {@link AttacheFilm}'s down timetable. */
 	private static void foldFx(ServerPlayer p, long age) {
-		ServerLevel level = p.serverLevel();
-		Vec3 at = p.position();
 		int t = (int) age;
-		switch (t) {
-			case AttacheFilm.DOWN_FACE -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.FACEPLATE_OPEN, 0.9f, 1.0f);
-			case AttacheFilm.DOWN_HELMET, AttacheFilm.DOWN_HELMET + 4 -> { // the helmet folds back into the collar
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f);
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.SLIDE, 0.6f, 1.1f);
-			}
-			case AttacheFilm.DOWN_REACTOR -> IronManSounds.play(p, IronManSounds.HUD_OFF, 0.7f, 0.7f); // the reactor runs down
-			case AttacheFilm.DOWN_SHOULDERS -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.9f); // the shoulders flip up
-			case AttacheFilm.DOWN_PULL -> { // the chest unit comes off
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 1.0f, 0.9f);
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 0.8f, 0.9f);
-			}
-			case AttacheFilm.DOWN_FLOOR -> {
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 0.9f, 0.9f);
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f); // the boots let go
-			}
-			case AttacheFilm.DOWN_STEP + 4, AttacheFilm.DOWN_STEP + 6 -> IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.6f, 0.9f);
-			case AttacheFilm.DOWN_CLOSE -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 0.8f, 1.0f);
-			case AttacheFilm.DOWN_SHUT - 1 -> {
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.1f);
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.7f, 1.1f); // the latches snap
-			}
-			default -> {
+		Cue c = (s) -> t == AttacheFilm.tick(false, s);
+		if (c.at(12.3f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.FACEPLATE_OPEN, 0.9f, 1.0f);
+		}
+		if (c.at(11.3f) || c.at(10.7f)) { // the helmet folds back into the collar
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f);
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.SLIDE, 0.6f, 1.1f);
+		}
+		for (int i = 3; i >= 0; i--) {
+			if (c.at(9.1f + 0.26f * i)) {
+				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.6f, 1.0f + 0.05f * i);
 			}
 		}
-		if (t >= AttacheFilm.DOWN_PLATES && t < AttacheFilm.DOWN_PLATES + 14 && t % 2 == 1) {
-			// the plates open one after another, hands and feet first
-			IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.6f, 1.3f - 0.03f * (t - AttacheFilm.DOWN_PLATES));
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.5 + 0.06 * (t - AttacheFilm.DOWN_PLATES), at.z, 2, 0.3, 0.2, 0.2, 0.04);
+		if (c.at(9.4f) || c.at(5.9f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.7f, 1.0f); // the frame draws back
 		}
-		if (t == AttacheFilm.DOWN_FRAME) {
-			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.7f, 1.0f); // the frame draws back up the arms
+		for (int i = 5; i >= 0; i--) {
+			if (c.at(7.42f + 0.17f * i)) {
+				IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.6f, 1.1f + 0.04f * i);
+			}
 		}
+		if (c.at(6.65f)) {
+			IronManSounds.play(p, IronManSounds.HUD_OFF, 0.7f, 0.7f); // the reactor runs down
+		}
+		if (c.at(5.65f)) { // the back flips over the shoulders
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.9f);
+		}
+		if (c.at(4.85f)) { // the chest comes off
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 1.0f, 0.9f);
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 0.8f, 0.9f);
+		}
+		if (c.at(3.15f)) { // and is on the floor
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 0.9f, 0.9f);
+		}
+		if (c.at(2.3f)) { // the boots let go
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f);
+		}
+		if (c.at(2.1f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 0.8f, 1.0f);
+		}
+		if (c.at(AttacheFilm.OPENS)) { // the latches snap
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.1f);
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.7f, 1.1f);
+		}
+	}
+
+	/** Is the film at this second in this tick? */
+	private interface Cue {
+		boolean at(float second);
 	}
 
 	// ------------------------------------------------------------------ unfold (right-click the case)
 
-	/** Right-click with the case in {@code hand}: start the 3 s unfold. False (with a message) when it can't. */
+	/** Right-click with the case in {@code hand}: start the suit-up; clicked again while it runs: skip to its end. False (with a message) when it can't. */
 	public static boolean beginUnfold(ServerPlayer player, InteractionHand hand) {
 		ItemStack c = player.getItemInHand(hand);
 		if (!(c.getItem() instanceof StarkAttacheItem)) {
 			return false;
+		}
+		Unfold running = UNFOLDING.get(player.getUUID());
+		if (running != null) {
+			long at = player.level().getGameTime(), since = at - running.clicked;
+			running.clicked = at;
+			return since >= SECOND_CLICK && skip(player);
 		}
 		if (!TonyStark.hasPower(player)) {
 			tell(player, "message.projecthero.ironman.armor_rejects", ChatFormatting.RED);
@@ -469,6 +489,24 @@ public final class EraOneAttache {
 		startClock(player, PortableForms.MK3_ATTACHE_UNFOLD, true, now, UNFOLD_TICKS);
 		IronManSuitPlatformBlockEntity.setFrozen(player, true);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.ARM_SERVO, 0.7f, 1.0f);
+		return true;
+	}
+
+	/** Clicks closer together than this are one held button. */
+	public static final int SECOND_CLICK = 8;
+
+	/** v0.18.11 (user): the suit-up key again while the suitcase puts the suit on: all of it is on at once. False when nothing runs. */
+	public static boolean skip(ServerPlayer player) {
+		Unfold u = UNFOLDING.get(player.getUUID());
+		if (u == null || !player.isAlive() || !stillHolding(player, u) || foreignArmour(player, u)) {
+			return false;
+		}
+		UNFOLDING.remove(player.getUUID());
+		IronManSuitUpSounds.cut(player);
+		finish(player, u);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
+		IronManSuitUpSounds.reactor(player, 0.8f, 1.1f);
 		return true;
 	}
 
@@ -557,44 +595,68 @@ public final class EraOneAttache {
 		ServerLevel level = p.serverLevel();
 		Vec3 at = p.position();
 		double yaw = Math.toRadians(p.yBodyRot), fx = -Math.sin(yaw), fz = Math.cos(yaw);
-		switch (t) {
-			case AttacheFilm.UP_LAND -> { // the case hits the floor in front of him
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 0.8f);
-				level.sendParticles(ParticleTypes.CLOUD, at.x + fx * 0.6, at.y + 0.05, at.z + fz * 0.6, 6, 0.25, 0.0, 0.25, 0.01);
-			}
-			case AttacheFilm.UP_LAND + 2 -> {
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 1.0f, 1.0f); // and flips open
-			}
-			case AttacheFilm.UP_BOOT_R + 3, AttacheFilm.UP_BOOT_L + 3 -> { // a boot closes round each foot
-				IronManSuitUpSounds.playOn(p, 0.15, t == AttacheFilm.UP_BOOT_R + 3 ? 0.2 : -0.2, IronManSuitUpSounds.LOCK, 0.9f, 1.0f);
-			}
-			case AttacheFilm.UP_GRAB -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.BOLT, 0.6f, 1.0f); // hands on the handles
-			case AttacheFilm.UP_LIFT -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_OPEN, 1.0f, 1.0f);
-			case AttacheFilm.UP_CLAMP -> { // onto the chest
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x + fx * 0.25, at.y + 1.25, at.z + fz * 0.25, 8, 0.15, 0.15, 0.15, 0.08);
-			}
-			case AttacheFilm.UP_CLAMP + 9 -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 0.9f, 1.0f); // the shoulders fall into place
-			case AttacheFilm.UP_REACTOR -> {
-				IronManSuitUpSounds.reactor(p, 0.9f, 1.0f);
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x + fx * 0.3, at.y + 1.3, at.z + fz * 0.3, 6, 0.05, 0.05, 0.05, 0.1);
-			}
-			case AttacheFilm.UP_HELMET -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.HELMET_CLOSE, 0.9f, 1.0f); // from behind the neck
-			case AttacheFilm.UP_SEAL -> IronManSuitUpSounds.play(p, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
-			default -> {
+		Cue c = (s) -> t == AttacheFilm.tick(true, s);
+		if (c.at(0f)) { // the case hits the floor in front of him
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 0.8f);
+			level.sendParticles(ParticleTypes.CLOUD, at.x + fx * 0.6, at.y + 0.05, at.z + fz * 0.6, 6, 0.25, 0.0, 0.25, 0.01);
+		}
+		if (c.at(0.75f)) { // the stamp
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.BOLT, 0.8f, 0.9f);
+		}
+		if (c.at(AttacheFilm.CLOSED)) { // upright
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 1.1f);
+		}
+		if (c.at(AttacheFilm.OPENS + 0.05f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_OPEN, 1.0f, 1.0f);
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 1.0f, 1.0f);
+		}
+		if (c.at(2.24f) || c.at(2.36f)) { // a boot closes round each foot
+			IronManSuitUpSounds.playOn(p, 0.15, c.at(2.24f) ? 0.2 : -0.2, IronManSuitUpSounds.LOCK, 0.9f, 1.0f);
+		}
+		if (c.at(3.05f)) { // his hands are in the gauntlets
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.BOLT, 0.8f, 1.0f);
+		}
+		if (c.at(3.25f)) { // up it comes
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.ARM_SERVO, 0.9f, 1.0f);
+		}
+		if (c.at(4.8f)) { // onto the chest
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
+		}
+		if (c.at(5f)) { // the wings flip over his shoulders
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.CASE_PLATES, 0.9f, 1.0f);
+		}
+		if (c.at(5.6f) || c.at(5.75f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.9f, 0.9f);
+		}
+		for (int i = 0; i < 3; i++) {
+			if (c.at(5.95f + 0.22f * i)) { // the belly
+				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.7f, 1.0f + 0.05f * i);
 			}
 		}
-		if (t == AttacheFilm.UP_FRAME + 1) {
-			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.8f, 1.0f); // the frame runs down the arms
+		if (c.at(6.65f)) {
+			IronManSuitUpSounds.reactor(p, 0.9f, 1.0f);
 		}
-		if (t >= AttacheFilm.UP_PLATES + 4 && t < AttacheFilm.UP_PLATES + 17) {
-			// the coloured plates land, chest first, outward and down: a click every other tick, rising
-			int n = t - AttacheFilm.UP_PLATES - 4;
-			if (n % 2 == 0) {
-				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.7f, 1.0f + 0.04f * n);
-				double out = 0.1 + 0.03 * n;
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.25 - 0.06 * n, at.z, 2, out, 0.12, out, 0.04);
+		for (int i = 0; i < 6; i++) {
+			if (c.at(7.42f + 0.17f * i)) { // down the arms
+				IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.7f, 1.0f + 0.05f * i);
 			}
+		}
+		if (c.at(5.15f) || c.at(8.65f)) { // the inner frame
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.RATCHET, 0.8f, 1.0f);
+		}
+		for (int i = 0; i < 4; i++) {
+			if (c.at(9.1f + 0.26f * i)) { // down the legs
+				IronManSuitUpSounds.playOn(p, 0.7 - 0.12 * i, 0, IronManSuitUpSounds.LOCK, 0.8f, 1.1f - 0.05f * i);
+			}
+		}
+		if (c.at(10.35f)) { // from behind the neck
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.HELMET_CLOSE, 0.9f, 1.0f);
+		}
+		if (c.at(11.1f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.8f, 1.1f);
+		}
+		if (c.at(12.3f)) {
+			IronManSuitUpSounds.play(p, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
 		}
 		// v0.17.7 round 4 (user: "remove the unfolding percentage"): no "Unfolding... x%" on the action bar any more -- the
 		// animation shows the progress
@@ -634,10 +696,6 @@ public final class EraOneAttache {
 		IronManSuitPlatformBlockEntity.setFrozen(p, false);
 		endClock(p, PortableForms.MK3_ATTACHE_UNFOLD, true);
 		p.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
-		ServerLevel level = p.serverLevel();
-		Vec3 at = p.position();
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 12, 0.3, 0.5, 0.3, 0.1);
-		IronManSuitUpSounds.reactor(p, 0.8f, 1.1f);
 		// v0.17.7 (user): the Mk V folds into the same case -- its own "online" line
 		tell(p, EraOneMk5Moves.SUIT.equals(u.suitId) ? "message.projecthero.ironman.e1mk5.unfolded" : "message.projecthero.ironman.e1mk3.unfolded",
 				ChatFormatting.AQUA);

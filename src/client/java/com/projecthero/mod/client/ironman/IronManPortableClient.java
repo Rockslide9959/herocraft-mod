@@ -212,6 +212,11 @@ public final class IronManPortableClient {
 
 	/** Is part of the piece still missing (its lights stay dark until it is whole)? */
 	public static boolean incomplete(Player player, EquipmentSlot slot, String setId, float partialTick) {
+		float film = AttachePlates.second(player, partialTick);
+		if (!Float.isNaN(film)) {
+			int bit = com.projecthero.mod.ironman.suit.IronManSuitFx.bit(slot);
+			return bit >= 0 && com.projecthero.mod.ironman.suit.AttacheFilm.dark(bit, film);
+		}
 		float f = frame(player, partialTick);
 		return !Float.isNaN(f) && IronManGantryBuild.portableIncomplete(form(player), setId, slot, f);
 	}
@@ -221,6 +226,15 @@ public final class IronManPortableClient {
 		float f = frame(player, 0f);
 		if (Float.isNaN(f)) {
 			return false;
+		}
+		float film = AttachePlates.second(player, 0f);
+		if (!Float.isNaN(film)) {
+			return film < switch (region) {
+				case IronManSkinOverlay.HAT -> com.projecthero.mod.ironman.suit.AttacheFilm.HAT_OFF;
+				case IronManSkinOverlay.JACKET -> com.projecthero.mod.ironman.suit.AttacheFilm.JACKET_OFF;
+				case IronManSkinOverlay.SLEEVES -> com.projecthero.mod.ironman.suit.AttacheFilm.SLEEVES_OFF;
+				default -> com.projecthero.mod.ironman.suit.AttacheFilm.PANTS_OFF;
+			};
 		}
 		PortableForm form = form(player);
 		int first = switch (region) {
