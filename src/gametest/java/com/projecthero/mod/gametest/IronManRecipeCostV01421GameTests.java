@@ -67,7 +67,7 @@ public class IronManRecipeCostV01421GameTests implements FabricGameTest {
 	public void componentTableRecipesMirrorTheFabricator(GameTestHelper helper) {
 		// v0.16.1: the five comic signature parts are Fabricator-only for now (no crafting-table JSON was added with them)
 		Set<String> fabricatorOnly = Set.of("gilded_plating", "pressure_hull", "stealth_coating", "thermal_shielding",
-				"hydraulic_frame", "extremis_serum"); // v0.18.11: the serum is made at the Workbench only
+				"hydraulic_frame", "extremis_serum", FabricatorRecipes.LIVING_ID, FabricatorRecipes.REGROW_ID); // v0.18.11: the serum and the living Mk XVIII are made at the Workbench only
 		for (FabricationRecipe fab : FabricatorRecipes.all()) {
 			if (fab.result().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem
 					|| fabricatorOnly.contains(fab.id())) {

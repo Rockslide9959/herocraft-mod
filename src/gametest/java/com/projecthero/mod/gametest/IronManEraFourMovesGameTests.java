@@ -286,7 +286,7 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, ENDO);
 		Mob m = mob(h, p.position().add(0, 0, 4));
 		IronManEraOneArmourGameTests.armour(p);
-		hit(p, p.damageSources().sonicBoom(m), 100f);
+		hit(p, p.damageSources().mobAttack(m), 100f); // (sound does nothing to it)
 		float after = left(p);
 		h.assertTrue(near(EraFourEndoSym.onTheGround(p), (max(ENDO) - after) * EraFourEndoSym.SPILL_SHARE), "some lie on the ground: " + EraFourEndoSym.onTheGround(p));
 		h.runAfterDelay(60, () -> {

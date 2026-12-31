@@ -29,7 +29,7 @@ final class EndoFlow {
 	final float[] at = new float[N], vein = new float[N], far;
 	/** The head's hood is done; all is done; and the film's seconds in one of the clip's. */
 	final double hooded, end, pace;
-	/** Both arms are all metal, in the same seconds. */
+	/** Four fifths of either arm are metal, in the same seconds: the elbow end, right at the lens in first person, goes last. */
 	final double arms;
 	private final Touch touch;
 	private final int seed;
@@ -89,13 +89,15 @@ final class EndoFlow {
 			src[i] = at[i] > 1e8f ? 1e9f : (float) Math.max(at[i], far[i] < 5 && head ? at[i] : done * .8);
 		}
 		float[] all = spread(src, REST, null);
-		double body = 0, hoodDone = 0, armsDone = 0;
+		double body = 0, hoodDone = 0;
+		int count = 0;
+		float[] sleeve = new float[N];
 		for (int i = 0; i < N; i++) {
 			at[i] = Math.min(at[i], all[i]);
 			if (NanoRig.CELLS.get(i).part != NanoRig.HEAD) {
 				body = Math.max(body, at[i]);
 				if (NanoRig.CELLS.get(i).part == NanoRig.RARM || NanoRig.CELLS.get(i).part == NanoRig.LARM) {
-					armsDone = Math.max(armsDone, at[i]);
+					sleeve[count++] = at[i];
 				}
 			} else if (hood[i]) {
 				hoodDone = Math.max(hoodDone, at[i]);
@@ -112,7 +114,8 @@ final class EndoFlow {
 			}
 		}
 		hooded = hoodDone;
-		arms = armsDone + .2;
+		java.util.Arrays.sort(sleeve, 0, count);
+		arms = sleeve[count * 4 / 5] + .15;
 		end = Math.max(body, hoodDone + .6);
 		pace = (end + .55) / clip;
 		whips = new Whip[70];
