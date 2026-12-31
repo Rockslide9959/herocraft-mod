@@ -152,6 +152,17 @@ public final class CityAttacks extends SavedData {
 				level.getServer().execute(e::discard);
 			}
 		});
+		// v0.18.11 (user): hostages can be cut loose, by holding use on them
+		net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((p, world, hand, e, hit) -> {
+			if (world instanceof ServerLevel level && p instanceof ServerPlayer sp && !sp.isSpectator() && e instanceof Villager v && HELD.contains(v.getUUID())) {
+				for (EventInstance i : EventManager.active(level.getServer())) {
+					if (i instanceof CityAttack a && a.dimension() == level.dimension() && a.untie(level, sp, v)) {
+						return net.minecraft.world.InteractionResult.SUCCESS;
+					}
+				}
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((e, source, base, taken, blocked) -> {
 			if (e instanceof Mob m && !(e instanceof CityVillain) && HELD.contains(e.getUUID()) && source.getEntity() instanceof ServerPlayer p && EventManager.owning(m) instanceof CityAttack a) {
 				a.helped(p.getUUID(), taken);

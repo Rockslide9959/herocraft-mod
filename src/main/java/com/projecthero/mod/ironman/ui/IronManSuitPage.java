@@ -559,7 +559,7 @@ public final class IronManSuitPage {
 			out.add(bullet(Component.translatable(P + "passive.shield", at[0], at[1], fmt(suit.maxIntegrity()))));
 		}
 		if (suit.hasReactor()) {
-			out.add(bullet(Component.translatable(P + "passive.reactor", fmt(suit.energyCapacity()), fmt(suit.energyRegenPerSecond()))));
+			out.add(bullet(Component.translatable(P + "passive.reactor", fmt(suit.energyCapacity()), com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS / 60, com.projecthero.mod.ironman.IronManEnergy.PLATFORM_CHARGE_SECONDS / 60)));
 		}
 		if (suit.manualFlight()) {
 			out.add(bullet(suit.sprintFlight() && suit.flightSprintBps() > suit.flightNormalBps()
@@ -578,7 +578,7 @@ public final class IronManSuitPage {
 		if (suit.eraOne()) {
 			out.add(bullet(Component.translatable(P + "passive.repair_gantry")));
 		} else if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) {
-			out.add(bullet(Component.translatable(P + "passive.regrow", Math.round(com.projecthero.mod.ironman.nanite.Nanites.REGROW_SECONDS / 60f), com.projecthero.mod.ironman.nanite.Nanites.PLATFORM_SECONDS / 60)));
+			out.add(bullet(Component.translatable(P + "passive.regrow", Math.round(com.projecthero.mod.ironman.nanite.Nanites.REGROW_SECONDS / 60f))));
 		} else if (suit.selfRepairPerSecond() > 0f) {
 			out.add(bullet(Component.translatable(P + "passive.repair_self", fmt(suit.selfRepairPerSecond()))));
 		} else {

@@ -49,7 +49,7 @@ public class CityAttackGameTests implements FabricGameTest {
 			three.discard();
 		}
 		for (AttackGoal.Type t : AttackGoal.Type.values()) {
-			for (String s : List.of("start", "bar", "stopped", "done")) {
+			for (String s : List.of("start", "how", "bar", "stopped", "done")) {
 				helper.assertTrue(lang.has("event.projecthero.attack.goal." + t.key() + "." + s), t + ": no text for " + s);
 			}
 		}

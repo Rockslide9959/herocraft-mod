@@ -42,21 +42,21 @@ public final class EraThree {
 	 * One suit (its protection is {@link SuitDefence}'s). {@code melee} = the bare punch bonus.
 	 */
 	public record Def(String id, int mark, int tech, String look, float integrity,
-			float energy, float regen, float melee, SentryDef sentry) {
+			float energy, float melee, SentryDef sentry) {
 	}
 
 	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
 	static {
-		put(new Def(SENTINEL, 11, 5, SENTINEL, 2000f, 2200f, 3.0f, 9f,
+		put(new Def(SENTINEL, 11, 5, SENTINEL, 2000f, 2200f, 9f,
 				new SentryDef(24.0, 18f, 30, 10f, 100)));
-		put(new Def(WRAITH, 12, 5, WRAITH, 1300f, 1900f, 3.0f, 9f,
+		put(new Def(WRAITH, 12, 5, WRAITH, 1300f, 1900f, 9f,
 				new SentryDef(20.0, 15f, 30, 0f, 0)));
-		put(new Def(STARBOUND, 13, 5, STARBOUND, 1600f, 2100f, 3.0f, 9f,
+		put(new Def(STARBOUND, 13, 5, STARBOUND, 1600f, 2100f, 9f,
 				new SentryDef(48.0, 22f, 40, 0f, 0)));
-		put(new Def(LEGION, 14, 5, LEGION, 1800f, 2400f, 3.5f, 9f,
+		put(new Def(LEGION, 14, 5, LEGION, 1800f, 2400f, 9f,
 				new SentryDef(24.0, 20f, 30, 0f, 0)));
-		put(new Def(HULKBUSTER, 15, 5, HULKBUSTER, 2600f, 2800f, 3.0f, 26f,
+		put(new Def(HULKBUSTER, 15, 5, HULKBUSTER, 2600f, 2800f, 26f,
 				new SentryDef(20.0, 24f, 40, 0f, 0)));
 	}
 

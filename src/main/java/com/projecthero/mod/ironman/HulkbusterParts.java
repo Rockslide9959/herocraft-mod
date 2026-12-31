@@ -58,8 +58,6 @@ public final class HulkbusterParts {
 	public static final double LEG_FLIGHT_FACTOR = 0.6;
 	/** Everything the suit deals is multiplied by these per broken part (arm / leg / head). */
 	public static final float ARM_DAMAGE_FACTOR = 0.75f, LEG_DAMAGE_FACTOR = 0.9f, HEAD_DAMAGE_FACTOR = 0.85f;
-	/** A broken chest bleeds this much reactor a second. */
-	public static final float CHEST_REGEN_PER_SECOND = 2.5f;
 	/** A two-fisted move with one arm left hits this hard. */
 	public static final float ONE_ARM_FACTOR = 0.6f;
 	public static final int POD_CHARGES_MAX = 3;
@@ -479,7 +477,7 @@ public final class HulkbusterParts {
 			chest.remove(ModDataComponents.HULKBUSTER_PODS);
 		}
 		if (broken(eff[TORSO])) {
-			IronManEnergy.addEnergy(p, SUIT_ID, -CHEST_REGEN_PER_SECOND);
+			IronManEnergy.addEnergy(p, SUIT_ID, -IronManEnergy.wornEnergyPerSecond(p, SUIT_ID)); // a broken chest: the reactor no longer recharges
 		}
 		HulkbusterHealth.follow(chest, IronManEnergy.integrity(p, SUIT_ID)); // repaired in full: every part is back
 	}
