@@ -8,8 +8,12 @@ Package `waypoint/` (server) and `client/waypoint/WaypointHud`. The Comma Menu's
 | Kind | How it comes | How it goes |
 |---|---|---|
 | Own (at most 10) | "Drop here" or typed coordinates | Delete (click twice) |
-| Spawn | by itself, follows bed / anchor / world spawn | never; it can be hidden |
+| Spawn (`SpawnWaypoint`) | asked half a second after getting up from a bed that is the spawn point, or after setting an anchor; or "Add" on the page. Never by itself, never at the world spawn | Delete, or when that bed / anchor / spawn point is gone |
 | Death | by itself; from the void or lava at the nearest sensible spot; only the newest | within 5 blocks, Delete, or 20 minutes of play |
+
+The spawn question comes once per bed: not if there is a waypoint at it, or they said Not now or deleted it. With a waypoint at another bed it
+asks to move it. No question within 5 s of being hit. In Battleworld (`ClosedWorld.HOME`) nothing changes. Players from before get the
+automatic one removed when they join; if they had named it and it isn't at a set spawn point it becomes one of their own.
 
 Each belongs to one dimension. The icon fades near the crosshair and close by.
 
@@ -42,4 +46,4 @@ Hostages in an attack can also be cut loose: hold use on each for 1.5 s (`CityAt
 have no plan, so there is no map of them and the page says so.
 
 ## Trying it
-`scratchpad/v01811/bigcity/client.sh install`, then `run <log> 1 ways` (every screen), `attack:<villain>:film`, `work:paramedic:2:film`.
+`scratchpad/v01811/bigcity/client.sh install`, then `run <log> 1 ways` (every screen), `spawnway` (the spawn question), `attack:<villain>:film`, `work:paramedic:2:film`.
