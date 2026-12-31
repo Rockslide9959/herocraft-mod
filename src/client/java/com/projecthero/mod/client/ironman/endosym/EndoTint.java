@@ -31,14 +31,21 @@ public final class EndoTint {
 		return r[0];
 	}
 
-	/** What its (blue) light pictures are multiplied by. */
+	/** Its lights when nothing is wrong. Deeper than they look: each is painted in it and then glows on top, which together is an icy blue. */
+	public static final int CALM = 0xFF6B99FF;
+
+	/** What its light pictures are multiplied by. */
 	public static int lights(Player p, float partial) {
-		return mix(0xFFFFFFFF, 0xFFFF2A20, red(p, partial));
+		return mix(CALM, 0xFFFF2A20, red(p, partial));
 	}
 
 	/** The same for anything that may wear it. */
 	public static int lights(Entity wearer, int plain) {
-		return wearer instanceof Player p ? mix(plain, 0xFFFF2A20, red(p, 0f)) : plain;
+		int calm = 0xFF000000;
+		for (int s = 0; s < 24; s += 8) { // (dimmer as the suit runs low)
+			calm |= (plain >>> s & 255) * (CALM >>> s & 255) / 255 << s;
+		}
+		return wearer instanceof Player p ? mix(calm, 0xFFFF2A20, red(p, 0f)) : calm;
 	}
 
 	/** Is the wearer inside the Hulkbuster Form? */

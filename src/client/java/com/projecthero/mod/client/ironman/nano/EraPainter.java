@@ -469,11 +469,11 @@ final class EraPainter extends NanoPainter {
 			double a = s - path.at[i];
 			if (a <= 0) {
 				if (virus && s > .1 && a > -1.1) { // the Extremis under the skin, driven on ahead of the metal
-					double glow = NanoRig.sm((s - .1) / .3) * NanoRig.sm((a + 1.1) / .5) * NanoRig.cl(1.6 * EraSurface.noise(c.u * .9 + c.part * 7 + 20, c.v * .55 + c.f * 5 + 20 + s * 1.2, s * .8 + 20) - .35);
+					double n = EraSurface.noise(c.u * .8 + c.part * 7 + 20, c.v * .45 + c.f * 5 + 20 + s * .7, s * .5 + 20), glow = NanoRig.sm((s - .1) / .3) * NanoRig.sm((a + 1.1) / .5) * NanoRig.cl(1 - Math.abs(2 * n - 1) * 5.5); // thin branches of it
 					if (glow > .04 && s <= path.vein[i]) {
 						int spot = cloth[q] != 0 ? over : in;
-						four(spot, mix(cloth[q] != 0 ? cloth[q] : bare(q), .85f, .2f, .02f, (float) Math.min(.75, glow * .9)));
-						four(spot + LIGHT, abgr((float) (.8 * glow), (float) (.22 * glow), (float) (.02 * glow)));
+						four(spot, mix(cloth[q] != 0 ? cloth[q] : bare(q), .85f, .2f, .02f, (float) Math.min(.8, glow)));
+						four(spot + LIGHT, abgr((float) (.6 * glow), (float) (.17 * glow), (float) (.01 * glow)));
 						continue;
 					}
 				}
@@ -487,6 +487,9 @@ final class EraPainter extends NanoPainter {
 			a += late;
 			double on = lamp[c.part] * NanoRig.sm((NanoRig.sm((a - .2) / .42) - .5) / .5);
 			int own = glowIn[q] == 0 || on > .995 ? suitIn[q] : dim(suitIn[q], (float) (.4 + .6 * on));
+			if (glowIn[q] != 0) {
+				own = calm(own, on);
+			}
 			boolean head = c.part == HEAD, open = head && shut < 1 && EndoFlow.hood[i];
 			if (open) {
 				int h = EndoFlow.hoodPaint(c.f, c.u, c.v);
@@ -498,13 +501,20 @@ final class EraPainter extends NanoPainter {
 			boolean outer = suitOver[q] != 0 && a > .3 && (!head || shut > .97);
 			if (outer) {
 				int top = glowOver[q] == 0 || on > .995 ? suitOver[q] : dim(suitOver[q], (float) (.4 + .6 * on));
-				four(over, EndoFlow.wet(i, a - .3, top, s));
+				four(over, EndoFlow.wet(i, a - .3, glowOver[q] == 0 ? top : calm(top, on), s));
 			}
 			int lit = outer ? glowOver[q] : open ? 0 : glowIn[q];
 			if (lit != 0 && on > .01) {
-				four((outer ? over : in) + LIGHT, dim(lit, (float) on));
+				four((outer ? over : in) + LIGHT, calm(dim(lit, (float) on * .6f), 1));
 			}
 		}
+	}
+
+	/** A lamp in the blue the worn suit gives it ({@code EndoTint.CALM}). */
+	private static int calm(int abgr, double on) {
+		int tint = com.projecthero.mod.client.ironman.endosym.EndoTint.CALM;
+		int r = (int) ((abgr & 255) * net.minecraft.util.Mth.lerp(on, 1, (tint >> 16 & 255) / 255.0)), g = (int) ((abgr >> 8 & 255) * net.minecraft.util.Mth.lerp(on, 1, (tint >> 8 & 255) / 255.0));
+		return abgr & 0xFFFF0000 | g << 8 | r;
 	}
 
 	private final double[][] line = new double[13][3];

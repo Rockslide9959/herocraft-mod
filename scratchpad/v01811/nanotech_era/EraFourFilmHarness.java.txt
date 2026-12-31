@@ -2616,7 +2616,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				label = "The suit is: " + names[k];
 				mobs(mc, false);
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-				cam(b(k == 3 ? -3.4 : 3.4, 2.3 + up, k == 1 ? 3.6 : -3.6), b(0, (k == 4 ? 1.8 : k == 5 ? .3 : 1.0) + up, 0));
+				mc.options.hideGui = true;
+				cam(b(k == 3 ? -2.3 : 2.3, 1.9 + up, k == 1 ? 2.6 : -2.6), b(0, (k == 4 ? 1.5 : k == 5 ? .5 : 1.0) + up, 0));
 				if (k == 5) {
 					cmd(mc, "fill " + (base.getX() - 1) + " " + (base.getY() + 4) + " " + (base.getZ() - 1) + " " + (base.getX() + 1) + " " + (base.getY() + 4) + " " + (base.getZ() + 1) + " glass");
 				}
@@ -2645,6 +2646,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 		at(t, () -> {
 			label = "";
+			mc.options.hideGui = false;
 			cmd(mc, "fill " + (base.getX() - 1) + " " + (base.getY() + 4) + " " + (base.getZ() - 1) + " " + (base.getX() + 1) + " " + (base.getY() + 4) + " " + (base.getZ() + 1) + " air");
 			server(mc, EraFourFilmHarness::home);
 		});
@@ -2856,7 +2858,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 72, () -> mc.player.closeContainer());
 		at(t + 85, () -> shot(mc, "bench_hologram"));
 		at(t + 86, () -> {
-			cam(b(4.4, 2.4, 0.6), b(0.3, 1.0, -0.9));
+			mc.options.hideGui = true;
+			cam(b(4.9, 2.1, -0.7), b(0, 0.95, -0.7));
 			record("bench", 1);
 		});
 		at(t + 88, () -> server(mc, p -> {
@@ -2867,6 +2870,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}));
 		at(t + 320, () -> {
 			rec = null;
+			mc.options.hideGui = false;
 			server(mc, p -> es(p, "born, diamond pieces in the pack " + p.getInventory().items.stream().filter(s -> s.getItem() instanceof net.minecraft.world.item.ArmorItem).count()));
 			server(mc, p -> {
 				p.serverLevel().removeBlock(desk[0], false);
@@ -2948,7 +2952,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 20, () -> esOff(mc));
 		at(t + 110, () -> {
 			beside = new Vec3(3.2, 1.2, -3.6);
-			label = "Falling from 110 blocks";
+			mc.options.hideGui = true;
 			server(mc, p -> {
 				Vec3 up = b(0, 110, 0);
 				p.connection.teleport(up.x, up.y, up.z, 180f, 0f);
@@ -2962,6 +2966,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 300, () -> {
 			rec = null;
 			beside = null;
+			mc.options.hideGui = false;
 			server(mc, EraFourFilmHarness::home);
 		});
 		return t + 320;

@@ -35,9 +35,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 	private static final double PX = .9375 / 16;
-	private static final int LIVE = 8, FORM = 24, WIDE = 128;
+	/** The pictures: running metal; rising out of a puddle; done, and the double's; and running metal clearing up into the suit, from the feet. */
+	private static final int LIVE = 8, FORM = 24, WIDE = 128, CLEAR = 12, CLEARS = LIVE + FORM + 2;
 	static final ResourceLocation WHITE = ProjectHeroMod.id("textures/entity/mutation/white.png");
-	private static final DynamicTexture[] PAINTED = new DynamicTexture[LIVE + FORM + 2];
+	private static final DynamicTexture[] PAINTED = new DynamicTexture[CLEARS + CLEAR];
 	private static final int TENDRILS = 14, KNOTS = 8;
 
 	/** Two pixels of the armour: which part, which rows, and how far behind the head it flies (0..1). */
@@ -112,6 +113,10 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 	private void standing(EndoSymEntity e, float yaw, int step, PoseStack.Pose at, MultiBufferSource buffers, int light, float partial, int forming) {
 		boolean silver = e instanceof com.projecthero.mod.ironman.endosym.EndoSymDouble;
 		int frame = step > 0 ? LIVE + step - 1 : silver ? LIVE + FORM + 1 : LIVE + FORM;
+		double clear = step == 0 && !silver && e.settling ? (e.tickCount - e.began + partial) / CLEAR : 1;
+		if (clear < 1) {
+			frame = CLEARS + (int) (clear * CLEAR);
+		}
 		if (!ready(frame)) {
 			return;
 		}
@@ -141,11 +146,12 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 				}
 			}
 		}
-		if (forming == 0) {
-			int lamps = silver || e.targetEntityId() >= 0 ? 0xFFFF2A20 : -1;
+		double lit = NanoRig.sm((clear - .7) / .3);
+		if (forming == 0 && lit > 0) {
+			int lamps = com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF6E747C, silver || e.targetEntityId() >= 0 ? 0xFFFF2A20 : com.projecthero.mod.client.ironman.endosym.EndoTint.CALM, (float) lit);
 			for (int pass = 0; pass < 2; pass++) // painted in their colour first, then the glow on top
 			for (NanoRig.Part p : NanoRig.PARTS) {
-				VertexConsumer glow = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(NanoLook.of(EndoSymSuit.SUIT).glow) : RenderType.eyes(NanoLook.of(EndoSymSuit.SUIT).glow));
+				VertexConsumer glow = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(NanoLook.of(EndoSymSuit.SUIT).glow) : com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(NanoLook.of(EndoSymSuit.SUIT).glow));
 				for (int layer = 0; layer < 2; layer++) {
 					for (int f = 0; f < 4; f++) {
 						for (int i = 0; i < 4; i++) {
@@ -153,7 +159,7 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 							double[] q = NanoRig.pos(p, f, u, v, (layer == 0 ? .05 : p.outer()) + .08 + pass * .04);
 							Vec3 rx = p.id() == NanoRig.HEAD ? rightH : right, bz = p.id() == NanoRig.HEAD ? backH : back;
 							double swing = (p.id() == NanoRig.RARM ? .9 : p.id() == NanoRig.LARM ? -.9 : 0) * (p.py() - q[1]) / 10;
-							put(glow, at, rx.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(bz.scale(q[2] * PX)), pass == 0 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .6f),
+							put(glow, at, rx.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(bz.scale(q[2] * PX)), pass == 0 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .6f * (float) lit),
 									(p.texU(f, layer == 1) + u) / 64f, (p.texV(f, layer == 1) + v) / 64f, LightTexture.FULL_BRIGHT, up);
 						}
 					}
@@ -257,6 +263,10 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 		Way way = new Way(e, partial, pour ? 24 : (int) age + 1);
 		double pace = way.length() / Math.max(1, Math.min(24, pour ? 24 : age)), span = Mth.clamp(1.7 + pace * 2.4, 1.7, 6.5);
 		double gone = pour ? NanoRig.sm(age / EndoSymEntity.POUR_TICKS) * 1.15 : 0, out = pour ? 1 : NanoRig.sm(age / 9);
+		if (!pour && e.settling && age < 7) { // the metal runs over it from the head down as it lets go of its shape
+			int n = CLEARS + CLEAR - 1 - (int) (age / 7 * CLEAR);
+			live = ready(n) ? n : live;
+		}
 		double yaw = Math.toRadians(e.getYRot());
 		Vec3 here = e.getPosition(partial), right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw)), back = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
 		VertexConsumer to = buffers.getBuffer(RenderType.entityCutoutNoCull(id(live)));
@@ -634,7 +644,7 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 		EndoFlow.net();
 		DynamicTexture out = new DynamicTexture(WIDE, WIDE, true);
 		NativeImage to = out.getPixels();
-		double t = 3 + n * .1, line = n < LIVE ? 0 : (n - LIVE + 1) / (double) FORM * 38;
+		double t = 3 + n * .1, line = n < LIVE ? 0 : n >= CLEARS ? (n - CLEARS + .5) / CLEAR * 40 - 3 : (n - LIVE + 1) / (double) FORM * 38;
 		for (NanoRig.Cell c : NanoRig.CELLS) {
 			NanoRig.Part p = NanoRig.PARTS[c.part];
 			int i = c.iu >> 1, j = c.iv >> 1, x = p.texU(c.f, false) * 2 + c.iu, y = p.texV(c.f, false) * 2 + c.iv, x2 = p.texU(c.f, true) * 2 + c.iu, y2 = p.texV(c.f, true) * 2 + c.iv;
@@ -645,6 +655,16 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 				int own = 0xFF000000 | NanoBody.abgr(outer ? top : low);
 				double r = EraSurface.noise(at[0] * .5 + 40, at[1] * .5 + 40 + t * 9, at[2] * .5 + 40);
 				to.setPixelRGBA(x, y, c.f >= NanoRig.T ? EndoFlow.wet(c.id, .1, own, t * 3) : r < .52 ? EndoFlow.wet(c.id, r < .2 ? .1 : .24, own, t * 3) : own);
+				continue;
+			}
+			if (n >= CLEARS) {
+				int own = 0xFF000000 | NanoBody.abgr(outer ? top : low);
+				double done = (line - at[1] - (NanoRig.hash(c.id, 1, 1, 1) - .5) * 3 - 2 * Math.sin(at[0] * 1.3 + at[2])) * .16, r = EraSurface.noise(at[0] * .5 + 40, at[1] * .5 + 40 + t * 9, at[2] * .5 + 40);
+				int cell = done > .9 ? own : EndoFlow.wet(c.id, Math.max(done, r < .2 || c.f >= NanoRig.T ? .1 : r < .52 ? .24 : .5), own, t * 3);
+				to.setPixelRGBA(x, y, cell);
+				if (outer) {
+					to.setPixelRGBA(x2, y2, cell);
+				}
 				continue;
 			}
 			double age = n == LIVE + FORM ? 9 : n > LIVE + FORM ? .4 + (outer ? .3 : 0) : (line - at[1] - (NanoRig.hash(c.id, 1, 1, 1) - .5) * 1.6 - 1.5 * Math.sin(at[0] * 1.3 + at[2])) * .11;

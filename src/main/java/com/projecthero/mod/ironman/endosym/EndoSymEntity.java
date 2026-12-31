@@ -64,6 +64,9 @@ public class EndoSymEntity extends Entity {
 	public static java.util.function.Consumer<EndoSymEntity> near;
 	/** Client: when it began what it is doing, and where it has been (the newest first). */
 	public int began;
+	/** Client: it has just come together out of the running metal (and still clears), or it was standing before this. */
+	public boolean settling;
+	private int before;
 	public final java.util.ArrayDeque<Vec3> trail = new java.util.ArrayDeque<>();
 
 	public EndoSymEntity(EntityType<? extends EndoSymEntity> type, Level level) {
@@ -136,6 +139,8 @@ public class EndoSymEntity extends Entity {
 		super.onSyncedDataUpdated(key);
 		if (STATE.equals(key)) {
 			began = tickCount;
+			settling = (state() == STAND || state() == LOOK) && (before == LEAVE || before == CLIMB) || state() == FLY && (before == STAND || before == LOOK) && tickCount > 1;
+			before = state();
 		}
 	}
 

@@ -492,7 +492,7 @@ public final class EndoSymBuster {
 		NanoRig.Part h = NanoRig.PARTS[NanoRig.HEAD];
 		int k = 255 - (int) (70 * NanoRig.sm((t - 2) / .8)), dark = 0xFF000000 | k - 12 << 16 | k << 8 | Math.min(255, k + 12);
 		for (int pass = 0; pass < 3; pass++) { // the helmet, its lamps in their colour, the glow on top
-			VertexConsumer to = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(look.texture) : pass == 1 ? RenderType.entityCutoutNoCull(look.glow) : RenderType.eyes(look.glow));
+			VertexConsumer to = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(look.texture) : pass == 1 ? RenderType.entityCutoutNoCull(look.glow) : com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(look.glow));
 			for (int layer = 0; layer < 2; layer++) {
 				for (int f = 0; f < 6; f++) {
 					Vec3 n = turn(m, EndoSymRenderer.normal(f, new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)));
@@ -501,7 +501,7 @@ public final class EndoSymBuster {
 						double[] q = NanoRig.pos(h, f, u, v, (layer == 0 ? .3 : h.outer()) + pass * .06);
 						Vec3 w = c.add(turn(m, new Vec3(-(q[0] - h.cx()), q[1] - h.cy(), q[2] - h.cz()).scale(big)));
 						EndoSymRenderer.put(to, at, new Vec3(-w.x * PX, w.y * PX, w.z * PX), pass == 0 ? dark : pass == 1 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .6f), (h.texU(f, layer == 1) + u) / 64f, (h.texV(f, layer == 1) + v) / 64f,
-								pass == 0 ? light : LightTexture.FULL_BRIGHT, new Vec3(-n.x, n.y, n.z));
+								pass == 0 ? light : LightTexture.FULL_BRIGHT, pass == 0 ? new Vec3(-n.x, n.y, n.z) : new Vec3(0, 1, 0));
 					}
 				}
 			}
