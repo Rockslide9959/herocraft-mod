@@ -2918,7 +2918,7 @@
   "screen.projecthero.suit_call.state.busy": "Busy",
   "screen.projecthero.suit_call.state.stored": "In a chest",
   "screen.projecthero.suit_call.state.powered_down": "Powered down",
-  "screen.projecthero.suit_call.state.reviving": "Getting someone up",
+  "screen.projecthero.suit_call.state.reviving": "Reviving someone",
   "message.projecthero.ironman.stored.gone": "%s is no longer in that chest",
   "message.projecthero.ironman.stored.locked": "%s is in a chest you can't open",
   "message.projecthero.ironman.stored.no_room": "%s has no room to come out of its chest",
