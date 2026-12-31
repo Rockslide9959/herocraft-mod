@@ -159,6 +159,18 @@ public final class HulkState {
 		public long holdCooldownUntil;
 		/** Game time the Hulk took his killing blow (0 = not dying): flat on his back, the slow change back, then death. */
 		public long deathFallAt;
+		/** v0.18.11 (user): game time he was knocked down (0 = up) and game time he is back on his feet. */
+		public long downAt;
+		public long downUntil;
+		/** v0.18.11 (user): game time the revival is ready again; knocked down before that he has to wait for it. */
+		public long reviveReadyAt;
+		/** v0.18.11 (user): anti-gamma suppression, 0..{@code AntiGamma.MAX_LEVEL}, and the points toward the next level. */
+		public int gammaLevel;
+		public float gammaDose;
+		/** v0.18.11: game time the next suppression level fades. */
+		public long gammaFadeAt;
+		/** v0.18.11: the share of his health he logged out with as the Hulk (0 = none): his 500 don't survive the reload. */
+		public float leaveHealth;
 
 		public Rules copy() {
 			Rules r = new Rules();
@@ -170,6 +182,13 @@ public final class HulkState {
 			r.ringStreak = ringStreak;
 			r.holdCooldownUntil = holdCooldownUntil;
 			r.deathFallAt = deathFallAt;
+			r.downAt = downAt;
+			r.downUntil = downUntil;
+			r.reviveReadyAt = reviveReadyAt;
+			r.gammaLevel = gammaLevel;
+			r.gammaDose = gammaDose;
+			r.gammaFadeAt = gammaFadeAt;
+			r.leaveHealth = leaveHealth;
 			return r;
 		}
 
@@ -181,8 +200,15 @@ public final class HulkState {
 				Codec.LONG.optionalFieldOf("warn_until", 0L).forGetter(r -> r.warnUntil),
 				Codec.INT.optionalFieldOf("ring_streak", 0).forGetter(r -> r.ringStreak),
 				Codec.LONG.optionalFieldOf("hold_cooldown_until", 0L).forGetter(r -> r.holdCooldownUntil),
-				Codec.LONG.optionalFieldOf("death_fall_at", 0L).forGetter(r -> r.deathFallAt)
-		).apply(i, (next, seq, len, pos, until, streak, cooldown, death) -> {
+				Codec.LONG.optionalFieldOf("death_fall_at", 0L).forGetter(r -> r.deathFallAt),
+				Codec.LONG.optionalFieldOf("down_at", 0L).forGetter(r -> r.downAt),
+				Codec.LONG.optionalFieldOf("down_until", 0L).forGetter(r -> r.downUntil),
+				Codec.LONG.optionalFieldOf("revive_ready_at", 0L).forGetter(r -> r.reviveReadyAt),
+				Codec.INT.optionalFieldOf("gamma_level", 0).forGetter(r -> r.gammaLevel),
+				Codec.FLOAT.optionalFieldOf("gamma_dose", 0.0f).forGetter(r -> r.gammaDose),
+				Codec.LONG.optionalFieldOf("gamma_fade_at", 0L).forGetter(r -> r.gammaFadeAt),
+				Codec.FLOAT.optionalFieldOf("leave_health", 0.0f).forGetter(r -> r.leaveHealth)
+		).apply(i, (next, seq, len, pos, until, streak, cooldown, death, downAt, downUntil, revive, gamma, dose, fade, leave) -> {
 			Rules r = new Rules();
 			r.nextRampageAt = next;
 			r.warnSeq = seq;
@@ -192,6 +218,13 @@ public final class HulkState {
 			r.ringStreak = streak;
 			r.holdCooldownUntil = cooldown;
 			r.deathFallAt = death;
+			r.downAt = downAt;
+			r.downUntil = downUntil;
+			r.reviveReadyAt = revive;
+			r.gammaLevel = gamma;
+			r.gammaDose = dose;
+			r.gammaFadeAt = fade;
+			r.leaveHealth = leave;
 			return r;
 		}));
 	}
@@ -425,6 +458,11 @@ public final class HulkState {
 	/** v0.16.4: the Hulk-form death sequence is under way (client-safe). */
 	public boolean dying() {
 		return rules.deathFallAt != 0L;
+	}
+
+	/** v0.18.11 (user): knocked down, still the Hulk; he gets back up unless anti-gamma holds him (client-safe). */
+	public boolean down() {
+		return hulk && rules.downAt != 0L && !dying();
 	}
 
 	/** v0.16.4 (user): World Breaker is running (client-safe with the synced game time). */

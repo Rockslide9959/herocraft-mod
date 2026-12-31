@@ -191,15 +191,15 @@ public class IronManSoftBlockGameTests implements FabricGameTest {
 		});
 	}
 
-	/** No hand opens an iron one: it is broken, and drops once. */
+	/** An iron one too: opened, not broken. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
-	public void anIronDoorIsBroken(GameTestHelper h) {
+	public void anIronDoorIsOpened(GameTestHelper h) {
 		rooms(h);
 		door(h, Blocks.IRON_DOOR);
 		ServerPlayer p = player(h);
 		fly(h, p, parts(h, p), () -> {
-			h.assertTrue(h.getBlockState(LOW).isAir() && h.getBlockState(HIGH).isAir(), "both halves are gone");
-			h.assertTrue(dropped(h, Blocks.IRON_DOOR.asItem()) == 1, "one door: " + dropped(h, Blocks.IRON_DOOR.asItem()));
+			h.assertTrue(h.getBlockState(LOW).is(Blocks.IRON_DOOR) && h.getBlockState(HIGH).is(Blocks.IRON_DOOR), "still there");
+			h.assertTrue(dropped(h, Blocks.IRON_DOOR.asItem()) == 0, "not broken");
 		});
 	}
 

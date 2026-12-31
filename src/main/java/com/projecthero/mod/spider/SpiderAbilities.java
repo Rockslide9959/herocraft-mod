@@ -177,7 +177,7 @@ public final class SpiderAbilities {
 		BlockHitResult hit = AbilityHelpers.raycastBlock(player, ZIP_RANGE);
 		// v0.16.1: aimed at one of his tightropes / web strands (nearer than any block): zip there and land standing on it
 		com.projecthero.mod.spider.web.WebStructures.StrandHit strand =
-				com.projecthero.mod.spider.web.WebStructures.raycastStrand(player, ZIP_RANGE);
+				com.projecthero.mod.spider.web.WebStructures.zipStrand(player, ZIP_RANGE); // v0.18.11: more forgiving far away
 		if (strand != null && (hit.getType() != HitResult.Type.BLOCK
 				|| strand.distance() < hit.getLocation().distanceTo(player.getEyePosition()))) {
 			zipOntoStrand(player, strand, cfg);
@@ -317,6 +317,10 @@ public final class SpiderAbilities {
 			AbilityHelpers.burst(level, mid, ParticleTypes.ITEM_COBWEB, 14, 0.35);
 			return;
 		}
+		if (target instanceof net.minecraft.world.entity.player.Player victim) {
+			webShotPlayer(player, victim, mid);
+			return;
+		}
 		boolean boss = SpiderWebs.isBoss(target);
 		// v0.16.1: something stuck on one of his tightropes / woven webs is cocooned where it hangs -- for good, until a
 		// Spider-Man sneak + right-clicks it free or pulls it loose (SpiderWrap)
@@ -333,15 +337,39 @@ public final class SpiderAbilities {
 		}
 		if (!boss && stacks >= SpiderWebs.MAX_STICK_STACKS) {
 			// v0.16.2 (user request): three quick Web Shots spin the full cocoon (as on a tightrope / woven web) for 25 s
-			// -- half that on a player
-			SpiderWrap.wrapFor(target, target instanceof net.minecraft.world.entity.player.Player
-					? SpiderWebs.WEB_SHOT_COCOON_TICKS / 2 : SpiderWebs.WEB_SHOT_COCOON_TICKS);
+			SpiderWrap.wrapFor(target, SpiderWebs.WEB_SHOT_COCOON_TICKS);
 			SpiderWebs.clearStickStacks(target);
 			level.playSound(null, target.blockPosition(), SoundEvents.SPIDER_STEP, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.6f);
 			AbilityHelpers.burst(level, mid, ParticleTypes.CLOUD, 12, 0.4);
 		}
 		if (target.isOnFire()) {
 			target.clearFire();
+		}
+	}
+
+	/**
+	 * v0.18.11 (user: "make it so that every 4th web players get webbed"): a player is slowed and weighed down by every web as before,
+	 * and the 4th that hits webs them up like a mob ({@link SpiderWebs#addPlayerWeb}; one stuck on a strand is webbed at once). They
+	 * struggle free, it breaks open by itself after a while, and then nothing webs them up for a moment ({@link SpiderWrap}).
+	 */
+	private static void webShotPlayer(ServerPlayer player, net.minecraft.world.entity.player.Player victim, Vec3 mid) {
+		if (victim.isOnFire()) {
+			victim.clearFire();
+		}
+		if (!com.projecthero.mod.combat.HeroTargets.canHarm(player, victim)) {
+			return; // squadmates and players with PvP off: no webbing at all
+		}
+		ServerLevel level = player.serverLevel();
+		int ticks = SpiderManConfig.moves().webDebuffTicks;
+		int stacks = SpiderWebs.addStickStack(victim, level.getGameTime());
+		AbilityHelpers.applyControl(victim, MobEffects.MOVEMENT_SLOWDOWN, ticks, Math.min(4, stacks));
+		AbilityHelpers.applyControl(victim, MobEffects.WEAKNESS, ticks, 1);
+		AbilityHelpers.applyControl(victim, MobEffects.JUMP, ticks, -(stacks + 1));
+		boolean onStrand = com.projecthero.mod.spider.web.WebStructures.strandHolding(victim) != null;
+		if ((SpiderWebs.addPlayerWeb(victim, level.getGameTime()) || onStrand) && SpiderWrap.wrapPlayer(victim)) {
+			SpiderWebs.clearStickStacks(victim);
+			level.playSound(null, victim.blockPosition(), SoundEvents.SPIDER_STEP, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.6f);
+			AbilityHelpers.burst(level, mid, ParticleTypes.CLOUD, 12, 0.4);
 		}
 	}
 

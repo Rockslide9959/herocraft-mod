@@ -106,6 +106,8 @@ final class FlightPlanner {
 	private boolean pocket;
 	/** Soft blocks may be broken and doors opened when there is no open way. */
 	boolean smash;
+	/** A whole suit may open doors (until one turns out to be locked to it). */
+	boolean hinges = true;
 
 	FlightRoute route = new FlightRoute();
 	private boolean tailSky;
@@ -625,6 +627,7 @@ final class FlightPlanner {
 	private WorldSnapshot look(boolean dig) {
 		WorldSnapshot s = new WorldSnapshot(level, dig, size);
 		s.stand = stand;
+		s.hinges &= hinges;
 		return s;
 	}
 

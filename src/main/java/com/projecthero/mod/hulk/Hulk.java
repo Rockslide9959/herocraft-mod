@@ -41,13 +41,15 @@ import org.joml.Vector3f;
  *       Hulk comes out), or the player HOLDS H for {@link HulkConfig#HOLD_TO_CHANGE_TICKS}. Nothing else -- no rage
  *       trigger, no tap at 50. Every change picks one of the six transformation animations at random
  *       ({@link HulkState.Combat#transformStyle}); the quick one keeps its shorter clock, the other five share the slow one.</li>
- *   <li><b>Rage</b> exists only as the Hulk (Banner has none): +1 per point of damage taken, +{@link HulkConfig#HULK_RAGE_PER_HIT}
- *       per hit landed, burning off slowly out of combat. 0 rage never changes him back. It sets his size (3.5 blocks at 0 to 6
- *       at 100, through {@link Attributes#SCALE}) and his damage (+0% to +50%, {@link HulkDamage}).</li>
+ *   <li><b>Rage</b> (v0.18.11, user) exists only as the Hulk and starts at 0: half of the damage he takes, a tenth of the damage
+ *       he deals, up to {@link HulkConfig#RAGE_MAX}; after 5 s without fighting it falls 2 a second. Its tier decides how much of
+ *       a hit he shrugs off ({@link #shrug}), what he regenerates ({@link #regenPerSecond}) and how hard he hits
+ *       ({@link #damageMultiplier}); it also sets his size (3.5 blocks at 0 to 6 at 100). 0 rage never changes him back.</li>
  *   <li><b>Changing back</b> (tap H) is locked for {@link HulkConfig#DETRANSFORM_LOCK_TICKS} after he comes out; after a
  *       willing (hold-H) Hulk changes back, hold H is on a {@link HulkConfig#WILLING_COOLDOWN_TICKS} cooldown -- dying still
  *       forces the change.</li>
- *   <li><b>Dying as the Hulk</b> is cancelled too: he is DOWNED -- falls flat on his back (untouchable, can't act), slowly
+ *   <li><b>Running out of health as the Hulk</b> (v0.18.11, user) only knocks him down: {@link HulkKnockdown}. He is beaten when
+ *       {@link AntiGamma} suppression is at its top level: then he falls flat on his back (untouchable, can't act), slowly
  *       changes back into the regular player and gets up as Banner {@link HulkConfig#DEATH_FINAL_DELAY_TICKS} later on
  *       {@link HulkConfig#DOWNED_BANNER_HEALTH} health. v0.17.7 (user: "hulk players shouldn't just die they should still get
  *       downed"): this used to end in a real death that skipped the squad knockdown. The Hulk is then spent for
@@ -68,13 +70,11 @@ public final class Hulk {
 	private static final ResourceLocation ATTACK_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("hulk_attack"));
 	private static final ResourceLocation HEALTH_ID = PowerToggles.id("hulk_health");
 	private static final ResourceLocation KNOCKBACK_ID = PowerToggles.id("hulk_knockback");
-	private static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("hulk_toughness");
 	private static final ResourceLocation STEP_ID = PowerToggles.id("hulk_step");
 	private static final ResourceLocation REACH_ID = PowerToggles.id("hulk_reach");
 	private static final ResourceLocation BLOCK_REACH_ID = PowerToggles.id("hulk_block_reach");
 	private static final ResourceLocation SPEED_ID = PowerToggles.id("hulk_speed");
 	private static final ResourceLocation ATTACK_KNOCKBACK_ID = PowerToggles.id("hulk_attack_knockback");
-	private static final ResourceLocation ARMOR_ID = PowerToggles.id("hulk_armor");
 	/** v0.13.15: the change pins him to the spot (movement and jump multiplied to nothing). v0.16.4: so does a rampage and dying. */
 	private static final ResourceLocation CHANGE_LOCK_ID = PowerToggles.id("hulk_change_lock");
 	private static final ResourceLocation CHANGE_JUMP_LOCK_ID = PowerToggles.id("hulk_change_jump_lock");
@@ -89,8 +89,6 @@ public final class Hulk {
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	/** v0.16.4: the scale bonus he had when the current change back began (the shrink eases from it). */
 	private static final Map<UUID, Double> SHRINK_FROM = new ConcurrentHashMap<>();
-	/** v0.16.4: what dealt the Hulk's killing blow -- the final death is reported with it. */
-	private static final Map<UUID, DamageSource> DEATH_SOURCE = new ConcurrentHashMap<>();
 	/** v0.17.7: game time a downed Banner's get-up protection ends (nothing but /kill and the void hurts him until then). */
 	private static final Map<UUID, Long> GET_UP_SHIELD = new ConcurrentHashMap<>();
 
@@ -100,7 +98,6 @@ public final class Hulk {
 	public static void clearSessionState() {
 		LAST_MESSAGE.clear();
 		SHRINK_FROM.clear();
-		DEATH_SOURCE.clear();
 		GET_UP_SHIELD.clear();
 		HulkAbilities.clearSessionState();
 		HulkGrab.clearSessionState();
@@ -109,6 +106,7 @@ public final class Hulk {
 		HulkRoar.clearSessionState(); // v0.16.4: the scared mobs
 		GammaOverload.clearSessionState();
 		HulkMind.clearSessionState(); // v0.16.4: live mind sessions
+		AntiGamma.clearSessionState(); // v0.18.11: the Hulkbusters' round timers
 	}
 
 	// ---------------------------------------------------------------- state
@@ -139,7 +137,7 @@ public final class Hulk {
 	}
 
 	/**
-	 * Mid-change (growing into the Hulk) or in the Hulk-form death sequence -- he cannot move, act or be hurt until it is over.
+	 * Mid-change (growing into the Hulk), knocked down (v0.18.11) or in the Hulk-form death sequence -- he cannot move, act or be hurt until it is over.
 	 * Client-safe.
 	 */
 	public static boolean changing(Player player) {
@@ -148,13 +146,19 @@ public final class Hulk {
 	}
 
 	public static boolean changing(HulkState s, long now) {
-		return s.hasPower && (s.dying() || (s.hulk && now - s.formChangedAt < changeTicks(s)));
+		return s.hasPower && (s.dying() || s.down() || (s.hulk && now - s.formChangedAt < changeTicks(s)));
 	}
 
 	/** v0.16.4: in the Hulk-form death sequence. Client-safe. */
 	public static boolean dying(Player player) {
 		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
 		return s != null && s.hasPower && s.dying();
+	}
+
+	/** v0.18.11: knocked down or beaten, lying there -- nobody has a reason to aim at him. Client-safe. */
+	public static boolean helpless(net.minecraft.world.entity.Entity e) {
+		HulkState s = e instanceof Player p ? p.getAttachedOrElse(ModAttachments.HULK_STATE, null) : null;
+		return s != null && s.hasPower && (s.dying() || s.down());
 	}
 
 	/**
@@ -229,7 +233,27 @@ public final class Hulk {
 		return s == null || !s.hulk ? 0 : (int) Math.max(0L, s.formChangedAt + HulkConfig.DETRANSFORM_LOCK_TICKS - player.level().getGameTime());
 	}
 
-	/** v0.16.4: what this player's hits are multiplied by -- the Hulk's rage bonus (+0..+50%), 1 for anyone else. Client-safe. */
+	/** v0.18.11 (user): the share of a hit he shrugs off right now -- his rage's, or at most 25% from suppression level 3. */
+	public static float shrug(HulkState s) {
+		float f = HulkConfig.shrug(s.rage);
+		return s.rules.gammaLevel >= AntiGamma.LEVEL_SHRUG ? Math.min(f, AntiGamma.SUPPRESSED_SHRUG) : f;
+	}
+
+	/** v0.18.11 (user): health a second right now: his rage's, halved from suppression level 1, none at level 4. */
+	public static float regenPerSecond(HulkState s) {
+		if (s.rules.gammaLevel >= AntiGamma.MAX_LEVEL) {
+			return 0.0f;
+		}
+		return HulkConfig.regenPerSecond(s.rage) * (s.rules.gammaLevel >= AntiGamma.LEVEL_REGEN ? 0.5f : 1.0f);
+	}
+
+	/** v0.18.11: does nothing heal him right now (knocked down, or suppression level 4)? Client-safe. */
+	public static boolean cannotHeal(Player player) {
+		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
+		return s != null && s.hasPower && s.hulk && (s.down() || s.rules.gammaLevel >= AntiGamma.MAX_LEVEL);
+	}
+
+	/** What this player's hits are multiplied by: the Hulk's rage tier (x1..x2.5), 1 for anyone else. Client-safe. */
 	public static float damageMultiplier(Player player) {
 		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
 		// v0.16.4 (user): World Breaker doubles it on top ("his damage and destruction and aoe should be doubled")
@@ -299,7 +323,6 @@ public final class Hulk {
 	private static void forget(UUID id) {
 		LAST_MESSAGE.remove(id);
 		SHRINK_FROM.remove(id);
-		DEATH_SOURCE.remove(id);
 		GET_UP_SHIELD.remove(id);
 	}
 
@@ -311,9 +334,27 @@ public final class Hulk {
 		n.rage = n.hulk ? clampRage(value) : 0.0f;
 		save(player, n);
 		applyRageTier(player, n); // v0.15.18: a Hulk's tier follows at once
-		if (n.hasPower && n.hulk) {
-			applyRageHealth(player, n); // v0.16.4 (user): and his health bars
+	}
+
+	/** v0.18.11: rage from a move of his own; none while suppression level 2 or Burnout holds it. */
+	public static void addRage(ServerPlayer player, float amount) {
+		HulkState s = state(player);
+		if (s.hulk && !rageHeld(s, player.level().getGameTime())) {
+			setRage(player, s.rage + amount);
 		}
+	}
+
+	/** v0.18.11: rage set by a supply item: never raises it while it is held. */
+	public static void supplyRage(ServerPlayer player, float value) {
+		HulkState s = state(player);
+		if (value <= s.rage || !rageHeld(s, player.level().getGameTime())) {
+			setRage(player, value);
+		}
+	}
+
+	/** Can no rage build right now: World Breaker's Burnout, or suppression level 2 (v0.18.11, user), or he is down. */
+	private static boolean rageHeld(HulkState s, long now) {
+		return s.burnout(now) || s.rules.gammaLevel >= AntiGamma.LEVEL_RAGE || s.down() || s.dying(); // nor from the blow that floored him
 	}
 
 	private static float clampRage(float v) {
@@ -330,15 +371,15 @@ public final class Hulk {
 	}
 
 	/**
-	 * This player with the Gamma power just hit something for {@code amount}. The Hulk gains {@link HulkConfig#HULK_RAGE_PER_HIT}
-	 * per hit (a punch, or each thing an ability hits); Banner gains nothing.
+	 * This player with the Gamma power just hit something for {@code amount}. The Hulk gains
+	 * {@link HulkConfig#HULK_RAGE_PER_DAMAGE_DEALT} per point of it; Banner gains nothing.
 	 */
 	public static void onDealt(ServerPlayer player, float amount) {
 		HulkState s = state(player);
 		if (!s.hasPower || player.isSpectator()) {
 			return;
 		}
-		gain(player, s, s.hulk ? HulkConfig.HULK_RAGE_PER_HIT : 0.0f, false);
+		gain(player, s, s.hulk ? amount * HulkConfig.HULK_RAGE_PER_DAMAGE_DEALT : 0.0f, false);
 	}
 
 	/** {@code hurt}: he took the hit. */
@@ -349,7 +390,7 @@ public final class Hulk {
 		if (hurt) {
 			n.combat.lastHurtAt = now;
 		}
-		if (amount > 0.0f && s.hulk && !s.burnout(now)) { // v0.16.4 (user): World Breaker's Burnout freezes rage at 0
+		if (amount > 0.0f && s.hulk && !rageHeld(s, now)) {
 			n.rage = clampRage(s.rage + amount);
 		}
 		save(player, n);
@@ -551,7 +592,7 @@ public final class Hulk {
 		HulkState n = s.copy();
 		n.hulk = true;
 		n.formChangedAt = now;
-		n.rage = forced ? HulkConfig.DEATH_CHANGE_RAGE : 0.0f;
+		n.rage = 0.0f; // v0.18.11 (user): "he starts with 0 rage upon transforming", the death change too
 		n.lastCombatAt = now;
 		n.exhaustedUntil = 0L;
 		n.combat.control = 100.0f;
@@ -567,6 +608,7 @@ public final class Hulk {
 		n.rules.warnPos = 0;
 		n.rules.ringStreak = 0;
 		n.rules.deathFallAt = 0L;
+		HulkKnockdown.clear(n);
 		n.rules.nextRampageAt = now + changeTicks(n) + HulkConfig.control().rampageEveryTicks;
 		// v0.16.4 (user): changing resets Banner's 10-minute clock; nothing of an old rampage carries over
 		HulkControl.clearRampage(n);
@@ -614,6 +656,7 @@ public final class Hulk {
 		n.rules.warnLen = 0;
 		n.rules.warnPos = 0;
 		n.rules.ringStreak = 0;
+		HulkKnockdown.clear(n);
 		// v0.16.4 (user): Banner's clock starts again from the change back
 		HulkControl.clearRampage(n);
 		n.wild.pending = 0;
@@ -684,13 +727,11 @@ public final class Hulk {
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 			PowerToggles.clearModifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(player, Attributes.STEP_HEIGHT, STEP_ID);
 			PowerToggles.clearModifier(player, Attributes.ENTITY_INTERACTION_RANGE, REACH_ID);
 			PowerToggles.clearModifier(player, Attributes.BLOCK_INTERACTION_RANGE, BLOCK_REACH_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
 			if (!s.dying()) {
 				clearChangeLock(player);
 			}
@@ -704,39 +745,15 @@ public final class Hulk {
 			return;
 		}
 		PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID, HulkConfig.ATTACK_BONUS, AttributeModifier.Operation.ADD_VALUE);
-		applyRageHealth(player, s);
+		PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, HulkConfig.HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
 		PowerToggles.modifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, HulkConfig.KNOCKBACK_RESISTANCE,
 				AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, HulkConfig.ARMOR_TOUGHNESS_BONUS,
-				AttributeModifier.Operation.ADD_VALUE);
-		// v0.13.14: faster, harder-hitting, and diamond-level armour of his own
+		// v0.18.11 (user): no armour of his own any more -- the rage table's shrug is his defence (HulkDamage)
 		PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID, HulkConfig.SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 		PowerToggles.modifier(player, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_ID, HulkConfig.ATTACK_KNOCKBACK_BONUS,
 				AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.ARMOR, ARMOR_ID, HulkConfig.ARMOR_BONUS, AttributeModifier.Operation.ADD_VALUE);
 		applySizeStats(player);
 		applyRageTier(player, s);
-	}
-
-	/**
-	 * v0.16.4 (user): "at 0% rage he has 2 bars of hp and at 100% he gets 3 bars" -- 40 HP at 0 rage up to 60 at 100, in whole
-	 * HP ({@link HulkConfig#healthBonusForRage}). When the max moves his current health keeps its share of it (never below 1,
-	 * so a falling max never kills him). Written only on change.
-	 */
-	static void applyRageHealth(ServerPlayer player, HulkState s) {
-		double bonus = HulkConfig.healthBonusForRage(s.rage);
-		AttributeInstance inst = player.getAttribute(Attributes.MAX_HEALTH);
-		AttributeModifier m = inst == null ? null : inst.getModifier(HEALTH_ID);
-		if (m != null && m.amount() == bonus) {
-			return;
-		}
-		float oldMax = player.getMaxHealth();
-		float health = player.getHealth();
-		PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, bonus, AttributeModifier.Operation.ADD_VALUE);
-		if (m != null && oldMax > 0.0f && player.isAlive() && health > 0.0f) {
-			float newMax = player.getMaxHealth();
-			player.setHealth(Math.max(1.0f, Math.min(newMax, health / oldMax * newMax)));
-		}
 	}
 
 	/**
@@ -755,17 +772,17 @@ public final class Hulk {
 	}
 
 	/**
-	 * v0.15.18: the rage-tier bonus in line with {@code s}. v0.16.4: only the speed part is left -- his damage scales
-	 * smoothly with rage instead ({@link HulkDamage}, +0..+50%), so the old tier damage modifier is always cleared.
+	 * v0.15.18: the rage-tier speed bonus in line with {@code s}. His damage follows the tier in {@link HulkDamage}, so the old
+	 * tier damage modifier is always cleared.
 	 */
 	static void applyRageTier(ServerPlayer player, HulkState s) {
 		PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, TIER_ATTACK_ID);
 		int tier = s.hasPower && s.hulk ? HulkConfig.rageTier(s.rage) : HulkConfig.TIER_CALM;
-		if (tier == HulkConfig.TIER_CALM) {
+		if (tier < HulkConfig.TIER_ANGRY) {
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, TIER_SPEED_ID);
 			return;
 		}
-		boolean enraged = tier == HulkConfig.TIER_ENRAGED;
+		boolean enraged = tier >= HulkConfig.TIER_ENRAGED;
 		PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, TIER_SPEED_ID,
 				enraged ? HulkConfig.ENRAGED_SPEED_BONUS : HulkConfig.ANGRY_SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 	}
@@ -963,8 +980,14 @@ public final class Hulk {
 		if (!player.isAlive() || player.isSpectator()) {
 			return;
 		}
+		AntiGamma.tick(player, now); // v0.18.11: the suppression fades, whatever else he is doing
+		s = state(player);
 		if (s.dying()) {
 			tickDeath(level, player, s, now);
+			return;
+		}
+		if (s.down()) { // v0.18.11 (user): knocked down: he can't act, heal or rampage until he is up
+			HulkKnockdown.tick(level, player, drainRage(player, s, now), now);
 			return;
 		}
 		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(player)) {
@@ -986,40 +1009,16 @@ public final class Hulk {
 			// v0.16.4 (user): World Breaker (rage pinned at 100, timed out into Burnout) / Burnout (rage frozen at 0)
 			WorldBreaker.tick(player, now);
 			s = state(player);
-			// rage only burns off once he has been out of combat (no hit taken or dealt) for 5 s -- all the way to 0, which never
-			// changes him back (v0.16.4)
-			long quiet = now - Math.max(s.lastCombatAt, s.formChangedAt + changeTicks(s));
-			if (now % 20L == 0L && quiet >= HulkConfig.HULK_OUT_OF_COMBAT_TICKS && s.rage > 0.0f && !s.worldBreaker(now)) {
-				HulkState n = s.copy();
-				n.rage = clampRage(s.rage - HulkConfig.HULK_DRAIN_PER_SECOND);
-				save(player, n);
-				s = n;
-			}
+			s = drainRage(player, s, now);
 			applyRageTier(player, s);
-			applyRageHealth(player, s); // v0.16.4 (user): 2 bars of health at 0 rage, 3 at 100
 			if (player.tickCount % HulkConfig.REGEN_INTERVAL_TICKS == 0 && player.getHealth() < player.getMaxHealth()) {
-				player.heal(HulkConfig.REGEN_AMOUNT);
+				float regen = regenPerSecond(s) * HulkConfig.REGEN_INTERVAL_TICKS / 20.0f;
+				if (regen > 0.0f) {
+					player.heal(regen);
+				}
 			}
 			if (player.isOnFire()) {
 				player.clearFire(); // fire does not touch him
-			}
-			// v0.17.7 (user): "give the hulk resistance 1 while transformed" -- a short, quiet refresh, so it lapses on its own within
-			// 2 s of changing back; a stronger Resistance from elsewhere is left alone
-			// v0.17.7 (user): Resistance II while Enraged (the angrier, the tougher), I below that
-			if (player.tickCount % 10 == 0) {
-				int resLevel = HulkConfig.rageTier(s.rage) == HulkConfig.TIER_ENRAGED
-						? HulkConfig.ENRAGED_RESISTANCE_LEVEL : HulkConfig.TRANSFORMED_RESISTANCE_LEVEL;
-				MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
-				// refresh ours when it is running low, or drop it to the new level as soon as he cools below Enraged;
-				// a stronger Resistance from elsewhere is left alone
-				boolean ours = res != null && res.isAmbient() && !res.isVisible() && res.getDuration() <= 40;
-				if (res == null || (res.getAmplifier() <= resLevel && res.getDuration() < 30)
-						|| (ours && res.getAmplifier() != resLevel)) {
-					if (ours && res.getAmplifier() > resLevel) {
-						player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
-					}
-					player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, resLevel, true, false, true));
-				}
 			}
 			if (player.tickCount % 5 == 0) {
 				bounceArmour(player);
@@ -1045,14 +1044,30 @@ public final class Hulk {
 		}
 	}
 
+	/**
+	 * Rage burns off once he has been out of combat (no hit taken or dealt) for 5 s, all the way to 0, which never changes him back.
+	 * Returns the state to carry on with.
+	 */
+	private static HulkState drainRage(ServerPlayer player, HulkState s, long now) {
+		long quiet = now - Math.max(s.lastCombatAt, s.formChangedAt + changeTicks(s));
+		if (now % 20L != 0L || quiet < HulkConfig.HULK_OUT_OF_COMBAT_TICKS || s.rage <= 0.0f || s.worldBreaker(now)) {
+			return s;
+		}
+		HulkState n = s.copy();
+		n.rage = clampRage(s.rage - HulkConfig.HULK_DRAIN_PER_SECOND);
+		save(player, n);
+		return n;
+	}
+
 	private static void tickAura(ServerLevel level, ServerPlayer player, HulkState s, long now) {
 		double h = player.getBbHeight();
 		if (now % 8L == 0L) {
 			level.sendParticles(DEEP_GREEN, player.getX(), player.getY() + h * 0.5, player.getZ(), 1, 0.45, h * 0.35, 0.45, 0.0);
 		}
 		// v0.15.18: Enraged -- the gamma glow pours off him, hotter toward 100
-		if (HulkConfig.rageTier(s.rage) == HulkConfig.TIER_ENRAGED && now % 3L == 0L) {
-			rageGlow(level, player, 0.4f + 0.6f * (s.rage - HulkConfig.RAGE_TIER_ENRAGED) / (HulkConfig.RAGE_MAX - HulkConfig.RAGE_TIER_ENRAGED), now);
+		if (HulkConfig.rageTier(s.rage) >= HulkConfig.TIER_ENRAGED && now % 3L == 0L) {
+			rageGlow(level, player, 0.4f + 0.6f * (s.rage - HulkConfig.tierFrom(HulkConfig.TIER_ENRAGED))
+					/ (HulkConfig.RAGE_FULL - HulkConfig.tierFrom(HulkConfig.TIER_ENRAGED)), now);
 		}
 	}
 
@@ -1171,7 +1186,7 @@ public final class Hulk {
 		// v0.16.4 (user): a rampage / forced rampage / takeover still running resumes with the SAME end time (he comes back as
 		// the Hulk, mid-rampage); one that ended while he was away -- or from another world's clock -- is cleaned up
 		long left = s.combat.rampageUntil - now;
-		if (s.hulk && !s.dying() && s.combat.rampageUntil != 0L && left > 0L && left <= HulkControl.durationTicks(s.wild.kind) + 20L) {
+		if (s.hulk && !s.dying() && !s.down() && s.combat.rampageUntil != 0L && left > 0L && left <= HulkControl.durationTicks(s.wild.kind) + 20L) {
 			HulkState r = s.copy();
 			r.formChangedAt = now - changeTicks(r) - 1L; // out and ready, not mid-change
 			r.leapChargeStart = 0L;
@@ -1186,8 +1201,16 @@ public final class Hulk {
 			}
 			WorldBreaker.sanitize(r, now, false); // v0.16.4: World Breaker never survives a relog
 			r.moves.throwChargeStart = 0L;
+			HulkKnockdown.clear(r);
+			HulkKnockdown.clampCooldown(r, now);
+			AntiGamma.clear(r);
+			float share = r.rules.leaveHealth;
+			r.rules.leaveHealth = 0.0f;
 			save(player, r);
 			reconcile(player);
+			if (share > 0.0f) {
+				player.setHealth(Math.max(1.0f, share * player.getMaxHealth())); // v0.18.11: a reload cuts him to 20 of his 500
+			}
 			return;
 		}
 		boolean endedTakeover = s.hulk && !s.dying() && s.combat.rampageUntil != 0L && s.wild.kind == HulkState.RAMPAGE_TAKEOVER;
@@ -1226,15 +1249,24 @@ public final class Hulk {
 		// v0.16.4: he comes back as Banner -- a World Breaker from before is over (its cooldown runs), no charge left running
 		WorldBreaker.sanitize(n, now, false);
 		n.moves.throwChargeStart = 0L;
-		if (s.dying()) {
-			// he was downed when he left: the last two seconds, then he gets up as Banner
+		HulkKnockdown.clear(n);
+		HulkKnockdown.clampCooldown(n, now);
+		AntiGamma.clear(n);
+		float share = s.hulk && !s.dying() ? s.rules.leaveHealth : 0.0f; // v0.18.11: Banner keeps the Hulk's share of health
+		n.rules.leaveHealth = 0.0f;
+		if (s.dying() || s.down()) {
+			// he was beaten, or knocked down (v0.18.11), when he left: the last two seconds, then he gets up as Banner
 			n.rules.deathFallAt = now - HulkConfig.DEATH_LIE_TICKS - HulkConfig.DEATH_REVERT_TICKS;
 			n.formChangedAt = now - HulkConfig.DEATH_REVERT_TICKS;
 			n.animId = HulkState.ANIM_DEATH_FALL;
 			n.animStart = n.rules.deathFallAt;
+			share = 0.0f;
 		}
 		save(player, n);
 		reconcile(player);
+		if (share > 0.0f) {
+			player.setHealth(Math.max(1.0f, Math.min(player.getHealth(), share * player.getMaxHealth())));
+		}
 		PowerToggles.clearModifier(player, Attributes.SCALE, SCALE_ID);
 		SHRINK_FROM.remove(player.getUUID());
 	}
@@ -1285,6 +1317,11 @@ public final class Hulk {
 		HulkRoar.clear(player.getUUID());
 		ejectRider(player);
 		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
+		if (s != null && s.hulk && !s.dying() && player.isAlive()) { // v0.18.11: for the way back in (onPlayerJoin)
+			s = s.copy();
+			s.rules.leaveHealth = Math.max(0.01f, healthRatio(player));
+			save(player, s);
+		}
 		if (s != null && (s.leapChargeStart != 0L || s.leaping || (s.animId != HulkState.ANIM_NONE && !s.dying()) || s.combat.chargeUntil != 0L
 				|| s.combat.smashChargeStart != 0L || s.combat.calming || s.combat.holding
 				|| s.combat.strainStart != 0L || s.rules.warnLen != 0)) {
@@ -1353,7 +1390,8 @@ public final class Hulk {
 	 * <ul>
 	 *   <li>As Banner: the Hulk comes out -- every time, no cooldown, even on the hold-H cooldown -- at full health
 	 *       ({@link #transform} forced, a random style).</li>
-	 *   <li>As the Hulk: he is DOWNED, never killed -- whatever the damage type -- he falls flat on his back
+	 *   <li>As the Hulk: knocked down ({@link HulkKnockdown}), never killed, whatever the damage type. Only at the top suppression
+	 *       level ({@link AntiGamma}, v0.18.11) is he beaten: he falls flat on his back
 	 *       ({@link HulkState#ANIM_DEATH_FALL}), slowly changes back into the regular player and gets up as Banner
 	 *       {@link HulkConfig#DEATH_FINAL_DELAY_TICKS} after that ({@link #tickDeath}, {@link #getUp}), spent.</li>
 	 *   <li>As a spent Banner (v0.17.7): not caught -- a real death, or the squad knockdown if a squadmate is standing.</li>
@@ -1374,7 +1412,13 @@ public final class Hulk {
 			return true; // already on his way out -- the sequence decides when
 		}
 		if (s.hulk) {
-			startDeathFall(player, source);
+			if (s.down()) {
+				player.setHealth(1.0f);
+			} else if (s.rules.gammaLevel >= AntiGamma.MAX_LEVEL) {
+				startDeathFall(player); // v0.18.11 (user): "can only be defeated through anti-gamma mechanics"
+			} else {
+				HulkKnockdown.start(player);
+			}
 			return true;
 		}
 		if (spent(s, player.level().getGameTime())) {
@@ -1414,8 +1458,8 @@ public final class Hulk {
 		return true;
 	}
 
-	/** v0.16.4: the Hulk took his killing blow -- down he goes, flat on his back. */
-	static void startDeathFall(ServerPlayer player, DamageSource source) {
+	/** The Hulk is beaten -- down he goes, flat on his back, and turns back into Banner. */
+	static void startDeathFall(ServerPlayer player) {
 		long now = player.level().getGameTime();
 		WorldBreaker.stop(player); // v0.16.4: dying ends World Breaker (no 10-block body lying there for good)
 		HulkGrab.release(player);
@@ -1423,9 +1467,10 @@ public final class Hulk {
 		com.projecthero.mod.hulk.gladiator.GladiatorAbilities.clear(player);
 		HulkControl.clear(player.getUUID());
 		ejectRider(player);
-		DEATH_SOURCE.put(player.getUUID(), source);
 		HulkState n = state(player).copy();
 		n.rules.deathFallAt = now;
+		HulkKnockdown.clear(n);
+		AntiGamma.clear(n);
 		n.rules.warnLen = 0;
 		n.rules.warnPos = 0;
 		n.rules.ringStreak = 0;
@@ -1504,7 +1549,6 @@ public final class Hulk {
 	 */
 	static void getUp(ServerPlayer player) {
 		long now = player.level().getGameTime();
-		DEATH_SOURCE.remove(player.getUUID());
 		HulkState n = state(player).copy();
 		n.rules.deathFallAt = 0L;
 		n.animId = HulkState.ANIM_NONE;

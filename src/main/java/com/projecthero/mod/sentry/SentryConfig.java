@@ -111,18 +111,22 @@ public final class SentryConfig {
 	public static final float GAZE_CLASH_POWER = 1.5f;
 	public static final float GAZE_VOID_PER_SECOND = 0.17f;
 
-	/** Hold G Disassemble: the creature is lifted (bosses pinned) and unravels; at {@link #UNMAKE_TEAR_TICKS} it comes apart. Let go early: thrown. */
-	public static final double UNMAKE_RANGE = 20.0;
-	public static final float UNMAKE_TICK_DAMAGE = 2.5f;
-	public static final int UNMAKE_TICK_INTERVAL = 5;
-	public static final int UNMAKE_TEAR_TICKS = 40;
-	public static final float UNMAKE_TEAR_DAMAGE = 62f;
-	public static final int UNMAKE_MAX_TICKS = 100;
-	public static final float UNMAKE_THROW_DAMAGE = 15f;
-	public static final double UNMAKE_THROW_SPEED = 2.4;
-	public static final float UNMAKE_COST = 10f;
-	public static final float UNMAKE_TEAR_VOID = 1.7f;
-	public static final int UNMAKE_COOLDOWN = 80;
+	/**
+	 * Hold Shift+G, Light and Shadow (v0.18.11, instead of Disassemble; user: "either nerf or replace"): a double of light and one of
+	 * shadow leap off him, stand either side of the marked spot from {@link #TWIN_OUT_TICKS}, dive at {@link #TWIN_DIVE_TICKS} and meet at
+	 * {@link #TWIN_HIT_TICKS}. The spot never moves, so whoever walks out of the ring is safe. Each does half the damage; a player never
+	 * loses more than {@link #TWIN_PLAYER_SHARE} of their full health to it.
+	 */
+	public static final double TWIN_RANGE = 20.0;
+	public static final double TWIN_RADIUS = 3.5;
+	public static final int TWIN_OUT_TICKS = 11;
+	public static final int TWIN_DIVE_TICKS = 20;
+	public static final int TWIN_HIT_TICKS = 24;
+	public static final float TWIN_DAMAGE = 24f;
+	public static final float TWIN_PLAYER_SHARE = 0.5f;
+	public static final float TWIN_COST = 14f;
+	public static final float TWIN_VOID = 1.0f;
+	public static final int TWIN_COOLDOWN = 140;
 
 	/** Shift+G Skyward Hurl: grab the creature in reach and throw it straight up into the sky (the fall does the rest). */
 	public static final double HURL_REACH = 6.0;

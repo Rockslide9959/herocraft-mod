@@ -171,6 +171,84 @@ public final class ShadeFigures {
 		}
 	}
 
+	private static ResourceLocation lightTexture;
+
+	/** v0.18.11 Light and Shadow: the double of light, white gold with the same drifting grain (generated once). */
+	private static ResourceLocation lightTexture() {
+		if (lightTexture == null) {
+			NativeImage img = new NativeImage(64, 64, true);
+			for (int y = 0; y < 64; y++) {
+				for (int x = 0; x < 64; x++) {
+					int h = (x * 73856093) ^ (y * 19349663);
+					h = (h ^ (h >>> 13)) * 0x5bd1e995;
+					float n = ((h >>> 8) & 0xFF) / 255f, streak = 0.5f + 0.5f * Mth.sin(x * 0.9f + y * 0.35f);
+					int g = 190 + (int) (50 * n), b = 80 + (int) (110 * n * streak);
+					img.setPixelRGBA(x, y, (235 << 24) | (b << 16) | (g << 8) | 255); // ABGR
+				}
+			}
+			lightTexture = Minecraft.getInstance().getTextureManager().register("projecthero_sentry_light_double", new DynamicTexture(img));
+		}
+		return lightTexture;
+	}
+
+	/** v0.18.11 Light and Shadow: his two doubles on their way round the spot and down onto it, fist first. */
+	static void twins(PoseStack pose, MultiBufferSource buffers, Vec3 cam, SentryFxPayload p, float age) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || age > p.ticks() + 0.2f) {
+			return;
+		}
+		Vec3 from = new Vec3(p.x(), p.y(), p.z()), spot = new Vec3(p.tx(), p.ty(), p.tz());
+		int out = com.projecthero.mod.sentry.SentryConfig.TWIN_OUT_TICKS, dive = com.projecthero.mod.sentry.SentryConfig.TWIN_DIVE_TICKS;
+		boolean own = mc.player != null && p.owner() == mc.player.getId() && mc.options.getCameraType().isFirstPerson();
+		float alpha = Mth.clamp((age - (own ? 2.5f : 0f)) / 3f, 0f, 1f);
+		if (alpha <= 0.02f) {
+			return;
+		}
+		float back = Mth.clamp((age - out) / (dive - out), 0f, 1f), punch = Mth.clamp((age - dive) / 2f, 0f, 1f);
+		for (int side = 1; side >= -1; side -= 2) {
+			boolean lit = side > 0;
+			Vec3 at = com.projecthero.mod.sentry.SentryStrikes.twinSpot(from, spot, side, age);
+			PlayerModel<LivingEntity> m = model();
+			m.setAllVisible(true);
+			m.hat.visible = m.jacket.visible = m.leftSleeve.visible = m.rightSleeve.visible = m.leftPants.visible = m.rightPants.visible = false;
+			m.young = m.riding = m.crouching = false;
+			m.attackTime = 0f;
+			for (var part : new net.minecraft.client.model.geom.ModelPart[] { m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg }) {
+				resetPart(part);
+			}
+			m.rightLeg.x = -1.9f;
+			m.leftLeg.x = 1.9f;
+			m.rightLeg.y = m.leftLeg.y = 12f;
+			m.rightArm.x = -5f;
+			m.leftArm.x = 5f;
+			m.rightArm.y = m.leftArm.y = 2.5f;
+			// the outer fist drawn back, then thrown out ahead of him
+			var fist = lit ? m.rightArm : m.leftArm;
+			var other = lit ? m.leftArm : m.rightArm;
+			fist.xRot = Mth.lerp(punch, 0.35f + 0.75f * back, -2.75f);
+			fist.zRot = (lit ? 1f : -1f) * (0.35f * (1f - punch));
+			other.xRot = Mth.lerp(punch, -0.5f - 0.5f * back, 0.5f);
+			other.zRot = (lit ? -1f : 1f) * 0.25f;
+			m.rightLeg.xRot = lit ? 0.35f : -0.25f + 0.4f * punch;
+			m.leftLeg.xRot = lit ? -0.25f + 0.4f * punch : 0.35f;
+			m.head.xRot = 0.35f - 1.1f * punch;
+			pose.pushPose();
+			pose.translate(at.x - cam.x, at.y - cam.y + 0.9, at.z - cam.z);
+			pose.mulPose(Axis.YP.rotationDegrees(180f - yawTo(at, punch > 0.98f && at.distanceToSqr(spot) < 0.3 ? spot.add(spot.subtract(at)) : spot)));
+			pose.mulPose(Axis.XP.rotationDegrees(-(12f * back + 58f * punch))); // leaning into the dive
+			pose.translate(0f, -0.9f, 0f);
+			pose.scale(-0.92f, -1f, 0.92f);
+			pose.translate(0f, -1.501f, 0f);
+			int a = Math.round(255f * alpha * (lit ? 0.95f : 1f));
+			int light = lit ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(mc.level, BlockPos.containing(at.add(0, 1, 0)));
+			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(lit ? lightTexture() : texture())), light, OverlayTexture.NO_OVERLAY, (a << 24) | 0xFFFFFF);
+			if (alpha > 0.3f) {
+				SentrySuitLayer.eyeSpecks(pose, buffers, m.head, age);
+			}
+			pose.popPose();
+		}
+	}
+
 	private static void draw(PoseStack pose, MultiBufferSource buffers, Vec3 cam, Minecraft mc, Vec3 at, float yaw, float h, float walk,
 			float moving, float alpha, float t, Vec3 face) {
 		if (alpha <= 0.02f) {

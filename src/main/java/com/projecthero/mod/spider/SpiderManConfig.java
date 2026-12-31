@@ -62,6 +62,9 @@ public final class SpiderManConfig {
 		/** At most this many cobwebs per cast, and this many of his cobwebs in the world at once (the oldest go first). */
 		public int cobwebsPerCast = 18;
 		public int cobwebsMax = 256;
+		/** v0.18.11: falling near one of his lines (or jumping up to it) takes him onto it, from this many blocks to the side. */
+		public boolean landingAssist = true;
+		public double landingReach = 1.25;
 	}
 
 	public static final class Moves {
@@ -106,6 +109,12 @@ public final class SpiderManConfig {
 		/** S in the air: this fraction of his horizontal speed is shed each tick. */
 		public double airBrake = 0.06;
 		public int bossWebDebuffTicks = 90;
+		/** v0.18.11 (user): every this many Web Shots that hit a player web them up; the count is forgotten after this long without one. */
+		public int playerWebHits = 4;
+		public int playerWebMemoryTicks = 200;
+		/** v0.18.11: no cocoon holds a player longer than this (struggling out is quicker), and afterwards none can for this long. */
+		public int playerCocoonTicks = 200;
+		public int playerCocoonImmuneTicks = 160;
 		public int impactPinTicks = 360;
 		public int blossomTrapTicks = 360;
 		public Move webShot = new Move(0, 2.0f, 2.0f); // v0.16.2 (user): no cooldown
@@ -232,6 +241,8 @@ public final class SpiderManConfig {
 			// Web Blossom still at the tiers' 28 moves back to 40; a number someone set themselves stays
 			.custom(14, "v0.18.11 Web Blossom back to 40", (file, defaults) -> VersionedConfig.resetIfStill(file, defaults,
 					java.util.Map.of("moves.webBlossom.damage", 28.0)))
+			// v0.18.11 (user): easier landing on web lines, every 4th web webs a player up (new keys only: they take their defaults)
+			.introduce(15, "v0.18.11 easier web lines, every 4th web webs players up")
 			.build();
 
 	public static void load() {
