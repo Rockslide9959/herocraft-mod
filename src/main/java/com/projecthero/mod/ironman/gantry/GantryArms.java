@@ -61,10 +61,10 @@ public final class GantryArms {
 	/** The elbow's side: a side arm's straight out from him, the rear arm's up over it, the front arm's away in front of him. */
 	public static Vec3 pole(int arm) {
 		return switch (arm) {
-			case GantryTimeline.ARM_RIGHT -> new Vec3(0.885, 0.05, -0.463).normalize();
-			case GantryTimeline.ARM_LEFT -> new Vec3(-0.885, 0.05, -0.463).normalize();
-			case GantryTimeline.ARM_BACK -> new Vec3(0.457, 0.844, -0.282).normalize();
-			default -> new Vec3(-0.573, 0.352, -0.74).normalize();
+			case GantryTimeline.ARM_RIGHT -> new Vec3(1, 0.15, 0.35).normalize();
+			case GantryTimeline.ARM_LEFT -> new Vec3(-1, 0.15, 0.35).normalize();
+			case GantryTimeline.ARM_BACK -> new Vec3(0.25, 1, 0.35).normalize();
+			default -> new Vec3(0.7, 0.2, -0.7).normalize();
 		};
 	}
 
@@ -77,170 +77,33 @@ public final class GantryArms {
 		};
 	}
 
-	/** This frame: the plan, the tick, the lift's height and how far round from straight ahead he holds his arms. */
-	public record Work(GantryTimeline.Plan plan, float t, float lift, double round) {
-		public Work(GantryTimeline.Plan plan, float t, double round) {
-			this(plan, t, GantryTimeline.lift(t, plan), round);
-		}
-
-		/** A point on the body (pixels from between his feet; {@code z} back), moved with part {@code c}. */
-		public Vec3 on(int c, double x, double y, double z) {
-			float[] k = GantryTimeline.carry(c, t, plan);
-			double side = x < 0 ? -1 : 1, b = GantryTimeline.BODY;
-			return new Vec3((x / 16 + k[0] * side) * b, lift + (y / 16 + k[1]) * b, (z / 16 + k[2]) * b);
-		}
-
-		/** The middle of the arm ring on side {@code s} (1 = his right); null without a chestplate. */
-		public Vec3 ring(int s) {
-			float[] r = GantryTimeline.ring(t, plan);
-			if (r == null) {
-				return null;
-			}
-			double[] p = GantryTimeline.armPoint(s > 0, r[1], round);
-			Vec3 home = new Vec3(s * GantryTimeline.RING_X, GantryTimeline.RING_Y, GantryTimeline.RING_Z);
-			Vec3 way = lerpV(home, new Vec3(p[0], lift + p[1], p[2]), r[0]);
-			// up out of the pit first, then in over his hand
-			return way.add(s * 0.22 * Math.sin(Math.PI * r[0]), 0.12 * Math.sin(Math.PI * r[0]), 0);
-		}
-	}
-
 	private static final Vec3 DOWN = new Vec3(0, -1, 0);
+	/** The wrist's distance from the point the fingers hold (blocks): their tips just reach over the edge of the piece. */
+	public static final double WRIST = 0.4;
 
-	private interface Hold {
-		/** The point between the jaws. */
-		Vec3 at(Work w);
+	/** A point of the film ({@link SuitFilm}'s pixels, from between his feet) in the gantry's own frame (blocks from the floor's top). */
+	public static Vec3 world(org.joml.Vector3f p, GantryFilm.Moment m) {
+		return new Vec3(p.x / GantryFilm.B, m.lift * GantryTimeline.LIFT + p.y / GantryFilm.B, p.z / GantryFilm.B);
 	}
 
-	/**
-	 * One job of one arm: it sets off at {@code reach}, has hold from {@code grip} to {@code free} (following the part wherever the
-	 * timetable takes it) and is back at its hover at {@code end}; from {@code lock} the tool head turns once round, sparking.
-	 */
-	private record Task(float reach, float grip, float free, float end, float lock, Hold hold, Vec3 dir) {
-		Pose apply(Pose from, Vec3 shoulder, Vec3 pole, Work w, List<Vec3> sparks) {
-			float t = w.t();
-			if (t <= reach || t >= end) {
-				return from;
-			}
-			Vec3 at = hold.at(w);
-			float open = t < grip ? 1f - GantryTimeline.smooth((t - grip + 3) / 3f) : GantryTimeline.smooth((t - free) / 3f);
-			float turn = GantryTimeline.smooth((t - lock) / 7f);
-			if (turn > 0f && turn < 1f && sparks != null) {
-				sparks.add(at);
-			}
-			// from above down in the pit, turning to the way it goes onto him as it comes up
-			Vec3 d = nlerp(DOWN, dir, GantryTimeline.smooth((float) (at.y + 0.45) / 0.9f));
-			Pose g = new Pose(at.subtract(d.scale(JAW + 0.08)), d, open, pole, 0f);
-			// a short stab forward as the bolts go in
-			double push = turn > 0f && turn < 1f ? 0.05 * Math.sin(Math.PI * turn) : 0;
-			g = new Pose(g.wrist().add(g.dir().scale(push)), g.dir(), g.open(), g.pole(), turn * Mth.TWO_PI);
-			float k = GantryTimeline.smooth((t - reach) / (grip - reach)) * (1f - GantryTimeline.smooth((t - free) / (end - free)));
-			Pose p = from.lerp(g, k);
-			// to and from the top of his head it goes up and over, not through
-			double over = dir.y < -0.9 ? 4 * k * (1 - k) * 0.9 * GantryTimeline.smooth((float) (at.y - 1.5) * 2f) : 0;
-			// and the side arms swing wide of his arms on the way to and from his head
-			double wide = Math.abs(dir.x) > 0.9 ? 4 * k * (1 - k) * 0.35 * GantryTimeline.smooth((float) (at.y - 1.2) * 2f) : 0;
-			return over > 0 || wide > 0 ? new Pose(p.wrist().add(-dir.x * wide, over, 0), p.dir(), p.open(), p.pole(), p.roll()) : p;
-		}
-	}
-
-	private static Hold on(int c, double x, double y, double z) {
-		return w -> w.on(c, x, y, z);
-	}
-
-	/** Which way the jaws point: at his back, over his head at the faceplate; how far over the top of the ring a side arm holds it. */
-	private static final Vec3 AT_BACK = new Vec3(0, -0.2, -1).normalize(), OVER = new Vec3(0, -1, -0.25).normalize();
-	private static final double RING_HOLD = 1.19;
-
-	private static List<Task> tasks(int arm, GantryTimeline.Plan p) {
-		List<Task> l = new ArrayList<>(4);
-		boolean up = p.up(), chests = p.has(GantryTimeline.CHEST), heads = p.has(GantryTimeline.HEAD);
-		float low = p.low(), c = p.chest(), h = p.head(), d = p.domeAt();
-		if (arm == GantryTimeline.ARM_FRONT) {
-			if (chests) {
-				Hold chest = on(GantryTimeline.C_FRONT, 0, 19.5, -3.2);
-				l.add(up ? new Task(c + 25, c + GantryTimeline.FRONT_GRIP, c + GantryTimeline.CHEST_BOLT + 1, c + 76, c + GantryTimeline.FRONT_FIT, chest, new Vec3(0, 0, 1))
-						: new Task(c - 3, c + GantryTimeline.OFF_BOLT - 1, c + GantryTimeline.OFF_FRONT_SUNK, c + 45, c + GantryTimeline.OFF_BOLT, chest, new Vec3(0, 0, 1)));
-			}
-			return l;
-		}
-		if (arm == GantryTimeline.ARM_BACK) {
-			Hold spine = on(GantryTimeline.C_BACK, 0, 20, 3.4), dome = on(GantryTimeline.C_DOME, 0, 34, 0);
-			Hold face = w -> {
-				double k = 1 - GantryTimeline.face(w.t(), w.plan());
-				// it pushes the plate down as that swings shut
-				return w.on(GantryTimeline.C_FACE, 0, 32.6, -3.6).add(0, 0.12 * k, -0.1 * k);
-			};
-			if (up) {
-				if (chests) {
-					l.add(new Task(c - 4, c + GantryTimeline.BACK_GRIP, c + 30, c + 40, c + GantryTimeline.BACK_FIT, spine, AT_BACK));
-				}
-				if (heads) {
-					l.add(new Task(h - 3, h + GantryTimeline.FACE_GRIP, h + GantryTimeline.FACE_SHUT + 1, h + 50, 1e9f, face, OVER));
-				}
-				if (p.dome()) {
-					l.add(new Task(d, d + GantryTimeline.DOME_GRIP, d + GantryTimeline.DOME_FIT + 1, d + 35, 1e9f, dome, DOWN));
-				}
-			} else {
-				if (p.dome()) {
-					l.add(new Task(d - 6, d + GantryTimeline.OFF_DOME_GRIP - 1, d + GantryTimeline.OFF_DOME_PAD, d + 27, 1e9f, dome, DOWN));
-				}
-				if (heads) {
-					l.add(new Task(h - (p.dome() ? 5 : 6), h + GantryTimeline.OFF_FACE_GRIP - 1, h + GantryTimeline.OFF_FACE_PAD, h + 38, 1e9f, face, OVER));
-				}
-				if (chests) {
-					l.add(new Task(c + 28, c + GantryTimeline.OFF_BACK_GRIP - 2, c + GantryTimeline.OFF_BACK_PAD, c + 66, c + GantryTimeline.OFF_BACK_GRIP - 2, spine, AT_BACK));
-				}
-			}
-			return l;
-		}
-		int s = arm == GantryTimeline.ARM_RIGHT ? 1 : -1;
-		Hold leg = on(GantryTimeline.C_LEG, s * 4.8, 8.5, 0), boot = on(GantryTimeline.C_BOOT, s * 4.8, 3.2, 0), helm = on(GantryTimeline.C_HELM, s * 4.8, 28, 0.5);
-		Vec3 in = new Vec3(-s, 0, 0), atRing = new Vec3(-s * Math.cos(RING_HOLD), -Math.sin(RING_HOLD), 0);
-		Hold ring = w -> w.ring(s).add(atRing.scale(-0.27));
-		if (up) {
-			if (p.has(GantryTimeline.FEET)) {
-				l.add(new Task(low - 3, low + GantryTimeline.BOOT_GRIP, low + GantryTimeline.BOOT_FREE, low + 33, 1e9f, boot, in));
-			}
-			if (p.has(GantryTimeline.LEGS)) {
-				l.add(new Task(low + 23, low + GantryTimeline.LEG_GRIP, low + GantryTimeline.LEG_FREE, low + 63, low + GantryTimeline.LEG_FIT, leg, in));
-			}
-			if (chests) {
-				l.add(new Task(c + 23, c + GantryTimeline.RING_GRIP, c + GantryTimeline.RING_GONE, c + 81, c + GantryTimeline.RING_SHOULDER - 4, ring, atRing));
-			}
-			if (heads) {
-				l.add(new Task(h + 8, h + GantryTimeline.HELM_GRIP, h + 38, h + 47, h + GantryTimeline.HELM_FIT, helm, in));
-			}
-		} else {
-			if (heads) {
-				l.add(new Task(h - 6, h + GantryTimeline.OFF_HELM_GRIP - 1, h + GantryTimeline.OFF_HELM_HATCH, h + 33, h + 1, helm, in));
-			}
-			if (chests) {
-				l.add(new Task(c - 2, c + GantryTimeline.OFF_RING_GRIP, c + GantryTimeline.OFF_RING_GONE, c + 58, 1e9f, ring, atRing));
-			}
-			if (p.has(GantryTimeline.LEGS)) {
-				l.add(new Task(low + 2, low + GantryTimeline.OFF_LEG_GRIP - 1, low + GantryTimeline.OFF_LEG_HATCH, low + 37, low + 7, leg, in));
-			}
-		}
-		return l;
-	}
-
-	/** Every arm at {@code t}; {@code sparks} (may be null) takes the points of the bolts being driven. */
-	public static Arm[] arms(Work w, List<Vec3> sparks) {
-		GantryTimeline.Plan plan = w.plan();
-		float t = w.t(), rise = GantryTimeline.rise(t, plan), riseFront = GantryTimeline.riseFront(t, plan);
+	/** Every arm at this moment of the film. */
+	public static Arm[] arms(GantryFilm.Moment m) {
 		Arm[] out = new Arm[GantryTimeline.ARMS];
 		for (int a = 0; a < out.length; a++) {
 			boolean front = a == GantryTimeline.ARM_FRONT;
 			double x = a == GantryTimeline.ARM_RIGHT ? SIDE_X : a == GantryTimeline.ARM_LEFT ? -SIDE_X : front ? FRONT_X : BACK_X;
 			double z = a == GantryTimeline.ARM_BACK ? BACK_Z : front ? FRONT_Z : SIDE_Z;
 			double top = a == GantryTimeline.ARM_BACK ? BACK_UP : front ? FRONT_UP : SIDE_UP;
-			Vec3 foot = new Vec3(x, MAST_FOOT, z), shoulder = new Vec3(x, Mth.lerp(front ? riseFront : rise, SHOULDER_DOWN, top), z), pole = pole(a);
-			Pose p = folded(inward(a), shoulder, pole).lerp(ready(a, shoulder), front ? GantryTimeline.unfoldFront(t, plan) : GantryTimeline.unfold(t, plan));
-			for (Task task : tasks(a, plan)) {
-				p = task.apply(p, shoulder, pole, w, sparks);
+			float up = GantryFilm.arm(a, m.t, m.plan);
+			Vec3 foot = new Vec3(x, MAST_FOOT, z), shoulder = new Vec3(x, Mth.lerp(up, SHOULDER_DOWN, top), z), pole = pole(a);
+			Pose p = folded(inward(a), shoulder, pole);
+			if (up > 0f) {
+				GantryFilm.Tip tip = m.tip(a);
+				Vec3 dir = new Vec3(-tip.out().x, -tip.out().y, -tip.out().z);
+				p = p.lerp(new Pose(world(tip.at(), m).subtract(dir.scale(WRIST)), dir, tip.open(), pole, 0f), up);
 			}
 			// stowed, the links are run into each other: the whole arm is under the panels
-			out[a] = arm(foot, shoulder, p, (a == GantryTimeline.ARM_BACK ? LINK_BACK : front ? LINK_FRONT : LINK) * (0.4 + 0.6 * (front ? riseFront : rise)));
+			out[a] = arm(foot, shoulder, p, (a == GantryTimeline.ARM_BACK ? LINK_BACK : front ? LINK_FRONT : LINK) * (0.4 + 0.6 * up));
 		}
 		return out;
 	}
@@ -255,22 +118,13 @@ public final class GantryArms {
 		return new Pose(s.add(in.scale(0.05)).add(0, 0.04, 0), in.scale(0.3).add(0, -1, 0).normalize(), 0.2f, new Vec3(pole.x * 0.12, 1, pole.z * 0.12).normalize(), 0f);
 	}
 
-	/** Ready: hovering between its mast and him, over the pit, jaws half open. */
-	private static Pose ready(int a, Vec3 s) {
-		Vec3 pole = pole(a);
-		return switch (a) {
-			case GantryTimeline.ARM_BACK -> new Pose(s.add(0.26, -0.15, -0.3), new Vec3(0, -0.8, -1).normalize(), 0.5f, pole, 0f);
-			case GantryTimeline.ARM_FRONT -> new Pose(s.add(-0.3, -0.15, 0.12), new Vec3(-0.3, -0.4, 1).normalize(), 0.5f, pole, 0f);
-			// (well outside his hands: the jaws hang down there, open)
-			default -> new Pose(s.add(inward(a).scale(-0.12)).add(0, -0.1, -0.62), inward(a).scale(-0.1).add(0, -0.8, -0.5).normalize(), 0.5f, pole, 0f);
-		};
-	}
-
 	// ---------------- the walk-off's pairs of arms ----------------
 
 	/** Where a pair of arms takes hold, per {@link WalkOff} stage: sideways (each to its own side), up, back -- pixels from between his feet. */
 	private static final double[][] WALK_HOLD = { { 4.8, 28, 1 }, { 8.4, 17.5, 1 }, { 5.6, 19, -2.6 }, { 2.6, 18, 3.6 }, { 5.2, 8.5, 0.5 } };
 	private static final double WALK_X = 0.32, WALK_Z = 0.16;
+	/** At his back the jaws point a little down. */
+	private static final Vec3 AT_BACK = new Vec3(0, -0.2, -1).normalize();
 
 	/**
 	 * One arm of walk-off stage {@code s} at its own clock {@code a}, in the frame of the tile it stands in. {@code d}: 1 = the right one;
