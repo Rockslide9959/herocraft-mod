@@ -302,6 +302,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.nanite.NaniteFormLayer.initialize(); // v0.18.11 Era IV: formed weapons, the chest unit
 		com.projecthero.mod.client.ironman.SendSuitMarker.initialize();
 		com.projecthero.mod.client.waypoint.WaypointHud.initialize();
+		com.projecthero.mod.client.gui.SpawnWaypointScreen.initialize();
 		com.projecthero.mod.client.gui.CityMapPage.initialize(); // v0.18.11 (user): waypoints, soft waypoints and the radar
 		com.projecthero.mod.client.ironman.IronManHClient.initialize(); // v0.18.11 (user): Tony Stark's H key and its fill bar
 		com.projecthero.mod.client.ironman.SuitShade.initialize(); // v0.18.11 (user): a cloaked standing Mk XII hides who is behind it
