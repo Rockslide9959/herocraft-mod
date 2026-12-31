@@ -147,7 +147,7 @@ public class IronManArmorItem extends SuperheroArmorItem {
 			tooltip.add(Component.translatable("item.projecthero.ironman.cargo", cargo, com.projecthero.mod.ironman.suit.SuitHold.SLOTS).withStyle(ChatFormatting.GOLD));
 		}
 		if (com.projecthero.mod.ironman.suit.PartyWear.on(stack)) { // v0.18.11 (user)
-			tooltip.add(Component.translatable("screen.projecthero.suit_platform.party_worn", com.projecthero.mod.ironman.IronManEnergy.LONG_REPAIR_SECONDS / 60).withStyle(ChatFormatting.GOLD));
+			tooltip.add(Component.translatable("screen.projecthero.suit_platform.party_worn", com.projecthero.mod.ironman.IronManEnergy.REPAIR_SECONDS / 60).withStyle(ChatFormatting.GOLD));
 		}
 		com.projecthero.mod.ultron.item.VibraniumPlating.appendTooltip(stack, tooltip); // v0.15.12
 	}

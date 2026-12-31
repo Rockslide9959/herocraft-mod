@@ -10,8 +10,8 @@ import com.projecthero.mod.client.ironman.IronManDroneClient;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 
-/** v0.18.11 Mind Link: the land is drawn round the suit he looks out of, not round his body. ({@code require = 0}: Sodium draws the land its own way, round the camera.) */
-@Mixin(LevelRenderer.class)
+/** v0.18.11 Mind Link: the land is drawn round the suit he looks out of, not round his body. ({@code require = 0}: Sodium draws the land its own way, round the camera; after it, for a mixin into a method Sodium put there with the same priority stops the game.) */
+@Mixin(value = LevelRenderer.class, priority = 1500)
 public abstract class MindLinkLevelRendererMixin {
 	@WrapOperation(method = "setupRender", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
 	private double projecthero$getX(LocalPlayer player, Operation<Double> original) {

@@ -111,18 +111,17 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			IronManSuit s = IronManSuits.byId(SUITS[i]);
 			h.assertTrue(s.hasReactor() && !s.eraOne() && IronManEraOne.isEraTwo(SUITS[i]), SUITS[i] + " is an Era II reactor suit");
 			h.assertTrue(s.energyCapacity() == CAPS[i], SUITS[i] + " capacity " + CAPS[i] + ", got " + s.energyCapacity());
-			// v0.17.7 (user): the Mk VI regenerates faster (its main weapons have no cooldown)
-			float regen = "mark_2".equals(SUITS[i]) ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_REGEN_PER_SECOND : 2.5f;
+			float regen = CAPS[i] / 360f; // v0.18.11 (user): six minutes worn, four on a rack
 			h.assertTrue(s.energyRegenPerSecond() == regen, SUITS[i] + " regenerates " + regen + "/s");
-			h.assertTrue(IronManEnergy.platformEnergyPerSecond(s) == IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND,
+			h.assertTrue(near(IronManEnergy.platformEnergyPerSecond(s) * 240f, CAPS[i]),
 					SUITS[i] + " charges faster on a rack");
 		}
 		ServerPlayer p = tony(h, "mark_vii");
 		IronManEnergy.setEnergy(p, "mark_vii", 100f);
-		// v0.17.7 (user): the Mk VIII's Solar Cells scale it (x2 in sunlight, x0.5 at night) -- read off the same moment
+		// v0.17.7 (user): the Mk VIII's Solar Cells scale it (x2 in sunlight) -- read off the same moment
 		float solar = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(p);
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_VII);
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 100f + 2.5f * solar), "one second of regen: +2.5 x the solar cells ("
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 100f + IronManSuits.MARK_VII.energyRegenPerSecond() * solar), "one second of regen, times the solar cells ("
 				+ IronManEnergy.energy(p, "mark_vii") + ")");
 		leave(h, p);
 		h.succeed();

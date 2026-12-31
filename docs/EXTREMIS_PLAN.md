@@ -24,7 +24,8 @@ Tap N: out of the skin / back in, about 1 s, usable in under a second in a fight
 
 ## 3. The Extremis armour (Mk XVI, id `mark_16`)
 - Real plates instead of nanites: integrity like other suits, looks unchanged (skin A). Same strength class as now. Mk XVII becomes the first nanotech suit (texts, lore).
-- Hold N: it flies to him from wherever it is stored (platform, standing, chest and other containers, inventory), inner suit first if it isn't out. Hold N again: the plates fly back where they came from (no room: nearest platform, else inventory), inner suit stays until tap N.
+- Keys since 2026-12-31 (user: "H is the suit on your body, N is all your other suits", see IRONMAN_REFERENCE "Holding H"): with the inner suit out, **tap H** calls it; **hold N** is the Armour menu (also a press of N in a suit); sending it back is Send home on its card there.
+- Tap H (inner suit out): it flies to him from wherever it is stored (platform, standing, chest and other containers, inventory), inner suit first if it isn't out. Send home in the menu: the plates fly back where they came from (no room: nearest platform, else inventory), inner suit stays until tap N.
 - H stays as it is for every other suit.
 - Can be worn without the virus:
 | | without | with the virus |
@@ -119,7 +120,7 @@ The user: "I really really like this". Built from the approved previews (`claude
 - **Tap: the inner suit.** Out in 1.2 s, in in 1.0 s, 0.7 s in a fight. +10 armour, Resistance I, softens a fall. R: weak repulsor, 9 damage, 24 blocks, 0.8 s. X: repulsor dash, about 7 blocks, 2 s. Space in the air: one more jump (about 2 blocks), once until he stands, swims or climbs; nothing from before it counts as a fall; not with an elytra on. An attachment, never an item, no armour slot.
 - **Hold: the Mk XVI.** From where it stands, from a platform or out of his pack, with every called suit's own flight at 3x the pace. Out of a chest or barrel through `StorageCall`, and back into the same one (`BOXED`; after a restart on the way it stands beside it).
 - **Hold again:** it flies back where it stood (place, facing and mode); called off a platform it goes to one; no way back: into his pack. The inner suit stays.
-- **Armour Split** (wheel): the armour steps off and fights beside him for 15 s, then comes back on; hold N calls it back early; 45 s, 40 energy.
+- **Armour Split** (wheel): the armour steps off and fights beside him for 15 s, then comes back on; tap H calls it back early; 45 s, 40 energy.
 - **The look** (client `ironman/extremis`): `SheathPictures` = the 48 painted pictures of the inner suit, slim arms cut from the wide ones, repainted once per colour (one a tick, dropped after 5 minutes unused); `UndersheathView` draws one more of his own model with the right picture; `PressedSkins` = his skin with jacket, sleeves and trousers painted flat, so nothing sticks through.
 - **The plates** (`ExtremisPlates` on the server, `PlatePieces` + `ExtremisSuitUp` on the client): 77 pieces, 3 s on, 1.7 s off (half as long again without the virus). The four items are worn from the first to the last tick; the pieces that have shut are pixels of one 64x64 picture, the flying ones are meshes built once. Armour Split and suit swaps keep their old way.
 - **Frame time** (measured in a game, 12 players in view, 7 rounds in turns, low graphics): nothing on 9.34 ms, inner suit 9.54 ms, armour on 11.84 ms, plates flying 14.23 ms (typical frame). So about 0.02 ms a player for the inner suit, and 0.2 ms a player more than the worn armour for the 3 seconds the plates fly.

@@ -18,6 +18,7 @@ import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
 import com.projecthero.mod.ironman.ability.era1.SentryShiftC;
 import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.ironman.entity.SentrySend;
+import com.projecthero.mod.ironman.extremis.ExtremisCall;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuitCall;
@@ -48,8 +49,10 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>Mk IV (sealed helmet)</td><td>power selector</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>No suit on, a Mk XII in the chest unit</td><td>it grows out of the unit ({@link com.projecthero.mod.ironman.nano.NanoUnit})</td><td>as the next row</td><td>as the next row</td></tr>
- *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: list of parked suits</td><td><b>tap</b>: power selector; hold: as below</td></tr>
- *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: the list</td><td><b>tap</b>, in a suit or not:
+ *   <tr><td>No suit on, Extremis, the inner suit out</td><td>the Mk XVI comes ({@link com.projecthero.mod.ironman.extremis.ExtremisCall#tapH}); during its Armour Split it
+ *       comes back early</td><td>as the next row</td><td>as the next row</td></tr>
+ *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: power selector (the client's; the list of suits is on N)</td><td><b>tap</b>: power selector; hold: as below</td></tr>
+ *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: power selector</td><td><b>tap</b>, in a suit or not:
  *       off them, back to Sentry Mode; hold: as above</td></tr>
  *   <tr><td>A squad mate or a pet of yours within 100 blocks</td><td></td><td></td><td>0.8 s: a suit flies to them ({@link SentrySend}). No suit on:
  *       the closest in Sentry Mode, to whoever is nearest the crosshair, else nearest you. In one: that one, only to somebody at the crosshair; nobody there:
@@ -65,7 +68,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Sneak + tap H, a second tap straight after it opens the power selector.
  */
 public final class IronManHKey {
-	/** A release before this is a tap; the step-out and list holds go off at it. */
+	/** A release before this is a tap; the step-out and the power selector go off at it. */
 	public static final int HOLD_TICKS = SentryShiftC.HOLD_TICKS;
 	/** v0.18.11: Shift + H sends a suit once held this long; let go after {@link #SEND_TAP} and before that, it was called off. */
 	public static final int SEND_TICKS = 16;
@@ -183,9 +186,9 @@ public final class IronManHKey {
 		Press press = new Press(p.level().getGameTime(), sneak, worn);
 		DOWN.put(p.getUUID(), press);
 		if (!worn) {
-			if (!sneak && (EraThreeCall.catchable(p) || p.fallDistance > 3f && (com.projecthero.mod.ironman.nano.NanoUnit.ready(p) || com.projecthero.mod.ironman.nanite.EraFourUnit.ready(p)))) { // falling: no time to wait for the release
+			if (!sneak && (EraThreeCall.catchable(p) || p.fallDistance > 3f && (ExtremisCall.ownsH(p) || com.projecthero.mod.ironman.nano.NanoUnit.ready(p) || com.projecthero.mod.ironman.nanite.EraFourUnit.ready(p)))) { // falling: no time to wait for the release
 				press.done = true;
-				IronManSuitCall.tapH(p);
+				bring(p);
 			}
 			return;
 		}
@@ -221,6 +224,12 @@ public final class IronManHKey {
 		if (press.worn) {
 			IronManFaceplate.toggle(p);
 		} else if (!press.sneak) {
+			bring(p);
+		}
+	}
+
+	private static void bring(ServerPlayer p) {
+		if (!ExtremisCall.tapH(p)) {
 			IronManSuitCall.tapH(p);
 		}
 	}
@@ -234,10 +243,7 @@ public final class IronManHKey {
 	public static void tick(ServerPlayer p) {
 		tick(p, p.level().getGameTime());
 		if (p.tickCount % READY_EVERY == 0) {
-			boolean ready = IronManSuitCall.hasSomethingForH(p);
-			if (ready != p.getAttachedOrElse(ModAttachments.IRON_MAN_H_READY, false)) {
-				p.setAttached(ModAttachments.IRON_MAN_H_READY, ready);
-			}
+			refresh(p);
 			boolean out = TonyStark.hasPower(p) && SentryLend.out(p) != null;
 			if (out != p.getAttachedOrElse(ModAttachments.IRON_MAN_LENT_OUT, false)) {
 				p.setAttached(ModAttachments.IRON_MAN_LENT_OUT, out);
@@ -245,7 +251,15 @@ public final class IronManHKey {
 		}
 	}
 
-	/** The holds this class times itself, at game time {@code now}: sending, the list, and an unfinished set of armour. */
+	/** Is there something for H to bring? Tells the client. */
+	public static void refresh(ServerPlayer p) {
+		boolean ready = IronManSuitCall.hasSomethingForH(p) || ExtremisCall.ownsH(p);
+		if (ready != p.getAttachedOrElse(ModAttachments.IRON_MAN_H_READY, false)) {
+			p.setAttached(ModAttachments.IRON_MAN_H_READY, ready);
+		}
+	}
+
+	/** The holds this class times itself, at game time {@code now}: sending, Era IV's unit, and an unfinished set of armour. */
 	public static void tick(ServerPlayer p, long now) {
 		Press press = DOWN.get(p.getUUID());
 		if (press == null || press.done) {
@@ -270,8 +284,7 @@ public final class IronManHKey {
 			return;
 		}
 		if (!press.worn) {
-			press.done = true;
-			IronManSuitCall.openHList(p);
+			press.done = true; // the power selector, which the client has opened
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(p);

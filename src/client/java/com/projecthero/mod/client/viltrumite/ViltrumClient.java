@@ -65,7 +65,14 @@ public final class ViltrumClient {
 	/** The border wall is drawn within this many blocks of it; the core beams out to this far. */
 	static final double WALL_NEAR = 48, BEAM_FAR = 320;
 
+	private static long radarAt;
+
 	private ViltrumClient() {
+	}
+
+	/** v0.18.11: is the outposts' radar in its corner right now? (The soft waypoints' radar goes under it.) */
+	public static boolean radarShown() {
+		return System.currentTimeMillis() - radarAt < 200;
 	}
 
 	public static void initialize() {
@@ -241,6 +248,7 @@ public final class ViltrumClient {
 		int y = 6;
 		if (best < RADAR_SHOW) {
 			int r = 30;
+			radarAt = System.currentTimeMillis();
 			radar(g, mc, w - r - 8, 8 + r, r, me, mc.player.getYRot());
 			y = 8 + 2 * r + 6;
 		}

@@ -24,9 +24,9 @@ import net.minecraft.world.entity.player.Player;
  * <h2>The 80% cut</h2>
  * {@link #DAMAGE_TAKEN_FACTOR} is Thor's and the Kryptonian's 20%. Each S-tier power already cancels and re-issues its own hits (with its
  * own weaknesses, shields and phasing), so each uses this factor as its <em>base</em> cut in place of the smaller one it had -- never a
- * second cut on top of it. Sentry (and the Void) and Vision take 20% whenever they hold the power, Ghost Rider while transformed and
- * Doctor Fate with the helmet on (or possessed) -- those powers' active states; the Silver
- * Surfer keeps his bigger 90%. {@link #bypasses} damage ({@code /kill}, the void, anything that bypasses invulnerability) is never cut.
+ * second cut on top of it. Sentry (and the Void), Vision and the Silver Surfer (v0.18.11, user; was 90% off) take 20% whenever they hold the power, Ghost Rider while transformed and
+ * Doctor Fate with the helmet on (or possessed) -- those powers' active states.
+ * {@link #bypasses} damage ({@code /kill}, the void, anything that bypasses invulnerability) is never cut.
  *
  * <h2>No fall damage</h2>
  * {@link #FALL_IMMUNE} lists every power that flies at will and had no rule of its own (or only a partial one), checked here in one

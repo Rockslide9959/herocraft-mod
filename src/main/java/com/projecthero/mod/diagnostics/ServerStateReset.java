@@ -135,6 +135,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.entity.HulkbusterPodEntity.clearSessionState(); // v0.16.7 (user): Hulkbuster mid-air builds
 		com.projecthero.mod.ironman.gantry.StarkGantry.clearSessionState(); // v0.15.4: where each suit last came from
 		com.projecthero.mod.ironman.drone.IronManDrones.clearSessionState(); // v0.14.29 agent E: Remote Pilot links
+		com.projecthero.mod.ironman.suit.SuitMenuOrders.clearSessionState(); // v0.18.11: Armour menus opened (ids only)
 		com.projecthero.mod.ironman.extremis.MindLink.clearSessionState(); // v0.18.11: suits reached for
 		com.projecthero.mod.ironman.entity.IronManSentryEntity.clearSessionState(); // v0.15.9: Sentry Mode step-in immunity
 		com.projecthero.mod.ironman.ability.IronManMark3.clearSessionState(); // v0.14.27 (agent D)
@@ -205,6 +206,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.behemoth.BehemothSpawner.clearSessionState();
 		com.projecthero.mod.carnage.CarnageSpawner.clearSessionState(); // v0.14.25
 		com.projecthero.mod.crime.CrimeScheduler.clearSessionState(); // v0.16.2: per-player / per-village crime cooldowns
+		com.projecthero.mod.waypoint.WaypointMod.clearSessionState(); // v0.18.11: soft waypoints on show, last firm ground (UUIDs, positions)
 		com.projecthero.mod.city.City.clearSessionState(); // v0.16.2 City part B: city chunks, blueprint cache, damage queue, jobs, cops
 		com.projecthero.mod.city.big.BigCities.clearSessionState(); // v0.18.11: big City plans, painted chunks, buildings
 		com.projecthero.mod.sentinel.SentinelSpawner.clearSessionState(); // v0.15.1
