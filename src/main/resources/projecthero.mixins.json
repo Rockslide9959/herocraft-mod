@@ -277,7 +277,9 @@
 		"TitanBodyBoxMixin",
 		"DampenedAttributeMixin",
 		"DampenedHitMixin",
-		"DampenedLivingMixin"
+		"DampenedLivingMixin",
+		"UpgradeSuitKeyMixin",
+		"UpgradeSuitHiddenMixin"
 	],
 	"client": [],
 	"server": [],

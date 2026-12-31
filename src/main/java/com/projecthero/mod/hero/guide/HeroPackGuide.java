@@ -1804,6 +1804,10 @@ public final class HeroPackGuide {
 				}
 				para(lines, "projecthero.guide.iron_man." + section + ".body");
 			}
+			head(lines, "projecthero.guide.iron_man.upgrade"); // v0.18.11: Ben 10's Upgrade in your suit
+			para(lines, "projecthero.guide.iron_man.upgrade.body");
+			para(lines, "projecthero.guide.iron_man.upgrade.standing");
+			para(lines, "projecthero.guide.iron_man.upgrade.limits");
 		}));
 
 		// Spider-Man. Sits with the other Hero Classes rather than with the 27 mutations, because that

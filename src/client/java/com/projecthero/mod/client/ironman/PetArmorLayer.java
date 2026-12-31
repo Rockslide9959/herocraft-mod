@@ -92,6 +92,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 			inParts(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), pet, light, partialTick);
 			return;
 		}
+		tex = com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.plates(pet, tex); // v0.18.11: Ben 10's Upgrade in it
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), pet, suit, light, partialTick, false);
 		if (PetFlightClient.burning(pet)) {
 			nozzles(pose, pet);

@@ -2237,7 +2237,7 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11 (synced): not to be seen here: somebody has it on, or it is in the air in parts. */
 	public boolean away() {
 		int kind = stepKind();
-		return kind == STEP_LENT || kind == STEP_PET || kind == STEP_PARTS || kind == STEP_PARTS_BACK;
+		return kind == STEP_LENT || kind == STEP_PET || kind == STEP_PARTS || kind == STEP_PARTS_BACK || com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilot(this) != null;
 	}
 
 	/** Its parts have begun to go on. */
@@ -2478,6 +2478,7 @@ public class IronManSentryEntity extends Entity {
 			onBelowWorld();
 			return;
 		}
+		if (com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.holds(this)) return; // v0.18.11: Ben 10's Upgrade is in it
 		phaseTicks++;
 		if (fireCooldown > 0) {
 			fireCooldown--;

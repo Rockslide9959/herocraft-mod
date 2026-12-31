@@ -18,6 +18,7 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.mutation.pyro.PyroDraw;
 import com.projecthero.mod.omnitrix.Omnitrix;
 import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeKit;
+import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits;
 import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeTakeoverPayload;
 import com.projecthero.mod.omnitrix.data.OmnitrixState;
 
@@ -167,6 +168,7 @@ public final class UpgradeFx {
 	/** From {@code UpgradeClient}'s registration. */
 	public static void init() {
 		ClientTickEvents.END_CLIENT_TICK.register(UpgradeFx::tick);
+		UpgradeSuitClient.init(); // v0.18.11: in an Iron Man suit
 		WorldRenderEvents.AFTER_ENTITIES.register(UpgradeFx::render);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> clear());
 		// v0.17.2 round 3: the real arm in first person while it is out, as for Elasticity
@@ -213,8 +215,9 @@ public final class UpgradeFx {
 	@Nullable
 	private static MergeView mergeOf(Player pl, OmnitrixState st, @Nullable Track tr) {
 		long kind = timer(st, UpgradeKit.T_MERGE_KIND);
-		if (kind <= 0 || kind > UpgradeKit.MergeKind.values().length || UpgradeKit.MergeKind.values()[(int) kind - 1].stored()) {
-			return null; // v0.17.2: a machine he carries is his body now (UpgradeMachineBody), nothing in the world to coat
+		if (kind <= 0 || kind > UpgradeKit.MergeKind.values().length || UpgradeKit.MergeKind.values()[(int) kind - 1].stored()
+				|| UpgradeSuits.suitKind(UpgradeKit.MergeKind.values()[(int) kind - 1])) {
+			return null; // (and an Iron Man suit has a look of its own, UpgradeSuitClient) v0.17.2: a machine he carries is his body now (UpgradeMachineBody), nothing in the world to coat
 		}
 		long ent = timer(st, UpgradeKit.T_MERGE_ENT);
 		BlockPos pos = ent > 0 ? null
@@ -916,7 +919,7 @@ public final class UpgradeFx {
 	 * (GreyMatterInsideRenderMixin cancels it). It shows again as the coat peels off.
 	 */
 	public static boolean hidesBody(Entity e) {
-		return !drawingCoat && hidesBody(e, true);
+		return UpgradeSuitClient.hides(e) || !drawingCoat && hidesBody(e, true);
 	}
 
 	private static boolean hidesBody(Entity e, boolean any) {
@@ -1236,6 +1239,9 @@ public final class UpgradeFx {
 
 	/** v0.17.2 revamp (Ally Upgrade): his eye on the chest plate of the one he is merged onto (or his own chest, off them). */
 	static Vec3 allyChest(Entity owner, float partial) {
+		if (UpgradeSuits.inside(owner) && owner.getVehicle() != null) { // v0.18.11: the blaster on the suit's shoulder, along his own look
+			return UpgradeSuitClient.shoulder(owner.getVehicle(), partial).add(0, 0.33, 0).add(owner.getViewVector(partial).scale(0.4));
+		}
 		Entity host = owner.getVehicle() instanceof Player v ? v : owner;
 		float yaw = host instanceof LivingEntity le ? Mth.lerp(partial, le.yBodyRotO, le.yBodyRot) : host.getViewYRot(partial);
 		float rad = yaw * Mth.DEG_TO_RAD;
