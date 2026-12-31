@@ -295,7 +295,7 @@ kinds and start times are the `Piece` enum), and sets the draw colour's alpha to
 as wide as what is in it, 13 high, no bars: the suit's face, `DEF` (or the wearer's name), `I 100%`, `P 100%`, `H` while H does something, on a
 dark plate over a thin line: cyan its mode, orange defending itself or no way in, red not powered, green worn. Values amber under 60%, red under
 30%. P only for a suit that runs on it while it stands (the Sentry Age and later) or one somebody wears. A second small line only for NO WAY IN,
-OUT OF POWER, DESTROYED, POWERED DOWN, the Mk XII's cloak and Shift+H for a lent suit; a parked Hulkbuster's little body only with a part broken.
+OUT OF POWER (CHARGING), BROKEN: NEEDS IRON, DESTROYED, POWERED DOWN, the Mk XII's cloak and Shift+H for a lent suit; a parked Hulkbuster's little body only with a part broken.
 No suit standing but one H can bring: its face and H (`IRON_MAN_H_SUIT`, `IronManSuitCall.nextSuit`; a plain helmet when H opens the list).
 - `SuitFace`: the real helmet from the front, drawn once into a picture (`HudDoll.picture`), cut out, averaged to the exact screen pixels, kept.
 

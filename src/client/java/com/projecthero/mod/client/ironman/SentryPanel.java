@@ -41,7 +41,7 @@ import net.minecraft.world.entity.LivingEntity;
  * its face and the key.
  */
 public final class SentryPanel {
-	private static final int H = 13, PLATE = 0x99050C14, WITH = 0xFF7CF08A, CLOAK = 0xFFC9B4FF;
+	private static final int H = 13, PLATE = 0xC4050C14, WITH = 0xFF7CF08A, CLOAK = 0xFFC9B4FF;
 
 	private SentryPanel() {
 	}
@@ -79,20 +79,21 @@ public final class SentryPanel {
 			return IronManUiLayout.HUD_Y;
 		}
 		if (calls || lent) {
-			bits.add(new Bit(IronManGui.fit(font, hKey.getString(), 44), 0xFFFFFFFF, bits.isEmpty() ? 0 : 7));
+			bits.add(new Bit(IronManGui.fit(font, hKey.getString(), 44), 0xFFFFFFFF, 7));
 		}
 		if (lent) { // (user) a squad mate or a pet has one: H calls it to you, Shift + H sends it back to Sentry Mode
-			below.add(tinted(Component.translatable("hud.projecthero.ironman.panel.lent_home", hKey).getString(), IronManGui.TEXT_DIM));
+			below.add(tinted(Component.translatable("hud.projecthero.ironman.panel.lent_home", hKey).getString(), IronManGui.TEXT));
 		}
 		int w = 2 + SuitFace.SIZE + 3 + 2;
 		for (Bit b : bits) {
 			w += b.gap + font.width(b.text);
 		}
+		w -= bits.isEmpty() ? 0 : bits.get(0).gap; // no gap before the first word
 		String mode = s == null ? null : state(s) != null ? "" : mode(s);
 		if (mode != null && !mode.isEmpty()) { // the mode or the wearer first; a long name is cut to what is left
 			mode = IronManGui.fit(font, mode, Math.max(24, Math.min(64, room - w - 5)));
+			w += font.width(mode) + (bits.isEmpty() ? 0 : bits.get(0).gap);
 			bits.add(0, new Bit(mode, colour, 0));
-			w += font.width(mode) + 5;
 		}
 		List<FormattedCharSequence> lines = new ArrayList<>();
 		int wide = w;
@@ -115,7 +116,7 @@ public final class SentryPanel {
 		SuitFace.draw(g, face, x + 2, y + 1);
 		int tx = x + 2 + SuitFace.SIZE + 3;
 		for (Bit b : bits) {
-			tx += b.gap;
+			tx += b == bits.get(0) ? 0 : b.gap;
 			tx = g.drawString(font, b.text, tx, y + 2, b.colour, true) - 1;
 		}
 		y += H + 1;

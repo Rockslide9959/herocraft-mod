@@ -90,7 +90,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 			}
 			at(t, () -> cmd(mc, "time set 6000"));
 			if (id.equals("mark_11")) { // the states, on this one
-				Object[][] st = { { "low", null, null }, { "auto", "AUTO", true }, { "waiting", "WAITING", true }, { "destroyed", "DOWN", 2 }, { "empty", "DOWN", 1 } };
+				Object[][] st = { { "low", null, null }, { "auto", "AUTO", true }, { "waiting", "WAITING", true }, { "destroyed", "DOWN", 2 }, { "empty", "DOWN", 1 }, { "off", "OFF", true } };
 				for (Object[] q : st) {
 					at(t + 2, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(40)).forEach(e -> {
 						e.setIntegrity(IronManEnergy.maxIntegrity("mark_11") * 0.24f);
@@ -148,15 +148,18 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 			scale(mc, 2, 854, 480);
 		});
 		// nothing standing, H would bring one
-		at(t + 20, () -> server(mc, p -> {
+		for (int i = 20; i < 50; i += 2) { // the server's own check puts them back every 10 ticks
+		at(t + i, () -> server(mc, p -> {
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_CALLS, true);
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_READY, true);
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_SUIT, "mark_2");
 		}));
-		for (int i = 21; i < 26; i++) {
-			at(t + i, () -> shot(mc, "panel_only_call"));
 		}
-		return t + 40;
+		for (int i = 40; i < 50; i += 3) {
+			String n = "panel_only_call_" + i;
+			at(t + i, () -> shot(mc, n));
+		}
+		return t + 60;
 	}
 
 	private static void slowFilm(Minecraft mc, int t, String name, int ticks) {
