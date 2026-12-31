@@ -835,6 +835,49 @@ window, so it can never hide a piece equipped some other way later.
     but nothing round its upper edge, so it hung half a pixel over the head as loose dashes. `scratchpad/v01811/lay_crown.js` moves that paint
     onto the head's own top (suit, lights and battle damage); both texture generators run it.
   * **Sounds:** each fires on one exact tick, within a tick of its movement (measured); the panels' clunk is 0.6, as the old floor.
+* **v0.18.11, 2026-12-31 -- the solid-piece films** (user: "Use all the new iron man preview suitup animations in game please"). This is
+  what runs now; it replaces the timetables, arms' work, rings and plate choreography described above (the block, menu, swap, saving,
+  the walk-off and every way of stopping are as they were).
+  * **Shared engine:** `gantry.SuitFilm` (common code). A suit is cut into boxes (`Piece`), each with a `Place`: hidden, home, moving in
+    its limb's space, or loose in the wearer's frame (x right, y up from the floor, z back, pixels). The boxes share out all of a part, so a
+    finished suit is exactly the plain armour. Client: `SuitFilmPlates` cuts the armour's own quads along the boxes (any Mark, any
+    texture) and puts dark steel behind a piece that is off the body; a closed helmet's front is the faceplate piece.
+  * **Gantry:** `GantryFilm` = the film in seconds (-0.75 .. 14.5, the Hydro's dome 1.7 more): panels, lift, trays, sledges that push the boots
+    on, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (305 ticks, about 15 s), off
+    backwards at 0.17 (110 ticks, 5.5 s, the helmet at its own 0.05). A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
+    A swap hands over at `GantryFilm.HAND_OVER` with the lift up (`held`).
+  * **Arms carry everything** (user: "some pieces just appear on the player or float onto the player ... the gantry arms need to fully suitup the
+    player"). A piece is on its tray, in an arm's jaws, hanging on the piece in the jaws (`Part.on`, unfolds with `about` / `slid`), on a boot
+    sledge, or locked on him; the arm lets go only when everything on it has shut (`free`). Test `everyPieceIsHeldByAnArm`. Who brings what:
+    boots = the two sledges; gauntlet + its three cuff rings, upper arm (front + back) + shoulder cap, chest half, helmet half = the side arm
+    of that side; front halves of both shins, of both thighs, belt, belly plates = the front arm; back halves of both shins, of both thighs,
+    upper back, lower back, faceplate, the Hydro's dome = the rear arm.
+  * **All arms at once** (user: "there should never be a point where the arms are standing still"): the jobs overlap, an arm goes from the
+    piece it has locked straight to the next tray, comes up only for its first piece and folds away after its last (`GantryFilm.shifts`; more than
+    `GAP` without a piece, in a partial suit, and it goes down in between). Test `noArmStandsStill`: at most 1 tick with empty jaws, at most 7
+    while it presses a piece home. New jobs: check elbows, clearance and the distance between the arms (`theArmsNeverBendIntoTheWearer`).
+  * **Inner frame** (user: "i wanted to still see some underarmour"): `GantryFilm.FRAME`, pieces of the same film (`Part.frame`) on trays of
+    their own, so arms bring them like the plates. Side arms: the leg's frame (front + back half), then the arm's four
+    bands (run together, slid on over the hand, drawn out to the shoulder) before the gauntlet; rear arm: spine with the back ribs; front
+    arm: breast and belly ribs. In sight about 1 to 2.5 s on legs and arms, up to 7 s on the body. They are no part of the armour stack, so they have no stack
+    tick. `Part.strips` = when the plates over each strip are home (it sinks under the first, is gone after the last). Client:
+    `IronManGantryFrame`, tinted per suit (`metal`). The ring that ran up round him is gone (user: "doesnt seem to do anything").
+  * **Old helmet moments kept** (user: "i prefer the old way that the helmet was put onto the players head ... so please use the old way"), Gantry
+    and suitcase, on and off, tick for tick: `GantryFilm.headTick` / `AttacheFilm.helmet`. The films have no solid pieces for the head
+    (`Frame.pieces` null); `SuitFilmPlates.Solid.rest` moves those plates one by one.
+  * **Suitcase** (Mk III, V, VI, each in its own colours): `suit.AttacheFilm` = -0.7 .. 10.49 s in 130 ticks (6.5 s); off is the same film backwards in 64
+    ticks and 20 more to pick the case up (4.2 s). The leg plates start 10 ticks after the arm plates (`ARMS_FROM`, `LEGS_FROM`; user). Right-click again (a held button does not count) or H: `EraOneAttache.skip`, on and off.
+  * **H at the Gantry** (`StarkGantry.skip`, on, off and in a swap): every stack goes to its place that tick and the clock jumps to
+    `Plan.packsUp()`, so the floor still shuts properly. Not in the first `CANCEL_GRACE` ticks (the tap that opened the menu).
+  * **Taken off by hand, or thrown out at 0 integrity into the pack** (`suit.SuitShed`, synced attachment, a `SuitFilm`): only a picture. The
+    stacks are in the pack from the first tick; the plates come loose, run round him and fold away into his back, helmet first, 0.75 s a piece,
+    1.35 s a suit. `IronManHandEquip.tick` starts it when a worn piece turns up in the pack or on the cursor, so stepping out, a stand or a
+    platform never does. Drawn by `SuitShedLayer` on an armour stand in the player's pose. Not for nanotech, Mk XII, XVI and the Hulkbusters.
+  * **Eject of the Mk I, II, IV:** `StandingSuitEntity.burstOpen` flings the back panels open and shuts them one by one, boots last.
+    The walk-off, the Hulkbuster V2 and the crate climb-out keep their own films.
+  * **First person:** he holds his arms in front of him instead of out to the sides (`IronManGantryPlates.armsRound`); pose, pieces and
+    arms all take that same number, so they stay together.
+  * No sparks, light sweep or flash: eyes and reactor just light up (user rule).
 * **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
   * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
     own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the

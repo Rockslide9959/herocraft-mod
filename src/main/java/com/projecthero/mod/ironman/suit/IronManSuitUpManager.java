@@ -12,7 +12,6 @@ import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -221,10 +220,6 @@ public final class IronManSuitUpManager {
 			player.containerMenu.broadcastChanges();
 			return true;
 		}
-		net.minecraft.server.level.ServerLevel level = player.serverLevel();
-		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
-		level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.6, 0.3, 0.06);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.SLIDE, 0.8f, 1.0f);
 		if (IronManArmor.wearingFullSuit(player, suitId)) {
@@ -749,14 +744,8 @@ public final class IronManSuitUpManager {
 		};
 	}
 
-	/** The clamp-on (up) / unlatch (down) burst at a piece's body height. */
+	/** The clamp-on (up) / unlatch (down) sound at a piece's body height. v0.18.11 (user): no sparks, nothing glints on a suit-up. */
 	static void stageFx(ServerPlayer player, EquipmentSlot slot, boolean up) {
-		ServerLevel level = (ServerLevel) player.level();
-		double y = player.getY() + slotHeight(slot);
-		// v0.14.27: short-lived sparks only -- the old end rods drifted down the finished suit for seconds
-		if (!IronManArmor.isPieceWorn(player, slot, com.projecthero.mod.ironman.extremis.Extremis.SUIT) && !(MicroRepeaterCall.active(player) && MicroRepeaterSchedule.plates(IronManArmor.wornSuitId(player)))) { // v0.18.11 (user): nothing glints on a suit that comes in plates
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), up ? 18 : 10, 0.35, 0.15, 0.35, 0.12);
-		}
 		if (up && (MicroRepeaterCall.active(player) || com.projecthero.mod.ironman.gantry.StarkGantry.running(player))) {
 			return; // the arms / the flying parts play their own, on the tick the plates land
 		}
@@ -770,21 +759,12 @@ public final class IronManSuitUpManager {
 
 	/** The faceplate-close beat that ends a suit-up: the visor swings shut (animated for every viewer), seal + power-up. */
 	static void faceplateClose(ServerPlayer player, String suitId) {
-		ServerLevel level = (ServerLevel) player.level();
 		if (player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)) {
 			player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 		}
 		IronManSuitFx.faceplateMoved(player);
 		IronManSuitUpSounds.faceplateShut(player, 1.0f);
 		IronManSuitUpSounds.reactor(player, 0.7f, 1.0f);
-		// v0.16.7 (user) Era II fold polish: the seal sparks are for everyone ELSE -- at eye height they burst as big white
-		// crosses right over the wearer's own first-person view
-		for (ServerPlayer viewer : level.players()) {
-			if (viewer != player && !com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
-				level.sendParticles(viewer, ParticleTypes.ELECTRIC_SPARK, false, player.getX(), player.getY() + 1.6, player.getZ(),
-						8, 0.2, 0.1, 0.2, 0.05);
-			}
-		}
 	}
 
 	// ---------------- helpers ----------------

@@ -57,6 +57,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>A squad mate or a pet of yours within 100 blocks</td><td></td><td></td><td>0.8 s: a suit flies to them ({@link SentrySend}). No suit on:
  *       the closest in Sentry Mode, to whoever is nearest the crosshair, else nearest you. In one: that one, only to somebody at the crosshair; nobody there:
  *       a line says so and it stays on (user: it never goes into the inventory)</td></tr>
+ *   <tr><td>The suitcase is putting the suit on</td><td colspan="3">skip to the end</td></tr>
  *   <tr><td>No suit on, nothing to call</td><td colspan="3">power selector</td></tr>
  * </table>
  *
@@ -173,6 +174,9 @@ public final class IronManHKey {
 		}
 		if (!TonyStark.hasPower(p) || !p.isAlive() || p.isSpectator() || AbilityRouter.keysLocked(p) || takenOver(p)) {
 			return;
+		}
+		if (com.projecthero.mod.ironman.ability.era1.EraOneAttache.skip(p) || com.projecthero.mod.ironman.gantry.StarkGantry.skip(p)) {
+			return; // v0.18.11 (user): the suitcase and the Gantry skip to the end, on or off
 		}
 		boolean worn = IronManArmor.wearingAnyIronMan(p);
 		if (worn && (com.projecthero.mod.ultron.contagion.SuitHijack.blocksAbilities(p, true)

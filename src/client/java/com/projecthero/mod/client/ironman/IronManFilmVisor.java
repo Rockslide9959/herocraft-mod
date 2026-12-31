@@ -1,6 +1,7 @@
 package com.projecthero.mod.client.ironman;
 
 import com.projecthero.mod.client.gui.HudFlyIn;
+import com.projecthero.mod.ironman.gantry.SuitFilm;
 import com.projecthero.mod.ironman.suit.AttacheFilm;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
 import com.projecthero.mod.ironman.suit.PortableForm;
@@ -51,10 +52,7 @@ public final class IronManFilmVisor {
 		}
 		boolean up = AttachePlates.up(form);
 		float age = AttachePlates.age(form, frame);
-		if (up) {
-			return new Helmet(AttacheFilm.smooth((age - AttacheFilm.UP_HELMET - 2) / 7f), AttacheFilm.face(true, age), age - AttacheFilm.UP_SEAL);
-		}
-		return new Helmet(1f - AttacheFilm.smooth((age - AttacheFilm.DOWN_HELMET) / 7f), AttacheFilm.face(false, age), -1f);
+		return new Helmet(AttacheFilm.sides(up, age), AttacheFilm.face(up, age), up ? age - AttacheFilm.tick(true, AttacheFilm.FACE_SHUT) : -1f);
 	}
 
 	/** {forward (blocks), down (blocks), pitch down (degrees)} the eyes move with the body right now, or null. */
@@ -70,19 +68,11 @@ public final class IronManFilmVisor {
 		}
 		boolean up = AttachePlates.up(form);
 		float age = AttachePlates.age(form, frame);
-		float b = AttacheFilm.bend(up, age);
+		float s = AttacheFilm.film(up, age), pick = AttacheFilm.pick(up, age), b = AttacheFilm.bend(s, pick);
 		float px = 0.9375f / 16f;
 		// where he looks: at the case on the floor, then up again as the suit closes
-		float look = up ? 34f * AttacheFilm.smooth(age / 6f) * (1f - AttacheFilm.smooth((age - AttacheFilm.UP_CLAMP - 2) / 10f))
-				: 34f * AttacheFilm.smooth((age - AttacheFilm.DOWN_PULL) / 6f) * (1f - AttacheFilm.smooth((age - AttacheFilm.DOWN_PICK) / 8f));
-		look += 26f * armsUp(up, age);
+		float look = 34f * SuitFilm.ss(AttacheFilm.START, -0.2f, s) * (1f - SuitFilm.ss(4.1f, 4.8f, s)) * (1f - SuitFilm.ss(0.6f, 1f, pick)) + 26f * AttacheFilm.armsOut(s);
 		return new float[] { 12f * Mth.sin(b) * px, 12f * (1f - Mth.cos(b)) * px, look };
-	}
-
-	/** First person only: how far (0..1) he holds his arms up in front of him to watch the plates run down (or off) them. */
-	static float armsUp(boolean up, float age) {
-		return up ? AttacheFilm.smooth((age - AttacheFilm.UP_CLAMP - 1) / 5f) * (1f - AttacheFilm.smooth((age - AttacheFilm.UP_HELMET - 1) / 5f))
-				: AttacheFilm.smooth((age - AttacheFilm.DOWN_PLATES + 3) / 5f) * (1f - AttacheFilm.smooth((age - AttacheFilm.DOWN_SHOULDERS - 3) / 4f));
 	}
 
 	private static void render(GuiGraphics g, DeltaTracker delta) {

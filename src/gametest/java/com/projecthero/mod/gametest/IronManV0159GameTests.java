@@ -173,8 +173,8 @@ public class IronManV0159GameTests implements FabricGameTest {
 		int off = g.plan().total();
 		int on = GantryTimeline.FULL.total();
 		h.onEachTick(() -> assertEachOnce(h, p, "every tick", home, other));
-		// the hand-off is seamless: the putting-on picks up at the end of the lead-in, the floor never shuts in between
-		int handOff = off - GantryTimeline.LEAD;
+		// the hand-off is seamless: the putting-on picks up at the same moment of the film, the floor never shuts in between
+		int handOff = g.plan().handOver(), from = GantryTimeline.FULL.handOver();
 		h.runAfterDelay(handOff - 1, () -> h.assertTrue(centre(h).mode() == StarkGantryFloorBlockEntity.MODE_UNEQUIP
 				&& centre(h).getBlockState().getValue(com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock.OPEN), "still taking off, floor open"));
 		h.runAfterDelay(handOff + 1, () -> {
@@ -182,8 +182,9 @@ public class IronManV0159GameTests implements FabricGameTest {
 			h.assertTrue(c.mode() == StarkGantryFloorBlockEntity.MODE_EQUIP && c.getBlockState().getValue(com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock.OPEN),
 					"putting on straight away, the floor still open");
 			float fr = c.frameAt(0f);
-			h.assertTrue(fr >= GantryTimeline.LEAD && fr <= GantryTimeline.LEAD + 3, "starting at the end of its lead-in, got frame " + fr);
-			h.assertTrue(GantryTimeline.hatch(fr, c.plan()) == 1f && GantryTimeline.lift(fr, c.plan()) == GantryTimeline.LIFT,
+			h.assertTrue(fr >= from && fr <= from + 3, "starting where the other one stopped, got frame " + fr);
+			h.assertTrue(com.projecthero.mod.ironman.gantry.GantryFilm.panel(7, c.plan().film(fr), c.plan(), c.held()) == 1f
+							&& GantryTimeline.lift(fr, c.plan(), c.held()) == GantryTimeline.LIFT,
 					"hatches open and lift up across the hand-off");
 		});
 		h.runAfterDelay(handOff + 2, () -> {
@@ -196,7 +197,7 @@ public class IronManV0159GameTests implements FabricGameTest {
 				h.assertFalse(p.getItemBySlot(slot).getItem() instanceof IronManArmorItem a && a.suitId().equals(OLD), "nothing of the old suit still worn");
 			}
 		});
-		h.runAfterDelay(off + on - 2 * GantryTimeline.LEAD + 8, () -> {
+		h.runAfterDelay(handOff + on - from + 8, () -> {
 			assertReleased(h, p);
 			h.assertTrue(IronManArmor.wearingFullSuit(p, NEW), "the new suit is on");
 			for (ArmorItem.Type t : TYPES) {
@@ -220,12 +221,13 @@ public class IronManV0159GameTests implements FabricGameTest {
 		ItemStack[][] stolen = new ItemStack[1][];
 		h.runAfterDelay(40, () -> stolen[0] = other.takeAllPieces()); // someone else's sequence took it meanwhile
 		// the pick is gone at the hand-off: the taking-off plays its normal outro instead of snapping shut
-		h.runAfterDelay(off - GantryTimeline.LEAD + 2, () -> {
+		int gone = centre(h).plan().tickAt(com.projecthero.mod.ironman.gantry.GantryFilm.SWAP);
+		h.runAfterDelay(gone + 3, () -> {
 			StarkGantryFloorBlockEntity c = centre(h);
 			h.assertTrue(c.running() && c.mode() == StarkGantryFloorBlockEntity.MODE_UNEQUIP && c.swapSuit() == null,
 					"still running, now just a Remove Suit playing its outro");
 			h.assertTrue(c.getBlockState().getValue(com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock.OPEN)
-					&& GantryTimeline.lift(c.frameAt(0f), c.plan()) > 0.5f * GantryTimeline.LIFT, "floor still open, the lift only starting down");
+					&& GantryTimeline.lift(c.frameAt(0f), c.plan(), c.held()) > 0.5f * GantryTimeline.LIFT, "floor still open, the lift only starting down");
 			h.assertTrue(home.isFull() && OLD.equals(home.storedSuitId()), "the old suit already went home");
 			h.assertTrue(IronManSuitPlatformBlockEntity.isFrozen(p), "held until the outro is over");
 		});

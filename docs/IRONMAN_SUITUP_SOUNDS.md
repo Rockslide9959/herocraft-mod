@@ -49,3 +49,9 @@ The Hydro's glass dome, footsteps, the Mark I's anvil and strap sounds and the d
 | `hb_fly` | Hulkbuster part flies in | Hulkbuster V2 (placed by its own code) | 7:03.10 Hulkbuster parts fly from the pod; 3:26.65 boot jets, Avengers, lowered |
 | `hb_helmet` | Hulkbuster helmet shuts | Hulkbuster V2 (placed by its own code) | 7:44.38 helmet folds shut, Civil War, lowered |
 | `hb_charge` | Hulkbuster powers up | Hulkbuster V2 (placed by its own code) | 7:06.63 Hulkbuster repulsor charges |
+
+## The two films (v0.18.11, 2026-12-31)
+
+The Stark Gantry and the suitcase play their sounds on **film seconds**, not on fixed ticks: `StarkGantryFloorBlockEntity.tickSounds` /
+`plateSounds` ask `Plan.at(tick, second)`, `EraOneAttache.step` / `foldFx` ask `AttacheFilm.tick(up, second)`. Change the pace and the sounds
+follow. The seconds are the ones the pieces are drawn with (`GantryFilm.PARTS`, `AttacheFilm.PIECES`).

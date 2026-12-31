@@ -118,7 +118,11 @@ public final class EmergencyExit {
 			if (EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suit.id())) {
 				how = IronManSentryEntity.wreck(player) != null ? 1 : 0;
 			} else if (suit.eraOne() || EraOneAttache.folds(suit.id())) {
+				int mask = com.projecthero.mod.ironman.gantry.StarkGantry.wornMask(player, suit.id());
 				EraOneEject.ejectSuit(player);
+				if (EraOneAttache.folds(suit.id())) {
+					SuitShed.play(player, suit.id(), mask); // into its case, but not in the blink of an eye
+				}
 				how = 2;
 			}
 		}

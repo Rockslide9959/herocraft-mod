@@ -158,9 +158,19 @@ public final class StarkGantry {
 
 	/** v0.18.11: is a gantry working on {@code player} right now? */
 	public static boolean running(Player player) {
+		return sequenceOf(player) != null;
+	}
+
+	/** H during the sequence: the rest of the suit goes on (or comes off) at once. False when no gantry is at work on {@code player}. */
+	public static boolean skip(net.minecraft.server.level.ServerPlayer player) {
+		StarkGantryFloorBlockEntity be = sequenceOf(player);
+		return be != null && be.skip(player);
+	}
+
+	private static StarkGantryFloorBlockEntity sequenceOf(Player player) {
 		BlockPos centre = centreUnder(player);
 		StarkGantryFloorBlockEntity be = centre == null ? null : runningOn(player.level(), centre);
-		return be != null && player.getUUID().equals(be.playerId());
+		return be != null && player.getUUID().equals(be.playerId()) ? be : null;
 	}
 
 	/** Distance from a Suit Platform to the nearest point of the 5x5 floor centred on {@code centre}. */

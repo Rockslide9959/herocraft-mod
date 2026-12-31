@@ -148,8 +148,8 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	private boolean swapSync;
 	private boolean swapInSync;
 	/**
-	 * v0.15.9: set for the one {@link #begin} that continues a swap -- the putting-on starts {@link GantryTimeline#LEAD}
-	 * frames in, with the floor already open, the lift up and the arms out, exactly where the taking-off left them.
+	 * v0.15.9: set for the one {@link #begin} that continues a swap -- the putting-on starts at the
+	 * {@link GantryFilm#HAND_OVER} moment, with the floor already open and the lift up, exactly where the taking-off left them.
 	 */
 	private boolean continuing;
 
@@ -221,12 +221,14 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		return mode == MODE_UNEQUIP && (level != null && level.isClientSide() ? swapSync : swapSuit != null);
 	}
 
-	/** Where the wearer stands at tick {@code t}: on the lift, or stepping forward out of the empty boots. */
+	/** In a swap the lift stays up and the floor open between the two suits (both sides). */
+	public boolean held() {
+		return swapping() || swapInSync && mode == MODE_EQUIP;
+	}
+
+	/** Where the wearer stands at tick {@code t}: on the lift. */
 	public Vec3 standAt(float t) {
-		GantryTimeline.Plan plan = plan();
-		double step = swapping() ? 0.0 : GantryTimeline.step(t, plan);
-		Direction f = facing();
-		return standAt().add(f.getStepX() * step, GantryTimeline.lift(t, plan), f.getStepZ() * step);
+		return standAt().add(0, GantryTimeline.lift(t, plan(), held()), 0);
 	}
 	public BlockPos platformPos() { return platformPos; }
 	public ItemStack buffered(int rackSlot) { return buffer.get(rackSlot); }
@@ -431,11 +433,10 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 
 	private void begin(ServerPlayer player, int newMode, String suitId, List<Integer> order) {
 		ServerLevel sl = (ServerLevel) level;
-		int skip = continuing ? GantryTimeline.LEAD : 0;
+		boolean second = continuing;
 		swapInSync = continuing;
 		continuing = false;
 		mode = newMode;
-		start = sl.getGameTime() - skip;
 		playerId = player.getUUID();
 		owner = playerId;
 		playerEntity = player.getId();
@@ -446,13 +447,15 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		swapPlatform = null;
 		yaw = Direction.fromYRot(player.getYRot()).toYRot();
 		GantryTimeline.Plan plan = plan();
+		int skip = second ? plan.handOver() : 0;
+		start = sl.getGameTime() - skip;
 
 		// onto the middle of the lift, facing along the floor's grid
 		player.stopRiding();
-		Vec3 at = standAt();
+		Vec3 at = skip > 0 ? standAt(skip) : standAt();
 		// v0.18.11: he watches from his own eyes, so the look goes down a little, over his arms and chest (a swap's second half:
 		// still up on the lift, the look left as it is -- nothing moves at the hand-off)
-		player.teleportTo(sl, at.x, at.y + (skip > 0 ? GantryTimeline.lift(skip, plan) : 0f), at.z, yaw, skip > 0 ? player.getXRot() : 16f);
+		player.teleportTo(sl, at.x, at.y, at.z, yaw, skip > 0 ? player.getXRot() : 16f);
 		player.setDeltaMovement(Vec3.ZERO);
 		player.fallDistance = 0f;
 		lockFacing(player, true);
@@ -518,21 +521,68 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		// v0.15.9: a swap hands over to the putting-on as soon as the taking-off's work is done -- before its outro would
 		// lower the lift, fold the arms and shut the floor (the putting-on then skips its lead-in to match)
 		boolean swapping = mode == MODE_UNEQUIP && swapSuit != null;
-		if (!swapping && t == plan().total() - GantryTimeline.HATCH_FROM) {
+		if (swapping && plan().at(t, GantryFilm.SWAP) && !pickThere(sl, player)) {
+			// the next suit is gone: the floor and the lift have not begun to stay behind yet, so this simply ends as a Remove Suit
+			swapSuit = null;
+			swapPlatform = null;
+			swapping = false;
+			player.displayClientMessage(Component.translatable("message.projecthero.gantry.swap_gone").withStyle(ChatFormatting.GOLD), true);
+			changed();
+		}
+		if (!swapping && plan().at(t, mode == MODE_EQUIP ? GantryFilm.shut(plan()) : GantryFilm.OPENS)) {
 			for (BlockPos h : hatches()) {
 				setTile(sl, h, false); // the panels are shut: the tiles close under them (the lift's own when it is down, at the end)
 			}
 		}
-		if (!swapping && mode == MODE_UNEQUIP && t == plan().out() + GantryTimeline.OUT_SHUT) {
-			setTile(sl, hatches()[GantryTimeline.FRONT_PANEL], false); // he is about to step onto it
+		if (swapping && t >= plan().handOver()) {
+			continueSwap(sl, player);
+		} else if (t >= plan().total()) {
+			end(player);
 		}
-		if (t >= plan().total() - (swapping ? GantryTimeline.LEAD : 0)) {
-			if (swapping) {
-				continueSwap(sl, player);
-			} else {
-				end(player);
+	}
+
+	/** v0.18.11: the wearer skips the rest: every piece goes to its place now, and the gantry packs itself away. */
+	boolean skip(ServerPlayer player) {
+		if (mode != MODE_EQUIP && mode != MODE_UNEQUIP || !player.getUUID().equals(playerId)) {
+			return false;
+		}
+		GantryTimeline.Plan plan = plan();
+		int t = age(), to = plan.packsUp() - 1; // (the moment itself is played by the next tick)
+		if (t < GantryTimeline.CANCEL_GRACE || t >= to) {
+			return true;
+		}
+		IronManSuitUpSounds.cut(player);
+		for (int i = 0; i < 4; i++) {
+			int idx = mode == MODE_EQUIP ? ORDER[i] : i;
+			if (plan.has(idx)) {
+				if (mode == MODE_EQUIP) {
+					fit(player, idx);
+				} else {
+					remove(player, idx);
+				}
 			}
 		}
+		start = level.getGameTime() - to;
+		var s = TonyStark.state(player);
+		s.transitionTotal = plan.total() - to + 2;
+		s.transitionTicks = s.transitionTotal;
+		IronManSuitFx.startPose(player, mode == MODE_EQUIP ? IronManSuitFx.POSE_PLATFORM : IronManSuitFx.POSE_PLATFORM_OFF, plan.total() - to,
+				IronManSuitFx.STYLE_PLATES, 0);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
+		if (mode == MODE_EQUIP && plan.has(GantryTimeline.HEAD)) {
+			IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
+		}
+		if (mode == MODE_EQUIP && plan.has(GantryTimeline.CHEST)) {
+			IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
+		}
+		changed();
+		return true;
+	}
+
+	/** Is the suit picked to go on next still where it was? */
+	private boolean pickThere(ServerLevel sl, ServerPlayer player) {
+		return swapPlatform != null ? StarkGantry.usablePlatform(sl, worldPosition, player, swapPlatform, swapSuit) != null
+				: StarkGantry.packMask(player, swapSuit) != 0;
 	}
 
 	// ---------------- v0.18.11: walking it off ----------------
@@ -717,8 +767,8 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		if (!ok) {
 			changed();
 			player.displayClientMessage(Component.translatable("message.projecthero.gantry.swap_gone").withStyle(ChatFormatting.GOLD), true);
-			// the taking-off simply plays on through its own outro (swapSuit is cleared now): the lift lowers, the arms fold,
-			// the floor closes and the sequence ends as an ordinary Remove Suit would -- no snap
+			// gone in the last half second: the lift goes down and the floor shuts from where they are
+			start = sl.getGameTime() - plan().tickAt(GantryFilm.SWAP);
 			return;
 		}
 		IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.6f, 1.0f);
@@ -754,39 +804,51 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		}
 	}
 
-	/** Pistons, hatches and servos: the floor opening and closing. */
+	/** Pistons, hatches and servos: the floor, the lift and the arms' masts, each as it moves (backwards when a suit comes off). */
 	private void tickSounds(ServerLevel sl, int t) {
-		int total = plan().total();
-		boolean swapping = mode == MODE_UNEQUIP && swapSuit != null, steps = mode == MODE_UNEQUIP;
+		GantryTimeline.Plan plan = plan();
+		boolean up = plan.up(), first = !held() || !up, last = !held() || up;
+		float late = plan.dome() ? GantryFilm.DOME_TIME : 0f;
 		BlockPos[] ring = hatches();
 		for (int i = 0; i < ring.length; i++) {
-			int off = Math.round(GantryTimeline.PANEL_GAP * i);
-			if (t == GantryTimeline.HATCH_FROM + off) { // a panel unlocks and lifts, then slides
+			// the film's opening (the end of a taking-off) and its closing (the start of one)
+			float opens = -0.62f + 0.09f * i, shuts = GantryFilm.SHUTS + 0.06f * (7 - i) + late;
+			boolean opening = up ? first && plan.at(t, opens) : plan.at(t, shuts + 0.6f);
+			boolean closing = up ? plan.at(t, shuts + 0.6f) : !swapping() && plan.at(t, opens);
+			if (opening) { // a panel unlocks and lifts, then slides
 				tile(sl, ring[i], IronManSuitUpSounds.UNLOCK, 0.4f, 0.8f + 0.03f * i);
 				if (i % 3 == 0) { // three slides cover the eight panels: they run into each other
 					tile(sl, ring[i], IronManSuitUpSounds.FLOOR_OPEN, 0.6f, 0.8f + 0.04f * i);
 				}
 			}
-			// each one drops flush with a clunk
-			if (!swapping && t == (steps && i == GantryTimeline.FRONT_PANEL ? plan().out() + GantryTimeline.OUT_SHUT : total - GantryTimeline.HATCH_FROM - off)) {
+			if (closing) { // each one drops flush with a clunk
 				tile(sl, ring[i], IronManSuitUpSounds.FLOOR_SHUT, 0.6f, 0.8f + 0.03f * i);
 			}
 		}
-		if (t == GantryTimeline.RISE_FROM || t == total - GantryTimeline.RISE_TO) {
+		if (up && first && t == 1 || !up && !swapping() && plan.at(t, 0.05f) || plan.at(t, GantryFilm.PACK + (up ? 1.2f : 1.9f) + late)) {
 			tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.75f);
 		}
-		if (t == GantryTimeline.UNFOLD_FROM) { // the arms come up out of the floor
-			tile(sl, ring[1], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f);
-			tile(sl, ring[5], IronManSuitUpSounds.ARM_SERVO, 0.6f, 1.0f);
+		if (plan.at(t, up ? -0.1f : 0.7f) || plan.at(t, GantryFilm.PACK + (up ? 0f : 0.5f) + late)) { // the trays
+			tile(sl, ring[4], IronManSuitUpSounds.ARM_SERVO, 0.4f, 0.65f);
 		}
-		if (t == total - 1) {
+		for (int a = 0; a < GantryTimeline.ARMS; a++) { // an arm comes up out of the floor, or goes down
+			for (float[] s : GantryFilm.shifts(a, plan)) {
+				if (plan.at(t, s[0] + (up ? 0f : GantryFilm.RISE)) || plan.at(t, s[1] + (up ? 0f : GantryFilm.RISE))) {
+					tile(sl, ring[a == GantryTimeline.ARM_RIGHT ? 2 : a == GantryTimeline.ARM_LEFT ? 6 : a == GantryTimeline.ARM_BACK ? 4 : 0], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.85f + 0.05f * a);
+				}
+			}
+		}
+		if (plan.has(GantryTimeline.FEET) && plan.at(t, GantryFilm.BOOTS - (up ? 0.55f : 0f))) { // the boots' sledges
+			tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.5f, 1.2f);
+		}
+		if (t == plan.total() - 1) {
 			tile(sl, worldPosition, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 0.8f);
 		}
 	}
 
 	/**
-	 * One server tick of putting the suit on. Each piece's real stack goes floor -> armour slot in exactly one tick, as its first
-	 * plate shows ({@link GantryTimeline.Plan#equipTick}); the client carries, closes and locks its plates from there.
+	 * One server tick of putting the suit on. Each piece's real stack goes floor -> armour slot in exactly one tick, just before its
+	 * first plate leaves the trays ({@link GantryTimeline.Plan#equipTick}); the client carries and shuts its plates from there.
 	 */
 	private void tickEquip(ServerLevel sl, ServerPlayer player, int t) {
 		GantryTimeline.Plan plan = plan();
@@ -796,70 +858,56 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				fit(player, idx);
 			}
 		}
-		int a = t - plan.low();
-		if (plan.has(GantryTimeline.FEET)) {
-			if (a == 0) {
-				IronManSuitUpSounds.playOn(player, 0.2, 0, IronManSuitUpSounds.ARM_SERVO, 0.5f, 1.3f);
-			}
-			if (a == GantryTimeline.BOOT_GRIP) {
-				grip(player);
-			}
-			if (a == GantryTimeline.BOOT_R || a == GantryTimeline.BOOT_L) {
-				boolean right = a == GantryTimeline.BOOT_R;
-				IronManSuitUpSounds.playOn(player, 0.15, right ? 0.2 : -0.2, IronManSuitUpSounds.LOCK, 0.8f, right ? 0.9f : 0.96f);
-			}
+		plateSounds(player, plan, t);
+		if (plan.has(GantryTimeline.CHEST) && plan.at(t, GantryFilm.REACTOR)) {
+			IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
 		}
-		if (plan.has(GantryTimeline.LEGS)) {
-			if (a == GantryTimeline.LEG_GRIP) {
-				grip(player);
-			} else if (a == GantryTimeline.LEG_FIT) {
-				lock(player, 0.5, 1.05f);
-			} else if (a == GantryTimeline.LEG_FIT + 1) {
-				bolt(player, 0.5, 1.15f);
-			} else if (a == GantryTimeline.LEG_BOLT) {
-				IronManSuitUpSounds.playOn(player, 0.5, 0, IronManSuitUpSounds.BOLT, 0.7f, 1.0f);
+	}
+
+	/** Every plate is heard: the jaws taking it, and the plate landing on him (or coming loose, and set down on its tray). */
+	private static void plateSounds(ServerPlayer player, GantryTimeline.Plan plan, int t) {
+		boolean up = plan.up(), clicked = false;
+		for (GantryFilm.Part p : GantryFilm.PARTS) {
+			if (!GantryFilm.in(p, plan) || p.lead() != p && p.t1 == p.lead().t1 || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
+				continue;
 			}
-		}
-		a = t - plan.chest();
-		if (plan.has(GantryTimeline.CHEST)) {
-			switch (a) {
-				case GantryTimeline.BACK_GRIP, GantryTimeline.RING_GRIP, GantryTimeline.FRONT_GRIP -> grip(player);
-				case GantryTimeline.BACK_FIT -> {
-					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 0.9f);
-					bolt(player, 1.1, 0.95f);
+			double high = p.c.y / GantryFilm.B, side = p.c.x / GantryFilm.B;
+			boolean carried = p.arm >= 0;
+			if (carried && plan.at(t, up ? p.taken(true) : p.free(false))) {
+				IronManSuitUpSounds.playOn(player, 0.2, side * 2, IronManSuitUpSounds.BOLT, 0.5f, up ? 0.9f : 0.8f);
+			}
+			if (!plan.at(t, p.t1)) {
+				continue;
+			}
+			if (p.frame) { // light metal: a click, and a deeper one as the whole of it locks; one at a time, several arms land theirs together
+				if (clicked) {
+					continue;
 				}
-				case GantryTimeline.REACTOR -> IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
-				case GantryTimeline.RING_HAND + 1 -> IronManSuitUpSounds.playOn(player, 0.9, 0.5, IronManSuitUpSounds.ARM_SERVO, 0.7f, 1.15f);
-				case GantryTimeline.FRONT_UP -> IronManSuitUpSounds.playOn(player, 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.7f, 0.9f);
-				case GantryTimeline.FRONT_FIT -> {
-					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
-					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.SLIDE, 0.6f, 1.0f);
+				clicked = true;
+				IronManSuitUpSounds.playOn(player, high, side, up ? IronManSuitUpSounds.LOCK : IronManSuitUpSounds.UNLOCK, carried ? 0.6f : 0.35f, (carried ? 1.15f : 1.3f) + 0.05f * (float) high);
+				continue;
+			}
+			switch (p.name) {
+				case "face" -> {
+					if (up) {
+						IronManSuitUpSounds.faceplateShut(player, 1.0f);
+					} else {
+						IronManSuitUpSounds.playOn(player, high, 0, IronManSuitUpSounds.FACEPLATE_OPEN, 0.8f, 1.0f);
+					}
 				}
-				case GantryTimeline.CHEST_BOLT -> bolt(player, 1.1, 1.05f);
+				case "dome" -> domeSounds(player, up);
+				case "backR", "chestR" -> {
+					IronManSuitUpSounds.playOn(player, high, side, up ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.UNLOCK, 0.9f, 0.95f);
+					IronManSuitUpSounds.playOn(player, high, side, IronManSuitUpSounds.SLIDE, 0.6f, 1.0f);
+				}
 				default -> {
+					// the big plates an arm presses home are bolted down; the small ones click
+					float pitch = (carried ? 0.92f : 1.1f) + 0.05f * (float) high;
+					IronManSuitUpSounds.playOn(player, high, side, up ? IronManSuitUpSounds.LOCK : IronManSuitUpSounds.UNLOCK, carried ? 0.85f : 0.45f, pitch);
+					if (carried && side >= 0) {
+						bolt(player, high, pitch + 0.1f);
+					}
 				}
-			}
-			// each band of plates the rings leave behind them clicks shut
-			if (a > GantryTimeline.RING_HAND && a <= GantryTimeline.RING_SHOULDER && (a - GantryTimeline.RING_HAND) % 4 == 2) {
-				IronManSuitUpSounds.playOn(player, 1.1, (a - GantryTimeline.RING_HAND) % 8 == 2 ? 0.5 : -0.5, IronManSuitUpSounds.LOCK, 0.6f,
-						1.0f + 0.01f * (a - GantryTimeline.RING_HAND));
-			}
-		}
-		a = t - plan.head();
-		if (plan.has(GantryTimeline.HEAD)) {
-			switch (a) {
-				case GantryTimeline.FACE_GRIP, GantryTimeline.HELM_GRIP -> grip(player);
-				case GantryTimeline.HELM_FIT -> {
-					lock(player, 1.6, 1.1f);
-					bolt(player, 1.6, 1.2f);
-				}
-				case GantryTimeline.FACE_SWING -> IronManSuitUpSounds.playOn(player, 1.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.4f, 1.3f);
-				case GantryTimeline.FACE_SHUT -> IronManSuitUpSounds.faceplateShut(player, 1.0f);
-				default -> {
-				}
-			}
-			if (plan.dome() && t == plan.domeAt() + GantryTimeline.DOME_FIT) {
-				domeSounds(player, true);
 			}
 		}
 	}
@@ -867,11 +915,6 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	/** A tool head's jaws closing on a part. */
 	private static void grip(ServerPlayer player) {
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.BOLT, 0.5f, 0.9f);
-	}
-
-	/** Plates landing home. */
-	private static void lock(ServerPlayer player, double up, float pitch) {
-		IronManSuitUpSounds.playOn(player, up, 0, IronManSuitUpSounds.LOCK, 0.9f, pitch);
 	}
 
 	/** A tool head driving its bolts in or out. */
@@ -916,68 +959,20 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	}
 
 	/**
-	 * One server tick of taking the suit off (its own staging, {@link GantryTimeline}). Each piece's real stack goes armour slot ->
-	 * floor in exactly one tick, once its last plate is under the floor ({@link GantryTimeline.Plan#removeTick}).
+	 * One server tick of taking the suit off: the same film backwards. Each piece's real stack goes armour slot -> floor in exactly one
+	 * tick, once its last plate is back on its tray ({@link GantryTimeline.Plan#removeTick}).
 	 */
 	private void tickUnequip(ServerLevel sl, ServerPlayer player, int t) {
 		GantryTimeline.Plan plan = plan();
 		for (int idx = 0; idx < 4; idx++) {
-			int at = plan.removeTick(idx, swapSuit != null);
+			int at = plan.removeTick(idx);
 			if (at >= 0 && t >= at) {
 				remove(player, idx);
 			}
 		}
-		if (plan.has(GantryTimeline.HEAD)) {
-			int a = t - plan.head();
-			if (plan.dome() && t == plan.domeAt() + GantryTimeline.OFF_DOME_GRIP) {
-				domeSounds(player, false);
-			}
-			if (a == 0) {
-				IronManSuitUpSounds.playOn(player, 1.6, 0, IronManSuitUpSounds.FACEPLATE_OPEN, 0.8f, 1.0f);
-			} else if (a == GantryTimeline.OFF_HELM_GRIP) {
-				bolt(player, 1.6, 1.2f);
-			} else if (a == GantryTimeline.OFF_HELM_HATCH) {
-				IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK, 0.5f, 0.9f);
-			}
-		}
-		if (plan.has(GantryTimeline.CHEST)) {
-			int a = t - plan.chest();
-			switch (a) {
-				case 1 -> IronManSuitUpSounds.playOn(player, 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.7f, 0.9f);
-				case GantryTimeline.OFF_RING_GRIP -> grip(player);
-				case GantryTimeline.OFF_BOLT -> bolt(player, 1.1, 1.0f);
-				case GantryTimeline.OFF_FRONT -> {
-					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.UNLOCK, 0.9f, 0.9f);
-					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.SLIDE, 0.7f, 1.0f);
-				}
-				case GantryTimeline.OFF_FRONT_OUT -> IronManSuitUpSounds.playOn(player, 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f);
-				case GantryTimeline.OFF_FRONT_SUNK -> IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.5f, 0.9f);
-				case GantryTimeline.OFF_REACTOR -> IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
-				case GantryTimeline.OFF_BACK_GRIP -> bolt(player, 1.1, 0.9f);
-				case GantryTimeline.OFF_BACK_PAD -> IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.6f, 0.8f);
-				default -> {
-				}
-			}
-			if (a > GantryTimeline.OFF_RING_SHOULDER && a <= GantryTimeline.OFF_RING_OFF && (a - GantryTimeline.OFF_RING_SHOULDER) % 3 == 1) {
-				IronManSuitUpSounds.playOn(player, 1.1, (a - GantryTimeline.OFF_RING_SHOULDER) % 6 == 1 ? 0.5 : -0.5, IronManSuitUpSounds.UNLOCK, 0.6f,
-						1.2f - 0.02f * (a - GantryTimeline.OFF_RING_SHOULDER));
-			}
-		}
-		int a = t - plan.low();
-		if (plan.has(GantryTimeline.LEGS)) {
-			if (a == GantryTimeline.OFF_LEG_GRIP) {
-				bolt(player, 0.5, 1.1f);
-			} else if (a == GantryTimeline.OFF_LEG_HATCH) {
-				IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK, 0.5f, 0.85f);
-			}
-		}
-		if (plan.has(GantryTimeline.FEET)) {
-			if (a == GantryTimeline.OFF_BOOTS || a == GantryTimeline.OFF_BOOTS + 2) {
-				IronManSuitUpSounds.playOn(player, 0.15, a == GantryTimeline.OFF_BOOTS ? 0.2 : -0.2, IronManSuitUpSounds.UNLOCK, 0.7f, 1.0f);
-			}
-			if (swapSuit == null && t == plan.out() + GantryTimeline.OUT_SINK) {
-				tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.5f, 0.8f);
-			}
+		plateSounds(player, plan, t);
+		if (plan.has(GantryTimeline.CHEST) && plan.at(t, GantryFilm.REACTOR)) {
+			IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
 		}
 	}
 

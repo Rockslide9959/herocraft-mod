@@ -49,6 +49,8 @@ public final class IronManHandEquip {
 	/** How often (ticks) the worn pieces' carried integrity / energy are brought up to date. */
 	public static final int STAMP_INTERVAL = 10;
 	private static final Map<UUID, String[]> LAST = new ConcurrentHashMap<>();
+	/** How many more of each worn (or just taken off) piece the player carried last tick. */
+	private static final Map<UUID, int[]> CARRIED = new ConcurrentHashMap<>();
 
 	/**
 	 * Dispensers strap Iron Man armour on like any armour (vanilla {@link ArmorItem#dispenseArmor}) -- except onto a player in
@@ -100,12 +102,24 @@ public final class IronManHandEquip {
 			now[i] = p.getItemBySlot(SLOTS[i]).getItem() instanceof IronManArmorItem a ? a.suitId() : null;
 		}
 		String[] last = LAST.put(p.getUUID(), now);
+		int[] carried = new int[4];
+		for (int i = 0; i < 4; i++) {
+			String suit = now[i] != null ? now[i] : last == null ? null : last[i];
+			carried[i] = suit == null ? 0 : carried(p, suit, SLOTS[i]);
+		}
+		int[] had = CARRIED.put(p.getUUID(), carried);
 		if (last == null || !TonyStark.hasPower(p) || locked(p)) {
 			return; // first tick seen (a login keeps its suit as it was), no power, or a managed path owns the slots
 		}
 		if (now[0] != null && !now[0].equals(last[0]) && IronManFaceplate.isOpen(p)) {
 			// v0.18.11 (user: "the hb 2 helmet doesnt show"): a helmet swapped in by hand is shut, however the one before it was left
 			p.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		}
+		for (int i = 0; i < 4 && had != null; i++) {
+			// v0.18.11: from the body into the pack (or onto the cursor), and not into a stand, a case or a platform: its plates fold away
+			if (last[i] != null && now[i] == null && carried[i] > had[i]) {
+				com.projecthero.mod.ironman.suit.SuitShed.play(p, last[i], 1 << i);
+			}
 		}
 		TonyStarkState s = TonyStark.state(p);
 		for (int i = 0; i < 4; i++) {
@@ -173,13 +187,27 @@ public final class IronManHandEquip {
 		}
 	}
 
+	private static int carried(ServerPlayer p, String suitId, EquipmentSlot slot) {
+		int n = is(p.containerMenu.getCarried(), suitId, slot) + is(p.getOffhandItem(), suitId, slot);
+		for (ItemStack st : p.getInventory().items) {
+			n += is(st, suitId, slot);
+		}
+		return n;
+	}
+
+	private static int is(ItemStack st, String suitId, EquipmentSlot slot) {
+		return st.getItem() instanceof IronManArmorItem a && a.getEquipmentSlot() == slot && suitId.equals(a.suitId()) ? st.getCount() : 0;
+	}
+
 	/** Logout. */
 	public static void forget(UUID player) {
 		LAST.remove(player);
+		CARRIED.remove(player);
 	}
 
 	public static void clearSessionState() {
 		LAST.clear();
+		CARRIED.clear();
 	}
 
 	private static boolean contains(String[] a, String v) {
