@@ -3,6 +3,7 @@ package com.projecthero.mod.client.ironman.nanite;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.HipBend;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
+import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.nanite.NaniteForm;
 
 import net.minecraft.client.Minecraft;
@@ -54,6 +55,17 @@ public final class NanitePose {
 				stand(m, w);
 			}
 			case NaniteForm.RAIL -> aimed(m, w, x, y, true);
+			case NaniteForm.CLAWS -> { // left and right in turn, each from high outside to low inside
+				float n = (age - 4f) / EndoSymArsenal.CLAWS_EVERY + 1f;
+				boolean right = (int) Math.floor(n) % 2 == 0;
+				float k = Mth.clamp(n - Mth.floor(n), 0f, 1f), last = Mth.clamp((age - 4 - EndoSymArsenal.CLAWS_EVERY * (EndoSymArsenal.CLAWS_SWIPES - 1)) / 3f, 0f, 1f);
+				swipe(m.rightArm, w, x, right ? k : 0f, 1f);
+				swipe(m.leftArm, w, x, right && last < 1f ? 0f : k, -1f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, (right ? 0.35f : -0.35f) * (k * 2 - 1));
+				HipBend.pitch(m, w, 0.2f);
+				stand(m, w);
+			}
+			case NaniteForm.BIG_HAMMER -> slam(m, w, age, EndoSymArsenal.HAMMER_HIT_AT);
 			default -> {
 				return false;
 			}
@@ -94,6 +106,19 @@ public final class NanitePose {
 			set(m.leftArm, w, x + 0.35f, y + 0.65f, 0f);
 		}
 		m.body.yRot = Mth.lerp(w, m.body.yRot, -0.2f);
+		stand(m, w);
+	}
+
+	private static void swipe(ModelPart arm, float w, float x, float k, float side) {
+		set(arm, w, Mth.lerp(k, x - 0.9f, x + 0.6f), side * Mth.lerp(k, 0.5f, -0.6f), side * 0.2f * (1 - k));
+	}
+
+	/** Both arms far over his head, and down on {@code tick}. */
+	private static void slam(HumanoidModel<?> m, float w, float age, float tick) {
+		float up = Mth.clamp(1 - (tick - 3 - age) / 5f, 0f, 1f), down = Mth.clamp((age - tick + 3) / 3f, 0f, 1f), x = Mth.lerp(down * down, Mth.lerp(up, -0.6f, -2.9f), -0.75f);
+		set(m.rightArm, w, x, -0.2f, 0f);
+		set(m.leftArm, w, x, 0.2f, 0f);
+		HipBend.pitch(m, w, Mth.lerp(down * down, -0.15f * up, 0.45f));
 		stand(m, w);
 	}
 

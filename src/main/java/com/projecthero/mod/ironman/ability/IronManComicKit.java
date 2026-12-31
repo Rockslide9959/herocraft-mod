@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
+import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge;
 import com.projecthero.mod.ironman.ability.era1.EraFourEndoSym;
 import com.projecthero.mod.ironman.ability.era1.EraFourExtremis;
@@ -170,7 +171,7 @@ public final class IronManComicKit {
 	}
 
 	/** Suits whose Z does something else when it is held. */
-	private static final java.util.Set<String> HOLDS_Z = java.util.Set.of("mark_16", "mark_17");
+	private static final java.util.Set<String> HOLDS_Z = java.util.Set.of("mark_16", "mark_17", "mark_18");
 
 	/** Z: the Arm Rocket / Shift+Z the Unibeam (a held, vented one from the Mk 6 up). */
 	private static Key armouryZ(String suitId) {
@@ -227,6 +228,7 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_form_water", Items.PRISMARINE_CRYSTALS), java.util.Map.entry("imw_form_space", Items.END_STONE), java.util.Map.entry("imw_form_fire", Items.MAGMA_CREAM),
 				java.util.Map.entry("imw_form_stealth", Items.PHANTOM_MEMBRANE), java.util.Map.entry("imw_gravity_anchor", Items.ANVIL),
 				java.util.Map.entry("imw_be_cannon", Items.DISPENSER), java.util.Map.entry("imw_be_gatling", Items.CROSSBOW), java.util.Map.entry("imw_be_sword", Items.DIAMOND_SWORD), java.util.Map.entry("imw_be_taser", Items.LIGHTNING_ROD), java.util.Map.entry("imw_be_saws", Items.STONECUTTER), java.util.Map.entry("imw_be_rail", Items.END_ROD), java.util.Map.entry("imw_be_sonic", Items.NOTE_BLOCK),
+				java.util.Map.entry("imw_es_grab", Items.LEAD), java.util.Map.entry("imw_es_spike", Items.POINTED_DRIPSTONE), java.util.Map.entry("imw_es_blade", Items.IRON_SWORD), java.util.Map.entry("imw_es_smother", Items.SLIME_BLOCK), java.util.Map.entry("imw_es_hammer", Items.MACE), java.util.Map.entry("imw_es_rain", Items.IRON_NUGGET), java.util.Map.entry("imw_es_mind", Items.ENDER_EYE), java.util.Map.entry("imw_es_anger", Items.REDSTONE),
 				java.util.Map.entry("imw_ex_cloak", Items.GLASS), java.util.Map.entry("imw_ex_grips", Items.LEATHER_BOOTS), java.util.Map.entry("imw_ex_pulse", Items.LODESTONE),
 				java.util.Map.entry("imw_ex_storm", Items.GOLDEN_CHESTPLATE), java.util.Map.entry("imw_ex_emp", Items.REDSTONE_TORCH), java.util.Map.entry("imw_ex_lasers", Items.REDSTONE), java.util.Map.entry("imw_ex_thought", Items.CLOCK), java.util.Map.entry("imw_ex_split", Items.ARMOR_STAND), java.util.Map.entry("imw_ex_mind", Items.ENDER_EYE), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
@@ -478,8 +480,10 @@ public final class IronManComicKit {
 
 		// MK XVIII ENDO-SYM: G Liquid Lash / Swarm, X Slipstream / Splash Step, C tap Absorb
 		en(tap(EraFourEndoSym.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		en(tap(EndoSymArsenal.CLAWS_ID, EndoSymArsenal.CLAWS_COOLDOWN_TICKS, EndoSymArsenal.CLAW_DAMAGE, Items.SHEARS), EndoSymArsenal.CLAWS_ENERGY);
+		en(tap(EndoSymArsenal.VOLLEY_ID, EndoSymArsenal.VOLLEY_COOLDOWN_TICKS, EndoSymArsenal.BLOB_BURST, Items.SLIME_BALL), EndoSymArsenal.VOLLEY_ENERGY);
 		kit6("mark_18", armouryR("mark_18"),
-				key(en(tap(EraFourEndoSym.LASH_ID, EraFourEndoSym.LASH_COOLDOWN_TICKS, EraFourEndoSym.LASH_DAMAGE, Items.LEAD), EraFourEndoSym.LASH_ENERGY),
+				key(en(hold(EraFourEndoSym.LASH_ID, EraFourEndoSym.LASH_COOLDOWN_TICKS, EraFourEndoSym.LASH_DAMAGE, Items.LEAD), EraFourEndoSym.LASH_ENERGY),
 						en(tap(EraFourEndoSym.SWARM_ID, EraFourEndoSym.SWARM_COOLDOWN_TICKS, EraFourEndoSym.SWARM_DAMAGE, Items.HONEYCOMB), EraFourEndoSym.SWARM_ENERGY)),
 				key(en(tap(EraFourEndoSym.SLIP_ID, EraFourEndoSym.SLIP_COOLDOWN_TICKS, EraFourEndoSym.SLIP_DAMAGE, Items.ICE), EraFourEndoSym.SLIP_ENERGY),
 						en(tap(EraFourEndoSym.SPLASH_ID, EraFourEndoSym.SPLASH_COOLDOWN_TICKS, EraFourEndoSym.SPLASH_DAMAGE, Items.SLIME_BALL), EraFourEndoSym.SPLASH_ENERGY)),

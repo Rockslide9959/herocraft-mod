@@ -1,7 +1,10 @@
 package com.projecthero.mod.ironman.entity;
 
+import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
+import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
+import com.projecthero.mod.ironman.ability.era1.EraFourHold;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +28,8 @@ public final class EraFourWorld {
 		double radius;
 		boolean pierce;
 		int side;
+		int fuse; // > 0: it sticks to what it hits and bursts after so many ticks
+		float burst;
 	}
 
 	private EraFourWorld() {
@@ -75,6 +80,72 @@ public final class EraFourWorld {
 		return a;
 	}
 
+	/** A lump of liquid metal: {@code damage} where it hits, then it sticks for {@code fuse} ticks and bursts into spikes. */
+	public static void blob(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, float burst, float splash, double radius, int fuse, int rgb) {
+		Shot s = new Shot();
+		s.speed = 1.4;
+		s.range = range;
+		s.damage = damage;
+		s.burst = burst;
+		s.splash = splash;
+		s.radius = radius;
+		s.fuse = fuse;
+		shot(p, ArsenalEntity.BLOB, from, dir, s, rgb, 0.2f);
+	}
+
+	/** A long metal spike that goes through the first enemy and on. */
+	public static void spike(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, int rgb) {
+		Shot s = new Shot();
+		s.speed = 3.0;
+		s.range = range;
+		s.damage = damage;
+		s.pierce = true;
+		shot(p, ArsenalEntity.SPIKE, from, dir, s, rgb, 0.8f);
+	}
+
+	/** The Mk XVIII's Living Blade: it cuts whatever is near its owner, by itself. */
+	public static void livingBlade(ServerPlayer p, Vec3 from, int life, int rgb) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.LIVING_BLADE, from, life);
+		a.look(rgb, -1, 1f);
+		ArsenalEntity.add(p, a);
+	}
+
+	private static void on(ServerPlayer p, int kind, Entity on, int life, int rgb, float size) {
+		ArsenalEntity a = ArsenalEntity.make(p, kind, on.position(), life);
+		a.look(rgb, on.getId(), size);
+		ArsenalEntity.add(p, a);
+	}
+
+	/** Metal wrapped round {@code e} (only a look). */
+	public static void smother(ServerPlayer p, LivingEntity e, int life, int rgb) {
+		on(p, ArsenalEntity.SMOTHER, e, life, rgb, 1f);
+	}
+
+	/** A thick arm of metal from the wearer's hand to {@code e} (only a look). */
+	public static void tendril(ServerPlayer p, LivingEntity e, int life, int rgb) {
+		on(p, ArsenalEntity.TENDRIL, e, life, rgb, 1f);
+	}
+
+	/** The wearer's own lights turn {@code rgb} for a while (only a look). */
+	public static void aura(ServerPlayer p, int life, int rgb) {
+		on(p, ArsenalEntity.AURA, p, life, rgb, 1f);
+	}
+
+	/** Shards of metal falling on a circle (only a look). */
+	public static void rain(ServerPlayer p, Vec3 at, int life, double radius, int rgb) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.RAIN, at, life);
+		a.look(rgb, -1, (float) radius);
+		ArsenalEntity.add(p, a);
+	}
+
+	/** Rings that run out over {@code range} blocks (only a look). */
+	public static void waves(ServerPlayer p, Vec3 from, Vec3 dir, double range, int rgb) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.WAVES, from, 16);
+		a.face(dir);
+		a.look(rgb, -1, (float) range);
+		ArsenalEntity.add(p, a);
+	}
+
 	/** Lightning along a wire from one to the other (only a look). */
 	public static void arc(ServerPlayer p, Entity from, Entity to, int life, boolean wire) {
 		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.ARC, from.position(), life);
@@ -99,7 +170,23 @@ public final class EraFourWorld {
 
 	static void tick(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
 		switch (a.kind()) {
-			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT -> fly(a, level, p);
+			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT, ArsenalEntity.SPIKE -> fly(a, level, p);
+			case ArsenalEntity.BLOB -> {
+				if (a.homing == null) {
+					fly(a, level, p);
+				} else {
+					stuck(a, level, p);
+				}
+			}
+			case ArsenalEntity.LIVING_BLADE -> livingBlade(a, level, p);
+			case ArsenalEntity.SMOTHER, ArsenalEntity.TENDRIL, ArsenalEntity.AURA -> {
+				Entity e = level.getEntity(a.targetEntityId());
+				if (e == null || !e.isAlive() || a.kind() == ArsenalEntity.AURA && !EraFourHold.boosted(p) || a.kind() == ArsenalEntity.SMOTHER && !EndoSymArsenal.smothering(p)) {
+					a.discard();
+				} else {
+					a.setPos(e.getX(), e.getY(), e.getZ());
+				}
+			}
 			case ArsenalEntity.SAW -> saw(a, level, p);
 			case ArsenalEntity.ARC -> {
 				if (!(level.getEntity(a.count()) instanceof Entity from) || level.getEntity(a.targetEntityId()) == null) {
@@ -108,7 +195,7 @@ public final class EraFourWorld {
 					a.setPos(from.getX(), from.getY(), from.getZ());
 				}
 			}
-			case ArsenalEntity.RAIL, ArsenalEntity.POP -> {
+			case ArsenalEntity.RAIL, ArsenalEntity.POP, ArsenalEntity.RAIN, ArsenalEntity.WAVES -> {
 			}
 			default -> a.discard();
 		}
@@ -147,6 +234,18 @@ public final class EraFourWorld {
 		if (direct == null && !stopped) {
 			return;
 		}
+		if (s.fuse > 0 && direct != null) {
+			a.homing = direct;
+			a.goal = to.subtract(direct.position()).add((level.random.nextDouble() - 0.5) * direct.getBbWidth(), (level.random.nextDouble() - 0.5) * direct.getBbHeight() * 0.6, (level.random.nextDouble() - 0.5) * direct.getBbWidth());
+			a.lifeLeft(s.fuse + 2);
+			EraOneMk34Access.soundAt(level, to, SoundEvents.SLIME_ATTACK, 0.6f, 1.4f);
+			return;
+		}
+		if (s.fuse > 0) {
+			a.discard(); // into a wall: only a splash
+			pop(p, to, 0.5, a.count());
+			return;
+		}
 		if (s.radius > 0) {
 			for (LivingEntity e : EraOneMk34Access.around(p, to, s.radius)) {
 				if (e != direct && EraOneMk34Access.hit(p, e, s.splash)) {
@@ -157,6 +256,64 @@ public final class EraFourWorld {
 		pop(p, to, Math.max(s.radius, a.size() * 2.5), a.count());
 		EraOneMk34Access.soundAt(level, to, IronManSounds.ENERGY_IMPACT, 0.8f, s.radius > 0 ? 0.8f : 1.2f);
 		a.discard();
+	}
+
+	private static void stuck(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
+		LivingEntity e = a.homing;
+		if (e.level() != level || e.isRemoved()) {
+			a.discard();
+			return;
+		}
+		Vec3 at = e.position().add(a.goal);
+		a.setPos(at.x, at.y, at.z);
+		if (--a.shot.fuse > 0) {
+			return;
+		}
+		EraOneMk34Access.hit(p, e, a.shot.burst);
+		for (LivingEntity o : EraOneMk34Access.around(p, at, a.shot.radius)) {
+			if (o != e) {
+				EraOneMk34Access.hit(p, o, a.shot.splash);
+			}
+		}
+		pop(p, at, 1.0, a.count());
+		EraOneMk34Access.soundAt(level, at, SoundEvents.TRIDENT_HIT, 0.7f, 1.5f);
+		a.discard();
+	}
+
+	/** Circles its owner; every {@link EndoSymArsenal#BLADE_EVERY} ticks it goes through the nearest enemy and out on the other side. */
+	private static void livingBlade(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
+		if (!EndoSymArsenal.bladeOut(p)) {
+			a.discard();
+			return;
+		}
+		int step = a.tickCount % EndoSymArsenal.BLADE_EVERY;
+		if (step == 0) {
+			a.homing = null;
+			for (LivingEntity e : EraOneMk34Access.around(p, p.position(), EndoSymArsenal.BLADE_RANGE)) {
+				if (HeroTargets.isHostile(p, e) && p.hasLineOfSight(e) && (a.homing == null || e.distanceToSqr(a) < a.homing.distanceToSqr(a))) {
+					a.homing = e;
+				}
+			}
+		}
+		Vec3 from = a.position(), to;
+		if (a.homing != null && a.homing.isAlive() && step < 6) {
+			Vec3 c = EraOneMk34Access.centre(a.homing), d = c.subtract(from);
+			to = from.add(d.scale(1.0 / (6 - step)));
+			a.way = d.lengthSqr() < 1.0e-4 ? a.way : d.normalize();
+			if (step == 5) {
+				EraOneMk34Access.hit(p, a.homing, EndoSymArsenal.BLADE_DAMAGE);
+				EraOneMk34Access.soundAt(level, c, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 1.5f);
+			}
+		} else if (a.homing != null && step < 10) {
+			to = from.add(a.way.scale(0.6)).add(0, 0.12, 0);
+		} else {
+			double t = a.tickCount * 0.2;
+			Vec3 want = p.position().add(Math.cos(t) * 2.0, 1.9, Math.sin(t) * 2.0), d = want.subtract(from);
+			to = from.add(d.scale(0.35));
+			a.way = d.lengthSqr() < 1.0e-4 ? a.way : d.normalize();
+		}
+		a.face(a.way);
+		a.setPos(to.x, to.y, to.z);
 	}
 
 	private static void saw(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
