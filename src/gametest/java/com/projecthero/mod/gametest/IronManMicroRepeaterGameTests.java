@@ -777,8 +777,8 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 				h.assertTrue(o[11] == Part.FACEPLATE, "faceplate last (" + sit + ")");
 			}
 			Part[] fall = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.FALLING, seed);
-			h.assertTrue(EnumSet.of(fall[0], fall[1]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)), "falling: the boots first");
-			h.assertTrue(EnumSet.of(fall[2], fall[3]).equals(EnumSet.of(Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET)), "then the gauntlets");
+			h.assertTrue(EnumSet.of(fall[0], fall[2]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)), "falling: a boot first");
+			h.assertTrue(EnumSet.of(fall[1], fall[3]).equals(EnumSet.of(Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET)), "then a gauntlet, then the other two");
 			Part[] fight = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.COMBAT, seed);
 			h.assertTrue(fight[0] == Part.CHEST && fight[1] == Part.BACK, "combat: chest and back first");
 			h.assertTrue(EnumSet.of(fight[2], fight[3]).equals(EnumSet.of(Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET)), "then the gauntlets");

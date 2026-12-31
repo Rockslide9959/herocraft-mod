@@ -23,48 +23,50 @@ import net.minecraft.resources.ResourceLocation;
  * v0.18.11: the Mk XVI cut into 77 pieces ({@code extremis/pieces.json}, from the approved preview), with their meshes, built once. Axes of the
  * data: +x the wearer's right, +y up from the soles, -z ahead, in skin pixels; here already turned to the player model's (x left, y down).
  */
-final class PlatePieces {
-	static final int HEAD = 0, BODY = 1, RARM = 2, LARM = 3, RLEG = 4, LLEG = 5;
+public final class PlatePieces {
+	public static final int HEAD = 0, BODY = 1, RARM = 2, LARM = 3, RLEG = 4, LLEG = 5;
 	private static final List<String> PARTS = List.of("head", "body", "right_arm", "left_arm", "right_leg", "left_leg");
 	private static final List<String> FACES = List.of("right", "front", "left", "back", "top", "bottom");
 	/** First and second layer in the skin, and the size, of each part. */
 	private static final int[][] SKIN = { { 0, 0, 32, 0, 8, 8, 8 }, { 16, 16, 16, 32, 8, 12, 4 }, { 40, 16, 40, 32, 4, 12, 4 }, { 32, 48, 48, 48, 4, 12, 4 }, { 0, 16, 0, 32, 4, 12, 4 },
 			{ 16, 48, 0, 48, 4, 12, 4 } };
 	/** Where each part's own pivot is, in the model. */
-	static final float[][] PIVOT = { { 0, 0, 0 }, { 0, 0, 0 }, { -5, 2, 0 }, { 5, 2, 0 }, { -1.9f, 12, 0 }, { 1.9f, 12, 0 } };
+	public static final float[][] PIVOT = { { 0, 0, 0 }, { 0, 0, 0 }, { -5, 2, 0 }, { 5, 2, 0 }, { -1.9f, 12, 0 }, { 1.9f, 12, 0 } };
 	/** The spots of {@link #texture} with the colours of the inside, the edges and the faceplate's edges (a corner no skin uses). */
 	private static final int[] DARK = { 0x3F1414, 0x7A2020, 0xB58F4C };
 
-	static final class Piece {
-		int part, jolt;
+	public static final class Piece {
+		public int part;
+		int jolt;
 		float start, join, land, spin, turn, angle0, radius, height, side, lift, deep;
 		/** Its middle from its part's pivot; where it hangs before it shuts; its axis: all in the model's axes. */
-		float[] at, hover, axis;
+		public float[] at, hover, axis;
 		/** Its middle from the feet, unturned, and which way it faces, for the push it gives. */
 		float mx, nx, ny, nz;
 		int id;
 		/** {@link #QUAD} numbers for a quad. {@code faces}: how many of them come before the edges. */
-		float[] mesh;
-		int faces, quads;
+		public float[] mesh;
+		public int faces, quads;
 		/** Pixels of the armour's skin it covers. */
 		int[] covers;
 	}
 
 	/** Numbers of one quad in a mesh: four corners (12), a normal (3), u0 v0 u1 v1 (4). */
-	static final int QUAD = 19;
+	public static final int QUAD = 19;
 	/** By the time they land. */
-	static List<Piece> all = List.of();
+	public static List<Piece> all = List.of();
 	/** The armour's skin and which of its pixels are lights. */
 	static int[] suit = new int[4096];
 	static boolean[] lamp = new boolean[4096];
-	static ResourceLocation texture;
+	/** The plates with their lights out; and nothing but the lights. */
+	public static ResourceLocation texture, lights;
 	private static boolean tried;
 
 	private PlatePieces() {
 	}
 
 	/** False when the data can't be read: the armour is then simply there. */
-	static boolean ready() {
+	public static boolean ready() {
 		if (!tried) {
 			tried = true;
 			try {
@@ -90,7 +92,7 @@ final class PlatePieces {
 				lamp[i] = g.getPixelRGBA(i % 64, i / 64) >>> 24 >= 100;
 			}
 		}
-		NativeImage both = new NativeImage(64, 64, true);
+		NativeImage both = new NativeImage(64, 64, true), lit = new NativeImage(64, 64, true);
 		for (int[] p : SKIN) {
 			int w = 2 * (p[4] + p[6]), h = p[5] + p[6];
 			for (int y = 0; y < h; y++) {
@@ -98,6 +100,9 @@ final class PlatePieces {
 					int a = (p[1] + y) * 64 + p[0] + x, b = (p[3] + y) * 64 + p[2] + x, c = suit[b] >>> 24 >= 128 ? b : a;
 					if (suit[c] >>> 24 >= 128) {
 						both.setPixelRGBA(p[0] + x, p[1] + y, lamp[c] ? dim(suit[c]) : suit[c] | 0xFF000000);
+						if (lamp[c]) {
+							lit.setPixelRGBA(p[0] + x, p[1] + y, suit[c] | 0xFF000000);
+						}
 					}
 				}
 			}
@@ -110,6 +115,8 @@ final class PlatePieces {
 		}
 		texture = ProjectHeroMod.id("dynamic/extremis_plates");
 		Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(both));
+		lights = ProjectHeroMod.id("dynamic/extremis_lights");
+		Minecraft.getInstance().getTextureManager().register(lights, new DynamicTexture(lit));
 		List<Piece> out = new ArrayList<>();
 		try (InputStream in = Minecraft.getInstance().getResourceManager().open(ProjectHeroMod.id("extremis/pieces.json"))) {
 			for (JsonElement e : JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonArray()) {

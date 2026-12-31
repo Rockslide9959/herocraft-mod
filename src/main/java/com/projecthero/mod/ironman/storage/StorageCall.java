@@ -18,7 +18,6 @@ import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.IronManSuitPartEntity;
 import com.projecthero.mod.ironman.entity.SentryDuty;
 import com.projecthero.mod.ironman.entity.SentrySend;
-import com.projecthero.mod.ironman.gear.StarkGear;
 import com.projecthero.mod.ironman.suit.EraThree;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
@@ -180,7 +179,7 @@ public final class StorageCall {
 
 	/** Does it come in twelve parts to them? */
 	private static boolean inParts(ServerPlayer p, StoredSuits.Note n) {
-		return n.at().dimension() == p.level().dimension() && n.whole() && StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(n.suitId());
+		return n.at().dimension() == p.level().dimension() && n.whole() && MicroRepeaterCall.may(p, n.suitId()) && MicroRepeaterCall.callable(n.suitId());
 	}
 
 	private static boolean canCome(ServerPlayer p, StoredSuits.Note n) {
@@ -214,7 +213,7 @@ public final class StorageCall {
 
 		@Override
 		public boolean go(ServerPlayer p, IronManSentryEntity s) {
-			if (s.pieceCount() == 4 && StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(s.suitId())) {
+			if (s.pieceCount() == 4 && MicroRepeaterCall.may(p, s.suitId()) && MicroRepeaterCall.callable(s.suitId())) {
 				return MicroRepeaterCall.callSentry(p, s);
 			}
 			EraThreeCall.bring(p, s);

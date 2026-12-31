@@ -74,6 +74,24 @@ final class LentPartsClient {
 		return GIVERS.containsKey(target);
 	}
 
+	static Entity giver(int target) {
+		return GIVERS.get(target);
+	}
+
+	static boolean heldAny(Entity e) {
+		for (Part p : MicroRepeaterSchedule.PARTS) {
+			if (held(e, p, 0f)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Goes this suit plate by plate (the Mk XVI, from and to anybody but an animal)? */
+	static boolean plates(String suitId, Entity to, int target) {
+		return PlateFlight.is(suitId) && PetBody.of(GIVERS.get(target)) == null && (to == null || PetBody.of(to) == null);
+	}
+
 	/** A part that has just left a dog: small and folded, not an arm's plates in the air. */
 	static MicroRepeaterClient.Frame fromGiver(int target, float since, MicroRepeaterClient.Frame fr) {
 		PetBody b = PetBody.of(GIVERS.get(target));

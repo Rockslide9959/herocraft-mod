@@ -54,12 +54,14 @@ public final class IronManAbilityManager {
 		if (slot == AbilitySlot.SLOT_1 && com.projecthero.mod.ironman.suit.MicroRepeaterCall.repulsorKey(player, pressed)) {
 			return;
 		}
-		String suitId = IronManArmor.wornSuitId(player);
+		String suitId = com.projecthero.mod.ironman.suit.SuitParts.suitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 
-		if (suit != null && IronManArmor.wearingAnyIronMan(player)) {
+		if (suit != null) {
+			// v0.18.11 (user): a suit still arriving in parts does what the parts that are on can do (the moves themselves ask SuitParts)
+			boolean arriving = com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player);
 			// v0.14.27: nothing fires until the suit-up has finished building every piece on
-			if (com.projecthero.mod.ironman.suit.IronManSuitUpManager.blockedWhileAssembling(player, pressed)) {
+			if (!arriving && com.projecthero.mod.ironman.suit.IronManSuitUpManager.blockedWhileAssembling(player, pressed)) {
 				return;
 			}
 			// v0.16.7 (user) Era II: nothing fires while a suit folds back into its portable form
@@ -73,6 +75,9 @@ public final class IronManAbilityManager {
 			// v0.18.11 (user): Shift+C = the suit's own Sneak+C move and nothing else (stepping out, folding and ejecting are on H now,
 			// IronManHKey); its release is taken at the top of AbilityRouter.handleInput
 			if (slot == AbilitySlot.SLOT_6 && pressed && player.isShiftKeyDown()) {
+				if (com.projecthero.mod.ironman.suit.SuitParts.covers(suit.id()) && IronManComicMoves.missing(player, suit.id(), com.projecthero.mod.ironman.suit.SuitParts.Need.WHOLE)) {
+					return;
+				}
 				if (IronManSneakC.move(suit.id()) != null) {
 					com.projecthero.mod.ironman.IronManFaceplate.autoClose(player);
 					IronManSneakC.handle(player, suit.id(), true);

@@ -112,7 +112,8 @@ public final class EraThreeCommon {
 	}
 
 	static boolean wearing(ServerPlayer p, String suit) {
-		return suit.equals(IronManArmor.wornSuitId(p)) && IronManArmor.hasChestplate(p, suit);
+		return suit.equals(IronManArmor.wornSuitId(p)) && IronManArmor.hasChestplate(p, suit)
+				|| com.projecthero.mod.ironman.suit.SuitParts.covers(suit) && suit.equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p));
 	}
 
 	static boolean cooledDown(ServerPlayer p, String suit, String key) {
