@@ -169,7 +169,7 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void sixMinutesAwakeFiveMinutesOff(GameTestHelper h) {
+	public void asWornAwakeFiveMinutesOff(GameTestHelper h) {
 		for (String suit : new String[] { SUIT, SEVEN }) {
 			ServerPlayer p = suited(h, suit);
 			float cap = IronManEnergy.capacity(suit);
@@ -180,7 +180,7 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 				s.setMode(mode);
 				float was = s.reactorCharge();
 				s.idleTicksForTests(200);
-				float share = (s.reactorCharge() - was) / cap * com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS;
+				float share = (s.reactorCharge() - was) / IronManEnergy.standingEnergyPerSecond(suit, false);
 				h.assertTrue(share > 8.9f && share < 11.1f, suit + " mode " + mode + ": ten seconds' worth, " + share);
 			}
 			s.switchOff(p, true);

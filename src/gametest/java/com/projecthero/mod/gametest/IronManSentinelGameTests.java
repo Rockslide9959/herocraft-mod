@@ -279,7 +279,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		h.assertTrue(near(s.reactorCharge(), cap * 0.5f) && s.powered() && s.modeSentry(), "its charge stays with it");
 		float quiet = s.reactorCharge();
 		s.idleTicksForTests(200);
-		h.assertTrue(s.reactorCharge() > quiet + cap * 9f / com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS, "Stay fills it up: " + s.reactorCharge());
+		h.assertTrue(s.reactorCharge() > quiet + 9f * IronManEnergy.standingEnergyPerSecond(SUIT, false), "Stay fills it up: " + s.reactorCharge());
 		// run dry in Defense: dark and in Stay, awake again at 10%
 		s.setMode(IronManSentryEntity.DEFENSIVE);
 		s.setEnergy(0f);
@@ -294,7 +294,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		copy.load(tag);
 		h.assertTrue(near(copy.reactorCharge(), s.reactorCharge()) && copy.asleep() && copy.pieceCount() == 4 && copy.suitId().equals(SUIT),
 				"a reload keeps charge, darkness and all four pieces");
-		s.idleTicksForTests(900);
+		s.idleTicksForTests(1400); // (10% at 3 a second)
 		h.assertTrue(s.powered() && s.reactorCharge() >= cap * EraThree.WAKE_AT - 1f, "awake at 10%: " + s.reactorCharge());
 		s.discard();
 		leave(h, p);

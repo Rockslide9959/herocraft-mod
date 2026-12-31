@@ -36,13 +36,14 @@ public final class IronManSuits {
 
 	// v0.16.7 (user) ERA I -- THE GANTRY AGE (docs/IRONMAN_ERA1_PLAN.md): the first five suits below (Mk I Cave-Forged,
 	// Mk II Golden Avenger, Mk III Classic, Mk IV Hydro, Mk V Stealth) have the plan's integrity / absorb / melee, a real
-	// reactor again (energy(cap), IronManEnergy) and suit up / come off only in a Stark Gantry. The
+	// reactor again (energy(cap) + energyRegen(per s), IronManEnergy) and suit up / come off only in a Stark Gantry. The
 	// Mk III, Mk IV and Mk V fly (v0.16.7 (user): the Hydro and the Stealth got real flight too, same 2/s, sprint 4/s drain);
 	// the Mk I hops and the Mk II's X hover is a move. The later suits keep their mechanics.
 	public static final IronManSuit MARK_1 = register(comicKit(IronManSuit.Builder.of("mark_1"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
 			.maxIntegrity(900f) // v0.18.11 (user, the suit takes the full hit): 900 (was 600)
 			.energy(600f, 0f)
+			.energyRegen(1.0f)
 			.noAutoFeed()
 			.flamethrowerTuning(100f, 5f, 5f, 60, 0f, 8f) // G: 8 dmg/s + burning, overheats at 100
 			.flightCruise(8.0) // the Shift+X glide's forward speed
@@ -69,6 +70,7 @@ public final class IronManSuits {
 			.tech(0, 1)
 			.maxIntegrity(1000f) // v0.18.11 (user, the suit takes the full hit): 1000 (was 700)
 			.energy(800f, 0f)
+			.energyRegen(1.5f)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
 			.flight(1.0f, 0.07f)
 			.flightSpeeds(FlightSpeeds.IRON_MAN_MK2)
@@ -91,6 +93,8 @@ public final class IronManSuits {
 			.tech(0, 2)
 			.maxIntegrity(1250f) // v0.18.11 (user, the suit takes the full hit): 1250 (was 1100)
 			.energy(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_CAPACITY, 0f) // v0.16.7 (user) Era II: an Arc Reactor Mk2
+			// v0.17.7 (user) Mk VI moveset: faster regen (was 2.5) to feed the no-cooldown weapons
+			.energyRegen(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_REGEN_PER_SECOND)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
 			.targeting()
 			.waterBreathing()
@@ -119,6 +123,7 @@ public final class IronManSuits {
 			.tech(1, 3)
 			.maxIntegrity(1100f) // v0.18.11 (user, the suit takes the full hit): 1100 (was 900)
 			.energy(1200f, 0f)
+			.energyRegen(2.0f)
 			.waterBreathing()
 			.targeting()
 			.flight(1.0f, 0.08f)
@@ -141,6 +146,7 @@ public final class IronManSuits {
 			.tech(0, 4)
 			.maxIntegrity(1200f) // v0.18.11 (user, the suit takes the full hit): 1200 (was 1000)
 			.energy(1200f, 0f)
+			.energyRegen(2.0f)
 			.waterBreathing()
 			.targeting()
 			.hydro()
@@ -163,6 +169,7 @@ public final class IronManSuits {
 			.tech(2, 5)
 			.maxIntegrity(1000f) // v0.18.11 (user, the suit takes the full hit): 1000 (was 800)
 			.energy(1000f, 0f)
+			.energyRegen(2.5f)
 			.waterBreathing()
 			.targeting()
 			.stealth()
@@ -185,6 +192,7 @@ public final class IronManSuits {
 			.tech(0, 6)
 			.maxIntegrity(1350f) // v0.18.11 (user, the suit takes the full hit): 1350 (was 1300)
 			.energy(1800f, 0f) // v0.16.7 (user) Era II reactor
+			.energyRegen(2.5f)
 			.selfRepair(8.0f)
 			.waterBreathing()
 			.targeting()
@@ -209,6 +217,7 @@ public final class IronManSuits {
 			.tech(3, 7)
 			.maxIntegrity(1450f) // v0.18.11 (user, the suit takes the full hit): 1450 (was 1400)
 			.energy(1600f, 0f) // v0.16.7 (user) Era II reactor
+			.energyRegen(2.5f)
 			.selfRepair(15.0f)
 			.waterBreathing()
 			.targeting()
@@ -239,6 +248,7 @@ public final class IronManSuits {
 			.tech(4, 9)
 			.maxIntegrity(1500f) // v0.17.7 (user, one armour system): Mk IX Inferno 1500 (was 3200, absorbed 55%); keeps its fire immunity
 			.energy(1700f, 0f) // v0.16.7 (user) Era II reactor
+			.energyRegen(2.5f)
 			.selfRepair(12.0f)
 			.waterBreathing()
 			.targeting()
@@ -265,6 +275,7 @@ public final class IronManSuits {
 			.maxIntegrity(1500f) // v0.17.7 (user: "increase armour integrity to 1.5k"): 1500; before that (user-approved balance: on par with a 50%-rage Hulk): 1000 (was 2500, 4500 before that); no Resistance
 			// v0.16.7 (user): the suit takes every hit, not its pilot (HulkbusterShield) -- the one exception to "you take the hit"
 			.energy(1200f, 0f) // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk): 1200 (was 2500)
+			.energyRegen(2.5f)
 			.waterBreathing()
 			.targeting()
 			.coloredGlow()
@@ -300,6 +311,7 @@ public final class IronManSuits {
 					.tech(d.tech(), d.mark())
 					.maxIntegrity(d.integrity())
 					.energy(d.energy(), 0f)
+					.energyRegen(d.regen())
 					.selfRepair(EraThree.HULKBUSTER.equals(id) ? 0f : 12.0f) // a Hulkbuster never mends itself (user)
 					.waterBreathing()
 					.targeting()
@@ -328,6 +340,7 @@ public final class IronManSuits {
 					.tech(d.tech(), d.mark())
 					.maxIntegrity(d.nanites())
 					.energy(d.energy(), 0f)
+					.energyRegen(d.regen())
 					.waterBreathing()
 					.targeting()
 					.coloredGlow()

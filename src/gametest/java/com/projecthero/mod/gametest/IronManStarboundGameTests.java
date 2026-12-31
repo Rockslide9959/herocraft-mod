@@ -111,7 +111,7 @@ public class IronManStarboundGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void starMarkIsHisAloneAndNoRoofSlowsTheReactor(GameTestHelper h) {
+	public void starMarkIsHisAloneAndRoofsHalveTheReactor(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT), other = suited(h, SUIT);
 		Mob m = mob(h, p.position().add(0, 0, 4));
 		other.moveTo(p.getX() + 3, p.getY(), p.getZ());
@@ -119,7 +119,7 @@ public class IronManStarboundGameTests implements FabricGameTest {
 		h.assertTrue(EraThreeMarks.factor(p, m) == 1.15f && EraThreeMarks.factor(other, m) == 1f, "15% more, from him only");
 		roof(h, true);
 		h.runAfterDelay(10, () -> { // the light under it settles first
-			h.assertTrue(EraThreeCommon.regenFactor(p, SUIT) == 1f, "as fast as any suit under a roof: " + EraThreeCommon.regenFactor(p, SUIT));
+			h.assertTrue(EraThreeCommon.regenFactor(p, SUIT) == 0.5f, "half under a roof: " + EraThreeCommon.regenFactor(p, SUIT));
 			roof(h, false);
 			leave(h, p);
 			leave(h, other);
