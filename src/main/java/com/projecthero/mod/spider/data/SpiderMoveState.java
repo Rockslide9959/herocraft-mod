@@ -40,6 +40,8 @@ public final class SpiderMoveState {
 	 * 14, well clear of the other flags, so a new stance flag added elsewhere cannot collide with it.)
 	 */
 	public static final int FLAG_PERCH = 1 << 14;
+	/** v0.18.11: a Point Zip is hauling him (no web line he passes may catch him). */
+	public static final int FLAG_ZIPPING = 1 << 15;
 
 	public int flags;
 	/** {@code SpiderAnim} id and the game time it started. */

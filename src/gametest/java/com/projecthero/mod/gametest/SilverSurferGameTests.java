@@ -308,13 +308,15 @@ public class SilverSurferGameTests implements FabricGameTest {
 		net.minecraft.world.effect.MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
 		helper.assertTrue(regen != null && regen.getAmplifier() == 0, "Regeneration I");
 		p.removeEffect(MobEffects.REGENERATION);
-		SilverSurfer.tick(p);
-		helper.assertTrue(p.hasEffect(MobEffects.REGENERATION), "all the time: it comes straight back");
 		p.setHealth(20f);
 		p.invulnerableTime = 0;
 		p.hurt(helper.getLevel().damageSources().generic(), 10f);
 		helper.assertTrue(Math.abs((20f - p.getHealth()) - 2f) < 0.05f, "a 10-damage hit takes 2, took " + (20f - p.getHealth()));
-		helper.succeed();
+		helper.runAfterDelay(2, () -> { // (his tick runs once a game tick)
+			SilverSurfer.tick(p);
+			helper.assertTrue(p.hasEffect(MobEffects.REGENERATION), "all the time: it comes straight back");
+			helper.succeed();
+		});
 	}
 
 	// ================================================================ v0.18.8 revamp

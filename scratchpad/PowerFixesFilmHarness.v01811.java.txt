@@ -1,0 +1,526 @@
+// TEMP-HARNESS copy (v0.18.11 the Sentry revamp: every key pressed for real).
+//   node scratchpad/ghostrider_harness_v01811.js install PowerFixesFilmHarness SentryFilmCamMixin
+//   write run/syfilm.flag = "<absolute out dir>" (second line, optional: a regex of the clips to film)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/ghostrider_harness_v01811.js remove PowerFixesFilmHarness SentryFilmCamMixin
+//   node scratchpad/superman_film_v01811.js <out> docs/screenshots/v0.18.11/sentry_revamp   // <out dir>
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.sentry.Sentry;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/syfilm.flag = "<out dir>". */
+public final class PowerFixesFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	/** Second line of the flag: film only the clips whose name matches. */
+	private static String only;
+	private static net.minecraft.world.entity.EntityType<?>[] cast = { net.minecraft.world.entity.EntityType.ZOMBIE };
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 1;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("syfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			only = lines.length > 1 && !lines[1].isBlank() ? lines[1].trim() : null;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(PowerFixesFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(400_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "syfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	private static final List<net.minecraft.world.entity.LivingEntity> DUMMIES = new ArrayList<>();
+
+	private static void dummies(ServerPlayer p, double... xz) {
+		DUMMIES.forEach(net.minecraft.world.entity.Entity::discard);
+		DUMMIES.clear();
+		for (int i = 0; i + 1 < xz.length; i += 2) {
+			var m = (net.minecraft.world.entity.Mob) cast[(i / 2) % cast.length].create(p.serverLevel());
+			m.moveTo(base.getX() + 0.5 + xz[i], base.getY(), base.getZ() + 0.5 - xz[i + 1], 0f, 0f);
+			m.setPersistenceRequired();
+			m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+			m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(190);
+			m.setHealth(190f);
+			m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+			if (m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) != null) {
+				m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(0);
+			}
+			m.setSilent(true);
+			p.serverLevel().addFreshEntity(m);
+			DUMMIES.add(m);
+		}
+	}
+
+	private static int cursor;
+
+	private static void fill(ServerPlayer p, int x0, int y0, int z0, int x1, int y1, int z1, net.minecraft.world.level.block.Block b) {
+		for (BlockPos q : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) {
+			p.serverLevel().setBlock(q, b.defaultBlockState(), 2 | 16);
+		}
+	}
+
+	/** Sets: 0 grass with a log pillar and leaves behind; 1 snow floor and an ice wall; 2 pool of water ahead; 3 a wall in his face. */
+	private static void set(ServerPlayer p, int kind) {
+		var B = net.minecraft.world.level.block.Blocks.AIR;
+		fill(p, -9, 0, -13, 9, 7, 3, B);
+		fill(p, -9, -1, -13, 9, -1, 3, kind == 1 ? net.minecraft.world.level.block.Blocks.SNOW_BLOCK : net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+		fill(p, -9, 0, -13, 9, 6, -13, kind == 1 ? net.minecraft.world.level.block.Blocks.PACKED_ICE : net.minecraft.world.level.block.Blocks.OAK_LEAVES);
+		if (kind == 0) {
+			fill(p, 0, 0, -5, 0, 2, -5, net.minecraft.world.level.block.Blocks.OAK_LOG);
+		} else if (kind == 4) {
+			fill(p, -2, 7, -9, 2, 8, -7, net.minecraft.world.level.block.Blocks.OAK_LOG);
+		} else if (kind == 2) {
+			fill(p, -5, -1, -9, 5, -1, -2, net.minecraft.world.level.block.Blocks.WATER);
+		} else if (kind == 3) {
+			fill(p, -2, 0, -1, 2, 3, -1, net.minecraft.world.level.block.Blocks.STONE_BRICKS);
+		}
+	}
+
+	private static void keys(Minecraft mc, boolean w, boolean s, boolean a, boolean sprint) {
+		mc.options.keyUp.setDown(w);
+		mc.options.keyDown.setDown(s);
+		mc.options.keyLeft.setDown(a);
+		mc.options.keySprint.setDown(sprint);
+	}
+
+	private static void ready(ServerPlayer p) {
+		edit(p, s -> {
+			s.sun = 100f;
+			s.voidLevel = 0f;
+			s.abilityReadyAt.clear();
+		});
+		p.setHealth(p.getMaxHealth());
+	}
+
+	private static void edit(ServerPlayer p, Consumer<com.projecthero.mod.sentry.data.SentryState> change) {
+		var n = Sentry.state(p).copy();
+		change.accept(n);
+		p.setAttached(com.projecthero.mod.sentry.data.SentryAttachments.STATE, n);
+	}
+
+	/** A real key event through the game's own keyboard handler. */
+	private static Runnable key(int code, boolean down) {
+		return () -> {
+			Minecraft mc = Minecraft.getInstance();
+			mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, GLFW.glfwGetKeyScancode(code), down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+		};
+	}
+
+	private static Object[] tap(int code, int... at) {
+		Object[] o = new Object[at.length * 4];
+		for (int i = 0; i < at.length; i++) {
+			o[i * 4] = at[i];
+			o[i * 4 + 1] = key(code, true);
+			o[i * 4 + 2] = at[i] + 3;
+			o[i * 4 + 3] = key(code, false);
+		}
+		return o;
+	}
+
+	/** Rolls {@code name} for {@code len} ticks; {@code steps}: tick, Runnable. The camera and stage are set 25 ticks before. */
+	private static void clip(Minecraft mc, String name, int len, Runnable stage, Object... steps) {
+		if (only != null && !name.matches(only)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			keys(mc, false, false, false, false);
+			mc.options.fov().set(70);
+			stage.run();
+		});
+		at(s + 25, () -> record(name, s + 25, 1));
+		for (int i = 0; i + 1 < steps.length; i += 2) {
+			at(s + 27 + (Integer) steps[i], (Runnable) steps[i + 1]);
+		}
+		at(s + 27 + len, () -> {
+			rec = null;
+			keys(mc, false, false, false, false);
+		});
+		cursor = s + 29 + len;
+	}
+
+	private static void cam(Minecraft mc, CameraType type, Vec3 pos, Vec3 look, Vec3 rel, double y) {
+		mc.options.setCameraType(type);
+		mc.options.hideGui = type != CameraType.FIRST_PERSON;
+		camPos = pos == null ? null : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5).add(pos);
+		camLook = look == null ? null : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5).add(look);
+		camRel = rel;
+		camY = y;
+	}
+
+	private static Runnable srv(Consumer<ServerPlayer> fn) {
+		return () -> server(Minecraft.getInstance(), fn);
+	}
+
+	private static void ground(Minecraft mc, int kind, float yaw, float pitch, double... mobs) {
+		server(mc, p -> {
+			com.projecthero.mod.sentry.SentryFlight.stop(p);
+			ready(p);
+			p.serverLevel().setDayTime(6000L);
+			set(p, kind);
+			dummies(p, mobs);
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, yaw, pitch);
+		});
+	}
+
+	/** On the grass, by day or night; the suit already on or not, merged or not. */
+	private static void stand(Minecraft mc, boolean night, boolean suit, boolean dark) {
+		ground(mc, 0, 180f, 4f);
+		server(mc, p -> {
+			fill(p, 0, 0, -5, 0, 2, -5, net.minecraft.world.level.block.Blocks.AIR);
+			p.serverLevel().setDayTime(night ? 18000L : 4500L);
+			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY);
+			edit(p, s -> {
+				s.suitOn = suit;
+				s.suitAuto = false;
+				s.suitChangedAt = 0L;
+				s.voidForm = dark;
+				s.formChangedAt = 0L;
+			});
+		});
+	}
+
+	private static void fly(Minecraft mc, String name, CameraType type, Vec3 rel, boolean dark) {
+		int space = GLFW.GLFW_KEY_SPACE;
+		Object[] steps = { 4, key(space, true), 6, key(space, false), 8, key(space, true), 10, key(space, false),
+				44, (Runnable) () -> keys(mc, true, false, false, false), 64, (Runnable) () -> keys(mc, true, false, false, true),
+				84, (Runnable) () -> keys(mc, true, false, false, false), 86, (Runnable) () -> keys(mc, true, false, false, true),
+				88, (Runnable) () -> keys(mc, true, false, false, false), 90, (Runnable) () -> keys(mc, true, false, false, true),
+				148, (Runnable) () -> keys(mc, false, false, false, false) };
+		List<Object> all = new ArrayList<>(List.of(steps));
+		for (int i = 0; i < 16; i++) { // a hard right turn at speed
+			all.add(112 + i);
+			all.add((Runnable) () -> mc.player.turn(75.0, 0.0));
+		}
+		clip(mc, name, 180, () -> { stand(mc, false, true, dark); server(mc, p -> fill(p, -9, 0, -13, 9, 7, 3, net.minecraft.world.level.block.Blocks.AIR));
+				server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, -3f));
+				cam(mc, type, null, null, rel, 1.0); }, all.toArray());
+	}
+
+	/** Open grass, the suit on or not, mobs {right, ahead}. */
+	private static void arena(Minecraft mc, boolean suit, float pitch, double... mobs) {
+		stand(mc, false, suit, false);
+		server(mc, p -> {
+			fill(p, -14, 0, -45, 14, 9, 8, net.minecraft.world.level.block.Blocks.AIR);
+			fill(p, -14, -1, -45, 14, -1, 8, net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+			dummies(p, mobs);
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, pitch);
+		});
+	}
+
+	private static final java.util.List<String> LOG = new ArrayList<>();
+	private static String logging;
+
+	private static void log(Minecraft mc) {
+		if (logging == null || mc.player == null || base == null) {
+			return;
+		}
+		Vec3 q = mc.player.position().subtract(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+		System.out.printf("[HARNESS] %s %.2f %.2f %.2f v %.2f %.2f %.2f ground %s wrapped %s hp %.1f vision %.1f%n", logging, q.x, q.y, q.z, mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y,
+				mc.player.getDeltaMovement().z, mc.player.onGround(), com.projecthero.mod.spider.SpiderWrap.isWrapped(mc.player), mc.player.getHealth(), com.projecthero.mod.vision.Vision.energy(mc.player));
+	}
+
+	private static Vec3 abs(double x, double y, double z) {
+		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+	}
+
+	private static void clear(ServerPlayer p) {
+		fill(p, -14, 0, -45, 14, 14, 8, net.minecraft.world.level.block.Blocks.AIR);
+		fill(p, -14, -1, -45, 14, -1, 8, net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+		p.serverLevel().setDayTime(5000L);
+		DUMMIES.forEach(net.minecraft.world.entity.Entity::discard);
+		DUMMIES.clear();
+	}
+
+	/** One rope along x at z -6, {@code h} up, between two posts. */
+	private static void rope(Minecraft mc, double h, double x, double y, double z, float yaw, float pitch) {
+		logging = null;
+		server(mc, p -> {
+			clear(p);
+			com.projecthero.mod.spider.web.WebStructures.ownedBy(p.getUUID()).forEach(w -> w.discard());
+			fill(p, -9, 0, -6, -9, (int) h, -6, net.minecraft.world.level.block.Blocks.OAK_LOG);
+			fill(p, 9, 0, -6, 9, (int) h, -6, net.minecraft.world.level.block.Blocks.OAK_LOG);
+			com.projecthero.mod.spider.SpiderMoves.buildTightrope(p, abs(-8.4, h, -6), abs(8.4, h, -6));
+			p.setHealth(p.getMaxHealth());
+			p.connection.teleport(abs(x, y, z).x, abs(x, y, z).y, abs(x, y, z).z, yaw, pitch);
+		});
+	}
+
+	/** Off with a velocity, as if he had just let go of a swing. */
+	private static Runnable fling(double x, double y, double z, double vx, double vy, double vz) {
+		return () -> {
+			var pl = Minecraft.getInstance().player;
+			Vec3 at = abs(x, y, z);
+			pl.setPos(at.x, at.y, at.z);
+			pl.setOnGround(false);
+			pl.setDeltaMovement(vx, vy, vz);
+			com.projecthero.mod.client.spider.SpiderAirMomentumClient.arm();
+		};
+	}
+
+	private static Runnable named(String n, Runnable r) {
+		return () -> {
+			r.run();
+			logging = n;
+		};
+	}
+
+	private static Runnable web(double fromX, double fromZ) {
+		return srv(p -> {
+			var from = net.fabricmc.fabric.api.entity.FakePlayer.get(p.serverLevel());
+			Vec3 at = abs(fromX, 1.4, fromZ), to = p.position().add(0, 1.2, 0).subtract(at).normalize();
+			from.setPos(at.x, at.y, at.z);
+			var shot = new com.projecthero.mod.spider.entity.SpiderWebShotEntity(p.serverLevel(), from, to.scale(com.projecthero.mod.spider.entity.SpiderWebShotEntity.SPEED));
+			shot.setPos(at.x, at.y, at.z);
+			p.serverLevel().addFreshEntity(shot);
+			p.setHealth(p.getMaxHealth());
+		});
+	}
+
+	private static void plan(Minecraft mc) {
+		CameraType fp = CameraType.FIRST_PERSON, tp = CameraType.THIRD_PERSON_BACK;
+		int r = GLFW.GLFW_KEY_R, g = GLFW.GLFW_KEY_G, v = GLFW.GLFW_KEY_V, sh = GLFW.GLFW_KEY_LEFT_SHIFT, sp = GLFW.GLFW_KEY_SPACE;
+		at(0, () -> server(mc, p -> com.projecthero.mod.calling.SpawnCallings.clearSessionState()));
+		cursor = 60;
+		// ---- a player webbed up by the 4th web, struggling free, then immune
+		for (boolean own : new boolean[] { false, true }) {
+			List<Object> s = new ArrayList<>();
+			for (int i = 0; i < 4; i++) {
+				s.add(8 + i * 14);
+				s.add(web(-1.5, -9));
+			}
+			for (int i = 0; i < 46; i++) { // A D A D
+				int c = i % 2; // (the bar reads the real keyboard, so the harness reports the presses itself)
+				s.add(90 + i * 2);
+				s.add((Runnable) () -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.network.SpiderStrugglePayload(c)));
+			}
+			for (int i = 0; i < 5; i++) {
+				s.add(188 + i * 8);
+				s.add(web(-1.5, -9));
+			}
+			clip(mc, own ? "webbed_fp" : "webbed", 235, named("webbed", () -> {
+				server(mc, p -> {
+					clear(p);
+					com.projecthero.mod.spider.SpiderWrap.release(p, false);
+					com.projecthero.mod.spider.SpiderWrap.clearSessionState();
+					p.removeAllEffects();
+					p.connection.teleport(abs(0, 0, 0).x, abs(0, 0, 0).y, abs(0, 0, 0).z, 180f, 2f);
+				});
+				cam(mc, own ? fp : tp, own ? null : new Vec3(3.6, 1.9, 0.2), own ? null : new Vec3(0.3, 1.0, 2.2), null, 1);
+			}), s.toArray());
+		}
+		// ---- landing on lines
+		at(cursor, srv(p -> {
+			com.projecthero.mod.spider.SpiderWrap.release(p, false);
+			com.projecthero.mod.hero.ExperimentalPowers.grant(p, com.projecthero.mod.hero.Powers.byKey(com.projecthero.mod.spider.SpiderMan.SPIDER_ADHESION_KEY));
+			com.projecthero.mod.spider.SpiderMan.evolveFromAdhesion(p);
+			p.removeAllEffects();
+		}));
+		cursor += 30;
+		Vec3 side = new Vec3(4.5, 5.2, 1.6), mid = new Vec3(0, 3.6, -6);
+		clip(mc, "line_1_fall_beside", 40, named("fall", () -> { rope(mc, 3.5, 0, 0, 2, 90f, 10f); cam(mc, tp, side, mid, null, 1); }), 0, fling(0, 8, -4.85, 0, 0, 0));
+		clip(mc, "line_2_off_a_swing", 50, named("swing", () -> { rope(mc, 3.5, 0, 0, 2, 200f, 10f); cam(mc, tp, new Vec3(5.5, 6, 3.5), new Vec3(-1, 4, -5), null, 1); }), 0, fling(-7, 5.5, 2, 0.35, 0.35, -0.62));
+		clip(mc, "line_2_off_a_swing_fp", 50, named("swingfp", () -> { rope(mc, 3.5, 0, 0, 2, 210f, 25f); cam(mc, fp, null, null, null, 1); }), 0, fling(-7, 5.5, 2, 0.35, 0.35, -0.62));
+		clip(mc, "line_3_jump_from_below", 44, named("jump", () -> { rope(mc, 2.0, 0, 0, -5.3, 90f, 0f); cam(mc, tp, new Vec3(3.6, 2.6, -0.6), new Vec3(0, 1.7, -6), null, 1); }), 6, key(sp, true), 18, key(sp, false));
+		clip(mc, "line_4_only_flying_past", 40, named("past", () -> { rope(mc, 3.5, 0, 0, 2, 180f, 0f); cam(mc, tp, new Vec3(8, 5.2, 1), new Vec3(0, 3.6, -6), null, 1); }), 0, fling(0, 4.15, 2, 0, 0.1, -1.6));
+		clip(mc, "line_5_sneak_drops_past", 36, named("sneak", () -> { rope(mc, 3.5, 0, 0, 2, 90f, 10f); cam(mc, tp, side, mid, null, 1); }), 0, key(sh, true), 1, fling(0, 8, -5.2, 0, 0, 0), 30, key(sh, false));
+		clip(mc, "line_6_sneak_off_and_back", 60, named("off", () -> { rope(mc, 3.5, 0, 0, 2, 90f, 10f); cam(mc, tp, side, mid, null, 1); }), 0, fling(0, 5, -6, 0, 0, 0), 24, (Runnable) () -> mc.options.keyRight.setDown(true), 44, (Runnable) () -> mc.options.keyRight.setDown(false));
+		// ---- Vision: what the bar really does
+		at(cursor, srv(p -> {
+			com.projecthero.mod.spider.SpiderMan.revoke(p);
+			com.projecthero.mod.vision.Vision.grant(p);
+		}));
+		cursor += 30;
+		clip(mc, "vision_beam", 175, named("beam", () -> { server(mc, p -> { clear(p); com.projecthero.mod.vision.Vision.setEnergy(p, 100f); home(p); }); cam(mc, fp, null, null, null, 1); }), 4, key(r, true), 172, key(r, false));
+		clip(mc, "vision_phase_trip", 170, named("phase", () -> { server(mc, p -> {
+				clear(p);
+				com.projecthero.mod.vision.Vision.setEnergy(p, 100f);
+				for (int z = -8; z > -44; z -= 6) {
+					fill(p, -6, 0, z, 6, 6, z - 1, z % 4 == 0 ? net.minecraft.world.level.block.Blocks.STONE_BRICKS : net.minecraft.world.level.block.Blocks.BRICKS);
+				}
+				home(p); }); cam(mc, fp, null, null, null, 1); }),
+				2, key(sh, true), 4, key(v, true), 6, key(v, false), 8, key(sh, false), 20, key(sp, true), 22, key(sp, false), 24, key(sp, true), 26, key(sp, false),
+				40, (Runnable) () -> keys(mc, true, false, false, false), 150, (Runnable) () -> keys(mc, false, false, false, false));
+		// ---- the Sentry: Light and Shadow
+		at(cursor, srv(p -> {
+			com.projecthero.mod.vision.Vision.revoke(p);
+			System.out.println("[HARNESS] sentry " + Sentry.grant(p));
+		}));
+		cursor += 30;
+		for (String k : new String[] { "", "_behind", "_fp", "_walked_out" }) {
+			boolean own = k.equals("_fp"), out = k.equals("_walked_out");
+			clip(mc, "light_and_shadow" + k, 74, named("ls", () -> {
+				arena(mc, true, 6f, 0, 9, 1.4, 10, -1.6, 8.6);
+				Vec3 from = own ? null : k.equals("_behind") ? new Vec3(2.6, 3.4, 5.5) : new Vec3(8.5, 4.6, 2.2);
+				cam(mc, own ? fp : tp, from, own ? null : k.equals("_behind") ? new Vec3(-0.6, 1.8, -8) : new Vec3(-0.6, 1.9, -6.5), null, 1);
+			}), 2, key(sh, true), 4, key(g, true), 18, key(g, false), 20, key(sh, false),
+					26, srv(p -> { if (out) { var m = DUMMIES.get(0); m.moveTo(m.getX() + 4.6, m.getY(), m.getZ()); } }),
+					60, srv(p -> DUMMIES.forEach(m -> System.out.println("[HARNESS] ls" + k + " " + m.getHealth() + " of 190"))));
+		}
+		at(cursor + 5, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(PowerFixesFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.gamma().set(1.0);
+			mc.resizeDisplay();
+			server(mc, PowerFixesFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		log(mc);
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SYFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
