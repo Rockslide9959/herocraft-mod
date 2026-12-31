@@ -79,7 +79,7 @@ public class MetroBoardRenderer implements BlockEntityRenderer<MetroBlocks.Board
 			int s = MetroClient.seconds(c);
 			Component when = c.held() && s > 0 ? Component.translatable("city.projecthero.metro.board.held")
 					: s <= 0 ? Component.translatable("city.projecthero.metro.board.here") : Component.translatable("city.projecthero.metro.board.seconds", s);
-			w.fit(Component.translatable("city.projecthero.metro.board.to", MetroClient.lines().get(stop.line()).get(c.end())), 6, y, here ? 1 : 0.8f, here ? 96 : 100, -1, here ? AMBER : DIM);
+			w.fit(Component.translatable(here ? "city.projecthero.metro.board.to" : "city.projecthero.metro.board.across", MetroClient.lines().get(stop.line()).get(c.end())), 6, y, here ? 1 : 0.8f, here ? 96 : 100, -1, here ? AMBER : DIM);
 			w.fit(when, 144, y, here ? 1 : 0.8f, 40, 1, here ? AMBER : DIM);
 			y += here ? 15 : 12;
 		}

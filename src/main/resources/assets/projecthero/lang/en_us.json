@@ -22481,6 +22481,7 @@
   "city.projecthero.metro.board.here": "Now",
   "city.projecthero.metro.board.seconds": "%s s",
   "city.projecthero.metro.board.to": "to %s",
+  "city.projecthero.metro.board.across": "Across: %s",
   "city.projecthero.metro.board.none": "No trains",
   "city.projecthero.metro.board.held": "Waiting",
   "city.projecthero.metro.map.here": "You are here",
