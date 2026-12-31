@@ -24,7 +24,7 @@ public final class ShangAbilityManager {
 			COUNTER = "counter", SHIELD = "shield", WHEEL = "wheel", STOMP = "stomp";
 	/** The second round. */
 	public static final String SHOTS = "shots", SPIN = "spin", VOLLEY = "volley", KICK = "kick", BEAMS = "beams", LAUNCH = "launch", SWING = "swing", GRAPPLE = "grapple", SLAM = "slam",
-			BURST = "burst", CONSTRUCT = "construct", FETCH = "fetch", RINGS = "rings", HEAP = "heap", COLOUR = "colour", PUSH = "push";
+			BURST = "burst", CONSTRUCT = "construct", FETCH = "fetch", RINGS = "rings", HEAP = "heap", COLOUR = "colour", PUSH = "push", SKY = "sky";
 	/** The martial artist's, on the same keys. */
 	public static final String BASE_COMBO = "base_combo", SWEEP = "sweep", CRESCENT = "crescent", TOSS = "toss", IRON = "iron", HUNDRED = "hundred", LEAP = "leap", FLYING = "flying",
 			PARRY = "parry", GUARD = "guard";
@@ -41,6 +41,9 @@ public final class ShangAbilityManager {
 	}
 
 	public static void handle(ServerPlayer p, AbilitySlot slot, boolean pressed) {
+		if (RingSky.up(p)) {
+			return; // they are up against the other Earth
+		}
 		if (slot.ordinal() < AbilitySlot.CORE_COUNT && p.isAlive() && !p.isSpectator()) {
 			ShangMoves.key(p, slot, pressed, p.isShiftKeyDown());
 		}

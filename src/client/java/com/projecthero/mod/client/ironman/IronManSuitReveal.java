@@ -198,4 +198,7 @@ public final class IronManSuitReveal {
 	 * the build progress to draw it at, or -1 for whole. Set by the renderer around one draw call, render thread only.
 	 */
 	public static float standBuild = -1f;
+
+	/** v0.18.11 Extremis: the same for a nanotech suit flowing out of its chest unit or back into it: how much of the piece is there, 1 = whole. */
+	public static float standFlow = 1f;
 }

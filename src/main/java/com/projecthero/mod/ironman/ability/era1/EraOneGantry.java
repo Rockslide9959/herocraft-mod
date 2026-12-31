@@ -25,7 +25,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * The one way out of an Era I suit away from a Gantry is the emergency eject ({@link EraOneEject}) into a Suit Crate.
  * v0.16.7 (user): and the one way back in is that crate -- Shift+right-click the Suit Crate block for the 30 s suit-up
  * ({@code ironman.crate.CrateSuitUp}, which never goes through {@link #refuses}); iron ingots used on the crate are the
- * one repair outside a Gantry.
+ * one repair outside a Gantry. v0.18.11 (user): with the Extremis virus an Era I suit goes on and comes off anywhere.
  */
 public final class EraOneGantry {
 	private EraOneGantry() {
@@ -75,7 +75,7 @@ public final class EraOneGantry {
 
 	/** True (and the refusal shown) when {@code suitId} is an Era I suit -- for the non-Gantry suit-up / removal paths. */
 	public static boolean refuses(ServerPlayer player, String suitId) {
-		if (IronManEraOne.isEraOne(suitId)) {
+		if (IronManEraOne.isEraOne(suitId) && !com.projecthero.mod.ironman.extremis.Extremis.active(player)) { // v0.18.11 (user): with Extremis it needs no Gantry
 			refuse(player);
 			return true;
 		}

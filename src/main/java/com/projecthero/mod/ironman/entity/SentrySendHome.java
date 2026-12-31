@@ -145,7 +145,8 @@ public final class SentrySendHome {
 
 	/** Every platform something is already on its way to (but for {@code but}'s own). */
 	private static Set<BlockPos> taken(ServerLevel level, UUID but) {
-		Set<BlockPos> out = new HashSet<>();
+		Set<BlockPos> out = new HashSet<>(com.projecthero.mod.ironman.extremis.SuitSpots.get(level.getServer()).docks(level));
+		out.addAll(com.projecthero.mod.ironman.extremis.EveryMark.docks());
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(level.getServer()).homebound()) {
 			if (e.dimension() == level.dimension() && !e.sentry().equals(but)) {
 				e.dock().ifPresent(out::add);
@@ -192,6 +193,16 @@ public final class SentrySendHome {
 		return best == null ? null : best.blockPos();
 	}
 
+	/** The nearest platform to {@code near} with room, for a suit that is no sentry. */
+	public static BlockPos dockFor(ServerLevel level, UUID owner, String suitId, BlockPos near) {
+		return dock(level, owner, suitId, null, near, new UUID(0L, 0L));
+	}
+
+	/** A line of this class's in red: {@code message.projecthero.ironman.send_home.<key>}. */
+	public static void tell(ServerPlayer p, String key, String suitId) {
+		say(p, ChatFormatting.RED, key, suitId);
+	}
+
 	private static boolean fits(ServerLevel level, StarkPlatformRegistry.Entry e, UUID owner, String suitId) {
 		if (e.owner().isPresent() && !e.ownedBy(owner) || StarkSuitReturnQueue.get(level).hasPendingFor(level, e.blockPos())) {
 			return false;
@@ -200,7 +211,7 @@ public final class SentrySendHome {
 	}
 
 	/** Can the (loaded) platform at {@code pos} take the whole suit right now? */
-	static boolean takes(ServerLevel level, BlockPos pos, UUID owner, String suitId) {
+	public static boolean takes(ServerLevel level, BlockPos pos, UUID owner, String suitId) {
 		return level.getBlockEntity(pos) instanceof IronManSuitPlatformBlockEntity be && !be.locked() && be.isEmptyPlatform()
 				&& (be.owner().isEmpty() || be.owner().get().equals(owner)) && be.canAccept(suitId, 15);
 	}
