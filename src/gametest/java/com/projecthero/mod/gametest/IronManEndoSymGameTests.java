@@ -135,9 +135,12 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		be.setSelectedPiece(StarkWorkbench.WHOLE_SUIT);
 		var why = be.tryStart(p);
 		h.assertTrue(why == null, "starts: " + (why == null ? "" : why.getString()));
+		net.minecraft.world.phys.Vec3 here = p.position();
+		p.moveTo(here.x, here.y + 40, here.z); // (out of reach meanwhile, or it may come out in the very tick it is done)
 		for (int t = 0; t < 6 * 60 * 20 && be.running(); t++) {
 			StarkFabricatorBlockEntity.serverTick(h.getLevel(), be.getBlockPos(), h.getLevel().getBlockState(be.getBlockPos()), be);
 		}
+		p.moveTo(here.x, here.y, here.z);
 		h.assertTrue(!be.running() && be.stock(SymbioteHostItems.SYMBIOTE_VIAL) == 1 && be.stock(ContagionItems.NANITE_SAMPLE) == 0, "done, with the empty vial back");
 		h.assertTrue(StarkWorkbench.owned(TonyStark.state(p), SUIT), "all of it counts as built, so the Mk XIX can follow");
 		StarkFabricatorMenu menu = (StarkFabricatorMenu) be.createMenu(71, p.getInventory(), p);
@@ -310,9 +313,12 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		be.setSelectedPiece(StarkWorkbench.WHOLE_SUIT);
 		var why = be.tryStart(p);
 		h.assertTrue(why == null, "starts: " + (why == null ? "" : why.getString()));
+		net.minecraft.world.phys.Vec3 here = p.position();
+		p.moveTo(here.x, here.y + 40, here.z); // (out of reach meanwhile, or it may come out in the very tick it is done)
 		for (int t = 0; t < 6 * 60 * 20 && be.running(); t++) {
 			StarkFabricatorBlockEntity.serverTick(h.getLevel(), be.getBlockPos(), h.getLevel().getBlockState(be.getBlockPos()), be);
 		}
+		p.moveTo(here.x, here.y, here.z);
 		return be;
 	}
 
