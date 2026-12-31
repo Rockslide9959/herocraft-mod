@@ -51,7 +51,7 @@ public class StandingSuitRenderer extends EntityRenderer<StandingSuitEntity> {
 
 	@Override
 	public void render(StandingSuitEntity e, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
-		if (e.level() == null || handedOverAndWorn(e) || cameraInside(e, partialTick)) {
+		if (e.level() == null || handedOverAndWorn(e) || cameraInside(e, partialTick) || com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilot(e) != null) {
 			return;
 		}
 		ArmorStand stand = STANDS.computeIfAbsent(e, StandingSuitRenderer::makeStand);

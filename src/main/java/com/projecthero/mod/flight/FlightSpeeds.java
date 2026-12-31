@@ -329,6 +329,7 @@ public enum FlightSpeeds {
 			case "jetray" -> JETRAY;
 			case "big_chill" -> BIG_CHILL;
 			case "ghostfreak" -> GHOSTFREAK;
+			case "upgrade" -> com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilotFlight(p); // v0.18.11: as an empty Iron Man suit
 			default -> null;
 		};
 	}
