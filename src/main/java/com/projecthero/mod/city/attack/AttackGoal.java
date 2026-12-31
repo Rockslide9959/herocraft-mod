@@ -38,6 +38,10 @@ final class AttackGoal {
 	final List<UUID> squad = new ArrayList<>();
 	/** Hostages or bombs. */
 	final List<UUID> things = new ArrayList<>();
+	/** v0.18.11: hostages somebody has cut loose, and how far the others' ropes are cut (0-1) and when that was. */
+	final java.util.Set<UUID> untied = new java.util.HashSet<>();
+	final java.util.Map<UUID, float[]> cutting = new java.util.HashMap<>();
+	final java.util.Map<UUID, Long> lastCut = new java.util.HashMap<>();
 	/** The City's own people among the hostages, by number. */
 	final List<Integer> people = new ArrayList<>();
 	/** What the villain has to take, and has taken, before they break off. */

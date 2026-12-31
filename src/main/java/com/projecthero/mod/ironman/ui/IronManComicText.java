@@ -81,7 +81,7 @@ public final class IronManComicText {
 		if (suit.hasReactor()) {
 			// v0.16.7 (user) Era I / Era II: the reactor is back -- capacity and regen
 			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.energy"), Component.translatable(
-					"screen.projecthero.ironman_comic.energy_value", fmt(suit.energyCapacity()), fmt(suit.energyRegenPerSecond())).getString()));
+					"screen.projecthero.ironman_comic.energy_value", fmt(suit.energyCapacity()), com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS / 60, com.projecthero.mod.ironman.IronManEnergy.PLATFORM_CHARGE_SECONDS / 60).getString()));
 		}
 		String flight;
 		if (suit.eraOne() && !suit.manualFlight()) {

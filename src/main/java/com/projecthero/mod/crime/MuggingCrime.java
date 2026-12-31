@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.projecthero.mod.syndicate.SyndicateEntityTypes;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -66,6 +68,17 @@ public class MuggingCrime extends CrimeEvent {
 	/** Tests: wear the victim down to {@code left} hits. */
 	public void setHitsLeftForTest(int left) {
 		hitsLeft = left;
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		super.guide(level, g);
+		Villager v = victim(level);
+		if (v != null) {
+			g.mark(SoftMark.on(SoftMark.Icon.DEFEND, v, Component.translatable("event.projecthero.crime.mark.victim")));
+		}
+		g.step(step("mugging", crooks(level).size()));
 	}
 
 	private Villager victim(ServerLevel level) {

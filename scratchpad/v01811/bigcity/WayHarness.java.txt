@@ -1,0 +1,174 @@
+package com.projecthero.mod.city.big;
+
+// TEMP-HARNESS (v0.18.11 waypoints), run by BigCityHarness: job "ways" = every new screen at small and normal GUI scale, waypoints in the world
+
+import java.io.File;
+import java.util.UUID;
+
+import com.projecthero.mod.client.gui.CommaMenuScreen;
+import com.projecthero.mod.client.waypoint.WaypointHud;
+import com.projecthero.mod.waypoint.*;
+import com.projecthero.mod.waypoint.WaypointMod.Edit;
+
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+public final class WayHarness {
+	private static final File DIR = new File(BigCityHarness.OUT, "ways");
+
+	private static void step(int n, Runnable r) {
+		BigCityHarness.step(n, r);
+	}
+
+	private static Minecraft mc() {
+		return Minecraft.getInstance();
+	}
+
+	private static void shot(String name) {
+		step(3, () -> BigCityHarness.grab(DIR, name));
+	}
+
+	private static void window(int w, int h, int scale) {
+		step(6, () -> {
+			GLFW.glfwSetWindowSize(mc().getWindow().getWindow(), w, h);
+			mc().options.guiScale().set(scale);
+			mc().resizeDisplay();
+		});
+		step(4, () -> mc().resizeDisplay());
+	}
+
+	private static void menu(CommaMenuScreen.Tab tab) {
+		step(25, () -> {
+			mc().options.hideGui = false;
+			mc().setScreen(new CommaMenuScreen(tab));
+		});
+	}
+
+	private static void send(int what, int id, String name, BlockPos at, int colour) {
+		ClientPlayNetworking.send(new Edit(what, id, name, at, colour));
+	}
+
+	public static void run() {
+		CityPlan plan = BigCityHarness.plan;
+		int[] q = plan.crossing(4);
+		BigCityHarness.distance(9);
+		BigCityHarness.time(5500);
+		BigCityHarness.until(200, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 24, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		step(20, () -> BigCityHarness.server(p -> {
+			p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes false");
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = true;
+			p.setInvulnerable(true);
+			p.onUpdateAbilities();
+			p.setRespawnPosition(p.level().dimension(), p.blockPosition().offset(-6, 0, -60), 0, true, false);
+		}));
+		window(1280, 720, 2);
+		menu(CommaMenuScreen.Tab.WAYPOINTS);
+		shot("waypoints_empty_1280_gui2");
+		step(3, () -> send(Edit.DROP, 0, "Home", BlockPos.ZERO, 0));
+		step(3, () -> send(Edit.ADD, 0, "Old mine", BlockPos.containing(BigCityHarness.eye).offset(18, 6, -46), 1));
+		step(3, () -> send(Edit.ADD, 0, "Village with a long name", BlockPos.containing(BigCityHarness.eye).offset(-240, 0, -900), 2));
+		step(10, () -> send(Edit.ADD, 0, "", BlockPos.containing(BigCityHarness.eye).offset(6, 0, -30), 4));
+		step(20, () -> BigCityHarness.server(p -> {
+			Vec3 at = p.position();
+			p.setPos(at.add(14, 0, -40));
+			WaypointMod.died(p);
+			p.setPos(at);
+			BigCityHarness.log("waypoints " + WaypointMod.of(p).list());
+		}));
+		for (int[] s : new int[][] {{1280, 720, 2}, {1280, 720, 1}, {1280, 720, 3}, {960, 720, 3}}) {
+			window(s[0], s[1], s[2]);
+			menu(CommaMenuScreen.Tab.WAYPOINTS);
+			shot("waypoints_" + s[0] + "_gui" + s[2]);
+		}
+		step(4, () -> { // one in the form, by its Edit button's own path: a click on the row
+			var scr = mc().screen;
+			int n = 0;
+			for (var c : scr.children()) {
+				if (c instanceof EditBox b) {
+					b.setValue(n == 0 ? "Diamonds" : new String[] {"120", "-40", "-3000"}[n - 1]);
+					n++;
+				}
+			}
+		});
+		shot("waypoints_typed_960_gui3");
+		step(5, () -> mc().screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0));
+		step(5, () -> {
+			for (int i = 0; i < 12; i++) {
+				send(Edit.ADD, 0, "Spot " + i, new BlockPos(i * 100, 70, 0), i);
+			}
+		});
+		shot("waypoints_full_960_gui3");
+		step(5, () -> BigCityHarness.server(p -> {
+			BigCityHarness.log("own waypoints after too many: " + WaypointMod.of(p).own());
+			for (Waypoint w : WaypointMod.of(p).list()) {
+				if (w.name().startsWith("Spot") || w.name().equals("Diamonds")) {
+					WaypointMod.edit(p, new Edit(Edit.DELETE, w.id(), "", BlockPos.ZERO, 0));
+				}
+			}
+		}));
+		step(3, () -> mc().setScreen(null));
+		// in the world
+		for (int[] s : new int[][] {{1280, 720, 2}, {1280, 720, 3}}) {
+			window(s[0], s[1], s[2]);
+			step(20, () -> mc().setScreen(null));
+			shot("world_1280_gui" + s[2]);
+		}
+		window(1280, 720, 2);
+		step(20, () -> BigCityHarness.look = Vec3.atCenterOf(BlockPos.containing(BigCityHarness.eye).offset(18, 6, -46)));
+		shot("world_crosshair_on_it");
+		step(10, () -> BigCityHarness.look = BigCityHarness.at(q[0], q[1], 1.6));
+		step(20, () -> BigCityHarness.server(p -> SoftMarks.show(java.util.List.of(p), p.serverLevel(), "test", java.util.List.of(
+				SoftMark.secret(SoftMark.Icon.BASE, p.blockPosition().offset(90, 0, -70), 60, Component.translatable("waypoint.projecthero.radar"))), Component.translatable("event.projecthero.lair.step.boss_prisoners", "Commander Varga", 6), SoftMarks.UNTIL_DONE)));
+		for (int s : new int[] {2, 1, 3}) {
+			window(1280, 720, s);
+			step(10, () -> {
+			});
+			shot("radar_gui" + s);
+		}
+		step(5, () -> SoftMarks.done("test"));
+		// the map
+		step(10, () -> BigCityHarness.server(p -> p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), "projecthero crime start shop_robbery")));
+		for (int[] s : new int[][] {{1280, 720, 2}, {1280, 720, 1}, {1280, 720, 3}, {960, 720, 3}}) {
+			window(s[0], s[1], s[2]);
+			menu(CommaMenuScreen.Tab.MAP);
+			BigCityHarness.until(30, 400, () -> {
+			}, () -> com.projecthero.mod.client.city.CityMapTexture.of(plan.id()) != null);
+			shot("map_" + s[0] + "_gui" + s[2]);
+			for (int z = 0; z < 2; z++) {
+				step(4, () -> {
+					var w = mc().getWindow();
+					for (int i = 0; i < 3; i++) {
+						mc().screen.mouseScrolled(w.getGuiScaledWidth() / 2.0, w.getGuiScaledHeight() / 2.0, 0, 1);
+					}
+				});
+				shot("map_" + s[0] + "_gui" + s[2] + "_zoom" + (z + 1));
+			}
+		}
+		window(1280, 720, 2);
+		menu(CommaMenuScreen.Tab.MAP);
+		step(20, () -> {
+			var w = mc().getWindow();
+			double x = w.getGuiScaledWidth() / 2.0 + 60, y = w.getGuiScaledHeight() / 2.0 - 50;
+			mc().screen.mouseClicked(x, y, 0);
+			mc().screen.mouseReleased(x, y, 0);
+		});
+		shot("map_picked");
+		step(20, () -> mc().setScreen(null));
+		shot("world_picked");
+		step(5, () -> BigCityHarness.server(p -> p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), "projecthero crime end")));
+		// out of the City: the tab is locked
+		BigCityHarness.until(60, 1200, () -> BigCityHarness.go(new Vec3(plan.cx + 700, 160, plan.cz), new Vec3(plan.cx + 720, 150, plan.cz)), BigCityHarness::drawn);
+		menu(CommaMenuScreen.Tab.MAP);
+		shot("map_locked_outside");
+		step(5, () -> mc().setScreen(null));
+		window(854, 480, 2);
+	}
+}

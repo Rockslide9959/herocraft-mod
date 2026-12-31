@@ -10,6 +10,8 @@ import com.projecthero.mod.crime.CrimeAI;
 import com.projecthero.mod.crime.CrimeType;
 import com.projecthero.mod.syndicate.entity.SyndicateGunman;
 import com.projecthero.mod.syndicate.entity.SyndicateSkin;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -65,6 +67,17 @@ public class KidnappingCrime extends CityCrime {
 		Citizen c = Citizens.of(v);
 		name = c == null ? v.getDisplayName() : Component.literal(c.name());
 		return v.blockPosition();
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		super.guide(level, g);
+		Villager v = victim(level);
+		if (v != null) {
+			g.mark(SoftMark.on(SoftMark.Icon.CAPTIVE, v, name));
+		}
+		g.step(step("kidnapping", name, crooks(level).size()));
 	}
 
 	private Villager victim(ServerLevel level) {
