@@ -34,6 +34,7 @@ public final class HulkMovesClient {
 
 	public static void init() {
 		ClientTickEvents.END_CLIENT_TICK.register(HulkMovesClient::tick);
+		HulkSuppressionMark.initialize(); // v0.18.11
 	}
 
 	private static void tick(Minecraft mc) {
