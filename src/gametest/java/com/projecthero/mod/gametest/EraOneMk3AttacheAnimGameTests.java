@@ -129,7 +129,7 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 				&& PortableForms.byPoseKind(down) == PortableForms.MK3_ATTACHE_FOLD, "their pose kinds carry them to every viewer");
 		h.assertTrue(PortableForms.MK3_ATTACHE_UNFOLD.beats().total() == EraOneAttache.UNFOLD_TICKS
 				&& PortableForms.MK3_ATTACHE_FOLD.beats().total() == EraOneAttache.FOLD_TICKS, "the same length as the logic");
-		// v0.18.11 (user: "Use all the new iron man preview suitup animations in game"): about 8 s; the case opens round his feet with
+		// v0.18.11 (user: "Use all the new iron man preview suitup animations in game"): about 6.5 s; the case opens round his feet with
 		// the boots, the chest and the gauntlets in it, then the arms, the legs, the helmet and the faceplate last
 		h.assertTrue(AttacheFilm.UP_TOTAL >= 120 && AttacheFilm.UP_TOTAL <= 140, "6 to 7 s on");
 		// (user: "have legs start like half a second after the arms"): both at work at once
