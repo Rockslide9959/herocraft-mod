@@ -74,8 +74,8 @@ public final class HulkDamage {
 		});
 		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, world, hand) -> {
 			ItemStack stack = player.getItemInHand(hand);
-			if (Hulk.dying(player)) {
-				return InteractionResultHolder.fail(stack); // v0.17.7: downed -- no bows, potions or pearls from the ground
+			if (Hulk.helpless(player)) {
+				return InteractionResultHolder.fail(stack); // v0.17.7: down -- no bows, potions or pearls from the ground
 			}
 			if (Hulk.isHulk(player) && isForbidden(stack)) {
 				refuse(player);
@@ -93,8 +93,8 @@ public final class HulkDamage {
 	}
 
 	/**
-	 * v0.13.14: what hurts the Hulk. Falls, fire and arrows: nothing. Lava: a quarter. Explosions: half. Everything else
-	 * in full (his armour, health and regeneration are the defence). ALLOW_DAMAGE is a veto, so a reduction cancels the
+	 * What hurts the Hulk. Falls, fire and arrows: nothing. Everything else: less by what he shrugs off at his rage
+	 * ({@link Hulk#shrug}: 50% to 90%, 25% under anti-gamma level 3 -- v0.18.11, user). ALLOW_DAMAGE is a veto, so a reduction cancels the
 	 * hit and re-applies a smaller one behind a re-entrancy guard -- the pattern every power here uses.
 	 */
 	public static boolean allowDamage(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source, float amount) {
@@ -112,8 +112,7 @@ public final class HulkDamage {
 				&& !source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)) {
 			return false;
 		}
-		// v0.16.4 (user): every hit the Hulk deals is worth +0% (0 rage) to +66.7% (100 rage) more (punch 15 -> 25) -- punches, abilities, anything
-		// he is credited with
+		// every hit the Hulk deals is multiplied by his rage tier (x1 to x2.5) -- punches, abilities, anything he is credited with
 		float mult = source.getEntity() instanceof ServerPlayer dealer && dealer != entity ? Hulk.damageMultiplier(dealer) : 1.0f;
 		if (!(entity instanceof ServerPlayer player) || !Hulk.hasPower(player)
 				|| (!Hulk.isHulk(player) && !Hulk.dying(player))) {
@@ -122,38 +121,28 @@ public final class HulkDamage {
 		if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
 		}
+		AntiGamma.hulkbusterHit(player, source); // v0.18.11: its rounds count even while he is down
 		if (Hulk.changing(player)) {
-			return false; // nothing gets through while he is changing (v0.16.4: or dying, flat on his back)
+			return false; // nothing gets through while he is changing, knocked down or beaten
 		}
 		amount *= mult;
 		if (source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
 			player.resetFallDistance();
 			return false;
 		}
-		float factor;
-		if (source.is(net.minecraft.world.damagesource.DamageTypes.LAVA)) {
-			factor = HulkConfig.LAVA_FACTOR;
-		} else if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
+		if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && !source.is(net.minecraft.world.damagesource.DamageTypes.LAVA)) {
 			player.clearFire();
 			return false;
-		} else if (source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.AbstractArrow) {
+		}
+		if (source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.AbstractArrow) {
 			if (player.level() instanceof net.minecraft.server.level.ServerLevel level) {
 				level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, player.getX(), player.getY() + player.getBbHeight() * 0.6,
 						player.getZ(), 4, 0.3, 0.3, 0.3, 0.1);
 			}
 			return false; // arrows bounce off
-		} else if (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) {
-			factor = HulkConfig.EXPLOSION_FACTOR;
-		} else if (com.projecthero.mod.hulk.gladiator.GladiatorGear.isGladiator(player)) {
-			factor = 1.0f; // v0.15.3: re-applied below with Gladiator Hulk's 10% cut
-		} else {
-			return mult > 1.0001f ? reapply(player, source, amount) : true;
 		}
 		// v0.15.3: Gladiator Hulk (full kit) takes 10% less on top of the Hulk's own rules
-		float reduced = com.projecthero.mod.hulk.gladiator.GladiatorGear.reduce(player, amount * factor);
-		if (reduced < 0.1f) {
-			return false;
-		}
+		float reduced = com.projecthero.mod.hulk.gladiator.GladiatorGear.reduce(player, amount * (1.0f - Hulk.shrug(Hulk.state(player))));
 		return reapply(player, source, reduced);
 	}
 
@@ -161,7 +150,8 @@ public final class HulkDamage {
 	private static boolean reapply(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source, float amount) {
 		REENTRANT.set(true);
 		try {
-			entity.hurt(source, amount);
+			// v0.18.11: hurt() scales a mob's hit by the difficulty again; take that off first so it counts once
+			entity.hurt(source, com.projecthero.mod.combat.HeroToughness.preDifficulty(entity, source, amount));
 		} finally {
 			REENTRANT.set(false);
 		}
@@ -178,7 +168,8 @@ public final class HulkDamage {
 				|| item instanceof net.minecraft.world.item.ProjectileWeaponItem
 				|| item instanceof net.minecraft.world.item.TridentItem
 				|| item instanceof net.minecraft.world.item.MaceItem
-				|| item instanceof com.projecthero.mod.firearm.item.FirearmItem;
+				|| item instanceof com.projecthero.mod.firearm.item.FirearmItem
+				|| item instanceof com.projecthero.mod.hulk.antigamma.AntiGammaWeaponItem;
 	}
 
 	private static void refuse(Player player) {

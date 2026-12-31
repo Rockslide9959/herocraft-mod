@@ -65,6 +65,10 @@ public class HulkDownedGameTests implements FabricGameTest {
 		ServerPlayer p = gamma(helper);
 		Hulk.tryTransform(p);
 		helper.assertTrue(Hulk.isHulk(p) && !Hulk.changing(p), "precondition: the Hulk, ready");
+		HulkState n = Hulk.state(p).copy(); // v0.18.11 (user): a fully suppressed Hulk is beaten at the first knockdown (without: HulkDefeatV01811GameTests)
+		n.rules.gammaLevel = com.projecthero.mod.hulk.AntiGamma.MAX_LEVEL;
+		n.rules.gammaFadeAt = p.level().getGameTime() + 10_000L;
+		p.setAttached(ModAttachments.HULK_STATE, n);
 		return p;
 	}
 

@@ -19,7 +19,9 @@ public abstract class SquadKnockdownHealMixin {
 	@Inject(method = "heal", at = @At("HEAD"), cancellable = true)
 	private void projecthero$knockedNoHeal(float amount, CallbackInfo ci) {
 		LivingEntity self = (LivingEntity) (Object) this;
-		if (!self.level().isClientSide() && SquadKnockdown.isKnocked(self)) {
+		if (!self.level().isClientSide() && (SquadKnockdown.isKnocked(self)
+				// v0.18.11 (user): nor a knocked-down Hulk, or one under suppression level 4
+				|| self instanceof net.minecraft.world.entity.player.Player p && com.projecthero.mod.hulk.Hulk.cannotHeal(p))) {
 			ci.cancel();
 		}
 	}

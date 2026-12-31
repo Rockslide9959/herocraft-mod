@@ -6,6 +6,7 @@ import java.util.List;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.visual.MutationMeters;
+import com.projecthero.mod.hulk.AntiGamma;
 import com.projecthero.mod.hulk.Hulk;
 import com.projecthero.mod.hulk.HulkAbilities;
 import com.projecthero.mod.hulk.HulkAbilityManager;
@@ -25,7 +26,9 @@ import net.minecraft.world.entity.player.Player;
  * <pre>
  *   Angry  WORLDBREAKER  Carrying Steve          tags: the rage tier, World Breaker (ready / running / burned out), the rider
  *   Hulk Form                                    title (Gladiator Hulk in the gladiator gear, gold)
- *   Rage [Hairline ===|=====|==]   62%           the rage (tier marks), or World Breaker's countdown while it runs
+ *   Health 312/500  Shrug 70%  15 HP/s  Damage x1.5   v0.18.11 (user): his numbers now; what anti-gamma cut is violet
+ *   Anti-gamma [=====---]          2/4  8s       v0.18.11: suppression level and the seconds it holds (only while there is some)
+ *   Rage [Hairline =|=|=|=|====]   62            the rage of 200 (tier marks), or World Breaker's countdown while it runs
  *   Leap [Gauge =========-]        100           only while X charges a leap / V winds up a throw (HulkMovesClient)
  *   +--+--+--+--+--+--+                          R G Z X C V: the tap move (Shift: the Shift move, yellow letters); the other
  *                                                move's cooldown is the durability bar; greyed while rampaging / calming
@@ -41,9 +44,11 @@ public final class HulkHud {
 	private static final int COLOR_EXHAUSTED = 0xFF8A8A8A;
 	private static final int COLOR_GLADIATOR = 0xFFFFC34A;
 	/** v0.15.18: indexed by {@link HulkConfig#rageTier}. */
-	private static final String[] TIER_KEYS = { "hud.projecthero.hulk.tier.calm", "hud.projecthero.hulk.tier.angry",
-			"hud.projecthero.hulk.tier.enraged" };
-	private static final int[] TIER_COLOURS = { VanillaHud.GREY, VanillaHud.GOLD, VanillaHud.RED };
+	private static final String[] TIER_KEYS = { "hud.projecthero.hulk.tier.calm", "hud.projecthero.hulk.tier.annoyed",
+			"hud.projecthero.hulk.tier.angry", "hud.projecthero.hulk.tier.enraged", "hud.projecthero.hulk.tier.full" };
+	private static final int[] TIER_COLOURS = { VanillaHud.GREY, 0xFFFFE27A, VanillaHud.GOLD, VanillaHud.RED, 0xFFFF3A3A };
+	/** v0.18.11: everything anti-gamma does to him. */
+	private static final int COLOR_ANTI_GAMMA = 0xFFCFA8FF;
 
 	private HulkHud() {
 	}
@@ -86,9 +91,8 @@ public final class HulkHud {
 		// v0.16.4 (user): the Super Leap / throw charge sits right above his keys
 		com.projecthero.mod.client.hulk.HulkMovesClient.leapRow(st);
 
-		// the rage (v0.16.4: it also sets his size and his damage, +0..+50%) -- a Hairline row, as the old 3-px bar was
+		// the rage (0..200) -- a Hairline row, as the old 3-px bar was
 		boolean worldBreaker = s.worldBreaker(now);
-		int pct = Math.round(Math.max(0.0f, Math.min(1.0f, s.rage / HulkConfig.RAGE_MAX)) * 100.0f);
 		int tier = HulkConfig.rageTier(s.rage);
 		if (worldBreaker) {
 			// v0.16.4 (user): World Breaker -- the rage row becomes its 30 s countdown, pulsing deep green
@@ -99,19 +103,39 @@ public final class HulkHud {
 					lerpColour(0xFF2FD12A, 0xFFD8FFB0, pulse), MutationMeters.Style.HAIRLINE);
 		} else {
 			int valueColour = tier == HulkConfig.TIER_CALM ? COLOR_RAGE : COLOR_RAGE_HULK;
-			if (s.rage > HulkConfig.RAGE_TIER_ENRAGED) {
+			if (s.rage > HulkConfig.tierFrom(HulkConfig.TIER_ENRAGED)) {
 				// an Enraged Hulk: the value throbs, faster as it nears 100
-				float heat = (s.rage - HulkConfig.RAGE_TIER_ENRAGED) / (HulkConfig.RAGE_MAX - HulkConfig.RAGE_TIER_ENRAGED);
+				float from = HulkConfig.tierFrom(HulkConfig.TIER_ENRAGED);
+				float heat = Math.min(1.0f, (s.rage - from) / (HulkConfig.RAGE_FULL - from));
 				float t = (now + pt) * (0.25f + 0.35f * heat);
 				valueColour = (Math.sin(t) > 0.3) ? 0xFFB8FF7A : COLOR_RAGE_READY;
 			}
 			Component label = Component.translatable("hud.projecthero.hulk.rage_label");
-			String value = pct + "%";
-			st.meter(label, pct / 100.0f, COLOR_RAGE, value, valueColour, MutationMeters.Style.HAIRLINE);
-			// v0.15.18: where the Angry and Enraged tiers start
-			MeterMarks.marks(st, label, value, 0xC0FFFFFF, HulkConfig.RAGE_TIER_ANGRY / HulkConfig.RAGE_MAX,
-					HulkConfig.RAGE_TIER_ENRAGED / HulkConfig.RAGE_MAX);
+			String value = Integer.toString((int) s.rage);
+			st.meter(label, Math.min(1.0f, s.rage / HulkConfig.RAGE_MAX), COLOR_RAGE, value, valueColour, MutationMeters.Style.HAIRLINE);
+			// where the tiers start
+			for (int t = HulkConfig.TIER_ANNOYED; t <= HulkConfig.TIER_FULL; t++) {
+				MeterMarks.marks(st, label, value, 0xC0FFFFFF, HulkConfig.tierFrom(t) / HulkConfig.RAGE_MAX);
+			}
 		}
+		// v0.18.11 (user): anti-gamma on him, and what his rage gives him right now
+		int gamma = s.rules.gammaLevel;
+		if (gamma > 0 || s.rules.gammaDose > 0.0f) {
+			float part = Math.min(1.0f, s.rules.gammaDose / Math.max(1.0f, HulkConfig.antiGamma().dosePerLevel));
+			st.meter(Component.translatable("hud.projecthero.hulk.anti_gamma"), (gamma + part) / AntiGamma.MAX_LEVEL, COLOR_ANTI_GAMMA,
+					gamma + "/" + AntiGamma.MAX_LEVEL + " " + Math.max(0L, (s.rules.gammaFadeAt - now + 19L) / 20L) + "s", COLOR_ANTI_GAMMA,
+					MutationMeters.Style.HAIRLINE);
+		}
+		List<VanillaHud.Tag> numbers = new ArrayList<>();
+		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.health", (int) Math.ceil(player.getHealth()),
+				Math.round(player.getMaxHealth())).getString(), 0xFFFF9A9A));
+		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.shrug", Math.round(Hulk.shrug(s) * 100.0f)).getString(),
+				gamma >= AntiGamma.LEVEL_SHRUG ? COLOR_ANTI_GAMMA : 0xFFE8E8E8));
+		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.regen", number(s.down() ? 0.0f : Hulk.regenPerSecond(s)))
+				.getString(), gamma >= AntiGamma.LEVEL_REGEN ? COLOR_ANTI_GAMMA : 0xFFE8E8E8));
+		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.damage", number(Hulk.damageMultiplier(player))).getString(),
+				0xFFE8E8E8));
+		st.tags(numbers);
 
 		// the form name (v0.15.3: the full gladiator gear swaps in the weapon kit)
 		st.title(Component.translatable(gladiator ? "hud.projecthero.hulk.gladiator_form" : "hud.projecthero.hulk.form"),
@@ -133,6 +157,10 @@ public final class HulkHud {
 		} else if (com.projecthero.mod.hulk.WorldBreaker.coolingDown(player)) {
 			// v0.16.4 (user dislikes timers on Hulk lockouts): just "burned out", greyed
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.world_breaker_burnout").getString(), COLOR_EXHAUSTED));
+		}
+		if (s.rules.reviveReadyAt > now) { // v0.18.11 (user): the revival's cooldown
+			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.revival", (s.rules.reviveReadyAt - now + 19L) / 20L).getString(),
+					COLOR_EXHAUSTED));
 		}
 		st.tags(tags);
 		// v0.15.21: he can't see his own back -- who is riding it (wrapped: a long name never sprawls)
@@ -169,6 +197,11 @@ public final class HulkHud {
 
 	private static String langName(boolean gladiator, String id) {
 		return gladiator ? GladiatorAbilities.langName(id) : "projecthero.hulk.ability." + id;
+	}
+
+	/** 25, 12.5, 1.25: no trailing zeros. */
+	private static String number(float v) {
+		return new java.math.BigDecimal(v).setScale(v < 10.0f ? 2 : 1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
 	}
 
 	/** v0.16.4: a straight blend of two ARGB colours ({@code t} 0..1). */
@@ -247,6 +280,14 @@ public final class HulkHud {
 		if (s.dying()) {
 			int col = (now / 8L) % 2L == 0L ? 0xFFFF5544 : 0xFF8A2A2A;
 			g.drawCenteredString(mc.font, Component.translatable("hud.projecthero.hulk.dying").withStyle(ChatFormatting.BOLD), cx, y, col);
+			return;
+		}
+		if (s.down()) { // v0.18.11 (user): knocked down, and when he is up again
+			long left = Math.max(0L, (s.rules.downUntil - now + 19L) / 20L);
+			g.drawCenteredString(mc.font, Component.translatable("hud.projecthero.hulk.down").withStyle(ChatFormatting.BOLD), cx, y - 10, 0xFFFF7A5A);
+			g.drawCenteredString(mc.font, Component.translatable("hud.projecthero.hulk.down_time", left), cx, y + 2, 0xFFE8E8E8);
+			float f = 1.0f - Math.max(0.0f, Math.min(1.0f, (s.rules.downUntil - now) / (float) Math.max(1L, s.rules.downUntil - s.rules.downAt)));
+			VanillaBars.bar(g, cx - 60, y + 14, 120, f, 0xFF7CFF4A);
 			return;
 		}
 		// v0.16.4 (user): "remove the bar that shows up while youre transforming ... remove the text above that bar aswell" --

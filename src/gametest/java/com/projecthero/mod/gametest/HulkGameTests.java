@@ -54,14 +54,14 @@ public class HulkGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyHulkHitAddsTwoRage(GameTestHelper helper) {
+	public void rageComesFromDamageTakenAndDealt(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
 		Hulk.setRage(p, 50.0f);
-		Hulk.onDealt(p, 20.0f);
-		Hulk.onDealt(p, 3.0f);
-		helper.assertTrue(Math.abs(Hulk.rage(p) - 54.0f) < 0.01f, "two hits = +4, whatever they did, got " + Hulk.rage(p));
+		Hulk.onDealt(p, 70.0f);
+		Hulk.onDealt(p, 30.0f);
+		helper.assertTrue(Math.abs(Hulk.rage(p) - 60.0f) < 0.01f, "100 damage dealt = +10, got " + Hulk.rage(p));
 		Hulk.onHurt(p, 6.0f);
-		helper.assertTrue(Math.abs(Hulk.rage(p) - 60.0f) < 0.01f, "and 6 damage taken = +6, got " + Hulk.rage(p));
+		helper.assertTrue(Math.abs(Hulk.rage(p) - 63.0f) < 0.01f, "and 6 damage taken = +3, got " + Hulk.rage(p));
 		helper.succeed();
 	}
 
@@ -82,7 +82,7 @@ public class HulkGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(85, () -> {
 			float r = Hulk.rage(p);
-			helper.assertTrue(r < 50.0f && r > 40.0f, "out of combat it burns slowly (0.75/s), got " + r);
+			helper.assertTrue(r < 50.0f && r > 40.0f, "out of combat it burns slowly (2/s), got " + r);
 			helper.succeed();
 		});
 	}
@@ -347,8 +347,8 @@ public class HulkGameTests implements FabricGameTest {
 	public void hulkStatsV01314(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_DAMAGE) - 15.0) < 0.01, "punches land 15 (v0.16.4 nerf: 1 + 14)");
-		helper.assertTrue(p.getAttributeValue(Attributes.ARMOR) >= 20.0 - 0.01, "diamond-level armour of his own");
-		helper.assertTrue(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) >= 8.0 - 0.01, "and toughness");
+		helper.assertTrue(p.getAttributeValue(Attributes.ARMOR) < 0.01, "v0.18.11 (user): no armour of his own");
+		helper.assertTrue(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) < 0.01, "and no toughness");
 		helper.assertTrue(p.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0.1 * 1.4, "faster");
 		helper.assertTrue(com.projecthero.mod.hulk.HulkBareHands.applies(p)
 				&& com.projecthero.mod.hulk.HulkBareHands.correctToolForDrops(net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState()),
