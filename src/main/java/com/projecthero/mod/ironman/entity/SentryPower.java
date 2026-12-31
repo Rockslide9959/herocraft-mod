@@ -9,8 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
  * powered down faster. Only shots and flying cost anything.
  */
 public final class SentryPower {
-	/** Empty to full in Stay or Defense, as when worn, and powered down (1% every 3 seconds). */
-	public static final int CHARGE_SECONDS = 360, OFF_CHARGE_SECONDS = 300;
 	/** A second in the air, as a share of a full charge. */
 	public static final float FLY_COST = 0.001f;
 	/** Shift + right-click held this long powers it down, or wakes it. */

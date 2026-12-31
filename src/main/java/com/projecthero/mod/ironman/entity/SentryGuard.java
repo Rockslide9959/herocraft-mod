@@ -47,7 +47,9 @@ public final class SentryGuard {
 			LivingEntity after = m.getTarget();
 			Integer at = drawn.get(m.getUUID());
 			if (after == owner) {
-				if (at == null && !BossThreat.keeps(m) && HeroTargets.canHarm(owner, m)) {
+				if (at != null && now - at < HOLD) { // hurt by a shot that counts as its owner's: it stays with the suit
+					turn(m, suit.body());
+				} else if (at == null && !BossThreat.keeps(m) && HeroTargets.canHarm(owner, m)) {
 					drawn.put(m.getUUID(), now);
 					turn(m, suit.body());
 				}
@@ -58,9 +60,15 @@ public final class SentryGuard {
 		}
 	}
 
-	/** Something the suit hit turns on the suit, not on an owner who may be nowhere near. */
+	/** Has it drawn {@code m} just now? */
+	boolean holds(Mob m) {
+		Integer at = drawn.get(m.getUUID());
+		return at != null && suit.tickCount - at < HOLD;
+	}
+
+	/** Something the suit hit turns on the suit, not on an owner who may be nowhere near, and what it is holding off them stays with it. */
 	static void answer(IronManSentryEntity suit, ServerPlayer owner, LivingEntity hit) {
-		if (hit instanceof Mob m && m.isAlive() && suit.body() != null && !BossThreat.keeps(m) && (m.getTarget() == null || m.getTarget() == owner && owner.distanceTo(m) > RANGE)) {
+		if (hit instanceof Mob m && m.isAlive() && suit.body() != null && !BossThreat.keeps(m) && (m.getTarget() == null || m.getTarget() == owner && (owner.distanceTo(m) > RANGE || suit.drew(m)))) {
 			turn(m, suit.body());
 		}
 	}

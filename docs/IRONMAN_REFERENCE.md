@@ -6074,6 +6074,10 @@ All of it in `ironman/entity`: `IronManSentryEntity`, `SentryBody`, `SentryGuard
 * **Follow is gone.** Old saves with it (mode 2, on the entity and on the chestplate) load as Defense.
 * **Powered down** (`off()`, saved): Shift + right-click held for 20 ticks. The server times it; the client's `SentryHoldPayload` says when it was let go, so a short press does
   what it always did. It keeps its mode. Calling it, putting it on or giving it an order wakes it; rescues, catches and the Legion Command leave it alone.
+* **After a job: right there** (user, 2026-12-31: "just have it go back to being in sentry mode near wherever it was just then"). `SentryRest.near` finds the nearest safe open ground in sight
+  (no fluid, fire, doorway, one-wide gap or edge; down to 24 blocks below when in the air). Used off a friend or pet (`restNear`), after a Legion order or an Airstrike (`restHere`) and, as
+  `SentryDuty.here(mode)`, after a House Party, a fetch or a carry. In Defense it simply goes on with its owner. A saved place or a patrol is still gone back to, a suit off a rack for the
+  Legion or a party still racks itself, and "Fly home to charge" still brings a suit back to its spot. This replaces "goes back to its post / where it stood" anywhere above.
 * **Doors and never shut in.** A whole suit opens every shut door in its way, wood or iron, trapdoors and gates too (`SoftBlocks.opens`, `mayOpen`: where its owner may build), on foot
   and in the air, and `FlightDoors` shuts them behind it. The planner counts such a door as 6 blocks of detour (`FlightGrid.HINGE`), so a real opening nearby still wins. Glass panes,
   leaves, webs and plants as for the Micro-Repeater parts. When it has really looked and found no way (5 to 10 s), it hops: gone in a puff of its thrusters, back on the nearest free

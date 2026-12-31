@@ -49,7 +49,9 @@ public final class SentryDuty {
 	private final Job job;
 	private final String name;
 	Vec3 spot;
-	private final float yaw;
+	private float yaw;
+	/** RETURN: to no place in particular: it finds one right where it is once this begins. */
+	private boolean here;
 	private final int mode;
 	private boolean there;
 	int ticks;
@@ -90,6 +92,13 @@ public final class SentryDuty {
 
 	public static SentryDuty back(BlockPos pos, float yaw, int mode) {
 		return new SentryDuty(Job.RETURN, "", Vec3.atBottomCenterOf(pos), yaw, mode);
+	}
+
+	/** v0.18.11 (user): its job is over: on guard in {@code mode} near wherever it is by then. */
+	public static SentryDuty here(int mode) {
+		SentryDuty d = new SentryDuty(Job.RETURN, "", Vec3.ZERO, 0f, mode);
+		d.here = true;
+		return d;
 	}
 
 	/** The round {@code points}, starting with the one nearest to {@code from}. */
@@ -150,13 +159,13 @@ public final class SentryDuty {
 		return job == Job.CARRY && step >= RISE && step < FREE;
 	}
 
-	/** What {@code s} goes back to: its place, its round, or simply where it stands. */
+	/** What {@code s} does afterwards: its place or its round again, or on guard wherever the job ended. */
 	private static SentryDuty wasDoing(IronManSentryEntity s) {
 		SentryDuty d = s.duty();
 		if (d != null && (d.job == Job.PLACE || d.job == Job.PATROL)) {
 			return d;
 		}
-		return back(s.blockPosition(), s.getYRot(), s.modeBeforeFight() >= 0 ? s.modeBeforeFight() : s.mode());
+		return here(s.modeBeforeFight() >= 0 ? s.modeBeforeFight() : s.mode());
 	}
 
 	public Job job() {
@@ -228,6 +237,20 @@ public final class SentryDuty {
 	}
 
 	private boolean go(IronManSentryEntity s, ServerLevel level, ServerPlayer owner) {
+		if (here) {
+			Vec3 at = mode == IronManSentryEntity.REGULAR ? SentryRest.near(level, s, s.position(), null) : null;
+			if (at == null) { // in Defense it goes on with its owner; or there is nothing to stand on: the nearest ground
+				s.endDuty();
+				s.setMode(mode);
+				if (mode == IronManSentryEntity.REGULAR) {
+					s.comeToRest();
+				}
+				return false;
+			}
+			here = false;
+			spot = at;
+			yaw = s.getYRot();
+		}
 		if (there) {
 			if (s.mode() != IronManSentryEntity.REGULAR || spot.distanceToSqr(s.position()) > 64 * 64) {
 				s.endDuty(); // somebody gave it other orders
@@ -512,6 +535,7 @@ public final class SentryDuty {
 		t.putFloat("Yaw", yaw);
 		t.putInt("Mode", mode);
 		t.putBoolean("There", there);
+		t.putBoolean("Here", here);
 		if (!points.isEmpty()) {
 			t.putLongArray("Points", points.stream().mapToLong(BlockPos::asLong).toArray());
 			t.putInt("At", at);
@@ -547,6 +571,7 @@ public final class SentryDuty {
 			if (j.name().equals(t.getString("Job"))) {
 				SentryDuty d = new SentryDuty(j, t.getString("Name"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z")), t.getFloat("Yaw"), t.getInt("Mode"));
 				d.there = t.getBoolean("There");
+				d.here = t.getBoolean("Here");
 				d.points = java.util.Arrays.stream(t.getLongArray("Points")).limit(SuitOrders.MAX_POINTS).mapToObj(BlockPos::of).toList();
 				d.at = d.points.isEmpty() ? 0 : Math.floorMod(t.getInt("At"), d.points.size());
 				d.until = t.getLong("Until");

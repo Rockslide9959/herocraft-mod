@@ -180,13 +180,13 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 				s.setMode(mode);
 				float was = s.reactorCharge();
 				s.idleTicksForTests(200);
-				float share = (s.reactorCharge() - was) / cap * SentryPower.CHARGE_SECONDS;
+				float share = (s.reactorCharge() - was) / cap * com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS;
 				h.assertTrue(share > 8.9f && share < 11.1f, suit + " mode " + mode + ": ten seconds' worth, " + share);
 			}
 			s.switchOff(p, true);
 			float was = s.reactorCharge();
 			s.idleTicksForTests(200);
-			float share = (s.reactorCharge() - was) / cap * SentryPower.OFF_CHARGE_SECONDS;
+			float share = (s.reactorCharge() - was) / cap * com.projecthero.mod.ironman.IronManEnergy.POWERED_DOWN_CHARGE_SECONDS;
 			h.assertTrue(share > 8.9f && share < 11.1f, suit + " off: " + share);
 			s.discard();
 			leave(h, p);
@@ -275,6 +275,16 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 	/** Shut in behind an iron door: it opens it, comes, and shuts it behind it. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
 	public void anIronDoorDoesNotKeepItIn(GameTestHelper h) {
+		behindADoor(h, Direction.NORTH);
+	}
+
+	/** The same door the other way round: shut, it stands at the far edge of its block, and the suit has room in front of it in the doorway. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void norOneThatStandsAtTheFarEdge(GameTestHelper h) {
+		behindADoor(h, Direction.SOUTH);
+	}
+
+	private static void behindADoor(GameTestHelper h, Direction facing) {
 		ServerPlayer p = suited(h, SUIT);
 		IronManSentryEntity s = park(h, p);
 		for (int x = 0; x < 8; x++) {
@@ -283,8 +293,8 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 			}
 		}
 		BlockPos low = new BlockPos(4, 2, 4);
-		h.setBlock(low, Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH));
-		h.setBlock(low.above(), Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+		h.setBlock(low, Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing));
+		h.setBlock(low.above(), Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 		for (int x = 0; x < 8; x++) {
 			for (int z = 0; z < 8; z++) {
 				h.setBlock(new BlockPos(x, 7, z), Blocks.BEDROCK);
@@ -302,5 +312,33 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 			s.discard();
 			leave(h, p);
 		});
+	}
+
+	/** What it does after a job: the nearest safe ground in sight, not lava, not a doorway, not where somebody stands; from the air, down. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void afterAJobItRestsOnSafeGroundRightThere(GameTestHelper h) {
+		ServerPlayer p = suited(h, SUIT);
+		IronManSentryEntity s = park(h, p);
+		Vec3 mid = h.absoluteVec(new Vec3(4.5, 2, 4.5));
+		Vec3 open = com.projecthero.mod.ironman.entity.SentryRest.near(h.getLevel(), s, mid, null);
+		h.assertTrue(open != null && open.distanceTo(mid) < 0.8, "open ground: right there (" + open + ")");
+		Vec3 above = com.projecthero.mod.ironman.entity.SentryRest.near(h.getLevel(), s, mid.add(0, 4, 0), null);
+		h.assertTrue(above != null && Math.abs(above.y - mid.y) < 0.1, "in the air: down on the ground (" + above + ")");
+		h.setBlock(new BlockPos(4, 1, 4), Blocks.LAVA);
+		Vec3 lava = com.projecthero.mod.ironman.entity.SentryRest.near(h.getLevel(), s, mid, null);
+		h.assertTrue(lava != null && lava.distanceTo(mid) > 0.9, "not over lava (" + lava + ")");
+		h.setBlock(new BlockPos(4, 1, 4), Blocks.STONE);
+		for (int x = 0; x < 8; x++) {
+			for (int y = 2; y < 5; y++) {
+				if (x != 4 || y == 4) {
+					h.setBlock(new BlockPos(x, y, 4), Blocks.STONE);
+				}
+			}
+		}
+		Vec3 gap = com.projecthero.mod.ironman.entity.SentryRest.near(h.getLevel(), s, mid, null);
+		h.assertTrue(gap != null && Math.abs(gap.z - mid.z) > 0.9, "not in the gap in a wall (" + gap + ")");
+		s.discard();
+		leave(h, p);
+		h.succeed();
 	}
 }

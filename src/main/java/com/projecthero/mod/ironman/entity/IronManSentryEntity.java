@@ -1732,6 +1732,10 @@ public class IronManSentryEntity extends Entity {
 	private float struckBy;
 	private final SentryPower power = new SentryPower(this);
 	private final SentryGuard draws = new SentryGuard(this);
+
+	boolean drew(net.minecraft.world.entity.Mob m) {
+		return draws.holds(m);
+	}
 	private SentryBody body;
 
 	@Override
@@ -1798,7 +1802,7 @@ public class IronManSentryEntity extends Entity {
 		if (!flying) {
 			boolean was = asleep;
 			if (reactorCharge() < cap) {
-				setEnergy(reactorCharge() + cap / (off() ? SentryPower.OFF_CHARGE_SECONDS : SentryPower.CHARGE_SECONDS));
+				setEnergy(reactorCharge() + IronManEnergy.standingEnergyPerSecond(suitId(), off()));
 			}
 			if (was && !asleep && !off()) {
 				IronManSounds.play(this, IronManSounds.POWER_UP, 0.8f, 1.0f);
@@ -1963,7 +1967,7 @@ public class IronManSentryEntity extends Entity {
 		return strikeHome != null;
 	}
 
-	/** v0.18.11 Mk XIV Airstrike: fly {@code strike}'s line, then go back to where it stood. */
+	/** v0.18.11 Mk XIV Airstrike: fly {@code strike}'s line, then stand guard near the end of it (back to a place or a round it was sent to). */
 	public void strafe(ServerPlayer owner, ArsenalEntity strike) {
 		strikeHome = position();
 		strikeYaw = getYRot();
@@ -1994,6 +1998,13 @@ public class IronManSentryEntity extends Entity {
 		flying = true;
 		if (strikeAge > warn + run) { // home
 			strikeOn = false;
+			if (!sentSomewhere()) {
+				endStrike();
+				if (mode() == REGULAR) {
+					restHere();
+				}
+				return;
+			}
 			if (travel(null, strikeHome)) {
 				setYRot(strikeYaw);
 				setYHeadRot(strikeYaw);
@@ -2078,7 +2089,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Gametests and trials: the trip it is on, in a line. */
 	public String tripForTests() {
-		return travelling() ? trip.describe() : "no trip";
+		return flight != null ? "call " + flight.describe() + " waited " + waitedOut + " shut " + flightShut : travelling() ? trip.describe() : "no trip";
 	}
 
 	/** The trip's own step. */
@@ -3968,6 +3979,7 @@ public class IronManSentryEntity extends Entity {
 		target = null;
 		command = null;
 		returning = false;
+		fromDock = null; // (off a platform for them: afterwards it stays near them too)
 		clearLight();
 		setInvisible(false); // (a Wraith on guard is cloaked)
 		lentTo = who.getUUID();
@@ -4036,12 +4048,17 @@ public class IronManSentryEntity extends Entity {
 		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
 	}
 
-	/** A suit that never stood anywhere goes to a spot next to its owner. */
-	private void homeBeside() {
-		ServerPlayer owner = fromWorn ? owner((ServerLevel) level()) : null;
+	/** v0.18.11 (user): off a friend or a pet it stands guard near them, not where it once stood; no ground there: near its owner. */
+	private void restNear(Entity who) {
+		ServerLevel level = (ServerLevel) level();
+		Vec3 at = SentryRest.near(level, this, position(), who);
+		ServerPlayer owner = at == null ? owner(level) : null;
 		if (owner != null) {
-			lendHome = landingSpot((ServerLevel) level(), owner);
-			lendHomeYaw = owner.getYRot();
+			at = SentryRest.near(level, this, owner.position(), owner);
+		}
+		if (at != null) {
+			lendHome = at;
+			lendHomeYaw = getYRot();
 		}
 	}
 
@@ -4071,7 +4088,6 @@ public class IronManSentryEntity extends Entity {
 	void callBack() {
 		called = true;
 		lendRecall = false;
-		homeBeside();
 		endLend();
 	}
 
@@ -4097,6 +4113,7 @@ public class IronManSentryEntity extends Entity {
 		if (lendRecall) {
 			return partsToOwner(owner, who);
 		}
+		restNear(who);
 		if (lendHome == null) {
 			return false;
 		}
@@ -4289,12 +4306,11 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
-	/** Nobody in it any more: close and go home. */
+	/** Nobody in it any more: close, and on guard near them. */
 	void lendDone() {
 		if (lendStage == LEND_SHED) {
 			STEPPING.remove(ownerId);
 		}
-		homeBeside();
 		if (parts != null) { // broken off half way: it pulls itself together where its parts are, if there is room
 			Vec3 at = parts.where().subtract(0, 1, 0);
 			parts.end(false);
@@ -4304,6 +4320,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			flying = true;
 		}
+		restNear(lentTo == null ? null : ((ServerLevel) level()).getEntity(lentTo));
 		if (lentTo != null) {
 			STEPPING.remove(lentTo);
 			SentryLend.LENT.remove(lentTo, this);
@@ -4642,7 +4659,7 @@ public class IronManSentryEntity extends Entity {
 		lendDone();
 	}
 
-	/** Back to where it stood; from too far off, to its owner; and if it can't get there, there it is. */
+	/** To its place near whoever had it ({@link #restNear}); and if it can't get there, there it is. */
 	private void tickLendBack(ServerLevel level, ServerPlayer owner) {
 		if (phaseTicks < SentryPlates.CLOSE_TICKS + 2) {
 			walk(Vec3.ZERO); // closing up first
@@ -4836,7 +4853,7 @@ public class IronManSentryEntity extends Entity {
 			if (target == null) {
 				faceTowards(position().add(want));
 			}
-			if (position().distanceToSqr(before) < 0.0016) {
+			if (position().subtract(before).horizontalDistanceSqr() < 0.0016) { // (hopping at a wall is not getting on)
 				stuckTicks++;
 			} else {
 				stuckTicks = 0;
@@ -5683,11 +5700,13 @@ public class IronManSentryEntity extends Entity {
 		return command;
 	}
 
-	/** A new order, or null: back to its own mode (and, in Stay, to its post). */
+	/** A new order, or null: back to its own mode, in Stay on guard right there (user); only a place or a round it was sent to is gone back to. */
 	public void setCommand(com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command c) {
+		boolean rest = false;
 		if (c == null && command != null && mode() == REGULAR && post != null) {
-			returning = true;
+			returning = sentSomewhere();
 			returnTicks = 0;
+			rest = !returning && fromDock == null;
 		} else if (c != null) {
 			returning = false;
 		}
@@ -5698,6 +5717,24 @@ public class IronManSentryEntity extends Entity {
 		}
 		target = null;
 		stuckTicks = 0;
+		if (rest) {
+			restHere();
+		}
+	}
+
+	/** Its owner sent it to a place or on a round, and it is still on that. */
+	private boolean sentSomewhere() {
+		return duty != null && (duty.job() == SentryDuty.Job.PLACE || duty.job() == SentryDuty.Job.PATROL);
+	}
+
+	/** v0.18.11 (user): what it did is over: on guard near where it is now. */
+	private void restHere() {
+		if (off() || !powered()) {
+			post = null; // here
+			comeToRest();
+		} else {
+			giveDuty(SentryDuty.here(REGULAR), 0f);
+		}
 	}
 
 	/** On its way back to its post after an order. */
@@ -7349,6 +7386,11 @@ public class IronManSentryEntity extends Entity {
 		setPhase(PHASE_IDLE);
 		settling = tag.getBoolean("Settling"); // v0.18.11
 		duty = tag.contains("Duty") ? SentryDuty.load(tag.getCompound("Duty")) : null; // v0.18.11
+		if (returning && !sentSomewhere()) { // saved under an order: here will do
+			returning = false;
+			post = null;
+			settling = true;
+		}
 		fromDock = tag.contains("FromDock") ? BlockPos.of(tag.getLong("FromDock")) : null;
 		if (tag.contains("HomeDock")) {
 			// v0.15.15: saved mid send-home -- carry on flying home
