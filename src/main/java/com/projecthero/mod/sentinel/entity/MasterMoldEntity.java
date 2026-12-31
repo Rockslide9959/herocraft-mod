@@ -56,18 +56,19 @@ import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 
 /**
- * v0.15.1: <b>Master Mold</b> -- the Sentinel factory, and the Sentinel Purge's final boss. Eleven blocks of purple and
- * magenta armour (a 2-block GeckoLib model at {@link #SCALE}): slow, heavily armoured (14 armour, 8 toughness, immovable)
+ * v0.15.1: <b>Master Mold</b> -- the Sentinel factory, and the Sentinel Purge's final boss. Eleven blocks of indigo and purple
+ * wreck with seventeen heads fused into it and a glowing grin across its chest (v0.18.11: the body the user picked; a 2-block
+ * GeckoLib model at {@link #SCALE}, see docs/MASTER_MOLD_REFERENCE.md): slow, heavily armoured (14 armour, 8 toughness, immovable)
  * with 1,400 health for one fighter plus 400 per extra fighter (capped at 4,000 -- the Darkseid / horde boss bracket).
  * <ul>
  *   <li><b>Stomp</b>: a foot raised high and slammed down -- a shockwave round its feet (18, knocks up).</li>
- *   <li><b>Sweep</b>: a flat backhand across everything in front of it (20, big knockback).</li>
- *   <li><b>Purge Beam</b>: a 1.5 s charge (its eyes gather light), then a 2 s beam from its face that slowly tracks
+ *   <li><b>Sweep</b>: its two claw arms rake low across everything in front of it (20, big knockback).</li>
+ *   <li><b>Purge Beam</b>: a 1.5 s charge (the light of all its eyes runs together before its face), then a 2 s beam that slowly tracks
  *       its prey up to 56 blocks (6 every quarter second; blocks stop it -- cover works).</li>
- *   <li><b>Fabricate</b>: its chest hatch swings open and a freshly built Sentinel launches out (two in phase 3), up to
- *       a cap per phase.</li>
- *   <li><b>Phases</b> at two thirds and one third: it roars (untouchable for two seconds), looses a swarm of drones and
- *       gets faster and quicker on the trigger.</li>
+ *   <li><b>Fabricate</b>: its chest drops open along the grin and a new Sentinel drags itself out head first (in phase 3 a second
+ *       one right behind it), up to a cap per phase.</li>
+ *   <li><b>Phases</b> at two thirds and one third: it roars (untouchable for two seconds), breaks open (parts tear off, heads go
+ *       dark), looses a swarm of drones and gets faster and quicker on the trigger.</li>
  * </ul>
  * Death keeps vanilla's bookkeeping ({@code super.die}) so the purge sees it die at once, then a 5 s chain of explosions
  * (particles only -- no block damage) before it's gone.
@@ -77,14 +78,42 @@ public class MasterMoldEntity extends SentinelRobot {
 	public static final float SCALE = 5.5f;
 	public static final int DEATH_TICKS = 100;
 
-	// clip timings (ticks): mirror scratchpad/gen_sentinel_v0151.js
+	// clip timings (ticks): mirror scratchpad/master_mold_v01811/clips.js
 	static final int STOMP_LEN = 34, STOMP_HIT = 20;
 	static final int SWEEP_LEN = 30, SWEEP_HIT = 16;
 	static final int BEAM_LEN = 80, BEAM_FIRE = 30, BEAM_END = 70;
 	static final int DEPLOY_LEN = 44, DEPLOY_LAUNCH = 24;
+	/** v0.18.11: phase 3's clip, two Sentinels one after the other. */
+	static final int DEPLOY_TWO_LEN = 56, DEPLOY_SECOND = 36;
+	static final int LAND_LEN = 30;
+	/** One footfall every 24 ticks of the walk clip (which fades in over 6). */
+	static final int STEP_TICKS = 24, WALK_FADE = 6;
 	static final int ROAR_LEN = 40, ROAR_PEAK = 16;
 
-	public enum Attack { NONE, STOMP, SWEEP, BEAM, DEPLOY, ROAR }
+	public enum Attack { NONE, STOMP, SWEEP, BEAM, DEPLOY, ROAR, LAND }
+
+	// ---- v0.18.11: the seventeen heads (0 = the one that looks at you)
+	public static final int HEADS = 17;
+	/** The order they go dark in as it dies, the main one last. */
+	private static final int[] DARK_ORDER = { 14, 12, 16, 13, 7, 9, 15, 11, 3, 5, 10, 1, 6, 2, 4, 8, 0 };
+	private static final int[] DARK_AT = new int[HEADS];
+	static {
+		for (int i = 0; i < HEADS; i++) {
+			DARK_AT[DARK_ORDER[i]] = 10 + i * 5;
+		}
+	}
+	/** Its grin goes out just before the last head. */
+	public static final int GRIN_DARK_AT = 84;
+
+	/** The death tick at which head {@code i} goes dark. */
+	public static int headDarkAt(int i) {
+		return DARK_AT[i];
+	}
+
+	/** Whether head {@code i} is already dead in {@code phase}: two from phase 2, six from phase 3. */
+	public static boolean headDead(int i, int phase) {
+		return phase >= 2 && (i == 2 || i == 6) || phase >= 3 && (i == 5 || i == 9 || i == 14 || i == 10);
+	}
 
 	/** v0.15.3: the Purge Beam's aim point speed cap per phase (blocks per tick; a walk is ~0.22, a sprint ~0.28). */
 	static final double[] BEAM_TRACK_SPEED = { 0.17, 0.2, 0.24 };
@@ -107,6 +136,17 @@ public class MasterMoldEntity extends SentinelRobot {
 	private boolean introduced;
 	private final List<UUID> fabricated = new ArrayList<>();
 	private EventBossBar bossBar;
+	private boolean deployTwo;
+	private int walkTicks;
+
+	// client only: what the renderer eases between
+	/** The phase the body shows: a new one only from the peak of the roar on, when the parts tear off. */
+	private int shownPhase;
+	private int breakIn;
+	/** Ticks the Purge Beam has been charging or burning here (0 = off). */
+	public int beamTicks;
+	/** 0..1: how far the heads have turned to where the light gathers, and how freely the main head follows its look. */
+	public float focus, focusO, gaze = 1f, gazeO = 1f;
 
 	public MasterMoldEntity(EntityType<? extends MasterMoldEntity> type, Level level) {
 		super(type, level);
@@ -182,9 +222,21 @@ public class MasterMoldEntity extends SentinelRobot {
 		return attack;
 	}
 
-	/** Where the Purge Beam comes from: its face. */
+	/** Where the Purge Beam comes from: the spot just before its main face where the light of all its eyes runs together. */
 	public Vec3 beamOrigin() {
-		return position().add(0, getBbHeight() * 0.82, 0).add(Vec3.directionFromRotation(0, yBodyRot).scale(getBbWidth() * 0.3));
+		return position().add(0, getBbHeight() * 0.7, 0).add(Vec3.directionFromRotation(0, yBodyRot).scale(getBbWidth() * 0.62));
+	}
+
+	/** A spot on the body: blocks to its right, up, and forward (for an unscaled-by-config 11-block body). */
+	public Vec3 bodySpot(double right, double up, double forward) {
+		Vec3 look = Vec3.directionFromRotation(0, yBodyRot);
+		double k = getBbHeight() / 11.0;
+		return position().add((-look.z * right + look.x * forward) * k, up * k, (look.x * right + look.z * forward) * k);
+	}
+
+	/** The phase the body shows on this client. */
+	public int shownPhase() {
+		return shownPhase == 0 ? phase() : shownPhase;
 	}
 
 	/** Descends out of the sky from where it is now (the purge drops it in). */
@@ -198,6 +250,67 @@ public class MasterMoldEntity extends SentinelRobot {
 	}
 
 	// ---------------------------------------------------------------- tick
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level().isClientSide) {
+			clientTick();
+		}
+	}
+
+	private void clientTick() {
+		beamTicks = beamState() == 0 || isDeadOrDying() ? 0 : beamTicks + 1;
+		focusO = focus;
+		focus += ((beamTicks > 0 ? 1f : 0f) - focus) * 0.16f;
+		gazeO = gaze;
+		gaze += ((isBusy() && beamTicks == 0 ? 0.25f : 1f) - gaze) * 0.2f;
+		int now = phase();
+		if (shownPhase == 0 || now < shownPhase) {
+			shownPhase = now;
+		} else if (now != shownPhase && ++breakIn >= ROAR_PEAK) {
+			shownPhase = now;
+			breakIn = 0;
+			tearOpen(now);
+		}
+		if (isDeadOrDying() || shownPhase < 2) {
+			return;
+		}
+		// its wounds spit sparks and smoke: the torn left shoulder, from phase 3 also the open back, thigh and arm stump
+		if (random.nextInt(shownPhase >= 3 ? 5 : 9) == 0) {
+			Vec3 p = shownPhase < 3 || random.nextInt(3) == 0 ? bodySpot(-1.9, 7.7, 0.4) : random.nextBoolean() ? bodySpot(3.0, 6.0, -0.2) : bodySpot(0.9, 3.9, 1.0);
+			for (int i = 0; i < 4; i++) {
+				level().addParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, random.nextGaussian() * 0.25, random.nextGaussian() * 0.2, random.nextGaussian() * 0.25);
+			}
+		}
+		if (shownPhase >= 3 && tickCount % 4 == 0) {
+			Vec3 p = bodySpot((random.nextDouble() - 0.5) * 1.4, 7.2, -1.1);
+			level().addParticle(ParticleTypes.LARGE_SMOKE, p.x, p.y, p.z, 0, 0.06, 0);
+		}
+	}
+
+	/** The parts that go with a phase burst off (looks only: the renderer swaps the body's parts at the same moment). */
+	private void tearOpen(int phase) {
+		burst(bodySpot(-1.9, 7.8, 0.3), Blocks.PURPLE_CONCRETE);
+		burst(bodySpot(-0.9, 7.4, 0.9), Blocks.PURPLE_TERRACOTTA);
+		if (phase >= 3) {
+			burst(bodySpot(3.0, 5.5, -0.1), Blocks.IRON_BLOCK);
+			burst(bodySpot(0.9, 3.9, 0.9), Blocks.PURPLE_CONCRETE);
+			burst(bodySpot(0, 7.2, -1.1), Blocks.BLACK_CONCRETE);
+		}
+	}
+
+	private void burst(Vec3 p, net.minecraft.world.level.block.Block block) {
+		BlockParticleOption bits = new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState());
+		level().addParticle(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 0, 0, 0);
+		for (int i = 0; i < 36; i++) {
+			level().addParticle(bits, p.x + random.nextGaussian() * 0.4, p.y + random.nextGaussian() * 0.4, p.z + random.nextGaussian() * 0.4,
+					random.nextGaussian() * 0.35, random.nextDouble() * 0.4, random.nextGaussian() * 0.35);
+			if (i % 3 == 0) {
+				level().addParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, random.nextGaussian() * 0.6, random.nextGaussian() * 0.5, random.nextGaussian() * 0.6);
+			}
+		}
+	}
 
 	@Override
 	protected void customServerAiStep() {
@@ -232,9 +345,12 @@ public class MasterMoldEntity extends SentinelRobot {
 		if (tickCount % 40 == 0) {
 			fabricated.removeIf(id -> !(server.getEntity(id) instanceof LivingEntity l) || !l.isAlive());
 		}
-		if (!arriving && onGround() && tickCount % 24 == 0 && getDeltaMovement().horizontalDistanceSqr() > 0.001) {
-			server.playSound(null, getX(), getY(), getZ(), SoundEvents.IRON_GOLEM_STEP, SoundSource.HOSTILE, 3.0f, 0.3f);
-			server.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY() + 0.1, getZ(), 2, getBbWidth() * 0.4, 0.05, getBbWidth() * 0.4, 0.005);
+		// v0.18.11: footfalls keep time with the walk clip, dust where the foot comes down
+		walkTicks = !arriving && attack == Attack.NONE && onGround() && getDeltaMovement().horizontalDistanceSqr() > 0.001 ? walkTicks + 1 : 0;
+		if (walkTicks > WALK_FADE && (walkTicks - WALK_FADE) % STEP_TICKS == 0) {
+			Vec3 foot = bodySpot((walkTicks - WALK_FADE) / STEP_TICKS % 2 == 1 ? -0.9 : 0.9, 0.1, 1.4);
+			server.playSound(null, foot.x, foot.y, foot.z, SoundEvents.IRON_GOLEM_STEP, SoundSource.HOSTILE, 3.0f, 0.3f);
+			server.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, foot.x, foot.y, foot.z, 3, 0.7, 0.05, 0.7, 0.005);
 		}
 		if (phase() >= 3 && tickCount % 5 == 0) {
 			server.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + getBbHeight() * 0.6, getZ(), 2, getBbWidth() * 0.4, getBbHeight() * 0.2, getBbWidth() * 0.4, 0.1);
@@ -272,6 +388,7 @@ public class MasterMoldEntity extends SentinelRobot {
 				120, getBbWidth(), 0.2, getBbWidth(), 0.3);
 		server.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 4.0f, 0.4f);
 		shockwave(server, getBbWidth() * 0.5 + 6.0, SentinelConfig.masterMold().stompDamage * 0.5f, 0.6);
+		begin(Attack.LAND, "land");
 	}
 
 	/** Walks straight at a target that's out of melee reach (it is far too big for the path-finder's corridors). */
@@ -319,7 +436,7 @@ public class MasterMoldEntity extends SentinelRobot {
 		double flat = Math.sqrt(Math.pow(target.getX() - getX(), 2) + Math.pow(target.getZ() - getZ(), 2)) - getBbWidth() * 0.5;
 		boolean sight = hasLineOfSight(target);
 		if (deployCooldown <= 0 && liveFabricated(server) < fabricationCap() && random.nextFloat() < 0.6f) {
-			begin(Attack.DEPLOY, "deploy");
+			beginDeploy(server);
 			deployCooldown = cooldownFor(cfg.deployCooldownTicks);
 			return;
 		}
@@ -342,11 +459,17 @@ public class MasterMoldEntity extends SentinelRobot {
 			case STOMP -> begin(a, "stomp");
 			case SWEEP -> begin(a, "sweep");
 			case BEAM -> begin(a, "beam");
-			case DEPLOY -> begin(a, "deploy");
+			case DEPLOY -> beginDeploy((ServerLevel) level());
 			case ROAR -> begin(a, "roar");
+			case LAND -> begin(a, "land");
 			default -> {
 			}
 		}
+	}
+
+	private void beginDeploy(ServerLevel server) {
+		deployTwo = phase() >= 3 && fabricationCap() - liveFabricated(server) >= 2;
+		begin(Attack.DEPLOY, deployTwo ? "deploy_two" : "deploy");
 	}
 
 	private void begin(Attack a, String clip) {
@@ -389,10 +512,23 @@ public class MasterMoldEntity extends SentinelRobot {
 			}
 			case BEAM -> tickBeam(server, target, cfg);
 			case DEPLOY -> {
-				if (attackTicks == DEPLOY_LAUNCH) {
-					fabricate(server, phase() >= 3 ? 2 : 1);
+				if (attackTicks == 10) { // the chest falls open
+					server.playSound(null, getX(), getY(), getZ(), SoundEvents.PISTON_CONTRACT, SoundSource.HOSTILE, 3.0f, 0.4f);
+					server.playSound(null, getX(), getY(), getZ(), SoundEvents.BLAZE_BURN, SoundSource.HOSTILE, 3.0f, 0.4f);
 				}
-				if (attackTicks >= DEPLOY_LEN) finish(cfg);
+				if (attackTicks >= 10 && attackTicks < (deployTwo ? DEPLOY_SECOND : DEPLOY_LAUNCH) && attackTicks % 4 == 0) {
+					Vec3 mouth = bodySpot(0, 6.7, 1.1);
+					server.sendParticles(ParticleTypes.FLAME, mouth.x, mouth.y, mouth.z, 4, 0.5, 0.25, 0.5, 0.03);
+					server.sendParticles(ParticleTypes.LARGE_SMOKE, mouth.x, mouth.y, mouth.z, 2, 0.5, 0.2, 0.5, 0.02);
+				}
+				if (attackTicks == DEPLOY_LAUNCH || deployTwo && attackTicks == DEPLOY_SECOND) {
+					fabricate(server, 1);
+				}
+				int len = deployTwo ? DEPLOY_TWO_LEN : DEPLOY_LEN;
+				if (attackTicks == len - 7) { // and snaps shut
+					server.playSound(null, getX(), getY(), getZ(), SoundEvents.IRON_DOOR_CLOSE, SoundSource.HOSTILE, 3.0f, 0.4f);
+				}
+				if (attackTicks >= len) finish(cfg);
 			}
 			case ROAR -> {
 				if (attackTicks == ROAR_PEAK) {
@@ -401,6 +537,12 @@ public class MasterMoldEntity extends SentinelRobot {
 					releaseDrones(server, 4);
 				}
 				if (attackTicks >= ROAR_LEN) finish(cfg);
+			}
+			case LAND -> {
+				if (attackTicks >= LAND_LEN) { // only gets up again: no pause of its own
+					attack = Attack.NONE;
+					attackTicks = 0;
+				}
 			}
 			default -> finish(cfg);
 		}
@@ -507,6 +649,18 @@ public class MasterMoldEntity extends SentinelRobot {
 		}
 		Vec3 arc = position().add(0, getBbHeight() * 0.4, 0).add(look.scale(reach * 0.6));
 		server.sendParticles(ParticleTypes.SWEEP_ATTACK, arc.x, arc.y, arc.z, 6, reach * 0.3, 0.5, reach * 0.3, 0);
+		// v0.18.11: the claws throw up dirt and sparks as far as the sweep reaches
+		BlockParticleOption dirt = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COARSE_DIRT.defaultBlockState());
+		for (int a = -75; a <= 75; a += 5) {
+			Vec3 way = look.yRot(a * Mth.DEG_TO_RAD);
+			for (double d = getBbWidth() * 0.5 + 2.0; d <= reach; d += 3.0) {
+				Vec3 at = position().add(way.scale(d));
+				server.sendParticles(dirt, at.x, at.y + 0.3, at.z, 3, 0.4, 0.15, 0.4, 0.15);
+				if (a % 15 == 0) {
+					server.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.8, at.z, 1, 0.3, 0.3, 0.3, 0.1);
+				}
+			}
+		}
 		server.playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 3.0f, 0.4f);
 	}
 
@@ -543,7 +697,7 @@ public class MasterMoldEntity extends SentinelRobot {
 		}
 	}
 
-	/** Builds and launches {@code count} Sentinels from its chest hatch (never past the phase cap). */
+	/** Builds {@code count} Sentinels and throws them out of its open chest (never past the phase cap). */
 	public int fabricate(ServerLevel server, int count) {
 		SentinelPurgeEvent purge = purgeId() == null ? null : SentinelPurgeEvent.find(server, purgeId());
 		int room = fabricationCap() - liveFabricated(server);
@@ -558,7 +712,7 @@ public class MasterMoldEntity extends SentinelRobot {
 				break;
 			}
 			Vec3 side = new Vec3(-look.z, 0, look.x).scale(i == 0 ? 0.0 : 2.5);
-			Vec3 at = position().add(0, getBbHeight() * 0.42, 0).add(look.scale(getBbWidth() * 0.55 + 1.0)).add(side);
+			Vec3 at = position().add(0, getBbHeight() * 0.35, 0).add(look.scale(getBbWidth() * 0.7)).add(side); // where the clip lets go of it
 			s.moveTo(at.x, at.y, at.z, yBodyRot, 0);
 			s.finalizeSpawn(server, server.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.MOB_SUMMONED, null);
 			s.rollCarrier();
@@ -724,6 +878,11 @@ public class MasterMoldEntity extends SentinelRobot {
 			server.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 12, 0.8, 0.8, 0.8, 0.2);
 			server.playSound(null, p.x, p.y, p.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.6f + random.nextFloat() * 0.3f);
 		}
+		for (int i = 0; i < HEADS; i++) { // each head dies with a click, lower every time
+			if (deathTime == DARK_AT[i] && !headDead(i, phase())) {
+				server.playSound(null, getX(), getEyeY(), getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.6f, 1.5f - deathTime * 0.011f);
+			}
+		}
 		if (deathTime >= DEATH_TICKS && !isRemoved()) {
 			Vec3 mid = position().add(0, getBbHeight() * 0.4, 0);
 			server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, mid.x, mid.y, mid.z, 4, getBbWidth() * 0.4, getBbHeight() * 0.3, getBbWidth() * 0.4, 0);
@@ -771,13 +930,17 @@ public class MasterMoldEntity extends SentinelRobot {
 
 	// ---------------------------------------------------------------- GeckoLib
 
-	public static final String[] ACTION_CLIPS = { "stomp", "sweep", "beam", "deploy", "roar", "death" };
+	/** The blend into a move, before GeckoLib starts its clock. The files of the action clips begin this many ticks into the move. */
+	public static final int CLIP_BLEND = 4;
+	public static final String[] ACTION_CLIPS = { "stomp", "sweep", "beam", "deploy", "deploy_two", "roar", "land", "death" };
 	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.master_mold.idle");
 	private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.master_mold.walk");
 
+	private static final RawAnimation FALL = RawAnimation.begin().thenLoop("animation.master_mold.fall");
+
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		AnimationController<MasterMoldEntity> action = new AnimationController<>(this, "action", 4, state -> PlayState.STOP);
+		AnimationController<MasterMoldEntity> action = new AnimationController<>(this, "action", CLIP_BLEND, state -> PlayState.STOP);
 		for (String clip : ACTION_CLIPS) {
 			action.triggerableAnim(clip, RawAnimation.begin().thenPlay("animation.master_mold." + clip));
 		}
@@ -788,6 +951,9 @@ public class MasterMoldEntity extends SentinelRobot {
 	private PlayState mainPredicate(AnimationState<MasterMoldEntity> state) {
 		if (isDeadOrDying() || isBusy()) {
 			return PlayState.STOP;
+		}
+		if (isNoGravity() && !onGround()) { // coming down out of the sky
+			return state.setAndContinue(FALL);
 		}
 		return state.setAndContinue(state.getLimbSwingAmount() > 0.03f ? WALK : IDLE);
 	}

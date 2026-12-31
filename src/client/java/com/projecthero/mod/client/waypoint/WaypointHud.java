@@ -129,7 +129,15 @@ public final class WaypointHud {
 			return;
 		}
 		List<Item> all = items(mc, delta.getGameTimeDeltaPartialTick(false));
-		List<int[]> taken = new ArrayList<>();
+		List<Step> steps = steps(g, mc);
+		List<int[]> taken = new ArrayList<>(); // (words that are there already)
+		List<int[]> keep = new ArrayList<>(); // no marker goes under or over these
+		keep.add(new int[] {g.guiWidth() / 2 - 95, g.guiHeight() - 52, 190, 52});
+		int shift = CityShiftHud.bottom(g);
+		if (shift > 0) {
+			keep.add(new int[] {0, shift - 58, STEP_W + 6, 58});
+		}
+		steps.forEach(s -> keep.add(new int[] {0, s.y, STEP_W + 6, s.h}));
 		int arrows = 0;
 		RenderSystem.enableBlend();
 		for (Item i : all) {
@@ -139,15 +147,15 @@ public final class WaypointHud {
 			float nx = v.x / w;
 			float ny = v.y / w;
 			if (v.w > 0 && Math.abs(nx) <= 1 && Math.abs(ny) <= 1) {
-				inView(g, mc.font, i, (nx * 0.5f + 0.5f) * g.guiWidth(), (0.5f - ny * 0.5f) * g.guiHeight(), taken);
+				inView(g, mc.font, i, (nx * 0.5f + 0.5f) * g.guiWidth(), (0.5f - ny * 0.5f) * g.guiHeight(), taken, keep);
 			} else if (!i.own && arrows < ARROWS) {
 				arrows++;
-				atEdge(g, mc.font, i, nx, ny, taken);
+				atEdge(g, mc.font, i, nx, ny, taken, keep);
 			}
 		}
 		g.setColor(1, 1, 1, 1);
 		radar(g, mc);
-		steps(g, mc);
+		steps.forEach(s -> s.draw(g, mc.font));
 		RenderSystem.disableBlend();
 	}
 
@@ -157,7 +165,7 @@ public final class WaypointHud {
 		return (float) (Math.ceil(gui * 0.6) / gui);
 	}
 
-	private static void inView(GuiGraphics g, Font font, Item i, float x, float y, List<int[]> taken) {
+	private static void inView(GuiGraphics g, Font font, Item i, float x, float y, List<int[]> taken, List<int[]> keep) {
 		float cross = (float) Math.hypot(x - g.guiWidth() / 2f, y - g.guiHeight() / 2f);
 		float a = Mth.clampedLerp(0.28f, i.own ? 0.8f : 0.95f, (cross - 14) / 40);
 		a *= (float) Mth.clamp(i.own ? (i.far - 4) / 8 : (i.far - 1.5) / 3, 0, 1);
@@ -166,17 +174,30 @@ public final class WaypointHud {
 		}
 		int px = Math.round(x);
 		int py = Mth.clamp(Math.round(y), 8, g.guiHeight() - 20);
+		int[] beside = beside(px, py, keep);
+		if (beside != null) {
+			if (i.own) {
+				return;
+			}
+			px = beside[0];
+			py = beside[1];
+		}
 		icon(g, i.icon, i.rgb, px, py, a);
-		label(g, font, Component.empty().append(i.label).append("  ").append(distance(i.far)), px, py + 6, a, taken);
+		label(g, font, Component.empty().append(i.label).append("  ").append(distance(i.far)), px, py + 6, a, taken, keep);
 	}
 
-	private static void atEdge(GuiGraphics g, Font font, Item i, float nx, float ny, List<int[]> taken) {
+	private static void atEdge(GuiGraphics g, Font font, Item i, float nx, float ny, List<int[]> taken, List<int[]> keep) {
 		// on an oval inside the screen, clear of the hotbar and the corners
 		double angle = Math.atan2(-ny * g.guiHeight(), nx * g.guiWidth());
 		float x = (float) (g.guiWidth() / 2.0 + Math.cos(angle) * (g.guiWidth() / 2.0 - 34));
 		float y = (float) (g.guiHeight() / 2.0 + Math.sin(angle) * (g.guiHeight() / 2.0 - 58));
 		int px = Math.round(x);
 		int py = Math.round(y);
+		int[] beside = beside(px, py, keep);
+		if (beside != null) {
+			x = px = beside[0];
+			y = py = beside[1];
+		}
 		icon(g, i.icon, i.rgb, px, py, 0.8f);
 		g.pose().pushPose();
 		g.pose().translate(x + 0.5 + Math.cos(angle) * 10, y + 0.5 + Math.sin(angle) * 10, 0);
@@ -187,7 +208,17 @@ public final class WaypointHud {
 		g.fill(1, -1, 2, 2, c);
 		g.fill(2, 0, 3, 1, c);
 		g.pose().popPose();
-		label(g, font, distance(i.far), px, py + 6, 0.8f, taken);
+		label(g, font, distance(i.far), px, py + 6, 0.8f, taken, keep);
+	}
+
+	/** Where a marker goes that would be on the step's box or the hotbar: next to the one, above the other. Null if it can stay. */
+	private static int[] beside(int x, int y, List<int[]> keep) {
+		for (int[] r : keep) {
+			if (x + 14 > r[0] && x - 14 < r[0] + r[2] && y + 15 > r[1] && y - 8 < r[1] + r[3]) {
+				return r[0] == 0 ? new int[] {r[2] + 16, y} : new int[] {x, r[1] - 16};
+			}
+		}
+		return null;
 	}
 
 	private static Component distance(double far) {
@@ -202,11 +233,16 @@ public final class WaypointHud {
 	}
 
 	/** Under an icon, in the middle; nothing where another one's text is already. */
-	private static void label(GuiGraphics g, Font font, Component c, int x, int y, float alpha, List<int[]> taken) {
+	private static void label(GuiGraphics g, Font font, Component c, int x, int y, float alpha, List<int[]> taken, List<int[]> keep) {
 		float s = small(Minecraft.getInstance());
 		int w = Math.round(font.width(c) * s);
 		int left = Mth.clamp(x - w / 2, 3, Math.max(3, g.guiWidth() - w - 3));
 		int h = Math.round(9 * s);
+		for (int[] r : keep) {
+			if (r[0] == 0 && y + h > r[1] && y < r[1] + r[3]) {
+				left = Math.max(left, r[2] + 2); // (starts next to the step's box, not under it)
+			}
+		}
 		for (int[] t : taken) {
 			if (left < t[0] + t[2] && t[0] < left + w && y < t[1] + t[3] && t[1] < y + h) {
 				return;
@@ -221,26 +257,32 @@ public final class WaypointHud {
 	}
 
 	/** What to do now, on the left; under the shift, if there is one. */
-	private static void steps(GuiGraphics g, Minecraft mc) {
-		int y = Math.max(CityShiftHud.bottom(g) + 4, g.guiHeight() * 2 / 5 - 12);
-		int shown = 0;
-		for (SoftMarks.Group group : groups) {
-			if (group.step().getString().isEmpty() || shown == 2) {
-				continue;
-			}
-			shown++;
-			List<FormattedCharSequence> lines = mc.font.split(group.step(), STEP_W - 12);
-			int h = lines.size() * 10 + 5;
-			int rgb = group.marks().isEmpty() ? 0xFFD84A : group.marks().get(0).rgb();
+	private record Step(List<FormattedCharSequence> lines, int rgb, int y, int h) {
+		void draw(GuiGraphics g, Font font) {
 			g.fill(4, y, 4 + STEP_W, y + h, 0x80101216);
 			g.fill(4, y, 6, y + h, 0xFF000000 | rgb);
 			int ty = y + 3;
 			for (FormattedCharSequence l : lines) {
-				g.drawString(mc.font, l, 11, ty, 0xFFF0F0F0, true);
+				g.drawString(font, l, 11, ty, 0xFFF0F0F0, true);
 				ty += 10;
 			}
+		}
+	}
+
+	private static List<Step> steps(GuiGraphics g, Minecraft mc) {
+		int y = Math.max(CityShiftHud.bottom(g) + 4, g.guiHeight() * 2 / 5 - 12);
+		List<Step> out = new ArrayList<>();
+		for (SoftMarks.Group group : groups) {
+			if (group.step().getString().isEmpty() || out.size() == 2) {
+				continue;
+			}
+			List<FormattedCharSequence> lines = mc.font.split(group.step(), STEP_W - 12);
+			int h = lines.size() * 10 + 5;
+			int rgb = group.marks().isEmpty() ? 0xFFD84A : group.marks().get(0).rgb();
+			out.add(new Step(lines, rgb, y, h));
 			y += h + 3;
 		}
+		return out;
 	}
 
 	// ---------------------------------------------------------------- the radar
