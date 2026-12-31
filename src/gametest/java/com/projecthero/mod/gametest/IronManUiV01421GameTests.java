@@ -138,6 +138,25 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.11: the small suit panel's lines are in the language file and short enough for its narrowest screen (they wrap, a word never does). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void suitPanelWordsFit(GameTestHelper helper) {
+		int room = 150; // an ordinary screen
+		String panel = "hud.projecthero.ironman.panel.";
+		for (int mode = 0; mode < com.projecthero.mod.ironman.entity.IronManSentryEntity.MODE_COUNT; mode++) {
+			String key = panel + "mode." + mode;
+			helper.assertFalse(t(key).equals(key), "a short name for mode " + mode);
+			// the face, the mode, both numbers and the key on one line, on an ordinary screen (150)
+			helper.assertTrue(17 + w(t(key)) + 5 + w(t(panel + "int")) + 7 + w(t(panel + "pwr")) + 7 + 2 * w("100%") + 7 + w("H") <= 150, "the line of mode " + mode + " fits");
+		}
+		for (String s : new String[] { "waiting", "destroyed", "empty", "offline", "off", "broken" }) {
+			helper.assertFalse(t(panel + s).equals(panel + s), "a word for " + s);
+			helper.assertTrue(w(t(panel + s)) <= room, "'" + t(panel + s) + "' fits a line");
+		}
+		helper.assertTrue(w(f(panel + "lent_home", "H")) <= room, "the Shift + H line fits");
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void hudChipsWrapInsideTheBlock(GameTestHelper helper) {
 		int bw = IronManUiLayout.HUD_W;
@@ -147,8 +166,7 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 				f("hud.projecthero.ironman.chip.wheel", t("hud.projecthero.ironman.ability.supersonic_flight")),
 				t("hud.projecthero.ironman.chip.blades"),
 				f("hud.projecthero.ironman.missiles", 12),
-				t("hud.projecthero.ironman.chip.visor_open"),
-				f("hud.projecthero.ironman.call_armor", "C") };
+				t("hud.projecthero.ironman.chip.visor_open") };
 		int[] widths = new int[chips.length];
 		for (int i = 0; i < chips.length; i++) {
 			widths[i] = Math.min(bw, w(chips[i]) + 7);

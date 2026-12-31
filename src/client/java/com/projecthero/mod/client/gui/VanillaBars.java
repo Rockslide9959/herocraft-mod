@@ -57,7 +57,7 @@ public final class VanillaBars {
 				from = to;
 			}
 		}
-		g.setColor(1f, 1f, 1f, 1f);
+		g.setColor(1f, 1f, 1f, HudFlyIn.alpha());
 		if (style == Style.GAUGE) {
 			VanillaHud.notches(g, x, y, w);
 		}
@@ -77,7 +77,7 @@ public final class VanillaBars {
 			tint(g, colourAt.applyAsInt(i));
 			VanillaHud.piece(g, PROGRESS, x, y, w, i, Math.min(fill, i + 3), false);
 		}
-		g.setColor(1f, 1f, 1f, 1f);
+		g.setColor(1f, 1f, 1f, HudFlyIn.alpha());
 	}
 
 	/** A Hairline standing on end, 3 px wide from {@code x}, filling upwards. */
@@ -122,11 +122,11 @@ public final class VanillaBars {
 		RenderSystem.enableBlend();
 		// a dark colour keeps its hue but not its darkness, or the empty part would be plain black
 		float max = Math.max(1, Math.max(colour >> 16 & 255, Math.max(colour >> 8 & 255, colour & 255)));
-		g.setColor((colour >> 16 & 255) / max, (colour >> 8 & 255) / max, (colour & 255) / max, 1f);
+		g.setColor((colour >> 16 & 255) / max, (colour >> 8 & 255) / max, (colour & 255) / max, HudFlyIn.alpha());
 		VanillaHud.piece(g, BACKGROUND, x, y, w, 0, w, style == Style.HAIRLINE);
 	}
 
 	private static void tint(GuiGraphics g, int colour) {
-		g.setColor((colour >> 16 & 255) / 255f, (colour >> 8 & 255) / 255f, (colour & 255) / 255f, 1f);
+		g.setColor((colour >> 16 & 255) / 255f, (colour >> 8 & 255) / 255f, (colour & 255) / 255f, HudFlyIn.alpha());
 	}
 }

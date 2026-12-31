@@ -86,7 +86,7 @@ public final class VanillaHudExtras {
 
 	/** An item icon in key {@code i}'s cell, where a hotbar item sits. */
 	public static void icon(VanillaHud.Stack s, int i, ItemStack stack) {
-		if (!stack.isEmpty()) {
+		if (!stack.isEmpty() && !HudFlyIn.skipsSolid()) {
 			s.g.renderFakeItem(stack, cellX(s, i), cellY(s));
 		}
 	}
