@@ -148,6 +148,8 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_GK_RING, GodkillerArsenal.RING_ENERGY, GodkillerArsenal.RING_COOLDOWN_TICKS, GodkillerArsenal.RING_DAMAGE, GodkillerArsenal::ring);
 		put(ArmourySpec.W_GK_METEORS, GodkillerArsenal.METEORS_ENERGY, GodkillerArsenal.METEORS_COOLDOWN_TICKS, GodkillerArsenal.METEOR_DAMAGE, GodkillerArsenal::meteors);
 		put(ArmourySpec.W_GK_OVERDRIVE, GodkillerArsenal.OVERDRIVE_ENERGY, GodkillerArsenal.OVERDRIVE_COOLDOWN_TICKS, 0f, GodkillerArsenal::overdrive);
+		put(ArmourySpec.W_X_SATELLITE, ExtremisPlateArsenal.SAT_ENERGY, ExtremisPlateArsenal.SAT_COOLDOWN_TICKS, ExtremisPlateArsenal.SAT_DAMAGE, ExtremisPlateArsenal::satellite);
+		put(ArmourySpec.W_X_DISH, 0f, ExtremisPlateArsenal.DISH_COOLDOWN_TICKS, 0f, p -> false); // held: EraFourHold
 		// the Mk XVI's: ExtremisArsenal takes both edges of V itself (IronManArmoury.use)
 		put(ArmourySpec.W_X_CLOAK, 0f, ExtremisArsenal.CLOAK_COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_X_GRIPS, 0f, 0, 0f, p -> false);

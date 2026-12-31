@@ -84,6 +84,7 @@ The user: "I really really like this". Built from the approved previews (`claude
 | Key | Move | Numbers (my picks) |
 |---|---|---|
 | G | Interface Blade | 32, reach 5, 2 s, 14 energy. A machine it touches is hacked for 15 s, three at most: shots of 9 every 0.8 s, 24 blocks |
+| hold G | Vibro Rush | seven cuts of 6 and one of 18 that throws, 8 s, 26 energy; hacks nothing. A tap goes off when the key is let go (`EraFourHold`) |
 | Shift+G | Sonic Blast | 30, cone 12 blocks / 35° each side, stun 2.5 s (boss, player: slowed 1 s), 9 s, 28 energy |
 | hold Z (0.5 s) | Smart Bombs | 6 x 13, 30 blocks, 10 s, 32 energy, no block damage |
 | X | Hyper Burst | 30 blocks at 3 a tick, 24 to everyone passed, 5 s, 18 energy |
@@ -105,6 +106,8 @@ The user: "I really really like this". Built from the approved previews (`claude
 | Plate Storm | 8 s, radius 4, 8 every 0.5 s; meanwhile Resistance I and half the armour; 25 s, 40 energy |
 | EMP Burst | radius 14, 10, machines 40 and stunned 6 s; breaks shields, jams Iron Man suits, cuts another player's link to the virus; 22 s, 40 energy |
 | Laser Array | 60° each side, 18 blocks, 26 once each, 9 s, 28 energy; clashes with beams |
+| Satellite Strike | marks the spot he looks at (64 blocks), 55 within 4 blocks after 1.5 s; 28 s, 60 energy |
+| Deflector Dish | held for up to 4 s, 10 energy a second, 9 s: shots from the front fly where he looks, beams and blasts from afar go back as bolts of 30 at most; a blow over 60 closes it; no help against punches |
 | Speed of Thought | needs the virus: `SuperSpeedTimeSlow` for 4 s of his own time; 45 s, 60 energy |
 
 ## Part 3: the serum (`ironman/extremis`)

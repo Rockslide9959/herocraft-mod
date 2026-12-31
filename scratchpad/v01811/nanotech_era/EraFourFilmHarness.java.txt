@@ -1913,6 +1913,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				all.add(new Shot("V  Meteor Rain", ArmourySpec.W_GK_METEORS, V, 2, 96, group));
 				all.add(new Shot("V  Reactor Overdrive", ArmourySpec.W_GK_OVERDRIVE, V, 2, 50, group));
 			}
+			case "mark_16" -> {
+				all.add(new Shot("Hold G  Vibro Rush", null, G, 12, 46, near));
+				all.add(new Shot("V  Satellite Strike", ArmourySpec.W_X_SATELLITE, V, 2, 60, group));
+				all.add(new Shot("V  Deflector Dish", ArmourySpec.W_X_DISH, V, 50, 66, group));
+			}
 			default -> {
 			}
 		}

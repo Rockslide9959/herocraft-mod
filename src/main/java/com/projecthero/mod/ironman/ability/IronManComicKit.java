@@ -11,6 +11,7 @@ import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
 import com.projecthero.mod.ironman.ability.era1.GodkillerArsenal;
+import com.projecthero.mod.ironman.ability.era1.ExtremisPlateArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge;
 import com.projecthero.mod.ironman.ability.era1.EraFourEndoSym;
 import com.projecthero.mod.ironman.ability.era1.EraFourExtremis;
@@ -233,6 +234,7 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_es_grab", Items.LEAD), java.util.Map.entry("imw_es_spike", Items.POINTED_DRIPSTONE), java.util.Map.entry("imw_es_blade", Items.IRON_SWORD), java.util.Map.entry("imw_es_smother", Items.SLIME_BLOCK), java.util.Map.entry("imw_es_hammer", Items.MACE), java.util.Map.entry("imw_es_rain", Items.IRON_NUGGET), java.util.Map.entry("imw_es_mind", Items.ENDER_EYE), java.util.Map.entry("imw_es_anger", Items.REDSTONE),
 				java.util.Map.entry("imw_mp_buster", Items.NETHERITE_CHESTPLATE), java.util.Map.entry("imw_mp_pulse", Items.GLOWSTONE_DUST), java.util.Map.entry("imw_mp_lance", Items.TRIDENT), java.util.Map.entry("imw_mp_bow", Items.BOW), java.util.Map.entry("imw_mp_tribeam", Items.BEACON),
 				java.util.Map.entry("imw_gk_orbital", Items.END_CRYSTAL), java.util.Map.entry("imw_gk_hands", Items.GOLDEN_HELMET), java.util.Map.entry("imw_gk_lance", Items.GOLDEN_SWORD), java.util.Map.entry("imw_gk_crush", Items.ENDER_PEARL), java.util.Map.entry("imw_gk_lightning", Items.LIGHTNING_ROD), java.util.Map.entry("imw_gk_ring", Items.BELL), java.util.Map.entry("imw_gk_meteors", Items.MAGMA_BLOCK), java.util.Map.entry("imw_gk_overdrive", Items.NETHER_STAR),
+				java.util.Map.entry("imw_ex_satellite", Items.END_CRYSTAL), java.util.Map.entry("imw_ex_dish", Items.RECOVERY_COMPASS),
 				java.util.Map.entry("imw_ex_cloak", Items.GLASS), java.util.Map.entry("imw_ex_grips", Items.LEATHER_BOOTS), java.util.Map.entry("imw_ex_pulse", Items.LODESTONE),
 				java.util.Map.entry("imw_ex_storm", Items.GOLDEN_CHESTPLATE), java.util.Map.entry("imw_ex_emp", Items.REDSTONE_TORCH), java.util.Map.entry("imw_ex_lasers", Items.REDSTONE), java.util.Map.entry("imw_ex_thought", Items.CLOCK), java.util.Map.entry("imw_ex_split", Items.ARMOR_STAND), java.util.Map.entry("imw_ex_mind", Items.ENDER_EYE), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
@@ -240,6 +242,7 @@ public final class IronManComicKit {
 		}
 		enPerSecond(byId(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MP_TRI), ModelPrimeArsenal.TRI_ENERGY_PER_SECOND);
 		enPerSecond(byId(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MP_BUSTER), EraFourModelPrime.BUSTER_ENERGY_PER_SECOND);
+		enPerSecond(byId(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_X_DISH), ExtremisPlateArsenal.DISH_ENERGY_PER_SECOND);
 		enPerSecond(byId(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BE_GATLING), com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal.GATLING_ENERGY_PER_SECOND);
 	}
 
@@ -464,8 +467,9 @@ public final class IronManComicKit {
 		// Mach 3 Punch, C tap Nanosprites / hold Reactor Overload
 		en(tap(EraFourExtremis.BOMBS_ID, EraFourExtremis.BOMBS_COOLDOWN_TICKS, EraFourExtremis.BOMB_DAMAGE, Items.FIREWORK_STAR), EraFourExtremis.BOMBS_ENERGY);
 		en(tap(EraFourExtremis.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		en(tap(ExtremisPlateArsenal.RUSH_ID, ExtremisPlateArsenal.RUSH_COOLDOWN_TICKS, ExtremisPlateArsenal.RUSH_LAST, Items.NETHERITE_SWORD), ExtremisPlateArsenal.RUSH_ENERGY);
 		kit6("mark_16", armouryR("mark_16"),
-				key(en(tap(EraFourExtremis.BLADE_ID, EraFourExtremis.BLADE_COOLDOWN_TICKS, EraFourExtremis.BLADE_DAMAGE, Items.NETHERITE_SWORD), EraFourExtremis.BLADE_ENERGY),
+				key(en(hold(EraFourExtremis.BLADE_ID, EraFourExtremis.BLADE_COOLDOWN_TICKS, EraFourExtremis.BLADE_DAMAGE, Items.NETHERITE_SWORD), EraFourExtremis.BLADE_ENERGY),
 						en(tap(EraFourExtremis.SONIC_ID, EraFourExtremis.SONIC_COOLDOWN_TICKS, EraFourExtremis.SONIC_DAMAGE, Items.GOAT_HORN), EraFourExtremis.SONIC_ENERGY)),
 				key(en(tap(EraFourExtremis.BURST_ID, EraFourExtremis.BURST_COOLDOWN_TICKS, EraFourExtremis.BURST_DAMAGE, Items.FIREWORK_ROCKET), EraFourExtremis.BURST_ENERGY),
 						en(tap(EraFourExtremis.PUNCH_ID, EraFourExtremis.PUNCH_COOLDOWN_TICKS, EraFourExtremis.PUNCH_DAMAGE, Items.MACE), EraFourExtremis.PUNCH_ENERGY)),

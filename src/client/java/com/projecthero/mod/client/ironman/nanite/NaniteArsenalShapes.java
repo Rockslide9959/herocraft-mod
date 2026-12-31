@@ -332,6 +332,21 @@ final class NaniteArsenalShapes {
 					box(pose, vc, -1f - h * 0.45f, 11f - h * 0.45f, z - 0.1f, -1f + h * 0.45f, 11f + h * 0.45f, z + 5.1f * k, 0xFFFFFF, FULL);
 				}
 			}
+			case NaniteForm.DISH -> { // eight plates round the fist that open like a flower, and a pin of light in the middle
+				tube(pose, vc, 4f, 9.6f, 2.8f, l.plate(), light, 0);
+				for (int i = 0; i < 8; i++) {
+					pose.pushPose();
+					pose.translate(-PX, 9.6f * PX, 0);
+					pose.mulPose(Axis.YP.rotationDegrees(45f * i));
+					pose.mulPose(Axis.XP.rotationDegrees(12f + 56f * k));
+					box(pose, vc, -1.9f, 0f, 1.6f, 1.9f, 5.2f, 2.2f, i % 2 == 0 ? l.plate() : l.dark(), light);
+					box(pose, vc, -2.5f, 5.2f, 1.6f, 2.5f, 9f, 2.2f, i % 2 == 0 ? l.plate() : l.dark(), light);
+					box(pose, vc, -2.6f, 8.8f, 1.5f, 2.6f, 9.4f, 2.3f, l.glow(), FULL);
+					pose.popPose();
+				}
+				box(pose, vc, -1.5f, 10f, -0.5f, -0.5f, 10f + 5f * k, 0.5f, l.dark(), light);
+				box(pose, vc, -2f, 10f + 5f * k, -1f, 0f, 12f + 5f * k, 1f, l.glow(), FULL);
+			}
 			case NaniteForm.TRI_BEAM -> {
 				float beat = 0.3f * Mth.sin((float) age * 1.4f);
 				tube(pose, vc, 5f, 9.8f, 2.9f, l.plate(), light, 0);

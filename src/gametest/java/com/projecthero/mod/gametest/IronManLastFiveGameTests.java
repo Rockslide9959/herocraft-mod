@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourHold;
+import com.projecthero.mod.ironman.ability.era1.ExtremisPlateArsenal;
 import com.projecthero.mod.ironman.ability.era1.GodkillerArsenal;
 import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
@@ -41,6 +42,7 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	private static final String ENDO = EraFour.ENDO_SYM;
 	private static final String PRIME = EraFour.MODEL_PRIME;
 	private static final String GOD = EraFour.GODKILLER;
+	private static final String EXTREMIS = EraFour.EXTREMIS;
 	private static final int G = 2, Z = 4, V = 5;
 	private static final float HP = 400f;
 
@@ -400,5 +402,45 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 			v(h, p, ArmourySpec.W_GK_OVERDRIVE);
 			v(h, p, ArmourySpec.W_GK_LANCE);
 		}, 40, 67.2, 67.2);
+	}
+
+	// ------------------------------------------------------------------ Mk XVI
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+	public void vibroRush(GameTestHelper h) {
+		check(h, EXTREMIS, ExtremisPlateArsenal.RUSH_ID, 2.5, p -> EraFourHold.holdForTests(p, G, 10), 45, 60, 60);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90, batch = "last5_satellite")
+	public void satelliteStrike(GameTestHelper h) {
+		check(h, EXTREMIS, ArmourySpec.W_X_SATELLITE, 4, p -> v(h, p, ArmourySpec.W_X_SATELLITE), 50, 55, 55);
+	}
+
+	/** An arrow from the front turns round and is his; a blow from far off does nothing and goes back; a punch gets through. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90, batch = "last5_dish")
+	public void deflectorDish(GameTestHelper h) {
+		ServerPlayer p = suited(h, EXTREMIS);
+		Mob far = mob(h, p, 0, 6.5);
+		Mob close = mob(h, p, 1.2, 1.5);
+		IronManArmoury.selectWeapon(p, ArmourySpec.W_X_DISH);
+		AbilityRouter.handleInput(p, V, true);
+		h.assertTrue(ExtremisPlateArsenal.dishHeld(p), "the dish is up");
+		var arrow = EntityType.ARROW.create(h.getLevel());
+		arrow.setOwner(far);
+		arrow.setPos(p.getX(), p.getEyeY(), p.getZ() + 2.5);
+		arrow.setDeltaMovement(0, 0, -0.6);
+		h.getLevel().addFreshEntity(arrow);
+		p.invulnerableTime = 0;
+		h.assertFalse(p.hurt(h.getLevel().damageSources().indirectMagic(far, far), 20f), "a beam from far off is stopped");
+		h.assertTrue(ExtremisPlateArsenal.stops(p, h.getLevel().damageSources().mobAttack(close), 5f) == false, "a punch is not");
+		h.runAfterDelay(3, () -> h.assertTrue(arrow.isRemoved() || arrow.getOwner() == p, "the arrow is his now"));
+		h.runAfterDelay(30, () -> {
+			AbilityRouter.handleInput(p, V, false);
+			h.assertFalse(ExtremisPlateArsenal.dishHeld(p), "let go");
+			h.assertTrue(lost(far) >= 19.4f, "the beam went back: " + lost(far));
+			h.assertFalse(TonyStark.abilityReady(p, EXTREMIS, ArmourySpec.W_X_DISH), "it cools down");
+			h.getLevel().getServer().getPlayerList().remove(p);
+			h.succeed();
+		});
 	}
 }

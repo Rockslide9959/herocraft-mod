@@ -29,6 +29,7 @@ public final class EraFourCommon {
 		ServerTickEvents.END_SERVER_TICK.register(EraFourCommon::serverTick);
 		EraFourExtremis.initialize();
 		ExtremisArsenal.initialize();
+		ExtremisPlateArsenal.initialize();
 		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> !(e instanceof ServerPlayer p
 				&& EraFourGodkiller.drinksLightning(p, source)));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -37,6 +38,7 @@ public final class EraFourCommon {
 			EraFourHold.forget(p);
 			EraFourExtremis.forget(p);
 			ExtremisArsenal.forget(p);
+			ExtremisPlateArsenal.forget(p);
 			EraFourBleedingEdge.forget(p);
 			EraFourEndoSym.forget(p);
 			EndoSymArsenal.forget(p);
@@ -51,6 +53,7 @@ public final class EraFourCommon {
 		EraFourHold.clear();
 		EraFourExtremis.clear();
 		ExtremisArsenal.clear();
+		ExtremisPlateArsenal.clear();
 		EraFourBleedingEdge.clear();
 		EraFourEndoSym.clear();
 		EndoSymArsenal.clear();
