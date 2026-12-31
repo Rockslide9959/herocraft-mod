@@ -355,6 +355,8 @@ public class IronManSentryEntity extends Entity {
 	private static final EntityDataAccessor<Integer> DOWN = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.INT);
 	/** It bends down to one that lies there, or to set it on its platform. */
 	private static final EntityDataAccessor<Boolean> REACHING = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
+	/** v0.18.11 (user): down on one knee with its palm on somebody who is knocked down. */
+	private static final EntityDataAccessor<Boolean> KNEELING = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	/** The platform it is being set on. */
 	private static final EntityDataAccessor<Optional<BlockPos>> RACK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
 	@SuppressWarnings("unchecked")
@@ -1508,6 +1510,51 @@ public class IronManSentryEntity extends Entity {
 		getEntityData().set(REACHING, on);
 	}
 
+	/** Either side: on one knee beside somebody who is down. */
+	public boolean kneeling() {
+		return getEntityData().get(KNEELING);
+	}
+
+	void kneeling(boolean on) {
+		if (kneeling() != on) {
+			getEntityData().set(KNEELING, on);
+		}
+	}
+
+	void turnTo(float yaw) {
+		setYRot(Mth.approachDegrees(getYRot(), yaw, 12f));
+		setYHeadRot(getYRot());
+		setYBodyRot(getYRot());
+	}
+
+	private static final String REVIVE_AT = "projecthero_revive_again_at";
+
+	/** The game time from which it can get somebody up again (kept on its chestplate, so that a platform changes nothing). */
+	public long reviveAgainAt() {
+		var data = stacks[1].get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+		return data == null || !data.contains(REVIVE_AT) ? 0L : data.copyTag().getLong(REVIVE_AT);
+	}
+
+	public void reviveAgainAt(long time) {
+		if (!stacks[1].isEmpty()) {
+			net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stacks[1], tag -> tag.putLong(REVIVE_AT, time));
+		}
+	}
+
+	/** Standing about, or on its way to its owner: that can wait when they are down. */
+	boolean canDropForRevive() {
+		return !busy() && (phase == PHASE_IDLE || phase == PHASE_RESCUE || phase == PHASE_CATCH || phase == PHASE_ARRIVE);
+	}
+
+	void dropForRevive() {
+		if (phase == PHASE_ARRIVE) {
+			breakOff(null);
+		} else if (phase != PHASE_IDLE) {
+			setOpen(false);
+			setPhase(PHASE_IDLE);
+		}
+	}
+
 	public Optional<BlockPos> rackAt() {
 		return getEntityData().get(RACK);
 	}
@@ -1549,6 +1596,7 @@ public class IronManSentryEntity extends Entity {
 	public void goDown(int kind, long party) {
 		ejectPassengers(); // (what it carried falls beside it)
 		reaching(false);
+		kneeling(false);
 		setPhase(PHASE_DOWN);
 		command = null;
 		target = null;
@@ -1653,6 +1701,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	void endDuty() {
+		kneeling(false);
 		duty = null;
 	}
 
@@ -1668,6 +1717,7 @@ public class IronManSentryEntity extends Entity {
 	/** Off on {@code d}, for {@code cost} of its charge; whatever it was doing is over. */
 	public void giveDuty(SentryDuty d, float cost) {
 		setOff(false);
+		kneeling(false);
 		charge(-IronManEnergy.capacity(suitId()) * cost);
 		command = null;
 		fromDock = null;
@@ -2425,6 +2475,7 @@ public class IronManSentryEntity extends Entity {
 		builder.define(WAITING, false);
 		builder.define(DOWN, 0);
 		builder.define(REACHING, false);
+		builder.define(KNEELING, false);
 		builder.define(RACK, Optional.empty());
 	}
 
@@ -2452,6 +2503,9 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: only somebody with no suit on is rescued or caught (a Hulkbuster V2 could close round another suit). */
 	private boolean canRescue(ServerPlayer p) {
+		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)) {
+			return false; // (they are helped up first: SentryRevive)
+		}
 		if (swap && IronManArmor.wearingAnyIronMan(p)) {
 			return p.level() == level() && !broken() && SuitSwap.canLeave(p); // v0.18.11 (user): what they wear comes off for it
 		}
@@ -2586,6 +2640,9 @@ public class IronManSentryEntity extends Entity {
 		ServerPlayer owner = level() instanceof ServerLevel sl ? owner(sl) : null;
 		if (!broken() || phase != PHASE_IDLE && (fall == null || !fall.rests()) || !isOwner(p) && (owner == null || !com.projecthero.mod.squad.Squads.areAllies(owner, p))) {
 			return false;
+		}
+		if (com.projecthero.mod.ironman.HulkbusterHealth.refusesRepairs(p)) {
+			return true; // (user) no repairs out of a Hulkbuster; it has said so
 		}
 		float max = IronManEnergy.maxIntegrity(suitId());
 		setIntegrity(Math.min(max, iron.is(net.minecraft.world.item.Items.IRON_BLOCK) ? com.projecthero.mod.ironman.crate.StandingSuitEntity.BLOCK_REPAIR
@@ -3337,7 +3394,10 @@ public class IronManSentryEntity extends Entity {
 		if (fromDock != null && goBackToRack(level, owner)) {
 			return;
 		}
-		if (owner != null && tickCount % 40 == 0 && fromDock == null && powered() && !isOpen() && Math.min(energy(), reactorCharge())
+		if (kneeling() && !powered()) {
+			kneeling(false);
+		}
+		if (owner != null && tickCount % 40 == 0 && fromDock == null && (duty == null || duty.job() != SentryDuty.Job.REVIVE) && powered() && !isOpen() && Math.min(energy(), reactorCharge())
 				< IronManEnergy.capacity(suitId()) * com.projecthero.mod.ironman.suit.SuitWarnings.LOW && com.projecthero.mod.ironman.suit.SuitErrands.goHomeLow(owner, this)) {
 			return; // v0.18.11 (user): to its platform, to charge
 		}
@@ -3628,11 +3688,12 @@ public class IronManSentryEntity extends Entity {
 		return on.distanceTo(way.scale(t)) > 0.45 || Math.abs(owner.getY() - stepFrom.y) > 0.3;
 	}
 
-	/** The step-in / close-in can't finish (owner gone, died, put something else on): the suit just stays open. */
+	/** The step-in / close-in can't finish (owner gone, died, put something else on): the suit just stays open, one that was called in shuts. */
 	private void abandonStep(ServerPlayer owner) {
 		if (walkIn) {
 			walkIn = false;
 			calledIn = false;
+			setOpen(false); // (it opened for this only)
 		}
 		climbedIn = false;
 		if (owner != null && owner.getVehicle() == this) {
@@ -3881,7 +3942,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11 (user): down in front of them with its back open, and they stand still with nobody after them: they walk in. False = it goes on to them. */
 	private boolean letWalkIn(ServerPlayer owner) {
-		if (walkRefused || swap || emergency || !calledIn || ownerStill < SentryFlyOn.COME_TICKS - 2 || !canWrap(owner) || hulkbuster() || outer()
+		if (!hasPlates() || walkRefused || swap || emergency || !calledIn || ownerStill < SentryFlyOn.COME_TICKS - 2 || !canWrap(owner) || hulkbuster() || outer()
 				|| Math.abs(Mth.wrapDegrees(owner.getYRot() - getYRot())) > 30f || Math.abs(getY() - owner.getY()) > 0.1
 				|| !level().noCollision(this) || level().noCollision(this, getBoundingBox().move(0, -0.2, 0))) {
 			return false;
@@ -5075,9 +5136,10 @@ public class IronManSentryEntity extends Entity {
 			flyTowards(spot.add(0, over, 0), Math.min(1.2, 0.35 + dist * 0.07));
 			return;
 		}
-		if (dist > FOLLOW_START || (walking && dist > FOLLOW_STOP)) {
+		Vec3 clear = dist > 1.2 ? outOfDoorway(owner) : null;
+		if (dist > FOLLOW_START || clear != null || (walking && dist > FOLLOW_STOP)) {
 			walking = true;
-			Vec3 dir = owner.position().subtract(position()).multiply(1, 0, 1);
+			Vec3 dir = clear != null ? clear : owner.position().subtract(position()).multiply(1, 0, 1);
 			Vec3 want = dir.lengthSqr() < 1.0e-4 ? Vec3.ZERO : dir.normalize().scale(WALK_SPEED);
 			Vec3 before = position();
 			walk(want);
@@ -5097,6 +5159,26 @@ public class IronManSentryEntity extends Entity {
 				faceTowards(owner.position());
 			}
 		}
+	}
+
+	/** v0.18.11: it never stops in a doorway, or the door couldn't shut behind it: the way straight through, to {@code owner}'s side. Null = it stands in none. */
+	private Vec3 outOfDoorway(ServerPlayer owner) {
+		var box = getBoundingBox().inflate(0.06, 0, 0.06);
+		for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(box.minX, getY() + 0.1, box.minZ), BlockPos.containing(box.maxX, getY() + 0.1, box.maxZ))) {
+			var s = level().getBlockState(q);
+			boolean door = s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+			if (!door && !(s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) || !s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN)) {
+				continue;
+			}
+			var axis = s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getAxis();
+			double mid = q.get(axis) + 0.5, side = owner.position().get(axis) - mid;
+			if (Math.abs(side) < 0.9) { // (they stand in it themselves)
+				side = position().get(axis) - mid;
+			}
+			double to = side < 0 ? -1 : 1;
+			return axis == net.minecraft.core.Direction.Axis.X ? new Vec3(to, 0, 0) : new Vec3(0, 0, to);
+		}
+		return null;
 	}
 
 	private void teleportNear(ServerLevel level, ServerPlayer owner) {
@@ -7180,8 +7262,16 @@ public class IronManSentryEntity extends Entity {
 		return SentryPlates.at(i, plateFrom[i], plateOpening, clock, plateBack, plateLead, catching());
 	}
 
+	/** v0.18.11 (user): nanotech never opens (a second or an old Mk XVIII can still stand here); its wearer just steps in and out. */
+	public boolean hasPlates() {
+		return !com.projecthero.mod.ironman.suit.EraFour.nano(suitId());
+	}
+
 	/** Client: is any plate off its seat? */
 	public boolean platesMoving() {
+		if (!hasPlates()) {
+			return false;
+		}
 		if (plateOpening) {
 			return true;
 		}
@@ -7198,7 +7288,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: how far open plate {@code i} is ({@link SentryPlates}), 0 shut .. 1 open. */
 	public float plate(int i, float partialTick) {
-		return plateAt(i, plateClock - plateRate * (1f - partialTick));
+		return hasPlates() ? plateAt(i, plateClock - plateRate * (1f - partialTick)) : 0f;
 	}
 
 	/** Client: how far moving air pushes its open plates round (degrees). */
@@ -7232,7 +7322,7 @@ public class IronManSentryEntity extends Entity {
 	private boolean film(float[] w) {
 		int kind = stepKind(), move = -1;
 		float t = 0f, age = stepAge(1f);
-		if (!hulkbuster() && !outer() && !fallen() && !wrecked() && !risingOffPet() && !overPet()) {
+		if (hasPlates() && !hulkbuster() && !outer() && !fallen() && !wrecked() && !risingOffPet() && !overPet()) {
 			if (outMove >= 0) {
 				move = outMove;
 				t = outTime(1f);
@@ -7417,6 +7507,19 @@ public class IronManSentryEntity extends Entity {
 			w[P_LARM_Z] = -3f;
 			w[P_LEAN] = 8f;
 			w[P_BOB] = -0.04f;
+			flourish = 0;
+		} else if (kneeling()) {
+			// v0.18.11 (user): on one knee beside them, a palm on their chest, looking down at them
+			kneel = 0;
+			w[P_RLEG_X] = 62f;
+			w[P_LLEG_X] = -58f;
+			w[P_LEAN] = 30f;
+			w[P_RARM_X] = -58f + breath * 2f;
+			w[P_RARM_Y] = -10f;
+			w[P_LARM_X] = -26f;
+			w[P_LARM_Z] = -8f;
+			w[P_BOB] = -0.5f;
+			w[P_HEAD_X] = 26f;
 			flourish = 0;
 		} else if (kneel > 0) {
 			// v0.18.11 (user): down hard: one knee and one fist on the ground, the other arm back, then the head comes up

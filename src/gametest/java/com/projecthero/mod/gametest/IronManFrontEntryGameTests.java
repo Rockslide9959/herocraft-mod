@@ -387,4 +387,20 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 			h.succeed();
 		});
 	}
+
+	/** v0.18.11 (user): a nanotech suit never opens, not even one that is kept as an ordinary standing suit; every plate suit does. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void nanotechHasNoPlates(GameTestHelper h) {
+		for (String[] c : new String[][] { { "mark_18", "" }, { "mark_11", "plates" }, { "mark_2", "plates" } }) {
+			var tag = new net.minecraft.nbt.CompoundTag();
+			IronManSentryEntity s = com.projecthero.mod.ironman.entity.IronManEntityTypes.SENTRY.create(h.getLevel());
+			s.saveWithoutId(tag);
+			tag.putString("Suit", c[0]);
+			s.load(tag);
+			h.assertTrue(c[0].equals(s.suitId()), "it is a " + c[0] + ": " + s.suitId());
+			h.assertTrue(s.hasPlates() == !c[1].isEmpty(), c[0] + " opens: " + s.hasPlates());
+			s.discard();
+		}
+		h.succeed();
+	}
 }

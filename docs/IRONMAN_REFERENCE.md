@@ -6166,6 +6166,11 @@ All of it in `ironman/entity`: `IronManSentryEntity`, `SentryBody`, `SentryGuard
   and in the air, and `FlightDoors` shuts them behind it. The planner counts such a door as 6 blocks of detour (`FlightGrid.HINGE`), so a real opening nearby still wins. Glass panes,
   leaves, webs and plants as for the Micro-Repeater parts. When it has really looked and found no way (5 to 10 s), it hops: gone in a puff of its thrusters, back on the nearest free
   spot by its owner (`openNear`, `hop`), once a call; the same home, back to its post and after a lend. Whole suits are never refused as shut in; loose parts still are.
+* **Getting people up** (`SentryRevive`, job `SentryDuty.Job.REVIVE`): `SquadKnockdown.wouldKnock` also says yes if a suit can help: the owner's own in Stay or Defense within
+  32 blocks, or any suit at a running House Party within 64 for its owner and their squadmates. Needs: 25% charge, powered, not broken, closed, no Hulkbuster, 5 minutes since its last time
+  (a time on its chestplate, so racking it changes nothing), and an owner whose powers are not off. Nearest first, one for each who is down. It drops what it does (not a carry or a
+  fetch), flies to a spot beside them (doors as ever; no way = it hops; no room = just outside the gap, up to 6 blocks), kneels, and counts as one reviver: 600 units at 6 a tick.
+  It pays the 25% when they are up, and goes back to the party, its post, or rests there. If it breaks, another one goes. Tests: `IronManSuitReviveGameTests`.
 * **Charge**: every suit with modes stands on its real reactor (the Mk VI to IX were always full before). Empty to full in 360 s in Stay and Defense, 300 s powered down, nothing
   in the air. A shot costs 0.3%, a second of flight 0.1%. No mode costs anything by itself.
 

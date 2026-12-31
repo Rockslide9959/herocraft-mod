@@ -151,6 +151,14 @@ public final class SquadKnockdownClient {
 			frac = (giveUpHeld + (giveUpSent ? 0.0f : partial)) / SquadKnockdown.GIVE_UP_TICKS;
 			green = false;
 		}
+		if (knocked && live && hud.mode() == SquadKnockdownHudPayload.MODE_KNOCKED && hud.progress() == 0 && !hud.name().isEmpty()) {
+			// v0.18.11 (user): an Iron Man suit is on its way
+			for (net.minecraft.util.FormattedCharSequence line : client.font.split(Component.translatable("projecthero.knockdown.suit_coming", hud.name()), BAR_W)) {
+				g.drawString(client.font, line, (g.guiWidth() - client.font.width(line)) / 2, y, 0x7FE9FF, true);
+				y += client.font.lineHeight + 1;
+			}
+			y += 3;
+		}
 		if (label == null) {
 			return;
 		}

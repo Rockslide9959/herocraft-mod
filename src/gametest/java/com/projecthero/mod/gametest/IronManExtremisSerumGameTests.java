@@ -153,13 +153,50 @@ public class IronManExtremisSerumGameTests implements FabricGameTest {
 		Extremis.give(p);
 		h.assertTrue(SuitDefence.resistance(p, SUIT) == 4 && Extremis.outgoing(p) == Extremis.DAMAGE && Extremis.flight(p, SUIT) > 1.0, "all of it with it");
 		p.setHealth(100f);
-		integrity(p, 1000f);
 		second(p, 3);
-		h.assertTrue(p.getHealth() >= 102.9f && IronManEnergy.integrity(p, SUIT) >= 1000f + 3 * Extremis.REPAIR_FIGHT - 0.5f, "healed and mended: " + p.getHealth() + " " + IronManEnergy.integrity(p, SUIT));
+		h.assertTrue(p.getHealth() >= 102.9f, "healed: " + p.getHealth());
 		pick(p, ArmourySpec.W_X_STORM);
 		tap(p, AbilitySlot.SLOT_5, false);
 		h.assertTrue(SuitDefence.resistance(p, SUIT) == ExtremisArsenal.INNER_RESISTANCE, "but not with the plates out");
 		done(h, p);
+	}
+
+	/** User: "make it only able to heal itself back up to 60% max please, and make it only heal 1% every 3.5 seconds please". */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theSuitMendsOnePercentEveryThreeAndAHalfSecondsUpToSixty(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		float max = IronManEnergy.maxIntegrity(SUIT);
+		integrity(p, max * 0.3f);
+		mendTicks(p, 140);
+		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), max * 0.3f), "nothing without the virus");
+		Extremis.give(p);
+		mendTicks(p, 69);
+		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), max * 0.3f), "nothing before 3.5 seconds: " + IronManEnergy.integrity(p, SUIT));
+		mendTicks(p, 70);
+		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), max * 0.31f), "1% out of a fight: " + IronManEnergy.integrity(p, SUIT));
+		com.projecthero.mod.ironman.IronManIntegrity.markCombat(p);
+		mendTicks(p, 140);
+		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), max * 0.33f), "the same in a fight: " + IronManEnergy.integrity(p, SUIT));
+		integrity(p, max * 0.595f);
+		mendTicks(p, 210);
+		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), max * 0.6f), "up to 60% and no further: " + IronManEnergy.integrity(p, SUIT));
+		integrity(p, max * 0.8f);
+		mendTicks(p, 210);
+		h.assertTrue(near(IronManEnergy.integrity(p, SUIT), max * 0.8f), "above 60% it stays as it is: " + IronManEnergy.integrity(p, SUIT));
+		done(h, p);
+	}
+
+	private static boolean near(float a, float b) {
+		return Math.abs(a - b) < 0.5f;
+	}
+
+	/** {@code n} ticks of the virus, counted from a fresh 3.5 seconds. */
+	private static void mendTicks(ServerPlayer p, int n) {
+		p.tickCount = Extremis.REPAIR_EVERY * 100;
+		for (int i = 0; i < n; i++) {
+			p.tickCount++;
+			Extremis.tick(p);
+		}
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
