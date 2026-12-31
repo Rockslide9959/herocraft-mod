@@ -627,7 +627,7 @@ public class UpgradeClient implements AlienClientKit {
 		if ((Omnitrix.state(p).kitFlags & UpgradeKit.F_SLIDE) != 0) {
 			return; // the puddle has its own glints and drips (UpgradeFx)
 		}
-		if (r.nextInt(8) == 0) {
+		if (r.nextInt(8) == 0 && !com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.suitKind(com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.kindOf(p))) { // (v0.18.11: in a suit they would drip past his eyes)
 			p.level().addParticle(DRIP, p.getX() + (r.nextDouble() - 0.5) * 0.5, p.getY() + r.nextDouble() * p.getBbHeight() * 0.8,
 					p.getZ() + (r.nextDouble() - 0.5) * 0.5, 0, -0.05, 0);
 		}

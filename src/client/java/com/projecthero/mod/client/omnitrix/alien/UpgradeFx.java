@@ -403,7 +403,7 @@ public final class UpgradeFx {
 				level.addParticle(k % 3 == 0 ? SPARK : METAL, pl.getX() + Math.cos(a) * 0.3, pl.getY() + 0.1 + r.nextDouble() * 0.6, pl.getZ() + Math.sin(a) * 0.3,
 						Math.cos(a) * 0.08, 0.02, Math.sin(a) * 0.08);
 			}
-		} else if (anim == UpgradeKit.ANIM_EMP) {
+		} else if (anim == UpgradeKit.ANIM_EMP && !(firstPersonView(pl) && com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.inside(pl))) {
 			for (int k = 0; k < 40; k++) {
 				double a = r.nextDouble() * Math.PI * 2;
 				double s = 0.5 + r.nextDouble() * 0.6;

@@ -1564,8 +1564,13 @@ public final class UpgradeKit extends AlienKit {
 		putTimers(p, T_MERGE_KIND, m.kind().ordinal() + 1L, T_MERGE_ENT, ent, T_MERGE_X, bp == null ? 0L : encode(bp.getX()),
 				T_MERGE_Y, bp == null ? 0L : encode(bp.getY()), T_MERGE_Z, bp == null ? 0L : encode(bp.getZ()), T_MERGE_AT, p.level().getGameTime(),
 				T_MERGE_VARIANT, variant);
-		l.sendParticles(SPARK, at.x, at.y, at.z, 24, 0.5, 0.5, 0.5, 0.0);
-		l.sendParticles(METAL, at.x, at.y, at.z, 16, 0.4, 0.4, 0.4, 0.0);
+		if (UpgradeSuits.suitKind(m.kind())) {
+			UpgradeSuits.burst(p, SPARK, at, 24, 0.5, 0.5, 0.0);
+			UpgradeSuits.burst(p, METAL, at, 16, 0.4, 0.4, 0.0);
+		} else {
+			l.sendParticles(SPARK, at.x, at.y, at.z, 24, 0.5, 0.5, 0.5, 0.0);
+			l.sendParticles(METAL, at.x, at.y, at.z, 16, 0.4, 0.4, 0.4, 0.0);
+		}
 		OmnitrixSounds.play(l, at, SND_MERGE, 1.1f, 1.0f);
 		p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.upgrade.merged." + m.kind().name().toLowerCase(java.util.Locale.ROOT))
 				.withStyle(ChatFormatting.GREEN), true);
@@ -1588,7 +1593,7 @@ public final class UpgradeKit extends AlienKit {
 		UpgradeMachines.release(p, level(p));
 		if (m != null && UpgradeSuits.suitKind(m.kind())) {
 			UpgradeSuits.end(this, p, m, suitCharge);
-			level(p).sendParticles(METAL, p.getX(), p.getY() + 1, p.getZ(), 18, 0.4, 0.6, 0.4, 0.0);
+			UpgradeSuits.burst(p, METAL, p.position().add(0, 1, 0), 18, 0.4, 0.6, 0.0);
 		}
 		if (m != null && m.pos() != null && !m.kind().stored()) {
 			Vec3 c = Vec3.atCenterOf(m.pos());

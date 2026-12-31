@@ -249,6 +249,16 @@ public final class UpgradeSuits {
 		return new Vec3(0.0, vehicle.getEyeHeight() - passenger.getEyeHeight() + passenger.getVehicleAttachmentPoint(vehicle).y, 0.0);
 	}
 
+	/** Particles for everybody but {@code p}: he is in the middle of them, and they would cover his view. */
+	static void burst(ServerPlayer p, net.minecraft.core.particles.ParticleOptions what, Vec3 at, int count, double wide, double high, double speed) {
+		ServerLevel l = (ServerLevel) p.level();
+		for (ServerPlayer o : l.players()) {
+			if (o != p) {
+				l.sendParticles(o, what, false, at.x, at.y, at.z, count, wide, high, wide, speed);
+			}
+		}
+	}
+
 	// ---------------------------------------------------------------- going in
 
 	private static void tell(@Nullable ServerPlayer p, ChatFormatting colour, String key, Object... args) {
@@ -635,14 +645,32 @@ public final class UpgradeSuits {
 			}
 		} else {
 			UpgradeKit.ALLY_HOSTS.remove(m.ally(), p.getUUID());
-			Entity host = p.getVehicle();
-			if (host != null && host.getUUID().equals(m.ally())) {
+			Entity host = p.level() instanceof ServerLevel l ? l.getEntity(m.entityId()) : null;
+			if (p.getVehicle() != null && p.getVehicle().getUUID().equals(m.ally())) {
 				p.stopRiding();
+			}
+			if (host != null && p.isAlive() && !p.hasDisconnected() && p.position().distanceToSqr(host.position()) < 25) {
+				beside(p, host);
 			}
 		}
 		p.resetFallDistance();
 		if (p.isAlive() && !p.onGround()) {
 			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, false, false, false));
+		}
+	}
+
+	/** He steps out next to whoever wears the suit (in front first), not onto their head; with no room round them he stays where he got off. */
+	private static void beside(ServerPlayer p, Entity host) {
+		ServerLevel l = (ServerLevel) p.level();
+		double far = host.getBbWidth() * 0.5 + 0.9;
+		for (float turn : new float[] { 0f, 45f, -45f, 90f, -90f, 180f }) {
+			Vec3 out = host.position().add(Vec3.directionFromRotation(0f, host.getYRot() + turn).scale(far));
+			Vec3 eye = host.position().add(0, 0.9, 0);
+			boolean wall = l.clip(new ClipContext(eye, out.add(0, 0.9, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS;
+			if (!wall && l.noBlockCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(out).deflate(0.02))) {
+				p.teleportTo(out.x, out.y, out.z);
+				return;
+			}
 		}
 	}
 
@@ -773,7 +801,7 @@ public final class UpgradeSuits {
 		repair(p.getVehicle(), PULSE_REPAIR);
 		kit.anim(p, UpgradeKit.ANIM_REPAIR);
 		Entity host = p.getVehicle();
-		((ServerLevel) p.level()).sendParticles(UpgradeKit.SPARK, host.getX(), host.getY() + host.getBbHeight() * 0.6, host.getZ(), 24, 0.35, 0.5, 0.35, 0.0);
+		burst(p, UpgradeKit.SPARK, host.position().add(0, host.getBbHeight() * 0.6, 0), 24, 0.35, 0.5, 0.0);
 		OmnitrixSounds.play((ServerLevel) p.level(), p.position(), UpgradeKit.SND_TAKEOVER, 0.8f, 1.2f);
 		tell(host instanceof ServerPlayer w ? w : null, ChatFormatting.GREEN, "suit_mended", p.getDisplayName());
 		return true;
@@ -793,7 +821,7 @@ public final class UpgradeSuits {
 				kit.shortOut(p, e, 60, machine ? EMP_DAMAGE / 2f : EMP_DAMAGE);
 			}
 		}
-		l.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 16, 2.5, 1.2, 2.5, 0.4);
+		burst(p, ParticleTypes.ELECTRIC_SPARK, c, 16, 2.5, 1.2, 0.4);
 		OmnitrixSounds.play(l, c, UpgradeKit.SND_EMP, 1.2f, 1.0f);
 		return true;
 	}

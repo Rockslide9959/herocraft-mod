@@ -191,6 +191,7 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 	}
 
 	private static void wear(ServerPlayer p, String suit) {
+		p.getInventory().clearContent();
 		TonyStark.grant(p);
 		TonyStark.unlockTech(p, 99);
 		for (int i = 0; i < 4; i++) {
@@ -274,7 +275,7 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 				p.setGameMode(GameType.SPECTATOR);
 				p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + 13, 180f, 0f);
 				for (int i = 0; i < all.length; i++) {
-					double x = i < 5 ? (i - 2) * 1.9 : i < 9 ? (i - 6.5) * 1.9 : (i - 9.5) * 5, z = i < 5 ? 0 : i < 9 ? -60 : -30;
+					double x = i < 5 ? (i - 2) * 1.9 : i < 9 ? (i - 6.5) * 3.6 : (i - 9.5) * 5, z = i < 5 ? 0 : i < 9 ? -60 : -30;
 					Vec3 at = o.add(x, 0, z);
 					ServerPlayer h = fake("Host" + i, at, 0f);
 					wear(h, all[i]);
@@ -284,15 +285,15 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 		String[] names = { "five", "more", "big" };
 		double[] zs = { 0, -60, -30 };
 		for (int k = 0; k < 3; k++) {
-			int kk = k, s = t0 + 60 + k * 50;
+			int kk = k, s = t0 + 140 + k * 50;
 			at(s, () -> {
-				double z = zs[kk], d = kk == 2 ? 9 : 5.6;
+				double z = zs[kk], d = kk == 2 ? 9 : kk == 1 ? 8.5 : 5.6;
 				cam(0, kk == 2 ? 2.2 : 1.5, z + d, 0, kk == 2 ? 1.7 : 0.95, z);
 				server(p -> p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + z + 13, 180f, 0f));
 			});
 			shot(s + 40, "before_" + names[k]);
 		}
-		int m = t0 + 220;
+		int m = t0 + 300;
 		for (int i = 0; i < all.length; i++) {
 			int n = i;
 			at(m + i * 2, () -> server(p -> {
@@ -311,7 +312,7 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 		for (int k = 0; k < 3; k++) {
 			int kk = k, s = e + k * 50;
 			at(s, () -> {
-				double z = zs[kk], d = kk == 2 ? 9 : 5.6;
+				double z = zs[kk], d = kk == 2 ? 9 : kk == 1 ? 8.5 : 5.6;
 				cam(0, kk == 2 ? 2.2 : 1.5, z + d, 0, kk == 2 ? 1.7 : 0.95, z);
 				server(p -> p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + z + 13, 180f, 0f));
 			});
@@ -403,7 +404,7 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 			for (EquipmentSlot x : SLOTS) {
 				p.setItemSlot(x, ItemStack.EMPTY);
 			}
-			TonyStark.setActiveSuit(p, "");
+			TonyStark.revoke(p);
 		}));
 		return s + 450;
 	}
@@ -419,6 +420,8 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 				host = fake("Tony", o, 0f);
 				wear(host, "mark_vii");
 				place(p, o.add(5, 0, 5), 180f);
+				TonyStark.revoke(p); // one Primary power at a time
+				p.getInventory().clearContent();
 				become(p);
 			});
 		});
@@ -501,6 +504,7 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 				var n = Omnitrix.state(p).copy();
 				n.rechargeUntil = 0;
 				Omnitrix.save(p, n);
+				p.getInventory().clearContent();
 				become(p);
 				for (int i = 0; i < 4; i++) {
 					husk(p.serverLevel(), o.add(-1.5 + i, 0, 9), 180f);

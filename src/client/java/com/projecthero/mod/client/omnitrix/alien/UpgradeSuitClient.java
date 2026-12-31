@@ -18,7 +18,7 @@ import com.projecthero.mod.ironman.crate.StandingSuitEntity;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
-import com.projecthero.mod.item.armor.SuperheroArmorItem;
+import com.projecthero.mod.armor.SuperheroArmorItem;
 import com.projecthero.mod.omnitrix.Omnitrix;
 import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeKit;
 import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits;
@@ -68,6 +68,8 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 public final class UpgradeSuitClient {
 	/** Ticks to run over a suit, and to run off it. */
 	private static final float ON = 26f, OFF = 16f;
+	/** Ticks he himself is still seen, on his way in. */
+	private static final int POUR = 5;
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	/** Entity id -> the last tick he was in the suit it wears. */
 	private static final Map<Integer, Long> LAST = new HashMap<>();
@@ -136,8 +138,11 @@ public final class UpgradeSuitClient {
 		return last == null ? 0f : Mth.clamp(1f - (now - last) / OFF, 0f, 1f);
 	}
 
-	/** Through his own eyes: the head he sits in isn't drawn. */
+	/** Not drawn: he himself once he has poured into a worn suit (nor his name), and through his own eyes the head he sits in. */
 	public static boolean hides(Entity e) {
+		if (e instanceof Player up && UpgradeSuits.inside(up)) {
+			return up.level().getGameTime() - UpgradeSuits.since(up) >= POUR;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		return mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() instanceof Player p && UpgradeSuits.inside(p) && p.getVehicle() == e;
 	}
@@ -355,8 +360,8 @@ public final class UpgradeSuitClient {
 			return;
 		}
 		float c = UpgradeSuits.charge(up);
-		int w = 120, colour = c < UpgradeSuits.NEEDED ? 0xFFFF5A3C : 0xFF72D12E;
-		com.projecthero.mod.client.gui.VanillaHud.meter(g, g.guiWidth() / 2 - w / 2, g.guiHeight() / 2 + 30, w, Component.translatable("hud.projecthero.omnitrix.upgrade.host"),
+		int w = 110, colour = c < UpgradeSuits.NEEDED ? 0xFFFF5A3C : 0xFF72D12E;
+		com.projecthero.mod.client.gui.VanillaHud.meter(g, g.guiWidth() - w - 5, g.guiHeight() - 40, w, Component.translatable("hud.projecthero.omnitrix.upgrade.host"),
 				c / UpgradeSuits.FULL, colour, Mth.ceil(c) + "%", colour);
 	}
 }
