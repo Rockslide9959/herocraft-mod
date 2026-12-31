@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.city.CityDamageTracker;
 import com.projecthero.mod.city.CitySavedData;
+import com.projecthero.mod.city.cars.CarPark;
 import com.projecthero.mod.city.lair.Lairs;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -34,7 +35,11 @@ public final class CityRenewal {
 	record Change(int x, int y, int z, BlockState was, boolean open, BlockState now, CompoundTag data) {
 	}
 
-	private record Work(ResourceKey<Level> level, CityPlan plan, ChunkPos chunk, List<Change> changes) {
+	private record Work(ResourceKey<Level> level, CityPlan plan, ChunkPos chunk, Changes changes) {
+	}
+
+	/** All cells that differ, and the cars of blocks (perhaps partly in the next chunk) that real ones take the place of. */
+	record Changes(List<Change> cells, List<ChunkCanvas.Car> cars) {
 	}
 
 	private static final long BUDGET = 2_000_000L;
@@ -83,11 +88,11 @@ public final class CityRenewal {
 	}
 
 	/** What is different between the City as it was drawn at {@code look} and now. */
-	private static List<Change> changes(CityPlan plan, ChunkPos at, int[] natural, int look) {
+	private static Changes changes(CityPlan plan, ChunkPos at, int[] natural, int look) {
 		return changes(plan, at, natural, look, CityLook.NOW);
 	}
 
-	static List<Change> changes(CityPlan plan, ChunkPos at, int[] natural, int look, int to) {
+	static Changes changes(CityPlan plan, ChunkPos at, int[] natural, int look, int to) {
 		ChunkCanvas old = CityLook.as(look, () -> CityPainter.paint(plan, at.x, at.z, natural));
 		BlockState[] now = old.cells.clone();
 		ChunkCanvas before = old;
@@ -110,7 +115,7 @@ public final class CityRenewal {
 				out.add(new Change((at.x << 4) + (i & 15), y, (at.z << 4) + (i >> 4 & 15), a, open, b, b == before.cells[i] ? before.data.get(i) : null));
 			}
 		}
-		return out;
+		return new Changes(out, look < CityLook.CARS ? before.cars : List.of());
 	}
 
 	/** With the doors, only what stood in the way goes and doors move: nobody finds a new bed in the house they live in. */
@@ -132,7 +137,8 @@ public final class CityRenewal {
 			return; // (gone again: next time it loads)
 		}
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-		for (Change c : w.changes) {
+		List<Change> cells = w.changes.cells;
+		for (Change c : cells) {
 			if (Lairs.covers(level, p.set(c.x, c.y, c.z))) {
 				return; // a hidden base is in here for now, and puts back what it found: later
 			}
@@ -140,7 +146,21 @@ public final class CityRenewal {
 		CitySavedData data = CitySavedData.get(level);
 		long city = w.plan.id();
 		CityDamageTracker.suppressed(() -> {
-			for (Change c : w.changes) {
+			for (ChunkCanvas.Car car : w.changes.cars) {
+				if (theirs(level, data, city, car, cells)) {
+					cells.removeIf(c -> car.covers(c.x, c.y, c.z)); // somebody built on this one: it stays
+					continue;
+				}
+				cells.forEach(c -> {
+					if (car.covers(c.x, c.y, c.z)) {
+						data.removeDamage(city, new BlockPos(c.x, c.y, c.z));
+					}
+				});
+				if (car.x() >> 4 == w.chunk.x && car.z() >> 4 == w.chunk.z) {
+					CarPark.get(level).expect(new BlockPos(car.x(), car.y(), car.z()), car.turn() * 90f, car.kind());
+				}
+			}
+			for (Change c : cells) {
 				p.set(c.x, c.y, c.z);
 				if (data.isByHand(city, p) || !untouched(chunk.getBlockState(p), c)) {
 					continue;
@@ -160,6 +180,24 @@ public final class CityRenewal {
 		});
 		piece.look(CityLook.NOW);
 		chunk.setUnsaved(true);
+	}
+
+	/** Did a player build on this car of blocks, or put something else in its place? */
+	private static boolean theirs(ServerLevel level, CitySavedData data, long city, ChunkCanvas.Car car, List<Change> cells) {
+		for (BlockPos p : BlockPos.betweenClosed(car.x() - car.reach(), car.y(), car.z() - car.reach(), car.x() + car.reach(), car.y() + 3, car.z() + car.reach())) {
+			if (car.covers(p.getX(), p.getY(), p.getZ()) && (data.isByHand(city, p) || data.isOptedOut(city, p))) {
+				return true;
+			}
+		}
+		for (Change c : cells) {
+			if (car.covers(c.x, c.y, c.z)) {
+				BlockState there = level.getBlockState(new BlockPos(c.x, c.y, c.z));
+				if (!there.isAir() && !untouched(there, c)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Chunks waiting to be changed. */

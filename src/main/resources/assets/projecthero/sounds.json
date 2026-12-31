@@ -9868,6 +9868,24 @@
       }
     ]
   },
+  "city.car.horn": {
+    "subtitle": "subtitles.projecthero.city.car.horn",
+    "sounds": [
+      {
+        "name": "projecthero:city/car/horn",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "city.car.engine": {
+    "subtitle": "subtitles.projecthero.city.car.engine",
+    "sounds": [
+      {
+        "name": "projecthero:city/car/engine",
+        "attenuation_distance": 24
+      }
+    ]
+  },
   "city.metro.rolling": {
     "subtitle": "subtitles.projecthero.city.metro.rolling",
     "sounds": [

@@ -23,6 +23,7 @@ public final class CityClient {
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.TYPE, (p, ctx) -> CityOfficeScreen.show(p));
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.Map.TYPE, (p, ctx) -> CityMapTexture.accept(p));
 		MetroClient.initialize(); // the trains
+		CarClient.initialize(); // and the cars
 		CityShiftHud.initialize(); // part 5: jobs for players
 		CityAlertHud.initialize(); // part 7: supervillain attacks
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.city.jobs.JobPayloads.Board.TYPE, (p, ctx) -> JobBoardScreen.show(p));

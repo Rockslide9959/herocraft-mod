@@ -86,16 +86,16 @@ public class MetroTrainRenderer extends EntityRenderer<MetroTrainEntity> {
 
 	private static void body(Boxes o, Boxes i, Boxes bright, int car, int way, float open) {
 		// floor, underframe, bogies
-		i.box(-W, -0.12, -L, W, 0, L, 52, 28);
-		o.box(-W + 0.05, -0.32, -L + 0.05, W - 0.05, -0.12, L - 0.05, 0, 80);
-		o.box(-0.9, -0.55, -1.3, 0.9, -0.32, 1.3, 86, 44);
+		i.tiles(-W, -0.12, -L, W, 0, L, 52, 28, 32, 32);
+		o.tiles(-W + 0.05, -0.32, -L + 0.05, W - 0.05, -0.12, L - 0.05, 0, 80, 32, 36);
+		o.tiles(-0.9, -0.55, -1.3, 0.9, -0.32, 1.3, 86, 44, 32, 16);
 		for (double z : new double[] {-2.85, 2.85}) {
 			o.box(-0.62, -0.7, z - 0.9, 0.62, -0.32, z + 0.9, 86, 44).box(-0.85, -0.62, z - 0.95, -0.79, -0.42, z + 0.95, 86, 44).box(0.79, -0.62, z - 0.95, 0.85, -0.42, z + 0.95, 86, 44);
 		}
 		// roof
-		o.box(-W, 2.3, -L, W, 2.5, L, 122, 28).box(-W + 0.25, 2.5, -L + 0.1, W - 0.25, 2.6, L - 0.1, 122, 28);
+		o.tiles(-W, 2.3, -L, W, 2.5, L, 122, 28, 32, 32).tiles(-W + 0.25, 2.5, -L + 0.1, W - 0.25, 2.6, L - 0.1, 122, 28, 32, 32);
 		o.box(-0.6, 2.6, -2.2, 0.6, 2.74, -0.6, 0, 28).box(-0.6, 2.6, 0.6, 0.6, 2.74, 2.2, 0, 28); // air conditioning
-		i.box(-IN, 2.24, -L + 0.05, IN, 2.3, L - 0.05, 0, 66);
+		i.tiles(-IN, 2.24, -L + 0.05, IN, 2.3, L - 0.05, 0, 66, 144, 11);
 		for (double z = -3.4; z <= 3.5; z += 1.7) {
 			bright.area(-0.35, 2.21, z - 0.55, 0.35, 2.245, z + 0.55, 86, 34, 16, 8);
 		}
@@ -119,7 +119,7 @@ public class MetroTrainRenderer extends EntityRenderer<MetroTrainEntity> {
 			for (double d : new double[] {-2.5, 2.5}) {
 				o.box(x0, 2.05, d - 1, x1, 2.3, d + 1, 0, 16);
 				i.box(n0, 2.05, d - 1, n1, 2.24, d + 1, 0, 66);
-				i.box(s > 0 ? IN - 0.12 : -W, 0, d - 1, s > 0 ? W : -IN + 0.12, 0.012, d + 1, 86, 28);
+				i.tiles(s > 0 ? IN - 0.12 : -W, 0, d - 1, s > 0 ? W : -IN + 0.12, 0.012, d + 1, 86, 28, 16, 4);
 				double slide = s > 0 ? open * 0.94 : 0;
 				double out = s > 0 && open > 0 ? 0.02 : 0; // they run along the outside
 				double q0 = s > 0 ? W - 0.07 + out : -W;
@@ -135,9 +135,9 @@ public class MetroTrainRenderer extends EntityRenderer<MetroTrainEntity> {
 				i.area(a, 0.36, z - 0.42, b, 0.46, z + 0.42, 104, 28, 16, 12);
 				i.area(s > 0 ? b - 0.1 : a, 0.46, z - 0.42, s > 0 ? b : a + 0.1, 0.9, z + 0.42, 104, 28, 16, 12);
 			}
-			i.box(a, 0, -1.4, b, 0.36, 1.4, 86, 44);
+			i.tiles(a, 0, -1.4, b, 0.36, 1.4, 86, 44, 32, 16);
 			for (double z : new double[] {-1.46, 1.42}) { // glass-high end panels and poles
-				i.box(a, 0, z, b, 1.0, z + 0.04, 0, 66);
+				i.area(a, 0, z, b, 1.0, z + 0.04, 0, 66, 8, 11);
 				double x = s > 0 ? a : b;
 				i.box(x - 0.03, 0, z, x + 0.03, 2.24, z + 0.05, 160, 30);
 			}

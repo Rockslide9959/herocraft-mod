@@ -96,7 +96,7 @@ public class CityDoorGameTests implements FabricGameTest {
 		int changed = 0;
 		for (int cx = (p.cx - 160) >> 4; cx < (p.cx + 160) >> 4; cx++) {
 			for (int cz = (p.cz - 160) >> 4; cz < (p.cz + 160) >> 4; cz++) {
-				for (CityRenewal.Change c : CityRenewal.changes(p, new net.minecraft.world.level.ChunkPos(cx, cz), null, 0, CityLook.DOORS)) {
+				for (CityRenewal.Change c : CityRenewal.changes(p, new net.minecraft.world.level.ChunkPos(cx, cz), null, 0, CityLook.DOORS).cells()) {
 					changed++;
 					helper.assertTrue(c.now() == null || c.now().isAir() || c.now().getBlock() instanceof DoorBlock || c.was() != null && c.was().getBlock() instanceof DoorBlock,
 							"puts " + c.now() + " where " + c.was() + " was");

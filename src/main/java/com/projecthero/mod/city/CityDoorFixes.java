@@ -15,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.city.big.TemplateCars;
+import com.projecthero.mod.city.cars.CarPark;
 
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 
@@ -51,7 +53,8 @@ public final class CityDoorFixes {
 	}
 
 	private static final String FILE = "/data/projecthero/city/door_fixes.txt";
-	private static final int LOOK = 1;
+	/** 1: the doors; 2: real vehicles instead of those made of blocks. */
+	private static final int LOOK = 2;
 	/** On a chunk of a template City: the fixes it has had. */
 	public static final AttachmentType<Integer> DONE = AttachmentRegistry.create(ProjectHeroMod.id("city_door_fixes"), b -> b.persistent(Codec.INT));
 	private static final Map<ResourceKey<Level>, LongLinkedOpenHashSet> WAITING = new ConcurrentHashMap<>();
@@ -140,7 +143,9 @@ public final class CityDoorFixes {
 		if (id == null || !id.getPath().startsWith("city/building/")) {
 			return;
 		}
-		for (Fix f : of(id.getPath().substring("city/building/".length()))) {
+		String template = id.getPath().substring("city/building/".length());
+		cars(level, chunk, data, city, piece, template);
+		for (Fix f : of(template)) {
 			BlockPos p = StructureTemplate.transform(f.pos, Mirror.NONE, piece.getRotation(), BlockPos.ZERO).offset(piece.getPosition());
 			if (p.getX() >> 4 != chunk.getPos().x || p.getZ() >> 4 != chunk.getPos().z || data.isByHand(city.id(), p)
 					|| chunk.getBlockState(p).getBlock() != f.was.getBlock()) {
@@ -149,6 +154,35 @@ public final class CityDoorFixes {
 			CityDamageTracker.suppressed(() -> level.setBlock(p, f.now.rotate(piece.getRotation()), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
 			data.removeDamage(city.id(), p);
 		}
+	}
+
+	private static void cars(ServerLevel level, LevelChunk chunk, CitySavedData data, CityArea city, PoolElementStructurePiece piece, String template) {
+		for (TemplateCars.Car car : TemplateCars.of(template)) {
+			Map<BlockPos, BlockState> here = new HashMap<>();
+			boolean theirs = false;
+			for (Map.Entry<BlockPos, BlockState> e : car.blocks().entrySet()) {
+				BlockPos p = place(e.getKey(), piece);
+				theirs |= data.isByHand(city.id(), p) || data.isOptedOut(city.id(), p);
+				if (p.getX() >> 4 == chunk.getPos().x && p.getZ() >> 4 == chunk.getPos().z) {
+					here.put(p, e.getValue());
+					BlockState there = chunk.getBlockState(p);
+					theirs |= !there.isAir() && !there.is(e.getValue().getBlock());
+				}
+			}
+			if (theirs || here.isEmpty()) {
+				continue;
+			}
+			CityDamageTracker.suppressed(() -> here.keySet().forEach(p -> level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
+			here.keySet().forEach(p -> data.removeDamage(city.id(), p));
+			BlockPos at = place(car.at(), piece);
+			if (at.getX() >> 4 == chunk.getPos().x && at.getZ() >> 4 == chunk.getPos().z) {
+				CarPark.get(level).expect(at, piece.getRotation().rotate(car.nose()).toYRot(), car.kind());
+			}
+		}
+	}
+
+	private static BlockPos place(BlockPos p, PoolElementStructurePiece piece) {
+		return StructureTemplate.transform(p, Mirror.NONE, piece.getRotation(), BlockPos.ZERO).offset(piece.getPosition());
 	}
 
 	public static void clearSessionState() {

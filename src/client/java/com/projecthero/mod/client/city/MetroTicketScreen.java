@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
 
 /** The metro's ticket machine: the line map, and buttons for one ticket or five. */
 public class MetroTicketScreen extends Screen {
-	private static final int W = 200;
+	private static final int W = 252;
 	private static final int H = 204;
 	private final BlockPos machine;
 	private Button one;
@@ -38,8 +38,8 @@ public class MetroTicketScreen extends Screen {
 	@Override
 	protected void init() {
 		int y = top() + H - 26;
-		one = addRenderableWidget(Button.builder(Component.translatable("city.projecthero.metro.machine.buy1"), b -> buy(1)).bounds(left() + 6, y, 92, 20).build());
-		five = addRenderableWidget(Button.builder(Component.translatable("city.projecthero.metro.machine.buy5"), b -> buy(5)).bounds(left() + 102, y, 92, 20).build());
+		one = addRenderableWidget(Button.builder(Component.translatable("city.projecthero.metro.machine.buy1"), b -> buy(1)).bounds(left() + 6, y, 118, 20).build());
+		five = addRenderableWidget(Button.builder(Component.translatable("city.projecthero.metro.machine.buy5"), b -> buy(5)).bounds(left() + 128, y, 118, 20).build());
 	}
 
 	private void buy(int n) {
@@ -68,7 +68,8 @@ public class MetroTicketScreen extends Screen {
 		g.fill(x - 1, y - 1, x + W + 1, y + H + 1, 0xFF0C1420);
 		g.fill(x, y, x + W, y + H, 0xFF1D3558);
 		g.fill(x, y, x + W, y + 16, 0xFF2262BE);
-		g.fill(x + 20, y + 20, x + 20 + MetroMapPicture.WIDE, y + 20 + MetroMapPicture.HIGH, 0xFFF2F4F6);
+		int m = x + (W - MetroMapPicture.WIDE) / 2;
+		g.fill(m, y + 20, m + MetroMapPicture.WIDE, y + 20 + MetroMapPicture.HIGH, 0xFFF2F4F6);
 	}
 
 	@Override
@@ -79,7 +80,7 @@ public class MetroTicketScreen extends Screen {
 		g.drawCenteredString(font, title, x + W / 2, y + 4, 0xFFFFFFFF);
 		MetroPayloads.Stop s = MetroClient.at(machine);
 		g.pose().pushPose();
-		g.pose().translate(x + 20, y + 20, 0);
+		g.pose().translate(x + (W - MetroMapPicture.WIDE) / 2, y + 20, 0);
 		MetroMapPicture.draw(new MetroMapPicture.Pen() {
 			@Override
 			public void rect(float a, float b, float w, float h, int colour) {

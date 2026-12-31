@@ -110,6 +110,19 @@ final class Templates {
 				cells[Model.index(f.pos().getX(), f.pos().getY(), f.pos().getZ(), w, d)] = (short) (at + 1);
 			}
 		}
+		if (CityLook.since(CityLook.CARS)) {
+			for (TemplateCars.Car c : TemplateCars.of(name)) {
+				int air = states.indexOf(Blocks.AIR.defaultBlockState());
+				if (air < 0) {
+					states.add(Blocks.AIR.defaultBlockState());
+					air = states.size() - 1;
+				}
+				for (net.minecraft.core.BlockPos p : c.blocks().keySet()) {
+					cells[Model.index(p.getX(), p.getY(), p.getZ(), w, d)] = (short) (air + 1);
+				}
+				spots.add(new Model.Spot(Model.Mark.CAR, c.at().getX(), c.at().getY() - ground, c.at().getZ(), c.nose().get2DDataValue(), c.kind().ordinal() + 1, c.reach()));
+			}
+		}
 		return new Model(w, h, d, ground, cells, states, spots, data);
 	}
 

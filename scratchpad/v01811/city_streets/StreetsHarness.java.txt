@@ -29,6 +29,11 @@ public final class StreetsHarness {
 			case "olddoors" -> oldDoors();
 			case "metro" -> metro();
 			case "ride" -> ride();
+			case "quit" -> quit();
+			case "cars" -> cars();
+			case "street" -> street();
+			case "drive" -> drive();
+			case "throw" -> hurl();
 			default -> {
 				return false;
 			}
@@ -97,7 +102,7 @@ public final class StreetsHarness {
 					ServerLevel w = p.serverLevel();
 					// two of the blocks that would go are a player's now
 					for (LevelChunk c : chunks) {
-						for (CityRenewal.Change ch : CityRenewal.changes(plan, c.getPos(), CityRenewal.piece(w, c).natural(), 0, 1)) {
+						for (CityRenewal.Change ch : CityRenewal.changes(plan, c.getPos(), CityRenewal.piece(w, c).natural(), 0, 1).cells()) {
 							if (hand.size() < 2 && type.equals("skyscraper") && ch.was() != null && !(ch.was().getBlock() instanceof DoorBlock)) {
 								BlockPos q = new BlockPos(ch.x(), ch.y(), ch.z());
 								hand.add(q);
@@ -235,9 +240,9 @@ public final class StreetsHarness {
 		distance(8);
 		time(5000);
 		step(1, () -> MetroStations.of(plan).forEach(s -> log("station " + s)));
-		view("metro_station", on(0, 0, -15, 8, 4.2), on(0, 0, 6, 0, 0.5));
-		view("metro_platform", on(0, 0, -13.5, 6.6, 1.9), on(0, 0, 0, 6, 1.6));
-		view("metro_board", on(0, 0, 4.5, 5.5, 2.4), on(0, 0, 9, 6, 3.4));
+		view("metro_station", on(0, 0, -14, 4.8, 4), on(0, 0, 6, 1.5, 0.5));
+		view("metro_platform", on(0, 0, -10.5, 8, 2), on(0, 0, 0, 6.4, 1.4));
+		view("metro_board", on(0, 0, 5.8, 7.2, 2.2), on(0, 0, 9, 6, 3.4));
 		view("metro_map", on(0, 0, 9.5, 6.3, 1.8), on(0, 0, 11, 9, 1.5));
 		view("metro_machine", on(0, 0, 1.6, 6.2, 1.7), on(0, 0, 3, 9, 0.9));
 		step(20, () -> {
@@ -247,11 +252,11 @@ public final class StreetsHarness {
 		step(2, () -> grab(new java.io.File(OUT, "shots"), "metro_ticket_screen"));
 		step(5, () -> Minecraft.getInstance().setScreen(null));
 		// from the platform: in it comes, doors open, off it goes
-		until(5, 4000, () -> go(on(0, 0, -9, 6.6, 2.1), on(0, 0, 3, 2, 1.0)), () -> drawn() && find(0, 0, 1, a -> !a.docked() && a.next() == 0 && a.left() < 75 && a.left() > 55));
+		until(5, 4000, () -> go(on(0, 0, -2.8, 7.8, 2.2), on(0, 0, 2.5, 1.5, 1.0)), () -> drawn() && find(0, 0, 1, a -> !a.docked() && a.next() == 0 && a.left() < 75 && a.left() > 55));
 		step(0, () -> {
 			path = new ArrayList<>();
 			for (int i = 0; i < 330; i++) {
-				path.add(new Vec3[] {on(0, 0, -9, 6.6, 2.1), on(0, 0, 3, 2, 1.0)});
+				path.add(new Vec3[] {on(0, 0, -2.8, 7.8, 2.2), on(0, 0, 2.5, 1.5, 1.0)});
 			}
 			filmDir = new java.io.File(OUT, "film_platform");
 			frame = 0;
@@ -259,7 +264,7 @@ public final class StreetsHarness {
 		});
 		for (int l = 0; l < 2; l++) { // both liveries with open doors, outside and inside
 			final int k = l;
-			until(5, 4000, () -> go(on(k, 0, -6.5, 7, 2.3), on(k, 0, 1, 2, 1.0)), () -> drawn() && find(k, 0, 1, a -> a.docked() && a.tick() > 50 && a.left() > 90));
+			until(5, 4000, () -> go(on(k, 0, -2.8, 7.8, 2.3), on(k, 0, 1.5, 2, 1.1)), () -> drawn() && find(k, 0, 1, a -> a.docked() && a.tick() > 50 && a.left() > 90));
 			step(3, () -> grab(new java.io.File(OUT, "shots"), "metro_train_line" + k));
 			step(4, () -> go(on(k, 0, -3.4, 2, 1.65), on(k, 0, 6, 2.1, 1.2)));
 			step(3, () -> grab(new java.io.File(OUT, "shots"), "metro_inside_line" + k));
@@ -394,6 +399,273 @@ public final class StreetsHarness {
 			since = 0;
 			log("ride phase " + phase + " at tick " + n);
 		}
+		if (!quiet) {
+			grab(filmDir, String.format("f%05d", n));
+		}
+	}
+
+	static boolean quiet;
+
+	/** Out of the game in the middle of the tunnel, and in again. */
+	static void quit() {
+		distance(8);
+		step(5, () -> server(p -> {
+			p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			p.getInventory().add(new net.minecraft.world.item.ItemStack(MetroContent.TICKET));
+		}));
+		until(20, 4000, () -> go(on(0, 0, 2.5, 6.5, 1.62), on(0, 0, 2.5, 2, 1.2)), () -> drawn() && find(0, 0, 1, a -> a.docked() && a.tick() > 24 && a.left() > 125));
+		step(1, () -> {
+			eye = null;
+			phase = 0;
+			since = 0;
+			quiet = true;
+		});
+		for (int i = 0; i < 260; i++) {
+			final int n = i;
+			step(0, () -> rideTick(n));
+		}
+		step(2, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			for (KeyMapping k : new KeyMapping[] {mc.options.keyUp, mc.options.keyJump}) {
+				key(k, false);
+			}
+			log("quits aboard " + (mc.player.getVehicle() != null) + " docked " + train.where().docked() + " at " + mc.player.position());
+			reopen = 1;
+			mc.level.disconnect();
+			mc.disconnect();
+			mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+		});
+		step(100, () -> server(p -> log("back: aboard " + (p.getVehicle() != null) + " at " + p.position() + " health " + p.getHealth() + " flag " + p.getAttached(MetroContent.RIDING) + " solid " + !p.serverLevel().noCollision(p))));
+		step(2, () -> grab(new java.io.File(OUT, "shots"), "metro_back_after_quitting"));
+		step(1, () -> quiet = false);
+	}
+
+	// ------------------------------------------------------------------ cars
+
+	static final int PAD = 230;
+	static final List<com.projecthero.mod.city.cars.CityCarEntity> ROW = new ArrayList<>();
+
+	static Vec3 pad(double x, double up, double z) {
+		return new Vec3(plan.cx + x + 0.5, PAD + 1 + up, plan.cz + z + 0.5);
+	}
+
+	/** A road in the sky: 24 wide, 90 long, with kerbs. */
+	static void road() {
+		distance(6);
+		time(5000);
+		until(20, 900, () -> go(pad(0, 3, 0), pad(0, 0, 10)), BigCityHarness::drawn);
+		step(30, () -> server(p -> {
+			ServerLevel w = p.serverLevel();
+			for (int x = -12; x <= 12; x++) {
+				for (int z = -20; z <= 90; z++) {
+					BlockState b = Math.abs(x) > 9 ? Blocks.SMOOTH_STONE.defaultBlockState() : x == 0 && Math.floorMod(z, 6) < 3 ? Blocks.WHITE_CONCRETE.defaultBlockState() : Blocks.GRAY_CONCRETE.defaultBlockState();
+					w.setBlock(new BlockPos(plan.cx + x, PAD, plan.cz + z), b, 2);
+					if (Math.abs(x) > 9) {
+						w.setBlock(new BlockPos(plan.cx + x, PAD + 1, plan.cz + z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 2);
+					}
+				}
+			}
+		}));
+	}
+
+	static com.projecthero.mod.city.cars.CityCarEntity put(ServerLevel w, com.projecthero.mod.city.cars.CarKind k, int paint, double x, double z, float yaw) {
+		var c = new com.projecthero.mod.city.cars.CityCarEntity(com.projecthero.mod.city.cars.CityCars.CAR, w);
+		c.look(k, paint);
+		Vec3 at = pad(x, 0, z);
+		c.moveTo(at.x, at.y, at.z, yaw, 0);
+		w.addFreshEntity(c);
+		ROW.add(c);
+		return c;
+	}
+
+	static void cars() {
+		road();
+		var kinds = com.projecthero.mod.city.cars.CarKind.values();
+		int[] paints = {3, 2, 5, 0, 0, 0, 0, 0};
+		step(30, () -> server(p -> {
+			for (int i = 0; i < kinds.length; i++) {
+				put(p.serverLevel(), kinds[i], paints[i], 8.5 - i * 2.6, 10, 0);
+			}
+			put(p.serverLevel(), kinds[0], 4, 5, 30, 0).hurt(p.damageSources().generic(), 200);
+			put(p.serverLevel(), kinds[0], 9, 0, 30, 0).hurt(p.damageSources().generic(), 45);
+		}));
+		view("row_front", pad(-9, 4.5, 19), pad(0, 0.5, 10));
+		view("row_back", pad(9, 4.5, 1), pad(0, 0.5, 10));
+		for (int i = 0; i < kinds.length; i++) {
+			final double x = 8.5 - i * 2.6;
+			final int k = i;
+			step(3, () -> server(p -> { // alone in the picture
+				for (int j = 0; j < kinds.length; j++) {
+					Vec3 at = pad(8.5 - j * 2.6, j == k ? 0 : 0, j == k ? 10 : 60);
+					ROW.get(j).moveTo(at.x, at.y, at.z, 0, 0);
+				}
+			}));
+			view(kinds[i].name().toLowerCase(), pad(x + 3.6, 2.3, 15), pad(x, 0.7, 10));
+			view(kinds[i].name().toLowerCase() + "_side", pad(x + 5.5, 1.4, 10), pad(x, 0.8, 10));
+		}
+		view("wrecks", pad(-2, 2.6, 36), pad(2.5, 0.5, 30));
+	}
+
+	/** Parked where the City put them, and how many. */
+	static void street() {
+		distance(8);
+		time(5000);
+		List<ChunkCanvas.Car> all = new ArrayList<>();
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < plan.lots().size(); i++) {
+			Lot l = plan.lots().get(i);
+			for (Model.Spot s : Models.of(l).spots(Model.Mark.CAR)) {
+				if (!names.contains(l.type())) {
+					names.add(l.type());
+					Vec3 at = in(l, s.x(), s.y(), s.z());
+					double dx = l.toU(s.x(), s.z() + 1) - l.toU(s.x(), s.z()), dz = l.toV(s.x(), s.z() + 1) - l.toV(s.x(), s.z());
+					view("at_" + l.type().replace("old/", ""), at.add(dx * 5 + dz * 3, 2, dz * 5 + dx * 3), at.add(0, 0.6, 0));
+				}
+			}
+		}
+		step(5, () -> server(p -> {
+			for (var c : p.serverLevel().getEntitiesOfClass(com.projecthero.mod.city.cars.CityCarEntity.class, p.getBoundingBox().inflate(90))) {
+				log(c.kind() + " asleep " + c.asleep() + " at " + c.position() + " home " + c.home() + " inside blocks " + !p.serverLevel().noBlockCollision(c, c.getBoundingBox().deflate(0.05)));
+			}
+			int[] n = com.projecthero.mod.city.cars.CarPark.get(p.serverLevel()).count();
+			log("places " + n[0] + " empty " + n[1]);
+		}));
+		view("avenue", new Vec3(plan.cx + 8, plan.groundAt(0, 0) + 9, plan.cz + 4), new Vec3(plan.cx + 1, plan.groundAt(0, 0) + 1, plan.cz + 40));
+		view("avenue2", new Vec3(plan.cx + 4, plan.groundAt(0, 0) + 9, plan.cz - 8), new Vec3(plan.cx + 40, plan.groundAt(0, 0) + 1, plan.cz - 1));
+	}
+
+	static com.projecthero.mod.city.cars.CityCarEntity mine;
+
+	static void hands() {
+		step(5, () -> {
+			var mc = Minecraft.getInstance();
+			eye = null;
+			look = null;
+			server(p -> {
+				p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+				p.getAbilities().flying = false;
+				p.onUpdateAbilities();
+			});
+			mc.options.hideGui = false;
+		});
+	}
+
+	static void drive() {
+		road();
+		step(10, () -> server(p -> {
+			ServerLevel w = p.serverLevel();
+			for (int x = -9; x <= 9; x++) { // a step up, and down again
+				for (int z = 34; z <= 44; z++) {
+					w.setBlock(new BlockPos(plan.cx + x, PAD + 1, plan.cz + z), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+				}
+			}
+			for (int y = 1; y < 4; y++) {
+				for (int x = -9; x <= 9; x++) {
+					w.setBlock(new BlockPos(plan.cx + x, PAD + y, plan.cz + 88), Blocks.BRICKS.defaultBlockState(), 2);
+				}
+			}
+			ROW.clear();
+			put(w, com.projecthero.mod.city.cars.CarKind.SEDAN, 2, 3, 0, 0);
+			var h = net.minecraft.world.entity.EntityType.HUSK.create(w);
+			Vec3 at = pad(3, 0, 62);
+			h.moveTo(at.x, at.y, at.z, 180, 0);
+			h.setNoAi(true);
+			w.addFreshEntity(h);
+		}));
+		until(20, 900, () -> go(pad(6.2, 1.62, 0), pad(3, 1, 0)), BigCityHarness::drawn);
+		hands();
+		step(30, () -> server(p -> p.teleportTo(p.serverLevel(), pad(6, 0, 0).x, pad(6, 0, 0).y, pad(6, 0, 0).z, 90, 20)));
+		step(1, () -> filmDir = new java.io.File(OUT, "film_drive"));
+		for (int i = 0; i < 330; i++) {
+			final int n = i;
+			step(1, () -> driveTick(n));
+		}
+		step(5, () -> {
+				var o = Minecraft.getInstance().options;
+				o.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+				for (KeyMapping k : new KeyMapping[] {o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift}) {
+					key(k, false);
+				}
+		});
+	}
+
+	static void driveTick(int n) {
+		var mc = Minecraft.getInstance();
+		var p = mc.player;
+		var o = mc.options;
+		var c = p.getVehicle() instanceof com.projecthero.mod.city.cars.CityCarEntity q ? q : null;
+		if (n == 15) {
+			for (var e : mc.level.entitiesForRendering()) {
+				if (e instanceof com.projecthero.mod.city.cars.CityCarEntity q && q.distanceTo(p) < 5) {
+					mc.gameMode.interact(p, q, net.minecraft.world.InteractionHand.MAIN_HAND);
+				}
+			}
+		}
+		if (n == 60) {
+			o.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		}
+		key(o.keyJump, n >= 50 && n < 56);
+		key(o.keyUp, n > 62 && n < 190 || n > 235 && n < 275);
+		key(o.keyDown, n > 200 && n < 232);
+		key(o.keyRight, n > 70 && n < 78 || n > 104 && n < 110 || n > 205 && n < 230);
+		key(o.keyLeft, n > 84 && n < 92 || n > 116 && n < 122 || n > 238 && n < 262);
+		key(o.keyShift, n > 300 && n < 305);
+		if (n % 15 == 0) {
+			log("drive " + n + " " + (c == null ? "on foot " + p.position() : c.position().subtract(pad(0, 0, 0)) + " speed " + c.speed() + " yaw " + c.getYRot() + " wear " + c.wear() + " fps " + mc.getFps()));
+		}
 		grab(filmDir, String.format("f%05d", n));
+	}
+
+	/** The Hulk picks a car up and throws it at three husks; then the same with everybody else's grab, in numbers. */
+	static void hurl() {
+		road();
+		step(10, () -> server(p -> {
+			ServerLevel w = p.serverLevel();
+			ROW.clear();
+			put(w, com.projecthero.mod.city.cars.CarKind.TAXI, 0, 0, 5, 90);
+			for (int i = -1; i <= 1; i++) {
+				var h = net.minecraft.world.entity.EntityType.HUSK.create(w);
+				Vec3 at = pad(i * 1.5, 0, 34);
+				h.moveTo(at.x, at.y, at.z, 180, 0);
+				h.setNoAi(true);
+				w.addFreshEntity(h);
+			}
+			for (int y = 1; y < 6; y++) {
+				for (int x = -9; x <= 9; x++) {
+					w.setBlock(new BlockPos(plan.cx + x, PAD + y, plan.cz + 44), Blocks.BRICKS.defaultBlockState(), 2);
+				}
+			}
+		}));
+		until(20, 900, () -> go(pad(0, 1.62, 0), pad(0, 1, 5)), BigCityHarness::drawn);
+		hands();
+		step(60, () -> server(p -> {
+			com.projecthero.mod.hulk.Hulk.grant(p);
+			com.projecthero.mod.hulk.Hulk.setRage(p, 100);
+			com.projecthero.mod.hulk.Hulk.tryTransform(p);
+		}));
+		step(200, () -> server(p -> p.teleportTo(p.serverLevel(), pad(0, 0, 0).x, pad(0, 0, 0).y, pad(0, 0, 0).z, 0, 12)));
+		step(1, () -> {
+			filmDir = new java.io.File(OUT, "film_throw");
+			Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		});
+			for (int i = 0; i < 200; i++) {
+				final int n = i;
+				step(1, () -> {
+					if (n == 15 || n == 70) {
+						server(p -> com.projecthero.mod.hulk.HulkGrab.press(p, false));
+					}
+					if (n == 20 || n == 100) {
+						server(p -> com.projecthero.mod.hulk.HulkGrab.releaseV(p));
+					}
+					if (n == 60) {
+						server(p -> p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0, 3));
+					}
+					if (n % 10 == 0) {
+						server(p -> log("throw " + n + " holds " + com.projecthero.mod.hulk.HulkGrab.holding(p) + " car " + ROW.get(0).position().subtract(pad(0, 0, 0)) + " v " + ROW.get(0).getDeltaMovement() + " wear " + ROW.get(0).wear()));
+					}
+					grab(filmDir, String.format("f%05d", n));
+				});
+			}
+			step(5, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 	}
 }

@@ -82,6 +82,7 @@
       "com.projecthero.mod.gametest.CityWorldgenV0162GameTests",
       "com.projecthero.mod.city.big.BigCityGameTests",
       "com.projecthero.mod.city.big.CityDoorGameTests",
+      "com.projecthero.mod.city.big.CityRideGameTests",
       "com.projecthero.mod.city.jobs.CityJobsGameTests",
       "com.projecthero.mod.city.lair.LairGameTests",
       "com.projecthero.mod.city.attack.CityAttackGameTests",

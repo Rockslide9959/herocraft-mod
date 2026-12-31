@@ -42,6 +42,7 @@ public final class City {
 		CityLocator.initialize();
 		CityDoorFixes.initialize();
 		com.projecthero.mod.city.metro.Metro.initialize(); // v0.18.11: the trains
+		com.projecthero.mod.city.cars.CityCars.initialize(); // and cars
 		PayloadTypeRegistry.playS2C().register(CityBuilderMarkPayload.TYPE, CityBuilderMarkPayload.CODEC);
 		REPAIR_RULE = GameRuleRegistry.register(REPAIR_RULE_NAME, GameRules.Category.UPDATES, GameRuleFactory.createBooleanRule(true));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {

@@ -369,6 +369,11 @@ public final class Underground {
 			r.fill(a, 5, f + 7, a + 1, 5, f + 7, Blocks.SEA_LANTERN);
 		}
 		if (CityLook.since(CityLook.TRAINS)) {
+			for (int a = a1 + 1; a <= a2 - 1; a += 3) { // a good deal brighter than it was
+				for (int s : new int[] {-8, -5, 0, 5, 8}) {
+					r.fill(a, s, f + 7, a + 1, s, f + 7, Blocks.SEA_LANTERN);
+				}
+			}
 			fittings(r, at, f);
 			return;
 		}

@@ -12,8 +12,10 @@ public final class CityLook {
 	public static final int DOORS = 1;
 	/** v0.18.11, the same day: trains run in the metro, so nothing stands on the tracks and the platforms have gates, boards and ticket machines. */
 	public static final int TRAINS = 2;
+	/** v0.18.11 as well: no more cars made of blocks; real ones are parked there ({@link com.projecthero.mod.city.cars}). */
+	public static final int CARS = 3;
 	/** What new Cities look like. */
-	public static final int NOW = TRAINS;
+	public static final int NOW = CARS;
 
 	private static final ThreadLocal<Integer> DRAWING = new ThreadLocal<>();
 
