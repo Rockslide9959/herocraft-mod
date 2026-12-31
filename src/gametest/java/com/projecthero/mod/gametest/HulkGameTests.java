@@ -140,20 +140,6 @@ public class HulkGameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- v0.15.18: the rage rework
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theBondingMarkerMovesSmoothly(GameTestHelper helper) {
-		int seed = 0x5EED1234;
-		for (int round = 0; round < com.projecthero.mod.symbiote.SymbioteBondGame.ROUNDS; round++) {
-			double a = com.projecthero.mod.symbiote.SymbioteBondGame.marker(seed, round, 10.0);
-			double b = com.projecthero.mod.symbiote.SymbioteBondGame.marker(seed, round, 10.1);
-			double c = com.projecthero.mod.symbiote.SymbioteBondGame.marker(seed, round, 10.2);
-			// between whole ticks the marker is somewhere in between -- not stuck on the last tick
-			helper.assertTrue(Math.abs(b - (a + c) / 2.0) < 0.02, "sub-tick position interpolates, round " + round);
-			helper.assertTrue(Math.abs(com.projecthero.mod.symbiote.SymbioteBondGame.marker(seed, round, 11.0) - a) > 1.0e-4, "and actually moves, round " + round);
-		}
-		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
 	public void zeroRageNoLongerChangesHimBack(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
 		Hulk.setRage(p, 0.0f);

@@ -102,9 +102,18 @@ public final class SymbioteMonsterCocoon {
 
 	/** The three passes: the opaque base, the wet shine, the veins (+ the light inside the tears). */
 	private static void emit(PoseStack pose, MultiBufferSource buffers, Level level, Vec3 feet, Player p, float pulse, float open) {
-		int light = LevelRenderer.getLightColor(level, BlockPos.containing(feet.add(0, 1.5, 0)));
+		paint(BATCH, pose, buffers, level, LevelRenderer.getLightColor(level, BlockPos.containing(feet.add(0, 1.5, 0))), p, pulse, open);
+	}
+
+	/** v0.18.11: any goo ({@code batch}, camera-relative) in {@code p}'s Symbiote colours; also the mind trial. */
+	public static void paint(MonsterMesh.Batch BATCH, PoseStack pose, MultiBufferSource buffers, Level level, int light, Player p, float pulse, float open) {
+		paint(BATCH, pose, buffers, level, light, p, pulse, open, SymbioteSuitTint.colours(p));
+	}
+
+	/** The same in any colours (null: the classic black). */
+	public static void paint(MonsterMesh.Batch BATCH, PoseStack pose, MultiBufferSource buffers, Level level, int light, Player p, float pulse, float open,
+			SymbioteColours c) {
 		float lf = Mth.clamp(Math.max(LightTexture.block(light), LightTexture.sky(light) - level.getSkyDarken()) / 15f, 0.12f, 1f);
-		SymbioteColours c = SymbioteSuitTint.colours(p);
 		if (c == null) {
 			c = SymbioteColours.CLASSIC;
 		}
@@ -117,7 +126,7 @@ public final class SymbioteMonsterCocoon {
 		float[] glow = rgb(eyes);
 		PoseStack.Pose last = pose.last();
 
-		BATCH.emit(buffers.getBuffer(RenderType.entityCutoutNoCull(SymbioteMonsterTint.cocoon(p))), last, light,
+		BATCH.emit(buffers.getBuffer(RenderType.entityCutoutNoCull(SymbioteMonsterTint.cocoon(c))), last, light,
 				(kind, x, y, z, nx, ny, nz) -> kind == MonsterMesh.INNER ? 0x161616 : 0xFFFFFF);
 
 		final float beat = pulse;

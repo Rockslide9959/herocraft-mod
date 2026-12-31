@@ -82,7 +82,7 @@ public class SymbioteVialItem extends Item {
 			return InteractionResultHolder.success(held);
 		}
 		if (filled) {
-			// v0.12.25: this only starts the bonding minigame -- the vial is swapped for an empty one when it is won
+			// v0.18.11: this only opens the mind trial -- the vial is swapped for an empty one when that is won
 			return SymbioteBonding.attemptFromVial(sp)
 					? InteractionResultHolder.consume(held) : InteractionResultHolder.fail(held);
 		}
@@ -117,12 +117,22 @@ public class SymbioteVialItem extends Item {
 				.withStyle(ChatFormatting.DARK_PURPLE), true);
 	}
 
-	/** Bond minigame won: turn one filled vial (either hand) into an empty one. False if none is held. */
+	/** The mind trial is won: turn one filled vial (hands first, then the rest of the inventory) into an empty one. False if there is none. */
 	public static boolean consumeFilledVial(ServerPlayer player) {
 		for (InteractionHand hand : InteractionHand.values()) {
 			ItemStack held = player.getItemInHand(hand);
 			if (held.is(SymbioteHostItems.SYMBIOTE_VIAL_FILLED)) {
 				swapVial(player, hand, held, new ItemStack(SymbioteHostItems.SYMBIOTE_VIAL));
+				return true;
+			}
+		}
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			ItemStack st = player.getInventory().getItem(i);
+			if (st.is(SymbioteHostItems.SYMBIOTE_VIAL_FILLED)) {
+				st.shrink(1);
+				if (!player.getInventory().add(new ItemStack(SymbioteHostItems.SYMBIOTE_VIAL))) {
+					player.drop(new ItemStack(SymbioteHostItems.SYMBIOTE_VIAL), false);
+				}
 				return true;
 			}
 		}

@@ -41,11 +41,11 @@ public final class SymbioteBonding {
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return;
 		}
-		// v0.12.25: touching the Symbiote starts the bonding minigame; winning it calls bondNow.
-		SymbioteBondGame.begin(player, symbiote);
+		// v0.18.11: it tries their mind first; whoever comes through is bonded (bondNow), whoever does not wakes up and may try again
+		com.projecthero.mod.symbiote.trial.SymbioteTrial.touch(player, symbiote);
 	}
 
-	/** The bond itself, after the minigame is won (also what the gametests call directly). */
+	/** The bond itself, after the mind trial is won (also what the gametests call directly). */
 	public static void bondNow(ServerPlayer player, SymbioteEntity symbiote) {
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return;
@@ -60,7 +60,8 @@ public final class SymbioteBonding {
 
 	/**
 	 * Bond from a filled {@link com.projecthero.mod.symbiote.item.SymbioteVialItem Symbiote Vial}: the same
-	 * flow as touching a free Symbiote, minus the entity. Returns false if the player is already bonded. v0.12.25: starts the bonding minigame; the vial is only used up when it is won.
+	 * flow as touching a free Symbiote, minus the entity. Returns false if the player is already bonded. v0.18.11: it is the mind trial that decides; the vial is
+	 * only used up when that is won.
 	 */
 	public static boolean attemptFromVial(ServerPlayer player) {
 		if (Symbiote.hasSymbiote(player)) {
@@ -72,11 +73,11 @@ public final class SymbioteBonding {
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return false;
 		}
-		SymbioteBondGame.begin(player, null);
+		com.projecthero.mod.symbiote.trial.SymbioteTrial.touch(player, null);
 		return true;
 	}
 
-	/** The vial bond itself, after the minigame is won. */
+	/** The vial bond itself, after the mind trial is won. */
 	public static void bondFromVialNow(ServerPlayer player) {
 		completeBond(player, player.getX(), player.getY() + 1.0, player.getZ());
 	}

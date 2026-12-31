@@ -98,6 +98,7 @@ public final class HeroBorders {
 			ProjectHeroMod.id("latveria"), // v0.18.11: only used when the Overworld has no room for Latveria
 			ProjectHeroMod.id("battleworld"), // v0.18.11: has an edge of its own
 			ProjectHeroMod.id("other_earth"), // v0.18.11: an island with an edge of its own
+			ProjectHeroMod.id("symbiote_mind"), // v0.18.11: the Symbiote's mind trial
 			ProjectHeroMod.id("ring_realm"), // v0.18.11: the Temple Master's arenas
 			ProjectHeroMod.id("asta_heart")); // v0.18.7: Asta's Inner Devil arena
 

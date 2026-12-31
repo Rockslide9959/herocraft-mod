@@ -1058,7 +1058,7 @@ public final class HeroPackGuide {
 
 	private static void symbioteHowToGet(List<Component> lines) {
 		head(lines, "projecthero.guide.symbiote.progression");
-		for (String step : new String[]{"find", "bond", "settle"}) {
+		for (String step : new String[]{"find", "bond", "lose", "settle"}) {
 			para(lines, "projecthero.guide.symbiote.s.get." + step);
 		}
 		lines.add(Component.translatable("projecthero.guide.symbiote.s.get.purge").withStyle(ChatFormatting.DARK_GRAY));

@@ -58,7 +58,32 @@ public final class SymbioteCommand {
 								.executes(c -> status(c, EntityArgument.getPlayer(c, "player")))))
 				// v0.17.5: the suit colours -- /projecthero power tune symbiote colour <preset> [player] | colour hex <body> <emblem> <eyes> [player]
 				// (v0.17.5: the short-lived "style" sub-command is gone -- every Normal host wears the Lethal Protector suit)
+				// v0.18.11: the mind trial (give / bond skip it)
+				.then(Commands.literal("trial")
+						.then(Commands.literal("start").executes(c -> trial(c, self(c), "start"))
+								.then(Commands.argument("player", EntityArgument.player()).executes(c -> trial(c, EntityArgument.getPlayer(c, "player"), "start"))))
+						.then(Commands.literal("win").executes(c -> trial(c, self(c), "win"))
+								.then(Commands.argument("player", EntityArgument.player()).executes(c -> trial(c, EntityArgument.getPlayer(c, "player"), "win"))))
+						.then(Commands.literal("lose").executes(c -> trial(c, self(c), "lose"))
+								.then(Commands.argument("player", EntityArgument.player()).executes(c -> trial(c, EntityArgument.getPlayer(c, "player"), "lose")))))
 				.then(colour());
+	}
+
+	private static int trial(CommandContext<CommandSourceStack> c, ServerPlayer p, String what) {
+		String name = p.getGameProfile().getName();
+		boolean ok = what.equals("start") ? com.projecthero.mod.symbiote.trial.SymbioteTrial.startFree(p)
+				: com.projecthero.mod.symbiote.trial.SymbioteTrial.finish(p, what.equals("win"));
+		if (!ok) {
+			c.getSource().sendFailure(Component.literal(what.equals("start") ? name + " can't start a trial now (already in one, or already a host)."
+					: name + " is not in a trial."));
+			return 0;
+		}
+		c.getSource().sendSuccess(() -> Component.literal(switch (what) {
+			case "start" -> "The Symbiote's trial begins for " + name + ".";
+			case "win" -> name + " wins the trial.";
+			default -> name + " loses the trial.";
+		}), true);
+		return 1;
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> colour() {
