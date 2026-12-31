@@ -94,7 +94,7 @@ public final class EraFourEndoSym {
 	}
 
 	static void init() {
-		EraOneMk3Moves.tap(LASH_ID, (p, suit, m) -> lash(p));
+		EraFourHold.key(SUIT, 2, LASH_ID, EraFourEndoSym::lash, EndoSymArsenal.CLAWS_ID, EndoSymArsenal::claws);
 		EraOneMk3Moves.tap(SWARM_ID, (p, suit, m) -> swarm(p));
 		EraOneMk3Moves.tap(SLIP_ID, (p, suit, m) -> slip(p));
 		EraOneMk3Moves.tap(SPLASH_ID, (p, suit, m) -> splash(p));
@@ -172,7 +172,7 @@ public final class EraFourEndoSym {
 	// ================================================================== G
 
 	private static boolean lash(ServerPlayer p) {
-		if (!Nanites.can(p, LASH_NANITES, false)) {
+		if (!EraFourHold.free(p) || !Nanites.can(p, LASH_NANITES, false)) {
 			return false;
 		}
 		int n = 0;
@@ -291,7 +291,7 @@ public final class EraFourEndoSym {
 	/** Tap C: holds the enemy on the crosshair, then squeezes 60 nanites out of it. A boss can't be held, only hurt. */
 	private static boolean absorb(ServerPlayer p) {
 		S s = state(p);
-		LivingEntity e = s.absorb > 0 ? null : EraOneMk34Access.target(p, ABSORB_RANGE);
+		LivingEntity e = s.absorb > 0 || !EraFourHold.free(p) ? null : EraOneMk34Access.target(p, ABSORB_RANGE);
 		if (e == null) {
 			if (s.absorb <= 0) {
 				Nanites.say(p, "no_hold");
@@ -335,7 +335,7 @@ public final class EraFourEndoSym {
 
 	private static boolean spikes(ServerPlayer p) {
 		S s = state(p);
-		if (s.spikes > 0 || !Nanites.can(p, SPIKES_NANITES, true)) {
+		if (s.spikes > 0 || !EraFourHold.free(p) || !Nanites.can(p, SPIKES_NANITES, true)) {
 			return false;
 		}
 		s.at = EraOneMk34Access.groundAt(p, p.position());

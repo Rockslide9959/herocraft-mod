@@ -104,6 +104,21 @@ Added for 0.18.11 (user: "they need more attacking moves and also more weapons i
 | Shift+C | Liquid Spikes all around you | 34 |
 | V | Hybrid Shield (stops 220), Liquid Copy (a decoy) | - |
 
+Added for 0.18.11 (user: "they need more attacking moves and also more weapons in the weapon wheel"; `EndoSymArsenal`, the held keys in `EraFourHold`). None breaks blocks:
+
+| Key | Move | Damage | Cooldown | Energy | Nanites lent |
+|---|---|---|---|---|---|
+| Hold G | Claw Frenzy: eight quick swipes, the last throws | 7 x7, 16 | 7 s | 22 | 120 |
+| Hold Z | Liquid Volley: eight blobs that stick, then spikes burst out | 4 + 6, 3 next to it | 10 s | 24 | 100 |
+| V | Tendril Grab: up to three, pulled together and slammed | 24 | 9 s | 20 | 150 |
+| V | Spike Shot: through a line of 40 blocks | 26 | 2.5 s | 10 | 40 |
+| V | Living Blade: flies round you 8 s and cuts by itself | 9 every 0.7 s | 20 s | 26 | 120 meanwhile |
+| V | Smother: wraps one enemy for 5 s | 5 every 0.5 s | 13 s | 20 | 100 meanwhile |
+| V | Liquid Hammer: circle of 4.5 blocks in front | 38 | 7 s | 20 | 160 |
+| V | Metal Rain: circle of 5 blocks, 3 s | 7 every 0.5 s | 16 s | 28 | 200, needs 60% |
+| V | Mind Shock: cone of 12 blocks, stuns 2 s | 16 | 12 s | 24 | - |
+| V | Red Anger: 8 s, 35% more damage, hits cost 50% more nanites | - | 30 s | 30 | - |
+
 ### XIX Model Prime
 | Key | Move | Damage |
 |---|---|---|

@@ -29,7 +29,7 @@ final class NaniteArsenalShapes {
 	}
 
 	static boolean twoArms(int kind) {
-		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS;
+		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.CLAWS || kind == NaniteForm.VOLLEY || kind == NaniteForm.GRAB || kind == NaniteForm.SCATTER;
 	}
 
 	/** A round bar along the arm: three boxes turned against each other. */
@@ -149,6 +149,62 @@ final class NaniteArsenalShapes {
 				float end = 11.6f + 8.4f * k, beat = (float) (age * 0.45 % 1.0);
 				tube(pose, vc, end, end + 0.3f, 5.4f * k, l.glow(), FULL, 0);
 				tube(pose, vc, end + 0.2f, end + 0.5f, 5.2f * k * beat, 0xFFFFFF, FULL, 0);
+			}
+			case NaniteForm.CLAWS -> { // the hand runs out into four hooked claws
+				float wob = 0.25f * Mth.sin((float) age * 1.1f);
+				box(pose, vc, -3.7f, 5f, -2.8f, 1.7f, 10.6f, 2.8f, l.plate(), light);
+				for (int i = 0; i < 4; i++) {
+					float z = -2.7f + i * 1.8f;
+					for (int j = 0; j < 5; j++) {
+						float a = 10.4f + j * 2.7f * k, h = 0.62f - j * 0.1f, hook = -s * (j * j * 0.22f) + wob * j * 0.3f, spread = (i - 1.5f) * j * 0.22f;
+						box(pose, vc, -1f - h * 1.5f + hook, a, z - h + spread, -1f + h * 1.5f + hook, a + 2.9f * k, z + h + spread, j % 2 == 0 ? l.plate() : l.dark(), light);
+						box(pose, vc, -1f - h * 1.5f + hook - s * 0.12f, a, z - h * 0.35f + spread, -1f + h * 1.5f + hook - s * 0.12f, a + 2.8f * k, z + h * 0.35f + spread, l.glow(), FULL);
+					}
+				}
+			}
+			case NaniteForm.VOLLEY -> { // fat drops swell on the forearm and fly off its end
+				box(pose, vc, -3.5f, 4.5f, -2.6f, 1.5f, 10.6f, 2.6f, l.plate(), light);
+				for (int i = 0; i < 5; i++) {
+					double t = age * 0.35 + i * 1.257;
+					float y = 5.5f + (float) ((age * 0.5 + i * 1.4) % 7.0), r = (0.8f + 0.5f * Mth.sin((float) t)) * k, x = -1f + 2.9f * Mth.cos((float) (i * 1.257)), z = 2.9f * Mth.sin((float) (i * 1.257));
+					box(pose, vc, x - r, y - r, z - r, x + r, y + r, z + r, i % 2 == 0 ? l.plate() : l.dark(), light);
+				}
+				tube(pose, vc, 10.4f, 10.6f + 2.4f * k, 2.4f, l.dark(), light, 0);
+				tube(pose, vc, 10.6f + 2.4f * k, 10.8f + 2.4f * k, 1.8f, l.glow(), FULL, 0);
+			}
+			case NaniteForm.GRAB -> { // the root of the tendril: its length is in the world
+				for (int i = 0; i < 5; i++) {
+					float r = 3f - i * 0.35f, x = 0.5f * Mth.sin((float) age * 0.8f + i);
+					box(pose, vc, -1f - r + x, 5f + i * 2.2f * k, -r, -1f + r + x, 7.4f + i * 2.2f * k, r, i % 2 == 0 ? l.plate() : l.dark(), light);
+				}
+				box(pose, vc, -1.7f, 15f * k, -0.7f, -0.3f, 16.5f * k, 0.7f, l.glow(), FULL);
+			}
+			case NaniteForm.SPIKE_ARM -> {
+				for (int i = 0; i < 6; i++) {
+					float h = 2.9f - i * 0.5f;
+					box(pose, vc, -1f - h, 6f + i * 2.6f * k, -h, -1f + h, 8.8f + i * 2.6f * k, h, i % 2 == 0 ? l.plate() : l.dark(), light);
+				}
+				box(pose, vc, -1.25f, 21f * k, -0.25f, -0.75f, 25f * k, 0.25f, l.glow(), FULL);
+			}
+			case NaniteForm.BIG_HAMMER -> {
+				float w = 9f * k, h = 5.5f * k, y = 9f + 16f * k;
+				tube(pose, vc, 5f, y + 1f, 1.7f, l.dark(), light, 0);
+				for (int i = 0; i < 3; i++) {
+					box(pose, vc, -3f, 10f + i * 4.6f * k, -2f, 1f, 11.4f + i * 4.6f * k, 2f, l.plate(), light);
+				}
+				box(pose, vc, -1f - h, y, -w, -1f + h, y + 2 * h, w, l.plate(), light);
+				for (int i = -1; i <= 1; i += 2) { // its two faces
+					box(pose, vc, -1f - h * 1.15f, y - h * 0.15f, i * w - 1.4f, -1f + h * 1.15f, y + h * 2.15f, i * w + 1.4f, l.dark(), light);
+					box(pose, vc, -1f - h * 0.5f, y + h * 0.5f, i * (w + 1.45f) - 0.1f, -1f + h * 0.5f, y + h * 1.5f, i * (w + 1.45f) + 0.1f, l.glow(), FULL);
+				}
+				box(pose, vc, -1f - h - 0.12f, y + h * 0.8f, -w * 0.7f, -1f + h + 0.12f, y + h * 1.2f, w * 0.7f, l.glow(), FULL);
+			}
+			case NaniteForm.SCATTER -> { // the forearm breaks up into shards that stream away upwards
+				for (int i = 0; i < 12; i++) {
+					double t = (age * 0.06 + i * 0.083) % 1.0;
+					float r = (float) (0.75 * (1 - t)) * k, y = 6f + (float) t * 18f, turn = (float) (i * 2.4 + t * 5), out = 2.4f + (float) t * 3.5f;
+					box(pose, vc, -1f + out * Mth.cos(turn) - r * 0.6f, y - r * 1.8f, out * Mth.sin(turn) - r * 0.6f, -1f + out * Mth.cos(turn) + r * 0.6f, y + r * 1.8f, out * Mth.sin(turn) + r * 0.6f, i % 3 == 0 ? l.glow() : l.plate(), i % 3 == 0 ? FULL : light);
+				}
 			}
 			default -> {
 			}
