@@ -364,7 +364,10 @@ public final class IronManUiLayout {
 	// ------------------------------------------------------------------ suit-call card grid
 
 	public static final int CARD_W = 150;
-	public static final int CARD_H = 72;
+	/** v0.18.11: 86 (was 72): a line below for why it can't come, and Send home. Two of them fit a 240-high screen exactly. */
+	public static final int CARD_H = 86;
+	/** The part of the card above that line: the preview and the bars. */
+	public static final int CARD_TOP_H = 70;
 	public static final int CARD_GAP = 4;
 	public static final int GRID_MARGIN = 6;
 	/** Grid viewport top (below the title) and bottom reserve (hint line at h-35, cancel button at h-22..h-6). */
@@ -425,17 +428,16 @@ public final class IronManUiLayout {
 	public static final int CARD_INFO_X = CARD_PREVIEW_W + 6;
 	public static final int CARD_INFO_W = CARD_W - CARD_INFO_X - 4;
 
-	/** Lang key for where a call option's suit is (0 platform, 1 inventory, anything newer = on its way). */
-	public static String locationKey(int source) {
-		return switch (source) {
-			case 0 -> "screen.projecthero.suit_call.on_platform";
-			case 1 -> "screen.projecthero.suit_call.in_inventory";
-			case 2 -> "screen.projecthero.suit_call.send_back";
-			case 3 -> "screen.projecthero.suit_call.in_sentry"; // v0.17.7 (user): Micro-Repeaters
-			case 5 -> "screen.projecthero.suit_call.abroad"; // v0.18.11 (user): the Mk XIII
-			case 7 -> "screen.projecthero.suit_call.in_chest"; // v0.18.11 (user)
-			default -> "screen.projecthero.suit_call.pending";
-		};
+	/** v0.18.11: the Send home button in a card's bottom line, and what is left for the words before it. */
+	public static final int CARD_HOME_W = 56, CARD_WORDS_W = CARD_W - CARD_HOME_W - 12;
+
+	public static Rect cardHome(Rect card) {
+		return new Rect(card.right() - CARD_HOME_W - 4, card.y() + CARD_TOP_H + 1, CARD_HOME_W, 12);
+	}
+
+	/** The Send all home button, right of the title. */
+	public static Rect allHome(int screenW) {
+		return new Rect(screenW - GRID_MARGIN - 86, 4, 86, 13);
 	}
 
 	// ------------------------------------------------------------------ blank-blueprint progression track

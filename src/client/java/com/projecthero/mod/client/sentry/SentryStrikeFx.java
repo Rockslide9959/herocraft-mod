@@ -29,7 +29,7 @@ final class SentryStrikeFx {
 	}
 
 	static boolean draws(int kind) {
-		return kind >= SentryFxPayload.IMPACT && kind <= SentryFxPayload.CYCLONE;
+		return kind >= SentryFxPayload.IMPACT && kind <= SentryFxPayload.TWIN_HIT;
 	}
 
 	private static float hash(int i, int salt) {
@@ -151,9 +151,81 @@ final class SentryStrikeFx {
 					cyclone(vc, veil, v(owner.getPosition(partial).subtract(cam)), owner.getViewYRot(partial), p.size(), age, own);
 				}
 			}
+			case SentryFxPayload.TWIN -> twinMark(vc, veil, at, to, p, age);
+			case SentryFxPayload.TWIN_HIT -> twinHit(vc, veil, at, p.size(), age, p.ticks());
 			default -> {
 			}
 		}
+	}
+
+	private static final int INK = 0x0C0416, VIOLET = 0x7A2CE0;
+
+	/** Part of a ring lying on the ground. */
+	private static void arc(VertexConsumer vc, Vector3f c, float r, float w, float from, float turn, int rgb, float a) {
+		Vector3f p = new Vector3f(), q = new Vector3f();
+		int n = 16;
+		for (int i = 0; i < n; i++) {
+			float a0 = from + turn * i / n, a1 = from + turn * (i + 1) / n;
+			p.set(c.x + Mth.cos(a0) * r, c.y + 0.07f, c.z + Mth.sin(a0) * r);
+			q.set(c.x + Mth.cos(a1) * r, c.y + 0.07f, c.z + Mth.sin(a1) * r);
+			flat(vc, p, q, w, rgb, a);
+		}
+	}
+
+	/** Light and Shadow, before they meet: the ring (half light, half dark) with its own closing in it, and the trails behind the two. */
+	private static void twinMark(VertexConsumer vc, boolean veil, Vector3f from, Vector3f spot, SentryFxPayload p, float age) {
+		float life = p.ticks(), in = smooth(0f, 5f, age), r = p.size(), close = Mth.clamp(age / life, 0f, 1f);
+		if (age > life + 0.5f) {
+			return;
+		}
+		float way = (float) Mth.atan2(spot.z - from.z, spot.x - from.x);
+		for (int side = 1; side >= -1; side -= 2) { // light on his right hand's side of the line, shadow on the other
+			boolean lit = side > 0;
+			float start = way + (lit ? 0f : Mth.PI), beat = 0.85f + 0.15f * Mth.sin(age * 0.9f);
+			int rgb = lit ? veil ? GOLD : HOT : veil ? INK : VIOLET;
+			float a = (lit ? 0.95f : veil ? 0.95f : 0.45f) * in * beat;
+			arc(vc, spot, r, 0.17f, start, Mth.PI, rgb, a);
+			arc(vc, spot, r * (1f - close * 0.94f), 0.12f, start, Mth.PI, rgb, a);
+			Vec3 f = new Vec3(from.x, from.y, from.z), s = new Vec3(spot.x, spot.y, spot.z);
+			Vector3f a0 = new Vector3f(), a1 = new Vector3f();
+			for (int i = 0; i < 9; i++) {
+				float t0 = age - i * 0.75f, t1 = t0 - 0.75f;
+				if (t1 < 0f) {
+					break;
+				}
+				Vec3 q0 = SentryStrikes.twinSpot(f, s, side, t0), q1 = SentryStrikes.twinSpot(f, s, side, t1);
+				a0.set((float) q0.x, (float) q0.y + 1f, (float) q0.z);
+				a1.set((float) q1.x, (float) q1.y + 1f, (float) q1.z);
+				float k0 = 1f - i / 9f, k1 = 1f - (i + 1) / 9f;
+				if (lit) {
+					line(vc, veil, a0, a1, 0.34f * k0, 0.34f * k1, 0.7f * k0 * near(a0), 0.7f * k1 * near(a1));
+				} else {
+					SentrySuitUp.strip(vc, a0, a1, (veil ? 0.6f : 0.75f) * k0, (veil ? 0.6f : 0.75f) * k1, veil ? INK : VIOLET, (veil ? 0.85f : 0.3f) * k0 * near(a0), (veil ? 0.85f : 0.3f) * k1 * near(a1));
+				}
+			}
+		}
+	}
+
+	/** They meet: a white heart, light thrown out on one side and black on the other, both rings running out over the ground. */
+	private static void twinHit(VertexConsumer vc, boolean veil, Vector3f at, float r, float age, float life) {
+		float k = Mth.clamp(age / life, 0f, 1f), out = 1f - (1f - k) * (1f - k) * (1f - k), a = 1f - smooth(0.25f, 1f, k);
+		Vector3f c = new Vector3f(at).add(0, 0.9f, 0), p = new Vector3f(), q = new Vector3f();
+		ball(vc, veil, c, r * (0.34f - 0.2f * k), a * near(c));
+		for (int i = 0; i < 44; i++) {
+			boolean lit = (i & 1) == 0;
+			float ang = i * 2.39996f, y = 0.05f + 0.95f * hash(i, 121), h = Mth.sqrt(Math.max(0f, 1f - y * y * 0.8f));
+			float far = r * (0.25f + (0.65f + 0.75f * hash(i, 122)) * out), w = (0.05f + 0.11f * hash(i, 123)) * (1f - k) + 0.01f;
+			p.set(c.x + Mth.cos(ang) * h * far, c.y + y * far * 0.95f - 0.6f, c.z + Mth.sin(ang) * h * far);
+			q.set(p).lerp(c, 0.55f);
+			if (lit) {
+				line(vc, veil, p, q, w * 0.5f, w, a * near(p), 0f);
+			} else {
+				SentrySuitUp.strip(vc, p, q, w * (veil ? 1.8f : 2.6f), w, veil ? INK : VIOLET, (veil ? 0.95f : 0.35f) * a * near(p), 0f);
+			}
+		}
+		arc(vc, at, r * (0.2f + 0.95f * out), 0.35f * (1f - k) + 0.04f, 0f, Mth.TWO_PI, veil ? GOLD : HOT, 0.9f * a);
+		arc(vc, at, r * (0.1f + 0.75f * out), 0.4f * (1f - k) + 0.04f, 0f, Mth.TWO_PI, veil ? INK : VIOLET, (veil ? 0.95f : 0.35f) * a);
+		SentryGlowFx.patch(vc, new Vector3f(at).add(0, 0.05f, 0), r * 1.2f, veil ? INK : DEEP, (veil ? 0.7f : 0.35f) * a);
 	}
 
 	private static void impact(VertexConsumer vc, boolean veil, Vector3f at, float r, float age, float life) {

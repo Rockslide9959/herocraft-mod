@@ -180,8 +180,8 @@ public class HulkRulesV0164GameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(HulkConfig.heightForRage(50.0f) - 4.75) < 1.0e-6, "in between, smoothly");
 		helper.assertTrue(Math.abs(HulkConfig.scaleForRage(0.0f) * 1.8 - 3.5) < 1.0e-6, "scale = height / 1.8");
 		helper.assertTrue(Math.abs(HulkConfig.damageMultiplier(0.0f) - 1.0f) < 1.0e-6, "0 rage: normal damage");
-		helper.assertTrue(Math.abs(HulkConfig.damageMultiplier(50.0f) - 4.0f / 3.0f) < 1.0e-5, "50 rage: +33%");
-		helper.assertTrue(Math.abs(HulkConfig.damageMultiplier(100.0f) - 5.0f / 3.0f) < 1.0e-5, "100 rage: +66.7% (15 -> 25)");
+		helper.assertTrue(Math.abs(HulkConfig.damageMultiplier(50.0f) - 1.5f) < 1.0e-5, "50 rage: x1.5");
+		helper.assertTrue(Math.abs(HulkConfig.damageMultiplier(100.0f) - 2.5f) < 1.0e-5, "100 rage: x2.5");
 		helper.succeed();
 	}
 
@@ -204,11 +204,13 @@ public class HulkRulesV0164GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_rules_damage")
-	public void rageAddsUpToHalfAgainToEveryHit(GameTestHelper helper) {
+	public void rageMultipliesEveryHit(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
 		var husk = EntityType.HUSK.create(helper.getLevel());
 		husk.moveTo(p.getX() + 2.0, p.getY(), p.getZ(), 0.0f, 0.0f);
 		husk.setNoAi(true);
+		husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0);
+		husk.setHealth(100.0f);
 		helper.getLevel().addFreshEntity(husk);
 		Hulk.setRage(p, 0.0f);
 		helper.assertTrue(HulkDamage.allowDamage(husk, p.damageSources().playerAttack(p), 10.0f), "0 rage: the hit lands as it is");
@@ -216,7 +218,7 @@ public class HulkRulesV0164GameTests implements FabricGameTest {
 		float before = husk.getHealth();
 		helper.assertFalse(HulkDamage.allowDamage(husk, p.damageSources().playerAttack(p), 10.0f), "100 rage: the hit is re-applied bigger");
 		float lost = before - husk.getHealth();
-		helper.assertTrue(lost > 16.0f && lost <= 16.68f, "10 becomes 16.7 (less the husk's 2 armour), got " + lost);
+		helper.assertTrue(lost > 24.0f && lost <= 25.01f, "10 becomes 25 (less the husk's 2 armour), got " + lost);
 		husk.discard();
 		helper.succeed();
 	}
@@ -314,6 +316,10 @@ public class HulkRulesV0164GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 260)
 	public void theHulksDeathIsAFallTheChangeBackThenHeGetsUpAsBanner(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
+		edit(p, n -> { // v0.18.11 (user): only full anti-gamma suppression beats him
+			n.rules.gammaLevel = com.projecthero.mod.hulk.AntiGamma.MAX_LEVEL;
+			n.rules.gammaFadeAt = now(p) + 200;
+		});
 		helper.assertTrue(Hulk.tryDeathSave(p, p.damageSources().generic()), "the killing blow is caught");
 		helper.assertTrue(Hulk.isHulk(p) && Hulk.dying(p), "he lies there, still the Hulk");
 		helper.assertTrue(Hulk.state(p).animId == HulkState.ANIM_DEATH_FALL, "flat on his back");

@@ -168,6 +168,9 @@ public final class HeroTargets {
 		if (who == owner) {
 			return true;
 		}
+		if (who instanceof com.projecthero.mod.ironman.entity.SentryBody b && owner.getUUID().equals(b.getOwnerUUID())) {
+			return true; // v0.18.11: after their standing Iron Man suit
+		}
 		return owner instanceof Player op && Squads.areAllies(op, who);
 	}
 

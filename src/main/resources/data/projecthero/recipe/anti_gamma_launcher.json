@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "BWI",
+    "BDR",
+    "WWI"
+  ],
+  "key": {
+    "W": {
+      "item": "projecthero:weapon_parts"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "B": {
+      "item": "projecthero:gun_barrel"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "R": {
+      "item": "minecraft:amethyst_block"
+    }
+  },
+  "result": {
+    "id": "projecthero:anti_gamma_launcher",
+    "count": 1
+  }
+}

@@ -134,6 +134,11 @@ final class Civic {
 				}
 			}
 		}
+		if (CityLook.since(CityLook.DOORS)) { // from the stairs into the dome
+			for (int z = foot + 2; z < mz && k.get(cx + 1, roof + 1, z) != null && !k.get(cx + 1, roof + 1, z).isAir(); z++) {
+				k.fill(cx + 1, roof + 1, z, cx + 1, roof + 2, z, Kit.AIR);
+			}
+		}
 		dome(k, b.mx(), roof + 4, mz, r, Blocks.OXIDIZED_COPPER, Blocks.GOLD_BLOCK, Blocks.GOLD_BLOCK);
 		k.set(b.mx(), roof + 4, mz, Blocks.SEA_LANTERN);
 		jobBoard(k, b);

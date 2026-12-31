@@ -40,7 +40,7 @@ public final class IronManHClient {
 		IDLE,
 		/** In a suit. */
 		WORN,
-		/** No suit on, but one to call or put on. */
+		/** No suit on, but one to call or put on: a tap does; held, it is the power selector. */
 		CALL,
 		/**
 		 * No suit on: Sneak + H. Held, a suit goes to a squad mate or a pet. A tap sends back the one somebody has, else it is the stacked
@@ -173,6 +173,11 @@ public final class IronManHClient {
 		}
 		if (ModKeyBindings.POWER_SELECT.isDown()) {
 			held++;
+			if (mode == Mode.CALL && held >= IronManHKey.HOLD_TICKS && !chose) { // v0.18.11 (user): the suits are on N
+				chose = true;
+				send(IronManActionPayload.Action.H_CANCEL);
+				ProjectHeroModClient.openPowerWheel(mc);
+			}
 			return;
 		}
 		boolean tap = !chose && held < (mode == Mode.SEND || sendingTo(p) != null ? IronManHKey.SEND_TAP : IronManHKey.HOLD_TICKS);
@@ -226,7 +231,8 @@ public final class IronManHClient {
 
 	private static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mode == Mode.IDLE || chose || held < BAR_AFTER_TICKS || mc.player == null || mc.screen != null || mc.options.hideGui) {
+		if (mode == Mode.IDLE || chose || held < BAR_AFTER_TICKS || mc.player == null || mc.screen != null || mc.options.hideGui
+				|| mode == Mode.CALL && !ProjectHeroModClient.powerWheelAvailable(mc)) { // (nothing to select)
 			return;
 		}
 		if ((mode == Mode.WORN) != IronManArmor.wearingAnyIronMan(mc.player) || IronManPortableClient.active(mc.player)) {
@@ -250,7 +256,7 @@ public final class IronManHClient {
 
 	private static ItemStack icon() {
 		if (mode == Mode.CALL) {
-			return new ItemStack(Items.ARMOR_STAND);
+			return new ItemStack(Items.NETHER_STAR);
 		}
 		if (HulkbusterParts.SUIT_ID.equals(suitId)) {
 			return new ItemStack(IronManItems.HULKBUSTER_UPLINK);
@@ -263,7 +269,7 @@ public final class IronManHClient {
 
 	private static Component label() {
 		if (mode == Mode.CALL) {
-			return Component.translatable("hud.projecthero.ironman.h.list");
+			return Component.translatable("hud.projecthero.ironman.h.selector");
 		}
 		if (HulkbusterParts.SUIT_ID.equals(suitId)) {
 			return Component.translatable("hud.projecthero.ironman.hb_climb_hold");

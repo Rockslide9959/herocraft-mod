@@ -51,6 +51,7 @@ public final class BossTargets {
 		if (target instanceof Player p) {
 			// v0.17.5: a knocked-down squad member is out of the fight -- no boss aims at them or keeps them in its threat table
 			return !p.getAbilities().invulnerable && !com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)
+					&& !com.projecthero.mod.hulk.Hulk.helpless(p) // v0.18.11: a knocked-down Hulk
 					&& !com.projecthero.mod.incursion.hold.Holding.holds(p) // v0.18.11 (user): nobody is sent after whoever holds up the other Earth
 					&& !com.projecthero.mod.ghostrider.GhostRider.inPillar(p); // v0.18.7: a Ghost Rider reforming in his hellfire pillar
 		}

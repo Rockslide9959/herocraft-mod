@@ -66,7 +66,7 @@ Density is too heavy to fly: turning it on drops him out of the sky, and flight 
 | Key | Move | Energy | Cooldown | What it does |
 |---|---|---|---|---|
 | R tap | **Quick shot** | 4 | 0.4 s | 9 damage, 32 blocks. R becomes the beam after 5 ticks held. |
-| R hold | **Mind Stone Beam** | 6 + 12/s | 1.5 s | 7 every 5 ticks (28/s), 32 blocks, up to 8 s. BeamClash-aware. |
+| R hold | **Mind Stone Beam** | 3 + 6/s (16 s a bar; was 6 + 12/s, 8 s) | 1.5 s | 7 every 5 ticks (28/s), 32 blocks, up to 8 s. BeamClash-aware. |
 | Shift+R hold | **Solar Lance** | 30 | 6 s | Piercing 48-block line: 20 after 0.6 s, evenly up to 40 after 2 s (fires by itself then). |
 | G | **Density Combo** | 4 / 6 / 10 | 0.4 s, 1.5 s after the slam | Light 10; phased 11, ignores armour; slam 18 + 8 in 3 blocks + launch, 6 more into a wall. 1.5 s to throw the next hit. |
 | Shift+G | **Phase Strike** | 15 | 4 s | 14 that ignores armour, 2 s stun. Up to 120 health (no boss, no player) it is lifted for 3 s: G throws (10 on impact), R blasts (22, 10 energy). |
@@ -77,7 +77,7 @@ Density is too heavy to fly: turning it on drops him out of the sky, and flight 
 | C | **Entomb** | 20 | 10 s | 16 blocks: 10 damage, halfway into the ground for 5 s. A player is only rooted, 1.5 s. No bosses. |
 | Shift+C | **Diamond Density** | 3/s | 1 s | 50% more off (90% in all), +6 melee, 35% slower, no flight. Landing from 2.5+ blocks: 6 + 0.5 a block (up to 16) in 4.5 blocks. |
 | V | **Phase Veil** | 40 | 60 s | He, squad mates and their pets within 8 blocks can't be hurt for 3 s and can attack. |
-| Shift+V | **Intangibility** | 8/s (10 to start) | 1 s | As before, flying freely through blocks (`flight.PhaseFlight`); whoever strikes him by hand is dazed 1 s (not bosses). |
+| Shift+V | **Intangibility** | 4/s (5 to start): 24 s a bar (was 8/s, 11 s) | 1 s | As before, flying freely through blocks (`flight.PhaseFlight`); whoever strikes him by hand is dazed 1 s (not bosses). |
 | H | **Human Hologram** | free | 1.5 s | As before, on H (the user assigned it). Shift+H is the power selector; with a mutation selected H belongs to that. No HUD box; it is in the move list. |
 
 ### How the new ones stay safe

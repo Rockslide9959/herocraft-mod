@@ -7,11 +7,11 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** v0.18.11 (user) Client &rarr; server: something picked in the Call Armour menu. Checked again there ({@code ironman.suit.SuitMenuOrders}). */
+/** v0.18.11 (user) Client &rarr; server: something picked in the Armour menu. Checked again there ({@code ironman.suit.SuitMenuOrders}). */
 public record SuitOrderPayload(int action, String suitId, int number, String text) implements CustomPacketPayload {
 	/** The menu is open: tell me what the suits do. */
 	public static final int WATCH = 0;
-	/** Open the menu (from the I screen, a suit on). */
+	/** Open the menu (N, or the button of the I screen), in a suit or not. */
 	public static final int OPEN = 1;
 	/** Per suit; {@code number} 1 = on, 0 = off. */
 	public static final int EMERGENCY = 2, GO_HOME_LOW = 3;
@@ -27,6 +27,8 @@ public record SuitOrderPayload(int action, String suitId, int number, String tex
 	public static final int HOLD = 12, WANT = 13, UNWANT = 14, FETCH = 15;
 	/** The House Party Protocol. */
 	public static final int PARTY = 16;
+	/** {@code suitId} comes; it goes home to a Suit Platform; all that are out do. */
+	public static final int CALL = 17, SEND_HOME = 18, SEND_ALL_HOME = 19;
 
 	public static final CustomPacketPayload.Type<SuitOrderPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("suit_order"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, SuitOrderPayload> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, SuitOrderPayload::action,

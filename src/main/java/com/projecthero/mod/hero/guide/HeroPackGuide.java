@@ -511,7 +511,7 @@ public final class HeroPackGuide {
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
 	public static final String[][] SENTRY_CONTROLS = { { "H", "suit" }, { "Hold H", "let_it_out" }, { "R", "golden_fury" },
 			{ "R after the Haymaker", "chase" }, { "Hold R", "sun_breaker" }, { "Shift+R", "solar_flare" }, { "G", "photon_blasts" },
-			{ "Hold G", "solar_gaze" }, { "Shift+G", "light_lances" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" },
+			{ "Hold G", "solar_gaze" }, { "Shift+G", "light_lances" }, { "Hold Shift+G", "light_and_shadow" }, { "Z", "sunfall" },
 			{ "Hold Z", "solar_storm" }, { "Shift+Z", "million_suns" }, { "C", "sky_drag" }, { "Hold C", "golden_cyclone" },
 			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "X while flying", "comet" }, { "Shift+X", "light_step" },
 			{ "V", "molecular_shield" }, { "Hold V", "golden_guardian" }, { "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // moveset 3 (v0.18.11)
@@ -1176,6 +1176,7 @@ public final class HeroPackGuide {
 		blank(lines);
 		head(lines, "projecthero.guide.spider_man.webs");
 		para(lines, "projecthero.guide.spider_man.webs.body");
+		para(lines, "projecthero.guide.spider_man.webs.players"); // v0.18.11: every 4th web webs a player up
 		para(lines, "projecthero.guide.spider_man.webs.struggle"); // v0.16.4: players struggle out of a cocoon
 		blank(lines);
 	}
@@ -2339,7 +2340,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			// v0.16.4: the new rules (hold H / death changes, the 3-minute lock, rage -> size and damage, the Hulk's death)
 			for (String section : new String[]{"origin_v0164", "change_v0164", "rage_v0164", "world_breaker_v0164", "stats_v0164", "fists",
-					"death_save_v0164"}) { // v0.16.4 (user): World Breaker
+					"death_save_v0164", "anti_gamma"}) { // v0.16.4 (user): World Breaker
 				head(lines, "projecthero.guide.hulk." + section);
 				para(lines, "projecthero.guide.hulk." + section + ".body");
 				blank(lines);
@@ -2350,7 +2351,7 @@ public final class HeroPackGuide {
 					{ "R", "super_punch" }, { "Shift+R", "ground_smash" }, { "G", "thunderclap" }, { "Shift+G", "fault_stomp" },
 					{ "Z", "bulldoze" }, { "Shift+Z", "uppercut" }, { "X", "super_leap" }, { "C", "gamma_burst" }, { "Shift+C", "earth_wall" },
 					{ "V", "grab" }, { "Shift+V", "loki_slam" }, { "Shift+V", "debris_throw" }, { "N", "roar" },
-					{ "H (100% rage)", "world_breaker" } }) {
+					{ "H (100 rage)", "world_breaker" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.hulk.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
 				para(lines, "projecthero.hulk.ability." + row[1] + ".desc");
@@ -2603,7 +2604,7 @@ public final class HeroPackGuide {
 		// Cities (CH_CITY): v0.18.11 the 600-block City, and a word on the older ones
 		out.add(chapter("projecthero.guide.city", lines -> {
 			para(lines, "projecthero.guide.city.body");
-			for (String section : new String[]{"finding", "districts", "towers", "below", "villagers", "bases", "base_clues", "base_inside", "base_bosses", "base_after", "attacks", "attack_plan", "attack_villains", "attack_after", "older"}) {
+			for (String section : new String[]{"finding", "districts", "towers", "below", "metro", "cars", "villagers", "bases", "base_clues", "base_inside", "base_bosses", "base_after", "attacks", "attack_plan", "attack_villains", "attack_after", "older"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.city." + section);
 				para(lines, "projecthero.guide.city." + section + ".body");

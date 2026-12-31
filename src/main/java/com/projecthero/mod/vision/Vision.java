@@ -264,7 +264,7 @@ public final class Vision {
 	}
 
 	/** Drains {@code perSecond / 20} in place (re-sent with the bar). False when it ran dry. Creative never pays. */
-	static boolean drain(ServerPlayer player, float perSecond) {
+	public static boolean drain(ServerPlayer player, float perSecond) {
 		if (player.getAbilities().instabuild) {
 			return true;
 		}
