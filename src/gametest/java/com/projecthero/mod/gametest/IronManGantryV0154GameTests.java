@@ -763,7 +763,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 						h.assertFalse(at.hidden, name + ": " + part.name + " isn't there at " + t);
 						GantryFilm.Part lead = part.lead();
 						h.assertTrue(part.sledge || lead.arm >= 0, part.name + " has no arm to bring it");
-						if (at.home || part.sledge || m.t <= lead.taken(p.up()) + 0.001f) {
+						if (part.sledge || m.t <= lead.taken(p.up()) + 0.001f || at.home && m.tip(lead.arm).hold() != part) { // a locked piece counts while the jaws are still on it: the rest slides out from it
 							continue;
 						}
 						h.assertTrue(m.tip(lead.arm).hold() == lead, name + ": nobody holds " + part.name + " at " + t);
@@ -780,7 +780,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 						}
 					}
 					for (int a = 0; a < nearest.length; a++) {
-						h.assertTrue(nearest[a] == null || nearest[a].length() < 3.5f, name + ": arm " + a + "'s jaws are off what it carries at " + t);
+						h.assertTrue(nearest[a] == null || nearest[a].length() < 3f, name + ": arm " + a + "'s jaws are off what it carries at " + t);
 					}
 				}
 			}
