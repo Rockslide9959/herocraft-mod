@@ -131,7 +131,7 @@ public class IronManNanitesGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ hits
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void whatItStopsCostsNanites(GameTestHelper h) {
+	public void theFullHitCostsNanites(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		Mob m = mob(h, p.position().add(0, 0, 3));
 		IronManEraOneArmourGameTests.armour(p);
@@ -140,7 +140,7 @@ public class IronManNanitesGameTests implements FabricGameTest {
 			nanites(p, MAX);
 			float took = hit(p, p.damageSources().mobAttack(m), raws[i]);
 			h.assertTrue(Math.abs(took - lands[i]) < 0.05f, raws[i] + ": took " + took);
-			h.assertTrue(near(MAX - left(p), (raws[i] - took) / EraFour.def(SUIT).stoppedPerNanite()), raws[i] + " cost " + (MAX - left(p)) + " nanites");
+			h.assertTrue(near(MAX - left(p), raws[i] / EraFour.def(SUIT).stoppedPerNanite()), raws[i] + " cost " + (MAX - left(p)) + " nanites");
 		}
 		done(h, p);
 	}
@@ -273,7 +273,7 @@ public class IronManNanitesGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void deathDropsTheFoldedSuitOnce(GameTestHelper h) {
+	public void deathKeepsTheFoldedSuitOnce(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		var in = new java.util.ArrayList<ItemStack>();
 		for (EquipmentSlot s : SLOTS) {
@@ -283,8 +283,7 @@ public class IronManNanitesGameTests implements FabricGameTest {
 		p.setAttached(ModAttachments.ERA_FOUR_UNIT, java.util.List.copyOf(in));
 		EraFourUnit.onDeath(p);
 		EraFourUnit.onDeath(p);
-		int items = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4),
-				e -> e.getItem().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a && SUIT.equals(a.suitId())).size();
+		int items = p.getAttachedOrElse(ModAttachments.KEPT_ON_DEATH, java.util.List.of()).size(); // v0.18.11 (user): on its way back to them
 		boolean keep = p.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY);
 		h.assertTrue(keep ? items == 0 && EraFourUnit.has(p) : items == 4 && !EraFourUnit.has(p), "four pieces, once: " + items);
 		done(h, p);

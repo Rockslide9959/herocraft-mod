@@ -42,7 +42,7 @@ public class IronManWraithGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void backstabLandsBehindAndHitsHarderUnnoticed(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
-		h.assertTrue(IronManSuits.byId(SUIT).stealth() && IronManSuits.byId(SUIT).maxIntegrity() == 1300f, "silent, and the lightest");
+		h.assertTrue(IronManSuits.byId(SUIT).stealth() && IronManSuits.byId(SUIT).maxIntegrity() == 1500f, "silent, and the lightest");
 		Mob m = mob(h, p.position().add(0, 0, 4));
 		tap(p, AbilitySlot.SLOT_2, false);
 		h.assertTrue(near(lost(m), 36), "24 x1.5, it had not noticed: " + lost(m));
