@@ -155,7 +155,13 @@ public final class SentryPanel {
 		if (s.waitingOutside()) {
 			return word("waiting");
 		}
-		return wearer(s) != null || s.powered() ? null : word(s.downKind() == SentryFall.DESTROYED ? "destroyed" : s.fallen() ? "empty" : "offline");
+		if (wearer(s) != null) {
+			return null;
+		}
+		if (s.broken() || s.off()) { // (user) at 0 it stands there till it gets iron; Shift + right-click held switches it off
+			return word(s.broken() ? "broken" : "off");
+		}
+		return s.powered() ? null : word(s.downKind() == SentryFall.DESTROYED ? "destroyed" : s.fallen() ? "empty" : "offline");
 	}
 
 	private static String mode(IronManSentryEntity s) {
@@ -168,9 +174,9 @@ public final class SentryPanel {
 		float most = IronManEnergy.maxIntegrity(s.suitId());
 		number(to, "int", IronManGui.CYAN, most <= 0f ? 0f : s.integrity() / most);
 		boolean worn = wearer(s) != null;
-		if (worn || s.eraThree()) {
+		if (worn || s.realCharge()) {
 			float cap = s.suit() == null ? 0f : s.suit().energyCapacity();
-			number(to, "pwr", IronManGui.GOLD, worn ? s.lentCharge() / 100f : cap <= 0f ? 0f : s.energy() / cap);
+			number(to, "pwr", IronManGui.GOLD, worn ? s.lentCharge() / 100f : cap <= 0f ? 0f : s.shownCharge() / cap);
 		}
 	}
 

@@ -436,6 +436,8 @@
 		"BeastBoyPlayerRendererMixin",
 		"BeastBoyHandsMixin",
 		"BeastBoyHeartsMixin",
+		"HulkHeartsMixin",
+		"AntiGammaArmPoseMixin",
 		"BeastBoySwimTravelMixin",
 		"BeastBoyWaterVisionMixin",
 		"BeastBoyOcelotMixin",

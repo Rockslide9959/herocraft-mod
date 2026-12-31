@@ -219,7 +219,6 @@ public final class VoidTakeover {
 		n.calming = false;
 		n.beamStart = 0L;
 		n.sunsStart = 0L;
-		n.gripTarget = -1;
 		n.room = 0;
 		n.roomStartedAt = n.takeoverStart + SentryConfig.MIND_DELAY_TICKS;
 		n.mindLockedUntil = n.takeoverStart + SentryConfig.MIND_DELAY_TICKS;

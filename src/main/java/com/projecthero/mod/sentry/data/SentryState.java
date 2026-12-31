@@ -46,9 +46,6 @@ public final class SentryState {
 	public long shieldUntil;
 	/** Shadow Eclipse (moveset 2; was Nightfall) up until. Save key kept. */
 	public long nightfallUntil;
-	/** Disassemble (moveset 2; was the Molecular Grip): the held creature's entity id (-1 none) and since when. */
-	public int gripTarget = -1;
-	public long gripStart;
 	/** Moveset 2: a short body pose a move plays (one of the POSE_ ids, 0 none), since when and for how long (every viewer's model reads it). */
 	public int pose;
 	public long poseAt;
@@ -141,8 +138,6 @@ public final class SentryState {
 		n.sunsStart = sunsStart;
 		n.shieldUntil = shieldUntil;
 		n.nightfallUntil = nightfallUntil;
-		n.gripTarget = gripTarget;
-		n.gripStart = gripStart;
 		n.pose = pose;
 		n.poseAt = poseAt;
 		n.poseTicks = poseTicks;
@@ -189,8 +184,6 @@ public final class SentryState {
 		t.putLong("suns_start", sunsStart);
 		t.putLong("shield_until", shieldUntil);
 		t.putLong("nightfall_until", nightfallUntil);
-		t.putInt("grip_target", gripTarget);
-		t.putLong("grip_start", gripStart);
 		t.putInt("pose", pose);
 		t.putLong("pose_at", poseAt);
 		t.putInt("pose_ticks", poseTicks);
@@ -239,8 +232,6 @@ public final class SentryState {
 		s.sunsStart = t.getLong("suns_start");
 		s.shieldUntil = t.getLong("shield_until");
 		s.nightfallUntil = t.getLong("nightfall_until");
-		s.gripTarget = t.contains("grip_target") ? t.getInt("grip_target") : -1;
-		s.gripStart = t.getLong("grip_start");
 		s.pose = t.getInt("pose");
 		s.poseAt = t.getLong("pose_at");
 		s.poseTicks = t.getInt("pose_ticks");

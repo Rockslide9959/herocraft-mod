@@ -33,8 +33,9 @@ public final class VisionConfig {
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 
 	// ---------------------------------------------------------------- R (hold): Mind Stone Beam
-	public static final float BEAM_START_COST = 6f;
-	public static final float BEAM_COST_PER_SECOND = 12f;
+	/** v0.18.11 (user: "the beam takes too much mind stone energy"): half of the old 6 and 12, so a full bar is about 16 s of beam (was 8). */
+	public static final float BEAM_START_COST = 3f;
+	public static final float BEAM_COST_PER_SECOND = 6f;
 	public static final double BEAM_RANGE = 32.0;
 	public static final float BEAM_DAMAGE = 7f;
 	public static final int BEAM_HIT_INTERVAL = 5;
@@ -191,8 +192,9 @@ public final class VisionConfig {
 	public static final int HOLOGRAM_TOGGLE_COOLDOWN = 30;
 
 	// ---------------------------------------------------------------- Shift+V: Intangibility (toggle)
-	public static final float PHASE_START_COST = 10f;
-	public static final float PHASE_DRAIN_PER_SECOND = 8f;
+	/** v0.18.11 (user: "the intangibility takes too much"): half of the old 10 and 8, so a full bar is about 24 s of phasing (was 11). */
+	public static final float PHASE_START_COST = 5f;
+	public static final float PHASE_DRAIN_PER_SECOND = 4f;
 	public static final int PHASE_TOGGLE_COOLDOWN = S;
 	/** Whoever hits him by hand through it is dazed this long. */
 	public static final int PHASE_STUN_TICKS = S;

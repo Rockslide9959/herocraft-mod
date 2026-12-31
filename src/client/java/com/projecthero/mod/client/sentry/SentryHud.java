@@ -192,7 +192,7 @@ public final class SentryHud {
 				otherFrac = Math.max(otherFrac, Math.min(1f, SentryAbilityManager.cooldownRemaining(p, held) / (float) Math.max(1, SentryAbilityManager.maxCooldown(held))));
 			}
 			boolean usable = SentryAbilityManager.allowed(p, shown);
-			boolean active = (slot == AbilitySlot.SLOT_2 && !dark && (s.beamStart != 0L || s.gripTarget >= 0))
+			boolean active = (slot == AbilitySlot.SLOT_2 && !dark && (s.beamStart != 0L || twin(s, now)))
 					|| (slot == AbilitySlot.SLOT_1 && !dark && (s.chargeStart != 0L || s.chaseUntil > now))
 					|| (slot == AbilitySlot.SLOT_6 && s.heldId >= 0)
 					|| (SentryAbilityManager.GOLDEN_SENSE.equals(shown) && s.senseUntil > now)
@@ -209,9 +209,13 @@ public final class SentryHud {
 		if (s.sunsStart != 0L) {
 			hud.hold(2, Mth.clamp((now - s.sunsStart) / (float) SentryConfig.SUNS_CHARGE_TICKS, 0f, 1f)); // Z: the charge rising
 		}
-		if (s.gripTarget >= 0) {
-			hud.hold(1, Mth.clamp((now - s.gripStart) / (float) SentryConfig.UNMAKE_TEAR_TICKS, 0f, 1f)); // G: Disassemble coming apart
+		if (twin(s, now)) {
+			hud.hold(1, Mth.clamp((now - s.animAt) / (float) SentryConfig.TWIN_HIT_TICKS, 0f, 1f)); // G: Light and Shadow about to meet
 		}
+	}
+
+	private static boolean twin(SentryState s, float now) {
+		return s.anim == com.projecthero.mod.sentry.SentryAnim.TWIN && now - s.animAt <= SentryConfig.TWIN_HIT_TICKS;
 	}
 
 	// ---------------------------------------------------------------- the two bars (round 3: the vanilla XP bar itself)

@@ -277,16 +277,12 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		IronManEnergy.setEnergy(p, SUIT, cap * 0.5f);
 		IronManSentryEntity s = park(h, p);
 		h.assertTrue(near(s.reactorCharge(), cap * 0.5f) && s.powered() && s.modeSentry(), "its charge stays with it");
-		s.setMode(IronManSentryEntity.FOLLOW);
-		s.idleTicksForTests(200);
-		h.assertTrue(near(s.reactorCharge(), cap * (0.5f - 10 * EraThree.FOLLOW_DRAIN)), "Follow: 0.1% a second: " + s.reactorCharge());
-		s.setMode(IronManSentryEntity.REGULAR);
 		float quiet = s.reactorCharge();
-		s.idleTicksForTests(EraThree.QUIET_TICKS + 200);
-		h.assertTrue(s.reactorCharge() > quiet + cap * EraThree.QUIET_REGEN * 9, "a quiet Stay fills back up");
+		s.idleTicksForTests(200);
+		h.assertTrue(s.reactorCharge() > quiet + cap * 9f / com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS, "Stay fills it up: " + s.reactorCharge());
 		// run dry in Defense: dark and in Stay, awake again at 10%
-		s.setEnergy(1f);
 		s.setMode(IronManSentryEntity.DEFENSIVE);
+		s.setEnergy(0f);
 		s.idleTicksForTests(40);
 		h.assertTrue(s.asleep() && !s.powered() && s.mode() == IronManSentryEntity.REGULAR, "empty: dark, back to Stay");
 		s.idleTicksForTests(200);

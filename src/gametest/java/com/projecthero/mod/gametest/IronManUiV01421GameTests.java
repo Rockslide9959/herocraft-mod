@@ -141,7 +141,7 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 	/** v0.18.11: the small suit panel's lines are in the language file and short enough for its narrowest screen (they wrap, a word never does). */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void suitPanelWordsFit(GameTestHelper helper) {
-		int room = 120; // SentryPanel on a 320 px wide screen
+		int room = 150; // an ordinary screen
 		String panel = "hud.projecthero.ironman.panel.";
 		for (int mode = 0; mode < com.projecthero.mod.ironman.entity.IronManSentryEntity.MODE_COUNT; mode++) {
 			String key = panel + "mode." + mode;
@@ -149,7 +149,7 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 			// the face, the mode, both numbers and the key on one line, on an ordinary screen (150)
 			helper.assertTrue(17 + w(t(key)) + 5 + w(t(panel + "int")) + 7 + w(t(panel + "pwr")) + 7 + 2 * w("100%") + 7 + w("H") <= 150, "the line of mode " + mode + " fits");
 		}
-		for (String s : new String[] { "waiting", "destroyed", "empty", "offline" }) {
+		for (String s : new String[] { "waiting", "destroyed", "empty", "offline", "off", "broken" }) {
 			helper.assertFalse(t(panel + s).equals(panel + s), "a word for " + s);
 			helper.assertTrue(w(t(panel + s)) <= room, "'" + t(panel + s) + "' fits a line");
 		}

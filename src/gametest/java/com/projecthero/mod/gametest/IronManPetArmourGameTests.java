@@ -133,7 +133,6 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 
 	/** On, a hit stops at the suit, called back, it climbs off by itself, home again: for {@code pet}, made {@code owner}'s by the caller. */
 	private static void there(GameTestHelper h, ServerPlayer owner, IronManSentryEntity suit, LivingEntity pet) {
-		Vec3 home = suit.position();
 		boolean[] rose = { false };
 		h.onEachTick(() -> rose[0] |= suit.stepKind() == IronManSentryEntity.STEP_PET_RISE || suit.stepKind() == IronManSentryEntity.STEP_PET_RISE_QUICK);
 		h.assertTrue(SentryLend.useOnPet(owner, pet) && SentryLend.onPet(pet) == suit, "on its way");
@@ -144,7 +143,7 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 			later(h, 5, () -> {
 				h.assertTrue(SentryLend.useOnPet(owner, pet), "called back");
 				h.succeedWhen(() -> {
-					h.assertTrue(suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(home) < 1.0 && SentryLend.onPet(pet) == null, "home");
+					h.assertTrue(suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(pet.position()) < 5.0 && SentryLend.onPet(pet) == null, "on guard near it");
 					h.assertTrue(rose[0], "it got up off it by itself");
 					end(h, owner, suit, pet);
 				});
@@ -274,14 +273,14 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 	public void aBucketedAxolotlLeavesTheSuit(GameTestHelper h) {
 		ServerPlayer owner = suited(h, "mark_vii");
 		IronManSentryEntity suit = park(h, owner);
-		Vec3 home = suit.position();
 		Mob axolotl = animal(h, EntityType.AXOLOTL, new Vec3(4.5, 2, 5.5));
+		Vec3 where = axolotl.position();
 		feed(owner, axolotl, new ItemStack(Items.TROPICAL_FISH_BUCKET));
 		h.assertTrue(SentryLend.useOnPet(owner, axolotl), "on its way");
 		untilOn(h, suit, axolotl, () -> {
 			axolotl.discard(); // what the bucket does
 			h.succeedWhen(() -> {
-				h.assertTrue(!suit.isRemoved() && suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(home) < 1.0, "the suit is home, whole");
+				h.assertTrue(!suit.isRemoved() && suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(where) < 5.0, "the suit stands guard there, whole");
 				end(h, owner, suit);
 			});
 		});

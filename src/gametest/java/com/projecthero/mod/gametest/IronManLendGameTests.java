@@ -80,7 +80,6 @@ public class IronManLendGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
 	public void itTakesTheirHitsLetsThemOutAndGoesHome(GameTestHelper h) {
 		Pair t = pair(h, EraThree.SENTINEL);
-		Vec3 home = t.suit.position();
 		t.owner.setShiftKeyDown(true);
 		t.owner.getInventory().setItem(t.owner.getInventory().selected, ItemStack.EMPTY);
 		var click = net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker(); // one real click: with the point it hit, then without
@@ -104,7 +103,7 @@ public class IronManLendGameTests implements FabricGameTest {
 			h.assertTrue(SentryLend.use(t.owner, t.friend), "called back");
 			h.assertTrue(t.suit.isOpen() && SentryLend.wornBy(t.friend) == null, "it opens");
 			h.succeedWhen(() -> {
-				h.assertTrue(t.suit.phase() == IronManSentryEntity.PHASE_IDLE && t.suit.position().distanceTo(home) < 1.0, "back where it stood");
+				h.assertTrue(t.suit.phase() == IronManSentryEntity.PHASE_IDLE && t.suit.position().distanceTo(t.friend.position()) < 4.0 && !t.suit.isNoGravity(), "on guard near them: " + t.suit.position().subtract(t.friend.position()));
 				h.assertTrue(SentryLend.sentTo(t.friend) == null && !IronManSentryEntity.steppingIn(t.friend), "nothing left on them");
 				h.assertTrue(t.suit.canLend(), "and can go again at once");
 				whole(h, t);
