@@ -18,6 +18,8 @@ import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.EraFour;
 
+import com.projecthero.mod.ironman.suit.SuitMenuOrders;
+
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -36,7 +38,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 
-/** v0.18.11: N with the Extremis virus -- the inner suit, its armour to him and back, and Armour Split. */
+/** v0.18.11: the Extremis virus -- N for the inner suit, then H for its armour, the menu to send it back, and Armour Split. */
 public class IronManExtremisCallGameTests implements FabricGameTest {
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
@@ -158,7 +160,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 		Undersheath.set(p, true);
 		h.runAfterDelay(30, () -> {
 			Extremis.emp(p);
-			ExtremisCall.hold(p);
+			h.assertFalse(ExtremisCall.tapH(p) || ExtremisCall.summon(p), "no call");
 			ExtremisCall.tap(p);
 		});
 		h.runAfterDelay(60, () -> {
@@ -168,7 +170,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
-	public void heldNBringsTheStandingArmourAndSendsItBack(GameTestHelper h) {
+	public void nThenHBringsTheStandingArmourAndTheMenuSendsItBack(GameTestHelper h) {
 		ServerPlayer p = tony(h, true);
 		wear(p);
 		IronManSentryEntity s = IronManSentryEntity.deploy(p);
@@ -181,14 +183,16 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 				spot[0] = s.position();
 				BlockPos away = h.absolutePos(new BlockPos(5, 2, 5));
 				p.moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0f, 0f);
-				n(p, true); // held: the tick fires it
+				h.assertFalse(ExtremisCall.ownsH(p), "with the inner suit in, H is not its own");
+				tapN(p);
+				EraThreeTestKit.tapH(p, false);
+				h.assertTrue(s.calledIn(), "N, then H: it comes");
 			}
 			if (step[0] && !step[1] && IronManArmor.wearingFullSuit(p, SUIT) && IronManSentryEntity.canLeave(p)) {
 				step[1] = true;
 				h.assertTrue(Undersheath.out(p), "the inner suit came first");
 				h.assertTrue(pieces(p) == 4, "four pieces, not one more: " + pieces(p));
-				n(p, false);
-				ExtremisCall.hold(p);
+				SuitMenuOrders.one(p, SUIT, false);
 			}
 		});
 		h.succeedWhen(() -> {
@@ -202,17 +206,18 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
-	public void heldNPutsACarriedArmourOnAndAwayAgain(GameTestHelper h) {
+	public void hPutsACarriedArmourOnAndTheMenuPutsItAway(GameTestHelper h) {
 		ServerPlayer p = tony(h, true);
 		for (ArmorItem.Type t : TYPES) {
 			p.getInventory().add(new ItemStack(IronManItems.armor(SUIT, t)));
 		}
-		ExtremisCall.hold(p);
+		tapN(p);
+		EraThreeTestKit.tapH(p, false);
 		boolean[] step = new boolean[1];
 		h.onEachTick(() -> {
 			if (!step[0] && IronManArmor.wearingFullSuit(p, SUIT) && IronManSentryEntity.canLeave(p)) {
 				step[0] = true;
-				ExtremisCall.hold(p);
+				SuitMenuOrders.one(p, SUIT, false);
 			}
 		});
 		h.succeedWhen(() -> {
@@ -234,7 +239,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 		h.assertTrue(TonyStark.abilityCooldownRemaining(p, SUIT, ArmourySpec.W_X_SPLIT) > 0, "with its cooldown");
 		h.runAfterDelay(60, () -> {
 			h.assertTrue(suits(p).get(0).mode() == IronManSentryEntity.FOLLOW, "it fights beside him");
-			ExtremisCall.hold(p); // called back early
+			EraThreeTestKit.tapH(p, false); // called back early
 		});
 		h.succeedWhen(() -> {
 			h.assertTrue(h.getTick() > 70 && IronManArmor.wearingFullSuit(p, SUIT) && pieces(p) == 4 && !ExtremisCall.isSplit(p), "on again");
@@ -272,8 +277,9 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 			com.projecthero.mod.ironman.storage.StorageCall.giveBack(h.getLevel(), at, p.getUUID(), s);
 		}
 		h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.has(p, SUIT), "it lies in the chest");
-		ExtremisCall.hold(p);
-		h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.leaving(p, SUIT), "hold N gets it out");
+		tapN(p);
+		EraThreeTestKit.tapH(p, false);
+		h.assertTrue(com.projecthero.mod.ironman.storage.StorageCall.leaving(p, SUIT), "N, then H gets it out");
 		int[] step = { 0 };
 		h.onEachTick(() -> {
 			if (p.isRemoved()) {
@@ -283,7 +289,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 			Extremis.tick(p);
 			if (step[0] == 0 && IronManArmor.wearingFullSuit(p, SUIT) && !com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(p)) {
 				step[0] = 1;
-				ExtremisCall.hold(p);
+				SuitMenuOrders.one(p, SUIT, false);
 			}
 		});
 		h.succeedWhen(() -> {

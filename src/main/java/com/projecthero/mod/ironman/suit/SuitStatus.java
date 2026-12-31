@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
 import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.flight.SuitFlight;
 import com.projecthero.mod.network.IronManSuitListPayload;
 import com.projecthero.mod.network.SuitStatusPayload;
@@ -21,13 +22,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /** v0.18.11 (user: "live status in the menu"): what every Iron Man suit of a player's is doing, wherever it is. */
 public final class SuitStatus {
 	/** What a suit is doing. The menu's words are {@code screen.projecthero.suit_call.state.<name>}. Only ever add at the end. */
 	public enum State {
-		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING, DOWN_EMPTY, DOWN_DESTROYED, CARRYING, BROUGHT_HOME, AT_SORTER, BRINGING, STORED;
+		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING, DOWN_EMPTY, DOWN_DESTROYED, CARRYING, BROUGHT_HOME, AT_SORTER, BRINGING, STORED,
+		IN_PACK, IN_UNIT, IN_CASE, IN_CRATE, IN_ORBIT, UNKNOWN;
+
+		/** On its owner, but not worn. */
+		public boolean onHim() {
+			return this == IN_PACK || this == IN_UNIT || this == IN_CASE || this == IN_CRATE;
+		}
 
 		public static State of(int i) {
 			return i < 0 || i >= values().length ? BUSY : values()[i];
@@ -56,8 +64,22 @@ public final class SuitStatus {
 		ServerPlayNetworking.send(p, new SuitStatusPayload(rows(p), HouseParty.standing(p)));
 	}
 
-	/** One line per suit; of two of the same kind the one that is out, and then the nearer. */
+	/** One line per suit; of two of the same kind the one that is out, and then the nearer. With what the Armour menu may do with it. */
 	public static List<SuitStatusPayload.Row> rows(ServerPlayer p) {
+		return whereabouts(p).stream().map(r -> {
+			IronManSuitListPayload.Option abroad = r.source() == IronManSuitListPayload.SOURCE_ABROAD ? StarboundCall.option(p) : null;
+			int way = abroad == null ? 0 : abroad.way();
+			String why = SuitSummon.cantCall(p, r), home = SuitSummon.cantSendHome(p, r);
+			return r.with(why == null ? "" : why, home == null ? "" : home, SuitSummon.cost(p, r), way);
+		}).toList();
+	}
+
+	/** The line of {@code suitId}, or null. */
+	public static SuitStatusPayload.Row row(ServerPlayer p, String suitId) {
+		return rows(p).stream().filter(r -> r.suitId().equals(suitId)).findFirst().orElse(null);
+	}
+
+	private static List<SuitStatusPayload.Row> whereabouts(ServerPlayer p) {
 		Map<String, Integer> source = new HashMap<>();
 		boolean worn = IronManArmor.wearingAnyIronMan(p);
 		if (worn) {
@@ -98,7 +120,64 @@ public final class SuitStatus {
 				out.putIfAbsent(n.suitId(), stored(p, n, source.getOrDefault(n.suitId(), -1)));
 			}
 		}
+		onHim(p, out);
+		for (com.projecthero.mod.ironman.crate.HulkbusterOrbit.Slot s : com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server).all()) {
+			if (s.inOrbit && p.getUUID().equals(s.owner)) {
+				out.putIfAbsent(s.suit, new SuitStatusPayload.Row(s.suit, State.IN_ORBIT.ordinal(), -1, 0, -1, share(s.energy(), IronManEnergy.capacity(s.suit)), s.integrityPct(), "", List.of(), false));
+			}
+		}
+		for (com.projecthero.mod.ironman.crate.StandingSuitEntity s : p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.crate.StandingSuitEntity.class),
+				s -> p.getUUID().equals(s.ownerId()) && !s.isRemoved())) {
+			if (IronManSuits.byId(s.suitId()) != null) {
+				out.putIfAbsent(s.suitId(), new SuitStatusPayload.Row(s.suitId(), State.PARKED.ordinal(), -1, far(p, s.level().dimension(), s.blockPosition()), -1,
+						share(s.energy(), IronManEnergy.capacity(s.suitId())), share(s.integrity(), s.maxIntegrity()), "", List.of(), false));
+			}
+		}
+		for (String id : com.projecthero.mod.ironman.TonyStark.state(p).builtSuits) { // built once, and nowhere to be found
+			if (IronManSuits.byId(id) != null) {
+				out.putIfAbsent(id, new SuitStatusPayload.Row(id, State.UNKNOWN.ordinal(), -1, -1, -1, -1, -1, "", List.of(), false));
+			}
+		}
 		return new ArrayList<>(out.values());
+	}
+
+	/** v0.18.11: what he carries: loose in the pack, in the chest unit, in a case or a crate. A whole set in the pack goes before one on a rack. */
+	private static void onHim(ServerPlayer p, Map<String, SuitStatusPayload.Row> out) {
+		Map<String, List<ItemStack>> loose = new LinkedHashMap<>();
+		for (ItemStack s : p.getInventory().items) {
+			if (s.getItem() instanceof IronManArmorItem a) {
+				loose.computeIfAbsent(a.suitId(), k -> new ArrayList<>()).add(s);
+			} else if (s.getItem() instanceof com.projecthero.mod.ironman.item.SuitCrateItem) {
+				packed(out, State.IN_CRATE, com.projecthero.mod.ironman.item.SuitcaseContents.nonEmpty(s));
+			} else if (s.getItem() instanceof com.projecthero.mod.ironman.item.StarkAttacheItem) {
+				packed(out, State.IN_CASE, com.projecthero.mod.ironman.item.SuitcaseContents.nonEmpty(s));
+			}
+		}
+		packed(out, State.IN_UNIT, com.projecthero.mod.ironman.nano.NanoUnit.pieces(p));
+		packed(out, State.IN_UNIT, com.projecthero.mod.ironman.nanite.EraFourUnit.pieces(p));
+		loose.forEach((id, pieces) -> {
+			boolean whole = IronManSuitCall.fullyInInventory(p, id), later = !com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(id);
+			SuitStatusPayload.Row had = out.get(id);
+			if (had == null || whole && (had.state() <= State.CHARGING.ordinal() || had.state() == State.STORED.ordinal())) {
+				out.put(id, on(State.IN_PACK, whole && later ? IronManSuitListPayload.SOURCE_INVENTORY : -1, pieces));
+			}
+		});
+	}
+
+	private static void packed(Map<String, SuitStatusPayload.Row> out, State st, List<ItemStack> pieces) {
+		if (!pieces.isEmpty() && pieces.get(0).getItem() instanceof IronManArmorItem a && IronManSuits.byId(a.suitId()) != null) {
+			SuitStatusPayload.Row had = out.get(a.suitId());
+			if (had == null || had.state() <= State.CHARGING.ordinal()) {
+				out.put(a.suitId(), on(st, -1, pieces));
+			}
+		}
+	}
+
+	private static SuitStatusPayload.Row on(State st, int source, List<ItemStack> pieces) {
+		ItemStack ref = pieces.stream().filter(s -> s.getItem() instanceof IronManArmorItem a && a.getType() == net.minecraft.world.item.ArmorItem.Type.CHESTPLATE).findFirst().orElse(pieces.get(0));
+		String id = ((IronManArmorItem) ref.getItem()).suitId();
+		return new SuitStatusPayload.Row(id, st.ordinal(), source, 0, -1, share(IronManEnergy.stackEnergy(ref, id), IronManEnergy.capacity(id)),
+				share(IronManEnergy.stackIntegrity(ref, id), IronManEnergy.maxIntegrity(id)), "", hold(ref), PartyWear.on(ref));
 	}
 
 	private static SuitStatusPayload.Row stored(ServerPlayer p, com.projecthero.mod.ironman.storage.StoredSuits.Note n, int source) {

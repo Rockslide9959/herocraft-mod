@@ -359,7 +359,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		// Iron Man call-armour picker (spec "changes 9"): server sends the list, we open the screen.
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManSuitListPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> context.client().setScreen(
-						new com.projecthero.mod.client.gui.IronManSuitCallScreen(payload.options()))));
+						new com.projecthero.mod.client.gui.IronManSuitCallScreen())));
 
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.SuitStatusPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.status(context.client(), payload.rows(), payload.party()))); // v0.18.11 (user)
@@ -978,7 +978,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 	 * v0.14.12: the power wheel only switches between experimental powers (mutations). It opens only for a player who
 	 * owns one that can be switched to -- never for a Hero-Tier power, and never for Super Speed, which stands alone.
 	 */
-	private static boolean powerWheelAvailable(Minecraft client) {
+	public static boolean powerWheelAvailable(Minecraft client) {
 		LocalPlayer p = client.player;
 		com.projecthero.mod.hero.data.ExperimentalState st = p == null ? null : p.getAttachedOrElse(ModAttachments.EXPERIMENTAL_STATE, null);
 		if (st == null) {
@@ -1494,7 +1494,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			maxSteelTransformWasDown = down;
 			return;
 		}
-		// v0.18.11 (user): N with the Extremis virus: tap the inner suit, hold its armour (the server times it); Shift+N stays the Stark Gear
+		// v0.18.11 (user): N with the Extremis virus: tap the inner suit, hold (or in a suit) the Armour menu (the server times it); Shift+N stays the Stark Gear
 		if (extremisNHeld && !down) {
 			extremisNHeld = false;
 			if (client.getConnection() != null) {
@@ -1693,6 +1693,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			// v0.13.22: nothing else owns N -- it is the selected mutation's Utility 2.
 			// v0.14.5: a six-key mutation (no H / N, e.g. Super Strength) still sends Sneak+N so power combos fire.
 			pressUtility(8);
+		} else if (down && !maxSteelTransformWasDown && !Screen.hasShiftDown() && client.player != null && client.screen == null && !mutationSelected(client)
+				&& com.projecthero.mod.ironman.TonyStark.hasPower(client.player)) {
+			// v0.18.11 (user: "N is all your other suits"): the Armour menu, in a suit or not (with the Extremis virus: above)
+			ClientPlayNetworking.send(new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""));
 		} else if (down && !maxSteelTransformWasDown && Screen.hasShiftDown()
 				&& com.projecthero.mod.client.ironman.StarkGearClient.ownsSneakN(client)) {
 			// v0.15.1: nothing else owns Shift+N and the glasses are still on (power lost) -- the screen to take them off.
