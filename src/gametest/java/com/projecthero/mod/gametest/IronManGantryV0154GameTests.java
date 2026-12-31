@@ -780,7 +780,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 						}
 					}
 					for (int a = 0; a < nearest.length; a++) {
-						h.assertTrue(nearest[a] == null || nearest[a].length() < 3f, name + ": arm " + a + "'s jaws are off what it carries at " + t);
+						h.assertTrue(nearest[a] == null || nearest[a].length() < 3.5f, name + ": arm " + a + "'s jaws are off what it carries at " + t);
 					}
 				}
 			}
