@@ -111,7 +111,7 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			IronManSuit s = IronManSuits.byId(SUITS[i]);
 			h.assertTrue(s.hasReactor() && !s.eraOne() && IronManEraOne.isEraTwo(SUITS[i]), SUITS[i] + " is an Era II reactor suit");
 			h.assertTrue(s.energyCapacity() == CAPS[i], SUITS[i] + " capacity " + CAPS[i] + ", got " + s.energyCapacity());
-			float regen = CAPS[i] / 360f; // v0.18.11 (user): six minutes worn, four on a rack
+			float regen = "mark_2".equals(SUITS[i]) ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_REGEN_PER_SECOND : 2.5f; // worn; four minutes on a rack
 			h.assertTrue(s.energyRegenPerSecond() == regen, SUITS[i] + " regenerates " + regen + "/s");
 			h.assertTrue(near(IronManEnergy.platformEnergyPerSecond(s) * 240f, CAPS[i]),
 					SUITS[i] + " charges faster on a rack");

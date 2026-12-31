@@ -89,6 +89,7 @@ public final class EraThreeStarbound {
 	public static final int MARK_COOLDOWN_TICKS = 120;
 
 	public static final float SUN_REGEN = 2f;
+	public static final float ROOF_REGEN = 0.5f;
 
 	// Sentry Mode: the high watch
 	public static final double WATCH_HEIGHT = 16.0;
@@ -326,9 +327,15 @@ public final class EraThreeStarbound {
 
 	// ================================================================== passive
 
-	/** Reactor regen: x2 in daylight under the open sky (v0.18.11: never slower than any other suit's). */
+	/** Reactor regen: x2 in daylight under the open sky, half under a roof, 1 otherwise (night, rain, space). */
 	public static float regenFactor(ServerPlayer p) {
-		return EraTwoMk8Moves.inSunlight(p) ? SUN_REGEN : 1f;
+		if (EraTwoMk8Moves.inSunlight(p)) {
+			return SUN_REGEN;
+		}
+		Level l = p.level();
+		boolean roof = l.dimensionType().hasCeiling()
+				|| l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getBlockX(), p.getBlockZ()) > p.getEyeY() + 0.5;
+		return roof ? ROOF_REGEN : 1f;
 	}
 
 	static void serverTick(MinecraftServer server) {
