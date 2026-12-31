@@ -534,12 +534,12 @@ public final class EndoSymSuit {
 		}
 	}
 
-	/** Its wearer died ({@code SuitAfterDeath}): it lets go of them and stands there, waiting to be called. False = not the living suit. */
+	/** Its wearer died ({@code SuitAfterDeath}): it lets go of them and stands there, waiting to be called. False = not the living suit, or no safe ground near (then it comes back with them like any other). */
 	public static boolean left(ServerPlayer p, String suitId, List<ItemStack> pieces, Vec3 spot) {
-		if (!SUIT.equals(suitId) || home(p) != null || pieces.size() != 4 || pieces.stream().anyMatch(ItemStack::isEmpty)) {
+		if (spot == null || !SUIT.equals(suitId) || home(p) != null || pieces.size() != 4 || pieces.stream().anyMatch(ItemStack::isEmpty)) {
 			return false;
 		}
-		settle(p, pieces.stream().map(ItemStack::copy).toList(), spot == null ? p.position() : spot, p.getYRot());
+		settle(p, pieces.stream().map(ItemStack::copy).toList(), spot, p.getYRot());
 		show(p, EndoSymClip.IDLE);
 		return true;
 	}

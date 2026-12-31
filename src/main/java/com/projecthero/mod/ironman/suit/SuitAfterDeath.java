@@ -130,8 +130,7 @@ public final class SuitAfterDeath {
 			int percent = Math.round(100f * left / Math.max(1f, max));
 			Component name = suit == null ? Component.literal(suitId) : Component.translatable(suit.nameKey());
 			if (com.projecthero.mod.ironman.endosym.EndoSymSuit.left(p, suitId, pieces, spot)) { // the living Mk XVIII lets go of them and stands guard there
-				Vec3 at = spot == null ? p.position() : spot;
-				note(p, Component.translatable("message.projecthero.ironman.death.left", name, floor(at.x), floor(at.y), floor(at.z), percent));
+				note(p, Component.translatable("message.projecthero.ironman.death.left", name, floor(spot.x), floor(spot.y), floor(spot.z), percent));
 			} else if (spot != null && leave(p, level, suitId, pieces, spot, left)) {
 				note(p, Component.translatable("message.projecthero.ironman.death.left", name, floor(spot.x), floor(spot.y), floor(spot.z), percent));
 			} else {

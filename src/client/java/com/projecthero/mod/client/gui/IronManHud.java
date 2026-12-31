@@ -449,7 +449,7 @@ public final class IronManHud {
 					.getString(), dim));
 		}
 		if (endoSym && living.tuned() > 0) {
-			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.endo_sym.tuned_to", Component.translatable("hud.projecthero.ironman.endo_sym.kind."
+			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.tuned_to", Component.translatable("hud.projecthero.ironman.endo_sym.kind."
 					+ com.projecthero.mod.ironman.ability.era1.EndoSymMoves.kindName(living.tuned()))).getString(), IronManGui.CYAN));
 		}
 		// v0.18.11 (user): what C does while looking up, lit when it would do it now
