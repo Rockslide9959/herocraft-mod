@@ -7,7 +7,10 @@ const secs = v => { let e = ''; try { execFileSync(ff, ['-i', v], { stdio: 'pipe
 const by = {}, cache = {};
 for (const l of fs.readFileSync(log, 'utf8').split(/\r?\n/)) {
   const m = l.match(/\[SND\] (\S+) (\d+) (\d+) (\S+) (\S+) ([\d.]+) ([\d.]+) at/);
-  if (m && m[1] !== '-' && !m[4].includes(':music.')) (by[m[1]] ??= []).push({ f: +m[2], ev: m[4], id: m[5], g: +m[6], p: +m[7] });
+  if (m && m[1] !== '-' && !m[4].includes(':music.')) {
+    if (by[m[1]] && +m[2] < by[m[1]].at(-1).f) by[m[1]] = []; // filmed again under the same name: the last take
+    (by[m[1]] ??= []).push({ f: +m[2], ev: m[4], id: m[5], g: +m[6], p: +m[7] });
+  }
 }
 const pcm = id => cache[id] ??= (() => { const b = execFileSync(ff, ['-v', 'error', '-i', path.join(src, 'oggs', id + '.ogg'), '-ac', '1', '-ar', SR, '-f', 'f32le', '-'], { maxBuffer: 1 << 28 }); return new Float32Array(b.buffer, b.byteOffset, b.length >> 2); })();
 for (const [name, ev] of Object.entries(by)) {
