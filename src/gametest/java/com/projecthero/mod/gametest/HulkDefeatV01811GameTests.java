@@ -62,6 +62,16 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** Someone who may shoot at him: the test server has PvP off. */
+	private static ServerPlayer foe(GameTestHelper helper) {
+		helper.getLevel().getServer().setPvpAllowed(true);
+		return survivor(helper, new Vec3(3.5, 2.0, 1.5));
+	}
+
+	private static void pvpOff(GameTestHelper helper) {
+		helper.getLevel().getServer().setPvpAllowed(false);
+	}
+
 	private static void edit(ServerPlayer p, Consumer<HulkState> change) {
 		HulkState n = Hulk.state(p).copy();
 		change.accept(n);
@@ -245,10 +255,10 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_anti_gamma_1")
 	public void theLevelsHoldTenSecondsThenFadeOneByOne(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, 0.0f);
-		ServerPlayer foe = survivor(helper, new Vec3(3.5, 2.0, 1.5));
+		ServerPlayer foe = foe(helper);
 		helper.assertTrue(AntiGamma.hit(p, foe, 250.0f), "a dose lands");
 		HulkState s = Hulk.state(p);
 		helper.assertTrue(s.rules.gammaLevel == 2, "250 points: level 2, got " + s.rules.gammaLevel);
@@ -262,6 +272,7 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 			helper.assertTrue(Hulk.state(p).rules.gammaLevel == left, "one level at a time, wanted " + left);
 			helper.assertTrue(left == 0 || Hulk.state(p).rules.gammaFadeAt == now(p) + 200L, "the next 10 seconds later");
 		}
+		pvpOff(helper);
 		helper.succeed();
 	}
 
@@ -274,25 +285,26 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_anti_gamma_2")
 	public void aDoseWhileHeIsDownCanBeatHim(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, 0.0f);
-		ServerPlayer foe = survivor(helper, new Vec3(3.5, 2.0, 1.5));
+		ServerPlayer foe = foe(helper);
 		hit(p, 100_000.0f);
 		AntiGamma.hit(p, foe, 390.0f);
 		helper.assertTrue(Hulk.state(p).down() && Hulk.state(p).rules.gammaLevel == 3, "level 3: still only down");
 		AntiGamma.hit(p, foe, 10.0f);
 		helper.assertTrue(Hulk.dying(p), "level 4: beaten on the spot");
 		helper.assertFalse(AntiGamma.hit(p, foe, 10.0f), "nothing more to suppress");
+		pvpOff(helper);
 		helper.succeed();
 	}
 
 	// ---------------------------------------------------------------- the weapons
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_anti_gamma_3")
 	public void theBlasterTakesTwentyBoltsAndTheirRounds(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, 0.0f);
-		ServerPlayer foe = survivor(helper, new Vec3(3.5, 2.0, 1.5));
+		ServerPlayer foe = foe(helper);
 		foe.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(AntiGammaItems.BLASTER));
 		AntiGammaItems.BLASTER.use(helper.getLevel(), foe, InteractionHand.MAIN_HAND);
 		helper.assertTrue(Hulk.state(p).rules.gammaFadeAt == 0L, "no rounds, no bolt");
@@ -305,29 +317,34 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		helper.assertTrue(foe.getInventory().countItem(AntiGammaItems.ROUNDS) == 5, "one round a bolt, left "
 				+ foe.getInventory().countItem(AntiGammaItems.ROUNDS));
 		helper.assertTrue(foe.getCooldowns().isOnCooldown(AntiGammaItems.BLASTER), "and it has to recover between bolts");
+		pvpOff(helper);
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100, batch = "hulk_anti_gamma_4")
 	public void aLauncherGrenadeSuppressesHim(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, 0.0f);
-		ServerPlayer foe = survivor(helper, new Vec3(3.5, 2.0, 1.5));
+		ServerPlayer foe = foe(helper);
 		foe.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(AntiGammaItems.LAUNCHER));
 		foe.getInventory().add(new ItemStack(AntiGammaItems.GRENADE, 2));
 		AntiGammaItems.LAUNCHER.use(helper.getLevel(), foe, InteractionHand.MAIN_HAND);
 		helper.assertTrue(foe.getInventory().countItem(AntiGammaItems.GRENADE) == 1, "one grenade used");
-		helper.succeedWhen(() -> helper.assertTrue(Hulk.state(p).rules.gammaDose >= 30.0f, "the burst reaches him, got "
-				+ Hulk.state(p).rules.gammaDose));
+		helper.succeedWhen(() -> {
+			helper.assertTrue(Hulk.state(p).rules.gammaDose >= 30.0f, "the burst reaches him, got "
+				+ Hulk.state(p).rules.gammaDose);
+			pvpOff(helper);
+		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_anti_gamma_5")
 	public void antiGammaDoesNothingToAnyoneElse(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, 0.0f);
-		ServerPlayer foe = survivor(helper, new Vec3(3.5, 2.0, 1.5));
+		ServerPlayer foe = foe(helper);
 		helper.assertFalse(AntiGamma.hit(foe, p, 100.0f), "not a Hulk");
 		helper.assertFalse(AntiGamma.hit(p, p, 100.0f), "not his own shot");
 		ItemStack blaster = new ItemStack(AntiGammaItems.BLASTER);
 		helper.assertTrue(HulkDamage.isForbidden(blaster), "and the Hulk can't use the weapons");
+		pvpOff(helper);
 		helper.succeed();
 	}
 

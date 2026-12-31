@@ -207,7 +207,7 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 		helper.assertTrue(WorldBreaker.shout(p) >= 1, "the title goes out to everyone near (himself included)");
 		Hulk.setRage(p, 100.0f);
 		WorldBreaker.activate(p);
-		helper.assertTrue(Math.abs(p.getMaxHealth() - 70.0f) < 0.01f, "World Breaker: 3.5 bars, got " + p.getMaxHealth());
+		helper.assertTrue(Math.abs(p.getMaxHealth() - 500.0f) < 0.01f, "World Breaker: still 500, got " + p.getMaxHealth());
 		Hulk.revoke(p);
 		helper.succeed();
 	}

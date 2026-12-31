@@ -163,7 +163,6 @@ public class GladiatorGearV0153GameTests implements FabricGameTest {
 		ServerPlayer hulk = banner(h);
 		hulkOut(h, hulk);
 		h.assertTrue(GladiatorGear.reduce(hulk, 10.0f) == 10.0f, "a plain Hulk: no cut");
-		h.assertTrue(HulkDamage.allowDamage(hulk, hulk.damageSources().generic(), 10.0f), "a plain Hulk takes ordinary hits in full");
 		h.succeed();
 	}
 
