@@ -256,7 +256,7 @@ public final class HulkDefeatHarness implements ClientModInitializer {
 			clip(mc, "knockdown_comeback" + (f ? "_fp" : ""), 170, () -> {
 				server(mc, p -> cast(p, true, 60, 7));
 				gui(mc, f ? fp : tp, f ? null : new Vec3(6.5, 2.6, -6.5), new Vec3(0, 2.2, 0));
-			}, 10, srv(p -> blow(p, other, 600)), 20, srv(p -> blow(p, other, 1700)),
+			}, 10, srv(p -> blow(p, other, 600)), 20, srv(p -> blow(p, other, 5000)),
 					80, srv(p -> System.out.println("[HARNESS] mid down=" + Hulk.state(p).down())),
 					145, srv(p -> System.out.println("[HARNESS] up hp=" + p.getHealth() + " down=" + Hulk.state(p).down())));
 		}
