@@ -47,6 +47,8 @@ final class FlightBody {
 	boolean dig;
 	/** Its own last look found no way back to the others. */
 	boolean cutOff;
+	/** The last resort: on its way straight through what is in the way. */
+	boolean gliding;
 	/** A rescue part: flies as fast as it can. */
 	boolean fast;
 	/** The point it turns at on its way onto the body (from its place there; null = straight on), and whether it has. */

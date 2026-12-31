@@ -117,7 +117,7 @@ public final class EraFourCommon {
 	}
 
 	static boolean wearing(ServerPlayer p, String suit) {
-		return EraFour.is(suit) && suit.equals(IronManArmor.wornSuitId(p)) && IronManArmor.hasChestplate(p, suit);
+		return EraFour.is(suit) && EraThreeCommon.wearing(p, suit);
 	}
 
 	/** Bosses, and whatever else a grab or a pull must not move. */

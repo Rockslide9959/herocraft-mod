@@ -92,6 +92,7 @@ public final class MicroRepeaterClient {
 		ClientTickEvents.END_CLIENT_TICK.register(MicroRepeaterClient::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> clear());
 		SuitFlightClient.initialize();
+		PlateFlight.initialize();
 		// v0.18.11 (user): no words during a call, only the little suit and the arrow
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(SuitFlightHud::render);
 		// first person: the real body is drawn during the call, so your own arms / legs are seen building on
@@ -110,6 +111,7 @@ public final class MicroRepeaterClient {
 		stand = null;
 		SuitFlightClient.clear();
 		LentPartsClient.clear();
+		PlateFlight.clear();
 		MicroRepeaterPose.clear();
 	}
 
@@ -716,7 +718,13 @@ public final class MicroRepeaterClient {
 			PlayerModel<AbstractClientPlayer> model = getParentModel();
 			boolean slim = IronManSkinSuits.slim(player);
 			recordModelPoints(player, model, slim);
-			if (player.isInvisible()) {
+			boolean plates = l != null && PlateFlight.is(l.suit().id()), platesOff = off != null && PlateFlight.is(off.suit().id());
+			if (plates || platesOff) {
+				PlateFlight.worn(pose, player, model, slim); // (all its plates are drawn in the world)
+				l = plates ? null : l;
+				off = platesOff ? null : off;
+			}
+			if (player.isInvisible() || l == null && off == null) {
 				return;
 			}
 			Minecraft mc = Minecraft.getInstance();
@@ -763,6 +771,8 @@ public final class MicroRepeaterClient {
 		if (l == null && off == null) {
 			return;
 		}
+		l = l != null && PlateFlight.is(l.suit().id()) ? null : l;
+		off = off != null && PlateFlight.is(off.suit().id()) ? null : off;
 		boolean slim = IronManSkinSuits.slim(player);
 		for (Part p : right ? new Part[] { Part.RIGHT_SHOULDER, Part.RIGHT_GAUNTLET } : new Part[] { Part.LEFT_SHOULDER, Part.LEFT_GAUNTLET }) {
 			if (off != null && LentPartsClient.held(player, p, partial)) {
@@ -784,13 +794,17 @@ public final class MicroRepeaterClient {
 	/** Hide the skin's outer layer under every part that has latched and is still ours to draw (PlayerModelMixin). */
 	public static void hideOverlays(Player player, PlayerModel<?> model) {
 		Live l = live(player, 0f);
-		boolean off = LentPartsClient.leaving(player) != null;
+		Live leaving = LentPartsClient.leaving(player);
+		boolean off = leaving != null, plates = off && PlateFlight.is(leaving.suit().id());
 		if (l == null && !off) {
 			return;
 		}
 		for (Part p : MicroRepeaterSchedule.PARTS) {
-			if (!(off && LentPartsClient.held(player, p, 0f)) && (l == null || l.age() < l.timing().arrive(p))) {
+			if (!(off && (plates ? PlateFlight.inPlace(player, p) : LentPartsClient.held(player, p, 0f))) && (l == null || l.age() < l.timing().arrive(p))) {
 				continue;
+			}
+			if (l != null && !off && PlateFlight.is(l.suit().id()) && l.timing().unfold(p, l.age()) < 0.5f) {
+				continue; // its plates are still closing
 			}
 			switch (p) {
 				case HELMET, FACEPLATE -> model.hat.visible = false;
@@ -1379,6 +1393,7 @@ public final class MicroRepeaterClient {
 			MicroRepeaterCall.State st = l.state();
 			boolean slim = slimOf(player);
 			boolean worn = st.kind() == MicroRepeaterSchedule.KIND_WORN; // (coming off somebody: drawn on them)
+			boolean plates = LentPartsClient.plates(l.suit().id(), player, player.getId());
 			// 1. the suit walking off its pad
 			if (!worn && l.age() < l.timing().walk && level.isLoaded(BlockPos.containing(st.origin()))) {
 				drawStand(pose, buffers, cam, l, partial);
@@ -1386,6 +1401,18 @@ public final class MicroRepeaterClient {
 			// 2. what is left of the suit while it comes apart
 			SuitFlightClient.Flight f = SuitFlightClient.of(player.getId());
 			Vec3 hull = f == null ? st.origin() : f.hull(partial);
+			if (plates) {
+				if (l.age() >= l.timing().walk) {
+					boolean stood = !worn && hull != null && (f != null || !SuitFlightClient.heardSince(player.getId(), st.start())) && level.isLoaded(BlockPos.containing(hull));
+					Live call = l;
+					PlateFlight.draw(pose, buffers, level, cam, player.getId(), player, l, f, worn ? LentPartsClient.giver(player.getId()) : null, stood,
+							stood ? hull : null, st.facingYaw(), p -> player instanceof Player who && takenOver(who, call, p, partial), partial);
+					if (f != null && !st.allOn()) {
+						jets(pose, buffers, cam, f, partial, true);
+					}
+				}
+				continue;
+			}
 			if (!worn && l.age() >= l.timing().walk && hull != null && (f != null || !SuitFlightClient.heardSince(player.getId(), st.start()))
 					&& level.isLoaded(BlockPos.containing(hull))) {
 				drawLeft(pose, buffers, level, cam, l, slim, f, hull, st.facingYaw(), partial);
@@ -1414,6 +1441,12 @@ public final class MicroRepeaterClient {
 			}
 			Live l = new Live(null, null, 0f, tex, null, suit);
 			Vec3 hull = f.hull(partial);
+			if (LentPartsClient.plates(suit.id(), null, f.player)) {
+				Entity giver = LentPartsClient.giver(f.player);
+				PlateFlight.draw(pose, buffers, level, cam, f.player, null, null, f, giver, giver == null && hull != null, giver == null ? hull : null, f.newest().yaw(), p -> false, partial);
+				jets(pose, buffers, cam, f, partial, true);
+				continue;
+			}
 			if (hull != null && !LentPartsClient.given(f.player)) {
 				drawLeft(pose, buffers, level, cam, l, false, f, hull, f.newest().yaw(), partial);
 			}
@@ -1425,6 +1458,7 @@ public final class MicroRepeaterClient {
 			}
 			jets(pose, buffers, cam, f, partial, LentPartsClient.given(f.player));
 		}
+		PlateFlight.done();
 	}
 
 	static void drawFlying(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 cam, Live l, Part p, boolean slim,
@@ -1446,11 +1480,15 @@ public final class MicroRepeaterClient {
 
 	/** A small blue flame behind every part that is on the move. */
 	private static void jets(PoseStack pose, MultiBufferSource buffers, Vec3 cam, SuitFlightClient.Flight f, float partial, boolean worn) {
+		boolean plates = MicroRepeaterSchedule.plates(f.newest().suitId());
 		VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			int i = p.ordinal();
 			boolean held = f.held(i, partial);
 			float lit = held ? p.slot == EquipmentSlot.FEET && f.heldAt(i) != null ? Math.min(1f, f.gone(partial) / 5f) : 0f : smooth((f.since(i, partial) - 3f) / 4f);
+			if (plates) { // (its plates fly by themselves; only far off a small light shows where they are)
+				lit *= smooth(((float) f.pos(i, partial).distanceTo(cam) - 26f) / 20f);
+			}
 			if (f.landed(i) || lit <= 0f || held && worn) {
 				continue; // (what is left of the suit stands on its boot jets)
 			}
@@ -1521,6 +1559,7 @@ public final class MicroRepeaterClient {
 			return;
 		}
 		SuitFlightClient.tick();
+		PlateFlight.tick();
 		hover(mc);
 		if (mc.player != null) {
 			MicroRepeaterPose.tickShake(mc.player); // v0.18.7: a small camera kick when a heavy part lands on you
@@ -1561,7 +1600,7 @@ public final class MicroRepeaterClient {
 			return;
 		}
 		p.setDeltaMovement(v.x * 0.96, Math.min(-most, v.y * 0.7), v.z * 0.96);
-		if (p.tickCount % 2 == 0) {
+		if (p.tickCount % 2 == 0 && !MicroRepeaterSchedule.plates(com.projecthero.mod.ironman.suit.SuitParts.suitId(p))) {
 			for (int s = -1; s <= 1; s += 2) {
 				double a = Math.toRadians(p.yBodyRot), ox = Math.cos(a) * 0.12 * s, oz = Math.sin(a) * 0.12 * s;
 				p.level().addParticle(ParticleTypes.ELECTRIC_SPARK, p.getX() + ox, p.getY() - 0.05, p.getZ() + oz, 0, -0.15, 0);

@@ -50,8 +50,8 @@ public final class IronManFlight {
 				&& com.projecthero.mod.ironman.suit.IronManSuitUpManager.blockedWhileAssembling(player, true)) {
 			return;
 		}
-		String suitId = IronManArmor.wornSuitId(player);
-		if (suitId == null || !IronManArmor.isPieceWorn(player, net.minecraft.world.entity.EquipmentSlot.FEET, suitId)) {
+		String suitId = com.projecthero.mod.ironman.suit.SuitParts.jets(player); // v0.18.11: a boot and a gauntlet of a suit on its way are enough
+		if (suitId == null) {
 			return;
 		}
 		IronManSuit suit = IronManSuits.byId(suitId);
@@ -138,10 +138,9 @@ public final class IronManFlight {
 			setFlying(player, false);
 			return;
 		}
-		String suitId = IronManArmor.wornSuitId(player);
+		String suitId = com.projecthero.mod.ironman.suit.SuitParts.jets(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 		if (suit == null || !IronManArmor.canOperate(player)
-				|| !IronManArmor.isPieceWorn(player, net.minecraft.world.entity.EquipmentSlot.FEET, suitId)
 				|| com.projecthero.mod.ironman.nanite.Nanites.empty(player, suitId)) {
 			setFlying(player, false);
 			return;

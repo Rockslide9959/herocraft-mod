@@ -36,7 +36,7 @@ public final class IronManArmouryClient {
 		MultiBufferSource buffers = context.consumers();
 		float partial = context.tickCounter().getGameTimeDeltaPartialTick(false);
 		for (Player player : mc.level.players()) {
-			String suit = IronManArmor.wornSuitId(player);
+			String suit = com.projecthero.mod.ironman.suit.SuitParts.suitId(player);
 			ArmourySpec.Spec spec = ArmourySpec.of(suit);
 			if (spec == null || spec.shieldMax() <= 0f) {
 				continue;
