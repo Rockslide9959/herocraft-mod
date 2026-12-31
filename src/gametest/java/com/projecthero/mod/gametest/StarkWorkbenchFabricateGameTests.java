@@ -7,6 +7,7 @@ import com.projecthero.mod.ironman.fabricator.FabricatorRecipes;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -146,7 +147,7 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 			}
 			b.menu().clickMenuButton(b.tony(), StarkWorkbench.buildButtonId(index, piece));
 			helper.assertTrue(b.be().running() && b.be().selectedPiece() == piece, "piece " + piece + " started");
-			tick(helper, b, recipe.timeTicks());
+			tick(helper, b, SuitBuildTimes.pieceTicks(recipe));
 			ArmorItem.Type type = StarkWorkbench.pieceType(piece);
 			ItemStack out = b.be().getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT);
 			helper.assertTrue(out.is(IronManItems.armor(suitId, type)) && out.getCount() == 1,

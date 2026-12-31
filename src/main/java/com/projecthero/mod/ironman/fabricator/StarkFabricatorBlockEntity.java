@@ -111,6 +111,8 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	/** Ticks of finished steps in the whole job, and the estimate for all of it. */
 	private int jobDone;
 	private int jobTotal;
+	/** Ticks of finished steps of the piece being built: what is gone of its {@link SuitBuildTimes}. */
+	private int pieceDone;
 	/** The parts made for the current piece so far, in order (they float round the hologram). */
 	private final List<Item> made = new ArrayList<>();
 	/** Why the job stands still: "" = it doesn't, "material", "output" or "shelf". */
@@ -306,6 +308,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		stepsLeft = 0;
 		jobDone = 0;
 		jobTotal = 0;
+		pieceDone = 0;
 		made.clear();
 		starter = null;
 		setChanged();
@@ -444,13 +447,14 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		if (plan.steps().isEmpty()) {
 			if (plan.missing(this::stock).isEmpty()) {
 				if (StarkWorkbench.canOutput(this, target)) {
-					begin(book, target, 1, true, target.timeTicks());
+					begin(book, target, 1, true, stepTicks(target.timeTicks(), 0));
 				} else {
 					waitFor("output", null, 0, 0);
 				}
 				return;
 			}
 		} else {
+			int all = target.timeTicks() + plan.steps().stream().mapToInt(FabricationPlan.Step::ticks).sum();
 			for (FabricationPlan.Step step : plan.steps()) {
 				ItemStack one = step.recipe().result();
 				int runs = Math.min(step.runs(), Math.max(1, one.getMaxStackSize() / one.getCount()));
@@ -461,7 +465,9 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 					full = true;
 					continue;
 				}
-				begin(book, step.recipe(), runs, false, FabricationPlan.partTicks(step.recipe(), runs));
+				int usual = FabricationPlan.partTicks(step.recipe(), runs);
+				int again = runs < step.runs() ? FabricationPlan.partTicks(step.recipe(), step.runs() - runs) : 0; // (more than a stack: in two goes)
+				begin(book, step.recipe(), runs, false, stepTicks(usual, all - step.ticks() + again));
 				return;
 			}
 		}
@@ -474,6 +480,31 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		waitFor("material", first.getKey(), first.getValue(), missing.size() - 1);
 	}
 
+	/**
+	 * How long the next step takes: its usual time for a part on its own, and for a suit piece its share of what is left of that
+	 * piece's time ({@link SuitBuildTimes}); {@code rest} = the usual time of all the steps after it.
+	 */
+	private int stepTicks(int usual, int rest) {
+		return timed() ? SuitBuildTimes.next(pieceLeft(), usual, rest) : usual;
+	}
+
+	private boolean timed() {
+		return SuitBuildTimes.pieceTicks(activeSuit, activePiece) > 0;
+	}
+
+	private int pieceLeft() {
+		return Math.max(1, SuitBuildTimes.pieceTicks(activeSuit, activePiece) - pieceDone);
+	}
+
+	/** A suit job's {@link #jobTotal}: what is done, the rest of this piece (the running step included) and the pieces after it. */
+	private int suitJobTotal() {
+		int total = jobDone + (building ? maxProgress : Math.max(maxProgress, pieceLeft()));
+		for (int p = activePiece + 1; wholeSuit && p <= 4; p++) {
+			total += SuitBuildTimes.pieceTicks(activeSuit, p);
+		}
+		return total;
+	}
+
 	private void begin(PartBook book, FabricationRecipe recipe, int runs, boolean build, int ticks) {
 		for (FabricationRecipe.Input in : recipe.inputs()) {
 			take(in.item(), in.count() * runs);
@@ -483,7 +514,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		maxProgress = Math.max(1, ticks);
 		waitCheck = 0;
 		ToIntFunction<Item> after = item -> stock(item) + pending(item);
-		jobTotal = jobDone + maxProgress + FabricationPlan.ticks(book, remaining(book), after);
+		jobTotal = timed() ? suitJobTotal() : jobDone + maxProgress + FabricationPlan.ticks(book, remaining(book), after);
 		setChanged();
 	}
 
@@ -493,7 +524,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		waitCount = count;
 		waitMore = more;
 		waitCheck = 5;
-		jobTotal = Math.max(jobTotal, jobDone + 1);
+		jobTotal = timed() ? suitJobTotal() : Math.max(jobTotal, jobDone + 1);
 	}
 
 	// ---------------- v0.16.7 (user): the job the hologram shows ----------------
@@ -712,6 +743,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		ItemStack out = product;
 		boolean target = building;
 		jobDone += maxProgress;
+		pieceDone += maxProgress;
 		clearStep(); // what it took is used up ...
 		ItemStack done = out.copy(); // ... and here is what became of it, in the same tick
 		insert(done, where);
@@ -735,6 +767,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		doneItem = BuiltInRegistries.ITEM.getKey(out.getItem()).toString();
 		if (wholeSuit && activePiece < 4) {
 			activePiece++;
+			pieceDone = 0;
 			activeRecipeId = book.piece(activeSuit, activePiece).id();
 			stepsDone = 0;
 			made.clear();
@@ -919,6 +952,10 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		jobTotal = j.getInt("Total");
 		progress = product.isEmpty() ? 0 : tag.getInt("Progress"); // (nothing in hand = it was waiting, and looks again)
 		maxProgress = product.isEmpty() ? 0 : tag.getInt("MaxProgress");
+		pieceDone = j.getInt("PieceDone"); // (a job from before the suit times has none: its running step ends as it was, the rest gets the new time)
+		if (timed()) {
+			jobTotal = suitJobTotal();
+		}
 		for (Tag t : j.getList("Made", Tag.TAG_STRING)) {
 			Item item = itemById(t.getAsString());
 			if (item != null) {
@@ -1002,6 +1039,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			j.putInt("StepsLeft", stepsLeft);
 			j.putInt("Done", jobDone);
 			j.putInt("Total", jobTotal);
+			j.putInt("PieceDone", pieceDone);
 			j.put("Made", ids(made));
 			tag.put("Job", j);
 			if (starter != null) {

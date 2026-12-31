@@ -5789,7 +5789,12 @@ be crafted by hand; every part recipe still works by hand.
   material it waits, names it, and looks again every 5 ticks; a full output or shelf waits too. Cancel, breaking the desk or taking the blueprint out
   gives back the step in progress and keeps the made parts. The job is saved with the block. A job from an older save is dropped: it had
   taken nothing.
-* **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
+* **Pace** (user's times, `fabricator/SuitBuildTimes`, the only place they are written): a whole suit, parts and armour together, takes 2 min
+  (Mk I-V), 3 (VI-IX), 10 (X), 5 (XI-XIV), 15 (XV), 6 (XVI-XIX), 20 (XX). One piece takes 20 / 35 / 25 / 20 % of that (helmet, chestplate,
+  leggings, boots). Parts in stock don't shorten it: every step gets its share of what is left of the piece's time by its usual length
+  (`next`), and the armour, always last, gets the remainder, so it adds up to the tick. `FabricationRecipe.timeTicks` of an armour piece is only
+  its weight now. A part on its own, a gadget and the Extremis serum keep their times (a part in a job used to take 1 to 1.7 s, `partTicks`). A
+  new suit needs a line in the table. A job saved with the old times ends its running step as it was; the rest of the piece gets the new time.
 * **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
 * **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
 * **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and

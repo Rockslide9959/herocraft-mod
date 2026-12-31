@@ -134,6 +134,10 @@ public final class EasySuitHarness {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			wait++;
+			if (wait > 3600) {
+				System.out.println("[HARNESS] no world after 3 minutes, closing");
+				Runtime.getRuntime().halt(4);
+			}
 			if (wait % 100 == 0 && !created && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
 				mc.options.onboardAccessibility = false;
 				mc.setScreen(new TitleScreen());
@@ -325,7 +329,7 @@ public final class EasySuitHarness {
 	}
 
 	private static void pick(String suit) {
-		int era = StarkWorkbench.eraSuits(1).contains(suit) ? 1 : StarkWorkbench.eraSuits(2).contains(suit) ? 2 : 3;
+		int era = StarkWorkbench.eraSuits(1).contains(suit) ? 1 : StarkWorkbench.eraSuits(2).contains(suit) ? 2 : StarkWorkbench.eraSuits(3).contains(suit) ? 3 : 4;
 		IronManUiLayout.Rect p = IronManUiLayout.fabPick();
 		click(new IronManUiLayout.Rect(p.x() + 40, p.y(), p.w() - 80, p.h()));
 		click(IronManUiLayout.fabEraTab(era - 1));
@@ -378,6 +382,7 @@ public final class EasySuitHarness {
 				marks();
 			}
 			case "one" -> one();
+			case "times" -> times();
 			case "both" -> {
 				one();
 				run(() -> {
@@ -673,6 +678,77 @@ public final class EasySuitHarness {
 		away();
 		hold(40);
 		mark("end");
+	}
+
+	private static void sprint(int ticks) {
+		run(() -> server(p -> p.server.tickRateManager().requestGameToSprint(ticks)));
+		hold(10);
+		until(() -> !Minecraft.getInstance().getSingleplayerServer().tickRateManager().isSprinting(), 2400);
+		hold(25);
+		run(() -> server(p -> {
+			var m = (com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu) (p.containerMenu instanceof com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu f ? f : null);
+			System.out.println("[TIMES] after sprint " + ticks + ": left " + (m == null ? -1 : m.ticksLeft()) + " " + be(p).view());
+		}));
+	}
+
+	/** The build times: a short suit, the Hulkbuster V2, the longest one and single pieces; time skipped with a tick sprint. */
+	private static void times() {
+		run(() -> server(p -> {
+			PartBook book = PartBook.of(p.serverLevel());
+			for (String suit : IronManItems.MARK_ORDER) {
+				int before = 0;
+				for (FabricationPlan.Step s : FabricationPlan.line(book, book.choice(suit, StarkWorkbench.WHOLE_SUIT), i -> 0)) {
+					before += s.build() ? s.recipe().timeTicks() : FabricationPlan.partTicks(s.recipe(), s.runs());
+				}
+				System.out.println("[TIMES] " + suit + " before " + before / 20.0 + " s, now "
+						+ FabricationPlan.ticks(book, book.choice(suit, StarkWorkbench.WHOLE_SUIT), i -> 0) / 20.0 + " s");
+			}
+		}));
+		String[][] jobs = { { "mark_iii", "5", "short_suit" }, { "hulkbuster_2", "5", "mark_15" }, { "mark_20", "5", "mark_20" }, { "hulkbuster_2", "2", "one_piece" } };
+		for (String[] j : jobs) {
+			int piece = Integer.parseInt(j[1]);
+			empty();
+			suitsUpTo(j[0]);
+			give(j[0], piece, 1);
+			open();
+			pick(j[0]);
+			click(piece == 5 ? IronManUiLayout.fabWhole() : IronManUiLayout.fabTab(piece - 1));
+			click(IronManUiLayout.fabFill());
+			away();
+			hold(10);
+			shot(j[2] + "_1_ready");
+			hover(IronManUiLayout.fabBuild(), j[2] + "_2_button");
+			click(IronManUiLayout.fabBuild());
+			away();
+			hold(60);
+			shot(j[2] + "_3_started");
+			int all = com.projecthero.mod.ironman.fabricator.SuitBuildTimes.suitTicks(j[0]);
+			if (piece != 5) {
+				all = com.projecthero.mod.ironman.fabricator.SuitBuildTimes.pieceTicks(j[0], piece);
+			}
+			sprint(all / 2);
+			shot(j[2] + "_4_half");
+			sprint(all / 2 - 200);
+			shot(j[2] + "_5_nearly");
+			until(() -> !be().running(), 400);
+			run(() -> server(p -> System.out.println("[TIMES] done, running " + be(p).running())));
+			hold(20);
+			shot(j[2] + "_6_done");
+			close();
+		}
+		empty();
+		give("hulkbuster_2", 2, 1);
+		open();
+		pick("hulkbuster_2");
+		click(IronManUiLayout.fabTab(1));
+		move(IronManUiLayout.fabGoal().x() + 8, IronManUiLayout.fabGoal().y() + 8, 6);
+		run(() -> {
+			var scr = Minecraft.getInstance().screen;
+			net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(scr).invoker().allowMouseClick(scr, cx, cy, 0);
+			net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseRelease(scr).invoker().allowMouseRelease(scr, cx, cy, 0);
+		});
+		hold(15);
+		shot("jei_page");
 	}
 
 	private static void suit() {
