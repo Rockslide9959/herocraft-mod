@@ -330,7 +330,8 @@ public final class IronManTargetScanner {
 		if (target == null) {
 			target = lockTarget();
 		}
-		if (target == null || mc.player == null || context.consumers() == null || context.matrixStack() == null) {
+		if (target == null || mc.player == null || context.consumers() == null || context.matrixStack() == null
+				|| com.projecthero.mod.client.gui.HudFlyIn.beforeTargets()) { // v0.18.11: the display is still starting up
 			return;
 		}
 		// v0.16.7 (user) Veronica: a Hulkbuster with its head broken has no targeting

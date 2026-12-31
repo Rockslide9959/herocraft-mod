@@ -46,11 +46,23 @@ public final class HudDoll {
 
 	/** Draws {@code figure} inside the box (gui pixels), on top of everything drawn to {@code g} so far. It must draw to the graphics it is given, not to {@code g}. */
 	public static void draw(GuiGraphics g, int x0, int y0, int x1, int y1, Consumer<GuiGraphics> figure) {
-		if (Util.getMillis() < restUntil) {
+		if (Util.getMillis() < restUntil || HudFlyIn.skipsSolid()) {
 			return;
 		}
 		g.flush();
-		g.enableScissor(x0, y0, x1, y1);
+		if (HudFlyIn.on()) { // v0.18.11: the box is on its way to its place, and turned
+			float ax = Float.MAX_VALUE, ay = ax, bx = -ax, by = -ax;
+			for (int i = 0; i < 4; i++) {
+				var at = g.pose().last().pose().transformPosition(i % 2 == 0 ? x0 : x1, i < 2 ? y0 : y1, 0f, new org.joml.Vector3f());
+				ax = Math.min(ax, at.x);
+				ay = Math.min(ay, at.y);
+				bx = Math.max(bx, at.x);
+				by = Math.max(by, at.y);
+			}
+			g.enableScissor((int) Math.floor(ax), (int) Math.floor(ay), (int) Math.ceil(bx), (int) Math.ceil(by));
+		} else {
+			g.enableScissor(x0, y0, x1, y1);
+		}
 		Minecraft mc = Minecraft.getInstance();
 		GraphicsStatus graphics = mc.options.graphicsMode().get();
 		try {
@@ -72,6 +84,56 @@ public final class HudDoll {
 		} finally {
 			drawing = false;
 			g.disableScissor(); // nothing of the figure is in g, so this has nothing broken to draw
+		}
+	}
+
+	/**
+	 * {@code figure} drawn once on its own into a see-through {@code size} x {@code size} picture (it draws as if the screen were that big);
+	 * null if it failed. The caller closes it.
+	 */
+	public static com.mojang.blaze3d.platform.NativeImage picture(int size, Consumer<GuiGraphics> figure) {
+		if (Util.getMillis() < restUntil) {
+			return null;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		com.mojang.blaze3d.pipeline.RenderTarget to = null;
+		com.mojang.blaze3d.platform.NativeImage out = null;
+		com.mojang.blaze3d.systems.RenderSystem.backupProjectionMatrix();
+		try {
+			to = new com.mojang.blaze3d.pipeline.TextureTarget(size, size, true, Minecraft.ON_OSX);
+			to.setClearColor(0f, 0f, 0f, 0f);
+			to.clear(Minecraft.ON_OSX);
+			to.bindWrite(true);
+			com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(new org.joml.Matrix4f().setOrtho(0f, size, size, 0f, 1000f, 21000f),
+					com.mojang.blaze3d.vertex.VertexSorting.ORTHOGRAPHIC_Z);
+			if (own == null) {
+				memory = new ByteBufferBuilder(START_BYTES);
+				own = new GuiGraphics(mc, MultiBufferSource.immediate(memory));
+			}
+			own.pose().last().pose().identity();
+			own.pose().last().normal().identity();
+			drawing = true;
+			figure.accept(own);
+			own.flush();
+			out = new com.mojang.blaze3d.platform.NativeImage(size, size, false);
+			com.mojang.blaze3d.systems.RenderSystem.bindTexture(to.getColorTextureId());
+			out.downloadTexture(0, false);
+			out.flipY();
+			return out;
+		} catch (Throwable t) {
+			if (out != null) {
+				out.close();
+			}
+			dropAfter(t);
+			return null;
+		} finally {
+			drawing = false;
+			com.mojang.blaze3d.systems.RenderSystem.restoreProjectionMatrix();
+			if (to != null) {
+				to.destroyBuffers();
+			}
+			mc.getMainRenderTarget().bindWrite(true);
+			Lighting.setupFor3DItems();
 		}
 	}
 

@@ -44,10 +44,17 @@ public final class IronManSuitTicker {
 		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(player); // v0.16.7 (user) Era II: the Shift+C fold hold
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.tick(player); // v0.17.7 (user): the Sentry Mode hold
 		com.projecthero.mod.ironman.ability.IronManHKey.tick(player); // v0.18.11 (user): the H key's own holds
-		if (player.tickCount % 10 == 0) { // v0.18.11: the HUD's "CALL ARMOUR" hint
+		if (player.tickCount % 10 == 0) { // v0.18.11: the H in the HUD's suit panel
 			boolean calls = IronManSuitCall.wouldCall(player) || com.projecthero.mod.ironman.extremis.ExtremisCall.comes(player);
-			if (calls != player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_CALLS, false)) {
+			boolean turned = calls != player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_CALLS, false);
+			if (turned) {
 				player.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_CALLS, calls);
+			}
+			if (calls && (turned || player.tickCount % 40 == 0)) { // and whose face stands beside it
+				String suit = IronManSuitCall.nextSuit(player);
+				if (!suit.equals(player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_SUIT, ""))) {
+					player.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_SUIT, suit);
+				}
 			}
 		}
 		JarvisDialogue.tick(player); // v0.14.29 agent F: JARVIS voice lines
