@@ -117,7 +117,7 @@ final class IronManGantryFrame {
 		float side = p.c.x < -0.05f ? -1f : 1f;
 		// from the middle of him outwards
 		float in = body ? -4f : arm ? 4f : 0f, out = body ? 4f : arm ? slim ? 7f : 8f : 3.9f, w = body ? 8f : 4f;
-		float gi = body ? g : arm ? Math.min(g, 0.2f) : 0f, gz = g - (side < 0f && !arm && !body ? 0.01f : 0f);
+		float gi = body ? g : arm ? Math.min(g, 0.2f) : 0f, gz = g - (arm ? 0.03f : side < 0f && !body ? 0.01f : 0f); // (never level with its neighbour)
 		float a = side * (in - gi), b = side * (out + g), x0 = Math.min(a, b), x1 = Math.max(a, b);
 		float z0 = p.lo[2] < -1f ? -2f - gz : 0f, z1 = p.hi[2] > 1f ? 2f + gz : 0f;
 		// the texture lies as on a skin, whose right half is his right
