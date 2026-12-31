@@ -32,7 +32,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * v0.18.11 (user): the comma menu's waypoints, server side. They are saved with the player, kept through death and sent to nobody but
- * their owner. One follows the player's spawn point, one is left where the player died until they have been back, delete it, or have
+ * their owner. One can mark the spawn point they set ({@link SpawnWaypoint}), one is left where the player died until they have been back, delete it, or have
  * played for another {@link #DEATH_TICKS}. For the markers the game itself shows see {@link SoftMarks}.
  */
 public final class WaypointMod {
@@ -50,6 +50,8 @@ public final class WaypointMod {
 	/** Client to server, from the Waypoints page. {@link #CHANGE} takes name, place and colour; the spawn and death waypoints keep their place. */
 	public record Edit(int what, int id, String name, BlockPos pos, int colour) implements CustomPacketPayload {
 		public static final int DROP = 0, ADD = 1, CHANGE = 2, HIDE = 3, DELETE = 4;
+		/** The spawn waypoint, at the spawn point they set. */
+		public static final int SPAWN = 5;
 		public static final Type<Edit> TYPE = new Type<>(ProjectHeroMod.id("waypoint_edit"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Edit> CODEC = StreamCodec.composite(
 				ByteBufCodecs.VAR_INT, Edit::what,
@@ -70,6 +72,7 @@ public final class WaypointMod {
 
 	public static void initialize() {
 		SoftMarks.initialize();
+		SpawnWaypoint.initialize();
 		com.projecthero.mod.city.CityMapFeed.initialize();
 		PayloadTypeRegistry.playC2S().register(Edit.TYPE, Edit.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(Edit.TYPE, (e, ctx) -> edit(ctx.player(), e));
@@ -84,6 +87,7 @@ public final class WaypointMod {
 
 	public static void clearSessionState() {
 		FIRM.clear();
+		SpawnWaypoint.clearSessionState();
 		SoftMarks.clearSessionState();
 		com.projecthero.mod.city.CityMapFeed.clearSessionState();
 	}
@@ -92,7 +96,7 @@ public final class WaypointMod {
 		return p.getAttachedOrElse(WAYPOINTS, Waypoints.EMPTY);
 	}
 
-	private static void set(ServerPlayer p, Waypoints w) {
+	static void set(ServerPlayer p, Waypoints w) {
 		p.setAttached(WAYPOINTS, w);
 	}
 
@@ -112,6 +116,9 @@ public final class WaypointMod {
 			set(p, all.with(new Waypoint(all.nextId(), Waypoint.Kind.OWN, name.isEmpty() ? freeName(all) : name, here, at, Math.floorMod(e.colour(), Waypoint.COLOURS.length), false, 0)));
 			return true;
 		}
+		if (e.what() == Edit.SPAWN) {
+			return SpawnWaypoint.add(p);
+		}
 		Waypoint w = all.byId(e.id());
 		if (w == null) {
 			return false;
@@ -124,7 +131,7 @@ public final class WaypointMod {
 			case Edit.HIDE -> set(p, all.replace(w.hidden(!w.hidden())));
 			case Edit.DELETE -> {
 				if (w.kind() == Waypoint.Kind.SPAWN) {
-					return false; // it would be back in a second: it can be hidden
+					SpawnWaypoint.deleted(p, w);
 				}
 				set(p, all.without(w.id()));
 			}
@@ -152,6 +159,7 @@ public final class WaypointMod {
 
 	private static void tick(MinecraftServer server) {
 		int now = server.getTickCount();
+		SpawnWaypoint.tick(server);
 		if (now % 5 == 0) {
 			SoftMarks.send(server);
 		}
@@ -166,26 +174,9 @@ public final class WaypointMod {
 				FIRM.put(p.getUUID(), GlobalPos.of(p.level().dimension(), p.blockPosition()));
 			}
 			if (now % 20 == 3) {
-				spawn(p);
+				SpawnWaypoint.second(p);
 				back(p);
 			}
-		}
-	}
-
-	/** Keeps the spawn waypoint at the player's spawn point: their bed or anchor, or the world's. */
-	public static void spawn(ServerPlayer p) {
-		BlockPos at = p.getRespawnPosition();
-		String dim = p.getRespawnDimension().location().toString();
-		if (at == null) {
-			at = p.server.overworld().getSharedSpawnPos();
-			dim = Level.OVERWORLD.location().toString();
-		}
-		Waypoints all = of(p);
-		Waypoint w = all.first(Waypoint.Kind.SPAWN);
-		if (w == null) {
-			set(p, all.with(new Waypoint(all.nextId(), Waypoint.Kind.SPAWN, "", dim, at.immutable(), Waypoint.SPAWN_COLOUR, false, 0)));
-		} else if (!w.pos().equals(at) || !w.dimension().equals(dim)) {
-			set(p, all.replace(w.moved(dim, at)));
 		}
 	}
 
@@ -236,7 +227,7 @@ public final class WaypointMod {
 
 	/** Tests: what the clock does every second, now. */
 	public static void secondForTest(ServerPlayer p) {
-		spawn(p);
+		SpawnWaypoint.second(p);
 		back(p);
 	}
 }
