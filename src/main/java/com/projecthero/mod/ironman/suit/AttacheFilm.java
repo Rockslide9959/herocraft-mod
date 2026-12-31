@@ -19,23 +19,23 @@ import com.projecthero.mod.ironman.gantry.SuitFilm.Place;
  * the case drops flat in front of him; he stamps on its edge and it flips upright; it opens round his feet and the boots shut; he
  * bends and pushes his hands into the gauntlets; he stands up with the chest between them and it goes on; its wings flip over the
  * shoulders onto his back; the belly closes downward; the reactor lights; plates run down the arms, then down the legs; the helmet
- * comes up from behind the neck and the faceplate drops.
+ * closes from behind the neck, plate by plate, and the faceplate drops.
  *
  * <h2>Down ({@link #DOWN_TOTAL} ticks)</h2>
- * the same film backwards and faster until the case stands shut in front of him; then he picks it up.
+ * the faceplate lifts and the helmet folds back into the collar; then the same film backwards and faster until the case stands shut in front of him; then he picks it up.
  */
 public final class AttacheFilm {
 	private AttacheFilm() {
 	}
 
 	/** Film seconds: the case leaves the hand, the last thing lights up, and (down) the case has shut. */
-	public static final float START = -0.7f, END = 12.75f, CLOSED = 1.42f;
-	public static final int UP_TOTAL = 156;
+	public static final float START = -0.7f, END = 11.9f, CLOSED = 1.42f;
+	public static final int UP_TOTAL = 146;
 	/** Down: the film runs back to {@link #CLOSED} in this many ticks; the rest is picking the case up. */
-	public static final int DOWN_FILM = 80, DOWN_TOTAL = DOWN_FILM + 20;
+	public static final int DOWN_FILM = 74, DOWN_TOTAL = DOWN_FILM + 20;
 
-	/** The faceplate is shut; the case starts to open. */
-	public static final float FACE_SHUT = 12.35f, OPENS = 1.5f;
+	/** The helmet starts to close from behind the neck, the faceplate is shut; the case starts to open. */
+	public static final float HEAD_FROM = 10.35f, FACE_SHUT = HEAD_FROM + 13f * (END - START) / UP_TOTAL, OPENS = 1.5f;
 	/** His hands are in the gauntlets; the chest is on. */
 	private static final float HANDS = 3.1f, CHEST_ON = 4.9f;
 
@@ -54,6 +54,33 @@ public final class AttacheFilm {
 	/** Down: how far (0..1) he is with picking the case up. */
 	public static float pick(boolean up, float age) {
 		return up ? 0f : SuitFilm.clamp((age - DOWN_FILM) / (DOWN_TOTAL - DOWN_FILM));
+	}
+
+	// ---------------- the helmet, the way it went on before the film (user: "i prefer the old way ... so use that instead please")
+
+	/** Ticks since the helmet starts to close ({@code up}), or since the suit-down begins (its plates go first there). */
+	private static float headTick(boolean up, float age) {
+		return up ? age - (HEAD_FROM - START) / (END - START) * UP_TOTAL : age;
+	}
+
+	/** The faceplate, 0 = up out of the way, 1 = shut. */
+	public static float face(boolean up, float age) {
+		return up ? SuitFilm.clamp((headTick(true, age) - 9f) / 4f) : 1f - SuitFilm.clamp((age - FACE_LIFTS) / 3.5f);
+	}
+
+	/** Down: ticks in, the faceplate lifts and the helmet starts to fold back. */
+	public static final int FACE_LIFTS = 1, HELMET_OPENS = 4;
+
+	/** How far (0 not there .. 1 flush) a plate of the helmet has swung shut. {@code late}: how far round from the back of the neck; {@code row}: 0 = the upper one. */
+	public static float helmet(boolean up, float age, int row, float late) {
+		float a = headTick(up, age);
+		return up ? (a - 1.6f * late - (1 - row) * 0.6f) / 5f : 1f - (a - HELMET_OPENS - 1.2f * (2f - late) - row * 0.6f) / 5f;
+	}
+
+	/** How far (0..1) its sides are in at his eyes. */
+	public static float sides(boolean up, float age) {
+		float a = headTick(up, age);
+		return up ? GantryTimeline.smooth((a - 2f) / 7f) : 1f - GantryTimeline.smooth((a - HELMET_OPENS) / 7f);
 	}
 
 	// ---------------- the pieces
@@ -124,11 +151,7 @@ public final class AttacheFilm {
 				l.add(new Part("abs" + i + k, SuitFilm.BODY, s, SLIDE, t, t + 0.3f, t, true, 0, 4 * s, 16 - 2 * i, 18 - 2 * i, -2, 0).from(0, 2, -0.2f));
 				l.add(new Part("low" + i + k, SuitFilm.BODY, s, SLIDE, t + 0.2f, t + 0.5f, t + 0.2f, true, 0, 4 * s, 16 - 2 * i, 18 - 2 * i, 0, 2).from(0, 2, 0.2f));
 			}
-			l.add(new Part("helm" + k, SuitFilm.HEAD, s, HINGE, 10.65f + d, 11.1f + d, 10.65f + d, false, 0, 4 * s, 24, 30.5f, -4, 1).about(4.5f * s, 28, 2.5f, 0, -150 * s, 0));
 		}
-		l.add(new Part("helmBack", SuitFilm.HEAD, 0, SLIDE, 10.3f, 10.75f, 10.3f, false, -4, 4, 24, 32, 1, 4).from(0, -7.5f, 0.4f));
-		l.add(new Part("helmTop", SuitFilm.HEAD, 0, HINGE, 10.95f, 11.35f, 10.95f, false, -4, 4, 30.5f, 32, -4, 1).about(0, 31.5f, 3.5f, -160, 0, 0));
-		l.add(new Part("face", SuitFilm.FACE, 0, HINGE, 11.95f, FACE_SHUT, 11.35f, false, -4, 4, 24, 32, -4.6f, -4).about(0, 32.4f, -3.6f, 88, 0, 0));
 		for (int part = 0; part < PIECES.length; part++) {
 			int p = part;
 			Piece[] of = l.stream().filter(x -> x.part == p).toArray(Piece[]::new);
@@ -136,7 +159,7 @@ public final class AttacheFilm {
 		}
 	}
 
-	/** The film's pieces of {@code part}, or null. */
+	/** The film's pieces of {@code part}, or null (the helmet closes in plates, {@link #helmet}). */
 	public static Piece[] parts(int part) {
 		return PIECES[part];
 	}
@@ -188,7 +211,7 @@ public final class AttacheFilm {
 			k[side > 0 ? IronManSuitPoses.RAZ : IronManSuitPoses.LAZ] = e.z;
 		}
 		k[IronManSuitPoses.RLX] = (float) Math.toRadians(-42f * bump(0.35f, 0.7f, 1.05f, 1.45f, s)); // the stamp
-		k[IronManSuitPoses.HX] = (float) Math.toRadians(22f * bump(-0.6f, 0.2f, 1.5f, 2f, s) + 10f * bump(9.9f, 10.2f, 10.9f, 11.4f, s)
+		k[IronManSuitPoses.HX] = (float) Math.toRadians(22f * bump(-0.6f, 0.2f, 1.5f, 2f, s) - 8.6f * bump(10.6f, 11.13f, 11.13f, FACE_SHUT, s) + 9.2f * bump(11.13f, FACE_SHUT, FACE_SHUT, 11.82f, s)
 				+ 14f * bump(0f, 0.3f, 0.6f, 1f, pick)) + 0.55f * bend;
 		return k;
 	}
@@ -234,13 +257,16 @@ public final class AttacheFilm {
 
 	/** The film at one moment. */
 	public static final class Moment implements SuitFilm.Frame {
-		public final float s, pick;
+		public final float s, pick, age;
+		public final boolean up;
 		public final boolean own;
 		/** The chest's middle and turn. */
 		public final Vector3f core;
 		public final Matrix3f turn = new Matrix3f();
 
 		public Moment(boolean up, float age, boolean own) {
+			this.up = up;
+			this.age = age;
 			this.s = film(up, age);
 			this.pick = pick(up, age);
 			this.own = own;
@@ -304,11 +330,11 @@ public final class AttacheFilm {
 
 	/** Are the lights of the piece {@code bit} (0 HEAD .. 3 FEET) still off? */
 	public static boolean dark(int bit, float s) {
-		return s < (bit == 0 ? 12.5f : bit == 1 ? 6.65f : bit == 2 ? 9.95f : 2.4f);
+		return s < (bit == 0 ? FACE_SHUT + 0.15f : bit == 1 ? 6.65f : bit == 2 ? 9.95f : 2.4f);
 	}
 
 	/** Until when the skin's outer layer shows: the hat, the jacket, the sleeves, the trousers. */
-	public static final float HAT_OFF = 10.55f, JACKET_OFF = 4.75f, SLEEVES_OFF = 5.1f, PANTS_OFF = 8.6f;
+	public static final float HAT_OFF = 10.8f, JACKET_OFF = 4.75f, SLEEVES_OFF = 5.1f, PANTS_OFF = 8.6f;
 
 	/** How far (0..1) band {@code row} (0 = top) of the silver inner frame on {@code part} is there. */
 	public static float frameOut(int part, int row, float s) {
@@ -343,7 +369,7 @@ public final class AttacheFilm {
 			return false;
 		}
 		float age = fx.poseAge(player.level().getGameTime(), 0f);
-		return age >= 0f && (up ? age < tick(true, FACE_SHUT) + 2 : film(false, age) < FACE_SHUT);
+		return age >= 0f && (up ? age < tick(true, FACE_SHUT) + 2 : age >= FACE_LIFTS);
 	}
 
 	// ---------------- the forms' tables (the framework's own; a fold's frames run total - age)
@@ -368,8 +394,8 @@ public final class AttacheFilm {
 		window(w, up, 1.3f, 8.45f, GantryTimeline.R_ARM, GantryTimeline.L_ARM, GantryTimeline.R_SLEEVE, GantryTimeline.L_SLEEVE, GantryTimeline.R_GAUNTLET,
 				GantryTimeline.L_GAUNTLET);
 		window(w, up, 8.45f, 10.1f, GantryTimeline.THIGH_TOP, GantryTimeline.THIGH_BOTTOM);
-		window(w, up, 10.1f, 11.4f, GantryTimeline.HELMET);
-		window(w, up, 11.35f, FACE_SHUT, GantryTimeline.FACEPLATE);
+		window(w, up, 10.1f, 11.15f, GantryTimeline.HELMET);
+		window(w, up, 11.1f, FACE_SHUT, GantryTimeline.FACEPLATE);
 		return w;
 	}
 

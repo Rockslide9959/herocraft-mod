@@ -94,6 +94,7 @@ public final class IronManPortableClient {
 			}
 		});
 		WorldRenderEvents.AFTER_ENTITIES.register(IronManPortableClient::renderWorld);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(IronManPortableClient::clear));
 	}
 
 	/** Leaving a world: drop the anchors. */
@@ -315,7 +316,6 @@ public final class IronManPortableClient {
 				return;
 			}
 			SuitShedLayer.render(pose, buffers, light, player, getParentModel(), partialTick);
-			IronManGantryPlates.renderFrame(pose, buffers, light, player, getParentModel(), partialTick); // v0.18.11: the gantry's inner frame
 			IronManWalkOff.renderFrame(pose, buffers, light, player, getParentModel(), partialTick);
 			PortableForm form = form(player);
 			if (form == null) {

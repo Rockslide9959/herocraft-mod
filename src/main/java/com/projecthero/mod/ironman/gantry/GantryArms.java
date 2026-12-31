@@ -70,6 +70,8 @@ public final class GantryArms {
 		};
 	}
 
+	private static final Vec3 OVER_HEAD = new Vec3(0.324, 0.906, 0.272).normalize();
+
 	private static Vec3 inward(int arm) {
 		return switch (arm) {
 			case GantryTimeline.ARM_RIGHT -> new Vec3(-1, 0, 0);
@@ -100,6 +102,9 @@ public final class GantryArms {
 			Vec3 foot = new Vec3(x, MAST_FOOT, z), shoulder = new Vec3(x, Mth.lerp(up, SHOULDER_DOWN, top), z), pole = pole(a);
 			if (x * x > 1) { // his arms held out in front of him (his own view): the elbow goes over them
 				pole = nlerp(pole, new Vec3(Math.signum(x) * 0.3, 1, -0.55).normalize(), m.inFront());
+			}
+			if (a == GantryTimeline.ARM_BACK) { // with the faceplate or the dome over his head: the elbow goes up and over with them
+				pole = nlerp(pole, OVER_HEAD, SuitFilm.ss(10.9f, 11.9f, m.t));
 			}
 			Pose p = folded(inward(a), shoulder, pole);
 			if (up > 0f) {

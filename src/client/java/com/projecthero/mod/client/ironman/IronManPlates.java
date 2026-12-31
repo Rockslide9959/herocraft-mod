@@ -283,8 +283,10 @@ public final class IronManPlates {
 				}
 			}
 			// a closed helmet's front is its faceplate
-			return SuitFilmPlates.quad(film, pt == HEAD && face == FRONT ? com.projecthero.mod.ironman.gantry.SuitFilm.FACE : pt, quad, nx, ny, nz, BASE, pose, buffer, light,
-					overlay, colour);
+			int of = pt == HEAD && face == FRONT ? com.projecthero.mod.ironman.gantry.SuitFilm.FACE : pt;
+			if (film.pieces(of) != null) {
+				return SuitFilmPlates.quad(film, of, quad, nx, ny, nz, BASE, pose, buffer, light, overlay, colour);
+			}
 		}
 		int rows = dome ? 1 : rows(pt, face), cols = dome ? 1 : cols(pt, face);
 		boolean any = false;

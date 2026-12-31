@@ -247,29 +247,23 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			tint = -1;
 			pose.mulPose(Axis.YP.rotationDegrees(theta));
 			VertexConsumer arms = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM_TEXTURE));
-			float turn = GantryTimeline.smooth((a - WalkOff.GRIP) / 3f);
 			for (int d = 1; d >= -1 && WalkOff.rise(a) > 0f; d -= 2) {
 				Arm arm = GantryArms.walk(s, d, a, p, lat, up);
 				drawMast(pose, arms, light, arm.foot(), arm.shoulder());
 				drawArm(pose, arms, light, arm);
-				if (turn > 0f && turn < 1f && level.random.nextFloat() < 0.35f) {
-					Vec3 o = new Vec3(tile.getX() + 0.5, tile.getY() + 1.0, tile.getZ() + 0.5).add(rotY(GantryArms.walkHold(s, d, a, p, lat, up), theta));
-					level.addParticle(ParticleTypes.ELECTRIC_SPARK, o.x, o.y, o.z, (level.random.nextFloat() - 0.5f) * 0.12f,
-							level.random.nextFloat() * 0.08f, (level.random.nextFloat() - 0.5f) * 0.12f);
-				}
 			}
 			pose.popPose();
 		}
 	}
 
-	/** The ring that runs up round his chest and down again: two hoops turning against each other, on four rods. */
+	/** The ring that runs up round his body once the plates are on it, locks them and goes down again: two hoops turning against each other, on four rods. */
 	private static void drawRing(PoseStack pose, MultiBufferSource buffers, int light, GantryFilm.Moment film) {
 		float up = GantryFilm.ring(film.t), trays = GantryFilm.trays(film.t, film.plan), floor = -film.lift * GantryTimeline.LIFT * GantryFilm.B;
 		float y = Mth.lerp(up, floor - 14f, 16.5f) - 9f * (1f - trays), bottom = floor - 16f;
 		if (y < bottom + 0.5f) {
 			return;
 		}
-		float turn = Mth.clamp(film.t - 6.8f, 0f, 1.6f) * 170f;
+		float turn = Mth.clamp(film.t - 11.3f, 0f, 1.3f) * 170f;
 		pose.pushPose();
 		pose.translate(0, film.lift * GantryTimeline.LIFT, 0);
 		pose.scale(1f / GantryFilm.B, 1f / GantryFilm.B, 1f / GantryFilm.B);
@@ -427,9 +421,8 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			if (p.arm < 0 || !GantryFilm.in(p, plan)) {
 				continue;
 			}
-			org.joml.Vector3f c = GantryFilm.tray(p, film.t, plan, film.lift);
-			float half = p.name.equals("backR") ? 4.6f : Math.max(p.h.x + 0.8f, 2.6f), mid = p.name.equals("backR") ? c.x - 2f : c.x;
-			tray(pose, vc, sp, mid, c.y - p.h.y - 0.5f, c.z, half, Math.max(p.h.z + 0.9f, 2.2f), bottom, light);
+			float[] c = film.trayOf(p);
+			tray(pose, vc, sp, c[0], c[1] - 0.5f, c[2], Math.max(c[3] + 0.6f, 2.6f), Math.max(c[4] + 0.6f, 2.2f), bottom, light);
 		}
 		if (plan.has(GantryTimeline.FEET)) {
 			float up = GantryFilm.sledge(film.t), in = 13.4f * GantryFilm.ram(film.t);
@@ -660,14 +653,5 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 	}
 
 	// ---------------- maths ----------------
-
-	/** The rotation {@code Axis.YP.rotationDegrees(deg)} applies. */
-	private static Vec3 rotY(Vec3 v, float deg) {
-		double r = Math.toRadians(deg);
-		double c = Math.cos(r);
-		double s = Math.sin(r);
-		return new Vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
-	}
-
 
 }

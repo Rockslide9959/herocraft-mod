@@ -90,7 +90,7 @@ final class SuitShedLayer {
 		pose.scale(-1f, -1f, 1f);
 		pose.mulPose(Axis.YP.rotationDegrees(180f));
 		dispatcher.setRenderShadow(false);
-		IronManPlates.stand = new SuitFilmPlates.Solid(new SuitShed.Moment(shed, age, key));
+		IronManPlates.stand = new SuitFilmPlates.Solid(new SuitShed.Moment(shed, age, key), null);
 		IronManBattleDamage.renderingIntegrity = shed.integrity();
 		IronManSentryClient.dark = true; // its lights are out
 		try {

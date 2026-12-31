@@ -138,7 +138,7 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 		SuitFilm.Place at = new SuitFilm.Place();
 		for (int part = 0; part <= SuitFilm.FACE; part++) {
 			if (AttacheFilm.parts(part) == null) {
-				h.assertTrue(part == SuitFilm.DOME, "only the glass dome has no pieces");
+				h.assertTrue(part == SuitFilm.DOME || part == SuitFilm.HEAD || part == SuitFilm.FACE, "only the helmet closes in plates of its own");
 				continue;
 			}
 			for (SuitFilm.Piece piece : AttacheFilm.parts(part)) {
@@ -159,6 +159,11 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 				h.assertTrue(at.hidden, piece.name + " is in the case before he picks it up");
 			}
 		}
+		// the helmet: nothing of it before it is worn, the faceplate last on and first off
+		h.assertTrue(AttacheFilm.helmet(true, u.pieceOnAt(0), 1, 0f) <= 0f && AttacheFilm.face(true, AttacheFilm.tick(true, AttacheFilm.FACE_SHUT) - 5) <= 0f,
+				"the helmet waits for its armour, the faceplate for the helmet");
+		h.assertTrue(AttacheFilm.helmet(true, AttacheFilm.UP_TOTAL, 0, 1.8f) >= 1f && AttacheFilm.face(true, AttacheFilm.UP_TOTAL) >= 1f, "shut at the end");
+		h.assertTrue(AttacheFilm.face(false, 0) >= 1f && AttacheFilm.face(false, 5) <= 0f && AttacheFilm.helmet(false, 14, 1, 0f) <= 0f, "and off again first");
 		h.succeed();
 	}
 

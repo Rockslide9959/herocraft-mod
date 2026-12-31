@@ -51,8 +51,7 @@ public final class IronManFilmVisor {
 		}
 		boolean up = AttachePlates.up(form);
 		float age = AttachePlates.age(form, frame);
-		float s = AttacheFilm.film(up, age);
-		return new Helmet(SuitFilm.ss(10.65f, 11.25f, s), SuitFilm.ss(11.95f, AttacheFilm.FACE_SHUT, s), up ? age - AttacheFilm.tick(true, AttacheFilm.FACE_SHUT) : -1f);
+		return new Helmet(AttacheFilm.sides(up, age), AttacheFilm.face(up, age), up ? age - AttacheFilm.tick(true, AttacheFilm.FACE_SHUT) : -1f);
 	}
 
 	/** {forward (blocks), down (blocks), pitch down (degrees)} the eyes move with the body right now, or null. */

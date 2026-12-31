@@ -31,10 +31,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -42,7 +40,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.7 (user) Mk III <b>Attache Fold</b>: on the Mk III Classic, Shift+C (held, see below) does not eject --
@@ -283,9 +280,6 @@ public final class EraOneAttache {
 			player.drop(c, false);
 		}
 		player.containerMenu.broadcastChanges();
-		ServerLevel level = player.serverLevel();
-		Vec3 at0 = player.position();
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at0.x, at0.y + 0.9, at0.z, 10, 0.25, 0.3, 0.25, 0.08);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 1.0f);
 		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK, 0.8f, 1.0f);
 		IronManSounds.play(player, IronManSounds.SUIT_STORED, 0.9f, 1.0f);
@@ -385,10 +379,10 @@ public final class EraOneAttache {
 	private static void foldFx(ServerPlayer p, long age) {
 		int t = (int) age;
 		Cue c = (s) -> t == AttacheFilm.tick(false, s);
-		if (c.at(12.3f)) {
+		if (t == AttacheFilm.FACE_LIFTS) {
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.FACEPLATE_OPEN, 0.9f, 1.0f);
 		}
-		if (c.at(11.3f) || c.at(10.7f)) { // the helmet folds back into the collar
+		if (t == AttacheFilm.HELMET_OPENS || t == AttacheFilm.HELMET_OPENS + 4) { // the helmet folds back into the collar
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f);
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.SLIDE, 0.6f, 1.1f);
 		}
@@ -603,13 +597,9 @@ public final class EraOneAttache {
 				putOn(p, u, bit);
 			}
 		}
-		ServerLevel level = p.serverLevel();
-		Vec3 at = p.position();
-		double yaw = Math.toRadians(p.yBodyRot), fx = -Math.sin(yaw), fz = Math.cos(yaw);
 		Cue c = (s) -> t == AttacheFilm.tick(true, s);
 		if (c.at(0f)) { // the case hits the floor in front of him
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 0.8f);
-			level.sendParticles(ParticleTypes.CLOUD, at.x + fx * 0.6, at.y + 0.05, at.z + fz * 0.6, 6, 0.25, 0.0, 0.25, 0.01);
 		}
 		if (c.at(0.75f)) { // the stamp
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.BOLT, 0.8f, 0.9f);
@@ -663,10 +653,10 @@ public final class EraOneAttache {
 		if (c.at(10.35f)) { // from behind the neck
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.HELMET_CLOSE, 0.9f, 1.0f);
 		}
-		if (c.at(11.1f)) {
+		if (c.at(10.95f)) {
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.LOCK, 0.8f, 1.1f);
 		}
-		if (c.at(12.3f)) {
+		if (c.at(AttacheFilm.FACE_SHUT)) {
 			IronManSuitUpSounds.play(p, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
 		}
 		// v0.17.7 round 4 (user: "remove the unfolding percentage"): no "Unfolding... x%" on the action bar any more -- the

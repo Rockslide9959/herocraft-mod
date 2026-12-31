@@ -819,12 +819,22 @@ window, so it can never hide a piece equipped some other way later.
     its limb's space, or loose in the wearer's frame (x right, y up from the floor, z back, pixels). The boxes share out all of a part, so a
     finished suit is exactly the plain armour. Client: `SuitFilmPlates` cuts the armour's own quads along the boxes (any Mark, any
     texture) and puts dark steel behind a piece that is off the body; a closed helmet's front is the faceplate piece.
-  * **Gantry:** `GantryFilm` = the film in seconds (-0.75 .. 16, the Hydro's dome 1.7 more): panels, lift, trays, sledges that push the boots
-    on, ring, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (about 17 s), off
-    backwards at 0.16 (about 5 s). A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
+  * **Gantry:** `GantryFilm` = the film in seconds (-0.75 .. 16.8, the Hydro's dome 1.7 more): panels, lift, trays, sledges that push the boots
+    on, ring, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (about 17.5 s), off
+    backwards at 0.17 (about 6 s, the helmet at its own 0.05). A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
     A swap hands over at `GantryFilm.HAND_OVER` with the lift up (`held`).
-  * **Suitcase** (Mk III, V, VI, each in its own colours): `suit.AttacheFilm` = -0.7 .. 12.75 s in 156 ticks; off is the same film backwards in 80
-    ticks and 20 more to pick the case up (5 s). Right-click again (a held button does not count) or H: `EraOneAttache.skip`, on and off.
+  * **Arms carry everything** (user: "some pieces just appear on the player or float onto the player ... the gantry arms need to fully suitup the
+    player"). A piece is on its tray, in an arm's jaws, hanging on the piece in the jaws (`Part.on`, unfolds with `about` / `slid`), on a boot
+    sledge, or locked on him; the arm lets go only when everything on it has shut (`free`). There is no inner frame any more: it grew by
+    itself. Test `everyPieceIsHeldByAnArm`. Who brings what:
+    boots = the two sledges; shin shell (front + back), thigh shell (front + back), gauntlet + its three cuff rings, upper arm (front + back) +
+    shoulder cap, chest half, helmet half = the side arm of that side; the whole back (two halves + six lower plates), faceplate, the Hydro's
+    dome = the rear arm; belt + four belly plates = the front arm. The ring only locks the finished body (11.4 .. 12.5 s).
+  * **Old helmet moments kept** (user: "i prefer the old way that the helmet was put onto the players head ... so please use the old way"), Gantry
+    and suitcase, on and off, tick for tick: `GantryFilm.headTick` / `AttacheFilm.helmet`. The films have no solid pieces for the head
+    (`Frame.pieces` null); `SuitFilmPlates.Solid.rest` moves those plates one by one.
+  * **Suitcase** (Mk III, V, VI, each in its own colours): `suit.AttacheFilm` = -0.7 .. 11.9 s in 146 ticks; off is the same film backwards in 74
+    ticks and 20 more to pick the case up (about 5 s). Right-click again (a held button does not count) or H: `EraOneAttache.skip`, on and off.
   * **H at the Gantry** (`StarkGantry.skip`, on, off and in a swap): every stack goes to its place that tick and the clock jumps to
     `Plan.packsUp()`, so the floor still shuts properly. Not in the first `CANCEL_GRACE` ticks (the tap that opened the menu).
   * **Taken off by hand, or thrown out at 0 integrity into the pack** (`suit.SuitShed`, synced attachment, a `SuitFilm`): only a picture. The

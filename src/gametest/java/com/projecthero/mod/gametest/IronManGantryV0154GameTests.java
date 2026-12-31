@@ -675,7 +675,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void timetablesAreOrderedAndNothingJumps(GameTestHelper h) {
 		GantryTimeline.Plan full = GantryTimeline.FULL, off = GantryTimeline.FULL_OFF;
-		h.assertTrue(full.total() >= 320 && full.total() <= 345 && off.total() >= 95 && off.total() <= 110, "about 17 s on, 5 s off: " + full.total() + ", " + off.total());
+		h.assertTrue(full.total() >= 340 && full.total() <= 360 && off.total() >= 110 && off.total() <= 130, "about 17.5 s on, 6 s off: " + full.total() + ", " + off.total());
 		h.assertTrue(full.equipTick(3) < full.equipTick(2) && full.equipTick(2) < full.equipTick(1) && full.equipTick(1) < full.equipTick(0),
 				"on from the ground up");
 		h.assertTrue(off.removeTick(0) < off.removeTick(1) && off.removeTick(1) < off.removeTick(2) && off.removeTick(2) < off.removeTick(3),
@@ -729,6 +729,54 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		for (GantryTimeline.Plan p : new GantryTimeline.Plan[] { full, off }) {
 			h.assertTrue(GantryTimeline.pose(0f, p, GantryTimeline.SIDEWAYS)[0] < 0.01f && GantryTimeline.pose(p.total(), p, GantryTimeline.SIDEWAYS)[0] < 0.01f
 					&& GantryTimeline.pose(p.total() / 2f, p, GantryTimeline.SIDEWAYS)[0] > 0.99f, "the pose eases in and is gone by the end");
+		}
+		h.succeed();
+	}
+
+	/**
+	 * v0.18.11 (user: "some pieces just appear on the player or float onto the player ... the gantry arms need to fully suitup the player"):
+	 * whatever the suit, going on or coming off, a piece is on its tray, or in the jaws of the arm that brings it (or hanging on the piece that
+	 * is), or on its boot sledge, or locked on the body. Every Mark is cut into the same pieces, so this holds for all of them.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyPieceIsHeldByAnArm(GameTestHelper h) {
+		SuitFilm.Place at = new SuitFilm.Place();
+		for (int mask = 1; mask < 16; mask++) {
+			for (int k = 0; k < 4; k++) {
+				GantryTimeline.Plan p = GantryTimeline.plan(mask, (k & 1) != 0, (k & 2) != 0);
+				String name = "plan " + mask + (p.dome() ? " domed" : "") + (p.up() ? " on" : " off");
+				for (int t = 0; t <= p.total(); t++) {
+					GantryFilm.Moment m = moment(p, t);
+					org.joml.Vector3f[] nearest = new org.joml.Vector3f[GantryTimeline.ARMS];
+					for (GantryFilm.Part part : GantryFilm.PARTS) {
+						if (!GantryFilm.in(part, p)) {
+							continue;
+						}
+						m.place(part, at);
+						h.assertFalse(at.hidden, name + ": " + part.name + " isn't there at " + t);
+						GantryFilm.Part lead = part.lead();
+						h.assertTrue(part.sledge || lead.arm >= 0, part.name + " has no arm to bring it");
+						if (at.home || part.sledge || m.t <= lead.taken(p.up()) + 0.001f) {
+							continue;
+						}
+						h.assertTrue(m.tip(lead.arm).hold() == lead, name + ": nobody holds " + part.name + " at " + t);
+						// the nearest of its corners and middles to the jaws
+						org.joml.Matrix3f limb = SuitFilm.limb(part.part, GantryTimeline.key(m.t, p, GantryTimeline.SIDEWAYS));
+						for (int i = 0; i < 125; i++) {
+							org.joml.Vector3f v = new org.joml.Vector3f(part.lo[0] + (part.hi[0] - part.lo[0]) * (i % 5) / 4, part.lo[1] + (part.hi[1] - part.lo[1]) * (i / 5 % 5) / 4,
+									part.lo[2] + (part.hi[2] - part.lo[2]) * (i / 25) / 4);
+							at.m.transformPosition(v.div(16f)).mul(16f);
+							v = (at.loose ? v : SuitFilm.on(part.part, v, limb)).add(at.off.x * 16f, at.off.y * 16f, at.off.z * 16f).sub(m.tip(lead.arm).at());
+							if (nearest[lead.arm] == null || v.length() < nearest[lead.arm].length()) {
+								nearest[lead.arm] = v;
+							}
+						}
+					}
+					for (int a = 0; a < nearest.length; a++) {
+						h.assertTrue(nearest[a] == null || nearest[a].length() < 3f, name + ": arm " + a + "'s jaws are off what it carries at " + t);
+					}
+				}
+			}
 		}
 		h.succeed();
 	}

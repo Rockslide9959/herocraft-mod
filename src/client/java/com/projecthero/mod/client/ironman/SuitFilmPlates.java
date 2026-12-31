@@ -22,10 +22,16 @@ final class SuitFilmPlates {
 	private SuitFilmPlates() {
 	}
 
-	/** A film as a choreography of {@link IronManPlates} (which does the drawing of the other plates one by one). */
-	record Solid(SuitFilm.Frame frame) implements IronManPlates.Choreo {
+	/**
+	 * A film as a choreography of {@link IronManPlates}. {@code rest} (may be null) moves, plate by plate, the parts the film has no solid
+	 * pieces for: the helmet, which goes on the way it did before the film.
+	 */
+	record Solid(SuitFilm.Frame frame, IronManPlates.Choreo rest) implements IronManPlates.Choreo {
 		@Override
 		public void plate(int part, int face, int row, int rows, int col, int cols, IronManPlates.Plate p) {
+			if (rest != null) {
+				rest.plate(part, face, row, rows, col, cols, p);
+			}
 		}
 	}
 

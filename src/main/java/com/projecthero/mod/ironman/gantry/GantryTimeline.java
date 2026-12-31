@@ -12,7 +12,7 @@ import com.projecthero.mod.ironman.suit.IronManSuitPoses;
  * <p>v0.18.11 (user: "Use all the new iron man preview suitup animations in game please"): the sequence is the approved preview film
  * ({@link GantryFilm}), and a {@link Plan} says which moment of it ({@link Plan#film}, seconds) a tick shows. Putting on runs it at
  * the preview's own pace; pieces the suit has not got are cut out of it. Taking off runs the same film backwards, in about
- * five seconds. In a swap the lift stays up and the floor open between the two suits.
+ * six seconds, the helmet at its own pace. In a swap the lift stays up and the floor open between the two suits.
  *
  * <p>A piece's real stack is on the body from just before its first plate leaves the trays ({@link Plan#equipTick} /
  * {@link Plan#removeTick}): the arms carry the worn piece's own plates, so nothing is ever drawn twice.
@@ -98,17 +98,17 @@ public final class GantryTimeline {
 	// ---------------- the plan ----------------
 
 	/** Film seconds in a tick, putting a suit on and taking it off. */
-	public static final float ON_PACE = 0.05f, OFF_PACE = 0.16f;
+	public static final float ON_PACE = 0.05f, OFF_PACE = 0.17f;
 	/** The moments of the film a piece's real stack goes onto the body (0 HEAD, 1 CHEST, 2 LEGS, 3 FEET). */
-	private static final float[] FITTED = { 10.7f, 4.7f, 2.3f, 1f };
+	private static final float[] FITTED = { 12.7f, 6.05f, 2.5f, 1f };
 	/** The faceplate is home. */
-	public static final float FACE_SHUT = 13.55f;
+	public static final float FACE_SHUT = 14.35f;
 
 	/** Which moment of the film each tick of one sequence shows. */
 	public static final class Plan {
 		private final int mask, total;
 		private final boolean dome, up;
-		/** The stretches of the film it plays: {from, to}. */
+		/** The stretches of the film it plays: {from, to, film seconds in a tick}. */
 		private final float[][] runs;
 
 		private Plan(int mask, boolean dome, boolean up) {
@@ -119,29 +119,42 @@ public final class GantryTimeline {
 			List<float[]> l = new ArrayList<>();
 			float at = GantryFilm.START, end = GantryFilm.END + (this.dome ? GantryFilm.DOME_TIME : 0f);
 			// cut only where the arms are at rest on both sides of the cut
-			float free = lows ? 5.5f : 2.65f;
 			if (!lows && chests) {
 				l.add(new float[] { at, 2.65f });
-				at = 4.2f;
+				at = 5.3f;
 			}
 			if (!chests) {
-				l.add(new float[] { at, free });
-				at = heads ? 9.65f : 13.9f;
+				l.add(new float[] { at, lows ? 6.55f : 2.65f });
+				at = heads ? 11.85f : 14.7f;
 			} else if (!heads) {
-				l.add(new float[] { at, 11.4f });
-				at = 13.9f;
+				l.add(new float[] { at, 13.15f });
+				at = 14.7f;
 			}
 			l.add(new float[] { at, end });
-			runs = l.toArray(new float[0][]);
-			float length = 0f;
-			for (float[] r : runs) {
-				length += r[1] - r[0];
+			if (!up) { // the helmet comes off at its own old pace
+				if (heads) {
+					slow(l, FACE_SHUT - GantryFilm.OFF_FACE_PAD * ON_PACE, FACE_SHUT);
+				}
+				if (this.dome) {
+					slow(l, GantryFilm.DOME_HOME - GantryFilm.OFF_DOME_PAD * ON_PACE, GantryFilm.DOME_HOME);
+				}
 			}
-			total = (int) Math.ceil(length / pace() - 0.01f);
+			runs = new float[l.size()][];
+			float length = 0f;
+			for (int i = 0; i < runs.length; i++) {
+				float[] r = l.get(i);
+				runs[i] = new float[] { r[0], r[1], r.length > 2 || up ? ON_PACE : OFF_PACE };
+				length += (r[1] - r[0]) / runs[i][2];
+			}
+			total = (int) Math.ceil(length - 0.01f);
 		}
 
-		private float pace() {
-			return up ? ON_PACE : OFF_PACE;
+		/** Splits the last stretch so that {@code a} .. {@code b} of it runs at {@link #ON_PACE}. */
+		private static void slow(List<float[]> l, float a, float b) {
+			float[] r = l.remove(l.size() - 1);
+			l.add(new float[] { r[0], a });
+			l.add(new float[] { a, b, ON_PACE });
+			l.add(new float[] { b, r[1] });
 		}
 
 		public int mask() { return mask; }
@@ -155,23 +168,23 @@ public final class GantryTimeline {
 
 		/** The moment of the film (seconds) at tick {@code t}. */
 		public float film(float t) {
-			float s = Math.max(0f, up ? t : total - t) * pace();
+			float s = Math.max(0f, up ? t : total - t);
 			for (float[] r : runs) {
-				if (s <= r[1] - r[0]) {
-					return r[0] + s;
+				float n = (r[1] - r[0]) / r[2];
+				if (s <= n) {
+					return r[0] + s * r[2];
 				}
-				s -= r[1] - r[0];
+				s -= n;
 			}
 			return runs[runs.length - 1][1];
 		}
 
 		/** The first tick that shows the film at moment {@code s} or past it (taking off: before it). */
 		public int tickAt(float s) {
-			float past = 0f;
+			float ticks = 0f;
 			for (float[] r : runs) {
-				past += clampTo(s - r[0], r[1] - r[0]);
+				ticks += clampTo(s - r[0], r[1] - r[0]) / r[2];
 			}
-			float ticks = past / pace();
 			return (int) Math.ceil((up ? ticks : total - ticks) - 0.01f);
 		}
 
@@ -201,7 +214,7 @@ public final class GantryTimeline {
 
 		/** The tick a skip jumps to: the suit is all on (or all on its trays) and the gantry packs itself away. */
 		public int packsUp() {
-			return tickAt(up ? 13.9f + (dome ? GantryFilm.DOME_TIME : 0f) : GantryFilm.SWAP);
+			return tickAt(up ? 14.7f + (dome ? GantryFilm.DOME_TIME : 0f) : GantryFilm.SWAP);
 		}
 
 		/** Where a swap goes over from this suit to the next one ({@link GantryFilm#HAND_OVER}). */
@@ -275,7 +288,7 @@ public final class GantryTimeline {
 	private static final float HANGING = 0.06f;
 
 	/** The wearer's pose at moment {@code s} of the film, in {@link IronManSuitPoses}' key layout. */
-	static float[] key(float s, Plan plan, double round) {
+	public static float[] key(float s, Plan plan, double round) {
 		float[] k = new float[IronManSuitPoses.SIZE];
 		float a = GantryFilm.armsOut(s, plan);
 		if (round >= SIDEWAYS) {
@@ -289,7 +302,7 @@ public final class GantryTimeline {
 		k[IronManSuitPoses.LAY] = -k[IronManSuitPoses.RAY];
 		k[IronManSuitPoses.LAZ] = -k[IronManSuitPoses.RAZ];
 		if (plan.has(CHEST)) { // down at the reactor as it lights
-			k[IronManSuitPoses.HX] = 0.09f * SuitFilm.ss(9.8f, 10.2f, s) * (1f - SuitFilm.ss(10.5f, 11f, s));
+			k[IronManSuitPoses.HX] = 0.09f * SuitFilm.ss(11.6f, 12f, s) * (1f - SuitFilm.ss(12.2f, 12.65f, s));
 		}
 		return k;
 	}
