@@ -20,11 +20,13 @@ import net.minecraft.world.phys.AABB;
 
 /** v0.18.11 suit flight: the doors, trapdoors and gates a called suit opened on its way, shut again behind it. */
 public final class FlightDoors {
-	private record Opened(ServerLevel level, BlockPos at, Block block, BooleanSupplier through, long since) {
+	private record Opened(ServerLevel level, BlockPos at, Block block, BooleanSupplier through, long since, int[] clear) {
 	}
 
 	/** Left open at the longest. */
 	private static final int MOST = 1200;
+	/** Nobody and nothing in the doorway for this long: whoever opened it has stopped beside it. */
+	private static final int CLEAR = 60;
 	private static final List<Opened> OPEN = new ArrayList<>();
 
 	private FlightDoors() {
@@ -59,7 +61,7 @@ public final class FlightDoors {
 
 	static void open(ServerLevel level, BlockPos at, BlockState s, BooleanSupplier through) {
 		swing(level, at, s, true);
-		OPEN.add(new Opened(level, at, s.getBlock(), through, level.getGameTime()));
+		OPEN.add(new Opened(level, at, s.getBlock(), through, level.getGameTime(), new int[1]));
 	}
 
 	private static void swing(ServerLevel level, BlockPos at, BlockState s, boolean open) {
@@ -87,7 +89,8 @@ public final class FlightDoors {
 			if (!s.is(o.block) || !s.getValue(BlockStateProperties.OPEN)) {
 				return true; // somebody shut it, or it is gone
 			}
-			if (!o.through.getAsBoolean() && o.level.getGameTime() - o.since < MOST) {
+			o.clear[0] = o.level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(o.at).inflate(0.1, 1, 0.1)).isEmpty() ? o.clear[0] + 1 : 0;
+			if (!o.through.getAsBoolean() && o.clear[0] < CLEAR && o.level.getGameTime() - o.since < MOST) {
 				return false;
 			}
 			if (!o.level.getEntitiesOfClass(LivingEntity.class, new AABB(o.at).inflate(0.05, 1, 0.05)).isEmpty()) {

@@ -3,44 +3,89 @@ package com.projecthero.mod.ironman.entity;
 import net.minecraft.util.Mth;
 
 /**
- * v0.18.11 (user: "change how the player enters and exits the suit in sentry mode please and how the suit opens and closes
- * around the player aswell according to whats in the video"): the front plates of a Sentry Mode suit and when each one moves.
- *
- * <p>Opening: the faceplate lifts, then the chest, belly, arms and legs swing out from the middle, a few ticks apart. Closing:
- * arms first, then the legs and the two chest halves, the belly, the back of the helmet comes up with the face still showing, a
- * short pause, and the faceplate drops last. One clock drives both; each plate runs on its own window of it, so a suit told to
- * open again while it is still closing turns every plate round from where it is.
+ * v0.18.11 (user: "use all the new iron man preview suitup animations in game"): when every plate of a suit that opens round somebody moves,
+ * and how. Many small ones that overlap: open they swing a little past their stop, shut they bounce once, small. The faceplate is the last
+ * one home and, opening for somebody who gets out, the first one up. Both sides of the body move together. Client draws it
+ * ({@code SentryFrontPlates}), server times its sounds by it.
  */
 public final class SentryPlates {
-	public static final int FACE = 0, HELMET = 1, CHEST = 2, BELLY = 3, R_UPPER_ARM = 4, L_UPPER_ARM = 5, R_FOREARM = 6,
-			L_FOREARM = 7, R_THIGH = 8, L_THIGH = 9, R_SHIN = 10, L_SHIN = 11, R_BOOT = 12, L_BOOT = 13;
+	public static final int FACE = 0, HELMET = 1, SHOULDER = 2, CHEST = 3, CHEST_INNER = 4, BELLY_TOP = 5, BELLY = 6, BELLY_LOW = 7,
+			UPPER_ARM = 8, ELBOW = 9, FOREARM = 10, THIGH = 11, SHIN = 12, BOOT = 13;
 	public static final int COUNT = 14;
 
-	/** Every plate is open this many ticks after the suit starts to open... */
+	/** Every plate is (as good as) open this many ticks after the suit starts to open... */
 	public static final int OPEN_TICKS = 14;
-	/** ...and the last one (the faceplate) is shut this many ticks after it starts to close. */
+	/** ...or this many later, when the faceplate goes up first by itself. */
+	public static final int MASK_FIRST = 5;
+	/** The last one (the faceplate) has settled this many ticks after it starts to close. */
 	public static final int CLOSE_TICKS = 25;
-	/** Closing: the faceplate starts to drop here, after the pause. */
-	public static final int FACE_DROP_TICK = 21;
+	/** Closing: the faceplate starts to drop here, and first touches home here. */
+	public static final int FACE_DROP_TICK = 19, FACE_SHUT_TICK = 22;
+	/** Closing at the back the faceplate never moved: the doors behind the ears are the last, home here. */
+	public static final int BACK_SHUT_TICK = 19;
+	/** In a mid-air catch the clock runs double or triple, so the faceplate starts sooner and takes longer over it. */
+	public static final int CATCH_FACE_DROP = 12, CATCH_FACE_SHUT = 16;
 
-	private static final int[] OPEN_AT = { 0, 2, 3, 5, 5, 6, 7, 8, 6, 7, 7, 8, 8, 9 };
-	private static final int[] OPEN_FOR = { 4, 6, 7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5 };
-	private static final int[] CLOSE_AT = { FACE_DROP_TICK, 12, 7, 9, 0, 1, 2, 3, 6, 7, 4, 5, 3, 4 };
-	private static final int[] CLOSE_FOR = { 4, 5, 6, 6, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4 };
-	/** Closing: the ticks a plate locks home on, in step with the windows above (one click each). */
-	private static final int[] CLICKS = { 5, 8, 11, 13, 15, 17 };
+	/** Ticks of the game to a second of the film. */
+	private static final float RATE = 15f;
+	private static final float OPEN_FOR = 0.62f * RATE, CLOSE_FOR = 0.55f * RATE, FACE_FOR = 0.4f * RATE, CATCH_FACE_FOR = 8f;
+	private static final float BACK_HELMET_LATER = 5f;
+	/** Seconds of the film. */
+	private static final float[] OPEN_AT = { 0f, 0.02f, 0.06f, 0.05f, 0.12f, 0.1f, 0.145f, 0.19f, 0.1f, 0.16f, 0.22f, 0.2f, 0.26f, 0.32f };
+	private static final float[] CLOSE_AT = { 0f, 0.68f, 0.4f, 0.3f, 0.37f, 0.46f, 0.41f, 0.36f, 0.02f, 0.09f, 0.16f, 0.26f, 0.19f, 0.1f };
+	/** Closing: the ticks plates lock home on (one click each). */
+	private static final int[] CLICKS = { 4, 6, 8, 10, 12, 14 };
 
 	private SentryPlates() {
 	}
 
-	/** Move {@code plate} (0 shut .. 1 open) one tick on, {@code clock} ticks after the suit was told to open / close. */
-	public static float step(int plate, float now, boolean opening, int clock) {
-		int at = opening ? OPEN_AT[plate] : CLOSE_AT[plate];
-		if (clock < at) {
-			return now;
+	/** Out, a little past the stop, and back to it: 0 .. 1. */
+	private static float swing(float x) {
+		if (x <= 0f) {
+			return 0f;
 		}
-		float by = 1f / (opening ? OPEN_FOR[plate] : CLOSE_FOR[plate]);
-		return Mth.clamp(now + (opening ? by : -by), 0f, 1f);
+		if (x >= 1.4f) {
+			return 1f;
+		}
+		double y = Math.pow(x, 1.5);
+		return (float) (1.0 - Math.exp(-5.0 * y) * Math.cos(5.4 * y));
+	}
+
+	/** Shut, one small bounce, and still: 1 .. 0. */
+	private static float shut(float x) {
+		if (x <= 0f) {
+			return 1f;
+		}
+		if (x >= 1f) {
+			return 0f;
+		}
+		double y = Math.pow(x, 1.35);
+		return (float) Math.abs(Math.exp(-4.6 * y) * Math.cos(4.4 * y));
+	}
+
+	/**
+	 * How far open {@code plate} is (0 shut .. 1 open, a hair over in the swing), {@code clock} ticks after the suit was told to open or close
+	 * with that plate at {@code from}. {@code back} = its back opens; {@code lead} = ticks the faceplate is ahead of the rest.
+	 */
+	public static float at(int plate, float from, boolean opening, float clock, boolean back, float lead, boolean catching) {
+		if (plate == (back ? FACE : HELMET)) {
+			return 0f; // the helmet opens on one side only, and never at the top (user)
+		}
+		if (opening) {
+			return from + (1f - from) * swing((clock - (plate == FACE ? 0f : lead) - OPEN_AT[plate] * RATE) / OPEN_FOR);
+		}
+		if (from <= 0f) {
+			return 0f;
+		}
+		float at, over;
+		if (plate == FACE) {
+			at = catching ? CATCH_FACE_DROP : FACE_DROP_TICK;
+			over = catching ? CATCH_FACE_FOR : FACE_FOR;
+		} else {
+			at = CLOSE_AT[plate] * RATE + (plate == HELMET ? BACK_HELMET_LATER : 0f);
+			over = CLOSE_FOR;
+		}
+		return from * shut((clock - at) / over);
 	}
 
 	/** Does a plate lock home on this tick of the closing? */
@@ -53,17 +98,14 @@ public final class SentryPlates {
 		return false;
 	}
 
-	/**
-	 * v0.18.11: closing in a mid-air catch. The plates there run at two or three steps a tick and the suit is worn the moment the time is
-	 * up, so on the usual clock the faceplate had hardly started to drop when the worn one jumped shut in its place. It starts right
-	 * after the body, takes longer over it, and is home {@link #CATCH_FACE_SHUT} -- before the suit changes hands, on a client too.
-	 */
-	public static final int CATCH_FACE_DROP = 12, CATCH_FACE_SHUT = 21;
+	/** The tick the last plate meets the suit: the heavy sound. */
+	public static int lastShut(boolean back, boolean catching) {
+		return catching ? CATCH_FACE_SHUT : back ? BACK_SHUT_TICK : FACE_SHUT_TICK;
+	}
 
-	public static float stepCatch(int plate, float now, boolean opening, int clock) {
-		if (opening || plate != FACE) {
-			return step(plate, now, opening, clock);
-		}
-		return clock < CATCH_FACE_DROP ? now : Mth.clamp(now - 1f / (CATCH_FACE_SHUT - CATCH_FACE_DROP), 0f, 1f);
+	/** Eased 0..1 between {@code a} and {@code b}. */
+	static float ramp(float a, float b, float t) {
+		float k = Mth.clamp((t - a) / (b - a), 0f, 1f);
+		return k * k * (3f - 2f * k);
 	}
 }

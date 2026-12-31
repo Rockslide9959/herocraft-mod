@@ -118,7 +118,7 @@ public class IronManLentKeyGameTests implements FabricGameTest {
 			tapH(c.t.owner(), true);
 			h.succeedWhen(() -> {
 				h.assertTrue(c.free() && c.t.suit().phase() == IronManSentryEntity.PHASE_IDLE, "off them");
-				h.assertTrue(c.t.suit().position().distanceTo(c.home) < 1.0, "where it was parked");
+				EraThreeTestKit.rested(h, c.t.suit(), dog ? c.dog.position() : c.t.friend().position(), "on guard near them");
 				h.assertTrue(c.t.suit().mode() == IronManSentryEntity.DEFENSIVE && c.t.suit().canLend(), "with the order it had");
 				h.assertTrue(pieces(c, suit) == 4 && (wearing == null ? !IronManArmor.wearingAnyIronMan(c.t.owner()) : c.ownerWears(wearing)), "nothing else changed");
 				c.end();

@@ -803,7 +803,7 @@ public final class IronManSuitCallScreen extends Screen {
 		g.fill(x + 3, ly - 1, r.right() - 3, ly, 0xFF22303C);
 		String words = c.worn() ? "" : !c.available() ? Component.translatable("screen.projecthero.suit_call.why." + c.live.why()).getString()
 				: inParts(c) && c.live.distance() > 0 && !st.onHim() ? Component.translatable("screen.projecthero.suit_call.come_in", Math.max(1, Math.round(com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.etaTicks(
-						c.live.source() == IronManSuitListPayload.SOURCE_SENTRY, c.live.distance()) / 20f))).getString()
+						c.suitId(), c.live.source() == IronManSuitListPayload.SOURCE_SENTRY, c.live.distance()) / 20f))).getString()
 				: Component.translatable(st.onHim() ? "screen.projecthero.suit_call.come_on" : wornSuitId() != null ? "screen.projecthero.suit_call.come_swap" : "screen.projecthero.suit_call.come").getString();
 		g.drawString(font, IronManGui.fit(font, words, button ? IronManUiLayout.CARD_WORDS_W : r.w() - 10), x + 5, ly + 3, c.available() ? hot ? IronManGui.TEXT : IronManGui.CYAN : IronManGui.ORANGE, false);
 		if (button) {

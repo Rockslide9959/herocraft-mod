@@ -547,6 +547,9 @@ public final class MicroRepeaterCall {
 		Vec3 stand = new Vec3(pad.getX() + 0.5 + facing.getStepX() * STEP_DISTANCE, pad.getY() + 0.2,
 				pad.getZ() + 0.5 + facing.getStepZ() * STEP_DISTANCE);
 		Vec3 over = new Vec3(pad.getX() + 0.5, pad.getY() + 0.3, pad.getZ() + 0.5);
+		if (MicroRepeaterSchedule.plates(suitId)) {
+			stand = over; // v0.18.11 (user): it wastes no time on a step off the pad
+		}
 		if (refuseSealed(player, suit, stand, over)) {
 			return false;
 		}
@@ -712,7 +715,7 @@ public final class MicroRepeaterCall {
 				return;
 			}
 			if (MicroRepeaterSchedule.plates(st.suitId())) {
-				run.flight.plates(!st.rush());
+				run.flight.plates(st.rush());
 			}
 			if (run.wearer != null) {
 				com.projecthero.mod.ironman.entity.SentryLend.comesOff(run.wearer, player, st.suitId(), run.flight);
@@ -769,12 +772,13 @@ public final class MicroRepeaterCall {
 		// flight pose and thrusters); the rest of the parts keep coming in onto the flying wearer. v0.18.11: on the boot jets alone until
 		// the gauntlets are on -- slower and wobblier (client DirectionalFlight, MicroRepeaterClient), and no palm lights up before its gauntlet is there
 		// v0.18.11 (user: "you start flying accidentally sometimes and then you cadnt stop flying"): only a real fall does that, once a call
+		// v0.18.11 (user: "they need to automatically start flying"): and so does being in mid-air, in Creative as well
 		boolean falling = falls(player, run);
 		if (!run.flew && falling && flightOnline(player)) {
 			IronManSuit flier = IronManSuits.byId(st.suitId());
 			if (flier != null && flier.manualFlight() && !IronManEnergy.brownedOut(player, st.suitId())) {
 				run.caughtAt = player.level().getGameTime();
-				IronManFlight.setFlying(player, true);
+				IronManFlight.caught(player);
 			}
 		}
 		if (mask == 15 && st.allOn() && age >= t.total() + LINGER_TICKS) {
@@ -785,16 +789,22 @@ public final class MicroRepeaterCall {
 	/** Fallen this far, with this much still to go, is a real fall: no jump, step down, knock or slope is. Twice as far is one whatever is below. */
 	public static final double CAUGHT_AFTER = 3.0;
 
-	/** Each tick of a call: are they really falling? (Also keeps track of how far.) */
+	/** Each tick of a call: are they in mid-air? Coming down with nothing under them for {@link #CAUGHT_AFTER} blocks, or a long way down already. */
 	private static boolean falls(ServerPlayer p, Run run) {
 		if (com.projecthero.mod.ironman.IronManGround.standing(p) || p.isInWater() || p.isInLava() || p.isPassenger() || p.isFallFlying() || p.onClimbable()
-				|| p.getAbilities().flying || p.getAbilities().instabuild || IronManFlight.isFlying(p)) {
+				|| p.getAbilities().flying || IronManFlight.isFlying(p)) {
 			run.top = Double.NaN;
 			return false;
 		}
 		run.top = Double.isNaN(run.top) ? p.getY() + p.fallDistance : Math.max(run.top, p.getY());
 		return Integer.valueOf(MicroRepeaterSchedule.FALLING).equals(FORCED.get(p.getUUID()))
-				|| run.top - p.getY() >= CAUGHT_AFTER && (run.top - p.getY() >= 2 * CAUGHT_AFTER || noGroundBelow(p, (int) CAUGHT_AFTER));
+				|| run.top - p.getY() >= 2 * CAUGHT_AFTER || run.top - p.getY() > 0.05 && aloft(p);
+	}
+
+	/** Nothing under their whole body for {@link #CAUGHT_AFTER} blocks. */
+	private static boolean aloft(ServerPlayer p) {
+		net.minecraft.world.phys.AABB below = p.getBoundingBox().expandTowards(0, -CAUGHT_AFTER, 0);
+		return p.level().noCollision(p, below) && !p.level().containsAnyLiquid(below);
 	}
 
 	/** Flight has started, whoever started it. */
@@ -832,8 +842,14 @@ public final class MicroRepeaterCall {
 
 	// ---------------------------------------------------------------- v0.18.11: whose turn it is, and calling it off
 
-	/** Whose turn it is on {@code st}'s body: the situation's order, one after another, the faceplate last. Null while it is nobody's. */
+	/**
+	 * Whose turn it is on {@code st}'s body: the situation's order, one after another, the faceplate last. Null while it is nobody's. A suit in
+	 * plates takes no turns ({@link #anyPart}).
+	 */
 	public static Part nextPart(State st, int age, Turn turn, SuitFlight flight, java.util.function.Predicate<Part> ready) {
+		if (st != null && MicroRepeaterSchedule.plates(st.suitId())) {
+			return anyPart(st, age, flight, ready);
+		}
 		if (st == null || age < turn.nextAt) {
 			return null;
 		}
@@ -843,9 +859,6 @@ public final class MicroRepeaterCall {
 		for (Part p : MicroRepeaterSchedule.situationalOrder(st.situation(), st.seed())) {
 			if (st.on(p)) {
 				continue;
-			}
-			if (flight != null && flight.docking(p) && MicroRepeaterSchedule.plates(st.suitId())) {
-				continue; // (on its way onto him already: the next one doesn't wait for it to be there)
 			}
 			if (p == Part.FACEPLATE) {
 				for (Part o : MicroRepeaterSchedule.PARTS) {
@@ -861,7 +874,7 @@ public final class MicroRepeaterCall {
 				if (first || turn.turnSince >= 0 && age - turn.turnSince > 10) {
 					boolean flier = falling && (p.slot == EquipmentSlot.FEET || p == Part.RIGHT_GAUNTLET || p == Part.LEFT_GAUNTLET);
 					turn.nextAt = age + (flier ? MicroRepeaterSchedule.RESCUE_GAP : falling ? MicroRepeaterSchedule.RUSH_GAP
-							: MicroRepeaterSchedule.plates(st.suitId()) ? MicroRepeaterSchedule.PLATE_GAP : MicroRepeaterSchedule.ARRIVAL_GAP);
+							: MicroRepeaterSchedule.ARRIVAL_GAP);
 					turn.turnSince = -1;
 					return p;
 				}
@@ -877,6 +890,17 @@ public final class MicroRepeaterCall {
 				}
 			}
 			first = false;
+		}
+		return null;
+	}
+
+	/** v0.18.11 (user): whatever is there goes on, in any order and several at a time; only the faceplate waits, for the helmet to be shut. */
+	private static Part anyPart(State st, int age, SuitFlight flight, java.util.function.Predicate<Part> ready) {
+		for (Part p : MicroRepeaterSchedule.situationalOrder(st.situation(), st.seed())) {
+			if (!st.on(p) && (flight == null || !flight.docking(p)) && ready.test(p)
+					&& (p != Part.FACEPLATE || age >= st.timing().done(Part.HELMET) - 1)) {
+				return p;
+			}
 		}
 		return null;
 	}

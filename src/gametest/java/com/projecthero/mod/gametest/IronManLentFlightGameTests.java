@@ -218,7 +218,7 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 			ServerLevel nether = h.getLevel().getServer().getLevel(Level.NETHER);
 			t.friend().teleportTo(nether, 0.5, 90, 0.5, 0f, 0f);
 			h.succeedWhen(() -> {
-				h.assertTrue(t.suit().phase() == IronManSentryEntity.PHASE_IDLE && t.suit().position().distanceTo(home) < 1.0, "the suit is home");
+				h.assertTrue(t.suit().phase() == IronManSentryEntity.PHASE_IDLE && !t.suit().isNoGravity() && t.suit().position().subtract(home).horizontalDistance() < 12, "the suit stands guard here: " + t.suit().position().subtract(home));
 				h.assertTrue(t.suit().pieceCount() == 4 && t.suit().level() == h.getLevel(), "with everything");
 				SentryLend.watch(t.friend());
 				nothingLeft(h, t.friend());

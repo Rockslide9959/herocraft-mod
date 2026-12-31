@@ -234,7 +234,9 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_OUT_TICKS = 22;
 	/** ...this far (blocks)... */
 	public static final double STEP_OUT_DIST = 1.3;
-	/** ...and the front starts to close behind them at this one. */
+	/** ...it starts to shut itself while they are still walking... */
+	public static final int EJECT_SHUT_TICK = 25;
+	/** ...and they are clear of it, and let go, at this one. */
 	public static final int EJECT_CLOSE_TICK = EJECT_PUSH_TICK + STEP_OUT_TICKS + 2;
 	/** Wrap-on: the owner is held inside the open suit; it shuts at this tick... */
 	public static final int WRAP_CLOSE_TICK = 4;
@@ -490,19 +492,20 @@ public class IronManSentryEntity extends Entity {
 	// client-only animation state
 	public float openAnim;
 	public float openAnimO;
-	/** v0.18.11: each front plate's opening, 0 shut .. 1 open ({@link SentryPlates}). */
-	private final float[] plate = new float[SentryPlates.COUNT];
+	/** v0.18.11: how far open each plate was when they were last told to open or shut ({@link SentryPlates}), and the ticks since. */
+	private final float[] plateFrom = new float[SentryPlates.COUNT];
 	private boolean plateBack;
-	private final float[] plateO = new float[SentryPlates.COUNT];
-	private int plateClock;
+	private int plateClock, plateRate = 1, plateLead;
 	private boolean plateOpening;
 	private boolean platesSet;
 	/** v0.18.11: client ticks spent in the current {@link #stepKind}. */
 	private int stepAge;
 	private int stepAgeKind = STEP_NONE;
-	private boolean guardNext;
-	private int guard;
-	private static final int GUARD_TICKS = 30;
+	/** Client: which way somebody got out of it ({@link SentryMoves}), -1 = nobody just did, and the ticks since it started to open. */
+	private int outMove = -1, outAge;
+	/** Client: which of the films' moves its limbs follow in this tick, and for how long already. */
+	private int filmMove = -1, filmFor;
+	private float drag, dragO;
 	public float walkPos;
 	public float walkAmt;
 	public float walkAmtO;
@@ -567,6 +570,10 @@ public class IronManSentryEntity extends Entity {
 			return null;
 		}
 		ServerLevel level = player.serverLevel();
+		if (straightTo == null && !suit.hulkbuster() && !com.projecthero.mod.ironman.HulkbusterInnerSuit.outer(suitId)
+				&& player.getKnownMovement().horizontalDistance() > STRIDE_SPEED) { // v0.18.11 (user): on the move they walk on out of it
+			return stride(player, announce);
+		}
 		float energy = IronManEnergy.energy(player, suitId);
 		float integrity = IronManEnergy.integrity(player, suitId);
 		ItemStack[] pieces = new ItemStack[4];
@@ -605,8 +612,11 @@ public class IronManSentryEntity extends Entity {
 			s.recordPosition(level);
 			return s;
 		}
-		s.stepOutDist = s.hulkbuster() ? STEP_OUT_DIST : s.turnToRoom(level, player, STEP_OUT_DIST); // v0.18.11: out of the front
+		// v0.18.11 (user): out of the front; with an enemy in front of them out of the back, and the suit stays between
+		boolean behind = !s.hulkbuster() && !s.outer() && enemyAhead(player) && s.roomAt(level, player, true);
+		s.stepOutDist = s.hulkbuster() || behind ? STEP_OUT_DIST : s.turnToRoom(level, player, STEP_OUT_DIST);
 		s.setOpen(true);
+		s.getEntityData().set(BACK, behind); // (after setOpen, which picks the front)
 		s.setPhase(PHASE_EJECT);
 		if (!s.hulkbuster()) {
 			s.setStepper(player, STEP_WRAP); // v0.18.11: known from the first frame, so its plates open from shut
@@ -630,6 +640,39 @@ public class IronManSentryEntity extends Entity {
 		}
 		return s;
 	}
+
+	/** Faster than this over the ground (blocks a tick) they are on the move. */
+	private static final double STRIDE_SPEED = 0.08;
+	/** An enemy this near in front of them, in sight, makes them leave by the back. */
+	private static final double AHEAD_RANGE = 12.0;
+
+	private static boolean enemyAhead(ServerPlayer player) {
+		Vec3 look = Vec3.directionFromRotation(0f, player.getYRot());
+		return HeroTargets.hostiles(player.level(), player, HeroTargets.around(player.position(), AHEAD_RANGE)).stream().anyMatch(e -> {
+			Vec3 to = e.position().subtract(player.position()).multiply(1, 0, 1);
+			return to.length() <= AHEAD_RANGE && to.normalize().dot(look) > 0.6 && player.hasLineOfSight(e);
+		});
+	}
+
+	/** v0.18.11 (user): the suit opens in their stride, they walk on out of it, it takes one more step and stands guard there. */
+	private static IronManSentryEntity stride(ServerPlayer player, boolean announce) {
+		Vec3 by = player.getKnownMovement();
+		boolean front = by.dot(Vec3.directionFromRotation(0f, player.getYRot())) < -0.05; // walking backwards: out of its back
+		IronManSentryEntity s = slipOff(player, front);
+		s.setMode(rememberedMode(s.stacks[1]));
+		s.flyOn = SentryFlyOn.stride(player.getYRot(), front);
+		s.getEntityData().set(STEP_TICK, 1);
+		s.stay = true;
+		com.projecthero.mod.ironman.HulkbusterInnerSuit.tick(player);
+		if (announce) {
+			player.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.deployed",
+					s.modeLabel()).withStyle(ChatFormatting.AQUA), true);
+		}
+		return s;
+	}
+
+	/** Slipping off somebody who left it on the move: it stands where that ends (or goes home, {@link #homeDock}). */
+	private boolean stay;
 
 	/**
 	 * v0.15.15 (user): a called Mark 8 comes in WHOLE -- the four real stacks (taken off the platform / out of the pack by
@@ -711,7 +754,12 @@ public class IronManSentryEntity extends Entity {
 		if (dock == null) {
 			return null;
 		}
-		IronManSentryEntity s = deploy(player, false);
+		boolean air = IronManFlight.isFlying(player) && IronManArmor.wearingFullSuit(player, IronManArmor.wornSuitId(player))
+				&& !IronManSuitUpManager.inTransition(player);
+		if (air) {
+			IronManFlight.setFlying(player, false);
+		}
+		IronManSentryEntity s = air ? slipOff(player, true) : deploy(player, false);
 		if (s != null) {
 			s.homeDock = dock.immutable();
 		}
@@ -1058,6 +1106,7 @@ public class IronManSentryEntity extends Entity {
 		fromDock = null; // theirs now
 		joining = false;
 		calledIn = true;
+		walkRefused = false;
 		swap = false;
 		emergency = false;
 		callSide = new SentryCallSide();
@@ -1319,6 +1368,18 @@ public class IronManSentryEntity extends Entity {
 		if (!level.noCollision(this) && owner != null) {
 			moveTo(owner.getX(), owner.getY(), owner.getZ(), getYRot(), 0f);
 		}
+		getEntityData().set(STEP_TICK, 0);
+		if (stay && homeDock == null) {
+			stay = false;
+			flying = false;
+			setNoGravity(false);
+			sealing = 0;
+			rescueArmed = owner != null && owner.getHealth() > RESCUE_HEALTH;
+			setPhase(PHASE_IDLE);
+			recordPosition(level);
+			return;
+		}
+		stay = false;
 		if (!powered()) { // it stays where it came off
 			setNoGravity(false);
 			setPhase(PHASE_IDLE);
@@ -1338,7 +1399,7 @@ public class IronManSentryEntity extends Entity {
 			fightOn = false;
 			return;
 		}
-		BlockPos dock = SentrySendHome.dock(level, ownerId, suitId(), this, blockPosition(), getUUID());
+		BlockPos dock = homeDock != null ? homeDock : SentrySendHome.dock(level, ownerId, suitId(), this, blockPosition(), getUUID());
 		if (dock != null && flyHome(dock)) {
 			return;
 		}
@@ -2807,11 +2868,16 @@ public class IronManSentryEntity extends Entity {
 	 */
 	private void tickEject(ServerLevel level, ServerPlayer owner) {
 		walk(Vec3.ZERO);
+		if (phaseTicks == EJECT_SHUT_TICK) { // v0.18.11: from the boots up, while they are still on their last steps
+			setOpen(false);
+			sealing = 0;
+		}
+		tickSealing();
 		if (owner != null && !stepReleased && owner.distanceTo(this) > 2.6) {
 			stepReleased = true;
 		}
 		if (owner != null && !stepReleased && phaseTicks < EJECT_CLOSE_TICK) {
-			Vec3 fwd = forward();
+			Vec3 fwd = forward().scale(back() ? -1.0 : 1.0);
 			if (phaseTicks < EJECT_PUSH_TICK) {
 				setStepper(owner, STEP_WRAP); // held inside while the front opens
 				if (phaseTicks == 3 || phaseTicks == 6 || phaseTicks == 9) {
@@ -2836,7 +2902,7 @@ public class IronManSentryEntity extends Entity {
 		if (phaseTicks >= EJECT_CLOSE_TICK) {
 			if (owner != null && !stepReleased) {
 				// v0.18.11: a client that lagged behind the walk is put clear of the plates before they close
-				Vec3 clear = position().add(forward().scale(stepOutDist));
+				Vec3 clear = position().add(forward().scale(back() ? -stepOutDist : stepOutDist));
 				if (owner.position().subtract(clear).horizontalDistance() > 0.35) {
 					owner.teleportTo(level, clear.x, owner.getY(), clear.z, owner.getYRot(), owner.getXRot());
 				}
@@ -2916,10 +2982,10 @@ public class IronManSentryEntity extends Entity {
 		if (SentryPlates.clicks(t)) {
 			plateClick(1.0f + t * 0.02f);
 		}
-		if (t == (catching() ? SentryPlates.CATCH_FACE_DROP : SentryPlates.FACE_DROP_TICK)) {
+		if (!back() && t == (catching() ? SentryPlates.CATCH_FACE_DROP : SentryPlates.FACE_DROP_TICK)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, IronManSuitUpSounds.SLIDE, 0.5f, 1.2f);
 		}
-		if (t == (catching() ? SentryPlates.CATCH_FACE_SHUT : SentryPlates.CLOSE_TICKS)) {
+		if (t == SentryPlates.lastShut(back(), catching())) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, back() ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f); // from behind: the nape plate
 		}
 	}
@@ -2957,7 +3023,7 @@ public class IronManSentryEntity extends Entity {
 		setOpen(false);
 		if (hulkbuster()) {
 			IronManSounds.play(this, IronManSounds.CLAMP, 0.8f, 1.1f);
-		} else {
+		} else if (sealing < 0) {
 			sealing = 0;
 		}
 		rescueArmed = owner != null && owner.getHealth() > RESCUE_HEALTH;
@@ -3536,6 +3602,15 @@ public class IronManSentryEntity extends Entity {
 		float t1 = Mth.clamp((stepped + 1) / (float) STEP_TICKS, 0f, 1f);
 		Vec3 at = stepFrom.lerp(position(), smooth(t0));
 		Vec3 next = stepFrom.lerp(position(), smooth(t1));
+		if (walkIn && offTheWay(owner)) {
+			walkIn = false;
+			walkRefused = true; // v0.18.11: they would rather go on: it comes after them and closes round them as they go
+			letOn(owner, ownerId);
+			flight = null;
+			ownerStill = 0;
+			setPhase(PHASE_ARRIVE);
+			return;
+		}
 		guide(level, owner, at, next, getYRot());
 		if (stepped >= 0 && stepped % 7 == 0 && t0 < 1f) {
 			level.playSound(null, owner.getX(), owner.getY(), owner.getZ(), SoundEvents.ARMOR_EQUIP_IRON.value(),
@@ -3546,8 +3621,19 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
+	/** Walking in, they turned off the way to the suit, went back or jumped. Behind on it is only a slow connection: {@link #guide} takes them along. */
+	private boolean offTheWay(ServerPlayer owner) {
+		Vec3 way = position().subtract(stepFrom).multiply(1, 0, 1), on = owner.position().subtract(stepFrom).multiply(1, 0, 1);
+		double t = way.lengthSqr() < 1.0e-6 ? 0.0 : Mth.clamp(on.dot(way) / way.lengthSqr(), 0.0, 1.0);
+		return on.distanceTo(way.scale(t)) > 0.45 || Math.abs(owner.getY() - stepFrom.y) > 0.3;
+	}
+
 	/** The step-in / close-in can't finish (owner gone, died, put something else on): the suit just stays open. */
 	private void abandonStep(ServerPlayer owner) {
+		if (walkIn) {
+			walkIn = false;
+			calledIn = false;
+		}
 		climbedIn = false;
 		if (owner != null && owner.getVehicle() == this) {
 			owner.stopRiding(); // v0.16.7: off the Hulkbuster's climb, back down behind it
@@ -3574,6 +3660,10 @@ public class IronManSentryEntity extends Entity {
 
 	private void beginWrap(ServerPlayer owner) {
 		target = null;
+		if (walkIn) {
+			walkIn = false;
+			calledIn = false;
+		}
 		setOpen(true);
 		setPhase(PHASE_WRAP);
 		getEntityData().set(BUSY, true);
@@ -3683,6 +3773,9 @@ public class IronManSentryEntity extends Entity {
 				&& SentryFlyOn.room(level(), who.position(), who.getYRot(), !front) > 1.0) {
 			front = !front; // a wall on that side
 		}
+		if (front && !who.onGround() && !who.isInWater() && SentryFlyOn.room(level(), who.position(), who.getYRot(), false) > 1.0) {
+			front = false; // v0.18.11 (user): in the air it always catches them from behind
+		}
 		SentryFlyOn on = SentryFlyOn.on(position().subtract(who.position()), getYRot(), who.getYRot(), front);
 		if (!on.clear(level(), who.position())) {
 			return false;
@@ -3712,7 +3805,7 @@ public class IronManSentryEntity extends Entity {
 		moveTo(at.x, at.y, at.z, flyOn.yaw(1f), 0f);
 		setYHeadRot(getYRot());
 		setDeltaMovement(v);
-		if (flyOn.age() == SentryFlyOn.OPEN_AT) {
+		if (flyOn.age() == flyOn.openAt()) {
 			setOpen(true);
 			getEntityData().set(BACK, flyOn.front());
 			IronManSuitUpSounds.playOn(who, 1.0, 0, IronManSuitUpSounds.SUIT_OPEN, 0.9f, 1.0f);
@@ -3778,6 +3871,45 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
+	/** Its owner stood still this long (ticks), and where. */
+	private int ownerStill;
+	private Vec3 ownerWas;
+	/** It came down in front of somebody who stood still, and they are walking into its open back: moving off, or a jump, ends that. */
+	private boolean walkIn;
+	/** They didn't want to, this time: it closes round them where they are. */
+	private boolean walkRefused;
+
+	/** v0.18.11 (user): down in front of them with its back open, and they stand still with nobody after them: they walk in. False = it goes on to them. */
+	private boolean letWalkIn(ServerPlayer owner) {
+		if (walkRefused || swap || emergency || !calledIn || ownerStill < SentryFlyOn.COME_TICKS - 2 || !canWrap(owner) || hulkbuster() || outer()
+				|| Math.abs(Mth.wrapDegrees(owner.getYRot() - getYRot())) > 30f || Math.abs(getY() - owner.getY()) > 0.1
+				|| !level().noCollision(this) || level().noCollision(this, getBoundingBox().move(0, -0.2, 0))) {
+			return false;
+		}
+		Vec3 off = position().subtract(owner.position()).multiply(1, 0, 1);
+		if (off.length() < 0.8 || off.normalize().dot(forward()) < 0.8) {
+			return false;
+		}
+		flyOn = null;
+		flying = false;
+		noPhysics = false;
+		setNoGravity(false);
+		setDeltaMovement(Vec3.ZERO);
+		setMode(calledMode);
+		sealing = -1;
+		stepInDist = off.length();
+		stepFrom = owner.position();
+		stepStage = 1;
+		stepStageAt = 2 - STEP_TURN_TICKS;
+		stepStill = 0;
+		walkIn = true;
+		setPhase(PHASE_STEP_IN);
+		setStepper(owner, STEP_IN);
+		STEPPING.add(owner.getUUID());
+		IronManSounds.play(this, IronManSounds.CLAMP, 0.5f, 0.8f);
+		return true;
+	}
+
 	private void tickFlyOn(ServerLevel level, ServerPlayer owner) {
 		if (owner == null || !canRescue(owner)) { // gone, dead, in another suit: it comes down where it is
 			letOn(owner, ownerId);
@@ -3787,7 +3919,7 @@ public class IronManSentryEntity extends Entity {
 			setPhase(calledIn ? PHASE_ARRIVE : PHASE_IDLE);
 			return;
 		}
-		if (swap && flyOn != null && flyOn.age() >= SentryFlyOn.OPEN_AT && IronManArmor.wearingAnyIronMan(owner)) {
+		if (swap && flyOn != null && flyOn.age() >= flyOn.openAt() && IronManArmor.wearingAnyIronMan(owner)) {
 			SuitSwap.hold(owner); // v0.18.11 (user): it is open: the old one off the other way, now
 			STEPPING.add(owner.getUUID()); // between two suits nothing hurts them
 			slipOff(owner, !flyOn.front());
@@ -3813,6 +3945,11 @@ public class IronManSentryEntity extends Entity {
 		if (!swap && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
 			letOn(null, ownerId);
 			beginCatch(owner); // they went off a cliff meanwhile: quicker
+			return;
+		}
+		ownerStill = ownerWas != null && owner.onGround() && owner.position().distanceToSqr(ownerWas) < 1.0e-5 ? ownerStill + 1 : 0;
+		ownerWas = owner.position();
+		if (flyOn != null && flyOn.front() && flyOn.age() == SentryFlyOn.COME_TICKS && letWalkIn(owner)) {
 			return;
 		}
 		int now = comeOn(owner);
@@ -4378,6 +4515,7 @@ public class IronManSentryEntity extends Entity {
 			setYHeadRot(friend.getYRot());
 			stepOutDist = turnToRoom((ServerLevel) level(), friend, STEP_OUT_DIST);
 			setOpen(true);
+			getEntityData().set(BACK, false);
 			STEPPING.add(lentTo);
 			setStepper(friend, STEP_WRAP);
 			friend.removeAttached(com.projecthero.mod.attachment.ModAttachments.LENT_SUIT);
@@ -6935,7 +7073,7 @@ public class IronManSentryEntity extends Entity {
 			if (!(level().getEntity(stepperId()) instanceof LivingEntity who)) {
 				return null;
 			}
-			flyOn = kind == STEP_SLIP_OFF ? SentryFlyOn.off(who.yBodyRot, back()) : SentryFlyOn.on(position().subtract(who.position()), getYRot(), who.yBodyRot, back());
+			flyOn = kind == STEP_SLIP_OFF ? getEntityData().get(STEP_TICK) == 1 ? SentryFlyOn.stride(who.yBodyRot, back()) : SentryFlyOn.off(who.yBodyRot, back()) : SentryFlyOn.on(position().subtract(who.position()), getYRot(), who.yBodyRot, back());
 			if (kind == STEP_ROUND) {
 				flyOn.there();
 			}
@@ -6966,6 +7104,9 @@ public class IronManSentryEntity extends Entity {
 		float step = 1f / OPEN_ANIM_TICKS;
 		openAnim = openAnim < want ? Math.min(want, openAnim + step) : Math.max(want, openAnim - step);
 		tickPlates();
+		double moved = Math.sqrt(position().distanceToSqr(xo, yo, zo));
+		dragO = drag;
+		drag += ((moved > 3.0 ? 0f : Math.min(14f, (float) moved * 48f)) - drag) * 0.4f;
 		walkAmtO = walkAmt;
 		double dx = getX() - xo;
 		double dz = getZ() - zo;
@@ -6981,39 +7122,45 @@ public class IronManSentryEntity extends Entity {
 		animate(hspeed);
 	}
 
-	/** v0.18.11: the front plates, each on its own window of the opening / closing (client). */
+	/** v0.18.11: the plates' clock, and what it is in the middle of (client). */
 	private void tickPlates() {
 		boolean open = isOpen();
+		int kind = stepKind();
+		// first seen standing open: already open; first seen letting its owner out: opens from shut
+		boolean fresh = !platesSet && (kind == STEP_WRAP || kind == STEP_BLOWN || kind == STEP_SLIP_OFF);
 		if (!platesSet) {
 			platesSet = true;
 			plateBack = back();
 			plateOpening = open;
-			plateClock = 100;
-			// first seen standing open: already open; first seen stepping its owner out: opens from shut
-			boolean fresh = stepKind() == STEP_WRAP || stepKind() == STEP_BLOWN || stepKind() == STEP_SLIP_OFF;
-			java.util.Arrays.fill(plate, open && !fresh ? 1f : 0f);
-			if (open && fresh) {
-				plateClock = 0;
+			plateClock = open && fresh ? 0 : 100;
+			java.util.Arrays.fill(plateFrom, open && !fresh ? 1f : 0f);
+		}
+		if (kind != stepAgeKind || fresh) {
+			if (open && (kind == STEP_WRAP && stepAgeKind != STEP_IN && stepAgeKind != STEP_CLIMB_IN || kind == STEP_SLIP_OFF)) {
+				outMove = kind == STEP_SLIP_OFF ? SentryMoves.STRIDE : back() ? SentryMoves.OUT_BACK : SentryMoves.OUT_FRONT;
+				outAge = 0;
+			} else if (kind != STEP_OUT && kind != STEP_NONE) {
+				outMove = -1;
 			}
 		}
 		if (back() != plateBack) { // the other side opens: from shut
 			plateBack = back();
-			java.util.Arrays.fill(plate, 0f);
+			java.util.Arrays.fill(plateFrom, 0f);
 			plateOpening = open;
 			plateClock = 0;
-		}
-		if (open != plateOpening) {
-			plateOpening = open;
-			plateClock = 0;
-		}
-		System.arraycopy(plate, 0, plateO, 0, plate.length);
-		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : stepKind() == STEP_BLOWN ? 3 : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
-			for (int i = 0; i < plate.length; i++) {
-				plate[i] = catching() ? SentryPlates.stepCatch(i, plate[i], open, plateClock) : SentryPlates.step(i, plate[i], open, plateClock);
+		} else if (open != plateOpening) {
+			for (int i = 0; i < plateFrom.length; i++) {
+				plateFrom[i] = plateAt(i, plateClock);
 			}
-			plateClock++;
+			plateOpening = open;
+			plateClock = 0;
 		}
-		int kind = stepKind();
+		if (plateClock == 0) {
+			plateLead = outMove < 0 || back() ? 0 : outMove == SentryMoves.STRIDE ? 2 : SentryPlates.MASK_FIRST; // getting out, the faceplate goes up first
+		}
+		// in a mid-air catch the same plates go at double speed
+		plateRate = catching() ? SentryCatch.plateSpeed(catchRushed()) : kind == STEP_BLOWN ? 3 : 1;
+		plateClock = Math.min(1000, plateClock + plateRate);
 		if (kind == STEP_DIVE && stepAgeKind != STEP_DIVE) {
 			Entity who = level().getEntity(stepperId());
 			diveFrom = who == null ? Vec3.ZERO : position().subtract(who.position());
@@ -7021,20 +7168,27 @@ public class IronManSentryEntity extends Entity {
 		}
 		stepAge = kind == stepAgeKind ? stepAge + 1 : 0;
 		stepAgeKind = kind;
-		if (kind == STEP_OUT) {
-			guardNext = true;
-		} else if (kind != STEP_NONE) {
-			guardNext = false;
-		}
-		if (guardNext && !open && !platesMoving()) {
-			guardNext = false; // sealed behind its owner: eyes on, a palm up on guard
-			guard = GUARD_TICKS;
+		if (outMove >= 0) {
+			outAge++;
+			if (kind == STEP_NONE && (open || flying() || walkAmt > 0.05f || targetId() >= 0 || !powered() || outTime(1f) > SentryMoves.end(outMove))) {
+				outMove = -1; // done, or something to do
+			}
 		}
 	}
 
-	/** Client: is any front plate off its seat? */
+	private float plateAt(int i, float clock) {
+		return SentryPlates.at(i, plateFrom[i], plateOpening, clock, plateBack, plateLead, catching());
+	}
+
+	/** Client: is any plate off its seat? */
 	public boolean platesMoving() {
-		for (float p : plate) {
+		if (plateOpening) {
+			return true;
+		}
+		if (plateClock > SentryPlates.CLOSE_TICKS) {
+			return false;
+		}
+		for (float p : plateFrom) {
 			if (p > 0.001f) {
 				return true;
 			}
@@ -7042,10 +7196,91 @@ public class IronManSentryEntity extends Entity {
 		return false;
 	}
 
-	/** Client: front plate {@code i}'s opening ({@link SentryPlates}), 0 shut .. 1 open, eased. */
+	/** Client: how far open plate {@code i} is ({@link SentryPlates}), 0 shut .. 1 open. */
 	public float plate(int i, float partialTick) {
-		float t = Mth.lerp(partialTick, plateO[i], plate[i]);
-		return t * t * (3f - 2f * t);
+		return plateAt(i, plateClock - plateRate * (1f - partialTick));
+	}
+
+	/** Client: how far moving air pushes its open plates round (degrees). */
+	public float drag(float partialTick) {
+		return Mth.lerp(partialTick, dragO, drag);
+	}
+
+	/** Client: how somebody is getting out of it, or just did ({@link SentryMoves}); -1 = nobody. */
+	public int outMove() {
+		return outMove;
+	}
+
+	/** Client: how far into that, in the film's seconds. */
+	public float outTime(float partialTick) {
+		float age = Math.max(0f, outAge - 1f + partialTick);
+		return outMove == SentryMoves.STRIDE ? SentryMoves.stride(age) : SentryMoves.out(age);
+	}
+
+	/** Client: the light in the palm it raises after its owner left by the back. */
+	public float palmLight(float partialTick) {
+		return outMove == SentryMoves.OUT_BACK && powered() ? SentryMoves.palm(outTime(partialTick)) : 0f;
+	}
+
+	/** Client: its eyes are off while it is open for somebody, and come on once its last plate is home. */
+	public boolean eyesOut() {
+		return !hulkbuster() && !outer() && (stepKind() != STEP_NONE || outMove >= 0) && platesMoving()
+				&& (plateOpening || plateClock <= SentryPlates.lastShut(plateBack, catching()) + 1);
+	}
+
+	/** Client: its limbs as in the approved film of what it is doing right now; false = nothing of that kind. */
+	private boolean film(float[] w) {
+		int kind = stepKind(), move = -1;
+		float t = 0f, age = stepAge(1f);
+		if (!hulkbuster() && !outer() && !fallen() && !wrecked() && !risingOffPet() && !overPet()) {
+			if (outMove >= 0) {
+				move = outMove;
+				t = outTime(1f);
+			} else {
+				switch (kind) {
+					case STEP_FLY_ON -> {
+						move = back() ? SentryMoves.WALK_IN : SentryMoves.BEHIND;
+						t = SentryMoves.comeOn(back(), age);
+					}
+					case STEP_APPROACH -> {
+						move = back() ? SentryMoves.WALK_IN : -1;
+						t = 1.25f;
+					}
+					case STEP_IN -> {
+						move = back() ? SentryMoves.WALK_IN : -1;
+						t = SentryMoves.walkIn(age, STEP_TICKS + 3f);
+					}
+					case STEP_WRAP -> {
+						move = SentryMoves.WALK_IN;
+						t = SentryMoves.wrap(age);
+					}
+					case STEP_DIVE, STEP_CATCH -> {
+						move = SentryMoves.AIR;
+						t = SentryMoves.air(kind == STEP_CATCH, age, catchTicks(), SentryCatch.closeTicks(catchRushed()));
+					}
+					default -> {
+					}
+				}
+			}
+		}
+		filmFor = move >= 0 && move == filmMove ? filmFor + 1 : 0;
+		filmMove = move;
+		if (move < 0) {
+			return false;
+		}
+		w[P_RARM_X] = -SentryMoves.suit(move, SentryMoves.R_ARM, 0, t);
+		w[P_RARM_Z] = SentryMoves.suit(move, SentryMoves.R_ARM, 1, t);
+		w[P_LARM_X] = -SentryMoves.suit(move, SentryMoves.L_ARM, 0, t);
+		w[P_LARM_Z] = -SentryMoves.suit(move, SentryMoves.L_ARM, 1, t);
+		w[P_RLEG_X] = -SentryMoves.suit(move, SentryMoves.R_LEG, 0, t);
+		w[P_RLEG_Z] = SentryMoves.suit(move, SentryMoves.R_LEG, 1, t) - 1f;
+		w[P_LLEG_X] = -SentryMoves.suit(move, SentryMoves.L_LEG, 0, t);
+		w[P_LLEG_Z] = 1f - SentryMoves.suit(move, SentryMoves.L_LEG, 1, t);
+		w[P_HEAD_X] = -SentryMoves.suit(move, SentryMoves.HEAD, 0, t);
+		w[P_HEAD_Y] = SentryMoves.suit(move, SentryMoves.HEAD, 1, t);
+		w[P_LEAN] = SentryMoves.suit(move, SentryMoves.LEAN, 0, t);
+		w[P_BOB] = SentryMoves.suit(move, SentryMoves.LIFT, 0, t) / 16f;
+		return true;
 	}
 
 	/** Client: ticks spent in the current {@link #stepKind}. */
@@ -7143,7 +7378,9 @@ public class IronManSentryEntity extends Entity {
 		recoil *= 0.72f;
 		float breath = Mth.sin(t * 0.09f);
 		boolean resting = false;
-		if (fallen()) { // v0.18.11 (user)
+		if (film(w)) { // v0.18.11 (user): the approved step-in and step-out films
+			flourish = 0;
+		} else if (fallen()) { // v0.18.11 (user)
 			limp(w, t);
 			flourish = 0;
 		} else if (reaching() || load() != null) {
@@ -7194,22 +7431,13 @@ public class IronManSentryEntity extends Entity {
 			w[P_BOB] = -0.5f;
 			w[P_HEAD_X] = kneel > SentryArrival.KNEEL / 2 ? 24f : -26f;
 			flourish = 0;
-		} else if (stepKind() == STEP_DIVE && !isOpen()) {
-			// v0.18.11: diving after them, arms back along the body
-			w[P_RARM_X] = 14f;
-			w[P_LARM_X] = 14f;
-			w[P_RARM_Z] = 8f;
-			w[P_LARM_Z] = -8f;
-			w[P_HEAD_X] = -40f;
 		} else if (!hulkbuster() && !risingOffPet() && !overPet() && (platesMoving() || isOpen() || busy())) {
-			// v0.18.11 (from the film): stepping out, the arms stay up in front; waiting for its owner they are held out to the
-			// sides; they come down once the arm plates have closed on somebody
-			boolean out = stepKind() == STEP_OUT || guardNext;
-			boolean shut = !isOpen() && !guardNext && plateClock > 9;
-			w[P_RARM_X] = shut ? 0f : out ? -46f : -16f + breath;
-			w[P_LARM_X] = shut ? 0f : out ? -46f : -16f + breath;
-			w[P_RARM_Z] = shut ? 5f : out ? 8f : 30f;
-			w[P_LARM_Z] = shut ? -5f : out ? -8f : -30f;
+			// v0.18.11: waiting for its owner its arms are held out to the sides; they come down once the arm plates have shut
+			boolean shut = !isOpen() && plateClock > 9;
+			w[P_RARM_X] = shut ? 0f : -10f + breath;
+			w[P_LARM_X] = shut ? 0f : -10f + breath;
+			w[P_RARM_Z] = shut ? 5f : 38f;
+			w[P_LARM_Z] = shut ? -5f : -38f;
 		} else if (!risingOffPet() && !overPet() && (isOpen() || busy())) {
 			// open back: arms eased out to the sides so the shell can part, head level
 			w[P_RARM_Z] = 14f;
@@ -7282,18 +7510,6 @@ public class IronManSentryEntity extends Entity {
 				}
 			}
 		}
-		if (guard > 0) { // v0.18.11: just sealed itself behind its owner -- eyes light, one palm comes up
-			if (!powered() || isOpen() || flying()) {
-				guard = 0;
-			} else {
-				float env = Math.min(1f, Math.min((GUARD_TICKS - guard) / 4f, guard / 8f)) * (1f - walkAmt);
-				w[P_RARM_X] = Mth.lerp(env, w[P_RARM_X], -84f);
-				w[P_RARM_Z] = Mth.lerp(env, w[P_RARM_Z], 0f);
-				w[P_LARM_X] = Mth.lerp(env, w[P_LARM_X], -14f);
-				w[P_FLASH] = Mth.clamp((guard - 14) / 16f, 0f, 1f);
-				guard--;
-			}
-		}
 		if (flourish > 0) {
 			float env = Mth.sin((float) Math.PI * (FLOURISH_TICKS - flourish) / FLOURISH_TICKS);
 			w[P_RARM_X] -= 50f * env;
@@ -7329,7 +7545,7 @@ public class IronManSentryEntity extends Entity {
 		boolean striding = walkAmt > 0.05f && !flying() && !isOpen() && !busy() && powered();
 		for (int i = 0; i < POSE_CHANNELS; i++) {
 			boolean limb = i == P_RARM_X || i == P_LARM_X || i == P_RLEG_X || i == P_LLEG_X || i == P_BOB;
-			float k = striding && limb ? 0.75f : flinch > 0.3f ? 0.5f : resting || off() ? 0.12f : 0.3f;
+			float k = filmMove >= 0 ? Math.min(1f, 0.3f + 0.14f * filmFor) : striding && limb ? 0.75f : flinch > 0.3f ? 0.5f : resting || off() ? 0.12f : 0.3f;
 			pose[i] = i == P_FLASH ? w[i] : pose[i] + (w[i] - pose[i]) * k;
 		}
 	}
