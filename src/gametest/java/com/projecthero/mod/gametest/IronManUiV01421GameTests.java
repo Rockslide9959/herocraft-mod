@@ -353,16 +353,29 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		}
 		helper.assertTrue(w(t("screen.projecthero.suit_call.charge")) + 6 + w("100,00%") <= iw, "CHARGE + % fit");
 		helper.assertTrue(w(t("screen.projecthero.suit_call.integrity")) + 6 + w("100,00%") <= iw, "INTEGRITY + % fit");
-		helper.assertTrue(w(f("screen.projecthero.suit_call.on_platform", 999)) <= iw - 6, "platform distance line fits");
-		helper.assertTrue(w(f("screen.projecthero.suit_call.send_back", 999)) <= iw - 6, "send-back line fits (v0.14.27)");
-		helper.assertTrue(w(f("screen.projecthero.suit_call.in_chest", 999)) <= iw - 6, "in-a-chest line fits (v0.18.11)");
-		for (String k : new String[] { "screen.projecthero.suit_call.in_inventory", "screen.projecthero.suit_call.pending",
-				"screen.projecthero.suit_call.unreachable" }) {
-			helper.assertTrue(w(t(k)) <= iw - 6, "location line fits: " + k);
+		for (com.projecthero.mod.ironman.suit.SuitStatus.State st : com.projecthero.mod.ironman.suit.SuitStatus.State.values()) {
+			helper.assertTrue(w(t("screen.projecthero.suit_call.state." + st.name().toLowerCase(java.util.Locale.ROOT))) <= iw - 6, "what it is doing fits: " + st);
 		}
-		helper.assertTrue("screen.projecthero.suit_call.pending".equals(IronManUiLayout.locationKey(8)),
-				"an unknown (newer) source reads as on its way");
-		helper.assertTrue(w(t("screen.projecthero.suit_call.hint")) <= W - 12, "hint fits at 320");
+		// v0.18.11: the bottom line, beside the Send home button when there can be one
+		String k = "screen.projecthero.suit_call.";
+		for (String why : new String[] { "take_off", "incomplete", "low_charge", "cant_fly", "blocked", "wrecked", "extremis", "busy", "gantry" }) {
+			helper.assertTrue(w(t(k + "why." + why)) <= IronManUiLayout.CARD_WORDS_W, "why not, beside the button: " + why);
+		}
+		for (String why : new String[] { "worn", "coming", "unknown", "unpack", "uplink", "wrecked", "take_off", "gantry", "incomplete", "low_charge", "other_dimension", "cant_fly",
+				"blocked", "extremis", "repeaters", "busy", "no_platform", "land" }) {
+			helper.assertTrue(w(t(k + "why." + why)) <= IronManUiLayout.CARD_W - 10, "why not: " + why);
+			helper.assertTrue(w(t(k + "why_long." + why)) <= W - 12, "the whole reason at 320: " + why);
+		}
+		for (String s : new String[] { "come", "come_on", "come_swap" }) {
+			helper.assertTrue(w(t(k + s)) <= IronManUiLayout.CARD_WORDS_W, "what a click does: " + s);
+		}
+		helper.assertTrue(w(t(k + "home")) <= IronManUiLayout.CARD_HOME_W - 4, "Send home fits its button");
+		for (String s : new String[] { "hint", "hint_home", "hint_swap", "hint_swap_home", "hint_worn", "hint_worn_stays" }) {
+			helper.assertTrue(w(t(k + s)) <= W - 12, "fits at 320: " + s);
+		}
+		Rect card = IronManUiLayout.card(0, W, 0), home = IronManUiLayout.cardHome(card), all = IronManUiLayout.allHome(W);
+		helper.assertTrue(home.x() > card.x() + IronManUiLayout.CARD_WORDS_W && home.right() < card.right() && home.bottom() <= card.bottom(), "the button is in its card: " + home);
+		helper.assertTrue(all.x() >= 0 && all.right() <= W && all.bottom() <= IronManUiLayout.GRID_TOP && w(t(k + "all_home")) <= all.w() - 4, "Send all home above the cards: " + all);
 		helper.succeed();
 	}
 
