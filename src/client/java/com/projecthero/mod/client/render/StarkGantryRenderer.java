@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.projecthero.mod.client.ironman.IronManGantryPlates;
-import com.projecthero.mod.client.ironman.IronManInnerFrame;
 import com.projecthero.mod.client.ironman.IronManPlates;
 import com.projecthero.mod.ironman.gantry.GantryArms;
 import com.projecthero.mod.ironman.gantry.GantryArms.Arm;
@@ -55,8 +54,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>the suit's parts standing on their <b>trays</b> down there (the stacks in the floor, worn by an armour stand:
  *       {@link IronManGantryPlates#standing}) until an arm takes them, and again once it has put them back;</li>
  *   <li>four robotic <b>arms</b> telescoping up out of it -- one each side, one behind, a low one in front -- posed by
- *       {@link GantryArms}; the side ones run a <b>ring</b> up each arm. The parts they carry are the worn armour's own plates, drawn
- *       with the wearer ({@code IronManGantryPlates}) off the same timetable -- here only the machine.</li>
+ *       {@link GantryArms}. The parts they carry are the worn armour's own plates, drawn
+ *       with the wearer ({@code IronManGantryPlates}, the inner frame {@code IronManGantryFrame}) off the same timetable -- here only the machine.</li>
  * </ul>
  * The machine is drawn in a frame that faces the way the wearer does (local -Z = forward, +X = their right).
  */
@@ -162,9 +161,6 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 				drawArm(pose, arms, light, a);
 			}
 		}
-		if (open && plan.has(GantryTimeline.CHEST)) {
-			drawRing(pose, buffers, light, film);
-		}
 		if (GantryFilm.trays(film.t, plan) > 0.95f && level.getGameTime() >= be.pitMist + 5 || be.pitMist > level.getGameTime()) {
 			be.pitMist = level.getGameTime();
 			// a little mist out of the machinery
@@ -254,55 +250,6 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			}
 			pose.popPose();
 		}
-	}
-
-	/** The ring that runs up round his body once the plates are on it, locks them and goes down again: two hoops turning against each other, on four rods. */
-	private static void drawRing(PoseStack pose, MultiBufferSource buffers, int light, GantryFilm.Moment film) {
-		float up = GantryFilm.ring(film.t), trays = GantryFilm.trays(film.t, film.plan), floor = -film.lift * GantryTimeline.LIFT * GantryFilm.B;
-		float y = Mth.lerp(up, floor - 14f, 16.5f) - 9f * (1f - trays), bottom = floor - 16f;
-		if (y < bottom + 0.5f) {
-			return;
-		}
-		float turn = Mth.clamp(film.t - 11.3f, 0f, 1.3f) * 170f;
-		pose.pushPose();
-		pose.translate(0, film.lift * GantryTimeline.LIFT, 0);
-		pose.scale(1f / GantryFilm.B, 1f / GantryFilm.B, 1f / GantryFilm.B);
-		VertexConsumer steel = IronManInnerFrame.steel(buffers);
-		for (int hoop = 0; hoop < 2; hoop++) {
-			for (int i = 0; i < 16; i++) {
-				if (i % 8 == 0) {
-					continue;
-				}
-				pose.pushPose();
-				segment(pose, i, hoop, turn, y);
-				IronManInnerFrame.box(pose.last(), steel, light, -0.55f, -0.5f, -2.35f, 0.55f, 0.5f, 2.35f, 56, hoop == 0 ? 16 : 20, 64, hoop == 0 ? 20 : 24);
-				pose.popPose();
-			}
-		}
-		if (up > 0.02f) {
-			for (int i = 0; i < 4; i++) {
-				float x = (i & 1) == 0 ? -8.6f : 8.6f, z = (i & 2) == 0 ? -8.6f : 8.6f;
-				IronManInnerFrame.box(pose.last(), steel, light, x - 0.5f, bottom, z - 0.5f, x + 0.5f, y, z + 0.5f, 56, 16, 60, 20);
-			}
-		}
-		VertexConsumer lit = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
-		Sprites sp = new Sprites();
-		tint = BLUE;
-		for (int hoop = 0; hoop < 2; hoop++) {
-			for (int i = 0; i < 16; i += 8) {
-				pose.pushPose();
-				segment(pose, i, hoop, turn, y);
-				box(pose, lit, -0.55f, -0.6f, -2.35f, 0.55f, 0.6f, 2.35f, sp.plain, 0f, 0f, 1f, 1f, sp.plain, LightTexture.FULL_BRIGHT);
-				pose.popPose();
-			}
-		}
-		tint = -1;
-		pose.popPose();
-	}
-
-	private static void segment(PoseStack pose, int i, int hoop, float turn, float y) {
-		pose.mulPose(Axis.YP.rotationDegrees(i * 22.5f + (hoop == 0 ? turn : -turn)));
-		pose.translate(11.6f, y + hoop * 1.5f, 0f);
 	}
 
 	// ---------------- the floor parts (block-atlas quads) ----------------

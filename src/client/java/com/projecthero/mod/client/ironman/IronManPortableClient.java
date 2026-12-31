@@ -316,6 +316,7 @@ public final class IronManPortableClient {
 				return;
 			}
 			SuitShedLayer.render(pose, buffers, light, player, getParentModel(), partialTick);
+			IronManGantryFrame.render(pose, buffers, light, player, getParentModel(), partialTick);
 			IronManWalkOff.renderFrame(pose, buffers, light, player, getParentModel(), partialTick);
 			PortableForm form = form(player);
 			if (form == null) {

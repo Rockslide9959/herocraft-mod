@@ -29,7 +29,7 @@ const limb = [
   ['LSSL', 'MKKM', 'DSLD', 'SDMS', 'DSLD', 'MGGM', 'LSSL', 'DKKD', 'DSLD', 'DSLD', 'MKKM', 'LSSL'],
   ['SLLS', 'DMMD', 'KSWK', 'KSWK', 'DMMD', 'MGGM', 'SLLS', 'DMMD', 'KSWK', 'KSWK', 'DMMD', 'SLLS']];
 for (const u of [40, 0]) { for (let f = 0; f < 4; f++) block(u + f * 4, 20, limb[f % 2 ? 1 : 0]); for (const k of [4, 8]) block(u + k, 16, ['MSSM', 'SKKS', 'SKKS', 'MSSM']); }
-// plain brushed steel for the gantry's rings (a corner no body part uses)
+// plain brushed steel for cut edges and the suitcase's struts (a corner no body part uses)
 block(56, 16, ['LLLLLLLL', 'SSSSSSSS', 'SSSSSSSS', 'MMMMMMMM', 'SSSS', 'SMMS', 'SMMS', 'SSSS']);
 png(out + 'iron_man_inner_frame.png', 64, 64, px);
 const g = new Array(256);

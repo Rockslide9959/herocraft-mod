@@ -350,7 +350,8 @@ public final class AttacheFilm {
 		boolean arm = part == SuitFilm.R_ARM || part == SuitFilm.L_ARM, body = part == SuitFilm.BODY;
 		float home = (body ? back ? BACK : FRONT : arm ? ARM : LEG)[row];
 		float k = SuitFilm.clamp((s - home + 0.3f) / 0.3f);
-		return body && !back && s < BACK[row] ? Math.min(k, 0.99f) : k; // its back still shows
+		// in front it runs down flat behind the chest plate that is there already; its back still shows
+		return body && !back && (s < BACK[row] || s < FRONT[row]) ? 0.99f : k;
 	}
 
 	/**

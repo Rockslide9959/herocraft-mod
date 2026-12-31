@@ -105,22 +105,22 @@ public final class IronManGantryPlates {
 		float s = film(be, partialTick);
 		return switch (slot) {
 			case HEAD -> plan.has(GantryTimeline.HEAD) && (plan.up() ? s < GantryTimeline.FACE_SHUT : s < (plan.dome() ? GantryFilm.DOME_HOME : GantryTimeline.FACE_SHUT));
-			case CHEST -> plan.has(GantryTimeline.CHEST) && s < 12.05f;
+			case CHEST -> plan.has(GantryTimeline.CHEST) && s < 12.35f;
 			case LEGS -> plan.has(GantryTimeline.LEGS) && s < 5.62f;
 			case FEET -> plan.has(GantryTimeline.FEET) && s < 2.47f;
 			default -> false;
 		};
 	}
 
-	/** Does the skin's outer layer still show on {@code region} (the suit is not over it yet)? */
+	/** Does the skin's outer layer still show on {@code region}? Up to when the inner frame over it sinks under the first plate. */
 	static boolean bare(StarkGantryFloorBlockEntity be, int region, float partialTick) {
 		Plan plan = be.plan();
 		float s = film(be, partialTick);
 		return switch (region) {
 			case IronManSkinOverlay.HAT -> plan.has(GantryTimeline.HEAD) && s < 13.8f;
-			case IronManSkinOverlay.JACKET -> plan.has(GantryTimeline.CHEST) && s < 9.6f;
-			case IronManSkinOverlay.SLEEVES -> plan.has(GantryTimeline.CHEST) && s < 8.8f;
-			default -> plan.has(GantryTimeline.LEGS) && s < 5.3f;
+			case IronManSkinOverlay.JACKET -> plan.has(GantryTimeline.CHEST) && s < 9.4f;
+			case IronManSkinOverlay.SLEEVES -> plan.has(GantryTimeline.CHEST) && s < 8.1f;
+			default -> plan.has(GantryTimeline.LEGS) && s < 3.4f;
 		};
 	}
 

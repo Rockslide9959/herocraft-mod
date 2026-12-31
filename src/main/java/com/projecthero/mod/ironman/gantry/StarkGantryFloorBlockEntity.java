@@ -831,16 +831,13 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		if (plan.at(t, up ? -0.1f : 0.7f) || plan.at(t, (up ? 14.7f : 15.2f) + late)) { // the trays
 			tile(sl, ring[4], IronManSuitUpSounds.ARM_SERVO, 0.4f, 0.65f);
 		}
-		if (plan.at(t, up ? 1.9f : 2.6f) || plan.at(t, (up ? 14.75f : 15.4f) + late)) { // the arms come up out of the floor, or go down
+		if (plan.at(t, up ? 0.65f : 1.3f) || plan.at(t, (up ? 14.75f : 15.4f) + late)) { // the arms come up out of the floor, or go down
 			tile(sl, ring[2], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f);
 			tile(sl, ring[6], IronManSuitUpSounds.ARM_SERVO, 0.6f, 1.0f);
 		}
 		if (plan.has(GantryTimeline.CHEST)) {
-			if (plan.at(t, up ? 7.35f : 8.1f)) {
+			if (plan.at(t, up ? 5.25f : 5.95f)) {
 				tile(sl, ring[4], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.85f);
-			}
-			if (plan.at(t, up ? 11.4f : 12.5f) || plan.at(t, up ? 12f : 11.95f)) { // the ring runs up round him and down again
-				IronManSuitUpSounds.playOn(player(), 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.5f, 1.25f);
 			}
 		}
 		if (plan.has(GantryTimeline.FEET) && plan.at(t, up ? 1f : 1.6f)) { // the boots' sledges
@@ -868,7 +865,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 		}
 		plateSounds(player, plan, t);
-		if (plan.has(GantryTimeline.CHEST) && plan.at(t, 11.9f)) {
+		if (plan.has(GantryTimeline.CHEST) && plan.at(t, 12.35f)) {
 			IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
 		}
 	}
@@ -877,7 +874,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	private static void plateSounds(ServerPlayer player, GantryTimeline.Plan plan, int t) {
 		boolean up = plan.up();
 		for (GantryFilm.Part p : GantryFilm.PARTS) {
-			if (!GantryFilm.in(p, plan) || p.name.equals("backL") || p.name.startsWith("bootB") || p.name.equals("helmL")) { // (go with their other halves)
+			if (!GantryFilm.in(p, plan) || p.name.equals("backL") || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
 				continue;
 			}
 			double high = p.c.y / GantryFilm.B, side = p.c.x / GantryFilm.B;
@@ -886,6 +883,10 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				IronManSuitUpSounds.playOn(player, 0.2, side * 2, IronManSuitUpSounds.BOLT, 0.5f, up ? 0.9f : 0.8f);
 			}
 			if (!plan.at(t, p.t1)) {
+				continue;
+			}
+			if (p.frame) { // light metal: a click, and a deeper one as the whole of it locks
+				IronManSuitUpSounds.playOn(player, high, side, up ? IronManSuitUpSounds.LOCK : IronManSuitUpSounds.UNLOCK, carried ? 0.6f : 0.35f, (carried ? 1.15f : 1.3f) + 0.05f * (float) high);
 				continue;
 			}
 			switch (p.name) {
@@ -972,7 +973,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 		}
 		plateSounds(player, plan, t);
-		if (plan.has(GantryTimeline.CHEST) && plan.at(t, 12.05f)) {
+		if (plan.has(GantryTimeline.CHEST) && plan.at(t, 12.35f)) {
 			IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
 		}
 	}

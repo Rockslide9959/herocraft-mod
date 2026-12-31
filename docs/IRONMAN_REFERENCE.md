@@ -820,16 +820,21 @@ window, so it can never hide a piece equipped some other way later.
     finished suit is exactly the plain armour. Client: `SuitFilmPlates` cuts the armour's own quads along the boxes (any Mark, any
     texture) and puts dark steel behind a piece that is off the body; a closed helmet's front is the faceplate piece.
   * **Gantry:** `GantryFilm` = the film in seconds (-0.75 .. 16.8, the Hydro's dome 1.7 more): panels, lift, trays, sledges that push the boots
-    on, ring, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (about 17.5 s), off
+    on, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (about 17.5 s), off
     backwards at 0.17 (about 6 s, the helmet at its own 0.05). A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
     A swap hands over at `GantryFilm.HAND_OVER` with the lift up (`held`).
   * **Arms carry everything** (user: "some pieces just appear on the player or float onto the player ... the gantry arms need to fully suitup the
     player"). A piece is on its tray, in an arm's jaws, hanging on the piece in the jaws (`Part.on`, unfolds with `about` / `slid`), on a boot
-    sledge, or locked on him; the arm lets go only when everything on it has shut (`free`). There is no inner frame any more: it grew by
-    itself. Test `everyPieceIsHeldByAnArm`. Who brings what:
+    sledge, or locked on him; the arm lets go only when everything on it has shut (`free`). Test `everyPieceIsHeldByAnArm`. Who brings what:
     boots = the two sledges; shin shell (front + back), thigh shell (front + back), gauntlet + its three cuff rings, upper arm (front + back) +
     shoulder cap, chest half, helmet half = the side arm of that side; the whole back (two halves + six lower plates), faceplate, the Hydro's
-    dome = the rear arm; belt + four belly plates = the front arm. The ring only locks the finished body (11.4 .. 12.5 s).
+    dome = the rear arm; belt + four belly plates = the front arm.
+  * **Inner frame** (user: "i wanted to still see some underarmour"): `GantryFilm.FRAME`, pieces of the same film (`Part.frame`) on trays of
+    their own, so arms bring them like the plates. Side arms: the leg's frame (front + back half) before the shin shell, the arm's four
+    bands (run together, slid on over the hand, drawn out to the shoulder) before the gauntlet; rear arm: spine with the back ribs; front
+    arm: breast and belly ribs. In sight about 1 to 2.5 s on legs and arms, up to 4 s on the body. They are no part of the armour stack, so they have no stack
+    tick. `Part.strips` = when the plates over each strip are home (it sinks under the first, is gone after the last). Client:
+    `IronManGantryFrame`, tinted per suit (`metal`). The ring that ran up round him is gone (user: "doesnt seem to do anything").
   * **Old helmet moments kept** (user: "i prefer the old way that the helmet was put onto the players head ... so please use the old way"), Gantry
     and suitcase, on and off, tick for tick: `GantryFilm.headTick` / `AttacheFilm.helmet`. The films have no solid pieces for the head
     (`Frame.pieces` null); `SuitFilmPlates.Solid.rest` moves those plates one by one.

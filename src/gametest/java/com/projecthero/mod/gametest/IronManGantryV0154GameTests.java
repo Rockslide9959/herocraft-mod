@@ -699,7 +699,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 					org.joml.Vector3f was = null;
 					for (int t = 0; t <= p.total(); t++) {
 						moment(p, t).place(part, at);
-						h.assertTrue(!at.home || (up ? t >= stack : t <= stack), name + ": " + part.name + " is on at " + t + " without its stack on the body");
+						h.assertTrue(!at.home || part.frame || (up ? t >= stack : t <= stack), name + ": " + part.name + " is on at " + t + " without its stack on the body");
 						if (at.hidden) {
 							was = null;
 							continue;
@@ -736,10 +736,17 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 	/**
 	 * v0.18.11 (user: "some pieces just appear on the player or float onto the player ... the gantry arms need to fully suitup the player"):
 	 * whatever the suit, going on or coming off, a piece is on its tray, or in the jaws of the arm that brings it (or hanging on the piece that
-	 * is), or on its boot sledge, or locked on the body. Every Mark is cut into the same pieces, so this holds for all of them.
+	 * is), or on its boot sledge, or locked on the body. Every Mark is cut into the same pieces, so this holds for all of them. The inner frame's
+	 * pieces too, and each is home, whole, well before the first plate goes over it (user: "i wanted to still see some underarmour").
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyPieceIsHeldByAnArm(GameTestHelper h) {
+		h.assertTrue(GantryFilm.FRAME.size() == 18, "a frame for both legs, both arms, the chest and the back: " + GantryFilm.FRAME.size());
+		for (GantryFilm.Part part : GantryFilm.FRAME) {
+			for (float[] strip : part.strips()) {
+				h.assertTrue(strip[2] - part.t1 > 0.8f && strip[3] < 99f, part.name + " is covered " + (strip[2] - part.t1) + " s after it is on");
+			}
+		}
 		SuitFilm.Place at = new SuitFilm.Place();
 		for (int mask = 1; mask < 16; mask++) {
 			for (int k = 0; k < 4; k++) {
