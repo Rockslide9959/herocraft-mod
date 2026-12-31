@@ -1731,25 +1731,6 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				t = move(mc, t, "V  Chain Whip", ArmourySpec.W_WHIP, V, false, 2, 34, side, look, 0, -5);
 				t = flying(mc, t, "Shift + X  Booster Pack");
 			}
-			case "mark_18" -> {
-				t = move(mc, t, "G  Liquid Lash", null, G, false, 2, 34, side, look, 0, -4, 1.6, -4, -1.6, -4);
-				t = move(mc, t, "Shift + G  Swarm", null, G, true, 2, 120, side, look, 0, -5, 2, -6);
-				t = move(mc, t, "X  Slipstream", null, X, false, 2, 40, back, far, 0, -5);
-				t = move(mc, t, "Shift + X  Splash Step", null, X, true, 2, 40, back, far, 0, -7);
-				t = move(mc, t, "C  Absorb", null, C, false, 2, 40, side, look, 0, -3);
-				t = move(mc, t, "Shift + C  Liquid Spikes", null, C, true, 2, 50, side, b(0, 1, 0), 0, -3, 2.5, -1, -2.5, 1);
-				t = move(mc, t, "V  Hybrid Shield", ArmourySpec.W_SHIELD, V, false, 2, 40, side, look, 0, -5);
-				t = move(mc, t, "V  Liquid Copy", ArmourySpec.W_COPY, V, false, 2, 60, side, look, 0, -5);
-				int k = t;
-				at(k, () -> {
-					label = "Lost nanites crawl back";
-					System.out.println("[HARNESS] mark " + recN + " " + label);
-					server(mc, p -> p.hurt(p.damageSources().sonicBoom(MOBS.get(0)), 100f));
-				});
-				at(k + 4, () -> log(mc, "spilled |early|"));
-				at(k + 58, () -> log(mc, "spilled |end|"));
-				t += 62;
-			}
 			case "mark_19" -> {
 				t = move(mc, t, "G  Energy Blades", null, G, false, 2, 16, side, look, 0, -3);
 				at(t - 1, () -> key(mc, G, false, true));
@@ -1815,18 +1796,6 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				all.add(new Shot("V  Saw Discs", ArmourySpec.W_BE_SAWS, V, 2, 44, group));
 				all.add(new Shot("V  Rail Lance", ArmourySpec.W_BE_RAIL, V, 2, 36, line));
 				all.add(new Shot("V  Sonic Cannon", ArmourySpec.W_BE_SONIC, V, 2, 34, group));
-			}
-			case "mark_18" -> {
-				all.add(new Shot("Hold G  Claw Frenzy", null, G, 12, 44, near));
-				all.add(new Shot("Hold Z  Liquid Volley", null, Z, 12, 74, group));
-				all.add(new Shot("V  Tendril Grab", ArmourySpec.W_ES_GRAB, V, 2, 40, group));
-				all.add(new Shot("V  Spike Shot", ArmourySpec.W_ES_SPIKE, V, 2, 26, line));
-				all.add(new Shot("V  Living Blade", ArmourySpec.W_ES_BLADE, V, 2, 90, group));
-				all.add(new Shot("V  Smother", ArmourySpec.W_ES_SMOTHER, V, 2, 60, group));
-				all.add(new Shot("V  Liquid Hammer", ArmourySpec.W_ES_HAMMER, V, 2, 34, near));
-				all.add(new Shot("V  Metal Rain", ArmourySpec.W_ES_RAIN, V, 2, 84, group));
-				all.add(new Shot("V  Mind Shock", ArmourySpec.W_ES_MIND, V, 2, 34, group));
-				all.add(new Shot("V  Red Anger", ArmourySpec.W_ES_ANGER, V, 2, 50, group));
 			}
 			default -> {
 			}
@@ -2111,6 +2080,13 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			int k = 2;
 			for (String part : parts.split(",")) {
 				k = switch (part) {
+					case "endosuit" -> endoSuit(mc, k);
+					case "endolife" -> endoLife(mc, k);
+					case "endocatch" -> endoCatch(mc, k);
+					case "endomoves" -> endoMoves(mc, k);
+					case "endowheel" -> endoWheel(mc, k);
+					case "endobuster" -> endoBuster(mc, k);
+					case "endocost" -> endoCost(mc, k);
 					case "looks" -> looks(mc, k);
 					case "skins" -> skins(mc, k);
 					case "units" -> units(mc, k);
@@ -2475,6 +2451,316 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			COST.forEach((name, l) -> {
 				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
 				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %-20s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f slowest1%% %.2f worst %.1f", name, a.length,
+						java.util.Arrays.stream(a).average().orElse(0) / 1e6, a[a.length / 2] / 1e6, a[a.length * 95 / 100] / 1e6, a[a.length * 99 / 100] / 1e6, a[a.length - 1] / 1e6));
+			});
+		});
+		return t + 4;
+	}
+
+	// ------------------------------------------------------------------ v0.18.11 the living Mk XVIII
+
+	private static void es(ServerPlayer p, String what) {
+		var e = com.projecthero.mod.ironman.endosym.EndoSymSuit.body(p);
+		System.out.println("[HARNESS] ES " + what + " worn " + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_18") + " home " + (com.projecthero.mod.ironman.endosym.EndoSymSuit.home(p) != null)
+				+ " body " + (e == null ? "-" : e.position().subtract(b(0, 0, 0)) + " " + (int) e.distanceTo(p)) + " coming " + com.projecthero.mod.ironman.endosym.EndoSymSuit.coming(p) + " hp " + p.getHealth() + " fall "
+				+ p.fallDistance);
+	}
+
+	private static void esCall(Minecraft mc) {
+		server(mc, p -> {
+			boolean ok = com.projecthero.mod.ironman.endosym.EndoSymSuit.call(p, true);
+			es(p, "call " + ok);
+		});
+	}
+
+	private static void esOff(Minecraft mc) {
+		server(mc, p -> es(p, "off " + com.projecthero.mod.ironman.endosym.EndoSymSuit.flowOff(p)));
+	}
+
+	/** Off (stands beside him) and on again, outside, in first person and by H with the hood. */
+	private static int endoSuit(Minecraft mc, int t) {
+		for (int pass = 0; pass < 2; pass++) {
+			boolean first = pass == 1;
+			at(t, () -> {
+				label = "";
+				mobs(mc, false);
+				mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				inside = first;
+				lockPitch = first ? 20f : 0f;
+				cam(b(1.9, 1.7, -3.4), b(0.5, 0.95, 0));
+				server(mc, p -> {
+					home(p);
+					wear(p);
+				});
+			});
+			at(t + 50, () -> record(first ? "suit_eyes" : "suit", 1));
+			at(t + 55, () -> {
+				label = "Flows off and stands beside you";
+				esOff(mc);
+			});
+			at(t + 150, () -> {
+				label = "Called: flows on";
+				esCall(mc);
+			});
+			at(t + 265, () -> server(mc, p -> es(p, "after on")));
+			at(t + 270, () -> rec = null);
+			t += 276;
+		}
+		at(t, () -> {
+			inside = false;
+			lockPitch = 0f;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(0.75, 1.85, -1.5), b(0, 1.6, 0));
+		});
+		tapKey(mc, t + 10, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, 2);
+		at(t + 8, () -> record("hood", 1));
+		at(t + 45, () -> shot(mc, "hood_front"));
+		at(t + 46, () -> cam(b(1.4, 1.75, 1.0), b(0, 1.6, 0)));
+		at(t + 56, () -> shot(mc, "hood_back"));
+		tapKey(mc, t + 60, com.projecthero.mod.client.ModKeyBindings.POWER_SELECT, 2);
+		at(t + 100, () -> rec = null);
+		return t + 104;
+	}
+
+	/** A house with a door, leaves, panes and a half block between it and him: nothing broken, nothing opened. */
+	private static int endoLife(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+			cam(b(9, 4.5, -7), b(0, 1.4, -8));
+		});
+		at(t + 20, () -> esOff(mc));
+		String[] wall = { "oak_door[half=lower,facing=south]", "glass_pane", "oak_leaves[persistent=true]", "stone_slab" };
+		at(t + 110, () -> {
+			for (int i = 0; i < 4; i++) { // four walls across the whole way, each with one weak spot
+				int z = base.getZ() - 5 - 4 * i, x = base.getX(), y = base.getY();
+				cmd(mc, "fill " + (x - 7) + " " + y + " " + z + " " + (x + 7) + " " + (y + 9) + " " + z + " stone_bricks");
+				cmd(mc, "setblock " + x + " " + y + " " + z + " air");
+				cmd(mc, "setblock " + x + " " + (y + 1) + " " + z + " air");
+				cmd(mc, "setblock " + x + " " + y + " " + z + " " + wall[i]);
+				if (i == 0) {
+					cmd(mc, "setblock " + x + " " + (y + 1) + " " + z + " oak_door[half=upper,facing=south]");
+				} else if (i == 1 || i == 2) {
+					cmd(mc, "setblock " + x + " " + (y + 1) + " " + z + " " + wall[i]);
+				}
+			}
+			server(mc, p -> {
+				Vec3 far = b(0, 0, -24);
+				p.connection.teleport(far.x, far.y, far.z, 0f, 0f);
+			});
+			record("through", 1);
+		});
+		at(t + 130, () -> {
+			label = "Door, panes, leaves, half block";
+			esCall(mc);
+		});
+		for (int i = 0; i < 12; i++) {
+			at(t + 140 + i * 10, () -> server(mc, p -> es(p, "through")));
+		}
+		at(t + 280, () -> {
+			rec = null;
+			cmd(mc, "fill " + (base.getX() - 7) + " " + base.getY() + " " + (base.getZ() - 17) + " " + (base.getX() + 7) + " " + (base.getY() + 9) + " " + (base.getZ() - 5) + " air");
+		});
+		return t + 290;
+	}
+
+	private static int endoCatch(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 20, () -> esOff(mc));
+		at(t + 110, () -> {
+			beside = new Vec3(3.2, 1.2, -3.6);
+			label = "Falling from 110 blocks";
+			server(mc, p -> {
+				Vec3 up = b(0, 110, 0);
+				p.connection.teleport(up.x, up.y, up.z, 180f, 0f);
+			});
+			record("catch", 1);
+		});
+		at(t + 128, () -> esCall(mc));
+		for (int i = 0; i < 12; i++) {
+			at(t + 135 + i * 10, () -> server(mc, p -> es(p, "falling y " + (int) (p.getY() - base.getY()))));
+		}
+		at(t + 300, () -> {
+			rec = null;
+			beside = null;
+			server(mc, EraFourFilmHarness::home);
+		});
+		return t + 320;
+	}
+
+	private static void metal(Minecraft mc) {
+		server(mc, p -> com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p, 100f));
+	}
+
+	private static int endoMoves(Minecraft mc, int t) {
+		Vec3 side = b(4.6, 2.4, 0.6), look = b(0, 1.1, -2.2);
+		at(t, () -> record("moves", 1));
+		t = move(mc, t, "Shift + R  Repulsor Threads", null, R, true, 2, 80, side, look, 0, -5, 2, -5, -2, -5);
+		t = move(mc, t, "G  Rocket Elbow", null, G, false, 2, 34, side, look, 0, -2.4);
+		t = move(mc, t, "Hold G  Claw Frenzy", null, G, false, 12, 50, side, look, 0, -2.4);
+		t = move(mc, t, "Shift + G  Inside Out", null, G, true, 2, 60, side, look, 0, -3, 1.5, -3);
+		t = move(mc, t, "Z  Shoulder Rockets", null, Z, false, 2, 60, side, look, 0, -6, 2, -6, -2, -6);
+		t = move(mc, t, "Hold Z  Arm Tasers", null, Z, false, 50, 70, side, look, 0, -5, 2, -5, -2, -5);
+		t = move(mc, t, "Shift + C  Liquid Spikes", null, C, true, 2, 50, side, look, 0, -3, 2.5, -1, -2.5, 1);
+		int k = t;
+		at(k, () -> server(mc, p -> p.hurt(p.damageSources().lightningBolt(), 6f)));
+		t = move(mc, t + 8, "C  Tune In (lightning)", null, C, false, 2, 40, side, look);
+		at(t, () -> rec = null);
+		return t + 4;
+	}
+
+	private static int endoWheel(Minecraft mc, int t) {
+		Vec3 side = b(4.6, 2.4, 0.6), look = b(0, 1.1, -2.2);
+		at(t, () -> {
+			metal(mc);
+			record("wheel", 1);
+		});
+		String[] w = { ArmourySpec.W_SHIELD, ArmourySpec.W_ES_SHELL, ArmourySpec.W_ES_DOUBLE, ArmourySpec.W_ES_LASH, ArmourySpec.W_ES_BLADE, ArmourySpec.W_ES_GRAB, ArmourySpec.W_ES_SMOTHER, ArmourySpec.W_ES_HAMMER,
+				ArmourySpec.W_ES_CANNONS };
+		String[] n = { "Hybrid Shield", "Living Shell", "Silver Double", "Liquid Lash", "Living Blade", "Tendril Grab", "Smother", "Liquid Hammer", "Cannon Arms" };
+		int[] len = { 40, 80, 110, 40, 90, 50, 70, 44, 90 }, hold = { 2, 2, 2, 2, 2, 2, 2, 2, 60 };
+		for (int i = 0; i < w.length; i++) {
+			t = move(mc, t, "V  " + n[i], w[i], V, false, hold[i], len[i], side, look, 0, -4, 1.6, -4.5, -1.6, -4.5);
+			at(t - 1, () -> metal(mc));
+		}
+		at(t, () -> rec = null);
+		return t + 4;
+	}
+
+	private static int endoBuster(Minecraft mc, int t) {
+		Vec3 side = b(4.8, 2.6, -4.2), look = b(0, 1.5, 0);
+		at(t, () -> {
+			metal(mc);
+			record("buster", 1);
+		});
+		t = move(mc, t, "V  Hulkbuster Form", ArmourySpec.W_ES_BUSTER, V, false, 2, 100, side, look);
+		at(t, () -> {
+			mobs(mc, false, 0, -3.2, 1.5, -3.6);
+			cam(b(5.6, 2.8, -1.2), b(0, 1.5, -1.2));
+			label = "Punches";
+			metal(mc);
+		});
+		for (int i = 0; i < 4; i++) {
+			at(t + 8 + i * 16, () -> {
+				if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) { mc.gameMode.attack(mc.player, hit.getEntity()); }
+			});
+			at(t + 9 + i * 16, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+		}
+		at(t + 76, () -> {
+			label = "G  Slam";
+			key(mc, G, false, true);
+		});
+		at(t + 78, () -> key(mc, G, false, false));
+		at(t + 112, () -> {
+			label = "Walks, runs, jumps";
+			mobs(mc, false);
+			beside = new Vec3(5.2, 1.6, -3.4);
+			press(mc, mc.options.keyUp, true);
+		});
+		at(t + 165, () -> press(mc, mc.options.keySprint, true));
+		at(t + 205, () -> press(mc, mc.options.keyJump, true));
+		at(t + 208, () -> press(mc, mc.options.keyJump, false));
+		at(t + 240, () -> {
+			press(mc, mc.options.keyUp, false);
+			press(mc, mc.options.keySprint, false);
+		});
+		at(t + 250, () -> shot(mc, "buster_near"));
+		at(t + 252, () -> {
+			beside = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			label = "Seen from inside";
+			inside = true;
+		});
+		at(t + 262, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+		at(t + 266, () -> shot(mc, "buster_eyes"));
+		at(t + 280, () -> {
+			inside = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			label = "V again: back to a man's size";
+			beside = new Vec3(3.8, 1.4, -3.6);
+			key(mc, V, false, true);
+		});
+		at(t + 282, () -> key(mc, V, false, false));
+		at(t + 345, () -> {
+			rec = null;
+			beside = null;
+			label = "";
+			server(mc, EraFourFilmHarness::home);
+		});
+		return t + 350;
+	}
+
+	/** Frame time of the new suit-up next to the Mk XVII's, which still goes on as models the way the Mk XVIII did ("old"). */
+	private static int endoCost(Minecraft mc, int t) {
+		at(t, () -> {
+			costing = true;
+			mobs(mc, false);
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
+		});
+		for (int round = 0; round < 4; round++) {
+			boolean first = round == 0;
+			at(t, () -> {
+				suit = "mark_18";
+				server(mc, p -> {
+					home(p);
+					wear(p);
+				});
+			});
+			at(t + 40, () -> take("mark_18 worn"));
+			at(t + 100, () -> {
+				take(null);
+				esOff(mc);
+			});
+			at(t + 102, () -> take(first ? "FIRST off" : "mark_18 off"));
+			at(t + 160, () -> take(null));
+			at(t + 190, () -> esCall(mc));
+			at(t + 194, () -> take(first ? "FIRST on" : "mark_18 on"));
+			at(t + 268, () -> take(null));
+			t += 280;
+			at(t, () -> {
+				suit = "mark_17";
+				old = true;
+				server(mc, p -> {
+					p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+					wear(p);
+				});
+			});
+			int len = Math.round(com.projecthero.mod.ironman.suit.EraFour.def("mark_17").suitUp() * 20);
+			at(t + 40, () -> take("mark_17 worn"));
+			at(t + 100, () -> {
+				take(first ? "FIRST old off" : "old way off");
+				fold(mc, false);
+			});
+			at(t + 100 + len, () -> take(null));
+			at(t + 115 + len, () -> {
+				take(first ? "FIRST old on" : "old way on");
+				fold(mc, true);
+			});
+			at(t + 115 + 2 * len, () -> {
+				take(null);
+				old = false;
+			});
+			t += 130 + 2 * len;
+		}
+		at(t, () -> {
+			costing = false;
+			COST.forEach((n, l) -> {
+				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
+				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %-14s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f slowest1%% %.2f worst %.1f", n, a.length,
 						java.util.Arrays.stream(a).average().orElse(0) / 1e6, a[a.length / 2] / 1e6, a[a.length * 95 / 100] / 1e6, a[a.length * 99 / 100] / 1e6, a[a.length - 1] / 1e6));
 			});
 		});
