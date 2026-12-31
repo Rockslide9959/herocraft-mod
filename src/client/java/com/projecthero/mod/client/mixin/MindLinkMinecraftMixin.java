@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /** v0.18.11 Mind Link: torches, water and the like are alive round the suit he looks out of. */
-@Mixin(Minecraft.class)
+@Mixin(value = Minecraft.class, priority = 1500)
 public abstract class MindLinkMinecraftMixin {
 	@WrapOperation(method = "tick", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getBlockX()I"))
 	private int projecthero$getBlockX(LocalPlayer player, Operation<Integer> original) {

@@ -86,6 +86,7 @@
       "com.projecthero.mod.city.jobs.CityJobsGameTests",
       "com.projecthero.mod.city.lair.LairGameTests",
       "com.projecthero.mod.city.attack.CityAttackGameTests",
+      "com.projecthero.mod.waypoint.WaypointGameTests",
       "com.projecthero.mod.gametest.RepulsorTrialV0159GameTests",
       "com.projecthero.mod.gametest.V01422GameTests",
       "com.projecthero.mod.gametest.IronManV01427Mark12GameTests",

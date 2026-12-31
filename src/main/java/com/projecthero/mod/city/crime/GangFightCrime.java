@@ -8,6 +8,8 @@ import com.projecthero.mod.crime.CrimeAI;
 import com.projecthero.mod.crime.CrimeType;
 import com.projecthero.mod.crime.CrimeVillages;
 import com.projecthero.mod.syndicate.entity.SyndicateSkin;
+import com.projecthero.mod.waypoint.Guide;
+import com.projecthero.mod.waypoint.SoftMark;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -99,6 +101,16 @@ public class GangFightCrime extends CityCrime {
 	protected Vec3 scene(ServerLevel level) {
 		List<Mob> all = crooks(level);
 		return all.isEmpty() ? Vec3.atBottomCenterOf(center()) : all.get(0).position();
+	}
+
+	/** v0.18.11 (user): what to find, and what to do now. */
+	@Override
+	protected void guide(ServerLevel level, Guide g) {
+		for (Mob m : crooks(level)) {
+			boolean red = m.getTags().contains(RED);
+			g.mark(SoftMark.on(SoftMark.Icon.CROOK, m, Component.translatable("event.projecthero.crime.mark." + (red ? "red" : "blue"))).colour(red ? 0xFF6A5A : 0x6A8CFF));
+		}
+		g.step(step("gang_fight", crooks(level).size()));
 	}
 
 	private long count(ServerLevel level, String gang) {
