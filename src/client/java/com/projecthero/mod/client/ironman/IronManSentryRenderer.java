@@ -136,6 +136,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		dispatcher.setRenderShadow(false);
 		SentryFrontPlates.begin(sentry, partialTick); // v0.18.11: the front opens
 		IronManSentryClient.dark = sentry.fallen() ? FallenSuits.dark(sentry) : !powered;
+		IronManSentryClient.eyesOut = sentry.eyesOut();
 		IronManSentryClient.dead = IronManSentryClient.dark && sentry.fallen();
 		IronManSentryClient.ghost = sentry.isInvisible();
 		IronManSentryClient.flash = Math.max(DogClimbClient.flash(), sentry.pose(IronManSentryEntity.P_FLASH, partialTick));
@@ -144,7 +145,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
 		} finally {
 			SentryFrontPlates.end(buffers);
-			IronManSentryClient.dark = IronManSentryClient.dead = false;
+			IronManSentryClient.dark = IronManSentryClient.dead = IronManSentryClient.eyesOut = false;
 			IronManSentryClient.ghost = false;
 			IronManSentryClient.flash = 0f;
 			IronManBattleDamage.renderingIntegrity = Float.NaN;

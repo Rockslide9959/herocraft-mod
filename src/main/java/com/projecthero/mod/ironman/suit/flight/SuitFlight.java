@@ -265,7 +265,7 @@ public final class SuitFlight {
 	}
 
 	private static Vec3 room(FlightAir air, Vec3 feet) {
-		for (double up : new double[] { 0, 0.25, 0.55 }) {
+		for (double up : new double[] { 0, 0.25, 0.55, -0.07, -0.25 }) { // (down: its head against a ceiling, a hair short of room)
 			Vec3 c = FlightSize.SUIT.centre(feet).add(0, up, 0);
 			if (air.free(c)) {
 				return c;

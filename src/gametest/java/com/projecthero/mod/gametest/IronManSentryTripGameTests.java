@@ -79,7 +79,6 @@ public class IronManSentryTripGameTests implements FabricGameTest {
 	private static void thereAndBack(GameTestHelper h, String suit, boolean pet) {
 		IronManLendGameTests.Pair t = IronManLendGameTests.pair(h, suit);
 		hut(h, true);
-		Vec3 home = t.suit().position();
 		Wolf w = pet ? dog(h, t) : null;
 		if (pet) {
 			t.friend().moveTo(t.owner().getX(), t.owner().getY(), t.owner().getZ());
@@ -94,7 +93,7 @@ public class IronManSentryTripGameTests implements FabricGameTest {
 				back[0] = true;
 				tapH(t.owner(), true);
 			}
-			h.assertTrue(t.suit().phase() == IronManSentryEntity.PHASE_IDLE && t.suit().position().distanceTo(home) < 0.6 && t.suit().pieceCount() == 4, "out again and home");
+			EraThreeTestKit.rested(h, t.suit(), h.absoluteVec(new Vec3(4.5, 2, 5.5)), "on guard near them");
 			if (w != null) {
 				w.discard();
 			}
@@ -175,19 +174,18 @@ public class IronManSentryTripGameTests implements FabricGameTest {
 		});
 	}
 
-	/** Whoever it was for is gone while it waits outside: home, whole. */
+	/** Whoever it was for is gone while it waits outside: on guard there, whole. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
 	public void theFriendIsGoneOnTheWay(GameTestHelper h) {
 		h.onEachTick(() -> EraThreeTestKit.pump(h));
 		IronManLendGameTests.Pair t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
-		Vec3 home = t.suit().position();
 		hut(h, false);
 		h.assertTrue(SentryLend.use(t.owner(), t.friend()), "sent");
 		later(h, 80, () -> {
 			h.assertTrue(t.suit().waitingOutside(), "waiting");
 			EraThreeTestKit.leave(h, t.friend());
 			h.succeedWhen(() -> {
-				h.assertTrue(t.suit().phase() == IronManSentryEntity.PHASE_IDLE && t.suit().position().distanceTo(home) < 0.6 && t.suit().pieceCount() == 4, "home, whole");
+				EraThreeTestKit.rested(h, t.suit(), h.absoluteVec(new Vec3(4.5, 2, 5.5)), "on guard near there");
 				t.end();
 			});
 		});

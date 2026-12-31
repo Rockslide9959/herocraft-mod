@@ -1,7 +1,8 @@
 package com.projecthero.mod.client.ironman;
 
-import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -10,6 +11,7 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryCuts;
 import com.projecthero.mod.ironman.entity.SentryPlates;
 
 import net.minecraft.client.Minecraft;
@@ -21,34 +23,30 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 
 /**
- * v0.18.11 (user: "how the suit opens and closes around the player ... according to whats in the video"): a Sentry Mode suit with
- * its front open. Every bone's own boxes are cut into a standing shell (back, sides, soles) and the plates over the front of it,
- * and each plate swings out on a hinge at the side by its own amount ({@link SentryPlates}): the chest in two halves, the belly in
- * two, each arm in two pairs, the thighs, shins and boots in one piece each, hinged outside. The faceplate turns up over the
- * crown and the rest of the helmet tips back behind the neck. Nothing is added to the model -- every plate wears the suit's own
- * texture. Opened from behind ({@link IronManSentryEntity#back}) it is the mirror image: the front stands, the backs of the same
- * parts swing out, the back of the helmet as two doors, and the nape folds down first and up last. Inside, a dark lining and a thin lit frame (spine, ribs, limb rails) so it isn't a hollow shell.
+ * v0.18.11 (user: the approved step-in and step-out films): a suit that opens round somebody. Every bone's own boxes are cut into a standing
+ * shell (back, sides, soles, the helmet's top) and the plates over the side that opens; where, and on which hinge each one swings, is in
+ * {@link SentryCuts}, by how much in {@link SentryPlates}. Nothing is added to the model: every plate wears the suit's own texture, with a dark
+ * inner side and an edge, and hangs on by its hinge edge at every angle (user: "small gaps between the flaps so please fix that too"). Open
+ * plates drag and flutter with how fast the suit moves. Opened from behind ({@link IronManSentryEntity#back}) the faceplate stays on.
  */
 public final class SentryFrontPlates {
 	private static final float PX = 1f / 16f;
-	/** The plates are the front this deep; the rest of each box is the shell that stays standing. */
-	private static final float DEPTH = 1.25f * PX;
 	private static final float LINING_INSET = 0.008f;
+	/** How thick a plate is. */
+	private static final float THICK = 0.5f * PX;
 
 	private static final float[] OPEN = new float[SentryPlates.COUNT];
 	private static boolean active;
 	/** It is the back that is open: the shell is the front, the plates the back. */
 	private static boolean back;
-	private static boolean lit;
+	/** How far moving air pushes open plates round (degrees), and the clock of their flutter (seconds). */
+	private static float drag, clock;
+	/** The light of a raised palm. */
+	private static float palm;
+	private static Matrix4f palmAt;
 	private static boolean hideHead;
 	/** The first-person camera is in the suit. */
 	private static boolean inside;
-
-	/** One bone's piece of the inner frame, drawn once the armour's own buffer is done with. */
-	private record Rail(Matrix4f pose, float x0, float x1, float y0, float y1, float z, float glow) {
-	}
-
-	private static final List<Rail> RAILS = new ArrayList<>();
 
 	private SentryFrontPlates() {
 	}
@@ -68,7 +66,7 @@ public final class SentryFrontPlates {
 
 	/** Before a sentry's armour stand is drawn. */
 	static void begin(IronManSentryEntity sentry, float partialTick) {
-		RAILS.clear();
+		palmAt = null;
 		drawing = true;
 		active = false;
 		for (int i = 0; i < OPEN.length; i++) {
@@ -76,19 +74,26 @@ public final class SentryFrontPlates {
 			active |= OPEN[i] > 0.001f;
 		}
 		back = sentry.back();
-		lit = sentry.powered() && !sentry.isInvisible();
+		drag = sentry.drag(partialTick);
+		clock = (sentry.tickCount + partialTick) / 20f;
+		palm = sentry.isInvisible() ? 0f : sentry.palmLight(partialTick);
+		active |= palm > 0.02f;
 		// in first person the suit is round the camera: dark inside for as long as it is shut, and the helmet out of the way the
 		// moment its HUD is on
 		Minecraft mc = Minecraft.getInstance();
 		inside = mc.player != null && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
 				&& (sentry.flyOn() != null ? sentry.stepperId() == mc.player.getId() && SentryFlyOnClient.on(sentry, partialTick) > 0.6f : sentry.catching() ? sentry.stepKind() == IronManSentryEntity.STEP_CATCH && sentry.stepperId() == mc.player.getId()
 						: mc.player.distanceToSqr(sentry) < 0.09);
-		hideHead = inside && (sentry.flyOn() != null || mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
-				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP); // (v0.18.11: they are on the move: no helmet in front of their eyes, not for a moment)
+		hideHead = inside && (sentry.flyOn() != null && (moving(mc) || OPEN[SentryPlates.FACE] < 0.1f) || mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
+				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP); // (v0.18.11: they are on the move: no helmet in front of their eyes, not for a moment; standing still they see the mask come down)
 		active |= inside;
 		leaving = sentry.stepKind() == IronManSentryEntity.STEP_PET_ON || sentry.stepKind() == IronManSentryEntity.STEP_PET_OFF ? sentry : null;
 		leavingAge = sentry.stepAge(partialTick);
 		active |= leaving != null || DogClimbClient.drawing() || PetAboveClient.drawing();
+	}
+
+	private static boolean moving(Minecraft mc) {
+		return !mc.player.onGround() || mc.player.getDeltaMovement().horizontalDistanceSqr() > 0.0004;
 	}
 
 	/** v0.18.11: this one is going to a dog (or coming back) plate by plate ({@code WolfArmorLayer} draws what has left): what is still here. */
@@ -149,27 +154,26 @@ public final class SentryFrontPlates {
 		HEADS.clear();
 		hideHead = false;
 		inside = false;
-		if (RAILS.isEmpty()) {
+		if (palmAt == null || palm < 0.02f) {
 			return;
 		}
-		VertexConsumer light = buffers.getBuffer(RenderType.lightning());
-		for (Rail r : RAILS) {
-			float a = Math.min(1f, r.glow * 1.4f);
-			quad(light, r.pose, r.x0 - 0.35f * PX, r.x1 + 0.35f * PX, r.y0 - 0.2f * PX, r.y1 + 0.2f * PX, r.z, 0.18f * a);
-			quad(light, r.pose, r.x0, r.x1, r.y0, r.y1, r.z + (back ? 0.02f : -0.02f) * PX, 0.75f * a);
+		VertexConsumer light = buffers.getBuffer(RenderType.lightning()); // soft, nothing thrown: a few fading squares in the hand
+		for (int i = 0; i < 4; i++) {
+			float half = (0.7f + i * 0.75f) * PX;
+			glow(light, palmAt, half, (0.1f + i * 0.02f) * PX, 0.34f * palm / (1f + i * 0.9f));
 		}
-		RAILS.clear();
+		palmAt = null;
 	}
 
-	private static void quad(VertexConsumer vc, Matrix4f m, float x0, float x1, float y0, float y1, float z, float alpha) {
-		vc.addVertex(m, x0, y0, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x0, y1, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x1, y1, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x1, y0, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x1, y0, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x1, y1, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x0, y1, z).setColor(0.35f, 0.75f, 1f, alpha);
-		vc.addVertex(m, x0, y0, z).setColor(0.35f, 0.75f, 1f, alpha);
+	/** A square of light in the palm, seen from both sides. */
+	private static void glow(VertexConsumer vc, Matrix4f m, float half, float down, float alpha) {
+		float[][] c = { { -half, -half }, { -half, half }, { half, half }, { half, -half } };
+		for (int side = 0; side < 2; side++) {
+			for (int i = 0; i < 4; i++) {
+				float[] p = c[side == 0 ? i : 3 - i];
+				vc.addVertex(m, p[0], -down, p[1]).setColor(0.67f, 0.88f, 1f, alpha);
+			}
+		}
 	}
 
 	/** Is a sentry with a plate off its seat being drawn right now? (render thread) */
@@ -177,7 +181,7 @@ public final class SentryFrontPlates {
 		return active;
 	}
 
-	/** Draw one bone: its shell and its plates. {@code frame} = also leave its piece of the lit inner frame (not the glow pass). */
+	/** Draw one bone: its shell and its plates. {@code frame} = the armour itself, not its glow pass. */
 	public static void draw(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour, int lining,
 			boolean frame) {
 		if (DogClimbClient.drawing()) { // v0.18.11: climbing off a dog
@@ -189,142 +193,133 @@ public final class SentryFrontPlates {
 			return;
 		}
 		String name = bone.getName();
-		float[] xz = IronManBraceletClient.bounds(bone);
-		float x0 = xz[0], x1 = xz[1], z0 = xz[2], z1 = xz[3];
-		float cut = back ? z1 - DEPTH : z0 + DEPTH;
-		// the shell keeps this much of the depth, the plates have the rest
-		float s0 = back ? -9f : cut, s1 = back ? cut : 9f, q0 = back ? cut : -9f, q1 = back ? 9f : cut;
-		float railZ = back ? z0 + 0.5f * PX : z1 - 0.5f * PX;
-		float mid = (x0 + x1) * 0.5f;
 		Pass p = new Pass(pose, bone, buffer, light, overlay, colour, lining);
+		float[] b = bounds(bone);
 		if (leaving != null) {
-			drawLeaving(p, name, z0);
+			drawLeaving(p, name, b[4]);
 			return;
 		}
-		if (name.equals("helmet")) {
-			if (hideHead) {
-				return;
-			}
-			float tip = OPEN[SentryPlates.HELMET], face = OPEN[SentryPlates.FACE];
-			if (back) {
-				helmetBack(p, x0, x1, z0, z1, tip, face, frame);
-				return;
-			}
-			float y0 = 24f * PX, yMid = 28f * PX, zMid = (z0 + z1) * 0.5f;
-			// tips back behind the neck, as far as it takes to clear the wearer's head
-			Matrix4f shell = new Matrix4f().translate(0f, -1.2f * PX * tip, 1.2f * PX * tip).translate(0f, y0, z1)
-					.rotateX((float) Math.toRadians(38f * tip)).translate(0f, -y0, -z1);
-			cut = z0 + 1.6f * PX;
-			p.part(shell, -9f, 9f, -9f, 9f, cut, 9f, tip > 0.01f || face > 0.01f);
-			// the faceplate turns up over the crown, lifted clear of it
-			Matrix4f plate = new Matrix4f(shell).translate(0f, 0.9f * PX * face, 0f).translate(0f, yMid, zMid)
-					.rotateX((float) Math.toRadians(84f * face)).translate(0f, -yMid, -zMid);
-			p.part(plate, -9f, 9f, -9f, 9f, -9f, cut, face > 0.01f || tip > 0.01f);
-			if (frame) {
-				p.rail(shell, mid - 2.6f * PX, mid - 2.2f * PX, y0 + 1f * PX, y0 + 6f * PX, z1 - 0.8f * PX, tip);
-				p.rail(shell, mid + 2.2f * PX, mid + 2.6f * PX, y0 + 1f * PX, y0 + 6f * PX, z1 - 0.8f * PX, tip);
-			}
+		if (name.equals("helmet") && hideHead) {
 			return;
 		}
-		boolean right = name.startsWith("right_");
-		boolean arm = name.endsWith("_upper_arm"), leg = name.endsWith("_thigh"), boot = name.endsWith("_boot");
-		if (name.equals("chest") || arm) {
-			int top = arm ? right ? SentryPlates.R_UPPER_ARM : SentryPlates.L_UPPER_ARM : SentryPlates.CHEST;
-			int low = arm ? right ? SentryPlates.R_FOREARM : SentryPlates.L_FOREARM : SentryPlates.BELLY;
-			float split = (arm ? 18f : 17f) * PX;
-			float a = OPEN[top], b = OPEN[low];
-			boolean open = a > 0.001f || b > 0.001f;
-			p.part(null, -9f, 9f, -9f, 9f, s0, s1, open);
-			float swing = arm ? 100f : 112f;
-			p.part(door(x0, cut, -1, swing * a, a), -9f, mid, split, 9f, q0, q1, open);
-			p.part(door(x1, cut, 1, swing * a, a), mid, 9f, split, 9f, q0, q1, open);
-			p.part(door(x0, cut, -1, (swing - 8f) * b, b), -9f, mid, -9f, split, q0, q1, open);
-			p.part(door(x1, cut, 1, (swing - 8f) * b, b), mid, 9f, -9f, split, q0, q1, open);
-			if (frame && open) {
-				float z = railZ;
-				if (arm) {
-					p.rail(null, mid - 0.2f * PX, mid + 0.2f * PX, 12.8f * PX, 23f * PX, z, Math.max(a, b));
-					p.rail(null, mid - 1.4f * PX, mid + 1.4f * PX, 17.8f * PX, 18.2f * PX, z, b);
-				} else {
-					p.rail(null, mid - 0.25f * PX, mid + 0.25f * PX, 12.6f * PX, 23.4f * PX, z, Math.max(a, b)); // spine
-					p.rail(null, mid - 3.2f * PX, mid + 3.2f * PX, 21.4f * PX, 21.8f * PX, z, a);
-					p.rail(null, mid - 2.8f * PX, mid + 2.8f * PX, 18.8f * PX, 19.2f * PX, z, a);
-					p.rail(null, mid - 2.2f * PX, mid + 2.2f * PX, 14.8f * PX, 15.2f * PX, z, b);
-				}
-			}
-			return;
+		List<SentryCuts.Piece> pieces = (back ? BACK : FRONT).computeIfAbsent(bone, k -> SentryCuts.of(k.getName(), bounds(k), back));
+		boolean open = false;
+		for (SentryCuts.Piece piece : pieces) {
+			open |= piece.hinge() == null ? pieces.size() == 1 : open(piece.plate());
 		}
-		if (leg || boot) {
-			int side = mid > 0f ? 1 : -1; // hinged on the outside of the leg
-			float hinge = side > 0 ? x1 : x0;
-			int hi = leg ? right ? SentryPlates.R_THIGH : SentryPlates.L_THIGH : right ? SentryPlates.R_BOOT : SentryPlates.L_BOOT;
-			int lo = leg ? right ? SentryPlates.R_SHIN : SentryPlates.L_SHIN : hi;
-			float a = OPEN[hi], b = OPEN[lo];
-			boolean open = a > 0.001f || b > 0.001f;
-			p.part(null, -9f, 9f, -9f, 9f, s0, s1, open);
-			float split = leg ? 8f * PX : -9f;
-			p.part(door(hinge, cut, side, 104f * a, a), -9f, 9f, split, 9f, q0, q1, open);
-			if (leg) {
-				p.part(door(hinge, cut, side, 92f * b, b), -9f, 9f, -9f, split, q0, q1, open);
+		for (SentryCuts.Piece piece : pieces) {
+			SentryCuts.Box x = piece.box();
+			Matrix4f base = piece.on() == null ? null : move(piece.on()), own = move(piece);
+			Matrix4f at = own == null ? base : base == null ? own : new Matrix4f(base).mul(own);
+			p.part(at, x.x0(), x.x1(), x.y0(), x.y1(), x.z0(), x.z1(), open);
+			if (own != null) {
+				p.join(base, at, piece);
 			}
-			if (frame && open) {
-				float z = railZ;
-				p.rail(null, mid - 0.2f * PX, mid + 0.2f * PX, (leg ? 4f : 0.8f) * PX, (leg ? 11.4f : 4f) * PX, z, Math.max(a, b));
-				if (leg) {
-					p.rail(null, mid - 1.3f * PX, mid + 1.3f * PX, 7.8f * PX, 8.2f * PX, z, b);
-				}
-			}
-			return;
 		}
-		p.part(null, -9f, 9f, -9f, 9f, -9f, 9f, true); // anything else a suit's model carries stays with the shell
-	}
-
-	/** The helmet opened from behind: its back in two doors down to the nape, and the nape a plate of its own that folds down (last one home). */
-	private static void helmetBack(Pass p, float x0, float x1, float z0, float z1, float doors, float nape, boolean frame) {
-		float cut = z1 - 1.6f * PX, mid = (x0 + x1) * 0.5f, y0 = 24f * PX, split = y0 + 2.6f * PX;
-		boolean open = doors > 0.001f || nape > 0.001f;
-		p.part(null, -9f, 9f, -9f, 9f, -9f, cut, open);
-		// hinged on the wall you see, not on the mostly clear layer round it, and back on its seat once it is round: no gap beside the head
-		float wall = wallHalfWidth(p.bone(), mid), off = doors * (1f - doors);
-		p.part(door(mid - wall, cut, -1, 106f * doors, off), -9f, mid, split, 9f, cut, 9f, open);
-		p.part(door(mid + wall, cut, 1, 106f * doors, off), mid, 9f, split, 9f, cut, 9f, open);
-		Matrix4f fold = new Matrix4f().translate(0f, y0, cut + 0.35f * PX * Math.min(1f, nape * 4f)).rotateX((float) Math.toRadians(96f * nape))
-				.translate(0f, -y0, -cut);
-		p.part(fold, -9f, 9f, -9f, split, cut, 9f, open);
-		if (frame) {
-			p.rail(null, mid - 2.6f * PX, mid - 2.2f * PX, y0 + 1f * PX, y0 + 6f * PX, z0 + 0.8f * PX, doors);
-			p.rail(null, mid + 2.2f * PX, mid + 2.6f * PX, y0 + 1f * PX, y0 + 6f * PX, z0 + 0.8f * PX, doors);
+		if (frame && palm > 0.02f && name.equals("right_upper_arm")) {
+			palmAt = new Matrix4f(pose.last().pose()).translate((b[0] + b[1]) * 0.5f, 11.75f * PX, 0f);
 		}
 	}
 
-	/** Half the width of the helmet's innermost box: its solid wall (the layer round it only carries the raised parts). */
-	private static float wallHalfWidth(GeoBone bone, float mid) {
-		float least = Float.MAX_VALUE;
+	private static final Map<GeoBone, List<SentryCuts.Piece>> FRONT = new IdentityHashMap<>(), BACK = new IdentityHashMap<>();
+
+	/** The bone's outermost x0, x1, y0, y1, z0, z1, and the top of its innermost skin. */
+	private static float[] bounds(GeoBone bone) {
+		float[] xz = IronManBraceletClient.bounds(bone), b = { xz[0], xz[1], Float.MAX_VALUE, -Float.MAX_VALUE, xz[2], xz[3], Float.MAX_VALUE };
 		for (GeoCube cube : bone.getCubes()) {
-			float half = 0f;
+			float top = -Float.MAX_VALUE;
 			for (GeoQuad quad : cube.quads()) {
 				if (quad != null) {
 					for (var v : quad.vertices()) {
-						half = Math.max(half, Math.abs(v.position().x() - mid));
+						top = Math.max(top, v.position().y());
+						b[2] = Math.min(b[2], v.position().y());
+						b[3] = Math.max(b[3], v.position().y());
 					}
 				}
 			}
-			if (half > 3f * PX) { // a horn or a fin is no wall
-				least = Math.min(least, half);
-			}
+			b[6] = Math.min(b[6], top);
 		}
-		return least == Float.MAX_VALUE ? 4f * PX : least;
+		return b;
 	}
 
-	/** A plate hinged at ({@code hingeX}, {@code hingeZ}): it pops a little off its seat, then swings out to that side. */
-	private static Matrix4f door(float hingeX, float hingeZ, int side, float deg, float open) {
-		float pop = Math.min(1f, open * 4f) * 0.35f * PX;
-		return new Matrix4f().translate(hingeX, 0f, back ? hingeZ + pop : hingeZ - pop)
-				.rotateY((float) Math.toRadians(side > 0 != back ? -deg : deg))
-				.translate(-hingeX, 0f, -hingeZ);
+	/** How {@code piece} has turned on its own hinge right now, null = shut. */
+	private static Matrix4f move(SentryCuts.Piece piece) {
+		SentryCuts.Hinge h = piece.hinge();
+		if (h == null || !open(piece.plate())) {
+			return null;
+		}
+		return h.turn(h.wave() < 0f ? h.most() * OPEN[piece.plate()] : turn(piece.plate(), h.most(), h.wave()));
+	}
+
+	private static boolean open(int plate) {
+		return OPEN[plate] > 0.001f;
+	}
+
+	/** How far {@code plate} has turned (degrees) of {@code most}, with the wind on it; {@code y} (pixels) so that they don't flutter as one. */
+	private static float turn(int plate, float most, float y) {
+		float o = OPEN[plate], wind = o > 0.3f ? drag * (0.4f + 0.35f * (float) Math.sin(clock * 17f + y * 0.5f)) * Math.min(1f, (o - 0.3f) * 3f) : 0f;
+		return most * o + Math.signum(most) * wind;
 	}
 
 	private record Pass(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour, int lining) {
+		/**
+		 * A suit has two skins, one a hair inside the other, and a hinge can lie on only one of them: this closes the sliver between the edge
+		 * the plate was cut from ({@code base}, null = the shell) and the plate's own edge ({@code at}), so there is never sky at a hinge.
+		 */
+		void join(Matrix4f base, Matrix4f at, SentryCuts.Piece piece) {
+			SentryCuts.Hinge h = piece.hinge();
+			SentryCuts.Box x = piece.box();
+			Matrix4f m0 = new Matrix4f(pose.last().pose()), m1 = new Matrix4f(m0).mul(at);
+			if (base != null) {
+				m0.mul(base);
+			}
+			Vector3f v = new Vector3f();
+			for (GeoCube cube : bone.getCubes()) {
+				for (GeoQuad quad : cube.quads()) {
+					IronManBraceletClient.Vert[] c = quad == null ? null : cut(quad, x.x0(), x.x1(), x.y0(), x.y1(), x.z0(), x.z1());
+					for (int i = 0; c != null && i < c.length; i++) {
+						IronManBraceletClient.Vert a = c[i], b = c[(i + 1) % c.length];
+						if (!atHinge(h, a) || !atHinge(h, b) || Math.abs(along(h.axis(), a) - along(h.axis(), b)) < 1.0e-4f) {
+							continue;
+						}
+						Vector3f q = pose.last().normal().transform(new Vector3f(quad.normal().x(), quad.normal().y(), quad.normal().z()));
+						for (int side = 0; side < 2; side++) {
+							for (int k = 0; k < 4; k++) {
+								int j = side == 0 ? k : 3 - k;
+								IronManBraceletClient.Vert w = j == 0 || j == 3 ? a : b;
+								(j < 2 ? m0 : m1).transformPosition(w.x(), w.y(), w.z(), v);
+								buffer.addVertex(v.x(), v.y(), v.z(), lining, w.u(), w.v(), overlay, light, side == 0 ? q.x() : -q.x(), side == 0 ? q.y() : -q.y(),
+										side == 0 ? q.z() : -q.z());
+							}
+						}
+					}
+				}
+			}
+		}
+
+		private static boolean onCut(IronManBraceletClient.Vert a, IronManBraceletClient.Vert b, float[] planes) {
+			for (int i = 0; i < 6; i++) {
+				if (Math.abs(along(i / 2, a) - planes[i]) < 1.0e-4f && Math.abs(along(i / 2, b) - planes[i]) < 1.0e-4f) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private static float along(int axis, IronManBraceletClient.Vert v) {
+			return axis == 0 ? v.x() : axis == 1 ? v.y() : v.z();
+		}
+
+		/** On the cut, and near the hinge but not on it (there the two edges are one). */
+		private static boolean atHinge(SentryCuts.Hinge h, IronManBraceletClient.Vert v) {
+			if (Math.abs(along(h.cutAxis(), v) - h.cut()) > 1.0e-4f) {
+				return false;
+			}
+			float dx = h.axis() == 0 ? 0f : v.x() - h.x(), dy = h.axis() == 1 ? 0f : v.y() - h.y(), dz = h.axis() == 2 ? 0f : v.z() - h.z();
+			float d = dx * dx + dy * dy + dz * dz;
+			return d > 1.0e-8f && d < PX * PX;
+		}
+
 		/** The bone's boxes inside this block of its own space, moved by {@code move} (null = left standing). */
 		void part(Matrix4f move, float x0, float x1, float y0, float y1, float z0, float z1, boolean lined) {
 			Matrix4f m = new Matrix4f(pose.last().pose());
@@ -352,6 +347,10 @@ public final class SentryFrontPlates {
 					if (!lined && !inside) {
 						continue;
 					}
+					if (move != null && !inside) {
+						thick(m, n, c, q, normal, v, new float[] { x0, x1, y0, y1, z0, z1 });
+						continue;
+					}
 					// the dark inner metal, a hair inside every face: seen from inside, hidden from outside
 					for (IronManBraceletClient.Vert w : c) {
 						m.transformPosition(w.x() - q.x() * LINING_INSET, w.y() - q.y() * LINING_INSET, w.z() - q.z() * LINING_INSET, v);
@@ -361,15 +360,30 @@ public final class SentryFrontPlates {
 			}
 		}
 
-		void rail(Matrix4f move, float x0, float x1, float y0, float y1, float z, float glow) {
-			if (!lit || glow < 0.05f) {
-				return;
+		/** A plate off its seat: its dark inner side {@link #THICK} in, and an edge wherever it was cut (elsewhere its own next side is there, in the same place). */
+		private void thick(Matrix4f m, Matrix3f n, IronManBraceletClient.Vert[] c, Vector3f q, Vector3f normal, Vector3f v, float[] planes) {
+			for (int i = c.length - 1; i >= 0; i--) {
+				IronManBraceletClient.Vert w = c[i];
+				m.transformPosition(w.x() - q.x() * THICK, w.y() - q.y() * THICK, w.z() - q.z() * THICK, v);
+				buffer.addVertex(v.x(), v.y(), v.z(), lining, w.u(), w.v(), overlay, light, -normal.x(), -normal.y(), -normal.z());
 			}
-			Matrix4f m = new Matrix4f(pose.last().pose());
-			if (move != null) {
-				m.mul(move);
+			for (int i = 0; i < c.length; i++) {
+				IronManBraceletClient.Vert a = c[i], b = c[(i + 1) % c.length];
+				if (!onCut(a, b, planes)) {
+					continue;
+				}
+				Vector3f out = n.transform(new Vector3f(b.x() - a.x(), b.y() - a.y(), b.z() - a.z()).cross(q.x(), q.y(), q.z()));
+				if (out.lengthSquared() < 1.0e-12f) {
+					continue;
+				}
+				out.normalize();
+				for (int k = 0; k < 4; k++) {
+					IronManBraceletClient.Vert w = k == 0 || k == 3 ? a : b;
+					float in = k < 2 ? 0f : THICK;
+					m.transformPosition(w.x() - q.x() * in, w.y() - q.y() * in, w.z() - q.z() * in, v);
+					buffer.addVertex(v.x(), v.y(), v.z(), lining, w.u(), w.v(), overlay, light, out.x(), out.y(), out.z());
+				}
 			}
-			RAILS.add(new Rail(m, x0, x1, y0, y1, z, glow));
 		}
 	}
 

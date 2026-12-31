@@ -226,7 +226,7 @@ public class IronManMidAirCatchGameTests implements FabricGameTest {
 				for (int t = 0; t < ticks; t++) {
 					float was = v;
 					for (int pass = 0; pass < SentryCatch.plateSpeed(rush); pass++) {
-						v = SentryPlates.stepCatch(i, v, false, clock++);
+						v = SentryPlates.at(i, 1f, false, clock++, false, 0f, true);
 					}
 					moving += v < was ? 1 : 0;
 				}

@@ -132,7 +132,12 @@ public class IronManFarOrderGameTests implements FabricGameTest {
 				h.assertTrue(home ? SentryLend.sendHome(p) : SentryLend.takeBack(p), "ordered back");
 				step[0] = 2;
 			}
-			far.left(s);
+			if (home) { // v0.18.11 (user): it stands guard out there, near the pet
+				h.assertTrue(SentryLend.onPet(w) == null && s.stepKind() == IronManSentryEntity.STEP_NONE, "off the dog");
+				EraThreeTestKit.rested(h, s, w.position(), "on guard out there");
+			} else {
+				far.left(s);
+			}
 			far.end();
 			w.discard();
 			s.discard();
@@ -146,9 +151,9 @@ public class IronManFarOrderGameTests implements FabricGameTest {
 		offAPet(h, 160, false);
 	}
 
-	/** Shift + H while a dog out there has it. */
+	/** Shift + H while a dog out there has it: off it, on guard there. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
-	public void shiftHSendsItHomeOffAPetOutThere(GameTestHelper h) {
+	public void shiftHTakesItOffAPetOutThere(GameTestHelper h) {
 		offAPet(h, 320, true);
 	}
 

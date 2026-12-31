@@ -100,7 +100,8 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 			return;
 		}
 		// v0.15.9: a powered-down Sentry Mode suit (no energy / no integrity) stands dark
-		if (IronManSentryClient.dark && !(wearer instanceof Player)) {
+		if ((IronManSentryClient.dark || IronManSentryClient.eyesOut && armor.getCurrentSlot() == net.minecraft.world.entity.EquipmentSlot.HEAD)
+				&& !(wearer instanceof Player)) {
 			return;
 		}
 		// v0.15.15: a damaged suit's lenses / reactor crack, dim and flicker, and torn plate edges glow orange-hot
