@@ -3688,11 +3688,12 @@ public class IronManSentryEntity extends Entity {
 		return on.distanceTo(way.scale(t)) > 0.45 || Math.abs(owner.getY() - stepFrom.y) > 0.3;
 	}
 
-	/** The step-in / close-in can't finish (owner gone, died, put something else on): the suit just stays open. */
+	/** The step-in / close-in can't finish (owner gone, died, put something else on): the suit just stays open, one that was called in shuts. */
 	private void abandonStep(ServerPlayer owner) {
 		if (walkIn) {
 			walkIn = false;
 			calledIn = false;
+			setOpen(false); // (it opened for this only)
 		}
 		climbedIn = false;
 		if (owner != null && owner.getVehicle() == this) {
