@@ -115,9 +115,23 @@ public final class IronManComicMoves {
 				|| com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.POINT_ID.equals(m.id());
 	}
 
+	/** Is a part {@code need} asks for not on yet? Then a line says which. */
+	static boolean missing(ServerPlayer p, String suitId, com.projecthero.mod.ironman.suit.SuitParts.Need need) {
+		if (com.projecthero.mod.ironman.suit.SuitParts.has(p, suitId, need)) {
+			return false;
+		}
+		p.displayClientMessage(Component.translatable(need.messageKey()), true);
+		return true;
+	}
+
 	/** Dispatch one move edge. Returns true when it went off (start its cooldown). */
 	static boolean fire(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m, boolean pressed) {
-		if (!IronManArmor.hasChestplate(p, suit.id()) && !m.id().startsWith("mk1_rocket") && !"mk1_glide".equals(m.id())) {
+		if (com.projecthero.mod.ironman.suit.SuitParts.covers(suit.id())) {
+			// v0.18.11 (user): it needs the parts it uses, no others; letting go of a key always gets through
+			if (pressed && missing(p, suit.id(), com.projecthero.mod.ironman.suit.SuitParts.need(p, suit.id(), m.id()))) {
+				return false;
+			}
+		} else if (!IronManArmor.hasChestplate(p, suit.id()) && !m.id().startsWith("mk1_rocket") && !"mk1_glide".equals(m.id())) {
 			if (pressed) {
 				p.displayClientMessage(Component.translatable("message.projecthero.ironman.need_chest"), true);
 			}

@@ -319,7 +319,7 @@ public final class ExtremisArsenal {
 	/** Either side: do walls and ceilings hold him ({@code SpiderClimb.profile})? */
 	public static boolean gripping(Player p) {
 		com.projecthero.mod.ironman.data.TonyStarkState st = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, null);
-		return st != null && EraThreeCommon.lit(st, SUIT, CELL_GRIPS) != 0L && SUIT.equals(IronManArmor.wornSuitId(p));
+		return st != null && EraThreeCommon.lit(st, SUIT, CELL_GRIPS) != 0L && SUIT.equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p));
 	}
 
 	// ================================================================== 3. Magnetic Pulse
@@ -553,7 +553,7 @@ public final class ExtremisArsenal {
 
 	static void tick(ServerPlayer p) {
 		S s = PLAYERS.get(p.getUUID());
-		boolean on = p.isAlive() && SUIT.equals(IronManArmor.wornSuitId(p));
+		boolean on = p.isAlive() && SUIT.equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p));
 		if (s == null) {
 			if (on && p.tickCount % 20 == 0 && (EraThreeCommon.lit(TonyStark.state(p), SUIT, CELL_V) != 0L || gripping(p))) {
 				toggled(p, state(p)); // a note left over from before a log-out

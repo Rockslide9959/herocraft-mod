@@ -43,7 +43,7 @@ public class ArcReactorLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		if (!EraOneMk5Cloak.ownReactorShows(player) && !com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp.reactorBare(player) || com.projecthero.mod.client.ironman.nano.NanoView.unitShows(player)) { // v0.18.11: the nanotech unit sits over it
 			return;
 		}
-		if (com.projecthero.mod.client.ironman.IronManSentryClient.chestShut(player, partialTick)) {
+		if (com.projecthero.mod.client.ironman.IronManSentryClient.chestShut(player, partialTick) || com.projecthero.mod.client.ironman.PlateFlight.coversReactor(player, partialTick)) {
 			return; // v0.18.11: under the plate of the suit closing round them
 		}
 		pose.pushPose();

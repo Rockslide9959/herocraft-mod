@@ -314,8 +314,11 @@ public final class IronManFlightFxClient {
 			return (com.projecthero.mod.ironman.HulkbusterParts.missingPieces(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)) & 1 << part) != 0 ? 0f : 1f;
 		}
 		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(player);
-		if (st == null || i > 3) {
+		if (i > 3) {
 			return 1f;
+		}
+		if (st == null) { // (only the boots worn: no jets out of bare hands)
+			return (i < 2 ? com.projecthero.mod.ironman.suit.MicroRepeaterCall.bootOn(player, i == 0) : com.projecthero.mod.ironman.suit.MicroRepeaterCall.palmOn(player, i == 2)) ? 1f : 0f;
 		}
 		var part = switch (i) {
 			case 0 -> com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part.RIGHT_BOOT;

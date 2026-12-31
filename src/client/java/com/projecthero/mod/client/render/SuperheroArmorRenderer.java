@@ -893,6 +893,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			float limbSwingAmount, float netHeadYaw, float headPitch) {
 		com.projecthero.mod.armor.ArmorRenderContext.set(entity);
 		com.projecthero.mod.client.ironman.SentryFrontPlates.playerHead(baseModel); // v0.18.11
+		standsAs = baseModel;
 		super.prepForRender(entity, stack, slot, baseModel, bufferSource, partialTick, limbSwing,
 				limbSwingAmount, netHeadYaw, headPitch);
 	}
@@ -911,10 +912,15 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		}
 	}
 
+	private net.minecraft.client.model.HumanoidModel<?> standsAs;
+
 	@Override
 	public void renderToBuffer(PoseStack poseStack, @Nullable VertexConsumer buffer, int packedLight,
 			int packedOverlay, int colour) {
 		try {
+			if (getAnimatable() != null && com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(getAnimatable().armorSetId())) {
+				com.projecthero.mod.client.ironman.PlateFlight.stands(poseStack, getCurrentEntity(), standsAs); // v0.18.11: its plates leave from exactly here
+			}
 			// Light Manipulation's cloak hides the whole player including armour -- mirror the mod's
 			// HumanoidArmorLayerMixin so the GeckoLib armour path respects it too.
 			if (getCurrentEntity() instanceof Player player && InvisibilityLightHandlers.hideArmor(player)) {

@@ -6,7 +6,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.IronManSuitUpSounds;
-import com.projecthero.mod.ironman.gear.StarkGear;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
 import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule;
@@ -52,7 +51,7 @@ public final class LentParts implements SuitFlight.Host {
 
 	/** Does what {@code owner} sends or calls back go in parts? */
 	static boolean apply(ServerPlayer owner, IronManSentryEntity suit) {
-		return owner != null && StarkGear.hasRepeaters(owner) && MicroRepeaterCall.callable(suit.suitId());
+		return owner != null && MicroRepeaterCall.may(owner, suit.suitId()) && MicroRepeaterCall.callable(suit.suitId());
 	}
 
 	/** The suit sets off for {@code to}, off {@code wearer} or (null) from where it stands. Null when it is shut in there: then it goes whole. */
@@ -69,6 +68,10 @@ public final class LentParts implements SuitFlight.Host {
 			return null;
 		}
 		f.off(wearer);
+		boolean plates = MicroRepeaterSchedule.plates(suit.suitId());
+		if (plates) {
+			f.plates(true);
+		}
 		if (suit.owner(level) != null) {
 			f.by(suit.owner(level)); // (theirs to break things with, whoever it goes to)
 		}
@@ -81,7 +84,7 @@ public final class LentParts implements SuitFlight.Host {
 			giving(wearer, to, suit.suitId(), f);
 		}
 		IronManSuitUpSounds.playAt(level, feet.x, feet.y + 1, feet.z, IronManSuitUpSounds.SUIT_OPEN, SoundSource.PLAYERS, 0.9f, 1.0f);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, feet.x, feet.y + 1.0, feet.z, 14, 0.3, 0.5, 0.3, 0.08);
+		if (!plates) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, feet.x, feet.y + 1.0, feet.z, 14, 0.3, 0.5, 0.3, 0.08);
 		return new LentParts(suit, to, f, st);
 	}
 

@@ -349,7 +349,7 @@ final class WaypointsPage {
 			}
 			if (over == 2 && p.kind() == Waypoint.Kind.SPAWN) {
 				tip = Component.translatable("screen.projecthero.comma_menu.waypoints.spawn.tip");
-			} else if (i == hover && over < 0) {
+			} else if (i == hover && mx < x + 18 + Math.min(room, font.width(title))) { // (on the name, so the tip is never over the buttons)
 				tip = Component.translatable("screen.projecthero.comma_menu.waypoints.row.tip", p.title(), p.pos().getX(), p.pos().getY(), p.pos().getZ(), dimension(p.dimension()));
 			}
 		}

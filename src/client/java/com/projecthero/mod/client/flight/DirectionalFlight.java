@@ -275,7 +275,7 @@ public final class DirectionalFlight {
 						com.projecthero.mod.ironman.entity.LentFlight.cruise(s), false, false, 1.0);
 			}
 			IronManSuit suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece
-					? IronManSuits.byId(piece.suitId()) : null;
+					? IronManSuits.byId(piece.suitId()) : com.projecthero.mod.ironman.suit.SuitParts.jetSuit(player);
 			TonyStarkState ts = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
 			boolean supersonic = ts != null && ts.supersonicUntil > player.level().getGameTime();
 			// v0.14.26: boots alone can lift you but not sprint-fly -- sprint flight needs the chestplate too
@@ -379,7 +379,7 @@ public final class DirectionalFlight {
 			return;
 		}
 		IronManSuit suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece
-				? IronManSuits.byId(piece.suitId()) : null;
+				? IronManSuits.byId(piece.suitId()) : com.projecthero.mod.ironman.suit.SuitParts.jetSuit(player);
 		if (suit == null || suit.hoverFloor() <= 0.0) {
 			return;
 		}
