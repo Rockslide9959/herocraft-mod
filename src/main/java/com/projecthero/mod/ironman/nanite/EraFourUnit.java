@@ -222,6 +222,16 @@ public final class EraFourUnit {
 
 	// ------------------------------------------------------------------ every tick
 
+	/** v0.18.11: a suit that lay where its wearer died goes back on their chest as its unit. False when there is one there already. */
+	public static boolean takeIn(ServerPlayer p, List<ItemStack> suit) {
+		if (has(p) || NanoUnit.has(p) || running(p) || !TonyStark.hasPower(p)) {
+			return false;
+		}
+		p.setAttached(ModAttachments.ERA_FOUR_UNIT, suit.stream().map(ItemStack::copy).toList());
+		show(p, idle(p));
+		return true;
+	}
+
 	/** From {@code IronManSuitTicker}, for every player. */
 	public static void tick(ServerPlayer p) {
 		if (has(p) && p.isAlive() && !TonyStark.hasPower(p)) {

@@ -50,7 +50,7 @@ public final class EraThree {
 	static {
 		put(new Def(SENTINEL, 11, 5, SENTINEL, 2000f, 2200f, 9f,
 				new SentryDef(24.0, 18f, 30, 10f, 100)));
-		put(new Def(WRAITH, 12, 5, WRAITH, 1300f, 1900f, 9f,
+		put(new Def(WRAITH, 12, 5, WRAITH, 1500f, 1900f, 9f,
 				new SentryDef(20.0, 15f, 30, 0f, 0)));
 		put(new Def(STARBOUND, 13, 5, STARBOUND, 1600f, 2100f, 9f,
 				new SentryDef(48.0, 22f, 40, 0f, 0)));

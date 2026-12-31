@@ -170,6 +170,15 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("standing_suit"));
 
+	/** v0.18.11 (user): a suit's case, chest unit or odd pieces where their owner died; only the owner takes it (saved, nothing destroys it). */
+	public static final EntityType<LeftSuitEntity> LEFT_SUIT = register("left_suit",
+			EntityType.Builder.<LeftSuitEntity>of(LeftSuitEntity::new, MobCategory.MISC)
+					.sized(0.6f, 0.6f)
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(20)
+					.build("left_suit"));
+
 	/**
 	 * v0.17.7 (user): the Mk IV's glass dome while it is off the head -- falling off forwards at the eject, lying in front of the
 	 * standing suit, rising back onto the head after the climb in. Only drawn (never an item); not saved (the stand lays it again).

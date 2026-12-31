@@ -160,6 +160,7 @@ public class IntegrityMeasureGameTests implements FabricGameTest {
 		m.moveTo(f.p.getX() + Math.sin(a) * 7, f.p.getY(), f.p.getZ() + Math.cos(a) * 7, 180f, 0f);
 		m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), MobSpawnType.EVENT, null);
 		m.setPersistenceRequired();
+		m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_HELMET)); // (no burning in daylight)
 		level.addFreshEntity(m);
 		m.setTarget(f.p);
 		f.mobs.add(m);

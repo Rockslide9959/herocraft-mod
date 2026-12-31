@@ -45,6 +45,7 @@ public abstract class LivingEntityIronManHullMixin {
 				lent.wornHit(player, source, projecthero$beforeArmour);
 				return;
 			}
+			com.projecthero.mod.ironman.suit.SuitAfterDeath.hit(player); // v0.18.11: if this one kills them, the suit pays its own price
 			if (Nanites.worn(player) != null) { // v0.18.11 Era IV: the whole hit costs nanites
 				Nanites.pay(player, source, projecthero$beforeArmour);
 				return;

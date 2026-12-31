@@ -207,7 +207,7 @@ public final class WaypointMod {
 	}
 
 	/** Where they died; or, in the void or in lava, where they last stood on firm ground. */
-	private static BlockPos grave(ServerPlayer p) {
+	public static BlockPos grave(ServerPlayer p) {
 		Level level = p.level();
 		BlockPos at = p.blockPosition();
 		boolean lost = at.getY() < level.getMinBuildHeight();

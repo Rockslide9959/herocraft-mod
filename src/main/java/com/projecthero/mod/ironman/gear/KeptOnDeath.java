@@ -24,8 +24,12 @@ public final class KeptOnDeath {
 	private KeptOnDeath() {
 	}
 
+	/** After Fabric has carried the attachments over to the new player: it does so in this same event, before or after us as the mods happen to load. */
+	public static final net.minecraft.resources.ResourceLocation RESPAWNED = com.projecthero.mod.ProjectHeroMod.id("respawned");
+
 	static void initialize() {
-		ServerPlayerEvents.AFTER_RESPAWN.register((old, now, alive) -> give(now));
+		ServerPlayerEvents.AFTER_RESPAWN.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, RESPAWNED);
+		ServerPlayerEvents.AFTER_RESPAWN.register(RESPAWNED, (old, now, alive) -> give(now));
 	}
 
 	/** Keep {@code stack} for {@code player} until they are alive again. */

@@ -64,7 +64,7 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(300_000L);
+				Thread.sleep(420_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -120,6 +120,19 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 		});
 	}
 
+	/** The mouse over a place, also while the window has no focus. */
+	private static void hover(double x, double y) {
+		try {
+			for (String n : new String[] { "xpos", "ypos" }) {
+				var f = net.minecraft.client.MouseHandler.class.getDeclaredField(n);
+				f.setAccessible(true);
+				f.setDouble(Minecraft.getInstance().mouseHandler, n.equals("xpos") ? x : y);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	private static boolean suited() {
 		return IronManArmor.wearingAnyIronMan(Minecraft.getInstance().player);
 	}
@@ -161,6 +174,15 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 		then(1, () -> Minecraft.getInstance().setScreen(null));
 	}
 
+	private static net.minecraft.world.entity.Entity left() {
+		for (var e : Minecraft.getInstance().level.entitiesForRendering()) {
+			if (e instanceof com.projecthero.mod.ironman.entity.LeftSuitEntity || e instanceof IronManSentryEntity || e instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity) {
+				return e;
+			}
+		}
+		return null;
+	}
+
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
 		then(5, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
@@ -196,7 +218,8 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 				return Math.abs(lost - full) < 1.5f && took < 15f;
 			});
 			page(suit, 0f, "page_" + suit);
-			page(suit, 0.55f, "page_mid_" + suit);
+			page(suit, 0.13f, "page_passive_" + suit);
+			page(suit, 0.2f, "page_passive2_" + suit);
 			page(suit, 1f, "page_end_" + suit);
 			then(1, () -> server(p -> p.setHealth(20f)));
 		}
@@ -207,12 +230,44 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 			p.getMainHandItem().finishUsingItem(p.serverLevel(), p);
 		}));
 		check(5, "no repairs in a Hulkbuster", () -> lastLine.contains("No suit repairs") && mc.player.getMainHandItem().getCount() == 3);
+		// the broken suitcase: iron through the real inventory, then on
+		then(1, () -> server(p -> {
+			for (EquipmentSlot s : SLOTS) {
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
+			p.getInventory().clearContent();
+			var in = net.minecraft.core.NonNullList.withSize(4, ItemStack.EMPTY);
+			for (int i = 0; i < 4; i++) {
+				in.set(i, new ItemStack(IronManItems.armor("mark_iii", TYPES[i])));
+				IronManEnergy.stampStack(in.get(i), 300f, 0f);
+			}
+			p.getInventory().setItem(p.getInventory().selected, com.projecthero.mod.ironman.ability.era1.EraOneAttache.makeCase(in, p.getUUID(), "mark_iii"));
+			lastLine = "";
+		}));
+		then(10, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+		check(8, "broken case asks for iron", () -> !suited() && lastLine.contains("Iron Ingots"));
+		then(1, () -> server(p -> p.getInventory().setItem(9, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 8))));
+		then(5, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		then(3, () -> { // (hover the case in the hotbar)
+			var w = mc.getWindow();
+			int gx = (w.getGuiScaledWidth() - 176) / 2 + 16 + 18 * mc.player.getInventory().selected, gy = (w.getGuiScaledHeight() - 166) / 2 + 150;
+			hover(gx * w.getGuiScale(), gy * w.getGuiScale());
+		});
+		then(6, () -> shot("tooltip_broken_case"));
+		then(1, () -> mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, 9, 0, net.minecraft.world.inventory.ClickType.PICKUP, mc.player));
+		then(3, () -> mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, 36 + mc.player.getInventory().selected, 0, net.minecraft.world.inventory.ClickType.PICKUP, mc.player));
+		check(8, "five ingots used", () -> mc.player.inventoryMenu.getCarried().getCount() == 3);
+		then(1, () -> mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, 9, 0, net.minecraft.world.inventory.ClickType.PICKUP, mc.player));
+		then(4, () -> shot("tooltip_mended_case"));
+		then(1, () -> mc.setScreen(null));
+		then(5, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+		check(110, "the mended Mk III is worn at a quarter", () -> IronManArmor.wearingFullSuit(mc.player, "mark_iii") && Math.abs(integ("mark_iii") - 275f) < 1f);
 		wear("mark_2");
 		then(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
 		then(3, () -> { // (hover the chestplate: slot 6 of the inventory screen)
 			var w = mc.getWindow();
 			int gx = (w.getGuiScaledWidth() - 176) / 2 + 16, gy = (w.getGuiScaledHeight() - 166) / 2 + 34;
-			org.lwjgl.glfw.GLFW.glfwSetCursorPos(w.getWindow(), gx * w.getGuiScale(), gy * w.getGuiScale());
+			hover(gx * w.getGuiScale(), gy * w.getGuiScale());
 		});
 		then(6, () -> shot("tooltip_mark_2"));
 		then(1, () -> mc.setScreen(null));
@@ -226,6 +281,31 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 		then(30, () -> mc.player.respawn());
 		then(1, () -> mc.setScreen(null));
 		check(25, "gear back after death", () -> mc.player.getInventory().items.stream().anyMatch(s -> s.getItem() instanceof com.projecthero.mod.ironman.gear.MicroRepeatersItem));
+		// the suit they die in: standing, as a case, as a chest unit
+		for (String suit : new String[] { "mark_2", "mark_4", "mark_v", "mark_18" }) {
+			then(1, () -> server(p -> {
+				p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, p.getBoundingBox().inflate(80)).forEach(net.minecraft.world.entity.Entity::discard);
+				p.setRespawnPosition(p.level().dimension(), new net.minecraft.core.BlockPos(0, p.blockPosition().getY(), 5), 180f, true, false);
+			}));
+			wear(suit);
+			then(70, () -> server(p -> p.hurt(p.damageSources().mobAttack(foe), 100000f)));
+			then(30, () -> mc.player.respawn());
+			then(1, () -> mc.setScreen(null));
+			then(5, () -> server(p -> p.connection.teleport(0.5, p.getY(), 5.0, 180f, 12f)));
+			check(30, "left where they died " + suit, () -> !suited() && left() != null);
+			then(1, () -> server(p -> {
+				if (left() instanceof com.projecthero.mod.ironman.entity.LeftSuitEntity) {
+					p.connection.teleport(0.5, p.getY(), 0.5, 180f, 12f);
+				}
+			}));
+			if (suit.equals("mark_v") || suit.equals("mark_18")) {
+				check(15, "picked up again " + suit, () -> left() == null);
+			}
+			then(1, () -> server(p -> {
+				p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Entity.class, p.getBoundingBox().inflate(80), e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
+				p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ERA_FOUR_UNIT);
+			}));
+		}
 		then(20, () -> {
 			System.out.println("[HARNESS] done, " + fails + " failed");
 			mc.stop();

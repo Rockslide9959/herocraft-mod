@@ -1970,7 +1970,7 @@ marks — still renders with the same `crimson_vanguard` placeholder texture, be
   the armour flies straight off it to you. An unloaded one = a travel delay scaled to the real
   distance ("ETA 12s") *then* it flies in and self-assembles at the usual pace. Pieces stay on the
   platform until it actually launches, so nothing is lost if the server restarts mid-wait.
-* ~~**Suit worn on death auto-recovers**~~ (removed in v0.15.11, confirmed v0.15.19: a worn suit now drops like
+* ~~**Suit worn on death auto-recovers**~~ (removed in v0.15.11, confirmed v0.15.19; since v0.18.11 the suit stays where they died, see "The suit somebody dies in stays there"; from v0.15.19 to then it dropped like
   vanilla armour on death -- see "v0.15.19" at the end) — the onboard AI flies the armour to your nearest Suit
   Platform, crash-damaged (integrity drops to ~35% of what it was). Repair it there. No platform to
   reach → the pieces just drop (with their charge intact). Off under keepInventory.
@@ -6065,7 +6065,35 @@ User: "make the player take the reduced damage ... and then have the armour take
 * **Death without keepInventory** (`gear/KeptOnDeath`, attachment `kept_on_death`): Stark Gear, a suit folded into a chest unit (`NanoUnit`, `EraFourUnit`) and the suit under a Hulkbuster go back into the inventory on respawn, or to the player's feet if it is full (those never despawn). Before, they dropped where the player died. With keepInventory they stay where they are. Worn armour drops as ever.
 * **Enemies through blocks** (`IronManAbilities.keepHighlightOn`, every tick of a running suit with its helmet on): the automatic highlight was limited to a saved mark number of 3 and up, which left out the shown Mk I, II and VI; and a blackout switched it off for good on every Mark. Still private to the wearer (`IronManHighlight`).
 * `TransformArmourLock`: the `STOWED_FROM` marker is only taken off stacks that have it; removing it from an empty slot crashed.
+* **Integrity** (was): Mk I 900 (600), II 1000 (700), III 1100 (900), IV 1200 (1000), V 1000 (800), VI 1250 (1100), VII 1350 (1300), VIII 1450 (1400), XII 1500 (1300). The rest as before; the Hulkbusters (1500 / 2600) stay the top of their era. Old saves keep their percentage (`rescale`, `migrateHull`).
+* **How long a suit lasts** standing still without fighting back, Normal difficulty, the bosses in their first phase, no shields (measured over 58 s, twice, with a Mk IX):
+
+| Suit | takes | 8 zombies (4.6/s) | pillager raid (20.6/s) | Carnage (13.9/s) | Darkseid (18.1/s) | Doom (10.4/s) | Thragg (46.3/s) |
+|---|---|---|---|---|---|---|---|
+| Mk I | 900 | 3.3 min | 44 s | 65 s | 50 s | 87 s | 19 s |
+| Mk III | 1100 | 4.0 min | 53 s | 79 s | 61 s | 1.8 min | 24 s |
+| Mk VI | 1250 | 4.5 min | 61 s | 90 s | 69 s | 2.0 min | 27 s |
+| Mk IX | 1500 | 5.4 min | 73 s | 1.8 min | 83 s | 2.4 min | 32 s |
+| Mk XI | 2000 | 7.2 min | 97 s | 2.4 min | 1.8 min | 3.2 min | 43 s |
+| Mk XVI | 2200 | 8.0 min | 1.8 min | 2.6 min | 2.0 min | 3.5 min | 48 s |
+| Mk XVII (nanites) | 3120 | 11.3 min | 2.5 min | 3.7 min | 2.9 min | 5.0 min | 67 s |
+| Mk XX (nanites) | 6400 | 23.2 min | 5.2 min | 7.7 min | 5.9 min | 10.3 min | 2.3 min |
+
+  Whoever moves, blocks and fights back is hit less often, so a real fight lasts longer than this. The Mk XVI also mends itself with the virus (8 a second in a fight).
+* **A broken suitcase** (`item/AttacheRepair`; user: "i want to be able to put iron into a broken suitcase in order to repair it enough to be worn again"): 5% an ingot up to 25%, by clicking the case with ingots in the inventory (left: all it can use, right: one) or by right-clicking with a broken case while carrying some. Mk III, V and VI. All four pieces get the same stamp, the charge is left alone (a worn suit charges itself). An Era I suit on a Suit Platform is only repaired with a Stark Gantry in range, which is why racking it can look like nothing happens; the messages now say so.
 * Tests: `IronManCoreRulesGameTests`, `IronManEraOneArmourGameTests`. Measuring: `scratchpad/IntegrityMeasure.v01811.java.txt`.
+
+### The suit somebody dies in stays there (`suit/SuitAfterDeath`, v0.18.11, user)
+
+* Hook: `ServerPlayerSuitLeftMixin`, in `ServerPlayer.die` right before `dropAllDeathLoot`. The death is certain there (totems, knockdowns and
+  second lives are past) and nothing has dropped, so keepInventory makes no difference to the suit.
+* Price: 25% of the maximum off what it had **before** the killing hit (`hit()`, from `LivingEntityIronManHullMixin`), never below 10%.
+* Form: Sentry Mode suits stand in Stay (`IronManSentryEntity.standAgain`), Mk I / II / IV as `StandingSuitEntity`, Mk III / V as their case and
+  suits without either (nanotech from the Mk XVII, the Mk XII by its Sentry Mode) as `LeftSuitEntity`; so do odd pieces.
+* `LeftSuitEntity` is not an item entity: no lifetime, no damage, no hopper or magnet, owner only (walk over it or right-click).
+* Place (`spot`): straight down, else the nearest safe ground within 12 blocks; from the void, round the last firm ground (`WaypointMod.grave`).
+  None, or a dimension that does not last (`lasting`: arenas, the orbit, dream places) = `KeptOnDeath`, back after the respawn.
+* `LEFT_SUIT_NOTE` holds the chat line told after the respawn. A Hulkbuster's pilot only dies to /kill and the like; the suit then stands there.
 
 ## Mk XVI Extremis, the serum, the inner suit and Mind Link (v0.18.11)
 Everything as built, with the numbers: `docs/EXTREMIS_PLAN.md`. Code: `ability/era1/{EraFourExtremis,ExtremisArsenal,MachineHack}`, `ironman/extremis/*`, `client/ironman/{UndersheathLayer,ExtremisSceneFx}`.

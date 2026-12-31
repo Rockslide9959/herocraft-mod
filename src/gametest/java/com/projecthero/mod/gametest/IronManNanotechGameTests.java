@@ -209,11 +209,10 @@ public class IronManNanotechGameTests implements FabricGameTest {
 		folded(h, q);
 		q.kill();
 		int left = pieces(h, q);
-		boolean empty = !NanoUnit.has(q);
 		ServerPlayer again = h.getLevel().getServer().getPlayerList().respawn(q, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
 		boolean none = !NanoUnit.has(again);
 		rule.set(was, h.getLevel().getServer());
-		h.assertTrue(empty && none && left == 4, "without it the four pieces drop, once: " + left);
+		h.assertTrue(none && left == 0 && pieces(h, again) == 4, "v0.18.11 (user): without it the four pieces are back in the pack after the respawn, once: " + left + " / " + pieces(h, again));
 		leave(h, again);
 		h.succeed();
 	}

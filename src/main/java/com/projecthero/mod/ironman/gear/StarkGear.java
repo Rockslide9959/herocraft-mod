@@ -83,6 +83,7 @@ public final class StarkGear {
 		PayloadTypeRegistry.playS2C().register(StatusPayload.TYPE, StatusPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenPayload.TYPE, (payload, context) -> openMenu(context.player()));
 		KeptOnDeath.initialize();
+		com.projecthero.mod.ironman.suit.SuitAfterDeath.initialize();
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p) {
 				onDeath(p);

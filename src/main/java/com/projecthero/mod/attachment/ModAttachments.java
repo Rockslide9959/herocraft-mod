@@ -1368,6 +1368,11 @@ public final class ModAttachments {
 			ProjectHeroMod.id("kept_on_death"),
 			builder -> builder.persistent(net.minecraft.world.item.ItemStack.CODEC.listOf()).copyOnDeath());
 
+	/** v0.18.11 (user): where the suit was left that somebody died in, told after the respawn ({@code ironman.suit.SuitAfterDeath}). Never synced. */
+	public static final AttachmentType<java.util.List<net.minecraft.network.chat.Component>> LEFT_SUIT_NOTE = AttachmentRegistry.create(
+			ProjectHeroMod.id("left_suit_note"),
+			builder -> builder.persistent(net.minecraft.network.chat.ComponentSerialization.CODEC.listOf()).copyOnDeath());
+
 	/**
 	 * v0.17.7 (user): a Subdermal Micro-Repeaters suit call under way (null = none) -- the twelve parts' timetable, synced to
 	 * everyone so every viewer draws the same frame ({@code ironman.suit.MicroRepeaterCall}). Persistent so a crash mid-call can
