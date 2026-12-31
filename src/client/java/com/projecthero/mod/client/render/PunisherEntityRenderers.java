@@ -14,6 +14,7 @@ public final class PunisherEntityRenderers {
 
 	public static void initialize() {
 		EntityRendererRegistry.register(PunisherEntityTypes.FRAG_GRENADE, ThrownItemRenderer::new);
+		EntityRendererRegistry.register(com.projecthero.mod.hulk.antigamma.AntiGammaItems.GRENADE_ENTITY, ThrownItemRenderer::new); // v0.18.11
 		EntityRendererRegistry.register(PunisherEntityTypes.FLASHBANG, ThrownItemRenderer::new);
 		// v0.15.18: the C4 ability is gone; a leftover charge from an old save removes itself at once, never drawn
 		EntityRendererRegistry.register(PunisherEntityTypes.C4_CHARGE, NoopRenderer::new);

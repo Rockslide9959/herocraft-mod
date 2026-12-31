@@ -303,7 +303,7 @@ public final class SilverSurfer {
 		}
 	}
 
-	/** Breathes anywhere, never burns, never hungers, Regeneration II (v0.17.1, user; was I). */
+	/** Breathes anywhere, never burns, never hungers, Regeneration I all the time (v0.18.11, user; was II). */
 	private static void tickPassives(ServerPlayer player) {
 		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		if (player.getAirSupply() < player.getMaxAirSupply()) {
@@ -322,7 +322,7 @@ public final class SilverSurfer {
 		MobEffectInstance regen = player.getEffect(MobEffects.REGENERATION);
 		if (regen == null || regen.getAmplifier() < SilverSurferConfig.REGEN_AMPLIFIER
 				|| (regen.getAmplifier() == SilverSurferConfig.REGEN_AMPLIFIER && regen.getDuration() < SilverSurferConfig.REGEN_REFRESH)) {
-			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, SilverSurferConfig.REGEN_REFRESH * 2, SilverSurferConfig.REGEN_AMPLIFIER, true, false, true));
+			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, SilverSurferConfig.REGEN_TICKS, SilverSurferConfig.REGEN_AMPLIFIER, true, false, true));
 		}
 	}
 

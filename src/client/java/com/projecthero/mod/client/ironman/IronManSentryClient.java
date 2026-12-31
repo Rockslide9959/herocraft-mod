@@ -91,6 +91,7 @@ public final class IronManSentryClient {
 	public static void initialize() {
 		EntityRendererRegistry.register(IronManEntityTypes.SENTRY, IronManSentryRenderer::new);
 		SentryFlyOnClient.initialize();
+		SentryHoldClient.initialize(); // v0.18.11
 		FallenSuits.initialize();
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
@@ -804,11 +805,13 @@ public final class IronManSentryClient {
 		IronManSuit suit = s.suit();
 		float cap = suit == null ? 0f : suit.energyCapacity();
 		float maxInt = IronManEnergy.maxIntegrity(s.suitId());
-		float ef = cap <= 0f ? 0f : IronManUiLayout.clamp01(s.energy() / cap);
+		float ef = cap <= 0f ? 0f : IronManUiLayout.clamp01(s.shownCharge() / cap);
 		float inf = maxInt <= 0f ? 0f : IronManUiLayout.clamp01(s.integrity() / maxInt);
 		String head = Component.translatable(s.autoDefending() ? "hud.projecthero.ironman.sentry_auto" : "hud.projecthero.ironman.sentry",
 				s.modeLabel()).getString();
-		if (!s.powered()) {
+		if (s.off() || s.broken()) { // v0.18.11 (user): switched off
+			head = Component.translatable("hud.projecthero.ironman.sentry_" + (s.broken() ? "broken" : "off")).getString();
+		} else if (!s.powered()) {
 			head = Component.translatable(s.downKind() == com.projecthero.mod.ironman.entity.SentryFall.DESTROYED ? "hud.projecthero.ironman.sentry_destroyed"
 					: s.fallen() ? "hud.projecthero.ironman.sentry_empty" : "hud.projecthero.ironman.sentry_offline").getString();
 		}
@@ -828,10 +831,10 @@ public final class IronManSentryClient {
 		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() || s.waitingOutside() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
 		y += 12;
 		// v0.18.11: the bars in one plate under it, nothing touching
-		int rows = s.eraThree() || worn ? 2 : 1;
+		int rows = s.realCharge() || worn ? 2 : 1;
 		g.fill(x, y, x + w, y + rows * (IronManUiLayout.GAUGE_ROW_H + 1) + 2, 0xB0081018);
 		y += 2;
-		if (s.eraThree() || worn) { // v0.18.11 Era III: a parked suit runs on its real reactor
+		if (s.realCharge() || worn) { // v0.18.11: a parked suit runs on its real reactor
 			IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
 					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);
 			y += IronManUiLayout.GAUGE_ROW_H + 1;

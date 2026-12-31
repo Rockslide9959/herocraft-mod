@@ -740,8 +740,8 @@ public final class CityBuilder {
 				}
 			}
 		}
-		door(7, 1, W - 1, Blocks.IRON_DOOR, Direction.NORTH, false);
-		door(8, 1, W - 1, Blocks.IRON_DOOR, Direction.NORTH, true);
+		door(7, 1, W - 1, Blocks.DARK_OAK_DOOR, Direction.NORTH, false);
+		door(8, 1, W - 1, Blocks.DARK_OAK_DOOR, Direction.NORTH, true);
 		for (int x = 2; x <= 13; x++) {
 			for (int z = W; z <= W + 2; z++) {
 				set(x, 5, z, slab(Blocks.SMOOTH_QUARTZ_SLAB, false));
@@ -752,8 +752,7 @@ public final class CityBuilder {
 		fill(5, 1, 8, 10, 1, 8, Blocks.SMOOTH_QUARTZ);
 		fill(5, 2, 8, 10, 2, 8, slab(Blocks.SMOOTH_QUARTZ_SLAB, false));
 		fill(6, 1, 3, 9, 5, 5, Blocks.POLISHED_ANDESITE);
-		door(7, 1, 6, Blocks.IRON_DOOR, Direction.NORTH, false);
-		door(8, 1, 6, Blocks.IRON_DOOR, Direction.NORTH, true);
+		fill(7, 1, 6, 8, 2, 6, Blocks.IRON_BLOCK); // the lift's shut doors
 		set(2, 1, 13, Blocks.POTTED_FERN);
 		set(13, 1, 13, Blocks.POTTED_FERN);
 		set(2, 1, 2, Blocks.POTTED_FERN);
@@ -993,7 +992,8 @@ public final class CityBuilder {
 					if (s == Side.S && pier && y < 13 && !(u == 10 || u == 15)) {
 						face(s, 0, 0, W, D, u, y, 1, st(Blocks.POLISHED_ANDESITE));
 					}
-					if (!pier && (bu == 2 || bu == 3) && (y == 1 || y == 9)) {
+					boolean way = s == Side.S && y == 1 && (u == 12 || u == 13); // the sills under the windows, but not across the doors
+					if (!pier && !way && (bu == 2 || bu == 3) && (y == 1 || y == 9)) {
 						face(s, 0, 0, W, D, u, y, 1, stair(Blocks.POLISHED_ANDESITE_STAIRS, s.in, true));
 					}
 				}
@@ -1304,8 +1304,8 @@ public final class CityBuilder {
 				set(x, y, D - 1, Blocks.GLASS_PANE);
 			}
 		}
-		door(10, 1, D - 1, Blocks.IRON_DOOR, Direction.NORTH, false);
-		door(12, 1, D - 1, Blocks.IRON_DOOR, Direction.NORTH, true);
+		door(10, 1, D - 1, Blocks.BIRCH_DOOR, Direction.NORTH, false);
+		door(12, 1, D - 1, Blocks.BIRCH_DOOR, Direction.NORTH, true);
 		for (int x = 5; x <= 17; x++) {
 			for (int z = D; z <= D + 5; z++) {
 				set(x, 4, z, slab(Blocks.SMOOTH_QUARTZ_SLAB, false));
@@ -2589,7 +2589,7 @@ public final class CityBuilder {
 				set(x, y, D - 1, trap(Blocks.IRON_TRAPDOOR, Direction.NORTH, false, true));
 			}
 		}
-		door(12, 1, D - 1, Blocks.IRON_DOOR, Direction.NORTH, false);
+		door(12, 1, D - 1, Blocks.SPRUCE_DOOR, Direction.NORTH, false);
 		for (int x = 14; x <= 18; x++) {
 			set(x, 2, D - 1, Blocks.GLASS_PANE);
 			set(x, 3, D - 1, Blocks.GLASS_PANE);

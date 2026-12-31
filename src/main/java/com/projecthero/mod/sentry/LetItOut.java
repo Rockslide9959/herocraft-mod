@@ -55,7 +55,6 @@ public final class LetItOut {
 		n.letOutTrialStart = now;
 		n.calming = false;
 		n.beamStart = 0L;
-		n.gripTarget = -1;
 		Sentry.save(p, n);
 		Sentry.sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.0f, 0.8f);
 		Sentry.say(p, "message.projecthero.sentry.trial_start", ChatFormatting.DARK_GRAY);

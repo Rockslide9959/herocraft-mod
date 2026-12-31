@@ -104,8 +104,7 @@ public class HeroToughnessGameTests implements FabricGameTest {
 		cut(helper, rider(helper), HeroToughness.DAMAGE_TAKEN_FACTOR, "Ghost Rider");
 		cut(helper, vision(helper), HeroToughness.DAMAGE_TAKEN_FACTOR, "Vision");
 		cut(helper, fate(helper, true), HeroToughness.DAMAGE_TAKEN_FACTOR, "Doctor Fate");
-		// the Surfer already had more: 90% off, kept
-		cut(helper, surfer(helper), 0.10f, "Silver Surfer");
+		cut(helper, surfer(helper), HeroToughness.DAMAGE_TAKEN_FACTOR, "Silver Surfer");
 		helper.assertTrue(Math.abs(HeroToughness.DAMAGE_TAKEN_FACTOR - com.projecthero.mod.power.ThorPassives.DAMAGE_TAKEN_FACTOR) < 1.0e-6f,
 				"the same 20% as Thor");
 		helper.succeed();
@@ -272,8 +271,8 @@ public class HeroToughnessGameTests implements FabricGameTest {
 			float t = taken(p, p.damageSources().generic(), 10f);
 			helper.assertTrue(Math.abs(t - HeroToughness.DAMAGE_TAKEN_FACTOR) < EPS, p.getScoreboardName() + ": takes 0.2 of a hit, took " + t);
 		}
-		// the Surfer's 90% was the user's own v0.17.1 pick: kept
-		cut(helper, surfer(helper), 0.10f, "Silver Surfer");
+		// v0.18.11 (user): the Surfer too (was 90% off)
+		cut(helper, surfer(helper), HeroToughness.DAMAGE_TAKEN_FACTOR, "Silver Surfer");
 		helper.succeed();
 	}
 

@@ -636,7 +636,7 @@ public final class SilverSurferAbilities {
 		sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);
 	}
 
-	/** v0.18.8: the damage hook tells the barrier what it just soaked (the hit as it came in, before the 90% cut). */
+	/** v0.18.8: the damage hook tells the barrier what it just soaked (the hit as it came in, before the 80% cut). */
 	public static void noteSoak(ServerPlayer p, float raw) {
 		if (raw > 0f) {
 			BARRIER_SOAK.merge(p.getUUID(), raw, Float::sum);

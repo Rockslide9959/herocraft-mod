@@ -72,6 +72,23 @@ public final class BossThreat {
 	}
 
 	private static final int NEVER = -1_000_000;
+	/** Everything that runs such a table (weak: nothing here keeps a boss or its world alive). */
+	private static final java.util.Set<Mob> KEEPERS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+	/** v0.18.11: does {@code mob} choose its target through a table like this? Then nothing else should set it. */
+	public static boolean keeps(Mob mob) {
+		return KEEPERS.contains(mob);
+	}
+
+	/** {@code ServerStateReset}. */
+	public static void clearSessionState() {
+		KEEPERS.clear();
+	}
+
+	/** v0.18.11: nothing {@code who} did counts any more. */
+	public void forget(LivingEntity who) {
+		entries.remove(who.getId());
+	}
 
 	private final Mob boss;
 	private final Map<Integer, Entry> entries = new HashMap<>();
@@ -262,6 +279,8 @@ public final class BossThreat {
 			return null; // re-think as soon as the attack in flight is over
 		}
 		lastThinkTick = now;
+		KEEPERS.add(boss);
+		com.projecthero.mod.ironman.entity.SentryGuard.draw(this, boss); // v0.18.11: Iron Man suits guarding somebody
 		return applyNow();
 	}
 

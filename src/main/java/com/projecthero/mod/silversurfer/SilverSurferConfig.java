@@ -171,12 +171,13 @@ public final class SilverSurferConfig {
 	/** A single hit never takes more than this fraction of a boss's max health. */
 	public static final float BOSS_MAX_FRACTION_PER_HIT = 0.08f;
 
-	/** Regeneration I is kept topped up to at least this many ticks. */
+	/** Regeneration is topped up to {@link #REGEN_TICKS} once it runs below this: 50 ticks apart, so Regeneration I heals on its normal beat. */
 	public static final int REGEN_REFRESH = 60;
-	/** v0.17.1 (user): Regeneration II (amplifier 1; was I). */
-	public static final int REGEN_AMPLIFIER = 1;
-	/** v0.17.1 (user): he takes 90% less damage from everything that still reaches him. */
-	public static final float DAMAGE_TAKEN = 0.10f;
+	public static final int REGEN_TICKS = REGEN_REFRESH + 50;
+	/** v0.18.11 (user: "lower his regen to regen 1 all the time"): Regeneration I (amplifier 0; was II since v0.17.1). */
+	public static final int REGEN_AMPLIFIER = 0;
+	/** v0.18.11 (user: "lower his damage shrug to 80%"): the same cut as the other S-tier powers (was 90% since v0.17.1). */
+	public static final float DAMAGE_TAKEN = com.projecthero.mod.combat.HeroToughness.DAMAGE_TAKEN_FACTOR;
 	/** v0.18.8: +14 melee (was +10). */
 	public static final double MELEE_BONUS = 14.0;
 }

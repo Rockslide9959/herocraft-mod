@@ -40,6 +40,9 @@ public final class City {
 		CityBlocks.initialize();
 		CityTrades.initialize();
 		CityLocator.initialize();
+		CityDoorFixes.initialize();
+		com.projecthero.mod.city.metro.Metro.initialize(); // v0.18.11: the trains
+		com.projecthero.mod.city.cars.CityCars.initialize(); // and cars
 		PayloadTypeRegistry.playS2C().register(CityBuilderMarkPayload.TYPE, CityBuilderMarkPayload.CODEC);
 		REPAIR_RULE = GameRuleRegistry.register(REPAIR_RULE_NAME, GameRules.Category.UPDATES, GameRuleFactory.createBooleanRule(true));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -83,6 +86,8 @@ public final class City {
 		com.projecthero.mod.city.lair.Lairs.clearSessionState();
 		com.projecthero.mod.city.attack.CityAttacks.clearSessionState();
 		CityLocator.clearSessionState();
+		CityDoorFixes.clearSessionState();
+		com.projecthero.mod.city.metro.Metro.clearSessionState();
 		CityBlueprint.clearSessionState();
 		CityDamageTracker.clearSessionState();
 		CityRepair.clearSessionState();

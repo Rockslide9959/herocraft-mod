@@ -216,7 +216,6 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		Pad one = Pad.of(h, p, 60, 60), two = Pad.of(h, p, 60, 130);
 		put(p, one.pos().offset(-3, 0, -3));
 		IronManSentryEntity s = EraThreeTestKit.park(h, p);
-		Vec3 post = s.position();
 		one.rack("mark_6");
 		two.rack("mark_vii");
 		put(p, two.pos().offset(0, 0, 3));
@@ -244,7 +243,7 @@ public class IronManHousePartyGameTests implements FabricGameTest {
 		h.succeedWhen(() -> {
 			h.assertTrue(all[0], "all three with them: " + theirs(p).stream().map(x -> x.suitId() + " " + (int) x.distanceTo(p)).toList());
 			h.assertTrue(one.be().isFull() && two.be().isFull(), "two on their racks again");
-			h.assertTrue(theirs(p).size() == 1 && s.position().distanceTo(post) < 1.5 && s.duty() == null, "the third back at its post, " + s.position().distanceTo(post) + " off");
+			h.assertTrue(theirs(p).size() == 1 && s.distanceTo(p) < 16 && s.duty() == null, "the third on guard where the party was, " + s.distanceTo(p) + " off");
 			s.discard();
 			leave(h, p);
 			one.end();

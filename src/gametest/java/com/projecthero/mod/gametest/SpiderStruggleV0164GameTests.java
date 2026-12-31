@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class SpiderStruggleV0164GameTests implements FabricGameTest {
 
-	/** A survival mock player in a wall-pinned cocoon (permanent, and no web is needed to hold it). */
+	/** A survival mock player in a wall-pinned cocoon (no web is needed to hold it; v0.18.11: a player's opens by itself after playerCocoonTicks, 10 s). */
 	private static ServerPlayer cocooned(GameTestHelper helper) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
@@ -52,11 +52,11 @@ public class SpiderStruggleV0164GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 340)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 220)
 	public void slowPressesNeverBreakOut(GameTestHelper helper) {
 		ServerPlayer p = cocooned(helper);
-		schedule(helper, p, 5, 64, true); // 4 a second for 16 s
-		helper.runAfterDelay(321, () -> {
+		schedule(helper, p, 5, 36, true); // 4 a second for 9 s
+		helper.runAfterDelay(185, () -> {
 			helper.assertTrue(SpiderWrap.isWrapped(p), "4 presses a second never break out");
 			helper.assertTrue(SpiderStruggle.progress(p) < 0.7f, "and the bar stays well short (" + SpiderStruggle.progress(p) + ")");
 			cleanUp(p);
@@ -67,8 +67,8 @@ public class SpiderStruggleV0164GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 240)
 	public void sameKeySpamNeverBreaksOut(GameTestHelper helper) {
 		ServerPlayer p = cocooned(helper);
-		schedule(helper, p, 1, 200, false); // A A A A ... 20 a second
-		helper.runAfterDelay(202, () -> {
+		schedule(helper, p, 1, 180, false); // A A A A ... 20 a second
+		helper.runAfterDelay(185, () -> {
 			helper.assertTrue(SpiderWrap.isWrapped(p), "mashing one key never breaks out");
 			helper.assertTrue(SpiderStruggle.progress(p) < 0.1f, "it fills nothing (" + SpiderStruggle.progress(p) + ")");
 			cleanUp(p);

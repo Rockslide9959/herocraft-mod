@@ -334,7 +334,8 @@ final class Homes {
 			Room[] r = f == 0 ? new Room[] {Room.LIVING, Room.KITCHEN, Room.STORE, Room.STUDY} : new Room[] {Room.BEDROOM, Room.KIDS, Room.BATH, Room.BEDROOM};
 			if (f == 0) {
 				k.entrance(hx, b.z2(), true, k.st.door);
-				k.doorway(b.x1() + 2, 1, b.z1(), N, k.st.door, false);
+				boolean wall = CityLook.since(CityLook.DOORS) && hx - 1 == b.x1() + 2; // (it used to open onto the hall's wall)
+				k.doorway(b.x1() + (wall ? 1 : 2), 1, b.z1(), N, k.st.door, false);
 			}
 			k.furnish(r[0], b.x1() + 1, mz + 1, hx - 2, b.z2() - 1, y + 1, y + 3);
 			k.furnish(r[1], hx + 3, mz + 1, b.x2() - 1, b.z2() - 1, y + 1, y + 3);
@@ -437,7 +438,8 @@ final class Homes {
 			if (f == 0) {
 				int ex = mirror ? b.x1() + 3 : b.x2() - 4;
 				k.entrance(ex, b.z2(), true, k.st.door);
-				k.doorway(c.x1() + 3, 1, c.z1(), N, k.st.door, false);
+				boolean wall = CityLook.since(CityLook.DOORS) && sx - 1 == c.x1() + 3;
+				k.doorway(c.x1() + (wall ? 2 : 3), 1, c.z1(), N, k.st.door, false);
 				k.furnish(Room.LIVING, c.x1() + 1, mz + 1, sx, c.z2() - 1, 1, 4);
 				k.furnish(Room.RESTAURANT, sx + 1, mz + 1, c.x2() - 1, c.z2() - 1, 1, 4);
 				k.furnish(Room.STUDY, c.x1() + 1, c.z1() + 1, sx - 2, mz - 1, 1, 4);

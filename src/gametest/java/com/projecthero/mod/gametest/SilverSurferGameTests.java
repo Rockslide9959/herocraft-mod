@@ -254,7 +254,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		p.hurt(p.damageSources().inWall(), 4f);
 		helper.assertTrue(p.getHealth() == hp, "no drowning or suffocation");
 		SilverSurfer.tick(p);
-		helper.assertTrue(p.hasEffect(MobEffects.REGENERATION), "Regeneration II"); // v0.17.1
+		helper.assertTrue(p.hasEffect(MobEffects.REGENERATION), "Regeneration");
 		helper.succeed();
 	}
 
@@ -294,7 +294,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.17.1 (user): 90% less damage, no armour, +10 melee, Regeneration II. */
+	/** v0.17.1 (user): no armour, a melee bonus; v0.18.11 (user): 80% less damage (was 90%) and Regeneration I (was II), all the time. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void powerCosmicArmourRules(GameTestHelper helper) {
 		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
@@ -306,12 +306,17 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.assertTrue(p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) >= 1.0 + SilverSurferConfig.MELEE_BONUS - 0.01,
 				"the melee bonus");
 		net.minecraft.world.effect.MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
-		helper.assertTrue(regen != null && regen.getAmplifier() == 1, "Regeneration II");
+		helper.assertTrue(regen != null && regen.getAmplifier() == 0, "Regeneration I");
+		p.removeEffect(MobEffects.REGENERATION);
 		p.setHealth(20f);
 		p.invulnerableTime = 0;
 		p.hurt(helper.getLevel().damageSources().generic(), 10f);
-		helper.assertTrue(Math.abs((20f - p.getHealth()) - 1f) < 0.05f, "a 10-damage hit takes 1, took " + (20f - p.getHealth()));
-		helper.succeed();
+		helper.assertTrue(Math.abs((20f - p.getHealth()) - 2f) < 0.05f, "a 10-damage hit takes 2, took " + (20f - p.getHealth()));
+		helper.runAfterDelay(2, () -> { // (his tick runs once a game tick)
+			SilverSurfer.tick(p);
+			helper.assertTrue(p.hasEffect(MobEffects.REGENERATION), "all the time: it comes straight back");
+			helper.succeed();
+		});
 	}
 
 	// ================================================================ v0.18.8 revamp
@@ -473,7 +478,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 4.0, 100);
 		SilverSurferAbilities.raiseBarrier(p);
 		p.hurt(helper.getLevel().damageSources().mobAttack(z), 6f);
-		// the hit as it came in (difficulty may have scaled the 6) = what the barrier lost / the 90% cut
+		// the hit as it came in (difficulty may have scaled the 6) = what the barrier lost / the share he takes
 		float raw = (SilverSurferConfig.BARRIER_HP - SilverSurfer.state(p).barrierHp) / SilverSurferConfig.DAMAGE_TAKEN;
 		float blast = SilverSurferAbilities.barrierBlastDamage(p);
 		helper.assertTrue(raw >= 5.9f && Math.abs(blast - raw) < 0.05f, "it soaked the hit as it came in: " + blast + " vs " + raw);
@@ -486,7 +491,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		p.invulnerableTime = 0;
 		p.setAttached(SilverSurferAttachments.STATE, withReadyBarrier(SilverSurfer.state(p)));
 		SilverSurferAbilities.raiseBarrier(p);
-		p.hurt(helper.getLevel().damageSources().mobAttack(z), 200f);
+		p.hurt(helper.getLevel().damageSources().mobAttack(z), 100f); // (20 of its 40 points, 30 on Hard: v0.18.11, his cut is 80%)
 		helper.assertTrue(SilverSurferAbilities.barrierBlastDamage(p) == SilverSurferConfig.BARRIER_BLAST_MAX, "capped at 30");
 		helper.succeed();
 	}
