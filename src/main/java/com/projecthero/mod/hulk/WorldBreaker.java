@@ -25,11 +25,11 @@ import org.joml.Vector3f;
  * or some kind of debuff i dont want this power to be spammed and be too op".
  *
  * <ul>
- *   <li><b>Activation:</b> H as the Hulk at 100 rage (instead of trying to change back), in control (not changing, dying or
+ *   <li><b>Activation:</b> H as the Hulk at 100 rage or more (instead of trying to change back), in control (not changing, dying or
  *       rampaging), off cooldown. A roar, a shockwave ({@code activationRadius} / {@code activationDamage}), screen shake and
  *       a burst of gamma.</li>
  *   <li><b>While it runs</b> ({@code durationTicks}, 30 s): he grows to {@code heightBlocks} (10) -- as far as there is room
- *       ({@code Hulk#tickScale}); rage stays pinned at 100; every hit he deals x{@code damageMultiplier} on top of the rage
+ *       ({@code Hulk#tickScale}); rage never drops below 100; every hit he deals x{@code damageMultiplier} on top of the rage
  *       bonus ({@link Hulk#damageMultiplier}); every move's area x{@link #aoe} and its blocks / craters x{@link #destruction}
  *       (read by HulkAbilities / HulkGrab / HulkCombat.crater / HulkEarthWall / the boulder). H does nothing.</li>
  *   <li><b>Burnout</b> when it ends ({@code burnoutTicks}, 60 s): rage drops to 0 (he shrinks back to 3.5 blocks), rage can't
@@ -83,7 +83,7 @@ public final class WorldBreaker {
 			return false;
 		}
 		long now = player.level().getGameTime();
-		return s.rage >= HulkConfig.RAGE_MAX - 1.0e-3f && !s.worldBreaker(now) && !s.burnout(now) && s.moves.wbReadyAt <= now
+		return s.rage >= HulkConfig.RAGE_FULL - 1.0e-3f && !s.worldBreaker(now) && !s.burnout(now) && s.moves.wbReadyAt <= now
 				&& !s.dying() && !s.rampaging(now) && !Hulk.changing(s, now);
 	}
 
@@ -136,7 +136,7 @@ public final class WorldBreaker {
 		n.moves.wbStartedAt = now;
 		n.moves.wbUntil = now + Math.max(20, cfg.durationTicks);
 		n.moves.wbBurnoutUntil = 0L;
-		n.rage = HulkConfig.RAGE_MAX;
+		n.rage = Math.max(n.rage, HulkConfig.RAGE_FULL);
 		n.animId = HulkState.ANIM_ROAR;
 		n.animStart = now;
 		Hulk.save(player, n);
@@ -167,7 +167,6 @@ public final class WorldBreaker {
 		player.displayClientMessage(Component.translatable("message.projecthero.hulk.world_breaker")
 				.withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
 		shout(player);
-		Hulk.applyRageHealth(player, n); // v0.16.4 (user): rage 100 = 3 bars of health at once
 	}
 
 	/** v0.16.4 (user): how far the World Breaker shout reaches (title + roar). */
@@ -246,7 +245,7 @@ public final class WorldBreaker {
 		}
 	}
 
-	/** Every Hulk tick (from {@link Hulk#tick}): time it out, pin rage at 100, the veins' glow; Burnout keeps rage at 0. */
+	/** Every Hulk tick (from {@link Hulk#tick}): time it out, hold rage at 100 or more, the veins' glow; Burnout keeps rage at 0. */
 	static void tick(ServerPlayer player, long now) {
 		HulkState s = Hulk.state(player);
 		if (s.moves.wbUntil != 0L) {
@@ -254,9 +253,9 @@ public final class WorldBreaker {
 				end(player, !s.hulk || s.dying(), s.hulk && !s.dying());
 				return;
 			}
-			if (s.rage < HulkConfig.RAGE_MAX) {
+			if (s.rage < HulkConfig.RAGE_FULL) {
 				HulkState n = s.copy();
-				n.rage = HulkConfig.RAGE_MAX;
+				n.rage = HulkConfig.RAGE_FULL;
 				Hulk.save(player, n);
 			}
 			ServerLevel level = (ServerLevel) player.level();

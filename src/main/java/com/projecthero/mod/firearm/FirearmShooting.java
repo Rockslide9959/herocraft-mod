@@ -89,6 +89,8 @@ public final class FirearmShooting {
 
 		FirearmStack.setMagazine(stack, mag - cost);
 		FirearmStack.setLastFired(stack, now);
+		// v0.18.11 (user): Anti-Gamma Rounds in the other hand make this shot an anti-gamma one
+		boolean antiGamma = com.projecthero.mod.hulk.AntiGamma.useOffhandRound(player);
 
 		boolean aiming = player.getAttachedOrElse(ModAttachments.FIREARM_AIMING, false);
 		ServerLevel level = (ServerLevel) player.level();
@@ -182,6 +184,9 @@ public final class FirearmShooting {
 					target.invulnerableTime = savedInvuln;
 				}
 				FirearmHooks.get().onHit(player, target, headshot);
+				if (antiGamma) {
+					com.projecthero.mod.hulk.AntiGamma.hit(target, player, com.projecthero.mod.hulk.AntiGamma.gunDose(data.id));
+				}
 				if (spec != null && spec.onHit != null) {
 					spec.onHit.accept(target);
 				}
