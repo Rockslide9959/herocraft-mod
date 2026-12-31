@@ -247,6 +247,35 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11: the Mk XVIII drives the virus out; whatever the Mk XVI is in the middle of, all four pieces of it stay his. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theVirusGoneInASplitLeavesTheArmourStanding(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		wear(p);
+		h.assertTrue(ExtremisCall.split(p), "off him");
+		h.runAfterDelay(20, () -> Extremis.remove(p));
+		h.succeedWhen(() -> {
+			h.assertTrue(h.getTick() > 60 && !ExtremisCall.isSplit(p) && !Undersheath.out(p), "over");
+			h.assertTrue(suits(p).size() == 1 && pieces(p) == 4, "it stands there whole: " + pieces(p));
+			suits(p).forEach(net.minecraft.world.entity.Entity::discard);
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
+	public void theVirusGoneWhileItGoesHomeLosesNothing(GameTestHelper h) {
+		ServerPlayer p = tony(h, true);
+		wear(p);
+		h.runAfterDelay(20, () -> SuitMenuOrders.one(p, SUIT, false));
+		h.runAfterDelay(30, () -> Extremis.remove(p));
+		h.succeedWhen(() -> {
+			h.assertTrue(h.getTick() > 60 && !IronManArmor.wearingAnyIronMan(p), "off him");
+			h.assertTrue(pieces(p) == 4, "all four are his: " + pieces(p));
+			suits(p).forEach(net.minecraft.world.entity.Entity::discard);
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void armourSplitNeedsTheVirus(GameTestHelper h) {
 		ServerPlayer p = tony(h, false);

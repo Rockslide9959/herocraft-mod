@@ -21,7 +21,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 (user): the Mk XVIII as it comes out of the Stark Workbench, one lump of living metal instead of four pieces. In the
@@ -51,13 +50,22 @@ public class EndoSymItem extends Item {
 		if (refusal(p) != null) {
 			return false;
 		}
+		List<ItemStack> pieces = pieces();
+		BlockPos bench = BlockPos.findClosestMatch(p.blockPosition(), BENCH_RANGE, 3, b -> p.level().getBlockState(b).is(IronManBlocks.STARK_FABRICATOR)).orElse(null);
+		return bench == null ? EndoSymSuit.born(p, pieces, p.position()) : EndoSymSuit.hatch(p, pieces, bench.immutable());
+	}
+
+	/** Out of the Workbench at {@code bench}, by itself, to its maker. False while it can't. */
+	public static boolean hatch(ServerPlayer p, BlockPos bench) {
+		return refusal(p) == null && EndoSymSuit.hatch(p, pieces(), bench);
+	}
+
+	private static List<ItemStack> pieces() {
 		List<ItemStack> pieces = new ArrayList<>(4);
 		for (int i = 1; i <= 4; i++) {
 			pieces.add(new ItemStack(IronManItems.armor(EndoSymSuit.SUIT, StarkWorkbench.pieceType(i))));
 		}
-		Vec3 from = BlockPos.findClosestMatch(p.blockPosition(), BENCH_RANGE, 3, b -> p.level().getBlockState(b).is(IronManBlocks.STARK_FABRICATOR))
-				.map(b -> Vec3.upFromBottomCenterOf(b, 1)).orElse(p.position());
-		return EndoSymSuit.born(p, pieces, from);
+		return pieces;
 	}
 
 	@Override

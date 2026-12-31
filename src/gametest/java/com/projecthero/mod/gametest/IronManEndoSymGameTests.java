@@ -11,9 +11,12 @@ import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
 import com.projecthero.mod.ironman.ability.era1.EndoSymMoves;
 import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
+import com.projecthero.mod.ironman.endosym.EndoSymClip;
 import com.projecthero.mod.ironman.endosym.EndoSymItem;
 import com.projecthero.mod.ironman.endosym.EndoSymState;
 import com.projecthero.mod.ironman.endosym.EndoSymSuit;
+import com.projecthero.mod.ironman.extremis.Extremis;
+import com.projecthero.mod.ironman.extremis.Undersheath;
 import com.projecthero.mod.ironman.fabricator.FabricationRecipe;
 import com.projecthero.mod.ironman.fabricator.FabricatorRecipes;
 import com.projecthero.mod.ironman.fabricator.PartBook;
@@ -192,6 +195,182 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 			h.assertTrue(IronManEnergy.integrity(p, SUIT) >= 895f, "nothing lost on the way: " + IronManEnergy.integrity(p, SUIT));
 			h.getLevel().getServer().getPlayerList().remove(p);
 		});
+	}
+
+	/** It takes hold of the side it comes from. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void itTakesHoldOfTheSideItComesFrom(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		for (float yaw : new float[] { 0f, 135f }) {
+			p.setYRot(yaw);
+			p.yBodyRot = yaw;
+			net.minecraft.world.phys.Vec3 mid = EndoSymClip.middle(p), ahead = net.minecraft.world.phys.Vec3.directionFromRotation(0f, yaw), right = net.minecraft.world.phys.Vec3.directionFromRotation(0f, yaw + 90f);
+			for (double far : new double[] { 1.5, 6, 30 }) {
+				side(h, p, mid.add(ahead.scale(far)), EndoSymClip.BODY, EndoSymClip.F, "in front: the chest");
+				side(h, p, mid.subtract(ahead.scale(far)), EndoSymClip.BODY, EndoSymClip.B, "behind: the back");
+				side(h, p, mid.add(right.scale(far)), EndoSymClip.RARM, EndoSymClip.R, "right: that arm");
+				side(h, p, mid.subtract(right.scale(far)), EndoSymClip.LARM, EndoSymClip.L, "left: that arm");
+				side(h, p, mid.add(0, far, 0), EndoSymClip.HEAD, EndoSymClip.T, "above: the head");
+				EndoSymClip.Touch under = EndoSymClip.facing(p, mid.add(0, -far, 0));
+				h.assertTrue(under.part() >= EndoSymClip.RLEG && under.face() == EndoSymClip.D, "below: a boot, not " + under);
+			}
+		}
+		done(h, p);
+	}
+
+	private static void side(GameTestHelper h, ServerPlayer p, net.minecraft.world.phys.Vec3 from, int part, int face, String what) {
+		EndoSymClip.Touch t = EndoSymClip.facing(p, from);
+		h.assertTrue(t.part() == part && t.face() == face, what + ", not " + t);
+	}
+
+	private static ItemStack marked(net.minecraft.world.item.Item item) {
+		ItemStack s = new ItemStack(item);
+		s.setDamageValue(7);
+		s.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("mine"));
+		return s;
+	}
+
+	private void newborn(GameTestHelper h, boolean full) {
+		ServerPlayer p = tony(h);
+		BlockPos bench = new BlockPos(3, 2, 5);
+		h.setBlock(bench, IronManBlocks.STARK_FABRICATOR.defaultBlockState());
+		ItemStack[] wore = { marked(net.minecraft.world.item.Items.DIAMOND_HELMET), marked(net.minecraft.world.item.Items.IRON_CHESTPLATE), marked(net.minecraft.world.item.Items.GOLDEN_LEGGINGS), marked(net.minecraft.world.item.Items.LEATHER_BOOTS) };
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], wore[i].copy());
+		}
+		if (full) {
+			for (int i = 0; i < 36; i++) {
+				p.getInventory().items.set(i, new ItemStack(Blocks.STONE, 64));
+			}
+		}
+		h.assertTrue(EndoSymSuit.hatch(p, pieces(), h.absolutePos(bench)), "out it comes");
+		h.assertTrue(EndoSymSuit.home(p) != null && !EndoSymSuit.hatch(p, pieces(), h.absolutePos(bench)), "theirs from now on, and only once");
+		h.succeedWhen(() -> {
+			p.setOnGround(true);
+			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && EndoSymSuit.home(p) == null, "not on yet");
+			for (ItemStack w : wore) {
+				int kept = (int) p.getInventory().items.stream().filter(s -> ItemStack.matches(s, w)).count();
+				int dropped = (int) h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4), e -> ItemStack.matches(e.getItem(), w)).size();
+				h.assertTrue(kept == (full ? 0 : 1) && dropped == (full ? 1 : 0), w + " in the pack " + kept + ", at the feet " + dropped);
+			}
+			h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).forEach(e -> e.discard());
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
+	/** Just made, it goes on over what they wear; that is all in the pack after it, as it was. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400, batch = "endo_sym_born")
+	public void theNewOneTakesThePlaceOfOtherArmour(GameTestHelper h) {
+		newborn(h, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400, batch = "endo_sym_born_full")
+	public void withAFullPackTheOldArmourLiesAtTheirFeet(GameTestHelper h) {
+		newborn(h, true);
+	}
+
+	/** Nobody there when it is done: it waits in the Workbench, also through a save, and comes out when they are back. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300, batch = "endo_sym_wait")
+	public void itWaitsInTheWorkbenchForItsMaker(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		BlockPos rel = new BlockPos(3, 2, 5);
+		StarkFabricatorBlockEntity be = made(h, p, rel);
+		net.minecraft.world.phys.Vec3 here = p.position();
+		p.moveTo(here.x, here.y + 40, here.z);
+		p.setNoGravity(true);
+		h.runAfterDelay(35, () -> {
+			h.assertTrue(EndoSymSuit.home(p) == null && lies(be), "nobody near: it stays in its slot");
+			var registries = h.getLevel().registryAccess();
+			be.loadWithComponents(be.saveWithoutMetadata(registries), registries);
+			h.assertTrue(lies(be), "and is saved there");
+			p.moveTo(here.x, here.y, here.z);
+			h.succeedWhen(() -> {
+				h.assertTrue(EndoSymSuit.home(p) != null && !lies(be), "it comes out by itself");
+				h.getLevel().getServer().getPlayerList().remove(p);
+			});
+		});
+	}
+
+	private static boolean lies(StarkFabricatorBlockEntity be) {
+		for (int o : StarkFabricatorBlockEntity.OUTPUTS) {
+			if (be.getItem(o).is(IronManItems.ENDO_SYM_SUIT)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static StarkFabricatorBlockEntity made(GameTestHelper h, ServerPlayer p, BlockPos rel) {
+		h.setBlock(rel, IronManBlocks.STARK_FABRICATOR.defaultBlockState());
+		StarkFabricatorBlockEntity be = (StarkFabricatorBlockEntity) h.getBlockEntity(rel);
+		be.setItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT, new ItemStack(IronManItems.blueprintFor(SUIT)));
+		for (ItemStack s : new ItemStack[] { new ItemStack(SymbioteHostItems.SYMBIOTE_VIAL_FILLED), new ItemStack(IronManItems.AI_CORE), new ItemStack(ContagionItems.NANITE_SAMPLE, 8) }) {
+			be.insert(s, StarkFabricatorBlockEntity.TRAY);
+		}
+		be.setSelectedPiece(StarkWorkbench.WHOLE_SUIT);
+		var why = be.tryStart(p);
+		h.assertTrue(why == null, "starts: " + (why == null ? "" : why.getString()));
+		for (int t = 0; t < 6 * 60 * 20 && be.running(); t++) {
+			StarkFabricatorBlockEntity.serverTick(h.getLevel(), be.getBlockPos(), h.getLevel().getBlockState(be.getBlockPos()), be);
+		}
+		return be;
+	}
+
+	/** Every time it is worn the Extremis goes, with all it gave; off again it doesn't come back, and a serum is refused and kept while it is on. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void wearingItDrivesOutTheExtremisEveryTime(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		Extremis.give(p);
+		Undersheath.set(p, true);
+		Undersheath.paint(p, 0x3355FF);
+		worn(p);
+		h.assertTrue(!Extremis.has(p) && !Undersheath.out(p) && Undersheath.colour(p) == Undersheath.GOLD, "all of it is gone");
+		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT) && StarkWorkbench.techLevel(TonyStark.state(p)) >= 0, "the suit stays on");
+		ItemStack dose = new ItemStack(IronManItems.EXTREMIS_SERUM);
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dose);
+		p.setOnGround(true);
+		dose.use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+		h.assertTrue("endo_sym".equals(com.projecthero.mod.ironman.extremis.ExtremisSerumItem.refusal(p)) && !Extremis.has(p) && dose.getCount() == 1, "refused in it, the dose is still there");
+		ItemStack[] on = new ItemStack[4];
+		for (int i = 0; i < 4; i++) {
+			on[i] = p.getItemBySlot(SLOTS[i]);
+			p.setItemSlot(SLOTS[i], ItemStack.EMPTY);
+		}
+		worn(p);
+		h.assertTrue(!Extremis.has(p), "taking it off doesn't bring it back");
+		Extremis.give(p);
+		worn(p);
+		h.assertTrue(Extremis.has(p), "taken again it stays while the suit is off");
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], on[i]);
+		}
+		worn(p);
+		h.assertTrue(!Extremis.has(p), "and goes again with the next wear");
+		done(h, p);
+	}
+
+	/** In a fall H picks it before all others, but not with the virus in them. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aFallDoesNotCostTheExtremis(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_HOME, new EndoSymSuit.Home(pieces(), p.level().dimension(), p.position().add(500, 0, 0), 0f));
+		p.getInventory().add(new ItemStack(IronManItems.armor("mark_2", StarkWorkbench.pieceType(1)))); // something else of theirs
+		p.moveTo(p.getX(), p.getY() + 60, p.getZ());
+		p.setOnGround(false);
+		p.setDeltaMovement(0, -1.5, 0);
+		p.fallDistance = 20f;
+		h.assertTrue(com.projecthero.mod.ironman.entity.SentryCatch.falling(p), "falling");
+		h.assertTrue(EndoSymSuit.answers(p), "without the virus it comes");
+		Extremis.give(p);
+		h.assertTrue(!EndoSymSuit.answers(p), "with it the other suits are asked");
+		done(h, p);
+	}
+
+	private static void worn(ServerPlayer p) {
+		for (int i = 0; i < 10; i++) {
+			p.tickCount++;
+			EndoSymSuit.tick(p);
+		}
 	}
 
 	/** Whoever dies in it leaves it standing there, a quarter worse; it is theirs, and in one place only. */

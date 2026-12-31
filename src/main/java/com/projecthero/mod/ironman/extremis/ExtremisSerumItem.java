@@ -26,7 +26,7 @@ public class ExtremisSerumItem extends Item {
 	/** Why he can't take it now (a {@code message.projecthero.extremis.*} suffix), or null. */
 	public static String refusal(ServerPlayer p) {
 		return !TonyStark.hasPower(p) ? "not_stark" : Extremis.has(p) ? "already" : PowersOff.off(p) ? "dampened"
-				: IronManArmor.wornSuitId(p) != null ? "suit_on" : !p.onGround() ? "ground" : null;
+				: com.projecthero.mod.ironman.endosym.EndoSymSuit.touches(p) || com.projecthero.mod.ironman.endosym.EndoSymSuit.coming(p) ? "endo_sym" : IronManArmor.wornSuitId(p) != null ? "suit_on" : !p.onGround() ? "ground" : null;
 	}
 
 	@Override

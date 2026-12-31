@@ -148,6 +148,9 @@ public final class IronManFoldingHelmetClient {
 		if (!IronManFoldingHelmet.folds(setId)) {
 			return false;
 		}
+		if (EndoSymSuit.SUIT.equals(setId) && com.projecthero.mod.client.ironman.nano.EndoSymBuster.on(p)) {
+			return true; // the Hulkbuster Form draws its head itself, from the first moment to the last
+		}
 		float f = IronManAssemblyClient.lift(p, partial);
 		if (f <= 0f || IronManPlates.of(p, partial) != null || com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.active(p)) {
 			return false; // shut, or a suit-up is moving the helmet itself

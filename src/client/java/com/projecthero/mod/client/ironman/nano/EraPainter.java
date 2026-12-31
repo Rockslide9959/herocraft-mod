@@ -42,6 +42,8 @@ final class EraPainter extends NanoPainter {
 	private float[] gold;
 	/** Mk XVIII: this clip's way over the body. */
 	EndoFlow path;
+	/** ... and it is driving the Extremis out of them. */
+	boolean virus;
 
 	EraPainter() {
 		whiteU = EraMesh.WHITE;
@@ -94,9 +96,7 @@ final class EraPainter extends NanoPainter {
 					low[i] *= Math.max(.8, grow[i]);
 				}
 			}
-		} else if (m == 2) { // it stands off the wearer's own clothes, and settles as it ends
-			Arrays.fill(low, .05 + .21 * (1 - NanoRig.sm((t - LONG[2] + .25) / .25)));
-		}
+		} // (user: the Mk XVIII is as thin as the worn suit from its first patch on: both layers stand exactly where the worn ones do)
 		if (pixels) {
 			to = ((EraMesh) out).cells();
 			switch (m) {
@@ -468,6 +468,15 @@ final class EraPainter extends NanoPainter {
 			int q = quarter[i], in = at.in[q], over = at.over[q];
 			double a = s - path.at[i];
 			if (a <= 0) {
+				if (virus && s > .1 && a > -1.1) { // the Extremis under the skin, driven on ahead of the metal
+					double glow = NanoRig.sm((s - .1) / .3) * NanoRig.sm((a + 1.1) / .5) * NanoRig.cl(1.6 * EraSurface.noise(c.u * .9 + c.part * 7 + 20, c.v * .55 + c.f * 5 + 20 + s * 1.2, s * .8 + 20) - .35);
+					if (glow > .04 && s <= path.vein[i]) {
+						int spot = cloth[q] != 0 ? over : in;
+						four(spot, mix(cloth[q] != 0 ? cloth[q] : bare(q), .85f, .2f, .02f, (float) Math.min(.75, glow * .9)));
+						four(spot + LIGHT, abgr((float) (.8 * glow), (float) (.22 * glow), (float) (.02 * glow)));
+						continue;
+					}
+				}
 				if (s > path.vein[i]) {
 					four(cloth[q] != 0 ? over : in, path.pulse(i, s));
 				} else if (cloth[q] != 0) {

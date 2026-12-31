@@ -124,6 +124,9 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	private int waitCheck;
 	/** Who pressed Fabricate: credited with the finished pieces, near or away, online or not. */
 	private UUID starter;
+	/** v0.18.11 (user): whose living Endo-Sym lies finished in an output slot. It crawls out by itself as soon as they are near. */
+	private UUID hatchFor;
+	private static final double HATCH_RANGE = 12;
 	/** Finished pieces (item ids) nobody could be credited with: whoever with the power takes one out gets it. */
 	private final List<String> unclaimed = new ArrayList<>();
 	/** "changes 18": what the operator picked (0 = none, 1 = helmet, 2 = chest, 3 = legs, 4 = boots, 5 = the whole suit). */
@@ -660,6 +663,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	public static void serverTick(Level level, BlockPos pos, BlockState state, StarkFabricatorBlockEntity be) {
 		state = be.claimSideHalf(level, pos, state);
 		be.tickFabrication(level, pos);
+		be.tickHatch(level, pos);
 		be.syncWorkingState(level, pos, state);
 		be.syncHologram(level, pos, level.getBlockState(pos));
 	}
@@ -685,6 +689,33 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		level.setBlock(side, main.setValue(StarkFabricatorBlock.PART, WorkbenchPart.SIDE), Block.UPDATE_ALL);
 		holoDirty = true;
 		return level.getBlockState(pos);
+	}
+
+	/** Safe in its slot until its maker is near, alive and without another; then out it comes (to be taken by hand it is there all the time). */
+	private void tickHatch(Level level, BlockPos pos) {
+		if (hatchFor == null || level.getGameTime() % 10 != 0) {
+			return;
+		}
+		int slot = -1;
+		for (int o : OUTPUTS) {
+			slot = getItem(o).is(com.projecthero.mod.ironman.item.IronManItems.ENDO_SYM_SUIT) ? o : slot;
+		}
+		if (slot < 0) {
+			hatchFor = null;
+			setChanged();
+			return;
+		}
+		if (!(level.getPlayerByUUID(hatchFor) instanceof ServerPlayer p) || p.distanceToSqr(pos.getCenter()) > HATCH_RANGE * HATCH_RANGE
+				|| !com.projecthero.mod.ironman.endosym.EndoSymItem.hatch(p, pos)) {
+			return;
+		}
+		getItem(slot).shrink(1);
+		hatchFor = null;
+		sendNow();
+		setChanged();
+		if (p.containerMenu instanceof StarkFabricatorMenu) {
+			p.closeContainer(); // they should see it
+		}
 	}
 
 	private void tickFabrication(Level level, BlockPos pos) {
@@ -771,6 +802,9 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			if (!vial.isEmpty()) {
 				Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, vial);
 			}
+		}
+		if (out.is(com.projecthero.mod.ironman.item.IronManItems.ENDO_SYM_SUIT)) {
+			hatchFor = starter;
 		}
 		completions++;
 		doneItem = BuiltInRegistries.ITEM.getKey(out.getItem()).toString();
@@ -978,6 +1012,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	 */
 	private void loadJob(CompoundTag tag, HolderLookup.Provider registries) {
 		clearJob();
+		hatchFor = tag.hasUUID("HatchFor") ? tag.getUUID("HatchFor") : null;
 		unclaimed.clear();
 		tag.getList("Unclaimed", Tag.TAG_STRING).forEach(t -> unclaimed.add(t.getAsString()));
 		if (!tag.contains("Job")) {
@@ -1071,6 +1106,9 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		ContainerHelper.saveAllItems(tag, items, registries);
 		tag.putInt("Progress", progress);
 		tag.putInt("MaxProgress", maxProgress);
+		if (hatchFor != null) {
+			tag.putUUID("HatchFor", hatchFor);
+		}
 		if (!unclaimed.isEmpty()) {
 			ListTag list = new ListTag();
 			unclaimed.forEach(s -> list.add(StringTag.valueOf(s)));

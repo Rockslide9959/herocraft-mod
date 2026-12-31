@@ -17,6 +17,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -34,6 +35,10 @@ import net.minecraft.world.phys.Vec3;
 public class EndoSymEntity extends Entity {
 	/** Standing guard; on its way; forming up off its wearer; flowing onto them; pulling itself together (nothing left of it). */
 	public static final int STAND = 0, FLY = 1, FORM = 2, POUR = 3, PUDDLE = 4;
+	/** Letting go of its wearer and flying to where it will stand; crawling out of the Stark Workbench it was made in; looking at its maker. */
+	public static final int LEAVE = 5, CLIMB = 6, LOOK = 7;
+	/** How long those take (half as long off a wearer in a fight), and how much of the first is still on the wearer's arm. */
+	public static final int LEAVE_TICKS = 24, CLIMB_TICKS = 70, LOOK_TICKS = 40;
 	/** Ticks the last of it takes to run onto its wearer, and a strike with its tendrils. */
 	public static final int POUR_TICKS = 14, STRIKE_TICKS = 9;
 	private static final double GUARD = 9.0;
@@ -42,8 +47,14 @@ public class EndoSymEntity extends Entity {
 	private static final EntityDataAccessor<Integer> SPAN = SynchedEntityData.defineId(EndoSymEntity.class, EntityDataSerializers.INT);
 	static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(EndoSymEntity.class, EntityDataSerializers.INT);
 	static final EntityDataAccessor<Integer> TARGET = SynchedEntityData.defineId(EndoSymEntity.class, EntityDataSerializers.INT);
+	/** Where it takes hold of its owner, or lets go of them ({@link EndoSymClip#number}); and the Workbench it comes out of. */
+	private static final EntityDataAccessor<Integer> SPOT = SynchedEntityData.defineId(EndoSymEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<BlockPos> BENCH = SynchedEntityData.defineId(EndoSymEntity.class, EntityDataSerializers.BLOCK_POS);
 
 	UUID owner;
+	/** Just made: it goes to its maker by itself, over whatever they are wearing. */
+	boolean newborn;
+	private float turnedFrom;
 	private EndoSymClip.Touch touch;
 	private List<Vec3> way = List.of();
 	int since;
@@ -96,9 +107,28 @@ public class EndoSymEntity extends Entity {
 		return getEntityData().get(TARGET);
 	}
 
+	/** Where it has hold of its owner, is about to, or lets go of them. */
+	public EndoSymClip.Touch touch() {
+		return EndoSymClip.touch(getEntityData().get(SPOT));
+	}
+
+	void touch(EndoSymClip.Touch t) {
+		touch = t;
+		getEntityData().set(SPOT, EndoSymClip.number(t));
+	}
+
+	/** The Workbench it crawls out of. */
+	public BlockPos bench() {
+		return getEntityData().get(BENCH);
+	}
+
+	void bench(BlockPos pos) {
+		getEntityData().set(BENCH, pos);
+	}
+
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
-		b.define(STATE, STAND).define(SPAN, 0).define(OWNER, -1).define(TARGET, -1);
+		b.define(STATE, STAND).define(SPAN, 0).define(OWNER, -1).define(TARGET, -1).define(SPOT, 1).define(BENCH, BlockPos.ZERO);
 	}
 
 	@Override
@@ -158,6 +188,21 @@ public class EndoSymEntity extends Entity {
 					state(FORM, 40);
 				}
 			}
+			case LEAVE -> {
+				if (tickCount - since >= span() && EndoSymSuit.home(p) != null) {
+					state(STAND, 0);
+				}
+			}
+			case CLIMB -> {
+				if ((tickCount - since) % 11 == 2) {
+					level().playSound(null, getX(), getY(), getZ(), IronManSuitUpSounds.NANO_CRAWL_B, SoundSource.PLAYERS, 0.8f, 0.7f);
+				}
+				if (tickCount - since >= span()) {
+					turnedFrom = getYRot();
+					state(LOOK, LOOK_TICKS);
+				}
+			}
+			case LOOK -> look(p);
 			default -> {
 				if (tickCount - since > span() + 10 && EndoSymSuit.home(p) != null) {
 					state(STAND, 0);
@@ -199,10 +244,32 @@ public class EndoSymEntity extends Entity {
 		return position().add(0, 1.1, 0);
 	}
 
+	/** The way {@code p} is from here (degrees). */
+	public float towards(Vec3 to) {
+		return (float) Math.toDegrees(Math.atan2(-(to.x - getX()), to.z - getZ()));
+	}
+
+	/** It has stood up beside the Workbench: the head finds its maker first (drawn so), then the body turns, and after a moment it goes to them. */
+	private void look(ServerPlayer p) {
+		float k = Mth.clamp((tickCount - since - 11) / 12f, 0f, 1f);
+		setYRot(Mth.rotLerp(k * k * (3 - 2 * k), turnedFrom, towards(p.position())));
+		if (tickCount - since < span()) {
+			return;
+		}
+		if (EndoSymSuit.takes(p, this) && distanceTo(p) < 40) {
+			comeTo();
+			return;
+		}
+		newborn = false;
+		state(STAND, 0);
+		EndoSymSuit.moved(p, this);
+	}
+
 	// ------------------------------------------------------------------ on its way
 
 	void comeTo() {
 		touch = null;
+		setPos(getX(), getY() + (state() == PUDDLE ? 0.3 : 1.1), getZ()); // from now on this is the middle of the mass, not its feet
 		state(FLY, 0);
 		if (level() instanceof ServerLevel l) {
 			l.playSound(null, getX(), getY(), getZ(), IronManSuitUpSounds.NANO_SPREAD_A, SoundSource.PLAYERS, 0.9f, 0.8f);
@@ -210,19 +277,19 @@ public class EndoSymEntity extends Entity {
 	}
 
 	private void fly(ServerLevel level, ServerPlayer p) {
-		if (!EndoSymSuit.canWear(p)) {
+		if (!EndoSymSuit.takes(p, this)) {
 			settle(level, p);
 			return;
 		}
 		int age = tickCount - since;
-		Vec3 here = position();
-		if (touch == null || here.distanceTo(end) > 5) {
-			touch = SentryCatch.falling(p) ? EndoSymClip.BACK : EndoSymClip.nearest(p, here); // (from the back it is at the hands and boots soonest)
-		}
-		Vec3 go = p.getKnownMovement();
-		end = EndoSymClip.at(p, touch).add(go);
-		double far = here.distanceTo(end), pace = go.length(), speed = Math.min(3.4, 1.0 + pace * 1.3 + age * 0.025);
+		Vec3 here = position(), go = p.getKnownMovement();
 		boolean falling = SentryCatch.falling(p);
+		double pace = go.length(), speed = Math.min(3.4, newborn ? 0.1 + age * 0.04 + pace * 1.3 : 0.2 + age * 0.09 + pace * 1.3); // (it gathers way: near by one still sees it fly)
+		if (touch == null || here.distanceTo(end) > speed * 2 + 1.2) { // whichever side of them is towards it, until the last moment
+			touch(falling ? EndoSymClip.BACK : EndoSymClip.facing(p, comingFrom(level, p, here))); // (from the back it is at the hands and boots soonest)
+		}
+		end = EndoSymClip.at(p, touch).add(go);
+		double far = here.distanceTo(end);
 		if (falling) { // the server alone decides: it is on them before they land, however fast they go
 			int left = SentryCatch.ticksToGround(p, 40);
 			speed = Math.max(speed + pace, far / Math.max(1, left - 6));
@@ -265,6 +332,19 @@ public class EndoSymEntity extends Entity {
 		}
 	}
 
+	/** The side it will reach them from: straight from here, or from the last corner of its way round what stands between. */
+	private Vec3 comingFrom(ServerLevel level, ServerPlayer p, Vec3 here) {
+		if (EndoSymPath.clear(level, here, EndoSymClip.middle(p))) {
+			return here;
+		}
+		for (int i = way.size() - 2; i >= step; i--) {
+			if (way.get(i).distanceTo(EndoSymClip.middle(p)) > 1.2) {
+				return way.get(i);
+			}
+		}
+		return here;
+	}
+
 	/** Nobody to flow onto any more: down to the ground, and it stands up there. */
 	private void settle(ServerLevel level, ServerPlayer p) {
 		Vec3 at = position();
@@ -279,6 +359,7 @@ public class EndoSymEntity extends Entity {
 			q.set(p.blockPosition());
 		}
 		moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, getYRot(), 0f);
+		newborn = false;
 		state(FORM, 30);
 		EndoSymSuit.moved(p, this);
 	}

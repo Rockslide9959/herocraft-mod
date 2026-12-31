@@ -235,13 +235,13 @@ public final class EndoSymBuster {
 			q.toe[i] = toe * Math.signum(ahead + .01);
 		}
 		double fwd = reach < .1 ? 0 : along[R] / 12.6 * ahead, sway = Math.cos((way - .27) * Math.PI * 2) * a, sink = .5 + .5 * Math.cos((way * 2 - .17) * Math.PI * 2);
-		q.y = 29 - 3.4 + breath - a * (1.3 + 2.4 * sink) - (p.isCrouching() ? 5 : 0);
+		q.y = 29 - 1 + breath - a * (1.3 + 2.4 * sink) - (p.isCrouching() ? 5 : 0);
 		q.x = -2.3 * sway;
 		q.roll = 2.6 * sway;
 		q.turn = -11 * fwd;
-		q.lean = 9 + breath * 1.5 + a * ahead * (7 + 8 * sprint) + (p.isCrouching() ? 12 : 0);
-		q.arms(R, 6 - 24 * fwd, 19 - 3 * a, 42 + 14 * Math.max(0, -fwd) + breath * 3);
-		q.arms(L, 6 + 24 * fwd, 19 - 3 * a, 42 + 14 * Math.max(0, fwd) + breath * 3);
+		q.lean = 4 + breath * 1.5 + a * ahead * (7 + 8 * sprint) + (p.isCrouching() ? 12 : 0);
+		q.arms(R, 6 - 24 * fwd, 19 - 3 * a, 32 + 20 * Math.max(0, -fwd) + breath * 3);
+		q.arms(L, 6 + 24 * fwd, 19 - 3 * a, 32 + 20 * Math.max(0, fwd) + breath * 3);
 
 		if (m.air > .01) { // off the ground: knees up on the way up, reaching for the ground on the way down
 			double down = NanoRig.cl((p.yo - p.getY()) * 2.2 + .4);
@@ -431,8 +431,8 @@ public final class EndoSymBuster {
 		pose.scale((float) (PX * 16), (float) (PX * 16), (float) (PX * 16));
 		body(rig, stage, t, now, pose, buffers, light, over);
 		pose.popPose();
-		if (hides(p, partial)) {
-			head(p, rig, t, partial, yaw, pose.last(), buffers, light);
+		{
+			head(p, rig, q, t, partial, yaw, pose.last(), buffers, light);
 		}
 		cables(rig, NanoRig.sm((t - 2.9) / .6), now / 20, pose.last(), buffers, light);
 		if (m.fly > .1 && s.big() > 0) {
@@ -481,17 +481,18 @@ public final class EndoSymBuster {
 		}
 	}
 
-	/** The wearer's helmet, sunk between its shoulders and as dark a blue as the rest. */
-	private static void head(Player p, Rig rig, double t, float partial, float yaw, PoseStack.Pose at, MultiBufferSource buffers, int light) {
-		double in = NanoRig.sm((t - 1.75) / .75), sc = rig.scale, big = Mth.lerp(NanoRig.sm((sc - .5) * 2), 1, 1.08);
-		Vec3 c = rig.on(0, 0, Mth.lerp(in, 16, 23.2) / sc, -1.6 * in);
-		double lookY = Mth.clamp(Mth.wrapDegrees(p.getViewYRot(partial) - yaw), -60, 60) * in, lookX = Mth.clamp(p.getViewXRot(partial), -40, 35) * in;
-		double[][] m = mul(rig.turned[0], rot(-lookX * .7, -lookY, 0));
+	/** The wearer's helmet: it leaves their own shoulders with the rising mass, sinks in between the big ones and turns as dark a blue as the rest. */
+	private static void head(Player p, Rig rig, Pose q0, double t, float partial, float yaw, PoseStack.Pose at, MultiBufferSource buffers, int light) {
+		double in = NanoRig.sm((t - 1.75) / .75), off = NanoRig.sm((t - 1) / .9), sc = rig.scale, big = Mth.lerp(off, 1 / .88, 1.08);
+		Vec3 c = new Vec3(0, 28 / .88, 0).lerp(rig.on(0, 0, Mth.lerp(in, 16, 23.2) / sc, -1.6 * in), off);
+		double lookY = Mth.clamp(Mth.wrapDegrees(p.getViewYRot(partial) - yaw), -60, 60), lookX = Mth.clamp(p.getViewXRot(partial), -40, 35);
+		double[][] m = mul(off >= 1 ? rig.turned[0] : mul(rot(0, q0.turn * off, q0.roll * off), rot(-q0.lean * off, 0, 0)), rot(-lookX * Mth.lerp(off, 1, .7), -lookY, 0));
+		int lamps = com.projecthero.mod.client.ironman.endosym.EndoTint.mix(com.projecthero.mod.client.ironman.endosym.EndoTint.lights(p, partial), 0xFFFF2A20, (float) NanoRig.sm((t - 2) / .8));
 		NanoLook look = NanoLook.of(EndoSymSuit.SUIT);
 		NanoRig.Part h = NanoRig.PARTS[NanoRig.HEAD];
 		int k = 255 - (int) (70 * NanoRig.sm((t - 2) / .8)), dark = 0xFF000000 | k - 12 << 16 | k << 8 | Math.min(255, k + 12);
-		for (int pass = 0; pass < 2; pass++) {
-			VertexConsumer to = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(look.texture) : RenderType.eyes(look.glow));
+		for (int pass = 0; pass < 3; pass++) { // the helmet, its lamps in their colour, the glow on top
+			VertexConsumer to = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(look.texture) : pass == 1 ? RenderType.entityCutoutNoCull(look.glow) : RenderType.eyes(look.glow));
 			for (int layer = 0; layer < 2; layer++) {
 				for (int f = 0; f < 6; f++) {
 					Vec3 n = turn(m, EndoSymRenderer.normal(f, new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)));
@@ -499,7 +500,7 @@ public final class EndoSymBuster {
 						int u = i == 1 || i == 2 ? h.fw(f) : 0, v = i >= 2 ? h.fh(f) : 0;
 						double[] q = NanoRig.pos(h, f, u, v, (layer == 0 ? .3 : h.outer()) + pass * .06);
 						Vec3 w = c.add(turn(m, new Vec3(-(q[0] - h.cx()), q[1] - h.cy(), q[2] - h.cz()).scale(big)));
-						EndoSymRenderer.put(to, at, new Vec3(-w.x * PX, w.y * PX, w.z * PX), pass == 0 ? dark : 0xFFFF2A20, (h.texU(f, layer == 1) + u) / 64f, (h.texV(f, layer == 1) + v) / 64f,
+						EndoSymRenderer.put(to, at, new Vec3(-w.x * PX, w.y * PX, w.z * PX), pass == 0 ? dark : pass == 1 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .6f), (h.texU(f, layer == 1) + u) / 64f, (h.texV(f, layer == 1) + v) / 64f,
 								pass == 0 ? light : LightTexture.FULL_BRIGHT, new Vec3(-n.x, n.y, n.z));
 					}
 				}

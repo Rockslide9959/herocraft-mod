@@ -98,6 +98,23 @@ public final class Extremis {
 		p.setAttached(ModAttachments.TONY_STARK_STATE, s);
 	}
 
+	/** The virus is driven out of him (he puts the living Mk XVIII on): all it gave him goes, his suits stay his, and a new serum works again. */
+	public static void remove(ServerPlayer p) {
+		if (!has(p)) {
+			return;
+		}
+		TonyStarkState s = TonyStark.state(p).copy();
+		s.extremis = false;
+		s.abilityReadyAt.remove(SUIT + "/" + CUT);
+		p.setAttached(ModAttachments.TONY_STARK_STATE, s);
+		p.removeAttached(Undersheath.STATE); // (its plating goes with the next tick; a split, a mind link and calls under way end there too)
+		p.removeAttached(Undersheath.COLOUR);
+		MobEffectInstance now = p.getEffect(MobEffects.REGENERATION);
+		if (now != null && now.getAmplifier() == 0 && !now.isVisible() && !now.showIcon() && now.getDuration() <= REGEN_TICKS) {
+			p.removeEffect(MobEffects.REGENERATION);
+		}
+	}
+
 	/** {@code IronManDamage}, outgoing. */
 	public static float outgoing(ServerPlayer p) {
 		return SUIT.equals(IronManArmor.wornSuitId(p)) && active(p) ? DAMAGE : 1f;

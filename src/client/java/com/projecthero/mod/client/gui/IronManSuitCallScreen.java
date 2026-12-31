@@ -327,6 +327,9 @@ public final class IronManSuitCallScreen extends Screen {
 				: abroad ? Component.translatable("screen.projecthero.suit_call.abroad_way_" + over.live.way(), com.projecthero.mod.server.ServerRulesText.dim(net.minecraft.resources.ResourceLocation.parse(over.live.where())), Math.max(0, over.live.cost())) // v0.18.11 (user): what it takes, before the click
 				: !over.available() && !over.worn() ? Component.translatable("screen.projecthero.suit_call.why_long." + over.live.why())
 				: Component.translatable("screen.projecthero.suit_call.hint" + (over.worn() ? over.canGoHome() ? "_worn" : "_worn_stays" : wornSuitId() != null ? over.canGoHome() ? "_swap_home" : "_swap" : over.canGoHome() ? "_home" : ""));
+		if (on == null && over != null && over.available() && !over.worn() && com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT.equals(over.suitId())) {
+			line = Component.translatable("screen.projecthero.suit_call.no_extremis").append(" · ").append(line);
+		}
 		String hint = IronManGui.fit(font, line.getString(), width - 12);
 		int col = abroad ? IronManGui.GOLD : IronManGui.TEXT;
 		if (said != null && said != saidBefore) { // what the last click came to

@@ -167,6 +167,7 @@ final class NanoBody {
 				p.begin(to, s.eye, slim, at, down, far, lens);
 				if (era) {
 					ERA_PAINTER.path = look.mark == 18 ? of.path() : null;
+					ERA_PAINTER.virus = look.mark == 18 && of.endo != null && of.endo.virus();
 					ERA_PAINTER.draw(picture);
 				} else {
 					p.draw();

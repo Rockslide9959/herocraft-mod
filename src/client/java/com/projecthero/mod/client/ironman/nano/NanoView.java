@@ -533,6 +533,9 @@ public final class NanoView {
 
 	/** After every other pose: the hand to the chest, the arms opening for the nanotech to pass, the head up as the helmet shuts. */
 	public static void pose(Player p, HumanoidModel<?> model) {
+		if (EndoSymBuster.on(p)) {
+			model.head.visible = model.hat.visible = false; // the big form carries it up with it
+		}
 		NanoShow c = NanoShow.of(p);
 		if (!c.active()) {
 			return;

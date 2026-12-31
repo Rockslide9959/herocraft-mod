@@ -2145,7 +2145,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			for (String part : parts.split(",")) {
 				k = switch (part) {
 					case "endoothers" -> endoOthers(mc, k);
+					case "endolamps" -> endoLamps(mc, k);
 					case "endobench" -> endoBench(mc, k);
+					case "endosame" -> endoSame(mc, k);
+					case "endodirs" -> endoDirs(mc, k);
+					case "endovirus" -> endoVirus(mc, k);
 					case "endosuit" -> endoSuit(mc, k);
 					case "endolife" -> endoLife(mc, k);
 					case "endocatch" -> endoCatch(mc, k);
@@ -2544,6 +2548,139 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		server(mc, p -> es(p, "off " + com.projecthero.mod.ironman.endosym.EndoSymSuit.flowOff(p)));
 	}
 
+	/** The suit stands at {@code at} and he wears nothing. */
+	private static void esPlace(ServerPlayer p, Vec3 at) {
+		var e = com.projecthero.mod.ironman.endosym.EndoSymSuit.body(p);
+		if (e != null) {
+			e.discard();
+		}
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_CLIP, com.projecthero.mod.ironman.endosym.EndoSymClip.IDLE);
+		List<ItemStack> on = new java.util.ArrayList<>();
+		for (int i = 0; i < 4; i++) {
+			on.add(new ItemStack(IronManItems.armor("mark_18", TYPES[i])));
+			p.setItemSlot(SLOTS[i], ItemStack.EMPTY);
+		}
+		TonyStark.setActiveSuit(p, "");
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_HOME, new com.projecthero.mod.ironman.endosym.EndoSymSuit.Home(on, p.level().dimension(), at, 180f));
+	}
+
+	/** The last moment of flowing on, the worn suit, the first moment of flowing off and the standing suit, from the front, the side and the back. */
+	private static int endoSame(Minecraft mc, int t) {
+		String[] names = { "front", "side", "back" };
+		Vec3[] cams = { b(0, 1.15, -2.7), b(2.7, 1.15, 0), b(0, 1.15, 2.7) };
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+		});
+		t += 30;
+		for (int c = 0; c < 3; c++) {
+			int k = c;
+			at(t, () -> cam(cams[k], b(0, .95, 0)));
+			int[] way = { 1, 1, 1, 0, -1 }, gone = { 900, 1500, 1990, 0, 0 };
+			String[] what = { "on_45", "on_75", "on_last", "worn", "off_first" };
+			for (int m = 0; m < 5; m++) {
+				int n = m;
+				at(t + 6, () -> server(mc, p -> p.setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_CLIP, way[n] == 0 ? com.projecthero.mod.ironman.endosym.EndoSymClip.IDLE
+						: new com.projecthero.mod.ironman.endosym.EndoSymClip(way[n], p.level().getGameTime() - gone[n], 2000, false, com.projecthero.mod.ironman.endosym.EndoSymClip.BACK, 5, false))));
+				at(t + 13, () -> shot(mc, "same_" + names[k] + "_" + n + "_" + what[n]));
+				at(t + 14, () -> server(mc, p -> p.setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_CLIP, com.projecthero.mod.ironman.endosym.EndoSymClip.IDLE)));
+				t += 12;
+			}
+			t += 6;
+		}
+		at(t, () -> server(mc, p -> {
+			esPlace(p, b(0, 0, 0));
+			Vec3 away = b(0, 0, 9);
+			p.connection.teleport(away.x, away.y, away.z, 180f, 0f);
+		}));
+		for (int c = 0; c < 3; c++) {
+			int k = c;
+			at(t + 30 + 5 * k, () -> cam(cams[k], b(0, .95, 0)));
+			at(t + 33 + 5 * k, () -> shot(mc, "same_" + names[k] + "_5_standing"));
+		}
+		return t + 50;
+	}
+
+	/** Called from six sides: which part it takes hold of. */
+	private static int endoDirs(Minecraft mc, int t) {
+		String[] names = { "front", "back", "left", "right", "above", "below" };
+		Vec3[] from = { new Vec3(0, 0, -6), new Vec3(0, 0, 6), new Vec3(-6, 0, 0), new Vec3(6, 0, 0), new Vec3(0, 7, 0), new Vec3(0, 0, 0) };
+		for (int c = 0; c < 6; c++) {
+			int k = c, up = c == 5 ? 5 : 0;
+			at(t, () -> {
+				label = "The suit is: " + names[k];
+				mobs(mc, false);
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				cam(b(k == 3 ? -3.4 : 3.4, 2.3 + up, k == 1 ? 3.6 : -3.6), b(0, (k == 4 ? 1.8 : k == 5 ? .3 : 1.0) + up, 0));
+				if (k == 5) {
+					cmd(mc, "fill " + (base.getX() - 1) + " " + (base.getY() + 4) + " " + (base.getZ() - 1) + " " + (base.getX() + 1) + " " + (base.getY() + 4) + " " + (base.getZ() + 1) + " glass");
+				}
+				if (k == 4) {
+					cmd(mc, "setblock " + base.getX() + " " + (base.getY() + 6) + " " + base.getZ() + " barrier");
+				}
+			});
+			at(t + 4, () -> server(mc, p -> {
+				home(p);
+				if (k == 5) {
+					Vec3 a = b(0, 5, 0);
+					p.connection.teleport(a.x, a.y, a.z, 180f, 0f);
+				}
+				esPlace(p, b(0, 0, 0).add(from[k]));
+			}));
+			at(t + 30, () -> {
+				if (k == 4) {
+					cmd(mc, "setblock " + base.getX() + " " + (base.getY() + 6) + " " + base.getZ() + " air");
+				}
+				record("dir_" + names[k], 1);
+			});
+			at(t + 34, () -> esCall(mc));
+			at(t + 60, () -> server(mc, p -> System.out.println("[HARNESS] ES from " + names[k] + " takes " + com.projecthero.mod.ironman.endosym.EndoSymClip.of(p).touch())));
+			at(t + 122, () -> rec = null);
+			t += 126;
+		}
+		at(t, () -> {
+			label = "";
+			cmd(mc, "fill " + (base.getX() - 1) + " " + (base.getY() + 4) + " " + (base.getZ() - 1) + " " + (base.getX() + 1) + " " + (base.getY() + 4) + " " + (base.getZ() + 1) + " air");
+			server(mc, EraFourFilmHarness::home);
+		});
+		return t + 20;
+	}
+
+	/** It goes onto somebody with the Extremis in them. */
+	private static int endoVirus(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "With Extremis in the body";
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(1.5, 1.7, -2.6), b(0, 1.0, 0));
+			server(mc, p -> {
+				home(p);
+				esPlace(p, b(-4, 0, 0));
+				com.projecthero.mod.ironman.extremis.Extremis.give(p);
+				es(p, "virus " + com.projecthero.mod.ironman.extremis.Extremis.has(p));
+			});
+		});
+		at(t + 28, () -> {
+			cmd(mc, "tick rate 5");
+			slowN = 0;
+			slowStep = 0;
+			slow = new File(out, "virus");
+			slow.mkdirs();
+		});
+		at(t + 32, () -> esCall(mc));
+		at(t + 125, () -> {
+			slow = null;
+			cmd(mc, "tick rate 20");
+			server(mc, p -> es(p, "virus " + com.projecthero.mod.ironman.extremis.Extremis.has(p)));
+		});
+		return t + 135;
+	}
+
 	/** Off (stands beside him) and on again, outside, in first person and by H with the hood. */
 	private static int endoSuit(Minecraft mc, int t) {
 		for (int pass = 0; pass < 2; pass++) {
@@ -2553,8 +2690,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				mobs(mc, false);
 				mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
 				inside = first;
-				lockPitch = first ? 20f : 0f;
-				cam(b(1.9, 1.7, -3.4), b(0.5, 0.95, 0));
+				lockPitch = 0f; // level, as the other suits were filmed
+				cam(b(0.9, 1.5, -4.1), b(0.8, 0.95, 0));
 				server(mc, p -> {
 					home(p);
 					wear(p);
@@ -2568,7 +2705,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				slow.mkdirs();
 			});
 			at(t + 55, () -> {
-				label = "Flows off and stands beside you";
+				label = "Hold H";
 				esOff(mc);
 			});
 			at(t + 150, () -> {
@@ -2607,7 +2744,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				home(p);
 				wear(p);
 			});
-			cam(b(9.5, 3.4, -14), b(0, 1.2, -14));
+			cam(b(12.5, 4, -14.5), b(0, 1.2, -14.5));
 		});
 		at(t + 20, () -> esOff(mc));
 		String[] wall = { "oak_door[half=lower,facing=south]", "glass_pane", "oak_leaves[persistent=true]", "stone_slab" };
@@ -2629,7 +2766,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				Vec3 far = b(0, 0, -24);
 				p.connection.teleport(far.x, far.y, far.z, 0f, 0f);
 			});
-			cam(b(9.5, 3.4, -14), b(0, 1.2, -14));
+			cam(b(12.5, 4, -14.5), b(0, 1.2, -14.5));
 			inside = false;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		});
@@ -2674,8 +2811,16 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				TonyStark.setActiveSuit(p, "");
 				p.removeAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_HOME);
 				p.getInventory().clearContent();
-				desk[0] = base.offset(0, 0, -2);
-				p.serverLevel().setBlockAndUpdate(desk[0], com.projecthero.mod.ironman.IronManBlocks.STARK_FABRICATOR.defaultBlockState());
+				Vec3 aside = b(0, 0, 1.6);
+				p.connection.teleport(aside.x, aside.y, aside.z, 180f, 0f);
+				net.minecraft.world.item.Item[] old = { net.minecraft.world.item.Items.DIAMOND_HELMET, net.minecraft.world.item.Items.DIAMOND_CHESTPLATE, net.minecraft.world.item.Items.DIAMOND_LEGGINGS, net.minecraft.world.item.Items.DIAMOND_BOOTS };
+				for (int i = 0; i < 4; i++) {
+					p.setItemSlot(SLOTS[i], new ItemStack(old[i]));
+				}
+				desk[0] = base.offset(0, 0, -3);
+				var facing = com.projecthero.mod.ironman.IronManBlocks.STARK_FABRICATOR.defaultBlockState().setValue(com.projecthero.mod.ironman.fabricator.StarkFabricatorBlock.FACING, net.minecraft.core.Direction.SOUTH);
+				p.serverLevel().setBlockAndUpdate(desk[0], facing);
+				facing.getBlock().setPlacedBy(p.serverLevel(), desk[0], facing, p, ItemStack.EMPTY);
 				for (int i = 1; i <= 4; i++) { // the Mk XVII first
 					TonyStark.recordSuitPiece(p, "mark_17", com.projecthero.mod.ironman.fabricator.StarkWorkbench.pieceType(i));
 				}
@@ -2710,34 +2855,25 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 70, () -> shot(mc, "bench_half"));
 		at(t + 72, () -> mc.player.closeContainer());
 		at(t + 85, () -> shot(mc, "bench_hologram"));
-		at(t + 88, () -> server(mc, p -> {
-			var be = (com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity) p.level().getBlockEntity(desk[0]);
-			for (int i = 0; i < 3700; i++) {
-				com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity.serverTick(p.level(), desk[0], p.level().getBlockState(desk[0]), be);
-			}
-			p.openMenu(be);
-		}));
-		at(t + 105, () -> shot(mc, "bench_done"));
-		at(t + 107, () -> {
-			for (var s : mc.player.containerMenu.slots) {
-				if (s.getItem().is(IronManItems.ENDO_SYM_SUIT)) {
-					mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, s.index, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
-					break;
-				}
-			}
-			mc.player.closeContainer();
-			cam(b(3.8, 2.2, -3.2), b(0.8, 1.0, -0.6));
+		at(t + 86, () -> {
+			cam(b(4.4, 2.4, 0.6), b(0.3, 1.0, -0.9));
 			record("bench", 1);
 		});
-		at(t + 185, () -> {
+		at(t + 88, () -> server(mc, p -> {
+			var be = (com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity) p.level().getBlockEntity(desk[0]);
+			for (int i = 0; i < 3700 && be.running(); i++) {
+				com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity.serverTick(p.level(), desk[0], p.level().getBlockState(desk[0]), be);
+			}
+		}));
+		at(t + 320, () -> {
 			rec = null;
-			server(mc, p -> es(p, "born, items left " + p.getInventory().countItem(IronManItems.ENDO_SYM_SUIT)));
+			server(mc, p -> es(p, "born, diamond pieces in the pack " + p.getInventory().items.stream().filter(s -> s.getItem() instanceof net.minecraft.world.item.ArmorItem).count()));
 			server(mc, p -> {
 				p.serverLevel().removeBlock(desk[0], false);
 				p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(12)).forEach(e -> e.discard());
 			});
 		});
-		return t + 195;
+		return t + 330;
 	}
 
 	/** Two other players, slim and wide arms: taken hold of at the head and at a leg. */
@@ -2759,7 +2895,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			for (int i = 0; i < 2; i++) {
 				var touch = i == 0 ? new com.projecthero.mod.ironman.endosym.EndoSymClip.Touch(0, 4, 4f, 4f) : new com.projecthero.mod.ironman.endosym.EndoSymClip.Touch(4, 1, 2f, 6f);
 				OTHERS.get(i).setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_CLIP,
-						new com.projecthero.mod.ironman.endosym.EndoSymClip(1, mc.level.getGameTime() + 10, 72, false, touch, 7 + i));
+						new com.projecthero.mod.ironman.endosym.EndoSymClip(1, mc.level.getGameTime() + 10, 72, false, touch, 7 + i, false));
 			}
 		});
 		at(t + 125, () -> {
@@ -2768,6 +2904,36 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			server(mc, EraFourFilmHarness::home);
 		});
 		return t + 130;
+	}
+
+	/** Its lamps: calm, in a fight, from behind, and in the dark. */
+	private static int endoLamps(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+			cam(b(0.9, 1.6, -2.3), b(0, 1.15, 0));
+		});
+		at(t + 200, () -> shot(mc, "lamps_calm"));
+		at(t + 202, () -> cam(b(1.6, 1.7, 2.0), b(0, 1.15, 0)));
+		at(t + 212, () -> shot(mc, "lamps_calm_back"));
+		at(t + 214, () -> {
+			cam(b(0.9, 1.6, -2.3), b(0, 1.15, 0));
+			record("lamps", 1);
+		});
+		at(t + 234, () -> server(mc, p -> p.hurt(p.damageSources().lightningBolt(), 6f)));
+		at(t + 280, () -> shot(mc, "lamps_fight"));
+		at(t + 290, () -> cmd(mc, "time set midnight"));
+		at(t + 310, () -> shot(mc, "lamps_night"));
+		at(t + 312, () -> {
+			rec = null;
+			cmd(mc, "time set noon");
+		});
+		return t + 320;
 	}
 
 	private static int endoCatch(Minecraft mc, int t) {
@@ -2852,6 +3018,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		});
 		t = move(mc, t, "V  Hulkbuster Form", ArmourySpec.W_ES_BUSTER, V, false, 2, 100, side, look);
 		at(t, () -> {
+			label = "Stands still";
+			cam(b(0, 1.55, -5.2), b(0, 1.5, 0));
+		});
+		at(t + 14, () -> shot(mc, "buster_front"));
+		at(t + 16, () -> cam(b(5.2, 1.55, 0), b(0, 1.5, 0)));
+		at(t + 30, () -> shot(mc, "buster_side"));
+		t += 32;
+		at(t, () -> {
 			mobs(mc, false, 0, -3.2, 1.5, -3.6);
 			cam(b(5.6, 2.8, -1.2), b(0, 1.5, -1.2));
 			label = "Punches";
@@ -2911,13 +3085,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	private static int endoCost(Minecraft mc, int t) {
 		at(t, () -> {
 			costing = true;
+			mc.options.hideGui = true; // the living suit counts as worn all along: its HUD would be measured, the old way has none until the end
 			mobs(mc, false);
 			mc.options.framerateLimit().set(260);
 			mc.options.enableVsync().set(false);
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
 		});
-		for (int round = 0; round < 4; round++) {
+		for (int round = 0; round < 5; round++) {
 			boolean first = round == 0;
 			at(t, () -> {
 				suit = "mark_18";
@@ -2964,6 +3139,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 		at(t, () -> {
 			costing = false;
+			mc.options.hideGui = false;
+			suit = "mark_18"; // the scenes after this one
 			COST.forEach((n, l) -> {
 				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
 				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %-14s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f slowest1%% %.2f worst %.1f", n, a.length,

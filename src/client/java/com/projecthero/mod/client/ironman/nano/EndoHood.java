@@ -85,7 +85,9 @@ final class EndoHood extends RenderLayer<AbstractClientPlayer, PlayerModel<Abstr
 		getParentModel().head.translateAndRotate(pose);
 		int over = LivingEntityRenderer.getOverlayCoords(p, 0f);
 		box(buffers.getBuffer(RenderType.entityCutoutNoCull(id("seen", n))), pose.last(), light, over, -1);
-		box(buffers.getBuffer(RenderType.eyes(id("lit", n))), pose.last(), 0xF000F0, over, EndoTint.lights(p, partial));
+		int lamps = EndoTint.lights(p, partial);
+		box(buffers.getBuffer(RenderType.entityCutoutNoCull(id("lit", n))), pose.last(), 0xF000F0, over, lamps);
+		box(buffers.getBuffer(RenderType.eyes(id("lit", n))), pose.last(), 0xF000F0, over, EndoTint.mix(0xFF000000, lamps, .6f));
 		double g = Math.sin(Math.PI * f);
 		if (f < 1f && g > .1) {
 			VertexConsumer to = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));

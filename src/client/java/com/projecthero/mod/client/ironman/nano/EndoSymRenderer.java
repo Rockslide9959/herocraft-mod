@@ -98,6 +98,9 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 				puddle(at, buffers, light, (1 - NanoRig.sm((k - .5) / .5)) * NanoRig.sm(k / .15) * 11, e.tickCount + partial);
 				stream(e, k, partial, at, buffers, light);
 			}
+			case EndoSymEntity.LEAVE -> leaving(e, partial, NanoRig.cl(age / Math.max(1, e.span())), at, buffers, light);
+			case EndoSymEntity.CLIMB -> climbing(e, partial, age, at, buffers, light);
+			case EndoSymEntity.LOOK -> standing(e, yaw, 0, at, buffers, light, partial, 0);
 			case EndoSymEntity.PUDDLE -> puddle(at, buffers, light, 9 + Math.sin(age * .06), e.tickCount + partial);
 			default -> standing(e, yaw, 0, at, buffers, light, partial, 0);
 		}
@@ -113,34 +116,44 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 			return;
 		}
 		double a = Math.toRadians(yaw), t = (e.tickCount + partial) / 20.0;
-		Vec3 right = new Vec3(-Math.cos(a), 0, -Math.sin(a)), up = new Vec3(0, 1, 0), back = new Vec3(Math.sin(a), 0, -Math.cos(a));
+		Vec3 right = new Vec3(-Math.cos(a), 0, -Math.sin(a)), up = new Vec3(0, 1, 0), back = new Vec3(Math.sin(a), 0, -Math.cos(a)), rightH = right, backH = back;
+		if (e.state() == EndoSymEntity.LOOK && e.level().getEntity(e.ownerEntityId()) instanceof Player p) { // the head finds them first, the body follows
+			double k = NanoRig.sm((e.tickCount - e.began + partial - 2) / 9), turn = Mth.clamp(Mth.wrapDegrees(e.towards(p.getPosition(partial)) - yaw), -80, 80) * k, h = Math.toRadians(yaw + turn);
+			rightH = new Vec3(-Math.cos(h), 0, -Math.sin(h));
+			backH = new Vec3(Math.sin(h), 0, -Math.cos(h));
+		}
 		VertexConsumer to = buffers.getBuffer(RenderType.entityCutoutNoCull(id(frame)));
-		double breath = Math.sin(t * 1.9) * .05;
+		double breath = .03 + Math.sin(t * 1.9) * .03; // (both layers as far out as on a wearer, so it is the same suit on and off)
 		for (int layer = 0; layer < 2; layer++) {
 			for (NanoRig.Part p : NanoRig.PARTS) {
-				double out = (layer == 0 ? .02 : p.outer()) + (p.id() == NanoRig.BODY ? breath + .05 : breath * .5 + .03);
+				boolean head = p.id() == NanoRig.HEAD;
+				Vec3 rx = head ? rightH : right, bz = head ? backH : back;
+				double out = (layer == 0 ? .05 : p.outer()) + (p.id() == NanoRig.BODY ? breath : 0);
 				double lean = p.id() == NanoRig.RARM ? .9 : p.id() == NanoRig.LARM ? -.9 : 0;
 				for (int f = 0; f < 6; f++) {
-					Vec3 n = normal(f, right, up, back);
+					Vec3 n = normal(f, rx, up, bz);
 					for (int i = 0; i < 4; i++) {
 						int u = i == 1 || i == 2 ? p.fw(f) : 0, v = i >= 2 ? p.fh(f) : 0;
 						double[] q = NanoRig.pos(p, f, u, v, out);
 						double swing = lean * (p.py() - q[1]) / 10;
-						put(to, at, right.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(back.scale(q[2] * PX)), -1, (p.texU(f, layer == 1) + u) / 64f, (p.texV(f, layer == 1) + v) / 64f, light, n);
+						put(to, at, rx.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(bz.scale(q[2] * PX)), -1, (p.texU(f, layer == 1) + u) / 64f, (p.texV(f, layer == 1) + v) / 64f, light, n);
 					}
 				}
 			}
 		}
 		if (forming == 0) {
-			VertexConsumer glow = buffers.getBuffer(RenderType.eyes(NanoLook.of(EndoSymSuit.SUIT).glow));
+			int lamps = silver || e.targetEntityId() >= 0 ? 0xFFFF2A20 : -1;
+			for (int pass = 0; pass < 2; pass++) // painted in their colour first, then the glow on top
 			for (NanoRig.Part p : NanoRig.PARTS) {
+				VertexConsumer glow = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(NanoLook.of(EndoSymSuit.SUIT).glow) : RenderType.eyes(NanoLook.of(EndoSymSuit.SUIT).glow));
 				for (int layer = 0; layer < 2; layer++) {
 					for (int f = 0; f < 4; f++) {
 						for (int i = 0; i < 4; i++) {
 							int u = i == 1 || i == 2 ? p.fw(f) : 0, v = i >= 2 ? p.fh(f) : 0;
-							double[] q = NanoRig.pos(p, f, u, v, (layer == 0 ? .02 : p.outer()) + .11);
+							double[] q = NanoRig.pos(p, f, u, v, (layer == 0 ? .05 : p.outer()) + .08 + pass * .04);
+							Vec3 rx = p.id() == NanoRig.HEAD ? rightH : right, bz = p.id() == NanoRig.HEAD ? backH : back;
 							double swing = (p.id() == NanoRig.RARM ? .9 : p.id() == NanoRig.LARM ? -.9 : 0) * (p.py() - q[1]) / 10;
-							put(glow, at, right.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(back.scale(q[2] * PX)), silver || e.targetEntityId() >= 0 ? 0xFFFF2A20 : -1,
+							put(glow, at, rx.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(bz.scale(q[2] * PX)), pass == 0 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .6f),
 									(p.texU(f, layer == 1) + u) / 64f, (p.texV(f, layer == 1) + v) / 64f, LightTexture.FULL_BRIGHT, up);
 						}
 					}
@@ -296,7 +309,7 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 		}
 		Entity owner = e.level().getEntity(e.ownerEntityId());
 		if (owner instanceof Player p) { // the first of it reaches out and takes hold
-			Vec3 goal = p.getPosition(partial).add(0, p.getBbHeight() * .6, 0).subtract(here);
+			Vec3 goal = EndoSymClip.at(p, e.touch()).subtract(p.position()).add(p.getPosition(partial)).subtract(here);
 			double g = pour ? 1 - NanoRig.sm(age / 12) : NanoRig.sm((3.2 - goal.length()) / 2.2);
 			for (int q = 0; g > .03 && q < 9; q++) {
 				double a = q / 9.0 * 6.28;
@@ -304,6 +317,165 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 				curve(Vec3.ZERO, mid, hold, g, t);
 				tube(metal, at, 16, .45 * PX, .35, q % 4 == 0, light);
 			}
+		}
+	}
+
+	// ---------------------------------------------------------------- over from somewhere, and up
+
+	/** A smooth line through points, by the share of its length. */
+	private static final class Line {
+		final List<Vec3> at = new ArrayList<>();
+		final List<Double> along = new ArrayList<>();
+
+		Line(Vec3... p) {
+			for (int i = 0; i < p.length - 1; i++) {
+				Vec3 a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
+				for (int j = 0; j < 12; j++) {
+					double u = j / 12.0, uu = u * u, u3 = uu * u;
+					add(b.scale(2).add(c.subtract(a).scale(u)).add(a.scale(2).subtract(b.scale(5)).add(c.scale(4)).subtract(d).scale(uu))
+							.add(b.scale(3).subtract(a).subtract(c.scale(3)).add(d).scale(u3)).scale(.5));
+				}
+			}
+			add(p[p.length - 1]);
+		}
+
+		private void add(Vec3 v) {
+			along.add(at.isEmpty() ? 0.0 : along.get(along.size() - 1) + v.distanceTo(at.get(at.size() - 1)));
+			at.add(v);
+		}
+
+		double length() {
+			return along.get(along.size() - 1);
+		}
+
+		Vec3 at(double share) {
+			double w = NanoRig.cl(share) * length();
+			int i = 1;
+			while (i < at.size() - 1 && along.get(i) < w) {
+				i++;
+			}
+			double a = along.get(i - 1), b = along.get(i);
+			return at.get(i - 1).lerp(at.get(i), b - a < 1.0e-6 ? 0 : NanoRig.cl((w - a) / (b - a)));
+		}
+	}
+
+	/** The approved film of Sentry Mode, in its seconds: it let go of the wearer at {@link #TOUCH} and is all standing at {@link #STOOD}, which lies before that: the film runs backwards. */
+	private static final double TOUCH = 1.15, STOOD = .35, FREE = 1.95;
+
+	/** How far slice or tendril {@code behind} still is from where it stands, at the film's second {@code s}: 0 there, 1 where it comes from. */
+	private static double away(double behind, double s) {
+		double u = (s - STOOD - behind * .32) / (TOUCH - STOOD + behind * .3);
+		return u <= 0 ? 0 : Math.pow(u, 1.35);
+	}
+
+	/** Off its wearer's arm: strands pull out of it, the mass gathers on them, lets go, flies over and stands up, feet first. Nothing is on the ground before it. */
+	private void leaving(EndoSymEntity e, float partial, double k, PoseStack.Pose at, MultiBufferSource buffers, int light) {
+		if (!(e.level().getEntity(e.ownerEntityId()) instanceof Player p)) {
+			return;
+		}
+		double s = Mth.lerp(k, FREE, STOOD);
+		Vec3 from = EndoSymClip.at(p, e.touch()).subtract(p.position()).add(p.getPosition(partial)).subtract(e.getPosition(partial)), stand = new Vec3(0, 20 * PX, 0);
+		Line way = new Line(stand, stand.lerp(from, .1).add(0, 3 * PX, 0), stand.lerp(from, .58).add(0, 4.6 * PX, 0), from);
+		mass(e, way, s, partial, at, buffers, light);
+		double g = NanoRig.sm((s - .87) / .26) * (1 - NanoRig.sm((s - 1.5) / .45));
+		if (g > .02 && !far(e)) { // the last of it lets go of him
+			VertexConsumer metal = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+			Vec3 back = way.at(.9).subtract(from), out = back.lengthSqr() < 1.0e-6 ? new Vec3(0, 1, 0) : back.normalize();
+			double t = (e.tickCount + partial) / 20.0;
+			for (int q = 0; q < 9; q++) {
+				double a = q / 9.0 * 6.28;
+				Vec3 hold = from.add(Math.sin(a) * .23, Math.cos(a) * .23, Math.sin(a + 2) * .18), first = away(.05, s) < .97 ? way.at(away(.05, s)) : from.add(out.scale((3 + NanoRig.hash(q, 1, 1, 1) * 7) * PX)),
+						mid = first.lerp(hold, .5).add(Math.sin(a) * .4, Math.cos(a) * .4, 0);
+				curve(hold, mid, first, g, t);
+				tube(metal, at, 16, .45 * PX, .5, q % 4 == 0, light);
+			}
+		}
+	}
+
+	/** Out of the machine that made it: tendrils feel over the edge first, then it pulls itself out in heaves, and stands up. */
+	private void climbing(EndoSymEntity e, float partial, double age, PoseStack.Pose at, MultiBufferSource buffers, int light) {
+		var state = e.level().getBlockState(e.bench());
+		Vec3 here = e.getPosition(partial), desk = (state.is(com.projecthero.mod.ironman.IronManBlocks.STARK_FABRICATOR)
+				? com.projecthero.mod.ironman.fabricator.StarkFabricatorBlock.deskCentre(state, e.bench()) : Vec3.upFromBottomCenterOf(e.bench(), .9)).subtract(here);
+		double t = (e.tickCount + partial) / 20.0, k = NanoRig.cl((age - 20) / (e.span() - 22.0)), heave = NanoRig.cl(k + .028 * Math.sin(k * Math.PI * 8));
+		Vec3 flat = new Vec3(desk.x, 0, desk.z), dir = flat.lengthSqr() < .01 ? new Vec3(1, 0, 0) : flat.normalize(), rim = dir.scale(Math.max(.2, flat.length() - .58)).add(0, desk.y, 0), side = new Vec3(-dir.z, 0, dir.x);
+		Vec3 stand = new Vec3(0, 20 * PX, 0);
+		if (k > 0) {
+			mass(e, new Line(stand, stand.lerp(rim, .45).add(0, -.12, 0), rim.add(0, .2, 0), desk.add(0, .22, 0), desk.add(0, -.12, 0)), Mth.lerp(heave, 1.5, STOOD), partial, at, buffers, light);
+		}
+		if (far(e)) {
+			return;
+		}
+		VertexConsumer metal = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		for (int q = 0; q < 9; q++) { // seven take hold of the edge, two stand up and look about
+			double r = NanoRig.hash(q, 5, 2, 7), g = NanoRig.sm((age - q * 1.6) / 11) * (1 - NanoRig.sm((age - e.span() * .72 - q) / 10)), w = (q - 3) * .15;
+			if (g < .03) {
+				continue;
+			}
+			Vec3 root = desk.add(side.scale(w * .35)).add(0, -.06, 0);
+			if (q < 7) {
+				Vec3 edge = rim.add(side.scale(w)).add(0, .1 + .1 * r, 0), tip = rim.add(side.scale(w * 1.25)).subtract(dir.scale(.1)).add(0, -.2 - .3 * r, 0);
+				curve(root, edge.scale(2).subtract(root.lerp(tip, .5)), tip, g, t);
+			} else {
+				Vec3 tip = desk.add(side.scale((q - 7.5) * .9 + .15 * Math.sin(t * 3 + q))).add(0, .75 + .1 * Math.sin(t * 4 + q), 0).subtract(dir.scale(.25 * Math.sin(t * 2.2 + q)));
+				curve(root, desk.add(side.scale((q - 7.5) * .3)).add(0, .6, 0), tip, g, t);
+			}
+			tube(metal, at, 16, (.75 + .3 * r) * PX, .4, q % 3 == 0, light);
+		}
+	}
+
+	/** All its slices at the film's second {@code s} on the way from the end of {@code way} to where it stands, and the tendrils that go before it. */
+	private void mass(EndoSymEntity e, Line way, double s, float partial, PoseStack.Pose at, MultiBufferSource buffers, int light) {
+		int live = (int) (e.tickCount / 2) % LIVE;
+		if (!ready(live)) {
+			return;
+		}
+		double t = (e.tickCount + partial) / 20.0, yaw = Math.toRadians(e.getViewYRot(partial)), tall = Mth.clamp(way.length() / PX * .062, 1.5, 3.6);
+		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw)), up = new Vec3(0, 1, 0), back = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
+		VertexConsumer to = buffers.getBuffer(RenderType.entityCutoutNoCull(id(live)));
+		for (Slice c : SLICES) {
+			double u = away(c.behind, s);
+			if (u >= 1.02) {
+				continue;
+			}
+			double b = NanoRig.sm(u / .16), pour = 1 - NanoRig.sm((u - .9) / .12), small = Mth.lerp(pour, .25, 1);
+			Vec3 stood = right.scale(c.part.cx() * PX).add(0, c.y * PX, 0).add(back.scale(c.part.cz() * PX)), q = stood, x = right, y = up, z = back;
+			double hx = c.part.w() / 2.0 + c.part.outer(), hy = 1.02, hz = c.part.d() / 2.0 + c.part.outer();
+			if (b > 0) {
+				Vec3 fy = way.at(Math.max(0, u - .012)).subtract(way.at(Math.min(1, u + .012)));
+				fy = fy.lengthSqr() < 1.0e-7 ? up : fy.normalize();
+				Vec3 fz = Math.abs(fy.y) > .9 ? back : up, fx = fy.cross(fz.subtract(fy.scale(fz.dot(fy))).normalize());
+				fz = fx.cross(fy);
+				double sway = Math.sin(t * 9 + c.y * .5 + c.id) * 1.5, spread = (c.part.id() == NanoRig.HEAD ? 1 : .85) * small;
+				Vec3 fly = way.at(u).add(fx.scale((c.part.cx() * spread + sway * .6) * PX)).add(fz.scale(Math.cos(t * 8 + c.id * 1.3) * 1.3 * PX));
+				q = stood.lerp(fly, b);
+				x = blend(right, fx, b);
+				y = blend(up, fy, b);
+				z = blend(back, fz, b);
+				hx = hx * Mth.lerp(b, 1, .62 + .5 * EraSurface.noise(c.id + 20, t * 4 + 20, 21)) * small;
+				hz = hz * Mth.lerp(b, 1, .7 + .6 * EraSurface.noise(c.id + 20, t * 4 + 20, 27)) * small;
+				hy = Mth.lerp(b, 1.02, tall) * small;
+			}
+			slice(to, at, c, q, x.scale(hx * PX), y.scale(hy * PX), z.scale(hz * PX), light);
+		}
+		if (far(e)) {
+			return;
+		}
+		VertexConsumer metal = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		for (int q = 0; q < 18; q++) {
+			double u = away(.05 + NanoRig.hash(q, 1, 3, 3) * .85, s), a0 = NanoRig.hash(q, 2, 3, 9) * 6.28, len = (9 + NanoRig.hash(q, 3, 3, 3) * 17) * PX / Math.max(.4, way.length()), r0 = 2.5 + NanoRig.hash(q, 4, 3, 1) * 4.5;
+			if (u <= .02 || u >= 1.1) {
+				continue;
+			}
+			double g = NanoRig.sm((u - .02) / .1) * (1 - NanoRig.sm((u - .95) / .15));
+			for (int i = 0; i <= KNOTS; i++) {
+				double v = i / (double) KNOTS, w = Math.max(0, u - v * len * g), r = r0 * (.35 + v * 1.25) * (1 - .8 * NanoRig.sm((w - .85) / .15)) * PX, a = a0 + v * 2.4 + Math.sin(t * 5 + q) * .5;
+				Vec3 c = way.at(w);
+				line[i][0] = c.x + Math.sin(a) * r * .8;
+				line[i][1] = c.y + Math.cos(a) * r;
+				line[i][2] = c.z + Math.sin(a + 1.7) * r;
+			}
+			tube(metal, at, KNOTS, .62 * PX * Mth.lerp(g, .3, 1), .3, q % 4 == 0, light);
 		}
 	}
 
@@ -502,7 +674,7 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 
 	@Override
 	public boolean shouldRender(EndoSymEntity e, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
-		return e.state() == EndoSymEntity.FLY || e.state() == EndoSymEntity.POUR ? frustum.isVisible(e.getBoundingBox().inflate(5)) : super.shouldRender(e, frustum, x, y, z);
+		return e.state() != EndoSymEntity.STAND && e.state() != EndoSymEntity.PUDDLE ? frustum.isVisible(e.getBoundingBox().inflate(5)) : super.shouldRender(e, frustum, x, y, z);
 	}
 
 	/** Client tick with one of them near: the pictures, and those its owner's suit-up will need. */

@@ -134,8 +134,14 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		tint = "mark_18".equals(item.armorSetId()) ? com.projecthero.mod.client.ironman.endosym.EndoTint.lights(wearer, tint) : tint; // v0.18.11: red in a fight
 		// v0.16.7 (user) Era II fold polish: the Mk IX's lights are ORANGE. The flash passes are additive, so stacking its
 		// orange mask three more times saturated it to yellow-white -- its extra passes add red / a little green only.
+		boolean living = "mark_18".equals(item.armorSetId());
 		int flashTint = ORANGE_GLOW.contains(item.armorSetId()) && tint == 0xFFFFFFFF ? 0xFFFF5000 : tint;
 		try {
+			if (living) { // light added to its pale blue lamps stays pale: they are first painted over in their colour of the moment, so red is red
+				RenderType solid = RenderType.armorCutoutNoCull(mask);
+				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, solid, bufferSource.getBuffer(solid), partialTick, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
+				tint = com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, tint, .6f);
+			}
 			for (int i = 0; i < passes; i++) {
 				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, glow, bufferSource.getBuffer(glow),
 						partialTick, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, i == 0 ? tint : flashTint);

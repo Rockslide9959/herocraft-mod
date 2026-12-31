@@ -11,9 +11,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11 Mk XVIII: the living suit flowing onto its wearer ({@code dir} +1) or off them (-1), as every viewer is told it. Nobody is sent a
  * picture: from where it touched them and {@code seed} each viewer works out for itself when which pixel of the skin turns to metal
- * (client {@code EndoFlow}), so all of them see the same. {@code done}: the armour has changed places, only the last ripple is left.
+ * (client {@code EndoFlow}), so all of them see the same. {@code done}: the armour has changed places, only the last ripple is left. {@code virus}:
+ * it drives the Extremis out of them.
  */
-public record EndoSymClip(int dir, long start, int ticks, boolean done, Touch touch, int seed) {
+public record EndoSymClip(int dir, long start, int ticks, boolean done, Touch touch, int seed, boolean virus) {
 	/** The rig's numbers for the parts and faces ({@code NanoRig}). */
 	public static final int HEAD = 0, BODY = 1, RARM = 2, LARM = 3, RLEG = 4, LLEG = 5;
 	public static final int R = 0, F = 1, L = 2, B = 3, T = 4, D = 5;
@@ -23,10 +24,10 @@ public record EndoSymClip(int dir, long start, int ticks, boolean done, Touch to
 	}
 
 	public static final Touch BACK = new Touch(BODY, B, 4f, 3f);
-	public static final EndoSymClip IDLE = new EndoSymClip(0, 0L, 0, true, BACK, 0);
+	public static final EndoSymClip IDLE = new EndoSymClip(0, 0L, 0, true, BACK, 0, false);
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, EndoSymClip> STREAM_CODEC = StreamCodec.of((buf, c) -> {
-		buf.writeByte(c.dir + 1 | (c.done ? 4 : 0));
+		buf.writeByte(c.dir + 1 | (c.done ? 4 : 0) | (c.virus ? 8 : 0));
 		if (c.dir != 0) {
 			buf.writeVarLong(c.start);
 			buf.writeVarInt(c.ticks);
@@ -42,7 +43,7 @@ public record EndoSymClip(int dir, long start, int ticks, boolean done, Touch to
 		}
 		long start = buf.readVarLong();
 		int ticks = buf.readVarInt(), spot = buf.readByte();
-		return new EndoSymClip(dir, start, ticks, (b & 4) != 0, new Touch(Mth.clamp(spot >> 3, 0, 5), Mth.clamp(spot & 7, 0, 5), buf.readFloat(), buf.readFloat()), buf.readByte());
+		return new EndoSymClip(dir, start, ticks, (b & 4) != 0, new Touch(Mth.clamp(spot >> 3, 0, 5), Mth.clamp(spot & 7, 0, 5), buf.readFloat(), buf.readFloat()), buf.readByte(), (b & 8) != 0);
 	});
 
 	public static EndoSymClip of(Player p) {
@@ -79,6 +80,31 @@ public record EndoSymClip(int dir, long start, int ticks, boolean done, Touch to
 			}
 		}
 		return out;
+	}
+
+	/** The middle of a body: what comes at them comes at this. */
+	public static Vec3 middle(Player p) {
+		return p.position().add(0, p.getBbHeight() * 0.62, 0);
+	}
+
+	/** Coming at {@code p} from {@code from} (world), where does it take hold: behind the back, in front the chest, beside them that arm, above the head, below the boots. */
+	public static Touch facing(Player p, Vec3 from) {
+		Vec3 mid = middle(p), way = from.subtract(mid);
+		return way.lengthSqr() < 1.0e-4 ? BACK : nearest(p, mid.add(way.normalize().scale(2.0 * p.getScale())));
+	}
+
+	/** That spot as a number, for an entity to tell its viewers. */
+	static int number(Touch touch) {
+		for (int i = 0; i < SPOTS.length; i++) {
+			if (SPOTS[i].touch.equals(touch)) {
+				return i;
+			}
+		}
+		return 1;
+	}
+
+	static Touch touch(int number) {
+		return SPOTS[Mth.clamp(number, 0, SPOTS.length - 1)].touch;
 	}
 
 	/** Where that spot of {@code p} is in the world right now (standing). */
