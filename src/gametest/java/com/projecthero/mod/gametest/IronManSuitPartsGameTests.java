@@ -155,13 +155,13 @@ public class IronManSuitPartsGameTests implements FabricGameTest {
 				step[0] = true;
 				p.setOnGround(false);
 				p.fallDistance = 8f;
-				p.setPos(p.getX(), floor + 14, p.getZ());
+				p.setPos(p.getX(), floor + 4.5, p.getZ());
 				MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.FALLING);
 				ExtremisCall.hold(p);
 			}
 			if (step[0] && !step[1]) {
 				p.setOnGround(false);
-				p.setPos(p.getX(), Math.max(floor + 7, p.getY() - 0.05), p.getZ());
+				p.setPos(p.getX(), Math.max(floor + 3, p.getY() - 0.02), p.getZ());
 				if (IronManFlight.isFlying(p)) {
 					step[1] = true;
 					h.assertTrue(MicroRepeaterCall.active(p) && !IronManArmor.wearingFullSuit(p, SUIT), "long before the whole suit is on");
@@ -170,7 +170,8 @@ public class IronManSuitPartsGameTests implements FabricGameTest {
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(step[1], "he never flew");
+			h.assertTrue(step[1], "he never flew: called " + step[0] + ", on its way " + MicroRepeaterCall.active(p) + ", on him "
+					+ (MicroRepeaterCall.state(p) == null ? IronManArmor.wornSuitId(p) : MicroRepeaterCall.state(p).landed().toString()) + ", jets " + SuitParts.jets(p) + ", up " + (p.getY() - floor));
 			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "and the rest comes on in the air");
 			MicroRepeaterCall.forceSituation(p, null);
 			leave(h, p);
