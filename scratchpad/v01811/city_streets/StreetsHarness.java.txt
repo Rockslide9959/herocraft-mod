@@ -1,0 +1,399 @@
+package com.projecthero.mod.city.big;
+
+// TEMP-HARNESS (v0.18.11 city-streets), jobs of BigCityHarness: doors | olddoors
+
+import static com.projecthero.mod.city.big.BigCityHarness.*;
+
+import java.util.*;
+
+import com.projecthero.mod.city.*;
+import com.projecthero.mod.city.metro.*;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
+
+public final class StreetsHarness {
+	public static boolean job(String[] j) {
+		switch (j[0]) {
+			case "doors" -> doors();
+			case "olddoors" -> oldDoors();
+			case "metro" -> metro();
+			case "ride" -> ride();
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static int lot(String type, boolean bad) {
+		DoorCheck.Sheets sh = new DoorCheck.Sheets(plan);
+		for (int i = 0; i < plan.lots().size(); i++) {
+			final int k = i;
+			if (plan.lots().get(i).type().equals(type) && (!bad || CityLook.as(0, () -> !DoorCheck.building(plan, k, sh, false).isEmpty()))) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	static Vec3 in(Lot l, double x, double y, double z) {
+		int x0 = (int) Math.floor(x), z0 = (int) Math.floor(z);
+		return new Vec3(plan.cx + l.toU(x0, z0) + 0.5, l.level() + y, plan.cz + l.toV(x0, z0) + 0.5);
+	}
+
+	/** Builds a few buildings' chunks as they were before, then lets the City bring them up to date. */
+	static void doors() {
+		distance(8);
+		time(5000);
+		for (String type : new String[] {"old/police_precinct", "old/hospital", "skyscraper", "house"}) {
+			int i = lot(type, true);
+			if (i < 0) {
+				log("no " + type);
+				continue;
+			}
+			Lot l = plan.lots().get(i);
+			String n = type.replace("old/", "");
+			Vec3 a = in(l, l.w() / 2 + 2, 4, l.d() + 7), b = in(l, l.w() / 2, 2.5, l.d() - 6);
+			until(20, 2400, () -> go(a, b), BigCityHarness::drawn);
+			List<LevelChunk> chunks = new ArrayList<>();
+			List<BlockPos> hand = new ArrayList<>();
+			until(5, 1200, () -> {
+				busy = true;
+				server(p -> {
+					ServerLevel w = p.serverLevel();
+					for (int x = plan.cx + l.u() >> 4; x <= plan.cx + l.u() + Math.max(l.w(), l.d()) >> 4; x++) {
+						for (int z = plan.cz + l.v() >> 4; z <= plan.cz + l.v() + Math.max(l.w(), l.d()) >> 4; z++) {
+							LevelChunk c = w.getChunk(x, z);
+							BigCityPiece pc = CityRenewal.piece(w, c);
+							if (pc == null) {
+								log("no piece at " + c.getPos());
+								continue;
+							}
+							chunks.add(c);
+							final int fx = x, fz = z;
+							CityDamageTracker.suppressed(() -> CityWriter.write(CityLook.as(0, () -> CityPainter.paint(plan, fx, fz, pc.natural())), w));
+							pc.look(0);
+						}
+					}
+					log(type + " before: " + problems(w, i));
+					busy = false;
+				});
+			}, () -> !busy);
+			view("doors_" + n + "_before", a, b);
+			until(5, 1200, () -> {
+				busy = true;
+				server(p -> {
+					ServerLevel w = p.serverLevel();
+					// two of the blocks that would go are a player's now
+					for (LevelChunk c : chunks) {
+						for (CityRenewal.Change ch : CityRenewal.changes(plan, c.getPos(), CityRenewal.piece(w, c).natural(), 0, 1)) {
+							if (hand.size() < 2 && type.equals("skyscraper") && ch.was() != null && !(ch.was().getBlock() instanceof DoorBlock)) {
+								BlockPos q = new BlockPos(ch.x(), ch.y(), ch.z());
+								hand.add(q);
+								w.setBlock(q, hand.size() == 1 ? Blocks.GOLD_BLOCK.defaultBlockState() : ch.was(), 2);
+								if (hand.size() == 2) {
+									CitySavedData.get(w).setByHand(plan.id(), q, true);
+								}
+							}
+						}
+						CityRenewal.chunkLoaded(plan, w, c);
+					}
+					busy = false;
+				});
+			}, () -> !busy);
+			step(60, () -> {
+			});
+			until(5, 1200, () -> {
+				busy = true;
+				server(p -> {
+					ServerLevel w = p.serverLevel();
+					StringBuilder s = new StringBuilder();
+					hand.forEach(q -> s.append(' ').append(w.getBlockState(q)));
+					chunks.forEach(c -> s.append(' ').append(CityRenewal.piece(w, c).look()));
+					log(type + " after: " + problems(w, i) + " | player's blocks, looks:" + s + " waiting " + CityRenewal.waiting());
+					busy = false;
+				});
+			}, () -> !busy);
+			view("doors_" + n + "_after", a, b);
+		}
+	}
+
+	static List<DoorCheck.Problem> problems(ServerLevel w, int lot) {
+		return DoorCheck.building(plan, lot, (u, y, v) -> w.getBlockState(new BlockPos(plan.cx + u, y, plan.cz + v)), false);
+	}
+
+	/** The same in one of v0.16.2's Cities. */
+	static void oldDoors() {
+		distance(8);
+		time(5000);
+		Vec3[] at = new Vec3[2];
+		List<BlockPos> cells = new ArrayList<>();
+		until(5, 1200, () -> {
+			busy = true;
+			server(p -> {
+				ServerLevel w = p.serverLevel();
+				CityArea area = CityLocator.cityAround(w, oldMid);
+				for (StructurePiece s : area.pieces()) {
+					var id = CityBlueprint.templateId(s);
+					if (id == null || !(s instanceof PoolElementStructurePiece pe)) {
+						continue;
+					}
+					String t = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
+					for (CityDoorFixes.Fix f : CityDoorFixes.of(t)) {
+						BlockPos q = StructureTemplate.transform(f.pos(), Mirror.NONE, pe.getRotation(), BlockPos.ZERO).offset(pe.getPosition());
+						LevelChunk c = w.getChunkAt(q);
+						CityDamageTracker.suppressed(() -> w.setBlock(q, f.was().rotate(pe.getRotation()), 18));
+						c.removeAttached(CityDoorFixes.DONE);
+						cells.add(q);
+						if (t.equals("police_precinct") && at[0] == null) {
+							BlockPos front = StructureTemplate.transform(f.pos().offset(2, 2, 9), Mirror.NONE, pe.getRotation(), BlockPos.ZERO).offset(pe.getPosition());
+							at[0] = Vec3.atCenterOf(front);
+							at[1] = Vec3.atCenterOf(q);
+						}
+					}
+				}
+				log("old city: put back " + cells.size() + " police at " + at[1]);
+				busy = false;
+			});
+		}, () -> !busy);
+		step(1, () -> {
+			if (at[0] != null) {
+				eye = at[0];
+				look = at[1];
+			}
+		});
+		until(30, 1200, () -> go(at[0], at[1]), BigCityHarness::drawn);
+		step(2, () -> grab(new java.io.File(OUT, "shots"), "olddoors_before"));
+		until(5, 1200, () -> {
+			busy = true;
+			server(p -> {
+				ServerLevel w = p.serverLevel();
+				for (BlockPos q : cells) {
+					CityDoorFixes.repair(w, w.getChunkAt(q));
+				}
+				Map<String, Integer> now = new TreeMap<>();
+				cells.forEach(q -> now.merge(w.getBlockState(q).getBlock().toString(), 1, Integer::sum));
+				log("old city after: " + now);
+				busy = false;
+			});
+		}, () -> !busy);
+		step(20, () -> {
+		});
+		step(2, () -> grab(new java.io.File(OUT, "shots"), "olddoors_after"));
+	}
+
+	// ------------------------------------------------------------------ the metro
+
+	static MetroTrainEntity train;
+	static int phase, since;
+	static String said = "";
+
+	static MetroStations.Line line(int i) {
+		return MetroStations.lines(plan).get(i);
+	}
+
+	/** Along the line from the middle of a stop, across it, up from the platform. */
+	static Vec3 on(int l, int stop, double a, double s, double up) {
+		MetroStations.Line m = line(l);
+		double along = m.stops()[stop] + 0.5 + a, across = m.mid() + 0.5 + s;
+		return m.alongX() ? new Vec3(along, m.walk() + up, across) : new Vec3(across, m.walk() + up, along);
+	}
+
+	static boolean find(int l, int stop, int side, java.util.function.Predicate<MetroSchedule.At> when) {
+		for (var e : Minecraft.getInstance().level.entitiesForRendering()) {
+			if (e instanceof MetroTrainEntity t && t.line() == l && t.side() == side && t.where() != null && when.test(t.where())) {
+				train = t;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static void key(KeyMapping k, boolean down) {
+		k.setDown(down);
+	}
+
+	static void face(Vec3 to) {
+		var p = Minecraft.getInstance().player;
+		Vec3 d = to.subtract(p.getEyePosition());
+		p.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+		p.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+	}
+
+	static void metro() {
+		distance(8);
+		time(5000);
+		step(1, () -> MetroStations.of(plan).forEach(s -> log("station " + s)));
+		view("metro_station", on(0, 0, -15, 8, 4.2), on(0, 0, 6, 0, 0.5));
+		view("metro_platform", on(0, 0, -13.5, 6.6, 1.9), on(0, 0, 0, 6, 1.6));
+		view("metro_board", on(0, 0, 4.5, 5.5, 2.4), on(0, 0, 9, 6, 3.4));
+		view("metro_map", on(0, 0, 9.5, 6.3, 1.8), on(0, 0, 11, 9, 1.5));
+		view("metro_machine", on(0, 0, 1.6, 6.2, 1.7), on(0, 0, 3, 9, 0.9));
+		step(20, () -> {
+			var m = line(0);
+			Minecraft.getInstance().setScreen(new com.projecthero.mod.client.city.MetroTicketScreen(m.at(m.stops()[0] + 3, m.walk(), 9)));
+		});
+		step(2, () -> grab(new java.io.File(OUT, "shots"), "metro_ticket_screen"));
+		step(5, () -> Minecraft.getInstance().setScreen(null));
+		// from the platform: in it comes, doors open, off it goes
+		until(5, 4000, () -> go(on(0, 0, -9, 6.6, 2.1), on(0, 0, 3, 2, 1.0)), () -> drawn() && find(0, 0, 1, a -> !a.docked() && a.next() == 0 && a.left() < 75 && a.left() > 55));
+		step(0, () -> {
+			path = new ArrayList<>();
+			for (int i = 0; i < 330; i++) {
+				path.add(new Vec3[] {on(0, 0, -9, 6.6, 2.1), on(0, 0, 3, 2, 1.0)});
+			}
+			filmDir = new java.io.File(OUT, "film_platform");
+			frame = 0;
+			filmT0 = System.nanoTime();
+		});
+		for (int l = 0; l < 2; l++) { // both liveries with open doors, outside and inside
+			final int k = l;
+			until(5, 4000, () -> go(on(k, 0, -6.5, 7, 2.3), on(k, 0, 1, 2, 1.0)), () -> drawn() && find(k, 0, 1, a -> a.docked() && a.tick() > 50 && a.left() > 90));
+			step(3, () -> grab(new java.io.File(OUT, "shots"), "metro_train_line" + k));
+			step(4, () -> go(on(k, 0, -3.4, 2, 1.65), on(k, 0, 6, 2.1, 1.2)));
+			step(3, () -> grab(new java.io.File(OUT, "shots"), "metro_inside_line" + k));
+			step(4, () -> go(on(k, 0, 2.5, 4.6, 1.65), on(k, 0, 1.2, 0, 1.0)));
+			step(3, () -> grab(new java.io.File(OUT, "shots"), "metro_door_line" + k));
+			step(4, () -> go(on(k, 0, -15.5, 0.2, 1.4), on(k, 0, -8, 2.3, 1.0)));
+			step(3, () -> grab(new java.io.File(OUT, "shots"), "metro_front_line" + k));
+		}
+		view("metro_change", on(0, plan.n / 2, 0, 5, 2.6), on(0, plan.n / 2, 10, 8, -1));
+	}
+
+	/** Without a ticket first, then with one: from the first stop of the blue line to the second, by the keys. */
+	static void ride() {
+		distance(8);
+		time(5000);
+		until(20, 4000, () -> {
+			Minecraft.getInstance().options.hideGui = false;
+			go(on(0, 0, 2.5, 6, 1.62), on(0, 0, 2.5, 2, 1.2));
+			server(p -> {
+				p.getInventory().clearContent();
+				p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			});
+		}, () -> drawn() && find(0, 0, 1, a -> a.docked() && a.tick() > 30 && a.left() > 120));
+		step(1, () -> {
+			eye = null;
+			key(Minecraft.getInstance().options.keyUp, true);
+		});
+		step(30, () -> {
+		});
+		step(1, () -> {
+			log("without a ticket: riding " + (Minecraft.getInstance().player.getVehicle() != null) + " across " + train.across(Minecraft.getInstance().player.position()));
+			key(Minecraft.getInstance().options.keyUp, false);
+			server(p -> p.getInventory().add(new net.minecraft.world.item.ItemStack(MetroContent.TICKET)));
+		});
+		until(20, 4000, () -> go(on(0, 0, 2.5, 6.5, 1.62), on(0, 0, 2.5, 2, 1.2)), () -> find(0, 0, 1, a -> a.docked() && a.tick() > 24 && a.left() > 125));
+		step(1, () -> {
+			eye = null;
+			phase = 0;
+			filmDir = new java.io.File(OUT, "film_ride");
+		});
+		for (int i = 0; i < 700; i++) {
+			final int n = i;
+			step(0, () -> rideTick(n));
+		}
+		step(10, () -> server(p -> log("at the end: on foot " + (p.getVehicle() == null) + " at " + p.position() + " next stop is " + on(0, 1, 0, 0, 0) + " tickets "
+				+ p.getInventory().countItem(MetroContent.TICKET) + " flag " + p.getAttached(MetroContent.RIDING) + " health " + p.getHealth())));
+	}
+
+	static void rideTick(int n) {
+		Minecraft mc = Minecraft.getInstance();
+		var p = mc.player;
+		if (phase > 8) {
+			return;
+		}
+		since++;
+		boolean in = p.getVehicle() instanceof MetroTrainEntity;
+		MetroSchedule.At at = train.where();
+		int was = phase;
+		switch (phase) {
+			case 0 -> {
+				face(on(0, 0, 2.5, 1, 1.2));
+				key(mc.options.keyUp, true);
+				if (in) {
+					phase = 1;
+				}
+			}
+			case 1 -> { // into the middle, look round
+				if (train.seat(p).s < 0.1) {
+					key(mc.options.keyUp, false);
+				}
+				p.setYRot(p.getYRot() + (since < 50 ? 2.2f : 0));
+				if (since == 60) {
+					face(train.spot(train.seat(p).a - 6, 0, 1.5));
+					key(mc.options.keyUp, true);
+				}
+				if (since == 85) {
+					key(mc.options.keyUp, false);
+					key(mc.options.keyJump, true);
+				}
+				if (since > 87) {
+					key(mc.options.keyJump, false);
+					phase = 2;
+				}
+			}
+			case 2 -> { // on a seat, across at the window
+				if (since < 4) {
+					log("sits " + train.sits(p) + " at " + train.seat(p).a + " " + train.seat(p).s);
+				}
+				face(train.spot(train.seat(p).a + 1.2 * Math.sin(since / 30.0), -Math.signum(train.seat(p).s) * 1.4, 1.4));
+				if (since == 60) {
+					mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+				}
+				if (since == 110) {
+					mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+				}
+				if (at.docked() && at.stop() == 1 && train.doorsOpen()) {
+					phase = 3;
+				}
+			}
+			case 3 -> { // to the nearest door and out
+				double a = train.seat(p).a, d = 99;
+				for (double q : MetroTrainEntity.DOORS) {
+					d = Math.abs(q - a) < Math.abs(d - a) ? q : d;
+				}
+				if (since == 1) {
+					key(mc.options.keyJump, true);
+				} else if (since == 4) {
+					key(mc.options.keyJump, false);
+				} else if (since > 5 && in) {
+					face(Math.abs(d - a) > 0.3 ? train.spot(d, train.seat(p).s * 0.5, 1.5) : train.spot(d, 4, 1.5));
+					key(mc.options.keyUp, true);
+				} else if (since > 5) {
+					phase = 4;
+				}
+			}
+			case 4 -> {
+				if (since > 14) {
+					key(mc.options.keyUp, false);
+				}
+				if (since > 14 && since < 70) {
+					Vec3 to = on(0, 1, train.along(p.position()) + 3, 1, 1.0);
+					face(to);
+				}
+				if (since > 90) {
+					phase = 9;
+				}
+			}
+			default -> {
+			}
+		}
+		if (was != phase) {
+			since = 0;
+			log("ride phase " + phase + " at tick " + n);
+		}
+		grab(filmDir, String.format("f%05d", n));
+	}
+}

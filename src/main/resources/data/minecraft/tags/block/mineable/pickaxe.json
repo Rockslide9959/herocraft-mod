@@ -109,6 +109,10 @@
     "projecthero:conquest_trophy",
     "projecthero:thragg_trophy",
     "projecthero:multiverse_gate",
-    "projecthero:latverian_plate"
+    "projecthero:latverian_plate",
+    "projecthero:metro_gate",
+    "projecthero:metro_ticket_machine",
+    "projecthero:metro_board",
+    "projecthero:metro_map"
   ]
 }

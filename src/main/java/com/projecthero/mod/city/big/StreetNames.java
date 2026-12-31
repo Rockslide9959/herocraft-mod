@@ -55,6 +55,18 @@ public final class StreetNames {
 		});
 	}
 
+	/** The name of the avenue in this direction whose middle is at {@code c}, or null. */
+	static String avenue(CityPlan p, boolean alongX, int c) {
+		String[] names = names(p);
+		for (int i = 0; i < names.length; i++) {
+			Road r = p.roads.get(i);
+			if (r.kind() == Road.Kind.AVENUE && r.alongX() == alongX && r.c() == c) {
+				return names[i];
+			}
+		}
+		return null;
+	}
+
 	public static Address at(CityPlan p, BlockPos pos) {
 		int u = pos.getX() - p.cx;
 		int v = pos.getZ() - p.cz;

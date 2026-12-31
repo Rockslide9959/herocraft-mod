@@ -146,6 +146,9 @@ public class RobberyCrime extends CityCrime {
 
 	@Override
 	protected void tickCrime(ServerLevel level) {
+		if (train != null) { // it can't leave while they are at it
+			com.projecthero.mod.city.metro.Metro.hold(level, train.platform(), 60);
+		}
 		List<Mob> left = takers(level);
 		if (left.isEmpty()) {
 			resolve(level);
@@ -215,18 +218,16 @@ public class RobberyCrime extends CityCrime {
 				giveSack(m);
 			}
 			List<BlockPos> way = new ArrayList<>();
-			if (train != null) { // out onto the platform and off down the tunnel
+			if (train != null) { // along the platform and off down the tunnel
 				BlockPos a = train.aisle();
 				var d = train.along();
 				way.add(a);
 				var across = d.getClockWise();
 				int s = train.platform().subtract(a).getX() * across.getStepX() + train.platform().subtract(a).getZ() * across.getStepZ() > 0 ? 1 : -1;
-				int gate = -9 + 6 * Math.floorMod(level.random.nextInt(4), 4);
-				way.add(a.relative(d, gate));
-				way.add(a.relative(d, gate).relative(across, 3 * s));
-				way.add(a.relative(d, 15 * side).relative(across, 3 * s));
+				way.add(a.relative(d, 13 * side - 2));
+				way.add(a.relative(d, 16 * side - 2)); // (the gates end here)
 				for (int k = 19; k <= 60; k += 8) {
-					way.add(a.relative(d, k * side).below());
+					way.add(a.relative(d, k * side - 2).relative(across, -2 * s).below());
 				}
 			} else {
 				way.addAll(wayOut(level, center()));

@@ -9867,5 +9867,41 @@
         "attenuation_distance": 32
       }
     ]
+  },
+  "city.metro.rolling": {
+    "subtitle": "subtitles.projecthero.city.metro.rolling",
+    "sounds": [
+      {
+        "name": "projecthero:city/metro/rolling",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "city.metro.chime": {
+    "subtitle": "subtitles.projecthero.city.metro.chime",
+    "sounds": [
+      {
+        "name": "projecthero:city/metro/chime",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "city.metro.doors_open": {
+    "subtitle": "subtitles.projecthero.city.metro.doors_open",
+    "sounds": [
+      {
+        "name": "projecthero:city/metro/doors_open",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "city.metro.doors_shut": {
+    "subtitle": "subtitles.projecthero.city.metro.doors_shut",
+    "sounds": [
+      {
+        "name": "projecthero:city/metro/doors_shut",
+        "attenuation_distance": 28
+      }
+    ]
   }
 }
