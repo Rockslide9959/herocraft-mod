@@ -183,7 +183,7 @@ public final class WaypointHud {
 			py = beside[1];
 		}
 		icon(g, i.icon, i.rgb, px, py, a);
-		label(g, font, Component.empty().append(i.label).append("  ").append(distance(i.far)), px, py + 6, a, taken);
+		label(g, font, Component.empty().append(i.label).append("  ").append(distance(i.far)), px, py + 6, a, taken, keep);
 	}
 
 	private static void atEdge(GuiGraphics g, Font font, Item i, float nx, float ny, List<int[]> taken, List<int[]> keep) {
@@ -208,7 +208,7 @@ public final class WaypointHud {
 		g.fill(1, -1, 2, 2, c);
 		g.fill(2, 0, 3, 1, c);
 		g.pose().popPose();
-		label(g, font, distance(i.far), px, py + 6, 0.8f, taken);
+		label(g, font, distance(i.far), px, py + 6, 0.8f, taken, keep);
 	}
 
 	/** Where a marker goes that would be on the step's box or the hotbar: next to the one, above the other. Null if it can stay. */
@@ -233,11 +233,16 @@ public final class WaypointHud {
 	}
 
 	/** Under an icon, in the middle; nothing where another one's text is already. */
-	private static void label(GuiGraphics g, Font font, Component c, int x, int y, float alpha, List<int[]> taken) {
+	private static void label(GuiGraphics g, Font font, Component c, int x, int y, float alpha, List<int[]> taken, List<int[]> keep) {
 		float s = small(Minecraft.getInstance());
 		int w = Math.round(font.width(c) * s);
 		int left = Mth.clamp(x - w / 2, 3, Math.max(3, g.guiWidth() - w - 3));
 		int h = Math.round(9 * s);
+		for (int[] r : keep) {
+			if (r[0] == 0 && y + h > r[1] && y < r[1] + r[3]) {
+				left = Math.max(left, r[2] + 2); // (starts next to the step's box, not under it)
+			}
+		}
 		for (int[] t : taken) {
 			if (left < t[0] + t[2] && t[0] < left + w && y < t[1] + t[3] && t[1] < y + h) {
 				return;
