@@ -55,6 +55,53 @@ public final class WayHarness {
 		ClientPlayNetworking.send(new Edit(what, id, name, at, colour));
 	}
 
+	private static BlockPos field;
+
+	/** Every raid that can be started by itself, out in the country: is its place marked, and what does it say to do? */
+	public static void raids() {
+		CityPlan plan = BigCityHarness.plan;
+		BigCityHarness.distance(8);
+		BigCityHarness.time(5500);
+		BigCityHarness.until(100, 1500, () -> BigCityHarness.go(new Vec3(plan.cx - 620, 130, plan.cz), new Vec3(plan.cx - 660, 100, plan.cz)), BigCityHarness::drawn);
+		window(1280, 720, 2);
+		String[] names = {"zombie", "supervillain", "frost", "ultron"};
+		for (String n : names) {
+			step(20, () -> BigCityHarness.server(p -> {
+				mc().options.hideGui = false;
+				p.setInvulnerable(true);
+				p.setGameMode(GameType.CREATIVE);
+				var l = p.serverLevel();
+				int x = plan.cx - 660;
+				field = new BlockPos(x, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, plan.cz), plan.cz);
+				Object ok = switch (n) {
+					case "zombie" -> com.projecthero.mod.event.raid.ZombieRaidStarter.start(l, field);
+					case "supervillain" -> com.projecthero.mod.event.raid.SupervillainRaidStarter.startAt(l, field);
+					case "frost" -> com.projecthero.mod.frostgiant.FrostGiants.start(l, field, p);
+					default -> com.projecthero.mod.ultron.Ultron.start(l, field, p);
+				};
+				if (com.projecthero.mod.event.EventManager.at(l, field) instanceof com.projecthero.mod.event.raid.SupervillainRaid r) {
+					r.debugSkipCountdown(l);
+				}
+				BigCityHarness.log("raid " + n + " " + ok + " at " + field.toShortString());
+			}));
+			for (int i = 0; i < 4; i++) {
+				int k = i;
+				step(k == 0 ? 60 : 200, () -> {
+					BigCityHarness.eye = Vec3.atCenterOf(field).add(k == 1 ? 58 : 20, k == 1 ? 24 : 9, 6);
+					BigCityHarness.look = k == 2 ? BigCityHarness.eye.add(10, 0, 0) : Vec3.atCenterOf(field);
+				});
+				step(3, () -> BigCityHarness.server(p -> BigCityHarness.log(n + " " + k + ": " + SoftMarks.shownTo(p).stream().map(g -> g.step().getString() + " " + g.marks().stream().map(m -> m.icon() + " " + m.label().getString()).toList()).toList())));
+				shot("raid_" + n + "_" + k);
+			}
+			step(60, () -> BigCityHarness.server(p -> java.util.List.copyOf(com.projecthero.mod.event.EventManager.active(p.getServer())).forEach(e -> {
+				e.abort(p.serverLevel());
+				com.projecthero.mod.event.EventSavedData.get(p.serverLevel()).remove(e.id());
+			})));
+			step(3, () -> BigCityHarness.server(p -> BigCityHarness.log(n + " stopped, still shown: " + SoftMarks.shownTo(p).size())));
+		}
+		window(854, 480, 2);
+	}
+
 	public static void run() {
 		CityPlan plan = BigCityHarness.plan;
 		int[] q = plan.crossing(4);
@@ -126,7 +173,7 @@ public final class WayHarness {
 		shot("world_crosshair_on_it");
 		step(10, () -> BigCityHarness.look = BigCityHarness.at(q[0], q[1], 1.6));
 		step(20, () -> BigCityHarness.server(p -> SoftMarks.show(java.util.List.of(p), p.serverLevel(), "test", java.util.List.of(
-				SoftMark.secret(SoftMark.Icon.BASE, p.blockPosition().offset(90, 0, -70), 60, Component.translatable("waypoint.projecthero.radar"))), Component.translatable("event.projecthero.lair.step.boss_prisoners", "Commander Varga", 6), SoftMarks.UNTIL_DONE)));
+				SoftMark.secret(SoftMark.Icon.BASE, p.blockPosition().offset(70, 0, -40), 60, Component.translatable("city.projecthero.map.base"))), Component.translatable("event.projecthero.lair.step.boss_prisoners", "Commander Varga", 6), SoftMarks.UNTIL_DONE)));
 		for (int s : new int[] {2, 1, 3}) {
 			window(1280, 720, s);
 			step(10, () -> {
