@@ -99,7 +99,7 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 		float cost = IronManComicKit.energyCost(move), refill = IronManEnergy.wornEnergyPerSecond(p, suit);
 		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit) / 2f); // (half: what the reactor gives back never meets the top)
 		float[] energy = { IronManEnergy.energy(p, suit), 0f };
-		Runnable count = () -> { // the reactor's refill comes once a second, sometimes in the very tick that pays
+		Runnable count = () -> { // the reactor's refill comes once a second, sometimes in the very tick that pays: then one refill is missing below
 			float now = IronManEnergy.energy(p, suit), change = now - energy[0];
 			energy[1] += change > 0f ? Math.max(0f, refill - change) : -change;
 			energy[0] = now;
@@ -109,7 +109,7 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 		h.onEachTick(count);
 		h.runAfterDelay(wait, () -> {
 			h.assertTrue(lost(m) >= least - 0.6 && lost(m) <= most + 0.6, move + " did " + lost(m) + ", not " + least + " to " + most);
-			h.assertTrue(cost == 0f || energy[1] >= cost * 0.9f, move + " cost " + energy[1] + " energy, not " + cost);
+			h.assertTrue(cost == 0f || energy[1] >= Math.max(0.1f, cost * 0.9f - refill), move + " cost " + energy[1] + " energy, not " + cost);
 			h.assertFalse(TonyStark.abilityReady(p, suit, move), move + " has no cooldown");
 			h.assertTrue(Nanites.borrowed(p) == 0f, move + " keeps nanites: " + Nanites.borrowed(p));
 			for (int x = 0; x < 8; x++) {
