@@ -123,7 +123,7 @@ public final class SentrySendHome {
 		if (s.integrity() <= 0f || s.wrecked()) {
 			return no(p, "wrecked", suitId);
 		}
-		if (!s.powered()) {
+		if (!s.powered() && !s.canWake()) {
 			return no(p, "no_charge", suitId);
 		}
 		BlockPos dock = dock((ServerLevel) s.level(), p.getUUID(), suitId, s, s.blockPosition(), s.getUUID());

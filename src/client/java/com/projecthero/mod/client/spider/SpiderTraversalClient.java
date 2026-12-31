@@ -236,6 +236,7 @@ public final class SpiderTraversalClient {
 			}
 			SpiderAirMomentumClient.reset(); // the glide carries his speed from here
 		} else if (--landingLeft <= 0) {
+			player.setDeltaMovement(WebLanding.settle(landing, player.getDeltaMovement()));
 			landing = null; // on it (or something was in the way): normal movement again
 			return;
 		}

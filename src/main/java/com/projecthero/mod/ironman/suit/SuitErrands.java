@@ -241,7 +241,7 @@ public final class SuitErrands {
 			return no(p, "wrecked", s.suitId());
 		}
 		float cost = cost(p, duty, s.blockPosition());
-		if (!s.powered() || s.reactorCharge() < IronManEnergy.capacity(s.suitId()) * cost) {
+		if (!s.powered() && !s.canWake() || s.reactorCharge() < IronManEnergy.capacity(s.suitId()) * cost) {
 			return no(p, "low_charge", s.suitId());
 		}
 		if (duty == null) {

@@ -27,7 +27,11 @@ public final class Model {
 		JOB_BOARD,
 		/** Rooms with space for a hidden villain base. */
 		BASE_WAREHOUSE, BASE_BASEMENT, BASE_PENTHOUSE, BASE_LAB, BASE_SEWER, BASE_METRO,
-		CART, BOAT;
+		CART, BOAT,
+		/**
+		 * A parked car's middle; {@code sx} is where its nose points (0 south, 1 west, 2 north, 3 east), {@code sy} its kind's
+		 * number + 1 (0: whatever parks in the street), {@code sz} how far the old one of blocks reached from here. */
+		CAR;
 
 		public boolean base() {
 			return name().startsWith("BASE_");

@@ -1,0 +1,49 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "side": "projecthero:block/metro_machine_side",
+    "lower": "projecthero:block/metro_machine_lower",
+    "upper": "projecthero:block/metro_machine_upper",
+    "particle": "projecthero:block/metro_machine_side"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        5
+      ],
+      "to": [
+        15,
+        14,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#upper",
+          "uv": [
+            0,
+            2,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#side"
+        },
+        "down": {
+          "texture": "#side"
+        }
+      }
+    }
+  ]
+}

@@ -238,7 +238,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 		h.assertTrue(suits(p).size() == 1 && pieces(p) == 4, "one suit beside him");
 		h.assertTrue(TonyStark.abilityCooldownRemaining(p, SUIT, ArmourySpec.W_X_SPLIT) > 0, "with its cooldown");
 		h.runAfterDelay(60, () -> {
-			h.assertTrue(suits(p).get(0).mode() == IronManSentryEntity.FOLLOW, "it fights beside him");
+			h.assertTrue(suits(p).get(0).mode() == IronManSentryEntity.DEFENSIVE, "it fights beside him");
 			EraThreeTestKit.tapH(p, false); // called back early
 		});
 		h.succeedWhen(() -> {

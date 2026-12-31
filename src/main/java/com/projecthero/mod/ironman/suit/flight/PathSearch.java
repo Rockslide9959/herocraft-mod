@@ -76,6 +76,9 @@ public final class PathSearch {
 	 */
 	static final float DIG_COST = 5_000f, DIG_MOST = 138_000f;
 
+	/** Opening a door on the way, in blocks of plain air: worth a short way round, no more. */
+	static final float HINGE_COST = 6f;
+
 	private static final int[] DX = new int[26], DY = new int[26], DZ = new int[26];
 	private static final float[] LEN = new float[26];
 	static {
@@ -469,13 +472,13 @@ public final class PathSearch {
 						}
 						step += DOOR_COST;
 					}
-					step = (ni & FlightGrid.BREAK) != 0 ? step + DIG_COST * FlightGrid.cost(ni) : step * FlightGrid.cost(ni);
+					step = (ni & FlightGrid.HINGE) != 0 ? step + HINGE_COST : (ni & FlightGrid.BREAK) != 0 ? step + DIG_COST * FlightGrid.cost(ni) : step * FlightGrid.cost(ni);
 				}
 				if (rq.tried != null) {
 					step += LEN[d] * tried(nx, ny, nz);
 				}
 				float ng = g + step;
-				if (ng > DIG_MOST && !rq.breach && (ni & (FlightGrid.KIND | FlightGrid.BREAK)) == (FlightGrid.OPEN | FlightGrid.BREAK)) {
+				if (ng > DIG_MOST && !rq.breach && (ni & (FlightGrid.KIND | FlightGrid.BREAK | FlightGrid.HINGE)) == (FlightGrid.OPEN | FlightGrid.BREAK)) {
 					continue; // too much to dig through
 				}
 				Page np = page(nx, ny, nz);
