@@ -225,12 +225,23 @@ public final class IronManArmoury {
 			}
 			if (EraFourExtremis.SUIT.equals(spec.suit())) {
 				IronManEraOne.register(spec.rocketId(), (p, suit, m, pressed) -> EraFourExtremis.zKey(p, suit, pressed)); // tap Arm Rocket, hold Smart Bombs
+			} else if (EraFour.nano(spec.suit())) {
+				continueNano(spec); // tap Arm Rocket, hold the suit's own
 			} else {
 				EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> armRocket(p, spec) != null);
 			}
 			IronManEraOne.register(spec.unibeamId(), (p, suit, m, pressed) -> unibeamKey(p, spec, pressed));
 			IronManEraOne.register(spec.weaponId(), (p, suit, m, pressed) -> weaponKey(p, spec, pressed));
 			IronManEraOne.register(spec.wheelId(), (p, suit, m, pressed) -> wheelKey(p, spec, pressed));
+		}
+	}
+
+	/** v0.18.11 Era IV: Z of the Mk XVII to XX. */
+	private static void continueNano(ArmourySpec.Spec spec) {
+		java.util.function.Predicate<ServerPlayer> rocket = p -> armRocket(p, spec) != null;
+		switch (spec.suit()) {
+			case EraFour.BLEEDING_EDGE -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, BleedingEdgeArsenal.RACK_ID, BleedingEdgeArsenal::rack);
+			default -> EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> rocket.test(p));
 		}
 	}
 
@@ -241,6 +252,9 @@ public final class IronManArmoury {
 
 	/** Does this move check and pay its own cooldown / energy (the router skips both and the handler always reports false)? */
 	public static boolean selfManaged(String moveId) {
+		if (EraFourHold.owns(moveId)) {
+			return true;
+		}
 		for (ArmourySpec.Spec spec : ArmourySpec.all()) {
 			if (moveId.equals(spec.repulsorId()) || moveId.equals(spec.unibeamId()) || moveId.equals(spec.weaponId())
 					|| moveId.equals(spec.wheelId()) || EraFourExtremis.SUIT.equals(spec.suit()) && moveId.equals(spec.rocketId())) {
@@ -975,6 +989,10 @@ public final class IronManArmoury {
 	private static void use(ServerPlayer p, ArmourySpec.Spec spec, S s, String w, boolean pressed) {
 		if (ExtremisArsenal.owns(w)) { // v0.18.11: the Mk XVI's own
 			ExtremisArsenal.key(p, w, pressed);
+			return;
+		}
+		if (EraFourHold.heldWeapon(w)) { // the Mk XVII to XX: held or charged
+			EraFourHold.weaponKey(p, w, pressed);
 			return;
 		}
 		IronManSuit suit = suit(spec);

@@ -34,6 +34,7 @@ public final class EraFourCommon {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer p = handler.getPlayer();
 			Nanites.forget(p.getUUID());
+			EraFourHold.forget(p);
 			EraFourExtremis.forget(p);
 			ExtremisArsenal.forget(p);
 			EraFourBleedingEdge.forget(p);
@@ -45,6 +46,7 @@ public final class EraFourCommon {
 
 	public static void clearSessionState() {
 		Nanites.clearSessionState();
+		EraFourHold.clear();
 		EraFourExtremis.clear();
 		ExtremisArsenal.clear();
 		EraFourBleedingEdge.clear();
@@ -65,6 +67,7 @@ public final class EraFourCommon {
 		if (f.kind() != NaniteForm.NONE && (f.over(p.level().getGameTime()) || !EraFour.is(IronManArmor.wornSuitId(p)) || !p.isAlive())) {
 			unform(p);
 		}
+		EraFourHold.tick(p);
 		EraFourExtremis.tick(p);
 		ExtremisArsenal.tick(p);
 		EraFourBleedingEdge.tick(p);
@@ -90,6 +93,7 @@ public final class EraFourCommon {
 	/** The body has no nanites left for what is formed: everything falls apart at once. */
 	public static void collapse(ServerPlayer p) {
 		unform(p);
+		EraFourHold.release(p);
 		EraFourBleedingEdge.release(p);
 		EraFourEndoSym.release(p);
 		EraFourModelPrime.release(p);

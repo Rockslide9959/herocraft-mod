@@ -324,6 +324,7 @@
       "com.projecthero.mod.gametest.IronManSuitPartsGameTests",
       "com.projecthero.mod.gametest.IronManMindLinkGameTests",
       "com.projecthero.mod.gametest.IronManExtremisWheelGameTests",
+      "com.projecthero.mod.gametest.IronManLastFiveGameTests",
       "com.projecthero.mod.gametest.IronManNanitesGameTests",
       "com.projecthero.mod.gametest.IronManEraFourMovesGameTests",
       "com.projecthero.mod.gametest.IronManSentryArsenalGameTests",
