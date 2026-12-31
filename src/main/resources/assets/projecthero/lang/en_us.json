@@ -21787,7 +21787,7 @@
   "screen.projecthero.stark_gear.extremis.hold.name": "Hold %s: Mk XVI",
   "screen.projecthero.stark_gear.extremis.hold": "The armour flies to you from wherever it is, about three times as fast as other suits. It comes apart where it stands, and all 77 pieces fly over. Hold again: it goes back the same way.",
   "screen.projecthero.stark_gear.extremis.pieces.name": "Half a suit",
-  "screen.projecthero.stark_gear.extremis.pieces": "Each part works as soon as it is on: the gauntlets fire the repulsors, the chest its own weapons, the boots fly and the helmet does the targeting. In the air one boot and one gauntlet are enough to fly.",
+  "screen.projecthero.stark_gear.extremis.pieces": "Each part works as soon as it is on: gauntlets shoot, the chest has its own weapons, boots fly, the helmet targets. One boot and one gauntlet are enough to fly.",
   "screen.projecthero.stark_gear.extremis.jump.name": "%s in the air: double jump",
   "screen.projecthero.stark_gear.extremis.jump": "Inner suit only. Once until you land.",
   "screen.projecthero.stark_gear.extremis.dash.name": "%s: Repulsor Dash",
