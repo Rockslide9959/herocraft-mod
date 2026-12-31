@@ -1353,7 +1353,7 @@ public final class ModAttachments {
 
 	/**
 	 * v0.15.1: the Stark Gear slot -- the Stark Glasses worn on the face (empty = none). Persistent, kept through death
-	 * (without keepInventory {@code StarkGear} drops it on death first, like inventory) and synced to everyone (they see
+	 * (without keepInventory it comes back in the inventory, {@code KeptOnDeath}) and synced to everyone (they see
 	 * the glasses). Always replaced, never mutated in place outside {@code StarkGearMenu}'s slot.
 	 */
 	public static final AttachmentType<net.minecraft.world.item.ItemStack> STARK_GEAR = AttachmentRegistry.create(
@@ -1362,6 +1362,11 @@ public final class ModAttachments {
 					.copyOnDeath()
 					.initializer(() -> net.minecraft.world.item.ItemStack.EMPTY)
 					.syncWith(net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** v0.18.11 (user): Stark things worn at death, on their way back into the inventory ({@code ironman.gear.KeptOnDeath}). Never synced. */
+	public static final AttachmentType<java.util.List<net.minecraft.world.item.ItemStack>> KEPT_ON_DEATH = AttachmentRegistry.create(
+			ProjectHeroMod.id("kept_on_death"),
+			builder -> builder.persistent(net.minecraft.world.item.ItemStack.CODEC.listOf()).copyOnDeath());
 
 	/**
 	 * v0.17.7 (user): a Subdermal Micro-Repeaters suit call under way (null = none) -- the twelve parts' timetable, synced to

@@ -34,8 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  * Borrowed amounts live here while they last (never saved: a log-out folds every weapon away) and are synced for the HUD and the look.
  *
- * <p><b>Hits</b>: {@link #pay} is the one place, called from {@code LivingEntityIronManHullMixin} with the hit before armour and after
- * everything. The armour and Resistance ({@code SuitDefence}) did the stopping; what they stopped costs nanites.
+ * <p><b>Hits</b>: {@link #pay} is the one place, called from {@code LivingEntityIronManHullMixin} with the hit before armour. The armour and
+ * Resistance ({@code SuitDefence}) protect the wearer; the suit pays for the full hit (v0.18.11, user), like any suit's integrity.
  *
  * <p><b>Empty</b> is not broken: the suit stays on as its chest unit and one repulsor hand, and regrows.
  */
@@ -274,12 +274,11 @@ public final class Nanites {
 	}
 
 	/**
-	 * A hit on the worn suit: {@code raw} before armour, {@code landed} after armour, Resistance and Protection. What was stopped
-	 * costs nanites. Not for anything that isn't a nanotech suit's business (falls, drowning, the void,
+	 * A hit on the worn suit: {@code raw} is its full size, before armour, Resistance and Protection, and all of it costs nanites. Not for anything that isn't a nanotech suit's business (falls, drowning, the void,
 	 * {@code /kill}).
 	 */
-	public static void pay(ServerPlayer p, DamageSource source, float raw, float landed) {
-		if (raw <= 0f || landed < 0f || !IronManDamage.absorbable(source) || !TonyStark.hasPower(p)) {
+	public static void pay(ServerPlayer p, DamageSource source, float raw) {
+		if (raw <= 0f || !IronManDamage.absorbable(source) || !TonyStark.hasPower(p)) {
 			return;
 		}
 		String suit = worn(p);
@@ -291,7 +290,7 @@ public final class Nanites {
 		if (stage == EMPTY || !IronManArmor.wearingFullSuit(p, suit)) {
 			return;
 		}
-		float gone = (raw - landed) / EraFour.def(suit).stoppedPerNanite();
+		float gone = raw / EraFour.def(suit).stoppedPerNanite();
 		if (gone <= 0f) {
 			return;
 		}

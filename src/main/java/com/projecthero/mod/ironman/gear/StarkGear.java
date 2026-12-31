@@ -21,7 +21,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
@@ -44,7 +43,7 @@ import net.minecraft.world.level.GameRules;
  * the moment they are picked up out of a container.
  *
  * <p>The slot is the {@link ModAttachments#STARK_GEAR} attachment (persistent, synced to everyone). Death without keepInventory
- * drops what is worn where you died, like the rest of the inventory.
+ * puts what is worn back in your inventory when you respawn ({@link KeptOnDeath}).
  */
 public final class StarkGear {
 	public static final MenuType<StarkGearMenu> MENU = Registry.register(BuiltInRegistries.MENU,
@@ -83,6 +82,7 @@ public final class StarkGear {
 		PayloadTypeRegistry.playC2S().register(OpenPayload.TYPE, OpenPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(StatusPayload.TYPE, StatusPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenPayload.TYPE, (payload, context) -> openMenu(context.player()));
+		KeptOnDeath.initialize();
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p) {
 				onDeath(p);
@@ -191,6 +191,7 @@ public final class StarkGear {
 
 	/** Per tick (from {@code IronManSuitTicker}, for every player): an old retired item in the slot becomes the Micro-Repeaters. */
 	public static void tick(ServerPlayer player) {
+		KeptOnDeath.give(player);
 		if (gear(player).getItem() instanceof RetiredGearItem) {
 			setGear(player, RetiredGearItem.refund());
 			RetiredGearItem.tellRefunded(player);
@@ -218,7 +219,7 @@ public final class StarkGear {
 
 	// ---------------------------------------------------------------- death
 
-	/** Without keepInventory the worn gear drops where the player died, like the rest of the inventory. */
+	/** v0.18.11 (user): without keepInventory the worn gear is back in the inventory after the respawn. */
 	public static void onDeath(ServerPlayer player) {
 		ItemStack worn = gear(player);
 		if (worn.isEmpty() || player.serverLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
@@ -226,8 +227,6 @@ public final class StarkGear {
 		}
 		ItemStack drop = worn.copy();
 		player.removeAttached(ModAttachments.STARK_GEAR);
-		ItemEntity item = new ItemEntity(player.level(), player.getX(), player.getY() + 0.5, player.getZ(), drop);
-		item.setDefaultPickUpDelay();
-		player.level().addFreshEntity(item);
+		KeptOnDeath.keep(player, drop);
 	}
 }

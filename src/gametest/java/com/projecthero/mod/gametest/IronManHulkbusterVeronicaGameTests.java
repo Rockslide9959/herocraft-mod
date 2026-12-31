@@ -375,7 +375,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void deathDropsTheInnerSuitUnlessKeepInventory(GameTestHelper h) {
+	public void deathKeepsTheInnerSuit(GameTestHelper h) {
 		ServerPlayer p = tony(h, new BlockPos(3, 2, 3));
 		GameRules.BooleanValue rule = h.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
 		boolean old = rule.get();
@@ -386,11 +386,8 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 			h.assertTrue(HulkbusterInnerSuit.has(p), "keepInventory keeps it (copied to the respawned player)");
 			rule.set(false, h.getLevel().getServer());
 			HulkbusterInnerSuit.onDeath(p);
-			h.assertFalse(HulkbusterInnerSuit.has(p), "otherwise it drops");
-			List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(3),
-					e -> e.getItem().getItem() instanceof IronManArmorItem a && MK3.equals(a.suitId()));
-			h.assertTrue(drops.size() == 4, "all four Mk III pieces on the ground (" + drops.size() + ")");
-			drops.forEach(ItemEntity::discard);
+			h.assertFalse(HulkbusterInnerSuit.has(p), "otherwise it is taken off them");
+			h.assertTrue(p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.KEPT_ON_DEATH, List.of()).size() == 4, "all four Mk III pieces come back after the respawn");
 		} finally {
 			rule.set(old, h.getLevel().getServer());
 		}
