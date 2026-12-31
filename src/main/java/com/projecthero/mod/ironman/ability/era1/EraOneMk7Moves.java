@@ -74,7 +74,7 @@ import net.minecraft.world.phys.Vec3;
  *   V        Weapon module       deploy / retract the equipped module (15 to deploy, 1.5 a second while out)
  *   Shift+V  Cycle module        Blades -> Energy Shield -> Tractor Beam (swaps a deployed one in place)
  *   hold C   Reactor Overload    held 1 s: the next hit x2 (the shared Era I overload); a tap does nothing
- *   Shift + hold C  Sentry Mode  held 0.5 s: step out; the suit stays powered (Stay / Follow / Defense) -- IronManSentryEntity
+ *   Shift + hold C  Sentry Mode  held 0.5 s: step out; the suit stays powered (Stay / Defense) -- IronManSentryEntity
  *                                (v0.17.7 Mk VII round, user: was tap C; the backpack fold is gone)
  * </pre>
  * Right-click with a module out: Blades = Blade Whirl; Energy Shield = hold to raise it (80% of frontal hits blocked, the blocked
@@ -1151,7 +1151,7 @@ public final class EraOneMk7Moves {
 		return true;
 	}
 
-	/** Sentry Mode: step out; the suit stands powered on as a Centurion sentry (IronManSentryEntity, Stay / Follow / Defense). */
+	/** Sentry Mode: step out; the suit stands powered on as a Centurion sentry (IronManSentryEntity, Stay / Defense). */
 	static boolean sentryMode(ServerPlayer p) {
 		C7 s = state(p);
 		retract(p, s, false);

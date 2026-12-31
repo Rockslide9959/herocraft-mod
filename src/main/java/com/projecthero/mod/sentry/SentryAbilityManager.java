@@ -26,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
  *   G        Photon Blasts                                G        Shadow Pool
  *   Hold G   Solar Gaze (eye beams)
  *   Shift+G  Light Lances                                 Shift+G  Swallow (the void sphere)
- *   Hold Shift+G  Disassemble (let go early: throw)
+ *   Hold Shift+G  Light and Shadow
  *   Z        Sunfall (leap / dive slam)                   Z        Nightmare
  *   Hold Z   Solar Storm
  *   Shift+Z  A Million Suns (4 s wind-up)                 Shift+Z  Shadow Eclipse
@@ -48,7 +48,6 @@ public final class SentryAbilityManager {
 	public static final String GOLDEN_FURY = "golden_fury";
 	public static final String SOLAR_FLARE = "solar_flare";
 	public static final String SOLAR_GAZE = "solar_gaze";
-	public static final String DISASSEMBLE = "disassemble";
 	public static final String SKYWARD_HURL = "skyward_hurl";
 	public static final String SUNFALL = "sunfall";
 	public static final String MILLION_SUNS = "million_suns";
@@ -68,6 +67,7 @@ public final class SentryAbilityManager {
 	public static final String LIGHT_LANCES = "light_lances";
 	public static final String SOLAR_STORM = "solar_storm";
 	public static final String GOLDEN_CYCLONE = "golden_cyclone";
+	public static final String LIGHT_AND_SHADOW = "light_and_shadow";
 	/** Not a key: the cooldown of {@link SentryReform}. */
 	public static final String REFORM = "reform";
 
@@ -185,7 +185,7 @@ public final class SentryAbilityManager {
 	public static String holdMoveFor(AbilitySlot slot, boolean shift) {
 		return switch (slot) {
 			case SLOT_1 -> shift ? null : SUN_BREAKER;
-			case SLOT_2 -> shift ? DISASSEMBLE : SOLAR_GAZE;
+			case SLOT_2 -> shift ? LIGHT_AND_SHADOW : SOLAR_GAZE;
 			case SLOT_4 -> shift ? null : SOLAR_STORM;
 			case SLOT_5 -> shift ? null : GOLDEN_GUARDIAN;
 			case SLOT_6 -> shift ? null : GOLDEN_CYCLONE;
@@ -207,7 +207,7 @@ public final class SentryAbilityManager {
 	}
 
 	static boolean isAttack(String id) {
-		return GOLDEN_FURY.equals(id) || SOLAR_FLARE.equals(id) || SOLAR_GAZE.equals(id) || DISASSEMBLE.equals(id) || SKYWARD_HURL.equals(id)
+		return GOLDEN_FURY.equals(id) || SOLAR_FLARE.equals(id) || SOLAR_GAZE.equals(id) || LIGHT_AND_SHADOW.equals(id) || SKYWARD_HURL.equals(id)
 				|| SUNFALL.equals(id) || MILLION_SUNS.equals(id) || CHASE.equals(id) || SUN_BREAKER.equals(id) || SKY_DRAG.equals(id)
 				|| PHOTON_BLASTS.equals(id) || LIGHT_LANCES.equals(id) || SOLAR_STORM.equals(id) || GOLDEN_CYCLONE.equals(id);
 	}
@@ -215,7 +215,7 @@ public final class SentryAbilityManager {
 	/** What a misfiring Sentry key does instead. */
 	static String misfireOf(String id) {
 		return switch (id) {
-			case SOLAR_GAZE, DISASSEMBLE, SKYWARD_HURL, LIGHT_LANCES, SKY_DRAG, GOLDEN_CYCLONE -> SHADOW_POOL;
+			case SOLAR_GAZE, LIGHT_AND_SHADOW, SKYWARD_HURL, LIGHT_LANCES, SKY_DRAG, GOLDEN_CYCLONE -> SHADOW_POOL;
 			case SUNFALL, MILLION_SUNS, SOLAR_STORM -> NIGHTMARE;
 			default -> TENDRIL_LASH;
 		};
@@ -237,7 +237,7 @@ public final class SentryAbilityManager {
 			case GOLDEN_FURY -> SentryConfig.FURY_COST;
 			case SOLAR_FLARE -> SentryConfig.FLARE_COST;
 			case SOLAR_GAZE -> SentryConfig.GAZE_COST_PER_SECOND / 4f;
-			case DISASSEMBLE -> SentryConfig.UNMAKE_COST;
+			case LIGHT_AND_SHADOW -> SentryConfig.TWIN_COST;
 			case SKYWARD_HURL -> SentryConfig.HURL_COST;
 			case SUNFALL -> SentryConfig.SUNFALL_COST;
 			case MILLION_SUNS -> SentryConfig.SUNS_COST;
@@ -282,7 +282,7 @@ public final class SentryAbilityManager {
 			case GOLDEN_FURY -> SentryConfig.FURY_COOLDOWN;
 			case SOLAR_FLARE -> SentryConfig.FLARE_COOLDOWN;
 			case SOLAR_GAZE -> SentryConfig.GAZE_COOLDOWN;
-			case DISASSEMBLE -> SentryConfig.UNMAKE_COOLDOWN;
+			case LIGHT_AND_SHADOW -> SentryConfig.TWIN_COOLDOWN;
 			case SKYWARD_HURL -> SentryConfig.HURL_COOLDOWN;
 			case SUNFALL -> SentryConfig.SUNFALL_COOLDOWN;
 			case MILLION_SUNS -> SentryConfig.SUNS_COOLDOWN;

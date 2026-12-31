@@ -157,6 +157,16 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_holo_decoy"));
 
+	/** v0.18.11: what mobs fight when they fight a standing suit (server only, never saved, never sent). */
+	public static final EntityType<SentryBody> SENTRY_BODY = register("sentry_body",
+			EntityType.Builder.<SentryBody>of(SentryBody::new, MobCategory.MISC)
+					.sized(0.6f, 1.8f)
+					.eyeHeight(1.62f)
+					.fireImmune()
+					.noSummon()
+					.noSave()
+					.build("sentry_body"));
+
 	/**
 	 * v0.17.7 (user): the Mk I left STANDING after its Shift+C eject (unpowered sentry: right-click to open the back piece by
 	 * piece and step in over 10 s, iron repairs it, sneak + right-click packs it into a Suit Crate). Carries the real stacks; saved.
@@ -221,6 +231,7 @@ public final class IronManEntityTypes {
 		com.projecthero.mod.ironman.IronManSuitUpSounds.initialize(); // v0.18.11
 		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(HOLO_DECOY,
 				IronManHoloDecoyEntity.createAttributes());
+		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(SENTRY_BODY, SentryBody.createAttributes());
 	}
 
 	private static <T extends net.minecraft.world.entity.Entity> EntityType<T> register(String path, EntityType<T> type) {

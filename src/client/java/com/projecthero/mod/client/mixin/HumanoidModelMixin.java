@@ -113,6 +113,31 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 		com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.pose(entity, (HumanoidModel<?>) (Object) this);
 	}
 
+	/** v0.18.11: whoever stands in a metro train stands and walks there; only those on a seat sit. */
+	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
+	private void projecthero$metroStand(LivingEntity entity, float limbSwing, float limbSwingAmount,
+			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+		if (entity.getVehicle() instanceof com.projecthero.mod.city.metro.MetroTrainEntity t && !t.sits(entity)) {
+			((HumanoidModel<?>) (Object) this).riding = false;
+		}
+	}
+
+	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+	private void projecthero$metroWalk(LivingEntity entity, float limbSwing, float limbSwingAmount,
+			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+		if (entity.getVehicle() instanceof com.projecthero.mod.city.metro.MetroTrainEntity t && t.known(entity) != null && !t.sits(entity)) {
+			var q = t.known(entity);
+			HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
+			float pt = net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+			float w = net.minecraft.util.Mth.lerp(pt, q.walkedO, q.walked) * 1.2f;
+			float k = Math.min(1, q.pace);
+			m.rightLeg.xRot += net.minecraft.util.Mth.cos(w * 0.6662f) * 1.2f * k;
+			m.leftLeg.xRot -= net.minecraft.util.Mth.cos(w * 0.6662f) * 1.2f * k;
+			m.rightArm.xRot -= net.minecraft.util.Mth.cos(w * 0.6662f) * 0.8f * k;
+			m.leftArm.xRot += net.minecraft.util.Mth.cos(w * 0.6662f) * 0.8f * k;
+		}
+	}
+
 	/** v0.17.7 (user): stepping into a standing Mk I / Mk II after its eject (StandingSuitEntity) -- standing, not sat. */
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
 	private void projecthero$hulkbusterPodStand(LivingEntity entity, float limbSwing, float limbSwingAmount,

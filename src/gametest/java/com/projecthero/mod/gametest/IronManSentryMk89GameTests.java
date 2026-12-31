@@ -123,15 +123,14 @@ public class IronManSentryMk89GameTests implements FabricGameTest {
 	private static void modes(GameTestHelper h, ServerPlayer p, IronManSentryEntity s, String suit) {
 		// v0.18.11: H calls it (no key cycles its mode any more)
 		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.hOptions(p).stream().anyMatch(o -> suit.equals(o.suitId())), suit + ": on the hold-H list");
-		// Follow follows
-		s.setMode(IronManSentryEntity.FOLLOW);
+		// Defense follows
+		s.setMode(IronManSentryEntity.DEFENSIVE);
 		BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
 		p.teleportTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
 		double before = s.distanceTo(p);
 		s.idleTicksForTests(60);
-		h.assertTrue(s.distanceTo(p) < before - 1.0, suit + ": Follow follows (" + before + " -> " + s.distanceTo(p) + ")");
+		h.assertTrue(s.distanceTo(p) < before - 1.0, suit + ": Defense follows (" + before + " -> " + s.distanceTo(p) + ")");
 		// Defense targets whatever hurt its owner
-		s.setMode(IronManSentryEntity.DEFENSIVE);
 		Mob attacker = mob(h, s, -2, -1);
 		p.setLastHurtByMob(attacker);
 		s.idleTicksForTests(6);

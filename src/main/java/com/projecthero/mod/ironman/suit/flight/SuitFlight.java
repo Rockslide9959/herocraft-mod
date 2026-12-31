@@ -874,6 +874,9 @@ public final class SuitFlight {
 				b.aim++;
 				continue;
 			}
+			if (d < 1.1 && !outOfTheDoorway(b, r.at(b.aim + 1))) {
+				return Vec3.ZERO;
+			}
 			if (r.is(b.aim + 1, FlightRoute.BREAK) && d < 1.1 && !smash(b, r.at(b.aim + 1))) {
 				return Vec3.ZERO;
 			}
@@ -962,6 +965,9 @@ public final class SuitFlight {
 		}
 		if (b.pos.distanceTo(to) < 0.02 && b.aim < r.size() - 1) {
 			Vec3 next = r.at(b.aim + 1);
+			if (!outOfTheDoorway(b, next)) {
+				return Vec3.ZERO;
+			}
 			if (r.is(b.aim + 1, FlightRoute.BREAK) && !smash(b, next)) {
 				return Vec3.ZERO;
 			}
@@ -1129,8 +1135,11 @@ public final class SuitFlight {
 
 	/** Break (or open) what a body at {@code p} would touch. True when nothing is in the way there any more. */
 	private boolean smash(FlightBody b, Vec3 p) {
-		if (b.pos.distanceTo(p) > 1.7 || air.sweep(b.pos, p)) { // (a door stands at the edge of its block: the middle is free)
-			return true; // (or not there yet)
+		if (b.pos.distanceTo(p) > 1.7) {
+			return true; // (not there yet)
+		}
+		if (air.sweep(b.pos, p)) { // (a door stands at the edge of its block: there is room in front of it, and no way on)
+			return openDoors(b, p, false);
 		}
 		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
 			if (air.brittle(at.getX(), at.getY(), at.getZ()) && !smash(b, at.immutable())) {
@@ -1138,6 +1147,22 @@ public final class SuitFlight {
 			}
 		}
 		return true;
+	}
+
+	/** The shut doors in the blocks a body at {@code p} is in: opened, whichever edge they stand at. False while one isn't yet. */
+	private boolean openDoors(FlightBody b, Vec3 p, boolean traps) {
+		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
+			BlockState s = level.getBlockState(at);
+			if (SoftBlocks.opens(s) && (traps || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) && !smash(b, at.immutable())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** It is in a doorway already, in front of the shut door, and has to go through it: that is opened. False while it isn't yet. */
+	private boolean outOfTheDoorway(FlightBody b, Vec3 next) {
+		return !whole || b.pos.distanceTo(next) > 1.7 || air.sweep(b.pos, next) || openDoors(b, b.pos, true);
 	}
 
 	private boolean smash(FlightBody b, BlockPos at) {
@@ -1159,7 +1184,11 @@ public final class SuitFlight {
 			who = level.getServer().getPlayerList().getPlayer(who.getUUID()); // (a new one after a respawn)
 		}
 		if (who == null || !SoftBlocks.clear(level, who, at, through(at, b.pos))) {
-			plan.smash = false; // it is protected: find a way that breaks nothing
+			if (door && whole) {
+				plan.hinges = false;
+			} else {
+				plan.smash = false; // it is protected: find a way that breaks nothing
+			}
 			FlightRoute r = b.route;
 			if (r == plan.route) {
 				plan.blocked(Math.max(0, r.is(b.aim, FlightRoute.BREAK) ? b.aim - 1 : b.aim));
