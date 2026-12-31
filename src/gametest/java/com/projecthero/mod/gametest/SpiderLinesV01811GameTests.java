@@ -113,7 +113,11 @@ public class SpiderLinesV01811GameTests implements FabricGameTest {
 
 	private static void shoot(ServerPlayer p, ServerPlayer v) {
 		v.setHealth(v.getMaxHealth());
+		net.minecraft.server.MinecraftServer server = p.server;
+		boolean pvp = server.isPvpAllowed();
+		server.setPvpAllowed(true); // (off on the test server)
 		SpiderAbilities.webShotHit(p, v);
+		server.setPvpAllowed(pvp);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
