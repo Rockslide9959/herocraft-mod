@@ -228,7 +228,7 @@ public class IronManV0159GameTests implements FabricGameTest {
 					"still running, now just a Remove Suit playing its outro");
 			h.assertTrue(c.getBlockState().getValue(com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock.OPEN)
 					&& GantryTimeline.lift(c.frameAt(0f), c.plan(), c.held()) > 0.5f * GantryTimeline.LIFT, "floor still open, the lift only starting down");
-			h.assertTrue(home.isFull() && OLD.equals(home.storedSuitId()), "the old suit already went home");
+			h.assertTrue(home.storedSuitId() == null, "the old suit is still on the trays: it goes home when the floor shuts, like any Remove Suit");
 			h.assertTrue(IronManSuitPlatformBlockEntity.isFrozen(p), "held until the outro is over");
 		});
 		h.runAfterDelay(off + 6, () -> {
