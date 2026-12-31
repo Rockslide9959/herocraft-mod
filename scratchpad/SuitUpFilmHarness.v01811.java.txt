@@ -312,7 +312,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : (j.length > 2 ? j[2] : "front,side,fp").split(",")) {
-				t = j[0].equals("skip") ? skip(mc, t, j[1], v) : j[0].equals("case") ? attache(mc, t, j[1], v) : j[0].equals("walk") ? walk(mc, t, j[1], v) : j[0].equals("ghost") ? ghost(mc, t, j[1], v)
+				t = j[0].equals("shed") ? shed(mc, t, j[1], v) : j[0].equals("eject") ? eject(mc, t, j[1], v) : j[0].equals("gskip") ? gskip(mc, t, j[1], v) : j[0].equals("skip") ? skip(mc, t, j[1], v) : j[0].equals("case") ? attache(mc, t, j[1], v) : j[0].equals("walk") ? walk(mc, t, j[1], v) : j[0].equals("ghost") ? ghost(mc, t, j[1], v)
 						: j[0].equals("sentry") ? sentry(mc, t, j[1], v) : j[0].equals("cut") ? cut(mc, t, j[1]) : j[0].equals("mr") ? repeaters(mc, t, j[1], v) : j[0].equals("hb") ? limb(mc, t, Integer.parseInt(j[1]), v)
 						: gantry(mc, t, j[1], v);
 			}
@@ -321,6 +321,86 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 			System.out.println("[HARNESS] done");
 			mc.stop();
 		});
+	}
+
+	/** Every worn piece dragged into the pack at once ("one..": just the chestplate). */
+	private static int shed(Minecraft mc, int t, String id, String v) {
+		boolean one = v.startsWith("one"), doll = v.equals("doll");
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+			});
+			view(mc, doll ? "front" : one ? v.substring(3) : v);
+			if (doll) {
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+				mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+			}
+		});
+		at(t + 14, () -> record("shed_" + id + "_" + v, 1000));
+		at(t + 18, () -> server(mc, p -> {
+			for (EquipmentSlot e : one ? new EquipmentSlot[] { EquipmentSlot.CHEST } : SLOTS) {
+				ItemStack st = p.getItemBySlot(e).copy();
+				p.setItemSlot(e, ItemStack.EMPTY);
+				p.getInventory().add(st);
+			}
+		}));
+		at(t + 56, () -> {
+			rec = null;
+			mc.setScreen(null);
+		});
+		return t + 60;
+	}
+
+	/** Thrown out of the back; the suit stays standing. */
+	private static int eject(Minecraft mc, int t, String id, String v) {
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.StandingSuitEntity.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard());
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+			});
+			view(mc, v);
+			if (!v.endsWith("fp")) {
+				cam(v.equals("back") ? b(3.4, 2.2, 3.0) : b(4.2, 1.9, -0.6), b(0, 1.1, 1.0));
+			}
+		});
+		at(t + 14, () -> record("eject_" + id + "_" + v, 1000));
+		at(t + 18, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneEject.ejectSuit(p)));
+		at(t + 68, () -> rec = null);
+		return t + 72;
+	}
+
+	/** On at the Gantry with H three seconds in, then off with H one second in. */
+	private static int gskip(Minecraft mc, int t, String id, String v) {
+		int before = t;
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				strip(p, id);
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				p.getInventory().clearContent();
+				rack(p, base.offset(-2, 0, 9), id);
+				TonyStark.setActiveSuit(p, "");
+				home(p);
+			});
+			view(mc, "g" + v);
+		});
+		at(before + 14, () -> record("gskip_" + id + "_" + v, 1000));
+		at(before + 18, () -> send(mc, com.projecthero.mod.network.StarkGantryActionPayload.EQUIP, base.offset(-2, 0, 9)));
+		at(before + 78, () -> System.out.println("[HARNESS] H taken=" + com.projecthero.mod.client.ironman.IronManHClient.press(mc)));
+		at(before + 84, () -> server(mc, p -> System.out.println("[HARNESS] gantry skip on full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id))));
+		at(before + 136, () -> send(mc, com.projecthero.mod.network.StarkGantryActionPayload.UNEQUIP, BlockPos.ZERO));
+		at(before + 158, () -> System.out.println("[HARNESS] H taken=" + com.projecthero.mod.client.ironman.IronManHClient.press(mc)));
+		at(before + 164, () -> server(mc, p -> System.out.println("[HARNESS] gantry skip off bare=" + !com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p))));
+		at(before + 185, () -> rec = null);
+		return before + 190;
 	}
 
 	private static boolean listening;

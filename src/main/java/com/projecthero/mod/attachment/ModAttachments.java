@@ -371,6 +371,11 @@ public final class ModAttachments {
 					builder -> builder.initializer(() -> com.projecthero.mod.ironman.suit.IronManSuitFx.EMPTY)
 							.syncWith(com.projecthero.mod.ironman.suit.IronManSuitFx.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: Iron Man armour just taken off into the pack: its plates fold away behind the wearer ({@code SuitShed}). Not saved; synced to everyone. */
+	public static final AttachmentType<com.projecthero.mod.ironman.suit.SuitShed> IRON_MAN_SHED =
+			AttachmentRegistry.create(ProjectHeroMod.id("iron_man_shed"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.suit.SuitShed.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	/**
 	 * "changes 19": whether the Mark 5's gauntlet blades are currently extended (its slot-3 toggle).
 	 * While set the wearer gets +4 melee and cannot place blocks. Not persisted (a relog retracts

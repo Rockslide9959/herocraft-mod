@@ -99,6 +99,7 @@ public final class IronManPortableClient {
 	/** Leaving a world: drop the anchors. */
 	public static void clear() {
 		ANCHORS.clear();
+		SuitShedLayer.clear();
 	}
 
 	// ---------------- reading the clock ----------------
@@ -313,6 +314,7 @@ public final class IronManPortableClient {
 			if (player.isInvisible()) {
 				return;
 			}
+			SuitShedLayer.render(pose, buffers, light, player, getParentModel(), partialTick);
 			IronManGantryPlates.renderFrame(pose, buffers, light, player, getParentModel(), partialTick); // v0.18.11: the gantry's inner frame
 			IronManWalkOff.renderFrame(pose, buffers, light, player, getParentModel(), partialTick);
 			PortableForm form = form(player);

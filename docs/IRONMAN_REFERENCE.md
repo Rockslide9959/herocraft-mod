@@ -821,10 +821,18 @@ window, so it can never hide a piece equipped some other way later.
     texture) and puts dark steel behind a piece that is off the body; a closed helmet's front is the faceplate piece.
   * **Gantry:** `GantryFilm` = the film in seconds (-0.75 .. 16, the Hydro's dome 1.7 more): panels, lift, trays, sledges that push the boots
     on, ring, and which arm carries which piece when. `GantryTimeline.Plan` maps ticks to it: on at 0.05 s a tick (about 17 s), off
-    backwards at 0.075. A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
+    backwards at 0.16 (about 5 s). A partial suit skips the stretches it has nothing in. `GantryArms.arms(Moment)` poses the four arms.
     A swap hands over at `GantryFilm.HAND_OVER` with the lift up (`held`).
-  * **Suitcase** (Mk III, V, VI, each in its own colours): `suit.AttacheFilm` = -0.7 .. 12.75 s in 156 ticks; off is the same film backwards in 92
-    ticks and 20 more to pick the case up. Right-click again (a held button does not count) or H: `EraOneAttache.skip`.
+  * **Suitcase** (Mk III, V, VI, each in its own colours): `suit.AttacheFilm` = -0.7 .. 12.75 s in 156 ticks; off is the same film backwards in 80
+    ticks and 20 more to pick the case up (5 s). Right-click again (a held button does not count) or H: `EraOneAttache.skip`, on and off.
+  * **H at the Gantry** (`StarkGantry.skip`, on, off and in a swap): every stack goes to its place that tick and the clock jumps to
+    `Plan.packsUp()`, so the floor still shuts properly. Not in the first `CANCEL_GRACE` ticks (the tap that opened the menu).
+  * **Taken off by hand, or thrown out at 0 integrity into the pack** (`suit.SuitShed`, synced attachment, a `SuitFilm`): only a picture. The
+    stacks are in the pack from the first tick; the plates come loose, run round him and fold away into his back, helmet first, 0.75 s a piece,
+    1.35 s a suit. `IronManHandEquip.tick` starts it when a worn piece turns up in the pack or on the cursor, so stepping out, a stand or a
+    platform never does. Drawn by `SuitShedLayer` on an armour stand in the player's pose. Not for nanotech, Mk XII, XVI and the Hulkbusters.
+  * **Eject of the Mk I, II, IV:** `StandingSuitEntity.burstOpen` flings the back panels open and shuts them one by one, boots last.
+    The walk-off, the Hulkbuster V2 and the crate climb-out keep their own films.
   * **First person:** he holds his arms in front of him instead of out to the sides (`IronManGantryPlates.armsRound`); pose, pieces and
     arms all take that same number, so they stay together.
   * No sparks, light sweep or flash: eyes and reactor just light up (user rule).

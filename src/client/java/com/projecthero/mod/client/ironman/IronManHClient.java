@@ -118,6 +118,10 @@ public final class IronManHClient {
 			explain(); // v0.18.11: the suitcase is at work: a tap skips to the end of the suit-up
 			return true;
 		}
+		if (GantryClient.locked() && !GantryClient.walking()) {
+			explain(); // the Gantry is at work on him: a tap skips to the end
+			return true;
+		}
 		if (GantryClient.locked() || !shift && GantryClient.wantsH(p)) {
 			return false; // the Gantry's menu
 		}

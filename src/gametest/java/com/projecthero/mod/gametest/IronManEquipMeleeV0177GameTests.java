@@ -181,6 +181,48 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.11: a piece taken off into the pack folds away for all to see; one that goes anywhere else does not. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void armourTakenOffFoldsAway(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		for (ArmorItem.Type t : TYPES) {
+			p.setItemSlot(IronManSuitUpManager.slotFor(t), piece("mark_iii", t));
+		}
+		TonyStark.setActiveSuit(p, "mark_iii");
+		IronManHandEquip.tick(p);
+		p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY); // (into a stand, a platform ...)
+		IronManHandEquip.tick(p);
+		var shed = com.projecthero.mod.attachment.ModAttachments.IRON_MAN_SHED;
+		h.assertTrue(p.getAttached(shed) == null, "the boots went somewhere else");
+		for (int i = 0; i < 2; i++) {
+			EquipmentSlot slot = IronManSuitUpManager.slotFor(TYPES[i]);
+			p.getInventory().add(p.getItemBySlot(slot).copy());
+			p.setItemSlot(slot, ItemStack.EMPTY);
+		}
+		IronManHandEquip.tick(p);
+		var s = p.getAttached(shed);
+		h.assertTrue(s != null && s.mask() == 3 && s.suit().equals("mark_iii"), "helmet and chestplate fold away: " + s);
+		var at = new com.projecthero.mod.ironman.gantry.SuitFilm.Place();
+		float[] key = new float[com.projecthero.mod.ironman.suit.IronManSuitPoses.SIZE];
+		key[com.projecthero.mod.ironman.suit.IronManSuitPoses.RAX] = -1f; // an arm held out: its plates leave from there
+		for (int part : new int[] { 0, 1, 2, 3, 8, 9 }) {
+			for (var piece : new com.projecthero.mod.ironman.suit.SuitShed.Moment(s, 0f, key).pieces(part)) {
+				org.joml.Vector3f was = null;
+				for (float t = 0f; t <= s.total(); t += 1f) {
+					new com.projecthero.mod.ironman.suit.SuitShed.Moment(s, t, key).place(piece, at);
+					h.assertTrue(t > 0f || at.home, piece.name + " starts on the body");
+					h.assertTrue(t < s.total() || at.hidden, piece.name + " is gone at the end");
+					if (at.loose) {
+						var now = at.m.transformPosition(new org.joml.Vector3f(piece.c).div(16f));
+						h.assertTrue(was == null || was.distance(now) < 0.45f, piece.name + " jumps at " + t);
+						was = now;
+					}
+				}
+			}
+		}
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void rightClickEquipSwapsWithTheWornPiece(GameTestHelper h) {
 		ServerPlayer p = tony(h);

@@ -541,6 +541,44 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		}
 	}
 
+	/** v0.18.11: the wearer skips the rest: every piece goes to its place now, and the gantry packs itself away. */
+	boolean skip(ServerPlayer player) {
+		if (mode != MODE_EQUIP && mode != MODE_UNEQUIP || !player.getUUID().equals(playerId)) {
+			return false;
+		}
+		GantryTimeline.Plan plan = plan();
+		int t = age(), to = plan.packsUp() - 1; // (the moment itself is played by the next tick)
+		if (t < GantryTimeline.CANCEL_GRACE || t >= to) {
+			return true;
+		}
+		IronManSuitUpSounds.cut(player);
+		for (int i = 0; i < 4; i++) {
+			int idx = mode == MODE_EQUIP ? ORDER[i] : i;
+			if (plan.has(idx)) {
+				if (mode == MODE_EQUIP) {
+					fit(player, idx);
+				} else {
+					remove(player, idx);
+				}
+			}
+		}
+		start = level.getGameTime() - to;
+		var s = TonyStark.state(player);
+		s.transitionTotal = plan.total() - to + 2;
+		s.transitionTicks = s.transitionTotal;
+		IronManSuitFx.startPose(player, mode == MODE_EQUIP ? IronManSuitFx.POSE_PLATFORM : IronManSuitFx.POSE_PLATFORM_OFF, plan.total() - to,
+				IronManSuitFx.STYLE_PLATES, 0);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
+		if (mode == MODE_EQUIP && plan.has(GantryTimeline.HEAD)) {
+			IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
+		}
+		if (mode == MODE_EQUIP && plan.has(GantryTimeline.CHEST)) {
+			IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
+		}
+		changed();
+		return true;
+	}
+
 	/** Is the suit picked to go on next still where it was? */
 	private boolean pickThere(ServerLevel sl, ServerPlayer player) {
 		return swapPlatform != null ? StarkGantry.usablePlatform(sl, worldPosition, player, swapPlatform, swapSuit) != null

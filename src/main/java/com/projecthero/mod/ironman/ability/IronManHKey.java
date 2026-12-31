@@ -172,8 +172,8 @@ public final class IronManHKey {
 		if (!TonyStark.hasPower(p) || !p.isAlive() || p.isSpectator() || AbilityRouter.keysLocked(p) || takenOver(p)) {
 			return;
 		}
-		if (com.projecthero.mod.ironman.ability.era1.EraOneAttache.skip(p)) {
-			return; // v0.18.11 (user): the suitcase suit-up skips to its end
+		if (com.projecthero.mod.ironman.ability.era1.EraOneAttache.skip(p) || com.projecthero.mod.ironman.gantry.StarkGantry.skip(p)) {
+			return; // v0.18.11 (user): the suitcase and the Gantry skip to the end, on or off
 		}
 		boolean worn = IronManArmor.wearingAnyIronMan(p);
 		if (worn && (com.projecthero.mod.ultron.contagion.SuitHijack.blocksAbilities(p, true)

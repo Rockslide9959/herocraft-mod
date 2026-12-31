@@ -498,6 +498,17 @@ public final class EraOneAttache {
 	/** v0.18.11 (user): the suit-up key again while the suitcase puts the suit on: all of it is on at once. False when nothing runs. */
 	public static boolean skip(ServerPlayer player) {
 		Unfold u = UNFOLDING.get(player.getUUID());
+		if (u == null && player.isAlive() && FOLDING.containsKey(player.getUUID())) {
+			IronManSuitUpSounds.cut(player);
+			FOLDING.put(player.getUUID(), player.level().getGameTime() - FOLD_TICKS); // as if it had played: the case is in his hand
+			fold(player);
+			return true;
+		}
+		IronManSuitFx fx = IronManSuitFx.of(player);
+		if (u == null && fx.poseKind() == PortableForms.poseKind(PortableForms.MK3_ATTACHE_FOLD, false)
+				&& fx.poseAge(player.level().getGameTime(), 0f) >= 0f) {
+			return true; // it has only just shut: a second tap does not call the next suit
+		}
 		if (u == null || !player.isAlive() || !stillHolding(player, u) || foreignArmour(player, u)) {
 			return false;
 		}

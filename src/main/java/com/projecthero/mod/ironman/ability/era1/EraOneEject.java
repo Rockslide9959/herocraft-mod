@@ -343,10 +343,10 @@ public final class EraOneEject {
 			// v0.17.7 (user): the Mk IV's dome that just fell off in front -- the standing suit keeps it lying there (and lays a
 			// fresh one in front of itself if there is none, e.g. an eject that skipped the dome move)
 			stand.adoptFallenDome(player);
+			stand.burstOpen();
 		}
 		launch(player, yaw);
 		level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1.0, at.z, 14, 0.3, 0.5, 0.3, 0.06);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 14, 0.3, 0.5, 0.3, 0.14);
 		level.sendParticles(ParticleTypes.SMOKE, at.x, at.y + 1.2, at.z, 8, 0.2, 0.4, 0.2, 0.03);
 		IronManSounds.play(player, IronManSounds.RELEASE, 1.0f, 0.8f);
 		IronManSounds.play(player, IronManSounds.CLAMP, 0.8f, 0.6f);

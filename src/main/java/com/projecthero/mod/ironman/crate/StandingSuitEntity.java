@@ -311,13 +311,28 @@ public class StandingSuitEntity extends Entity {
 		return open * (1f - shut);
 	}
 
-	/** Client: the panel's open fraction now (an entry, or a cancelled one shutting). */
+	/** v0.18.11: its wearer has just been thrown out of the back: the panels are flung open, and shut again one by one behind them, the boots last. */
+	public static final int EJECT_TICKS = 34;
+
+	public void burstOpen() {
+		entityData.set(SHUTTING, -EJECT_TICKS);
+	}
+
+	/** How far open the panel of piece {@code slot} is, {@code t} ticks after the eject. */
+	public static float ejectOpen(int slot, float t) {
+		return smooth(t / 2.5f) * (1f - smooth((t - 8f - slot * 4f) / 12f));
+	}
+
+	/** Client: the panel's open fraction now (an entry, an eject, or a cancelled entry shutting). */
 	public float openFraction(int slot, float partialTick) {
 		int t = entryTick();
 		if (t >= 0) {
 			return openAt(slot, t + partialTick);
 		}
 		int shutting = entityData.get(SHUTTING);
+		if (shutting < 0) {
+			return ejectOpen(slot, EJECT_TICKS + shutting + partialTick);
+		}
 		return shutting > 0 ? Math.max(0f, (shutting - partialTick) / 10f) : 0f;
 	}
 
@@ -534,6 +549,14 @@ public class StandingSuitEntity extends Entity {
 		int shutting = entityData.get(SHUTTING);
 		if (shutting > 0) {
 			entityData.set(SHUTTING, shutting - 1);
+		} else if (shutting < 0) {
+			entityData.set(SHUTTING, shutting + 1);
+			int t = EJECT_TICKS + shutting;
+			for (int slot = 0; slot < 4; slot++) {
+				if (t == 20 + slot * 4 && !stack(slot).isEmpty()) {
+					IronManSounds.playAt(sl, getX(), getY() + PIECE_Y[slot], getZ(), IronManSounds.CLAMP, 0.6f, 1.05f - 0.08f * slot);
+				}
+			}
 		}
 		if (!onGround()) {
 			airborne++;

@@ -331,6 +331,23 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11: H skips the fold too, and a second tap does not call the next suit. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void pressingHSkipsTheFold(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneAttache.beginFold(p), "the fold starts");
+		h.runAfterDelay(20, () -> {
+			for (int i = 0; i < 2; i++) {
+				com.projecthero.mod.ironman.ability.IronManHKey.press(p, false);
+				com.projecthero.mod.ironman.ability.IronManHKey.release(p, false);
+			}
+			h.assertFalse(EraOneAttache.foldAnimating(p) || IronManArmor.wearingAnyIronMan(p) || IronManSuitPlatformBlockEntity.isFrozen(p), "folded, free");
+			h.assertTrue(p.getMainHandItem().is(IronManItems.STARK_ATTACHE) && cases(p) == 1 && looseArmour(p) == 0, "one case in the hand");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	/** A fold stopped part way (death / logout / dimension change) leaves the suit on: nothing packed, nothing lost. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void abortedFoldLeavesTheSuitOn(GameTestHelper h) {

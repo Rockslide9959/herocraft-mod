@@ -11,8 +11,8 @@ import com.projecthero.mod.ironman.suit.IronManSuitPoses;
  *
  * <p>v0.18.11 (user: "Use all the new iron man preview suitup animations in game please"): the sequence is the approved preview film
  * ({@link GantryFilm}), and a {@link Plan} says which moment of it ({@link Plan#film}, seconds) a tick shows. Putting on runs it at
- * the preview's own pace; pieces the suit has not got are cut out of it. Taking off runs the same film backwards, half as fast
- * again. In a swap the lift stays up and the floor open between the two suits.
+ * the preview's own pace; pieces the suit has not got are cut out of it. Taking off runs the same film backwards, in about
+ * five seconds. In a swap the lift stays up and the floor open between the two suits.
  *
  * <p>A piece's real stack is on the body from just before its first plate leaves the trays ({@link Plan#equipTick} /
  * {@link Plan#removeTick}): the arms carry the worn piece's own plates, so nothing is ever drawn twice.
@@ -98,7 +98,7 @@ public final class GantryTimeline {
 	// ---------------- the plan ----------------
 
 	/** Film seconds in a tick, putting a suit on and taking it off. */
-	public static final float ON_PACE = 0.05f, OFF_PACE = 0.075f;
+	public static final float ON_PACE = 0.05f, OFF_PACE = 0.16f;
 	/** The moments of the film a piece's real stack goes onto the body (0 HEAD, 1 CHEST, 2 LEGS, 3 FEET). */
 	private static final float[] FITTED = { 10.7f, 4.7f, 2.3f, 1f };
 	/** The faceplate is home. */
@@ -197,6 +197,11 @@ public final class GantryTimeline {
 		/** The tick the faceplate shuts (on) / starts to open (off); -1 without a helmet. */
 		public int faceTick() {
 			return has(HEAD) ? tickAt(FACE_SHUT) : -1;
+		}
+
+		/** The tick a skip jumps to: the suit is all on (or all on its trays) and the gantry packs itself away. */
+		public int packsUp() {
+			return tickAt(up ? 13.9f + (dome ? GantryFilm.DOME_TIME : 0f) : GantryFilm.SWAP);
 		}
 
 		/** Where a swap goes over from this suit to the next one ({@link GantryFilm#HAND_OVER}). */

@@ -32,7 +32,7 @@ public final class AttacheFilm {
 	public static final float START = -0.7f, END = 12.75f, CLOSED = 1.42f;
 	public static final int UP_TOTAL = 156;
 	/** Down: the film runs back to {@link #CLOSED} in this many ticks; the rest is picking the case up. */
-	public static final int DOWN_FILM = 92, DOWN_TOTAL = DOWN_FILM + 20;
+	public static final int DOWN_FILM = 80, DOWN_TOTAL = DOWN_FILM + 20;
 
 	/** The faceplate is shut; the case starts to open. */
 	public static final float FACE_SHUT = 12.35f, OPENS = 1.5f;

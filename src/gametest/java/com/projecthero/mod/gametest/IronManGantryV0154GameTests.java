@@ -396,6 +396,39 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11: H skips the rest, on and off; every piece still ends up exactly once where it belongs. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 260)
+	public void pressingHSkipsToTheEnd(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		floor(h, CENTRE);
+		standOn(h, p, CENTRE);
+		IronManSuitPlatformBlockEntity rack = platform(h, p, PLATFORM, false);
+		h.assertFalse(StarkGantry.skip(p), "nothing to skip yet");
+		h.assertTrue(StarkGantry.beginUnequip(p), "the gantry starts");
+		h.onEachTick(() -> assertEachOnce(h, p, "every tick", rack));
+		GantryTimeline.Plan off = GantryTimeline.FULL_OFF, on = GantryTimeline.FULL;
+		h.runAfterDelay(3, () -> h.assertTrue(StarkGantry.skip(p) && worn(p) == 4, "the tap that started it skips nothing"));
+		h.runAfterDelay(20, () -> h.assertTrue(StarkGantry.skip(p) && worn(p) == 0, "all of it off at once"));
+		int t1 = 20 + off.total() - off.packsUp() + 8;
+		h.runAfterDelay(t1, () -> {
+			assertReleased(h, p);
+			h.assertTrue(rack.isFull(), "racked on the platform");
+			h.assertTrue(StarkGantry.beginEquip(p, rack.getBlockPos()), "and on again");
+		});
+		h.runAfterDelay(t1 + 30, () -> {
+			com.projecthero.mod.ironman.ability.IronManHKey.press(p, false);
+			com.projecthero.mod.ironman.ability.IronManHKey.release(p, false);
+			h.assertTrue(worn(p) == 4, "all of it on at once");
+			h.assertFalse(IronManFaceplate.isOpen(p), "and H is not also the helmet key");
+		});
+		h.runAfterDelay(t1 + 30 + on.total() - on.packsUp() + 8, () -> {
+			assertReleased(h, p);
+			h.assertTrue(worn(p) == 4, "suited");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void removeArmourNeedsAPlatformWithRoom(GameTestHelper h) {
 		ServerPlayer p = suited(h);
@@ -536,7 +569,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 							// his own view, arms held out in front: a jaw may brush past them for a tick or two
 							h.assertTrue(room > (round < 1 ? -0.1 : 0.02), name + ": arm " + a + " is " + room + " from the wearer at " + t);
 							h.assertTrue(arm.wrist().distanceTo(arm.pose().wrist()) < 0.05, name + ": arm " + a + " can't reach at " + t);
-							h.assertTrue(was == null || was[a].elbow().distanceTo(arm.elbow()) < (up ? 0.95 : 1.4), name + ": arm " + a + "'s elbow flips at " + t);
+							h.assertTrue(was == null || was[a].elbow().distanceTo(arm.elbow()) < (up ? 0.95 : 1.9), name + ": arm " + a + "'s elbow flips at " + t);
 						}
 						was = arms;
 					}
@@ -642,7 +675,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void timetablesAreOrderedAndNothingJumps(GameTestHelper h) {
 		GantryTimeline.Plan full = GantryTimeline.FULL, off = GantryTimeline.FULL_OFF;
-		h.assertTrue(full.total() >= 320 && full.total() <= 345 && off.total() < full.total(), "about 17 s on: " + full.total() + ", " + off.total());
+		h.assertTrue(full.total() >= 320 && full.total() <= 345 && off.total() >= 95 && off.total() <= 110, "about 17 s on, 5 s off: " + full.total() + ", " + off.total());
 		h.assertTrue(full.equipTick(3) < full.equipTick(2) && full.equipTick(2) < full.equipTick(1) && full.equipTick(1) < full.equipTick(0),
 				"on from the ground up");
 		h.assertTrue(off.removeTick(0) < off.removeTick(1) && off.removeTick(1) < off.removeTick(2) && off.removeTick(2) < off.removeTick(3),
