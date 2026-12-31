@@ -71,12 +71,13 @@ public final class HulkbusterUplink {
 		if (com.projecthero.mod.incursion.battleworld.ClosedWorld.closed(p.server)) { // v0.18.11: its orbit is round the Earth that is gone
 			return no(p, MSG + "unreachable.v2");
 		}
-		return slot.inOrbit ? call(p, slot) : recall(p, slot);
+		return slot.inOrbit ? callDown(p, slot) : recall(p, slot);
 	}
 
 	// ------------------------------------------------------------------ down
 
-	private static boolean call(ServerPlayer p, HulkbusterOrbit.Slot slot) {
+	/** Also without the Uplink, by the virus ({@code extremis.EveryMark}). */
+	public static boolean callDown(ServerPlayer p, HulkbusterOrbit.Slot slot) {
 		if (HulkbusterInnerSuit.wearingHulkbusterPiece(p)) {
 			return no(p, MSG + "other_on.v2");
 		}
@@ -92,18 +93,23 @@ public final class HulkbusterUplink {
 			return false;
 		}
 		float integrity = slot.integrity, energy = slot.energy();
+		onto(p, HulkbusterOrbit.get(p.getServer()).takeDown(slot), energy, integrity);
+		return true;
+	}
+
+	/** Its four pieces onto {@code p}, all in this tick, and it is built round them. (The caller has looked for room.) */
+	public static void onto(ServerPlayer p, List<ItemStack> pieces, float energy, float integrity) {
 		HulkbusterInnerSuit.stashUnseen(p); // whatever they wear stays on underneath
-		for (ItemStack piece : HulkbusterOrbit.get(p.getServer()).takeDown(slot)) {
+		for (ItemStack piece : pieces) {
 			IronManEnergy.stampStack(piece, energy, integrity);
 			if (!IronManSuitUpManager.wearClosed(p, piece) && !piece.isEmpty()) {
 				IronManSuitUpManager.giveBack(p, piece);
 			}
 		}
-		IronManEnergy.setEnergy(p, slot.suit, energy);
-		IronManEnergy.setIntegrity(p, slot.suit, integrity);
+		IronManEnergy.setEnergy(p, HulkbusterAssembly.SUIT, energy);
+		IronManEnergy.setIntegrity(p, HulkbusterAssembly.SUIT, integrity);
 		HulkbusterAssembly.startUp(p);
 		p.inventoryMenu.broadcastChanges(); // after the suit-up has begun, so that nobody sees the wearer without either suit
-		return true;
 	}
 
 	// ------------------------------------------------------------------ up
@@ -124,6 +130,12 @@ public final class HulkbusterUplink {
 
 	/** The suit-down has run: the four worn pieces go up, with the charge, integrity and parts they have. */
 	static void stow(ServerPlayer p) {
+		float integrity = IronManEnergy.integrity(p, HulkbusterAssembly.SUIT);
+		HulkbusterCrate.toOrbit(p.serverLevel(), p, offHim(p), integrity, p.position());
+	}
+
+	/** The four worn pieces, off {@code p}. */
+	public static List<ItemStack> offHim(ServerPlayer p) {
 		String suit = HulkbusterAssembly.SUIT;
 		float integrity = IronManEnergy.integrity(p, suit), energy = IronManEnergy.energy(p, suit);
 		UUID link = HulkbusterOrbit.linkOf(p.getItemBySlot(EquipmentSlot.CHEST));
@@ -137,7 +149,7 @@ public final class HulkbusterUplink {
 			}
 			up.add(s);
 		}
-		HulkbusterCrate.toOrbit(p.serverLevel(), p, up, integrity, p.position());
+		return up;
 	}
 
 	/** It is down here somewhere: parked in Sentry Mode, or in this player's pack, it goes back up. Anything else is explained. */

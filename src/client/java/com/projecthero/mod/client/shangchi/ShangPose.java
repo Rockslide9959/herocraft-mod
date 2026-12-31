@@ -135,6 +135,7 @@ public final class ShangPose {
 		b.weight = approach(b.weight, on ? 1 : 0, dt * (clip && on ? 0.6f : on ? 0.16f : 0.09f));
 		b.arms = approach(b.arms, clip || shaped || bare ? 1 : 0, dt * 0.3f);
 		float[] o = b.pose;
+		ShangClips.strain = b.anim == ShangAnim.SKY_HOLD ? SkyRings.push(p) : 0;
 		if (!clip && calm && b.ready) {
 			// straight back to normal: no stance on the way
 		} else if (!clip || !ShangClips.sample(b.anim, t, now, false, o)) {

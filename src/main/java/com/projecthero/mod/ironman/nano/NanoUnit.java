@@ -89,6 +89,11 @@ public final class NanoUnit {
 		return out;
 	}
 
+	/** v0.18.11 Extremis: the unit leaves with the suit in it. */
+	public static List<ItemStack> take(ServerPlayer p) {
+		return empty(p);
+	}
+
 	private static void show(ServerPlayer p, NanoClip clip) {
 		if (!clip.equals(NanoClip.of(p))) {
 			p.setAttached(ModAttachments.NANO_CLIP, clip);

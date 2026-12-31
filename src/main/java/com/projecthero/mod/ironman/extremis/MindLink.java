@@ -109,7 +109,7 @@ public final class MindLink {
 	}
 
 	private static boolean into(ServerPlayer p, IronManSentryEntity best) {
-		SentryDuty after = best.duty() != null ? best.duty().again() : SentryDuty.back(best.blockPosition(), best.getYRot(), best.mode());
+		SentryDuty after = best.duty() != null ? best.duty().again() : SentryDuty.here(best.mode());
 		IronManDrones.mindLink(p, best, after);
 		return true;
 	}

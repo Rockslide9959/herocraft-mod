@@ -208,6 +208,18 @@ public final class ShangFp {
 				palm.y -= 0.08f;
 				elbow.x = s * 0.5f;
 			}
+			if (clip == ShangAnim.SKY_HOLD) { // two sweeps and the throw, then slow arm forms in sight, shaking the more the harder it pushes back
+				float up = Mth.clamp(age / 7, 0, 1), hard = SkyRings.push(p), k = 0.002f + 0.014f * hard, a2 = (float) now, form = Mth.clamp((age - 32) / 16, 0, 1);
+				float turn = Mth.TWO_PI * age / 22, go = Mth.clamp((age - 18) / 5, 0, 1), slow = age * 0.085f, big = 1 - 0.55f * hard;
+				up = up * up * (3 - 2 * up);
+				form = form * form * (3 - 2 * form);
+				go = go * go * (3 - 2 * go);
+				float px = Mth.lerp(form, Mth.lerp(go, s * 0.30f + 0.26f * Mth.sin(turn), s * 0.34f), s * 0.44f + 0.09f * Mth.cos(slow) * big);
+				float py = Mth.lerp(form, Mth.lerp(go, -0.10f + s * 0.24f * Mth.cos(turn), 0.24f), 0.04f + 0.08f * hard + s * 0.17f * Mth.sin(slow) * big);
+				float pz = Mth.lerp(form, Mth.lerp(go, -0.84f, -1.0f), -0.88f - s * 0.05f * Mth.sin(slow));
+				palm.lerp(new Vector3f(px + k * Mth.sin(a2 * 2.7f + a * 2), py + k * Mth.sin(a2 * 3.3f + a * 3), pz), up);
+				elbow.lerp(new Vector3f(px + s * 0.16f, py - 0.56f, -0.60f), up);
+			}
 			float out = clip != 0 ? 0 : RingFlight.reach(p, right);
 			if (clip == ShangAnim.RINGS_OFF || clip == ShangAnim.RINGS_ON) { // both forearms in sight, till they are gone or home
 				float end = ShangAnim.length(clip);

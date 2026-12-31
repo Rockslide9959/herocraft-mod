@@ -207,10 +207,9 @@ public final class IronManSuitCallScreen extends Screen {
 		return -1;
 	}
 
-	/** Wearing the Subdermal Micro-Repeaters: a Mk VI to IX comes in twelve parts, so its card says how long that takes. */
+	/** Micro-Repeaters, or Extremis: such a suit comes in twelve parts, so its card says how long that takes. */
 	private boolean inParts(Card c) {
-		return minecraft != null && minecraft.player != null && wornSuitId() == null && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(minecraft.player)
-				&& com.projecthero.mod.ironman.suit.MicroRepeaterCall.callable(c.suitId());
+		return minecraft != null && minecraft.player != null && wornSuitId() == null && com.projecthero.mod.ironman.suit.MicroRepeaterCall.may(minecraft.player, c.suitId());
 	}
 
 	private static float storedEnergy(TonyStarkState state, String id) {

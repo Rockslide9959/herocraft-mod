@@ -1247,16 +1247,51 @@ public class IronManSentryEntity extends Entity {
 		if (com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedIn(player, player.position(), player.position())) {
 			return null;
 		}
+		Vec3 feet = player.position();
+		float was = player.yBodyRot;
 		IronManSentryEntity s = strip(player, home, yaw);
+		s.joinUp(home, yaw, mode, dock, player, feet, was);
+		return s;
+	}
+
+	/** The same for a Mk I to V that stands somewhere with nobody in it. False (nothing done) when it is shut in there. */
+	public static boolean homeInParts(ServerPlayer owner, com.projecthero.mod.ironman.crate.StandingSuitEntity from, Vec3 home, float yaw, BlockPos dock) {
+		Vec3 feet = from.position();
+		if (com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedIn(owner, feet, feet)) {
+			return false;
+		}
+		float was = from.getYRot(), energy = from.energy(), integrity = from.integrity();
+		String suitId = from.suitId();
+		IronManSentryEntity s = standInCrate(owner.serverLevel(), owner.getUUID(), suitId, from.takeAll(), home, yaw, integrity);
+		s.crated = false;
+		s.setEnergy(energy);
+		s.reactor = energy;
+		s.recordPosition(owner.serverLevel());
+		s.joinUp(home, yaw, REGULAR, dock, null, feet, was);
+		return true;
+	}
+
+	/** v0.18.11 Extremis: every piece belongs to the orbit slot {@code slot} from now on. */
+	public void linkTo(java.util.UUID slot) {
+		for (int i = 0; i < 4; i++) {
+			ItemStack st = stacks[i].copy();
+			com.projecthero.mod.ironman.crate.HulkbusterOrbit.link(st, slot);
+			setStack(i, st);
+		}
+	}
+
+	/** Unseen at {@code home} until its pieces, off {@code wearer} or from {@code feet}, have put it together there. */
+	private void joinUp(Vec3 home, float yaw, int mode, BlockPos dock, LivingEntity wearer, Vec3 feet, float was) {
+		IronManSentryEntity s = this;
 		s.partsMode = mode;
 		s.partsDock = dock;
 		s.lendHome = home;
 		s.lendHomeYaw = yaw;
 		s.setPhase(PHASE_LEND);
-		s.parts = LentParts.begin(s, s, player);
+		s.parts = LentParts.begin(s, s, wearer, feet, was);
 		if (s.parts == null) {
 			s.standReady(); // (can't be: it was looked at just now)
-			return s;
+			return;
 		}
 		s.getEntityData().set(BUSY, true);
 		s.noPhysics = true;
@@ -1265,7 +1300,6 @@ public class IronManSentryEntity extends Entity {
 		s.setDeltaMovement(Vec3.ZERO);
 		s.setStepper(s, STEP_PARTS_BACK);
 		s.lendStage(LEND_PARTS_BACK);
-		return s;
 	}
 
 	private void tickSlip(ServerLevel level, ServerPlayer owner) {
@@ -4418,8 +4452,8 @@ public class IronManSentryEntity extends Entity {
 		if (mode >= 0 && !call && powered()) {
 			setMode(mode);
 			recordPosition((ServerLevel) level());
-			if (dock != null) {
-				flyHome(dock);
+			if (dock != null && flyHome(dock)) {
+				phaseTicks -= LentParts.LINGER + 4; // (its last plates are still going on, on every screen)
 			}
 		}
 		if (call && owner((ServerLevel) level()) != null) {
@@ -5545,9 +5579,7 @@ public class IronManSentryEntity extends Entity {
 					left.add(s);
 				}
 			}
-			Vec3 c = Vec3.atBottomCenterOf(homeDock.above());
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y + 0.8, c.z, 10, 0.3, 0.5, 0.3, 0.05);
-			IronManSounds.play(this, IronManSounds.CLAMP, 0.9f, 0.8f);
+			IronManSounds.play(this, IronManSounds.CLAMP, 0.9f, 0.8f); // (v0.18.11, user: no sparkle)
 			homeFallback(level, left);
 			return;
 		}
