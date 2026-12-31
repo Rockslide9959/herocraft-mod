@@ -166,7 +166,7 @@ public final class MicroRepeaterCall {
 				at[i] = v < 0 ? -1 : v >> 1;
 				fast[i] = v >= 0 && (v & 1) != 0;
 			}
-			return new MicroRepeaterSchedule.Timing(kind, rush, at, fast);
+			return new MicroRepeaterSchedule.Timing(kind, rush, at, fast, MicroRepeaterSchedule.plates(suitId));
 		}
 
 		/** Has part {@code p} finished building on at {@code age}? (Both sides: what is online.) */
@@ -283,6 +283,29 @@ public final class MicroRepeaterCall {
 		return suitId != null && SUITS.contains(suitId) && !EraThree.HULKBUSTER.equals(suitId); // (too big: Veronica brings that one)
 	}
 
+	/** Is {@code suitId} one that can travel in parts at all: what the Micro-Repeaters call, and by the virus the Mk I to V as well? */
+	public static boolean travels(String suitId) {
+		return callable(suitId) || MicroRepeaterSchedule.plates(suitId);
+	}
+
+	/** Does {@code suitId} come to {@code p} in parts: by the Micro-Repeaters, or the Mk XVI and the Mk I to V by the virus? */
+	public static boolean may(net.minecraft.world.entity.player.Player p, String suitId) {
+		return callable(suitId) && StarkGear.hasRepeaters(p) || MicroRepeaterSchedule.plates(suitId) && com.projecthero.mod.ironman.extremis.Extremis.active(p);
+	}
+
+	/**
+	 * v0.18.11 (user: "it needs to break up into all its pieces first and then travel to the player"): the Mk XVI, called by the virus, never
+	 * flies over in one piece. True when that is how it comes (or why it can't has been said); false: call it the ordinary way.
+	 */
+	public static boolean plates(ServerPlayer p, IronManSentryEntity s) {
+		if (!MicroRepeaterSchedule.plates(s.suitId()) || !may(p, s.suitId()) || active(p) || IronManSuitUpManager.inTransition(p)
+				|| IronManArmor.wearingAnyIronMan(p) || !sentryCallable(p, s)) {
+			return false;
+		}
+		callSentry(p, s);
+		return true;
+	}
+
 	/** The real stacks still on their way (a copy, head / chest / legs / feet). */
 	public static List<ItemStack> inFlight(ServerPlayer player) {
 		List<ItemStack> list = player.getAttached(ModAttachments.MICRO_REPEATER_STACKS);
@@ -299,7 +322,7 @@ public final class MicroRepeaterCall {
 	 * from the pack, go the ordinary way).
 	 */
 	public static boolean applies(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be) {
-		if (suit == null || be == null || !StarkGear.hasRepeaters(player) || StarkGear.plainCallForTests(player) || !callable(suit.id())
+		if (suit == null || be == null || !may(player, suit.id()) || StarkGear.plainCallForTests(player) || !travels(suit.id())
 				|| active(player)
 				|| !suit.id().equals(be.storedSuitId()) || be.intaking()) {
 			return false;
@@ -314,7 +337,7 @@ public final class MicroRepeaterCall {
 
 	/** Can this sentry suit be called back as twelve parts right now (owned, Mk VI+, whole, standing idle)? */
 	public static boolean sentryCallable(ServerPlayer player, IronManSentryEntity s) {
-		return s != null && !s.isRemoved() && s.isOwner(player) && callable(s.suitId()) && s.pieceCount() == 4 && !s.crated()
+		return s != null && !s.isRemoved() && s.isOwner(player) && travels(s.suitId()) && s.pieceCount() == 4 && !s.crated()
 				&& !s.wrecked() && (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || s.homebound()) && s.level() == player.level();
 	}
 
@@ -368,7 +391,7 @@ public final class MicroRepeaterCall {
 	 * distance's travel time. False if the repeaters cannot start a call now.
 	 */
 	public static boolean recallFarSentry(ServerPlayer player, com.projecthero.mod.ironman.data.StarkSentryRegistry.Entry e) {
-		if (!StarkGear.hasRepeaters(player) || active(player) || locating(player) || IronManSuitUpManager.inTransition(player)
+		if (!may(player, e.suitId()) || active(player) || locating(player) || IronManSuitUpManager.inTransition(player)
 				|| IronManArmor.wearingAnyIronMan(player) || !callable(e.suitId())) {
 			return false;
 		}
@@ -555,7 +578,7 @@ public final class MicroRepeaterCall {
 
 	/** v0.18.11: as above, but the suit is still on {@code wearer} (a squad mate or a dog) and comes off them, part by part. */
 	public static boolean callSentry(ServerPlayer player, IronManSentryEntity s, net.minecraft.world.entity.LivingEntity wearer) {
-		if (!StarkGear.hasRepeaters(player) || active(player) || IronManSuitUpManager.inTransition(player)
+		if (!may(player, s.suitId()) || active(player) || IronManSuitUpManager.inTransition(player)
 				|| IronManArmor.wearingAnyIronMan(player) || !sentryCallable(player, s)) {
 			return false;
 		}
@@ -580,6 +603,22 @@ public final class MicroRepeaterCall {
 				wearer == null ? MicroRepeaterSchedule.KIND_SENTRY : MicroRepeaterSchedule.KIND_WORN, Optional.empty(), feet, feet, yaw);
 		RUNS.get(player.getUUID()).drift = drift;
 		RUNS.get(player.getUUID()).wearer = wearer;
+		return true;
+	}
+
+	/** v0.18.11 Extremis: a Mk I to V left standing somewhere ({@code crate.StandingSuitEntity}), called by the virus. As {@link #callSentry}. */
+	public static boolean callStanding(ServerPlayer player, com.projecthero.mod.ironman.crate.StandingSuitEntity s) {
+		IronManSuit suit = IronManSuits.byId(s.suitId());
+		if (suit == null || !may(player, suit.id()) || active(player) || IronManSuitUpManager.inTransition(player) || IronManArmor.wearingAnyIronMan(player)
+				|| !s.free(player)) {
+			return false;
+		}
+		float energyFrac = s.energy() / Math.max(1f, suit.energyCapacity()), integrity = s.integrity(), yaw = s.getYRot();
+		Vec3 feet = s.position();
+		if (refuseLowPower(player, suit, energyFrac, feet.distanceTo(player.position())) || refuseSealed(player, suit, feet, feet)) {
+			return false;
+		}
+		begin(player, suit, new ArrayList<>(s.takeAll()), energyFrac, integrity, feet, MicroRepeaterSchedule.KIND_SENTRY, Optional.empty(), feet, feet, yaw);
 		return true;
 	}
 
@@ -672,10 +711,13 @@ public final class MicroRepeaterCall {
 				failSealed(player, st);
 				return;
 			}
+			if (MicroRepeaterSchedule.plates(st.suitId())) {
+				run.flight.plates(!st.rush());
+			}
 			if (run.wearer != null) {
 				com.projecthero.mod.ironman.entity.SentryLend.comesOff(run.wearer, player, st.suitId(), run.flight);
 			}
-			if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(st.suitId())) { // v0.18.11 (user): nothing glints on the Mk XVI
+			if (!MicroRepeaterSchedule.plates(st.suitId())) { // v0.18.11 (user): nothing glints on a suit in plates
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 			}
 		}
@@ -740,7 +782,7 @@ public final class MicroRepeaterCall {
 		}
 	}
 
-	/** Fallen this far, with this much still to go, is a real fall: no jump, step down, knock or slope is. */
+	/** Fallen this far, with this much still to go, is a real fall: no jump, step down, knock or slope is. Twice as far is one whatever is below. */
 	public static final double CAUGHT_AFTER = 3.0;
 
 	/** Each tick of a call: are they really falling? (Also keeps track of how far.) */
@@ -752,7 +794,7 @@ public final class MicroRepeaterCall {
 		}
 		run.top = Double.isNaN(run.top) ? p.getY() + p.fallDistance : Math.max(run.top, p.getY());
 		return Integer.valueOf(MicroRepeaterSchedule.FALLING).equals(FORCED.get(p.getUUID()))
-				|| run.top - p.getY() >= CAUGHT_AFTER && noGroundBelow(p, (int) CAUGHT_AFTER);
+				|| run.top - p.getY() >= CAUGHT_AFTER && (run.top - p.getY() >= 2 * CAUGHT_AFTER || noGroundBelow(p, (int) CAUGHT_AFTER));
 	}
 
 	/** Flight has started, whoever started it. */
@@ -781,7 +823,7 @@ public final class MicroRepeaterCall {
 		IronManSuitUpSounds.reactor(player, 0.7f, 1.0f);
 		ServerLevel level = player.serverLevel();
 		for (ServerPlayer viewer : level.players()) {
-			if (viewer != player && !com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
+			if (viewer != player && !MicroRepeaterSchedule.plates(suitId)) {
 				level.sendParticles(viewer, ParticleTypes.ELECTRIC_SPARK, false, player.getX(), player.getY() + 1.6, player.getZ(), 8, 0.2, 0.1,
 						0.2, 0.05);
 			}
@@ -802,6 +844,9 @@ public final class MicroRepeaterCall {
 			if (st.on(p)) {
 				continue;
 			}
+			if (flight != null && flight.docking(p) && MicroRepeaterSchedule.plates(st.suitId())) {
+				continue; // (on its way onto him already: the next one doesn't wait for it to be there)
+			}
 			if (p == Part.FACEPLATE) {
 				for (Part o : MicroRepeaterSchedule.PARTS) {
 					if (o != p && !st.on(o)) {
@@ -816,7 +861,7 @@ public final class MicroRepeaterCall {
 				if (first || turn.turnSince >= 0 && age - turn.turnSince > 10) {
 					boolean flier = falling && (p.slot == EquipmentSlot.FEET || p == Part.RIGHT_GAUNTLET || p == Part.LEFT_GAUNTLET);
 					turn.nextAt = age + (flier ? MicroRepeaterSchedule.RESCUE_GAP : falling ? MicroRepeaterSchedule.RUSH_GAP
-							: MicroRepeaterSchedule.ARRIVAL_GAP);
+							: MicroRepeaterSchedule.plates(st.suitId()) ? MicroRepeaterSchedule.PLATE_GAP : MicroRepeaterSchedule.ARRIVAL_GAP);
 					turn.turnSince = -1;
 					return p;
 				}
@@ -856,7 +901,7 @@ public final class MicroRepeaterCall {
 	public static void clank(ServerLevel level, net.minecraft.world.entity.Entity who, double up, String suitId) {
 		double y = who.getY() + up;
 		IronManSuitUpSounds.playAt(level, who.getX(), y, who.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
-		if (!com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) {
+		if (!MicroRepeaterSchedule.plates(suitId)) {
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, who.getX(), y, who.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
 		}
 	}
@@ -904,6 +949,10 @@ public final class MicroRepeaterCall {
 			s.transitionTicks = Math.min(s.transitionTicks, 1);
 		}
 		List<ItemStack> homeless = sendHome(player, left);
+		if (homeless.size() == 4 && com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(st.suitId())) {
+			com.projecthero.mod.ironman.extremis.EveryMark.stand(player, homeless, at, st.facingYaw());
+			homeless = List.of();
+		}
 		if (homeless.size() == 4 && IronManSentryEntity.standAgain(player, st.suitId(), homeless, at, st.facingYaw(),
 				IronManEnergy.integrity(player, st.suitId())) != null) {
 			homeless = List.of();
@@ -1006,18 +1055,24 @@ public final class MicroRepeaterCall {
 	/** One gauntlet has locked on: only then does that palm have a repulsor (its jet, glow, sound and light). */
 	public static boolean palmOn(net.minecraft.world.entity.player.Player player, boolean right) {
 		State st = state(player);
-		return st == null || st.on(right ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET);
+		return st == null ? wornPart(player, EquipmentSlot.CHEST) : st.on(right ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET);
 	}
 
-	/** How unsteady flight is for want of palm jets: 1 on the boots alone, less with one gauntlet on, 0 with both (or no call). */
+	/** How unsteady flight is for want of jets: 1 with two of the four missing, less with one, 0 with all (or no call). */
 	public static float unsteady(net.minecraft.world.entity.player.Player player) {
-		return (palmOn(player, true) ? 0f : 0.5f) + (palmOn(player, false) ? 0f : 0.5f);
+		return Math.min(1f, (palmOn(player, true) ? 0f : 0.5f) + (palmOn(player, false) ? 0f : 0.5f) + (bootOn(player, true) ? 0f : 0.5f) + (bootOn(player, false) ? 0f : 0.5f));
 	}
 
 	/** One boot has locked on. */
 	public static boolean bootOn(net.minecraft.world.entity.player.Player player, boolean right) {
 		State st = state(player);
-		return st == null || st.on(right ? Part.RIGHT_BOOT : Part.LEFT_BOOT);
+		return st == null ? wornPart(player, EquipmentSlot.FEET) : st.on(right ? Part.RIGHT_BOOT : Part.LEFT_BOOT);
+	}
+
+	/** No call: is that piece of the suit they wear on them? (True for everybody without a suit: not ours to say.) */
+	private static boolean wornPart(net.minecraft.world.entity.player.Player player, EquipmentSlot slot) {
+		String worn = IronManArmor.wornSuitId(player);
+		return worn == null || IronManArmor.isPieceWorn(player, slot, worn);
 	}
 
 	/** Both gauntlets have built on: Repulsor Blast works before the rest of the suit. */
@@ -1035,12 +1090,16 @@ public final class MicroRepeaterCall {
 	}
 
 	/**
-	 * v0.17.7: repulsor flight is online mid-call -- v0.18.11 (user): as soon as the boots are worn, on their jets alone; the gauntlets add
-	 * theirs one by one. Real flight starts by itself only out of a real fall, and the double-tap take-off works from here on.
+	 * v0.17.7: repulsor flight is online mid-call -- v0.18.11 (user): as soon as one boot and one gauntlet are on, or both boots; the others
+	 * add their jets one by one. Real flight starts by itself only out of a real fall, and the double-tap take-off works from here on.
 	 */
 	public static boolean flightOnline(net.minecraft.world.entity.player.Player player) {
 		State st = state(player);
-		return st != null && st.worn(EquipmentSlot.FEET);
+		if (st == null) {
+			return false;
+		}
+		boolean rb = st.on(Part.RIGHT_BOOT), lb = st.on(Part.LEFT_BOOT);
+		return rb && lb || (rb || lb) && (st.on(Part.RIGHT_GAUNTLET) || st.on(Part.LEFT_GAUNTLET));
 	}
 
 	/** Chest and back plates have built on: their share of protection (Resistance I until the chestplate itself is worn). */
@@ -1064,8 +1123,8 @@ public final class MicroRepeaterCall {
 	public static final int EARLY_EFFECT_TICKS = 30;
 
 	private static void earlyAbilities(ServerPlayer player, State st, MicroRepeaterSchedule.Timing t, int age) {
-		if (st.built(Part.RIGHT_BOOT, age) && st.built(Part.LEFT_BOOT, age) && !player.onGround()) {
-			player.fallDistance = 0f; // the boots soften the fall (the braking itself is the client's, MicroRepeaterClient)
+		if ((st.on(Part.RIGHT_BOOT) || st.on(Part.LEFT_BOOT)) && !player.onGround()) {
+			player.fallDistance = 0f; // the boots, one of them already, soften the fall (the braking itself is the client's, MicroRepeaterClient)
 		}
 		if (st.built(Part.CHEST, age) && st.built(Part.BACK, age) && !st.worn(EquipmentSlot.CHEST)) {
 			net.minecraft.world.effect.MobEffectInstance res = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
@@ -1084,12 +1143,12 @@ public final class MicroRepeaterCall {
 	}
 
 	/**
-	 * R mid-call: with both gauntlets built on, the suit's own Repulsor Blast (damage and cooldown from its ArmourySpec) fires from the
+	 * R mid-call: with a gauntlet built on, the suit's own Repulsor Blast (damage and cooldown from its ArmourySpec) fires from the
 	 * bare-shouldered wearer. True when the key was the call's (so nothing else handles it).
 	 */
 	public static boolean repulsorKey(ServerPlayer player, boolean pressed) {
 		State st = state(player);
-		if (st == null || !gauntletsOnline(player)) {
+		if (st == null || !SuitParts.has(player, st.suitId(), SuitParts.Need.HAND)) {
 			return false;
 		}
 		if (!pressed) {

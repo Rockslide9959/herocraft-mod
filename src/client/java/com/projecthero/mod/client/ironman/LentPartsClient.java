@@ -74,6 +74,24 @@ final class LentPartsClient {
 		return GIVERS.containsKey(target);
 	}
 
+	static Entity giver(int target) {
+		return GIVERS.get(target);
+	}
+
+	static boolean heldAny(Entity e) {
+		for (Part p : MicroRepeaterSchedule.PARTS) {
+			if (held(e, p, 0f)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Goes this suit plate by plate (the Mk XVI, from and to anybody but an animal)? */
+	static boolean plates(String suitId, Entity to, int target) {
+		return PlateFlight.is(suitId) && PetBody.of(GIVERS.get(target)) == null && (to == null || PetBody.of(to) == null);
+	}
+
 	/** A part that has just left a dog: small and folded, not an arm's plates in the air. */
 	static MicroRepeaterClient.Frame fromGiver(int target, float since, MicroRepeaterClient.Frame fr) {
 		PetBody b = PetBody.of(GIVERS.get(target));
@@ -89,6 +107,16 @@ final class LentPartsClient {
 		}
 		SuitFlightClient.Flight f = SuitFlightClient.of(lv.target());
 		return f == null || f.newest().time() < lv.start() ? e.level().getGameTime() - lv.start() < 20 : f.held(p.ordinal(), partial);
+	}
+
+	/** Is part {@code p} still on {@code e}, or has it left less than {@code ticks} ago? */
+	static boolean on(Entity e, Part p, float ticks, float partial) {
+		LentParts.Leaving lv = e.getAttached(ModAttachments.LENT_LEAVING);
+		if (lv == null) {
+			return false;
+		}
+		SuitFlightClient.Flight f = SuitFlightClient.of(lv.target());
+		return held(e, p, partial) || f != null && f.since(p.ordinal(), partial) < ticks;
 	}
 
 	/** How much of part {@code p} is on a dog (0 = nothing, 1 = all its plates in place), for {@link WolfArmorLayer}; and which suit. */

@@ -1,0 +1,212 @@
+package com.projecthero.mod.gametest;
+
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hero.AbilityRouter;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicKit;
+import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
+import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
+import com.projecthero.mod.ironman.ability.era1.EraFourHold;
+import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.nanite.Nanites;
+import com.projecthero.mod.ironman.suit.EraFour;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.locale.Language;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+
+/** v0.18.11: the held G and Z and the new wheel weapons of the last five suits: what each does, costs and leaves standing. */
+public class IronManLastFiveGameTests implements FabricGameTest {
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final String EDGE = EraFour.BLEEDING_EDGE;
+	private static final int G = 2, Z = 4, V = 5;
+	private static final float HP = 400f;
+
+	private static ServerPlayer suited(GameTestHelper h, String suit) {
+		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				h.setBlock(new BlockPos(x, 1, z), Blocks.GLASS); // (the softest floor there is: whatever breaks blocks would show)
+			}
+		}
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		TonyStark.grant(p);
+		p.getInventory().clearContent();
+		BlockPos at = h.absolutePos(new BlockPos(3, 2, 1));
+		p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+		p.setOnGround(true);
+		BlackPantherGameTests.noSpawnProtection(p);
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, suit);
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		return p;
+	}
+
+	private static Mob mob(GameTestHelper h, ServerPlayer p, double x, double z) {
+		Mob m = EntityType.HUSK.create(h.getLevel());
+		m.moveTo(p.getX() + x, p.getY(), p.getZ() + z, 180f, 0f);
+		m.setNoAi(true);
+		m.setBaby(false);
+		m.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+		m.setHealth(HP);
+		h.getLevel().addFreshEntity(m);
+		return m;
+	}
+
+	private static float lost(Mob m) {
+		return HP - m.getHealth();
+	}
+
+	private static void v(GameTestHelper h, ServerPlayer p, String weapon) {
+		h.assertTrue(IronManArmoury.selectWeapon(p, weapon), "on the wheel: " + weapon);
+		AbilityRouter.handleInput(p, V, true);
+		AbilityRouter.handleInput(p, V, false);
+	}
+
+	/** Does it, waits, and looks: damage between the two numbers, energy and cooldown paid, nanites back, no block gone. */
+	private static void check(GameTestHelper h, String suit, String move, double z, Consumer<ServerPlayer> fire, int wait, double least, double most) {
+		ServerPlayer p = suited(h, suit);
+		Mob m = mob(h, p, 0, z);
+		float before = IronManEnergy.energy(p, suit), cost = IronManComicKit.energyCost(move);
+		float[] low = { before }; // (it fills up again while the test waits)
+		h.onEachTick(() -> low[0] = Math.min(low[0], IronManEnergy.energy(p, suit)));
+		fire.accept(p);
+		low[0] = Math.min(low[0], IronManEnergy.energy(p, suit));
+		h.runAfterDelay(wait, () -> {
+			h.assertTrue(lost(m) >= least - 0.6 && lost(m) <= most + 0.6, move + " did " + lost(m) + ", not " + least + " to " + most);
+			h.assertTrue(cost == 0f || low[0] < before - cost * 0.4f, move + " cost no energy");
+			h.assertFalse(TonyStark.abilityReady(p, suit, move), move + " has no cooldown");
+			h.assertTrue(Nanites.borrowed(p) == 0f, move + " keeps nanites: " + Nanites.borrowed(p));
+			for (int x = 0; x < 8; x++) {
+				for (int k = 0; k < 8; k++) {
+					h.assertBlockPresent(Blocks.GLASS, new BlockPos(x, 1, k));
+				}
+			}
+			h.getLevel().getServer().getPlayerList().remove(p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyNewWeaponHasItsWords(GameTestHelper h) {
+		Language lang = Language.getInstance();
+		for (String suit : EraFour.SUITS) {
+			for (String w : ArmourySpec.of(suit).weapons()) {
+				for (String key : new String[] { "hud.projecthero.ironman.comic.", "projecthero.guide.iron_man.comic.", "screen.projecthero.weapon_wheel.desc.armoury.", "hud.projecthero.ironman.armoury.tag." }) {
+					h.assertTrue(lang.has(key + w), "no words: " + key + w);
+				}
+			}
+			for (int slot : new int[] { G, Z }) {
+				String id = EraFourHold.heldMove(suit, slot);
+				h.assertTrue(id == null || IronManComicKit.byId(id) != null && lang.has("hud.projecthero.ironman.comic." + id) && lang.has("projecthero.guide.iron_man.comic." + id), "held move: " + id);
+			}
+		}
+		h.succeed();
+	}
+
+	/** A quick press is still the old move, and only that. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void aTapIsStillTheOldMove(GameTestHelper h) {
+		ServerPlayer p = suited(h, EDGE);
+		Mob m = mob(h, p, 0, 3);
+		AbilityRouter.handleInput(p, G, true);
+		h.runAfterDelay(3, () -> AbilityRouter.handleInput(p, G, false));
+		h.runAfterDelay(40, () -> {
+			h.assertTrue(Math.abs(lost(m) - 36f) < 0.6f, "the hammers' 36: " + lost(m));
+			h.assertTrue(TonyStark.abilityReady(p, EDGE, BleedingEdgeArsenal.GLOVES_ID), "the held move was not used");
+			h.getLevel().getServer().getPlayerList().remove(p);
+			h.succeed();
+		});
+	}
+
+	// ------------------------------------------------------------------ Mk XVII
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void giantGloves(GameTestHelper h) {
+		check(h, EDGE, BleedingEdgeArsenal.GLOVES_ID, 2.5, p -> EraFourHold.holdForTests(p, G, 10), 45, 58, 58);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void missileRack(GameTestHelper h) {
+		check(h, EDGE, BleedingEdgeArsenal.RACK_ID, 5, p -> EraFourHold.holdForTests(p, Z, 10), 80, 42, 100);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void armCannonQuick(GameTestHelper h) {
+		check(h, EDGE, ArmourySpec.W_BE_CANNON, 4, p -> v(h, p, ArmourySpec.W_BE_CANNON), 25, 14, 14);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 110)
+	public void armCannonFull(GameTestHelper h) {
+		check(h, EDGE, ArmourySpec.W_BE_CANNON, 4, p -> {
+			IronManArmoury.selectWeapon(p, ArmourySpec.W_BE_CANNON);
+			AbilityRouter.handleInput(p, V, true);
+			h.runAfterDelay(40, () -> AbilityRouter.handleInput(p, V, false));
+		}, 65, 44, 44);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+	public void gatlingArms(GameTestHelper h) {
+		check(h, EDGE, ArmourySpec.W_BE_GATLING, 4, p -> {
+			IronManArmoury.selectWeapon(p, ArmourySpec.W_BE_GATLING);
+			AbilityRouter.handleInput(p, V, true);
+			h.runAfterDelay(26, () -> AbilityRouter.handleInput(p, V, false));
+		}, 45, 21, 36);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
+	public void energySword(GameTestHelper h) {
+		check(h, EDGE, ArmourySpec.W_BE_SWORD, 3, p -> v(h, p, ArmourySpec.W_BE_SWORD), 40, 40, 40);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70, batch = "last5_taser")
+	public void taserLinesJump(GameTestHelper h) {
+		Mob[] second = new Mob[1];
+		check(h, EDGE, ArmourySpec.W_BE_TASER, 3, p -> {
+			second[0] = mob(h, p, 2, 5);
+			v(h, p, ArmourySpec.W_BE_TASER);
+			h.assertTrue(Math.abs(lost(second[0]) - 7f) < 0.6f, "it jumps: " + lost(second[0]));
+		}, 35, 12, 12);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+	public void sawDiscs(GameTestHelper h) {
+		check(h, EDGE, ArmourySpec.W_BE_SAWS, 3, p -> v(h, p, ArmourySpec.W_BE_SAWS), 60, 9, 36);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
+	public void railLanceGoesThrough(GameTestHelper h) {
+		Mob[] second = new Mob[1];
+		check(h, EDGE, ArmourySpec.W_BE_RAIL, 3, p -> {
+			second[0] = mob(h, p, 0, 5);
+			v(h, p, ArmourySpec.W_BE_RAIL);
+			h.runAfterDelay(20, () -> h.assertTrue(Math.abs(lost(second[0]) - 42f) < 0.6f, "the one behind too: " + lost(second[0])));
+		}, 40, 42, 42);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void sonicCannon(GameTestHelper h) {
+		check(h, EDGE, ArmourySpec.W_BE_SONIC, 3, p -> v(h, p, ArmourySpec.W_BE_SONIC), 35, 18, 18);
+	}
+}

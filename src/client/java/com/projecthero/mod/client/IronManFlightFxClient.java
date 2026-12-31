@@ -314,8 +314,11 @@ public final class IronManFlightFxClient {
 			return (com.projecthero.mod.ironman.HulkbusterParts.missingPieces(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)) & 1 << part) != 0 ? 0f : 1f;
 		}
 		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(player);
-		if (st == null || i > 3) {
+		if (i > 3) {
 			return 1f;
+		}
+		if (st == null) { // (only the boots worn: no jets out of bare hands)
+			return (i < 2 ? com.projecthero.mod.ironman.suit.MicroRepeaterCall.bootOn(player, i == 0) : com.projecthero.mod.ironman.suit.MicroRepeaterCall.palmOn(player, i == 2)) ? 1f : 0f;
 		}
 		var part = switch (i) {
 			case 0 -> com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part.RIGHT_BOOT;
@@ -463,10 +466,12 @@ public final class IronManFlightFxClient {
 		boolean wet = wet(player, st);
 		// v0.17.7 round 4 (user): no ignition sparks / flames / bubbles / dust ring any more -- only the drawn boot flashes and
 		// the ground shock ring
+		// v0.18.11: caught in the air by the first parts of a called suit: the jets simply light, no flash
+		boolean caught = player.hasAttached(com.projecthero.mod.attachment.ModAttachments.MICRO_REPEATER_CALL);
 		for (int i = 0; i < Math.min(count, 2); i++) {
 			Vector3f p = POS[i];
 			Vector3f d = DIR[i];
-			if (st != ThrusterStyle.ROCKET && st != ThrusterStyle.AIR && !wet) {
+			if (!caught && st != ThrusterStyle.ROCKET && st != ThrusterStyle.AIR && !wet) {
 				FLASHES.add(new Flash(new Vec3(player.getX() + p.x(), player.getY() + p.y(), player.getZ() + p.z()).add(d.x() * 0.1, d.y() * 0.1,
 						d.z() * 0.1), level.getGameTime(), 0.55f * scale, 7, tint));
 			}

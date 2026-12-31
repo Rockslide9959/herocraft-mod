@@ -14,29 +14,29 @@ import net.minecraft.world.phys.Vec3;
  * then emitted once per render pass -- the opaque base, then the additive gloss / vein / inner-glow layers -- because a buffer source
  * flushes (and invalidates) the previous buffer when another render type is asked for.
  */
-final class MonsterMesh {
+public final class MonsterMesh {
 	/** Quad kinds (which passes draw them). */
-	static final int SHELL = 0, STRAND = 1, POOL = 2, INNER = 3;
+	public static final int SHELL = 0, STRAND = 1, POOL = 2, INNER = 3;
 
 	private MonsterMesh() {
 	}
 
 	/** The colour of one vertex in a pass, from its camera-relative position and normal; negative = skip the quad. */
-	interface Shade {
+	public interface Shade {
 		int rgb(int kind, double x, double y, double z, float nx, float ny, float nz);
 	}
 
 	/** Quads in camera-relative space: 4 vertices x (x, y, z, nx, ny, nz, u, v) + the kind. */
-	static final class Batch {
+	public static final class Batch {
 		float[] data = new float[4096];
 		int[] kinds = new int[128];
-		int quads;
+		public int quads;
 
-		void clear() {
+		public void clear() {
 			quads = 0;
 		}
 
-		void quad(int kind, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 na, Vec3 nb, Vec3 nc, Vec3 nd, float u0, float v0, float u1, float v1) {
+		public void quad(int kind, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 na, Vec3 nb, Vec3 nc, Vec3 nd, float u0, float v0, float u1, float v1) {
 			int need = (quads + 1) * 32;
 			if (need > data.length) {
 				data = java.util.Arrays.copyOf(data, Math.max(need, data.length * 2));
@@ -53,7 +53,7 @@ final class MonsterMesh {
 		}
 
 		/** A quad with its own UV per corner ({@code uv} = u0, v0, u1, v1, u2, v2, u3, v3) and one normal. */
-		void quadUv(int kind, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 n, float[] uv) {
+		public void quadUv(int kind, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 n, float[] uv) {
 			quad(kind, a, b, c, d, n, n, n, n, 0, 0, 0, 0);
 			int o = (quads - 1) * 32;
 			for (int k = 0; k < 4; k++) {
@@ -63,7 +63,7 @@ final class MonsterMesh {
 		}
 
 		/** A flat quad (one face normal for all four corners). */
-		void flat(int kind, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1) {
+		public void flat(int kind, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1) {
 			Vec3 n = b.subtract(a).cross(d.subtract(a));
 			n = n.lengthSqr() < 1.0e-12 ? new Vec3(0, 1, 0) : n.normalize();
 			quad(kind, a, b, c, d, n, n, n, n, u0, v0, u1, v1);
@@ -82,7 +82,7 @@ final class MonsterMesh {
 		}
 
 		/** Emits every quad {@code shade} colours (a quad whose first vertex shades negative is skipped). */
-		void emit(VertexConsumer vc, PoseStack.Pose pose, int light, Shade shade) {
+		public void emit(VertexConsumer vc, PoseStack.Pose pose, int light, Shade shade) {
 			for (int q = 0; q < quads; q++) {
 				int kind = kinds[q];
 				int o = q * 32;
@@ -110,7 +110,7 @@ final class MonsterMesh {
 		 * A tube through {@code points} with per-point radii (frame carried along the curve, so it neither twists nor pinches), smooth
 		 * radial normals; the texture wraps {@code uWraps} times round it and runs {@code vScale} per block along it from {@code v0}.
 		 */
-		void tube(int kind, Vec3[] points, float[] radii, int sides, float uWraps, float vScale, float v0) {
+		public void tube(int kind, Vec3[] points, float[] radii, int sides, float uWraps, float vScale, float v0) {
 			int n = points.length;
 			if (n < 2) {
 				return;

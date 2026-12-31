@@ -135,6 +135,22 @@ The user: "I really really like this". Built from the approved previews (`claude
 - Tried in a game (view distance 2 and 6): 232 to 246 blocks out, all four shots hit, monsters stay, his body does not move; about 200 to 400 more chunks loaded on the server while linked, gone within a second after it; a server tick of 2 to 6 ms, 25 to 32 ms for a moment while another game was running beside it. His own land is back on screen within half a second.
 - His body stays in the armour it wears, with nothing extra. The link breaks on: V or C, any hit on him, death, another dimension, logging out, a dampener or EMP, too far away, or the suit breaking (then it stays where it broke). After a restart the suit stands there again.
 
+## Part 6: it comes and goes in pieces (2026-12-31, the user: "it needs to break up into all its pieces first and then travel to the player")
+- H in the inner suit calls it, Send home in the Armour menu (N) sends it back. A called Mk XVI is a suit flight of twelve parts (`MicroRepeaterCall`, `SuitFlight`), with or without Micro-Repeaters on: `MicroRepeaterCall.may`. `MicroRepeaterSchedule.plates(suitId)` = quicker timings; `SuitFlight.plates(true)` = it stays where it stands until every part is off, hangs there 5 ticks, then leaves one part after another at 1.5 times the pace. A fall skips the waiting.
+- **Drawn plate by plate** (client `PlateFlight`): each of the 77 plates of `PlatePieces` belongs to one of the twelve parts, comes off in its own moment, flies behind its part on the very same way (up to 3.2 ticks late, at most 0.26 beside it) and shuts on the moving body. Every plate is drawn once a frame, in the world, and each stretch starts from where the last one left it; the standing suit's exact pose comes from the armour's own renderer. No sparks, no glint. Its lights go out in the first 6 ticks and come on when a piece of armour is whole. A small light behind the parts only beyond about 26 blocks.
+- **Back the same way**: `IronManSentryEntity.homeInParts`. The land there is loaded first (up to 10 s, the armour stays on so long). Out of his pack, and where there is no room to stand, it keeps the clip of `ExtremisPlates`.
+- **Half a suit works** (`SuitParts`, one table, for every suit that comes in parts): gauntlet = repulsors, blade, rockets; both = Sonic Blast; chest = its own weapons; helmet = Speed of Thought, Mind Link; both boots = Hyper Burst; the whole suit = Full-Form Repulsor, Cloak, Plate Storm, Split. A press says what is missing.
+- **In mid-air**: one boot and one gauntlet, and he flies by himself (a real fall only); unsteady until all four are on. Order in a fall: boot, gauntlet, boot, gauntlet.
+- **Through the land**: parts fit a gap of one block, look for a way round, and only then break what is in `#projecthero:suit_can_break` (never without `mobGriefing`, the terrain setting and the right to build there). Shut in: they wait. The very last resort glides straight through in plain sight (`SuitFlight.glide`), no more turning up somewhere else.
+- **Regeneration I** at all times, hidden (no particles, no icon), also with the link cut; off only while his powers are off.
+
+## Part 7: every suit (2026-12-31, the user: "every single one") (`EveryMark`)
+- **Mk I to V**: the plates way of part 6 (`MicroRepeaterCall`), from a platform, a standing suit (`StandingSuitEntity`), a chest; out of the pack straight on. No Gantry.
+- **Hulkbuster I**: its own pods without the Uplink: up into an orbit slot (`HulkbusterOrbit.open`), then built round him. **Hulkbuster V2** and **Mk XVII to XX**: `SuitCarrierEntity` holds the real stacks: it comes apart (V2: the approved suit-down; nano: into its chest unit), flies, and is built on him or on the platform. Saved, so a stopped server loses nothing.
+- `SuitSpots` (saved) notes where standing and carried suits are, for calls from land that isn't loaded.
+- **Send home** goes to a free platform, the worn suit too; with none it stays where it is. The Mk XVI falls back to where it came from. Shut in: a Mk I to V stays on, with a line saying so.
+- Limits: charge for the trip, only the Mk XIII from another dimension, nothing while the link is cut.
+
 ## Test fights (2026-12-28, measured in a game)
 A script stood in the fight, used a move every second and never dodged; the wearer was healed all the time, so this shows the suit, not whether a player survives.
 

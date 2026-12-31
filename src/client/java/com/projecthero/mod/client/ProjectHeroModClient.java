@@ -301,6 +301,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.nanite.NaniteFormLayer.initialize(); // v0.18.11 Era IV: formed weapons, the chest unit
 		com.projecthero.mod.client.ironman.SendSuitMarker.initialize();
 		com.projecthero.mod.client.waypoint.WaypointHud.initialize();
+		com.projecthero.mod.client.gui.SpawnWaypointScreen.initialize();
 		com.projecthero.mod.client.gui.CityMapPage.initialize(); // v0.18.11 (user): waypoints, soft waypoints and the radar
 		com.projecthero.mod.client.ironman.IronManHClient.initialize(); // v0.18.11 (user): Tony Stark's H key and its fill bar
 		com.projecthero.mod.client.ironman.SuitShade.initialize(); // v0.18.11 (user): a cloaked standing Mk XII hides who is behind it
@@ -426,6 +427,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		// Turbo Blast charge orb / Turbo Cannon arm cannon (v0.14.2).
 		// v0.14.4: white Symbiote eyes on infested / Symbiote Pet wolves, cats and cows
 		com.projecthero.mod.client.symbiote.SymbioteSkin.registerLayers();
+		com.projecthero.mod.client.symbiote.trial.TrialClient.initialize(); // v0.18.11: the Symbiote's mind trial
 		com.projecthero.mod.client.symbiote.SymbioteSuitClient.initialize(); // v0.17.5: coloured suit icons + texture cache resets
 		com.projecthero.mod.client.space.SpaceClient.initialize(); // v0.17.7: space travel -- skies, seamless hand-off, oxygen / nav HUD
 		com.projecthero.mod.client.space.mob.SpaceMobsClient.initialize(); // v0.17.7 space phase 3: space mobs + the Ares Colossus
@@ -539,11 +541,6 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						},
 						net.minecraft.network.chat.Component.translatable("message.projecthero.green_lantern.trial_afraid.title"),
 						net.minecraft.network.chat.Component.empty()))));
-
-		// Symbiote bonding minigame (v0.12.25): the server sends the seed, the screen records press ticks.
-		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.SymbioteBondGamePayload.TYPE,
-				(payload, context) -> context.client().execute(() -> context.client().setScreen(
-						new com.projecthero.mod.client.gui.SymbioteBondGameScreen(payload.seed()))));
 
 		// Shift + Web Zip: the server tells the client to arm its adhesion grab intent so the zip lands
 		// the player flush against the wall and the climb engine sticks with no double-tap (v0.6.21).
@@ -1155,6 +1152,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				pressUtility(7); // released next tick by handleUtilityEdge
 			}
 			powerSelectWasDown = down;
+			return;
+		}
+		if (down && com.projecthero.mod.client.symbiote.trial.TrialClient.viewTaken()) {
+			powerSelectWasDown = true; // v0.18.11: in the Symbiote's trial H does nothing
 			return;
 		}
 		if (down && !powerSelectWasDown && client.player != null && client.level != null

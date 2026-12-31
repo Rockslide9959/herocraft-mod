@@ -98,7 +98,7 @@ public class IronManLegionCallGameTests implements FabricGameTest {
 		p.tickCount = 20;
 		EraThreeLegion.tickForTests(p);
 		var r = p.getAttached(ModAttachments.LEGION_ROSTER);
-		h.assertTrue(r != null && r.up() == up.ordinal() && r.count() == count, "C looking up: " + up + " " + count + ", got " + r);
+		h.assertTrue(r != null && r.up() == up.ordinal() && r.count() == count, "C looking up: " + up + " " + count + ", got " + r + " " + com.projecthero.mod.ironman.data.StarkPlatformRegistry.get(h.getLevel()).platformsFor(p.getUUID(), h.getLevel().dimension()).stream().map(e -> e.suitId() + " " + e.blockPos().subtract(p.blockPosition()).toShortString() + " " + e.ownedBy(p.getUUID())).toList());
 	}
 
 	/** The HUD says what C looking up does, and it does that: call in while there is one to be had, else send back; a walled-in suit doesn't block it. */

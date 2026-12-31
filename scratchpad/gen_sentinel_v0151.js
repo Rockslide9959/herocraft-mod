@@ -17,6 +17,9 @@ const { encode } = require('./pngkit');
 
 const RES = path.join(__dirname, '..', 'src/main/resources');
 const A = path.join(RES, 'assets/projecthero');
+const KEEP = ['geo/sentinel.geo.json', 'animations/sentinel.animation.json', 'textures/entity/sentinel.png', 'textures/entity/sentinel_glowmask.png', // since v0.15.3 from gen_v0153_sentinel.js
+	'geo/master_mold.geo.json', 'animations/master_mold.animation.json', 'textures/entity/master_mold.png', 'textures/entity/master_mold_glowmask.png', 'textures/item/master_mold_core.png']
+	.map(f => [path.join(A, f), fs.readFileSync(path.join(A, f))]);
 const json = (p, obj, indent = 1) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(obj, null, indent) + '\n'); };
 
 let seed = 151151;
@@ -631,6 +634,8 @@ const mold = buildModel({
 	write();
 }
 
+// v0.18.11: Master Mold's body, clips and core picture now come from scratchpad/master_mold_v01811 (gen.js, core.js). This file's
+// old ones would overwrite them, so what was on disk before is put back at the end.
 // ================================================================ item textures (16x16)
 function item(name, painter) {
 	const px = Buffer.alloc(16 * 16 * 4);
@@ -676,4 +681,5 @@ item('master_mold_core', put => {
 	put(6, 6, [255, 255, 255]);
 });
 for (const v of ['sentinel', 'sentinel_drone', 'master_mold']) json(path.join(A, `models/item/${v}_spawn_egg.json`), { parent: 'minecraft:item/template_spawn_egg' }, 2);
+for (const [f, b] of KEEP) fs.writeFileSync(f, b);
 console.log('items: trask_signal, sentinel_circuitry, master_mold_core + 3 spawn eggs');

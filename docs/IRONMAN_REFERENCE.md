@@ -169,8 +169,11 @@ notes below differ (nine inputs, one output, inputs consumed on completion), tha
 * **Access:** right-click without the Tony Stark power → **"You don't understand Stark technology."**
   and the interface does not open. `StarkFabricatorMenu.stillValid()` re-checks the power every tick,
   so it refuses a non-Tony-Stark player even if the screen were forced open.
-* **Automation guard:** the Fabricator only makes fabrication progress while a player **with the Tony
-  Stark power is within 6 blocks** — this blocks hopper/other automation by a non-Stark player.
+* **Automation guard:** only a player **with the Tony Stark power within 6 blocks** can start a job, which blocks
+  hopper/other automation by a non-Stark player. v0.18.11 (user: "Yes, keep crafting"): a started job goes on with nobody near while
+  its chunk ticks; it loads no chunks and never catches up. Credit (`TonyStark.recordSuitPiece`) goes to who pressed Fabricate
+  (saved `Starter`), away too; offline: `WorkbenchCredits` (overworld saved data) hands it over at the next join. A job without a
+  name: the nearest Tony Stark in range, else whoever takes the piece out (`Unclaimed`). A chat line tells a starter who is not in range.
 * **Energy (v0.17.2: removed).** The Workbench has no charge any more — no buffer, no cost, no gauge, and
   a Reactor Core / Arc Reactor is never inserted as fuel (an old save's `Energy` tag is ignored). The
   §3a / "changes 22" pacing notes below are history.
@@ -180,7 +183,7 @@ notes below differ (nine inputs, one output, inputs consumed on completion), tha
   stops it). `StarkFabricatorBlockEntity.tryStart` validates server-side (Tony Stark power, within 6
   blocks, nothing running, `StarkWorkbench.blocker` = recipe complete + blueprint + output room). Inputs
   are consumed on **completion** only, so Cancel, or a job whose inputs / blueprint / piece change
-  mid-build (it cancels itself), loses nothing. With no Tony Stark in range it pauses, keeping progress.
+  mid-build (it cancels itself), loses nothing.
 * **Fabrication time:** every recipe has a `timeTicks`; higher-tier = longer (servo motor 40t,
   repulsor 80t, helmet ~160t, chestplate ~240t). Progress, length and the selected piece sync via 3
   `ContainerData` ints; the desk's hologram job (suit, job item, progress, advancing, completion counter)
@@ -1970,7 +1973,7 @@ marks — still renders with the same `crimson_vanguard` placeholder texture, be
   the armour flies straight off it to you. An unloaded one = a travel delay scaled to the real
   distance ("ETA 12s") *then* it flies in and self-assembles at the usual pace. Pieces stay on the
   platform until it actually launches, so nothing is lost if the server restarts mid-wait.
-* ~~**Suit worn on death auto-recovers**~~ (removed in v0.15.11, confirmed v0.15.19: a worn suit now drops like
+* ~~**Suit worn on death auto-recovers**~~ (removed in v0.15.11, confirmed v0.15.19; since v0.18.11 the suit stays where they died, see "The suit somebody dies in stays there"; from v0.15.19 to then it dropped like
   vanilla armour on death -- see "v0.15.19" at the end) — the onboard AI flies the armour to your nearest Suit
   Platform, crash-damaged (integrity drops to ~35% of what it was). Repair it there. No platform to
   reach → the pieces just drop (with their charge intact). Off under keepInventory.
@@ -5790,7 +5793,12 @@ be crafted by hand; every part recipe still works by hand.
   material it waits, names it, and looks again every 5 ticks; a full output or shelf waits too. Cancel, breaking the desk or taking the blueprint out
   gives back the step in progress and keeps the made parts. The job is saved with the block. A job from an older save is dropped: it had
   taken nothing.
-* **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
+* **Pace** (user's times, `fabricator/SuitBuildTimes`, the only place they are written): a whole suit, parts and armour together, takes 2 min
+  (Mk I-V), 3 (VI-IX), 10 (X), 5 (XI-XIV), 15 (XV), 6 (XVI-XIX), 20 (XX). One piece takes 20 / 35 / 25 / 20 % of that (helmet, chestplate,
+  leggings, boots). Parts in stock don't shorten it: every step gets its share of what is left of the piece's time by its usual length
+  (`next`), and the armour, always last, gets the remainder, so it adds up to the tick. `FabricationRecipe.timeTicks` of an armour piece is only
+  its weight now. A part on its own, a gadget and the Extremis serum keep their times (a part in a job used to take 1 to 1.7 s, `partTicks`). A
+  new suit needs a line in the table. A job saved with the old times ends its running step as it was; the rest of the piece gets the new time.
 * **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
 * **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
 * **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and
@@ -6051,7 +6059,7 @@ between packets and, while it "flies", clears `onGround()` again, and a client t
 - **Switched off high up**: the boots soften the fall, 10 blocks a second, 6 for the last few, no damage; a jump or a step is left alone, Jump lifts nobody. The
   wobble of the boots alone never pushes down on to the ground.
 - `situation()` no longer calls the end of an ordinary jump "falling" (it re-planned the order of the parts).
-- **Repairs**: max integrity / `IronManEnergy.repairSeconds` a second, in `platformIntegrityPerSecond`: racks and the Gantry floor. `REPAIR_SECONDS` 240;
+- **Repairs**: max integrity / `IronManEnergy.repairSeconds` a second, in `platformIntegrityPerSecond`: racks and the Gantry floor. `REPAIR_SECONDS` 240 (600 since 2026-12-31, for every suit);
   `LONG_REPAIR_SECONDS` 600 for the two Hulkbusters and for a suit that was at a House Party (`PartyWear`, a mark on its chestplate that a full repair takes
   off; iron and charging are unchanged). A Hulkbuster's broken parts work again once it is whole. Land that isn't loaded repairs nothing, as before.
   The platform's screen shows "Repaired in 2:10".
@@ -6060,13 +6068,54 @@ between packets and, while it "flies", clears `onGround()` again, and a client t
 
 User: "they all have diamond level armour. Mark 1-8 should have resistance 1 (20% damage shrug), mark 9 should have res 2 (40%). Mark 11 and 12 should have res 2 (40%). mark 13, 14, 16, 17, 18 and 19 should have res 3 (60%). Mark 20 should have res 4 (80%)" (the shown numbers).
 
-* `SuitDefence` holds armour, toughness, knockback resistance, Resistance level and `wear` per suit id. Materials, `IronManSuit.resistanceAmplifier`, `IronManPassives`, `LentArmour`, the pages, JEI and the scan read it. Older numbers further up in this file are out of date.
+* `SuitDefence` holds armour, toughness, knockback resistance, Resistance level per suit id. Materials, `IronManSuit.resistanceAmplifier`, `IronManPassives`, `LentArmour`, the pages, JEI and the scan read it. Older numbers further up in this file are out of date.
 * Every suit but the Hulkbusters (`mark_8`, `hulkbuster_2`, unchanged): 3/8/6/3, toughness 2, no knockback resistance. The Resistance is the vanilla effect, so with a potion or beacon the higher one counts.
 * Gone: the 80% floor of the Mk XVI to XX, the Mk XI Guard Plating, the halving in the Mk VII Energy Absorption (half of an energy hit still fills the Absorb bar), all knockback resistance outside the Hulkbusters (also the Mk I's 60%).
 * Kept: fire / fall / bullet / cold immunities, the Mk VIII radiation shielding, shields, braces, the Mk XI Challenge, Vibranium Plating and enchantments.
-* `wear`: integrity lost per damage taken (1 for the Mk I to III, down to 0.35 for the Mk XI), so a suit that lost armour lasts about as many hits as before.
+* ~~`wear`: integrity lost per damage taken~~ (gone 2026-12-31: the full hit, see below).
 * `SuitDefence.change(...)`: raises or lowers one player's own level.
 * Tests: `IronManEraOneArmourGameTests.aHitOfFortyLandsAsTheTableSays` (every suit, both kinds of hit, integrity, potion).
+
+## v0.18.11 -- Mitigation and integrity apart, one charge time, repairs, gear on death, enemies through blocks (user, 2026-12-31)
+
+User: "make the player take the reduced damage ... and then have the armour take the full amount of damage ... there needs to be some risk to the armour".
+
+* **Mitigation** (`SuitDefence`: armour, toughness, Resistance) is the wearer's. **Integrity** loses the hit as it was before all of it: `LivingEntityIronManHullMixin` keeps the amount that goes into `getDamageAfterArmorAbsorb` and hands it to `IronManDamage.wearHull`, `Nanites.pay` or a sent suit's `wornHit`, once per hit, after invulnerability frames, blocking and everything that cancels a hit. What an Energy Shield, a brace or the radiation shielding stops outright is no part of it. Falls, drowning, hunger, the void and `/kill` cost no integrity.
+* `SuitDefence.Row.wear` is gone and `IronManDamage.hullShare` is 1 for every suit. Nanotech pays full hit / `stoppedPerNanite`. The Hulkbusters are unchanged (they always took the whole hit).
+* **Times** (`IronManEnergy`), the same for every Mark: Suit Platform / Gantry 4 min (`PLATFORM_CHARGE_SECONDS`), worn and standing in Stay / Defense 6 min (`WORN_CHARGE_SECONDS`), powered down 1% every 3 s (`POWERED_DOWN_CHARGE_SECONDS`), a full repair 10 min (`REPAIR_SECONDS`), nanotech regrowth too. A standing suit asks `standingEnergyPerSecond(suitId, poweredDown)`. The Mk VIII and Starbound still charge x2 in sunlight; nothing is slower than 6 minutes. An Era I rack without a Gantry near it charges at the worn rate and repairs nothing. A Hulkbuster with a broken chest does not recharge.
+* **No suit repairs in a Hulkbuster** (`HulkbusterHealth.refusesRepairs`, any piece worn): Suit Repair Kit, iron on standing and crated suits. Veronica's parts still work.
+* **Death without keepInventory** (`gear/KeptOnDeath`, attachment `kept_on_death`): Stark Gear, a suit folded into a chest unit (`NanoUnit`, `EraFourUnit`) and the suit under a Hulkbuster go back into the inventory on respawn, or to the player's feet if it is full (those never despawn). Before, they dropped where the player died. With keepInventory they stay where they are. Worn armour drops as ever.
+* **Enemies through blocks** (`IronManAbilities.keepHighlightOn`, every tick of a running suit with its helmet on): the automatic highlight was limited to a saved mark number of 3 and up, which left out the shown Mk I, II and VI; and a blackout switched it off for good on every Mark. Still private to the wearer (`IronManHighlight`).
+* `TransformArmourLock`: the `STOWED_FROM` marker is only taken off stacks that have it; removing it from an empty slot crashed.
+* **Integrity** (was): Mk I 900 (600), II 1000 (700), III 1100 (900), IV 1200 (1000), V 1000 (800), VI 1250 (1100), VII 1350 (1300), VIII 1450 (1400), XII 1500 (1300). The rest as before; the Hulkbusters (1500 / 2600) stay the top of their era. Old saves keep their percentage (`rescale`, `migrateHull`).
+* **How long a suit lasts** standing still without fighting back, Normal difficulty, the bosses in their first phase, no shields (measured over 58 s, twice, with a Mk IX):
+
+| Suit | takes | 8 zombies (4.6/s) | pillager raid (20.6/s) | Carnage (13.9/s) | Darkseid (18.1/s) | Doom (10.4/s) | Thragg (46.3/s) |
+|---|---|---|---|---|---|---|---|
+| Mk I | 900 | 3.3 min | 44 s | 65 s | 50 s | 87 s | 19 s |
+| Mk III | 1100 | 4.0 min | 53 s | 79 s | 61 s | 1.8 min | 24 s |
+| Mk VI | 1250 | 4.5 min | 61 s | 90 s | 69 s | 2.0 min | 27 s |
+| Mk IX | 1500 | 5.4 min | 73 s | 1.8 min | 83 s | 2.4 min | 32 s |
+| Mk XI | 2000 | 7.2 min | 97 s | 2.4 min | 1.8 min | 3.2 min | 43 s |
+| Mk XVI | 2200 | 8.0 min | 1.8 min | 2.6 min | 2.0 min | 3.5 min | 48 s |
+| Mk XVII (nanites) | 3120 | 11.3 min | 2.5 min | 3.7 min | 2.9 min | 5.0 min | 67 s |
+| Mk XX (nanites) | 6400 | 23.2 min | 5.2 min | 7.7 min | 5.9 min | 10.3 min | 2.3 min |
+
+  Whoever moves, blocks and fights back is hit less often, so a real fight lasts longer than this. The Mk XVI also mends itself with the virus (8 a second in a fight).
+* **A broken suitcase** (`item/AttacheRepair`; user: "i want to be able to put iron into a broken suitcase in order to repair it enough to be worn again"): 5% an ingot up to 25%, by clicking the case with ingots in the inventory (left: all it can use, right: one) or by right-clicking with a broken case while carrying some. Mk III, V and VI. All four pieces get the same stamp, the charge is left alone (a worn suit charges itself). An Era I suit on a Suit Platform is only repaired with a Stark Gantry in range, which is why racking it can look like nothing happens; the messages now say so.
+* Tests: `IronManCoreRulesGameTests`, `IronManEraOneArmourGameTests`. Measuring: `scratchpad/IntegrityMeasure.v01811.java.txt`.
+
+### The suit somebody dies in stays there (`suit/SuitAfterDeath`, v0.18.11, user)
+
+* Hook: `ServerPlayerSuitLeftMixin`, in `ServerPlayer.die` right before `dropAllDeathLoot`. The death is certain there (totems, knockdowns and
+  second lives are past) and nothing has dropped, so keepInventory makes no difference to the suit.
+* Price: 25% of the maximum off what it had **before** the killing hit (`hit()`, from `LivingEntityIronManHullMixin`), never below 10%.
+* Form: Sentry Mode suits stand in Stay (`IronManSentryEntity.standAgain`), Mk I / II / IV as `StandingSuitEntity`, Mk III / V as their case and
+  suits without either (nanotech from the Mk XVII, the Mk XII by its Sentry Mode) as `LeftSuitEntity`; so do odd pieces.
+* `LeftSuitEntity` is not an item entity: no lifetime, no damage, no hopper or magnet, owner only (walk over it or right-click).
+* Place (`spot`): straight down, else the nearest safe ground within 12 blocks; from the void, round the last firm ground (`WaypointMod.grave`).
+  None, or a dimension that does not last (`lasting`: arenas, the orbit, dream places) = `KeptOnDeath`, back after the respawn.
+* `LEFT_SUIT_NOTE` holds the chat line told after the respawn. A Hulkbuster's pilot only dies to /kill and the like; the suit then stands there.
 
 ## Mk XVI Extremis, the serum, the inner suit and Mind Link (v0.18.11)
 Everything as built, with the numbers: `docs/EXTREMIS_PLAN.md`. Code: `ability/era1/{EraFourExtremis,ExtremisArsenal,MachineHack}`, `ironman/extremis/*`, `client/ironman/{UndersheathLayer,ExtremisSceneFx}`.

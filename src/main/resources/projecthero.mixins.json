@@ -120,6 +120,7 @@
 		"LivingEntityIronManHullMixin",
 		"HulkbusterPilotMixin",
 		"ServerPlayerHulkbusterDeathMixin",
+		"ServerPlayerSuitLeftMixin",
 		"PlayerSaiyanToughnessMixin",
 		"PlayerLuffyMixin",
 		"LivingEntityAlarmDamageMixin",
@@ -186,6 +187,7 @@
 		"OmnitrixGhostfreakFadeMixin",
 		"GreyMatterKnockbackMixin",
 		"GreyMatterMechSeatMixin",
+		"MetroSeatMixin",
 		"GreyMatterAnvilMixin",
 		"GreyMatterEnchantMixin",
 		"OmnitrixAlienLivingMixin",
@@ -277,7 +279,9 @@
 		"TitanBodyBoxMixin",
 		"DampenedAttributeMixin",
 		"DampenedHitMixin",
-		"DampenedLivingMixin"
+		"DampenedLivingMixin",
+		"UpgradeSuitKeyMixin",
+		"UpgradeSuitHiddenMixin"
 	],
 	"client": [],
 	"server": [],

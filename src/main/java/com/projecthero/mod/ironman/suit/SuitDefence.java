@@ -21,44 +21,44 @@ import net.minecraft.server.level.ServerPlayer;
 public final class SuitDefence {
 	/**
 	 * {@code armour}: helmet / chest / legs / boots; {@code toughness} and {@code knockback} a piece; {@code resistance}: the vanilla Resistance
-	 * level with the whole suit on (1 = I); {@code wear}: the integrity lost for every point of damage the wearer takes. The suits that lost
-	 * armour let more through than before, so their integrity feels less of it: it lasts about as many hits as it did.
+	 * level with the whole suit on (1 = I). This is damage
+	 * MITIGATION: it is about the wearer only. The suit's integrity loses every hit in full ({@code IronManDamage#wearHull}).
 	 */
-	public record Row(int[] armour, float toughness, float knockback, int resistance, float wear) {
+	public record Row(int[] armour, float toughness, float knockback, int resistance) {
 	}
 
 	private static final Map<String, Row> ROWS = new LinkedHashMap<>();
 
 	static {
-		diamond("mark_1", 1, 1f); // I
-		diamond("mark_1_v2", 1, 1f); // II
-		diamond("mark_iii", 1, 1f); // III
-		diamond("mark_4", 1, 0.65f); // IV
-		diamond("mark_v", 1, 0.95f); // V
-		diamond("mark_2", 1, 0.6f); // VI
-		diamond("mark_6", 1, 0.55f); // VII
-		diamond("mark_vii", 1, 0.5f); // VIII
-		diamond("mark_9", 2, 0.5f); // IX
-		ROWS.put("mark_8", new Row(new int[] { 3, 8, 6, 3 }, 2f, 0.25f, 0, 1f)); // X, the Hulkbuster: takes every hit itself
-		diamond(EraThree.SENTINEL, 2, 0.35f); // XI
-		diamond(EraThree.WRAITH, 2, 0.7f); // XII
-		diamond(EraThree.STARBOUND, 3, 1f); // XIII
-		diamond(EraThree.LEGION, 3, 0.6f); // XIV
-		ROWS.put(EraThree.HULKBUSTER, new Row(new int[] { 5, 10, 9, 6 }, 6f, 0.175f, 2, 1f)); // XV, the Hulkbuster V2: likewise
-		diamond(EraFour.EXTREMIS, 3, 0.6f); // XVI: plates with integrity
-		diamond(EraFour.BLEEDING_EDGE, 3, 1f); // XVII and on: nanites pay for what is stopped (EraFour.Def#stoppedPerNanite)
-		diamond(EraFour.ENDO_SYM, 3, 1f);
-		diamond(EraFour.MODEL_PRIME, 3, 1f);
-		diamond(EraFour.GODKILLER, 4, 1f); // XX
+		diamond("mark_1", 1); // I
+		diamond("mark_1_v2", 1); // II
+		diamond("mark_iii", 1); // III
+		diamond("mark_4", 1); // IV
+		diamond("mark_v", 1); // V
+		diamond("mark_2", 1); // VI
+		diamond("mark_6", 1); // VII
+		diamond("mark_vii", 1); // VIII
+		diamond("mark_9", 2); // IX
+		ROWS.put("mark_8", new Row(new int[] { 3, 8, 6, 3 }, 2f, 0.25f, 0)); // X, the Hulkbuster: takes every hit itself
+		diamond(EraThree.SENTINEL, 2); // XI
+		diamond(EraThree.WRAITH, 2); // XII
+		diamond(EraThree.STARBOUND, 3); // XIII
+		diamond(EraThree.LEGION, 3); // XIV
+		ROWS.put(EraThree.HULKBUSTER, new Row(new int[] { 5, 10, 9, 6 }, 6f, 0.175f, 2)); // XV, the Hulkbuster V2: likewise
+		diamond(EraFour.EXTREMIS, 3); // XVI: plates with integrity
+		diamond(EraFour.BLEEDING_EDGE, 3); // XVII and on: nanites pay for every hit (EraFour.Def#stoppedPerNanite)
+		diamond(EraFour.ENDO_SYM, 3);
+		diamond(EraFour.MODEL_PRIME, 3);
+		diamond(EraFour.GODKILLER, 4); // XX
 	}
 
-	private static final Row NONE = new Row(new int[4], 0f, 0f, 0, 1f);
+	private static final Row NONE = new Row(new int[4], 0f, 0f, 0);
 
 	private SuitDefence() {
 	}
 
-	private static void diamond(String id, int resistance, float wear) {
-		ROWS.put(id, new Row(new int[] { 3, 8, 6, 3 }, 2f, 0f, resistance, wear));
+	private static void diamond(String id, int resistance) {
+		ROWS.put(id, new Row(new int[] { 3, 8, 6, 3 }, 2f, 0f, resistance));
 	}
 
 	public static Row of(String suitId) {

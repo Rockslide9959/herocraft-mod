@@ -81,7 +81,8 @@ public final class Mk3FlightLook {
 
 	/** True if {@code player}'s boots are an Iron Man suit's (any suit flies with this look since the v0.17.7 all-suits round). */
 	public static boolean wears(Player player) {
-		return player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece && appliesTo(piece.suitId());
+		return (player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? appliesTo(piece.suitId())
+				: com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player) && appliesTo(com.projecthero.mod.ironman.suit.SuitParts.jets(player)));
 	}
 
 	/** True if this suit id flies with the Mk III look: every suit (null = bare Repulsor Boots, which keep their own pose). */

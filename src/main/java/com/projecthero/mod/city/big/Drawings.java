@@ -160,6 +160,11 @@ public final class Drawings {
 		}
 	}
 
+	/** Something else to draw, when the loaded chunks are done. */
+	static void later(Runnable r) {
+		PEN.execute(r);
+	}
+
 	static void unloaded(CityPlan plan, int chunkX, int chunkZ) {
 		Key k = new Key(plan, net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ));
 		FutureTask<Drawn> t = LOADED.remove(k);

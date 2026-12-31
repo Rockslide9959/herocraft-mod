@@ -186,7 +186,7 @@ public class IronManExtremisCallGameTests implements FabricGameTest {
 				h.assertFalse(ExtremisCall.ownsH(p), "with the inner suit in, H is not its own");
 				tapN(p);
 				EraThreeTestKit.tapH(p, false);
-				h.assertTrue(s.calledIn(), "N, then H: it comes");
+				h.assertTrue(com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(p), "N, then H: it comes, in its parts");
 			}
 			if (step[0] && !step[1] && IronManArmor.wearingFullSuit(p, SUIT) && IronManSentryEntity.canLeave(p)) {
 				step[1] = true;

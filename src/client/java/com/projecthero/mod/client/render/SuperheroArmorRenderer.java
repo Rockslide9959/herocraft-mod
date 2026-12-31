@@ -52,6 +52,8 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		addRenderLayer(new com.projecthero.mod.client.symbiote.SymbioteSuitFx.Layer(this));
 		// v0.18.11: the light pouring out of a Power Ring while a Lantern suit forms (no-op for every other set)
 		addRenderLayer(new com.projecthero.mod.client.greenlantern.GreenLanternSuitLight(this));
+		// v0.18.11: Ben 10's Upgrade in an Iron Man suit (no-op for every other set)
+		addRenderLayer(new com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.ArmourLayer(this));
 	}
 
 	/**
@@ -832,6 +834,8 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			// v0.15.8: a racked Mark 5 folding itself into its case on the Suit Platform
 			texture = com.projecthero.mod.client.ironman.IronManGantryBuild.mk5TextureAt(ima4.armorSetId(), getCurrentSlot(), texture,
 					com.projecthero.mod.client.ironman.IronManGantryBuild.standMk5Frame);
+		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem && com.projecthero.mod.client.ironman.IronManSuitReveal.standFlow < 1f) {
+			texture = com.projecthero.mod.client.ironman.nano.NanoCarried.flow(texture, com.projecthero.mod.client.ironman.IronManSuitReveal.standFlow); // v0.18.11
 		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima2
 				&& com.projecthero.mod.client.ironman.IronManSuitReveal.standBuild >= 0f) {
 			texture = com.projecthero.mod.client.ironman.IronManSuitReveal.textureAt(
@@ -891,6 +895,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			float limbSwingAmount, float netHeadYaw, float headPitch) {
 		com.projecthero.mod.armor.ArmorRenderContext.set(entity);
 		com.projecthero.mod.client.ironman.SentryFrontPlates.playerHead(baseModel); // v0.18.11
+		standsAs = baseModel;
 		super.prepForRender(entity, stack, slot, baseModel, bufferSource, partialTick, limbSwing,
 				limbSwingAmount, netHeadYaw, headPitch);
 	}
@@ -909,10 +914,15 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		}
 	}
 
+	private net.minecraft.client.model.HumanoidModel<?> standsAs;
+
 	@Override
 	public void renderToBuffer(PoseStack poseStack, @Nullable VertexConsumer buffer, int packedLight,
 			int packedOverlay, int colour) {
 		try {
+			if (getAnimatable() != null && com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.plates(getAnimatable().armorSetId())) {
+				com.projecthero.mod.client.ironman.PlateFlight.stands(poseStack, getCurrentEntity(), standsAs); // v0.18.11: its plates leave from exactly here
+			}
 			// Light Manipulation's cloak hides the whole player including armour -- mirror the mod's
 			// HumanoidArmorLayerMixin so the GeckoLib armour path respects it too.
 			if (getCurrentEntity() instanceof Player player && InvisibilityLightHandlers.hideArmor(player)) {

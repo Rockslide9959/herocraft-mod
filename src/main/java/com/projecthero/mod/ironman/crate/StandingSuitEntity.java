@@ -167,6 +167,40 @@ public class StandingSuitEntity extends Entity {
 		return owner;
 	}
 
+	/** v0.18.11 Extremis: whole, {@code p}'s, and nobody getting into it? */
+	public boolean free(ServerPlayer p) {
+		if (!isAlive() || emptied || !p.getUUID().equals(owner) || entering() || handedOver()) {
+			return false;
+		}
+		for (int i = 0; i < 4; i++) {
+			if (!(stack(i).getItem() instanceof IronManArmorItem)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** v0.18.11 Extremis: called away: its four pieces, and the stand is gone. */
+	public java.util.List<ItemStack> takeAll() {
+		java.util.List<ItemStack> out = java.util.List.copyOf(stacks());
+		emptied = true;
+		for (EntityDataAccessor<ItemStack> s : SLOTS) {
+			entityData.set(s, ItemStack.EMPTY);
+		}
+		discard();
+		return out;
+	}
+
+	/** v0.18.11: where it is, for calling it from land that isn't loaded. */
+	private void note(ServerLevel sl) {
+		String id = suitId();
+		if (!emptied && owner != null && id != null) {
+			com.projecthero.mod.ironman.extremis.SuitSpots.get(sl.getServer()).put(new com.projecthero.mod.ironman.extremis.SuitSpots.Spot(getUUID(), owner, id,
+					net.minecraft.core.GlobalPos.of(sl.dimension(), blockPosition()), com.projecthero.mod.ironman.suit.SuitStatus.share(energy(), IronManEnergy.capacity(id)),
+					com.projecthero.mod.ironman.suit.SuitStatus.share(integrity(), maxIntegrity()), false, java.util.Optional.empty()));
+		}
+	}
+
 	public String suitId() {
 		for (int i = 0; i < 4; i++) {
 			if (stack(i).getItem() instanceof IronManArmorItem a) {
@@ -386,7 +420,7 @@ public class StandingSuitEntity extends Entity {
 	/** Iron onto the standing suit: +{@link #INGOT_REPAIR} per ingot, +{@link #BLOCK_REPAIR} per block, capped; one item a click. */
 	public boolean repair(ServerPlayer p, ItemStack iron) {
 		String id = suitId();
-		if (id == null) {
+		if (id == null || com.projecthero.mod.ironman.HulkbusterHealth.refusesRepairs(p)) {
 			return false;
 		}
 		if (!mayRepair(p)) {
@@ -498,6 +532,9 @@ public class StandingSuitEntity extends Entity {
 	@Override
 	public void tick() {
 		super.tick();
+		if (com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilot(this) != null) {
+			return; // v0.18.11: Ben 10's Upgrade is in it and carries it along
+		}
 		if (!onGround()) {
 			setDeltaMovement(getDeltaMovement().add(0.0, -0.08, 0.0).multiply(0.9, 0.98, 0.9));
 		} else {
@@ -508,6 +545,9 @@ public class StandingSuitEntity extends Entity {
 		}
 		if (!(level() instanceof ServerLevel sl)) {
 			return;
+		}
+		if (tickCount % 20 == 1) {
+			note(sl);
 		}
 		int handover = entityData.get(HANDOVER);
 		if (handover >= 0) {
@@ -677,6 +717,13 @@ public class StandingSuitEntity extends Entity {
 		if (d != null && !d.rising()) {
 			d.discard();
 		}
+		if (level() instanceof ServerLevel at) {
+			if (reason.shouldDestroy()) {
+				com.projecthero.mod.ironman.extremis.SuitSpots.get(at.getServer()).remove(getUUID());
+			} else {
+				note(at);
+			}
+		}
 		// never lose the suit: killed / discarded any other way -> the Suit Crate item drops here
 		if (!emptied && reason.shouldDestroy() && level() instanceof ServerLevel sl) {
 			boolean any = false;
@@ -704,7 +751,7 @@ public class StandingSuitEntity extends Entity {
 
 	@Override
 	public boolean isPickable() {
-		return !isRemoved() && !handedOver();
+		return !isRemoved() && !handedOver() && com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilot(this) == null;
 	}
 
 	@Override

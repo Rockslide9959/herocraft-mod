@@ -55,6 +55,174 @@ public final class WayHarness {
 		ClientPlayNetworking.send(new Edit(what, id, name, at, colour));
 	}
 
+	private static BlockPos base;
+
+	private static void night(String name, int dx, String then) {
+		step(30, () -> BigCityHarness.server(p -> {
+			var l = p.serverLevel();
+			p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "time set 14000");
+			BlockPos foot = base.offset(dx, 0, 0);
+			var st = net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState();
+			var f = net.minecraft.core.Direction.NORTH;
+			l.setBlockAndUpdate(foot, st.setValue(net.minecraft.world.level.block.BedBlock.FACING, f));
+			l.setBlockAndUpdate(foot.relative(f), st.setValue(net.minecraft.world.level.block.BedBlock.FACING, f).setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+			p.setGameMode(GameType.SURVIVAL);
+			p.setInvulnerable(true);
+			p.teleportTo(foot.getX() + 1.5, foot.getY(), foot.getZ() + 0.5);
+			BigCityHarness.eye = new Vec3(foot.getX() + 1.5, foot.getY() + 1.62, foot.getZ() + 0.5);
+			BigCityHarness.look = BigCityHarness.eye.add(-4, -0.4, -3);
+		}));
+		Vec3[] was = new Vec3[1];
+		step(60, () -> {
+			was[0] = BigCityHarness.eye;
+			BigCityHarness.eye = null; // (nobody moves a sleeper)
+			BigCityHarness.server(p -> BigCityHarness.log(name + " sleep " + p.startSleepInBed(base.offset(dx, 0, -1))));
+		});
+		step(5, () -> BigCityHarness.server(p -> p.stopSleepInBed(false, true)));
+		step(30, () -> BigCityHarness.eye = was[0]);
+		say(name);
+		shot("spawn_" + name);
+		answer(name, then);
+	}
+
+	private static void say(String name) {
+		step(3, () -> BigCityHarness.server(p -> BigCityHarness.log(name + ": spawn " + p.getRespawnPosition() + " waypoints " + WaypointMod.of(p).list().stream().map(w -> w.kind() + " " + w.pos().toShortString()).toList() + " screen " + (mc().screen == null ? "none" : mc().screen.getClass().getSimpleName()))));
+	}
+
+	private static void answer(String name, String then) {
+		step(30, () -> {
+			if (mc().screen == null) {
+				return;
+			}
+			if (then.equals("esc")) {
+				mc().screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+			} else {
+				for (var c : java.util.List.copyOf(mc().screen.children())) {
+					if (c instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().equals(then)) {
+						b.onPress();
+						break;
+					}
+				}
+			}
+		});
+		say(name + "_after");
+	}
+
+	/** The question after waking up: made, not asked twice, moved, gone with the bed, an anchor, not now, added from the page. */
+	public static void spawnWay() {
+		CityPlan plan = BigCityHarness.plan;
+		int[] q = plan.crossing(4);
+		BigCityHarness.distance(8);
+		BigCityHarness.until(200, 2400, () -> BigCityHarness.go(BigCityHarness.at(q[0], q[1] + 24, 1.6), BigCityHarness.at(q[0], q[1], 1.6)), BigCityHarness::drawn);
+		step(60, () -> BigCityHarness.server(p -> {
+			p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule projectheroCrimes false");
+			p.getServer().getCommands().performPrefixedCommand(p.getServer().createCommandSourceStack(), "gamerule doMobSpawning false");
+			base = BlockPos.containing(BigCityHarness.eye).atY((int) Math.floor(BigCityHarness.eye.y - 1.2));
+			mc().execute(() -> mc().options.hideGui = false);
+		}));
+		window(1280, 720, 2);
+		say("new_world");
+		shot("spawn_new_world");
+		menu(CommaMenuScreen.Tab.WAYPOINTS);
+		shot("spawn_page_nothing");
+		step(3, () -> mc().setScreen(null));
+		night("one", 0, "Create");
+		night("one_again", 0, "Create");
+		step(40, () -> BigCityHarness.look = Vec3.atCenterOf(base.north()).add(0, 0.6, 0));
+		step(20, () -> {
+			BigCityHarness.eye = Vec3.atCenterOf(base).add(9, 1.6, 6);
+			BigCityHarness.look = Vec3.atCenterOf(base).add(3, 0, 0);
+		});
+		shot("spawn_marker");
+		menu(CommaMenuScreen.Tab.WAYPOINTS);
+		shot("spawn_page_with");
+		step(3, () -> mc().setScreen(null));
+		window(960, 720, 3);
+		night("two", 4, "Move");
+		window(1280, 720, 2);
+		step(60, () -> BigCityHarness.server(p -> {
+			p.serverLevel().setBlockAndUpdate(base.offset(4, 0, -1), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			p.serverLevel().setBlockAndUpdate(base.offset(4, 0, 0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+		}));
+		say("bed_broken");
+		night("three", 8, "esc");
+		night("three_again", 8, "Create");
+		for (int[] s : new int[][] {{1280, 720, 2}, {960, 720, 3}}) {
+			window(s[0], s[1], s[2]);
+			menu(CommaMenuScreen.Tab.WAYPOINTS);
+			shot("spawn_page_offer_" + s[0]);
+		}
+		step(30, () -> send(Edit.SPAWN, 0, "", BlockPos.ZERO, 0));
+		say("added_from_page");
+		shot("spawn_page_added");
+		step(3, () -> mc().setScreen(null));
+		window(1280, 720, 2);
+		// the anchor, in the Nether, clicked like a player does
+		step(200, () -> BigCityHarness.server(p -> {
+			var n = p.server.getLevel(net.minecraft.world.level.Level.NETHER);
+			BlockPos a = new BlockPos(0, 100, 0);
+			for (BlockPos b : BlockPos.betweenClosed(a.offset(-3, -1, -3), a.offset(3, 3, 3))) {
+				n.setBlockAndUpdate(b, (b.getY() < a.getY() ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+			}
+			n.setBlockAndUpdate(a, net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR.defaultBlockState().setValue(net.minecraft.world.level.block.RespawnAnchorBlock.CHARGE, 2));
+			BigCityHarness.eye = new Vec3(2.5, 101.62, 2.5);
+			BigCityHarness.look = Vec3.atCenterOf(a);
+			p.teleportTo(n, 2.5, 100, 2.5, 135, 20);
+		}));
+		step(30, () -> mc().gameMode.useItemOn(mc().player, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(new BlockPos(0, 100, 0)), net.minecraft.core.Direction.UP, new BlockPos(0, 100, 0), false)));
+		say("anchor");
+		shot("spawn_anchor");
+		answer("anchor", "Move");
+		shot("spawn_anchor_marker");
+	}
+
+	private static BlockPos field;
+
+	/** Every raid that can be started by itself, out in the country: is its place marked, and what does it say to do? */
+	public static void raids() {
+		CityPlan plan = BigCityHarness.plan;
+		BigCityHarness.distance(8);
+		BigCityHarness.time(5500);
+		BigCityHarness.until(100, 1500, () -> BigCityHarness.go(new Vec3(plan.cx - 620, 130, plan.cz), new Vec3(plan.cx - 660, 100, plan.cz)), BigCityHarness::drawn);
+		window(1280, 720, 2);
+		String[] names = {"zombie", "supervillain", "frost", "ultron"};
+		for (String n : names) {
+			step(20, () -> BigCityHarness.server(p -> {
+				mc().options.hideGui = false;
+				p.setInvulnerable(true);
+				p.setGameMode(GameType.CREATIVE);
+				var l = p.serverLevel();
+				int x = plan.cx - 660;
+				field = new BlockPos(x, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, plan.cz), plan.cz);
+				Object ok = switch (n) {
+					case "zombie" -> com.projecthero.mod.event.raid.ZombieRaidStarter.start(l, field);
+					case "supervillain" -> com.projecthero.mod.event.raid.SupervillainRaidStarter.startAt(l, field);
+					case "frost" -> com.projecthero.mod.frostgiant.FrostGiants.start(l, field, p);
+					default -> com.projecthero.mod.ultron.Ultron.start(l, field, p);
+				};
+				if (com.projecthero.mod.event.EventManager.at(l, field) instanceof com.projecthero.mod.event.raid.SupervillainRaid r) {
+					r.debugSkipCountdown(l);
+				}
+				BigCityHarness.log("raid " + n + " " + ok + " at " + field.toShortString());
+			}));
+			for (int i = 0; i < 4; i++) {
+				int k = i;
+				step(k == 0 ? 60 : 200, () -> {
+					BigCityHarness.eye = Vec3.atCenterOf(field).add(k == 1 ? 58 : 20, k == 1 ? 24 : 9, 6);
+					BigCityHarness.look = k == 2 ? BigCityHarness.eye.add(10, 0, 0) : Vec3.atCenterOf(field);
+				});
+				step(3, () -> BigCityHarness.server(p -> BigCityHarness.log(n + " " + k + ": " + SoftMarks.shownTo(p).stream().map(g -> g.step().getString() + " " + g.marks().stream().map(m -> m.icon() + " " + m.label().getString()).toList()).toList())));
+				shot("raid_" + n + "_" + k);
+			}
+			step(60, () -> BigCityHarness.server(p -> java.util.List.copyOf(com.projecthero.mod.event.EventManager.active(p.getServer())).forEach(e -> {
+				e.abort(p.serverLevel());
+				com.projecthero.mod.event.EventSavedData.get(p.serverLevel()).remove(e.id());
+			})));
+			step(3, () -> BigCityHarness.server(p -> BigCityHarness.log(n + " stopped, still shown: " + SoftMarks.shownTo(p).size())));
+		}
+		window(854, 480, 2);
+	}
+
 	public static void run() {
 		CityPlan plan = BigCityHarness.plan;
 		int[] q = plan.crossing(4);
@@ -126,7 +294,7 @@ public final class WayHarness {
 		shot("world_crosshair_on_it");
 		step(10, () -> BigCityHarness.look = BigCityHarness.at(q[0], q[1], 1.6));
 		step(20, () -> BigCityHarness.server(p -> SoftMarks.show(java.util.List.of(p), p.serverLevel(), "test", java.util.List.of(
-				SoftMark.secret(SoftMark.Icon.BASE, p.blockPosition().offset(90, 0, -70), 60, Component.translatable("waypoint.projecthero.radar"))), Component.translatable("event.projecthero.lair.step.boss_prisoners", "Commander Varga", 6), SoftMarks.UNTIL_DONE)));
+				SoftMark.secret(SoftMark.Icon.BASE, p.blockPosition().offset(70, 0, -40), 60, Component.translatable("city.projecthero.map.base"))), Component.translatable("event.projecthero.lair.step.boss_prisoners", "Commander Varga", 6), SoftMarks.UNTIL_DONE)));
 		for (int s : new int[] {2, 1, 3}) {
 			window(1280, 720, s);
 			step(10, () -> {

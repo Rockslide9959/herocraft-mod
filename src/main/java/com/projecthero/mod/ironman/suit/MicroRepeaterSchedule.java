@@ -96,14 +96,21 @@ public final class MicroRepeaterSchedule {
 	 */
 	public static final int RESCUE_GAP = 1, RESCUE_LATCH = 1, RESCUE_UNFOLD = 5;
 	/** The flight-critical parts, in their rescue order. */
-	public static final Part[] RESCUE_PARTS = { Part.RIGHT_BOOT, Part.LEFT_BOOT, Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET };
+	public static final Part[] RESCUE_PARTS = { Part.RIGHT_BOOT, Part.RIGHT_GAUNTLET, Part.LEFT_BOOT, Part.LEFT_GAUNTLET };
+	/** v0.18.11: the Mk XVI, which comes in its 77 plates and by the virus: quicker one after another, and quicker shut. */
+	public static final int PLATE_GAP = 4, PLATE_LATCH = 2, PLATE_UNFOLD = 10;
+
+	/** Does {@code suitId} come in its own plates instead of the twelve folded parts: the Mk XVI, and the Mk I to V, which only the virus calls. */
+	public static boolean plates(String suitId) {
+		return com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId) || com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(suitId);
+	}
 
 	/**
 	 * The arrival order for {@code situation} (the faceplate always last). {@code seed} only picks which side leads.
 	 * <ul>
 	 *   <li>calm: bottom up -- boots, hips, chest, back, shoulders, gauntlets, helmet;</li>
 	 *   <li>combat: chest and back first (protection), then the gauntlets (repulsors), shoulders, helmet, hips, boots;</li>
-	 *   <li>falling: boots (hover / flight) and gauntlets first, then chest, back, hips, shoulders, helmet;</li>
+	 *   <li>falling: a boot, a gauntlet (one of each is enough to fly), the other two, then chest, back, hips, shoulders, helmet;</li>
 	 *   <li>underwater: the helmet first (air), then chest, back, gauntlets, shoulders, hips, boots.</li>
 	 * </ul>
 	 */
@@ -115,7 +122,7 @@ public final class MicroRepeaterSchedule {
 		Part g1 = rightFirst ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET, g2 = rightFirst ? Part.LEFT_GAUNTLET : Part.RIGHT_GAUNTLET;
 		return switch (situation) {
 			case COMBAT -> new Part[] { Part.CHEST, Part.BACK, g1, g2, s1, s2, Part.HELMET, h1, h2, b1, b2, Part.FACEPLATE };
-			case FALLING -> new Part[] { b1, b2, g1, g2, Part.CHEST, Part.BACK, h1, h2, s1, s2, Part.HELMET, Part.FACEPLATE };
+			case FALLING -> new Part[] { b1, g1, b2, g2, Part.CHEST, Part.BACK, h1, h2, s1, s2, Part.HELMET, Part.FACEPLATE };
 			case UNDERWATER -> new Part[] { Part.HELMET, Part.CHEST, Part.BACK, g1, g2, s1, s2, h1, h2, b1, b2, Part.FACEPLATE };
 			default -> new Part[] { b1, b2, h1, h2, Part.CHEST, Part.BACK, s1, s2, g1, g2, Part.HELMET, Part.FACEPLATE };
 		};
@@ -216,14 +223,21 @@ public final class MicroRepeaterSchedule {
 		public final int walk;
 		public final boolean rush;
 		public final int latch, unfold;
+		private final boolean plates;
 
 		/** {@code landed}: per part (by ordinal) the age it landed at, or -1; {@code fast}: it came as a rescue part. */
 		public Timing(int kind, boolean rush, int[] landed, boolean[] fast) {
+			this(kind, rush, landed, fast, false);
+		}
+
+		/** {@code plates}: {@link MicroRepeaterSchedule#plates}. */
+		public Timing(int kind, boolean rush, int[] landed, boolean[] fast, boolean plates) {
 			this.kind = kind;
+			this.plates = plates;
 			this.rush = rush;
 			this.walk = rush || kind != KIND_PLATFORM ? 0 : STEP_WALK;
-			this.latch = rush ? RUSH_LATCH : LATCH_TICKS;
-			this.unfold = rush ? RUSH_UNFOLD : UNFOLD_TICKS;
+			this.latch = rush ? RUSH_LATCH : plates ? PLATE_LATCH : LATCH_TICKS;
+			this.unfold = rush ? RUSH_UNFOLD : plates ? PLATE_UNFOLD : UNFOLD_TICKS;
 			for (int i = 0; i < COUNT; i++) {
 				arrive[i] = landed[i] < 0 ? NOT_YET + i : landed[i];
 				this.fast[i] = fast[i];
@@ -236,7 +250,7 @@ public final class MicroRepeaterSchedule {
 			for (int i = 0; i < COUNT; i++) {
 				l[i] = arrive[i] < NOT_YET ? arrive[i] : at[i] >= 0f ? Math.round(at[i]) : -1;
 			}
-			return new Timing(kind, rush, l, fast);
+			return new Timing(kind, rush, l, fast, plates);
 		}
 
 		public boolean landed(Part p) {

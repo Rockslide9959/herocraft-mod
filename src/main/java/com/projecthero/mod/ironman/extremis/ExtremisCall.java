@@ -62,6 +62,13 @@ public final class ExtremisCall {
 	/** Ids and numbers only; cleared in {@code ServerStateReset}. */
 	private static final Map<UUID, Long> DOWN = new HashMap<>();
 	private static final Map<UUID, Split> SPLITS = new HashMap<>();
+	/** The armour is to go back as soon as the land there is loaded: where, how it stood, and since when. */
+	private record Leaving(String suit, BlockPos to, boolean rack, From from, long since) {
+	}
+
+	private static final Map<UUID, Leaving> LEAVING = new HashMap<>();
+	/** Land that isn't there after this long: it goes whole, the old way. */
+	private static final int LAND_TICKS = 200;
 	/** Suits on their way back into a container, and which. */
 	private static final Map<UUID, GlobalPos> BOXED = new HashMap<>();
 
@@ -75,10 +82,12 @@ public final class ExtremisCall {
 		DOWN.clear();
 		SPLITS.clear();
 		BOXED.clear();
+		LEAVING.clear();
 	}
 
 	static void forget(ServerPlayer p) {
 		DOWN.remove(p.getUUID());
+		LEAVING.remove(p.getUUID());
 		SPLITS.remove(p.getUUID()); // (it stays where it is, on guard beside where he was)
 	}
 
@@ -99,6 +108,7 @@ public final class ExtremisCall {
 
 	static void tick(ServerPlayer p) {
 		intoBoxes(p);
+		leave(p);
 		long now = p.level().getGameTime();
 		Long down = DOWN.get(p.getUUID());
 		if (down != null && now - down >= HOLD_TICKS) {
@@ -152,7 +162,7 @@ public final class ExtremisCall {
 	}
 
 	private static boolean onItsWay(ServerPlayer p) {
-		return EraThreeCall.coming(p) || SuitErrands.waiting(p, SUIT);
+		return EraThreeCall.coming(p) || SuitErrands.waiting(p, SUIT) || EveryMark.coming(p);
 	}
 
 	/** Is it in this dimension, whole, and with the charge to come? */
@@ -248,9 +258,9 @@ public final class ExtremisCall {
 		return Integer.bitCount(mask) == 4;
 	}
 
-	/** Off him and back where it came from; no room there: the nearest platform, else his pack. The inner suit stays. */
+	/** Off him to a free Suit Platform of his; with none, back where it came from, else his pack. The inner suit stays. */
 	public static void back(ServerPlayer p) {
-		if (IronManSuitUpManager.inTransition(p)) {
+		if (IronManSuitUpManager.inTransition(p) || LEAVING.containsKey(p.getUUID())) {
 			return;
 		}
 		if (!IronManSentryEntity.canLeave(p)) {
@@ -259,19 +269,93 @@ public final class ExtremisCall {
 		}
 		Undersheath.set(p, true);
 		From f = p.getAttached(FROM);
+		BlockPos dock = IronManSentryEntity.dock(p.serverLevel(), p, SUIT);
+		if (dock != null && IronManArmor.wearingFullSuit(p, SUIT)
+				&& com.projecthero.mod.ironman.data.StarkPlatformRegistry.get(p.serverLevel()).at(p.serverLevel(), dock).filter(e -> e.ownedBy(p.getUUID())).isPresent()) {
+			p.removeAttached(FROM);
+			sendHome(p, SUIT, dock);
+			return;
+		}
 		if (f != null && f.carried() || !IronManArmor.wearingFullSuit(p, SUIT)) {
 			p.removeAttached(FROM);
 			IronManSuitUpManager.beginSuitDown(p, SUIT);
 			return;
 		}
 		boolean here = f != null && f.spot().dimension() == p.level().dimension();
-		BlockPos to = here ? f.spot().pos() : IronManSentryEntity.dock(p.serverLevel(), p, SUIT);
+		BlockPos to = here ? f.spot().pos() : dock;
 		if (to == null) {
 			p.removeAttached(FROM);
 			IronManSuitUpManager.beginSuitDown(p, SUIT);
 		} else {
-			ExtremisPlates.home(p, Vec3.atCenterOf(to).subtract(p.position()));
+			LEAVING.put(p.getUUID(), new Leaving(SUIT, to, !here, f, p.level().getGameTime()));
+			com.projecthero.mod.ironman.entity.SentryLend.ticket(p.serverLevel(), to);
+			leave(p);
 		}
+	}
+
+	/** The whole suit he wears to the platform at {@code dock}, piece by piece, as soon as the land there is loaded. */
+	static void sendHome(ServerPlayer p, String suitId, BlockPos dock) {
+		LEAVING.put(p.getUUID(), new Leaving(suitId, dock, true, null, p.level().getGameTime()));
+		com.projecthero.mod.ironman.entity.SentryLend.ticket(p.serverLevel(), dock);
+		leave(p);
+	}
+
+	/** v0.18.11 (user): it comes off him piece by piece, and the pieces fly back and put it together where it came from. */
+	private static void leave(ServerPlayer p) {
+		Leaving l = LEAVING.get(p.getUUID());
+		if (l == null) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		if (!p.isAlive() || !IronManArmor.wearingFullSuit(p, l.suit()) || !IronManSentryEntity.canLeave(p) || ExtremisPlates.running(p)) {
+			LEAVING.remove(p.getUUID()); // he flew off, or took something off: it stays on
+			return;
+		}
+		boolean ready = IronManSentryEntity.landReady(level, Vec3.atCenterOf(l.to()));
+		if (!ready && level.getGameTime() - l.since() < LAND_TICKS) {
+			return;
+		}
+		LEAVING.remove(p.getUUID());
+		Vec3 home = ready ? home(level, l) : null;
+		if (home != null) {
+			From f = l.from();
+			boolean box = f != null && f.box();
+			com.projecthero.mod.ironman.IronManSuitTicker.shutDownAllSystems(p, com.projecthero.mod.ironman.TonyStark.state(p), com.projecthero.mod.ironman.suit.IronManSuits.byId(l.suit()));
+			IronManSentryEntity s = IronManSentryEntity.homeInParts(p, home, f == null || box ? p.getYRot() : f.yaw(), f == null ? IronManSentryEntity.REGULAR : f.mode(), l.rack() ? l.to() : null);
+			if (s != null) {
+				p.removeAttached(FROM);
+				if (box) {
+					BOXED.put(s.getUUID(), f.spot());
+				}
+				return;
+			}
+		}
+		if (SUIT.equals(l.suit())) {
+			ExtremisPlates.home(p, Vec3.atCenterOf(l.to()).subtract(p.position()));
+		} else if (com.projecthero.mod.ironman.entity.SentrySend.kind(l.suit())) {
+			IronManSentryEntity.sendOff(p, null, false); // shut in: whole, as it always went
+		} else {
+			p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.micro_repeaters.sealed_in", EraThreeCall.name(l.suit()))
+					.withStyle(net.minecraft.ChatFormatting.RED), true); // it stays on
+		}
+	}
+
+	/** Where it is put together: its old place, beside its chest, or in front of its platform; null = there is no room. */
+	private static Vec3 home(ServerLevel level, Leaving l) {
+		if (l.rack()) {
+			return EveryMark.before(level, l.to());
+		}
+		if (l.from() != null && l.from().box()) {
+			BlockPos beside = beside(level, l.to());
+			return beside == null ? null : Vec3.atBottomCenterOf(beside);
+		}
+		for (double up : new double[] { 0, 0.5, 1 }) {
+			Vec3 at = Vec3.atBottomCenterOf(l.to()).add(0, up, 0);
+			if (IronManSentryEntity.roomAt(level, at)) {
+				return at;
+			}
+		}
+		return null;
 	}
 
 	/** All 77 pieces are off him: at {@code at} it is one suit again and goes where it came from. */
@@ -351,7 +435,9 @@ public final class ExtremisCall {
 		if (s == null || !(p.serverLevel().getEntity(s.sentry()) instanceof IronManSentryEntity e) || e.isRemoved() || e.integrity() <= 0f || e.wrecked()) {
 			Extremis.say(p, "split_lost");
 		} else if (Extremis.active(p) && !IronManArmor.wearingAnyIronMan(p)) {
-			e.callTo(p, 0f);
+			if (!com.projecthero.mod.ironman.suit.MicroRepeaterCall.plates(p, e)) {
+				e.callTo(p, 0f);
+			}
 		} // (cut: it stays beside him as a suit in Sentry Mode)
 	}
 }

@@ -62,7 +62,7 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 
 	/** Is the Gantry (or a case) still putting this piece on or taking it off? */
 	public static boolean building(Entity wearer, @Nullable net.minecraft.world.entity.EquipmentSlot slot, String set, float partialTick) {
-		return !Float.isNaN(IronManGantryBuild.standMk5Frame) || IronManGantryBuild.standForm != null || wearer instanceof Player gp && slot != null
+		return IronManSuitReveal.standFlow < 1f || !Float.isNaN(IronManGantryBuild.standMk5Frame) || IronManGantryBuild.standForm != null || wearer instanceof Player gp && slot != null
 				&& (IronManGantryBuild.incomplete(gp, slot, set, partialTick) || IronManGantryBuild.mk5Incomplete(gp, slot, set, partialTick)
 						|| IronManPortableClient.incomplete(gp, slot, set, partialTick)
 						|| IronManGantryBuild.retracting(gp)); // v0.15.15: powered down while it retracts

@@ -16,6 +16,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -35,6 +37,8 @@ public final class Extremis {
 	public static final int HEAL_EVERY = 40;
 	/** The suit's integrity a second, in a fight and out of one. */
 	public static final float REPAIR_FIGHT = 8f, REPAIR_CALM = 30f;
+	/** How long each helping of Regeneration I lasts; it is renewed at half. */
+	public static final int REGEN_TICKS = 300;
 	/** An EMP cuts the link this long. */
 	public static final int CUT_TICKS = 160;
 
@@ -51,7 +55,10 @@ public final class Extremis {
 		ExtremisPlates.initialize();
 		ExtremisPayload.initialize();
 		SuitDefence.change((p, suit, level) -> SUIT.equals(suit) && active(p) && !ExtremisArsenal.platesOut(p) ? Math.max(level, RESISTANCE) : level);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ExtremisCall.forget(handler.getPlayer()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			ExtremisCall.forget(handler.getPlayer());
+			EveryMark.forget(handler.getPlayer());
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Extremis::tick));
 	}
 
@@ -101,12 +108,24 @@ public final class Extremis {
 		return SUIT.equals(suitId) && active(p) ? FLIGHT : 1.0;
 	}
 
+	/** v0.18.11 (user): Regeneration I at all times, an EMP or not; without particles or an icon. A stronger one is left alone. */
+	private static void regenerate(ServerPlayer p) {
+		MobEffectInstance now = p.getEffect(MobEffects.REGENERATION);
+		if (now == null || now.getAmplifier() == 0 && !now.isInfiniteDuration() && now.getDuration() <= REGEN_TICKS / 2) {
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, REGEN_TICKS, 0, false, false, false)); // (it heals at every 50th tick that is left)
+		}
+	}
+
 	/** One tick for this player. Public for the gametests. */
 	public static void tick(ServerPlayer p) {
 		Undersheath.tick(p);
 		ExtremisPlates.tick(p);
 		ExtremisCall.tick(p);
+		EveryMark.tick(p);
 		MindLink.tick(p);
+		if (p.tickCount % 20 == 0 && p.isAlive() && has(p) && !PowersOff.off(p)) {
+			regenerate(p);
+		}
 		if (p.tickCount % 20 != 0 || !p.isAlive() || !active(p)) {
 			return;
 		}

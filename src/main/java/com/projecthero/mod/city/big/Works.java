@@ -458,10 +458,16 @@ final class Works {
 			for (int a = 0; a < 7; a++) {
 				for (int b = 0; b < 5; b++) {
 					if (c.get(a, yy, b) != null && !c.get(a, yy, b).isAir()) {
+						if (CityLook.since(CityLook.CARS)) {
+							k.borrow(x + a - 3 + 1, y + yy, z + b - 2); // (drawn all the same, so that everything else in the building stays where it was)
+						}
 						k.set(x + a - 3 + 1, y + yy, z + b - 2, c.get(a, yy, b));
 					}
 				}
 			}
+		}
+		if (CityLook.since(CityLook.CARS)) {
+			k.mark(Model.Mark.CAR, x + 1, y + 1, z, f.get2DDataValue(), 0, 0);
 		}
 	}
 

@@ -118,6 +118,14 @@ public final class WebLanding {
 		return best;
 	}
 
+	/** The glide is over and he is on {@code c}: only his speed along it stays, the sideways push of the glide would carry him off again. */
+	public static Vec3 settle(Catch c, Vec3 v) {
+		Vec3 line = c.b().subtract(c.a());
+		double flat = line.horizontalDistance();
+		double along = (v.x * line.x + v.z * line.z) / flat;
+		return new Vec3(line.x / flat * along, Math.min(v.y, 0.0), line.z / flat * along);
+	}
+
 	/**
 	 * The velocity for the next tick of the glide onto {@code c}, with {@code left} ticks to go (1 = this one puts him on it): his
 	 * speed along the line stays, the sideways gap and the height close evenly. From below he comes up beside the line first.
@@ -138,7 +146,7 @@ public final class WebLanding {
 			speed = 0.0;
 		}
 		double rise = on.y + 0.03 - feet.y;
-		double dy = rise > 0.0 ? rise / Math.max(1.0, n - 1.0) : rise / n;
+		double dy = rise > 0.0 ? rise / Math.max(1.0, n - 2.0) : rise / n; // (from below: up first, then two ticks across)
 		double gap = Math.sqrt(ox * ox + oz * oz);
 		if (rise < 0.0 && gap < 0.4) {
 			dy = Math.max(rise, Math.min(dy, v.y)); // right over it already: he lands as fast as he falls, no floating

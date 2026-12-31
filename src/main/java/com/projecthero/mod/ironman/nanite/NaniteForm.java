@@ -16,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
 public record NaniteForm(int kind, long start, int ticks, Vec3 at) {
 	public static final int NONE = 0, BLADE = 1, RAM = 2, GRAPPLE = 3, SPIKES = 4, CLAMPS = 5, SURGE = 6, HAMMERS = 7, ARSENAL = 8, WINGS = 9, CANNONS = 10, LANCE = 11, WHIP = 12,
 			LASH = 13, SWARM = 14, WAVE = 15, ENERGY_BLADES = 16, CAGE = 17, FIST = 18, GOD_BEAM = 19, GREATSWORD = 20, ANCHOR = 21, DISC = 22;
+	/** v0.18.11 the Mk XVII's seven new arms, its gloves and racks (client {@code NaniteArsenalShapes}). */
+	public static final int GLOVES = 23, RACKS = 24, ARM_CANNON = 25, GATLING = 26, SWORD = 27, TASER = 28, SAWS = 29, RAIL = 30, SONIC_ARM = 31;
 	public static final int GROW_TICKS = 4;
 	public static final NaniteForm IDLE = new NaniteForm(NONE, 0L, 0, Vec3.ZERO);
 

@@ -176,6 +176,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	}
 
 	private static void cam(Vec3 pos, Vec3 look) {
+		if (pos == null) {
+			return; // (it goes along with him)
+		}
 		camPos = pos;
 		camLook = look;
 	}
@@ -204,12 +207,15 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		Nanites.foldAll(p);
 	}
 
+	/** The first enemy of every move is a boss. */
+	private static boolean boss;
+
 	private static void mobs(Minecraft mc, boolean ai, double... xz) {
 		server(mc, p -> {
 			MOBS.forEach(m -> m.discard());
 			MOBS.clear();
 			for (int i = 0; i + 1 < xz.length; i += 2) {
-				Mob m = EntityType.HUSK.create(p.serverLevel());
+				Mob m = boss && i == 0 ? (Mob) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.parse("projecthero:oathbreaker")).create(p.serverLevel()) : EntityType.HUSK.create(p.serverLevel());
 				Vec3 at = b(xz[i], 0, xz[i + 1]);
 				m.moveTo(at.x, at.y, at.z, 0f, 0f);
 				m.setBaby(false);
@@ -240,6 +246,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	}
 
 	private static void record(String name, int every) {
+		if (System.getenv("FILM_COST") != null) {
+			return;
+		}
 		rec = new File(out, name);
 		rec.mkdirs();
 		recN = 0;
@@ -1049,7 +1058,33 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 
 	private static float[] stick;
 
+	/** Land that is here (with all its neighbours) round the camera and not drawn. */
+	private static void holes(Minecraft mc, String what) {
+		var eye = mc.getCameraEntity();
+		var c = eye.chunkPosition();
+		int here = 0, missing = 0, notDrawn = 0, r = Math.min(5, mc.options.renderDistance().get() - 1);
+		for (int x = -r; x <= r; x++) {
+			for (int z = -r; z <= r; z++) {
+				boolean all = true;
+				for (int i = -1; i <= 1; i++) {
+					for (int j = -1; j <= 1; j++) {
+						all &= mc.level.getChunkSource().hasChunk(c.x + x + i, c.z + z + j);
+					}
+				}
+				if (!all) {
+					missing++;
+					continue;
+				}
+				here++;
+				notDrawn += mc.levelRenderer.isSectionCompiled(new BlockPos((c.x + x) * 16 + 8, base.getY() - 1, (c.z + z) * 16 + 8)) ? 0 : 1;
+			}
+		}
+		System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] LAND %s | %.0f blocks off, camera %.1f %.1f %.1f, within %d chunks: %d here, %d not here, %d here but not drawn", what,
+				Math.sqrt(eye.distanceToSqr(mc.player)), eye.getX(), eye.getY(), eye.getZ(), r, here, missing, notDrawn));
+	}
+
 	private static void far(Minecraft mc, String what) {
+		holes(mc, what);
 		var body = mc.player.position();
 		int seen = 0;
 		for (var e : mc.level.entitiesForRendering()) {
@@ -1077,7 +1112,16 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	/** 230 blocks away: flown there, a fight, pulled back by a hit; then straight into a suit that stands there. */
 	private static int mindFar(Minecraft mc, int t) {
 		int t0 = t;
-		at(t, () -> mc.options.renderDistance().set(6));
+		at(t, () -> {
+			mc.options.renderDistance().set(Integer.parseInt(System.getenv().getOrDefault("FILM_VIEW", "6")));
+			mc.options.broadcastOptions(); // (the server sends as much as he asks for)
+			if (System.getenv("FILM_COST") != null) {
+				costing = true;
+				mc.options.framerateLimit().set(260);
+			}
+		});
+		at(t + 50, () -> take("own eyes, before"));
+		at(t + 66, () -> take(null));
 		mind(mc, t); // (the suit, the wheel, V)
 		for (int k = t0 + 80; k <= t0 + 320; k++) {
 			AT.remove(k);
@@ -1092,10 +1136,15 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			mc.player.setYRot(180f);
 			mc.player.setXRot(-3f);
 			stick = new float[] { 1f, 0f, com.projecthero.mod.network.IronManDroneInputPayload.BOOST };
+			take("linked, flying");
 		});
 		int[] at = { 0 };
 		for (int i = 0; i < 40; i++) {
+			int step = i;
 			at(t + 84 + i * 10, () -> {
+				if (step < 24) {
+					holes(mc, "flight " + step);
+				}
 				if (at[0] == 0) {
 					server(mc, p -> {
 						var d = com.projecthero.mod.ironman.drone.IronManDrones.linkedDrone(p);
@@ -1107,6 +1156,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				if (at[0] == 1) {
 					at[0] = 2;
 					stick = new float[] { 0f, 0f, 0f };
+					take("linked, far off");
 					System.out.println("[HARNESS] there after " + (recN) + " pictures");
 				}
 			});
@@ -1141,6 +1191,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			aimMind = false;
 			label = "His body is hit: he is back at once";
 		});
+		at(t + 164, () -> take(null));
+		at(t + 185, () -> take("own eyes, after"));
+		at(t + 228, () -> take(null));
 		at(t + 165, () -> server(mc, p -> {
 			p.invulnerableTime = 0;
 			p.hurt(p.damageSources().generic(), 4f);
@@ -1208,6 +1261,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t + 102, () -> key(mc, V, false, false));
 		at(t + 160, () -> {
 			far(mc, "V");
+			COST.forEach((n, l) -> {
+				long[] a = l.stream().mapToLong(x -> x).sorted().toArray();
+				System.out.println(String.format(java.util.Locale.ROOT, "[HARNESS] COST %-20s frames %5d | ms average %.2f typical %.2f slowest5%% %.2f slowest1%% %.2f worst %.1f", n, a.length,
+						java.util.Arrays.stream(a).average().orElse(0) / 1e6, a[a.length / 2] / 1e6, a[a.length * 95 / 100] / 1e6, a[a.length * 99 / 100] / 1e6, a[a.length - 1] / 1e6));
+			});
 			rec = null;
 			stick = null;
 			label = "";
@@ -1300,6 +1358,252 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, true);
 		});
 		at(t + ticks, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.MAX_STEEL_TRANSFORM, false));
+	}
+
+	/** H with the inner suit out: the armour comes. */
+	private static void callH(Minecraft mc, int t, String text, Vec3 cam, Vec3 look) {
+		label(t, text, cam, look);
+		at(t, () -> server(mc, p -> System.out.println("[HARNESS] H: " + com.projecthero.mod.ironman.extremis.ExtremisCall.tapH(p))));
+	}
+
+	private static void sendBack(Minecraft mc, int t, String text, Vec3 cam, Vec3 look) {
+		label(t, text, cam, look);
+		at(t, () -> server(mc, p -> System.out.println("[HARNESS] home: " + com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, "mark_16", false))));
+	}
+
+	/** The camera goes with him, this far off. */
+	private static Vec3 beside;
+
+	private static void bare(ServerPlayer p) {
+		p.getInventory().clearContent();
+		for (var s : SLOTS) {
+			p.setItemSlot(s, ItemStack.EMPTY);
+		}
+		TonyStark.setActiveSuit(p, "");
+		com.projecthero.mod.ironman.extremis.Extremis.give(p);
+		p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(900)).forEach(e -> e.discard());
+	}
+
+	/** An Mk XVI standing at (x, z), its wearer at home without one. */
+	private static int parked(Minecraft mc, int t, double x, double z) {
+		at(t, () -> {
+			label = "";
+			beside = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				bare(p);
+				com.projecthero.mod.ironman.extremis.Undersheath.set(p, true);
+			});
+		});
+		stand(mc, t + 5, "mark_16", x, z);
+		at(t + 70, () -> server(mc, EraFourFilmHarness::home));
+		return t + 90;
+	}
+
+	private static void state(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+			System.out.println("[HARNESS] STATE worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " full " + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_16") + " call "
+					+ (st == null ? "-" : st.landed()) + " flying " + com.projecthero.mod.ironman.IronManFlight.isFlying(p) + " at " + p.position().subtract(b(0, 0, 0)) + " fall " + p.fallDistance
+					+ " hp " + p.getHealth() + " regen " + p.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION));
+			p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(900)).forEach(e -> System.out.println("[HARNESS] STATE suit at "
+					+ e.position().subtract(b(0, 0, 0)) + " mode " + e.mode()));
+		}));
+	}
+
+	/** The Mk XVI plate by plate: from 30 blocks and back, the same seen from the side, from far away while he walks. */
+	private static int plates(Minecraft mc, int t) {
+		t = parked(mc, t, 0, -30);
+		at(t, () -> {
+			cam(b(2.6, 1.9, -26.6), b(0, 1.0, -30));
+			record("call_30_blocks", 1);
+		});
+		callH(mc, t + 10, "H, 30 blocks away: the armour comes apart where it stands", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
+		label(t + 62, "All its pieces fly over and shut on the body", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
+		for (int k = 20; k < 200; k += 20) {
+			state(mc, t + k);
+		}
+		sendBack(mc, t + 200, "Send home, in the Armour menu: off the body, piece by piece", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
+		label(t + 252, "and together again where it stood", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
+		for (int k = 220; k < 360; k += 20) {
+			state(mc, t + k);
+		}
+		at(t + 360, () -> rec = null);
+		t = parked(mc, t + 365, 0, -30);
+		at(t, () -> {
+			label = "";
+			cam(b(15, 5, -15), b(0, 2.0, -15));
+			record("call_from_the_side", 1);
+		});
+		callH(mc, t + 10, "The whole way over", b(15, 5, -15), b(0, 2.0, -15));
+		at(t + 210, () -> rec = null);
+		t = parked(mc, t + 215, 0, -420);
+		at(t, () -> {
+			beside = new Vec3(3.2, 2.0, -4.2);
+			record("call_far_away_walking", 1);
+		});
+		at(t + 5, () -> press(mc, mc.options.keyLeft, true));
+		callH(mc, t + 10, "420 blocks away, and he keeps walking", null, null);
+		for (int k = 20; k < 520; k += 40) {
+			state(mc, t + k);
+			at(t + k, () -> server(mc, p -> {
+				var f = com.projecthero.mod.ironman.suit.MicroRepeaterCall.flight(p);
+				System.out.println("[HARNESS] FLIGHT " + (f == null ? "-" : f.report() + " | " + f.describe()));
+			}));
+		}
+		at(t + 520, () -> {
+			press(mc, mc.options.keyLeft, false);
+			rec = null;
+			beside = null;
+		});
+		return t + 530;
+	}
+
+	/** Every other kind of suit: called off its Suit Platform and sent home to it again. */
+	private static int every(Minecraft mc, int t) {
+		t = every(mc, t, "mark_iii", "call_mk3", "The Mk III", 1.0, 70, 230, 260);
+		t = every(mc, t, "mark_17", "call_mk17", "The Mk XVII", 1.0, 42, 190, 230);
+		return every(mc, t, "hulkbuster_2", "call_hulkbuster_v2", "The Hulkbuster V2", 2.4, 230, 620, 620);
+	}
+
+	private static int every2(Minecraft mc, int t) {
+		return every(mc, t, "mark_8", "call_hulkbuster_1", "The Hulkbuster I", 2.2, 90, 520, 420);
+	}
+
+	/** {@code big}: how far back the camera stands; {@code there}: ticks until the picture goes over to where it is going. */
+	private static int every(Minecraft mc, int t, String id, String film, String name, double big, int there, int comes, int goes) {
+		Vec3 rackCam = b(3.4 * big, 1.4 + 1.0 * big, -14 + 4.4 * big), rackLook = b(0, 0.6 + 0.9 * big, -14);
+		Vec3 hisCam = b(2.4 * big, 1.0 + 0.9 * big, -3.6 * big), hisLook = b(0, 0.2 + 0.8 * big, 0);
+		at(t, () -> {
+			label = "";
+			beside = null;
+			mobs(mc, false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				bare(p);
+				home(p);
+				var pos = net.minecraft.core.BlockPos.containing(b(0, 0, -14));
+				if (p.serverLevel().getBlockEntity(pos) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity was) {
+					was.clearContent();
+				}
+				p.serverLevel().removeBlock(pos, false);
+				p.serverLevel().setBlockAndUpdate(pos, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState()
+						.setValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING, net.minecraft.core.Direction.SOUTH));
+				var be = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(pos);
+				be.bindTo(p.getUUID());
+				for (var type : TYPES) {
+					ItemStack s = new ItemStack(IronManItems.armor(id, type));
+					IronManEnergy.stampStack(s, IronManEnergy.capacity(id), IronManEnergy.maxIntegrity(id));
+					be.store(s);
+				}
+			});
+		});
+		at(t + 40, () -> {
+			cam(rackCam, rackLook);
+			label = name + ": called from the Armour menu";
+			record(film, 1);
+		});
+		at(t + 50, () -> server(mc, p -> System.out.println("[HARNESS] EVERY " + id + " call " + com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, id, true))));
+		label(t + 50 + there, name + ": onto the body", hisCam, hisLook);
+		for (int k = 60; k < 50 + comes + goes; k += 20) {
+			at(t + k, () -> server(mc, p -> System.out.println("[HARNESS] EVERY " + id + " " + com.projecthero.mod.ironman.suit.SuitStatus.row(p, id))));
+		}
+		int s = t + 50 + comes;
+		at(s, () -> server(mc, p -> System.out.println("[HARNESS] EVERY " + id + " worn " + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id) + ", home "
+				+ com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, id, false))));
+		label(s, name + ": sent home", hisCam, hisLook);
+		label(s + there, name + ": together again on its Suit Platform", rackCam, rackLook);
+		at(s + goes, () -> {
+			rec = null;
+			label = "";
+		});
+		return s + goes + 10;
+	}
+
+	private static int plates2(Minecraft mc, int t) {
+		t = parked(mc, t, 9, -14);
+		at(t, () -> {
+			beside = new Vec3(4.2, 1.2, -5.2);
+			record("call_in_mid_air", 1);
+			server(mc, p -> {
+				Vec3 a = b(0, 95, 0);
+				p.connection.teleport(a.x, a.y, a.z, 180f, 0f);
+			});
+		});
+		callH(mc, t + 14, "Falling from 95 blocks: one boot and one gauntlet, and he flies", null, null);
+		for (int k = 20; k < 260; k += 10) {
+			state(mc, t + k);
+		}
+		at(t + 260, () -> {
+			rec = null;
+			beside = null;
+		});
+		t = parked(mc, t + 265, 0, -16);
+		at(t, () -> {
+			// a stone room round him: one hole of one block in the wall, and leaves in it
+			cmd(mc, "execute at @p run fill ~-3 ~-1 ~-3 ~3 ~4 ~3 minecraft:glass hollow");
+			cmd(mc, "execute at @p run fill ~-3 ~-1 ~-3 ~3 ~4 ~3 minecraft:stone replace minecraft:glass");
+			cmd(mc, "execute at @p run fill ~-3 ~4 ~-3 ~3 ~4 ~3 minecraft:barrier");
+			cmd(mc, "execute at @p run fill ~3 ~ ~-2 ~3 ~4 ~2 minecraft:barrier");
+			cmd(mc, "execute at @p run setblock ~ ~1 ~-3 minecraft:oak_leaves[persistent=true]");
+			cmd(mc, "execute at @p run fill ~-1 ~ ~-6 ~1 ~2 ~-6 minecraft:oak_leaves[persistent=true]");
+		});
+		at(t + 20, () -> {
+			cam(b(10, 4.5, -5.5), b(0, 1.2, -3));
+			record("call_through_a_gap_and_leaves", 1);
+		});
+		callH(mc, t + 25, "Shut in: one hole of one block, with leaves in it", b(10, 4.5, -5.5), b(0, 1.2, -3));
+		for (int k = 40; k < 260; k += 20) {
+			state(mc, t + k);
+		}
+		at(t + 250, () -> {
+			rec = null;
+			cmd(mc, "execute at @p run fill ~-3 ~ ~-6 ~3 ~4 ~3 minecraft:air");
+			cmd(mc, "execute at @p run fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:grass_block");
+		});
+		t = parked(mc, t + 255, 0, 22);
+		at(t, () -> {
+			camPos = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				Vec3 a = b(0, 0, 0);
+				p.connection.teleport(a.x, a.y, a.z, 0f, 0f);
+			});
+			record("call_first_person", 1);
+		});
+		callH(mc, t + 10, "First person", null, null);
+		at(t + 220, () -> {
+			rec = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		t += 230;
+		at(t, () -> server(mc, p -> {
+			bare(p);
+			ItemStack boots = new ItemStack(IronManItems.armor("mark_16", TYPES[3]));
+			IronManEnergy.stampStack(boots, IronManEnergy.capacity("mark_16"), IronManEnergy.maxIntegrity("mark_16"));
+			p.setItemSlot(SLOTS[3], boots);
+			home(p);
+		}));
+		at(t + 20, () -> {
+			beside = new Vec3(4.0, 1.4, -4.6);
+			label = "Only the boots on: they fly";
+			record("flying_with_only_the_boots", 1);
+		});
+		tapKey(mc, t + 30, mc.options.keyJump, 2);
+		tapKey(mc, t + 34, mc.options.keyJump, 2);
+		tapKey(mc, t + 45, mc.options.keyJump, 25);
+		tapKey(mc, t + 75, mc.options.keyUp, 40);
+		label(t + 100, "R without a gauntlet: it says what is missing", null, null);
+		at(t + 105, () -> key(mc, R, false, true));
+		at(t + 107, () -> key(mc, R, false, false));
+		state(mc, t + 60);
+		state(mc, t + 110);
+		at(t + 160, () -> {
+			rec = null;
+			beside = null;
+		});
+		return t + 170;
 	}
 
 	/** N with the virus: the inner suit out, its R and X, the armour from where it stands, back there, the inner suit in; then Armour Split. */
@@ -1483,6 +1787,73 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			label = "";
 		});
 		return t + 4;
+	}
+
+	/** v0.18.11 the later weapons: every new move from the side, from the front and through his own eyes. */
+	private static int newMoves(Minecraft mc, int t0, String part) {
+		boolean eyes = part.equals("neweyes");
+		Vec3 cam = part.equals("newfront") ? b(-3.4, 1.9, -4.2) : b(4.6, 2.4, 1.2), look = part.equals("newfront") ? b(0, 1.2, -0.6) : b(0, 1.1, -2.4);
+		int t = t0;
+		at(t, () -> {
+			mc.options.setCameraType(eyes ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			record(part, 1);
+			boss = part.equals("newboss");
+		});
+		t += 3;
+		record Shot(String text, String weapon, AbilitySlot slot, int hold, int len, double[] foes) {
+		}
+		List<Shot> all = new ArrayList<>();
+		double[] near = { 0, -3, 1.4, -3.4 }, group = { 0, -6, 2, -6.5, -2, -6.5, 0.6, -8 }, line = { 0, -4, 0.1, -7, -0.1, -10 };
+		switch (suit) {
+			case "mark_17" -> {
+				all.add(new Shot("Hold G  Giant Gloves", null, G, 12, 46, near));
+				all.add(new Shot("Hold Z  Missile Rack", null, Z, 12, 66, group));
+				all.add(new Shot("V  Arm Cannon", ArmourySpec.W_BE_CANNON, V, 34, 54, group));
+				all.add(new Shot("V  Gatling Arms", ArmourySpec.W_BE_GATLING, V, 40, 50, group));
+				all.add(new Shot("V  Energy Sword", ArmourySpec.W_BE_SWORD, V, 2, 32, line));
+				all.add(new Shot("V  Taser Lines", ArmourySpec.W_BE_TASER, V, 2, 34, group));
+				all.add(new Shot("V  Saw Discs", ArmourySpec.W_BE_SAWS, V, 2, 44, group));
+				all.add(new Shot("V  Rail Lance", ArmourySpec.W_BE_RAIL, V, 2, 36, line));
+				all.add(new Shot("V  Sonic Cannon", ArmourySpec.W_BE_SONIC, V, 2, 34, group));
+			}
+			default -> {
+			}
+		}
+		for (Shot s : all) {
+			t = move(mc, t, s.text, s.weapon, s.slot, false, s.hold, s.len, cam, look, s.foes);
+		}
+		at(t, () -> {
+			rec = null;
+			boss = false;
+			label = "";
+		});
+		return t + 4;
+	}
+
+	/** The wheel in the smallest window with the largest scale, once with each weapon picked. */
+	private static int wheel(Minecraft mc, int t0) {
+		int t = t0;
+		at(t, () -> {
+			label = "";
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 640, 480);
+			mc.options.guiScale().set(0);
+			mc.resizeDisplay();
+		});
+		t += 20;
+		int n = 0;
+		for (String w : ArmourySpec.of(suit).weapons()) {
+			int k = n++;
+			at(t, () -> server(mc, p -> IronManArmoury.selectWeapon(p, w)));
+			at(t + 4, () -> mc.setScreen(com.projecthero.mod.client.gui.IronManWeaponWheelScreen.armoury(suit)));
+			at(t + 5, () -> shot(mc, String.format("wheel_%02d", k)));
+			t += 8;
+		}
+		at(t, () -> {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+		});
+		return t + 20;
 	}
 
 	private static int flying(Minecraft mc, int t, String text) {
@@ -1686,6 +2057,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		if (!fighting) {
 			me.yBodyRot = me.yBodyRotO = yaw;
 		}
+		if (beside != null) {
+			cam(me.position().add(beside), me.position().add(0, 1.1, 0));
+		}
 		int t = ++inWorldTicks;
 		if (t == 20) {
 			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
@@ -1739,12 +2113,18 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "eracost" -> eraCost(mc, k, 7);
 					case "erafirst" -> eraCost(mc, k, 1);
 					case "moves" -> moves(mc, k);
+					case "newside", "newfront", "neweyes", "newboss" -> newMoves(mc, k, part);
+					case "wheel" -> wheel(mc, k);
 					case "empty" -> empty(mc, k);
 					case "fight" -> fight(mc, k, "soldier fight", "projecthero:viltrumite", 3, 90);
 					case "pull" -> pull(mc, k);
 					case "scene" -> scene(mc, k);
 					case "serum" -> serum(mc, k);
 					case "nkey" -> nkey(mc, k);
+					case "plates" -> plates(mc, k);
+					case "plates2" -> plates2(mc, k);
+					case "every" -> every(mc, k);
+					case "every2" -> every2(mc, k);
 					case "xable" -> xable(mc, k);
 					case "xlook" -> xlook(mc, k);
 					case "xcost" -> xcost(mc, k);

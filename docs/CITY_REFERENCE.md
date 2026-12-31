@@ -611,7 +611,7 @@ is a `Model` in its own coordinates, front at the highest z, `y = 0` the ground.
 ### Below ground (`Underground`)
 
 Sewers under every avenue (walkway 12 below the street), reached by manholes; side chambers. Two metro lines cross under
-the middle, 28 and 37 below the lowest district, one station per district on the middle row and column.
+the middle, 28 and 37 below the lowest district, one station per district on the middle row and column. Trains: see The metro.
 
 ### What stays out (`BigCityGuard` and the `BigCity*Mixin`s)
 
@@ -742,6 +742,42 @@ Textures, models, loot and recipes come from `scratchpad/v01811/bigcity/job_asse
 - Ops: `/projecthero city attack ...` (start a villain, warn, stop, status).
 - Client: `CityAlertHud` (banner), `CrimeBoardScreen` (first card), sound `city.siren` (made with ffmpeg, no recording).
 - Tests: `CityAttackGameTests`. In the running game: `scratchpad/v01811/bigcity/AttackHarness.java.txt` (`attack:<villain>:test|film|lose`, `attackwarn`, `attackbase`).
+
+### Which look a City has, and bringing older ones up to date (`CityLook`, `CityRenewal`, 2026-12-31)
+
+- Every chunk of a big City remembers the `CityLook` it was drawn with (`BigCityPiece` "Look": 0 before, 1 `DOORS`, 2 `TRAINS`,
+  3 `CARS`). **Anything that changes the drawing from now on needs a new number**, asks `CityLook.since(...)` and keeps the old
+  way as it was, or builders and the renewal get it wrong.
+- When a chunk with an older look loads, both drawings are compared in the background. Only cells that differ change, and only
+  where the old drawing's own block still stands and no player built or dug (`CitySavedData.isByHand`). Chunks under a hidden base wait.
+- 240-block Cities: `CityDoorFixes` does the same for the four templates that changed (`data/projecthero/city/door_fixes.txt`) and
+  for their vehicles of blocks (`TemplateCars`), once per chunk (attachment `city_door_fixes`).
+
+### Doors (`DoorCheck`)
+
+Walks through every building like a player: two blocks high through every door, from the street to every villager's place, up all
+stairs. `CityDoorGameTests` runs it over all old templates and every lot of planned Cities. A new building type has to pass it.
+
+### The metro (`city/metro`, `MetroStations`)
+
+- `MetroStations.of(plan)`: every station with name, line, stop, entrance and platform, for maps and guidance.
+- `MetroSchedule`: where a train is follows from the game time alone, so both sides agree and nothing is saved. Two trains a line,
+  one on each track. An entity exists only while a player is within 112 blocks of it (26 up or down) or aboard. No chunk is kept loaded.
+- Riders are passengers who may walk: the rider's own game moves them (`MetroPayloads.Walk`), the server checks and passes it on.
+  Whoever leaves the game in a train is put on the nearest platform; after a crash that happens at the next join (`RIDING`).
+- A train waits if the next land isn't loaded, and while a robbery is on (`Metro.hold`, used by the train heist).
+- Trains pass through what players built in the tunnel, and break minecarts on their track.
+
+### Cars (`city/cars`)
+
+- `CityCarEntity` is a `Mob` without a mind, so that every power that lifts, holds or throws living things can do that with a car.
+  2.2 wide, 60 health: keep below the limits in `HulkGrab`, `AbilityHelpers.isValidGrabTarget` and the Hulkbuster's hurl.
+- The driver's game moves it (`travel`). Speed, turning and seats are in `CarKind`. Damage goes to `wear`, not health; 1 is a wreck,
+  gone after 75 seconds.
+- Flying faster than 0.55 a tick without a driver it is *flung*: it hits whoever is in the way and takes damage where it lands.
+- `CarPark` (saved per world) knows every parking place. An empty one gets a car after 8 minutes, if its land is awake, nobody looks
+  and there is room. Cars left in a City are towed after 10 minutes with nobody within 64 blocks; outside a City they stay.
+- A resting car doesn't tick (`asleep`). The getaway car uses the same models (`CarModel`).
 
 ### Drawings and other places (v0.18.11)
 

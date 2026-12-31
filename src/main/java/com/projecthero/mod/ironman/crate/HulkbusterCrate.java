@@ -432,7 +432,7 @@ public final class HulkbusterCrate {
 	 * The workshop pod comes in behind {@code player} and builds the Hulkbuster round them ({@code HulkbusterPodEntity#callBuild}), over
 	 * whatever they wear. The Uplink stays.
 	 */
-	static boolean buildInAir(ServerPlayer player, HulkbusterOrbit.Slot slot) {
+	public static boolean buildInAir(ServerPlayer player, HulkbusterOrbit.Slot slot) {
 		if (!TonyStark.hasPower(player) || com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(player)
 				|| IronManSuitUpManager.inTransition(player) || crateOf(player) != null) {
 			return false;

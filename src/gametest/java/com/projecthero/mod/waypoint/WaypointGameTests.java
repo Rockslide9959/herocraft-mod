@@ -9,6 +9,7 @@ import com.projecthero.mod.waypoint.WaypointMod.Edit;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.block.Blocks;
 
 /** v0.18.11: the player's own waypoints, and the ones the game shows. */
 public class WaypointGameTests implements FabricGameTest {
@@ -54,18 +56,83 @@ public class WaypointGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** The spawn waypoint follows the bed and can't be deleted; it isn't one of the ten. */
+	private static GlobalPos bed(GameTestHelper helper, ServerPlayer p, BlockPos at) {
+		helper.setBlock(at, Blocks.RED_BED);
+		GlobalPos g = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(at));
+		p.setRespawnPosition(g.dimension(), g.pos(), 0, false, false);
+		return g;
+	}
+
+	private static Waypoint spawn(ServerPlayer p) {
+		return WaypointMod.of(p).first(Waypoint.Kind.SPAWN);
+	}
+
+	/** Never by itself, never the world spawn; only the answer to a question makes one. It isn't one of the ten. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void spawnWaypointFollowsTheBed(GameTestHelper helper) {
+	public void spawnWaypointOnlyWhenAsked(GameTestHelper helper) {
 		ServerPlayer p = player(helper);
 		WaypointMod.secondForTest(p);
-		Waypoint w = WaypointMod.of(p).first(Waypoint.Kind.SPAWN);
-		helper.assertTrue(w != null && w.pos().equals(p.server.overworld().getSharedSpawnPos()) && WaypointMod.of(p).own() == 0, "at first " + w);
-		BlockPos bed = new BlockPos(321, 65, 123);
-		p.setRespawnPosition(helper.getLevel().dimension(), bed, 0, true, false);
+		helper.assertTrue(spawn(p) == null && !WaypointMod.edit(p, new Edit(Edit.SPAWN, 0, "", BlockPos.ZERO, 0)), "one without a set spawn point");
+		helper.assertFalse(SpawnWaypoint.answer(p, true), "an answer nobody asked for");
+		GlobalPos bed = bed(helper, p, new BlockPos(2, 2, 2));
 		WaypointMod.secondForTest(p);
-		helper.assertTrue(WaypointMod.of(p).first(Waypoint.Kind.SPAWN).pos().equals(bed), "it stayed behind");
-		helper.assertFalse(WaypointMod.edit(p, new Edit(Edit.DELETE, WaypointMod.of(p).first(Waypoint.Kind.SPAWN).id(), "", BlockPos.ZERO, 0)), "deleted");
+		helper.assertTrue(spawn(p) == null, "it came by itself");
+		helper.assertFalse(SpawnWaypoint.ask(p, GlobalPos.of(bed.dimension(), bed.pos().above())), "asked about a bed that isn't the spawn point");
+		helper.assertTrue(SpawnWaypoint.ask(p, bed) && SpawnWaypoint.answer(p, true), "not asked");
+		helper.assertTrue(spawn(p) != null && spawn(p).pos().equals(bed.pos()) && WaypointMod.of(p).own() == 0, "made " + spawn(p));
+		helper.assertFalse(SpawnWaypoint.ask(p, bed), "asked again");
+		helper.assertFalse(SpawnWaypoint.answer(p, true), "answered twice");
+		p.discard();
+		helper.succeed();
+	}
+
+	/** Another bed: asks to move it. The bed gone: the waypoint too. Not now and Delete: that bed doesn't ask again, the page still can. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void spawnWaypointMovesAndGoes(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		GlobalPos one = bed(helper, p, new BlockPos(2, 2, 2));
+		helper.assertTrue(SpawnWaypoint.ask(p, one) && SpawnWaypoint.answer(p, true), "not asked");
+		int id = spawn(p).id();
+		GlobalPos two = bed(helper, p, new BlockPos(5, 2, 2));
+		WaypointMod.secondForTest(p);
+		helper.assertTrue(spawn(p).pos().equals(one.pos()), "it moved by itself");
+		helper.assertTrue(SpawnWaypoint.ask(p, two) && SpawnWaypoint.answer(p, true), "not asked to move it");
+		helper.assertTrue(spawn(p).id() == id && spawn(p).pos().equals(two.pos()), "not moved: " + spawn(p));
+		helper.setBlock(new BlockPos(5, 2, 2), Blocks.AIR);
+		WaypointMod.secondForTest(p);
+		helper.assertTrue(spawn(p) == null, "still there without the bed");
+		GlobalPos three = bed(helper, p, new BlockPos(2, 2, 5));
+		helper.assertTrue(SpawnWaypoint.ask(p, three) && SpawnWaypoint.answer(p, false) && spawn(p) == null, "Not now made one");
+		helper.assertFalse(SpawnWaypoint.ask(p, three), "asked again after Not now");
+		helper.assertTrue(WaypointMod.edit(p, new Edit(Edit.SPAWN, 0, "", BlockPos.ZERO, 0)) && spawn(p).pos().equals(three.pos()), "the page can't add it");
+		helper.assertTrue(WaypointMod.edit(p, new Edit(Edit.DELETE, spawn(p).id(), "", BlockPos.ZERO, 0)) && spawn(p) == null, "can't delete it");
+		helper.assertFalse(SpawnWaypoint.ask(p, three), "asked again after Delete");
+		p.setRespawnPosition(helper.getLevel().dimension(), null, 0, false, false);
+		WaypointMod.secondForTest(p);
+		helper.assertTrue(spawn(p) == null, "one at the world spawn");
+		p.discard();
+		helper.succeed();
+	}
+
+	/** A respawn anchor is a spawn point too; the automatic waypoint of older saves goes, unless it was named. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anchorsAndOlderSaves(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		helper.setBlock(new BlockPos(2, 2, 2), Blocks.RESPAWN_ANCHOR);
+		GlobalPos anchor = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(new BlockPos(2, 2, 2)));
+		p.setRespawnPosition(anchor.dimension(), anchor.pos(), 0, false, false);
+		helper.assertTrue(SpawnWaypoint.ask(p, anchor) && SpawnWaypoint.answer(p, true) && spawn(p) != null, "no waypoint at an anchor");
+		p.removeAttached(SpawnWaypoint.ASKED);
+		SpawnWaypoint.joined(p);
+		helper.assertTrue(spawn(p) == null, "the automatic one is still there");
+		WaypointMod.edit(p, new Edit(Edit.SPAWN, 0, "", BlockPos.ZERO, 0));
+		SpawnWaypoint.joined(p);
+		helper.assertTrue(spawn(p) != null, "taken away twice");
+		WaypointMod.edit(p, new Edit(Edit.CHANGE, spawn(p).id(), "My bed", BlockPos.ZERO, 1));
+		p.setRespawnPosition(anchor.dimension(), null, 0, false, false);
+		p.removeAttached(SpawnWaypoint.ASKED);
+		SpawnWaypoint.joined(p);
+		helper.assertTrue(spawn(p) == null && WaypointMod.of(p).list().stream().anyMatch(w -> w.kind() == Waypoint.Kind.OWN && w.name().equals("My bed")), "the named one is lost");
 		p.discard();
 		helper.succeed();
 	}

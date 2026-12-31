@@ -70,6 +70,8 @@ public class SpiderLinesV01811GameTests implements FabricGameTest {
 				feet = feet.add(v);
 			}
 			helper.assertTrue(Math.abs(feet.z) < 0.05 && Math.abs(feet.y - 10) < 0.15, "on the line from " + s[0] + ": " + feet);
+			Vec3 stays = WebLanding.settle(line, v);
+			helper.assertTrue(Math.abs(stays.z) < 1.0e-6 && Math.abs(stays.x - v.x) < 1.0e-6, "nothing carries him off it again: " + stays);
 		}
 		helper.succeed();
 	}
@@ -111,7 +113,11 @@ public class SpiderLinesV01811GameTests implements FabricGameTest {
 
 	private static void shoot(ServerPlayer p, ServerPlayer v) {
 		v.setHealth(v.getMaxHealth());
+		net.minecraft.server.MinecraftServer server = p.server;
+		boolean pvp = server.isPvpAllowed();
+		server.setPvpAllowed(true); // (off on the test server)
 		SpiderAbilities.webShotHit(p, v);
+		server.setPvpAllowed(pvp);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

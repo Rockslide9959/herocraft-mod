@@ -473,7 +473,7 @@ public final class IronManAbilities {
 		if (windupAt == 0L) {
 			return;
 		}
-		if (!IronManArmor.hasChestplate(player, suit.id())) {
+		if (!lit(player, suit.id())) {
 			TonyStark.state(player).repulsorWindupAt = 0L;
 			return;
 		}
@@ -506,7 +506,7 @@ public final class IronManAbilities {
 		if (s.chargeStartTick == 0L) {
 			return;
 		}
-		if (!IronManArmor.hasChestplate(player, suit.id())) {
+		if (!lit(player, suit.id())) {
 			s.chargeStartTick = 0L;
 			s.chargeReadyPinged = false;
 			return;
@@ -666,7 +666,7 @@ public final class IronManAbilities {
 		}
 		long now = player.level().getGameTime();
 		String suitId = suit.id();
-		if (!IronManArmor.hasChestplate(player, suitId)
+		if (!lit(player, suitId)
 				|| !IronManEnergy.spend(player, suitId, BARRIER_ENERGY_PER_TICK * suit.energyCostMultiplier())) {
 			TonyStark.state(player).barrierHeld = false;
 			triggerCooldown(player, suitId, REPULSOR_BARRIER, BARRIER_COOLDOWN_TICKS);
@@ -949,7 +949,7 @@ public final class IronManAbilities {
 		}
 		String suitId = suit.id();
 		float perTick = unibeamTotalEnergy(suit) / (float) suit.unibeamChannelTicks();
-		if (now >= unibeamUntil || !IronManArmor.hasChestplate(player, suitId)
+		if (now >= unibeamUntil || !lit(player, suitId)
 				|| !IronManEnergy.spend(player, suitId, perTick * suit.energyCostMultiplier())) {
 			// re-fetch after the spend (which swaps the attachment) before clearing the flag
 			TonyStark.state(player).unibeamUntil = 0L;
@@ -1097,10 +1097,10 @@ public final class IronManAbilities {
 		if (!s.flamethrowerHeld) {
 			return;
 		}
-		if (!IronManArmor.hasChestplate(player, suit.id())
+		if (!lit(player, suit.id())
 				|| !IronManEnergy.spend(player, suit.id(), suit.flamethrowerEnergyPerSecond() / 20f * suit.energyCostMultiplier())) {
 			TonyStark.state(player).flamethrowerHeld = false;
-			if (!IronManArmor.hasChestplate(player, suit.id())) {
+			if (!lit(player, suit.id())) {
 				return;
 			}
 			noEnergy(player);
@@ -1357,33 +1357,19 @@ public final class IronManAbilities {
 	}
 
 	/**
-	 * Force the mob-highlight toggle off (called from {@link com.projecthero.mod.ironman.IronManSuitTicker}
-	 * when the suit comes off or loses power) so it can never stay latched on with no way to see it,
-	 * and the wearer has to deliberately re-enable it. No-ops if it is already off.
+	 * v0.18.11 (user: "some of the iron man armours cant see enemies through blocks"): every Mark's helmet outlines enemies through walls, all
+	 * the time it runs. Until then the Mk I, II and VI never switched it on (their saved mark number is under 3), and on every other Mark
+	 * a blackout (a flat reactor, too high up, an EMP) switched it off for good. Free and untimed; no suit has a key for it.
 	 */
-	/**
-	 * v0.15.1, explicit user request: the Mark 3 and every later mark switch the mob highlight on automatically -- once
-	 * each time the helmet goes on (or the suit regains power). The Mark 6 / 7 toggles can still switch it off; it
-	 * comes back the next time the helmet is put on. Free (no switch-on cost) and untimed.
-	 */
-	private static final java.util.Set<java.util.UUID> AUTO_HIGHLIGHT_ARMED = new java.util.HashSet<>();
-
-	public static void tickAutoHighlight(ServerPlayer player, IronManSuit suit, boolean helmetPowered) {
-		if (suit == null || suit.markNumber() < 3 || !helmetPowered) {
-			AUTO_HIGHLIGHT_ARMED.remove(player.getUUID());
-			return;
-		}
-		if (AUTO_HIGHLIGHT_ARMED.add(player.getUUID()) && !TonyStark.state(player).mobHighlightOn) {
+	public static void keepHighlightOn(ServerPlayer player, String suitId) {
+		if (!TonyStark.state(player).mobHighlightOn && IronManArmor.hasHelmet(player, suitId)) {
 			TonyStarkState s = TonyStark.state(player).copy();
 			s.mobHighlightOn = true;
 			player.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, s);
 		}
 	}
 
-	public static void clearAutoHighlightState() {
-		AUTO_HIGHLIGHT_ARMED.clear();
-	}
-
+	/** The highlight goes dark: the helmet or the suit is off, or the suit has no power. {@link #keepHighlightOn} brings it back. */
 	public static void clearMobHighlight(ServerPlayer player) {
 		if (!TonyStark.state(player).mobHighlightOn) {
 			return;
@@ -1677,7 +1663,7 @@ public final class IronManAbilities {
 		}
 		long now = player.level().getGameTime();
 		String suitId = suit.id();
-		if (now >= until || !IronManArmor.hasChestplate(player, suitId)) {
+		if (now >= until || !lit(player, suitId)) {
 			TonyStark.setWristLaserUntil(player, 0L);
 			// Firing the laser overloads the armour: everything offline for 15 s.
 			TonyStark.setOverloadUntil(player, now + OVERLOAD_TICKS);
@@ -1748,8 +1734,14 @@ public final class IronManAbilities {
 		return right.normalize();
 	}
 
+	/** Does the suit power its moves: its chest piece is on -- or it comes in parts, then {@code SuitParts} has asked for the right ones. */
+	private static boolean lit(ServerPlayer player, String suitId) {
+		return IronManArmor.hasChestplate(player, suitId) || com.projecthero.mod.ironman.suit.SuitParts.covers(suitId)
+				&& suitId.equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(player));
+	}
+
 	private static boolean requireChest(ServerPlayer player, IronManSuit suit) {
-		if (IronManArmor.hasChestplate(player, suit.id())) {
+		if (lit(player, suit.id())) {
 			return true;
 		}
 		player.displayClientMessage(Component.translatable("message.projecthero.ironman.need_chest"), true);

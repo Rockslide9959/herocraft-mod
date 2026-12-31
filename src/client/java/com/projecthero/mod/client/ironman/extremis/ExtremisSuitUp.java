@@ -50,6 +50,8 @@ public final class ExtremisSuitUp {
 		long start;
 		int dir;
 		float raw;
+		/** Which suit it is: remembered, for the pieces are off him a moment before the clip is over. */
+		String suit = Extremis.SUIT;
 		int landed = -1, lights = -1, head = -1, heard = -1;
 		DynamicTexture armour, skin;
 		ResourceLocation armourId, skinId, skinOf;
@@ -89,6 +91,11 @@ public final class ExtremisSuitUp {
 			return -1f;
 		}
 		Live l = LIVE.computeIfAbsent(p.getId(), Live::new);
+		String worn = com.projecthero.mod.ironman.IronManArmor.wornSuitId(p);
+		if (worn != null && !worn.equals(l.suit) && com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.plates(worn)) {
+			l.suit = worn;
+			l.landed = -1;
+		}
 		if (l.start != c.start() || l.dir != c.dir()) {
 			l.start = c.start();
 			l.dir = c.dir();
@@ -147,13 +154,17 @@ public final class ExtremisSuitUp {
 
 	// ------------------------------------------------------------------ the pictures
 
-	/** The armour's picture with only the pieces that have shut; {@code whole} outside the clip. */
+	/** The armour's picture (Mk XVI, or an older one the virus puts on) with only the pieces that have shut; {@code whole} outside the clip. */
 	public static ResourceLocation armour(Player p, String suit, ResourceLocation whole) {
 		float t;
-		if (!Extremis.SUIT.equals(suit) || (t = now(p)) < 0f) {
+		if (!com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.plates(suit) || (t = now(p)) < 0f) {
 			return whole;
 		}
 		Live l = LIVE.get(p.getId());
+		PlatePieces.Paint paint = PlatePieces.of(l.suit);
+		if (paint == null || !suit.equals(l.suit)) {
+			return whole;
+		}
 		int n = landed(t), lights = (t >= REACTOR ? 1 : 0) + (t >= EYES ? 1 : 0);
 		if (l.armour == null) {
 			l.armour = new DynamicTexture(new NativeImage(64, 64, true));
@@ -169,9 +180,16 @@ public final class ExtremisSuitUp {
 				PlatePieces.Piece c = PlatePieces.all.get(i);
 				boolean on = t >= (c.part == PlatePieces.HEAD ? EYES : REACTOR);
 				for (int at : c.covers) {
-					int v = PlatePieces.suit[at];
+					int v = paint.suit[at];
 					if (v >>> 24 != 0) {
-						px.setPixelRGBA(at & 63, at >> 6, PlatePieces.lamp[at] && !on ? PlatePieces.dim(v) : v);
+						px.setPixelRGBA(at & 63, at >> 6, paint.lamp[at] && !on ? PlatePieces.dim(v) : v);
+					}
+				}
+			}
+			if (paint.dome && n > PlatePieces.crown) { // the glass is there with the top of the helmet
+				for (int at = 0; at < 4096; at++) {
+					if ((at & 63) >= 56 && at >> 6 >= 16 && at >> 6 < 32) {
+						px.setPixelRGBA(at & 63, at >> 6, paint.suit[at]);
 					}
 				}
 			}
@@ -182,7 +200,7 @@ public final class ExtremisSuitUp {
 
 	/** Are his jacket, sleeves and trousers pressed flat onto him (the inner suit is out, or the armour half on)? */
 	public static boolean pressed(Player p) {
-		return p instanceof AbstractClientPlayer a && !p.isInvisible() && !p.isSpectator() && (active(p) || UndersheathView.shown(a, partial()) > 0f)
+		return p instanceof AbstractClientPlayer a && !p.isInvisible() && !p.isSpectator() && (active(p) || com.projecthero.mod.client.ironman.PlateFlight.touches(p) || UndersheathView.shown(a, partial()) > 0f)
 				&& PressedSkins.of(a.getSkin().texture()) != null;
 	}
 
@@ -241,12 +259,16 @@ public final class ExtremisSuitUp {
 		if (t < 0f || t >= PlatePieces.all.get(PlatePieces.all.size() - 1).land || p.isInvisible()) {
 			return;
 		}
+		PlatePieces.Paint paint = PlatePieces.of(LIVE.get(p.getId()).suit);
+		if (paint == null) {
+			return;
+		}
 		ExtremisPlates.Clip c = ExtremisPlates.clip(p);
 		float yaw = Mth.lerp(partial, p.yBodyRotO, p.yBodyRot) * Mth.DEG_TO_RAD, sin = Mth.sin(yaw), cos = Mth.cos(yaw);
 		float fx = -(c.x() * cos + c.z() * sin) * 16, fy = c.y() * 16, fz = -(c.z() * cos - c.x() * sin) * 16;
 		boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM, self = FirstPersonBody.renderingSelf(p);
 		boolean edges = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position()) < FAR;
-		VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(PlatePieces.texture));
+		VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(paint.texture));
 		PoseStack.Pose at = pose.last();
 		ModelPart[] limbs = { model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg };
 		for (int i = 0; i < 6; i++) {

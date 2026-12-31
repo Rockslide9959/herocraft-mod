@@ -46,6 +46,22 @@ public final class HulkbusterHealth {
 		return HulkbusterParts.SUIT_ID.equals(suitId) || HulkbusterPlates.SUIT.equals(suitId);
 	}
 
+	/**
+	 * v0.18.11 (user: "make it so that you cant use suit repairs when in the hulkbuster armour"): no kit and no iron while any piece of either
+	 * Hulkbuster is on you. Says so and returns true. Veronica's parts are the field repair.
+	 */
+	public static boolean refusesRepairs(ServerPlayer p) {
+		if (!HulkbusterInnerSuit.wearingOuter(p)) {
+			return false;
+		}
+		p.displayClientMessage(noRepairs(), true);
+		return true;
+	}
+
+	public static net.minecraft.network.chat.Component noRepairs() {
+		return net.minecraft.network.chat.Component.translatable("message.projecthero.ironman.hulkbuster_no_repairs").withStyle(net.minecraft.ChatFormatting.RED);
+	}
+
 	// ======================================================================== one reading
 
 	/** One suit: what it has left, and which of its parts are broken. */

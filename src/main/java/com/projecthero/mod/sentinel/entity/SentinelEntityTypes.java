@@ -36,7 +36,7 @@ public final class SentinelEntityTypes {
 	public static final EntityType<MasterMoldEntity> MASTER_MOLD = register("master_mold",
 			EntityType.Builder.<MasterMoldEntity>of(MasterMoldEntity::new, MobCategory.MONSTER)
 					.sized(0.9f, 2.0f)
-					.eyeHeight(1.75f)
+					.eyeHeight(1.4f)
 					.fireImmune()
 					.clientTrackingRange(16)
 					.updateInterval(2)

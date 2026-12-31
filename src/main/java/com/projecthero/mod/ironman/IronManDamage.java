@@ -19,7 +19,7 @@ import net.minecraft.world.entity.LivingEntity;
  *
  * <p><b>v0.17.7 (user): one armour system for every suit</b> ({@link IronManSuit#mirrorsDamage()}). The suit absorbs
  * nothing: the wearer takes every hit normally, after the suit's armour / toughness and its Resistance ({@code SuitDefence}),
- * and integrity drops by the final damage the wearer took times the suit's wear ({@link #wearHull}). At 0 integrity the suit is disabled
+ * and (v0.18.11, user) integrity drops by the FULL hit, as it was before armour and Resistance ({@link #wearHull}). At 0 integrity the suit is disabled
  * ({@link IronManIntegrity}) until repaired. Ultron's hits still wear the hull 10% harder ({@code UltronCombat.drainSuit}).
  * The exceptions are the two Hulkbusters: {@link HulkbusterShield} gives the suit every hit and the pilot takes none. (The
  * v0.16.1 per-suit absorb shares -- Mk I 20% ... Hulkbuster 60% -- are gone.)
@@ -191,7 +191,7 @@ public final class IronManDamage {
 			return false;
 		}
 		// v0.17.7 (user): no absorb share any more -- what is left lands on the wearer (armour + Resistance apply as for anyone)
-		// and its final size comes off integrity in wearHull (LivingEntityIronManHullMixin)
+		// and its full size, before the armour, comes off integrity in wearHull (LivingEntityIronManHullMixin)
 		float landed = scaled * factor;
 		if (landed < 0.05f && amount > 0f) {
 			IronManFaceplate.autoClose(player);
@@ -223,15 +223,15 @@ public final class IronManDamage {
 
 	/**
 	 * v0.17.7 (user, one armour system): every suit but the Hulkbuster ({@link IronManSuit#mirrorsDamage()}) absorbs nothing -- the
-	 * wearer takes the hit normally and the suit's integrity drops by what the wearer took times its wear. {@code taken} is
-	 * the FINAL damage, after armour and Resistance / Protection ({@code LivingEntityIronManHullMixin} calls this at the
-	 * return of {@code getDamageAfterMagicAbsorb}, inside {@code actuallyHurt}); absorption hearts count as damage taken.
+	 * wearer takes the hit normally, cut down by the armour and Resistance. v0.18.11 (user): the suit's integrity takes the hit at its
+	 * FULL size: {@code raw} is what it was before armour, Resistance and Protection ({@code LivingEntityIronManHullMixin}, once per hit).
+	 * What a shield or a brace stopped outright is no longer part of it.
 	 * Never below 0; at 0 the usual disabled-suit rules. Falls, starvation, drowning, suffocation, the border and /kill
 	 * never wear it. Returns the integrity lost. Public for the gametests. A working full Hulkbuster never gets here (its
 	 * shield cancels the hit first); a partial or shield-less one is worn like any other suit.
 	 */
-	public static float wearHull(ServerPlayer player, DamageSource source, float taken) {
-		if (taken <= 0f || !absorbable(source) || !TonyStark.hasPower(player)) {
+	public static float wearHull(ServerPlayer player, DamageSource source, float raw) {
+		if (raw <= 0f || !absorbable(source) || !TonyStark.hasPower(player)) {
 			return 0f;
 		}
 		String suitId = IronManArmor.wornSuitId(player);
@@ -243,7 +243,7 @@ public final class IronManDamage {
 		if (integrity <= 0f) {
 			return 0f;
 		}
-		float lost = Math.min(integrity, taken * hullShare(suit));
+		float lost = Math.min(integrity, raw * hullShare(suit));
 		IronManEnergy.setIntegrity(player, suitId, integrity - lost);
 		IronManIntegrity.markCombat(player);
 		if (integrity - lost <= 0f) {
@@ -253,12 +253,11 @@ public final class IronManDamage {
 	}
 
 	/**
-	 * The share of a hit (after armour) that comes off the worn suit's integrity ({@code SuitDefence}): the
-	 * {@link IronManSuit#mirrorsDamage()} suits lose that much of what you take, the Hulkbuster's shield soaks the whole hit. For
-	 * predictions (the JARVIS scan) and Ultron's harder drain.
+	 * The share of a full hit (before armour) that comes off the worn suit's integrity: v0.18.11 (user) all of it, in every suit. For
+	 * predictions (the JARVIS scan), sent suits and Ultron's harder drain.
 	 */
 	public static float hullShare(IronManSuit suit) {
-		return suit == null ? 0f : com.projecthero.mod.ironman.suit.SuitDefence.of(suit.id()).wear();
+		return suit == null ? 0f : 1f;
 	}
 
 	/** What the suit's integrity may soak: everything but the "no armour helps" environmental sources. */
@@ -303,6 +302,7 @@ public final class IronManDamage {
 		}
 		mult *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(attacker); // v0.18.11: 1 unless it is a Hulkbuster V2 with parts gone
 		mult *= IronManComicState.outgoingMultiplier(attacker, target);
+		mult *= com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.damage(attacker); // v0.18.11: 1 unless Ben 10's Upgrade is in the suit
 		return mult;
 	}
 

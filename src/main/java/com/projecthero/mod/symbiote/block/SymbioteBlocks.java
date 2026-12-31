@@ -30,6 +30,13 @@ public final class SymbioteBlocks {
 	public static final Item SYMBIOTE_METEORITE_ITEM = registerItem("symbiote_meteorite",
 			new BlockItem(SYMBIOTE_METEORITE, new Item.Properties().rarity(Rarity.RARE)));
 
+	/** v0.18.11: what the place inside a player's mind is made of ({@code symbiote/trial}). No items: they exist nowhere else. */
+	public static final Block LIVING_SYMBIOTE = register("living_symbiote", new Block(BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_BLACK).strength(-1.0f, 3600000.0f).noLootTable().sound(SoundType.SCULK).pushReaction(PushReaction.BLOCK)));
+	public static final Block LIVING_SYMBIOTE_VEIN = register("living_symbiote_vein", new Block(BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_PURPLE).strength(-1.0f, 3600000.0f).noLootTable().sound(SoundType.SCULK).lightLevel(s -> 8)
+			.pushReaction(PushReaction.BLOCK)));
+
 	private SymbioteBlocks() {
 	}
 

@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import com.projecthero.mod.client.waypoint.WaypointHud;
 import com.projecthero.mod.waypoint.SoftMark;
+import com.projecthero.mod.waypoint.SpawnWaypoint;
 import com.projecthero.mod.waypoint.Waypoint;
 import com.projecthero.mod.waypoint.WaypointMod;
 import com.projecthero.mod.waypoint.WaypointMod.Edit;
@@ -90,9 +91,16 @@ final class WaypointsPage {
 		return p == null ? Waypoints.EMPTY : WaypointMod.of(p);
 	}
 
-	/** Spawn first, then where you died, then your own in the order they were made. */
+	/** Not a waypoint yet: the line that offers one at the spawn point the player set. */
+	private static final Waypoint OFFER = new Waypoint(-2, Waypoint.Kind.SPAWN, "", "", BlockPos.ZERO, 1, true, 0);
+
+	/** Spawn first (or the line to add it), then where you died, then your own in the order they were made. */
 	private static List<Waypoint> rows() {
 		List<Waypoint> out = new ArrayList<>();
+		LocalPlayer me = Minecraft.getInstance().player;
+		if (me != null && me.getAttachedOrElse(SpawnWaypoint.OFFER, false)) {
+			out.add(OFFER);
+		}
 		for (Waypoint.Kind k : new Waypoint.Kind[] {Waypoint.Kind.SPAWN, Waypoint.Kind.DEATH, Waypoint.Kind.OWN}) {
 			all().list().stream().filter(w -> w.kind() == k).forEach(out::add);
 		}
@@ -212,6 +220,11 @@ final class WaypointsPage {
 		return mx < x || mx >= x + w || my < y + LIST_TOP || i >= visible() || i + scroll >= rows().size() ? -1 : i + scroll;
 	}
 
+	/** "Add", or "Move" if the spawn waypoint is still at another bed. */
+	private static String offer(String key) {
+		return "screen.projecthero.comma_menu.waypoints.spawn." + (all().first(Waypoint.Kind.SPAWN) == null ? "add" : "move") + key;
+	}
+
 	private Component word(Waypoint p, int button) {
 		return Component.translatable("screen.projecthero.comma_menu.waypoints." + (button == 0 ? "edit" : button == 1 ? p.hidden() ? "show" : "hide" : sure == p.id() ? "sure" : "delete"));
 	}
@@ -261,13 +274,17 @@ final class WaypointsPage {
 		int b = buttonAt(mx, my, r);
 		int before = sure;
 		sure = -1;
+		if (p == OFFER) {
+			if (b == 2) {
+				send(Edit.SPAWN, 0, "", null, 0);
+				sound();
+			}
+			return true;
+		}
 		switch (b) {
 			case 0 -> edit(p);
 			case 1 -> send(Edit.HIDE, p.id(), "", null, 0);
 			case 2 -> {
-				if (p.kind() == Waypoint.Kind.SPAWN) {
-					return true;
-				}
 				if (before == p.id()) {
 					send(Edit.DELETE, p.id(), "", null, 0);
 				} else {
@@ -330,6 +347,20 @@ final class WaypointsPage {
 			Waypoint p = rows.get(i);
 			int ry = y + LIST_TOP + (i - scroll) * ROW;
 			WaypointHud.icon(g, SoftMark.Icon.values()[p.kind().ordinal()], p.rgb(), x + 10, ry + 8, p.hidden() ? 0.4f : 1f);
+			if (p == OFFER) {
+				int[] at = button(2);
+				boolean over = i == hover && buttonAt(mx, my, i) == 2;
+				Component word = Component.translatable(offer(""));
+				Component says = Component.translatable(offer(".line"));
+				int room = at[0] - 5 - (x + 18);
+				g.drawString(font, font.width(says) <= room ? says.getString() : font.plainSubstrByWidth(says.getString(), room - 6) + "...", x + 18, ry + 4, MUTED, false);
+				g.fill(at[0], ry + 2, at[0] + at[1], ry + ROW - 3, over ? 0x80405070 : 0x60303850);
+				g.drawString(font, word, at[0] + (at[1] - font.width(word)) / 2, ry + 4, over ? GOLD : TEXT, false);
+				if (i == hover) {
+					tip = Component.translatable(offer(".tip"));
+				}
+				continue;
+			}
 			boolean here = me != null && p.dimension().equals(me.level().dimension().location().toString());
 			Component where = here ? Component.translatable("waypoint.projecthero.metres", Math.round(Math.sqrt(p.pos().distToCenterSqr(me.position())))) : dimension(p.dimension());
 			int right = button(0)[0] - 5;
@@ -341,15 +372,12 @@ final class WaypointsPage {
 			g.drawString(font, font.plainSubstrByWidth(where.getString(), 70), right - ww, ry + 4, p.hidden() ? DIM : MUTED, false);
 			int over = i == hover ? buttonAt(mx, my, i) : -1;
 			for (int b = 0; b < 3; b++) {
-				boolean can = b != 2 || p.kind() != Waypoint.Kind.SPAWN;
 				int[] at = button(b);
 				Component word = word(p, b);
-				g.fill(at[0], ry + 2, at[0] + at[1], ry + ROW - 3, can && over == b ? 0x80405070 : 0x60303850);
-				g.drawString(font, word, at[0] + (at[1] - font.width(word)) / 2, ry + 4, !can ? DIM : b == 2 && sure == p.id() ? RED : over == b ? GOLD : TEXT, false);
+				g.fill(at[0], ry + 2, at[0] + at[1], ry + ROW - 3, over == b ? 0x80405070 : 0x60303850);
+				g.drawString(font, word, at[0] + (at[1] - font.width(word)) / 2, ry + 4, b == 2 && sure == p.id() ? RED : over == b ? GOLD : TEXT, false);
 			}
-			if (over == 2 && p.kind() == Waypoint.Kind.SPAWN) {
-				tip = Component.translatable("screen.projecthero.comma_menu.waypoints.spawn.tip");
-			} else if (i == hover && over < 0) {
+			if (i == hover && mx < x + 18 + Math.min(room, font.width(title))) { // (on the name, so the tip is never over the buttons)
 				tip = Component.translatable("screen.projecthero.comma_menu.waypoints.row.tip", p.title(), p.pos().getX(), p.pos().getY(), p.pos().getZ(), dimension(p.dimension()));
 			}
 		}

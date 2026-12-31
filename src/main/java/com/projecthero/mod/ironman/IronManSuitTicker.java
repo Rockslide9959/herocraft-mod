@@ -99,10 +99,6 @@ public final class IronManSuitTicker {
 		IronManTargeting.tick(player, suit != null && HulkbusterParts.SUIT_ID.equals(suit.id())
 				&& HulkbusterParts.broken(HulkbusterParts.of(player)[HulkbusterParts.HEAD])
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player) ? null : suit);
-		// v0.15.1: Mark 3+ helmets switch the mob highlight on by themselves
-		IronManAbilities.tickAutoHighlight(player, suit, suitId != null && IronManArmor.hasHelmet(player, suitId)
-				&& !IronManIntegrity.disabled(player, suitId)); // v0.16.1: no energy -- a disabled suit's optics are dark
-
 		// "changes 21": the mob-highlight toggle is a helmet HUD overlay -- the instant an Iron Man
 		// helmet is no longer worn (docked into a Suit Platform, pulled off by hand, or the suit
 		// swapped for one without the toggle) the toggle is dropped, so it can never silently linger
@@ -125,6 +121,9 @@ public final class IronManSuitTicker {
 
 		// No valid suit worn -> everything the suit was doing stops.
 		if (suit == null) {
+			if (com.projecthero.mod.ironman.suit.SuitParts.suitId(player) != null) {
+				return; // v0.18.11: one is arriving in parts, and those that are on already work (flight, repulsors)
+			}
 			shutDownAllSystems(player, s, null);
 			clearHelmetNightVision(player);
 			if (s.suitAir < 1.0f) {
@@ -184,6 +183,7 @@ public final class IronManSuitTicker {
 			return;
 		}
 		tickIntegrityFailure(player, suit, false);
+		IronManAbilities.keepHighlightOn(player, suitId); // v0.18.11 (user): on every Mark, and back after a blackout
 		com.projecthero.mod.ironman.ability.IronManComicState.tick(player, suit); // v0.16.1: the comic kit's running moves
 
 		if (s.unibeamUntil != 0L) {
