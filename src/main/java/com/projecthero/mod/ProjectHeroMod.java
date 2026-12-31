@@ -308,6 +308,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.spider.SpiderTakedown.initialize(); // v0.16.2: Inverted Takedown
 		com.projecthero.mod.spider.SpiderPerfectDodge.initialize(); // v0.16.2: perfect dodge + counter
 		com.projecthero.mod.symbiote.SymbioteVitalsManager.initialize();
+		com.projecthero.mod.symbiote.trial.SymbioteTrial.initialize(); // v0.18.11: the mind trial
 		com.projecthero.mod.symbiote.SymbioteAbilityManager.registerEvents(); // v0.17.5: the suit-on 3rd-punch knockback
 		com.projecthero.mod.symbiote.monster.SymbioteMonster.registerEvents(); // v0.17.5: the Monster form (Shift+Z)
 		com.projecthero.mod.symbiote.SymbioteAgentVenomAbilities.initialize();
