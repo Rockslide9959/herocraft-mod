@@ -281,6 +281,7 @@ public final class StreetsHarness {
 		distance(8);
 		time(5000);
 		until(20, 4000, () -> {
+			Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			Minecraft.getInstance().options.hideGui = false;
 			go(on(0, 0, 2.5, 6, 1.62), on(0, 0, 2.5, 2, 1.2));
 			server(p -> {
@@ -332,7 +333,7 @@ public final class StreetsHarness {
 				}
 			}
 			case 1 -> { // into the middle, look round
-				if (train.seat(p).s < 0.1) {
+				if (since < 55 && train.seat(p).s < 0.1) {
 					key(mc.options.keyUp, false);
 				}
 				p.setYRot(p.getYRot() + (since < 50 ? 2.2f : 0));
@@ -546,6 +547,7 @@ public final class StreetsHarness {
 				p.getAbilities().flying = false;
 				p.onUpdateAbilities();
 			});
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.options.hideGui = false;
 		});
 	}

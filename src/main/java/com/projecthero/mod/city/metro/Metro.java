@@ -2,11 +2,13 @@ package com.projecthero.mod.city.metro;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import com.projecthero.mod.city.CityDamageTracker;
+import com.projecthero.mod.city.CityMapFeed;
 import com.projecthero.mod.city.big.BigCities;
 import com.projecthero.mod.city.big.CityPlan;
 import com.projecthero.mod.city.big.MetroStations;
@@ -91,6 +93,15 @@ public final class Metro {
 		});
 		ServerPlayNetworking.registerGlobalReceiver(MetroPayloads.Buy.TYPE, (p, c) -> buy(c.player(), p.machine(), p.count()));
 		ServerTickEvents.END_WORLD_TICK.register(Metro::tick);
+		CityMapFeed.stations((level, plan) -> { // on the City Map; both lines share the way down at City Centre
+			Map<BlockPos, CityMapFeed.Station> out = new LinkedHashMap<>();
+			for (MetroStations.Station s : MetroStations.of(plan)) {
+				if (s.hasEntrance()) {
+					out.putIfAbsent(s.entrance(), new CityMapFeed.Station(s.entrance(), Component.literal(s.name())));
+				}
+			}
+			return List.copyOf(out.values());
+		});
 		ServerPlayConnectionEvents.DISCONNECT.register((h, server) -> out(h.player));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> server.getPlayerList().getPlayers().forEach(Metro::out));
 		ServerPlayConnectionEvents.JOIN.register((h, sender, server) -> server.execute(() -> rescue(h.player)));
