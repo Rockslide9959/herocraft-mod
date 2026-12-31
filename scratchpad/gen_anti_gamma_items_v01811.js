@@ -38,15 +38,15 @@ const launcher = [
 	box([4.4, 5.4, 4], [11.6, 12.6, 9.5], 0), box([4.1, 7.2, 4.6], [11.9, 10.8, 8.9], 5, true), box([6.2, 5.1, 4.6], [9.8, 12.9, 8.9], 4), box([6, 7, 9.5], [10, 11, 16], 1),
 	box([6.6, 5, 15], [9.4, 11.4, 19], 0), box([7.4, 11.5, -4], [8.6, 13, -3], 0), box([7.2, 12.6, 5.5], [8.8, 13.8, 9], 2), box([7, 2.4, -3.4], [9, 6.6, -1], 0),
 	Object.assign(box([7, 1.4, 10.4], [9, 7.2, 13], 0), { rotation: { origin: [8, 7, 11.5], axis: 'x', angle: 22.5 } }), box([7.6, 4.8, 7.6], [8.4, 5.4, 10.8], 2)];
-const show = (s, y) => ({
+const show = (s, y, fp) => ({
 	thirdperson_righthand: { rotation: [0, 0, 0], translation: [0, 2.5 + y, -1], scale: [s, s, s] }, thirdperson_lefthand: { rotation: [0, 0, 0], translation: [0, 2.5 + y, -1], scale: [s, s, s] },
-	firstperson_righthand: { rotation: [0, 0, 0], translation: [1, 3.2 + y, -2], scale: [s, s, s] }, firstperson_lefthand: { rotation: [0, 0, 0], translation: [1, 3.2 + y, -2], scale: [s, s, s] },
-	ground: { translation: [0, 3, 0], scale: [0.5, 0.5, 0.5] }, gui: { rotation: [20, 135, 0], translation: [0.5, 0.5, 0], scale: [0.72, 0.72, 0.72] }, fixed: { rotation: [0, 90, 0], scale: [0.8, 0.8, 0.8] } });
+	firstperson_righthand: { rotation: [0, 0, 0], translation: [1, 2.6, 0], scale: [fp, fp, fp] }, firstperson_lefthand: { rotation: [0, 0, 0], translation: [1, 2.6, 0], scale: [fp, fp, fp] },
+	ground: { translation: [0, 3, 0], scale: [0.5, 0.5, 0.5] }, gui: { rotation: [20, 135, 0], translation: [0.5, 0.5, 0], scale: [0.95, 0.95, 0.95] }, fixed: { rotation: [0, 90, 0], scale: [0.8, 0.8, 0.8] } });
 const model = (el, d) => ({ credit: 'Project Hero v0.18.11 -- scratchpad/gen_anti_gamma_items_v01811.js', texture_size: [32, 32], textures: { tex: 'projecthero:item/anti_gamma_weapons', particle: 'projecthero:item/anti_gamma_weapons' }, display: d, elements: el });
 const j = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 2) + '\n');
 for (const e of [...blaster, ...launcher]) delete e.light_emission; // 1.21.1 has none
-const lg = show(0.8, 0); lg.gui = { rotation: [20, 135, 0], translation: [1.4, -0.6, 0], scale: [0.56, 0.56, 0.56] };
-j(A + 'models/item/anti_gamma_blaster.json', model(blaster, show(0.8, 0)));
+const lg = show(0.8, 0, 0.42); lg.gui = { rotation: [20, 135, 0], translation: [1.6, -0.8, 0], scale: [0.7, 0.7, 0.7] };
+j(A + 'models/item/anti_gamma_blaster.json', model(blaster, show(0.8, 0, 0.5)));
 j(A + 'models/item/anti_gamma_launcher.json', model(launcher, lg));
 for (const n of ['rounds', 'grenade']) j(A + `models/item/anti_gamma_${n}.json`, { parent: 'minecraft:item/generated', textures: { layer0: 'projecthero:item/anti_gamma_' + n } });
 const it = i => ({ item: i });

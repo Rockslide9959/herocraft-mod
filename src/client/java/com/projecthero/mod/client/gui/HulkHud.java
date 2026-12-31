@@ -131,7 +131,7 @@ public final class HulkHud {
 				Math.round(player.getMaxHealth())).getString(), 0xFFFF9A9A));
 		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.shrug", Math.round(Hulk.shrug(s) * 100.0f)).getString(),
 				gamma >= AntiGamma.LEVEL_SHRUG ? COLOR_ANTI_GAMMA : 0xFFE8E8E8));
-		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.regen", number(s.down() ? 0.0f : Hulk.regenPerSecond(s)))
+		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.regen", number(s.down() || s.dying() ? 0.0f : Hulk.regenPerSecond(s)))
 				.getString(), gamma >= AntiGamma.LEVEL_REGEN ? COLOR_ANTI_GAMMA : 0xFFE8E8E8));
 		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.damage", number(Hulk.damageMultiplier(player))).getString(),
 				0xFFE8E8E8));

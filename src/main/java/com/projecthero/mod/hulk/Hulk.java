@@ -352,9 +352,9 @@ public final class Hulk {
 		}
 	}
 
-	/** Can no rage build right now: World Breaker's Burnout, or suppression level 2 (v0.18.11, user). */
+	/** Can no rage build right now: World Breaker's Burnout, or suppression level 2 (v0.18.11, user), or he is down. */
 	private static boolean rageHeld(HulkState s, long now) {
-		return s.burnout(now) || s.rules.gammaLevel >= AntiGamma.LEVEL_RAGE;
+		return s.burnout(now) || s.rules.gammaLevel >= AntiGamma.LEVEL_RAGE || s.down() || s.dying(); // nor from the blow that floored him
 	}
 
 	private static float clampRage(float v) {

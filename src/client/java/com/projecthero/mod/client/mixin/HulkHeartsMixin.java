@@ -20,18 +20,20 @@ import net.minecraft.world.entity.player.Player;
 @Mixin(Gui.class)
 public abstract class HulkHeartsMixin {
 	private static final float PROJECTHERO$SHOWN = 40.0f;
+	/** Not only while he is the Hulk: his health bonus leaves a moment after the change back has begun. */
+	private static final float PROJECTHERO$HULK_SIZED = 400.0f;
 
 	@WrapOperation(method = "renderPlayerHealth", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getHealth()F"))
 	private float projecthero$hulkHealth(Player player, Operation<Float> original) {
 		float own = original.call(player);
 		float max = player.getMaxHealth();
-		return Hulk.isHulk(player) && max > PROJECTHERO$SHOWN ? own / max * PROJECTHERO$SHOWN : own;
+		return Hulk.hasPower(player) && max >= PROJECTHERO$HULK_SIZED ? own / max * PROJECTHERO$SHOWN : own;
 	}
 
 	@WrapOperation(method = "renderPlayerHealth",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
 	private double projecthero$hulkMaxHealth(Player player, Holder<Attribute> attribute, Operation<Double> original) {
 		double own = original.call(player, attribute);
-		return attribute == Attributes.MAX_HEALTH && Hulk.isHulk(player) ? Math.min(own, PROJECTHERO$SHOWN) : own;
+		return attribute == Attributes.MAX_HEALTH && own >= PROJECTHERO$HULK_SIZED && Hulk.hasPower(player) ? PROJECTHERO$SHOWN : own;
 	}
 }

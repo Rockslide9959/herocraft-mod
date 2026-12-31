@@ -91,7 +91,9 @@ public class AntiGammaWeaponItem extends Item {
 		EntityHitResult hit = ProjectileUtil.getEntityHitResult(level, shooter, eye, end, new AABB(eye, end).inflate(1.0),
 				e -> e.isAlive() && e.isPickable() && !e.isSpectator());
 		if (hit != null && hit.getType() != HitResult.Type.MISS) {
-			end = hit.getLocation();
+			// (an entity hit's own location is its feet)
+			end = hit.getEntity().getBoundingBox().inflate(hit.getEntity().getPickRadius()).clip(eye, end)
+					.orElse(hit.getEntity().getBoundingBox().getCenter());
 		}
 		level.playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.35f, 2.0f);
 		level.playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.9f, 1.8f);
