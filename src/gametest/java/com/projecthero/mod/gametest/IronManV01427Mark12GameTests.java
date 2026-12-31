@@ -91,7 +91,7 @@ public class IronManV01427Mark12GameTests implements FabricGameTest {
 			h.assertTrue(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 10f),
 					ids[i] + ": the hit lands untouched");
 			h.assertTrue(IronManEnergy.integrity(p, ids[i]) == integ, ids[i] + ": nothing comes off before it lands");
-			float share = 10f * com.projecthero.mod.ironman.suit.SuitDefence.of(ids[i]).wear();
+			float share = 10f;
 			h.assertTrue(Math.abs(com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().magic(), 10f) - share) < 0.01f
 					&& Math.abs((integ - IronManEnergy.integrity(p, ids[i])) - share) < 0.01f,
 					ids[i] + ": integrity loses what the wearer took, lost " + (integ - IronManEnergy.integrity(p, ids[i])));

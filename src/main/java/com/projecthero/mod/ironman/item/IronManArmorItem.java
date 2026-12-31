@@ -142,6 +142,13 @@ public class IronManArmorItem extends SuperheroArmorItem {
 		tooltip.add(Component.translatable("item.projecthero.ironman.suit_piece",
 				Component.translatable("projecthero.ironman.suit." + suitId + ".name")).withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable("item.projecthero.ironman.requires_tony_stark").withStyle(ChatFormatting.DARK_AQUA));
+		com.projecthero.mod.ironman.suit.IronManSuit suit = com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId);
+		if (suit != null) { // v0.18.11 (user): what it spares you and what it takes itself are two things
+			tooltip.add((suit.mirrorsDamage() ? Component.translatable("item.projecthero.ironman.mitigation", com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1))
+					: Component.translatable("item.projecthero.ironman.mitigation_all")).withStyle(ChatFormatting.AQUA));
+			tooltip.add(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? "item.projecthero.ironman.nanites_max" : "item.projecthero.ironman.integrity_max",
+					Math.round(suit.maxIntegrity())).withStyle(ChatFormatting.AQUA));
+		}
 		int cargo = com.projecthero.mod.ironman.suit.SuitHold.used(stack);
 		if (cargo > 0) { // v0.18.11 (user)
 			tooltip.add(Component.translatable("item.projecthero.ironman.cargo", cargo, com.projecthero.mod.ironman.suit.SuitHold.SLOTS).withStyle(ChatFormatting.GOLD));

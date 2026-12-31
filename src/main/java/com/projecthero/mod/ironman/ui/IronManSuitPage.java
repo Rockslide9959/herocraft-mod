@@ -544,7 +544,7 @@ public final class IronManSuitPage {
 	/** One bullet per passive: the shared rules with this suit's numbers, then its own specials. */
 	public static List<Component> passives(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
-		// v0.17.7 (user, one armour system): every suit -- its plate + Resistance, the suit loses the damage you take; the
+		// v0.17.7 (user, one armour system): every suit -- its plate + Resistance, the suit loses the full hit (v0.18.11); the
 		// Hulkbuster's shield takes the hits itself
 		int[] at = IronManComicText.armourTotals(suit);
 		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11: nanites instead of integrity
@@ -554,8 +554,8 @@ public final class IronManSuitPage {
 					com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1), fmt(d.stoppedPerNanite()))));
 		} else if (suit.mirrorsDamage()) {
 			out.add(bullet(Component.translatable(P + "passive.mirror", at[0], at[1],
-					IronManComicText.roman(suit.resistanceAmplifier() + 1), com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1),
-					fmt(Math.round(com.projecthero.mod.ironman.suit.SuitDefence.of(suit.id()).wear() * 100) / 10.0), fmt(suit.maxIntegrity()))));
+					IronManComicText.roman(suit.resistanceAmplifier() + 1), com.projecthero.mod.ironman.suit.SuitDefence.percent(suit.resistanceAmplifier() + 1))));
+			out.add(bullet(Component.translatable(P + "passive.integrity", fmt(suit.maxIntegrity()))));
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.shield", at[0], at[1], fmt(suit.maxIntegrity()))));
 		}

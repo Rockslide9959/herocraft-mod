@@ -458,6 +458,13 @@ public final class IronManHud {
 
 		// ---- the status pills (the old chips)
 		List<VanillaHud.Tag> pills = new ArrayList<>();
+		// v0.18.11 (user): what the suit spares its wearer right now, apart from the integrity it loses itself
+		var resists = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+		int spares = offline ? 0 : !suit.mirrorsDamage() && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(player, suitId) ? 100
+				: resists == null ? 0 : com.projecthero.mod.ironman.suit.SuitDefence.percent(resists.getAmplifier() + 1);
+		if (spares > 0) {
+			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.mitigation", spares).getString(), IronManGui.CYAN));
+		}
 		if (critical && !offline) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.critical").getString(),
 					blink ? IronManGui.RED : 0xFFFF9090));

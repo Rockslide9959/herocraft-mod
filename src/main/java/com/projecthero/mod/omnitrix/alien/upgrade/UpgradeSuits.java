@@ -446,6 +446,9 @@ public final class UpgradeSuits {
 		kit.begin(p, new UpgradeKit.Merge(kind, p.level().dimension(), e.getId(), null, kind == MergeKind.STANDING ? null : e.getUUID()),
 				e.position().add(0, e.getBbHeight() * 0.6, 0), variant(suit));
 		saveCharge(kit, p, charge);
+		if (kind != MergeKind.STANDING) {
+			e.positionRider(p); // his seat is known only now that the merge is: no tick on top of the suit first
+		}
 		if (kind == MergeKind.STANDING) {
 			RecalKitMath.wings(p, false, 0.05f);
 		}

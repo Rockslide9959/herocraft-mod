@@ -19,7 +19,7 @@ public final class ShangChiGuide {
 			{ "C", ShangAbilityManager.COUNTER }, { "Hold C", ShangAbilityManager.SHIELD }, { "Shift+C", ShangAbilityManager.SLAM },
 			{ "Shift+hold C", ShangAbilityManager.BURST }, { "V", ShangAbilityManager.CONSTRUCT }, { "Hold V", ShangAbilityManager.WHEEL },
 			{ "H", ShangAbilityManager.RINGS }, { "Shift+hold H", ShangAbilityManager.HEAP }, { "N", ShangAbilityManager.COLOUR },
-			{ "Right-click", ShangAbilityManager.FETCH } };
+			{ "Right-click", ShangAbilityManager.FETCH }, { "Look up, right-click", ShangAbilityManager.SKY } };
 
 	private static final String[][] BASE_MOVES = { { "R", ShangAbilityManager.BASE_COMBO }, { "Shift+R", ShangAbilityManager.SWEEP }, { "G", ShangAbilityManager.CRESCENT },
 			{ "Shift+G", ShangAbilityManager.TOSS }, { "Hold Z", ShangAbilityManager.IRON }, { "Shift+Z", ShangAbilityManager.HUNDRED },

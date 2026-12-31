@@ -28,6 +28,7 @@ import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.SuitBuildTimes;
 import com.projecthero.mod.ironman.gantry.StarkGantry;
 import com.projecthero.mod.ironman.gear.StarkGear;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
@@ -104,7 +105,7 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 				}
 				menu.clickMenuButton(p, StarkWorkbench.buildButtonId(IronManItems.MARK_ORDER.indexOf(id), piece));
 				h.assertTrue(be.running(), id + " piece " + piece + " starts");
-				for (int t = 0; t < r.timeTicks(); t++) {
+				for (int t = 0; t < SuitBuildTimes.pieceTicks(r); t++) {
 					StarkFabricatorBlockEntity.serverTick(h.getLevel(), abs, h.getLevel().getBlockState(abs), be);
 				}
 				ItemStack out = be.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT);

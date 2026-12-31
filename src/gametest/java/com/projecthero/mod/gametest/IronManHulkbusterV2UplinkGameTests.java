@@ -279,7 +279,10 @@ public class IronManHulkbusterV2UplinkGameTests implements FabricGameTest {
 		h.runAfterDelay(40, () -> {
 			int dropped = h.getLevel().getEntitiesOfClass(ItemEntity.class, round, e -> e.getItem().getItem() instanceof IronManArmorItem a && a.suitId().equals(V2)).size();
 			h.assertFalse(HulkbusterAssembly.running(p), "over");
-			h.assertTrue(dropped + carried(p, V2) == 4 && !slot.inOrbit, "four pieces: " + dropped + " dropped, " + carried(p, V2) + " kept");
+			int stands = h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, round, e -> e.suitId().equals(V2)).size(); // (v0.18.11: it stays where they died)
+			int lies = h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.LeftSuitEntity.class, round).stream().mapToInt(e -> (int) e.holds().stream()
+					.filter(s -> s.getItem() instanceof IronManArmorItem a && a.suitId().equals(V2)).count()).sum();
+			h.assertTrue(dropped + carried(p, V2) + stands * 4 + lies == 4 && !slot.inOrbit, "four pieces: " + dropped + " dropped, " + carried(p, V2) + " kept, " + stands + " standing, " + lies + " lying");
 			leave(h, p);
 			h.succeed();
 		});

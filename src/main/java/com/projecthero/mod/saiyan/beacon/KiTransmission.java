@@ -112,6 +112,7 @@ public final class KiTransmission {
 	 */
 	public static boolean privateRealm(ResourceKey<Level> dim) {
 		return dim == com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS || dim == com.projecthero.mod.hulk.HulkMind.DIMENSION
+				|| dim == com.projecthero.mod.symbiote.trial.SymbioteTrial.DIMENSION
 				|| dim == com.projecthero.mod.blackpanther.plane.PlaneRealm.DIMENSION || dim == com.projecthero.mod.shazam.journey.EternityRealm.DIMENSION;
 	}
 

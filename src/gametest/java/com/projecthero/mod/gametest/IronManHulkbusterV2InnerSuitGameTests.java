@@ -313,7 +313,7 @@ public class IronManHulkbusterV2InnerSuitGameTests implements FabricGameTest {
 			h.assertTrue(count(p, OLD) == 4, "keepInventory keeps it");
 			rule.set(false, h.getLevel().getServer());
 			HulkbusterInnerSuit.onDeath(p);
-			h.assertTrue(!HulkbusterInnerSuit.has(p) && dropped(h, p, OLD) == 4, "else it drops, once: " + dropped(h, p, OLD));
+			h.assertTrue(!HulkbusterInnerSuit.has(p) && p.getAttachedOrElse(ModAttachments.KEPT_ON_DEATH, java.util.List.of()).size() == 4, "else it comes back after the respawn");
 		} finally {
 			rule.set(was, h.getLevel().getServer());
 		}

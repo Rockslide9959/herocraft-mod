@@ -1,6 +1,5 @@
 package com.projecthero.mod.gametest;
 
-import java.util.List;
 
 import com.projecthero.mod.flight.FlightLanding;
 import com.projecthero.mod.ironman.IronManArmor;
@@ -23,12 +22,9 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -57,12 +53,6 @@ public class IronManV01519GameTests implements FabricGameTest {
 		TonyStark.setActiveSuit(p, suit);
 		IronManEnergy.setEnergy(p, suit, IronManSuits.byId(suit).energyCapacity() * 0.5f);
 		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
-	}
-
-	private static List<ItemEntity> droppedPieces(GameTestHelper h, ServerPlayer p, String suit) {
-		AABB box = new AABB(p.blockPosition()).inflate(6.0);
-		return h.getLevel().getEntitiesOfClass(ItemEntity.class, box,
-				e -> e.isAlive() && e.getItem().getItem() instanceof IronManArmorItem a && a.suitId().equals(suit));
 	}
 
 	// ------------------------------------------------------------------ 1. Marks 2-7: unbuilt by hand
@@ -97,51 +87,7 @@ public class IronManV01519GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	// ------------------------------------------------------------------ 2. death: the suit drops like armour
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
-	public void aWornSuitDropsLikeArmourOnDeath(GameTestHelper h) {
-		ServerPlayer p = tony(h, new BlockPos(3, 1, 3));
-		wear(p, "mark_iii");
-		var rule = h.getLevel().getServer().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
-		boolean was = rule.get();
-		rule.set(false, h.getLevel().getServer());
-		try {
-			p.die(p.damageSources().genericKill());
-		} finally {
-			rule.set(was, h.getLevel().getServer());
-		}
-		for (EquipmentSlot s : SLOTS) {
-			h.assertTrue(p.getItemBySlot(s).isEmpty(), s + " is empty after death");
-		}
-		List<ItemEntity> drops = droppedPieces(h, p, "mark_iii");
-		h.assertTrue(drops.size() == 4, "the four real pieces drop at the death spot, got " + drops.size());
-		for (ItemEntity e : drops) {
-			h.assertTrue(e.distanceTo(p) < 4.0, "dropped where the player died");
-		}
-		// they are ordinary item entities: still there a second later (nothing whisks them home or deletes them)
-		h.runAfterDelay(20, () -> {
-			h.assertTrue(droppedPieces(h, p, "mark_iii").size() == 4, "the dropped pieces stay on the ground");
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void keepInventoryKeepsTheSuit(GameTestHelper h) {
-		ServerPlayer p = tony(h, new BlockPos(5, 1, 5));
-		wear(p, "mark_4");
-		var rule = h.getLevel().getServer().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
-		boolean was = rule.get();
-		rule.set(true, h.getLevel().getServer());
-		try {
-			p.die(p.damageSources().genericKill());
-		} finally {
-			rule.set(was, h.getLevel().getServer());
-		}
-		h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_4"), "keepInventory: the suit stays with the player");
-		h.assertTrue(droppedPieces(h, p, "mark_4").isEmpty(), "and nothing drops");
-		h.succeed();
-	}
+	// 2. death: the suit stays where they died since v0.18.11 (IronManCoreRulesGameTests)
 
 	// ------------------------------------------------------------------ 3. touching the floor ends the flight
 

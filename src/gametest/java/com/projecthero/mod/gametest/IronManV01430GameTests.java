@@ -81,7 +81,7 @@ public class IronManV01430GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** v0.15.1: Mark 3+ helmets switch the mob highlight on by themselves; the Mark 2 doesn't. */
+	/** v0.15.1: helmets switch the mob highlight on by themselves; v0.18.11 (user): every Mark's (IronManCoreRulesGameTests has them all). */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markThreeAndUpAutoHighlight(GameTestHelper h) {
 		for (String id : new String[] { "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii" }) {
@@ -94,7 +94,7 @@ public class IronManV01430GameTests implements FabricGameTest {
 			com.projecthero.mod.ironman.IronManEnergy.setEnergy(p, id, com.projecthero.mod.ironman.IronManEnergy.capacity(id));
 			com.projecthero.mod.ironman.IronManSuitTicker.tick(p);
 			boolean on = TonyStark.state(p).mobHighlightOn;
-			h.assertTrue(on == !"mark_2".equals(id), id + ": auto highlight expected " + !"mark_2".equals(id) + " but was " + on);
+			h.assertTrue(on, id + ": highlight on");
 			p.discard();
 		}
 		h.succeed();

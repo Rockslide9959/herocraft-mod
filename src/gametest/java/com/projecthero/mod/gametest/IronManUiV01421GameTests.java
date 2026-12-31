@@ -572,8 +572,8 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 			helper.assertTrue(shrinks(t(WB + k), main), "main button: " + k);
 		}
 		int lineW = IronManUiLayout.fabLine().w() - 14;
-		int time = (int) (w(f(WB + "time_left", 999)) * IronManUiLayout.FAB_SMALL) + 1;
-		for (String k : new String[] { "line", "line_none", "finished", "paused", "wait.output", "wait.shelf" }) {
+		int time = (int) (Math.max(w(f(WB + "time_left", f(WB + "for_min_s", 19, 59))), w(f(WB + "time", f(WB + "for_min", 20)))) * IronManUiLayout.FAB_SMALL) + 1;
+		for (String k : new String[] { "line", "line_none", "finished", "wait.output", "wait.shelf" }) {
 			helper.assertTrue(shrinks(t(WB + k), lineW - time), "the line says: " + k);
 		}
 		helper.assertTrue(shrinks(f(WB + "ready_first", "Helmet"), lineW - time), "the line says what can start");
