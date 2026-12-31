@@ -44,6 +44,8 @@ public class ArsenalEntity extends Entity {
 	public static final int SMOKE = 0, DART = 1, DECOY = 2, WELL = 3, FLARE = 4, METEOR = 5, SWARM = 6, STRIKE = 7, BURST = 8;
 	/** The Mk XVI Extremis: waves along a way (its look only), the Nanosprites' cloud, the Full-Form Repulsor, a magnet's pull on something. */
 	public static final int SONIC = 9, SPRITES = 10, NOVA = 11, MAGNET = 12, PLATES = 13, WAVE = 14;
+	/** The Mk XVII to XX's, kind 20 and up: {@link EraFourWorld}. */
+	public static final int BOLT = 20, CRESCENT = 21, SAW = 22, ARC = 23, RAIL = 24, POP = 25;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
@@ -55,11 +57,12 @@ public class ArsenalEntity extends Entity {
 	private static final EntityDataAccessor<Float> SIZE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.FLOAT);
 
 	private UUID owner;
-	private Vec3 way = Vec3.ZERO, goal = Vec3.ZERO, start = Vec3.ZERO;
-	private LivingEntity homing;
+	Vec3 way = Vec3.ZERO, goal = Vec3.ZERO, start = Vec3.ZERO;
+	LivingEntity homing;
+	EraFourWorld.Shot shot;
 	private int stuckTicks = -1;
-	private double flown;
-	private final Map<Integer, Integer> hits = new HashMap<>();
+	double flown;
+	final Map<Integer, Integer> hits = new HashMap<>();
 	/** Client: when the swarm last fired (its age). */
 	public int shotAt = -1;
 	private int seen;
@@ -70,7 +73,7 @@ public class ArsenalEntity extends Entity {
 		setNoGravity(true);
 	}
 
-	private static ArsenalEntity make(ServerPlayer p, int kind, Vec3 at, int life) {
+	static ArsenalEntity make(ServerPlayer p, int kind, Vec3 at, int life) {
 		ArsenalEntity a = new ArsenalEntity(IronManEntityTypes.ARSENAL, p.serverLevel());
 		a.owner = p.getUUID();
 		a.getEntityData().set(KIND, kind);
@@ -81,7 +84,7 @@ public class ArsenalEntity extends Entity {
 		return a;
 	}
 
-	private static ArsenalEntity add(ServerPlayer p, ArsenalEntity a) {
+	static ArsenalEntity add(ServerPlayer p, ArsenalEntity a) {
 		p.serverLevel().addFreshEntity(a);
 		return a;
 	}
@@ -147,7 +150,13 @@ public class ArsenalEntity extends Entity {
 		return add(p, a);
 	}
 
-	private void face(Vec3 d) {
+	void look(int count, int target, float size) {
+		getEntityData().set(COUNT, count);
+		getEntityData().set(TARGET, target);
+		getEntityData().set(SIZE, size);
+	}
+
+	void face(Vec3 d) {
 		setYRot((float) (net.minecraft.util.Mth.atan2(d.z, d.x) * net.minecraft.util.Mth.RAD_TO_DEG) - 90f);
 		setXRot((float) -(net.minecraft.util.Mth.atan2(d.y, d.horizontalDistance()) * net.minecraft.util.Mth.RAD_TO_DEG));
 	}
@@ -216,6 +225,13 @@ public class ArsenalEntity extends Entity {
 			return;
 		}
 		ServerLevel level = (ServerLevel) level();
+		if (kind() >= BOLT) {
+			EraFourWorld.tick(this, level, p);
+			if (!isRemoved() && tickCount >= life()) {
+				discard();
+			}
+			return;
+		}
 		switch (kind()) {
 			case SMOKE -> tickSmoke(level, p);
 			case DART -> tickDart(level, p);
@@ -579,6 +595,7 @@ public class ArsenalEntity extends Entity {
 			case METEOR -> 12;
 			case STRIKE -> 60;
 			case SWARM, MAGNET -> 40;
+			case RAIL -> 110;
 			default -> 24;
 		};
 		return AABB.ofSize(position(), w, w, w);

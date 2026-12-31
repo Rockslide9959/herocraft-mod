@@ -1,0 +1,198 @@
+package com.projecthero.mod.ironman.entity;
+
+import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.ability.EraOneMk34Access;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11: what the weapons of the Mk XVII to XX leave in the world, as {@link ArsenalEntity} kinds from {@link ArsenalEntity#BOLT} up. An
+ * entity's {@code count} is its colour, except where a kind says otherwise. Drawn by the client's {@code EraFourWorldRenderer}.
+ */
+public final class EraFourWorld {
+	/** What a flying thing does. {@code grow}: it does this many times its damage at the end of its range. */
+	static final class Shot {
+		double speed, range, width = 0.35;
+		float damage, splash, grow = 1f;
+		double radius;
+		boolean pierce;
+		int side;
+	}
+
+	private EraFourWorld() {
+	}
+
+	private static ArsenalEntity shot(ServerPlayer p, int kind, Vec3 from, Vec3 dir, Shot s, int rgb, float size) {
+		ArsenalEntity a = ArsenalEntity.make(p, kind, from, (int) Math.ceil(s.range / s.speed) + 1);
+		a.shot = s;
+		a.way = dir.normalize();
+		a.face(a.way);
+		a.look(rgb, -1, size);
+		return ArsenalEntity.add(p, a);
+	}
+
+	/** A ball of energy that bursts on the first thing it meets: {@code damage} to that, {@code splash} round it. */
+	public static ArsenalEntity bolt(ServerPlayer p, Vec3 from, Vec3 dir, double speed, double range, float damage, float splash, double radius, float size, int rgb) {
+		Shot s = new Shot();
+		s.speed = speed;
+		s.range = range;
+		s.damage = damage;
+		s.splash = splash;
+		s.radius = radius;
+		return shot(p, ArsenalEntity.BOLT, from, dir, s, rgb, size);
+	}
+
+	/** The edge of a cut, flying on through everything. */
+	public static ArsenalEntity crescent(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, int rgb) {
+		Shot s = new Shot();
+		s.speed = 1.3;
+		s.range = range;
+		s.damage = damage;
+		s.width = 1.1;
+		s.pierce = true;
+		return shot(p, ArsenalEntity.CRESCENT, from, dir, s, rgb, 1.5f);
+	}
+
+	/** Out in a curve, {@code side} 1 or -1, and back to the hand: {@code damage} on each way. */
+	public static ArsenalEntity saw(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, int side, int rgb) {
+		Shot s = new Shot();
+		s.speed = 1.2;
+		s.range = range * 2.2;
+		s.damage = damage;
+		s.width = 0.6;
+		s.pierce = true;
+		s.side = side;
+		ArsenalEntity a = shot(p, ArsenalEntity.SAW, from, dir, s, rgb, 0.45f);
+		a.goal = from.add(dir.scale(range));
+		return a;
+	}
+
+	/** Lightning along a wire from one to the other (only a look). */
+	public static void arc(ServerPlayer p, Entity from, Entity to, int life, boolean wire) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.ARC, from.position(), life);
+		a.look(from.getId(), to.getId(), wire ? 1f : 0f);
+		ArsenalEntity.add(p, a);
+	}
+
+	/** A straight line of light that fades (only a look). */
+	public static void rail(ServerPlayer p, Vec3 from, Vec3 dir, double length, int life, int rgb) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.RAIL, from, life);
+		a.face(dir);
+		a.look(rgb, -1, (float) length);
+		ArsenalEntity.add(p, a);
+	}
+
+	/** A burst of light (only a look). */
+	public static void pop(ServerPlayer p, Vec3 at, double radius, int rgb) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.POP, at, 10);
+		a.look(rgb, -1, (float) radius);
+		ArsenalEntity.add(p, a);
+	}
+
+	static void tick(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
+		switch (a.kind()) {
+			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT -> fly(a, level, p);
+			case ArsenalEntity.SAW -> saw(a, level, p);
+			case ArsenalEntity.ARC -> {
+				if (!(level.getEntity(a.count()) instanceof Entity from) || level.getEntity(a.targetEntityId()) == null) {
+					a.discard();
+				} else {
+					a.setPos(from.getX(), from.getY(), from.getZ());
+				}
+			}
+			case ArsenalEntity.RAIL, ArsenalEntity.POP -> {
+			}
+			default -> a.discard();
+		}
+	}
+
+	private static BlockHitResult wall(ServerLevel level, Vec3 from, Vec3 to, ServerPlayer p) {
+		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+	}
+
+	private static void fly(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
+		Shot s = a.shot;
+		if (s == null) {
+			a.discard();
+			return;
+		}
+		Vec3 from = a.position(), to = from.add(a.way.scale(s.speed));
+		BlockHitResult wall = wall(level, from, to, p);
+		boolean stopped = wall.getType() != HitResult.Type.MISS;
+		to = stopped ? wall.getLocation() : to;
+		a.flown += s.speed;
+		float damage = s.damage * (1f + (s.grow - 1f) * (float) Math.min(1.0, a.flown / s.range));
+		LivingEntity direct = null;
+		for (LivingEntity e : EraOneMk34Access.along(p, from, to, s.width)) {
+			if (a.hits.putIfAbsent(e.getId(), 1) != null) {
+				continue;
+			}
+			EraOneMk34Access.hit(p, e, damage);
+			EraOneMk34Access.shove(e, from, 0.4, 0.1);
+			if (!s.pierce) {
+				direct = e;
+				to = EraOneMk34Access.centre(e);
+				break;
+			}
+		}
+		a.setPos(to.x, to.y, to.z);
+		if (direct == null && !stopped) {
+			return;
+		}
+		if (s.radius > 0) {
+			for (LivingEntity e : EraOneMk34Access.around(p, to, s.radius)) {
+				if (e != direct && EraOneMk34Access.hit(p, e, s.splash)) {
+					EraOneMk34Access.shove(e, to, 0.7, 0.25);
+				}
+			}
+		}
+		pop(p, to, Math.max(s.radius, a.size() * 2.5), a.count());
+		EraOneMk34Access.soundAt(level, to, IronManSounds.ENERGY_IMPACT, 0.8f, s.radius > 0 ? 0.8f : 1.2f);
+		a.discard();
+	}
+
+	private static void saw(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
+		Shot s = a.shot;
+		if (s == null) {
+			a.discard();
+			return;
+		}
+		Vec3 from = a.position(), home = p.getEyePosition().add(0, -0.4, 0), goal = a.hits.containsKey(-1) ? home : a.goal, d = goal.subtract(from);
+		if (d.length() <= s.speed * 1.2) {
+			if (a.hits.containsKey(-1)) {
+				IronManSounds.play(p, IronManSounds.CLAMP, 0.5f, 1.7f);
+				a.discard();
+				return;
+			}
+			a.hits.clear();
+			a.hits.put(-1, 1); // on the way back, everyone can be hit once more
+			return;
+		}
+		Vec3 to = from.add(d.normalize().scale(s.speed));
+		if (!a.hits.containsKey(-1)) { // the curve: widest half way
+			double left = d.length() / Math.max(1.0, a.goal.distanceTo(a.start));
+			to = to.add(d.normalize().cross(new Vec3(0, 1, 0)).scale(s.side * 0.75 * (left - 0.5)));
+			BlockHitResult wall = wall(level, from, to, p);
+			if (wall.getType() != HitResult.Type.MISS) {
+				a.hits.clear();
+				a.hits.put(-1, 1);
+				return;
+			}
+		}
+		for (LivingEntity e : EraOneMk34Access.along(p, from, to, s.width)) {
+			if (a.hits.putIfAbsent(e.getId(), 1) == null) {
+				EraOneMk34Access.hit(p, e, s.damage);
+				EraOneMk34Access.soundAt(level, to, SoundEvents.TRIDENT_HIT, 0.6f, 1.6f);
+			}
+		}
+		a.setPos(to.x, to.y, to.z);
+	}
+}
