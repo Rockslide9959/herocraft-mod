@@ -37,7 +37,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The {@code ,} menu. v0.16.2 it was the Flight Mode menu; v0.18.8 (user) it has three tabs:
+ * The {@code ,} menu. v0.16.2 it was the Flight Mode menu; v0.18.8 (user) it has tabs:
  *
  * <ul>
  *   <li><b>Flight</b> -- unchanged: Regular or Physics flight and the Physics options ({@link FlightSettings}, saved on this
@@ -47,6 +47,8 @@ import net.minecraft.world.item.ItemStack;
  *       to the server a few times a second while dragging).</li>
  *   <li><b>Title</b> -- the title in front of your name ({@link HeroTitles}): None or any unlocked title; locked ones greyed with
  *       how to earn them. {@code /champion} toggles the same setting.</li>
+ *   <li><b>Waypoints</b> -- v0.18.11: {@link WaypointsPage}.</li>
+ *   <li><b>City Map</b> -- v0.18.11, only while in a City: {@link CityMapPage}.</li>
  * </ul>
  * Gold on night blue like the Bifrost and Thor menus; every line of prose is word-wrapped to the panel. Sized for the smallest GUI
  * Minecraft allows at any scale (320 x 240).
@@ -72,7 +74,7 @@ public final class CommaMenuScreen extends Screen {
 	private static final int ROW_HOVER = 0x50303C5C;
 
 	public enum Tab {
-		FLIGHT("flight"), ARMOUR("armour"), TITLE("title");
+		FLIGHT("flight"), ARMOUR("armour"), TITLE("title"), WAYPOINTS("waypoints"), MAP("map");
 
 		final String key;
 
@@ -85,6 +87,9 @@ public final class CommaMenuScreen extends Screen {
 	private static Tab lastTab = Tab.FLIGHT;
 
 	private Tab tab = lastTab;
+	/** v0.18.11 (user): waypoints, and the map of the City you are in. */
+	private final WaypointsPage waypoints = new WaypointsPage();
+	private final CityMapPage map = new CityMapPage();
 	private int panelW;
 	private int panelH;
 	private int textW;
@@ -126,6 +131,9 @@ public final class CommaMenuScreen extends Screen {
 
 	public CommaMenuScreen() {
 		super(Component.translatable("screen.projecthero.comma_menu.title"));
+		if (tab == Tab.MAP && !CityMapPage.inCity()) {
+			tab = lastTab = Tab.WAYPOINTS;
+		}
 	}
 
 	/** Opens on {@code tab}. */
@@ -207,6 +215,10 @@ public final class CommaMenuScreen extends Screen {
 
 		panelH = Math.max(flightH, Math.max(armourH, titleH));
 		pieceGap = Math.min(30, 21 + (panelH - armourH) / 3);
+		if (tab == Tab.MAP) { // the map gets all the room there is
+			panelW = Math.min(520, this.width - 8);
+			panelH = Math.min(400, this.height - 8);
+		}
 
 		sliders.clear();
 		switch (tab) {
@@ -214,6 +226,8 @@ public final class CommaMenuScreen extends Screen {
 			case ARMOUR -> initArmour();
 			case TITLE -> {
 			}
+			case WAYPOINTS -> waypoints.init(this::addRenderableWidget, this::setFocused, this.font, left() + 8, contentTop(), panelW - 16, panelH - CONTENT - FOOTER);
+			case MAP -> map.init(this::addRenderableWidget, this.font, left() + 8, contentTop(), panelW - 16, panelH - CONTENT - FOOTER);
 		}
 		int r = left() + panelW;
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
@@ -223,6 +237,13 @@ public final class CommaMenuScreen extends Screen {
 	private void switchTab(Tab to) {
 		if (to == tab) {
 			return;
+		}
+		if (to == Tab.MAP && !CityMapPage.inCity()) {
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.VILLAGER_NO, 1f, 0.6f));
+			return;
+		}
+		if (tab == Tab.MAP) {
+			map.closed();
 		}
 		tab = to;
 		lastTab = to;
@@ -408,6 +429,11 @@ public final class CommaMenuScreen extends Screen {
 	@Override
 	public void tick() {
 		super.tick();
+		if (tab == Tab.WAYPOINTS) {
+			waypoints.tick();
+		} else if (tab == Tab.MAP && !CityMapPage.inCity()) { // (walked or flew out of it)
+			switchTab(Tab.WAYPOINTS);
+		}
 		// while dragging, a few updates a second (other players see it fade as you drag)
 		if (armourOpened && ++sinceSend >= 4 && !draft.equals(sent)) {
 			sendLook();
@@ -420,6 +446,7 @@ public final class CommaMenuScreen extends Screen {
 			sendLook();
 		}
 		ArmourLookClient.preview(null);
+		map.closed();
 		super.removed();
 	}
 
@@ -475,21 +502,47 @@ public final class CommaMenuScreen extends Screen {
 				}
 			}
 		}
-		return super.mouseClicked(mx, my, button);
+		if (tab == Tab.WAYPOINTS && waypoints.clicked(mx, my, button)) {
+			return true;
+		}
+		if (super.mouseClicked(mx, my, button)) {
+			return true;
+		}
+		return tab == Tab.MAP && map.pressed(mx, my, button);
 	}
 
 	@Override
 	public boolean mouseReleased(double mx, double my, int button) {
 		boolean out = super.mouseReleased(mx, my, button);
+		if (tab == Tab.MAP) {
+			map.released(mx, my);
+		}
 		if (tab == Tab.ARMOUR) {
 			sendLook();
 		}
 		return out;
 	}
 
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		return tab == Tab.MAP && map.dragged(dx, dy) || super.mouseDragged(mx, my, button, dx, dy);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+		return tab == Tab.MAP && map.scrolled(mx, my, sy) || tab == Tab.WAYPOINTS && waypoints.scrolled(sy) || super.mouseScrolled(mx, my, sx, sy);
+	}
+
 	/** {@code ,} again closes it, like the inventory key closes the inventory; Tab / Shift+Tab are left to vanilla focus. */
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (getFocused() instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) { // typing: a comma is a comma
+			if (tab == Tab.WAYPOINTS && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
+				waypoints.enter();
+				return true;
+			}
+			return super.keyPressed(keyCode, scanCode, modifiers);
+		}
 		if (ModKeyBindings.FLIGHT_MODE.matches(keyCode, scanCode)) {
 			onClose();
 			return true;
@@ -536,6 +589,8 @@ public final class CommaMenuScreen extends Screen {
 					g.fill(controlsLeft(), y, controlsLeft() + 18, y + 18, 0x80000000);
 				}
 			}
+			case WAYPOINTS -> waypoints.background(g, mouseX, mouseY);
+			case MAP -> map.background(g);
 			case TITLE -> {
 				int hover = titleRowAt(mouseX, mouseY);
 				LocalPlayer p = Minecraft.getInstance().player;
@@ -559,11 +614,12 @@ public final class CommaMenuScreen extends Screen {
 		for (Tab tb : Tab.values()) {
 			int w = tabW() - 2;
 			boolean on = tb == tab;
+			boolean locked = tb == Tab.MAP && !CityMapPage.inCity();
 			g.fill(x, y, x + w, y + TAB_H, on ? ROW_ON : tb == hover ? ROW_HOVER : ROW_OFF);
 			if (on) {
 				g.fill(x, y + TAB_H - 2, x + w, y + TAB_H, ACTIVE);
 			}
-			g.drawCenteredString(this.font, Component.translatable(tb.key), x + w / 2, y + 4, on ? GOLD : tb == hover ? TEXT : MUTED);
+			g.drawCenteredString(this.font, Component.translatable(tb.key), x + w / 2, y + 4, locked ? LOCKED : on ? GOLD : tb == hover ? TEXT : MUTED);
 			x += tabW();
 		}
 	}
@@ -582,8 +638,13 @@ public final class CommaMenuScreen extends Screen {
 			case FLIGHT -> renderFlight(g, l);
 			case ARMOUR -> renderArmour(g, l, mouseX, mouseY);
 			case TITLE -> renderTitle(g, l, mouseX, mouseY);
+			case WAYPOINTS -> waypoints.render(g, mouseX, mouseY);
+			case MAP -> map.render(g, mouseX, mouseY);
 		}
-		Component footer = Component.translatable("screen.projecthero.flight_mode.footer");
+		if (tabAt(mouseX, mouseY) == Tab.MAP && !CityMapPage.inCity()) {
+			g.renderTooltip(this.font, this.font.split(Component.translatable("screen.projecthero.comma_menu.map.locked"), TooltipWrap.MAX_WIDTH), mouseX, mouseY);
+		}
+		Component footer = Component.translatable("screen.projecthero." + (tab == Tab.MAP ? "comma_menu.map" : "flight_mode") + ".footer");
 		int footerX = tab == Tab.ARMOUR ? l + 12 + 56 + 8 : l + 12;
 		int room = l + panelW - 12 - 52 - 6 - footerX;
 		if (this.font.width(footer) <= room) {
