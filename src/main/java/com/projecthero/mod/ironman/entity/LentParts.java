@@ -34,7 +34,7 @@ public final class LentParts implements SuitFlight.Host {
 	private static final Map<LivingEntity, Giving> GIVING = new ConcurrentHashMap<>();
 	/** Whose timetable may go in this many ticks: by then every screen draws the suit itself. */
 	private static final Map<Entity, int[]> DONE = new ConcurrentHashMap<>();
-	private static final int LINGER = 6;
+	static final int LINGER = 6;
 
 	private final IronManSentryEntity suit;
 	private final Entity to;

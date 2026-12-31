@@ -4451,8 +4451,8 @@ public class IronManSentryEntity extends Entity {
 		if (mode >= 0 && !call && powered()) {
 			setMode(mode);
 			recordPosition((ServerLevel) level());
-			if (dock != null) {
-				flyHome(dock);
+			if (dock != null && flyHome(dock)) {
+				phaseTicks -= LentParts.LINGER + 4; // (its last plates are still going on, on every screen)
 			}
 		}
 		if (call && owner((ServerLevel) level()) != null) {
@@ -5578,9 +5578,7 @@ public class IronManSentryEntity extends Entity {
 					left.add(s);
 				}
 			}
-			Vec3 c = Vec3.atBottomCenterOf(homeDock.above());
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y + 0.8, c.z, 10, 0.3, 0.5, 0.3, 0.05);
-			IronManSounds.play(this, IronManSounds.CLAMP, 0.9f, 0.8f);
+			IronManSounds.play(this, IronManSounds.CLAMP, 0.9f, 0.8f); // (v0.18.11, user: no sparkle)
 			homeFallback(level, left);
 			return;
 		}

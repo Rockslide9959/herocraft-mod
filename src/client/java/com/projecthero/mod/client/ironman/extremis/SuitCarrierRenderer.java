@@ -84,11 +84,11 @@ public final class SuitCarrierRenderer extends EntityRenderer<SuitCarrierEntity>
 				for (int k = 0; k < 4; k++) {
 					stand.setItemSlot(SLOTS[k], k == i ? e.piece(i) : ItemStack.EMPTY);
 				}
-				IronManSuitReveal.standBuild = build < 1f ? build : -1f;
+				IronManSuitReveal.standFlow = build;
 				dispatcher.render(stand, 0.0, 0.0, 0.0, 0f, partial, pose, buffers, light);
 			}
 		} finally {
-			IronManSuitReveal.standBuild = -1f;
+			IronManSuitReveal.standFlow = 1f;
 			dispatcher.setRenderShadow(true);
 			pose.popPose();
 		}

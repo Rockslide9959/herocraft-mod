@@ -15,6 +15,49 @@ public final class NanoCarried {
 	private NanoCarried() {
 	}
 
+	private static final int FRAMES = 24;
+	private static final java.util.Map<net.minecraft.resources.ResourceLocation, net.minecraft.resources.ResourceLocation[]> FLOWS = new java.util.HashMap<>();
+
+	/** The armour texture {@code base} with only {@code p} (0..1) of its pixels there yet, the newest ones still bare dark nanites. Render thread only. */
+	public static net.minecraft.resources.ResourceLocation flow(net.minecraft.resources.ResourceLocation base, float p) {
+		if (p >= 1f) {
+			return base;
+		}
+		net.minecraft.resources.ResourceLocation[] all = FLOWS.computeIfAbsent(base, NanoCarried::flows);
+		return all.length == 0 ? base : all[Mth.clamp((int) (p * FRAMES), 0, FRAMES - 1)];
+	}
+
+	private static net.minecraft.resources.ResourceLocation[] flows(net.minecraft.resources.ResourceLocation base) {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		var res = mc.getResourceManager().getResource(base);
+		if (res.isEmpty()) {
+			return new net.minecraft.resources.ResourceLocation[0];
+		}
+		try (var in = res.get().open(); var src = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+			var out = new net.minecraft.resources.ResourceLocation[FRAMES];
+			for (int k = 0; k < FRAMES; k++) {
+				float p = k / (float) FRAMES;
+				var img = new com.mojang.blaze3d.platform.NativeImage(src.getWidth(), src.getHeight(), true);
+				for (int y = 0; y < src.getHeight(); y++) {
+					for (int x = 0; x < src.getWidth(); x++) {
+						int c = src.getPixelRGBA(x, y), h = (x * 73856093 ^ y * 19349663) * 0x9E3779B1;
+						float when = ((h >>> 8) & 0xFFFF) / 65536f * 0.8f;
+						if (c >>> 24 == 0 || p <= when) {
+							img.setPixelRGBA(x, y, 0);
+						} else {
+							img.setPixelRGBA(x, y, p - when < 0.2f ? 0xFF302A28 : c);
+						}
+					}
+				}
+				out[k] = com.projecthero.mod.ProjectHeroMod.id("dynamic/nano_flow/" + base.getPath().replaceAll("[^a-z0-9_]", "_") + "_" + k);
+				mc.getTextureManager().register(out[k], new net.minecraft.client.renderer.texture.DynamicTexture(img));
+			}
+			return out;
+		} catch (java.io.IOException e) {
+			return new net.minecraft.resources.ResourceLocation[0];
+		}
+	}
+
 	/** {@code pose} at the unit's middle, its face towards +z; {@code sink} 0..1: how far it is gone into the suit's breastplate. */
 	public static void unit(String suitId, PoseStack pose, VertexConsumer vc, float daylight, double sink) {
 		int mark;

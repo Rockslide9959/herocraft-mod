@@ -324,7 +324,7 @@ public class SuitCarrierEntity extends Entity {
 			if (aim == null) {
 				aim = new Marker(EntityType.MARKER, level); // (only a place to fly to: it never enters the world)
 			}
-			hand = unitAt(Vec3.atBottomCenterOf(dock.above()), dockYaw(level));
+			hand = unitAt(level.isLoaded(dock) ? EveryMark.stage(level, dock, suitId()) : Vec3.atBottomCenterOf(dock.above()), dockYaw(level));
 			aim.setPos(hand.x, hand.y - 0.3, hand.z);
 			to = aim;
 		}
@@ -434,7 +434,7 @@ public class SuitCarrierEntity extends Entity {
 			phase(FLY);
 			return;
 		}
-		Vec3 feet = Vec3.atBottomCenterOf(dock.above());
+		Vec3 feet = EveryMark.stage(level, dock, suitId());
 		float yaw = dockYaw(level);
 		entityData.set(FACING, yaw);
 		entityData.set(HEADROOM, HulkbusterAssembly.headroomAt(level, feet));

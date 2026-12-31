@@ -832,6 +832,8 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			// v0.15.8: a racked Mark 5 folding itself into its case on the Suit Platform
 			texture = com.projecthero.mod.client.ironman.IronManGantryBuild.mk5TextureAt(ima4.armorSetId(), getCurrentSlot(), texture,
 					com.projecthero.mod.client.ironman.IronManGantryBuild.standMk5Frame);
+		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem && com.projecthero.mod.client.ironman.IronManSuitReveal.standFlow < 1f) {
+			texture = com.projecthero.mod.client.ironman.nano.NanoCarried.flow(texture, com.projecthero.mod.client.ironman.IronManSuitReveal.standFlow); // v0.18.11
 		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima2
 				&& com.projecthero.mod.client.ironman.IronManSuitReveal.standBuild >= 0f) {
 			texture = com.projecthero.mod.client.ironman.IronManSuitReveal.textureAt(

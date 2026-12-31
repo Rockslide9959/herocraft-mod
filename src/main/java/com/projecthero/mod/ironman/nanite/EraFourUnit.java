@@ -202,7 +202,9 @@ public final class EraFourUnit {
 		p.setAttached(ModAttachments.ERA_FOUR_UNIT, List.copyOf(in));
 		TonyStark.setActiveSuit(p, "");
 		p.containerMenu.broadcastChanges();
-		say(p, "folded_era4", ChatFormatting.AQUA);
+		if (!com.projecthero.mod.ironman.extremis.EveryMark.homeward(p)) {
+			say(p, "folded_era4", ChatFormatting.AQUA);
+		}
 		return true;
 	}
 

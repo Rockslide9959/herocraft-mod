@@ -1445,21 +1445,25 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		});
 		at(t + 5, () -> press(mc, mc.options.keyLeft, true));
 		callH(mc, t + 10, "420 blocks away, and he keeps walking", null, null);
-		for (int k = 20; k < 320; k += 40) {
+		for (int k = 20; k < 520; k += 40) {
 			state(mc, t + k);
+			at(t + k, () -> server(mc, p -> {
+				var f = com.projecthero.mod.ironman.suit.MicroRepeaterCall.flight(p);
+				System.out.println("[HARNESS] FLIGHT " + (f == null ? "-" : f.report() + " | " + f.describe()));
+			}));
 		}
-		at(t + 320, () -> {
+		at(t + 520, () -> {
 			press(mc, mc.options.keyLeft, false);
 			rec = null;
 			beside = null;
 		});
-		return t + 330;
+		return t + 530;
 	}
 
 	/** Every other kind of suit: called off its Suit Platform and sent home to it again. */
 	private static int every(Minecraft mc, int t) {
 		t = every(mc, t, "mark_iii", "call_mk3", "The Mk III", 1.0, 70, 230, 260);
-		t = every(mc, t, "mark_17", "call_mk17", "The Mk XVII", 1.0, 42, 190, 200);
+		t = every(mc, t, "mark_17", "call_mk17", "The Mk XVII", 1.0, 42, 190, 230);
 		return every(mc, t, "hulkbuster_2", "call_hulkbuster_v2", "The Hulkbuster V2", 2.4, 230, 620, 620);
 	}
 
@@ -1480,6 +1484,9 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				bare(p);
 				home(p);
 				var pos = net.minecraft.core.BlockPos.containing(b(0, 0, -14));
+				if (p.serverLevel().getBlockEntity(pos) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity was) {
+					was.clearContent();
+				}
 				p.serverLevel().removeBlock(pos, false);
 				p.serverLevel().setBlockAndUpdate(pos, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState()
 						.setValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING, net.minecraft.core.Direction.SOUTH));

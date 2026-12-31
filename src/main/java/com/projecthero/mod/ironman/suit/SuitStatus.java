@@ -121,6 +121,12 @@ public final class SuitStatus {
 			}
 		}
 		onHim(p, out);
+		MicroRepeaterCall.State parts = MicroRepeaterCall.state(p);
+		String flying = parts != null ? parts.suitId() : com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(p) ? com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID : null;
+		if (flying != null) { // v0.18.11: in pieces on its way, or being built round him
+			out.putIfAbsent(flying, new SuitStatusPayload.Row(flying, State.COMING.ordinal(), -1, 0, -1, share(IronManEnergy.energy(p, flying), IronManEnergy.capacity(flying)),
+					share(IronManEnergy.integrity(p, flying), IronManEnergy.maxIntegrity(flying)), "", List.of(), false));
+		}
 		for (com.projecthero.mod.ironman.crate.HulkbusterOrbit.Slot s : com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server).all()) {
 			if (s.inOrbit && p.getUUID().equals(s.owner)) {
 				out.putIfAbsent(s.suit, new SuitStatusPayload.Row(s.suit, State.IN_ORBIT.ordinal(), -1, 0, -1, share(s.energy(), IronManEnergy.capacity(s.suit)), s.integrityPct(), "", List.of(), false));

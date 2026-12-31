@@ -96,6 +96,11 @@ public final class EveryMark {
 		return out;
 	}
 
+	/** Is the suit that is folding into {@code p}'s chest unit on its way home from there? */
+	public static boolean homeward(ServerPlayer p) {
+		return FOLDS.containsKey(p.getUUID());
+	}
+
 	static void forget(ServerPlayer p) {
 		WAITS.remove(p.getUUID());
 		PODS.remove(p.getUUID());
@@ -259,7 +264,7 @@ public final class EveryMark {
 		}
 		var state = level.getBlockState(pos);
 		float yaw = state.hasProperty(IronManSuitPlatformBlock.FACING) ? state.getValue(IronManSuitPlatformBlock.FACING).toYRot() : p.getYRot();
-		SuitCarrierEntity.send(level, p.getUUID(), pieces, Vec3.atBottomCenterOf(pos.above()), yaw, null, false);
+		SuitCarrierEntity.send(level, p.getUUID(), pieces, stage(level, pos, suitId), yaw, null, false);
 		return true;
 	}
 
@@ -425,6 +430,19 @@ public final class EveryMark {
 		s.setCrated(false);
 		s.setEnergy(s.reactorCharge());
 		s.flyHome(dock);
+	}
+
+	/** Where {@code suitId} stands before the platform at {@code dock} while it comes together or apart; no room there: on top of it. */
+	static Vec3 stage(ServerLevel level, BlockPos dock, String suitId) {
+		Vec3 top = Vec3.atBottomCenterOf(dock.above());
+		if (!EraThree.HULKBUSTER.equals(suitId)) {
+			Vec3 at = before(level, dock);
+			return at == null ? top : at;
+		}
+		var state = level.getBlockState(dock);
+		Direction f = state.hasProperty(IronManSuitPlatformBlock.FACING) ? state.getValue(IronManSuitPlatformBlock.FACING) : Direction.NORTH;
+		Vec3 at = new Vec3(dock.getX() + 0.5 + f.getStepX() * 1.8, dock.getY() + 0.02, dock.getZ() + 0.5 + f.getStepZ() * 1.8);
+		return HulkbusterAssembly.fitsAt(level, at) ? at : top;
 	}
 
 	/** In front of the platform at {@code dock}, where a suit is put together before it steps on; null = no room. */
