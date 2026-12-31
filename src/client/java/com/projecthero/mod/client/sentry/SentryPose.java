@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
  * <ul>
  *   <li><b>Solar Gaze</b>: chest out, fists clenched back and down at his sides, the head locked on the look.</li>
  *   <li><b>A Million Suns</b>: the arms spread wide and rise as the light gathers.</li>
- *   <li><b>Disassemble</b>: both hands out at the creature, clawed, pulling apart as it unravels.</li>
  *   <li><b>The kneel</b> after the Void is thrown out. (Round 3: Calm is gone.)</li>
  *   <li>Round 3: Solar Flare (fists to the chest, then flung out wide), Golden Sense (two fingers to the temple, face up), the Flight
  *   Boost (both fists driven ahead); the Void's Umbral Shroud (arms wrapped round himself) and Shadow Meld (a low crouch).</li>
@@ -83,18 +82,6 @@ public final class SentryPose {
 			m.leftArm.zRot = -0.3f;
 			m.rightArm.yRot = 0f;
 			m.leftArm.yRot = 0f;
-			return;
-		}
-		if (s.gripTarget >= 0) {
-			// Disassemble: both hands out, clawed, pulling apart as the molecules come loose
-			float k = Mth.clamp((now - s.gripStart) / (float) SentryConfig.UNMAKE_TEAR_TICKS, 0f, 1f);
-			float shake = 0.03f + 0.05f * k;
-			m.rightArm.xRot = -Mth.HALF_PI + pitch + shake * Mth.sin(age * 1.7f);
-			m.leftArm.xRot = -Mth.HALF_PI + pitch + shake * Mth.sin(age * 1.9f + 1f);
-			m.rightArm.yRot = -0.15f - 0.45f * k;
-			m.leftArm.yRot = 0.15f + 0.45f * k;
-			m.rightArm.zRot = 0f;
-			m.leftArm.zRot = 0f;
 			return;
 		}
 		if (pose != 0) {

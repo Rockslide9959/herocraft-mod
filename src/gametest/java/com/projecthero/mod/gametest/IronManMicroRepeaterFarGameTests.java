@@ -179,7 +179,7 @@ public class IronManMicroRepeaterFarGameTests implements FabricGameTest {
 			IronManEnergy.stampStack(s, IronManSuits.byId(suit).energyCapacity(), IronManEnergy.maxIntegrity(suit));
 			rack.store(s);
 		}
-		long[] start = { -1 }, bootsAt = { -1 };
+		long[] start = { -1 };
 		boolean[] flew = { false };
 		h.startSequence()
 				.thenExecute(() -> {
@@ -191,17 +191,15 @@ public class IronManMicroRepeaterFarGameTests implements FabricGameTest {
 					start[0] = level.getGameTime();
 				})
 				.thenWaitUntil(() -> {
-					if (bootsAt[0] < 0 && p.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem) {
-						bootsAt[0] = level.getGameTime();
-					}
 					if (com.projecthero.mod.ironman.IronManFlight.isFlying(p)) {
 						flew[0] = true;
 					}
 					h.assertTrue(flew[0], "flying");
 				})
 				.thenExecute(() -> {
-					h.assertTrue(bootsAt[0] >= 0 && bootsAt[0] - start[0] <= 40, "the real boots went on " + (bootsAt[0] - start[0]) + " ticks in");
-					h.assertTrue(level.getGameTime() - bootsAt[0] <= 6, "and real flight started by itself on them alone");
+					// v0.18.11 (user): one boot and one gauntlet are enough, so it may well be before the boots are whole
+					h.assertTrue(level.getGameTime() - start[0] <= 46, "real flight started by itself " + (level.getGameTime() - start[0]) + " ticks in");
+					h.assertTrue(com.projecthero.mod.ironman.suit.SuitParts.jets(p) != null, "on the parts that are there");
 					h.assertTrue(MicroRepeaterCall.active(p) && !(p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem),
 							"mid-call: the rest are still on their way");
 					MicroRepeaterCall.forceSituation(p, null);

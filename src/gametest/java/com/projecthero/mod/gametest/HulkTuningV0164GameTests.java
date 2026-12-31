@@ -65,21 +65,12 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- health by rage
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_tuning_hp")
-	public void healthIsTwoBarsAtNoRageAndThreeAtFull(GameTestHelper helper) {
+	public void healthIsFiveHundredAtAnyRage(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, new Vec3(2.5, 2.0, 2.5));
-		Hulk.setRage(p, 0.0f);
-		helper.assertTrue(Math.abs(p.getMaxHealth() - 50.0f) < 0.01f, "0 rage: 50 HP (2.5 bars), got " + p.getMaxHealth());
-		p.setHealth(25.0f); // half
-		Hulk.setRage(p, 100.0f);
-		helper.assertTrue(Math.abs(p.getMaxHealth() - 70.0f) < 0.01f, "100 rage: 70 HP (3.5 bars), got " + p.getMaxHealth());
-		helper.assertTrue(Math.abs(p.getHealth() - 35.0f) < 0.01f, "his health keeps its share (half of 70), got " + p.getHealth());
-		Hulk.setRage(p, 50.0f);
-		helper.assertTrue(Math.abs(p.getMaxHealth() - 60.0f) < 0.01f, "smoothly in between, got " + p.getMaxHealth());
-		p.setHealth(0.5f);
-		Hulk.setRage(p, 0.0f);
-		helper.assertTrue(p.isAlive() && p.getHealth() >= 1.0f - 1.0e-4f, "a falling max never kills him, health " + p.getHealth());
-		helper.assertTrue(Math.abs(HulkConfig.healthBonusForRage(0.0f) - 30.0) < 1.0e-9
-				&& Math.abs(HulkConfig.healthBonusForRage(100.0f) - 50.0) < 1.0e-9, "the bonus runs 30 -> 50");
+		for (float rage : new float[] { 0.0f, 50.0f, 100.0f, 200.0f }) {
+			Hulk.setRage(p, rage);
+			helper.assertTrue(Math.abs(p.getMaxHealth() - 500.0f) < 0.01f, rage + " rage: 500 HP, got " + p.getMaxHealth());
+		}
 		Hulk.revoke(p);
 		helper.assertTrue(Math.abs(p.getMaxHealth() - 20.0f) < 0.01f, "and it all goes when the power does");
 		helper.succeed();
@@ -88,7 +79,7 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- the damage nerf
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "hulk_tuning_m1")
-	public void punchIsFifteenAtNoRageAndTwentyFiveAtFull(GameTestHelper helper) {
+	public void punchIsFifteenAtNoRageAndTwoAndAHalfTimesThatAtFull(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, new Vec3(2.5, 2.0, 2.5));
 		Hulk.setRage(p, 0.0f);
 		float m1 = (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
@@ -101,7 +92,7 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 		Hulk.setRage(p, 100.0f);
 		Pig b = pig(helper, p.position().add(-2.0, 0, 0), 200.0);
 		helper.assertFalse(HulkDamage.allowDamage(b, p.damageSources().playerAttack(p), m1), "100 rage: re-applied bigger");
-		helper.assertTrue(Math.abs((200.0f - b.getHealth()) - 25.0f) < 0.01f, "100 rage: 25 damage, got " + (200.0f - b.getHealth()));
+		helper.assertTrue(Math.abs((200.0f - b.getHealth()) - 37.5f) < 0.01f, "100 rage: 37.5 damage, got " + (200.0f - b.getHealth()));
 		a.discard();
 		b.discard();
 		Hulk.revoke(p);
@@ -116,12 +107,12 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(c.gammaBurstDamage - 30.0f * HulkConfig.DAMAGE_NERF) < 1.0e-4f, "Gamma Burst 30 -> 22.5");
 		helper.assertTrue(Math.abs(c.clapDamage - 12.0f * HulkConfig.DAMAGE_NERF) < 1.0e-4f, "Thunderclap 12 -> 9");
 		helper.assertTrue(Math.abs(HulkConfig.gladiator().axeCleaveDamage - 34.0f * HulkConfig.DAMAGE_NERF) < 1.0e-4f, "Axe Cleave 34 -> 25.5");
-		// and on the same rage curve: a Super Punch at 100 rage is 21 x 5/3 = 35
+		// and on the same rage curve: a Super Punch at 100 rage is 21 x 2.5 = 52.5
 		ServerPlayer p = hulk(helper, new Vec3(2.5, 2.0, 2.5));
 		Hulk.setRage(p, 100.0f);
 		Pig pig = pig(helper, p.position().add(2.0, 0, 0), 200.0);
 		helper.assertFalse(HulkDamage.allowDamage(pig, p.damageSources().playerAttack(p), c.superPunchDamage), "re-applied bigger");
-		helper.assertTrue(Math.abs((200.0f - pig.getHealth()) - 35.0f) < 0.01f, "Super Punch at 100 rage: 35, got " + (200.0f - pig.getHealth()));
+		helper.assertTrue(Math.abs((200.0f - pig.getHealth()) - 52.5f) < 0.01f, "Super Punch at 100 rage: 52.5, got " + (200.0f - pig.getHealth()));
 		pig.discard();
 		Hulk.revoke(p);
 		helper.succeed();
@@ -216,7 +207,7 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 		helper.assertTrue(WorldBreaker.shout(p) >= 1, "the title goes out to everyone near (himself included)");
 		Hulk.setRage(p, 100.0f);
 		WorldBreaker.activate(p);
-		helper.assertTrue(Math.abs(p.getMaxHealth() - 70.0f) < 0.01f, "World Breaker: 3.5 bars, got " + p.getMaxHealth());
+		helper.assertTrue(Math.abs(p.getMaxHealth() - 500.0f) < 0.01f, "World Breaker: still 500, got " + p.getMaxHealth());
 		Hulk.revoke(p);
 		helper.succeed();
 	}

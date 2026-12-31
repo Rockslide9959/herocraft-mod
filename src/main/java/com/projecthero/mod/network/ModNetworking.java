@@ -126,6 +126,7 @@ public final class ModNetworking {
 
 		// v0.18.11: Apply on the Lantern suit screen's Customize tab
 		PayloadTypeRegistry.playC2S().register(GreenLanternLookPayload.TYPE, GreenLanternLookPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(SentryHoldPayload.TYPE, SentryHoldPayload.CODEC); // v0.18.11
 		ServerPlayNetworking.registerGlobalReceiver(GreenLanternLookPayload.TYPE, (payload, context) -> {
 			if (!com.projecthero.mod.hero.PowerSuppression.refuse(context.player())) {
 				com.projecthero.mod.greenlantern.GreenLanternSuit.applyLook(context.player(), payload.look());
@@ -532,6 +533,11 @@ public final class ModNetworking {
 		// Mark 7 weapon wheel: the player picked which ability slot 3 (X) fires, or toggled entity glow.
 		ServerPlayNetworking.registerGlobalReceiver(AttacheFoldPayload.TYPE, (payload, context) ->
 				com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldFromInventory(context.player(), payload.slot()));
+		ServerPlayNetworking.registerGlobalReceiver(SentryHoldPayload.TYPE, (payload, context) -> { // v0.18.11
+			if (context.player().level().getEntity(payload.suit()) instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.isOwner(context.player())) {
+				s.power().release(context.player());
+			}
+		});
 		ServerPlayNetworking.registerGlobalReceiver(IronManWeaponWheelPayload.TYPE, (payload, context) ->
 				IronManWeaponWheelPayload.handleServer(context.player(), payload.ability()));
 

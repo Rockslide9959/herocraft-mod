@@ -182,7 +182,7 @@ public final class ExtremisSuitUp {
 
 	/** Are his jacket, sleeves and trousers pressed flat onto him (the inner suit is out, or the armour half on)? */
 	public static boolean pressed(Player p) {
-		return p instanceof AbstractClientPlayer a && !p.isInvisible() && !p.isSpectator() && (active(p) || UndersheathView.shown(a, partial()) > 0f)
+		return p instanceof AbstractClientPlayer a && !p.isInvisible() && !p.isSpectator() && (active(p) || com.projecthero.mod.client.ironman.PlateFlight.touches(p) || UndersheathView.shown(a, partial()) > 0f)
 				&& PressedSkins.of(a.getSkin().texture()) != null;
 	}
 

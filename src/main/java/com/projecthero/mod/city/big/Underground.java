@@ -3,12 +3,15 @@ package com.projecthero.mod.city.big;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.city.metro.MetroContent;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.RailShape;
 
 /**
@@ -27,6 +30,11 @@ public final class Underground {
 	private static final BlockState AIR = Kit.AIR;
 
 	private Underground() {
+	}
+
+	/** The gravel between the rails of one of the two metro lines. */
+	static int metroFloor(CityPlan p, boolean alongX) {
+		return p.minLevel() - METRO - (alongX ? 0 : DEEPER);
 	}
 
 	static int lowest(CityPlan p) {
@@ -279,13 +287,18 @@ public final class Underground {
 		int a0 = Math.max(from, x ? c.u0 : c.v0);
 		int a1 = Math.min(to, (x ? c.u0 : c.v0) + 15);
 		for (int a = a0; a <= a1; a++) {
-			boolean power = Math.floorMod(a, 7) == 0 || a == from || a == to;
+			boolean trains = CityLook.since(CityLook.TRAINS);
+			boolean power = !trains && (Math.floorMod(a, 7) == 0 || a == from || a == to);
 			if (power) {
 				r.set(a, 2, f, Blocks.REDSTONE_BLOCK.defaultBlockState());
 			}
 			r.set(a, 2, f + 1, power ? Blocks.POWERED_RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE_STRAIGHT, shape).setValue(BlockStateProperties.POWERED, true)
 					: Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape));
 			r.set(a, -2, f, (Math.floorMod(a, 2) == 0 ? Blocks.SPRUCE_PLANKS : Blocks.GRAVEL).defaultBlockState());
+			if (trains) {
+				r.set(a, 2, f, (Math.floorMod(a, 2) == 0 ? Blocks.SPRUCE_PLANKS : Blocks.GRAVEL).defaultBlockState());
+				r.set(a, -2, f + 1, Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape));
+			}
 			if (Math.floorMod(a, 10) == 5) {
 				r.set(a, 0, f + 5, Kit.facing(Blocks.END_ROD, Direction.DOWN));
 			}
@@ -306,11 +319,11 @@ public final class Underground {
 		return out;
 	}
 
-	/** A metro train standing at a platform: its middle, on the platform beside it, and which way it stands. */
+	/** A platform where a train stops: at its doors, further back on the platform, and which way the train stands. */
 	public record Train(BlockPos aisle, BlockPos platform, Direction along) {
 	}
 
-	/** The trains that stand in the stations (every other one), in the world. */
+	/** The first platform of every station, in the world. */
 	public static List<Train> trains(CityPlan p) {
 		List<Train> out = new ArrayList<>();
 		int m = p.n / 2;
@@ -321,11 +334,9 @@ public final class Underground {
 			int mid = x ? p.laneV[m] : p.laneU[m];
 			int f = x ? f1 : f1 - DEEPER;
 			for (int i = 0; i < stops.length; i++) {
-				if (Math.floorMod(i + (x ? 0 : 1), 2) == 0) {
-					int a = stops[i];
-					out.add(new Train(new BlockPos(p.cx + (x ? a : mid - 2), f + 2, p.cz + (x ? mid - 2 : a)), new BlockPos(p.cx + (x ? a : mid - 6), f + 2, p.cz + (x ? mid - 6 : a)),
-							x ? Direction.EAST : Direction.SOUTH));
-				}
+				int a = stops[i];
+				out.add(new Train(new BlockPos(p.cx + (x ? a + 2 : mid - 5), f + 2, p.cz + (x ? mid - 5 : a + 2)), new BlockPos(p.cx + (x ? a + 2 : mid - 7), f + 2, p.cz + (x ? mid - 7 : a + 2)),
+						x ? Direction.EAST : Direction.SOUTH));
 			}
 		}
 		return out;
@@ -357,6 +368,15 @@ public final class Underground {
 			r.fill(a, -5, f + 7, a + 1, -5, f + 7, Blocks.SEA_LANTERN);
 			r.fill(a, 5, f + 7, a + 1, 5, f + 7, Blocks.SEA_LANTERN);
 		}
+		if (CityLook.since(CityLook.TRAINS)) {
+			for (int a = a1 + 1; a <= a2 - 1; a += 3) { // a good deal brighter than it was
+				for (int s : new int[] {-8, -5, 0, 5, 8}) {
+					r.fill(a, s, f + 7, a + 1, s, f + 7, Blocks.SEA_LANTERN);
+				}
+			}
+			fittings(r, at, f);
+			return;
+		}
 		if (Math.floorMod(n, 2) == 0) { // a train stands at the other platform
 			int t1 = at - 13;
 			int t2 = at + 13;
@@ -376,6 +396,26 @@ public final class Underground {
 			}
 		}
 		r.c.spot(Model.Mark.CART, r.x ? at + 3 : r.mid + 2, f + 1, r.x ? r.mid + 2 : at + 3, -1);
+	}
+
+	/** What a station needs for its trains: gates along the platforms (open at both ends, for the tunnel), ticket machines, boards and maps. */
+	private static void fittings(Rail r, int at, int f) {
+		for (int s = -1; s <= 1; s += 2) {
+			Direction out = r.x ? s > 0 ? Direction.SOUTH : Direction.NORTH : s > 0 ? Direction.EAST : Direction.WEST;
+			Direction in = out.getOpposite();
+			r.fill(at - STATION + 2, s * 4, f + 2, at + STATION - 2, s * 4, f + 2, Kit.facing(MetroContent.GATE, in));
+			r.fill(at - STATION, s * 5, f + 1, at + STATION, s * 5, f + 1, Blocks.SMOOTH_STONE);
+			for (int a : new int[] {-5, 3}) {
+				r.set(at + a, s * WIDE, f + 2, Kit.facing(MetroContent.TICKET_MACHINE, in));
+				r.set(at + a, s * WIDE, f + 3, Kit.facing(MetroContent.TICKET_MACHINE, in).setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
+			}
+			for (int a : new int[] {-9, 9}) {
+				r.set(at + a, s * 6, f + 5, Kit.facing(MetroContent.BOARD, r.x ? Direction.EAST : Direction.SOUTH));
+			}
+			for (int a : new int[] {-13, 11}) {
+				r.set(at + a, s * WIDE, f + 3, Kit.facing(MetroContent.MAP, in));
+			}
+		}
 	}
 
 	/** Stairs from the upper line's platform down to the lower one, where the two cross. */

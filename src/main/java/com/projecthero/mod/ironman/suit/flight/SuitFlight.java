@@ -179,7 +179,7 @@ public final class SuitFlight {
 		}
 		Vec3 way = r.at(b.aim).subtract(at);
 		double far = way.length(), top = Math.min(0.45, Math.max(0.03 + 0.035 * gone, hullVel.length()));
-		Vec3 want = far < 0.3 ? Vec3.ZERO : way.scale(Math.min(top, far * 0.5) / far);
+		Vec3 want = stays || far < 0.3 ? Vec3.ZERO : way.scale(Math.min(top, far * 0.5) / far);
 		Vec3 dv = want.subtract(hullVel);
 		hullVel = dv.length() > 0.05 ? hullVel.add(dv.scale(0.05 / dv.length())) : want;
 		body.hot = air.hot;
@@ -219,6 +219,42 @@ public final class SuitFlight {
 		return this;
 	}
 
+	/** v0.18.11 (user): it comes apart where it stands, all of it, before the first part leaves. */
+	private boolean stays;
+	/** The tick the last part let go at, and how many had let go before each. */
+	private int undoneAt = -1, offs;
+	private final int[] rank = new int[MicroRepeaterSchedule.COUNT];
+	/** The parts wait this long for each other once all are off; then they leave one after another. */
+	private static final int HANG_TICKS = 5;
+
+	/** The Mk XVI's plates: quicker on the way, and ({@code stay}) all off the suit before any leaves. */
+	public SuitFlight plates(boolean stay) {
+		pace = PLATE_PACE;
+		stays = stay;
+		return this;
+	}
+
+	private static final float PLATE_PACE = 1.5f;
+
+	/** Beside its place on the suit, waiting for the rest to come off. */
+	private Vec3 hang(FlightBody b) {
+		Part p = MicroRepeaterSchedule.PARTS[b.index];
+		Vec3 on = wearer != null ? place(wearer, p) : spot(p, yaw, 1), out = new Vec3(on.x - core.x, 0, on.z - core.z);
+		double far = out.length();
+		Vec3 at = hull.add(on).add(far < 0.05 ? Vec3.ZERO : out.scale(0.7 / far)).add(0, 0.12 + 0.07 * Math.sin((ticks + b.index * 7) * 0.22) + (on.y - core.y) * 0.25, 0);
+		Vec3 d = at.subtract(b.pos);
+		return d.length() > 0.22 ? d.normalize().scale(0.22) : d.scale(0.5);
+	}
+
+	private boolean leaves(FlightBody b) {
+		return stays ? undoneAt >= 0 && ticks >= undoneAt + HANG_TICKS + rank[b.index] : b.age > 9 + b.index % 4;
+	}
+
+	/** Is {@code p} on its last stretch, onto its place? */
+	public boolean docking(Part p) {
+		return bodies[p.ordinal()].state == FlightBody.DOCK;
+	}
+
 	/** Has every part let go of it? */
 	public boolean undone() {
 		return leaving.isEmpty();
@@ -232,6 +268,10 @@ public final class SuitFlight {
 		}
 		Vec3 out = at.subtract(centre);
 		b.pos = at;
+		rank[b.index] = offs++;
+		if (leaving.isEmpty()) {
+			undoneAt = ticks;
+		}
 		b.vel = (out.lengthSqr() < 1e-3 ? new Vec3(0, 0.12, 0) : out.normalize().scale(0.16 / b.mass).add(0, 0.08, 0)).add(hullVel);
 		b.to(FlightBody.BURST);
 	}
@@ -607,6 +647,10 @@ public final class SuitFlight {
 
 	private void step(FlightBody b, Entity player, Vec3 me) {
 		b.age++;
+		if (b.gliding) {
+			glide(b);
+			return;
+		}
 		if (!air.free(b.pos)) {
 			if (!air.loaded(b.pos.x, b.pos.z)) {
 				starved++;
@@ -630,10 +674,10 @@ public final class SuitFlight {
 		double push;
 		switch (b.state) {
 			case FlightBody.BURST -> {
-				if (b.age > 9 + b.index % 4) {
+				if (leaves(b)) {
 					b.to(FlightBody.FOLLOW);
 				}
-				want = b.vel.scale(0.9);
+				want = stays ? hang(b) : b.vel.scale(0.9);
 				push = 0.05;
 			}
 			case FlightBody.DOCK -> {
@@ -752,27 +796,53 @@ public final class SuitFlight {
 		join(b, "buried");
 	}
 
-	/** The last resort: a part that can get nowhere on its own turns up beside another one. Rare, logged and counted. */
-	private void join(FlightBody b, String why) {
-		FlightBody to = null;
+	/** Another part it could go on with from where that is, or null. */
+	private FlightBody company(FlightBody b) {
 		for (FlightBody o : bodies) {
-			if (o != b && o.state != FlightBody.LANDED && o.lost == 0 && air.free(o.pos)) {
-				to = o;
-				break;
+			if (o != b && o.state != FlightBody.LANDED && o.lost == 0 && !o.gliding && air.free(o.pos)) {
+				return o;
 			}
 		}
+		return null;
+	}
+
+	/** One tick of the last resort: straight on through whatever is in the way, in plain sight, until it has open air and company again. */
+	private void glide(FlightBody b) {
+		FlightBody to = company(b);
+		Vec3 at = to != null ? to.pos : playerPos != null && air.free(playerPos) && landedAny() ? playerPos : null;
+		if (at == null) {
+			b.vel = Vec3.ZERO; // (it hangs where it is until there is a way)
+			return;
+		}
+		Vec3 d = at.subtract(b.pos);
+		double far = d.length();
+		if (air.free(b.pos) && (far < 0.9 || air.sweep(b.pos, at))) {
+			b.gliding = false;
+			b.lost = 0;
+			b.route = to != null ? to.route : plan.route;
+			b.aim = to != null ? to.aim : plan.route.size() - 1;
+			return;
+		}
+		b.vel = far < 1e-3 ? Vec3.ZERO : d.scale(Math.min(far, Math.max(0.45, far / 25)) / far);
+		b.pos = b.pos.add(b.vel);
+	}
+
+	/** The last resort: a part that can get nowhere on its own glides through to another one ({@link #glide}). Rare, logged and counted. */
+	private void join(FlightBody b, String why) {
+		FlightBody to = company(b);
 		Vec3 at = to != null ? to.pos : playerPos != null && air.free(playerPos) && landedAny() ? playerPos : null;
 		if (at == null) {
 			return;
 		}
 		safeguards++;
-		ProjectHeroMod.LOGGER.warn("suit flight: part {} {} at {} in {} (route point nearest {}) -- brought to {}", MicroRepeaterSchedule.PARTS[b.index], why, b.pos,
+		ProjectHeroMod.LOGGER.warn("suit flight: part {} {} at {} in {} (route point nearest {}) -- gliding to {}", MicroRepeaterSchedule.PARTS[b.index], why, b.pos,
 				level.getBlockState(BlockPos.containing(b.pos)), nearest(plan.route, b.pos), at);
-		b.pos = at;
 		b.vel = Vec3.ZERO;
 		b.lost = 0;
-		b.route = to != null ? to.route : plan.route;
-		b.aim = to != null ? to.aim : plan.route.size() - 1;
+		b.gliding = true;
+		if (b.state == FlightBody.ORBIT || b.state == FlightBody.DOCK) {
+			b.to(FlightBody.FOLLOW);
+		}
 	}
 
 	private boolean landedAny() {
@@ -874,6 +944,9 @@ public final class SuitFlight {
 				b.aim++;
 				continue;
 			}
+			if (d < 1.1 && !outOfTheDoorway(b, r.at(b.aim + 1))) {
+				return Vec3.ZERO;
+			}
 			if (r.is(b.aim + 1, FlightRoute.BREAK) && d < 1.1 && !smash(b, r.at(b.aim + 1))) {
 				return Vec3.ZERO;
 			}
@@ -962,6 +1035,9 @@ public final class SuitFlight {
 		}
 		if (b.pos.distanceTo(to) < 0.02 && b.aim < r.size() - 1) {
 			Vec3 next = r.at(b.aim + 1);
+			if (!outOfTheDoorway(b, next)) {
+				return Vec3.ZERO;
+			}
 			if (r.is(b.aim + 1, FlightRoute.BREAK) && !smash(b, next)) {
 				return Vec3.ZERO;
 			}
@@ -1129,8 +1205,11 @@ public final class SuitFlight {
 
 	/** Break (or open) what a body at {@code p} would touch. True when nothing is in the way there any more. */
 	private boolean smash(FlightBody b, Vec3 p) {
-		if (b.pos.distanceTo(p) > 1.7 || air.sweep(b.pos, p)) { // (a door stands at the edge of its block: the middle is free)
-			return true; // (or not there yet)
+		if (b.pos.distanceTo(p) > 1.7) {
+			return true; // (not there yet)
+		}
+		if (air.sweep(b.pos, p)) { // (a door stands at the edge of its block: there is room in front of it, and no way on)
+			return openDoors(b, p, false);
 		}
 		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
 			if (air.brittle(at.getX(), at.getY(), at.getZ()) && !smash(b, at.immutable())) {
@@ -1138,6 +1217,22 @@ public final class SuitFlight {
 			}
 		}
 		return true;
+	}
+
+	/** The shut doors in the blocks a body at {@code p} is in: opened, whichever edge they stand at. False while one isn't yet. */
+	private boolean openDoors(FlightBody b, Vec3 p, boolean traps) {
+		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
+			BlockState s = level.getBlockState(at);
+			if (SoftBlocks.opens(s) && (traps || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) && !smash(b, at.immutable())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** It is in a doorway already, in front of the shut door, and has to go through it: that is opened. False while it isn't yet. */
+	private boolean outOfTheDoorway(FlightBody b, Vec3 next) {
+		return !whole || b.pos.distanceTo(next) > 1.7 || air.sweep(b.pos, next) || openDoors(b, b.pos, true);
 	}
 
 	private boolean smash(FlightBody b, BlockPos at) {
@@ -1159,7 +1254,11 @@ public final class SuitFlight {
 			who = level.getServer().getPlayerList().getPlayer(who.getUUID()); // (a new one after a respawn)
 		}
 		if (who == null || !SoftBlocks.clear(level, who, at, through(at, b.pos))) {
-			plan.smash = false; // it is protected: find a way that breaks nothing
+			if (door && whole) {
+				plan.hinges = false;
+			} else {
+				plan.smash = false; // it is protected: find a way that breaks nothing
+			}
 			FlightRoute r = b.route;
 			if (r == plan.route) {
 				plan.blocked(Math.max(0, r.is(b.aim, FlightRoute.BREAK) ? b.aim - 1 : b.aim));

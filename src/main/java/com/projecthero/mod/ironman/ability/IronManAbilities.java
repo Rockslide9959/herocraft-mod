@@ -473,7 +473,7 @@ public final class IronManAbilities {
 		if (windupAt == 0L) {
 			return;
 		}
-		if (!IronManArmor.hasChestplate(player, suit.id())) {
+		if (!lit(player, suit.id())) {
 			TonyStark.state(player).repulsorWindupAt = 0L;
 			return;
 		}
@@ -506,7 +506,7 @@ public final class IronManAbilities {
 		if (s.chargeStartTick == 0L) {
 			return;
 		}
-		if (!IronManArmor.hasChestplate(player, suit.id())) {
+		if (!lit(player, suit.id())) {
 			s.chargeStartTick = 0L;
 			s.chargeReadyPinged = false;
 			return;
@@ -666,7 +666,7 @@ public final class IronManAbilities {
 		}
 		long now = player.level().getGameTime();
 		String suitId = suit.id();
-		if (!IronManArmor.hasChestplate(player, suitId)
+		if (!lit(player, suitId)
 				|| !IronManEnergy.spend(player, suitId, BARRIER_ENERGY_PER_TICK * suit.energyCostMultiplier())) {
 			TonyStark.state(player).barrierHeld = false;
 			triggerCooldown(player, suitId, REPULSOR_BARRIER, BARRIER_COOLDOWN_TICKS);
@@ -949,7 +949,7 @@ public final class IronManAbilities {
 		}
 		String suitId = suit.id();
 		float perTick = unibeamTotalEnergy(suit) / (float) suit.unibeamChannelTicks();
-		if (now >= unibeamUntil || !IronManArmor.hasChestplate(player, suitId)
+		if (now >= unibeamUntil || !lit(player, suitId)
 				|| !IronManEnergy.spend(player, suitId, perTick * suit.energyCostMultiplier())) {
 			// re-fetch after the spend (which swaps the attachment) before clearing the flag
 			TonyStark.state(player).unibeamUntil = 0L;
@@ -1097,10 +1097,10 @@ public final class IronManAbilities {
 		if (!s.flamethrowerHeld) {
 			return;
 		}
-		if (!IronManArmor.hasChestplate(player, suit.id())
+		if (!lit(player, suit.id())
 				|| !IronManEnergy.spend(player, suit.id(), suit.flamethrowerEnergyPerSecond() / 20f * suit.energyCostMultiplier())) {
 			TonyStark.state(player).flamethrowerHeld = false;
-			if (!IronManArmor.hasChestplate(player, suit.id())) {
+			if (!lit(player, suit.id())) {
 				return;
 			}
 			noEnergy(player);
@@ -1677,7 +1677,7 @@ public final class IronManAbilities {
 		}
 		long now = player.level().getGameTime();
 		String suitId = suit.id();
-		if (now >= until || !IronManArmor.hasChestplate(player, suitId)) {
+		if (now >= until || !lit(player, suitId)) {
 			TonyStark.setWristLaserUntil(player, 0L);
 			// Firing the laser overloads the armour: everything offline for 15 s.
 			TonyStark.setOverloadUntil(player, now + OVERLOAD_TICKS);
@@ -1748,8 +1748,14 @@ public final class IronManAbilities {
 		return right.normalize();
 	}
 
+	/** Does the suit power its moves: its chest piece is on -- or it comes in parts, then {@code SuitParts} has asked for the right ones. */
+	private static boolean lit(ServerPlayer player, String suitId) {
+		return IronManArmor.hasChestplate(player, suitId) || com.projecthero.mod.ironman.suit.SuitParts.covers(suitId)
+				&& suitId.equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(player));
+	}
+
 	private static boolean requireChest(ServerPlayer player, IronManSuit suit) {
-		if (IronManArmor.hasChestplate(player, suit.id())) {
+		if (lit(player, suit.id())) {
 			return true;
 		}
 		player.displayClientMessage(Component.translatable("message.projecthero.ironman.need_chest"), true);

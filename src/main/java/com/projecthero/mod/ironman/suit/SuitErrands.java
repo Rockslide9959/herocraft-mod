@@ -241,11 +241,13 @@ public final class SuitErrands {
 			return no(p, "wrecked", s.suitId());
 		}
 		float cost = cost(p, duty, s.blockPosition());
-		if (!s.powered() || s.reactorCharge() < IronManEnergy.capacity(s.suitId()) * cost) {
+		if (!s.powered() && !s.canWake() || s.reactorCharge() < IronManEnergy.capacity(s.suitId()) * cost) {
 			return no(p, "low_charge", s.suitId());
 		}
 		if (duty == null) {
-			s.callTo(p, cost);
+			if (!MicroRepeaterCall.plates(p, s)) {
+				s.callTo(p, cost);
+			}
 		} else {
 			s.giveDuty(duty, cost);
 		}
@@ -263,6 +265,9 @@ public final class SuitErrands {
 		float cost = cost(p, duty, pos);
 		if (be.suitEnergy() < IronManEnergy.capacity(suitId) * cost) {
 			return no(p, "low_charge", suitId);
+		}
+		if (duty == null && MicroRepeaterSchedule.plates(suitId) && MicroRepeaterCall.applies(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId), be)) {
+			return MicroRepeaterCall.start(p, IronManSuits.byId(suitId), be); // v0.18.11 (user): steps off its platform and comes apart there
 		}
 		IronManSentryEntity s = LegionCalls.offRack(p, level, pos, suitId, cost);
 		if (s == null) {

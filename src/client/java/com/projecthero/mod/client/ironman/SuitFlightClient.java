@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
 public final class SuitFlightClient {
 	/** Played back this many ticks late (enough to always have the next answer in hand). */
 	private static final double LATE = 1.4;
-	private static final int KEEP = 6;
+	private static final int KEEP = 12;
 	private static final Map<Integer, Flight> FLIGHTS = new HashMap<>();
 	private static int clock;
 
@@ -201,6 +201,11 @@ public final class SuitFlightClient {
 			return gap[i] == null || s >= 9f ? at : at.add(gap[i].scale(1f - Mth.smoothstep(s / 9f)));
 		}
 
+		/** The Mk XVI: no sparks (user). */
+		private boolean plates() {
+			return MicroRepeaterSchedule.plates(last[0].suitId());
+		}
+
 		private void letGo(int i) {
 			on[i] = false;
 			left[i] = clock;
@@ -209,7 +214,7 @@ public final class SuitFlightClient {
 			out = out.lengthSqr() < 1e-3 ? new Vec3(0, 1, 0) : out.normalize();
 			giveVel = giveVel.subtract(out.scale(i == Part.CHEST.ordinal() || i == Part.BACK.ordinal() ? 0.07 : 0.045));
 			spin[i] += (i % 2 == 0 ? 1 : -1) * (0.3f + 0.2f * level.random.nextFloat());
-			for (int k = 0; k < 5; k++) {
+			for (int k = 0; k < 5 && !plates(); k++) {
 				level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, out.x * 0.15 + level.random.nextGaussian() * 0.1,
 						out.y * 0.15 + level.random.nextGaussian() * 0.1, out.z * 0.15 + level.random.nextGaussian() * 0.1);
 			}
@@ -221,7 +226,7 @@ public final class SuitFlightClient {
 		}
 
 		/** Where the server flew it. */
-		private Vec3 flown(int i, float partial) {
+		Vec3 flown(int i, float partial) {
 			double t = time(partial);
 			SuitFlightPayload b = last[0];
 			for (int k = 0; k < have; k++) {
@@ -308,7 +313,7 @@ public final class SuitFlightClient {
 		private void knocked(int i, Vec3 at) {
 			ClientLevel level = Minecraft.getInstance().level;
 			spin[i] += (i % 2 == 0 ? 1 : -1) * (0.75f + 0.25f * level.random.nextFloat());
-			for (int k = 0; k < 7; k++) {
+			for (int k = 0; k < 7 && !plates(); k++) {
 				level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, level.random.nextGaussian() * 0.25, level.random.nextGaussian() * 0.25,
 						level.random.nextGaussian() * 0.25);
 			}

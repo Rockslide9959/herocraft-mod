@@ -229,7 +229,7 @@ public final class EraThreeCall {
 	}
 
 	private static boolean canCatch(ServerPlayer p, Parked s) {
-		return s.sentry() != null && !SentryLend.fetchable(s.sentry()) && !heavy(s.suitId()) && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
+		return s.sentry() != null && !s.sentry().off() && !SentryLend.fetchable(s.sentry()) && !heavy(s.suitId()) && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
 				&& com.projecthero.mod.ironman.entity.SentryCatch.inTime(p, s.distance());
 	}
 
@@ -245,6 +245,9 @@ public final class EraThreeCall {
 	/** Falling: the first suit that can be there in time dives after them; with none, the usual call, and a line that says so. */
 	private static void callFalling(ServerPlayer p, List<Parked> out) {
 		for (Parked s : out) {
+			if (s.sentry() != null && MicroRepeaterCall.plates(p, s.sentry())) {
+				return; // (its boots and gauntlets come first, faster than any whole suit)
+			}
 			if (canCatch(p, s)) {
 				s.sentry().callTo(p, EraThree.callCost(s.distance()));
 				say(p, ChatFormatting.GOLD, "catching", name(s.suitId()));
@@ -311,7 +314,7 @@ public final class EraThreeCall {
 		Parked best = null;
 		var orders = com.projecthero.mod.ironman.data.SuitOrders.of(p);
 		for (Parked s : parked(p)) {
-			if (heavy(s.suitId()) || !orders.emergency(s.suitId()) || s.sentry() != null && (SentryLend.fetchable(s.sentry()) || refusal(s.sentry(), s.distance()) != null
+			if (heavy(s.suitId()) || !orders.emergency(s.suitId()) || s.sentry() != null && (s.sentry().off() || SentryLend.fetchable(s.sentry()) || refusal(s.sentry(), s.distance()) != null
 					|| com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.sentry().position()))) {
 				continue;
 			}
@@ -359,16 +362,16 @@ public final class EraThreeCall {
 			return "wrecked";
 		}
 		if (!EraThree.standing(s.suitId())) {
-			return s.powered() ? null : "low_charge"; // (these don't refill while parked, so a low one still comes, on what it has)
+			return s.powered() || s.canWake() ? null : "low_charge"; // (a low one still comes, on what it has)
 		}
 		float share = s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId()));
-		return !s.powered() || share < EraThree.callCost(distance) ? "low_charge" : null;
+		return !s.powered() && !s.canWake() || share < EraThree.callCost(distance) ? "low_charge" : null;
 	}
 
 	/** Can't this suit come off whoever has it and to {@code p} (then a line has said why)? */
 	public static boolean refuses(ServerPlayer p, IronManSentryEntity s) {
 		double distance = s.position().distanceTo(p.position());
-		boolean parts = com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(s.suitId());
+		boolean parts = MicroRepeaterCall.may(p, s.suitId()) && MicroRepeaterCall.callable(s.suitId());
 		String why = refusal(s, distance);
 		if (parts && s.integrity() > 0f) {
 			if (MicroRepeaterCall.refuseLowPower(p, s.suit(), s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())), distance)) {
@@ -378,8 +381,7 @@ public final class EraThreeCall {
 			sayRefusal(p, why, s.suitId(), distance);
 			return true;
 		}
-		if (parts ? com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedIn(p, s.position(), s.position())
-				: com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.position())) {
+		if (parts && com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedIn(p, s.position(), s.position())) { // (a whole suit always gets out in the end)
 			shutIn(p, s.suitId());
 			return true;
 		}
@@ -417,14 +419,13 @@ public final class EraThreeCall {
 				sayRefusal(p, why, s.suitId(), s.distance());
 				return;
 			}
+			if (MicroRepeaterCall.plates(p, s.sentry())) {
+				return; // v0.18.11 (user): the Mk XVI comes apart where it stands
+			}
 			if (heavy(s.suitId())) {
 				ticket(p.serverLevel(), s.pos());
 				TRIPS.put(p.getUUID(), new Trip(s.id(), s.suitId(), s.pos(), s.distance(), p.level().getGameTime()));
 				say(p, ChatFormatting.AQUA, "coming_far", name(s.suitId()));
-				return;
-			}
-			if (com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.sentry().position())) {
-				shutIn(p, s.suitId());
 				return;
 			}
 			s.sentry().callTo(p, EraThree.callCost(s.distance()));

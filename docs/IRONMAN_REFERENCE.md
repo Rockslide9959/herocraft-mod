@@ -3918,15 +3918,14 @@ is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
 **Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the front-opens walk-out, v0.18.11); it
 stays powered (eyes / reactor lit by the renderer while powered, a light block) and runs `tickCenturion` instead of the shared idle:
 * **Stay** (`REGULAR`): holds its spot, shoots the nearest visible hostile within 20 of itself.
-* **Follow**: the shared follow (walk / fly / teleport) and fights: whoever hurt the owner lately, else what the owner attacked
-  (`getLastHurtMob`), else the hostile nearest the owner within 16.
-* **Defense** (`DEFENSIVE`): the same targets; within 12 of the owner it walks to the spot 1.6 blocks off the owner on the threat's side
-  (body-blocking, `blockSpot`), else follows.
+* **Defense** (`DEFENSIVE`): the shared follow, and fights: whoever hurt the owner lately, else what the owner attacked
+  (`getLastHurtMob`), else the hostile nearest the owner within 16; it stands in front of the owner (`blockSpot`).
+* v0.18.11: Follow is gone, and both modes changed: see "Standing suits" at the end.
 * Guns: a Repulsor Blast (17, credited to the owner, drawn as the sentry's repulsor beam) every 1.5 s, a full Pulse Bolt every 4 s at
   a target past 8 blocks, a punch up close. Never the owner / squad / pets (`HeroTargets.isHostile` + `AbilityHelpers.hurt`). No
   auto-defend switching for the Centurion (the owner picks). The boss threat table is not used (it does not fit a player-owned
   sentry).
-* **Controls (my picks)** (v0.18.11: this moved to **H** and has no 64-block limit any more -- see "The H key" at the end): Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
+* **Controls (my picks)** (v0.18.11: this moved to **H** and has no 64-block limit any more -- see "The H key" at the end): Sneak + right-click the suit switches Stay <-> Defense (the shared control); plain right-click walks
   you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
   64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you step back into it, further it switches
   to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
@@ -5396,7 +5395,7 @@ There is no time limit and no cooldown. The way back, for any Mark, off a friend
 you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
   catch a fall goes first). `recall` -> `standReady` -> `EraThreeCall.bring`, or `partsToOwner` with Micro-Repeaters. Too little charge or shut in
-  (`EraThreeCall.refuses`): a line says so and it stays on them. Hold H lists it with the others.
+  (`EraThreeCall.refuses`): a line says so and it stays on them. The Armour menu (N) lists it with the others.
 - **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
   true, a second quick tap of Shift + H opens the power selector out of a suit, and a stacked Symbiote waits for the key.
@@ -5661,14 +5660,28 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |
-| No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
+| No suit on, something to call or put on | with the Extremis inner suit out the Mk XVI; else the suit parked last comes, or a carried one goes on | 0.5 s: power selector | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
 | No suit on, nothing to call | power selector | power selector | power selector |
 | In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters). Nobody there: a line, it stays on |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
 
+**N is all the other suits** (v0.18.11, user 2026-12-31: "H is the suit on your body, N is all your other suits"):
+
+| Situation | Tap N | Hold N | Shift + N |
+|---|---|---|---|
+| No suit on, with Extremis | inner suit out / in | Armour menu | Stark Gear |
+| No suit on, without | Armour menu (on the press) | the same | Stark Gear |
+| In a suit | Armour menu (on the press) | the same | Stark Gear |
+
+* The Armour menu (`SuitMenuOrders.open` -> `SuitStatus.rows` -> `IronManSuitCallScreen`) lists every suit of theirs and works from the rows alone. `SuitSummon` is the one
+  place that says whether a suit can come or go home, why not (`screen.projecthero.suit_call.why.*`), and does it. A new way for a suit to travel goes in there.
+* **Send all home** (Extremis only): every suit that is out, not the worn one nor carried ones; names the ones without a free Suit Platform in the chat.
+* Armour Split: tap H calls the armour back early. A cut link: H is the usual order again, N still opens the menu when held.
+* A selected mutation keeps N and Shift + N. Tests: `IronManHNKeysGameTests`.
+
 **From any distance** (user: "make the mark 6 to 9 come from any distance too please"): every suit from the Mk VI on comes by the one call,
-`EraThreeCall`: the suit parked last by `StarkSentryRegistry`, its land loaded, the whole way by `SuitFlight`, then `SentryFlyOn`. Hold H lists
-them all with distances. In another dimension it says so. A Mk VI-IX pays the same charge for the trip but is only refused when it is dark or
+`EraThreeCall`: the suit parked last by `StarkSentryRegistry`, its land loaded, the whole way by `SuitFlight`, then `SentryFlyOn`. The Armour
+menu (N) lists them all with distances. In another dimension it says so. A Mk VI-IX pays the same charge for the trip but is only refused when it is dark or
 at 0 integrity, because it does not refill while parked. Micro-Repeaters still bring what they can in pieces.
 
 **Who gets H when several things want it** (first match wins):
@@ -5868,7 +5881,7 @@ second Legion) with the most charge and integrity, from any distance in the dime
 
 ### Mk XIII Starbound: called through dimensions (v0.18.11, user)
 
-Hold H with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
+Press N with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
 (`SOURCE_ABROAD` -> `suit/StarboundCall`). Parked or whole on a Suit Platform. With only this one to call, a tap on H opens the list, so the price
 is always seen first. One in this dimension goes before it. Every other Mark still can't cross.
 
@@ -6058,3 +6071,30 @@ User: "they all have diamond level armour. Mark 1-8 should have resistance 1 (20
 Everything as built, with the numbers: `docs/EXTREMIS_PLAN.md`. Code: `ability/era1/{EraFourExtremis,ExtremisArsenal,MachineHack}`, `ironman/extremis/*`, `client/ironman/{UndersheathLayer,ExtremisSceneFx}`.
 N belongs to a Tony Stark with the virus: tap = inner suit, hold = the Mk XVI to him or back. Shift+N stays Stark Gear.
 The look of the inner suit and of the plates flying on is a stand-in until the user has approved one (`UndersheathLayer.Look`).
+
+## Standing suits: hits, Stay, Defense, powered down (v0.18.11, user)
+
+All of it in `ironman/entity`: `IronManSentryEntity`, `SentryBody`, `SentryGuard`, `SentryPower`; client `SentryHoldClient`.
+
+* **Hits.** Mobs, bosses and most attacks only know living things, and the suit is a plain entity. `SentryBody` is an invisible `LivingEntity` that stands where the suit
+  stands, belongs to its owner (`OwnableEntity`, so everything spares it like a pet) and passes every hit on to `IronManSentryEntity.hurt`. Server only, never saved, never sent,
+  there while the suit is idle, whole and not cloaked. Anything with an attacker counts in full, arrows and bullets too, with vanilla's half second between hits (a blast that
+  meets both the suit and its body counts once). The owner's own hits and their pets' never count; other players only with PvP on and never squad mates.
+  At 0 integrity it shuts down where it stands. Pets in suits and lent suits are as they were.
+* **Stay**: arms and head down, only its light; a target within its range that it can see (or whatever hits it) wakes it. The Starbound stands too and only rises for a target.
+* **Defense**: what hurts the owner, then what the owner fights, then hostiles near the owner. It stands between them, 45% of the way to the threat (1.6 to 6 blocks), on foot or
+  with a short flight. `SentryGuard` turns mobs that are after the owner on the suit for 8 s, and the same one again 5 s later. Bosses only through `BossThreat` (`draw`): the
+  suit counts 1.35 times its owner's threat for 8 of every 13 seconds.
+* **Follow is gone.** Old saves with it (mode 2, on the entity and on the chestplate) load as Defense.
+* **Powered down** (`off()`, saved): Shift + right-click held for 20 ticks. The server times it; the client's `SentryHoldPayload` says when it was let go, so a short press does
+  what it always did. It keeps its mode. Calling it, putting it on or giving it an order wakes it; rescues, catches and the Legion Command leave it alone.
+* **After a job: right there** (user, 2026-12-31: "just have it go back to being in sentry mode near wherever it was just then"). `SentryRest.near` finds the nearest safe open ground in sight
+  (no fluid, fire, doorway, one-wide gap or edge; down to 24 blocks below when in the air). Used off a friend or pet (`restNear`), after a Legion order or an Airstrike (`restHere`) and, as
+  `SentryDuty.here(mode)`, after a House Party, a fetch or a carry. In Defense it simply goes on with its owner. A saved place or a patrol is still gone back to, a suit off a rack for the
+  Legion or a party still racks itself, and "Fly home to charge" still brings a suit back to its spot. This replaces "goes back to its post / where it stood" anywhere above.
+* **Doors and never shut in.** A whole suit opens every shut door in its way, wood or iron, trapdoors and gates too (`SoftBlocks.opens`, `mayOpen`: where its owner may build), on foot
+  and in the air, and `FlightDoors` shuts them behind it. The planner counts such a door as 6 blocks of detour (`FlightGrid.HINGE`), so a real opening nearby still wins. Glass panes,
+  leaves, webs and plants as for the Micro-Repeater parts. When it has really looked and found no way (5 to 10 s), it hops: gone in a puff of its thrusters, back on the nearest free
+  spot by its owner (`openNear`, `hop`), once a call; the same home, back to its post and after a lend. Whole suits are never refused as shut in; loose parts still are.
+* **Charge**: every suit with modes stands on its real reactor (the Mk VI to IX were always full before). Empty to full in 360 s in Stay and Defense, 300 s powered down, nothing
+  in the air. A shot costs 0.3%, a second of flight 0.1%. No mode costs anything by itself.

@@ -31,9 +31,10 @@ import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 (user: "he presses N to put on the inner suit and then holds N to summon the crafted extremis armour"): N with the virus in him.
- * Tapped, the {@link Undersheath}; held, the Mk XVI comes from wherever it is, and held again it goes back where it came from. Its flight is
- * the one every called suit has ({@code EraThreeCall}), three times as fast ({@code IronManSentryEntity.pace}).
+ * v0.18.11 (user: "H is the suit on your body, N is all your other suits"): N with the virus in him. Tapped, the {@link Undersheath}; held, or
+ * pressed with a suit on, the Armour menu ({@code SuitMenuOrders}). With the inner suit out a tap of H brings the Mk XVI from wherever it is
+ * ({@link #tapH}), and Send home in the menu takes it back where it came from. Its flight is the one every called suit has
+ * ({@code EraThreeCall}), three times as fast ({@code IronManSentryEntity.pace}).
  */
 public final class ExtremisCall {
 	private static final String SUIT = Extremis.SUIT;
@@ -61,6 +62,13 @@ public final class ExtremisCall {
 	/** Ids and numbers only; cleared in {@code ServerStateReset}. */
 	private static final Map<UUID, Long> DOWN = new HashMap<>();
 	private static final Map<UUID, Split> SPLITS = new HashMap<>();
+	/** The armour is to go back as soon as the land there is loaded: where, how it stood, and since when. */
+	private record Leaving(BlockPos to, boolean rack, From from, long since) {
+	}
+
+	private static final Map<UUID, Leaving> LEAVING = new HashMap<>();
+	/** Land that isn't there after this long: it goes whole, the old way. */
+	private static final int LAND_TICKS = 200;
 	/** Suits on their way back into a container, and which. */
 	private static final Map<UUID, GlobalPos> BOXED = new HashMap<>();
 
@@ -74,10 +82,12 @@ public final class ExtremisCall {
 		DOWN.clear();
 		SPLITS.clear();
 		BOXED.clear();
+		LEAVING.clear();
 	}
 
 	static void forget(ServerPlayer p) {
 		DOWN.remove(p.getUUID());
+		LEAVING.remove(p.getUUID());
 		SPLITS.remove(p.getUUID()); // (it stays where it is, on guard beside where he was)
 	}
 
@@ -86,6 +96,10 @@ public final class ExtremisCall {
 	/** N, both edges, from {@code AbilityRouter}. */
 	public static void key(ServerPlayer p, boolean pressed) {
 		if (pressed) {
+			if (IronManArmor.wearingAnyIronMan(p)) {
+				hold(p); // (the inner suit is under it: there is no tap to wait for)
+				return;
+			}
 			DOWN.put(p.getUUID(), p.level().getGameTime());
 		} else if (DOWN.remove(p.getUUID()) != null) {
 			tap(p);
@@ -94,6 +108,7 @@ public final class ExtremisCall {
 
 	static void tick(ServerPlayer p) {
 		intoBoxes(p);
+		leave(p);
 		long now = p.level().getGameTime();
 		Long down = DOWN.get(p.getUUID());
 		if (down != null && now - down >= HOLD_TICKS) {
@@ -114,27 +129,80 @@ public final class ExtremisCall {
 	public static void tap(ServerPlayer p) {
 		if (!Extremis.active(p)) {
 			Extremis.say(p, "cut");
-		} else if (IronManArmor.wearingAnyIronMan(p)) {
-			Extremis.say(p, "under_suit");
-		} else {
+		} else if (!IronManArmor.wearingAnyIronMan(p)) {
 			Undersheath.set(p, !Undersheath.out(p));
+			com.projecthero.mod.ironman.ability.IronManHKey.refresh(p); // H may be the Mk XVI's from now on
 		}
 	}
 
-	/** The armour to him, or back. */
+	/** The Armour menu, also with the link cut. */
 	public static void hold(ServerPlayer p) {
-		if (!Extremis.active(p)) {
-			Extremis.say(p, "cut");
-		} else if (SPLITS.containsKey(p.getUUID())) {
+		com.projecthero.mod.ironman.suit.SuitMenuOrders.open(p);
+	}
+
+	// ------------------------------------------------------------------ H
+
+	/** H tapped with no suit on, before anything else gets it: the split armour comes back early, or with the inner suit out the Mk XVI comes. */
+	public static boolean tapH(ServerPlayer p) {
+		if (isSplit(p)) {
 			together(p);
-		} else if (SUIT.equals(IronManArmor.wornSuitId(p))) {
-			back(p);
-		} else if (IronManArmor.wearingAnyIronMan(p)) {
-			Extremis.say(p, "other_suit");
-		} else if (!IronManSuitUpManager.inTransition(p) && !EraThreeCall.coming(p) && !SuitErrands.waiting(p, SUIT)) {
-			Undersheath.set(p, true);
-			call(p);
+			return true;
 		}
+		return comes(p) && summon(p);
+	}
+
+	/** Is a tap of H the armour's? (Also while it is on its way: a second tap must not fall through to something else.) */
+	public static boolean ownsH(ServerPlayer p) {
+		return isSplit(p) || Extremis.active(p) && Undersheath.out(p) && !IronManArmor.wearingAnyIronMan(p) && (onItsWay(p) || here(p));
+	}
+
+	/** Would a tap of H bring the Mk XVI now? */
+	public static boolean comes(ServerPlayer p) {
+		return ownsH(p) && !isSplit(p) && !onItsWay(p);
+	}
+
+	private static boolean onItsWay(ServerPlayer p) {
+		return EraThreeCall.coming(p) || SuitErrands.waiting(p, SUIT);
+	}
+
+	/** Is it in this dimension, whole, and with the charge to come? */
+	private static boolean here(ServerPlayer p) {
+		if (carried(p)) {
+			return true;
+		}
+		for (IronManSentryEntity s : sentries(p)) {
+			if (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() && s.integrity() > 0f && reaches(p, s.blockPosition(), s.reactorCharge() / CAPACITY)) {
+				return true;
+			}
+		}
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
+			if (e.suitId().equals(SUIT) && e.dimension() == p.level().dimension() && e.dock().isEmpty() && p.serverLevel().getEntity(e.sentry()) == null
+					&& (e.charge() < 0 || reaches(p, e.pos(), e.charge() / 100f))) {
+				return true;
+			}
+		}
+		for (var e : com.projecthero.mod.ironman.data.StarkPlatformRegistry.get(p.serverLevel()).platformsFor(p.getUUID(), p.level().dimension())) {
+			if (e.pieceMask() == 15 && e.suitId().equals(SUIT) && e.ownedBy(p.getUUID()) && e.suitIntegrity() > 0f && reaches(p, e.blockPos(), e.suitEnergy() / CAPACITY)) {
+				return true;
+			}
+		}
+		return StorageCall.here(p).stream().anyMatch(n -> n.whole() && SUIT.equals(n.suitId()) && n.integrity() > 0f && reaches(p, n.at().pos(), n.charge()));
+	}
+
+	private static final float CAPACITY = Math.max(1f, com.projecthero.mod.ironman.IronManEnergy.capacity(SUIT));
+
+	private static boolean reaches(ServerPlayer p, BlockPos from, float charge) {
+		return charge >= com.projecthero.mod.ironman.suit.EraThree.callCost(Math.sqrt(from.distSqr(p.blockPosition())));
+	}
+
+	/** The Mk XVI to him, over the inner suit. False: he wears one, or one is on its way. */
+	public static boolean summon(ServerPlayer p) {
+		if (!Extremis.active(p) || IronManArmor.wearingAnyIronMan(p) || onItsWay(p)) {
+			return false;
+		}
+		Undersheath.set(p, true);
+		call(p);
+		return true;
 	}
 
 	private static void call(ServerPlayer p) {
@@ -191,8 +259,8 @@ public final class ExtremisCall {
 	}
 
 	/** Off him and back where it came from; no room there: the nearest platform, else his pack. The inner suit stays. */
-	private static void back(ServerPlayer p) {
-		if (IronManSuitUpManager.inTransition(p)) {
+	public static void back(ServerPlayer p) {
+		if (IronManSuitUpManager.inTransition(p) || LEAVING.containsKey(p.getUUID())) {
 			return;
 		}
 		if (!IronManSentryEntity.canLeave(p)) {
@@ -212,8 +280,69 @@ public final class ExtremisCall {
 			p.removeAttached(FROM);
 			IronManSuitUpManager.beginSuitDown(p, SUIT);
 		} else {
-			ExtremisPlates.home(p, Vec3.atCenterOf(to).subtract(p.position()));
+			LEAVING.put(p.getUUID(), new Leaving(to, !here, f, p.level().getGameTime()));
+			com.projecthero.mod.ironman.entity.SentryLend.ticket(p.serverLevel(), to);
+			leave(p);
 		}
+	}
+
+	/** v0.18.11 (user): it comes off him piece by piece, and the pieces fly back and put it together where it came from. */
+	private static void leave(ServerPlayer p) {
+		Leaving l = LEAVING.get(p.getUUID());
+		if (l == null) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		if (!p.isAlive() || !IronManArmor.wearingFullSuit(p, SUIT) || !IronManSentryEntity.canLeave(p) || ExtremisPlates.running(p)) {
+			LEAVING.remove(p.getUUID()); // he flew off, or took something off: it stays on
+			return;
+		}
+		boolean ready = IronManSentryEntity.landReady(level, Vec3.atCenterOf(l.to()));
+		if (!ready && level.getGameTime() - l.since() < LAND_TICKS) {
+			return;
+		}
+		LEAVING.remove(p.getUUID());
+		Vec3 home = ready ? home(level, l) : null;
+		if (home != null) {
+			From f = l.from();
+			boolean box = f != null && f.box();
+			com.projecthero.mod.ironman.IronManSuitTicker.shutDownAllSystems(p, com.projecthero.mod.ironman.TonyStark.state(p), com.projecthero.mod.ironman.suit.IronManSuits.byId(SUIT));
+			IronManSentryEntity s = IronManSentryEntity.homeInParts(p, home, f == null || box ? p.getYRot() : f.yaw(), f == null ? IronManSentryEntity.REGULAR : f.mode(), l.rack() ? l.to() : null);
+			if (s != null) {
+				p.removeAttached(FROM);
+				if (box) {
+					BOXED.put(s.getUUID(), f.spot());
+				}
+				return;
+			}
+		}
+		ExtremisPlates.home(p, Vec3.atCenterOf(l.to()).subtract(p.position()));
+	}
+
+	/** Where it is put together: its old place, beside its chest, or in front of its platform; null = there is no room. */
+	private static Vec3 home(ServerLevel level, Leaving l) {
+		if (l.rack()) {
+			var state = level.getBlockState(l.to());
+			Direction facing = state.hasProperty(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING) ? state.getValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING) : Direction.NORTH;
+			for (double d : new double[] { 1.1, 1.6, 0 }) {
+				Vec3 at = new Vec3(l.to().getX() + 0.5 + facing.getStepX() * d, l.to().getY() + (d > 0 ? 0.02 : 0.3), l.to().getZ() + 0.5 + facing.getStepZ() * d);
+				if (IronManSentryEntity.roomAt(level, at)) {
+					return at;
+				}
+			}
+			return null;
+		}
+		if (l.from() != null && l.from().box()) {
+			BlockPos beside = beside(level, l.to());
+			return beside == null ? null : Vec3.atBottomCenterOf(beside);
+		}
+		for (double up : new double[] { 0, 0.5, 1 }) {
+			Vec3 at = Vec3.atBottomCenterOf(l.to()).add(0, up, 0);
+			if (IronManSentryEntity.roomAt(level, at)) {
+				return at;
+			}
+		}
+		return null;
 	}
 
 	/** All 77 pieces are off him: at {@code at} it is one suit again and goes where it came from. */
@@ -293,7 +422,9 @@ public final class ExtremisCall {
 		if (s == null || !(p.serverLevel().getEntity(s.sentry()) instanceof IronManSentryEntity e) || e.isRemoved() || e.integrity() <= 0f || e.wrecked()) {
 			Extremis.say(p, "split_lost");
 		} else if (Extremis.active(p) && !IronManArmor.wearingAnyIronMan(p)) {
-			e.callTo(p, 0f);
+			if (!com.projecthero.mod.ironman.suit.MicroRepeaterCall.plates(p, e)) {
+				e.callTo(p, 0f);
+			}
 		} // (cut: it stays beside him as a suit in Sentry Mode)
 	}
 }

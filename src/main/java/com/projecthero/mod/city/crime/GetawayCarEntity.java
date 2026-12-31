@@ -2,6 +2,7 @@ package com.projecthero.mod.city.crime;
 
 import java.util.List;
 
+import com.projecthero.mod.city.cars.CarKind;
 import com.projecthero.mod.crime.CrimeConfig;
 
 import net.minecraft.core.BlockPos;
@@ -92,6 +93,11 @@ public class GetawayCarEntity extends Mob {
 	/** Which of the colours it has. */
 	public int paint() {
 		return entityData.get(PAINT);
+	}
+
+	/** All with room for four. */
+	public CarKind kind() {
+		return Math.floorMod(paint(), 4) == 2 ? CarKind.TAXI : CarKind.SEDAN;
 	}
 
 	public void paint(int p) {
@@ -280,7 +286,8 @@ public class GetawayCarEntity extends Mob {
 	@Override
 	protected Vec3 getPassengerAttachmentPoint(Entity e, EntityDimensions size, float scale) {
 		int i = getPassengers().indexOf(e);
-		return new Vec3(i % 2 == 0 ? 0.46 : -0.46, i < 2 ? 0.02 : 0.12, i < 2 ? 0.15 : -0.85).yRot(-getYRot() * Mth.DEG_TO_RAD);
+		Vec3 s = kind().seat(Math.max(0, i));
+		return new Vec3(-s.x, s.y + 0.6, s.z).yRot(-getYRot() * Mth.DEG_TO_RAD);
 	}
 
 	@Override

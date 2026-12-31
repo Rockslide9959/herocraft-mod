@@ -1,0 +1,439 @@
+// TEMP-HARNESS copy (v0.18.11: Master Mold's new body, every move filmed from the real fight code).
+//   node scratchpad/ghostrider_harness_v01811.js install MasterMoldFilmHarness MasterMoldFilmCamMixin
+//   write run/mmfilm.flag = "<absolute out dir>" (second line, optional: a regex of the clips to film; "perf" = the frame-time check)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/ghostrider_harness_v01811.js remove MasterMoldFilmHarness MasterMoldFilmCamMixin
+//   node scratchpad/master_mold_v01811/film.js <out dir> <dest dir>
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import com.projecthero.mod.sentinel.entity.MasterMoldEntity;
+import com.projecthero.mod.sentinel.entity.SentinelEntityTypes;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). The boss faces +z, the player stands beside him for size, a dummy stands in front as his prey. */
+public final class MasterMoldFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, cursor;
+	private static BlockPos base;
+	private static File out;
+	private static String only;
+	private static final Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static final net.minecraft.world.entity.ai.attributes.AttributeModifier HOLD = new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+			com.projecthero.mod.ProjectHeroMod.id("film_hold"), -1.0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+	private static File rec;
+	private static int recN;
+	private static MasterMoldEntity boss;
+	private static Mob prey;
+	private static boolean free;
+	private static Supplier<Vec3[]> follow;
+	private static float playerYaw = 180f;
+	private static long perfNanos, perfLast;
+	private static int perfFrames;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mmfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			only = lines.length > 1 && !lines[1].isBlank() ? lines[1].trim() : null;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MasterMoldFilmHarness::tick);
+		WorldRenderEvents.START.register(c -> {
+			if (follow != null) {
+				Vec3[] v = follow.get();
+				if (v != null) {
+					camPos = v[0];
+					camLook = v[1];
+				}
+			}
+		});
+		WorldRenderEvents.LAST.register(c -> {
+			long n = System.nanoTime();
+			if (perfLast != 0) {
+				perfNanos += n - perfLast;
+				perfFrames++;
+			}
+			perfLast = n;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_100_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "mmfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static Vec3 spot(double x, double y, double z) {
+		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+	}
+
+	private static void cam(Vec3 pos, Vec3 look) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		follow = null;
+		camPos = pos;
+		camLook = look;
+	}
+
+	private static void set(Object o, Class<?> c, String field, Object v) {
+		try {
+			var f = c.getDeclaredField(field);
+			f.setAccessible(true);
+			f.set(o, v);
+		} catch (ReflectiveOperationException x) {
+			System.out.println("[HARNESS] error: " + x);
+		}
+	}
+
+	private static void clear() {
+		server(p -> {
+			if (boss != null) boss.discard();
+			boss = null;
+			prey = null;
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				if (e instanceof Mob || e instanceof net.minecraft.world.entity.item.ItemEntity) e.discard();
+			}
+		});
+	}
+
+	/** A fresh boss at the base looking +z in {@code phase}, his prey {@code dist} blocks before him, the player at his side. */
+	private static void setup(int phase, double height, double dist, double px, double pz) {
+		clear();
+		server(p -> {
+			free = false;
+			ServerLevel l = p.serverLevel();
+			p.connection.teleport(spot(px, 0, pz).x, spot(px, 0, pz).y, spot(px, 0, pz).z, 0f, 0f);
+			Mob d = EntityType.HUSK.create(l);
+			Vec3 q = spot(0, 0, dist);
+			d.moveTo(q.x, q.y, q.z, 180f, 0f);
+			d.setNoAi(true);
+			d.setSilent(true);
+			d.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024);
+			d.setHealth(1024);
+			d.setPersistenceRequired();
+			l.addFreshEntity(d);
+			prey = d;
+			MasterMoldEntity m = SentinelEntityTypes.MASTER_MOLD.create(l);
+			Vec3 at = spot(0, height, 0);
+			m.moveTo(at.x, at.y, at.z, 0f, 0f);
+			m.setYBodyRot(0f);
+			m.setYHeadRot(0f);
+			m.setHealth(m.getMaxHealth() * (phase == 1 ? 1f : phase == 2 ? 0.6f : 0.3f));
+			if (phase > 1) {
+				var tag = new net.minecraft.nbt.CompoundTag();
+				m.addAdditionalSaveData(tag);
+				tag.putByte("MoldPhase", (byte) phase);
+				m.readAdditionalSaveData(tag);
+			}
+			if (height > 1) m.startArrival();
+			m.getAttribute(Attributes.MOVEMENT_SPEED).addTransientModifier(HOLD);
+			l.addFreshEntity(m);
+			boss = m;
+			System.out.println("[HARNESS] boss " + m.getBbWidth() + " x " + m.getBbHeight() + " eye " + m.getEyeHeight());
+		});
+	}
+
+	private static boolean skip(String n) {
+		return only != null && !n.matches(only);
+	}
+
+	/** One clip: a boss in {@code phase}, the move after 6 frames. */
+	private static void clip(String name, int phase, int len, Vec3[] cam, Runnable go) {
+		clip(name, phase, 0, 13, len, cam, go);
+	}
+
+	private static void clip(String name, int phase, double height, double dist, int len, Vec3[] cam, Runnable go) {
+		if (skip(name)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			setup(phase, height, dist, 5.5, 3);
+			cam(spot(cam[0].x, cam[0].y, cam[0].z), spot(cam[1].x, cam[1].y, cam[1].z));
+		});
+		int r = s + (height > 1 ? 4 : 34);
+		at(r, () -> record(name));
+		if (go != null) {
+			at(r + 6, go);
+		}
+		at(r + len, () -> rec = null);
+		cursor = r + len + 2;
+	}
+
+	private static Runnable attack(MasterMoldEntity.Attack a) {
+		return () -> server(p -> boss.forceAttack(a));
+	}
+
+	private static Vec3[] v(double a, double b, double c, double d, double e, double f) {
+		return new Vec3[] { new Vec3(a, b, c), new Vec3(d, e, f) };
+	}
+
+	private static void still(String name, int phase, Vec3[] c, int day) {
+		if (skip(name)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			setup(phase, 0, 60, 4.2, 2.2);
+			server(p -> p.serverLevel().setDayTime(day));
+			cam(spot(c[0].x, c[0].y, c[0].z), spot(c[1].x, c[1].y, c[1].z));
+		});
+		at(s + 40, () -> Screenshot.grab(out, name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
+		}));
+		at(s + 42, () -> server(p -> p.serverLevel().setDayTime(6000L)));
+		cursor = s + 46;
+	}
+
+	private static void record(String name) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recN = 0;
+	}
+
+	private static void plan() {
+		cursor = 2;
+		if ("perf".equals(only)) {
+			perf();
+			done();
+			return;
+		}
+		if (only == null && !Files.exists(Path.of("noperf.flag"))) {
+			perf();
+		}
+		// a slow clock: every tick gets real frames, however busy the computer is
+		at(cursor, () -> {
+			clear();
+			Minecraft.getInstance().options.framerateLimit().set(60);
+			server(p -> p.server.tickRateManager().setTickRate(6f));
+		});
+		cursor += 4;
+		still("still_1_front", 1, v(0.6, 3.6, 14.5, 0.6, 5.4, 0), 6000);
+		still("still_2_right", 1, v(-14.5, 3.6, 0.5, 0, 5.4, 0.5), 6000);
+		still("still_3_back", 1, v(0.6, 3.6, -14.5, 0.6, 5.4, 0), 6000);
+		still("still_4_left", 1, v(14.5, 3.6, 0.5, 0, 5.4, 0.5), 6000);
+		still("still_5_heads", 1, v(-1.6, 8.6, 7.6, 0, 8.4, 0), 6000);
+		still("still_6_night", 1, v(-5, 2.6, 12.5, 0, 5.6, 0), 18000);
+		still("still_7_phase2", 2, v(5, 3.6, 13, 0, 5.4, 0), 6000);
+		still("still_8_phase3", 3, v(5, 3.6, 13, 0, 5.4, 0), 6000);
+		still("still_9_phase3_back", 3, v(-6, 5.6, -12.5, 0, 5.4, 0), 6000);
+		at(cursor, () -> Minecraft.getInstance().getEntityRenderDispatcher().setRenderHitBoxes(true));
+		still("hitbox", 1, v(5, 3.6, 13, 0, 5.4, 0), 6000);
+		at(cursor, () -> Minecraft.getInstance().getEntityRenderDispatcher().setRenderHitBoxes(false));
+		cursor++;
+		clip("a_arrival", 1, 34, 13, 105, v(10, 2.0, 15, 0, 5.0, 0), null);
+		clip("b_idle", 1, 120, v(-6.5, 5.5, 11.5, 0, 6.2, 0), null);
+		if (!skip("c_walk")) {
+			int s = cursor;
+			at(s, () -> {
+				setup(1, 0, 60, 5.5, 3);
+				follow = () -> boss == null ? null : new Vec3[] { boss.position().add(-15.5, 3.4, 6.5), boss.position().add(0, 5.0, 1.0) };
+			});
+			at(s + 34, () -> {
+				free = true;
+				server(p -> boss.getAttribute(Attributes.MOVEMENT_SPEED).removeModifier(HOLD));
+				record("c_walk");
+			});
+			at(s + 160, () -> rec = null);
+			cursor = s + 162;
+		}
+		clip("d_stomp", 1, 48, v(-12, 3.2, 9.5, 0, 4.6, 1.5), attack(MasterMoldEntity.Attack.STOMP));
+		clip("e_sweep", 1, 44, v(9.5, 5.5, 14, 0, 4.4, 1.5), attack(MasterMoldEntity.Attack.SWEEP));
+		clip("f_beam", 1, 0, 22, 94, v(-11, 7.6, 11, 0.6, 6.4, 3.5), attack(MasterMoldEntity.Attack.BEAM));
+		clip("f_beam_close", 1, 0, 22, 94, v(3.4, 7.4, 8.6, 0, 7.9, 0), attack(MasterMoldEntity.Attack.BEAM));
+		clip("g_fabricate", 1, 70, v(-6.5, 6.2, 11.5, 0, 5.4, 1.2), attack(MasterMoldEntity.Attack.DEPLOY));
+		clip("g_fabricate_phase3", 3, 80, v(6.5, 6.2, 12.5, 0, 5.2, 1.6), attack(MasterMoldEntity.Attack.DEPLOY));
+		clip("h_roar_phase2", 1, 62, v(7.5, 5.2, 13.5, 0, 6.0, 0), () -> server(p -> boss.setHealth(boss.getMaxHealth() * 0.6f)));
+		clip("h_roar_phase3", 2, 62, v(-7.5, 5.2, 13.5, 0, 6.0, 0), () -> server(p -> boss.setHealth(boss.getMaxHealth() * 0.3f)));
+		clip("i_death", 3, 122, v(-9.5, 4.6, 12.5, 0, 4.4, 1), () -> server(p -> boss.kill()));
+		done();
+	}
+
+	private static void done() {
+		at(cursor + 10, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	/** Frame time: nobody, one Master Mold, one with eight Sentinels, eight Sentinels alone, three Master Molds. */
+	private static void perf() {
+		int[][] sets = { { 0, 0 }, { 1, 0 }, { 1, 8 }, { 0, 8 }, { 3, 0 }, { 0, 0 }, { 1, 0 } };
+		int s = cursor;
+		for (int[] q : sets) {
+			at(s, () -> {
+				clear();
+				cam(spot(0, 4, 17), spot(0, 5, 0));
+				server(p -> {
+					p.connection.teleport(spot(0, 0, 25).x, spot(0, 0, 25).y, spot(0, 0, 25).z, 0f, 0f);
+					for (int i = 0; i < q[0] + q[1]; i++) {
+						Mob m = i < q[0] ? SentinelEntityTypes.MASTER_MOLD.create(p.serverLevel()) : SentinelEntityTypes.SENTINEL.create(p.serverLevel());
+						Vec3 a = i < q[0] ? spot((i + 1) / 2 * (i % 2 == 0 ? 7 : -7), 0, 0) : spot(-9 + (i - q[0]) * 2.5, 0, 5);
+						m.moveTo(a.x, a.y, a.z, 0f, 0f);
+						m.setNoAi(true);
+						p.serverLevel().addFreshEntity(m);
+					}
+				});
+			});
+			at(s + 40, () -> {
+				perfNanos = 0;
+				perfFrames = 0;
+			});
+			at(s + 120, () -> {
+				System.out.printf("[HARNESS] perf %d Master Mold, %d Sentinels: %.3f ms a frame (%d frames)%n", q[0], q[1], perfNanos / 1.0e6 / Math.max(1, perfFrames), perfFrames);
+			});
+			s += 124;
+		}
+		cursor = s;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.05);
+			if (!createdWorld && mc.getOverlay() == null && (mc.screen instanceof TitleScreen && waitTicks > 40 || mc.screen != null && waitTicks > 200)) {
+				createdWorld = true;
+				mc.execute(MasterMoldFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 10) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+			mc.options.fov().set(50);
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.bobView().set(false);
+			mc.options.renderDistance().set(8);
+			server(p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.server.setDifficulty(Difficulty.EASY, true);
+				p.setGameMode(GameType.CREATIVE);
+				p.server.getPlayerList().setViewDistance(8);
+				p.getInventory().clearContent();
+				base = p.blockPosition();
+			});
+		}
+		if (t < 70 || base == null) {
+			return;
+		}
+		int s = t - 70;
+		if (s == 0) {
+			plan();
+			System.out.println("[HARNESS] " + cursor + " ticks");
+		}
+		if (s % 5 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		server(p -> { // he fights only when told to
+			if (boss != null && !boss.isRemoved()) {
+				set(boss, MasterMoldEntity.class, "attackCooldown", 200);
+				if (prey != null && boss.getTarget() != prey && !boss.isDeadOrDying()) {
+					boss.setTarget(prey);
+				}
+				if (!free && !boss.isDeadOrDying()) {
+					boss.getMoveControl().setWantedPosition(boss.getX(), boss.getY(), boss.getZ(), 0.0);
+				}
+			}
+		});
+		var p = mc.player;
+		p.setYRot(playerYaw);
+		p.yBodyRot = p.yBodyRotO = p.yHeadRot = p.yHeadRotO = playerYaw;
+		if (rec != null) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("MOLD_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.EASY, true, rules,
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

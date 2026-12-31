@@ -472,4 +472,60 @@ public class SentinelPurgeGameTests implements FabricGameTest {
 		}
 		helper.succeed();
 	}
+
+	// ------------------------------------------------------------------ v0.18.11: Master Mold's new body
+
+	/** Seventeen heads, every bone the renderer drives, and every clip as long as the fight code's move. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void masterMoldBodyHasEveryHeadAndClip(GameTestHelper helper) throws Exception {
+		JsonObject geo = json("/assets/projecthero/geo/master_mold.geo.json").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+		java.util.Set<String> bones = new java.util.HashSet<>();
+		for (JsonElement e : geo.getAsJsonArray("bones")) {
+			bones.add(e.getAsJsonObject().get("name").getAsString());
+		}
+		for (int i = 0; i < MasterMoldEntity.HEADS; i++) {
+			helper.assertTrue(bones.contains("e" + i) && bones.contains(i == 0 ? "head" : "h" + i), "head " + i + " and its eyes");
+			helper.assertTrue(MasterMoldEntity.headDarkAt(i) < MasterMoldEntity.DEATH_TICKS, "head " + i + " goes dark before the end");
+			helper.assertTrue(!MasterMoldEntity.headDead(i, 1), "every head lives in phase 1");
+		}
+		for (String b : new String[] { "root", "jaw", "maw", "unit", "grin0", "grin1", "grin2", "r_arm", "l_arm" }) {
+			helper.assertTrue(bones.contains(b), "the geo keeps the " + b + " bone");
+		}
+		JsonObject anims = json("/assets/projecthero/animations/master_mold.animation.json").getAsJsonObject("animations");
+		Map<String, Integer> ticks = Map.of("walk", 48, "stomp", 34, "sweep", 30, "beam", 80, "deploy", 44, "deploy_two", 56, "roar", 40, "land", 30, "death", 100);
+		List<String> clips = new ArrayList<>(List.of("idle", "walk", "fall"));
+		clips.addAll(List.of(MasterMoldEntity.ACTION_CLIPS));
+		for (String clip : clips) {
+			JsonObject a = anims.getAsJsonObject("animation.master_mold." + clip);
+			helper.assertTrue(a != null, "the " + clip + " clip exists");
+			if (ticks.containsKey(clip)) {
+				helper.assertTrue(Math.abs(a.get("animation_length").getAsDouble() * 20 + (clip.equals("walk") ? 0 : MasterMoldEntity.CLIP_BLEND) - ticks.get(clip)) < 0.01,
+						clip + " and its blend last " + ticks.get(clip) + " ticks");
+			}
+			for (String bone : a.getAsJsonObject("bones").keySet()) {
+				helper.assertTrue(bones.contains(bone), clip + " animates a bone the geo has: " + bone);
+				for (Map.Entry<String, JsonElement> ch : a.getAsJsonObject("bones").getAsJsonObject(bone).entrySet()) {
+					double last = -1; // GeckoLib plays keys in file order
+					for (String key : ch.getValue().getAsJsonObject().keySet()) {
+						helper.assertTrue(Double.parseDouble(key) > last, clip + "/" + bone + ": key " + key + " is out of order");
+						last = Double.parseDouble(key);
+					}
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	/** The beam leaves the face, not the empty air over it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void masterMoldBeamStartsAtItsFace(GameTestHelper helper) {
+		MasterMoldEntity mold = SentinelEntityTypes.MASTER_MOLD.create(helper.getLevel());
+		Vec3 at = Vec3.atBottomCenterOf(helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4)));
+		mold.moveTo(at.x, at.y, at.z, 0f, 0f);
+		mold.setYBodyRot(0f);
+		Vec3 o = mold.beamOrigin().subtract(at);
+		helper.assertTrue(Math.abs(o.x) < 0.01 && o.y > 7 && o.y < 8.3 && o.z > 1 && o.z < 4, "the beam starts at " + o);
+		helper.assertTrue(Math.abs(mold.getEyeHeight() - o.y) < 0.6, "its eyes sit at the face, got " + mold.getEyeHeight());
+		helper.succeed();
+	}
 }

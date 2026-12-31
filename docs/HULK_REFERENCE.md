@@ -283,3 +283,33 @@ grabs and charges let go and he eases down to Banner's size. A Hulk who came out
 change back would. While knocked `Hulk.tick` stops after the size easing (no warning, rampage or Banner's clock) and
 `Hulk.transform` refuses; a bleed-out lifts the knockdown first, so Banner's death change still works then. See
 `SQUAD_KNOCKDOWN_REFERENCE.md`.
+
+## v0.18.11: rage table, knockdown, anti-gamma (replaces the older rage, armour and death rules above)
+
+The user's numbers live as static finals in `HulkConfig` (not in the JSON, so an old config file can't keep stale ones). 500 health,
+no armour or toughness, no Resistance; the shrug is his defence (`HulkDamage`, on everything but fire, falls and arrows, which do nothing).
+
+| Rage | Shrugs off | Health/s | Damage |
+|---|---|---|---|
+| 0-24 | 50% | 5 | x1 |
+| 25-49 | 60% | 10 | x1.25 |
+| 50-74 | 70% (`SHRUG_50_74`, confirmed by the user 2026-12-31) | 15 | x1.5 |
+| 75-99 | 80% | 20 | x2 |
+| 100 | 90% | 25 | x2.5 |
+| 100-200 | 90% | 25 to 50, evenly | x2.5 |
+
+- Rage starts at 0 on every change: +0.5 per damage that got through, +0.1 per damage dealt, up to 200. After 5 s without fighting -2/s.
+- `HulkKnockdown`: 0 health = down on one knee for `defeat.downTicks` (5 s), untouchable, can't act or heal, then up at half health.
+  `reviveCooldownTicks` = 60 s. Down again before that: `defeat.secondKnockdown` = `defeat` (user, 2026-12-31: he turns back into
+  Banner, even without anti-gamma); `wait` (until the cooldown is over) and `rise` (as the first time) are there too. Mobs and bosses ignore him while he is down. World Breaker ends in its Burnout. Logging out while down = beaten.
+- `AntiGamma`: every hit adds a dose, 100 points a level, 4 levels that add up (regeneration halved / no rage / shrug 25% / no healing
+  and beatable). They hold 10 s after the last hit, then one goes every 10 s. At level 4, 0 health (or a dose while he is down) starts
+  the old death fall: Banner on 6 health, the Hulk spent for 3 minutes. /kill and the void still kill.
+- Weapons (`hulk/antigamma`): Blaster 20 a bolt (Anti-Gamma Rounds), Launcher 60 and thrown grenade 50 (halved at the edge of the
+  burst), any gun with Anti-Gamma Rounds in the other hand (pistol 8, rifle 6, shotgun pellet 4, sniper 40), Hulkbuster hits 15 at most
+  twice a second with rounds in the pilot's inventory. All in `config/projecthero_hulk.json` under `antiGamma`.
+- Shown: `HulkHud` (rage, numbers now, suppression, knockdown, revival cooldown), `HulkSuppressionMark` over his head for others,
+  `HulkHeartsMixin` (500 health as a share of two rows of hearts).
+- A power-dampened Hulk still dies like anyone, because the dampener switches the hero hooks off.
+- Tests: `HulkDefeatV01811GameTests`. Item art, models and recipes: `scratchpad/gen_anti_gamma_items_v01811.js`.
+  Films: `scratchpad/HulkDefeatHarness.v01811.java.txt`.

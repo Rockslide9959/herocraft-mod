@@ -18,6 +18,8 @@ public final class BigCityPiece extends StructurePiece {
 	private final long city;
 	/** The natural ground per column (x + z * 16), where the City runs out into the land; else null. Kept for repairs. */
 	private int[] natural;
+	/** The {@link CityLook} the chunk was built with (0: before there were any). */
+	private int look;
 
 	BigCityPiece(CityPlan p, ChunkPos chunk) {
 		super(BigCities.PIECE, 0, new BoundingBox(chunk.getMinBlockX(), Underground.lowest(p) - 2, chunk.getMinBlockZ(), chunk.getMaxBlockX(),
@@ -30,11 +32,13 @@ public final class BigCityPiece extends StructurePiece {
 		this.city = tag.getLong("City");
 		int[] n = tag.getIntArray("Natural");
 		this.natural = n.length == 256 ? n : null;
+		this.look = tag.getInt("Look");
 	}
 
 	@Override
 	protected void addAdditionalSaveData(StructurePieceSerializationContext ctx, CompoundTag tag) {
 		tag.putLong("City", city);
+		tag.putInt("Look", look);
 		if (natural != null) {
 			tag.putIntArray("Natural", natural);
 		}
@@ -42,6 +46,14 @@ public final class BigCityPiece extends StructurePiece {
 
 	public long city() {
 		return city;
+	}
+
+	int look() {
+		return look;
+	}
+
+	void look(int version) {
+		look = version;
 	}
 
 	public int[] natural() {
@@ -66,6 +78,7 @@ public final class BigCityPiece extends StructurePiece {
 			}
 			natural = n;
 		}
+		look = CityLook.current();
 		CityWriter.write(CityPainter.paint(p, chunk.x, chunk.z, natural), level);
 	}
 

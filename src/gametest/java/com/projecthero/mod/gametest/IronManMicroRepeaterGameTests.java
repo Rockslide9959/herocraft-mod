@@ -218,9 +218,9 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 				"item.projecthero.micro_repeaters.tooltip3", "item.projecthero.micro_repeaters.tooltip4" }) {
 			h.assertTrue(IronManUiLayout.approxWidth(t(k)) <= 230, "short tooltip: " + k);
 		}
-		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeaters_mk6_only")) <= 120, "greyed card line fits");
+		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.why.repeaters")) <= 140, "greyed card line fits");
 		h.assertTrue(t("projecthero.guide.iron_man.micro_repeaters.body").contains("faceplate is always last"), "the guide explains it");
-		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeaters_mk6_only")) > 0, "card line exists");
+		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.why.repeaters")) > 0, "card line exists");
 		t("projecthero.jei.micro_repeaters");
 		for (Part part : MicroRepeaterSchedule.PARTS) {
 			t(part.langKey());
@@ -563,9 +563,9 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(be.isFull(), "and the suit stays on its rack");
 		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.low_power")) <= 320, "refusal fits");
 		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.sealed_in")) <= 320, "the shut-in line fits");
-		h.assertTrue(IronManUiLayout.approxWidth(String.format("%s %sm %ss", t("screen.projecthero.suit_call.repeater_sentry"),
-				"1000", "34")) <= IronManUiLayout.CARD_INFO_W - 6, "the card's where / ETA / cost line fits");
-		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeater_low_power")) <= IronManUiLayout.CARD_INFO_W - 6,
+		h.assertTrue(IronManUiLayout.approxWidth(String.format(t("screen.projecthero.suit_call.come_in"), "34"))
+				<= IronManUiLayout.CARD_WORDS_W, "how long it takes fits");
+		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.why.low_charge")) <= IronManUiLayout.CARD_WORDS_W,
 				"the low-power line fits");
 		h.succeed();
 	}
@@ -660,9 +660,9 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 						"the picker lists the sentry");
 				h.assertTrue(opts.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_PLATFORM && o.suitId().equals("mark_9")),
 						"and the racked suit");
-				// H held: the picker, nothing called
-				IronManSuitCall.openHList(p);
-				h.assertFalse(MicroRepeaterCall.active(p) || sentry.isRemoved(), "holding H opens the picker, it calls nothing itself");
+				// N: the Armour menu, nothing called
+				com.projecthero.mod.ironman.suit.SuitMenuOrders.open(p);
+				h.assertFalse(MicroRepeaterCall.active(p) || sentry.isRemoved(), "N opens the menu, it calls nothing itself");
 				// C: that sentry comes back
 				h.assertTrue(IronManSuitCall.repeaterKey(p), "C belongs to the repeaters");
 				h.assertTrue(MicroRepeaterCall.active(p), "C calls the sentry back");
@@ -777,8 +777,8 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 				h.assertTrue(o[11] == Part.FACEPLATE, "faceplate last (" + sit + ")");
 			}
 			Part[] fall = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.FALLING, seed);
-			h.assertTrue(EnumSet.of(fall[0], fall[1]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)), "falling: the boots first");
-			h.assertTrue(EnumSet.of(fall[2], fall[3]).equals(EnumSet.of(Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET)), "then the gauntlets");
+			h.assertTrue(EnumSet.of(fall[0], fall[2]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)), "falling: a boot first");
+			h.assertTrue(EnumSet.of(fall[1], fall[3]).equals(EnumSet.of(Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET)), "then a gauntlet, then the other two");
 			Part[] fight = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.COMBAT, seed);
 			h.assertTrue(fight[0] == Part.CHEST && fight[1] == Part.BACK, "combat: chest and back first");
 			h.assertTrue(EnumSet.of(fight[2], fight[3]).equals(EnumSet.of(Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET)), "then the gauntlets");

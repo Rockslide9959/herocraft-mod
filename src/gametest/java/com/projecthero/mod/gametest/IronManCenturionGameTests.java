@@ -269,15 +269,14 @@ public class IronManCenturionGameTests implements FabricGameTest {
 		h.assertTrue(s.position().subtract(spot).horizontalDistance() < 0.3, "Stay holds position");
 		h.assertTrue(s.shotsFired() + s.punches() > 0 && z.getHealth() < HP, "and shoots the hostile (" + z.getHealth() + ")");
 		z.discard();
-		// Follow: comes after its owner
-		s.setMode(IronManSentryEntity.FOLLOW);
+		// Defense: comes after its owner
+		s.setMode(IronManSentryEntity.DEFENSIVE);
 		BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
 		p.teleportTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
 		double before = s.distanceTo(p);
 		s.idleTicksForTests(60);
-		h.assertTrue(s.distanceTo(p) < before - 1.0, "Follow follows (" + before + " -> " + s.distanceTo(p) + ")");
+		h.assertTrue(s.distanceTo(p) < before - 1.0, "Defense follows (" + before + " -> " + s.distanceTo(p) + ")");
 		// Defense: targets whatever hurt its owner
-		s.setMode(IronManSentryEntity.DEFENSIVE);
 		Mob attacker = mob(h, p, EntityType.ZOMBIE, -3, -1);
 		p.setLastHurtByMob(attacker);
 		s.idleTicksForTests(6);
