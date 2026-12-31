@@ -6,6 +6,7 @@ import java.util.function.BooleanSupplier;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -34,6 +35,28 @@ public final class FlightDoors {
 		OPEN.clear();
 	}
 
+	/**
+	 * Something of {@code owner}'s that walks: is there a shut door, trapdoor or gate right ahead of it ({@code way}: the direction)? Then that is opened, and shut
+	 * again once it is through. True when one was.
+	 */
+	public static boolean ahead(ServerLevel level, ServerPlayer owner, net.minecraft.world.entity.Entity who, net.minecraft.world.phys.Vec3 way) {
+		if (way.horizontalDistanceSqr() < 1.0e-6) {
+			return false;
+		}
+		net.minecraft.world.phys.Vec3 n = way.multiply(1, 0, 1).normalize().scale(0.45);
+		AABB box = who.getBoundingBox().deflate(0.05, 0.1, 0.05).expandTowards(n);
+		boolean any = false;
+		for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+			BlockState s = level.getBlockState(p);
+			if (SoftBlocks.opens(s) && !s.getCollisionShape(level, p).isEmpty() && SoftBlocks.mayOpen(level, owner, p, s)) {
+				BlockPos at = p.immutable();
+				open(level, at, s, () -> who.isRemoved() || who.getBoundingBox().inflate(0.35).getCenter().distanceToSqr(at.getX() + 0.5, who.getBoundingBox().getCenter().y, at.getZ() + 0.5) > 1.4 * 1.4);
+				any = true;
+			}
+		}
+		return any;
+	}
+
 	static void open(ServerLevel level, BlockPos at, BlockState s, BooleanSupplier through) {
 		swing(level, at, s, true);
 		OPEN.add(new Opened(level, at, s.getBlock(), through, level.getGameTime()));
@@ -45,7 +68,8 @@ public final class FlightDoors {
 			return;
 		}
 		level.setBlock(at, s.setValue(BlockStateProperties.OPEN, open), 10);
-		SoundEvent e = s.getBlock() instanceof FenceGateBlock ? open ? SoundEvents.FENCE_GATE_OPEN : SoundEvents.FENCE_GATE_CLOSE
+		SoundEvent e = s.is(net.minecraft.world.level.block.Blocks.IRON_TRAPDOOR) ? open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE
+				: s.getBlock() instanceof FenceGateBlock ? open ? SoundEvents.FENCE_GATE_OPEN : SoundEvents.FENCE_GATE_CLOSE
 				: open ? SoundEvents.WOODEN_TRAPDOOR_OPEN : SoundEvents.WOODEN_TRAPDOOR_CLOSE;
 		level.playSound(null, at, e, SoundSource.BLOCKS, 1f, 0.9f + level.random.nextFloat() * 0.1f);
 	}

@@ -314,6 +314,7 @@
       "com.projecthero.mod.gametest.IronManRetiredFormsGameTests",
       "com.projecthero.mod.gametest.IronManSentryMk89GameTests",
       "com.projecthero.mod.gametest.IronManSentinelGameTests",
+      "com.projecthero.mod.gametest.IronManStandingSuitGameTests",
       "com.projecthero.mod.gametest.IronManExtremisGameTests",
       "com.projecthero.mod.gametest.IronManExtremisSerumGameTests",
       "com.projecthero.mod.gametest.IronManExtremisTabGameTests",

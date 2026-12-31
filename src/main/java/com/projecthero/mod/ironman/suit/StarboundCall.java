@@ -324,7 +324,7 @@ public final class StarboundCall {
 		}
 		if (s.phase() != IronManSentryEntity.PHASE_IDLE && !s.homebound() || s.busy()) {
 			no(p, "busy");
-		} else if (!refuses(p, s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.powered() ? s.integrity() : 0f, j.cost())) {
+		} else if (!refuses(p, s.reactorCharge() / IronManEnergy.capacity(s.suitId()), s.powered() || s.canWake() ? s.integrity() : 0f, j.cost())) {
 			s.crossTo(p, j.cost(), new ArrayList<>(j.route().legs()));
 			s.afterwards(j.duty());
 		}
