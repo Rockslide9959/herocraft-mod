@@ -1,0 +1,589 @@
+// TEMP-HARNESS copy (v0.18.11): Ben 10's Upgrade in Iron Man suits. Installed and removed by scratchpad/upgrade_suit_harness.js.
+// run/upgradesuit.flag holds the takes: looks worn pilot eyes
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.omnitrix.Omnitrix;
+import com.projecthero.mod.omnitrix.alien.Aliens;
+import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeKit;
+import com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). */
+public final class UpgradeSuitFilmHarness implements ClientModInitializer {
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	public static Vec3 camPos, camLook;
+	private static String takes;
+	private static boolean made;
+	private static int wait, t, recN;
+	private static File rec;
+	private static Vec3 o = Vec3.ZERO;
+	private static ServerPlayer ben, host;
+	private static final Map<String, ServerPlayer> CAST = new HashMap<>();
+
+	@Override
+	public void onInitializeClient() {
+		try {
+			takes = Files.readString(Path.of("upgradesuit.flag")).trim();
+		} catch (java.io.IOException e) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(UpgradeSuitFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "upgradesuit-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayer(Minecraft.getInstance().player.getUUID()));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void at(int when, Runnable r) {
+		AT.merge(when, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void shot(int when, String name) {
+		at(when, () -> Screenshot.grab(new File("."), "us_" + name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> System.out.println("[HARNESS] shot " + name)));
+	}
+
+	private static void film(int from, int to, String name) {
+		at(from, () -> {
+			rec = new File("us_frames/" + name);
+			rec.mkdirs();
+			recN = 0;
+		});
+		at(to, () -> rec = null);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (made && wait > 2400) {
+				System.out.println("[HARNESS] error: no world opened within 2 minutes");
+				Runtime.getRuntime().halt(4);
+			}
+			if (++wait % 100 == 0 && !made && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+				made = true;
+				mc.execute(UpgradeSuitFilmHarness::createWorld);
+			}
+			return;
+		}
+		t++;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+			mc.options.framerateLimit().set(60);
+			mc.options.fov().set(60);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.HIDDEN);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.resizeDisplay();
+			server(p -> {
+				o = new Vec3(Math.floor(p.getX()) + 0.5, p.getY(), Math.floor(p.getZ()) + 0.5);
+				ServerLevel l = p.serverLevel();
+				l.setDayTime(5000L);
+				l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				for (int x = -14; x <= 14; x++) {
+					for (int z = -14; z <= 14; z++) {
+						l.setBlockAndUpdate(net.minecraft.core.BlockPos.containing(o.add(x, -1, z)), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState());
+					}
+				}
+			});
+			at(60, () -> script(mc));
+		}
+		Runnable r = AT.remove(t);
+		if (r != null) {
+			try {
+				r.run();
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error " + e);
+				e.printStackTrace();
+			}
+		}
+		if (rec != null) {
+			Screenshot.grab(rec, String.format("f%05d.png", recN++), mc.getMainRenderTarget(), m -> { });
+		}
+	}
+
+	private static ServerPlayer fake(String name, Vec3 pos, float yaw) {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		ServerLevel level = srv.overworld();
+		GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer f = new ServerPlayer(srv, level, profile, cookie.clientInformation());
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		srv.getPlayerList().placeNewPlayer(conn, f, cookie);
+		f.setGameMode(GameType.SURVIVAL);
+		place(f, pos, yaw);
+		CAST.put(name, f);
+		return f;
+	}
+
+	private static void place(ServerPlayer f, Vec3 pos, float yaw) {
+		f.teleportTo(f.serverLevel(), pos.x, pos.y, pos.z, yaw, 0f);
+		f.setYHeadRot(yaw);
+		f.yBodyRot = f.yBodyRotO = yaw;
+		f.setOnGround(true);
+	}
+
+	private static void wear(ServerPlayer p, String suit) {
+		p.getInventory().clearContent();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, ArmorItem.Type.values()[i])));
+		}
+		TonyStark.setActiveSuit(p, suit);
+		java.util.List<com.mojang.datafixers.util.Pair<EquipmentSlot, ItemStack>> on = new java.util.ArrayList<>();
+		for (EquipmentSlot x : SLOTS) {
+			on.add(com.mojang.datafixers.util.Pair.of(x, p.getItemBySlot(x).copy()));
+		}
+		p.serverLevel().getChunkSource().broadcast(p, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(p.getId(), on));
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * 0.6f);
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+	}
+
+	private static void become(ServerPlayer f) {
+		com.projecthero.mod.hero.UniquePowers.forced(() -> Omnitrix.grant(f));
+		Omnitrix.select(f, UpgradeKit.ID);
+		System.out.println("[HARNESS] upgrade " + Omnitrix.transform(f));
+	}
+
+	private static UpgradeKit kit() {
+		return (UpgradeKit) Aliens.kit(UpgradeKit.ID);
+	}
+
+	private static void look(ServerPlayer p, Vec3 target) {
+		p.lookAt(EntityAnchorArgument.Anchor.EYES, target);
+		p.setYHeadRot(p.getYRot());
+	}
+
+	private static void press(ServerPlayer p, AbilitySlot slot) {
+		kit().press(p, slot, false);
+	}
+
+	private static Mob husk(ServerLevel l, Vec3 pos, float yaw) {
+		Mob z = EntityType.HUSK.create(l);
+		z.moveTo(pos.x, pos.y, pos.z, yaw, 0f);
+		z.setYHeadRot(yaw);
+		z.setNoAi(true);
+		z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+		z.setHealth(60f);
+		l.addFreshEntity(z);
+		return z;
+	}
+
+	private static void sweep(ServerPlayer p) {
+		for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+			if (!(e instanceof ServerPlayer)) {
+				e.discard();
+			}
+		}
+	}
+
+	private static void cam(double x, double y, double z, double lx, double ly, double lz) {
+		camPos = o.add(x, y, z);
+		camLook = o.add(lx, ly, lz);
+	}
+
+	private static void script(Minecraft mc) {
+		int at = t + 10;
+		if (takes.contains("looks")) {
+			at = looks(mc, at);
+		}
+		if (takes.contains("worn")) {
+			at = worn(mc, at);
+		}
+		if (takes.contains("pilot")) {
+			at = pilot(mc, at);
+		}
+		if (takes.contains("eyes")) {
+			at = eyes(mc, at);
+		}
+		at(at + 40, () -> {
+			System.out.println("[HARNESS] end");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	/** Suits of five Marks (and more), before and after. */
+	private static int looks(Minecraft mc, int t0) {
+		String[] all = { "mark_iii", "mark_v", "mark_vii", "mark_11", "mark_16", "mark_1_v2", "mark_2", "mark_4", "mark_14", "hulkbuster_2", "mark_8" };
+		at(t0, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(p -> {
+				p.setGameMode(GameType.SPECTATOR);
+				p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + 13, 180f, 0f);
+				for (int i = 0; i < all.length; i++) {
+					double x = i < 5 ? (i - 2) * 1.9 : i < 9 ? (i - 6.5) * 3.6 : (i - 9.5) * 5, z = i < 5 ? 0 : i < 9 ? -60 : -30;
+					Vec3 at = o.add(x, 0, z);
+					ServerPlayer h = fake("Host" + i, at, 0f);
+					wear(h, all[i]);
+				}
+			});
+		});
+		String[] names = { "five", "more", "big" };
+		double[] zs = { 0, -60, -30 };
+		for (int k = 0; k < 3; k++) {
+			int kk = k, s = t0 + 140 + k * 50;
+			at(s, () -> {
+				double z = zs[kk], d = kk == 2 ? 9 : kk == 1 ? 8.5 : 5.6;
+				cam(0, kk == 2 ? 2.2 : 1.5, z + d, 0, kk == 2 ? 1.7 : 0.95, z);
+				server(p -> p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + z + 13, 180f, 0f));
+			});
+			shot(s + 40, "before_" + names[k]);
+		}
+		at(t0 + 130, () -> server(p -> {
+			for (ServerPlayer f : CAST.values()) { // (the starter item hides the chest)
+				f.getInventory().items.clear();
+				p.serverLevel().getChunkSource().broadcast(f, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(f.getId(),
+						java.util.List.of(com.mojang.datafixers.util.Pair.of(EquipmentSlot.MAINHAND, ItemStack.EMPTY))));
+			}
+		}));
+		int m = t0 + 300;
+		for (int i = 0; i < all.length; i++) {
+			int n = i;
+			at(m + i * 2, () -> server(p -> {
+				ServerPlayer h = CAST.get("Host" + n), u = fake("Up" + n, h.position().add(0, 0, 2.6), 180f);
+				become(u);
+				look(u, h.position().add(0, h.getBbHeight() * 0.6, 0));
+			}));
+			at(m + 60 + i * 2, () -> server(p -> {
+				ServerPlayer h = CAST.get("Host" + n), u = CAST.get("Up" + n);
+				press(u, AbilitySlot.SLOT_6);
+				UpgradeSuits.swapKey(h);
+				System.out.println("[HARNESS] " + all[n] + " merged=" + UpgradeSuits.kindOf(u) + " riding=" + (u.getVehicle() == h));
+			}));
+		}
+		int e = m + 150;
+		for (int k = 0; k < 3; k++) {
+			int kk = k, s = e + k * 50;
+			at(s, () -> {
+				double z = zs[kk], d = kk == 2 ? 9 : kk == 1 ? 8.5 : 5.6;
+				cam(0, kk == 2 ? 2.2 : 1.5, z + d, 0, kk == 2 ? 1.7 : 0.95, z);
+				server(p -> p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + z + 13, 180f, 0f));
+			});
+			shot(s + 40, "after_" + names[k]);
+		}
+		e += 150;
+		for (int i = 0; i < 5; i++) {
+			int n = i;
+			at(e + i * 30, () -> {
+				cam((n - 2) * 1.9 + 0.5, 1.55, 2.3, (n - 2) * 1.9, 1.1, 0);
+				server(p -> p.teleportTo(p.serverLevel(), o.x, o.y + 1, o.z + 13, 180f, 0f));
+			});
+			shot(e + i * 30 + 22, "close_" + all[i]);
+		}
+		e += 160;
+		at(e, () -> cam(0, 1.6, -5.6, 0, 0.95, 0));
+		shot(e + 10, "after_back");
+		at(e + 15, () -> server(p -> {
+			for (ServerPlayer f : CAST.values()) {
+				p.server.getPlayerList().remove(f);
+			}
+			CAST.clear();
+			sweep(p);
+		}));
+		return e + 40;
+	}
+
+	/** The player's own Mk VII: he asks, F, the look runs over it, they fight, he leaves. */
+	private static int worn(Minecraft mc, int t0) {
+		at(t0, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(3.6, 1.9, 4.4, 0.3, 1.0, 0.6);
+			server(p -> {
+				p.setGameMode(GameType.SURVIVAL);
+				p.getInventory().clearContent();
+				wear(p, "mark_vii");
+				place(p, o, 0f);
+				ben = fake("Ben", o.add(0.4, 0, 2.8), 172f);
+				become(ben);
+				for (int i = 0; i < 4; i++) {
+					husk(p.serverLevel(), o.add(-7.5 + (i % 2), 0, -2 + i * 1.6), -90f);
+				}
+			});
+		});
+		int s = t0 + 80;
+		film(s, s + 420, "worn");
+		at(s - 5, () -> server(p -> p.getInventory().items.clear()));
+		at(s + 15, () -> server(p -> {
+			look(ben, p.position().add(0, 1.1, 0));
+			press(ben, AbilitySlot.SLOT_6);
+		}));
+		shot(s + 40, "worn_question");
+		at(s + 50, () -> KeyMapping.click(mc.options.keySwapOffhand.getDefaultKey()));
+		at(s + 54, () -> server(p -> System.out.println("[HARNESS] worn merged=" + UpgradeSuits.kindOf(ben) + " hands=" + p.getOffhandItem())));
+		for (int i = 0; i < 5; i++) {
+			shot(s + 56 + i * 6, "worn_spread" + i);
+		}
+		at(s + 100, () -> {
+			cam(2.8, 2.4, 3.2, -5, 0.8, 0.3);
+			server(p -> look(ben, o.add(-7, 1.2, -1.5)));
+			mc.player.setYRot(90f);
+		});
+		for (int i = 0; i < 3; i++) {
+			int n = i;
+			at(s + 115 + i * 24, () -> server(p -> {
+				look(ben, o.add(-7.2, 1.1, -2 + n * 1.6));
+				press(ben, AbilitySlot.SLOT_1);
+			}));
+		}
+		shot(s + 118, "worn_blaster");
+		at(s + 200, () -> server(p -> {
+			System.out.println("[HARNESS] integrity " + IronManEnergy.integrity(p, "mark_vii") + " charge " + UpgradeSuits.charge(ben));
+			press(ben, AbilitySlot.SLOT_2);
+			System.out.println("[HARNESS] after the pulse " + IronManEnergy.integrity(p, "mark_vii") + " charge " + UpgradeSuits.charge(ben));
+		}));
+		shot(s + 206, "worn_pulse");
+		at(s + 230, () -> mc.options.keyUp.setDown(true));
+		at(s + 252, () -> mc.options.keyUp.setDown(false));
+		at(s + 262, () -> server(p -> press(ben, AbilitySlot.SLOT_4)));
+		shot(s + 266, "worn_emp");
+		at(s + 300, () -> cam(-1.2, 1.9, 5.2, -4.5, 1.0, 0.4));
+		at(s + 335, () -> server(p -> press(ben, AbilitySlot.SLOT_6)));
+		shot(s + 341, "worn_leaving");
+		shot(s + 375, "worn_left");
+		at(s + 380, () -> server(p -> System.out.println("[HARNESS] left merged=" + UpgradeSuits.kindOf(ben) + " riding=" + ben.isPassenger())));
+		at(s + 425, () -> server(p -> {
+			p.server.getPlayerList().remove(ben);
+			sweep(p);
+			for (EquipmentSlot x : SLOTS) {
+				p.setItemSlot(x, ItemStack.EMPTY);
+			}
+			TonyStark.revoke(p);
+		}));
+		return s + 450;
+	}
+
+	/** The player is Upgrade; a friend's Mk VII stands empty. */
+	private static int pilot(Minecraft mc, int t0) {
+		at(t0, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(3.4, 1.9, 4.2, 0, 1.0, 0.5);
+			server(p -> {
+				p.setGameMode(GameType.SURVIVAL);
+				host = fake("Tony", o, 0f);
+				wear(host, "mark_vii");
+				place(p, o.add(5, 0, 5), 180f);
+				TonyStark.revoke(p); // one Primary power at a time
+				p.getInventory().clearContent();
+				become(p);
+			});
+		});
+		at(t0 + 20, () -> server(p -> {
+			IronManSentryEntity s = IronManSentryEntity.deploy(host);
+			System.out.println("[HARNESS] deployed " + s);
+			s.finishEjectForTests();
+			place(host, o.add(-2.5, 0, 1), -60f);
+			s.moveTo(o.x, o.y, o.z, 0f, 0f);
+			place(p, o.add(0.3, 0, 2.8), 175f);
+		}));
+		int s = t0 + 110;
+		film(s, s + 400, "pilot");
+		at(s + 15, () -> server(p -> {
+			look(p, o.add(0, 1.1, 0));
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
+			press(p, AbilitySlot.SLOT_6);
+			UpgradeSuits.swapKey(host);
+			System.out.println("[HARNESS] piloting " + UpgradeSuits.pilotSuit(p));
+		}));
+		for (int i = 0; i < 4; i++) {
+			shot(s + 20 + i * 7, "pilot_spread" + i);
+		}
+		at(s + 50, () -> server(p -> { // (only now: the empty suit is on guard, and would shoot them through him)
+			for (int i = 0; i < 4; i++) {
+				husk(p.serverLevel(), o.add(-1.5 + i, 0, 12), 180f);
+			}
+		}));
+		at(s + 60, () -> {
+			cam(3.0, 2.0, -3.2, 0, 1.2, 5);
+			mc.player.setYRot(0f);
+			mc.player.setXRot(4f);
+		});
+		at(s + 80, () -> server(p -> press(p, AbilitySlot.SLOT_1)));
+		shot(s + 83, "pilot_repulsor");
+		at(s + 110, () -> server(p -> press(p, AbilitySlot.SLOT_2)));
+		shot(s + 114, "pilot_missiles");
+		at(s + 160, () -> server(p -> press(p, AbilitySlot.SLOT_4)));
+		shot(s + 166, "pilot_unibeam");
+		at(s + 200, () -> server(p -> press(p, AbilitySlot.SLOT_3)));
+		at(s + 206, () -> mc.options.keyJump.setDown(true));
+		at(s + 222, () -> {
+			mc.options.keyJump.setDown(false);
+			mc.options.keyUp.setDown(true);
+			cam(9, 4, 5, 0, 3.4, 7);
+		});
+		shot(s + 236, "pilot_flying");
+		at(s + 244, () -> mc.options.keyUp.setDown(false));
+		at(s + 262, () -> mc.options.keyShift.setDown(true));
+		at(s + 300, () -> mc.options.keyShift.setDown(false));
+		at(s + 330, () -> {
+			Vec3 q = mc.player.position().subtract(o);
+			cam(q.x + 4, q.y + 1.9, q.z + 3.5, q.x, q.y + 1, q.z);
+			server(p -> press(p, AbilitySlot.SLOT_6));
+		});
+		at(s + 334, () -> server(p -> {
+			for (var e : p.serverLevel().getAllEntities()) {
+				if (e instanceof IronManSentryEntity x) {
+					System.out.println("[HARNESS] suit left at " + x.position().subtract(o) + " pieces=" + x.pieceCount() + " integrity=" + x.integrity() + " he is at " + p.position().subtract(o));
+				}
+			}
+		}));
+		shot(s + 372, "pilot_left");
+		at(s + 405, () -> server(p -> {
+			p.server.getPlayerList().remove(host);
+			sweep(p);
+			Omnitrix.revert(p, Omnitrix.Reason.REVOKE);
+		}));
+		return s + 430;
+	}
+
+	/** Out of his own eyes: inside a friend's suit, then as an empty one. */
+	private static int eyes(Minecraft mc, int t0) {
+		at(t0, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(p -> {
+				p.setGameMode(GameType.SURVIVAL);
+				host = fake("Tony", o, 0f);
+				wear(host, "mark_iii");
+				place(p, o.add(0, 0, 2.8), 180f);
+				var n = Omnitrix.state(p).copy();
+				n.rechargeUntil = 0;
+				Omnitrix.save(p, n);
+				p.getInventory().clearContent();
+				become(p);
+				for (int i = 0; i < 4; i++) {
+					husk(p.serverLevel(), o.add(-1.5 + i, 0, 9), 180f);
+				}
+			});
+		});
+		int s = t0 + 90;
+		film(s, s + 200, "eyes");
+		at(s + 15, () -> server(p -> {
+			look(p, o.add(0, 1.1, 0));
+			press(p, AbilitySlot.SLOT_6);
+			UpgradeSuits.swapKey(host);
+			System.out.println("[HARNESS] eyes merged=" + UpgradeSuits.kindOf(p));
+		}));
+		at(s + 25, () -> {
+			mc.player.setYRot(0f);
+			mc.player.setXRot(6f);
+		});
+		shot(s + 50, "eyes_inside");
+		at(s + 60, () -> server(p -> press(p, AbilitySlot.SLOT_1)));
+		shot(s + 63, "eyes_blaster");
+		at(s + 90, () -> server(p -> press(p, AbilitySlot.SLOT_4)));
+		shot(s + 95, "eyes_emp");
+		at(s + 130, () -> mc.options.keyShift.setDown(true));
+		at(s + 135, () -> mc.options.keyShift.setDown(false));
+		shot(s + 150, "eyes_out");
+		at(s + 151, () -> server(p -> System.out.println("[HARNESS] sneak let go: merged=" + UpgradeSuits.kindOf(p))));
+		at(s + 205, () -> server(p -> {
+			IronManSentryEntity x = IronManSentryEntity.deploy(host);
+			x.finishEjectForTests();
+			place(host, o.add(-3, 0, 0), 0f);
+			x.moveTo(o.x, o.y, o.z, 0f, 0f);
+			place(p, o.add(0, 0, 2.8), 180f);
+		}));
+		at(s + 310, () -> server(p -> {
+			look(p, o.add(0, 1.1, 0));
+			press(p, AbilitySlot.SLOT_6);
+			UpgradeSuits.swapKey(host);
+			System.out.println("[HARNESS] eyes pilot=" + UpgradeSuits.pilotSuit(p));
+		}));
+		at(s + 316, () -> {
+			mc.player.setYRot(0f);
+			mc.player.setXRot(6f);
+		});
+		shot(s + 345, "eyes_pilot");
+		at(s + 350, () -> server(p -> press(p, AbilitySlot.SLOT_1)));
+		shot(s + 353, "eyes_pilot_repulsor");
+		at(s + 380, () -> server(p -> press(p, AbilitySlot.SLOT_4)));
+		shot(s + 385, "eyes_pilot_unibeam");
+		return s + 420;
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("UPSUIT_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules,
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}
