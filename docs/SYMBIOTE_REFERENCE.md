@@ -1188,7 +1188,7 @@ or something". (A takeover of the body after a loss was planned and dropped by t
   old checks (`UniquePowers.refuse`, Spider-Man, Punisher, primaries) run first, and a win goes through `SymbioteBonding.bondNow` as before.
 - **The place:** dimension `projecthero:symbiote_mind`, one slot per player (2000 blocks apart), built from `TrialCourse`. The body stays
   behind as a `TrialBodyEntity`: kneeling, goo creeping over it, cannot be hurt or moved.
-- **Will-power** 100. Falls cost 10, the tide 14, the dark copy's swipe 8 and leap 9; the light fails while tendrils hold you out of it.
+- **Will-power** 100. Falls cost 8, the tide 14, the dark copy's swipe 8 and leap 9; the light fails while tendrils hold you out of it.
   Each part starts at a checkpoint. No powers in there (`PowersOff.MIND`), bare hands, everybody the same.
   1. *Run*: holes of two blocks at most, the tide is slower than a walk and waits 4 s. 11 white sparks (`TrialCourse.SPARKS`): +5 will, the tide 4 blocks back.
   2. *Face it*: `ShadowSelfEntity`, 14 hits; it winds up before each blow and is open after a miss, when a hit counts double.
