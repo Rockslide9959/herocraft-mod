@@ -120,6 +120,10 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
+			if (made && wait > 2400) {
+				System.out.println("[HARNESS] error: no world opened within 2 minutes");
+				Runtime.getRuntime().halt(4);
+			}
 			if (++wait % 100 == 0 && !made && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
 				mc.options.onboardAccessibility = false;
 				mc.setScreen(new TitleScreen());
@@ -198,6 +202,11 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, ArmorItem.Type.values()[i])));
 		}
 		TonyStark.setActiveSuit(p, suit);
+		java.util.List<com.mojang.datafixers.util.Pair<EquipmentSlot, ItemStack>> on = new java.util.ArrayList<>();
+		for (EquipmentSlot x : SLOTS) {
+			on.add(com.mojang.datafixers.util.Pair.of(x, p.getItemBySlot(x).copy()));
+		}
+		p.serverLevel().getChunkSource().broadcast(p, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(p.getId(), on));
 		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * 0.6f);
 		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
 	}
@@ -293,6 +302,13 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 			});
 			shot(s + 40, "before_" + names[k]);
 		}
+		at(t0 + 130, () -> server(p -> {
+			for (ServerPlayer f : CAST.values()) { // (the starter item hides the chest)
+				f.getInventory().items.clear();
+				p.serverLevel().getChunkSource().broadcast(f, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(f.getId(),
+						java.util.List.of(com.mojang.datafixers.util.Pair.of(EquipmentSlot.MAINHAND, ItemStack.EMPTY))));
+			}
+		}));
 		int m = t0 + 300;
 		for (int i = 0; i < all.length; i++) {
 			int n = i;
@@ -360,6 +376,7 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 		});
 		int s = t0 + 80;
 		film(s, s + 420, "worn");
+		at(s - 5, () -> server(p -> p.getInventory().items.clear()));
 		at(s + 15, () -> server(p -> {
 			look(ben, p.position().add(0, 1.1, 0));
 			press(ben, AbilitySlot.SLOT_6);
@@ -432,9 +449,6 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 			place(host, o.add(-2.5, 0, 1), -60f);
 			s.moveTo(o.x, o.y, o.z, 0f, 0f);
 			place(p, o.add(0.3, 0, 2.8), 175f);
-			for (int i = 0; i < 4; i++) {
-				husk(p.serverLevel(), o.add(-1.5 + i, 0, 12), 180f);
-			}
 		}));
 		int s = t0 + 110;
 		film(s, s + 400, "pilot");
@@ -448,6 +462,11 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 		for (int i = 0; i < 4; i++) {
 			shot(s + 20 + i * 7, "pilot_spread" + i);
 		}
+		at(s + 50, () -> server(p -> { // (only now: the empty suit is on guard, and would shoot them through him)
+			for (int i = 0; i < 4; i++) {
+				husk(p.serverLevel(), o.add(-1.5 + i, 0, 12), 180f);
+			}
+		}));
 		at(s + 60, () -> {
 			cam(3.0, 2.0, -3.2, 0, 1.2, 5);
 			mc.player.setYRot(0f);
@@ -552,7 +571,9 @@ public final class UpgradeSuitFilmHarness implements ClientModInitializer {
 		shot(s + 345, "eyes_pilot");
 		at(s + 350, () -> server(p -> press(p, AbilitySlot.SLOT_1)));
 		shot(s + 353, "eyes_pilot_repulsor");
-		return s + 380;
+		at(s + 380, () -> server(p -> press(p, AbilitySlot.SLOT_4)));
+		shot(s + 385, "eyes_pilot_unibeam");
+		return s + 420;
 	}
 
 	private static void createWorld() {

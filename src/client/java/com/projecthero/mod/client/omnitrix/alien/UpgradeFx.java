@@ -1240,6 +1240,12 @@ public final class UpgradeFx {
 	/** v0.17.2 revamp (Ally Upgrade): his eye on the chest plate of the one he is merged onto (or his own chest, off them). */
 	static Vec3 allyChest(Entity owner, float partial) {
 		if (UpgradeSuits.inside(owner) && owner.getVehicle() != null) { // v0.18.11: the blaster on the suit's shoulder, along his own look
+			if (firstPersonView(owner)) { // out in front of him, or its flash would fill his view
+				Vec3 look = owner.getViewVector(partial);
+				Vec3 right = look.cross(new Vec3(0, 1, 0));
+				right = right.lengthSqr() < 1.0e-4 ? Vec3.ZERO : right.normalize();
+				return owner.getEyePosition(partial).add(look.scale(3.5)).add(right.scale(1.3)).add(0, -0.25, 0);
+			}
 			return UpgradeSuitClient.shoulder(owner.getVehicle(), partial).add(0, 0.33, 0).add(owner.getViewVector(partial).scale(0.4));
 		}
 		Entity host = owner.getVehicle() instanceof Player v ? v : owner;
