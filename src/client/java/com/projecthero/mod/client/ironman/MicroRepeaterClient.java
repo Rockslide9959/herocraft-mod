@@ -794,12 +794,13 @@ public final class MicroRepeaterClient {
 	/** Hide the skin's outer layer under every part that has latched and is still ours to draw (PlayerModelMixin). */
 	public static void hideOverlays(Player player, PlayerModel<?> model) {
 		Live l = live(player, 0f);
-		boolean off = LentPartsClient.leaving(player) != null;
+		Live leaving = LentPartsClient.leaving(player);
+		boolean off = leaving != null, plates = off && PlateFlight.is(leaving.suit().id());
 		if (l == null && !off) {
 			return;
 		}
 		for (Part p : MicroRepeaterSchedule.PARTS) {
-			if (!(off && LentPartsClient.held(player, p, 0f)) && (l == null || l.age() < l.timing().arrive(p))) {
+			if (!(off && (plates ? PlateFlight.inPlace(player, p) : LentPartsClient.held(player, p, 0f))) && (l == null || l.age() < l.timing().arrive(p))) {
 				continue;
 			}
 			if (l != null && !off && PlateFlight.is(l.suit().id()) && l.timing().unfold(p, l.age()) < 0.5f) {

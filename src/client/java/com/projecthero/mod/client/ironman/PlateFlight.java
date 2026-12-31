@@ -67,6 +67,8 @@ public final class PlateFlight {
 	/** 0 = the first of its part to shut (and the last to leave), 1 = the last. */
 	private static float[] order;
 	private static Vector3f[] loose;
+	/** The plate over the arc reactor. */
+	private static int core;
 
 	private static void sort() {
 		List<PlatePieces.Piece> all = PlatePieces.all;
@@ -78,9 +80,16 @@ public final class PlateFlight {
 		order = new float[n];
 		loose = new Vector3f[n];
 		int[] have = new int[COUNT], seen = new int[COUNT];
+		float nearest = Float.MAX_VALUE;
 		for (int k = 0; k < n; k++) {
 			partOf[k] = part(all.get(k)).ordinal();
 			have[partOf[k]]++;
+			PlatePieces.Piece piece = all.get(k);
+			float d = Math.abs(piece.at[0]) + Math.abs(piece.at[1] - 3.25f);
+			if (partOf[k] == Part.CHEST.ordinal() && piece.at[2] < -1f && d < nearest) {
+				nearest = d;
+				core = k;
+			}
 		}
 		for (int k = 0; k < n; k++) {
 			int i = partOf[k];
@@ -202,6 +211,32 @@ public final class PlateFlight {
 			}
 		}
 		return b;
+	}
+
+	/** Ticks after its part has reached the body that plate {@code k} starts to snap on. */
+	private static float shutAt(MicroRepeaterSchedule.Timing t, Part p, int k) {
+		return Math.max(1f, t.latch(p) + t.unfold(p) * (0.1f + 0.9f * order[k]) - SNAP);
+	}
+
+	/** Lies the chest plate over {@code p}'s own arc reactor? */
+	public static boolean coversReactor(Player p, float partial) {
+		MicroRepeaterClient.Live off = LentPartsClient.leaving(p);
+		if (off != null && is(off.suit().id())) {
+			sort();
+			return LentPartsClient.on(p, Part.CHEST, TRAIN * (1f - order[core]), partial);
+		}
+		MicroRepeaterCall.State st = MicroRepeaterCall.shown(p);
+		if (st == null || !is(st.suitId()) || !st.on(Part.CHEST)) {
+			return false;
+		}
+		sort();
+		MicroRepeaterSchedule.Timing t = st.timing();
+		return p.level().getGameTime() - st.start() + partial - t.arrive(Part.CHEST) >= shutAt(t, Part.CHEST, core) + SNAP * 0.7f;
+	}
+
+	/** Are plates of part {@code part} still in place on {@code p}, who gives the suit back? (They leave one behind the other.) */
+	static boolean inPlace(Player p, Part part) {
+		return LentPartsClient.on(p, part, TRAIN, 0f);
 	}
 
 	/** Where a plate is, and how it is turned. */
@@ -330,6 +365,7 @@ public final class PlateFlight {
 		int[] light = new int[COUNT];
 		At[] at = new At[all.size()];
 		float[] size = new float[all.size()], wide = new float[all.size()];
+		boolean[] shutOn = new boolean[all.size()]; // drawn as its share of the worn armour: no seams, and no jump when the real piece takes over
 		for (int k = 0; k < all.size(); k++) {
 			PlatePieces.Piece piece = all.get(k);
 			int i = partOf[k];
@@ -341,10 +377,10 @@ public final class PlateFlight {
 					continue;
 				}
 				// on the body: from wherever it is onto its place, then shut
-				float age = Math.max(0f, l.age() - l.timing().arrive(p)), shut = l.timing().latch(p) + l.timing().unfold(p) * (0.1f + 0.9f * order[k]) - SNAP;
-				shut = Math.max(1f, shut);
+				float age = Math.max(0f, l.age() - l.timing().arrive(p)), shut = shutAt(l.timing(), p, k);
 				float snap = Mth.clamp((age - shut) / SNAP, 0f, 1f), in = sm(age / shut);
 				snap *= snap;
+				shutOn[k] = snap >= 1f;
 				At end = on(to, piece, 1f - snap);
 				if (s.last[k] != null && s.left[k] == null) {
 					s.left[k] = s.last[k].subtract(end.pos());
@@ -366,6 +402,7 @@ public final class PlateFlight {
 					continue;
 				}
 				at[k] = on(from, piece, 0f);
+				shutOn[k] = true;
 				if (f != null) {
 					s.gap[k] = at[k].pos().subtract(f.flown(i, q));
 					s.turned[k] = at[k].rot();
@@ -423,20 +460,30 @@ public final class PlateFlight {
 			}
 			at[k] = new At(pos, rot);
 		}
+		boolean hollow = giver == null && s.opened >= 0f; // (an empty suit standing open: the insides of its plates are to be seen)
 		VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(PlatePieces.texture));
+		for (int k = 0; k < all.size(); k++) {
+			PlatePieces.Piece piece = all.get(k);
+			if (at[k] != null && !shutOn[k]) {
+				boolean edges = at[k].pos().distanceToSqr(cam) < 20 * 20;
+				mesh(out, pose.last(), cam, piece.mesh, 0, 1, edges ? piece.quads : piece.faces, at[k], size[k], wide[k], light[partOf[k]], 255, false);
+			} else if (at[k] != null && hollow) {
+				mesh(out, pose.last(), cam, piece.mesh, 1, 2, piece.faces, at[k], size[k], wide[k], light[partOf[k]], 255, false);
+			}
+		}
+		out = buffers.getBuffer(RenderType.armorCutoutNoCull(PlatePieces.whole));
 		boolean lamps = false;
 		for (int k = 0; k < all.size(); k++) {
-			if (at[k] != null) {
-				boolean edges = at[k].pos().distanceToSqr(cam) < 20 * 20;
-				mesh(out, pose.last(), cam, all.get(k), at[k], size[k], wide[k], edges, light[partOf[k]], 255);
+			if (at[k] != null && shutOn[k]) {
+				mesh(out, pose.last(), cam, all.get(k).shut, 0, 1, all.get(k).shutQuads, at[k], size[k], wide[k], light[partOf[k]], 255, false);
 				lamps |= glow[k] > 2;
 			}
 		}
 		if (lamps) { // its lights go out as it opens, and come on once a piece of armour is whole
-			out = buffers.getBuffer(com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(PlatePieces.lights));
+			out = buffers.getBuffer(com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(PlatePieces.wholeLights));
 			for (int k = 0; k < all.size(); k++) {
-				if (at[k] != null && glow[k] > 2) {
-					mesh(out, pose.last(), cam, all.get(k), at[k], size[k], wide[k], false, LightTexture.FULL_BRIGHT, glow[k]);
+				if (at[k] != null && shutOn[k] && glow[k] > 2) {
+					mesh(out, pose.last(), cam, all.get(k).shut, 0, 1, all.get(k).shutQuads, at[k], size[k], wide[k], LightTexture.FULL_BRIGHT, glow[k], true);
 				}
 			}
 		}
@@ -449,11 +496,12 @@ public final class PlateFlight {
 	private static final Vector3f V = new Vector3f();
 	private static final float[] X = new float[4], Y = new float[4], Z = new float[4];
 
-	private static void mesh(VertexConsumer out, PoseStack.Pose ps, Vec3 cam, PlatePieces.Piece k, At at, float size, float wide, boolean edges, int light, int shade) {
+	/** Every {@code step}th quad of {@code m}, from {@code first} to before {@code n}. {@code both}: either way round, for a pass that leaves out the far sides. */
+	private static void mesh(VertexConsumer out, PoseStack.Pose ps, Vec3 cam, float[] m, int first, int step, int n, At at, float size, float wide, int light, int shade, boolean both) {
 		float x = (float) (at.pos().x - cam.x), y = (float) (at.pos().y - cam.y), z = (float) (at.pos().z - cam.z), s = size * PX;
-		float[] m = k.mesh;
 		int col = 0xFF000000 | shade * 0x010101;
-		for (int q = 0, o = 0, n = edges ? k.quads : k.faces; q < n; q++, o += PlatePieces.QUAD) {
+		for (int q = first; q < n; q += step) {
+			int o = q * PlatePieces.QUAD;
 			for (int i = 0; i < 4; i++) {
 				at.rot().transform(V.set(-m[o + i * 3] * wide, -m[o + i * 3 + 1], m[o + i * 3 + 2]));
 				X[i] = x + V.x * s;
@@ -461,7 +509,8 @@ public final class PlateFlight {
 				Z[i] = z + V.z * s;
 			}
 			at.rot().transform(V.set(-m[o + 12], -m[o + 13], m[o + 14]));
-			for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < (both ? 8 : 4); j++) {
+				int i = j < 4 ? j : 7 - j;
 				out.addVertex(ps, X[i], Y[i], Z[i]).setColor(col).setUv(i == 1 || i == 2 ? m[o + 17] : m[o + 15], i >= 2 ? m[o + 18] : m[o + 16])
 						.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(ps, V.x, V.y, V.z);
 			}

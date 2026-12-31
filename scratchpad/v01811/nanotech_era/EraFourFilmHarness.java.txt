@@ -1417,11 +1417,11 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			record("call_30_blocks", 1);
 		});
 		callH(mc, t + 10, "H, 30 blocks away: the armour comes apart where it stands", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
-		label(t + 62, "All its pieces fly over and shut on him", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
+		label(t + 62, "All its pieces fly over and shut on the body", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
 		for (int k = 20; k < 200; k += 20) {
 			state(mc, t + k);
 		}
-		sendBack(mc, t + 200, "Send home, in the Armour menu: off him, piece by piece", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
+		sendBack(mc, t + 200, "Send home, in the Armour menu: off the body, piece by piece", b(2.4, 1.9, -3.6), b(0, 1.0, 0));
 		label(t + 252, "and together again where it stood", b(2.6, 1.9, -26.6), b(0, 1.0, -30));
 		for (int k = 220; k < 360; k += 20) {
 			state(mc, t + k);
@@ -1504,7 +1504,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			});
 			record("call_first_person", 1);
 		});
-		callH(mc, t + 10, "Through his own eyes", null, null);
+		callH(mc, t + 10, "First person", null, null);
 		at(t + 220, () -> {
 			rec = null;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);

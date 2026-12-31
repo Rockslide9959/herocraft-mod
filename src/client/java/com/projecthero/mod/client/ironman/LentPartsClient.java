@@ -109,6 +109,16 @@ final class LentPartsClient {
 		return f == null || f.newest().time() < lv.start() ? e.level().getGameTime() - lv.start() < 20 : f.held(p.ordinal(), partial);
 	}
 
+	/** Is part {@code p} still on {@code e}, or has it left less than {@code ticks} ago? */
+	static boolean on(Entity e, Part p, float ticks, float partial) {
+		LentParts.Leaving lv = e.getAttached(ModAttachments.LENT_LEAVING);
+		if (lv == null) {
+			return false;
+		}
+		SuitFlightClient.Flight f = SuitFlightClient.of(lv.target());
+		return held(e, p, partial) || f != null && f.since(p.ordinal(), partial) < ticks;
+	}
+
 	/** How much of part {@code p} is on a dog (0 = nothing, 1 = all its plates in place), for {@link WolfArmorLayer}; and which suit. */
 	static float onDog(LivingEntity dog, Part p, float partial) {
 		LentParts.Leaving lv = dog.getAttached(ModAttachments.LENT_LEAVING);
