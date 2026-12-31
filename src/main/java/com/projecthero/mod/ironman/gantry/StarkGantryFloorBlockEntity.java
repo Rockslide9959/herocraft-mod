@@ -866,7 +866,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 
 	/** Every plate is heard: the jaws taking it, and the plate landing on him (or coming loose, and set down on its tray). */
 	private static void plateSounds(ServerPlayer player, GantryTimeline.Plan plan, int t) {
-		boolean up = plan.up();
+		boolean up = plan.up(), clicked = false;
 		for (GantryFilm.Part p : GantryFilm.PARTS) {
 			if (!GantryFilm.in(p, plan) || p.lead() != p && p.t1 == p.lead().t1 || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
 				continue;
@@ -879,7 +879,11 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			if (!plan.at(t, p.t1)) {
 				continue;
 			}
-			if (p.frame) { // light metal: a click, and a deeper one as the whole of it locks
+			if (p.frame) { // light metal: a click, and a deeper one as the whole of it locks; one at a time, several arms land theirs together
+				if (clicked) {
+					continue;
+				}
+				clicked = true;
 				IronManSuitUpSounds.playOn(player, high, side, up ? IronManSuitUpSounds.LOCK : IronManSuitUpSounds.UNLOCK, carried ? 0.6f : 0.35f, (carried ? 1.15f : 1.3f) + 0.05f * (float) high);
 				continue;
 			}

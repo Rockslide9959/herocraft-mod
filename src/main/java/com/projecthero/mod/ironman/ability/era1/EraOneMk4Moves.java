@@ -630,7 +630,7 @@ public final class EraOneMk4Moves {
 		ServerLevel level = EraOneMk34Access.level(p);
 		boolean wet = wet(p);
 		Vec3 c = EraOneMk34Access.chest(p);
-		if (now % 4 == 0) {
+		if (now % 4 == 0 && !com.projecthero.mod.ironman.gantry.StarkGantry.running(p)) { // (user) nothing sparkles while the gantry works
 			double r = eelFieldRadius(wet) * 0.45;
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y - 0.2, c.z, wet ? 3 : 1, r, 0.6, r, 0.02);
 		}
