@@ -36,6 +36,10 @@ public abstract class PlayerRendererHulkbusterMixin {
 			ci.cancel(); // v0.18.11: held by the workshop pod -- it draws them, and the suit going on or off
 			return;
 		}
+		if (com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.hides(player)) {
+			ci.cancel(); // v0.18.11: Ben 10's Upgrade looks out of this very helmet
+			return;
+		}
 		IronManHulkbusterRenderer renderer = IronManHulkbusterRenderer.get();
 		if (renderer == null || !IronManHulkbusterAnimatable.active(player)) {
 			return;

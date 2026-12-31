@@ -164,6 +164,7 @@ public final class PowerSuppression {
 		}
 		LAST_MESSAGE.put(player.getUUID(), now);
 		player.displayClientMessage(Component.translatable(com.projecthero.mod.space.mars.trials.TrialsGuard.collared(player) ? "projecthero.trials.collar"
+				: (off & com.projecthero.mod.dampener.PowersOff.MIND) != 0 ? "message.projecthero.symbiote_trial.no_powers"
 				: (off & com.projecthero.mod.dampener.PowersOff.CUFFED) != 0 ? "projecthero.cuffs.no_powers" : off != 0 ? "projecthero.dampener.no_powers" : "message.projecthero.power.erased").withStyle(ChatFormatting.RED), true);
 	}
 

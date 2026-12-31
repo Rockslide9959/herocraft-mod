@@ -105,11 +105,9 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playS2C().register(GreenLanternCuePayload.TYPE, GreenLanternCuePayload.CODEC); // v0.17.1 combos + ring voice
 		PayloadTypeRegistry.playS2C().register(GreenLanternConstructHealthPayload.TYPE, GreenLanternConstructHealthPayload.CODEC); // v0.17.1
 		PayloadTypeRegistry.playS2C().register(GreenLanternTrialPromptPayload.TYPE, GreenLanternTrialPromptPayload.CODEC);
-		PayloadTypeRegistry.playS2C().register(SymbioteBondGamePayload.TYPE, SymbioteBondGamePayload.CODEC);
 		// Moon Knight Phase 7: the Khonshu ritual's fade to white (cosmetic).
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.moonknight.temple.MoonKnightRitualFadePayload.TYPE,
 				com.projecthero.mod.moonknight.temple.MoonKnightRitualFadePayload.CODEC);
-		PayloadTypeRegistry.playC2S().register(SymbioteBondResultPayload.TYPE, SymbioteBondResultPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(GreenLanternTrialAnswerPayload.TYPE, GreenLanternTrialAnswerPayload.CODEC);
 
 		// Thor flight double-tap-jump (unchanged). The other Thor actions now arrive via the universal
@@ -487,10 +485,6 @@ public final class ModNetworking {
 				case SCOPE_OFF -> com.projecthero.mod.greenlantern.GreenLanternSniper.setScoped(context.player(), false);
 			}
 		});
-
-		// Symbiote bonding minigame result (v0.12.25): the server replays the press ticks against its own seed.
-		ServerPlayNetworking.registerGlobalReceiver(SymbioteBondResultPayload.TYPE, (payload, context) ->
-				context.server().execute(() -> com.projecthero.mod.symbiote.SymbioteBondGame.handleResult(context.player(), payload.presses())));
 
 		// Will Trial "Are you afraid?" answer (v0.11.11).
 		ServerPlayNetworking.registerGlobalReceiver(GreenLanternTrialAnswerPayload.TYPE, (payload, context) ->

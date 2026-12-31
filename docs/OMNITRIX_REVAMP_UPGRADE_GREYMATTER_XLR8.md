@@ -144,6 +144,20 @@ drones, Iron Man suits), so he finally has things worth taking over.
 - Every move's third- and first-person clip redone; the Liquid Form melts down and rises as a column. Inside a golem or as a machine
   there is no arm to stretch, so a liquid-metal strand stands in for the fist and the grapple.
 
+### Iron Man suits (v0.18.11, "Let upgrade upgrade the Iron Man armour please")
+
+`UpgradeSuits` (server and both-sides questions), `UpgradeSuitClient` (layers, pilot, blaster, HUD), `UpgradeSuitSkin` (the look, made at
+run time from each suit's own texture, so a new Mark needs nothing).
+
+- **C on a worn suit** (a player's, or one sent to a small pet): he rides inside with his eyes at its eyes. Squad mates and teammates let him
+  in at once, others get 10 s: swap hands = yes, Sneak + swap hands = no (30 s before he can ask again). The suit hits x1.25, flies x1.25, mends
+  0.2% and charges 1% a second. R blaster (10, 1 s, 2%), G Repair Pulse (5%, 8 s, 15%; neither repair works in a Hulkbuster), Z EMP (40 within 8, 20 s, 25%). Nothing hurts him.
+- **C on an empty suit** (Sentry Mode, or a Mk I / II / IV left standing): he pilots it. R its Repulsor, G three missiles (6 s, 8%), Z its Unibeam
+  (15 s, 15%), X flight. He takes 40% of each hit; the suit wears nothing. The entity stays in the world, hidden and carried along, so nothing
+  can lose it; its owner calling it ends the merge. Left, it stands by him if its owner is within 48 blocks, else back where it stood.
+- **Charge:** 100%, empty after 90 s merged, full again in 60 s; 20% needed to go in. It keeps its value between merges.
+- Not: piloting Hulkbusters (size), the suits of animals that are ridden.
+
 ### Proposed kit
 
 | Key | Move | What it does | Numbers | Tag / source |

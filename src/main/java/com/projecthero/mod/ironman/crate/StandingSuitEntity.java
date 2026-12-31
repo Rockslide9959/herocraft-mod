@@ -498,6 +498,9 @@ public class StandingSuitEntity extends Entity {
 	@Override
 	public void tick() {
 		super.tick();
+		if (com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilot(this) != null) {
+			return; // v0.18.11: Ben 10's Upgrade is in it and carries it along
+		}
 		if (!onGround()) {
 			setDeltaMovement(getDeltaMovement().add(0.0, -0.08, 0.0).multiply(0.9, 0.98, 0.9));
 		} else {
@@ -704,7 +707,7 @@ public class StandingSuitEntity extends Entity {
 
 	@Override
 	public boolean isPickable() {
-		return !isRemoved() && !handedOver();
+		return !isRemoved() && !handedOver() && com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.pilot(this) == null;
 	}
 
 	@Override
