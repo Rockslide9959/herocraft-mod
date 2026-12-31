@@ -40,7 +40,7 @@ public final class EraFour {
 	}
 
 	/**
-	 * One suit. {@code nanites} takes integrity's place (same saved pool); {@code stoppedPerNanite}: how much damage one nanite shrugs off;
+	 * One suit. {@code nanites} takes integrity's place (same saved pool); {@code stoppedPerNanite}: how many points of a full hit (before armour) one nanite pays for;
 	 * {@code leak}: nanites a second it wastes in a fight; {@code suitUp}: seconds, on and off (each plays the user's approved suit-up, client {@code EraPainter}, which has the same numbers).
 	 */
 	public record Def(String id, int mark, int tech, String look, float nanites, float energy, float melee, Shield shield,

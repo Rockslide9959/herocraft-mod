@@ -186,10 +186,10 @@ public final class IronManScan {
 				flags |= MEASURED;
 			}
 		}
-		float hull = sealed ? Math.min(integrity, attack) : integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
+		float hull = sealed ? Math.min(integrity, attack) : integrity <= 0f ? 0f : Math.min(integrity, attack * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
 		float toYou = sealed ? 0f : afterArmour;
-		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11 Era IV: what it stops costs nanites
-			hull = Math.min(integrity, (attack - toYou) / com.projecthero.mod.ironman.suit.EraFour.def(suit.id()).stoppedPerNanite());
+		if (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id())) { // v0.18.11 Era IV: the full hit costs nanites
+			hull = Math.min(integrity, attack / com.projecthero.mod.ironman.suit.EraFour.def(suit.id()).stoppedPerNanite());
 		}
 
 		// ---- your hits on it (your melee, or the suit's repulsor when that hits harder)

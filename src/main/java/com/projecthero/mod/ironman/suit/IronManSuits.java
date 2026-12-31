@@ -41,7 +41,7 @@ public final class IronManSuits {
 	// the Mk I hops and the Mk II's X hover is a move. The later suits keep their mechanics.
 	public static final IronManSuit MARK_1 = register(comicKit(IronManSuit.Builder.of("mark_1"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
-			.maxIntegrity(600f) // v0.17.7 (user, one armour system): 600 (was 700; 4000 for a while in 0.17.7 testing)
+			.maxIntegrity(900f) // v0.18.11 (user, the suit takes the full hit): 900 (was 600)
 			.energy(600f, 0f)
 			.noAutoFeed()
 			.flamethrowerTuning(100f, 5f, 5f, 60, 0f, 8f) // G: 8 dmg/s + burning, overheats at 100
@@ -67,7 +67,7 @@ public final class IronManSuits {
 	/** v0.16.1: the Mark 1 rebuilt in gold -- made by upgrading a full Mark 1 at the Fabricator. */
 	public static final IronManSuit MARK_1_V2 = register(comicKit(IronManSuit.Builder.of("mark_1_v2"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
-			.maxIntegrity(700f) // v0.17.7 (user, one armour system): Era I Mk II Golden Avenger, 700 (was 850)
+			.maxIntegrity(1000f) // v0.18.11 (user, the suit takes the full hit): 1000 (was 700)
 			.energy(800f, 0f)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
 			.flight(1.0f, 0.07f)
@@ -89,7 +89,7 @@ public final class IronManSuits {
 	/** v0.16.1: the classic red and gold -- the Briefcase armour (the old Mark 5 suitcase system is its delivery now). */
 	public static final IronManSuit MARK_2 = register(comicKit(IronManSuit.Builder.of("mark_2"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.16.7 (user): C = a kit key (Highlight); hold Shift+C folds
 			.tech(0, 2)
-			.maxIntegrity(1100f) // v0.17.7 (user, one armour system): Mk VI 1100 (was 1000, absorbed 30%)
+			.maxIntegrity(1250f) // v0.18.11 (user, the suit takes the full hit): 1250 (was 1100)
 			.energy(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_CAPACITY, 0f) // v0.16.7 (user) Era II: an Arc Reactor Mk2
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
 			.targeting()
@@ -117,7 +117,7 @@ public final class IronManSuits {
 
 	public static final IronManSuit MARK_III = register(comicKit(IronManSuit.Builder.of("mark_iii"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(1, 3)
-			.maxIntegrity(900f) // v0.17.7 (user, one armour system): 900 (was 1400)
+			.maxIntegrity(1100f) // v0.18.11 (user, the suit takes the full hit): 1100 (was 900)
 			.energy(1200f, 0f)
 			.waterBreathing()
 			.targeting()
@@ -139,7 +139,7 @@ public final class IronManSuits {
 	/** v0.16.1: the HYDRO armour -- slow in the air, three times as fast underwater, and its kit hits harder there. */
 	public static final IronManSuit MARK_4 = register(comicKit(IronManSuit.Builder.of("mark_4"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 4)
-			.maxIntegrity(1000f) // v0.17.7 (user, one armour system): Era I Mk IV Hydro 1000 (was 1600, absorbed 40%)
+			.maxIntegrity(1200f) // v0.18.11 (user, the suit takes the full hit): 1200 (was 1000)
 			.energy(1200f, 0f)
 			.waterBreathing()
 			.targeting()
@@ -161,7 +161,7 @@ public final class IronManSuits {
 	/** v0.16.1: the STEALTH armour -- silent, sculk-proof, built for the unaware target. No briefcase any more. */
 	public static final IronManSuit MARK_V = register(comicKit(IronManSuit.Builder.of("mark_v"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(2, 5)
-			.maxIntegrity(800f) // v0.17.7 (user, one armour system): Era I Mk V Stealth 800 (was 500, absorbed 15%)
+			.maxIntegrity(1000f) // v0.18.11 (user, the suit takes the full hit): 1000 (was 800)
 			.energy(1000f, 0f)
 			.waterBreathing()
 			.targeting()
@@ -183,7 +183,7 @@ public final class IronManSuits {
 	/** v0.16.1: the SILVER CENTURION -- Resistance I and a slow out-of-combat self-repair. */
 	public static final IronManSuit MARK_6 = register(comicKit(IronManSuit.Builder.of("mark_6"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.16.7 (user): C = Energy Shield
 			.tech(0, 6)
-			.maxIntegrity(1300f) // v0.17.7 (user, one armour system): Mk VII Centurion 1300 (was 2200, absorbed 45%); Energy Absorption still halves energy hits first
+			.maxIntegrity(1350f) // v0.18.11 (user, the suit takes the full hit): 1350 (was 1300)
 			.energy(1800f, 0f) // v0.16.7 (user) Era II reactor
 			.selfRepair(8.0f)
 			.waterBreathing()
@@ -207,7 +207,7 @@ public final class IronManSuits {
 	 *  pod and the Colantotte Bracelets. Self-repairs faster than the Centurion. */
 	public static final IronManSuit MARK_VII = register(comicKit(IronManSuit.Builder.of("mark_vii"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.16.7 (user): C = Zero-G Field
 			.tech(3, 7)
-			.maxIntegrity(1400f) // v0.17.7 (user, one armour system): Mk VIII Space 1400 (was 2600, absorbed 50%)
+			.maxIntegrity(1450f) // v0.18.11 (user, the suit takes the full hit): 1450 (was 1400)
 			.energy(1600f, 0f) // v0.16.7 (user) Era II reactor
 			.selfRepair(15.0f)
 			.waterBreathing()

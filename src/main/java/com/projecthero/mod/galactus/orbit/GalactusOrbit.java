@@ -284,8 +284,8 @@ public final class GalactusOrbit {
 		List<ItemStack> kept = new ArrayList<>();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			ItemStack s = inv.getItem(i);
-			if (s.isEmpty()) {
-				continue;
+			if (s.isEmpty() || i >= 36 && i < 40 && s.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
+				continue; // (a worn Iron Man suit has its own way home: SuitAfterDeath)
 			}
 			inv.setItem(i, ItemStack.EMPTY);
 			if (s.is(com.projecthero.mod.galactus.item.GalactusItems.ULTIMATE_NULLIFIER)) {

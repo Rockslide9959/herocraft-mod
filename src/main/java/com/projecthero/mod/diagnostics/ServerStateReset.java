@@ -155,6 +155,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.clearSessionState(); // v0.18.11: Hulkbuster V2 suit-ups under way (positions + dimension keys)
 		com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster.clearSessionState(); // v0.18.11: its running moves (ids only)
 		com.projecthero.mod.ironman.ability.era3.sneakc.EraThreeSneakC.clearSessionState(); // v0.18.11: the Sentry Age Sneak+C moves under way
+		com.projecthero.mod.ironman.suit.SuitAfterDeath.clearSessionState();
 		com.projecthero.mod.ironman.suit.EmergencyExit.clearSessionState(); // v0.18.11: suits about to throw their wearer out
 		com.projecthero.mod.ironman.entity.SentryLend.clearSessionState(); // v0.18.11: suits lent to squad mates (entities)
 		com.projecthero.mod.ironman.entity.SentryCatch.clearSessionState(); // v0.18.11: catches waiting for their boots (ids only)
@@ -220,7 +221,6 @@ public final class ServerStateReset {
 		com.projecthero.mod.ultron.contagion.MindStoneBeam.clearSessionState(); // v0.16.1: Mind Stone Beam holds
 		com.projecthero.mod.ultron.contagion.NaniteCorruption.clearSessionState(); // v0.16.1: revert-queue cursor
 		com.projecthero.mod.ironman.IronManTargeting.clearSessionState(); // v0.14.26
-		com.projecthero.mod.ironman.ability.IronManAbilities.clearAutoHighlightState(); // v0.15.1
 		com.projecthero.mod.ironman.ability.IronManDash.clearSessionState(); // v0.14.27
 		com.projecthero.mod.ironman.ability.IronManFlares.clearSessionState(); // v0.14.27
 		com.projecthero.mod.ironman.IronManCombo.clearSessionState(); // v0.14.29 agent F

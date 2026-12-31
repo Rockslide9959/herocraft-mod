@@ -347,6 +347,7 @@ public final class SymbioteTrial {
 	}
 
 	private static void send(ServerPlayer p, Session s, Vec3 at, float yaw) {
+		holdRoom(s, at);
 		p.teleportTo(s.mind, at.x, at.y, at.z, yaw, 0f);
 		p.setDeltaMovement(Vec3.ZERO);
 		p.resetFallDistance();
@@ -355,6 +356,12 @@ public final class SymbioteTrial {
 	private static void holdChunk(ServerLevel level, BlockPos at) {
 		ChunkPos c = new ChunkPos(at);
 		level.getChunkSource().addRegionTicket(BODY_TICKET, c, 1, c);
+	}
+
+	/** Keeps the room they are in awake, however slow the server loads: a sleeping one would swallow the dark copy and the tendrils. */
+	private static void holdRoom(Session s, Vec3 at) {
+		ChunkPos c = new ChunkPos(BlockPos.containing(at));
+		s.mind.getChunkSource().addRegionTicket(BODY_TICKET, c, 4, c);
 	}
 
 	// ---------------------------------------------------------------- every tick
@@ -374,6 +381,9 @@ public final class SymbioteTrial {
 				p.removeAttached(RETURN);
 				notWon(s, now);
 				continue;
+			}
+			if (now % 20 == 0) {
+				holdRoom(s, p.position());
 			}
 			if (now % 20 == 0 && s.bodyDimension != null) {
 				ServerLevel home = server.getLevel(s.bodyDimension);
