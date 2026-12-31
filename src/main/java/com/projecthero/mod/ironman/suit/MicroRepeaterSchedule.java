@@ -98,7 +98,7 @@ public final class MicroRepeaterSchedule {
 	/** The flight-critical parts, in their rescue order. */
 	public static final Part[] RESCUE_PARTS = { Part.RIGHT_BOOT, Part.RIGHT_GAUNTLET, Part.LEFT_BOOT, Part.LEFT_GAUNTLET };
 	/** v0.18.11: the Mk XVI, which comes in its 77 plates and by the virus: quicker one after another, and quicker shut. */
-	public static final int PLATE_GAP = 3, PLATE_LATCH = 2, PLATE_UNFOLD = 10;
+	public static final int PLATE_GAP = 4, PLATE_LATCH = 2, PLATE_UNFOLD = 10;
 
 	/** Does {@code suitId} come in its own plates instead of the twelve folded parts? */
 	public static boolean plates(String suitId) {

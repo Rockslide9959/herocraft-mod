@@ -823,6 +823,9 @@ public final class MicroRepeaterCall {
 			if (st.on(p)) {
 				continue;
 			}
+			if (flight != null && flight.docking(p) && MicroRepeaterSchedule.plates(st.suitId())) {
+				continue; // (on its way onto him already: the next one doesn't wait for it to be there)
+			}
 			if (p == Part.FACEPLATE) {
 				for (Part o : MicroRepeaterSchedule.PARTS) {
 					if (o != p && !st.on(o)) {
@@ -1027,7 +1030,7 @@ public final class MicroRepeaterCall {
 	/** One gauntlet has locked on: only then does that palm have a repulsor (its jet, glow, sound and light). */
 	public static boolean palmOn(net.minecraft.world.entity.player.Player player, boolean right) {
 		State st = state(player);
-		return st == null || st.on(right ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET);
+		return st == null ? wornPart(player, EquipmentSlot.CHEST) : st.on(right ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET);
 	}
 
 	/** How unsteady flight is for want of jets: 1 with two of the four missing, less with one, 0 with all (or no call). */
@@ -1038,7 +1041,13 @@ public final class MicroRepeaterCall {
 	/** One boot has locked on. */
 	public static boolean bootOn(net.minecraft.world.entity.player.Player player, boolean right) {
 		State st = state(player);
-		return st == null || st.on(right ? Part.RIGHT_BOOT : Part.LEFT_BOOT);
+		return st == null ? wornPart(player, EquipmentSlot.FEET) : st.on(right ? Part.RIGHT_BOOT : Part.LEFT_BOOT);
+	}
+
+	/** No call: is that piece of the suit they wear on them? (True for everybody without a suit: not ours to say.) */
+	private static boolean wornPart(net.minecraft.world.entity.player.Player player, EquipmentSlot slot) {
+		String worn = IronManArmor.wornSuitId(player);
+		return worn == null || IronManArmor.isPieceWorn(player, slot, worn);
 	}
 
 	/** Both gauntlets have built on: Repulsor Blast works before the rest of the suit. */

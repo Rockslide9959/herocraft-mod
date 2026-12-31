@@ -250,6 +250,11 @@ public final class SuitFlight {
 		return stays ? undoneAt >= 0 && ticks >= undoneAt + HANG_TICKS + rank[b.index] : b.age > 9 + b.index % 4;
 	}
 
+	/** Is {@code p} on its last stretch, onto its place? */
+	public boolean docking(Part p) {
+		return bodies[p.ordinal()].state == FlightBody.DOCK;
+	}
+
 	/** Has every part let go of it? */
 	public boolean undone() {
 		return leaving.isEmpty();
