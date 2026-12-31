@@ -71,6 +71,13 @@ public final class MicroRepeaterSchedule {
 		return (float) Math.min(COST_MAX, COST_BASE + Math.max(0.0, distance) / COST_BLOCKS_PER_PERCENT / 100.0);
 	}
 
+	/** As below, for a suit in plates: no waiting for each other, neither to leave nor to go on. */
+	public static int etaTicks(String suitId, boolean sentry, double distance) {
+		return plates(suitId) ? (int) Math.round(PLATE_ETA + distance / PLATE_SPEED) : etaTicks(sentry, distance);
+	}
+
+	private static final double PLATE_ETA = 55, PLATE_SPEED = 3.3;
+
 	/** About how long a call from {@code distance} blocks takes when the way is open (the picker's estimate; nothing runs on it). */
 	public static int etaTicks(boolean sentry, double distance) {
 		return (int) Math.round((sentry ? 0 : STEP_WALK) + 30 + distance / 2.2 + (COUNT - 1) * ARRIVAL_GAP + 2 * BUILD_TICKS);
@@ -97,8 +104,10 @@ public final class MicroRepeaterSchedule {
 	public static final int RESCUE_GAP = 1, RESCUE_LATCH = 1, RESCUE_UNFOLD = 5;
 	/** The flight-critical parts, in their rescue order. */
 	public static final Part[] RESCUE_PARTS = { Part.RIGHT_BOOT, Part.RIGHT_GAUNTLET, Part.LEFT_BOOT, Part.LEFT_GAUNTLET };
-	/** v0.18.11: the Mk XVI, which comes in its 77 plates and by the virus: quicker one after another, and quicker shut. */
-	public static final int PLATE_GAP = 4, PLATE_LATCH = 2, PLATE_UNFOLD = 10;
+	/** v0.18.11: the Mk XVI, which comes in its 77 plates and by the virus: quicker shut, each part as soon as it is there. */
+	public static final int PLATE_LATCH = 2, PLATE_UNFOLD = 10;
+	/** ...and quicker off: its first part goes at once, and the rest follow in this share of the time other suits take. */
+	public static final double PLATE_LEAVE = 0.6;
 
 	/** Does {@code suitId} come in its own plates instead of the twelve folded parts: the Mk XVI, and the Mk I to V, which only the virus calls. */
 	public static boolean plates(String suitId) {
@@ -235,7 +244,7 @@ public final class MicroRepeaterSchedule {
 			this.kind = kind;
 			this.plates = plates;
 			this.rush = rush;
-			this.walk = rush || kind != KIND_PLATFORM ? 0 : STEP_WALK;
+			this.walk = rush || plates || kind != KIND_PLATFORM ? 0 : STEP_WALK;
 			this.latch = rush ? RUSH_LATCH : plates ? PLATE_LATCH : LATCH_TICKS;
 			this.unfold = rush ? RUSH_UNFOLD : plates ? PLATE_UNFOLD : UNFOLD_TICKS;
 			for (int i = 0; i < COUNT; i++) {
@@ -303,9 +312,13 @@ public final class MicroRepeaterSchedule {
 			return at;
 		}
 
-		/** The whole call: the faceplate (always last) has finished. */
+		/** The whole call: every part has finished (the last is the faceplate, but for a suit in plates, whose parts go on as they come). */
 		public int total() {
-			return done(Part.FACEPLATE);
+			int at = 0;
+			for (Part p : PARTS) {
+				at = Math.max(at, done(p));
+			}
+			return at;
 		}
 
 		/** 0 before the latch .. 1 built, for drawing (fractional age). */

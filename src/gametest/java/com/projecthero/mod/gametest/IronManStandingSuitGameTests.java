@@ -181,7 +181,10 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 				float was = s.reactorCharge();
 				s.idleTicksForTests(200);
 				float share = (s.reactorCharge() - was) / cap * com.projecthero.mod.ironman.IronManEnergy.WORN_CHARGE_SECONDS;
-				h.assertTrue(share > 8.9f && share < 11.1f, suit + " mode " + mode + ": ten seconds' worth, " + share);
+				// (on Defense it may be shooting at another test's monsters, which costs it)
+				boolean fights = mode == IronManSentryEntity.DEFENSIVE && !com.projecthero.mod.combat.HeroTargets.hostiles(h.getLevel(), p,
+						com.projecthero.mod.combat.HeroTargets.around(s.position(), 48)).isEmpty();
+				h.assertTrue((share > 8.9f || fights) && share < 11.1f, suit + " mode " + mode + ": ten seconds' worth, " + share);
 			}
 			s.switchOff(p, true);
 			float was = s.reactorCharge();
@@ -284,6 +287,22 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 		behindADoor(h, Direction.SOUTH);
 	}
 
+	/** v0.18.11: pressed up against a ceiling a suit still finds its way (it counted as walled in, and hopped through the wall past a door). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void itsHeadAgainstTheCeilingItStillFliesOn(GameTestHelper h) {
+		ServerPlayer p = suited(h, SUIT);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				h.setBlock(new BlockPos(x, 6, z), Blocks.BEDROCK);
+			}
+		}
+		Vec3 feet = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 6, 3))).subtract(0, 1.9, 0);
+		h.assertTrue(com.projecthero.mod.ironman.suit.flight.SuitFlight.whole(p, feet, 0f) != null, "it can fly off from under the ceiling");
+		h.assertTrue(com.projecthero.mod.ironman.suit.flight.SuitFlight.whole(p, feet.add(0, 0.5, 0), 0f) == null, "but not from inside it");
+		leave(h, p);
+		h.succeed();
+	}
+
 	private static void behindADoor(GameTestHelper h, Direction facing) {
 		ServerPlayer p = suited(h, SUIT);
 		IronManSentryEntity s = park(h, p);
@@ -304,11 +323,18 @@ public class IronManStandingSuitGameTests implements FabricGameTest {
 		s.moveTo(in.x, in.y, in.z);
 		s.setMode(IronManSentryEntity.DEFENSIVE);
 		boolean[] opened = { false };
-		h.onEachTick(() -> opened[0] |= h.getBlockState(low).is(Blocks.IRON_DOOR) && h.getBlockState(low).getValue(DoorBlock.OPEN));
+		String[] how = { "" }; // the first ticks and the moment it got out, for when this fails
+		h.onEachTick(() -> {
+			opened[0] |= h.getBlockState(low).is(Blocks.IRON_DOOR) && h.getBlockState(low).getValue(DoorBlock.OPEN);
+			if (how[0].length() < 900 && h.getTick() % 40 == 0) {
+				Vec3 r = h.relativeVec(s.position());
+				how[0] += String.format(java.util.Locale.ROOT, " | %d: %.1f,%.1f,%.1f %s", h.getTick(), r.x, r.y, r.z, s.tripForTests());
+			}
+		});
 		h.succeedWhen(() -> {
-			h.assertTrue(opened[0], "opened");
-			h.assertTrue(h.relativeVec(s.position()).z < 4, "through: " + h.relativeVec(s.position()));
-			h.assertTrue(h.getBlockState(low).is(Blocks.IRON_DOOR) && !h.getBlockState(low).getValue(DoorBlock.OPEN), "and shut again");
+			h.assertTrue(opened[0], "opened" + how[0]);
+			h.assertTrue(h.relativeVec(s.position()).z < 4, "through: " + h.relativeVec(s.position()) + how[0]);
+			h.assertTrue(h.getBlockState(low).is(Blocks.IRON_DOOR) && !h.getBlockState(low).getValue(DoorBlock.OPEN), "and shut again" + how[0]);
 			s.discard();
 			leave(h, p);
 		});

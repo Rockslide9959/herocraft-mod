@@ -104,7 +104,7 @@ public class IronManSuitPartsGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
-	public void theArmourBreaksUpWhereItStandsBeforeAnyPieceLeaves(GameTestHelper h) {
+	public void whatIsLeftOfTheArmourStaysWhereItStands(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		wear(p, 0, 1, 2, 3);
 		IronManSentryEntity s = IronManSentryEntity.deploy(p);
@@ -131,7 +131,7 @@ public class IronManSuitPartsGameTests implements FabricGameTest {
 			if (held) {
 				h.assertTrue(s.isRemoved(), "never the whole suit and its pieces at once");
 				for (Part q : MicroRepeaterSchedule.PARTS) {
-					h.assertTrue(f.pos(q).distanceTo(stood[0]) < 2.8, q + " waits for the others: " + f.pos(q).distanceTo(stood[0]));
+					h.assertTrue(!f.held(q) || f.pos(q).distanceTo(stood[0]) < 1, q + " is still on the suit: " + f.pos(q).distanceTo(stood[0]));
 				}
 			}
 		});

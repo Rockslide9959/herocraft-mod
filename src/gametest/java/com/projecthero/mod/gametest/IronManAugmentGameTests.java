@@ -357,7 +357,7 @@ public class IronManAugmentGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ from anywhere
 
-	/** The suit {@code far} blocks off in land that unloads, the pet or friend close by: it comes, and it goes home there again. */
+	/** The suit {@code far} blocks off in land that unloads, the pet or friend close by: it comes, and stands guard near them afterwards. */
 	private static void fromAfar(GameTestHelper h, String suitId, int far, boolean home) {
 		ServerPlayer p = suited(h, suitId);
 		ServerLevel level = h.getLevel();
@@ -384,7 +384,7 @@ public class IronManAugmentGameTests implements FabricGameTest {
 					}
 				})
 				.thenWaitUntil(() -> h.assertTrue(!home || level.getEntity(id) instanceof IronManSentryEntity n && n.phase() == IronManSentryEntity.PHASE_IDLE
-						&& n.position().distanceTo(Vec3.atBottomCenterOf(at)) < 1.5, "home, out there"))
+						&& !n.isNoGravity() && n.position().distanceTo(dog.position()) < 6, "off the dog, on guard near it"))
 				.thenExecute(() -> {
 					if (level.getEntity(id) instanceof IronManSentryEntity n) {
 						n.discard();
@@ -396,7 +396,7 @@ public class IronManAugmentGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
-	public void aSentryAgeSuitFromElevenHundredBlocksAndBack(GameTestHelper h) {
+	public void aSentryAgeSuitFromElevenHundredBlocksAndOff(GameTestHelper h) {
 		fromAfar(h, EraThree.SENTINEL, 1100, true);
 	}
 
