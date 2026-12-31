@@ -492,7 +492,7 @@ public final class EndoSymBuster {
 		NanoRig.Part h = NanoRig.PARTS[NanoRig.HEAD];
 		int k = 255 - (int) (70 * NanoRig.sm((t - 2) / .8)), dark = 0xFF000000 | k - 12 << 16 | k << 8 | Math.min(255, k + 12);
 		for (int pass = 0; pass < 3; pass++) { // the helmet, its lamps in their colour, the glow on top
-			VertexConsumer to = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(look.texture) : pass == 1 ? RenderType.entityCutoutNoCull(look.glow) : com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(look.glow));
+			VertexConsumer to = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(look.texture) : pass == 1 ? RenderType.entityCutoutNoCull(look.glow) : com.projecthero.mod.client.symbiote.SymbioteFxTypes.glowBothSides(look.glow));
 			for (int layer = 0; layer < 2; layer++) {
 				for (int f = 0; f < 6; f++) {
 					Vec3 n = turn(m, EndoSymRenderer.normal(f, new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)));

@@ -151,7 +151,7 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 			int lamps = com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF6E747C, silver || e.targetEntityId() >= 0 ? 0xFFFF2A20 : com.projecthero.mod.client.ironman.endosym.EndoTint.CALM, (float) lit);
 			for (int pass = 0; pass < 2; pass++) // painted in their colour first, then the glow on top
 			for (NanoRig.Part p : NanoRig.PARTS) {
-				VertexConsumer glow = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(NanoLook.of(EndoSymSuit.SUIT).glow) : com.projecthero.mod.client.symbiote.SymbioteFxTypes.glow(NanoLook.of(EndoSymSuit.SUIT).glow));
+				VertexConsumer glow = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(NanoLook.of(EndoSymSuit.SUIT).glow) : com.projecthero.mod.client.symbiote.SymbioteFxTypes.glowBothSides(NanoLook.of(EndoSymSuit.SUIT).glow));
 				for (int layer = 0; layer < 2; layer++) {
 					for (int f = 0; f < 4; f++) {
 						for (int i = 0; i < 4; i++) {
@@ -159,7 +159,7 @@ public final class EndoSymRenderer extends EntityRenderer<EndoSymEntity> {
 							double[] q = NanoRig.pos(p, f, u, v, (layer == 0 ? .05 : p.outer()) + .08 + pass * .04);
 							Vec3 rx = p.id() == NanoRig.HEAD ? rightH : right, bz = p.id() == NanoRig.HEAD ? backH : back;
 							double swing = (p.id() == NanoRig.RARM ? .9 : p.id() == NanoRig.LARM ? -.9 : 0) * (p.py() - q[1]) / 10;
-							put(glow, at, rx.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(bz.scale(q[2] * PX)), pass == 0 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .6f * (float) lit),
+							put(glow, at, rx.scale((q[0] + swing) * PX).add(0, q[1] * PX, 0).add(bz.scale(q[2] * PX)), pass == 0 ? lamps : com.projecthero.mod.client.ironman.endosym.EndoTint.mix(0xFF000000, lamps, .34f * (float) lit),
 									(p.texU(f, layer == 1) + u) / 64f, (p.texV(f, layer == 1) + v) / 64f, LightTexture.FULL_BRIGHT, up);
 						}
 					}

@@ -26,6 +26,16 @@ public final class SymbioteFxTypes extends RenderType {
 					.setLayeringState(VIEW_OFFSET_Z_LAYERING)
 					.setWriteMaskState(COLOR_WRITE)
 					.createCompositeState(false)));
+	private static final Function<ResourceLocation, RenderType> GLOW_BOTH_SIDES = Util.memoize(tex -> create("projecthero_glow_both_sides",
+			DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, true,
+			CompositeState.builder()
+					.setShaderState(RENDERTYPE_EYES_SHADER)
+					.setTextureState(new TextureStateShard(tex, false, false))
+					.setTransparencyState(ADDITIVE_TRANSPARENCY)
+					.setCullState(NO_CULL)
+					.setLayeringState(VIEW_OFFSET_Z_LAYERING)
+					.setWriteMaskState(COLOR_WRITE)
+					.createCompositeState(false)));
 
 	private SymbioteFxTypes(String name, VertexFormat format, VertexFormat.Mode mode, int size, boolean crumbling, boolean sort,
 			Runnable setup, Runnable clear) {
@@ -35,5 +45,10 @@ public final class SymbioteFxTypes extends RenderType {
 	/** Additive, full bright, layered like armour: the eye glow; since v0.18.11 also the lights of the nanotech Iron Man suits. */
 	public static RenderType glow(ResourceLocation texture) {
 		return GLOW.apply(texture);
+	}
+
+	/** The same, seen from both sides: for shapes whose corners don't all run the same way round. */
+	public static RenderType glowBothSides(ResourceLocation texture) {
+		return GLOW_BOTH_SIDES.apply(texture);
 	}
 }
