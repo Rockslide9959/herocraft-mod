@@ -18,6 +18,8 @@ public record NaniteForm(int kind, long start, int ticks, Vec3 at) {
 			LASH = 13, SWARM = 14, WAVE = 15, ENERGY_BLADES = 16, CAGE = 17, FIST = 18, GOD_BEAM = 19, GREATSWORD = 20, ANCHOR = 21, DISC = 22;
 	/** v0.18.11 the Mk XVII's seven new arms, its gloves and racks (client {@code NaniteArsenalShapes}). */
 	public static final int GLOVES = 23, RACKS = 24, ARM_CANNON = 25, GATLING = 26, SWORD = 27, TASER = 28, SAWS = 29, RAIL = 30, SONIC_ARM = 31;
+	/** The Mk XVIII's. */
+	public static final int CLAWS = 32, VOLLEY = 33, GRAB = 34, SPIKE_ARM = 35, BIG_HAMMER = 36, SCATTER = 37;
 	public static final int GROW_TICKS = 4;
 	public static final NaniteForm IDLE = new NaniteForm(NONE, 0L, 0, Vec3.ZERO);
 

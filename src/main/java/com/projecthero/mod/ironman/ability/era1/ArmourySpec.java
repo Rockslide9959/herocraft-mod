@@ -60,6 +60,8 @@ public final class ArmourySpec {
 			W_X_LASERS = "imw_ex_lasers", W_X_THOUGHT = "imw_ex_thought", W_X_SPLIT = "imw_ex_split", W_X_MIND = "imw_ex_mind";
 	/** v0.18.11 (user: "more weapons in the weapon wheel"): the Mk XVII's arms ({@link BleedingEdgeArsenal}). */
 	public static final String W_BE_CANNON = "imw_be_cannon", W_BE_GATLING = "imw_be_gatling", W_BE_SWORD = "imw_be_sword", W_BE_TASER = "imw_be_taser", W_BE_SAWS = "imw_be_saws", W_BE_RAIL = "imw_be_rail", W_BE_SONIC = "imw_be_sonic";
+	/** The Mk XVIII's living metal ({@link EndoSymArsenal}). */
+	public static final String W_ES_GRAB = "imw_es_grab", W_ES_SPIKE = "imw_es_spike", W_ES_BLADE = "imw_es_blade", W_ES_SMOTHER = "imw_es_smother", W_ES_HAMMER = "imw_es_hammer", W_ES_RAIN = "imw_es_rain", W_ES_MIND = "imw_es_mind", W_ES_ANGER = "imw_es_anger";
 	public static final String W_VERONICA = "imw_veronica_drop";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
@@ -67,7 +69,8 @@ public final class ArmourySpec {
 			W_SMOKE, W_DARTS, W_DECOY_DRONE, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_SWARM, W_AIRSTRIKE, W_JACKHAMMER, W_CONTAINMENT, W_VERONICA,
 			W_RAZOR, W_WHIP, W_COPY, W_WATER, W_SPACE, W_FIRE, W_STEALTH, W_ANCHOR,
 			W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_X_STORM, W_X_EMP, W_X_LASERS, W_X_THOUGHT, W_X_SPLIT, W_X_MIND,
-			W_BE_CANNON, W_BE_GATLING, W_BE_SWORD, W_BE_TASER, W_BE_SAWS, W_BE_RAIL, W_BE_SONIC);
+			W_BE_CANNON, W_BE_GATLING, W_BE_SWORD, W_BE_TASER, W_BE_SAWS, W_BE_RAIL, W_BE_SONIC,
+			W_ES_GRAB, W_ES_SPIKE, W_ES_BLADE, W_ES_SMOTHER, W_ES_HAMMER, W_ES_RAIN, W_ES_MIND, W_ES_ANGER);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -324,7 +327,7 @@ public final class ArmourySpec {
 				26f, s(3), 24f,
 				27f, s(6), 18f,
 				UnibeamKind.VENTED, 24f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_SHIELD, W_COPY),
+				List.of(W_SHIELD, W_COPY, W_ES_GRAB, W_ES_SPIKE, W_ES_BLADE, W_ES_SMOTHER, W_ES_HAMMER, W_ES_RAIN, W_ES_MIND, W_ES_ANGER),
 				220f, 0f, 0f, 0f));
 		// MARK 19 MODEL PRIME: an energy shield, and a form for every place
 		put(new Spec("mark_19", "im19",

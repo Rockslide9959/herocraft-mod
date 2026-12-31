@@ -28,7 +28,206 @@ final class EraFourWorldRenderer {
 			case ArsenalEntity.ARC -> arc(a, pose, buffers, at, cam, age, pt);
 			case ArsenalEntity.RAIL -> rail(a, pose, buffers, cam, age);
 			case ArsenalEntity.POP -> pop(a, pose, buffers, cam, age);
+			case ArsenalEntity.BLOB -> blob(a, pose, buffers, age, light);
+			case ArsenalEntity.LIVING_BLADE -> livingBlade(a, pose, buffers, cam, age, light);
+			case ArsenalEntity.SPIKE -> spike(a, pose, buffers, cam, age, light);
+			case ArsenalEntity.SMOTHER -> smother(a, pose, buffers, age, light);
+			case ArsenalEntity.TENDRIL -> tendril(a, pose, buffers, at, cam, age, pt);
+			case ArsenalEntity.RAIN -> rain(a, pose, buffers, cam, age, light);
+			case ArsenalEntity.WAVES -> waves(a, pose, buffers, cam, age);
+			case ArsenalEntity.AURA -> aura(a, pose, buffers, cam, age);
 			default -> {
+			}
+		}
+	}
+
+	// ---- the wearers whose lights have another colour just now: owner's entity id, colour and the game tick it was last seen
+
+	private static final java.util.Map<Integer, long[]> LIGHTS = new java.util.HashMap<>();
+
+	/** The colour of {@code wearer}'s suit lights, or {@code plain}. */
+	static int lights(Entity wearer, int plain) {
+		long[] l = LIGHTS.get(wearer.getId());
+		if (l == null) {
+			return plain;
+		}
+		if (Math.abs(wearer.level().getGameTime() - l[1]) > 2) {
+			LIGHTS.remove(wearer.getId());
+			return plain;
+		}
+		return 0xFF000000 | (int) l[0];
+	}
+
+	private static void aura(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		LIGHTS.put(a.targetEntityId(), new long[] { a.count(), a.level().getGameTime() });
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.player != null && mc.player.getId() == a.targetEntityId() && mc.options.getCameraType().isFirstPerson()) {
+			return;
+		}
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		PoseStack.Pose last = pose.last();
+		float fade = Mth.clamp(Math.min(age / 6f, (a.life() - age) / 10f), 0f, 1f);
+		for (int i = 0; i < 9; i++) { // sparks that rise off the suit
+			double t = (age * 0.035 + i * 0.111) % 1.0, turn = i * 2.4 + age * 0.04;
+			Vec3 at = new Vec3(Math.cos(turn) * (0.55 + 0.15 * t), 0.2 + t * 2.0, Math.sin(turn) * (0.55 + 0.15 * t));
+			BeamDraw.segment(g, last, at, at.add(0, 0.3, 0), cam, 0.03f, 0f, a.count(), (float) (1 - t) * fade, 0f);
+		}
+		SentryAgeDraw.ring(g, last.pose(), new Vec3(0, 0.05, 0), X, Z, 0.4, 1.1 + 0.1 * Math.sin(age * 0.4), 24, 0, a.count(), 0.4f * fade, a.count(), 0f);
+	}
+
+	// ---- liquid metal
+
+	private static int shade(int rgb, float k) {
+		return SentryAgeDraw.mix(0x3A424C, rgb, k);
+	}
+
+	/** A wobbling lump: boxes turned against each other. */
+	private static void lump(PoseStack pose, VertexConsumer vc, float r, float age, int seed, int rgb, int light) {
+		for (int i = 0; i < 3; i++) {
+			pose.pushPose();
+			pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(seed * 37 + i * 60 + age * 4));
+			pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(i * 45 + age * 5));
+			float a = r * (1f + 0.18f * Mth.sin(age * 0.8f + i * 2 + seed)), b = r * (1f + 0.18f * Mth.cos(age * 0.7f + i + seed));
+			SentryAgeDraw.box(vc, pose.last(), -a, -b, -a * 0.8f, a, b, a * 0.8f, shade(rgb, 1f - i * 0.2f), light);
+			pose.popPose();
+		}
+	}
+
+	private static VertexConsumer solid(MultiBufferSource buffers) {
+		return buffers.getBuffer(RenderType.entityCutoutNoCull(SentryAgeDraw.WHITE));
+	}
+
+	private static void blob(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, float age, int light) {
+		VertexConsumer vc = solid(buffers);
+		float left = a.life() - age, grow = left < 6 ? 1f + (6 - Math.max(0, left)) * 0.12f : 1f;
+		lump(pose, vc, a.size() * grow, age, a.getId(), a.count(), light);
+		if (left < 5) { // the spikes push out
+			for (int i = 0; i < 7; i++) {
+				pose.pushPose();
+				pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(i * 137f));
+				pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(i * 61f));
+				SentryAgeDraw.box(vc, pose.last(), -0.03f, 0f, -0.03f, 0.03f, (5 - Math.max(0, left)) * 0.14f, 0.03f, a.count(), light);
+				pose.popPose();
+			}
+		}
+	}
+
+	private static void turn(ArsenalEntity a, PoseStack pose) { // +z is the way it flies
+		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-a.getYRot()));
+		pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(a.getXRot()));
+	}
+
+	private static void livingBlade(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age, int light) {
+		VertexConsumer vc = solid(buffers);
+		float k = Mth.clamp(Math.min(age / 5f, (a.life() - age) / 5f), 0f, 1f);
+		pose.pushPose();
+		turn(a, pose);
+		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(age * 22));
+		for (int i = 0; i < 7; i++) { // it bends like a fish
+			float z = (-0.75f + i * 0.24f) * k, w = (i == 6 ? 0.06f : 0.2f - Math.abs(i - 2) * 0.03f) * k, bend = 0.06f * Mth.sin(age * 0.9f + i * 0.9f) * (6 - i) / 3f;
+			SentryAgeDraw.box(vc, pose.last(), bend - 0.03f, -w, z, bend + 0.03f, w, z + 0.25f * k, shade(a.count(), i % 2 == 0 ? 1f : 0.75f), light);
+			SentryAgeDraw.box(vc, pose.last(), bend - 0.012f, -w - 0.03f, z, bend + 0.012f, w + 0.03f, z + 0.25f * k, 0xFFFFFF, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+		}
+		pose.popPose();
+		Vec3 f = way(a);
+		BeamDraw.segment(buffers.getBuffer(RenderType.lightning()), pose.last(), f.scale(-0.5), f.scale(-1.7), cam, 0.12f * k, 0f, a.count(), 0.5f, 0f);
+	}
+
+	private static void spike(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age, int light) {
+		VertexConsumer vc = solid(buffers);
+		pose.pushPose();
+		turn(a, pose);
+		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(age * 30));
+		for (int i = 0; i < 6; i++) {
+			float w = 0.13f - i * 0.022f, z = -a.size() + i * a.size() / 3f;
+			SentryAgeDraw.box(vc, pose.last(), -w, -w, z, w, w, z + a.size() / 3f, shade(a.count(), i % 2 == 0 ? 1f : 0.75f), light);
+		}
+		pose.popPose();
+		Vec3 f = way(a);
+		BeamDraw.segment(buffers.getBuffer(RenderType.lightning()), pose.last(), f.scale(-0.6), f.scale(-0.6 - Math.min(4, age * 2)), cam, 0.09f, 0f, 0xFFFFFF, 0.6f, 0f);
+	}
+
+	private static void smother(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, float age, int light) {
+		Entity e = a.level().getEntity(a.targetEntityId());
+		if (e == null) {
+			return;
+		}
+		VertexConsumer vc = solid(buffers);
+		float in = Mth.clamp(Math.min(age / 10f, (a.life() - age) / 8f), 0f, 1f), w = e.getBbWidth() * 0.5f + 0.12f, h = e.getBbHeight();
+		int bands = Math.max(5, Math.round(h * 5));
+		for (int i = 0; i < bands * in; i++) { // band on band from the feet up, squeezing
+			pose.pushPose();
+			float y = h * i / bands, sq = 1f + 0.07f * Mth.sin(age * 0.5f - i * 0.8f), off = 0.05f * Mth.sin(age * 0.35f + i * 1.7f);
+			pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(i * 23 + age * (i % 2 == 0 ? 3 : -3)));
+			boolean gap = i % 4 == 3;
+			SentryAgeDraw.box(vc, pose.last(), -w * sq + off, y, -w * sq, w * sq + off, y + h / bands * (gap ? 0.5f : 1.05f), w * sq, shade(a.count(), 0.65f + 0.35f * SentryAgeDraw.rnd(a.getId(), i)), light);
+			pose.popPose();
+		}
+	}
+
+	private static void tendril(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 at, Vec3 cam, float age, float pt) {
+		Entity from = a.level().getEntity(a.ownerEntityId()), to = a.level().getEntity(a.targetEntityId());
+		if (from == null || to == null) {
+			return;
+		}
+		Vec3 f = from.getViewVector(pt), side = across(f);
+		Vec3 s = from.getEyePosition(pt).add(f.scale(0.8)).add(side.scale(a.targetEntityId() % 2 == 0 ? 0.4 : -0.4)).add(0, -0.4, 0).subtract(at);
+		Vec3 e = to.getPosition(pt).add(0, to.getBbHeight() * 0.55, 0).subtract(at), d = e.subtract(s);
+		double k = Mth.clamp(Math.min(age / 3f, (a.life() - age) / 3f), 0f, 1f);
+		VertexConsumer q = buffers.getBuffer(RenderType.debugQuads());
+		Vec3 was = s;
+		Vec3 lift = Math.abs(d.normalize().y) > 0.9 ? X : Y;
+		for (int i = 1; i <= 16; i++) {
+			double t = i / 16.0, w = Math.sin(t * Math.PI);
+			Vec3 now = s.add(d.scale(t * k)).add(lift.scale(w * 0.5 * Math.sin(t * 6 - age * 0.5))).add(side.scale(w * 0.4 * Math.cos(t * 7 - age * 0.4 + a.targetEntityId())));
+			float wide = (float) (0.13 - 0.06 * t + 0.02 * Math.sin(t * 20 - age));
+			BeamDraw.segment(q, pose.last(), was, now, cam, wide, wide, shade(a.count(), i % 3 == 0 ? 0.7f : 1f), 1f, 1f);
+			was = now;
+		}
+		double r = to.getBbWidth() * 0.6 + 0.1;
+		for (int i = 0; i < 3; i++) { // wound round its middle
+			SentryAgeDraw.ring(q, pose.last().pose(), e.add(0, (i - 1) * 0.22, 0), X, Z, r, r + 0.12, 14, age * 0.1, shade(a.count(), 0.7f), (float) k, a.count(), (float) k);
+		}
+	}
+
+	private static void rain(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age, int light) {
+		VertexConsumer vc = solid(buffers);
+		VertexConsumer g = null;
+		float fade = Mth.clamp(Math.min(age / 6f, (a.life() - age) / 6f), 0f, 1f);
+		for (int i = 0; i < 46; i++) {
+			float start = 8 + i * (a.life() - 22) / 46f, t = age - start;
+			if (t < 0 || t > 16) {
+				continue;
+			}
+			double turn = SentryAgeDraw.rnd(a.getId(), i) * Math.PI * 2, out = Math.sqrt(SentryAgeDraw.rnd(a.getId(), i + 99)) * a.size();
+			float y = Math.max(0f, 11f - t * 2.2f), sink = t > 11 ? (t - 11) * 0.16f : 0f;
+			pose.pushPose();
+			pose.translate(Math.cos(turn) * out, y - sink, Math.sin(turn) * out);
+			pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((SentryAgeDraw.rnd(a.getId(), i + 7) - 0.5f) * 24));
+			for (int j = 0; j < 4; j++) {
+				float w = 0.03f + j * 0.022f;
+				SentryAgeDraw.box(vc, pose.last(), -w, j * 0.26f, -w, w, j * 0.26f + 0.27f, w, shade(a.count(), j % 2 == 0 ? 1f : 0.75f), light);
+			}
+			pose.popPose();
+		}
+		g = buffers.getBuffer(RenderType.lightning());
+		SentryAgeDraw.ring(g, pose.last().pose(), new Vec3(0, 0.06, 0), X, Z, a.size() - 0.25, a.size(), 40, 0, a.count(), 0.15f * fade, 0xFFFFFF, 0.8f * fade);
+	}
+
+	private static void waves(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		Vec3 f = way(a), u = across(f), v = u.cross(f);
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		for (int i = 0; i < 5; i++) { // jagged rings, one behind the other
+			float t = (age - i * 1.6f) / 9f;
+			if (t < 0 || t > 1) {
+				continue;
+			}
+			Vec3 c = f.scale(t * a.size());
+			double r = 0.3 + t * a.size() * 0.5;
+			float fade = (1 - t) * 0.9f;
+			for (int j = 0; j < 28; j++) {
+				double p = j * Math.PI / 14, q = (j + 1) * Math.PI / 14, rp = r * (j % 2 == 0 ? 1.0 : 0.86), rq = r * (j % 2 == 0 ? 0.86 : 1.0);
+				BeamDraw.segment(g, pose.last(), c.add(u.scale(Math.cos(p) * rp)).add(v.scale(Math.sin(p) * rp)), c.add(u.scale(Math.cos(q) * rq)).add(v.scale(Math.sin(q) * rq)), cam, 0.05f + 0.05f * t, 0.05f + 0.05f * t, a.count(), fade, fade);
 			}
 		}
 	}

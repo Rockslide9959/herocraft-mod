@@ -190,12 +190,12 @@ final class IronManComicFx {
 
 	/** One hit of {@code damage} (lands even inside the target's hit cooldown -- a one-shot burst). */
 	static boolean hit(ServerPlayer p, LivingEntity e, float damage) {
-		return damage > 0f && AbilityHelpers.hurtBurst(p, e, damage);
+		return damage > 0f && AbilityHelpers.hurtBurst(p, e, damage * com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p));
 	}
 
 	/** A fire hit (sets it burning for {@code fireTicks}). */
 	static boolean burn(ServerPlayer p, LivingEntity e, float damage, int fireTicks) {
-		boolean landed = damage <= 0f || AbilityHelpers.hurtBurst(p, e, AbilityHelpers.fire(p), damage);
+		boolean landed = damage <= 0f || AbilityHelpers.hurtBurst(p, e, AbilityHelpers.fire(p), damage * com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p));
 		if (fireTicks > 0 && HeroTargets.canHarm(p, e)) {
 			e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), fireTicks));
 		}
@@ -282,7 +282,8 @@ final class IronManComicFx {
 	// ------------------------------------------------------------------ missiles
 
 	static IronManMissileEntity missile(ServerPlayer p, Vec3 from, Vec3 dir, double speed, float direct, float splash, float radius) {
-		IronManMissileEntity m = new IronManMissileEntity(p.level(), p, dir.normalize().scale(speed)).withDamage(direct, splash)
+		float boost = com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p);
+		IronManMissileEntity m = new IronManMissileEntity(p.level(), p, dir.normalize().scale(speed)).withDamage(direct * boost, splash * boost)
 				.withBlastRadius(radius);
 		m.setPos(from.x, from.y, from.z);
 		return m;
