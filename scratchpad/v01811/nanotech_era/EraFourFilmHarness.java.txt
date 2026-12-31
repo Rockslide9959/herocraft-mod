@@ -1515,6 +1515,18 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 				all.add(new Shot("V  Rail Lance", ArmourySpec.W_BE_RAIL, V, 2, 36, line));
 				all.add(new Shot("V  Sonic Cannon", ArmourySpec.W_BE_SONIC, V, 2, 34, group));
 			}
+			case "mark_18" -> {
+				all.add(new Shot("Hold G  Claw Frenzy", null, G, 12, 44, near));
+				all.add(new Shot("Hold Z  Liquid Volley", null, Z, 12, 74, group));
+				all.add(new Shot("V  Tendril Grab", ArmourySpec.W_ES_GRAB, V, 2, 40, group));
+				all.add(new Shot("V  Spike Shot", ArmourySpec.W_ES_SPIKE, V, 2, 26, line));
+				all.add(new Shot("V  Living Blade", ArmourySpec.W_ES_BLADE, V, 2, 90, group));
+				all.add(new Shot("V  Smother", ArmourySpec.W_ES_SMOTHER, V, 2, 60, group));
+				all.add(new Shot("V  Liquid Hammer", ArmourySpec.W_ES_HAMMER, V, 2, 34, near));
+				all.add(new Shot("V  Metal Rain", ArmourySpec.W_ES_RAIN, V, 2, 84, group));
+				all.add(new Shot("V  Mind Shock", ArmourySpec.W_ES_MIND, V, 2, 34, group));
+				all.add(new Shot("V  Red Anger", ArmourySpec.W_ES_ANGER, V, 2, 50, group));
+			}
 			default -> {
 			}
 		}

@@ -39,6 +39,7 @@ public final class EraFourCommon {
 			ExtremisArsenal.forget(p);
 			EraFourBleedingEdge.forget(p);
 			EraFourEndoSym.forget(p);
+			EndoSymArsenal.forget(p);
 			EraFourModelPrime.forget(p);
 			EraFourGodkiller.forget(p);
 		});
@@ -51,6 +52,7 @@ public final class EraFourCommon {
 		ExtremisArsenal.clear();
 		EraFourBleedingEdge.clear();
 		EraFourEndoSym.clear();
+		EndoSymArsenal.clear();
 		EraFourModelPrime.clear();
 		EraFourGodkiller.clear();
 	}
@@ -72,6 +74,7 @@ public final class EraFourCommon {
 		ExtremisArsenal.tick(p);
 		EraFourBleedingEdge.tick(p);
 		EraFourEndoSym.tick(p);
+		EndoSymArsenal.tick(p);
 		EraFourModelPrime.tick(p);
 		EraFourGodkiller.tick(p);
 	}
@@ -96,6 +99,7 @@ public final class EraFourCommon {
 		EraFourHold.release(p);
 		EraFourBleedingEdge.release(p);
 		EraFourEndoSym.release(p);
+		EndoSymArsenal.release(p);
 		EraFourModelPrime.release(p);
 		EraFourGodkiller.release(p);
 		IronManArmoury.collapseShield(p);

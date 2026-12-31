@@ -295,6 +295,9 @@ public final class Nanites {
 		if (gone <= 0f) {
 			return;
 		}
+		if (EraFour.ENDO_SYM.equals(suit)) {
+			gone *= com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.loss(p);
+		}
 		take(p, suit, gone);
 		if (EraFour.ENDO_SYM.equals(suit)) {
 			com.projecthero.mod.ironman.ability.era1.EraFourEndoSym.spilled(p, gone); // liquid metal: some of it crawls back

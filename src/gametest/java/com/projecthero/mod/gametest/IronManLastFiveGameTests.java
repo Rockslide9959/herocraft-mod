@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourHold;
+import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.nanite.Nanites;
@@ -35,6 +36,7 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static final String EDGE = EraFour.BLEEDING_EDGE;
+	private static final String ENDO = EraFour.ENDO_SYM;
 	private static final int G = 2, Z = 4, V = 5;
 	private static final float HP = 400f;
 
@@ -205,5 +207,62 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void sonicCannon(GameTestHelper h) {
 		check(h, EDGE, ArmourySpec.W_BE_SONIC, 3, p -> v(h, p, ArmourySpec.W_BE_SONIC), 35, 18, 18);
+	}
+
+	// ------------------------------------------------------------------ Mk XVIII
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void clawFrenzy(GameTestHelper h) {
+		check(h, ENDO, EndoSymArsenal.CLAWS_ID, 2.5, p -> EraFourHold.holdForTests(p, G, 10), 50, 65, 65);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void liquidVolleySticksAndBursts(GameTestHelper h) {
+		check(h, ENDO, EndoSymArsenal.VOLLEY_ID, 4, p -> EraFourHold.holdForTests(p, Z, 10), 70, 80, 80);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "last5_grab")
+	public void tendrilGrab(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_GRAB, 5, p -> v(h, p, ArmourySpec.W_ES_GRAB), 45, 24, 24);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void spikeShot(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_SPIKE, 4, p -> v(h, p, ArmourySpec.W_ES_SPIKE), 30, 26, 26);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 220, batch = "last5_blade")
+	public void livingBladeCutsByItself(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_BLADE, 4, p -> v(h, p, ArmourySpec.W_ES_BLADE), 175, 54, 108);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 150)
+	public void smother(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_SMOTHER, 4, p -> v(h, p, ArmourySpec.W_ES_SMOTHER), 115, 40, 50);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
+	public void liquidHammer(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_HAMMER, 3.5, p -> v(h, p, ArmourySpec.W_ES_HAMMER), 40, 38, 38);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 130)
+	public void metalRain(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_RAIN, 4, p -> v(h, p, ArmourySpec.W_ES_RAIN), 90, 42, 42);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void mindShock(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_MIND, 4, p -> v(h, p, ArmourySpec.W_ES_MIND), 25, 16, 16);
+	}
+
+	/** Red Anger, then a Spike Shot: 26 x 1.35. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void redAngerHitsHarder(GameTestHelper h) {
+		check(h, ENDO, ArmourySpec.W_ES_ANGER, 4, p -> {
+			v(h, p, ArmourySpec.W_ES_ANGER);
+			h.assertTrue(EndoSymArsenal.loss(p) == EndoSymArsenal.ANGER_LOSS, "and loses more");
+			v(h, p, ArmourySpec.W_ES_SPIKE);
+		}, 30, 35.1, 35.1);
 	}
 }
