@@ -916,7 +916,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	public void renderToBuffer(PoseStack poseStack, @Nullable VertexConsumer buffer, int packedLight,
 			int packedOverlay, int colour) {
 		try {
-			if (getAnimatable() != null && com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(getAnimatable().armorSetId())) {
+			if (getAnimatable() != null && com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.plates(getAnimatable().armorSetId())) {
 				com.projecthero.mod.client.ironman.PlateFlight.stands(poseStack, getCurrentEntity(), standsAs); // v0.18.11: its plates leave from exactly here
 			}
 			// Light Manipulation's cloak hides the whole player including armour -- mirror the mod's

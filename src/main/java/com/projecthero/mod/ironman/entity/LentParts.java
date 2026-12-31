@@ -51,7 +51,7 @@ public final class LentParts implements SuitFlight.Host {
 
 	/** Does what {@code owner} sends or calls back go in parts? */
 	static boolean apply(ServerPlayer owner, IronManSentryEntity suit) {
-		return owner != null && MicroRepeaterCall.may(owner, suit.suitId()) && MicroRepeaterCall.callable(suit.suitId());
+		return owner != null && MicroRepeaterCall.may(owner, suit.suitId());
 	}
 
 	/** The suit sets off for {@code to}, off {@code wearer} or (null) from where it stands. Null when it is shut in there: then it goes whole. */

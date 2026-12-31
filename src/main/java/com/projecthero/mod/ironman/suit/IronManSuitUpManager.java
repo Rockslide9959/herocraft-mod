@@ -98,8 +98,8 @@ public final class IronManSuitUpManager {
 		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId) && hasAllFourPieces(player, suitId) && quickEquip(player, suitId)) {
 			return true; // v0.18.11: the Hulkbuster V2 always goes on its own way
 		}
-		if (com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId) && quickEquip(player, suitId)) {
-			return true; // v0.18.11: and so does the Mk XVI
+		if (com.projecthero.mod.ironman.extremis.ExtremisPlates.fits(player, suitId) && quickEquip(player, suitId)) {
+			return true; // v0.18.11: and so do the Mk XVI and, by the virus, the Mk I to V
 		}
 		// v0.16.7 (user): an Era I suit goes on only in a Stark Gantry (its arms fit it with receivePart directly)
 		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId) || EmergencyExit.refuses(player, suitId)) {
@@ -199,7 +199,7 @@ public final class IronManSuitUpManager {
 				IronManEnergy.loadFromStack(player, suitId, src);
 			}
 		}
-		boolean plates = com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId); // v0.18.11 (user): the Mk XVI goes on in its 77 pieces, with no spark and no flash
+		boolean plates = com.projecthero.mod.ironman.extremis.ExtremisPlates.fits(player, suitId); // v0.18.11 (user): the Mk XVI (by the virus the Mk I to V, too) goes on in its 77 pieces, with no spark and no flash
 		if (giant) {
 			com.projecthero.mod.ironman.HulkbusterInnerSuit.stashUnseen(player); // v0.18.11: whatever they wear stays on underneath
 		}
@@ -309,7 +309,7 @@ public final class IronManSuitUpManager {
 			com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startDown(player); // v0.18.11: its suit-up in reverse; the pieces are stored at the end
 			return true;
 		}
-		if (com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(suitId)) { // v0.18.11: its suit-up backwards; a few loose pieces simply come off
+		if (com.projecthero.mod.ironman.extremis.ExtremisPlates.fits(player, suitId)) { // v0.18.11: its suit-up backwards; a few loose pieces simply come off
 			if (mask != 0xF || !com.projecthero.mod.ironman.extremis.ExtremisPlates.intoPack(player)) {
 				for (EquipmentSlot slot : SLOT_BY_BIT) {
 					storeWorn(player, suitId, slot);
@@ -754,7 +754,7 @@ public final class IronManSuitUpManager {
 		ServerLevel level = (ServerLevel) player.level();
 		double y = player.getY() + slotHeight(slot);
 		// v0.14.27: short-lived sparks only -- the old end rods drifted down the finished suit for seconds
-		if (!IronManArmor.isPieceWorn(player, slot, com.projecthero.mod.ironman.extremis.Extremis.SUIT)) { // v0.18.11 (user): nothing glints on the Mk XVI
+		if (!IronManArmor.isPieceWorn(player, slot, com.projecthero.mod.ironman.extremis.Extremis.SUIT) && !(MicroRepeaterCall.active(player) && MicroRepeaterSchedule.plates(IronManArmor.wornSuitId(player)))) { // v0.18.11 (user): nothing glints on a suit that comes in plates
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), up ? 18 : 10, 0.35, 0.15, 0.35, 0.12);
 		}
 		if (up && (MicroRepeaterCall.active(player) || com.projecthero.mod.ironman.gantry.StarkGantry.running(player))) {

@@ -179,7 +179,7 @@ public final class StorageCall {
 
 	/** Does it come in twelve parts to them? */
 	private static boolean inParts(ServerPlayer p, StoredSuits.Note n) {
-		return n.at().dimension() == p.level().dimension() && n.whole() && MicroRepeaterCall.may(p, n.suitId()) && MicroRepeaterCall.callable(n.suitId());
+		return n.at().dimension() == p.level().dimension() && n.whole() && MicroRepeaterCall.may(p, n.suitId());
 	}
 
 	private static boolean canCome(ServerPlayer p, StoredSuits.Note n) {
@@ -213,7 +213,7 @@ public final class StorageCall {
 
 		@Override
 		public boolean go(ServerPlayer p, IronManSentryEntity s) {
-			if (s.pieceCount() == 4 && MicroRepeaterCall.may(p, s.suitId()) && MicroRepeaterCall.callable(s.suitId())) {
+			if (s.pieceCount() == 4 && MicroRepeaterCall.may(p, s.suitId())) {
 				return MicroRepeaterCall.callSentry(p, s);
 			}
 			EraThreeCall.bring(p, s);
