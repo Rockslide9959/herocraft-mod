@@ -38,7 +38,7 @@ The style names stay: **Slab** and **Meter** (plain boss bar), **Gauge** (ten-pa
 | Contagion saturation, hijack, capture, Vision hold | `ultron/contagion/ContagionHud` | 3 px line | Hairline |
 | Spider-Man pin cue, struggle | `gui/SpiderHud`, `spider/SpiderStruggleClient` | Line, box | Hairline, Meter |
 | Stark Workbench stats, job, grid arrow | `gui/StarkWorkbenchScreen` | Boxes, drawn arrow | Meters, the villager trade arrow |
-| Symbiote bonding, Bond meter, phases | `gui/SymbioteHud`, `gui/SymbioteBondGameScreen` | Boxes | Meters, Hairlines |
+| Symbiote bonding; will-power and progress in the mind trial | `gui/SymbioteHud`, `symbiote/trial/TrialClient` | Boxes | Meter; Gauge and Hairline |
 | Squad health, squad compass strip | `gui/SquadScreen`, `gui/SquadLocatorBarHud` | Box, line | Meter with steps, empty XP bar |
 | Ladybug ping strip | `miraculous/ladybug/LadybugGlowClient` | Line | Empty XP bar |
 | Omnitrix extraction | `omnitrix/OmnitrixHud` | Box | Meter |
@@ -61,7 +61,7 @@ Gone with the old drawings: Zero Gravity's sloshing edge, the tube joining Hellf
 - Counters: Titan charge pips, Beast Boy chain links, Haymaker and Super Regeneration pips, strike and streak dots, Resonance
   pips, Alien X turn squares, threat pips, pod squares, Explosion arm icons and bank pips, Engine gear cells, Black Panther wounds.
 - Figures and dials: Titan silhouette, Undead body, Hulkbuster limbs, compasses, reticles, rings, wheels, Hellflame's bulb.
-- Minigame playing fields: Fate's will band, Sentry's sun shaft, the Bond track, the Chamber trace.
+- Minigame playing fields: Fate's will band, Sentry's sun shaft, the Chamber trace.
 - Controls: scrollbars, colour pickers, the blueprint slider. Cutscene letterbox bars.
 - `VanillaHud`'s own cooldown sweep, durability and hold fills inside a key slot (they copy the hotbar's).
 

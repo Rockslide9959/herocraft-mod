@@ -71,7 +71,7 @@ import net.minecraft.world.phys.Vec3;
  *       entities, a player holding a fire source (torch, lantern, campfire, flint and steel, fire charge,
  *       lava bucket...), fire / lava / lit campfires within a few blocks, and anyone sounding a goat horn
  *       nearby -- and flees. Touching fire or lava makes it recoil and leap clear.</li>
- *   <li><b>It holds still</b> while a player is interacting with it (the bonding minigame's
+ *   <li><b>It holds still</b> while a player is interacting with it (the mind trial's
  *       {@link #claimBond} soft lock, or a few seconds after any right-click).</li>
  * </ul>
  *
@@ -349,7 +349,7 @@ public class SymbioteEntity extends Entity {
 		if (bondingPlayer != null) {
 			ServerPlayer claimer = server.getServer().getPlayerList().getPlayer(bondingPlayer);
 			if (claimer == null || claimer.isRemoved() || server.getGameTime() > bondingExpiresAt
-					|| claimer.distanceToSqr(this) > 64.0) {
+					|| claimer.distanceToSqr(this) > 64.0 && !com.projecthero.mod.symbiote.trial.SymbioteTrial.inTrial(claimer)) { // v0.18.11: gone into the mind trial
 				bondingPlayer = null;
 			}
 		}

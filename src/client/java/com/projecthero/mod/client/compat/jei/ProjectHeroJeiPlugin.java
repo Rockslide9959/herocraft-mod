@@ -265,6 +265,10 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				new ItemStack(com.projecthero.mod.symbiote.item.SymbioteHostItems.BOOTS)),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.symbiote_host_suit"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.symbiote_host_moves")); // v0.17.5: moveset v2
+		// v0.18.11: a filled vial -- the trial in your own mind, and what losing it means
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.symbiote.item.SymbioteHostItems.SYMBIOTE_VIAL_FILLED),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.symbiote_vial"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.symbiote_vial2"));
 		// v0.17.7: the crafted Black Panther Necklace -- the whole suit (its recipe shows in the crafting category on its own)
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.blackpanther.item.BlackPantherItems.NECKLACE),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.black_panther_necklace"),

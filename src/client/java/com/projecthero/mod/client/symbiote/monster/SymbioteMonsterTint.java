@@ -158,6 +158,11 @@ public final class SymbioteMonsterTint {
 		if (colours == null) {
 			colours = SymbioteColours.CLASSIC;
 		}
+		return cocoon(colours);
+	}
+
+	/** The same surface in any colours. */
+	public static ResourceLocation cocoon(SymbioteColours colours) {
 		String key = colours.key();
 		ResourceLocation cached = COCOON.get(key);
 		if (cached != null) {

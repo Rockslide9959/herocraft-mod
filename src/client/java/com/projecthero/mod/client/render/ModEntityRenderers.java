@@ -74,6 +74,13 @@ public final class ModEntityRenderers {
 				com.projecthero.mod.client.symbiote.SymbioteSpikeRenderer::new);
 		EntityRendererRegistry.register(com.projecthero.mod.symbiote.entity.SymbioteEntityTypes.TENDRIL,
 				com.projecthero.mod.client.symbiote.SymbioteTendrilRenderer::new);
+		// v0.18.11: the mind trial -- the body left kneeling, the dark copy, the tendrils (drawn by TrialScene)
+		EntityRendererRegistry.register(com.projecthero.mod.symbiote.entity.SymbioteEntityTypes.TRIAL_BODY,
+				com.projecthero.mod.client.symbiote.trial.TrialBodyRenderer::new);
+		EntityRendererRegistry.register(com.projecthero.mod.symbiote.entity.SymbioteEntityTypes.SHADOW_SELF,
+				com.projecthero.mod.client.symbiote.trial.ShadowSelfRenderer::new);
+		EntityRendererRegistry.register(com.projecthero.mod.symbiote.entity.SymbioteEntityTypes.GRIP,
+				net.minecraft.client.renderer.entity.NoopRenderer::new);
 		EntityRendererRegistry.register(com.projecthero.mod.behemoth.entity.BehemothEntityTypes.ABYSSAL_BEHEMOTH,
 				com.projecthero.mod.client.behemoth.BehemothRenderer::new);
 		// Renders as a spinning, full-bright, over-scaled fire charge -- exactly how vanilla itself renders
