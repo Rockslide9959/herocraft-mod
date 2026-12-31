@@ -382,7 +382,7 @@ public final class EasySuitHarness {
 				marks();
 			}
 			case "one" -> one();
-			case "times" -> times();
+			case "times", "short" -> times();
 			case "both" -> {
 				one();
 				run(() -> {
@@ -704,7 +704,8 @@ public final class EasySuitHarness {
 						+ FabricationPlan.ticks(book, book.choice(suit, StarkWorkbench.WHOLE_SUIT), i -> 0) / 20.0 + " s");
 			}
 		}));
-		String[][] jobs = { { "mark_iii", "5", "short_suit" }, { "hulkbuster_2", "5", "mark_15" }, { "mark_20", "5", "mark_20" }, { "hulkbuster_2", "2", "one_piece" } };
+		hold(100); // the first right-click came too early once
+		String[][] jobs = job.equals("short") ? new String[][] { { "mark_iii", "5", "short_suit" } } : new String[][] { { "mark_iii", "5", "short_suit" }, { "hulkbuster_2", "5", "mark_15" }, { "mark_20", "5", "mark_20" }, { "hulkbuster_2", "2", "one_piece" } };
 		for (String[] j : jobs) {
 			int piece = Integer.parseInt(j[1]);
 			empty();
@@ -746,6 +747,7 @@ public final class EasySuitHarness {
 		hold(20);
 		close();
 		run(() -> Minecraft.getInstance().options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.FULL));
+		run(() -> Minecraft.getInstance().options.broadcastOptions()); // the server sends no line to a player with chat off
 		run(() -> server(p -> p.teleportTo(p.serverLevel(), o.getX() + 0.5, o.getY(), o.getZ() + 22.5, 180f, 0f)));
 		hold(40);
 		run(() -> server(p -> System.out.println("[TIMES] away, running " + be(p).running() + " " + be(p).progress())));
