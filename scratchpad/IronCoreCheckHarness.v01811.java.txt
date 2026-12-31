@@ -218,8 +218,8 @@ public final class IronCoreCheckHarness implements ClientModInitializer {
 				return Math.abs(lost - full) < 1.5f && took < 15f;
 			});
 			page(suit, 0f, "page_" + suit);
-			page(suit, 0.13f, "page_passive_" + suit);
-			page(suit, 0.2f, "page_passive2_" + suit);
+			page(suit, 0.04f, "page_passive_" + suit);
+			page(suit, 0.07f, "page_passive2_" + suit);
 			page(suit, 1f, "page_end_" + suit);
 			then(1, () -> server(p -> p.setHealth(20f)));
 		}
