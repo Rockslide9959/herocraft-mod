@@ -29,7 +29,7 @@ final class NaniteArsenalShapes {
 	}
 
 	static boolean twoArms(int kind) {
-		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.CLAWS || kind == NaniteForm.VOLLEY || kind == NaniteForm.GRAB || kind == NaniteForm.SCATTER;
+		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.CLAWS || kind == NaniteForm.TASERS || kind == NaniteForm.GRAB || kind == NaniteForm.TWIN_CANNONS;
 	}
 
 	/** A round bar along the arm: three boxes turned against each other. */
@@ -162,15 +162,15 @@ final class NaniteArsenalShapes {
 					}
 				}
 			}
-			case NaniteForm.VOLLEY -> { // fat drops swell on the forearm and fly off its end
-				box(pose, vc, -3.5f, 4.5f, -2.6f, 1.5f, 10.6f, 2.6f, l.plate(), light);
-				for (int i = 0; i < 5; i++) {
-					double t = age * 0.35 + i * 1.257;
-					float y = 5.5f + (float) ((age * 0.5 + i * 1.4) % 7.0), r = (0.8f + 0.5f * Mth.sin((float) t)) * k, x = -1f + 2.9f * Mth.cos((float) (i * 1.257)), z = 2.9f * Mth.sin((float) (i * 1.257));
-					box(pose, vc, x - r, y - r, z - r, x + r, y + r, z + r, i % 2 == 0 ? l.plate() : l.dark(), light);
+			case NaniteForm.TASERS -> { // three prongs grow out over the fist, sparks jumping between them
+				box(pose, vc, -3.6f, 4.5f, -2.7f, 1.6f, 10.4f, 2.7f, l.plate(), light);
+				for (int i = -1; i <= 1; i++) {
+					float x = -1f + i * 1.7f, y = 10.4f + (i == 0 ? 7f : 5.4f) * k;
+					box(pose, vc, x - 0.45f, 10f, -0.45f, x + 0.45f, y, 0.45f, l.dark(), light);
+					box(pose, vc, x - 0.7f, y, -0.7f, x + 0.7f, y + 1.3f, 0.7f, 0x89CFFF, FULL);
 				}
-				tube(pose, vc, 10.4f, 10.6f + 2.4f * k, 2.4f, l.dark(), light, 0);
-				tube(pose, vc, 10.6f + 2.4f * k, 10.8f + 2.4f * k, 1.8f, l.glow(), FULL, 0);
+				float z = 0.6f * Mth.sin((float) age * 3.1f), y = 12f + (float) (age * 1.3 % 4.0) * k;
+				box(pose, vc, -2.7f, y, z - 0.12f, 0.7f, y + 0.3f, z + 0.12f, 0xFFFFFF, FULL);
 			}
 			case NaniteForm.GRAB -> { // the root of the tendril: its length is in the world
 				for (int i = 0; i < 5; i++) {
@@ -179,12 +179,16 @@ final class NaniteArsenalShapes {
 				}
 				box(pose, vc, -1.7f, 15f * k, -0.7f, -0.3f, 16.5f * k, 0.7f, l.glow(), FULL);
 			}
-			case NaniteForm.SPIKE_ARM -> {
-				for (int i = 0; i < 6; i++) {
-					float h = 2.9f - i * 0.5f;
-					box(pose, vc, -1f - h, 6f + i * 2.6f * k, -h, -1f + h, 8.8f + i * 2.6f * k, h, i % 2 == 0 ? l.plate() : l.dark(), light);
+			case NaniteForm.ELBOW -> { // a jet opens behind the elbow, a ram over the fist
+				tube(pose, vc, 1.5f, 6f, 3.1f, l.plate(), light, 0);
+				tube(pose, vc, 1.5f - 3f * k, 1.6f, 2.5f, l.dark(), light, 0);
+				float jet = (4f + 2f * Mth.sin((float) age * 2.7f)) * k * Mth.clamp((9f - (float) age) / 4f, 0f, 1f);
+				if (jet > 0.1f) {
+					tube(pose, vc, 1.4f - 3f * k - jet, 1.5f - 3f * k, 1.7f, 0xFF7A3A, FULL, (float) age * 25f);
+					tube(pose, vc, 1.4f - 3f * k - jet * 0.6f, 1.6f - 3f * k, 1.0f, 0xFFF0D0, FULL, (float) age * -25f);
 				}
-				box(pose, vc, -1.25f, 21f * k, -0.25f, -0.75f, 25f * k, 0.25f, l.glow(), FULL);
+				box(pose, vc, -1f - 3.1f * k, 8f, -3.1f * k, -1f + 3.1f * k, 10.5f + 3f * k, 3.1f * k, l.plate(), light);
+				box(pose, vc, -1f - 3.2f * k, 10f, -1f, -1f + 3.2f * k, 10.8f + 3f * k, 1f, l.dark(), light);
 			}
 			case NaniteForm.BIG_HAMMER -> {
 				float w = 9f * k, h = 5.5f * k, y = 9f + 16f * k;
@@ -199,12 +203,16 @@ final class NaniteArsenalShapes {
 				}
 				box(pose, vc, -1f - h - 0.12f, y + h * 0.8f, -w * 0.7f, -1f + h + 0.12f, y + h * 1.2f, w * 0.7f, l.glow(), FULL);
 			}
-			case NaniteForm.SCATTER -> { // the forearm breaks up into shards that stream away upwards
-				for (int i = 0; i < 12; i++) {
-					double t = (age * 0.06 + i * 0.083) % 1.0;
-					float r = (float) (0.75 * (1 - t)) * k, y = 6f + (float) t * 18f, turn = (float) (i * 2.4 + t * 5), out = 2.4f + (float) t * 3.5f;
-					box(pose, vc, -1f + out * Mth.cos(turn) - r * 0.6f, y - r * 1.8f, out * Mth.sin(turn) - r * 0.6f, -1f + out * Mth.cos(turn) + r * 0.6f, y + r * 1.8f, out * Mth.sin(turn) + r * 0.6f, i % 3 == 0 ? l.glow() : l.plate(), i % 3 == 0 ? FULL : light);
+			case NaniteForm.TWIN_CANNONS -> { // the whole forearm is a barrel; it kicks back when it is its turn
+				float end = 10f + 11f * k, turn = (float) (age / com.projecthero.mod.ironman.ability.era1.EndoSymMoves.CANNONS_EVERY % 2.0) - (s < 0 ? 1f : 0f);
+				float kick = age > com.projecthero.mod.ironman.ability.era1.EndoSymMoves.CANNONS_SPIN && turn >= 0f && turn < 1f ? (1f - turn) * 1.6f : 0f;
+				tube(pose, vc, 3f, 9f, 3.5f, l.plate(), light, 0);
+				tube(pose, vc, 9f - kick, end - kick, 2.6f, l.dark(), light, 0);
+				for (int i = 0; i < 3; i++) {
+					tube(pose, vc, 10.5f + i * 3.2f * k - kick, 11.7f + i * 3.2f * k - kick, 3.3f, l.plate(), light, 0);
 				}
+				tube(pose, vc, end - 1.4f - kick, end + 0.8f - kick, 3.8f * k, l.plate(), light, 0);
+				tube(pose, vc, end + 0.7f - kick, end + 1f - kick, 2.4f * k, 0xFF4A34, FULL, 0);
 			}
 			default -> {
 			}

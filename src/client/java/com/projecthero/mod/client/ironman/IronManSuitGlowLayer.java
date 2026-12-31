@@ -131,7 +131,7 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 		IronManAssemblyClient.glowPass = true;
 		// v0.16.1: an Iron Legion suit Ultron has hijacked glows Ultron red
 		int tint = com.projecthero.mod.client.ultron.contagion.HijackedMarkRenderer.legion ? 0xFFFF2414 : 0xFF000000 | Math.round(lamp * 255) * 0x010101;
-		tint = EraFourWorldRenderer.lights(wearer, tint); // v0.18.11: Red Anger, Reactor Overdrive
+		tint = "mark_18".equals(item.armorSetId()) ? com.projecthero.mod.client.ironman.endosym.EndoTint.lights(wearer, tint) : tint; // v0.18.11: red in a fight
 		// v0.16.7 (user) Era II fold polish: the Mk IX's lights are ORANGE. The flash passes are additive, so stacking its
 		// orange mask three more times saturated it to yellow-white -- its extra passes add red / a little green only.
 		int flashTint = ORANGE_GLOW.contains(item.armorSetId()) && tint == 0xFFFFFFFF ? 0xFFFF5000 : tint;

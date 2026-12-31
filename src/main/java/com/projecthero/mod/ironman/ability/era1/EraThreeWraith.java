@@ -218,6 +218,9 @@ public final class EraThreeWraith {
 
 	/** A Blackout caught this player: a worn Iron Man suit loses its flight and moves for a moment. */
 	static void jam(ServerPlayer victim) {
+		if (EndoSymMoves.immune(victim)) {
+			return; // living metal: an EMP does nothing to it
+		}
 		com.projecthero.mod.ironman.extremis.Extremis.emp(victim); // v0.18.11: his link to the virus too
 		String suitId = IronManArmor.wornSuitId(victim);
 		if (suitId == null || !TonyStark.hasPower(victim)) {

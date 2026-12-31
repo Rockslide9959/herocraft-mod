@@ -184,7 +184,7 @@ public final class IronManEnergy {
 		if (!real(suitId)) {
 			return false;
 		}
-		if (com.projecthero.mod.ironman.ability.era1.EraThreeWraith.jammed(player)) {
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeWraith.jammed(player) || com.projecthero.mod.ironman.ability.era1.EndoSymMoves.shorted(player)) {
 			return true; // v0.18.11: hit by a Wraith's Blackout
 		}
 		TonyStarkState s = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
@@ -193,9 +193,14 @@ public final class IronManEnergy {
 
 	/** v0.18.11: a Wraith's Blackout -- the same stop as a brownout, without touching the charge (it works again by itself). */
 	public static void jammed(ServerPlayer player, String suitId) {
+		jammed(player, suitId, "message.projecthero.ironman.e3mk12.jammed");
+	}
+
+	/** The same with its own words. */
+	public static void jammed(ServerPlayer player, String suitId, String message) {
 		IronManSuitTicker.shutDownAllSystems(player, TonyStark.state(player), IronManSuits.byId(suitId));
 		com.projecthero.mod.ironman.IronManFlight.setFlying(player, false);
-		player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.ironman.e3mk12.jammed")
+		player.displayClientMessage(net.minecraft.network.chat.Component.translatable(message)
 				.withStyle(net.minecraft.ChatFormatting.RED), true);
 		IronManSounds.play(player, IronManSounds.POWER_FAIL, 0.8f, 0.9f);
 	}

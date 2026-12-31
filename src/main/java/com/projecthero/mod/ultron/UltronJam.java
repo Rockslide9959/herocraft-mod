@@ -48,6 +48,9 @@ public final class UltronJam {
 	 * static (Network Override) or a one-key warning (a Hijacker).
 	 */
 	public static void jam(ServerPlayer player, int mask, int ticks, boolean override) {
+		if (com.projecthero.mod.ironman.ability.era1.EndoSymMoves.immune(player)) {
+			return; // v0.18.11: nothing electronic in the Mk XVIII to jam
+		}
 		long until = player.serverLevel().getGameTime() + ticks;
 		if (override) {
 			com.projecthero.mod.ironman.extremis.Extremis.emp(player); // v0.18.11: the Network Override is an EMP to the virus

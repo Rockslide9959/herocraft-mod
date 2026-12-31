@@ -10,31 +10,25 @@ import com.projecthero.mod.ironman.IronManAbilityFx;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.ability.IronManSneakC;
-import com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity;
 import com.projecthero.mod.ironman.nanite.NaniteForm;
 import com.projecthero.mod.ironman.nanite.Nanites;
 
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Era IV: the Mk XVIII Endo-Sym, liquid metal (docs/IRONMAN_ERA4_PLAN.md). Nanites a hit knocks off lie on the ground and crawl
- * back to a wearer who stays close. G Liquid Lash / Swarm, X Slipstream / Splash Step, C tap Absorb / hold Reactor Overload, Sneak+C
- * Liquid Spikes, V Hybrid Shield and Liquid Copy.
+ * back to a wearer who stays close. Here: that, Liquid Lash (wheel), X Slipstream / Splash Step, hold C Reactor Overload and Sneak+C Liquid Spikes; the rest:
+ * {@link EndoSymMoves} and {@link EndoSymArsenal}.
  */
 public final class EraFourEndoSym {
 	public static final String SUIT = "mark_18";
-	public static final String LASH_ID = "e4mk18_liquid_lash";
-	public static final String SWARM_ID = "e4mk18_swarm";
 	public static final String SLIP_ID = "e4mk18_slipstream";
 	public static final String SPLASH_ID = "e4mk18_splash_step";
-	public static final String C_ID = "e4mk18_absorb";
 	public static final String OVERLOAD_ID = "e4mk18_reactor_overload";
 	public static final String SPIKES_ID = "e4mk18_liquid_spikes";
 
@@ -47,10 +41,6 @@ public final class EraFourEndoSym {
 	public static final int LASH_TARGETS = 5, LASH_TICKS = 12, LASH_COOLDOWN_TICKS = 60;
 	public static final double LASH_RANGE = 10.0;
 
-	public static final float SWARM_DAMAGE = 8f, SWARM_NANITES = 450f, SWARM_ENERGY = 60f;
-	public static final int SWARM_TICKS = 100, SWARM_EVERY = 10, SWARM_TARGETS = 4, SWARM_COOLDOWN_TICKS = 700;
-	public static final double SWARM_RANGE = 24.0;
-
 	public static final double SLIP_BLOCKS = 16.0, SLIP_SPEED = 1.5, SLIP_WIDTH = 1.4;
 	public static final float SLIP_DAMAGE = 18f, SLIP_ENERGY = 14f;
 	public static final int SLIP_COOLDOWN_TICKS = 90;
@@ -59,16 +49,9 @@ public final class EraFourEndoSym {
 	public static final double SPLASH_RADIUS = 5.0;
 	public static final int SPLASH_COOLDOWN_TICKS = 120, SPLASH_MAX_TICKS = 60;
 
-	public static final float ABSORB_DAMAGE = 30f, ABSORB_BACK = 60f, ABSORB_ENERGY = 20f;
-	public static final double ABSORB_RANGE = 6.0;
-	public static final int ABSORB_HOLD = 14, ABSORB_COOLDOWN_TICKS = 200;
-
 	public static final float SPIKES_DAMAGE = 34f, SPIKES_NANITES = 120f, SPIKES_USES = 40f, SPIKES_ENERGY = 26f;
 	public static final double SPIKES_RADIUS = 6.0;
 	public static final int SPIKES_TICKS = 24, SPIKES_HIT_AT = 3, SPIKES_COOLDOWN_TICKS = 200;
-
-	public static final float COPY_NANITES = 100f, COPY_ENERGY = 18f;
-	public static final int COPY_TICKS = 120, COPY_COOLDOWN_TICKS = 300;
 
 	static final DustParticleOptions LIQUID = new DustParticleOptions(new org.joml.Vector3f(0.78f, 0.84f, 0.9f), 1.2f);
 
@@ -80,11 +63,8 @@ public final class EraFourEndoSym {
 	}
 
 	private static final class S {
-		int spikes, splash, absorb;
-		int held = -1;
+		int spikes, splash;
 		Vec3 at = Vec3.ZERO;
-		int swarm; // ticks left
-		int copy; // ticks left
 		final List<Spill> spills = new ArrayList<>();
 	}
 
@@ -94,11 +74,9 @@ public final class EraFourEndoSym {
 	}
 
 	static void init() {
-		EraFourHold.key(SUIT, 2, LASH_ID, EraFourEndoSym::lash, EndoSymArsenal.CLAWS_ID, EndoSymArsenal::claws);
-		EraOneMk3Moves.tap(SWARM_ID, (p, suit, m) -> swarm(p));
+		EndoSymMoves.init();
 		EraOneMk3Moves.tap(SLIP_ID, (p, suit, m) -> slip(p));
 		EraOneMk3Moves.tap(SPLASH_ID, (p, suit, m) -> splash(p));
-		EraThreeCommon.registerC(new EraThreeCommon.CKey(SUIT, C_ID, OVERLOAD_ID, C_ID, ABSORB_COOLDOWN_TICKS, ABSORB_ENERGY, EraFourEndoSym::absorb));
 	}
 
 	public static void registerSneakC() {
@@ -169,10 +147,10 @@ public final class EraFourEndoSym {
 		}
 	}
 
-	// ================================================================== G
+	// ================================================================== Liquid Lash
 
-	private static boolean lash(ServerPlayer p) {
-		if (!EraFourHold.free(p) || !Nanites.can(p, LASH_NANITES, false)) {
+	static boolean lash(ServerPlayer p) {
+		if (EndoSymArsenal.tooBig(p) || !EraFourHold.free(p) || !Nanites.can(p, LASH_NANITES, false)) {
 			return false;
 		}
 		int n = 0;
@@ -194,46 +172,6 @@ public final class EraFourEndoSym {
 		EraOneMk34Access.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, 0.7f);
 		EraOneMk34Access.sound(p, SoundEvents.SLIME_ATTACK, 0.8f, 0.8f);
 		return true;
-	}
-
-	/** Shift+G: nearly half of the suit flies off as a cloud; until it is back the rest stops less. */
-	private static boolean swarm(ServerPlayer p) {
-		S s = state(p);
-		if (s.swarm > 0 || !Nanites.can(p, SWARM_NANITES, true)) {
-			return false;
-		}
-		Nanites.borrow(p, "swarm", SWARM_NANITES);
-		s.swarm = SWARM_TICKS;
-		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_FLARE, 16);
-		EraOneMk34Access.sound(p, SoundEvents.BEE_LOOP_AGGRESSIVE, 0.9f, 0.7f);
-		return true;
-	}
-
-	/** Is this wearer's Swarm out? */
-	public static boolean swarming(ServerPlayer p) {
-		S s = PLAYERS.get(p.getUUID());
-		return s != null && s.swarm > 0;
-	}
-
-	private static void swarmTick(ServerPlayer p, S s) {
-		List<LivingEntity> on = EraOneMk34Access.around(p, p.position(), SWARM_RANGE).stream()
-				.sorted(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(p))).limit(SWARM_TARGETS).toList();
-		if (s.swarm % 5 == 0) {
-			for (LivingEntity e : on) {
-				Vec3 c = EraOneMk34Access.centre(e);
-				p.serverLevel().sendParticles(LIQUID, c.x, c.y, c.z, 12, e.getBbWidth() * 0.6, e.getBbHeight() * 0.35, e.getBbWidth() * 0.6, 0);
-			}
-		}
-		if (s.swarm % SWARM_EVERY == 0) {
-			for (LivingEntity e : on) {
-				EraOneMk34Access.hit(p, e, SWARM_DAMAGE);
-			}
-			EraOneMk34Access.sound(p, SoundEvents.BEE_LOOP_AGGRESSIVE, 0.5f, 0.8f);
-		}
-		if (--s.swarm <= 0) {
-			Nanites.giveBack(p, "swarm");
-			EraOneMk34Access.sound(p, SoundEvents.SLIME_SQUISH, 0.8f, 1.2f);
-		}
 	}
 
 	// ================================================================== X
@@ -288,51 +226,6 @@ public final class EraFourEndoSym {
 
 	// ================================================================== C and Sneak+C
 
-	/** Tap C: holds the enemy on the crosshair, then squeezes 60 nanites out of it. A boss can't be held, only hurt. */
-	private static boolean absorb(ServerPlayer p) {
-		S s = state(p);
-		LivingEntity e = s.absorb > 0 || !EraFourHold.free(p) ? null : EraOneMk34Access.target(p, ABSORB_RANGE);
-		if (e == null) {
-			if (s.absorb <= 0) {
-				Nanites.say(p, "no_hold");
-			}
-			return false;
-		}
-		s.absorb = 1;
-		s.held = e.getId();
-		s.at = e.position();
-		if (e instanceof Mob m && !EraFourCommon.immovable(e)) {
-			EraOneMk34Access.stun(m, ABSORB_HOLD + 4);
-		}
-		EraFourCommon.form(p, NaniteForm.LASH, 0f, ABSORB_HOLD + 2, Vec3.ZERO);
-		EraOneMk34Access.sound(p, SoundEvents.SLIME_ATTACK, 1.0f, 0.6f);
-		return true;
-	}
-
-	private static void absorbTick(ServerPlayer p, S s) {
-		LivingEntity e = p.serverLevel().getEntity(s.held) instanceof LivingEntity l && l.isAlive() ? l : null;
-		if (e == null || e.distanceTo(p) > ABSORB_RANGE + 4) {
-			s.absorb = 0;
-			return;
-		}
-		Vec3 c = EraOneMk34Access.centre(e);
-		if (s.absorb % 3 == 0) {
-			EraOneMk34Access.line(p.serverLevel(), c, EraOneMk34Access.palm(p), LIQUID, 4);
-		}
-		if (!EraFourCommon.immovable(e)) {
-			e.setDeltaMovement(0, Math.min(0, e.getDeltaMovement().y), 0);
-			e.hurtMarked = true;
-		}
-		if (++s.absorb > ABSORB_HOLD) {
-			s.absorb = 0;
-			if (EraOneMk34Access.hit(p, e, ABSORB_DAMAGE)) {
-				Nanites.add(p, ABSORB_BACK);
-				p.serverLevel().sendParticles(LIQUID, c.x, c.y, c.z, 30, 0.4, 0.6, 0.4, 0);
-				EraOneMk34Access.sound(p, SoundEvents.SLIME_SQUISH, 1.0f, 0.7f);
-			}
-		}
-	}
-
 	private static boolean spikes(ServerPlayer p) {
 		S s = state(p);
 		if (s.spikes > 0 || !EraFourHold.free(p) || !Nanites.can(p, SPIKES_NANITES, true)) {
@@ -346,34 +239,13 @@ public final class EraFourEndoSym {
 		return true;
 	}
 
-	// ================================================================== V
-
-	/** Liquid Copy: a double of you made of your own nanites that enemies go for. */
-	static boolean copy(ServerPlayer p) {
-		S s = state(p);
-		if (s.copy > 0 || !Nanites.can(p, COPY_NANITES, false)) {
-			return false;
-		}
-		Vec3 f = EraOneMk1Moves.flatLook(p);
-		IronManHoloDecoyEntity image = IronManHoloDecoyEntity.spawnWalking(p.serverLevel(), p, p.position().add(f.scale(1.2)), COPY_TICKS,
-				IronManHoloDecoyEntity.STYLE_ENDO_SYM, f, 0.06);
-		if (image == null) {
-			return false;
-		}
-		Nanites.borrow(p, "copy", COPY_NANITES);
-		s.copy = COPY_TICKS;
-		EraOneMk34Access.sound(p, SoundEvents.SLIME_SQUISH, 1.0f, 1.2f);
-		return true;
-	}
 
 	// ================================================================== tick
 
 	static void release(ServerPlayer p) {
 		S s = PLAYERS.get(p.getUUID());
 		if (s != null) {
-			s.swarm = s.copy = s.absorb = s.spikes = 0;
-			Nanites.giveBack(p, "swarm");
-			Nanites.giveBack(p, "copy");
+			s.spikes = 0;
 		}
 	}
 
@@ -395,15 +267,6 @@ public final class EraFourEndoSym {
 		}
 		if (s.splash > 0) {
 			splashTick(p, s);
-		}
-		if (s.absorb > 0) {
-			absorbTick(p, s);
-		}
-		if (s.swarm > 0) {
-			swarmTick(p, s);
-		}
-		if (s.copy > 0 && --s.copy == 0) {
-			Nanites.giveBack(p, "copy");
 		}
 	}
 }

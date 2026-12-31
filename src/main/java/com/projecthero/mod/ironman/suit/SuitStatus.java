@@ -155,6 +155,10 @@ public final class SuitStatus {
 		}
 		packed(out, State.IN_UNIT, com.projecthero.mod.ironman.nano.NanoUnit.pieces(p));
 		packed(out, State.IN_UNIT, com.projecthero.mod.ironman.nanite.EraFourUnit.pieces(p));
+		SuitStatusPayload.Row living = com.projecthero.mod.ironman.endosym.EndoSymSuit.row(p);
+		if (living != null) {
+			out.put(living.suitId(), living);
+		}
 		loose.forEach((id, pieces) -> {
 			boolean whole = IronManSuitCall.fullyInInventory(p, id), later = !com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(id);
 			SuitStatusPayload.Row had = out.get(id);

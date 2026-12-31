@@ -80,29 +80,6 @@ public final class EraFourWorld {
 		return a;
 	}
 
-	/** A lump of liquid metal: {@code damage} where it hits, then it sticks for {@code fuse} ticks and bursts into spikes. */
-	public static void blob(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, float burst, float splash, double radius, int fuse, int rgb) {
-		Shot s = new Shot();
-		s.speed = 1.4;
-		s.range = range;
-		s.damage = damage;
-		s.burst = burst;
-		s.splash = splash;
-		s.radius = radius;
-		s.fuse = fuse;
-		shot(p, ArsenalEntity.BLOB, from, dir, s, rgb, 0.2f);
-	}
-
-	/** A long metal spike that goes through the first enemy and on. */
-	public static void spike(ServerPlayer p, Vec3 from, Vec3 dir, double range, float damage, int rgb) {
-		Shot s = new Shot();
-		s.speed = 3.0;
-		s.range = range;
-		s.damage = damage;
-		s.pierce = true;
-		shot(p, ArsenalEntity.SPIKE, from, dir, s, rgb, 0.8f);
-	}
-
 	/** The Mk XVIII's Living Blade: it cuts whatever is near its owner, by itself. */
 	public static void livingBlade(ServerPlayer p, Vec3 from, int life, int rgb) {
 		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.LIVING_BLADE, from, life);
@@ -118,32 +95,17 @@ public final class EraFourWorld {
 
 	/** Metal wrapped round {@code e} (only a look). */
 	public static void smother(ServerPlayer p, LivingEntity e, int life, int rgb) {
-		on(p, ArsenalEntity.SMOTHER, e, life, rgb, 1f);
+		smother(p, e, life, rgb, true);
+	}
+
+	/** The same; {@code held}: it goes when Smother ends. */
+	public static void smother(ServerPlayer p, LivingEntity e, int life, int rgb, boolean held) {
+		on(p, ArsenalEntity.SMOTHER, e, life, rgb, held ? 1f : 0.9f);
 	}
 
 	/** A thick arm of metal from the wearer's hand to {@code e} (only a look). */
 	public static void tendril(ServerPlayer p, LivingEntity e, int life, int rgb) {
 		on(p, ArsenalEntity.TENDRIL, e, life, rgb, 1f);
-	}
-
-	/** The wearer's own lights turn {@code rgb} for a while (only a look). */
-	public static void aura(ServerPlayer p, int life, int rgb) {
-		on(p, ArsenalEntity.AURA, p, life, rgb, 1f);
-	}
-
-	/** Shards of metal falling on a circle (only a look). */
-	public static void rain(ServerPlayer p, Vec3 at, int life, double radius, int rgb) {
-		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.RAIN, at, life);
-		a.look(rgb, -1, (float) radius);
-		ArsenalEntity.add(p, a);
-	}
-
-	/** Rings that run out over {@code range} blocks (only a look). */
-	public static void waves(ServerPlayer p, Vec3 from, Vec3 dir, double range, int rgb) {
-		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.WAVES, from, 16);
-		a.face(dir);
-		a.look(rgb, -1, (float) range);
-		ArsenalEntity.add(p, a);
 	}
 
 	/** Lightning along a wire from one to the other (only a look). */
@@ -170,18 +132,11 @@ public final class EraFourWorld {
 
 	static void tick(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
 		switch (a.kind()) {
-			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT, ArsenalEntity.SPIKE -> fly(a, level, p);
-			case ArsenalEntity.BLOB -> {
-				if (a.homing == null) {
-					fly(a, level, p);
-				} else {
-					stuck(a, level, p);
-				}
-			}
+			case ArsenalEntity.BOLT, ArsenalEntity.CRESCENT -> fly(a, level, p);
 			case ArsenalEntity.LIVING_BLADE -> livingBlade(a, level, p);
-			case ArsenalEntity.SMOTHER, ArsenalEntity.TENDRIL, ArsenalEntity.AURA -> {
+			case ArsenalEntity.SMOTHER, ArsenalEntity.TENDRIL -> {
 				Entity e = level.getEntity(a.targetEntityId());
-				if (e == null || !e.isAlive() || a.kind() == ArsenalEntity.AURA && !EraFourHold.boosted(p) || a.kind() == ArsenalEntity.SMOTHER && !EndoSymArsenal.smothering(p)) {
+				if (e == null || !e.isAlive() || a.kind() == ArsenalEntity.SMOTHER && a.size() >= 1f && !EndoSymArsenal.smothering(p)) {
 					a.discard();
 				} else {
 					a.setPos(e.getX(), e.getY(), e.getZ());
@@ -195,7 +150,7 @@ public final class EraFourWorld {
 					a.setPos(from.getX(), from.getY(), from.getZ());
 				}
 			}
-			case ArsenalEntity.RAIL, ArsenalEntity.POP, ArsenalEntity.RAIN, ArsenalEntity.WAVES -> {
+			case ArsenalEntity.RAIL, ArsenalEntity.POP -> {
 			}
 			default -> a.discard();
 		}
@@ -234,18 +189,6 @@ public final class EraFourWorld {
 		if (direct == null && !stopped) {
 			return;
 		}
-		if (s.fuse > 0 && direct != null) {
-			a.homing = direct;
-			a.goal = to.subtract(direct.position()).add((level.random.nextDouble() - 0.5) * direct.getBbWidth(), (level.random.nextDouble() - 0.5) * direct.getBbHeight() * 0.6, (level.random.nextDouble() - 0.5) * direct.getBbWidth());
-			a.lifeLeft(s.fuse + 2);
-			EraOneMk34Access.soundAt(level, to, SoundEvents.SLIME_ATTACK, 0.6f, 1.4f);
-			return;
-		}
-		if (s.fuse > 0) {
-			a.discard(); // into a wall: only a splash
-			pop(p, to, 0.5, a.count());
-			return;
-		}
 		if (s.radius > 0) {
 			for (LivingEntity e : EraOneMk34Access.around(p, to, s.radius)) {
 				if (e != direct && EraOneMk34Access.hit(p, e, s.splash)) {
@@ -255,28 +198,6 @@ public final class EraFourWorld {
 		}
 		pop(p, to, Math.max(s.radius, a.size() * 2.5), a.count());
 		EraOneMk34Access.soundAt(level, to, IronManSounds.ENERGY_IMPACT, 0.8f, s.radius > 0 ? 0.8f : 1.2f);
-		a.discard();
-	}
-
-	private static void stuck(ArsenalEntity a, ServerLevel level, ServerPlayer p) {
-		LivingEntity e = a.homing;
-		if (e.level() != level || e.isRemoved()) {
-			a.discard();
-			return;
-		}
-		Vec3 at = e.position().add(a.goal);
-		a.setPos(at.x, at.y, at.z);
-		if (--a.shot.fuse > 0) {
-			return;
-		}
-		EraOneMk34Access.hit(p, e, a.shot.burst);
-		for (LivingEntity o : EraOneMk34Access.around(p, at, a.shot.radius)) {
-			if (o != e) {
-				EraOneMk34Access.hit(p, o, a.shot.splash);
-			}
-		}
-		pop(p, at, 1.0, a.count());
-		EraOneMk34Access.soundAt(level, at, SoundEvents.TRIDENT_HIT, 0.7f, 1.5f);
 		a.discard();
 	}
 

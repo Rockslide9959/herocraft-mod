@@ -394,6 +394,8 @@
 		"PlayerRendererHulkbusterMixin",
 		"ItemInHandRendererHulkbusterMixin",
 		"PlayerRendererSymbioteMonsterMixin",
+		"PlayerRendererEndoSymBusterMixin",
+		"ItemInHandRendererEndoSymBusterMixin",
 		"ItemInHandRendererSymbioteMonsterMixin",
 		"SymbioteMonsterFovMixin",
 		"ItemInHandRendererPortableMixin",

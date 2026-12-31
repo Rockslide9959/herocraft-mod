@@ -40,6 +40,7 @@ public final class EraFourCommon {
 			EraFourBleedingEdge.forget(p);
 			EraFourEndoSym.forget(p);
 			EndoSymArsenal.forget(p);
+			EndoSymMoves.forget(p);
 			EraFourModelPrime.forget(p);
 			EraFourGodkiller.forget(p);
 		});
@@ -53,6 +54,7 @@ public final class EraFourCommon {
 		EraFourBleedingEdge.clear();
 		EraFourEndoSym.clear();
 		EndoSymArsenal.clear();
+		EndoSymMoves.clear();
 		EraFourModelPrime.clear();
 		EraFourGodkiller.clear();
 	}
@@ -75,6 +77,7 @@ public final class EraFourCommon {
 		EraFourBleedingEdge.tick(p);
 		EraFourEndoSym.tick(p);
 		EndoSymArsenal.tick(p);
+		EndoSymMoves.tick(p);
 		EraFourModelPrime.tick(p);
 		EraFourGodkiller.tick(p);
 	}
@@ -100,14 +103,15 @@ public final class EraFourCommon {
 		EraFourBleedingEdge.release(p);
 		EraFourEndoSym.release(p);
 		EndoSymArsenal.release(p);
+		EndoSymMoves.release(p);
 		EraFourModelPrime.release(p);
 		EraFourGodkiller.release(p);
 		IronManArmoury.collapseShield(p);
 	}
 
-	/** Bare arms and legs, or the Endo-Sym's swarm out of the suit: it protects one Resistance level less ({@code SuitDefence}). */
+	/** Bare arms and legs: it protects one Resistance level less ({@code SuitDefence}). */
 	public static boolean weakened(ServerPlayer p, String suit) {
-		return EraFour.nano(suit) && (EraFourEndoSym.swarming(p) || Nanites.stage(p, suit) == Nanites.STRIPPED);
+		return EraFour.nano(suit) && Nanites.stage(p, suit) == Nanites.STRIPPED;
 	}
 
 	/** An empty suit has one repulsor hand left: only its plain blast works. */

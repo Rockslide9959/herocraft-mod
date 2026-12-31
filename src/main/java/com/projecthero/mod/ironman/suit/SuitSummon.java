@@ -7,6 +7,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentrySend;
 import com.projecthero.mod.ironman.entity.SentrySendHome;
+import com.projecthero.mod.ironman.endosym.EndoSymSuit;
 import com.projecthero.mod.ironman.extremis.Extremis;
 import com.projecthero.mod.ironman.extremis.ExtremisCall;
 import com.projecthero.mod.ironman.gear.StarkGear;
@@ -37,6 +38,9 @@ public final class SuitSummon {
 	public static String cantCall(ServerPlayer p, Row r) {
 		String id = r.suitId();
 		State st = State.of(r.state());
+		if (EndoSymSuit.SUIT.equals(id)) {
+			return EndoSymSuit.cantCall(p, r); // the living suit: always, and with no Micro-Repeaters (user)
+		}
 		boolean worn = IronManArmor.wearingAnyIronMan(p);
 		if (st == State.WORN) {
 			return "worn";
@@ -108,7 +112,7 @@ public final class SuitSummon {
 			return o == null ? -1 : o.cost();
 		}
 		State st = State.of(r.state());
-		if (r.distance() < 0 || !r.where().isEmpty() || st == State.WORN || st.onHim()) {
+		if (EndoSymSuit.SUIT.equals(r.suitId()) && EndoSymSuit.home(p) != null || r.distance() < 0 || !r.where().isEmpty() || st == State.WORN || st.onHim()) {
 			return -1;
 		}
 		return Math.round(100f * (inParts(p, r.suitId()) ? MicroRepeaterCall.costFraction(IronManSuits.byId(r.suitId()), r.distance()) : EraThree.callCost(r.distance())));
@@ -117,7 +121,9 @@ public final class SuitSummon {
 	/** It comes ({@link #cantCall} was null). */
 	public static void call(ServerPlayer p, Row r) {
 		String id = r.suitId();
-		if (State.of(r.state()) == State.IN_UNIT) {
+		if (EndoSymSuit.SUIT.equals(id)) {
+			EndoSymSuit.callFrom(p, r);
+		} else if (State.of(r.state()) == State.IN_UNIT) {
 			if (!NanoUnit.unfold(p)) {
 				EraFourUnit.unfold(p);
 			}
@@ -133,6 +139,9 @@ public final class SuitSummon {
 	/** Why the suit on card {@code r} can't go home to a Suit Platform; {@link #NOTHING} = it is put away already; null = it can. */
 	public static String cantSendHome(ServerPlayer p, Row r) {
 		String id = r.suitId();
+		if (EndoSymSuit.SUIT.equals(id) && (EndoSymSuit.home(p) != null || State.of(r.state()) == State.WORN)) {
+			return NOTHING; // it needs no platform
+		}
 		switch (State.of(r.state())) {
 			case WORN -> {
 				if (!SentrySend.kind(id)) {

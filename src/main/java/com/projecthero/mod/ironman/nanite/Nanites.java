@@ -295,9 +295,6 @@ public final class Nanites {
 		if (gone <= 0f) {
 			return;
 		}
-		if (EraFour.ENDO_SYM.equals(suit)) {
-			gone *= com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.loss(p);
-		}
 		take(p, suit, gone);
 		if (EraFour.ENDO_SYM.equals(suit)) {
 			com.projecthero.mod.ironman.ability.era1.EraFourEndoSym.spilled(p, gone); // liquid metal: some of it crawls back
@@ -335,6 +332,9 @@ public final class Nanites {
 			add(p, IronManEnergy.maxIntegrity(suit) / REGROW_SECONDS);
 		} else {
 			take(p, suit, EraFour.def(suit).leak());
+			if (EraFour.ENDO_SYM.equals(suit) && stage(p, suit) != EMPTY) {
+				add(p, com.projecthero.mod.ironman.ability.era1.EndoSymMoves.mends(p)); // it knits itself together even while he fights
+			}
 		}
 	}
 
@@ -363,6 +363,6 @@ public final class Nanites {
 
 	public static void say(ServerPlayer p, String key, Object... args) {
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.nanites." + key, args)
-				.withStyle("regrowing".equals(key) || "filled".equals(key) ? ChatFormatting.AQUA : ChatFormatting.RED), true);
+				.withStyle("regrowing".equals(key) || "filled".equals(key) || "tuned".equals(key) ? ChatFormatting.AQUA : ChatFormatting.RED), true);
 	}
 }

@@ -90,6 +90,7 @@ public final class NanoView {
 			forget(); // renderers are rebuilt with the resource packs
 			if (renderer instanceof PlayerRenderer players) {
 				helper.register(new Layer(players));
+				helper.register(new EndoHood(players));
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
@@ -257,6 +258,9 @@ public final class NanoView {
 				if (suit == null || glow == null) {
 					return;
 				}
+				if (c.endo() != null) {
+					body.endo = c.endo();
+				}
 				mesh = body.now(key(c), c.look(), c.parts(), eye, t, c.up() ? WORN_FROM : c.end(), !c.up(), slim, far, inside != null, suit.small, glow.small, own == null ? null : own.small, shown(p));
 				if (mesh == null) {
 					return;
@@ -333,6 +337,17 @@ public final class NanoView {
 		PIXELS.clear();
 		LATER.clear();
 		NanoSkin.forget();
+		EndoHood.forget();
+		EndoSymRenderer.forget();
+		EndoSymBuster.forget();
+		com.projecthero.mod.client.ironman.endosym.EndoTint.clear();
+	}
+
+	/** The living suit is near its owner: their pictures are read long before it flows on. */
+	public static void expect(AbstractClientPlayer p) {
+		if (!NanoShow.of(p).active()) {
+			fetch(p, NanoLook.of(com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT));
+		}
 	}
 
 	/** Reads the pictures a clip of this player will need, one a tick. */
@@ -468,7 +483,7 @@ public final class NanoView {
 	}
 
 	/** A texture read back from the graphics card (skins and battered suits have no file); null while it isn't there yet. */
-	private static @Nullable Picture pixels(ResourceLocation id) {
+	static @Nullable Picture pixels(ResourceLocation id) {
 		Picture known = PIXELS.get(id);
 		if (known != null) {
 			return known;
@@ -554,7 +569,7 @@ public final class NanoView {
 					chin = .10f * bump(s, .02, .2, .4, .7);
 					tap = c.up() ? bump(s, 0, .24, .34, .72) : 0f;
 				}
-				case 18 -> {
+				case 18 -> { // the arms open a little for the metal to run round them, and the head comes up as the face shuts
 					open = .9f * mid;
 					chin = -.14f * mid;
 				}
@@ -630,7 +645,7 @@ public final class NanoView {
 	}
 
 	/** When the helmet closes over the view (s), how long that takes, and when the view opens, for the Mk XVI to XX. */
-	private static final double[] SHUT = { 2.62, 1.80, 1.22, .88, .40 }, SHUTS = { .42, .32, .34, .28, .08 }, OPENS = { 3.18, 2.20, 1.68, 1.24, .60 };
+	private static final double[] SHUT = { 2.62, 1.80, 2.60, .88, .40 }, SHUTS = { .42, .32, .40, .28, .08 }, OPENS = { 3.18, 2.20, 3.12, 1.24, .60 };
 
 	/** The same for the Mk XVI to XX, each in its own metal, and backwards when it comes off. */
 	private static void eraScales(GuiGraphics g, NanoLook look, double t) {

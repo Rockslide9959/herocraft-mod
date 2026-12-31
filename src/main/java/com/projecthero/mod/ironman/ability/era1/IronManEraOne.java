@@ -131,6 +131,7 @@ public final class IronManEraOne {
 		EraThreeHulkbuster.initialize(); // v0.18.11: the Mk XV Hulkbuster V2 (running moves)
 		EraFourCommon.initialize(); // v0.18.11 Era IV: formed weapons, running moves
 		com.projecthero.mod.ironman.nanite.EraFourUnit.initialize();
+		com.projecthero.mod.ironman.endosym.EndoSymSuit.initialize();
 		EraThreeSentinel.initialize(); // v0.18.11: the Mk XI Sentinel (charge, leap, taunt, the Aegis Dome)
 		com.projecthero.mod.ironman.entity.PetBody.initialize(); // v0.18.11: whose an untameable animal is
 		com.projecthero.mod.ironman.entity.SentryLend.initialize(); // v0.18.11: suiting up a squad mate

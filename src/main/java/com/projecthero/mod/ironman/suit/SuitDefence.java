@@ -94,7 +94,7 @@ public final class SuitDefence {
 		if (com.projecthero.mod.ironman.nanite.Nanites.stage(player, suitId) == com.projecthero.mod.ironman.nanite.Nanites.EMPTY) {
 			return 0;
 		}
-		if (com.projecthero.mod.ironman.ability.era1.EraFourCommon.weakened(player, suitId)) { // bare limbs, or the swarm is out
+		if (com.projecthero.mod.ironman.ability.era1.EraFourCommon.weakened(player, suitId)) { // bare limbs
 			level--;
 		}
 		return Math.max(0, Math.min(4, level));

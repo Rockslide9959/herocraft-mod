@@ -351,6 +351,26 @@ public final class ModAttachments {
 			AttachmentRegistry.create(ProjectHeroMod.id("era_four_clip"),
 					builder -> builder.syncWith(com.projecthero.mod.ironman.nanite.EraFourUnit.Clip.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 Mk XVIII: the living suit while it isn't worn, and where it stands. Saved, and kept through death. */
+	public static final AttachmentType<com.projecthero.mod.ironman.endosym.EndoSymSuit.Home> ENDO_SYM_HOME =
+			AttachmentRegistry.create(ProjectHeroMod.id("endo_sym_home"),
+					builder -> builder.persistent(com.projecthero.mod.ironman.endosym.EndoSymSuit.Home.CODEC).copyOnDeath());
+
+	/** v0.18.11 Mk XVIII: the living suit flowing on or off. Synced to every viewer, never persisted. */
+	public static final AttachmentType<com.projecthero.mod.ironman.endosym.EndoSymClip> ENDO_SYM_CLIP =
+			AttachmentRegistry.create(ProjectHeroMod.id("endo_sym_clip"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.endosym.EndoSymClip.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** v0.18.11 Mk XVIII: a worn living suit's lights, spare metal, tuned energy and Hulkbuster Form. Synced to every viewer, never persisted. */
+	public static final AttachmentType<com.projecthero.mod.ironman.endosym.EndoSymState> ENDO_SYM_STATE =
+			AttachmentRegistry.create(ProjectHeroMod.id("endo_sym_state"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.endosym.EndoSymState.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** v0.18.11 Mk XVIII: its spare metal, 0..100. Saved, and kept through death. */
+	public static final AttachmentType<Float> ENDO_SYM_METAL =
+			AttachmentRegistry.create(ProjectHeroMod.id("endo_sym_metal"),
+					builder -> builder.persistent(com.mojang.serialization.Codec.FLOAT).copyOnDeath());
+
 	/** v0.18.11 Era IV: the weapon a nanotech suit has formed. Synced to every viewer, never persisted. */
 	public static final AttachmentType<com.projecthero.mod.ironman.nanite.NaniteForm> NANITE_FORM =
 			AttachmentRegistry.create(ProjectHeroMod.id("nanite_form"),

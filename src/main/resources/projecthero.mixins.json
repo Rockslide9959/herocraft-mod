@@ -122,6 +122,8 @@
 		"ServerPlayerHulkbusterDeathMixin",
 		"PlayerSaiyanToughnessMixin",
 		"PlayerLuffyMixin",
+		"PlayerEndoSymDropMixin",
+		"PlayerEndoSymTunedMixin",
 		"LivingEntityAlarmDamageMixin",
 		"LivingEntityRepulsorFlightMixin",
 		"LivingEntitySupermanSuitMixin",

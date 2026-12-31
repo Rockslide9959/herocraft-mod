@@ -103,6 +103,9 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIII Starbound's beam from the sky
 		EntityRendererRegistry.register(IronManEntityTypes.BARRIER, BarrierRenderer::new); // v0.18.11: the Mk XI's wall, disc, cage and link
 		EntityRendererRegistry.register(IronManEntityTypes.ARSENAL, ArsenalRenderer::new); // v0.18.11: the Mk XII, XIII and XIV wheel weapons
+		EntityRendererRegistry.register(IronManEntityTypes.ENDO_SYM, com.projecthero.mod.client.ironman.nano.EndoSymRenderer::new); // v0.18.11: the Mk XVIII, alive
+		EntityRendererRegistry.register(IronManEntityTypes.ENDO_SYM_DOUBLE, com.projecthero.mod.client.ironman.nano.EndoSymRenderer::new);
+		com.projecthero.mod.ironman.endosym.EndoSymEntity.near = com.projecthero.mod.client.ironman.nano.EndoSymRenderer::near;
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, delta) -> lentHud(g));
 		WorldRenderEvents.START.register(context -> turnView()); // v0.18.11: turning your back to the open suit

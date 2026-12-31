@@ -153,7 +153,8 @@ public final class IronManSuitCall {
 
 	/** {@link #tapH} up to the point where, with two or more suits parked, letting go of the key decides. */
 	public static void unarmouredC(ServerPlayer player) {
-		if (com.projecthero.mod.ironman.nano.NanoUnit.unfold(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.unfold(player)) {
+		if (com.projecthero.mod.ironman.nano.NanoUnit.unfold(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.unfold(player)
+				|| com.projecthero.mod.ironman.endosym.EndoSymSuit.tap(player)) {
 			return; // v0.18.11 (user)
 		}
 		if (EraThreeCall.catchable(player) && EraThreeCall.key(player, true)) {
@@ -206,7 +207,7 @@ public final class IronManSuitCall {
 		}
 		if (EraThreeCall.onItsWay(player) || MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)
 				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null || com.projecthero.mod.ironman.nano.NanoUnit.has(player)
-				|| com.projecthero.mod.ironman.nanite.EraFourUnit.has(player)) {
+				|| com.projecthero.mod.ironman.nanite.EraFourUnit.has(player) || com.projecthero.mod.ironman.endosym.EndoSymSuit.home(player) != null) {
 			return true;
 		}
 		for (ItemStack s : player.getInventory().items) {
@@ -224,7 +225,8 @@ public final class IronManSuitCall {
 	 * has its own lines for that. (A suit shut in somewhere still counts; finding that out takes a search for the way.)
 	 */
 	public static boolean wouldCall(ServerPlayer player) {
-		if (com.projecthero.mod.ironman.nano.NanoUnit.ready(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.ready(player)) {
+		if (com.projecthero.mod.ironman.nano.NanoUnit.ready(player) || com.projecthero.mod.ironman.nanite.EraFourUnit.ready(player)
+				|| com.projecthero.mod.ironman.endosym.EndoSymSuit.answers(player)) {
 			return true;
 		}
 		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player) || EraThreeCall.coming(player)

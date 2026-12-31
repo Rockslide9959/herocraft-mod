@@ -241,7 +241,9 @@ public final class IronManArmoury {
 		java.util.function.Predicate<ServerPlayer> rocket = p -> armRocket(p, spec) != null;
 		switch (spec.suit()) {
 			case EraFour.BLEEDING_EDGE -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, BleedingEdgeArsenal.RACK_ID, BleedingEdgeArsenal::rack);
-			case EraFour.ENDO_SYM -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, EndoSymArsenal.VOLLEY_ID, EndoSymArsenal::volley);
+			case EraFour.ENDO_SYM -> {
+				// its own Z: EndoSymMoves
+			}
 			default -> EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> rocket.test(p));
 		}
 	}

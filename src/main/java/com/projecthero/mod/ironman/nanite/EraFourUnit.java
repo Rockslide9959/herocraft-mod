@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.IronManSuitTicker;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.EraFourCommon;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
+import com.projecthero.mod.ironman.endosym.EndoSymSuit;
 import com.projecthero.mod.ironman.nano.NanoClip;
 import com.projecthero.mod.ironman.nano.NanoUnit;
 import com.projecthero.mod.ironman.suit.EraFour;
@@ -111,7 +112,7 @@ public final class EraFourUnit {
 	}
 
 	public static boolean running(Player p) {
-		return clip(p).running();
+		return clip(p).running() || EndoSymSuit.running(p);
 	}
 
 	private static List<ItemStack> empty(ServerPlayer p) {
@@ -141,6 +142,9 @@ public final class EraFourUnit {
 	/** H held in a nanotech suit. False when it can't (with a line saying why). */
 	public static boolean fold(ServerPlayer p) {
 		String suit = Nanites.worn(p);
+		if (EndoSymSuit.SUIT.equals(suit)) {
+			return EndoSymSuit.flowOff(p); // the Mk XVIII has no unit: it stays outside
+		}
 		if (suit == null || !p.isAlive() || p.isSpectator() || !TonyStark.hasPower(p) || IronManSuitUpManager.inTransition(p)
 				|| com.projecthero.mod.ultron.contagion.SuitHijack.blocksAbilities(p, true)) {
 			return false;
@@ -224,6 +228,10 @@ public final class EraFourUnit {
 
 	/** From {@code IronManSuitTicker}, for every player. */
 	public static void tick(ServerPlayer p) {
+		EndoSymSuit.tick(p);
+		if (EndoSymSuit.SUIT.equals(suitIn(p)) && p.isAlive() && EndoSymSuit.born(p, pieces(p), p.position())) { // folded away before it lived outside
+			empty(p);
+		}
 		if (has(p) && p.isAlive() && !TonyStark.hasPower(p)) {
 			empty(p).forEach(s -> IronManSuitUpManager.giveBack(p, s));
 			say(p, "power_lost", ChatFormatting.GRAY);

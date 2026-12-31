@@ -48,7 +48,7 @@ public final class NanitePose {
 				stand(m, w);
 			}
 			case NaniteForm.ARM_CANNON -> aimed(m, w, x + Mth.sin(ageInTicks * 2.4f) * 0.012f * Math.min(1f, age / 20f), y, true);
-			case NaniteForm.GATLING -> {
+			case NaniteForm.GATLING, NaniteForm.TWIN_CANNONS, NaniteForm.TASERS -> {
 				float shake = Mth.sin(ageInTicks * 3.1f) * 0.03f;
 				set(m.rightArm, w, x + shake, y - 0.05f, 0f);
 				set(m.leftArm, w, x - shake, y + 0.05f, 0f);
@@ -63,6 +63,14 @@ public final class NanitePose {
 				swipe(m.leftArm, w, x, right && last < 1f ? 0f : k, -1f);
 				m.body.yRot = Mth.lerp(w, m.body.yRot, (right ? 0.35f : -0.35f) * (k * 2 - 1));
 				HipBend.pitch(m, w, 0.2f);
+				stand(m, w);
+			}
+			case NaniteForm.ELBOW -> { // drawn back, then all of him behind it
+				float hit = Mth.clamp((age - 2f) / 3f, 0f, 1f);
+				set(m.rightArm, w, Mth.lerp(hit, 0.7f, x), Mth.lerp(hit, 0.3f, y), 0.2f * (1 - hit));
+				set(m.leftArm, w, Mth.lerp(hit, -0.8f, 0.5f), 0f, -0.2f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, Mth.lerp(hit, 0.5f, -0.45f));
+				HipBend.pitch(m, w, 0.25f * hit);
 				stand(m, w);
 			}
 			case NaniteForm.BIG_HAMMER -> slam(m, w, age, EndoSymArsenal.HAMMER_HIT_AT);

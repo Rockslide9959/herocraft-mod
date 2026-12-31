@@ -209,7 +209,7 @@ public final class SentryCatch {
 	// ------------------------------------------------------------------ the boots
 
 	/** The suit has just closed round a falling {@code p}. */
-	static void caught(ServerPlayer p) {
+	public static void caught(ServerPlayer p) {
 		p.resetFallDistance();
 		if (!p.onGround() && !p.isInWater()) {
 			BURNS.put(p.getUUID(), p.level().getGameTime());

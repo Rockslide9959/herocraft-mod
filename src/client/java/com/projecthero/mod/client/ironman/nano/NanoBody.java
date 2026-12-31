@@ -68,6 +68,9 @@ final class NanoBody {
 	/** The clip the pieces belong to; the pieces of another are never shown. */
 	private long clip = Long.MIN_VALUE;
 	private volatile boolean failed;
+	/** Mk XVIII: this clip's own spreading, sent once with its start; and what was worked out from it (the worker's). */
+	volatile com.projecthero.mod.ironman.endosym.EndoSymClip endo = com.projecthero.mod.ironman.endosym.EndoSymClip.IDLE;
+	private EndoFlow path;
 	final NanoSkin skin;
 	private final ResourceLocation atlasId;
 	private DynamicTexture atlas;
@@ -163,6 +166,7 @@ final class NanoBody {
 				p.shown = shown;
 				p.begin(to, s.eye, slim, at, down, far, lens);
 				if (era) {
+					ERA_PAINTER.path = look.mark == 18 ? of.path() : null;
 					ERA_PAINTER.draw(picture);
 				} else {
 					p.draw();
@@ -174,6 +178,14 @@ final class NanoBody {
 			}
 			s.finished = true;
 		}
+	}
+
+	private EndoFlow path() {
+		var c = endo;
+		if (path == null || !path.fits(c.touch(), c.seed())) {
+			path = new EndoFlow(c.touch(), c.seed(), EraPainter.length(18));
+		}
+		return path;
 	}
 
 	/** Off the render thread when the game starts. */
@@ -191,6 +203,9 @@ final class NanoBody {
 			EraPainter era = EraPainter.draws(look) ? new EraPainter() : null;
 			NanoPainter p = era == null ? new NanoPainter() : era;
 			NanoMesh to = era == null ? new NanoMesh() : new EraMesh();
+			if (look.mark == 18) {
+				era.path = new EndoFlow(com.projecthero.mod.ironman.endosym.EndoSymClip.BACK, 0, EraPainter.length(18));
+			}
 			if (own != null && era == null) { // (the Era IV suits put nothing on the skin)
 				NanoSkin.rehearse(own, slim, () -> worker().getQueue().isEmpty());
 			}
@@ -347,6 +362,7 @@ final class NanoBody {
 			atlas = null;
 		}
 		suitOf = null;
+		path = null;
 		if (clip != Long.MIN_VALUE) {
 			clip = Long.MIN_VALUE;
 			fresh(false);

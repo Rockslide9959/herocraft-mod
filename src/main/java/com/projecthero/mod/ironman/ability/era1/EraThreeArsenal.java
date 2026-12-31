@@ -114,7 +114,6 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_VERONICA, EraThreeHulkbuster.DROP_ENERGY, EraThreeHulkbuster.DROP_COOLDOWN_TICKS, EraThreeHulkbuster.DROP_DAMAGE, EraThreeHulkbuster::veronicaDrop);
 		put(ArmourySpec.W_RAZOR, EraFourBleedingEdge.DARTS_ENERGY, EraFourBleedingEdge.DARTS_COOLDOWN_TICKS, EraFourBleedingEdge.DART_DAMAGE, EraFourBleedingEdge::darts);
 		put(ArmourySpec.W_WHIP, EraFourBleedingEdge.WHIP_ENERGY, EraFourBleedingEdge.WHIP_COOLDOWN_TICKS, EraFourBleedingEdge.WHIP_DAMAGE, EraFourBleedingEdge::whip);
-		put(ArmourySpec.W_COPY, EraFourEndoSym.COPY_ENERGY, EraFourEndoSym.COPY_COOLDOWN_TICKS, 0f, EraFourEndoSym::copy);
 		put(ArmourySpec.W_WATER, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.WATER));
 		put(ArmourySpec.W_SPACE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.SPACE));
 		put(ArmourySpec.W_FIRE, 0f, 10, 0f, p -> EraFourModelPrime.pick(p, EraFourModelPrime.FIRE));
@@ -127,14 +126,15 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_BE_SAWS, BleedingEdgeArsenal.SAWS_ENERGY, BleedingEdgeArsenal.SAWS_COOLDOWN_TICKS, BleedingEdgeArsenal.SAW_DAMAGE, BleedingEdgeArsenal::saws);
 		put(ArmourySpec.W_BE_RAIL, BleedingEdgeArsenal.RAIL_ENERGY, BleedingEdgeArsenal.RAIL_COOLDOWN_TICKS, BleedingEdgeArsenal.RAIL_DAMAGE, BleedingEdgeArsenal::rail);
 		put(ArmourySpec.W_BE_SONIC, BleedingEdgeArsenal.SONIC_ENERGY, BleedingEdgeArsenal.SONIC_COOLDOWN_TICKS, BleedingEdgeArsenal.SONIC_DAMAGE, BleedingEdgeArsenal::sonic);
+		put(ArmourySpec.W_ES_SHELL, EndoSymMoves.SHELL_ENERGY, EndoSymMoves.SHELL_COOLDOWN_TICKS, 0f, EndoSymMoves::shell);
+		put(ArmourySpec.W_ES_DOUBLE, EndoSymMoves.DOUBLE_ENERGY, EndoSymMoves.DOUBLE_COOLDOWN_TICKS, EndoSymMoves.DOUBLE_DAMAGE, EndoSymMoves::twin);
+		put(ArmourySpec.W_ES_BUSTER, EndoSymMoves.BUSTER_ENERGY, EndoSymMoves.BUSTER_COOLDOWN_TICKS, EndoSymMoves.SLAM_DAMAGE, EndoSymMoves::buster);
+		put(ArmourySpec.W_ES_CANNONS, EndoSymMoves.CANNONS_ENERGY, EndoSymMoves.CANNONS_COOLDOWN_TICKS, EndoSymMoves.CANNON_DAMAGE, p -> false); // both edges of V: EraFourHold
+		put(ArmourySpec.W_ES_LASH, EraFourEndoSym.LASH_ENERGY, EraFourEndoSym.LASH_COOLDOWN_TICKS, EraFourEndoSym.LASH_DAMAGE, EraFourEndoSym::lash);
 		put(ArmourySpec.W_ES_GRAB, EndoSymArsenal.GRAB_ENERGY, EndoSymArsenal.GRAB_COOLDOWN_TICKS, EndoSymArsenal.GRAB_DAMAGE, EndoSymArsenal::grab);
-		put(ArmourySpec.W_ES_SPIKE, EndoSymArsenal.SPIKE_ENERGY, EndoSymArsenal.SPIKE_COOLDOWN_TICKS, EndoSymArsenal.SPIKE_DAMAGE, EndoSymArsenal::spike);
 		put(ArmourySpec.W_ES_BLADE, EndoSymArsenal.BLADE_ENERGY, EndoSymArsenal.BLADE_COOLDOWN_TICKS, EndoSymArsenal.BLADE_DAMAGE, EndoSymArsenal::blade);
 		put(ArmourySpec.W_ES_SMOTHER, EndoSymArsenal.SMOTHER_ENERGY, EndoSymArsenal.SMOTHER_COOLDOWN_TICKS, EndoSymArsenal.SMOTHER_DAMAGE, EndoSymArsenal::smother);
 		put(ArmourySpec.W_ES_HAMMER, EndoSymArsenal.HAMMER_ENERGY, EndoSymArsenal.HAMMER_COOLDOWN_TICKS, EndoSymArsenal.HAMMER_DAMAGE, EndoSymArsenal::hammer);
-		put(ArmourySpec.W_ES_RAIN, EndoSymArsenal.RAIN_ENERGY, EndoSymArsenal.RAIN_COOLDOWN_TICKS, EndoSymArsenal.RAIN_DAMAGE, EndoSymArsenal::rain);
-		put(ArmourySpec.W_ES_MIND, EndoSymArsenal.MIND_ENERGY, EndoSymArsenal.MIND_COOLDOWN_TICKS, EndoSymArsenal.MIND_DAMAGE, EndoSymArsenal::mind);
-		put(ArmourySpec.W_ES_ANGER, EndoSymArsenal.ANGER_ENERGY, EndoSymArsenal.ANGER_COOLDOWN_TICKS, 0f, EndoSymArsenal::anger);
 		// the Mk XVI's: ExtremisArsenal takes both edges of V itself (IronManArmoury.use)
 		put(ArmourySpec.W_X_CLOAK, 0f, ExtremisArsenal.CLOAK_COOLDOWN_TICKS, 0f, p -> false);
 		put(ArmourySpec.W_X_GRIPS, 0f, 0, 0f, p -> false);

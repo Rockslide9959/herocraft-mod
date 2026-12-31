@@ -47,7 +47,7 @@ public class ArsenalEntity extends Entity {
 	/** The Mk XVII to XX's, kind 20 and up: {@link EraFourWorld}. */
 	public static final int BOLT = 20, CRESCENT = 21, SAW = 22, ARC = 23, RAIL = 24, POP = 25;
 	/** The Mk XVIII's: a sticking blob, the Living Blade, Smother, a flying spike, Metal Rain, a tendril, Mind Shock, and a wearer whose lights changed colour. */
-	public static final int BLOB = 26, LIVING_BLADE = 27, SMOTHER = 28, SPIKE = 29, RAIN = 30, TENDRIL = 31, WAVES = 32, AURA = 33;
+	public static final int LIVING_BLADE = 27, SMOTHER = 28, TENDRIL = 31;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);

@@ -52,8 +52,6 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 	public static final int STYLE_MK2 = 3;
 	/** v0.18.11 the Mk XII Wraith's Ghost Step image: the suit itself (its {@code EraThree} look), standing still. */
 	public static final int STYLE_ERA3 = 4;
-	/** v0.18.11 the Mk XVIII Endo-Sym's Liquid Copy: the suit itself. */
-	public static final int STYLE_ENDO_SYM = 5;
 	private static final EntityDataAccessor<Integer> STYLE =
 			SynchedEntityData.defineId(IronManHoloDecoyEntity.class, EntityDataSerializers.INT);
 	private static final DustParticleOptions CYAN = new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1f), 0.8f);

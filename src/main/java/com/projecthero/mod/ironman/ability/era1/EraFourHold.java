@@ -40,8 +40,6 @@ public final class EraFourHold {
 		String weapon;
 		int age;
 		long busyUntil;
-		float boost = 1f;
-		long boostUntil;
 		int run; // what was planned before this number changed no longer happens
 	}
 
@@ -109,7 +107,6 @@ public final class EraFourHold {
 			s.run++;
 			s.down = null;
 			s.busyUntil = 0L;
-			unboost(p, s);
 			if (s.weapon != null) {
 				s.weapon = null;
 				EraFourCommon.unform(p);
@@ -140,40 +137,11 @@ public final class EraFourHold {
 		});
 	}
 
-	// ------------------------------------------------------------------ a suit that hits harder for a while
-
-	private static final net.minecraft.resources.ResourceLocation MELEE = com.projecthero.mod.ProjectHeroMod.id("iron_man_era4_boost");
-
-	/** Every move and punch does {@code factor} times its damage for {@code ticks}. */
-	static void boost(ServerPlayer p, float factor, int ticks) {
-		S s = state(p);
-		s.boost = factor;
-		s.boostUntil = p.level().getGameTime() + ticks;
-		var melee = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
-		if (melee != null) {
-			melee.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(MELEE, factor - 1f,
-					net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-		}
-	}
-
-	private static void unboost(ServerPlayer p, S s) {
-		s.boost = 1f;
-		s.boostUntil = 0L;
-		var melee = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
-		if (melee != null) {
-			melee.removeModifier(MELEE);
-		}
-	}
-
-	public static boolean boosted(ServerPlayer p) {
-		S s = PLAYERS.get(p.getUUID());
-		return s != null && s.boostUntil > 0L;
-	}
+	// ------------------------------------------------------------------ a suit that hits harder
 
 	/** What this player's suit moves are multiplied by ({@code IronManComicFx}). */
 	public static float boost(ServerPlayer p) {
-		S s = PLAYERS.get(p.getUUID());
-		return s == null ? 1f : s.boost;
+		return EndoSymMoves.extremis(p);
 	}
 
 	// ------------------------------------------------------------------ G and Z
@@ -186,6 +154,8 @@ public final class EraFourHold {
 		} else if (s.down == k) {
 			s.down = null;
 			pay(p, k.suit, k.tapId, k.tap);
+		} else if (k.holdId.equals(s.weapon)) {
+			stop(p, s, WEAPONS.get(k.holdId)); // a held move that runs as long as the key is down
 		}
 		return false; // both halves pay for themselves
 	}
@@ -257,16 +227,17 @@ public final class EraFourHold {
 		if (s == null) {
 			return;
 		}
-		if (s.boostUntil > 0L && (p.level().getGameTime() >= s.boostUntil || !p.isAlive() || !com.projecthero.mod.ironman.suit.EraFour.is(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)))) {
-			unboost(p, s);
-		}
 		if (s.down != null) {
 			Key k = s.down;
 			if (!p.isAlive() || !EraFourCommon.wearing(p, k.suit)) {
 				s.down = null;
 			} else if (p.level().getGameTime() - s.since >= HOLD_TICKS) {
 				s.down = null;
-				pay(p, k.suit, k.holdId, k.hold);
+				if (WEAPONS.containsKey(k.holdId)) {
+					weaponKey(p, k.holdId, true);
+				} else {
+					pay(p, k.suit, k.holdId, k.hold);
+				}
 			}
 		}
 		if (s.weapon != null) {

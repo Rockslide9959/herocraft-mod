@@ -156,6 +156,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.era3.sneakc.EraThreeSneakC.clearSessionState(); // v0.18.11: the Sentry Age Sneak+C moves under way
 		com.projecthero.mod.ironman.suit.EmergencyExit.clearSessionState(); // v0.18.11: suits about to throw their wearer out
 		com.projecthero.mod.ironman.entity.SentryLend.clearSessionState(); // v0.18.11: suits lent to squad mates (entities)
+		com.projecthero.mod.ironman.endosym.EndoSymSuit.clearSessionState(); // v0.18.11: the living suits' bodies, by id
 		com.projecthero.mod.ironman.entity.SentryCatch.clearSessionState(); // v0.18.11: catches waiting for their boots (ids only)
 		com.projecthero.mod.ironman.suit.StarboundCall.clearSessionState(); // v0.18.11: Mk XIII calls through dimensions (ids only)
 		com.projecthero.mod.ironman.storage.StorageCall.clearSessionState(); // v0.18.11: suits on their way out of containers (ids and places only)

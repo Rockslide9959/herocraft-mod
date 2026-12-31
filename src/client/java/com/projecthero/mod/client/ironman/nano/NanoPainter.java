@@ -159,7 +159,7 @@ class NanoPainter {
 	}
 
 	/** A point in the rig's pixels (x to the wearer's right, y up) on a part, as scratch point {@code i}. */
-	private void local(Part p, double x, double y, double z, int i) {
+	void local(Part p, double x, double y, double z, int i) {
 		part = p.id();
 		X[i] = (float) (p.px() - x) / 16f;
 		Y[i] = (float) (p.py() - y) / 16f;

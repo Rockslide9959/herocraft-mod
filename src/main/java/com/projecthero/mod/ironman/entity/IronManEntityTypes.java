@@ -74,6 +74,26 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_barrier"));
 
+	/** v0.18.11: the Mk XVIII Endo-Sym's living suit (its body only: the suit is saved with its owner). */
+	public static final EntityType<com.projecthero.mod.ironman.endosym.EndoSymEntity> ENDO_SYM = register("iron_man_endo_sym",
+			EntityType.Builder.<com.projecthero.mod.ironman.endosym.EndoSymEntity>of(com.projecthero.mod.ironman.endosym.EndoSymEntity::new, MobCategory.MISC)
+					.sized(0.6f, 1.9f)
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_endo_sym"));
+
+	/** v0.18.11: the Mk XVIII's Silver Double. */
+	public static final EntityType<com.projecthero.mod.ironman.endosym.EndoSymDouble> ENDO_SYM_DOUBLE = register("iron_man_endo_sym_double",
+			EntityType.Builder.<com.projecthero.mod.ironman.endosym.EndoSymDouble>of(com.projecthero.mod.ironman.endosym.EndoSymDouble::new, MobCategory.MISC)
+					.sized(0.6f, 1.9f)
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_endo_sym_double"));
+
 	/** v0.18.11: what the Mk XII, XIII and XIV wheel weapons leave in the world (never saved). */
 	public static final EntityType<ArsenalEntity> ARSENAL = register("iron_man_arsenal",
 			EntityType.Builder.<ArsenalEntity>of(ArsenalEntity::new, MobCategory.MISC)

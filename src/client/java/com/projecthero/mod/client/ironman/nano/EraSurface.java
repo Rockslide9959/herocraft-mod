@@ -388,7 +388,7 @@ final class EraSurface {
 		};
 	}
 
-	/** When a cell changes: the gold of the Mk XVI, the wave of the XVII, the metal of the XVIII, the hexagon of the XIX, the pulse of the XX. */
+	/** When a cell changes: the gold of the Mk XVI, the wave of the XVII, the hexagon of the XIX, the pulse of the XX. */
 	private double when(int mark, Px c) {
 		switch (mark) {
 			case 16:
@@ -409,17 +409,8 @@ final class EraSurface {
 				}
 				return w + .16 * (c.noise - .5);
 			}
-			case 18: {
-				double x = c.at[0], z = c.at[2], lead = .30 * noise(x * .9 + 40, 3, z * .9 + 40) + .12 * noise(x * 2.3 + 40, 9, z * 2.3 + 40);
-				double row = c.f == D ? 12 : c.f == T ? 0 : c.v;
-				return switch (c.part) {
-					case NanoRig.HEAD -> c.f == T ? 1.22 + .16 * (1 - Math.max(Math.abs(c.u - 4), Math.abs(c.v - 4)) / 4)
-							: c.f == D ? .66 : .72 + .50 * (8 - c.v) / 8 + .10 * (noise(x * .5 + 9, 1, z * .5 + 9) - .5);
-					case NanoRig.BODY -> .12 + .74 * Math.min(1, c.d / 17) + .10 * (.5 - lead);
-					case NanoRig.RARM, NanoRig.LARM -> c.f == T ? .42 : .50 + .74 * row / 12 - lead * Math.min(1, c.v / 6);
-					default -> .62 + .70 * row / 12 - lead * Math.min(1, c.v / 6);
-				};
-			}
+			case 18:
+				return 0; // depends on where it touched the wearer: EndoFlow
 			case 19:
 				return c.hexWhen;
 			default:

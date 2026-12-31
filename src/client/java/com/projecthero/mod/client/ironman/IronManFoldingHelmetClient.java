@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ironman.IronManFoldingHelmet;
 import com.projecthero.mod.ironman.IronManHelmetFoldMesh;
 import com.projecthero.mod.ironman.IronManSuitUpSounds;
+import com.projecthero.mod.ironman.endosym.EndoSymSuit;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -62,7 +63,12 @@ public final class IronManFoldingHelmetClient {
 
 	/** Is this helmet the kind that bares the whole head, and is it far enough off for the hair to show? */
 	public static boolean hairFree(Player p) {
-		return IronManFoldingHelmet.hairFree(fold(p, partial()));
+		return living(p) ? fold(p, partial()) > 0f : IronManFoldingHelmet.hairFree(fold(p, partial()));
+	}
+
+	/** v0.18.11 the Mk XVIII: nothing folds, its metal draws back into an open hood ({@code nano.EndoHood}). */
+	private static boolean living(Player p) {
+		return p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem helm && EndoSymSuit.SUIT.equals(helm.armorSetId());
 	}
 
 	/** The helmet's display is up: from the moment it has sealed until H lets it go. */
@@ -95,6 +101,16 @@ public final class IronManFoldingHelmetClient {
 	}
 
 	private static void sounds(Player p, float f, float to) {
+		if (living(p)) {
+			if (to > f) {
+				at(p, f, to, 0f, IronManSuitUpSounds.NANO_CRAWL_B, 0.6f, false);
+				at(p, f, to, 0.55f, IronManSuitUpSounds.NANO_SPREAD_REV, 0.35f, false);
+			} else {
+				at(p, to, f, 0.99f, IronManSuitUpSounds.NANO_CRAWL_B, 0.6f, false);
+				at(p, to, f, 0.25f, IronManSuitUpSounds.LOCK, 0.3f, false);
+			}
+			return;
+		}
 		boolean big = p.getScale() > 1.5f || "mark_8".equals(((IronManArmorItem) p.getItemBySlot(EquipmentSlot.HEAD).getItem()).armorSetId());
 		if (to > f) {
 			at(p, f, to, 0f, IronManSuitUpSounds.UNLOCK, 0.55f, big);
@@ -135,6 +151,9 @@ public final class IronManFoldingHelmetClient {
 		float f = IronManAssemblyClient.lift(p, partial);
 		if (f <= 0f || IronManPlates.of(p, partial) != null || com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.active(p)) {
 			return false; // shut, or a suit-up is moving the helmet itself
+		}
+		if (EndoSymSuit.SUIT.equals(setId)) {
+			return true;
 		}
 		if (f <= IronManFoldingHelmet.STILL) {
 			return "faceplate".equals(bone.getName());
@@ -240,6 +259,10 @@ public final class IronManFoldingHelmetClient {
 			return;
 		}
 		float f = fold(mc.player, delta.getGameTimeDeltaPartialTick(false));
+		if (living(mc.player)) {
+			melt(g, f);
+			return;
+		}
 		if (f <= 0f || f > 0.62f) {
 			return;
 		}
@@ -271,6 +294,27 @@ public final class IronManFoldingHelmetClient {
 				edge(g, 0, y - 1, w, y + 2);
 			}
 		}
+	}
+
+	/** The living metal draws back from the middle of the view to its edges. */
+	private static void melt(GuiGraphics g, float f) {
+		if (f <= 0f || f >= 0.6f) {
+			return;
+		}
+		int w = g.guiWidth(), h = g.guiHeight(), s = Math.max(6, h / 26);
+		float open = f / 0.6f;
+		g.drawManaged(() -> {
+			for (int y = 0; y < h; y += s) {
+				for (int x = 0; x < w; x += s) {
+					float dx = (x + s / 2f) / w * 2 - 1, dy = (y + s / 2f) / h * 2 - 1;
+					float edge = Math.max(Math.abs(dx), Math.abs(dy)) + 0.07f * Mth.sin(x * 0.11f + y * 0.07f + f * 9f) - open * 1.25f;
+					if (edge > 0f) {
+						int c = edge < 0.05f ? 0xF0A9B4C0 : edge < 0.12f ? 0xF05A636E : 0xF0181A20;
+						g.fill(x, y, x + s, y + s, c);
+					}
+				}
+			}
+		});
 	}
 
 	private static void edge(GuiGraphics g, int x0, int y0, int x1, int y1) {

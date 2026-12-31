@@ -10,7 +10,7 @@ import java.util.Arrays;
 
 /**
  * v0.18.11 (user: "every one of them should have a different suit up"): the five suit-ups of the Mk XVI to XX, as in the previews the user approved.
- * Extremis comes up through glowing veins, the Bleeding Edge is a dark wave out of the unit, the Endo-Sym runs down the body as liquid metal,
+ * Extremis comes up through glowing veins, the Bleeding Edge is a dark wave out of the unit, the Endo-Sym flows from where it touched its wearer ({@link EndoFlow}),
  * the Model Prime turns over in hexagons, the Godkiller's plates slam on. Taking a suit off is the same backwards.
  *
  * <p>Almost all of it is pixels of one picture ({@link EraMesh}) on two layers round the body, which are the suit's own. Only the crest of the
@@ -20,7 +20,7 @@ final class EraPainter extends NanoPainter {
 	private static final int LIGHT = EraMesh.WIDE / 2, UNDER = EraMesh.WIDE * EraMesh.HIGH;
 	private static final int HEAD = NanoRig.HEAD, BODY = NanoRig.BODY;
 	/** Seconds each takes, when its eyes light, and when the unit begins to rise onto the breastplate and how long that takes. */
-	private static final double[] LONG = { 3.5, 2.5, 2.0, 1.5, 1.0 }, EYES = { 3.18, 2.22, 1.72, 1.26, .86 }, RIDE = { 1.75, .42, .22, .14, .40 }, RIDES = { .45, .22, .3, .2, .10 };
+	private static final double[] LONG = { 3.5, 2.5, 3.6, 1.5, 1.0 }, EYES = { 3.18, 2.22, 3.15, 1.26, .86 }, RIDE = { 1.75, .42, .22, .14, .40 }, RIDES = { .45, .22, .3, .2, .10 };
 	/** The gold of the Extremis under-skin (linear). */
 	private static final float[] GOLD = { lin(0xC9), lin(0xA2), lin(0x4A) };
 	private static final double TURN = .24, LAND = .46;
@@ -40,6 +40,8 @@ final class EraPainter extends NanoPainter {
 	private IntBuffer under;
 	/** Extremis: how bright the gold is here. */
 	private float[] gold;
+	/** Mk XVIII: this clip's way over the body. */
+	EndoFlow path;
 
 	EraPainter() {
 		whiteU = EraMesh.WHITE;
@@ -57,7 +59,11 @@ final class EraPainter extends NanoPainter {
 	}
 
 	static double length(NanoLook look) {
-		return LONG[look.mark - 16];
+		return length(look.mark);
+	}
+
+	static double length(int mark) {
+		return LONG[mark - 16];
 	}
 
 	static double eyes(NanoLook look) {
@@ -88,8 +94,8 @@ final class EraPainter extends NanoPainter {
 					low[i] *= Math.max(.8, grow[i]);
 				}
 			}
-		} else if (m == 2) {
-			Arrays.fill(low, .05 + .06 * (1 - NanoRig.sm((t - 1.6) / .3)));
+		} else if (m == 2) { // it stands off the wearer's own clothes, and settles as it ends
+			Arrays.fill(low, .05 + .21 * (1 - NanoRig.sm((t - LONG[2] + .25) / .25)));
 		}
 		if (pixels) {
 			to = ((EraMesh) out).cells();
@@ -106,6 +112,7 @@ final class EraPainter extends NanoPainter {
 		layers();
 		switch (m) {
 			case 1 -> crest();
+			case 2 -> whips();
 			case 3 -> turning();
 			case 4 -> flying();
 			default -> {
@@ -211,11 +218,13 @@ final class EraPainter extends NanoPainter {
 
 	/** How far a part's lights are up: the eyes last, and with a flicker. */
 	private double lamps(int part) {
+		if (m == 2) {
+			return NanoRig.sm((t * path.pace - path.end + .3) / .4);
+		}
 		if (part != HEAD) {
 			double done = switch (m) {
 				case 0 -> redAt(part) + .75;
 				case 1 -> 1.5;
-				case 2 -> 1.45;
 				case 3 -> 1.1;
 				default -> .74;
 			};
@@ -264,7 +273,7 @@ final class EraPainter extends NanoPainter {
 	private void suit(int i, float er, float eg, float eb, float dim) {
 		double on = lampAt(i);
 		int in = at.in[i], over = at.over[i], a = suitIn[i], b = suitOver[i];
-		if (reactor(i)) { // dark until the unit goes in: a corner of it can stick out from under the unit
+		if (m != 2 && reactor(i)) { // dark until the unit goes in: a corner of it can stick out from under the unit
 			dim *= .3f + .7f * (float) on;
 		}
 		if (dim < .995f) {
@@ -289,7 +298,7 @@ final class EraPainter extends NanoPainter {
 	}
 
 	private double lampAt(int i) {
-		return reactor(i) ? NanoRig.sm((sunk() - .35) / .5) : lamp[at.part[i]];
+		return m != 2 && reactor(i) ? NanoRig.sm((sunk() - .35) / .5) : lamp[at.part[i]];
 	}
 
 	/** 0..1: how far the unit has gone into the finished breastplate, in the last moments as the eyes light up. */
@@ -423,48 +432,109 @@ final class EraPainter extends NanoPainter {
 		}
 	}
 
-	/** Silver running over the body, setting into the suit. Light and dark bands flow down it, like a mirror that is not still. */
+	/** Where the four quarter pixels of a half pixel begin in {@link EraSurface}, by body part and face: they lie there column by column. */
+	private int[] quarter;
+
+	private void quarters() {
+		if (quarter != null) {
+			return;
+		}
+		int[][] first = new int[6][6];
+		for (int i = at.cells - 1; i >= 0; i--) {
+			first[at.part[i]][at.face[i]] = i;
+		}
+		quarter = new int[EndoFlow.N];
+		for (NanoRig.Cell c : NanoRig.CELLS) {
+			quarter[c.id] = first[c.part][c.f] + c.iu * 2 * NanoRig.PARTS[c.part].fh(c.f) * EraSurface.S + c.iv * 2;
+		}
+	}
+
+	private void four(int spot, int colour) {
+		to[spot] = to[spot + 1] = to[spot + EraMesh.WIDE] = to[spot + EraMesh.WIDE + 1] = colour;
+	}
+
+	/**
+	 * The Mk XVIII, half pixel by half pixel: dark veins run under the skin to the hands and feet, black metal comes up where {@link EndoFlow}
+	 * says, turns to flowing silver and sets into the suit; the outer layer follows. The head stays an open hood until the face shuts.
+	 */
 	private void endoSym() {
-		double was = 0;
-		int block = -1;
-		for (int i = 0; i < at.cells; i++) {
-			int part = at.part[i];
-			if (!built(part)) {
+		quarters();
+		double s = t * path.pace, late = Math.max(0, s - path.end - .25) * 4, shut = NanoRig.sm((s - path.hooded - .25) / .35);
+		for (int i = 0; i < EndoFlow.N; i++) {
+			NanoRig.Cell c = NanoRig.CELLS.get(i);
+			if (!built(c.part)) {
 				continue;
 			}
-			double a = t - when[i];
-			if (a < 0) {
-				own(i, 0);
+			int q = quarter[i], in = at.in[q], over = at.over[q];
+			double a = s - path.at[i];
+			if (a <= 0) {
+				if (s > path.vein[i]) {
+					four(cloth[q] != 0 ? over : in, path.pulse(i, s));
+				} else if (cloth[q] != 0) {
+					four(over, cloth[q]);
+				}
 				continue;
 			}
-			double hard = (a - .24) / .30;
-			if (hard >= 1) {
-				suit(i, 0, 0, 0, 1);
+			a += late;
+			double on = lamp[c.part] * NanoRig.sm((NanoRig.sm((a - .2) / .42) - .5) / .5);
+			int own = glowIn[q] == 0 || on > .995 ? suitIn[q] : dim(suitIn[q], (float) (.4 + .6 * on));
+			boolean head = c.part == HEAD, open = head && shut < 1 && EndoFlow.hood[i];
+			if (open) {
+				int h = EndoFlow.hoodPaint(c.f, c.u, c.v);
+				float k = h >>> 24 != 0 ? .4f : 1f;
+				int hr = (int) ((h >> 16 & 255) * k), hg = (int) ((h >> 8 & 255) * k), hb = (int) ((h & 255) * k);
+				own = 0xFF000000 | EndoFlow.mix(hb, own >> 16 & 255, shut) << 16 | EndoFlow.mix(hg, own >> 8 & 255, shut) << 8 | EndoFlow.mix(hr, own & 255, shut);
+			}
+			four(in, EndoFlow.wet(i, a, own, s));
+			boolean outer = suitOver[q] != 0 && a > .3 && (!head || shut > .97);
+			if (outer) {
+				int top = glowOver[q] == 0 || on > .995 ? suitOver[q] : dim(suitOver[q], (float) (.4 + .6 * on));
+				four(over, EndoFlow.wet(i, a - .3, top, s));
+			}
+			int lit = outer ? glowOver[q] : open ? 0 : glowIn[q];
+			if (lit != 0 && on > .01) {
+				four((outer ? over : in) + LIGHT, dim(lit, (float) on));
+			}
+		}
+	}
+
+	private final double[][] line = new double[13][3];
+
+	/** The tendrils that whip off it as it spreads: the only part of this suit-up that is not painted. */
+	private void whips() {
+		if (far) {
+			return;
+		}
+		double s = t * path.pace;
+		metal = 0f;
+		for (EndoFlow.Whip w : path.whips) {
+			if (w == null || s <= w.from() || s >= w.till() + .4 || !built(w.part())) {
 				continue;
 			}
-			double x = at.x[i], y = at.y[i], z = at.z[i];
-			int now = i >> 1; // two cells side by side share the slow part of the sum
-			if (now != block) {
-				block = now;
-				was = EraSurface.noise(x * .20 + 30, y * .13 + 30 + t * 1.5, z * .20 + 30) * 1.7;
+			double g = NanoRig.sm((s - w.from()) / .4) * (1 - NanoRig.sm((s - w.till()) / .4));
+			if (g > .02) {
+				strand(parts[w.part()], w, g, s, 10);
 			}
-			double w = y * .19 + x * .05 + was + t * .8, q = w - Math.floor(w);
-			// one reflection: a dark horizon, brighter and brighter, a hard gleam, and round again
-			double v = q < .55 ? .07 + .22 * NanoRig.sm(q / .55) : q < .78 ? .29 + .55 * NanoRig.sm((q - .55) / .23) : q < .84 ? .84 : .84 - .77 * NanoRig.sm((q - .84) / .16);
-			float g = (float) Math.min(1.1, v * .9 + Math.exp(-a * 22) * .22);
-			if (hard <= 0) {
-				to[at.in[i]] = abgr(g * .93f, g * .98f, g * 1.06f);
+		}
+	}
+
+	private void strand(Part p, EndoFlow.Whip w, double g, double s, int steps) {
+		double[] a = EndoFlow.bend(w, g, s, steps, line);
+		double wide = w.wide() * (.55 + .45 * g);
+		for (int i = 0; i <= steps; i++) { // four sides, drawn as one tube
+			double r = wide * (1 - .8 * i / steps);
+			for (int n = 0; n < 4; n++) {
+				double u = n == 0 ? r : n == 2 ? -r : 0, v = n == 1 ? r : n == 3 ? -r : 0;
+				local(p, line[i][0] + a[0] * u + a[3] * v, line[i][1] + a[1] * u + a[4] * v, line[i][2] + a[2] * u + a[5] * v, (i & 1) * 4 + n);
+			}
+			if (i == 0) {
 				continue;
 			}
-			float k = 1 - (float) NanoRig.sm(hard);
-			to[at.in[i]] = mix(suitIn[i], g * .93f, g * .98f, g * 1.06f, k);
-			boolean ou = suitOver[i] != 0 && hard > .12;
-			if (ou) {
-				to[at.over[i]] = mix(suitOver[i], g * .93f, g * .98f, g * 1.06f, k);
-			}
-			int lamps = ou ? glowOver[i] : glowIn[i];
-			if (lamps != 0) {
-				glow(ou ? at.over[i] : at.in[i], lamps, lampAt(i) * (1 - k), 0, 0, 0);
+			float v = w.dark() ? .017f : .5f + .09f * (i % 3);
+			int now = (i & 1) * 4, was = 4 - now;
+			for (int n = 0; n < 4; n++) {
+				int o = n + 1 & 3;
+				quad(was + n, was + o, now + o, now + n, v * .92f, v * .98f, v * 1.06f, 0, 0, 0);
 			}
 		}
 	}
@@ -630,6 +700,9 @@ final class EraPainter extends NanoPainter {
 		if (idle) {
 			super.unit(clear, true);
 			return;
+		}
+		if (m == 2) {
+			return; // the living suit has none: it stays outside
 		}
 		double up = NanoRig.sm((t - RIDE[m]) / RIDES[m]), wake = m == 1 ? .26 : .02, k = NanoRig.sm((t - wake) / .12), q = (t - wake - .08) / .06;
 		double open = k * (1 - up), lit = .82 + .18 * k + .6 * Math.exp(-q * q);
