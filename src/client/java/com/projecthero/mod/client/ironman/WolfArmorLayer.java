@@ -84,6 +84,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 			return;
 		}
 		ResourceLocation[] tex = textures(suit.suitId() + WolfArmorClient.hurt(suit));
+		tex = com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.plates(wolf, tex); // v0.18.11: Ben 10's Upgrade in it
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), wolf, suit, light, partialTick, false);
 		if (suit.powered()) {
 			draw(pose, buffers.getBuffer(RenderType.eyes(tex[1])), wolf, suit, LightTexture.FULL_BRIGHT, partialTick, true);

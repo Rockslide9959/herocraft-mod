@@ -302,6 +302,7 @@ public final class IronManDamage {
 		}
 		mult *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(attacker); // v0.18.11: 1 unless it is a Hulkbuster V2 with parts gone
 		mult *= IronManComicState.outgoingMultiplier(attacker, target);
+		mult *= com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.damage(attacker); // v0.18.11: 1 unless Ben 10's Upgrade is in the suit
 		return mult;
 	}
 
