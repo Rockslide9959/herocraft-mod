@@ -1,0 +1,13 @@
+{
+  "type": "projecthero:symbiote_mind",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "projecthero:symbiote_mind",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

@@ -35,6 +35,9 @@ public abstract class ShazamJourneyLoadingMixin {
 		if (cover == 0) {
 			cover = com.projecthero.mod.client.incursion.BattleworldFx.loadingCover(); // v0.18.11: into Battleworld and home again
 		}
+		if (cover == 0 && com.projecthero.mod.client.symbiote.trial.TrialClient.covered()) {
+			cover = 0xFF000000; // v0.18.11: into the Symbiote's mind trial and out again
+		}
 		if (cover != 0) {
 			g.fill(0, 0, g.guiWidth(), g.guiHeight(), cover);
 			ci.cancel();

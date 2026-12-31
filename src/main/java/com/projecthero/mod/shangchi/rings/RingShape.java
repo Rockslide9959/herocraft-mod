@@ -27,6 +27,11 @@ public record RingShape(int kind, long at, long until, Vec3 a, Vec3 b, int ent, 
 	public static final int DRILL = 17, CANNON = 18, HAMMER = 19, SENTRIES = 20, STORM = 21;
 	/** Moves: fanned out round him, a beam round each forearm, all on his leg, a whip in each hand, five lodged in a creature. */
 	public static final int FAN = 22, BEAMS = 23, LEG = 24, SPIN = 25, LODGE = 26;
+	/**
+	 * All ten up against the other Earth ({@code RingSky}); {@code a}: high over him, where they grow into circles as wide as a village. The only
+	 * time they are ever wider than a block (the user's own exception): each client draws those by itself, these ten wait up there unseen.
+	 */
+	public static final int SKY = 27;
 
 	public RingShape val(float v) {
 		return new RingShape(kind, at, until, a, b, ent, v, n);

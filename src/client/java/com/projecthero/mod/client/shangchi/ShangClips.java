@@ -78,7 +78,15 @@ final class ShangClips {
 
 	private static final Map<Integer, List<Key>> CLIPS = new HashMap<>();
 
+	/** How hard he is pushed back while he holds up the other Earth, 0 to 1. */
+	static float strain;
+
 	private ShangClips() {
+	}
+
+	private static float smooth(float k) {
+		k = Mth.clamp(k, 0, 1);
+		return k * k * (3 - 2 * k);
 	}
 
 	private static Key f(float t) {
@@ -169,6 +177,10 @@ final class ShangClips {
 				e(16).feet()));
 		CLIPS.put(ShangAnim.CALL, List.of(f(0), f(3.4f).r(1.6f, 0.4f, -7).l(-1.6f, 1.4f, -7.6f).turn(0, 4, 0).hip(0, 2, 0), f(6).r(-7.6f, 7.4f, -4.4f).l(7.6f, 7.4f, -4.4f).turn(0, -5, 0)
 				.hip(0, 1.4f, 0), f(9).r(-7.4f, 7.6f, -4).l(7.4f, 7.6f, -4).turn(0, -4, 0).hip(0, 1.4f, 0), f(14)));
+		CLIPS.put(ShangAnim.SKY_FALL, List.of(e(0).r(-7, -9, -1).l(7, -9, -1).turn(0, -6, 0).hip(0, 3, 0).rf(-6.4f, 24, 1).lf(6.4f, 24, -1).feet(),
+				e(4).r(-10, 1, 3).l(10, 1, 3).turn(0, -20, 0).hip(0, 3.4f, 2).rf(-6, 24, 2).lf(5, 24, -2).feet(),
+				e(10).r(-3.4f, 12.6f, -5.4f).l(5.4f, 9, -1).turn(8, 36, 0).hip(0, 6.6f, 1).rf(-3.2f, 24, 6.2f).lf(2.8f, 24, -4.6f).feet(),
+				e(33).r(-3.4f, 12, -5.2f).l(5.4f, 9, -1).turn(8, 31, 0).hip(0, 6.6f, 1).rf(-3.2f, 24, 6.2f).lf(2.8f, 24, -4.6f).feet(), e(44).feet()));
 		// ---- without the rings
 		CLIPS.put(ShangAnim.SWEEP, List.of(f(0).feet(), f(3).r(-4, 12, -5).l(4, 8, 4).turn(20, 30, 0).hip(0, 6.6f, 1).spin(30).rf(-6, 22.6f, 1).lf(1.4f, 24, -1).feet(),
 				f(5).r(-3, 15, -5.6f).l(6, 7, 3).turn(10, 34, 0).hip(0, 7.4f, 1).spin(130).rf(-9.6f, 23, -3.4f).lf(1.4f, 24, -1).feet(),
@@ -225,6 +237,25 @@ final class ShangClips {
 				float in = Mth.clamp(t / 5, 0, 1), a = (float) time * 0.13f;
 				copy(f(0).r(-3 + 1.4f * Mth.cos(a), 8.2f + 1.2f * Mth.sin(a), -4.6f).l(1 - 1.4f * Mth.cos(a), 5.2f - 1.2f * Mth.sin(a), -6.4f).turn(14 + 4 * Mth.sin(a), 8, 0)
 						.hip(0, 4.6f * in, 0.8f).rf(-5.2f, 24, 1.6f).lf(5.2f, 24, -1.2f).feet().v, out);
+				return true;
+			}
+			case ShangAnim.SKY_HOLD -> { // two flowing sweeps, the throw, and then slow arm forms for as long as he holds it: they rise, shake and he sinks the harder it pushes back
+				float low = smooth(t / 8), fling = smooth((t - 18) / 5), form = smooth((t - 32) / 16), a = (float) t * 0.085f, c = Mth.TWO_PI * t / 22, still = 1 - fling;
+				float s = form * (0.05f + 0.55f * strain), n = (float) time, calm = 1 - 0.55f * strain, high = -4.5f * strain;
+				// the sweeps: great circles before him, one arm half a round behind the other
+				float rx = -3.4f - 5 * Mth.sin(c), ry = 5 - 6 * Mth.cos(c), lx = 3.4f - 5 * Mth.sin(c), ly = 5 + 6 * Mth.cos(c);
+				// the forms: one hand rises and pushes while the other sinks and draws back
+				float fr = Mth.sin(a), gr = Mth.cos(a), fx = Mth.sin(a * 0.5f);
+				float qx = -4.4f - 2.6f * gr * calm, qy = -0.6f + high - 5.4f * fr * calm, qz = -8.6f - 1.8f * fr * calm;
+				float kx = 4.4f - 2.6f * gr * calm, ky = -0.6f + high + 5.4f * fr * calm, kz = -8.6f + 1.8f * fr * calm;
+				float ux = 3.6f, uy = -6.4f, uz = -7.4f; // the throw: both up and forward
+				copy(e(0).r(Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, -5, rx), -ux), qx) + s * Mth.sin(n * 2.7f), Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, 9, ry), uy), qy) + s * 0.6f * Mth.sin(n * 3.3f + 1),
+								Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, -2, -7.4f), uz), qz) + s * 0.6f * Mth.sin(n * 2.9f + 3))
+						.l(Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, 5, lx), ux), kx) + s * Mth.sin(n * 2.9f + 2), Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, 9, ly), uy), ky) + s * 0.6f * Mth.sin(n * 3.1f + 4),
+								Mth.lerp(form, Mth.lerp(fling, Mth.lerp(low, -2, -7.4f), uz), kz) + s * 0.6f * Mth.sin(n * 2.6f + 5))
+						.turn(24 * Mth.sin(c) * still * low + 15 * gr * form * calm, Mth.lerp(form, Mth.lerp(fling, 12 * low, -9), 5 + 5 * strain), s * 0.8f * Mth.sin(n * 1.3f))
+						.hip(1.4f * Mth.sin(c) * still * low + 1.3f * gr * form, Mth.lerp(form, Mth.lerp(fling, 5 * low, 1.6f), 3.8f + 1.4f * strain + 0.5f * fx), Mth.lerp(form, -1.4f * fling, -0.8f * fr))
+						.rf(-2 - 3.6f * low, 24, 4.6f * low).lf(2 + 3 * low, 24, -4.6f * low).feet().v, out);
 				return true;
 			}
 			case ShangAnim.FLURRY -> { // three ticks a blow, right, left, right
