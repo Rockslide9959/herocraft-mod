@@ -73,7 +73,7 @@ public final class LentParts implements SuitFlight.Host {
 		f.off(wearer);
 		boolean plates = MicroRepeaterSchedule.plates(suit.suitId());
 		if (plates) {
-			f.plates(true);
+			f.plates(false);
 		}
 		if (suit.owner(level) != null) {
 			f.by(suit.owner(level)); // (theirs to break things with, whoever it goes to)
@@ -111,7 +111,7 @@ public final class LentParts implements SuitFlight.Host {
 				IronManSuitUpSounds.playAt(level, to.getX(), to.getY() + up(p), to.getZ(), IronManSuitUpSounds.LOCK, 0.7f, 0.9f + level.random.nextFloat() * 0.3f);
 			}
 		}
-		if (state.allOn() && age == t.done(Part.FACEPLATE)) {
+		if (age == t.done(Part.FACEPLATE)) {
 			IronManSuitUpSounds.playOn(to, up(Part.HELMET), 0, IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f);
 		}
 		return state.allOn() && age >= t.total();

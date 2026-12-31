@@ -81,6 +81,25 @@ public final class IronManFlight {
 		setFlying(player, true);
 	}
 
+	/** v0.18.11: those a called suit caught in Creative: they fly its flight on Creative's own, until they land or stop. */
+	private static final java.util.Set<java.util.UUID> CREATIVE = new java.util.HashSet<>();
+
+	/** {@code ServerStateReset}. */
+	public static void clearSessionState() {
+		CREATIVE.clear();
+	}
+
+	/** v0.18.11 (user): the boots and gauntlets of a suit on its way have reached somebody in mid-air: they fly, in Creative too. */
+	public static void caught(ServerPlayer player) {
+		setFlying(player, true);
+		if (isFlying(player) && player.getAbilities().instabuild) {
+			CREATIVE.add(player.getUUID());
+			player.getAbilities().flying = true;
+			player.onUpdateAbilities();
+			player.resetFallDistance();
+		}
+	}
+
 	public static void setFlying(ServerPlayer player, boolean flying) {
 		flying &= !com.projecthero.mod.dampener.PowersOff.grounded(player); // v0.18.11: no jets near a Power Dampener
 		boolean was = isFlying(player);
@@ -96,6 +115,9 @@ public final class IronManFlight {
 		} else {
 			com.projecthero.mod.flight.FlightLanding.ended(player, com.projecthero.mod.flight.FlightLanding.IRON_MAN);
 			IronManGround.ended(player);
+		}
+		if (!flying) {
+			CREATIVE.remove(player.getUUID());
 		}
 		if (player.getAbilities().instabuild) {
 			return;
@@ -135,8 +157,13 @@ public final class IronManFlight {
 			return;
 		}
 		if (player.getAbilities().instabuild) {
-			setFlying(player, false);
+			if (!CREATIVE.contains(player.getUUID()) || !player.getAbilities().flying || com.projecthero.mod.ironman.suit.SuitParts.jets(player) == null) {
+				setFlying(player, false);
+			}
 			return;
+		}
+		if (CREATIVE.remove(player.getUUID())) {
+			setFlying(player, true); // out of Creative in mid-air: the suit goes on carrying them
 		}
 		String suitId = com.projecthero.mod.ironman.suit.SuitParts.jets(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
