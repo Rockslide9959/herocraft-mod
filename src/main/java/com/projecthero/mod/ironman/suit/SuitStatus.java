@@ -30,7 +30,7 @@ public final class SuitStatus {
 	/** What a suit is doing. The menu's words are {@code screen.projecthero.suit_call.state.<name>}. Only ever add at the end. */
 	public enum State {
 		RACKED, CHARGING, PARKED, FOLLOWING, DEFENDING, COMING, GOING_HOME, FIGHTING, SQUAD, LENT, BROKEN, WORN, BUSY, GOING, GUARDING, PATROLLING, WAITING, PARTY, FETCHING, DOWN_EMPTY, DOWN_DESTROYED, CARRYING, BROUGHT_HOME, AT_SORTER, BRINGING, STORED,
-		IN_PACK, IN_UNIT, IN_CASE, IN_CRATE, IN_ORBIT, UNKNOWN, POWERED_DOWN;
+		IN_PACK, IN_UNIT, IN_CASE, IN_CRATE, IN_ORBIT, UNKNOWN, POWERED_DOWN, REVIVING;
 
 		/** On its owner, but not worn. */
 		public boolean onHim() {
@@ -243,6 +243,7 @@ public final class SuitStatus {
 			case IronManSentryEntity.PHASE_ARRIVE, IronManSentryEntity.PHASE_CROSS, IronManSentryEntity.PHASE_CATCH, IronManSentryEntity.PHASE_FLY_ON,
 					IronManSentryEntity.PHASE_RESCUE -> State.COMING;
 			case IronManSentryEntity.PHASE_IDLE -> s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PARTY ? State.PARTY
+					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.REVIVE ? State.REVIVING
 					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.CARRY ? State.CARRYING
 					: s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.FETCH ? s.duty().atSorter() ? State.AT_SORTER : s.duty().bringing() ? State.BRINGING : State.FETCHING : s.duty() != null && s.duty().under() ? State.GOING : s.fighting() ? State.FIGHTING : s.command() != null ? State.SQUAD
 					: s.off() ? State.POWERED_DOWN : s.mode() == IronManSentryEntity.DEFENSIVE ? State.DEFENDING : s.duty() != null && s.duty().job() == com.projecthero.mod.ironman.entity.SentryDuty.Job.PATROL ? s.duty().waiting() ? State.WAITING : State.PATROLLING : s.duty() != null ? State.GUARDING : State.PARKED;
