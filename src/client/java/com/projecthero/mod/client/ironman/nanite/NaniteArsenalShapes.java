@@ -324,6 +324,14 @@ final class NaniteArsenalShapes {
 				box(pose, vc, -1.25f, 5.6f - pull, -0.25f, -0.75f, 16f, 0.25f, 0xFFFFFF, FULL); // the arrow
 				box(pose, vc, -1.6f, 16f, -0.6f, -0.4f, 17.4f, 0.6f, l.glow(), FULL);
 			}
+			case NaniteForm.STAR_LANCE -> { // held back over the shoulder, ready to throw
+				box(pose, vc, -3.4f, 5f, -2.5f, 1.4f, 9.6f, 2.5f, l.plate(), light);
+				for (int i = 0; i < 9; i++) {
+					float z = (-22f + i * 5f) * k, h = i == 8 ? 0.6f : i == 7 ? 1.3f : i == 6 ? 2f : 0.8f;
+					box(pose, vc, -1f - h, 11f - h, z, -1f + h, 11f + h, z + 5f * k, l.glow(), FULL);
+					box(pose, vc, -1f - h * 0.45f, 11f - h * 0.45f, z - 0.1f, -1f + h * 0.45f, 11f + h * 0.45f, z + 5.1f * k, 0xFFFFFF, FULL);
+				}
+			}
 			case NaniteForm.TRI_BEAM -> {
 				float beat = 0.3f * Mth.sin((float) age * 1.4f);
 				tube(pose, vc, 5f, 9.8f, 2.9f, l.plate(), light, 0);
@@ -337,10 +345,29 @@ final class NaniteArsenalShapes {
 
 	/** Body space: neck y 0, waist y 12, front z -2. */
 	static void back(PoseStack pose, MultiBufferSource buffers, int light, int kind, Look l, float k, double age) {
-		if (kind != NaniteForm.RACKS) {
+		if (kind != NaniteForm.RACKS && kind != NaniteForm.REACTORS) {
 			return;
 		}
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		if (kind == NaniteForm.REACTORS) { // a wheel of eight reactors behind his shoulders; the one that fires jumps forward
+			int now = (int) Math.floor((age - com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_CHARGE) / com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_EVERY);
+			float r = 17f * k, lit = Mth.clamp((float) age / com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_CHARGE, 0f, 1f);
+			for (int i = 0; i < 8; i++) {
+				double a = Math.PI * 2 * i / 8;
+				float x = (float) (-Math.sin(a) * r), y = (float) (2.4 - Math.cos(a) * r), z = i == now ? 2.4f : 5.4f, w = 2.7f * k;
+				box(pose, vc, x - w, y - w * 0.6f, z, x + w, y + w * 0.6f, z + 1.6f, l.plate(), light);
+				box(pose, vc, x - w * 0.6f, y - w, z + 0.05f, x + w * 0.6f, y + w, z + 1.55f, l.plate(), light);
+				float g = w * 0.62f * (0.4f + 0.6f * lit);
+				box(pose, vc, x - g, y - g, z - 0.25f, x + g, y + g, z + 1.9f, i < now ? 0x5A4A20 : l.glow(), i < now ? light : FULL);
+				if (i >= now) {
+					box(pose, vc, x - g * 0.5f, y - g * 0.5f, z - 0.4f, x + g * 0.5f, y + g * 0.5f, z + 2.05f, 0xFFFFFF, FULL);
+				}
+				float mx = x * 0.55f, my = 2.4f + (y - 2.4f) * 0.55f; // its arm
+				box(pose, vc, Math.min(mx, x * 0.8f) - 0.5f, Math.min(my, 2.4f + (y - 2.4f) * 0.8f) - 0.5f, 5.6f, Math.max(mx, x * 0.8f) + 0.5f, Math.max(my, 2.4f + (y - 2.4f) * 0.8f) + 0.5f, 6.6f, l.dark(), light);
+			}
+			box(pose, vc, -3f, -0.6f, 2.4f, 3f, 5.4f, 6.4f, l.dark(), light);
+			return;
+		}
 		int gone = Mth.clamp((int) ((age - 6) / 2) + 1, 0, 10);
 		for (int s = -1; s <= 1; s += 2) {
 			side(pose, vc, s, 3.6f, -2f * k, 2f, 5.6f, 5f, 3.8f, l.dark(), light); // the post on his back

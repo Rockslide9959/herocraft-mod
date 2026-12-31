@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
 import com.projecthero.mod.ironman.ability.era1.BleedingEdgeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EraFourHold;
+import com.projecthero.mod.ironman.ability.era1.GodkillerArsenal;
 import com.projecthero.mod.ironman.ability.era1.ModelPrimeArsenal;
 import com.projecthero.mod.ironman.ability.era1.EndoSymArsenal;
 import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
@@ -39,6 +40,7 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	private static final String EDGE = EraFour.BLEEDING_EDGE;
 	private static final String ENDO = EraFour.ENDO_SYM;
 	private static final String PRIME = EraFour.MODEL_PRIME;
+	private static final String GOD = EraFour.GODKILLER;
 	private static final int G = 2, Z = 4, V = 5;
 	private static final float HP = 400f;
 
@@ -334,5 +336,69 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 			h.getLevel().getServer().getPlayerList().remove(p);
 			h.succeed();
 		});
+	}
+
+	// ------------------------------------------------------------------ Mk XX
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90, batch = "last5_stomp")
+	public void celestialStomp(GameTestHelper h) {
+		check(h, GOD, GodkillerArsenal.STOMP_ID, 4.5, p -> EraFourHold.holdForTests(p, G, 10), 40, 48, 48);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100, batch = "last5_reactors")
+	public void eightReactors(GameTestHelper h) {
+		check(h, GOD, GodkillerArsenal.REACTORS_ID, 4, p -> EraFourHold.holdForTests(p, Z, 10), 50, 112, 112);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100, batch = "last5_orbital")
+	public void orbitalCannon(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_ORBITAL, 4, p -> v(h, p, ArmourySpec.W_GK_ORBITAL), 60, 70, 70);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 260, batch = "last5_hands")
+	public void giantHandsCopyAPunch(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_HANDS, 4, p -> {
+			v(h, p, ArmourySpec.W_GK_HANDS);
+			h.runAfterDelay(20, () -> p.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+		}, 215, 9, 9);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
+	public void starLance(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_LANCE, 4, p -> v(h, p, ArmourySpec.W_GK_LANCE), 40, 48, 48);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90, batch = "last5_crush")
+	public void gravityCrush(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_CRUSH, 4, p -> v(h, p, ArmourySpec.W_GK_CRUSH), 55, 51, 51);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "last5_bolts")
+	public void chainLightningJumps(GameTestHelper h) {
+		Mob[] second = new Mob[1];
+		check(h, GOD, ArmourySpec.W_GK_LIGHTNING, 3, p -> {
+			second[0] = mob(h, p, 2, 5);
+			v(h, p, ArmourySpec.W_GK_LIGHTNING);
+			h.assertTrue(Math.abs(lost(second[0]) - 25.5f) < 0.6f, "it jumps: " + lost(second[0]));
+		}, 35, 30, 30);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "last5_ring")
+	public void shockRing(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_RING, 4, p -> v(h, p, ArmourySpec.W_GK_RING), 35, 28, 28);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160, batch = "last5_meteors")
+	public void meteorRain(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_METEORS, 4, p -> v(h, p, ArmourySpec.W_GK_METEORS), 115, 16, 140);
+	}
+
+	/** Overdrive, then a Star Lance: 48 x 1.4. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
+	public void reactorOverdrive(GameTestHelper h) {
+		check(h, GOD, ArmourySpec.W_GK_OVERDRIVE, 4, p -> {
+			v(h, p, ArmourySpec.W_GK_OVERDRIVE);
+			v(h, p, ArmourySpec.W_GK_LANCE);
+		}, 40, 67.2, 67.2);
 	}
 }

@@ -154,6 +154,21 @@ Changes form by itself where it needs to; the wheel picks one by hand.
 | Shift+C | Judgement: five lightning strikes, stronger after absorbing lightning | 36 each |
 | V | Godshield (stops 400, stores half), Gravity Anchor (pins an enemy, only slows bosses) | - |
 
+Added for 0.18.11 (user: "they need more attacking moves and also more weapons in the weapon wheel"; `GodkillerArsenal`, the held keys in `EraFourHold`). None breaks blocks:
+
+| Key | Move | Damage | Cooldown | Energy | Nanites lent |
+|---|---|---|---|---|---|
+| Hold G | Celestial Stomp: a giant leg of energy, circle of 6 blocks | 48 | 13 s | 44 | 200 |
+| Hold Z | Eight Reactors: one shot after the other at up to eight enemies | 14 each | 14 s | 44 | 160 |
+| V | Orbital Cannon: a mark, 2 s later a beam from Mars, circle of 5 blocks | 70 | 35 s | 80 | - |
+| V | Giant Hands: copy his punches for 10 s, 7 blocks | 9 a punch | 30 s | 40 | 150 meanwhile |
+| V | Star Lance: thrown through a line of 48 blocks | 48 | 9.5 s | 34 | 120 |
+| V | Gravity Crush: circle of 4 blocks, 2 s | 11 x3, 18 | 14 s | 36 | - |
+| V | Chain Lightning: jumps to six more, 15% weaker each time | 30 | 8.5 s | 32 | - |
+| V | Shock Ring: 12 blocks round him | 28 | 10 s | 30 | - |
+| V | Meteor Rain: seven meteors round one spot | 22, 16 next to it | 31 s | 70 | 200, needs 60% |
+| V | Reactor Overdrive: 8 s of 40% more damage, then energy comes back at a third for 12 s | - | 35 s | 40 | - |
+
 Promised to the user: apart from the arm rocket, which already breaks blocks, none of these moves breaks blocks.
 
 ## Looks

@@ -64,6 +64,8 @@ public final class ArmourySpec {
 	public static final String W_ES_GRAB = "imw_es_grab", W_ES_SPIKE = "imw_es_spike", W_ES_BLADE = "imw_es_blade", W_ES_SMOTHER = "imw_es_smother", W_ES_HAMMER = "imw_es_hammer", W_ES_RAIN = "imw_es_rain", W_ES_MIND = "imw_es_mind", W_ES_ANGER = "imw_es_anger";
 	/** The Mk XIX's fifth form and its plates and light ({@link ModelPrimeArsenal}). */
 	public static final String W_MP_BUSTER = "imw_mp_buster", W_MP_PULSE = "imw_mp_pulse", W_MP_LANCE = "imw_mp_lance", W_MP_BOW = "imw_mp_bow", W_MP_TRI = "imw_mp_tribeam";
+	/** The Mk XX's ({@link GodkillerArsenal}). */
+	public static final String W_GK_ORBITAL = "imw_gk_orbital", W_GK_HANDS = "imw_gk_hands", W_GK_LANCE = "imw_gk_lance", W_GK_CRUSH = "imw_gk_crush", W_GK_LIGHTNING = "imw_gk_lightning", W_GK_RING = "imw_gk_ring", W_GK_METEORS = "imw_gk_meteors", W_GK_OVERDRIVE = "imw_gk_overdrive";
 	public static final String W_VERONICA = "imw_veronica_drop";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
@@ -73,7 +75,8 @@ public final class ArmourySpec {
 			W_X_CLOAK, W_X_GRIPS, W_X_PULSE, W_X_STORM, W_X_EMP, W_X_LASERS, W_X_THOUGHT, W_X_SPLIT, W_X_MIND,
 			W_BE_CANNON, W_BE_GATLING, W_BE_SWORD, W_BE_TASER, W_BE_SAWS, W_BE_RAIL, W_BE_SONIC,
 			W_ES_GRAB, W_ES_SPIKE, W_ES_BLADE, W_ES_SMOTHER, W_ES_HAMMER, W_ES_RAIN, W_ES_MIND, W_ES_ANGER,
-			W_MP_BUSTER, W_MP_PULSE, W_MP_LANCE, W_MP_BOW, W_MP_TRI);
+			W_MP_BUSTER, W_MP_PULSE, W_MP_LANCE, W_MP_BOW, W_MP_TRI,
+			W_GK_ORBITAL, W_GK_HANDS, W_GK_LANCE, W_GK_CRUSH, W_GK_LIGHTNING, W_GK_RING, W_GK_METEORS, W_GK_OVERDRIVE);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -348,7 +351,7 @@ public final class ArmourySpec {
 				30f, s(3), 36f,
 				32f, s(6), 30f,
 				UnibeamKind.VENTED, 28f, 0, VENT_RELEASE_COOLDOWN_TICKS, 30f, 24f,
-				List.of(W_SHIELD, W_ANCHOR),
+				List.of(W_SHIELD, W_ANCHOR, W_GK_ORBITAL, W_GK_HANDS, W_GK_LANCE, W_GK_CRUSH, W_GK_LIGHTNING, W_GK_RING, W_GK_METEORS, W_GK_OVERDRIVE),
 				400f, 0f, 0f, 0f));
 	}
 
