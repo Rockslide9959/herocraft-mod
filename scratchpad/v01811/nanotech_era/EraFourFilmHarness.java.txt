@@ -1521,6 +1521,59 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		return s + goes + 10;
 	}
 
+	/** How long a call takes: ticks from the key to the first boot and gauntlet, to flying, and to the whole suit. */
+	private static void timed(Minecraft mc, int t, String what) {
+		long[] from = { -1, -1, -1 };
+		for (int k = 0; k < 230; k++) {
+			at(t + k, () -> server(mc, p -> {
+				long now = p.level().getGameTime();
+				from[0] = from[0] < 0 && com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(p) ? now : from[0];
+				if (from[0] >= 0 && from[1] < 0 && com.projecthero.mod.ironman.IronManFlight.isFlying(p)) {
+					from[1] = now;
+					System.out.println("[HARNESS] TIME " + what + ": flying after " + (now - from[0]) + " at height " + p.position().subtract(b(0, 0, 0)).y);
+				}
+				if (from[0] >= 0 && from[2] < 0 && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_16")) {
+					from[2] = now;
+					System.out.println("[HARNESS] TIME " + what + ": suited after " + (now - from[0]));
+				}
+			}));
+		}
+	}
+
+	/** One call, seen from the side of the way or beside him. {@code up}: called this high in the air. */
+	private static int quick(Minecraft mc, int t, String film, String text, double away, double up, boolean creative) {
+		t = parked(mc, t, 0, -away);
+		at(t, () -> {
+			label = "";
+			cmd(mc, "gamemode " + (creative ? "creative" : "survival") + " @p");
+			if (up > 0) {
+				beside = new Vec3(5.5, 1.6, 6.5);
+				server(mc, p -> {
+					Vec3 a = b(0, up, 0);
+					p.connection.teleport(a.x, a.y, a.z, 180f, 0f);
+				});
+			} else {
+				cam(b(away * 0.75 + 3, 3.6, -away / 2 + 2), b(0, 1.2, -away / 2));
+			}
+			record(film, 1);
+		});
+		callH(mc, t + 8, text, up > 0 ? null : b(away * 0.75 + 3, 3.6, -away / 2 + 2), up > 0 ? null : b(0, 1.2, -away / 2));
+		timed(mc, t + 6, film);
+		at(t + 170, () -> {
+			rec = null;
+			beside = null;
+			cmd(mc, "gamemode survival @p");
+		});
+		return t + 235;
+	}
+
+	private static int quick(Minecraft mc, int t) {
+		t = quick(mc, t, "quick_ground_15", "Called from 15 blocks", 15, 0, false);
+		t = quick(mc, t, "quick_ground_30", "Called from 30 blocks", 30, 0, false);
+		t = quick(mc, t, "quick_mid_air", "Called while falling: he flies by himself", 12, 45, false);
+		return quick(mc, t, "quick_mid_air_creative", "The same in Creative", 12, 45, true);
+	}
+
 	private static int plates2(Minecraft mc, int t) {
 		t = parked(mc, t, 9, -14);
 		at(t, () -> {
@@ -2123,6 +2176,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "nkey" -> nkey(mc, k);
 					case "plates" -> plates(mc, k);
 					case "plates2" -> plates2(mc, k);
+					case "quick" -> quick(mc, k);
 					case "every" -> every(mc, k);
 					case "every2" -> every2(mc, k);
 					case "xable" -> xable(mc, k);

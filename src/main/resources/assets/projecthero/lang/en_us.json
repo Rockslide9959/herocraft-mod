@@ -22018,7 +22018,7 @@
   "screen.projecthero.stark_gear.extremis.pieces.name": "Half a suit",
   "screen.projecthero.stark_gear.extremis.pieces": "Each part works as soon as it is on: gauntlets shoot, the chest has its own weapons, boots fly, the helmet targets. One boot and one gauntlet are enough to fly.",
   "screen.projecthero.stark_gear.extremis.call.name": "%s in the inner suit: Mk XVI",
-  "screen.projecthero.stark_gear.extremis.call": "It breaks up into 77 pieces. Each one flies to you as soon as it comes off and goes on as soon as it arrives, the faceplate after the helmet. In mid-air you start flying by yourself. Sent home, it flies to a free Suit Platform the same way.",
+  "screen.projecthero.stark_gear.extremis.call": "Each of its 77 pieces flies to you as it comes off and goes on as it arrives. In mid-air you start to fly by yourself. Sent home, it flies to a free Suit Platform.",
   "screen.projecthero.stark_gear.extremis.jump.name": "%s in the air: double jump",
   "screen.projecthero.stark_gear.extremis.jump": "Inner suit only. Once until you land.",
   "screen.projecthero.stark_gear.extremis.dash.name": "%s: Repulsor Dash",
