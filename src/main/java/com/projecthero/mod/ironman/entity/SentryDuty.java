@@ -221,7 +221,10 @@ public final class SentryDuty {
 			s.hang(); // (the land it is going to is still coming)
 			return 0;
 		}
-		return s.travel(null, spot) ? 1 : s.tripShutIn() || s.tripWaited() > NO_WAY ? -1 : 0;
+		if (s.travel(null, spot)) {
+			return 1;
+		}
+		return !s.tripShutIn() && s.tripWaited() <= NO_WAY ? 0 : s.hop(spot, null) ? 1 : -1; // (v0.18.11: no way at all: it hops there)
 	}
 
 	private boolean go(IronManSentryEntity s, ServerLevel level, ServerPlayer owner) {
@@ -277,7 +280,7 @@ public final class SentryDuty {
 			return true;
 		}
 		if (ticks % 20 == 0 && !waiting) {
-			s.drain(IronManEnergy.capacity(s.suitId()) * EraThree.FOLLOW_DRAIN);
+			s.drain(IronManEnergy.capacity(s.suitId()) * SentryPower.FLY_COST);
 		}
 		if (owner != null && s.fightHere(level, owner)) {
 			waiting = false;

@@ -3918,15 +3918,14 @@ is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
 **Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the front-opens walk-out, v0.18.11); it
 stays powered (eyes / reactor lit by the renderer while powered, a light block) and runs `tickCenturion` instead of the shared idle:
 * **Stay** (`REGULAR`): holds its spot, shoots the nearest visible hostile within 20 of itself.
-* **Follow**: the shared follow (walk / fly / teleport) and fights: whoever hurt the owner lately, else what the owner attacked
-  (`getLastHurtMob`), else the hostile nearest the owner within 16.
-* **Defense** (`DEFENSIVE`): the same targets; within 12 of the owner it walks to the spot 1.6 blocks off the owner on the threat's side
-  (body-blocking, `blockSpot`), else follows.
+* **Defense** (`DEFENSIVE`): the shared follow, and fights: whoever hurt the owner lately, else what the owner attacked
+  (`getLastHurtMob`), else the hostile nearest the owner within 16; it stands in front of the owner (`blockSpot`).
+* v0.18.11: Follow is gone, and both modes changed: see "Standing suits" at the end.
 * Guns: a Repulsor Blast (17, credited to the owner, drawn as the sentry's repulsor beam) every 1.5 s, a full Pulse Bolt every 4 s at
   a target past 8 blocks, a punch up close. Never the owner / squad / pets (`HeroTargets.isHostile` + `AbilityHelpers.hurt`). No
   auto-defend switching for the Centurion (the owner picks). The boss threat table is not used (it does not fit a player-owned
   sentry).
-* **Controls (my picks)** (v0.18.11: this moved to **H** and has no 64-block limit any more -- see "The H key" at the end): Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
+* **Controls (my picks)** (v0.18.11: this moved to **H** and has no 64-block limit any more -- see "The H key" at the end): Sneak + right-click the suit switches Stay <-> Defense (the shared control); plain right-click walks
   you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
   64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you step back into it, further it switches
   to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
@@ -6058,3 +6057,26 @@ User: "they all have diamond level armour. Mark 1-8 should have resistance 1 (20
 Everything as built, with the numbers: `docs/EXTREMIS_PLAN.md`. Code: `ability/era1/{EraFourExtremis,ExtremisArsenal,MachineHack}`, `ironman/extremis/*`, `client/ironman/{UndersheathLayer,ExtremisSceneFx}`.
 N belongs to a Tony Stark with the virus: tap = inner suit, hold = the Mk XVI to him or back. Shift+N stays Stark Gear.
 The look of the inner suit and of the plates flying on is a stand-in until the user has approved one (`UndersheathLayer.Look`).
+
+## Standing suits: hits, Stay, Defense, powered down (v0.18.11, user)
+
+All of it in `ironman/entity`: `IronManSentryEntity`, `SentryBody`, `SentryGuard`, `SentryPower`; client `SentryHoldClient`.
+
+* **Hits.** Mobs, bosses and most attacks only know living things, and the suit is a plain entity. `SentryBody` is an invisible `LivingEntity` that stands where the suit
+  stands, belongs to its owner (`OwnableEntity`, so everything spares it like a pet) and passes every hit on to `IronManSentryEntity.hurt`. Server only, never saved, never sent,
+  there while the suit is idle, whole and not cloaked. Anything with an attacker counts in full, arrows and bullets too, with vanilla's half second between hits (a blast that
+  meets both the suit and its body counts once). The owner's own hits and their pets' never count; other players only with PvP on and never squad mates.
+  At 0 integrity it shuts down where it stands. Pets in suits and lent suits are as they were.
+* **Stay**: arms and head down, only its light; a target within its range that it can see (or whatever hits it) wakes it. The Starbound stands too and only rises for a target.
+* **Defense**: what hurts the owner, then what the owner fights, then hostiles near the owner. It stands between them, 45% of the way to the threat (1.6 to 6 blocks), on foot or
+  with a short flight. `SentryGuard` turns mobs that are after the owner on the suit for 8 s, and the same one again 5 s later. Bosses only through `BossThreat` (`draw`): the
+  suit counts 1.35 times its owner's threat for 8 of every 13 seconds.
+* **Follow is gone.** Old saves with it (mode 2, on the entity and on the chestplate) load as Defense.
+* **Powered down** (`off()`, saved): Shift + right-click held for 20 ticks. The server times it; the client's `SentryHoldPayload` says when it was let go, so a short press does
+  what it always did. It keeps its mode. Calling it, putting it on or giving it an order wakes it; rescues, catches and the Legion Command leave it alone.
+* **Doors and never shut in.** A whole suit opens every shut door in its way, wood or iron, trapdoors and gates too (`SoftBlocks.opens`, `mayOpen`: where its owner may build), on foot
+  and in the air, and `FlightDoors` shuts them behind it. The planner counts such a door as 6 blocks of detour (`FlightGrid.HINGE`), so a real opening nearby still wins. Glass panes,
+  leaves, webs and plants as for the Micro-Repeater parts. When it has really looked and found no way (5 to 10 s), it hops: gone in a puff of its thrusters, back on the nearest free
+  spot by its owner (`openNear`, `hop`), once a call; the same home, back to its post and after a lend. Whole suits are never refused as shut in; loose parts still are.
+* **Charge**: every suit with modes stands on its real reactor (the Mk VI to IX were always full before). Empty to full in 360 s in Stay and Defense, 300 s powered down, nothing
+  in the air. A shot costs 0.3%, a second of flight 0.1%. No mode costs anything by itself.

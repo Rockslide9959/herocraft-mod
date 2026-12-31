@@ -54,7 +54,7 @@ public final class IronManSuitCallScreen extends Screen {
 		/** Out there on its own in this dimension, whatever it is doing: it can be sent home (also with another suit on). */
 		boolean canGoHome() {
 			return source == IronManSuitListPayload.SOURCE_SENTRY || live != null && live.where().isEmpty() && switch (SuitStatus.State.of(live.state())) {
-				case PARKED, FOLLOWING, DEFENDING, FIGHTING, GOING, GUARDING, PATROLLING, WAITING -> true;
+				case PARKED, FOLLOWING, DEFENDING, FIGHTING, GOING, GUARDING, PATROLLING, WAITING, POWERED_DOWN -> true;
 				default -> false;
 			};
 		}

@@ -64,9 +64,6 @@ public final class EraThree {
 	public static final List<String> SUITS = List.copyOf(DEFS.keySet());
 
 	// ------------------------------------------------------------------ Sentry Mode on the real reactor (shares of capacity)
-	/** Follow / Defense drain a second. Stay is free. */
-	public static final float FOLLOW_DRAIN = 0.001f;
-	public static final float DEFENSE_DRAIN = 0.0015f;
 	/** One shot or one volley. */
 	public static final float SHOT_COST = 0.003f;
 	/** What a quiet sentry in Stay (or one that has run dry) gets back a second. */

@@ -1159,7 +1159,11 @@ public final class SuitFlight {
 			who = level.getServer().getPlayerList().getPlayer(who.getUUID()); // (a new one after a respawn)
 		}
 		if (who == null || !SoftBlocks.clear(level, who, at, through(at, b.pos))) {
-			plan.smash = false; // it is protected: find a way that breaks nothing
+			if (door && whole) {
+				plan.hinges = false;
+			} else {
+				plan.smash = false; // it is protected: find a way that breaks nothing
+			}
 			FlightRoute r = b.route;
 			if (r == plan.route) {
 				plan.blocked(Math.max(0, r.is(b.aim, FlightRoute.BREAK) ? b.aim - 1 : b.aim));
