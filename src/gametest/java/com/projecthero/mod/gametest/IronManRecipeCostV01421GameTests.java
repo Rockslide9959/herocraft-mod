@@ -38,6 +38,9 @@ public class IronManRecipeCostV01421GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyIronManArmourPieceHasAFabricatorRecipe(GameTestHelper helper) {
 		for (String suit : FabricatorRecipes.ARMOR_BUILD_ORDER) {
+			if (FabricatorRecipes.oneJob(suit)) {
+				continue; // the living Mk XVIII: IronManEndoSymGameTests
+			}
 			for (ArmorItem.Type type : PIECES) {
 				String id = "iron_man_" + suit + "_" + type.getName();
 				FabricationRecipe recipe = FabricatorRecipes.byId(id);
@@ -114,6 +117,9 @@ public class IronManRecipeCostV01421GameTests implements FabricGameTest {
 		}
 
 		for (String suit : FabricatorRecipes.ARMOR_BUILD_ORDER) {
+			if (FabricatorRecipes.oneJob(suit)) {
+				continue; // made from a Symbiote, not from plates
+			}
 			double cost = 0;
 			for (ArmorItem.Type type : PIECES) {
 				for (FabricationRecipe.Input input : FabricatorRecipes.byId("iron_man_" + suit + "_" + type.getName()).inputs()) {

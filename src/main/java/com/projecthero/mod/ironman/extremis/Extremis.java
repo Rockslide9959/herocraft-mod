@@ -81,7 +81,7 @@ public final class Extremis {
 
 	/** An EMP hit him. */
 	public static void emp(ServerPlayer p) {
-		if (has(p)) {
+		if (has(p) && !com.projecthero.mod.ironman.ability.era1.EndoSymMoves.immune(p)) { // (the living Mk XVIII shrugs an EMP off)
 			TonyStark.triggerCooldown(p, SUIT, CUT, CUT_TICKS);
 			say(p, "cut");
 		}

@@ -251,24 +251,10 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 	public void theLashReachesFive(GameTestHelper h) {
 		ServerPlayer p = suited(h, ENDO);
 		Mob a = mob(h, p.position().add(0, 0, 4)), b = mob(h, p.position().add(1.5, 0, 3));
-		tap(p, AbilitySlot.SLOT_2, false);
+		IronManArmoury.selectWeapon(p, ArmourySpec.W_ES_LASH);
+		tap(p, AbilitySlot.SLOT_5, false);
 		h.assertTrue(near(lost(a), 28f) && near(lost(b), 28f), "28 each: " + lost(a) + " " + lost(b));
 		done(h, p);
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160, batch = "era4_theswarmbites") // (it hunts 24 blocks out: the tests next to it too)
-	public void theSwarmBitesAndLeavesYouOpen(GameTestHelper h) {
-		ServerPlayer p = suited(h, ENDO);
-		Mob m = mob(h, p.position().add(0, 0, 4));
-		tap(p, AbilitySlot.SLOT_2, true);
-		h.assertTrue(EraFourEndoSym.swarming(p), "it is out");
-		h.assertTrue(com.projecthero.mod.ironman.suit.SuitDefence.resistance(p, ENDO) == 2, "one level less while it is out");
-		h.runAfterDelay(110, () -> {
-			h.assertTrue(near(lost(m), 80f), "ten bites of 8: " + lost(m));
-			h.assertTrue(!EraFourEndoSym.swarming(p) && Nanites.borrowed(p) == 0f, "and home again");
-			h.assertTrue(com.projecthero.mod.ironman.suit.SuitDefence.resistance(p, ENDO) == 3, "Resistance III again");
-			done(h, p);
-		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
@@ -279,19 +265,6 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		h.runAfterDelay(30, () -> {
 			h.assertTrue(near(lost(m), EraFourEndoSym.SLIP_DAMAGE), "damage " + lost(m));
 			h.assertTrue(Nanites.borrowed(p) == 0f, "everything borrowed is back: " + Nanites.borrowed(p));
-			done(h, p);
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void absorbGivesNanitesBack(GameTestHelper h) {
-		ServerPlayer p = suited(h, ENDO);
-		nanites(p, 1000f);
-		Mob m = mob(h, p.position().add(0, 0, 3));
-		tap(p, AbilitySlot.SLOT_6, false);
-		h.runAfterDelay(30, () -> {
-			h.assertTrue(near(lost(m), 30f), "30: " + lost(m));
-			h.assertTrue(left(p) >= 1055f && left(p) < 1075f, "60 back: " + left(p));
 			done(h, p);
 		});
 	}
@@ -545,18 +518,6 @@ public class IronManEraFourMovesGameTests implements FabricGameTest {
 		tap(p, AbilitySlot.SLOT_3, true);
 		h.runAfterDelay(40, () -> {
 			h.assertTrue(near(lost(m), EraFourGodkiller.DIVE_DAMAGE), "damage where it lands: " + lost(m));
-			done(h, p);
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void theLiquidCopyComesBack(GameTestHelper h) {
-		ServerPlayer p = suited(h, ENDO);
-		IronManArmoury.selectWeapon(p, ArmourySpec.W_COPY);
-		tap(p, AbilitySlot.SLOT_5, false);
-		h.assertTrue(Nanites.borrowed(p) == EraFourEndoSym.COPY_NANITES, "100 are out in it: " + Nanites.borrowed(p));
-		h.runAfterDelay(EraFourEndoSym.COPY_TICKS + 10, () -> {
-			h.assertTrue(Nanites.borrowed(p) == 0f && left(p) == max(ENDO), "all of them come back: " + left(p));
 			done(h, p);
 		});
 	}

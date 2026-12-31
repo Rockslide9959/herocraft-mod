@@ -63,7 +63,7 @@ final class StarkRawCategory implements IRecipeCategory<StarkRawCategory.Raw> {
 				FabricationPlan plan = FabricationPlan.of(book, List.of(r), item -> 0);
 				List<ItemStack> materials = new ArrayList<>();
 				plan.raw().forEach((item, n) -> materials.add(new ItemStack(item, n)));
-				out.add(new Raw(suit, piece, new ItemStack(IronManItems.blueprintFor(suit)), materials, r.result().copy(),
+				out.add(new Raw(suit, com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit) ? com.projecthero.mod.ironman.fabricator.StarkWorkbench.WHOLE_SUIT : piece, new ItemStack(IronManItems.blueprintFor(suit)), materials, r.result().copy(),
 						SuitBuildTimes.shownTicks(r)));
 			}
 		}

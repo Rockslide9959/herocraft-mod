@@ -70,16 +70,16 @@ final class NanoSounds {
 		era(17, false, 2.20, IronManSuitUpSounds.NANO_TAP, .8, 1);
 		// Endo-Sym: liquid, soft and low, and it sets with a click
 		era(18, true, .02, IronManSuitUpSounds.NANO_WAKE, .45, .7);
-		era(18, true, .10, IronManSuitUpSounds.NANO_CRAWL_B, .85, .65);
-		era(18, true, .55, IronManSuitUpSounds.NANO_CRAWL_B, .7, .8);
-		era(18, true, 1.00, IronManSuitUpSounds.NANO_CRAWL_C, .5, .7);
-		era(18, true, 1.45, IronManSuitUpSounds.LOCK, .35, 1.2);
-		era(18, true, 1.70, IronManSuitUpSounds.REACTOR_ON, .5, 1.15);
+		era(18, true, .12, IronManSuitUpSounds.NANO_CRAWL_B, .85, .65);
+		era(18, true, .95, IronManSuitUpSounds.NANO_CRAWL_B, .7, .8);
+		era(18, true, 1.85, IronManSuitUpSounds.NANO_CRAWL_C, .5, .7);
+		era(18, true, 2.85, IronManSuitUpSounds.LOCK, .35, 1.2);
+		era(18, true, 3.30, IronManSuitUpSounds.REACTOR_ON, .5, 1.15);
 		era(18, false, .04, IronManSuitUpSounds.REACTOR_OFF, .22, 1.1);
 		era(18, false, .25, IronManSuitUpSounds.NANO_CRAWL_B, .85, .75);
-		era(18, false, .80, IronManSuitUpSounds.NANO_CRAWL_B, .75, .65);
-		era(18, false, 1.35, IronManSuitUpSounds.NANO_SPREAD_REV, .5, .75);
-		era(18, false, 1.85, IronManSuitUpSounds.NANO_WAKE_REV, .4, .8);
+		era(18, false, 1.05, IronManSuitUpSounds.NANO_CRAWL_B, .75, .65);
+		era(18, false, 1.95, IronManSuitUpSounds.NANO_SPREAD_REV, .5, .75);
+		era(18, false, 2.65, IronManSuitUpSounds.NANO_WAKE_REV, .4, .8);
 		// Model Prime: a quick rattle of plates over a rising sweep
 		era(19, true, .02, IronManSuitUpSounds.NANO_WAKE, .5, 1.25);
 		era(19, true, .08, IronManSuitUpSounds.NANO_SPREAD_A, .75, 1.3);

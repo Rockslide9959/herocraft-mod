@@ -123,7 +123,6 @@
 		"ServerPlayerSuitLeftMixin",
 		"PlayerSaiyanToughnessMixin",
 		"PlayerLuffyMixin",
-		"PlayerEndoSymDropMixin",
 		"PlayerEndoSymTunedMixin",
 		"LivingEntityAlarmDamageMixin",
 		"LivingEntityRepulsorFlightMixin",

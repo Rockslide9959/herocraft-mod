@@ -78,7 +78,7 @@ public final class FabricatorRecipes {
 			// "changes 21": armour is ONLY ever produced via the selected-piece path above, which requires
 			// the matching mark's blueprint in the slot. The fallback loop handles components / blueprints
 			// only, so a tray of components can never accidentally fabricate an armour piece.
-			if (recipe.result().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
+			if (makesSuit(recipe)) {
 				continue;
 			}
 			if (recipe.matches(container)) {
@@ -97,8 +97,7 @@ public final class FabricatorRecipes {
 				|| bp.suitId() == null) {
 			return null;
 		}
-		ArmorItem.Type type = pieceType(selectedPiece);
-		return type == null ? null : byId("iron_man_" + bp.suitId() + "_" + type.getName());
+		return suitPiece(bp.suitId(), oneJob(bp.suitId()) ? 1 : selectedPiece);
 	}
 
 	public static ArmorItem.Type pieceType(int selectedPiece) {
@@ -237,10 +236,42 @@ public final class FabricatorRecipes {
 					in(Items.NETHER_STAR, 1), in(Items.ENCHANTED_GOLDEN_APPLE, 1), in(com.projecthero.mod.ultron.contagion.item.ContagionItems.NANITE_SAMPLE, 6)));
 			eraFourSet("mark_16", 16, 1); // v0.18.11: Mk XVI EXTREMIS
 			eraFourSet("mark_17", 17, 1); // Mk XVII BLEEDING EDGE
-			eraFourSet("mark_18", 18, 2); // Mk XVIII ENDO-SYM
+			livingSuit(); // Mk XVIII ENDO-SYM
 			eraFourSet("mark_19", 19, 2); // Mk XIX MODEL PRIME
 			eraFourSet("mark_20", 22, 3); // Mk XX GODKILLER: the dearest suit there is
 		}
+	}
+
+	/** v0.18.11 (user): the suits made in one job instead of four pieces, and the ids of the living Mk XVIII's two recipes. */
+	private static final java.util.Set<String> ONE_JOB = java.util.Set.of("mark_18");
+	public static final String LIVING_ID = "endo_sym_suit", REGROW_ID = "endo_sym_regrow";
+
+	/** Is {@code suitId} made in one go? Its one recipe stands in for all four pieces ({@link #suitPiece}). */
+	public static boolean oneJob(String suitId) {
+		return suitId != null && ONE_JOB.contains(suitId);
+	}
+
+	/** Does {@code recipe} make armour (made through its blueprint only), not a part? */
+	public static boolean makesSuit(FabricationRecipe recipe) {
+		return recipe.result().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem || recipe.id().equals(LIVING_ID);
+	}
+
+	/** The recipe of piece {@code piece} (1 helmet .. 4 boots) of {@code suitId}; a one-job suit has all of it at 1. Null = none. */
+	public static FabricationRecipe suitPiece(String suitId, int piece) {
+		ArmorItem.Type type = pieceType(piece);
+		return suitId == null || type == null ? null : oneJob(suitId) ? piece == 1 ? byId(LIVING_ID) : null : byId("iron_man_" + suitId + "_" + type.getName());
+	}
+
+	/**
+	 * The Mk XVIII grows from a Symbiote: a filled vial (the empty one comes back), an AI Core and Nanite Samples. Who has built
+	 * one and lost it knows how to grow another for next to nothing, without the blueprint.
+	 */
+	private static void livingSuit() {
+		Item nanites = com.projecthero.mod.ultron.contagion.item.ContagionItems.NANITE_SAMPLE;
+		add(of(LIVING_ID, stack(IronManItems.ENDO_SYM_SUIT), 400, 0, in(com.projecthero.mod.symbiote.item.SymbioteHostItems.SYMBIOTE_VIAL_FILLED, 1),
+				in(IronManItems.AI_CORE, 1), in(nanites, 8)));
+		add(of(REGROW_ID, stack(IronManItems.ENDO_SYM_SUIT), 1200, StarkWorkbench.ENDO_SYM_TECH, in(nanites, 2), in(IronManItems.STARK_CIRCUIT, 1),
+				in(Items.IRON_INGOT, 16)));
 	}
 
 	/** v0.18.11 Era IV: the Hulkbuster V2's kind of set (an AI Core a piece, a Nether Star in the chest) with Nanite Samples on top. */
@@ -304,7 +335,7 @@ public final class FabricatorRecipes {
 
 	/** "changes 18/19": true if this suit has Fabricator armour recipes (i.e. everything except the Mark 1). */
 	public static boolean hasArmorRecipes(String suitId) {
-		return byId("iron_man_" + suitId + "_helmet") != null;
+		return suitPiece(suitId, 1) != null;
 	}
 
 	/**

@@ -606,7 +606,7 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 					made.merge(step.item(), step.makes(), Integer::sum);
 				}
 			}
-			helper.assertTrue(built == 4 && line.get(line.size() - 1).build(), suit + ": all four pieces, the last thing on the line is armour");
+			helper.assertTrue(built == (com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit) ? 1 : 4) && line.get(line.size() - 1).build(), suit + ": all four pieces, the last thing on the line is armour");
 			helper.assertTrue(line.stream().mapToInt(com.projecthero.mod.ironman.fabricator.FabricationPlan.Step::ticks).sum()
 					== com.projecthero.mod.ironman.fabricator.FabricationPlan.ticks(book, pieces, i -> 0), "the time shown is the line's");
 		}

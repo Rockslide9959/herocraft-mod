@@ -333,6 +333,15 @@ public final class IronManHud {
 			}
 		}
 
+		// v0.18.11 Mk XVIII: the spare metal its Hulkbuster Form and Cannon Arms are made of, always shown in the suit
+		boolean endoSym = com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT.equals(suitId);
+		var living = com.projecthero.mod.ironman.endosym.EndoSymState.of(player);
+		if (endoSym) {
+			float mFrac = IronManUiLayout.clamp01(living.metal() / 100f);
+			int mColour = living.metal() < com.projecthero.mod.ironman.ability.era1.EndoSymMoves.BUSTER_NEEDS ? IronManGui.TEXT_DIM : 0xFFB8C8DC;
+			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.spare_metal"), pctText(mFrac), mFrac, mColour, label, mColour));
+		}
+
 		// v0.17.7 (user) Mk VII Silver Centurion: the Absorb Meter (energy damage its passive / shield blocked, max 50 -- Shift+G fires it
 		// as the Energy Redirect), always shown in the suit, ice blue, pulsing white when full
 		if (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId)) {
@@ -438,6 +447,10 @@ public final class IronManHud {
 		if (reactor) {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
 					.getString(), dim));
+		}
+		if (endoSym && living.tuned() > 0) {
+			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.endo_sym.tuned_to", Component.translatable("hud.projecthero.ironman.endo_sym.kind."
+					+ com.projecthero.mod.ironman.ability.era1.EndoSymMoves.kindName(living.tuned()))).getString(), IronManGui.CYAN));
 		}
 		// v0.18.11 (user): what C does while looking up, lit when it would do it now
 		if (com.projecthero.mod.ironman.ability.era1.EraThreeLegion.SUIT.equals(suitId)) {

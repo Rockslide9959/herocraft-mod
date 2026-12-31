@@ -232,7 +232,7 @@ public class IronManNanitesGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everySuitHasItsOwnSpeed(GameTestHelper h) {
 		ServerPlayer p = suited(h);
-		float[] secs = { 2.5f, 2.0f, 1.5f, 1.0f };
+		float[] secs = { 2.5f, 3.6f, 1.5f, 1.0f };
 		String[] suits = { "mark_17", "mark_18", "mark_19", "mark_20" };
 		for (int i = 0; i < 4; i++) {
 			h.assertTrue(EraFourUnit.ticks(p, suits[i]) == Math.round(secs[i] * 20), suits[i] + " takes " + EraFourUnit.ticks(p, suits[i]));

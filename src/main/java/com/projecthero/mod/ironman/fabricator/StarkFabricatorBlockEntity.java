@@ -256,11 +256,14 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		if (what.why() != null) {
 			return Component.translatable("screen.projecthero.stark_workbench.why." + what.why());
 		}
+		if (what.target().result().is(com.projecthero.mod.ironman.item.IronManItems.ENDO_SYM_SUIT) && com.projecthero.mod.ironman.endosym.EndoSymItem.hasOne(player)) {
+			return Component.translatable("screen.projecthero.stark_workbench.why.have_one");
+		}
 		clearJob();
 		activeRecipeId = what.target().id();
 		if (!what.part()) {
 			activeSuit = jobSuit();
-			wholeSuit = selectedPiece == StarkWorkbench.WHOLE_SUIT;
+			wholeSuit = selectedPiece == StarkWorkbench.WHOLE_SUIT || FabricatorRecipes.oneJob(activeSuit);
 			activePiece = wholeSuit ? 1 : selectedPiece;
 		}
 		starter = player.getUUID();
@@ -759,9 +762,19 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		if (out.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem armour) {
 			credit(armour);
 		}
+		if (activeRecipeId.equals(FabricatorRecipes.LIVING_ID)) { // one job, all four pieces, and the empty vial back
+			for (int p = 1; p <= 4; p++) {
+				credit((com.projecthero.mod.ironman.item.IronManArmorItem) com.projecthero.mod.ironman.item.IronManItems.armor(activeSuit, StarkWorkbench.pieceType(p)));
+			}
+			ItemStack vial = new ItemStack(com.projecthero.mod.symbiote.item.SymbioteHostItems.SYMBIOTE_VIAL);
+			insert(vial, TRAY);
+			if (!vial.isEmpty()) {
+				Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, vial);
+			}
+		}
 		completions++;
 		doneItem = BuiltInRegistries.ITEM.getKey(out.getItem()).toString();
-		if (wholeSuit && activePiece < 4) {
+		if (wholeSuit && activePiece < 4 && !FabricatorRecipes.oneJob(activeSuit)) {
 			activePiece++;
 			pieceDone = 0;
 			activeRecipeId = book.piece(activeSuit, activePiece).id();
@@ -797,6 +810,18 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 
 	/** {@code player} takes {@code stack} out of an output slot: a piece without a builder is theirs. */
 	void takenOut(Player player, ItemStack stack) {
+		if (player instanceof ServerPlayer sp && TonyStark.hasPower(sp) && stack.is(com.projecthero.mod.ironman.item.IronManItems.ENDO_SYM_SUIT)) {
+			if (unclaimed.removeIf(s -> s.contains(com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT))) {
+				for (int p = 1; p <= 4; p++) {
+					TonyStark.recordSuitPiece(sp, com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT, StarkWorkbench.pieceType(p));
+				}
+				setChanged();
+			}
+			if (stack == sp.containerMenu.getCarried() && com.projecthero.mod.ironman.endosym.EndoSymItem.release(sp)) {
+				stack.shrink(1); // it doesn't wait to be put down (in the inventory it goes by itself)
+			}
+			return;
+		}
 		if (player instanceof ServerPlayer sp && TonyStark.hasPower(sp) && stack.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem armour
 				&& unclaimed.remove(id(armour))) {
 			TonyStark.recordSuitPiece(sp, armour.suitId(), armour.getType());

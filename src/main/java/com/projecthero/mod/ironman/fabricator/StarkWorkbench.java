@@ -74,9 +74,11 @@ public final class StarkWorkbench {
 
 	/** v0.18.11: what the Extremis Serum asks for: above every suit's own tech level, reached by building the whole Mk XV. */
 	public static final int EXTREMIS_TECH = 6;
+	/** What growing a lost Mk XVIII again asks for: having built one. */
+	public static final int ENDO_SYM_TECH = 7;
 
 	public static int techLevel(TonyStarkState s) {
-		return s == null ? 0 : owned(s, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER) ? Math.max(EXTREMIS_TECH, s.techLevel) : s.techLevel;
+		return s == null ? 0 : owned(s, com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT) ? Math.max(ENDO_SYM_TECH, s.techLevel) : owned(s, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER) ? Math.max(EXTREMIS_TECH, s.techLevel) : s.techLevel;
 	}
 
 	public static int buildButtonId(int suitIndex, int piece) {
@@ -163,7 +165,7 @@ public final class StarkWorkbench {
 	/** The Workbench's own recipe for one piece, or null (the Mk I's are crafting-table recipes: {@link PartBook#piece}). */
 	public static FabricationRecipe recipe(String suitId, int piece) {
 		ArmorItem.Type type = pieceType(piece);
-		return suitId == null || type == null ? null : FabricatorRecipes.byId("iron_man_" + suitId + "_" + type.getName());
+		return suitId == null || type == null ? null : FabricatorRecipes.suitPiece(suitId, piece);
 	}
 
 	/** How many of {@code item} the player's main inventory (not the worn armour) holds. */
@@ -273,7 +275,7 @@ public final class StarkWorkbench {
 			return null;
 		}
 		for (FabricationRecipe r : FabricatorRecipes.all()) {
-			if (!(r.result().getItem() instanceof IronManArmorItem) && r.requiredTechLevel() <= techLevel && r.inputs().size() == kinds.size()
+			if (!FabricatorRecipes.makesSuit(r) && r.requiredTechLevel() <= techLevel && r.inputs().size() == kinds.size()
 					&& r.inputs().stream().allMatch(in -> kinds.contains(in.item())) && r.matches(c)) {
 				return r;
 			}

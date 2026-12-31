@@ -213,8 +213,9 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 		for (ArmourySpec.Spec s : ArmourySpec.all()) {
 			IronManComicKit.Kit kit = IronManComicKit.kit(s.suit());
 			h.assertTrue(kit.key(1).tap().id().equals(s.repulsorId()) && kit.key(1).tap().input() == IronManComicKit.Input.HOLD, s.suit() + " R");
-			h.assertTrue(kit.key(1).shift().id().equals(s.hasBarrage() ? s.barrageId() : s.flashId()), s.suit() + " Shift+R");
-			h.assertTrue(kit.key(4).tap().id().equals(s.rocketId()) && kit.key(4).shift().id().equals(s.unibeamId()), s.suit() + " Z");
+			boolean living = s.suit().equals("mark_18"); // (the Endo-Sym has its own Shift+R and Z)
+			h.assertTrue(living || kit.key(1).shift().id().equals(s.hasBarrage() ? s.barrageId() : s.flashId()), s.suit() + " Shift+R");
+			h.assertTrue((living || kit.key(4).tap().id().equals(s.rocketId())) && kit.key(4).shift().id().equals(s.unibeamId()), s.suit() + " Z");
 			h.assertTrue(kit.key(5).tap().id().equals(s.weaponId()) && kit.key(5).shift().id().equals(s.wheelId()), s.suit() + " V");
 			for (IronManComicKit.Key k : kit.keys()) {
 				for (IronManComicKit.Move m : new IronManComicKit.Move[] { k.tap(), k.shift() }) {

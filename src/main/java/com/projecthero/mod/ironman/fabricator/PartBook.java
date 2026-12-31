@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.ironman.item.IronManArmorItem;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
@@ -59,7 +58,7 @@ public final class PartBook {
 			book.addPart(fromTable(recipes, registries, ProjectHeroMod.id(id), id, BASIC_TICKS));
 		}
 		for (FabricationRecipe own : FabricatorRecipes.all()) {
-			if (own.result().getItem() instanceof IronManArmorItem) {
+			if (FabricatorRecipes.makesSuit(own) || own.id().equals(FabricatorRecipes.REGROW_ID)) {
 				continue;
 			}
 			FabricationRecipe table = fromTable(recipes, registries, ProjectHeroMod.id(own.id()), own.id(), own.timeTicks());
@@ -124,14 +123,14 @@ public final class PartBook {
 	/** The recipe of one armour piece (1 helmet .. 4 boots) of any suit, the Mk I's crafting-table ones included; or null. */
 	public FabricationRecipe piece(String suitId, int piece) {
 		ArmorItem.Type type = StarkWorkbench.pieceType(piece);
-		return suitId == null || type == null ? null : byId("iron_man_" + suitId + "_" + type.getName());
+		return suitId == null || type == null ? null : FabricatorRecipes.oneJob(suitId) ? FabricatorRecipes.suitPiece(suitId, piece) : byId("iron_man_" + suitId + "_" + type.getName());
 	}
 
 	/** The pieces a choice stands for: 1..4 = that piece, {@link StarkWorkbench#WHOLE_SUIT} = all four in order. */
 	public List<FabricationRecipe> choice(String suitId, int choice) {
 		List<FabricationRecipe> out = new ArrayList<>(4);
 		for (int p = 1; p <= 4; p++) {
-			if (choice == p || choice == StarkWorkbench.WHOLE_SUIT) {
+			if (choice == p || choice == StarkWorkbench.WHOLE_SUIT || choice > 0 && FabricatorRecipes.oneJob(suitId)) {
 				FabricationRecipe r = piece(suitId, p);
 				if (r != null) {
 					out.add(r);

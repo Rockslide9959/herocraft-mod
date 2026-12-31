@@ -534,11 +534,13 @@ public final class EndoSymSuit {
 		}
 	}
 
-	/** Its wearer died and would drop it: it lets go of them and stands there, waiting to be called. */
-	public static void onDrop(ServerPlayer p) {
-		if (home(p) == null && IronManArmor.wearingFullSuit(p, SUIT)) {
-			settle(p, takeOff(p), p.position(), p.getYRot());
-			show(p, EndoSymClip.IDLE);
+	/** Its wearer died ({@code SuitAfterDeath}): it lets go of them and stands there, waiting to be called. False = not the living suit. */
+	public static boolean left(ServerPlayer p, String suitId, List<ItemStack> pieces, Vec3 spot) {
+		if (!SUIT.equals(suitId) || home(p) != null || pieces.size() != 4 || pieces.stream().anyMatch(ItemStack::isEmpty)) {
+			return false;
 		}
+		settle(p, pieces.stream().map(ItemStack::copy).toList(), spot == null ? p.position() : spot, p.getYRot());
+		show(p, EndoSymClip.IDLE);
+		return true;
 	}
 }

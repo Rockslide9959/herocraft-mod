@@ -185,7 +185,19 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	private long workedOutAt;
 	private String workedOutFor = "";
 
+	/** Is {@code suit} made in one go (the living Mk XVIII)? Then there is only the whole suit to pick. */
+	private static boolean oneJob(String suit) {
+		return com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit);
+	}
+
+	private Component jobPieceName(StarkFabricatorBlockEntity.View v) {
+		return pieceName(oneJob(v.suit()) ? StarkWorkbench.WHOLE_SUIT : v.piece());
+	}
+
 	private void workOut() {
+		if (oneJob(browseSuit)) {
+			browsePiece = StarkWorkbench.WHOLE_SUIT;
+		}
 		long now = Util.getMillis();
 		StarkFabricatorBlockEntity be = menu.machine();
 		String key = browseSuit + "/" + browsePiece;
@@ -479,7 +491,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			colour = waits ? IronManGui.ORANGE : IronManGui.GOLD;
 			say = jobLine(v);
 			if (v.piece() > 0 && (v.whole() || !showingJob())) {
-				Component which = showingJob() ? pieceName(v.piece()) : Component.literal(suitName(v.suit()).getString() + " " + pieceName(v.piece()).getString());
+				Component which = showingJob() ? jobPieceName(v) : Component.literal(suitName(v.suit()).getString() + " " + jobPieceName(v).getString());
 				say = Component.translatable(T + "job_of", which, say);
 			}
 		} else if (done) {
@@ -706,7 +718,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	}
 
 	private void renderPieces(GuiGraphics g, int x, int y, int mx, int my) {
-		for (int i = 0; i < 5; i++) {
+		for (int i = oneJob(browseSuit) ? 4 : 0; i < 5; i++) {
 			Rect r = IronManUiLayout.fabTab(i);
 			boolean sel = browsePiece == i + 1;
 			boolean hot = in(r, mx, my, x, y);
@@ -733,7 +745,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 					tip.add(says);
 				}
 				if (i == 4 && mark != Mark.WORKING) {
-					tip.add(Component.translatable(T + "whole_tip").withStyle(ChatFormatting.GRAY));
+					tip.add(Component.translatable(T + (oneJob(browseSuit) ? "one_job_tip" : "whole_tip")).withStyle(ChatFormatting.GRAY));
 				}
 				pendingTip = tip;
 			}
@@ -744,7 +756,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	private float filled(int p, float partialTick) {
 		StarkFabricatorBlockEntity.View v = view();
 		if (showingJob()) {
-			if (v.piece() == p) { // its parts are the first half of it, putting it together is the second
+			if (v.piece() == p || oneJob(browseSuit)) { // its parts are the first half of it, putting it together is the second
 				return v.building() ? 0.5f + 0.5f * smoothProgress(partialTick)
 						: 0.5f * Math.min(1f, (v.step() - 1 + (v.product() != null ? smoothProgress(partialTick) : 0f)) / Math.max(1, v.steps()));
 			}
@@ -868,7 +880,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			WorkbenchBuildFx.drawPiece(ps, g.bufferSource(), net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, item, p, Math.max(0f, f), f < 0f, partialTick);
 			g.flush();
 			VertexConsumer hv = g.bufferSource().getBuffer(WorkbenchHoloRenderType.HOLO);
-			if (p == busy) {
+			if (p == busy || busy > 0 && oneJob(browseSuit)) {
 				WorkbenchBuildFx.cage(hv, ps.last().pose(), p, Math.max(0.2f, Math.min(0.7f, f)), ticks, 0.8f);
 				WorkbenchBuildFx.flare(hv, ps.last().pose(), p, f, ticks, 1f);
 			} else if (busy == 0 && browsePiece == p) {
@@ -887,6 +899,9 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	private boolean finishedWaiting() {
 		for (int slot : StarkFabricatorBlockEntity.OUTPUTS) {
 			if (machine().getItem(slot).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a && a.suitId().equals(browseSuit)) {
+				return true;
+			}
+			if (oneJob(browseSuit) && machine().getItem(slot).is(IronManItems.ENDO_SYM_SUIT)) {
 				return true;
 			}
 		}
@@ -982,7 +997,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			return Component.translatable("screen.projecthero.stark_workbench.wait." + v.waiting());
 		}
 		Component name = v.product() == null ? Component.empty() : new ItemStack(v.product()).getHoverName();
-		return v.building() ? Component.translatable("screen.projecthero.stark_workbench.building", v.piece() > 0 ? pieceName(v.piece()) : name)
+		return v.building() ? Component.translatable("screen.projecthero.stark_workbench.building", v.piece() > 0 ? jobPieceName(v) : name)
 				: Component.translatable("screen.projecthero.stark_workbench.making", name, v.step(), v.steps());
 	}
 
@@ -1570,7 +1585,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 				}
 			}
 			for (int i = 0; i < 5; i++) {
-				if (in(IronManUiLayout.fabTab(i), mx, my, x, y)) {
+				if ((i == 4 || !oneJob(browseSuit)) && in(IronManUiLayout.fabTab(i), mx, my, x, y)) {
 					browsePiece = i + 1;
 					click();
 					return true;

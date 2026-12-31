@@ -49,11 +49,14 @@ public final class SuitBuildTimes {
 
 	/** One piece (1 helmet .. 4 boots) with all its parts, in ticks; 0 = not a suit of the table. */
 	public static int pieceTicks(String suitId, int piece) {
-		return piece < 1 || piece > 4 ? 0 : suitTicks(suitId) * SHARE[piece - 1] / 100;
+		return piece < 1 || piece > 4 ? 0 : FabricatorRecipes.oneJob(suitId) ? piece == 1 ? suitTicks(suitId) : 0 : suitTicks(suitId) * SHARE[piece - 1] / 100;
 	}
 
 	/** What building {@code recipe} takes from start to end if it is a suit piece, in ticks; 0 = it is not one. */
 	public static int pieceTicks(FabricationRecipe recipe) {
+		if (recipe.id().equals(FabricatorRecipes.LIVING_ID)) {
+			return suitTicks(com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT);
+		}
 		if (recipe.result().getItem() instanceof IronManArmorItem armour) {
 			for (int piece = 1; piece <= 4; piece++) {
 				if (StarkWorkbench.pieceType(piece) == armour.getType()) {

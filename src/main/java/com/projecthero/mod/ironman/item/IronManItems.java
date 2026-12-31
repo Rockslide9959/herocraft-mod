@@ -168,6 +168,9 @@ public final class IronManItems {
 	/** v0.18.11: the Extremis virus, once and for good. */
 	public static final Item EXTREMIS_SERUM = register("extremis_serum", new com.projecthero.mod.ironman.extremis.ExtremisSerumItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
+	/** v0.18.11: the living Mk XVIII as the Workbench hands it over. */
+	public static final Item ENDO_SYM_SUIT = register("endo_sym_suit", new com.projecthero.mod.ironman.endosym.EndoSymItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+
 	/** v0.18.11 Era III: suit id -> blueprint, one per {@link com.projecthero.mod.ironman.suit.EraThree#SUITS} entry. */
 	private static final Map<String, Item> ERA_THREE_BLUEPRINTS = new LinkedHashMap<>();
 	static {
@@ -383,6 +386,7 @@ public final class IronManItems {
 		ERA_FOUR_BLUEPRINTS.values().forEach(output::accept); // v0.18.11 Era IV
 		output.accept(NANITE_CANISTER);
 		output.accept(EXTREMIS_SERUM);
+		output.accept(ENDO_SYM_SUIT);
 
 		for (Item item : List.of(COPPER_WIRING, METAL_PLATING, BASIC_CIRCUIT, MECHANICAL_PARTS,
 				TITANIUM_GOLD_ALLOY, TITANIUM_GOLD_PLATE, SERVO_MOTOR, MICRO_THRUSTER, REPULSOR, FLIGHT_STABILIZER,

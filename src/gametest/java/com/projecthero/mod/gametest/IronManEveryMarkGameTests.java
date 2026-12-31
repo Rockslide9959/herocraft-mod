@@ -156,11 +156,6 @@ public class IronManEveryMarkGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
-	public void markEighteen(GameTestHelper h) {
-		thereAndBack(h, "mark_18");
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
 	public void markNineteen(GameTestHelper h) {
 		thereAndBack(h, "mark_19");
 	}

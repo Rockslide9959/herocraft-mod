@@ -37,7 +37,7 @@ One player's own level (an upgrade): `SuitDefence.change`.
 ## The five
 - XVI Extremis, the prototype. Wastes nanites on everything.
 - XVII Bleeding Edge, the walking arsenal. Hits hardest but empties itself doing it.
-- XVIII Endo-Sym, liquid metal. Lost nanites drop to the ground and crawl back if you stay close. Badly protected while the swarm is out.
+- XVIII Endo-Sym, a living suit (redone 2026-12-31, see its own part below). Lost nanites still crawl back.
 - XIX Model Prime, the smart one. Energy shield and blades; nanites only make the suit. Reshapes itself for water, space, fire, stealth.
 - XX Godkiller, the final suit. Its shield stores what it blocks and fires it back; absorbs lightning. Huge power use, hardest to craft.
 
@@ -93,31 +93,29 @@ Added for 0.18.11 (user: "they need more attacking moves and also more weapons i
 | V | Rail Lance: through a line of 48 blocks and raised shields | 42 | 10 s | 30 | 150, needs 60% |
 | V | Sonic Cannon: cone of 12 blocks, throws back, slows | 18 | 7 s | 18 | 80 |
 
-### XVIII Endo-Sym
-| Key | Move | Damage |
+### XVIII Endo-Sym, the living suit (redone 2026-12-31, "Build it")
+**Made** at the Workbench as one 6-minute job (`FabricatorRecipes.oneJob`): blueprint, filled Symbiote Vial (empty one back), AI Core, 8 Nanite Samples. The item `endo_sym_suit` flows out of the bench and stands beside its maker (`EndoSymItem`, `EndoSymSuit.born`). Who has built one and lost it: 2 Nanite Samples, 1 Stark Circuit, 16 iron. Old four-piece suits stay valid and become the living suit when they come off.
+
+**Alive** (`ironman/endosym`): not worn, it is one attachment (`ENDO_SYM_HOME`: pieces, dimension, place) and a body (`EndoSymEntity`) wherever that place is loaded, so it can't be lost or doubled. Always callable from the suit menu, no Micro-Repeaters, no platform. It flies as liquid metal (`EndoSymPath`), goes thin through soft blocks, doors, fences and gaps, breaks and opens nothing, seeps through walls after 3 s without a way. Catches a falling owner. Dead owner: it stands where they fell, 25% worse (`SuitAfterDeath`).
+**Look**: suit-up 3.6 s, off 3.0 s, half that in a fight: pixels on one texture per player (`EndoFlow`), only the tendrils are models. Each client works it out itself from contact point, start and seed (`EndoSymClip`). No glint. Folding helmet = open hood in its own colours (`EndoHood`). Lights blue when calm, red in a fight (`EndoTint`).
+**Always**: mends 0.4% a second (0.8% with Extremis), sonic booms, fire, EMPs and jamming do nothing. **Weak**: 14 or more on the chest reactor from the front shorts it 2.5 s, at most every 20 s.
+**Spare metal** 0 to 100 (`ENDO_SYM_METAL`): iron ingot 8, a kill 6, 5% of damage taken, what Tune In stops.
+
+| Key | Move | Numbers |
 |---|---|---|
-| G | Liquid Lash: whips up to 5 enemies | 28 |
-| Shift+G (S) | Swarm: the nanites attack up to 4 enemies for 5 s; one Resistance level less until they return | 8 per 0.5 s |
-| X | Slipstream: turn liquid, slide 16 blocks through enemies | 18 |
-| Shift+X | Splash Step: big leap with a shockwave | 24 |
-| C | Absorb: grab an enemy, get 60 nanites back | 30 |
-| Shift+C | Liquid Spikes all around you | 34 |
-| V | Hybrid Shield (stops 220), Liquid Copy (a decoy) | - |
+| R, hold R | Repulsor Blast, Double Repulsor | as before |
+| Shift+R | Repulsor Threads | up to 6 enemies, 14 blocks, held 3 s, 12 each |
+| G | Rocket Elbow | 30 through armour |
+| Hold G | Claw Frenzy | 7 x7, 16 |
+| Shift+G | Inside Out | 40 from within, machines 80, 12 round it |
+| X, Shift+X | Slipstream, Splash Step | 18, 24 |
+| Z, hold Z | Shoulder Rockets, Arm Tasers | 6 x (8 + 4); 4 every 5 ticks on 3 enemies, 4 s |
+| Shift+Z | Unibeam | as before |
+| C, hold C | Tune In, Reactor Overload | stops 70% of the last kind of energy that hit it |
+| Shift+C | Liquid Spikes | 34 |
+| V wheel | Hybrid Shield, Living Shell, Silver Double, Hulkbuster Form, Cannon Arms, Liquid Lash, Living Blade, Tendril Grab, Smother, Liquid Hammer | `EndoSymMoves`, `EndoSymArsenal` |
 
-Added for 0.18.11 (user: "they need more attacking moves and also more weapons in the weapon wheel"; `EndoSymArsenal`, the held keys in `EraFourHold`). None breaks blocks:
-
-| Key | Move | Damage | Cooldown | Energy | Nanites lent |
-|---|---|---|---|---|---|
-| Hold G | Claw Frenzy: eight quick swipes, the last throws | 7 x7, 16 | 7 s | 22 | 120 |
-| Hold Z | Liquid Volley: eight blobs that stick, then spikes burst out | 4 + 6, 3 next to it | 10 s | 24 | 100 |
-| V | Tendril Grab: up to three, pulled together and slammed | 24 | 9 s | 20 | 150 |
-| V | Spike Shot: through a line of 40 blocks | 26 | 2.5 s | 10 | 40 |
-| V | Living Blade: flies round you 8 s and cuts by itself | 9 every 0.7 s | 20 s | 26 | 120 meanwhile |
-| V | Smother: wraps one enemy for 5 s | 5 every 0.5 s | 13 s | 20 | 100 meanwhile |
-| V | Liquid Hammer: circle of 4.5 blocks in front | 38 | 7 s | 20 | 160 |
-| V | Metal Rain: circle of 5 blocks, 3 s | 7 every 0.5 s | 16 s | 28 | 200, needs 60% |
-| V | Mind Shock: cone of 12 blocks, stuns 2 s | 16 | 12 s | 24 | - |
-| V | Red Anger: 8 s, 35% more damage, hits cost 50% more nanites | - | 30 s | 30 | - |
+**Hulkbuster Form** (`EndoSymBuster`, model from `scratchpad/v01811/endo_sym/gen_buster.js`): needs 35 spare metal and uses 2.2 a second, 1.5 times as big, fists +9, reach +1.5, 20% slower, cooldown 30 s after it ends. R stays, G is a slam for 36. The player's body is never drawn in it. Weaker than the Mk X and XV on purpose.
 
 ### XIX Model Prime
 | Key | Move | Damage |

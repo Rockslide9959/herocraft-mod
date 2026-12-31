@@ -130,6 +130,9 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 	private static void everyPiece(GameTestHelper h, int menuId, List<String> suits) {
 		Bench b = bench(h, menuId);
 		for (String suit : suits) {
+			if (com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit)) {
+				continue; // the living Mk XVIII: IronManEndoSymGameTests
+			}
 			b.blueprint(suit);
 			for (int piece = 1; piece <= 4; piece++) {
 				String what = suit + " piece " + piece;
@@ -201,7 +204,7 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 			int whole = minutes[i] * 60 * 20;
 			h.assertTrue(SuitBuildTimes.suitTicks(suit) == whole && whole <= Short.MAX_VALUE, shown + " takes " + minutes[i] + " minutes (and fits the menu's shorts)");
 			int sum = 0;
-			for (int piece = 1; piece <= 4; piece++) {
+			for (int piece = 1; piece <= (com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit) ? 0 : 4); piece++) {
 				FabricationRecipe r = book.piece(suit, piece);
 				int time = SuitBuildTimes.pieceTicks(suit, piece);
 				h.assertTrue(time == whole * new int[] { 20, 35, 25, 20 }[piece - 1] / 100 && time == SuitBuildTimes.pieceTicks(r), shown + " piece " + piece + ": its share, " + time);
@@ -213,7 +216,7 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 					h.assertTrue(line.stream().allMatch(s -> s.ticks() >= 10), shown + " piece " + piece + ": no step is over in a blink");
 				}
 			}
-			h.assertTrue(sum == whole, shown + ": the four pieces add up to the suit");
+			h.assertTrue(sum == whole || com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit), shown + ": the four pieces add up to the suit");
 			h.assertTrue(FabricationPlan.ticks(book, book.choice(suit, StarkWorkbench.WHOLE_SUIT), item -> 0) == whole, shown + ": and so does the whole suit's line");
 		}
 		h.succeed();
@@ -361,7 +364,7 @@ public class StarkWorkbenchRawGameTests implements FabricGameTest {
 			Map<Item, Integer> bag = new HashMap<>();
 			Map<Item, Integer> cost = new HashMap<>();
 			List<FabricationRecipe> all = b.book().choice(suit, StarkWorkbench.WHOLE_SUIT);
-			h.assertTrue(all.size() == 4, suit + ": four pieces");
+			h.assertTrue(all.size() == (com.projecthero.mod.ironman.fabricator.FabricatorRecipes.oneJob(suit) ? 1 : 4), suit + ": four pieces, or one job");
 			for (FabricationRecipe r : all) {
 				handCost(b.book(), r, bag).forEach((i, n) -> cost.merge(i, n, Integer::sum));
 			}

@@ -219,19 +219,9 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 		check(h, ENDO, EndoSymArsenal.CLAWS_ID, 2.5, p -> EraFourHold.holdForTests(p, G, 10), 50, 65, 65);
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void liquidVolleySticksAndBursts(GameTestHelper h) {
-		check(h, ENDO, EndoSymArsenal.VOLLEY_ID, 4, p -> EraFourHold.holdForTests(p, Z, 10), 70, 80, 80);
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "last5_grab")
 	public void tendrilGrab(GameTestHelper h) {
 		check(h, ENDO, ArmourySpec.W_ES_GRAB, 5, p -> v(h, p, ArmourySpec.W_ES_GRAB), 45, 24, 24);
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void spikeShot(GameTestHelper h) {
-		check(h, ENDO, ArmourySpec.W_ES_SPIKE, 4, p -> v(h, p, ArmourySpec.W_ES_SPIKE), 30, 26, 26);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 220, batch = "last5_blade")
@@ -247,25 +237,5 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 70)
 	public void liquidHammer(GameTestHelper h) {
 		check(h, ENDO, ArmourySpec.W_ES_HAMMER, 3.5, p -> v(h, p, ArmourySpec.W_ES_HAMMER), 40, 38, 38);
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 130)
-	public void metalRain(GameTestHelper h) {
-		check(h, ENDO, ArmourySpec.W_ES_RAIN, 4, p -> v(h, p, ArmourySpec.W_ES_RAIN), 90, 42, 42);
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void mindShock(GameTestHelper h) {
-		check(h, ENDO, ArmourySpec.W_ES_MIND, 4, p -> v(h, p, ArmourySpec.W_ES_MIND), 25, 16, 16);
-	}
-
-	/** Red Anger, then a Spike Shot: 26 x 1.35. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void redAngerHitsHarder(GameTestHelper h) {
-		check(h, ENDO, ArmourySpec.W_ES_ANGER, 4, p -> {
-			v(h, p, ArmourySpec.W_ES_ANGER);
-			h.assertTrue(EndoSymArsenal.loss(p) == EndoSymArsenal.ANGER_LOSS, "and loses more");
-			v(h, p, ArmourySpec.W_ES_SPIKE);
-		}, 30, 35.1, 35.1);
 	}
 }

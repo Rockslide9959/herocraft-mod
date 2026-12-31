@@ -256,7 +256,7 @@ public class IronManCoreRulesGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ the suit they die in
 
-	private static final String[] FORMS = { "mark_1", "mark_4", "mark_iii", "mark_v", "mark_2", "mark_6", "mark_12", "mark_16", "mark_18", "mark_20" };
+	private static final String[] FORMS = { "mark_1", "mark_4", "mark_iii", "mark_v", "mark_2", "mark_6", "mark_12", "mark_16", "mark_17", "mark_20" };
 
 	private static ServerPlayer dressed(GameTestHelper h, String suit, float share) {
 		for (int x = 0; x < 8; x++) {
@@ -363,7 +363,7 @@ public class IronManCoreRulesGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void onlyTheOwnerPicksItUp(GameTestHelper h) {
 		var server = h.getLevel().getServer();
-		for (String suit : new String[] { "mark_v", "mark_18" }) {
+		for (String suit : new String[] { "mark_v", "mark_17" }) {
 			ServerPlayer p = dressed(h, suit, 1f);
 			kill(h, p);
 			ServerPlayer back = server.getPlayerList().respawn(p, false, Entity.RemovalReason.KILLED);
@@ -380,7 +380,7 @@ public class IronManCoreRulesGameTests implements FabricGameTest {
 			h.assertTrue(again.holds().size() == e.holds().size() && p.getUUID().equals(again.ownerId()) && !again.shown().isEmpty(), suit + ": loads as it was");
 			e.playerTouch(back);
 			h.assertTrue(e.isRemoved(), suit + ": the owner takes it");
-			if (suit.equals("mark_18")) {
+			if (suit.equals("mark_17")) {
 				h.assertTrue(com.projecthero.mod.ironman.nanite.EraFourUnit.pieces(back).size() == 4, "back on the chest as the unit");
 			} else {
 				h.assertTrue(count(back, s -> s.getItem() instanceof com.projecthero.mod.ironman.item.StarkAttacheItem) == 1, "the case is in the inventory");
