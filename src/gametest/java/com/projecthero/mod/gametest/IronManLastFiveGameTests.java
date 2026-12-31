@@ -90,11 +90,20 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	private static void check(GameTestHelper h, String suit, String move, double z, Consumer<ServerPlayer> fire, int wait, double least, double most) {
 		ServerPlayer p = suited(h, suit);
 		Mob m = mob(h, p, 0, z);
-		float before = IronManEnergy.energy(p, suit), cost = IronManComicKit.energyCost(move);
+		float cost = IronManComicKit.energyCost(move), refill = IronManEnergy.wornEnergyPerSecond(p, suit);
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit) / 2f); // (half: what the reactor gives back never meets the top)
+		float[] energy = { IronManEnergy.energy(p, suit), 0f };
+		Runnable count = () -> { // the reactor's refill comes once a second, sometimes in the very tick that pays
+			float now = IronManEnergy.energy(p, suit), change = now - energy[0];
+			energy[1] += change > 0f ? Math.max(0f, refill - change) : -change;
+			energy[0] = now;
+		};
 		fire.accept(p);
+		count.run();
+		h.onEachTick(count);
 		h.runAfterDelay(wait, () -> {
 			h.assertTrue(lost(m) >= least - 0.6 && lost(m) <= most + 0.6, move + " did " + lost(m) + ", not " + least + " to " + most);
-			h.assertTrue(cost == 0f || IronManEnergy.energy(p, suit) < before - cost * 0.4f, move + " cost no energy");
+			h.assertTrue(cost == 0f || energy[1] >= cost * 0.9f, move + " cost " + energy[1] + " energy, not " + cost);
 			h.assertFalse(TonyStark.abilityReady(p, suit, move), move + " has no cooldown");
 			h.assertTrue(Nanites.borrowed(p) == 0f, move + " keeps nanites: " + Nanites.borrowed(p));
 			for (int x = 0; x < 8; x++) {
