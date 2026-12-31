@@ -1809,6 +1809,10 @@ public final class HeroPackGuide {
 				}
 				para(lines, "projecthero.guide.iron_man." + section + ".body");
 			}
+			head(lines, "projecthero.guide.iron_man.upgrade"); // v0.18.11: Ben 10's Upgrade in your suit
+			para(lines, "projecthero.guide.iron_man.upgrade.body");
+			para(lines, "projecthero.guide.iron_man.upgrade.standing");
+			para(lines, "projecthero.guide.iron_man.upgrade.limits");
 		}));
 
 		// Spider-Man. Sits with the other Hero Classes rather than with the 27 mutations, because that
@@ -2600,7 +2604,7 @@ public final class HeroPackGuide {
 		// Cities (CH_CITY): v0.18.11 the 600-block City, and a word on the older ones
 		out.add(chapter("projecthero.guide.city", lines -> {
 			para(lines, "projecthero.guide.city.body");
-			for (String section : new String[]{"finding", "districts", "towers", "below", "villagers", "bases", "base_clues", "base_inside", "base_bosses", "base_after", "attacks", "attack_plan", "attack_villains", "attack_after", "older"}) {
+			for (String section : new String[]{"finding", "districts", "towers", "below", "metro", "cars", "villagers", "bases", "base_clues", "base_inside", "base_bosses", "base_after", "attacks", "attack_plan", "attack_villains", "attack_after", "older"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.city." + section);
 				para(lines, "projecthero.guide.city." + section + ".body");

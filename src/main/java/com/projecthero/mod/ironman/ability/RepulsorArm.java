@@ -35,6 +35,9 @@ public final class RepulsorArm {
 	public static boolean pick(ServerPlayer p) {
 		Boolean last = LAST_LEFT.get(p.getUUID());
 		boolean left = last != null && !last;
+		if (!com.projecthero.mod.ironman.suit.MicroRepeaterCall.palmOn(p, !left)) {
+			left = !left; // v0.18.11: that gauntlet is still on its way
+		}
 		LAST_LEFT.put(p.getUUID(), left);
 		return left;
 	}

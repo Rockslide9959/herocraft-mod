@@ -79,6 +79,20 @@ H exactly as now: tap = helmet, hold = fold into the chest; with no suit on, tap
 | Shift+C | Impaler: long lance that breaks shields | 44 |
 | V | Nano Shield (stops 200), Razor Darts 6 x5, Chain Whip 24 | |
 
+Added for 0.18.11 (user: "they need more attacking moves and also more weapons in the weapon wheel"; `BleedingEdgeArsenal`, the held keys in `EraFourHold`). None breaks blocks:
+
+| Key | Move | Damage | Cooldown | Energy | Nanites lent |
+|---|---|---|---|---|---|
+| Hold G | Giant Gloves: left, right, uppercut that throws | 14, 14, 30 | 7 s | 24 | 180 |
+| Hold Z | Missile Rack: ten seeking missiles from both shoulders | 7 each, 3 next to it | 10 s | 26 | 120 |
+| V | Arm Cannon: hold to charge (1.5 s) | 14 to 44, 40% round it | 5 s | 20 | 100 |
+| V | Gatling Arms: held, 5 s at most | 3, ten a second | 4 s | 7 a second | 80 |
+| V | Energy Sword: a cut (5 blocks) whose edge flies 14 blocks on | 26 + 14 | 3.5 s | 14 | 60 |
+| V | Taser Lines: stuns 2 s, jumps to three more | 12, then 7 | 8 s | 16 | 40 |
+| V | Saw Discs: out 14 blocks and back | 9 each way, two discs | 5.5 s | 14 | 60 |
+| V | Rail Lance: through a line of 48 blocks and raised shields | 42 | 10 s | 30 | 150, needs 60% |
+| V | Sonic Cannon: cone of 12 blocks, throws back, slows | 18 | 7 s | 18 | 80 |
+
 ### XVIII Endo-Sym
 | Key | Move | Damage |
 |---|---|---|

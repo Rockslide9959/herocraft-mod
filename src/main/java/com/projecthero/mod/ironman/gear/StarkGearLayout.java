@@ -66,7 +66,7 @@ public final class StarkGearLayout {
 	public static final Colour[] COLOURS = { new Colour("gold", -1), new Colour("silver", 0xA9B2BC), new Colour("red", 0xA3231F), new Colour("black", 0x24262B),
 			new Colour("blue", 0x2F62B8), new Colour("purple", 0x7440A8), new Colour("green", 0x3B8A46), new Colour("white", 0xEDEFF2) };
 	/** What the virus gives him: {@code <id>.name} and {@code <id>}. The abilities' names start with their key. */
-	public static final String[] PASSIVES = { "heal", "plating", "fall", "armour", "weakness" }, ABILITIES = { "tap", "call", "hold", "jump", "dash", "repulsor", "wheel", "party" };
+	public static final String[] PASSIVES = { "heal", "plating", "fall", "armour", "weakness" }, ABILITIES = { "tap", "call", "pieces", "hold", "jump", "dash", "repulsor", "wheel", "party" };
 
 	/** The name of one of {@link #COLOURS}, else "own". */
 	public static String colourName(int rgb) {

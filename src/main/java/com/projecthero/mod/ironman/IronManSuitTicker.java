@@ -132,6 +132,9 @@ public final class IronManSuitTicker {
 
 		// No valid suit worn -> everything the suit was doing stops.
 		if (suit == null) {
+			if (com.projecthero.mod.ironman.suit.SuitParts.suitId(player) != null) {
+				return; // v0.18.11: one is arriving in parts, and those that are on already work (flight, repulsors)
+			}
 			shutDownAllSystems(player, s, null);
 			clearHelmetNightVision(player);
 			if (s.suitAir < 1.0f) {

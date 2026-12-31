@@ -759,7 +759,7 @@ public final class IronManSuitCall {
 			return;
 		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
-			if (!(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId))) {
+			if (!(MicroRepeaterCall.may(player, suitId) && MicroRepeaterCall.callable(suitId))) {
 				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-H list
 				return;
 			}
@@ -944,7 +944,7 @@ public final class IronManSuitCall {
 		//    the platform until it actually launches, so a restart mid-wait loses nothing.
 		Optional<StarkPlatformRegistry.Entry> entry =
 				registry.nearestHolding(player.getUUID(), level.dimension(), suitId, here);
-		if (entry.isPresent() && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId)
+		if (entry.isPresent() && MicroRepeaterCall.may(player, suitId) && MicroRepeaterCall.callable(suitId)
 				&& !com.projecthero.mod.ironman.gear.StarkGear.plainCallForTests(player)) {
 			// v0.18.11: the Micro-Repeaters' suit really flies the whole way -- its platform's land is loaded first (without holding up the
 			// server), then it sets off

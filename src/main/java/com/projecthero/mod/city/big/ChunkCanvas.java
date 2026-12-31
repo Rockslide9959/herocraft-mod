@@ -3,6 +3,8 @@ package com.projecthero.mod.city.big;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.city.cars.CarKind;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +17,18 @@ import net.minecraft.world.level.block.state.BlockState;
  * chunk never needs its neighbours.
  */
 public final class ChunkCanvas {
+	/**
+	 * A parked car near this chunk, in world coordinates; {@code turn} is where its nose points (0 south, 1 west, 2 north, 3 east),
+	 * {@code kind} null for whatever parks in the street, {@code reach} how far the old one of blocks went from here. */
+	public record Car(int x, int y, int z, int turn, CarKind kind, int reach) {
+		/** Is this one of the cells that the car of blocks could have stood on? */
+		boolean covers(int px, int py, int pz) {
+			int along = Math.abs(turn % 2 == 0 ? pz - z : px - x);
+			int across = Math.abs(turn % 2 == 0 ? px - x : pz - z);
+			return along <= reach && across <= (reach > 3 ? 2 : 1) && py >= y && py <= y + (reach > 2 ? 3 : 2);
+		}
+	}
+
 	/** A mark in world coordinates, with the lot it belongs to (-1: the streets). */
 	public record WorldSpot(Model.Mark mark, int x, int y, int z, int lot) {
 	}
@@ -36,6 +50,7 @@ public final class ChunkCanvas {
 	/** Per column: everything above this height (world y) that the City doesn't draw on is cleared; MAX_VALUE for "nothing". */
 	final int[] clearAbove = new int[256];
 	final List<WorldSpot> spots = new ArrayList<>();
+	final List<Car> cars = new ArrayList<>();
 	final java.util.Map<Integer, CompoundTag> data = new java.util.HashMap<>();
 
 	ChunkCanvas(CityPlan plan, int chunkX, int chunkZ, int minY, int height) {
@@ -123,6 +138,13 @@ public final class ChunkCanvas {
 		}
 	}
 
+	/** Parks a car with its middle here. */
+	void car(int u, int y, int v, int turn, CarKind kind, int reach) {
+		if (touches(u - reach, v - reach, u + reach, v + reach)) {
+			cars.add(new Car(u + plan.cx, y, v + plan.cz, turn & 3, kind, reach));
+		}
+	}
+
 	/** Draws a model with its corner at a lot's place. */
 	void model(Model m, Lot l, int lotIndex) {
 		int u1 = Math.max(l.u(), u0);
@@ -157,6 +179,10 @@ public final class ChunkCanvas {
 		int quota = people == 0 ? 0 : Math.min(people, plan.villagers(lotIndex));
 		int k = 0;
 		for (Model.Spot s : m.spots) {
+			if (s.mark() == Model.Mark.CAR) {
+				car(l.toU(s.x(), s.z()), l.level() + s.y(), l.toV(s.x(), s.z()), s.sx() + l.facing(), s.sy() == 0 ? null : CarKind.of(s.sy() - 1), Math.max(2, s.sz()));
+				continue;
+			}
 			if (s.mark() == Model.Mark.VILLAGER) { // so many of them, spread over the building
 				k++;
 				if (k * quota / people == (k - 1) * quota / people) {

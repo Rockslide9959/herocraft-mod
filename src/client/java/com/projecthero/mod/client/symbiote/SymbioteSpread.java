@@ -165,7 +165,7 @@ public final class SymbioteSpread {
 	 * Every texel's reveal key in 0..1 (NaN = not on any box, left alone): the order the suit covers it in. Pure maths,
 	 * no rendering -- {@code w}/{@code h} may be an HD multiple of 64.
 	 */
-	static float[] keys(int w, int h, long seed) {
+	public static float[] keys(int w, int h, long seed) {
 		float[] dist = new float[w * h];
 		int[] part = new int[w * h];
 		java.util.Arrays.fill(dist, Float.NaN);

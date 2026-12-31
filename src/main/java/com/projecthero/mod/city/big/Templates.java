@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.projecthero.mod.city.CityDoorFixes;
+
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -23,6 +25,7 @@ final class Templates {
 	private Templates() {
 	}
 
+	/** As it is now, or, for an older {@link CityLook}, with the blocks that stood in front of its doors. */
 	static Model load(String name) {
 		CompoundTag t;
 		try (InputStream in = Templates.class.getResourceAsStream("/data/projecthero/structure/city/building/" + name + ".nbt")) {
@@ -96,6 +99,29 @@ final class Templates {
 		}
 		for (int[] v : golems) {
 			spots.add(new Model.Spot(Model.Mark.IRON_GOLEM, v[0], v[1] - ground, v[2], 0, 0, 0));
+		}
+		if (!CityLook.since(CityLook.DOORS)) {
+			for (CityDoorFixes.Fix f : CityDoorFixes.of(name)) {
+				int at = states.indexOf(f.was());
+				if (at < 0) {
+					states.add(f.was());
+					at = states.size() - 1;
+				}
+				cells[Model.index(f.pos().getX(), f.pos().getY(), f.pos().getZ(), w, d)] = (short) (at + 1);
+			}
+		}
+		if (CityLook.since(CityLook.CARS)) {
+			for (TemplateCars.Car c : TemplateCars.of(name)) {
+				int air = states.indexOf(Blocks.AIR.defaultBlockState());
+				if (air < 0) {
+					states.add(Blocks.AIR.defaultBlockState());
+					air = states.size() - 1;
+				}
+				for (net.minecraft.core.BlockPos p : c.blocks().keySet()) {
+					cells[Model.index(p.getX(), p.getY(), p.getZ(), w, d)] = (short) (air + 1);
+				}
+				spots.add(new Model.Spot(Model.Mark.CAR, c.at().getX(), c.at().getY() - ground, c.at().getZ(), c.nose().get2DDataValue(), c.kind().ordinal() + 1, c.reach()));
+			}
 		}
 		return new Model(w, h, d, ground, cells, states, spots, data);
 	}

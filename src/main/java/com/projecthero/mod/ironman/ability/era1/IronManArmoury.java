@@ -225,12 +225,23 @@ public final class IronManArmoury {
 			}
 			if (EraFourExtremis.SUIT.equals(spec.suit())) {
 				IronManEraOne.register(spec.rocketId(), (p, suit, m, pressed) -> EraFourExtremis.zKey(p, suit, pressed)); // tap Arm Rocket, hold Smart Bombs
+			} else if (EraFour.nano(spec.suit())) {
+				continueNano(spec); // tap Arm Rocket, hold the suit's own
 			} else {
 				EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> armRocket(p, spec) != null);
 			}
 			IronManEraOne.register(spec.unibeamId(), (p, suit, m, pressed) -> unibeamKey(p, spec, pressed));
 			IronManEraOne.register(spec.weaponId(), (p, suit, m, pressed) -> weaponKey(p, spec, pressed));
 			IronManEraOne.register(spec.wheelId(), (p, suit, m, pressed) -> wheelKey(p, spec, pressed));
+		}
+	}
+
+	/** v0.18.11 Era IV: Z of the Mk XVII to XX. */
+	private static void continueNano(ArmourySpec.Spec spec) {
+		java.util.function.Predicate<ServerPlayer> rocket = p -> armRocket(p, spec) != null;
+		switch (spec.suit()) {
+			case EraFour.BLEEDING_EDGE -> EraFourHold.key(spec.suit(), 4, spec.rocketId(), rocket, BleedingEdgeArsenal.RACK_ID, BleedingEdgeArsenal::rack);
+			default -> EraOneMk3Moves.tap(spec.rocketId(), (p, suit, m) -> rocket.test(p));
 		}
 	}
 
@@ -241,6 +252,9 @@ public final class IronManArmoury {
 
 	/** Does this move check and pay its own cooldown / energy (the router skips both and the handler always reports false)? */
 	public static boolean selfManaged(String moveId) {
+		if (EraFourHold.owns(moveId)) {
+			return true;
+		}
 		for (ArmourySpec.Spec spec : ArmourySpec.all()) {
 			if (moveId.equals(spec.repulsorId()) || moveId.equals(spec.unibeamId()) || moveId.equals(spec.weaponId())
 					|| moveId.equals(spec.wheelId()) || EraFourExtremis.SUIT.equals(spec.suit()) && moveId.equals(spec.rocketId())) {
@@ -252,7 +266,7 @@ public final class IronManArmoury {
 
 	static S state(ServerPlayer p) {
 		S s = STATE.computeIfAbsent(p.getUUID(), k -> new S());
-		String worn = IronManArmor.wornSuitId(p);
+		String worn = com.projecthero.mod.ironman.suit.SuitParts.suitId(p);
 		if (worn != null && !worn.equals(s.suit) && ArmourySpec.isArmoury(worn)) {
 			if (s.suit != null) {
 				// a different armoury suit: nothing carries over but the oil reserve (Mk III's own state)
@@ -273,7 +287,7 @@ public final class IronManArmoury {
 
 	/** Wearing this spec's suit, whole and working. */
 	static boolean working(ServerPlayer p, ArmourySpec.Spec spec) {
-		return p.isAlive() && spec.suit().equals(IronManArmor.wornSuitId(p)) && IronManArmor.hasChestplate(p, spec.suit())
+		return p.isAlive() && spec.suit().equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p)) && (com.projecthero.mod.ironman.suit.SuitParts.covers(spec.suit()) || IronManArmor.hasChestplate(p, spec.suit()))
 				&& !IronManIntegrity.disabled(p, spec.suit()) && !IronManEnergy.brownedOut(p, spec.suit());
 	}
 
@@ -475,7 +489,8 @@ public final class IronManArmoury {
 	private static void tickRepulsor(ServerPlayer p, ArmourySpec.Spec spec, S s, long now) {
 		if (s.rDown && !s.charging && now - s.rDownAt >= ArmourySpec.CHARGE_THRESHOLD_TICKS
 				&& TonyStark.abilityReady(p, spec.suit(), spec.chargedId())
-				&& IronManEnergy.energy(p, spec.suit()) >= spec.chargedEnergy()) {
+				&& IronManEnergy.energy(p, spec.suit()) >= spec.chargedEnergy()
+				&& (!com.projecthero.mod.ironman.suit.SuitParts.covers(spec.suit()) || com.projecthero.mod.ironman.suit.SuitParts.has(p, spec.suit(), com.projecthero.mod.ironman.suit.SuitParts.Need.HANDS))) {
 			s.charging = true;
 			s.chargeStart = now;
 			syncKey(p, spec.suit(), CHARGE_KEY, now);
@@ -897,7 +912,7 @@ public final class IronManArmoury {
 
 	/** A wheel pick (C2S, or the tests): equip {@code weapon} on V. False if not one of the worn suit's weapons. */
 	public static boolean selectWeapon(ServerPlayer p, String weapon) {
-		String worn = IronManArmor.wornSuitId(p);
+		String worn = com.projecthero.mod.ironman.suit.SuitParts.suitId(p);
 		ArmourySpec.Spec spec = ArmourySpec.of(worn);
 		if (spec == null || !spec.has(weapon)) {
 			return false;
@@ -974,6 +989,10 @@ public final class IronManArmoury {
 	private static void use(ServerPlayer p, ArmourySpec.Spec spec, S s, String w, boolean pressed) {
 		if (ExtremisArsenal.owns(w)) { // v0.18.11: the Mk XVI's own
 			ExtremisArsenal.key(p, w, pressed);
+			return;
+		}
+		if (EraFourHold.heldWeapon(w)) { // the Mk XVII to XX: held or charged
+			EraFourHold.weaponKey(p, w, pressed);
 			return;
 		}
 		IronManSuit suit = suit(spec);
@@ -1256,7 +1275,7 @@ public final class IronManArmoury {
 
 	/** One round from a shoulder: a hitscan tracer with spread, {@link ArmourySpec#MINIGUN_DAMAGE} to the first thing on it. Public for the tests. */
 	public static LivingEntity minigunRound(ServerPlayer p, boolean left) {
-		ArmourySpec.Spec worn = ArmourySpec.of(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		ArmourySpec.Spec worn = ArmourySpec.of(com.projecthero.mod.ironman.suit.SuitParts.suitId(p));
 		Vec3 from = minigunMuzzle(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), ArmourySpec.MINIGUN_RANGE).normalize();
 		double r = Math.toRadians(ArmourySpec.MINIGUN_SPREAD_DEG);
@@ -1787,10 +1806,10 @@ public final class IronManArmoury {
 			endTap(p, spec, s, false);
 		}
 		s.wheelDownAt = -1L;
-		if (!spec.suit().equals(IronManArmor.wornSuitId(p)) && s.tapStart != 0L) {
+		if (!spec.suit().equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p)) && s.tapStart != 0L) {
 			endTap(p, spec, s, false);
 		}
-		if (!spec.suit().equals(IronManArmor.wornSuitId(p)) || !p.isAlive()) {
+		if (!spec.suit().equals(com.projecthero.mod.ironman.suit.SuitParts.suitId(p)) || !p.isAlive()) {
 			EraOneMk4Moves.tickTractorForSuit(p, spec.suit(), false);
 		}
 	}

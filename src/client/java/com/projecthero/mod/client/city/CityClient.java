@@ -22,6 +22,8 @@ public final class CityClient {
 		// v0.18.11 City v2 part 4: the City Table and the Crime Board
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.TYPE, (p, ctx) -> CityOfficeScreen.show(p));
 		ClientPlayNetworking.registerGlobalReceiver(CityOfficePayload.Map.TYPE, (p, ctx) -> CityMapTexture.accept(p));
+		MetroClient.initialize(); // the trains
+		CarClient.initialize(); // and the cars
 		CityShiftHud.initialize(); // part 5: jobs for players
 		CityAlertHud.initialize(); // part 7: supervillain attacks
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.city.jobs.JobPayloads.Board.TYPE, (p, ctx) -> JobBoardScreen.show(p));

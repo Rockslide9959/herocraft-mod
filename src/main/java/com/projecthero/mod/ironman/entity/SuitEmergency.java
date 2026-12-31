@@ -122,8 +122,10 @@ public final class SuitEmergency {
 
 		@Override
 		public boolean go(ServerPlayer p, IronManSentryEntity s) {
-			s.callTo(p, cost(p, s.blockPosition()));
-			s.forEmergency(p);
+			if (!com.projecthero.mod.ironman.suit.MicroRepeaterCall.plates(p, s)) {
+				s.callTo(p, cost(p, s.blockPosition()));
+				s.forEmergency(p);
+			}
 			return true;
 		}
 
@@ -176,7 +178,7 @@ public final class SuitEmergency {
 		if (level.isPositionEntityTicking(c.pos())) {
 			IronManSentryEntity s = LegionCalls.offRack(p, level, c.pos(), c.suitId(), EraThree.callCost(Math.sqrt(c.pos().distSqr(p.blockPosition()))));
 			CALLS.remove(p.getUUID());
-			if (s != null) {
+			if (s != null && !com.projecthero.mod.ironman.suit.MicroRepeaterCall.plates(p, s)) {
 				s.callTo(p, 0f);
 				s.forEmergency(p);
 			}
