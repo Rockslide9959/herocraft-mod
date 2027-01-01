@@ -111,22 +111,23 @@ public final class IronManVisorHud {
 		int botC = 1, botE = Math.max(12, sh / 8);
 		for (int x = 0; x < sw; x += 2) {
 			float t = Math.abs((x + 1 - cx) / cx);
-			if (t > grown * 1.02f) {
+			float there = HudFlyIn.rimAt(t);
+			if (there <= 0f) {
 				continue;
 			}
 			float k = (float) Math.pow(Math.min(1f, t), 2.4);
 			int dTop = Math.round(topC + (topE - topC) * k);
 			int dBot = Math.round(botC + (botE - botC) * k);
-			int edgeA = Math.round(0x40 + 0x80 * k); // darker toward the corners
+			int edgeA = Math.round((0x40 + 0x80 * k) * there); // darker toward the corners
 			if (solid) {
-				int band = Math.round(255 * (0.25f + 0.5f * k)) << 24 | 0x020A12;
+				int band = Math.round(255 * (0.25f + 0.5f * k) * there) << 24 | 0x020A12;
 				g.fill(x, 0, x + 2, dTop, band);
 				g.fill(x, sh - dBot, x + 2, sh, band);
 			} else {
-				g.fillGradient(x, 0, x + 2, dTop, (edgeA << 24) | 0x020A12, 0x28020A12);
-				g.fillGradient(x, sh - dBot, x + 2, sh, 0x28020A12, (edgeA << 24) | 0x020A12);
+				g.fillGradient(x, 0, x + 2, dTop, (edgeA << 24) | 0x020A12, IronManGui.alpha(0x28020A12, there));
+				g.fillGradient(x, sh - dBot, x + 2, sh, IronManGui.alpha(0x28020A12, there), (edgeA << 24) | 0x020A12);
 			}
-			float rimA = 0.20f + 0.50f * k;
+			float rimA = (0.20f + 0.50f * k) * there;
 			g.fill(x, dTop, x + 2, dTop + 1, IronManGui.alpha(rim, rimA));
 			g.fill(x, sh - dBot - 1, x + 2, sh - dBot, IronManGui.alpha(rim, rimA * 0.8f));
 		}
@@ -134,15 +135,13 @@ public final class IronManVisorHud {
 		int bow = Math.max(4, sw / 80);
 		for (int y = 0; y < sh; y += 2) {
 			float t = (y + 1 - cy) / cy;
-			if (Math.abs(t) > grown) {
-				continue;
-			}
+			float there = HudFlyIn.rimAt(Math.abs(t));
 			int x = 3 + Math.round(bow * (1f - t * t));
-			int c = IronManGui.alpha(rim, (blinkRed ? 0.6f : 0.42f) * (1f - t * t * t * t));
+			int c = IronManGui.alpha(rim, (blinkRed ? 0.6f : 0.42f) * there * (1f - t * t * t * t));
 			g.fill(x, y, x + 1, y + 2, c);
 			g.fill(sw - 1 - x, y, sw - x, y + 2, c);
 			// a second, fainter arc just inside it
-			int c2 = IronManGui.alpha(rim, 0.16f * (1f - t * t));
+			int c2 = IronManGui.alpha(rim, 0.16f * there * (1f - t * t));
 			g.fill(x + 3, y, x + 4, y + 2, c2);
 			g.fill(sw - 4 - x, y, sw - 3 - x, y + 2, c2);
 		}

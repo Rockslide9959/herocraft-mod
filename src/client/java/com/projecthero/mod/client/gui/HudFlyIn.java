@@ -298,6 +298,11 @@ public final class HudFlyIn {
 		return drawing ? ease((now - RIM) / RIM_FOR) : 1f;
 	}
 
+	/** How strongly the visor's rim shows {@code t} (0..1) out from the middle: it grows with a soft end. */
+	static float rimAt(float t) {
+		return drawing ? clamp((rim() * 1.2f - t) / 0.2f) : 1f;
+	}
+
 	// ------------------------------------------------------------------ the HUD's own parts
 
 	/** How full a bar of the part being drawn is, of what it will show. */
@@ -434,9 +439,9 @@ public final class HudFlyIn {
 			return;
 		}
 		int sw = g.guiWidth(), sh = g.guiHeight();
-		float dim = 0.45f * (1f - smooth((now - 1.5f) / 0.9f));
+		float dim = 0.55f * (1f - smooth((now - 1.5f) / 0.9f));
 		if (dim > 0.01f) {
-			g.fill(0, 0, sw, sh, (int) (255 * dim) << 24 | 0x02060C);
+			g.fill(0, 0, sw, sh, (int) (255 * dim) << 24 | 0x020A18);
 		}
 		if (now >= OPENS + OPEN_FOR) {
 			return;
@@ -513,9 +518,9 @@ public final class HudFlyIn {
 		for (int q = 2; q >= 0; q--) { // (q: where it was a moment ago, fainter)
 			float ghost = q == 0 ? 1f : 0.28f / q, back = q * 0.035f;
 			// the inner ring with its four marks
-			float t = (now - back - 0.78f) / 0.5f;
+			float t = (now - back - 0.78f) / 0.65f;
 			if (t > 0f && (q == 0 || t < 1f)) {
-				float e = back(t), r = unit * (float) Math.pow(7f, 1f - e), c = a * ghost * clamp(t * 2f);
+				float e = back(t), r = unit * (float) Math.pow(7f, 1f - e), c = a * ghost * clamp(t * 5f);
 				ring(vc, m, cx, cy, 17f * r, 0.9f * unit, 0f, Mth.TWO_PI, IronManGui.alpha(light, 0.8f * c));
 				for (int i = 0; i < 4; i++) {
 					ring(vc, m, cx, cy, 13f * r, 2.4f * unit, i * Mth.HALF_PI - 0.09f + (1f - e) * 2f, 0.18f, IronManGui.alpha(0xFFFFFFFF, 0.9f * c));
@@ -523,18 +528,24 @@ public final class HudFlyIn {
 			}
 			// six heavy pieces, one after another, against the clock
 			for (int i = 0; i < 6; i++) {
-				t = (now - back - RINGS - i * 0.05f) / 0.48f;
+				t = (now - back - RINGS - i * 0.05f) / 0.65f;
 				if (t > 0f && (q == 0 || t < 1f)) {
-					float e = back(t), r = unit * (float) Math.pow(8f, 1f - e);
+					float e = back(t), r = unit * (float) Math.pow(8f, 1f - e), c = a * ghost * clamp(t * 5f);
+					if (i % 3 == 0 && q == 0) { // its light round it
+						ring(vc, m, cx, cy, 30f * r, 11f * unit * (1f + 2f * (1f - e)), i * Mth.TWO_PI / 6f - spin - (1f - e) * 2.6f - 0.06f, 0.92f, IronManGui.alpha(light, 0.18f * c));
+					}
 					ring(vc, m, cx, cy, (i % 3 == 0 ? 30f : 31f) * r, (i % 3 == 0 ? 5f : 2.2f) * unit * (1f + 2f * (1f - e)), i * Mth.TWO_PI / 6f - spin - (1f - e) * 2.6f, 0.8f,
-							IronManGui.alpha(light, (i % 3 == 0 ? 0.75f : 0.5f) * a * ghost * clamp(t * 2f)));
+							IronManGui.alpha(light, (i % 3 == 0 ? 0.85f : 0.6f) * c));
 				}
 			}
 			// the large arc: a heavy piece pulling a thin line round
-			t = (now - back - 1.05f) / 0.65f;
+			t = (now - back - 1.05f) / 0.8f;
 			if (t > 0f && (q == 0 || t < 1f)) {
-				float e = back(t), r = unit * (float) Math.pow(3f, 1f - e), at = -0.9f - (1f - e) * 4.2f + spin * 0.6f, c = a * ghost * clamp(t * 2f);
-				ring(vc, m, cx, cy, 49f * r, 5f * unit, at, 1.15f, IronManGui.alpha(light, 0.7f * c));
+				float e = back(t), r = unit * (float) Math.pow(3f, 1f - e), at = -0.9f - (1f - e) * 4.2f + spin * 0.6f, c = a * ghost * clamp(t * 5f);
+				if (q == 0) {
+					ring(vc, m, cx, cy, 49f * r, 12f * unit, at - 0.04f, 1.23f, IronManGui.alpha(light, 0.18f * c));
+				}
+				ring(vc, m, cx, cy, 49f * r, 5f * unit, at, 1.15f, IronManGui.alpha(light, 0.8f * c));
 				ring(vc, m, cx, cy, 49f * r, 1f * unit, at - 3.4f * e * (1f - fold), 3.4f * e * (1f - fold), IronManGui.alpha(light, 0.6f * c));
 			}
 		}
@@ -580,8 +591,8 @@ public final class HudFlyIn {
 				quad(vc, m, x, y, x - side * len, y, x - side * len, y + 1f, x, y + 1f, c);
 			}
 			float there = smooth((now - SCALES - 0.15f) / 0.9f), fade = clamp((now - SCALES) / 0.2f) * (1f - clamp((now - SCALES_OFF) / 0.25f));
-			float y = top + step * (side < 0 ? 20f - 10f * there : 10f * there) + 0.5f, px = x - side * 12f;
-			quad(vc, m, px, y, px - side * 5f, y - 3f, px - side * 5f, y + 3f, px, y, IronManGui.alpha(light, 0.9f * fade));
+			float y = top + step * (side < 0 ? 20f - 10f * there : 10f * there) + 0.5f, px = x + side * 3f;
+			quad(vc, m, px, y, px + side * 5f, y - 3f, px + side * 5f, y + 3f, px, y, IronManGui.alpha(light, 0.9f * fade));
 			if (fade > 0.15f) {
 				for (int i = 0; i <= 20; i += 5) {
 					if (now < SCALES + Math.abs(i - 10) * 0.03f + 0.15f || i == 10) {
@@ -631,7 +642,7 @@ public final class HudFlyIn {
 
 	private static void frame(GuiGraphics g, VertexConsumer vc, Matrix4f m, int x, int y, int w, int h, float k, float a, int accent, int wash, float blank, boolean whole) {
 		float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f, hx = x + w / 2f, hy = y + h / 2f;
-		float near = (float) Math.pow(3.2f, k), out = (1f - 0.8f * k) * near, yaw = (hx < cx ? -1f : 1f) * 1.25f * k;
+		float near = (float) Math.pow(3.2f, k), out = 1f - (k < 0f ? 0.3f : 0.9f) * k, yaw = (hx < cx ? -1f : 1f) * 1.25f * k;
 		float[] at = { cx + (hx - cx) * out, cy + (hy - cy) * out, near, Mth.cos(yaw), Mth.sin(yaw), g.guiWidth() * 0.7f, w / 2f, h / 2f };
 		float[] c = new float[8];
 		for (int i = 0; i < 4; i++) {

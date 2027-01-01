@@ -291,7 +291,7 @@ blown up, tilted and trailed: gone. Now every real part is drawn in its own plac
   of little dials along the bottom; 0:11 scales at the sides; from inside (0:12.5) a ring larger than the screen shrinks onto what he looks at.
 - Order here (seconds): dark 0, goggle line .08, the view opens inside it .32-.75, rings .72, rim .95, side scales 1.05, heading strip 1.35, frames
   1.3 / 1.5 (landed .6 later), figure 1.9, bars 2.1 + .12 each (filling, numbers counting up), keys 2.2 + .08 each, parts / notes 2.4, the rings fold
-  into the reticle 2.3-2.75, pills 2.45, meters and target card 2.6, scales gone 2.65-3.1; over at 3.3. The view is a little dark until 2.4.
+  into the reticle 2.3-2.75, pills 2.45, meters and target card 2.6, scales gone 2.65-3.1; over at 3.3. The view is darker (55%) until 1.5, clear at 2.4. `scratchpad/v01812/iron_hud/preview.js` draws all of this outside the game with the same numbers: change both.
 - `lids` (black, goggle line, the dimming; first person only), `stage` (rings, scales; the Mark I has only rings), `panel` (the perspective frames of the
   figure and the bars, with the bars' backing) exist only while it plays. `piece(g, kind, i, box, atOnce, draw)` uncovers what `draw` draws, by kind
   (`Way`), and just runs it when nothing plays. **A new part of the HUD goes through `piece`**; the box must hold all of it (WIPE cuts at the box), and
