@@ -1,0 +1,11 @@
+// The given finished jar (-Prealjar=) in a real (not dev) game with the mods in build/realgame/mods: see run.sh
+allprojects { p -> p.afterEvaluate {
+	def type = p.buildscript.classLoader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')
+	def dir = p.file('build/realgame/run')
+	p.tasks.register('realGame', type) {
+		mods.setFrom(p.files(p.findProperty('realjar')), p.fileTree(p.file('build/realgame/mods')) { include '*.jar' })
+		runDir.set(dir)
+		jvmArgs.addAll('-Xmx4G')
+		programArgs.addAll('--width', '854', '--height', '480')
+	}
+} }

@@ -107,7 +107,7 @@ public final class UniquePowers {
 
 	/** The powers this rule restricts, for the command's suggestions and error text. */
 	public static List<String> trackedKeys() {
-		return PowerGrants.HERO_TIER_KEYS.stream().filter(UniquePowers::isTracked).toList();
+		return PowerGrants.HERO_TIER_KEYS.stream().filter(k -> isTracked(k) && !ReleaseGate.hidesHero(k)).toList(); // v0.18.11: ReleaseGate
 	}
 
 	/**
@@ -305,7 +305,7 @@ public final class UniquePowers {
 				.append(Component.literal("  (/gamerule " + RULE_NAME + ")").withStyle(ChatFormatting.DARK_GRAY)), false);
 		int n = 0;
 		for (Map.Entry<String, java.util.LinkedHashMap<UUID, String>> e : UniquePowersData.get(server).all().entrySet()) {
-			if (!isTracked(e.getKey())) {
+			if (!isTracked(e.getKey()) || ReleaseGate.hidesHero(e.getKey())) {
 				continue; // v0.18.7: an exempt power (the Symbiote) is never shown as claimed
 			}
 			List<String> names = new ArrayList<>();
@@ -326,7 +326,7 @@ public final class UniquePowers {
 
 	private static int releaseCommand(CommandContext<CommandSourceStack> c) {
 		String key = StringArgumentType.getString(c, "power");
-		if (!isTracked(key)) {
+		if (!isTracked(key) || ReleaseGate.hidesHero(key)) {
 			c.getSource().sendFailure(Component.literal(EXEMPT.contains(key) ? key + " is never unique: any number of players may hold it"
 					: "Unknown hero power (" + String.join(", ", trackedKeys()) + ")"));
 			return 0;

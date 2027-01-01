@@ -437,6 +437,9 @@ public final class Asta {
 	}
 
 	public static void revoke(ServerPlayer player) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			return; // v0.18.11: held back -- a sleeping power's save is never wiped
+		}
 		clearTransient(player);
 		save(player, new AstaState());
 		reconcile(player);
@@ -465,6 +468,14 @@ public final class Asta {
 	}
 
 	public static void onPlayerJoin(ServerPlayer player) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			// v0.18.11: held back -- a flight saved in the air must not stay as free flight (the saved state is only read)
+			AstaState saved = player.getAttachedOrElse(AstaAttachments.STATE, null);
+			if (saved != null && saved.hasPower && saved.flying) {
+				PowerToggles.dropSavedFlight(player);
+			}
+			return;
+		}
 		if (hasPower(player)) {
 			clearTransient(player);
 			reconcile(player);
@@ -594,7 +605,7 @@ public final class Asta {
 
 	/** In the sphere right now (the moves, the wheel and harm all wait). */
 	public static boolean orbing(Player player) {
-		AstaState s = player.getAttachedOrElse(AstaAttachments.STATE, null);
+		AstaState s = peek(player); // v0.18.11: through peek, so a held-back Asta is never stuck in the orb
 		return s != null && s.hasPower && s.orbForm >= 0;
 	}
 
@@ -872,7 +883,21 @@ public final class Asta {
 
 	// ---------------------------------------------------------------- the tick
 
+	/**
+	 * v0.18.11: Asta is held back (ReleaseGate). Nothing of his stays on: no anti-magic sword in the inventory (they are his grimoire's;
+	 * {@link #auditSword} draws it again when the power wakes up). The saved state is not touched.
+	 */
+	private static void sleep(ServerPlayer player) {
+		if (player.tickCount % 20 == 0 && swordCount(player) > 0) {
+			removeSwords(player, null);
+		}
+	}
+
 	public static void tick(ServerPlayer player) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			sleep(player);
+			return;
+		}
 		AstaState s = peek(player);
 		if (s == null || !s.hasPower) {
 			return;

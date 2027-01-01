@@ -7,12 +7,25 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.adamwarlock.AdamWarlock;
 import com.projecthero.mod.arthur.Arthur;
 import com.projecthero.mod.arthur.ArthurItems;
+import com.projecthero.mod.asta.Asta;
+import com.projecthero.mod.asta.AstaForm;
+import com.projecthero.mod.asta.AstaGrimoire;
+import com.projecthero.mod.asta.AstaItems;
+import com.projecthero.mod.asta.data.AstaAttachments;
+import com.projecthero.mod.asta.data.AstaState;
 import com.projecthero.mod.dinocharge.Energem;
 import com.projecthero.mod.dinocharge.Rangers;
 import com.projecthero.mod.dinocharge.temple.DinoTempleStructure;
 import com.projecthero.mod.gambit.Gambit;
+import com.projecthero.mod.hero.HeroTiers;
+import com.projecthero.mod.hero.PowerGrants;
 import com.projecthero.mod.hero.ReleaseGate;
 import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.luffy.Luffy;
+import com.projecthero.mod.luffy.LuffyGear;
+import com.projecthero.mod.luffy.LuffyItems;
+import com.projecthero.mod.luffy.data.LuffyAttachments;
+import com.projecthero.mod.luffy.data.LuffyState;
 import com.projecthero.mod.mutant.Mutants;
 import com.projecthero.mod.rogue.Rogue;
 
@@ -24,6 +37,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
@@ -32,7 +46,7 @@ import net.minecraft.world.level.GameType;
  * Arthur Pendragon and the five Dino Charge Rangers, held back by {@link ReleaseGate} in v0.18.2-v0.18.6, are reachable in every
  * install. Each check forces the gate OFF (a public install: no {@code config/projecthero-preview.txt}, not the dev environment)
  * within one synchronous block and asserts the five can still be granted, rolled by the X-Gene, crafted, found in the world, the
- * Guidebook, the creative tab and JEI. Since 2026-12-25 nothing at all is held back ({@code nothingIsHeldBack}).
+ * Guidebook, the creative tab and JEI. Since 2027-01-01 only Asta and Luffy are held back ({@code onlyAstaAndLuffyAreHeldBack}).
  */
 public class ReleaseGateGameTests implements FabricGameTest {
 	private static final List<String> SHIPPED = List.of("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger",
@@ -70,8 +84,9 @@ public class ReleaseGateGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void shippedPowersAreGrantableWithoutThePreviewFile(GameTestHelper helper) {
-		// 2026-12-25: nothing is held back (nothingIsHeldBack)
-		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.isEmpty(), "no power is held back: " + ReleaseGate.HELD_HERO_KEYS);
+		for (String k : SHIPPED) {
+			helper.assertFalse(ReleaseGate.HELD_HERO_KEYS.contains(k), k + " is not held back: " + ReleaseGate.HELD_HERO_KEYS);
+		}
 		for (String k : List.of("projecthero.guide.rogue", "projecthero.guide.gambit", "projecthero.guide.adam_warlock", "projecthero.guide.arthur",
 				"projecthero.guide.dino_charge")) {
 			helper.assertFalse(ReleaseGate.HELD_GUIDE_KEYS.contains(k), k + " is not held back: " + ReleaseGate.HELD_GUIDE_KEYS);
@@ -149,8 +164,9 @@ public class ReleaseGateGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void shippedItemsStayInJeiAndTheCreativeTabs(GameTestHelper helper) {
-		// 2026-12-25: every gate-able power's items (Asta's and Luffy's too) are public
-		List<ItemStack> items = ReleaseGate.gatedItems();
+		// every gate-able power's items are public, except Asta's and Luffy's (2027-01-01, astaAndLuffyShowNowhereInAPublicInstall)
+		List<ItemStack> items = new ArrayList<>(ReleaseGate.gatedItems());
+		items.removeIf(s -> s.is(AstaItems.FIVE_LEAF_GRIMOIRE) || s.is(AstaItems.GRIMOIRE_ALTAR_ITEM) || AstaItems.isSword(s) || s.is(LuffyItems.GUM_GUM_FRUIT));
 		helper.assertTrue(items.stream().anyMatch(s -> s.is(ArthurItems.EXCALIBUR)), "Excalibur is one of the five's items");
 		helper.assertTrue(items.stream().anyMatch(s -> s.is(com.projecthero.mod.dinocharge.DinoChargeItems.RED_ENERGEM)), "so are the Energems");
 		ServerLevel level = helper.getLevel();
@@ -158,9 +174,10 @@ public class ReleaseGateGameTests implements FabricGameTest {
 				level.registryAccess());
 		ReleaseGate.forceForTests(false);
 		try {
-			helper.assertTrue(ReleaseGate.hiddenItems().isEmpty(), "with the gate off, JEI hides nothing");
+			List<ItemStack> hidden = ReleaseGate.hiddenItems();
 			List<ItemStack> shown = tabContents(params);
 			for (ItemStack it : items) {
+				helper.assertTrue(hidden.stream().noneMatch(s -> s.is(it.getItem())), it.getItem() + " stays in JEI with the gate off");
 				helper.assertTrue(shown.stream().anyMatch(s -> s.is(it.getItem())), it.getItem() + " is in a creative tab with the gate off");
 			}
 		} finally {
@@ -171,8 +188,8 @@ public class ReleaseGateGameTests implements FabricGameTest {
 	}
 
 	/**
-	 * 2026-12-25 (user: "make sure nothing is held back but dont release the update yet please"): Doctor Doom, the Viltrumites,
-	 * Asta and Luffy were held back (v0.18.7 / v0.18.8) and are public now. With the gate off (a public install) the features don't
+	 * 2026-12-25 (user: "make sure nothing is held back but dont release the update yet please"): Doctor Doom and the Viltrumites
+	 * were held back (v0.18.7) and are public now. With the gate off (a public install) the features don't
 	 * hide, Viltrum is in the sky, nothing leaves JEI or the creative tabs and every chapter shows.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -204,46 +221,154 @@ public class ReleaseGateGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** 2026-12-25: Asta and Luffy are public again; a player whose power slept while they were held has it back as it was. */
+	/**
+	 * 2027-01-01 (user: "Release the update but dont include asta and luffy in the update please"): in a public install both are out of
+	 * reach, and a player who already has either power has it sleeping with the save untouched, however an admin command or his own
+	 * join, tick and death treat him. With the gate open again it is back as it was.
+	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void astaAndLuffyAreBack(GameTestHelper helper) {
+	public void astaAndLuffySleepInAPublicInstall(GameTestHelper helper) {
 		ServerPlayer asta = player(helper);
-		com.projecthero.mod.asta.data.AstaState as = new com.projecthero.mod.asta.data.AstaState();
+		AstaState as = new AstaState();
 		as.hasPower = true;
-		asta.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, as);
+		as.form = AstaForm.DEVIL_UNION.ordinal();
+		as.orbForm = AstaForm.BLACK_FULL.ordinal();
+		as.orbAt = 1L;
+		as.flying = true;
+		as.kills = 77;
+		asta.setAttached(AstaAttachments.STATE, as);
+		asta.getInventory().setItem(3, new ItemStack(AstaItems.DEMON_SLAYER));
 		ServerPlayer luffy = player(helper);
-		com.projecthero.mod.luffy.data.LuffyState ls = new com.projecthero.mod.luffy.data.LuffyState();
+		LuffyState ls = new LuffyState();
 		ls.hasPower = true;
 		ls.ateFruit = true;
-		luffy.setAttached(com.projecthero.mod.luffy.data.LuffyAttachments.STATE, ls);
+		ls.gear3 = true;
+		ls.flying = true;
+		ls.gear = LuffyGear.GEAR5.ordinal();
+		luffy.setAttached(LuffyAttachments.STATE, ls);
+		ServerPlayer fresh = player(helper);
 		ReleaseGate.forceForTests(false);
 		try {
-			helper.assertFalse(ReleaseGate.hidesHero("asta") || ReleaseGate.hidesHero("luffy"), "neither hides with the gate off");
-			helper.assertTrue(com.projecthero.mod.asta.Asta.hasPower(asta) && com.projecthero.mod.luffy.Luffy.hasPower(luffy),
-					"both powers are awake in a public install, as they were");
-			helper.assertFalse("message.projecthero.release_gate.held".equals(com.projecthero.mod.asta.AstaGrimoire.refusal(player(helper))),
-					"the grimoire isn't shut by the gate");
-			helper.assertTrue(ReleaseGate.hiddenItems().isEmpty(), "JEI hides no power's items");
-			helper.assertFalse(HeroPackGuide.hidden(HeroPackGuide.astaChapterIndex()) || HeroPackGuide.hidden(HeroPackGuide.luffyChapterIndex()),
-					"both chapters show");
+			helper.assertTrue(ReleaseGate.hidesHero("asta") && ReleaseGate.hidesHero("luffy"), "both are held back with the gate off");
+			// asleep: no power, no form, no orb, no flight, no pose or HUD (they all ask peek)
+			helper.assertTrue(Asta.peek(asta) == null && !Asta.hasPower(asta) && Asta.form(asta) == AstaForm.BASE && !Asta.orbing(asta)
+					&& !Asta.isFlying(asta), "Asta sleeps: no form, no orb, no flight");
+			helper.assertTrue(Luffy.peek(luffy) == null && !Luffy.hasPower(luffy) && Luffy.gear(luffy) == LuffyGear.BASE && !Luffy.flying(luffy),
+					"Luffy sleeps: no Gear, no flight");
+			helper.assertFalse(HeroTiers.holdsHero(asta, "asta") || HeroTiers.holdsHero(luffy, "luffy"), "neither counts as a held power");
+			// a flight saved in the air doesn't stay as free flight
+			for (ServerPlayer p : List.of(asta, luffy)) {
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+			}
+			Asta.onPlayerJoin(asta);
+			Luffy.onJoin(luffy);
+			helper.assertFalse(asta.getAbilities().mayfly || asta.getAbilities().flying || luffy.getAbilities().mayfly || luffy.getAbilities().flying,
+					"the saved flight is gone after joining");
+			// his sword goes back into the grimoire
+			asta.tickCount = 20;
+			Asta.tick(asta);
+			Luffy.tick(luffy);
+			helper.assertTrue(Asta.swordCount(asta) == 0, "no anti-magic sword stays in his inventory");
+			// death, an admin's remove: the save stays
+			Asta.onPlayerRespawn(asta);
+			Luffy.onRespawn(luffy);
+			Asta.revoke(asta);
+			Luffy.revoke(luffy);
+			helper.assertTrue(asta.getAttachedOrElse(AstaAttachments.STATE, null) == as && as.hasPower && as.kills == 77 && as.flying
+					&& as.form == AstaForm.DEVIL_UNION.ordinal(), "Asta's save is untouched");
+			helper.assertTrue(luffy.getAttachedOrElse(LuffyAttachments.STATE, null) == ls && ls.hasPower && ls.gear3 && ls.flying
+					&& ls.gear == LuffyGear.GEAR5.ordinal(), "Luffy's save is untouched");
+			// no way in for anyone else
+			helper.assertFalse(Asta.grant(fresh) || Luffy.grant(fresh), "the grants refuse");
+			helper.assertFalse(PowerGrants.grantHero(fresh, "asta").ok() || PowerGrants.grantHero(fresh, "luffy").ok(), "so do the command's and the serums'");
+			helper.assertTrue("message.projecthero.release_gate.held".equals(AstaGrimoire.refusal(fresh)), "the grimoire stays shut");
+			LuffyItems.eat(fresh);
+			helper.assertFalse(Asta.hasPower(fresh) || Luffy.hasPower(fresh) || Luffy.state(fresh).ateFruit, "the fruit does nothing");
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}
-		asta.removeAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE);
-		luffy.removeAttached(com.projecthero.mod.luffy.data.LuffyAttachments.STATE);
+		helper.assertFalse(Asta.hasPower(fresh) || Luffy.hasPower(fresh), "nothing was granted behind the gate either");
+		helper.assertTrue(Asta.hasPower(asta) && Asta.form(asta) == AstaForm.DEVIL_UNION && Luffy.hasPower(luffy) && Luffy.gear(luffy) == LuffyGear.GEAR5,
+				"with the gate open both wake up as they were");
+		asta.removeAttached(AstaAttachments.STATE);
+		luffy.removeAttached(LuffyAttachments.STATE);
+		helper.succeed();
+	}
+
+	/** 2027-01-01: nobody reads about Asta or Luffy in a public install: items, JEI, the Guidebook, search, Rebalance, commands. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void astaAndLuffyShowNowhereInAPublicInstall(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		CreativeModeTab.ItemDisplayParameters params = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true,
+				level.registryAccess());
+		List<Item> theirs = List.of(AstaItems.FIVE_LEAF_GRIMOIRE, AstaItems.GRIMOIRE_ALTAR_ITEM, AstaItems.DEMON_SLAYER, AstaItems.DEMON_DWELLER,
+				AstaItems.DEMON_DESTROYER, AstaItems.DEMON_SLAYER_KATANA, LuffyItems.GUM_GUM_FRUIT);
+		var commands = level.getServer().getCommands().getDispatcher();
+		var source = level.getServer().createCommandSourceStack().withPermission(4);
+		int[] open = HeroPackGuide.rebalanceProgress();
+		ReleaseGate.forceForTests(false);
+		try {
+			List<ItemStack> shown = tabContents(params);
+			List<ItemStack> jei = ReleaseGate.hiddenItems();
+			for (Item it : theirs) {
+				helper.assertTrue(shown.stream().noneMatch(s -> s.is(it)), it + " is in no creative tab");
+				helper.assertTrue(jei.stream().anyMatch(s -> s.is(it)), it + " is taken out of JEI");
+			}
+			helper.assertTrue(jei.size() == theirs.size(), "JEI hides nothing else: " + jei);
+			for (int ch : new int[] { HeroPackGuide.astaChapterIndex(), HeroPackGuide.luffyChapterIndex() }) {
+				helper.assertTrue(HeroPackGuide.hidden(ch), "chapter " + ch + " is hidden");
+				for (HeroPackGuide.Category c : HeroPackGuide.Category.values()) {
+					for (HeroPackGuide.IndexEntry e : HeroPackGuide.categoryEntries(c)) {
+						helper.assertTrue(e.isHeading() || e.chapterIndex() != ch, "chapter " + ch + " is on no category page");
+					}
+				}
+				for (String q : List.of("asta", "luffy", "gum-gum", HeroPackGuide.chapters().get(ch).title().getString())) {
+					helper.assertTrue(HeroPackGuide.search(q).stream().noneMatch(h -> h.chapter() == ch), "searching \"" + q + "\" doesn't find it");
+				}
+			}
+			// only these two chapters are hidden by the gate
+			for (int ch = 0; ch < HeroPackGuide.chapters().size(); ch++) {
+				helper.assertTrue(HeroPackGuide.heldBack(ch) == (ch == HeroPackGuide.astaChapterIndex() || ch == HeroPackGuide.luffyChapterIndex()),
+						"only Asta's and Luffy's chapters are held back: " + ch);
+			}
+			int[] shut = HeroPackGuide.rebalanceProgress();
+			helper.assertTrue(shut[2] == open[2] - 2, "the Rebalance list is two powers shorter: " + open[2] + " -> " + shut[2]);
+			for (String name : List.of("asta", "luffy")) {
+				for (String typed : List.of("projecthero power grant ", "projecthero power stack ", "projecthero power remove ",
+						"projecthero uniquepowers release ")) {
+					var hints = commands.getCompletionSuggestions(commands.parse(typed, source)).join().getList();
+					helper.assertTrue(!hints.isEmpty() && hints.stream().noneMatch(s -> s.getText().equals(name)), "/" + typed + "doesn't suggest " + name);
+				}
+				// the tune tools are fixed words: a player is only sent the ones he may use
+				var tune = commands.findNode(List.of("projecthero", "power", "tune"));
+				helper.assertTrue(tune.getChild(name) != null && !tune.getChild(name).canUse(source) && tune.getChild("arthur").canUse(source),
+						"/projecthero power tune " + name + " is sent to nobody, the others are");
+				var parsed = commands.parse("projecthero power tune " + name + " cooldowns", source);
+				helper.assertTrue(parsed.getReader().canRead(), "/projecthero power tune " + name + " is no command");
+			}
+			var places = commands.getCompletionSuggestions(commands.parse("projecthero locate ", source)).join().getList();
+			helper.assertTrue(!places.isEmpty() && places.stream().noneMatch(s -> s.getText().contains("grimoire")), "/projecthero locate doesn't know the tower");
+			var grants = commands.getCompletionSuggestions(commands.parse("projecthero power grant ", source)).join().getList().stream().map(s -> s.getText()).toList();
+			helper.assertTrue(grants.containsAll(SHIPPED), "everyone else is still suggested: " + grants);
+		} finally {
+			ReleaseGate.forceForTests(null);
+			tabContents(params);
+		}
 		helper.succeed();
 	}
 
 	/**
-	 * 2026-12-25 (user: "make sure nothing is held back"): fails if anything is put behind the release gate again -- a held power,
-	 * feature or chapter, or any data file (recipes, advancements, loot, worldgen, tags) with the {@code preview_enabled} condition.
-	 * To hold something back on purpose later, change this test with it.
+	 * 2027-01-01 (user: "dont include asta and luffy in the update please"): exactly Asta and Luffy are behind the release gate. Fails
+	 * if another power, feature or chapter is held, or if any data file (recipes, advancements, loot, worldgen, tags) carries the
+	 * {@code preview_enabled} condition. To hold something else back (or to ship these two), change this test with it.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void nothingIsHeldBack(GameTestHelper helper) {
-		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.isEmpty(), "held powers: " + ReleaseGate.HELD_HERO_KEYS);
+	public void onlyAstaAndLuffyAreHeldBack(GameTestHelper helper) {
+		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.equals(java.util.Set.of("asta", "luffy")), "held powers: " + ReleaseGate.HELD_HERO_KEYS);
 		helper.assertTrue(ReleaseGate.HELD_FEATURES.isEmpty(), "held features: " + ReleaseGate.HELD_FEATURES);
-		helper.assertTrue(ReleaseGate.HELD_GUIDE_KEYS.isEmpty(), "held chapters: " + ReleaseGate.HELD_GUIDE_KEYS);
+		helper.assertTrue(ReleaseGate.HELD_GUIDE_KEYS.equals(java.util.Set.of("projecthero.guide.asta", "projecthero.guide.luffy")),
+				"held chapters: " + ReleaseGate.HELD_GUIDE_KEYS);
 		net.minecraft.server.packs.resources.ResourceManager rm = helper.getLevel().getServer().getResourceManager();
 		List<String> conditioned = new ArrayList<>();
 		int seen = 0;

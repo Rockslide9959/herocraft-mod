@@ -59,8 +59,6 @@ Works in single-player and on dedicated servers. Every power is a survival progr
 - Beast Boy
 - Titan Shifter
 - Saiyan
-- Asta (Black Clover)
-- Luffy (the Gum-Gum Fruit)
 - Arthur Pendragon
 - Undead (Undead Unluck)
 - Spin (Steel Ball Run)

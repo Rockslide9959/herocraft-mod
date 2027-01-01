@@ -61,6 +61,12 @@ import net.minecraft.world.item.ItemStack;
  * invasion run under their own rules in every world; the Iron Man Era III (Sentry Age) suits, Ant-Man and the Star Chart are
  * reachable everywhere. The gate itself stays, empty, so a future feature can be held back the same way: add its key here and the
  * condition to its recipes, and its call sites ({@link #hidesHero}, {@link #hidesFeature}, {@link #hidesGuideChapter}) still work.
+ *
+ * <p>v0.18.11 release (2027-01-01, user: "Release the update but dont include asta and luffy in the update please"): Asta and Luffy
+ * are held back again, and only those two ({@code ReleaseGateGameTests.onlyAstaAndLuffyAreHeldBack}). Everything the v0.18.8 gate
+ * shut is shut, plus what was added or missed since: their JEI info pages, the Grimoire Tower line of the Guidebook's loot chapter,
+ * the transformation orb, the admin remove command (it would have wiped a sleeping power's save), and the sword and the flight a
+ * sleeping Asta or Luffy could have kept ({@code Asta.sleep}, {@code PowerToggles.dropSavedFlight}).
  */
 public final class ReleaseGate {
 	/** The file in the config folder that turns the held-back features on (the test modpack has it). */
@@ -77,7 +83,7 @@ public final class ReleaseGate {
 	 * {@code hasPower} check, the HUD, the moves, the tick and the attributes treat him as powerless. The saved attachment is never
 	 * touched, so the power (mastery, forms, Gears) comes back exactly as it was once the gate lets it through again.
 	 */
-	public static final Set<String> HELD_HERO_KEYS = Set.of(); // 2026-12-25: Asta and Luffy are public again (they wake up as they were)
+	public static final Set<String> HELD_HERO_KEYS = Set.of("asta", "luffy"); // 2027-01-01: held back from the v0.18.11 release
 
 	/** Doctor Doom and his Doomsday Clock event (held back from the v0.18.7 release). */
 	public static final String DOCTOR_DOOM = "doctor_doom";
@@ -101,8 +107,8 @@ public final class ReleaseGate {
 	 */
 	public static final Set<String> HELD_FEATURES = Set.of(); // 2026-12-25: Doom, the Viltrumites, Ant-Man and the Sentry Age are public
 
-	/** The Guidebook chapters (title keys) held back: since v0.18.7 only Doctor Doom's and the Viltrumite invasion's. */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of(); // 2026-12-25: every chapter is public
+	/** The Guidebook chapters (title keys) held back: Asta's and Luffy's since 2027-01-01 (v0.18.11). */
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.asta", "projecthero.guide.luffy");
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same

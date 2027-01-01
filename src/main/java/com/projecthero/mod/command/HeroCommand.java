@@ -286,7 +286,7 @@ public final class HeroCommand {
 		Power power = heroKey ? null : resolve(c);
 		if (power == null && !heroKey) {
 			c.getSource().sendFailure(Component.literal("Unknown or disabled power (experimental key or "
-					+ String.join("/", SHOWN_HERO_KEYS) + ")"));
+					+ String.join("/", shownHeroKeys().toList()) + ")"));
 			return 0;
 		}
 		// v0.17.1: the Omnitrix lock -- refused before anything is wiped; "force" overrides (and takes the watch off)
@@ -472,6 +472,9 @@ public final class HeroCommand {
 
 	/** Tear one Hero-Tier power down; false for an unknown key. */
 	private static boolean revokeHeroTier(ServerPlayer target, String hero) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(hero)) {
+			return false; // v0.18.11: a held-back power is unknown here too
+		}
 		switch (hero) {
 			case "thor" -> com.projecthero.mod.power.ThorPowers.revokePower(target);
 			case "iron_man" -> TonyStark.revoke(target);

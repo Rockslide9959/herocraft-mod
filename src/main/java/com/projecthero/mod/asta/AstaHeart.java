@@ -189,10 +189,12 @@ public final class AstaHeart {
 	/** The Devil won (or he left): home at half health, retry later. */
 	public static void lose(ServerPlayer player) {
 		Session s = SESSIONS.remove(player.getUUID());
-		AstaState n = Asta.state(player).copy();
-		n.heartReadyAt = player.level().getGameTime() + AstaConfig.HEART_RETRY;
-		Asta.save(player, n);
-		player.displayClientMessage(Component.translatable("message.projecthero.asta.heart.lose").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), false);
+		if (!com.projecthero.mod.hero.ReleaseGate.hidesHero(Asta.KEY)) { // v0.18.11: held back -- he is only sent home, his save stays
+			AstaState n = Asta.state(player).copy();
+			n.heartReadyAt = player.level().getGameTime() + AstaConfig.HEART_RETRY;
+			Asta.save(player, n);
+			player.displayClientMessage(Component.translatable("message.projecthero.asta.heart.lose").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), false);
+		}
 		returnHome(player);
 		cleanup(player.getServer(), s);
 	}

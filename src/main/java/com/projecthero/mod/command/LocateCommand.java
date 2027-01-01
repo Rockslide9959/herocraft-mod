@@ -36,11 +36,16 @@ public final class LocateCommand {
 	private static final SuggestionProvider<CommandSourceStack> STRUCTURES = (ctx, builder) -> {
 		Registry<Structure> registry = ctx.getSource().getServer().registryAccess().registryOrThrow(Registries.STRUCTURE);
 		return SharedSuggestionProvider.suggest(registry.keySet().stream()
-				.filter(id -> id.getNamespace().equals(ProjectHeroMod.MOD_ID))
+				.filter(id -> id.getNamespace().equals(ProjectHeroMod.MOD_ID) && !held(id.getPath()))
 				.map(ResourceLocation::getPath), builder);
 	};
 
 	private LocateCommand() {
+	}
+
+	/** v0.18.11: the Lost Grimoire Tower doesn't generate while Asta is held back (ReleaseGate), so nobody can look for it either. */
+	private static boolean held(String path) {
+		return "grimoire_tower".equals(path) && com.projecthero.mod.hero.ReleaseGate.hidesHero("asta");
 	}
 
 	public static LiteralArgumentBuilder<CommandSourceStack> build() {
@@ -57,7 +62,7 @@ public final class LocateCommand {
 		Registry<Structure> registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
 		ResourceKey<Structure> key = ResourceKey.create(Registries.STRUCTURE, ProjectHeroMod.id(path));
 		var holder = registry.getHolder(key);
-		if (holder.isEmpty()) {
+		if (holder.isEmpty() || held(path)) {
 			source.sendFailure(Component.literal("Unknown Project Hero structure: " + path));
 			return 0;
 		}

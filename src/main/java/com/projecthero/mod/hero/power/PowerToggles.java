@@ -45,6 +45,17 @@ public final class PowerToggles {
 		}
 	}
 
+	/** v0.18.11: takes off the free flight a held-back power left in the player's saved abilities (creative and spectator keep theirs). */
+	public static void dropSavedFlight(ServerPlayer player) {
+		if (player.getAbilities().instabuild || player.isSpectator() || !player.getAbilities().mayfly) {
+			return;
+		}
+		player.getAbilities().mayfly = false;
+		player.getAbilities().flying = false;
+		player.onUpdateAbilities();
+		player.resetFallDistance();
+	}
+
 	public static void clearModifier(ServerPlayer player, Holder<Attribute> attribute, ResourceLocation id) {
 		AttributeInstance instance = player.getAttribute(attribute);
 		if (instance != null && instance.getModifier(id) != null) {

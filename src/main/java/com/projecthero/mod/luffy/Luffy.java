@@ -251,6 +251,9 @@ public final class Luffy {
 	}
 
 	public static void revoke(ServerPlayer p) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			return; // v0.18.11: held back -- a sleeping power's save is never wiped
+		}
 		LuffyKit.endAll(p);
 		LuffyState old = state(p);
 		LuffyState fresh = new LuffyState();
@@ -267,6 +270,14 @@ public final class Luffy {
 	}
 
 	public static void onJoin(ServerPlayer p) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			// v0.18.11: held back -- a flight saved in the air must not stay as free flight (the saved state is only read)
+			LuffyState saved = p.getAttachedOrElse(LuffyAttachments.STATE, null);
+			if (saved != null && saved.hasPower && saved.flying) {
+				PowerToggles.dropSavedFlight(p);
+			}
+			return;
+		}
 		if (hasPower(p)) {
 			edit(p, n -> {
 				n.guardUntil = 0L;

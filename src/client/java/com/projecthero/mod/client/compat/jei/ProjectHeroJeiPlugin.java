@@ -62,8 +62,10 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.dinocharge.DinoChargeItems.energemOf(e)),
 					net.minecraft.network.chat.Component.translatable("jei.projecthero.energem.info"));
 		}
-		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
-				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
+		if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("luffy")) { // v0.18.11: no info page while Luffy is held back
+			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
+		}
 		// v0.18.11: Power Dampeners and Power Cuffs
 		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.dampener.Dampeners.SMALL_ITEM, com.projecthero.mod.dampener.Dampeners.LARGE_ITEM }) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable("projecthero.jei.power_dampener"));
@@ -75,10 +77,12 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.subpen.SubPenMod.SONAR_COMPASS),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.sonar_compass"));
 		// v0.18.7 Asta: where the five-leaf grimoire is and who it opens for
-		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.FIVE_LEAF_GRIMOIRE),
-				net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));
-		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.GRIMOIRE_ALTAR_ITEM),
-				net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));
+		if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("asta")) { // v0.18.11: no info page while Asta is held back
+			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.FIVE_LEAF_GRIMOIRE),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));
+			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.GRIMOIRE_ALTAR_ITEM),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));
+		}
 		// v0.18.7 Arthur Pendragon: the Fate unlock order (stone -> Caliburn -> fragments in a lake -> Excalibur)
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.SWORD_IN_STONE_ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.sword_in_the_stone"));

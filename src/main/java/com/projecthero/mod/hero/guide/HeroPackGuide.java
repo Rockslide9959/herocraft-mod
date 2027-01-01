@@ -3112,8 +3112,10 @@ public final class HeroPackGuide {
 				lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
 						.append(Component.translatable("projecthero.guide.loot.setpiece." + site.id).withStyle(ChatFormatting.GRAY)));
 			}
-			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
-					.append(Component.translatable("projecthero.guide.loot.setpiece.grimoire_tower").withStyle(ChatFormatting.GRAY)));
+			if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("asta")) { // v0.18.11: no tower while Asta is held back
+				lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
+						.append(Component.translatable("projecthero.guide.loot.setpiece.grimoire_tower").withStyle(ChatFormatting.GRAY)));
+			}
 			blank(lines);
 			// v0.17.7: the Sky Fortress, a Tier 4 dungeon (com.projecthero.mod.skyfortress)
 			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(4)))
