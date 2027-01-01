@@ -505,9 +505,13 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 			m.setHealth(90f);
 			m.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 			com.projecthero.mod.ironman.ability.era1.EraFourHold.holdForTests(p, G, 10);
-			h.runAfterDelay(33, () -> h.assertTrue(m.distanceTo(p) < 3.6f, "dragged close: " + m.distanceTo(p)));
+			float[] near = { 99f }; // (the closest it came: tearing the piece out throws it back again)
+			for (int i = 1; i <= 40; i++) {
+				h.runAfterDelay(i, () -> near[0] = Math.min(near[0], m.distanceTo(p)));
+			}
 			h.runAfterDelay(60, () -> {
 				float jaws = com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_RIP_DAMAGE;
+				h.assertTrue(near[0] < 3f, "dragged close: " + near[0]);
 				h.assertTrue(90f - m.getHealth() > jaws + 10f, "bitten and torn: " + (90f - m.getHealth()));
 				h.assertTrue(EndoSymMoves.metal(p) >= 40f + com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_METAL_RICH, "armour is a good meal: " + EndoSymMoves.metal(p));
 				done(h, p);
