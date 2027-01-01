@@ -140,7 +140,7 @@ public final class EndoSymMoves {
 
 	static void init() {
 		EraOneMk3Moves.tap(THREADS_ID, (p, suit, m) -> threads(p));
-		EraFourHold.key(SUIT, 2, ELBOW_ID, EndoSymMoves::elbow, EndoSymArsenal.CLAWS_ID, EndoSymArsenal::claws);
+		EraFourHold.key(SUIT, 2, ELBOW_ID, EndoSymMoves::elbow, EndoSymArsenal.JAWS_ID, EndoSymArsenal::jaws);
 		EraOneMk3Moves.tap(INSIDE_ID, (p, suit, m) -> insideOut(p));
 		EraFourHold.key(SUIT, 4, ROCKETS_ID, EndoSymMoves::rockets, TASERS_ID, p -> false);
 		EraFourHold.weapon(TASERS_ID, new EraFourHold.Held(SUIT, EndoSymMoves::tasersStart, EndoSymMoves::tasersTick, EndoSymMoves::tasersEnd));
@@ -443,7 +443,7 @@ public final class EndoSymMoves {
 	}
 
 	/** One hit that no armour stops. */
-	private static boolean pierce(ServerPlayer p, LivingEntity e, float damage) {
+	static boolean pierce(ServerPlayer p, LivingEntity e, float damage) {
 		DamageSource s = new DamageSource(p.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(PIERCE), p);
 		return AbilityHelpers.hurtBurst(p, e, s, damage * EraFourHold.boost(p));
 	}

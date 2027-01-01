@@ -340,7 +340,8 @@ public final class IronManHud {
 		if (endoSym) {
 			float mFrac = IronManUiLayout.clamp01(living.metal() / 100f);
 			int mColour = living.metal() < com.projecthero.mod.ironman.ability.era1.EndoSymMoves.BUSTER_NEEDS ? IronManGui.TEXT_DIM : 0xFFB8C8DC;
-			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.spare_metal"), pctText(mFrac), mFrac, mColour, label, mColour));
+			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.spare_metal"), metalText(player.getId(), living.metal()), mFrac,
+					mColour, label, metalGained > 0 ? METAL_GAIN_COLOUR : mColour));
 		}
 
 		// v0.17.7 (user) Mk VII Silver Centurion: the Absorb Meter (energy damage its passive / shield blocked, max 50 -- Shift+G fires it
@@ -743,6 +744,25 @@ public final class IronManHud {
 		g.fill(x + 5, y + 5, x + 6, y + 8, chev);
 		int text = on ? (pulse < 5 ? 0xFFFFF2E0 : 0xFFFFB060) : IronManGui.TEXT_DIM;
 		g.drawString(font, tag, x + 9, y + 3, text, true);
+	}
+
+	private static final int METAL_GAIN_COLOUR = 0xFF8DF0A8;
+	private static int metalOf = -1, metalWas, metalGained;
+	private static long metalShownUntil;
+
+	/** v0.18.12 Mk XVIII: its spare metal, and for a moment what it just ate instead ("+8"; gains close together add up). Never wider than "100%": the block would jump. */
+	private static String metalText(int player, int metal) {
+		long now = net.minecraft.Util.getMillis();
+		if (player != metalOf || now > metalShownUntil) {
+			metalGained = 0;
+		}
+		if (player == metalOf && metal > metalWas) {
+			metalGained += metal - metalWas;
+			metalShownUntil = now + 1800;
+		}
+		metalOf = player;
+		metalWas = metal;
+		return metalGained > 0 ? "+" + metalGained : metal + "%";
 	}
 
 	private static String pctText(float frac) {

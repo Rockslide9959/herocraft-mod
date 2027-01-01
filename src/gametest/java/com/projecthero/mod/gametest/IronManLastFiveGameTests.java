@@ -227,8 +227,8 @@ public class IronManLastFiveGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ Mk XVIII
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void clawFrenzy(GameTestHelper h) {
-		check(h, ENDO, EndoSymArsenal.CLAWS_ID, 2.5, p -> EraFourHold.holdForTests(p, G, 10), 50, 65, 65);
+	public void livingJaws(GameTestHelper h) {
+		check(h, ENDO, EndoSymArsenal.JAWS_ID, 4, p -> EraFourHold.holdForTests(p, G, 10), 65, 45, 45);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "last5_grab")

@@ -98,7 +98,7 @@ public final class EndoSymBuster {
 	// ================================================================== a pose
 
 	private static final class Pose {
-		double x, y, z, lean, turn, roll, pitch, bank;
+		double x, y, z, lean, turn, roll, pitch, bank, drop;
 		final double[][] foot = { { -9, 2.4, 0 }, { 9.4, 2.4, 0 } };
 		final double[] toe = new double[2];
 		/** Swing forward, away from the body, elbow. */
@@ -113,6 +113,7 @@ public final class EndoSymBuster {
 			roll = Mth.lerp(k, roll, o.roll);
 			pitch = Mth.lerp(k, pitch, o.pitch);
 			bank = Mth.lerp(k, bank, o.bank);
+			drop = Mth.lerp(k, drop, o.drop);
 			for (int i = 0; i < 2; i++) {
 				toe[i] = Mth.lerp(k, toe[i], o.toe[i]);
 				for (int n = 0; n < 3; n++) {
@@ -128,9 +129,12 @@ public final class EndoSymBuster {
 			arm[i][2] = bend;
 		}
 
-		void upper(Pose o, double k) { // everything but the legs
+		void upper(Pose o, double k) { // everything but the legs, and how all of it lies in the air
 			double[][] f = { foot[0].clone(), foot[1].clone() };
 			double fx = x, fy = y, fz = z, t0 = toe[0], t1 = toe[1];
+			o.pitch = pitch;
+			o.bank = bank;
+			o.drop = drop;
 			blend(o, k);
 			foot[0] = f[0];
 			foot[1] = f[1];
@@ -142,11 +146,80 @@ public final class EndoSymBuster {
 		}
 	}
 
-	/** What has to be remembered from frame to frame. */
+	/** Something that changes from tick to tick, smooth in between. */
+	private static final class Eased {
+		double was, is;
+
+		void to(double goal, double ease) {
+			was = is;
+			is += (goal - is) * ease;
+		}
+
+		double at(float partial) {
+			return Mth.lerp(partial, was, is);
+		}
+	}
+
+	/**
+	 * What has to be remembered of its player. Only {@link #tick} changes it, once a tick: one frame draws them several times over (the world, the
+	 * suit page's and the HUD's little figure, which is turned to face the screen), and no drawing may leave a mark on the next.
+	 */
 	private static final class Mem {
-		double now = -1, air, fly, vx, vz, fell, land = -99, punch = -99, step;
-		boolean left = true, swung;
-		int swing;
+		final Eased air = new Eased(), fly = new Eased(), sit = new Eased(), vx = new Eased(), vz = new Eased();
+		double fell, land = -99, hard, punch = -99, step;
+		boolean fresh = true, left = true, swung, flinch;
+		int swing, hurt;
+	}
+
+	/** Once a tick, for everyone in it. */
+	static void tick(net.minecraft.client.multiplayer.ClientLevel level) {
+		MEMS.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player p) || !on(p));
+		for (Player p : level.players()) {
+			if (on(p)) {
+				tick(p, MEMS.computeIfAbsent(p.getId(), k -> new Mem()));
+			}
+		}
+	}
+
+	private static void tick(Player p, Mem m) {
+		double now = p.level().getGameTime(), ease = m.fresh ? 1 : .28;
+		boolean sits = p.isPassenger(), ground = p.onGround() || sits, flies = !ground && flies(p);
+		m.air.to(ground || flies ? 0 : 1, ease);
+		m.fly.to(flies ? 1 : 0, ease);
+		m.sit.to(sits ? 1 : 0, m.fresh ? 1 : .45);
+		// which way it goes, in its own frame
+		double dx = p.getX() - p.xo, dz = p.getZ() - p.zo, d = Math.hypot(dx, dz), vx = m.vx.is, vz = m.vz.is;
+		if (d > .01) {
+			double yaw = Math.toRadians(p.yBodyRot);
+			vx = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / d;
+			vz = (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d;
+		}
+		m.vx.to(vx, m.fresh ? 1 : .4);
+		m.vz.to(vz, m.fresh ? 1 : .4);
+		if (!ground) {
+			m.fell = flies || p.isInWater() || p.onClimbable() ? 0 : Math.max(m.fell, p.yo - p.getY());
+		} else if (m.fell > 0) { // (a step down is only a step)
+			m.hard = NanoRig.cl((m.fell - .3) / .14);
+			m.land = m.hard > 0 ? now : m.land;
+			m.fell = 0;
+		}
+		if (p.swinging && (!m.swung || p.swingTime < m.swing)) {
+			m.punch = now - Math.max(0, p.swingTime);
+			m.left = !m.left;
+		}
+		m.swung = p.swinging;
+		m.swing = p.swingTime;
+		if (p.hurtTime > m.hurt) {
+			m.flinch = !m.flinch;
+		}
+		m.hurt = p.hurtTime;
+		steps(p, m);
+		m.fresh = false;
+	}
+
+	private static boolean flies(Player p) {
+		IronManMk3Flight.State fs = IronManMk3Flight.state(p);
+		return fs != null && fs.active || p.getAbilities().flying;
 	}
 
 	/** {@code k}: time, value, time, value ...; smooth from one to the next. */
@@ -185,35 +258,11 @@ public final class EndoSymBuster {
 
 	/** What its player is doing now. */
 	private static Pose live(Player p, Mem m, double now, float partial) {
-		double dt = m.now < 0 ? 1 : Mth.clamp(now - m.now, 0, 5), ease = 1 - Math.pow(.72, dt);
-		m.now = now;
-		IronManMk3Flight.State fs = IronManMk3Flight.state(p);
-		boolean ground = p.onGround() || p.isPassenger(), flies = !ground && (fs != null && fs.active || p.getAbilities().flying);
-		m.air += ((ground || flies ? 0 : 1) - m.air) * ease;
-		m.fly += ((flies ? 1 : 0) - m.fly) * ease;
-		// which way it goes, in its own frame
-		double dx = p.getX() - p.xo, dz = p.getZ() - p.zo, d = Math.hypot(dx, dz);
-		if (d > .01) {
-			double yaw = Math.toRadians(p.yBodyRot), ahead = (-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d, left = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / d;
-			m.vx += (left - m.vx) * ease;
-			m.vz += (-ahead - m.vz) * ease;
-		}
-		if (!ground) {
-			m.fell = flies ? 0 : Math.max(m.fell, p.yo - p.getY());
-		} else if (m.fell > 0) {
-			m.land = m.fell > .25 ? now : m.land;
-			m.fell = 0;
-		}
-		if (p.swinging && (!m.swung || p.swingTime < m.swing)) {
-			m.punch = now;
-			m.left = !m.left;
-		}
-		m.swung = p.swinging;
-		m.swing = p.swingTime;
-
+		double air = m.air.at(partial), fly = m.fly.at(partial), sit = m.sit.at(partial), vx = m.vx.at(partial), vz = m.vz.at(partial);
 		Pose q = new Pose();
-		double breath = Math.sin(now * .115) * .35, a = ground ? Math.min(1, p.walkAnimation.speed(partial)) : 0, sprint = p.isSprinting() ? 1 : 0;
-		double way = p.walkAnimation.position(partial) * .6662 / (Math.PI * 2), reach = 12.6 * a, ahead = Mth.clamp(-m.vz, -1, 1);
+		double breath = Math.sin(now * .115) * .35, a = p.isPassenger() ? 0 : Math.min(1, p.walkAnimation.speed(partial)) * (1 - Math.max(air, fly)), sprint = p.isSprinting() ? 1 : 0;
+		// a slow walk takes its steps less often, not smaller: a foot on the ground stays where it is
+		double way = p.walkAnimation.position(partial) * .6662 / (Math.PI * 2), reach = 12.6 * Math.min(1, a / .45), ahead = Mth.clamp(-vz, -1, 1);
 		double[] along = new double[2];
 		for (int i = 0; i < 2; i++) {
 			double k = way + i * .5, lift = 0, toe = 0;
@@ -231,7 +280,7 @@ public final class EndoSymBuster {
 				toe = Mth.lerp(u, -24, 12) * a;
 			}
 			double side = i == R ? -1 : 1;
-			q.foot[i] = new double[] { side * (8.6 - a * 1.6) + m.vx * along[i], 2.4 + lift, m.vz * along[i] };
+			q.foot[i] = new double[] { side * (8.6 - a * 1.6) + vx * along[i], 2.4 + lift, vz * along[i] };
 			q.toe[i] = toe * Math.signum(ahead + .01);
 		}
 		double fwd = reach < .1 ? 0 : along[R] / 12.6 * ahead, sway = Math.cos((way - .27) * Math.PI * 2) * a, sink = .5 + .5 * Math.cos((way * 2 - .17) * Math.PI * 2);
@@ -243,8 +292,9 @@ public final class EndoSymBuster {
 		q.arms(R, 6 - 24 * fwd, 19 - 3 * a, 32 + 20 * Math.max(0, -fwd) + breath * 3);
 		q.arms(L, 6 + 24 * fwd, 19 - 3 * a, 32 + 20 * Math.max(0, fwd) + breath * 3);
 
-		if (m.air > .01) { // off the ground: knees up on the way up, reaching for the ground on the way down
-			double down = NanoRig.cl((p.yo - p.getY()) * 2.2 + .4);
+		if (air > .01) { // off the ground: knees up on the way up, reaching for the ground on the way down
+			boolean climbs = p.onClimbable(), wades = climbs || p.isInWater(); // there the legs and arms go up and down in turn
+			double down = wades ? .5 : NanoRig.cl((p.yo - p.getY()) * 2.2 + .4), beat = !wades ? 0 : Math.sin(climbs ? Mth.lerp(partial, p.yo, p.getY()) * 3.4 : now * .22);
 			Pose o = new Pose();
 			o.y = 27;
 			o.lean = Mth.lerp(down, 2, 16);
@@ -253,9 +303,44 @@ public final class EndoSymBuster {
 			o.toe[R] = o.toe[L] = Mth.lerp(down, -28, 6);
 			o.arms(R, Mth.lerp(down, -22, 12), Mth.lerp(down, 24, 48), 48);
 			o.arms(L, Mth.lerp(down, -22, 12), Mth.lerp(down, 24, 48), 48);
-			q.blend(o, m.air);
+			o.foot[R][1] += 3 * beat;
+			o.foot[L][1] -= 3 * beat;
+			if (climbs) {
+				o.lean = 4;
+				o.arms(R, 112 - 26 * beat, 12, 34);
+				o.arms(L, 112 + 26 * beat, 12, 34);
+			} else {
+				o.arm[R][0] += 16 * beat;
+				o.arm[L][0] -= 16 * beat;
+			}
+			q.blend(o, air);
 		}
-		if (m.fly > .01) {
+		if (sit > .01) { // in a saddle or a seat: knees up in front, fists on them
+			Pose o = new Pose();
+			o.y = 17.5 + breath;
+			o.lean = 6 + breath * 1.5;
+			o.foot[R] = new double[] { -12.5, 5.5, -13 };
+			o.foot[L] = new double[] { 12.5, 5.5, -13 };
+			o.arms(R, 30, 14, 42 + breath * 3);
+			o.arms(L, 30, 14, 42 + breath * 3);
+			q.blend(o, sit);
+		}
+		double swim = p.isPassenger() ? 0 : p.getSwimAmount(partial);
+		if (swim > .01) { // flat out: arm over arm, in the water by itself and through a gap with every step
+			boolean water = p.isInWater();
+			double k = (water ? now * .055 : way) * Math.PI * 2, kick = Math.sin(k * (water ? 2 : 1)) * 5;
+			Pose o = new Pose();
+			o.y = 29;
+			o.pitch = water ? Mth.clamp(90 + p.getViewXRot(partial), 20, 160) : 88;
+			o.drop = 17;
+			o.foot[R] = new double[] { -6.6, 3.4, kick };
+			o.foot[L] = new double[] { 6.6, 3.4, -kick };
+			o.toe[R] = o.toe[L] = -46;
+			o.arms(R, 112 + 58 * Math.sin(k), 16, 30 + 22 * Math.cos(k));
+			o.arms(L, 112 - 58 * Math.sin(k), 16, 30 - 22 * Math.cos(k));
+			q.blend(o, swim);
+		}
+		if (fly > .01) {
 			double fast = IronManMk3Flight.sprint(p, partial), beat = Math.sin(now * .35) * 1.2;
 			Pose o = new Pose();
 			o.y = 28;
@@ -267,11 +352,11 @@ public final class EndoSymBuster {
 			o.toe[R] = o.toe[L] = -34;
 			o.arms(R, Mth.lerp(fast, -10, -18), Mth.lerp(fast, 26, 12), Mth.lerp(fast, 24, 8));
 			o.arms(L, Mth.lerp(fast, -10, -18), Mth.lerp(fast, 26, 12), Mth.lerp(fast, 24, 8));
-			q.blend(o, m.fly);
+			q.blend(o, fly);
 		}
 		double since = now - m.land;
 		if (since < 14) { // it comes down with all its weight
-			double k = key(since, 0, 0, 2.5, 1, 6, .8, 14, 0);
+			double k = m.hard * key(since, 0, 0, 2.5, 1, 6, .8, 14, 0) * (1 - Math.max(air, fly));
 			q.y -= 9 * k;
 			q.lean += 20 * k;
 			q.arm[R][1] += 18 * k;
@@ -289,7 +374,7 @@ public final class EndoSymBuster {
 		if (p.hurtTime > 0) {
 			double k = Math.sin(Math.min(1, (p.hurtTime - partial) / 10.0) * Math.PI);
 			q.lean -= 13 * k;
-			q.turn += (p.getId() + p.tickCount / 11 & 1) == 0 ? 9 * k : -9 * k;
+			q.turn += m.flinch ? 9 * k : -9 * k;
 			q.arm[R][1] += 12 * k;
 			q.arm[L][1] += 12 * k;
 		}
@@ -388,9 +473,9 @@ public final class EndoSymBuster {
 		}
 		if (q.pitch != 0 || q.bank != 0) { // in flight all of it lies over
 			double[][] all = mul(rot(0, 0, q.bank), rot(-q.pitch, 0, 0));
-			Vec3 mid = new Vec3(0, 26 * sc, 0);
+			Vec3 mid = new Vec3(0, 26 * sc, 0), to = mid.subtract(0, q.drop * sc, 0);
 			for (int i = 0; i < JOINTS.length; i++) {
-				r.at[i] = mid.add(turn(all, r.at[i].subtract(mid)));
+				r.at[i] = to.add(turn(all, r.at[i].subtract(mid)));
 				r.turned[i] = mul(all, r.turned[i]);
 			}
 		}
@@ -408,7 +493,6 @@ public final class EndoSymBuster {
 		Mem m = MEMS.computeIfAbsent(p.getId(), k -> new Mem());
 		double now = p.level().getGameTime() + partial, age = age(p, s, partial), t; // t: the film's seconds
 		Pose q = live(p, m, now, partial);
-		steps(p, m);
 		if (s.big() > 0) {
 			t = age / 20;
 			if (age < EndoSymState.GROW + SETTLE) {
@@ -431,12 +515,10 @@ public final class EndoSymBuster {
 		pose.scale((float) (PX * 16), (float) (PX * 16), (float) (PX * 16));
 		body(rig, stage, t, now, pose, buffers, light, over);
 		pose.popPose();
-		{
-			head(p, rig, q, t, partial, yaw, pose.last(), buffers, light);
-		}
+		head(p, rig, q, t, partial, yaw, pose.last(), buffers, light);
 		cables(rig, NanoRig.sm((t - 2.9) / .6), now / 20, pose.last(), buffers, light);
-		if (m.fly > .1 && s.big() > 0) {
-			jets(p, rig, m.fly, partial, pose.last(), buffers);
+		if (m.fly.at(partial) > .1 && s.big() > 0) {
+			jets(p, rig, m.fly.at(partial), partial, pose.last(), buffers);
 		}
 		double pool = s.big() > 0 ? NanoRig.sm((t - .1) / .7) * (1 - NanoRig.sm(t - 2)) : NanoRig.sm(age / 8) * (1 - NanoRig.sm((age - 18) / 12));
 		EndoSymRenderer.puddle(pose.last(), buffers, light, 15 * pool, now);
@@ -485,7 +567,7 @@ public final class EndoSymBuster {
 	private static void head(Player p, Rig rig, Pose q0, double t, float partial, float yaw, PoseStack.Pose at, MultiBufferSource buffers, int light) {
 		double in = NanoRig.sm((t - 1.75) / .75), off = NanoRig.sm((t - 1) / .9), sc = rig.scale, big = Mth.lerp(off, 1 / .88, 1.08);
 		Vec3 c = new Vec3(0, 28 / .88, 0).lerp(rig.on(0, 0, Mth.lerp(in, 16, 23.2) / sc, -1.6 * in), off);
-		double lookY = Mth.clamp(Mth.wrapDegrees(p.getViewYRot(partial) - yaw), -60, 60), lookX = Mth.clamp(p.getViewXRot(partial), -40, 35);
+		double lookY = Mth.clamp(Mth.wrapDegrees(p.getViewYRot(partial) - yaw), -60, 60), lookX = Mth.clamp(p.getViewXRot(partial) - q0.pitch, -62, 35); // (lying in the air or the water it still looks ahead)
 		double[][] m = mul(off >= 1 ? rig.turned[0] : mul(rot(0, q0.turn * off, q0.roll * off), rot(-q0.lean * off, 0, 0)), rot(-lookX * Mth.lerp(off, 1, .7), -lookY, 0));
 		int lamps = com.projecthero.mod.client.ironman.endosym.EndoTint.mix(com.projecthero.mod.client.ironman.endosym.EndoTint.lights(p, partial), 0xFFFF2A20, (float) NanoRig.sm((t - 2) / .8));
 		NanoLook look = NanoLook.of(EndoSymSuit.SUIT);
@@ -584,7 +666,6 @@ public final class EndoSymBuster {
 		EndoSymState s = EndoSymState.of(p);
 		Mem m = MEMS.computeIfAbsent(p.getId(), k -> new Mem());
 		double now = p.level().getGameTime() + partial, age = age(p, s, partial), t = s.big() > 0 ? age / 20 : Mth.lerp(NanoRig.cl(age / 24), 2.95, .9);
-		live(p, m, now, partial); // keeps the fists in turn
 		double up = s.big() > 0 ? NanoRig.sm((t - 2.3) / .6) : 1 - NanoRig.sm(age / 11), hit = now - m.punch;
 		NaniteForm form = NaniteForm.of(p);
 		double slam = form.kind() == NaniteForm.BIG_SLAM ? now - form.start() : s.big() > 0 && age < EndoSymState.GROW + 12 ? age - EndoSymState.GROW + 11 : 99;

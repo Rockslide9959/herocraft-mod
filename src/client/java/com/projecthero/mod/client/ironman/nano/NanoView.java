@@ -174,6 +174,7 @@ public final class NanoView {
 		if (mc.level == null) {
 			HEARD.clear();
 			CLOCK.clear();
+			EndoSymBuster.forget();
 			if (!BODIES.isEmpty()) {
 				forget();
 			}
@@ -182,6 +183,7 @@ public final class NanoView {
 		if (mc.isPaused()) {
 			return;
 		}
+		EndoSymBuster.tick(mc.level);
 		for (AbstractClientPlayer p : mc.level.players()) {
 			NanoShow c = NanoShow.of(p);
 			if (!c.active()) {
