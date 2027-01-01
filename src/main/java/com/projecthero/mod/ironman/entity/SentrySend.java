@@ -214,6 +214,10 @@ public final class SentrySend {
 		if (owner == null || to == null) {
 			return;
 		}
+		if (s.picked()) { // v0.18.12: this one was chosen in the menu: no other goes in its place
+			SentryLend.say(owner, ChatFormatting.RED, "shut_in", SentryLend.name(s));
+			return;
+		}
 		Set<UUID> tried = new HashSet<>(stuck(owner, to));
 		tried.add(s.getUUID());
 		STUCK.put(owner.getUUID(), new Stuck(to.getUUID(), tried, owner.level().getGameTime() + STUCK_TICKS));
@@ -224,12 +228,28 @@ public final class SentrySend {
 		}
 	}
 
-	static boolean fits(LivingEntity to) {
+	/** v0.18.12: the pets of {@code owner}'s in range, for the menu's list. */
+	public static java.util.List<LivingEntity> pets(ServerPlayer owner) {
+		return java.util.List.copyOf(owner.serverLevel().getEntitiesOfClass(LivingEntity.class, owner.getBoundingBox().inflate(RANGE),
+				x -> !(x instanceof ServerPlayer) && x.distanceToSqr(owner) <= RANGE * RANGE && mine(owner, x)));
+	}
+
+	/** v0.18.12 (user): the suit picked in the Armour menu, to whomever was picked there, for {@code cost} of its charge. */
+	public static boolean sendPicked(ServerPlayer owner, IronManSentryEntity s, LivingEntity to, float cost) {
+		if (SentryLend.sentTo(to) != null || !fits(to) || s.level() != to.level() || !s.makeReady()) {
+			return false;
+		}
+		s.pickedFor(to, cost);
+		tell(owner, s, to);
+		return true;
+	}
+
+	public static boolean fits(LivingEntity to) {
 		return to instanceof ServerPlayer mate ? SentryLend.fits(mate) : SentryPet.fits(to);
 	}
 
 	/** The suit they wear comes straight off them. */
-	private static boolean sendWorn(ServerPlayer owner, LivingEntity to) {
+	public static boolean sendWorn(ServerPlayer owner, LivingEntity to) {
 		String suitId = IronManArmor.wornSuitId(owner);
 		if (suitId == null || !IronManArmor.wearingFullSuit(owner, suitId)) {
 			owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.ironman.sentry.need_full").withStyle(ChatFormatting.RED), true);

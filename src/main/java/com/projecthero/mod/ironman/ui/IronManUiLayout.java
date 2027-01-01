@@ -435,6 +435,11 @@ public final class IronManUiLayout {
 		return new Rect(card.right() - CARD_HOME_W - 4, card.y() + CARD_TOP_H + 1, CARD_HOME_W, 12);
 	}
 
+	/** v0.18.12 (user): Send to..., over the foot of a card's picture. */
+	public static Rect cardSend(Rect card) {
+		return new Rect(card.x() + 4, card.y() + CARD_TOP_H - 14, CARD_PREVIEW_W - 2, 12);
+	}
+
 	/** The Send all home button, right of the title. */
 	public static Rect allHome(int screenW) {
 		return new Rect(screenW - GRID_MARGIN - 86, 4, 86, 13);

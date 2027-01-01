@@ -60,6 +60,11 @@ public final class IronManSuitCallScreen extends Screen {
 			return live.state() == SuitStatus.State.WORN.ordinal();
 		}
 
+		/** v0.18.12: a squad mate or pet has it, or is about to. */
+		boolean lent() {
+			return live.state() == SuitStatus.State.LENT.ordinal();
+		}
+
 		/** Is there anything to send home (it may still be refused)? */
 		boolean out() {
 			return !SuitSummon.NOTHING.equals(live.home());
@@ -93,6 +98,18 @@ public final class IronManSuitCallScreen extends Screen {
 	private String chosen;
 	private int ticks;
 
+	/** v0.18.12 (user): who the suit in the panel could be sent to, as the server last said; null = not heard yet. */
+	private com.projecthero.mod.network.SuitMatesPayload mates;
+	/** The panel shows that list instead of the orders. */
+	private boolean sending;
+
+	/** The server's answer to {@link SuitOrderPayload#MATES}. */
+	public static void mates(net.minecraft.client.Minecraft mc, com.projecthero.mod.network.SuitMatesPayload p) {
+		if (mc.screen instanceof IronManSuitCallScreen open && p.suitId().equals(open.chosen)) {
+			open.mates = p;
+		}
+	}
+
 	/** The server's answer to {@link SuitOrderPayload#WATCH}. */
 	public static void status(net.minecraft.client.Minecraft mc, List<SuitStatusPayload.Row> rows, int fighting) {
 		live = List.copyOf(rows);
@@ -110,6 +127,9 @@ public final class IronManSuitCallScreen extends Screen {
 	public void tick() {
 		if (ticks++ % LIVE_EVERY == 0) {
 			order(SuitOrderPayload.WATCH, "", 0);
+			if (sending && chosen != null) {
+				order(SuitOrderPayload.MATES, chosen, 0);
+			}
 		}
 	}
 
@@ -376,7 +396,10 @@ public final class IronManSuitCallScreen extends Screen {
 			g.fill(r.x() + 2, r.y() + 2 + i * 3, r.right() - 2, r.y() + 3 + i * 3, col);
 		}
 		if (r.y() >= viewTop() && r.bottom() <= viewBottom()) {
-			hits.add(new Hit(r, Component.translatable("screen.projecthero.suit_call.orders_hint"), () -> chosen = open ? null : c.suitId()));
+			hits.add(new Hit(r, Component.translatable("screen.projecthero.suit_call.orders_hint"), () -> {
+				chosen = open ? null : c.suitId();
+				show(tab);
+			}));
 		}
 	}
 
@@ -386,6 +409,11 @@ public final class IronManSuitCallScreen extends Screen {
 
 	/** What a suit is doing, short enough for its card. */
 	private static Component doing(SuitStatusPayload.Row r) {
+		if (r.state() == SuitStatus.State.LENT.ordinal()) { // v0.18.12 (user): who has it
+			return r.who().isEmpty() ? Component.translatable("screen.projecthero.suit_call.state.lent_back")
+					: r.who().startsWith(">") ? Component.translatable("screen.projecthero.suit_call.state.lent_to", r.who().substring(1))
+					: Component.translatable("screen.projecthero.suit_call.state.lent_with", r.who());
+		}
 		if (r.partyWorn() && r.integrity() < 100 && r.state() <= SuitStatus.State.CHARGING.ordinal()) {
 			return Component.translatable("screen.projecthero.suit_call.state.party_worn");
 		}
@@ -431,6 +459,10 @@ public final class IronManSuitCallScreen extends Screen {
 			return;
 		}
 		y += 3;
+		if (sending) {
+			rows(g, mateRows(c, w), x, y, w, bottom, mouseX, mouseY);
+			return;
+		}
 		if (!com.projecthero.mod.ironman.entity.SentrySend.kind(c.suitId())) {
 			drawWrapped(g, Component.translatable(suit.hulkbuster() ? "screen.projecthero.suit_call.orders_hulkbuster" : "screen.projecthero.suit_call.orders_old"),
 					x, y, w, bottom, IronManGui.TEXT_MUTED);
@@ -442,7 +474,11 @@ public final class IronManSuitCallScreen extends Screen {
 	private enum Tab { ORDERS, JOBS, COMPARE }
 
 	/** One line of the panel. {@code run} null = a heading; {@code cross}: what the x at its end does, or null. */
-	private record Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross, List<net.minecraft.world.item.ItemStack> icons) {
+	private record Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross, List<net.minecraft.world.item.ItemStack> icons, java.util.UUID face) {
+		Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross, List<net.minecraft.world.item.ItemStack> icons) {
+			this(label, right, rightCol, col, hint, run, cross, icons, null);
+		}
+
 		Line(String label, String right, int rightCol, int col, Component hint, Runnable run, Runnable cross) {
 			this(label, right, rightCol, col, hint, run, cross, List.of());
 		}
@@ -457,11 +493,12 @@ public final class IronManSuitCallScreen extends Screen {
 	private void show(Tab t) {
 		tab = t;
 		panelScroll = 0;
+		sending = false;
 	}
 
 	/** Is there a name to type in the panel right now? */
 	private boolean naming() {
-		return chosen != null && tab == Tab.JOBS && com.projecthero.mod.ironman.entity.SentrySend.kind(chosen);
+		return chosen != null && !sending && tab == Tab.JOBS && com.projecthero.mod.ironman.entity.SentrySend.kind(chosen);
 	}
 
 	private static Component order(String key, Object... args) {
@@ -482,6 +519,13 @@ public final class IronManSuitCallScreen extends Screen {
 		SuitOrders o = orders();
 		boolean comes = o.emergency(c.suitId()), charges = o.goHomeLow().contains(c.suitId());
 		out.add(toggle("emergency", comes, () -> order(SuitOrderPayload.EMERGENCY, c.suitId(), comes ? 0 : 1)));
+		boolean squad = o.squadMayUse(c.suitId());
+		if (!c.lent()) {
+			out.add(0, new Line(order("send").getString(), "", 0, c.live.send().isEmpty() ? IronManGui.CYAN : IronManGui.TEXT_MUTED, sendHint(c), () -> openSend(c), null)); // v0.18.12 (user)
+		} else {
+			out.add(0, new Line(order("call_back").getString(), "", 0, IronManGui.CYAN, order("call_back.hint"), () -> order(SuitOrderPayload.CALL_BACK, c.suitId(), 0), null));
+		}
+		out.add(toggle("squad", squad, () -> order(SuitOrderPayload.SQUAD_MAY_USE, c.suitId(), squad ? 0 : 1)));
 		out.add(toggle("charge", charges, () -> order(SuitOrderPayload.GO_HOME_LOW, c.suitId(), charges ? 0 : 1)));
 		out.add(heading("favourite"));
 		for (int i = 0; i < SuitOrders.FAVOURITES.size(); i++) {
@@ -491,6 +535,57 @@ public final class IronManSuitCallScreen extends Screen {
 			out.add(toggle("favourite." + what, on, () -> order(SuitOrderPayload.FAVOURITE, on ? "" : c.suitId(), number)));
 		}
 		return out;
+	}
+
+	private static Component sendHint(Card c) {
+		return c.live.send().isEmpty() ? order("send.hint") : Component.translatable("screen.projecthero.suit_call.why_long." + c.live.send());
+	}
+
+	/** v0.18.12 (user): the panel lists who could have it. */
+	private void openSend(Card c) {
+		chosen = c.suitId();
+		show(Tab.ORDERS);
+		sending = true;
+		mates = null;
+		order(SuitOrderPayload.MATES, chosen, 0);
+	}
+
+	/** Squad mates and pets: face, name, how far; a click sends it, and under those who can't have it, why. */
+	private List<Line> mateRows(Card c, int w) {
+		List<Line> out = new ArrayList<>();
+		out.add(new Line(order("send.back").getString(), "", 0, IronManGui.TEXT_DIM, order("send.back.hint"), () -> show(Tab.ORDERS), null));
+		if (c.lent() || !c.live.send().isEmpty()) {
+			wrapped(out, Component.translatable("screen.projecthero.suit_call.why_long." + (c.lent() ? "lent" : c.live.send())), w, IronManGui.ORANGE);
+			return out;
+		}
+		out.add(heading("send.to"));
+		if (mates == null || !mates.suitId().equals(c.suitId())) {
+			return out; // (the answer is on its way)
+		}
+		for (com.projecthero.mod.network.SuitMatesPayload.Mate m : mates.mates()) {
+			boolean can = m.why().isEmpty();
+			out.add(new Line(m.name(), m.distance() >= 0 ? m.distance() + "m" : "", IronManGui.TEXT_DIM, can ? IronManGui.CYAN : IronManGui.TEXT_MUTED,
+					can ? order("send.mate.hint", m.name()) : Component.translatable("screen.projecthero.suit_call.mate_long." + m.why()), () -> {
+						text(SuitOrderPayload.SEND_TO, c.suitId(), m.id().toString());
+						if (can) {
+							onClose();
+						}
+					}, null, m.pet() ? List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE)) : List.of(), m.pet() ? null : m.id()));
+			if (!can) {
+				wrapped(out, Component.translatable("screen.projecthero.suit_call.mate." + m.why()), w, IronManGui.ORANGE);
+			}
+		}
+		if (mates.mates().isEmpty()) {
+			wrapped(out, order("send.nobody"), w, IronManGui.TEXT_DIM);
+		}
+		return out;
+	}
+
+	/** {@code text} as as many plain lines as it takes. */
+	private void wrapped(List<Line> out, Component text, int w, int col) {
+		for (var part : font.getSplitter().splitLines(text, w - 6, net.minecraft.network.chat.Style.EMPTY)) {
+			out.add(new Line(part.getString(), "", 0, col, null, null, null));
+		}
 	}
 
 	private List<Line> jobRows(Card c) {
@@ -595,6 +690,11 @@ public final class IronManSuitCallScreen extends Screen {
 			}
 			g.drawString(font, l.right, right - font.width(l.right), r.y() + 3, l.rightCol, false);
 			int from = r.x() + 4;
+			if (l.face != null) { // v0.18.12
+				net.minecraft.client.multiplayer.PlayerInfo info = minecraft.getConnection() == null ? null : minecraft.getConnection().getPlayerInfo(l.face);
+				net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(l.face), from - 1, r.y() + 3, 8);
+				from += 11;
+			}
 			for (net.minecraft.world.item.ItemStack icon : l.icons) { // (12 pixels each: nine fit the narrowest panel)
 				g.pose().pushPose();
 				g.pose().translate(from - 2, r.y() + 1, 0);
@@ -773,6 +873,20 @@ public final class IronManSuitCallScreen extends Screen {
 			g.fill(px0 + 1, py0 + 1, px1 - 1, py1 - 1, 0x90080A0E);
 		}
 
+		if (!c.lent()) { // v0.18.12 (user): to a squad mate or pet
+			Rect b = IronManUiLayout.cardSend(r);
+			boolean on = b.contains(mouseX, mouseY) && mouseY >= viewTop() && mouseY < viewBottom(), can = c.live.send().isEmpty();
+			g.pose().pushPose();
+			g.pose().translate(0, 0, 400); // (over the suit in the picture)
+			box(g, b, on || sending && c.suitId().equals(chosen));
+			String send = IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.send").getString(), b.w() - 2);
+			g.drawString(font, send, b.x() + (b.w() - font.width(send)) / 2, b.y() + 2, !can ? IronManGui.TEXT_MUTED : on ? IronManGui.CYAN : IronManGui.TEXT, false);
+			g.pose().popPose();
+			if (on) {
+				hits.add(new Hit(b, sendHint(c), () -> openSend(c)));
+			}
+		}
+
 		int ix = x + IronManUiLayout.CARD_INFO_X;
 		int iw = IronManUiLayout.CARD_INFO_W;
 		Component name = suit != null ? Component.translatable(suit.nameKey()) : Component.literal(c.suitId());
@@ -801,7 +915,7 @@ public final class IronManSuitCallScreen extends Screen {
 		g.drawString(font, IronManGui.fit(font, where, iw - 6), ix + 6, y + 59, whereCol, false);
 
 		// v0.18.11 (user): the bottom line: come, or why not; and home
-		boolean button = c.out();
+		boolean back = c.lent(), button = back || c.out();
 		int ly = y + IronManUiLayout.CARD_TOP_H;
 		g.fill(x + 3, ly - 1, r.right() - 3, ly, 0xFF22303C);
 		String words = c.worn() ? "" : !c.available() ? Component.translatable("screen.projecthero.suit_call.why." + c.live.why()).getString()
@@ -812,10 +926,12 @@ public final class IronManSuitCallScreen extends Screen {
 		if (button) {
 			Rect b = IronManUiLayout.cardHome(r);
 			boolean on = b.contains(mouseX, mouseY) && mouseY >= viewTop() && mouseY < viewBottom();
-			box(g, b, on && c.canGoHome());
-			String home = IronManGui.fit(font, Component.translatable("screen.projecthero.suit_call.home").getString(), b.w() - 4);
-			g.drawString(font, home, b.x() + (b.w() - font.width(home)) / 2, b.y() + 2, !c.canGoHome() ? IronManGui.TEXT_MUTED : on ? IronManGui.CYAN : IronManGui.TEXT, false);
-			if (on) {
+			box(g, b, on && (back || c.canGoHome()));
+			String home = IronManGui.fit(font, Component.translatable(back ? "screen.projecthero.suit_call.call_back" : "screen.projecthero.suit_call.home").getString(), b.w() - 4);
+			g.drawString(font, home, b.x() + (b.w() - font.width(home)) / 2, b.y() + 2, !back && !c.canGoHome() ? IronManGui.TEXT_MUTED : on ? IronManGui.CYAN : IronManGui.TEXT, false);
+			if (on && back) { // v0.18.12 (user)
+				hits.add(new Hit(b, order("call_back.hint"), () -> order(SuitOrderPayload.CALL_BACK, c.suitId(), 0)));
+			} else if (on) {
 				hits.add(new Hit(b, Component.translatable(c.canGoHome() ? c.worn() && com.projecthero.mod.ironman.extremis.Extremis.SUIT.equals(c.suitId()) && com.projecthero.mod.ironman.extremis.Extremis.has(minecraft.player)
 						? "screen.projecthero.suit_call.order.home_back.hint" : "screen.projecthero.suit_call.order.home.hint" : "screen.projecthero.suit_call.why_long." + c.live.home()), () -> sendHome(c)));
 			}

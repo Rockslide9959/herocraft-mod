@@ -409,7 +409,8 @@ public class StandingSuitEntity extends Entity {
 			return repair(p, held);
 		}
 		if (!isOwner(p)) {
-			tell(p, "message.projecthero.ironman.standing_suit.not_yours", ChatFormatting.GOLD);
+			boolean mate = p.getServer() != null && com.projecthero.mod.squad.SquadManager.get(p.getServer()).sameSquad(owner, p.getUUID());
+			tell(p, "message.projecthero.ironman.standing_suit." + (mate ? "mate" : "not_yours"), ChatFormatting.GOLD); // v0.18.12
 			return false;
 		}
 		if (held.isEmpty() && !sneak) { // v0.17.7 (user): sneak + right-click packs nothing any more (sneaking would cancel the climb anyway)

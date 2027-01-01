@@ -210,6 +210,14 @@ public final class SentryLend {
 		if (s == null) {
 			return false;
 		}
+		return callBack(owner, s);
+	}
+
+	/** v0.18.12: this one. False = it is on its way back already. */
+	public static boolean callBack(ServerPlayer owner, IronManSentryEntity s) {
+		if (!s.lending()) {
+			return false;
+		}
 		say(owner, ChatFormatting.AQUA, "going_home", name(s));
 		s.callBack();
 		return true;

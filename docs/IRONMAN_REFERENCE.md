@@ -5448,6 +5448,26 @@ an Airstrike's line, and home to a Suit Platform.
 - **Not covered:** the Hulkbuster (too big for the flight's body; its follow still teleports past 48 blocks) and the drop of the Hulkbuster V2.
 - The flight reckons a suit 7 cm shorter than it is, so its feet can be in the floor: `outOfTheFloor` lifts it, or gravity would take it through.
 
+### Squad mates get in by themselves, and Send to... (v0.18.12)
+
+User: "i want squad mates to be able to get into armours that are in sentry mode without needing the player to do it for them and also the player should
+be able to call armours and send them straight to players from the suit menu". Both end in the lent suit of the next part; there is no second system.
+
+**Getting in** (`SentryGuests`): a squad mate right-clicks a standing suit with an empty main hand. `cant` names what is in the way (`lend.in_*`), `letIn` runs the
+owner's own step-in (`PHASE_STEP_IN`, `PHASE_WRAP`) for the `guest`, and `guestIn` makes it `PHASE_LEND` / `LEND_WORN` instead of handing over the pieces.
+- Which suits: `SentrySend.kind`, as for sent ones (Mk VI to IX, XI to XIV and XVI). Not the Hulkbusters, not nanotech, not the Mk I to V (their standing suit says so).
+- `guestDuty != null` (`ownWill`, saved as `LendGuest`) marks a suit nobody sent. Its owner may be anywhere, another dimension too, but has to be online: if they log
+  out it sets its wearer down and opens. Let go or called back it returns to where it stood (a saved place keeps its guard), by a `SentryDuty`, so through land nobody loads too.
+- The 100 blocks of a sent suit are only checked when it is sent, so they never threw anybody out. What did was "owner not in this dimension"; that is what `ownWill` lifts.
+- "Squad may use" in the menu: `SuitOrders.noSquad`, on from the start.
+
+**Send to...** (`SuitSendTo`; `SuitOrderPayload.MATES / SEND_TO / CALL_BACK`, `SuitMatesPayload`): `mayGet` is the one rule about who (squad mates; widen it there).
+`cantSend` = why a suit can't go, `mates` = who could have it and why not. Same dimension, no limit on the distance, the charge of a call over that way, and off a platform the
+Micro-Repeaters or Extremis as for a call. `SuitErrands` (with `to`) gets it off its platform or wakes its land, `StorageCall` takes it out of a chest, `SentrySend.sendPicked`
+sends it. `picked`: shut in, it stays and says so; no other suit goes instead. The card's `who` names whoever has it.
+
+**Tests:** `IronManSquadSuitGameTests`. **Pictures and films:** `docs/screenshots/v0.18.12/squad_suits/`.
+
 ### Sending a suit to a friend or to your pet (v0.18.11)
 
 `SentrySend` (who and which suit) + `SentryLend` + `IronManSentryEntity.PHASE_LEND`. **Shift + hold H** (0.8 s, `IronManHKey.SEND_TICKS`), or sneak +

@@ -20,16 +20,17 @@ public record SuitStatusPayload(List<Row> rows, int party) implements CustomPack
 	 * {@code partyWorn}: it was at a House Party and takes long to repair. {@code why}: what keeps it from being called ("" = it can; the end of
 	 * {@code screen.projecthero.suit_call.why.*}); {@code home}: the same for sending it home, {@code SuitSummon.NOTHING} = no such button;
 	 * {@code cost}: percent of its charge the way here takes, -1 = none; {@code way}: how the Mk XIII comes from
-	 * another dimension ({@link IronManSuitListPayload#SOURCE_ABROAD}).
+	 * another dimension ({@link IronManSuitListPayload#SOURCE_ABROAD}). v0.18.12: {@code send}: what keeps it from being sent to somebody, as {@code why};
+	 * {@code who} has it, with a {@code >} in front while it is on its way to them ("" = nobody).
 	 */
 	public record Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, java.util.List<Held> cargo, boolean partyWorn,
-			String why, String home, int cost, int way) {
+			String why, String home, int cost, int way, String send, String who) {
 		public Row(String suitId, int state, int source, int distance, int eta, int charge, int integrity, String where, java.util.List<Held> cargo, boolean partyWorn) {
-			this(suitId, state, source, distance, eta, charge, integrity, where, cargo, partyWorn, "", "", -1, 0);
+			this(suitId, state, source, distance, eta, charge, integrity, where, cargo, partyWorn, "", "", -1, 0, "", "");
 		}
 
-		public Row with(String why, String home, int cost, int way) {
-			return new Row(suitId, state, source, distance, eta, charge, integrity, where, cargo, partyWorn, why, home, cost, way);
+		public Row with(String why, String home, int cost, int way, String send, String who) {
+			return new Row(suitId, state, source, distance, eta, charge, integrity, where, cargo, partyWorn, why, home, cost, way, send, who);
 		}
 
 		private static final StreamCodec<RegistryFriendlyByteBuf, Row> CODEC = StreamCodec.of((buf, r) -> {
@@ -51,8 +52,10 @@ public record SuitStatusPayload(List<Row> rows, int party) implements CustomPack
 			buf.writeUtf(r.home);
 			buf.writeByte(r.cost);
 			buf.writeByte(r.way);
+			buf.writeUtf(r.send);
+			buf.writeUtf(r.who);
 		}, buf -> new Row(buf.readUtf(), buf.readVarInt(), buf.readByte(), buf.readInt(), buf.readShort(), buf.readByte(), buf.readByte(), buf.readUtf(), held(buf), buf.readBoolean(),
-				buf.readUtf(), buf.readUtf(), buf.readByte(), buf.readByte()));
+				buf.readUtf(), buf.readUtf(), buf.readByte(), buf.readByte(), buf.readUtf(), buf.readUtf()));
 
 		private static java.util.List<Held> held(RegistryFriendlyByteBuf buf) {
 			java.util.ArrayList<Held> out = new java.util.ArrayList<>();
