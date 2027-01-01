@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterMesh;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
 
 import net.minecraft.client.Minecraft;
@@ -17,6 +18,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -29,7 +31,8 @@ import net.minecraft.world.phys.Vec3;
 final class HulkbusterRepairView {
 	private static final ResourceLocation ATLAS = ProjectHeroMod.id("textures/armor/hulkbuster_2_build.png");
 	private static final ResourceLocation ATLAS_GLOW = ProjectHeroMod.id("textures/armor/hulkbuster_2_build_glowmask.png");
-	private static final ResourceLocation SKIN_GLOW = ProjectHeroMod.id("textures/armor/hulkbuster_2_glowmask.png");
+	/** The pod is this much bigger than it was for the first body. */
+	private static final float POD = 1.2f;
 	/** The slots of the suit-up's sounds this uses, and when. */
 	private static final Object[][] CUES = { { 2f, "pod_arrive" }, { 18f, "clamp" }, { 20f, "arm_lock" }, { 23f, "plate_ripple" }, { 27f, "plate_ripple" },
 			{ 29f, "cradle_out" }, { 33f, "belt_lock" }, { 38f, "plate_ripple" }, { 48f, "belt_lock" }, { 57f, "reactor_twist" }, { 62f, "lift" },
@@ -86,64 +89,67 @@ final class HulkbusterRepairView {
 		return r;
 	}
 
-	/** {@code base}: the chest's own space (suit units, y up from the soles, facing -z); {@code dropped}: the same as it stood when a plate was let go. */
-	static void draw(HulkbusterRepairClip c, int part, float clock, Matrix4f base, @org.jetbrains.annotations.Nullable Matrix4f turned, ResourceLocation wrecked, ResourceLocation fresh, MultiBufferSource buffers, int light,
-			Matrix4f[] dropped, boolean inside) {
+	/**
+	 * {@code base}: the torso's own space (suit units, y up from the soles, facing -z); {@code dropped}: the same as it stood when a plate was let go.
+	 * {@code live} (null = from inside): every piece of the suit as it hangs on its joints now, {@code joint} the one the mended part turns on;
+	 * {@code free} = how far they are in charge (0 = the pod holds the part still). {@code small}: the figure in the visor, just the state of the suit.
+	 */
+	static void draw(HulkbusterRepairClip c, int part, float clock, Matrix4f base, Matrix4f @org.jetbrains.annotations.Nullable [] live,
+			@org.jetbrains.annotations.Nullable Matrix4f joint, float free, int fresh, MultiBufferSource buffers, int light, Matrix4f[] dropped, boolean small) {
 		float t = Mth.clamp(clock, 0f, c.length); // its first and last instant can fall just outside
+		boolean inside = live == null;
 		Matrix4f[] at = c.at(t, base);
-		Matrix4f seat = new Matrix4f(java.util.Objects.requireNonNull(at[c.bones.indexOf("bay")]));
-		if (base.getScale(new Vector3f()).x > 1f) { // the small figure in the visor: just the state of the chest
-			dropped = new Matrix4f[c.plates.size()];
-			for (int i = 0; i < at.length; i++) {
-				String n = c.bones.get(i);
-				boolean plate = n.startsWith("old_") || n.startsWith("new_");
-				if (at[i] != null && !n.equals("bay") && !n.equals("core") && !(plate && seated(at[i], seat))) {
-					at[i] = null;
-				}
-			}
-		}
+		Matrix4f back = new Matrix4f(base).invert(), held = joint == null ? base : new Matrix4f(base).lerp(joint, free), to = new Matrix4f(held).mul(back);
+		Matrix4f[] old = new Matrix4f[HulkbusterMesh.get().pieces.size()], next = new Matrix4f[old.length];
 		for (int i = 0; i < at.length; i++) {
 			String n = c.bones.get(i);
-			if (at[i] != null && n.startsWith("old_")) {
-				Matrix4f where = dropped[c.plates.indexOf(n.substring(4))];
-				if (where != null) { // it stays where it fell, whoever walks on
-					at[i] = new Matrix4f(where).mul(new Matrix4f(base).invert()).mul(at[i]);
-				}
+			if (at[i] == null) {
+				continue;
 			}
-		}
-		if (inside) { // from his own eyes: the pod, its arms and the plates they carry, not the chest right under the chin
-			for (int i = 0; i < at.length; i++) {
-				String n = c.bones.get(i);
-				if (at[i] != null && (n.equals("bay") || n.equals("core") || n.equals("gear") || HulkbusterSwapView.arm(part) && n.startsWith("old_") || part == HulkbusterPlates.TORSO && (n.startsWith("old_") || n.startsWith("new_")) && seated(at[i], seat))) {
-					at[i] = null;
-				}
+			boolean was = n.startsWith("old_"), plate = was || n.startsWith("new_"), seated = plate && seated(at[i], base);
+			if (small && !(plate ? seated : n.equals("core") || n.equals("plug"))) {
+				at[i] = null;
+				continue;
 			}
-		}
-		if (turned != null) { // the helmet still (or again) looks where he looks
-			Matrix4f to = new Matrix4f(turned).mul(new Matrix4f(base).invert());
-			for (int i = 0; i < at.length; i++) {
-				String n = c.bones.get(i);
-				boolean moves = at[i] != null && (part == HulkbusterPlates.HEAD ? n.equals("bay") || n.equals("core") || (n.startsWith("old_") || n.startsWith("new_")) && seated(at[i], seat)
-						: n.startsWith("old_") ? t < c.letGo.get(0) : (n.startsWith("new_") || n.equals("plug")) && t >= c.beat("home"));
-				if (moves) {
+			if (inside && (n.equals("core") || was && HulkbusterSwapView.arm(part) || part == HulkbusterPlates.TORSO && seated)) {
+				at[i] = null; // from his own eyes: the pod, its arms and the plates they carry, not the chest right under the chin
+				continue;
+			}
+			Matrix4f fell = was && !small ? dropped[Math.min(dropped.length - 1, Math.max(0, c.plates.indexOf(n.substring(4))))] : null;
+			if (fell != null) { // it stays where it fell, whoever walks on
+				at[i] = new Matrix4f(fell).mul(back).mul(at[i]);
+			}
+			boolean home = part > HulkbusterPlates.TORSO ? was ? t < c.letGo.get(0) : t >= c.beat("home") : seated; // on its joint
+			if (!plate) {
+				if (part == HulkbusterPlates.HEAD ? n.equals("core") : n.equals("plug") && home) {
 					at[i] = new Matrix4f(to).mul(at[i]);
 				}
+				continue;
+			}
+			for (int k : c.carried(n)) {
+				(was ? old : next)[k] = home && fell == null && !inside ? new Matrix4f(at[i]).lerp(live[k], free) : at[i];
 			}
 		}
 		float lit = c.beat("lit"), core = core(c, t), reactor = t < lit ? 0f : t < lit + 1f ? 1f : t < lit + 2f ? 0.2f : 1f;
-		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(wrecked)), light, (n, skin) -> skin && n.startsWith("old_") ? 1f : 0f);
-		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(fresh)), light, (n, skin) -> skin && n.startsWith("new_") ? 1f : 0f);
-		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(ATLAS)), light, (n, skin) -> skin ? 0f : 1f);
-		c.draw(at, buffers.getBuffer(RenderType.eyes(ATLAS_GLOW)), LightTexture.FULL_BRIGHT, (n, skin) -> skin ? 0f : n.equals("core") ? core : n.startsWith("old_") ? 0f : 1f);
-		c.draw(at, buffers.getBuffer(RenderType.eyes(SKIN_GLOW)), LightTexture.FULL_BRIGHT, (n, skin) -> skin && n.equals(part == HulkbusterPlates.HEAD ? "new_v" : "new_c") ? reactor : skin && n.startsWith("new_") && part > HulkbusterPlates.TORSO ? reactor : 0f);
-		if (base.getScale(new Vector3f()).x > 1f) {
-			return;
+		boolean[] all = new boolean[old.length];
+		java.util.Arrays.fill(all, true);
+		HulkbusterBody.draw(new Matrix4f(), old, all, levels(HulkbusterPlateSkin.WRECKED), null, buffers, light, OverlayTexture.NO_OVERLAY);
+		HulkbusterBody.draw(new Matrix4f(), next, all, levels(fresh), HulkbusterBody.lamps(reactor), buffers, light, OverlayTexture.NO_OVERLAY);
+		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(ATLAS)), light, n -> 1f);
+		c.draw(at, buffers.getBuffer(RenderType.eyes(ATLAS_GLOW)), LightTexture.FULL_BRIGHT, n -> n.equals("core") ? core : 1f);
+		if (!small) {
+			sparks(c, t, base, at, buffers.getBuffer(RenderType.debugQuads()));
 		}
-		sparks(c, t, base, at, buffers.getBuffer(RenderType.debugQuads()));
 	}
 
-	/** Is a plate still (or again) on the chest? */
-	private static boolean seated(Matrix4f plate, Matrix4f base) { // (the machinery bay never moves against the suit)
+	private static int[] levels(int level) {
+		int[] out = new int[HulkbusterPlates.COUNT];
+		java.util.Arrays.fill(out, level);
+		return out;
+	}
+
+	/** Is a plate still (or again) on the suit? */
+	private static boolean seated(Matrix4f plate, Matrix4f base) {
 		Vector3f mid = new Vector3f(0f, 20f, -2.4f);
 		return plate.transformPosition(mid, new Vector3f()).distance(base.transformPosition(mid, new Vector3f())) < 0.9f * base.getScale(new Vector3f()).x;
 	}
@@ -185,10 +191,10 @@ final class HulkbusterRepairView {
 		if (pod != null) {
 			for (int n = 0; n < 4; n++) {
 				for (int j = 0; j < 8; j++) {
-					float age = ((j + t * 1.7f) % 8f) / 8f, s = 1.4f * (1f - age * 0.55f);
+					float age = ((j + t * 1.7f) % 8f) / 8f, s = 1.4f * POD * (1f - age * 0.55f);
 					int step = (int) (age * 7f), id = n * 40 + j;
-					out.add(new Bit(pod.transformPosition((n < 2 ? -5.4f : 5.4f) + (HulkbusterCracks.hash(id, 0, step) - 0.5f) * age, -2.2f - age * 3.6f,
-							(n % 2 == 0 ? -2.8f : 2f) + (HulkbusterCracks.hash(id, 2, step) - 0.5f) * age, new Vector3f()), s, 1f, 0.85f - 0.6f * age, 0.5f - 0.45f * age, 0.8f * (1f - age)));
+					out.add(new Bit(pod.transformPosition((n < 2 ? -5.4f : 5.4f) * POD + (HulkbusterCracks.hash(id, 0, step) - 0.5f) * age, (-2.2f - age * 3.6f) * POD,
+							(n % 2 == 0 ? -2.8f : 2f) * POD + (HulkbusterCracks.hash(id, 2, step) - 0.5f) * age, new Vector3f()), s, 1f, 0.85f - 0.6f * age, 0.5f - 0.45f * age, 0.8f * (1f - age)));
 				}
 			}
 		}

@@ -6,17 +6,17 @@ import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterMesh;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
@@ -67,6 +67,15 @@ public final class HulkbusterSwapView {
 	static int mending(Player p) {
 		HulkbusterSwap swap = HulkbusterPlates.swap(p);
 		return swap.active() && HulkbusterPlates.wearing(p) ? swap.part() : -1;
+	}
+
+	/** What of {@code show} the worn suit still draws itself while a part is mended: the clip has the rest. */
+	static boolean[] left(Player p, boolean[] show) {
+		boolean[] own = HulkbusterRepairClip.of(mending(p)).own(), out = show.clone();
+		for (int i = 0; i < out.length; i++) {
+			out[i] &= !own[i];
+		}
+		return out;
 	}
 
 	static boolean arm(int part) {
@@ -120,7 +129,7 @@ public final class HulkbusterSwapView {
 			return;
 		}
 		float t = age(p, partial), k = HulkbusterBuildView.ease(t, 3f, 11f) * (1f - HulkbusterBuildView.ease(t, 58f, 61f)), side = part == HulkbusterPlates.RLEG ? 1f : -1f;
-		float foot = -side * 2f * 0.9375f / 16f;
+		float foot = -side * 3.6f * 0.9375f / 16f;
 		pose.translate(foot, 0f, 0f);
 		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * LEAN * k));
 		pose.translate(-foot, 0f, 0f);
@@ -129,33 +138,28 @@ public final class HulkbusterSwapView {
 	/** The pod, the wreck, the new plates or limb, on the worn suit; {@code pose} is the player model's. */
 	static void hang(AbstractClientPlayer p, PlayerModel<AbstractClientPlayer> m, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 		int part = mending(p);
-		Matrix4f base = part(pose, m.body, PartPose.ZERO);
-		float t = age(p, partial);
-		Matrix4f turned = null;
-		if (part == HulkbusterPlates.HEAD) { // it looks where he looks until the pod hooks on, and again once it has gone
-			turned = part(pose, m.head, PartPose.ZERO).lerp(base, HulkbusterBuildView.ease(t, 4f, 17f) * (1f - HulkbusterBuildView.ease(t, 100f, 111f)));
-		} else if (part != HulkbusterPlates.TORSO) { // the pod holds it still; then it swings with his stride again
-			ModelPart limb = part == HulkbusterPlates.RARM ? m.rightArm : part == HulkbusterPlates.LARM ? m.leftArm : part == HulkbusterPlates.RLEG ? m.rightLeg : m.leftLeg;
-			turned = part(pose, limb, limb.getInitialPose()).lerp(base, HulkbusterBuildView.ease(t, 0f, 2.5f) * (1f - HulkbusterBuildView.ease(t, 63f, 74f)));
+		HulkbusterMesh s = HulkbusterMesh.get();
+		Matrix4f own = HulkbusterBody.base(pose);
+		Matrix4f[] joints = HulkbusterBody.joints(m, p, partial), live = HulkbusterBody.on(joints);
+		for (Matrix4f i : live) {
+			if (i != null) {
+				i.mulLocal(own);
+			}
 		}
-		mend(p, part, t, base, turned, buffers, light, false);
+		float t = age(p, partial), free = 0f;
+		int joint = s.torso;
+		if (part == HulkbusterPlates.HEAD) { // it looks where he looks until the pod hooks on, and again once it has gone
+			joint = s.head;
+			free = 1f - HulkbusterBuildView.ease(t, 4f, 17f) * (1f - HulkbusterBuildView.ease(t, 100f, 111f));
+		} else if (part != HulkbusterPlates.TORSO) { // the pod holds it still; then it swings with his stride again
+			joint = part == HulkbusterPlates.RARM ? s.armR : part == HulkbusterPlates.LARM ? s.armL : part == HulkbusterPlates.RLEG ? s.thighR : s.thighL;
+			free = 1f - HulkbusterBuildView.ease(t, 0f, 2.5f) * (1f - HulkbusterBuildView.ease(t, 63f, 74f));
+		}
+		mend(p, part, t, new Matrix4f(own).mul(joints[leg(part) ? s.hips : s.torso]), live, new Matrix4f(own).mul(joints[joint]), free, buffers, light);
 	}
 
-	/** The suit's own space (its skin's pixels, y up from the soles, facing -z) on a part of the model as it is posed now, at full size. */
-	private static Matrix4f part(PoseStack pose, ModelPart part, PartPose rest) {
-		float x = part.xScale, y = part.yScale, z = part.zScale; // the pilot's own head is drawn small inside the helmet
-		part.xScale = part.yScale = part.zScale = 1f;
-		pose.pushPose();
-		part.translateAndRotate(pose);
-		Matrix4f out = new Matrix4f(pose.last().pose()).translate(-rest.x / 16f, -rest.y / 16f, -rest.z / 16f).scale(1f / 16f, -1f / 16f, 1f / 16f).translate(0f, -24f, 0f);
-		pose.popPose();
-		part.xScale = x;
-		part.yScale = y;
-		part.zScale = z;
-		return out;
-	}
-
-	private static void mend(AbstractClientPlayer p, int part, float t, Matrix4f base, @Nullable Matrix4f turned, MultiBufferSource buffers, int light, boolean inside) {
+	private static void mend(AbstractClientPlayer p, int part, float t, Matrix4f base, Matrix4f @Nullable [] live, @Nullable Matrix4f joint, float free,
+			MultiBufferSource buffers, int light) {
 		Seen s = SEEN.get(p.getUUID());
 		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 		HulkbusterRepairClip clip = HulkbusterRepairClip.of(part);
@@ -166,7 +170,8 @@ public final class HulkbusterSwapView {
 				fell[i] = stood(new Matrix4f(), new Vec3(f[0], f[1], f[2]).subtract(cam), (float) f[3]);
 			}
 		}
-		HulkbusterRepairView.draw(clip, part, t, base, turned, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(p), buffers, light, fell, inside);
+		boolean small = base.getScale(new Vector3f()).x > 1f;
+		HulkbusterRepairView.draw(clip, part, t, base, live, joint, free, HulkbusterPlateSkin.mended(p), buffers, light, fell, small);
 	}
 
 	/** The suit's own space for a wearer who stands at {@code at} (from the camera), facing {@code yaw}. */
@@ -221,6 +226,6 @@ public final class HulkbusterSwapView {
 		} else if (!leg(part)) {
 			base.translate(0f, LIFT, AHEAD);
 		}
-		mend(p, part, t, base, null, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial), true);
+		mend(p, part, t, base, null, null, 0f, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial));
 	}
 }

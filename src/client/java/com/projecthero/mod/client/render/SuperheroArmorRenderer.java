@@ -896,6 +896,10 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		com.projecthero.mod.armor.ArmorRenderContext.set(entity);
 		com.projecthero.mod.client.ironman.SentryFrontPlates.playerHead(baseModel); // v0.18.11
 		standsAs = baseModel;
+		standsIn = bufferSource;
+		standsSlot = slot;
+		standsStack = stack;
+		standsPartial = partialTick;
 		super.prepForRender(entity, stack, slot, baseModel, bufferSource, partialTick, limbSwing,
 				limbSwingAmount, netHeadYaw, headPitch);
 	}
@@ -915,6 +919,10 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	}
 
 	private net.minecraft.client.model.HumanoidModel<?> standsAs;
+	private net.minecraft.client.renderer.MultiBufferSource standsIn;
+	private net.minecraft.world.entity.EquipmentSlot standsSlot;
+	private net.minecraft.world.item.ItemStack standsStack;
+	private float standsPartial;
 
 	@Override
 	public void renderToBuffer(PoseStack poseStack, @Nullable VertexConsumer buffer, int packedLight,
@@ -938,6 +946,12 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			// textures) -- worn whole it is the Hulkbuster body (PlayerRendererHulkbusterMixin), racked / previewed it is
 			// that body too (HulkbusterDisplay), and the Stark Gantry never builds it.
 			if (getAnimatable() != null && "mark_8".equals(getAnimatable().armorSetId())) {
+				return;
+			}
+			// v0.18.12 (user's design): the Hulkbuster V2 is a body of its own, on the same joints
+			if (getAnimatable() != null && com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(getAnimatable().armorSetId()) && standsAs != null && standsIn != null) {
+				com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBody.armour(poseStack, standsIn, standsAs, getCurrentEntity(), standsStack, standsSlot, standsPartial, packedLight,
+						packedOverlay);
 				return;
 			}
 			// v0.17.5 round 2: a Symbiote suit already taken off server side but not yet stripped here

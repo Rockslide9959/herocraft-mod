@@ -204,6 +204,36 @@ public final class WorkbenchBuildFx {
 		return SCRATCH;
 	}
 
+	public static boolean isGhost() {
+		return ghost;
+	}
+
+	public static int pieceIndex() {
+		return piece;
+	}
+
+	/**
+	 * For a suit that is not made of a skin's faces (the Hulkbuster V2): a whole plate that comes at {@code order} (0..1 of the build). How far out it
+	 * still is (1 .. 0, a touch past home as it locks), or NaN while it is not there; {@link #colour} is its tint.
+	 */
+	public static float plate(float order) {
+		if (ghost || p >= 1f) {
+			colour = ghost ? tint(0xFFFFFFFF, 0f) : 0xFFFFFFFF;
+			return 0f;
+		}
+		float q = (p - 0.04f - 0.6f * order) / 0.18f;
+		if (q <= 0f) {
+			return Float.NaN;
+		}
+		colour = q >= 1f ? 0xFFFFFFFF : tint(0xFFFFFFFF, q);
+		return q >= 1f ? 0f : 1f - easeOutBack(q);
+	}
+
+	/** Are the piece's lights on yet? */
+	public static boolean lit() {
+		return !ghost && (p >= 1f || p >= LIGHTS_AT[piece - 1]);
+	}
+
 	/** The overall front of the build for the scan line (0 = start .. 1 = done), per piece, in the piece's own bounds. */
 	public static float frontHeight(int pieceIndex, float progress) {
 		float[] b = bounds(pieceIndex);

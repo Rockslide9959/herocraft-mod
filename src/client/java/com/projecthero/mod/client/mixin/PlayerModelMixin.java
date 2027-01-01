@@ -228,6 +228,10 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		if (k != 1f || projecthero$pilotHead) { // only ever undoes its own scaling
 			model.head.xScale = model.head.yScale = model.head.zScale = k;
 			model.hat.xScale = model.hat.yScale = model.hat.zScale = k;
+			if (k != 1f) { // v0.18.12: clear of the new body's collar
+				model.head.y += com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBody.headUp((Player) entity, ageInTicks - entity.tickCount);
+				model.hat.y = model.head.y;
+			}
 			projecthero$pilotHead = k != 1f;
 		}
 	}

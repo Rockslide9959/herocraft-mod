@@ -69,13 +69,17 @@ public class ShoulderMinigunLayer extends RenderLayer<AbstractClientPlayer, Play
 			firing = t >= ArmourySpec.MINIGUN_SPINUP_TICKS;
 		}
 		PlayerModel<AbstractClientPlayer> model = getParentModel();
-		if (!model.body.visible) {
+		boolean big = "hulkbuster_2".equals(suit); // (its wearer is never drawn)
+		if (!model.body.visible && !big) {
 			return;
 		}
 		// one buffer at a time: asking the buffer source for a second render type ends the first one's batch
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
+		if (big) { // v0.18.12: on top of the new body's shoulder towers
+			pose.translate(0f, -6.6f * PX, 0f);
+		}
 		for (int side = -1; side <= 1; side += 2) {
 			drawGun(pose, vc, light, side, spin);
 		}

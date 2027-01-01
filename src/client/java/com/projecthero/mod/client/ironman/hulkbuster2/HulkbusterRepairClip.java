@@ -22,8 +22,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
 /**
- * v0.18.11 Hulkbuster V2: a repair on the worn suit, baked by {@code scratchpad/v01811/hb2/repair.js} -- the pod, its jointed arms, the
- * machinery behind the plates, the wrecked plates and the new ones. Everything is in the chest's own space (suit units, y up, faces -z).
+ * v0.18.11 Hulkbuster V2: a repair on the worn suit, baked by {@code scratchpad/v01812/hb2/repair.js} -- the pod, its jointed arms, the
+ * machinery behind the plates, and where the wrecked pieces ({@code old_*}) and the new ones ({@code new_*}) of {@link HulkbusterMesh} are against the
+ * standing suit. Everything is in the suit's own space (units, y up, faces -z).
  */
 final class HulkbusterRepairClip {
 	/** A bone's stretch of being there: place xyz and turn (quaternion), each as time/value pairs. */
@@ -43,6 +44,8 @@ final class HulkbusterRepairClip {
 	private final List<Quad> quads = new ArrayList<>();
 	final List<Burst> bursts = new ArrayList<>();
 	private final List<float[]> seams = new ArrayList<>();
+	private static final int[] NONE = {};
+	private final java.util.Map<String, int[]> pieces = new java.util.HashMap<>();
 	private final java.util.Map<String, Float> beats = new java.util.HashMap<>();
 	/** By part ({@link HulkbusterPlates}' numbers). */
 	private static final String[] FILES = { "head", "chest", "arm_l", "arm_r", "leg_l", "leg_r" };
@@ -79,6 +82,14 @@ final class HulkbusterRepairClip {
 			float[] b = floats(e.getAsJsonArray(), 0, 6);
 			bursts.add(new Burst(b[0], b[1], b[2], b[3], Math.round(b[4]), b[5] > 0f));
 		}
+		o.getAsJsonObject("plates").entrySet().forEach(e -> {
+			JsonArray a = e.getValue().getAsJsonArray();
+			int[] l = new int[a.size()];
+			for (int i = 0; i < l.length; i++) {
+				l[i] = a.get(i).getAsInt();
+			}
+			pieces.put(e.getKey(), l);
+		});
 		o.getAsJsonArray("bones").forEach(e -> bones.add(e.getAsString()));
 		for (JsonElement e : o.getAsJsonArray("tracks")) {
 			JsonArray list = e.getAsJsonArray();
@@ -105,6 +116,22 @@ final class HulkbusterRepairClip {
 		for (int i = 0; i < n; i++) {
 			out[i] = a.get(from + i).getAsFloat();
 		}
+		return out;
+	}
+
+	/** The pieces of the suit a bone carries ({@code old_} or {@code new_} and its name), or none. */
+	int[] carried(String bone) {
+		return bone.startsWith("old_") || bone.startsWith("new_") ? pieces.getOrDefault(bone.substring(4), NONE) : NONE;
+	}
+
+	/** Every piece this clip draws instead of the worn suit. */
+	boolean[] own() {
+		boolean[] out = new boolean[com.projecthero.mod.ironman.hulkbuster2.HulkbusterMesh.get().pieces.size()];
+		pieces.values().forEach(l -> {
+			for (int i : l) {
+				out[i] = true;
+			}
+		});
 		return out;
 	}
 
@@ -163,7 +190,7 @@ final class HulkbusterRepairClip {
 
 	/** Which faces a pass draws and how brightly (0..1; 0 = leave out). */
 	interface Pick {
-		float of(String bone, boolean skin);
+		float of(String bone);
 	}
 
 	void draw(Matrix4f[] at, VertexConsumer vc, int light, Pick pick) {
@@ -171,8 +198,7 @@ final class HulkbusterRepairClip {
 		Vector3f v = new Vector3f(), n = new Vector3f();
 		for (Quad q : quads) {
 			Matrix4f m = at[q.bone];
-			boolean skin = (q.flags & 1) != 0;
-			float k = m == null ? 0f : pick.of(bones.get(q.bone), skin);
+			float k = m == null ? 0f : pick.of(bones.get(q.bone));
 			if (k <= 0.01f) {
 				continue;
 			}
@@ -180,13 +206,13 @@ final class HulkbusterRepairClip {
 				turn[q.bone] = new Matrix3f(m).invert().transpose();
 			}
 			turn[q.bone].transform(n.set(q.normal[0], q.normal[1], q.normal[2])).normalize();
-			if ((q.flags & 2) == 0 && !skin && m.transformPosition(q.pos[0], q.pos[1], q.pos[2], v).dot(n) > 0f) {
+			if ((q.flags & 2) == 0 && m.transformPosition(q.pos[0], q.pos[1], q.pos[2], v).dot(n) > 0f) {
 				continue; // a closed box: its far side is never seen
 			}
 			int c = Math.round(255f * Math.min(1f, k));
 			for (int j = 0; j < 4; j++) {
 				m.transformPosition(q.pos[j * 3], q.pos[j * 3 + 1], q.pos[j * 3 + 2], v);
-				vc.addVertex(v.x, v.y, v.z).setColor(c, c, c, 255).setUv(skin ? q.uv[j * 2] * 2f : q.uv[j * 2], q.uv[j * 2 + 1])
+				vc.addVertex(v.x, v.y, v.z).setColor(c, c, c, 255).setUv(q.uv[j * 2], q.uv[j * 2 + 1])
 						.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n.x, n.y, n.z);
 			}
 		}

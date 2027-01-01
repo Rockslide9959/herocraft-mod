@@ -181,6 +181,19 @@ public final class SentryFrontPlates {
 		return active;
 	}
 
+	/** v0.18.12, for the Hulkbuster V2's own body: how far open {@code plate} of the suit being drawn is, which side opens, and is its helmet in front of the lens? */
+	public static float open(int plate) {
+		return OPEN[plate];
+	}
+
+	public static boolean fromBehind() {
+		return back;
+	}
+
+	public static boolean headHidden() {
+		return hideHead;
+	}
+
 	/** Draw one bone: its shell and its plates. {@code frame} = the armour itself, not its glow pass. */
 	public static void draw(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour, int lining,
 			boolean frame) {

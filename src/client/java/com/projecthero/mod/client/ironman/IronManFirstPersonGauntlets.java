@@ -138,6 +138,11 @@ public final class IronManFirstPersonGauntlets {
 			pose.popPose();
 			return;
 		}
+		if (com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(setId) && player instanceof net.minecraft.client.player.AbstractClientPlayer big) { // v0.18.12: its own forearm and fist
+			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBody.hand(pose, buffers, light, right, big);
+			pose.popPose();
+			return;
+		}
 		boolean ghost = faint;
 		int argb = ghost ? FAINT_ARGB : 0xFFFFFFFF;
 		VertexConsumer vc = buffers.getBuffer(ghost ? RenderType.entityTranslucent(texture) : RenderType.armorCutoutNoCull(texture));
