@@ -74,6 +74,8 @@ public abstract class PlayerRendererFleshHandMixin {
 		if (part == arm) {
 			boolean right = arm == ((PlayerRenderer) (Object) this).getModel().rightArm;
 			hulk.renderArm(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(HulkWorldBreakerLayer.SKIN)), light, 0xFFFFFFFF, arm, right);
+			com.projecthero.mod.client.hulk.HulkGlowLayer.renderArm(hulk, pose, buffers, player,
+					Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), arm, right);
 		}
 	}
 

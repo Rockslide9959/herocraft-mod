@@ -52,6 +52,7 @@ public class HulkRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer
 		this.shadowRadius = 0.5f;
 		withScale(MODEL_FIT);
 		addRenderLayer(new HulkGladiatorLayer(this)); // v0.15.3: Gladiator Hulk's gear (own texture, second pass)
+		addRenderLayer(new HulkGlowLayer(this)); // v0.18.12 (user): the glow above 60 rage
 		addRenderLayer(new HulkWorldBreakerLayer(this)); // v0.16.4 (user): World Breaker's glowing veins
 	}
 

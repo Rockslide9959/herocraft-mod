@@ -189,7 +189,8 @@ Systems:
 | Rage hooks, fists-only, no fall damage | `hulk/HulkDamage` |
 | H key | `network/HulkActionPayload` + `ProjectHeroModClient#handlePowerSelect` |
 | Guns refused | `ModNetworking` firearm-fire receiver |
-| HUD | `client/gui/HulkHud` -- R / G / X cooldown boxes + C Sprint Smash state, leap charge hairline, rage bar in Thor's meter spot |
+| HUD | `client/gui/HulkHud`: keys + a Meter rage bar with a white mark at the limit, nothing else (v0.18.12, user). `client/hulk/HulkScreen`: the Meter health bar in the hearts' place, the green edge and the veins (under the HUD, `HulkHeartsMixin`) |
+| Glow | `client/hulk/HulkGlowLayer`, from 60 rage; `STRENGTH` sets how strong; sheets from `scratchpad/hulk_revamp_v01812/gen_glow.js` |
 | Model | `client/hulk/HulkAnimatable` (GeoReplacedEntity), `HulkModel`, `HulkRenderer`, `client/mixin/PlayerRendererHulkMixin`; first-person arm (his own model) in `PlayerRendererFleshHandMixin` + `HulkRenderer.renderArm` |
 | Assets | `geo/hulk.geo.json`, `animations/hulk.animation.json`, `textures/entity/hulk.png` -- v0.18.12: `scratchpad/hulk_revamp_v01812/` (see "The body") |
 | Items / block | `hulk/item/HulkItems` (`gamma_serum`, `gamma_reactor`), `hulk/item/GammaSerumItem`, `hulk/block/GammaReactorBlock`; textures `scratchpad/gen_gamma.js` |
