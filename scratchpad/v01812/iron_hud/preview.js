@@ -86,7 +86,7 @@ const CYAN = 0xFF7FE9FF, CYAN_DIM = 0xFF3F8FA8, AMBER = 0xFFFFB347, GOLD = 0xFFF
 // ---- HudFlyIn: the numbers
 //#TIMES
 const P = { COMPASS: [1.35, .55, 0, 'SPREAD'], DOLL: [1.9, .5, 0, 'RISE'], ROW: [2.1, .45, .12, 'WIPE'], KEY: [2.2, .4, .08, 'POP'], NOTES: [2.4, .35, 0, 'WIPE'], RETICLE: [2.4, .45, 0, 'TURN'] };
-const DARK = .08, OUTLINE_FOR = .26, OPENS = .32, OPEN_FOR = .43, RINGS = .72, FOLD = 2.3, FOLD_FOR = .45, RIM = .95, RIM_FOR = .6, SCALES = 1.05, SCALES_OFF = 2.65, PANELS = 1.3, PANEL_FOR = .6, PANEL_NEXT = .2, END = 3.3;
+const DARK = .08, OUTLINE_FOR = .26, OPENS = .32, OPEN_FOR = .43, RINGS = .72, FOLD = 2.3, FOLD_FOR = .45, RIM = .95, RIM_FOR = .6, SCALES = 1.05, SCALES_OFF = 2.65, PANELS = 1.3, PANEL_FOR = .6, PANEL_NEXT = .2, END = 3.3, BORDERS = .75;
 const light = CYAN, TAU = Math.PI * 2, HALF = Math.PI / 2;
 let now = 0, drawing = false, fillUp = 1, rise = 1, tick = 0;
 const clamp = t => Math.max(0, Math.min(1, t)), ease = t => 1 - Math.pow(1 - clamp(t), 3.2), smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); }, back = t => { const u = clamp(t) - 1; return 1 + 2.2 * u * u * u + 1.2 * u * u; };
@@ -200,12 +200,14 @@ function scales() {
 }
 function panel(i, x, y, w, h, accent, wash) {
 	const u = (now - PANELS - i * PANEL_NEXT) / PANEL_FOR;
-	if (!drawing || u <= 0) return;
-	const a = 1 - smooth((u - 1.6) / .6);
+	if (!drawing) return BORDERS > 0 && frame(x, y, w, h, 0, BORDERS, accent, 0, 0, true);
+	if (u <= 0) return;
+	const a = 1 + (BORDERS - 1) * smooth((u - 1.6) / .6);
 	if (u >= 1 && wash) fill(x, y, x + w, y + h, wash);
 	for (let q = u < 1 ? 3 : 0; q >= 0 && a > .01; q--) { const v = u - q * .07; if (v > 0) frame(x, y, w, h, 1 - back(v), (q === 0 ? 1 : .22 / q) * a * clamp(v * 2.5), accent, q === 0 && u < 1 ? wash : 0, clamp((1.35 - u) / .3), q === 0); }
 }
 function frame(x, y, w, h, k, a, accent, wash, blank, whole) {
+	x += .5; y += .5; w -= 1; h -= 1;
 	const cx = sw / 2, cy = sh / 2, hx = x + w / 2, hy = y + h / 2, near = Math.pow(3.2, k), out = 1 - (k < 0 ? .3 : .9) * k, yaw = (hx < cx ? -1 : 1) * 1.25 * k, eye = sw * .7;
 	const bx = cx + (hx - cx) * out, by = cy + (hy - cy) * out, cos = Math.cos(yaw), sin = Math.sin(yaw);
 	const spot = (across, down) => { const dx = across * w / 2, s = near * eye / Math.max(eye * .3, eye - dx * sin * near); return [bx + dx * cos * s, by + down * h / 2 * s]; };
@@ -261,9 +263,8 @@ function bar(x, y, w, frac, c) {
 function brackets(x, y, w, h, n, c) { fill(x, y, x + n, y + 1, c); fill(x, y, x + 1, y + n, c); fill(x + w - n, y, x + w, y + 1, c); fill(x + w - 1, y, x + w, y + n, c); fill(x, y + h - 1, x + n, y + h, c); fill(x, y + h - n, x + 1, y + h, c); fill(x + w - n, y + h - 1, x + w, y + h, c); fill(x + w - 1, y + h - n, x + w, y + h, c); }
 function topLeft() {
 	const x0 = 6, y0 = 6, dw = 36, dh = 54, ix = x0 + dw + 6, right = Math.min(Math.floor(sw / 2) - 12, Math.floor(sw / 2) - half - 6), barW = 72, infoW = right - ix, rowsTop = y0 + 2, blockH = Math.max(dh, 2 + 2 + 42 + 18 + 2), bg = 0x48020A12;
-	const corner = () => { fill(ix - 3, y0, ix + 37, y0 + 1, alpha(CYAN, .75)); fill(ix - 3, y0 + 1, ix - 2, y0 + 8, alpha(CYAN, .75)); };
-	if (drawing) { panel(0, x0, y0, dw, dh, CYAN, 0); panel(1, ix - 3, rowsTop, infoW + 6, y0 + blockH - rowsTop, CYAN, bg); }
-	else { fill(ix - 3, rowsTop, ix + infoW + 3, y0 + blockH, bg); corner(); }
+	if (!drawing) fill(ix - 3, rowsTop, ix + infoW + 3, y0 + blockH, bg);
+	{ panel(0, x0, y0, dw, dh, CYAN, 0); panel(1, ix - 3, rowsTop, infoW + 6, y0 + blockH - rowsTop, CYAN, bg); }
 	piece('DOLL', 0, x0, y0, dw, dh, () => {
 		fill(x0, y0, x0 + dw, y0 + dh, alpha(CYAN_DIM, .22));
 		for (let y = y0 + 2; y < y0 + dh - 1; y += 3) fill(x0 + 1, y, x0 + dw - 1, y + 1, alpha(CYAN, .06));
@@ -276,7 +277,7 @@ function topLeft() {
 	});
 	[['Integrity', '100%', 'blue', CYAN], ['Reactor', '100%', 'yellow', GOLD]].forEach((r, i) => {
 		const y = rowsTop + 2 + i * 21;
-		piece('ROW', i, ix, y, infoW, 21, () => { if (i === 0 && drawing) corner(); bar(ix, y + 1, barW, drawing ? fillUp : 1, r[2]); text(r[0], ix, y + 8, TEXT); text(' (' + count(r[1]) + ')', ix + width(r[0]), y + 8, r[3]); });
+		piece('ROW', i, ix, y, infoW, 21, () => { bar(ix, y + 1, barW, drawing ? fillUp : 1, r[2]); text(r[0], ix, y + 8, TEXT); text(' (' + count(r[1]) + ')', ix + width(r[0]), y + 8, r[3]); });
 	});
 	const ny = rowsTop + 2 + 42;
 	piece('NOTES', 0, ix, ny, infoW, 18, () => { text('Hull 900/900', ix, ny, TEXT_DIM); text('Power 1200/1200', ix, ny + 9, TEXT_DIM); });
@@ -309,7 +310,7 @@ function draw(t) { // t: seconds since the helmet lit up (below 0: not yet)
 		if (drawing && now >= RINGS) { rings(); scales(); }
 		piece('RETICLE', 0, sw / 2 - 20, sh / 2 - 20, 40, 40, reticle);
 		piece('COMPASS', 0, sw / 2 - 60, 3, 120, 18, telemetry);
-		topLeft(); keys();
+		topLeft(); keys(); panel(2, sw - 127, sh - 64, 124, 24, CYAN, 0);
 	}
 	vanilla();
 	for (let i = 0; i < bytes.length; i++) bytes[i] = fb[i] + .5;

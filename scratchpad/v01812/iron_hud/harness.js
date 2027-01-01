@@ -1,6 +1,6 @@
 // v0.18.12 the remade HUD start-up, filmed with the v0.18.11 HUD harness plus the parts below.
 //   node scratchpad/v01812/iron_hud/harness.js install <out dir> [hudfly,hudclean,hudall,hudquick,hudnot]   |   remove      (from the worktree root)
-// hudfly: out of the Mk III's case, into a Hulkbuster, the Mk I (sixty pictures a second of the clip). hudclean: suits put straight on, no words on screen.
+// hudfly: out of the Mk III's case, into a Hulkbuster, the Mk I (sixty pictures a second of the clip). hudclean: a suit put straight on, no words on screen.
 // hudall: every suit, at every GUI scale and some small windows, one picture half-way and one after it. hudquick: the same suit off and on.
 // hudnot: H, F1, another dimension, a respawn: the log's "fly-in" lines say whether it played.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -22,7 +22,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 	}
 
 	private static int hudClean(Minecraft mc, int t) {
-		for (String id : new String[] { "mark_9", "mark_17" }) {
+		for (String id : new String[] { "mark_vii" }) {
 			boolean night = id.equals("mark_17");
 			t = fresh(mc, t);
 			at(t, () -> {

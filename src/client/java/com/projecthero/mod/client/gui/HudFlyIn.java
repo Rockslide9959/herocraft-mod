@@ -84,6 +84,11 @@ public final class HudFlyIn {
 
 	private static final float DARK = 0.08f, OUTLINE_FOR = 0.26f, OPENS = 0.32f, OPEN_FOR = 0.43f, RINGS = 0.72f, FOLD = 2.3f, FOLD_FOR = 0.45f, RIM = 0.95f,
 			RIM_FOR = 0.6f, SCALES = 1.05f, SCALES_OFF = 2.65f, PANELS = 1.3f, PANEL_FOR = 0.6f, PANEL_NEXT = 0.2f, END = 3.3f;
+	/**
+	 * How strongly the frames' lines stay round the figure, the bars and the keys once the start-up is over, of what they were (user: "i kinda
+	 * like the blue outline on the hud [...] everything has nice borders before disappearing"). 0: no borders.
+	 */
+	public static final float BORDERS = 0.75f;
 	/** The same suit on again within this many ticks: the whole thing this much faster. */
 	private static final int AGAIN = 1200;
 	private static final float QUICK = 2.6f;
@@ -614,10 +619,15 @@ public final class HudFlyIn {
 
 	/**
 	 * The empty frame of a part, number {@code i}: it swings in from close to the face to the box, seen in perspective, goes a little too far and
-	 * settles, and its lines fade once the part is in it. {@code wash} is the part's own backing, which stays.
+	 * settles, and its lines calm down to {@link #BORDERS} once the part is in it. {@code wash} is the part's own backing while it starts up.
 	 */
 	static void panel(GuiGraphics g, int i, int x, int y, int w, int h, int accent, int wash) {
 		if (!drawing) {
+			if (BORDERS > 0f) {
+				g.flush();
+				frame(g, IronManGui.guiBuffer(g), g.pose().last().pose(), x, y, w, h, 0f, BORDERS, accent, 0, 0f, true);
+				g.flush();
+			}
 			return;
 		}
 		float u = (now - PANELS - i * PANEL_NEXT) / PANEL_FOR;
@@ -625,7 +635,7 @@ public final class HudFlyIn {
 			return;
 		}
 		g.flush();
-		float a = 1f - smooth((u - 1.6f) / 0.6f);
+		float a = Mth.lerp(smooth((u - 1.6f) / 0.6f), 1f, BORDERS);
 		if (u >= 1f && wash != 0) {
 			g.fill(x, y, x + w, y + h, wash);
 		}
@@ -640,7 +650,8 @@ public final class HudFlyIn {
 		g.flush();
 	}
 
-	private static void frame(GuiGraphics g, VertexConsumer vc, Matrix4f m, int x, int y, int w, int h, float k, float a, int accent, int wash, float blank, boolean whole) {
+	private static void frame(GuiGraphics g, VertexConsumer vc, Matrix4f m, int x0, int y0, int w0, int h0, float k, float a, int accent, int wash, float blank, boolean whole) {
+		float x = x0 + 0.5f, y = y0 + 0.5f, w = w0 - 1f, h = h0 - 1f; // the line's middle: it lies just inside the box
 		float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f, hx = x + w / 2f, hy = y + h / 2f;
 		float near = (float) Math.pow(3.2f, k), out = 1f - (k < 0f ? 0.3f : 0.9f) * k, yaw = (hx < cx ? -1f : 1f) * 1.25f * k;
 		float[] at = { cx + (hx - cx) * out, cy + (hy - cy) * out, near, Mth.cos(yaw), Mth.sin(yaw), g.guiWidth() * 0.7f, w / 2f, h / 2f };

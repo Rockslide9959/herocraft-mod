@@ -596,6 +596,7 @@ public final class IronManHud {
 			boolean retro, boolean offline, boolean overloaded) {
 		VanillaHud.Stack s = VanillaHud.Stack.bottomRight(g, 6).keys(6);
 		List<MoveListOverlay.Row> rows = keys(s, font, player, state, suit, suitId, now, retro, offline);
+		HudFlyIn.panel(g, 2, s.stripX() - 1, s.stripY() - 1, VanillaHud.width(6) + 2, VanillaHud.HEIGHT + 2, retro ? IronManGui.AMBER : IronManGui.CYAN, 0); // v0.18.12 (user): a border like the figure's
 		int label = retro ? IronManGui.AMBER : VanillaHud.WHITE;
 
 		// ---- contextual meters, only while relevant

@@ -322,19 +322,26 @@ public final class IronManVisorHud {
 		if (name != null) {
 			g.fill(infoX - 3, y0, infoX + Math.min(infoW, Math.max(nameLineW, 40)) + 3, rowsTop, bg);
 		}
+		boolean corner = name != null || HudFlyIn.BORDERS <= 0f; // (the border has corners of its own)
 		if (HudFlyIn.on()) { // v0.18.12: then it comes with its frame, which is there before anything is in it
 			HudFlyIn.panel(g, 0, x0, y0, dollW, dollH, accent, 0);
-			HudFlyIn.panel(g, 1, infoX - 3, rowsTop, infoW + 6, y0 + blockH - rowsTop, accent, bg);
 		} else {
 			g.fill(infoX - 3, rowsTop, infoX + infoW + 3, y0 + blockH, bg);
-			corner(g, infoX, y0, accent);
+			if (corner) {
+				corner(g, infoX, y0, accent);
+			}
 		}
+		HudFlyIn.panel(g, 1, infoX - 3, rowsTop, infoW + 6, y0 + blockH - rowsTop, accent, bg);
 
 		// ---- the paper doll
 		HudFlyIn.piece(g, HudFlyIn.Piece.DOLL, 0, x0, y0, dollW, dollH, false, () -> {
 			paperDollFrame(g, x0, y0, dollW, dollH, accent, accentDim, now);
 			HudFlyIn.rising(g, x0, y0, dollW, dollH, () -> paperDoll(g, player, hulkbuster, x0 + 1, y0 + 1, x0 + dollW - 1, y0 + dollH - 4));
 		});
+
+		if (!HudFlyIn.on()) {
+			HudFlyIn.panel(g, 0, x0, y0, dollW, dollH, accent, 0); // its border, over the frame's own
+		}
 
 		// ---- name line: the mark bold, the comic name dim after it
 		int ny = y0 + 3;
@@ -364,7 +371,7 @@ public final class IronManVisorHud {
 			boolean first = row == 0;
 			boolean warning = first && r.frac() < 0.35f || r.valueColour() == IronManGui.RED;
 			HudFlyIn.piece(g, HudFlyIn.Piece.ROW, row, infoX, at, wide, tall, warning, () -> {
-				if (first && HudFlyIn.on()) {
+				if (first && corner && HudFlyIn.on()) {
 					corner(g, infoX, y0, accent);
 				}
 				row(g, font, r.filling(), stacked, infoX, at, barLen, wide);
