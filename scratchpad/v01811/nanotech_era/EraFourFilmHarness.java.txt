@@ -2088,7 +2088,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		}
 		var me = mc.player;
 		turned += turning;
-		float yaw = 180f + turned, pitch = lockPitch;
+		float yaw = 180f + turned + heading, pitch = lockPitch;
 		if (aimMind && com.projecthero.mod.client.ironman.IronManDroneClient.piloting() && mc.getCameraEntity() != null) { // from the suit he is in
 			Vec3 eye = mc.getCameraEntity().getEyePosition(), aim = b(0, 1.0, -26);
 			double best = 1.0e9;
@@ -2136,7 +2136,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			follower(me);
 		}
 		if (beside != null) {
-			cam(me.position().add(beside), me.position().add(0, 1.1, 0));
+			cam(me.position().add(beside.yRot((float) Math.toRadians(-heading))), me.position().add(0, 1.1, 0));
 		}
 		int t = ++inWorldTicks;
 		if (t == 20) {
@@ -2191,6 +2191,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "endobuster" -> endoBuster(mc, k);
 					case "endocost" -> endoCost(mc, k);
 					case "endogait" -> endoGait(mc, k);
+					case "endoeast" -> endoGaitEast(mc, k);
 					case "endogait2" -> endoGaitMore(mc, k);
 					case "endojaws" -> endoJaws(mc, k);
 					case "endomore" -> endoMore(mc, k);
@@ -3201,6 +3202,31 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	/** His body turns as the game turns it (the older films pinned it, which hid the sideways walk). */
 	private static boolean freeBody, twin, mortal;
 	private static float turned, turning;
+	/** He looks east, not north: the HUD's little figure looks north, so walking that way hid the sideways walk of v0.18.11. */
+	private static float heading;
+
+	private static int endoGaitEast(Minecraft mc, int t) {
+		at(t, () -> heading = 90f);
+		t = grow(mc, t);
+		var o = mc.options;
+		Vec3 front = new Vec3(0.02, 1.8, -4.7), side = new Vec3(4.7, 1.7, 0.02), back = new Vec3(0.02, 2, 4.7);
+		at(t, () -> record("east", 1));
+		t = walk(mc, t, "Walks east (front)", front, 40, o.keyUp);
+		t = walk(mc, t, "Walks east (side)", side, 40, o.keyUp);
+		t = walk(mc, t, "Walks east (back)", back, 34, o.keyUp);
+		t = walk(mc, t, "Runs east (side)", side, 34, o.keyUp, o.keySprint);
+		t = walk(mc, t, "Left (front)", front, 30, o.keyLeft);
+		t = walk(mc, t, "Right (front)", front, 30, o.keyRight);
+		t = walk(mc, t, "Backwards (side)", side, 34, o.keyDown);
+		at(t, () -> {
+			rec = null;
+			heading = 0f;
+			beside = null;
+			label = "";
+			freeBody = false;
+		});
+		return t + 4;
+	}
 	private static String worldName = "";
 
 	/** Another player doing what he does, 3.4 blocks to his side, moved by "packets" like a real one. */
