@@ -48,6 +48,12 @@ public final class IronManVisorHud {
 		public Row(Component label, String value, float frac, int colour, int labelColour, int valueColour) {
 			this(label, value, frac, colour, labelColour, valueColour, 0f);
 		}
+
+		/** As it shows while the HUD starts up: the bar on its way to its length, the number counting up. */
+		Row filling() {
+			float k = HudFlyIn.fill();
+			return k >= 1f ? this : new Row(label, HudFlyIn.count(value), frac * k, colour, labelColour, valueColour, behind * k);
+		}
 	}
 
 	/** v0.18.11: the part of a bar that is there but in use ({@link Row#behind}, a share of the whole bar), lighter, after the bar itself. */
@@ -317,8 +323,10 @@ public final class IronManVisorHud {
 		if (name != null) {
 			g.fill(infoX - 3, y0, infoX + Math.min(infoW, Math.max(nameLineW, 40)) + 3, rowsTop, bg);
 		}
-		boolean flying = HudFlyIn.on(); // v0.18.11: then every part brings its own slice of the wash
-		if (!flying) {
+		if (HudFlyIn.on()) { // v0.18.12: then it comes with its frame, which is there before anything is in it
+			HudFlyIn.panel(g, 0, x0, y0, dollW, dollH, accent, 0);
+			HudFlyIn.panel(g, 1, infoX - 3, rowsTop, infoW + 6, y0 + blockH - rowsTop, accent, bg);
+		} else {
 			g.fill(infoX - 3, rowsTop, infoX + infoW + 3, y0 + blockH, bg);
 			corner(g, infoX, y0, accent);
 		}
@@ -326,7 +334,7 @@ public final class IronManVisorHud {
 		// ---- the paper doll
 		HudFlyIn.piece(g, HudFlyIn.Piece.DOLL, 0, x0, y0, dollW, dollH, false, () -> {
 			paperDollFrame(g, x0, y0, dollW, dollH, accent, accentDim, now);
-			paperDoll(g, player, hulkbuster, x0 + 1, y0 + 1, x0 + dollW - 1, y0 + dollH - 4);
+			HudFlyIn.rising(g, x0, y0, dollW, dollH, () -> paperDoll(g, player, hulkbuster, x0 + 1, y0 + 1, x0 + dollW - 1, y0 + dollH - 4));
 		});
 
 		// ---- name line: the mark bold, the comic name dim after it
@@ -348,52 +356,40 @@ public final class IronManVisorHud {
 		}
 
 		// ---- the rows (v0.18.11: each one a part of the fly-in; a warning is there at once)
-		int y = rowsTop + 2, wash = y0;
-		int barLen = barW, wide = infoW, end = y0 + blockH;
+		int y = rowsTop + 2;
+		int barLen = barW, wide = infoW;
 		for (int row = 0; row < rows.size(); row++) {
 			Row r = rows.get(row);
 			String exact = row < under.size() ? under.get(row).text() : null;
-			int at = y, from = wash, next = y + rowH + (exact == null ? 0 : 9);
+			int at = y, tall = rowH + (exact == null ? 0 : 9);
 			boolean first = row == 0;
-			int to = row == rows.size() - 1 && !parts && noteLines.isEmpty() ? end : next;
 			boolean warning = first && r.frac() < 0.35f || r.valueColour() == IronManGui.RED;
-			HudFlyIn.piece(g, HudFlyIn.Piece.ROW, row, infoX, at, wide, rowH, warning, () -> {
-				if (flying) {
-					g.fill(infoX - 3, from, infoX + wide + 3, to, bg);
-					if (first) {
-						corner(g, infoX, y0, accent);
-					}
+			HudFlyIn.piece(g, HudFlyIn.Piece.ROW, row, infoX, at, wide, tall, warning, () -> {
+				if (first && HudFlyIn.on()) {
+					corner(g, infoX, y0, accent);
 				}
-				row(g, font, r, stacked, infoX, at, barLen, wide);
+				row(g, font, r.filling(), stacked, infoX, at, barLen, wide);
 				if (exact != null) {
-					g.drawString(font, IronManGui.fit(font, exact, wide), infoX, at + rowH - 1, r.labelColour(), true);
+					g.drawString(font, IronManGui.fit(font, HudFlyIn.count(exact), wide), infoX, at + rowH - 1, r.labelColour(), true);
 				}
 			});
-			y = next;
-			wash = to;
+			y += tall;
 		}
 
 		// ---- which of the Hulkbuster's six parts work, and what Veronica has left
 		if (parts) {
-			int py = y + partsGap + 1, from = wash, to = noteLines.isEmpty() ? end : y + partsH;
+			int py = y + partsGap + 1;
 			HudFlyIn.piece(g, HudFlyIn.Piece.PARTS, 0, infoX, py, wide, HulkbusterHealthHud.H, false, () -> {
-				if (flying) {
-					g.fill(infoX - 3, from, infoX + wide + 3, to, bg);
-				}
 				HulkbusterHealthHud.worn(g, player, infoX - 1, py);
 				hulkbusterPods(g, font, player, infoX + HulkbusterHealthHud.W + 4, py + HulkbusterHealthHud.H / 2 - 4, wide - HulkbusterHealthHud.W - 4, now);
 			});
 			y += partsH;
-			wash = to;
 		}
 
 		// ---- dim notes (hull / power exact, absorb, regen)
 		if (!noteLines.isEmpty()) {
-			int at = y, from = wash;
+			int at = y;
 			HudFlyIn.piece(g, HudFlyIn.Piece.NOTES, 0, infoX, at, wide, noteLines.size() * 9, false, () -> {
-				if (flying) {
-					g.fill(infoX - 3, from, infoX + wide + 3, end, bg);
-				}
 				for (int i = 0; i < noteLines.size(); i++) {
 					g.drawString(font, noteLines.get(i), infoX, at + 9 * i, IronManGui.TEXT_DIM, true);
 				}

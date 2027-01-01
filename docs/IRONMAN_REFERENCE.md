@@ -283,12 +283,20 @@ drains `damage × 18`.
 `IronManHud` (client) — shown only with the Tony Stark power **and** a valid Iron Man helmet worn.
 Removing the helmet drops the readout; without one the small suit panel (`SentryPanel`, below) shows instead.
 
-**v0.18.11 -- the HUD flies in** (user: "when suiting up into an iron man suit can you make the HUD fly onto the screen like piece by piece").
-`HudFlyIn`: one wrapper round the drawing below, not a second HUD. `HudFlyIn.piece(g, kind, i, box, atOnce, draw)` moves, turns, shrinks and
-fades what `draw` draws (four see-through copies trail it) and just runs it when nothing plays. **A new part of the HUD goes through `piece`** (its
-kinds and start times are the `Piece` enum), and sets the draw colour's alpha to `HudFlyIn.alpha()` if it sets the colour itself.
-- Order (seconds): eyes light 0, the view opens .45, curved lines .7, rim .75, reticle 1.0, heading 1.45, figure 1.75, bars 2.0, parts / notes 2.3,
-  pills 2.4, keys 2.45 + .1 each, target card 2.6, meters 2.7; over at 3.5. The black round the eyes only in first person. Mark I in amber.
+**v0.18.11, remade in v0.18.12 -- the HUD starts up after a suit-up** (user: "watch this video and remake the iron man hud flying in please, i dont
+like the way it looks right now"; the video is the Mark II test flight of the first film). `HudFlyIn`. Until v0.18.12 the HUD's parts themselves flew in,
+blown up, tilted and trailed: gone. Now every real part is drawn in its own place and only uncovered; what flies is drawn for the start-up alone.
+- The film (times in the clip): 0:07 dark, his eyes light; 0:07.8 a goggle-shaped line round the eyes grows past the face; 0:08.5 pieces rush in from
+  all sides and make a segmented dial round one eye, turning; 0:09.5 a large arc sweeps round; 0:10 empty frames, then what is in them; 0:10.5 a row
+  of little dials along the bottom; 0:11 scales at the sides; from inside (0:12.5) a ring larger than the screen shrinks onto what he looks at.
+- Order here (seconds): dark 0, goggle line .08, the view opens inside it .32-.75, rings .72, rim .95, side scales 1.05, heading strip 1.35, frames
+  1.3 / 1.5 (landed .6 later), figure 1.9, bars 2.1 + .12 each (filling, numbers counting up), keys 2.2 + .08 each, parts / notes 2.4, the rings fold
+  into the reticle 2.3-2.75, pills 2.45, meters and target card 2.6, scales gone 2.65-3.1; over at 3.3. The view is a little dark until 2.4.
+- `lids` (black, goggle line, the dimming; first person only), `stage` (rings, scales; the Mark I has only rings), `panel` (the perspective frames of the
+  figure and the bars, with the bars' backing) exist only while it plays. `piece(g, kind, i, box, atOnce, draw)` uncovers what `draw` draws, by kind
+  (`Way`), and just runs it when nothing plays. **A new part of the HUD goes through `piece`**; the box must hold all of it (WIPE cuts at the box), and
+  whoever sets the draw colour sets its alpha to `HudFlyIn.alpha()`.
+- The same suit on again within a minute of its display being on (`AGAIN`) runs the same thing 2.6 times as fast: 1.3 s (`QUICK`).
 - When: `sense` arms it while no helmet is on, a suit-up has the helmet dark, or another Mark's helmet comes on; `tick` starts it when the helmet
   is shut, sealed and lit (at most 80 ticks later). Never on H, a relog, a respawn or a change of dimension (40 ticks of grace for a new body), nor
   for the suit left on under a Hulkbuster that comes off. In a Gantry or attache film `IronManFilmVisor` holds its dark plate until it takes over.

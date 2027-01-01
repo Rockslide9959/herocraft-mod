@@ -1,0 +1,9 @@
+#!/bin/bash
+# One self-driving client with the named parts: bash scratchpad/v01812/iron_hud/film.sh <out dir> <parts>   (from the worktree root)
+H=scratchpad/v01812/iron_hud
+node $H/harness.js install "$1" "$2" || exit 1
+node scratchpad/low_graphics_options.js run/options.txt
+bash $H/play.sh ./gradlew --offline runClient > "$1/game_$(echo $2 | tr , _).log" 2>&1; code=$?
+node $H/harness.js remove
+grep -E "error:|FAILED|\[HARNESS\]|\[play\]|BUILD" "$1/game_$(echo $2 | tr , _).log" | grep -v "shot " | tail -40
+echo "exit $code"
