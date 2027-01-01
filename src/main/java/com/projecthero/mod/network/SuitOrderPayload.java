@@ -29,6 +29,10 @@ public record SuitOrderPayload(int action, String suitId, int number, String tex
 	public static final int PARTY = 16;
 	/** {@code suitId} comes; it goes home to a Suit Platform; all that are out do. */
 	public static final int CALL = 17, SEND_HOME = 18, SEND_ALL_HOME = 19;
+	/** v0.18.12 (user). {@code number} 1 = squad mates may get into {@code suitId} by themselves. */
+	public static final int SQUAD_MAY_USE = 20;
+	/** Who could {@code suitId} be sent to; off it goes to {@code text} (a player's or pet's UUID); back from whoever has it. */
+	public static final int MATES = 21, SEND_TO = 22, CALL_BACK = 23;
 
 	public static final CustomPacketPayload.Type<SuitOrderPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("suit_order"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, SuitOrderPayload> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, SuitOrderPayload::action,

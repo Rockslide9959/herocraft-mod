@@ -23,6 +23,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(IronManActionPayload.TYPE, IronManActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(IronManCallSuitPayload.TYPE, IronManCallSuitPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SuitOrderPayload.TYPE, SuitOrderPayload.CODEC); // v0.18.11: the Call Armour menu's buttons
+		PayloadTypeRegistry.playS2C().register(SuitMatesPayload.TYPE, SuitMatesPayload.CODEC); // v0.18.12: who a suit could be sent to
 		PayloadTypeRegistry.playS2C().register(SuitStatusPayload.TYPE, SuitStatusPayload.CODEC); // v0.18.11: what every suit is doing
 		PayloadTypeRegistry.playC2S().register(StarkGantryActionPayload.TYPE, StarkGantryActionPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playS2C().register(StarkGantryMenuPayload.TYPE, StarkGantryMenuPayload.CODEC); // v0.15.4

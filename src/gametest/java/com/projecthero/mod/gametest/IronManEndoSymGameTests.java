@@ -494,8 +494,10 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 	public void theLivingJawsDragAndFeed(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		float energy = IronManEnergy.energy(p, SUIT);
+		p.setXRot(-90f); // (straight up: the test next door has husks of its own in reach)
 		com.projecthero.mod.ironman.ability.era1.EraFourHold.holdForTests(p, G, 10);
 		h.runAfterDelay(50, () -> {
+			p.setXRot(0f);
 			h.assertTrue(TonyStark.abilityReady(p, SUIT, com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_ID), "air: soon ready again");
 			h.assertTrue(IronManEnergy.energy(p, SUIT) >= energy - 1f && EndoSymMoves.metal(p) == 40f, "and nothing paid or eaten");
 			Mob m = mob(h, p, 5);
