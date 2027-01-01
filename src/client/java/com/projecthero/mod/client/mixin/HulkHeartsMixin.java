@@ -14,14 +14,14 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.11: the Hulk's 500 health would be 25 rows of hearts. His hearts show the same share of two rows instead; the number is in
+ * v0.18.11: the Hulk's 100 health would be 5 rows of hearts. His hearts show the same share of two rows instead; the number is in
  * his own HUD.
  */
 @Mixin(Gui.class)
 public abstract class HulkHeartsMixin {
 	private static final float PROJECTHERO$SHOWN = 40.0f;
 	/** Not only while he is the Hulk: his health bonus leaves a moment after the change back has begun. */
-	private static final float PROJECTHERO$HULK_SIZED = 400.0f;
+	private static final float PROJECTHERO$HULK_SIZED = 80.0f;
 
 	@WrapOperation(method = "renderPlayerHealth", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getHealth()F"))
 	private float projecthero$hulkHealth(Player player, Operation<Float> original) {

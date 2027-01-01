@@ -69,7 +69,7 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 		ServerPlayer p = hulk(helper, new Vec3(2.5, 2.0, 2.5));
 		for (float rage : new float[] { 0.0f, 50.0f, 100.0f, 200.0f }) {
 			Hulk.setRage(p, rage);
-			helper.assertTrue(Math.abs(p.getMaxHealth() - 500.0f) < 0.01f, rage + " rage: 500 HP, got " + p.getMaxHealth());
+			helper.assertTrue(Math.abs(p.getMaxHealth() - 100.0f) < 0.01f, rage + " rage: 100 HP, got " + p.getMaxHealth());
 		}
 		Hulk.revoke(p);
 		helper.assertTrue(Math.abs(p.getMaxHealth() - 20.0f) < 0.01f, "and it all goes when the power does");
@@ -207,7 +207,7 @@ public class HulkTuningV0164GameTests implements FabricGameTest {
 		helper.assertTrue(WorldBreaker.shout(p) >= 1, "the title goes out to everyone near (himself included)");
 		Hulk.setRage(p, 100.0f);
 		WorldBreaker.activate(p);
-		helper.assertTrue(Math.abs(p.getMaxHealth() - 500.0f) < 0.01f, "World Breaker: still 500, got " + p.getMaxHealth());
+		helper.assertTrue(Math.abs(p.getMaxHealth() - 100.0f) < 0.01f, "World Breaker: still 100, got " + p.getMaxHealth());
 		Hulk.revoke(p);
 		helper.succeed();
 	}

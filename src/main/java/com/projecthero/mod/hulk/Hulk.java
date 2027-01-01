@@ -42,7 +42,8 @@ import org.joml.Vector3f;
  *       trigger, no tap at 50. Every change picks one of the six transformation animations at random
  *       ({@link HulkState.Combat#transformStyle}); the quick one keeps its shorter clock, the other five share the slow one.</li>
  *   <li><b>Rage</b> (v0.18.11, user) exists only as the Hulk and starts at 0: half of the damage he takes, a tenth of the damage
- *       he deals, up to {@link HulkConfig#RAGE_MAX}; after 5 s without fighting it falls 2 a second. Its tier decides how much of
+ *       he deals, up to his limit: 10 on every change, 10 more per 100 damage he takes, 100 at most (v0.18.12, user:
+ *       {@link #countTowardsLimit}); after 5 s without fighting it falls 2 a second. Its tier decides how much of
  *       a hit he shrugs off ({@link #shrug}), what he regenerates ({@link #regenPerSecond}) and how hard he hits
  *       ({@link #damageMultiplier}); it also sets his size (3.5 blocks at 0 to 6 at 100). 0 rage never changes him back.</li>
  *   <li><b>Changing back</b> (tap H) is locked for {@link HulkConfig#DETRANSFORM_LOCK_TICKS} after he comes out; after a
@@ -328,19 +329,65 @@ public final class Hulk {
 
 	// ---------------------------------------------------------------- rage
 
-	/** Sets rage outright (the {@code /hulk setrage} test command). v0.16.4: Banner has no rage -- it only sticks as the Hulk. */
+	/**
+	 * Sets rage outright (the {@code /hulk setrage} test command, the tests, and paying for a move): his limit rises with it if it has
+	 * to. v0.16.4: Banner has no rage -- it only sticks as the Hulk.
+	 */
 	public static void setRage(ServerPlayer player, float value) {
 		HulkState n = state(player).copy();
-		n.rage = n.hulk ? clampRage(value) : 0.0f;
+		n.rage = n.hulk ? Math.max(0.0f, Math.min(HulkConfig.RAGE_MAX, value)) : 0.0f;
+		while (n.moves.rageLimit < n.rage) {
+			n.moves.rageLimit = Math.min(HulkConfig.RAGE_MAX, n.moves.rageLimit + HulkConfig.RAGE_LIMIT_STEP);
+		}
+		if (n.moves.rageLimit >= HulkConfig.RAGE_MAX) {
+			n.moves.limitProgress = 0.0f;
+		}
 		save(player, n);
 		applyRageTier(player, n); // v0.15.18: a Hulk's tier follows at once
+	}
+
+	/** v0.18.12: rage from something in the game: never past his limit. */
+	private static void raiseRage(ServerPlayer player, HulkState s, float value) {
+		setRage(player, clampRage(s, value));
+	}
+
+	/** v0.18.12 (user): the most rage he can have right now. */
+	public static float rageLimit(ServerPlayer player) {
+		return state(player).moves.rageLimit;
+	}
+
+	/**
+	 * v0.18.12 (user): "every 100 damage that the hulk takes his rage limit goes up by 10". {@code damage} is what the hit counts for
+	 * ({@link HulkConfig#limitDamage}). What is left over is kept for the next step. Anti-gamma, which stops his rage, doesn't stop
+	 * this.
+	 */
+	public static void countTowardsLimit(ServerPlayer player, float damage) {
+		HulkState s = state(player);
+		if (!s.hulk || s.dying() || !(damage > 0.0f) || s.moves.rageLimit >= HulkConfig.RAGE_MAX) {
+			return;
+		}
+		HulkState n = s.copy();
+		n.moves.limitProgress += damage;
+		while (n.moves.limitProgress >= HulkConfig.RAGE_LIMIT_DAMAGE && n.moves.rageLimit < HulkConfig.RAGE_MAX) {
+			n.moves.limitProgress -= HulkConfig.RAGE_LIMIT_DAMAGE;
+			n.moves.rageLimit = Math.min(HulkConfig.RAGE_MAX, n.moves.rageLimit + HulkConfig.RAGE_LIMIT_STEP);
+		}
+		if (n.moves.rageLimit >= HulkConfig.RAGE_MAX) {
+			n.moves.limitProgress = 0.0f;
+		}
+		save(player, n);
+	}
+
+	private static void resetLimit(HulkState n) {
+		n.moves.rageLimit = HulkConfig.RAGE_LIMIT_START;
+		n.moves.limitProgress = 0.0f;
 	}
 
 	/** v0.18.11: rage from a move of his own; none while suppression level 2 or Burnout holds it. */
 	public static void addRage(ServerPlayer player, float amount) {
 		HulkState s = state(player);
 		if (s.hulk && !rageHeld(s, player.level().getGameTime())) {
-			setRage(player, s.rage + amount);
+			raiseRage(player, s, s.rage + amount);
 		}
 	}
 
@@ -348,7 +395,7 @@ public final class Hulk {
 	public static void supplyRage(ServerPlayer player, float value) {
 		HulkState s = state(player);
 		if (value <= s.rage || !rageHeld(s, player.level().getGameTime())) {
-			setRage(player, value);
+			raiseRage(player, s, value);
 		}
 	}
 
@@ -357,8 +404,8 @@ public final class Hulk {
 		return s.burnout(now) || s.rules.gammaLevel >= AntiGamma.LEVEL_RAGE || s.down() || s.dying(); // nor from the blow that floored him
 	}
 
-	private static float clampRage(float v) {
-		return Math.max(0.0f, Math.min(HulkConfig.RAGE_MAX, v));
+	private static float clampRage(HulkState s, float v) {
+		return Math.max(0.0f, Math.min(Math.min(HulkConfig.RAGE_MAX, s.moves.rageLimit), v));
 	}
 
 	/** This player with the Gamma power was just hurt for {@code amount}. v0.16.4: only the Hulk gets angry. */
@@ -391,7 +438,7 @@ public final class Hulk {
 			n.combat.lastHurtAt = now;
 		}
 		if (amount > 0.0f && s.hulk && !rageHeld(s, now)) {
-			n.rage = clampRage(s.rage + amount);
+			n.rage = clampRage(s, s.rage + amount);
 		}
 		save(player, n);
 	}
@@ -593,6 +640,7 @@ public final class Hulk {
 		n.hulk = true;
 		n.formChangedAt = now;
 		n.rage = 0.0f; // v0.18.11 (user): "he starts with 0 rage upon transforming", the death change too
+		resetLimit(n); // v0.18.12 (user): and a limit of 10
 		n.lastCombatAt = now;
 		n.exhaustedUntil = 0L;
 		n.combat.control = 100.0f;
@@ -1054,7 +1102,7 @@ public final class Hulk {
 			return s;
 		}
 		HulkState n = s.copy();
-		n.rage = clampRage(s.rage - HulkConfig.HULK_DRAIN_PER_SECOND);
+		n.rage = clampRage(s, s.rage - HulkConfig.HULK_DRAIN_PER_SECOND);
 		save(player, n);
 		return n;
 	}
@@ -1200,6 +1248,7 @@ public final class Hulk {
 				r.wild.startedAt = now - 100L;
 			}
 			WorldBreaker.sanitize(r, now, false); // v0.16.4: World Breaker never survives a relog
+			r.rage = clampRage(r, r.rage); // v0.18.12: a save from before the limit can hold up to 200
 			r.moves.throwChargeStart = 0L;
 			HulkKnockdown.clear(r);
 			HulkKnockdown.clampCooldown(r, now);
@@ -1209,7 +1258,7 @@ public final class Hulk {
 			save(player, r);
 			reconcile(player);
 			if (share > 0.0f) {
-				player.setHealth(Math.max(1.0f, share * player.getMaxHealth())); // v0.18.11: a reload cuts him to 20 of his 500
+				player.setHealth(Math.max(1.0f, share * player.getMaxHealth())); // v0.18.11: a reload cuts him to 20 of his 100
 			}
 			return;
 		}

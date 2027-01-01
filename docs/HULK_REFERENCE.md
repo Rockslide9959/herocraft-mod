@@ -284,21 +284,26 @@ change back would. While knocked `Hulk.tick` stops after the size easing (no war
 `Hulk.transform` refuses; a bleed-out lifts the knockdown first, so Banner's death change still works then. See
 `SQUAD_KNOCKDOWN_REFERENCE.md`.
 
-## v0.18.11: rage table, knockdown, anti-gamma (replaces the older rage, armour and death rules above)
+## v0.18.11 / v0.18.12: rage table and limit, knockdown, anti-gamma (replaces the older rage, armour and death rules above)
 
-The user's numbers live as static finals in `HulkConfig` (not in the JSON, so an old config file can't keep stale ones). 500 health,
+The user's numbers live as static finals in `HulkConfig` (not in the JSON, so an old config file can't keep stale ones). 100 health (v0.18.12; was 500),
 no armour or toughness, no Resistance; the shrug is his defence (`HulkDamage`, on everything but fire, falls and arrows, which do nothing).
 
 | Rage | Shrugs off | Health/s | Damage |
 |---|---|---|---|
 | 0-24 | 50% | 5 | x1 |
-| 25-49 | 60% | 10 | x1.25 |
-| 50-74 | 70% (`SHRUG_50_74`, confirmed by the user 2026-12-31) | 15 | x1.5 |
-| 75-99 | 80% | 20 | x2 |
-| 100 | 90% | 25 | x2.5 |
-| 100-200 | 90% | 25 to 50, evenly | x2.5 |
+| 25-49 | 57.5% | 7.5 | x1.25 |
+| 50-74 | 65% | 10 | x1.5 |
+| 75-99 | 72.5% | 12.5 | x2 |
+| 100 | 80% | 15 | x2.5 |
 
-- Rage starts at 0 on every change: +0.5 per damage that got through, +0.1 per damage dealt, up to 200. After 5 s without fighting -2/s.
+- Rage starts at 0 on every change: +0.5 per damage that got through, +0.1 per damage dealt, never past his limit. After 5 s without fighting -2/s.
+- **The limit** (v0.18.12, user): 10 on every change, +10 per 100 damage he takes, 100 at most; synced in `HulkState.Moves`
+  (`rageLimit`, `limitProgress`). `HulkConfig.LIMIT_COUNTS_FULL_HIT` is the one switch: the full hit before the shrug (true) or the
+  health he lost (false). Counted in `HulkDamage.land` / `countHit`: a hit swallowed by the moment of protection or past the health he
+  had left counts only for the part that landed. Falls, fire and arrows do nothing to him; `countsForLimit` leaves out his own blasts
+  and what he could stand in to farm it (walls, lava, cactus, drowning...). Knocked down he keeps it. Anti-gamma level 2 stops rage,
+  not the limit. `Hulk.setRage` (command, tests) opens the limit as far as it needs; everything else in the game is held to it.
 - `HulkKnockdown`: 0 health = down on one knee for `defeat.downTicks` (5 s), untouchable, can't act or heal, then up at half health.
   `reviveCooldownTicks` = 60 s. Down again before that: `defeat.secondKnockdown` = `defeat` (user, 2026-12-31: he turns back into
   Banner, even without anti-gamma); `wait` (until the cooldown is over) and `rise` (as the first time) are there too. Mobs and bosses ignore him while he is down. World Breaker ends in its Burnout. Logging out while down = beaten.
@@ -309,7 +314,7 @@ no armour or toughness, no Resistance; the shrug is his defence (`HulkDamage`, o
   burst), any gun with Anti-Gamma Rounds in the other hand (pistol 8, rifle 6, shotgun pellet 4, sniper 40), Hulkbuster hits 15 at most
   twice a second with rounds in the pilot's inventory. All in `config/projecthero_hulk.json` under `antiGamma`.
 - Shown: `HulkHud` (rage, numbers now, suppression, knockdown, revival cooldown), `HulkSuppressionMark` over his head for others,
-  `HulkHeartsMixin` (500 health as a share of two rows of hearts).
+  `HulkHeartsMixin` (100 health as a share of two rows of hearts).
 - A power-dampened Hulk still dies like anyone, because the dampener switches the hero hooks off.
 - Tests: `HulkDefeatV01811GameTests`. Item art, models and recipes: `scratchpad/gen_anti_gamma_items_v01811.js`.
   Films: `scratchpad/HulkDefeatHarness.v01811.java.txt`.

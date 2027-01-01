@@ -56,6 +56,7 @@ public class HulkGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void rageComesFromDamageTakenAndDealt(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
+		Hulk.setRage(p, 100.0f); // v0.18.12: opens his limit
 		Hulk.setRage(p, 50.0f);
 		Hulk.onDealt(p, 70.0f);
 		Hulk.onDealt(p, 30.0f);

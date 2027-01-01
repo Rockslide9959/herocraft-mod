@@ -56,7 +56,7 @@ public final class HulkState {
 	public boolean hasPower;
 	/** Is the Hulk right now. */
 	public boolean hulk;
-	/** 0..{@code HulkConfig.RAGE_MAX}. */
+	/** 0..{@link Moves#rageLimit}. */
 	public float rage;
 	/** Game time of the last hit taken or dealt (the calm-down delay counts from here). */
 	public long lastCombatAt;
@@ -97,6 +97,10 @@ public final class HulkState {
 		public long wbBurnoutUntil;
 		/** v0.16.4 (user): game time World Breaker can be used again (its cooldown counts from the moment it ends). */
 		public long wbReadyAt;
+		/** v0.18.12 (user): the most rage he can have right now (10 on every change, +10 per 100 damage taken, 100 at most). */
+		public float rageLimit = com.projecthero.mod.hulk.HulkConfig.RAGE_LIMIT_START;
+		/** v0.18.12: damage taken towards the next step of it (0 to 100), for the HUD. */
+		public float limitProgress;
 
 		public Moves copy() {
 			Moves m = new Moves();
@@ -108,6 +112,8 @@ public final class HulkState {
 			m.wbUntil = wbUntil;
 			m.wbBurnoutUntil = wbBurnoutUntil;
 			m.wbReadyAt = wbReadyAt;
+			m.rageLimit = rageLimit;
+			m.limitProgress = limitProgress;
 			return m;
 		}
 
@@ -119,8 +125,10 @@ public final class HulkState {
 				Codec.LONG.optionalFieldOf("wb_started_at", 0L).forGetter(m -> m.wbStartedAt),
 				Codec.LONG.optionalFieldOf("wb_until", 0L).forGetter(m -> m.wbUntil),
 				Codec.LONG.optionalFieldOf("wb_burnout_until", 0L).forGetter(m -> m.wbBurnoutUntil),
-				Codec.LONG.optionalFieldOf("wb_ready_at", 0L).forGetter(m -> m.wbReadyAt)
-		).apply(i, (vx, vy, vz, throwCharge, wbStarted, wbUntil, burnout, wbReady) -> {
+				Codec.LONG.optionalFieldOf("wb_ready_at", 0L).forGetter(m -> m.wbReadyAt),
+				Codec.FLOAT.optionalFieldOf("rage_limit", com.projecthero.mod.hulk.HulkConfig.RAGE_LIMIT_START).forGetter(m -> m.rageLimit),
+				Codec.FLOAT.optionalFieldOf("limit_progress", 0.0f).forGetter(m -> m.limitProgress)
+		).apply(i, (vx, vy, vz, throwCharge, wbStarted, wbUntil, burnout, wbReady, rageLimit, limitProgress) -> {
 			Moves m = new Moves();
 			m.leapVx = vx;
 			m.leapVy = vy;
@@ -130,6 +138,8 @@ public final class HulkState {
 			m.wbUntil = wbUntil;
 			m.wbBurnoutUntil = burnout;
 			m.wbReadyAt = wbReady;
+			m.rageLimit = rageLimit;
+			m.limitProgress = limitProgress;
 			return m;
 		}));
 	}
@@ -169,7 +179,7 @@ public final class HulkState {
 		public float gammaDose;
 		/** v0.18.11: game time the next suppression level fades. */
 		public long gammaFadeAt;
-		/** v0.18.11: the share of his health he logged out with as the Hulk (0 = none): his 500 don't survive the reload. */
+		/** v0.18.11: the share of his health he logged out with as the Hulk (0 = none): his 100 don't survive the reload. */
 		public float leaveHealth;
 
 		public Rules copy() {

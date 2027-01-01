@@ -42,7 +42,7 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		return p;
 	}
 
-	/** Out as the Hulk, the change over, at {@code rage}, no rampage clock, 200 of his 500 health. */
+	/** Out as the Hulk, the change over, at {@code rage}, no rampage clock, at his full 100 health. */
 	private static ServerPlayer hulk(GameTestHelper helper, float rage) {
 		ServerPlayer p = survivor(helper, new Vec3(3.5, 2.0, 5.5));
 		BlockPos base = BlockPos.containing(p.position());
@@ -58,7 +58,7 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 			n.lastCombatAt = now(p);
 			n.rules.nextRampageAt = now(p) + 20L * 60L * 10L;
 		});
-		p.setHealth(200.0f);
+		p.setHealth(100.0f);
 		return p;
 	}
 
@@ -111,11 +111,11 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 			near(helper, HulkConfig.shrug(rage), shrug, "shrug at " + rage);
 			near(helper, HulkConfig.regenPerSecond(rage), regen, "regeneration at " + rage);
 			near(helper, Hulk.damageMultiplier(p), damage, "damage at " + rage);
-			p.setHealth(200.0f);
+			p.setHealth(100.0f);
 			near(helper, hit(p, 100.0f), 100.0f * (1.0f - shrug), "100 damage at " + rage + " rage");
 		}
 		Hulk.setRage(p, low);
-		p.setHealth(200.0f);
+		p.setHealth(10.0f);
 		// a second of regeneration, by his real tick: count the heals, each is the same share of a second
 		int[] heals = { 0 };
 		helper.onEachTick(() -> {
@@ -142,33 +142,88 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void rowAnnoyed(GameTestHelper helper) {
-		row(helper, 25.0f, 49.0f, 0.60f, 10.0f, 1.25f);
+		row(helper, 25.0f, 49.0f, 0.575f, 7.5f, 1.25f);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void rowAngry(GameTestHelper helper) {
-		row(helper, 50.0f, 74.0f, 0.70f, 15.0f, 1.5f);
+		row(helper, 50.0f, 74.0f, 0.65f, 10.0f, 1.5f);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void rowEnraged(GameTestHelper helper) {
-		row(helper, 75.0f, 99.0f, 0.80f, 20.0f, 2.0f);
+		row(helper, 75.0f, 99.0f, 0.725f, 12.5f, 2.0f);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void rowFull(GameTestHelper helper) {
-		row(helper, 100.0f, 100.0f, 0.90f, 25.0f, 2.5f);
+		row(helper, 100.0f, 100.0f, 0.80f, 15.0f, 2.5f);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void pastHundredOnlyHisHealingClimbs(GameTestHelper helper) {
-		near(helper, HulkConfig.regenPerSecond(150.0f), 37.5f, "150 rage");
-		near(helper, HulkConfig.regenPerSecond(200.0f), 50.0f, "200 rage");
-		near(helper, HulkConfig.shrug(200.0f), 0.90f, "shrug stays");
-		near(helper, HulkConfig.damageMultiplier(200.0f), 2.5f, "damage stays");
-		ServerPlayer p = hulk(helper, 190.0f);
+	public void hundredIsTheMost(GameTestHelper helper) {
+		ServerPlayer p = hulk(helper, 95.0f);
+		near(helper, Hulk.rageLimit(p), 100.0f, "his limit");
 		Hulk.onHurt(p, 100.0f);
-		near(helper, Hulk.rage(p), 200.0f, "never past 200");
+		near(helper, Hulk.rage(p), 100.0f, "never past 100");
+		near(helper, p.getMaxHealth(), 100.0f, "his health");
+		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- v0.18.12 (user): the growing limit
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theLimitStartsAtTenAndGrowsWithTheDamageHeTakes(GameTestHelper helper) {
+		ServerPlayer p = hulk(helper, 0.0f);
+		near(helper, Hulk.rageLimit(p), 10.0f, "his first limit");
+		Hulk.addRage(p, 15.0f);
+		near(helper, Hulk.rage(p), 10.0f, "a move can't take him past it");
+		Hulk.onDealt(p, 500.0f);
+		near(helper, Hulk.rage(p), 10.0f, "nor can the damage he deals");
+		hit(p, 60.0f);
+		near(helper, Hulk.rageLimit(p), 10.0f, "60 damage is not enough");
+		near(helper, Hulk.state(p).moves.limitProgress, 60.0f, "the full hit counts, before his shrug");
+		p.setHealth(100.0f);
+		hit(p, 60.0f);
+		near(helper, Hulk.rageLimit(p), 20.0f, "120 damage: one step");
+		near(helper, Hulk.state(p).moves.limitProgress, 20.0f, "the rest is kept");
+		near(helper, Hulk.rage(p), 20.0f, "and the same hit's rage may use the new limit");
+		for (int i = 0; i < 20; i++) {
+			p.setHealth(100.0f);
+			hit(p, 100.0f);
+		}
+		near(helper, Hulk.rageLimit(p), 100.0f, "100 is the top");
+		near(helper, Hulk.state(p).moves.limitProgress, 0.0f, "nothing left to fill");
+		Hulk.revert(p, false);
+		Hulk.transform(p, false);
+		near(helper, Hulk.rageLimit(p), 10.0f, "the next change starts again");
+		near(helper, Hulk.rage(p), 0.0f, "with no rage");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void onlyWhatHurtHimCountsTowardsTheLimit(GameTestHelper helper) {
+		ServerPlayer p = hulk(helper, 0.0f);
+		hit(p, 40.0f);
+		// still inside the moment of protection: only what goes past the last hit lands
+		p.hurt(p.damageSources().magic(), 40.0f);
+		near(helper, Hulk.state(p).moves.limitProgress, 40.0f, "a hit he didn't feel");
+		p.hurt(p.damageSources().magic(), 50.0f);
+		near(helper, Hulk.state(p).moves.limitProgress, 50.0f, "only the 10 past the last one");
+		for (var source : new net.minecraft.world.damagesource.DamageSource[] { p.damageSources().fall(), p.damageSources().inFire(),
+				p.damageSources().inWall(), p.damageSources().cactus(), p.damageSources().lava(), p.damageSources().drown(),
+				p.damageSources().explosion(p, p) }) {
+			p.setHealth(100.0f);
+			p.invulnerableTime = 0;
+			p.hurt(source, 90.0f);
+			near(helper, Hulk.state(p).moves.limitProgress, 50.0f, source.getMsgId() + " doesn't count");
+			near(helper, Hulk.rageLimit(p), 10.0f, source.getMsgId() + " doesn't count");
+		}
+		p.setHealth(20.0f);
+		hit(p, 100_000.0f);
+		helper.assertTrue(Hulk.state(p).down(), "floored");
+		near(helper, Hulk.rageLimit(p), 10.0f, "a giant hit counts only for the health he had");
+		near(helper, Hulk.state(p).moves.limitProgress, 90.0f, "20 health was a 40 hit");
 		helper.succeed();
 	}
 
@@ -198,7 +253,7 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 			}
 			up[0] = true;
 			helper.assertTrue(now(p) >= before.rules.downUntil, "not a tick early");
-			near(helper, p.getHealth(), 250.0f, "half his health");
+			near(helper, p.getHealth(), 50.0f, "half his health");
 			helper.assertTrue(Hulk.isHulk(p) && !Hulk.changing(p), "the Hulk is back");
 			helper.assertTrue(Hulk.state(p).rules.reviveReadyAt - now(p) == 1200L, "a 60 second cooldown");
 			helper.succeed();
@@ -234,8 +289,8 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 	public void theFourLevelsAddUp(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper, 100.0f);
 		suppress(p, 1);
-		near(helper, Hulk.regenPerSecond(Hulk.state(p)), 12.5f, "level 1: half the regeneration");
-		near(helper, Hulk.shrug(Hulk.state(p)), 0.90f, "level 1 leaves his shrug");
+		near(helper, Hulk.regenPerSecond(Hulk.state(p)), 7.5f, "level 1: half the regeneration");
+		near(helper, Hulk.shrug(Hulk.state(p)), 0.80f, "level 1 leaves his shrug");
 		Hulk.setRage(p, 50.0f);
 		Hulk.onHurt(p, 20.0f);
 		near(helper, Hulk.rage(p), 60.0f, "level 1 leaves his rage");
@@ -243,9 +298,9 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		Hulk.onHurt(p, 20.0f);
 		Hulk.onDealt(p, 100.0f);
 		near(helper, Hulk.rage(p), 60.0f, "level 2: no rage from damage");
-		near(helper, Hulk.regenPerSecond(Hulk.state(p)), 7.5f, "level 2 keeps level 1");
+		near(helper, Hulk.regenPerSecond(Hulk.state(p)), 5.0f, "level 2 keeps level 1");
 		suppress(p, 3);
-		p.setHealth(400.0f);
+		p.setHealth(100.0f);
 		near(helper, hit(p, 100.0f), 75.0f, "level 3: he shrugs off only 25%");
 		suppress(p, 4);
 		near(helper, Hulk.regenPerSecond(Hulk.state(p)), 0.0f, "level 4: no regeneration");
@@ -310,7 +365,7 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		helper.assertTrue(Hulk.state(p).rules.gammaFadeAt == 0L, "no rounds, no bolt");
 		foe.getInventory().add(new ItemStack(AntiGammaItems.ROUNDS, 25));
 		for (int i = 1; i <= 20; i++) {
-			p.setHealth(400.0f);
+			p.setHealth(100.0f);
 			AntiGammaItems.BLASTER.use(helper.getLevel(), foe, InteractionHand.MAIN_HAND);
 			helper.assertTrue(Hulk.state(p).rules.gammaLevel == i / 5, "bolt " + i + ": level " + i / 5 + ", got " + Hulk.state(p).rules.gammaLevel);
 		}
@@ -353,7 +408,9 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		HulkState s = new HulkState();
 		s.hasPower = true;
 		s.hulk = true;
-		s.rage = 170.0f;
+		s.rage = 30.0f;
+		s.moves.rageLimit = 40.0f;
+		s.moves.limitProgress = 65.0f;
 		s.rules.downAt = 5L;
 		s.rules.downUntil = 105L;
 		s.rules.reviveReadyAt = 1305L;
@@ -362,7 +419,7 @@ public class HulkDefeatV01811GameTests implements FabricGameTest {
 		s.rules.gammaFadeAt = 200L;
 		var json = HulkState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, s).getOrThrow();
 		HulkState back = HulkState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
-		helper.assertTrue(back.rage == 170.0f && back.down() && back.rules.downUntil == 105L && back.rules.reviveReadyAt == 1305L
+		helper.assertTrue(back.rage == 30.0f && back.moves.rageLimit == 40.0f && back.moves.limitProgress == 65.0f && back.down() && back.rules.downUntil == 105L && back.rules.reviveReadyAt == 1305L
 				&& back.rules.gammaLevel == 3 && back.rules.gammaDose == 40.0f && back.rules.gammaFadeAt == 200L, "round-trips");
 		helper.succeed();
 	}

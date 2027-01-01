@@ -1,0 +1,1 @@
+const R=require('./render.js');const im=R.image(1920,1080+540);[0,30,60,85,100].forEach((r,i)=>{const a=R.unpng('hud_'+r+'.png'),b={w:a.W,h:a.H,px:new Uint8Array(a.W*a.H*3)};for(let k=0;k<a.W*a.H;k++)for(let c=0;c<3;c++)b.px[k*3+c]=a.px[k*4+c];R.blit(im,R.half(b),(i%2)*960,(i>>1)*540)});R.save('hud_all.png',im);

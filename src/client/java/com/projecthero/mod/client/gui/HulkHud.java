@@ -26,9 +26,9 @@ import net.minecraft.world.entity.player.Player;
  * <pre>
  *   Angry  WORLDBREAKER  Carrying Steve          tags: the rage tier, World Breaker (ready / running / burned out), the rider
  *   Hulk Form                                    title (Gladiator Hulk in the gladiator gear, gold)
- *   Health 312/500  Shrug 70%  15 HP/s  Damage x1.5   v0.18.11 (user): his numbers now; what anti-gamma cut is violet
+ *   Health 62/100  Shrug 65%  15 HP/s  Damage x1.5   v0.18.11 (user): his numbers now; what anti-gamma cut is violet
  *   Anti-gamma [=====---]          2/4  8s       v0.18.11: suppression level and the seconds it holds (only while there is some)
- *   Rage [Hairline =|=|=|=|====]   62            the rage of 200 (tier marks), or World Breaker's countdown while it runs
+ *   Rage [Hairline =|=|=|=|====]   42/60         the rage of 100 and his limit (bright mark; dim marks: the tiers), or World Breaker's countdown while it runs
  *   Leap [Gauge =========-]        100           only while X charges a leap / V winds up a throw (HulkMovesClient)
  *   +--+--+--+--+--+--+                          R G Z X C V: the tap move (Shift: the Shift move, yellow letters); the other
  *                                                move's cooldown is the durability bar; greyed while rampaging / calming
@@ -91,7 +91,7 @@ public final class HulkHud {
 		// v0.16.4 (user): the Super Leap / throw charge sits right above his keys
 		com.projecthero.mod.client.hulk.HulkMovesClient.leapRow(st);
 
-		// the rage (0..200) -- a Hairline row, as the old 3-px bar was
+		// the rage (0..100) -- a Hairline row, as the old 3-px bar was
 		boolean worldBreaker = s.worldBreaker(now);
 		int tier = HulkConfig.rageTier(s.rage);
 		if (worldBreaker) {
@@ -111,11 +111,14 @@ public final class HulkHud {
 				valueColour = (Math.sin(t) > 0.3) ? 0xFFB8FF7A : COLOR_RAGE_READY;
 			}
 			Component label = Component.translatable("hud.projecthero.hulk.rage_label");
-			String value = Integer.toString((int) s.rage);
+			String value = (int) s.rage + "/" + (int) s.moves.rageLimit; // v0.18.12 (user): and how far it can go now
 			st.meter(label, Math.min(1.0f, s.rage / HulkConfig.RAGE_MAX), COLOR_RAGE, value, valueColour, MutationMeters.Style.HAIRLINE);
-			// where the tiers start
-			for (int t = HulkConfig.TIER_ANNOYED; t <= HulkConfig.TIER_FULL; t++) {
-				MeterMarks.marks(st, label, value, 0xC0FFFFFF, HulkConfig.tierFrom(t) / HulkConfig.RAGE_MAX);
+			// where the tiers start, and his limit
+			for (int t = HulkConfig.TIER_ANNOYED; t < HulkConfig.TIER_FULL; t++) {
+				MeterMarks.marks(st, label, value, 0x80FFFFFF, HulkConfig.tierFrom(t) / HulkConfig.RAGE_MAX);
+			}
+			if (s.moves.rageLimit < HulkConfig.RAGE_MAX) {
+				MeterMarks.marks(st, label, value, 0xFFFFE27A, s.moves.rageLimit / HulkConfig.RAGE_MAX);
 			}
 		}
 		// v0.18.11 (user): anti-gamma on him, and what his rage gives him right now
@@ -129,7 +132,7 @@ public final class HulkHud {
 		List<VanillaHud.Tag> numbers = new ArrayList<>();
 		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.health", (int) Math.ceil(player.getHealth()),
 				Math.round(player.getMaxHealth())).getString(), 0xFFFF9A9A));
-		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.shrug", Math.round(Hulk.shrug(s) * 100.0f)).getString(),
+		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.shrug", number(Hulk.shrug(s) * 100.0f)).getString(),
 				gamma >= AntiGamma.LEVEL_SHRUG ? COLOR_ANTI_GAMMA : 0xFFE8E8E8));
 		numbers.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.hulk.regen", number(s.down() || s.dying() ? 0.0f : Hulk.regenPerSecond(s)))
 				.getString(), gamma >= AntiGamma.LEVEL_REGEN ? COLOR_ANTI_GAMMA : 0xFFE8E8E8));

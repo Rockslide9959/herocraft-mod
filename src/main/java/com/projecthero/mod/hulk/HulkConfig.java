@@ -569,10 +569,20 @@ public final class HulkConfig {
 	}
 
 	// ---------------- rage ----------------
-	/** v0.18.11 (user): "Rage 0-100, can be increased to a max of 200 rage". */
-	public static final float RAGE_MAX = 200.0f;
-	/** Full rage: the last tier, his full size and World Breaker. Above it only his regeneration still climbs. */
+	/** Full rage: the last tier, his full size and World Breaker. */
 	public static final float RAGE_FULL = 100.0f;
+	/** The most rage there is, and the highest his limit goes (v0.18.12, user; was 200). */
+	public static final float RAGE_MAX = RAGE_FULL;
+	/** v0.18.12 (user): "when he transforms his rage limit is 10"... */
+	public static final float RAGE_LIMIT_START = 10.0f;
+	/** ..."every 100 damage that the hulk takes his rage limit goes up by 10". */
+	public static final float RAGE_LIMIT_STEP = 10.0f;
+	public static final float RAGE_LIMIT_DAMAGE = 100.0f;
+	/**
+	 * THE SWITCH for what "damage he takes" means for the limit: true = the full hit, before he shrugs any of it off; false = only
+	 * the health he really lost. Used by {@link #limitDamage} alone.
+	 */
+	public static final boolean LIMIT_COUNTS_FULL_HIT = true;
 	/** v0.15.18: Banner starts to pour off green gamma (and the HUD bar throbs) from here -- the warning that 100 is near. */
 	public static final float BANNER_GLOW_RAGE = 75.0f;
 	/** v0.15.18: hold H this long and Banner strains the Hulk out anyway (willing). */
@@ -582,10 +592,8 @@ public final class HulkConfig {
 	 * out on only this much health (no 20 HP burst).
 	 */
 	public static final float STRAIN_START_HEALTH = 20.0f;
-	/** v0.15.18: the Hulk's rage only burns down to this floor out of combat -- running low never changes him back. */
-	public static final float HULK_RAGE_FLOOR = 15.0f;
 	/**
-	 * v0.18.11 (user): the rage table. Tier n starts at {@code TIER_FROM[n]} rage; the three rows are the share of a hit he shrugs
+	 * v0.18.12 (user): the rage table. Tier n starts at {@code TIER_FROM[n]} rage; the three rows are the share of a hit he shrugs
 	 * off, the health he regenerates a second and what his hits are multiplied by.
 	 */
 	public static final int TIER_CALM = 0;
@@ -593,14 +601,10 @@ public final class HulkConfig {
 	public static final int TIER_ANGRY = 2;
 	public static final int TIER_ENRAGED = 3;
 	public static final int TIER_FULL = 4;
-	/** The user's list says 60% for 50-74 like the row before it; they confirmed 70% on 2026-12-31. */
-	private static final float SHRUG_50_74 = 0.70f;
 	private static final float[] TIER_FROM = { 0.0f, 25.0f, 50.0f, 75.0f, RAGE_FULL };
-	private static final float[] TIER_SHRUG = { 0.50f, 0.60f, SHRUG_50_74, 0.80f, 0.90f };
-	private static final float[] TIER_REGEN = { 5.0f, 10.0f, 15.0f, 20.0f, 25.0f };
+	private static final float[] TIER_SHRUG = { 0.50f, 0.575f, 0.65f, 0.725f, 0.80f };
+	private static final float[] TIER_REGEN = { 5.0f, 7.5f, 10.0f, 12.5f, 15.0f };
 	private static final float[] TIER_DAMAGE = { 1.0f, 1.25f, 1.5f, 2.0f, 2.5f };
-	/** Regeneration a second at {@link #RAGE_MAX}; it climbs evenly from the last tier's to this. */
-	public static final float REGEN_MAX_PER_SECOND = 50.0f;
 	/** Added to the base-speed multiplier from {@link #TIER_ANGRY} and from {@link #TIER_ENRAGED}. */
 	public static final double ANGRY_SPEED_BONUS = 0.20;
 	public static final double ENRAGED_SPEED_BONUS = 0.40;
@@ -621,18 +625,27 @@ public final class HulkConfig {
 		return TIER_FROM[tier];
 	}
 
-	/** v0.18.11: the share of a hit he shrugs off at this much rage (0.5 .. 0.9), before any suppression. */
+	/** v0.18.11: the share of a hit he shrugs off at this much rage (0.5 .. 0.8), before any suppression. */
 	public static float shrug(float rage) {
 		return TIER_SHRUG[rageTier(rage)];
 	}
 
-	/** v0.18.11: health a second at this much rage (5 .. 25 by tier, then evenly up to 50 at 200), before any suppression. */
+	/** v0.18.11: health a second at this much rage (5 .. 15 by tier), before any suppression. */
 	public static float regenPerSecond(float rage) {
-		if (rage <= RAGE_FULL) {
-			return TIER_REGEN[rageTier(rage)];
+		return TIER_REGEN[rageTier(rage)];
+	}
+
+	/**
+	 * v0.18.12: what one hit counts towards the next {@link #RAGE_LIMIT_STEP} of his limit. {@code full}: the hit before anything was
+	 * shrugged off; {@code landed}: what was left of it after; {@code lost}: the health it really cost him (less than {@code landed}
+	 * when part of it ran into the moment of protection after the last hit, or into more than he had left). The full hit counts in
+	 * the same proportion.
+	 */
+	public static float limitDamage(float full, float landed, float lost) {
+		if (lost <= 0.0f || landed <= 0.0f) {
+			return 0.0f;
 		}
-		float f = Math.min(1.0f, (rage - RAGE_FULL) / (RAGE_MAX - RAGE_FULL));
-		return TIER_REGEN[TIER_FULL] + (REGEN_MAX_PER_SECOND - TIER_REGEN[TIER_FULL]) * f;
+		return LIMIT_COUNTS_FULL_HIT ? full * Math.min(1.0f, lost / landed) : lost;
 	}
 
 	/** v0.18.11: what every hit he deals is multiplied by at this much rage. */
@@ -690,8 +703,8 @@ public final class HulkConfig {
 	/** v0.13.14: +50% movement -- a 1.8x body at normal speed looked like it was wading. v0.16.4 (user: "the hulk is still
 	 * slow, make him faster"): +120%, so a 3.5-6 block body covers ground like one. */
 	public static final double SPEED_BONUS = 1.2;
-	/** v0.18.11 (user): 500 health (20 of his own + 480), whatever his rage. */
-	public static final double HEALTH_BONUS = 480.0;
+	/** v0.18.12 (user): 100 health (20 of his own + 80), whatever his rage. Was 500. */
+	public static final double HEALTH_BONUS = 80.0;
 	public static final double KNOCKBACK_RESISTANCE = 0.9;
 	/** A bigger stride: steps straight up a full block. v0.16.4 (user): "give hulk a 4 blocks step assist" -- 0.6 base + 3.4 =
 	 * he walks straight up 4 blocks, at every size. */

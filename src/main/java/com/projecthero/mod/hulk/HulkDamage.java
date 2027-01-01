@@ -30,6 +30,12 @@ public final class HulkDamage {
 
 	private static final ThreadLocal<Boolean> REENTRANT = ThreadLocal.withInitial(() -> false);
 
+	/** v0.18.12: the hit on the Hulk being landed right now: before and after his shrug, and the health he had. Only set inside {@link #land}. */
+	private record Hit(ServerPlayer player, float full, float reduced, float healthBefore) {
+	}
+
+	private static final ThreadLocal<Hit> LANDING = new ThreadLocal<>();
+
 	public static void initialize() {
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(HulkDamage::allowDamage);
 		// v0.16.4 (user): Banner's death brings the Hulk out (every time); v0.17.7: the Hulk's death downs him -- a fall, the
@@ -51,6 +57,7 @@ public final class HulkDamage {
 				return;
 			}
 			if (entity instanceof ServerPlayer hurt && Hulk.hasPower(hurt)) {
+				countHit(hurt); // first, so the rage of the same hit may use the new limit
 				Hulk.onHurt(hurt, taken);
 			}
 			if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity && Hulk.hasPower(attacker)
@@ -94,7 +101,7 @@ public final class HulkDamage {
 
 	/**
 	 * What hurts the Hulk. Falls, fire and arrows: nothing. Everything else: less by what he shrugs off at his rage
-	 * ({@link Hulk#shrug}: 50% to 90%, 25% under anti-gamma level 3 -- v0.18.11, user). ALLOW_DAMAGE is a veto, so a reduction cancels the
+	 * ({@link Hulk#shrug}: 50% to 80%, 25% under anti-gamma level 3 -- v0.18.11, user). ALLOW_DAMAGE is a veto, so a reduction cancels the
 	 * hit and re-applies a smaller one behind a re-entrancy guard -- the pattern every power here uses.
 	 */
 	public static boolean allowDamage(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source, float amount) {
@@ -143,7 +150,54 @@ public final class HulkDamage {
 		}
 		// v0.15.3: Gladiator Hulk (full kit) takes 10% less on top of the Hulk's own rules
 		float reduced = com.projecthero.mod.hulk.gladiator.GladiatorGear.reduce(player, amount * (1.0f - Hulk.shrug(Hulk.state(player))));
-		return reapply(player, source, reduced);
+		return land(player, source, amount, reduced);
+	}
+
+	/** {@link #reapply} for the Hulk himself, remembering the full hit for his rage limit. */
+	private static boolean land(ServerPlayer player, net.minecraft.world.damagesource.DamageSource source, float full, float reduced) {
+		Hit outer = LANDING.get();
+		if (countsForLimit(player, source)) {
+			LANDING.set(new Hit(player, full, reduced, player.getHealth() + player.getAbsorptionAmount()));
+		} else {
+			LANDING.remove();
+		}
+		try {
+			return reapply(player, source, reduced);
+		} finally {
+			if (outer == null) {
+				LANDING.remove();
+			} else {
+				LANDING.set(outer);
+			}
+		}
+	}
+
+	private static void countHit(ServerPlayer player) {
+		Hit hit = LANDING.get();
+		if (hit == null || hit.player() != player) {
+			return;
+		}
+		LANDING.remove();
+		// the blow that floors him took all he had left
+		float left = Hulk.state(player).down() ? 0.0f : player.getHealth() + player.getAbsorptionAmount();
+		Hulk.countTowardsLimit(player, HulkConfig.limitDamage(hit.full(), hit.reduced(), hit.healthBefore() - left));
+	}
+
+	/**
+	 * v0.18.12: which damage raises his rage limit: hits from someone or something else. Not his own blasts and not what he could just
+	 * stand in to farm it: a wall, a cactus, lava, drowning and the like (falls, fire and arrows never hurt him at all).
+	 */
+	static boolean countsForLimit(ServerPlayer player, net.minecraft.world.damagesource.DamageSource source) {
+		if (source.getEntity() == player) {
+			return false;
+		}
+		return !(source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL) || source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS) || source.is(net.minecraft.world.damagesource.DamageTypes.SWEET_BERRY_BUSH)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.LAVA) || source.is(net.minecraft.world.damagesource.DamageTypes.DROWN)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.STARVE) || source.is(net.minecraft.world.damagesource.DamageTypes.FREEZE)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.DRY_OUT) || source.is(net.minecraft.world.damagesource.DamageTypes.WITHER)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.STALAGMITE) || source.is(net.minecraft.world.damagesource.DamageTypes.OUTSIDE_BORDER)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.BAD_RESPAWN_POINT));
 	}
 
 	/** Cancels the hit in hand and lands {@code amount} instead, behind the re-entrancy guard. Always false (the veto). */

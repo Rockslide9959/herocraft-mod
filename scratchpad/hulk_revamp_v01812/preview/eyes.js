@@ -1,0 +1,1 @@
+const R=require('./render.js'),GL=require('./glow.js'),P=require('./poses.js');const im=R.image(2000,880);[60,70,80,90,100].forEach((r,c)=>[0,1].forEach(d=>R.blit(im,R.shot(400,440,{yaw:-16,pitch:4,scale:17,at:[0,53,-6]},R.hulk(P.idle(0)),d?t=>[10,13,26]:t=>[150,186,226],{glow:GL.at(r),light:d?[.24,.27,.36]:[1,1,1]}),c*400,d*440)));R.save('glow_close.png',im);

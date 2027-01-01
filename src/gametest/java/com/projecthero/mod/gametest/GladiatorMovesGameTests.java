@@ -276,6 +276,7 @@ public class GladiatorMovesGameTests implements FabricGameTest {
 	public void championsRoarBuffsHimAndStaggersMobs(GameTestHelper helper) {
 		ServerPlayer p = gladiator(helper);
 		Husk mob = husk(helper, p.position().add(0, 0, 4.0));
+		Hulk.setRage(p, 100.0f); // v0.18.12: opens his limit
 		Hulk.setRage(p, 50.0f);
 		// v0.15.18: measured after the rage is set -- rage tiers change his attack damage too (50 and 65 are both Angry)
 		double attack = p.getAttributeValue(Attributes.ATTACK_DAMAGE);
