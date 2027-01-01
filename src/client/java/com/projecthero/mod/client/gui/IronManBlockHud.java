@@ -172,10 +172,17 @@ final class IronManBlockHud {
 
 	// ------------------------------------------------------------------ the lower right corner
 
-	/** The biome, and the nearest of the player's other suits, under the keys. Where there is no room only the suit. */
-	static void corner(GuiGraphics g, Font font, Player player) {
+	/**
+	 * The biome, and the nearest of the player's other suits: over the {@code keys} (and their bars), or where a narrow window has moved those up,
+	 * under them. Where there is no room only the suit. Not while the move names are shown over the keys.
+	 */
+	static void corner(GuiGraphics g, Font font, Player player, VanillaHud.Stack keys) {
+		boolean over = keys.bottom > g.guiHeight() - 15;
+		if (over && MoveListOverlay.held()) {
+			return;
+		}
 		Minecraft mc = Minecraft.getInstance();
-		int sw = g.guiWidth(), sh = g.guiHeight(), right = sw - 11, hotbar = sw / 2 + 91;
+		int sw = g.guiWidth(), sh = over ? keys.top() + 1 : g.guiHeight(), right = sw - 11, hotbar = sw / 2 + 91;
 		NearestSuit near = player.getAttached(ModAttachments.NEAREST_SUIT);
 		String name = null, far = null;
 		if (near != null) {

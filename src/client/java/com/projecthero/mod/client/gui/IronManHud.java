@@ -270,9 +270,9 @@ public final class IronManHud {
 					() -> com.projecthero.mod.client.ironman.IronManTargetScanner.renderPanel(g, font, player, suit, delta.getGameTimeDeltaPartialTick(false)));
 		}
 
-		column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
+		VanillaHud.Stack keys = column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
 		if (visorClosed && !minimalHud) { // (Mark I has only the needful)
-			IronManBlockHud.corner(g, font, player); // v0.18.12
+			IronManBlockHud.corner(g, font, player, keys); // v0.18.12
 		}
 	}
 
@@ -547,7 +547,7 @@ public final class IronManHud {
 		int y0 = moved ? 19 * bossBars + 4 : IronManUiLayout.HUD_Y;
 		int arcHalf = 0;
 		if (visorClosed && !retro && !moved) {
-			int keepLeft = infoX + oneLine + 6; // v0.17.7: no name line any more -- keep the strip clear of the bars
+			int keepLeft = infoX + IronManUiLayout.VISOR_BAR_MIN + 4 + IronManVisorHud.rowsTextWidth(font, rows) + 6; // v0.17.7: clear of the bars (v0.18.12: with the values as they are, so the strip has the room it always had)
 			int[] half = new int[1];
 			HudFlyIn.piece(g, HudFlyIn.Piece.COMPASS, 0, sw / 2f - 60, IronManUiLayout.visorArcTop(bossBars, g.guiHeight()), 120, 18, false,
 					() -> half[0] = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft));
@@ -582,7 +582,7 @@ public final class IronManHud {
 	 * </pre>
 	 * Mark I keeps its stripped-down set (HEAT) in amber.
 	 */
-	private static void column(GuiGraphics g, Font font, Player player, TonyStarkState state, IronManSuit suit, String suitId, long now,
+	private static VanillaHud.Stack column(GuiGraphics g, Font font, Player player, TonyStarkState state, IronManSuit suit, String suitId, long now,
 			boolean retro, boolean offline, boolean overloaded) {
 		VanillaHud.Stack s = VanillaHud.Stack.bottomRight(g, 6).keys(6);
 		List<MoveListOverlay.Row> rows = keys(s, font, player, state, suit, suitId, now, retro, offline);
@@ -691,6 +691,7 @@ public final class IronManHud {
 		if (MoveListOverlay.held()) {
 			s.moveList(rows); // v0.16.6: the shared move list
 		}
+		return s;
 	}
 
 	/** v0.17.7: the bottom-right column's Meter bars -- 40 to 72 px, the words after them. */

@@ -670,6 +670,12 @@ public final class IronManSuitPage {
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "hud.reactor")));
 		}
+		if (!com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id())) {
+			out.add(bullet(Component.translatable(P + "hud.parts")));
+		}
+		if (!"mark_1".equals(suit.id())) {
+			out.add(bullet(Component.translatable(P + "hud.corner")));
+		}
 		out.add(bullet(Component.translatable(P + "hud.keys")));
 		if (!"mark_1".equals(suit.id())) {
 			out.add(bullet(Component.translatable(P + "hud.scanner")));
