@@ -85,7 +85,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		out.mkdirs();
 		// the suit is measured, not the wearer: a hit that would kill is counted and healed
 		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((e, src, amount) -> {
-			if (!(e instanceof ServerPlayer p)) {
+			if (!(e instanceof ServerPlayer p) || mortal) {
 				return true;
 			}
 			deaths++;
@@ -2087,7 +2087,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			return;
 		}
 		var me = mc.player;
-		float yaw = 180f, pitch = lockPitch;
+		turned += turning;
+		float yaw = 180f + turned + heading, pitch = lockPitch;
 		if (aimMind && com.projecthero.mod.client.ironman.IronManDroneClient.piloting() && mc.getCameraEntity() != null) { // from the suit he is in
 			Vec3 eye = mc.getCameraEntity().getEyePosition(), aim = b(0, 1.0, -26);
 			double best = 1.0e9;
@@ -2128,11 +2129,14 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		me.yRotO = yaw;
 		me.xRotO = pitch;
 		me.yHeadRot = me.yHeadRotO = yaw;
-		if (!fighting) {
+		if (!fighting && !freeBody) {
 			me.yBodyRot = me.yBodyRotO = yaw;
 		}
+		if (twin && !OTHERS.isEmpty()) {
+			follower(me);
+		}
 		if (beside != null) {
-			cam(me.position().add(beside), me.position().add(0, 1.1, 0));
+			cam(me.position().add(beside.yRot((float) Math.toRadians(-heading))), me.position().add(0, 1.1, 0));
 		}
 		int t = ++inWorldTicks;
 		if (t == 20) {
@@ -2186,6 +2190,12 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 					case "endowheel" -> endoWheel(mc, k);
 					case "endobuster" -> endoBuster(mc, k);
 					case "endocost" -> endoCost(mc, k);
+					case "endogait" -> endoGait(mc, k);
+					case "endoeast" -> endoGaitEast(mc, k);
+					case "endogait2" -> endoGaitMore(mc, k);
+					case "endojaws" -> endoJaws(mc, k);
+					case "endomore" -> endoMore(mc, k);
+					case "endometal" -> endoMetal(mc, k);
 					case "looks" -> looks(mc, k);
 					case "skins" -> skins(mc, k);
 					case "units" -> units(mc, k);
@@ -3010,7 +3020,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 		at(t, () -> record("moves", 1));
 		t = move(mc, t, "Shift + R  Repulsor Threads", null, R, true, 2, 80, side, look, 0, -5, 2, -5, -2, -5);
 		t = move(mc, t, "G  Rocket Elbow", null, G, false, 2, 34, side, look, 0, -2.4);
-		t = move(mc, t, "Hold G  Claw Frenzy", null, G, false, 12, 50, side, look, 0, -2.4);
+		t = move(mc, t, "Hold G  Living Jaws", null, G, false, 12, 60, side, look, 0, -2.4);
 		t = move(mc, t, "Shift + G  Inside Out", null, G, true, 2, 60, side, look, 0, -3, 1.5, -3);
 		t = move(mc, t, "Z  Shoulder Rockets", null, Z, false, 2, 60, side, look, 0, -6, 2, -6, -2, -6);
 		t = move(mc, t, "Hold Z  Arm Tasers", null, Z, false, 50, 70, side, look, 0, -5, 2, -5, -2, -5);
@@ -3047,6 +3057,8 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 	private static int endoBuster(Minecraft mc, int t) {
 		Vec3 side = b(4.8, 2.6, -4.2), look = b(0, 1.5, 0);
 		at(t, () -> {
+			freeBody = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			metal(mc);
 			record("buster", 1);
 		});
@@ -3110,6 +3122,7 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			rec = null;
 			beside = null;
 			label = "";
+			freeBody = false;
 			server(mc, EraFourFilmHarness::home);
 		});
 		return t + 350;
@@ -3182,6 +3195,473 @@ public final class EraFourFilmHarness implements ClientModInitializer {
 			});
 		});
 		return t + 4;
+	}
+
+	// ------------------------------------------------------------------ v0.18.12 the walk, the jaws and the spare metal
+
+	/** His body turns as the game turns it (the older films pinned it, which hid the sideways walk). */
+	private static boolean freeBody, twin, mortal;
+	private static float turned, turning;
+	/** He looks east, not north: the HUD's little figure looks north, so walking that way hid the sideways walk of v0.18.11. */
+	private static float heading;
+
+	private static int endoGaitEast(Minecraft mc, int t) {
+		at(t, () -> heading = 90f);
+		t = grow(mc, t);
+		var o = mc.options;
+		Vec3 front = new Vec3(0.02, 1.8, -4.7), side = new Vec3(4.7, 1.7, 0.02), back = new Vec3(0.02, 2, 4.7);
+		at(t, () -> record("east", 1));
+		t = walk(mc, t, "Walks east (front)", front, 40, o.keyUp);
+		t = walk(mc, t, "Walks east (side)", side, 40, o.keyUp);
+		t = walk(mc, t, "Walks east (back)", back, 34, o.keyUp);
+		t = walk(mc, t, "Runs east (side)", side, 34, o.keyUp, o.keySprint);
+		t = walk(mc, t, "Left (front)", front, 30, o.keyLeft);
+		t = walk(mc, t, "Right (front)", front, 30, o.keyRight);
+		t = walk(mc, t, "Backwards (side)", side, 34, o.keyDown);
+		at(t, () -> {
+			rec = null;
+			heading = 0f;
+			beside = null;
+			label = "";
+			freeBody = false;
+		});
+		return t + 4;
+	}
+	private static String worldName = "";
+
+	/** Another player doing what he does, 3.4 blocks to his side, moved by "packets" like a real one. */
+	private static void follower(net.minecraft.client.player.LocalPlayer me) {
+		var o = OTHERS.get(0);
+		o.lerpTo(me.getX() + 3.4, me.getY(), me.getZ(), me.getYRot(), me.getXRot(), 3);
+		o.lerpHeadTo(me.getYHeadRot(), 3);
+		o.setOnGround(me.onGround());
+		o.setAttached(com.projecthero.mod.attachment.ModAttachments.ENDO_SYM_STATE, com.projecthero.mod.ironman.endosym.EndoSymState.of(me));
+		o.getAttribute(Attributes.SCALE).setBaseValue(me.getScale());
+	}
+
+	private static int grow(Minecraft mc, int t) {
+		at(t, () -> {
+			freeBody = true;
+			turned = turning = 0f;
+			lockPitch = 0f;
+			label = "";
+			mobs(mc, false);
+			metal(mc);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(0, 1.6, -7), b(0, 1.4, 0));
+			server(mc, p -> {
+				home(p);
+				wear(p);
+				IronManArmoury.selectWeapon(p, ArmourySpec.W_ES_BUSTER);
+			});
+		});
+		at(t + 20, () -> {
+			if (com.projecthero.mod.ironman.endosym.EndoSymState.of(mc.player).big() != 1) {
+				key(mc, V, false, true);
+			}
+		});
+		at(t + 22, () -> key(mc, V, false, false));
+		return t + 110;
+	}
+
+	/** Keys down for {@code len} ticks, seen from {@code from}; starts at home again. */
+	private static int walk(Minecraft mc, int t, String text, Vec3 from, int len, net.minecraft.client.KeyMapping... keys) {
+		at(t, () -> {
+			label = text;
+			server(mc, p -> {
+				if (com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p) < 45f) {
+					com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p, 55f);
+				}
+			});
+			beside = from;
+			server(mc, EraFourFilmHarness::home);
+		});
+		at(t + 3, () -> {
+			System.out.println("[HARNESS] mark " + recN + " " + text);
+			for (var k : keys) {
+				press(mc, k, true);
+			}
+		});
+		at(t + 3 + len, () -> {
+			for (var k : keys) {
+				press(mc, k, false);
+			}
+		});
+		return t + 3 + len + 5;
+	}
+
+	private static int endoGait(Minecraft mc, int t) {
+		t = grow(mc, t);
+		var o = mc.options;
+		Vec3 front = new Vec3(0.02, 1.8, -4.7), side = new Vec3(4.7, 1.7, 0.02), slant = new Vec3(3.2, 2, -3.6), back = new Vec3(0.02, 2, 4.7);
+		at(t, () -> record("walk", 1));
+		t = walk(mc, t, "Forwards (front)", front, 34, o.keyUp);
+		t = walk(mc, t, "Forwards (side)", side, 34, o.keyUp);
+		t = walk(mc, t, "Forwards (back)", back, 30, o.keyUp);
+		t = walk(mc, t, "Runs (front)", front, 30, o.keyUp, o.keySprint);
+		t = walk(mc, t, "Runs (side)", side, 34, o.keyUp, o.keySprint);
+		t = walk(mc, t, "Backwards (side)", side, 30, o.keyDown);
+		t = walk(mc, t, "Left (front)", front, 30, o.keyLeft);
+		t = walk(mc, t, "Right (front)", front, 30, o.keyRight);
+		t = walk(mc, t, "Forwards and left", front, 30, o.keyUp, o.keyLeft);
+		t = walk(mc, t, "Backwards and right", slant, 30, o.keyDown, o.keyRight);
+		t = walk(mc, t, "Sneaks (side)", side, 36, o.keyUp, o.keyShift);
+		at(t, () -> turning = 7f);
+		t = walk(mc, t, "Turns on the spot", slant, 40);
+		t = walk(mc, t, "Walks in a circle", new Vec3(0.02, 5, 5), 50, o.keyUp);
+		at(t, () -> turning = turned = 0f);
+		at(t, () -> {
+			rec = null;
+			beside = null;
+			label = "";
+			freeBody = false;
+		});
+		return t + 4;
+	}
+
+	/** Low and high frame rates, another player, jumping, falling, flying, water, a boat. */
+	private static int endoGaitMore(Minecraft mc, int t) {
+		t = grow(mc, t);
+		var o = mc.options;
+		Vec3 front = new Vec3(0.02, 1.8, -4.7), side = new Vec3(4.7, 1.7, 0.02), slant = new Vec3(3.2, 2, -3.6), pair = new Vec3(1.7, 2.2, -6);
+		at(t, () -> {
+			record("walk2", 1);
+			o.framerateLimit().set(10);
+		});
+		t = walk(mc, t, "10 pictures a second", front, 34, o.keyUp);
+		at(t, () -> o.framerateLimit().set(260));
+		t = walk(mc, t, "As many as it can", front, 34, o.keyUp);
+		at(t, () -> {
+			o.framerateLimit().set(60);
+			others(mc, true);
+			mc.level.removeEntity(OTHERS.get(1).getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+			OTHERS.remove(1);
+			twin = true;
+		});
+		t = walk(mc, t + 6, "Him and another player", pair, 34, o.keyUp);
+		t = walk(mc, t, "Him and another player: left", pair, 30, o.keyLeft);
+		t = walk(mc, t, "Him and another player: backwards", pair, 30, o.keyDown);
+		at(t, () -> {
+			twin = false;
+			others(mc, false);
+		});
+		at(t + 12, () -> press(mc, o.keyJump, true));
+		at(t + 14, () -> press(mc, o.keyJump, false));
+		t = walk(mc, t, "Jumps on the run", side, 40, o.keyUp, o.keySprint);
+		int fall = t;
+		t = walk(mc, t, "Falls 9 blocks", slant, 44);
+		at(fall + 2, () -> server(mc, p -> p.connection.teleport(b(0, 9, 0).x, b(0, 9, 0).y, b(0, 9, 0).z, 180f, 0f)));
+		int fly = t;
+		at(fly + 2, () -> server(mc, p -> {
+			p.connection.teleport(b(0, 6, 0).x, b(0, 6, 0).y, b(0, 6, 0).z, 180f, 0f);
+			com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+		}));
+		t = walk(mc, t, "Hovers", slant, 26);
+		t = walkFrom(mc, t, "Flies forwards", side, 36, o.keyUp);
+		t = walkFrom(mc, t, "Flies left", front, 26, o.keyLeft);
+		at(t - 20, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+		at(t, () -> server(mc, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, false)));
+		at(t, () -> {
+			label = "";
+			beside = null;
+			int x = base.getX() + 14, y = base.getY(), z = base.getZ();
+			cmd(mc, "fill " + (x - 5) + " " + (y - 3) + " " + (z - 9) + " " + (x + 5) + " " + (y - 1) + " " + (z + 9) + " water");
+		});
+		t += 30;
+		at(t + 1, () -> server(mc, p -> p.connection.teleport(b(14, -2, 7).x, b(14, -2.4, 7).y, b(14, -2, 7).z, 180f, 0f)));
+		t = walkFrom(mc, t, "Swims", new Vec3(3.6, 1.2, -1.2), 50, o.keyUp, o.keySprint);
+		at(t, () -> server(mc, p -> {
+			var boat = EntityType.BOAT.create(p.serverLevel());
+			Vec3 a = b(14, 0.1, 6);
+			boat.moveTo(a.x, a.y, a.z, 180f, 0f);
+			p.serverLevel().addFreshEntity(boat);
+			p.connection.teleport(a.x, a.y + .5, a.z, 180f, 0f);
+			p.startRiding(boat, true);
+		}));
+		t = walkFrom(mc, t + 8, "In a boat", slant, 40, o.keyUp);
+		at(t, () -> server(mc, p -> p.stopRiding()));
+		at(t + 2, () -> {
+			rec = null;
+			beside = null;
+			label = "";
+			freeBody = false;
+			server(mc, EraFourFilmHarness::home);
+		});
+		return t + 10;
+	}
+
+	/** As {@link #walk}, from where he is. */
+	private static int walkFrom(Minecraft mc, int t, String text, Vec3 from, int len, net.minecraft.client.KeyMapping... keys) {
+		at(t, () -> {
+			label = text;
+			server(mc, p -> {
+				if (com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p) < 45f) {
+					com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p, 55f);
+				}
+			});
+			beside = from;
+			System.out.println("[HARNESS] mark " + recN + " " + text);
+		});
+		at(t + 2, () -> {
+			for (var k : keys) {
+				press(mc, k, true);
+			}
+		});
+		at(t + 2 + len, () -> {
+			for (var k : keys) {
+				press(mc, k, false);
+			}
+		});
+		return t + 4 + len;
+	}
+
+	/** Enemies that can be pushed about, but don't walk. */
+	private static void loose(Minecraft mc, ItemStack chest) {
+		server(mc, p -> MOBS.forEach(m -> {
+			m.setNoAi(false);
+			m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+			if (!boss) { // 400 counts as a boss
+				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(95);
+				m.setHealth(95f);
+			}
+			m.setItemSlot(EquipmentSlot.CHEST, chest.copy());
+		}));
+	}
+
+	/** The keys {@link #endoMoves} leaves out, the threads again, and the Hulkbuster Form being hit. */
+	private static int endoMore(Minecraft mc, int t) {
+		Vec3 side = b(4.6, 2.4, 0.6), look = b(0, 1.1, -2.2);
+		at(t, () -> {
+			freeBody = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			record("more", 1);
+		});
+		t = move(mc, t, "R  Repulsor Blast", null, R, false, 2, 30, side, look, 0, -5);
+		t = move(mc, t, "Hold R  Double Repulsor", null, R, false, 30, 50, side, look, 0, -5);
+		t = move(mc, t, "X  Slipstream", null, X, false, 2, 44, side, b(0, 1.1, -3), 0, -5);
+		t = move(mc, t, "Shift + X  Splash Step", null, X, true, 2, 60, side, b(0, 1.1, -3), 0, -6);
+		t = move(mc, t, "Shift + Z  vented Unibeam", null, Z, true, 50, 80, side, look, 0, -6);
+		t = move(mc, t, "Hold C  Reactor Overload", null, C, false, 30, 60, side, look, 0, -3);
+		t = move(mc, t, "Shift + R  Repulsor Threads", null, R, true, 2, 80, side, look, 0, -5, 2, -5, -2, -5);
+		t = move(mc, t, "Shift + G  Inside Out", null, G, true, 2, 60, side, look, 0, -3, 1.5, -3);
+		t = move(mc, t, "Living Shell", ArmourySpec.W_ES_SHELL, V, false, 2, 60, side, look, 0, -4);
+		at(t, () -> metal(mc));
+		t = move(mc, t, "Hulkbuster Form", ArmourySpec.W_ES_BUSTER, V, false, 2, 90, b(4.4, 2.2, -3.6), b(0, 1.5, 0));
+		for (int i = 0; i < 3; i++) {
+			int z = i == 1 ? 3 : -3;
+			at(t, () -> label = "Is hit");
+			at(t + 4 + i * 22, () -> server(mc, p -> {
+				var m = EntityType.HUSK.create(p.serverLevel());
+				m.moveTo(b(0, 0, z).x, b(0, 0, z).y, b(0, 0, z).z);
+				p.invulnerableTime = 0;
+				p.hurt(p.damageSources().mobAttack(m), 9f);
+			}));
+		}
+		t += 72;
+		at(t, () -> {
+			label = "Hits a wall of enemies";
+			mobs(mc, false, 0, -2.2);
+			lockPitch = 25f;
+		});
+		for (int i = 0; i < 3; i++) {
+			at(t + 8 + i * 14, () -> {
+				if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+					mc.gameMode.attack(mc.player, hit.getEntity());
+				}
+				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			});
+		}
+		at(t + 54, () -> log(mc, "three punches"));
+		t += 60;
+		at(t, () -> {
+			rec = null;
+			lockPitch = 0f;
+			label = "";
+			freeBody = false;
+			mobs(mc, false);
+		});
+		return t + 4;
+	}
+
+	private static int endoJaws(Minecraft mc, int t) {
+		at(t, () -> {
+			freeBody = false;
+			beside = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+		});
+		t += 20;
+		ItemStack none = ItemStack.EMPTY, iron = new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+		Vec3 side = b(6.8, 2.0, -3.4), look = b(0, 1.0, -3.4);
+		at(t, () -> record("jaws", 1));
+		for (int i = 0; i < 6; i++) {
+			int k = i, at = t;
+			boss = false;
+			double[] foes = switch (i) {
+				case 1 -> new double[] { 0, -6 };
+				case 2 -> new double[] { 0, -6, 1.6, -6.4, -1.6, -6.2 };
+				case 4 -> new double[0];
+				default -> new double[] { 0, -7 };
+			};
+			String[] text = { "Hold G  Living Jaws", "From the front, an enemy in armour", "Two more beside it", "A boss: bitten, not dragged", "Nobody there: snaps at the air", "With his own eyes" };
+			at(t, () -> boss = k == 3);
+			t = move(mc, t, text[i], null, G, false, 12, 62, i == 1 ? b(2.6, 1.9, -5.2) : i == 2 ? b(4.6, 3.6, 1.6) : side, i == 1 ? b(0, 1.1, -1.2) : look, foes);
+			at(at + 2, () -> {
+				loose(mc, k == 1 ? iron : none);
+				inside = k == 5;
+				mc.options.setCameraType(k == 5 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			});
+			at(at + 1, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p, 40f - com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p))));
+			at(t - 2, () -> iron(mc, text[k]));
+		}
+		at(t, () -> {
+			rec = null;
+			inside = false;
+			boss = false;
+			label = "";
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mobs(mc, false);
+		});
+		return t + 4;
+	}
+
+	private static void iron(Minecraft mc, String what) {
+		server(mc, p -> System.out.println("[HARNESS] METAL " + what + ": " + com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p) + " hud " + com.projecthero.mod.ironman.endosym.EndoSymState.of(mc.player).metal()
+				+ " worn " + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_18")));
+	}
+
+	/** One weak enemy in front, one way to kill it. */
+	private static int kill(Minecraft mc, int t, String text, String weapon, AbilitySlot slot, boolean shift, int hold, int wait, double z) {
+		at(t, () -> {
+			label = text;
+			iron(mc, "before: " + text);
+			mobs(mc, false, 0, z);
+			server(mc, p -> {
+				full(p);
+				MOBS.forEach(m -> m.setHealth(3f));
+				if (weapon != null) {
+					IronManArmoury.selectWeapon(p, weapon);
+				}
+			});
+		});
+		if (slot == null) {
+			at(t + 6, () -> {
+				if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+					mc.gameMode.attack(mc.player, hit.getEntity());
+				}
+				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			});
+		} else {
+			at(t + 6, () -> key(mc, slot, shift, true));
+			at(t + 6 + hold, () -> key(mc, slot, shift, false));
+		}
+		at(t + wait - 1, () -> iron(mc, "after:  " + text));
+		return t + wait;
+	}
+
+	/** In survival, the suit called from standing, everything that fills and uses the spare metal, then death and leaving the world. */
+	private static int endoMetal(Minecraft mc, int t) {
+		at(t, () -> {
+			label = "";
+			mobs(mc, false);
+			beside = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(1.3, 1.7, -3.9), b(0, 1.0, 0));
+			server(mc, p -> {
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+				com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p, 40f - com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p));
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 24));
+				System.out.println("[HARNESS] mode " + p.gameMode.getGameModeForPlayer());
+			});
+		});
+		at(t + 20, () -> esOff(mc));
+		at(t + 110, () -> esCall(mc));
+		at(t + 210, () -> {
+			iron(mc, "called and worn");
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			inside = true;
+			record("metal", 1);
+			label = "Right-click with iron ingots";
+		});
+		for (int i = 0; i < 3; i++) {
+			at(t + 225 + i * 14, () -> net.minecraft.client.KeyMapping.click(net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyUse)));
+		}
+		at(t + 265, () -> iron(mc, "three ingots"));
+		t += 290;
+		t = kill(mc, t, "A kill with the fist", null, null, false, 0, 40, -2.2);
+		t = kill(mc, t, "A kill with the repulsor (R)", null, R, false, 2, 44, -5);
+		t = kill(mc, t, "A kill with the rockets (Z)", null, Z, false, 2, 60, -6);
+		t = kill(mc, t, "A kill by the Silver Double", ArmourySpec.W_ES_DOUBLE, V, false, 2, 110, -5);
+		t = kill(mc, t, "Living Jaws", null, G, false, 12, 60, -6);
+		at(t, () -> {
+			mobs(mc, false);
+			server(mc, p -> {
+				full(p);
+				IronManArmoury.selectWeapon(p, ArmourySpec.W_ES_CANNONS);
+			});
+			label = "Cannon Arms use it up";
+			iron(mc, "before cannons");
+			key(mc, V, false, true);
+		});
+		at(t + 60, () -> key(mc, V, false, false));
+		at(t + 70, () -> {
+			iron(mc, "after cannons");
+			server(mc, p -> {
+				full(p);
+				IronManArmoury.selectWeapon(p, ArmourySpec.W_ES_BUSTER);
+			});
+			label = "So does the Hulkbuster Form";
+		});
+		at(t + 74, () -> key(mc, V, false, true));
+		at(t + 76, () -> key(mc, V, false, false));
+		at(t + 240, () -> {
+			iron(mc, "8 s of Hulkbuster");
+			key(mc, V, false, true);
+		});
+		at(t + 242, () -> key(mc, V, false, false));
+		at(t + 290, () -> {
+			label = "Sneak and right-click: as many as fit";
+			iron(mc, "before sneak");
+			press(mc, mc.options.keyShift, true);
+		});
+		at(t + 294, () -> net.minecraft.client.KeyMapping.click(net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyUse)));
+		at(t + 300, () -> press(mc, mc.options.keyShift, false));
+		at(t + 320, () -> {
+			iron(mc, "after sneak");
+			server(mc, p -> com.projecthero.mod.ironman.ability.era1.EndoSymMoves.metal(p, -27f));
+		});
+		at(t + 340, () -> {
+			rec = null;
+			inside = false;
+			label = "";
+			iron(mc, "before death");
+			mortal = true;
+			server(mc, p -> p.kill());
+		});
+		at(t + 365, () -> {
+			mc.player.respawn();
+			mc.setScreen(null);
+		});
+		at(t + 400, () -> {
+			mortal = false;
+			iron(mc, "after death");
+			esCall(mc);
+		});
+		at(t + 560, () -> {
+			iron(mc, "called again after death");
+			worldName = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().getFileName().toString();
+			mc.level.disconnect();
+			mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.literal("out")));
+			mc.setScreen(new TitleScreen());
+			mc.execute(() -> mc.createWorldOpenFlows().openWorld(worldName, () -> System.out.println("[HARNESS] could not open")));
+		});
+		at(t + 600, () -> iron(mc, "after leaving and coming back"));
+		return t + 610;
 	}
 
 	private static void createWorld() {

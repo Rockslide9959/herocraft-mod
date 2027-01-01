@@ -29,7 +29,7 @@ final class NaniteArsenalShapes {
 	}
 
 	static boolean twoArms(int kind) {
-		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.CLAWS || kind == NaniteForm.TASERS || kind == NaniteForm.GRAB || kind == NaniteForm.TWIN_CANNONS || kind == NaniteForm.BUSTER_FISTS || kind == NaniteForm.PULSE_HANDS || kind == NaniteForm.TRI_BEAM;
+		return kind == NaniteForm.GLOVES || kind == NaniteForm.GATLING || kind == NaniteForm.SAWS || kind == NaniteForm.TASERS || kind == NaniteForm.GRAB || kind == NaniteForm.TWIN_CANNONS || kind == NaniteForm.BUSTER_FISTS || kind == NaniteForm.PULSE_HANDS || kind == NaniteForm.TRI_BEAM;
 	}
 
 	/** The Hulkbuster form: thick plates over the whole suit, on every part of the body. */
@@ -197,18 +197,6 @@ final class NaniteArsenalShapes {
 				tube(pose, vc, end, end + 0.3f, 5.4f * k, l.glow(), FULL, 0);
 				tube(pose, vc, end + 0.2f, end + 0.5f, 5.2f * k * beat, 0xFFFFFF, FULL, 0);
 			}
-			case NaniteForm.CLAWS -> { // the hand runs out into four hooked claws
-				float wob = 0.25f * Mth.sin((float) age * 1.1f);
-				box(pose, vc, -3.7f, 5f, -2.8f, 1.7f, 10.6f, 2.8f, l.plate(), light);
-				for (int i = 0; i < 4; i++) {
-					float z = -2.7f + i * 1.8f;
-					for (int j = 0; j < 5; j++) {
-						float a = 10.4f + j * 2.7f * k, h = 0.62f - j * 0.1f, hook = -s * (j * j * 0.22f) + wob * j * 0.3f, spread = (i - 1.5f) * j * 0.22f;
-						box(pose, vc, -1f - h * 1.5f + hook, a, z - h + spread, -1f + h * 1.5f + hook, a + 2.9f * k, z + h + spread, j % 2 == 0 ? l.plate() : l.dark(), light);
-						box(pose, vc, -1f - h * 1.5f + hook - s * 0.12f, a, z - h * 0.35f + spread, -1f + h * 1.5f + hook - s * 0.12f, a + 2.8f * k, z + h * 0.35f + spread, l.glow(), FULL);
-					}
-				}
-			}
 			case NaniteForm.TASERS -> { // three prongs grow out over the fist, sparks jumping between them
 				box(pose, vc, -3.6f, 4.5f, -2.7f, 1.6f, 10.4f, 2.7f, l.plate(), light);
 				for (int i = -1; i <= 1; i++) {
@@ -368,10 +356,27 @@ final class NaniteArsenalShapes {
 
 	/** Body space: neck y 0, waist y 12, front z -2. */
 	static void back(PoseStack pose, MultiBufferSource buffers, int light, int kind, Look l, float k, double age) {
-		if (kind != NaniteForm.RACKS && kind != NaniteForm.REACTORS) {
+		if (kind != NaniteForm.RACKS && kind != NaniteForm.REACTORS && kind != NaniteForm.JAWS) {
 			return;
 		}
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		if (kind == NaniteForm.JAWS) { // the chest stands open like a flower of plates, and something lives in there
+			box(pose, vc, -3.4f * k, 4.4f - 3.6f * k, -2.7f, 3.4f * k, 4.4f + 4f * k, -2.2f, l.dark(), light);
+			box(pose, vc, -2.4f * k, 4.4f - 2.5f * k, -2.95f, 2.4f * k, 4.4f + 2.8f * k, -2.6f, l.glow(), FULL);
+			float beat = 1 + 0.06f * Mth.sin((float) age * 1.3f), wide = 70f * k * beat;
+			for (int i = 0; i < 4; i++) { // a plate each way, hinged at the rim
+				pose.pushPose();
+				pose.translate(0, 4.6f * PX, -2.4f * PX);
+				pose.mulPose(Axis.ZP.rotationDegrees(i * 90));
+				pose.translate(0, -3.5f * k * PX, 0);
+				pose.mulPose(Axis.XP.rotationDegrees(-90 + wide));
+				box(pose, vc, -2.7f * k, -0.4f, 0f, 2.7f * k, 0.4f, 2.6f * k, l.plate(), light);
+				box(pose, vc, -1.7f * k, -0.35f, 2.4f * k, 1.7f * k, 0.35f, 4.2f * k, l.dark(), light);
+				box(pose, vc, -0.7f * k, -0.3f, 4f * k, 0.7f * k, 0.3f, 5.4f * k, l.plate(), light);
+				pose.popPose();
+			}
+			return;
+		}
 		if (kind == NaniteForm.REACTORS) { // a wheel of eight reactors behind his shoulders; the one that fires jumps forward
 			int now = (int) Math.floor((age - com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_CHARGE) / com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_EVERY);
 			float r = 17f * k, lit = Mth.clamp((float) age / com.projecthero.mod.ironman.ability.era1.GodkillerArsenal.REACTORS_CHARGE, 0f, 1f);

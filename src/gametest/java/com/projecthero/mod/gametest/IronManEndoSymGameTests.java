@@ -39,6 +39,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
@@ -458,6 +459,64 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		h.assertTrue(EndoSymMoves.metal(p) > metal, "and eaten");
 		h.assertTrue(EndoSymMoves.soak(p, p.damageSources().freeze(), 20f) == 20f, "only that kind");
 		done(h, p);
+	}
+
+	/** v0.18.12: everything that gives spare metal changes the number the HUD shows. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "endo_sym_metal")
+	public void ironHitsAndKillsGiveSpareMetal(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		h.assertTrue(EndoSymMoves.metal(p) == 40f, "it starts at 40: " + EndoSymMoves.metal(p));
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 20));
+		p.gameMode.useItem(p, p.level(), p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+		h.assertTrue(EndoSymMoves.metal(p) == 48f && p.getMainHandItem().getCount() == 19, "an ingot is 8: " + EndoSymMoves.metal(p));
+		Mob m = mob(h, p, 3);
+		m.hurt(p.damageSources().playerAttack(p), 20f);
+		float hit = EndoSymMoves.metal(p);
+		h.assertTrue(Math.abs(hit - 49f) < 0.05f, "a hit of 20 is 1: " + hit);
+		m.setHealth(1f);
+		m.invulnerableTime = 0;
+		m.hurt(p.damageSources().thrown(EntityType.SNOWBALL.create(p.level()), p), 20f);
+		float kill = EndoSymMoves.metal(p);
+		h.assertTrue(kill >= hit + EndoSymMoves.METAL_PER_KILL - 0.05f, "a kill from afar is 6: " + kill);
+		h.runAfterDelay(25, () -> {
+			h.assertTrue(com.projecthero.mod.ironman.endosym.EndoSymState.of(p).metal() == Math.round(EndoSymMoves.metal(p)), "and everyone is told");
+			p.setShiftKeyDown(true);
+			p.gameMode.useItem(p, p.level(), p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+			h.assertTrue(EndoSymMoves.metal(p) == 100f, "sneaking: to the top: " + EndoSymMoves.metal(p));
+			p.setShiftKeyDown(false);
+			done(h, p);
+		});
+	}
+
+	/** v0.18.12 Living Jaws: bites, drags, tears a piece out through any armour, and the suit eats it; a snap at the air costs nothing. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140, batch = "endo_sym_jaws")
+	public void theLivingJawsDragAndFeed(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		float energy = IronManEnergy.energy(p, SUIT);
+		com.projecthero.mod.ironman.ability.era1.EraFourHold.holdForTests(p, G, 10);
+		h.runAfterDelay(50, () -> {
+			h.assertTrue(TonyStark.abilityReady(p, SUIT, com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_ID), "air: soon ready again");
+			h.assertTrue(IronManEnergy.energy(p, SUIT) >= energy - 1f && EndoSymMoves.metal(p) == 40f, "and nothing paid or eaten");
+			Mob m = mob(h, p, 5);
+			m.setNoAi(false);
+			m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+			m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(90.0); // (400 counts as a boss, and those are not dragged)
+			m.setHealth(90f);
+			m.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+			com.projecthero.mod.ironman.ability.era1.EraFourHold.holdForTests(p, G, 10);
+			float[] near = { 99f }; // (the closest it came: tearing the piece out throws it back again)
+			for (int i = 1; i <= 40; i++) {
+				h.runAfterDelay(i, () -> near[0] = Math.min(near[0], m.distanceTo(p)));
+			}
+			h.runAfterDelay(60, () -> {
+				float jaws = com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_RIP_DAMAGE;
+				h.assertTrue(near[0] < 3f, "dragged close: " + near[0]);
+				h.assertTrue(90f - m.getHealth() > jaws + 10f, "bitten and torn: " + (90f - m.getHealth()));
+				h.assertTrue(EndoSymMoves.metal(p) >= 40f + com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_METAL_RICH, "armour is a good meal: " + EndoSymMoves.metal(p));
+				done(h, p);
+			});
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 220, batch = "endo_sym_buster")

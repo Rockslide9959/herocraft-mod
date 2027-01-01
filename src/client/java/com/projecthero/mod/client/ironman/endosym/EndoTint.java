@@ -27,7 +27,7 @@ public final class EndoTint {
 		float[] r = RED.computeIfAbsent(p.getId(), k -> new float[] { to, now });
 		float gone = Mth.clamp(now - r[1], 0f, 20f) / 20f;
 		r[0] = r[0] < to ? Math.min(to, r[0] + gone) : Math.max(to, r[0] - gone);
-		r[1] = now;
+		r[1] = now < r[1] - 20f ? now : Math.max(now, r[1]); // (a little figure of them on the screen may be a part of a tick ahead)
 		return r[0];
 	}
 
