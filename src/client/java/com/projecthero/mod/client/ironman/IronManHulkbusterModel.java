@@ -35,6 +35,9 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 	 */
 	private static final String[] FLIGHT_BONES = { "arm_r", "arm_l", "thigh_r", "thigh_l" };
 	private static final String[] FOREARM_BONES = { "forearm_r", "forearm_l" };
+	/** The joints of each limb, in HulkbusterParts' order (left arm, right arm, left leg, right leg). */
+	private static final String[][] LIMB_BONES = { { "shoulder_l", "arm_l", "forearm_l", "hand_l" }, { "shoulder_r", "arm_r", "forearm_r", "hand_r" },
+			{ "thigh_l", "shin_l", "foot_l" }, { "thigh_r", "shin_r", "foot_r" } };
 	@Override
 	public ResourceLocation getModelResource(T animatable) {
 		return GEO;
@@ -104,6 +107,17 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 			for (int k = 0; k < 2; k++) {
 				final float straighten = FLIGHT_OFFSETS[12 + k];
 				getBone(FOREARM_BONES[k]).ifPresent(b -> b.setRotX(b.getRotX() - straighten));
+			}
+		}
+		// v0.18.12: the limb a pod is swapping hangs straight while its claws have it (the clip knows no other pose)
+		com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.Job swap = com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.on(state.getData(DataTickets.ENTITY), state.getPartialTick());
+		if (swap != null && swap.pod().part() > com.projecthero.mod.ironman.HulkbusterParts.TORSO) {
+			float free = 1f - com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.holds(swap);
+			for (String name : LIMB_BONES[swap.pod().part() - com.projecthero.mod.ironman.HulkbusterParts.LARM]) {
+				getBone(name).ifPresent(b -> {
+					b.updateRotation(b.getRotX() * free, b.getRotY() * free, b.getRotZ() * free);
+					b.updatePosition(b.getPosX() * free, b.getPosY() * free, b.getPosZ() * free);
+				});
 			}
 		}
 	}

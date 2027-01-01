@@ -46,6 +46,20 @@ function dome(bone){for(let i=1;i<ROW.length;i++){const [r0,y0]=ROW[i-1],[r1,y1]
  for(let k=0;k<n;k++){const a=k/n*2*Math.PI,S=Math.sin(a),C=Math.cos(a),o=[S,0,-C],X=[C,0,S],Y=[o[0]*up[0],up[1],o[2]*up[0]],Z=cr(X,Y),m=(r0+r1)/2,c=[o[0]*m+Z[0]*TH/2,(y0+y1)/2+Z[1]*TH/2,DZ+o[2]*m+Z[2]*TH/2];
   one(bone,'dome_'+i+'_'+(k+1),'dome',c,[2*Math.max(r0,r1)*tn+(i>6?.7:.24),L,TH],eul([0,1,2].map(q=>[X[q],Y[q],Z[q]])),{rd:0,shell:{r0,r1,L,tn,g:i>6?.3:.13},den:i>6||i<6&&(k<3||k>n-3)?2:1})}}
  const t=ROW[ROW.length-1];one(bone,'dome_top','dome',[0,t[1]-.25,DZ],[t[0]*2.16,.6,t[0]*2.16],[0,0,0],{rd:0,shell:{top:t[0]*1.08}})}
+// ---- the head of the new V2 (the user's pick, 2027-01-02), a fifth larger: eight flat sides, low and broad, its front corners and front are the gold face.
+// HEAD=round brings the first dome back. Rows: [width, depth, corner cut, height]; the lowest row is a collar that stays on the breast
+const HEAD=process.env.HEAD||'low',LB=43.9,LK=1.2,LR=[[9.4,10.2,2,41.4],[10.4,11.2,2.2,43.95],...[[6.8,7.6,1.5,50.1],[8.8,9.2,1.9,51.5],[9.9,10.2,2.15,54.2],[9.7,9.9,2.2,56.9],[8,8.3,2.1,58.7],[5.6,5.9,1.7,59.7],[4.2,4.5,1.3,59.95]].map(([w,d,c,y])=>[w*LK,d*LK,c*LK,LB+(y-50.1)*LK])];
+function lowDome(bone){const at=([w,d,c,y],k)=>k%2?{x:w/2-c/2,z:d/2-c/2,h:c*Math.SQRT1_2}:k%4?{x:w/2,z:0,h:d/2-c}:{x:0,z:d/2,h:w/2-c},sgn=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+ for(let i=1;i<LR.length;i++){if(i==2)continue;for(let k=0;k<8;k++){const a=k*Math.PI/4,X=[Math.cos(a),0,Math.sin(a)],g=sgn[k],p=at(LR[i-1],k),q=at(LR[i],k),b=[p.x*g[0],LR[i-1][3],DZ+p.z*g[1]],e=[q.x*g[0],LR[i][3],DZ+q.z*g[1]];let d=b.map((v,j)=>e[j]-v);const off=dot(d,X);d=d.map((v,j)=>v-X[j]*off);const L=Math.hypot(...d),Y=d.map(v=>v/L),Z=cr(X,Y),TH=.8,c=b.map((v,j)=>(v+e[j])/2+Z[j]*TH/2),n=i-1;
+  one(bone,(i==1?'collar_':'dome_'+n+'_')+(k+1),'dome',c,[2*Math.max(p.h,q.h)+.6,L+.08,TH],eul([0,1,2].map(j=>[X[j],Y[j],Z[j]])),{rd:0,low:{i,k},shell:{r0:p.h,r1:q.h,L,tn:1,g:i>5?.3:.16},den:i>2&&i<7&&(k<2||k>6)?2:1})}}
+ const t=LR[LR.length-1];one(bone,'dome_top','dome',[0,t[3]-.25,DZ],[t[0]+.1,.5,t[1]+.1],[0,0,0],{rd:0,low:{i:9,k:0},shell:{top:9,oct:[t[0]/2,t[1]/2,t[2]]}})}
+// the gold face, seen from straight ahead: x from the middle, y up from the chin (V2's drawing), in this suit's own paint and with its comic eyes
+function lowFace(x,y,lit,P){const g=e=>P.gold[cl(lit+e)];if(y>8.1)return null;
+ const top=x<1.9?6.35-x*.08:x<2.5?6.3+(x-1.9)*2.6:x<3.6?7.85-(x-2.5)*.5:x<4.4?7.3-(x-3.6)*3.4:4.6-(x-4.4)*1.2;if(y>top)return y<top+.3?P.red[1]:null;if(y>top-.25)return g(1.3);if(x<1.9&&y>top-.6)return g(-1.3);
+ const ey=4.75+(x-1)*.4,h=.2+Math.min(.22,(x-.8)*.2);if(x>.8&&x<3.1){const e=y-ey;if(Math.abs(e)<h){const q=P.glow[x<1.15?2:x>2.75?1:0].slice();q.glow=1;return q}if(e>0&&e<h+.5)return P.dark[1];if(e<0&&-e<h+.24)return P.dark[1]}
+ if(x>.9&&x<3.2&&y>ey&&y<ey+1.2)return g(1);
+ if(x>2.3&&x<3.95){const v=(y-2.45)-(x-2.4)*.62;if(Math.abs(v)<.5)return P.dark[Math.abs(v)<.2?0:2];if(v>=.5&&v<.78)return g(1.1);if(v<=-.5&&v>-.75)return g(-1.4)}
+ if(y<.55)return P.red[2];if(y<.95)return g(-2);if(x<2.2&&Math.abs(y-3.45+x*.18)<.13)return g(-1.8);if(Math.abs(x-1.75-(y-2)*.1)<.13&&y<3.1)return g(-1.5);if(x<.13&&y<3.2)return g(-1);if(y>3.6&&y<4.3&&x>.35&&x<.62)return g(-1.3);return g(x<.5?.7:0)}
 // a thin raised strip between two spots on the dome
 const onDome=(bone,name,mat,p,q,s,k)=>{const at=([d,y])=>{const a=d*s*Math.PI/180,r=domeR(y)+.02;return[Math.sin(a)*r,y,DZ-Math.cos(a)*r]},a=at(p),b=at(q),c=a.map((v,i)=>(v+b[i])/2),Y=nz(b.map((v,i)=>v-a[i])),n=nz([c[0]/6.6,(c[1]-47.6)/8,(c[2]-DZ)/6.6]),Z=nz([0,1,2].map(i=>-n[i]+Y[i]*dot(n,Y))),X=cr(Y,Z);
  one(bone,name,mat,c.map((v,i)=>v+Z[i]*(.12-k%2*.05)),[.5,Math.hypot(...b.map((v,i)=>v-a[i]))+.25,.55],eul([0,1,2].map(i=>[X[i],Y[i],Z[i]])),{rd:0,sx:s})};
@@ -53,7 +67,7 @@ const onDome=(bone,name,mat,p,q,s,k)=>{const at=([d,y])=>{const a=d*s*Math.PI/18
 const tube=(bone,name,mat,c,[w,h,d],cut,o={})=>{const ov={c,w,h,d},r=[0,0,o.rz||0],put=(n,p,s,ry)=>{const q=rot(0,0,r[2]),e=ry?eul(mul(q,rot(0,ry,0))):r,v=ap(q,p);two(bone,name+n,mat,c.map((z,i)=>z+v[i]),s,e,{...o,rd:0,ov:1,tc:c,tw:[w,h,d]})};
  put('',[0,0,0],[w,h,d-2*cut],0);put('_deep',[0,0,0],[w-2*cut,h-.1,d],0);const k=cut/2+.01,W=cut*Math.SQRT2;
  for(const [i,sx,sz] of [[1,1,-1],[2,1,1],[3,-1,1],[4,-1,-1]])put('_edge_'+i,[sx*(w/2-k-W*.354),-.0,sz*(d/2-k-W*.354)],[W+.02,h-.2,W],sx*sz>0?45:-45)};
-require('./shape.js')({dome,onDome,LINE,tube,one,two,drum,drum2,ring});
+require('./shape.js')({HEAD,lowDome,LB,LK,dome,onDome,LINE,tube,one,two,drum,drum2,ring});
 for(const b of B){b.rad=Math.hypot(...b.h);b.near=B.filter(q=>q!==b&&!(b.fr&&q.fr&&q.fr.c===b.fr.c)&&Math.hypot(q.c[0]-b.c[0],q.c[1]-b.c[1],q.c[2]-b.c[2])<Math.hypot(...b.h)+Math.hypot(...q.h)+1)}
 const inBox=(b,p,g=0)=>{const d=[p[0]-b.c[0],p[1]-b.c[1],p[2]-b.c[2]];for(let j=0;j<3;j++)if(Math.abs(d[0]*b.R[0][j]+d[1]*b.R[1][j]+d[2]*b.R[2][j])>b.h[j]+g)return false;return true};
 const cl=(v,n=8)=>Math.max(0,Math.min(n,Math.round(v)));
@@ -70,7 +84,13 @@ function paint(b,ax,sg,l){
  const nrm=[0,1,2].map(i=>b.R[i][ax]*sg),U=[0,1,2].map(i=>b.R[i][ua]),V=[0,1,2].map(i=>b.R[i][va]);
  let ao=0;for(const [d,k] of [[.5,1],[1.1,.6]])for(let a=0;a<8;a++){const q=a*Math.PI/4,e=d*1.1,p=[0,1,2].map(i=>w[i]+nrm[i]*.45*d+(U[i]*Math.cos(q)+V[i]*Math.sin(q))*e);for(const z of b.near)if(inBox(z,p)){ao+=k;break}}ao/=12.8;
  const out=(p,q,gl)=>{const c=p[cl(q)].slice();if(gl)c.glow=1;return c};
- if(b.shell){const S=b.shell;if(S.top){if(ax!=1||sg<0||Math.hypot(u,v)>S.top+.1)return null}else{if(ax!=2||sg>0)return null;if(Math.abs(u)>(S.r0+(S.r1-S.r0)*(v/S.L+.5))*S.tn+S.g)return null}
+ if(b.shell){const S=b.shell;if(S.oct){const [A,C,c]=S.oct,x=Math.abs(w[0]),z=Math.abs(w[2]-DZ);if(ax!=1||sg<0||x+z>A+C-c+.1)return null}else if(S.top){if(ax!=1||sg<0||Math.hypot(u,v)>S.top+.1)return null}else{if(ax!=2||sg>0)return null;if(Math.abs(u)>(S.r0+(S.r1-S.r0)*(v/S.L+.5))*S.tn+S.g)return null}
+  if(b.low){const {i,k}=b.low,N=nz([w[0]/6,(w[1]-48.5)/7,(w[2]-DZ)/6.1].map((v,j)=>v*.6+nrm[j]*.7)),front=k<2||k>6,x=Math.abs(w[0])/LK,y=(w[1]-LB)/LK;let e=3.9+N[1]*2+(N[2]<0?.9:.45)*Math.abs(N[2])-ao*2.2+(n-.5)*.4+(vn(mw[0]*.45,mw[1]*.45,mw[2]*.45)-.5)*.5;
+   if(i==1)return out(P.dark,4.2+N[1]*1.5+(v>hv-.55?2.2:0)-ao*1.5);
+   if(front&&i>2&&i<7){const f=lowFace(x,y,5.1+N[1]*1.1-ao*2-(k?.7:0)+(n-.5)*.3,P);if(f)return f}
+   if((k==2||k==6)&&i<6&&w[2]<DZ-1.2&&y>2.6&&y<5-(w[2]-DZ+5.9)*.1)return out(P.gold,4.6+N[1]-(w[2]>DZ-1.75?1.8:0));
+   const hw=(S.r0+(S.r1-S.r0)*(v/S.L+.5))-Math.abs(u),plate=k==2||k==6?hw:front?(k?((k==1)==(u>0)?hw:9):9):(k==4?9:((k==3)==(u<0)?hw:9));if(i<6&&plate<.55)e-=1.6;if(i==6&&v<-hv+.5||i==5&&v>hv-.5&&!front)e-=1.5;if(k==4&&i<6&&Math.abs(w[0])<.27)e-=1.4;
+   const hi=dot(N,nz([-.32,.8,-.5]));if(hi>.985)e+=1.4;else if(hi>.955)e+=.6;return out(P.red,e)}
   const an=Math.atan2(w[0],DZ-w[2]),R=domeR(w[1]),fc=S.top||Math.abs(an)>.75?null:facePx(an*R/FS,(w[1]-46.45)/FS,out,P);if(fc)return fc;
   const N=nz([w[0]/6.6,(w[1]-47.6)/(w[1]>47.6?7.4:11),(w[2]-DZ)/6.6]),az=Math.abs(an)*180/Math.PI;
   let e=3.7+N[1]*2.3+(N[2]<0?1:.5)*Math.abs(N[2])-ao*2.2+(n-.5)*.4+(vn(mw[0]*.45,mw[1]*.45,mw[2]*.45)-.5)*.6;
@@ -151,4 +171,4 @@ function flicker(){const out=[];for(let i=0;i<B.length;i++)for(let j=i+1;j<B.len
  const n=[0,1,2].map(k=>a.R[k][x]*s),m=[0,1,2].map(k=>b.R[k][y]*q);if(dot(n,m)<.9995)continue;const pa=a.c.map((c,k)=>c+n[k]*a.h[x]),pb=b.c.map((c,k)=>c+m[k]*b.h[y]),d=dot(n,pa.map((v,k)=>v-pb[k]));if(Math.abs(d)>.045)continue;
  let hit=0;for(let g=0;g<400&&!hit;g++){const l=[0,0,0];l[x]=s*a.h[x];l[(x+1)%3]=(hash(g,1,2)*2-1)*a.h[(x+1)%3]*.98;l[(x+2)%3]=(hash(g,3,4)*2-1)*a.h[(x+2)%3]*.98;const w=ap(a.R,l).map((v,k)=>v+a.c[k]);if(inBox(b,w,.06)&&!B.some(z=>z!==a&&z!==b&&inBox(z,w,-.02)))hit=1}
  if(hit)out.push(a.name+' / '+b.name)}}return[...new Set(out)]}
-module.exports={B,BONES,F,PAL,SKIN,atlas,flicker,rot,eul,mul,ap,dot,hash,inBox};
+module.exports={HEAD,B,BONES,F,PAL,SKIN,atlas,flicker,rot,eul,mul,ap,dot,hash,inBox};

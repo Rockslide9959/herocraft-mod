@@ -5,12 +5,14 @@ module.exports=(K)=>{
 const low=/^(thigh|shin|foot)/,lift=(b,c,x=1)=>{if(low.test(b))return c;c=c.slice();if(b=='hand')c=c.map((v,i)=>W[i]+(v-W[i])*FIST);c[1]+=UP;return c},big=(b,s)=>b=='hand'?s.map(v=>v*FIST):s;
 const one=(b,n,m,c,s,...q)=>K.one(b,n,m,lift(b,c),big(b,s),...q),two=(b,n,m,c,s,...q)=>K.two(b,n,m,lift(b,c),big(b,s),...q),ring=(b,n,m,c,o)=>K.ring(b,n,m,lift(b,c),o),drum=(b,n,m,c,...q)=>K.drum(b,n,m,lift(b,c),...q),drum2=(b,n,m,c,...q)=>K.drum2(b,n,m,lift(b,c),...q),tube=(b,n,m,c,...q)=>K.tube(b,n,m,lift(b,c),...q);
 // ================= helmet: one closed dome, round about an upright axis, so turning the head never moves its outline. The face is part of its front
-K.dome('head');
+if(K.HEAD=='low'){K.lowDome('head');const y=v=>K.LB+(v-50.1)*K.LK-UP;one('head','dome_neck','dark',[0,37.4,DZ],[7.6,3.8,7.6],[0,0,0],{rd:1});
+ one('head','brow_ridge','red',[0,y(58.1),DZ-4.55],[3.9,3.1,1],[46,0,0],{rd:.8,tone:.2});two('head','ear','red',[6.05,y(54.3),DZ],[.9,3.6,4],[0,0,0],{rd:.9,tone:.1});two('head','ear_hub','dark',[6.35,y(54.3),DZ],[.7,2.1,2.3],[0,0,0],{rd:.6})}
+else{K.dome('head');
 one('head','dome_neck','dark',[0,38.6,DZ],[7.6,6,7.6],[0,0,0],{rd:1});
-one('head','chin','skull',[0,37.8,DZ-5.15],[2.9,1.5,1.9],[10,0,0],{rd:.35,tone:.1});
+one('head','chin','skull',[0,37.8,DZ-5.15],[2.9,1.5,1.9],[10,0,0],{rd:.35,tone:.1});}
 // the V over the brow, its two thin lines running up and back over the dome
 const LINE=K.LINE;
-for(const s of [1,-1])for(let k=1;k<LINE.length;k++)K.onDome('head',(s>0?'right':'left')+'_crest_'+k,'crest',LINE[k-1],LINE[k],s,k);
+if(K.HEAD!='low')for(const s of [1,-1])for(let k=1;k<LINE.length;k++)K.onDome('head',(s>0?'right':'left')+'_crest_'+k,'crest',LINE[k-1],LINE[k],s,k);
 // ================= chest: two broad plates, a red V point under them
 one('chest','core','red',[0,34,0],[16.4,9.4,9.6],[0,0,0],{rd:1.6});
 one('chest','hump','red',[0,38.4,3],[11.4,4.6,7.6],[0,0,0],{rd:1.4,tone:.3});

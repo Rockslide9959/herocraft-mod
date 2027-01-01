@@ -5814,6 +5814,8 @@ check are done there; the move calls `wentOff` when it goes off). Code: `ability
 
 ## v0.18.11 -- Hulkbuster I: replacing parts without showing the pilot (user)
 
+(Replaced in v0.18.12: one pod with two claws swaps every part, see "the classic Hulkbuster I". The rule and the numbers stay.)
+
 "for hb calling new armour pieces shouldnt show your limbs underneath ... for replacing the head or chest find a different way to do it, maybe a
 repair pod comes in". Rule: no part of the player is ever drawn during a swap. V, the 3 pod charges, the 20 HP pod and the +10% (up to 55%)
 are unchanged.
@@ -6246,26 +6248,32 @@ For every suit made of plates with Sentry Mode. Nanotech suits and both Hulkbust
 
 ## v0.18.12 -- the classic Hulkbuster I (user: "use the new hulkbuster model please I really like it")
 
-The body of `mark_8` is the first comic Hulkbuster (Iron Man #304): huge round shoulder pods, a closed dome with a gold face, a gold diamond on
+The body of `mark_8` is the first comic Hulkbuster (Iron Man #304): huge round shoulder pods, a low eight-sided dome with a gold face, a gold diamond on
 the breast. Only the looks changed: same suit id, items, saves, powers, numbers and keys. Hulkbuster V2 is untouched.
 
 **Sources:** `scratchpad/v01812/hb_classic/` (Node, no packages). `shape.js` / `model.js` are the body; the rest exports it.
 
 | Script | Writes |
 |---|---|
-| `export_body.js` | geo, skin, glowmask (512x512, 537 boxes, 2302 faces; faces nobody can see are left out) |
+| `export_body.js` | geo, skin, glowmask (512x512, 463 boxes, 2194 faces; faces nobody can see are left out) |
 | `make_damage.js` | the three damage atlases (nine tiers each) |
 | `export_clips.js` | all clips, fitted to the new limbs |
 | `export_workshop.js` | `hulkbuster_1/workshop.bin` + `hulkbuster_1_build` sheets (suit-up, take-off) |
-| `export_repair.js` | `hulkbuster_1/repair.bin` + `hulkbuster_1_repair` sheets |
+| `export_swap.js` | `hulkbuster_1/repair.bin` + `hulkbuster_1_repair` sheets (one clip per part) |
 | `icons.js` | the four armour pieces' item icons |
 
-Checks that draw what was exported: `play_check.js`, `repair_check.js`, `fold.js`, `turn_check.js` (head against the pods), `clips_check.js`.
+Checks that draw what was exported: `play_check.js`, `swap_check.js`, `fold.js`, `turn_check.js` (head against the pods), `clips_check.js`.
 
 * **Bones:** the old names, plus `pod_r/l` (shoulder pods, on the shoulders, so they follow the arms half way), `chest_front` and `waist_front`
-  (what the repair pod takes off; never keyed by a clip).
+  (what the claws take off; never keyed by a clip).
 * **Suit-up:** 163 ticks (8.15 s) until you are let go, the pod gone at 180. Plates to tick 104, the dome's shell 107, the face last 125, eyes 128.
   Without a pod 62 ticks. Taking off is the same clip backwards at 2x. The pilot stands 1.02 blocks up, neck in the collar at 38.8 px.
+* **The head:** the low dome of the new Hulkbuster V2's preview (user: "that dome head should be on the hb1"). The first, big round dome is still in
+  the sources: `HEAD=round` in front of every script brings it back.
+* **Replacing a part:** the workshop pod again (the first of four ways in `ways.js`). It comes down behind the suit, two claws pull the old part off,
+  throw it out of the back and press the new one on. All six parts use one clock, `hulkbuster1/RepairTime`: called, off at tick 50, can be shot down
+  until 100, works at 135, gone at 170. `RepairRig` draws it; the limb hangs straight while it is held; a lost limb leaves `HulkbusterSocket`, chest and
+  helmet closed machinery (`bay_*`). If the limb was lost before the call nothing is pulled off (`HulkbusterPodEntity.lostBefore`).
 * **The dome on H:** `hulkbuster1/DomeFold`. The face slides up over the crown, the sides go round to the back, the shell tips over the nape and
   shrinks to a hood. The lowest ring stays as a collar. The same timetable as the other folding helmets (`IronManFoldingHelmet`).
 * **Drawing:** `hulkbuster1/HulkbusterMesh` keeps every bone's faces worked out in the bone's own space, so a bone costs one matrix and not one per

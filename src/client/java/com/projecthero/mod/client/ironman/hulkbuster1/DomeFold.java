@@ -55,6 +55,7 @@ public final class DomeFold {
 	/** After the body. {@code head} and {@code chest}: those bones' space as drawn (model blocks). {@code f} 0 shut .. 1 packed. */
 	public static void draw(Matrix4f head, Matrix4f chest, float f, int tier, MultiBufferSource buffers, int light) {
 		float open = beat(f, 0.05f, 0.15f), face = beat(f, 0.10f, 0.42f), side = beat(f, 0.24f, 0.54f), tip = beat(f, 0.42f, 0.82f), small = beat(f, 0.56f, 0.92f);
+		float rise = IronManFoldingHelmet.smooth(face * 2.6f); // the top is nearly flat and further out than the face: the face is lifted over it
 		// it starts on the turned head and ends on the back: the turn goes out of it as it tips
 		Matrix4f body = new Matrix4f(chest).scale(PX), at = new Matrix4f(head).scale(PX), rel = new Matrix4f(body).invert().mul(at);
 		float straight = beat(f, 0.38f, 0.70f);
@@ -63,7 +64,7 @@ public final class DomeFold {
 		Matrix4f pack = new Matrix4f(body).translate(mid.x, mid.y, mid.z).rotate(turn).translate(-TURN.x, -TURN.y, -TURN.z).translate(0f, 2.34f * small, 1.44f * small);
 		about(pack, HINGE, 104f * tip, 0f, 1f - 0.4f * small);
 		float sides = 1f - 0.09f * side + 0.05f * open * (1f - side);
-		Matrix4f[] m = { about(new Matrix4f(pack).translate(0f, 0f, -0.63f * open * (1f - face)), MIDDLE, 112f * face + 40f * tip, 0f, 1f + 0.07f * open - 0.05f * tip),
+		Matrix4f[] m = { about(new Matrix4f(pack).translate(0f, 2.61f * rise, -0.63f * open * (1f - face) - 1.71f * rise * (1f - face)), MIDDLE, 112f * face + 40f * tip, 0f, 1f + 0.07f * open - 0.05f * tip),
 				about(new Matrix4f(pack), MIDDLE, 0f, -88f * side, sides), about(new Matrix4f(pack), MIDDLE, 0f, 88f * side, sides), pack };
 		for (Matrix4f q : m) {
 			q.scale(-1f, 1f, 1f); // the clip's right is -x

@@ -70,7 +70,7 @@ public final class IronManAssemblyClient {
 			IronManSuitReveal.clear();
 			MicroRepeaterClient.forgetArrived();
 			IronManGantryBuild.clear();
-			HulkbusterBuildClient.clear(); // v0.16.7 (user)
+			com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.clear(); // v0.16.7 (user)
 			return;
 		}
 		if (mc.isPaused()) {

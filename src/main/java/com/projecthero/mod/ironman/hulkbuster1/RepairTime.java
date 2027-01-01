@@ -1,50 +1,36 @@
 package com.projecthero.mod.ironman.hulkbuster1;
 
-import com.projecthero.mod.ironman.HulkbusterParts;
-
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 (user: "for replacing the head or chest find a different way to do it, maybe a repair pod comes in with the new chest piece and
- * uses that to fix the current chest piece"): the timetable of the Hulkbuster I's repair pod. The chest and the helmet never come off: the pod
- * hooks onto the suit, tears the wrecked plates off one by one, shows only machinery under them and welds new ones on. Ticks; the clip
- * ({@code hulkbuster_1/repair.bin}, {@link WorkshopClip#repair}) starts at pod age {@link #START}.
+ * v0.18.12: the timetable of a Veronica pod replacing one part of a worn Hulkbuster I. The workshop pod of the suit-up comes down behind the
+ * suit with the new part inside; its two claws pull the wrecked part off, throw it out of the back and press the new one on. Ticks; the clips
+ * ({@code hulkbuster_1/repair.bin}, {@link WorkshopClip#repair}, written by {@code scratchpad/v01812/hb_classic/export_swap.js}) start at pod
+ * age {@link #START}.
  */
 public final class RepairTime {
 	private RepairTime() {
 	}
 
-	/** Pod age it has come down beside the suit and goes to work. */
-	public static final int START = 40;
-	/** Clip ticks: hooked on, the piece works again (the lights come back), it lets go, it is gone. */
-	public static final int HOOK = 19, HOME = 95, LET_GO = 99, END = 112;
-	/** How high over the ground it waits beside the suit (blocks). */
-	public static final double HOVER = 0.9;
-	/** The first ticks of the clip it swings over from where it came down. */
-	private static final float SWING = 14f;
+	/** Pod age the clip starts: the pod is a dot in the sky. */
+	public static final int START = 14;
+	/**
+	 * Clip ticks: it stands, the old part comes loose (2.5 s after the call), the new one is home and works, the claws let go, it is gone.
+	 */
+	public static final int LAND = 19, GRAB = 36, HOME = 121, LET_GO = 129, END = 156;
 
-	/** Does a pod for {@code part} repair the suit where it is (chest, helmet) instead of bringing a new limb? */
-	public static boolean repairs(int part) {
-		return part == HulkbusterParts.HEAD || part == HulkbusterParts.TORSO;
-	}
-
-	/** Pod age the piece works again. */
+	/** Pod age the part works again. */
 	public static int done() {
 		return START + HOME;
 	}
 
-	/** 0 where it came down .. 1 on the suit. */
-	public static float swing(float t) {
-		float u = Mth.clamp(t / SWING, 0f, 1f);
-		return u * u * (3f - 2f * u);
-	}
-
-	/** Where the pod is at clip time {@code t}, near enough to be shot at: in front of the hips, or behind the helmet. */
-	public static Vec3 podPos(Entity suit, int part, float t) {
-		float yaw = suit instanceof LivingEntity le ? le.yBodyRot : suit.getYRot();
-		return WorkshopRoom.world(suit.position(), yaw, 0, part == HulkbusterParts.HEAD ? 56.5 : 13.5, part == HulkbusterParts.HEAD ? 12.6 : -27.5);
+	/** Where the pod is at pod age {@code age}, near enough to be shot at: behind the suit, or still above that spot. */
+	public static Vec3 podPos(Entity suit, float age, float partial) {
+		float yaw = suit instanceof LivingEntity le ? Mth.rotLerp(partial, le.yBodyRotO, le.yBodyRot) : suit.getYRot();
+		float up = 1f - Mth.clamp((age - START) / LAND, 0f, 1f), off = Mth.clamp((age - START - LET_GO - 6f) / 20f, 0f, 1f);
+		return WorkshopRoom.world(suit.getPosition(partial), yaw, 0, 290 * up + 370 * off * off, 27);
 	}
 }
