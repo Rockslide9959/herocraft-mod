@@ -146,7 +146,7 @@ public final class SentrySend {
 
 	/** Let go, or done. */
 	public static void show(ServerPlayer owner, LivingEntity to) {
-		To now = to == null ? null : new To(to.getId(), to.getDisplayName().getString(), (float) to.getX(), (float) to.getY(0.5), (float) to.getZ());
+		To now = to == null ? null : new To(to.getId(), SentryLend.who(to).getString(), (float) to.getX(), (float) to.getY(0.5), (float) to.getZ());
 		if (!java.util.Objects.equals(now, owner.getAttached(ModAttachments.IRON_MAN_SEND_TO))) {
 			if (now == null) {
 				owner.removeAttached(ModAttachments.IRON_MAN_SEND_TO);
@@ -184,11 +184,11 @@ public final class SentrySend {
 			return false;
 		}
 		if (SentryLend.sentTo(to) != null) {
-			SentryLend.say(owner, ChatFormatting.RED, "has_one", to.getDisplayName());
+			SentryLend.say(owner, ChatFormatting.RED, "has_one", SentryLend.who(to));
 			return false;
 		}
 		if (!fits(to)) {
-			SentryLend.say(owner, ChatFormatting.RED, to instanceof ServerPlayer ? "cant_wear" : "pet_small", to.getDisplayName());
+			SentryLend.say(owner, ChatFormatting.RED, to instanceof ServerPlayer ? "cant_wear" : "pet_small", SentryLend.who(to));
 			return false;
 		}
 		if (IronManArmor.wearingAnyIronMan(owner)) {
@@ -224,7 +224,7 @@ public final class SentrySend {
 		Pending p = new Pending(to.getUUID());
 		p.tried.addAll(tried);
 		if (!mine(owner, to) || SentryLend.sentTo(to) != null || !fits(to) || PENDING.containsKey(owner.getUUID()) || !next(owner, to, p)) {
-			SentryLend.say(owner, ChatFormatting.RED, "cant_reach", to.getDisplayName());
+			SentryLend.say(owner, ChatFormatting.RED, "cant_reach", SentryLend.who(to));
 		}
 	}
 
@@ -297,7 +297,7 @@ public final class SentrySend {
 		p.since = net.minecraft.Util.getMillis();
 		SentryLend.ticket(owner.serverLevel(), p.pos);
 		PENDING.put(owner.getUUID(), p);
-		SentryLend.say(owner, ChatFormatting.GOLD, "sent", EraThreeCall.name(p.suitId), to.getDisplayName());
+		SentryLend.say(owner, ChatFormatting.GOLD, "sent", EraThreeCall.name(p.suitId), SentryLend.who(to));
 		return true;
 	}
 
@@ -330,9 +330,9 @@ public final class SentrySend {
 	}
 
 	private static void tell(ServerPlayer owner, IronManSentryEntity s, LivingEntity to) {
-		SentryLend.say(owner, ChatFormatting.GOLD, "sent", SentryLend.name(s), to.getDisplayName());
+		SentryLend.say(owner, ChatFormatting.GOLD, "sent", SentryLend.name(s), SentryLend.who(to));
 		if (to instanceof ServerPlayer mate) {
-			SentryLend.say(mate, ChatFormatting.GOLD, "coming", owner.getDisplayName(), SentryLend.name(s));
+			SentryLend.say(mate, ChatFormatting.GOLD, "coming", SentryLend.who(owner), SentryLend.name(s));
 		}
 	}
 

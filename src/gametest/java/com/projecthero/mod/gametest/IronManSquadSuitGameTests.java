@@ -159,7 +159,7 @@ public class IronManSquadSuitGameTests implements FabricGameTest {
 			if (!called[0]) {
 				h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "in it");
 				var row = SuitStatus.row(t.owner(), EraThree.SENTINEL);
-				h.assertTrue(row.state() == SuitStatus.State.LENT.ordinal() && row.who().equals(t.friend().getDisplayName().getString()) && "lent".equals(row.send()), "the card says who: " + row);
+				h.assertTrue(row.state() == SuitStatus.State.LENT.ordinal() && row.who().equals(t.friend().getGameProfile().getName()) && "lent".equals(row.send()), "the card says who: " + row);
 				h.assertTrue(SuitSendTo.callBack(t.owner(), EraThree.SENTINEL), "called back");
 				called[0] = true;
 			}
@@ -264,6 +264,15 @@ public class IronManSquadSuitGameTests implements FabricGameTest {
 		h.assertTrue(entry(t, EraThree.SENTINEL) == null, "not in the squad");
 		t.suit().discard();
 		leave(h, t.owner());
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theSendButtonFitsItsCard(GameTestHelper h) {
+		var card = com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, 320, 0);
+		var send = com.projecthero.mod.ironman.ui.IronManUiLayout.cardSend(card);
+		var home = com.projecthero.mod.ironman.ui.IronManUiLayout.cardHome(card);
+		h.assertTrue(send.x() > card.x() && send.right() < card.x() + com.projecthero.mod.ironman.ui.IronManUiLayout.CARD_INFO_X && send.bottom() < home.y(), "over the picture only: " + send);
 		h.succeed();
 	}
 

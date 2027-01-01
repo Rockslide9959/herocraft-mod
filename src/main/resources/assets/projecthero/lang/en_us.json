@@ -2909,7 +2909,7 @@
   "screen.projecthero.suit_call.order.send.back": "< Back",
   "screen.projecthero.suit_call.order.send.back.hint": "Back to its orders",
   "screen.projecthero.suit_call.order.send.mate.hint": "The suit flies to %s and closes round them",
-  "screen.projecthero.suit_call.order.send.nobody": "No squad mates yet, and no pet of yours within 100 blocks. Make a squad with /squad",
+  "screen.projecthero.suit_call.order.send.nobody": "Nobody is in your squad yet. Make one: /squad create <name>, then /squad invite <player>",
   "screen.projecthero.suit_call.order.call_back": "Call it back",
   "screen.projecthero.suit_call.order.call_back.hint": "It comes off whoever has it, into Sentry Mode",
   "screen.projecthero.suit_call.order.squad": "Squad may use",

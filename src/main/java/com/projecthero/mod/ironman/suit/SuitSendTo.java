@@ -159,14 +159,14 @@ public final class SuitSendTo {
 			if (why == null && from != null && State.of(r.state()) != State.WORN && r.charge() >= 0 && r.charge() < 100f * cost(from, who)) {
 				why = "far";
 			}
-			out.add(new Mate(who.getUUID(), who.getDisplayName().getString(), !(who instanceof ServerPlayer), here ? (int) who.distanceTo(p) : -1, why == null ? "" : why));
+			out.add(new Mate(who.getUUID(), com.projecthero.mod.ironman.entity.SentryLend.who(who).getString(), !(who instanceof ServerPlayer), here ? (int) who.distanceTo(p) : -1, why == null ? "" : why));
 		}
 		Squad squad = SquadManager.get(p.server).squadOf(p.getUUID());
 		if (squad != null) {
 			for (UUID id : squad.members()) {
 				if (!id.equals(p.getUUID()) && !seen.contains(id)) {
 					ServerPlayer there = StarboundCall.owner(p.server, id);
-					out.add(new Mate(id, there != null ? there.getDisplayName().getString() : Squads.nameOf(p.server, id), false, -1, there != null ? "cant" : "offline"));
+					out.add(new Mate(id, there != null ? com.projecthero.mod.ironman.entity.SentryLend.who(there).getString() : Squads.nameOf(p.server, id), false, -1, there != null ? "cant" : "offline"));
 				}
 			}
 		}
@@ -223,7 +223,7 @@ public final class SuitSendTo {
 		if (id == null) {
 			return "";
 		}
-		String name = ((ServerLevel) s.level()).getEntity(id) instanceof LivingEntity who ? who.getDisplayName().getString() : Squads.nameOf(p.server, id);
+		String name = ((ServerLevel) s.level()).getEntity(id) instanceof LivingEntity who ? com.projecthero.mod.ironman.entity.SentryLend.who(who).getString() : Squads.nameOf(p.server, id);
 		return (s.onItsWayToThem() ? ">" : "") + name;
 	}
 

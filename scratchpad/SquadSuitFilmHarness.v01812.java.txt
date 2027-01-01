@@ -33,8 +33,8 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				int w = font.width(label);
-				g.fill(g.guiWidth() / 2 - w / 2 - 5, 24, g.guiWidth() / 2 + w / 2 + 5, 38, 0xB0000000);
-				g.drawString(font, label, g.guiWidth() / 2 - w / 2, 27, 0xFFFFFF);
+				g.fill(g.guiWidth() / 2 - w / 2 - 5, 66, g.guiWidth() / 2 + w / 2 + 5, 80, 0xB0000000);
+				g.drawString(font, label, g.guiWidth() / 2 - w / 2, 69, 0xFFFFFF);
 			}
 		});
 		Thread wd = new Thread(() -> {
@@ -99,6 +99,7 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 		mate.getInventory().clearContent();
 		mate.setItemSlot(EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.LEATHER_LEGGINGS));
 		ServerPlayer rhodey = mockPlayer(p.server, level, "Rhodey"), happy = mockPlayer(p.server, level, "Happy");
+		TonyStark.grant(rhodey);
 		for (int i = 0; i < 4; i++) {
 			rhodey.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_6", TYPES[i])));
 		}
@@ -230,8 +231,8 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 					e.discard();
 				}
 			}
-			stand(p, "mark_2", -14, 6, 90f);
-			one = stand(p, "mark_vii", 9, 5, 180f);
+			stand(p, "mark_vii", 9, 5, 180f);
+			one = stand(p, "mark_2", -14, 6, 90f);
 			BlockPos pad = BlockPos.containing(b(-12, 0, -6));
 			p.serverLevel().setBlockAndUpdate(pad, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
 			if (p.serverLevel().getBlockEntity(pad) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity rack) {
@@ -293,7 +294,7 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 			at(t + 300, () -> {
 				rec = null;
 				mc.setScreen(null);
-				server(mc, p -> com.projecthero.mod.ironman.suit.SuitSendTo.callBack(p, "mark_vii"));
+				server(mc, p -> com.projecthero.mod.ironman.suit.SuitSendTo.callBack(p, "mark_2"));
 			});
 			t += 360;
 		}
@@ -320,6 +321,15 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 			at(from + 62, () -> mc.setScreen(null));
 			t += 76;
 		}
+		at(t, () -> server(mc, p -> {
+			var m = com.projecthero.mod.squad.SquadManager.get(p.server);
+			m.disband(m.squadOf(p.getUUID()));
+		}));
+		at(t + 5, () -> menu(mc));
+		at(t + 21, () -> overSend(mc, 0));
+		at(t + 25, () -> click(mc));
+		at(t + 41, () -> shot(mc, "nobody_scale4"));
+		t += 50;
 		return t;
 	}
 

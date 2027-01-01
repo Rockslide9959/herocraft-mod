@@ -4986,7 +4986,7 @@ public class IronManSentryEntity extends Entity {
 					return;
 				}
 				if (!SentryLend.fits(friend)) {
-					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
+					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", SentryLend.who(friend));
 					lendDone();
 					return;
 				}
@@ -5005,7 +5005,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			case LEND_PARTS -> {
 				if (!SentryLend.fits(friend)) {
-					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
+					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", SentryLend.who(friend));
 					lendDone();
 				} else if (partsOn()) {
 					shutRound(friend);
@@ -5013,7 +5013,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			case LEND_CLOSE -> {
 				if (!SentryLend.fits(friend)) { // they got into a boat, a bed or another suit meanwhile: nothing has changed hands
-					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
+					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", SentryLend.who(friend));
 					lendDone();
 					return;
 				}

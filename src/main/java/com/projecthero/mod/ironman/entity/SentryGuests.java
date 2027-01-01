@@ -99,8 +99,8 @@ public final class SentryGuests {
 	static void tellBoth(ServerPlayer friend, IronManSentryEntity s) {
 		ServerPlayer owner = owner(s);
 		if (owner != null) {
-			SentryLend.say(friend, ChatFormatting.AQUA, "in_done", owner.getDisplayName(), SentryLend.name(s), Component.keybind("key.sneak"));
-			SentryLend.say(owner, ChatFormatting.GOLD, "in_owner", friend.getDisplayName(), SentryLend.name(s));
+			SentryLend.say(friend, ChatFormatting.AQUA, "in_done", SentryLend.who(owner), SentryLend.name(s), Component.keybind("key.sneak"));
+			SentryLend.say(owner, ChatFormatting.GOLD, "in_owner", SentryLend.who(friend), SentryLend.name(s));
 		}
 	}
 }

@@ -575,7 +575,7 @@ public final class IronManSuitCallScreen extends Screen {
 				wrapped(out, Component.translatable("screen.projecthero.suit_call.mate." + m.why()), w, IronManGui.ORANGE);
 			}
 		}
-		if (mates.mates().isEmpty()) {
+		if (mates.mates().stream().allMatch(com.projecthero.mod.network.SuitMatesPayload.Mate::pet)) { // nobody in the squad (pets don't count)
 			wrapped(out, order("send.nobody"), w, IronManGui.TEXT_DIM);
 		}
 		return out;

@@ -5461,7 +5461,7 @@ owner's own step-in (`PHASE_STEP_IN`, `PHASE_WRAP`) for the `guest`, and `guestI
 - The 100 blocks of a sent suit are only checked when it is sent, so they never threw anybody out. What did was "owner not in this dimension"; that is what `ownWill` lifts.
 - "Squad may use" in the menu: `SuitOrders.noSquad`, on from the start.
 
-**Send to...** (`SuitSendTo`; `SuitOrderPayload.MATES / SEND_TO / CALL_BACK`, `SuitMatesPayload`): `mayGet` is the one rule about who (squad mates; widen it there).
+**Send to...** (`SuitSendTo`; `SuitOrderPayload.MATES / SEND_TO / CALL_BACK`, `SuitMatesPayload`): `mayGet` is the one rule about who (squad mates only, no asking first: user 2027-01-02).
 `cantSend` = why a suit can't go, `mates` = who could have it and why not. Same dimension, no limit on the distance, the charge of a call over that way, and off a platform the
 Micro-Repeaters or Extremis as for a call. `SuitErrands` (with `to`) gets it off its platform or wakes its land, `StorageCall` takes it out of a chest, `SentrySend.sendPicked`
 sends it. `picked`: shut in, it stays and says so; no other suit goes instead. The card's `who` names whoever has it.

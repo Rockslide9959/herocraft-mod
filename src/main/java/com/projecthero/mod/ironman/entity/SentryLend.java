@@ -303,6 +303,11 @@ public final class SentryLend {
 				&& p.getDimensions(net.minecraft.world.entity.Pose.STANDING).height() < 2.1f;
 	}
 
+	/** v0.18.12: who that is, for the owner and the one with the suit: the player's own name, never the "Iron Man" a player in a suit goes by. */
+	public static Component who(LivingEntity e) {
+		return e instanceof ServerPlayer p ? Component.literal(p.getGameProfile().getName()) : e.getDisplayName();
+	}
+
 	static Component name(IronManSentryEntity s) {
 		return s.suit() == null ? s.getDisplayName() : Component.translatable(s.suit().nameKey());
 	}
