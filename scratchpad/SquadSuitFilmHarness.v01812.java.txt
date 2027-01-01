@@ -1,0 +1,391 @@
+// TEMP-HARNESS (v0.18.12 squad suits): a stand-in squad mate gets into a standing suit; the menu sends one to them; the menu at every GUI size.
+// Installed by scratchpad/v01812/squad_suits_harness.js, which puts the shared helpers where it says KIT.
+public final class SquadSuitFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	public static volatile java.util.function.Supplier<Vec3[]> follow;
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static boolean createdWorld;
+	private static String parts = "in,send,menu", label = "";
+	private static int waitTicks, inWorldTicks, recN, recMax;
+	private static BlockPos base;
+	private static File out, rec;
+	private static ServerPlayer mate;
+	private static IronManSentryEntity one;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("squadsuits.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			parts = lines.length > 1 ? lines[1].trim() : parts;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SquadSuitFilmHarness::tick);
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			if (!label.isEmpty()) {
+				var font = Minecraft.getInstance().font;
+				int w = font.width(label);
+				g.fill(g.guiWidth() / 2 - w / 2 - 5, 66, g.guiWidth() / 2 + w / 2 + 5, 80, 0xB0000000);
+				g.drawString(font, label, g.guiWidth() / 2 - w / 2, 69, 0xFFFFFF);
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "squadsuits-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// KIT
+
+	/** {@code id}, whole and charged, standing in Sentry Mode at (x, z). */
+	private static IronManSentryEntity stand(ServerPlayer owner, String id, double x, double z, float yaw) {
+		for (int i = 0; i < 4; i++) {
+			owner.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(id, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(owner, id);
+		IronManEnergy.setIntegrity(owner, id, IronManEnergy.maxIntegrity(id));
+		IronManEnergy.setEnergy(owner, id, IronManEnergy.capacity(id));
+		owner.setOnGround(true);
+		IronManSentryEntity s = IronManSentryEntity.deploy(owner);
+		if (s == null) {
+			System.out.println("[HARNESS] no suit " + id);
+			return null;
+		}
+		s.finishEjectForTests();
+		Vec3 at = b(x, 0, z);
+		s.moveTo(at.x, at.y, at.z, yaw, 0f);
+		s.setYHeadRot(yaw);
+		s.setYBodyRot(yaw);
+		return s;
+	}
+
+	private static void put(ServerPlayer p, double x, double z, float yaw) {
+		Vec3 at = b(x, 0, z);
+		p.moveTo(at.x, at.y, at.z, yaw, 0f);
+		p.setYHeadRot(yaw);
+		p.setYBodyRot(yaw);
+		p.setOnGround(true);
+	}
+
+	private static void me(ServerPlayer p, double x, double z, float yaw, float pitch) {
+		Vec3 at = b(x, 0, z);
+		p.connection.teleport(at.x, at.y, at.z, yaw, pitch);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.setGameMode(GameType.SURVIVAL);
+		TonyStark.grant(p);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		mate = mockPlayer(p.server, level, "SquadMate");
+		mate.getInventory().clearContent();
+		mate.setItemSlot(EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.LEATHER_LEGGINGS));
+		ServerPlayer rhodey = mockPlayer(p.server, level, "Rhodey"), happy = mockPlayer(p.server, level, "Happy");
+		TonyStark.grant(rhodey);
+		for (int i = 0; i < 4; i++) {
+			rhodey.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_6", TYPES[i])));
+		}
+		put(rhodey, 24, 24, 0f);
+		var m = com.projecthero.mod.squad.SquadManager.get(p.server);
+		var squad = m.create("film", p.getUUID());
+		m.addMember(squad, mate.getUUID());
+		m.addMember(squad, rhodey.getUUID());
+		m.addMember(squad, happy.getUUID());
+		p.server.getPlayerList().remove(happy);
+		put(mate, 2.5, -7, 30f);
+	}
+
+	private static void phase(Minecraft mc, String what) {
+		server(mc, p -> System.out.println("[HARNESS] " + what + ": " + (one == null ? "no suit" : "phase " + one.phase() + " stage kind " + one.stepKind() + " open " + one.isOpen() + " at " + one.position().subtract(b(0, 0, 0))
+				+ " own will " + one.ownWill()) + ", mate at " + mate.position().subtract(b(0, 0, 0)) + " in " + (com.projecthero.mod.ironman.entity.SentryLend.wornBy(mate) != null)));
+	}
+
+	private static void plan(Minecraft mc) {
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		int t = 5;
+		if (parts.contains("in")) {
+			t = planIn(mc, t);
+		}
+		if (parts.contains("send") || parts.contains("menu")) {
+			t = planSend(mc, t);
+		}
+		at(t + 20, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	/** They walk up, click, step in, walk about in it, and get out again; it goes back to where it stood. */
+	private static int planIn(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			me(p, -9, 9, 200f, 0f);
+			one = stand(p, "mark_vii", 0, 0, 180f);
+			put(mate, 3.4, -6.5, 30f);
+		}));
+		at(t + 25, () -> {
+			mc.options.hideGui = false;
+			cam(b(4.6, 2.0, -4.4), b(0.2, 1.0, -0.8));
+			label = "A squad mate walks up to your suit and right-clicks it";
+			record("get_in", 2000);
+		});
+		for (int i = 0; i < 30; i++) {
+			double k = (i + 1) / 30.0;
+			at(t + 30 + i, () -> server(mc, p -> put(mate, 3.4 - 2.9 * k, -6.5 + 4.1 * k, 35f)));
+		}
+		at(t + 66, () -> server(mc, p -> {
+			mate.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+			System.out.println("[HARNESS] click: " + one.interact(mate, net.minecraft.world.InteractionHand.MAIN_HAND) + " " + com.projecthero.mod.ironman.entity.SentryGuests.cant(mate, one));
+		}));
+		for (int i : new int[] { 90, 120, 150, 175 }) {
+			at(t + i, () -> phase(mc, "in +" + i));
+		}
+		at(t + 165, () -> {
+			label = "They wear it like a suit you sent them";
+			cam(b(5.4, 2.0, -6.4), b(0.6, 1.0, -2.4));
+		});
+		for (int i = 0; i < 50; i++) {
+			double a = Math.PI * i / 49.0;
+			at(t + 170 + i, () -> server(mc, p -> put(mate, 1.6 * Math.sin(a), -4.2 * (1 - Math.cos(a)) / 2, (float) (180 - 40 * Math.cos(a)))));
+		}
+		at(t + 232, () -> {
+			label = "Hold Sneak to get out: the suit goes back to where it stood";
+			server(mc, p -> mate.setShiftKeyDown(true));
+		});
+		at(t + 262, () -> server(mc, p -> mate.setShiftKeyDown(false)));
+		at(t + 285, () -> phase(mc, "out"));
+		at(t + 300, () -> cam(b(6.4, 2.6, -5.4), b(0.4, 1.0, -1.8)));
+		at(t + 400, () -> {
+			phase(mc, "home again");
+			rec = null;
+			label = "";
+		});
+		return t + 410;
+	}
+
+	/** The pointer there and a real click, without touching the computer's own mouse. */
+	private static void mouse(Minecraft mc, double x, double y) {
+		try {
+			double s = mc.getWindow().getGuiScale();
+			for (String[] f : new String[][] { { "xpos", "" + x * s }, { "ypos", "" + y * s } }) {
+				var v = net.minecraft.client.MouseHandler.class.getDeclaredField(f[0]);
+				v.setAccessible(true);
+				v.setDouble(mc.mouseHandler, Double.parseDouble(f[1]));
+			}
+		} catch (ReflectiveOperationException e) {
+			System.out.println("[HARNESS] mouse " + e);
+		}
+	}
+
+	private static void click(Minecraft mc) {
+		double s = mc.getWindow().getGuiScale(), x = mc.mouseHandler.xpos() / s, y = mc.mouseHandler.ypos() / s;
+		System.out.println("[HARNESS] click at " + x + "," + y + " " + (mc.screen != null && mc.screen.mouseClicked(x, y, 0)));
+	}
+
+	private static void menu(Minecraft mc) {
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.network.SuitOrderPayload(com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""));
+	}
+
+	private static void overSend(Minecraft mc, int card) {
+		var r = com.projecthero.mod.ironman.ui.IronManUiLayout.cardSend(com.projecthero.mod.ironman.ui.IronManSuitCompare.card(card, mc.getWindow().getGuiScaledWidth(), 0));
+		mouse(mc, r.x() + r.w() / 2.0, r.y() + r.h() / 2.0);
+	}
+
+	/** Line {@code n} of the panel, counted from its bottom edge of the three header lines. */
+	private static void overLine(Minecraft mc, int header, int n) {
+		int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+		var p = com.projecthero.mod.ironman.ui.IronManSuitCompare.underTabs(com.projecthero.mod.ironman.ui.IronManSuitCompare.panel(w, h));
+		int step = com.projecthero.mod.ironman.ui.IronManSuitCompare.ORDER_H + 2;
+		mouse(mc, p.x() + 50, p.y() + com.projecthero.mod.ironman.ui.IronManSuitCompare.PAD + header * com.projecthero.mod.ironman.ui.IronManSuitCompare.ROW_H + 3 + n * step + 7);
+	}
+
+	private static void size(Minecraft mc, int t, int w, int h, int scale) {
+		at(t, () -> {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), w, h);
+			mc.options.guiScale().set(scale);
+		});
+		at(t + 4, mc::resizeDisplay);
+	}
+
+	private static int planSend(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof IronManSentryEntity) {
+					e.discard();
+				}
+			}
+			stand(p, "mark_vii", 9, 5, 180f);
+			one = stand(p, "mark_2", -14, 6, 90f);
+			BlockPos pad = BlockPos.containing(b(-12, 0, -6));
+			p.serverLevel().setBlockAndUpdate(pad, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+			if (p.serverLevel().getBlockEntity(pad) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity rack) {
+				rack.bindTo(p.getUUID());
+				for (ArmorItem.Type type : TYPES) {
+					ItemStack piece = new ItemStack(IronManItems.armor("mark_9", type));
+					IronManEnergy.stampStack(piece, IronManEnergy.capacity("mark_9"), IronManEnergy.maxIntegrity("mark_9"));
+					rack.store(piece);
+				}
+			}
+			var w = EntityType.WOLF.create(p.serverLevel());
+			Vec3 at = b(-5, 0, 4);
+			w.moveTo(at.x, at.y, at.z, 0f, 0f);
+			w.tame(p);
+			w.setNoAi(true);
+			w.setCustomName(net.minecraft.network.chat.Component.literal("Dum-E"));
+			p.serverLevel().addFreshEntity(w);
+			me(p, 0, 4, 180f, 4f);
+			put(mate, 0.5, -6, 20f);
+		}));
+		at(t + 30, () -> {
+			camPos = null;
+			camLook = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			label = "";
+			record("send_from_menu", 2000);
+		});
+		at(t + 45, () -> menu(mc));
+		at(t + 62, () -> overSend(mc, 0));
+		at(t + 66, () -> shot(mc, "menu_cards"));
+		at(t + 74, () -> click(mc));
+		at(t + 92, () -> overLine(mc, 2, 2));
+		at(t + 96, () -> shot(mc, "menu_send_list"));
+		if (!parts.contains("send")) {
+			at(t + 100, () -> rec = null);
+			t += 10;
+		} else {
+			at(t + 112, () -> click(mc));
+			at(t + 116, () -> {
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				cam(b(6.5, 2.6, -1.5), b(1.2, 1.4, -5.2));
+				label = "The suit flies straight to them";
+			});
+			for (int i : new int[] { 130, 160, 200, 260 }) {
+				at(t + 0 + i, () -> phase(mc, "send +" + i));
+			}
+			for (int i = 0; i < 40; i++) {
+				double k = i / 40.0;
+				at(t + 205 + i, () -> server(mc, p -> put(mate, 0.5 + k, -6 + 2 * k, (float) (20 - 60 * k))));
+			}
+			at(t + 262, () -> {
+				label = "";
+				camPos = null;
+				camLook = null;
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+				menu(mc);
+			});
+			at(t + 284, () -> shot(mc, "menu_who_has_it"));
+			at(t + 300, () -> {
+				rec = null;
+				mc.setScreen(null);
+				server(mc, p -> com.projecthero.mod.ironman.suit.SuitSendTo.callBack(p, "mark_2"));
+			});
+			t += 360;
+		}
+		if (!parts.contains("menu")) {
+			return t;
+		}
+		int[][] sizes = { { 854, 480, 1 }, { 854, 480, 2 }, { 1000, 740, 3 }, { 1280, 960, 4 } };
+		t += 110;
+		for (int[] s : sizes) {
+			size(mc, t, s[0], s[1], s[2]);
+			int from = t + 10;
+			at(from, () -> menu(mc));
+			at(from + 16, () -> overSend(mc, 0));
+			at(from + 20, () -> click(mc));
+			at(from + 36, () -> shot(mc, "list_scale" + s[2]));
+			at(from + 38, () -> {
+				overLine(mc, 2, 0);
+			});
+			at(from + 41, () -> click(mc)); // < Back: the orders
+			at(from + 46, () -> shot(mc, "orders_scale" + s[2]));
+			at(from + 48, () -> overSend(mc, 1));
+			at(from + 51, () -> click(mc));
+			at(from + 60, () -> shot(mc, "second_scale" + s[2]));
+			at(from + 62, () -> mc.setScreen(null));
+			t += 76;
+		}
+		at(t, () -> server(mc, p -> {
+			var m = com.projecthero.mod.squad.SquadManager.get(p.server);
+			m.disband(m.squadOf(p.getUUID()));
+		}));
+		at(t + 5, () -> menu(mc));
+		at(t + 21, () -> overSend(mc, 0));
+		at(t + 25, () -> click(mc));
+		at(t + 41, () -> shot(mc, "nobody_scale4"));
+		t += 50;
+		return t;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SquadSuitFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(60);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, SquadSuitFilmHarness::stage);
+		}
+		if (t >= 79 && base == null) {
+			inWorldTicks = 78;
+			return;
+		}
+		if (t < 80 || base == null) {
+			return;
+		}
+		if (t % 10 == 0) {
+			mc.getToasts().clear();
+			mc.gui.getChat().clearMessages(false);
+		}
+		int s = t - 80;
+		if (s == 0) {
+			plan(mc);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step failed: " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		File r = rec; // one frame a tick: 20 frames a second
+		if (r != null && recN < recMax) {
+			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+}
