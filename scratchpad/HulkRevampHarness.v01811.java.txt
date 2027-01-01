@@ -180,6 +180,30 @@ public final class HulkRevampHarness implements ClientModInitializer {
 		return () -> server(Minecraft.getInstance(), fn);
 	}
 
+	/** One still of the whole screen, 110 ticks after the stage is set; a negative scale: with the HUD hidden (F1). */
+	private static void hud(Minecraft mc, String name, int scale, Consumer<ServerPlayer> stage) {
+		if (only != null && !name.matches(only)) {
+			return;
+		}
+		at(cursor, () -> {
+			server(mc, stage);
+			cam(mc, CameraType.FIRST_PERSON, null, null, null, 1);
+			mc.options.hideGui = scale < 0;
+			if (scale > 2) {
+				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 960); // the big scales need the room
+			}
+			mc.options.guiScale().set(Math.abs(scale));
+			mc.resizeDisplay();
+		});
+		at(cursor + 110, () -> shot(mc, name));
+		at(cursor + 112, () -> {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+		});
+		cursor += 115;
+	}
+
 	private static ServerPlayer other;
 
 	private static ServerPlayer fake(ServerPlayer near) {
@@ -356,9 +380,80 @@ public final class HulkRevampHarness implements ClientModInitializer {
 			server(mc, p -> cast(p, true, 60, 30));
 			gui(mc, tp, new Vec3(5, 2.6, -5.5), new Vec3(0, 1.6, 0));
 		}, 6, srv(p -> blow(p, other, 5000)));
+		// v0.18.12 the glow: rage 50 to 100 by day and by night, bare and in the gladiator gear
+		for (String v : new String[] { "glow_day", "glow_night", "glow_gladiator", "glow_fp" }) {
+			Object[] climb = new Object[100];
+			for (int i = 0; i < 50; i++) {
+				float r = Math.min(100, 50 + i * 1.2f);
+				double an = Math.toRadians(-35 + i * 1.6);
+				climb[i * 2] = i * 3;
+				climb[i * 2 + 1] = (Runnable) () -> {
+					server(mc, p -> Hulk.setRage(p, r));
+					if (!v.equals("glow_fp")) {
+						cam(mc, tp, new Vec3(Math.sin(an) * 7, 3.4, -Math.cos(an) * 7), new Vec3(0, 2.6, 0), null, 1);
+					}
+				};
+			}
+			clip(mc, v, 170, () -> {
+				server(mc, p -> {
+					solo(p, 50, v.equals("glow_gladiator"));
+					p.serverLevel().setDayTime(v.equals("glow_day") ? 6000L : 15000L);
+				});
+				gui(mc, v.equals("glow_fp") ? fp : tp, v.equals("glow_fp") ? null : new Vec3(0, 3.4, -7), new Vec3(0, 2.6, 0));
+			}, climb);
+		}
+		// the health bar and the HUD in every state: one still each
+		hud(mc, "hud_0", 2, p -> solo(p, 0, false));
+		hud(mc, "hud_60", 2, p -> solo(p, 60, false));
+		hud(mc, "hud_100", 2, p -> solo(p, 100, false));
+		hud(mc, "hud_100_scale1", 1, p -> solo(p, 100, false));
+		hud(mc, "hud_100_scale3", 3, p -> solo(p, 100, false));
+		hud(mc, "hud_100_scale4", 4, p -> solo(p, 100, false));
+		hud(mc, "hud_gladiator", 2, p -> solo(p, 80, true));
+		hud(mc, "hud_poison", 2, p -> {
+			solo(p, 30, false);
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 200));
+		});
+		hud(mc, "hud_wither", 2, p -> {
+			solo(p, 30, false);
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WITHER, 200));
+		});
+		hud(mc, "hud_absorption", 2, p -> {
+			solo(p, 30, false);
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 400, 4));
+		});
+		hud(mc, "hud_armour", 2, p -> {
+			solo(p, 30, false);
+			p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(12);
+		});
+		hud(mc, "hud_mount", 2, p -> {
+			p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+			solo(p, 30, false);
+			var horse = net.minecraft.world.entity.EntityType.HORSE.create(p.serverLevel());
+			horse.setNoAi(true);
+			horse.moveTo(p.position());
+			p.serverLevel().addFreshEntity(horse);
+			p.startRiding(horse, true);
+		});
+		hud(mc, "hud_creative", 2, p -> {
+			p.stopRiding();
+			solo(p, 100, false);
+			p.setGameMode(GameType.CREATIVE);
+		});
+		hud(mc, "hud_spectator", 2, p -> p.setGameMode(GameType.SPECTATOR));
+		hud(mc, "hud_f1", -2, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			solo(p, 100, false);
+		});
+		hud(mc, "hud_banner", 2, p -> {
+			solo(p, 0, false);
+			Hulk.revoke(p);
+			Hulk.grant(p);
+		});
 		// frame time: twelve Hulks in view, this body against the old one (a resource pack in run/resourcepacks/oldhulk), and nobody
 		at(cursor, () -> {
 			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
 				solo(p, 10, false);
 				for (int i = 0; i < 12; i++) {
 					ServerPlayer q = fakeNamed(p, "Crowd" + i);
