@@ -666,6 +666,9 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		ItemStack c = chest(p);
 		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
 		h.runAfterDelay(3, () -> {
+			// it comes from a random side, up to 7.5 blocks off: in a plot by a chunk border that is a chunk the test server doesn't
+			// run (around a real player they all run), so its own tick is called here instead of being left to luck
+			pod.tick();
 			h.assertTrue(HulkbusterPodEntity.activePart(p) == null, "the suit is off: the pod gives up");
 			h.assertTrue(HulkbusterParts.podCharges(c, h.getLevel().getGameTime()) == 3, "and no charge is lost");
 			leave(h, p);

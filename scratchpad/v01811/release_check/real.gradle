@@ -5,7 +5,7 @@ allprojects { p -> p.afterEvaluate {
 	p.tasks.register('realGame', type) {
 		mods.setFrom(p.files(p.findProperty('realjar')), p.fileTree(p.file('build/realgame/mods')) { include '*.jar' })
 		runDir.set(dir)
-		jvmArgs.addAll('-Xmx4G')
+		jvmArgs.addAll('-Xmx4G', '-Djava.awt.headless=true') // headless: a mod loading error goes to the log, not to a window
 		programArgs.addAll('--width', '854', '--height', '480')
 	}
 } }

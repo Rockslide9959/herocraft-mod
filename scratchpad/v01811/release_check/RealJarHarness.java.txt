@@ -102,6 +102,10 @@ public final class RealJarHarness implements ClientModInitializer {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) {
+				mc.options.onboardAccessibility = false; // the first-start page of a fresh install
+				mc.setScreen(new TitleScreen());
+			}
 			if (waitTicks % 200 == 0) {
 				System.out.println("[HARNESS] waiting, screen " + mc.screen);
 			}
@@ -241,12 +245,20 @@ public final class RealJarHarness implements ClientModInitializer {
 		check("the grant commands gave neither", !com.projecthero.mod.asta.Asta.hasPower(p) && !com.projecthero.mod.luffy.Luffy.hasPower(p)
 				&& p.getAttachedOrElse(com.projecthero.mod.asta.data.AstaAttachments.STATE, null) == null
 				&& p.getAttachedOrElse(com.projecthero.mod.luffy.data.LuffyAttachments.STATE, null) == null);
-		p.server.getCommands().performPrefixedCommand(src, "projecthero power grant ant_man");
-		p.server.getCommands().performPrefixedCommand(src, "projecthero power grant antman");
-		check("the same command gives Ant-Man", com.projecthero.mod.antman.AntMan.hasPower(p));
+		p.server.getCommands().performPrefixedCommand(src, "projecthero power grant viltrumite");
+		check("the same command gives the Viltrumite power", com.projecthero.mod.hero.HeroTiers.holdsHero(p, "viltrumite"));
 	}
 
 	private static void jeiAndGuide() {
+		boolean jei = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("jei");
+		System.out.println("[HARNESS] JEI installed: " + jei);
+		if (jei) {
+			jei();
+		}
+		guide();
+	}
+
+	private static void jei() {
 		try {
 			Object rt = Class.forName("com.projecthero.mod.client.compat.jei.ProjectHeroJeiPlugin").getField("runtime").get(null);
 			if (rt == null) {
@@ -261,6 +273,9 @@ public final class RealJarHarness implements ClientModInitializer {
 		} catch (Throwable e) {
 			fail("JEI: " + e);
 		}
+	}
+
+	private static void guide() {
 		java.util.regex.Pattern words = java.util.regex.Pattern.compile("(?i)\\b(asta|luffy|gum-gum|grimoire|gomu)\\b");
 		for (String q : List.of("asta", "luffy", "gum-gum", "grimoire", "black clover", "straw hat")) {
 			var hits = HeroPackGuide.search(q);

@@ -3,7 +3,7 @@
 # Makes a fresh world, loads land in the Overworld, Nether and End, tries the commands, then stops by itself.
 M="$HOME/curseforge/minecraft/Instances/herocraft test/mods"; I=$(cygpath -m "$HOME")/curseforge/minecraft/Install; R=build/realserver
 rm -rf $R; mkdir -p $R/mods $R/bundle; cp "$1" "$M"/{fabric-api,geckolib}-*.jar $R/mods/ || exit 1
-unzip -q "$2" 'META-INF/*' -d $R/bundle
+unzip -q "$2" -d $R/bundle
 node -e '
 const fs=require("fs"),path=require("path"),[I,R]=process.argv.slice(1),out=[];
 for(const l of JSON.parse(fs.readFileSync(`${I}/versions/fabric-loader-0.19.3-1.21.1/fabric-loader-0.19.3-1.21.1.json`)).libraries.slice()){
