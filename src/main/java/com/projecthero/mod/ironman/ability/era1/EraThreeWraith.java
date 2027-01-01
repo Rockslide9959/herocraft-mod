@@ -380,7 +380,7 @@ public final class EraThreeWraith {
 	// ================================================================== C: the Ghost Net
 
 	private static boolean ghostNet(ServerPlayer p) {
-		List<LivingEntity> found = HeroTargets.hostiles(p.level(), p, HeroTargets.around(p.position(), NET_RANGE));
+		List<LivingEntity> found = com.projecthero.mod.ironman.IronManTargetFilter.picks(p.level(), p, HeroTargets.around(p.position(), NET_RANGE));
 		found.removeIf(e -> e.distanceTo(p) > NET_RANGE);
 		found.sort(Comparator.comparingDouble(e -> e.distanceToSqr(p)));
 		if (found.isEmpty()) {

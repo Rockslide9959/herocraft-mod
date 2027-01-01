@@ -343,7 +343,7 @@ public final class EraFourWorld {
 		if (step == 0) {
 			a.homing = null;
 			for (LivingEntity e : EraOneMk34Access.around(p, p.position(), EndoSymArsenal.BLADE_RANGE)) {
-				if (HeroTargets.isHostile(p, e) && p.hasLineOfSight(e) && (a.homing == null || e.distanceToSqr(a) < a.homing.distanceToSqr(a))) {
+				if (com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e) && p.hasLineOfSight(e) && (a.homing == null || e.distanceToSqr(a) < a.homing.distanceToSqr(a))) {
 					a.homing = e;
 				}
 			}

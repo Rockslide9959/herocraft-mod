@@ -323,7 +323,7 @@ pills, key column) + `IronManVisorHud` (drawing) + `IronManUiLayout.VISOR_*` (nu
   (`visorArcTop` = 19 x bars + 2). Not on Mark I.
 * **Reticle** (`reticle`): four short faint arcs round the crosshair + two side ticks. Target card (`IronManTargetScanner`)
   unchanged beside the crosshair, its health bar now a Meter boss bar.
-* **Top-left block** (`topLeft`, from `HUD_X/HUD_Y` = 6,6; stays with the faceplate open): a 36 x 54 holographic frame
+* **Top-left block** (`topLeft`, from `HUD_X/HUD_Y` = 6,6; gone with the faceplate open since v0.18.12): a 36 x 54 holographic frame
   (scanlines, a slow sweep, floor ring, corner brackets) holding a **live paper doll** of the player (the inventory-screen
   entity render, turned 28 degrees, fixed 1.8-block frame so crouch / flight poses don't zoom; the Hulkbuster is drawn as
   its own body via `HulkbusterDisplay.preview`). Beside it: the suit's mark **bold** + its comic name dim ("**Mk VII**
@@ -486,6 +486,24 @@ Dash and homing-flare/burn state is static server state cleared in `ServerStateR
 
 **Mob highlight** stays strictly per-viewer: `EntityGlowMixin` decides each outline from the *viewing* client's own
 `TonyStarkState`; no server `GLOWING` effect is ever applied, so nobody else sees it.
+
+### Target filter and "no helmet, no display" (v0.18.12, user)
+
+* `IronManTargetFilter` is the one answer to "whom does a WORN suit go for": outline (`IronManHighlight.outlines`), lock-on
+  (`IronManTargeting`) and every weapon that picks its own target (`picks` / `around`; missiles that seek in flight need
+  `IronManMissileEntity.withFilter()`). New seeking weapons of a worn suit must use it. Sentries, drones, traps, domes, flares and the
+  JARVIS scan stay on `HeroTargets.isHostile`.
+* The choice is per player, saved (`IRON_MAN_TARGET_FILTER`, an int: preset + custom ticks << 3) and told to its owner only.
+* Kinds: friend (never), fight (always, except Off), hostile (+ bosses, + whoever hunts you or your squad), neutral, animal, villager,
+  player. The client guesses from the type (`guess`); the server sends the wearer alone every exception (`IronManTargetKindsPayload`,
+  checked every 10 ticks). Players are always an exception, so a squad mate never flashes up; invisible and cloaked ones are not sent.
+* A harmable creature right under the crosshair that the filter leaves out means NO lock, so a shot goes where it is aimed.
+* `IronManHighlight.decision` is `true` or `null`, never `false`: it can't take another power's outline away.
+* Changing it: `IronManTargetingClient` (wheel + scroll, Left Alt + scroll, unbound key), `IronManTargetingScreen` (from the I page).
+* The display needs a helmet in front of the eyes: `IronManFaceplate.displayUp` (either side) and `HudFlyIn.up` (client: also shut, lit and
+  not starting up). HUD, outlines, private marks, brackets and lock-on all ask these. `OPEN_FACEPLATE_HIDES_DISPLAY` is the switch for an
+  open faceplate; a folded-away helmet always counts as none. Coming back runs the quick start-up. This replaces the flickering HUD of a
+  Hulkbuster without its head.
 
 Tests: `IronManV01427Mark12GameTests`.
 

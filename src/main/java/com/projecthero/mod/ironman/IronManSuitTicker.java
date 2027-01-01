@@ -34,6 +34,7 @@ public final class IronManSuitTicker {
 	public static void tick(ServerPlayer player) {
 		IronManEnergy.migrateHull(player); // v0.17.7: old-scale Mk I / II / III integrity -> the new 4000 / 4500 / 5000 pools
 		mirrorPrivateHighlight(player);
+		IronManTargetFilter.tick(player, IronManHighlight.helmetSuit(player)); // v0.18.12
 		HulkbusterInnerSuit.tick(player); // v0.16.7 (user): the suit worn under a Hulkbuster comes back when it comes off
 		HulkbusterParts.tick(player); // v0.17.7: missing-leg slow, pod charges, auto replacement
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.tick(player); // v0.18.11: the Hulkbuster V2's parts
@@ -103,9 +104,8 @@ public final class IronManSuitTicker {
 		}
 		// v0.14.26: the Mark III targeting system (lock-on + auto-aim)
 		// v0.16.7 (user): a Hulkbuster with its head broken has no targeting
-		IronManTargeting.tick(player, suit != null && HulkbusterParts.SUIT_ID.equals(suit.id())
-				&& HulkbusterParts.broken(HulkbusterParts.of(player)[HulkbusterParts.HEAD])
-				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player) ? null : suit);
+		// v0.18.12 (user): nor does any suit whose helmet is off, folded away or open
+		IronManTargeting.tick(player, IronManFaceplate.displayUp(player) ? suit : null);
 		// "changes 21": the mob-highlight toggle is a helmet HUD overlay -- the instant an Iron Man
 		// helmet is no longer worn (docked into a Suit Platform, pulled off by hand, or the suit
 		// swapped for one without the toggle) the toggle is dropped, so it can never silently linger

@@ -1061,9 +1061,9 @@ public final class EraTwoMk8Moves {
 					.ignoringIframes();
 			m.setDeltaMovement(dir.scale(MISSILE_SPEED));
 			if (t != null) {
-				m.withTarget(t);
+				m.withTarget(t).withFilter();
 			} else {
-				m.withHoming();
+				m.withHoming().withFilter();
 			}
 			EraOneMk34Access.spawn(p, m);
 			level.sendParticles(ParticleTypes.REVERSE_PORTAL, from.x, from.y, from.z, 4, 0.05, 0.05, 0.05, 0.02);

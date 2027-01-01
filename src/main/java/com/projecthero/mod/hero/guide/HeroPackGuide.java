@@ -1791,7 +1791,7 @@ public final class HeroPackGuide {
 			head(lines, "projecthero.guide.iron_man.screens"); // v0.14.21 UI redesign
 			para(lines, "projecthero.guide.iron_man.screens.body");
 			// v0.14.26: scanner, Mark III targeting, I-key spec sheet, auto-feed, the Stark cookers
-			for (String section : new String[]{"scanner", "targeting", "spec_sheet", "auto_feed", "furnaces",
+			for (String section : new String[]{"scanner", "targeting", "target_filter", "spec_sheet", "auto_feed", "furnaces",
 					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "era3", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2", "era4", "extremis", "mark_16", "mark_17", "mark_18", "mark_19", "mark_20", "platform", "gantry", "combat", "jarvis",
 					"sentry", "suit_orders", "suit_storage", "suit_jobs", "house_party_protocol", "armour_rules", "micro_repeaters"}) {
 				if (com.projecthero.mod.ironman.suit.EraThree.hidden(section) || "era3".equals(section) && com.projecthero.mod.ironman.suit.EraThree.hidden()) {
@@ -1808,6 +1808,9 @@ public final class HeroPackGuide {
 					continue;
 				}
 				para(lines, "projecthero.guide.iron_man." + section + ".body");
+				if ("target_filter".equals(section)) { // v0.18.12
+					para(lines, "projecthero.guide.iron_man.target_filter.how");
+				}
 			}
 			head(lines, "projecthero.guide.iron_man.upgrade"); // v0.18.11: Ben 10's Upgrade in your suit
 			para(lines, "projecthero.guide.iron_man.upgrade.body");

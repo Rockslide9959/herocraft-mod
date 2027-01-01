@@ -1322,7 +1322,7 @@ public final class IronManArmoury {
 		Vec3 eye = p.getEyePosition();
 		Vec3 look = p.getLookAngle().normalize();
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, ArmourySpec.ROCKETLET_RANGE, ArmourySpec.ROCKETLET_CONE_DEG)) {
-			if (!(e instanceof IronManHoloDecoyEntity)) {
+			if (!(e instanceof IronManHoloDecoyEntity) && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e)) {
 				targets.add(e);
 			}
 		}
@@ -1338,7 +1338,7 @@ public final class IronManArmoury {
 					spec.rocketletDamage() * 0.5f, ArmourySpec.ROCKETLET_RADIUS).withExactBlast().ignoringIframes();
 			m.setDeltaMovement(dir.scale(ArmourySpec.ROCKETLET_SPEED));
 			if (t != null) {
-				m.withTarget(t);
+				m.withTarget(t).withFilter();
 			}
 			EraOneMk34Access.spawn(p, m);
 			out.add(m);

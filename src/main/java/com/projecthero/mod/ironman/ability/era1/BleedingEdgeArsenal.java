@@ -140,7 +140,7 @@ public final class BleedingEdgeArsenal {
 		// they fan out first and then turn in
 		Vec3 dir = aim(p, from, RACK_RANGE).add(right.scale(side * (0.18 + 0.05 * (n % 3)))).add(0, 0.22 + 0.05 * (n % 4), 0).normalize();
 		var m = EraOneMk34Access.missile(p, from, dir, 1.5, RACK_DAMAGE, RACK_SPLASH, 1.8f).withExactBlast().withoutTerrain().withSmallFlash().ignoringIframes();
-		EraOneMk34Access.spawn(p, t == null ? m : m.withTarget(t));
+		EraOneMk34Access.spawn(p, t == null ? m : m.withTarget(t).withFilter());
 		p.serverLevel().sendParticles(ParticleTypes.SMOKE, from.x, from.y, from.z, 3, 0.05, 0.05, 0.05, 0.02);
 		EraOneMk34Access.sound(p, IronManSounds.MISSILE_POD, 0.6f, 1.1f + 0.05f * n);
 	}
@@ -265,7 +265,7 @@ public final class BleedingEdgeArsenal {
 	static LivingEntity next(ServerPlayer p, Vec3 at, double range, Set<LivingEntity> done) {
 		LivingEntity best = null;
 		for (LivingEntity e : EraOneMk34Access.around(p, at, range)) {
-			if (!done.contains(e) && com.projecthero.mod.combat.HeroTargets.isHostile(p, e) && (best == null || e.distanceToSqr(at) < best.distanceToSqr(at))) {
+			if (!done.contains(e) && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e) && (best == null || e.distanceToSqr(at) < best.distanceToSqr(at))) {
 				best = e;
 			}
 		}

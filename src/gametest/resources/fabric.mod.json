@@ -100,6 +100,7 @@
       "com.projecthero.mod.gametest.IronManBoostLandingPackGameTests",
       "com.projecthero.mod.gametest.IronManAutoFeedV01429GameTests",
       "com.projecthero.mod.gametest.IronManHighlightPrivacyGameTests",
+      "com.projecthero.mod.gametest.IronManTargetFilterGameTests",
       "com.projecthero.mod.gametest.IronManMk67V0154GameTests",
       "com.projecthero.mod.gametest.IronManV01430GameTests",
       "com.projecthero.mod.gametest.MiraculousTurtleHorseGameTests",

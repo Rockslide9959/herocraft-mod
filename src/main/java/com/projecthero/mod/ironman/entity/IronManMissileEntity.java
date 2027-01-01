@@ -118,6 +118,14 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 		return lockedTargetId >= 0 && level().getEntity(lockedTargetId) instanceof LivingEntity le && le.isAlive() ? le : null;
 	}
 
+	/** v0.18.12: fired from a worn suit: what it picks by itself in flight follows the wearer's {@code IronManTargetFilter}. */
+	public IronManMissileEntity withFilter() {
+		this.filtered = true;
+		return this;
+	}
+
+	private boolean filtered;
+
 	public boolean isHoming() {
 		return homing;
 	}
@@ -323,6 +331,9 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 
 	/** v0.14.20: the in-flight homing picks only threats (rule 2, HeroTargets#isHostile). */
 	private boolean canHomeOn(LivingEntity e) {
+		if (filtered && getOwner() instanceof net.minecraft.world.entity.player.Player p) {
+			return com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e);
+		}
 		return com.projecthero.mod.combat.HeroTargets.isHostile(getOwner(), e);
 	}
 

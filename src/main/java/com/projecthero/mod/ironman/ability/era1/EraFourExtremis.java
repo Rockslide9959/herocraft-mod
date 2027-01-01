@@ -237,7 +237,7 @@ public final class EraFourExtremis {
 	/** Six small bombs. Each goes for a target of its own; with fewer enemies than bombs the nearest get two. */
 	static boolean bombs(ServerPlayer p) {
 		List<LivingEntity> targets = new ArrayList<>();
-		for (LivingEntity e : com.projecthero.mod.combat.HeroTargets.hostiles(p.level(), p, p.getBoundingBox().inflate(BOMBS_RANGE))) {
+		for (LivingEntity e : com.projecthero.mod.ironman.IronManTargetFilter.picks(p.level(), p, p.getBoundingBox().inflate(BOMBS_RANGE))) {
 			if (!(e instanceof IronManHoloDecoyEntity) && p.distanceToSqr(e) <= BOMBS_RANGE * BOMBS_RANGE && p.hasLineOfSight(e)) {
 				targets.add(e);
 			}
@@ -258,7 +258,7 @@ public final class EraFourExtremis {
 			double fan = Math.min(1, Math.max(0.25, from.distanceTo(t.position()) / 14)); // somebody close: no wide swing, or they fly past
 			Vec3 dir = EraOneMk34Access.centre(t).subtract(from).normalize().scale(0.6).add(right.scale((i % 2 == 0 ? 1 : -1) * (0.25 + 0.15 * (i / 2)) * fan)).add(0, 0.55 * fan, 0).normalize();
 			IronManMissileEntity m = EraOneMk34Access.missile(p, from, dir, BOMBS_SPEED, BOMB_DAMAGE, BOMB_DAMAGE * 0.5f, BOMB_RADIUS).withExactBlast().withoutTerrain()
-					.ignoringIframes().withTarget(t);
+					.ignoringIframes().withTarget(t).withFilter();
 			m.setDeltaMovement(dir.scale(BOMBS_SPEED));
 			EraOneMk34Access.spawn(p, m);
 			p.serverLevel().sendParticles(HOT, from.x, from.y, from.z, 3, 0.05, 0.05, 0.05, 0);

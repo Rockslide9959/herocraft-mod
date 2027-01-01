@@ -130,6 +130,8 @@ public class IronManHighlightPrivacyGameTests implements FabricGameTest {
 		SquadManager squads = SquadManager.get(h.getLevel().getServer());
 		Squad squad = squads.create("hl" + owner.getUUID().toString().substring(0, 8), owner.getUUID());
 		squads.addMember(squad, mate.getUUID());
+		com.projecthero.mod.ironman.IronManTargetFilter.set(owner, com.projecthero.mod.ironman.IronManTargetFilter.pack( // v0.18.12: a cow too
+				com.projecthero.mod.ironman.IronManTargetFilter.Preset.EVERYTHING, 0));
 
 		Zombie zombie = mob(h, EntityType.ZOMBIE, owner, 0.0, 5.0); // straight under the owner's crosshair
 		Cow cow = mob(h, EntityType.COW, owner, 3.0, 4.0);

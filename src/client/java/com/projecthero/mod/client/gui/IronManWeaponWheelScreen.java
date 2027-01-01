@@ -235,7 +235,11 @@ public final class IronManWeaponWheelScreen extends Screen {
 
 		String hint = IronManGui.fit(font, Component.translatable(armoury ? "screen.projecthero.weapon_wheel.armoury_hint" : space ? "screen.projecthero.weapon_wheel.space_hint"
 				: mark3 ? "screen.projecthero.weapon_wheel.mk3_hint" : "screen.projecthero.weapon_wheel.hint"), width - 12);
-		g.drawCenteredString(this.font, hint, cx, Math.min(height - 12, cy + (int) outer + 10), IronManGui.TEXT_DIM);
+		int lineY = Math.min(height - 10, cy + (int) outer + 20);
+		g.drawCenteredString(this.font, hint, cx, lineY - 10, IronManGui.TEXT_DIM);
+		// v0.18.12 (user): whom the suit goes for, changed with the mouse wheel while this is open
+		g.drawCenteredString(this.font, IronManGui.fit(font, Component.translatable("screen.projecthero.weapon_wheel.targeting",
+				com.projecthero.mod.client.ironman.IronManTargetingClient.name()), width - 12), cx, lineY, flicked ? IronManGui.GOLD : IronManGui.CYAN);
 	}
 
 	/** v0.14.29: the Mark 4's rocket line quotes its own (+2) damage; everything else uses the shared text. */
@@ -314,6 +318,23 @@ public final class IronManWeaponWheelScreen extends Screen {
 			return true;
 		}
 		return super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	private boolean flicked;
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
+		flicked |= com.projecthero.mod.client.ironman.IronManTargetingClient.scroll(dy);
+		return true;
+	}
+
+	/** Closed after a change: one short line on the normal screen, then nothing. */
+	@Override
+	public void removed() {
+		if (flicked) {
+			com.projecthero.mod.client.ironman.IronManTargetingClient.say();
+		}
+		super.removed();
 	}
 
 	@Override

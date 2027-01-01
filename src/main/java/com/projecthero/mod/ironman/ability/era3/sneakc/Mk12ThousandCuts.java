@@ -58,7 +58,7 @@ public final class Mk12ThousandCuts {
 
 	/** Who gets cut, in order: the one aimed at first, then always the nearest to the last, each in sight of the one before. */
 	static List<LivingEntity> victims(ServerPlayer p) {
-		List<LivingEntity> left = HeroTargets.hostiles(p.level(), p, HeroTargets.around(p.position(), RADIUS));
+		List<LivingEntity> left = com.projecthero.mod.ironman.IronManTargetFilter.picks(p.level(), p, HeroTargets.around(p.position(), RADIUS));
 		left.removeIf(e -> e.distanceTo(p) > RADIUS + e.getBbWidth() / 2);
 		LivingEntity aimed = EraOneMk34Access.target(p, RADIUS);
 		if (aimed != null && !left.contains(aimed)) {

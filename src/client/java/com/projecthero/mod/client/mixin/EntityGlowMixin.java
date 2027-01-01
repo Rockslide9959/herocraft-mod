@@ -64,9 +64,8 @@ public abstract class EntityGlowMixin {
 		}
 		// Iron Man: while the viewer wears a powered Iron Man helmet with the highlight on, nearby mobs are outlined.
 		// Client-only, decided from the viewer's OWN state -- never a server GLOWING effect / glowing tag / shared flag,
-		// so no other player (squad mates included) ever sees it. "changes 18": when the viewer wears an Iron Man helmet
-		// we take an authoritative yes/no decision for every entity the highlight could touch, so toggling it off can't
-		// leave a mob stuck glowing.
+		// so no other player (squad mates included) ever sees it. v0.18.12: only ever a "yes" -- whom the suit leaves out may
+		// still be outlined by something else.
 		Boolean ironMan = com.projecthero.mod.ironman.IronManHighlight.decision(viewer, self);
 		if (ironMan != null) {
 			cir.setReturnValue(ironMan);
@@ -452,6 +451,6 @@ public abstract class EntityGlowMixin {
 				|| !com.projecthero.mod.ironman.IronManHighlight.outlines(viewer, self)) {
 			return;
 		}
-		cir.setReturnValue(com.projecthero.mod.ironman.IronManHighlight.colour(self));
+		cir.setReturnValue(com.projecthero.mod.ironman.IronManHighlight.colour(viewer, self));
 	}
 }

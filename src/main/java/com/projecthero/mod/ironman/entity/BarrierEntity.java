@@ -454,7 +454,7 @@ public class BarrierEntity extends Entity {
 
 	/** The nearest enemy it hasn't hit yet, in reach and in sight of the disc. */
 	private LivingEntity pick(ServerPlayer p) {
-		List<LivingEntity> near = new ArrayList<>(HeroTargets.hostiles(level(), p, HeroTargets.around(position(), EraThreeBarriers.DISC_BOUNCE)));
+		List<LivingEntity> near = new ArrayList<>(com.projecthero.mod.ironman.IronManTargetFilter.picks(level(), p, HeroTargets.around(position(), EraThreeBarriers.DISC_BOUNCE)));
 		near.removeIf(e -> struck.contains(e.getId()) || EraOneMk34Access.centre(e).distanceTo(position()) > EraThreeBarriers.DISC_BOUNCE
 				|| level().clip(new ClipContext(position(), EraOneMk34Access.centre(e), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS);
 		return near.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(this))).orElse(null);

@@ -223,6 +223,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ultron.contagion.MindStoneBeam.clearSessionState(); // v0.16.1: Mind Stone Beam holds
 		com.projecthero.mod.ultron.contagion.NaniteCorruption.clearSessionState(); // v0.16.1: revert-queue cursor
 		com.projecthero.mod.ironman.IronManTargeting.clearSessionState(); // v0.14.26
+		com.projecthero.mod.ironman.IronManTargetFilter.clearSessionState(); // v0.18.12
 		com.projecthero.mod.ironman.ability.IronManDash.clearSessionState(); // v0.14.27
 		com.projecthero.mod.ironman.ability.IronManFlares.clearSessionState(); // v0.14.27
 		com.projecthero.mod.ironman.IronManCombo.clearSessionState(); // v0.14.29 agent F

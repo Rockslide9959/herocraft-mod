@@ -63,6 +63,8 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playS2C().register(IronManOilPayload.TYPE, IronManOilPayload.CODEC); // v0.17.7 round 3: Mk III oil puddles
 		PayloadTypeRegistry.playS2C().register(IronManLockPayload.TYPE, IronManLockPayload.CODEC); // v0.14.26
 		PayloadTypeRegistry.playS2C().register(IronManComicMarkPayload.TYPE, IronManComicMarkPayload.CODEC); // v0.16.1 comic kit
+		PayloadTypeRegistry.playS2C().register(IronManTargetKindsPayload.TYPE, IronManTargetKindsPayload.CODEC); // v0.18.12: to the wearer alone
+		PayloadTypeRegistry.playC2S().register(IronManTargetFilterPayload.TYPE, IronManTargetFilterPayload.CODEC); // v0.18.12
 		PayloadTypeRegistry.playS2C().register(IronManPosePayload.TYPE, IronManPosePayload.CODEC); // v0.14.26
 		PayloadTypeRegistry.playS2C().register(IronManJarvisPayload.TYPE, IronManJarvisPayload.CODEC); // v0.14.29 agent F
 		PayloadTypeRegistry.playS2C().register(LaserBeamPayload.TYPE, LaserBeamPayload.CODEC);
@@ -538,6 +540,8 @@ public final class ModNetworking {
 				s.power().release(context.player());
 			}
 		});
+		ServerPlayNetworking.registerGlobalReceiver(IronManTargetFilterPayload.TYPE, (payload, context) ->
+				com.projecthero.mod.ironman.IronManTargetFilter.set(context.player(), payload.packed()));
 		ServerPlayNetworking.registerGlobalReceiver(IronManWeaponWheelPayload.TYPE, (payload, context) ->
 				IronManWeaponWheelPayload.handleServer(context.player(), payload.ability()));
 
