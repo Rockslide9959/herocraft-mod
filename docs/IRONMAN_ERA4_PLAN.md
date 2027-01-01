@@ -99,14 +99,14 @@ Added for 0.18.11 (user: "they need more attacking moves and also more weapons i
 **Alive** (`ironman/endosym`): not worn, it is one attachment (`ENDO_SYM_HOME`: pieces, dimension, place) and a body (`EndoSymEntity`) wherever that place is loaded, so it can't be lost or doubled. Always callable from the suit menu, no Micro-Repeaters, no platform. It flies as liquid metal (`EndoSymPath`), goes thin through soft blocks, doors, fences and gaps, breaks and opens nothing, seeps through walls after 3 s without a way. Catches a falling owner. Dead owner: it stands where they fell, 25% worse (`SuitAfterDeath`).
 **Look**: suit-up 3.6 s, off 3.0 s, half that in a fight: pixels on one texture per player (`EndoFlow`), only the tendrils are models. Each client works it out itself from contact point, start and seed (`EndoSymClip`). No glint. Folding helmet = open hood in its own colours (`EndoHood`). Lights blue when calm, red in a fight (`EndoTint`).
 **Always**: mends 0.4% a second (0.8% with Extremis), sonic booms, fire, EMPs and jamming do nothing. **Weak**: 14 or more on the chest reactor from the front shorts it 2.5 s, at most every 20 s.
-**Spare metal** 0 to 100 (`ENDO_SYM_METAL`): iron ingot 8, a kill 6, 5% of damage taken, what Tune In stops.
+**Spare metal** 0 to 100 (`ENDO_SYM_METAL`): starts at 40 and never fills by itself. Iron ingot 8, a kill 6, 5% of the damage dealt to hostile targets (2 a hit at most), Living Jaws 12 (20 from armour or machines), what Tune In stops. The HUD row shows each gain for a moment, in green ("+8").
 
 | Key | Move | Numbers |
 |---|---|---|
 | R, hold R | Repulsor Blast, Double Repulsor | as before |
 | Shift+R | Repulsor Threads | up to 6 enemies, 14 blocks, held 3 s, 12 each |
 | G | Rocket Elbow | 30 through armour |
-| Hold G | Claw Frenzy | 7 x7, 16 |
+| Hold G | Living Jaws (v0.18.12, was Claw Frenzy) | 10 blocks: bite 24, drag, rip 21 through armour, 12 beside it; +12 metal +50 nanites, 20 and 90 from armour or a machine; 9 s, a miss 1.5 s |
 | Shift+G | Inside Out | 40 from within, machines 80, 12 round it |
 | X, Shift+X | Slipstream, Splash Step | 18, 24 |
 | Z, hold Z | Shoulder Rockets, Arm Tasers | 6 x (8 + 4); 4 every 5 ticks on 3 enemies, 4 s |

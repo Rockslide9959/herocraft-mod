@@ -218,7 +218,6 @@ public final class IronManHud {
 			String words = chip;
 			int cy = SquadLocatorBarHud.clear(g.guiWidth(), x, IronManUiLayout.HUD_Y, w);
 			HudFlyIn.lids(g, IronManGui.CYAN);
-			HudFlyIn.lines(g, IronManGui.CYAN);
 			HudFlyIn.piece(g, HudFlyIn.Piece.SIDE, 1, x, cy, w, 11, false, () -> IronManGui.chip(g, font, x, cy, w, words, IronManGui.CYAN));
 			column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
 			return;
@@ -239,14 +238,14 @@ public final class IronManHud {
 		int bossBars = IronManVisorHud.bossBars(client);
 		if (visorClosed) {
 			int light = minimalHud ? IronManGui.AMBER : IronManGui.CYAN;
-			HudFlyIn.lids(g, light); // v0.18.11: after a suit-up the eyes light and the view opens first
+			HudFlyIn.lids(g, light); // v0.18.11: after a suit-up it is dark first, and the view opens
 			if (minimalHud) {
-				HudFlyIn.fade(g, 0.75f, 0.6f, () -> retroVisor(g)); // Mark I keeps its heavier amber eye-slit band
+				HudFlyIn.fade(g, 0.35f, 0.5f, () -> retroVisor(g)); // Mark I keeps its heavier amber eye-slit band
 			} else {
 				IronManVisorHud.visorArcs(g, offline, now, true);
 			}
-			HudFlyIn.lines(g, light);
-			HudFlyIn.fade(g, 0.75f, 0.6f, () -> com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g,
+			HudFlyIn.stage(g, player, light, minimalHud); // v0.18.12: the rings and scales that are only there while it starts
+			HudFlyIn.fade(g, 0.95f, 0.6f, () -> com.projecthero.mod.client.ironman.IronManBattleDamage.renderVisorCracks(g,
 					com.projecthero.mod.client.ironman.nanite.NaniteView.damageShare(suitId, integrityFrac), minimalHud)); // v0.14.29 agent F
 			if (!minimalHud) {
 				HudFlyIn.piece(g, HudFlyIn.Piece.RETICLE, 0, g.guiWidth() / 2f - 20, g.guiHeight() / 2f - 20, 40, 40, false,
@@ -258,7 +257,7 @@ public final class IronManHud {
 		// (and the telemetry strip, which shares the top edge with it)
 		topLeft(g, font, client, player, state, suit, suitId, now, minimalHud, offline, visorClosed, integrity, maxIntegrity, bossBars);
 		if (visorClosed) {
-			HudFlyIn.fade(g, 2.4f, 0.3f, () -> boostTag(g, font, player, state, suit, now));
+			HudFlyIn.fade(g, 2.6f, 0.3f, () -> boostTag(g, font, player, state, suit, now));
 		}
 
 		// ---- the target scanner (Mark II+, visor closed): v0.16.7 (user) holographic reticle + threat card
@@ -341,7 +340,8 @@ public final class IronManHud {
 		if (endoSym) {
 			float mFrac = IronManUiLayout.clamp01(living.metal() / 100f);
 			int mColour = living.metal() < com.projecthero.mod.ironman.ability.era1.EndoSymMoves.BUSTER_NEEDS ? IronManGui.TEXT_DIM : 0xFFB8C8DC;
-			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.spare_metal"), pctText(mFrac), mFrac, mColour, label, mColour));
+			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.spare_metal"), metalText(player.getId(), living.metal()), mFrac,
+					mColour, label, metalGained > 0 ? METAL_GAIN_COLOUR : mColour));
 		}
 
 		// v0.17.7 (user) Mk VII Silver Centurion: the Absorb Meter (energy damage its passive / shield blocked, max 50 -- Shift+G fires it
@@ -597,6 +597,7 @@ public final class IronManHud {
 			boolean retro, boolean offline, boolean overloaded) {
 		VanillaHud.Stack s = VanillaHud.Stack.bottomRight(g, 6).keys(6);
 		List<MoveListOverlay.Row> rows = keys(s, font, player, state, suit, suitId, now, retro, offline);
+		HudFlyIn.panel(g, 2, s.stripX() - 1, s.stripY() - 1, VanillaHud.width(6) + 2, VanillaHud.HEIGHT + 2, retro ? IronManGui.AMBER : IronManGui.CYAN, 0); // v0.18.12 (user): a border like the figure's
 		int label = retro ? IronManGui.AMBER : VanillaHud.WHITE;
 
 		// ---- contextual meters, only while relevant
@@ -743,6 +744,25 @@ public final class IronManHud {
 		g.fill(x + 5, y + 5, x + 6, y + 8, chev);
 		int text = on ? (pulse < 5 ? 0xFFFFF2E0 : 0xFFFFB060) : IronManGui.TEXT_DIM;
 		g.drawString(font, tag, x + 9, y + 3, text, true);
+	}
+
+	private static final int METAL_GAIN_COLOUR = 0xFF8DF0A8;
+	private static int metalOf = -1, metalWas, metalGained;
+	private static long metalShownUntil;
+
+	/** v0.18.12 Mk XVIII: its spare metal, and for a moment what it just ate instead ("+8"; gains close together add up). Never wider than "100%": the block would jump. */
+	private static String metalText(int player, int metal) {
+		long now = net.minecraft.Util.getMillis();
+		if (player != metalOf || now > metalShownUntil) {
+			metalGained = 0;
+		}
+		if (player == metalOf && metal > metalWas) {
+			metalGained += metal - metalWas;
+			metalShownUntil = now + 1800;
+		}
+		metalOf = player;
+		metalWas = metal;
+		return metalGained > 0 ? "+" + metalGained : metal + "%";
 	}
 
 	private static String pctText(float frac) {

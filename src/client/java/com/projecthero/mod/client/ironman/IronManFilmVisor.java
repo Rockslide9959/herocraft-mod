@@ -88,7 +88,7 @@ public final class IronManFilmVisor {
 		int w = g.guiWidth(), ht = g.guiHeight();
 		// the sides: dark cheek plates sliding in, gone once the display is on
 		float shown = h.wake() > 2f ? Math.max(0f, 1f - (h.wake() - 2f) / 3f) : 1f;
-		if (h.sides() > 0.01f && shown > 0.01f) {
+		if (h.sides() > 0.01f && shown > 0.01f && !HudFlyIn.covers()) { // (not over the black of the start-up)
 			int in = Math.round(w * 0.13f * h.sides() * shown);
 			for (int i = 0; i < 4; i++) {
 				int x = in - i * in / 4, a = 0x60 + i * 0x28;
@@ -106,10 +106,10 @@ public final class IronManFilmVisor {
 			g.fill(0, y - 5, w, y - 2, 0xFF30343D);
 			g.fill(0, y - 2, w, y, 0xFF6E7582);
 			// light through the eye slits until it is dark behind them
-			int sy = y - ht / 2 - 6, sw = w / 5;
+			int sy = y - ht / 2 - 6, sw = w / 5, lit = Math.round(0x50 * Mth.clamp((2f - h.wake()) / 2f, 0f, 1f));
 			for (int s = -1; s <= 1; s += 2) {
 				int cx = w / 2 + s * w / 5;
-				g.fill(cx - sw / 2, sy, cx + sw / 2, sy + 10, 0x5059CDEB);
+				g.fill(cx - sw / 2, sy, cx + sw / 2, sy + 10, lit << 24 | 0x59CDEB);
 			}
 		} else if (h.wake() >= 2f && h.wake() < 9f && !HudFlyIn.covers()) {
 			// the display wakes: a bright line opens out from the middle, then the lines fade
