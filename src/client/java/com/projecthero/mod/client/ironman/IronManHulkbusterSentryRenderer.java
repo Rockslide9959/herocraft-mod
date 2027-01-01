@@ -15,7 +15,6 @@ import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
-import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -50,6 +49,8 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 					if (mask != HulkbusterPartRender.ALL) {
 						HulkbusterPartRender.showTier(model, partTiers, visible, 0);
 					}
+				} else {
+					off(poseStack, animatable, model, bufferSource, partialTick, packedLight, packedOverlay);
 				}
 			}
 		});

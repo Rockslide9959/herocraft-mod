@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
-import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 /**
  * v0.16.1: draws the Hulkbuster body ({@link IronManHulkbusterAnimatable}) in place of a player wearing the full Mark 8
@@ -115,14 +114,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 		if (held > 0f && player.onGround()) {
 			float yaw = net.minecraft.util.Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
 			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - yaw));
-			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.lean(poseStack, lost, held);
-			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180f));
-		}
-		float rock = com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.rock(repair);
-		if (rock != 0f) {
-			float yaw = net.minecraft.util.Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
-			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - yaw));
-			poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-rock));
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.lean(poseStack, lost, held * (1f - com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.still(repair)));
 			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180f));
 		}
 		poseStack.scale(1f / s, 1f / s, 1f / s);

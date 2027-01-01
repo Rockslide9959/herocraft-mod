@@ -325,12 +325,12 @@ public final class HulkbusterParts {
 		com.projecthero.mod.ironman.entity.HulkbusterPodEntity pod = com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p);
 		if (pod == null || pod.part() != k) { // v0.18.12: else its claws have it
 			com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, partOf(k), at);
+			IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS); // it staggers; under the claws it stands still
 		}
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 16, 0, 0, 0, 0.2);
 		level.sendParticles(ParticleTypes.SMOKE, at.x, at.y, at.z, 5, 0.3, 0.3, 0.3, 0.04);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 1.0f, 0.5f);
 		level.playSound(null, at.x, at.y, at.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 1.0f, 0.7f);
-		IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS);
 	}
 
 	/** The replacement for part {@code k} has docked ({@link HulkbusterHealth#fitted}). */

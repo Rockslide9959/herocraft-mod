@@ -157,23 +157,12 @@ public final class RepairRig {
 		return (pod.lostBefore() ? 1f : ease((t - RepairTime.GRAB) / 6f)) * (1f - ease((t - RepairTime.HOME + 4f) / 4f));
 	}
 
-	/** How far (degrees, + = forward) the suit is rocked by the pulls and presses, and slumped until its lights are back. */
-	public static float rock(@Nullable Job j) {
-		if (j == null || j.t < 0f) {
-			return 0f;
-		}
-		float r = 0f;
-		for (WorkshopClip.Hit h : j.track.hits) {
-			float d = j.t - h.at(), way = switch (h.kind()) {
-				case "pull" -> 1f;
-				case "dock", "fit" -> -1f;
-				default -> 0f;
-			};
-			if (way != 0f && d > 0f && d < 24f) {
-				r += way * 1.5f * h.power() * (d < 1.5f ? d / 1.5f : Mth.cos((d - 1.5f) / 10f * Mth.TWO_PI) * (float) Math.exp(-(d - 1.5f) * 0.26f));
-			}
-		}
-		return r + (j.pod.part() > HulkbusterParts.TORSO ? 0f : 3f) * ease((j.t - RepairTime.GRAB + 8f) / 10f) * (1f - ease((j.t - RepairTime.HOME) / 6f));
+	/**
+	 * How still (0..1) the whole suit stands while the pod works on it. The pod hangs on the chest, so whatever the body did (breathing,
+	 * swaying, leaning on its hip jet) the pod on the ground did too.
+	 */
+	public static float still(@Nullable Job j) {
+		return j == null ? 0f : ease((j.t - RepairTime.LAND + 9f) / 9f) * (1f - ease((j.t - RepairTime.END + 16f) / 16f));
 	}
 
 	private static float ease(float x) {

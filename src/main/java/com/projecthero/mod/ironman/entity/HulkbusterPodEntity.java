@@ -875,10 +875,6 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.repairing",
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.AQUA), true);
 		}
-		// his dock clip clamps on its tick 24
-		if (com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(part) && t == com.projecthero.mod.ironman.hulkbuster1.RepairTime.done() - 24) {
-			com.projecthero.mod.ironman.IronManAbilityFx.play(owner, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK_TICKS);
-		}
 		if (t >= com.projecthero.mod.ironman.HulkbusterCallSchedule.partDone(part)) {
 			HulkbusterParts.restore(owner, part);
 			HulkbusterParts.spendPodCharge(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), level.getGameTime());

@@ -15,6 +15,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ProjectHeroMod;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -26,11 +27,11 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.renderer.GeoRenderer;
-import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
+import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import software.bernie.geckolib.util.RenderUtil;
 
 /**
- * v0.18.12: the classic Hulkbuster body is 537 turned boxes, and GeckoLib sets up a matrix of its own for every one of them in every pass.
+ * v0.18.12: the classic Hulkbuster body is 463 turned boxes, and GeckoLib sets up a matrix of its own for every one of them in every pass.
  * Here each bone's faces are worked out once, in the bone's own space, so drawing a bone is one matrix and its corners. The lights' pass
  * only goes over the faces that have a lit texel on them.
  */
@@ -150,8 +151,14 @@ public final class HulkbusterMesh {
 		return false;
 	}
 
-	/** The body's lights, over only the faces that have any. */
-	public static class Lights<T extends GeoAnimatable> extends AutoGlowingGeoLayer<T> {
+	/**
+	 * The body's lights, over only the faces that have any. Not GeckoLib's own glow layer: that one cuts the lit texels out of the plain
+	 * texture, so the eyes and pod discs of an empty, unpowered suit were holes.
+	 */
+	public static class Lights<T extends GeoAnimatable> extends GeoRenderLayer<T> {
+		/** How much of their colour the lamps keep when the suit has no power. */
+		private static final int OFF = 0xFF5A5A5A;
+
 		public Lights(GeoRenderer<T> renderer) {
 			super(renderer);
 		}
@@ -159,9 +166,18 @@ public final class HulkbusterMesh {
 		@Override
 		public void render(PoseStack pose, T animatable, BakedGeoModel model, RenderType type, MultiBufferSource buffers, VertexConsumer buffer, float partial, int light,
 				int overlay) {
+			pass(pose, animatable, model, buffers, RenderType.eyes(GLOW), partial, LightTexture.FULL_BRIGHT, overlay, 0xFFFFFFFF);
+		}
+
+		/** The same spots with the power off: dark eyes, dull discs. */
+		protected void off(PoseStack pose, T animatable, BakedGeoModel model, MultiBufferSource buffers, float partial, int light, int overlay) {
+			pass(pose, animatable, model, buffers, RenderType.entityCutoutNoCull(GLOW), partial, light, overlay, OFF);
+		}
+
+		private void pass(PoseStack pose, T animatable, BakedGeoModel model, MultiBufferSource buffers, RenderType type, float partial, int light, int overlay, int colour) {
 			lights = true;
 			try {
-				super.render(pose, animatable, model, type, buffers, buffer, partial, light, overlay);
+				getRenderer().reRender(model, pose, buffers, animatable, type, buffers.getBuffer(type), partial, light, overlay, colour);
 			} finally {
 				lights = false;
 			}

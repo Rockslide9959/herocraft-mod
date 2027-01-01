@@ -34,8 +34,8 @@ final class RepairFx {
 		int k = few ? 3 : 1;
 		if (pod != null) {
 			// braking, standing (it only burns then if it has to keep up with the suit), climbing away
-			net.minecraft.world.entity.Entity suit = j.pod().level().getEntity(j.pod().targetId());
-			boolean moving = suit != null && (!suit.onGround() || Mth.square(suit.getX() - suit.xOld) + Mth.square(suit.getZ() - suit.zOld) > 1.0e-4);
+			net.minecraft.world.entity.Entity wearer = j.pod().level().getEntity(j.pod().targetId());
+			boolean moving = wearer != null && (!wearer.onGround() || Mth.square(wearer.getX() - wearer.xOld) + Mth.square(wearer.getZ() - wearer.zOld) > 1.0e-4);
 			float push = t < RepairTime.LAND - 2 ? 1.6f : t > RepairTime.LET_GO + 9 ? 1.8f : moving ? 0.8f : 0f;
 			if (push > 0f) {
 				burners(t + 200f, push, k);
