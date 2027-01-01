@@ -44,7 +44,7 @@ public final class SuitErrands {
 	private static final int LOAD_TICKS = 200, EVERY = 20, GONE = 6;
 
 	/** One whose land is loading: {@code sentry} null = it is on the platform at {@code pos}. Ids and numbers only. */
-	private record Errand(String suitId, UUID sentry, ResourceKey<Level> level, BlockPos pos, SentryDuty duty, long since) {
+	private record Errand(String suitId, UUID sentry, ResourceKey<Level> level, BlockPos pos, SentryDuty duty, UUID to, long since) {
 	}
 
 	private static final Map<UUID, List<Errand>> WAITING = new HashMap<>();
@@ -126,11 +126,20 @@ public final class SuitErrands {
 
 	/** The menu's order: {@code suitId} (the one parked last, else one off a platform, in this dimension) sets off on {@code duty}. False = a line said why not. */
 	public static boolean send(ServerPlayer p, String suitId, SentryDuty duty) {
-		boolean virus = duty == null && EveryMark.byVirus(p, suitId); // v0.18.11 (user): with Extremis every suit comes
+		return send(p, suitId, duty, null);
+	}
+
+	/** v0.18.12 (user): {@code suitId} to the squad mate or pet {@code to} ({@link SuitSendTo} did the checks). */
+	static boolean sendTo(ServerPlayer p, String suitId, UUID to) {
+		return send(p, suitId, null, to);
+	}
+
+	private static boolean send(ServerPlayer p, String suitId, SentryDuty duty, UUID to) {
+		boolean virus = duty == null && to == null && EveryMark.byVirus(p, suitId); // v0.18.11 (user): with Extremis every suit comes
 		if (!TonyStark.hasPower(p) || !SentrySend.kind(suitId) && !virus) {
 			return false;
 		}
-		if (virus && EveryMark.coming(p) || waiting(p, suitId) || EraThreeCall.onItsWay(p) || StorageCall.leaving(p, suitId)) {
+		if (virus && EveryMark.coming(p) || waiting(p, suitId) || to == null && EraThreeCall.onItsWay(p) || StorageCall.leaving(p, suitId)) {
 			return no(p, "busy", suitId);
 		}
 		ServerLevel level = p.serverLevel();
@@ -146,11 +155,11 @@ public final class SuitErrands {
 			}
 		}
 		if (ready != null) {
-			return go(p, ready, duty);
+			return to == null ? go(p, ready, duty) : ask(p, new Errand(suitId, ready.getUUID(), level.dimension(), ready.blockPosition(), null, to, level.getGameTime()));
 		}
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
 			if (e.suitId().equals(suitId) && e.dimension() == level.dimension() && e.dock().isEmpty() && level.getEntity(e.sentry()) == null) {
-				return ask(p, new Errand(suitId, e.sentry(), level.dimension(), e.pos(), duty, level.getGameTime()));
+				return ask(p, new Errand(suitId, e.sentry(), level.dimension(), e.pos(), duty, to, level.getGameTime()));
 			}
 		}
 		Boolean stood = virus ? EveryMark.callStanding(p, suitId) : null;
@@ -159,10 +168,10 @@ public final class SuitErrands {
 		}
 		StarkPlatformRegistry.Entry rack = rack(p, suitId);
 		if (rack != null) {
-			return ask(p, new Errand(suitId, null, level.dimension(), rack.blockPos().immutable(), duty, level.getGameTime()));
+			return ask(p, new Errand(suitId, null, level.dimension(), rack.blockPos().immutable(), duty, to, level.getGameTime()));
 		}
 		if (busy == null && StorageCall.has(p, suitId)) { // v0.18.11 (user): in a chest
-			return duty == null ? StorageCall.call(p, suitId) : StorageCall.send(p, suitId, StorageCall.duty(duty));
+			return to != null ? StorageCall.send(p, suitId, SuitSendTo.job(to)) : duty == null ? StorageCall.call(p, suitId) : StorageCall.send(p, suitId, StorageCall.duty(duty));
 		}
 		return no(p, busy != null ? "busy" : "not_here", suitId);
 	}
@@ -182,6 +191,12 @@ public final class SuitErrands {
 		return s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() && !s.asleep();
 	}
 
+	/** The platform {@code suitId} would come off, or null. */
+	static BlockPos rackOf(ServerPlayer p, String suitId) {
+		StarkPlatformRegistry.Entry e = rack(p, suitId);
+		return e == null ? null : e.blockPos();
+	}
+
 	private static StarkPlatformRegistry.Entry rack(ServerPlayer p, String suitId) {
 		StarkPlatformRegistry.Entry best = null;
 		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(p.serverLevel()).platformsFor(p.getUUID(), p.level().dimension())) {
@@ -195,7 +210,7 @@ public final class SuitErrands {
 
 	/** {@code suitId} off the platform at {@code rack}, as soon as that is loaded. */
 	static void ask(ServerPlayer p, String suitId, BlockPos rack, SentryDuty duty) {
-		ask(p, new Errand(suitId, null, p.level().dimension(), rack, duty, p.level().getGameTime()));
+		ask(p, new Errand(suitId, null, p.level().dimension(), rack, duty, null, p.level().getGameTime()));
 	}
 
 	private static boolean ask(ServerPlayer p, Errand e) {
@@ -221,13 +236,20 @@ public final class SuitErrands {
 		if (level == null || !p.isAlive() || p.level() != level) {
 			return over(false); // it stays where it is
 		}
+		if (e.to() != null && SuitSendTo.find(p, e.to()) == null) {
+			return over(no(p, "mate_gone", e.suitId())); // v0.18.12: gone, or in another suit by now: it never left
+		}
 		long waited = level.getGameTime() - e.since();
 		if (e.sentry() != null) {
-			if (level.getEntity(e.sentry()) instanceof IronManSentryEntity s && !s.isRemoved()) {
+			if (level.getEntity(e.sentry()) instanceof IronManSentryEntity s && !s.isRemoved() && (e.to() == null || waited > LOAD_TICKS
+					|| level.isPositionEntityTicking(s.blockPosition()) && com.projecthero.mod.ironman.suit.flight.SuitFlight.landThere(level, s.position()))) {
+				if (e.to() != null) {
+					return over(free(s) ? SuitSendTo.setOff(p, s, e.to(), false) : no(p, "busy", e.suitId()));
+				}
 				return over(free(s) ? go(p, s, e.duty()) : no(p, "busy", e.suitId()));
 			}
 		} else if (level.isPositionEntityTicking(e.pos())) {
-			return over(lift(p, level, e.pos(), e.suitId(), e.duty()));
+			return over(lift(p, level, e.pos(), e.suitId(), e.duty(), e.to()));
 		}
 		if (waited > LOAD_TICKS) {
 			return over(no(p, "not_here", e.suitId()));
@@ -264,21 +286,22 @@ public final class SuitErrands {
 		return true;
 	}
 
-	private static boolean lift(ServerPlayer p, ServerLevel level, BlockPos pos, String suitId, SentryDuty duty) {
+	private static boolean lift(ServerPlayer p, ServerLevel level, BlockPos pos, String suitId, SentryDuty duty, UUID to) {
 		if (!(level.getBlockEntity(pos) instanceof IronManSuitPlatformBlockEntity be) || !be.isFull() || !suitId.equals(be.storedSuitId())) {
 			return no(p, "not_here", suitId);
 		}
 		if (be.suitIntegrity() <= 0f) {
 			return no(p, "wrecked", suitId);
 		}
-		float cost = cost(p, duty, pos);
+		net.minecraft.world.entity.LivingEntity who = to == null ? null : SuitSendTo.find(p, to);
+		float cost = who != null ? SuitSendTo.cost(pos, who) : cost(p, duty, pos);
 		if (be.suitEnergy() < IronManEnergy.capacity(suitId) * cost) {
 			return no(p, "low_charge", suitId);
 		}
-		if (duty == null && MicroRepeaterSchedule.plates(suitId) && MicroRepeaterCall.applies(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId), be)) {
+		if (duty == null && to == null && MicroRepeaterSchedule.plates(suitId) && MicroRepeaterCall.applies(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId), be)) {
 			return MicroRepeaterCall.start(p, IronManSuits.byId(suitId), be); // v0.18.11 (user): steps off its platform and comes apart there
 		}
-		boolean own = duty == null && EveryMark.ownWay(suitId) && EveryMark.byVirus(p, suitId);
+		boolean own = duty == null && to == null && EveryMark.ownWay(suitId) && EveryMark.byVirus(p, suitId);
 		Boolean off = own ? EveryMark.offRack(p, level, pos, be, suitId, cost) : null;
 		if (off != null) {
 			return off;
@@ -286,6 +309,13 @@ public final class SuitErrands {
 		IronManSentryEntity s = LegionCalls.offRack(p, level, pos, suitId, cost);
 		if (s == null) {
 			return no(p, "no_room", suitId);
+		}
+		if (to != null) {
+			if (!SuitSendTo.setOff(p, s, to, true)) {
+				s.flyHome(pos);
+				return false;
+			}
+			return true;
 		}
 		if (own) {
 			if (!EveryMark.setOff(p, s, 0f)) {

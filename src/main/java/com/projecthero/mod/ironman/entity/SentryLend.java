@@ -210,6 +210,14 @@ public final class SentryLend {
 		if (s == null) {
 			return false;
 		}
+		return callBack(owner, s);
+	}
+
+	/** v0.18.12: this one. False = it is on its way back already. */
+	public static boolean callBack(ServerPlayer owner, IronManSentryEntity s) {
+		if (!s.lending()) {
+			return false;
+		}
 		say(owner, ChatFormatting.AQUA, "going_home", name(s));
 		s.callBack();
 		return true;
@@ -297,6 +305,11 @@ public final class SentryLend {
 		return p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.isSleeping() && !IronManArmor.wearingAnyIronMan(p)
 				&& !IronManSuitUpManager.inTransition(p) && p.getScale() > 0.8f && p.getScale() < 1.2f
 				&& p.getDimensions(net.minecraft.world.entity.Pose.STANDING).height() < 2.1f;
+	}
+
+	/** v0.18.12: who that is, for the owner and the one with the suit: the player's own name, never the "Iron Man" a player in a suit goes by. */
+	public static Component who(LivingEntity e) {
+		return e instanceof ServerPlayer p ? Component.literal(p.getGameProfile().getName()) : e.getDisplayName();
 	}
 
 	static Component name(IronManSentryEntity s) {
