@@ -164,7 +164,7 @@ public final class EraThreeWraith {
 		EraOneMk5Moves.afterimage(level, p.position());
 		float[] rot = EraOneMk5Moves.lookAt(p, spot, t);
 		EraOneMk5Moves.slip(p, spot, rot[0], rot[1]);
-		EraOneMk34Access.hit(p, t, BLINK_DAMAGE * (unaware ? BLINK_UNAWARE : 1f));
+		EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, BLINK_DAMAGE * (unaware ? BLINK_UNAWARE : 1f));
 		Vec3 c = EraOneMk34Access.centre(t);
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 2, 0.2, 0.2, 0.2, 0);
 		level.sendParticles(unaware ? ParticleTypes.ENCHANTED_HIT : ParticleTypes.CRIT, c.x, c.y, c.z, 18, 0.3, 0.4, 0.3, 0.25);

@@ -202,7 +202,7 @@ public final class EraOneMk1Moves {
 		IronManComicAccess.pose(p, IronManAbilityFx.PUNCH, 10);
 		IronManSounds.move(p, IronManSounds.PUNCH, 1.1f, 0.8f);
 		if (t != null) {
-			IronManComicAccess.hit(p, t, m.damage());
+			IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, m.damage());
 			IronManComicAccess.shove(t, p.position(), IRON_FIST_KNOCK, 0.45);
 			impact(p, t, false);
 		} else {
@@ -276,7 +276,7 @@ public final class EraOneMk1Moves {
 		LivingEntity t = fistTarget(p);
 		Vec3 at;
 		if (t != null) {
-			IronManComicAccess.hit(p, t, dmg);
+			IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, dmg);
 			// hammered down into the ground
 			t.setDeltaMovement(t.getDeltaMovement().multiply(0.2, 0, 0.2).add(0, GAUNTLET_SMASH_SLAM_VY, 0));
 			t.hurtMarked = true;
@@ -296,7 +296,7 @@ public final class EraOneMk1Moves {
 			if (e == t) {
 				continue;
 			}
-			IronManComicAccess.hit(p, e, splash);
+			IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, splash);
 			IronManComicAccess.shove(e, at, GAUNTLET_SMASH_SPLASH_KNOCK * (full ? 1.0 : 0.6), GAUNTLET_SMASH_SPLASH_LIFT);
 		}
 		crackGround(p, at, full);
@@ -378,7 +378,7 @@ public final class EraOneMk1Moves {
 			float perHit = (m == null ? 8f : m.damage()) * FLAME_HIT_EVERY / 20f;
 			EraOneMk12State.asFlame(() -> {
 				for (LivingEntity e : IronManComicAccess.cone(p, eye, dir, len + 0.5, FLAME_HALF_DEG)) {
-					IronManComicAccess.burn(p, e, perHit, FLAME_FIRE_TICKS);
+					IronManComicAccess.burn(com.projecthero.mod.ironman.PartDamage.arms(p), e, perHit, FLAME_FIRE_TICKS);
 				}
 			});
 		}
@@ -450,8 +450,9 @@ public final class EraOneMk1Moves {
 	private static boolean armRocket(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
 		Vec3 from = IronManComicAccess.palm(p);
 		Vec3 dir = IronManComicAccess.aim(p, 64.0).normalize();
+		float arm = com.projecthero.mod.ironman.PartDamage.factor(p, com.projecthero.mod.ironman.PartDamage.RARM); // v0.18.12 (user)
 		IronManMissileEntity rocket = new IronManMissileEntity(p.level(), p, dir.scale(ARM_ROCKET_SPEED))
-				.withDamage(m.damage(), ARM_ROCKET_SPLASH_DAMAGE).withBlastRadius(ARM_ROCKET_RADIUS).withExactBlast();
+				.withDamage(m.damage() * arm, ARM_ROCKET_SPLASH_DAMAGE * arm).withBlastRadius(ARM_ROCKET_RADIUS).withExactBlast();
 		rocket.setPos(from.x, from.y, from.z);
 		rocket.setDeltaMovement(dir.scale(ARM_ROCKET_SPEED));
 		p.level().addFreshEntity(rocket);
@@ -492,7 +493,7 @@ public final class EraOneMk1Moves {
 			if (!hits.isEmpty()) {
 				LivingEntity t = hits.get(0);
 				end = IronManComicAccess.centre(t);
-				IronManComicAccess.hit(p, t, m.damage());
+				IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, m.damage());
 				if (t.getBbHeight() <= SCRAP_SMALL_MAX_HEIGHT && t.getBbWidth() <= SCRAP_SMALL_MAX_WIDTH && knocked.add(t)) {
 					IronManComicAccess.shove(t, eye, SCRAP_KNOCK, 0.3);
 				}

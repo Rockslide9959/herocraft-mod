@@ -48,7 +48,7 @@ public final class IronManSuitPage {
 			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID); // v0.17.7: + the Mk VIII's C and Z
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
 	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4",
-			"mark_2"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
+			"mark_2", "mark_18"); // v0.18.12: + mark_18 = SPARE METAL; v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
 
 	private IronManSuitPage() {
 	}
@@ -669,6 +669,12 @@ public final class IronManSuitPage {
 		out.add(bullet(Component.translatable(P + (com.projecthero.mod.ironman.suit.EraFour.nano(suit.id()) ? "hud.nanites" : "hud.integrity"))));
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "hud.reactor")));
+		}
+		if (!com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id())) {
+			out.add(bullet(Component.translatable(P + "hud.parts")));
+		}
+		if (!"mark_1".equals(suit.id())) {
+			out.add(bullet(Component.translatable(P + "hud.corner")));
 		}
 		out.add(bullet(Component.translatable(P + "hud.keys")));
 		if (!"mark_1".equals(suit.id())) {

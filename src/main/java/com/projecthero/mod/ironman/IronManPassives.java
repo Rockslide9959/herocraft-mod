@@ -39,6 +39,9 @@ public final class IronManPassives {
 	private static final ResourceLocation NANITE_TOUGHNESS = ProjectHeroMod.id("iron_man_nanite_toughness");
 	/** v0.16.1: the Mark 1's 10% slower walk. */
 	private static final ResourceLocation WALK = ProjectHeroMod.id("iron_man_walk_speed");
+	/** v0.18.12 (user): damaged legs run slower, a damaged arm hits weaker. */
+	private static final ResourceLocation PART_LEGS = ProjectHeroMod.id("iron_man_part_legs");
+	private static final ResourceLocation PART_ARM = ProjectHeroMod.id("iron_man_part_arm");
 	/** v0.16.1: the Hydro armour's underwater swimming. */
 	private static final ResourceLocation HYDRO_SWIM = ProjectHeroMod.id("iron_man_hydro_swim");
 	/** v0.17.7 (user) Mk IV Hydro: slower walking and lower jumps on land, a faster sprint-swim in water. */
@@ -52,6 +55,7 @@ public final class IronManPassives {
 	}
 
 	public static void tick(ServerPlayer player) {
+		com.projecthero.mod.ironman.suit.NearestSuit.tick(player);
 		boolean powered = TonyStark.hasPower(player);
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
@@ -96,6 +100,9 @@ public final class IronManPassives {
 		// v0.16.1 comic rework: the Mark 1 walks 10% slower; the Hydro armour swims three times as fast underwater
 		double walk = suit == null ? 0.0 : suit.walkSpeedBonus();
 		set(player, Attributes.MOVEMENT_SPEED, WALK, walk, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, frac >= 1.0 && walk != 0.0);
+		float legs = powered && frac >= 1.0 ? PartDamage.legs(player) : 1f, arm = powered && frac > 0.0 ? PartDamage.punch(player) : 1f;
+		set(player, Attributes.MOVEMENT_SPEED, PART_LEGS, legs - 1f, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, legs < 1f);
+		set(player, Attributes.ATTACK_DAMAGE, PART_ARM, arm - 1f, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, arm < 1f);
 		boolean hydro = powered && suit != null && suit.hydro() && frac >= 1.0;
 		set(player, Attributes.WATER_MOVEMENT_EFFICIENCY, HYDRO_SWIM, 1.0, AttributeModifier.Operation.ADD_VALUE, hydro);
 		if (hydro && player.isInWater()) {

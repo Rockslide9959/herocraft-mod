@@ -90,14 +90,16 @@ public final class NanitePose {
 				HipBend.pitch(m, w, -0.1f);
 				stand(m, w);
 			}
-			case NaniteForm.CLAWS -> { // left and right in turn, each from high outside to low inside
-				float n = (age - 4f) / EndoSymArsenal.CLAWS_EVERY + 1f;
-				boolean right = (int) Math.floor(n) % 2 == 0;
-				float k = Mth.clamp(n - Mth.floor(n), 0f, 1f), last = Mth.clamp((age - 4 - EndoSymArsenal.CLAWS_EVERY * (EndoSymArsenal.CLAWS_SWIPES - 1)) / 3f, 0f, 1f);
-				swipe(m.rightArm, w, x, right ? k : 0f, 1f);
-				swipe(m.leftArm, w, x, right && last < 1f ? 0f : k, -1f);
-				m.body.yRot = Mth.lerp(w, m.body.yRot, (right ? 0.35f : -0.35f) * (k * 2 - 1));
-				HipBend.pitch(m, w, 0.2f);
+			case NaniteForm.JAWS -> { // leans back as it swells, thrown forward as it strikes, then pulls with his whole weight
+				float shoot = ease((age - EndoSymArsenal.JAWS_OUT) / 3f), pull = ease((age - EndoSymArsenal.JAWS_BITE) / 3f), done = ease((age - EndoSymArsenal.JAWS_RIP) / 6f);
+				boolean air = f.ticks() < EndoSymArsenal.JAWS_TICKS;
+				float lean = Mth.lerp(shoot, -0.3f * ease(age / 4f), 0.34f), tug = air ? 0f : 0.07f * Mth.sin(age * 1.1f) * pull;
+				lean = Mth.lerp(done, Mth.lerp(pull, lean, air ? 0.1f : -0.26f + tug), 0f);
+				float back = Mth.lerp(pull, Mth.lerp(shoot, 0.35f, 1.0f), air ? 0.3f : -0.55f) * (1 - done);
+				float out = Mth.lerp(pull, Mth.lerp(shoot, 0.75f, 0.45f), 0.5f) * (1 - done);
+				set(m.rightArm, w, back, 0f, out);
+				set(m.leftArm, w, back, 0f, -out);
+				HipBend.pitch(m, w, lean);
 				stand(m, w);
 			}
 			case NaniteForm.ELBOW -> { // drawn back, then all of him behind it
@@ -152,8 +154,9 @@ public final class NanitePose {
 		stand(m, w);
 	}
 
-	private static void swipe(ModelPart arm, float w, float x, float k, float side) {
-		set(arm, w, Mth.lerp(k, x - 0.9f, x + 0.6f), side * Mth.lerp(k, 0.5f, -0.6f), side * 0.2f * (1 - k));
+	private static float ease(float t) {
+		float k = Mth.clamp(t, 0f, 1f);
+		return k * k * (3 - 2 * k);
 	}
 
 	/** Both arms far over his head, and down on {@code tick}. */

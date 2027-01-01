@@ -109,6 +109,16 @@ public final class EraFourWorld {
 		on(p, ArsenalEntity.TENDRIL, e, life, rgb, 1f);
 	}
 
+	/** What Living Jaws have hold of: nothing, something they drag along, something that stays where it is. */
+	public static final int JAWS_AIR = 0, JAWS_DRAG = 1, JAWS_STAND = 2;
+
+	/** A head of living metal out of the wearer's chest to {@code e}, or to {@code at} if there is nobody (only a look). */
+	public static void jaws(ServerPlayer p, LivingEntity e, Vec3 at, int life, int hold) {
+		ArsenalEntity a = ArsenalEntity.make(p, ArsenalEntity.JAWS, at, life);
+		a.look(hold, e == null ? -1 : e.getId(), 1f);
+		ArsenalEntity.add(p, a);
+	}
+
 	/** The wearer's own lights turn {@code rgb} for a while (only a look). */
 	public static void aura(ServerPlayer p, int life, int rgb) {
 		on(p, ArsenalEntity.AURA, p, life, rgb, 1f);
@@ -253,6 +263,11 @@ public final class EraFourWorld {
 					a.discard();
 				} else {
 					a.setPos(e.getX(), e.getY(), e.getZ());
+				}
+			}
+			case ArsenalEntity.JAWS -> {
+				if (!EndoSymArsenal.jawsOut(p)) {
+					a.discard();
 				}
 			}
 			case ArsenalEntity.SAW -> saw(a, level, p);

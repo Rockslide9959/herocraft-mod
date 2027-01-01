@@ -204,8 +204,6 @@ public final class IronManUiLayout {
 	/** The gap between two telemetry-strip segments, and how far its arc curves down at the ends. */
 	public static final int VISOR_ARC_GAP = 14;
 	public static final int VISOR_ARC_DEPTH = 7;
-	/** Where the top-left rows' backing starts under the block's top (the name line above it is narrower). */
-	public static final int VISOR_ROWS_TOP = 17;
 
 	/**
 	 * v0.17.7 (user: "it should show the players full coordinates where the 'alt' part is"): where the visor strip's segments go.
@@ -264,14 +262,6 @@ public final class IronManUiLayout {
 			return Math.min(screenW / 2 - 91 - 4, screenW / 2 - arcHalf - 6);
 		}
 		return arcHalf > 0 ? Math.min(screenW / 2 - 12, screenW / 2 - arcHalf - 6) : screenW / 2 - 12; // never under the strip
-	}
-
-	/** How far right the top-left name line may reach (it shares the top line with the telemetry strip / boss bars). */
-	public static int visorNameRight(int screenW, int bossBars, int arcHalf) {
-		if (bossBars > 0) {
-			return screenW / 2 - 91 - 4;
-		}
-		return arcHalf > 0 ? screenW / 2 - arcHalf - 6 : screenW / 2 - 12;
 	}
 
 	/**
@@ -433,6 +423,11 @@ public final class IronManUiLayout {
 
 	public static Rect cardHome(Rect card) {
 		return new Rect(card.right() - CARD_HOME_W - 4, card.y() + CARD_TOP_H + 1, CARD_HOME_W, 12);
+	}
+
+	/** v0.18.12 (user): Send to..., over the foot of a card's picture. */
+	public static Rect cardSend(Rect card) {
+		return new Rect(card.x() + 4, card.y() + CARD_TOP_H - 14, CARD_PREVIEW_W - 2, 12);
 	}
 
 	/** The Send all home button, right of the title. */

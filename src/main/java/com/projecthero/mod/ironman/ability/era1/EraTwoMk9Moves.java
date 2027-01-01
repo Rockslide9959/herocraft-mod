@@ -612,11 +612,11 @@ public final class EraTwoMk9Moves {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), BLAST_RANGE).normalize();
-		List<LivingEntity> hits = EraOneMk34Access.beam(p, from, dir, BLAST_RANGE, 0.6, false, BEAM_BLAST, 0f, 0.0);
+		List<LivingEntity> hits = EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.shot(p), from, dir, BLAST_RANGE, 0.6, false, BEAM_BLAST, 0f, 0.0);
 		LivingEntity direct = hits.isEmpty() ? null : hits.get(0);
 		Vec3 end = direct != null ? EraOneMk34Access.centre(direct) : from.add(dir.scale(EraOneMk34Access.wallDistance(p, from, dir, BLAST_RANGE)));
 		if (direct != null) {
-			EraOneMk34Access.burn(p, direct, BLAST_DAMAGE * fireMultiplier(p), BLAST_FIRE_TICKS);
+			EraOneMk34Access.burn(com.projecthero.mod.ironman.PartDamage.shot(p), direct, BLAST_DAMAGE * fireMultiplier(p), BLAST_FIRE_TICKS);
 			EraOneMk34Access.shove(direct, from, BLAST_KNOCK, 0.12);
 		}
 		ServerLevel level = EraOneMk34Access.level(p);
@@ -693,7 +693,7 @@ public final class EraTwoMk9Moves {
 		if (age % STREAM_HIT_EVERY == 0) {
 			float dmg = STREAM_DAMAGE * fireMultiplier(p);
 			for (LivingEntity e : EraOneMk34Access.cone(p, from, dir, len, STREAM_HALF_ANGLE)) {
-				EraOneMk34Access.burn(p, e, dmg, STREAM_FIRE_TICKS);
+				EraOneMk34Access.burn(com.projecthero.mod.ironman.PartDamage.arms(p), e, dmg, STREAM_FIRE_TICKS);
 			}
 			scorch(p, end);
 		}

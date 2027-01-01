@@ -140,7 +140,7 @@ public final class EndoSymMoves {
 
 	static void init() {
 		EraOneMk3Moves.tap(THREADS_ID, (p, suit, m) -> threads(p));
-		EraFourHold.key(SUIT, 2, ELBOW_ID, EndoSymMoves::elbow, EndoSymArsenal.CLAWS_ID, EndoSymArsenal::claws);
+		EraFourHold.key(SUIT, 2, ELBOW_ID, EndoSymMoves::elbow, EndoSymArsenal.JAWS_ID, EndoSymArsenal::jaws);
 		EraOneMk3Moves.tap(INSIDE_ID, (p, suit, m) -> insideOut(p));
 		EraFourHold.key(SUIT, 4, ROCKETS_ID, EndoSymMoves::rockets, TASERS_ID, p -> false);
 		EraFourHold.weapon(TASERS_ID, new EraFourHold.Held(SUIT, EndoSymMoves::tasersStart, EndoSymMoves::tasersTick, EndoSymMoves::tasersEnd));
@@ -380,7 +380,7 @@ public final class EndoSymMoves {
 		List<Integer> ids = new ArrayList<>();
 		for (LivingEntity e : on) {
 			ids.add(e.getId());
-			EraOneMk34Access.hit(p, e, THREADS_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, THREADS_DAMAGE);
 			dispel(e);
 			EraFourWorld.tendril(p, e, THREADS_TICKS, METAL);
 		}
@@ -443,7 +443,7 @@ public final class EndoSymMoves {
 	}
 
 	/** One hit that no armour stops. */
-	private static boolean pierce(ServerPlayer p, LivingEntity e, float damage) {
+	static boolean pierce(ServerPlayer p, LivingEntity e, float damage) {
 		DamageSource s = new DamageSource(p.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(PIERCE), p);
 		return AbilityHelpers.hurtBurst(p, e, s, damage * EraFourHold.boost(p));
 	}
@@ -544,7 +544,7 @@ public final class EndoSymMoves {
 		}
 		List<LivingEntity> on = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), TASERS_RANGE, 40.0).stream().filter(p::hasLineOfSight).limit(TASERS_TARGETS).toList();
 		for (LivingEntity e : on) {
-			EraOneMk34Access.hit(p, e, TASER_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, TASER_DAMAGE);
 			EraFourExtremis.stun(p, e, TASERS_EVERY + 4, 4);
 			EraFourWorld.arc(p, p, e, TASERS_EVERY, true);
 		}
@@ -743,7 +743,7 @@ public final class EndoSymMoves {
 	private static void pound(ServerPlayer p, double radius, float damage) {
 		Vec3 at = EraOneMk34Access.groundAt(p, p.position());
 		for (LivingEntity e : EraOneMk34Access.around(p, at.add(0, 0.8, 0), radius)) {
-			if (EraOneMk34Access.hit(p, e, damage)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, damage)) {
 				EraOneMk34Access.shove(e, at, 0.9, 0.55);
 			}
 		}

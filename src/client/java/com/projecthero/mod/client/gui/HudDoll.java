@@ -98,6 +98,11 @@ public final class HudDoll {
 		Minecraft mc = Minecraft.getInstance();
 		com.mojang.blaze3d.pipeline.RenderTarget to = null;
 		com.mojang.blaze3d.platform.NativeImage out = null;
+		// it may be asked for in the middle of drawing something cut off or faded (the HUD flying in): none of that in here
+		boolean cut = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+		float[] tint = com.mojang.blaze3d.systems.RenderSystem.getShaderColor().clone();
+		com.mojang.blaze3d.platform.GlStateManager._disableScissorTest();
+		com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 		com.mojang.blaze3d.systems.RenderSystem.backupProjectionMatrix();
 		try {
 			to = new com.mojang.blaze3d.pipeline.TextureTarget(size, size, true, Minecraft.ON_OSX);
@@ -133,6 +138,10 @@ public final class HudDoll {
 				to.destroyBuffers();
 			}
 			mc.getMainRenderTarget().bindWrite(true);
+			com.mojang.blaze3d.systems.RenderSystem.setShaderColor(tint[0], tint[1], tint[2], tint[3]);
+			if (cut) {
+				com.mojang.blaze3d.platform.GlStateManager._enableScissorTest();
+			}
 			Lighting.setupFor3DItems();
 		}
 	}
