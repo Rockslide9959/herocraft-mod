@@ -45,6 +45,6 @@ public final class RepairTime {
 	/** Where the pod is at clip time {@code t}, near enough to be shot at: in front of the hips, or behind the helmet. */
 	public static Vec3 podPos(Entity suit, int part, float t) {
 		float yaw = suit instanceof LivingEntity le ? le.yBodyRot : suit.getYRot();
-		return WorkshopRoom.world(suit.position(), yaw, 0, part == HulkbusterParts.HEAD ? 55 : 8, part == HulkbusterParts.HEAD ? 14.5 : -26.5);
+		return WorkshopRoom.world(suit.position(), yaw, 0, part == HulkbusterParts.HEAD ? 56.5 : 13.5, part == HulkbusterParts.HEAD ? 12.6 : -27.5);
 	}
 }

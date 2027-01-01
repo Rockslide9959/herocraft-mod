@@ -70,7 +70,7 @@ public class HulkbusterCrateRenderer extends EntityRenderer<HulkbusterCrateEntit
 			pose.translate(0.018f * (hash(t, 1) - 0.5f), 0.012f * hash(t, 2), 0.018f * (hash(t, 3) - 0.5f));
 		}
 		float bulge = 1f + (1f - squash) * 0.5f;
-		pose.scale(bulge, squash, bulge);
+		pose.scale(bulge * 1.12f, squash, bulge); // v0.18.12: wide enough for the classic suit's shoulders
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 		int glow = LightTexture.FULL_BRIGHT;
 		float pulse = 0.78f + 0.22f * Mth.sin((e.tickCount + partial) * 0.18f);

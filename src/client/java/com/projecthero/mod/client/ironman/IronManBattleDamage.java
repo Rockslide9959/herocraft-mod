@@ -198,7 +198,7 @@ public final class IronManBattleDamage {
 
 	/**
 	 * v0.16.7 (user) Hulkbuster Veronica overhaul: the Hulkbuster BODY texture ({@code textures/armor/hulkbuster_body.png},
-	 * a 64x64 player-model skin) damaged to {@code tier} -- {@code glow} for its damaged glowmask. Null for tier 0 or when
+	 * the classic body's own 512x512 sheet) damaged to {@code tier} -- {@code glow} for its damaged glowmask. Null for tier 0 or when
 	 * it can't be built. {@code HulkbusterPartRender} draws each part of the body with its own tier.
 	 */
 	public static @Nullable ResourceLocation hulkbusterBody(int tier, boolean glow) {

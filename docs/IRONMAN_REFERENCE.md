@@ -5686,7 +5686,9 @@ still use). Where each comes from and where it plays: `docs/IRONMAN_SUITUP_SOUND
 Replaces the 12 folded panels of v0.17.7 (and the older plate-by-plate cascade, now deleted). Those older sections above are history for the
 whole suit-up; `HulkbusterCallSchedule` / `HulkbusterBuildClient` still build a single **replacement part**.
 
-**What happens** (149 ticks = 7.5 s, then the pod leaves until 159): the pod slams down behind you (22), its doors open, two arms take you by the
+(v0.18.12: the body, the clip and its times are new; see "the classic Hulkbuster I" at the end.)
+
+**What happens in v0.18.11** (149 ticks = 7.5 s, then the pod leaves until 159): the pod slams down behind you (22), its doors open, two arms take you by the
 shoulders (35) and seat you inside (47); legs, chest and forearms of the inner layer close (51-80), about twelve thick outer plates go on, the
 helmet closes (110-113), faceplate (118), reactor (120), eyes (123); it lets go (127) and you step out.
 
@@ -5835,8 +5837,8 @@ Tapping H on a Mk X to XV (`IronManFoldingHelmet.SUITS`) folds the whole helmet 
 * **Shape** `ironman/IronManHelmetFoldMesh` (plain maths, no Minecraft): 4 crown strips, 3 jaw slices a side and the faceplate, cut out of the
   suit skin's own 8 px head box and slid along its outline; the housing uses the back's own texels. Slices blend from the head's frame to the
   body's as they tuck; `keepOut` holds them off a turned head. `coverageFaults` / `deepestInHead` are the test hooks.
-* **Drawing** `client/ironman/IronManFoldingHelmetClient`: `bone(..)` for the armour suits (hook in `SuperheroArmorRenderer`), `big(..)` for the
-  Hulkbuster I body (hook in `IronManHulkbusterRenderer.renderCubesOfBone`), sounds, the first-person view. f <= 0 draws nothing of its own.
+* **Drawing** `client/ironman/IronManFoldingHelmetClient`: `bone(..)` for the armour suits (hook in `SuperheroArmorRenderer`), the Hulkbuster I's dome is
+  `hulkbuster1/DomeFold` (v0.18.12), sounds, the first-person view. f <= 0 draws nothing of its own.
   While `IronManPlates` moves the helmet (a suit-up) it stands aside. A Hulkbuster V2 pilot's head is drawn at 1 / the suit's scale.
 * Offline viewer: `bash scratchpad/v01811/fold/view.sh mark_11 out.png 0.2,0.5,1 q,bq`; film harness: `scratchpad/v01811/fold/harness.js`.
 
@@ -6233,3 +6235,33 @@ For every suit made of plates with Sentry Mode. Nanotech suits and both Hulkbust
 * Your own arms are left alone while you hit or use something, and nothing turns or slows you in first person.
 
 **Films:** `docs/screenshots/v0.18.11/suit_steps/`. **Tests:** `IronManFrontEntryGameTests`, `IronManMidAirCatchGameTests`.
+
+## v0.18.12 -- the classic Hulkbuster I (user: "use the new hulkbuster model please I really like it")
+
+The body of `mark_8` is the first comic Hulkbuster (Iron Man #304): huge round shoulder pods, a closed dome with a gold face, a gold diamond on
+the breast. Only the looks changed: same suit id, items, saves, powers, numbers and keys. Hulkbuster V2 is untouched.
+
+**Sources:** `scratchpad/v01812/hb_classic/` (Node, no packages). `shape.js` / `model.js` are the body; the rest exports it.
+
+| Script | Writes |
+|---|---|
+| `export_body.js` | geo, skin, glowmask (512x512, 537 boxes, 2302 faces; faces nobody can see are left out) |
+| `make_damage.js` | the three damage atlases (nine tiers each) |
+| `export_clips.js` | all clips, fitted to the new limbs |
+| `export_workshop.js` | `hulkbuster_1/workshop.bin` + `hulkbuster_1_build` sheets (suit-up, take-off) |
+| `export_repair.js` | `hulkbuster_1/repair.bin` + `hulkbuster_1_repair` sheets |
+| `icons.js` | the four armour pieces' item icons |
+
+Checks that draw what was exported: `play_check.js`, `repair_check.js`, `fold.js`, `turn_check.js` (head against the pods), `clips_check.js`.
+
+* **Bones:** the old names, plus `pod_r/l` (shoulder pods, on the shoulders, so they follow the arms half way), `chest_front` and `waist_front`
+  (what the repair pod takes off; never keyed by a clip).
+* **Suit-up:** 163 ticks (8.15 s) until you are let go, the pod gone at 180. Plates to tick 104, the dome's shell 107, the face last 125, eyes 128.
+  Without a pod 62 ticks. Taking off is the same clip backwards at 2x. The pilot stands 1.02 blocks up, neck in the collar at 38.8 px.
+* **The dome on H:** `hulkbuster1/DomeFold`. The face slides up over the crown, the sides go round to the back, the shell tips over the nape and
+  shrinks to a hood. The lowest ring stays as a collar. The same timetable as the other folding helmets (`IronManFoldingHelmet`).
+* **Drawing:** `hulkbuster1/HulkbusterMesh` keeps every bone's faces worked out in the bone's own space, so a bone costs one matrix and not one per
+  box; the lights' pass only draws the faces with a lit texel. Worn, standing, first person, debris and replacement limbs all go through it. It is
+  cleared when the renderers are made anew (resource reload).
+* **Positions in Java** that follow the body: `HulkbusterLocators` (jets, palms, parts), `HulkbusterSocket`, `HulkbusterDebrisRenderer.CENTRE`,
+  `HulkbusterDisplay`, `IronManHulkbusterFirstPerson`, `HulkbusterClimb` (the back hatch is higher), `HulkbusterPlateSchedule.SUIT_CHEST_TOP`.

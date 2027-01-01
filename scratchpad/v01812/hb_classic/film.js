@@ -1,0 +1,12 @@
+// node film.js : once round and two punches, both skins side by side -> ../5_turn_and_punch.mp4 + _sheet.png. Eight helpers draw the frames
+require('os').setPriority(10);const fs=require('fs'),path=require('path'),cp=require('child_process'),OUT=path.join(__dirname,'..'),TMP=process.env.HBC_TMP||require('os').tmpdir(),FPS=30,TURN=6,P1=1.9,P2=1.9,N=Math.round((TURN+P1+P2)*FPS),W=640,H=720,J=+(process.env.JOBS||1);
+const file=j=>path.join(TMP,'hbc_film_'+j+'.rgb');
+if(process.argv[2]){const j=+process.argv[2]-1,{A,B}=require('./both.js'),R=A.R,sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},out=fs.openSync(file(j),'w'),fl=A.O.floor();
+ for(let i=Math.floor(j*N/J);i<Math.floor((j+1)*N/J);i++){const t=i/FPS,pose=t<TURN?A.P.stand(t):A.P.punch(t<TURN+P1?t-TURN:t-TURN-P1),yaw=t<TURN?-35+360*sm(t/TURN):-35-50*sm((t-TURN-P1+.25)/.5),o=R.image(W*2,H);
+  [A,B].forEach((S,k)=>{const im=R.shot(W,H,{yaw,pitch:8,scale:9.6,at:[0,27,-3]},[...S.R.suit(pose),...fl]);R.blit(o,im,k*W,0);R.text(o,k?'SKIN B':'SKIN A',k*W+W/2,18,3,undefined,1)});fs.writeSync(out,Buffer.from(o.px))}
+ fs.closeSync(out)}
+else{let left=J;for(let j=0;j<J;j++)cp.spawn(process.execPath,[__filename,String(j+1)],{stdio:'inherit'}).on('exit',c=>{if(c)process.exit(1);if(--left)return;
+ const R=require('./render.js'),mp=path.join(OUT,'5_turn_and_punch.mp4'),sz=W*2*H*3,ff=cp.spawn(R.FF,['-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',`${W*2}x${H}`,'-r',String(FPS),'-i','-','-pix_fmt','yuv420p','-threads','2','-c:v','libx264','-crf','17','-movflags','+faststart',mp],{stdio:['pipe','inherit','inherit']});
+ const pick=[0,1,2,3,4,5].map(k=>k*TURN*FPS/6).concat([.3,.5,.62,.72,1,1.35].map(x=>Math.round((TURN+x)*FPS)),[.3,.5,.62,.72,1,1.35].map(x=>Math.round((TURN+P1+x)*FPS))).map(Math.round),sh=R.image(480*6,270*3),all=Buffer.concat([...Array(J).keys()].map(j=>fs.readFileSync(file(j))));
+ pick.forEach((f,k)=>{const s=all.subarray(f*sz,(f+1)*sz),q={w:480,h:270,px:new Uint8Array(480*270*3)};for(let y=0;y<270;y++)for(let x=0;x<480;x++)for(let c=0;c<3;c++){const a=Math.floor(x*W*2/480),b=Math.floor(y*H/270);let v=0;for(let d=0;d<2;d++)for(let e=0;e<2;e++)v+=s[((b+d)*W*2+a+e)*3+c];q.px[(y*480+x)*3+c]=v/4}R.blit(sh,q,(k%6)*480,(k/6|0)*270)});
+ R.save(path.join(OUT,'5_turn_and_punch_sheet.png'),sh);ff.stdin.end(all);ff.on('exit',c=>{for(let j=0;j<J;j++)fs.unlinkSync(file(j));console.log('film',c,N/FPS+'s',all.length/sz+' frames',fs.statSync(mp).size>>10,'KB')})})}

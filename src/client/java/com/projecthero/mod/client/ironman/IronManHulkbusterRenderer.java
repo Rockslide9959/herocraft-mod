@@ -24,7 +24,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	public IronManHulkbusterRenderer(EntityRendererProvider.Context context) {
 		super(context, new IronManHulkbusterModel<>(), IronManHulkbusterAnimatable.INSTANCE);
 		this.shadowRadius = 1.0f;
-		addRenderLayer(new AutoGlowingGeoLayer<>(this));
+		addRenderLayer(new com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.Lights<>(this));
 		pilotWide = new net.minecraft.client.model.PlayerModel<>(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER), false);
 		pilotSlim = new net.minecraft.client.model.PlayerModel<>(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM), true);
 		addRenderLayer(new HulkbusterPartRender.Layer<>(this, this)); // v0.16.7 (user): each part at its own damage
@@ -36,6 +36,10 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	private boolean fpFrame;
 	/** The head bone's frame while its helmet is folded back, or null. */
 	private com.mojang.blaze3d.vertex.PoseStack.Pose pilotHeadAt;
+	/** v0.18.12: the head bone as drawn while its dome is folding, or null. */
+	private org.joml.Matrix4f foldAt;
+	/** Where the pilot's neck stands in the collar (model px), as the suit-up seats them. */
+	private static final float NECK_Y = 38.9f, NECK_Z = -1.35f;
 
 	/** v0.18.11: the chest as drawn this frame: a lost limb leaves a closed socket on it ({@link com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket}), never the pilot. */
 	private org.joml.Matrix4f chestAt;
@@ -54,16 +58,17 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			if (repair.owns(com.projecthero.mod.ironman.HulkbusterParts.HEAD) && "head".equals(bone.getName())) {
 				return;
 			}
-			if (repair.owns(com.projecthero.mod.ironman.HulkbusterParts.TORSO) && "chest".equals(bone.getName())) {
-				HulkbusterBuildClient.renderWithoutFront(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+			if (repair.owns(com.projecthero.mod.ironman.HulkbusterParts.TORSO) && bone.getName().endsWith("_front")) {
 				return;
 			}
 		}
 		if (plates == null || bone.isHidden()) {
-			if (currentEntity != null && (repair == null || repair.t() < 0f) && IronManFoldingHelmetClient.big(poseStack, bone, currentEntity, frameTick, buffer, packedLight, packedOverlay, colour)) {
-				return; // v0.18.11 (user): its helmet folds back behind the neck
+			if (currentEntity != null && (repair == null || repair.t() < 0f) && IronManFoldingHelmetClient.big(bone, currentEntity, frameTick)) {
+				return; // v0.18.11 (user): its helmet folds back behind the neck (drawn after the body)
 			}
-			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+			if (!bone.isHidden()) {
+				com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.draw(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+			}
 			return;
 		}
 		HulkbusterBuildClient.renderBone(plates, poseStack, bone, buffer, packedLight, packedOverlay, colour);
@@ -86,6 +91,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	}
 
 	public static void rebuild(EntityRendererProvider.Context context) {
+		com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.clear();
 		instance = new IronManHulkbusterRenderer(context);
 	}
 
@@ -124,6 +130,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 		poseStack.scale(1f / s, 1f / s, 1f / s);
 		chestAt = null;
 		pilotHeadAt = null;
+		foldAt = null;
 		try {
 			render(player, entityYaw, partialTick, poseStack, buffer, packedLight);
 			if (chestAt != null && lost != 0) {
@@ -131,6 +138,11 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			}
 			if (plates != null && plates.plug != null) {
 				com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.plug(plates.plug, plates.part, buffer, packedLight);
+			}
+			if (foldAt != null && chestAt != null) {
+				com.projecthero.mod.client.ironman.hulkbuster1.DomeFold.draw(foldAt, chestAt, IronManFoldingHelmetClient.fold(player, partialTick),
+						(HulkbusterPartRender.wrecked & 1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD) != 0 ? com.projecthero.mod.ironman.IronManDamageTiers.MAX_TIER
+								: partTiers == null ? 0 : partTiers[com.projecthero.mod.ironman.HulkbusterParts.HEAD], buffer, packedLight);
 			}
 			renderPilotHead(player, buffer, packedLight);
 			if (repair != null && chestAt != null) {
@@ -180,7 +192,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 		ps.scale(-0.9375f, -0.9375f, 0.9375f); // model space: y down, x mirrored; a player's own size, the neck where the build seats it
 		var vc = buffer.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucent(skin.texture()));
 		for (net.minecraft.client.model.geom.ModelPart part : new net.minecraft.client.model.geom.ModelPart[] { m.head, m.hat }) {
-			part.setPos(0f, -0.73f, 0f);
+			part.setPos(0f, 0f, 0f);
 			part.setRotation(0f, 0f, 0f);
 			part.visible = part != m.hat || IronManFoldingHelmetClient.hairFree(player);
 			part.render(ps, vc, light, net.minecraft.client.renderer.entity.LivingEntityRenderer.getOverlayCoords(player, 0f));
@@ -188,7 +200,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	}
 
 	/** The Hulkbuster's hips over its feet at scale 1 (blocks): the body turns about them flying. */
-	private static final float HIP_HEIGHT = 1.0f;
+	private static final float HIP_HEIGHT = 1.49f;
 
 	/** The baked model is shared with the Rocket Fist / first-person arms, which hide bones: show everything again. */
 	@Override
@@ -254,10 +266,12 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			if (part >= 0) {
 				HulkbusterLocators.capturePart(currentEntity, part, bone, poseStack, origin);
 			}
+			if ("head".equals(bone.getName()) && !bone.isHidden() && !fpFrame && plates == null && (repair == null || repair.t() < 0f) && IronManFoldingHelmetClient.open(currentEntity, frameTick)) {
+				foldAt = boneAt(poseStack, bone);
+			}
 			if ("head".equals(bone.getName()) && !fpFrame && plates == null && (repair == null || repair.t() < 0f) && IronManFoldingHelmetClient.bares(currentEntity, frameTick)) {
 				poseStack.pushPose();
-				software.bernie.geckolib.util.RenderUtil.translateMatrixToBone(poseStack, bone);
-				software.bernie.geckolib.util.RenderUtil.translateToPivotPoint(poseStack, bone);
+				poseStack.translate(0f, NECK_Y / 16f, NECK_Z / 16f);
 				software.bernie.geckolib.util.RenderUtil.rotateMatrixAroundBone(poseStack, bone);
 				pilotHeadAt = poseStack.last().copy();
 				poseStack.popPose();

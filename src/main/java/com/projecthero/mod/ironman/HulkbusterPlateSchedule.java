@@ -13,15 +13,15 @@ public final class HulkbusterPlateSchedule {
 	 * {@link #PILOT_LIFT} alone. (Was 1.3; kept as a constant so the build, the climb and the camera share it.)
 	 */
 	public static final float PILOT_SCALE = 1.0f;
-	/** Top of the Hulkbuster's torso (blocks above its feet): the chest bone's outer shell tops out at 36.6 model px. */
-	public static final float SUIT_CHEST_TOP = 36.6f / 16f;
+	/** Where the pilot's neck stands in the Hulkbuster's collar (blocks above its feet): 38.8 model px, as its suit-up seats them. */
+	public static final float SUIT_CHEST_TOP = 38.8f / 16f;
 	/** The player's neck (top of the body box) above their feet at scale 1 (blocks): 1.501 model units x the player renderer's 0.9375. */
 	public static final float PILOT_NECK = 1.501f * 0.9375f;
 	/**
 	 * v0.17.7 round 9 (user: "match up the top of the torso with the top of the hulkbuster torso so that the players head is coming out
 	 * of the top of the torso"): how high (blocks) the pilot is held up inside the suit during the build -- so the scaled pilot's neck
 	 * sits on the top of the suit's torso ({@link #SUIT_CHEST_TOP}, a hair above so the head's underside never fights the chest's cap).
-	 * 0.885: feet 0.89, hips 1.59 (the suit's chest 1.09-2.29), neck 2.293, head top 2.76 (inside the 2.22-3.03 helmet), eyes 2.51.
+	 * v0.18.12, the classic body: feet 1.02, hips 1.73, neck 2.43, eyes 2.65, head top 2.90 (inside the dome, 2.28-3.09).
 	 */
 	public static final float PILOT_LIFT = SUIT_CHEST_TOP + 0.005f - PILOT_NECK * PILOT_SCALE;
 	// ======================================================================== v0.17.7 (user-approved moveset): one part replaced

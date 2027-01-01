@@ -28,7 +28,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public final class IronManHulkbusterFirstPerson {
 	private static final Arms ARMS = new Arms();
 	/** v0.16.7 (user): "they're slimmer than the old ones" -- the first-person gauntlets drawn this much bigger. */
-	public static final float FIST_SCALE = 1.4f;
+	public static final float FIST_SCALE = 0.92f; // v0.18.12: the classic gauntlets are that big themselves
 	private static Renderer renderer;
 
 	private IronManHulkbusterFirstPerson() {
@@ -149,7 +149,7 @@ public final class IronManHulkbusterFirstPerson {
 
 		Renderer() {
 			super(new IronManHulkbusterModel<>());
-			addRenderLayer(new AutoGlowingGeoLayer<>(this));
+			addRenderLayer(new com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.Lights<>(this));
 		}
 
 		@Override
@@ -163,10 +163,18 @@ public final class IronManHulkbusterFirstPerson {
 			for (GeoBone bone : model.topLevelBones()) {
 				showOnly(bone, side ? "forearm_r" : "forearm_l", side ? "hand_r" : "hand_l");
 			}
-			// centre the forearm + fist (v0.16.7 player-model rig: x 6..12 px, y 18..27 px) on the origin (drawArm has already laid it along the view)
-			float cx = (side ? -9f : 9f) / 16f;
+			// centre the forearm + fist (v0.18.12: x 8..17 px, y 12..31 px) on the origin (drawArm has already laid it along the view)
+			float cx = (side ? -12.2f : 12.2f) / 16f;
 			model.getBone(side ? "hand_r" : "hand_l").ifPresent(h -> h.updateScale(1f - 0.12f * fist, 1f - 0.32f * fist, 1f - 0.12f * fist)); // v0.18.11
-			poseStack.translate(cx, -22.5f / 16f, 0f); // GeckoLib mirrors bedrock X, so the right forearm sits at +cx
+			poseStack.translate(cx, -21.2f / 16f, 0f); // GeckoLib mirrors bedrock X, so the right forearm sits at +cx
+		}
+
+		/** v0.18.12: every box of a bone in one go. */
+		@Override
+		public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+			if (!bone.isHidden()) {
+				com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.draw(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+			}
 		}
 
 		private static void showOnly(GeoBone bone, String a, String b) {
