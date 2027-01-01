@@ -190,24 +190,32 @@ Systems:
 | H key | `network/HulkActionPayload` + `ProjectHeroModClient#handlePowerSelect` |
 | Guns refused | `ModNetworking` firearm-fire receiver |
 | HUD | `client/gui/HulkHud` -- R / G / X cooldown boxes + C Sprint Smash state, leap charge hairline, rage bar in Thor's meter spot |
-| Model | `client/hulk/HulkAnimatable` (GeoReplacedEntity), `HulkModel`, `HulkRenderer`, `client/mixin/PlayerRendererHulkMixin`; first-person arm skin in `PlayerRendererFleshHandMixin` |
-| Assets | `geo/hulk.geo.json`, `animations/hulk.animation.json`, `textures/entity/hulk.png` -- `scratchpad/gen_hulk.js` from `3d minecraft models/hulk/hulk.bbmodel` |
+| Model | `client/hulk/HulkAnimatable` (GeoReplacedEntity), `HulkModel`, `HulkRenderer`, `client/mixin/PlayerRendererHulkMixin`; first-person arm (his own model) in `PlayerRendererFleshHandMixin` + `HulkRenderer.renderArm` |
+| Assets | `geo/hulk.geo.json`, `animations/hulk.animation.json`, `textures/entity/hulk.png` -- v0.18.12: `scratchpad/hulk_revamp_v01812/` (see "The body") |
 | Items / block | `hulk/item/HulkItems` (`gamma_serum`, `gamma_reactor`), `hulk/item/GammaSerumItem`, `hulk/block/GammaReactorBlock`; textures `scratchpad/gen_gamma.js` |
 | Structure | `hulk/worldgen/GammaLabStructure` + `GammaLabPiece`; `worldgen/structure(_set)/gamma_lab.json`; loot `chests/gamma_lab.json` (always one serum) |
 | Commands | `command/HulkCommand` -- `/hulk grant|revoke|setrage` (op 2, kept as testing helpers); `/projecthero power grant hulk` |
 | Tests | `gametest/HulkGameTests` (18) |
 
-## Replacing the model in Blockbench
+## The body (v0.18.12)
 
-Keep these names and the files drop straight in (re-run nothing):
+162 boxes, 512x512 sheet, per-face UVs. Source: `scratchpad/hulk_revamp_v01812/body/hulk_v3.bbmodel` + `hulk_v3.png`. Run in this order:
 
-- **Geometry** `geo/hulk.geo.json`, identifier `geometry.hulk`, 64x64 texture. Bones: `root` > `body` > `head`,
-  `right_arm`, `left_arm`; `root` > `right_leg`, `left_leg`. Player-sized -- the 1.8x comes from the scale attribute.
-  `head` is turned to the look direction on top of the animation.
-- **Animations** `animations/hulk.animation.json`: `animation.hulk.idle` (loop), `walk` (loop), `run` (loop, while
-  sprinting), `clap` (Thunderclap; impact at 0.3 s), `smash` (Ground Smash; impact at 0.5 s), `leap_charge` (hold),
-  `leap` (hold, in the air), `transform` (1.5 s), `punch` (melee swing, right arm only -- layered over the rest).
-- **Texture** `textures/entity/hulk.png`.
+1. `gen_body.js`: writes `geo/hulk.geo.json` and `textures/entity/hulk.png`. The gladiator gear is taken from
+   `body/hulk_geo_before_v01812.json` and fitted to this body (its texture is unchanged), so `gen_hulk.js` and
+   `gen_hulk_gladiator_v0153.js` must not be run any more.
+2. `gen_lift.js`: adds a `lift` position track to every clip in `animations/hulk.animation.json`. The new legs and feet are
+   longer, so without it the old clips push his feet into the ground. `lift` is a bone above `root`; nothing else uses it.
+   Run it again after changing a clip.
+3. `gen_textures.js <preview.png>`: `hulk_world_breaker_veins.png` (veins on this body) and `hulk_skin.png` (64x64 player
+   layout in his greens, used only for Banner's skin turning green, `HulkMorphSkin`).
+
+`geo_view.js`, `clips_sheet.js` and `ground.js` draw and measure the finished files without the game.
+
+- Bones: `lift` > `root` > `body` > `head`, `right_arm` > `right_forearm` > `right_hand` (and left); `root` > `right_leg` >
+  `right_shin` > `right_foot` (and left). 32 px tall; the size comes from the scale attribute.
+- First person draws his own upper arm, forearm and fist in the pose vanilla's arm would have.
+- A rider sits further back and a held mob higher, because his back is deeper and his arms are longer.
 
 ## Rules
 

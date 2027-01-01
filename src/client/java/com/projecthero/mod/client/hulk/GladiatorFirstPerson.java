@@ -96,7 +96,7 @@ public final class GladiatorFirstPerson {
 		pose.pushPose();
 		// to the middle of the fist, in the arm's own frame
 		arm.translateAndRotate(pose);
-		pose.translate(-f * 1.0f / 16.0f, 9.5f / 16.0f, 0.0f);
+		pose.translate(-f * 1.25f / 16.0f, 9.3f / 16.0f, -1.3f / 16.0f); // v0.18.12: the fist of his own arm (HulkRenderer.renderArm)
 		// take the arm's own (tiny) rest rotation and vanilla's fixed first-person arm rotation back off, so what is left
 		// is a view-space orientation that still turns with the swing (renderPlayerArm's swing rotations sit between its
 		// 45-degree yaw and this fixed chain): Ry(45f) . swing . C . L = D at rest  =>  L = C^-1 . Ry(-45f) . D
