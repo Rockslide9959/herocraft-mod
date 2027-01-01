@@ -96,6 +96,8 @@ public final class HudFlyIn {
 	/** The same suit on again within this many ticks: the whole thing this much faster. */
 	private static final int AGAIN = 1200;
 	private static final float QUICK = 2.6f;
+	/** Dark for no longer than this (the faceplate flicked open and shut): it is simply there again, nothing plays. */
+	private static final int FLICK = 40;
 	/** A new body in the world (login, respawn, another dimension): what it wears by then was on already. */
 	private static final int SETTLE = 40;
 	/** At most this long the HUD waits for a helmet to shut. */
@@ -232,10 +234,10 @@ public final class HudFlyIn {
 			armed = false;
 			waited = 0;
 			if (!open) {
-				age = 0;
+				Integer last = LIT.get(suit);
+				age = suit.equals(back) && last != null && ticks - last <= FLICK ? -1 : 0;
 				from = film ? DARK : 0f; // the film's own faceplate has shut over the eyes already
-				Integer lit = LIT.get(suit);
-				rate = suit.equals(back) || lit != null && ticks - lit < AGAIN ? QUICK : 1f;
+				rate = suit.equals(back) || last != null && ticks - last < AGAIN ? QUICK : 1f;
 				back = null;
 			}
 			film = false;

@@ -160,8 +160,18 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		at(t + 776, () -> shot(mc, "hb_2_no_head"));
 		at(t + 780, () -> server(mc, p -> com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), 0, 0)));
 		at(t + 830, () -> who(mc, "hulkbuster, new head"));
+		at(t + 840, () -> server(mc, p -> dress(p, "mark_9")));
+		at(t + 929, () -> System.out.println("[HARNESS] quick flick: no fly-in may start from here"));
+		tapKey(mc, t + 930, KH, 3);
+		at(t + 936, () -> who(mc, "flick, open"));
+		tapKey(mc, t + 942, KH, 3);
+		for (int i : new int[] { 955, 965, 975 }) {
+			at(t + i, () -> who(mc, "flick, shut " + i));
+		}
+		at(t + 976, () -> shot(mc, "flick_back"));
+		at(t + 977, () -> System.out.println("[HARNESS] quick flick: end"));
 		at(t + 831, () -> shot(mc, "hb_3_new_head"));
-		return t + 840;
+		return t + 980;
 	}
 
 	private static int tgPages(Minecraft mc, int t) {

@@ -43,7 +43,7 @@ public final class IronManFaceplate {
 				&& IronManFoldingHelmet.folds(helm.armorSetId());
 	}
 
-	/** v0.18.12: does a lifted faceplate turn the display off like a helmet that is gone? One switch for the HUD, the outlines and the lock-on. */
+	/** v0.18.12 (user: "Yes, hide them"): does a lifted faceplate turn the display off like a helmet that is gone? One switch for the HUD, the outlines and the lock-on. */
 	public static final boolean OPEN_FACEPLATE_HIDES_DISPLAY = true;
 
 	/**
