@@ -1,5 +1,6 @@
 #!/bin/bash
 # One self-driving client with the named parts: bash scratchpad/v01812/iron_hud/film.sh <out dir> <parts>   (from the worktree root)
+mkdir -p "$1"
 H=scratchpad/v01812/iron_hud
 node $H/harness.js install "$1" "$2" || exit 1
 node scratchpad/low_graphics_options.js run/options.txt
