@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const FF = 'C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe', [out, half, ...dirs] = process.argv.slice(2), T = out + '_' + half + '_tmp';
 fs.mkdirSync(T, { recursive: true }); fs.copyFileSync('C:/Windows/Fonts/segoeuib.ttf', T + '/f.ttf');
-const MARK = { mark_vii: 'Mark VII', mark_11: 'Mark XI', mark_12: 'Mark XII', mark_14: 'Mark XIV', mark_9: 'Mark IX', mark_6: 'Mark VI', mark_2: 'Mark II' };
+const MARK = { mark_2: "Mark VI", mark_6: "Mark VII", mark_vii: "Mark VIII", mark_9: "Mark IX", mark_11: "Mark XI", mark_12: "Mark XII", mark_14: "Mark XIII", mark_15: "Mark XIV", mark_16: "Mark XVI" };
 const run = a => new Promise((r, j) => cp.execFile(FF, ['-nostdin', '-y', '-v', 'error', ...a], { cwd: T, maxBuffer: 1e8 }, (e, o, s) => e ? j(new Error(s || e)) : r()));
 const jobs = dirs.flatMap(d => fs.readdirSync(d).filter(n => /_1$/.test(n)).map(n => [path.resolve(d), n.slice(0, -2)]));
 const n = p => fs.existsSync(p) ? fs.readdirSync(p).length : 0;
@@ -11,7 +11,7 @@ const parts = half === 'on' ? [[1, 0, 1, 0], [2, 0, 1, 0], [3, 0, 0.6, 0], [2, 0
 (async () => {
 	const list = [], rows = [], work = [];
 	jobs.forEach(([d, j], i) => {
-		const [, kind, mark] = j.match(/^\d+_(.+)_(mark_.+)$/), name = kind.replace('wolf', 'dog').replace('_', ' ').replace(/^./, c => c.toUpperCase());
+		const [, kind, mark] = j.match(/^\d+_(.+)_(mark_.+)$/), name = kind.replace('wolf', 'dog').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 		const mr = fs.existsSync(path.join(d, 'parts.txt')) && fs.readFileSync(path.join(d, 'parts.txt'), 'utf8').includes(kind);
 		parts.forEach(([st, a, z, slow], q) => {
 			const p = path.join(d, j + '_' + st, 'screenshots').replace(/\\/g, '/'), all = n(p), from = Math.floor(all * a), count = Math.max(2, Math.floor(all * z) - from), f = `s${i}_${q}`;

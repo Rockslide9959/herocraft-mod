@@ -163,6 +163,22 @@ public final class SentrySend {
 		return suitId != null && EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId) && !EraThree.HULKBUSTER.equals(suitId); // (twice their size)
 	}
 
+	/** v0.18.12: {@code suitId} stays where it is, and a line says why: a Hulkbuster is too big, the rest have no Sentry Mode. */
+	static void refuse(ServerPlayer owner, String suitId, LivingEntity to) {
+		boolean big = EraThree.HULKBUSTER.equals(suitId) || com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId);
+		SentryLend.say(owner, ChatFormatting.RED, to == null || to instanceof ServerPlayer ? "wrong_suit" : big ? "pet_big" : "pet_no_sentry", EraThreeCall.name(suitId));
+	}
+
+	/** One of theirs standing here that can never be sent (a Hulkbuster), or null. */
+	private static String unfit(ServerPlayer owner) {
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(owner.server).ownedBy(owner.getUUID())) {
+			if (!kind(e.suitId()) && e.dimension() == owner.level().dimension()) {
+				return e.suitId();
+			}
+		}
+		return null;
+	}
+
 	/** The held key went off. True when a suit is on its way (or its land is being asked for); a line has said why otherwise. */
 	public static boolean send(ServerPlayer owner, LivingEntity to) {
 		if (!TonyStark.hasPower(owner)) {
@@ -171,7 +187,7 @@ public final class SentrySend {
 		if (IronManArmor.wearingAnyIronMan(owner)) { // v0.18.11 (user): it only ever leaves you for somebody
 			String worn = IronManArmor.wornSuitId(owner);
 			if (worn != null && !kind(worn)) {
-				SentryLend.say(owner, ChatFormatting.RED, "wrong_suit", EraThreeCall.name(worn));
+				refuse(owner, worn, to);
 				return false;
 			}
 			if (to == null) {
@@ -197,7 +213,12 @@ public final class SentrySend {
 		Pending p = new Pending(to.getUUID());
 		p.tried.addAll(stuck(owner, to));
 		if (!next(owner, to, p)) {
-			SentryLend.say(owner, ChatFormatting.RED, "no_suit");
+			String big = unfit(owner);
+			if (big != null) {
+				refuse(owner, big, to);
+			} else {
+				SentryLend.say(owner, ChatFormatting.RED, "no_suit");
+			}
 			return false;
 		}
 		return true;
@@ -236,7 +257,7 @@ public final class SentrySend {
 			return false;
 		}
 		if (!kind(suitId)) {
-			SentryLend.say(owner, ChatFormatting.RED, "wrong_suit", EraThreeCall.name(suitId));
+			refuse(owner, suitId, to);
 			return false;
 		}
 		if (IronManSuitUpManager.inTransition(owner)) {

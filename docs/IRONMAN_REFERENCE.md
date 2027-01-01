@@ -5543,7 +5543,7 @@ pets"). `PetBody` says which animals, whose they are (`mine`) and how big they a
 suit stands). Everything the dog does, they do, through the same `SentryPet`.
 - In: wolf, cat, parrot, horse, donkey, mule, llama, trader llama (tamed); fox (trusts you); ocelot (trusts, and you fed it last); allay (carries for
   you); camel, skeleton and zombie horse (you rode it last); axolotl (you fed it last). The last two rules are the `PET_KEEPER` attachment, which stays
-  as it is while the animal is in a suit. Out: babies, wild animals and fish, pigs and striders (nobody's), golems, villagers, and everything of the
+  as it is while the animal is in a suit. Young ones too since v0.18.12 (below). Out: wild animals and fish, pigs and striders (nobody's), golems, villagers, and everything of the
   mod's own (only the exact vanilla types count): summons, illusions, quest animals, Zords, vehicles.
 - Plates: `node scratchpad/v01811/make_pet_armor.js` writes `PetArmorPlates` and `textures/entity/ironman_pets/<body>/<suit>.png` from the table per
   body in `petarmor/tables.js`; `petarmor/preview.js` draws them on the vanilla model without the game. Same 22 parts and clock as the dog's.
@@ -5551,6 +5551,24 @@ suit stands). Everything the dog does, they do, through the same `SentryPet`.
   the camel's hump leave them in sight.
 - A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
   doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
+
+**Which suits, and how each looks** (v0.18.12, user: "the newer iron man armours dont seem to have models for the pets when the armour gets put on them"):
+
+| Suit | On a pet |
+|---|---|
+| Mk I to V | no: no Sentry Mode |
+| Mk VI, VII, VIII, IX, XI, XII, XIII, XIV | yes, painted in v0.18.11 |
+| Mk XVI Extremis | yes; **had no textures at all until v0.18.12** (it was made sendable after the pets were painted) |
+| Hulkbuster V1 and V2 (Mk XV) | no: too big |
+| Mk XVII to XX | no: nanotech, no Sentry Mode |
+
+- `SentrySend.kind` is the rule. A suit that may not go stays where it is and `SentrySend.refuse` says why (`lend.pet_big`, `lend.pet_no_sentry`), also on
+  sneak + right-click and when a Hulkbuster is the only suit standing there. The pet still sits down or gets up on that click.
+- **A new suit:** add it to `IDS` and `CLEAN` in `scratchpad/v01811/petarmor/skin.js`, then run `make_pet_armor.js` and `make_wolf_armor.js`.
+  `IronManPetLookGameTests.everySuitHasALookOnEveryPet` fails with a list of what is missing. Until then `PetLooks` (client) makes clean plates out of the
+  suit's own skin (`PetPlainPaint`: its two main colours, its eye and reactor light, no battle damage) laid out by `plan.png`, which the scripts write for each body.
+- **Young ones:** the vanilla models shrink a baby's body and head by different amounts; `PetArmorRig.young` does the same to the plates and `PetBody.young`
+  to the sums (emitters, where parts fly to). A foal has longer legs of its own. They grow up in the suit.
 
 **Nothing hurts it** (`PetGuard`, user: "they shouldnt take damage at all all damaage gets done to the armour integrity"). Every source, falls, drowning,
 poison and the world border included, comes off integrity 1:1 and the pet gets 0, also of the hit that breaks the suit. After a broken suit
@@ -5586,7 +5604,7 @@ camel, saddled, the suit all on, the suit's owner in the saddle.
 
 **In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
 suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
-order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can be sent can go this way.
+order (`MicroRepeaterCall.nextPart`) as a called suit. Every suit that can be sent can go this way.
 - Only a show: the four stacks stay in the suit's entity, which waits unseen at its place (`STEP_PARTS` / `STEP_PARTS_BACK`). If the friend or dog
   dies, leaves or changes dimension, or the owner leaves or calls it back, it pulls itself together where most of it is and flies home whole.
 - Synced: `LENT_PARTS` (a `MicroRepeaterCall.State`) on whoever the parts fly to; `LENT_LEAVING` (whom they fly to) on whoever they come off. Client
@@ -5597,7 +5615,7 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
 - A dog or any other pet (`LentPartsClient`): `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
-**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`, `IronManAugmentGameTests`. **Pictures and films:**
+**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`, `IronManPetLookGameTests`, `IronManAugmentGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)

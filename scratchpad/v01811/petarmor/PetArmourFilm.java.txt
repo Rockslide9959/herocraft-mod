@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: above (only the going on, from above; kind+ride, +sit, +low = a roof, +back = called back half way, +gone = the animal goes half way, +ai = it may walk about, +bumpy), climb (only the climb off; kind+ride = somebody rides it and holds forward and jump, +sit, +quick = tap H, +bumpy = uneven ground), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: above (only the going on, from above; kind may be baby_wolf and so on, for looks also fox=mark_12 (only that suit); kind+ride, +sit, +low = a roof, +back = called back half way, +gone = the animal goes half way, +ai = it may walk about, +bumpy), climb (only the climb off; kind+ride = somebody rides it and holds forward and jump, +sit, +quick = tap H, +bumpy = uneven ground), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -121,7 +121,8 @@ public final class PetArmourFilm implements ClientModInitializer {
 		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
 	}
 
-	private static LivingEntity pet(ServerPlayer p, String kind, double x, double z, boolean ai) {
+	private static LivingEntity pet(ServerPlayer p, String named, double x, double z, boolean ai) {
+		String kind = named.replace("baby_", "");
 		LivingEntity e = (LivingEntity) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(kind)).create(p.serverLevel());
 		Vec3 at = b(x, 0, z);
 		e.moveTo(at.x, at.y, at.z, 0f, 0f);
@@ -161,6 +162,9 @@ public final class PetArmourFilm implements ClientModInitializer {
 		if (e instanceof net.minecraft.world.entity.animal.axolotl.Axolotl || e instanceof net.minecraft.world.entity.animal.Ocelot) {
 			e.setAttached(com.projecthero.mod.attachment.ModAttachments.PET_KEEPER, p.getUUID());
 		}
+		if (!kind.equals(named)) {
+			((Mob) e).setBaby(true);
+		}
 		if (e instanceof Mob m) {
 			m.setNoAi(!ai);
 			m.setPersistenceRequired();
@@ -198,11 +202,14 @@ public final class PetArmourFilm implements ClientModInitializer {
 
 	/** Every kind in every suit: front, side, back, three quarters, and its own pose from two sides. */
 	private static void looks() {
+		Minecraft.getInstance().options.renderDistance().set(8);
+		Minecraft.getInstance().options.simulationDistance().set(8);
 		int n = 0;
-		for (String k : kinds) {
-			for (String s : suits) {
+		for (String k0 : kinds) {
+			for (String s0 : k0.contains("=") ? new String[] { k0 } : suits) {
+				String k = k0.replaceAll("=.*", ""), s = s0.replaceAll(".*=", "");
 				int i = n++;
-				double x = (i % 4) * 8 - 12, z = -10 - (i / 4) * 9;
+				double x = (i % 6) * 8 - 20, z = -2 - (i / 6) * 9;
 				at(2 + i * 2, () -> server(p -> {
 					LivingEntity e = pet(p, k, x, z, false);
 					PETS.put(k + "_" + s, e);
@@ -212,13 +219,16 @@ public final class PetArmourFilm implements ClientModInitializer {
 		}
 		int t = 190;
 		n = 0;
-		for (String k : kinds) {
-			for (String s : suits) {
+		for (String k0 : kinds) {
+			for (String s0 : k0.contains("=") ? new String[] { k0 } : suits) {
+				String k = k0.replaceAll("=.*", ""), s = s0.replaceAll(".*=", "");
 				int i = n++;
-				double x = (i % 4) * 8 - 12, z = -10 - (i / 4) * 9;
+				double x = (i % 6) * 8 - 20, z = -2 - (i / 6) * 9;
 				double[] v = switch (k) { // how far off, how high its middle is
 					case "horse", "donkey", "mule", "skeleton_horse", "zombie_horse" -> new double[] { 3.6, 1.0 };
 					case "camel" -> new double[] { 4.6, 1.3 };
+					case "baby_horse", "baby_donkey", "baby_mule", "baby_camel", "baby_llama" -> new double[] { 2.4, 0.65 };
+					case "baby_wolf", "baby_cat", "baby_fox", "baby_axolotl", "baby_ocelot" -> new double[] { 1.6, 0.3 };
 					case "llama", "trader_llama" -> new double[] { 3.2, 0.95 };
 					case "parrot", "allay" -> new double[] { 1.25, 0.35 };
 					default -> new double[] { 1.7, 0.4 };
