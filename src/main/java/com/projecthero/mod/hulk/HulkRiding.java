@@ -45,11 +45,11 @@ public final class HulkRiding {
 
 	/**
 	 * Where a rider sits on the Hulk: high on his back, just behind his shoulders. v0.15.21: turned with his body -- the
-	 * offset used to be returned unrotated, so the rider hung off a fixed world side (only "behind" while he faced south).
+	 * (v0.18.12: further back and a little higher, his new back is deeper) offset used to be returned unrotated, so the rider hung off a fixed world side (only "behind" while he faced south).
 	 */
 	public static Vec3 seat(Entity hulk, EntityDimensions dims) {
 		float yaw = hulk instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : hulk.getYRot();
-		return new Vec3(0.0, dims.height() * 0.62, -dims.width() * 0.42).yRot(-yaw * net.minecraft.util.Mth.DEG_TO_RAD);
+		return new Vec3(0.0, dims.height() * 0.66, -dims.width() * 0.68).yRot(-yaw * net.minecraft.util.Mth.DEG_TO_RAD);
 	}
 
 	/** v0.15.21: the player riding this Hulk's back, or null. Client-safe (passengers are synced). */

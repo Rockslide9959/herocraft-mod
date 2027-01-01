@@ -24,8 +24,8 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.16.4: the Hulk green spreading through Banner's own skin, texel by texel (the {@code MaxSteelNano} /
- * {@code SymbiotePetSkin} technique). The Hulk model uses the standard 64x64 player-skin layout, so the target of every
- * Banner texel is simply the Hulk texture's texel at the same place (slim arms remapped onto the wide ones) -- when the green
+ * {@code SymbiotePetSkin} technique). {@code hulk_skin.png} is the Hulk's look on the standard 64x64 player-skin layout (v0.18.12:
+ * the Hulk's own body has a 512x512 sheet of its own), so the target of every Banner texel is simply its texel at the same place (slim arms remapped onto the wide ones) -- when the green
  * has covered him, Banner IS wearing the Hulk's skin, and the GeckoLib Hulk can replace him without a seam.
  *
  * <p>The order the texels turn in ({@link Layout#order}) is a distance field along the body from the sternum: every texel of
@@ -54,7 +54,7 @@ public final class HulkMorphSkin {
 	/** Retry a skin that was not readable yet (still downloading) after this many ticks. */
 	private static final long RETRY_TICKS = 40L;
 
-	private static final ResourceLocation HULK_TEXTURE = ProjectHeroMod.id("textures/entity/hulk.png");
+	private static final ResourceLocation HULK_TEXTURE = ProjectHeroMod.id("textures/entity/hulk_skin.png");
 	/** NativeImage is ABGR. */
 	private static final int VEIN_ABGR = abgr(34, 74, 28);
 	private static final int EDGE_ABGR = abgr(52, 92, 36);

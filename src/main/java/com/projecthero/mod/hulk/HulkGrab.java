@@ -679,10 +679,10 @@ public final class HulkGrab {
 		return null;
 	}
 
-	/** Where a held thing sits: above his head, a little forward. */
+	/** Where a held thing sits: on his raised fists (v0.18.12: his arms are longer, so higher), a little forward. */
 	private static Vec3 holdPoint(ServerPlayer player, Entity held) {
 		Vec3 fwd = HulkAbilities.flatLook(player);
-		return player.position().add(fwd.scale(0.3)).add(0, player.getBbHeight() + 0.35, 0);
+		return player.position().add(fwd.scale(0.3)).add(0, player.getBbHeight() * 1.17, 0);
 	}
 
 	// ---------------------------------------------------------------- tick

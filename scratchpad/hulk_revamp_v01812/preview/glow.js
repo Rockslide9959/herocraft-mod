@@ -35,4 +35,4 @@ function sheets(){const A=R.atlas(),out=[0,1].map(()=>new Uint8Array(A.W*A.H*4))
 let SH;const strength=(rage,pulse=0)=>{const f=cl((rage-60)/40),p=1+.08*pulse*f;return[f*.86*p,cl((rage-72)/28)*.8*p]};
 // one sheet for the renderer: B under A
 function at(rage,pulse){SH=SH||sheets();const [a,b]=strength(rage,pulse);if(a<=0)return null;const o=new Uint8Array(SH[0].length);for(let i=0;i<o.length;i+=4){const x=SH[0][i+3]/255*a,y=SH[1][i+3]/255*b,t=x+y*(1-x);if(!t)continue;for(let k=0;k<3;k++)o[i+k]=(SH[0][i+k]*x+SH[1][i+k]*y*(1-x))/t;o[i+3]=Math.round(Math.min(1,t)*255)}return o}
-module.exports={at,strength,sheets};
+module.exports={at,strength,sheets,seg,vein};

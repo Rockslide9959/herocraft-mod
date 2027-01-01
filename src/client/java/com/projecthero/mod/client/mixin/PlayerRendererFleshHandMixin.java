@@ -6,9 +6,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.client.hulk.HulkRenderer;
+import com.projecthero.mod.client.hulk.HulkWorldBreakerLayer;
 import com.projecthero.mod.client.wolverine.WolverineFlesh;
 
 import net.minecraft.client.Minecraft;
@@ -29,7 +35,7 @@ import net.minecraft.resources.ResourceLocation;
 @Mixin(PlayerRenderer.class)
 public abstract class PlayerRendererFleshHandMixin {
 	private static final ResourceLocation FLESH = ProjectHeroMod.id("textures/entity/wolverine_flesh.png");
-	private static final ResourceLocation HULK = ProjectHeroMod.id("textures/entity/hulk.png");
+	private static final ResourceLocation HULK = ProjectHeroMod.id("textures/entity/hulk_skin.png");
 
 	@Redirect(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;getSkin()Lnet/minecraft/client/resources/PlayerSkin;"))
@@ -51,6 +57,24 @@ public abstract class PlayerRendererFleshHandMixin {
 			return new PlayerSkin(FLESH, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
 		}
 		return skin;
+	}
+
+	/** v0.18.12: once he is the Hulk, vanilla's arm and sleeve are not drawn; his own big arm is, in the same pose. */
+	@WrapOperation(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V"))
+	private void projecthero$hulkArm(ModelPart part, PoseStack pose, VertexConsumer vertices, int light, int overlay, Operation<Void> original,
+			@Local(argsOnly = true) MultiBufferSource buffers, @Local(argsOnly = true) AbstractClientPlayer player,
+			@Local(argsOnly = true, ordinal = 0) ModelPart arm) {
+		HulkRenderer hulk = HulkRenderer.get();
+		if (hulk == null || !com.projecthero.mod.hulk.Hulk.hasPower(player) || !com.projecthero.mod.client.hulk.HulkMorph.hulkShown(player,
+				Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))) {
+			original.call(part, pose, vertices, light, overlay);
+			return;
+		}
+		if (part == arm) {
+			boolean right = arm == ((PlayerRenderer) (Object) this).getModel().rightArm;
+			hulk.renderArm(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(HulkWorldBreakerLayer.SKIN)), light, 0xFFFFFFFF, arm, right);
+		}
 	}
 
 	@Inject(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",

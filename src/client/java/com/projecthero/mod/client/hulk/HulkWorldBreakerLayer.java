@@ -23,7 +23,7 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
  * Hulk's own animated model (so they follow every animation and his 10-block scale for free):
  * <ol>
  *   <li>the veins ({@code textures/entity/hulk_world_breaker_veins.png}, made by
- *       {@code scratchpad/gen_hulk_world_breaker_veins_v0164.js} on hulk.png's UV layout, only over his green skin), drawn
+ *       {@code scratchpad/hulk_revamp_v01812/gen_textures.js} on hulk.png's UV layout, only over his green skin), drawn
  *       additive and full-bright, throbbing with a heartbeat;</li>
  *   <li>a deep green glow: his own skin again, additive, tinted dark green and pulsing slowly.</li>
  * </ol>

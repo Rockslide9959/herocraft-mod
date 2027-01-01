@@ -35,6 +35,12 @@ public class HulkRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer
 	 */
 	public static final float MODEL_FIT = 0.9f;
 
+	/** Model px from the middle of his chest to his shoulder joint. */
+	private static final float SHOULDER = 7.3f;
+	/** First person: the whole arm's size, so that his fist lands where vanilla's hand is. */
+	private static final float ARM_FIT = 0.66f;
+	private static final String[][] ARM_BONES = { { "left_arm", "left_forearm", "left_hand" }, { "right_arm", "right_forearm", "right_hand" } };
+
 	/** Rendering only to advance the animation (nothing drawn). Rendering is single-threaded. */
 	private boolean ghost;
 	/** The morph swell of the draw in progress ({@link HulkMorph#bulge}), or null for none. */
@@ -71,6 +77,32 @@ public class HulkRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer
 
 	public static HulkRenderer get() {
 		return instance;
+	}
+
+	/**
+	 * v0.18.12, first person: his own arm (upper arm, forearm and fist of the third-person model, standing still) in place of
+	 * vanilla's. {@code arm} holds the pose vanilla's arm would be drawn with, so every swing and clip moves this one too.
+	 */
+	public void renderArm(PoseStack pose, VertexConsumer buffer, int light, int colour, net.minecraft.client.model.geom.ModelPart arm, boolean right) {
+		software.bernie.geckolib.cache.object.BakedGeoModel model = getGeoModel().getBakedModel(getGeoModel().getModelResource(HulkAnimatable.INSTANCE));
+		String[] names = ARM_BONES[right ? 1 : 0];
+		GeoBone shoulder = model.getBone(names[0]).orElse(null);
+		if (shoulder == null) {
+			return;
+		}
+		pose.pushPose();
+		arm.translateAndRotate(pose);
+		pose.scale(-ARM_FIT, -ARM_FIT, ARM_FIT); // vanilla's parts hang down with x and y turned round
+		pose.translate(-shoulder.getPivotX() / 16.0f, -shoulder.getPivotY() / 16.0f, -shoulder.getPivotZ() / 16.0f);
+		for (String name : names) {
+			model.getBone(name).ifPresent(bone -> {
+				boolean hidden = bone.isHidden();
+				bone.setHidden(false);
+				super.renderCubesOfBone(pose, bone, buffer, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, colour);
+				bone.setHidden(hidden);
+			});
+		}
+		pose.popPose();
 	}
 
 	/** Draws the Hulk solid, with the morph's swell / fit / glow while a change is under way. */
@@ -160,11 +192,11 @@ public class HulkRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer
 			}
 			case "right_arm", "right_forearm", "right_hand" -> {
 				sx = sz = s[HulkMorph.RIGHT_ARM];
-				px = Math.signum(px) * 5.0f; // about the shoulder line, like Banner's one-piece arm
+				px = Math.signum(px) * SHOULDER; // about the shoulder line, like Banner's one-piece arm
 			}
 			case "left_arm", "left_forearm", "left_hand" -> {
 				sx = sz = s[HulkMorph.LEFT_ARM];
-				px = Math.signum(px) * 5.0f;
+				px = Math.signum(px) * SHOULDER;
 			}
 			case "right_leg", "right_shin", "right_foot" -> sx = sz = s[HulkMorph.RIGHT_LEG];
 			case "left_leg", "left_shin", "left_foot" -> sx = sz = s[HulkMorph.LEFT_LEG];

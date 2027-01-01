@@ -12,8 +12,8 @@ import software.bernie.geckolib.model.data.EntityModelData;
 
 /**
  * The Hulk's GeckoLib model: {@code geo/hulk.geo.json}, {@code textures/entity/hulk.png} and
- * {@code animations/hulk.animation.json} (all generated from the user's {@code hulk.bbmodel} by
- * {@code scratchpad/gen_hulk.js}). The head follows where the player looks, on top of whatever the animation does.
+ * {@code animations/hulk.animation.json} (v0.18.12: the new 162-box body, written by
+ * {@code scratchpad/hulk_revamp_v01812/gen_body.js} and {@code gen_lift.js}). The head follows where the player looks, on top of whatever the animation does.
  */
 public class HulkModel extends GeoModel<HulkAnimatable> {
 	private static final ResourceLocation GEO = ProjectHeroMod.id("geo/hulk.geo.json");

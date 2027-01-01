@@ -1,0 +1,2 @@
+const V=require('./geo_view.js'),{R}=V;const im=R.image(1600,500),o=R.unpng(__dirname+'/body/hulk_before_v01812.png');const A=V.AN(),G=R.unpng(V.RES+'textures/entity/hulk_gladiator.png');
+[[{},35],[V.clip(A,'idle',.8),35]].forEach(([p,y],i)=>{const f=__dirname+'/body/hulk_geo_before_v01812.json';R.blit(im,R.shot(400,500,{yaw:y,pitch:6,scale:5.6,at:[0,30,-2]},[...V.faces(f,o,n=>!/^glad/.test(n),p),...V.faces(f,G,n=>/^glad/.test(n),p)]),i*400,0);R.blit(im,R.shot(400,500,{yaw:y,pitch:6,scale:5.6,at:[0,30,-2]},V.all(p,true)),800+i*400,0)});R.save(process.argv[2],im)
