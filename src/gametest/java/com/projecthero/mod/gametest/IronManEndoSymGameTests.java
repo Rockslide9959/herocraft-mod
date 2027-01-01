@@ -457,6 +457,10 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		float metal = EndoSymMoves.metal(p), left = EndoSymMoves.soak(p, lava, 20f);
 		h.assertTrue(Math.abs(left - 6f) < 0.1f, "seventy in a hundred stopped: " + left);
 		h.assertTrue(EndoSymMoves.metal(p) > metal, "and eaten");
+		float before = EndoSymMoves.metal(p);
+		p.invulnerableTime = 0;
+		p.hurt(lava, 20f); // (a real hit, all the way through the game's own damage)
+		h.assertTrue(Math.abs(EndoSymMoves.metal(p) - before - 8.4f) < 0.1f, "a real hit feeds it too: " + before + " to " + EndoSymMoves.metal(p));
 		h.assertTrue(EndoSymMoves.soak(p, p.damageSources().freeze(), 20f) == 20f, "only that kind");
 		done(h, p);
 	}
