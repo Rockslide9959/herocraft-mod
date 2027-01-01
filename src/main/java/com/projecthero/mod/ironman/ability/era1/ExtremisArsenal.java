@@ -505,7 +505,7 @@ public final class ExtremisArsenal {
 			Vec3 end = w[i].add(dir.scale(EraOneMk34Access.wallDistance(p, w[i], dir, LASER_RANGE)));
 			for (LivingEntity e : EraOneMk34Access.along(p, w[i], end, 0.9)) {
 				if (s.cut.add(e.getId())) {
-					EraOneMk34Access.hit(p, e, LASER_DAMAGE);
+					EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, LASER_DAMAGE);
 				}
 			}
 			EraOneMk34Access.broadcastBeam(p, w[i], end, EraTwoMk6Moves.BEAM_LASER);

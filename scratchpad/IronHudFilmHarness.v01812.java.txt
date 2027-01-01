@@ -1,0 +1,222 @@
+// TEMP-HARNESS (v0.18.12 Iron Man HUD): the HUD on several suits and sizes, parts taking damage, the flaps in flight.
+// Installed by scratchpad/v01812/iron_hud_harness.js, which puts the shared helpers where it says KIT.
+public final class IronHudFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	public static volatile java.util.function.Supplier<Vec3[]> follow;
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static boolean createdWorld;
+	private static String parts = "hud,sizes,flaps";
+	private static int waitTicks, inWorldTicks, recN, recMax;
+	private static BlockPos base;
+	private static File out, rec;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("ironhud.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			parts = lines.length > 1 ? lines[1].trim() : parts;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(IronHudFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "ironhud-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// KIT
+
+	private static void wear(ServerPlayer p, String id) {
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(id, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, id);
+		IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id));
+		IronManEnergy.setEnergy(p, id, IronManEnergy.capacity(id) * 0.8f);
+	}
+
+	/** What each part has left: helmet, chest, left / right arm, left / right leg. */
+	private static void hurt(ServerPlayer p, String id, float... left) {
+		float all = 0f;
+		List<Float> v = new ArrayList<>();
+		for (int i = 0; i < 6; i++) {
+			v.add(left[i]);
+			all += left[i] * com.projecthero.mod.ironman.PartDamage.share(i);
+		}
+		p.getItemBySlot(EquipmentSlot.CHEST).set(com.projecthero.mod.item.ModDataComponents.SUIT_PARTS, v);
+		IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id) * all);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.setGameMode(GameType.SURVIVAL);
+		TonyStark.grant(p);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		wear(p, "mark_2");
+		p.setOnGround(true);
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		if (s != null) {
+			s.finishEjectForTests();
+			Vec3 at = b(14, 0, -30);
+			s.moveTo(at.x, at.y, at.z, 30f, 0f);
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, -4f);
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 5;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+		if (parts.contains("hud")) {
+			t = planHud(mc, t);
+		}
+		if (parts.contains("sizes")) {
+			t = planSizes(mc, t);
+		}
+		if (parts.contains("flaps")) {
+			t = planFlaps(mc, t);
+		}
+		at(t + 20, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	/** A whole Mk III, then hit after hit, then a repair; then the other kinds of suit. */
+	private static int planHud(Minecraft mc, int t) {
+		size(mc, t, 1280, 720, 2);
+		at(t + 6, () -> server(mc, p -> wear(p, "mark_iii")));
+		at(t + 110, () -> shot(mc, "mk3_whole"));
+		at(t + 112, () -> record("hud_damage", 2000));
+		float[][] steps = { { 1, .8f, 1, 1, 1, 1 }, { 1, .8f, .5f, 1, 1, 1 }, { 1, .55f, .5f, 1, 1, .7f }, { .5f, .55f, .2f, 1, 1, .7f }, { .5f, .3f, .2f, .5f, .2f, .55f }, { .2f, .2f, .2f, .2f, .2f, .2f } };
+		for (int i = 0; i < steps.length; i++) {
+			float[] f = steps[i];
+			int n = i;
+			at(t + 125 + i * 25, () -> server(mc, p -> hurt(p, "mark_iii", f)));
+			at(t + 145 + i * 25, () -> shot(mc, "mk3_step" + n));
+		}
+		at(t + 290, () -> server(mc, p -> IronManEnergy.setIntegrity(p, "mark_iii", IronManEnergy.maxIntegrity("mark_iii") * 0.6f)));
+		at(t + 310, () -> server(mc, p -> IronManEnergy.setIntegrity(p, "mark_iii", IronManEnergy.maxIntegrity("mark_iii"))));
+		at(t + 335, () -> rec = null);
+		at(t + 336, () -> server(mc, p -> IronManEnergy.setEnergy(p, "mark_iii", 30f)));
+		at(t + 342, () -> shot(mc, "mk3_low_power"));
+		t += 345;
+		for (String id : new String[] { "mark_1", "mark_v", "mark_12", "mark_17", "mark_8", "hulkbuster_2" }) {
+			at(t, () -> server(mc, p -> wear(p, id)));
+			at(t + 85, () -> server(mc, p -> {
+				if (com.projecthero.mod.ironman.HulkbusterHealth.has(id)) {
+					IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id) * 0.6f);
+				} else {
+					hurt(p, id, 1, .5f, .2f, 1, .75f, 1);
+				}
+			}));
+			at(t + 105, () -> shot(mc, "suit_" + id));
+			t += 110;
+		}
+		return t;
+	}
+
+	private static int planSizes(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> wear(p, "mark_iii")));
+		at(t + 90, () -> server(mc, p -> hurt(p, "mark_iii", 1, .5f, .2f, .2f, .2f, .7f)));
+		t += 95;
+		for (int[] s : new int[][] { { 1280, 960, 4 }, { 854, 480, 2 }, { 854, 480, 1 }, { 1000, 740, 3 } }) {
+			size(mc, t, s[0], s[1], s[2]);
+			at(t + 15, () -> shot(mc, "size_" + s[0] + "_scale" + s[2]));
+			t += 20;
+		}
+		at(t, () -> server(mc, p -> {
+			var w = EntityType.WITHER.create(p.serverLevel());
+			Vec3 at = b(0, 6, -40);
+			w.moveTo(at.x, at.y, at.z, 0f, 0f);
+			w.setNoAi(true);
+			p.serverLevel().addFreshEntity(w);
+		}));
+		at(t + 20, () -> shot(mc, "size_boss_bar"));
+		at(t + 22, () -> server(mc, p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof net.minecraft.world.entity.boss.wither.WitherBoss) {
+					e.discard();
+				}
+			}
+		}));
+		return t + 30;
+	}
+
+	private static java.util.function.Supplier<Vec3[]> behind(Minecraft mc, double x, double y, double z, double up) {
+		return () -> {
+			Vec3 q = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+			return new Vec3[] { q.add(x, y, z), q.add(0, up, 0) };
+		};
+	}
+
+	/** Take-off, a climb, cruising ahead, and down again, from behind; then three other suits in the air. */
+	private static int planFlaps(Minecraft mc, int t) {
+		size(mc, t, 1280, 720, 2);
+		String[] ids = { "mark_iii", "mark_v", "mark_6", "mark_12", "mark_17" };
+		for (int n = 0; n < ids.length; n++) {
+			String id = ids[n];
+			boolean first = n == 0;
+			at(t, () -> server(mc, p -> {
+				wear(p, id);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+			}));
+			at(t + 80, () -> {
+				mc.options.hideGui = true;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				follow = behind(mc, 1.5, 1.9, 2.6, 1.0);
+				if (first) {
+					record("flaps", 2000);
+				}
+			});
+			at(t + 90, () -> press(mc, mc.options.keyJump, true));
+			at(t + 92, () -> press(mc, mc.options.keyJump, false));
+			at(t + 94, () -> press(mc, mc.options.keyJump, true));
+			at(t + 112, () -> press(mc, mc.options.keyJump, false));
+			at(t + 160, () -> {
+				System.out.println("[HARNESS] flying " + mc.player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FLYING, false));
+				shot(mc, "flaps_" + id);
+			});
+			if (first) {
+				at(t + 165, () -> press(mc, mc.options.keyUp, true));
+				at(t + 190, () -> shot(mc, "flaps_moving"));
+				at(t + 215, () -> press(mc, mc.options.keyUp, false));
+				at(t + 220, () -> follow = behind(mc, 2.4, 1.0, 1.6, 1.0));
+				at(t + 240, () -> shot(mc, "flaps_side"));
+				at(t + 245, () -> press(mc, mc.options.keyShift, true));
+				at(t + 300, () -> press(mc, mc.options.keyShift, false));
+				at(t + 335, () -> rec = null);
+				t += 340;
+			} else {
+				at(t + 165, () -> press(mc, mc.options.keyShift, true));
+				at(t + 205, () -> press(mc, mc.options.keyShift, false));
+				t += 210;
+			}
+			at(t, () -> {
+				follow = null;
+				mc.options.hideGui = false;
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+			});
+			t += 5;
+		}
+		return t;
+	}
+}

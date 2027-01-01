@@ -187,7 +187,7 @@ public final class EraFourGodkiller {
 	private static void fistHit(ServerPlayer p) {
 		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, FIST_REACH, FIST_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, FIST_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, FIST_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 2.4, 0.5);
 			}
 		}
@@ -234,7 +234,7 @@ public final class EraFourGodkiller {
 			return;
 		}
 		if (age % BEAM_EVERY == 0) {
-			EraOneMk34Access.beam(p, chest, dir, BEAM_RANGE, BEAM_WIDTH, true, EraOneMk34Access.BEAM_MEGA, s.beamDamage / BEAM_PULSES, 0.4);
+			EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.chest(p), chest, dir, BEAM_RANGE, BEAM_WIDTH, true, EraOneMk34Access.BEAM_MEGA, s.beamDamage / BEAM_PULSES, 0.4);
 			EraOneMk34Access.sound(p, IronManSounds.BEAM_CRACKLE, 1.2f, 0.7f);
 		} else if (age % 2 == 0) {
 			EraOneMk34Access.broadcastBeam(p, chest, chest.add(dir.scale(EraOneMk34Access.wallDistance(p, chest, dir, BEAM_RANGE))), EraOneMk34Access.BEAM_MEGA);
@@ -357,7 +357,7 @@ public final class EraFourGodkiller {
 	}
 
 	private static void cut(ServerPlayer p, S s, LivingEntity e) {
-		if (s.cut.add(e.getId()) && EraOneMk34Access.hit(p, e, SWORD_DAMAGE)) {
+		if (s.cut.add(e.getId()) && EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, SWORD_DAMAGE)) {
 			EraOneMk34Access.shove(e, p.position(), 0.9, 0.25);
 		}
 	}

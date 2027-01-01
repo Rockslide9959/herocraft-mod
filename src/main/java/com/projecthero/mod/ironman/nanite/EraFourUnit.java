@@ -311,6 +311,7 @@ public final class EraFourUnit {
 			ItemStack copy = s.copy();
 			copy.set(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY, next);
 			copy.set(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX, max);
+			com.projecthero.mod.ironman.PartDamage.follow(copy, next);
 			out.add(copy);
 		}
 		p.setAttached(ModAttachments.ERA_FOUR_UNIT, List.copyOf(out));

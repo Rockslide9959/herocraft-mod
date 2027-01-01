@@ -181,7 +181,7 @@ public final class EraThreeStarbound {
 				continue;
 			}
 			if (hit.add(e.getId())) {
-				EraOneMk34Access.hit(p, e, CUTTER_DAMAGE);
+				EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, CUTTER_DAMAGE);
 				Vec3 c = EraOneMk34Access.centre(e);
 				p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 12, 0.3, 0.3, 0.3, 0.1);
 			}
