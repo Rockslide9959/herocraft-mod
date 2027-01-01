@@ -71,6 +71,7 @@ public class HulkGameTests implements FabricGameTest {
 		ServerPlayer p = hulk(helper);
 		var n = Hulk.state(p).copy();
 		n.formChangedAt = -10_000L;
+		n.moves.rageLimit = 100.0f; // (v0.18.12: his rage never stays above his limit)
 		n.rage = 50.0f;
 		n.lastCombatAt = helper.getLevel().getGameTime();
 		p.setAttached(ModAttachments.HULK_STATE, n);
