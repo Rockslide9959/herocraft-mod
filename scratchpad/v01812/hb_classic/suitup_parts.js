@@ -85,5 +85,5 @@ for(const k in LIMB){const [lo,hi]=LIMB[k],h=lo.map((v,i)=>(hi[i]-v)/2),c=lo.map
 const place=(fs,a,o)=>fs.map(f=>({...f,...o,c:pt(a,f.c),n:ap(a.R,f.n),U:ap(a.R,f.U),V:ap(a.R,f.V)}));
 // a leg sealed in its armour: only what still sticks out at the top is drawn
 for(const k of ['leg_r','leg_l'])PF[k+'_shut']=PF[k].filter(f=>f.n[1]>-.5).map(f=>{if(f.n[1]>.5)return f;const px=f.tex.px.slice(),{W,H}=f.tex;for(let j=0;j<H;j++)if((f.V[1]>0?H-1-j:j)>=7)for(let i=0;i<W;i++)px[(j*W+i)*4+3]=0;return{...f,tex:{W,H,px}}});
-module.exports={Q_TILT,R,M,PW,cut,G,PF,LIMB,SEAT,MEMB,LIFT,PZ,SPLIT,WI,WO,FR,BK,HX,TOP,ROOF,PS,I,T,mA,pt,about,turn,nz,cr,cols,down,place,inLimb,PAL};
+module.exports={Q_TILT,R,M,PW,cut,G,PF,LIMB,SEAT,MEMB,LIFT,PZ,SPLIT,WI,WO,FR,BK,HX,TOP,ROOF,PS,I,T,mA,pt,about,turn,nz,cr,cols,down,place,inLimb,PAL,box};
 if(require.main===module)for(const n in PW)console.log(n,PW[n].length,MEMB[n].size);

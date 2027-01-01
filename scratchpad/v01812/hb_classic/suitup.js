@@ -108,4 +108,4 @@ function stretchY(f,o,m,k){const y=[m[0][1],m[1][1],m[2][1]],d=dot(f.c.map((v,i)
 function strutW(a,b,w,h,out,k){const v=sub(b,a),l=Math.hypot(...v);if(l<.3)return;const z=nz(v),x=nz(cr(Math.abs(z[1])>.9?[1,0,0]:[0,1,0],z)),y=cr(z,x),m=cols(x,y,z);if(out.inst)out.inst.push(['pod','s_'+k,{R:m.map(r=>[r[0]*w,r[1]*h,r[2]*l]),t:lerp(a,b,.5)},'brk']);for(const f of place(G.brk,{R:m,t:lerp(a,b,.5)})){const s=u=>Math.abs(dot(u,x))*w+Math.abs(dot(u,y))*h+Math.abs(dot(u,z))*l,d=f.c.map((v,i)=>v-(a[i]+b[i])/2);f.c=f.c.map((v,i)=>v+d[i]*(s(f.n)-1));f.hu*=s(f.U);f.hv*=s(f.V);out.push(f)}}
 const strut=(A,a,b,w,h,out,k)=>strutW(pt(A,a),pt(A,b),w,h,out,k);
 function spin(c,a,deg){const q=deg*Math.PI/180,s=Math.sin(q),k=Math.cos(q),[x,y,z]=a,m=[[k+x*x*(1-k),x*y*(1-k)-z*s,x*z*(1-k)+y*s],[y*x*(1-k)+z*s,k+y*y*(1-k),y*z*(1-k)-x*s],[z*x*(1-k)-y*s,z*y*(1-k)+x*s,k+z*z*(1-k)]];return about(c,m)}
-module.exports={state,C,LEN,ZS,HANG,HITS,PLATE,key,E,cl,Q};
+module.exports={state,C,LEN,ZS,HANG,HITS,PLATE,key,E,cl,Q,strutW,stretchY,knock,lerp,blend};
