@@ -1075,7 +1075,8 @@ public class IronManSentryEntity extends Entity {
 	public void setIntegrity(float v) {
 		integrity = Math.max(0f, Math.min(IronManEnergy.maxIntegrity(suitId()), v));
 		getEntityData().set(INTEGRITY, integrity);
-		if (stacks != null && com.projecthero.mod.ironman.HulkbusterHealth.follow(stacks[1], integrity)) { // v0.18.11: repaired in full, all its parts are back
+		if (stacks != null && (com.projecthero.mod.ironman.HulkbusterHealth.follow(stacks[1], integrity) // v0.18.11: repaired in full, all its parts are back
+				|| com.projecthero.mod.ironman.PartDamage.follow(stacks[1], integrity))) { // v0.18.12: the same parts as when it is worn
 			getEntityData().set(STACK_DATA[1], stacks[1].copy());
 		}
 	}

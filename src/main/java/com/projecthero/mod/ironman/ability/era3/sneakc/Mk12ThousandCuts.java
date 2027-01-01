@@ -179,7 +179,7 @@ public final class Mk12ThousandCuts {
 				p.resetFallDistance();
 				EraThreeSneakC.fx(p, EraThreeSneakC.FX_BLUR, 0, from, at, 10);
 			}
-			EraOneMk34Access.hit(p, t, cut[k] ? REPEAT_DAMAGE : DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, cut[k] ? REPEAT_DAMAGE : DAMAGE);
 			cut[k] = true;
 			Vec3 c = EraOneMk34Access.centre(t);
 			EraThreeSneakC.fx(p, EraThreeSneakC.FX_SLASH, 0, c, new Vec3((done % 2 == 0 ? 0.6 : -0.6) + done * 0.25, 0.9 + t.getBbWidth() * 0.6, 0), 7);

@@ -172,7 +172,7 @@ public final class IronManCenturionBlades {
 		Vec3 c = IronManComicFx.centre(target);
 		for (LivingEntity e : IronManComicFx.around(p, c, SWEEP_RADIUS)) {
 			if (e != target) {
-				IronManComicFx.hit(p, e, SWEEP_DAMAGE);
+				IronManComicFx.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, SWEEP_DAMAGE);
 				IronManComicFx.shove(e, p.position(), 0.4, 0.1);
 			}
 		}

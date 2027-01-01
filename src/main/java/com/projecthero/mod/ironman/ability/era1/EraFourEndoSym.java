@@ -162,7 +162,7 @@ public final class EraFourEndoSym {
 			Vec3 from = n % 2 == 0 ? EraOneMk34Access.palm(p) : EraOneMk34Access.leftPalm(p), c = EraOneMk34Access.centre(e);
 			EraOneMk34Access.line(p.serverLevel(), from, c, LIQUID, 4);
 			reach = reach == null ? c : reach;
-			if (EraOneMk34Access.hit(p, e, LASH_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, LASH_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 0.4, 0.15);
 			}
 			n++;

@@ -101,7 +101,7 @@ public final class ArmouryMelee {
 			return null;
 		}
 		lungeTo(p, t);
-		if (EraOneMk34Access.hit(p, t, HAYMAKER_DAMAGE)) {
+		if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, HAYMAKER_DAMAGE)) {
 			EraOneMk34Access.shove(t, p.position(), HAYMAKER_KNOCK, 0.35);
 		}
 		Vec3 c = EraOneMk34Access.centre(t);
@@ -123,11 +123,11 @@ public final class ArmouryMelee {
 		}
 		lungeTo(p, t);
 		Vec3 c = EraOneMk34Access.centre(t);
-		if (EraOneMk34Access.hit(p, t, PULSE_FIST_DAMAGE)) {
+		if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, PULSE_FIST_DAMAGE)) {
 			EraOneMk34Access.shove(t, p.position(), PULSE_FIST_KNOCK, 0.4);
 		}
 		for (LivingEntity e : EraOneMk34Access.around(p, c, PULSE_FIST_SPLASH_RADIUS)) {
-			if (e != t && EraOneMk34Access.hit(p, e, PULSE_FIST_SPLASH)) {
+			if (e != t && EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, PULSE_FIST_SPLASH)) {
 				EraOneMk34Access.shove(e, c, 0.8, 0.25);
 			}
 		}
@@ -144,7 +144,7 @@ public final class ArmouryMelee {
 		Vec3 c = p.position();
 		int n = 0;
 		for (LivingEntity e : EraOneMk34Access.around(p, c.add(0, 0.5, 0), SHOCKWAVE_RADIUS)) {
-			if (EraOneMk34Access.hit(p, e, SHOCKWAVE_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, SHOCKWAVE_DAMAGE)) {
 				EraOneMk34Access.shove(e, c, SHOCKWAVE_KNOCK, SHOCKWAVE_LIFT);
 				n++;
 			}
@@ -169,7 +169,7 @@ public final class ArmouryMelee {
 			return null;
 		}
 		lungeTo(p, t);
-		EraOneMk34Access.hit(p, t, GRAVITON_DAMAGE);
+		EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, GRAVITON_DAMAGE);
 		if (!EraOneMk5Moves.boss(t)) {
 			t.addEffect(new MobEffectInstance(MobEffects.LEVITATION, GRAVITON_FLOAT_TICKS, 1), p);
 			t.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, GRAVITON_FLOAT_TICKS + 40, 0), p);

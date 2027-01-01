@@ -290,7 +290,7 @@ public final class DirectionalFlight {
 			if (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suit.id()) && player.isInWater()) {
 				boolean waterSprint = sprint && suit.sprintFlight();
 				return com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightTune(suit, waterSprint,
-						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
+						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player)).slowed(com.projecthero.mod.ironman.PartDamage.legs(player));
 			}
 			// the short bursts (the old supersonic boost x2, the Mk III Jet Boost x1.8) never stack on the flight boost
 			long now = player.level().getGameTime();
@@ -303,6 +303,7 @@ public final class DirectionalFlight {
 			// a broken Hulkbuster leg's boot jet: x0.7, x0.45 with both; the Mk VIII above y 200: x1.2
 			k *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.flightFactor(player); // v0.18.11: 1 unless a Hulkbuster V2 has lost a leg
 			k *= com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player) * com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player);
+			k *= com.projecthero.mod.ironman.PartDamage.legs(player); // v0.18.12 (user): damaged legs fly slower, up to 30%
 			k *= com.projecthero.mod.ironman.extremis.Extremis.flight(player, suit.id()); // v0.18.11: the Mk XVI with the virus
 			k *= com.projecthero.mod.omnitrix.alien.upgrade.UpgradeSuits.flight(player); // v0.18.11: 1 unless Ben 10's Upgrade is in the suit
 			if (com.projecthero.mod.ironman.ability.era1.EraFourBleedingEdge.boosting(ts, suit.id())) {
