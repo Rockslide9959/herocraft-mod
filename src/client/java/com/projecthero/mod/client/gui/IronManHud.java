@@ -243,7 +243,10 @@ public final class IronManHud {
 					() -> com.projecthero.mod.client.ironman.IronManTargetScanner.renderPanel(g, font, player, suit, delta.getGameTimeDeltaPartialTick(false)));
 		}
 
-		column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
+		VanillaHud.Stack keys = column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
+		if (visorClosed && !minimalHud) { // (Mark I has only the needful)
+			IronManBlockHud.corner(g, font, player, keys); // v0.18.12
+		}
 	}
 
 	/**
@@ -414,15 +417,9 @@ public final class IronManHud {
 			}
 		}
 
-		// ---- notes: exact values, the absorb share, the reactor's regen
+		// ---- notes (v0.18.12, user: no more "Hull 660/1100" and "Power 768/1200")
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;
-		notes.add(new VanillaHud.Tag(Component.translatable(com.projecthero.mod.ironman.suit.EraFour.nano(suitId) ? "hud.projecthero.vanilla.ironman.nanites_exact" : "hud.projecthero.vanilla.ironman.integrity_exact", Math.round(integrity),
-				Math.round(maxIntegrity)).getString(), dim));
-		if (reactor) {
-			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
-					.getString(), dim));
-		}
 		if (endoSym && living.tuned() > 0) {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.tuned_to", Component.translatable("hud.projecthero.ironman.endo_sym.kind."
 					+ com.projecthero.mod.ironman.ability.era1.EndoSymMoves.kindName(living.tuned()))).getString(), IronManGui.CYAN));
@@ -436,14 +433,10 @@ public final class IronManHud {
 						keyLabel(5), squad.count()).getString(), up ? IronManGui.CYAN : dim));
 			}
 		}
-		// v0.17.7 (user, with a screenshot of "abs 15%": "remove that for all armour huds"): no absorb share on any suit's HUD
-		if (reactor && !brownout && !low) {
-			// v0.17.7 (user: "remove the +whatever from every HUD please and the gantry +50 ... from every iron man armour HUD"): the
-			// reactor's regen ("+1/s") and the gantry's charge ("Gantry +50/s") are no longer shown
-		}
 
-		// ---- the status pills (the old chips)
-		List<VanillaHud.Tag> pills = new ArrayList<>();
+		// ---- what is wrong, then the status pills
+		boolean hulkbuster = com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null; // their six parts have rules of their own
+		List<VanillaHud.Tag> warnings = new ArrayList<>(hulkbuster || offline ? List.of() : IronManBlockHud.weak(player, suitId)), pills = new ArrayList<>();
 		// v0.18.11 (user): what the suit spares its wearer right now, apart from the integrity it loses itself
 		var resists = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
 		int spares = offline ? 0 : !suit.mirrorsDamage() && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(player, suitId) ? 100
@@ -452,14 +445,14 @@ public final class IronManHud {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.mitigation", spares).getString(), IronManGui.CYAN));
 		}
 		if (critical && !offline) {
-			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.critical").getString(),
+			warnings.add(0, new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.critical").getString(),
 					blink ? IronManGui.RED : 0xFFFF9090));
 		}
 		if (brownout) {
-			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.brownout").getString(),
+			warnings.add(0, new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.brownout").getString(),
 					(now / 10) % 2 == 0 ? IronManGui.RED : 0xFFFF9090));
 		} else if (low) {
-			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.low_power").getString(), IronManGui.GOLD));
+			warnings.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.low_power").getString(), IronManGui.GOLD));
 		}
 		if (overheated) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.overheated").getString(),
@@ -516,21 +509,18 @@ public final class IronManHud {
 			}
 		}
 
-		boolean hulkbuster = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id());
-		boolean parts = com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null; // v0.18.11: six parts that can break
-		Component name = Component.translatable(suit.nameKey());
 
 		// ---- sharing the top edge: the telemetry strip (visor closed, Mark II+) keeps clear of the block, and on a screen too
 		// narrow for the block beside the boss bars the block moves down under them (the strip is then left off)
 		int sw = g.guiWidth();
 		int infoX = IronManUiLayout.HUD_X + IronManUiLayout.VISOR_DOLL_W + IronManUiLayout.VISOR_GAP;
-		int textW = IronManVisorHud.rowsTextWidth(font, rows);
+		int textW = IronManBlockHud.wordsWidth(font, rows);
 		int oneLine = IronManUiLayout.VISOR_BAR_MIN + 4 + textW;
 		boolean moved = bossBars > 0 && sw / 2 - 95 - infoX < oneLine;
 		int y0 = moved ? 19 * bossBars + 4 : IronManUiLayout.HUD_Y;
 		int arcHalf = 0;
 		if (visorClosed && !retro && !moved) {
-			int keepLeft = infoX + oneLine + 6; // v0.17.7: no name line any more -- keep the strip clear of the bars
+			int keepLeft = infoX + IronManUiLayout.VISOR_BAR_MIN + 4 + IronManVisorHud.rowsTextWidth(font, rows) + 6; // v0.17.7: clear of the bars (v0.18.12: with the values as they are, so the strip has the room it always had)
 			int[] half = new int[1];
 			HudFlyIn.piece(g, HudFlyIn.Piece.COMPASS, 0, sw / 2f - 60, IronManUiLayout.visorArcTop(bossBars, g.guiHeight()), 120, 18, false,
 					() -> half[0] = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft));
@@ -539,8 +529,7 @@ public final class IronManHud {
 		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
 		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
 
-		underNow = IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, null, null, rows, parts, notes, pills,
-				moved ? 0 : bossBars, arcHalf, y0, now);
+		underNow = IronManBlockHud.draw(g, font, player, suitId, retro, hulkbuster, rows, notes, warnings, pills, moved ? 0 : bossBars, bossBars > 0, arcHalf, y0, now);
 		int strip = arcHalf > 0 ? IronManUiLayout.visorArcTop(bossBars, g.guiHeight()) + 13 + IronManUiLayout.VISOR_ARC_DEPTH : bossBars > 0 ? 19 * bossBars : 0;
 		edgeNow = new TopEdge(IronManVisorHud.blockRight, IronManVisorHud.blockBottom, strip);
 	}
@@ -566,7 +555,7 @@ public final class IronManHud {
 	 * </pre>
 	 * Mark I keeps its stripped-down set (HEAT) in amber.
 	 */
-	private static void column(GuiGraphics g, Font font, Player player, TonyStarkState state, IronManSuit suit, String suitId, long now,
+	private static VanillaHud.Stack column(GuiGraphics g, Font font, Player player, TonyStarkState state, IronManSuit suit, String suitId, long now,
 			boolean retro, boolean offline, boolean overloaded) {
 		VanillaHud.Stack s = VanillaHud.Stack.bottomRight(g, 6).keys(6);
 		List<MoveListOverlay.Row> rows = keys(s, font, player, state, suit, suitId, now, retro, offline);
@@ -677,6 +666,7 @@ public final class IronManHud {
 					com.projecthero.mod.client.ironman.IronManTargetingClient.line(), null));
 			s.moveList(rows); // v0.16.6: the shared move list
 		}
+		return s;
 	}
 
 	/** v0.17.7: the bottom-right column's Meter bars -- 40 to 72 px, the words after them. */

@@ -44,7 +44,10 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		try {
 			var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onScroll", long.class, double.class, double.class);
 			m.setAccessible(true);
+			System.out.println("[HARNESS] scroll " + dy + " screen " + (mc.screen == null ? "-" : mc.screen.getClass().getSimpleName()) + " held " + com.projecthero.mod.client.gui.MoveListOverlay.held()
+					+ " up " + com.projecthero.mod.client.gui.HudFlyIn.up(mc.player) + " other " + com.projecthero.mod.client.gui.VanillaHud.secondaryOwnsHud() + " before " + com.projecthero.mod.client.ironman.IronManTargetingClient.line().getString());
 			m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0.0, dy);
+			System.out.println("[HARNESS] scroll after " + com.projecthero.mod.client.ironman.IronManTargetingClient.line().getString());
 		} catch (Exception e) {
 			System.out.println("[HARNESS] error: " + e);
 		}
@@ -66,8 +69,8 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		at(t + 5, () -> label = "Hostile: how it starts");
 		at(t + 6, () -> who(mc, "hostile"));
 		at(t + 40, () -> {
-			label = "Hold V and scroll";
-			key(mc, V, false, true);
+			label = "Shift + hold V: the weapon wheel. Scroll";
+			key(mc, V, true, true);
 		});
 		at(t + 62, () -> wheel(mc, -1));
 		at(t + 64, () -> System.out.println("[HARNESS] screen " + mc.screen));
@@ -155,10 +158,16 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		at(t + 655, () -> server(mc, p -> dress(p, "mark_8")));
 		at(t + 750, () -> who(mc, "hulkbuster"));
 		at(t + 751, () -> shot(mc, "hb_1_head"));
-		at(t + 752, () -> server(mc, p -> com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), 1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD, 0)));
+		at(t + 752, () -> server(mc, p -> {
+			IronManEnergy.setIntegrity(p, "mark_8", IronManEnergy.maxIntegrity("mark_8") * (1f - com.projecthero.mod.ironman.HulkbusterHealth.STEP));
+			com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), 1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD, 0);
+		}));
 		at(t + 775, () -> who(mc, "hulkbuster without its head"));
 		at(t + 776, () -> shot(mc, "hb_2_no_head"));
-		at(t + 780, () -> server(mc, p -> com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), 0, 0)));
+		at(t + 780, () -> server(mc, p -> {
+			com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), 0, 0);
+			IronManEnergy.setIntegrity(p, "mark_8", IronManEnergy.maxIntegrity("mark_8"));
+		}));
 		at(t + 830, () -> who(mc, "hulkbuster, new head"));
 		at(t + 840, () -> server(mc, p -> dress(p, "mark_9")));
 		at(t + 929, () -> System.out.println("[HARNESS] quick flick: no fly-in may start from here"));
@@ -187,7 +196,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		int[][] sizes = { { 1, 854, 480 }, { 2, 854, 480 }, { 3, 960, 720 }, { 4, 1280, 960 } };
 		for (int[] z : sizes) {
 			at(t, () -> scale(mc, z[0], z[1], z[2]));
-			at(t + 6, () -> key(mc, V, false, true));
+			at(t + 6, () -> key(mc, V, true, true));
 			at(t + 26, () -> shot(mc, "wheel_scale_" + z[0]));
 			at(t + 27, () -> key(mc, V, false, false));
 			at(t + 34, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitInfoScreen()));
@@ -203,5 +212,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 }
 `;
 s = s.replace('"mark_7".equals("") ? "" : "mark_9"', '"mark_9"');
+// the label belongs in the slow films too: drawn before the picture is taken
+s = s.replace(/(\t\t\tif \(inside\) \{\n\t\t\t\tg\.flush\(\);\n\t\t\t\tfine\(\);\n\t\t\t\}\n)(\t\t\tif \(!label\.isEmpty\(\)\) \{[\s\S]*?\n\t\t\t\}\n)/, '$2$1');
 fs.writeFileSync(H, s);
 console.log('v0.18.12 targeting parts installed');

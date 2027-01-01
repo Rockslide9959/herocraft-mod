@@ -104,7 +104,7 @@ public final class BleedingEdgeArsenal {
 	private static void punch(ServerPlayer p, int n) {
 		Vec3 look = p.getLookAngle();
 		for (LivingEntity e : EraOneMk34Access.cone(p, p.getEyePosition(), look, GLOVES_REACH, GLOVES_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, n == 2 ? GLOVE_LAST : GLOVE_DAMAGE) && !EraFourCommon.immovable(e)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, n == 2 ? GLOVE_LAST : GLOVE_DAMAGE) && !EraFourCommon.immovable(e)) {
 				if (n == 2) {
 					EraOneMk34Access.shove(e, p.position(), 0.7, 1.05);
 				} else {
@@ -199,7 +199,7 @@ public final class BleedingEdgeArsenal {
 		List<LivingEntity> on = EraOneMk34Access.along(p, from, from.add(dir.scale(far)), 0.25);
 		if (!on.isEmpty()) {
 			far = Math.min(far, on.get(0).distanceTo(p));
-			EraOneMk34Access.hit(p, on.get(0), GATLING_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.from(p, from), on.get(0), GATLING_DAMAGE);
 		}
 		Vec3 end = from.add(dir.scale(far));
 		EraFourWorld.rail(p, from.add(dir.scale(1.0)), dir, Math.max(0.5, far - 1.0), 2, 0xFFD890);
@@ -248,7 +248,7 @@ public final class BleedingEdgeArsenal {
 		LivingEntity from = p;
 		for (int i = 0; i <= TASER_JUMPS && t != null; i++) {
 			done.add(t);
-			EraOneMk34Access.hit(p, t, i == 0 ? TASER_DAMAGE : TASER_JUMP);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, i == 0 ? TASER_DAMAGE : TASER_JUMP);
 			EraFourExtremis.stun(p, t, TASER_STUN_TICKS, TASER_STUN_TICKS / 2);
 			EraFourWorld.arc(p, from, t, 20, i == 0);
 			Vec3 c = EraOneMk34Access.centre(t);

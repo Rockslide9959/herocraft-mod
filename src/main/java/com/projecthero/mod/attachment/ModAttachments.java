@@ -262,6 +262,10 @@ public final class ModAttachments {
 			ProjectHeroMod.id("iron_man_legion_roster"),
 			builder -> builder.syncWith(com.projecthero.mod.ironman.ability.era1.LegionCalls.Roster.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
 
+	/** v0.18.12: where the nearest other suit of somebody in a suit is, for their own HUD (absent = nowhere). */
+	public static final AttachmentType<com.projecthero.mod.ironman.suit.NearestSuit> NEAREST_SUIT = AttachmentRegistry.create(ProjectHeroMod.id("iron_man_nearest_suit"),
+			builder -> builder.syncWith(com.projecthero.mod.ironman.suit.NearestSuit.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11 (user): what a player has told their Iron Man suits to do by themselves ({@code ironman.data.SuitOrders}). */
 	public static final AttachmentType<com.projecthero.mod.ironman.data.SuitOrders> SUIT_ORDERS = AttachmentRegistry.create(ProjectHeroMod.id("iron_man_suit_orders"),
 			builder -> builder.persistent(com.projecthero.mod.ironman.data.SuitOrders.CODEC).copyOnDeath()

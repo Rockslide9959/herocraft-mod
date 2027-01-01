@@ -73,7 +73,8 @@ public final class IronManTargeting {
 			setLock(player, direct);
 			return;
 		}
-		double currentAngle = current != null && current.distanceTo(player) <= RANGE && sees(player, current)
+		double range = range(player);
+		double currentAngle = current != null && current.distanceTo(player) <= range && sees(player, current)
 				? angleTo(eye, look, current) : Double.MAX_VALUE;
 		if (currentAngle > KEEP_CONE) {
 			current = null;
@@ -86,7 +87,7 @@ public final class IronManTargeting {
 		LivingEntity best = null;
 		double bestAngle = Double.MAX_VALUE;
 		double bestScore = Double.MAX_VALUE;
-		for (LivingEntity e : IronManTargetFilter.around(player, eye, RANGE)) {
+		for (LivingEntity e : IronManTargetFilter.around(player, eye, range)) {
 			if (!e.isAlive() || e.isInvisible() || e.isSpectator()) {
 				continue;
 			}
@@ -109,6 +110,11 @@ public final class IronManTargeting {
 			IronManSounds.play(player, IronManSounds.TARGET_LOCK, 0.6f, 1.0f);
 		}
 		setLock(player, best);
+	}
+
+	/** How far this helmet locks on: a damaged one less far (v0.18.12). */
+	public static double range(ServerPlayer player) {
+		return RANGE * PartDamage.sight(player);
 	}
 
 	/** The current lock, if it still lives. */
@@ -161,7 +167,7 @@ public final class IronManTargeting {
 
 	/** v0.14.28: the living, harmable-looking entity the crosshair ray actually hits first (blocks stop the ray). */
 	private static LivingEntity underCrosshair(ServerPlayer player, Vec3 eye, Vec3 look) {
-		Vec3 end = eye.add(look.scale(RANGE));
+		Vec3 end = eye.add(look.scale(range(player)));
 		net.minecraft.world.phys.BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER,
 				ClipContext.Fluid.NONE, player));
 		if (block.getType() != HitResult.Type.MISS) {

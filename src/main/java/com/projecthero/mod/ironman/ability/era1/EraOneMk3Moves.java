@@ -328,7 +328,7 @@ public final class EraOneMk3Moves {
 	private static void bolt(ServerPlayer p, Vec3 from, float damage, double width) {
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), REPULSOR_RANGE);
 		double len = EraOneMk34Access.wallDistance(p, from, dir, REPULSOR_RANGE);
-		List<LivingEntity> hits = EraOneMk34Access.beam(p, from, dir, REPULSOR_RANGE, width, false, EraOneMk34Access.BEAM_REPULSOR, damage,
+		List<LivingEntity> hits = EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.shot(p), from, dir, REPULSOR_RANGE, width, false, EraOneMk34Access.BEAM_REPULSOR, damage,
 				0.9);
 		Vec3 end = hits.isEmpty() ? from.add(dir.scale(len)) : EraOneMk34Access.centre(hits.get(0));
 		igniteAlong(p, from, end);
@@ -437,7 +437,7 @@ public final class EraOneMk3Moves {
 		IronManSounds.move(p, IronManSounds.SERVO, 0.9f, 1.3f);
 		IronManSounds.move(p, IronManSounds.PUNCH, 1.0f, 1.0f);
 		if (t != null) {
-			EraOneMk34Access.hit(p, t, damage);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, damage);
 			Vec3 away = EraOneMk34Access.centre(t).subtract(p.getEyePosition()).normalize();
 			double resist = 1.0 - Math.min(0.9, t.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
 			t.setDeltaMovement(away.scale(SERVO_KNOCK * resist).add(0, 0.3 * resist, 0));
@@ -1141,7 +1141,7 @@ public final class EraOneMk3Moves {
 			return;
 		}
 		if (age % UNIBEAM_PULSE_TICKS == 0) {
-			EraOneMk34Access.beam(p, from, dir, UNIBEAM_RANGE, UNIBEAM_WIDTH, true, EraOneMk34Access.BEAM_MK3_UNIBEAM, UNIBEAM_DAMAGE, UNIBEAM_KNOCK);
+			EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.chest(p), from, dir, UNIBEAM_RANGE, UNIBEAM_WIDTH, true, EraOneMk34Access.BEAM_MK3_UNIBEAM, UNIBEAM_DAMAGE, UNIBEAM_KNOCK);
 			IronManSounds.play(p, IronManSounds.BEAM_CRACKLE, 0.8f, 1.1f);
 		} else if (age % 2 == 0) {
 			EraOneMk34Access.broadcastBeam(p, from, from.add(dir.normalize().scale(EraOneMk34Access.wallDistance(p, from, dir.normalize(), UNIBEAM_RANGE))),

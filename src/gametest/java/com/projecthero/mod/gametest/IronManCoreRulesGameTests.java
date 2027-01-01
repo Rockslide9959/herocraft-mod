@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.HulkbusterHealth;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManHighlight;
 import com.projecthero.mod.ironman.IronManSuitTicker;
+import com.projecthero.mod.ironman.PartDamage;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.gear.KeptOnDeath;
 import com.projecthero.mod.ironman.gear.StarkGear;
@@ -427,6 +428,54 @@ public class IronManCoreRulesGameTests implements FabricGameTest {
 		leave(h, q);
 		h.assertFalse(com.projecthero.mod.ironman.suit.SuitAfterDeath.lasting(com.projecthero.mod.galactus.orbit.GalactusOrbit.DIMENSION), "nothing is left in the orbit");
 		h.assertTrue(com.projecthero.mod.ironman.suit.SuitAfterDeath.lasting(level.dimension()), "but here it is");
+		h.succeed();
+	}
+
+	/** v0.18.12 (user: "Weaker, never off"): the six parts always add up to the integrity, one part takes a hit, the worst is repaired first. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void damagedPartsAreWeakerNeverOff(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		EraThreeTestKit.wear(p, "mark_iii");
+		float max = IronManEnergy.maxIntegrity("mark_iii");
+		IronManEnergy.setIntegrity(p, "mark_iii", max);
+		float all = 0f;
+		for (int i = 0; i < PartDamage.COUNT; i++) {
+			all += PartDamage.share(i);
+			h.assertTrue(PartDamage.factor(p, i) == 1f, "a whole suit: part " + i);
+		}
+		h.assertTrue(near(all, 1f), "the shares add up to the suit: " + all);
+		IronManEnergy.setIntegrity(p, "mark_iii", max * 0.95f);
+		int hit = 0;
+		for (float f : PartDamage.of(p)) {
+			hit += f < 0.999f ? 1 : 0;
+		}
+		h.assertTrue(hit == 1, "one hit lands on one part, not on " + hit);
+		for (float left = 0.9f; left > 0.04f; left -= 0.05f) {
+			IronManEnergy.setIntegrity(p, "mark_iii", max * left);
+			float[] f = PartDamage.of(p);
+			float sum = 0f;
+			for (int i = 0; i < PartDamage.COUNT; i++) {
+				sum += f[i] * PartDamage.share(i);
+				h.assertTrue(PartDamage.factor(p, i) >= 1f - PartDamage.RED_LOSS, "never worse than red");
+			}
+			h.assertTrue(near(sum, left), "the parts hold " + sum + " of " + left);
+		}
+		float[] before = PartDamage.of(p).clone();
+		IronManEnergy.setIntegrity(p, "mark_iii", max * 0.5f);
+		float[] after = PartDamage.of(p);
+		float low = 1f;
+		for (float f : after) {
+			low = Math.min(low, f);
+		}
+		for (int i = 0; i < PartDamage.COUNT; i++) {
+			h.assertTrue(after[i] >= before[i] - 0.001f && (after[i] <= low + 0.01f || near(after[i], before[i])), "the worst part is repaired first: part " + i);
+		}
+		h.assertTrue(near(PartDamage.works(0.9f), 1f) && near(PartDamage.works(0.7f), 1f) && near(PartDamage.works(0.5f), 0.85f) && near(PartDamage.works(0f), 0.7f), "blue, yellow, orange, red");
+		IronManEnergy.setIntegrity(p, "mark_iii", 1f);
+		h.assertTrue(near((float) com.projecthero.mod.ironman.IronManTargeting.range(p), (float) com.projecthero.mod.ironman.IronManTargeting.RANGE * PartDamage.sight(p)), "a damaged helmet locks on less far");
+		IronManEnergy.setIntegrity(p, "mark_iii", max);
+		h.assertTrue(PartDamage.legs(p) == 1f && PartDamage.sight(p) == 1f, "repaired: as new");
+		leave(h, p);
 		h.succeed();
 	}
 }

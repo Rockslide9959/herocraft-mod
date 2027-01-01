@@ -406,7 +406,7 @@ public final class EraTwoMk6Moves {
 		boolean left = com.projecthero.mod.ironman.ability.RepulsorArm.pick(p);
 		Vec3 from = com.projecthero.mod.ironman.ability.RepulsorArm.palm(p, left);
 		Vec3 dir = shotDir(p, from, REPULSOR_RANGE);
-		EraOneMk34Access.beam(p, from, dir, REPULSOR_RANGE, REPULSOR_WIDTH, false, EraOneMk34Access.BEAM_REPULSOR, damage, REPULSOR_KNOCK);
+		EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.shot(p), from, dir, REPULSOR_RANGE, REPULSOR_WIDTH, false, EraOneMk34Access.BEAM_REPULSOR, damage, REPULSOR_KNOCK);
 		ServerLevel level = EraOneMk34Access.level(p);
 		level.sendParticles(ParticleTypes.END_ROD, from.x, from.y, from.z, 4, 0.05, 0.05, 0.05, 0.05);
 		level.sendParticles(ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
@@ -491,12 +491,12 @@ public final class EraTwoMk6Moves {
 		Vec3 to = end.subtract(palm);
 		double l = to.length();
 		if (l > 1.0e-3) {
-			EraOneMk34Access.beam(p, palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
+			EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.arms(p), palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
 		}
 		level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
 		level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 6, 0.05, 0.05, 0.05, 0.08);
 		for (LivingEntity e : hits) {
-			EraOneMk34Access.hit(p, e, each);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, each);
 			Vec3 c = EraOneMk34Access.centre(e);
 			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.3, 0.3, 0.2);
@@ -531,10 +531,10 @@ public final class EraTwoMk6Moves {
 			Vec3 to = c.subtract(palm);
 			double l = to.length();
 			if (l > 1.0e-3) {
-				EraOneMk34Access.beam(p, palm, to.scale(1.0 / l), l, s.secondFull ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
+				EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.arms(p), palm, to.scale(1.0 / l), l, s.secondFull ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
 			}
 			e.invulnerableTime = 0; // a separate hit a few ticks after the first, never eaten by its hurt cooldown
-			if (EraOneMk34Access.hit(p, e, s.secondDamage)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, s.secondDamage)) {
 				EraOneMk34Access.shove(e, palm, s.secondFull ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
 			}
 			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
@@ -543,7 +543,7 @@ public final class EraTwoMk6Moves {
 		}
 		if (landed == 0 && s.secondDir != null) {
 			double len = EraOneMk34Access.wallDistance(p, palm, s.secondDir, CHARGED_RANGE);
-			EraOneMk34Access.beam(p, palm, s.secondDir, len, s.secondFull ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
+			EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.arms(p), palm, s.secondDir, len, s.secondFull ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
 		}
 		s.secondIds.clear();
 		level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
@@ -605,7 +605,7 @@ public final class EraTwoMk6Moves {
 		if (age % LASER_PULSE_TICKS == 0) {
 			ServerLevel level = EraOneMk34Access.level(p);
 			for (LivingEntity e : EraOneMk34Access.along(p, from, end, LASER_WIDTH)) {
-				EraOneMk34Access.hit(p, e, LASER_DAMAGE);
+				EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, LASER_DAMAGE);
 				Vec3 c = EraOneMk34Access.centre(e);
 				level.sendParticles(ParticleTypes.SMALL_FLAME, c.x, c.y, c.z, 4, 0.15, 0.2, 0.15, 0.02);
 				level.sendParticles(RED, c.x, c.y, c.z, 4, 0.15, 0.15, 0.15, 0.0);
@@ -644,7 +644,7 @@ public final class EraTwoMk6Moves {
 			if (d > SLICE_RADIUS + e.getBbWidth() * 0.5 || Math.abs(to.y) > 2.5 || d > 0.6 && toFlat.scale(1.0 / d).dot(flat) < cos) {
 				continue;
 			}
-			EraOneMk34Access.hit(p, e, SLICE_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, SLICE_DAMAGE);
 			EraOneMk34Access.shove(e, p.position(), SLICE_KNOCK, 0.15);
 			Vec3 c = EraOneMk34Access.centre(e);
 			level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
@@ -721,7 +721,7 @@ public final class EraTwoMk6Moves {
 		}
 		long age = now - s.unibeamStart;
 		if (age % UNIBEAM_PULSE_TICKS == 0) {
-			EraOneMk34Access.beam(p, from, dir, UNIBEAM_RANGE, UNIBEAM_WIDTH, true, EraOneMk34Access.BEAM_MK3_UNIBEAM, UNIBEAM_DAMAGE, UNIBEAM_KNOCK);
+			EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.chest(p), from, dir, UNIBEAM_RANGE, UNIBEAM_WIDTH, true, EraOneMk34Access.BEAM_MK3_UNIBEAM, UNIBEAM_DAMAGE, UNIBEAM_KNOCK);
 			IronManSounds.play(p, IronManSounds.BEAM_CRACKLE, 0.8f, 1.1f);
 		} else if (age % 2 == 0) {
 			EraOneMk34Access.broadcastBeam(p, from, from.add(dir.scale(EraOneMk34Access.wallDistance(p, from, dir, UNIBEAM_RANGE))),
@@ -782,7 +782,7 @@ public final class EraTwoMk6Moves {
 		Vec3 c = EraOneMk34Access.chest(p);
 		ServerLevel level = EraOneMk34Access.level(p);
 		for (LivingEntity e : EraOneMk34Access.around(p, c, OVERCHARGE_RADIUS)) {
-			EraOneMk34Access.hit(p, e, OVERCHARGE_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.chest(p), e, OVERCHARGE_DAMAGE);
 			EraOneMk34Access.shove(e, p.position(), OVERCHARGE_KNOCK, 0.5);
 		}
 		s.overchargeUntil = now + OVERCHARGE_TICKS;
