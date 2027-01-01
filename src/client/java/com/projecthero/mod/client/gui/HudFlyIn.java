@@ -65,6 +65,7 @@ public final class HudFlyIn {
 		KEY(2.2f, 0.4f, 0.08f, Way.POP),
 		PARTS(2.35f, 0.4f, 0f, Way.WIPE),
 		NOTES(2.4f, 0.35f, 0f, Way.WIPE),
+		SPOT(2.2f, 0.45f, 0.12f, Way.WIPE),
 		RETICLE(2.4f, 0.45f, 0f, Way.TURN),
 		PILL(2.45f, 0.3f, 0.06f, Way.WIPE),
 		SIDE(2.5f, 0.4f, 0f, Way.SLIDE),

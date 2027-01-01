@@ -55,6 +55,7 @@ public final class IronManPassives {
 	}
 
 	public static void tick(ServerPlayer player) {
+		com.projecthero.mod.ironman.suit.NearestSuit.tick(player);
 		boolean powered = TonyStark.hasPower(player);
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);

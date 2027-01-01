@@ -198,6 +198,18 @@ public final class PartDamage {
 
 	// ======================================================================== worn
 
+	/** Does the chestplate {@code p} wears say itself which parts are hurt, or is {@link #read} making up the difference just now? */
+	public static boolean written(Player p) {
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		String suit = suitOf(chest);
+		TonyStarkState s = suit == null ? null : p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
+		if (s == null) {
+			return true;
+		}
+		float max = Math.max(1f, IronManEnergy.maxIntegrity(suit)), by = s.suitIntegrity.getOrDefault(suit, max) / max - sum(saved(chest));
+		return by > -WRITE_LOSS * 1.5f && by < WRITE_GAIN * 1.5f;
+	}
+
 	/** What each part of the suit {@code p} wears has left, or null: no chestplate on, or a Hulkbuster's (both sides). */
 	public static float[] of(Player p) {
 		ItemStack chest = p == null ? ItemStack.EMPTY : p.getItemBySlot(EquipmentSlot.CHEST);
