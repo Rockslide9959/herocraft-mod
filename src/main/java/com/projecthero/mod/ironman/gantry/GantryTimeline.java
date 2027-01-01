@@ -100,7 +100,7 @@ public final class GantryTimeline {
 	/** Film seconds in a tick, putting a suit on and taking it off. */
 	public static final float ON_PACE = 0.05f, OFF_PACE = 0.17f;
 	/** The moments of the film a piece's real stack goes onto the body (0 HEAD, 1 CHEST, 2 LEGS, 3 FEET). */
-	private static final float[] FITTED = { GantryFilm.HEAD_FROM + 0.4f, 4.45f, 2.5f, 0.78f };
+	private static final float[] FITTED = { GantryFilm.HEAD_FROM + 0.4f, 4.15f, 3.7f, 0.7f };
 	/** The faceplate is home. */
 	public static final float FACE_SHUT = GantryFilm.HEAD_FROM + 2.05f;
 
@@ -120,10 +120,10 @@ public final class GantryTimeline {
 			float at = GantryFilm.START, end = GantryFilm.END + (this.dome ? GantryFilm.DOME_TIME : 0f);
 			// cut only where the arms are down on both sides of the cut (his arms and his legs are done at the same time)
 			if (!chests) {
-				l.add(new float[] { at, (mask & 1 << LEGS) != 0 ? 6.6f : lows ? 2.7f : 0.75f });
+				l.add(new float[] { at, (mask & 1 << LEGS) != 0 ? 6.6f : lows ? 2.95f : 0.75f });
 				at = heads ? GantryFilm.HEAD_FROM - 0.6f : GantryFilm.PACK;
 			} else if (!heads) {
-				l.add(new float[] { at, 10.8f });
+				l.add(new float[] { at, 10.9f });
 				at = GantryFilm.PACK;
 			}
 			l.add(new float[] { at, end });
@@ -288,7 +288,7 @@ public final class GantryTimeline {
 		float[] k = new float[IronManSuitPoses.SIZE];
 		float a = GantryFilm.armsOut(s, plan);
 		if (round >= SIDEWAYS) {
-			k[IronManSuitPoses.RAZ] = HANGING + (GantryFilm.ARMS_OUT - HANGING) * a;
+			k[IronManSuitPoses.RAZ] = HANGING + (GantryFilm.ARMS_OUT - HANGING) * a * (1f - GantryFilm.lowered(s));
 		} else {
 			k[IronManSuitPoses.RAX] = AHEAD * a;
 			k[IronManSuitPoses.RAY] = (float) round * a;
@@ -297,8 +297,8 @@ public final class GantryTimeline {
 		k[IronManSuitPoses.LAX] = k[IronManSuitPoses.RAX];
 		k[IronManSuitPoses.LAY] = -k[IronManSuitPoses.RAY];
 		k[IronManSuitPoses.LAZ] = -k[IronManSuitPoses.RAZ];
-		if (plan.has(CHEST)) { // down at the reactor as it lights
-			k[IronManSuitPoses.HX] = 0.09f * SuitFilm.ss(GantryFilm.REACTOR - 0.2f, GantryFilm.REACTOR + 0.1f, s) * (1f - SuitFilm.ss(GantryFilm.REACTOR + 0.35f, GantryFilm.REACTOR + 0.7f, s));
+		if (plan.has(CHEST)) { // his chin up, out of the way of the chest's plates
+			k[IronManSuitPoses.HX] = -0.2f * SuitFilm.ss(5.2f, 5.7f, s) * (1f - SuitFilm.ss(6.4f, 6.9f, s));
 		}
 		return k;
 	}

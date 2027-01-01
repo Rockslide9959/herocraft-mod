@@ -14,16 +14,15 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * v0.18.11 (user: "Use all the new iron man preview suitup animations in game please"): the Stark Gantry's suit-up, a port of the
- * approved preview film. The suit lies in solid pieces on trays in the pit; four arms take them up and set them on him, boots first,
- * faceplate last, all at work at once (user: "have the arms suitup other parts of the body there should never be a point where the
- * arms are standing still"): the side arms do his arms and his chest while the front and the rear arm close his legs and his body
- * between them. An arm comes up for its first piece and goes back into the floor as soon as it has set its last ({@link #arm}). Under the coloured plates goes a silver inner frame ({@link Part#frame}; user: "i wanted to still
- * see some underarmour"), carried like everything else and in sight until its plates close over it. Nothing comes by itself (user: "the gantry arms need to fully suitup the player"): the smaller
- * plates hang on the one the arm holds ({@link Part#lead}), unfold on the way and close round him before the arm lets go; the boots
- * are pushed on by the sledges. The helmet, its faceplate and the dome go on the way they did before the film (user: "please use the
- * old way"): two half shells from the sides, then the faceplate over the top ({@link #headTick}). {@link GantryTimeline.Plan#film} gives the moment
- * of the film (seconds) for a tick; taking a suit off runs the same film backwards.
+ * v0.18.12 (user: "the armour building further onto the player", "i dont like that it flaps onto the player"; picked "Sliding" from the
+ * preview films): the Stark Gantry's suit-up. Four arms bring a few solid pieces up from their trays in the pit, and the rest of the
+ * armour runs down out of those: rows of plates stacked under a piece slide along the limb one after another, each locking in its
+ * place ({@link Part#run}). Nothing turns on a hinge. The order (user): boots, the silver inner frame on his legs, his body and his
+ * arms ({@link Part#frame}), the hips and down both legs, the chest and down to the hips, the gauntlets, the shoulders and down the arms, the
+ * back, and the helmet last. An arm comes up for its first piece and goes back into the floor when it has set its last ({@link #arm}); the
+ * heels of the boots are pushed on by a sledge. The helmet, its faceplate and the dome go on as they always did (user: "keep the
+ * current helmet suitup"): two half shells from the sides, then the faceplate over the top ({@link #headTick}).
+ * {@link GantryTimeline.Plan#film} gives the moment of the film (seconds) for a tick; taking a suit off runs the same film backwards.
  *
  * <p>All pure functions of the moment, in {@link SuitFilm}'s frame (pixels; {@link #B} of them to a block of the world).
  */
@@ -60,8 +59,12 @@ public final class GantryFilm {
 		private static final float LEAD = 0.3f;
 		/** Hangs on this piece, and with it on the one the arm holds. */
 		Part on;
-		/** The edge it turns about, how far open it stands there (degrees), and how far off it slides. */
-		private final Vector3f edge = new Vector3f(), open = new Vector3f(), slide = new Vector3f();
+		/** How far off it slides, run together with what it hangs on. */
+		private final Vector3f slide = new Vector3f();
+		/** A plate that is stacked under the one above it and runs down along the limb to its place, this far (pixels; 0 = not one of those). */
+		public float run;
+		/** One of several that lock together, and not the one that is heard. */
+		public boolean quiet;
 		/** Everything that hangs on it is home from here; the arm holds it until then. */
 		private float shut;
 		/** Pushed onto his foot by a sledge instead. */
@@ -99,14 +102,7 @@ public final class GantryFilm {
 		/** Hangs on {@code p}. */
 		Part on(Part p) {
 			on = p;
-			p.lead().shut = Math.max(p.lead().shut, t1);
-			return this;
-		}
-
-		/** Stands open by these angles about this edge. */
-		Part about(float x, float y, float z, float rx, float ry, float rz) {
-			edge.set(x, y, z);
-			open.set(rx, ry, rz).mul((float) Math.PI / 180f);
+			p.root().shut = Math.max(p.root().shut, t1);
 			return this;
 		}
 
@@ -115,9 +111,13 @@ public final class GantryFilm {
 			return this;
 		}
 
-		/** The piece an arm holds it by (itself, if it hangs on nothing). */
-		public Part lead() {
-			return on == null ? this : on.lead();
+		private Part root() {
+			return on == null ? this : on.root();
+		}
+
+		/** The piece an arm holds it by: itself, if it hangs on nothing, or on a piece this suit hasn't got. */
+		public Part lead(GantryTimeline.Plan plan) {
+			return on == null || !in(on, plan) ? this : on.lead(plan);
 		}
 
 		/** Old paths: the arm has hold of it over these moments of the film, putting on and taking off. */
@@ -141,10 +141,15 @@ public final class GantryFilm {
 			return up == null ? shut + 0.08f : putOn ? upTo : offTo;
 		}
 
-		/** How far open it stands on what it hangs on: shut on its tray, open under way, shut again on him. */
+		/** How far out of its place it is on what it hangs on: home on its tray, run together under way, home again on him. */
 		private float open(float t) {
-			float from = lead().t0 - LEAD;
+			float from = root().t0 - LEAD;
 			return ss(from + 0.05f, from + 0.5f, t) * (1f - ss(t0, t1, t));
+		}
+
+		/** A plate that runs down: how far it still has to go (pixels). */
+		private float left(float t) {
+			return run * (1f - ss(t0, t1, t));
 		}
 
 		/** The strips of a piece of the frame: {from, to (pixels up), the moment the first plate over it is home, the last one}. */
@@ -163,8 +168,7 @@ public final class GantryFilm {
 				on.hang(t, m);
 				float k = open(t);
 				if (k > 0f) {
-					m.translate(edge.x / 16f, edge.y / 16f, edge.z / 16f).rotateXYZ(open.x * k, open.y * k, open.z * k)
-							.translate((slide.x * k - edge.x) / 16f, (slide.y * k - edge.y) / 16f, (slide.z * k - edge.z) / 16f);
+					m.translate(slide.x * k / 16f, slide.y * k / 16f, slide.z * k / 16f);
 				}
 			}
 			return m;
@@ -174,9 +178,11 @@ public final class GantryFilm {
 	/** The suit is on: the trays go down from here, the panels shut from {@link #SHUTS}. */
 	public static final float PACK = GantryTimeline.FACE_SHUT + 0.2f, SHUTS = PACK + 0.4f;
 	/** The boots' sledges push from here; the reactor lights up here; the front of the trousers', the sleeves' and the jacket's outer layer is off. */
-	public static final float BOOTS = 1.35f, REACTOR = 10.05f, PANTS_OFF = 3.3f, SLEEVES_OFF = 5.1f, JACKET_OFF = 6.6f;
+	public static final float BOOTS = 1.35f, REACTOR = GantryTimeline.FACE_SHUT + 0.3f, PANTS_OFF = 4.75f, SLEEVES_OFF = 7.35f, JACKET_OFF = 4.75f;
 	/** The leg plates and the boots are all home. */
-	public static final float LEGS_ON = 5.8f, BOOTS_ON = 2.07f;
+	public static final float LEGS_ON = 6.25f, BOOTS_ON = 2.1f;
+	/** How long one row of plates takes to run down to its place; the next one sets off as it locks. */
+	static final float ROW = 0.27f;
 
 	// ---------------- the helmet, as it always went on ----------------
 
@@ -268,100 +274,61 @@ public final class GantryFilm {
 	static {
 		for (int s = 1; s >= -1; s -= 2) {
 			String k = s > 0 ? "R" : "L";
-			float d = s > 0 ? 0f : 0.2f; // his left side a moment after the right
+			float d = s > 0 ? 0f : 0.12f; // his left side a moment after the right
 			int arm = s > 0 ? R : L, leg = s > 0 ? SuitFilm.R_LEG : SuitFilm.L_LEG, boot = s > 0 ? SuitFilm.R_BOOT : SuitFilm.L_BOOT;
 			int sleeve = s > 0 ? SuitFilm.R_ARM : SuitFilm.L_ARM;
 			float x0 = s * -0.1f, x1 = s * 3.9f, a0 = s * 4f, a1 = s * 8f, c1 = s * 4f;
-			for (int z = -1; z <= 1; z += 2) {
-				add(new Part((z < 0 ? "bootF" : "bootB") + k, boot, x0, x1, 0, 4, Math.min(0, 2 * z), Math.max(0, 2 * z), BOOTS, BOOTS + 0.6f + d / 2f)).sledge = true;
-			}
-			// a side arm first brings the frame of the whole leg: from the front, its back half swinging round behind
-			Part bones = frame(new Part("frameLegF" + k, leg, x0, x1, 4, 12, -2, 0, 1.3f + d / 2f, 1.9f + d / 2f)).by(arm, 6, s * 0.5f, 0, -1);
-			frame(new Part("frameLegB" + k, leg, x0, x1, 4, 12, 0, 2, 1.75f + d / 2f, 2f + d / 2f)).on(bones).about(x1, 8, 0, 0, s * 112, 0);
-			// the plates of both legs at once: the front halves by the front arm, the back halves by the rear one, closing on each other
+			// 1 the boots: the fronts by the side arms, the heels pushed on from behind
+			add(new Part("bootF" + k, boot, x0, x1, 0, 4, -2, 0, 1.3f + d, 1.92f + d)).by(arm, 2, s * 0.5f, 0, -1);
+			add(new Part("bootB" + k, boot, x0, x1, 0, 4, 0, 2, BOOTS, BOOTS + 0.6f + d)).sledge = true;
+			// 2 the inner frame: both legs, then his body, a front and a back half closing on each other
 			for (int z = -1; z <= 1; z += 2) {
 				String half = z < 0 ? "F" : "B";
 				int by = z < 0 ? FRONT : BACK;
-				float z0 = Math.min(0, 2 * z), z1 = Math.max(0, 2 * z), t = z < 0 ? 3.05f : 3.4f, up = z < 0 ? 4.7f : 5.1f;
-				Part shin = add(new Part("shin" + half + k, leg, x0, x1, 4, 8, z0, z1, t, t + 0.6f)), thigh = add(new Part("thigh" + half + k, leg, x0, x1, 8, 12, z0, z1, up, up + 0.6f));
+				float z0 = Math.min(0, 2 * z), z1 = Math.max(0, 2 * z);
+				Part bones = frame(new Part("frameLeg" + half + k, leg, x0, x1, 4, 12, z0, z1, 1.85f, 2.45f));
+				// 3 the hips, out of which the plates run down both legs to the boots
+				Part hips = add(new Part("hips" + half + k, leg, x0, x1, 10, 12, z0, z1, 4.5f, 5.1f));
 				if (s > 0) {
-					shin.by(by, 1, 0, 0, z).beside(-1.9f);
-					thigh.by(by, 2, 0, 0, z).beside(-1.9f);
+					bones.by(by, z < 0 ? 0 : 4, 0, 0, z).beside(-1.9f);
+					hips.by(by, 2, 0, 0, z).beside(-1.9f);
+					frame(new Part("frameBody" + half, SuitFilm.BODY, -4, 4, 12, 24, z0, z1, 3.2f, 3.8f)).by(by, z < 0 ? 1 : 3, 0, 0, z);
+					// (held by the hips of the trousers, or by itself when the suit has none)
+					add(new Part("belt" + half, SuitFilm.BODY, -4, 4, 12, 14, z0, z1, 4.5f, 5.1f)).by(by, 2, 0, 0, z).on(hips);
 				} else {
-					shin.on(find("shin" + half + "R"));
-					thigh.on(find("thigh" + half + "R"));
+					bones.on(find("frameLeg" + half + "R"));
+					hips.on(find("hips" + half + "R"));
 				}
+				down(hips, leg, x0, x1, z0, z1, 10, s > 0 && z < 0, 1, 2, 1, 2);
 			}
-			// the frame of his arm: four bands run together, slid on over the hand, then drawn out up to the shoulder
-			bones = null;
+			// ... and his arms: four bands run together, slid on over the hand, then drawn out up to the shoulder
+			Part bones = null;
 			for (int i = 0; i < 4; i++) {
-				Part band = frame(new Part("frameArm" + i + k, sleeve, a0, a1, 12 + i * 3, 15 + i * 3, -2, 2, (i == 0 ? 3f : 3.25f + i * 0.08f) + d, (i == 0 ? 3.6f : 3.52f + i * 0.08f) + d));
+				Part band = frame(new Part("frameArm" + i + k, sleeve, a0, a1, 12 + i * 3, 15 + i * 3, -2, 2, (i == 0 ? 3.5f : 3.88f + i * 0.05f) + d, (i == 0 ? 4.12f : 4.27f + i * 0.05f) + d));
 				band.nest = i;
 				bones = i == 0 ? band.by(arm, 7, 0, -1, 0) : band.on(bones).slid(0, -2.6f, 0);
 			}
-			bones.lead().far = 14f;
-			// the gauntlet with its cuff, slid on over the hand; the cuff's rings then lock together
-			Part below = add(new Part("hand" + k, sleeve, a0, a1, 12, 14.5f, -2, 2, 4.85f + d, 5.5f + d)).by(arm, 2, 0, -1, 0);
-			below.far = 8f;
-			for (int i = 0; i < 3; i++) {
-				below = add(new Part("fore" + i + k, sleeve, a0, a1, 14.5f + i * 1.2f, 14.5f + (i + 1) * 1.2f, -2, 2, 5.35f + i * 0.07f + d, 5.55f + i * 0.07f + d)).on(below)
-						.slid(0, 0.35f, 0);
-			}
-			// the upper arm: a shell from the front, its back swinging over the top, the shoulder cap dropping on
-			Part upper = add(new Part("upF" + k, sleeve, a0, a1, 18.1f, 22, -2, 0, 6.8f + d, 7.4f + d)).by(arm, 3, 0, 0, -1);
-			add(new Part("upB" + k, sleeve, a0, a1, 18.1f, 22, 0, 2, 7.2f + d, 7.5f + d)).on(upper).about(a1, 20, 0, 0, s * 105, 0);
-			add(new Part("shoulder" + k, sleeve, a0, a1, 22, 24, -2, 2, 7.4f + d, 7.65f + d)).on(upper).slid(s * 0.8f, 0, 0);
-			// the frame of his body: the spine with its ribs from behind, the breast and the belly's ribs from the front
-			if (s > 0) {
-				bones = null;
-				for (int i = 2; i >= 0; i--) {
-					float t = 1.95f + (2 - i) * 0.1f;
-					Part ribs = frame(new Part("frameBack" + i, SuitFilm.BODY, -4, 4, 12 + i * 4, 16 + i * 4, 0, 2, i == 2 ? 1.7f : t, i == 2 ? 2.3f : t + 0.25f));
-					bones = i == 2 ? ribs.by(BACK, 3, 0, 0, 1) : ribs.on(bones).about(0, 16 + i * 4, 2, -35, 0, 0);
-				}
-				for (int i = 0; i < 3; i++) {
-					float t = 1.65f + i * 0.1f;
-					Part ribs = frame(new Part("frameFront" + i, SuitFilm.BODY, -4, 4, 12 + i * 4, 16 + i * 4, -2, 0, i == 0 ? 1.35f : t, i == 0 ? 1.95f : t + 0.25f));
-					bones = i == 0 ? ribs.by(FRONT, 4, 0, -0.15f, -1) : ribs.on(bones).about(0, 12 + i * 4, -2, -35, 0, 0);
-				}
-			}
-			// the upper back, then the lower one, its plates curled out behind it
-			Part back = add(new Part("back" + k, SuitFilm.BODY, 0, c1, 18, 24, 0, 2, 6.75f, 7.35f));
-			if (s > 0) {
-				back.by(BACK, 0, 0, 0, 1).beside(-2f);
-			} else {
-				back.on(find("backR"));
-			}
-			back = null;
-			for (int i = 2; i >= 0; i--) {
-				float t = 8.75f + (2 - i) * 0.1f;
-				Part low = add(new Part("low" + i + k, SuitFilm.BODY, 0, c1, 12 + i * 2, 14 + i * 2, 0, 2, i == 2 ? 8.45f : t, i == 2 ? 9.05f : t + 0.22f));
-				if (i < 2) {
-					low.on(back).about(0, 14 + i * 2, 2, -35, 0, 0);
-				} else if (s > 0) {
-					low.by(BACK, 4, 0, 0, 1).beside(-2f);
-				} else {
-					low.on(find("low2R"));
-				}
-				back = low;
-			}
-			// the belt, then the belly
-			if (s > 0) {
-				add(new Part("belt", SuitFilm.BODY, -4, 4, 12, 14, -2, 0, 6.4f, 7f)).by(FRONT, 0, 0, -0.15f, -1);
-			}
-			Part belly = add(new Part("abs1" + k, SuitFilm.BODY, 0, c1, 14, 16, -2, 0, 8f, 8.6f));
-			if (s > 0) {
-				belly.by(FRONT, 3, 0, -0.15f, -1).beside(-2f);
-			} else {
-				belly.on(find("abs1R"));
-			}
-			add(new Part("abs2" + k, SuitFilm.BODY, 0, c1, 16, 18, -2, 0, 8.45f, 8.7f)).on(belly).about(0, 16, -2, -35, 0, 0);
-			add(new Part("chest" + k, SuitFilm.BODY, 0, c1, 18, 24, -2, 0, 9.03f + d, 9.7f + d)).by(arm, 4, s * 0.45f, 0.1f, -1);
+			bones.root().far = 14f;
+			// 4 the chest, one half by each side arm, and down to the hips
+			Part chest = add(new Part("chest" + k, SuitFilm.BODY, 0, c1, 18, 24, -2, 0, 5.6f, 6.26f)).by(arm, 4, s * 0.45f, 0.1f, -1);
+			down(chest, SuitFilm.BODY, 0, c1, -2, 0, 18, s > 0, 1, 1, 2);
+			// 5 the gauntlet, slid on over the hand
+			add(new Part("hand" + k, sleeve, a0, a1, 12, 16, -2, 2, 7.15f + d, 7.73f + d)).by(arm, 3, 0, -1, 0).far = 8f;
+			// 6 the shoulder, from the outside (the strip on the inside of his arm runs down after it), and down to the gauntlet
+			float in = s * 4.3f;
+			Part cap = add(new Part("shoulder" + k, sleeve, in, a1, 21, 24, -2, 2, 8.5f + d, 9.12f + d)).by(arm, 6, s, 0, 0);
+			down(cap, sleeve, a0, a1, -2, 2, 21, true, 1, 2, 2);
+			Part pit = add(new Part("pit" + k, sleeve, a0, in, 21, 24, -2, 2, 9.12f + d, 9.35f + d));
+			pit.run = 3f;
+			pit.quiet = true;
 			add(new Part("helm" + k, SuitFilm.HEAD, 0, c1, 24, 32, -4, 4, HEAD_FROM + 0.9f, HEAD_FROM + 1.6f)).by(arm, 5, s, 0, 0)
 					.paths(new float[][] { { HELM_GRIP + 1 }, { 26, 0.74f, -0.05f, 0.3f }, { 30, 0.34f, 0.01f, 0f }, { HELM_FIT, 0f, 0f, 0f } }, HEAD_FROM + 0.05f * HELM_GRIP,
 							HEAD_FROM + 0.05f * 38, new float[][] { { OFF_HELM_GRIP + 1, 0f, 0f, 0f }, { 13, 0.34f, 0.01f, 0f }, { 17, 0.74f, -0.05f, 0.3f }, { OFF_HELM_PAD } },
 							off(OFF_HELM_PAD, GantryTimeline.FACE_SHUT), off(OFF_HELM_GRIP - 1, GantryTimeline.FACE_SHUT));
 		}
+		// 7 the back, and down to the hips
+		Part back = add(new Part("back", SuitFilm.BODY, -4, 4, 18, 24, 0, 2, 8.7f, 9.36f)).by(BACK, 0, 0, 0, 1);
+		down(back, SuitFilm.BODY, -4, 4, 0, 2, 18, true, 1, 1, 2);
 		add(new Part("face", SuitFilm.FACE, -4, 4, 24, 32, -4.6f, -4, HEAD_FROM + 0.45f, GantryTimeline.FACE_SHUT)).by(BACK, 1, 0, 1, 0.25f)
 				.paths(new float[][] { { FACE_GRIP + 1 }, { 21, -0.64f, -0.7f, 1.02f }, { 28, 0f, 0.42f, -0.02f }, { FACE_SWING, 0f, 0f, 0f } }, HEAD_FROM + 0.05f * FACE_GRIP,
 						GantryTimeline.FACE_SHUT + 0.05f, new float[][] { { OFF_FACE_GRIP + 1, 0f, 0f, 0f }, { 15, 0f, 0.42f, -0.02f }, { 21, -0.64f, -0.7f, 1.02f }, { OFF_FACE_PAD } },
@@ -380,6 +347,17 @@ public final class GantryFilm {
 		for (int i = 0; i < JOBS.length; i++) {
 			int arm = i;
 			JOBS[i] = PARTS.stream().filter(p -> p.arm == arm).sorted(Comparator.comparingDouble(p -> p.t0)).toArray(Part[]::new);
+		}
+	}
+
+	/** Rows of plates stacked under {@code from}'s lower edge: once that is home they run down along the limb, each staying behind in its place as the rest goes on. {@code z0}, {@code z1}: which half of him. */
+	private static void down(Part from, int part, float x0, float x1, float z0, float z1, float at, boolean heard, float... rows) {
+		float t = from.t1 + 0.04f;
+		for (int i = 0; i < rows.length; i++, t += ROW) {
+			Part p = add(new Part(from.name + "Down" + i, part, x0, x1, at - rows[i], at, z0, z1, t, t + ROW));
+			p.run = rows[i];
+			p.quiet = !heard;
+			at -= rows[i];
 		}
 	}
 
@@ -403,7 +381,7 @@ public final class GantryFilm {
 			float mid = (y[i] + y[i + 1]) / 2, first = 99f, last = 0f;
 			for (Part p : over) {
 				if (p.lo[1] < mid && p.hi[1] > mid) {
-					first = Math.min(first, p.t1);
+					first = Math.min(first, p.run > 0f ? p.t0 : p.t1); // (a plate that runs down covers it on its way)
 					last = Math.max(last, p.t1);
 				}
 			}
@@ -477,7 +455,7 @@ public final class GantryFilm {
 		List<float[]> out = new ArrayList<>(2);
 		float[] now = null;
 		for (Part p : JOBS[arm]) {
-			if (!in(p, plan)) {
+			if (!in(p, plan) || p.lead(plan) != p) {
 				continue;
 			}
 			float taken = p.taken(plan.up()), free = p.free(plan.up()) + 0.1f;
@@ -494,24 +472,36 @@ public final class GantryFilm {
 	public static final float SWAP = 0.75f, HAND_OVER = -0.12f;
 
 	/** Places on the trays {out to the side (or to the right), back}, pixels. */
-	private static final float[][] SIDE_SLOTS = { null, null, { 14, -11 }, { 21, -11 }, { 20.5f, -22 }, { 16.7f, 9.9f }, { 21, 18 }, { 17, -5.5f } },
-			BACK_SLOTS = { { -9.7f, 18.8f }, { -9.9f, 14.3f }, { 9.6f, 17.9f }, { -9.7f, 23.2f }, { 9.6f, 17.9f } }, FRONT_SLOTS = { { 0, -18 }, { -10, -17.7f }, { -10, -22.3f }, { 18.5f, -17.5f }, { 0, -22.7f } };
-	/** The rear arm's two pairs of leg plates (it has other pieces under the same numbers). */
-	private static final float[][] BACK_LEGS = { null, { 9.6f, 22.3f }, { 19.3f, 22.9f } };
+	private static final float[][] SIDE_SLOTS = { null, null, { 14, -11 }, { 21, -11 }, { 20.5f, -22 }, { 16.7f, 9.9f }, { 21, -17 }, { 17, -5.5f } },
+			BACK_SLOTS = { { -9.7f, 18.8f }, { -9.9f, 14.3f }, { 9.6f, 17.9f }, { -9.7f, 23.2f }, { 9.6f, 22.3f } }, FRONT_SLOTS = { { 0, -18 }, { -10, -17.7f }, { 0, -22.7f } };
 
-	/** How far up the two boot sledges have come (0..1): beside his feet, then away again. */
+	/** How far up the sledge behind his heels has come (0..1): beside his feet, then away again. */
 	public static float sledge(float t) {
 		return ss(BOOTS - 0.55f, BOOTS, t) * (1f - ss(BOOTS + 0.75f, BOOTS + 1.3f, t));
 	}
 
-	/** How far in the sledges' rams push the boots (0..1). */
+	/** How far in the sledge's rams push the boots (0..1). */
 	public static float ram(float t) {
 		return ss(BOOTS, BOOTS + 0.6f, t) * (1f - ss(BOOTS + 0.7f, BOOTS + 0.95f, t));
 	}
 
 	/** How far out his arms are held, 0..1. */
 	public static float armsOut(float t, GantryTimeline.Plan plan) {
-		return plan.has(GantryTimeline.CHEST) ? ss(0.5f, 1.2f, t) * (1f - ss(10.2f, 10.85f, t)) : 0f;
+		return plan.has(GantryTimeline.CHEST) ? ss(2.5f, 3.15f, t) * (1f - ss(10.2f, 10.85f, t)) : 0f;
+	}
+
+	/** How far his held-out arms are let down for the shoulder pieces, 0..1 of the way. */
+	static float lowered(float t) {
+		return 0.31f * ss(7.9f, 8.4f, t);
+	}
+
+	/** Held out, his arms would turn into his chest: how far their shoulders move out for it (pixels). */
+	public static float shoulders(float t, GantryTimeline.Plan plan, double round) {
+		if (round < GantryTimeline.SIDEWAYS) {
+			return 0f;
+		}
+		float a = armsOut(t, plan) * (1f - lowered(t)) * ARMS_OUT;
+		return Math.max(0f, (float) (Math.cos(a) + 2 * Math.sin(a)) - 1f);
 	}
 
 	// ---------------- one moment ----------------
@@ -558,6 +548,12 @@ public final class GantryFilm {
 			return limbs[part];
 		}
 
+		/** Where the point {@code q} of {@code part} is on him, the limb turned by {@code turn} at moment {@code at}. */
+		private Vector3f body(int part, Vector3f q, Matrix3f turn, float at) {
+			Vector3f v = on(part, q, turn);
+			return part == SuitFilm.R_ARM ? v.add(shoulders(at, plan, round), 0, 0) : part == SuitFilm.L_ARM ? v.sub(shoulders(at, plan, round), 0, 0) : v;
+		}
+
 		@Override
 		public SuitFilm.Piece[] pieces(int part) {
 			Part[] l = BY_PART[part];
@@ -567,10 +563,21 @@ public final class GantryFilm {
 
 		@Override
 		public void place(SuitFilm.Piece piece, SuitFilm.Place out) {
-			Part p = (Part) piece, lead = p.lead();
+			Part p = (Part) piece, lead = p.lead(plan);
 			boolean on = plan.up();
 			if (p.up == null ? t >= p.t1 - 1.0e-3f : t >= (on ? p.t1 : p.free(false) - 0.05f) - 1.0e-3f) {
 				out.home();
+				return;
+			}
+			if (p.run > 0f) { // still wholly under the plate above it, or on its way out from there
+				if (t <= p.t0) {
+					out.gone();
+				} else {
+					float left = p.left(t);
+					out.away();
+					out.m.translate(0, left / 16f, 0);
+					out.top = p.hi[1] - left;
+				}
 				return;
 			}
 			if (p.sledge) {
@@ -592,7 +599,7 @@ public final class GantryFilm {
 			if (t < lead.taken(on)) {
 				out.loose(lead, tray(lead), limb(p.part, lead.taken(on)));
 			} else if (t < lead.t1) {
-				out.moved(new Vector3f(tip(lead.arm).at).add(grip(lead, t).back).sub(on(lead.part, lead.c, limb(lead.part, t))));
+				out.moved(new Vector3f(tip(lead.arm).at).add(grip(lead, t).back).sub(body(lead.part, lead.c, limb(lead.part, t), t)));
 			} else {
 				out.away();
 			}
@@ -604,7 +611,7 @@ public final class GantryFilm {
 			Matrix3f turn = limb(lead.part, lead.taken(plan.up()));
 			Vector3f lo = new Vector3f(99f), hi = new Vector3f(-99f), v = new Vector3f();
 			for (Part p : PARTS) {
-				if (p.lead() != lead) {
+				if (p.run > 0f || !in(p, plan) || p.lead(plan) != lead) {
 					continue;
 				}
 				for (int i = 0; i < 8; i++) {
@@ -625,13 +632,13 @@ public final class GantryFilm {
 
 		/** Where the middle of {@code lead} is while it lies on its tray. */
 		public Vector3f tray(Part lead) {
-			float[] q = (lead.arm == BACK ? lead.part == SuitFilm.R_LEG ? BACK_LEGS : BACK_SLOTS : lead.arm == FRONT ? FRONT_SLOTS : SIDE_SLOTS)[lead.slot];
+			float[] q = (lead.arm == BACK ? BACK_SLOTS : lead.arm == FRONT ? FRONT_SLOTS : SIDE_SLOTS)[lead.slot];
 			Vector3f[] b = bed(lead);
 			float up = trays(t, plan), deep = 7f;
 			if (lead.part == SuitFilm.DOME) { // only once the helmet has gone from beside it
 				up *= ss(HEAD_FROM + 1.2f, HEAD_FROM + 1.9f, t);
 				deep = 18f;
-			} else if (plan.dome() && lead.name.equals("low2R")) { // which comes up in the place of the tray of the lower back
+			} else if (plan.dome() && lead.arm == BACK && lead.slot == 2) { // which comes up in the place of the tray of the hips
 				up *= 1f - ss(HEAD_FROM + 0.4f, HEAD_FROM + 1.1f, t);
 				deep = 18f;
 			}
@@ -674,8 +681,8 @@ public final class GantryFilm {
 			}
 			float e = Math.abs(d.x) * p.h.x + Math.abs(d.y) * p.h.y + Math.abs(d.z) * p.h.z + 0.4f;
 			Matrix3f turn = limb(p.part, at);
-			Vector3f q = on(p.part, new Vector3f(d).mul(e).add(p.c).add(p.beside, 0f, 0f), turn);
-			return new Grip(q, turn.transform(new Vector3f(d)), on(p.part, p.c, turn).sub(q));
+			Vector3f q = body(p.part, new Vector3f(d).mul(e).add(p.c).add(p.beside, 0f, 0f), turn, at);
+			return new Grip(q, turn.transform(new Vector3f(d)), body(p.part, p.c, turn, at).sub(q));
 		}
 
 		public Tip tip(int arm) {
@@ -688,7 +695,7 @@ public final class GantryFilm {
 		private Tip find(int arm) {
 			Part last = null, now = null;
 			for (Part p : JOBS[arm]) {
-				if (!in(p, plan)) {
+				if (!in(p, plan) || p.lead(plan) != p) {
 					continue;
 				}
 				if (t <= p.free(plan.up())) {
@@ -709,7 +716,12 @@ public final class GantryFilm {
 			}
 			if (now == null) {
 				float u = last == null ? 1f : ss(since, since + 0.7f, t);
-				return new Tip(new Vector3f(fromAt).lerp(rest, u), GantryFilm.dir(fromOut, restOut, u), open, null);
+				Vector3f way = new Vector3f(fromAt).lerp(rest, u);
+				if (last != null && last.name.startsWith("shoulder")) { // off over his held-out arm first
+					float k = (float) Math.sin(Math.sqrt(u) * Math.PI);
+					way.add(arm == R ? 4f * k : -4f * k, 11f * k, 0);
+				}
+				return new Tip(way, GantryFilm.dir(fromOut, restOut, u), open, null);
 			}
 			float taken = now.taken(plan.up());
 			Grip at = grip(now, taken);
@@ -724,6 +736,8 @@ public final class GantryFilm {
 				pick.lerp(off, u);
 				if (now.grip.x * now.grip.x < 0.9f) { // round the outside of his arms, held out in front of him
 					pick.x += (arm == R ? 9f : arm == L ? -9f : 0f) * inFront() * (float) Math.sin(u * Math.PI);
+				} else if (now.part == SuitFilm.R_ARM || now.part == SuitFilm.L_ARM) { // ... held out at his sides: up beside them
+					pick.add(0, 0, Math.signum(pick.z) * 6f * (1f - inFront()) * (float) Math.sin(u * Math.PI));
 				}
 				return new Tip(pick.lerp(g.at, w), GantryFilm.dir(at.out, g.out, u), 0f, now);
 			}
@@ -737,6 +751,10 @@ public final class GantryFilm {
 			if (last != null && last.name.startsWith("chest")) { // away in front of his eyes, up from between his held-out arms first
 				float k = inFront() * (float) Math.sin(Math.sqrt(a) * Math.PI);
 				way.add(0, 4f * k, -9f * k);
+			}
+			if (last != null && last.name.startsWith("shoulder")) { // over his held-out arm and down behind it
+				float k = (float) Math.sin(Math.sqrt(a) * Math.PI);
+				way.add(0, 7f * k, 6f * k);
 			}
 			if (arm == BACK && fromOut.y > 0.9f) { // back from over his head before it goes down
 				way.y = mix(fromAt.y, pick.y, a * a) + 2f;
