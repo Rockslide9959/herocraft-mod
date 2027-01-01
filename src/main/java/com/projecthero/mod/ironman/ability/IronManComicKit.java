@@ -492,7 +492,7 @@ public final class IronManComicKit {
 
 		// MK XVIII ENDO-SYM: Shift+R Repulsor Threads, G Rocket Elbow / Inside Out, X Slipstream / Splash Step, Z Shoulder Rockets, C tap Tune In
 		en(tap(EraFourEndoSym.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
-		en(tap(EndoSymArsenal.CLAWS_ID, EndoSymArsenal.CLAWS_COOLDOWN_TICKS, EndoSymArsenal.CLAW_DAMAGE, Items.SHEARS), EndoSymArsenal.CLAWS_ENERGY);
+		en(tap(EndoSymArsenal.JAWS_ID, EndoSymArsenal.JAWS_COOLDOWN_TICKS, EndoSymArsenal.JAWS_BITE_DAMAGE + EndoSymArsenal.JAWS_RIP_DAMAGE, Items.DRAGON_HEAD), EndoSymArsenal.JAWS_ENERGY);
 		enPerSecond(en(hold(EndoSymMoves.TASERS_ID, EndoSymMoves.TASERS_COOLDOWN_TICKS, EndoSymMoves.TASER_DAMAGE, Items.LIGHTNING_ROD), EndoSymMoves.TASERS_ENERGY), EndoSymMoves.TASERS_PER_SECOND);
 		Key es = armouryR("mark_18"), esZ = armouryZ("mark_18");
 		kit6("mark_18", key(es.tap(), en(tap(EndoSymMoves.THREADS_ID, EndoSymMoves.THREADS_COOLDOWN_TICKS, EndoSymMoves.THREADS_DAMAGE, Items.STRING), EndoSymMoves.THREADS_ENERGY)),

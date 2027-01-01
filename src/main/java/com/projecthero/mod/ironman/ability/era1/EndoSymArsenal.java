@@ -8,6 +8,8 @@ import java.util.UUID;
 
 import com.projecthero.mod.ironman.IronManAbilityFx;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
+import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.entity.EraFourWorld;
 import com.projecthero.mod.ironman.nanite.NaniteForm;
@@ -18,20 +20,25 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11: the Mk XVIII's Claw Frenzy (held G) and four of its wheel weapons: Tendril Grab, Living Blade, Smother and Liquid Hammer. */
+/** v0.18.11: the Mk XVIII's Living Jaws (held G, v0.18.12) and four of its wheel weapons: Tendril Grab, Living Blade, Smother and Liquid Hammer. */
 public final class EndoSymArsenal {
 	static final String SUIT = EraFourEndoSym.SUIT;
-	public static final String CLAWS_ID = "e4mk18_claw_frenzy";
+	public static final String JAWS_ID = "e4mk18_living_jaws";
 	/** Its metal, and its light in a fight. */
 	static final int METAL = 0xD4DCE6, RED = 0xFF3A2A;
 
-	public static final int CLAWS_SWIPES = 8, CLAWS_EVERY = 3, CLAWS_COOLDOWN_TICKS = 140;
-	public static final float CLAW_DAMAGE = 7f, CLAW_LAST = 16f, CLAWS_NANITES = 120f, CLAWS_ENERGY = 22f;
-	public static final double CLAWS_REACH = 4.8, CLAWS_HALF_ANGLE = 50.0;
+	/** The bite, and what it tears out, which no armour stops; a smaller bite for whoever stands right beside it. */
+	public static final float JAWS_BITE_DAMAGE = 24f, JAWS_RIP_DAMAGE = 21f, JAWS_SPLASH = 12f, JAWS_NANITES = 120f, JAWS_ENERGY = 24f;
+	/** What that feeds the suit: spare metal and nanites, and the same from a machine or somebody in armour. */
+	public static final float JAWS_METAL = 12f, JAWS_METAL_RICH = 20f, JAWS_MENDS = 50f, JAWS_MENDS_RICH = 90f;
+	public static final double JAWS_RANGE = 10.0, JAWS_BESIDE = 2.5, JAWS_AIR = 6.5, JAWS_HOLDS = 1.7;
+	/** Ticks: it has swollen up and shoots out, bites, tears, and is back inside; the same for a snap at the air. */
+	public static final int JAWS_OUT = 7, JAWS_BITE = 11, JAWS_RIP = 23, JAWS_TICKS = 34, JAWS_AIR_TICKS = 25, JAWS_COOLDOWN_TICKS = 180, JAWS_MISS_TICKS = 30;
 
 	public static final float GRAB_DAMAGE = 24f, GRAB_NANITES = 150f, GRAB_ENERGY = 20f;
 	public static final double GRAB_RANGE = 14.0;
@@ -92,32 +99,114 @@ public final class EndoSymArsenal {
 
 	// ================================================================== G held
 
-	static boolean claws(ServerPlayer p) {
-		if (!ready(p, CLAWS_NANITES, false)) {
+	/** A huge head of living metal shoots out of the chest, bites, drags what it bit to the wearer and tears a piece out of it: that feeds the suit. */
+	static boolean jaws(ServerPlayer p) {
+		if (!ready(p, JAWS_NANITES, false)) {
 			return false;
 		}
-		int all = 4 + CLAWS_SWIPES * CLAWS_EVERY;
-		EraFourCommon.form(p, NaniteForm.CLAWS, CLAWS_NANITES, all + 5, Vec3.ZERO);
-		EraFourHold.busy(p, all);
-		for (int i = 0; i < CLAWS_SWIPES; i++) {
-			int n = i;
-			EraFourHold.after(p, SUIT, 4 + i * CLAWS_EVERY, q -> swipe(q, n));
+		LivingEntity t = EraOneMk34Access.target(p, JAWS_RANGE);
+		if (t != null && !p.hasLineOfSight(t)) {
+			t = null;
 		}
-		EraOneMk34Access.sound(p, SoundEvents.SLIME_ATTACK, 1.0f, 0.6f);
+		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+		Vec3 at = t != null ? EraOneMk34Access.centre(t) : eye.add(look.scale(Math.max(1.0, EraOneMk34Access.wallDistance(p, eye, look, JAWS_AIR) - 0.7)));
+		int ticks = t != null ? JAWS_TICKS : JAWS_AIR_TICKS;
+		EraFourCommon.form(p, NaniteForm.JAWS, JAWS_NANITES, ticks, at);
+		EraFourHold.busy(p, t != null ? JAWS_RIP + 3 : JAWS_BITE + 3);
+		EraFourWorld.jaws(p, t, at, ticks, t == null ? EraFourWorld.JAWS_AIR : loose(t) ? EraFourWorld.JAWS_DRAG : EraFourWorld.JAWS_STAND);
+		EraOneMk34Access.sound(p, SoundEvents.SLIME_SQUISH, 1.2f, 0.5f);
+		EraOneMk34Access.sound(p, IronManSuitUpSounds.NANO_SPREAD_A, 1.0f, 0.7f);
+		EraFourHold.after(p, SUIT, JAWS_OUT, q -> EraOneMk34Access.sound(q, SoundEvents.RAVAGER_ATTACK, 1.0f, 0.7f));
+		if (t == null) { // it snaps at the air: soon ready again, and nothing paid
+			EraFourHold.after(p, SUIT, JAWS_BITE, q -> EraOneMk34Access.soundAt(q.serverLevel(), at, SoundEvents.EVOKER_FANGS_ATTACK, 1.0f, 0.8f));
+			TonyStark.triggerCooldown(p, SUIT, JAWS_ID, JAWS_MISS_TICKS);
+			return false;
+		}
+		int id = t.getId();
+		boolean[] bitten = { false };
+		EraFourHold.after(p, SUIT, JAWS_BITE, q -> bitten[0] = bite(q, id));
+		for (int i = JAWS_BITE + 1; i < JAWS_RIP; i++) {
+			EraFourHold.after(p, SUIT, i, q -> {
+				if (bitten[0]) {
+					haul(q, id);
+				}
+			});
+		}
+		EraFourHold.after(p, SUIT, JAWS_RIP, q -> {
+			if (bitten[0]) {
+				rip(q, id);
+			}
+		});
 		return true;
 	}
 
-	private static void swipe(ServerPlayer p, int n) {
-		boolean last = n == CLAWS_SWIPES - 1;
-		Vec3 look = p.getLookAngle();
-		for (LivingEntity e : EraOneMk34Access.cone(p, p.getEyePosition(), look, CLAWS_REACH, CLAWS_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, last ? CLAW_LAST : CLAW_DAMAGE)) {
-				EraOneMk34Access.shove(e, p.position(), last ? 0.9 : 0.05, last ? 0.35 : 0.02);
+	/** Are they still out ({@code EraFourWorld})? */
+	public static boolean jawsOut(ServerPlayer p) {
+		return NaniteForm.of(p).kind() == NaniteForm.JAWS;
+	}
+
+	private static boolean bite(ServerPlayer p, int id) {
+		if (!(p.serverLevel().getEntity(id) instanceof LivingEntity e) || !e.isAlive() || e.distanceTo(p) > JAWS_RANGE * 1.6) {
+			return false;
+		}
+		Vec3 c = EraOneMk34Access.centre(e);
+		boolean landed = EraOneMk34Access.hit(p, e, JAWS_BITE_DAMAGE);
+		for (LivingEntity o : EraOneMk34Access.around(p, c, JAWS_BESIDE)) {
+			if (o != e) {
+				EraOneMk34Access.hit(p, o, JAWS_SPLASH);
 			}
 		}
-		Vec3 at = p.getEyePosition().add(look.scale(2.4)).add(EraOneMk34Access.rightOf(p, look).scale(n % 2 == 0 ? 0.5 : -0.5)).add(0, -0.3, 0);
-		p.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, last ? 2 : 1, 0.2, 0.2, 0.2, 0);
-		EraOneMk34Access.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, last ? 0.8f : 1.3f + 0.05f * n);
+		p.serverLevel().sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 24, 0.3, 0.4, 0.3, 0.5);
+		EraOneMk34Access.soundAt(p.serverLevel(), c, SoundEvents.EVOKER_FANGS_ATTACK, 1.3f, 0.7f);
+		EraOneMk34Access.soundAt(p.serverLevel(), c, IronManSounds.CLAP_CLANG, 0.9f, 0.7f);
+		return landed || !e.isAlive(); // (whoever the bite kills is eaten all the same)
+	}
+
+	/** In the teeth, and on its way to the wearer. Bosses and players stand where they are. */
+	private static void haul(ServerPlayer p, int id) {
+		if (!(p.serverLevel().getEntity(id) instanceof LivingEntity e) || !e.isAlive() || !loose(e)) {
+			return;
+		}
+		Vec3 to = p.position().add(EraOneMk1Moves.flatLook(p).scale(JAWS_HOLDS + e.getBbWidth() * 0.5)).add(0, 0.15, 0), d = to.subtract(e.position());
+		e.setDeltaMovement(d.length() < 1.0 ? d.scale(0.5) : d.normalize().scale(Math.min(1.5, 0.3 + d.length() * 0.28)));
+		e.hurtMarked = true;
+		e.resetFallDistance();
+	}
+
+	private static void rip(ServerPlayer p, int id) {
+		Entity on = p.serverLevel().getEntity(id);
+		boolean rich = false;
+		Vec3 c = p.getEyePosition().add(p.getLookAngle().scale(1.5));
+		if (on instanceof LivingEntity e) {
+			c = EraOneMk34Access.centre(e);
+			rich = armoured(e);
+			if (e.isAlive()) {
+				EndoSymMoves.pierce(p, e, JAWS_RIP_DAMAGE);
+				if (loose(e)) {
+					EraOneMk34Access.shove(e, p.position(), 0.5, 0.25);
+				}
+			}
+		}
+		EndoSymMoves.metal(p, rich ? JAWS_METAL_RICH : JAWS_METAL);
+		Nanites.add(p, rich ? JAWS_MENDS_RICH : JAWS_MENDS);
+		p.serverLevel().sendParticles(rich ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.CRIT, c.x, c.y, c.z, 26, 0.3, 0.4, 0.3, 0.45);
+		p.serverLevel().sendParticles(EraFourEndoSym.LIQUID, c.x, c.y, c.z, 16, 0.4, 0.4, 0.4, 0);
+		EraOneMk34Access.soundAt(p.serverLevel(), c, SoundEvents.IRON_GOLEM_DAMAGE, 1.1f, 0.6f);
+		EraOneMk34Access.soundAt(p.serverLevel(), c, SoundEvents.RAVAGER_ROAR, 0.5f, 1.5f);
+		EraFourHold.after(p, SUIT, JAWS_TICKS - JAWS_RIP - 2, q -> EraOneMk34Access.sound(q, IronManSuitUpSounds.NANO_CRAWL_B, 0.9f, 0.8f)); // swallowed
+	}
+
+	/** More to eat: a machine, or whoever wears armour. */
+	private static boolean armoured(LivingEntity e) {
+		if (MachineHack.machine(e) || e instanceof net.minecraft.world.entity.animal.IronGolem || e.getArmorValue() >= 10) {
+			return true;
+		}
+		for (net.minecraft.world.item.ItemStack s : e.getArmorSlots()) {
+			if (s.getItem() instanceof net.minecraft.world.item.ArmorItem) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ================================================================== the wheel

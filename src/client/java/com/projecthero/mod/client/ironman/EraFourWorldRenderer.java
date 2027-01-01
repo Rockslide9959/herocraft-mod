@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11: what the Mk XVII to XX's weapons leave in the world ({@code EraFourWorld}). {@code cam}: the camera, seen from the entity. */
@@ -41,6 +42,7 @@ final class EraFourWorldRenderer {
 			case ArsenalEntity.LIVING_BLADE -> livingBlade(a, pose, buffers, cam, age, light);
 			case ArsenalEntity.SMOTHER -> smother(a, pose, buffers, age, light);
 			case ArsenalEntity.TENDRIL -> tendril(a, pose, buffers, at, cam, age, pt);
+			case ArsenalEntity.JAWS -> LivingJawsRenderer.render(a, pose, buffers, at, age, pt, light);
 			default -> {
 			}
 		}
@@ -328,14 +330,20 @@ final class EraFourWorldRenderer {
 			return;
 		}
 		Vec3 f = from.getViewVector(pt), side = across(f);
-		Vec3 s = from.getEyePosition(pt).add(f.scale(0.8)).add(side.scale(a.targetEntityId() % 2 == 0 ? 0.4 : -0.4)).add(0, -0.4, 0).subtract(at);
+		double hand = a.targetEntityId() % 2 == 0 ? 1 : -1;
+		Vec3 s = from.getEyePosition(pt).add(f.scale(0.8)).add(side.scale(0.4 * hand)).add(0, -0.4, 0).subtract(at);
+		if (from instanceof LivingEntity who && !eyes(who)) { // v0.18.12: out of the chest; only through his own eyes may it start in front of him
+			Vec3 front = Vec3.directionFromRotation(0, Mth.rotLerp(pt, who.yBodyRotO, who.yBodyRot));
+			s = who.getPosition(pt).add(0, who.getBbHeight() * 0.66, 0).add(front.scale(0.1 * who.getScale())).add(across(front).scale(0.14 * hand * who.getScale())).subtract(at);
+		}
 		Vec3 e = to.getPosition(pt).add(0, to.getBbHeight() * 0.55, 0).subtract(at), d = e.subtract(s);
 		double k = Mth.clamp(Math.min(age / 3f, (a.life() - age) / 3f), 0f, 1f);
 		VertexConsumer q = buffers.getBuffer(RenderType.debugQuads());
 		Vec3 was = s;
 		Vec3 lift = Math.abs(d.normalize().y) > 0.9 ? X : Y;
+		double slack = Math.min(1, d.length() / 6); // (a short one would fold up)
 		for (int i = 1; i <= 16; i++) {
-			double t = i / 16.0, w = Math.sin(t * Math.PI);
+			double t = i / 16.0, w = Math.sin(t * Math.PI) * slack;
 			Vec3 now = s.add(d.scale(t * k)).add(lift.scale(w * 0.5 * Math.sin(t * 6 - age * 0.5))).add(side.scale(w * 0.4 * Math.cos(t * 7 - age * 0.4 + a.targetEntityId())));
 			float wide = (float) (0.13 - 0.06 * t + 0.02 * Math.sin(t * 20 - age));
 			BeamDraw.segment(q, pose.last(), was, now, cam, wide, wide, shade(a.count(), i % 3 == 0 ? 0.7f : 1f), 1f, 1f);
@@ -349,6 +357,12 @@ final class EraFourWorldRenderer {
 
 	private static Vec3 way(ArsenalEntity a) {
 		return Vec3.directionFromRotation(a.getXRot(), a.getYRot());
+	}
+
+	/** Is this him, looking out of his own eyes? */
+	private static boolean eyes(Entity e) {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		return e == mc.player && mc.options.getCameraType().isFirstPerson();
 	}
 
 	private static Vec3 across(Vec3 f) {
