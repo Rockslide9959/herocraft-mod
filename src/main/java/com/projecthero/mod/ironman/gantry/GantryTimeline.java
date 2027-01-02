@@ -100,7 +100,7 @@ public final class GantryTimeline {
 	/** Film seconds in a tick, putting a suit on and taking it off. */
 	public static final float ON_PACE = 0.05f, OFF_PACE = 0.17f;
 	/** The moments of the film a piece's real stack goes onto the body (0 HEAD, 1 CHEST, 2 LEGS, 3 FEET). */
-	private static final float[] FITTED = { GantryFilm.HEAD_FROM + 0.4f, 4.15f, 3.7f, 0.7f };
+	private static final float[] FITTED = { GantryFilm.HEAD_FROM + 0.4f, 4.15f, 2.5f, 0.7f };
 	/** The faceplate is home. */
 	public static final float FACE_SHUT = GantryFilm.HEAD_FROM + 2.05f;
 
