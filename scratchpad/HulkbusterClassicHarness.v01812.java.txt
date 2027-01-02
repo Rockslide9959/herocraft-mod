@@ -753,7 +753,26 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 		at(c + 50, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
 		at(c + 56, () -> shot(mc, "screen_inventory"));
 		at(c + 58, () -> mc.setScreen(null));
-		return c + 70;
+		at(c + 62, () -> view(mc, "third"));
+		at(c + 63, () -> {
+			look(-50, 7.5, 2.8, 2.0, 0);
+			server(mc, p -> {
+				var horse = EntityType.HORSE.create(p.serverLevel());
+				horse.moveTo(p.getX(), p.getY(), p.getZ(), 180f, 0f);
+				horse.setTamed(true);
+				horse.setNoAi(true);
+				p.serverLevel().addFreshEntity(horse);
+				System.out.println("[HARNESS] riding " + p.startRiding(horse, true));
+			});
+		});
+		at(c + 80, () -> shot(mc, "ride"));
+		at(c + 82, () -> look(90, 7.5, 2.6, 2.0, 0));
+		at(c + 86, () -> shot(mc, "ride_side"));
+		at(c + 88, () -> server(mc, p -> {
+			p.stopRiding();
+			clean(p);
+		}));
+		return c + 110;
 	}
 
 	private static int fight(Minecraft mc, int t, String v) {
