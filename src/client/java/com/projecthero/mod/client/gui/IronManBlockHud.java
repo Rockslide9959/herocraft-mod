@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.12 (user: "change it to say Integrity and Power ... and remove the hull and hull value number and power and power value number and
  * instead of having a paper doll in the top left maybe u can have the armour thing there to show which armour pieces are damaged"): the Iron
- * Man HUD's top-left block, and the biome and the nearest suit in the lower right corner.
+ * Man HUD's top-left block, and the nearest suit in Sentry Mode in the lower right corner.
  *
  * <p>The figure is {@link SuitHologram}; a Hulkbuster's is the little body of {@link HulkbusterHealthHud}, as big as the frame. Beside it the
  * bars, in a box only as tall as they need, and under that box, still beside the figure, what is wrong: a part that works badly, low power.
@@ -173,49 +173,30 @@ final class IronManBlockHud {
 	// ------------------------------------------------------------------ the lower right corner
 
 	/**
-	 * The biome, and the nearest of the player's other suits: over the {@code keys} (and their bars), or where a narrow window has moved those up,
-	 * under them. Where there is no room only the suit. Not while the move names are shown over the keys.
+	 * The nearest of the player's suits in Sentry Mode (user: "only show armours that are in sentry mode"), nothing when there is none: over the
+	 * {@code keys} (and their bars), or where a narrow window has moved those up, under them. Not while the move names are shown over the keys.
 	 */
 	static void corner(GuiGraphics g, Font font, Player player, VanillaHud.Stack keys) {
-		boolean over = keys.bottom > g.guiHeight() - 15;
-		if (over && MoveListOverlay.held()) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		int sw = g.guiWidth(), sh = over ? keys.top() + 1 : g.guiHeight(), right = sw - 11, hotbar = sw / 2 + 91;
 		NearestSuit near = player.getAttached(ModAttachments.NEAREST_SUIT);
-		String name = null, far = null;
-		if (near != null) {
-			name = Component.translatable("projecthero.ironman.suit." + near.suitId() + ".short").getString();
-			far = Component.translatable("hud.projecthero.ironman.near.far", Math.round(Math.sqrt(player.distanceToSqr(Vec3.atBottomCenterOf(near.pos()))))).getString();
-		}
-		if (sw / 2 - 91 - 29 - 12 < 62) {
-			if (near != null) {
-				word(g, font, name, right, sh - 27, 0);
-				word(g, font, far, right, sh - 15, 1);
-			}
+		boolean over = keys.bottom > g.guiHeight() - 15;
+		if (near == null || over && MoveListOverlay.held()) {
 			return;
 		}
-		List<FormattedCharSequence> biome = font.split(biome(mc, player), Math.min(110, right - hotbar - 24));
-		int all = biome.size() + (near == null ? 0 : 1), step = all > 2 ? 11 : 12, y = sh - 15 - (all - 1) * step;
-		for (int i = 0; i < biome.size(); i++) {
-			FormattedCharSequence line = biome.get(i);
-			int w = font.width(line), at = y + i * step;
-			HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, 0, right - w, at, w, 9, false, () -> {
-				back(g, right - w, at, w);
-				g.drawString(font, line, right - w, at, 0xFFFFFFFF, true);
-			});
+		int sw = g.guiWidth(), sh = over ? keys.top() + 1 : g.guiHeight(), right = sw - 11;
+		String name = Component.translatable("projecthero.ironman.suit." + near.suitId() + ".short").getString();
+		String far = Component.translatable("hud.projecthero.ironman.near.far", Math.round(Math.sqrt(player.distanceToSqr(Vec3.atBottomCenterOf(near.pos()))))).getString();
+		if (sw / 2 - 91 - 29 - 12 < 62) {
+			word(g, font, name, right, sh - 27, 0);
+			word(g, font, far, right, sh - 15, 1);
+			return;
 		}
-		if (near != null) {
-			String n = name, f = far;
-			int w = SuitFace.SIZE + 3 + font.width(n) + 5 + font.width(f), x = right - w, at = sh - 15;
-			HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, 1, x, at, w, 9, false, () -> {
-				back(g, x, at, w);
-				SuitFace.draw(g, near.suitId(), x, at - 1);
-				g.drawString(font, n, x + SuitFace.SIZE + 3, at, IronManGui.CYAN, true);
-				g.drawString(font, f, right - font.width(f), at, 0xFFFFFFFF, true);
-			});
-		}
+		int w = SuitFace.SIZE + 3 + font.width(name) + 5 + font.width(far), x = right - w, at = sh - 15;
+		HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, 0, x, at, w, 9, false, () -> {
+			back(g, x, at, w);
+			SuitFace.draw(g, near.suitId(), x, at - 1);
+			g.drawString(font, name, x + SuitFace.SIZE + 3, at, IronManGui.CYAN, true);
+			g.drawString(font, far, right - font.width(far), at, 0xFFFFFFFF, true);
+		});
 	}
 
 	private static void word(GuiGraphics g, Font font, String s, int right, int y, int i) {
@@ -231,7 +212,8 @@ final class IronManBlockHud {
 		g.fill(x - 3, y - 1, x + w + 3, y + 9, 0x50020A12);
 	}
 
-	private static Component biome(Minecraft mc, Player player) {
+	/** The name of the biome they are in, for the strip at the top. */
+	static Component biome(Minecraft mc, Player player) {
 		return mc.level.getBiome(player.blockPosition()).unwrapKey().map(k -> {
 			String key = net.minecraft.Util.makeDescriptionId("biome", k.location());
 			if (Language.getInstance().has(key)) {

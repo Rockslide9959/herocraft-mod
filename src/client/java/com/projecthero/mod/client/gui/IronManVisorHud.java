@@ -175,6 +175,18 @@ public final class IronManVisorHud {
 	 * Returns the half-width it took (the top-left block keeps clear of it), 0 when nothing was drawn.
 	 */
 	public static int telemetry(GuiGraphics g, Font font, Minecraft mc, Player player, int bossBars, int keepLeft) {
+		return telemetry(g, font, mc, player, bossBars, keepLeft, null);
+	}
+
+	/** How much lower the last strip reached because the biome is on a line of its own. */
+	static int stripExtra;
+
+	/**
+	 * The same with the biome after the last segment (Iron Man's; v0.18.12, user). What was there stays where it is: only the arc's right side
+	 * grows. Cut short beside the effect icons, and under the strip when they leave it no room at all.
+	 */
+	static int telemetry(GuiGraphics g, Font font, Minecraft mc, Player player, int bossBars, int keepLeft, Component biome) {
+		stripExtra = 0;
 		if (mc.level == null) {
 			return 0;
 		}
@@ -216,9 +228,26 @@ public final class IronManVisorHud {
 		int cx = sw / 2;
 		int half = plan.reach() + 14;
 		int depth = IronManUiLayout.VISOR_ARC_DEPTH;
+		int wide = half; // the right side's reach
+		Component under = null;
+		if (biome != null && !biome.getString().isEmpty()) {
+			int end = plan.startX() - gap;
+			for (Component c : segs) {
+				end += gap + font.width(c);
+			}
+			int icons = top < HulkbusterUplinkHud.effectsBottom(player) ? 25 * SquadLocatorBarHud.mostEffects() : 0;
+			int bw = font.width(biome), room = IronManUiLayout.visorBiomeRoom(sw, end, icons, gap, bw);
+			if (room < 0) {
+				under = biome;
+				stripExtra = 12;
+			} else {
+				segs.add(room >= bw ? biome : Component.literal(IronManGui.fit(font, biome, room)));
+				wide = Math.max(half, Math.min(end + gap + room + 14, sw - cx - icons - 2));
+			}
+		}
 		// the arc line under the segments: highest in the middle, curving down at the ends (a dark line under it for bright skies)
-		for (int x = -half; x <= half; x++) {
-			float t = x / (float) half;
+		for (int x = -half; x <= wide; x++) {
+			float t = x / (float) (x < 0 ? half : wide);
 			int y = top + 11 + Math.round(depth * t * t);
 			float a = 1f - Math.abs(t * t * t);
 			g.fill(cx + x, y + 1, cx + x + 1, y + 2, IronManGui.alpha(0xFF000000, 0.25f * a));
@@ -229,8 +258,8 @@ public final class IronManVisorHud {
 			if (k == 0) {
 				continue;
 			}
-			int tx = cx + k * half / 5;
-			float t = (tx - cx) / (float) half;
+			int side = k < 0 ? half : wide, tx = cx + k * side / 5;
+			float t = (tx - cx) / (float) side;
 			int ty = top + 11 + Math.round(depth * t * t);
 			g.fill(tx, ty + 1, tx + 1, ty + 3, IronManGui.alpha(IronManGui.CYAN, 0.5f * (1f - Math.abs(t))));
 		}
@@ -239,11 +268,16 @@ public final class IronManVisorHud {
 		int x = cx + plan.startX();
 		for (Component c : segs) {
 			int w = font.width(c);
-			float t = (x + w / 2f - cx) / (float) half;
+			float mid = x + w / 2f - cx, t = mid / (mid < 0f ? half : wide);
 			int y = top + Math.round((depth - 1) * t * t);
 			g.fill(x - 3, y - 1, x + w + 3, y + 9, 0x50020A12);
 			g.drawString(font, c, x, y, IronManGui.TEXT, true);
 			x += w + gap;
+		}
+		if (under != null) {
+			int w = font.width(under), bx0 = cx - w / 2, y = top + 13 + depth;
+			g.fill(bx0 - 3, y - 1, bx0 + w + 3, y + 9, 0x50020A12);
+			g.drawString(font, under, bx0, y, 0xFFFFFFFF, true);
 		}
 		return half;
 	}

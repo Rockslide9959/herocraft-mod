@@ -523,14 +523,14 @@ public final class IronManHud {
 			int keepLeft = infoX + IronManUiLayout.VISOR_BAR_MIN + 4 + IronManVisorHud.rowsTextWidth(font, rows) + 6; // v0.17.7: clear of the bars (v0.18.12: with the values as they are, so the strip has the room it always had)
 			int[] half = new int[1];
 			HudFlyIn.piece(g, HudFlyIn.Piece.COMPASS, 0, sw / 2f - 60, IronManUiLayout.visorArcTop(bossBars, g.guiHeight()), 120, 18, false,
-					() -> half[0] = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft));
+					() -> half[0] = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft, IronManBlockHud.biome(client, player)));
 			arcHalf = half[0];
 		}
 		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
 		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
 
 		underNow = IronManBlockHud.draw(g, font, player, suitId, retro, hulkbuster, rows, notes, warnings, pills, moved ? 0 : bossBars, bossBars > 0, arcHalf, y0, now);
-		int strip = arcHalf > 0 ? IronManUiLayout.visorArcTop(bossBars, g.guiHeight()) + 13 + IronManUiLayout.VISOR_ARC_DEPTH : bossBars > 0 ? 19 * bossBars : 0;
+		int strip = arcHalf > 0 ? IronManUiLayout.visorArcTop(bossBars, g.guiHeight()) + 13 + IronManUiLayout.VISOR_ARC_DEPTH + IronManVisorHud.stripExtra : bossBars > 0 ? 19 * bossBars : 0;
 		edgeNow = new TopEdge(IronManVisorHud.blockRight, IronManVisorHud.blockBottom, strip);
 	}
 

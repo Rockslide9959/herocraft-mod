@@ -248,6 +248,19 @@ public final class IronManUiLayout {
 		return Math.max(120, Math.min(320, screenW - 2 * (HUD_X + VISOR_DOLL_W + VISOR_GAP + 60)));
 	}
 
+	/** The shortest the biome's name is cut to beside the strip; with less room than that it goes on a line of its own under it. */
+	public static final int VISOR_BIOME_MIN = 48;
+
+	/**
+	 * v0.18.12 (user: "have the part that says the biome that youre in be in top next to everything else"): how wide the biome may be after the
+	 * strip's last segment, which ends {@code end} px right of the screen's middle; {@code icons} px at the right edge are taken by the effect
+	 * icons. -1 when there is no room worth using.
+	 */
+	public static int visorBiomeRoom(int screenW, int end, int icons, int gap, int biomeW) {
+		int room = screenW - screenW / 2 - end - gap - icons - HUD_X - 3;
+		return room >= Math.min(biomeW, VISOR_BIOME_MIN) ? Math.min(biomeW, room) : -1;
+	}
+
 	/** The telemetry strip's top: the top edge, or just under the boss bars (19 px each, from y 12) when a boss is up. */
 	public static int visorArcTop(int bossBars, int screenH) {
 		return bossBars <= 0 ? 3 : Math.min(19 * bossBars + 2, screenH / 3);
