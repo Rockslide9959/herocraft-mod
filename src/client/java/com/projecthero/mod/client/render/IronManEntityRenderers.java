@@ -31,7 +31,7 @@ public final class IronManEntityRenderers {
 		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_POD, com.projecthero.mod.client.ironman.HulkbusterPodRenderer::new);
 		com.projecthero.mod.client.ironman.HulkbusterVeronicaClient.initialize();
 		com.projecthero.mod.client.gui.HulkbusterHealthHud.initialize(); // v0.18.11: when its suit was hit and which part broke
-		com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.initialize(); // v0.18.11: the pod swapping a part of the worn suit
+		com.projecthero.mod.client.ironman.HulkbusterBuildClient.initialize(); // v0.16.7 (user): the gantry-style build-on
 		// v0.15.11: the hammer / wrench / carried piece of a hand-built suit-up
 		com.projecthero.mod.client.ironman.IronManManualSuitUpLayer.initialize();
 		// v0.17.7 (user) Mk II: the Image Reproducer's gold holograms and the Jet Skates on the boots

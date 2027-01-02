@@ -19,9 +19,9 @@ const inWay=w=>{const o=[];if(w[2]>3.6)return null;for(const k in LIMB){if(w[2]>
 // ---- which piece a spot of the suit belongs to
 const LINE=[[0,47.35],[12.5,48.9],[25,50.5],[35,51.9],[47,52.9],[64,53.4],[84,53.2],[104,52.4]],lineAz=y=>{if(y>=53.4)return 999;for(let i=1;i<6;i++)if(y<=LINE[i][1])return LINE[i-1][0]+(LINE[i][0]-LINE[i-1][0])*(y-LINE[i-1][1])/(LINE[i][1]-LINE[i-1][1]);return 999};
 // the dome's lowest edge, up to here, stays on the breast as a collar: its folded sides can then swing free of the shoulders
-const LOW=(process.env.HEAD||'low')=='low',RING=LOW?43.99:45.3;
+const RING=45.3;
 function pieceOf(b,w){const k=b.bone.replace(/_[rl]$/,''),s=w[0]>0?'r':'l',n=b.name.replace(/^(right|left)_/,''),bs=b.bone.slice(-1);
- if(k=='head'){if(n=='dome_neck')return null;if(LOW){if(b.low&&b.low.i==1)return w[2]>SPLIT?'back':'torso_'+s;if(n=='brow_ridge')return 'face';if(/^ear/.test(n))return 'cheek_'+s;const {i,k:q}=b.low;return (q<2||q>6)&&i<7?'face':(q==2||q==6)&&i<6?'cheek_'+(q==2?'r':'l'):'helmB'}if(w[1]<RING&&n!='chin'&&!/^crest/.test(n)&&!(Math.abs(Math.atan2(w[0],-2-w[2]))*Math.hypot(w[0],w[2]+2)<3.3))return w[2]>SPLIT?'back':'torso_'+s;if(n=='chin'||/^crest/.test(n))return 'face';const az=Math.abs(Math.atan2(w[0],-2-w[2]))*180/Math.PI,rad=Math.hypot(w[0],w[2]+2),fx=az*Math.PI/180*rad;
+ if(k=='head'){if(n=='dome_neck')return null;if(w[1]<RING&&n!='chin'&&!/^crest/.test(n)&&!(Math.abs(Math.atan2(w[0],-2-w[2]))*Math.hypot(w[0],w[2]+2)<3.3))return w[2]>SPLIT?'back':'torso_'+s;if(n=='chin'||/^crest/.test(n))return 'face';const az=Math.abs(Math.atan2(w[0],-2-w[2]))*180/Math.PI,rad=Math.hypot(w[0],w[2]+2),fx=az*Math.PI/180*rad;
   if(w[1]<47.35?fx<3.3:w[1]<50.3&&fx<3.3||az<lineAz(w[1])&&az<104)return 'face';if(az>104||w[1]>54.6)return w[1]>53&&az<104?'face':'helmB';return 'cheek_'+s}
  if(k=='pod')return 'pod_'+bs;if(k=='forearm'||k=='hand')return 'fore_'+bs;
  const back=w[2]>SPLIT;if(k=='backpack')return 'back';

@@ -31,7 +31,7 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import software.bernie.geckolib.util.RenderUtil;
 
 /**
- * v0.18.12: the classic Hulkbuster body is 463 turned boxes, and GeckoLib sets up a matrix of its own for every one of them in every pass.
+ * v0.18.12: the classic Hulkbuster body is 537 turned boxes, and GeckoLib sets up a matrix of its own for every one of them in every pass.
  * Here each bone's faces are worked out once, in the bone's own space, so drawing a bone is one matrix and its corners. The lights' pass
  * only goes over the faces that have a lit texel on them.
  */

@@ -26,11 +26,13 @@ public final class HulkbusterPlateSchedule {
 	public static final float PILOT_LIFT = SUIT_CHEST_TOP + 0.005f - PILOT_NECK * PILOT_SCALE;
 	// ======================================================================== v0.17.7 (user-approved moveset): one part replaced
 
-	/** Until this pod age (5 s after the call, user) the pod can be shot down; from then on its claws are on their way with the new part. */
-	public static final int PART_LAUNCH = 100;
+	/** v0.17.7 (user: "make the veronica pod stay there for 5 seconds before sending out the replacement part"): the wait after it lands. */
+	public static final int PART_WAIT_TICKS = 60; // v0.17.7 (user): the new piece leaves 5 s after the call (the pod lands at 2 s)
+	/** Pod age the part's first plate leaves: its arrival (40), the 5 s wait, a beat. */
+	public static final int PART_LAUNCH = 40 + PART_WAIT_TICKS;
 
-	/** Pod age at which a replacement of {@code part} works. */
+	/** Pod age at which a replacement of {@code part} has docked (its last plate locked and settled). */
 	public static int partDone(int part) {
-		return HulkbusterCallSchedule.partDone(part);
+		return HulkbusterCallSchedule.partDone(part); // v0.17.7 (user): replacement parts build on Micro-Repeaters style too
 	}
 }

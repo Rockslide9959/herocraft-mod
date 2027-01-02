@@ -1,6 +1,6 @@
 package com.projecthero.mod.client.ironman;
 
-import com.projecthero.mod.ironman.hulkbuster1.RepairTime;
+import com.projecthero.mod.ironman.HulkbusterCallSchedule;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -51,23 +51,21 @@ public final class IronManHulkbusterFirstPerson {
 		renderer.leftTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.LARM];
 		// v0.17.7 (user-approved moveset): an ejected arm leaves no gauntlet in view
 		// v0.17.7 (user): a destroyed arm stays on (its damaged texture); v0.18.11: until a replacement is called -- then it drops, and
-		// the old one is pulled out to its side, the new one pressed in from there, and its fist clenches and opens (RepairTime's clock)
+		// the new one comes in from its side, twists, locks, and its fist clenches and opens (HulkbusterCallSchedule's clock)
 		if (swap(player, true, partialTick)) {
-			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f + sx, -1.12f + bob, -2.0f - punch * 0.75f, punch);
+			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f + sx, -1.12f + bob + sy, -2.0f - punch * 0.75f, punch);
 		}
 		if (swap(player, false, partialTick)) {
-			drawArm(poseStack, buffer, packedLight, partialTick, false, -1.18f - sx, -1.17f - bob, -2.05f, 0f);
+			drawArm(poseStack, buffer, packedLight, partialTick, false, -1.18f - sx, -1.17f - bob + sy, -2.05f, 0f);
 		}
 	}
 
-	/** This frame's arm: how far out to its side, how clenched. */
-	private static float sx, fist;
-	/** Ticks the new arm takes from the edge of the view to its socket. */
-	private static final float IN = 14f;
+	/** This frame's arm: how far out to its side / up, degrees left to twist, how clenched. */
+	private static float sx, sy, twist, fist;
 
 	/** Work out where the arm of a running replacement is; false = there is none on him now. */
 	private static boolean swap(LocalPlayer player, boolean right, float partialTick) {
-		sx = fist = 0f;
+		sx = sy = twist = fist = 0f;
 		int part = right ? com.projecthero.mod.ironman.HulkbusterParts.RARM : com.projecthero.mod.ironman.HulkbusterParts.LARM;
 		boolean gone = (com.projecthero.mod.ironman.HulkbusterParts.missingPieces(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))
 				& 1 << part) != 0;
@@ -75,18 +73,22 @@ public final class IronManHulkbusterFirstPerson {
 		if (pod == null || pod.part() != part) {
 			return !gone;
 		}
-		float t = pod.age(partialTick) - RepairTime.START;
-		if (t < RepairTime.GRAB) {
-			return !gone;
+		float t = pod.age(partialTick) - com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH;
+		if (t < 0f) {
+			if (!gone) {
+				return true;
+			}
+			float d = pod.age(partialTick) - HulkbusterCallSchedule.EJECT_AT;
+			sx = 0.03f * d;
+			sy = -0.022f * d * d;
+			twist = 4f * d;
+			return d < 12f;
 		}
-		if (t < RepairTime.HOME - IN) { // the claws pull the old one out to the side
-			float d = t - RepairTime.GRAB;
-			sx = 0.012f * d * d;
-			return !pod.lostBefore() && d < 16f;
-		}
-		float in = Mth.clamp((RepairTime.HOME - t) / IN, 0f, 1f), since = t - RepairTime.HOME; // and press the new one home; then he tries the fist
-		sx = 3f * in * in - (since > 0f && since < 4f ? 0.09f * Mth.sin(since / 4f * Mth.PI) : 0f);
-		fist = Mth.sin(Mth.clamp((since - 1f) / 7f, 0f, 1f) * Mth.PI);
+		float in = 1f - Mth.clamp(t / HulkbusterCallSchedule.LIMB_FLIGHT, 0f, 1f), since = t - HulkbusterCallSchedule.LIMB_LOCK;
+		sx = 1.1f * HulkbusterCallSchedule.limbAway(t) + 3.5f * in * in - (since > 0f && since < 4f ? 0.09f * Mth.sin(since / 4f * Mth.PI) : 0f);
+		sy = 0.25f * HulkbusterCallSchedule.limbAway(t) + 0.9f * in * in + 0.3f * HulkbusterCallSchedule.forearmUp(t);
+		twist = HulkbusterCallSchedule.limbTurn(t);
+		fist = HulkbusterCallSchedule.fist(t);
 		if (right) {
 			renderer.rightTier = 0;
 		} else {
@@ -106,6 +108,7 @@ public final class IronManHulkbusterFirstPerson {
 		// lay the forearm along the view, raised: the elbow (model +Y) down and back toward the camera, the fist up and
 		// leading into the screen
 		poseStack.mulPose(Axis.XP.rotationDegrees(118f));
+		poseStack.mulPose(Axis.YP.rotationDegrees(right ? twist : -twist)); // about its own length
 		renderer.side = right;
 		renderer.render(poseStack, ARMS, buffer, null, null, light, partialTick);
 		poseStack.popPose();

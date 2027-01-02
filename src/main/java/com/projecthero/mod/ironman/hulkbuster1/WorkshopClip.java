@@ -204,12 +204,12 @@ public final class WorkshopClip {
 		return instance;
 	}
 
-	/** v0.18.12: the pod swapping {@code part} ({@code HulkbusterParts}) of a worn suit, in the chest bone's own space (written by {@code export_swap.js}). */
+	/** v0.18.11: the pod repairing the chest or the helmet of a worn suit, in the chest bone's own space (written by {@code export_repair.js}). */
 	public static synchronized Track repair(int part) {
 		if (repairs == null) {
 			repairs = read("repair.bin");
 		}
-		return repairs.tracks[part];
+		return repairs.tracks[part == com.projecthero.mod.ironman.HulkbusterParts.HEAD ? 1 : 0];
 	}
 
 	private static WorkshopClip read(String file) {

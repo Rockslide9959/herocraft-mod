@@ -45,6 +45,7 @@ import net.minecraft.world.phys.Vec3;
 public final class HulkbusterParts {
 	public static final String SUIT_ID = "mark_8";
 	public static final int HEAD = 0, TORSO = 1, LARM = 2, RARM = 3, LLEG = 4, RLEG = 5, COUNT = 6;
+	/** The 12 pieces (indices into {@link HulkbusterCallSchedule#PARTS}). */
 	public static final int PIECES = COUNT; // v0.17.7 (user): "make it simple, head, torso, right arm, right leg, left arm, left leg"
 	/** The Shift + right-click field repair of an emptied suit: all 3 pod charges -> this much integrity and up to this many parts. */
 	public static final float FIELD_REPAIR = 0.15f;
@@ -322,15 +323,12 @@ public final class HulkbusterParts {
 		setPieces(chest, broken, missing | (1 << k));
 		ServerLevel level = p.serverLevel();
 		Vec3 at = partPos(p, partOf(k));
-		com.projecthero.mod.ironman.entity.HulkbusterPodEntity pod = com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p);
-		if (pod == null || pod.part() != k) { // v0.18.12: else its claws have it
-			com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, partOf(k), at);
-			IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS); // it staggers; under the claws it stands still
-		}
+		com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, partOf(k), at);
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 16, 0, 0, 0, 0.2);
 		level.sendParticles(ParticleTypes.SMOKE, at.x, at.y, at.z, 5, 0.3, 0.3, 0.3, 0.04);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 1.0f, 0.5f);
 		level.playSound(null, at.x, at.y, at.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 1.0f, 0.7f);
+		IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS);
 	}
 
 	/** The replacement for part {@code k} has docked ({@link HulkbusterHealth#fitted}). */
