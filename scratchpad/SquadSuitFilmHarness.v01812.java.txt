@@ -127,6 +127,12 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 		if (parts.contains("send") || parts.contains("menu")) {
 			t = planSend(mc, t);
 		}
+		if (parts.contains("home")) {
+			t = planHome(mc, t);
+		}
+		if (parts.contains("endosym")) {
+			t = planLiving(mc, t);
+		}
 		at(t + 20, () -> {
 			System.out.println("[HARNESS] done");
 			mc.stop();
@@ -178,6 +184,147 @@ public final class SquadSuitFilmHarness implements ClientModInitializer {
 			label = "";
 		});
 		return t + 410;
+	}
+
+	private static void pad(ServerPlayer p, double x, double z) {
+		BlockPos pad = BlockPos.containing(b(x, 0, z));
+		p.serverLevel().setBlockAndUpdate(pad, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+		if (p.serverLevel().getBlockEntity(pad) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity rack) {
+			rack.bindTo(p.getUUID());
+		}
+	}
+
+	private static void tellPad(Minecraft mc, String what, double x, double z) {
+		server(mc, p -> System.out.println("[HARNESS] " + what + ": platform holds " + (p.serverLevel().getBlockEntity(BlockPos.containing(b(x, 0, z))) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity r
+				? r.storedSuitId() + " full " + r.isFull() : "nothing") + ", mate in " + com.projecthero.mod.ironman.entity.SentryLend.wornBy(mate) + ", living home " + com.projecthero.mod.ironman.endosym.EndoSymSuit.home(p)
+				+ " body " + com.projecthero.mod.ironman.endosym.EndoSymSuit.body(p) + ", i wear " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)));
+	}
+
+	/** v0.18.12: off a squad mate and home to its platform, from the menu. */
+	private static int planHome(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			me(p, -3, -11, 330f, 4f);
+			pad(p, -5, 2);
+			one = stand(p, "mark_vii", 0, 0, 180f);
+			mate.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.LEATHER_CHESTPLATE));
+			put(mate, 0.2, -2.4, 0f);
+		}));
+		at(t + 20, () -> server(mc, p -> System.out.println("[HARNESS] click: " + one.interact(mate, net.minecraft.world.InteractionHand.MAIN_HAND))));
+		at(t + 120, () -> phase(mc, "on the mate"));
+		at(t + 125, () -> {
+			mc.options.hideGui = false;
+			label = "";
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			record("home_off_mate", 2000);
+			menu(mc);
+		});
+		at(t + 145, () -> {
+			var r = com.projecthero.mod.ironman.ui.IronManUiLayout.cardHome(com.projecthero.mod.ironman.ui.IronManSuitCompare.card(0, mc.getWindow().getGuiScaledWidth(), 0));
+			mouse(mc, r.x() + r.w() / 2.0, r.y() + r.h() / 2.0);
+		});
+		at(t + 155, () -> shot(mc, "menu_send_home_off_mate"));
+		at(t + 165, () -> click(mc));
+		at(t + 168, () -> {
+			mc.setScreen(null);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(3.6, 2.6, -8.2), b(-1.6, 1.2, -0.6));
+			label = "Send home: straight off them and back to its Suit Platform";
+		});
+		at(t + 290, () -> rec = null);
+		for (int i : new int[] { 180, 210, 240, 300, 360 }) {
+			at(t + i, () -> phase(mc, "home +" + i));
+		}
+		at(t + 420, () -> {
+			tellPad(mc, "after", -5, 2);
+			label = "";
+			rec = null;
+		});
+		return t + 430;
+	}
+
+	/** v0.18.12: the Endo-Sym to a squad mate, home straight off them, and called off its platform with no gear. */
+	private static int planLiving(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof IronManSentryEntity) {
+					e.discard();
+				}
+			}
+			me(p, -3, -11, 330f, 4f);
+			pad(p, 5, 2);
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_18", TYPES[i])));
+			}
+			TonyStark.setActiveSuit(p, "mark_18");
+			IronManEnergy.setIntegrity(p, "mark_18", IronManEnergy.maxIntegrity("mark_18"));
+			IronManEnergy.setEnergy(p, "mark_18", IronManEnergy.capacity("mark_18"));
+			mate.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.LEATHER_CHESTPLATE));
+			put(mate, 0.2, -2.4, 150f);
+		}));
+		at(t + 15, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(3.6, 2.6, -9.6), b(-0.6, 1.2, -3.6));
+			label = "The Endo-Sym sent to a squad mate";
+			record("endo_to_mate", 2000);
+			server(mc, p -> System.out.println("[HARNESS] send: " + com.projecthero.mod.ironman.suit.SuitSendTo.send(p, "mark_18", mate.getUUID())));
+		});
+		for (int i : new int[] { 60, 100, 140, 180, 220 }) {
+			at(t + i, () -> tellPad(mc, "living +" + i, 5, 2));
+		}
+		at(t + 225, () -> {
+			camPos = null;
+			camLook = null;
+			label = "";
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			menu(mc);
+		});
+		at(t + 245, () -> overSend(mc, 0));
+		at(t + 250, () -> shot(mc, "menu_endo_on_mate"));
+		at(t + 255, () -> {
+			mc.setScreen(null);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(9.5, 3.0, -6.5), b(3.2, 1.1, -1.8));
+			label = "Sent home straight off them";
+			server(mc, p -> System.out.println("[HARNESS] home: " + com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, "mark_18", false)));
+		});
+		for (int i : new int[] { 290, 330, 370, 410 }) {
+			at(t + i, () -> tellPad(mc, "living home +" + i, 5, 2));
+		}
+		at(t + 430, () -> {
+			camPos = null;
+			camLook = null;
+			label = "";
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				BlockPos pad = BlockPos.containing(b(-9, 0, -6)); // a suit that needs gear, for a card that is only dark
+				p.serverLevel().setBlockAndUpdate(pad, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+				if (p.serverLevel().getBlockEntity(pad) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity rack) {
+					rack.bindTo(p.getUUID());
+					for (ArmorItem.Type type : TYPES) {
+						ItemStack piece = new ItemStack(IronManItems.armor("mark_9", type));
+						IronManEnergy.stampStack(piece, IronManEnergy.capacity("mark_9"), IronManEnergy.maxIntegrity("mark_9"));
+						rack.store(piece);
+					}
+				}
+			});
+		});
+		at(t + 455, () -> menu(mc));
+		at(t + 475, () -> overSend(mc, 1));
+		at(t + 480, () -> shot(mc, "menu_dark_card"));
+		at(t + 485, () -> {
+			mc.setScreen(null);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(1.0, 2.4, -14.5), b(-1.4, 1.2, -7));
+			label = "Called off its Suit Platform with no gear";
+			server(mc, p -> System.out.println("[HARNESS] call: " + com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, "mark_18", true)));
+		});
+		at(t + 640, () -> {
+			tellPad(mc, "living called", 5, 2);
+			label = "";
+			rec = null;
+		});
+		return t + 650;
 	}
 
 	/** The pointer there and a real click, without touching the computer's own mouse. */

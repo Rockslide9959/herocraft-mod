@@ -121,7 +121,7 @@ public final class SuitSummon {
 			return o == null ? -1 : o.cost();
 		}
 		State st = State.of(r.state());
-		if (EndoSymSuit.SUIT.equals(r.suitId()) && EndoSymSuit.home(p) != null || r.distance() < 0 || !r.where().isEmpty() || st == State.WORN || st == State.IN_ORBIT || st.onHim()) {
+		if (EndoSymSuit.SUIT.equals(r.suitId()) || r.distance() < 0 || !r.where().isEmpty() || st == State.WORN || st == State.IN_ORBIT || st.onHim()) {
 			return -1;
 		}
 		return Math.round(100f * (inParts(p, r.suitId()) ? MicroRepeaterCall.costFraction(IronManSuits.byId(r.suitId()), r.distance()) : EraThree.callCost(r.distance())));
