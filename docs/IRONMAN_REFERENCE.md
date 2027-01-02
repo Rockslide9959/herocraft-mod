@@ -499,7 +499,8 @@ Dash and homing-flare/burn state is static server state cleared in `ServerStateR
   checked every 10 ticks). Players are always an exception, so a squad mate never flashes up; invisible and cloaked ones are not sent.
 * A harmable creature right under the crosshair that the filter leaves out means NO lock, so a shot goes where it is aimed.
 * `IronManHighlight.decision` is `true` or `null`, never `false`: it can't take another power's outline away.
-* Changing it: `IronManTargetingClient` (wheel + scroll, Left Alt + scroll, unbound key), `IronManTargetingScreen` (from the I page).
+* Changing it: `IronManTargetingClient` (wheel + scroll, Left Alt + scroll, unbound key), `IronManTargetingScreen` (from the I page,
+  the Armour menu and the Stark Gear screen; `TargetingButton` is the control in the last two: click = next preset, second button = the page).
 * The display needs a helmet in front of the eyes: `IronManFaceplate.displayUp` (either side) and `HudFlyIn.up` (client: also shut, lit and
   not starting up). HUD, outlines, private marks, brackets and lock-on all ask these. `OPEN_FACEPLATE_HIDES_DISPLAY` is the switch for an
   open faceplate; a folded-away helmet always counts as none. Coming back runs the quick start-up. This replaces the flickering HUD of a

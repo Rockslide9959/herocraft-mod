@@ -65,11 +65,24 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 			addRenderableWidget(tab.party);
 			addRenderableWidget(tab.hex);
 		}
+		targeting = TargetingButton.block(this, at(StarkGearLayout.TARGETING), at(StarkGearLayout.TARGETING_ALL), this::addRenderableWidget);
+		targetingBar = TargetingButton.line(this, at(StarkGearLayout.TARGETING_BAR), this::addRenderableWidget);
 		page(lastExtremis);
+	}
+
+	/** v0.18.12 (user): the targeting choice, on either page. */
+	private net.minecraft.client.gui.components.AbstractButton[] targeting, targetingBar;
+
+	private com.projecthero.mod.ironman.ui.IronManUiLayout.Rect at(com.projecthero.mod.ironman.ui.IronManUiLayout.Rect r) {
+		return new com.projecthero.mod.ironman.ui.IronManUiLayout.Rect(leftPos + r.x(), topPos + r.y(), r.w(), r.h());
 	}
 
 	private void page(boolean extremis) {
 		menu.hidden = extremis && tab != null;
+		for (int i = 0; i < 2; i++) {
+			targeting[i].visible = !menu.hidden;
+			targetingBar[i].visible = menu.hidden;
+		}
 		if (tab != null) {
 			lastExtremis = extremis;
 			tab.show(extremis);
@@ -108,6 +121,7 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 	@Override
 	protected void containerTick() {
 		super.containerTick();
+		targeting[1].active = targetingBar[1].active = menu.getCarried().isEmpty(); // (not away to another page with an item in hand)
 		if (tab != null) {
 			tab.tick();
 		}

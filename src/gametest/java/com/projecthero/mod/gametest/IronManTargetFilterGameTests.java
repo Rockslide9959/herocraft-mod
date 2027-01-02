@@ -12,6 +12,8 @@ import com.projecthero.mod.ironman.IronManTargetFilter.Group;
 import com.projecthero.mod.ironman.IronManTargetFilter.Kind;
 import com.projecthero.mod.ironman.IronManTargetFilter.Preset;
 import com.projecthero.mod.ironman.IronManTargeting;
+import com.projecthero.mod.ironman.gear.StarkGearLayout;
+import com.projecthero.mod.ironman.ui.IronManUiLayout;
 import com.projecthero.mod.squad.Squad;
 import com.projecthero.mod.squad.SquadManager;
 
@@ -30,6 +32,32 @@ import net.minecraft.world.phys.Vec3;
 
 /** v0.18.12: whom a worn suit outlines and locks on to ({@link IronManTargetFilter}), and that none of it works without a helmet. */
 public class IronManTargetFilterGameTests implements FabricGameTest {
+	/** The control in the Armour menu and on the Stark Gear screen, down to a 320 x 240 screen. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMenuButtonFits(GameTestHelper h) throws java.io.IOException {
+		com.google.gson.JsonObject words;
+		try (java.io.InputStream in = getClass().getResourceAsStream("/assets/projecthero/lang/en_us.json")) {
+			words = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+		}
+		int title = IronManUiLayout.approxWidth(words.get("screen.projecthero.suit_call.title").getAsString(), true);
+		for (int w : new int[] { 320, 360, 427, 480, 640, 960 }) {
+			IronManUiLayout.Rect t = IronManUiLayout.targeting(w), home = IronManUiLayout.allHome(w);
+			int x = IronManUiLayout.suitCallTitleX(w);
+			h.assertTrue(t.bottom() <= 19 && t.right() < x - title / 2 && x + title / 2 < home.x(), "the title stands free between both corners at " + w);
+			for (Preset p : Preset.values()) {
+				h.assertTrue(IronManUiLayout.approxWidth(words.get(p.key()).getAsString()) <= t.w() - IronManUiLayout.TARGETING_MORE_W - 5, p + " fits at " + w);
+			}
+		}
+		IronManUiLayout.Rect block = StarkGearLayout.TARGETING, all = StarkGearLayout.TARGETING_ALL;
+		h.assertTrue(block.y() > StarkGearLayout.PANEL_Y + StarkGearLayout.PANEL_H && block.right() < StarkGearLayout.INV_X - 1 && all.y() >= block.bottom()
+				&& all.bottom() < StarkGearLayout.H, "left of the inventory, under the panels");
+		for (Preset p : Preset.values()) {
+			h.assertTrue(IronManUiLayout.wrapLines(words.get(p.key()).getAsString(), block.w() - 6, IronManUiLayout::approxWidth) <= 2, p + " fits on two lines");
+		}
+		h.assertTrue(IronManUiLayout.approxWidth(words.get("screen.projecthero.targeting.all").getAsString()) <= all.w() - 6, "All choices fits its button");
+		h.succeed();
+	}
+
 	private static <T extends Mob> T mob(GameTestHelper h, EntityType<T> type, ServerPlayer p, double dx, double dz) {
 		T m = type.create(h.getLevel());
 		m.moveTo(p.getX() + dx, p.getY(), p.getZ() + dz, 0f, 0f);
