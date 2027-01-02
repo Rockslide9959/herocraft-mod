@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.projecthero.mod.armor.SuperheroArmorItem;
-import com.projecthero.mod.client.symbiote.SymbioteEmerge;
+import com.projecthero.mod.client.render.SuperheroArmorRenderer;
 import com.projecthero.mod.greenlantern.item.GreenLanternArmorItem;
 
 import net.minecraft.Util;
@@ -58,12 +58,12 @@ public final class GreenLanternSuitLight extends GeoRenderLayer<SuperheroArmorIt
 			return;
 		}
 		RenderType type = Types.LIGHT.apply(light);
-		SymbioteEmerge.inflate = RAISE;
+		SuperheroArmorRenderer.inflate = RAISE;
 		try {
 			getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, type, bufferSource.getBuffer(type), partialTick,
 					LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 		} finally {
-			SymbioteEmerge.inflate = 0f;
+			SuperheroArmorRenderer.inflate = 0f;
 		}
 	}
 

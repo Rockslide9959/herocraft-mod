@@ -1,0 +1,28 @@
+// flat coloured quads, a z buffer, a grass field. Body space: x to the host's left, y up, the host looks to -z. 17.07 units = 1 block.
+const P=require('./pix.js'),{hash,cl,sm,lp,sub,add,dot,cross,nrm,ap,mix}=P;const BL=17.07;
+const SUN=nrm([-.5,1,-.62]),FILL=nrm([.8,.35,-.3]),BACKL=nrm([-.35,.45,.85]);
+class Quads{constructor(){this.v=new Float32Array(12*60000);this.c=new Uint8Array(3*60000);this.n=0}
+ q(a,b,c,d,col,m=1){if(this.n*12+12>this.v.length){const v=new Float32Array(this.v.length*2);v.set(this.v);this.v=v;const k=new Uint8Array(this.c.length*2);k.set(this.c);this.c=k}const o=this.n*12,v=this.v;v[o]=a[0];v[o+1]=a[1];v[o+2]=a[2];v[o+3]=b[0];v[o+4]=b[1];v[o+5]=b[2];v[o+6]=c[0];v[o+7]=c[1];v[o+8]=c[2];v[o+9]=d[0];v[o+10]=d[1];v[o+11]=d[2];const e=this.n*3;for(let i=0;i<3;i++)this.c[e+i]=Math.max(0,Math.min(255,col[i]*m));this.n++}}
+const lit=n=>.56+.44*Math.max(0,dot(n,SUN))+.16*Math.max(0,dot(n,FILL))+.16*Math.max(0,dot(n,BACKL));
+// the goo's own five tones: fixed shading from the lumps' slope, no moving shine
+const GOO=[[10,11,18],[17,20,31],[28,32,48],[49,55,79],[108,117,146]],HALF=nrm(add(SUN,[0,.15,-1])),HALB=nrm([-.1,.55,1]);
+const gooCol=n=>{const a=Math.max(0,dot(n,SUN))*.8+Math.max(0,dot(n,FILL))*.35+Math.max(0,dot(n,BACKL))*.42,s=Math.max(Math.pow(Math.max(0,dot(n,HALF)),22),.95*Math.pow(Math.max(0,dot(n,HALB)),26));return GOO[s>.72?4:s>.42||a>.86?3:a>.5?2:a>.16?1:0]};
+// a box with six sides, axes as a matrix
+function box(Q,c,h,R,colf){const X=[0,1,2].map(j=>[R[0][j],R[1][j],R[2][j]]);for(let a=0;a<3;a++)for(const s of [-1,1]){const n=X[a].map(v=>v*s),u=X[(a+1)%3],w=X[(a+2)%3],hu=h[(a+1)%3],hw=h[(a+2)%3],o=add(c,n,h[a]);const p=(i,j)=>add(add(o,u,i*hu),w,j*hw);Q.q(p(-1,-1),p(1,-1),p(1,1),p(-1,1),colf(n))}}
+// a four-sided strand through points, as GooMesh.tube draws it in the mod
+function tube(Q,pts,r,colf=gooCol){let N=null,pr=null;for(let i=0;i<pts.length;i++){const t=nrm(i<pts.length-1?sub(pts[i+1],pts[i]):sub(pts[i],pts[i-1]));if(!N)N=nrm(cross(t,Math.abs(t[1])<.9?[0,1,0]:[1,0,0]));else N=nrm(sub(N,t.map(v=>v*dot(N,t))));const B=cross(t,N),ring=[0,1,2,3].map(k=>{const a=Math.PI/2*k+.785;return add(add(pts[i],N,Math.cos(a)*r[i]),B,Math.sin(a)*r[i])});
+  if(pr)for(let k=0;k<4;k++){const k2=(k+1)%4,n=nrm(sub(add(ring[k],ring[k2]),pts[i].map(v=>v*2)));Q.q(pr[k],pr[k2],ring[k2],ring[k],colf(n))}else Q.q(ring[0],ring[1],ring[2],ring[3],colf(t.map(v=>-v)));if(i==pts.length-1)Q.q(ring[0],ring[1],ring[2],ring[3],colf(t));pr=ring}}
+function camera({yaw=0,pitch=0,at=[0,16,0],scale=10,dist=110,eye}){const a=yaw*Math.PI/180,p=pitch*Math.PI/180,f=[Math.sin(a)*Math.cos(p),-Math.sin(p),Math.cos(a)*Math.cos(p)],r=nrm(cross([0,1,0],f)),u=cross(f,r);return{f,r,u,eye:eye||add(at,f,-dist),F:scale*dist}}
+const SKY=[[126,164,222],[186,210,240]],GR=[[78,112,52],[88,125,58],[97,136,63],[106,146,70]].map(c=>c.map(v=>v*.92));
+// view: {x,y,w,h} in the big picture
+function ground(im,V,cam,shade){const {px,w:W,z}=im,{f,r,u,eye,F}=cam;for(let y=0;y<V.h;y++){const b=(V.h/2-y-.5)/F;for(let x=0;x<V.w;x++){const a=(x+.5-V.w/2)/F,d1=f[1]+r[1]*a+u[1]*b,o=(V.y+y)*W+V.x+x;let c,t=-eye[1]/d1;if(d1<-1e-4&&t<2600){const X=eye[0]+t*(f[0]+r[0]*a+u[0]*b),Z=eye[2]+t*(f[2]+r[2]*a+u[2]*b),i=Math.floor(X/BL*16),j=Math.floor(Z/BL*16);const fog=cl((t-240)/1500);if(t<700){const n=hash(i,j,3)*.72+hash(i>>1,j>>1,4)*.28;c=GR[Math.min(3,n*4|0)]}else c=GR[1];const s=t<300?shade(X,Z):1;c=[lp(c[0]*s,190,fog),lp(c[1]*s,208,fog),lp(c[2]*s,226,fog)];z[o]=1/t}else{const k=cl(d1*2.2);c=[lp(SKY[1][0],SKY[0][0],k),lp(SKY[1][1],SKY[0][1],k),lp(SKY[1][2],SKY[0][2],k)];z[o]=0}px[o*3]=c[0];px[o*3+1]=c[1];px[o*3+2]=c[2]}}}
+function raster(im,V,cam,Q){const {px,w:W,z}=im,{f,r,u,eye,F}=cam,X=new Float64Array(4),Y=new Float64Array(4),D=new Float64Array(4),cx=V.w/2,cy=V.h/2;
+ for(let q=0;q<Q.n;q++){let bad=0;for(let k=0;k<4;k++){const o=q*12+k*3,a=Q.v[o]-eye[0],b=Q.v[o+1]-eye[1],c=Q.v[o+2]-eye[2],d=a*f[0]+b*f[1]+c*f[2];if(d<.6){bad=1;break}D[k]=1/d;X[k]=cx+(a*r[0]+b*r[1]+c*r[2])*F/d;Y[k]=cy-(a*u[0]+b*u[1]+c*u[2])*F/d}if(bad)continue;
+  const R=Q.c[q*3],Gr=Q.c[q*3+1],B=Q.c[q*3+2];
+  for(let h=0;h<2;h++){const i=0,j=h+1,k=h+2,x0=X[i],y0=Y[i],x1=X[j],y1=Y[j],x2=X[k],y2=Y[k],A=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);if(Math.abs(A)<1e-9)continue;const a=Math.max(0,Math.ceil(Math.min(x0,x1,x2)-.5)),b=Math.min(V.w-1,Math.floor(Math.max(x0,x1,x2)-.5)),c=Math.max(0,Math.ceil(Math.min(y0,y1,y2)-.5)),e=Math.min(V.h-1,Math.floor(Math.max(y0,y1,y2)-.5)),iA=1/A;
+   for(let y=c;y<=e;y++)for(let x=a;x<=b;x++){const sx=x+.5-x0,sy=y+.5-y0,w1=(sx*(y2-y0)-(x2-x0)*sy)*iA,w2=((x1-x0)*sy-sx*(y1-y0))*iA;if(w1<-1e-4||w2<-1e-4||w1+w2>1.0001)continue;const d=D[i]+(D[j]-D[i])*w1+(D[k]-D[i])*w2,o=(V.y+y)*W+V.x+x;if(d<=z[o])continue;z[o]=d;px[o*3]=R;px[o*3+1]=Gr;px[o*3+2]=B}}}}
+// shadow on the grass: everything pushed down along the sun, in half-pixel squares
+function shadow(Q){const N=220,g=new Uint8Array(N*N),k=2;for(let q=0;q<Q.n;q++)for(let c=0;c<5;c++){let x=0,y=0,z=0;if(c<4){const o=q*12+c*3;x=Q.v[o];y=Q.v[o+1];z=Q.v[o+2]}else for(let e=0;e<4;e++){const o=q*12+e*3;x+=Q.v[o]/4;y+=Q.v[o+1]/4;z+=Q.v[o+2]/4}if(y<0)continue;const X=Math.floor((x-SUN[0]/SUN[1]*y)*k/1.5+N/2),Z=Math.floor((z-SUN[2]/SUN[1]*y)*k/1.5+N/2);if(X>=0&&Z>=0&&X<N&&Z<N)g[Z*N+X]=1}
+ return(x,z)=>{const X=Math.floor(x*k/1.5+N/2),Z=Math.floor(z*k/1.5+N/2);return X>=0&&Z>=0&&X<N&&Z<N&&g[Z*N+X]?.58:1}}
+const half=im=>{const w=im.w>>1,h=im.h>>1,o=new Uint8Array(w*h*3),a=im.px,W=im.w*3;for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let c=0;c<3;c++){const i=2*y*W+6*x+c;o[(y*w+x)*3+c]=(a[i]+a[i+3]+a[i+W]+a[i+W+3]+2)>>2}return{w,h,px:o}};
+module.exports={BL,SUN,Quads,lit,GOO,gooCol,box,tube,camera,ground,raster,shadow,half};

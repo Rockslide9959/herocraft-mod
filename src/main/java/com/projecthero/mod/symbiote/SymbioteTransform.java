@@ -15,6 +15,14 @@ public final class SymbioteTransform {
 	}
 
 	/**
+	 * v0.18.12: too early to press H again (or to start anything else that waits for the change)? The suit-up films run longer than the
+	 * old 3 s one, so the last part of one no longer holds anything up: {@link SymbioteSuitUps#READY_TICKS}.
+	 */
+	public static boolean isBusy(SymbioteState s, long now) {
+		return isAnimating(s) && !(s.transformDir == SymbioteState.DIR_UP && now - s.transformStartTick >= SymbioteSuitUps.READY_TICKS);
+	}
+
+	/**
 	 * How "suited" the player is right now, in {@code [0,1]}: 0 = bare, 1 = fully suited. During
 	 * {@code DIR_UP} this rises from 0; during {@code DIR_DOWN} it falls from 1 (the raw elapsed
 	 * fraction is inverted), so a viewer sees exactly the reverse of the put-on sequence when it comes
