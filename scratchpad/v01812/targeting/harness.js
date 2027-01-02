@@ -224,5 +224,21 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 s = s.replace('"mark_7".equals("") ? "" : "mark_9"', '"mark_9"');
 // the label belongs in the slow films too: drawn before the picture is taken
 s = s.replace(/(\t\t\tif \(inside\) \{\n\t\t\t\tg\.flush\(\);\n\t\t\t\tfine\(\);\n\t\t\t\}\n)(\t\t\tif \(!label\.isEmpty\(\)\) \{[\s\S]*?\n\t\t\t\}\n)/, '$2$1');
+// an open menu is in the slow films as well: with one up, the picture is taken after the menu is drawn
+const wait = '\t\t\tif (inside) {\n\t\t\t\tg.flush();';
+if (!s.includes(wait)) { throw new Error('slow film hook not found'); }
+s = s.replace(wait, '\t\t\tif (inside && Minecraft.getInstance().screen == null) {\n\t\t\t\tg.flush();');
+s = s.replace('\t\tThread wd = new Thread(', `\t\tnet.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, sc, w, h) -> net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(sc).register((x, g, mx, my, dt) -> {
+			if (inside) {
+				if (!label.isEmpty()) {
+					int y = g.guiHeight() - 58;
+					g.fill(6, y, 16 + mc.font.width(label), y + 14, 0xFF000000);
+					g.drawString(mc.font, label, 11, y + 3, 0xFFFFFF);
+				}
+				g.flush();
+				fine();
+			}
+		}));
+		Thread wd = new Thread(`);
 fs.writeFileSync(H, s);
 console.log('v0.18.12 targeting parts installed');
