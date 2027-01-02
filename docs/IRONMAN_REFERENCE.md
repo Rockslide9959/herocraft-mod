@@ -904,6 +904,22 @@ window, so it can never hide a piece equipped some other way later.
   * **First person:** he holds his arms in front of him instead of out to the sides (`IronManGantryPlates.armsRound`); pose, pieces and
     arms all take that same number, so they stay together.
   * No sparks, light sweep or flash: eyes and reactor just light up (user rule).
+* **v0.18.12, 2027-01-02 -- the Gantry builds itself by sliding** (user: "make the armour building further onto the player look different i dont
+  like that it flaps onto the player please and keep the current helmet suitup please"; picked "Sliding" out of three preview films). Replaces
+  "who brings what", the order and the unfolding plates in the entry above; the engine, the floor, the helmet and the suitcase are untouched.
+  * **No hinges.** `Part.about` is gone. An arm sets one solid piece in place; the rows stacked under it (`GantryFilm.down`, `Part.run`) run down the
+    limb one after another, `ROW` 0.27 s each, and each stays behind in its place. A row is never drawn above the edge it comes out from
+    (`Place.top`) and goes ahead with a thin steel edge (`SuitFilmPlates.LIP`). Test `thePlatesSlideAndNeverFlap`.
+  * **Order** (user; film seconds, left side 0.12 later): boots 1.3, inner frame on the legs 1.85, body 3.2, arms 3.5, hips 4.5 then down the legs to
+    6.2, chest 5.6 then down to the hips, gauntlets 7.15, shoulders 8.5 then down the arms, back 8.7 then down, helmet from 10.35 (its own old
+    ticks). The reactor lights after the faceplate (13 s).
+  * **Who brings what:** side arms = boot fronts, arm frame, chest halves, gauntlets, shoulders, helmet halves; front and rear arm = the front and back
+    half of the leg frame, body frame and hips; rear arm also the back, faceplate and dome. The heels are pushed on by the one sledge behind him.
+  * **Hips** cover the top of both legs and the bottom of the body, so they are parts of two stacks: `Part.lead(plan)` hands the belt to the arm itself
+    when the suit has no leggings.
+  * **His arms** are held out at 88 degrees, let down by a third (`lowered`) for the shoulders, down before the helmet. Held out, the joints move
+    out up to 1 pixel (`shoulders`) so that they don't turn into his chest; model, plates and robot arms all use that number.
+  * **Taking it off** is the same film backwards: each row runs back up under the piece it came from (our pick).
 * **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
   * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
     own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the

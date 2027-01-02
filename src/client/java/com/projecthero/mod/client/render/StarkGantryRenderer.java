@@ -357,7 +357,7 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 
 	private static final int HAZARD = 0xFFC49628, BLACK = 0xFF282A32;
 
-	/** The striped trays the suit's parts lie on, each on its own ram, and the two sledges that push the boots onto his feet. */
+	/** The striped trays the suit's parts lie on, each on its own ram, and the sledge that pushes the heels of his boots on. */
 	private static void drawTrays(PoseStack pose, VertexConsumer vc, Sprites sp, GantryFilm.Moment film, int light) {
 		GantryTimeline.Plan plan = film.plan;
 		float floor = -film.lift * GantryTimeline.LIFT * GantryFilm.B, bottom = floor - 15.9f;
@@ -365,7 +365,7 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		pose.translate(0, film.lift * GantryTimeline.LIFT, 0);
 		pose.scale(1f / GantryFilm.B, 1f / GantryFilm.B, 1f / GantryFilm.B);
 		for (GantryFilm.Part p : GantryFilm.PARTS) {
-			if (p.arm < 0 || !GantryFilm.in(p, plan)) {
+			if (p.arm < 0 || !GantryFilm.in(p, plan) || p.lead(plan) != p) {
 				continue;
 			}
 			float[] c = film.trayOf(p);
@@ -374,16 +374,14 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		if (plan.has(GantryTimeline.FEET)) {
 			float up = GantryFilm.sledge(film.t), in = 13.4f * GantryFilm.ram(film.t);
 			float y = Mth.lerp(up, floor + GantryFilm.TRAY - 8f * (1f - GantryFilm.trays(film.t, plan)), -0.6f);
-			for (int z = -1; z <= 1; z += 2) {
-				tray(pose, vc, sp, 0f, y, z * 15f, 5f, 2.8f, bottom, light);
-				if (up > 0.02f) {
-					for (int x = -2; x <= 2; x += 4) {
-						float head = z * (15f - in + 3.2f), foot = z * 17f;
-						tint = STEEL;
-						box(pose, vc, x - 1.7f, y + 1.1f, head - 1.1f, x + 1.7f, y + 3.7f, head + 1.1f, sp.bottom, 0f, 0f, 0.4f, 0.4f, sp.bottom, light);
-						box(pose, vc, x - 0.45f, y + 1.95f, Math.min(head, foot), x + 0.45f, y + 2.85f, Math.max(head, foot), sp.bottom, 0.1f, 0.1f, 0.4f, 0.4f, sp.bottom, light);
-						tint = -1;
-					}
+			tray(pose, vc, sp, 0f, y, 15f, 5f, 2.8f, bottom, light);
+			if (up > 0.02f) {
+				for (int x = -2; x <= 2; x += 4) {
+					float head = 15f - in + 3.2f, foot = 17f;
+					tint = STEEL;
+					box(pose, vc, x - 1.7f, y + 1.1f, head - 1.1f, x + 1.7f, y + 3.7f, head + 1.1f, sp.bottom, 0f, 0f, 0.4f, 0.4f, sp.bottom, light);
+					box(pose, vc, x - 0.45f, y + 1.95f, Math.min(head, foot), x + 0.45f, y + 2.85f, Math.max(head, foot), sp.bottom, 0.1f, 0.1f, 0.4f, 0.4f, sp.bottom, light);
+					tint = -1;
 				}
 			}
 		}

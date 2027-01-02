@@ -67,7 +67,7 @@ final class IronManGantryFrame {
 				continue;
 			}
 			float[][] strips = p.strips();
-			if (film.t >= strips[0][3] && film.t >= strips[strips.length - 1][3]) {
+			if (java.util.Arrays.stream(strips).allMatch(s -> film.t >= s[3])) {
 				continue; // all of it under the plates
 			}
 			film.place(p, AT);

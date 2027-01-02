@@ -75,11 +75,14 @@ public final class SuitFilm {
 		public final Matrix4f m = new Matrix4f();
 		/** Then moved this far in the wearer's frame, however the limb is turned (blocks). */
 		public final Vector3f off = new Vector3f();
+		/** Only what of it is below this height (pixels, its limb's rest space) is out: the rest is still under the plate above it. */
+		public float top = Float.POSITIVE_INFINITY;
 
 		public Place home() {
 			hidden = false;
 			home = true;
 			loose = false;
+			top = Float.POSITIVE_INFINITY;
 			m.identity();
 			off.zero();
 			return this;
