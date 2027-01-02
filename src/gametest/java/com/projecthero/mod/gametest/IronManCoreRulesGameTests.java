@@ -471,6 +471,11 @@ public class IronManCoreRulesGameTests implements FabricGameTest {
 			h.assertTrue(after[i] >= before[i] - 0.001f && (after[i] <= low + 0.01f || near(after[i], before[i])), "the worst part is repaired first: part " + i);
 		}
 		h.assertTrue(near(PartDamage.works(0.9f), 1f) && near(PartDamage.works(0.7f), 1f) && near(PartDamage.works(0.5f), 0.85f) && near(PartDamage.works(0f), 0.7f), "blue, yellow, orange, red");
+		IronManEnergy.setIntegrity(p, "mark_iii", max);
+		IronManEnergy.useUp(p, "mark_iii", max * 0.3f);
+		for (float f : PartDamage.of(p)) {
+			h.assertTrue(near(f, 0.7f), "what a suit spends of itself comes from all its parts alike: " + f);
+		}
 		IronManEnergy.setIntegrity(p, "mark_iii", 1f);
 		h.assertTrue(near((float) com.projecthero.mod.ironman.IronManTargeting.range(p), (float) com.projecthero.mod.ironman.IronManTargeting.RANGE * PartDamage.sight(p)), "a damaged helmet locks on less far");
 		IronManEnergy.setIntegrity(p, "mark_iii", max);

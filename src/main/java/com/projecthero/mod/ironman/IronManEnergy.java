@@ -428,6 +428,16 @@ public final class IronManEnergy {
 		}
 	}
 
+	/** v0.18.12: the suit spends this much of itself (nanites). No hit, so it is taken from all its parts alike. */
+	public static void useUp(ServerPlayer player, String suitId, float amount) {
+		float now = integrity(player, suitId), max = Math.max(1f, maxIntegrity(suitId)), next = Math.max(0f, now - amount);
+		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		if (suitId != null && suitId.equals(PartDamage.suitOf(chest))) {
+			PartDamage.used(chest, now / max, next / max);
+		}
+		setIntegrity(player, suitId, next);
+	}
+
 	public static void damageIntegrity(ServerPlayer player, String suitId, float amount) {
 		if (suitId != null && suitId.equals(HulkbusterHealth.worn(player)) && HulkbusterShield.takeRaw(player, null, amount)) {
 			return; // v0.18.11: off the suit they are sealed in, with all that follows

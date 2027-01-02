@@ -1,8 +1,6 @@
 package com.projecthero.mod.client.ironman;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -11,7 +9,6 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.PetBody;
 import com.projecthero.mod.ironman.entity.PetPlates;
@@ -39,13 +36,13 @@ import net.minecraft.world.phys.Vec3;
  */
 final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
 	private static final float FOLD_DOWN = 1.15f;
-	private static final Map<String, ResourceLocation[]> TEXTURES = new HashMap<>();
 
 	private final PetBody kind;
 	private final PetArmorPlates.Table table;
 	private final DogClimbRig.Outfit outfit;
 	private PetArmorRig rig;
 	private M rigged;
+	private boolean young;
 
 	private PetArmorLayer(RenderLayerParent<T, M> parent, PetBody kind) {
 		super(parent);
@@ -59,11 +56,6 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		return new PetArmorLayer(renderer, kind);
 	}
 
-	private ResourceLocation[] textures(String suit) {
-		return TEXTURES.computeIfAbsent(table.name() + "/" + suit, s -> new ResourceLocation[] { ProjectHeroMod.id("textures/entity/ironman_pets/" + s + ".png"),
-				ProjectHeroMod.id("textures/entity/ironman_pets/" + s + "_glow.png") });
-	}
-
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, T pet, float limbSwing, float limbAmount, float partialTick, float age, float headYaw,
 			float headPitch) {
@@ -72,11 +64,12 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		if (suit == null && parts == null) {
 			return;
 		}
-		if (rigged != getParentModel()) { // (after a resource reload, or a renderer with two models)
+		if (rigged != getParentModel() || young != rigged.young) { // (after a resource reload, or a renderer with two models; a foal has other legs)
 			rigged = getParentModel();
+			young = rigged.young;
 			rig = PetArmorRig.of(kind, rigged);
 		}
-		ResourceLocation[] tex = textures(suit == null ? parts : suit.suitId() + WolfArmorClient.hurt(suit));
+		ResourceLocation[] tex = PetLooks.of("ironman_pets/" + table.name(), suit == null ? parts : suit.suitId(), suit == null ? "" : WolfArmorClient.hurt(suit));
 		if (suit != null && DogClimbClient.climbing(suit)) { // v0.18.11: getting up off it by itself
 			DogClimbClient.onPet(pose, buffers, pet, suit, outfit, tex, table.tex(), light, partialTick, (at, lead, limb) -> bone(at, lead.bone(), limb, pet, suit, partialTick));
 			return;
@@ -189,9 +182,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 	}
 
 	private void bone(PoseStack pose, WolfArmorPlates.Bone bone, int limb, T pet, IronManSentryEntity suit, float partialTick) {
-		for (ModelPart p : rig.chain(bone, limb)) {
-			p.translateAndRotate(pose);
-		}
+		rig.to(pose, rigged, kind, bone, limb);
 		if (bone != WolfArmorPlates.Bone.EMITTER) {
 			return;
 		}
@@ -221,7 +212,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		Vec3 fwd = Vec3.directionFromRotation(0f, suit.getViewYRot(partialTick)), right = new Vec3(-fwd.z, 0, fwd.x);
 		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 		Vec3 from = suit.getPosition(partialTick).add(right.scale(part.right())).add(0, part.up(), 0).add(fwd.scale(part.forward())).subtract(cam);
-		move(pose, lead, limb, pet, suit, k, from, partialTick, 0.35f, 200f, table.onSuit());
+		move(pose, lead, limb, pet, suit, k, from, partialTick, 0.35f, 200f, table.onSuit() / PetBody.young(pet));
 	}
 
 	/** From {@code from} (world, off the camera), over an arc, turning, {@code big} times its size at that end. */

@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec2;
  * {@code HulkbusterClimbPose} are timed to the same ticks), so every viewer sees the same climb.
  *
  * <p>Frame: {@code x} = blocks BEHIND the suit (along minus its facing), {@code y} = blocks above its feet. The back plate
- * hinges at its bottom edge (y ~1.09, 0.23 behind the centre) and drops open to a ramp reaching ~1.37 behind at y ~1.46.
+ * hinges at its bottom edge (y ~1.87, 0.32 behind the centre) and drops open to a ramp reaching ~0.9 behind at y ~2.05.
  * <ul>
  *   <li><b>Out</b> ({@link #OUT_TICKS} = 2.3 s, facing away from the suit): stood inside at chest height while the back
  *       swings open -> reach up for the rim -> pull up and over it, crawling out along the open plate -> knees on the
@@ -39,23 +39,23 @@ public final class HulkbusterClimb {
 	// keys: tick, behind, up
 	private static final float[][] OUT = {
 			{ 0, 0.00f, INSIDE_Y },
-			{ 8, 0.00f, 0.95f },
-			{ 14, 0.08f, 1.10f },
-			{ 22, 0.45f, 1.32f },
-			{ 28, 0.85f, 1.30f },
-			{ 32, 1.05f, 1.32f },
-			{ OUT_HOP, 1.25f, 1.48f },
+			{ 8, 0.00f, 1.18f },
+			{ 14, 0.08f, 1.50f },
+			{ 22, 0.40f, 1.98f },
+			{ 28, 0.65f, 1.98f },
+			{ 32, 0.80f, 2.02f },
+			{ OUT_HOP, 0.98f, 2.18f },
 			{ OUT_LAND, (float) DROP_BACK, 0.00f },
 			{ OUT_TICKS, (float) DROP_BACK, 0.00f },
 	};
 	private static final float[][] IN = {
 			{ 0, (float) DROP_BACK, 0.00f },
 			{ IN_JUMP, (float) DROP_BACK, 0.00f },
-			{ 9, 1.38f, 1.62f },
-			{ IN_ON_PLATE, 1.10f, 1.32f },
-			{ 16, 1.00f, 1.30f },
-			{ 24, 0.45f, 1.32f },
-			{ 30, 0.08f, 1.05f },
+			{ 9, 1.20f, 2.30f },
+			{ IN_ON_PLATE, 0.86f, 2.04f },
+			{ 16, 0.78f, 2.01f },
+			{ 24, 0.40f, 1.98f },
+			{ 30, 0.08f, 1.40f },
 			{ IN_TICKS, 0.00f, INSIDE_Y },
 	};
 

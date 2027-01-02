@@ -68,8 +68,9 @@ final class SentryPet {
 		return PetBody.of(e) != null;
 	}
 
+	/** Young ones too (v0.18.12). */
 	static boolean fits(LivingEntity pet) {
-		return pet.isAlive() && !pet.isRemoved() && !pet.isBaby() && pet.getScale() > 0.8f && pet.getScale() < 1.2f;
+		return pet.isAlive() && !pet.isRemoved() && pet.getScale() > 0.8f && pet.getScale() < 1.2f;
 	}
 
 	/** The dog, if it is loaded, alive and still in this world. */
@@ -590,7 +591,8 @@ final class SentryPet {
 
 	private static double besideBy(LivingEntity pet) {
 		PetBody b = PetBody.of(pet);
-		return (b == null ? PetBody.WOLF : b).beside() * PetBody.size(pet);
+		b = b == null ? PetBody.WOLF : b;
+		return pet.isBaby() ? b.beside() - b.side() * (1 - PetBody.size(pet)) : b.beside() * PetBody.size(pet); // (the suit is as big beside a young one)
 	}
 
 	/** Room for the suit to stand by the dog: its right side first, then round it; walled in, over it. */

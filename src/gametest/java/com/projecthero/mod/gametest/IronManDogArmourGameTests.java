@@ -175,9 +175,6 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 		ServerPlayer other = h.makeMockServerPlayerInLevel();
 		Wolf theirs = dog(h, other, new Vec3(6.5, 2, 5.5)), wild = dog(h, null, new Vec3(6.5, 2, 6.5));
 		h.assertFalse(click(t, theirs) || click(t, wild), "somebody else's dog, a wild one: not our click");
-		t.dog.setBaby(true);
-		h.assertTrue(click(t, t.dog) && SentryLend.onPet(t.dog) == null, "a pup: refused, with a word");
-		t.dog.setBaby(false);
 		t.suit.setIntegrity(0f);
 		h.assertFalse(click(t, t.dog), "no suit standing ready: the dog just sits or stands");
 		theirs.discard();
