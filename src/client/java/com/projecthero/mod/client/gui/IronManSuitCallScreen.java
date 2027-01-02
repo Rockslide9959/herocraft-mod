@@ -161,6 +161,7 @@ public final class IronManSuitCallScreen extends Screen {
 		Rect all = IronManUiLayout.allHome(width);
 		allHome = com.projecthero.mod.ironman.extremis.Extremis.has(minecraft.player) ? addRenderableWidget(new IronManGui.StarkButton(all.x(), all.y(), all.w(), all.h(),
 				Component.translatable("screen.projecthero.suit_call.all_home"), () -> order(SuitOrderPayload.SEND_ALL_HOME, "", 0))) : null; // v0.18.11 (user): only with the virus
+		TargetingButton.line(this, IronManUiLayout.targeting(width), this::addRenderableWidget); // v0.18.12 (user)
 		Rect p = IronManSuitCompare.panel(width, height);
 		party = com.projecthero.mod.ironman.suit.HouseParty.mayHold(minecraft.player) ? addRenderableWidget(new IronManGui.StarkButton(
 				width - IronManUiLayout.GRID_MARGIN - bw, height - 22, bw, 16, Component.empty(), () -> {
@@ -293,7 +294,7 @@ public final class IronManSuitCallScreen extends Screen {
 		hits.clear();
 		nameBox.visible = nameAdd.visible = routeAdd.visible = false; // (over the panel, which is drawn after the widgets)
 		super.render(g, mouseX, mouseY, partialTick);
-		g.drawCenteredString(this.font, this.title.copy().withStyle(s -> s.withBold(true)), this.width / 2, 8, IronManGui.CYAN);
+		g.drawCenteredString(this.font, this.title.copy().withStyle(s -> s.withBold(true)), IronManUiLayout.suitCallTitleX(width), 8, IronManGui.CYAN);
 		int lineW = width - 12;
 		g.fill(width / 2 - lineW / 2, 19, width / 2 + lineW / 2, 20, IronManGui.alpha(IronManGui.CYAN_DIM, 0.6f));
 

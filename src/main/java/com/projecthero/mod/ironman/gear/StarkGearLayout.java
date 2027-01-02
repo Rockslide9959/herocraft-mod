@@ -39,6 +39,9 @@ public final class StarkGearLayout {
 	public static final int INV_X = (W - 9 * 18) / 2 + 1;
 	public static final int INV_Y = 148;
 	public static final int HOTBAR_Y = 206;
+	/** v0.18.12 (user): Targeting, left of the inventory; on the Extremis page one line in the title bar. */
+	public static final IronManUiLayout.Rect TARGETING = new IronManUiLayout.Rect(INFO_X, INV_Y - 1, 66, 37),
+			TARGETING_ALL = new IronManUiLayout.Rect(INFO_X, INV_Y + 39, 66, 14), TARGETING_BAR = new IronManUiLayout.Rect(W - 6 - 176, 2, 176, 12);
 
 	/**
 	 * A gear slot on the body: where its 16 px slot sits (screen space, top-left) and the point on the turning model its leader

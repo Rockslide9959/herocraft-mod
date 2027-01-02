@@ -448,6 +448,22 @@ public final class IronManUiLayout {
 		return new Rect(screenW - GRID_MARGIN - 86, 4, 86, 13);
 	}
 
+	/** v0.18.12: the "..." at the end of the Targeting line. */
+	public static final int TARGETING_MORE_W = 15;
+	/** What the Armour menu's title needs between the two corners, with a little air. */
+	public static final int SUIT_CALL_TITLE_W = 84;
+
+	/** v0.18.12 (user): Targeting in the Armour menu's other corner, as long as the title leaves it. */
+	public static Rect targeting(int screenW) {
+		return new Rect(GRID_MARGIN, 4, Math.min(176, allHome(screenW).x() - SUIT_CALL_TITLE_W - GRID_MARGIN), 13);
+	}
+
+	/** Where the Armour menu's title is centred: in the middle, or as near to it as the corners let it. */
+	public static int suitCallTitleX(int screenW) {
+		int half = SUIT_CALL_TITLE_W / 2;
+		return Math.min(allHome(screenW).x() - half, Math.max(targeting(screenW).right() + half, screenW / 2));
+	}
+
 	// ------------------------------------------------------------------ blank-blueprint progression track
 
 	public static final int NODE = 18; // v0.16.1: 20 (was 24) so the nine-Mark track fits a 320-wide screen; v0.16.7: 18 for ten (+ the Mk IX)
