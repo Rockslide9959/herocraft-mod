@@ -453,6 +453,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						registrationHelper.register(new com.projecthero.mod.client.spider.SpiderHandTrackerLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteBladeRenderer.Layer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteWingsRenderer.Layer(playerRenderer)); // v0.17.5
+						registrationHelper.register(new com.projecthero.mod.client.symbiote.suitup.SuitUpLayer(playerRenderer)); // v0.18.12
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightWrap(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightCapeLayer(playerRenderer));
 						// v0.13.22: mutation overlays (stone skin, frost armour, glowing eyes, ...)

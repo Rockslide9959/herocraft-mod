@@ -100,8 +100,18 @@ public final class HulkbusterHealthHud {
 				: new float[] { pod.part(), Mth.clamp(pod.age(partial) / Math.max(1f, HulkbusterPlateSchedule.partDone(pod.part())), 0f, 1f) };
 	}
 
-	/** The pilot's own. */
-	public static void worn(GuiGraphics g, Player p, int x, int y) {
+	/** The pilot's own, as big as the HUD's frame: its feet in the middle at ({@code x}, {@code feet}). v0.18.12: in place of the live figure. */
+	static void framed(GuiGraphics g, Player p, float x, int feet) {
+		double gui = Minecraft.getInstance().getWindow().getGuiScale();
+		float cell = (float) (Math.max(1, Math.round(1.4 * gui)) / gui); // whole screen pixels, or it would be uneven
+		g.pose().pushPose();
+		g.pose().translate(x - BodyFigure.W / 2f * cell, feet - BodyFigure.H * cell, 0f);
+		g.pose().scale(cell, cell, 1f);
+		worn(g, p);
+		g.pose().popPose();
+	}
+
+	private static void worn(GuiGraphics g, Player p) {
 		HulkbusterHealth.State s = HulkbusterHealth.of(p);
 		if (s == null) {
 			return;
@@ -112,14 +122,15 @@ public final class HulkbusterHealthHud {
 		for (int i = 0; seen != null && i < flash.length; i++) {
 			flash[i] = Mth.clamp(1f - (p.level().getGameTime() - seen.broke[i] + partial) / FLASH, 0f, 1f);
 		}
-		panel(g, s, flash, coming(p, partial), x, y, p.level().getGameTime());
+		panel(g, s, flash, coming(p, partial), 0, 0, p.level().getGameTime());
 	}
 
 	/** A parked or racked suit's: {@code chest} is its chestplate. */
 	public static void loose(GuiGraphics g, ItemStack chest, float integrity, int x, int y, long now) {
 		String suit = HulkbusterHealth.suitOf(chest);
 		if (suit != null) {
-			panel(g, HulkbusterHealth.read(suit, chest, integrity), new float[HulkbusterHealth.COUNT], null, x, y, now);
+			g.fill(x, y, x + W, y + H, 0x70020A12);
+			panel(g, HulkbusterHealth.read(suit, chest, integrity), new float[HulkbusterHealth.COUNT], null, x + 2, y + 2, now);
 		}
 	}
 
@@ -134,9 +145,8 @@ public final class HulkbusterHealthHud {
 		};
 	}
 
-	private static void panel(GuiGraphics g, HulkbusterHealth.State s, float[] flash, float[] coming, int x, int y, long now) {
-		g.fill(x, y, x + W, y + H, 0x70020A12);
-		int fx = x + 2, fy = y + 2, on = coming == null ? -1 : (int) coming[0];
+	private static void panel(GuiGraphics g, HulkbusterHealth.State s, float[] flash, float[] coming, int fx, int fy, long now) {
+		int on = coming == null ? -1 : (int) coming[0];
 		BodyFigure.draw(g, fx, fy, new BodyFigure.Paint() {
 			@Override
 			public int colour(Part part, int row) {

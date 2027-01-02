@@ -320,7 +320,8 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		IronManEnergy.setEnergy(p, "mark_1", 100f);
 		IronManEnergy.setIntegrity(p, "mark_1", 300f);
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_1);
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 101f) < 1e-3f, "Mk I regen 1/s");
+		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 100f - com.projecthero.mod.ironman.PartDamage.factor(p, com.projecthero.mod.ironman.PartDamage.CHEST)) < 1e-3f, "Mk I regen 1/s, less with a damaged chest (v0.18.12)");
+		IronManEnergy.setEnergy(p, "mark_1", 101f);
 		h.assertTrue(IronManEnergy.integrity(p, "mark_1") == 300f, "no repair away from a Gantry");
 		IronManGantryV0154GameTests.floor(h, CENTRE);
 		IronManGantryV0154GameTests.standOn(h, p, CENTRE);

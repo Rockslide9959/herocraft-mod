@@ -225,20 +225,6 @@ public final class SymbiotePose {
 		return out.toArray(new float[0][]);
 	}
 
-	/** Suit coming on: arms flung out and head thrown back while the Symbiote spreads over the body. */
-	private static final float[][] SUIT_UP = {
-			rest(0),
-			f(8, -0.25f, 0, 1.05f, -0.25f, 0, -1.05f, -0.15f, 0, 0.05f, -0.05f, -0.5f),
-			f(20, -0.3f, 0, 1.15f, -0.3f, 0, -1.15f, -0.2f, 0, 0.05f, -0.05f, -0.6f),
-			f(32, -0.25f, 0, 1.05f, -0.25f, 0, -1.05f, -0.15f, 0, 0.05f, -0.05f, -0.5f),
-			rest(40) };
-	/** Suit going off: the host hunches and hugs in as it draws back into them. */
-	private static final float[][] SUIT_DOWN = {
-			rest(0),
-			f(6, -0.6f, 0.5f, 0, -0.6f, -0.5f, 0, 0.3f, 0, 0, 0, 0.3f),
-			f(18, -0.55f, 0.45f, 0, -0.55f, -0.45f, 0, 0.28f, 0, 0, 0, 0.28f),
-			rest(24) };
-
 	private static float[][] barrageFrames() {
 		java.util.List<float[]> out = new java.util.ArrayList<>();
 		out.add(rest(0));
@@ -336,12 +322,9 @@ public final class SymbiotePose {
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		long gameTime = player.level().getGameTime();
 
-		// the suit coming on / going off wins over everything else
-		if (SymbioteTransform.isAnimating(s)) {
-			float[][] frames = s.transformDir == SymbioteState.DIR_DOWN ? SUIT_DOWN : SUIT_UP;
-			float end = frames[frames.length - 1][0];
-			float tick = (gameTime - s.transformStartTick + partial) * end / Math.max(1, s.transformDurationTicks);
-			blend(m, frames, tick, false, false);
+		// the suit coming on / going off wins over everything else (v0.18.12: until H is free again; then a move shows over it)
+		if (SymbioteTransform.isAnimating(s) && !com.projecthero.mod.client.ironman.IronManFlightPose.firstPersonHand
+				&& com.projecthero.mod.client.symbiote.suitup.SuitUpPose.apply(player, m, s)) {
 			return;
 		}
 

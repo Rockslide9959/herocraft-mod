@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView;
 import com.projecthero.mod.symbiote.Symbiote;
 import com.projecthero.mod.symbiote.SymbioteColours;
 import com.projecthero.mod.symbiote.SymbioteSuitColours;
@@ -34,7 +35,7 @@ import net.minecraft.world.entity.player.Player;
  *
  * <p>Cheap: a texture is baked once per colour triple (128 x 128, a few hundred microseconds) and cached; nothing is regenerated
  * per frame. At most {@link #MAX_SUITS} triples are kept (least recently used dropped, its GPU texture released, together with
- * its suit-up frames in {@link SymbioteSpread}). The Classic colours use the shipped {@code symbiote_host.png} (the same bake,
+ * what the suit-up read from it). The Classic colours use the shipped {@code symbiote_host.png} (the same bake,
  * done by the script). {@link #clear} drops everything -- on a resource reload and on leaving a world.
  *
  * <p>The tendrils, spikes and blade the suit grows are tinted the same way from their own (dark) textures ({@link #goo}): only
@@ -60,7 +61,7 @@ public final class SymbioteSuitTint {
 	private static final LinkedHashMap<String, ResourceLocation> SUITS = new LinkedHashMap<>(16, 0.75f, true);
 	/** original texture + primary colour -> baked goo texture. */
 	private static final LinkedHashMap<String, ResourceLocation> GOO = new LinkedHashMap<>(16, 0.75f, true);
-	/** Every texture this class registered -> its pixels, so {@link SymbioteSpread} can build suit-up frames from it. */
+	/** Every texture this class registered -> its pixels, for the suit-up. */
 	private static final Map<ResourceLocation, NativeImage> IMAGES = new HashMap<>();
 
 	private SymbioteSuitTint() {
@@ -229,7 +230,7 @@ public final class SymbioteSuitTint {
 		lethalMissing = false;
 		lethalAvailable = null;
 		SymbioteSuitFx.clear();
-		SymbioteEmerge.clear(); // v0.17.5 round 2
+		SymbioteSuitUpView.clear();
 	}
 
 	/** Test hook / debug: how many colour triples are baked right now. */
@@ -305,7 +306,7 @@ public final class SymbioteSuitTint {
 		}
 	}
 
-	static NativeImage read(ResourceLocation id) {
+	public static NativeImage read(ResourceLocation id) {
 		Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(id);
 		if (res.isEmpty()) {
 			return null;
@@ -330,8 +331,7 @@ public final class SymbioteSuitTint {
 		if (img != null) {
 			img.close();
 		}
-		SymbioteSpread.forget(id);
-		SymbioteEmerge.forget(id);
+		SymbioteSuitUpView.forget(id);
 		Minecraft.getInstance().getTextureManager().release(id);
 	}
 

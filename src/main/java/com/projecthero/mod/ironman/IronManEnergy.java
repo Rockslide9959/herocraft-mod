@@ -246,7 +246,8 @@ public final class IronManEnergy {
 	public static float wornEnergyPerSecond(ServerPlayer player, String suitId) {
 		return !real(suitId) ? 0f : IronManSuits.byId(suitId).energyRegenPerSecond()
 				* (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId) ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f)
-				* com.projecthero.mod.ironman.ability.era1.EraThreeCommon.regenFactor(player, suitId);
+				* com.projecthero.mod.ironman.ability.era1.EraThreeCommon.regenFactor(player, suitId)
+				* (suitId.equals(IronManArmor.wornSuitId(player)) ? PartDamage.factor(player, PartDamage.CHEST) : 1f); // v0.18.12 (user): a damaged chest charges slower
 	}
 
 	/**
@@ -395,6 +396,7 @@ public final class IronManEnergy {
 			stack.set(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX, maxIntegrity(suitId)); // v0.17.7
 		}
 		HulkbusterHealth.follow(stack, integrity); // a Hulkbuster repaired in full has all its parts back
+		PartDamage.follow(stack, integrity); // v0.18.12
 	}
 
 	/** Load an armour stack's carried integrity (v0.16.7: and an Era I suit's energy) into the player's suit pool. */
@@ -420,6 +422,20 @@ public final class IronManEnergy {
 		s.hullMax.put(suitId, maxIntegrity(suitId)); // v0.17.7: written on today's scale (migrateHull rescales it if the max changes)
 		s.hullScaled.remove(suitId);
 		player.setAttached(ModAttachments.TONY_STARK_STATE, s);
+		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		if (suitId != null && suitId.equals(PartDamage.suitOf(chest))) {
+			PartDamage.follow(chest, s.suitIntegrity.get(suitId)); // v0.18.12: a part took the hit, or the worst was repaired
+		}
+	}
+
+	/** v0.18.12: the suit spends this much of itself (nanites). No hit, so it is taken from all its parts alike. */
+	public static void useUp(ServerPlayer player, String suitId, float amount) {
+		float now = integrity(player, suitId), max = Math.max(1f, maxIntegrity(suitId)), next = Math.max(0f, now - amount);
+		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		if (suitId != null && suitId.equals(PartDamage.suitOf(chest))) {
+			PartDamage.used(chest, now / max, next / max);
+		}
+		setIntegrity(player, suitId, next);
 	}
 
 	public static void damageIntegrity(ServerPlayer player, String suitId, float amount) {

@@ -139,7 +139,7 @@ public final class EraFourBleedingEdge {
 	private static void hammersHit(ServerPlayer p) {
 		Vec3 look = p.getLookAngle(), eye = p.getEyePosition();
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, HAMMERS_REACH, HAMMERS_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, HAMMERS_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, HAMMERS_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 1.2, 0.35);
 			}
 		}
@@ -176,7 +176,7 @@ public final class EraFourBleedingEdge {
 			default -> p.getEyePosition().add(right.scale(-0.6)).add(0, 0.1, 0);
 		};
 		EraOneMk34Access.broadcastBeam(p, from, aim, 0);
-		if (t != null && EraOneMk34Access.hit(p, t, ARSENAL_DAMAGE)) {
+		if (t != null && EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, ARSENAL_DAMAGE)) {
 			p.serverLevel().sendParticles(BLUE, aim.x, aim.y, aim.z, 8, 0.25, 0.25, 0.25, 0);
 		}
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK6_MINI_ROCKETS, 8);
@@ -252,7 +252,7 @@ public final class EraFourBleedingEdge {
 		LivingEntity t = EraOneMk34Access.target(p, 64.0);
 		Vec3 at = t != null ? EraOneMk34Access.centre(t) : EraOneMk34Access.aimPoint(p, 64.0);
 		// (exactly 30 to what it hits, 15 around it; the second one is not lost to the first one's hurt cooldown)
-		EraOneMk34Access.spawn(p, EraOneMk34Access.missile(p, from, at.subtract(from).normalize(), 2.4, CANNON_DAMAGE, CANNON_SPLASH, CANNON_RADIUS).withExactBlast().withoutTerrain().ignoringIframes());
+		EraOneMk34Access.spawn(p, EraOneMk34Access.missile(com.projecthero.mod.ironman.PartDamage.arms(p), from, at.subtract(from).normalize(), 2.4, CANNON_DAMAGE, CANNON_SPLASH, CANNON_RADIUS).withExactBlast().withoutTerrain().ignoringIframes());
 		EraOneMk34Access.sound(p, IronManSounds.ROCKET_LAUNCH, 0.9f, 0.8f);
 		p.serverLevel().sendParticles(ParticleTypes.SMOKE, from.x, from.y, from.z, 8, 0.1, 0.1, 0.1, 0.05);
 	}
@@ -276,7 +276,7 @@ public final class EraFourBleedingEdge {
 		EraOneMk34Access.launch(p, look.multiply(1, 0.3, 1).normalize().scale(0.6));
 		for (LivingEntity e : EraOneMk34Access.along(p, eye, eye.add(look.scale(reach)), 0.9)) {
 			breakGuard(e);
-			if (EraOneMk34Access.hit(p, e, IMPALER_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, IMPALER_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 0.8, 0.15);
 				Vec3 c = EraOneMk34Access.centre(e);
 				level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 20, 0.3, 0.3, 0.3, 0.4);
@@ -325,7 +325,7 @@ public final class EraFourBleedingEdge {
 		Vec3 at = t != null ? EraOneMk34Access.centre(t) : EraOneMk34Access.aimPoint(p, DARTS_RANGE);
 		EraOneMk34Access.line(p.serverLevel(), from, at, ParticleTypes.CRIT, 1.5);
 		if (t != null) {
-			EraOneMk34Access.hit(p, t, DART_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, DART_DAMAGE);
 		}
 		EraOneMk34Access.sound(p, SoundEvents.CROSSBOW_SHOOT, 0.7f, 1.8f);
 	}
@@ -336,7 +336,7 @@ public final class EraFourBleedingEdge {
 		}
 		EraFourCommon.form(p, NaniteForm.WHIP, WHIP_NANITES, WHIP_TICKS, Vec3.ZERO);
 		for (LivingEntity e : EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), WHIP_REACH, WHIP_HALF_ANGLE)) {
-			if (p.hasLineOfSight(e) && EraOneMk34Access.hit(p, e, WHIP_DAMAGE) && !EraFourCommon.immovable(e)) {
+			if (p.hasLineOfSight(e) && EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, WHIP_DAMAGE) && !EraFourCommon.immovable(e)) {
 				EraOneMk34Access.pull(e, p.position().add(0, 0.4, 0), 0.7);
 			}
 		}

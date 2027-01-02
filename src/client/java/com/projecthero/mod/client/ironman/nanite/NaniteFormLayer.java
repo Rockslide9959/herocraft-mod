@@ -76,7 +76,7 @@ public final class NaniteFormLayer extends RenderLayer<AbstractClientPlayer, Pla
 	}
 
 	/** The Mk XIX in its Hulkbuster form. */
-	private static boolean buster(AbstractClientPlayer p) {
+	public static boolean buster(AbstractClientPlayer p) {
 		return com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.form(p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, null), IronManArmor.wornSuitId(p))
 				== com.projecthero.mod.ironman.ability.era1.EraFourModelPrime.BUSTER;
 	}
