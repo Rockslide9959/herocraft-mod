@@ -6,7 +6,7 @@ import java.util.List;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.client.ironman.SuitFace;
 import com.projecthero.mod.ironman.PartDamage;
-import com.projecthero.mod.ironman.suit.NearestSuit;
+import com.projecthero.mod.ironman.suit.HudSuits;
 import com.projecthero.mod.ironman.ui.IronManUiLayout;
 
 import net.minecraft.client.Minecraft;
@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.12 (user: "change it to say Integrity and Power ... and remove the hull and hull value number and power and power value number and
  * instead of having a paper doll in the top left maybe u can have the armour thing there to show which armour pieces are damaged"): the Iron
- * Man HUD's top-left block, and the nearest suit in Sentry Mode in the lower right corner.
+ * Man HUD's top-left block, and the suits in Sentry Mode or on a squad mate in the lower right corner.
  *
  * <p>The figure is {@link SuitHologram}; a Hulkbuster's is the little body of {@link HulkbusterHealthHud}, as big as the frame. Beside it the
  * bars, in a box only as tall as they need, and under that box, still beside the figure, what is wrong: a part that works badly, low power.
@@ -172,38 +172,62 @@ final class IronManBlockHud {
 
 	// ------------------------------------------------------------------ the lower right corner
 
+	/** The most lines of suits; what is over goes into the last one as a number. */
+	private static final int SUITS = 4, SUIT_STEP = 12, WORN = 0xFF7CF08A;
+
 	/**
-	 * The nearest of the player's suits in Sentry Mode (user: "only show armours that are in sentry mode"), nothing when there is none: over the
+	 * The player's suits in Sentry Mode, and those another player wears with that player's name (user); nothing when there are none. Over the
 	 * {@code keys} (and their bars), or where a narrow window has moved those up, under them. Not while the move names are shown over the keys.
 	 */
 	static void corner(GuiGraphics g, Font font, Player player, VanillaHud.Stack keys) {
-		NearestSuit near = player.getAttached(ModAttachments.NEAREST_SUIT);
+		List<HudSuits.Row> suits = player.getAttachedOrElse(ModAttachments.HUD_SUITS, HudSuits.NONE).rows();
 		boolean over = keys.bottom > g.guiHeight() - 15;
-		if (near == null || over && MoveListOverlay.held()) {
+		if (suits.isEmpty() || over && MoveListOverlay.held()) {
 			return;
 		}
-		int sw = g.guiWidth(), sh = over ? keys.top() + 1 : g.guiHeight(), right = sw - 11;
-		String name = Component.translatable("projecthero.ironman.suit." + near.suitId() + ".short").getString();
-		String far = Component.translatable("hud.projecthero.ironman.near.far", Math.round(Math.sqrt(player.distanceToSqr(Vec3.atBottomCenterOf(near.pos()))))).getString();
-		if (sw / 2 - 91 - 29 - 12 < 62) {
-			word(g, font, name, right, sh - 27, 0);
-			word(g, font, far, right, sh - 15, 1);
-			return;
+		int sw = g.guiWidth(), right = sw - 11, last = (over ? keys.top() + 1 : g.guiHeight()) - 15;
+		// over the keys up to the middle's sights, under them beside the hotbar
+		int room = Math.max(40, over ? sw / 2 - 51 : sw / 2 - 91 - 11 - 12);
+		int most = Math.max(1, Math.min(SUITS, (last + SUIT_STEP - (over ? g.guiHeight() / 2 : keys.bottom + 3)) / SUIT_STEP));
+		int shown = suits.size() <= most ? suits.size() : Math.max(1, most - 1), lines = Math.min(most, suits.size());
+		for (int i = 0; i < lines; i++) {
+			int y = last - (lines - 1 - i) * SUIT_STEP;
+			if (i < shown) {
+				suit(g, font, player, suits.get(i), right, y, room, i);
+				continue;
+			}
+			String more = Component.translatable("hud.projecthero.ironman.near.more", suits.size() - shown).getString();
+			int w = font.width(more);
+			HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, i, right - w, y, w, 9, false, () -> {
+				back(g, right - w, y, w);
+				g.drawString(font, more, right - w, y, IronManGui.TEXT_DIM, true);
+			});
 		}
-		int w = SuitFace.SIZE + 3 + font.width(name) + 5 + font.width(far), x = right - w, at = sh - 15;
-		HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, 0, x, at, w, 9, false, () -> {
-			back(g, x, at, w);
-			SuitFace.draw(g, near.suitId(), x, at - 1);
-			g.drawString(font, name, x + SuitFace.SIZE + 3, at, IronManGui.CYAN, true);
-			g.drawString(font, far, right - font.width(far), at, 0xFFFFFFFF, true);
-		});
 	}
 
-	private static void word(GuiGraphics g, Font font, String s, int right, int y, int i) {
-		int w = font.width(s);
-		HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, i, right - w, y, w, 9, false, () -> {
-			back(g, right - w, y, w);
-			g.drawString(font, s, right - w, y, i == 0 ? IronManGui.CYAN : 0xFFFFFFFF, true);
+	/** [face] suit, who wears it, how far. With too little room the suit's name goes first when somebody wears it (the face says it), then the distance. */
+	private static void suit(GuiGraphics g, Font font, Player player, HudSuits.Row s, int right, int y, int room, int i) {
+		String name = Component.translatable("projecthero.ironman.suit." + s.suitId() + ".short").getString();
+		String far = Component.translatable("hud.projecthero.ironman.near.far", Math.round(Math.sqrt(player.distanceToSqr(Vec3.atBottomCenterOf(s.pos()))))).getString();
+		boolean worn = !s.wearer().isEmpty();
+		int face = SuitFace.SIZE + 3, gap = 5, farW = gap + font.width(far);
+		String who = worn ? s.wearer() : name, first = worn ? name : "";
+		if (worn && face + font.width(first) + gap + font.width(who) + farW > room) {
+			first = "";
+		}
+		if (face + font.width(who) + farW > room) {
+			far = "";
+			farW = 0;
+		}
+		who = IronManGui.fit(font, who, room - face - farW - (first.isEmpty() ? 0 : font.width(first) + gap));
+		String a = first, b = who, c = far;
+		int aw = a.isEmpty() ? 0 : font.width(a) + gap, w = face + aw + font.width(b) + farW, x = right - w;
+		HudFlyIn.piece(g, HudFlyIn.Piece.SPOT, i, x, y, w, 9, false, () -> {
+			back(g, x, y, w);
+			SuitFace.draw(g, s.suitId(), x, y - 1);
+			g.drawString(font, a, x + face, y, IronManGui.CYAN, true);
+			g.drawString(font, b, x + face + aw, y, worn ? WORN : IronManGui.CYAN, true);
+			g.drawString(font, c, right - font.width(c), y, 0xFFFFFFFF, true);
 		});
 	}
 

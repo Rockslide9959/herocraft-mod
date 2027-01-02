@@ -112,6 +112,20 @@ public class IronManLendGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.12 (user): the owner's HUD lists a suit that a squad mate wears, with that player's name. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theOwnersHudListsIt(GameTestHelper h) {
+		Pair t = pair(h, EraThree.SENTINEL);
+		SentryLend.use(t.owner, t.friend);
+		untilWorn(h, t, () -> {
+			var rows = com.projecthero.mod.ironman.suit.HudSuits.find(t.owner).rows();
+			h.assertTrue(rows.size() == 1 && rows.get(0).suitId().equals(EraThree.SENTINEL)
+					&& rows.get(0).wearer().equals(t.friend.getGameProfile().getName()), "on the list, with who wears it: " + rows);
+			t.end();
+			h.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void aHitThatBreaksItLetsThemOut(GameTestHelper h) {
 		Pair t = pair(h, "mark_vii");

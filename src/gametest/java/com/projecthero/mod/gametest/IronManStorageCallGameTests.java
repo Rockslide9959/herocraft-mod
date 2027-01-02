@@ -370,18 +370,18 @@ public class IronManStorageCallGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.12 (user: "only show armours that are in sentry mode"): the HUD's nearest suit is never one in a chest, only one in Sentry Mode. */
+	/** v0.18.12 (user: "only show armours that are in sentry mode"): the HUD never lists a suit in a chest, only one in Sentry Mode. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "storage_call_hud")
 	public void theHudShowsOnlySentrySuits(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.LEGION);
 		Box b = Box.of(h, p, Blocks.CHEST, 28);
 		b.put(p, SUIT, 0.9f, EraThreeTestKit.TYPES);
-		h.assertTrue(com.projecthero.mod.ironman.suit.NearestSuit.find(p) == null, "a suit in a chest doesn't show");
+		h.assertTrue(com.projecthero.mod.ironman.suit.HudSuits.find(p).rows().isEmpty(), "a suit in a chest doesn't show");
 		IronManSentryEntity s = EraThreeTestKit.park(h, p);
-		com.projecthero.mod.ironman.suit.NearestSuit near = com.projecthero.mod.ironman.suit.NearestSuit.find(p);
-		h.assertTrue(near != null && near.suitId().equals(EraThree.LEGION), "one in Sentry Mode does: " + near);
+		var near = com.projecthero.mod.ironman.suit.HudSuits.find(p).rows();
+		h.assertTrue(near.size() == 1 && near.get(0).suitId().equals(EraThree.LEGION) && near.get(0).wearer().isEmpty(), "one in Sentry Mode does: " + near);
 		s.discard();
-		h.assertTrue(com.projecthero.mod.ironman.suit.NearestSuit.find(p) == null, "gone again");
+		h.assertTrue(com.projecthero.mod.ironman.suit.HudSuits.find(p).rows().isEmpty(), "gone again");
 		b.end();
 		leave(h, p);
 		h.succeed();

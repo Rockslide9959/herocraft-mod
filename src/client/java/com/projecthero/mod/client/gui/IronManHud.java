@@ -437,13 +437,6 @@ public final class IronManHud {
 		// ---- what is wrong, then the status pills
 		boolean hulkbuster = com.projecthero.mod.ironman.HulkbusterHealth.worn(player) != null; // their six parts have rules of their own
 		List<VanillaHud.Tag> warnings = new ArrayList<>(hulkbuster || offline ? List.of() : IronManBlockHud.weak(player, suitId)), pills = new ArrayList<>();
-		// v0.18.11 (user): what the suit spares its wearer right now, apart from the integrity it loses itself
-		var resists = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
-		int spares = offline ? 0 : !suit.mirrorsDamage() && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(player, suitId) ? 100
-				: resists == null ? 0 : com.projecthero.mod.ironman.suit.SuitDefence.percent(resists.getAmplifier() + 1);
-		if (spares > 0) {
-			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.mitigation", spares).getString(), IronManGui.CYAN));
-		}
 		if (critical && !offline) {
 			warnings.add(0, new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.critical").getString(),
 					blink ? IronManGui.RED : 0xFFFF9090));
