@@ -68,6 +68,26 @@ public final class SuitMenuOrders {
 					sendAllHome(p);
 				}
 			}
+			case SuitOrderPayload.SQUAD_MAY_USE -> {
+				if (com.projecthero.mod.ironman.entity.SentrySend.kind(o.suitId())) {
+					SuitOrders.change(p, s -> s.squadMayUse(o.suitId(), on));
+				}
+			}
+			case SuitOrderPayload.MATES -> {
+				if (suit) {
+					SuitSendTo.tell(p, o.suitId());
+				}
+			}
+			case SuitOrderPayload.SEND_TO -> {
+				try {
+					if (suit) {
+						SuitSendTo.send(p, o.suitId(), java.util.UUID.fromString(o.text()));
+					}
+				} catch (IllegalArgumentException notOne) {
+					// (nobody)
+				}
+			}
+			case SuitOrderPayload.CALL_BACK -> SuitSendTo.callBack(p, o.suitId());
 			case SuitOrderPayload.PARTY -> HouseParty.press(p);
 			case SuitOrderPayload.WARNINGS -> SuitOrders.change(p, s -> s.quiet(!on));
 			default -> {

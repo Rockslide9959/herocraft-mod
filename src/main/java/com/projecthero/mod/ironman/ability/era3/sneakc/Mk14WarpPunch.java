@@ -68,7 +68,7 @@ public final class Mk14WarpPunch {
 	private static void land(ServerPlayer p, LivingEntity e, Vec3 offset) {
 		ServerLevel level = p.serverLevel();
 		Vec3 c = EraOneMk34Access.centre(e), out = c.add(offset);
-		boolean hit = EraOneMk34Access.hit(p, e, DAMAGE);
+		boolean hit = EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, DAMAGE);
 		if (hit && !EraOneMk5Moves.boss(e)) {
 			EraOneMk34Access.shove(e, e.position().add(offset), SHOVE, 0.35);
 		}

@@ -123,6 +123,7 @@
 		"AbstractClientPlayerHulkFovMixin",
 		"GuiHulkRampageMixin",
 		"GuiSymbioteMindMixin",
+		"GuiSymbioteSuitUpMixin",
 		"MouseHandlerHulkMindMixin",
 		"MinecraftHulkMindMusicMixin",
 		"GantryFovMixin",

@@ -457,6 +457,10 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		float metal = EndoSymMoves.metal(p), left = EndoSymMoves.soak(p, lava, 20f);
 		h.assertTrue(Math.abs(left - 6f) < 0.1f, "seventy in a hundred stopped: " + left);
 		h.assertTrue(EndoSymMoves.metal(p) > metal, "and eaten");
+		float before = EndoSymMoves.metal(p);
+		p.invulnerableTime = 0;
+		p.hurt(lava, 20f); // (a real hit, all the way through the game's own damage)
+		h.assertTrue(Math.abs(EndoSymMoves.metal(p) - before - 8.4f) < 0.1f, "a real hit feeds it too: " + before + " to " + EndoSymMoves.metal(p));
 		h.assertTrue(EndoSymMoves.soak(p, p.damageSources().freeze(), 20f) == 20f, "only that kind");
 		done(h, p);
 	}
@@ -494,6 +498,13 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 	public void theLivingJawsDragAndFeed(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		float energy = IronManEnergy.energy(p, SUIT);
+		Mob[] bitten = { null };
+		float[] near = { 99f }; // (the closest it came: tearing the piece out throws it back again)
+		h.onEachTick(() -> { // (not many runAfterDelay inside a runAfterDelay: that can run the outer one twice)
+			if (bitten[0] != null) {
+				near[0] = Math.min(near[0], bitten[0].distanceTo(p));
+			}
+		});
 		com.projecthero.mod.ironman.ability.era1.EraFourHold.holdForTests(p, G, 10);
 		h.runAfterDelay(50, () -> {
 			h.assertTrue(TonyStark.abilityReady(p, SUIT, com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_ID), "air: soon ready again");
@@ -505,10 +516,7 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 			m.setHealth(90f);
 			m.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 			com.projecthero.mod.ironman.ability.era1.EraFourHold.holdForTests(p, G, 10);
-			float[] near = { 99f }; // (the closest it came: tearing the piece out throws it back again)
-			for (int i = 1; i <= 40; i++) {
-				h.runAfterDelay(i, () -> near[0] = Math.min(near[0], m.distanceTo(p)));
-			}
+			bitten[0] = m;
 			h.runAfterDelay(60, () -> {
 				float jaws = com.projecthero.mod.ironman.ability.era1.EndoSymArsenal.JAWS_RIP_DAMAGE;
 				h.assertTrue(near[0] < 3f, "dragged close: " + near[0]);

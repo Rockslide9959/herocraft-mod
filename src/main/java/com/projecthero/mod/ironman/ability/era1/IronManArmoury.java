@@ -459,7 +459,7 @@ public final class IronManArmoury {
 		boolean inferno = EraTwoMk9Moves.SUIT.equals(spec.suit());
 		int kind = inferno ? EraTwoMk9Moves.BEAM_BLAST : EraOneMk34Access.BEAM_REPULSOR;
 		float dmg = inferno && !lent ? damage * EraTwoMk9Moves.fireMultiplier(p) : damage;
-		List<LivingEntity> hits = EraOneMk34Access.beam(p, from, dir, ArmourySpec.REPULSOR_RANGE, 0.6, false, kind, dmg, ArmourySpec.REPULSOR_KNOCK);
+		List<LivingEntity> hits = EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.shot(p), from, dir, ArmourySpec.REPULSOR_RANGE, 0.6, false, kind, dmg, ArmourySpec.REPULSOR_KNOCK);
 		LivingEntity e = hits.isEmpty() ? null : hits.get(0);
 		if (inferno) {
 			// the Mk IX's palms burn: the hit catches fire and the Heat bar climbs
@@ -559,7 +559,7 @@ public final class IronManArmoury {
 			EraOneMk34Access.broadcastBeam(p, from, end, pink(spec.suit()) ? BEAM_MK9_CHARGED : EraOneMk34Access.BEAM_CHARGED);
 			EraOneMk3Moves.igniteOil(level, p, from, end, hits.isEmpty() ? null : hits.get(0)); // v0.17.7 (user): oil catches
 			for (LivingEntity e : hits) {
-				if (EraOneMk34Access.hit(p, e, dmg)) {
+				if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, dmg)) {
 					double k = scale >= 0.999f ? ArmourySpec.CHARGED_KNOCK : ArmourySpec.CHARGED_KNOCK * scale;
 					EraOneMk34Access.shove(e, p.position(), k, ArmourySpec.CHARGED_LIFT);
 				}
@@ -609,7 +609,7 @@ public final class IronManArmoury {
 		Vec3 look = p.getLookAngle();
 		ServerLevel level = EraOneMk34Access.level(p);
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, ArmourySpec.FLASH_RANGE, ArmourySpec.FLASH_HALF_DEG)) {
-			if (EraOneMk34Access.hit(p, e, ArmourySpec.FLASH_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, ArmourySpec.FLASH_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 0.7, 0.2);
 			}
 			e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, ArmourySpec.FLASH_BLIND_TICKS, 0), p);
@@ -638,8 +638,9 @@ public final class IronManArmoury {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 64.0).normalize();
+		float arm = com.projecthero.mod.ironman.PartDamage.factor(p, left ? com.projecthero.mod.ironman.PartDamage.LARM : com.projecthero.mod.ironman.PartDamage.RARM); // v0.18.12 (user)
 		IronManMissileEntity rocket = new IronManMissileEntity(p.level(), p, dir.scale(ArmourySpec.ROCKET_SPEED))
-				.withDamage(spec.rocket(), spec.rocket() * ArmourySpec.ROCKET_SPLASH_SHARE).withBlastRadius(ArmourySpec.ROCKET_RADIUS)
+				.withDamage(spec.rocket() * arm, spec.rocket() * arm * ArmourySpec.ROCKET_SPLASH_SHARE).withBlastRadius(ArmourySpec.ROCKET_RADIUS)
 				.withExactBlast();
 		rocket.setPos(from.x, from.y, from.z);
 		rocket.setDeltaMovement(dir.scale(ArmourySpec.ROCKET_SPEED));
@@ -756,7 +757,7 @@ public final class IronManArmoury {
 			return;
 		}
 		if (age % ArmourySpec.UNIBEAM_DAMAGE_EVERY_TICKS == 0) {
-			EraOneMk34Access.beam(p, chest, dir, ArmourySpec.UNIBEAM_RANGE, ArmourySpec.UNIBEAM_WIDTH, true, pink(spec.suit()) ? BEAM_MK9_UNIBEAM : EraOneMk34Access.BEAM_MK3_UNIBEAM,
+			EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.chest(p), chest, dir, ArmourySpec.UNIBEAM_RANGE, ArmourySpec.UNIBEAM_WIDTH, true, pink(spec.suit()) ? BEAM_MK9_UNIBEAM : EraOneMk34Access.BEAM_MK3_UNIBEAM,
 					spec.unibeamDamage(), 0.25);
 			IronManSounds.play(p, IronManSounds.BEAM_CRACKLE, 0.8f, 1.1f);
 		} else if (age % 2 == 0) {
@@ -775,7 +776,7 @@ public final class IronManArmoury {
 		ServerLevel level = EraOneMk34Access.level(p);
 		int n = 0;
 		for (LivingEntity e : EraOneMk34Access.cone(p, chest, look, ArmourySpec.CONE_RANGE, ArmourySpec.CONE_HALF_DEG)) {
-			if (EraOneMk34Access.hit(p, e, spec.unibeamDamage())) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.chest(p), e, spec.unibeamDamage())) {
 				EraOneMk34Access.shove(e, p.position(), ArmourySpec.CONE_KNOCK, 0.4);
 				n++;
 			}
@@ -1213,7 +1214,7 @@ public final class IronManArmoury {
 			ServerLevel level = EraOneMk34Access.level(p);
 			EraOneMk3Moves.igniteOil(level, p, from, end, null); // v0.17.7 (user): the lasers light oil too
 			for (LivingEntity e : EraOneMk34Access.along(p, from, end, EraTwoMk6Moves.LASER_WIDTH)) {
-				EraOneMk34Access.hit(p, e, spec.laserDamage());
+				EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, spec.laserDamage());
 				Vec3 c = EraOneMk34Access.centre(e);
 				level.sendParticles(pink(spec.suit()) ? PINK : RED, c.x, c.y, c.z, 4, 0.15, 0.15, 0.15, 0.0);
 			}
@@ -1359,7 +1360,7 @@ public final class IronManArmoury {
 		ServerLevel level = EraOneMk34Access.level(p);
 		int n = 0;
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, ArmourySpec.PRESSOR_RANGE, ArmourySpec.PRESSOR_HALF_DEG)) {
-			if (EraOneMk34Access.hit(p, e, spec.pressorDamage())) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, spec.pressorDamage())) {
 				EraOneMk34Access.shove(e, p.position(), ArmourySpec.PRESSOR_KNOCK, ArmourySpec.PRESSOR_LIFT);
 				n++;
 			}

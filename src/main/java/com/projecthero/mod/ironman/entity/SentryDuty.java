@@ -96,6 +96,15 @@ public final class SentryDuty {
 		return new SentryDuty(Job.RETURN, "", Vec3.atBottomCenterOf(pos), yaw, mode);
 	}
 
+	/** v0.18.12: back to exactly {@code spot}. */
+	static SentryDuty back(Vec3 spot, float yaw, int mode) {
+		return new SentryDuty(Job.RETURN, "", spot, yaw, mode);
+	}
+
+	float yaw() {
+		return yaw;
+	}
+
 	/** v0.18.11 (user): its job is over: on guard in {@code mode} near wherever it is by then. */
 	public static SentryDuty here(int mode) {
 		SentryDuty d = new SentryDuty(Job.RETURN, "", Vec3.ZERO, 0f, mode);

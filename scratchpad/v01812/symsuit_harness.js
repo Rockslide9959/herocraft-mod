@@ -1,0 +1,8 @@
+// v0.18.12 Symbiote suit-up films: node scratchpad/v01812/symsuit_harness.js install|remove  (worktree root)
+const fs=require('fs'),C='src/client/java/com/projecthero/mod/client/',MJ='src/client/resources/projecthero.client.mixins.json',FM='src/main/resources/fabric.mod.json';
+const on=process.argv[2]=='install',F=[[C+'SymSuitFilm.java','scratchpad/SymSuitFilm.v01812.java.txt'],[C+'mixin/SymSuitCamMixin.java','scratchpad/SuitUpFilmCamMixin.v01811.java.txt'],[C+'mixin/SymSuitFrameMixin.java','scratchpad/SuitUpFilmFrameMixin.v01811.java.txt']];
+const ed=(f,fn)=>{let t=fs.readFileSync(f,'utf8');const c=t.includes('\r\n');t=fn(t.replace(/\r\n/g,'\n'));fs.writeFileSync(f,c?t.replace(/\n/g,'\r\n'):t)};
+for(const [to,from] of F){if(!on){fs.rmSync(to,{force:true});continue}let s=fs.readFileSync(from,'utf8').replace(/\r\n/g,'\n');s=s.slice(s.indexOf('package ')).replaceAll('SuitUpFilmHarness','SymSuitFilm').replaceAll('SuitUpFilmCamMixin','SymSuitCamMixin').replaceAll('SuitUpFilmFrameMixin','SymSuitFrameMixin');if(to.includes('Cam'))s=s.replace(/\t\tvar fol =[\s\S]*?\n\t\t}\n(?=\t\tif \(pos)/,'');fs.writeFileSync(to,s)}
+ed(MJ,t=>on?t.includes('SymSuitCam')?t:t.replace('"mixins": [\n','"mixins": [\n\t\t"SymSuitCamMixin",\n\t\t"SymSuitFrameMixin",\n'):t.replace('\t\t"SymSuitCamMixin",\n\t\t"SymSuitFrameMixin",\n',''));
+ed(FM,t=>on?t.includes('SymSuitFilm')?t:t.replace('"com.projecthero.mod.client.ProjectHeroModClient"','"com.projecthero.mod.client.ProjectHeroModClient",\n\t\t\t"com.projecthero.mod.client.SymSuitFilm"'):t.replace(',\n\t\t\t"com.projecthero.mod.client.SymSuitFilm"',''));
+console.log(process.argv[2],'done');

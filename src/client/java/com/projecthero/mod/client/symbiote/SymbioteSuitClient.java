@@ -38,12 +38,12 @@ public final class SymbioteSuitClient {
 			SymbioteMouth.clear();
 		}));
 		SymbioteMouth.initialize(); // v0.17.5: the Lethal Protector maw's swing / hurt / hit tracking and drool
-		// v0.17.5 round 2: saliva / goo particles, and the suit-up's droplets, sounds and canvas housekeeping
+		// v0.17.5 round 2: saliva / goo particles
 		SymbioteParticleClient.register();
 		SymbioteKitClient.initialize(); // v0.17.5 moveset v3: the grab crush click
 		SymbioteVfxClient.initialize(); // v0.17.5 tendril-vfx round: the moves' tendril effects (replacing their particles)
 		com.projecthero.mod.client.symbiote.monster.SymbioteMonsterClient.initialize(); // v0.17.5: the Monster form's cocoon / melt
-		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(SymbioteEmerge::tick);
+		com.projecthero.mod.client.symbiote.suitup.SuitUpClient.initialize(); // v0.18.12: the suit-ups' sounds and drops
 		ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
 			@Override
 			public ResourceLocation getFabricId() {

@@ -1,0 +1,498 @@
+// TEMP-HARNESS (v0.18.12 Symbiote suit-ups). node scratchpad/v01812/symsuit_harness.js install|remove (worktree root)
+//   run/symsuit.flag: line 1 = absolute output folder, line 2 = "sub:<frames a tick>:<ticks a second>" (sub 0 = one picture every <rate> ticks),
+//   then a job a line:  film:<style 0-2>:<view>:<host|black|venom>:<colour hex or ->[:cut<tick>]   crowd:<count>:<view>   perf:<count>
+//   gone:<style>:<die|dim|leave> (mid suit-up; "leave" last)
+//   Closes itself; halts after 15 minutes.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.client.symbiote.suitup.SuitUpLayer;
+import com.projecthero.mod.symbiote.Symbiote;
+import com.projecthero.mod.symbiote.SymbioteColours;
+import com.projecthero.mod.symbiote.SymbioteState;
+import com.projecthero.mod.symbiote.SymbioteSuitColours;
+import com.projecthero.mod.symbiote.SymbioteSuitUps;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+public final class SymSuitFilm implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
+	private static final List<String> JOBS = new ArrayList<>();
+	private static final List<RemotePlayer> OTHERS = new ArrayList<>();
+	private static final int[] COLOURS = { 0x14161F, 0xB3161B, 0x1F4FA8, 0x6A1FA0, 0xE8E8EC, 0x1E8A3C, 0xE07A12, 0x14161F };
+	private static File out, rec;
+	private static int sub, recN, ticks, waits;
+	private static float rate = 20f, pitch;
+	private static long last = -1;
+	private static boolean made, fp;
+	private static BlockPos base;
+	private static long[] took = new long[100000];
+	private static int n;
+	private static long from;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("symsuit.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] l = Files.readString(flag).trim().split("\\R");
+			out = new File(l[0].trim());
+			String[] s = l[1].trim().split(":");
+			sub = Integer.parseInt(s[1]);
+			rate = Float.parseFloat(s[2]);
+			for (int i = 2; i < l.length; i++) {
+				JOBS.add(l[i].trim());
+			}
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		WorldRenderEvents.START.register(c -> from = System.nanoTime());
+		WorldRenderEvents.LAST.register(c -> {
+			if (n < took.length) {
+				took[n++] = System.nanoTime() - from;
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(SymSuitFilm::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(900_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		var srv = mc.getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static Vec3 b(double x, double y, double z) {
+		return new Vec3(base.getX() + .5 + x, base.getY() + y, base.getZ() + .5 + z);
+	}
+
+	private static void view(Minecraft mc, String v) {
+		fp = v.equals("fp");
+		pitch = 0;
+		switch (v) {
+			case "back" -> cam(b(2.2, 2.3, 3.6), b(0, 1.1, 0));
+			case "close" -> cam(b(-.75, 1.75, -1.75), b(0, 1.5, 0));
+			case "side" -> cam(b(4.0, 1.5, -.6), b(0, 1.1, 0));
+			case "crowd" -> cam(b(0, 3.2, -6.5), b(0, 1.0, 1));
+			case "far" -> cam(b(-8, 3.5, -16), b(0, 1.0, 0));
+			default -> cam(b(-2.0, 2.0, -3.9), b(0, 1.15, 0));
+		}
+		mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = !fp;
+		mc.options.fov().set(fp ? 80 : 55);
+	}
+
+	private static void cam(Vec3 a, Vec3 l) {
+		camPos = a;
+		camLook = l;
+	}
+
+	private static void dress(ServerPlayer p, String kind, String colour) {
+		if (Symbiote.hasSymbiote(p)) {
+			Symbiote.remove(p);
+		}
+		com.projecthero.mod.spider.SpiderMan.revoke(p);
+		com.projecthero.mod.punisher.Punisher.revoke(p);
+		p.removeAllEffects();
+		if (kind.equals("black")) {
+			var sm = com.projecthero.mod.spider.SpiderMan.state(p).copy();
+			sm.hasPower = true;
+			p.setAttached(ModAttachments.SPIDER_MAN_STATE, sm);
+		} else if (kind.equals("venom")) {
+			com.projecthero.mod.punisher.Punisher.grant(p);
+		}
+		Symbiote.grant(p, false);
+		SymbioteSuitColours.setColours(p, colour.equals("-") ? SymbioteColours.CLASSIC : new SymbioteColours(Integer.parseInt(colour, 16), 0xF2F4F8, 0xF4F6FA));
+		p.getInventory().items.replaceAll(s -> ItemStack.EMPTY);
+	}
+
+	private static void press(ServerPlayer p, int style) {
+		SymbioteState s = Symbiote.state(p).copy();
+		s.toggleReadyAt = 0;
+		p.setAttached(ModAttachments.SYMBIOTE_STATE, s);
+		Symbiote.toggle(p);
+		s = Symbiote.state(p).copy();
+		if (style >= 0 && s.transformDir == SymbioteState.DIR_UP) {
+			p.setAttached(ModAttachments.SYMBIOTE_SUIT_UP, new SymbioteSuitUps.Look(style, 1, 0f, false));
+			s.transformDurationTicks = SymbioteSuitUps.ticks(style);
+			p.setAttached(ModAttachments.SYMBIOTE_STATE, s);
+		}
+		System.out.println("[HARNESS] press dir=" + s.transformDir + " style=" + SymbioteSuitUps.look(p));
+	}
+
+	private static int film(Minecraft mc, int t, String[] j) {
+		int style = Integer.parseInt(j[1]), cut = j.length > 5 ? Integer.parseInt(j[5].substring(3)) : SymbioteSuitUps.ticks(style) + 22;
+		String name = "s" + style + "_" + j[2] + "_" + j[3] + "_" + j[4].replace("-", "classic") + (j.length > 5 ? "_" + j[5] : "");
+		at(t, () -> {
+			view(mc, j[2]);
+			server(mc, p -> dress(p, j[3], j[4]));
+		});
+		at(t + 24, () -> start(name));
+		at(t + 28, () -> server(mc, p -> press(p, style)));
+		if (j[2].equals("fp")) { // look down at the hands while it comes, up as the eyes open
+			for (int i = 0; i < 130; i++) {
+				float s = (i - 4) / 20f;
+				at(t + 28 + i, () -> pitch = s < .5f ? s * 70 : s < 2.6f ? 38 : s < 3.3f ? 38 - (s - 2.6f) * 50 : s < 4f ? 3 : Math.min(28, (s - 4) * 40));
+			}
+		}
+		at(t + 28 + cut, () -> server(mc, p -> press(p, style)));
+		at(t + 28 + cut + 46, () -> rec = null);
+		return t + 28 + cut + 52;
+	}
+
+	private static Item[] suit(int kind) {
+		return kind == 1 ? new Item[] { it("spider_man_symbiote_helmet"), it("spider_man_symbiote_chestplate"), it("spider_man_symbiote_leggings"), it("spider_man_symbiote_boots") }
+				: kind == 2 ? new Item[] { it("agent_venom_helmet"), it("agent_venom_chestplate"), it("agent_venom_leggings"), it("agent_venom_boots") }
+				: new Item[] { it("symbiote_host_helmet"), it("symbiote_host_chestplate"), it("symbiote_host_leggings"), it("symbiote_host_boots") };
+	}
+
+	private static Item it(String id) {
+		Item i = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ProjectHeroId.of(id));
+		if (i == net.minecraft.world.item.Items.AIR) {
+			System.out.println("[HARNESS] no item " + id);
+		}
+		return i;
+	}
+
+	private static final class ProjectHeroId {
+		static net.minecraft.resources.ResourceLocation of(String s) {
+			return com.projecthero.mod.ProjectHeroMod.id(s);
+		}
+	}
+
+	private static void crowd(Minecraft mc, int count) {
+		for (int i = 0; i < count; i++) {
+			UUID id = new UUID(0x1234567800004000L, 0x8000000000000000L | i * 7919L + 3);
+			RemotePlayer o = new RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(id, "S" + i));
+			int row = i / 4, col = i % 4;
+			Vec3 at = b((col - 1.5) * 1.9 + row * .4, 0, row * 2.2);
+			o.moveTo(at.x, at.y, at.z, 180f, 0f);
+			o.yBodyRot = o.yBodyRotO = o.yHeadRot = o.yHeadRotO = 180f;
+			o.setId(990000 + i);
+			mc.level.addEntity(o);
+			OTHERS.add(o);
+		}
+	}
+
+	private static void crowdSuits(Minecraft mc, int dir, boolean mixed) {
+		for (int i = 0; i < OTHERS.size(); i++) {
+			RemotePlayer o = OTHERS.get(i);
+			int style = i % 3, kind = mixed && i == 5 ? 1 : mixed && i == 6 ? 2 : 0;
+			SymbioteState s = new SymbioteState();
+			s.hasSymbiote = true;
+			s.active = dir >= 0;
+			s.transformDir = dir > 0 ? SymbioteState.DIR_UP : SymbioteState.DIR_IDLE;
+			s.transformStartTick = mc.level.getGameTime();
+			s.transformDurationTicks = SymbioteSuitUps.ticks(style);
+			o.setAttached(ModAttachments.SYMBIOTE_SUIT_UP, new SymbioteSuitUps.Look(style, 1, 0, false));
+			o.setAttached(ModAttachments.SYMBIOTE_STATE, s);
+			o.setAttached(ModAttachments.SYMBIOTE_COLOURS, new SymbioteColours(COLOURS[i % COLOURS.length], 0xF2F4F8, 0xF4F6FA));
+			Item[] w = suit(kind);
+			EquipmentSlot[] sl = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+			for (int k = 0; k < 4; k++) {
+				o.setItemSlot(sl[k], dir < 0 ? ItemStack.EMPTY : new ItemStack(w[k]));
+			}
+		}
+	}
+
+	private static void start(String name) {
+		File f = new File(out, name);
+		f.mkdirs();
+		recN = 0;
+		last = -1;
+		rec = f;
+	}
+
+	private static void zero() {
+		n = 0;
+	}
+
+	private static void report(String what) {
+		long[] s = Arrays.copyOf(took, n);
+		Arrays.sort(s);
+		if (n > 0) {
+			System.out.printf(java.util.Locale.ROOT, "[PERF] %s: median %.3f ms, mean of the middle 80%% %.3f, 95%% under %.3f (%d frames), squares %d%n", what, s[n / 2] / 1e6,
+					Arrays.stream(s, n / 10, n - n / 10).average().orElse(0) / 1e6, s[n * 95 / 100] / 1e6, n, SuitUpLayer.faces);
+		}
+		n = 0;
+	}
+
+	private static int perf(Minecraft mc, int t, int count) {
+		at(t, () -> {
+			view(mc, "crowd");
+			mc.options.framerateLimit().set(260);
+			server(mc, p -> p.server.tickRateManager().setTickRate(20f));
+			crowd(mc, count);
+			crowdSuits(mc, -1, false);
+		});
+		for (int r = 0; r < 3; r++) {
+			int z = t + 40 + r * 230;
+			String run = count + " players, run " + r;
+			at(z, () -> crowdSuits(mc, -1, false));
+			at(z + 20, () -> zero());
+			at(z + 60, () -> {
+				report(run + " bare");
+				crowdSuits(mc, 1, false);
+			});
+			for (int q = 0; q < 4; q++) {
+				String part = " changing, " + q * 20 / 20f + " to " + (q + 1) * 20 / 20f + " s";
+				at(z + 60 + q * 20 + 1, () -> zero());
+				at(z + 60 + q * 20 + 20, () -> report(run + part));
+			}
+			at(z + 150, () -> crowdSuits(mc, 0, false));
+			at(z + 160, () -> zero());
+			at(z + 210, () -> report(run + " worn"));
+		}
+		at(t + 740, () -> {
+			OTHERS.forEach(o -> o.discard());
+			OTHERS.clear();
+		});
+		return t + 745;
+	}
+
+	private static String levelName;
+
+	private static void say(Minecraft mc, String what) {
+		server(mc, p -> {
+			SymbioteState s = Symbiote.state(p);
+			System.out.println("[HARNESS] " + what + ": has=" + s.hasSymbiote + " active=" + s.active + " dir=" + s.transformDir + " chest=" + p.getItemBySlot(EquipmentSlot.CHEST)
+					+ " scale=" + p.getScale() + " in " + p.level().dimension().location() + " look=" + SymbioteSuitUps.look(p));
+		});
+	}
+
+	/** Dying, changing dimension or leaving the world in the middle of a suit-up. */
+	private static int gone(Minecraft mc, int t, int style, String how) {
+		at(t, () -> {
+			view(mc, "front");
+			server(mc, p -> dress(p, "host", "-"));
+		});
+		at(t + 24, () -> start("gone_" + how));
+		at(t + 28, () -> server(mc, p -> press(p, style)));
+		at(t + 63, () -> say(mc, how + " before"));
+		at(t + 64, () -> {
+			switch (how) {
+				case "die" -> server(mc, p -> p.kill());
+				case "dim" -> server(mc, p -> {
+					var to = p.server.getLevel(net.minecraft.world.level.Level.NETHER);
+					for (BlockPos q : BlockPos.betweenClosed(base.offset(-4, 99 - base.getY(), -6), base.offset(4, 105 - base.getY(), 4))) {
+						to.setBlockAndUpdate(q, q.getY() == 99 ? net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+					}
+					p.teleportTo(to, base.getX() + .5, 100, base.getZ() + .5, 180f, 0f);
+				});
+				default -> {
+					rec = null;
+					mc.level.disconnect();
+					mc.disconnect(new TitleScreen());
+					mc.createWorldOpenFlows().openWorld(levelName, () -> {
+					});
+				}
+			}
+			if (how.equals("dim")) {
+				base = base.atY(100);
+				view(mc, "front");
+			}
+		});
+		at(t + 70, () -> {
+			if (how.equals("die")) {
+				mc.player.respawn();
+				mc.setScreen(null);
+			}
+			if (how.equals("leave")) {
+				view(mc, "front");
+				start("gone_leave_back");
+			}
+		});
+		at(t + 74, () -> say(mc, how + " just after"));
+		at(t + 140, () -> say(mc, how + " later"));
+		at(t + 141, () -> server(mc, p -> press(p, -1)));
+		at(t + 260, () -> {
+			say(mc, how + " after one more press");
+			rec = null;
+			if (how.equals("dim")) {
+				base = mc.getSingleplayerServer().overworld().getSharedSpawnPos();
+			}
+		});
+		return t + 270;
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		for (String job : JOBS) {
+			String[] j = job.split(":");
+			if (j[0].equals("film")) {
+				t = film(mc, t, j);
+			} else if (j[0].equals("gone")) {
+				t = gone(mc, t, Integer.parseInt(j[1]), j[2]);
+			} else if (j[0].equals("perf")) {
+				t = perf(mc, t, Integer.parseInt(j[1]));
+			} else if (j[0].equals("crowd")) {
+				int z = t;
+				at(z, () -> {
+					view(mc, j[2]);
+					crowd(mc, Integer.parseInt(j[1]));
+					crowdSuits(mc, -1, true);
+				});
+				at(z + 20, () -> {
+					start("crowd");
+					crowdSuits(mc, 1, true);
+				});
+				at(z + 111, () -> crowdSuits(mc, 0, true));
+				at(z + 130, () -> {
+					rec = null;
+					OTHERS.forEach(o -> o.discard());
+					OTHERS.clear();
+				});
+				t = z + 135;
+			}
+		}
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	public static void frame(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (sub <= 0 || rec == null || mc.level == null) {
+			return;
+		}
+		long now = (long) Math.floor((mc.level.getGameTime() + (double) partial) * sub);
+		if (now <= last) {
+			return;
+		}
+		if (last >= 0 && now > last + 1) {
+			System.out.println("[HARNESS] missed " + (now - last - 1));
+		}
+		last = now;
+		Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++waits > 40) {
+				made = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+				rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+				LevelSettings st = new LevelSettings("SYM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules,
+						WorldDataConfiguration.DEFAULT);
+				levelName = st.levelName();
+				mc.createWorldOpenFlows().createFreshLevel(st.levelName(), st, new WorldOptions(424242L, false, false),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+						mc.screen);
+			}
+			return;
+		}
+		var me = mc.player;
+		me.setYRot(180f);
+		me.yRotO = me.yBodyRot = me.yBodyRotO = me.yHeadRot = me.yHeadRotO = 180f;
+		me.xRotO = me.getXRot();
+		me.setXRot(fp ? pitch : 0);
+		int t = ++ticks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+		}
+		if (t == 40) {
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.enableVsync().set(false);
+			mc.options.framerateLimit().set(sub > 0 ? 120 : 30);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.resizeDisplay();
+			base = me.blockPosition();
+			server(mc, p -> {
+				p.serverLevel().setDayTime(4000L);
+				p.connection.teleport(base.getX() + .5, base.getY(), base.getZ() + .5, 180f, 0f);
+				if (sub > 0) {
+					p.server.tickRateManager().setTickRate(rate);
+				}
+			});
+		}
+		if (t < 100) {
+			return;
+		}
+		if (t % 10 == 0) {
+			mc.getToasts().clear();
+			mc.gui.getChat().clearMessages(false);
+		}
+		if (t == 100) {
+			plan(mc);
+		}
+		List<Runnable> todo = AT.remove(t - 100);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step failed " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		if (sub == 0 && rec != null && t % Math.max(1, (int) rate) == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+}

@@ -71,7 +71,9 @@ public final class FirstPersonBodySequences {
 				return false;
 			}
 			long age = p.level().getGameTime() - s.transformStartTick;
-			return age > -20L && age < Math.max(1, s.transformDurationTicks);
+			// v0.18.12: a hit or a move near the end goes back to the normal first-person hands
+			return age > -20L && age < Math.max(1, s.transformDurationTicks)
+					&& !com.projecthero.mod.client.symbiote.suitup.SuitUpPose.busyHands(p, s);
 		});
 
 		// Thor: the armour summoned with lightning (H) and dissolving away

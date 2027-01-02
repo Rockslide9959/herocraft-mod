@@ -32,12 +32,12 @@ import net.minecraft.world.item.component.ItemContainerContents;
  *
  * <h2>The suit-up / suit-down animation</h2>
  * Directly mirrors {@code MaxSteelTransform}: pressing H does not instantly swap the suit on or off,
- * it starts a {@link SymbioteState#transformDir} clock ({@link #TRANSFORM_TICKS} /
+ * it starts a {@link SymbioteState#transformDir} clock ({@link SymbioteSuitUps#ticks} /
  * {@link #RETRACT_TICKS} long) that {@link #tick} settles. {@link SymbioteState#active} is true for
  * the whole "on or coming on" span, exactly like {@code MaxSteelState#transformed}. The suit is
  * equipped in full the instant the clock starts (so the model exists to reveal) -- the client-side
- * {@code SymbioteReveal} is what hides bones progressively, keyed off the same clock via
- * {@link SymbioteTransform}, and {@code SymbioteFxClient} times its particle sweep off it too.
+ * {@code SymbioteSuitUpView} is what covers the wearer with goo and lets the suit come out of it,
+ * keyed off the same clock via {@link SymbioteSuitUps#filmTime}.
  *
  * <h2>Division of responsibility</h2>
  * <ul>
@@ -46,8 +46,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
  *   <li>{@link SymbioteTransform} -- the clock maths, shared with the client.</li>
  *   <li>{@link SymbioteModifiers} -- the stat changes while active (web capacity clamp; armour is the
  *       suit material itself).</li>
- *   <li>{@code SymbioteReveal} / {@code SymbioteFxClient} (client) -- the bone reveal and the particle
- *       sweep, both driven off {@link SymbioteTransform}.</li>
+ *   <li>{@link SymbioteSuitUps} -- which of the three suit-ups plays, and its timing; the client draws it
+ *       from {@code client.symbiote.suitup}.</li>
  * </ul>
  *
  * <h2>Adding real Symbiote abilities later</h2>
@@ -60,12 +60,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 public final class Symbiote {
 	/** ~0.75 s anti-spam gate on the H toggle -- independent of the animation length. */
 	public static final int TOGGLE_COOLDOWN_TICKS = 15;
-	/**
-	 * Ticks the suit-up animation runs: the particles sweep chest, then arms + legs, then head, and
-	 * each part's armour only appears once its particles have fully covered it -- three clearly
-	 * readable stages need more than an instant, hence longer than {@link #RETRACT_TICKS}.
-	 */
-	public static final int TRANSFORM_TICKS = 60; // v0.17.5 round 2: 3 s (was 2) for the emerge-from-the-chest suit-up
+	// v0.18.12: the suit-up's length is its film's ({@link SymbioteSuitUps#ticks}); H still answers after READY_TICKS (3 s), as before
 	/** Ticks the shorter retraction runs when deactivating -- peels off in the reverse order. */
 	public static final int RETRACT_TICKS = 36; // v0.17.5 round 2: 1.8 s (was 1.2)
 
@@ -309,7 +304,7 @@ public final class Symbiote {
 			return;
 		}
 		long now = player.level().getGameTime();
-		if (now < s.toggleReadyAt || SymbioteTransform.isAnimating(s)) {
+		if (now < s.toggleReadyAt || SymbioteTransform.isBusy(s, now)) {
 			return;
 		}
 		if (s.active && SymbioteHunger.locksSuit(player)) {
@@ -328,7 +323,7 @@ public final class Symbiote {
 			player.displayClientMessage(Component.translatable("message.projecthero.symbiote.other_form")
 					.withStyle(ChatFormatting.GRAY), true);
 		} else {
-			beginSuitUp(player);
+			beginSuitUp(player, false);
 		}
 	}
 
@@ -351,7 +346,8 @@ public final class Symbiote {
 				.withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), true);
 	}
 
-	private static void beginSuitUp(ServerPlayer player) {
+	/** {@code auto}: the Symbiote wraps its host by itself (nobody pressed H). */
+	private static void beginSuitUp(ServerPlayer player, boolean auto) {
 		// v0.18.3 (Discord: "it voided my mending prot 4 unbreaking 3 boots"): remember the armour FIRST, swap it out SECOND. The save
 		// used to come after the swap, and when it threw (the sync codec could not write an enchanted stack) the armour was already
 		// gone and the next tick's enforce() deleted the orphaned suit. Now a failed save leaves the player exactly as they were.
@@ -360,7 +356,10 @@ public final class Symbiote {
 		c.active = true;
 		c.transformDir = SymbioteState.DIR_UP;
 		c.transformStartTick = player.level().getGameTime();
-		c.transformDurationTicks = TRANSFORM_TICKS;
+		// v0.18.12: one of the three suit-ups, sent ahead of the clock that plays it
+		SymbioteSuitUps.Look look = SymbioteSuitUps.pick(SymbioteSuitUps.look(player), player.getRandom(), auto);
+		player.setAttached(ModAttachments.SYMBIOTE_SUIT_UP, look);
+		c.transformDurationTicks = SymbioteSuitUps.ticks(look.style());
 		c.toggleReadyAt = c.transformStartTick + TOGGLE_COOLDOWN_TICKS;
 		c.stowedArmor = SymbioteSuit.mergeStowed(c.stowedArmor, displaced);
 		try {
@@ -385,6 +384,9 @@ public final class Symbiote {
 
 	private static void beginSuitDown(ServerPlayer player) {
 		SymbioteState c = state(player).copy();
+		// v0.18.12: the suit-up that was played, backwards from where it had got to
+		SymbioteSuitUps.Look look = SymbioteSuitUps.look(player);
+		player.setAttached(ModAttachments.SYMBIOTE_SUIT_UP, look.goingOff(SymbioteSuitUps.filmTime(c, look, player.level().getGameTime())));
 		c.transformDir = SymbioteState.DIR_DOWN;
 		c.transformStartTick = player.level().getGameTime();
 		c.transformDurationTicks = RETRACT_TICKS;
@@ -475,7 +477,7 @@ public final class Symbiote {
 		}
 		// v0.17.5: a body-changing form of the Primary (Hulk, Titan, Omnitrix alien, Shazam, Power Armour) started under the suit --
 		// the suit lets go at once (the H that would do it is the suit's own while it is on, so this is the odd non-key path)
-		if (s.active && !SymbioteTransform.isAnimating(s) && isNormalHost(player) && otherBodyForm(player)) {
+		if (s.active && !SymbioteTransform.isBusy(s, player.level().getGameTime()) && isNormalHost(player) && otherBodyForm(player)) {
 			hardDeactivate(player);
 			player.displayClientMessage(Component.translatable("message.projecthero.symbiote.other_form_retract")
 					.withStyle(ChatFormatting.GRAY), true);
@@ -510,26 +512,24 @@ public final class Symbiote {
 	private static final net.minecraft.resources.ResourceLocation SUIT_SCALE = com.projecthero.mod.ProjectHeroMod.id("symbiote_suit_scale");
 
 	/**
-	 * v0.17.5 round 2: the suit no longer grows the host while it spreads (user: "as it is the player grows as the suit covers them").
-	 * The goo covers a normal-sized body first; only once the head is covered and the eyes have opened does the host bulk up to full
-	 * size, in the last {@code 1 - SURGE_FROM} of the clock. On the way off it deflates first, then the suit recedes.
+	 * v0.11.17: scale follows the transform clock -- 150%, 2.7 blocks, Iron Golem height (and back). v0.17.5 round 2: the suit covers a
+	 * normal-sized body first; the host only bulks up at the end, once the jaw has torn open ({@link SymbioteSuitUps#growth}).
 	 */
-	public static final float SURGE_FROM = 0.86f;
-
-	/** How much of {@link #SUIT_GROWTH} the host has at transform {@code progress} (0..1): 0 until {@link #SURGE_FROM}, then eased to 1. */
-	public static float surge(float progress) {
-		float t = Math.max(0f, Math.min(1f, (progress - SURGE_FROM) / (1f - SURGE_FROM)));
-		return t * t * (3f - 2f * t);
-	}
-
-	/** v0.11.17: scale follows the transform clock (v0.17.5 round 2: through {@link #surge}) -- 150%, 2.7 blocks, Iron Golem height (and back). */
 	private static void tickGrowth(ServerPlayer player, SymbioteState s) {
 		// only the base Symbiote host swells -- Symbiote Spider-Man keeps his own size
-		float progress = s.hasSymbiote && SymbioteHostType.of(player) == SymbioteHostType.NORMAL ? SymbioteTransform.effectiveProgress(s, player.level().getGameTime()) : 0.0f;
-		if (surge(progress) <= 0.0f) {
+		float grown = 0.0f;
+		if (s.hasSymbiote && SymbioteHostType.of(player) == SymbioteHostType.NORMAL) {
+			if (s.transformDir == SymbioteState.DIR_IDLE) {
+				grown = s.active ? 1.0f : 0.0f;
+			} else {
+				SymbioteSuitUps.Look look = SymbioteSuitUps.look(player);
+				grown = SymbioteSuitUps.growth(look.style(), SymbioteSuitUps.filmTime(s, look, player.level().getGameTime()));
+			}
+		}
+		if (grown <= 0.0f) {
 			com.projecthero.mod.hero.power.PowerToggles.clearModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, SUIT_SCALE);
 		} else {
-			double amount = Math.round(SUIT_GROWTH * surge(progress) * 200.0) / 200.0;
+			double amount = Math.round(SUIT_GROWTH * grown * 200.0) / 200.0;
 			com.projecthero.mod.hero.power.PowerToggles.modifier(player, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, SUIT_SCALE,
 					amount, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 		}
@@ -756,7 +756,7 @@ public final class Symbiote {
 		if (stackedNow(player) || (isNormalHost(player) && otherFormActive(player))) {
 			return false;
 		}
-		beginSuitUp(player);
+		beginSuitUp(player, true);
 		return true;
 	}
 
@@ -820,7 +820,7 @@ public final class Symbiote {
 			SymbioteState c = s.copy();
 			c.toggleReadyAt = 0L;
 			save(player, c);
-			beginSuitUp(player);
+			beginSuitUp(player, true);
 		}
 		SymbioteDialogue.say(player, "resurrect");
 		return true;
