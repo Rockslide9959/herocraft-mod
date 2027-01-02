@@ -838,7 +838,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				}
 			}
 		}
-		if (plan.has(GantryTimeline.FEET) && plan.at(t, GantryFilm.BOOTS - (up ? 0.55f : 0f))) { // the boots' sledges
+		if (plan.has(GantryTimeline.FEET) && plan.at(t, GantryFilm.BOOTS - (up ? 0.55f : 0f))) { // the sledge behind his heels
 			tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.5f, 1.2f);
 		}
 		if (t == plan.total() - 1) {
@@ -868,15 +868,18 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	private static void plateSounds(ServerPlayer player, GantryTimeline.Plan plan, int t) {
 		boolean up = plan.up(), clicked = false;
 		for (GantryFilm.Part p : GantryFilm.PARTS) {
-			if (!GantryFilm.in(p, plan) || p.lead() != p && p.t1 == p.lead().t1 || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
+			if (!GantryFilm.in(p, plan) || p.quiet || p.lead(plan) != p && p.t1 == p.lead(plan).t1 || p.name.startsWith("bootB") || p.name.equals("helmL") || p.name.startsWith("frameArm2")) { // (go with their other halves)
 				continue;
 			}
 			double high = p.c.y / GantryFilm.B, side = p.c.x / GantryFilm.B;
-			boolean carried = p.arm >= 0;
+			boolean carried = p.lead(plan) == p && p.arm >= 0;
+			if (p.run > 0f && plan.at(t, up ? p.t0 : p.t1)) { // a row of plates runs along him
+				IronManSuitUpSounds.playOn(player, high, side, IronManSuitUpSounds.SLIDE, 0.3f, 1.15f);
+			}
 			if (carried && plan.at(t, up ? p.taken(true) : p.free(false))) {
 				IronManSuitUpSounds.playOn(player, 0.2, side * 2, IronManSuitUpSounds.BOLT, 0.5f, up ? 0.9f : 0.8f);
 			}
-			if (!plan.at(t, p.t1)) {
+			if (!plan.at(t, p.run > 0f && !up ? p.t0 : p.t1)) {
 				continue;
 			}
 			if (p.frame) { // light metal: a click, and a deeper one as the whole of it locks; one at a time, several arms land theirs together
@@ -896,7 +899,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 					}
 				}
 				case "dome" -> domeSounds(player, up);
-				case "backR", "chestR" -> {
+				case "back", "chestR" -> {
 					IronManSuitUpSounds.playOn(player, high, side, up ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.UNLOCK, 0.9f, 0.95f);
 					IronManSuitUpSounds.playOn(player, high, side, IronManSuitUpSounds.SLIDE, 0.6f, 1.0f);
 				}

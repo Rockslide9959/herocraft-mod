@@ -54,4 +54,5 @@ The Hydro's glass dome, footsteps, the Mark I's anvil and strap sounds and the d
 
 The Stark Gantry and the suitcase play their sounds on **film seconds**, not on fixed ticks: `StarkGantryFloorBlockEntity.tickSounds` /
 `plateSounds` ask `Plan.at(tick, second)`, `EraOneAttache.step` / `foldFx` ask `AttacheFilm.tick(up, second)`. Change the pace and the sounds
-follow. The seconds are the ones the pieces are drawn with (`GantryFilm.PARTS`, `AttacheFilm.PIECES`).
+follow. The seconds are the ones the pieces are drawn with (`GantryFilm.PARTS`, `AttacheFilm.PIECES`). v0.18.12: at the Gantry every row of plates that runs down him adds a soft slide as it sets off and a click as it locks; rows that
+lock together are heard once (`Part.quiet`).

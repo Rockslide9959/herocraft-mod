@@ -104,6 +104,10 @@ public final class IronManSuitUpPose {
 								IronManGantryPlates.armsRound(player));
 						if (pk[0] > 0.001f) {
 							apply(model, pk[0], java.util.Arrays.copyOfRange(pk, 1, pk.length));
+							// held out, his arms would turn into his chest: their joints move out a touch (the arms reach for them there)
+							float out = pk[0] * com.projecthero.mod.ironman.gantry.GantryFilm.shoulders(plan.film(seq != null ? seq.frameAt(partial) : age), plan, IronManGantryPlates.armsRound(player));
+							model.rightArm.x -= out;
+							model.leftArm.x += out;
 							touched = true;
 						}
 					}

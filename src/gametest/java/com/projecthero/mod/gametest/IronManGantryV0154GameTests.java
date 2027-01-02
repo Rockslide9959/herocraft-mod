@@ -741,7 +741,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyPieceIsHeldByAnArm(GameTestHelper h) {
-		h.assertTrue(GantryFilm.FRAME.size() == 18, "a frame for both legs, both arms, the chest and the back: " + GantryFilm.FRAME.size());
+		h.assertTrue(GantryFilm.FRAME.size() == 14, "a frame for both legs, his body and both arms: " + GantryFilm.FRAME.size());
 		for (GantryFilm.Part part : GantryFilm.FRAME) {
 			for (float[] strip : part.strips()) {
 				h.assertTrue(strip[2] - part.t1 > 0.8f && strip[3] < 99f, part.name + " is covered " + (strip[2] - part.t1) + " s after it is on");
@@ -760,8 +760,12 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 							continue;
 						}
 						m.place(part, at);
+						if (part.run > 0f) { // comes out from under the plate above it
+							h.assertTrue(at.hidden == (m.t <= part.t0 && m.t < part.t1 - 0.001f), name + ": " + part.name + " shows before it runs down, or not while it does, at " + t);
+							continue;
+						}
 						h.assertFalse(at.hidden, name + ": " + part.name + " isn't there at " + t);
-						GantryFilm.Part lead = part.lead();
+						GantryFilm.Part lead = part.lead(p);
 						h.assertTrue(part.sledge || lead.arm >= 0, part.name + " has no arm to bring it");
 						if (part.sledge || m.t <= lead.taken(p.up()) + 0.001f || at.home && m.tip(lead.arm).hold() != part) { // a locked piece counts while the jaws are still on it: the rest slides out from it
 							continue;
@@ -818,8 +822,60 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 						}
 					}
 				}
-				h.assertTrue(s < 1.2f || s > 10f || up >= 3, "only " + up + " arms at work at " + t);
+				h.assertTrue(s < 1.2f || s > 10f || up >= 2, "only " + up + " arms at work at " + t);
 				was = arms;
+			}
+		}
+		h.succeed();
+	}
+
+	/**
+	 * v0.18.12 (user: "i dont like that it flaps onto the player"; picked the sliding plates): no piece of the suit turns on a hinge on its way on
+	 * or off. The rows that run down lie against him, go one way only, each out from the edge the one above it has locked at, and end at the next piece.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thePlatesSlideAndNeverFlap(GameTestHelper h) {
+		SuitFilm.Place at = new SuitFilm.Place();
+		GantryTimeline.Plan full = GantryTimeline.FULL;
+		int rows = 0;
+		for (GantryFilm.Part part : GantryFilm.PARTS) {
+			if (!GantryFilm.in(part, full)) {
+				continue;
+			}
+			rows += part.run > 0f ? 1 : 0;
+			float was = 99f;
+			for (int t = 0; t <= full.total(); t++) {
+				moment(full, t).place(part, at);
+				if (at.hidden || at.loose) {
+					continue;
+				}
+				h.assertTrue(at.m.m00() == 1f && at.m.m11() == 1f && at.m.m22() == 1f, part.name + " is turned at " + t);
+				if (part.run > 0f) {
+					h.assertTrue(at.off.length() == 0f && at.m.m30() == 0f && at.m.m32() == 0f && at.m.m31() >= 0f && at.m.m31() <= was, part.name + " leaves his body at " + t);
+					h.assertTrue(at.home || Math.abs(at.top + at.m.m31() * 16f - part.hi[1]) < 0.01f, part.name + " shows above its edge at " + t);
+					was = at.m.m31();
+				}
+			}
+		}
+		h.assertTrue(rows == 16 + 6 + 3 + 8, "both legs, the belly, the back, both arms: " + rows);
+		// nothing of him is left open: every height of every limb has its plates, in front and behind
+		for (int limb : new int[] { SuitFilm.BODY, SuitFilm.R_ARM, SuitFilm.L_ARM, SuitFilm.R_LEG, SuitFilm.L_LEG, SuitFilm.R_BOOT, SuitFilm.L_BOOT }) {
+			float low = limb == SuitFilm.BODY || limb == SuitFilm.R_ARM || limb == SuitFilm.L_ARM ? 12 : limb == SuitFilm.R_LEG || limb == SuitFilm.L_LEG ? 4 : 0, high = low == 12 ? 24 : low == 4 ? 12 : 4;
+			float mid = switch (limb) {
+				case SuitFilm.R_ARM -> 6f;
+				case SuitFilm.L_ARM -> -6f;
+				case SuitFilm.R_LEG, SuitFilm.R_BOOT -> 2f;
+				case SuitFilm.L_LEG, SuitFilm.L_BOOT -> -2f;
+				default -> 2f;
+			};
+			for (float y = low + 0.25f; y < high; y += 0.5f) {
+				for (int z = -1; z <= 1; z += 2) {
+					int n = 0;
+					for (GantryFilm.Part part : GantryFilm.PARTS) {
+						n += !part.frame && part.part == limb && part.lo[1] < y && part.hi[1] > y && part.lo[2] < z && part.hi[2] > z && part.lo[0] < mid && part.hi[0] > mid ? 1 : 0;
+					}
+					h.assertTrue(n == 1, n + " plates over limb " + limb + " at " + y + (z < 0 ? " in front" : " behind"));
+				}
 			}
 		}
 		h.succeed();

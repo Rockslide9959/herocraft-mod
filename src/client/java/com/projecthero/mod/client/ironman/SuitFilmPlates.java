@@ -35,6 +35,8 @@ final class SuitFilmPlates {
 		}
 	}
 
+	/** The steel edge a plate that runs down his limb goes ahead with (pixels: how far proud of him, how high). */
+	private static final float LIP = 0.34f, LIP_HIGH = 0.28f;
 	private static final int STEEL = 0x59606B, EDGE = 0x8E95A2;
 	private static final Place AT = new Place();
 	private static final Matrix4f M = new Matrix4f();
@@ -56,23 +58,34 @@ final class SuitFilmPlates {
 				continue;
 			}
 			matrix(base, limb);
-			float in = 0.12f / 16f, x0 = p.lo[0] / 16f + in, x1 = p.hi[0] / 16f - in, y0 = p.lo[1] / 16f + in, y1 = p.hi[1] / 16f - in, z0 = p.lo[2] / 16f + in,
-					z1 = p.hi[2] / 16f - in;
-			for (int f = 0; f < 6; f++) {
-				boolean far = (f & 1) == 1;
-				float a = far ? 1f : -1f;
-				N.set(f < 2 ? a : 0f, f / 2 == 1 ? a : 0f, f > 3 ? a : 0f);
-				float nx = N.x, ny = N.y, nz = N.z;
-				for (int i = 0; i < 4; i++) {
-					boolean s = i == 1 || i == 2, t = i > 1;
-					if (far) {
-						s = !s;
-					}
-					float x = f < 2 ? far ? x1 : x0 : s ? x1 : x0;
-					float y = f / 2 == 1 ? far ? y1 : y0 : f < 2 ? s ? y1 : y0 : t ? y1 : y0;
-					float z = f > 3 ? far ? z1 : z0 : t ? z1 : z0;
-					vertex(x, y, z, u, w, nx, ny, nz, buffer, light, overlay, IronManPlates.tint(colour, f / 2 == 1 ? EDGE : STEEL));
+			float in = 0.12f / 16f;
+			if (AT.top < p.hi[1]) { // running down: nothing of it above the edge it comes out from
+				if (AT.top - p.lo[1] < 0.02f) {
+					continue;
 				}
+				float e = LIP / 16f;
+				steel(p.lo[0] / 16f - (p.cutLo[0] < -99f ? e : 0f), p.hi[0] / 16f + (p.cutHi[0] > 99f ? e : 0f), p.lo[1] / 16f - 0.002f, Math.min(AT.top, p.lo[1] + LIP_HIGH) / 16f,
+						p.lo[2] / 16f - (p.cutLo[2] < -99f ? e : 0f), p.hi[2] / 16f + (p.cutHi[2] > 99f ? e : 0f), u, w, buffer, light, overlay, colour, EDGE);
+				continue;
+			}
+			steel(p.lo[0] / 16f + in, p.hi[0] / 16f - in, p.lo[1] / 16f + in, p.hi[1] / 16f - in, p.lo[2] / 16f + in, p.hi[2] / 16f - in, u, w, buffer, light, overlay, colour, STEEL);
+		}
+	}
+
+	/** A box of steel. */
+	private static void steel(float x0, float x1, float y0, float y1, float z0, float z1, float u, float w, VertexConsumer buffer, int light, int overlay, int colour, int sides) {
+		for (int f = 0; f < 6; f++) {
+			boolean far = (f & 1) == 1;
+			float a = far ? 1f : -1f, nx = f < 2 ? a : 0f, ny = f / 2 == 1 ? a : 0f, nz = f > 3 ? a : 0f;
+			for (int i = 0; i < 4; i++) {
+				boolean s = i == 1 || i == 2, t = i > 1;
+				if (far) {
+					s = !s;
+				}
+				float x = f < 2 ? far ? x1 : x0 : s ? x1 : x0;
+				float y = f / 2 == 1 ? far ? y1 : y0 : f < 2 ? s ? y1 : y0 : t ? y1 : y0;
+				float z = f > 3 ? far ? z1 : z0 : t ? z1 : z0;
+				vertex(x, y, z, u, w, nx, ny, nz, buffer, light, overlay, IronManPlates.tint(colour, f / 2 == 1 ? EDGE : sides));
 			}
 		}
 	}
@@ -109,7 +122,7 @@ final class SuitFilmPlates {
 		if (!whole) {
 			float mx = (o.x() + v[2].position().x()) * 8f, my = (o.y() + v[2].position().y()) * 8f, mz = (o.z() + v[2].position().z()) * 8f;
 			// the way it faces it has to lie in the box itself
-			if (nx != 0f && (mx < p.cutLo[0] || mx >= p.cutHi[0]) || ny != 0f && (my < p.cutLo[1] || my >= p.cutHi[1])
+			if (nx != 0f && (mx < p.cutLo[0] || mx >= p.cutHi[0]) || ny != 0f && (my < p.cutLo[1] || my >= Math.min(p.cutHi[1], AT.top))
 					|| nz != 0f && (mz < p.cutLo[2] || mz >= p.cutHi[2])) {
 				return false;
 			}
@@ -122,7 +135,7 @@ final class SuitFilmPlates {
 			Z[i] = q.z();
 			if (!whole) {
 				X[i] = clamp(X[i], p.cutLo[0], p.cutHi[0]);
-				Y[i] = clamp(Y[i], p.cutLo[1], p.cutHi[1]);
+				Y[i] = clamp(Y[i], p.cutLo[1], Math.min(p.cutHi[1], AT.top));
 				Z[i] = clamp(Z[i], p.cutLo[2], p.cutHi[2]);
 			}
 			x0 = Math.min(x0, X[i]);
