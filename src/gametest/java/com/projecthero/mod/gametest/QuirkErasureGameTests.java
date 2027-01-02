@@ -747,7 +747,8 @@ public class QuirkErasureGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	/** In a batch of its own: a mock player of the plot next door killed him during the hold. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "erasure_takedown_hold")
 	public void plusUltraHoldFiresTheTakedown(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = eraser(helper, 4.5, 2.0, 0.5);

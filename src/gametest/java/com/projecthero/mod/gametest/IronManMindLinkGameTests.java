@@ -216,8 +216,13 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 		done(h, p);
 	}
 
-	/** Far past every view distance: its land is loaded, sent and alive, and all of that ends with the link. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	/**
+	 * Far past every view distance: its land is loaded, sent and alive, and all of that ends with the link.
+	 * <p>
+	 * In a batch of its own: a blow from the plot next door ends the link, as any hit does. The test server never sleeps between ticks, so a
+	 * count of ticks says nothing about how long the land had to be made: it waits for the land, and the long timeout is for that.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 12000, batch = "mind_link_far")
 	public void farAwayItKeepsItsLand(GameTestHelper h) {
 		ServerPlayer p = tony(h, true);
 		stands(h, p, OTHER, 5, 5);
@@ -235,9 +240,12 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 		});
 		h.assertTrue(there.equals(RemoteEyes.held(p)), "its land is held");
 		net.minecraft.world.entity.Mob[] mob = new net.minecraft.world.entity.Mob[1];
-		h.runAfterDelay(100, () -> {
-			h.assertTrue(IronManDrones.linkedDrone(p) == d && !d.isRemoved(), "still in it, 240 blocks off");
-			h.assertTrue(h.getLevel().isPositionEntityTicking(BlockPos.containing(far)) && h.getLevel().isPositionEntityTicking(BlockPos.containing(far.add(48, 0, 48))), "the land round it lives");
+		Runnable linked = () -> h.assertTrue(IronManDrones.linkedDrone(p) == d && !d.isRemoved(), "still in it, 240 blocks off");
+		Runnable lives = () -> h.assertTrue(h.getLevel().isPositionEntityTicking(BlockPos.containing(far)) && h.getLevel().isPositionEntityTicking(BlockPos.containing(far.add(48, 0, 48))), "the land round it lives");
+		h.startSequence().thenWaitUntil(lives).thenExecuteFor(100, () -> { // (longer than its ticket lasts when nobody renews it)
+			linked.run();
+			lives.run();
+		}).thenExecute(() -> {
 			h.assertTrue(p.getChunkTrackingView().contains(there) && !p.getChunkTrackingView().contains(p.chunkPosition()), "he is sent the land round the suit");
 			mob[0] = net.minecraft.world.entity.EntityType.ZOMBIE.create(h.getLevel());
 			mob[0].moveTo(far.x, far.y, far.z + 6, 0f, 0f);
@@ -247,8 +255,7 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 			mob[0].checkDespawn();
 			h.assertTrue(!mob[0].isRemoved(), "so they stay");
 			h.assertTrue(ticket(h, there).contains("projecthero_mind_link"), "by its own ticket");
-		});
-		h.runAfterDelay(110, () -> {
+		}).thenExecuteAfter(10, () -> {
 			h.assertTrue(((com.projecthero.mod.entity.GiantTracking.Map) h.getLevel().getChunkSource().chunkMap).projecthero$tracked(mob[0].getId()).projecthero$sees(p), "and he is sent them");
 			h.assertTrue(((com.projecthero.mod.entity.GiantTracking.Map) h.getLevel().getChunkSource().chunkMap).projecthero$tracked(d.getId()).projecthero$sees(p), "and the suit");
 			IronManDrones.endLink(p, null);
@@ -258,8 +265,7 @@ public class IronManMindLinkGameTests implements FabricGameTest {
 			h.assertTrue(RemoteEyes.nearer(mob[0], 1.0e6) == 1.0e6, "the ordinary rule for monsters again");
 			mob[0].discard();
 			standing(p).forEach(s -> s.discard());
-		});
-		h.runAfterDelay(115, () -> {
+		}).thenExecuteAfter(5, () -> {
 			h.assertTrue(p.getChunkTrackingView().contains(p.chunkPosition()), "he is sent his own land again");
 			done(h, p);
 		});

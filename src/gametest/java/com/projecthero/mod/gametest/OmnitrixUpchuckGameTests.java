@@ -350,7 +350,7 @@ public class OmnitrixUpchuckGameTests implements FabricGameTest {
 
 	// ---------------------------------------------------------------- Gobble, Digest, Full Cheeks
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "upchuck_gobble") // (a giant alien in the plot next door is so wide that the arrow hit it)
 	public void gobbleEatsShotsAndItems(GameTestHelper helper) {
 		ServerPlayer p = upchuck(helper);
 		Arrow arrow = new Arrow(EntityType.ARROW, helper.getLevel());
@@ -367,9 +367,11 @@ public class OmnitrixUpchuckGameTests implements FabricGameTest {
 			helper.assertFalse(arrow.isRemoved() || bread.isRemoved(), "they fly to his mouth, they don't vanish where they are");
 			helper.assertTrue(bread.hasPickUpDelay(), "and he eats it rather than pocketing it");
 		});
+		long from = helper.getLevel().getGameTime();
 		helper.runAfterDelay(10, () -> {
 			helper.assertTrue(arrow.isRemoved() && bread.isRemoved(), "the arrow and the bread went down");
-			helper.assertTrue(UpchuckKit.gut(p) >= 5 + 5, "both fill his Gut: " + UpchuckKit.gut(p));
+			long digested = helper.getLevel().getGameTime() / UpchuckKit.DECAY_TICKS - from / UpchuckKit.DECAY_TICKS; // he digests a point every 5 s of the world's clock
+			helper.assertTrue(UpchuckKit.gut(p) + digested >= 5 + 5, "both fill his Gut: " + UpchuckKit.gut(p) + ", digested " + digested);
 			helper.succeed();
 		});
 	}

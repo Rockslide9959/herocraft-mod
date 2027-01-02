@@ -118,6 +118,9 @@ public class AbyssalRigGameTests implements FabricGameTest {
 		return true;
 	}
 
+	/** The land gets this many ticks to come up. */
+	private static final int LAND_TICKS = 11000;
+
 	/**
 	 * Each test builds in its own slot (160 blocks apart) so its chunks and entity sections are fresh. The rig is built
 	 * once every chunk under it is entity-ticking, then {@code body} runs; the rig is cleared and the tickets let go after.
@@ -131,11 +134,13 @@ public class AbyssalRigGameTests implements FabricGameTest {
 	}
 
 	private static void awaitTicking(GameTestHelper helper, ServerLevel level, RigPiece piece, int waited, Consumer<RigPiece> body) {
-		if (!allTicking(level, piece) && waited < 300) {
+		// (the test server never sleeps between ticks: 300 of them could be over before the land was made, and the rig was built on nothing)
+		if (!allTicking(level, piece) && waited < LAND_TICKS) {
 			helper.runAfterDelay(1, () -> awaitTicking(helper, level, piece, waited + 1, body));
 			return;
 		}
 		try {
+			helper.assertTrue(allTicking(level, piece), "the land under the rig never came up");
 			level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
 			clear(level, piece);
 			piece.buildAll(level);
@@ -183,7 +188,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 
 	// ================================================================ the whole rig
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_build", timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_build", timeoutTicks = 12000)
 	public void rigBuildsWhole(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		withRig(helper, 0, piece -> {
@@ -220,7 +225,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 
 	// ================================================================ the pressure doors
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_doors", timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_doors", timeoutTicks = 12000)
 	public void rigPressureDoorsNeedEveryValve(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		withRig(helper, 1, piece -> {
@@ -249,7 +254,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 
 	// ================================================================ the traps
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_traps", timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_traps", timeoutTicks = 12000)
 	public void rigTubeImplodesAndEmittersShock(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		withRig(helper, 2, piece -> {
@@ -293,7 +298,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 
 	// ================================================================ Doctor Benthos and the vaults
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_boss", timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_boss", timeoutTicks = 12000)
 	public void rigBossThreatAndVaults(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		withRig(helper, 3, piece -> {
