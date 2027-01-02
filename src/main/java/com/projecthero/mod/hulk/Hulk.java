@@ -1108,9 +1108,8 @@ public final class Hulk {
 	}
 
 	private static void tickAura(ServerLevel level, ServerPlayer player, HulkState s, long now) {
-		double h = player.getBbHeight();
 		if (now % 8L == 0L) {
-			level.sendParticles(DEEP_GREEN, player.getX(), player.getY() + h * 0.5, player.getZ(), 1, 0.45, h * 0.35, 0.45, 0.0);
+			aura(level, player, DEEP_GREEN, 0.5, 1, 0.45, 0.35, 0.0);
 		}
 		// v0.15.18: Enraged -- the gamma glow pours off him, hotter toward 100
 		if (HulkConfig.rageTier(s.rage) >= HulkConfig.TIER_ENRAGED && now % 3L == 0L) {
@@ -1121,17 +1120,29 @@ public final class Hulk {
 
 	// ---------------------------------------------------------------- effects
 
+	/**
+	 * v0.18.12: sparks off his body, {@code up} and {@code tall} in parts of his height. His own are kept low: at eye height they
+	 * hung in front of his camera as big green squares.
+	 */
+	static void aura(ServerLevel level, ServerPlayer player, net.minecraft.core.particles.ParticleOptions what, double up, int count,
+			double wide, double tall, double speed) {
+		double h = player.getBbHeight();
+		for (ServerPlayer viewer : level.players()) {
+			boolean own = viewer == player;
+			level.sendParticles(viewer, what, false, player.getX(), player.getY() + h * (own ? Math.min(up, 0.32) : up), player.getZ(), count,
+					wide, h * (own ? Math.min(tall, 0.1) : tall), wide, speed);
+		}
+	}
+
 	/** v0.15.18: an Enraged Hulk -- green dust off his body, a pulse of it with a quickening heartbeat. {@code heat} 0..1. */
 	private static void rageGlow(ServerLevel level, ServerPlayer player, float heat, long now) {
 		heat = Math.max(0.0f, Math.min(1.0f, heat));
-		double h = player.getBbHeight();
 		int count = 2 + Math.round(heat * 6.0f);
-		level.sendParticles(GAMMA_GREEN, player.getX(), player.getY() + h * 0.55, player.getZ(), count, 0.32, h * 0.3, 0.32, 0.01);
-		level.sendParticles(DEEP_GREEN, player.getX(), player.getY() + h * 0.3, player.getZ(), 1 + count / 3, 0.35, h * 0.25, 0.35, 0.0);
+		aura(level, player, GAMMA_GREEN, 0.55, count, 0.32, 0.3, 0.01);
+		aura(level, player, DEEP_GREEN, 0.3, 1 + count / 3, 0.35, 0.25, 0.0);
 		long beat = Math.max(12L, 30L - Math.round(heat * 18.0f)); // the heart speeds up
 		if (now % beat < 3L) {
-			level.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + h * 0.6, player.getZ(), 2 + Math.round(heat * 4.0f),
-					0.4, h * 0.3, 0.4, 0.0);
+			aura(level, player, ParticleTypes.HAPPY_VILLAGER, 0.6, 2 + Math.round(heat * 4.0f), 0.4, 0.3, 0.0);
 			if (now % beat == 0L && heat > 0.4f) {
 				level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS,
 						0.4f + heat * 0.6f, 0.8f);

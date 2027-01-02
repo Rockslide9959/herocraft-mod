@@ -261,15 +261,12 @@ public final class WorldBreaker {
 				Hulk.save(player, n);
 			}
 			ServerLevel level = (ServerLevel) player.level();
-			double h = player.getBbHeight();
 			if (now % 2L == 0L) {
-				level.sendParticles(VEIN, player.getX(), player.getY() + h * 0.5, player.getZ(), 4, player.getBbWidth() * 0.35, h * 0.35,
-						player.getBbWidth() * 0.35, 0.0);
+				Hulk.aura(level, player, VEIN, 0.5, 4, player.getBbWidth() * 0.35, 0.35, 0.0);
 			}
 			if (now % 20L == 0L) {
 				level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.6f, 0.6f);
-				level.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + h * 0.6, player.getZ(), 6,
-						player.getBbWidth() * 0.4, h * 0.3, player.getBbWidth() * 0.4, 0.0);
+				Hulk.aura(level, player, ParticleTypes.HAPPY_VILLAGER, 0.6, 6, player.getBbWidth() * 0.4, 0.3, 0.0);
 			}
 			if (now % 6L == 0L && player.onGround()) {
 				GroundCracks.crackAt(level, player.position(), 6, 60); // the ground gives under him

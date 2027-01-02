@@ -55,7 +55,7 @@ public final class HulkHud {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		Player player = mc.player;
-		if (player == null || mc.options.hideGui || mc.level == null) {
+		if (player == null || mc.options.hideGui || mc.level == null || player.isSpectator()) {
 			return;
 		}
 		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
