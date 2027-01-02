@@ -94,6 +94,9 @@ public final class IronHudFilmHarness implements ClientModInitializer {
 		if (parts.contains("flaps")) {
 			t = planFlaps(mc, t);
 		}
+		if (parts.contains("list")) {
+			t = planList(mc, t);
+		}
 		at(t + 20, () -> {
 			System.out.println("[HARNESS] done");
 			mc.stop();
@@ -159,6 +162,126 @@ public final class IronHudFilmHarness implements ClientModInitializer {
 			}
 		}));
 		return t + 30;
+	}
+
+	private static ServerPlayer mate;
+
+	private static void cmd(ServerPlayer p, String c) {
+		p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
+	}
+
+	/** {@code id} out in Sentry Mode at (x, z), and the Mk III back on. */
+	private static void out(ServerPlayer p, String id, double x, double z) {
+		wear(p, id);
+		p.setOnGround(true);
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		System.out.println("[HARNESS] out " + id + ": " + (s != null));
+		if (s != null) {
+			s.finishEjectForTests();
+			Vec3 at = b(x, 0, z);
+			s.moveTo(at.x, at.y, at.z, 20f, 0f);
+		}
+		wear(p, "mark_iii");
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, -4f);
+	}
+
+	private static void rows(Minecraft mc) {
+		System.out.println("[HARNESS] rows " + mc.player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.HUD_SUITS, com.projecthero.mod.ironman.suit.HudSuits.NONE).rows());
+	}
+
+	/** The corner's suits (none, on a squad mate, a mix, too many), the biome in the strip, small windows, and the targeting buttons. */
+	private static int planList(Minecraft mc, int t) {
+		size(mc, t, 1280, 720, 2);
+		at(t + 4, () -> server(mc, p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof IronManSentryEntity) {
+					e.discard();
+				}
+			}
+			wear(p, "mark_iii");
+			BlockPos at = base.offset(-5, 0, -9);
+			p.serverLevel().setBlockAndUpdate(at, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+			if (p.serverLevel().getBlockEntity(at) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be) {
+				be.bindTo(p.getUUID());
+				for (ArmorItem.Type a : TYPES) {
+					System.out.println("[HARNESS] racked " + be.store(new ItemStack(IronManItems.armor("mark_v", a))));
+				}
+			}
+		}));
+		at(t + 110, () -> shot(mc, "list_none"));
+		at(t + 112, () -> server(mc, p -> {
+			mate = mockPlayer(p.server, p.serverLevel(), "TonyStarkFan2016");
+			mate.getInventory().clearContent();
+			Vec3 m = b(3, 0, -7);
+			mate.moveTo(m.x, m.y, m.z, 20f, 0f);
+			mate.setOnGround(true);
+			var sm = com.projecthero.mod.squad.SquadManager.get(p.server);
+			sm.addMember(sm.create("film", p.getUUID()), mate.getUUID());
+			out(p, "mark_vii", 6, -8);
+		}));
+		at(t + 130, () -> server(mc, p -> {
+			for (EquipmentSlot s : SLOTS) { // (only with no suit on, or one that can be sent)
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
+			System.out.println("[HARNESS] lend " + com.projecthero.mod.ironman.entity.SentryLend.use(p, mate));
+		}));
+		at(t + 230, () -> server(mc, p -> wear(p, "mark_iii")));
+		at(t + 330, () -> server(mc, p -> System.out.println("[HARNESS] worn " + (com.projecthero.mod.ironman.entity.SentryLend.wornBy(mate) != null))));
+		at(t + 335, () -> {
+			rows(mc);
+			shot(mc, "list_mate");
+		});
+		at(t + 340, () -> server(mc, p -> {
+			out(p, "mark_6", -3, -8);
+			out(p, "mark_12", 0, -10);
+			cmd(p, "fillbiome ~-20 ~-4 ~-20 ~20 ~12 ~20 minecraft:windswept_gravelly_hills");
+		}));
+		at(t + 440, () -> {
+			rows(mc);
+			shot(mc, "list_mix");
+		});
+		at(t + 445, () -> server(mc, p -> {
+			out(p, "mark_8", 9, -14);
+			out(p, "mark_17", -8, -14);
+			out(p, "mark_9", 12, -18);
+		}));
+		t += 540;
+		at(t, () -> {
+			rows(mc);
+			shot(mc, "list_many");
+		});
+		for (int[] s : new int[][] { { 1280, 720, 3 }, { 1280, 960, 4 }, { 854, 480, 2 }, { 854, 480, 1 }, { 640, 480, 2 } }) {
+			size(mc, t + 2, s[0], s[1], s[2]);
+			at(t + 18, () -> shot(mc, "list_" + s[0] + "x" + s[1] + "_scale" + s[2]));
+			t += 20;
+		}
+		size(mc, t + 2, 1280, 720, 3);
+		at(t + 4, () -> server(mc, p -> {
+			for (String e : new String[] { "haste", "luck", "jump_boost", "absorption", "regeneration", "slow_falling" }) {
+				cmd(p, "effect give @s minecraft:" + e + " 600");
+			}
+		}));
+		at(t + 20, () -> shot(mc, "list_effects"));
+		at(t + 22, () -> server(mc, p -> {
+			cmd(p, "effect clear @s");
+			cmd(p, "bossbar add film:boss \"A Boss\"");
+			cmd(p, "bossbar set film:boss players @s");
+		}));
+		at(t + 45, () -> shot(mc, "list_boss_bar"));
+		at(t + 47, () -> server(mc, p -> cmd(p, "bossbar remove film:boss")));
+		size(mc, t + 50, 1280, 720, 2);
+		at(t + 60, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitCallScreen()));
+		at(t + 100, () -> shot(mc, "targeting_n_menu"));
+		size(mc, t + 102, 1280, 960, 4);
+		at(t + 130, () -> shot(mc, "targeting_n_menu_scale4"));
+		at(t + 132, () -> mc.setScreen(null));
+		size(mc, t + 134, 1280, 720, 2);
+		at(t + 145, () -> server(mc, com.projecthero.mod.ironman.gear.StarkGear::openMenu));
+		at(t + 175, () -> shot(mc, "targeting_gear"));
+		size(mc, t + 177, 1280, 960, 4);
+		at(t + 200, () -> shot(mc, "targeting_gear_scale4"));
+		at(t + 202, () -> mc.setScreen(null));
+		return t + 205;
 	}
 
 	private static java.util.function.Supplier<Vec3[]> behind(Minecraft mc, double x, double y, double z, double up) {
