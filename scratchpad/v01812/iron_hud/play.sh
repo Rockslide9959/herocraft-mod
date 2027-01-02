@@ -10,7 +10,7 @@ while kill -0 $job 2>/dev/null; do
     echo "[play] the user opened a game: stopping $(date +%H:%M:%S)"
     wp=$(cat /proc/$job/winpid 2>/dev/null)
     # this checkout's own game, then our own process tree
-    powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | ? { \$_.CommandLine -match 'iron-hud-flyin-72a855' } | % { Stop-Process -Id \$_.ProcessId -Force }"
+    powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | ? { \$_.CommandLine -match '$(basename "$PWD")' } | % { Stop-Process -Id \$_.ProcessId -Force }"
     kill $job 2>/dev/null; sleep 5; [ -n "$wp" ] && taskkill //T //F //PID $wp >/dev/null 2>&1
     exit 77
   fi

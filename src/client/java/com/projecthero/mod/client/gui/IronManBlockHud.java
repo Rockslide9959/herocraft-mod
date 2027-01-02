@@ -186,8 +186,9 @@ final class IronManBlockHud {
 			return;
 		}
 		int sw = g.guiWidth(), right = sw - 11, last = (over ? keys.top() + 1 : g.guiHeight()) - 15;
-		// over the keys up to the middle's sights, under them beside the hotbar
-		int room = Math.max(40, over ? sw / 2 - 51 : sw / 2 - 91 - 11 - 12);
+		// over the keys up to the middle's sights, under them beside the hotbar (and the off hand there): a 16-letter name fits in a window 427 wide
+		int beside = 93 + (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? 29 : 0);
+		int room = Math.max(40, over ? sw / 2 - 51 : sw / 2 - beside - 11);
 		int most = Math.max(1, Math.min(SUITS, (last + SUIT_STEP - (over ? g.guiHeight() / 2 : keys.bottom + 3)) / SUIT_STEP));
 		int shown = suits.size() <= most ? suits.size() : Math.max(1, most - 1), lines = Math.min(most, suits.size());
 		for (int i = 0; i < lines; i++) {
