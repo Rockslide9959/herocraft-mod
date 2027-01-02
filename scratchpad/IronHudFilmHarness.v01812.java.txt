@@ -97,6 +97,9 @@ public final class IronHudFilmHarness implements ClientModInitializer {
 		if (parts.contains("list")) {
 			t = planList(mc, t);
 		}
+		if (parts.contains("target")) {
+			t = planTarget(mc, t);
+		}
 		at(t + 20, () -> {
 			System.out.println("[HARNESS] done");
 			mc.stop();
@@ -282,6 +285,137 @@ public final class IronHudFilmHarness implements ClientModInitializer {
 		at(t + 200, () -> shot(mc, "targeting_gear_scale4"));
 		at(t + 202, () -> mc.setScreen(null));
 		return t + 205;
+	}
+
+	/** A real click in the middle of the button that says {@code label}. */
+	private static void click(Minecraft mc, String label) {
+		for (var c : mc.screen.children()) {
+			if (c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible && w.getMessage().getString().equals(label)) {
+				double x = w.getX() + w.getWidth() / 2.0, y = w.getY() + w.getHeight() / 2.0;
+				System.out.println("[HARNESS] click " + label + ": " + mc.screen.mouseClicked(x, y, 0));
+				return;
+			}
+		}
+		System.out.println("[HARNESS] NO BUTTON " + label);
+	}
+
+	private static void where(Minecraft mc, String what) {
+		System.out.println("[HARNESS] " + what + ": " + (mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName()) + ", targeting "
+				+ com.projecthero.mod.client.ironman.IronManTargetingClient.name().getString());
+	}
+
+	private static void esc(Minecraft mc) {
+		mc.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+	}
+
+	/** The targeting buttons (v0.18.12): both menus at two sizes with the longest preset, their page and back, and Stark Gear's Extremis page. */
+	private static int planTarget(Minecraft mc, int t) {
+		size(mc, t, 1280, 720, 2);
+		at(t + 2, () -> server(mc, p -> {
+			out(p, "mark_6", -3, -8);
+			out(p, "mark_12", 0, -10);
+			out(p, "mark_8", 6, -8);
+			p.getInventory().setItem(9, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 5));
+		}));
+		t += 100;
+		for (int big = 0; big < 2; big++) {
+			String n = big == 0 ? "" : "_scale4";
+			boolean first = big == 0;
+			size(mc, t, big == 0 ? 1280 : 1280, big == 0 ? 720 : 960, big == 0 ? 2 : 4);
+			at(t + 10, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitCallScreen()));
+			if (first) {
+				at(t + 40, () -> click(mc, com.projecthero.mod.client.ironman.IronManTargetingClient.line().getString()));
+			}
+			at(t + 50, () -> {
+				where(mc, "armour menu");
+				shot(mc, "target_n_menu" + n);
+			});
+			at(t + 52, () -> click(mc, "..."));
+			at(t + 60, () -> {
+				where(mc, "after ...");
+				shot(mc, "target_page" + n);
+				esc(mc);
+			});
+			at(t + 66, () -> {
+				where(mc, "after Esc");
+				mc.setScreen(null);
+			});
+			at(t + 70, () -> server(mc, com.projecthero.mod.ironman.gear.StarkGear::openMenu));
+			at(t + 95, () -> {
+				where(mc, "gear");
+				shot(mc, "target_gear" + n);
+				click(mc, net.minecraft.network.chat.Component.translatable("screen.projecthero.targeting.all").getString());
+			});
+			at(t + 103, () -> {
+				where(mc, "after All choices");
+				esc(mc);
+			});
+			at(t + 110, () -> {
+				where(mc, "after Esc");
+				int from = -1, to = -1;
+				for (var s : mc.player.containerMenu.slots) {
+					if (s.container == mc.player.getInventory() && s.hasItem() && from < 0) {
+						from = s.index;
+					} else if (s.container == mc.player.getInventory() && !s.hasItem() && s.getContainerSlot() > 11) {
+						to = s.index;
+					}
+				}
+				System.out.println("[HARNESS] moving " + from + " to " + to + " in " + mc.player.containerMenu.getClass().getSimpleName());
+				for (int i : new int[] { from, to }) {
+					mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, i, 0, net.minecraft.world.inventory.ClickType.PICKUP, mc.player);
+				}
+				int at = to;
+				server(mc, p -> System.out.println("[HARNESS] server menu " + p.containerMenu.getClass().getSimpleName() + ", there now: " + p.containerMenu.getSlot(at).getItem()));
+			});
+			at(t + 120, () -> {
+				System.out.println("[HARNESS] on the screen: " + mc.player.getInventory().items.stream().filter(s -> !s.isEmpty()).toList() + " carried " + mc.player.containerMenu.getCarried());
+				shot(mc, "target_gear_back" + n);
+				mc.player.closeContainer();
+			});
+			t += 125;
+		}
+		at(t, () -> server(mc, com.projecthero.mod.ironman.extremis.Extremis::give));
+		for (int big = 1; big >= 0; big--) {
+			String n = big == 0 ? "" : "_scale4";
+			size(mc, t + 20, 1280, big == 0 ? 720 : 960, big == 0 ? 2 : 4);
+			at(t + 30, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitCallScreen()));
+			at(t + 60, () -> {
+				shot(mc, "target_n_menu_extremis" + n);
+				mc.setScreen(null);
+			});
+			at(t + 65, () -> server(mc, com.projecthero.mod.ironman.gear.StarkGear::openMenu));
+			at(t + 85, () -> { // the page's name is drawn, not a button: clicked along the title bar until it opens
+				int y = -1;
+				for (var c : mc.screen.children()) {
+					if (c instanceof net.minecraft.client.gui.components.AbstractWidget w) {
+						y = y < 0 ? w.getY() : Math.min(y, w.getY());
+					}
+				}
+				for (int yy = Math.max(0, y - 8); yy < y + 14; yy += 4) {
+					for (int x = mc.getWindow().getGuiScaledWidth() / 2 - 100; x < mc.getWindow().getGuiScaledWidth() / 2 + 20; x += 8) {
+						if (!(mc.player.containerMenu instanceof com.projecthero.mod.ironman.gear.StarkGearMenu m) || m.hidden) {
+							break;
+						}
+						mc.screen.mouseClicked(x, yy, 0);
+					}
+				}
+			});
+			at(t + 100, () -> {
+				where(mc, "extremis page " + (mc.player.containerMenu instanceof com.projecthero.mod.ironman.gear.StarkGearMenu m && m.hidden));
+				shot(mc, "target_extremis" + n);
+				click(mc, "...");
+			});
+			at(t + 108, () -> {
+				where(mc, "after ...");
+				esc(mc);
+			});
+			at(t + 114, () -> {
+				where(mc, "after Esc");
+				mc.player.closeContainer();
+			});
+			t += 100;
+		}
+		return t + 30;
 	}
 
 	private static java.util.function.Supplier<Vec3[]> behind(Minecraft mc, double x, double y, double z, double up) {
