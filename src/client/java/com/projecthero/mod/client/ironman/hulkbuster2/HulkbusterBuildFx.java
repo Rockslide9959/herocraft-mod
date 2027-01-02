@@ -19,7 +19,9 @@ import net.minecraft.util.Mth;
  */
 final class HulkbusterBuildFx {
 	private static final float[][] FIRE = { { 1.15f, 0.78f, 0.32f }, { 1.05f, 0.46f, 0.09f }, { 0.8f, 0.22f, 0.04f }, { 0.4f, 0.1f, 0.03f } };
-	private static int[] fly, pods;
+	private static final float[][] BLUE = { { 0.8f, 1.05f, 1.2f }, { 0.35f, 0.8f, 1.15f }, { 0.12f, 0.4f, 0.8f }, { 0.05f, 0.15f, 0.35f } };
+	/** The flames under its back and its soles: out of which piece, where (units, at rest; its right), which way. */
+	private static final float[] JET = { -2.99f, 19.3f, 5.92f, 0f, -0.9f, 0.42f }, SOLE = { -3.73f, -0.16f, 0.53f, 0f, -1f, 0f };
 
 	/** A square: centre (units), size, colour (already as seen), alpha, lit by itself or by the world. */
 	private record Bit(float x, float y, float z, float size, float r, float g, float b, float a, boolean glows) {
@@ -42,16 +44,6 @@ final class HulkbusterBuildFx {
 		this.now = now;
 		this.dir = w.build.up() ? 1 : -1;
 		this.few = Minecraft.getInstance().options.particles().get() == ParticleStatus.MINIMAL;
-		if (fly == null) {
-			List<Integer> l = new ArrayList<>();
-			for (int i = 0; i < c.bones.size(); i++) {
-				if (c.bones.get(i).name().matches("(toe|heel|shinF|shinB|knee|thighF|thighB|pauld|helm)_.*|belt_b|belt_f|belly|chest_r|chest_l|reactor|visor")) {
-					l.add(i);
-				}
-			}
-			pods = new int[] { c.bone("pod_b"), c.bone("pod_r"), c.bone("pod_l") };
-			fly = l.stream().mapToInt(Integer::intValue).toArray();
-		}
 	}
 
 	/** How strongly the whole scene is lit up right now (0 = not). */
@@ -76,7 +68,11 @@ final class HulkbusterBuildFx {
 	}
 
 	private void flame(float x, float y, float z, float vx, float vy, float vz, float age, float s, int id) {
-		float[] col = FIRE[Math.min(3, (int) (age * 3.2f))];
+		flame(FIRE, x, y, z, vx, vy, vz, age, s, id);
+	}
+
+	private void flame(float[][] colours, float x, float y, float z, float vx, float vy, float vz, float age, float s, int id) {
+		float[] col = colours[Math.min(3, (int) (age * 3.2f))];
 		int step = (int) (age * 7f);
 		float j = s * (0.5f + age);
 		bit(x + vx * age * 3f + (rnd(id, 0, step) - 0.5f) * j, y + vy * age * 3f + (rnd(id, 1, step) - 0.5f) * j, z + vz * age * 3f + (rnd(id, 2, step) - 0.5f) * j,
@@ -93,15 +89,19 @@ final class HulkbusterBuildFx {
 		for (int h = 0; h < c.hits.size(); h++) {
 			landing(h, c.hits.get(h));
 		}
-		float dr = dir * (t - c.beat("react"));
-		if (dir > 0 && dr > 0f && dr < 8f) {
-			flash += 2f * (float) Math.exp(-dr * 0.4f);
-		}
 	}
 
 	private void trails() {
-		for (int b : fly) {
+		for (HulkbusterClip.Trail trail : c.trails) {
+			int b = trail.piece();
+			if (t < trail.from() - 7f || t > trail.to() + 7f) {
+				continue;
+			}
 			for (int j = 0; j < (few ? 5 : 12); j++) {
+				float then = t - dir * j * 0.5f;
+				if (then < trail.from() || then > trail.to()) {
+					continue;
+				}
 				float[] p = c.joint(w.near(t - dir * j * 0.5f), b), q = c.joint(w.near(t - dir * (j * 0.5f + 0.5f)), b);
 				if (p == null || q == null) {
 					continue;
@@ -110,8 +110,8 @@ final class HulkbusterBuildFx {
 				if (sp < 1.1f) {
 					continue;
 				}
-				String name = c.bones.get(b).name();
-				float par = name.startsWith("toe") || name.startsWith("heel") ? 1.7f : 0.8f, age = j / 14f;
+				String name = c.mesh.pieces.get(b).name();
+				float par = name.startsWith("foot") ? 1.7f : name.startsWith("armC") || name.startsWith("foreC") ? 1.3f : 0.85f, age = j / 14f;
 				int n = Math.min(12, 1 + (int) (sp / (par * 0.9f)));
 				for (int k = 0; k < n; k++) {
 					float s = (k + rnd(j, k, 3)) / n, x = p[0] - vx * s, y = p[1] - vy * s, z = p[2] - vz * s;
@@ -127,24 +127,22 @@ final class HulkbusterBuildFx {
 	}
 
 	private void thrusters() {
-		for (int b : pods) {
-			float[] m = now.bones[b];
-			if (m == null) {
-				continue;
-			}
-			float[] o = w.near(t - dir).bones[b];
-			float sp = o == null ? 8f : Mth.sqrt((m[3] - o[3]) * (m[3] - o[3]) + (m[7] - o[7]) * (m[7] - o[7]) + (m[11] - o[11]) * (m[11] - o[11]));
-			float big = 0.75f + Math.min(1.6f, sp * 0.13f);
-			for (int sx = -1; sx <= 1; sx += 2) {
-				for (int sy = -1; sy <= 1; sy += 2) {
-					float[] e = HulkbusterClip.apply(m, sx * 5.2f, sy * 2.6f, 9.7f);
-					for (int j = 0; j < 9; j++) {
-						float age = ((j + t * dir * 1.7f + 900f) % 9f) / 9f;
-						flame(e[0] + m[2] * age * 5f * big, e[1] + m[6] * age * 5f * big, e[2] + m[10] * age * 5f * big, 0f, -0.25f, 0f, age, 1.9f * big,
-								sx * 16 + sy * 3 + j * 11 + 200);
-					}
-				}
-			}
+		for (int side = -1; side <= 1; side += 2) {
+			String q = side < 0 ? "_r" : "_l";
+			burner(c.mesh.piece("jet" + q), JET, side, c.jet(t) * 8f / 15f, 1.5f, FIRE);
+			burner(c.mesh.piece("sole" + q), SOLE, side, c.sole(t) * 8f / 15f, 1.3f, BLUE);
+		}
+	}
+
+	private void burner(int piece, float[] how, int side, float length, float size, float[][] colours) {
+		Matrix4f m = now.pieces[piece];
+		if (m == null || length < 0.3f) {
+			return;
+		}
+		float[] o = HulkbusterClip.apply(m, -side * how[0], how[1], how[2]), e = HulkbusterClip.apply(m, -side * how[0] + how[3], how[1] + how[4], how[2] + how[5]);
+		for (int j = 0; j < (few ? 6 : 14); j++) {
+			float n = few ? 6f : 14f, age = ((j + t * dir * 1.7f + 900f) % n) / n, d = age * length;
+			flame(colours, o[0] + (e[0] - o[0]) * d, o[1] + (e[1] - o[1]) * d, o[2] + (e[2] - o[2]) * d, 0f, 0f, 0f, age, size, side * 16 + j * 11 + piece);
 		}
 	}
 
@@ -160,9 +158,9 @@ final class HulkbusterBuildFx {
 			return;
 		}
 		HulkbusterClip.Frame then = w.near(hit.at() + 0.25f);
-		float[] at = c.joint(then, hit.bone());
+		float[] at = c.joint(then, hit.piece());
 		if (at == null) {
-			at = c.joint(then, c.bone("torso"));
+			at = c.joint(then, c.mesh.piece("back"));
 			if (at == null) {
 				return;
 			}

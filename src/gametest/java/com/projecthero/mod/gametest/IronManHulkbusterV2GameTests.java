@@ -17,6 +17,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterMesh;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.EraThree;
@@ -132,29 +133,33 @@ public class IronManHulkbusterV2GameTests implements FabricGameTest {
 		HulkbusterBuild fast = HulkbusterBuild.of(p);
 		long now = fast.rush();
 		h.assertTrue(now != 0L && Math.abs(fast.clipTime(now) - calm.clipTime(now)) < 1.0e-3, "no jump when it starts to hurry");
-		h.assertTrue(Math.abs(fast.clipTime(now + 10) - fast.clipTime(now) - 10 * HulkbusterClip.get().rate * HulkbusterBuild.RUSH) < 0.01, "then 2.5 times as fast");
+		h.assertTrue(Math.abs(fast.clipTime(now + 10) - fast.clipTime(now) - 10 * fast.clip().rate * HulkbusterBuild.RUSH) < 0.01, "then 2.5 times as fast");
 		leave(h, p);
 		h.succeed();
 	}
 
-	/** The last picture of the clip is the worn suit standing still: every shown skin piece is where the body part it covers is. */
+	/** The last picture of either film is the whole suit standing still, every plate where it belongs, the pilot and the lifting arm gone. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theClipEndsAsTheWornSuit(GameTestHelper h) {
-		HulkbusterClip c = HulkbusterClip.get();
 		for (boolean air : new boolean[] { false, true }) {
-			HulkbusterClip.Frame f = c.play(c.track(true, air), c.length, null);
+			HulkbusterClip c = HulkbusterClip.of(air);
+			HulkbusterClip.Frame f = c.play(c.length);
 			h.assertTrue(f.closed, "the pilot is out of sight");
 			float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
-			for (HulkbusterClip.Quad q : c.quads) {
-				if (q.skin() && f.bones[q.bone()] != null) {
-					for (int i = 0; i < 4; i++) {
-						float y = HulkbusterClip.apply(f.bones[q.bone()], q.pos()[i * 3], q.pos()[i * 3 + 1], q.pos()[i * 3 + 2])[1];
-						low = Math.min(low, y);
-						high = Math.max(high, y);
-					}
+			for (int i = 0; i < f.pieces.length; i++) {
+				h.assertTrue((f.pieces[i] != null) == HulkbusterMesh.plate(c.mesh.pieces.get(i)), "there when it should be: " + c.mesh.pieces.get(i).name());
+				h.assertFalse(c.flying(i, c.length), "arrived: " + c.mesh.pieces.get(i).name());
+			}
+			for (HulkbusterMesh.Quad q : c.mesh.quads) {
+				for (int i = 0; i < 4 && f.pieces[q.piece()] != null; i++) {
+					float y = HulkbusterClip.apply(f.pieces[q.piece()], q.pos()[i * 3], q.pos()[i * 3 + 1], q.pos()[i * 3 + 2])[1];
+					low = Math.min(low, y);
+					high = Math.max(high, y);
 				}
 			}
-			h.assertTrue(Math.abs(low) < 0.3f && high > 31.9f && high < 32.6f, "stands on the floor, 32 units tall: " + low + " .. " + high);
+			h.assertTrue(Math.abs(low) < 0.3f && high > 29.9f && high < 31f, "stands on the floor, thirty units tall: " + low + " .. " + high);
+			h.assertTrue(c.ticks() > 170 && c.ticks() < 220, "about ten seconds: " + c.ticks());
+			h.assertTrue(Math.abs(c.play(0f).pilot[1].m31()) < 0.3f, "the pilot starts on their own feet");
 		}
 		h.succeed();
 	}

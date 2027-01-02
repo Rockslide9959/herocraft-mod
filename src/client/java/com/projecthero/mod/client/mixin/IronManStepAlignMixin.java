@@ -32,4 +32,15 @@ public abstract class IronManStepAlignMixin {
 			cir.setReturnValue(by);
 		}
 	}
+
+	/** v0.18.12: for a few frames after a big suit is off, the server's "back to your own size" hasn't come yet: no giant standing in the suit. */
+	@Inject(method = "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("TAIL"))
+	private void projecthero$ownSize(AbstractClientPlayer player, com.mojang.blaze3d.vertex.PoseStack pose, float partialTick, CallbackInfo ci) {
+		com.projecthero.mod.ironman.entity.IronManSentryEntity s = IronManSentryClient.stepping(player);
+		if (s != null && s.suit() != null && s.suit().scale() > 1.2f && Math.abs(player.getScale() - s.suit().scale()) < 0.05f
+				&& com.projecthero.mod.ironman.IronManArmor.wornSuitId(player) == null) {
+			float own = 1f / player.getScale();
+			pose.scale(own, own, own);
+		}
+	}
 }

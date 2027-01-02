@@ -7,11 +7,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.ironman.extremis.SuitCarrierEntity;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterMesh;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
 
 import org.joml.Matrix4f;
@@ -55,7 +58,7 @@ public final class HulkbusterCarried {
 			boolean up = w.build.up();
 			float t = w.time(0f), was = w.heard;
 			w.heard = t;
-			for (HulkbusterClip.Cue cue : HulkbusterClip.get().cues) {
+			for (HulkbusterClip.Cue cue : w.build.clip().cues) {
 				float at = HulkbusterSounds.start(cue, up);
 				if (up ? at > was && at <= t : at < was && at >= t) {
 					HulkbusterSounds.play(level, w.at, w, cue, up);
@@ -74,14 +77,15 @@ public final class HulkbusterCarried {
 		if (w == null || Minecraft.getInstance().level == null) {
 			return;
 		}
-		HulkbusterClip c = HulkbusterClip.get();
-		HulkbusterClip.Frame f = c.play(w.track(), w.time(partial), null);
+		HulkbusterClip c = w.build.clip();
+		float t = w.time(partial);
+		HulkbusterClip.Frame f = c.play(t);
 		HulkbusterBuildRenderer.underCeiling(c, f, w.build.headroom());
 		HulkbusterBuildFx fx = new HulkbusterBuildFx(c, w, w.looseTime(partial), f);
 		fx.gather();
 		pose.pushPose();
 		Matrix4f base = HulkbusterBuildRenderer.place(pose, w);
-		HulkbusterBuildRenderer.pieces(c, f, ".*", base, null, null, 0f, buffers, light);
+		HulkbusterBody.draw(base, f.pieces, c.mesh.which(HulkbusterMesh::plate), new int[HulkbusterPlates.COUNT], HulkbusterBuildRenderer.lamps(c, t), buffers, light, OverlayTexture.NO_OVERLAY);
 		fx.draw(base, buffers.getBuffer(RenderType.debugQuads()), HulkbusterBuildRenderer.daylight(e.level(), e.position()));
 		pose.popPose();
 	}

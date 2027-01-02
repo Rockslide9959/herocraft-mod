@@ -80,7 +80,8 @@ public class IronManSuitPlatformRenderer implements BlockEntityRenderer<IronManS
 			com.projecthero.mod.client.ironman.HulkbusterDisplay.parked(be.getItem(1), // v0.18.11: broken parts show on the rack too
 					() -> com.projecthero.mod.client.ironman.HulkbusterDisplay.render(level, pose, buffers, packedLight, partialTick, 0f));
 		} else {
-			pose.scale(RACK_SCALE, RACK_SCALE, RACK_SCALE);
+			float size = com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(be.storedSuitId()) ? 0.5f : RACK_SCALE; // v0.18.12: its arms went through the back
+			pose.scale(size, size, size);
 			dispatcher.render(rack, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
 		}
 		pose.popPose();

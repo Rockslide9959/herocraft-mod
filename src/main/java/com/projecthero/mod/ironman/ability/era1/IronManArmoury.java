@@ -1248,8 +1248,10 @@ public final class IronManArmoury {
 	public static Vec3 minigunMuzzle(ServerPlayer p, boolean left) {
 		Vec3 look = p.getLookAngle();
 		double sc = p.getScale();
-		Vec3 side = EraOneMk34Access.rightOf(p, look).scale((left ? -0.42 : 0.42) * sc);
-		return p.position().add(0, p.getBbHeight() * 0.84, 0).add(side).add(look.scale(0.55 * sc));
+		boolean big = com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(IronManArmor.wornSuitId(p)); // (its guns stand on the shoulder towers)
+		double out = big ? 0.29 : 0.42;
+		Vec3 side = EraOneMk34Access.rightOf(p, look).scale((left ? -out : out) * sc);
+		return p.position().add(0, p.getBbHeight() * (big ? 0.97 : 0.84), 0).add(side).add(look.scale(0.55 * sc));
 	}
 
 	private static void tickMinigun(ServerPlayer p, ArmourySpec.Spec spec, S s, long now) {

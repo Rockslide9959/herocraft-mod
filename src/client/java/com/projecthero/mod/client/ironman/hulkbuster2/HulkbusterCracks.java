@@ -49,11 +49,14 @@ final class HulkbusterCracks {
 	/** A boot or the stamp came down: which spot, how wide (units) and which pattern, as in the preview. */
 	static void landed(Player p, HulkbusterBuildView.Watch w, HulkbusterClip.Hit hit) {
 		HulkbusterClip c = HulkbusterClip.get();
+		if (w.build.air()) {
+			return;
+		}
 		if ("slam".equals(hit.kind()) && hit.at() < c.beat("frame")) {
 			boolean right = hit.at() <= c.beat("bootR");
-			add(p, w, right ? -2f : 2f, c.behind, 15f, right ? 1 : 2);
+			add(p, w, right ? -3.6f : 3.6f, c.behind, 15f, right ? 1 : 2);
 		} else if ("stamp".equals(hit.kind())) {
-			add(p, w, 2f, 0f, 30f, 3);
+			add(p, w, 3.6f, 0f, 30f, 3);
 		}
 	}
 
