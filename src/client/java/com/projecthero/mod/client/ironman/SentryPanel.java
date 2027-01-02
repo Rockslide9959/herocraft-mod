@@ -61,7 +61,6 @@ public final class SentryPanel {
 		List<Component> below = new ArrayList<>();
 		Component hKey = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();
 		if (s != null) {
-			IronManSentryClient.onPanel(s);
 			face = s.suitId();
 			colour = colour(s);
 			numbers(bits, s);

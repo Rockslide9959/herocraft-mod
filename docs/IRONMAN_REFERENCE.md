@@ -302,6 +302,10 @@ blown up, tilted and trailed: gone. Now every real part is drawn in its own plac
   for the suit left on under a Hulkbuster that comes off. In a Gantry or attache film `IronManFilmVisor` holds its dark plate until it takes over.
 - Warnings (integrity under 35%, brownout, overheated, overload, the altitude line) are there at once; 0 integrity stops it.
 
+**v0.18.12 -- suits somebody else wears** (user: remove the old "Iron Man: Mk VIII, 100%" line): in a suit only the list by the keys shows them
+(`HudSuits`: a player wears it, same dimension), without a helmet only the suit panel below (one suit, a pet too). A suit on a pet, and a worn
+suit's integrity, no longer show on the HUD while you wear a helmet; the Armour menu has both.
+
 **v0.18.11 -- the suit panel** (`SentryPanel`; user: "maybe just acronyms and percentages", then picked "One line" of three): top right,
 as wide as what is in it, 13 high, no bars: the suit's face, `DEF` (or the wearer's name), `I 100%`, `P 100%`, `H` while H does something, on a
 dark plate over a thin line: cyan its mode, orange defending itself or no way in, red not powered, green worn. Values amber under 60%, red under

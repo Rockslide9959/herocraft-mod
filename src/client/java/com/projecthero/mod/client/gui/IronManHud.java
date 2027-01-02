@@ -75,13 +75,6 @@ public final class IronManHud {
 
 	private static TopEdge edge, edgeNow;
 
-	private static int under = -1, underNow = -1;
-
-	/** The y under everything in the suit's top-left block (its pills too), or -1 with no suit HUD on the screen. */
-	public static int underBlock() {
-		return under;
-	}
-
 	/** The top edge as it was drawn last, or null with no suit HUD on the screen. */
 	public static TopEdge topEdge() {
 		return edge;
@@ -92,7 +85,6 @@ public final class IronManHud {
 
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		edgeNow = null;
-		underNow = -1;
 		HudFlyIn.begin(); // v0.18.11: only this HUD's parts fly in after a suit-up
 		try {
 			renderHud(g, delta);
@@ -100,7 +92,6 @@ public final class IronManHud {
 			HudFlyIn.end();
 		}
 		edge = edgeNow;
-		under = underNow;
 	}
 
 	/** v0.18.11: with the Extremis virus and no suit on: what N does, and the inner suit's two keys. */
@@ -522,7 +513,7 @@ public final class IronManHud {
 		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
 		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
 
-		underNow = IronManBlockHud.draw(g, font, player, suitId, retro, hulkbuster, rows, notes, warnings, pills, moved ? 0 : bossBars, bossBars > 0, arcHalf, y0, now);
+		IronManBlockHud.draw(g, font, player, suitId, retro, hulkbuster, rows, notes, warnings, pills, moved ? 0 : bossBars, bossBars > 0, arcHalf, y0, now);
 		int strip = arcHalf > 0 ? IronManUiLayout.visorArcTop(bossBars, g.guiHeight()) + 13 + IronManUiLayout.VISOR_ARC_DEPTH + IronManVisorHud.stripExtra : bossBars > 0 ? 19 * bossBars : 0;
 		edgeNow = new TopEdge(IronManVisorHud.blockRight, IronManVisorHud.blockBottom, strip);
 	}

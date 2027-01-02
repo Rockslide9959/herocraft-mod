@@ -21386,8 +21386,6 @@
   "hud.projecthero.ironman.lent": "%s: integrity %s%%, energy %s%% (hold sneak to leave)",
   "hud.projecthero.ironman.lent_air": "%s: integrity %s%%, energy %s%%",
   "hud.projecthero.ironman.lent_blast": "%s  Repulsor Blast",
-  "hud.projecthero.ironman.lent_out": "%s: %s, %s%%",
-  "hud.projecthero.ironman.lent_out_mount": "%s: %s, %s%%, energy %s%%",
   "message.projecthero.ironman.broken.wreck": "Your suit is wrecked and threw you out. Right-click it with iron to repair it",
   "message.projecthero.ironman.broken.ejected": "Your suit is broken and threw you out. Repair it before you wear it again",
   "message.projecthero.ironman.broken.pack": "Your suit is broken and threw you out. Its pieces are in your inventory",

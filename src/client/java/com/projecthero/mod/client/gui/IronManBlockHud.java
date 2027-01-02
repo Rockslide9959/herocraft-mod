@@ -47,12 +47,12 @@ final class IronManBlockHud {
 	}
 
 	/**
-	 * Draws the block and returns the y under everything.
+	 * Draws the block.
 	 *
 	 * @param warnings what is wrong, the worst first ({@link #weak}); beside the figure if there is room
 	 * @param crowded  a small window with boss bars: only the first warning
 	 */
-	static int draw(GuiGraphics g, Font font, Player player, String suitId, boolean retro, boolean hulkbuster, List<IronManVisorHud.Row> rows,
+	static void draw(GuiGraphics g, Font font, Player player, String suitId, boolean retro, boolean hulkbuster, List<IronManVisorHud.Row> rows,
 			List<VanillaHud.Tag> notes, List<VanillaHud.Tag> warnings, List<VanillaHud.Tag> pills, int bossBars, boolean crowded, int arcHalf, int y0, long now) {
 		int x0 = IronManUiLayout.HUD_X, dollW = IronManUiLayout.VISOR_DOLL_W, dollH = IronManUiLayout.VISOR_DOLL_H;
 		int accent = retro ? IronManGui.AMBER : IronManGui.CYAN, accentDim = retro ? IronManGui.AMBER_DIM : IronManGui.CYAN_DIM;
@@ -133,7 +133,7 @@ final class IronManBlockHud {
 			IronManVisorHud.pills(g, font, infoX - 3, under, infoW + 6, rest.subList(0, n));
 			rest = rest.subList(n, rest.size());
 		}
-		return IronManVisorHud.pills(g, font, x0, IronManVisorHud.blockBottom + (stacked ? 2 : 4), Math.max(dollW + IronManUiLayout.VISOR_GAP + infoW, 80), rest);
+		IronManVisorHud.pills(g, font, x0, IronManVisorHud.blockBottom + (stacked ? 2 : 4), Math.max(dollW + IronManUiLayout.VISOR_GAP + infoW, 80), rest);
 	}
 
 	// ------------------------------------------------------------------ the warnings
