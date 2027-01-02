@@ -271,8 +271,14 @@ public final class IronManWeaponWheelScreen extends Screen {
 
 	// ---------------- v0.15.3: hold V to open, release V to equip ----------------
 
+	/** Test films only: V counts as held (the real key is read from the keyboard). */
+	public static volatile boolean forceHeld;
+
 	/** Is the V (ability 5) key physically held right now? */
 	private static boolean wheelKeyHeld() {
+		if (forceHeld) {
+			return true;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		com.mojang.blaze3d.platform.InputConstants.Key key =
 				net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(com.projecthero.mod.client.ModKeyBindings.ABILITY_5);

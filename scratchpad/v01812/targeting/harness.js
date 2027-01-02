@@ -71,12 +71,14 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		at(t + 36, () -> press(mc, mc.options.keyShift, true));
 		at(t + 40, () -> {
 			label = "Shift + hold V: the weapon wheel. Scroll";
+			com.projecthero.mod.client.gui.IronManWeaponWheelScreen.forceHeld = true;
 			key(mc, V, true, true);
 		});
 		at(t + 62, () -> scrollMouse(mc, -1));
 		at(t + 64, () -> System.out.println("[HARNESS] screen " + mc.screen));
 		at(t + 84, () -> scrollMouse(mc, -1));
 		at(t + 104, () -> {
+			com.projecthero.mod.client.gui.IronManWeaponWheelScreen.forceHeld = false;
 			key(mc, V, false, false);
 			label = "";
 		});
@@ -198,9 +200,15 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		for (int[] z : sizes) {
 			at(t, () -> scale(mc, z[0], z[1], z[2]));
 			at(t + 2, () -> press(mc, mc.options.keyShift, true));
-			at(t + 6, () -> key(mc, V, true, true));
+			at(t + 6, () -> {
+				com.projecthero.mod.client.gui.IronManWeaponWheelScreen.forceHeld = true;
+				key(mc, V, true, true);
+			});
 			at(t + 26, () -> shot(mc, "wheel_scale_" + z[0]));
-			at(t + 27, () -> key(mc, V, false, false));
+			at(t + 27, () -> {
+				com.projecthero.mod.client.gui.IronManWeaponWheelScreen.forceHeld = false;
+				key(mc, V, false, false);
+			});
 			at(t + 34, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitInfoScreen()));
 			at(t + 40, () -> shot(mc, "suitpage_scale_" + z[0]));
 			at(t + 41, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManTargetingScreen(null)));
