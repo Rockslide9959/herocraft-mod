@@ -49,7 +49,7 @@ public final class HulkRiding {
 	 */
 	public static Vec3 seat(Entity hulk, EntityDimensions dims) {
 		float yaw = hulk instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : hulk.getYRot();
-		return new Vec3(0.0, dims.height() * 0.66, -dims.width() * 0.68).yRot(-yaw * net.minecraft.util.Mth.DEG_TO_RAD);
+		return new Vec3(0.0, dims.height() * 0.66, -dims.width() * 0.46).yRot(-yaw * net.minecraft.util.Mth.DEG_TO_RAD);
 	}
 
 	/** v0.15.21: the player riding this Hulk's back, or null. Client-safe (passengers are synced). */

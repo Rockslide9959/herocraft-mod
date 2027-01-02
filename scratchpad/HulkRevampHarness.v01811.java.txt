@@ -300,6 +300,15 @@ public final class HulkRevampHarness implements ClientModInitializer {
 		return z;
 	}
 
+	/** Looks at the nearest zombie (v0.18.12: he is tall, a level look passes over its head). */
+	private static void aimMob(ServerPlayer p) {
+		for (var z : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, p.getBoundingBox().inflate(12))) {
+			Vec3 d = z.position().add(0, z.getBbHeight() * 0.6, 0).subtract(p.getEyePosition());
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+			return;
+		}
+	}
+
 	private static void plan(Minecraft mc) {
 		CameraType tp = CameraType.THIRD_PERSON_BACK, fp = CameraType.FIRST_PERSON;
 		Object[] hits = new Object[40];
@@ -340,7 +349,7 @@ public final class HulkRevampHarness implements ClientModInitializer {
 				gui(mc, f ? fp : tp, f ? null : new Vec3(5.5, 3, -7), new Vec3(0, 2.4, 0));
 			}, 2, (Runnable) () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND), 12, srv(com.projecthero.mod.hulk.HulkAbilities::superPunch),
 					42, srv(com.projecthero.mod.hulk.HulkAbilities::groundSmash), 78, srv(com.projecthero.mod.hulk.HulkAbilities::thunderclap),
-					112, srv(com.projecthero.mod.hulk.HulkAbilities::uppercut), 150, srv(com.projecthero.mod.hulk.HulkAbilities::gammaBurst));
+					102, srv(p -> zombie(p, 2.6)), 106, srv(HulkRevampHarness::aimMob), 114, srv(com.projecthero.mod.hulk.HulkAbilities::uppercut), 150, srv(com.projecthero.mod.hulk.HulkAbilities::gammaBurst));
 		}
 		clip(mc, "carry", 70, () -> {
 			server(mc, p -> {
@@ -348,7 +357,7 @@ public final class HulkRevampHarness implements ClientModInitializer {
 				zombie(p, 3);
 			});
 			gui(mc, tp, new Vec3(7, 3.4, -6), new Vec3(0, 3, 0));
-		}, 8, srv(p -> com.projecthero.mod.hulk.HulkGrab.press(p, false)));
+		}, 3, srv(HulkRevampHarness::aimMob), 10, srv(p -> com.projecthero.mod.hulk.HulkGrab.press(p, false)));
 		clip(mc, "riding", 50, () -> {
 			server(mc, p -> {
 				solo(p, 20, false);
@@ -363,10 +372,10 @@ public final class HulkRevampHarness implements ClientModInitializer {
 				gui(mc, f ? fp : tp, f ? null : new Vec3(6, 3.2, -8), new Vec3(0, 2.4, 0));
 			}, 10, srv(com.projecthero.mod.hulk.gladiator.GladiatorAbilities::axeCleave), 40, srv(com.projecthero.mod.hulk.gladiator.GladiatorAbilities::hammerQuake),
 					80, srv(com.projecthero.mod.hulk.gladiator.GladiatorAbilities::weaponClash));
-			clip(mc, "world_breaker" + (f ? "_fp" : ""), 70, () -> {
+			clip(mc, "world_breaker" + (f ? "_fp" : ""), 140, () -> {
 				server(mc, p -> solo(p, 100, false));
 				gui(mc, f ? fp : tp, f ? null : new Vec3(9, 4, -14), new Vec3(0, 4, 0));
-			}, 4, srv(com.projecthero.mod.hulk.WorldBreaker::activate), 69, srv(p -> Hulk.revoke(p)));
+			}, 4, srv(com.projecthero.mod.hulk.WorldBreaker::activate), 139, srv(p -> Hulk.revoke(p)));
 			clip(mc, "change" + (f ? "_fp" : ""), 170, () -> {
 				server(mc, p -> {
 					solo(p, 0, false);
