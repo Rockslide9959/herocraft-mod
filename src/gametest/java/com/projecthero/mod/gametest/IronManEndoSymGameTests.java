@@ -336,10 +336,11 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		h.succeedWhen(() -> {
 			if (!called[0]) {
 				h.assertFalse(level.isLoaded(at), "its land goes to sleep");
+				h.assertTrue(EndoSymSuit.answers(p), "H finds it: " + card(p));
 				EraThreeTestKit.tapH(p, false);
 				called[0] = true;
 			}
-			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "on them");
+			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "on them: card " + card(p) + ", home " + EndoSymSuit.home(p) + ", body " + EndoSymSuit.body(p) + ", they " + p.position());
 			level.getChunkAt(at);
 			h.assertTrue(EndoSymSuit.home(p) == null && level.getBlockEntity(at) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity r && r.isEmptyPlatform(), "and the platform is empty");
 			level.removeBlock(at, false);

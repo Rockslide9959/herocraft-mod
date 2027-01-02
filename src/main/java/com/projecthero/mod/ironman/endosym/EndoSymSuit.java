@@ -423,7 +423,8 @@ public final class EndoSymSuit {
 				return at;
 			}
 		}
-		return p.position().subtract(Vec3.directionFromRotation(0f, p.getYRot()).scale(8)).add(0, 1, 0);
+		Vec3 behind = p.position().subtract(Vec3.directionFromRotation(0f, p.getYRot()).scale(8)).add(0, 1, 0);
+		return level.isPositionEntityTicking(BlockPos.containing(behind)) ? behind : p.position().add(0, 2.5, 0); // (land that stands still would hold it there for good)
 	}
 
 	/** It is there and has taken hold: worn from this tick on. */
