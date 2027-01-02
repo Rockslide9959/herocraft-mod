@@ -115,7 +115,7 @@ public final class SpiderSuitRender {
 			m.leftLeg.visible = l;
 			m.rightPants.visible = l;
 			m.leftPants.visible = l;
-			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(drawn(player, tex))), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(drawn(player, tex, false))), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 		}
 		m.setAllVisible(true);
 		if (!head && cover > 0.001f) {
@@ -131,21 +131,19 @@ public final class SpiderSuitRender {
 	}
 
 	/**
-	 * v0.16.4: the Black Suit keeps the effects its old shell had -- the suit spreading over him from the chest
-	 * (SymbioteSpread) and Let It Take Over's monstrous skin.
+	 * v0.16.4: the Black Suit keeps the effects its old shell had -- the suit coming on
+	 * out of the goo and Let It Take Over's monstrous skin.
 	 */
-	private static ResourceLocation drawn(LivingEntity entity, ResourceLocation tex) {
+	private static ResourceLocation drawn(LivingEntity entity, ResourceLocation tex, boolean hand) {
 		if (!tex.equals(TEXTURE_SYMBIOTE) || !(entity instanceof Player player)) {
 			return tex;
 		}
 		if (com.projecthero.mod.symbiote.SymbioteHunger.takingOver(player)) {
 			return TEXTURE_TAKEOVER;
 		}
-		if (com.projecthero.mod.client.symbiote.SymbioteReveal.isRevealing(player)) {
-			return com.projecthero.mod.client.symbiote.SymbioteSpread.texture(tex, com.projecthero.mod.client.symbiote.SymbioteReveal.progress(
-					player, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)));
-		}
-		return tex;
+		// v0.18.12: coming on / going off, only what has come out of the goo so far (SuitUpLayer draws the goo itself)
+		return hand ? com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.handTexture(player, tex)
+				: com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.texture(player, tex);
 	}
 
 	/** v0.16.2: the skin a suit piece is drawn in -- the Suit v2's own, or the original's. */
@@ -172,7 +170,7 @@ public final class SpiderSuitRender {
 		Player local = net.minecraft.client.Minecraft.getInstance().player;
 		ResourceLocation tex = local == null ? TEXTURE : textureFor(local.getItemBySlot(EquipmentSlot.CHEST).getItem());
 		if (local != null) {
-			tex = drawn(local, tex); // v0.16.4: the Black Suit's spread-on / Let It Take Over skins on the sleeve too
+			tex = drawn(local, tex, true); // v0.16.4: the Black Suit's spread-on / Let It Take Over skins on the sleeve too
 		}
 		var vc = buffers.getBuffer(RenderType.entityTranslucent(tex));
 		arm.render(pose, vc, light, OverlayTexture.NO_OVERLAY);

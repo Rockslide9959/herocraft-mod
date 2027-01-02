@@ -138,8 +138,10 @@ public final class SuperheroFirstPersonArm {
 				texture = com.projecthero.mod.flash.FlashSuitStyle.of(chest).texture();
 			}
 		}
-		// v0.15.15: the Symbiote sleeve spreads on (and off) with the rest of the suit, pixel by pixel from the chest
-		texture = com.projecthero.mod.client.symbiote.SymbioteSpread.firstPerson(armorSetId, texture);
+		// v0.18.12: Agent Venom's sleeve comes out of the goo with the rest of the suit
+		if ("agent_venom".equals(armorSetId) && net.minecraft.client.Minecraft.getInstance().player != null) {
+			texture = com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.handTexture(net.minecraft.client.Minecraft.getInstance().player, texture);
+		}
 		// v0.17.4: the sleeve forms and changes with the third-person suit (SuperheroArmorRenderer#getRenderType) instead of popping in
 		net.minecraft.world.entity.player.Player local = net.minecraft.client.Minecraft.getInstance().player;
 		if (local != null) {

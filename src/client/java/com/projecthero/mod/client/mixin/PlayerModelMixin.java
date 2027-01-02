@@ -159,11 +159,13 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// overlay too made the wearer flash bare-skinned-and-unarmoured for the whole animation instead
 		// of looking like the suit is spreading over their normal clothed body.
 		if (com.projecthero.mod.client.symbiote.SymbioteReveal.isRevealing(player)) {
-			// v0.17.5 round 2: once the emerging suit has covered the head, the wearer's hat / hair layer (which sits above the suit's
-			// base layer) goes; before that the suit's head shell is filled solid wherever the goo has reached (SymbioteEmerge)
-			if (com.projecthero.mod.client.symbiote.SymbioteEmerge.hidesHat(player)) {
-				model.hat.visible = false;
-			}
+			// v0.18.12: the goo runs over the wearer's own outer skin layer, which goes part by part once it is all covered
+			model.hat.visible &= !com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.covered(player, 0);
+			model.jacket.visible &= !com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.covered(player, 1);
+			model.rightSleeve.visible &= !com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.covered(player, 2);
+			model.leftSleeve.visible &= !com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.covered(player, 3);
+			model.rightPants.visible &= !com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.covered(player, 4);
+			model.leftPants.visible &= !com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.covered(player, 5);
 			return;
 		}
 		// v0.18.11: same for Moon Knight, until the wrapping has covered his head
