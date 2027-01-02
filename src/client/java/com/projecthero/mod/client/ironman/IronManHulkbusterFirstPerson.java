@@ -1,6 +1,7 @@
 package com.projecthero.mod.client.ironman;
 
 import com.projecthero.mod.ironman.HulkbusterCallSchedule;
+import com.projecthero.mod.ironman.hulkbuster1.RepairTime;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -51,7 +52,7 @@ public final class IronManHulkbusterFirstPerson {
 		renderer.leftTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.LARM];
 		// v0.17.7 (user-approved moveset): an ejected arm leaves no gauntlet in view
 		// v0.17.7 (user): a destroyed arm stays on (its damaged texture); v0.18.11: until a replacement is called -- then it drops, and
-		// the new one comes in from its side, twists, locks, and its fist clenches and opens (HulkbusterCallSchedule's clock)
+		// the drone brings the new one in from the side and presses it home, and its fist clenches and opens (RepairTime's clock)
 		if (swap(player, true, partialTick)) {
 			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f + sx, -1.12f + bob + sy, -2.0f - punch * 0.75f, punch);
 		}
@@ -63,6 +64,9 @@ public final class IronManHulkbusterFirstPerson {
 	/** This frame's arm: how far out to its side / up, degrees left to twist, how clenched. */
 	private static float sx, sy, twist, fist;
 
+	/** Clip ticks: the drone has the forearm and the hand in front of the shoulder, the hand is pressed home (repair.js). */
+	private static final int BROUGHT = 53, PRESSED = 66;
+
 	/** Work out where the arm of a running replacement is; false = there is none on him now. */
 	private static boolean swap(LocalPlayer player, boolean right, float partialTick) {
 		sx = sy = twist = fist = 0f;
@@ -73,8 +77,8 @@ public final class IronManHulkbusterFirstPerson {
 		if (pod == null || pod.part() != part) {
 			return !gone;
 		}
-		float t = pod.age(partialTick) - com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH;
-		if (t < 0f) {
+		float t = pod.age(partialTick) - RepairTime.START;
+		if (t < BROUGHT) {
 			if (!gone) {
 				return true;
 			}
@@ -84,11 +88,10 @@ public final class IronManHulkbusterFirstPerson {
 			twist = 4f * d;
 			return d < 12f;
 		}
-		float in = 1f - Mth.clamp(t / HulkbusterCallSchedule.LIMB_FLIGHT, 0f, 1f), since = t - HulkbusterCallSchedule.LIMB_LOCK;
-		sx = 1.1f * HulkbusterCallSchedule.limbAway(t) + 3.5f * in * in - (since > 0f && since < 4f ? 0.09f * Mth.sin(since / 4f * Mth.PI) : 0f);
-		sy = 0.25f * HulkbusterCallSchedule.limbAway(t) + 0.9f * in * in + 0.3f * HulkbusterCallSchedule.forearmUp(t);
-		twist = HulkbusterCallSchedule.limbTurn(t);
-		fist = HulkbusterCallSchedule.fist(t);
+		float in = 1f - Mth.clamp((t - BROUGHT) / (PRESSED - BROUGHT), 0f, 1f), since = t - PRESSED, shut = t - RepairTime.home(part);
+		sx = 3.2f * in * in - (since > 0f && since < 4f ? 0.09f * Mth.sin(since / 4f * Mth.PI) : 0f);
+		sy = 0.5f * in * in;
+		fist = Mth.sin(Mth.clamp((shut - 1f) / 9f, 0f, 1f) * Mth.PI); // and it tries the fist once it works
 		if (right) {
 			renderer.rightTier = 0;
 		} else {

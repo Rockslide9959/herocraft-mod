@@ -44,7 +44,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11: the Hulkbuster I's repair pod at work on a worn suit ({@link RepairTime}). The whole thing hangs on the chest bone as it is drawn,
+ * v0.18.11: the Hulkbuster I's repair drone at work on a worn suit ({@link RepairTime}); v0.18.12: on all six parts: it fits a new arm or leg on
+ * piece by piece where the old one has dropped. The whole thing hangs on the chest bone as it is drawn,
  * so it follows the suit walking about; it is drawn right after the body, or by the pod itself when the body isn't drawn (first person).
  * While the chest / helmet is open the body leaves those faces out and the clip's plates are there instead, over a closed box of machinery:
  * the pilot is never seen. A plate that has been let go belongs to the world: it falls and lies where it lands.
@@ -62,6 +63,10 @@ public final class RepairRig {
 
 	/** One repair this frame. {@code t} = clip time (under 0 while the pod still comes down); {@code open} = the old piece is still the suit's. */
 	public record Job(HulkbusterPodEntity pod, WorkshopClip.Track track, float t, boolean open) {
+		public boolean limb() {
+			return pod.part() > HulkbusterParts.TORSO;
+		}
+
 		public boolean chest() {
 			return pod.part() == HulkbusterParts.TORSO;
 		}
@@ -125,7 +130,7 @@ public final class RepairRig {
 		for (Entity e : level.entitiesForRendering()) {
 			if (e instanceof HulkbusterPodEntity pod && pod.repairsInPlace() && pod.targetId() == p.getId()) {
 				float t = pod.age(partial) - RepairTime.START;
-				if (t < RepairTime.END) {
+				if (t < RepairTime.end(pod.part())) {
 					boolean open = (HulkbusterParts.brokenPieces(player.getItemBySlot(EquipmentSlot.CHEST)) & 1 << pod.part()) != 0;
 					return new Job(pod, WorkshopClip.repair(pod.part()), t, open);
 				}
@@ -136,12 +141,12 @@ public final class RepairRig {
 
 	/** How still (0..1) the helmet is held while the pod has hold of it. */
 	public static float holdsHead(@Nullable Job j) {
-		return j == null || j.chest() ? 0f : ease((j.t - 8f) / 8f) * (1f - ease((j.t - RepairTime.LET_GO) / 8f));
+		return j == null || j.pod.part() != HulkbusterParts.HEAD ? 0f : ease((j.t - 8f) / 8f) * (1f - ease((j.t - RepairTime.LET_GO) / 8f));
 	}
 
 	/** How far (degrees, + = forward) the suit is rocked by the pulls and presses, and slumped until its lights are back. */
 	public static float rock(@Nullable Job j) {
-		if (j == null || j.t < 0f) {
+		if (j == null || j.t < 0f || j.limb()) {
 			return 0f;
 		}
 		float r = 0f;
@@ -156,6 +161,25 @@ public final class RepairRig {
 			}
 		}
 		return r + 3f * ease(j.t / 14f) * (1f - ease((j.t - RepairTime.HOME) / 6f));
+	}
+
+	/** How still (0..1) the suit stands, and the new limb hangs, while the drone fits it: from when it has hold of the chest until it lets go. */
+	public static float still(@Nullable Job j) {
+		return j == null || !j.limb() ? 0f : ease((j.t - 10f) / 9f) * (1f - ease((j.t - RepairTime.letGo(j.pod.part())) / 10f));
+	}
+
+	/** How far (0..1) {@code p}'s suit is standing on one leg and its hip jet: from the old leg dropping until the new one is whole. */
+	public static float legGone(Player p, float partial) {
+		int legs = 1 << HulkbusterParts.LLEG | 1 << HulkbusterParts.RLEG;
+		if ((HulkbusterParts.missingPieces(p.getItemBySlot(EquipmentSlot.CHEST)) & legs) == 0) {
+			return 0f;
+		}
+		HulkbusterPodEntity pod = com.projecthero.mod.client.ironman.HulkbusterVeronicaClient.partPod(p);
+		if (pod == null || (1 << pod.part() & legs) == 0) {
+			return 1f;
+		}
+		float t = pod.age(partial);
+		return 1f - ease((t - RepairTime.done(pod.part()) + 20f) / 10f);
 	}
 
 	private static float ease(float x) {
@@ -184,7 +208,7 @@ public final class RepairRig {
 		if (!inside && drawn != null && System.nanoTime() - drawn < 150_000_000L) {
 			return;
 		}
-		if (inside && !j.chest()) {
+		if (inside && j.pod.part() == HulkbusterParts.HEAD) {
 			return; // it works behind and over the pilot's own eyes: the visor flickers instead
 		}
 		Player p = (Player) e;
@@ -218,7 +242,7 @@ public final class RepairRig {
 		for (WorkshopClip.Placed q : all) {
 			String n = q.shape().name();
 			boolean was = n.contains(".old_"), fresh = n.contains(".new_"), under = n.startsWith("bay") || n.startsWith("core");
-			if ((was || under) && (!j.open || j.t < 0f) || fresh && !j.open && j.t > RepairTime.HOME - 9 || n.equals("bolt") && (!j.open || j.t < 0f)) {
+			if ((was || under) && (!j.open || j.t < 0f) || fresh && !j.open && j.t > RepairTime.home(j.pod.part()) - 9 || n.equals("bolt") && (!j.open || j.t < 0f)) {
 				continue; // the body's own plates are there
 			}
 			Matrix4f m = new Matrix4f(was || under || n.equals("bolt") ? base : podBase).mul(WorkshopRenderer.matrix(q.matrix()));
@@ -297,7 +321,7 @@ public final class RepairRig {
 			mine.put(l.shape().name(), new Drop(l.shape(), mid, turn, from, out, new Quaternionf().rotationTo(up, new Vector3f(0f, up.y < 0f ? -1f : 1f, 0f)),
 					hit.getType() == HitResult.Type.MISS ? from.y - 200 : hit.getLocation().y + LIES, l.at()));
 		}
-		float left = 1f - ease((j.t - RepairTime.END + 8f) / 8f);
+		float left = 1f - ease((j.t - RepairTime.end(j.pod.part()) + 8f) / 8f);
 		for (Drop d : mine.values()) {
 			float s = j.t - d.at;
 			double fall = Math.sqrt(2 * Math.max(0.01, d.from.y - d.floor) / GRAVITY), e = Math.min(s, fall), y = d.from.y - GRAVITY / 2 * e * e, b = s - fall;
@@ -399,7 +423,7 @@ public final class RepairRig {
 			return 0f;
 		}
 		Job j = on(mc.player, partial);
-		if (j == null || j.chest() || !j.open) {
+		if (j == null || j.pod.part() != HulkbusterParts.HEAD || !j.open) {
 			return 0f;
 		}
 		float t = j.t, near = Math.max(1f - Math.abs(t - 30f) / 5f, 1f - Math.abs(t - 86f) / 9f);

@@ -32,7 +32,7 @@ final class RepairFx {
 		boolean few = Minecraft.getInstance().options.particles().get() == ParticleStatus.MINIMAL;
 		int k = few ? 3 : 1;
 		if (pod != null) {
-			burners(t + 200f, j.t() < 4f || j.t() > 98f ? 1.7f : 0.8f, k);
+			burners(t + 200f, j.t() < 4f || j.t() > com.projecthero.mod.ironman.hulkbuster1.RepairTime.letGo(j.pod().part()) - 1f ? 1.7f : 0.8f, k);
 		}
 		if (j.t() < 0f) {
 			return;

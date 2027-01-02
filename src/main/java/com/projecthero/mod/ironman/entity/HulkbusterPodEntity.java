@@ -291,9 +291,9 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		return Math.floorMod(entityData.get(PLAN), HulkbusterParts.PIECES); // v0.17.7: one of the 12 pieces
 	}
 
-	/** v0.18.11: MODE_PART for the chest / helmet: it hooks onto the suit and repairs it ({@link com.projecthero.mod.ironman.hulkbuster1.RepairTime}). */
+	/** MODE_PART: the drone hooks onto the suit and repairs it there ({@link com.projecthero.mod.ironman.hulkbuster1.RepairTime}). */
 	public boolean repairsInPlace() {
-		return mode() == MODE_PART && com.projecthero.mod.ironman.hulkbuster1.RepairTime.repairs(part());
+		return mode() == MODE_PART;
 	}
 
 	/** REPAIR: the plan -- the plate count. */
@@ -380,9 +380,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		Vec3 call = owner.position();
 		Vec3 side = Vec3.directionFromRotation(0f, owner.getYRot() + 90f).scale(PART_SIDE);
 		Vec3 anchor = landingSpot(level, call.add(side), owner.onGround());
-		if (com.projecthero.mod.ironman.hulkbuster1.RepairTime.repairs(part)) {
-			anchor = anchor.add(0, com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOVER, 0); // it never lands
-		}
+		anchor = anchor.add(0, com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOVER, 0); // it never lands
 		double a = owner.getRandom().nextDouble() * Math.PI * 2;
 		Vec3 from = anchor.add(Math.cos(a) * 4, SKY_UP, Math.sin(a) * 4);
 		pod.entityData.set(MODE, (byte) MODE_PART);
@@ -865,60 +863,23 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		ServerPlayer owner = owner(level);
 		if (owner == null || !HulkbusterParts.wearing(owner) || !owner.isAlive()) {
 			entityData.set(DONE, true); // the suit is gone: it leaves (v0.18.11: with its charge unspent)
-			if (repairsInPlace()) {
-				discard(); // it was hanging on it
-				return;
-			}
-			long start = level.getGameTime() - departAt();
-			if (start > entityData.get(START)) {
-				entityData.set(START, start);
-			}
+			discard(); // it was hanging on it
 			return;
 		}
 		int part = part();
-		int launch = com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH;
-		boolean repair = repairsInPlace();
-		if (repair && t == PART_ARRIVE) {
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.repairing",
+		boolean limb = com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(part);
+		if (t == PART_ARRIVE) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod." + (limb ? "fitting" : "repairing"),
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.AQUA), true);
 		}
-		if (!repair && t >= PART_ARRIVE && t < launch) {
-			// the countdown: a charging hum rising, a ring of light climbing the pod, the seconds on the pilot's bar
-			Vec3 c = position();
-			float k = (t - PART_ARRIVE) / (float) (launch - PART_ARRIVE);
-			if (t % 4 == 0) {
-				for (int i = 0; i < 8; i++) {
-					double a = i * Math.PI / 4 + t * 0.1;
-					level.sendParticles(ParticleTypes.END_ROD, c.x + Math.cos(a) * 1.0, c.y + 0.2 + 3.0 * k, c.z + Math.sin(a) * 1.0, 1, 0, 0, 0, 0);
-				}
-			}
-			if ((t - PART_ARRIVE) % 20 == 0) {
-				int secs = (launch - t + 19) / 20;
-				IronManSounds.playAt(level, c.x, c.y + 1.5, c.z, IronManSounds.REPULSOR_CHARGE, 0.8f, 0.6f + 0.25f * k);
-				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.countdown",
-						Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part)), secs).withStyle(ChatFormatting.AQUA), true);
-			}
-		}
-		if (!repair && t == launch) {
-			// replace the "1 s" countdown on the action bar (it would otherwise linger ~3 s while vanilla fades it)
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.launched",
-					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.AQUA), true);
-		}
-		// (v0.17.7 (user): the old piece is ejected 2.5 s after the call by the Uplink itself -- even if this pod is shot down)
-		// (v0.18.11: his dock clip clamps on its tick 24: with a limb that is the tick the limb rams home)
-		if (!repair && t == launch + com.projecthero.mod.ironman.HulkbusterCallSchedule.LIMB_LOCK - 24) {
-			com.projecthero.mod.ironman.IronManAbilityFx.play(owner, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK_TICKS);
-		}
+		// (v0.17.7 (user): a wrecked limb drops 2.5 s after the call by the Uplink itself -- even if this pod is shot down)
 		if (t >= com.projecthero.mod.ironman.HulkbusterCallSchedule.partDone(part)) {
 			HulkbusterParts.restore(owner, part);
 			HulkbusterParts.spendPodCharge(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), level.getGameTime());
 			entityData.set(DONE, true);
 			Vec3 c = HulkbusterParts.partPos(owner, HulkbusterParts.partOf(part));
-			if (!repair) {
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.4, 0.4, 0.15);
-			}
 			IronManSounds.playAt(level, c.x, c.y, c.z, IronManSounds.POWER_UP, 0.8f, 1.1f);
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod." + (repair ? "part_repaired" : "part_docked"),
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod." + (limb ? "part_docked" : "part_repaired"),
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.GREEN), true);
 		}
 	}

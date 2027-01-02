@@ -4965,6 +4965,8 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
 
 ### v0.18.11 -- a replacement limb docks like Veronica's (approved from the film sheet, 6:56-7:12)
 
+**Replaced in v0.18.12: the repair drone fits a new limb on piece by piece (see "the classic Hulkbuster I").**
+
 Arms and legs only; the head and torso keep the unfolding build. The clock is `HulkbusterCallSchedule` (`LIMB_*`, `FIST_*`, `STAMP*`),
 counted from `PART_LAUNCH`; **the old one still goes at `EJECT_AT`, `partDone`, pod charges and integrity are unchanged.**
 * What is left of the old limb lets go and drops beside him (`HulkbusterDebrisEntity.spawn`: little speed, sparks, no explosion).
@@ -5891,7 +5893,7 @@ repair pod comes in". Rule: no part of the player is ever drawn during a swap. V
 are unchanged.
 
 * **Arms and legs** (`HulkbusterSocket`): the wrecked limb drops, thrown a little to the side, topples and lies flat (`HulkbusterDebrisEntity`). What
-  stays is a closed metal socket. With a leg gone the suit leans on the other one, held by a jet from the socket. The new limb docks as before.
+  stays is a closed metal socket. With a leg gone the suit leans on the other one, held by a jet from the socket. (v0.18.12: the drone fits the new one on.)
 * **Chest and helmet** never come off: `HulkbusterParts.missingPieces` is masked to the limbs (an old save with the helmet off loads it back on,
   wrecked), `ejectPiece` ignores them. The pod (`HulkbusterPodEntity.repairsInPlace`) comes down beside the suit in 40 ticks, then hangs on it
   (`RepairTime.podPos`) and works through a 112-tick clip: hooked on 19, plates off 24-56, new ones on 60-87, welds to 93, lights 95 (the piece
@@ -6338,6 +6340,11 @@ Checks that draw what was exported: `play_check.js`, `repair_check.js`, `fold.js
   (what the repair pod takes off; never keyed by a clip).
 * **Suit-up:** 163 ticks (8.15 s) until you are let go, the pod gone at 180. Plates to tick 104, the dome's shell 107, the face last 125, eyes 128.
   Without a pod 62 ticks. Taking off is the same clip backwards at 2x. The pilot stands 1.02 blocks up, neck in the collar at 38.8 px.
+* **Parts** (user: "using the drone that brings in spare parts and repairs and attaches things piece by piece"): one repair drone for all six
+  (`RepairTime`, `RepairRig`). Chest and helmet as in 0.18.11. A wrecked arm or leg still drops at 2.5 s (`EJECT_AT`); the drone hooks onto the waist
+  with the new one in pieces on its racks and fits them one by one: upper arm, forearm, hand, shoulder pod / thigh, shin, foot; each is bolted, the last
+  seam welded. The limb works at 143 ticks and the chest or helmet at 135, as before; cost, shoot-down time and healing are unchanged. The suit stands still
+  while a limb is fitted (`RepairRig.still`), because the clip only knows the limb hanging straight. `HulkbusterBuildClient` is gone.
 * **The dome on H:** `hulkbuster1/DomeFold`. The face slides up over the crown, the sides go round to the back, the shell tips over the nape and
   shrinks to a hood. The lowest ring stays as a collar. The same timetable as the other folding helmets (`IronManFoldingHelmet`).
 * **Drawing:** `hulkbuster1/HulkbusterMesh` keeps every bone's faces worked out in the bone's own space, so a bone costs one matrix and not one per
