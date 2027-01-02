@@ -237,15 +237,24 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 			h.assertTrue(rack.isFull() && SUIT.equals(rack.storedSuitId()), "on its platform");
 			h.assertTrue(EndoSymSuit.home(p) == null && EndoSymSuit.body(p) == null && !IronManArmor.wearingAnyIronMan(p), "and only there");
 			h.assertTrue(rack.suitIntegrity() >= 895f, "with what it had: " + rack.suitIntegrity());
-			h.assertTrue("have_one".equals(EndoSymItem.refusal(p)), "still theirs: no second one");
+			h.assertTrue(EndoSymItem.hasOne(p), "still theirs: no second one");
 			h.getLevel().getServer().getPlayerList().remove(p);
 		});
+	}
+
+	private static void land(GameTestHelper h, boolean on) {
+		for (int x = -3; x <= 3; x++) {
+			for (int z = -3; z <= 3; z++) {
+				h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER).setChunkForced(x, z, on);
+			}
+		}
 	}
 
 	private static void offItsPlatform(GameTestHelper h, boolean away) {
 		ServerPlayer p = tony(h);
 		var rack = platform(h, p, true);
 		if (away) {
+			land(h, true); // (a stand-in player keeps no land running round them, a real one does)
 			p.teleportTo(h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 120, 0.5, 0f, 0f);
 			p.getAbilities().flying = true;
 		}
@@ -259,6 +268,9 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 			}
 			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "on them: home " + EndoSymSuit.home(p) + ", body " + EndoSymSuit.body(p));
 			h.assertTrue(EndoSymSuit.home(p) == null && rack.isEmptyPlatform(), "and only on them");
+			if (away) {
+				land(h, false);
+			}
 			h.getLevel().getServer().getPlayerList().remove(p);
 		});
 	}
@@ -288,6 +300,7 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		var squads = com.projecthero.mod.squad.SquadManager.get(h.getLevel().getServer());
 		var squad = squads.create("endo" + p.getUUID().toString().substring(0, 8), p.getUUID());
 		squads.addMember(squad, mate.getUUID());
+		TonyStark.grant(mate);
 		Extremis.give(mate);
 		h.assertTrue("extremis".equals(com.projecthero.mod.ironman.suit.SuitSendTo.mates(p, card(p)).stream().filter(m -> m.id().equals(mate.getUUID())).findFirst().orElseThrow().why()), "the list says so");
 		h.assertFalse(com.projecthero.mod.ironman.suit.SuitSendTo.send(p, SUIT, mate.getUUID()), "not to somebody with Extremis");

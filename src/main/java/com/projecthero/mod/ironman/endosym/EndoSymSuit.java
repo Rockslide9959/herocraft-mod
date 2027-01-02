@@ -419,7 +419,7 @@ public final class EndoSymSuit {
 		for (int i = 0; i < 14; i++) {
 			double a = to + (i + 1) / 2 * 0.45 * (i % 2 == 0 ? 1 : -1), far = falling ? 14 : ARRIVE - i;
 			Vec3 at = p.position().add(Math.cos(a) * far, falling ? 12 : 9, Math.sin(a) * far);
-			if (level.isLoaded(BlockPos.containing(at)) && EndoSymPath.kind(level, BlockPos.containing(at)) == EndoSymPath.OPEN) {
+			if (level.isPositionEntityTicking(BlockPos.containing(at)) && EndoSymPath.kind(level, BlockPos.containing(at)) == EndoSymPath.OPEN) {
 				return at;
 			}
 		}
