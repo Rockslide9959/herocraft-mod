@@ -220,7 +220,7 @@ public final class Nanites {
 
 	private static void take(ServerPlayer p, String suit, float amount) {
 		if (amount > 0f) {
-			IronManEnergy.setIntegrity(p, suit, Math.max(0f, IronManEnergy.integrity(p, suit) - amount));
+			IronManEnergy.useUp(p, suit, amount);
 		}
 	}
 
