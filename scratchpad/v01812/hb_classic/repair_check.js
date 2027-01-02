@@ -1,4 +1,5 @@
-// node repair_check.js out.png chest|helmet yaw t,t,.. [width] : the baked repair on the standing suit, as the game draws it
+// node repair_check.js out.png chest|helmet|arm_r|leg_l.. yaw t,t,.. [width] : the baked repair on the standing suit, as the game draws it
 require('os').setPriority(10);const P=require('./play_check.js'),Q=require('./suitup_parts.js'),{R,M,MEMB}=Q,[,,out,n,yaw,ts,w=420]=process.argv,F=P.read('repair.bin'),W=+w,H=Math.round(W*1.1),T=ts.split(',').map(Number),s=R.image(W*T.length,H);
-const off=new Set(n=='chest'?['pec_r','pec_l','vpoint','abs'].flatMap(k=>[...MEMB[k]]).filter(b=>!/obl/.test(b.name)):M.B.filter(b=>b.bone=='head')),body=R.suit().filter(f=>!off.has(f.b));
-T.forEach((t,i)=>{const at=n=='chest'?[0,34,-8]:[0,46,0],cam=R.camera({yaw:+yaw,pitch:10,at,scale:W/(n=='chest'?60:66),dist:170}),eye=at.map((v,k)=>v-cam.f[k]*170),b=R.image(W,H);R.raster(b,cam,[...body,...P.faces(F,n,t,eye,'hulkbuster_1_repair')]);R.blit(s,b,i*W,0)});R.save(out,s);
+const limb=/^(arm|leg)_(.)/.exec(n),LB=limb&&(limb[1]=='arm'?['shoulder','pod','arm','forearm','hand']:['thigh','shin','foot']).map(k=>k+'_'+limb[2]);
+const off=new Set(limb?M.B.filter(b=>LB.includes(b.bone)):n=='chest'?['pec_r','pec_l','vpoint','abs'].flatMap(k=>[...MEMB[k]]).filter(b=>!/obl/.test(b.name)):M.B.filter(b=>b.bone=='head')),body=R.suit().filter(f=>!off.has(f.b));
+T.forEach((t,i)=>{const at=limb?[0,26,-10]:n=='chest'?[0,34,-8]:[0,46,0],cam=R.camera({yaw:+yaw,pitch:10,at,scale:W/(limb?84:n=='chest'?60:66),dist:170}),eye=at.map((v,k)=>v-cam.f[k]*170),b=R.image(W,H);R.raster(b,cam,[...body,...P.faces(F,n,t,eye,'hulkbuster_1_repair')]);R.blit(s,b,i*W,0)});R.save(out,s);

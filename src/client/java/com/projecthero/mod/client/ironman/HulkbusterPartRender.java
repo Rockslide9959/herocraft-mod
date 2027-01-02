@@ -90,7 +90,7 @@ public final class HulkbusterPartRender {
 		}
 	}
 
-	/** The pieces a bone carries (bits of {@code HulkbusterCallSchedule.PARTS}). */
+	/** The pieces a bone carries (bits of the six parts). */
 	public static int piecesOfBone(String name) {
 		// v0.17.7 (user): six pieces, one per part -- an ejected piece takes every bone of its limb with it
 		return switch (name) {

@@ -592,15 +592,15 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 	/** The right arm wrecked by a hit, then V: thrown off, and the new one docking ("swap:front,fp"). */
 	/** "part-view", e.g. rarm-front; no part = the right arm. */
 	private static int swap(Minecraft mc, int t, String job) {
-		boolean opened = job.endsWith("O"), real = job.endsWith("R"); // the helmet folded back when V is pressed
-		String name = job.substring(job.indexOf('-') + 1), v = opened || real ? name.substring(0, name.length() - 1) : name, pn = job.contains("-") ? job.substring(0, job.indexOf('-')) : "rarm";
+		boolean opened = job.endsWith("O"), real = job.endsWith("R"), lost = job.endsWith("M"); // M: the limb already fell off (its last drone was shot down); // the helmet folded back when V is pressed
+		String name = job.substring(job.indexOf('-') + 1), v = opened || real || lost ? name.substring(0, name.length() - 1) : name, pn = job.contains("-") ? job.substring(0, job.indexOf('-')) : "rarm";
 		int part = java.util.List.of("head", "torso", "larm", "rarm", "lleg", "rleg").indexOf(pn);
 		at(t, () -> {
 			view(mc, v);
 			if (!v.equals("fp")) {
 				double sx = pn.startsWith("l") ? -1 : 1;
 				boolean side = v.equals("side"), back = v.equals("back");
-				follow = side ? () -> new Vec3[] { b(sx * 8.8, 3.2, 1.6), b(0, 2.1, 0.9) } : back ? () -> new Vec3[] { b(-6.0, 4.6, 8.6), b(0, 1.9, 0.8) }
+				follow = v.equals("out") ? () -> new Vec3[] { b(sx * 8.6, 3.0, -4.4), b(sx * 0.5, 1.9, -0.5) } : side ? () -> new Vec3[] { b(sx * 8.8, 3.2, 1.6), b(0, 2.1, 0.9) } : back ? () -> new Vec3[] { b(-6.0, 4.6, 8.6), b(0, 1.9, 0.8) }
 						: () -> new Vec3[] { b(sx * 4.6, 3.0, -8.2), b(sx * 0.3, 2.2, 0.5) };
 				mc.options.fov().set(36);
 			}
@@ -630,7 +630,7 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 			float now = IronManEnergy.maxIntegrity(suit), then = now * 0.84f;
 			IronManEnergy.setIntegrity(p, suit, then);
 			int n = 1 << part; // which part breaks is luck in the game: here it is the wanted one
-			com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), n, 0);
+			com.projecthero.mod.ironman.HulkbusterParts.setPieces(p.getItemBySlot(EquipmentSlot.CHEST), n, lost ? n : 0);
 			System.out.println("[HARNESS] broke " + n + " mask=" + com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p));
 		}));
 		at(c + 30, () -> key(mc, AbilitySlot.SLOT_5, false, true));

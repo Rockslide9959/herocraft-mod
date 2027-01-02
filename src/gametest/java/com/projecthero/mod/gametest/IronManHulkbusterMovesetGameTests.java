@@ -375,56 +375,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	// ------------------------------------------------------------------ v0.17.7 (user): exit, recall, the 12 pieces a replacement is made of
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void theCallIsTwelvePartsFromTheChestOutEndingWithTheFaceplate(GameTestHelper h) {
-		List<com.projecthero.mod.ironman.HulkbusterCallSchedule.Part> parts = com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS;
-		h.assertTrue(parts.size() == 12, "12 parts");
-		h.assertTrue("chest".equals(parts.get(0).name()), "the chest first");
-		h.assertTrue("faceplate".equals(parts.get(parts.size() - 1).name()), "the faceplate last");
-		int lastLaunch = -1;
-		for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
-			h.assertTrue(pt.launch() >= lastLaunch, pt.name() + " leaves after the one before (chest outwards)");
-			lastLaunch = pt.launch();
-		}
-		com.projecthero.mod.ironman.HulkbusterCallSchedule.Part face = parts.get(parts.size() - 1);
-		for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
-			h.assertTrue(pt == face || pt.lock() < face.lock(), pt.name() + " locks before the faceplate");
-		}
-		// every face of every cube of the body is in exactly one part
-		com.google.gson.JsonObject geo;
-		try (InputStream in = IronManHulkbusterMovesetGameTests.class.getResourceAsStream("/assets/projecthero/geo/ironman/hulkbuster_body.geo.json")) {
-			geo = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
-		} catch (Exception e) {
-			throw new IllegalStateException(e);
-		}
-		int faces = 0;
-		for (com.google.gson.JsonElement be : geo.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
-			com.google.gson.JsonObject bone = be.getAsJsonObject();
-			if (!bone.has("cubes")) {
-				continue;
-			}
-			String name = bone.get("name").getAsString();
-			for (com.google.gson.JsonElement ce : bone.getAsJsonArray("cubes")) {
-				for (String f : ce.getAsJsonObject().getAsJsonObject("uv").keySet()) {
-					char c = Character.toUpperCase(f.charAt(0));
-					int hits = 0;
-					for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
-						for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Faces fs : pt.faces()) {
-							if (fs.bone().equals(name) && fs.faces().indexOf(c) >= 0) {
-								hits++;
-							}
-						}
-					}
-					h.assertTrue(hits == 1, name + " " + f + " is in exactly one call part (" + hits + ")");
-					faces++;
-				}
-			}
-		}
-		h.assertTrue(faces > 100, "the whole body is covered (" + faces + ")");
-		h.succeed();
-	}
+	// ------------------------------------------------------------------ v0.17.7 (user): exit, recall
 
 	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 200)
 	public void shiftCStepsOutAndTheUplinkPodTakesTheSuitAway(GameTestHelper h) {
@@ -676,49 +627,28 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.11: both repair clips, played through: a closed box of machinery behind every plate that is off, four old plates off, four new ones on. */
+	/** All six repair clips, played through: a closed box of machinery behind every chest or helmet plate that is off, and every new piece ends where it belongs. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theRepairClipsAreWhole(GameTestHelper h) {
-		for (int part : new int[] { HulkbusterParts.HEAD, HulkbusterParts.TORSO }) {
-			h.assertTrue(HulkbusterCallSchedule.partDone(part) == com.projecthero.mod.ironman.hulkbuster1.RepairTime.done(), "done with the clip");
+		for (int part = 0; part < HulkbusterParts.COUNT; part++) {
+			boolean limb = part >= HulkbusterParts.LARM;
+			h.assertTrue(HulkbusterCallSchedule.limb(part) == limb, "limb " + part);
+			h.assertTrue(HulkbusterCallSchedule.partDone(part) == com.projecthero.mod.ironman.hulkbuster1.RepairTime.done(part), "done with the clip");
+			h.assertTrue(HulkbusterCallSchedule.partDone(part) == (limb ? 143 : 135), "no slower and no faster than it was, part " + part);
 			com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Track k = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.repair(part);
-			h.assertTrue(k.length == com.projecthero.mod.ironman.hulkbuster1.RepairTime.END && k.light == com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOME, "the game's clock is the clip's");
-			h.assertTrue(k.ends(".old_").size() == 4 && k.ends(".new_").size() == 4, "four plates off, four on");
+			h.assertTrue(k.length == com.projecthero.mod.ironman.hulkbuster1.RepairTime.end(part) && k.light == com.projecthero.mod.ironman.hulkbuster1.RepairTime.home(part), "the game's clock is the clip's");
+			int pieces = !limb || HulkbusterCallSchedule.arm(part) ? 4 : 3;
+			h.assertTrue(k.ends(".new_").size() == pieces && k.ends(".old_").size() == (limb ? 0 : 4), "every new piece on, every old plate off, part " + part);
+			String side = part == HulkbusterParts.LARM || part == HulkbusterParts.LLEG ? "_l." : "_r.";
 			for (float t = 0; t < k.length; t += 0.5f) {
-				h.assertTrue(k.play(t).stream().anyMatch(q -> q.shape().name().startsWith("bay")), "the box is there at " + t);
+				h.assertTrue(limb ? k.play(t).stream().noneMatch(q -> q.shape().name().contains(".new_") && !q.shape().name().contains(side))
+						: k.play(t).stream().anyMatch(q -> q.shape().name().startsWith("bay")), "the box is there, or the right limb's pieces, at " + t);
 			}
-			for (com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Placed q : k.play(com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOME)) {
+			for (com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Placed q : k.play(com.projecthero.mod.ironman.hulkbuster1.RepairTime.home(part))) {
 				float[] m = q.matrix();
 				h.assertTrue(!q.shape().name().contains(".new_") || Math.abs(m[3]) + Math.abs(m[7]) + Math.abs(m[11]) + Math.abs(m[0] - 1) + Math.abs(m[5] - 1) < 0.05f, q.shape().name() + " is home");
 			}
 		}
-		h.succeed();
-	}
-
-	/** v0.18.11: a new limb docks whole inside the old time: lined up, twisted home, clank, fist / stamp, all before the pod is done. */
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void aNewLimbTwistsHomeAndIsStillWhenThePodIsDone(GameTestHelper h) {
-		for (int part = 0; part < HulkbusterParts.COUNT; part++) {
-			boolean limb = part >= HulkbusterParts.LARM;
-			h.assertTrue(HulkbusterCallSchedule.limb(part) == limb, "limb " + part);
-			if (limb) {
-				h.assertTrue(HulkbusterCallSchedule.partDone(part) - HulkbusterPlateSchedule.PART_LAUNCH >= HulkbusterCallSchedule.FIST_END, "the fist is done before the dock, part " + part);
-			}
-		}
-		float away = HulkbusterCallSchedule.limbAway(0), turn = HulkbusterCallSchedule.limbTurn(0);
-		for (float t = 0; t <= 60; t += 0.25f) {
-			float a = HulkbusterCallSchedule.limbAway(t), r = HulkbusterCallSchedule.limbTurn(t);
-			h.assertTrue(a <= away + 1e-4 && r <= turn + 1e-3 && away - a < 0.1f && turn - r < 8f, "it closes in without a jump at " + t);
-			away = a;
-			turn = r;
-			if (t >= HulkbusterCallSchedule.LIMB_LOCK) {
-				h.assertTrue(a == 0f && r < 1e-3, "home from the clank on, " + t);
-			} else {
-				h.assertTrue(HulkbusterCallSchedule.fist(t) == 0f && HulkbusterCallSchedule.forearmUp(t) == 0f && HulkbusterCallSchedule.legUp(t) == 0f, "nothing moves before it is on, " + t);
-			}
-		}
-		h.assertTrue(HulkbusterCallSchedule.fist(HulkbusterCallSchedule.FIST_SHUT) > 0.99f && HulkbusterCallSchedule.fist(HulkbusterCallSchedule.FIST_END) < 0.01f, "clenched, then open");
-		h.assertTrue(HulkbusterCallSchedule.legUp(HulkbusterCallSchedule.STAMP_LIFT) > 0.99f && HulkbusterCallSchedule.legUp(HulkbusterCallSchedule.STAMP) < 0.01f, "lifted, then stamped");
 		h.succeed();
 	}
 
@@ -736,16 +666,6 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		for (int i = 0; i < 20; i++) {
 			h.assertTrue(HulkbusterParts.randomDestroyed(p) == HulkbusterParts.LLEG, "the lost leg first");
 		}
-		// a replacement arm brings both of its call pieces (shoulder, then gauntlet); nothing of the other limbs
-		int mine = 0;
-		for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.size(); k++) {
-			int l = com.projecthero.mod.ironman.HulkbusterCallSchedule.partLaunch(k, HulkbusterParts.RARM);
-			boolean arm = com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.get(k).part() == HulkbusterParts.RARM;
-			h.assertTrue(arm ? l >= HulkbusterPlateSchedule.PART_LAUNCH : l == -1, "call piece " + k + " in the arm replacement: " + arm);
-			mine += arm ? 1 : 0;
-		}
-		h.assertTrue(mine >= 2 && com.projecthero.mod.ironman.HulkbusterCallSchedule.partDone(HulkbusterParts.RARM) > HulkbusterPlateSchedule.PART_LAUNCH,
-				"the whole arm builds on");
 		leave(h, p);
 		h.succeed();
 	}
