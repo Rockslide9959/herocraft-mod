@@ -124,8 +124,8 @@ public final class SuitMenuOrders {
 	public static boolean one(ServerPlayer p, String suitId, boolean comes) {
 		SuitStatusPayload.Row r = SuitStatus.row(p, suitId);
 		String why = r == null ? "unknown" : comes ? r.why() : r.home();
-		if (SuitSummon.NOTHING.equals(why)) {
-			return false; // (no button)
+		if (SuitSummon.NOTHING.equals(why) || SuitSummon.unsaid(why)) {
+			return false; // (no button, or a card that is only darker)
 		}
 		if (!why.isEmpty()) {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu.cant", EraThreeCall.name(suitId),

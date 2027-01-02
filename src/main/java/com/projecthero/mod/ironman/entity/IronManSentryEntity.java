@@ -4239,6 +4239,8 @@ public class IronManSentryEntity extends Entity {
 	/** Its owner called it back (not: let go, worn out, stepped out of), and since when it has been waiting for its place to be there. */
 	private boolean called;
 	private int calledFor;
+	/** v0.18.12 (user): off whoever has it, and straight home to a platform. */
+	private boolean homeAfter;
 
 	/** The squad mate (or the dog, {@link #pet}) this suit was sent to, where it stood before, and how far along it is. */
 	private UUID lentTo;
@@ -4295,6 +4297,27 @@ public class IronManSentryEntity extends Entity {
 	private void guestIn(ServerPlayer friend) {
 		guest = null; // (before the phase changes)
 		STEPPING.remove(friend.getUUID());
+		roundThem(friend);
+		SentryGuests.tellBoth(friend, this);
+	}
+
+	/** v0.18.12 (user): the living Mk XVIII has flowed onto a squad mate of {@code owner}'s ({@code EndoSymSuit}): while they have it, it is a lent suit like any other. */
+	public static IronManSentryEntity flowedOnto(ServerPlayer owner, ServerPlayer mate, String suitId, List<ItemStack> pieces) {
+		ItemStack chest = pieces.stream().filter(st -> st.getItem() instanceof ArmorItem a && a.getType() == ArmorItem.Type.CHESTPLATE).findFirst().orElse(pieces.get(0));
+		float energy = IronManEnergy.stackEnergy(chest, suitId);
+		IronManSentryEntity s = standInCrate(mate.serverLevel(), owner.getUUID(), suitId, pieces, mate.position(), mate.getYRot(), IronManEnergy.stackIntegrity(chest, suitId));
+		s.crated = false;
+		s.setEnergy(energy);
+		s.reactor = energy;
+		s.roundThem(mate);
+		s.recordPosition(mate.serverLevel());
+		SentryLend.say(mate, ChatFormatting.AQUA, "in_done", SentryLend.who(owner), SentryLend.name(s), Component.keybind("key.sneak"));
+		SentryLend.say(owner, ChatFormatting.AQUA, "on_them", SentryLend.name(s), SentryLend.who(mate));
+		return s;
+	}
+
+	private void roundThem(ServerPlayer friend) {
+		homeAfter = false;
 		lentTo = friend.getUUID();
 		lentFlight = new LentFlight(this);
 		pet = null;
@@ -4316,7 +4339,6 @@ public class IronManSentryEntity extends Entity {
 		setNoGravity(true);
 		getEntityData().set(BUSY, true);
 		shutRound(friend);
-		SentryGuests.tellBoth(friend, this);
 	}
 
 	/** v0.18.12: did whoever has it get in by themselves? */
@@ -4375,6 +4397,7 @@ public class IronManSentryEntity extends Entity {
 	private void sendOff(LivingEntity who) {
 		picked = false;
 		guestDuty = null;
+		homeAfter = false;
 		target = null;
 		command = null;
 		returning = false;
@@ -4490,7 +4513,60 @@ public class IronManSentryEntity extends Entity {
 	void callBack() {
 		called = true;
 		lendRecall = false;
+		homeAfter = false;
 		endLend();
+	}
+
+	/**
+	 * v0.18.12 (user: "it couldnt be sent home straight off them, i first had to put the suit back into sentry mode"): off whoever has it, as when it
+	 * is called back (in the air it sets them down first), and from there home to a platform.
+	 */
+	public void homeOffThem() {
+		if (phase != PHASE_LEND) {
+			return;
+		}
+		lendRecall = false;
+		if (lendStage == LEND_BACK) {
+			homeNow(Math.max(0, SentryPlates.CLOSE_TICKS + 2 - phaseTicks));
+			return;
+		}
+		homeAfter = true;
+		if (lendStage != LEND_PARTS_BACK) { // (that one goes as soon as it is whole)
+			called = true;
+			endLend();
+		}
+	}
+
+	/** Free of everybody: home it flies, in {@code wait} ticks. No platform in this dimension: to one of its owner's in another. False = it can't (a line says so). */
+	private boolean homeNow(int wait) {
+		ServerLevel level = (ServerLevel) level();
+		net.minecraft.core.GlobalPos dock = powered() ? SentrySendHome.anyDock(level, ownerId, suitId(), this, blockPosition(), getUUID()) : null;
+		if (dock == null) {
+			ServerPlayer mine = SentryGuests.owner(this);
+			if (mine != null) {
+				SentrySendHome.tell(mine, !powered() ? integrity() <= 0f ? "wrecked" : "no_charge" : "no_platform", suitId());
+			}
+			return false;
+		}
+		lendHome = null;
+		guestDuty = null;
+		setNoGravity(false);
+		setPhase(PHASE_IDLE);
+		if (dock.dimension() == level.dimension()) {
+			if (flyHome(dock.pos())) {
+				phaseTicks -= wait;
+			}
+			return true;
+		}
+		ServerLevel there = level.getServer().getLevel(dock.dimension());
+		if (com.projecthero.mod.ironman.suit.IronManChunkTickets.loadPlatform(there, dock.pos()) == null || !SentrySendHome.takes(there, dock.pos(), ownerId, suitId())) {
+			return true; // (gone since it was noted down: it stands guard here)
+		}
+		level.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.4, getZ(), 14, 0.3, 0.2, 0.3, 0.05);
+		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.2f);
+		com.projecthero.mod.ironman.suit.IronManPlatformReturn.depositNow(level.getServer(), ownerId, dock, homeStacks());
+		finish();
+		return true;
 	}
 
 	/** Its owner, if they are in this world. */
@@ -4509,7 +4585,7 @@ public class IronManSentryEntity extends Entity {
 	boolean partsBack(LivingEntity who) {
 		ServerLevel level = (ServerLevel) level();
 		ServerPlayer owner = owner(level);
-		if (!called || lendStage != LEND_WORN || !powered() || !LentParts.apply(owner, this)) {
+		if (!called || homeAfter || lendStage != LEND_WORN || !powered() || !LentParts.apply(owner, this)) {
 			return false;
 		}
 		if (lendRecall) {
@@ -4657,6 +4733,7 @@ public class IronManSentryEntity extends Entity {
 		if (phase != PHASE_LEND) {
 			return;
 		}
+		homeAfter = false;
 		wake();
 		if (lendStage == LEND_BACK) {
 			lendRecall = true;
@@ -4690,6 +4767,10 @@ public class IronManSentryEntity extends Entity {
 				lentFlight.land(friend);
 				return; // tickLend opens it once they stand
 			}
+			if (com.projecthero.mod.ironman.endosym.EndoSymSuit.takesBack(this)) {
+				lendDone(); // v0.18.12: the living suit never opens, it flows off them
+				return;
+			}
 			if (partsBack(friend)) {
 				return;
 			}
@@ -4711,6 +4792,10 @@ public class IronManSentryEntity extends Entity {
 
 	/** Nobody in it any more: close, and on guard near them. */
 	void lendDone() {
+		Entity had = lentTo == null ? null : ((ServerLevel) level()).getEntity(lentTo); // v0.18.12
+		boolean home = homeAfter;
+		int shut = lendStage == LEND_OPEN || lendStage == LEND_CLOSE ? SentryPlates.CLOSE_TICKS + 2 : 0;
+		homeAfter = false;
 		if (lendStage == LEND_SHED) {
 			STEPPING.remove(ownerId);
 		}
@@ -4749,6 +4834,12 @@ public class IronManSentryEntity extends Entity {
 		if (onDog && !level().noCollision(this)) { // it was in the dog, not beside it
 			setPos(getX(), getY() + 0.05, getZ());
 		}
+		if (com.projecthero.mod.ironman.endosym.EndoSymSuit.backFrom(this, had, lendHome != null ? lendHome : position(), lendRecall, home)) {
+			return; // v0.18.12: it lives again
+		}
+		if (home && !lendRecall && homeNow(shut)) {
+			return;
+		}
 		if (lendRecall) {
 			standReady();
 		} else if (powered()) {
@@ -4780,6 +4871,12 @@ public class IronManSentryEntity extends Entity {
 			recordPosition((ServerLevel) level());
 			if (dock != null && flyHome(dock)) {
 				phaseTicks -= LentParts.LINGER + 4; // (its last plates are still going on, on every screen)
+			}
+		}
+		if (homeAfter) { // v0.18.12: sent home while its parts were on their way back
+			homeAfter = false;
+			if (!call) {
+				homeNow(LentParts.LINGER + 4);
 			}
 		}
 		if (call && owner((ServerLevel) level()) != null) {
@@ -5038,6 +5135,7 @@ public class IronManSentryEntity extends Entity {
 				// in the air sneak flies down; still held at touchdown it means nothing until it has been let go
 				lendSneak = !friend.isShiftKeyDown() ? 0 : !grounded || lendSneak < 0 ? -1 : lendSneak + 1;
 				if (called || integrity <= 0f || lendSneak >= SentryLend.LEAVE_TICKS || !SentryLend.fits(friend) || lentFlight.landing()
+						|| com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT.equals(suitId()) && com.projecthero.mod.ironman.extremis.Extremis.has(friend) // v0.18.12: never in one body with it
 						|| tickCount % 20 == 0 && !com.projecthero.mod.squad.Squads.areAllies(owner, friend)) {
 					endLend();
 				}

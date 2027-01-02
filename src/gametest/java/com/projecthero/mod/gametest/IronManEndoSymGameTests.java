@@ -201,6 +201,124 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		});
 	}
 
+	// ------------------------------------------------------------------ v0.18.12 (user): platforms and squad mates
+
+	private static com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity platform(GameTestHelper h, ServerPlayer p, boolean full) {
+		BlockPos at = new BlockPos(6, 2, 6);
+		h.setBlock(at, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+		var rack = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+		rack.bindTo(p.getUUID());
+		if (full) {
+			for (ItemStack s : pieces()) {
+				IronManEnergy.stampStack(s, IronManEnergy.capacity(SUIT), IronManEnergy.maxIntegrity(SUIT));
+				h.assertTrue(rack.store(s), "racked");
+			}
+		}
+		return rack;
+	}
+
+	private static com.projecthero.mod.network.SuitStatusPayload.Row card(ServerPlayer p) {
+		return com.projecthero.mod.ironman.suit.SuitStatus.row(p, SUIT);
+	}
+
+	private static boolean order(ServerPlayer p, boolean comes) {
+		return com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, SUIT, comes);
+	}
+
+	/** Worn or standing, the menu sends it home: really racked, once, with what it had. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600, batch = "endo_sym_home")
+	public void theMenuSendsItHome(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		IronManEnergy.setIntegrity(p, SUIT, 900f);
+		var rack = platform(h, p, false);
+		h.assertTrue("".equals(card(p).home()) && order(p, false), "home from the menu: " + card(p));
+		h.onEachTick(() -> p.setOnGround(true));
+		h.succeedWhen(() -> {
+			h.assertTrue(rack.isFull() && SUIT.equals(rack.storedSuitId()), "on its platform");
+			h.assertTrue(EndoSymSuit.home(p) == null && EndoSymSuit.body(p) == null && !IronManArmor.wearingAnyIronMan(p), "and only there");
+			h.assertTrue(rack.suitIntegrity() >= 895f, "with what it had: " + rack.suitIntegrity());
+			h.assertTrue("have_one".equals(EndoSymItem.refusal(p)), "still theirs: no second one");
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
+	private static void offItsPlatform(GameTestHelper h, boolean away) {
+		ServerPlayer p = tony(h);
+		var rack = platform(h, p, true);
+		if (away) {
+			p.teleportTo(h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 120, 0.5, 0f, 0f);
+			p.getAbilities().flying = true;
+		}
+		boolean[] called = { false };
+		h.succeedWhen(() -> {
+			if (!called[0]) {
+				h.assertTrue(h.getTick() > 25, "the platform has told where it is");
+				h.assertTrue(card(p).why().isEmpty(), "no gear, and it can come: " + card(p));
+				h.assertTrue(order(p, true) && rack.isEmptyPlatform(), "off it goes");
+				called[0] = true;
+			}
+			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "on them: home " + EndoSymSuit.home(p) + ", body " + EndoSymSuit.body(p));
+			h.assertTrue(EndoSymSuit.home(p) == null && rack.isEmptyPlatform(), "and only on them");
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600, batch = "endo_sym_rack")
+	public void itComesOffItsPlatformWithNoGear(GameTestHelper h) {
+		offItsPlatform(h, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900, batch = "endo_sym_far")
+	public void itComesFromAnotherDimension(GameTestHelper h) {
+		offItsPlatform(h, true);
+	}
+
+	/** To a squad mate, but never to one with Extremis; round them it is a lent suit; then home straight off them. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200, batch = "endo_sym_mate")
+	public void itGoesToASquadMateAndHomeOffThem(GameTestHelper h) {
+		ServerPlayer p = suited(h);
+		IronManEnergy.setIntegrity(p, SUIT, 900f);
+		ServerPlayer mate = h.makeMockServerPlayerInLevel();
+		mate.setGameMode(GameType.SURVIVAL);
+		mate.getInventory().clearContent();
+		net.minecraft.world.phys.Vec3 at = h.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 2, 5.5));
+		mate.moveTo(at.x, at.y, at.z, 0f, 0f);
+		mate.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+		BlackPantherGameTests.noSpawnProtection(mate);
+		var squads = com.projecthero.mod.squad.SquadManager.get(h.getLevel().getServer());
+		var squad = squads.create("endo" + p.getUUID().toString().substring(0, 8), p.getUUID());
+		squads.addMember(squad, mate.getUUID());
+		Extremis.give(mate);
+		h.assertTrue("extremis".equals(com.projecthero.mod.ironman.suit.SuitSendTo.mates(p, card(p)).stream().filter(m -> m.id().equals(mate.getUUID())).findFirst().orElseThrow().why()), "the list says so");
+		h.assertFalse(com.projecthero.mod.ironman.suit.SuitSendTo.send(p, SUIT, mate.getUUID()), "not to somebody with Extremis");
+		h.assertTrue(Extremis.has(mate) && IronManArmor.wearingFullSuit(p, SUIT), "who keeps it");
+		Extremis.remove(mate);
+		h.assertTrue(com.projecthero.mod.ironman.suit.SuitSendTo.send(p, SUIT, mate.getUUID()), "off it goes");
+		var rack = platform(h, p, false);
+		int[] step = { 0 };
+		h.onEachTick(() -> {
+			p.setOnGround(true);
+			mate.setOnGround(true);
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(mate.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE), "their own armour stays");
+			if (step[0] == 0) {
+				var s = com.projecthero.mod.ironman.entity.SentryLend.wornBy(mate);
+				h.assertTrue(s != null && SUIT.equals(s.suitId()) && s.pieceCount() == 4, "round them");
+				h.assertTrue(s.integrity() >= 895f && EndoSymSuit.home(p) == null && !IronManArmor.wearingAnyIronMan(p), "one suit, with what it had: " + s.integrity());
+				h.assertTrue(card(p).state() == com.projecthero.mod.ironman.suit.SuitStatus.State.LENT.ordinal(), "the card says who: " + card(p));
+				h.assertTrue("".equals(card(p).home()) && order(p, false), "and home it goes: " + card(p));
+				step[0] = 1;
+			}
+			h.assertTrue(com.projecthero.mod.ironman.entity.SentryLend.sentTo(mate) == null, "off them");
+			h.assertTrue(rack.isFull() && SUIT.equals(rack.storedSuitId()) && rack.suitIntegrity() >= 895f, "on its platform");
+			h.assertTrue(EndoSymSuit.home(p) == null && com.projecthero.mod.ironman.suit.SuitSendTo.lent(p, SUIT) == null, "and only there");
+			squads.disband(squad);
+			h.getLevel().getServer().getPlayerList().remove(mate);
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
 	/** It takes hold of the side it comes from. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void itTakesHoldOfTheSideItComesFrom(GameTestHelper h) {

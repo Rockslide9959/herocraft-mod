@@ -26,6 +26,10 @@ public final class NaniteView {
 		if (!EraFour.nano(suitId)) {
 			return Nanites.WHOLE;
 		}
+		if (wearer != null && wearer == com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent) { // v0.18.12: somebody else's round them: what is left of that one
+			float left = com.projecthero.mod.client.ironman.IronManBattleDamage.renderingIntegrity;
+			return Float.isNaN(left) ? Nanites.WHOLE : Nanites.stage(left, left);
+		}
 		if (wearer instanceof Player p) {
 			return Nanites.stage(p.getAttached(ModAttachments.TONY_STARK_STATE), suitId);
 		}

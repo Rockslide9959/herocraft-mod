@@ -147,6 +147,7 @@ public final class SentrySendHome {
 	private static Set<BlockPos> taken(ServerLevel level, UUID but) {
 		Set<BlockPos> out = new HashSet<>(com.projecthero.mod.ironman.extremis.SuitSpots.get(level.getServer()).docks(level));
 		out.addAll(com.projecthero.mod.ironman.extremis.EveryMark.docks());
+		out.addAll(com.projecthero.mod.ironman.endosym.EndoSymSuit.docks(level));
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(level.getServer()).homebound()) {
 			if (e.dimension() == level.dimension() && !e.sentry().equals(but)) {
 				e.dock().ifPresent(out::add);
@@ -191,6 +192,21 @@ public final class SentrySendHome {
 			}
 		}
 		return best == null ? null : best.blockPos();
+	}
+
+	/** v0.18.12: {@link #dock} in the suit's own dimension, else a platform bound to its owner in another one; null = none anywhere. {@code s} may be null. */
+	public static GlobalPos anyDock(ServerLevel first, UUID owner, String suitId, IronManSentryEntity s, BlockPos near, UUID sentry) {
+		BlockPos here = dock(first, owner, suitId, s, near, sentry);
+		if (here != null) {
+			return GlobalPos.of(first.dimension(), here);
+		}
+		for (ServerLevel level : first.getServer().getAllLevels()) {
+			BlockPos there = level == first ? null : dock(level, owner, suitId, null, near, sentry);
+			if (there != null && StarkPlatformRegistry.get(level).at(level, there).filter(e -> e.ownedBy(owner)).isPresent()) {
+				return GlobalPos.of(level.dimension(), there);
+			}
+		}
+		return null;
 	}
 
 	/** The nearest platform to {@code near} with room, for a suit that is no sentry. */
@@ -302,7 +318,7 @@ public final class SentrySendHome {
 		return false;
 	}
 
-	static void say(ServerPlayer p, ChatFormatting colour, String key, String suitId) {
+	public static void say(ServerPlayer p, ChatFormatting colour, String key, String suitId) {
 		SAID.put(p.getUUID(), key);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.send_home." + key, EraThreeCall.name(suitId)).withStyle(colour), true);
 	}

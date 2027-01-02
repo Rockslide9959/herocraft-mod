@@ -58,7 +58,7 @@ public final class SuitSendTo {
 		String id = r.suitId();
 		State st = State.of(r.state());
 		if (EndoSymSuit.SUIT.equals(id)) {
-			return "send_living";
+			return EndoSymSuit.cantSend(p, r); // v0.18.12 (user)
 		}
 		if (!SentrySend.kind(id)) {
 			IronManSuit suit = IronManSuits.byId(id);
@@ -150,13 +150,19 @@ public final class SuitSendTo {
 		BlockPos from = from(p, r);
 		List<Mate> out = new ArrayList<>();
 		Set<UUID> seen = new LinkedHashSet<>();
+		boolean living = EndoSymSuit.SUIT.equals(r.suitId());
 		List<LivingEntity> all = new ArrayList<>(online(p));
-		all.addAll(SentrySend.pets(p));
+		if (!living) { // (that one only takes hold of people)
+			all.addAll(SentrySend.pets(p));
+		}
 		for (LivingEntity who : all) {
 			seen.add(who.getUUID());
 			String why = cantGet(p, who);
 			boolean here = who.level() == p.level();
-			if (why == null && from != null && State.of(r.state()) != State.WORN && r.charge() >= 0 && r.charge() < 100f * cost(from, who)) {
+			if (why == null && living && who instanceof ServerPlayer mate && Extremis.has(mate)) {
+				why = "extremis"; // wearing it would drive that out of them: nobody loses it to somebody else's click
+			}
+			if (why == null && !living && from != null && State.of(r.state()) != State.WORN && r.charge() >= 0 && r.charge() < 100f * cost(from, who)) {
 				why = "far";
 			}
 			out.add(new Mate(who.getUUID(), com.projecthero.mod.ironman.entity.SentryLend.who(who).getString(), !(who instanceof ServerPlayer), here ? (int) who.distanceTo(p) : -1, why == null ? "" : why));
@@ -205,7 +211,7 @@ public final class SuitSendTo {
 	// ------------------------------------------------------------------ who has it
 
 	/** {@code suitId} at somebody's or on its way there or back, in whatever dimension; null = nobody has it. */
-	private static IronManSentryEntity lent(ServerPlayer p, String suitId) {
+	public static IronManSentryEntity lent(ServerPlayer p, String suitId) {
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
 			ServerLevel level = p.server.getLevel(e.dimension());
 			if (e.suitId().equals(suitId) && level != null && level.getEntity(e.sentry()) instanceof IronManSentryEntity s && !s.isRemoved()
@@ -218,6 +224,9 @@ public final class SuitSendTo {
 
 	/** For its card: {@code >name} = on its way to them, {@code name} = with them, "" = nobody has it (or it is flying back). */
 	static String holder(ServerPlayer p, String suitId) {
+		if (EndoSymSuit.SUIT.equals(suitId) && EndoSymSuit.goingTo(p) != null) {
+			return ">" + Squads.nameOf(p.server, EndoSymSuit.goingTo(p));
+		}
 		IronManSentryEntity s = lent(p, suitId);
 		UUID id = s == null ? null : s.holder();
 		if (id == null) {
@@ -230,9 +239,33 @@ public final class SuitSendTo {
 	/** The menu's Call back: off whoever has it, as with Shift + H, wherever its owner is. */
 	public static boolean callBack(ServerPlayer p, String suitId) {
 		IronManSentryEntity s = lent(p, suitId);
+		if (EndoSymSuit.SUIT.equals(suitId) && EndoSymSuit.stopGiving(p)) {
+			return true;
+		}
 		if (s == null || !SentryLend.callBack(p, s)) {
 			return SuitErrands.no(p, "not_lent", suitId);
 		}
+		return true;
+	}
+
+	/** v0.18.12 (user): why a suit somebody has can't go home straight off them; null = it can. */
+	static String cantSendHome(ServerPlayer p, String suitId) {
+		IronManSentryEntity s = lent(p, suitId);
+		if (s == null) {
+			return SuitSummon.NOTHING;
+		}
+		return s.integrity() <= 0f ? "wrecked" : s.reactorCharge() <= 0f && !EndoSymSuit.SUIT.equals(suitId) ? "low_charge"
+				: com.projecthero.mod.ironman.entity.SentrySendHome.anyDock((ServerLevel) s.level(), p.getUUID(), suitId, s, s.blockPosition(), s.getUUID()) == null ? "no_platform" : null;
+	}
+
+	/** v0.18.12 (user): off whoever has it, and home. */
+	static boolean sendHome(ServerPlayer p, String suitId) {
+		IronManSentryEntity s = lent(p, suitId);
+		if (s == null) {
+			return SuitErrands.no(p, "not_lent", suitId);
+		}
+		com.projecthero.mod.ironman.entity.SentrySendHome.say(p, ChatFormatting.AQUA, "going", suitId);
+		s.homeOffThem();
 		return true;
 	}
 
@@ -245,6 +278,9 @@ public final class SuitSendTo {
 		}
 		Row r = SuitStatus.row(p, suitId);
 		String why = r == null ? "unknown" : cantSend(p, r);
+		if (why != null && SuitSummon.unsaid(why)) {
+			return false;
+		}
 		if (why != null) {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu.cant", EraThreeCall.name(suitId),
 					Component.translatable("screen.projecthero.suit_call.why." + why)).withStyle(ChatFormatting.RED), true);
@@ -258,6 +294,9 @@ public final class SuitSendTo {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu.cant", mate.name(),
 					Component.translatable("screen.projecthero.suit_call.mate." + mate.why())).withStyle(ChatFormatting.RED), true);
 			return false;
+		}
+		if (EndoSymSuit.SUIT.equals(suitId)) {
+			return EndoSymSuit.give(p, r, to);
 		}
 		if (State.of(r.state()) == State.WORN) {
 			LivingEntity who = find(p, to);
