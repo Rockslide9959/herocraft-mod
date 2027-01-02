@@ -11,6 +11,7 @@ import java.util.Locale;
 
 import com.projecthero.mod.ironman.HulkbusterParts;
 import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.ability.IronManMark3;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.entity.IronManEntityTypes;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
@@ -144,7 +145,7 @@ public class IronManPetLookGameTests implements FabricGameTest {
 	/** Hulkbusters, the nanotech suits and the early ones: a line says no, and the suit stays on its wearer. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theRestStayOnTheirWearer(GameTestHelper h) {
-		for (String suit : List.of(HulkbusterParts.SUIT_ID, EraThree.HULKBUSTER, EraFour.BLEEDING_EDGE, EraFour.ENDO_SYM, EraFour.MODEL_PRIME, EraFour.GODKILLER, "mark_1", "mark_3")) {
+		for (String suit : List.of(HulkbusterParts.SUIT_ID, EraThree.HULKBUSTER, EraFour.BLEEDING_EDGE, EraFour.ENDO_SYM, EraFour.MODEL_PRIME, EraFour.GODKILLER, "mark_1", IronManMark3.SUIT_ID)) {
 			ServerPlayer owner = suited(h, suit);
 			Wolf dog = dog(h, owner);
 			String worn = IronManArmor.wornSuitId(owner);
