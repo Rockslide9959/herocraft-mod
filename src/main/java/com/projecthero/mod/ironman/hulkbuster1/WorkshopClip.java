@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * v0.18.11 Hulkbuster I: its suit-up, exactly as the approved preview plays it -- the baked pieces, pod and clips
- * ({@code assets/projecthero/hulkbuster_1/workshop.bin}, written by {@code scratchpad/v01811/hb1/export.js}). Pure numbers (no client
+ * ({@code assets/projecthero/hulkbuster_1/workshop.bin}, written by {@code scratchpad/v01812/hb_classic/export_workshop.js}). Pure numbers (no client
  * classes), so the gametests can play it too.
  *
  * <p>Space: model pixels (1/16 block), y up, the suit faces -z and its right hand is at -x; the origin is the pilot's feet. Time: ticks.
@@ -20,11 +20,12 @@ public final class WorkshopClip {
 	/** The clips: on level ground, flying, hovering over ground the pod can't stand on, and the short one with no pod at all. */
 	public static final int GROUND = 0, AIR = 1, HOVER = 2, BARE = 3;
 	/** Shapeless tracks: where the pilot is, how their limbs are held, and where their eyes are. */
-	public static final String PILOT = "~pilot", HEAD = "~head", ARM_R = "~arm_r", ARM_L = "~arm_l", LEG_R = "~leg_r", LEG_L = "~leg_l", EYE = "~eye";
+	public static final String PILOT = "~pilot", HEAD = "~head", ARM_R = "~arm_r", ARM_L = "~arm_l", LEG_R = "~leg_r", LEG_L = "~leg_l", EYE = "~eye",
+			BODY = "~body";
 	/** The pod has its arms on the pilot after this and before that on the way back (clips with a pod). */
-	public static final float REACH = 27f;
+	public static final float REACH = 28.5f;
 
-	/** One face. {@code light}: 0 eyes, 1 reactor, 2 the pod's lamps. */
+	/** One face. {@code light}: 0 eyes, 1 the suit's other lights, 2 the pod's lamps, 3 always on, 4 nothing on it glows. */
 	public record Quad(boolean skin, boolean twoSided, int light, float[] pos, float[] normal, float[] uv) {
 	}
 
@@ -186,7 +187,7 @@ public final class WorkshopClip {
 		/** How bright light group {@code group} is (0..1). */
 		public float light(int group, float t) {
 			int n = lights.length / 3, i = net.minecraft.util.Mth.clamp((int) (t * 4f), 0, n - 1);
-			return group > 2 ? 1f : lights[i * 3 + group] / 100f;
+			return group > 2 ? group == 3 ? 1f : 0f : lights[i * 3 + group] / 100f;
 		}
 	}
 

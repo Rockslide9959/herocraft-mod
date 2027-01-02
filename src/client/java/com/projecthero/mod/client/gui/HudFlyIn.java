@@ -14,7 +14,10 @@ import com.projecthero.mod.client.ironman.MicroRepeaterClient;
 import com.projecthero.mod.client.ironman.extremis.ExtremisSuitUp;
 import com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView;
 import com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView;
+import com.projecthero.mod.client.ironman.nanite.NaniteView;
 import com.projecthero.mod.client.ironman.nano.NanoView;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManFaceplate;
 import com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.EraThree;
@@ -44,8 +47,9 @@ import org.joml.Matrix4f;
  * is always drawn by its own code in its own place. Nothing waits for it: all keys work from the first moment.
  *
  * <p>When: {@link #sense} arms it while no helmet is on (or a suit-up still has it dark, or another Mark's comes on), {@link #tick} starts it
- * when the helmet is shut and lit. H, a relog, a respawn and a change of dimension never do. The same suit on again within a minute runs it at
- * {@link #QUICK} times the speed.
+ * when the helmet is shut and lit. A relog, a respawn and a change of dimension never do. The same suit on again within a minute runs it at
+ * {@link #QUICK} times the speed, and so does a helmet that was only off, folded away, open or broken for a while (v0.18.12, user: "you should
+ * lose your iron man hud and entity glow when not wearing a helmet": {@link #up} is the one answer to that, for everything a helmet draws).
  */
 public final class HudFlyIn {
 	private enum Way {
@@ -65,6 +69,7 @@ public final class HudFlyIn {
 		KEY(2.2f, 0.4f, 0.08f, Way.POP),
 		PARTS(2.35f, 0.4f, 0f, Way.WIPE),
 		NOTES(2.4f, 0.35f, 0f, Way.WIPE),
+		SPOT(2.2f, 0.45f, 0.12f, Way.WIPE),
 		RETICLE(2.4f, 0.45f, 0f, Way.TURN),
 		PILL(2.45f, 0.3f, 0.06f, Way.WIPE),
 		SIDE(2.5f, 0.4f, 0f, Way.SLIDE),
@@ -92,6 +97,8 @@ public final class HudFlyIn {
 	/** The same suit on again within this many ticks: the whole thing this much faster. */
 	private static final int AGAIN = 1200;
 	private static final float QUICK = 2.6f;
+	/** Dark for no longer than this (the faceplate flicked open and shut): it is simply there again, nothing plays. */
+	private static final int FLICK = 40;
 	/** A new body in the world (login, respawn, another dimension): what it wears by then was on already. */
 	private static final int SETTLE = 40;
 	/** At most this long the HUD waits for a helmet to shut. */
@@ -104,6 +111,8 @@ public final class HudFlyIn {
 	private static int ticks;
 	private static LocalPlayer who;
 	private static String suit;
+	/** The suit whose display went off while the rest of it stayed on: coming back is always the quick one. */
+	private static String back;
 	private static boolean armed, film;
 	private static int settle, waited, under;
 	/** Ticks since it started, or -1. */
@@ -137,6 +146,17 @@ public final class HudFlyIn {
 				|| NanoView.visorOff(p);
 	}
 
+	/** Is the helmet all there, shut and awake? */
+	private static boolean lit(LocalPlayer p) {
+		return IronManFaceplate.displayUp(p) && !dark(p) && !NaniteView.visorOff(p) && IronManFoldingHelmetClient.sealed(p);
+	}
+
+	/** May the helmet draw anything at all: HUD, outlines, brackets? Not without one, and not before it has shut and the view is open again. */
+	public static boolean up(LocalPlayer p) {
+		sense(p);
+		return p != null && suit != null && !armed && lit(p) && !covers();
+	}
+
 	private static boolean hulkbuster(String id) {
 		return com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(id) || EraThree.HULKBUSTER.equals(id);
 	}
@@ -150,11 +170,18 @@ public final class HudFlyIn {
 			armed = false;
 			age = -1;
 			under = 0;
+			back = null;
 		}
 		if (p == null) {
 			return;
 		}
 		String id = helmet(p);
+		if (suit != null && !armed && (id == null || !IronManFaceplate.displayUp(p))) {
+			back = suit;
+		}
+		if (back != null && !IronManArmor.wearingAnyIronMan(p)) {
+			back = null;
+		}
 		if (id == null) {
 			armed = settle <= 0;
 			film = false;
@@ -163,7 +190,7 @@ public final class HudFlyIn {
 			armed = true;
 			film = StarkGantryFloorBlockEntity.visorDark(p);
 			age = -1;
-		} else if (!id.equals(suit) && settle <= 0) {
+		} else if ((!id.equals(suit) || !lit(p)) && settle <= 0) {
 			armed = true;
 			film = false;
 			age = -1;
@@ -194,24 +221,25 @@ public final class HudFlyIn {
 				armed = false;
 			}
 		}
-		if (!armed || suit == null || dark(p)) {
+		if (!armed || suit == null || !lit(p)) {
 			waited = 0;
 			return;
 		}
 		if (mc.screen instanceof AbstractContainerScreen<?>) {
 			return; // put on by hand: once the inventory is shut
 		}
-		boolean open = p.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
-		boolean shut = !open && IronManFoldingHelmetClient.sealed(p) && IronManAssemblyClient.lift(p, 1f) <= 0.02f && !MicroRepeaterClient.calling(p)
+		boolean open = IronManFaceplate.isOpen(p);
+		boolean shut = !open && IronManAssemblyClient.lift(p, 1f) <= 0.02f && !MicroRepeaterClient.calling(p)
 				&& IronManSentryClient.stepping(p) == null && !IronManSuitFx.of(p).building(0, p.level().getGameTime());
 		if (shut || ++waited > WAIT) {
 			armed = false;
 			waited = 0;
 			if (!open) {
-				age = 0;
+				Integer last = LIT.get(suit);
+				age = suit.equals(back) && last != null && ticks - last <= FLICK ? -1 : 0;
 				from = film ? DARK : 0f; // the film's own faceplate has shut over the eyes already
-				Integer lit = LIT.get(suit);
-				rate = lit != null && ticks - lit < AGAIN ? QUICK : 1f;
+				rate = suit.equals(back) || last != null && ticks - last < AGAIN ? QUICK : 1f;
+				back = null;
 			}
 			film = false;
 		}
@@ -221,6 +249,11 @@ public final class HudFlyIn {
 	public static boolean waiting(LocalPlayer p) {
 		sense(p);
 		return armed && suit != null;
+	}
+
+	/** The helmet is on and shows nothing: it has not lit up yet, or it is open, folded away or broken. */
+	static boolean off(LocalPlayer p) {
+		return waiting(p) || suit != null && !lit(p);
 	}
 
 	/** Off at once (a suit with nothing left, a stripped display). */

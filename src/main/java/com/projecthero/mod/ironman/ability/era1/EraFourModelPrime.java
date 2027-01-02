@@ -258,7 +258,7 @@ public final class EraFourModelPrime {
 		EraFourCommon.form(p, NaniteForm.ENERGY_BLADES, BLADES_NANITES, BLADES_TICKS, Vec3.ZERO);
 		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, BLADES_REACH, BLADES_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, BLADES_DAMAGE[step])) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, BLADES_DAMAGE[step])) {
 				EraOneMk34Access.shove(e, p.position(), step == 2 ? 1.0 : 0.15, step == 2 ? 0.3 : 0.05);
 				Vec3 c = EraOneMk34Access.centre(e);
 				p.serverLevel().sendParticles(LIGHT, c.x, c.y, c.z, 10, 0.3, 0.4, 0.3, 0);
@@ -314,7 +314,7 @@ public final class EraFourModelPrime {
 					Vec3 d = t.position().subtract(fit);
 					p.teleportTo(p.serverLevel(), fit.x, fit.y, fit.z, (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90.0), p.getXRot());
 				}
-				EraOneMk34Access.hit(p, t, STRIKE_DAMAGE);
+				EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, STRIKE_DAMAGE);
 				Vec3 c = EraOneMk34Access.centre(t);
 				level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 30, 0.3, 0.5, 0.3, 0.5);
 				EraOneMk34Access.sound(p, SoundEvents.PLAYER_ATTACK_CRIT, 1.0f, 0.7f);
@@ -322,7 +322,7 @@ public final class EraFourModelPrime {
 			default -> { // the big swing
 				EraFourCommon.form(p, NaniteForm.GREATSWORD, 0f, 16, Vec3.ZERO);
 				for (LivingEntity e : EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), 7.0, 70.0)) {
-					if (EraOneMk34Access.hit(p, e, STRIKE_DAMAGE)) {
+					if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, STRIKE_DAMAGE)) {
 						EraOneMk34Access.shove(e, p.position(), 1.4, 0.4);
 					}
 				}
@@ -408,7 +408,7 @@ public final class EraFourModelPrime {
 			Vec3 at = p.position();
 			EraOneMk34Access.launch(p, Vec3.ZERO);
 			for (LivingEntity e : EraOneMk34Access.around(p, at, HOOK_RADIUS)) {
-				if (EraOneMk34Access.hit(p, e, HOOK_DAMAGE)) {
+				if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, HOOK_DAMAGE)) {
 					EraOneMk34Access.shove(e, at, 1.0, 0.45);
 				}
 			}
@@ -455,7 +455,7 @@ public final class EraFourModelPrime {
 		EraFourCommon.form(p, NaniteForm.DISC, 0f, DISC_TICKS, c); // the shield itself, on its way
 		EraOneMk34Access.line(p.serverLevel(), from, c, LIGHT, 2);
 		EraOneMk34Access.ring(p.serverLevel(), c, 0.7, LIGHT, 14);
-		EraOneMk34Access.hit(p, e, THROW_DAMAGE);
+		EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, THROW_DAMAGE);
 		EraOneMk34Access.soundAt(p.serverLevel(), c, SoundEvents.SHIELD_BLOCK, 0.9f, 1.3f);
 		if (hit.size() >= THROW_TARGETS) {
 			return;

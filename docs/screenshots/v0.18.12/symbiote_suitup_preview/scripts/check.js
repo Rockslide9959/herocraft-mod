@@ -1,0 +1,6 @@
+// skin left showing once the eyes open, sudden jumps in goo height, and limbs that snap. Numbers only, no pictures.
+const HO=require('./host.js'),D=require('./draw.js'),S=require('./suit.js');for(const I of require('./ideas.js')){let lh=null,lp=null,out=[],worst=0,wt=0,wp=0,wpt=0,bare=0,tear=0;const first=new Float32Array(S.cells.length).fill(-1);
+ for(let i=0;i<=(I.len+.9)*60;i++){const t=i/60,q=I.pose(t),B=HO.bones(q),Q=new D.Quads();HO.body(Q,B,I,t);for(const v of Q.v.subarray(0,Q.n*12))if(!Number.isFinite(v)){tear++;break}
+  const n=S.cells.filter(c=>HO.H[c.k]==0).length;if(t>=I.Te)bare=Math.max(bare,n);for(const c of S.cells){if(HO.H[c.k]>0){if(first[c.k]<0)first[c.k]=t}else if(first[c.k]>=0&&t-first[c.k]>.1)out.push(c.k)}
+  if(lh){let d=0;for(let k=0;k<HO.H.length;k++)d+=Math.abs(HO.H[k]-lh[k]);d/=HO.H.length;if(d>worst){worst=d;wt=t}for(const p of ['ra','la','rl','ll','head','lean'])for(let a=0;a<3;a++){const e=Math.abs(q[p][a]-lp[p][a]);if(e>wp){wp=e;wpt=t+p}}}lh=HO.H.slice();lp=q}
+ console.log(I.name,'| bare cells after eyes open',bare,'| cells uncovered again',new Set(out).size,'| biggest mean height step',worst.toFixed(3),'at',wt.toFixed(2),'| biggest turn per frame',wp.toFixed(1),'deg at',wpt,'| broken frames',tear,'| length',I.len,'down',I.down)}

@@ -138,6 +138,11 @@ public final class UpgradeSuitClient {
 		return last == null ? 0f : Mth.clamp(1f - (now - last) / OFF, 0f, 1f);
 	}
 
+	/** How far over the suit being drawn on {@code wearer} he is (v0.18.12: also round a pilot). */
+	public static float over(@Nullable Entity wearer, float partial) {
+		return pilotProgress >= 0f ? pilotProgress : wearer instanceof Player ? progress(wearer, partial) : 0f;
+	}
+
 	/** Not drawn: he himself once he has poured into a worn suit (nor his name), and through his own eyes the head he sits in. */
 	public static boolean hides(Entity e) {
 		if (e instanceof Player up && UpgradeSuits.inside(up)) {
@@ -184,7 +189,7 @@ public final class UpgradeSuitClient {
 				return;
 			}
 			Entity wearer = armour.getCurrentEntity();
-			float on = pilotProgress >= 0f ? pilotProgress : wearer instanceof Player ? progress(wearer, partial) : 0f;
+			float on = over(wearer, partial);
 			ResourceLocation lamps = on <= 0f ? null : IronManSuitGlowLayer.glowmask(item.armorSetId());
 			if (lamps == null || pilotProgress < 0f && (wearer.isInvisible() || IronManSuitGlowLayer.building(wearer, armour.getCurrentSlot(), item.armorSetId(), partial))) {
 				return;

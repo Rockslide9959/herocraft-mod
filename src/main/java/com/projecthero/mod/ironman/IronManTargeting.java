@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.network.IronManLockPayload;
 
@@ -20,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.14.26: the Mark III's targeting system -- Max Steel style lock-on. While the helmet is on with the visor closed, it
- * locks the hostile nearest the crosshair (inside {@link #LOCK_CONE} degrees, in line of sight, within {@link #RANGE}
+ * locks the target ({@link IronManTargetFilter}) nearest the crosshair (inside {@link #LOCK_CONE} degrees, in line of sight, within {@link #RANGE}
  * blocks) and holds it out to {@link #KEEP_CONE}. Locked, the suit <b>auto-aims</b>: repulsor blasts and the Unibeam go
  * straight to the target, rockets fly at it and micro missiles home onto it. The wearer's client is told the lock
  * ({@link IronManLockPayload}) to draw the reticle and the target panel.
@@ -50,8 +49,7 @@ public final class IronManTargeting {
 
 	/** Every tick for an Iron Man wearer. */
 	public static void tick(ServerPlayer player, IronManSuit suit) {
-		boolean active = hasTargeting(suit) && IronManArmor.hasHelmet(player, suit.id())
-				&& !player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		boolean active = hasTargeting(suit) && IronManArmor.hasHelmet(player, suit.id()) && IronManFaceplate.displayUp(player);
 		if (!active) {
 			setLock(player, null);
 			return;
@@ -64,6 +62,10 @@ public final class IronManTargeting {
 		LivingEntity current = locked(player);
 		// v0.14.28: whatever is directly under the crosshair always wins -- no more being stuck on a neighbour in a group
 		LivingEntity direct = underCrosshair(player, eye, look);
+		if (direct != null && !IronManTargetFilter.picks(player, direct)) { // v0.18.12: aimed at by hand -- no lock, so the shot goes there
+			setLock(player, null);
+			return;
+		}
 		if (direct != null) {
 			if (direct != current) {
 				IronManSounds.play(player, IronManSounds.TARGET_LOCK, 0.6f, 1.0f);
@@ -71,16 +73,21 @@ public final class IronManTargeting {
 			setLock(player, direct);
 			return;
 		}
-		double currentAngle = current != null && current.distanceTo(player) <= RANGE && sees(player, current)
+		double range = range(player);
+		double currentAngle = current != null && current.distanceTo(player) <= range && sees(player, current)
 				? angleTo(eye, look, current) : Double.MAX_VALUE;
 		if (currentAngle > KEEP_CONE) {
+			current = null;
+			currentAngle = Double.MAX_VALUE;
+		}
+		if (current != null && !IronManTargetFilter.picks(player, current)) { // v0.18.12: the filter changed, or the fight is over
 			current = null;
 			currentAngle = Double.MAX_VALUE;
 		}
 		LivingEntity best = null;
 		double bestAngle = Double.MAX_VALUE;
 		double bestScore = Double.MAX_VALUE;
-		for (LivingEntity e : AbilityHelpers.hostilesAround(player, eye, RANGE)) {
+		for (LivingEntity e : IronManTargetFilter.around(player, eye, range)) {
 			if (!e.isAlive() || e.isInvisible() || e.isSpectator()) {
 				continue;
 			}
@@ -103,6 +110,11 @@ public final class IronManTargeting {
 			IronManSounds.play(player, IronManSounds.TARGET_LOCK, 0.6f, 1.0f);
 		}
 		setLock(player, best);
+	}
+
+	/** How far this helmet locks on: a damaged one less far (v0.18.12). */
+	public static double range(ServerPlayer player) {
+		return RANGE * PartDamage.sight(player);
 	}
 
 	/** The current lock, if it still lives. */
@@ -155,7 +167,7 @@ public final class IronManTargeting {
 
 	/** v0.14.28: the living, harmable-looking entity the crosshair ray actually hits first (blocks stop the ray). */
 	private static LivingEntity underCrosshair(ServerPlayer player, Vec3 eye, Vec3 look) {
-		Vec3 end = eye.add(look.scale(RANGE));
+		Vec3 end = eye.add(look.scale(range(player)));
 		net.minecraft.world.phys.BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER,
 				ClipContext.Fluid.NONE, player));
 		if (block.getType() != HitResult.Type.MISS) {

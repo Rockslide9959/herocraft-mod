@@ -3,7 +3,7 @@
 // front legs, legs on the hind ones. A skin pixel is always one whole texel; plates that are wider than the skin go on round the corner of it.
 'use strict';
 const fs = require('fs'), PNG = require('../../pnglib.js');
-const ARMOR = 'src/main/resources/assets/projecthero/textures/armor/', IDS = ['mark_2', 'mark_6', 'mark_vii', 'mark_9', 'mark_11', 'mark_12', 'mark_14', 'mark_15'];
+const ARMOR = 'src/main/resources/assets/projecthero/textures/armor/', IDS = ['mark_2', 'mark_6', 'mark_vii', 'mark_9', 'mark_11', 'mark_12', 'mark_14', 'mark_15', 'mark_16'];
 const lum = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, clamp = (q, a, b) => Math.max(a, Math.min(b, q));
 const wrap = (q, n) => { q = ((q % (2 * n)) + 2 * n) % (2 * n); return q < n ? q : 2 * n - 1 - q; }; // past the end: back the way it came
 
@@ -129,6 +129,7 @@ const CLEAN = {
 	mark_12: { main: '1a1e2a', trim: '384666', back: 'spine', shoulder: 'trim', haunch: 'trim', thigh: '' },
 	mark_14: { main: 'd3d9e3', trim: 'f59f1f', back: 'pair', shoulder: 'trim', haunch: 'trim', thigh: '' },
 	mark_15: { main: 'b82322', trim: 'd2b066', back: 'pair', shoulder: 'trim', haunch: 'trim', thigh: 'trim' },
+	mark_16: { main: '780c0a', trim: 'cfa552', back: '', shoulder: 'trim', haunch: '', thigh: '' }, // v0.18.12: the dark one, gold on its face and shoulders only, as on the suit
 };
 /** [light, mid, dark, line] of both colours, each the closest shade the skin really has. */
 function shades(K, s) {
@@ -180,6 +181,10 @@ function damage(id, tier) {
 	return (q, x, y) => { for (let l = q; l && l.at; l = l.low) { const X = l.at[0] * 2 + x, Y = l.at[1] * 2 + y, c = read(base, X, Y); if (c) return { c, g: read(glow, X, Y), hot: read(hot, X, Y) }; } return null; };
 }
 
+/** The side of a plate that shows the picture. */
+const MAIN = (body, b) => b.part === 'EMITTER' || b.part === 'HELMET' || b.bone === 'LEG' || b.part === 'COLLAR' || b.part === 'TAIL' ? null : b.part === 'FACE' ? b.name === 'face' ? 'front' : null : b.part === 'CHEST' ? body.reactorDown ? 'down' : 'front'
+		: b.part.startsWith('SHOULDER') || b.part.startsWith('FLANK') ? 'side' : b.name === 'rump' || b.name === 'rump_low' ? 'back' : b.name === 'front' ? 'front' : b.name === 'strap2' ? null : body.wings ? 'back' : 'up';
+
 /** tier 0: the clean suit; else twice as fine, with that tier's damage. */
 function paint(body, id, tier = 0, style = STYLE) {
 	const K = skin(id), n = tier ? 2 : 1, T = body.tex * n, hurt = tier ? damage(id, tier) : null, px = Buffer.alloc(T * T * 4), gl = Buffer.alloc(T * T * 4), { faces } = require('./paint.js');
@@ -190,10 +195,8 @@ function paint(body, id, tier = 0, style = STYLE) {
 		const k = vv < 900 ? ma / (mb + 1) : a.reduce((n, q, i) => n + (q - ma) * (b[i] - mb), 0) / vv, grey = ma - k * mb;
 		return k > 0.45 && k < 1.15 && grey < 60 && a.reduce((n, q, i) => n + Math.abs(q - k * b[i] - grey), 0) < 40 ? c => c.map(e => e * k + grey) : null;
 	};
-	const MAIN = b => b.part === 'EMITTER' || b.part === 'HELMET' || b.bone === 'LEG' || b.part === 'COLLAR' || b.part === 'TAIL' ? null : b.part === 'FACE' ? b.name === 'face' ? 'front' : null : b.part === 'CHEST' ? body.reactorDown ? 'down' : 'front'
-		: b.part.startsWith('SHOULDER') || b.part.startsWith('FLANK') ? 'side' : b.name === 'rump' || b.name === 'rump_low' ? 'back' : b.name === 'front' ? 'front' : b.name === 'strap2' ? null : body.wings ? 'back' : 'up';
 	for (const b of body.plates) {
-		const main = MAIN(b), { gw, gh, gd } = b;
+		const main = MAIN(body, b), { gw, gh, gd } = b;
 		for (const F of faces(b)) for (let j = 0; j < F.H; j++) for (let i = 0; i < F.W; i++) {
 			const { dir } = F, X = dir === 'side' ? F.left ? gw - 1 : 0 : i, Y = dir === 'up' ? 0 : dir === 'down' ? gh - 1 : j, Z = dir === 'up' || dir === 'down' ? j : dir === 'side' ? i : dir === 'front' ? 0 : gd - 1;
 			// the thickness of a plate: the pixels of its edge, a little darker
@@ -214,4 +217,30 @@ function paint(body, id, tier = 0, style = STYLE) {
 	}
 	return { T, px, gl };
 }
-module.exports = { IDS, skin, grid, paint };
+
+/**
+ * v0.18.12 the plan of a body's clean plates for a suit that nobody has painted a look for: not colours but where each comes from. The client's
+ * PetPlainPlates reads it and the suit's own skin. Alpha 255 always; blue = what it is: 200 a skin pixel, 210 one of the faceplate's (red, green = x, y on the
+ * head, body and limbs, not their outer layer), 100 main colour, 110 trim (red = which shade, 0..3), 50 a joint (red = which), 30 a lamp; plus 1 / 2 = a little darker / lighter.
+ */
+function plan(body) {
+	const like = 'mark_16', K = skin(like), T = body.tex, px = Buffer.alloc(T * T * 4), { faces } = require('./paint.js');
+	const H = Object.fromEntries(['helm', 'face', 'chest', 'reactor'].map(n => [n, body.plates.find(b => b.name === n)])), look = { back: 'pair', shoulder: 'trim', haunch: 'trim', thigh: 'trim' };
+	const tags = { main: [0, 1, 2, 3].map(i => [i, 0, 100]), trim: [0, 1, 2, 3].map(i => [i, 0, 110]) };
+	const inner = ([x, y]) => y < 8 && x >= 56 ? [x - 48, y + 8, 210] : y < 16 && x >= 32 ? [x - 32, y, 200] : y >= 32 && y < 48 ? [x, y - 16, 200] : y >= 48 && x < 16 ? [x + 16, y, 200] : y >= 48 && x >= 48 ? [x - 16, y, 200] : [x, y, 200];
+	for (const b of body.plates) for (const F of faces(b)) for (let j = 0; j < F.H; j++) for (let i = 0; i < F.W; i++) {
+		const { dir } = F, X = dir === 'side' ? F.left ? b.gw - 1 : 0 : i, Y = dir === 'up' ? 0 : dir === 'down' ? b.gh - 1 : j, Z = dir === 'up' || dir === 'down' ? j : dir === 'side' ? i : dir === 'front' ? 0 : b.gd - 1;
+		const main = MAIN(body, b), shown = !main || dir === main || body.eyesBeside && b.name === 'face' && dir === 'side' || dir === 'up' && b.name === 'shoulder';
+		let q = pick(K, body, H, b, shown ? dir : main, F.left, X, Y, Z), c;
+		if (q && q.g && b.part === 'COLLAR') q = null;
+		const drawn = q && q.at !== undefined && plate(tags, look, b, dir, X, Y, Z, body.wings);
+		if (drawn) c = drawn;
+		else if (!q) { const n = b.m === 'ribs' ? dir === 'side' && !body.wings ? Z : Y : -1; c = [n < 0 ? 1 : n % 2 ? 3 : 0, 0, 50]; }
+		else if (!q.at) c = [0, 0, 30];
+		else { c = inner(q.at); if (b.part === 'FACE' && q.at[1] < 16 && c[0] >= 8 && c[0] < 16 && c[1] >= 8) c[2] = 210; }
+		const [tx, ty] = F.at(i, j), o = (ty * T + tx) * 4, more = drawn ? 0 : !shown ? 1 : /^(spine|crest)/.test(b.name) ? 2 : 0;
+		px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2] + more; px[o + 3] = 255;
+	}
+	return { T, px };
+}
+module.exports = { IDS, skin, grid, paint, plan };

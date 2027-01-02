@@ -1,0 +1,2 @@
+# waits (up to $1 minutes) until no other Gradle build, dev client or game runs on this computer
+powershell -NoProfile -Command "\$end=(Get-Date).AddMinutes(${1:-9}); while((Get-Date) -lt \$end){ \$n=@(Get-CimInstance Win32_Process -Filter \"Name='java.exe' or Name='javaw.exe'\" | Where-Object { \$_.CommandLine -match 'gradle.appname=gradlew|fabric.dli.config|curseforge' }).Count + @(Get-Process 'Warframe*' -ErrorAction SilentlyContinue).Count; if(\$n -eq 0){'free'; exit 0}; Start-Sleep -Seconds 2 }; 'still busy'; exit 1"

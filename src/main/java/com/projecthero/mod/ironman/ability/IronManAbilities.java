@@ -797,14 +797,13 @@ public final class IronManAbilities {
 		// v0.14.26: with a Mark III lock, every micro missile homes onto the locked target
 		LivingEntity tsLock = com.projecthero.mod.ironman.IronManTargeting.locked(player);
 		if (!s.pendingMissileHoming && tsLock != null) {
-			missile.withHoming();
-			missile.withTarget(tsLock);
+			missile.withTarget(tsLock).withFilter();
 		}
 		if (s.pendingMissileHoming) {
 			// v0.14.21 round two: Homing Missiles -- fan out a little, then steer onto the locked target (or, if it
 			// is gone, the nearest hostile in flight)
 			net.minecraft.world.entity.Entity locked = s.pendingMissileTargetId >= 0 ? level.getEntity(s.pendingMissileTargetId) : null;
-			missile.withHoming();
+			missile.withHoming().withFilter();
 			if (locked instanceof LivingEntity le && le.isAlive()) {
 				missile.withTarget(le);
 			}
@@ -866,7 +865,7 @@ public final class IronManAbilities {
 	/**
 	 * What a Homing Missiles volley locks on to: the living thing the crosshair is directly on (if
 	 * {@link com.projecthero.mod.combat.HeroTargets#canHarm} allows hitting it -- an aimed shot), otherwise the
-	 * {@link com.projecthero.mod.combat.HeroTargets#isHostile hostile} closest to the crosshair inside a
+	 * target of the wearer's {@link com.projecthero.mod.ironman.IronManTargetFilter filter} closest to the crosshair inside a
 	 * {@link #HOMING_CONE_DEG} cone within {@link #HOMING_RANGE} blocks. Null if there is none.
 	 */
 	public static LivingEntity homingTarget(net.minecraft.world.entity.player.Player player) {
@@ -895,7 +894,7 @@ public final class IronManAbilities {
 		double cosCone = Math.cos(Math.toRadians(HOMING_CONE_DEG));
 		LivingEntity best = null;
 		double bestCos = cosCone;
-		for (LivingEntity e : com.projecthero.mod.combat.HeroTargets.hostiles(player.level(), player,
+		for (LivingEntity e : com.projecthero.mod.ironman.IronManTargetFilter.picks(player.level(), player,
 				com.projecthero.mod.combat.HeroTargets.around(eye, HOMING_RANGE))) {
 			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
 			double dist = to.length();

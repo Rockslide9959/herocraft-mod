@@ -27,9 +27,11 @@ public final class HulkbusterDisplay {
 	/** The racked Hulkbuster's scale on a Suit Platform: 3 blocks -> ~1.6, a head taller than the other racked suits. */
 	public static final float RACK_SCALE = 0.54f;
 	/** The body's height at scale 1 (blocks). */
-	public static final float HEIGHT = 3.0f;
+	public static final float HEIGHT = 3.1f;
+	/** Its width over the shoulders, arms down (blocks). */
+	private static final float WIDTH = 2.6f;
 	/** The middle of its head above the ground, and the head's width (blocks), from hulkbuster_body.geo.json. */
-	private static final float HEAD_UP = 42f / 16f, HEAD_WIDE = 13.1f / 16f;
+	private static final float HEAD_UP = 43.3f / 16f, HEAD_WIDE = 12.8f / 16f;
 
 	private static IronManSentryEntity stand;
 	/**
@@ -158,7 +160,7 @@ public final class HulkbusterDisplay {
 		if (mc.level == null) {
 			return;
 		}
-		float scale = (y1 - y0) * 0.9f / HEIGHT;
+		float scale = Math.min((y1 - y0) * 0.9f / HEIGHT, (x1 - x0) * 0.96f / WIDTH);
 		float cx = (x0 + x1) / 2f;
 		float cy = (y0 + y1) / 2f;
 		com.projecthero.mod.client.gui.HudDoll.draw(g, x0, y0, x1, y1, own -> body(mc, own, cx, cy, scale, yawDeg));

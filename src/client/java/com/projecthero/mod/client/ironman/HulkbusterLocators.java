@@ -32,12 +32,12 @@ public final class HulkbusterLocators {
 	 * follow the clips, the flight lean, bank and bob), no longer the {@code jet_back} locator at the bottom of the back plate (hip
 	 * height). Offsets from the chest pivot in model pixels (bedrock x: right = -x) and the push direction (down and back).
 	 */
-	static final float BACK_JET_X = 4.6f, BACK_JET_UP = 4.0f, BACK_JET_OUT = 4.4f;
+	static final float BACK_JET_X = 4.0f, BACK_JET_UP = 4.6f, BACK_JET_OUT = 7.7f;
 	static final float BACK_JET_DIR_DOWN = 1.0f, BACK_JET_DIR_BACK = 0.85f;
 	/** A capture this many ticks old is stale. */
 	public static final int FRESH_TICKS = 3;
 	/** The palm: this far down the hand bone from its wrist pivot (model px). */
-	private static final float PALM_DOWN = 3.4f;
+	private static final float PALM_DOWN = 6.0f;
 
 	/** Per entity id: the captured points (offsets from the entity's feet, world axes), the jet directions and when. */
 	private static final Map<Integer, Frame> FRAMES = new HashMap<>();
@@ -170,9 +170,9 @@ public final class HulkbusterLocators {
 		poseStack.popPose();
 		Vector3f p = new Vector3f();
 		// a little way into the limb / plate from the joint, and out to the front of the chest / head
-		float down = part == com.projecthero.mod.ironman.HulkbusterParts.HEAD ? -4f
+		float down = part == com.projecthero.mod.ironman.HulkbusterParts.HEAD ? 0f
 				: part == com.projecthero.mod.ironman.HulkbusterParts.TORSO ? -4f : 2f;
-		local.transformPosition(0f, -down / 16f, part <= com.projecthero.mod.ironman.HulkbusterParts.TORSO ? -4f / 16f : 0f, p);
+		local.transformPosition(0f, -down / 16f, part <= com.projecthero.mod.ironman.HulkbusterParts.TORSO ? -6f / 16f : 0f, p);
 		Vec3[] arr = PARTS.computeIfAbsent(entity.getId(), k -> new Vec3[com.projecthero.mod.ironman.HulkbusterParts.COUNT]);
 		arr[part] = new Vec3(p.x, p.y, p.z);
 		PARTS_TICK.put(entity.getId(), entity.level().getGameTime());

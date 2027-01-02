@@ -1,18 +1,23 @@
-# Mk XV Hulkbuster V2 (`hulkbuster_2`, v0.18.11)
+# Mk XV Hulkbuster V2 (`hulkbuster_2`, v0.18.11, new body v0.18.12)
 
 The last and biggest Sentry Age suit. It has its own id; `mark_8` (Hulkbuster I) is untouched. Held back by `ReleaseGate.SENTRY_AGE`.
 
-**Approved by the user (2026-12-25): the skin, the size and the suit-up. Don't change the look, order or timing without asking.**
+**Approved by the user (2027-01-01): the new body (their own design: hard plates, a dome head, a slightly shorter torso), both suit-ups, and repairs by the
+drone as before. Don't change the look, order or timing without asking.**
 
-- Skin: "Hulkbuster" by Duvain Feynorim, planetminecraft.com/skin/hulkbuster-4269320, used as it is.
-- Vanilla player proportions at scale 2 (3.75 blocks). The pilot keeps their own size and sits in the chest. No black under-suit.
+- The body is its own mesh, not a skin: 81 plates on 18 joints (wide shoulders, real knees, elbows and ankles). It is made in `scratchpad/v01812/hb2`.
+- A player's model at scale 2 drives it: every pose made for a player moves it, each joint turning about the suit's own joint (`HulkbusterBody.joints`).
+- About 3.55 blocks tall. The pilot keeps their own size and sits in the chest. No black under-suit.
+- The old skin texture (`hulkbuster_2.png`) is only left for what asks for an armour texture by name; the suit itself never draws it.
 - Unlocks after the whole Mk XIV. An AI Core in every piece, a Nether Star in the chest.
 
 ## Where things are
 
 | File | What |
 |---|---|
-| `ironman/hulkbuster2/HulkbusterClip` | Reads `assets/projecthero/hulkbuster_2/clips.json` + `mesh.json` (made by `scratchpad/v01811/hb2`) |
+| `ironman/hulkbuster2/HulkbusterMesh` | The body: `assets/projecthero/hulkbuster_2/mesh.json`, its sheets `textures/armor/hulkbuster_2_body*.png` (clean, three stages of damage, wrecked; each with its lights). Made by `scratchpad/v01812/hb2/export.js` |
+| `HulkbusterClip` | The two suit-ups, `ground.json` and `air.json`, from the same `export.js` |
+| `client/ironman/hulkbuster2/HulkbusterBody` | Draws it on a wearer, a standing suit, the Workbench, a figure in a menu, in first person; the folding helmet; how a standing suit opens |
 | `HulkbusterBuild`, `HulkbusterAssembly` | The synced running suit-up / suit-down; the server's side: room, facing, danger, hovering |
 | `HulkbusterPlates`, `HulkbusterSwap` | Integrity per part, what a lost part costs, Veronica's spares |
 | `HulkbusterCall` | What happens when a called suit arrives |
@@ -42,8 +47,8 @@ folded open.
 
 ## A part is changed (quick Shift+V)
 
-A repair pod with jointed arms does it; it hooks on to the suit and moves with it. Everything is baked by `scratchpad/v01811/hb2/repair.js`
-(`node repair.js bake`, `HB2_PART=head node repair.js bake`) and `limb.js` (`node limb.js bake`) into `assets/projecthero/hulkbuster_2/repair_*.json`,
+A repair pod with jointed arms does it; it hooks on to the suit and moves with it. Everything is baked by `scratchpad/v01812/hb2/repair.js`
+(`node repair.js bake`; it plays the first body's pod, arms and beats from `v01811/hb2/repair.js` and `limb.js`, 1.2 times the size, with the new plates) into `assets/projecthero/hulkbuster_2/repair_*.json`,
 read by `HulkbusterRepairClip` and drawn by `HulkbusterRepairView` (`HulkbusterRepairLayer` for everybody else, `HulkbusterSwapView.render` from inside).
 
 | Part | What happens | Time |
@@ -57,6 +62,10 @@ Nothing of the wearer is ever drawn. Dropped pieces lie where they fell until th
 a new arm coming in beside it, or the visor blinking for the helmet. A spare is used up only once the new part is on.
 
 ## Suit-up
+
+**Two films (v0.18.12).** On firm ground the boots land behind the pilot, the legs and back follow, an arm out of the back lifts them in, the rest closes, and it
+steps forward and stamps (`ground.json`). Everywhere else every part circles in round the pilot, back and rockets first, then legs, chest, arms and helmet
+(`air.json`); they hover meanwhile. `HulkbusterBuild.air` says which; `build.clip()` plays it. The last moments ease into the worn suit's live joints.
 
 10 seconds (200 ticks), 2.5 times as fast from the moment something attacks the wearer. The suit-down is the same film backwards, 1.5 times
 as fast. All four pieces are worn from the first tick and stay worn until the last one of the suit-down, so a log-out, a death or a portal
@@ -148,6 +157,8 @@ As the first Hulkbuster's (`HULKBUSTER_V0167.md`), with an Uplink of its own: `h
 - Neither Hulkbuster goes on over the other.
 
 ## Testing
+
+Run Gradle with `bash scratchpad/v01812/hb2/turn.sh <args>`: it waits for other sessions' builds and clients. Icons: `scratchpad/v01812/hb2/icons.js`.
 
 `node scratchpad/v01811/hb2/harness.js install`, `run/hb2film.flag` (see the head of `scratchpad/Hb2FilmHarness.v01811.java.txt`), `runClient`, `... remove`.
 Scenes: ground, air, water, low, tiny, stairs, rush, nether, kill, `moves/...`, `swap/<part>`, `parked`, `call/<blocks>[/fall|roof|again|die|nether]`.

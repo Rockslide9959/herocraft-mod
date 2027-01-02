@@ -190,12 +190,14 @@ final class IronManComicFx {
 
 	/** One hit of {@code damage} (lands even inside the target's hit cooldown -- a one-shot burst). */
 	static boolean hit(ServerPlayer p, LivingEntity e, float damage) {
-		return damage > 0f && AbilityHelpers.hurtBurst(p, e, damage * com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p));
+		float part = com.projecthero.mod.ironman.PartDamage.take(p); // v0.18.12 (user): a damaged arm or chest hits weaker
+		return damage > 0f && AbilityHelpers.hurtBurst(p, e, damage * part * com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p));
 	}
 
 	/** A fire hit (sets it burning for {@code fireTicks}). */
 	static boolean burn(ServerPlayer p, LivingEntity e, float damage, int fireTicks) {
-		boolean landed = damage <= 0f || AbilityHelpers.hurtBurst(p, e, AbilityHelpers.fire(p), damage * com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p));
+		float part = com.projecthero.mod.ironman.PartDamage.take(p);
+		boolean landed = damage <= 0f || AbilityHelpers.hurtBurst(p, e, AbilityHelpers.fire(p), damage * part * com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p));
 		if (fireTicks > 0 && HeroTargets.canHarm(p, e)) {
 			e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), fireTicks));
 		}
@@ -244,6 +246,7 @@ final class IronManComicFx {
 	 */
 	static List<LivingEntity> beam(ServerPlayer p, Vec3 from, Vec3 dir, double range, double width, boolean pierce, int kind,
 			float damage, double knock) {
+		damage *= com.projecthero.mod.ironman.PartDamage.take(p);
 		dir = dir.normalize();
 		double len = wallDistance(p, from, dir, range);
 		Vec3 end = from.add(dir.scale(len));
@@ -282,7 +285,7 @@ final class IronManComicFx {
 	// ------------------------------------------------------------------ missiles
 
 	static IronManMissileEntity missile(ServerPlayer p, Vec3 from, Vec3 dir, double speed, float direct, float splash, float radius) {
-		float boost = com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p);
+		float boost = com.projecthero.mod.ironman.ability.era1.EraFourHold.boost(p) * com.projecthero.mod.ironman.PartDamage.take(p);
 		IronManMissileEntity m = new IronManMissileEntity(p.level(), p, dir.normalize().scale(speed)).withDamage(direct * boost, splash * boost)
 				.withBlastRadius(radius);
 		m.setPos(from.x, from.y, from.z);
@@ -300,14 +303,14 @@ final class IronManComicFx {
 		return p.getEyePosition().add(0, 0.1 * s, 0).add(right.scale((i % 2 == 0 ? 0.45 : -0.45) * s));
 	}
 
-	/** Up to {@code n} hostiles in front of the wearer within {@code range}: the lock first, then nearest. */
+	/** Up to {@code n} targets (the wearer's filter) in front of the wearer within {@code range}: the lock first, then nearest. */
 	static List<LivingEntity> frontTargets(ServerPlayer p, double range, int n) {
 		List<LivingEntity> out = new ArrayList<>();
 		LivingEntity lock = IronManTargeting.lockedWithin(p, range);
 		if (lock != null) {
 			out.add(lock);
 		}
-		for (LivingEntity e : AbilityHelpers.hostilesAround(p, p.getEyePosition(), range)) {
+		for (LivingEntity e : com.projecthero.mod.ironman.IronManTargetFilter.around(p, p.getEyePosition(), range)) {
 			if (out.size() >= n) {
 				break;
 			}

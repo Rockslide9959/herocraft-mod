@@ -1,0 +1,6 @@
+// the bodies to stand next to: today's V2, the new V1 (classic), a player. Read from the game's files and from V1's preview kit (v1_kit, a copy)
+const path=require('path');process.env.PH_ROOT=process.env.PH_ROOT||path.join(__dirname,'../../../../../.claude/worktrees/hulkbuster-v2-preview-78a4ff');
+const O=require('./v1_kit/others.js'),R=require('./v1_kit/render.js'),P=require('./v1_kit/poses.js'),K=require('./kit.js');
+const conv=(fs,k=1,x=0)=>fs.map(q=>{const w=Math.max(1,Math.round(q.w)),h=Math.max(1,Math.round(q.h)),px=new Uint8Array(w*h*4);let glow=null;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=((Math.floor(q.y+(j+.5)/h*q.h))*q.tex.W+Math.floor(q.x+(i+.5)/w*q.w))*4,o=(j*w+i)*4;for(let c=0;c<4;c++)px[o+c]=q.tex.px[a+c];if(q.tex.glow&&q.tex.glow[a+3]>128){glow=glow||new Uint8Array(w*h*4);glow[o+3]=255}}
+ const c=q.c.map((v,i)=>v*k+(i==0?x:0)),hu=q.hu*k,hv=q.hv*k,at=(a,b)=>c.map((v,i)=>v+q.U[i]*hu*a+q.V[i]*hv*b);return{v:[at(-1,-1),at(1,-1),at(1,1),at(-1,1)],n:q.n,o:at(-1,-1),U:q.U,V:q.V,su:w/(2*hu),sv:h/(2*hv),x:0,y:0,w,h,tex:{px,W:w,H:h,glow}}});
+module.exports={v2:x=>conv(O.v2([0,0,0]),1,x),player:x=>conv(O.player([0,0,0]),1,x),v1new:x=>conv(R.suit(P.stand(0)),.9,x),v1now:x=>conv(O.v1([0,0,0]),1,x),conv};

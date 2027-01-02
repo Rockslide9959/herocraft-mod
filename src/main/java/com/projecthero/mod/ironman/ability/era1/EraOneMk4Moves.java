@@ -479,7 +479,7 @@ public final class EraOneMk4Moves {
 		}
 		EraOneMk34Access.broadcastBeam(p, from, end, kind);
 		for (LivingEntity e : hits) {
-			if (EraOneMk34Access.hit(p, e, damage)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.from(p, from), e, damage)) {
 				double resist = 1.0 - Math.min(0.9, e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
 				e.setDeltaMovement(e.getDeltaMovement().scale(0.2).add(dir.scale(knock * resist)).add(0, lift * resist, 0));
 				e.hurtMarked = true;
@@ -913,7 +913,7 @@ public final class EraOneMk4Moves {
 		}
 		Vec3 hand = EraOneMk34Access.palm(p);
 		if (best != null) {
-			EraOneMk34Access.hit(p, best, HARPOON_DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), best, HARPOON_DAMAGE);
 			s.harpoonPhase = HARPOON_STUCK_MOB;
 			s.harpoonTarget = best.getId();
 			s.harpoonPoint = EraOneMk34Access.centre(best);

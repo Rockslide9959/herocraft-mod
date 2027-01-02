@@ -670,10 +670,17 @@ public final class IronManSuitPage {
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "hud.reactor")));
 		}
+		if (!com.projecthero.mod.ironman.HulkbusterHealth.has(suit.id())) {
+			out.add(bullet(Component.translatable(P + "hud.parts")));
+		}
+		if (!"mark_1".equals(suit.id())) {
+			out.add(bullet(Component.translatable(P + "hud.corner")));
+		}
 		out.add(bullet(Component.translatable(P + "hud.keys")));
 		if (!"mark_1".equals(suit.id())) {
 			out.add(bullet(Component.translatable(P + "hud.scanner")));
 		}
+		out.add(bullet(Component.translatable(P + "hud.targeting"))); // v0.18.12
 		out.add(bullet(Component.translatable(P + "hud.h_hold"))); // v0.18.11: the fill bar of every H hold
 		if (HUD_EXTRA.contains(suit.id())) {
 			out.add(bullet(Component.translatable(P + suit.id() + ".hud")));

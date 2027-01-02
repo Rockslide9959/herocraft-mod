@@ -157,7 +157,7 @@ public final class EraFourExtremis {
 				say(p, "hacked", e.getDisplayName(), MachineHack.TICKS / 20);
 				continue;
 			}
-			if (EraOneMk34Access.hit(p, e, BLADE_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, BLADE_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 0.5, 0.1);
 				Vec3 c = EraOneMk34Access.centre(e);
 				level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 10, 0.3, 0.3, 0.3, 0.3);
@@ -175,7 +175,7 @@ public final class EraFourExtremis {
 	public static boolean sonic(ServerPlayer p) {
 		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, SONIC_RANGE, SONIC_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, SONIC_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, SONIC_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), 0.8, 0.15);
 				stun(p, e, SONIC_STUN_TICKS, SONIC_STUN_SHORT);
 			}
@@ -237,7 +237,7 @@ public final class EraFourExtremis {
 	/** Six small bombs. Each goes for a target of its own; with fewer enemies than bombs the nearest get two. */
 	static boolean bombs(ServerPlayer p) {
 		List<LivingEntity> targets = new ArrayList<>();
-		for (LivingEntity e : com.projecthero.mod.combat.HeroTargets.hostiles(p.level(), p, p.getBoundingBox().inflate(BOMBS_RANGE))) {
+		for (LivingEntity e : com.projecthero.mod.ironman.IronManTargetFilter.picks(p.level(), p, p.getBoundingBox().inflate(BOMBS_RANGE))) {
 			if (!(e instanceof IronManHoloDecoyEntity) && p.distanceToSqr(e) <= BOMBS_RANGE * BOMBS_RANGE && p.hasLineOfSight(e)) {
 				targets.add(e);
 			}
@@ -258,7 +258,7 @@ public final class EraFourExtremis {
 			double fan = Math.min(1, Math.max(0.25, from.distanceTo(t.position()) / 14)); // somebody close: no wide swing, or they fly past
 			Vec3 dir = EraOneMk34Access.centre(t).subtract(from).normalize().scale(0.6).add(right.scale((i % 2 == 0 ? 1 : -1) * (0.25 + 0.15 * (i / 2)) * fan)).add(0, 0.55 * fan, 0).normalize();
 			IronManMissileEntity m = EraOneMk34Access.missile(p, from, dir, BOMBS_SPEED, BOMB_DAMAGE, BOMB_DAMAGE * 0.5f, BOMB_RADIUS).withExactBlast().withoutTerrain()
-					.ignoringIframes().withTarget(t);
+					.ignoringIframes().withTarget(t).withFilter();
 			m.setDeltaMovement(dir.scale(BOMBS_SPEED));
 			EraOneMk34Access.spawn(p, m);
 			p.serverLevel().sendParticles(HOT, from.x, from.y, from.z, 3, 0.05, 0.05, 0.05, 0);
@@ -331,7 +331,7 @@ public final class EraFourExtremis {
 			return; // it got away
 		}
 		ServerLevel level = p.serverLevel();
-		if (EraOneMk34Access.hit(p, e, PUNCH_DAMAGE) && !EraFourCommon.immovable(e)) {
+		if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, PUNCH_DAMAGE) && !EraFourCommon.immovable(e)) {
 			EraOneMk34Access.shove(e, p.position(), PUNCH_SHOVE, 0.5);
 		}
 		Vec3 c = EraOneMk34Access.centre(e);

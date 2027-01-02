@@ -25,10 +25,10 @@ import net.minecraft.util.Mth;
 public final class HulkbusterSocket {
 	private static final ResourceLocation ATLAS = ProjectHeroMod.id("textures/armor/hulkbuster_1_build.png");
 	/** Atlas spots (texels): machinery, bare steel, gold, the pod's lamps. */
-	private static final int[] DARK = { 0, 192, 60 }, STEEL = { 64, 192, 60 }, GOLD = { 200, 86, 2 }, LAMP = { 413, 8, 3 };
+	private static final int[] DARK = { 0, 0, 60 }, STEEL = { 64, 0, 60 }, GOLD = { 198, 6, 2 }, LAMP = { 198, 22, 3 };
 	private static final float PX = 1f / 16f;
 	/** Out of the chest's side (px from the middle) and out of its underside (px from the ground). */
-	private static final float SIDE = 6.6f, SHOULDER_Y = 31.6f, UNDER = 17.4f, HIP_X = 3.35f;
+	private static final float SIDE = 7.9f, SHOULDER_Y = 37f, UNDER = 21.7f, HIP_X = 4.9f;
 	/** How far (degrees) he leans onto the leg he still has. */
 	private static final float LEAN = 6f;
 
@@ -116,9 +116,9 @@ public final class HulkbusterSocket {
 		float s = right(part) ? 1f : -1f;
 		Matrix4f m = new Matrix4f(body);
 		if (leg(part)) {
-			m.translate(s * HIP_X * PX, 18.3f * PX, 0f);
+			m.translate(s * HIP_X * PX, 25.3f * PX, 0f);
 		} else {
-			m.translate(s * 5.4f * PX, SHOULDER_Y * PX, 0f).rotateZ(s * Mth.HALF_PI);
+			m.translate(s * 8.3f * PX, SHOULDER_Y * PX, 0f).rotateZ(s * Mth.HALF_PI);
 		}
 		m.scale(PX);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(ATLAS));
@@ -202,7 +202,7 @@ public final class HulkbusterSocket {
 				m.transformPosition(x, y, z, v);
 				float a = f[4] != 0 ? z - z0 : x - x0, b = f[5] != 0 ? z - z0 : y - y0;
 				float u = tile[0] + Math.min(tile[2], spread + a * 2f), w = tile[1] + Math.min(tile[2] == 60 ? 60 : 1f, (tile[2] == 60 ? spread : 0f) + b * 2f);
-				vc.addVertex(v.x, v.y, v.z).setColor(col, col, col, 255).setUv(u / 512f, w / 256f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+				vc.addVertex(v.x, v.y, v.z).setColor(col, col, col, 255).setUv(u / 512f, w / 512f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
 						.setNormal(n.x, n.y, n.z);
 			}
 		}

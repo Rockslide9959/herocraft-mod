@@ -46,15 +46,20 @@ public record HulkbusterBuild(int kind, long start, long rush, float yaw, boolea
 		return rush != 0L ? this : new HulkbusterBuild(kind, start, now, yaw, air, headroom);
 	}
 
+	/** The film it plays: on the ground or in the air. */
+	public HulkbusterClip clip() {
+		return HulkbusterClip.of(air);
+	}
+
 	/** The clip time at {@code now} (game time + partial tick), held at its ends. */
 	public float clipTime(double now) {
 		float t = looseTime(now);
-		return up() ? Math.min(HulkbusterClip.get().length, t) : Math.max(DOWN_END, t);
+		return up() ? Math.min(clip().length, t) : Math.max(DOWN_END, t);
 	}
 
 	/** The same, running on past the ends (dust and sparks outlive the clip). */
 	public float looseTime(double now) {
-		HulkbusterClip c = HulkbusterClip.get();
+		HulkbusterClip c = clip();
 		double e = Math.max(0.0, now - start);
 		if (rush != 0L && now > rush) {
 			e += (now - Math.max(rush, start)) * (RUSH - 1f);
@@ -65,6 +70,6 @@ public record HulkbusterBuild(int kind, long start, long rush, float yaw, boolea
 
 	public boolean over(double now) {
 		float t = clipTime(now);
-		return up() ? t >= HulkbusterClip.get().length : t <= DOWN_END;
+		return up() ? t >= clip().length : t <= DOWN_END;
 	}
 }

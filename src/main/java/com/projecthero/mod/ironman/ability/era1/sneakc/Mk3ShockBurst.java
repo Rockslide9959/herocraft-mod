@@ -137,7 +137,7 @@ public final class Mk3ShockBurst {
 
 		/** The nearest {@code n} enemies not struck yet with a clear line from {@code from}. */
 		private List<LivingEntity> nearest(ServerPlayer p, Vec3 from, double range, int n) {
-			List<LivingEntity> all = new ArrayList<>(AbilityHelpers.hostilesAround(p, from, range));
+			List<LivingEntity> all = new ArrayList<>(com.projecthero.mod.ironman.IronManTargetFilter.around(p, from, range));
 			all.removeIf(e -> e == p || struck.contains(e.getId()) || !clear(p, from, IronManComicAccess.centre(e)));
 			all.sort(Comparator.comparingDouble(e -> IronManComicAccess.centre(e).distanceToSqr(from)));
 			return all.size() > n ? all.subList(0, n) : all;

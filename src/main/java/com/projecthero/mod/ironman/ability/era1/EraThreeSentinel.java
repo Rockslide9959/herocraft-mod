@@ -156,7 +156,7 @@ public final class EraThreeSentinel {
 		Vec3 from = p.getEyePosition();
 		ServerLevel level = p.serverLevel();
 		for (LivingEntity e : EraOneMk34Access.cone(p, from, look, BASH_REACH, BASH_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, BASH_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, BASH_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), BASH_SHOVE, 0.3);
 				e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, BASH_SLOW_TICKS, 1), p);
 				Vec3 c = EraOneMk34Access.centre(e);

@@ -15,7 +15,6 @@ import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
-import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -28,7 +27,7 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 		super(context, new IronManHulkbusterModel<>(), Body.INSTANCE);
 		this.shadowRadius = 1.0f;
 		// v0.17.7 (user): the empty suit stands unpowered -- its eyes / reactor are dark, lit only while someone climbs in or out
-		addRenderLayer(new AutoGlowingGeoLayer<>(this) {
+		addRenderLayer(new com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.Lights<>(this) {
 			@Override
 			public void render(com.mojang.blaze3d.vertex.PoseStack poseStack, Body animatable, software.bernie.geckolib.cache.object.BakedGeoModel model,
 					net.minecraft.client.renderer.RenderType renderType, net.minecraft.client.renderer.MultiBufferSource bufferSource,
@@ -50,6 +49,8 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 					if (mask != HulkbusterPartRender.ALL) {
 						HulkbusterPartRender.showTier(model, partTiers, visible, 0);
 					}
+				} else {
+					off(poseStack, animatable, model, bufferSource, partialTick, packedLight, packedOverlay);
 				}
 			}
 		});
@@ -87,6 +88,14 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 	/** 1 = its hip jet holds it up on one leg (not the HUD doll, not a wreck). */
 	private static float held(IronManSentryEntity s) {
 		return s.wrecked() || HulkbusterDisplay.poweredDoll(s) ? 0f : 1f;
+	}
+
+	/** v0.18.12: every box of a bone in one go. */
+	@Override
+	public void renderCubesOfBone(com.mojang.blaze3d.vertex.PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone, com.mojang.blaze3d.vertex.VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+		if (!bone.isHidden()) {
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.draw(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+		}
 	}
 
 	/** v0.16.7 (user) Veronica: where each part is (the Replacement Pod's plates fly there, sparks / smoke). */

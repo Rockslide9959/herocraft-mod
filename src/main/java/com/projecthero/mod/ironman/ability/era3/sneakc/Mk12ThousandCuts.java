@@ -58,7 +58,7 @@ public final class Mk12ThousandCuts {
 
 	/** Who gets cut, in order: the one aimed at first, then always the nearest to the last, each in sight of the one before. */
 	static List<LivingEntity> victims(ServerPlayer p) {
-		List<LivingEntity> left = HeroTargets.hostiles(p.level(), p, HeroTargets.around(p.position(), RADIUS));
+		List<LivingEntity> left = com.projecthero.mod.ironman.IronManTargetFilter.picks(p.level(), p, HeroTargets.around(p.position(), RADIUS));
 		left.removeIf(e -> e.distanceTo(p) > RADIUS + e.getBbWidth() / 2);
 		LivingEntity aimed = EraOneMk34Access.target(p, RADIUS);
 		if (aimed != null && !left.contains(aimed)) {
@@ -179,7 +179,7 @@ public final class Mk12ThousandCuts {
 				p.resetFallDistance();
 				EraThreeSneakC.fx(p, EraThreeSneakC.FX_BLUR, 0, from, at, 10);
 			}
-			EraOneMk34Access.hit(p, t, cut[k] ? REPEAT_DAMAGE : DAMAGE);
+			EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, cut[k] ? REPEAT_DAMAGE : DAMAGE);
 			cut[k] = true;
 			Vec3 c = EraOneMk34Access.centre(t);
 			EraThreeSneakC.fx(p, EraThreeSneakC.FX_SLASH, 0, c, new Vec3((done % 2 == 0 ? 0.6 : -0.6) + done * 0.25, 0.9 + t.getBbWidth() * 0.6, 0), 7);

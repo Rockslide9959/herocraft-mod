@@ -2,7 +2,9 @@ package com.projecthero.mod.client.symbiote;
 
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.symbiote.SymbioteAnim;
+import com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView;
 import com.projecthero.mod.symbiote.SymbioteSuitStyle;
+import com.projecthero.mod.symbiote.SymbioteSuitUps;
 import com.projecthero.mod.symbiote.SymbioteVitals;
 import com.projecthero.mod.symbiote.item.SymbioteHostArmorItem;
 
@@ -121,9 +123,13 @@ public final class SymbioteMouth {
 	public static boolean applyBone(GeoBone bone, Player wearer, float partialTick) {
 		Pose pose = SCRATCH;
 		if (wearer != null) {
-			// v0.17.5 round 2: no more growing the mouth in -- it is hidden (the face shows shut goo, SymbioteEmerge) until the suit has
+			if (com.projecthero.mod.client.fpbody.FirstPersonBody.renderingSelf(wearer)) {
+				return false; // v0.18.12: seen from inside, the dropped jaw and the tongue hung in front of the view
+			}
+			// v0.17.5 round 2: no more growing the mouth in -- it is hidden (the face is shut goo) until the suit has
 			// covered the head and the eyes have opened, then the jaw splits open (the debut, below)
-			if (SymbioteReveal.isRevealing(wearer) && SymbioteReveal.progress(wearer, partialTick) < SymbioteEmerge.MOUTH_SHOW) {
+			if (SymbioteReveal.isRevealing(wearer)
+					&& SymbioteSuitUpView.time(wearer, partialTick) < SymbioteSuitUps.jawAt(SymbioteSuitUpView.style(wearer))) {
 				return false;
 			}
 			double t = wearer.level().getGameTime() + partialTick;
@@ -378,13 +384,13 @@ public final class SymbioteMouth {
 		out.lash = Math.max(out.lash, w);
 	}
 
-	/** Ticks before the end of the suit-up at which the shut grin splits open (the mouth shows at {@link SymbioteEmerge#MOUTH_SHOW}). */
+	/** Where on the debut's clock the shut grin splits open (v0.18.12: that is at {@link SymbioteSuitUps#jawAt} in the suit-up). */
 	static final float DEBUT_SPLIT = -4.5f;
 	/** How long after the suit-up ends the debut runs. */
 	static final float DEBUT_TICKS = 40f;
 
 	/**
-	 * v0.17.5 round 2: ticks since {@code p}'s suit-up finished (negative while it is still running, from the moment the mouth shows), or
+	 * v0.17.5 round 2: the debut's clock, in ticks ({@link #DEBUT_SPLIT} when {@code p}'s jaw tears open), or
 	 * NaN when there is no debut to play (no suit-up just now, taking it off, long finished).
 	 */
 	static float debutAge(Player p, double t) {
@@ -392,9 +398,8 @@ public final class SymbioteMouth {
 		if (s == null || !s.active || s.transformDir == com.projecthero.mod.symbiote.SymbioteState.DIR_DOWN || s.transformDurationTicks <= 0) {
 			return Float.NaN;
 		}
-		float a = (float) (t - (s.transformStartTick + s.transformDurationTicks));
-		float from = -(1f - SymbioteEmerge.MOUTH_SHOW) * s.transformDurationTicks;
-		return a < from || a > DEBUT_TICKS ? Float.NaN : a;
+		float a = (float) (t - s.transformStartTick) - 20f * SymbioteSuitUps.jawAt(SymbioteSuitUpView.style(p)) + DEBUT_SPLIT;
+		return a < DEBUT_SPLIT || a > DEBUT_TICKS ? Float.NaN : a;
 	}
 
 	/** 1, or while the suit is coming off: how open the jaw may still be (shut by the time the mouth turns back to goo). */
@@ -403,7 +408,9 @@ public final class SymbioteMouth {
 		if (s == null || s.transformDir != com.projecthero.mod.symbiote.SymbioteState.DIR_DOWN) {
 			return 1f;
 		}
-		return smooth((SymbioteReveal.progress(p, partialTick) - SymbioteEmerge.MOUTH_SHOW) / (0.98f - SymbioteEmerge.MOUTH_SHOW));
+		int style = SymbioteSuitUpView.style(p);
+		float jaw = SymbioteSuitUps.jawAt(style);
+		return smooth((SymbioteSuitUpView.time(p, partialTick) - jaw) / (SymbioteSuitUps.seconds(style) - 0.1f - jaw));
 	}
 
 	/** Each tongue joint's pivot Z in the geo, before the slide (front of the head is -Z). From geo/symbiote_host_lethal.geo.json. */

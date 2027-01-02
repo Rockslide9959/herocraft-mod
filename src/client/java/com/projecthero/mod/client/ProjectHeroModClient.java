@@ -385,6 +385,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.ExtremisSceneFx.initialize(); // v0.18.11: the Extremis injection
 		com.projecthero.mod.client.ironman.extremis.UndersheathView.initialize(); // v0.18.11: its inner suit
 		com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.initialize(); // v0.18.11: the Hulkbuster I suit-up and take-off
+		com.projecthero.mod.client.ironman.IronManTargetingClient.initialize(); // v0.18.12: whom the suits go for
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {
@@ -453,6 +454,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						registrationHelper.register(new com.projecthero.mod.client.spider.SpiderHandTrackerLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteBladeRenderer.Layer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteWingsRenderer.Layer(playerRenderer)); // v0.17.5
+						registrationHelper.register(new com.projecthero.mod.client.symbiote.suitup.SuitUpLayer(playerRenderer)); // v0.18.12
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightWrap(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightCapeLayer(playerRenderer));
 						// v0.13.22: mutation overlays (stone skin, frost armour, glowing eyes, ...)

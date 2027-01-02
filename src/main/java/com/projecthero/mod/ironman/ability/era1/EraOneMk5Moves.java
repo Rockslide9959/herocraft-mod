@@ -310,7 +310,7 @@ public final class EraOneMk5Moves {
 		Vec3 end = from.add(dir.scale(Math.min(len, 4.0)));
 		if (!hits.isEmpty()) {
 			LivingEntity t = hits.get(0);
-			IronManComicMk5Access.hit(p, t, AIR_DAMAGE);
+			IronManComicMk5Access.hit(com.projecthero.mod.ironman.PartDamage.shot(p), t, AIR_DAMAGE);
 			EraOneMk34Access.shove(t, from, AIR_KNOCK, AIR_LIFT);
 			end = IronManComicMk5Access.centre(t);
 			level.sendParticles(ParticleTypes.POOF, end.x, end.y, end.z, 4, 0.15, 0.15, 0.15, 0.02);
@@ -333,7 +333,7 @@ public final class EraOneMk5Moves {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), BLAST_RANGE);
-		EraOneMk34Access.beam(p, from, dir, BLAST_RANGE, 0.6, false, BEAM_RED_REPULSOR, BLAST_DAMAGE, BLAST_KNOCK);
+		EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.shot(p), from, dir, BLAST_RANGE, 0.6, false, BEAM_RED_REPULSOR, BLAST_DAMAGE, BLAST_KNOCK);
 		ServerLevel level = IronManComicMk5Access.level(p);
 		level.sendParticles(RED, from.x, from.y, from.z, 6, 0.06, 0.06, 0.06, 0.0); // v0.17.7 (user): a red muzzle flash
 		level.sendParticles(ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
@@ -364,7 +364,7 @@ public final class EraOneMk5Moves {
 		boolean silent = fromBehind || IronManComicMk5Access.unaware(p, t);
 		float dmg = silent ? TAKEDOWN_DAMAGE * TAKEDOWN_MULT : TAKEDOWN_DAMAGE;
 		LivingEntity target = t;
-		EraOneMk5Stealth.withoutAmbush(() -> IronManComicMk5Access.hit(p, target, dmg));
+		EraOneMk5Stealth.withoutAmbush(() -> IronManComicMk5Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), target, dmg));
 		if (fromBehind && t instanceof Mob mob && !boss(mob) && mob.isAlive()) {
 			EraOneMk5Stealth.freeze(mob, TAKEDOWN_STUN_TICKS, false);
 		}
@@ -457,7 +457,7 @@ public final class EraOneMk5Moves {
 		List<LivingEntity> out = new ArrayList<>(marked);
 		if (out.isEmpty()) {
 			for (LivingEntity e : IronManComicMk5Access.around(p, p.position(), PHANTOM_FALLBACK_RANGE)) {
-				if (e instanceof Mob && HeroTargets.isHostile(p, e)) {
+				if (e instanceof Mob && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e)) {
 					out.add(e);
 				}
 			}
@@ -537,7 +537,7 @@ public final class EraOneMk5Moves {
 		for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(SCAN_RANGE),
 				m -> m.isAlive() && m.distanceToSqr(p) <= SCAN_RANGE * SCAN_RANGE && !(m instanceof IronManHoloDecoyEntity))) {
 			found.add(m);
-			if (HeroTargets.isHostile(p, m)) {
+			if (com.projecthero.mod.ironman.IronManTargetFilter.picks(p, m)) {
 				hostiles.add(m);
 			}
 		}

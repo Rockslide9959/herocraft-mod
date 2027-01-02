@@ -533,7 +533,7 @@ public class ArsenalEntity extends Entity {
 		int i = count() % EraThreeArsenal.SWARM_DRONES;
 		Vec3 from = position().add(swarmSpot(i, tickCount));
 		LivingEntity best = null;
-		for (LivingEntity e : HeroTargets.hostiles(level, p, HeroTargets.around(p.position(), EraThreeArsenal.SWARM_RANGE))) {
+		for (LivingEntity e : com.projecthero.mod.ironman.IronManTargetFilter.picks(level, p, HeroTargets.around(p.position(), EraThreeArsenal.SWARM_RANGE))) {
 			if (e instanceof IronManHoloDecoyEntity || e.distanceTo(p) > EraThreeArsenal.SWARM_RANGE || best != null && best.distanceToSqr(p) <= e.distanceToSqr(p)
 					|| level.clip(new ClipContext(from, EraOneMk34Access.centre(e), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS) {
 				continue;

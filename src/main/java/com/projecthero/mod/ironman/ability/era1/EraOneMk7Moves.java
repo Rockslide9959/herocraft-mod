@@ -554,7 +554,7 @@ public final class EraOneMk7Moves {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), REPULSOR_RANGE);
-		EraOneMk34Access.beam(p, from, dir, REPULSOR_RANGE, 0.6, false, EraOneMk34Access.BEAM_REPULSOR, REPULSOR_DAMAGE, REPULSOR_KNOCK);
+		EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.shot(p), from, dir, REPULSOR_RANGE, 0.6, false, EraOneMk34Access.BEAM_REPULSOR, REPULSOR_DAMAGE, REPULSOR_KNOCK);
 		ServerLevel level = EraOneMk34Access.level(p);
 		level.sendParticles(ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
 		EraOneMk34Access.pose(p, left ? IronManAbilityFx.MK7_REPULSOR_LEFT : IronManAbilityFx.MK7_REPULSOR, IronManAbilityFx.MK7_SHOT_TICKS);
@@ -606,7 +606,7 @@ public final class EraOneMk7Moves {
 		LivingEntity best = null;
 		double bestDot = cos;
 		for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(PULSE_MAX_RANGE),
-				e -> e.isAlive() && e != p && !(e instanceof IronManHoloDecoyEntity) && HeroTargets.canHarm(p, e))) {
+				e -> e.isAlive() && e != p && !(e instanceof IronManHoloDecoyEntity) && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e))) {
 			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
 			double d = to.length();
 			if (d < 1.0e-3 || d > PULSE_MAX_RANGE) {
@@ -697,7 +697,7 @@ public final class EraOneMk7Moves {
 		if (held % TRI_BEAM_HIT_EVERY == 0) {
 			ServerLevel level = EraOneMk34Access.level(p);
 			for (LivingEntity e : EraOneMk34Access.along(p, from, end, TRI_BEAM_WIDTH)) {
-				if (EraOneMk34Access.hit(p, e, TRI_BEAM_DAMAGE)) {
+				if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.chest(p), e, TRI_BEAM_DAMAGE)) {
 					EraOneMk34Access.shove(e, from, 0.35, 0.05);
 				}
 			}
@@ -724,7 +724,7 @@ public final class EraOneMk7Moves {
 		float dmg = s.absorb;
 		Vec3 from = EraOneMk34Access.chest(p);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), REDIRECT_RANGE);
-		EraOneMk34Access.beam(p, from, dir, REDIRECT_RANGE, 1.0, true, EraOneMk34Access.BEAM_CHARGED, dmg, 1.4);
+		EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.chest(p), from, dir, REDIRECT_RANGE, 1.0, true, EraOneMk34Access.BEAM_CHARGED, dmg, 1.4);
 		s.absorb = 0f;
 		syncAbsorb(p, s);
 		ServerLevel level = EraOneMk34Access.level(p);
@@ -815,7 +815,7 @@ public final class EraOneMk7Moves {
 		Vec3 look = p.getLookAngle();
 		ServerLevel level = EraOneMk34Access.level(p);
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, PRESSOR_RANGE, PRESSOR_HALF_ANGLE)) {
-			if (EraOneMk34Access.hit(p, e, PRESSOR_DAMAGE)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, PRESSOR_DAMAGE)) {
 				EraOneMk34Access.shove(e, p.position(), PRESSOR_KNOCK, PRESSOR_LIFT);
 			}
 		}
@@ -1016,7 +1016,7 @@ public final class EraOneMk7Moves {
 			EraOneMk34Access.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.6f, 1.4f);
 			return true;
 		}
-		if (EraOneMk34Access.hit(p, t, BASH_DAMAGE)) {
+		if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, BASH_DAMAGE)) {
 			EraOneMk34Access.shove(t, p.position(), BASH_KNOCK, 0.3);
 		}
 		Vec3 c = EraOneMk34Access.centre(t);

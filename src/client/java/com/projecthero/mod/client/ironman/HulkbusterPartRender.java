@@ -94,9 +94,9 @@ public final class HulkbusterPartRender {
 	public static int piecesOfBone(String name) {
 		// v0.17.7 (user): six pieces, one per part -- an ejected piece takes every bone of its limb with it
 		return switch (name) {
-			case "chest", "backpack" -> 1 << HulkbusterParts.TORSO;
-			case "arm_r", "forearm_r", "hand_r" -> 1 << HulkbusterParts.RARM;
-			case "arm_l", "forearm_l", "hand_l" -> 1 << HulkbusterParts.LARM;
+			case "chest", "chest_front", "waist", "waist_front", "hips", "backpack" -> 1 << HulkbusterParts.TORSO;
+			case "pod_r", "arm_r", "forearm_r", "hand_r" -> 1 << HulkbusterParts.RARM;
+			case "pod_l", "arm_l", "forearm_l", "hand_l" -> 1 << HulkbusterParts.LARM;
 			case "thigh_r", "shin_r", "foot_r" -> 1 << HulkbusterParts.RLEG;
 			case "thigh_l", "shin_l", "foot_l" -> 1 << HulkbusterParts.LLEG;
 			case "head" -> 1 << HulkbusterParts.HEAD;
@@ -108,6 +108,9 @@ public final class HulkbusterPartRender {
 	public static int boneTier(GeoBone bone, int[] tiers) {
 		int ps = piecesOfBone(bone.getName());
 		if (ps != 0 && (ps & ~missing) == 0) {
+			if (bone.getName().startsWith("waist") || "hips".equals(bone.getName())) {
+				return IronManDamageTiers.MAX_TIER; // v0.18.12: what the legs hang on stays
+			}
 			return -2;
 		}
 		if ((ps & wrecked) != 0) {
