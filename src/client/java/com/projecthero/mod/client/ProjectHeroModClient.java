@@ -368,6 +368,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.SuitStatusPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.status(context.client(), payload.rows(), payload.party()))); // v0.18.11 (user)
 
+		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.SuitMatesPayload.TYPE, (payload, context) ->
+				context.client().execute(() -> com.projecthero.mod.client.gui.IronManSuitCallScreen.mates(context.client(), payload))); // v0.18.12 (user)
+
 		// Teleportation Portal picker (v0.10.13): the 5-second Z charge finished.
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.PortalPickerPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> context.client().setScreen(
@@ -450,6 +453,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						registrationHelper.register(new com.projecthero.mod.client.spider.SpiderHandTrackerLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteBladeRenderer.Layer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteWingsRenderer.Layer(playerRenderer)); // v0.17.5
+						registrationHelper.register(new com.projecthero.mod.client.symbiote.suitup.SuitUpLayer(playerRenderer)); // v0.18.12
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightWrap(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightCapeLayer(playerRenderer));
 						// v0.13.22: mutation overlays (stone skin, frost armour, glowing eyes, ...)

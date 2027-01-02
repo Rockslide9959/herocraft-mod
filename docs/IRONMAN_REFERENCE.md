@@ -5448,6 +5448,26 @@ an Airstrike's line, and home to a Suit Platform.
 - **Not covered:** the Hulkbuster (too big for the flight's body; its follow still teleports past 48 blocks) and the drop of the Hulkbuster V2.
 - The flight reckons a suit 7 cm shorter than it is, so its feet can be in the floor: `outOfTheFloor` lifts it, or gravity would take it through.
 
+### Squad mates get in by themselves, and Send to... (v0.18.12)
+
+User: "i want squad mates to be able to get into armours that are in sentry mode without needing the player to do it for them and also the player should
+be able to call armours and send them straight to players from the suit menu". Both end in the lent suit of the next part; there is no second system.
+
+**Getting in** (`SentryGuests`): a squad mate right-clicks a standing suit with an empty main hand. `cant` names what is in the way (`lend.in_*`), `letIn` runs the
+owner's own step-in (`PHASE_STEP_IN`, `PHASE_WRAP`) for the `guest`, and `guestIn` makes it `PHASE_LEND` / `LEND_WORN` instead of handing over the pieces.
+- Which suits: `SentrySend.kind`, as for sent ones (Mk VI to IX, XI to XIV and XVI). Not the Hulkbusters, not nanotech, not the Mk I to V (their standing suit says so).
+- `guestDuty != null` (`ownWill`, saved as `LendGuest`) marks a suit nobody sent. Its owner may be anywhere, another dimension too, but has to be online: if they log
+  out it sets its wearer down and opens. Let go or called back it returns to where it stood (a saved place keeps its guard), by a `SentryDuty`, so through land nobody loads too.
+- The 100 blocks of a sent suit are only checked when it is sent, so they never threw anybody out. What did was "owner not in this dimension"; that is what `ownWill` lifts.
+- "Squad may use" in the menu: `SuitOrders.noSquad`, on from the start.
+
+**Send to...** (`SuitSendTo`; `SuitOrderPayload.MATES / SEND_TO / CALL_BACK`, `SuitMatesPayload`): `mayGet` is the one rule about who (squad mates only, no asking first: user 2027-01-02).
+`cantSend` = why a suit can't go, `mates` = who could have it and why not. Same dimension, no limit on the distance, the charge of a call over that way, and off a platform the
+Micro-Repeaters or Extremis as for a call. `SuitErrands` (with `to`) gets it off its platform or wakes its land, `StorageCall` takes it out of a chest, `SentrySend.sendPicked`
+sends it. `picked`: shut in, it stays and says so; no other suit goes instead. The card's `who` names whoever has it.
+
+**Tests:** `IronManSquadSuitGameTests`. **Pictures and films:** `docs/screenshots/v0.18.12/squad_suits/`.
+
 ### Sending a suit to a friend or to your pet (v0.18.11)
 
 `SentrySend` (who and which suit) + `SentryLend` + `IronManSentryEntity.PHASE_LEND`. **Shift + hold H** (0.8 s, `IronManHKey.SEND_TICKS`), or sneak +
@@ -5551,7 +5571,7 @@ pets"). `PetBody` says which animals, whose they are (`mine`) and how big they a
 suit stands). Everything the dog does, they do, through the same `SentryPet`.
 - In: wolf, cat, parrot, horse, donkey, mule, llama, trader llama (tamed); fox (trusts you); ocelot (trusts, and you fed it last); allay (carries for
   you); camel, skeleton and zombie horse (you rode it last); axolotl (you fed it last). The last two rules are the `PET_KEEPER` attachment, which stays
-  as it is while the animal is in a suit. Out: babies, wild animals and fish, pigs and striders (nobody's), golems, villagers, and everything of the
+  as it is while the animal is in a suit. Young ones too since v0.18.12 (below). Out: wild animals and fish, pigs and striders (nobody's), golems, villagers, and everything of the
   mod's own (only the exact vanilla types count): summons, illusions, quest animals, Zords, vehicles.
 - Plates: `node scratchpad/v01811/make_pet_armor.js` writes `PetArmorPlates` and `textures/entity/ironman_pets/<body>/<suit>.png` from the table per
   body in `petarmor/tables.js`; `petarmor/preview.js` draws them on the vanilla model without the game. Same 22 parts and clock as the dog's.
@@ -5559,6 +5579,24 @@ suit stands). Everything the dog does, they do, through the same `SentryPet`.
   the camel's hump leave them in sight.
 - A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
   doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
+
+**Which suits, and how each looks** (v0.18.12, user: "the newer iron man armours dont seem to have models for the pets when the armour gets put on them"):
+
+| Suit | On a pet |
+|---|---|
+| Mk I to V | no: no Sentry Mode |
+| Mk VI, VII, VIII, IX, XI, XII, XIII, XIV | yes, painted in v0.18.11 |
+| Mk XVI Extremis | yes; **had no textures at all until v0.18.12** (it was made sendable after the pets were painted) |
+| Hulkbuster V1 and V2 (Mk XV) | no: too big |
+| Mk XVII to XX | no: nanotech, no Sentry Mode |
+
+- `SentrySend.kind` is the rule. A suit that may not go stays where it is and `SentrySend.refuse` says why (`lend.pet_big`, `lend.pet_no_sentry`), also on
+  sneak + right-click and when a Hulkbuster is the only suit standing there. The pet still sits down or gets up on that click.
+- **A new suit:** add it to `IDS` and `CLEAN` in `scratchpad/v01811/petarmor/skin.js`, then run `make_pet_armor.js` and `make_wolf_armor.js`.
+  `IronManPetLookGameTests.everySuitHasALookOnEveryPet` fails with a list of what is missing. Until then `PetLooks` (client) makes clean plates out of the
+  suit's own skin (`PetPlainPaint`: its two main colours, its eye and reactor light, no battle damage) laid out by `plan.png`, which the scripts write for each body.
+- **Young ones:** the vanilla models shrink a baby's body and head by different amounts; `PetArmorRig.young` does the same to the plates and `PetBody.young`
+  to the sums (emitters, where parts fly to). A foal has longer legs of its own. They grow up in the suit.
 
 **Nothing hurts it** (`PetGuard`, user: "they shouldnt take damage at all all damaage gets done to the armour integrity"). Every source, falls, drowning,
 poison and the world border included, comes off integrity 1:1 and the pet gets 0, also of the hit that breaks the suit. After a broken suit
@@ -5594,7 +5632,7 @@ camel, saddled, the suit all on, the suit's owner in the saddle.
 
 **In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
 suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
-order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can be sent can go this way.
+order (`MicroRepeaterCall.nextPart`) as a called suit. Every suit that can be sent can go this way.
 - Only a show: the four stacks stay in the suit's entity, which waits unseen at its place (`STEP_PARTS` / `STEP_PARTS_BACK`). If the friend or dog
   dies, leaves or changes dimension, or the owner leaves or calls it back, it pulls itself together where most of it is and flies home whole.
 - Synced: `LENT_PARTS` (a `MicroRepeaterCall.State`) on whoever the parts fly to; `LENT_LEAVING` (whom they fly to) on whoever they come off. Client
@@ -5605,7 +5643,7 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
 - A dog or any other pet (`LentPartsClient`): `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
-**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`, `IronManAugmentGameTests`. **Pictures and films:**
+**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`, `IronManPetLookGameTests`, `IronManAugmentGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)
@@ -5694,7 +5732,9 @@ still use). Where each comes from and where it plays: `docs/IRONMAN_SUITUP_SOUND
 Replaces the 12 folded panels of v0.17.7 (and the older plate-by-plate cascade, now deleted). Those older sections above are history for the
 whole suit-up; `HulkbusterCallSchedule` / `HulkbusterBuildClient` still build a single **replacement part**.
 
-**What happens** (149 ticks = 7.5 s, then the pod leaves until 159): the pod slams down behind you (22), its doors open, two arms take you by the
+(v0.18.12: the body, the clip and its times are new; see "the classic Hulkbuster I" at the end.)
+
+**What happens in v0.18.11** (149 ticks = 7.5 s, then the pod leaves until 159): the pod slams down behind you (22), its doors open, two arms take you by the
 shoulders (35) and seat you inside (47); legs, chest and forearms of the inner layer close (51-80), about twelve thick outer plates go on, the
 helmet closes (110-113), faceplate (118), reactor (120), eyes (123); it lets go (127) and you step out.
 
@@ -5843,8 +5883,8 @@ Tapping H on a Mk X to XV (`IronManFoldingHelmet.SUITS`) folds the whole helmet 
 * **Shape** `ironman/IronManHelmetFoldMesh` (plain maths, no Minecraft): 4 crown strips, 3 jaw slices a side and the faceplate, cut out of the
   suit skin's own 8 px head box and slid along its outline; the housing uses the back's own texels. Slices blend from the head's frame to the
   body's as they tuck; `keepOut` holds them off a turned head. `coverageFaults` / `deepestInHead` are the test hooks.
-* **Drawing** `client/ironman/IronManFoldingHelmetClient`: `bone(..)` for the armour suits (hook in `SuperheroArmorRenderer`), `big(..)` for the
-  Hulkbuster I body (hook in `IronManHulkbusterRenderer.renderCubesOfBone`), sounds, the first-person view. f <= 0 draws nothing of its own.
+* **Drawing** `client/ironman/IronManFoldingHelmetClient`: `bone(..)` for the armour suits (hook in `SuperheroArmorRenderer`), the Hulkbuster I's dome is
+  `hulkbuster1/DomeFold` (v0.18.12), sounds, the first-person view. f <= 0 draws nothing of its own.
   While `IronManPlates` moves the helmet (a suit-up) it stands aside. A Hulkbuster V2 pilot's head is drawn at 1 / the suit's scale.
 * Offline viewer: `bash scratchpad/v01811/fold/view.sh mark_11 out.png 0.2,0.5,1 q,bq`; film harness: `scratchpad/v01811/fold/harness.js`.
 
@@ -6241,3 +6281,33 @@ For every suit made of plates with Sentry Mode. Nanotech suits and both Hulkbust
 * Your own arms are left alone while you hit or use something, and nothing turns or slows you in first person.
 
 **Films:** `docs/screenshots/v0.18.11/suit_steps/`. **Tests:** `IronManFrontEntryGameTests`, `IronManMidAirCatchGameTests`.
+
+## v0.18.12 -- the classic Hulkbuster I (user: "use the new hulkbuster model please I really like it")
+
+The body of `mark_8` is the first comic Hulkbuster (Iron Man #304): huge round shoulder pods, a closed dome with a gold face, a gold diamond on
+the breast. Only the looks changed: same suit id, items, saves, powers, numbers and keys. Hulkbuster V2 is untouched.
+
+**Sources:** `scratchpad/v01812/hb_classic/` (Node, no packages). `shape.js` / `model.js` are the body; the rest exports it.
+
+| Script | Writes |
+|---|---|
+| `export_body.js` | geo, skin, glowmask (512x512, 537 boxes, 2302 faces; faces nobody can see are left out) |
+| `make_damage.js` | the three damage atlases (nine tiers each) |
+| `export_clips.js` | all clips, fitted to the new limbs |
+| `export_workshop.js` | `hulkbuster_1/workshop.bin` + `hulkbuster_1_build` sheets (suit-up, take-off) |
+| `export_repair.js` | `hulkbuster_1/repair.bin` + `hulkbuster_1_repair` sheets |
+| `icons.js` | the four armour pieces' item icons |
+
+Checks that draw what was exported: `play_check.js`, `repair_check.js`, `fold.js`, `turn_check.js` (head against the pods), `clips_check.js`.
+
+* **Bones:** the old names, plus `pod_r/l` (shoulder pods, on the shoulders, so they follow the arms half way), `chest_front` and `waist_front`
+  (what the repair pod takes off; never keyed by a clip).
+* **Suit-up:** 163 ticks (8.15 s) until you are let go, the pod gone at 180. Plates to tick 104, the dome's shell 107, the face last 125, eyes 128.
+  Without a pod 62 ticks. Taking off is the same clip backwards at 2x. The pilot stands 1.02 blocks up, neck in the collar at 38.8 px.
+* **The dome on H:** `hulkbuster1/DomeFold`. The face slides up over the crown, the sides go round to the back, the shell tips over the nape and
+  shrinks to a hood. The lowest ring stays as a collar. The same timetable as the other folding helmets (`IronManFoldingHelmet`).
+* **Drawing:** `hulkbuster1/HulkbusterMesh` keeps every bone's faces worked out in the bone's own space, so a bone costs one matrix and not one per
+  box; the lights' pass only draws the faces with a lit texel. Worn, standing, first person, debris and replacement limbs all go through it. It is
+  cleared when the renderers are made anew (resource reload).
+* **Positions in Java** that follow the body: `HulkbusterLocators` (jets, palms, parts), `HulkbusterSocket`, `HulkbusterDebrisRenderer.CENTRE`,
+  `HulkbusterDisplay`, `IronManHulkbusterFirstPerson`, `HulkbusterClimb` (the back hatch is higher), `HulkbusterPlateSchedule.SUIT_CHEST_TOP`.

@@ -373,7 +373,7 @@ public final class EraOneMk2Moves {
 			Vec3 to = end.subtract(palm);
 			double l = to.length();
 			if (l > 1.0e-3) {
-				IronManComicAccess.beam(p, palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+				IronManComicAccess.beam(com.projecthero.mod.ironman.PartDamage.arms(p), palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
 			}
 			// a muzzle flash on each palm
 			level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
@@ -381,7 +381,7 @@ public final class EraOneMk2Moves {
 			level.sendParticles(GOLD, palm.x, palm.y, palm.z, 4, 0.08, 0.08, 0.08, 0.0);
 		}
 		for (LivingEntity e : hits) {
-			if (IronManComicAccess.hit(p, e, dmg) && knock) {
+			if (IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, dmg) && knock) {
 				IronManComicAccess.shove(e, from, full ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
 			}
 			Vec3 c = IronManComicAccess.centre(e);
@@ -410,10 +410,10 @@ public final class EraOneMk2Moves {
 			Vec3 to = c.subtract(palm);
 			double l = to.length();
 			if (l > 1.0e-3) {
-				IronManComicAccess.beam(p, palm, to.scale(1.0 / l), l, r.secondFull ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+				IronManComicAccess.beam(com.projecthero.mod.ironman.PartDamage.arms(p), palm, to.scale(1.0 / l), l, r.secondFull ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
 			}
 			e.invulnerableTime = 0; // a separate hit a few ticks after the first, never eaten by its hurt cooldown
-			if (IronManComicAccess.hit(p, e, r.secondDamage)) {
+			if (IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, r.secondDamage)) {
 				IronManComicAccess.shove(e, palm, r.secondFull ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
 			}
 			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
@@ -423,7 +423,7 @@ public final class EraOneMk2Moves {
 		}
 		if (landed == 0 && r.secondDir != null) {
 			double len = IronManComicAccess.wallDistance(p, palm, r.secondDir, CHARGED_RANGE);
-			IronManComicAccess.beam(p, palm, r.secondDir, len, r.secondFull ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+			IronManComicAccess.beam(com.projecthero.mod.ironman.PartDamage.arms(p), palm, r.secondDir, len, r.secondFull ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
 		}
 		r.secondIds.clear();
 		level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
@@ -446,7 +446,7 @@ public final class EraOneMk2Moves {
 			IronManSounds.play(p, SoundEvents.PLAYER_ATTACK_WEAK, 0.8f, 0.8f);
 			return true;
 		}
-		IronManComicAccess.hit(p, t, m.damage());
+		IronManComicAccess.hit(com.projecthero.mod.ironman.PartDamage.arms(p), t, m.damage());
 		double resist = 1.0 - Math.min(0.9, t.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) * 0.6);
 		Vec3 v = t.getDeltaMovement();
 		t.setDeltaMovement(v.x * 0.2, UPPERCUT_LAUNCH * resist, v.z * 0.2);

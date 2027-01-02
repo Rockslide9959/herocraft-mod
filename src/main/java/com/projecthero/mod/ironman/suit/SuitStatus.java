@@ -70,7 +70,8 @@ public final class SuitStatus {
 			IronManSuitListPayload.Option abroad = r.source() == IronManSuitListPayload.SOURCE_ABROAD ? StarboundCall.option(p) : null;
 			int way = abroad == null ? 0 : abroad.way();
 			String why = SuitSummon.cantCall(p, r), home = SuitSummon.cantSendHome(p, r);
-			return r.with(why == null ? "" : why, home == null ? "" : home, SuitSummon.cost(p, r), way);
+			String send = SuitSendTo.cantSend(p, r), who = State.of(r.state()) == State.LENT ? SuitSendTo.holder(p, r.suitId()) : ""; // v0.18.12
+			return r.with(why == null ? "" : why, home == null ? "" : home, SuitSummon.cost(p, r), way, send == null ? "" : send, who);
 		}).toList();
 	}
 

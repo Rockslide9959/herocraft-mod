@@ -38,7 +38,7 @@ public final class WorkshopRoom {
 				continue;
 			}
 			// level ground counts most, then a clear way out behind the pod
-			int score = 1 + (standing && level(level, at, yaw) ? 2 : 0) + (clear(level, at, yaw, -18, 18, 24, 80, 34, 58) ? 1 : 0);
+			int score = 1 + (standing && level(level, at, yaw) ? 2 : 0) + (clear(level, at, yaw, -26, 26, 24, 89, 44, 66) ? 1 : 0);
 			if (score > bestScore) {
 				bestScore = score;
 				best = yaw;
@@ -58,13 +58,13 @@ public final class WorkshopRoom {
 
 	/** Room for the pod itself and for its two pairs of doors swinging open. */
 	static boolean podFits(ServerLevel level, Vec3 at, float yaw) {
-		return clear(level, at, yaw, -18, 18, 3, 80, 12, 34) && clear(level, at, yaw, -34, 34, 5, 74, -3, 44);
+		return clear(level, at, yaw, -26, 26, 3, 89, 18, 44) && clear(level, at, yaw, -26, 26, 72, 89, 10, 18) && clear(level, at, yaw, -42, 42, 5, 70, -3, 58);
 	}
 
 	/** Do the pod's four feet stand on the pilot's own level? */
 	private static boolean level(ServerLevel level, Vec3 at, float yaw) {
-		for (int x = -15; x <= 15; x += 30) {
-			for (int z = 14; z <= 31; z += 17) {
+		for (int x = -22; x <= 22; x += 44) {
+			for (int z = 23; z <= 38; z += 15) {
 				if (!(Math.abs(groundUnder(level, world(at, yaw, x, 0, z)) - at.y) < 0.13)) { // a drop (NaN) fails too
 					return false;
 				}

@@ -221,7 +221,7 @@ public class IronManNanitesGameTests implements FabricGameTest {
 		h.assertTrue(lost(m) == 0f, "no hammers");
 		tap(p, AbilitySlot.SLOT_1, false);
 		h.runAfterDelay(8, () -> {
-			h.assertTrue(near(lost(m), 24f), "the repulsor still fires: " + lost(m));
+			h.assertTrue(near(lost(m), 24f * (1f - com.projecthero.mod.ironman.PartDamage.RED_LOSS)), "the repulsor still fires, 30% weaker (v0.18.12): " + lost(m));
 			done(h, p);
 		});
 	}

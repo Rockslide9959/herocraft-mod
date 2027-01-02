@@ -86,6 +86,7 @@ public final class WorkshopRenderer {
 			for (int i = 0; i < was.length; i++) {
 				armour.set(i, was[i]);
 			}
+			WorkshopView.whole(renderer.getModel());
 			p.yBodyRot = body;
 			p.yBodyRotO = bodyO;
 			nested = false;
@@ -149,7 +150,7 @@ public final class WorkshopRenderer {
 			}
 			shapes[n] = q.shape();
 			Matrix4f m = new Matrix4f(base);
-			if (sink > 0f && name.startsWith("suit_") && !name.contains("arm") && !name.contains("Arm")) {
+			if (sink > 0f && name.startsWith("suit_") && !name.contains("arm")) {
 				m.translate(0f, -sink, 0f);
 			}
 			at[n++] = m.mul(matrix(q.matrix()));
@@ -190,6 +191,7 @@ public final class WorkshopRenderer {
 	static void pass(WorkshopClip.Shape[] shapes, Matrix4f[] at, int count, VertexConsumer vc, int light, boolean skin, WorkshopClip.Track lights,
 			float t) {
 		Vector3f v = new Vector3f(), n = new Vector3f();
+		boolean flat = com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix().m33() != 0f; // on a screen: looked at straight along z
 		for (int s = 0; s < count; s++) {
 			Matrix4f m = at[s];
 			for (WorkshopClip.Quad q : shapes[s].quads()) {
@@ -204,7 +206,7 @@ public final class WorkshopRenderer {
 				m.transformDirection(q.normal()[0], q.normal()[1], q.normal()[2], n).normalize();
 				if (!q.twoSided()) {
 					m.transformPosition(pos[0], pos[1], pos[2], v);
-					if (v.dot(n) > 0f) {
+					if (flat ? n.z < 0f : v.dot(n) > 0f) {
 						continue; // seen from behind: its inside has a face of its own
 					}
 				}

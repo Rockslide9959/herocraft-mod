@@ -62,6 +62,16 @@ public final class HulkbusterPose {
 		HipBend.pitch(m, w, 0.07f * go + breath * 0.5f + HulkbusterSwapView.rock(p, partial) * Mth.DEG_TO_RAD);
 	}
 
+	/** Standing still, as {@link #gait} has it, on a model at rest. */
+	static void still(HumanoidModel<?> m, float age) {
+		float breath = Mth.sin(age * 0.045f) * 0.018f;
+		set(m.rightLeg, 1f, 0f, 0f, 0.045f);
+		set(m.leftLeg, 1f, 0f, 0f, -0.045f);
+		set(m.rightArm, 1f, breath, 0f, 0.075f + breath);
+		set(m.leftArm, 1f, breath, 0f, -0.075f - breath);
+		HipBend.pitch(m, 1f, breath * 0.5f);
+	}
+
 	/** With a leg off, the whole suit leans on the other one ({@code pose} as PlayerRenderer has just turned it). */
 	public static void lean(Player p, com.mojang.blaze3d.vertex.PoseStack pose, float partial) {
 		HulkbusterSwapView.lean(p, pose, partial);

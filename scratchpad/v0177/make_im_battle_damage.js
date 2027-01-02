@@ -40,7 +40,8 @@ const ARMOR = path.join(ROOT, 'src/main/resources/assets/projecthero/textures/ar
 const OUT = path.join(ARMOR, 'damage');
 const SHOTS = path.join(ROOT, process.argv.includes('--only') ? 'docs/screenshots/v0.18.11/iron_man_sentry_age/round2/damage' : 'docs/screenshots/v0177/ironman_damage');
 
-const SETS = ['mark_1', 'mark_1_v2', 'mark_iii', 'mark_4', 'mark_v', 'mark_2', 'mark_6', 'mark_vii', 'mark_9', 'mark_8', 'hulkbuster_body', 'mark_11', 'mark_12', 'mark_14', 'mark_15', 'hulkbuster_2', 'mark_16', 'mark_17', 'mark_18', 'mark_19', 'mark_20']
+// hulkbuster_body: since v0.18.12 a 512x512 sheet of its own, see scratchpad/v01812/hb_classic/make_damage.js
+const SETS = ['mark_1', 'mark_1_v2', 'mark_iii', 'mark_4', 'mark_v', 'mark_2', 'mark_6', 'mark_vii', 'mark_9', 'mark_8', 'mark_11', 'mark_12', 'mark_14', 'mark_15', 'hulkbuster_2', 'mark_16', 'mark_17', 'mark_18', 'mark_19', 'mark_20']
 	.filter(s => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(s)); // v0.18.11: --only a,b
 const NAMES = { mark_1: 'MK I', mark_1_v2: 'MK II', mark_iii: 'MK III', mark_4: 'MK IV HYDRO', mark_v: 'MK V', mark_2: 'MK VI',
 	mark_6: 'MK VII CENTURION', mark_vii: 'MK VIII SPACE', mark_9: 'MK IX INFERNO', mark_8: 'HULKBUSTER I', hulkbuster_body: 'HULKBUSTER',
@@ -779,7 +780,7 @@ for (const set of SETS) {
 }
 // night view of the deep tiers (the glow: lenses, hot edges, wiring)
 {
-	const ppt = 6, fw = 16 * ppt, fh = 32 * ppt, show = [0, 4, 6, 7, 8, 9], keys = process.argv.includes('--only') ? SETS : ['mark_iii', 'mark_6', 'mark_vii', 'hulkbuster_body'];
+	const ppt = 6, fw = 16 * ppt, fh = 32 * ppt, show = [0, 4, 6, 7, 8, 9], keys = process.argv.includes('--only') ? SETS : ['mark_iii', 'mark_6', 'mark_vii'];
 	const cv = new Canvas(190 + show.length * (fw + 14), 40 + keys.length * (fh + 30), [8, 8, 12]);
 	show.forEach((t, c) => cv.text(t === 0 ? 'CLEAN' : 'T' + t, 190 + c * (fw + 14), 12, 3));
 	keys.forEach((set, r) => {
@@ -811,7 +812,7 @@ for (const set of SETS) {
 if (oldDir) {
 	const loadOld = (set, t) => t === 0 ? { ...PNG.read(path.join(ARMOR, set + '.png')) } : PNG.read(path.join(oldDir, set + '_t' + t + '.png'));
 	const pcts = [1, 0.66, 0.33, 0.10];
-	const keys = ['mark_1', 'mark_iii', 'mark_6', 'hulkbuster_body', 'mark_vii', 'mark_9'];
+	const keys = ['mark_1', 'mark_iii', 'mark_6', 'mark_vii', 'mark_9'];
 	const ppt = 6, fw = 16 * ppt, fh = 32 * ppt, gap = 8, colW = fw * 2 + gap + 26;
 	for (const set of keys) {
 		const cv = new Canvas(110 + colW * pcts.length, 60 + 2 * (fh + 30));

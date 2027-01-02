@@ -69,21 +69,26 @@ public class ShoulderMinigunLayer extends RenderLayer<AbstractClientPlayer, Play
 			firing = t >= ArmourySpec.MINIGUN_SPINUP_TICKS;
 		}
 		PlayerModel<AbstractClientPlayer> model = getParentModel();
-		if (!model.body.visible) {
+		boolean big = "hulkbuster_2".equals(suit); // (its wearer is never drawn)
+		if (!model.body.visible && !big) {
 			return;
 		}
 		// one buffer at a time: asking the buffer source for a second render type ends the first one's batch
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
+		if (big) { // v0.18.12: on top of the new body's shoulder towers
+			pose.translate(0f, -5.3f * PX, 0f);
+		}
+		float out = big ? 4.85f : 5.9f;
 		for (int side = -1; side <= 1; side += 2) {
-			drawGun(pose, vc, light, side, spin);
+			drawGun(pose, vc, light, side * out, spin);
 		}
 		if (firing) {
 			VertexConsumer glow = buffers.getBuffer(RenderType.eyes(WHITE));
 			for (int side = -1; side <= 1; side += 2) {
 				if (((int) (ageInTicks * 0.5f) + (side > 0 ? 1 : 0)) % 2 == 0) {
-					float cx = side * 5.9f, ay = -1.75f;
+					float cx = side * out, ay = -1.75f;
 					box(pose, glow, cx - 0.9f, ay - 0.9f, -8.3f, cx + 0.9f, ay + 0.9f, -7.7f, FLASH, LightTexture.FULL_BRIGHT);
 				}
 			}
@@ -91,9 +96,8 @@ public class ShoulderMinigunLayer extends RenderLayer<AbstractClientPlayer, Play
 		pose.popPose();
 	}
 
-	/** One gun over a shoulder ({@code side} -1 = the player's right, +1 = left in body space). */
-	private static void drawGun(PoseStack pose, VertexConsumer vc, int light, int side, float spin) {
-		float cx = side * 5.9f;
+	/** One gun over a shoulder ({@code cx}: minus = the player's right, plus = left in body space). */
+	private static void drawGun(PoseStack pose, VertexConsumer vc, int light, float cx, float spin) {
 		// the mount on the shoulder and the housing above it
 		box(pose, vc, cx - 1.2f, -0.6f, -0.8f, cx + 1.2f, 0.2f, 2.2f, HOUSING_DARK, light);
 		box(pose, vc, cx - 1.3f, -2.9f, -1.6f, cx + 1.3f, -0.6f, 2.0f, HOUSING, light);

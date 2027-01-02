@@ -71,8 +71,6 @@ public final class IronManBattleDamage {
 
 	private static final Map<String, Entry> CACHE = new HashMap<>();
 
-	private static final String HULKBUSTER_2 = com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER;
-
 	private IronManBattleDamage() {
 	}
 
@@ -105,7 +103,6 @@ public final class IronManBattleDamage {
 			}
 		}
 		CACHE.clear();
-		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPlateSkin.releaseAll();
 	}
 
 	// ---------------- integrity ----------------
@@ -189,16 +186,13 @@ public final class IronManBattleDamage {
 		if (wearer == null) {
 			return texture;
 		}
-		if (HULKBUSTER_2.equals(piece.suitId())) { // v0.18.11: every part its own damage
-			return texture.equals(SuperheroArmorVisuals.get(piece.armorSetId()).texture()) ? com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPlateSkin.plates(wearer, stack, integrity(wearer, stack, HULKBUSTER_2), texture) : texture;
-		}
 		int tier = IronManDamageTiers.tier(integrity(wearer, stack, piece.suitId()));
 		return damagedTexture(piece.armorSetId(), tier, texture);
 	}
 
 	/**
 	 * v0.16.7 (user) Hulkbuster Veronica overhaul: the Hulkbuster BODY texture ({@code textures/armor/hulkbuster_body.png},
-	 * a 64x64 player-model skin) damaged to {@code tier} -- {@code glow} for its damaged glowmask. Null for tier 0 or when
+	 * the classic body's own 512x512 sheet) damaged to {@code tier} -- {@code glow} for its damaged glowmask. Null for tier 0 or when
 	 * it can't be built. {@code HulkbusterPartRender} draws each part of the body with its own tier.
 	 */
 	public static @Nullable ResourceLocation hulkbusterBody(int tier, boolean glow) {
@@ -216,9 +210,6 @@ public final class IronManBattleDamage {
 		String suit = wornSuit(player);
 		if (suit == null) {
 			return texture;
-		}
-		if (HULKBUSTER_2.equals(suit) && HULKBUSTER_2.equals(setId)) {
-			return com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPlateSkin.plates(player, null, 1f, texture);
 		}
 		return damagedTexture(setId, IronManDamageTiers.tier(integrity(player, suit)), texture);
 	}
@@ -247,9 +238,6 @@ public final class IronManBattleDamage {
 		}
 		int tier = IronManDamageTiers.tier(integrity(wearer, stack, piece.suitId()));
 		boolean off = flickerOff(wearer, tier);
-		if (HULKBUSTER_2.equals(piece.suitId())) {
-			return com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPlateSkin.lights(wearer, stack, integrity(wearer, stack, HULKBUSTER_2), off, mask);
-		}
 		if (tier <= 0) {
 			return mask;
 		}
@@ -387,7 +375,7 @@ public final class IronManBattleDamage {
 	/** Out of 256: how often the lights are out, per tier (none above 30%; sputtering most of the time at 5%). */
 	private static final int[] FLICKER = { 0, 0, 0, 0, 14, 24, 36, 50, 70, 104 };
 
-	private static boolean flickerOff(Entity wearer, int tier) {
+	public static boolean flickerOff(Entity wearer, int tier) {
 		if (tier < IronManDamageTiers.LIGHTS_TIER || wearer.level() == null) {
 			return false;
 		}

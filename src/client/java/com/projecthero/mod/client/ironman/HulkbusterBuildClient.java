@@ -6,7 +6,6 @@ import java.util.Map;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.joml.Vector4f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -19,7 +18,6 @@ import com.projecthero.mod.ironman.entity.HulkbusterPodEntity;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -27,10 +25,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.cache.object.GeoQuad;
-import software.bernie.geckolib.cache.object.GeoVertex;
-import software.bernie.geckolib.util.RenderUtil;
 
 /**
  * v0.17.7: a replacement part of a worn Hulkbuster I building on out of its pod -- an arm or leg docks whole ({@link #renderLimbBone});
@@ -107,91 +101,56 @@ public final class HulkbusterBuildClient {
 		renderLimbBone(f, poseStack, bone, buffer, light, overlay, colour); // v0.18.11
 	}
 
-	/** v0.18.11: the chest without its front: the repair pod has that off ({@code hulkbuster1/RepairRig}). */
-	static void renderWithoutFront(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
-		for (GeoCube cube : bone.getCubes()) {
-			poseStack.pushPose();
-			RenderUtil.translateToPivotPoint(poseStack, cube);
-			RenderUtil.rotateMatrixAroundCube(poseStack, cube);
-			RenderUtil.translateAwayFromPivotPoint(poseStack, cube);
-			for (GeoQuad quad : cube.quads()) {
-				if (quad != null && quad.direction() != Direction.NORTH) {
-					quad(poseStack.last().pose(), poseStack.last().normal(), cube, quad, buffer, light, overlay, colour);
-				}
-			}
-			poseStack.popPose();
-		}
-	}
-
-	/** The cube's bounds in its own space: [min, max]. */
-	private static Vector3f[] cubeBox(GeoCube cube) {
-		Vector3f mn = new Vector3f(Float.MAX_VALUE), mx = new Vector3f(-Float.MAX_VALUE);
-		for (GeoQuad q : cube.quads()) {
-			if (q == null) {
-				continue;
-			}
-			for (GeoVertex v : q.vertices()) {
-				mn.min(v.position());
-				mx.max(v.position());
-			}
-		}
-		return new Vector3f[] { mn, mx };
-	}
-
 	/**
 	 * v0.18.11 (approved from the film sheet: Veronica's new arm): a replacement arm or leg flies in whole, lines up beside its socket,
 	 * twists, rams home; then the forearm comes up and the fist clenches and opens once, or the leg stamps. The clock is
 	 * {@link HulkbusterCallSchedule}'s.
 	 */
 	private static void renderLimbBone(Frame f, PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
-		int k = HulkbusterCallSchedule.partOf(bone.getName(), 'N');
-		boolean mine = k >= 0 && HulkbusterCallSchedule.PARTS.get(k).part() == f.part;
+		String name = bone.getName();
 		float t = f.age - HulkbusterPlateSchedule.PART_LAUNCH;
-		if (mine && t < 0f) {
+		boolean arm = HulkbusterCallSchedule.arm(f.part);
+		if (name.equals(HulkbusterPartRender.rootBone(f.part))) { // v0.18.12: the whole limb goes by its first joint: the shoulder (its pod hangs there too), the hip
+			Matrix4f at = poseStack.last().pose();
+			if (arm) {
+				for (GeoBone child : bone.getChildBones()) {
+					at = child.getName().startsWith("arm") ? IronManHulkbusterRenderer.boneAt(poseStack, child) : at;
+				}
+			}
+			Matrix4f world = new Matrix4f(f.invOrigin).mul(at);
+			f.socket = pivot(world, bone);
+			f.along = world.transformDirection(new Vector3f(0f, -1f, 0f)).normalize();
+		} else if (arm && name.startsWith("forearm") && f.socket != null && (HulkbusterPartRender.piecesOfBone(name) & 1 << f.part) != 0) {
+			f.elbow = pivot(new Matrix4f(f.invOrigin).mul(poseStack.last().pose()), bone);
+		}
+		if (bone.getCubes().isEmpty()) {
 			return;
 		}
-		boolean arm = HulkbusterCallSchedule.arm(f.part), hand = bone.getName().startsWith("hand"), fore = hand || bone.getName().startsWith("forearm");
-		Matrix4f move = null;
-		for (GeoCube cube : bone.getCubes()) {
-			poseStack.pushPose();
-			RenderUtil.translateToPivotPoint(poseStack, cube);
-			RenderUtil.rotateMatrixAroundCube(poseStack, cube);
-			RenderUtil.translateAwayFromPivotPoint(poseStack, cube);
-			Matrix4f c = new Matrix4f(poseStack.last().pose());
-			Matrix4f pose = c;
-			if (mine) {
-				if (move == null) {
-					Vector3f[] box = cubeBox(cube);
-					Vector3f mid = new Vector3f(box[0]).add(box[1]).mul(0.5f);
-					Matrix4f toWorld = new Matrix4f(f.invOrigin).mul(c);
-					Vector3f top = toWorld.transformPosition(new Vector3f(mid.x, box[1].y, mid.z));
-					if (bone.getName().startsWith("arm") || bone.getName().startsWith("thigh")) {
-						f.socket = top;
-						f.along = toWorld.transformDirection(new Vector3f(0f, -1f, 0f)).normalize();
-					} else if (bone.getName().startsWith("forearm")) {
-						f.elbow = top;
-					}
-					move = f.socket == null ? new Matrix4f() : limbMove(f, t, arm, fore && f.elbow != null);
-					if (hand && arm) {
-						// the fist: drawn in toward the wrist and curled
-						float fist = HulkbusterCallSchedule.fist(t);
-						Vector3f side = new Vector3f(f.along).cross(forward(f)).normalize();
-						move.translate(top).rotate(0.7f * fist, side).scale(1f - 0.12f * fist, 1f - 0.32f * fist, 1f - 0.12f * fist).translate(-top.x, -top.y, -top.z);
-					}
-				}
-				pose = new Matrix4f(f.origin).mul(move).mul(f.invOrigin).mul(c);
-				if (f.plug == null && f.elbow == null && t < HulkbusterCallSchedule.LIMB_LOCK) {
-					f.plug = pose;
-				}
-			}
-			Matrix3f n = pose.normal(new Matrix3f());
-			for (GeoQuad quad : cube.quads()) {
-				if (quad != null) {
-					quad(pose, n, cube, quad, buffer, light, overlay, colour);
-				}
-			}
-			poseStack.popPose();
+		if ((HulkbusterPartRender.piecesOfBone(name) & 1 << f.part) == 0 || f.socket == null) {
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.draw(poseStack, bone, buffer, light, overlay, colour);
+			return;
 		}
+		if (t < 0f) {
+			return;
+		}
+		boolean hand = name.startsWith("hand"), fore = hand || name.startsWith("forearm");
+		Matrix4f move = limbMove(f, t, arm, fore && f.elbow != null);
+		if (hand && arm) {
+			// the fist: drawn in toward the wrist and curled
+			float fist = HulkbusterCallSchedule.fist(t);
+			Vector3f top = pivot(new Matrix4f(f.invOrigin).mul(poseStack.last().pose()), bone), side = new Vector3f(f.along).cross(forward(f)).normalize();
+			move.translate(top).rotate(0.5f * fist, side).scale(1f - 0.08f * fist, 1f - 0.2f * fist, 1f - 0.08f * fist).translate(-top.x, -top.y, -top.z);
+		}
+		Matrix4f pose = new Matrix4f(f.origin).mul(move).mul(f.invOrigin).mul(poseStack.last().pose());
+		if (f.plug == null && t < HulkbusterCallSchedule.LIMB_LOCK && (name.startsWith("arm") || name.startsWith("thigh"))) {
+			f.plug = pose;
+		}
+		com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.draw(pose, pose.normal(new Matrix3f()), bone, buffer, light, overlay, colour);
+	}
+
+	/** {@code bone}'s own joint. */
+	private static Vector3f pivot(Matrix4f at, GeoBone bone) {
+		return at.transformPosition(new Vector3f(bone.getPivotX() / 16f, bone.getPivotY() / 16f, bone.getPivotZ() / 16f));
 	}
 
 	private static Vector3f forward(Frame f) {
@@ -273,21 +232,6 @@ public final class HulkbusterBuildClient {
 	private static float smooth(float x) {
 		x = Mth.clamp(x, 0f, 1f);
 		return x * x * (3f - 2f * x);
-	}
-
-	/** One quad of {@code cube} with {@code pose} (GeckoLib's own vertex layout). */
-	private static void quad(Matrix4f pose, Matrix3f normalMat, GeoCube cube, GeoQuad quad, VertexConsumer buffer, int light, int overlay,
-			int colour) {
-		Vector3f normal = normalMat.transform(new Vector3f(quad.normal()));
-		if (normal.lengthSquared() > 1.0e-8f) {
-			normal.normalize();
-		}
-		RenderUtil.fixInvertedFlatCube(cube, normal);
-		for (GeoVertex vertex : quad.vertices()) {
-			Vector3f pos = vertex.position();
-			Vector4f v = pose.transform(new Vector4f(pos.x(), pos.y(), pos.z(), 1f));
-			buffer.addVertex(v.x(), v.y(), v.z(), colour, vertex.texU(), vertex.texV(), overlay, light, normal.x(), normal.y(), normal.z());
-		}
 	}
 
 	// ======================================================================== per tick: sparks, clanks, power-on

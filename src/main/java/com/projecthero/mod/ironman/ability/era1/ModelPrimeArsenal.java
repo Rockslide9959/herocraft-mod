@@ -88,7 +88,7 @@ public final class ModelPrimeArsenal {
 	private static void slam(ServerPlayer p, float damage, double radius, boolean last) {
 		Vec3 at = EraOneMk34Access.groundAt(p, p.position().add(EraOneMk1Moves.flatLook(p).scale(FISTS_AHEAD)));
 		for (LivingEntity e : EraOneMk34Access.around(p, at.add(0, 0.8, 0), radius)) {
-			if (EraOneMk34Access.hit(p, e, damage)) {
+			if (EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, damage)) {
 				EraOneMk34Access.shove(e, last ? p.position() : at, last ? 1.3 : 0.05, last ? 0.55 : 0.25);
 			}
 		}
@@ -216,7 +216,7 @@ public final class ModelPrimeArsenal {
 			Vec3 from = i == 0 ? chest : i == 1 ? EraOneMk34Access.palm(p) : EraOneMk34Access.leftPalm(p);
 			Vec3 dir = i > 0 && on.size() >= i ? EraOneMk34Access.centre(on.get(i - 1)).subtract(from).normalize() : aim(p, from, TRI_RANGE);
 			if (age % TRI_EVERY == 0) {
-				EraOneMk34Access.beam(p, from, dir, TRI_RANGE, 0.3, false, EraTwoMk8Moves.BEAM_LANCE, TRI_DAMAGE, 0.02);
+				EraOneMk34Access.beam(com.projecthero.mod.ironman.PartDamage.from(p, from), from, dir, TRI_RANGE, 0.3, false, EraTwoMk8Moves.BEAM_LANCE, TRI_DAMAGE, 0.02);
 			} else if (age % 2 == 0) {
 				EraOneMk34Access.broadcastBeam(p, from, from.add(dir.scale(reach(p, from, dir))), EraTwoMk8Moves.BEAM_LANCE);
 			}

@@ -72,14 +72,14 @@ final class WorkshopFx {
 
 	/** Four of them: hard braking on the way in, a glow while it hovers, a lift-off at the end. */
 	private void thrusters(float[] m) {
-		float idle = w.air() ? 0.45f : 0f, jet = Math.max(idle, key(t, 4f, 0.7f, 12f, 0.8f, 14f, 2f, 19f, 1.7f, 20.4f, 0.3f, 21.2f, 0f, 134f, 0f, 137f, 1f, 147f, 1.8f));
+		float idle = w.air() ? 0.45f : 0f, jet = Math.max(idle, key(t, 4f, 0.7f, 12f, 0.8f, 14f, 2f, 19f, 1.7f, 20.4f, 0.3f, 21.2f, 0f, 146f, 0f, 149f, 1f, 159f, 1.8f));
 		if (jet <= 0.02f) {
 			return;
 		}
 		int n = few ? 5 : 11;
 		for (int x = -1; x <= 1; x += 2) {
 			for (int z = 0; z <= 1; z++) {
-				float[] e = WorkshopClip.apply(m, x * 15.5f, 0f, z == 0 ? -6f : 11f);
+				float[] e = WorkshopClip.apply(m, x * 21.6f, 0f, z == 0 ? -5.4f : 9f);
 				for (int j = 0; j < n; j++) {
 					float age = ((j + t * 1.9f) % n) / n, y = e[1] - age * 17f * jet;
 					boolean floor = !w.air() && y < 0.6f; // spread out over the ground
@@ -92,7 +92,7 @@ final class WorkshopFx {
 		}
 		if (!w.air() && m[7] < 48f) {
 			for (int i = 0; i < (few ? 12 : 32); i++) {
-				float age = (i * 0.37f + t * 0.09f) % 1f, an = rnd(i, 3, 1) * Mth.TWO_PI, d = 9f + age * 32f;
+				float age = (i * 0.37f + t * 0.09f) % 1f, an = rnd(i, 3, 1) * Mth.TWO_PI, d = 16f + age * 32f;
 				bit(Mth.cos(an) * d, 1.5f + 2.6f * age, m[11] + Mth.sin(an) * d, 3.4f * (0.6f + age * 1.6f), new float[] { 0.68f, 0.67f, 0.66f },
 						0.3f * Math.min(1f, jet) * (1f - Math.max(0f, m[7]) / 48f) * (1f - age), false);
 			}
@@ -113,13 +113,13 @@ final class WorkshopFx {
 			if (d > life) {
 				continue;
 			}
-			float an = rnd(i, h, 2) * Mth.TWO_PI, v = (1.1f + 2.8f * rnd(i, h, 3)) * (0.5f + k * 0.6f), up = 0.2f + 1.7f * rnd(i, h, 4), e = d / life, r = low ? 17f : 2.2f;
+			float an = rnd(i, h, 2) * Mth.TWO_PI, v = (1.1f + 2.8f * rnd(i, h, 3)) * (0.5f + k * 0.6f), up = 0.2f + 1.7f * rnd(i, h, 4), e = d / life, r = low ? 25f : 2.2f;
 			bit(c[0] + Mth.cos(an) * (r + v * d), Math.max(w.air() ? -99f : 0.3f, c[1] + up * d - 0.14f * d * d), c[2] + (low ? Mth.sin(an) * (r + v * d) : -0.8f - 0.5f * v * d),
 					0.68f * (1f - e * 0.5f), e < 0.4f ? FIRE[0] : FIRE[1], 1f - e, true);
 		}
 		if (low) {
 			int m = Math.round((step ? 34 * k : 80) * (few ? 0.4f : 1f));
-			float r0 = step ? 4f : 19f, reach = step ? 13f * k + 4f : 34f;
+			float r0 = step ? 6f : 27f, reach = step ? 13f * k + 4f : 34f;
 			for (int i = 0; i < m; i++) {
 				float life = 11f + 11f * rnd(i, h, 6);
 				if (d > life) {
@@ -140,7 +140,7 @@ final class WorkshopFx {
 		}
 		float top = w.ceiling * 16f;
 		for (int i = 0; i < (few ? 18 : 60); i++) {
-			float late = rnd(i, 7, 1) * 8f, a = d - late, x = (rnd(i, 7, 2) - 0.5f) * 40f, z = 20f + (rnd(i, 7, 3) - 0.5f) * 36f, y = top - 0.16f * a * a * 1.6f - a * rnd(i, 7, 4);
+			float late = rnd(i, 7, 1) * 8f, a = d - late, x = (rnd(i, 7, 2) - 0.5f) * 54f, z = 28f + (rnd(i, 7, 3) - 0.5f) * 40f, y = top - 0.16f * a * a * 1.6f - a * rnd(i, 7, 4);
 			if (a < 0f || y < 0.5f) {
 				continue;
 			}

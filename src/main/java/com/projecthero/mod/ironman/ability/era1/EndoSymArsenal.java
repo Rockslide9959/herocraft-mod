@@ -257,7 +257,7 @@ public final class EndoSymArsenal {
 	private static void slam(ServerPlayer p, List<Integer> ids) {
 		for (int id : ids) {
 			if (p.serverLevel().getEntity(id) instanceof LivingEntity e && e.isAlive()) {
-				EraOneMk34Access.hit(p, e, GRAB_DAMAGE);
+				EraOneMk34Access.hit(com.projecthero.mod.ironman.PartDamage.arms(p), e, GRAB_DAMAGE);
 				if (loose(e)) {
 					e.setDeltaMovement(0, -1.2, 0);
 					e.hurtMarked = true;

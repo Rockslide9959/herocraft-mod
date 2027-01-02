@@ -107,7 +107,12 @@ public enum PetBody {
 
 	/** How much bigger than this body's own numbers {@code pet} is. */
 	public static float size(LivingEntity pet) {
-		return pet.getScale() * SIZE.getOrDefault(pet.getType(), 1f);
+		return pet.getScale() * SIZE.getOrDefault(pet.getType(), 1f) * young(pet);
+	}
+
+	/** v0.18.12: how much smaller than a grown one's a young animal's body is drawn. */
+	public static float young(LivingEntity pet) {
+		return !pet.isBaby() ? 1f : pet.getType() == EntityType.CAMEL ? 0.45f : 0.5f;
 	}
 
 	// ------------------------------------------------------------------ whose it is
@@ -189,6 +194,9 @@ public enum PetBody {
 	static double top(LivingEntity pet) {
 		PetBody b = of(pet);
 		double top = b == null ? pet.getBbHeight() : (Math.max(b.back, b.head) + 0.15) * size(pet) - low(pet, 0f);
+		if (pet.isBaby()) { // its head is big for it
+			top = Math.max(top, pet.getBbHeight() + 0.15);
+		}
 		for (Entity rider : pet.getIndirectPassengers()) {
 			top = Math.max(top, rider.getY() + rider.getBbHeight() - pet.getY());
 		}
@@ -266,7 +274,7 @@ public enum PetBody {
 	/** Where one of a flying suit's twelve parts goes on {@code pet}, from its feet. */
 	public static Vec3 spot(MicroRepeaterSchedule.Part p, LivingEntity pet) {
 		PetBody b = of(pet);
-		return b == null || b == WOLF ? PetPlates.spot(p, pet.yBodyRot, pet.getScale()) : b.spot(p, pet.yBodyRot, size(pet));
+		return b == null || b == WOLF ? PetPlates.spot(p, pet.yBodyRot, size(pet)) : b.spot(p, pet.yBodyRot, size(pet));
 	}
 
 	public Vec3 spot(MicroRepeaterSchedule.Part p, float yaw, float scale) {

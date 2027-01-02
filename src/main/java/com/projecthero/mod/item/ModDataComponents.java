@@ -137,6 +137,16 @@ public final class ModDataComponents {
 					.build());
 
 	/**
+	 * v0.18.12: what each of the six parts of an Iron Man suit (not the Hulkbusters) has left, 0..1, on its CHESTPLATE: helmet, chest, left /
+	 * right arm, left / right leg ({@code ironman.PartDamage}). Absent = all whole.
+	 */
+	public static final DataComponentType<java.util.List<Float>> SUIT_PARTS = register("suit_parts",
+			DataComponentType.<java.util.List<Float>>builder()
+					.persistent(Codec.FLOAT.listOf())
+					.networkSynchronized(ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list(8)))
+					.build());
+
+	/**
 	 * Retired: what each of a Hulkbuster's six parts had lost and the mask of the broken ones, from the time the parts had health of their
 	 * own (v0.18.11 test builds, and the V2 before). Only read, to bring such a suit over ({@code ironman.HulkbusterHealth#fromPartHealth});
 	 * it must stay registered, or those chestplates don't load.

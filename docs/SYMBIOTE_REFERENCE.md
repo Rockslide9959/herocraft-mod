@@ -407,7 +407,7 @@ based on the comics and movies and shows ... i want a really cool looking suitup
   `scratchpad/symbiote/gen_symbiote_particles_v0175.js`): a clear drop that beads at the lip, stretches on its strand, lets go and
   falls, and leaves a small clear splat.
 
-### The suit-up (`client/symbiote/SymbioteEmerge`)
+### The suit-up (`client/symbiote/SymbioteEmerge`) -- REPLACED in v0.18.12, see "Three suit-ups" at the end
 
 - **No growing while it spreads.** The host's +50% size (`Symbiote.tickGrowth`) now follows `Symbiote.surge(progress)`: 0 until
   `SURGE_FROM` = 0.86, then smooth-stepped to 1 -- the goo covers a normal-sized body, and only once the head is covered and the eyes
@@ -1199,3 +1199,41 @@ or something". (A takeover of the body after a loss was planned and dropped by t
 - **Operators:** `/projecthero power tune symbiote trial start|win|lose [player]`.
 
 Tests: `SymbioteTrialGameTests`. Film client: `scratchpad/symbiote_trial_harness_v01811.js`.
+
+## v0.18.12 -- Three suit-ups, a random one each time
+
+User: "for the symbiote suitups have it be all 3 of them in game but a random one plays everytime please". They replace the v0.17.5 suit-up
+(`SymbioteEmerge`) and the Black Suit's / Agent Venom's flat spread (`SymbioteSpread`, which only Upgrade still uses for its order).
+
+### Server (`symbiote/SymbioteSuitUps`)
+
+- `pick`: equal chances, never the same one three times in a row. Synced to everyone as `ModAttachments.SYMBIOTE_SUIT_UP` (`Look`: which one,
+  how often in a row, where a running suit-down started, and whether the Symbiote wrapped its host by itself). Not saved: after a relog
+  the suit-down is Crawl's (the default) until the next suit-up. Sent before the state, so the clock never runs on the wrong one.
+- Lengths: Crawl 86 ticks, Swallow 89, From Inside 90. **Nothing waits for them**: the suit counts as on from tick 1 (as before), and H answers
+  again after `READY_TICKS` = 60, the old length (`SymbioteTransform.isBusy`). Every suit-down takes `RETRACT_TICKS` = 36, as before.
+- `filmTime`: seconds into the film. The suit-down runs it backwards from wherever the suit-up had got to, so cutting one short never jumps.
+- `growth`: the +50% size comes 0.08 s after the jaw opens (`jawAt`) over 0.42 s. That is up to a second later than it used to.
+
+### Client (`client/symbiote/suitup/`)
+
+- `GooCells`: the body as 6528 half-pixel squares with their neighbours and the graph goo spreads along. `CrawlFilm`, `SwallowFilm`,
+  `InsideFilm`: per square when it is covered and when it has become the suit, its goo height at time t, the strands / pool / spikes, the pose
+  (degrees, y up), drops and sounds. All plain functions of t. Worked out once on a background thread when a bonded player is first seen.
+- `SymbioteSuitUpView`: one wearer, once a frame: heights, two smoothing passes, colours (five flat goo tones made from the suit's primary
+  colour), and the 128 px suit texture. Goo sinks onto the base layer (0.3 px, the raised plates 0.74 / 0.65); the suit's hollow raised layer
+  comes out of it texel by texel in that texture; a finished square leaves the mesh. Eyes and mouth are shut goo until `eyesAt` / `jawAt`.
+- `SuitUpLayer`: draws it on the posed player model. Squares and steps facing away are skipped.
+- Speed: the goo is worked out at fixed steps, not every frame (own player 90 a second, others 60, 30 once more than two change at once),
+  and for wearers further off (14 blocks, 6 when more than two change) in blocks of 2 x 2 squares (`SymbioteSuitUpView.coarse`).
+  Frame times are in the commit message; the measuring harness is `scratchpad/SymSuitFilm.v01812.java.txt` (job `perf:<players>`).
+- The wearer's own hat / jacket / sleeves / trousers: the goo runs over them and each goes once its part is all covered (`PlayerModelMixin`).
+- First person: the body view with the hands raised; goo closes over the view and two lenses tear open in it (`SuitUpClient.overlay`, under the
+  HUD). The goo on the own arms is drawn flatter and without loose tips near the lens. Not when the Symbiote wraps its host by itself, so nobody is blinded in a fight. From tick 60 a hit, a move or using an item ends the
+  pose and the body view (`SuitUpPose.busyHands`).
+- Swallow's pool lies on the real ground (each block column near the feet); none in the air, riding or swimming.
+- **Black Suit Spider-Man**: all three, skin-tight (the goo sinks to 0.04 px), no jaw, no roar, no growing. **Agent Venom**: the same on its
+  own model. Both in the classic near-black tones.
+- No light sweep or shimmer anywhere.
+
+Tests: `SymbioteSuitUpGameTests`. The preview films and their scripts: `docs/screenshots/v0.18.12/symbiote_suitup_preview/`.

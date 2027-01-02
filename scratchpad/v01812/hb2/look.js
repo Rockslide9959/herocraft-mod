@@ -1,0 +1,3 @@
+// node look.js out.png [pose] view view ..
+const P=require('./pose.js'),D=require('./draw.js'),V={front:[0,4,62],q:[-35,8,62],side:[-90,4,62],back:[180,5,62],ql:[35,8,62],qb:[145,10,62],head:[-14,3,24,[0,50,-2]],chest:[-20,4,32,[0,46,-2]],arm:[-60,6,34,[15,37,0]],leg:[-28,8,34,[6,13,0]],top:[-25,45,62],low:[-25,-15,62]};
+const a=process.argv.slice(3),pose=P[a[0]]?P[a.shift()]:{},t0=Date.now(),w=560,h=640,o=D.image(w*a.length,h),f=[...P.suit(pose,P.ground(pose)),...D.floor];a.forEach((n,i)=>{const [yaw,pitch,W,at]=V[n];D.blit(o,D.render({faces:f,cam:D.camera({yaw,pitch,w:W,at:at||[0,30,0]}),W:w,H:h,sky:D.SKY,shadow:{c:[0,30,0],R:50},fog:D.FOG}),i*w,0)});D.save(process.argv[2],o);console.log('ms',Date.now()-t0)

@@ -87,7 +87,7 @@ public final class HulkbusterBuildView {
 			build = b;
 			clock = now;
 			at = p.position();
-			heard = b.up() ? -1f : HulkbusterClip.get().length + 1f;
+			heard = b.up() ? -1f : b.clip().length + 1f;
 			startTurn = b.up() ? 0f : Mth.wrapDegrees(p.yBodyRot - b.yaw());
 		}
 
@@ -96,7 +96,7 @@ public final class HulkbusterBuildView {
 			build = b;
 			clock = now;
 			this.at = at;
-			heard = b.up() ? -1f : HulkbusterClip.get().length + 1f;
+			heard = b.up() ? -1f : b.clip().length + 1f;
 		}
 
 		float time(float partial) {
@@ -107,16 +107,12 @@ public final class HulkbusterBuildView {
 			return build.looseTime(clock + partial);
 		}
 
-		HulkbusterClip.Track track() {
-			return HulkbusterClip.get().track(build.up(), build.air());
-		}
-
 		/** A nearby moment for the trails (to a quarter tick, kept). */
 		HulkbusterClip.Frame near(float t) {
 			int k = Math.round(t * 4f);
 			return frames.computeIfAbsent(k, q -> {
-				HulkbusterClip.Frame f = HulkbusterClip.get().play(track(), q / 4f, null);
-				HulkbusterBuildRenderer.underCeiling(HulkbusterClip.get(), f, build.headroom());
+				HulkbusterClip.Frame f = build.clip().play(q / 4f);
+				HulkbusterBuildRenderer.underCeiling(build.clip(), f, build.headroom());
 				return f;
 			});
 		}
@@ -194,7 +190,7 @@ public final class HulkbusterBuildView {
 	/** First person: has the helmet not lit up yet (or gone dark again)? No visor, no suit HUD until then. */
 	public static boolean helmetDark(@Nullable Player p) {
 		Watch w = of(p);
-		return w != null && w.time(0f) < HulkbusterClip.get().beat("eyes") + 4f;
+		return w != null && w.time(0f) < w.build.clip().beat("eyes") + 4f;
 	}
 
 	/** Pilot standing still: every movement key is held off. */
@@ -258,7 +254,7 @@ public final class HulkbusterBuildView {
 
 	/** Sounds, shakes and cracks whose moment has come. */
 	private static void beats(Minecraft mc, AbstractClientPlayer p, Watch w) {
-		HulkbusterClip c = HulkbusterClip.get();
+		HulkbusterClip c = w.build.clip();
 		boolean up = w.build.up();
 		float t = w.time(0f), was = w.heard;
 		w.heard = t;
@@ -285,7 +281,7 @@ public final class HulkbusterBuildView {
 
 	/** Degrees the shut suit has turned from the clip's own way towards where the pilot looks (only what the neck can't do). */
 	static float turn(Watch w, Player p, float partial) {
-		float t = w.time(partial), k = ease(t, 208f, 224f);
+		float k = handOver(w, w.time(partial));
 		if (k <= 0f) {
 			return 0f;
 		}
@@ -294,6 +290,12 @@ public final class HulkbusterBuildView {
 		}
 		float d = Mth.wrapDegrees(p.getViewYRot(partial) - w.build.yaw());
 		return Math.copySign(Math.max(0f, Math.abs(d) - 45f), d) * k;
+	}
+
+	/** The last moments: 0 = as the film has it, 1 = as the worn suit stands. */
+	static float handOver(Watch w, float t) {
+		HulkbusterClip c = w.build.clip();
+		return ease(t, c.beat("hand"), c.length - 0.5f);
 	}
 
 	static float ease(float t, float from, float to) {
@@ -325,17 +327,10 @@ public final class HulkbusterBuildView {
 					? new Vec3(0, SUIT_EYES, 0) : null;
 		}
 		float t = w.time(partial);
-		HulkbusterClip.Frame f = HulkbusterClip.get().play(w.track(), t, null);
-		Vec3 seat = fromFeet(HulkbusterClip.pilotEyes(f), w.build.yaw());
-		return seat.lerp(new Vec3(0, SUIT_EYES, 0), ease(t, 205f, HulkbusterClip.get().length));
+		HulkbusterClip c = w.build.clip();
+		Vec3 seat = fromFeet(c.pilotEyes(c.play(t)), w.build.yaw());
+		return seat.lerp(new Vec3(0, SUIT_EYES, 0), handOver(w, t));
 	}
-
-	/** Suit-up, first person: clip time, degrees to the right of the clip's own way, degrees down, how much of the view it takes. */
-	private static final float[][] GLANCES = {
-			{ 4, 0, 10, 0 }, { 18, 128, 38, 1 }, { 50, 134, 36, 1 }, // over the shoulder: the legs are built right behind the pilot
-			{ 66, 0, 26, 1 }, { 88, 0, 34, 1 }, { 108, 0, 30, 1 }, // up into the seat, belly and chest close
-			{ 116, 62, 14, 1 }, { 127, 62, 26, 1 }, { 134, -58, 14, 1 }, { 142, -58, 28, 1 }, // a hand into each gauntlet
-			{ 154, 0, 6, 1 }, { 166, 0, 0, 0 } };
 
 	/**
 	 * First person suit-up: the way the eyes are led, {yaw, pitch}, so that the pilot sees the pieces come. Only the picture turns, never the
@@ -347,15 +342,16 @@ public final class HulkbusterBuildView {
 			return null;
 		}
 		float t = w.time(partial), free = w.ownLook == 0 ? 1f : 1f - ease(w.ownLook + partial, 0f, 8f);
-		float[] a = GLANCES[0], b = a;
-		for (float[] g : GLANCES) {
+		float[][] glances = w.build.clip().glances;
+		float[] a = glances[0], b = a;
+		for (float[] g : glances) {
 			b = g;
 			if (g[0] >= t) {
 				break;
 			}
 			a = g;
 		}
-		if (free <= 0f || t <= GLANCES[0][0] || t >= GLANCES[GLANCES.length - 1][0]) {
+		if (free <= 0f || t <= glances[0][0] || t >= glances[glances.length - 1][0]) {
 			return null;
 		}
 		float k = ease(t, a[0], b[0]), much = Mth.lerp(k, a[3], b[3]) * free;

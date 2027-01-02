@@ -29,8 +29,7 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 /**
  * v0.17.5: the extra passes drawn over the coloured Symbiote suit ({@link SymbioteSuitTint}):
  * <ul>
- *   <li><b>eyes</b> -- the lenses glow faintly in the eye colour (additive, full bright, head slot only), so they read at night;</li>
- *   <li>while the suit emerges / recedes, the suit-up's raised wet rim riding the front ({@link SymbioteEmerge}).</li>
+ *   <li><b>eyes</b> -- the lenses glow faintly in the eye colour (additive, full bright, head slot only), so they read at night.</li>
  * </ul>
  * <p><b>Removed (user: "Remove the enchantment glow or tint from the suit")</b>: the translucent white <i>sheen</i> band that swept
  * up the body every 110 ticks -- exactly what an enchantment glint looks like -- and the pulsing <i>vein</i> pass (a lifted tint of
@@ -38,9 +37,6 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
  * {@code symbiote_host_fx.png} stays in the assets only because {@code make_lethal_protector.js} still reads it; nothing draws it.
  */
 public final class SymbioteSuitFx {
-	/** v0.17.5 round 2: how far the suit-up's wet rim stands proud of the suit (blocks: 0.16 px). */
-	static final float RIM_INFLATE = 0.16f / 16f;
-
 	/** One suit art's eye mask. */
 	static final class FxSet {
 		final String tag;
@@ -65,7 +61,13 @@ public final class SymbioteSuitFx {
 	private SymbioteSuitFx() {
 	}
 
-	/** Draw the eye glow over a suit model? (built, worn by a visible player whose suit is fully on) */
+	/** v0.18.12: how far the eyes have opened in the suit-up: the glow comes up with them instead of popping on at the end. */
+	private static float opened(Player p) {
+		return com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.eyesOpen(p,
+				Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+	}
+
+	/** Draw the eye glow over a suit model? (built, worn by a visible player whose eyes are open) */
 	static boolean active(@Nullable Entity wearer) {
 		if (!(wearer instanceof Player p)) {
 			return false;
@@ -78,7 +80,7 @@ public final class SymbioteSuitFx {
 		if (p.isInvisible() && (mc.player == null || p.isInvisibleTo(mc.player))) {
 			return false;
 		}
-		return !SymbioteReveal.isRevealing(p) && ensure(set);
+		return opened(p) > 0f && ensure(set);
 	}
 
 	/** The GeckoLib layer on {@code SuperheroArmorRenderer}: no-op for anything but the Normal host's suit. */
@@ -94,25 +96,6 @@ public final class SymbioteSuitFx {
 				return;
 			}
 			Entity wearer = armor.getCurrentEntity();
-			// v0.17.5 round 2: while the suit emerges / recedes, the raised wet rim riding the front instead of the eye glow
-			if (wearer instanceof Player rp && SymbioteEmerge.applies(rp)) {
-				Minecraft mc = Minecraft.getInstance();
-				if (rp.isInvisible() && (mc.player == null || rp.isInvisibleTo(mc.player))) {
-					return;
-				}
-				ResourceLocation rim = SymbioteEmerge.rimTexture(rp, SymbioteSuitTint.suit(rp), partialTick);
-				if (rim != null) {
-					RenderType type = RenderType.armorCutoutNoCull(rim);
-					SymbioteEmerge.inflate = RIM_INFLATE;
-					try {
-						getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, type, bufferSource.getBuffer(type), partialTick,
-								packedLight, packedOverlay, 0xFFFFFFFF);
-					} finally {
-						SymbioteEmerge.inflate = 0f;
-					}
-				}
-				return;
-			}
 			if (armor.getCurrentSlot() != net.minecraft.world.entity.EquipmentSlot.HEAD || !active(wearer)) {
 				return;
 			}
@@ -123,7 +106,8 @@ public final class SymbioteSuitFx {
 			FxSet set = setFor(p);
 			RenderType glow = SymbioteFxTypes.glow(set.eyes);
 			getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, glow, bufferSource.getBuffer(glow), partialTick,
-					LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, eyeGlow(SymbioteSuitTint.colours(p)));
+					LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+					eyeGlow(SymbioteSuitTint.colours(p), opened(p)));
 		}
 	}
 
@@ -132,8 +116,12 @@ public final class SymbioteSuitFx {
 	 * ({@code SymbioteTintMath.eyeGlowStrength}) -- dark eyes get none, so black eyes stay black instead of being lifted by the glow.
 	 */
 	static int eyeGlow(SymbioteColours c) {
+		return eyeGlow(c, 1f);
+	}
+
+	private static int eyeGlow(SymbioteColours c, float opened) {
 		int e = c.eyes();
-		float k = com.projecthero.mod.symbiote.SymbioteTintMath.eyeGlowStrength(e);
+		float k = com.projecthero.mod.symbiote.SymbioteTintMath.eyeGlowStrength(e) * opened;
 		int r = Math.round(((e >> 16) & 0xFF) * k), g = Math.round(((e >> 8) & 0xFF) * k), b = Math.round((e & 0xFF) * k);
 		return 0xFF000000 | r << 16 | g << 8 | b;
 	}

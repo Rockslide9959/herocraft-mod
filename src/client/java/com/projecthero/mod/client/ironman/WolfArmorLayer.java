@@ -10,7 +10,6 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.mixin.WolfModelAccessor;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.PetPlates;
@@ -39,7 +38,6 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	/** Where the emitters sit on the mane (its own space, pixels). */
 	private static final float[][] EMITTERS = { { -2.7f, 0.4f, 5.5f }, { 4.7f, 0.4f, 5.5f } };
 	private static final float FOLD_DOWN = 1.15f;
-	private static final Map<String, ResourceLocation[]> TEXTURES = new HashMap<>();
 	private static final Map<String, List<WolfArmorPlates.Plate>> BY_PART = new HashMap<>();
 
 	static {
@@ -52,9 +50,8 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 		super(parent);
 	}
 
-	private static ResourceLocation[] textures(String suit) {
-		return TEXTURES.computeIfAbsent(suit, s -> new ResourceLocation[] { ProjectHeroMod.id("textures/entity/ironman_wolf/" + s + ".png"),
-				ProjectHeroMod.id("textures/entity/ironman_wolf/" + s + "_glow.png") });
+	private static ResourceLocation[] textures(IronManSentryEntity suit) {
+		return PetLooks.of("ironman_wolf", suit.suitId(), WolfArmorClient.hurt(suit));
 	}
 
 	@Override
@@ -63,13 +60,13 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 		IronManSentryEntity suit = WolfArmorClient.on(wolf);
 		if (suit != null && DogClimbClient.climbing(suit)) {
 			WolfModelAccessor m = (WolfModelAccessor) getParentModel();
-			DogClimbClient.onPet(pose, buffers, wolf, suit, DogClimbRig.Outfit.DOG, textures(suit.suitId() + WolfArmorClient.hurt(suit)), WolfArmorPlates.TEX, light, partialTick,
+			DogClimbClient.onPet(pose, buffers, wolf, suit, DogClimbRig.Outfit.DOG, textures(suit), WolfArmorPlates.TEX, light, partialTick,
 					(at, lead, limb) -> bone(at, m, lead.bone(), limb, wolf, suit, partialTick));
 			return;
 		}
 		if (suit != null && suit.overPet()) { // v0.18.11: folding itself round it from above
 			WolfModelAccessor m = (WolfModelAccessor) getParentModel();
-			PetAboveClient.onPet(pose, wolf, suit, com.projecthero.mod.ironman.entity.PetBody.WOLF, textures(suit.suitId() + WolfArmorClient.hurt(suit)), WolfArmorPlates.TEX, partialTick,
+			PetAboveClient.onPet(pose, wolf, suit, com.projecthero.mod.ironman.entity.PetBody.WOLF, textures(suit), WolfArmorPlates.TEX, partialTick,
 					(at, lead, limb) -> bone(at, m, lead.bone(), limb, wolf, suit, partialTick));
 			return;
 		}
@@ -79,11 +76,11 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 		if (suit == null) { // v0.18.11: sent with Micro-Repeaters on: each part that lands folds out into its plates
 			String id = LentPartsClient.suitOn(wolf);
 			if (id != null) {
-				inParts(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(textures(id)[0])), wolf, light, partialTick);
+				inParts(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(PetLooks.of("ironman_wolf", id, "")[0])), wolf, light, partialTick);
 			}
 			return;
 		}
-		ResourceLocation[] tex = textures(suit.suitId() + WolfArmorClient.hurt(suit));
+		ResourceLocation[] tex = textures(suit);
 		tex = com.projecthero.mod.client.omnitrix.alien.UpgradeSuitClient.plates(wolf, tex); // v0.18.11: Ben 10's Upgrade in it
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), wolf, suit, light, partialTick, false);
 		if (suit.powered()) {
@@ -102,7 +99,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 			pose.pushPose();
 			if (on < 1f) {
 				float body = Mth.rotLerp(partialTick, wolf.yBodyRotO, wolf.yBodyRot);
-				move(pose, m, part, wolf, null, 1f - on, PetPlates.spot(from, body, 1f), partialTick, 0f, 70f, 0.4f - 1f);
+				move(pose, m, part, wolf, null, 1f - on, PetPlates.spot(from, body, com.projecthero.mod.ironman.entity.PetBody.size(wolf)), partialTick, 0f, 70f, 0.4f - 1f);
 			}
 			bone(pose, m, part, wolf, null, partialTick);
 			for (WolfArmorPlates.Plate p : BY_PART.get(part.name())) {
@@ -139,6 +136,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	}
 
 	private static void bone(PoseStack pose, WolfModelAccessor m, WolfArmorPlates.Bone bone, int limb, Wolf wolf, IronManSentryEntity suit, float partialTick) {
+		PetArmorRig.young(pose, (WolfModel<?>) m, com.projecthero.mod.ironman.entity.PetBody.WOLF, bone);
 		switch (bone) {
 			case HEAD -> {
 				m.projecthero$head().translateAndRotate(pose);

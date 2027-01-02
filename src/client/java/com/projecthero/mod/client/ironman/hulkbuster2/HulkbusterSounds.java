@@ -71,8 +71,8 @@ final class HulkbusterSounds {
 		if (s == null) {
 			return;
 		}
-		HulkbusterClip c = HulkbusterClip.get();
-		float[] j = c.joint(w.near(cue.at()), cue.bone());
+		HulkbusterClip c = w.build.clip();
+		float[] j = c.joint(w.near(cue.at()), cue.piece());
 		boolean sky = j == null || j[1] > 80f; // what is still far up is heard from above, not from out of earshot
 		Vec3 at = sky ? new Vec3(0, 8, 0) : HulkbusterBuildView.fromFeet(j, w.build.yaw());
 		float pitch = v.pitch() * (w.build.rush() != 0L ? 1.12f : 1f) * (0.97f + level.random.nextFloat() * 0.06f);

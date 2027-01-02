@@ -1,6 +1,7 @@
 package com.projecthero.mod.client.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 import net.minecraft.client.model.AgeableListModel;
@@ -14,4 +15,22 @@ public interface AgeableListModelAccessor {
 
 	@Invoker("bodyParts")
 	Iterable<ModelPart> projecthero$bodyParts();
+
+	@Accessor("scaleHead")
+	boolean projecthero$scaleHead();
+
+	@Accessor("babyYHeadOffset")
+	float projecthero$babyYHeadOffset();
+
+	@Accessor("babyZHeadOffset")
+	float projecthero$babyZHeadOffset();
+
+	@Accessor("babyHeadScale")
+	float projecthero$babyHeadScale();
+
+	@Accessor("babyBodyScale")
+	float projecthero$babyBodyScale();
+
+	@Accessor("bodyYOffset")
+	float projecthero$bodyYOffset();
 }
