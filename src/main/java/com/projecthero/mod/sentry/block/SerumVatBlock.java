@@ -1,6 +1,7 @@
 package com.projecthero.mod.sentry.block;
 
 import com.mojang.serialization.MapCodec;
+import com.projecthero.mod.sentry.SentryConfig;
 import com.projecthero.mod.sentry.item.SentryItems;
 import com.projecthero.mod.vaultdungeon.VaultClearing;
 import com.projecthero.mod.vaultdungeon.VaultDungeonState;
@@ -34,10 +35,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.17.5: the sealed <b>O.X.E. serum vat</b> in The Vault's vault room, behind Warden Kross's arena -- the only place the Sentry
- * Serum comes from (it is not craftable and in no other loot). Unbreakable. It opens with the Dungeon Vaults when Kross falls
+ * v0.17.5: the sealed <b>O.X.E. serum vat</b> in The Vault's vault room, behind Warden Kross's arena -- the only place Sentry
+ * Essence comes from (v0.18.12, user: it "only drops sentry essence with a percent chance to not give you anything"; it was the finished serum). Unbreakable. It opens with the Dungeon Vaults when Kross falls
  * ({@code VaultClearing.unsealVaults}), or when it is used while no Kross is within 96 of it (the dungeon can never get stuck). Open,
- * it gives every player one Sentry Serum (kept in {@link SerumVatBlockEntity}).
+ * it gives every player one try ({@link SentryConfig#VAT_ESSENCE_CHANCE}; kept in {@link SerumVatBlockEntity}).
  */
 public class SerumVatBlock extends BaseEntityBlock {
 	public static final MapCodec<SerumVatBlock> CODEC = simpleCodec(SerumVatBlock::new);
@@ -88,8 +89,13 @@ public class SerumVatBlock extends BaseEntityBlock {
 		return InteractionResult.sidedSuccess(level.isClientSide());
 	}
 
-	/** What using the vat does (for the tests too): true when a serum was handed over. */
+	/** True when an essence was handed over. */
 	public static boolean use(ServerLevel level, BlockPos pos, BlockState state, Player player) {
+		return use(level, pos, state, player, level.getRandom().nextFloat());
+	}
+
+	/** What using the vat does with this throw of the dice, 0..1 (the tests give their own). */
+	public static boolean use(ServerLevel level, BlockPos pos, BlockState state, Player player, float roll) {
 		if (!state.getValue(OPEN)) {
 			if (VaultClearing.guardianNear(level, pos) != null) {
 				player.displayClientMessage(Component.translatable("block.projecthero.oxe_serum_vat.sealed").withStyle(ChatFormatting.GOLD), true);
@@ -110,9 +116,15 @@ public class SerumVatBlock extends BaseEntityBlock {
 			player.displayClientMessage(Component.translatable("block.projecthero.oxe_serum_vat.taken").withStyle(ChatFormatting.GRAY), true);
 			return false;
 		}
-		ItemStack serum = new ItemStack(SentryItems.SENTRY_SERUM);
-		if (!player.getInventory().add(serum)) {
-			player.drop(serum, false);
+		if (roll >= SentryConfig.VAT_ESSENCE_CHANCE) {
+			level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0f, 0.5f);
+			level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 16, 0.3, 0.3, 0.3, 0.01);
+			player.displayClientMessage(Component.translatable("block.projecthero.oxe_serum_vat.empty").withStyle(ChatFormatting.GRAY), true);
+			return false;
+		}
+		ItemStack essence = new ItemStack(SentryItems.SENTRY_ESSENCE);
+		if (!player.getInventory().add(essence)) {
+			player.drop(essence, false);
 		}
 		level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0f, 0.8f);
 		level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0.02);

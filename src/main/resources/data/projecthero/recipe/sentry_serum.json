@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:sentry_essence"
+    },
+    {
+      "item": "projecthero:refined_super_soldier_serum"
+    },
+    {
+      "item": "projecthero:tamaranean_starstone"
+    },
+    {
+      "item": "projecthero:kryptonian_crystal"
+    }
+  ],
+  "result": {
+    "id": "projecthero:sentry_serum",
+    "count": 1
+  }
+}

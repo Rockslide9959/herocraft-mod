@@ -53,7 +53,13 @@ public final class SentryMod {
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.sentry.network.VoidDecayPayload.TYPE,
 				com.projecthero.mod.sentry.network.VoidDecayPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ShameRoomPayload.TYPE, ShameRoomPayload.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(ShameRoomPayload.TYPE, (payload, context) -> ShameRooms.report(context.player(), payload));
+		ServerPlayNetworking.registerGlobalReceiver(ShameRoomPayload.TYPE, (payload, context) -> {
+			if (payload.room() == ShameRoomPayload.SUN) {
+				SunTrial.report(context.player(), payload.won(), payload.score()); // v0.18.12: the climb after the serum
+			} else {
+				ShameRooms.report(context.player(), payload);
+			}
+		});
 		// v0.17.5 rework: double-tap Space flight and the Let It Out trial's result
 		PayloadTypeRegistry.playC2S().register(com.projecthero.mod.sentry.network.SentryActionPayload.TYPE,
 				com.projecthero.mod.sentry.network.SentryActionPayload.CODEC);
@@ -103,17 +109,17 @@ public final class SentryMod {
 		});
 		// the body is the Void's: his own clicks do nothing (round 3: Calm is gone)
 		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) ->
-				!level.isClientSide() && (Sentry.inTakeover(player) || SentryReform.reforming(player)) ? InteractionResult.FAIL : InteractionResult.PASS);
+				!level.isClientSide() && (away(player) || SentryReform.reforming(player)) ? InteractionResult.FAIL : InteractionResult.PASS);
 		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, dir) ->
-				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+				!level.isClientSide() && away(player) ? InteractionResult.FAIL : InteractionResult.PASS);
 		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) ->
-				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+				!level.isClientSide() && away(player) ? InteractionResult.FAIL : InteractionResult.PASS);
 		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) ->
-				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResultHolder.fail(player.getItemInHand(hand))
+				!level.isClientSide() && away(player) ? InteractionResultHolder.fail(player.getItemInHand(hand))
 						: InteractionResultHolder.pass(player.getItemInHand(hand)));
 		// outside help: hold right click on the Void's body with an empty hand
 		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
-			if (Sentry.inTakeover(player)) {
+			if (away(player)) {
 				return level.isClientSide() ? InteractionResult.PASS : InteractionResult.FAIL;
 			}
 			if (entity instanceof Player body && Sentry.inTakeover(body) && player.getMainHandItem().isEmpty()) {
@@ -124,6 +130,11 @@ public final class SentryMod {
 			}
 			return InteractionResult.PASS;
 		});
+	}
+
+	/** The body isn't his right now: the Void has it, or (v0.18.12) he is climbing to the sun in his own mind. */
+	private static boolean away(Player player) {
+		return Sentry.inTakeover(player) || SunTrial.running(player);
 	}
 
 	public static void clearSessionState() {
@@ -166,6 +177,15 @@ public final class SentryMod {
 					}
 					VoidTakeover.begin(player);
 					c.getSource().sendSuccess(() -> Component.literal("The Void takes over"), false);
+					return 1;
+				}))
+				.then(Commands.literal("trial").executes(c -> { // v0.18.12: the climb to the sun, as after the serum
+					ServerPlayer player = c.getSource().getPlayerOrException();
+					if (!Sentry.hasPower(player) || Sentry.inTakeover(player) || SunTrial.running(player)) {
+						c.getSource().sendFailure(Component.literal("Not the Sentry, or already in his mind"));
+						return 0;
+					}
+					SunTrial.begin(player);
 					return 1;
 				}))
 				.then(Commands.literal("release").executes(c -> {

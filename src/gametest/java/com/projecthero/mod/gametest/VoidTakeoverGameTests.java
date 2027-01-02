@@ -341,11 +341,11 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 		long now = helper.getLevel().getGameTime();
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(0, true, 20)) == ShameRooms.Result.IGNORED, "nothing for the first 30 s");
 		set(p, s -> {
-			s.mindLockedUntil = now - 200;
-			s.roomStartedAt = now - 200;
+			s.mindLockedUntil = now - 500;
+			s.roomStartedAt = now - 500;
 		});
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(1, true, 20)) == ShameRooms.Result.IGNORED, "only the room he is in");
-		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(0, true, 2)) == ShameRooms.Result.TOO_FAST, "two lights can't fill the bar");
+		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(0, true, 2)) == ShameRooms.Result.TOO_FAST, "two lights don't open the door");
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(0, true, 20)) == ShameRooms.Result.ADVANCED, "room 1 cleared");
 		helper.assertTrue(Math.abs(Sentry.state(p).grip - (100f - SentryConfig.ROOM_CONTROL)) < 0.5f, "a room takes a third of its control: " + Sentry.state(p).grip);
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(1, true, 20)) == ShameRooms.Result.TOO_FAST, "room 2 can't be won at once");
@@ -357,8 +357,8 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 		for (int r = 0; r < SentryConfig.ROOMS; r++) {
 			final int room = r;
 			set(p, s -> {
-				s.mindLockedUntil = now - 200;
-				s.roomStartedAt = now - 200;
+				s.mindLockedUntil = now - 500;
+				s.roomStartedAt = now - 500;
 				s.room = room;
 			});
 			ShameRooms.report(p, new ShameRoomPayload(r, true, 20));

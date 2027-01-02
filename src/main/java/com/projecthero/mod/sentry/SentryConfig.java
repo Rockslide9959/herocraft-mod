@@ -503,8 +503,14 @@ public final class SentryConfig {
 	public static final int MIND_DELAY_TICKS = 600;
 	/** A failed room adds 20 s. */
 	public static final int ROOM_FAIL_TICKS = 400;
-	/** A room can't honestly be won faster than this (server check). */
-	public static final int ROOM_MIN_TICKS = 80;
+	/** v0.18.12: no room can honestly be won faster than this (server check: the maze, the floor, face to face; the quickest of thousands of bot games took about twice as long), nor with less than this done in it: lights, lights, blows. */
+	public static final int[] ROOM_MIN_TICKS = { 180, 180, 360 };
+	public static final int[] ROOM_MIN_SCORE = { 3, 10, 6 };
+	/** v0.18.12: the trial after the serum: a win sooner than this isn't one; no word after this long is a loss. */
+	public static final int SUN_TRIAL_MIN_TICKS = 450;
+	public static final int SUN_TRIAL_MAX_TICKS = 4800;
+	/** v0.18.12 (user): how often the O.X.E. vat gives its Sentry Essence. */
+	public static final float VAT_ESSENCE_CHANCE = 0.4f;
 	public static final int ROOMS = 3;
 	/**
 	 * v0.18.11: the Void's control of the body, 0..100 ({@code SentryState.grip}): the one way to beat it. Each Shame Room cleared takes a third for

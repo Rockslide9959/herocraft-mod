@@ -34,11 +34,18 @@ public abstract class MouseHandlerHulkMindMixin {
 			com.projecthero.mod.client.doctorfate.FateLibrary.turn(dx, dy); // v0.17.4 round 2: the walker in Nabu's library
 			return;
 		}
+		if (com.projecthero.mod.client.sentry.mind.MindScene.showing()) {
+			com.projecthero.mod.client.sentry.mind.MindScene.turn(dx, dy); // v0.18.12: the walker in the Sentry's mind
+			return;
+		}
 		original.call(player, dx, dy);
 	}
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
 	private void projecthero$hulkMindNoScroll(long window, double xOffset, double yOffset, CallbackInfo ci) {
+		if (com.projecthero.mod.client.sentry.mind.MindScene.showing() && net.minecraft.client.Minecraft.getInstance().screen == null) {
+			ci.cancel();
+		}
 		if (HulkMindScreen.showing() && net.minecraft.client.Minecraft.getInstance().screen == null) {
 			ci.cancel();
 		}

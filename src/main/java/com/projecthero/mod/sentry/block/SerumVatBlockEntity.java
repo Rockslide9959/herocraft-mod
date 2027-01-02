@@ -13,7 +13,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** v0.17.5: the O.X.E. serum vat's memory -- who has already taken their Sentry Serum from it (one each). */
+/** v0.17.5: the O.X.E. serum vat's memory -- who has already had their try at its Sentry Essence (one each). */
 public class SerumVatBlockEntity extends BlockEntity {
 	private final Set<UUID> claimed = new HashSet<>();
 

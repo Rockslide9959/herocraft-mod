@@ -488,8 +488,21 @@ public final class Sentry {
 
 	// ---------------------------------------------------------------- the power
 
-	/** The serum (and the command). False if he already has it or the unique-powers rule refuses. */
+	/** The command. False if he already has it or the unique-powers rule refuses. */
 	public static boolean grant(ServerPlayer player) {
+		return grant(player, false);
+	}
+
+	/** v0.18.12: the serum -- the power, and the climb to the sun that decides whose body it is ({@link SunTrial}). */
+	public static boolean drink(ServerPlayer player) {
+		if (!grant(player, true)) {
+			return false;
+		}
+		SunTrial.begin(player);
+		return true;
+	}
+
+	private static boolean grant(ServerPlayer player, boolean quiet) {
 		SentryState old = state(player);
 		if (old.hasPower) {
 			return false;
@@ -503,13 +516,20 @@ public final class Sentry {
 		s.sun = SentryConfig.SUN_MAX;
 		save(player, s);
 		reconcile(player);
+		if (!quiet) {
+			welcome(player);
+		}
+		return true;
+	}
+
+	/** "You are the Sentry": at once from a command, after the climb to the sun from the serum. */
+	static void welcome(ServerPlayer player) {
 		player.connection.send(new ClientboundSetTitleTextPacket(
 				Component.translatable("message.projecthero.sentry.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
 		player.connection.send(new ClientboundSetSubtitleTextPacket(
 				Component.translatable("message.projecthero.sentry.subtitle").withStyle(ChatFormatting.DARK_GRAY)));
 		player.displayClientMessage(Component.translatable("message.projecthero.sentry.acquired").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
 		player.displayClientMessage(Component.translatable("message.projecthero.sentry.acquired_hint").withStyle(ChatFormatting.GRAY), false);
-		return true;
 	}
 
 	public static void revoke(ServerPlayer player) {
@@ -631,6 +651,9 @@ public final class Sentry {
 			VoidTakeover.tick(player);
 			return;
 		}
+		if (SunTrial.tick(player)) {
+			return; // v0.18.12: climbing to the sun in his own mind: the body only kneels
+		}
 		if (SentryReform.tick(player)) {
 			return; // light, gathering back into a body: nothing else runs
 		}
@@ -707,6 +730,7 @@ public final class Sentry {
 		if (s.inTakeover()) {
 			VoidTakeover.resume(player); // v0.18.11: logging out doesn't get him out of it: it goes on where it was
 		}
+		SunTrial.restart(player);
 		clearTransient(player);
 	}
 
@@ -716,6 +740,7 @@ public final class Sentry {
 		if (s == null || !s.hasPower) {
 			return;
 		}
+		SunTrial.restart(player);
 		clearTransient(player);
 		reconcile(player);
 	}

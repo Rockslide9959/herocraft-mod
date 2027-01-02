@@ -17,7 +17,7 @@ import net.minecraft.world.level.material.PushReaction;
 
 /**
  * v0.17.5 Sentry's blocks: the Void's void matter (temporary), the burnt shadow it leaves of what it erases (fades), and the sealed
- * O.X.E. serum vat behind Warden Kross's arena in The Vault (the Sentry Serum's only source).
+ * O.X.E. serum vat behind Warden Kross's arena in The Vault (the Sentry Essence's only source).
  */
 public final class SentryBlocks {
 	public static VoidMatterBlock VOID_MATTER;

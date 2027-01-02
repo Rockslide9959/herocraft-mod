@@ -10,6 +10,27 @@ the takeover body, suit icons, preview sheet). Lang: `node scratchpad/lang_sentr
 `scratchpad/SentryMovesHarness.v0175.java.txt` -> `docs/screenshots/v0175/sentry_moves/` (`node scratchpad/sentry/films_moves.js`), lang
 `node scratchpad/sentry/lang_sentry_moveset2_v0175.js`.
 
+## Getting the power, and the mindscapes (v0.18.12, 2027-01-02, user) -- wins over everything below
+
+The user: "We need to make getting the sentry serum harder ... that block in the dungeon only drops sentry essence with a percent chance to not give you anything.
+Then you need to combine the essence with the super soldier serum, starfire star and kryptonian crystal. Then getting the sentry powers players need to beat a
+mindscape mini game trial thing in order to not have the void take over immediately. Also we need to redo the void mini game. Make it a mindscape thing thats
+still difficult to beat please". Picked from a question round: climb to the sun, three shame rooms, 40%, back one room.
+
+- **Vat:** one try per player per vat, `VAT_ESSENCE_CHANCE` 40% for a `sentry_essence`; an empty try is spent too. Serums already claimed stay claimed.
+- **Serum:** shapeless `sentry_essence` + `refined_super_soldier_serum` + `tamaranean_starstone` + `kryptonian_crystal`.
+- **The climb** (`SunTrial`, server): drinking grants the power and starts it. The body kneels, takes no damage and is not a target, keys are refused. Won: an
+  ordinary new Sentry. Lost (or a win under 450 ticks, or after 4800): Void 100 and `VoidTakeover.tryBegin`. Creative players are never taken. Relog or respawn
+  starts it from the bottom (`SentryState.sunTrialStart`, saved). The admin grant has no climb; `/projecthero power tune sentry trial` starts one.
+- **The levels** are plain Java in `sentry/mind` (`MindLevel`; `SunClimb`, `MazeRoom`, `FloorRoom`, `FaceRoom`), 20 ticks a second with vanilla-like walking, run on
+  the player's client by `client/sentry/mind/MindScene` (keys, sounds, texts) and drawn by `MindPainter` over the finished world, like the Hulk's mind hall. The
+  server only takes the result (`ShameRoomPayload`, room 9 = the climb) and checks it with `ROOM_MIN_TICKS` / `ROOM_MIN_SCORE`.
+- **The rooms:** 1 the hallway (three lights, then the door, hunted), 2 the old room (ten lights on a falling floor), 3 face to face (six blows). 100 Light each;
+  Light gone = a room back and a third of the control back, 20 s wait, as before. Length of the takeover and friends' grip scale them, clamped to 0.82..1.15.
+- **Difficulty is measured, not guessed:** `MindBots` (gametest source set) plays them; `theMindscapesAreHardButFair` guards it. 300 games each at x1.0, won by a
+  careless / ordinary / good bot: climb 0 / 40 / 98%, hallway 58 / 68 / 72%, old room 66 / 71 / 68%, face to face 60 / 79 / 85%. Re-run after any number changes.
+- **Films:** `scratchpad/SentryMindHarness.v01812.java.txt` -> `docs/screenshots/v0.18.12/sentry_mindscape/`. Texts and icon: `scratchpad/v01812/sentry_mind_assets.js`.
+
 ## Moveset 3 (v0.18.11, 2026-12-28, user) -- wins over everything below
 
 The user: "I also want to edit the Sentrys moveset, its not very good right now, he needs more melee moves and also energy moves and aoe moves please"; the list
@@ -207,7 +228,7 @@ Not from random serums (`PowerGrants.NOT_FROM_SERUMS`); the operator grant still
 (`oxe_serum_vat`, unbreakable, facing + `open`) in The Vault's vault room, `VaultBuilder.SERUM_VAT` = local (0, F3+1, 21),
 on a gold plinth between the arena door and the three Dungeon Vaults. It opens with the Dungeon Vaults when Kross dies
 (`VaultClearing.unsealVaults` -> `SerumVatBlock.open`), or when used with no Kross within 96 (marks the dungeon cleared, same
-rule as the seals). Open, it gives **one serum per player** (`SerumVatBlockEntity` keeps the UUIDs). No recipe, no loot table.
+rule as the seals). Open, it gave **one serum per player** (v0.18.12: 40% for an essence, see the top) (`SerumVatBlockEntity` keeps the UUIDs). No recipe, no loot table.
 The grant equips nothing (test `grantDoesNotEquipTheSuit`).
 
 ## Meters (0..100, synced in `SentryState`, attachment `projecthero:sentry_state`)
@@ -462,7 +483,7 @@ column; glow = near-white and palest-gold texels (17 / 17: the emblem). Check sh
 ## Getting control back
 
 1. Nothing for 600 ticks (`mindLockedUntil`).
-2. **Shame Rooms** (`ShameRoomsScreen`, client; `ShameRooms`, server). 3 rooms, 45 s each. Light bar starts 30; a light
+2. **Shame Rooms** (the v0.17.5 clicking game, REPLACED in v0.18.12, see the top; `ShameRoomsScreen`, client; `ShameRooms`, server). 3 rooms, 45 s each. Light bar starts 30; a light
    click +9/(1+0.15·room); a darkness shape touching the cursor drains 22·d/s. Lights: max(3, 6-room), speed (25..45)·d px/s.
    Shapes: 2 + room + floor(d), speed (40..65)·d px/s. d = (1 + 0.32·room) · (1 + min(1, minutes·0.25)) · (0.6 + 0.4·grip/100).
    Server accepts a win only for the current room, with the mind open, >= 80 ticks into the room and >= 5 clicks; a loss:

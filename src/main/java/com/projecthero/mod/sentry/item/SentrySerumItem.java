@@ -20,7 +20,8 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 
 /**
- * v0.17.5: the Sentry Serum, a golden vial from the O.X.E. vat in The Vault. Drunk like a potion (32 ticks), it leaves a glass bottle
+ * v0.17.5: the Sentry Serum, a golden vial. v0.18.12 (user): crafted from Sentry Essence (the O.X.E. vat in The Vault), a Super Soldier
+ * Serum, a Tamaranean Starstone and a Kryptonian Crystal, and the drinker has to win the climb to the sun ({@code SunTrial}). Drunk like a potion (32 ticks), it leaves a glass bottle
  * and makes the drinker the Sentry, replacing their Primary power like every hero grant (the unique-powers gamerule applies).
  */
 public class SentrySerumItem extends Item {
@@ -49,7 +50,7 @@ public class SentrySerumItem extends Item {
 		if (level.isClientSide() || !(entity instanceof ServerPlayer player) || Sentry.hasPower(player)) {
 			return stack;
 		}
-		if (!Sentry.grant(player)) {
+		if (!Sentry.drink(player)) {
 			return stack;
 		}
 		stack.consume(1, player);

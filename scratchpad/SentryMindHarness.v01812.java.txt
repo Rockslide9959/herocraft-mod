@@ -1,0 +1,399 @@
+// TEMP-HARNESS copy (v0.18.12 the Sentry's mindscapes, bots at the controls).
+//   node scratchpad/sentry_mind_harness_v01812.js install ; run/symind.flag = "<absolute out dir>"[\n<first stage>] ; low_graphics_options ; ./gradlew runClient
+//   node scratchpad/sentry_mind_harness_v01812.js remove ; node scratchpad/sentry_film_v01811.js <out> <dest>
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.sentry.Sentry;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.client.sentry.mind.MindScene;
+import com.projecthero.mod.sentry.SunTrial;
+import com.projecthero.mod.sentry.item.SentryItems;
+import com.projecthero.mod.sentry.mind.MindLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/symind.flag. */
+public final class SentryMindHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, t, stage = -1, since, recN;
+	private static File out, rec;
+	private static MindBots bot;
+	private static MindLevel cast;
+	private static int lasts, first;
+	private static boolean lose;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("symind.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] l = Files.readString(flag).trim().split("\\R");
+			out = new File(l[0].trim());
+			first = l.length > 1 ? Integer.parseInt(l[1].trim()) : 0;
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SentryMindHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(700_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "symind-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		MindScene.casting = (which, hard) -> {
+			int w = which == 9 ? 0 : which + 1;
+			for (long i = 1;; i++) { // the first one that goes the way the film needs
+				var skill = w == 0 ? MindBots.ORDINARY : MindBots.GOOD;
+				MindLevel l = MindBots.level(w, i * 31, hard);
+				MindBots b = new MindBots(l, skill, i);
+				int falls = 0, grabs = 0, near = 0;
+				while (l.state == MindLevel.State.RUNNING && l.age < 2400) {
+					l.tick(drive(l, b));
+					falls += l.cues.contains(MindLevel.Cue.FALL) ? 1 : 0;
+					grabs += l.cues.contains(MindLevel.Cue.GRAB) || l.cues.contains(MindLevel.Cue.FLARE) ? 1 : 0;
+					if (l instanceof com.projecthero.mod.sentry.mind.MazeRoom m && m.sees() && m.flat(m.voidX, m.voidZ) < 6) {
+						near++;
+					}
+				}
+				boolean good = lose ? l.state == MindLevel.State.LOST && l.score >= 12
+						: l.state == MindLevel.State.WON && l.age < 1500 && (w != 0 || falls == 1) && (w != 1 || near > 40 && grabs > 0) && (w != 2 || falls <= 1);
+				int r = l.age;
+				if (good) {
+					lasts = Math.abs(r);
+					cast = MindBots.level(w, i * 31, hard);
+					bot = new MindBots(cast, skill, i);
+					System.out.println("[HARNESS] cast " + w + " hard " + hard + " seed " + i + " lasts " + lasts);
+					return cast;
+				}
+			}
+		};
+		MindScene.pilot = l -> drive(l, bot);
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+
+	/** The bot's feet, a cameraman's head: in the last room he keeps his eyes on the Void, elsewhere he looks a little down. */
+	private static MindLevel.Input drive(MindLevel l, MindBots b) {
+		var in = b.next();
+		if (l instanceof com.projecthero.mod.sentry.mind.FaceRoom f) {
+			float look = (float) Math.toDegrees(Math.atan2(-(f.voidX - f.x), f.voidZ - f.z));
+			double d = Math.toRadians(in.yaw() - look);
+			return new MindLevel.Input((float) (in.forward() * Math.cos(d)), (float) (-in.forward() * Math.sin(d)), in.jump(), in.sprint(), in.act(), look, 2);
+		}
+		return new MindLevel.Input(in.forward(), in.strafe(), in.jump(), in.sprint(), in.act(), in.yaw(), l instanceof com.projecthero.mod.sentry.mind.MazeRoom ? 4 : 16);
+	}
+
+	private static void record(String name) {
+		rec = name == null ? null : new File(out, name);
+		recN = 0;
+		if (rec != null) {
+			rec.mkdirs();
+		}
+	}
+
+	private static void edit(ServerPlayer p, Consumer<com.projecthero.mod.sentry.data.SentryState> change) {
+		var n = Sentry.state(p).copy();
+		change.accept(n);
+		p.setAttached(com.projecthero.mod.sentry.data.SentryAttachments.STATE, n);
+	}
+
+	private static void key(Minecraft mc, int scan, int vk, boolean down) {
+		org.lwjgl.system.windows.User32.SendMessage(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(mc.getWindow().getWindow()), down ? 0x100 : 0x101, vk, 1L | (long) scan << 16
+				| (down ? 0L : 3L << 30));
+	}
+
+	private static void drink(Minecraft mc) {
+		server(mc, p -> {
+			p.setHealth(p.getMaxHealth());
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(SentryItems.SENTRY_SERUM).finishUsingItem(p.serverLevel(), p));
+		});
+	}
+
+	private static void next(Minecraft mc, int s) {
+		stage = s;
+		since = 0;
+		System.out.println("[HARNESS] stage " + s + " takeover " + (Sentry.peek(mc.player) != null && Sentry.peek(mc.player).inTakeover()));
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SentryMindHarness::createWorld);
+			}
+			return;
+		}
+		t++;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(75);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.server.setDifficulty(Difficulty.NORMAL, true);
+				p.setGameMode(GameType.SURVIVAL);
+				p.getInventory().clearContent();
+			});
+		}
+		if (t % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		if (t == 120) {
+			next(mc, first);
+		}
+		if (stage < 0) {
+			return;
+		}
+		since++;
+		if (since % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		var level = MindScene.level();
+		switch (stage) {
+			case 0 -> { // the vat (nothing, then an essence), the crafting grid
+				if (since == 1) {
+					server(mc, p -> p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, 14f));
+				}
+				if (since == 20) {
+					record("essence_and_recipe");
+				}
+				if (since == 10 || since == 85) {
+					server(mc, p -> {
+						BlockPos at = p.blockPosition().north(3);
+						p.serverLevel().setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+						p.serverLevel().setBlockAndUpdate(at, com.projecthero.mod.sentry.block.SentryBlocks.SERUM_VAT.defaultBlockState());
+					});
+				}
+				if (since == 40 || since == 105) {
+					float roll = since == 40 ? 0.9f : 0.1f;
+					mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+					server(mc, p -> {
+						BlockPos at = p.blockPosition().north(3);
+						System.out.println("[HARNESS] vat " + roll + " gives "
+								+ com.projecthero.mod.sentry.block.SerumVatBlock.use(p.serverLevel(), at, p.serverLevel().getBlockState(at), p, roll));
+					});
+				}
+				if (since == 165) {
+					server(mc, p -> {
+						p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new net.minecraft.world.inventory.CraftingMenu(id, inv,
+								net.minecraft.world.inventory.ContainerLevelAccess.create(p.serverLevel(), p.blockPosition())) {
+							@Override
+							public boolean stillValid(net.minecraft.world.entity.player.Player pl) {
+								return true;
+							}
+						}, net.minecraft.network.chat.Component.translatable("container.crafting")));
+						hover(mc, 5, 5);
+					});
+				}
+				for (int i = 0; i < 4; i++) {
+					final int k = i;
+					if (since == 180 + i * 12) {
+						server(mc, p -> {
+							if (k == 0) {
+								p.getInventory().clearContent();
+							}
+							p.containerMenu.getSlot(new int[] { 2, 4, 5, 6 }[k]).set(new ItemStack(new net.minecraft.world.item.Item[] { SentryItems.SENTRY_ESSENCE,
+									com.projecthero.mod.supersoldier.item.SuperSoldierItems.REFINED_SERUM, com.projecthero.mod.starfire.item.StarfireItems.STARSTONE,
+									com.projecthero.mod.kryptonian.item.KryptonianItems.KRYPTONIAN_CRYSTAL }[k]));
+						});
+					}
+				}
+				double gs = mc.getWindow().getGuiScale();
+				int left = (mc.getWindow().getGuiScaledWidth() - 176) / 2, top = (mc.getWindow().getGuiScaledHeight() - 166) / 2;
+				if (since == 232) {
+					hover(mc, (left + 48 + 8) * gs, (top + 17 + 8) * gs);
+				}
+				if (since == 275) {
+					hover(mc, (left + 124 + 8) * gs, (top + 35 + 8) * gs);
+				}
+				if (since == 325) {
+					mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, 0, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+				}
+				if (since == 350) {
+					mc.player.closeContainer();
+				}
+				if (since == 380) {
+					record(null);
+					server(mc, p -> System.out.println("[HARNESS] crafted serums " + p.getInventory().countItem(SentryItems.SENTRY_SERUM)));
+				}
+				if (since == 390) {
+					next(mc, 2);
+				}
+			}
+			case 1 -> { // real keys: the walker moves, the body doesn't
+				if (since == 1) {
+					MindScene.pilot = null;
+					drink(mc);
+				}
+				if (level == null && since < 60) {
+					return;
+				}
+				if (since == 50) {
+					System.out.printf("[HARNESS] keys: walker %.2f %.2f %.2f body %s%n", level.x, level.y, level.z, mc.player.position());
+					MindScene.turn(400, 0);
+					key(mc, 0x11, 'W', true);
+				}
+				if (since == 54) {
+					key(mc, 0x39, 0x20, true);
+				}
+				if (since == 58) {
+					System.out.printf("[HARNESS] keys after: walker %.2f %.2f %.2f yaw %.1f body %s%n", level.x, level.y, level.z, level.yaw, mc.player.position());
+					key(mc, 0x11, 'W', false);
+					key(mc, 0x39, 0x20, false);
+					server(mc, p -> {
+						Sentry.revoke(p);
+					});
+				}
+				if (since > 70) {
+					MindScene.pilot = l -> drive(l, bot);
+					next(mc, 2);
+				}
+			}
+			case 2, 3 -> { // the climb: won, then lost
+				if (since == 30) {
+					lose = stage == 3;
+					server(mc, p -> Sentry.revoke(p));
+				}
+				if (since == 40) {
+					drink(mc);
+					if (stage == 2) {
+						record("climb_won");
+					}
+				}
+				if (stage == 3 && level != null && level.age == lasts - 200) {
+					record("climb_lost");
+				}
+				if (since > 60 && level == null && recN > 60 && rec != null && lasts > 0) {
+					lasts = -since;
+				}
+				if (lasts < 0 && since + lasts == 60) {
+					record(null);
+					lasts = 0;
+					lose = false;
+					next(mc, stage + 1);
+				}
+			}
+			case 4 -> {
+				if (since == 1) {
+					server(mc, p -> {
+						if (!Sentry.hasPower(p)) {
+							Sentry.grant(p);
+						}
+						if (!Sentry.inTakeover(p)) {
+							edit(p, s -> s.voidLevel = 100f);
+							com.projecthero.mod.sentry.VoidTakeover.tryBegin(p);
+						}
+					});
+				}
+				if (since == 40) {
+					server(mc, p -> edit(p, s -> s.mindLockedUntil = s.roomStartedAt = p.serverLevel().getGameTime()));
+				}
+				var s = Sentry.peek(mc.player);
+				if (level != null && level.age == 1) {
+					record("room_" + (s.room + 1));
+				}
+				if (since > 80 && (s == null || !s.inTakeover()) && level == null) {
+					next(mc, 5);
+				}
+			}
+			default -> {
+				if (since == 60) {
+					record(null);
+				}
+				if (since == 120) {
+					System.out.println("[HARNESS] done");
+					mc.stop();
+				}
+			}
+		}
+		if (rec != null) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void hover(Minecraft mc, double x, double y) {
+		try { // where the pointer is, without touching the real one
+			for (String n : new String[] { "xpos", "ypos" }) {
+				var f = net.minecraft.client.MouseHandler.class.getDeclaredField(n);
+				f.setAccessible(true);
+				f.setDouble(mc.mouseHandler, n.equals("xpos") ? x : y);
+			}
+		} catch (ReflectiveOperationException e) {
+			e.printStackTrace();
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SYMIND_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

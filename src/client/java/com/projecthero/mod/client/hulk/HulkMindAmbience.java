@@ -56,7 +56,7 @@ public final class HulkMindAmbience {
 		if (mc.player == null || mc.level == null) {
 			return false;
 		}
-		return mc.level.dimension() == HulkMind.DIMENSION || HulkMindScreen.showing();
+		return mc.level.dimension() == HulkMind.DIMENSION || HulkMindScreen.showing() || com.projecthero.mod.client.sentry.mind.MindScene.showing();
 	}
 
 	private static void tick(Minecraft mc) {

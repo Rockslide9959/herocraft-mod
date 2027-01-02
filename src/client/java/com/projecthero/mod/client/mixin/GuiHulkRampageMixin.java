@@ -29,6 +29,8 @@ public abstract class GuiHulkRampageMixin {
 		com.projecthero.mod.client.omnitrix.alien.alienx.AlienXHall.renderScene(delta);
 		// v0.17.4 round 2: Doctor Fate's mind in Nabu's library while Nabu holds the body
 		com.projecthero.mod.client.doctorfate.FateLibrary.renderScene(delta);
+		// v0.18.12: the Sentry's mind (the climb to the sun, the Shame Rooms)
+		com.projecthero.mod.client.sentry.mind.MindScene.renderScene(delta);
 	}
 
 	@Inject(method = "renderHotbarAndDecorations", at = @At("HEAD"), cancellable = true)

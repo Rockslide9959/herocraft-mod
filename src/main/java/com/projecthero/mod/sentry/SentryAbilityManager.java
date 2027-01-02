@@ -109,7 +109,7 @@ public final class SentryAbilityManager {
 			return;
 		}
 		SentryState s = Sentry.state(player);
-		if (s.inTakeover() || SentryReform.reforming(player)) {
+		if (s.inTakeover() || SunTrial.running(s) || SentryReform.reforming(player)) {
 			return;
 		}
 		boolean shift = player.isShiftKeyDown();
@@ -158,7 +158,7 @@ public final class SentryAbilityManager {
 			return;
 		}
 		SentryState s = Sentry.state(player);
-		if (s.inTakeover() || s.sunsStart != 0L || SentryReform.reforming(player)) {
+		if (s.inTakeover() || SunTrial.running(s) || s.sunsStart != 0L || SentryReform.reforming(player)) {
 			return;
 		}
 		if (s.voidForm) {

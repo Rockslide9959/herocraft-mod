@@ -107,7 +107,7 @@ public final class PowerGrants {
 			"arthur", // v0.18.2: only the Sword in the Stone
 			"luffy", // v0.18.7: only the Gum-Gum Fruit (shipwrecks, buried treasure, big bosses)
 			"asta", // v0.18.7: only the five-leaf grimoire in the Lost Grimoire Tower
-			"sentry", // v0.17.5: only the Sentry Serum in The Vault's O.X.E. vat
+			"sentry", // v0.17.5: only the Sentry Serum (v0.18.12: crafted with the essence from The Vault's O.X.E. vat)
 			"speed_force_speedster", // v0.17.1: the Speed Force takes a Speedster (the upgrade), never a serum
 			"omnitrix", // v0.17.1: the Omnitrix falls from the sky (a meteor), never from a serum
 			"stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom"); // v0.17.2: only the Stand Arrow awakens a Stand

@@ -1434,10 +1434,21 @@ public class SentryGameTests implements FabricGameTest {
 	public void serumOnlyFromTheVault(GameTestHelper helper) {
 		helper.assertTrue(PowerGrants.NOT_FROM_SERUMS.contains(Sentry.KEY), "no random serum rolls the Sentry");
 		helper.assertTrue(PowerGrants.HERO_TIER_KEYS.contains(Sentry.KEY), "an operator can still grant it");
+		int serums = 0;
 		for (RecipeHolder<?> r : helper.getLevel().getServer().getRecipeManager().getRecipes()) {
 			ItemStack out = r.value().getResultItem(helper.getLevel().registryAccess());
-			helper.assertFalse(out.is(SentryItems.SENTRY_SERUM), "no recipe makes the Sentry Serum: " + r.id());
+			helper.assertFalse(out.is(SentryItems.SENTRY_ESSENCE), "no recipe makes the essence: " + r.id());
+			if (out.is(SentryItems.SENTRY_SERUM)) { // v0.18.12: the essence and the three other powers' sources
+				serums++;
+				for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { SentryItems.SENTRY_ESSENCE,
+						com.projecthero.mod.supersoldier.item.SuperSoldierItems.REFINED_SERUM, com.projecthero.mod.starfire.item.StarfireItems.STARSTONE,
+						com.projecthero.mod.kryptonian.item.KryptonianItems.KRYPTONIAN_CRYSTAL }) {
+					helper.assertTrue(r.value().getIngredients().stream().anyMatch(g -> g.test(new ItemStack(i))), "the serum needs " + i);
+				}
+				helper.assertTrue(r.value().getIngredients().size() == 4, "four things");
+			}
 		}
+		helper.assertTrue(serums == 1, "one recipe for the serum: " + serums);
 		helper.succeed();
 	}
 
@@ -1448,11 +1459,13 @@ public class SentryGameTests implements FabricGameTest {
 		BlockPos at = helper.absolutePos(rel);
 		ServerPlayer a = mock(helper, 2, 2);
 		ServerPlayer b = mock(helper, 4, 4);
-		helper.assertTrue(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), a), "no Warden near: it opens and gives a serum");
+		helper.assertTrue(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), a, 0.39f), "no Warden near: it opens and gives an essence");
 		helper.assertTrue(helper.getLevel().getBlockState(at).getValue(SerumVatBlock.OPEN), "open now");
-		helper.assertTrue(a.getInventory().countItem(SentryItems.SENTRY_SERUM) == 1, "one serum");
-		helper.assertFalse(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), a), "not a second one");
-		helper.assertTrue(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), b), "the next player gets theirs");
+		helper.assertTrue(a.getInventory().countItem(SentryItems.SENTRY_ESSENCE) == 1 && a.getInventory().countItem(SentryItems.SENTRY_SERUM) == 0, "one essence, no serum");
+		helper.assertFalse(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), a, 0f), "not a second one");
+		helper.assertFalse(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), b, 0.41f), "the next player's try: nothing");
+		helper.assertTrue(b.getInventory().countItem(SentryItems.SENTRY_ESSENCE) == 0, "nothing at all");
+		helper.assertFalse(SerumVatBlock.use(helper.getLevel(), at, helper.getLevel().getBlockState(at), b, 0f), "and that was the one try");
 		helper.succeed();
 	}
 
@@ -1478,6 +1491,62 @@ public class SentryGameTests implements FabricGameTest {
 		ItemStack left = serum.finishUsingItem(helper.getLevel(), p);
 		helper.assertTrue(Sentry.hasPower(p), "drunk: the Sentry");
 		helper.assertTrue(left.is(net.minecraft.world.item.Items.GLASS_BOTTLE) || left.isEmpty(), "a bottle left");
+		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- v0.18.12: the climb to the sun
+
+	private static ServerPlayer climbing(GameTestHelper helper, double x, double z) {
+		ServerPlayer p = mock(helper, x, z);
+		p.addTag(com.projecthero.mod.sentry.VoidTakeover.TEST_NO_DISC);
+		new ItemStack(SentryItems.SENTRY_SERUM).finishUsingItem(helper.getLevel(), p);
+		helper.assertTrue(com.projecthero.mod.sentry.SunTrial.running(p), "the serum starts the climb");
+		return p;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theClimbWonKeepsTheVoidOut(GameTestHelper helper) {
+		ServerPlayer p = climbing(helper, 2, 2);
+		int top = com.projecthero.mod.sentry.mind.SunClimb.PIECES - 1;
+		float health = p.getHealth();
+		p.hurt(p.damageSources().magic(), 10f);
+		helper.assertTrue(p.getHealth() == health, "nothing hurts the body meanwhile");
+		SentryAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+		helper.assertTrue(com.projecthero.mod.sentry.SunTrial.running(p), "the keys do nothing");
+		edit(p, s -> s.sunTrialStart -= SentryConfig.SUN_TRIAL_MIN_TICKS + 5);
+		helper.assertTrue(com.projecthero.mod.sentry.SunTrial.report(p, true, top) == com.projecthero.mod.sentry.SunTrial.Result.WON, "won");
+		helper.assertTrue(Sentry.hasPower(p) && !Sentry.inTakeover(p) && !com.projecthero.mod.sentry.SunTrial.running(p), "the Sentry, and his own master");
+		helper.assertTrue(Sentry.voidLevel(p) == 0f, "no Void");
+		helper.assertTrue(com.projecthero.mod.sentry.SunTrial.report(p, false, 0) == com.projecthero.mod.sentry.SunTrial.Result.IGNORED, "over is over");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theClimbLostGivesTheVoidTheBody(GameTestHelper helper) {
+		ServerPlayer p = climbing(helper, 2, 2);
+		helper.assertTrue(com.projecthero.mod.sentry.SunTrial.report(p, false, 12) == com.projecthero.mod.sentry.SunTrial.Result.LOST, "lost");
+		helper.assertTrue(Sentry.hasPower(p) && Sentry.inTakeover(p), "he has the power, the Void has him");
+		com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.COMMAND);
+		// a win too quick to be true is a loss, and so is one from half way up
+		ServerPlayer q = climbing(helper, 5, 5);
+		helper.assertTrue(com.projecthero.mod.sentry.SunTrial.report(q, true, com.projecthero.mod.sentry.mind.SunClimb.PIECES - 1) == com.projecthero.mod.sentry.SunTrial.Result.LOST,
+				"at once: not true");
+		com.projecthero.mod.sentry.VoidTakeover.end(q, com.projecthero.mod.sentry.VoidTakeover.End.COMMAND);
+		helper.succeed();
+	}
+
+	/** Deterministic (fixed seeds): a good player can beat every one of them, a careless one never climbs to the sun just like that. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theMindscapesAreHardButFair(GameTestHelper helper) {
+		for (int which = 0; which < 4; which++) {
+			int good = 0, careless = 0;
+			for (int i = 0; i < 20; i++) {
+				good += MindBots.play(MindBots.level(which, i * 977L + 5, 1f), MindBots.GOOD, i) > 0 ? 1 : 0;
+				careless += MindBots.play(MindBots.level(which, i * 977L + 5, 1f), MindBots.CARELESS, i) > 0 ? 1 : 0;
+			}
+			helper.assertTrue(good >= 10, "level " + which + ": a good player won only " + good + " of 20");
+			helper.assertTrue(careless <= (which == 0 ? 4 : 18), "level " + which + " is too easy: a careless player won " + careless + " of 20");
+		}
 		helper.succeed();
 	}
 

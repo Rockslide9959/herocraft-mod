@@ -110,6 +110,7 @@ public final class SentryClient {
 		});
 		com.projecthero.mod.client.render.FlowingCapeLayer.register(SentryCapeLayer::new);
 		SentrySuitTextures.initialize();
+		com.projecthero.mod.client.sentry.mind.MindScene.initialize(); // v0.18.12: the climb after the serum, the Shame Rooms
 		ClientTickEvents.END_CLIENT_TICK.register(SentryClient::openTrial);
 		ClientTickEvents.END_CLIENT_TICK.register(SentryClient::tickH);
 		ClientTickEvents.END_CLIENT_TICK.register(SentryFlightPose::tick);

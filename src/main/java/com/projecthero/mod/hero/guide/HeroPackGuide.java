@@ -3376,7 +3376,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.sentry.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.sentry.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "meters", "thresholds", "body_stats", "suit", "reform", "cloc", "trial" }) { // v0.17.5 rework: + the suit, the trial; v0.18.11: Reform, CLOC
+			for (String section : new String[] { "getting", "sun_trial", "meters", "thresholds", "body_stats", "suit", "reform", "cloc", "trial" }) { // v0.17.5 rework: + the suit, the trial; v0.18.11: Reform, CLOC
 				head(lines, "projecthero.guide.sentry." + section);
 				para(lines, "projecthero.guide.sentry." + section + ".body");
 				blank(lines);

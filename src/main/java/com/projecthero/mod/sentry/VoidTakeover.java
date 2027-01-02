@@ -215,6 +215,8 @@ public final class VoidTakeover {
 		}
 		n.voidForm = true;
 		n.letOutTrialStart = 0L;
+		n.sunTrialStart = 0L;
+		n.kneelUntil = 0L;
 		n.flying = false;
 		n.calming = false;
 		n.beamStart = 0L;

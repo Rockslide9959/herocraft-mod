@@ -2,7 +2,7 @@ package com.projecthero.mod.client.sentry;
 
 import com.projecthero.mod.sentry.Sentry;
 import com.projecthero.mod.sentry.SentryConfig;
-import com.projecthero.mod.sentry.ShameRooms;
+import com.projecthero.mod.client.sentry.mind.MindScene;
 import com.projecthero.mod.sentry.data.SentryState;
 
 import net.minecraft.client.CameraType;
@@ -24,8 +24,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>The body is not yours</b>: the camera is forced into third person behind it (your own choice comes back afterwards), the
  *   movement / jump / sprint / sneak keys are let go every tick, and the body turns the way the Void drives it (at its synced target).
  *   The screen bleeds black at the edges with a gold rim; "THE VOID HAS YOU" and how long until the mind opens.</li>
- *   <li><b>The Shame Rooms</b> open on their own once the mind is open ({@link ShameRoomsScreen}); closed with Esc, they come back after
- *   5 s.</li>
+ *   <li><b>The Shame Rooms</b> open on their own once the mind is open ({@link MindScene}, v0.18.12: walked through in first person).</li>
  *   <li><b>The sky</b> ({@link #skyStrength}, read by the fog / sky / day-time mixins): dark near a takeover (full within 24 blocks,
  *   gone by 72) and a little dark around a Sentry past 90 Void; near a takeover the sky shows midnight ({@link #midnight}). Client only:
  *   the world's time never changes.</li>
@@ -37,7 +36,6 @@ public final class VoidTakeoverClient {
 	/** Rework 2: the black fog near a takeover closes in to this (was 40: the destruction 50 blocks below was lost in it). */
 	public static final float FOG_END = 112.0f;
 	private static CameraType savedCamera;
-	private static long screenClosedAt;
 	private static long nextWhisper;
 	private static long nextBeat;
 	private static float sky;
@@ -53,11 +51,6 @@ public final class VoidTakeoverClient {
 
 	public static boolean active(Minecraft mc) {
 		return mc.player != null && mc.level != null && Sentry.inTakeover(mc.player);
-	}
-
-	/** The Shame Rooms screen was closed (Esc): it may come back after 5 s. */
-	static void screenClosed() {
-		screenClosedAt = net.minecraft.Util.getMillis();
 	}
 
 	public static void startTick(Minecraft mc) {
@@ -86,17 +79,10 @@ public final class VoidTakeoverClient {
 			mc.options.keyUse.setDown(false);
 			faceTheTarget(mc.player, s);
 			easeCamera(mc, s);
-			long now = mc.level.getGameTime();
-			if (ShameRooms.mindOpen(s, now) && mc.screen == null && net.minecraft.Util.getMillis() - screenClosedAt > 5000L) {
-				mc.setScreen(new ShameRoomsScreen());
-			}
 		} else if (savedCamera != null) {
 			mc.options.setCameraType(savedCamera);
 			savedCamera = null;
 			camDistance = 4.0f;
-			if (mc.screen instanceof ShameRoomsScreen) {
-				mc.setScreen(null);
-			}
 		}
 		if (s != null && s.hasPower && !on) {
 			thresholdSounds(mc, s);
@@ -217,7 +203,7 @@ public final class VoidTakeoverClient {
 	/** The screen bleeding black with a gold rim, the banner and the countdown to the mind opening (HUD callback). */
 	public static void renderHud(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!active(mc) || mc.screen instanceof ShameRoomsScreen || mc.options.hideGui) {
+		if (!active(mc) || MindScene.showing() || mc.options.hideGui) {
 			return;
 		}
 		SentryState s = Sentry.peek(mc.player);
@@ -261,7 +247,7 @@ public final class VoidTakeoverClient {
 	private static float shownControl = -1f;
 
 	/** v0.18.11: the Void's control of him, {@code width} wide round {@code cx}: each room's third marked, gold while it is staggered. */
-	static void control(GuiGraphics g, SentryState s, int cx, int y, int width, float t) {
+	public static void control(GuiGraphics g, SentryState s, int cx, int y, int width, float t) {
 		Minecraft mc = Minecraft.getInstance();
 		float real = Mth.clamp(s.grip / 100f, 0f, 1f);
 		shownControl = shownControl < 0f || Math.abs(shownControl - real) > 0.5f ? real : Mth.lerp(0.12f, shownControl, real);

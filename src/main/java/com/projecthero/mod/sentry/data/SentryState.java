@@ -34,6 +34,8 @@ public final class SentryState {
 	public long letOutLockedUntil;
 	/** v0.17.5 rework: the Let It Out trial (the "Hold the Light" minigame) started at (0 = none running). */
 	public long letOutTrialStart;
+	/** v0.18.12: the climb to the sun, right after the serum ({@code SunTrial}), started at (0 = none running). */
+	public long sunTrialStart;
 	/** When Void Form last went on or off (the suit fades between the Sentry and the Void suit from here). */
 	public long formChangedAt;
 
@@ -133,6 +135,7 @@ public final class SentryState {
 		n.abilityReadyAt = new HashMap<>(abilityReadyAt);
 		n.letOutLockedUntil = letOutLockedUntil;
 		n.letOutTrialStart = letOutTrialStart;
+		n.sunTrialStart = sunTrialStart;
 		n.formChangedAt = formChangedAt;
 		n.beamStart = beamStart;
 		n.sunsStart = sunsStart;
@@ -179,6 +182,7 @@ public final class SentryState {
 		t.put("ready_at", cds);
 		t.putLong("let_out_locked", letOutLockedUntil);
 		t.putLong("let_out_trial", letOutTrialStart);
+		t.putLong("sun_trial", sunTrialStart);
 		t.putLong("form_changed", formChangedAt);
 		t.putLong("beam_start", beamStart);
 		t.putLong("suns_start", sunsStart);
@@ -227,6 +231,7 @@ public final class SentryState {
 		}
 		s.letOutLockedUntil = t.getLong("let_out_locked");
 		s.letOutTrialStart = t.getLong("let_out_trial");
+		s.sunTrialStart = t.getLong("sun_trial");
 		s.formChangedAt = t.getLong("form_changed");
 		s.beamStart = t.getLong("beam_start");
 		s.sunsStart = t.getLong("suns_start");

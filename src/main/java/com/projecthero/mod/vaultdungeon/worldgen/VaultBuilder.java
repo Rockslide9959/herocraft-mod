@@ -933,7 +933,7 @@ public final class VaultBuilder {
 			c.set(v.getX(), F3, v.getZ(), s(Blocks.GOLD_BLOCK));
 			c.set(v.getX(), v.getY(), v.getZ(), s(VaultBlocks.SEAL).setValue(VaultSealBlock.FACING, Direction.NORTH));
 		}
-		// v0.17.5: the sealed O.X.E. serum vat in the middle of the vault room (the Sentry Serum's only source), on a gold plinth
+		// v0.17.5: the sealed O.X.E. serum vat in the middle of the vault room (the Sentry Essence's only source), on a gold plinth
 		c.set(SERUM_VAT.getX(), F3, SERUM_VAT.getZ(), s(Blocks.GOLD_BLOCK));
 		c.set(SERUM_VAT.getX(), SERUM_VAT.getY(), SERUM_VAT.getZ(), s(com.projecthero.mod.sentry.block.SentryBlocks.SERUM_VAT)
 				.setValue(com.projecthero.mod.sentry.block.SerumVatBlock.FACING, Direction.NORTH));

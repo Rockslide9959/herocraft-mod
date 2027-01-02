@@ -7,13 +7,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * v0.17.5: the server side of the Shame Rooms, the mind screen of a takeover. The client plays a room (clicking drifting lights to
- * fill a Light bar while darkness shapes chase the cursor and drain it) and reports how it went ({@link ShameRoomPayload}); this is the
- * authority:
+ * v0.17.5: the server side of the Shame Rooms, the mind of a takeover. v0.18.12 (user: "redo the void mini game. Make it a mindscape thing thats still
+ * difficult to beat"): three places walked through in first person ({@code mind.MazeRoom}, {@code mind.FloorRoom}, {@code mind.FaceRoom}), played on the
+ * client, which reports how it went ({@link ShameRoomPayload}); this is the authority:
  * <ul>
  *   <li>Only during a takeover, only once the mind is open (30 s in, or after a failed room's 20 s), only for the room he is in.</li>
- *   <li>A win counts only if the room ran at least {@link SentryConfig#ROOM_MIN_TICKS} on the server's clock and at least five lights
- *   were caught (a loose check: nobody honest wins faster). Each win takes a third of the Void's control for good (v0.18.11); three wins, or fewer with friends draining
+ *   <li>A win counts only if the room ran at least its {@link SentryConfig#ROOM_MIN_TICKS} on the server's clock with its
+ *   {@link SentryConfig#ROOM_MIN_SCORE} done (a loose check: nobody honest wins faster). Each win takes a third of the Void's control for good (v0.18.11); three wins, or fewer with friends draining
  *   the rest, throw it out.</li>
  *   <li>A loss sends him back a room and shuts the mind for 20 s more.</li>
  * </ul>
@@ -51,7 +51,7 @@ public final class ShameRooms {
 			return Result.FAILED;
 		}
 		long started = Math.max(s.roomStartedAt, s.mindLockedUntil);
-		if (now - started < SentryConfig.ROOM_MIN_TICKS || r.clicks() < 5) {
+		if (now - started < SentryConfig.ROOM_MIN_TICKS[s.room] || r.score() < SentryConfig.ROOM_MIN_SCORE[s.room]) {
 			return Result.TOO_FAST;
 		}
 		SentryState n = s.copy();

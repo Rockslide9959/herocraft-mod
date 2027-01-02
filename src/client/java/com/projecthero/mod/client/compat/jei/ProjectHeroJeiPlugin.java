@@ -429,7 +429,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
 					net.minecraft.network.chat.Component.translatable("projecthero.jei.hellgate"));
 		}
-		// v0.17.5: Sentry -- the serum (only from The Vault's O.X.E. vat) and the vat itself
+		// v0.17.5: Sentry -- the essence (only from The Vault's O.X.E. vat), the serum made with it, and the vat itself
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.item.SentryItems.SENTRY_ESSENCE),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.sentry_essence.hint"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.item.SentryItems.SENTRY_SERUM),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.sentry_serum.hint"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.block.SentryBlocks.SERUM_VAT_ITEM),

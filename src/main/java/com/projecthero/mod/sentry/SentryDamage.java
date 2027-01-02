@@ -71,7 +71,7 @@ public final class SentryDamage {
 		if (REENTRANT.get() || amount <= 0f || !(entity instanceof ServerPlayer victim)) {
 			return true;
 		}
-		if (SentryReform.untouchable(victim, source)) {
+		if (SentryReform.untouchable(victim, source) || SunTrial.untouchable(victim, source)) {
 			return false;
 		}
 		if (Sentry.inTakeover(victim) && !source.is(DamageTypes.GENERIC_KILL)) {

@@ -105,6 +105,7 @@ public final class HulkRampageClient {
 	public static boolean viewTaken() {
 		return insetShowing() || HulkMindScreen.showing() || com.projecthero.mod.client.omnitrix.alien.alienx.AlienXHall.showing()
 				|| com.projecthero.mod.client.doctorfate.FateLibrary.showing() // v0.17.4 round 2: Nabu's library
+				|| com.projecthero.mod.client.sentry.mind.MindScene.showing() // v0.18.12: the Sentry's mind
 				|| com.projecthero.mod.client.sentry.VoidTakeoverClient.active(Minecraft.getInstance()); // v0.17.5: the Void has the body
 	}
 
