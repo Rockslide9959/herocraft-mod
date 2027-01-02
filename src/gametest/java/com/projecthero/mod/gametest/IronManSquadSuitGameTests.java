@@ -276,6 +276,99 @@ public class IronManSquadSuitGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	// ------------------------------------------------------------------ v0.18.12 (user): home straight off them
+
+	private static IronManSuitPlatformBlockEntity platform(GameTestHelper h, ServerPlayer owner, BlockPos at) {
+		h.setBlock(at, com.projecthero.mod.ironman.IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+		IronManSuitPlatformBlockEntity p = (IronManSuitPlatformBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+		p.bindTo(owner.getUUID());
+		return p;
+	}
+
+	private static void none(GameTestHelper h, ServerPlayer owner, String suitId) {
+		h.assertTrue(StarkSentryRegistry.get(h.getLevel().getServer()).ownedBy(owner.getUUID()).stream().noneMatch(e -> e.suitId().equals(suitId)), "and nowhere else");
+	}
+
+	private static void homeOffThem(GameTestHelper h, boolean air, boolean away) {
+		Pair t = pair(h, EraThree.SENTINEL);
+		IronManSuitPlatformBlockEntity rack = platform(h, t.owner(), new BlockPos(1, 2, 5));
+		h.assertTrue(click(t.friend(), t.suit()), "stepping in");
+		boolean[] sent = { false };
+		float[] had = { 0f };
+		h.succeedWhen(() -> {
+			if (!sent[0]) {
+				h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "in it");
+				t.suit().setIntegrity(t.suit().integrity() * 0.5f);
+				had[0] = t.suit().integrity();
+				if (away) {
+					t.owner().teleportTo(h.getLevel().getServer().getLevel(Level.NETHER), 0.5, 90, 0.5, 0f, 0f);
+				}
+				if (air) {
+					t.friend().moveTo(t.friend().getX(), t.friend().getY() + 4, t.friend().getZ());
+					t.friend().setOnGround(false);
+				}
+				h.assertTrue("".equals(SuitStatus.row(t.owner(), EraThree.SENTINEL).home()), "the card has the button: " + SuitStatus.row(t.owner(), EraThree.SENTINEL));
+				h.assertTrue(com.projecthero.mod.ironman.suit.SuitMenuOrders.one(t.owner(), EraThree.SENTINEL, false), "and it goes");
+				if (air) {
+					h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "not dropped in the air");
+					t.friend().moveTo(t.friend().getX(), t.friend().getY() - 4, t.friend().getZ());
+					t.friend().setOnGround(true);
+				}
+				sent[0] = true;
+			}
+			h.assertTrue(t.friend().getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE), "their own armour stays");
+			h.assertTrue(rack.isFull() && EraThree.SENTINEL.equals(rack.storedSuitId()), "on its platform: phase " + t.suit().phase());
+			h.assertTrue(SentryLend.sentTo(t.friend()) == null && !IronManSentryEntity.steppingIn(t.friend()), "off them");
+			h.assertTrue(rack.suitIntegrity() >= had[0] - 1f && rack.suitIntegrity() < had[0] * 1.5f, "with what it had: " + rack.suitIntegrity() + " of " + had[0]);
+			none(h, t.owner(), EraThree.SENTINEL);
+			t.end();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void itGoesHomeStraightOffThem(GameTestHelper h) {
+		homeOffThem(h, false, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void inTheAirItSetsThemDownFirst(GameTestHelper h) {
+		homeOffThem(h, true, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void itGoesHomeWithItsOwnerInAnotherDimension(GameTestHelper h) {
+		homeOffThem(h, false, true);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void withoutAPlatformItStaysOnThem(GameTestHelper h) {
+		Pair t = pair(h, EraThree.SENTINEL);
+		h.assertTrue(click(t.friend(), t.suit()), "stepping in");
+		h.succeedWhen(() -> {
+			h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "in it");
+			h.assertTrue(com.projecthero.mod.ironman.suit.SuitSendTo.lent(t.owner(), EraThree.SENTINEL) == t.suit(), "its owner knows");
+			String home = SuitStatus.row(t.owner(), EraThree.SENTINEL).home();
+			h.assertTrue("no_platform".equals(home) && !com.projecthero.mod.ironman.suit.SuitMenuOrders.one(t.owner(), EraThree.SENTINEL, false), "refused: " + home);
+			h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "still in it");
+			t.end();
+		});
+	}
+
+	/** A card that needs gear is only darker: nobody is told about Micro-Repeaters or Extremis. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void aSuitThatNeedsGearSaysNothing(GameTestHelper h) {
+		ServerPlayer p = EraThreeTestKit.tony(h);
+		rack(h, p, "mark_6", new BlockPos(1, 2, 5));
+		h.runAfterDelay(25, () -> {
+			var row = SuitStatus.row(p, "mark_6");
+			h.assertTrue(com.projecthero.mod.ironman.suit.SuitSummon.unsaid(row.why()) && com.projecthero.mod.ironman.suit.SuitSummon.unsaid(row.send()), "dark, for a reason nobody reads: " + row);
+			h.assertFalse(com.projecthero.mod.ironman.suit.SuitMenuOrders.one(p, "mark_6", true), "and it can't be called");
+			h.assertFalse(com.projecthero.mod.ironman.suit.SuitSummon.unsaid("low_charge") || com.projecthero.mod.ironman.suit.SuitSummon.unsaid("wrecked"), "the other reasons are still given");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void suitsThatCantBeSentSayWhy(GameTestHelper h) {
 		String[][] all = { { EraThree.HULKBUSTER, "send_big" }, { "mark_iii", "send_old" }, { "mark_19", "send_nano" } };

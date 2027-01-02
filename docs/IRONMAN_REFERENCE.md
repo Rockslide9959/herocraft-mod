@@ -5503,6 +5503,11 @@ owner's own step-in (`PHASE_STEP_IN`, `PHASE_WRAP`) for the `guest`, and `guestI
 Micro-Repeaters or Extremis as for a call. `SuitErrands` (with `to`) gets it off its platform or wakes its land, `StorageCall` takes it out of a chest, `SentrySend.sendPicked`
 sends it. `picked`: shut in, it stays and says so; no other suit goes instead. The card's `who` names whoever has it.
 
+**Home straight off them** (user 2027-01-02): `SuitSendTo.sendHome` -> `IronManSentryEntity.homeOffThem` (`homeAfter`): comes off as when called back (in the air it sets them down first), then
+`homeNow` to a platform in its dimension, or one of its owner's in another. `sendAllHome` leaves lent suits where they are. The Endo-Sym: see `IRONMAN_ERA4_PLAN.md`.
+
+**Gear is never named in the menu** (user 2027-01-02): `SuitSummon.unsaid` (extremis, repeaters, blocked): the card is only darker.
+
 **Tests:** `IronManSquadSuitGameTests`. **Pictures and films:** `docs/screenshots/v0.18.12/squad_suits/`.
 
 ### Sending a suit to a friend or to your pet (v0.18.11)

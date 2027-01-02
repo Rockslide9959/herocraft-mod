@@ -207,7 +207,8 @@ public final class IronManSuitCall {
 		}
 		if (EraThreeCall.onItsWay(player) || MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)
 				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null || com.projecthero.mod.ironman.nano.NanoUnit.has(player)
-				|| com.projecthero.mod.ironman.nanite.EraFourUnit.has(player) || com.projecthero.mod.ironman.endosym.EndoSymSuit.home(player) != null) {
+				|| com.projecthero.mod.ironman.nanite.EraFourUnit.has(player) || com.projecthero.mod.ironman.endosym.EndoSymSuit.home(player) != null
+				|| com.projecthero.mod.ironman.endosym.EndoSymSuit.answers(player)) {
 			return true;
 		}
 		for (ItemStack s : player.getInventory().items) {

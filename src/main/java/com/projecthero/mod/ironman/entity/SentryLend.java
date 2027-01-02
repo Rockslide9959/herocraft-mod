@@ -316,7 +316,7 @@ public final class SentryLend {
 		return s.suit() == null ? s.getDisplayName() : Component.translatable(s.suit().nameKey());
 	}
 
-	static void say(ServerPlayer p, ChatFormatting colour, String key, Object... args) {
+	public static void say(ServerPlayer p, ChatFormatting colour, String key, Object... args) {
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.lend." + key, args).withStyle(colour), true);
 	}
 }

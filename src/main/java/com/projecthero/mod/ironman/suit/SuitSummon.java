@@ -35,6 +35,11 @@ public final class SuitSummon {
 	private SuitSummon() {
 	}
 
+	/** v0.18.12 (user: "dont have it say you need extremis or micro repeaters to call an armour, just have it be darker"): reasons nobody is told. */
+	public static boolean unsaid(String why) {
+		return "extremis".equals(why) || "repeaters".equals(why) || "blocked".equals(why);
+	}
+
 	/** Why the suit on card {@code r} can't come now; null = it can. */
 	public static String cantCall(ServerPlayer p, Row r) {
 		String id = r.suitId();
@@ -150,10 +155,13 @@ public final class SuitSummon {
 	public static String cantSendHome(ServerPlayer p, Row r) {
 		String id = r.suitId();
 		if (EndoSymSuit.SUIT.equals(id) && (EndoSymSuit.home(p) != null || State.of(r.state()) == State.WORN)) {
-			return NOTHING; // it needs no platform
+			return EndoSymSuit.cantSendHome(p, r); // v0.18.12 (user)
 		}
 		boolean virus = EveryMark.byVirus(p, id);
 		switch (State.of(r.state())) {
+			case LENT -> {
+				return SuitSendTo.cantSendHome(p, id); // v0.18.12 (user): straight off whoever has it
+			}
 			case IN_ORBIT, IN_UNIT -> {
 				return !virus ? NOTHING : IronManSentryEntity.dock(p.serverLevel(), p, id) == null ? "no_platform" : null;
 			}
@@ -193,7 +201,11 @@ public final class SuitSummon {
 	/** It goes home ({@link #cantSendHome} was null). False: a line has said why not after all. */
 	public static boolean sendHome(ServerPlayer p, Row r) {
 		String id = r.suitId();
+		if (EndoSymSuit.SUIT.equals(id) && (EndoSymSuit.home(p) != null || State.of(r.state()) == State.WORN)) {
+			return EndoSymSuit.sendHome(p);
+		}
 		return switch (State.of(r.state())) {
+			case LENT -> SuitSendTo.sendHome(p, id);
 			case WORN -> {
 				if (EveryMark.byVirus(p, id)) {
 					yield EveryMark.sendWorn(p, id);
@@ -217,7 +229,7 @@ public final class SuitSummon {
 		List<String> noPlatform = new ArrayList<>(), other = new ArrayList<>();
 		for (Row r : SuitStatus.rows(p)) {
 			State st = State.of(r.state());
-			if (st == State.WORN || st == State.IN_ORBIT || st.onHim()) { // (orbit is where a Hulkbuster waits)
+			if (st == State.WORN || st == State.IN_ORBIT || st == State.LENT || st.onHim()) { // (orbit is where a Hulkbuster waits; nobody is undressed by this button)
 				continue;
 			}
 			String why = cantSendHome(p, r); // (again: the last one may have taken the platform)

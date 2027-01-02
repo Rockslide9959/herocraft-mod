@@ -135,7 +135,7 @@ public final class StorageCall {
 
 	/** Era I goes on in a Stark Gantry, Hulkbuster I waits in orbit; everything from the Mk VI on may come. With Extremis: every suit. */
 	public static boolean mayCome(ServerPlayer p, String suitId) {
-		return SentrySend.kind(suitId) || EraThree.HULKBUSTER.equals(suitId) || com.projecthero.mod.ironman.extremis.EveryMark.byVirus(p, suitId);
+		return SentrySend.kind(suitId) || com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT.equals(suitId) || EraThree.HULKBUSTER.equals(suitId) || com.projecthero.mod.ironman.extremis.EveryMark.byVirus(p, suitId);
 	}
 
 	private static boolean leaving(StoredSuits.Note n) {
@@ -146,6 +146,37 @@ public final class StorageCall {
 	public static List<StoredSuits.Note> in(ServerPlayer p, ServerLevel level) {
 		return StoredSuits.get(p.server).of(p.getUUID()).stream().filter(n -> n.at().dimension() == level.dimension() && (n.mask() & CHEST) != 0
 				&& mayCome(p, n.suitId()) && !leaving(n)).sorted(Comparator.comparing(n -> !n.whole())).toList();
+	}
+
+	/** v0.18.12: the living Mk XVIII out of a container of {@code p}'s in any dimension, however far off: its four pieces at once, or null. {@code at}: where that was. */
+	public static List<ItemStack> takeWhole(ServerPlayer p, String suitId, java.util.function.Consumer<net.minecraft.core.GlobalPos> at) {
+		for (StoredSuits.Note n : StoredSuits.get(p.server).of(p.getUUID())) {
+			ServerLevel level = p.server.getLevel(n.at().dimension());
+			if (!n.suitId().equals(suitId) || !n.whole() || leaving(n) || level == null) {
+				continue;
+			}
+			BlockPos pos = n.at().pos();
+			com.projecthero.mod.ironman.suit.IronManChunkTickets.hold(level, pos);
+			SuitBox.Pieces now = SuitBox.look(level, pos);
+			BoxWatch.forget(StoredSuits.get(p.server), n.at(), now);
+			if (now.mask(suitId) != 15 || !SuitBox.opens(level, pos, p)) {
+				continue;
+			}
+			List<ItemStack> out = new ArrayList<>();
+			for (int i = ORDER.length - 1; i >= 0; i--) { // (the helmet first)
+				ItemStack piece = SuitBox.take(level, pos, suitId, ORDER[i]);
+				if (!piece.isEmpty()) {
+					out.add(piece);
+				}
+			}
+			BoxWatch.forget(StoredSuits.get(p.server), n.at(), SuitBox.look(level, pos));
+			if (out.size() == 4) {
+				at.accept(n.at());
+				return out;
+			}
+			out.forEach(s -> giveBack(level, pos, p.getUUID(), s)); // (a container that won't give one of them)
+		}
+		return null;
 	}
 
 	/** As {@link #in}, where they are, with a look into those whose land is loaded: what is gone from there is forgotten. */

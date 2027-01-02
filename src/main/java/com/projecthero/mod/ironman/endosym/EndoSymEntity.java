@@ -54,6 +54,9 @@ public class EndoSymEntity extends Entity {
 	UUID owner;
 	/** Just made: it goes to its maker by itself, over whatever they are wearing. */
 	boolean newborn;
+	/** v0.18.12: the squad mate it is flying to (or lets go of), or the platform; both null = its owner. */
+	UUID to;
+	BlockPos dock;
 	private float turnedFrom;
 	private EndoSymClip.Touch touch;
 	private List<Vec3> way = List.of();
@@ -174,15 +177,19 @@ public class EndoSymEntity extends Entity {
 			discard(); // (gone, in another dimension, or it is somewhere else by now)
 			return;
 		}
-		if (getEntityData().get(OWNER) != p.getId()) {
-			getEntityData().set(OWNER, p.getId());
+		ServerPlayer on = whom(p);
+		int id = dock != null || on == null ? -1 : on.getId();
+		if (getEntityData().get(OWNER) != id) {
+			getEntityData().set(OWNER, id);
 		}
 		switch (state()) {
 			case STAND -> guard((ServerLevel) level(), p);
 			case FLY -> fly((ServerLevel) level(), p);
 			case POUR -> {
-				Vec3 at = EndoSymClip.at(p, touch);
-				setPos(at.x, at.y, at.z);
+				if (on != null) {
+					Vec3 at = EndoSymClip.at(on, touch);
+					setPos(at.x, at.y, at.z);
+				}
 				if (tickCount - since >= POUR_TICKS) {
 					EndoSymSuit.forget(p);
 					discard();
@@ -195,6 +202,7 @@ public class EndoSymEntity extends Entity {
 			}
 			case LEAVE -> {
 				if (tickCount - since >= span() && EndoSymSuit.home(p) != null) {
+					to = null;
 					state(STAND, 0);
 				}
 			}
@@ -214,6 +222,18 @@ public class EndoSymEntity extends Entity {
 				}
 			}
 		}
+	}
+
+	/** Who it goes onto, or has hold of: its owner, or the squad mate it was sent to (null: they are not here any more). */
+	private ServerPlayer whom(ServerPlayer p) {
+		return to == null ? p : level().getPlayerByUUID(to) instanceof ServerPlayer mate && !mate.isRemoved() ? mate : null;
+	}
+
+	/** v0.18.12: it lets go of a squad mate. */
+	void letGo(ServerPlayer mate, EndoSymClip.Touch t) {
+		to = mate.getUUID();
+		getEntityData().set(OWNER, mate.getId());
+		touch(t);
 	}
 
 	// ------------------------------------------------------------------ guard
@@ -272,18 +292,39 @@ public class EndoSymEntity extends Entity {
 
 	// ------------------------------------------------------------------ on its way
 
+	/** v0.18.12: home to the platform at {@code pos}. */
+	void goHome(BlockPos pos) {
+		comeTo();
+		dock = pos.immutable();
+	}
+
+	/** v0.18.12: not to them after all: it stands up here. */
+	void stop(ServerPlayer p) {
+		settle((ServerLevel) level(), p);
+	}
+
 	void comeTo() {
 		touch = null;
-		setPos(getX(), getY() + (state() == PUDDLE ? 0.3 : 1.1), getZ()); // from now on this is the middle of the mass, not its feet
+		to = null;
+		dock = null;
+		setPos(getX(), getY() + (state() == FLY ? 0.0 : state() == PUDDLE ? 0.3 : 1.1), getZ()); // from now on this is the middle of the mass, not its feet
 		state(FLY, 0);
 		if (level() instanceof ServerLevel l) {
 			l.playSound(null, getX(), getY(), getZ(), IronManSuitUpSounds.NANO_SPREAD_A, SoundSource.PLAYERS, 0.9f, 0.8f);
 		}
 	}
 
-	private void fly(ServerLevel level, ServerPlayer p) {
-		if (!EndoSymSuit.takes(p, this)) {
-			settle(level, p);
+	private void fly(ServerLevel level, ServerPlayer owner) {
+		if (dock != null) {
+			flyHome(level, owner);
+			return;
+		}
+		ServerPlayer p = whom(owner);
+		if (p == null || (to == null ? !EndoSymSuit.takes(p, this) : !EndoSymSuit.canGive(owner, p))) {
+			if (to != null) {
+				EndoSymSuit.cantReach(owner, to);
+			}
+			settle(level, owner);
 			return;
 		}
 		int age = tickCount - since;
@@ -304,7 +345,7 @@ public class EndoSymEntity extends Entity {
 		}
 		if (far <= speed + 0.5 || age > 400) {
 			setPos(end.x, end.y, end.z);
-			if (EndoSymSuit.arrived(p, this, touch)) {
+			if (to == null ? EndoSymSuit.arrived(p, this, touch) : EndoSymSuit.given(owner, p)) {
 				state(POUR, POUR_TICKS);
 			}
 			return;
@@ -318,7 +359,34 @@ public class EndoSymEntity extends Entity {
 			planned = tickCount;
 		}
 		int in = EndoSymPath.kind(level, blockPosition());
-		double left = falling ? speed : in == EndoSymPath.SOLID ? 0.45 : in == EndoSymPath.THIN ? Math.min(speed, 0.9) : speed;
+		along(level, here, falling ? speed : in == EndoSymPath.SOLID ? 0.45 : in == EndoSymPath.THIN ? Math.min(speed, 0.9) : speed, age);
+	}
+
+	/** v0.18.12: over to its platform; once it is out of sight, or its land ends, it is there at once. */
+	private void flyHome(ServerLevel level, ServerPlayer p) {
+		int age = tickCount - since;
+		Vec3 here = position();
+		end = Vec3.atBottomCenterOf(dock.above()).add(0, 0.9, 0);
+		double speed = Math.min(2.4, 0.2 + age * 0.07), far = here.distanceTo(end);
+		Vec3 ahead = far < 1.0e-3 ? here : here.add(end.subtract(here).scale(Math.min(1.0, 4 / far)));
+		if (far <= speed + 0.5 || age > 300 || age > 60 && far > 96 || !level.isPositionEntityTicking(BlockPos.containing(ahead))) {
+			if (!EndoSymSuit.rack(p, net.minecraft.core.GlobalPos.of(level.dimension(), dock)) && !isRemoved()) {
+				settle(level, p);
+			}
+			return;
+		}
+		if (age > 160) {
+			way = List.of(here, end);
+			step = 1;
+		} else if (tickCount - planned >= 8 && (way.isEmpty() || step >= way.size())) {
+			way = EndoSymPath.find(level, here, end);
+			step = 1;
+			planned = tickCount;
+		}
+		along(level, here, EndoSymPath.kind(level, blockPosition()) == EndoSymPath.SOLID ? 0.45 : speed, age);
+	}
+
+	private void along(ServerLevel level, Vec3 here, double left, int age) {
 		while (left > 0 && step < way.size()) {
 			Vec3 to = step == way.size() - 1 ? end : way.get(step);
 			double d = here.distanceTo(to);
@@ -365,6 +433,8 @@ public class EndoSymEntity extends Entity {
 		}
 		moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, getYRot(), 0f);
 		newborn = false;
+		to = null;
+		dock = null;
 		state(FORM, 30);
 		EndoSymSuit.moved(p, this);
 	}

@@ -18,8 +18,14 @@ import com.projecthero.mod.ironman.IronManSuitTicker;
 import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.EraFourCommon;
+import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
+import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.SentryCatch;
+import com.projecthero.mod.ironman.entity.SentryLend;
+import com.projecthero.mod.ironman.entity.SentrySendHome;
+import com.projecthero.mod.ironman.extremis.Extremis;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlock;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.nanite.EraFourUnit;
@@ -29,19 +35,26 @@ import com.projecthero.mod.ironman.storage.StorageCall;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.IronManSuits;
+import com.projecthero.mod.ironman.suit.IronManChunkTickets;
+import com.projecthero.mod.ironman.suit.IronManPlatformReturn;
+import com.projecthero.mod.ironman.suit.StarboundCall;
 import com.projecthero.mod.ironman.suit.SuitErrands;
+import com.projecthero.mod.ironman.suit.SuitSendTo;
 import com.projecthero.mod.ironman.suit.SuitStatus;
+import com.projecthero.mod.ironman.suit.SuitSummon;
 import com.projecthero.mod.network.SuitStatusPayload;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -78,7 +91,14 @@ public final class EndoSymSuit {
 	/** Owner to their suit's body; and until when they want a suit that is still in a store or a case (server ticks). Ids and numbers only. */
 	private static final Map<UUID, UUID> BODIES = new HashMap<>();
 	private static final Map<UUID, Integer> WANTED = new HashMap<>();
-	/** Mk XVIIIs in Sentry Mode of the old kind that have just come into the world. */
+	/** v0.18.12: what one does as soon as it stands by itself: to {@code mate}, or (null) home to a platform. Until when (server ticks). */
+	private record Next(UUID mate, int until) {
+	}
+
+	private static final Map<UUID, Next> NEXT = new HashMap<>();
+	/** v0.18.12: owner to the platform their suit is flying to. */
+	private static final Map<UUID, GlobalPos> HOMING = new HashMap<>();
+	/** Mk XVIIIs in Sentry Mode of the old kind, or off a squad mate, that have just come into the world. */
 	private static final Map<UUID, ResourceKey<Level>> OLD = new HashMap<>();
 
 	private EndoSymSuit() {
@@ -104,6 +124,8 @@ public final class EndoSymSuit {
 	public static void clearSessionState() {
 		BODIES.clear();
 		WANTED.clear();
+		NEXT.clear();
+		HOMING.clear();
 		OLD.clear();
 	}
 
@@ -133,7 +155,24 @@ public final class EndoSymSuit {
 	/** Is it on its way to {@code p}? */
 	public static boolean coming(ServerPlayer p) {
 		EndoSymEntity e = body(p);
-		return e != null && e.state() == EndoSymEntity.FLY;
+		return e != null && e.state() == EndoSymEntity.FLY && e.to == null && e.dock == null;
+	}
+
+	/** v0.18.12: the squad mate it is flying to, or null. */
+	public static UUID goingTo(ServerPlayer p) {
+		EndoSymEntity e = body(p);
+		return e != null && e.state() == EndoSymEntity.FLY ? e.to : null;
+	}
+
+	/** v0.18.12: is it on its way to a platform? */
+	static boolean homing(ServerPlayer p) {
+		EndoSymEntity e = body(p);
+		return e != null && e.state() == EndoSymEntity.FLY && e.dock != null;
+	}
+
+	/** v0.18.12: the platforms living suits are flying to ({@code SentrySendHome}: taken). */
+	public static List<BlockPos> docks(ServerLevel level) {
+		return HOMING.values().stream().filter(g -> g.dimension() == level.dimension()).map(GlobalPos::pos).toList();
 	}
 
 	private static EndoSymEntity body(ServerPlayer p, Vec3 at, float yaw, int state, int span) {
@@ -365,6 +404,8 @@ public final class EndoSymSuit {
 		if (e == null || e.distanceTo(p) > NEAR) {
 			e = body(p, arrival(p, h), h.yaw, EndoSymEntity.FLY, 0);
 		}
+		NEXT.remove(p.getUUID());
+		HOMING.remove(p.getUUID());
 		e.comeTo();
 		IronManSounds.play(p, IronManSounds.HUD_ON, 0.6f, 1.2f);
 		return true;
@@ -423,6 +464,9 @@ public final class EndoSymSuit {
 	 * reason to choose it over their other suits: it would cost them the virus.
 	 */
 	public static boolean answers(ServerPlayer p) {
+		if (home(p) == null && lastResort(p)) {
+			return true;
+		}
 		if (!canWear(p) || coming(p) || nanites(p) <= 0f) {
 			return false;
 		}
@@ -432,9 +476,16 @@ public final class EndoSymSuit {
 				|| !EraThreeCall.anyParked(p) && p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem);
 	}
 
+	/** v0.18.12 (user: "call the armour without any gear wherever you are"): it is on a platform, and H would bring nothing else. */
+	private static boolean lastResort(ServerPlayer p) {
+		return p.isAlive() && !p.isSpectator() && TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p) && !running(p) && !Extremis.has(p) && racked(p) != null
+				&& !EraThreeCall.coming(p) && !EraThreeCall.anyParked(p) && SuitErrands.favourite(p) == null && !StorageCall.any(p) && StarboundCall.option(p) == null && SentryLend.out(p) == null
+				&& !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem);
+	}
+
 	/** H tapped with no suit on. */
 	public static boolean tap(ServerPlayer p) {
-		return coming(p) || answers(p) && call(p, true);
+		return coming(p) || answers(p) && (home(p) != null || offRack(p)) && call(p, true);
 	}
 
 	// ------------------------------------------------------------------ the suit-up menu
@@ -448,7 +499,7 @@ public final class EndoSymSuit {
 		boolean here = h.level == p.level().dimension();
 		EndoSymEntity e = body(p);
 		Vec3 at = e == null ? h.at : e.position();
-		return new SuitStatusPayload.Row(SUIT, (coming(p) ? SuitStatus.State.COMING : nanites(p) <= 0f ? SuitStatus.State.BROKEN : SuitStatus.State.PARKED).ordinal(), -1,
+		return new SuitStatusPayload.Row(SUIT, (coming(p) ? SuitStatus.State.COMING : goingTo(p) != null ? SuitStatus.State.LENT : homing(p) ? SuitStatus.State.GOING_HOME : nanites(p) <= 0f ? SuitStatus.State.BROKEN : SuitStatus.State.PARKED).ordinal(), -1,
 				here ? (int) at.distanceTo(p.position()) : -1, -1, SuitStatus.share(IronManEnergy.stackEnergy(h.pieces.get(0), SUIT), IronManEnergy.capacity(SUIT)),
 				Math.round(nanites(p) * 100f), here ? "" : h.level.location().toString(), List.of(), false);
 	}
@@ -472,8 +523,8 @@ public final class EndoSymSuit {
 			case IN_PACK -> r.source() < 0 ? "incomplete" : null;
 			case UNKNOWN -> "unknown";
 			case IN_CASE, IN_CRATE -> "unpack";
-			case LENT, BUSY, PARTY -> "busy";
-			default -> !r.where().isEmpty() ? "other_dimension" : r.integrity() == 0 ? "wrecked" : null;
+			case BUSY, PARTY -> "busy";
+			default -> r.integrity() == 0 ? "wrecked" : null; // v0.18.12 (user): with no gear, from any distance and dimension
 		};
 	}
 
@@ -483,9 +534,311 @@ public final class EndoSymSuit {
 			call(p, true);
 		} else if (SuitStatus.State.of(r.state()) == SuitStatus.State.IN_PACK) {
 			fromPack(p);
-		} else { // out of a store or off a platform: as soon as it stands there it is itself again ({@link #adopt})
-			WANTED.put(p.getUUID(), p.server.getTickCount() + 500);
-			SuitErrands.send(p, SUIT, null);
+		} else if (fetch(p, r)) {
+			call(p, true);
+		}
+	}
+
+	// ------------------------------------------------------------------ v0.18.12 (user): platforms, squad mates
+
+	/** The platform it is on, here or in any other dimension (the nearest here first); null = on none. */
+	static StarkPlatformRegistry.Entry racked(ServerPlayer p) {
+		StarkPlatformRegistry.Entry best = null;
+		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(p.server).racksOf(p.getUUID())) {
+			if (e.pieceMask() == 15 && SUIT.equals(e.suitId()) && (best == null || away(p, e) < away(p, best))) {
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	private static double away(ServerPlayer p, StarkPlatformRegistry.Entry e) {
+		return e.dimension() == p.level().dimension() ? e.blockPos().distSqr(p.blockPosition()) : Double.MAX_VALUE;
+	}
+
+	/** Off its platform, wherever that is: its living self from now on. False = something has hold of it there. */
+	private static boolean offRack(ServerPlayer p) {
+		StarkPlatformRegistry.Entry e = racked(p);
+		IronManSuitPlatformBlockEntity be = e == null || home(p) != null ? null : IronManChunkTickets.loadPlatform(p.server, e.pos());
+		if (be == null || be.locked() || !be.isFull() || !SUIT.equals(be.storedSuitId())) {
+			return false;
+		}
+		ServerLevel level = p.server.getLevel(e.dimension());
+		lives(p, level, List.of(be.takeAllPieces()), Vec3.atBottomCenterOf(e.blockPos().above()), p.getYRot());
+		return true;
+	}
+
+	/** It stands at {@code at}, and there its body is, if its owner is near enough to see it. */
+	private static void lives(ServerPlayer p, ServerLevel level, List<ItemStack> pieces, Vec3 at, float yaw) {
+		p.setAttached(ModAttachments.ENDO_SYM_HOME, new Home(List.copyOf(pieces), level.dimension(), at, yaw));
+		if (level == p.serverLevel() && level.isPositionEntityTicking(BlockPos.containing(at))) {
+			body(p, at, yaw, EndoSymEntity.STAND, 0);
+		}
+	}
+
+	/** Out of wherever it is put away, so that it can go somewhere. True when it can at once; else a line says why not, or it comes by itself in a moment. */
+	private static boolean fetch(ServerPlayer p, SuitStatusPayload.Row r) {
+		SuitStatus.State st = SuitStatus.State.of(r.state());
+		if (st == SuitStatus.State.RACKED || st == SuitStatus.State.CHARGING) {
+			return offRack(p) || cant(p, "busy");
+		}
+		if (st == SuitStatus.State.STORED) {
+			GlobalPos[] from = new GlobalPos[1];
+			List<ItemStack> pieces = StorageCall.takeWhole(p, SUIT, g -> from[0] = g);
+			if (pieces == null) {
+				return cant(p, "unknown");
+			}
+			lives(p, p.server.getLevel(from[0].dimension()), pieces, Vec3.atBottomCenterOf(from[0].pos().above()), p.getYRot());
+			return true;
+		}
+		IronManSentryEntity lent = SuitSendTo.lent(p, SUIT);
+		if (lent != null) {
+			lent.recall();
+			return false;
+		}
+		WANTED.put(p.getUUID(), p.server.getTickCount() + 500); // standing in Sentry Mode the old way: as soon as its land is there it is itself again ({@link #adopt})
+		wakeOld(p);
+		return false;
+	}
+
+	private static void wakeOld(ServerPlayer p) {
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
+			if (SUIT.equals(e.suitId()) && p.server.getLevel(e.dimension()) != null) {
+				SentryLend.ticket(p.server.getLevel(e.dimension()), e.pos());
+			}
+		}
+	}
+
+	private static boolean cant(ServerPlayer p, String why) {
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.menu.cant", EraThreeCall.name(SUIT),
+				Component.translatable("screen.projecthero.suit_call.why." + why)).withStyle(ChatFormatting.RED), true);
+		return false;
+	}
+
+	/** Why it can't go home to a platform now (worn, or standing by itself); null = it can. */
+	public static String cantSendHome(ServerPlayer p, SuitStatusPayload.Row r) {
+		if (SUIT.equals(IronManArmor.wornSuitId(p))) {
+			return running(p) ? "busy" : !IronManArmor.wearingFullSuit(p, SUIT) ? "incomplete" : !IronManSentryEntity.canLeave(p) ? "land" : dock(p) == null ? "no_platform" : null;
+		}
+		return coming(p) || homing(p) || running(p) ? SuitSummon.NOTHING : nanites(p) <= 0f ? "wrecked" : dock(p) == null ? "no_platform" : null;
+	}
+
+	/** Where it goes home to: a free platform where it is, else where its owner is, else in any dimension. */
+	private static GlobalPos dock(ServerPlayer p) {
+		Home h = home(p);
+		ServerLevel there = h == null ? null : p.server.getLevel(h.level);
+		EndoSymEntity e = body(p);
+		return SentrySendHome.anyDock(there == null ? p.serverLevel() : there, p.getUUID(), SUIT, null, there == null ? p.blockPosition() : e != null ? e.blockPosition() : BlockPos.containing(h.at), p.getUUID());
+	}
+
+	/** Home with it: off its wearer first. False: a line has said why not. */
+	public static boolean sendHome(ServerPlayer p) {
+		if (SUIT.equals(IronManArmor.wornSuitId(p))) {
+			return offFirst(p, null);
+		}
+		return home(p) != null && goHome(p);
+	}
+
+	/** It flows off {@code p} the usual way, and goes on once it stands. */
+	private static boolean offFirst(ServerPlayer p, UUID mate) {
+		if (!flowOff(p)) {
+			return false;
+		}
+		NEXT.put(p.getUUID(), new Next(mate, p.server.getTickCount() + 300));
+		return true;
+	}
+
+	private static boolean goHome(ServerPlayer p) {
+		GlobalPos to = dock(p);
+		if (to == null) {
+			SentrySendHome.tell(p, "no_platform", SUIT);
+			return false;
+		}
+		SentrySendHome.say(p, ChatFormatting.AQUA, "going", SUIT);
+		EndoSymEntity e = body(p);
+		if (e == null || to.dimension() != e.level().dimension()) {
+			return rack(p, to); // (nobody is there to see it go)
+		}
+		HOMING.put(p.getUUID(), to);
+		e.goHome(to.pos());
+		return true;
+	}
+
+	/** Onto the platform at {@code to}, its land loaded for it if need be; taken meanwhile: onto another. False = there is none, and it stands where it was. */
+	static boolean rack(ServerPlayer p, GlobalPos to) {
+		HOMING.remove(p.getUUID());
+		for (int i = 0; i < 4 && to != null && home(p) != null; i++) {
+			ServerLevel level = p.server.getLevel(to.dimension());
+			IronManSuitPlatformBlockEntity be = level == null ? null : IronManChunkTickets.loadPlatform(level, to.pos());
+			if (be != null && SentrySendHome.takes(level, to.pos(), p.getUUID(), SUIT)) {
+				List<ItemStack> pieces = home(p).pieces;
+				p.removeAttached(ModAttachments.ENDO_SYM_HOME);
+				NEXT.remove(p.getUUID());
+				EndoSymEntity e = body(p);
+				forget(p);
+				if (e != null) {
+					e.discard();
+				}
+				if (be.owner().isEmpty()) {
+					be.bindTo(p.getUUID());
+				}
+				for (ItemStack s : pieces) {
+					ItemStack c = s.copy();
+					IronManPlatformReturn.clearHome(c);
+					if (!be.store(c)) {
+						IronManSuitUpManager.giveBack(p, c);
+					}
+				}
+				level.playSound(null, to.pos(), IronManSuitUpSounds.NANO_SPREAD_A, net.minecraft.sounds.SoundSource.PLAYERS, 0.9f, 0.8f);
+				return true;
+			}
+			if (be == null && level != null) {
+				StarkPlatformRegistry.get(level).remove(level, to.pos()); // (nothing stands there any more)
+			}
+			to = dock(p);
+		}
+		SentrySendHome.tell(p, "no_platform", SUIT);
+		return false;
+	}
+
+	/** Why it can't be sent to a squad mate now; null = it can, from wherever it is, and it costs nothing. */
+	public static String cantSend(ServerPlayer p, SuitStatusPayload.Row r) {
+		SuitStatus.State st = SuitStatus.State.of(r.state());
+		if (st == SuitStatus.State.WORN) {
+			return running(p) ? "busy" : !IronManArmor.wearingFullSuit(p, SUIT) ? "incomplete" : !IronManSentryEntity.canLeave(p) || !p.onGround() && !p.isInWater() ? "send_land" : r.integrity() == 0 ? "wrecked" : null;
+		}
+		return switch (st) {
+			case LENT -> "lent";
+			case UNKNOWN -> "unknown";
+			case BROKEN -> "wrecked";
+			case IN_PACK, IN_UNIT, IN_CASE, IN_CRATE, IN_ORBIT -> "send_stand";
+			case RACKED, CHARGING, STORED -> r.integrity() == 0 ? "wrecked" : null;
+			case PARKED -> home(p) == null || running(p) ? "busy" : null;
+			case GOING_HOME -> home(p) == null ? "busy" : null;
+			default -> "busy";
+		};
+	}
+
+	/** The menu sends it to {@code to} ({@link #cantSend} was null, and they can have it). */
+	public static boolean give(ServerPlayer p, SuitStatusPayload.Row r, UUID to) {
+		if (SUIT.equals(IronManArmor.wornSuitId(p))) {
+			return offFirst(p, to);
+		}
+		if (home(p) == null && !fetch(p, r)) {
+			return false;
+		}
+		EndoSymEntity e = body(p);
+		if (e != null && e.state() != EndoSymEntity.STAND && e.state() != EndoSymEntity.FLY) { // still standing up
+			NEXT.put(p.getUUID(), new Next(to, p.server.getTickCount() + 300));
+			return true;
+		}
+		return deliver(p, to);
+	}
+
+	/** Can it go onto {@code mate}: of {@code p}'s squad, here, in no other suit, and without the Extremis, which it would drive out of them? */
+	static boolean canGive(ServerPlayer p, ServerPlayer mate) {
+		return home(p) != null && nanites(p) > 0f && mate.level() == p.level() && SuitSendTo.mayGet(p, mate) && SentryLend.fits(mate) && !Extremis.has(mate) && SentryLend.sentTo(mate) == null
+				&& !IronManSentryEntity.steppingIn(mate) && !running(mate);
+	}
+
+	private static boolean deliver(ServerPlayer p, UUID to) {
+		if (!(p.level().getPlayerByUUID(to) instanceof ServerPlayer mate) || !canGive(p, mate)) {
+			cantReach(p, to);
+			return false;
+		}
+		Home h = home(p);
+		EndoSymEntity e = body(p);
+		if (e == null || e.distanceTo(mate) > NEAR) {
+			e = body(p, arrival(mate, h), h.yaw, EndoSymEntity.FLY, 0);
+		}
+		HOMING.remove(p.getUUID());
+		e.comeTo();
+		e.to = to;
+		SentryLend.say(p, ChatFormatting.AQUA, "sent", EraThreeCall.name(SUIT), SentryLend.who(mate));
+		SentryLend.say(mate, ChatFormatting.AQUA, "coming", SentryLend.who(p), EraThreeCall.name(SUIT));
+		return true;
+	}
+
+	static void cantReach(ServerPlayer p, UUID to) {
+		SentryLend.say(p, ChatFormatting.RED, "cant_reach", com.projecthero.mod.squad.Squads.nameOf(p.server, to));
+	}
+
+	/** It has taken hold of {@code mate}: a lent suit round them from this tick on, with all it came with. */
+	static boolean given(ServerPlayer p, ServerPlayer mate) {
+		if (!canGive(p, mate)) {
+			return false;
+		}
+		List<ItemStack> pieces = home(p).pieces.stream().map(ItemStack::copy).toList();
+		p.removeAttached(ModAttachments.ENDO_SYM_HOME);
+		IronManSentryEntity.flowedOnto(p, mate, SUIT, pieces);
+		return true;
+	}
+
+	/** The menu's Call back while it is still on its way to them: it stands up where it is. */
+	public static boolean stopGiving(ServerPlayer p) {
+		if (goingTo(p) == null) {
+			return false;
+		}
+		body(p).stop(p);
+		SentryLend.say(p, ChatFormatting.AQUA, "going_home", EraThreeCall.name(SUIT));
+		return true;
+	}
+
+	/** Can {@code s}, a Mk XVIII somebody has, become its owner's living suit again the moment it comes off? (Not without its owner: then it stands there until they are back.) */
+	public static boolean takesBack(IronManSentryEntity s) {
+		ServerPlayer p = SUIT.equals(s.suitId()) && s.getServer() != null ? StarboundCall.owner(s.getServer(), s.ownerId()) : null;
+		return p != null && home(p) == null && !running(p) && !SUIT.equals(IronManArmor.wornSuitId(p)) && TonyStark.hasPower(p) && s.pieceCount() == 4;
+	}
+
+	/** It comes off {@code who} (null: nobody any more) and will stand at {@code at}; then it comes to its owner, goes home, or stays. False = it isn't the living suit. */
+	public static boolean backFrom(IronManSentryEntity s, Entity who, Vec3 at, boolean come, boolean home) {
+		if (!takesBack(s)) {
+			return false;
+		}
+		ServerPlayer p = StarboundCall.owner(s.getServer(), s.ownerId());
+		boolean hold = who instanceof ServerPlayer w && w.isAlive() && w.level() == s.level() && w.distanceToSqr(s) < 64;
+		relive(s, p, at);
+		if (p.level() == s.level() && p.serverLevel().isPositionEntityTicking(BlockPos.containing(at))) {
+			EndoSymEntity e = body(p, at, s.getYRot(), nanites(p) <= 0f ? EndoSymEntity.PUDDLE : hold ? EndoSymEntity.LEAVE : EndoSymEntity.FORM, hold ? EndoSymEntity.LEAVE_TICKS : 30);
+			if (hold && nanites(p) > 0f) {
+				e.letGo((ServerPlayer) who, EndoSymClip.facing((ServerPlayer) who, at.add(0, 1.1, 0)));
+			}
+		}
+		if (come) {
+			call(p, true);
+		} else if (home) {
+			NEXT.put(p.getUUID(), new Next(null, p.server.getTickCount() + 300));
+		}
+		return true;
+	}
+
+	/** All that is in {@code s} is the living suit's again. */
+	private static void relive(IronManSentryEntity s, ServerPlayer p, Vec3 at) {
+		List<ItemStack> in = new ArrayList<>();
+		for (int i = 0; i < 4; i++) {
+			in.add(s.stack(i));
+		}
+		List<ItemStack> pieces = stamped(in, s.reactorCharge(), s.integrity());
+		s.discard();
+		p.setAttached(ModAttachments.ENDO_SYM_HOME, new Home(pieces, s.level().dimension(), at, s.getYRot()));
+	}
+
+	/** What it was told to do as soon as it stands. */
+	private static void next(ServerPlayer p) {
+		Next n = NEXT.get(p.getUUID());
+		if (n == null) {
+			return;
+		}
+		EndoSymEntity e = body(p);
+		if (p.server.getTickCount() > n.until || !p.isAlive()) {
+			NEXT.remove(p.getUUID());
+		} else if (home(p) != null && (!running(p) || EndoSymClip.of(p).done()) && (e == null || e.state() == EndoSymEntity.STAND)) {
+			NEXT.remove(p.getUUID());
+			if (n.mate == null) {
+				goHome(p);
+			} else {
+				deliver(p, n.mate);
+			}
 		}
 	}
 
@@ -532,7 +885,8 @@ public final class EndoSymSuit {
 		if (s.isRemoved() || !SUIT.equals(s.suitId())) {
 			return true;
 		}
-		if (s.ownerId() == null || !(s.level().getPlayerByUUID(s.ownerId()) instanceof ServerPlayer p)) {
+		ServerPlayer p = s.getServer() == null ? null : StarboundCall.owner(s.getServer(), s.ownerId());
+		if (p == null) {
 			return false; // (until they come, or its land goes to sleep)
 		}
 		if (home(p) != null || SUIT.equals(IronManArmor.wornSuitId(p))) {
@@ -543,14 +897,10 @@ public final class EndoSymSuit {
 		}
 		Integer until = WANTED.remove(p.getUUID());
 		boolean come = s.calledIn() || until != null && until >= p.server.getTickCount();
-		List<ItemStack> in = new ArrayList<>();
-		for (int i = 0; i < 4; i++) {
-			in.add(s.stack(i));
+		relive(s, p, s.position());
+		if (p.level() == s.level()) {
+			body(p, s.position(), s.getYRot(), EndoSymEntity.STAND, 0);
 		}
-		List<ItemStack> pieces = stamped(in, s.reactorCharge(), s.integrity());
-		s.discard();
-		settle(p, pieces, s.position(), s.getYRot());
-		body(p, s.position(), s.getYRot(), EndoSymEntity.STAND, 0);
 		if (come) {
 			call(p, true);
 		}
@@ -564,6 +914,10 @@ public final class EndoSymSuit {
 		Home h = home(p);
 		if (h != null && p.isAlive()) {
 			stand(p, h);
+		}
+		next(p);
+		if (!WANTED.isEmpty() && p.tickCount % 40 == 0 && WANTED.getOrDefault(p.getUUID(), 0) > p.server.getTickCount()) {
+			wakeOld(p);
 		}
 		EndoSymClip c = EndoSymClip.of(p);
 		if (c.dir() == 0) {

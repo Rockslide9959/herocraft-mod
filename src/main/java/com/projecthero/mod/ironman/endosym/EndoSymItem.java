@@ -42,7 +42,8 @@ public class EndoSymItem extends Item {
 
 	/** Does {@code p} have the living suit already, on or off? */
 	public static boolean hasOne(ServerPlayer p) {
-		return EndoSymSuit.home(p) != null || EndoSymSuit.SUIT.equals(IronManArmor.wornSuitId(p));
+		return EndoSymSuit.home(p) != null || EndoSymSuit.SUIT.equals(IronManArmor.wornSuitId(p)) || EndoSymSuit.racked(p) != null
+				|| com.projecthero.mod.ironman.suit.SuitSendTo.lent(p, EndoSymSuit.SUIT) != null; // v0.18.12: on a platform, or a squad mate has it
 	}
 
 	/** It flows out, from the Workbench if one is near. False when it can't. */
