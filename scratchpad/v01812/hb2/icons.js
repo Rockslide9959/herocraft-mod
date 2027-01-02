@@ -1,6 +1,6 @@
 // node icons.js [preview.png] : the four armour icons of the new Hulkbuster V2, 16x16, from its own model seen from the front, with a dark edge
 const fs=require('fs'),path=require('path'),{D,M}=require('./anim.js'),OUT=path.join(__dirname,'../../../src/main/resources/assets/projecthero/textures/item');
-const SETS={helmet:[/^(helm|crown|face)/,0],chestplate:[/^(arm|fore|cuff|fist|paul|collar|chest|side|reactor|back|tower|socket|belly|waist)/,0],leggings:[/^(thigh|knee|belt|hipcap)/,0],boots:[/^(shin|foot|toe|heel)/,0]},Z=20,prev=[];
+const SETS={helmet:[/^(helm|crown|face)/,0],chestplate:[/^(collar|chest|side|reactor|back|tower|socket|belly|waist|belt|abs|spine)/,0],leggings:[/^(thigh|knee|belt|hipcap)/,0],boots:[/^(shin|foot|toe|heel)/,0]},Z=20,prev=[];
 for(const k in SETS){const fc=[];let lo=[99,99],hi=[-99,-99];for(const n in M.PIECE)if(SETS[k][0].test(n)&&!/^sole/.test(n))for(const f of M.PIECE[n]){fc.push(f);for(const v of f.v)for(let i=0;i<2;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}}
  const w=hi[0]-lo[0],h=hi[1]-lo[1],big=Math.max(w,h),S=16*Z,shot=sky=>D.render({faces:fc,cam:D.camera({yaw:0,pitch:2,fov:6,w:big*16/14,at:[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,-6]}),W:S,H:S,sky});
  const A=shot(()=>[255,0,255]),B=shot(()=>[0,255,0]),pa=A.px||A,pb=B.px||B,ch=pa.length/(S*S),out=Buffer.alloc(1024),on=[];

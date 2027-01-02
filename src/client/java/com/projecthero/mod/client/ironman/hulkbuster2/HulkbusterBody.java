@@ -123,6 +123,9 @@ public final class HulkbusterBody {
 		return new Matrix4f().translation(at).rotate(q).translate(-pivot.x, -pivot.y, -pivot.z);
 	}
 
+	/** How far the game lowers somebody who sneaks (pixels of the model). */
+	private static final float SNEAK_SINK = 2.2f;
+
 	/**
 	 * Where every joint of the suit is when {@code m} is posed as it is now, in the suit's space. {@code walk} = how much its feet are planted:
 	 * the knees give and the whole suit comes down on the lower foot.
@@ -159,22 +162,26 @@ public final class HulkbusterBody {
 			out[right ? s.fistR : s.fistL] = out[bFore];
 
 			Vector3f pivot = down(s, bThigh), atHip = qh.transform(new Vector3f(pivot).sub(right ? -1.9f : 1.9f, 12f, 0f)).add(leg.x, stand ? 12f : leg.y, leg.z);
-			out[bThigh] = about(atHip, turn(leg), pivot);
+			Vector3f kneeAt = down(s, bShin), ankle = down(s, bFoot);
+			// the game sinks whoever sneaks by two pixels: a player's feet go into the ground, this suit bends its knees
+			float squat = stand || flying || !m.crouching ? 0f : (float) Math.acos(1f - SNEAK_SINK / (ankle.y - pivot.y));
+			out[bThigh] = about(atHip, turn(leg).rotateX(-squat), pivot);
 			Quaternionf knee = JointedLimbs.joint(right ? JointedLimbs.RIGHT_LEG : JointedLimbs.LEFT_LEG);
 			float pitch = leg.xRot, k;
 			if (knee == null) { // the leg that reaches ahead hangs from its knee, the one behind pushes off
 				k = (0.06f + 0.75f * Math.max(0f, -pitch) + 0.3f * Math.max(0f, pitch)) * Math.max(walk, flying ? 0.25f : 0f);
+				k += 2f * squat;
 				knee = new Quaternionf().rotationX(k);
 			} else {
+				knee = new Quaternionf(knee).rotateX(2f * squat);
 				k = 2f * (float) Math.atan2(knee.x, knee.w);
 			}
-			Vector3f kneeAt = down(s, bShin), ankle = down(s, bFoot);
 			out[bShin] = new Matrix4f(out[bThigh]).translate(kneeAt).rotate(knee).translate(-kneeAt.x, -kneeAt.y, -kneeAt.z);
-			float sole = flying ? 0.4f : Mth.clamp(-(pitch + k), -0.6f, 0.6f) * walk; // flat on the ground; pointed in the air
+			float sole = flying ? 0.4f : squat > 0f ? -(pitch - squat + k) : Mth.clamp(-(pitch + k), -0.6f, 0.6f) * walk; // flat on the ground; pointed in the air
 			out[bFoot] = new Matrix4f(out[bShin]).translate(ankle).rotateX(sole).translate(-ankle.x, -ankle.y, -ankle.z);
 			low[i] = ankle.y - out[bFoot].transformPosition(new Vector3f(ankle)).y;
 		}
-		float sink = Math.max(0f, Math.min(low[0], low[1])) * walk;
+		float sink = m.crouching && !stand ? 0f : Math.max(0f, Math.min(low[0], low[1])) * walk;
 		for (int i = 0; i < out.length; i++) {
 			if (out[i] != null) {
 				// model space on both sides -> the suit's on both sides
@@ -238,8 +245,8 @@ public final class HulkbusterBody {
 
 	/** A standing suit opens round somebody: at the front, or ({@code back}) at the back. */
 	private static void open(Matrix4f[] at, HulkbusterMesh m, boolean back) {
-		float chest = SentryFrontPlates.open(SentryPlates.CHEST), belly = SentryFrontPlates.open(SentryPlates.BELLY), thigh = SentryFrontPlates.open(SentryPlates.THIGH),
-				shin = SentryFrontPlates.open(SentryPlates.SHIN), fore = SentryFrontPlates.open(SentryPlates.FOREARM);
+		float chest = SentryFrontPlates.openness(SentryPlates.CHEST), belly = SentryFrontPlates.openness(SentryPlates.BELLY), thigh = SentryFrontPlates.openness(SentryPlates.THIGH),
+				shin = SentryFrontPlates.openness(SentryPlates.SHIN), fore = SentryFrontPlates.openness(SentryPlates.FOREARM);
 		if (back) {
 			Matrix4f hatch = hinge(0f, 49.5f, 5.5f, 'x', -100f * chest), waist = hinge(0f, 27.5f, 7f, 'x', 112f * belly);
 			for (String n : new String[] { "back", "pack", "jet_r", "jet_l", "lid_r", "lid_l", "tower_r", "tower_l" }) {
@@ -248,8 +255,8 @@ public final class HulkbusterBody {
 			move(at, m, "waist", waist);
 			move(at, m, "beltB", waist);
 		} else {
-			move(at, m, "face", hinge(0f, 54.4f, -5f, 'x', 88f * SentryFrontPlates.open(SentryPlates.FACE)));
-			move(at, m, "collar", hinge(0f, 49f, -5f, 'x', 70f * SentryFrontPlates.open(SentryPlates.CHEST_INNER)));
+			move(at, m, "face", hinge(0f, 54.4f, -5f, 'x', 88f * SentryFrontPlates.openness(SentryPlates.FACE)));
+			move(at, m, "collar", hinge(0f, 49f, -5f, 'x', 70f * SentryFrontPlates.openness(SentryPlates.CHEST_INNER)));
 			move(at, m, "reactor", hinge(9.9f, 0f, -4.9f, 'y', -112f * chest));
 			Matrix4f door = hinge(0f, 27.5f, -7f, 'x', -112f * belly);
 			for (String n : new String[] { "belly1", "belly2", "belly3", "beltF" }) {

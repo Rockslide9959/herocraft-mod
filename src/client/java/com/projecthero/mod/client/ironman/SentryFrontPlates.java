@@ -182,7 +182,7 @@ public final class SentryFrontPlates {
 	}
 
 	/** v0.18.12, for the Hulkbuster V2's own body: how far open {@code plate} of the suit being drawn is, which side opens, and is its helmet in front of the lens? */
-	public static float open(int plate) {
+	public static float openness(int plate) {
 		return OPEN[plate];
 	}
 
