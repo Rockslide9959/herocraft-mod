@@ -222,7 +222,7 @@ public final class StorageCall {
 		List<IronManSuitListPayload.Option> out = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
 		for (StoredSuits.Note n : here(p)) {
-			if (seen.add(n.suitId())) {
+			if (!living(n) && seen.add(n.suitId())) {
 				out.add(new IronManSuitListPayload.Option(n.suitId(), IronManSuitListPayload.SOURCE_STORED, n.charge(), n.integrity(), (int) distance(p, n)));
 			}
 		}
@@ -231,7 +231,17 @@ public final class StorageCall {
 
 	/** Is there one a tap of H would bring? (Asked often: only the notes are read.) */
 	public static boolean any(ServerPlayer p) {
-		return in(p, p.serverLevel()).stream().anyMatch(n -> canCome(p, n));
+		return in(p, p.serverLevel()).stream().anyMatch(n -> !living(n) && canCome(p, n));
+	}
+
+	/** v0.18.12: the Endo-Sym comes its own way ({@link #takeWhole}), not in pieces and not for charge. */
+	private static boolean living(StoredSuits.Note n) {
+		return com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT.equals(n.suitId());
+	}
+
+	/** v0.18.12: is all of {@code suitId} in a container of theirs, in any dimension? */
+	public static boolean whole(ServerPlayer p, String suitId) {
+		return StoredSuits.get(p.server).of(p.getUUID()).stream().anyMatch(n -> n.suitId().equals(suitId) && n.whole() && n.integrity() > 0f && !leaving(n));
 	}
 
 	// ------------------------------------------------------------------ calling
@@ -279,7 +289,7 @@ public final class StorageCall {
 		if (EraThreeCall.coming(p) || !CALL.wanted(p, p.serverLevel())) {
 			return false;
 		}
-		List<StoredSuits.Note> all = here(p);
+		List<StoredSuits.Note> all = here(p).stream().filter(n -> !living(n)).toList();
 		if (all.isEmpty()) {
 			return false;
 		}

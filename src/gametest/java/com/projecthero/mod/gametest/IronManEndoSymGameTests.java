@@ -285,6 +285,68 @@ public class IronManEndoSymGameTests implements FabricGameTest {
 		offItsPlatform(h, true);
 	}
 
+	/** H, with a suit parked that has no charge to come and one on a platform that needs gear: the Endo-Sym comes, and its platform is empty. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600, batch = "endo_sym_h")
+	public void aTapBringsItWhenNoOtherSuitCanCome(GameTestHelper h) {
+		ServerPlayer p = EraThreeTestKit.suited(h, com.projecthero.mod.ironman.suit.EraThree.SENTINEL);
+		var flat = EraThreeTestKit.park(h, p);
+		var rack = platform(h, p, true);
+		BlockPos other = new BlockPos(1, 2, 6);
+		h.setBlock(other, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+		var geared = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(other));
+		geared.bindTo(p.getUUID());
+		for (int i = 1; i <= 4; i++) {
+			ItemStack s = new ItemStack(IronManItems.armor("mark_6", StarkWorkbench.pieceType(i)));
+			IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_6"), IronManEnergy.maxIntegrity("mark_6"));
+			geared.store(s);
+		}
+		boolean[] called = { false };
+		h.succeedWhen(() -> {
+			if (!called[0]) {
+				h.assertTrue(h.getTick() > 25, "the platforms have told where they are");
+				h.assertFalse(EndoSymSuit.answers(p), "the parked one can come: that one first");
+				flat.setIntegrity(0f);
+				h.assertTrue(EndoSymSuit.answers(p), "none of the others can come");
+				EraThreeTestKit.tapH(p, false);
+				h.assertTrue(rack.isEmptyPlatform() && EndoSymSuit.home(p) != null, "it is the Endo-Sym that comes, and its platform is empty");
+				called[0] = true;
+			}
+			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "on them");
+			h.assertTrue(EndoSymSuit.home(p) == null && rack.isEmptyPlatform() && geared.isFull() && flat.pieceCount() == 4, "one of it, and the others where they were");
+			flat.discard();
+			h.getLevel().getServer().getPlayerList().remove(p);
+		});
+	}
+
+	/** The platform's land is asleep, hundreds of blocks away: H loads it, and the platform is left empty. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900, batch = "endo_sym_unloaded")
+	public void itComesOffAPlatformInUnloadedLand(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		var level = h.getLevel();
+		BlockPos at = h.absolutePos(new BlockPos(3, 2, 3)).offset(3000, 0, 0);
+		level.getChunkAt(at);
+		level.setBlockAndUpdate(at, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+		var rack = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) level.getBlockEntity(at);
+		rack.bindTo(p.getUUID());
+		for (ItemStack s : pieces()) {
+			IronManEnergy.stampStack(s, IronManEnergy.capacity(SUIT), IronManEnergy.maxIntegrity(SUIT));
+			rack.store(s);
+		}
+		boolean[] called = { false };
+		h.succeedWhen(() -> {
+			if (!called[0]) {
+				h.assertFalse(level.isLoaded(at), "its land goes to sleep");
+				EraThreeTestKit.tapH(p, false);
+				called[0] = true;
+			}
+			h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "on them");
+			level.getChunkAt(at);
+			h.assertTrue(EndoSymSuit.home(p) == null && level.getBlockEntity(at) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity r && r.isEmptyPlatform(), "and the platform is empty");
+			level.removeBlock(at, false);
+			level.getServer().getPlayerList().remove(p);
+		});
+	}
+
 	/** To a squad mate, but never to one with Extremis; round them it is a lent suit; then home straight off them. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200, batch = "endo_sym_mate")
 	public void itGoesToASquadMateAndHomeOffThem(GameTestHelper h) {

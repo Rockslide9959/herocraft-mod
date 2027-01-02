@@ -257,6 +257,26 @@ public final class IronManSuitCall {
 				|| s.getItem() instanceof com.projecthero.mod.ironman.item.SuitCrateItem); // (what is carried goes on first, or a line says where)
 	}
 
+	/** v0.18.12: can any suit but the Endo-Sym come on a tap of H, with the gear they have on, or go on out of the pack? */
+	public static boolean othersCome(ServerPlayer player) {
+		String living = com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT;
+		com.projecthero.mod.ironman.entity.IronManSentryEntity lent = com.projecthero.mod.ironman.entity.SentryLend.out(player);
+		if (lent != null && !living.equals(lent.suitId()) && lent.reactorCharge() > 0f && lent.integrity() > 0f) {
+			return true;
+		}
+		if (EraThreeCall.anyCanCome(player) || !EraThreeCall.anyParked(player) && SuitErrands.favourite(player) != null || StarboundCall.canCome(player)
+				|| com.projecthero.mod.ironman.storage.StorageCall.any(player)) {
+			return true;
+		}
+		for (IronManSuit suit : IronManSuits.all()) {
+			if (!suit.eraOne() && fullyInInventory(player, suit.id())) {
+				return true;
+			}
+		}
+		return com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)
+				&& repeaterOptions(player).stream().anyMatch(o -> !living.equals(o.suitId()) && callableNow(o));
+	}
+
 	/** v0.18.11: which suit a tap of H would bring, in {@link #tapH}'s order; "" when the list opens instead or it can't be told. */
 	public static String nextSuit(ServerPlayer player) {
 		if (com.projecthero.mod.ironman.nano.NanoUnit.ready(player)) {

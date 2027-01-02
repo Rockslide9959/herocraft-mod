@@ -235,7 +235,7 @@ public final class SentryLend {
 
 	/** Off whoever has it and to its owner; without the charge for that, or shut in, it stays where it is and a line says so. */
 	public static void fetch(ServerPlayer owner, IronManSentryEntity s) {
-		if (!s.recalling() && com.projecthero.mod.ironman.suit.EraThreeCall.refuses(owner, s)) {
+		if (!s.recalling() && !com.projecthero.mod.ironman.endosym.EndoSymSuit.SUIT.equals(s.suitId()) && com.projecthero.mod.ironman.suit.EraThreeCall.refuses(owner, s)) {
 			return;
 		}
 		say(owner, ChatFormatting.GOLD, "fetched", name(s));

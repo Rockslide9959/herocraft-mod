@@ -464,8 +464,8 @@ public final class EndoSymSuit {
 	 * reason to choose it over their other suits: it would cost them the virus.
 	 */
 	public static boolean answers(ServerPlayer p) {
-		if (home(p) == null && lastResort(p)) {
-			return true;
+		if (home(p) == null) {
+			return lastResort(p);
 		}
 		if (!canWear(p) || coming(p) || nanites(p) <= 0f) {
 			return false;
@@ -473,19 +473,39 @@ public final class EndoSymSuit {
 		EndoSymEntity e = body(p);
 		boolean falling = SentryCatch.falling(p), virus = com.projecthero.mod.ironman.extremis.Extremis.has(p);
 		return e != null && e.distanceTo(p) < NEAR && !(falling && virus) || falling && !virus
-				|| !EraThreeCall.anyParked(p) && p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem);
+				|| !EraThreeCall.anyParked(p) && p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem)
+				|| !virus && !com.projecthero.mod.ironman.suit.IronManSuitCall.othersCome(p); // v0.18.12 (user): parked, but none that can come
 	}
 
-	/** v0.18.12 (user: "call the armour without any gear wherever you are"): it is on a platform, and H would bring nothing else. */
+	/**
+	 * v0.18.12 (user: "the endosym armour should always be availible"): it is put away, standing the old way or on somebody, in whatever dimension, and
+	 * none of their other suits can come: not one that is out of charge, or that needs gear they don't have on.
+	 */
 	private static boolean lastResort(ServerPlayer p) {
-		return p.isAlive() && !p.isSpectator() && TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p) && !running(p) && !Extremis.has(p) && racked(p) != null
-				&& !EraThreeCall.coming(p) && !EraThreeCall.anyParked(p) && SuitErrands.favourite(p) == null && !StorageCall.any(p) && StarboundCall.option(p) == null && SentryLend.out(p) == null
-				&& !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem);
+		return p.isAlive() && !p.isSpectator() && TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p) && !running(p) && !Extremis.has(p) && somewhere(p)
+				&& !EraThreeCall.coming(p) && !StorageCall.leaving(p, SUIT) && !com.projecthero.mod.ironman.suit.IronManSuitCall.othersCome(p);
+	}
+
+	/** Is it on a platform, in a container, in Sentry Mode or on a squad mate, with nanites left? Only notes are read, nothing is loaded. */
+	private static boolean somewhere(ServerPlayer p) {
+		StarkPlatformRegistry.Entry rack = racked(p);
+		return rack != null && rack.suitIntegrity() > 0f || StorageCall.whole(p, SUIT) || SuitSendTo.lent(p, SUIT) != null
+				|| StarkSentryRegistry.get(p.server).ownedBy(p.getUUID()).stream().anyMatch(e -> SUIT.equals(e.suitId()));
+	}
+
+	/** From wherever it is, as the menu brings it. */
+	private static boolean bring(ServerPlayer p) {
+		SuitStatusPayload.Row r = SuitStatus.row(p, SUIT);
+		if (r == null || cantCall(p, r) != null) {
+			return false;
+		}
+		callFrom(p, r);
+		return true;
 	}
 
 	/** H tapped with no suit on. */
 	public static boolean tap(ServerPlayer p) {
-		return coming(p) || answers(p) && (home(p) != null || offRack(p)) && call(p, true);
+		return coming(p) || answers(p) && (home(p) != null ? call(p, true) : bring(p));
 	}
 
 	// ------------------------------------------------------------------ the suit-up menu
