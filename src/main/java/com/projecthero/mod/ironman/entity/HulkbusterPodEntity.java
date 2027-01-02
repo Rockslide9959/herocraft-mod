@@ -111,8 +111,8 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	public static final double HOVER_UP = 10.0;
 	public static final double SKY_UP = 46.0;
 
-	/** v0.18.11: the pilot is let go this long after the call (7.5 s, unhurried), in the finished suit. */
-	public static final int BUILD_DONE = 149;
+	/** v0.18.11: the pilot is let go this long after the call (8.15 s, unhurried), in the finished suit: the clip's own end. */
+	public static final int BUILD_DONE = 163;
 	/** Further off their spot than this, the pilot was carried away: whatever is running ends at once. */
 	private static final double CARRIED_OFF = 4.0;
 	private static final double DANGER_RANGE = 24.0;

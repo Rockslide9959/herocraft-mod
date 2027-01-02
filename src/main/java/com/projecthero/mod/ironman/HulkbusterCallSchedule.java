@@ -56,10 +56,12 @@ public final class HulkbusterCallSchedule {
 	 * helmet shell is done.
 	 */
 	public static final List<Part> PARTS = List.of(
-			new Part("chest", T, FIRST_LAUNCH + 0 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("chest", "NEWU"))),
-			new Part("back", T, FIRST_LAUNCH + 1 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("chest", "SD"), new Faces("backpack", "NSEWUD"))),
-			new Part("right_shoulder", RA, FIRST_LAUNCH + 2 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("arm_r", "NSEWUD"))),
-			new Part("left_shoulder", LA, FIRST_LAUNCH + 3 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("arm_l", "NSEWUD"))),
+			new Part("chest", T, FIRST_LAUNCH + 0 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("chest", "NEWU"), new Faces("chest_front", "NSEWUD"), new Faces("waist", "NEWU"),
+					new Faces("waist_front", "NSEWUD"))),
+			new Part("back", T, FIRST_LAUNCH + 1 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("chest", "SD"), new Faces("backpack", "NSEWUD"), new Faces("waist", "SD"),
+					new Faces("hips", "NSEWUD"))),
+			new Part("right_shoulder", RA, FIRST_LAUNCH + 2 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("pod_r", "NSEWUD"), new Faces("arm_r", "NSEWUD"))),
+			new Part("left_shoulder", LA, FIRST_LAUNCH + 3 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("pod_l", "NSEWUD"), new Faces("arm_l", "NSEWUD"))),
 			new Part("right_gauntlet", RA, FIRST_LAUNCH + 4 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("forearm_r", "NSEWUD"), new Faces("hand_r", "NSEWUD"))),
 			new Part("left_gauntlet", LA, FIRST_LAUNCH + 5 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("forearm_l", "NSEWUD"), new Faces("hand_l", "NSEWUD"))),
 			new Part("right_hip", RL, FIRST_LAUNCH + 6 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("thigh_r", "NSEWUD"))),

@@ -137,9 +137,9 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 	/** A 0.6 x 0.45 x 0.08 plate, the chest plating of the Hulkbuster skin on its faces and gold on its edges. */
 	private static void plate(PoseStack poseStack, VertexConsumer vc, int light, int j) {
 		float hx = 0.36f, hy = 0.28f, hz = 0.05f;
-		// skin UVs (64x64): the body front (20..28, 20..32) for the faces, a gold strip of the arms for the edges
-		float u0 = 20f / 64f, u1 = 28f / 64f, v0 = (20f + (j % 3)) / 64f, v1 = (26f + (j % 3)) / 64f;
-		float eu0 = 44f / 64f, eu1 = 47f / 64f, ev0 = 20f / 64f, ev1 = 21f / 64f;
+		// the body's own sheet (512x512): a breast plate for the faces, a strip of gold for the edges
+		float u0 = 9f / 512f, u1 = 27f / 512f, v0 = (84f + j % 3) / 512f, v1 = (96f + j % 3) / 512f;
+		float eu0 = 360f / 512f, eu1 = 368f / 512f, ev0 = 70f / 512f, ev1 = 72f / 512f;
 		Matrix4f m = poseStack.last().pose();
 		PoseStack.Pose pose = poseStack.last();
 		quad(vc, pose, m, light, -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, -hx, hy, hz, u0, v1, u1, v1, u1, v0, u0, v0, 0, 0, 1);

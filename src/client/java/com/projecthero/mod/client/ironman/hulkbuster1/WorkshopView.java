@@ -141,7 +141,7 @@ public final class WorkshopView {
 	}
 
 	private static float ceiling(HulkbusterPodEntity pod) {
-		Vec3 at = WorkshopRoom.world(pod.hold(), pod.buildYaw(), 0, 0, 20);
+		Vec3 at = WorkshopRoom.world(pod.hold(), pod.buildYaw(), 0, 0, 29);
 		net.minecraft.core.BlockPos.MutableBlockPos b = new net.minecraft.core.BlockPos.MutableBlockPos();
 		for (int y = 4; y < 24; y++) {
 			b.set(at.x, at.y + y, at.z);
@@ -269,19 +269,31 @@ public final class WorkshopView {
 		limb(m.leftArm, w.track().pilot(WorkshopClip.ARM_L, t), 5f, 2f);
 		limb(m.rightLeg, w.track().pilot(WorkshopClip.LEG_R, t), -1.9f, 12f);
 		limb(m.leftLeg, w.track().pilot(WorkshopClip.LEG_L, t), 1.9f, 12f);
-		m.body.setRotation(0f, 0f, 0f);
-		m.body.setPos(0f, 0f, 0f);
+		limb(m.body, w.track().pilot(WorkshopClip.BODY, t), 0f, 0f);
 		if (WorkshopRenderer.inside) {
 			m.head.visible = m.hat.visible = false; // the lens is in it
 		}
 	}
 
+	/** The model is every player's: after the pilot all its parts are their own size again. */
+	static void whole(net.minecraft.client.model.PlayerModel<?> m) {
+		for (ModelPart p : new ModelPart[] { m.head, m.hat, m.body, m.jacket, m.rightArm, m.leftArm, m.rightSleeve, m.leftSleeve, m.rightLeg, m.leftLeg, m.rightPants, m.leftPants }) {
+			p.xScale = p.yScale = p.zScale = 1f;
+		}
+	}
+
 	private static void limb(ModelPart part, float @Nullable [] m, float x, float y) {
-		if (m == null) {
+		if (m == null) { // shut inside its armour: gone, and what is worn or held on it with it ({@link #whole} puts it back)
+			part.xScale = part.yScale = part.zScale = 0f;
 			return;
 		}
 		// the model's space is the clip's with y turned over
 		Matrix3f r = new Matrix3f(m[0], -m[4], m[8], -m[1], m[5], -m[9], m[2], -m[6], m[10]);
+		Vector3f size = r.getScale(new Vector3f()); // a little smaller in the helmet, the legs cut short inside their armour
+		part.xScale = size.x;
+		part.yScale = size.y;
+		part.zScale = size.z;
+		r.scale(1f / size.x, 1f / size.y, 1f / size.z);
 		Vector3f e = r.getEulerAnglesZYX(new Vector3f());
 		part.setPos(x, y, 0f);
 		part.setRotation(e.x, e.y, e.z);
