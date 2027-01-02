@@ -3,12 +3,8 @@ package com.projecthero.mod.ironman.suit;
 import java.util.Objects;
 
 import com.projecthero.mod.attachment.ModAttachments;
-import com.projecthero.mod.ironman.crate.StandingSuitEntity;
-import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
 import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
-import com.projecthero.mod.ironman.storage.StorageCall;
-import com.projecthero.mod.ironman.storage.StoredSuits;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -18,14 +14,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 
 /**
- * v0.18.12 (user picked it for the HUD): the nearest other Iron Man suit of somebody in a suit, in the same dimension: one that stands, flies,
- * is racked, or lies in a chest. Not one somebody else wears, and not what they carry. Looked up once a second, and sent to them only.
+ * v0.18.12 (user picked it for the HUD, then: "only show armours that are in sentry mode"): the nearest suit in Sentry Mode of somebody in a
+ * suit, in the same dimension. Not one that is racked, in a chest or flying home, not a Mk I, II or IV left standing, and not one somebody else
+ * wears. Looked up once a second, and sent to them only.
  */
 public record NearestSuit(String suitId, BlockPos pos) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, NearestSuit> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, NearestSuit::suitId,
 			BlockPos.STREAM_CODEC, NearestSuit::pos, NearestSuit::new);
 	private static final int EVERY = 20;
-	private static final double STANDING_RANGE = 128.0;
 
 	/** Every tick, for everybody. */
 	public static void tick(ServerPlayer p) {
@@ -42,30 +38,16 @@ public record NearestSuit(String suitId, BlockPos pos) {
 		}
 	}
 
-	/** The nearest one, or null. */
+	/** The nearest one in Sentry Mode, or null. */
 	public static NearestSuit find(ServerPlayer p) {
 		NearestSuit best = null;
 		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.server).ownedBy(p.getUUID())) {
-			if (e.dimension() == p.level().dimension()) {
+			if (e.dimension() == p.level().dimension() && e.dock().isEmpty()) { // (one with a dock is flying home to its platform)
 				IronManSentryEntity s = p.serverLevel().getEntity(e.sentry()) instanceof IronManSentryEntity x ? x : null;
-				if (s == null || s.phase() != IronManSentryEntity.PHASE_LEND) {
+				if (s == null || s.phase() != IronManSentryEntity.PHASE_LEND && s.phase() != IronManSentryEntity.PHASE_HOME) {
 					best = nearer(p, best, e.suitId(), s == null ? e.pos() : s.blockPosition());
 				}
 			}
-		}
-		for (StarkPlatformRegistry.Entry e : StarkPlatformRegistry.get(p.server).racksOf(p.getUUID())) {
-			if (e.dimension() == p.level().dimension() && e.pieceMask() == 15) {
-				best = nearer(p, best, e.suitId(), e.blockPos());
-			}
-		}
-		for (StoredSuits.Note n : StorageCall.in(p, p.serverLevel())) {
-			if (n.whole()) {
-				best = nearer(p, best, n.suitId(), n.at().pos());
-			}
-		}
-		for (StandingSuitEntity s : p.serverLevel().getEntitiesOfClass(StandingSuitEntity.class, p.getBoundingBox().inflate(STANDING_RANGE),
-				s -> p.getUUID().equals(s.ownerId()))) {
-			best = nearer(p, best, s.suitId(), s.blockPosition());
 		}
 		return best;
 	}

@@ -87,7 +87,7 @@ public final class SquadLocatorBarHud {
 	}
 
 	/** The longer of the game's two rows of effect icons in the top right corner. */
-	private static int mostEffects() {
+	static int mostEffects() {
 		int good = 0, bad = 0;
 		for (var e : Minecraft.getInstance().player.getActiveEffects()) {
 			if (e.showIcon()) {

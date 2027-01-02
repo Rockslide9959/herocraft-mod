@@ -285,6 +285,27 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.12 (user): the biome after the strip's last segment stays on the screen and clear of the effect icons, or goes under the strip. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theBiomeFitsBesideTheStrip(GameTestHelper helper) {
+		int gap = IronManUiLayout.VISOR_ARC_GAP;
+		for (int sw : new int[] { 1920, 960, 854, 640, 480, 427 }) {
+			for (int end : new int[] { 30, 91, 150 }) {
+				for (int icons : new int[] { 0, 25, 100, 200 }) {
+					for (int biome : new int[] { 30, 130, 220 }) {
+						int room = IronManUiLayout.visorBiomeRoom(sw, end, icons, gap, biome);
+						String at = sw + "/" + end + "/" + icons + "/" + biome + ": " + room;
+						helper.assertTrue(room <= biome && (room < 0 || room >= Math.min(biome, IronManUiLayout.VISOR_BIOME_MIN)), "readable " + at);
+						helper.assertTrue(room < 0 || sw / 2 + end + gap + room + 3 <= sw - icons, "on the screen " + at);
+					}
+				}
+			}
+		}
+		helper.assertTrue(IronManUiLayout.visorBiomeRoom(640, 120, 0, gap, 130) == 130, "a long name whole at 640 wide");
+		helper.assertTrue(IronManUiLayout.visorBiomeRoom(480, 120, 100, gap, 130) < 0, "no room: under the strip");
+		helper.succeed();
+	}
+
 	/** v0.16.7 (user): the target card never covers the crosshair or the key column, and stays on screen. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void targetCardKeepsClear(GameTestHelper helper) {
