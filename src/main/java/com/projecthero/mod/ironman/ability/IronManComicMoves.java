@@ -699,9 +699,9 @@ public final class IronManComicMoves {
 						: w.getLookAngle().add(0, 0.15, 0).normalize();
 				IronManMissileEntity m = IronManComicFx.missile(w, from, dir, 0.9, damage, damage * 0.4f, 1.2f);
 				if (t != null && t.isAlive()) {
-					m.withTarget(t);
+					m.withTarget(t).withFilter();
 				} else {
-					m.withHoming();
+					m.withHoming().withFilter();
 				}
 				IronManComicFx.spawn(w, m);
 				IronManSounds.play(w, IronManSounds.MISSILE_LAUNCH, 0.7f, 1.1f + (n % 3) * 0.08f);
@@ -787,9 +787,9 @@ public final class IronManComicMoves {
 		IronManMissileEntity m = IronManComicFx.missile(p, from.add(dir), dir, p.isInWater() ? 1.3 : 1.0, damage, damage * 0.4f, 1.6f)
 				.withTorpedo();
 		if (t != null) {
-			m.withTarget(t);
+			m.withTarget(t).withFilter();
 		} else {
-			m.withHoming();
+			m.withHoming().withFilter();
 		}
 		IronManComicFx.spawn(p, m);
 		IronManComicFx.pose(p, IronManAbilityFx.ROCKET, 12);

@@ -443,6 +443,12 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
 
+	/** v0.18.12 (user): whom the player's Iron Man suits outline and lock on to ({@code IronManTargetFilter}). Saved, for all their suits; only they are told. */
+	public static final AttachmentType<Integer> IRON_MAN_TARGET_FILTER = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_target_filter"),
+			builder -> builder.persistent(Codec.INT).copyOnDeath().initializer(() -> com.projecthero.mod.ironman.IronManTargetFilter.DEFAULT)
+					.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
+
 	/**
 	 * The entire Iron Man / Tony Stark progression (permanent power flag, technology level, per-suit
 	 * energy/integrity, active suit, Iron Man ability cooldowns) in one isolated namespaced key.

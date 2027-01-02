@@ -385,6 +385,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.ExtremisSceneFx.initialize(); // v0.18.11: the Extremis injection
 		com.projecthero.mod.client.ironman.extremis.UndersheathView.initialize(); // v0.18.11: its inner suit
 		com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.initialize(); // v0.18.11: the Hulkbuster I suit-up and take-off
+		com.projecthero.mod.client.ironman.IronManTargetingClient.initialize(); // v0.18.12: whom the suits go for
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {

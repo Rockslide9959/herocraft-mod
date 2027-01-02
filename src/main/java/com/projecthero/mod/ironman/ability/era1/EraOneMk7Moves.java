@@ -606,7 +606,7 @@ public final class EraOneMk7Moves {
 		LivingEntity best = null;
 		double bestDot = cos;
 		for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(PULSE_MAX_RANGE),
-				e -> e.isAlive() && e != p && !(e instanceof IronManHoloDecoyEntity) && HeroTargets.canHarm(p, e))) {
+				e -> e.isAlive() && e != p && !(e instanceof IronManHoloDecoyEntity) && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e))) {
 			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
 			double d = to.length();
 			if (d < 1.0e-3 || d > PULSE_MAX_RANGE) {

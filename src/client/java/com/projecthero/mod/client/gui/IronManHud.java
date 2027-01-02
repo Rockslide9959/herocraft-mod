@@ -44,7 +44,8 @@ import net.minecraft.world.phys.EntityHitResult;
  *   <li><b>Top-left</b> (v0.17.7 user) -- a live paper doll of the player in a holographic frame, the worn suit's name, Meter
  *       bars "[bar] Integrity (82%)" / "[bar] Reactor (64%)", the Hulkbuster's six parts, dim notes (exact values, absorb,
  *       regen), then the status pills (CRITICAL / BROWNOUT / LOW POWER, mob highlight, weapon-wheel binding, blades, entity
- *       scan, missiles ready, Protocol Phoenix cooldown, VISOR OPEN). Stays with the faceplate open.</li>
+ *       scan, missiles ready, Protocol Phoenix cooldown). v0.18.12 (user): like everything else here gone while the helmet is off,
+ *       open, folded away or broken ({@link HudFlyIn#off}).</li>
  *   <li><b>Bottom-right</b> (v0.17.3, user: "I really like the Minecraft-style HUD and ability keybinds ... apply this to all
  *       the powers") -- the shared Minecraft-style column ({@link VanillaHud.Stack}): the six keys (R G Z X C V, read from
  *       the worn suit's {@code abilityInSlot()}, each with its item icon) and the Meter bars that matter right now (AIR, HEAT,
@@ -89,31 +90,7 @@ public final class IronManHud {
 	private IronManHud() {
 	}
 
-	/**
-	 * v0.17.7 (user: "if helmet is destroyed make it so that the HUD flickers instead of full on disappears"): a Hulkbuster with its
-	 * head piece destroyed or ejected draws the HUD through {@link HudGlitch} -- cut-outs, a sideways jitter, scanlines and static. It is
-	 * read from the worn chestplate every frame, so it comes back the moment a new head docks (also after a relog or a respawn).
-	 */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
-		Player pl = Minecraft.getInstance().player;
-		if (pl != null && !Minecraft.getInstance().options.hideGui && (com.projecthero.mod.ironman.HulkbusterParts.wearing(pl)
-				&& !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(pl) || com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(pl))) {
-			long ms = net.minecraft.Util.getMillis();
-			if (HudGlitch.cut(ms)) {
-				HudGlitch.overlay(g, ms, true);
-				return;
-			}
-			g.pose().pushPose();
-			g.pose().translate(HudGlitch.jitter(ms), 0f, 0f);
-			drawHud(g, delta);
-			g.pose().popPose();
-			HudGlitch.overlay(g, ms, false);
-			return;
-		}
-		drawHud(g, delta);
-	}
-
-	private static void drawHud(GuiGraphics g, DeltaTracker delta) {
 		edgeNow = null;
 		underNow = -1;
 		HudFlyIn.begin(); // v0.18.11: only this HUD's parts fly in after a suit-up
@@ -183,8 +160,8 @@ public final class IronManHud {
 		if (suit == null) {
 			return;
 		}
-		if (HudFlyIn.waiting((net.minecraft.client.player.LocalPlayer) player)) {
-			return; // v0.18.11: a suit-up is not done yet; the HUD flies in once the helmet lights up
+		if (HudFlyIn.off((net.minecraft.client.player.LocalPlayer) player)) {
+			return; // a suit-up is not done yet, or (v0.18.12, user) the helmet is open, folded away or broken; the HUD flies in once it lights up
 		}
 		HudFlyIn.piece(g, HudFlyIn.Piece.SIDE, 0, g.guiWidth() - 100, 6, 96, 24, false, () -> HulkbusterUplinkHud.render(g, font, player)); // v0.17.7 (user): the Hulkbuster Uplink line, top right (not inside the Hulkbuster)
 		if (com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity.visorDark(player)) {
@@ -261,11 +238,7 @@ public final class IronManHud {
 		}
 
 		// ---- the target scanner (Mark II+, visor closed): v0.16.7 (user) holographic reticle + threat card
-		boolean hbBlind = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id())
-				&& com.projecthero.mod.ironman.HulkbusterParts.broken(com.projecthero.mod.ironman.HulkbusterParts.of(player)[0])
-				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player); // v0.18.11
-		// v0.16.7 (user): a Hulkbuster with its head broken has no targeting HUD
-		if (!minimalHud && visorClosed && !hbBlind && !MoveListOverlay.held()) { // the Left-Alt move list takes the space while held
+		if (!minimalHud && visorClosed && !MoveListOverlay.held()) { // the Left-Alt move list takes the space while held
 			HudFlyIn.piece(g, HudFlyIn.Piece.CARD, 0, g.guiWidth() / 2f + 24, g.guiHeight() / 2f - 40, 150, 80, false,
 					() -> com.projecthero.mod.client.ironman.IronManTargetScanner.renderPanel(g, font, player, suit, delta.getGameTimeDeltaPartialTick(false)));
 		}
@@ -689,6 +662,8 @@ public final class IronManHud {
 		// shows, and the keys grey out (red wash) while the suit is offline
 
 		if (MoveListOverlay.held()) {
+			rows.add(MoveListOverlay.Row.of(Component.translatable("hud.projecthero.ironman.targeting_scroll").getString(), // v0.18.12 (user): in any suit
+					com.projecthero.mod.client.ironman.IronManTargetingClient.line(), null));
 			s.moveList(rows); // v0.16.6: the shared move list
 		}
 		return s;

@@ -121,6 +121,11 @@ public final class HeroTargets {
 			return false;
 		}
 		LivingEntity living = (LivingEntity) target;
+		return hunts(owner, living) || fighting(owner, living);
+	}
+
+	/** v0.18.12: is {@code target} after the owner or a squadmate: a mob whose target they are, or a neutral one with a grudge? */
+	public static boolean hunts(Entity owner, LivingEntity target) {
 		if (target instanceof Mob mob && isFriend(owner, mob.getTarget())) {
 			return true; // hunting the owner or a squadmate
 		}
@@ -136,6 +141,11 @@ public final class HeroTargets {
 				}
 			}
 		}
+		return false;
+	}
+
+	/** v0.18.12: has either of them just hurt the other (or {@code target} a squadmate)? */
+	public static boolean fighting(Entity owner, LivingEntity target) {
 		if (owner instanceof LivingEntity lo) {
 			if (lo.getLastHurtByMob() == target) {
 				return true; // it just attacked the owner (vanilla forgets after 100 ticks)
@@ -144,8 +154,8 @@ public final class HeroTargets {
 				return true; // the owner's current fight -- like a tamed wolf joining in
 			}
 		}
-		LivingEntity victim = living.getLastHurtMob();
-		return victim != null && living.tickCount - living.getLastHurtMobTimestamp() <= RECENT_ATTACK_TICKS
+		LivingEntity victim = target.getLastHurtMob();
+		return victim != null && target.tickCount - target.getLastHurtMobTimestamp() <= RECENT_ATTACK_TICKS
 				&& isFriend(owner, victim);
 	}
 

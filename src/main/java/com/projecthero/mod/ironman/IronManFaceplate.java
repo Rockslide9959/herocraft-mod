@@ -43,6 +43,20 @@ public final class IronManFaceplate {
 				&& IronManFoldingHelmet.folds(helm.armorSetId());
 	}
 
+	/** v0.18.12 (user: "Yes, hide them"): does a lifted faceplate turn the display off like a helmet that is gone? One switch for the HUD, the outlines and the lock-on. */
+	public static final boolean OPEN_FACEPLATE_HIDES_DISPLAY = true;
+
+	/**
+	 * v0.18.12 (user: "you should lose your iron man hud and entity glow when not wearing a helmet"): is there a working helmet in front of
+	 * the player's eyes? Without one there is no HUD, no outline and no lock-on. Either side; the client also waits for a helmet that is
+	 * still on its way ({@code HudFlyIn#up}).
+	 */
+	public static boolean displayUp(Player player) {
+		return player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem
+				&& !(isOpen(player) && (OPEN_FACEPLATE_HIDES_DISPLAY || folds(player)))
+				&& HulkbusterParts.helmetWorks(player) && !com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player);
+	}
+
 	/** H key. Toggles the visor while any Iron Man armour is worn. Returns whether it moved. */
 	public static boolean toggle(ServerPlayer player) {
 		if (!IronManArmor.wearingAnyIronMan(player)) {

@@ -457,7 +457,7 @@ public final class EraOneMk5Moves {
 		List<LivingEntity> out = new ArrayList<>(marked);
 		if (out.isEmpty()) {
 			for (LivingEntity e : IronManComicMk5Access.around(p, p.position(), PHANTOM_FALLBACK_RANGE)) {
-				if (e instanceof Mob && HeroTargets.isHostile(p, e)) {
+				if (e instanceof Mob && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e)) {
 					out.add(e);
 				}
 			}
@@ -537,7 +537,7 @@ public final class EraOneMk5Moves {
 		for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(SCAN_RANGE),
 				m -> m.isAlive() && m.distanceToSqr(p) <= SCAN_RANGE * SCAN_RANGE && !(m instanceof IronManHoloDecoyEntity))) {
 			found.add(m);
-			if (HeroTargets.isHostile(p, m)) {
+			if (com.projecthero.mod.ironman.IronManTargetFilter.picks(p, m)) {
 				hostiles.add(m);
 			}
 		}

@@ -53,11 +53,14 @@ public class IronManSuitInfoScreen extends Screen {
 		page.hideHud();
 		page.scroll().set(0);
 		addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.translatable("gui.done"), b -> onClose())
-				.bounds(this.width / 2 - 124, this.height - 28, 120, 20).build());
+				.bounds(this.width / 2 - 124, this.height - 28, 80, 20).build());
+		// v0.18.12 (user): whom the suits outline and lock on to
+		addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.translatable("screen.projecthero.targeting"),
+				b -> minecraft.setScreen(new IronManTargetingScreen(this))).bounds(this.width / 2 - 40, this.height - 28, 80, 20).build());
 		// v0.18.11 (user): the armour menu with a suit on, to change into another one or give orders
 		addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.translatable("screen.projecthero.suit_call.open"),
 				b -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.network.SuitOrderPayload(
-						com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""))).bounds(this.width / 2 + 4, this.height - 28, 120, 20).build());
+						com.projecthero.mod.network.SuitOrderPayload.OPEN, "", 0, ""))).bounds(this.width / 2 + 44, this.height - 28, 80, 20).build());
 		lines.clear();
 		Player p = Minecraft.getInstance().player;
 		IronManSuit suit = p == null ? null : wornSuit(p);

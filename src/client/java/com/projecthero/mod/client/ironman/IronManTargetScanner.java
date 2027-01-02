@@ -331,12 +331,8 @@ public final class IronManTargetScanner {
 			target = lockTarget();
 		}
 		if (target == null || mc.player == null || context.consumers() == null || context.matrixStack() == null
+				|| !com.projecthero.mod.client.gui.HudFlyIn.up(mc.player) // v0.18.12 (user): no helmet in front of the eyes, no brackets
 				|| com.projecthero.mod.client.gui.HudFlyIn.beforeTargets()) { // v0.18.11: the display is still starting up
-			return;
-		}
-		// v0.16.7 (user) Veronica: a Hulkbuster with its head broken has no targeting
-		if (com.projecthero.mod.ironman.HulkbusterParts.broken(com.projecthero.mod.ironman.HulkbusterParts.of(mc.player)[
-				com.projecthero.mod.ironman.HulkbusterParts.HEAD]) || com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(mc.player)) {
 			return;
 		}
 		boolean locked = reticleLocked || (lockTarget() == target);

@@ -989,7 +989,7 @@ public final class EraTwoMk6Moves {
 			}
 		}
 		for (LivingEntity e : EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), ROCKET_RANGE, ROCKET_CONE_DEG)) {
-			if (out.size() < ROCKET_COUNT && !out.contains(e) && HeroTargets.isHostile(p, e)) {
+			if (out.size() < ROCKET_COUNT && !out.contains(e) && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, e)) {
 				out.add(e);
 			}
 		}
@@ -1023,7 +1023,7 @@ public final class EraTwoMk6Moves {
 					.ignoringIframes();
 			m.setDeltaMovement(dir.scale(ROCKET_SPEED)); // the projectile constructor treats the movement as a thrust direction
 			if (t != null) {
-				m.withTarget(t);
+				m.withTarget(t).withFilter();
 			}
 			EraOneMk34Access.spawn(p, m);
 			level.sendParticles(ParticleTypes.SMOKE, from.x, from.y, from.z, 4, 0.05, 0.05, 0.05, 0.02);
@@ -1039,7 +1039,7 @@ public final class EraTwoMk6Moves {
 		S s = of(p);
 		List<LivingEntity> found = new ArrayList<>();
 		for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(TARGETING_RANGE),
-				m -> m.isAlive() && m.distanceToSqr(p) <= TARGETING_RANGE * TARGETING_RANGE && HeroTargets.isHostile(p, m)
+				m -> m.isAlive() && m.distanceToSqr(p) <= TARGETING_RANGE * TARGETING_RANGE && com.projecthero.mod.ironman.IronManTargetFilter.picks(p, m)
 						&& !(m instanceof com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity))) {
 			found.add(m);
 		}

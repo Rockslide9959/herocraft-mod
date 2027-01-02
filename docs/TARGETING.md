@@ -35,7 +35,7 @@ Anything not listed below is rule 1 (aimed / deliberate).
 | Power | Rule 2 (threats only) | Notes |
 |---|---|---|
 | Thor (Mjolnir / Stormbreaker) | Chain-lightning jumps after the first strike, Storm Call picks + splash, Hammer Volley auto-targets | Lightning Strike + aim assist, Chain Lightning cone, Lightning Beam, God of Thunder's Wrath, Thunderclap, thrown hammer / Stormbreaker are rule 1 |
-| Iron Man | Targeting Mode glow, Flare blind, micro-missile in-flight homing | Unibeam, repulsors, flamethrower, punches, missile hit + blast are rule 1 |
+| Iron Man | Flare blind, sentries, drones. v0.18.12: the outline, the lock-on and seeking weapons of a worn suit follow the player's own `IronManTargetFilter` (see IRONMAN_REFERENCE.md) | Unibeam, repulsors, flamethrower, punches, missile hit + blast are rule 1 |
 | Green Lantern | Turret, Missile Barrage extra picks, Buzzsaw bounces, Chains snare, Warrior hunt, Ring Scan "hostile" list | everything aimed / slammed is rule 1 |
 | Kryptonian | - | all moves are aimed or centred on his own blow |
 | Super Speed / Flash | Speed Sweep (50-block auto sweep), aim-assist fallback cone | Blitz, punches, vortex, carry are rule 1 |

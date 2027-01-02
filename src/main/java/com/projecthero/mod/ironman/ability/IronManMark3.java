@@ -424,7 +424,7 @@ public final class IronManMark3 {
 		IronManMissileEntity missile = new IronManMissileEntity(level, player, dir.scale(0.9))
 				.withDamage(tuningOrDefault(r.microSuit).damage(MICRO_DAMAGE), tuningOrDefault(r.microSuit).damage(MICRO_DAMAGE) * 0.4f)
 				.withBlastRadius(1.5f)
-				.withHoming();
+				.withHoming().withFilter();
 		LivingEntity target = pickMicroTarget(player, index);
 		if (target != null) {
 			missile.withTarget(target);
@@ -446,7 +446,7 @@ public final class IronManMark3 {
 		if (aimed != null) {
 			return aimed;
 		}
-		java.util.List<LivingEntity> near = com.projecthero.mod.combat.HeroTargets.hostiles(player.level(), player,
+		java.util.List<LivingEntity> near = com.projecthero.mod.ironman.IronManTargetFilter.picks(player.level(), player,
 				com.projecthero.mod.combat.HeroTargets.around(player.position(), 32.0));
 		if (near.isEmpty()) {
 			return null;

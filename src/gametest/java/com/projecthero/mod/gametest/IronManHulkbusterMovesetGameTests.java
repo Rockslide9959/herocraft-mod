@@ -572,7 +572,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue("arm".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.CANNON_ID, HulkbusterParts.of(p))), "no Palm Cannon with one arm");
 		h.assertTrue(Math.abs(HulkbusterParts.damageFactor(p) - HulkbusterParts.ARM_DAMAGE_FACTOR) < 1e-4f, "x0.75 damage");
 		destroy(p, HulkbusterParts.HEAD);
-		h.assertFalse(HulkbusterParts.helmetWorks(p), "the head down (a flickering HUD, no targeting)");
+		h.assertFalse(HulkbusterParts.helmetWorks(p), "the head down (no HUD, no targeting)");
 		h.assertTrue("head".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.MISSILES_ID, HulkbusterParts.of(p))), "no Missile Swarm");
 		destroy(p, HulkbusterParts.LLEG);
 		HulkbusterParts.tick(p);

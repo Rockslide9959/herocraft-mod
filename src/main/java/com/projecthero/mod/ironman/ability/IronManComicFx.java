@@ -303,14 +303,14 @@ final class IronManComicFx {
 		return p.getEyePosition().add(0, 0.1 * s, 0).add(right.scale((i % 2 == 0 ? 0.45 : -0.45) * s));
 	}
 
-	/** Up to {@code n} hostiles in front of the wearer within {@code range}: the lock first, then nearest. */
+	/** Up to {@code n} targets (the wearer's filter) in front of the wearer within {@code range}: the lock first, then nearest. */
 	static List<LivingEntity> frontTargets(ServerPlayer p, double range, int n) {
 		List<LivingEntity> out = new ArrayList<>();
 		LivingEntity lock = IronManTargeting.lockedWithin(p, range);
 		if (lock != null) {
 			out.add(lock);
 		}
-		for (LivingEntity e : AbilityHelpers.hostilesAround(p, p.getEyePosition(), range)) {
+		for (LivingEntity e : com.projecthero.mod.ironman.IronManTargetFilter.around(p, p.getEyePosition(), range)) {
 			if (out.size() >= n) {
 				break;
 			}

@@ -521,7 +521,7 @@ public final class EndoSymMoves {
 		Vec3 from = p.getEyePosition().add(right.scale(side * 0.55)).add(0, 0.3, 0);
 		Vec3 dir = aim(p, from, ROCKET_RANGE).add(right.scale(side * 0.16)).add(0, 0.2 + 0.05 * (n % 3), 0).normalize();
 		var m = EraOneMk34Access.missile(p, from, dir, 1.5, ROCKET_DAMAGE, ROCKET_SPLASH, 1.8f).withExactBlast().withoutTerrain().withSmallFlash().ignoringIframes();
-		EraOneMk34Access.spawn(p, on.isEmpty() ? m : m.withTarget(on.get(n % on.size())));
+		EraOneMk34Access.spawn(p, on.isEmpty() ? m : m.withTarget(on.get(n % on.size())).withFilter());
 		p.serverLevel().sendParticles(ParticleTypes.SMOKE, from.x, from.y, from.z, 3, 0.05, 0.05, 0.05, 0.02);
 		EraOneMk34Access.sound(p, IronManSounds.MISSILE_POD, 0.6f, 1.1f + 0.05f * n);
 	}

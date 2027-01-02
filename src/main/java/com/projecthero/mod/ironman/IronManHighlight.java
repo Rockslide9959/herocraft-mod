@@ -60,49 +60,38 @@ public final class IronManHighlight {
 	}
 
 	/**
-	 * {@code true}/{@code false} when the viewer's own Iron Man highlight owns the decision for {@code target} (the
-	 * viewer wears an Iron Man helmet and the target is something the highlight could outline), or {@code null} to
-	 * leave it to vanilla / the other powers. Only ever reads the VIEWER's own state.
+	 * v0.18.12: the client's own word on whether the helmet is there to draw anything ({@code HudFlyIn#up}: suit-ups, folding helmets,
+	 * nanotech heads). Set by the client; the server goes by {@link IronManFaceplate#displayUp}.
+	 */
+	public static java.util.function.Predicate<Player> clientDisplay = IronManFaceplate::displayUp;
+
+	private static boolean displayUp(Player viewer) {
+		return viewer.level().isClientSide() ? clientDisplay.test(viewer) : IronManFaceplate.displayUp(viewer);
+	}
+
+	/** A private mark shows, unless it would be drawn on a visor that isn't there: a suit's moves mark for the helmet, a scouting suit also for who wears none. */
+	private static boolean markShows(Player viewer, Entity target) {
+		return clientMarked(target) && (!IronManArmor.wearingAnyIronMan(viewer) || displayUp(viewer));
+	}
+
+	/**
+	 * {@code true} when the viewer's own Iron Man suit outlines {@code target}, or {@code null} to leave it to vanilla / the other powers
+	 * (v0.18.12: never a "no", which would take another power's outline away). Only ever reads the VIEWER's own state.
 	 */
 	public static Boolean decision(Player viewer, Entity target) {
-		// v0.16.1: the comic kit's private marks (Searchlight, Sonar, JARVIS scan, Marked Shot) -- this client only
-		if (viewer != null && target != null && clientMarked(target)) {
-			return Boolean.TRUE;
-		}
-		if (viewer == null || target == viewer || !(target instanceof LivingEntity)
-				|| target instanceof net.minecraft.world.entity.decoration.ArmorStand) { // v0.15.9: never a rack's display stand
-			return null;
-		}
-		if (!(viewer.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem)) {
-			return null;
-		}
-		if (com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity.visorDark(viewer)) {
-			return null; // v0.15.15: the faceplate is off on a gantry -- the highlight lives in it
-		}
-		IronManSuit wornSuit = helmetSuit(viewer);
-		boolean coloured = wornSuit != null && wornSuit.coloredEntityGlow();
-		// candidate = an entity this suit's highlight could plausibly light up. A coloured-glow suit (Mark 6/7) can light
-		// ANY living entity; every other mark only ever lights hostiles.
-		boolean candidate = coloured || target instanceof Enemy;
-		if (!candidate) {
-			return null;
-		}
-		if (outlines(viewer, target)) {
-			return Boolean.TRUE;
-		}
-		// Not highlighted right now: take the authoritative "off" inside the scan radius, where a stale outline could
-		// linger; anything further out is left to vanilla / the other powers.
-		double range = wornSuit == null ? 34.0 : wornSuit.targetScanRange();
-		return inSphere(viewer, target, range) ? Boolean.FALSE : null;
+		return outlines(viewer, target) ? Boolean.TRUE : null;
 	}
 
 	/** Does the viewer's OWN powered helmet outline {@code target} right now? */
 	public static boolean outlines(Player viewer, Entity target) {
-		if (viewer != null && target != viewer && clientMarked(target)) {
+		if (viewer == null || target == null || target == viewer) {
+			return false;
+		}
+		if (markShows(viewer, target)) {
 			return true; // v0.16.1: a comic-kit private mark (client-side only; drawn through walls like the highlight)
 		}
-		if (viewer == null || target == viewer || !(target instanceof LivingEntity living) || !living.isAlive()
-				|| target instanceof net.minecraft.world.entity.decoration.ArmorStand) {
+		if (!(target instanceof LivingEntity living) || !living.isAlive()
+				|| target instanceof net.minecraft.world.entity.decoration.ArmorStand) { // v0.15.9: never a rack's display stand
 			return false;
 		}
 		if (!(viewer.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem helmet)) {
@@ -122,26 +111,20 @@ public final class IronManHighlight {
 		if (st == null || !st.hasPower || st.suitIntegrity.getOrDefault(helmet.suitId(), 1.0f) <= 0.0f) {
 			return false;
 		}
-		double passive = wornSuit == null ? 0.0 : wornSuit.passiveHighlightRange();
-		if (passive > 0.0) {
-			return inSphere(viewer, target, passive);
+		double range = wornSuit == null ? 0.0 : wornSuit.passiveHighlightRange();
+		if (range <= 0.0) {
+			// the client is only ever told its OWN highlight state, through the wearer-only attachment (the all-players
+			// TonyStarkState sync masks it off); the server reads its own truth
+			boolean on = viewer.level().isClientSide()
+					? viewer.getAttachedOrElse(ModAttachments.IRON_MAN_HIGHLIGHT_ON, false) : st.mobHighlightOn;
+			if (!on) {
+				return false;
+			}
+			range = wornSuit == null ? 34.0 : wornSuit.targetScanRange();
 		}
-		// the client is only ever told its OWN highlight state, through the wearer-only attachment (the all-players
-		// TonyStarkState sync masks it off); the server reads its own truth
-		boolean on = viewer.level().isClientSide()
-				? viewer.getAttachedOrElse(ModAttachments.IRON_MAN_HIGHLIGHT_ON, false) : st.mobHighlightOn;
-		if (!on) {
-			return false;
-		}
-		double range = wornSuit == null ? 34.0 : wornSuit.targetScanRange();
-		if (!inSphere(viewer, target, range)) {
-			return false;
-		}
-		// a coloured-glow suit (Mark 6 / Mark 7) outlines every nearby entity; every other mark only hostiles
-		if (wornSuit != null && wornSuit.coloredEntityGlow()) {
-			return true;
-		}
-		return target instanceof Enemy;
+		// v0.18.12 (user): whom it outlines is the player's own choice, the same for every suit
+		return inSphere(viewer, target, range)
+				&& IronManTargetFilter.wants(IronManTargetFilter.packed(viewer), IronManTargetFilter.seen(viewer, living)) && displayUp(viewer);
 	}
 
 	/**
@@ -202,13 +185,16 @@ public final class IronManHighlight {
 		return true;
 	}
 
-	/** The coloured-glow suits' outline colour: players yellow, hostiles red, everything else blue. */
-	public static int colour(Entity target) {
+	/** The coloured-glow suits' outline colour: players yellow, whoever is a threat or in the fight red, everything else blue. */
+	public static int colour(Player viewer, Entity target) {
 		if (target instanceof Player) {
 			return 0xFFE64A;
 		}
-		if (target instanceof Enemy) {
-			return 0xFF4A4A;
+		if (target instanceof LivingEntity living) {
+			IronManTargetFilter.Kind kind = IronManTargetFilter.seen(viewer, living);
+			if (kind == IronManTargetFilter.Kind.HOSTILE || kind == IronManTargetFilter.Kind.FIGHT) {
+				return 0xFF4A4A;
+			}
 		}
 		return 0x5AA0FF;
 	}

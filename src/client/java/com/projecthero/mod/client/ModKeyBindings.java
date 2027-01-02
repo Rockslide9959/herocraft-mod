@@ -97,10 +97,14 @@ public final class ModKeyBindings {
 	public static final KeyMapping OPEN_BACKPACK = new KeyMapping(
 			"key.projecthero.open_backpack", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.inventory");
 
+	/** v0.18.12 (user): steps through whom the Iron Man suits go for ({@code IronManTargetFilter}). Not bound to anything until the player does. */
+	public static final KeyMapping NEXT_TARGETING = new KeyMapping(
+			"key.projecthero.next_targeting", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
+
 	/** v0.18.7: every Project Hero mapping, for the shared-key fan-out ({@link PowerKeyClash}). */
 	public static final KeyMapping[] ALL = {
 			ABILITY_1, ABILITY_2, ABILITY_3, ABILITY_4, ABILITY_5, ABILITY_6,
-			POWER_SELECT, POWER_INFO, MAX_STEEL_TRANSFORM, SQUAD_MENU, FLIGHT_MODE, OPEN_BACKPACK
+			POWER_SELECT, POWER_INFO, MAX_STEEL_TRANSFORM, SQUAD_MENU, FLIGHT_MODE, OPEN_BACKPACK, NEXT_TARGETING
 	};
 
 	private ModKeyBindings() {
@@ -117,5 +121,6 @@ public final class ModKeyBindings {
 		KeyBindingHelper.registerKeyBinding(SQUAD_MENU);
 		KeyBindingHelper.registerKeyBinding(FLIGHT_MODE);
 		KeyBindingHelper.registerKeyBinding(OPEN_BACKPACK);
+		KeyBindingHelper.registerKeyBinding(NEXT_TARGETING);
 	}
 }
