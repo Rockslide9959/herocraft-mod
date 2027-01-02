@@ -1121,17 +1121,13 @@ public final class Hulk {
 	// ---------------------------------------------------------------- effects
 
 	/**
-	 * v0.18.12: sparks off his body, {@code up} and {@code tall} in parts of his height. His own are kept low: at eye height they
-	 * hung in front of his camera as big green squares.
+	 * v0.18.12: sparks off his body, {@code up} and {@code tall} in parts of his height. Those at his own
+	 * eyes are dropped by his client in first person ({@code FirstPersonBodyParticleMixin}).
 	 */
 	static void aura(ServerLevel level, ServerPlayer player, net.minecraft.core.particles.ParticleOptions what, double up, int count,
 			double wide, double tall, double speed) {
 		double h = player.getBbHeight();
-		for (ServerPlayer viewer : level.players()) {
-			boolean own = viewer == player;
-			level.sendParticles(viewer, what, false, player.getX(), player.getY() + h * (own ? Math.min(up, 0.32) : up), player.getZ(), count,
-					wide, h * (own ? Math.min(tall, 0.1) : tall), wide, speed);
-		}
+		level.sendParticles(what, player.getX(), player.getY() + h * up, player.getZ(), count, wide, h * tall, wide, speed);
 	}
 
 	/** v0.15.18: an Enraged Hulk -- green dust off his body, a pulse of it with a quickening heartbeat. {@code heat} 0..1. */

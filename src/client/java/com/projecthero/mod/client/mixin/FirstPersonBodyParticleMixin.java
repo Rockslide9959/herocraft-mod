@@ -26,6 +26,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Two passes: a new particle near the lens is refused outright, and every tick the live ones near it are removed --
  * a suit-up's opening burst can land a moment before the state that starts the sequence, and smoke drifts in.
+ *
+ * <p>v0.18.12: the Hulk in first person too, for the green dust off his own body only: at his eyes it hung there as big squares.
  */
 @Mixin(ParticleEngine.class)
 public abstract class FirstPersonBodyParticleMixin {
@@ -42,6 +44,14 @@ public abstract class FirstPersonBodyParticleMixin {
 			return;
 		}
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+		if ((particle instanceof net.minecraft.client.particle.DustParticle || particle instanceof net.minecraft.client.particle.SuspendedTownParticle)
+				&& com.projecthero.mod.hulk.Hulk.isHulk(mc.player)) {
+			double near = Math.max(1.5, mc.player.getBbHeight() * 0.5); // a World Breaker is ten blocks tall
+			if (particle.getBoundingBox().getCenter().distanceToSqr(cam) < near * near) {
+				ci.cancel();
+				return;
+			}
+		}
 		// distance first (cheap), then the sequence check
 		if (particle.getBoundingBox().getCenter().distanceToSqr(cam) < NEAR * NEAR && FirstPersonBody.activeOrJustEnded()) {
 			ci.cancel();
