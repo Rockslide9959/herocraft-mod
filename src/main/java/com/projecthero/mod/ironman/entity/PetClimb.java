@@ -37,7 +37,7 @@ public final class PetClimb {
 
 		/** Off body {@code b} at {@code size} times its own numbers. */
 		static Points of(PetBody b, float size) {
-			if (b == PetBody.WOLF) {
+			if (b == PetBody.WOLF && size > 0.8f) { // (a pup: as any small animal)
 				return DOG.scaled(size);
 			}
 			if (b.onBack()) {

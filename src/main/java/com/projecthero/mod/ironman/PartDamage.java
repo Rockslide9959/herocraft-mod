@@ -169,6 +169,19 @@ public final class PartDamage {
 		return suit != null && follow(chest, integrity / Math.max(1f, IronManEnergy.maxIntegrity(suit)), RandomSource.create());
 	}
 
+	/** The suit itself used up some of it (nanites that became a weapon): no hit, so every part gives the same share. Called before {@link #follow}. */
+	public static void used(ItemStack chest, float from, float to) {
+		if (suitOf(chest) == null || from <= 0f || to >= from) {
+			return;
+		}
+		float[] f = read(chest, Mth.clamp(from, 0f, 1f));
+		List<Float> now = new ArrayList<>(COUNT);
+		for (float v : f) {
+			now.add(v * Math.max(0f, to) / from);
+		}
+		chest.set(ModDataComponents.SUIT_PARTS, List.copyOf(now));
+	}
+
 	static boolean follow(ItemStack chest, float to, RandomSource rnd) {
 		to = Mth.clamp(to, 0f, 1f);
 		List<Float> old = chest.get(ModDataComponents.SUIT_PARTS);

@@ -99,7 +99,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		}
 		// v0.17.5 round 2: the Symbiote suit's 3D extras (sym_* bones: raised chest / thighs, spine nodes) are no longer scaled in
 		// during the suit-up (user: the player looked like they grew) -- their texels arrive with the goo like the rest of the suit
-		// (SymbioteEmerge), and the shoulder caps are gone from the geo.
+		// and the shoulder caps are gone from the geo.
 		// v0.17.5: the Lethal Protector suit's animated maw (lp_* bones: jaw, upper teeth, six tongue segments), posed every frame from
 		// the wearer's synced state (SymbioteMouth); hidden until the suit has covered the head
 		if (animatable instanceof com.projecthero.mod.symbiote.item.SymbioteHostArmorItem && name.startsWith("lp_")
@@ -362,15 +362,6 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			}
 			return;
 		}
-		// v0.17.5 round 2: the Normal host's suit coming on / off -- the bone's cubes, then the goo tendrils bursting out of the chest
-		// and reaching ahead of the spreading front (SymbioteEmerge)
-		if (getAnimatable() instanceof com.projecthero.mod.symbiote.item.SymbioteHostArmorItem && getCurrentEntity() instanceof Player sp
-				&& !bone.isHidden() && com.projecthero.mod.client.symbiote.SymbioteEmerge.applies(sp)) {
-			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
-			com.projecthero.mod.client.symbiote.SymbioteEmerge.renderStrands(poseStack, bone, buffer, packedLight, packedOverlay, sp,
-					net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-			return;
-		}
 		// v0.16.2: a limb bent at the elbow / knee (Spider-Man's perch): the arm / leg / boot bones drawn in two halves
 		if (JointedLimbs.active() && !plates && !bone.isHidden() && !bone.getCubes().isEmpty()
 				&& renderJointedBone(poseStack, bone, buffer, packedLight, packedOverlay, colour)) {
@@ -598,11 +589,13 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		return a << 24 | r << 16 | g << 8 | b;
 	}
 
+	/** Set for one extra pass: how far (blocks) to push every face out along its normal. */
+	public static float inflate;
+
 	@Override
 	public void createVerticesOfQuad(software.bernie.geckolib.cache.object.GeoQuad quad, org.joml.Matrix4f poseState,
 			org.joml.Vector3f normal, VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
-		// v0.17.5 round 2: the Symbiote suit-up's raised wet rim -- the same model again, every face pushed out along its normal
-		float inflate = com.projecthero.mod.client.symbiote.SymbioteEmerge.inflate;
+		// v0.17.5 round 2: the same model again, every face pushed out along its normal (the Green Lantern suit's light)
 		if (inflate != 0f) {
 			org.joml.Vector3f qn = quad.normal();
 			org.joml.Vector4f p4 = new org.joml.Vector4f();
@@ -793,15 +786,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		if (animatable instanceof com.projecthero.mod.symbiote.item.SymbioteHostArmorItem) {
 			texture = com.projecthero.mod.client.symbiote.SymbioteSuitTint.suit(getCurrentEntity());
 		}
-		if (getCurrentEntity() instanceof Player ep && animatable instanceof com.projecthero.mod.symbiote.item.SymbioteHostArmorItem
-				&& com.projecthero.mod.client.symbiote.SymbioteReveal.isRevealing(ep)) {
-			// v0.17.5 round 2: the Normal host's suit emerges from the chest and crawls over the body texel by texel (SymbioteEmerge)
-			texture = com.projecthero.mod.client.symbiote.SymbioteEmerge.texture(ep, texture, partialTick);
-		} else if (getCurrentEntity() instanceof Player p && isSymbioteSuit(animatable)
-				&& com.projecthero.mod.client.symbiote.SymbioteReveal.isRevealing(p)) {
-			// v0.15.15: spreads out from the chest, head last (SymbioteSpread; SymbioteDissolve stays Moon Knight's)
-			texture = com.projecthero.mod.client.symbiote.SymbioteSpread.texture(texture,
-					com.projecthero.mod.client.symbiote.SymbioteReveal.progress(p, partialTick));
+		if (getCurrentEntity() instanceof Player ep && isSymbioteSuit(animatable)) {
+			// v0.18.12: coming on / going off, only what has come out of the goo so far (SuitUpLayer draws the goo itself)
+			texture = com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.texture(ep, texture);
 		}
 		// v0.16.2: Let It Take Over -- the black suit turns into the monstrous host's (same player-skin UV layout)
 		if (getCurrentEntity() instanceof Player tp && "spider_man_symbiote".equals(animatable.armorSetId())
@@ -941,8 +928,10 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				return;
 			}
 			// v0.17.5 round 2: a Symbiote suit already taken off server side but not yet stripped here
-			if (getAnimatable() instanceof com.projecthero.mod.symbiote.item.SymbioteHostArmorItem && getCurrentEntity() instanceof Player hp
-					&& com.projecthero.mod.client.symbiote.SymbioteEmerge.strippedButWorn(hp)) {
+			// (v0.18.12: or one of which nothing has come out of the goo yet)
+			if ((getAnimatable() instanceof com.projecthero.mod.symbiote.item.SymbioteHostArmorItem
+					|| getAnimatable() instanceof com.projecthero.mod.symbiote.item.AgentVenomArmorItem) && getCurrentEntity() instanceof Player hp
+					&& com.projecthero.mod.client.symbiote.suitup.SymbioteSuitUpView.hidden(hp)) {
 				return;
 			}
 			// Max Steel's Turbo Stealth fades the suit out entirely.

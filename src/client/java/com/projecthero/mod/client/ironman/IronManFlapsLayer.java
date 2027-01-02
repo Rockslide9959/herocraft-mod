@@ -39,7 +39,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 
 /**
- * v0.18.12 (user asked for "flaps with repulsors in flight", film approved): in flight eight pieces of the armour lift off on a hinge, two on
+ * v0.18.12 (user asked for "flaps with repulsors in flight", film approved): in flight six pieces of the armour lift off on a hinge, two on
  * the upper back, one on each shoulder and one on each calf, and under each a small repulsor lights. They open one pair after the other soon
  * after take-off and shut after landing.
  *

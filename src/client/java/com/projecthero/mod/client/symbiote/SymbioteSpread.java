@@ -1,35 +1,12 @@
 package com.projecthero.mod.client.symbiote;
 
-import java.io.InputStream;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-
-import com.projecthero.mod.ProjectHeroMod;
-
-import com.mojang.blaze3d.platform.NativeImage;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
-
 /**
- * v0.15.15: the Symbiote suit spreads over its host pixel by pixel <em>outward from the chest</em>, the way the user
- * asked for it -- over the torso, down the arms and legs, and the head last of all (its texels only start once the rest
- * of the body is nearly covered). Suit-down runs the same frames backwards: the head goes first and the chest last.
- *
- * <p>Same technique and look as {@link SymbioteDissolve} (pre-built copies of the suit texture with some pixels cleared,
- * swapped in by {@code SuperheroArmorRenderer#getRenderType}; no extra effects), only the order differs. Every texel is
- * placed on the body through the standard player-skin box-UV layout the three Symbiote suits use (both layers), and
- * ranked by its distance from the middle of the chest <em>along the body</em>: straight across the torso, via the
- * shoulder down an arm, via the hip down a leg, via the neck up the head. A little per-texel jitter keeps the edge
- * ragged and organic. {@code SymbioteDissolve} itself is untouched -- Moon Knight still uses it.
- *
- * <p>Built lazily on the render thread, once per suit texture, and kept for the session.
+ * v0.15.15: the order in which something spreads over a body pixel by pixel outward from the chest, the head last. Once the Symbiote's own
+ * suit-up (v0.18.12: see {@code suitup/}); Upgrade still takes a suit over this way ({@code UpgradeSuitSkin}). Every texel is placed on the
+ * body through the player-skin layout (both layers) and ranked by its distance from the middle of the chest along the body, with a little
+ * jitter so the edge stays ragged.
  */
 public final class SymbioteSpread {
-	public static final int STEPS = 48;
 	/** The body (everything but the head) fills keys 0 .. BODY_SPAN (plus jitter); the head fills HEAD_START .. 1. */
 	static final float BODY_SPAN = 0.80f;
 	static final float BODY_JITTER = 0.10f;
@@ -71,94 +48,7 @@ public final class SymbioteSpread {
 			{ 0, 0, -2, 4, 12, 4 },
 	};
 
-	private static final Map<ResourceLocation, ResourceLocation[]> CACHE = new HashMap<>();
-
 	private SymbioteSpread() {
-	}
-
-	/** The texture to draw for a suit that is {@code progress} (0..1) of the way on. */
-	public static ResourceLocation texture(ResourceLocation base, float progress) {
-		if (progress >= 0.999f) {
-			return base;
-		}
-		ResourceLocation[] frames = CACHE.computeIfAbsent(base, SymbioteSpread::build);
-		if (frames == null || frames.length == 0) {
-			return base;
-		}
-		int step = Math.max(0, Math.min(STEPS - 1, (int) Math.floor(progress * STEPS)));
-		return frames[step];
-	}
-
-	/** Is {@code armorSetId} one of the three Symbiote suits? */
-	public static boolean isSymbioteSet(String armorSetId) {
-		return "symbiote_host".equals(armorSetId) || "spider_man_symbiote".equals(armorSetId) || "agent_venom".equals(armorSetId);
-	}
-
-	/** The first-person sleeve's texture for the local player: spreading with the suit while it is coming on / off. */
-	public static ResourceLocation firstPerson(String armorSetId, ResourceLocation texture) {
-		net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-		if (player == null || !isSymbioteSet(armorSetId) || !SymbioteReveal.isRevealing(player)) {
-			return texture;
-		}
-		return texture(texture, SymbioteReveal.progress(player, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)));
-	}
-
-	/**
-	 * v0.17.5: drops (and releases) the frames built for {@code base} -- a coloured suit texture {@link SymbioteSuitTint} let go
-	 * of. Render thread.
-	 */
-	public static void forget(ResourceLocation base) {
-		ResourceLocation[] frames = CACHE.remove(base);
-		if (frames == null) {
-			return;
-		}
-		for (ResourceLocation id : frames) {
-			Minecraft.getInstance().getTextureManager().release(id);
-		}
-	}
-
-	private static ResourceLocation[] build(ResourceLocation base) {
-		Minecraft mc = Minecraft.getInstance();
-		// v0.17.5: a coloured Symbiote suit is a dynamic texture -- its pixels come from SymbioteSuitTint, not a resource pack
-		Optional<NativeImage> baked = SymbioteSuitTint.image(base);
-		NativeImage src;
-		if (baked.isPresent()) {
-			src = baked.get();
-		} else {
-			Optional<Resource> res = mc.getResourceManager().getResource(base);
-			if (res.isEmpty()) {
-				return new ResourceLocation[0];
-			}
-			try (InputStream in = res.get().open()) {
-				src = NativeImage.read(in);
-			} catch (Exception e) {
-				ProjectHeroMod.LOGGER.warn("[ProjectHero] could not build the Symbiote spread for {}: {}", base, e.toString());
-				return new ResourceLocation[0];
-			}
-		}
-		int w = src.getWidth();
-		int h = src.getHeight();
-		float[] key = keys(w, h, base.hashCode() * 31L + 1515L);
-		String tag = base.getNamespace() + "_" + base.getPath().replaceAll("[^a-z0-9_]", "_");
-		ResourceLocation[] frames = new ResourceLocation[STEPS];
-		for (int k = 0; k < STEPS; k++) {
-			float shown = k / (float) STEPS;
-			NativeImage img = new NativeImage(w, h, true);
-			img.copyFrom(src);
-			for (int y = 0; y < h; y++) {
-				for (int x = 0; x < w; x++) {
-					float kv = key[y * w + x];
-					if (!Float.isNaN(kv) && kv >= shown) {
-						img.setPixelRGBA(x, y, 0);
-					}
-				}
-			}
-			ResourceLocation id = ProjectHeroMod.id("dynamic/symbiote_spread/" + tag + "_" + k);
-			mc.getTextureManager().register(id, new DynamicTexture(img));
-			frames[k] = id;
-		}
-		src.close();
-		return frames;
 	}
 
 	/**

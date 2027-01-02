@@ -820,6 +820,12 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.symbiote.SymbioteState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/** v0.18.12: which of the three Symbiote suit-ups is playing (picked by the server, seen by everybody). Not saved. */
+	public static final AttachmentType<com.projecthero.mod.symbiote.SymbioteSuitUps.Look> SYMBIOTE_SUIT_UP = AttachmentRegistry.create(
+			ProjectHeroMod.id("symbiote_suit_up"),
+			builder -> builder.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.symbiote.SymbioteSuitUps.Look.CODEC),
+					AttachmentSyncPredicate.all()));
+
 	/**
 	 * v0.17.5 (the Symbiote as a Secondary power): does this Symbiote host also hold a Primary power? Worked out server side by
 	 * {@code Symbiote.tick} (every 10 ticks and on change) and synced, so the client can route H / Shift+H and hide the Symbiote HUD

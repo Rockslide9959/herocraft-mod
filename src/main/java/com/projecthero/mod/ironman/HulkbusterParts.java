@@ -295,7 +295,7 @@ public final class HulkbusterParts {
 	// ======================================================================== breaking and mending (server)
 
 	/** The suit's real height (its body, ~3 blocks). */
-	public static final double SUIT_HEIGHT = 2.9;
+	public static final double SUIT_HEIGHT = 3.05;
 
 	/** A piece destroyed: sparks, smoke and a clank where it is, the message. It stays on, wrecked. */
 	static void destroyed(ServerPlayer p, int k) {

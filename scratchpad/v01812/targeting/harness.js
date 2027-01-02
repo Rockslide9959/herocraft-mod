@@ -40,7 +40,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		System.out.println(sb + " | " + com.projecthero.mod.client.ironman.IronManTargetingClient.line().getString() + " | display " + com.projecthero.mod.client.gui.HudFlyIn.up(mc.player));
 	}
 
-	private static void wheel(Minecraft mc, double dy) { // what the mouse itself calls
+	private static void scrollMouse(Minecraft mc, double dy) { // what the mouse itself calls
 		try {
 			var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onScroll", long.class, double.class, double.class);
 			m.setAccessible(true);
@@ -68,13 +68,14 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		slowFilm(mc, t, "flick", 330);
 		at(t + 5, () -> label = "Hostile: how it starts");
 		at(t + 6, () -> who(mc, "hostile"));
+		at(t + 36, () -> press(mc, mc.options.keyShift, true));
 		at(t + 40, () -> {
 			label = "Shift + hold V: the weapon wheel. Scroll";
 			key(mc, V, true, true);
 		});
-		at(t + 62, () -> wheel(mc, -1));
+		at(t + 62, () -> scrollMouse(mc, -1));
 		at(t + 64, () -> System.out.println("[HARNESS] screen " + mc.screen));
-		at(t + 84, () -> wheel(mc, -1));
+		at(t + 84, () -> scrollMouse(mc, -1));
 		at(t + 104, () -> {
 			key(mc, V, false, false);
 			label = "";
@@ -84,7 +85,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 			label = "Or hold Left Alt and scroll";
 			com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true; // (the real key is read from the keyboard)
 		});
-		at(t + 176, () -> wheel(mc, -1));
+		at(t + 176, () -> scrollMouse(mc, -1));
 		at(t + 192, () -> {
 			com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false;
 			label = "Off: no outlines, no lock-on";
@@ -196,6 +197,7 @@ s = s.slice(0, s.lastIndexOf('}')) + `
 		int[][] sizes = { { 1, 854, 480 }, { 2, 854, 480 }, { 3, 960, 720 }, { 4, 1280, 960 } };
 		for (int[] z : sizes) {
 			at(t, () -> scale(mc, z[0], z[1], z[2]));
+			at(t + 2, () -> press(mc, mc.options.keyShift, true));
 			at(t + 6, () -> key(mc, V, true, true));
 			at(t + 26, () -> shot(mc, "wheel_scale_" + z[0]));
 			at(t + 27, () -> key(mc, V, false, false));

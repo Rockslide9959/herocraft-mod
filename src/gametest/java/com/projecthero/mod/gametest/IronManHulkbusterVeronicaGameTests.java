@@ -530,7 +530,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 
 	/**
 	 * v0.18.11 ("the pod is the workshop"): the pod has its arms on the pilot before the first piece, the inner layer goes on before the big
-	 * plates, the helmet and faceplate last, the lights after it, and the pilot is let go at 7.5 s in a suit already theirs.
+	 * plates, the helmet and faceplate last, the lights after it, and the pilot is let go at the clip's end (8.15 s) in a suit already theirs.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theWorkshopBuildsTheSuitInOrder(GameTestHelper h) {
@@ -538,8 +538,8 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 			com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Track k = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.track(v);
 			h.assertTrue(k.visor < k.light && k.light < k.eyes && k.eyes < k.end && k.end <= k.length, k.name + ": shut, powered, worn, let go, over");
 			h.assertTrue(k.pod() == (v != com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.BARE), k.name + ": only the short one has no pod");
-			h.assertTrue(k.pod() ? Math.round(k.end) == HulkbusterPodEntity.BUILD_DONE : k.end <= 80f, k.name + ": 7.5 s, or a short one without the pod");
-			float leg = first(k, "legF"), chest = first(k, "chestF"), helm = first(k, "helm"), visor = first(k, "visor"), whole = first(k, "suit_chest");
+			h.assertTrue(k.pod() ? Math.round(k.end) == HulkbusterPodEntity.BUILD_DONE : k.end <= 80f, k.name + ": the pod lets go when the clip does, or a short one without it");
+			float leg = first(k, "legF"), chest = first(k, "torso_"), helm = first(k, "helm"), visor = first(k, "visor"), whole = first(k, "suit_chest");
 			h.assertTrue(leg <= chest && chest < helm && helm <= visor + 12f && visor < whole, k.name + ": legs, chest, helmet, faceplate, whole: " + leg + " " + chest + " "
 					+ helm + " " + visor + " " + whole);
 			h.assertTrue(whole >= k.visor - 0.5f, k.name + ": the whole suit only once the faceplate is shut");
@@ -559,7 +559,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(off >= 60 && off <= 90, "off you in 3-4.5 s: " + off);
 		// the pilot's own size inside the suit (unchanged): the neck on the top of its torso, the head in the helmet
 		float headLow = HulkbusterPlateSchedule.PILOT_NECK + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.001f * 0.9375f + HulkbusterPlateSchedule.PILOT_LIFT;
-		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f && Math.abs(headLow - 36.6f / 16f) < 0.02f, "the pilot's head sits in the helmet: " + headLow);
+		h.assertTrue(headLow >= 36.5f / 16f && headHigh <= 49.5f / 16f && Math.abs(headLow - 38.8f / 16f) < 0.02f, "the pilot's head sits in the helmet: " + headLow);
 		h.succeed();
 	}
 
@@ -642,7 +642,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** The whole suit the pod leaves you in has every face of the real body. */
+	/** The whole suit the pod leaves you in has every face of the real body, bone for bone, so nothing jumps when one takes over from the other. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theFinishedSuitHasEveryFaceOfTheBody(GameTestHelper h) {
 		com.google.gson.JsonObject root;
@@ -654,26 +654,25 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		} catch (java.io.IOException e) {
 			throw new net.minecraft.gametest.framework.GameTestAssertException("geo unreadable: " + e);
 		}
-		int faces = 0;
+		java.util.Map<String, Integer> want = new java.util.TreeMap<>();
 		for (com.google.gson.JsonElement be : root.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
 			com.google.gson.JsonObject bone = be.getAsJsonObject();
 			if (!bone.has("cubes")) {
 				continue;
 			}
-			String name = bone.get("name").getAsString();
-			java.util.Set<String> want = new java.util.TreeSet<>();
+			String name = bone.get("name").getAsString().replace("_front", ""); // chest_front / waist_front: what a repair pod takes off
 			for (com.google.gson.JsonElement ce : bone.getAsJsonArray("cubes")) {
-				want.addAll(ce.getAsJsonObject().getAsJsonObject("uv").keySet());
+				want.merge(name, ce.getAsJsonObject().getAsJsonObject("uv").size(), Integer::sum);
 			}
-			// the plates are thick now (their rims are faces too): what counts is that every side of the bone is closed
+		}
+		int faces = 0;
+		for (java.util.Map.Entry<String, Integer> e : want.entrySet()) {
+			String name = e.getKey();
 			var have = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.get().shapes.stream().filter(s -> s.name().equals("suit_" + name)).flatMap(s -> s.quads().stream()).filter(q -> q.skin()).toList();
-			for (String side : want) {
-				var n = net.minecraft.core.Direction.byName(side).getNormal();
-				h.assertTrue(have.stream().anyMatch(q -> q.normal()[0] * n.getX() + q.normal()[1] * n.getY() + q.normal()[2] * n.getZ() > 0.9f), name + ": its " + side + " side is open");
-			}
+			h.assertTrue(have.size() == e.getValue(), name + ": " + have.size() + " faces of the " + e.getValue() + " on the body");
 			faces += have.size();
 		}
-		h.assertTrue(faces > 100, "the whole body is covered (" + faces + " faces)");
+		h.assertTrue(faces > 2000, "the whole body is covered (" + faces + " faces)");
 		h.succeed();
 	}
 }

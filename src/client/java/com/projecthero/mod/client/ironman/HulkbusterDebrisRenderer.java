@@ -21,12 +21,12 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
 public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebrisEntity> {
 	/** Each part's middle in bedrock model pixels (x, y): it is drawn centred on the entity. */
 	private static final float[][] CENTRE = {
-			{ 0f, 40f }, // head
-			{ 0f, 28f }, // chest
-			{ 9f, 25f }, // left arm
-			{ -9f, 25f }, // right arm
-			{ 3f, 9f }, // left leg
-			{ -3f, 9f } }; // right leg
+			{ 0f, 43f }, // head
+			{ 0f, 35f }, // chest
+			{ 12f, 29f }, // left arm
+			{ -12f, 29f }, // right arm
+			{ 5.3f, 12f }, // left leg
+			{ -5.3f, 12f } }; // right leg
 
 	private int part;
 	/** v0.18.11: its joint end this frame. */
@@ -67,6 +67,14 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 		super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
 	}
 
+	/** v0.18.12: every box of a bone in one go. */
+	@Override
+	public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, com.mojang.blaze3d.vertex.VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+		if (!bone.isHidden()) {
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterMesh.draw(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+		}
+	}
+
 	private void showOnly(GeoBone bone) {
 		int p = HulkbusterPartRender.partOf(bone);
 		boolean mine = p == part && (part != HulkbusterParts.TORSO || !isCore(bone.getName()));
@@ -82,7 +90,7 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 
 	/** The chest shell flies off; the hips / waist stay with the suit. */
 	private static boolean isCore(String name) {
-		return "hips".equals(name) || "waist".equals(name) || "root".equals(name) || "flinch".equals(name);
+		return "hips".equals(name) || name.startsWith("waist") || "root".equals(name) || "flinch".equals(name);
 	}
 
 	/** v0.17.7 (user): "when a part is ejected it doesn't look like the part is ejected" -- the blown-off piece wears its wrecked look. */

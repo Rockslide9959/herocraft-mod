@@ -203,39 +203,24 @@ public final class IronManFoldingHelmetClient {
 
 	/** The Hulkbuster I body's lights are being drawn, not its plating ({@link IronManHulkbusterRenderer#renderRecursively}). */
 	static boolean bigGlow;
-	/** The Hulkbuster I: a player's own skin layout, half as big again (its head box 12.24 and 13.1 px over a 12 px head). */
-	private static final float BIG = 1.5f;
-	private static final IronManHelmetFoldMesh.Fit BIG_FIT = new IronManHelmetFoldMesh.Fit(0.08f, 0.367f);
-	private static final Matrix4f BIG_BODY = new Matrix4f();
 
 	/** Is the pilot of a Hulkbuster I to be drawn in its open neck? */
 	static boolean bares(Player p, float partial) {
 		return fold(p, partial) > IronManFoldingHelmet.STILL && !com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(p); // its suit-up draws the pilot itself
 	}
 
-	/** The Hulkbuster I's own body ({@link IronManHulkbusterRenderer}), once a bone and pass. True: this bone is drawn (or gone). */
-	static boolean big(PoseStack pose, GeoBone bone, Player p, float partial, VertexConsumer buffer, int light, int overlay, int colour) {
-		boolean head = "head".equals(bone.getName());
-		if (!head && !"chest".equals(bone.getName()) || !wears(p) || com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(p)) {
+	/** Is the dome of a Hulkbuster I anything but shut ({@code hulkbuster1.DomeFold} draws it)? */
+	static boolean open(Player p, float partial) {
+		return bares(p, partial);
+	}
+
+	/** The Hulkbuster I's own body ({@link IronManHulkbusterRenderer}), once a bone and pass. True: leave this bone out. */
+	static boolean big(GeoBone bone, Player p, float partial) {
+		if (!"head".equals(bone.getName()) || !wears(p) || com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(p)) {
 			return false;
 		}
 		float f = fold(p, partial);
-		if (!head) { // drawn before the head that hangs off it: its frame is where the pack goes
-			bigPixels(BIG_BODY.set(pose.last().pose()));
-			return false;
-		}
-		if (f <= IronManFoldingHelmet.STILL) {
-			return bigGlow && f > 0f; // the eyes are out
-		}
-		if (!bigGlow) {
-			bigPixels(HEAD.set(pose.last().pose()));
-			draw(HEAD, BIG_BODY, f, BIG_FIT, buffer, light, overlay, colour);
-		}
-		return true;
-	}
-
-	private static void bigPixels(Matrix4f m) {
-		m.translate(0f, 36f / 16f, 0f).scale(-BIG / 16f, -BIG / 16f, BIG / 16f);
+		return f > IronManFoldingHelmet.STILL || bigGlow && f > 0f; // the eyes go out first
 	}
 
 	/** How big the wearer's own head is drawn: a Hulkbuster V2's pilot is not twice the size the suit is. */
