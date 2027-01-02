@@ -114,7 +114,9 @@ public final class HulkbusterBuildRenderer {
 		int lit = LightTexture.pack(Math.max(LightTexture.block(light), Math.min(15, Math.round(fx.flash() * 6f))), LightTexture.sky(light));
 		pose.pushPose();
 		Matrix4f base = place(pose, w);
-		if (!f.closed && !p.isInvisible()) {
+		// looking back over the shoulder at what comes, nobody sees their own chest and arms from within
+		boolean back = inside && Math.abs(Mth.wrapDegrees(Minecraft.getInstance().gameRenderer.getMainCamera().getYRot() - w.build.yaw())) > 65f;
+		if (!f.closed && !p.isInvisible() && !back) {
 			ItemStack[] inner = w.inner(p);
 			pilot(p, f, pose, buffers, lit, inside, inner);
 			if (inner != null) {

@@ -111,7 +111,7 @@ final class HulkbusterRepairView {
 				at[i] = null;
 				continue;
 			}
-			if (inside && (n.equals("core") || was && HulkbusterSwapView.arm(part) || part == HulkbusterPlates.TORSO && seated)) {
+			if (inside && (n.equals("core") || (was || n.equals("plug") || n.equals("bay")) && HulkbusterSwapView.arm(part) || part == HulkbusterPlates.TORSO && seated)) {
 				at[i] = null; // from his own eyes: the pod, its arms and the plates they carry, not the chest right under the chin
 				continue;
 			}
