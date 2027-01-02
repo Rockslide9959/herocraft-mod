@@ -268,6 +268,10 @@ public final class SentryLend {
 
 	/** The short way of Shift + hold H, by its rules; only ours to answer while there is a suit that could go. */
 	private static boolean click(ServerPlayer owner, LivingEntity to) {
+		if (!(to instanceof ServerPlayer) && IronManArmor.wearingAnyIronMan(owner) && IronManArmor.wornSuitId(owner) != null && !SentrySend.kind(IronManArmor.wornSuitId(owner))) {
+			SentrySend.refuse(owner, IronManArmor.wornSuitId(owner), to); // v0.18.12: said, and the pet still sits down or gets up
+			return false;
+		}
 		if (!IronManArmor.wearingAnyIronMan(owner) ? !SentrySend.any(owner) : !SentrySend.kind(IronManArmor.wornSuitId(owner))) {
 			return false;
 		}

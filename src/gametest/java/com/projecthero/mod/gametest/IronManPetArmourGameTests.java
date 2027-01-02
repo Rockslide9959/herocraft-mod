@@ -256,16 +256,44 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void aFoalIsTooSmall(GameTestHelper h) {
+	/** v0.18.12: young ones too. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aFoalWearsOne(GameTestHelper h) {
 		ServerPlayer owner = suited(h, "mark_vii");
 		IronManSentryEntity suit = park(h, owner);
 		AbstractHorse foal = animal(h, EntityType.HORSE, new Vec3(4.5, 2, 5.5));
 		foal.tameWithName(owner);
 		foal.setBaby(true);
-		h.assertTrue(SentryLend.useOnPet(owner, foal) && SentryLend.onPet(foal) == null, "refused, with a word");
-		end(h, owner, suit, foal);
-		h.succeed();
+		there(h, owner, suit, foal);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aKittenWearsOne(GameTestHelper h) {
+		ServerPlayer owner = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity suit = park(h, owner);
+		TamableAnimal kitten = animal(h, EntityType.CAT, new Vec3(4.5, 2, 5.5));
+		kitten.tame(owner);
+		kitten.setBaby(true);
+		there(h, owner, suit, kitten);
+	}
+
+	/** It grows up in the suit: still the same suit, all of it. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aPupGrowsUpInIt(GameTestHelper h) {
+		ServerPlayer owner = suited(h, "mark_vii");
+		IronManSentryEntity suit = park(h, owner);
+		TamableAnimal pup = animal(h, EntityType.WOLF, new Vec3(4.5, 2, 5.5));
+		pup.tame(owner);
+		pup.setBaby(true);
+		h.assertTrue(SentryLend.useOnPet(owner, pup), "on its way");
+		untilOn(h, suit, pup, () -> {
+			pup.setBaby(false);
+			later(h, 10, () -> {
+				h.assertTrue(SentryLend.onPet(pup) == suit && suit.stepKind() == IronManSentryEntity.STEP_PET, "still in it");
+				end(h, owner, suit, pup);
+				h.succeed();
+			});
+		});
 	}
 
 	/** The one way an animal stops being an entity without dying that only it has. */
